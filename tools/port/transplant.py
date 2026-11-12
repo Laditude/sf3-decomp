@@ -51,7 +51,7 @@ def header_addr(v, module):
 
 
 def build(work, src, wanted, load_addr, min_conf=0.6, data=(), force=(), remap=None):
-    """remap (13 Nov 2026, tools/decomp/banks_build.py): an S3 address the address map gives -> where it is in the
+    """remap (12 Nov 2026, tools/decomp/banks_build.py): an S3 address the address map gives -> where it is in the
     build the code runs with (the relinked modules move their functions); None: as the map gives it"""
     xl = Xlate.load(os.path.join(work, 'port', f'xlate_{src}_S3.json'))
     mods = _modules(work, src); parsed = {}

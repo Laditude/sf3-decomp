@@ -637,7 +637,7 @@ ORIG(0x0605E75C) void f_0605E75C(int param_1,undefined4 param_2,undefined4 param
 
   id = x007_object_id_alloc();
   x002_cutscene_begin();
-  if (f_0605E6E4(0x1d6, &pipe_frame[0], &pipe_frame[1]) == 0) {
+  if (f_0605E6E4(BANK_ITEM_S1(ITEM_S1_RUIN_MAP_1), &pipe_frame[0], &pipe_frame[1]) == 0) {
     (*(volatile u32 *)0x06023B04) = 0x9a6;
     s1st_load_wait();
     x022_say(-1,0x80);

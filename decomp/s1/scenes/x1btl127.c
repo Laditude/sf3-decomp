@@ -358,7 +358,7 @@ ORIG(0x0605ED18) undefined1 f_0605ED18(short param_1)
 
 ORIG(0x0605ED6C) undefined4 f_0605ED6C(void)
 {
-  f_06060024(0x1db);
+  f_06060024(BANK_ITEM_S1(ITEM_S1_RUIN_MAP_6));
   return 1;
 }
 

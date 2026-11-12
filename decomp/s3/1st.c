@@ -1044,6 +1044,8 @@ ORIG(0x06011CA0) void s1st_load_job(void)
 {
     s32 out[3], stat, bytes, i;
     u32 rec, cell;
+    if (OPT_SCENARIO_BANKS && LOAD_STOP && BANK_LAYER_READY)
+        bank_cd_stall();                    /* the layer's stall watch: may lift the pause (banks.c) */
     if (LOAD_BUSY || MEM8(0x06024600) || LOAD_STOP)
         return;
     LOAD_BUSY = 1;

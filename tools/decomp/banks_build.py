@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.join(ROOT, 'emu'))
 from paths import WORK
 
 BANKS = os.path.join(WORK, 'banks')
-# (13 Nov 2026: BANKS_REF, BANKS_CACHE, BANKS_REFOUT, BANKS_NEWOUT name another frozen copy, cache and output folders:
+# (12 Nov 2026: BANKS_REF, BANKS_CACHE, BANKS_REFOUT, BANKS_NEWOUT name another frozen copy, cache and output folders:
 # sf3sync_banks_ref2 = HEAD 476038f, scenes.py VERSION 6, cache Work/banks/cache6, outputs ref6 / new6)
 REF = os.environ.get('BANKS_REF') or os.path.normpath(os.path.join(ROOT, '..', 'sf3sync_banks_ref'))
 NEW = os.environ.get('BANKS_NEW') or os.path.normpath(os.path.join(ROOT, '..', 'sf3sync_banks_new'))
@@ -50,7 +50,7 @@ IMAGES = os.path.join(BANKS, 'images')
 # the files after S3's own (banks.h BANK_LAYER_FILE = 1186; banks.c BANK_FILE_*); append only
 FIRST_NEW = 1186
 NEW_FILES = ['_BANKL.BIN', '_BANK0.BIN', '_BANK1.BIN', '_S1X033.BIN', '_S1X022.BIN', '_S1X008.BIN',
-             # 13 Nov 2026: the monster bank (S1's builds of the battle modules) and S1's monster portraits
+             # 12 Nov 2026: the monster bank (S1's builds of the battle modules) and S1's monster portraits
              '_S1X019.BIN', '_S1X007.BIN', '_S1X013.BIN', '_S1X014.BIN', '_S1X017.BIN', '_S1F64M.DAT', '_S1X023.BIN',
              '_S1ENEMY.CHP']
 BATTLE_ADDR, BATTLE_END = 0x0605C400, 0x0605C608     # banks.h BANK_BATTLE_ADDR; X007's code region ends there
@@ -78,6 +78,34 @@ S1_CART_LAYER = {0x0243132C: 'bank_s1_complete_save',       # SF3X's scene API 9
                      ('file_load_cb', 'file_load_whole_cb', 'file_load', 'file_load_part', 'file_load_wait',
                       'file_load_part_wait', 'bank_force_list', 'voice_play'))}}
 RELINKED_BATTLE = ('X001', 'X002', 'X003', 'X005', 'X006', 'X007', 'X011', 'X012', 'X013', 'X014')
+# the scenarios' own items (12 Nov 2026; data/registry/items.json, docs/REGISTRY.md 1.3): the port's data holds SF3X's
+# ids for S1's 12 (0x1D0-0x1DB, tools/port/items.py NEW_BASE, in S1's record order, as the registry's 0x12C-0x137);
+# the builder gives them the registry's ids (the X019, X033 and X023 builds, the scene files' treasure rows) and puts
+# the rows of ids 0x12C-0x13D (the source discs' own) at the end of X002's code region (banks.h BANK_ITEM_ROWS)
+ITEM_REMAP = {0x1D0 + k: 0x12C + k for k in range(12)}
+ITEM_FIRST, ITEM_ROWS_N, ITEM_ROWS_END = 300, 18, 0x0602D38C       # banks.h BANK_ITEM_FIRST, _ROWS_N, X002's region end
+# S1 item sites in original code a packed scene file keeps (the 12 sites' C, BANK_ITEM_S1, is compiled elsewhere): the
+# pool word's address (X1BTL107's ruin-map test, x1btl107.c:66, the mov.w at 0x0605E692)
+S1_KEPT_ITEM_SITES = {'X1BTL107.BIN': [0x0605E814]}
+
+
+def item_word(w):
+    """an item word with SF3X's id of an S1 item -> the registry's (the high bits kept)"""
+    return (w & ~0x1FF) | ITEM_REMAP[w & 0x1FF] if w not in (0, 0xFFFF) and (w & 0x1FF) in ITEM_REMAP else w
+
+
+def item_rows():
+    """the rows of ids 300-317 (0x12C-0x13D) from their discs' X002 (the registry's records), 24 bytes each"""
+    reg = json.load(open(os.path.join(ROOT, 'data', 'registry', 'items.json'), encoding='utf-8'))
+    out = bytearray(24 * ITEM_ROWS_N)
+    for it in reg['items']:
+        i = int(it['id'], 16)
+        if not ITEM_FIRST <= i < ITEM_FIRST + ITEM_ROWS_N: continue
+        src = reg['sources'][it['from']]['rows']
+        x = open(os.path.join(WORK, it['from'], src['file']), 'rb').read()
+        o = int(src['addr'], 16) - int(src['base'], 16) + 24 * int(it['record'], 16)
+        out[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = x[o:o + 24]
+    return bytes(out)
 S1_PARTS, S1_PARTS_N = 0x0605AC58, 21                # banks.h BANK_S1_X008_PARTS: S1's characters 0-20
 LAYER_ID, BANK_S3_ID, BANK_S1_ID = 1186, 1187, 1188
 LAYER_ADDR, LAYER_BYTES = 0x06024620, 0x3CF0
@@ -162,8 +190,9 @@ STUBS = ['bank_reset', 'bank_scene_request', 'bank_new_game_arm', 'bank_before_s
                                                                 'voice_play')] + \
         ['bank_s1_x008_stat_pair', 'bank_s1_x008_tex_free', 'bank_s1_x022_join', 'bank_s1_x022_obj_lit', 'bank_s1_zero',
          'bank_s1_numbering', 'bank_s1_leave_out', 'bank_s1_left_out',
-         'bank_s1_complete_save',                     # 13 Nov 2026: S1's ending's COMPLETE save (link_s1)
-         'bank_sound_pairs', 'bank_extra_monster', 'bank_sheet_members', 'bank_key_record']   # X007's battle reads
+         'bank_s1_complete_save',                     # 12 Nov 2026: S1's ending's COMPLETE save (link_s1)
+         'bank_sound_pairs', 'bank_extra_monster', 'bank_sheet_members', 'bank_key_record',   # X007's battle reads
+         'bank_cd_stall']                             # 1ST's load job while its queue is paused (the stall watch)
 
 
 def layer(a):
@@ -386,6 +415,13 @@ def s1_battle_builds(bd, img, rep):
             or nmon > 212:
         sys.exit('X019\'s build has no stats table of 212 records at 0x060A0EB0')
     x19[at19:at19 + 76 * nmon] = bd[so:so + 76 * nmon]
+    nit = 0                                          # S1's own items in the records (weapon, accessory, items, drop)
+    for m in range(nmon):
+        for f in (28, 30, 32, 34, 36, 38, 58):
+            o = at19 + 76 * m + f
+            w = struct.unpack_from('>H', x19, o)[0]
+            if item_word(w) != w: struct.pack_into('>H', x19, o, item_word(w)); nit += 1
+    rep.append(f'X019: {nit} item words of S1\'s own items to the registry\'s ids')
     out['X019.BIN'] = os.path.join(OUT_BANKS, '_S1X019.BIN'); open(out['X019.BIN'], 'wb').write(x19)
     # X007: S1's HUD figure table in place (192 x 4 at 0x0605CCE0, the same size); S1's battle functions after the code;
     # the battle block (banks.h BankBattle) at the region's end
@@ -460,6 +496,11 @@ def s1_battle_builds(bd, img, rep):
             if not 0 < src < len(bd): sys.exit(f'S1 scenery: stage list {stage:08X}')
             struct.pack_into('>I', r, 4, lat + len(lists))
             lists += b''.join(struct.pack('>I', img(struct.unpack_from('>I', bd, src + 4 * j)[0])) for j in range(8))
+            # S3's X014 picks a stage by terrain 0-15 (x014_stage_file; S3's default list at 0x06099E9C has 16), S1's
+            # lists have 8: terrains 8-15 take S3's own stages (its default list), as the graphics fallback rule does
+            # (12 Nov 2026: X1BTL103's combat on terrain 12 read past the list, file 0x65, a sprite file, as a stage:
+            # address error in x014_bounds_add). Provisional (SCENARIO_BANKS.md 13.8.6)
+            lists += s3x14[0x06099E9C - B14 + 32:0x06099E9C - B14 + 64]
         else:
             struct.pack_into('>I', r, 4, img(stage))
         recs.append(bytes(r))
@@ -496,7 +537,8 @@ def s1_battle_builds(bd, img, rep):
         if not 0 < o < len(bd): sys.exit(f'S1 shop list {k}: {v:08X}')
         tab23 += struct.pack('>I', L23 + len(lists23))
         while True:
-            w = struct.unpack_from('>I', bd, o)[0]; lists23 += struct.pack('>I', w); o += 4
+            w = struct.unpack_from('>I', bd, o)[0]; o += 4
+            lists23 += struct.pack('>I', item_word(w) if w < 0x10000 else w)
             if not w: break
     if L23 + len(lists23) > T23: sys.exit(f'S1\'s shop lists ({len(lists23)} bytes) don\'t fit S3\'s place')
     x23[L23 - B23:L23 - B23 + len(lists23)] = lists23
@@ -516,7 +558,7 @@ def s1_battle_builds(bd, img, rep):
                + f'), the battle block {BATTLE_ADDR:08X} ({len(blk)} bytes: alias {len(al) // 2 - 1} pairs, sounds '
                f'{len(so_) // 2 - 1}, models {len(mo_) // 2 - 1}, own models {first:#x}+{cnt}, HUD file '
                f'-); ENEMY.CHP with S1\'s {own} own figures from sector {base_sec}; X013 S1\'s AI search at {at13:08X} ({len(blob13)} bytes); X014 {n} '
-               f'scenery records + {len(lists) // 32} stage lists ({len(tab)} of {room} bytes); X017 S1\'s portrait list '
+               f'scenery records + {len(lists) // 64} stage lists (16 terrains) ({len(tab)} of {room} bytes); X017 S1\'s portrait list '
                f'({len(lst)} bytes); FACE64M.DAT S1\'s ({f64["size"]} bytes)')
     json.dump({f'{a:08X}': d for a, d in fns.items()}, open(os.path.join(OUT_BANKS, 's1_functions.json'), 'w'), indent=0)
     return out, img(bgf)
@@ -571,6 +613,11 @@ def banks(a):
     p = ng + 8 + ((nj + 3) & ~3)
     rows33 = b''
     while bd[p] != 0xFF: rows33 += bd[p:p + 32]; p += 32
+    rows33 = bytearray(rows33)                       # their item words (+4-+0xB) with the registry's ids
+    for k in range(0, len(rows33), 32):
+        for f in range(4, 12, 2):
+            struct.pack_into('>H', rows33, k + f, item_word(struct.unpack_from('>H', rows33, k + f)[0]))
+    rows33 = bytes(rows33)
     old = s3x33[at:]
     room = next(k for k in range(0, 60 * 32 + 1, 32) if old[k] == 0xFF)
     if len(rows33) > room: sys.exit(f'S1\'s {len(rows33) // 32} start rows don\'t fit X033\'s {room // 32}')
@@ -600,6 +647,15 @@ def banks(a):
     src08 = 0x0605C250 - 0x06056000
     x08[S1_PARTS - 0x06054500:S1_PARTS - 0x06054500 + size08] = s1x08[src08:src08 + size08]
     open(os.path.join(OUT_BANKS, '_S1X008.BIN'), 'wb').write(x08)
+    # X002 (the engine's, every bank) with the rows of the scenarios' own items at its code region's end
+    x02 = bytearray(open(module_of('X002.BIN'), 'rb').read())
+    lo02, hi02, end02, _ = relinked_maps(('X002',))['X002']
+    rows_at = ITEM_ROWS_END - 24 * ITEM_ROWS_N
+    if hi02 != ITEM_ROWS_END: sys.exit(f'X002\'s code region ends at {hi02:08X}, not {ITEM_ROWS_END:08X} (banks.h)')
+    put_in_region(x02, 0x0602A000, lo02, hi02, end02, item_rows(), rows_at, 'the items\' rows in X002')
+    open(os.path.join(OUT_BANKS, 'X002.BIN'), 'wb').write(x02)
+    rep.append(f'X002: the rows of ids {ITEM_FIRST:#x}-{ITEM_FIRST + ITEM_ROWS_N - 1:#x} at {rows_at:08X} (its code ends at '
+               f'{end02:08X})')
     rep.append(f'per-bank builds: X033 with S1\'s {len(rows33) // 32} start rows (of {room // 32}), X022 with S1\'s face '
                f'table (300 faces), X008 with S1\'s field sprite parts (characters 0-{S1_PARTS_N - 1} at '
                f'{S1_PARTS:08X}; its code ends at {end08:08X})')
@@ -698,7 +754,7 @@ def cart_words(path):
 
 
 def link_s1(scenes, rep):
-    """the words naming SF3X's cartridge code in the built S1 scene files, linked to what replaces it (13 Nov 2026):
+    """the words naming SF3X's cartridge code in the built S1 scene files, linked to what replaces it (12 Nov 2026):
     the battle headers' terrain slots 37-40 and the three S1 battle functions the scenes call to S1's own code in S1's
     X007 and X013 builds (`banks`: s1_functions.json); SF3X's loader thunks and the field functions the layer has in C,
     where original code the packed files keep still names them (X1BTL101, X1BTL103), to the layer's entry points
@@ -709,19 +765,41 @@ def link_s1(scenes, rep):
     to = {**fns, **{a: syms[n] for a, n in S1_CART_LAYER.items()}}
     d_out = os.path.join(BANKS, 's1link')
     os.makedirs(d_out, exist_ok=True)
-    out, count = {}, {}
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'port'))
+    import items as port_items
+    idx = json.load(open(os.path.join(WORK, 'decomp_build', 'S1', 'originals', 'index.json')))
+    x1_of = {os.path.basename(v['file']): x1 for x1, v in idx.items()}
+    out, count, treasure = {}, {}, {}
     for n, p in scenes.items():
+        kept = S1_KEPT_ITEM_SITES.get(x1_of.get(n), ())
+        if kept:                                   # S1 item ids in original code a packed file keeps (its C's
+            d = bytearray(open(p, 'rb').read())    # BANK_ITEM_S1 isn't compiled there): the pool word, checked
+            for at in kept:
+                o = at - 0x0605E000
+                v = struct.unpack_from('>H', d, o)[0]
+                refs = [k for k in range(0, len(d) - 1, 2) if struct.unpack_from('>H', d, k)[0] >> 12 == 9
+                        and k + 4 + 2 * (struct.unpack_from('>H', d, k)[0] & 0xFF) == o]
+                if v not in ITEM_REMAP or len(refs) != 1:
+                    sys.exit(f'{x1_of[n]} {at:08X}: {v:#x}, {len(refs)} mov.w: not the S1 item site expected')
+                struct.pack_into('>H', d, o, ITEM_REMAP[v])
+            p = os.path.join(d_out, n)
+            open(p, 'wb').write(d)
+            out[n] = p
         w = cart_words(p)
-        if not any(v in to for o, v in w): continue
         d = bytearray(open(p, 'rb').read())
         for o, v in w:
             if v in to:
                 struct.pack_into('>I', d, o - 0x0605E000, to[v]); count[v] = count.get(v, 0) + 1
+        # the treasure rows' S1 items (the event table, header +0x0C) with the registry's ids
+        k = port_items.remap_treasure(d, 0x0605E000, {a: b for a, b in ITEM_REMAP.items()})
+        if k: treasure[n] = k
+        if not any(v in to for o, v in w) and not k and not kept: continue
         q = os.path.join(d_out, n)
         open(q, 'wb').write(d)
         out[n] = q
     rep.append(f'S1 scene files linked: {len(out)} files, ' + ', '.join(f'{v:08X} -> {to[v]:08X} x{c}'
-                                                                      for v, c in sorted(count.items())))
+                                                                      for v, c in sorted(count.items()))
+               + f'; treasure rows with S1\'s own items to the registry\'s ids: {treasure}')
     return out
 
 
@@ -736,6 +814,8 @@ def image(a):
     for p in sorted(glob.glob(os.path.join(BANKS, 'new_opt', 'relinked', '*.BIN'))) + ['1ST.BIN']:
         n = os.path.basename(p)
         if n in s3.values(): replace[n] = module_of(n)
+    if os.path.exists(os.path.join(OUT_BANKS, 'X002.BIN')):   # with the scenarios' own items' rows (`banks`)
+        replace['X002.BIN'] = os.path.join(OUT_BANKS, 'X002.BIN')
     s3sc = os.path.join(BANKS, NEWOUT, 'S3')                    # S3's scene files (option off: the same as on)
     for i, n in s3.items():
         if n.startswith('X1') and i not in reuse and os.path.exists(os.path.join(s3sc, n)): replace[n] = os.path.join(s3sc, n)

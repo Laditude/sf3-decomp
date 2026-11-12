@@ -3854,7 +3854,7 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
 - 1ST's game-frame counter (0x06029A18) stands still for long stretches outside the field (Gabriel's room's talk):
   a "stopped" test needs another sign (the picture).
 
-## S1's battle engine against S3's (code, 13 Nov 2026; `SCENARIO_BANKS.md` §13.8)
+## S1's battle engine against S3's (code, 12 Nov 2026; `SCENARIO_BANKS.md` §13.8)
 
 - **S1's Titan** (S1 X013 0x0608256C, after every hit, where S3 has the empty 0x06082584): for target unit > 59 with
   monster id 0x6A, if its record's HP *before* the hit is above 5,000 and the snapshot's HP after it at most 4,999:
@@ -3864,7 +3864,12 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
 - **The title warp** (X002 export 2, warp 0x309): S1's X002 (0x0602A65A) goes to scene 4 entry 2 (S1's X1DREAM),
   S3's to scene 1 entry 2 (S3's X1DREAM).
 - **S1's battle sheets** reach further than S3's: XBTL102's and XBTL198's last frames start at 0x5194C and 0x511AA
-  from the sheet's start at 0x00210000 (S3's largest, XBTL92, at 0x4B8AC).
+  from the sheet's start at 0x00210000 (S3's largest, XBTL92, at 0x4B8AC). The combat scenes don't reach them
+  (12 Nov 2026: XBTL102's whole battle 102 on the decomp engine, the sheet as its file throughout; X014's loads in
+  work RAM-L start at 0x290000). What does is X007's battle start: it loads each active member's map sprites
+  (files 0x68-0x73 in the test) downwards from 0x290000, and with 12 active members the lowest (0x3C60 bytes) starts
+  at 0x002604B0, over XBTL198's last 4,780 bytes (XBTL102's with a twelfth member too). S3's largest sheet leaves
+  about 12 KB clear of 12 members.
 - S1's terrain tables (S1 X012 0x0607B65C-0x0607B91C) are byte rows and lists with two pointer arrays (0x0607B7AC,
   0x0607B8DC); some byte rows read as RAM addresses (0x06050703) and aren't.
 
@@ -4093,6 +4098,16 @@ as it is.
   left half done; the scene's flush is what drops them. Without it their sectors fill the CD buffer and the map's
   file never arrives (state 9 with the scene skipped, 4th action: black screen; build 85's `x014_scene` flushes
   and queues the map's files as the scene does).
+- **The queue's stall inside a combat scene** (12 Nov 2026, Complete S1 battles 107-109 on the decomp engine; the
+  same on unified131): X014 queues its model and stage files with no address before reading their parts
+  (`x014_preload`, export 0, and `x014_stage_queue`: 1ST seeks the file and sets its whole length reading, so its
+  sectors stream into the CD block's 200-sector buffer as read-ahead). When that read-ahead passes 200 sectors
+  (a combat of X1BTL109 at about frame 14,400 of the test run: X8PC739 52, X8PC01X 142, S1's stage 33) and another file's read comes first in the queue
+  (the combat's sound bank F_HONE.TON to sound RAM, callback 0x060128B4), that read gets no sectors: GFS has
+  nothing it can serve, the processor sets 0x0602154C on the read and X014's steps only poll its state (1ST
+  0x060121B8): black picture for good. Nothing in S3's engine lifts it; SF3X's watchdog (build 55, `cart/boot.c
+  cd_queue_tick`) closes the read-ahead-only files after 30 paused frames, and the decomp's scenario layer does the
+  same (`bank_cd_stall`, called by `s1st_load_job` under `OPT_SCENARIO_BANKS`; SCENARIO_BANKS.md 13.8).
 - **Battle Scenes off** (SF3X build 85, `cart/skip.c`): with game state +0xFD = 0 the hook `x007_scene_prep`
   leaves the read-ahead out, and `x014_scene` takes X007's scene call: it goes through the script itself and does
   each command's game changes as above, level-ups through SF3X's cartridge copy of X033 (0x02580D2C, 0x02580DD8,

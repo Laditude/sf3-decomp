@@ -43,6 +43,7 @@ CARTS = {'none': 'None', '4mb': 'Extended RAM (4MB)'}
 MASK = [(0x06030C50, 4),                       # the game state's version word (see above)
         (0x06030C6A, 2)]                       # +0x1A: the map's file id (each disc's own numbering)
 WATCH = [(0x060FA000, 0x2440), (0x06023B04, 2)]
+PLAY_TIME = range(0x06030C54, 0x06030C58)          # game state +4..+7: left out of the battles' verdicts (not hashes)
 
 
 def host(cue, cart, second=False):
@@ -217,13 +218,14 @@ def row_worker(a, row):
     print(('BAD ' if bad else 'ok  ') + line, flush=True)
 
 
-CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)]   # 1ST's error loops (an address error, an undefined
+CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636),   # 1ST's error loops (an address error, an undefined
+         (0x0600A6FC, 0x0600A72A)]                             # (12 Nov 2026: the "ADDRESS ERROR" report's own loop)
 CHARS, MONS = 0x06033BE0, 0x0602BAA0                           # instruction); the records (X002 export 11)
 ROSTER = range(21)                                             # S1's characters (its X033's 21 start rows)
 ACTIVE = 12                                                    # of them active, the rest in reserve: X007 loads every
                                                                # active member's sheet at battle start, downwards from
                                                                # 0x290000 (21 overran the battle's sheet: both images
-                                                               # faulted in X1BTL102/103, 13 Nov 2026)
+                                                               # faulted in X1BTL102/103, 12 Nov 2026)
 
 
 def master_pc(h):
@@ -259,6 +261,12 @@ def battle_play(h, blob, row, bid, a, logic_from=None, shots=None):
         for (x, n), b in zip(lockstep.LOGIC, logic_from):
             h.write(x, b)
         h.write(MASK[0][0], keep)
+        if getattr(a, 'registry_items', False):       # an image with the registry's item ids (meta item_ids): the
+            for c in range(60):                       # characters' item words from SF3X's (12 Nov 2026: Kahn's
+                for o in range(0x2C, 0x38, 2):        # bound Orb 0x1D3, which battles 111/112 scan for)
+                    w = h.r16(CHARS + 0xB0 * c + o)
+                    if w not in (0, 0xFFFF) and 0x1D0 <= (w & 0x1FF) <= 0x1DB:
+                        h.write(CHARS + 0xB0 * c + o, struct.pack('>H', (w & ~0x1FF) | ((w & 0x1FF) - 0x1D0 + 0x12C)))
     if a.roster:                                      # S1's roster in force 1 (both sides alike)
         f0 = bytearray(h.read(0x06030FA0, 30))
         for i in ROSTER:
@@ -351,6 +359,7 @@ def battle_worker(a, row):
     d = os.path.join(rb, 'battles')
     os.makedirs(d, exist_ok=True)
     mb = json.load(open(os.path.join(rb, 'meta.json')))
+    a.registry_items = mb.get('item_ids') == 'registry'
     hb = host(mb['image'], mb['cart'], second=played)
     bb = open(os.path.join(rb, 'base.state'), 'rb').read()
     lb, tb, ob = battle_play(hb, bb, row, bid, a, ref_logic, shots=os.path.join(d, f'{row}_image'))
@@ -358,17 +367,32 @@ def battle_worker(a, row):
     ca, cb = lockstep.changes(la), lockstep.changes(lb)
     ok = ca == cb
     lag = None if ok else lockstep.timing_lag(la[:n], lb[:n])
-    odd = None if ok or lag is not None else lockstep.speed_only(ta, tb, len(ca), len(cb))
-    stop = None if ok or lag is not None else lockstep.stalled(len(ca), len(cb))
-    if stop and not lockstep.bytes_behind(ta, tb): stop = None
     addrs = [x for lo, n_ in lockstep.LOGIC + WATCH for x in range(lo, lo + n_)]
+    # the play time (game state +4..+7) left out of the verdict (12 Nov 2026): it counts the frames each run took, so
+    # a run that ends sooner shows other values. The per-frame hashes (the reference's cached ones too) still hold it:
+    # with only the play time apart the verdict is "the same values apart from speed", never "identical"
+    # and on an image with the registry's item ids, an item word's low byte that differs only by the renumbering
+    # (SF3X's 0x1D0-0x1DB on the reference, 0x12C-0x137 here: Kahn's bound Orb, the bosses' S1 weapons)
+    reg = getattr(a, 'registry_items', False)
+    def renumbered(i, x, y):
+        if not reg or not isinstance(x, list): return False
+        ad = addrs[i]
+        base = 0x06033BE0 if 0x06033BE0 <= ad < 0x06033BE0 + 60 * 0xB0 else 0x060312A0 if 0x060312A0 <= ad < 0x06033BE0 else None
+        if base is None or not (0x2C <= (ad - base) % 0xB0 < 0x38 and ad & 1): return False
+        m = [v - 0xA4 if 0xD0 <= v <= 0xDB else v for v in x]
+        return m[:len(y)] == list(y)[:len(m)]
+    live = lambda r: [e for e in r if addrs[e[0]] not in PLAY_TIME and not renumbered(*e)]
+    odd = None if ok or lag is not None else live(lockstep.speed_only(ta, tb, len(ca), len(cb)))
+    stop = None if ok or lag is not None else lockstep.stalled(len(ca), len(cb))
+    if stop and not live(lockstep.bytes_behind(ta, tb)): stop = None
     verdict = ('identical' if ok else f'identical apart from timing (frames {lag})' if lag is not None else
                (f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
                 + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
                if odd else f'DIFFERS (the image falls behind and stays behind: {stop})' if stop else
                'the same values apart from speed')
     same_end = oa['won'] == ob['won'] and bool(oa['stop']) == bool(ob['stop'])
-    res = dict(row=row, battle=bid, verdict=verdict, states=[len(ca), len(cb)], ref=oa, image=ob, same_end=same_end)
+    res = dict(row=row, battle=bid, verdict=verdict, states=[len(ca), len(cb)], ref=oa, image=ob, same_end=same_end,
+               odd=[[addrs[i], bytes(x[:12]).hex(), bytes(y[:12]).hex()] for i, x, y in odd or []])
     json.dump(res, open(os.path.join(d, f'{row}.json'), 'w'), indent=1)
     def end(o):
         return ((o['stop'] or ('won' if o['won'] else 'not won')) + f' at frame {o["left"] if o["left"] is not None else o["frames"]}'
@@ -405,7 +429,7 @@ UNIT_OBJ = 0x0605C5B0                                          # X008: a unit's 
 
 
 def save(a):
-    """Save in an S1 field scene and continue (13 Nov 2026): from the base (X1OP103), S1's Saraband church (row 44,
+    """Save in an S1 field scene and continue (12 Nov 2026): from the base (X1OP103), S1's Saraband church (row 44,
     X1CHUR01) entered by a request; the leader put beside the priest (actor 0x3D) facing him, C (RetroPad R: talk);
     his greeting and menu (Revive first: he checks the force), then Save: "make a record?" Yes, New, System memory,
     saved; "continue now?" No: the church's quit, the warp 0x309, which in bank 1 is the portal to bank 0's title
@@ -584,7 +608,10 @@ def main():
     if a.step == 'boot':
         a.image = a.args[0]; a.frames = a.frames or 30000
         os.makedirs(os.path.join(OUT, a.tag), exist_ok=True)
-        json.dump(dict(image=os.path.abspath(a.image), cart=a.cart), open(os.path.join(OUT, a.tag, 'meta.json'), 'w'))
+        # item_ids: the image's S1 items have the registry's ids (images from 12 Nov 2026, s1f on; SCENARIO_BANKS.md
+        # 13.8.9): the synthetic bases' item words are translated from the reference's SF3X ids
+        json.dump(dict(image=os.path.abspath(a.image), cart=a.cart, item_ids='registry'),
+                  open(os.path.join(OUT, a.tag, 'meta.json'), 'w'))
         boot(a)
     elif a.step == 'base':
         a.image = None
