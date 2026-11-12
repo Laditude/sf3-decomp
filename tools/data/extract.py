@@ -11,11 +11,12 @@ import os, sys, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from common import disc, round_trip, write_csv, WORK_DATA, TAGS
-import items, spells, characters, classes, specials, monsters, friendship, art, scenery
+import items, spells, characters, classes, specials, monsters, friendship, art, scenery, scenefiles, battles, shops
 
 ALL = [items.TABLE, spells.TABLE, spells.WEAPON_TABLE, specials.TABLES[0], *specials.TABLES[1:], classes.TABLE, classes.WEAPON_TYPES,
        characters.TABLE, characters.CLASSES_TABLE, characters.PROMOTIONS, characters.HEROES, monsters.TABLE,
-       monsters.TABLES[1], *friendship.TABLES, *art.TABLES, *scenery.TABLES]
+       monsters.TABLES[1], *friendship.TABLES, *art.TABLES, *scenery.TABLES, *scenefiles.TABLES, *battles.TABLES,
+       *shops.TABLES]
 BY_NAME = {t.name: t for t in ALL}
 
 

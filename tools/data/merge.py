@@ -404,6 +404,8 @@ class Merge:
         o.update(art.merged(self))
         import scenery
         o.update(scenery.merged(self))
+        import scenefiles, battles, shops     # the scene files' tables, battles, shops: stacked by disc (§9c)
+        for mod in (scenefiles, battles, shops): o.update(mod.merged(self))
         for n in list(o): o[n] = project_ids(n, *o[n])
         return self
 
@@ -554,7 +556,7 @@ def validate(m):
         for c in head:
             base = c.split('@')[0]
             col = cols.get(base)
-            if col is None or not col.stored or col.fmt == 'raw' or base in key and len(key) == 1: continue
+            if col is None or not col.stored or col.fmt in ('raw', 'text') or getattr(col, 'fixed', False) or base in key and len(key) == 1: continue
             for r in rows:
                 v = (r.get(c) or '').strip()
                 if v in ('', SAME, NONE): continue

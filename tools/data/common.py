@@ -131,7 +131,8 @@ def disc(tag, path=None):
 # ----------------------------------------------------------------------------------------------- columns
 class Col:
     """a column: name, stored (written back) or info, codec, what it means and where the engine reads it.
-    fmt: 'u' unsigned, 's' signed (decimal), 'x' unsigned in hex (ids, flags), 'raw' bytes as hex digits;
+    fmt: 'u' unsigned, 's' signed (decimal), 'x' unsigned in hex (ids, flags), 'raw' bytes as hex digits, 'text' a
+    name or a list the table's own code reads (a file name, space-separated ids);
     size: bytes (or 0.5 for a nibble); ref: the table an id refers to (the merge checks it); valid: (lo, hi) the
     values that make sense (the merge warns outside it; the codec range is the hard limit)"""
     def __init__(self, name, fmt='u', size=1, stored=True, desc='', where='', ref=None, valid=None, width=None):
