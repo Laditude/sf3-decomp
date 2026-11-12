@@ -23,17 +23,30 @@
 #include "sf3.h"
 #include "registry_items.h"    /* the items' ids (ITEM_S1_*: BANK_ITEM_S1) */
 
-/* ---- where the layer lives (no cartridge: docs/SCENARIO_BANKS.md section 8) ------------------------------------
- * GFS's directory table moves from 1ST's 0x06024620 (0x514 entries) to work RAM-L 0x0020B400-0x0020FFFF, the 19 KB
- * zero in every scene state (docs/SAVES_AND_CAPACITY.md section 6); the layer (code, state, the resident buffer) takes
- * 1ST's old table, 15,600 bytes, loaded by X002's main loop at its start from file BANK_LAYER_FILE (the first file
- * after S3's own on the disc: the builder puts it there) */
+/* ---- where the layer lives (docs/SCENARIO_BANKS.md section 8, 13.11) -------------------------------------------
+ * The layer (code, state, the resident buffer) takes 1ST's directory table, 15,600 bytes, loaded by X002's main loop
+ * at its start from file BANK_LAYER_FILE (the first file after S3's own on the disc: the builder puts it there).
+ * GFS's directory table (12 bytes an entry, by file id) moves from there (0x514 entries) to BANK_DIR_TABLE:
+ * - work RAM-L 0x0020B400-0x0020FFFF when every text bank on the disc ends before it (the translation's banks, at most
+ *   0xB35C bytes). Text banks are the only loads into 0x00200000-0x0020FFFF (X002's scene loader, 1ST's X5SAMPLE at
+ *   boot, X001's, X025-X027's and X046's banks); tools/decomp/banks_build.py checks every one on the disc;
+ * - else (the original Japanese banks reach 0xFFD0) the RAM cartridge, BANK_DIR_ON_CART (the builder's choice, 1ST
+ *   built with it): no 19 KB of work RAM, sound RAM or VDP RAM is free in every state of the original discs (measured
+ *   12 Nov 2026 over 1,458 states, SCENARIO_BANKS.md 13.11), and S3 never uses the cartridge.
+ * The layer finds the table through GFS's directory descriptor (BANK_DIR_NOW, which s1st_cd_init fills), so one layer
+ * build serves both */
 #define BANK_LAYER_ADDR     0x06024620
 #define BANK_LAYER_BYTES    0x3CF0                  /* to 0x06028310, 1ST's next variable */
 #define BANK_LAYER_MAGIC    0x424E4B4C              /* 'BNKL': the layer's first word, once it is loaded */
 #define BANK_LAYER_FILE     1186                    /* S3's files are 2-1185 */
-#define BANK_DIR_TABLE      0x0020B400              /* GFS's directory table (12 bytes an entry, by file id) */
-#define BANK_DIR_ENTRIES    ((0x00210000 - BANK_DIR_TABLE) / 12)    /* 1,621 */
+#ifndef BANK_DIR_ON_CART
+#define BANK_DIR_ON_CART    0
+#endif
+#define BANK_DIR_RAML       0x0020B400              /* the table in work RAM-L: text banks must end before it */
+#define BANK_DIR_CART       0x22400000              /* the table on the RAM cartridge (A-bus CS0, cache-through) */
+#define BANK_DIR_TABLE      (BANK_DIR_ON_CART ? BANK_DIR_CART : BANK_DIR_RAML)
+#define BANK_DIR_ENTRIES    ((0x00210000 - BANK_DIR_RAML) / 12)     /* 1,621 (the same in both places) */
+#define BANK_DIR_NOW        MEM32(0x06024618)       /* GFS's descriptor {0, entries, table} at 0x06024610: its table */
 #define BANK_LAYER_READY    (MEM32(BANK_LAYER_ADDR) == BANK_LAYER_MAGIC)
 
 /* ---- the scenarios' own items (data/registry/items.json, docs/REGISTRY.md: ids 0x12C-0x13D) -------------------

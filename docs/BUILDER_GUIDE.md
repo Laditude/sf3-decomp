@@ -76,7 +76,7 @@ In **Your build** you choose what the build is for. The limits and warnings foll
 
 | Target | What it means |
 |---|---|
-| **No cartridge** | a Saturn without the 4 MB RAM cartridge. About 20 KB of the main memory is certainly free (an estimate), and one save has to fit the internal memory (29,548 bytes) |
+| **No cartridge** | a Saturn without the 4 MB RAM cartridge. About 20 KB of the main memory is certainly free (an estimate) with the English translation's text; with the original Japanese text none is (measured), and one save has to fit the internal memory (29,548 bytes) |
 | **4 MB RAM cartridge** | a Saturn with the cartridge in its slot. It gives lots of spare memory, but keeps no saves, so the save size limit stays |
 | **Emulator** | an emulator with its cartridge option on. The limits are pushed |
 
@@ -88,7 +88,9 @@ save, in a battle with 60 enemies) against the one you chose, and a **Saves to**
 memory or needs the external cartridge. If it doesn't fit the one you chose, the builder says so and offers to switch.
 
 Complete is built for No cartridge only, and Enhanced for Emulator only; Definitive lets you pick, starting on No
-cartridge. Figures marked "about" are estimates: the designs they come from aren't built yet.
+cartridge. Figures marked "about" are estimates: the designs they come from aren't built yet. (Open, 12 Nov 2026: a
+Complete or Definitive build that keeps the original Japanese text has no room in the main memory for the list of disc
+files it needs, so for now it is built for the 4 MB RAM cartridge; with the English translation's text it runs without.)
 
 **Characters.** There is no "how many characters" setting. The cast is the original 60 plus what your chosen mods
 add: each character mod adds one character (or the number it says), and the list grows to fit. **Your build** shows
