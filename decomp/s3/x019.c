@@ -47,6 +47,13 @@
 #define ROW_X(r)            (*(s16 *)((r) + 12))
 #define ROW_Y(r)            (*(s16 *)((r) + 14))
 
+/* OPT_FIX_KRAKEN_SLOW (options.h): records 0xA4 Dark Kraken and 0xCA Tentacle Arm take Slow and Support (+0x3E, +0x3F;
+ * 0 and 0 on the disc) at 20 % (here, before the functions: data, no function's text) */
+#if OPT_FIX_KRAKEN_SLOW
+DATA_AT(0x060A3F9E) const u8 x019_kraken_slow_a4[2] = { 20, 20 };     /* 0x060A0EB0 + 76 x 0xA4 + 0x3E */
+DATA_AT(0x060A4AE6) const u8 x019_kraken_slow_ca[2] = { 20, 20 };     /* 0x060A0EB0 + 76 x 0xCA + 0x3E */
+#endif
+
 ORIG(0x060A05B8) s32 x019_first_table(void);
 ORIG(0x060A05E8) s32 x019_table_pick(s16 k);
 ORIG(0x060A0618) u8 *x019_table(s16 k);

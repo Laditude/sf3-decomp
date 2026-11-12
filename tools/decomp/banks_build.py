@@ -247,8 +247,29 @@ def icon_tables(mod, name, offs, lo, hi, end):
 S1_PARTS, S1_PARTS_N = 0x0605AC58, 21                # banks.h BANK_S1_X008_PARTS: S1's characters 0-20
 LAYER_ID, BANK_S3_ID, BANK_S1_ID = 1186, 1187, 1188
 # the option-on builds: the layer, and the engine's bug fixes the layer once carried itself (12 Nov 2026: the CD queue's
-# stall watch, OPT_FIX_CD_STALL, in 1ST; the layer's bank_cd_stall is then never called)
-OPT_FLAGS = '-DOPT_SCENARIO_BANKS=1 -DOPT_FIX_CD_STALL=1'
+# stall watch, OPT_FIX_CD_STALL, in 1ST; the layer's bank_cd_stall is then never called) and the Kraken parts' Slow and
+# Support (OPT_FIX_KRAKEN_SLOW, 12 Nov 2026 evening: bug fixes are on by default). BANKS_OPT_FLAGS overrides (tests)
+OPT_FLAGS = os.environ.get('BANKS_OPT_FLAGS', '-DOPT_SCENARIO_BANKS=1 -DOPT_FIX_CD_STALL=1 -DOPT_FIX_KRAKEN_SLOW=1')
+# OPT_FIX_KRAKEN_SLOW (decomp/include/options.h; the user's decision, 12 Nov 2026): the Kraken parts whose Slow and
+# Support (records +0x3E, +0x3F) are 0 and 0 on their disc take 20 and 20, by scenario: S3's by x019.c's DATA_AT (the
+# relinked X019 build), S2's and the PD's here, in their X019 builds (battle_builds); S1 has no Kraken
+KRAKEN_SLOW = {'S3': (0xA4, 0xCA), 'S2': (0xA4, 0xA5), 'PD': (0xA4, 0x49), 'S1': ()}
+KRAKEN_SLOW_AT, KRAKEN_SLOW_TO = 0x3E, bytes([20, 20])
+
+
+def kraken_slow_on():
+    return '-DOPT_FIX_KRAKEN_SLOW=1' in OPT_FLAGS.split()
+
+
+def kraken_slow(recs, scen):
+    """monster records (76 bytes each, record 0 first) with OPT_FIX_KRAKEN_SLOW's values for the scenario's Kraken parts
+    (each must be 0 and 0, as on the disc)"""
+    out = bytearray(recs)
+    for m in KRAKEN_SLOW[scen]:
+        o = 76 * m + KRAKEN_SLOW_AT
+        if out[o:o + 2] != b'\0\0': sys.exit(f'{scen} monster {m:#x}: Slow/Support {out[o:o + 2].hex()}, not 0 and 0')
+        out[o:o + 2] = KRAKEN_SLOW_TO
+    return bytes(out)
 LAYER_ADDR, LAYER_BYTES = 0x06024620, 0x3CF0
 BUFFER_BYTES = 3 * 2048                           # Complete S1's largest resident part (S1's), whole sectors
 BOOT_ROWS = (0, 1, 2, 3, 0x2B)                    # S3's rows the boot, title, Gabriel's room and the attract use
@@ -571,10 +592,16 @@ def battle_builds(bd, img, rep):
     x19 = bytearray(open(module_of('X019.BIN'), 'rb').read())
     s3x19 = open(os.path.join(WORK, 'S3', 'X019.BIN'), 'rb').read()
     at19 = 0x060A0EB0 - 0x060A0000
-    if struct.unpack_from('>I', x19, 0)[0] != 0x060A0EB0 or x19[at19:at19 + 76 * 212] != s3x19[at19:at19 + 76 * 212] \
-            or nmon > 212:
-        sys.exit('X019\'s build has no stats table of 212 records at 0x060A0EB0')
-    x19[at19:at19 + 76 * nmon] = bd[so:so + 76 * nmon]
+    s3recs = s3x19[at19:at19 + 76 * 212]
+    if kraken_slow_on(): s3recs = kraken_slow(s3recs, 'S3')     # the relinked X019 with the option (x019.c DATA_AT)
+    if struct.unpack_from('>I', x19, 0)[0] != 0x060A0EB0 or x19[at19:at19 + 76 * 212] != s3recs or nmon > 212:
+        sys.exit('X019\'s build has no stats table of 212 records at 0x060A0EB0 (as S3\'s, with the build\'s options)')
+    recs = bd[so:so + 76 * nmon]                    # the port's bank data: the scenario disc's records as they are
+    if kraken_slow_on():
+        recs = kraken_slow(recs, SCEN)
+        if KRAKEN_SLOW[SCEN]: rep.append(f'X019: OPT_FIX_KRAKEN_SLOW: {SCEN}\'s records '
+                                         + ', '.join(f'{m:#x}' for m in KRAKEN_SLOW[SCEN]) + ' Slow/Support 20/20')
+    x19[at19:at19 + 76 * nmon] = recs
     nit = 0                                          # S1's own items in the records (weapon, accessory, items, drop)
     for m in range(nmon):
         for f in (28, 30, 32, 34, 36, 38, 58):

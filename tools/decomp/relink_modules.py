@@ -679,7 +679,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in hybrid.LIBGCC.items()]
         lds += [f'PROVIDE(__fn_0x{t} = 0x{new.get(a, a):08X});' for t, a in fns.items()]
         lds += ['SECTIONS {'] + [f'  {n} 0x{a:08X} : {{ *({n}) }}' for n, a in sorted(place.items(), key=lambda kv: kv[1])]
-        lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
+        lds += [f'  /DISCARD/ : {{ *(.comment) *(.note*) *(.eh_frame*) {hybrid.DATA_AT_DISCARD} }}', '}']
         ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
         elf = os.path.join(work, 'c.elf')
         hybrid.run([hybrid.tool('ld'), '-EB', '-T', ld, '-o', elf, *([wrap] if wrap else []), obj])
@@ -737,6 +737,8 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         if br: raise RelinkError(f'original code that stays branches into C that moves: ' +
                                  ', '.join(f'{pc:08X} {mn} {t:08X}' for pc, mn, t in br[:4]))
         end = max(a + secs[n][0] for n, a in place.items())
+        # DATA_AT (a build option's data, hybrid.py): over the module's data, outside the code region
+        data_at = hybrid.put_data_at(data, x.base, obj, work, [(lo, hi)])
         os.makedirs(out_dir, exist_ok=True)
         out = os.path.join(out_dir, name + '.BIN')
         if not (os.path.exists(out) and open(out, 'rb').read() == bytes(data)):
@@ -752,7 +754,8 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 f'other words updated; {len(symbolised)} numbers in the C symbolised'
                 + (f'; {len(first_fixed)} words naming 1ST updated' if game and name != '1ST' else '')
                 + (f'; {len(first_left)} words in the new code still name a moved 1ST function (numbers left?)'
-                   if first_left else ''))
+                   if first_left else '')
+                + (f'; {len(data_at)} DATA_AT runs over its data' if data_at else ''))
         with open(out + '.map', 'w', encoding='utf-8', newline='\n') as m:
             m.write(head + '\n')
             m.write('islands: ' + ', '.join(f'{s:08X}-{e:08X} {w}' for s, e, w in islands) + '\n')
@@ -764,6 +767,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
             for a, v in middle: m.write(f'not updated (names the middle of a C function): word at {a:08X} = {v:08X}\n')
             for f, ln, v in symbolised: m.write(f'symbolised: {f}:{ln} 0x{v:08X}\n')
             for a, v, w in first_fixed: m.write(f'1ST word at {a:08X}: {v:08X} -> {w:08X}\n')
+            for ln in data_at: m.write(ln + '\n')
             for a, v in first_left: m.write(f'in the new code, a word naming 1ST\'s moved {v:08X} at {a:08X}\n')
         print(head, flush=True)
         if verbose:
