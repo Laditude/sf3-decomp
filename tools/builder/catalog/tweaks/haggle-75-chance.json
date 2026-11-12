@@ -5,7 +5,7 @@
   "name": "Haggle Adjustment",
   "status": "planned",
   "order": 50,
-  "summary": "Change the haggle chance to any value.",
+  "summary": "Change how often a shop offers its next rare item when you leave.",
   "applies_to": [
     "S1",
     "S2",
@@ -15,21 +15,28 @@
     "type": "sf3sync"
   },
   "description": [
-    "Changes the haggle chance to any value. The default in the original is 10% (to be confirmed).",
-    "In the translation patcher this is \"Haggle 75% Chance\": Haggling in shops succeeds 75% of the time."
+    "When you leave a shop, the game may offer the town's next rare item (X023 0x0607A004, x023_offer): 2 chances in 16 (12.5 %) in the original. Each item is offered once, at full price; a refused offer goes into the shop's deals (the standard behaviour, kept).",
+    "This item changes the chance to 25, 50, 75 or 100 %. The price stays full price. HQ kiosks will follow this setting when the HQ mod adds them.",
+    "In the translation patcher a similar item is \"Haggle 75% Chance\"."
   ],
   "x-type": "Shops",
   "settings": [
     {
       "id": "chance",
-      "label": "Haggle chance (%)",
-      "type": "int",
-      "min": 0,
-      "max": 100,
-      "default": 75,
-      "help": "The chance a haggle succeeds. The original's value is believed to be 10% (to be confirmed); the translation patcher's version uses 75%."
+      "label": "Offer chance",
+      "type": "choice",
+      "default": "12.5",
+      "choices": [
+        {"value": "12.5", "label": "12.5 % (original)"},
+        {"value": "25", "label": "25 %"},
+        {"value": "50", "label": "50 %"},
+        {"value": "75", "label": "75 %"},
+        {"value": "100", "label": "100 %"}
+      ],
+      "help": "The chance, each time you leave a shop, that it offers the town's next rare item. The original is 2 in 16 (12.5 %)."
     }
   ],
+  "x-decided": "12 Nov 2026 (the user, item sheet row 4): default 12.5 (original), builder choices 12.5/25/50/75/100, full price, refused offers into the deals as S3 does, HQ kiosks with the later HQ mod.",
   "x-reference": {
     "translation_patcher_item": "Haggle 75% Chance",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"

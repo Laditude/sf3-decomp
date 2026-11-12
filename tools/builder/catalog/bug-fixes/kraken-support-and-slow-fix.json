@@ -5,21 +5,24 @@
   "name": "Kraken Slow",
   "status": "planned",
   "order": 50,
-  "summary": "The Kraken head and arms are vulnerable to support and slow again.",
+  "summary": "The Kraken's head and limbs that ignore Slow and Support take them (20 %).",
   "applies_to": [
     "S2",
+    "S3",
     "PD"
   ],
   "source": {
     "type": "sf3sync"
   },
   "description": [
-    "The Kraken's head and arms are vulnerable to support and slow again (the vulnerability is restored).",
-    "In the translation patcher this is \"Kraken Support and Slow Fix\": Support and Slow spells work on the Kraken's head and arms."
+    "Some of the Kraken's parts have 0 % in their monster records' Slow and Support values (+0x3E/+0x3F), so those spells do nothing to them, unlike the other limbs (25/25). This sets 20 % Slow and 20 % Support on them.",
+    "Records: S2 0xA4 Dark Kraken and 0xA5 Kraken Arm (battle 215); the PD's 0xA4 Dark Kraken and 0x49 Kraken Leg (PD battle 1); S3's unused 0xA4 Dark Kraken (so a new battle that places it gets the fix too). Monster list: Work/analysis/slow_boost.md.",
+    "A bug fix: on by default."
   ],
   "x-type": "Battle",
+  "x-decided": "12 Nov 2026 (the user, item sheet row 10): a bug; 20 % for both values; fix S3's unused copy too.",
   "x-reference": {
     "translation_patcher_item": "Kraken Support and Slow Fix",
-    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher (the patcher uses 25 %)"
   }
 }
