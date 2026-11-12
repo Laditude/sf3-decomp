@@ -954,3 +954,30 @@ then whether to recall the earlier adventures) answered by input: No to Scenario
 No to the recall question. The state after the answers is `Work/banks/test/ref_s2/answered_s2.state` (a real-play
 state: inputs only; `Work/banks/scratch/ref_s2_probe.py`); from it the boot (`banks_s1test.py boot ... --start`, tag
 ref_s2b) reaches S2's scenes 46 at frame 188, 47 at 580 and 7 at 10,671.
+
+**Power-on to S2's first battle** (image s2a, the cartridge off, 40,000 frames, the title input): S3's title, Gabriel's
+room, Begin and the name entry, then the portal into bank 2 at frame 5,359 and S2's scenes 46 (X1OP201), 47
+(X1SNIOKI) at 5,882 and 7 (X1BTL201, S2's first battle) at 16,011: the reference's order, and 47 to 7 in 10,129
+frames against the reference's 10,091. The pictures show the same scenes: the opening's flight over the sea, the
+harbour with Medion's portrait (from S2's X022 build), battle 201's map (`Work/banks/test/s2a/cmp_ref.png`). The
+built S2 scene files name no cartridge RAM but one word: S2's X1DREAM (rows 4-5, its file menu and ending) keeps
+SF3X's scene API 9 at 0x0605F700, the port's COMPLETE-save patch (`tools/port/port_scenes.py` code_patches, with two
+more at 0x0605F53C and 0x0605F544); not on the opening's path, open for S2's ending.
+
+**Provisional choices for S2** (the user's to make; the same as S1's): 12. Complete S2 starts as Complete S1 (§13.3,
+1): S3's boot, title, Gabriel's room and name entry, then S2's new game through the portal on S3's opening; S2's own
+title scenes (rows 2-3, X1OPMOV with its own X5JINMEI, which the port skipped) are not on the path. 13. S2's
+game-state values at its new game are S2's own (above: 0xF321, 500 gold, scenario and force 2, Medion the leader and
+only member), as §13.3, 2. 14. The title return from inside S2 goes to S3's Gabriel's room, as §13.8.6, 1.
+
+**Battle 201 and after** (12 Nov 2026, `Work/banks/scratch/s2_after_btl.py`: the battle harness's play from the boot's
+end, the force on the AI, a forced win after 40,000 frames): the reference leaves battle 201 after 4,397 frames into
+X1SNIOKI entry 9, where the field takes a request 1,960 frames later (its base, tag ref_s2b). The image **hangs** in
+battle 201 about 13,400 frames into that play (the boot's own confirm-only play had run on through its 40,000
+frames): the picture and 1ST's game-frame counter stand still, the master processor loops at 1ST 0x0601B3B6 (PR
+0x0601B3B2), no CD read is queued (0x0602154C 0, no load record), the stack holds 0x06072520 and 0x0601060E; the
+state is `Work/banks/test/s2a/hang201.state`. Not traced yet. The battle runs on S3's monster tables (S2's monster
+records, the battle block and the rest of §13.8's builds are not made for S2 yet), and S2's battle 201 has scripts for
+its own monsters (0x82's AI mode after 2 turns, 0x83's flag 0x46), so S2's battle builds come first. Until then the
+field rows (47-56, the first town and its church) and save and continue (`banks_s1test.py save --church 54`; S2's
+priest is actor 0x3D as S1's) have no base on the image.

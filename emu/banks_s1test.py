@@ -463,9 +463,9 @@ def save(a):
         w = where(h)
         say(f'{t}: table {w[0]:08X} scene {w[1]} entry {w[2]}' if w else f'{t}: no game state')
         return w
-    request(h, 44, 0); run(600); state('the church (row 44)'); shot('church')
+    request(h, a.church, 0); run(600); state(f'the church (row {a.church})'); shot('church')
     lead = h.read(h.r32(GS) + 0x100, 1)[0]
-    lo, po = h.r32(UNIT_OBJ + 4 * lead), h.r32(UNIT_OBJ + 4 * 0x3D)
+    lo, po = h.r32(UNIT_OBJ + 4 * lead), h.r32(UNIT_OBJ + 4 * a.priest)
     px, pz = (struct.unpack('>i', h.read(po + o, 4))[0] >> 16 for o in (12, 20))
     h.write(lo + 12, struct.pack('>i', (px + 30) << 16)); h.write(lo + 20, struct.pack('>i', pz << 16))
     h.write(lo + 8, struct.pack('>H', 0xC000)); h.write(lo + 104, struct.pack('>hh', px + 30, pz))
@@ -522,7 +522,7 @@ def save(a):
             b = ()
         run(1, b)
         w = where(h)
-        if w and w[0] not in NOT_S1 and w[1] == 44:
+        if w and w[0] not in NOT_S1 and w[1] == a.church:
             loaded = f; break
     state(f'after Continue ({loaded} frames)'); shot('continued')
     gs = h.r32(GS)
@@ -535,7 +535,7 @@ def save(a):
         run(1, ('B',) if f % 60 in range(30, 33) and f < 4000 else ())
         if f >= 4000 and f % 40 == 0:
             cand = h.state_bytes()
-            request(h, 44, 0); run(3)
+            request(h, a.church, 0); run(3)
             ok = taken(h)
             h.load_state(cand)
             if ok: control = f; break
@@ -604,6 +604,8 @@ def main():
     ap.add_argument('--frames', type=int, default=None); ap.add_argument('--jobs', type=int, default=4)
     ap.add_argument('--start'); ap.add_argument('--probe', type=int, default=41)
     ap.add_argument('--one', type=int)
+    ap.add_argument('--church', type=int, default=44, help='save: the church row (S1 44 X1CHUR01; S2 54 X1SARCHR)')
+    ap.add_argument('--priest', type=lambda x: int(x, 0), default=0x3D, help='save: the priest actor')
     ap.add_argument('--cap', type=int, default=60000, help='battles: frames before the forced win')
     ap.add_argument('--reverse', action='store_true', help='battles: the rows from the last')
     ap.add_argument('--ref-only', action='store_true', help='battles: only the reference\'s runs (kept for the rounds)')
