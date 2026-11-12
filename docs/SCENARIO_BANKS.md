@@ -1196,3 +1196,27 @@ The layer finds the table through GFS's descriptor (0x06024618, which s1st_cd_in
 `banks_build.py image` builds on S3JP by default (`--base translated` for the translated image). Open: on real
 hardware the cartridge wants SCU's A-bus set-up before 1ST's GFS start (the values are in Sega's cartridge
 documentation; emulators don't need it); not done.
+
+**Tests** (images s1q and s2i: S3JP, the table on the cartridge, `--cart 4mb`; against s1o and s2g, the same build on
+the translated image, whose checks past the boot were run now too; `Work/banks/test/<tag>`; SYNTHETIC where a base or the
+AI plays). Image s1r (the translated base with this layer, the table in work RAM-L) boots as s1o.
+- **Complete S1**: boot through S3's title, Gabriel's room and name entry to the portal and S1's scenes 38, 39, 40 at
+  frames 4,425, 4,953, 8,567 (s1o 5,353, 5,881, 9,495): S1's part takes the same frames, S3's part 928 fewer; save and
+  continue passed; S1's ending as on s1o (160.10, X032's COMPLETE save, scene 2.1). The 36 battle rows: the same
+  verdicts as s1o's and s1n's (15 the same values apart from speed, 21 course-of-battle bytes; rows 8, 24, 26 the
+  reference stops and the image ends, 36 the known XBTL198 fault, §13.8.7) but one: see below.
+- **Complete S2**: boot to 46, 47 and battle 201 at 4,430, 4,993, 15,122 (s2g 930 frames later each); battle 201 won after
+  4,218 frames (s2g 4,193) -> 47.9; the field rows 47-56 against the reference: nine the same values apart from speed,
+  row 52 one byte of the object pool at the base's frame 0 (0x060FA5EA, the case seen on s2b); save and continue
+  passed (0xF321); the ending as s2g (the COMPLETE save, scene 2.1, the portal to Gabriel's room and S3's title).
+- **From the Japanese text, as expected**: S3's own scenes on the way in (Gabriel's room, the name entry, the file menu)
+  are Japanese and print faster, so every later frame count is lower (the boot's 928-930 frames, Continue 150-270
+  frames sooner, the scene pictures an animation frame apart); the heroes' default names are Japanese (half-width
+  katakana, e.g. シンビオス for Synbios) and appear so in S1's and S2's English dialogue and battle windows, which
+  shifts battle timings by a few frames (battle 201 25 frames).
+- **A fault that isn't the table's** (open): late in some S1 battle rows a combat scene goes black or shows "CD READ
+  ERROR! PLEASE CHECK CD AND PICKUP LENS." and the battle never ends: on s1q row 17 (battle 0x0C; the main loop waits
+  in SGL's frame sync), on s1o rows 23 (0x12; 1ST's undefined-instruction report) and 154 (0x20); s1n, the build before
+  the original modules and the Kraken option, passed all three, and each image passes the others' rows: it moves with
+  the timing. Rerun of s1o's row 23 with the table checked every 300 frames: unchanged to the end (s1q's is on the
+  cartridge, which the game doesn't touch).

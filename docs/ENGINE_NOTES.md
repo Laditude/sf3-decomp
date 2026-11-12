@@ -3899,6 +3899,12 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   swaps); 1ST's load slots (0x060237E4, 8 x {id, sectors left, handle}) keep files open by id, so a slot with a
   swapped id is closed first (GFS 0x0601A344 then 0x06019C98, as 1ST does).
 - A part read past a file's end (1ST 0x06012510 with more bytes than the file has) never completes.
+- (code + states, 12 Nov 2026; `SCENARIO_BANKS.md` §13.11) **Only text banks load into 0x00200000-0x0020FFFF**: X002's
+  scene loader (the row's +6), 1ST's start (`s1st_main` loads X5SAMPLE, file 0x314, before X002 runs: right after
+  GFS starts), X001 (0x2E3 X5BTL99), X025-X027, X1ASPI_H and X1BEERJI (0x300 X5JINMEI), X046 (0x301 X5KANSHO); 1ST's
+  start clears 0x00200000-0x002FFFFF. The original Japanese banks are 0xC508-0xFFD0 bytes (each its own kanji, codes
+  0x100 + n: 15,552-22,128 bytes), the translation's 0x88F8-0xB35C. Over 1,458 states (364 of the original S3 disc)
+  no 1 KB of work RAM-L, sound RAM or VDP2 VRAM and no 4 KB of work RAM-H is zero in all: the game fills the machine.
 - S1's X008 0x0605B700 (4 textures freed, the handles at S1 0x0605E400) is S3's X008 export 12 (handles 0x0605CC90).
   S1's X022 0x0607082C is a join with its message (S3 has the pieces as X002 export 23 and X003 exports 14/23/39), and
   S1's X022 0x0607140C sets a sprite unit's frames (+4 0x42C/0x428, +28 0x1798/-1).
