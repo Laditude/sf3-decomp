@@ -135,7 +135,7 @@ ORIG(0x0605F188) undefined4 f_0605F188(void)
     iVar8 = iVar8 + 1;
     puVar3 = puVar3 + 1;
   } while (iVar8 < 0x2e00);
-  (*(code *)0x24312a0)(0x1a9,0x6048d00);
+  bank_pd_file_load_wait(0x1a9,0x6048d00);
   s1st_wait_frames(0x1e);
   (*(volatile u32 *)0x06064D7C) = 0;
   s1st_task_add(FN(0x0605F0A4),0);
@@ -324,9 +324,9 @@ ORIG(0x0605F188) undefined4 f_0605F188(void)
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   s1st_09D0C(1,0);
-  (*(code *)0x2431290)(0x192,0x6080000);
-  (*(code *)0x2431290)(0x196,0x6088000);
-  (*(code *)0x24312a0)(0x1a4,0x24312b8);
+  bank_pd_file_load(0x192,0x6080000);
+  bank_pd_file_load(0x196,0x6088000);
+  bank_pd_file_load_wait(0x1a4,bank_pd_x039_base);
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 1;
   x002_flag_clear(0x113);
   x002_flag_clear(0x10f);
@@ -358,7 +358,7 @@ ORIG(0x0605F928) void f_0605F928(int param_1,int param_2,undefined4 param_3)
     s1st_debug_print_hex(a0,0x13,0x16);
     s1st_wait_frames(0x5a);
   }
-  (*(code *)0x2431280)((int)psVar3[1],param_3,(uint)uVar1 << 0xb,a0,FN(0x0605F8FC),param_3);
+  bank_pd_file_load_cb((int)psVar3[1],param_3,(uint)uVar1 << 0xb,a0,FN(0x0605F8FC),param_3);
   s1st_load_wait();
   return;
 }
@@ -385,7 +385,7 @@ ORIG(0x0605FA08) undefined4 f_0605FA08(int param_1)
         (*(volatile u8 *)0x06061A58) = 0xff;
         return 0xffffffff;
       }
-      (*(code *)0x2431280)((int)*psVar3,param_1,(uint)*puVar1 * 0x800,a0,FN(0x0605F8FC),param_1);
+      bank_pd_file_load_cb((int)*psVar3,param_1,(uint)*puVar1 * 0x800,a0,FN(0x0605F8FC),param_1);
       param_1 = param_1 + a0;
       s1st_debug_print_dec(a0_01,0x13,0xe);
       s1st_debug_print_hex(a0,0x13,0xf);

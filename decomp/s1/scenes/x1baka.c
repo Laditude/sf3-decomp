@@ -261,7 +261,7 @@ ORIG(0x0605E610) void f_0605E610(void)
   x022_actor_set_anim(0x4a,3);
   x022_actor_wait_anim(0x4a);
   x022_say(0x4a,0x80);
-  (*(code *)0x27180e0)(0xc,1);
+  bank_s1_x022_join(0xc,1);
   x022_actor_set_anim(0,3);
   x022_actor_wait_anim(0);
   x022_wait(0xf);

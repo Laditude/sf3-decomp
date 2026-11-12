@@ -50,7 +50,7 @@ ORIG(0x0605E274) undefined4 f_0605E274(void)
     x022_cutscene_start(0x06061AD8);
     ((s32 (*)())f_0605EBD8)();
     x002_flag_set(0x548);
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -208,7 +208,7 @@ ORIG(0x0605E4D8) undefined4 f_0605E4D8(int param_1)
     if (iVar3 == 0) {
       iVar3 = x002_flag_test(0x290);
       if ((iVar3 != 0) && (iVar3 = 0, iVar2 == 0)) {
-        iVar2 = (*(code *)0x2431270)(3,((short *)((u8 *)pipe_frame + 0x0)));
+        iVar2 = bank_s1_force_list(3,((short *)((u8 *)pipe_frame + 0x0)));
         iVar4 = 0;
         if (0 < iVar2) {
           do {
@@ -304,7 +304,7 @@ ORIG(0x0605F958) undefined1 f_0605F958(void)
   int iVar4;
   
   iVar4 = 0;
-  iVar1 = (*(code *)0x2431270)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar1 = bank_s1_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
   if (0 < iVar1) {
     iVar2 = 0;
     do {
@@ -913,7 +913,7 @@ ORIG(0x0605EF98) void f_0605EF98(undefined4 param_1,int param_2,int param_3,int 
   x012_unit_set_trigger_mask(0x3f,0x3d);
   x012_cost_fill(10);
   iVar2 = 1;
-  (*(code *)0x2718428)(0x3d, 0x1, 0x4900000, 0x1);
+  bank_s1_x022_obj_lit(0x3d, 0x1, 0x4900000, 0x1);
   x012_cost_fill(0x14);
   dVar4 = 0x606191c;
   x012_path_dirs(0x3d,0x606191c);
@@ -1067,7 +1067,7 @@ ORIG(0x0605E6A8) void f_0605E6A8(void)
   undefined4 *puVar1;
 
   x002_cutscene_begin();
-  (*(code *)0x2431260)(0x43c,0x2d0000);
+  bank_s1_file_load_wait(0x43c,0x2d0000);
   x005_sprite_register_sheet(0x2d0000);
   s1st_load_wait();
   x022_actors_add(0x6061b78);
@@ -1090,7 +1090,7 @@ ORIG(0x0605E6A8) void f_0605E6A8(void)
   x022_wait(5);
   x022_say(0x11,0x80);
   x022_wait(10);
-  (*(code *)0x27180e0)(0x11, 0x1);
+  bank_s1_x022_join(0x11, 0x1);
   x022_wait(10);
   x022_say(0x11,0x80);
   x022_wait(10);
@@ -1122,13 +1122,13 @@ ORIG(0x0605E6A8) void f_0605E6A8(void)
 ORIG(0x0605E870) undefined4 f_0605E870(void)
 {
   /* funcdiff: --stub 06070060=0,06070030=0,06070468=0,0605EF98=0 --nargs 06070468=0,0605EF98=0,06070060=1,06070030=2 */
-  (*(code *)0x2431250)(0x15c,0);
+  bank_s1_file_load(0x15c,0);
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   x002_cutscene_begin();
   FUN_06070468();
   x022_load_char_sprites(0x6061c98,0x2d0000);
-  (*(code *)0x2431260)(0x43b,0x210000);
+  bank_s1_file_load_wait(0x43b,0x210000);
   x005_sprite_register_sheet(0x210000);
   x002_flag_set(0x131);
   x022_cutscene_start(0x6061bc0);

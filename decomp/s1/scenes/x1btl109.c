@@ -366,7 +366,7 @@ ORIG(0x0605E4F8) undefined4 f_0605E4F8(void)
     x012_e19(0x3d,0x80,dVar3,iVar5);
     x012_cost_fill(0x20,iVar1,dVar3,iVar5,a4,a5);
     x002_flag_set(0x458);
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -384,7 +384,7 @@ ORIG(0x0605E4F8) undefined4 f_0605E4F8(void)
   }
   iVar1 = x002_flag_test(0x459);
   if (iVar1 == 0) {
-    (*(code *)0x2431250)(0x153,0x6070000);
+    bank_s1_file_load(0x153,0x6070000);
   }
   return 0;
 }
@@ -603,7 +603,7 @@ ORIG(0x0605EEE4) undefined4 f_0605EEE4(void)
   s32 a;
 
   if (x002_flag_test(0x459) != 1) {
-    ((s32 (*)())0x2431250)(0x15c, 0);
+    bank_s1_file_load(0x15c, 0);
     s1st_fade_to_black(0x73, 0x1e);
     s1st_fade_wait();
     x002_cutscene_begin();

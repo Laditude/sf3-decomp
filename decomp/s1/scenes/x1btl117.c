@@ -198,7 +198,7 @@ ORIG(0x0605E8D8) undefined4 f_0605E8D8(void)
     x022_cutscene_start(0x06060CA0);
     ((s32 (*)())f_0605EED4)();
     x002_flag_set(0x490);
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -399,7 +399,7 @@ ORIG(0x0605F434) void f_0605F434(undefined4 param_1,undefined4 param_2,int param
   x012_e19(0xf,0x80,dVar2,param_4);
   x012_cost_fill(10,iVar1,dVar2,param_4);
   iVar1 = 1;
-  (*(code *)0x27180e0)(0xf,1);   /* the port's hook reads r5 too (its low nibble and a mask; every other file passes
+  bank_s1_x022_join(0xf,1);   /* the port's hook reads r5 too (its low nibble and a mask; every other file passes
                                   * it); 11 Nov 2026: the 1 was left out */
   x012_cost_fill(10,iVar1,dVar2,param_4);
   x012_e19(0xf,0x80,dVar2,param_4);
@@ -487,13 +487,13 @@ ORIG(0x0605EB2C) undefined4 f_0605EB2C(void)
   }
   iVar1 = x002_flag_test(0x491);
   if (iVar1 == 0) {
-    (*(code *)0x2431250)(0x15c,0);
+    bank_s1_file_load(0x15c,0);
     s1st_fade_to_black(0x73,0x1e);
     s1st_fade_wait();
     x002_cutscene_begin();
     FUN_06070468();
     x012_range_from_cost(0x6060da8,0x2d0000);
-    (*(code *)0x2431260)(0x459,0x210000);
+    bank_s1_file_load_wait(0x459,0x210000);
     x005_sprite_register_sheet(0x210000);
     x002_flag_set(0x131);
     x012_battle_deploy(0x6060dbc);

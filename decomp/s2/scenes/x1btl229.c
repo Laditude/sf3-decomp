@@ -774,12 +774,12 @@ ORIG(0x0605ED54) void f_0605ED54(void)
   pipe_list[3] = 1;
   pipe_list[4] = 0xffff;
   s1st_sound_cmd(0xf0);
-  ((s32 (*)())0x2431210)(0x173,0);
+  bank_s2_file_load(0x173,0);
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   x002_cutscene_begin();
   FUN_06070468();
-  ((s32 (*)())0x2431220)(0x486,0x210000);
+  bank_s2_file_load_wait(0x486,0x210000);
   x005_sprite_register_sheet(0x210000);
   x012_range_from_cost(pipe_list, 0x2d0000);
   x012_battle_deploy(0x6062280);

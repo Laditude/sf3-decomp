@@ -1731,7 +1731,7 @@ ORIG(0x06060E64) void f_06060E64(int param_1,undefined4 param_2,int param_3,int 
 
   
   a0 = (int)(short)param_1;
-  (*(code *)0x2431220)(0x17a,0x6078000);
+  bank_s2_file_load_wait(0x17a,0x6078000);
   (*(volatile u32 *)0x06023B04) = 0x9e4;
   x003_msg_arg_set(a0,5);
   a1 = 0x80;

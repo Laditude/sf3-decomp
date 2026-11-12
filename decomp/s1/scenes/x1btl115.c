@@ -180,7 +180,7 @@ ORIG(0x0605E454) void f_0605E454(void)
   iVar1 = 0x270;
   ((s32 (*)())f_0605E258)(0x3d,0xb0, 0x270);
   x012_e19(0x3d,0x80,iVar1,a3_00);
-  (*(code *)0x2431250)(0x153,0);
+  bank_s1_file_load(0x153,0);
   x002_scene_load_files(1);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();

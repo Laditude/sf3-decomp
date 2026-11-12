@@ -190,7 +190,7 @@ ORIG(0x0605E99C) undefined4 f_0605E99C(undefined4 param_1,undefined4 param_2,int
     x012_cost_fill(0x14,iVar1,a2,a3);
     x012_e36(0,3);
     x002_flag_set(0x40e);
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -420,7 +420,7 @@ ORIG(0x0605EED0) undefined4 f_0605EED0(undefined4 param_1,undefined4 param_2,int
   
   iVar1 = x002_flag_test(0x40f);
   if (iVar1 == 0) {
-    (*(code *)0x2431250)(0x15c,0);
+    bank_s1_file_load(0x15c,0);
     s1st_fade_to_black(0x73,0x1e);
     s1st_fade_wait();
     x002_cutscene_begin();

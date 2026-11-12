@@ -454,7 +454,7 @@ ORIG(0x0605EE50) undefined4 f_0605EE50(void)
   iVar1 = x002_flag_test(0x455);
   if (iVar1 == 0) {
     x007_map_reset();
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -1081,7 +1081,7 @@ ORIG(0x0605F44C) undefined4 f_0605F44C(void)
   /* funcdiff: --stub 0602A330=0,0602A33C=0,0601423C=0,06014090=0,06070468=0,02431250=0 --nargs 0601423C=2,02431250=2 */
   /* cutscene: the fade and the sprite free are stubbed, compared by arguments */
   if (x002_flag_test(0x456) == 0) {
-    (*(code *)0x2431250)(0x15c,0);
+    bank_s1_file_load(0x15c,0);
     s1st_fade_to_black(0x73,0x1e);
     s1st_fade_wait();
     x002_cutscene_begin();

@@ -7,6 +7,7 @@
  * assembly at 0x060153D8-0x06016F6B and 0x060170F0-0x06017277), the real-time gouraud library (0x06013224-
  * 0x060137BB), CDC, GFS, the compiler's helpers and ZSYS. Functions too big for their slots go to the cartridge at 0x025B0000 (hybrid.py --ovl 025B0000). */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: the directory table's place (s1st_cd_init) */
 
 #define s1st_print_str      CALLF(FN(0x0600D298), void, (u32, u32))    /* SGL: a string at a text cell */
 #define s1st_print_hex      CALLF(FN(0x0600D2B4), void, (u32, u32))    /* SGL: a number in hex there */
@@ -975,7 +976,9 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
 }
 
 /* the loader set up: its queues and the 16 read records cleared, the 8 load slots emptied, GFS set up (9 open files,
- * the directory at 0x06024620, 0x514 entries) until it succeeds (error -23: back to the BIOS's menu); 0 */
+ * the directory at 0x06024620, 0x514 entries) until it succeeds (error -23: back to the BIOS's menu); 0.
+ * OPT_SCENARIO_BANKS: the directory at BANK_DIR_TABLE (work RAM-L, 1,621 entries: S3's files and a scenario's), its
+ * old place the scenario layer's (banks.h) */
 ORIG(0x06011B54) s32 s1st_cd_init(void)
 {
     s32 i;
@@ -993,8 +996,8 @@ ORIG(0x06011B54) s32 s1st_cd_init(void)
         MEM32(0x060237E4 + i * 12 + 4) = 0;
     }
     MEM32(0x06024610) = 0;
-    MEM32(0x06024614) = 0x514;
-    MEM32(0x06024618) = 0x06024620;
+    MEM32(0x06024614) = OPT_SCENARIO_BANKS ? BANK_DIR_ENTRIES : 0x514;
+    MEM32(0x06024618) = OPT_SCENARIO_BANKS ? BANK_DIR_TABLE : 0x06024620;
     do {
         MEM32(0x060243F0) = gfs_init(9, 0x0602258C, 0x06024610);
         if ((s32)MEM32(0x060243F0) == -23)

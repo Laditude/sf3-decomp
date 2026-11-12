@@ -68,7 +68,7 @@ ORIG(0x0605E15C) void f_0605E15C(void)
   x022_wait(5);
   x022_say(0x11,0x80);
   x022_wait(10);
-  (*(code *)0x27180e0)(0x11,1);
+  bank_s1_x022_join(0x11,1);
   x022_wait(10);
   x022_say(0x11,0x80);
   x022_wait(10);

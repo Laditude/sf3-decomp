@@ -620,7 +620,7 @@ ORIG(0x0605F188) void f_0605F188(void)
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   if (0 < iVar7) {
-    (*(code *)0x2431250)(0x162,0x6078000);
+    bank_s1_file_load(0x162,0x6078000);
     x022_wait(10);
     x003_msg_arg_set(iVar7,5);
     x022_say(-1,0x80);
@@ -671,7 +671,7 @@ ORIG(0x0605F188) void f_0605F188(void)
       x008_field_levelup(7);
     }
   }
-  (*(code *)0x2431250)(0x158,0x6088000);
+  bank_s1_file_load(0x158,0x6088000);
   s1st_load_wait();
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
@@ -985,7 +985,7 @@ LAB_0605f5b2:
   x022_wait(10);
   x022_say(8,0x80);
   x022_wait(10);
-  (*(code *)0x27180e0)(8,1);
+  bank_s1_x022_join(8,1);
   s1st_sound_cmd(0x238);
   x022_wait(0x30);
   s1st_sound_cmd(0x239);

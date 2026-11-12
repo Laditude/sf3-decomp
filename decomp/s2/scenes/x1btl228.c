@@ -1433,7 +1433,7 @@ ORIG(0x06061BE8) undefined4 f_06061BE8(void)
     *(undefined1 *)(iVar1 + 0x99) = 1;
     iVar4 = (int)(short)((short)iVar4 + 1);
   } while (iVar4 < 0x84);
-  sVar3 = (*(code *)0x2431230)(2,list);
+  sVar3 = bank_s2_force_list(2,list);
   iVar4 = 0;
   iVar1 = 1;
   if (0 < sVar3) {

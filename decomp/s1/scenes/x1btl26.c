@@ -71,7 +71,7 @@ ORIG(0x0605E1CC) undefined4 f_0605E1CC(void)
 
 
   
-  (*(code *)0x2718428)(0x3d,1);
+  bank_s1_x022_obj_lit(0x3d,1);
   iVar1 = x002_flag_test(0x799);
   if (iVar1 != 0) {
     x012_ai_strategy_item(0x3d,0x10000000,0x10000000);

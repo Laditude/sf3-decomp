@@ -624,7 +624,7 @@ ORIG(0x0605E3E8) void f_0605E3E8(void)
   pipe_frame[8] = -1;
   x002_flag_set(0x846);
   x002_cutscene_begin();
-  (*(code *)0x2431220)(0x4a8,0x210000);
+  bank_s2_file_load_wait(0x4a8,0x210000);
   x005_sprite_register_sheet(0x210000);
   x002_flag_set(0x131);
   x012_range_from_cost((int)pipe_frame,0x268000);
@@ -1116,7 +1116,7 @@ ORIG(0x0605F128) void f_0605F128(void)
   if (iVar4 == 0) {
     *(volatile int *)&pipe_frame[20] = 1;
   }
-  (*(code *)0x2431220)(0x4a9,0x210000);
+  bank_s2_file_load_wait(0x4a9,0x210000);
   x005_sprite_register_sheet(0x210000);
   x002_flag_set(0x131);
   if (*(volatile int *)&pipe_frame[20] != 0) {

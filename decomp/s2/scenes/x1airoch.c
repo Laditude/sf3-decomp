@@ -176,7 +176,7 @@ ORIG(0x0605EA74) void f_0605EA74(int param_1)
   fr[32] = 0;
   (*(code *)0x28c00c)(1);
   (*(code *)0x28c048)(0x990,0x990);
-  iVar5 = (*(code *)0x2431230)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar5 = bank_s2_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));
   iVar9 = 0;
   if (0 < iVar5) {
     do {

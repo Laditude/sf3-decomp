@@ -12,7 +12,7 @@ ORIG(0x0605E090) int f_0605E090(void)
   int iVar1;
   
   x002_cutscene_begin();
-  (*(code *)0x2431250)(0x15d,0x6078000);
+  bank_s1_file_load(0x15d,0x6078000);
   s1st_load_wait();
   x033_set_class(0x3d,2, 0x998, 0x98f);
   iVar1 = x002_cutscene_end();
@@ -24,7 +24,7 @@ ORIG(0x0605E0E4) int f_0605E0E4(void)
   int iVar1;
   
   x002_cutscene_begin();
-  (*(code *)0x2431250)(0x15d,0x6078000);
+  bank_s1_file_load(0x15d,0x6078000);
   s1st_load_wait();
   x033_level_to(0x3e,0x66, 0x9c5, 0x98f);
   iVar1 = x002_cutscene_end();

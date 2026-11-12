@@ -133,16 +133,16 @@ ORIG(0x0605E1B0) void f_0605E1B0(undefined2 *param_1,short param_2,short param_3
 
 ORIG(0x0605E358) void f_0605E358(void)
 {
-  (*(code *)0x2431290)(0x1a1,0x6088000);
-  (*(code *)0x2431290)(0x1a2,0x6078000);
+  bank_pd_file_load(0x1a1,0x6088000);
+  bank_pd_file_load(0x1a2,0x6078000);
   s1st_load_wait();
   return;
 }
 
 ORIG(0x0605E394) void f_0605E394(void)
 {
-  (*(code *)0x2431290)(0xb7,0x2d0000);
-  (*(code *)0x2431290)(0x19a,0x6070000);
+  bank_pd_file_load(0xb7,0x2d0000);
+  bank_pd_file_load(0x19a,0x6070000);
   return;
 }
 
@@ -178,7 +178,7 @@ ORIG(0x0605E8AC) undefined4 f_0605E8AC(int param_1,undefined4 param_2,int param_
   
   if (param_1 == 0) goto LAB_0605e8c4;
 LAB_0605eaa2:
-  (*(code *)0x2431290)(0x19e,0x6078000);
+  bank_pd_file_load(0x19e,0x6078000);
   f_0605EEB4();
   (*(volatile u32 *)0x06023B04) = 0x9ae;
   x012_e19(0x3d,0x80,param_3,param_4);
@@ -468,7 +468,7 @@ ORIG(0x0605E45C) undefined4 f_0605E45C(void)
   (*(volatile u32 *)0x06062398) = s1st_vdp1_slot_find_free();
   iVar5 = s1st_vdp1_slot_alloc((*(volatile u32 *)0x06062398),0x140,0xe0,1,0,0x20);
   f_0605E1B0(0x60623b0,0,0,0x140,0xe0,iVar5,0);
-  (*(code *)0x24312a0)(0xb4,iVar5);
+  bank_pd_file_load_wait(0xb4,iVar5);
   (*(volatile u32 *)0x0606239C) = s1st_vdp1_slot_find_free();
   iVar5 = s1st_vdp1_slot_alloc((*(volatile u32 *)0x0606239C),0x18,0x20,1,0,0x20);
   f_0605E1B0(0x60623d0,10,0xffffffe0,0x18,0x20,iVar5,0);
@@ -533,12 +533,12 @@ ORIG(0x0605E45C) undefined4 f_0605E45C(void)
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_sound_cmd(0xf0);
   f_0605E394();
-  (*(code *)0x2431290)(0x192,0x6080000);
-  (*(code *)0x2431290)(0x196,0x6088000);
+  bank_pd_file_load(0x192,0x6080000);
+  bank_pd_file_load(0x196,0x6088000);
   s1st_fade_wait();
   s1st_load_wait();
   iVar5 = x002_chapter_file_id();
-  (*(code *)0x24312a8)(iVar5,0x6061b98,0,0x800);
+  bank_pd_s3_file_load_part_wait(iVar5,0x6061b98,0,0x800);
   x003_window_palette(0x6061b98);
   s1st_wait_frames(1);
   x002_flag_clear(0x15a);

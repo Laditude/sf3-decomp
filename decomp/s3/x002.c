@@ -2,8 +2,13 @@
  * (0x0602A000-0x0602A3F7, 12 bytes each: mov.l, jmp) lead to the functions: unit records, event flags, items,
  * spells, classes, friendship, the stat recompute, and the tables behind them (the spell table 0x0602F16C, ...).
  * Every other module calls through the stubs, which stay as they are. Functions not in this file are still the
- * original machine code (tools/decomp/hybrid.py). */
+ * original machine code (tools/decomp/hybrid.py).
+ * OPT_SCENARIO_BANKS (docs/SCENARIO_BANKS.md section 10): the main loop loads the scenario layer and asks it before
+ * each scene's row is read; the per-front maps, the portraits' tables, the load and the new game consult it (banks.h;
+ * each only once the layer is loaded, BANK_LAYER_READY). The save's hook (bank_before_save) waits for the save's
+ * campaign block: a single scenario's save needs none (the bank is its version word). */
 #include "sf3.h"
+#include "banks.h"
 
 /* 1ST */
 #define s1st_shl         CALLF(0x06020C6C, s32, (s32, s32))     /* r4 << r5 (the original compiler's shift helper) */
@@ -442,6 +447,7 @@ ORIG(0x0602B374) s32 x002_load(u8 *buf)
     s1st_clear_words(0x060312A0, 0xA50);
     r = x002_save_data(buf, 0);
     GS[0xFD] = (*(u32 *)(MEM32(0x06004F10) + 16) & 0x200) ? 0 : 1;
+    if (OPT_SCENARIO_BANKS && BANK_LAYER_READY) bank_after_load(0, *(u32 *)GS);   /* the bank by the version word */
     return r;
 }
 
@@ -500,6 +506,7 @@ ORIG(0x0602B7FC) s32 x002_force_restore(s32 which)
  * map object (+92 low nibble 1; its model, *(+88) + 34) in the table 0x0602D3B0 ({model, portrait, ?}, -1 ended); -1
  * for a negative id or none */
 __attribute__((optimize("no-tree-switch-conversion")))
+#define LEADER_FACE(f)  (OPT_SCENARIO_BANKS && BANK_LAYER_READY ? bank_leader_face(f) : (f))
 ORIG(0x0602B918) s32 x002_portrait(s32 id)
 {
     const s16 *t = (const s16 *)0x0602D3B0;
@@ -509,14 +516,18 @@ ORIG(0x0602B918) s32 x002_portrait(s32 id)
     if (id & 0x800) return id & 0x7FF;
     if (id == 60) {
         k = g[0x102];
-        if (k == 2) return 0xF0;
+        if (k == 2) return LEADER_FACE(0xF0);
         if (k > 2) {
             if (k != 3) return 0;
-            return sc > 93 ? 0xB4 : 0xD9;
+            return sc > 93 ? LEADER_FACE(0xB4) : LEADER_FACE(0xD9);
         }
-        return k == 1 ? 0xF6 : 0;
+        return k == 1 ? LEADER_FACE(0xF6) : 0;
     }
-    if (id <= 60) return id + x002_class_tier(id) * 60;
+    if (id <= 60) {
+        if (OPT_SCENARIO_BANKS && BANK_LAYER_READY && (k = bank_actor_face(id)) >= 0) return k;
+        return id + x002_class_tier(id) * 60;
+    }
+    if (OPT_SCENARIO_BANKS && BANK_LAYER_READY && bank_npc_faces()) t = (const s16 *)bank_npc_faces();
     o = map_object(id);
     if (!o) return -1;
     if ((o[92] & 15) != 1) return -1;
@@ -610,6 +621,7 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     r = CALLF(0x06078000, s32, (void))();
     *(s16 *)(GS + 16) = 0x2B;
     *(s16 *)(GS + 18) = 4;
+    if (OPT_SCENARIO_BANKS && BANK_LAYER_READY) bank_new_game_arm();   /* a bank's new-game portal may open */
     return r;
 }
 
@@ -1085,11 +1097,12 @@ ORIG(0x0602CDC0) s32 x002_front_row(void)
 {
     s32 scene = *(s16 *)(GS + 16), sc = GS[0x101], i;
     u8 *row = (u8 *)(*(u32 *)0x06030260 + scene * 16), *e = (u8 *)0x06030264;
-    u32 v;
+    u32 v, n = 9;
     if (!*(s16 *)(row + 4)) return 0;
     if ((u32)(sc - 1) > 3) return 0;
+    if (OPT_SCENARIO_BANKS && BANK_LAYER_READY && bank_fronts(&n)) e = (u8 *)bank_fronts(&n);   /* the bank's */
     for (i = 0; *(s32 *)e != scene; e += 40)
-        if (++i > 8) return 0;
+        if (++i >= (s32)n) return 0;
     v = e[3 + sc];
     if (!v) v = e[4];
     if (v) *(s16 *)(row + 8) = v;
@@ -1483,6 +1496,10 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         *(s16 *)(GS + 16) = 0;
         *(s16 *)(GS + 18) = 1;
     }
+    if (OPT_SCENARIO_BANKS) {                     /* the scenario layer in, its state reset (bank 0) */
+        s1st_load_file(BANK_LAYER_FILE, BANK_LAYER_ADDR);
+        if (BANK_LAYER_READY) bank_reset();
+    }
     *(u32 *)0x060214C8 = 0;
     PREFETCHED = -1;
     LOADED_X1 = -1;
@@ -1566,6 +1583,8 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             x002_flag_clear_stub(0x113);
             s1st_fade_wait();
         }
+        /* the cut's moves and portals; after a switch the module set is loaded again (the bank's builds) */
+        if (OPT_SCENARIO_BANKS && BANK_LAYER_READY && bank_scene_request() > 1) set = -1;
         row = SCENE_ROW;
         entry = *(s16 *)(GS + 18);
         x002_scene_files(0);

@@ -135,7 +135,7 @@ ORIG(0x0605F8B8) void f_0605F8B8(short param_1,undefined4 param_2,int param_3,in
   int a0;
   
   a0 = (int)(short)(param_1 * 10);
-  (*(code *)0x2431210)(0x17a,0x6078000);
+  bank_s2_file_load(0x17a,0x6078000);
   (*(volatile u32 *)0x06023B04) = 0x99e;
   x003_msg_arg_set((s16)(a0),5);
   x012_e19(-1,0x80,param_3,param_4);
@@ -155,7 +155,7 @@ ORIG(0x0605F8B8) void f_0605F8B8(short param_1,undefined4 param_2,int param_3,in
   f_0605F864(0x1f,(s16)(a0));
   f_0605F864(0x20,(s16)(a0));
   f_0605F864(0x21,(s16)(a0));
-  (*(code *)0x2431210)(0x16f,0x6088000);
+  bank_s2_file_load(0x16f,0x6088000);
   s1st_load_wait();
   return;
 }
@@ -861,7 +861,7 @@ ORIG(0x0605F38C) void f_0605F38C(void)
   
   x002_cutscene_begin();
   dVar4 = 0x210000;
-  (*(code *)0x2431220)(0x4ba, 0x210000);
+  bank_s2_file_load_wait(0x4ba, 0x210000);
   x005_sprite_register_sheet(0x210000);
   dVar3 = 0x6062240;
   x012_battle_deploy(0x6062240);

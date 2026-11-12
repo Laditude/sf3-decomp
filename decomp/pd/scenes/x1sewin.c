@@ -51,7 +51,7 @@ ORIG(0x0605E164) void f_0605E164(void)
       iVar2 = iVar2 + 8;
     } while (iVar3 < 10);
     iVar2 = 1;
-    (*(code *)0x2431290)(0x1a4,0x24312b8);
+    bank_pd_file_load(0x1a4,bank_pd_x039_base);
     s1st_load_wait();
     (*(volatile u32 *)0x06060668) = 0;
     (*(volatile u32 *)0x0606066C) = 0;
@@ -211,7 +211,7 @@ ORIG(0x0605E778) void f_0605E778(void)
       }
       if ((*(volatile s16 *)0x06060660) == 3) {
         (*(code *)0x60c0118)();
-        (*(code *)0x24312b8)(0x182,(int)*(short *)((*(volatile u32 *)0x06060674) * 2 + 0x6060810));
+        bank_pd_voice_play(0x182,(int)*(short *)((*(volatile u32 *)0x06060674) * 2 + 0x6060810));
       }
     }
     break;
@@ -766,7 +766,7 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   s1st_09D0C(1,2);
   s1st_task_add(FN(0x0605F288),0x100);
   x002_cutscene_begin();
-  (*(code *)0x2431290)(8,0x2d0000);
+  bank_pd_file_load(8,0x2d0000);
   s1st_vdp_queue(0x6061778,0x25f00600,0x200);
   s1st_load_wait();
   iVar1 = x022_actor_get(0);
@@ -775,7 +775,7 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   f_0605E164();
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
-  (*(code *)0x2431290)(0xb7,0x2d0000);
+  bank_pd_file_load(0xb7,0x2d0000);
   s1st_load_wait();
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 1;
   x002_cutscene_end();

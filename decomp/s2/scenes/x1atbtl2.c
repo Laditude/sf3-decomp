@@ -48,7 +48,7 @@ ORIG(0x0605E0F4) void f_0605E0F4(int param_1)
     uVar2 = psVar4[iVar3 * 4 + 3];
     (*(volatile u32 *)0x06062C40) = (*(volatile u32 *)0x06062C40) + (uint)uVar2 * -0x10;
     s1st_debug_print_hex((*(volatile u32 *)0x06062C40),0x20,2);
-    (*(code *)0x2431200)
+    bank_s2_file_load_cb
               ((int)psVar4[1],(*(volatile u32 *)0x06062C40),(uint)uVar1 << 0xb,(uint)uVar2 * 0x10,FN(0x0605E0C8),
                (*(volatile u32 *)0x06062C40));
   }

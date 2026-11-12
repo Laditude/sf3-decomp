@@ -112,7 +112,7 @@ ORIG(0x0605E620) undefined4 f_0605E620(void)
   (*(undefined2 *)((u8 *)pipe_frame + 0xC)) = 0xffff;
   iVar1 = x002_flag_test(0x49b);
   if (iVar1 == 0) {
-    (*(code *)0x2431250)(0x15c,0);
+    bank_s1_file_load(0x15c,0);
     s1st_fade_to_black(0x73,0x1e);
     s1st_fade_wait();
     x002_cutscene_begin();
@@ -659,7 +659,7 @@ ORIG(0x0605E888) void f_0605E888(int param_1,int param_2,int param_3,int param_4
   iVar1 = 0x80;
   x012_e19(10,0x80);
   x012_cost_fill(10);
-  (*(code *)0x27180e0)(10,1);
+  bank_s1_x022_join(10,1);
   iVar1 = 3;
   x012_e36(0x3d,3);
   x012_unit_set_ai_mode(0x3d);

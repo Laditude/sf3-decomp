@@ -61,7 +61,7 @@ ORIG(0x0605E0D4) int f_0605E0D4(void)
   int iVar1;
   
   x002_cutscene_begin();
-  (*(code *)0x2431220)(0x174,0x6078000);
+  bank_s2_file_load_wait(0x174,0x6078000);
   x033_set_class(8,0xc, 0x9a0, 0x997);
   iVar1 = x002_cutscene_end();
   return iVar1;
@@ -73,7 +73,7 @@ ORIG(0x0605E120) int f_0605E120(void)
   
   f_06064124(0xef);
   x002_cutscene_begin();
-  (*(code *)0x2431220)(0x174,0x6078000);
+  bank_s2_file_load_wait(0x174,0x6078000);
   x033_level_to(2,0x65, 0x9cd, 0x997);
   iVar1 = x002_cutscene_end();
   return iVar1;
@@ -107,7 +107,7 @@ ORIG(0x060623F4) int f_060623F4(int param_1,int param_2)
   int iVar1;
   
   x022_portrait_open(param_1,0x2c,0x34,0x80);
-  (*(code *)0x2431220)(0x177,0x6078000);
+  bank_s2_file_load_wait(0x177,0x6078000);
   iVar1 = 0x5a;
   x003_msg_window(param_2,0x5a,0x14,0x81);
   s1st_load_wait();
@@ -123,7 +123,7 @@ ORIG(0x060623F4) int f_060623F4(int param_1,int param_2)
       break;
     case 3:
       x002_force_party_resize(0xc);
-      iVar1 = (*(code *)0x2431230)(2,0);
+      iVar1 = bank_s2_force_list(2,0);
       if (iVar1 == 0) {
         x003_msg_window(param_2 + 0x11,0x5a,0x14,0x81);
       }
@@ -596,8 +596,8 @@ ORIG(0x0605E260) void f_0605E260(void)
   /* funcdiff: --stub 06078000=0 */
   /* the scene loads X033 (file 0x176) to 0x06078000 and calls its export 0; the test does not load it, so both versions ran junk there and ended wherever their registers led; stubbed, the call and its arguments are compared */
   x002_cutscene_begin();
-  (*(code *)0x2431210)(0x2ea,0x200000);
-  (*(code *)0x2431210)(0x176,0x6078000);
+  bank_s2_file_load(0x2ea,0x200000);
+  bank_s2_file_load(0x176,0x6078000);
   s1st_load_wait();
   ((void (*)())0x06078000)();
   x002_scene_load_files(0x5d);

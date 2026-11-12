@@ -37,7 +37,7 @@ ORIG(0x0605E108) void f_0605E108(void)
   x002_cutscene_begin();
   x022_actor_turn_toward(0x3e,0);
   x022_wait(10);
-  (*(code *)0x2431250)(0x15d,0x6078000);
+  bank_s1_file_load(0x15d,0x6078000);
   s1st_load_wait();
   x033_level_to(0x3e,0x65, 0x9ad, 0x977);
   x022_actor_turn_to(0x3e,-0x8000);

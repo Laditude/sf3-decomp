@@ -527,7 +527,7 @@ ORIG(0x0605E3C4) void f_0605E3C4(void)
   x012_e19(0x3d,0x80,iVar3,iVar4);
   x012_e19(0x3e,0x80,iVar3,iVar4);
   (*(volatile u32 *)0x06023AF4) = 0x1e;
-  (*(code *)0x2431210)(0x16a,0);
+  bank_s2_file_load(0x16a,0);
   x002_scene_load_files(1);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
@@ -958,7 +958,7 @@ ORIG(0x0605EDFC) void f_0605EDFC(void)
   list[2] = 21;
   list[3] = 1;
   list[4] = -1;
-  (*(code *)0x2431210)(0x173,0);
+  bank_s2_file_load(0x173,0);
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   x002_cutscene_begin();

@@ -52,7 +52,7 @@ ORIG(0x0605E4B0) undefined4 f_0605E4B0(void)
       f_0605FDD4(0x74);
     }
   }
-  (*(code *)0x2431250)(0x153,0);
+  bank_s1_file_load(0x153,0);
   x002_scene_load_files(1);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
@@ -392,7 +392,7 @@ ORIG(0x0605E6AC) undefined4 f_0605E6AC(void)
   (*(undefined2 *)((u8 *)pipe_frame + 0x10)) = 0xffff;
   iVar1 = x002_flag_test(0x48f);
   if (iVar1 == 0) {
-    (*(code *)0x2431250)(0x15c,0);
+    bank_s1_file_load(0x15c,0);
     s1st_fade_to_black(0x73,0x1e);
     s1st_fade_wait();
     x002_cutscene_begin();

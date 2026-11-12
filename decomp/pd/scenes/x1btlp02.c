@@ -72,7 +72,7 @@ ORIG(0x0605E28C) __attribute__((optimize("no-tree-switch-conversion", "no-jump-t
   }
   x002_flagbyte_set(0xce0,iVar3);
 switchD_0605e2d2_default:
-  (*(code *)0x2431290)(0x19a,0);
+  bank_pd_file_load(0x19a,0);
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   x002_cutscene_begin();

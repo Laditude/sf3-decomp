@@ -157,7 +157,7 @@ ORIG(0x0605E4B0) undefined4 f_0605E4B0(undefined4 param_1,undefined4 param_2,int
     x012_cost_fill(0x14,iVar2,dVar3,iVar4,a4,in_pr);
     x012_e19(0x3d,0x80,dVar3,iVar4);
     x002_flag_set(0x43c);
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -434,7 +434,7 @@ ORIG(0x0605E964) undefined4 f_0605E964(undefined4 param_1,undefined4 param_2,int
   s1st_fade_wait();
   x012_range_from_cost(0x606187c,0x2d0000);
   dVar4 = 0x210000;
-  (*(code *)0x2431260)(0x43a, 0x210000);
+  bank_s1_file_load_wait(0x43a, 0x210000);
   x005_sprite_register_sheet(0x210000);
   x002_flag_set(0x131);
   x012_battle_deploy(0x60617d4);

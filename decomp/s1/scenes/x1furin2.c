@@ -591,7 +591,7 @@ ORIG(0x0605EAA4) undefined4 f_0605EAA4(void)
     x022_set_color_base(-0x1a,-0x1a,-0x1a);
     s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     x022_wait(10);
-    (*(code *)0x2718428)(3,1);
+    bank_s1_x022_obj_lit(3,1);
     s1st_sound_cmd(0x20f);
     x022_set_color_base(-0x1c,-0x1c,-0x1c);
     s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
@@ -620,7 +620,7 @@ ORIG(0x0605EAA4) undefined4 f_0605EAA4(void)
     x022_set_color_base(-0x2c,-0x2c,-0x2c);
     s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     x022_wait(10);
-    (*(code *)0x2718428)(3,0);
+    bank_s1_x022_obj_lit(3,0);
     x022_set_color_base(-0x2e,-0x2e,-0x2e);
     s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     x022_wait(10);

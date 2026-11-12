@@ -262,7 +262,7 @@ ORIG(0x0605E89C) void f_0605E89C(void)
   x022_actor_run_script(0x47,0x605fd8c);
   x022_say(0xe,0x80);
   x022_say(-1,0x80);
-  (*(code *)0x27180e0)(0xe,1);
+  bank_s1_x022_join(0xe,1);
   x002_flag_set(0x46d);
   x022_wait(0xf);
   x022_actor_run_script(0xe,0x605fcd0);

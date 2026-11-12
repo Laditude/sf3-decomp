@@ -155,7 +155,7 @@ ORIG(0x0605E7E8) undefined4 f_0605E7E8(uint param_1)
   s1st_task_add(FN(0x0605E1B4),0x100);
   s1st_task_add(FN(0x0605E5A4),0x100);
   s1st_fade_in(0x73,0x1e);
-  (*(code *)0x2431290)(0x19a,0x6070000);
+  bank_pd_file_load(0x19a,0x6070000);
   bVar1 = pad_moves == 0;
   do {
     if (bVar1) {
@@ -280,7 +280,7 @@ ORIG(0x0605E1F0) undefined4 f_0605E1F0(void)
   bVar2 = 4 < sVar1;
   if (!bVar2) {
     s1st_debug_print(0x605e1dc,0xf,0xe);
-    (*(code *)0x24312a0)(0x1a1,0x6088000);
+    bank_pd_file_load_wait(0x1a1,0x6088000);
     (*(code *)0x6088084)();
     iVar4 = (*(code *)0x6088138)();
     if (iVar4 == 0) goto LAB_0605e282;
@@ -302,13 +302,13 @@ ORIG(0x0605E1F0) undefined4 f_0605E1F0(void)
         s1st_load_wait();
         (*(volatile u32 *)0x06064FE8) = 9999;
         s1st_fade_wait();
-        (*(code *)0x24312a0)(0x161,0x25c30000);
+        bank_pd_file_load_wait(0x161,0x25c30000);
         iVar4 = f_0605E7E8(iVar4);
         if (iVar4 == 0) {
           (*(volatile u32 *)0x06064FE8) = 9999;
-          (*(code *)0x24312a0)(0x99,0x25e40000);
+          bank_pd_file_load_wait(0x99,0x25e40000);
           uVar5 = f_0605E078();
-          (*(code *)0x24312a0)(uVar5,0x2e0000);
+          bank_pd_file_load_wait(uVar5,0x2e0000);
           x003_text_graphics_load();
           x003_text_init(0);
           s1st_wait_frames(1);
@@ -317,7 +317,7 @@ ORIG(0x0605E1F0) undefined4 f_0605E1F0(void)
           return 0;
         }
         s1st_wait_frames(10);
-        (*(code *)0x24312a0)(0x15a,0x25c30000);
+        bank_pd_file_load_wait(0x15a,0x25c30000);
         iVar4 = 0;
         s1st_task_remove(FN(0x0605E5A4));
         if (bVar2) {
@@ -344,20 +344,20 @@ ORIG(0x0605E1F0) undefined4 f_0605E1F0(void)
     bVar3 = bVar2;
 LAB_0605e282:
     x002_opening();
-    (*(code *)0x24312a0)(0x15a,0x25c30000);
+    bank_pd_file_load_wait(0x15a,0x25c30000);
     s1st_sound_cmd(0x27);
     s1st_sound_pump();
     s1st_task_add(FN(0x0605E1B4),0x100);
     s1st_fade_in(0x73,0x1e);
-    (*(code *)0x2431290)(0x99,0x25e40000);
-    (*(code *)0x2431290)(0x189,0x6036800);
-    (*(code *)0x2431290)(0x18b,0x603c900);
-    (*(code *)0x2431290)(0x18c,0x6043d00);
-    (*(code *)0x2431290)(0x18e,0x6054500);
-    (*(code *)0x2431290)(0x192,0x6080000);
-    (*(code *)0x2431290)(0x196,0x6088000);
-    (*(code *)0x2431290)(0x199,0x6068000);
-    (*(code *)0x2431290)(0x19a,0x6070000);
+    bank_pd_file_load(0x99,0x25e40000);
+    bank_pd_file_load(0x189,0x6036800);
+    bank_pd_file_load(0x18b,0x603c900);
+    bank_pd_file_load(0x18c,0x6043d00);
+    bank_pd_file_load(0x18e,0x6054500);
+    bank_pd_file_load(0x192,0x6080000);
+    bank_pd_file_load(0x196,0x6088000);
+    bank_pd_file_load(0x199,0x6068000);
+    bank_pd_file_load(0x19a,0x6070000);
     s1st_wait_frames(10);
     bVar2 = bVar3;
 LAB_0605e300:
@@ -368,7 +368,7 @@ LAB_0605e300:
     f_0605E098(0x6064ff0,0,0x38,0xc0,0x20,0x25c20000,0);
     s1st_load_wait();
     iVar6 = x002_chapter_file_id();
-    (*(code *)0x24312a0)(iVar6,0x2e0000);
+    bank_pd_s3_file_load_wait(iVar6,0x2e0000);
     x003_text_graphics_load();
     s1st_task_add(FN(0x0605E164),0x100);
     (*(volatile u32 *)0x06064FE8) = 10;

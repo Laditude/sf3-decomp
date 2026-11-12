@@ -18,7 +18,7 @@ ORIG(0x0605E078) void f_0605E078(void)
   s1st_debug_print(0x605e06c,10,5);
   x002_cutscene_begin();
   (*(volatile u32 *)0x06023B04) = 0x9bd;
-  (*(code *)0x2431220)(0x4bd,0x210000);
+  bank_s2_file_load_wait(0x4bd,0x210000);
   x005_sprite_register_sheet(0x210000);
   x022_cutscene_start(0x606063c);
   x022_camera_move(0x2100000,-1,0x1300000,0);

@@ -7,8 +7,11 @@
  * (tools/decomp/hybrid.py --ovl 02708000).
  *
  * 23 functions are X007's twins (scratch twins.py: the same instructions, addresses apart): copied from x007.c with
- * the addresses moved (scratch make_x008.py) and the item window's four messages changed. */
+ * the addresses moved (scratch make_x008.py) and the item window's four messages changed.
+ * OPT_SCENARIO_BANKS (docs/SCENARIO_BANKS.md section 13): in a bank of S1's scenes the scene's actors are numbered as
+ * S1's X008 numbers them (export 2 and the look-up by id). */
 #include "sf3.h"
+#include "banks.h"
 
 #define NO_TABLES           __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a value
                                                                       chosen by cases stays code (GCC makes a
@@ -1069,7 +1072,7 @@ ORIG(0x06055F30) void x008_place_names(void)
 ORIG(0x06055FE8) void x008_statics_place(u32 list, s32 id)
 {
     s16 *e = (s16 *)list;
-    s32 i, uid = 0, f;
+    s32 i, uid = 0, f, k = 0, s1 = OPT_SCENARIO_BANKS && BANK_LAYER_READY && bank_s1_numbering();
     u8 *o, *sp;
     for (i = 0; i <= 3; i++)
         if (!STATIC_LISTS[i]) {
@@ -1077,8 +1080,19 @@ ORIG(0x06055FE8) void x008_statics_place(u32 list, s32 id)
             break;
         }
     if (e[0] == -1) return;
-    for (;; e += 12) {
+    for (;; e += 12, k++) {
         if (id > 90) return;
+        /* S1's placement (S1 X008 0x0605767C) tests an actor's condition before the actor takes an id: one left out
+         * takes none, and the layer notes it for the look-up below (SF3X's research: X1BALSA's cutscene moves actor
+         * 73, S1's 13th placed) */
+        if (s1) {
+            f = e[1];
+            if (e[0] > 59 && f != -1 && ((f & 0x1000) ? !x002_flag_stub(f & 0xFFF) : x002_flag_stub(f & 0xFFF))) {
+                bank_s1_leave_out(i, k, 1);
+                goto next;
+            }
+            bank_s1_leave_out(i, k, 0);
+        }
         if (e[0] <= 59)
             uid = e[0];
         else if (e[0] <= 0x2705)
@@ -1186,7 +1200,7 @@ ORIG(0x06056360) u8 *x008_unit_obj(u32 id)
  * code, a scene actor (61 on) by its place among the entries above 60, as export 2 numbered them; 0 for none */
 ORIG(0x0605637C) s16 *x008_static_entry(s32 id)
 {
-    s32 i, next = 61;
+    s32 i, next = 61, k, s1 = OPT_SCENARIO_BANKS && BANK_LAYER_READY && bank_s1_numbering();
     s16 *e = 0;
     for (i = 0; i <= 3; i++) {
         e = (s16 *)STATIC_LISTS[i];
@@ -1197,8 +1211,9 @@ ORIG(0x0605637C) s16 *x008_static_entry(s32 id)
                 if (e[0] == id)
                     goto found;
         } else {
-            for (; e[0] != -1; e += 12)
+            for (k = 0; e[0] != -1; e += 12, k++)
                 if (e[0] > 60) {
+                    if (s1 && bank_s1_left_out(i, k)) continue;   /* S1: an actor left out has no id */
                     if (next == id)
                         goto found;
                     next++;

@@ -16,20 +16,20 @@ ORIG(0x0605E1A4) undefined4 f_0605E1A4(void)
   
   do {
     x002_opening();
-    (*(code *)0x2431250)(0x76,0x25e40000);
-    (*(code *)0x2431250)(0x14b,0x6036800);
-    (*(code *)0x2431250)(0x14d,0x603c900);
-    (*(code *)0x2431250)(0x14e,0x6046000);
-    (*(code *)0x2431250)(0x150,0x6054500);
-    (*(code *)0x2431250)(0x154,0x6080000);
-    (*(code *)0x2431250)(0x158,0x6088000);
-    (*(code *)0x2431250)(0x15b,0x6068000);
-    (*(code *)0x2431250)(0x15c,0x6070000);
+    bank_s1_file_load(0x76,0x25e40000);
+    bank_s1_file_load(0x14b,0x6036800);
+    bank_s1_file_load(0x14d,0x603c900);
+    bank_s1_file_load(0x14e,0x6046000);
+    bank_s1_file_load(0x150,0x6054500);
+    bank_s1_file_load(0x154,0x6080000);
+    bank_s1_file_load(0x158,0x6088000);
+    bank_s1_file_load(0x15b,0x6068000);
+    bank_s1_file_load(0x15c,0x6070000);
     s1st_decompress(0x605f490,0x60a0000);
     s1st_dma_copy(0x25c20000,0x60a0000,0x3000);
     f_0605E088(0x605fc7c,0,0x38,0xc0,0x20,0x25c20000,0);
     iVar2 = x002_chapter_file_id();
-    (*(code *)0x2431260)(iVar2,0x2e0000);
+    bank_s1_s3_file_load_wait(iVar2,0x2e0000);
     iVar2 = 0;
     x003_text_graphics_load();
     s1st_task_add(FN(0x0605E154),0x100);

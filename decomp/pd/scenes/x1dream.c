@@ -25,9 +25,9 @@ s32 f_0605E714(void);
 #define DM_F_EA     0xba
 #define DM_ROW_B    4                             /* the rows (S3: 0xa3, 0xa4) */
 #define DM_ROW_NEXT 0x14
-#define DM_FILE_LOAD ((s32 (*)())0x02431290)     /* the port's thunks to 1ST's loaders: file_load, */
-#define DM_FILE_WAIT ((s32 (*)())0x024312A0)     /* file_load_wait, */
-#define DM_LOAD_AT   ((s32 (*)())0x024312A8)     /* load_at (id, address, offset, size) */
+#define DM_FILE_LOAD bank_pd_file_load     /* the port's thunks to 1ST's loaders: file_load, */
+#define DM_FILE_WAIT bank_pd_file_load_wait     /* file_load_wait, */
+#define DM_LOAD_AT   bank_pd_s3_file_load_part_wait     /* load_at (id, address, offset, size) */
 #define DM_YESNO    ((s32 (*)())0x0605E480)       /* the file's functions, at their addresses */
 #define DM_AT_BED   ((s32 (*)())0x0605E510)
 #define DM_E5D0     ((s32 (*)())0x0605E5D0)

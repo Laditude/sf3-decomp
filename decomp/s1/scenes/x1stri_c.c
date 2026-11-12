@@ -60,7 +60,7 @@ ORIG(0x0605E688) void f_0605E688(int param_1)
   x002_flag_set(0x22e);
   (*(code *)0x28c00c)(1);
   (*(code *)0x28c048)(0x985,0x985);
-  iVar5 = (*(code *)0x2431270)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar5 = bank_s1_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));
   iVar9 = 0;
   if (0 < iVar5) {
     do {
@@ -108,7 +108,7 @@ ORIG(0x0605E688) void f_0605E688(int param_1)
           sVar2 = ((short *)((u8 *)pipe_frame + 0x0))[iVar9];
           iVar9 = x002_get_unit_record((int)sVar2);
           if (*(short *)(iVar9 + 0x36) == 0) break;
-          (*(code *)0x2718098)();
+          bank_s1_x008_tex_free();
           s1st_sound_cmd(0x202);
         }
         (*(code *)0x28c024)(1);

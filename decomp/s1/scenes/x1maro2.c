@@ -532,7 +532,7 @@ ORIG(0x0605E438) void f_0605E438(void)
   x022_wait(10);
   x022_say(0x13,0x80);
   x022_wait(10);
-  (*(code *)0x27180e0)(0x13,1);
+  bank_s1_x022_join(0x13,1);
   x002_flag_set(0x561);
   x022_wait(10);
   x022_say(0x13,0x80);

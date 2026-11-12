@@ -81,7 +81,7 @@ ORIG(0x0605E0A0) void f_0605E0A0(void)
   }
   else {
 LAB_0605e12c:
-    (*(code *)0x2431250)(0x15d,0x6078000);
+    bank_s1_file_load(0x15d,0x6078000);
     s1st_load_wait();
     x033_set_class(0x3d,5, 0x9af, 0x9a6);
   }
@@ -126,7 +126,7 @@ ORIG(0x0605E1A4) void f_0605E1A4(void)
   }
   else {
 LAB_0605e230:
-    (*(code *)0x2431250)(0x15d,0x6078000);
+    bank_s1_file_load(0x15d,0x6078000);
     s1st_load_wait();
     x033_level_to(0x3e,0x69, 0x9dc, 0x9a6);
   }
@@ -152,7 +152,7 @@ ORIG(0x0605E2A8) void f_0605E2A8(void)
   }
   if (iVar1 < 0x2000) {
 LAB_0605e342:
-    (*(code *)0x2431250)(0x15d,0x6078000);
+    bank_s1_file_load(0x15d,0x6078000);
     s1st_load_wait();
     x033_level_to(0x3f,0x71, 0xa0a, 0x9a6);
   }

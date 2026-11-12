@@ -83,7 +83,7 @@ ORIG(0x0605E29C) int f_0605E29C(void)
   
   x002_cutscene_begin();
   x022_actor_turn_toward(0x47,0);
-  (*(code *)0x2431250)(0x15d,0x6078000);
+  bank_s1_file_load(0x15d,0x6078000);
   s1st_load_wait();
   x033_set_class(0x47,4, 0x999, 0x990);
   x022_actor_turn_to(0x47,-0x8000);
@@ -97,7 +97,7 @@ ORIG(0x0605E30C) int f_0605E30C(void)
   
   x002_cutscene_begin();
   x022_actor_turn_toward(0x48,0);
-  (*(code *)0x2431250)(0x15d,0x6078000);
+  bank_s1_file_load(0x15d,0x6078000);
   s1st_load_wait();
   x033_level_to(0x48,0x68, 0x9c6, 0x990);
   x022_actor_turn_to(0x48,-0x4000);

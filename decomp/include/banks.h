@@ -12,11 +12,28 @@
  * as before; on, it is the layer's function in work RAM (decomp/s3/banks.c). Nothing calls the layer yet: the module
  * hooks are listed in docs/SCENARIO_BANKS.md section 10.
  *
- * Every name here starts with bank_ / BANK_ / Bank, so the header can be included by any module or scene file. */
+ * Every name here starts with bank_ / BANK_ / Bank, so the header can be included by any module or scene file.
+ *
+ * With the option on (12 Nov 2026), the layer is its own file, linked at BANK_LAYER_ADDR (tools/decomp/banks_build.py
+ * `layer`), and every other build names its functions by the addresses of that link: banks_map.h (BANKSYM_<name>),
+ * found on the include path the build adds (as 1st_map.h for GAME_LINKED). banks.c itself compiles with BANKS_SELF. */
 #ifndef BANKS_H
 #define BANKS_H
 
 #include "sf3.h"
+
+/* ---- where the layer lives (no cartridge: docs/SCENARIO_BANKS.md section 8) ------------------------------------
+ * GFS's directory table moves from 1ST's 0x06024620 (0x514 entries) to work RAM-L 0x0020B400-0x0020FFFF, the 19 KB
+ * zero in every scene state (docs/SAVES_AND_CAPACITY.md section 6); the layer (code, state, the resident buffer) takes
+ * 1ST's old table, 15,600 bytes, loaded by X002's main loop at its start from file BANK_LAYER_FILE (the first file
+ * after S3's own on the disc: the builder puts it there) */
+#define BANK_LAYER_ADDR     0x06024620
+#define BANK_LAYER_BYTES    0x3CF0                  /* to 0x06028310, 1ST's next variable */
+#define BANK_LAYER_MAGIC    0x424E4B4C              /* 'BNKL': the layer's first word, once it is loaded */
+#define BANK_LAYER_FILE     1186                    /* S3's files are 2-1185 */
+#define BANK_DIR_TABLE      0x0020B400              /* GFS's directory table (12 bytes an entry, by file id) */
+#define BANK_DIR_ENTRIES    ((0x00210000 - BANK_DIR_TABLE) / 12)    /* 1,621 */
+#define BANK_LAYER_READY    (MEM32(BANK_LAYER_ADDR) == BANK_LAYER_MAGIC)
 
 /* ---- banks --------------------------------------------------------------------------------------------------- */
 
@@ -50,6 +67,7 @@
  * bank_<set>_x039_base: X039's load address as a value, which port_scenes.py turned into the voice thunk (PD
  * X1ENDING, X1SEWIN load X039 to 0x024312B8, over SF3X's scene API). */
 #if OPT_SCENARIO_BANKS
+#ifdef BANKS_SELF
 s32 bank_s1_file_load_cb();
 s32 bank_s1_file_load_whole_cb();
 s32 bank_s1_file_load();
@@ -72,6 +90,32 @@ s32 bank_pd_file_load_wait();
 s32 bank_pd_file_load_part_wait();
 s32 bank_pd_voice_play();
 s32 bank_force_list();
+#else
+#include "banks_map.h"
+#define BANK_FN(name)                   ((s32 (*)())BANKSYM_##name)
+#define bank_s1_file_load_cb            BANK_FN(bank_s1_file_load_cb)
+#define bank_s1_file_load_whole_cb      BANK_FN(bank_s1_file_load_whole_cb)
+#define bank_s1_file_load               BANK_FN(bank_s1_file_load)
+#define bank_s1_file_load_part          BANK_FN(bank_s1_file_load_part)
+#define bank_s1_file_load_wait          BANK_FN(bank_s1_file_load_wait)
+#define bank_s1_file_load_part_wait     BANK_FN(bank_s1_file_load_part_wait)
+#define bank_s1_voice_play              BANK_FN(bank_s1_voice_play)
+#define bank_s2_file_load_cb            BANK_FN(bank_s2_file_load_cb)
+#define bank_s2_file_load_whole_cb      BANK_FN(bank_s2_file_load_whole_cb)
+#define bank_s2_file_load               BANK_FN(bank_s2_file_load)
+#define bank_s2_file_load_part          BANK_FN(bank_s2_file_load_part)
+#define bank_s2_file_load_wait          BANK_FN(bank_s2_file_load_wait)
+#define bank_s2_file_load_part_wait     BANK_FN(bank_s2_file_load_part_wait)
+#define bank_s2_voice_play              BANK_FN(bank_s2_voice_play)
+#define bank_pd_file_load_cb            BANK_FN(bank_pd_file_load_cb)
+#define bank_pd_file_load_whole_cb      BANK_FN(bank_pd_file_load_whole_cb)
+#define bank_pd_file_load               BANK_FN(bank_pd_file_load)
+#define bank_pd_file_load_part          BANK_FN(bank_pd_file_load_part)
+#define bank_pd_file_load_wait          BANK_FN(bank_pd_file_load_wait)
+#define bank_pd_file_load_part_wait     BANK_FN(bank_pd_file_load_part_wait)
+#define bank_pd_voice_play              BANK_FN(bank_pd_voice_play)
+#define bank_force_list                 BANK_FN(bank_force_list)
+#endif
 #define bank_s1_force_list              bank_force_list
 #define bank_s2_force_list              bank_force_list
 #define bank_pd_force_list              bank_force_list
@@ -131,6 +175,36 @@ s32 bank_force_list();
 #define bank_s1_x039_base               (0x02431200 + 8 * (8 * BANK_THUNK_S1 + BANK_RT_VOICE))
 #define bank_s2_x039_base               (0x02431200 + 8 * (8 * BANK_THUNK_S2 + BANK_RT_VOICE))
 #define bank_pd_x039_base               (0x02431200 + 8 * (8 * BANK_THUNK_PD + BANK_RT_VOICE))
+#endif
+
+/* S1's engine functions S3 lacks that the S1 scene C calls (docs/SCENARIO_BANKS.md 9.3: SF3X's port copied them to
+ * cartridge RAM 0x02718000+, tools/port/transplant.py). The prototype's are C in the layer (banks.c; the doc's
+ * section 10 places them in the S1 scene library: a resident copy costs about 400 bytes). Off, each name is SF3X's
+ * address (tools/decomp/unthunk.py rewrites only the callee). The battle ones (S1 X007 0x060566C4, X012 0x0607230C,
+ * 0x0607997C, the battle headers' terrain rules) are not done yet */
+#if OPT_SCENARIO_BANKS && !defined(BANKS_SELF)
+#define bank_s1_x008_stat_pair          BANK_FN(bank_s1_x008_stat_pair)
+#define bank_s1_x008_tex_free           BANK_FN(bank_s1_x008_tex_free)
+#define bank_s1_x022_join               BANK_FN(bank_s1_x022_join)
+#define bank_s1_x022_obj_lit            BANK_FN(bank_s1_x022_obj_lit)
+#define bank_s1_zero                    BANK_FN(bank_s1_zero)
+#endif
+/* S1 X008 slot 10's data: the force members' field sprite parts (52 bytes a character: per promotion tier a file of
+ * S1's own numbering, an offset and a size), which SF3X put at cartridge 0x027191DC behind the word 0x027191D8. On,
+ * S1's X008 build (a swap) carries characters 0-20's (S1's whole roster, 1,092 bytes) at the end of X008's code
+ * region, which ends at 0x0605B09C (tools/decomp/banks_build.py banks) */
+#if OPT_SCENARIO_BANKS
+#define BANK_S1_X008_PARTS              0x0605AC58
+#define bank_s1_x008_parts              ((u32)BANK_S1_X008_PARTS)
+#else
+#define bank_s1_x008_parts              (*(volatile u32 *)0x027191D8)
+#endif
+#if !OPT_SCENARIO_BANKS
+#define bank_s1_x008_stat_pair          ((s32 (*)())0x02718000)     /* S1 X008 0x0605B5CC */
+#define bank_s1_x008_tex_free           ((s32 (*)())0x02718098)     /* S1 X008 0x0605B700 */
+#define bank_s1_x022_join               ((s32 (*)())0x027180E0)     /* S1 X022 0x0607082C */
+#define bank_s1_x022_obj_lit            ((s32 (*)())0x02718428)     /* S1 X022 0x0607140C */
+#define bank_s1_zero                    ((s32 (*)())0x027191D4)     /* the port's return-0 stub */
 #endif
 
 /* the ported scene C lists the force into stack buffers of 60 entries: a full list has no end mark (SF3X enum_short) */
@@ -219,6 +293,8 @@ typedef struct {
     u32 shared_at;          /* shared x u16 flag ids (0x400-0xFFF) */
     u32 new_game_at;        /* BankNewGame (not resident) */
     u32 places_at;          /* place names for the file menu: {u16 count, u16 offset per scene} (not resident) */
+    u32 actor_faces_at;     /* {u16 actor, u16 the bank's face}, 0xFFFF ends it: speakers 0-60 whose portrait is the
+                             * scene set's own (S1's actor 0x18, Benetram), X002 export 67 */
 } BankFile;
 
 #define BANK_MAGIC          0x42414E4B      /* 'BANK' */
@@ -244,7 +320,8 @@ typedef struct {
 #define BANK_STORE_SPLIT    2       /* force a gets a store of its own again */
 
 /* a portal: scene number `number` in this bank leads to another bank's (or this bank's) scene and entry; with
- * BANK_PORTAL_NEW_GAME the target bank's new game runs first */
+ * BANK_PORTAL_NEW_GAME the target bank's new game runs first, and the portal opens only while a new game is armed
+ * (X002's new game since the last save read: Complete's start from S3's name entry, 12 Nov 2026) */
 typedef struct {
     u16 number;
     u8 bank, flags;
@@ -253,18 +330,71 @@ typedef struct {
 
 #define BANK_PORTAL_NEW_GAME    1
 
-/* a bank's new game: where it starts, who joins, the starting gold; then X033's start rows (32 bytes each, 0xFF
- * ends them) in the bank's own X033 (a swap) or here */
+/* a bank's new game: where it starts, who joins, the starting gold, the game state's version word (+0: the save's
+ * layout, X002 0x0602B1D4); X033's start rows (32 bytes each, 0xFF ends them) are in the bank's own X033 build (a
+ * swap), whose export 0 runs again when x033 names X033's file (the characters' names kept) */
 typedef struct {
     u16 scene, entry;
     u32 gold;
+    u32 version;            /* game state +0 (S1 0xF310, S2 0xF320, S3 0xF331) */
+    u16 x033;               /* X033's file id (the engine's: the swap gives the bank's build), 0: not run */
     u8 joins;               /* how many ids follow */
-    u8 ids[3];              /* (more follow, padded to 4) */
+    u8 ids[1];              /* (more follow, padded to 4) */
 } BankNewGame;
 
 /* ---- the layer ------------------------------------------------------------------------------------------------- */
 
-#if OPT_SCENARIO_BANKS
+#define BANK_SWAPS_MAX      16      /* engine files a bank replaces (their directory entries are swapped) */
+
+#if !OPT_SCENARIO_BANKS
+/* off: the names still declared (the hooks' code is dead, `if (OPT_SCENARIO_BANKS ...)`, and compiled away) */
+#define BANKSYM_bank_reset          0
+#define BANKSYM_bank_scene_request  0
+#define BANKSYM_bank_new_game_arm   0
+#define BANKSYM_bank_before_save    0
+#define BANKSYM_bank_after_load     0
+#define BANKSYM_bank_fronts         0
+#define BANKSYM_bank_npc_faces      0
+#define BANKSYM_bank_leader_face    0
+#define BANKSYM_bank_actor_face     0
+#define BANKSYM_bank_s1_numbering   0
+#define BANKSYM_bank_s1_leave_out   0
+#define BANKSYM_bank_s1_left_out    0
+#endif
+#if !defined(BANKS_SELF)
+/* the engine's calls (modules): the layer's functions at their link addresses, each called only once the layer is
+ * loaded (BANK_LAYER_READY; X002's main loop loads it at its start) */
+#define bank_reset          ((void (*)(void))BANKSYM_bank_reset)
+#define bank_scene_request  ((s32 (*)(void))BANKSYM_bank_scene_request)
+#define bank_new_game_arm   ((void (*)(void))BANKSYM_bank_new_game_arm)
+#define bank_before_save    ((void (*)(void))BANKSYM_bank_before_save)
+#define bank_after_load     ((s32 (*)(const BankCampaign *, u32))BANKSYM_bank_after_load)
+#define bank_fronts         ((const u8 *(*)(u32 *))BANKSYM_bank_fronts)
+#define bank_npc_faces      ((const u8 *(*)(void))BANKSYM_bank_npc_faces)
+#define bank_leader_face    ((u32 (*)(u32))BANKSYM_bank_leader_face)
+#define bank_actor_face     ((s32 (*)(u32))BANKSYM_bank_actor_face)
+#define bank_s1_numbering   ((s32 (*)(void))BANKSYM_bank_s1_numbering)
+#define bank_s1_leave_out   ((void (*)(u32, u32, u32))BANKSYM_bank_s1_leave_out)
+#define bank_s1_left_out    ((s32 (*)(u32, u32))BANKSYM_bank_s1_left_out)
+#endif
+
+#if OPT_SCENARIO_BANKS && defined(BANKS_SELF)
+/* S1's engine extras (above) */
+s32 bank_s1_x008_stat_pair(s32 list, s32 now, s32 was, s32 row, s32 first, s32 y);
+s32 bank_s1_x008_tex_free(void);
+void bank_s1_x022_join(s32 id, s32 how);
+void bank_s1_x022_obj_lit(s32 id, s32 on);
+s32 bank_s1_zero(void);
+/* X002's new game (export 10) arms the portals that start a bank's new game (BANK_PORTAL_NEW_GAME); reading a save
+ * disarms them */
+void bank_new_game_arm(void);
+/* a speaker 0-60 whose portrait is the active bank's own (actor faces), else -1 */
+s32 bank_actor_face(u32 actor);
+/* S1's numbering of a scene's actors (X008 export 2 and its look-up by id): 1 in a bank of S1's scene set; X008 notes
+ * which records of statics list i (0x06023AA0's four) it left out, frozen at placement as S1 numbered them */
+s32 bank_s1_numbering(void);
+void bank_s1_leave_out(u32 list, u32 record, u32 left);
+s32 bank_s1_left_out(u32 list, u32 record);
 /* the state (resident; banks.c) */
 extern BankCampaign bank_campaign;
 
@@ -275,7 +405,8 @@ u32 bank_current(void);
 /* go to bank b at (scene, entry): the switch (section 7 of the doc). 0, or -1 when b has no bank file */
 s32 bank_enter(u32 b, u32 scene, u32 entry);
 /* X002's scene loop, before it reads the row: the cut's transitions and portals for the move from the scene that
- * ran last to game state +0x10. 1 when the move went elsewhere (the bank may have changed), else 0 */
+ * ran last to game state +0x10. 2 when the bank changed (X002 loads its module set again: the bank's builds), 1 when
+ * the move went elsewhere in the bank, else 0 */
 s32 bank_scene_request(void);
 /* a new game in bank b (after X002's own new-game clear and X033's set-up): the bank's start, joins, gold */
 void bank_new_game(u32 b, u32 mode);
@@ -284,7 +415,8 @@ void bank_before_save(void);
 s32 bank_after_load(const BankCampaign *saved, u32 version);
 /* file ids: a source disc's id to this disc's (the map of the active bank, if it maps that source) */
 u32 bank_file(u32 source, u32 id);
-/* an engine file the active bank replaces (1ST's loader asks for every load), else id itself */
+/* an engine file the active bank replaces, else id itself. (The prototype swaps the files' directory entries in GFS's
+ * table instead, so no loader needs a hook: bank_swaps()) */
 u32 bank_swap_file(u32 id);
 /* the live gold and storage follow the controlled force (game state +0x102): after anything that changes it */
 void bank_store_sync(void);

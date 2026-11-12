@@ -282,7 +282,7 @@ ORIG(0x0605E340) undefined4 f_0605E340(void)
     x012_unit_clear_status(0, 0x0, 0x0);
     (*(volatile u32 *)0x06023AF4) = 0x1e;
     s1st_sound_cmd(0xfb);
-    (*(code *)0x2431210)(0x16a,0);
+    bank_s2_file_load(0x16a,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();

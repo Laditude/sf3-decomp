@@ -48,7 +48,7 @@ ORIG(0x0605E0A0) void f_0605E0A0(void)
     if (iVar1 == 0) {
       (*(volatile u32 *)0x06023B04) = 0x97f;
       x022_say(0xd,0x80);
-      (*(code *)0x27180e0)(0xd,1);
+      bank_s1_x022_join(0xd,1);
       x002_flag_set(0x46a);
       x022_say(0xd,0x80);
       x022_actor_walk_to(0xd,0x1f00000,0x2b00000);
@@ -189,7 +189,7 @@ ORIG(0x0605E60C) int f_0605E60C(void)
   
   x002_cutscene_begin();
   x022_actors_face_each_other(0x46,0);
-  (*(code *)0x2431250)(0x15d,0x6078000);
+  bank_s1_file_load(0x15d,0x6078000);
   s1st_load_wait();
   x033_set_class(0x46,7, 0x98d, 0x984);
   iVar1 = x002_cutscene_end();
@@ -202,7 +202,7 @@ ORIG(0x0605E66C) int f_0605E66C(void)
   
   x002_cutscene_begin();
   x022_actors_face_each_other(0x45,0);
-  (*(code *)0x2431250)(0x15d,0x6078000);
+  bank_s1_file_load(0x15d,0x6078000);
   s1st_load_wait();
   x033_level_to(0x45,0x6b, 0x9ba, 0x984);
   iVar1 = x002_cutscene_end();

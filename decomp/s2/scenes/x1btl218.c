@@ -1073,7 +1073,7 @@ ORIG(0x0605FE9C) undefined1 f_0605FE9C(int param_1,int *param_2,int *param_3)
   
   psVar4 = ((short *)((u8 *)pipe_frame + 0x0));
   uVar6 = 0;
-  iVar1 = (*(code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar1 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
   iVar5 = 0;
   if (0 < iVar1) {
     do {

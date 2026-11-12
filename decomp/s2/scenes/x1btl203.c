@@ -295,7 +295,7 @@ ORIG(0x0605E1EC) undefined4 f_0605E1EC(void)
     x012_e36(0x14,3);
     x012_unit_set_ai_mode(0x14,iVar3);
     x012_e19(0x3d,0x80,dVar6,iVar5);
-    (*(code *)0x2431210)(0x16a,0);
+    bank_s2_file_load(0x16a,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();

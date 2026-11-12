@@ -39,7 +39,7 @@ ORIG(0x0605E1F0) undefined4 f_0605E1F0(void)
     ((s32 (*)())f_0605E304)();
   }
   x002_force_nibble_set(0x6c,2);
-  (*(code *)0x2431210)(0x16a,0);
+  bank_s2_file_load(0x16a,0);
   x002_scene_load_files(1);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
@@ -773,7 +773,7 @@ ORIG(0x0605ED08) undefined4 f_0605ED08(void)
   (*(undefined2 *)((u8 *)pipe_frame + 0x4)) = 0x15;
   (*(undefined2 *)((u8 *)pipe_frame + 0x6)) = 1;
   (*(undefined2 *)((u8 *)pipe_frame + 0x8)) = 0xffff;
-  (*(code *)0x2431210)(0x173,0);
+  bank_s2_file_load(0x173,0);
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   x002_cutscene_begin();

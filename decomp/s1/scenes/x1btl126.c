@@ -195,7 +195,7 @@ ORIG(0x0605E308) void f_0605E308(undefined4 param_1,undefined4 param_2,int param
   x012_unit_set_trigger_mask(0x12,0);
   x012_unit_set_trigger_mask(1,0);
   x012_e19(1,0x80,dVar2,(int)a3);
-  (*(code *)0x2431250)(0x153,0);
+  bank_s1_file_load(0x153,0);
   x002_scene_load_files(1);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
