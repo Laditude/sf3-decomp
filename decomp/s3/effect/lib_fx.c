@@ -1018,3 +1018,267 @@ LIB(E01, 0x0604CC88) s32 fx_end_far_back(void)
     ef_end_fade();
     return 0;
 }
+
+/* ---- written from block 50's copies (the specials' effect type 8): LIB(E50, addr), LIBSYM(E50, addr) */
+LIBSYM(E50, 0x0604D4A0) extern u16 fx_grey_pal[32];             /* fx_pal_grey's colours (CRAM 0x180) */
+
+/* 32 greys (blocks 18, 30, 50): black, then i in red, green and blue, to CRAM 0x180 */
+LIB(E50, 0x0604B0AC) void fx_pal_grey(void)
+{
+    s32 i, c;
+    fx_grey_pal[0] = 0;
+    for (i = 1; i <= 31; i++) {
+        c = i & 31;
+        fx_grey_pal[i] = c << 10 | c << 5 | c | 0x8000;
+    }
+    s1st_cram_queue((u32)fx_grey_pal, 0x180, 32);
+}
+
+/* ---- written from block 7's copies (the specials' effect type 6): LIB(E07, addr), LIBSYM(E07, addr) (the library's
+ * names again at block 7's addresses) */
+LIBSYM(E07, 0x0604A1A4) extern void ef_end_fade2(void);
+LIBSYM(E07, 0x0604A858) extern s32 ef_handle_new(void);
+LIBSYM(E07, 0x0604B3E0) extern void fx_pal_hook3(void);        /* the block's own colours (block 7: e07_pal_init) */
+LIBSYM(E07, 0x0604C43C) extern s32 ef_variant;
+LIBSYM(E07, 0x0604C51C) extern s32 fx_shade_n;                 /* fx_tex_shade's textures kept (at most 100) */
+LIBSYM(E07, 0x0604CA50) extern u16 fx_shade_col[100];          /* their colours */
+LIBSYM(E07, 0x0604CB18) extern u16 fx_shade_tex[100];          /* and handles */
+LIBSYM(E07, 0x0604CBE0) extern s32 fx_shade_arg;               /* fx_model_shade's second argument (not read) */
+LIBSYM(E07, 0x0604CBE8) extern u16 fx_pal128[128];             /* colours: [0-31] CRAM 0x180 (block 7: e07_pal_init),
+                                                                 * [32-63] 0x1A0, or all 128 */
+LIBSYM(E07, 0x0604CD74) extern s32 fx_ring2_tex;               /* the standing ring's texture handle */
+LIBSYM(E07, 0x0604CD78) extern s32 fx_streak_tex;              /* the streak's */
+LIBSYM(E07, 0x0604CDA0) extern s32 fx_ring2_pts[64][3];        /* 32 x 2 points */
+LIBSYM(E07, 0x0604D260) extern EfAttr fx_ring2_attr[32];
+LIBSYM(E07, 0x0604D3E0) extern EfAttr fx_streak_attr[8];
+LIBSYM(E07, 0x0604D4B0) extern EfObj fx_ring2_obj;
+LIBSYM(E07, 0x0604D580) extern s32 fx_streak_pts[18][3];       /* 9 x 2 points */
+LIBSYM(E07, 0x0604D7E0) extern EfPoly fx_ring2_poly[32];
+LIBSYM(E07, 0x0604DA60) extern EfPoly fx_streak_poly[8];
+LIBSYM(E07, 0x0604DB00) extern EfObj fx_streak_obj;
+
+/* a colour's texture (blocks 7, 18; fx_item_shade's, not called in block 7): one per colour, kept (100; once full the
+ * last entry is taken again); a new one is 32 x 32 (colour mode 1) and meant to shade the colour (its brightness
+ * factor 0x16AB333 / (blue + 5 green + 3 red + 279), rows of sine bumps), but every texel is 0x89D5: the shaded
+ * components are computed (the sgl_mulfx calls stay) and dropped */
+LIB(E07, 0x0604B0AC) s32 fx_tex_shade(s32 col)
+{
+    u16 buf[1024];
+    u32 c = (u16)col;
+    s32 i, j, n, k, m, s, a, b, r, g, bl, h;
+    u16 *p;
+    n = fx_shade_n;
+    for (i = 0; i < n; i++)
+        if (fx_shade_col[i] == c)
+            break;
+    if (i != fx_shade_n)
+        return fx_shade_tex[i];
+    bl = (c >> 10) & 31;
+    g = (c >> 5) & 31;
+    r = c & 31;
+    k = s1st_div(0x16AB333, bl + g * 5 + r * 3 + 0x117);
+    p = buf;
+    for (i = 0, a = 0, b = 0; i <= 31; i++, a += 0x2000, b += 0x400)
+        for (j = 0; j <= 31; j++) {
+            s = sgl_sin((s16)(b + j * 0x2000));
+            m = sgl_mulfx(k, sgl_mulfx(sgl_sin((s16)a), s) / 8) + 0xE666;
+            sgl_mulfx(m, r);
+            sgl_mulfx(m, g);
+            sgl_mulfx(m, bl);
+            *p++ = 0x89D5;
+        }
+    h = ef_handle_new();
+    s1st_tex_set(h, 32, 32, 1, (u32)buf, 16);
+    n = fx_shade_n;
+    fx_shade_col[n] = c;
+    fx_shade_tex[n] = h;
+    if (n <= 98)
+        fx_shade_n = n + 1;
+    return h;
+}
+
+/* a model item's object shaded (blocks 7, 18, 52; x014_model_items's callback, not called in block 7; block 52 names
+ * its own colour texture function): each attribute not yet marked (sort | 4) gets its colour's texture
+ * (fx_tex_shade), colour 0, 0x14AC, dir 2 */
+LIB(E07, 0x0604B334) void fx_item_shade(u8 *it)
+{
+    u32 i;
+    EfAttr *t;
+    if (!F32(it, 4))
+        return;
+    t = (EfAttr *)((EfObj *)F32(it, 4))->attrs;
+    for (i = 0; i < (u32)((EfObj *)F32(it, 4))->npolys; i++, t++) {
+        if (t->sort & 4)
+            continue;
+        t->sort |= 4;
+        t->tex = fx_tex_shade(t->col);
+        t->col = 0;
+        t->atr = 0x14AC;
+        t->dir = 2;
+    }
+}
+
+/* fx_item_shade on each of a model's items, v kept (blocks 7, 18, 52; not called in block 7) */
+LIB(E07, 0x0604B3BC) void fx_model_shade(u8 *m, s32 v)
+{
+    if (m) {
+        fx_shade_arg = v;
+        x014_model_items(m, (u32)fx_item_shade);
+    }
+}
+
+/* the standing ring (blocks 7, 18): the block's colours (fx_pal_hook3), a texture of colours from 0x80 (variants 6
+ * and 8: 32 x 32, row i 4i on: j - 128 up to j 19, then -108 - (20j - 400) / 11; others 32 x 1, row 0: e50's ramp),
+ * 32 quads round the ring (2i, 2i + 1 and the next pair, the last back to the first) with it, order 70; the points
+ * at radius 20 and 30 (variant 7: 21) every 0x800, upright (x, y) */
+LIB(E07, 0x0604B44C) void fx_ring2_init(void)
+{
+    s8 t[32][32], row[32];
+    s32 i, j, a, r, v, w, h;
+    EfPoly *q;
+    EfAttr *at;
+    EfObj *o;
+    fx_pal_hook3();
+    v = ef_variant;
+    if (v == 6 || v == 8) {
+        for (i = 0; i <= 31; i++)
+            for (j = 0; j <= 31; j++)
+                t[i][j] = j > 19 ? i * 4 - (j * 20 - 400) / 11 - 108 : i * 4 + j - 128;
+        fx_ring2_tex = h = ef_handle_new();
+        s1st_tex_set(h, 32, 32, 2, (u32)t, 16);
+    } else {
+        for (j = 0; j <= 31; j++)
+            row[j] = j > 19 ? -108 - (j * 20 - 400) / 11 : j - 128;
+        fx_ring2_tex = h = ef_handle_new();
+        s1st_tex_set(h, 32, 1, 2, (u32)row, 16);
+    }
+    for (i = 0, q = fx_ring2_poly; i <= 31; i++, q++) {
+        v = (s16)(2 * i);
+        q->v[0] = v;
+        q->v[1] = v + 1;
+        w = (v + 2) % 64;
+        q->v[2] = w + 1;
+        q->v[3] = w;
+    }
+    o = &fx_ring2_obj;
+    o->pts = (u32)fx_ring2_pts;
+    o->npts = 64;
+    o->polys = (u32)fx_ring2_poly;
+    o->npolys = 32;
+    o->attrs = (u32)fx_ring2_attr;
+    for (i = 0, at = fx_ring2_attr; i <= 31; i++, at++) {
+        at->flag = 1;
+        at->sort = 70;
+        at->tex = fx_ring2_tex;
+        at->atr = 0x14A0;
+        at->col = 0x4100;
+        at->gou = 0;
+        at->dir = 2;
+    }
+    for (i = 0, a = 0; i <= 31; i++, a += 0x800)
+        for (j = 0; j <= 1; j++) {
+            r = j * (ef_variant == 7 ? 0x10000 : 0xA0000) + 0x140000;
+            fx_ring2_pts[2 * i + j][0] = sgl_mulfx(sgl_cos((s16)a), r);
+            fx_ring2_pts[2 * i + j][1] = sgl_mulfx(sgl_sin((s16)a), r);
+            fx_ring2_pts[2 * i + j][2] = 0;
+        }
+}
+
+/* the block's colours (blocks 7, 18): variants 6 and 8 128 round a circle of hues to CRAM 0x180 (red 16 (1 + cos of
+ * i/32 turn), green and blue 16 (1 + cos, sin of i/64 turn), each 0-31; black left 0), others a cyan ramp to 0x1A0
+ * (black, then blue and green i, red i/2) */
+LIB(E07, 0x0604B6DC) void fx_pal_rainbow(void)
+{
+    s32 i, a, r, g, b, c;
+    s16 t;
+    u16 *p = fx_pal128;
+    if (ef_variant == 6 || ef_variant == 8) {
+        for (i = 0, a = 0; i <= 127; i++, a += 0x800) {
+            r = sgl_mulfx(16, sgl_cos((s16)a) + 0x10000);
+            t = (s16)(i << 10);
+            g = sgl_mulfx(16, sgl_cos(t) + 0x10000);
+            b = sgl_mulfx(16, sgl_sin(t) + 0x10000);
+            if (r > 31)
+                r = 31;
+            if (r < 0)
+                r = 0;
+            if (g > 31)
+                g = 31;
+            if (g < 0)
+                g = 0;
+            if (b > 31)
+                b = 31;
+            if (b < 0)
+                b = 0;
+            c = (b & 31) << 10 | (g & 31) << 5 | (r & 31) | 0x8000;
+            if (c == 0x8000)
+                c = 0;
+            p[i] = c;
+        }
+        s1st_cram_queue((u32)p, 0x180, 128);
+        return;
+    }
+    p += 32;
+    p[0] = 0;
+    for (i = 1; i <= 31; i++) {
+        c = i & 31;
+        p[i] = c << 10 | c << 5 | ((i / 2) & 31) | 0x8000;
+    }
+    s1st_cram_queue((u32)p, 0x1A0, 32);
+}
+
+/* the streak (blocks 7, 18; made but not drawn in block 7): the colours (fx_pal_rainbow), an 8 x 1 texture (colour
+ * 0xB0 - 4 |i - 4|: the cyan ramp's), 8 quads along x (the points 5 i (i + 1) out, 1 above and below: 360 long, 2
+ * high), order 71 */
+LIB(E07, 0x0604B828) void fx_streak_init(void)
+{
+    s8 t[8];
+    s32 i, j, d, h, v;
+    EfPoly *q;
+    EfAttr *at;
+    EfObj *o;
+    fx_pal_rainbow();
+    for (i = 0; i <= 7; i++) {
+        d = i - 4 >= 0 ? i - 4 : 4 - i;
+        t[i] = -65 - d * 15 / 4;                /* (overwritten at once) */
+        t[i] = -80 - d * 4;
+    }
+    fx_streak_tex = h = ef_handle_new();
+    s1st_tex_set(h, 8, 1, 2, (u32)t, 16);
+    for (i = 0, q = fx_streak_poly; i <= 7; i++, q++) {
+        v = (s16)(2 * i);
+        q->v[0] = v;
+        q->v[1] = v + 1;
+        q->v[2] = v + 3;
+        q->v[3] = v + 2;
+    }
+    o = &fx_streak_obj;
+    o->pts = (u32)fx_streak_pts;
+    o->npts = 18;
+    o->polys = (u32)fx_streak_poly;
+    o->npolys = 8;
+    o->attrs = (u32)fx_streak_attr;
+    for (i = 0, at = fx_streak_attr; i <= 7; i++, at++) {
+        at->flag = 1;
+        at->sort = 71;
+        at->tex = fx_streak_tex;
+        at->atr = 0x14A0;
+        at->col = 0x4100;
+        at->gou = 0;
+        at->dir = 2;
+    }
+    for (i = 0; i <= 8; i++)
+        for (j = 0; j <= 1; j++) {
+            fx_streak_pts[2 * i + j][0] = i * (i + 1) * 5 << 16;
+            fx_streak_pts[2 * i + j][1] = j * 0x20000 - 0x10000;
+            fx_streak_pts[2 * i + j][2] = 0;
+        }
+}
+
+/* the effect's end (stub 2; blocks 7, 53): 30 frames, ef_end_fade2; 0 */
+LIB(E07, 0x0604C390) s32 fx_end_wait30(void)
+{
+    s1st_frame_wait(30);
+    ef_end_fade2();
+    return 0;
+}

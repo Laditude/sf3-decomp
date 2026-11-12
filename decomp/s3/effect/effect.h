@@ -172,4 +172,18 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 #define s1st_fade_r         CALLF(FN1ST(0x0601417C), s32, (s32, s32, s16 *))   /* s1st_fade with its r0 (block 38's
                                                                              * start returns it) */
 
+/* ---- added for block 50 (e50.c) ---------------------------------------------------------------------------------- */
+#define sgl_transform_point CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))  /* a point through the matrix */
+#define sgl_matrix_get_pos  CALLF(FN1ST(0x0600D198), void, (s32 *))   /* the matrix's translation */
+#define s1st_debug_vector   CALLF(FN1ST(0x060144B0), void, (s32 *, u32))   /* (debug mode) 3 numbers at a text cell */
+#define x014_model_pos      CALLF(0x06088030, void, (u8 *, s32, s32, s32))  /* export 4: a model's position */
+#define x014_model_point    CALLF(0x06088150, void, (u8 *, s32, s32 *))     /* export 28: a model's point k */
+#define x014_model_centre   CALLF(0x0608815C, void, (u8 *, s32 *))          /* export 29: its centre as placed */
+#define x014_hit_count      CALLF(0x06088240, s32, (u8 *, s32))   /* export 48: the hits (events of kind 6) in a model's
+                                                                   * animation */
+
+/* ---- added for block 7 (e07.c) ----------------------------------------------------------------------------------- */
+#define EF_VAR126           MEM16(X014_VAR(126))    /* X014 0x0609D36A: block 7 sets 0x25E, 0x218 (sound ids by their
+                                                     * values) */
+
 #endif
