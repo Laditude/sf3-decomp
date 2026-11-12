@@ -207,4 +207,7 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 #define x014_model_items_placed CALLF(0x0608806C, void, (u8 *, u32))   /* export 9: a callback on each of a model's
                                                                     * items as placed (the model's placement first) */
 
+/* ---- added for block 31 (e31.c) ---------------------------------------------------------------------------------- */
+#define sgl_matrix_identity CALLF(FN1ST(0x0600D160), void, (s32 *))   /* the unit matrix in m (0: the current one) */
+
 #endif
