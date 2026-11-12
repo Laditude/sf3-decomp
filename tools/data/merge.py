@@ -404,8 +404,8 @@ class Merge:
         o.update(art.merged(self))
         import scenery
         o.update(scenery.merged(self))
-        import scenefiles, battles, shops, battlerules, sceneobjects, bookcase   # stacked by disc (§9c, §9d)
-        for mod in (scenefiles, battles, shops, battlerules, sceneobjects, bookcase): o.update(mod.merged(self))
+        import scenefiles, battles, shops, battlerules, sceneobjects, bookcase, music   # stacked by disc (§9c-§9f)
+        for mod in (scenefiles, battles, shops, battlerules, sceneobjects, bookcase, music): o.update(mod.merged(self))
         for n in list(o): o[n] = project_ids(n, *o[n])
         return self
 
@@ -600,10 +600,10 @@ def build(data=WORK_DATA, tags=TAGS, odir=OVERRIDES):
 
 
 import art                                                                  # noqa: E402 (the art mappings, §9a)
-import scenery, scenefiles, battles, shops, battlerules, sceneobjects, bookcase   # noqa: E402 (§9b-§9d)
+import scenery, scenefiles, battles, shops, battlerules, sceneobjects, bookcase, music   # noqa: E402 (§9b-§9f)
 # the stacked tables (one row per disc's entry, sf3sync_id <disc>/<key>): their override files take changes the same
 # way (a row's filled cells change that disc's entry)
-STACKED_TABLES = tuple(t.name for mod in (scenery, scenefiles, battles, shops, battlerules, sceneobjects, bookcase)
+STACKED_TABLES = tuple(t.name for mod in (scenery, scenefiles, battles, shops, battlerules, sceneobjects, bookcase, music)
                        for t in mod.TABLES)
 MERGED_TABLES = ('items', 'spells', 'weapon_spells', 'specials', 'special_effects', 'special_chance', 'effect_types',
                  'classes', 'weapon_types', 'characters', 'character_classes', 'promotions', 'hero_list', 'monster_types',
