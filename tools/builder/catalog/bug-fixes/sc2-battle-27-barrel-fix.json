@@ -20,5 +20,6 @@
   "x-reference": {
     "translation_patcher_item": "Sc2 Battle 27 Barrel Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "x-decided": "12 Nov 2026 (the user, question 41c): a bug; our own fix (the patcher's is out of the port). In the presets, not on by default (Reference is the default build)."
 }
