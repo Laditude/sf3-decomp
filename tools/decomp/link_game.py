@@ -22,7 +22,8 @@ Steps (output in DIR, default Work/decomp_build/S3/game_link):
 - **fix**: in every built scene file, a word the file keeps from the original (original code that stays, its data)
   naming a moved function of 1ST gets the new address; a word of the compiled C naming one is listed (a number the C
   still has).
-- **image**: the S3 disc with 1ST, the modules and the 169 scene files (each the relinked file where relink.py made
+- **image**: the S3 disc (the original, S3JP, since 12 Nov 2026: compare with `emu/bootstep.py S3JP.cue IMAGE.cue
+  --title --auto --quiet 600`) with 1ST, the modules and the 169 scene files (each the relinked file where relink.py made
   one, else the packed hybrid) into DIR/images/game; --base: packed 1ST, the relinked modules of
   Work/decomp_build/S3/modules_relinked and DIR/scenes_base into DIR/images/base.
 """
