@@ -37,6 +37,9 @@ only when every file of every disc rebuilds byte-identical.
 | `tools/data/shops.py` | X023's shop, deal and rare-item lists, the scenes' shop calls (§9c there) |
 | `tools/data/battlerules.py`, `sceneobjects.py`, `bookcase.py` | the battle files' terrain table, AI lists, map objects by front and slot-42 monster sets; the scene files' object lists; X025's bookcase (§9d there) |
 | `tools/data/textbanks.py` | the original Japanese discs' X5 banks as CSV (one per bank) and the writer (§9e there) |
+| `tools/data/tones.py` | every tone bank (TON) -> `Work/data/<disc>/sound/` (a WAV per sample, the voices, layers and tables as CSV, manifests), the round trip, `Work/data/tones_report.txt` (§6g) |
+| `tools/data/songs.py` | every sequence bank (SEQ) -> `Work/data/<disc>/sound/` (an event CSV per file, the songs' headers and tempo events as CSV, manifests), the round trip, `Work/data/songs_report.txt` (§6g) |
+| `tools/data/wavio.py` | WAV files: mono 8-bit / 16-bit PCM with a `smpl` loop, lossless to and from the Saturn's signed big-endian samples |
 | `tools/data/pngio.py` | a small PNG reader and writer (zlib only: runs under `python -I`, no Pillow; indexed, RGB, RGBA) |
 
 `inventory.csv` columns: `disc`, `file`, `dirindex` (the directory index: the file id the engine loads by), `lba`,
@@ -98,7 +101,7 @@ included (all 1,176 X8PC files: none), and MGCIRCLE.BIN, X9EFFDAT, X4BLUE and X4
 |---|---|
 | **Decoded with round trip** (images, geometry + manifests (+ mapping CSVs) -> the disc's bytes, all four discs) | kao, face32, face64 (§6); icons: ITEM_CG and BOTAN_CG (§6a); chr, chp (§6b); model and model_char: the container, the textures (§6c), the meshes, the bone hierarchy and the animations as glTF (§6d); mpd (§6e); stage, battle_bg, battle_bg_s1 (§6f); the game-data tables inside the modules (`DATA_TABLES.md`, the art mappings §9a there) |
 | **Text as CSV with round trip** (12 Nov 2026, `DATA_TABLES.md` §9e) | the X5 banks of the original Japanese discs, one CSV per bank (`tools/data/textbanks.py`): all 251 banks byte for byte (S1 82, S2 85, S3 75, PD 9; the writer keeps each bank's own Huffman trees). The translated banks: `tools/text` (251 byte for byte), never read into the tables |
-| **Decoded one way, writer valid but not byte-identical** | seq / ton (`tools/music/soundlib.py` builds new ones) |
+| **Sound with round trip** (12 Nov 2026, §6g) | ton: a WAV per sample, voices / layers / tables as CSV (S1 11, S2 12, S3 12, PD 12 files byte for byte); seq: an event CSV per file, songs and tempo events as CSV (S1 20, S2 20, S3 30, PD 30). `tools/music/soundlib.py` (the audio editor's new one-song banks) is separate |
 | **Scene-file tables as CSV with round trip** (12 Nov 2026, `DATA_TABLES.md` §9c) | the scene table, warps, entry points, place names, actor lists, talk tables, the battle placement tables, the shops: written back in place into the scene files and X002 / X023 on all four discs; the battle files' terrain rules, AI lists, map objects and extra monster sets, the scene objects, the HQ bookcase (X025) (§9d) |
 | **Partly understood** | sound_dat, voice, movie (standard Sega FILM / Cinepak, no decoder of ours), spr and picture_bin (raw 15-bit pictures, sizes partly known), model_anim_s1, font_debug |
 | **Unknown** | overlay_x4, effect_table (X9EFFDAT), mgcircle, jijijane, illust |
@@ -233,10 +236,10 @@ Decoded with round trip on all four discs: §6.
 
 - **SEQ / TON:** songs and instrument banks (`MUSIC_AUDIT.md`, `AUDIO_EDITOR.md`); ids through 1ST's group and tone
   tables (0x06021558, 0x06021650) and the scene table's music column. Nearly all shared across discs. Tools:
-  `tools/music/seq.py`, `soundlib.py` (builds new SEQ/TON), the audio editor. **Editable form** (§7): one WAV per sample; the
-  songs' events and the voices' envelopes as the audio editor's files (CSV where a user edits them by hand), the
-  banks' layout in manifests.
-  **Missing:** a byte-identical writer of the disc's files.
+  `tools/music/seq.py`, `soundlib.py` (builds new SEQ/TON), the audio editor. **Done (12 Nov 2026, §6g):** one WAV per
+  sample, the voices, layers and tables as CSV, the songs' events as CSV, manifests; byte-identical writers
+  (`tools/data/tones.py`, `songs.py`). SOUND.DAT's tone bank 1 and SEQ banks 0-2 go through the same code once
+  SOUND.DAT is split (not yet).
 - **SOUND.ENV:** the 68000 sound driver plus its area map (boot loads it, GFS 0x1B4); code, decompiled
   (`tools/drv68k`).
 - **SOUND.DAT** (S2, S3, PD): the SCSP DSP program, tone bank 1 and SEQ banks 0-2 (`MUSIC_AUDIT.md` 1.3). The DSP
@@ -707,6 +710,59 @@ tool's leftovers, kept). **X4ENnnn.BIN** (S1): 256 colours (bit 15 clear) and th
 | S3 | 58 | 58 | 222 | 153 (834) | 967 | BTLENKEI: 41 |
 | PD | 68 | 68 | 230 | 172 (890) | 986 | BTLENKEI: 51 |
 
+## 6g. Sound: tone banks (TON) and sequence banks (SEQ) (12 Nov 2026, `tools/data/tones.py`, `songs.py`)
+
+The module docstrings have the full layouts; the 68000 driver that reads them is `decomp/drv68k`.
+
+**TON.** u16 offsets {mixer tables, velocity tables, PEG tables, PLFO tables, voice 0, ...} (the first is the offset
+table's size); the tables back to back (entries 18, 10, 10, 4 bytes); the voices back to back: 4 bytes {b0, b1,
+layers - 1, b3}, 0x20 bytes a layer {key_lo, key_hi, SCSP slot registers 0-10, +0x18 direct level / pan, +0x19 base
+note, +0x1A fine tune, +0x1B / +0x1C the modulation sources the driver places into reg 7 (lv3.c), +0x1D / +0x1E /
++0x1F the velocity, PEG and PLFO entries}; then the samples (signed PCM, 16-bit big-endian or 8-bit), each at an even
+address that registers 0-1 give from the bank's start, its loop in registers 2-3.
+- Layers share samples (S1 SE.TON: 322 layers, 18 samples); on every disc the layers of one sample agree in bit depth,
+  loop start and loop end and differ only in the loop mode, so the loop is the sample's (the WAV's) and the mode the
+  layer's. The bytes between and after the samples (a sample's unplayed frames past its loop end, the alignment, S1
+  SE.TON's unreferenced 4,960 bytes) are kept in the manifest in place.
+
+**SEQ.** u16 song count, u32 offsets; each song at an even offset (a 0 byte after an odd one, the file too; S1
+JINGLE.SEQ ends in 2,779 zero bytes to 8 KB); the song header {resolution, tempo events, data offset (always 8 + 8
+x tempo events), the loop's tempo event (8 + 8 x its index)}, the tempo events, the events (notes, 0x81 references,
+0x82 loop markers, 0x83 end, 0x88-0x8F gate extensions, Ax-Ex). References always point back at an event of the same
+song and replay no reference or end; the statuses on the discs: notes (6 with status bits 5-4 = 2), Bx, Cx, Ex,
+0x81-0x83, 0x88-0x8F; no Ax or Dx.
+
+**The editable form** (`Work/data/<disc>/sound/`):
+
+| File | Holds |
+|---|---|
+| `tones/<STEM>/<n>.wav` | each sample in address order: mono, 8-bit or 16-bit as stored, 44,100 Hz; the smpl chunk's loop = loop start and end (the WAV's last frame is the loop end); unity note and loop type copied from the first layer for viewing only |
+| `tone_voices.csv` | file, voice, b0, b1, b3 |
+| `tone_layers.csv` | file, voice, layer, key_lo, key_hi, sample (the WAV's number), every other bit field of the layer raw: reg0_x (bits 15-11), sbctl, ssctl, loop_mode; d2r, d1r, eghold, ar; reg5_x, lpslnk, krs, dl, rr; reg6_x, stwinh, sdir, tl; mdl, mdxsl, mdysl; reg8; lfore, lfof, plfows, plfos, alfows, alfos; reg10_x, isel, imxl; disdl, dipan, base_note, fine_tune (signed), mdx_src, mdy_src, velocity_table, peg_table, plfo_table |
+| `tone_tables.csv` | file, table (mixer, velocity, peg, plfo), entry, data (hex) |
+| `songs.csv`, `song_tempos.csv` | file, song, resolution, tempo_loop; file, song, index, ticks, us_per_beat |
+| `songs/<STEM>.csv` | one row per event as stored: song, event, tick (info), status (hex), kind and channel (info), v1-v3, step; a reference's v1 is the event number it replays from |
+| `tones/manifests/`, `songs/manifests/` | the bytes between and after the samples, the bytes after the last song |
+
+The writers work out every offset, sample address, the 8-bit flag and the loop registers from the WAVs and rows: a
+WAV can grow, shrink, change bit depth or lose its loop (then 0 to the last frame); a new WAV number is placed after the
+others; a WAV's rate is not used (the pitch is the layer's base note and fine tune). Events are taken in the order of
+their numbers, so an inserted event takes a number between two (137.5) and references keep pointing at their events.
+Edit tests (12 Nov, S3): a layer's ar and tl, a shorter sample with a new loop, a new 8-bit sample for one layer, a
+control value, a note inserted before a referenced block: each changed only its own bytes (the inserted note moved the
+references and the next song's offset with it).
+
+**Round trip** (`Work/data/tones_report.txt`, `songs_report.txt`): every file byte-identical on all four discs.
+
+| Disc | TON files | Voices / layers / samples | WAV bytes | SEQ files | Songs | Events |
+|---|---|---|---|---|---|---|
+| S1 | 11 | 132 / 352 / 45 | 548,706 | 20 | 155 | 48,610 |
+| S2 | 12 | 27 / 32 / 29 | 528,858 | 20 | 41 | 53,142 |
+| S3 | 12 | 27 / 32 / 29 | 528,858 | 30 | 66 | 96,594 |
+| PD | 12 | 27 / 32 / 29 | 528,858 | 30 | 66 | 96,594 |
+
+Output: 12.5 MB for the four discs (`Work/data/<disc>/sound/`).
+
 ## 7. Editable forms: the conventions
 
 The user's decision (11 Nov 2026): **CSV is only for the data the user edits and remaps, not for format internals.**
@@ -768,7 +824,7 @@ textures (§6c), meshes, hierarchy and animations (§6d), and SF3's LZSS end rul
 | ~~6~~ | mpd maps | done | | §6e |
 | ~~7~~ | battle_bg, stage | done | | §6f, `DATA_TABLES.md` §9b |
 | ~~8~~ | text as CSV | done | | `DATA_TABLES.md` §9e (the Japanese originals; kanji stay glyph codes) |
-| 9 | seq / ton, voice | medium | medium | the audio editor exists; CSV + WAV forms and byte-identical writers |
+| 9 | seq / ton, voice | medium | medium | seq and ton done (§6g); next: the music-group tables, VOICE, SOUND.DAT |
 | 10 | spr, picture_bin, illust, jijijane, mgcircle, overlay_x4, effect_table, font_debug, BOTAN_CG | low | unknown | menus, logos and gallery art; find the loaders first |
 | 11 | movies | low | standard format | copy unless edited; outside encoder |
 | - | EFFECT.BIN, X3 | (code) | - | decompile (§8), not a data format |
