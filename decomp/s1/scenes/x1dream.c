@@ -28,7 +28,6 @@ ORIG(0x0605E5D8) undefined4 f_0605E5D8(void)
   undefined2 *puVar4;
   int iVar5;
   code *pcVar6;
-  uint *puVar7;
   int iVar8;
   int iVar9;
   uint *puVar10;
@@ -93,7 +92,7 @@ ORIG(0x0605E5D8) undefined4 f_0605E5D8(void)
   puVar4[1] = 0;
   *(*(u16 *volatile *)0x0603CA20) = *puVar4;
   (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
-  if (*(short *)((*(u8 *volatile *)0x0602A054) + 4) == 0xa0) {
+  if (*(short *)((*(u8 *volatile *)0x0602A054) + 0x10) == 0xa0) {   /* the continue point's scene (12 Nov 2026: was +4) */
     f_0605E518();
     s1st_wait_frames(1);
     (*(volatile u32 *)0x06060968) = 0;
@@ -257,7 +256,7 @@ LAB_0605f0c8:
       iVar9 = iVar9 + 1;
     } while (iVar9 < 0x708);
     puVar10 = (*(u8 *volatile *)0x0602A054);
-    *(undefined2 *)((*(u8 *volatile *)0x0602A054) + 4) = 2;
+    *(undefined2 *)((*(u8 *volatile *)0x0602A054) + 0x10) = 2;   /* scene 2 entry 1 (12 Nov 2026: was +4) */
     *(undefined2 *)((int)puVar10 + 0x12) = 1;
     *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 999;
     s1st_sound_cmd(0xf0);
@@ -456,13 +455,16 @@ LAB_0605f0c8:
     x022_wait(0x14);
     x003_msg_window(0x981,0x88,0x28,0x81);
     x003_msg_window(0x982,0x88,0x28,0x81);
+    /* S1's COMPLETE save, as S1 has it: game state +0xFF 1, the continue point +0x10/+0x12 (this scene, 0xA0, entry 10),
+     * X032 slot 9 (the save menu), +0xFF 0, then the closing lines and the logo (12 Nov 2026: SF3X's port called its
+     * scene API 9 here, "go on to Scenario 2?", and left out the lines on Yes: taken out of the port; the draft's +4 for
+     * +0x10 was a u32 index) */
     *(undefined1 *)((int)(*(u8 *volatile *)0x0602A054) + 0xff) = 1;
-    puVar10 = (*(u8 *volatile *)0x0602A054);
-    puVar7 = (*(u8 *volatile *)0x0602A054) + 4;
-    *(undefined2 *)puVar7 = 0xa0;
-    *(short *)((int)puVar10 + 0x12) = (short)puVar7;
-    iVar9 = (*(code *)0x243132c)(0x606096c);
-    if (iVar9 == 0) {
+    *(undefined2 *)((*(u8 *volatile *)0x0602A054) + 0x10) = 0xa0;
+    *(undefined2 *)((*(u8 *volatile *)0x0602A054) + 0x12) = 10;
+    (*(code *)0x608806c)();
+    *(undefined1 *)((int)(*(u8 *volatile *)0x0602A054) + 0xff) = 0;
+    {
       (*(volatile u32 *)0x06060968) = 0;
       x022_wait(0xf);
       (*(volatile u32 *)0x06060968) = 1;
@@ -518,7 +520,7 @@ LAB_0605f0c8:
       } while (iVar9 < 0x708);
     }
     puVar10 = (*(u8 *volatile *)0x0602A054);
-    *(undefined2 *)((*(u8 *volatile *)0x0602A054) + 4) = 2;
+    *(undefined2 *)((*(u8 *volatile *)0x0602A054) + 0x10) = 2;   /* scene 2 entry 1 (12 Nov 2026: was +4) */
     *(undefined2 *)((int)puVar10 + 0x12) = 1;
     *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 999;
     s1st_sound_cmd(0xf0);

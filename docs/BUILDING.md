@@ -28,7 +28,7 @@ image. The wizard is still used for one thing: the translated base discs, which 
 | | Notes |
 |---|---|
 | The four translated discs | Made with the SF3Translation wizard (V25.1): S1 `MK-81383 V1.001`, S2 `GS-9188 V2.000`, S3 `GS-9203 V1.001`, PD `6106979 V1.000`, each a single-track `.bin`. Paths: `tools/text/x5lib.py` `DISCS` (for now). |
-| The wizard install | `Patches\` is read for the bug-fix patches SF3Sync uses as-is (Edmund Redemption Scene) and the S1/S2 scene fixes (`tools/fixes/wizard.py`). |
+| The wizard install | Read only by the SF3X-era `tools/build_unified.py` (its `fixes` step, `tools/fixes/build_fixes.py`: the Edmund Redemption Scene as is). Nothing of the patcher goes into SF3Sync's builds (12 Nov 2026: the port's wizard scene fixes and `tools/fixes/wizard.py` removed; docs/BUGS_AND_FIXES.md §3). |
 | Shining the Holy Ark (optional) | The USA disc image, for its music (`--stha`, default `SF3Sync\Shining the Holy Ark (USA).bin`). Skipped when absent. |
 | Python 3.10+ | No packages needed for the build (numpy only for some analysis scripts). |
 | A work folder outside the repository | Receives everything extracted from the discs. |

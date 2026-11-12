@@ -104,19 +104,14 @@ S1_CART_FN = {0x027181E8: 0x06070F4C, 0x02718290: 0x06070FF4, 0x027182E4: 0x0607
               0x02718184: 0x060566C4, 0x027183D4: 0x0607230C, 0x02718480: 0x0607997C}
 # ... and the field ones the layer has in C (banks.h), and SF3X's loader thunks for S1 (source 1: routine r at
 # 0x02431240 + 8 r), for the original code the packed files keep
-S1_CART_LAYER = {0x0243132C: 'bank_s1_complete_save',       # SF3X's scene API 9 (the port's X1DREAM ending patch)
-                 0x02718000: 'bank_s1_x008_stat_pair', 0x02718098: 'bank_s1_x008_tex_free',
+S1_CART_LAYER = {0x02718000: 'bank_s1_x008_stat_pair', 0x02718098: 'bank_s1_x008_tex_free',
                  0x027180E0: 'bank_s1_x022_join', 0x02718428: 'bank_s1_x022_obj_lit', 0x027191D4: 'bank_s1_zero',
                  **{0x02431240 + 8 * r: n if n.startswith('bank_') else f'bank_s1_{n}' for r, n in enumerate(
                      ('file_load_cb', 'file_load_whole_cb', 'file_load', 'file_load_part', 'file_load_wait',
                       'file_load_part_wait', 'bank_force_list', 'voice_play'))}}
-# SF3X's own code patches in the port's scene files that a Complete image takes out again, back to the scenario's own
-# code (tools/port/port_scenes.py code_patches: X1 file -> (address, the port's bytes, the source disc's bytes)). S2's
-# X1DREAM 4.9 (12 Nov 2026, session 6): after the COMPLETE save (X032 slot 9) SF3X asked whether to go on to Scenario 3
-# (its scene API 9); S2's own code calls X032 slot 9 and goes on with its closing lines
-PORT_REVERTS = {'S2': {'X1DREAM.BIN': [(0x0605F53C, 'd465', 'e20a'),
-                                       (0x0605F544, 'e40f20088901a0ad00090009', 'd06c6102e40f318ce3002130'),
-                                       (0x0605F700, '0243132c', '0608806c')]}}
+# (12 Nov 2026, evening: the port's scene files carry no SF3X code patches any more - tools/port/port_scenes.py - so the
+# image step's PORT_REVERTS, which took S2 X1DREAM's out again, is gone; S1's and S2's X1DREAM call X032 slot 9 as their
+# own discs do)
 RELINKED_BATTLE = ('X001', 'X002', 'X003', 'X005', 'X006', 'X007', 'X011', 'X012', 'X013', 'X014')
 # the scenarios' own items (12 Nov 2026; data/registry/items.json, docs/REGISTRY.md 1.3): the port's data holds SF3X's
 # ids for S1's 12 (0x1D0-0x1DB, tools/port/items.py NEW_BASE, in S1's record order, as the registry's 0x12C-0x137);
@@ -340,7 +335,9 @@ STUBS = ['bank_reset', 'bank_scene_request', 'bank_new_game_arm', 'bank_before_s
          'bank_s1_complete_save',                     # 12 Nov 2026: S1's ending's COMPLETE save (link_s1)
          'bank_sound_pairs', 'bank_extra_monster', 'bank_sheet_members', 'bank_key_record',   # X007's battle reads
          'bank_cd_stall']                             # 1ST's load job while its queue is paused (the stall watch)
-RETIRED = {'bank_cd_stall'}                           # 12 Nov 2026: 1ST's FIX_CD_STALL does it (216 bytes freed)
+RETIRED = {'bank_cd_stall',                           # 12 Nov 2026: 1ST's FIX_CD_STALL does it (216 bytes freed)
+           'bank_s1_complete_save'}                   # 12 Nov 2026 (evening): S1's X1DREAM calls X032 slot 9 itself again
+                                                      # (the port's SF3X patch, scene API 9, which it replaced, is gone)
 
 
 def layer(a):
@@ -1057,18 +1054,6 @@ def link_scenes(scenes, rep):
             open(p, 'wb').write(d)
             out[n] = p
         d = bytearray(open(p, 'rb').read())
-        rv = PORT_REVERTS.get(SCEN, {}).get(x1_of.get(n), ())
-        for at, port_b, own_b in rv:               # SF3X's code patches out, the source's code back (checked)
-            o, port_b, own_b = at - 0x0605E000, bytes.fromhex(port_b), bytes.fromhex(own_b)
-            if d[o:o + len(port_b)] != port_b:
-                sys.exit(f'{x1_of[n]} {at:08X}: {d[o:o + len(port_b)].hex()}, not the port\'s patch {port_b.hex()}')
-            d[o:o + len(own_b)] = own_b
-        if rv:
-            p = os.path.join(d_out, n)
-            open(p, 'wb').write(d)
-            out[n] = p
-            rep.append(f'{x1_of[n]}: SF3X\'s code patches taken out, {SCEN}\'s own code back at '
-                       + ', '.join(f'{at:08X}' for at, _, _ in rv))
         w = cart_words(p)
         for o, v in w:
             if v in to:

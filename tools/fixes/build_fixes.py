@@ -1,4 +1,8 @@
-"""SF3Sync's own versions of the fixes and options it carries from other patch sets (README: SF3Sync is
+"""SF3X-ERA TOOL (tools/build_unified.py's `fixes` step for the deprecated SF3X images): no SF3Sync build uses it, and
+nothing of it may go into one (12 Nov 2026, the user: nothing from SF3X or the translation patcher; fixes are the
+engine's own options and builder items, docs/BUGS_AND_FIXES.md). Kept for reading only.
+
+SF3Sync's own versions of the fixes and options it carries from other patch sets (README: SF3Sync is
 applied on its own). Writes one patch-wizard mod folder for the Scenario 3 disc: whole files and DFR
 edits, all made here from the player's discs (no game data in the repository).
 

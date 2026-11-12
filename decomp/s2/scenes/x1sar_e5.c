@@ -33,7 +33,6 @@ undefined4 f_0605F9BC(void);
 undefined4 f_0605FA54(short param_1,ushort param_2);
 undefined4 f_0605FB38(short param_1,short param_2);
 void f_0605FBCC(void);
-int f_06063F80(void);
 
 ORIG(0x0605E3F4) void f_0605E3F4(void)
 {
@@ -667,7 +666,8 @@ ORIG(0x0605F028) void f_0605F028(void)
   *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 1;
   x022_actor_set_pos(0x16,0x10000000,0x10000000);
   x022_actor_set_pos(0x48,0x10000000,0x10000000);
-  f_06063F80();
+  f_0605FBCC();     /* S2's own call (12 Nov 2026: the patch wizard's Syntesis fix, which went through a routine it
+                     * appended at 0x06063F80, taken out of the port) */
   return;
 }
 
@@ -842,14 +842,5 @@ ORIG(0x0605FBCC) void f_0605FBCC(void)
     } while (iVar4 < iVar1);
   }
   return;
-}
-
-ORIG(0x06063F80) int f_06063F80(void)
-{
-  int iVar1;
-  
-  f_0605FBCC();
-  iVar1 = x002_force_nibble_set(0x58,2);
-  return iVar1;
 }
 

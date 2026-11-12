@@ -412,18 +412,12 @@ u8 *bank_key_record(s32 id)
     return r;
 }
 
-/* S1's ending (X1DREAM 4.3): the COMPLETE save, X032 slot 9's save menu, as S1's own X1DREAM calls it; 0, so the
- * scene goes on with its closing lines and the end logo, as S1 does. (SF3X's port made this call its scene API 9,
- * which then asked whether to go on to Scenario 2 and cleared game state +0xFF; banks_build.py links the port's call
- * here, 12 Nov 2026) */
-s32 bank_s1_complete_save(void)
-{
-    CALLF(0x0608806C, s32, (void))();
-    return 0;
-}
+/* (S1's ending, X1DREAM 4.3: bank_s1_complete_save stood in for SF3X's scene API 9, which the port had put in place of
+ * X032 slot 9's call; retired 12 Nov 2026 with the port's patch: S1's own code calls X032 slot 9 again. Its stub slot
+ * stays, a bare return: banks_build.py STUBS) */
 
 /* (1ST's CD load queue stall, BUGS_AND_FIXES "S1 battle 1: Dantares's attack never loads": the layer's own watch,
- * bank_cd_stall, was retired 12 Nov 2026; the engine fix OPT_FIX_CD_STALL in 1ST's load job does it for every build,
+ * bank_cd_stall, was retired 12 Nov 2026; the engine fix FIX_CD_STALL (options.h) in 1ST's load job does it for every build,
  * SCENARIO_BANKS.md 13.8.8. Its stub slot stays, a bare return: banks_build.py STUBS) */
 
 /* ---- gold and storage per force ----------------------------------------------------------------------------- */
