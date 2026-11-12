@@ -2723,8 +2723,8 @@ ORIG(0x06083F64) void x013_use_item(s32 unit)
  * or 164 (option FIX_BOSS_RULES: an enemy's) with flag 0x135, else for one the attacker reaches from beyond 1 (X012
  * export 21; or 0x06087F48); then for every unit with a record (characters 0-59, monsters 0x80-0xBB) an entry of 24
  * bytes: id, HP, MP, the regeneration rates, its statuses (record +0x9B..+0xA9); a unit of class 145, 162, 166, 185 or
- * 187 (164 while flag 0 is clear) gets barrier high nibble 15 (0x06082624). The force list (X002 export 20, mode 3) is
- * fetched for nothing */
+ * 187 (164 while flag 0 is clear) gets barrier high nibble 15 (0x06082624; OPT_SCENARIO_BANKS: not in an S2 battle,
+ * banks.h BANK_BT_S2_RULES). The force list (X002 export 20, mode 3) is fetched for nothing */
 __attribute__((optimize("no-bit-tests")))
 ORIG(0x0608030C) void x013_snapshot(void)
 {
@@ -2808,6 +2808,7 @@ ORIG(0x0608030C) void x013_snapshot(void)
         e[21] = r[0xA6];
         e[22] = r[0xA7];
         c = U_CLASS(r);
+        if (BANK_BATTLE_S2) continue;                   /* OPT_SCENARIO_BANKS: S2's battles, S2's rule (banks.h) */
         if (c == 145 || c == 166 || c == 162 || c == 185 || c == 187 || (c == 164 && !x002_flag(0)))
             U_BARRIER(r) |= 0xF0;
     }

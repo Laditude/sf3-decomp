@@ -600,7 +600,7 @@ ORIG(0x06075C1C) u8 *x012_alt_slot(s16 unit, s16 k)
             if (E_CODE(ENTRY_AT(t, i)) == -3 && E_CHAR(ENTRY_AT(t, i)) == unit) return ENTRY_AT(t, i) + 10;
         return 0;
     }
-    h = (s16)scene_hook43(unit, k);
+    h = BANK_BATTLE_SLOTS_40 ? -1 : (s16)scene_hook43(unit, k);   /* OPT_SCENARIO_BANKS: no slot 43 (banks.h) */
     if (h != -1) return ENTRY_AT(t, h) + 10;
     idx = unit - x012_table_first_monster((s16)x012_home_table(unit));
     n = *(s16 *)t;
@@ -614,7 +614,7 @@ ORIG(0x06075C1C) u8 *x012_alt_slot(s16 unit, s16 k)
  * placed, +12 its id); a monster's by counting 0x80 on over the placed entries (code above -1, not 91); 0 */
 ORIG(0x06075818) u8 *x012_slot(s16 unit)
 {
-    s32 u = scene_hook44(unit);
+    s32 u = BANK_BATTLE_SLOTS_40 ? unit : scene_hook44(unit);     /* OPT_SCENARIO_BANKS: no slot 44 (banks.h) */
     s16 k, i, n, code, mon;
     u8 *t, *e, *r;
     if ((s16)x012_home_table(u) != GS[0x101]) {
@@ -1445,7 +1445,7 @@ ORIG(0x0607233C) s32 x012_mark_shape(s16 x, s16 y, s16 h, s16 radius, s32 unused
 ORIG(0x060747EC) s32 x012_side_units(s16 *out, s16 side, u8 front)
 {
     s16 ids[62], n = 0, k, i, u;
-    s16 r = scene_hook41(out, side, front);
+    s16 r = BANK_BATTLE_SLOTS_40 ? -1 : scene_hook41(out, side, front);   /* OPT_SCENARIO_BANKS: no slot 41 (banks.h) */
     if (r != -1) return r;
     k = x002_members_stub(4, ids);
     for (i = 0; i < k; i++) {

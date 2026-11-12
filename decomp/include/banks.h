@@ -427,9 +427,20 @@ typedef struct {
                                      * whole force (X012, X007: S1's battle 28) */
 #define BANK_BT_NO_SETS     2       /* the bank has no sprite sets of its own (S1: no ENEMYS.CHP, every monster's map
                                      * sprite is in its battle's sheet): no extra monsters preloaded (X007 0x06054A30) */
+#define BANK_BT_S2_RULES    4       /* S2's battles on S3's engine (12 Nov 2026): S3's barrier for its bosses' class ids
+                                     * (145, 162, 164, 166, 185, 187: X013 0x0608030C) not given, as S2's own X013 has no
+                                     * such rule (those ids are S2 monsters of its own; SF3X's battle.c did the same) */
+#define BANK_BT_SLOTS_40    8       /* the bank's battle files end their slots at 40 (12 Nov 2026; S2's: S2's engine calls
+                                     * none past it, and the file's own code begins where S3's files have slots 41-44):
+                                     * X012's hooks 41, 43 and 44 take the answers S3's files give by default (-1; -1;
+                                     * the unit), as SF3X's port did (its bank stubs). S3's engine called into S2's code
+                                     * there: battle 201's endless talk and its stack overrun. (X007 calls slot 42 only in
+                                     * front mode 4, which no S2 battle has: S2's are 0, 1, 2 and 7) */
 #define BANK_BATTLE         ((const BankBattle *)BANK_BATTLE_ADDR)
 #define BANK_BATTLE_READY   (OPT_SCENARIO_BANKS && BANK_BATTLE->magic == BANK_BATTLE_MAGIC)
 #define BANK_BATTLE_S1      (BANK_BATTLE_READY && (BANK_BATTLE->flags & BANK_BT_S1_RULES))
+#define BANK_BATTLE_S2      (BANK_BATTLE_READY && (BANK_BATTLE->flags & BANK_BT_S2_RULES))
+#define BANK_BATTLE_SLOTS_40 (BANK_BATTLE_READY && (BANK_BATTLE->flags & BANK_BT_SLOTS_40))
 
 /* ---- the layer ------------------------------------------------------------------------------------------------- */
 
@@ -514,8 +525,8 @@ u32 bank_current(void);
 /* go to bank b at (scene, entry): the switch (section 7 of the doc). 0, or -1 when b has no bank file */
 s32 bank_enter(u32 b, u32 scene, u32 entry);
 /* X002's scene loop, before it reads the row: the cut's transitions and portals for the move from the scene that
- * ran last to game state +0x10. 2 when the bank changed (X002 loads its module set again: the bank's builds), 1 when
- * the move went elsewhere in the bank, else 0 */
+ * ran last to game state +0x10. 2 when the bank changed, or its swapped files did since the last request (a save read
+ * into a bank: X002 loads its module set again, the bank's builds), 1 when the move went elsewhere in the bank, else 0 */
 s32 bank_scene_request(void);
 /* a new game in bank b (after X002's own new-game clear and X033's set-up): the bank's start, joins, gold */
 void bank_new_game(u32 b, u32 mode);
