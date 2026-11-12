@@ -28,8 +28,8 @@ heights can change.
 A height edit keeps the four copies the game keeps consistent: every block copy of the vertex, the walk corner
 of the four cells around it, those cells' heights (floor of the mean of their corners, as on every original
 map) and the normals of the 3 x 3 vertices around it (the top-right triangle of each neighbouring cell's walk
-quad at half height, averaged, as the originals). Chunk 5 is re-encoded with the original encoder (greedy,
-nearest match, distance <= 2015: byte-identical on every S3, PD and S1 map), so an unedited map comes out
+quad at half height, averaged, as the originals). Chunk 5 is re-encoded with the original encoder (tools/data/lzss.py:
+byte-identical on every map of the four discs), so an unedited map comes out
 byte-identical; if it grows, the chunks after it move (they are read through the directory at 0x2000).
 Map edges (x or z = 0 or 63) are forced to no-entry by the engine at load: terrain there is ignored.
 """
@@ -38,6 +38,8 @@ import argparse, collections, json, math, os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'port'))
 import wlzss                                       # tools/port/wlzss.py: decompress
+sys.path.insert(0, os.path.join(HERE, '..', 'data'))
+import lzss                                         # tools/data/lzss.py: SF3's encoder
 
 BASE = 0x00290000            # MPD load address; directory pointers are BASE + file offset
 DIR = 0x2000                 # 32 x {u32 address, u32 size}
@@ -51,36 +53,11 @@ FLAT_MAX = 150               # X006 0x06047F84: flat tiles drawn at most
 # ------------------------------------------------------------------------------------------- codec
 
 def encode(words, F=33, MAXD=2015):
-    """word-LZSS as SF3's own tools wrote it: greedy longest match, the nearest of equal length, distance at
-    most 2015 and the source wholly inside the input (byte-identical on S3 98/98, PD 15/15, S1 109/109, S2
-    117/119 chunk-5 streams; wlzss.compress is valid but not identical)"""
-    n = len(words); items = []; i = 0
-    idx = collections.defaultdict(list); added = 0
-    while i < n:
-        lim = min(i, n - F + 1)
-        while added < lim:
-            if added + 1 < n: idx[(words[added], words[added + 1])].append(added)
-            added += 1
-        bl = bd = 0
-        if i + 1 < n:
-            maxl = min(F, n - i)
-            for p in reversed(idx.get((words[i], words[i + 1]), ())):
-                if p >= lim: continue
-                d = i - p
-                if d > MAXD: break
-                l = 2
-                while l < maxl and words[p + l] == words[i + l]: l += 1
-                if l > bl: bl, bd = l, d
-                if l == maxl: break
-        if bl >= 2: items.append((1, bd << 5 | (bl - 2))); i += bl
-        else: items.append((0, words[i])); i += 1
-    items.append((1, 0))
-    out = []
-    for g in range(0, len(items), 16):
-        grp = items[g:g + 16]
-        out.append(sum(f << (15 - k) for k, (f, v) in enumerate(grp)))
-        out += [v for f, v in grp]
-    return struct.pack(f'>{len(out)}H', *out)
+    """word-LZSS as SF3's own tools wrote it: tools/data/lzss.py's encoder (greedy, longest match, nearest of equal
+    length, distance <= 2015, and SF3's end rule: among the input's last 32 words a source only where an earlier item
+    began). It rewrites every chunk-5 stream of the four discs byte for byte (341 of 341; the rule before, no source
+    among the last 32 words, missed 2), docs/DATA_FORMATS.md §5"""
+    return lzss.encode(list(words))
 
 
 # ------------------------------------------------------------------------------------------- file

@@ -28,6 +28,10 @@ only when every file of every disc rebuilds byte-identical.
 | `tools/data/art.py` | the art mappings: faces, portrait slots, sprite sheets, icons, combat models by character, tier, NPC, monster, item, spell (`DATA_TABLES.md` §9a; run by `extract.py`, merged by `merge.py`) |
 | `tools/data/manifest.py` | the machine files: one JSON manifest per original file (§7) |
 | `tools/data/lzss.py` | SF3's word-LZSS: decoder, the encoder that writes SF3's own streams byte for byte (§5) |
+| `tools/data/mpd.py` | every map (MPD) -> `Work/data/<disc>/maps/` (cells, tiles, vertex heights and walls as CSV, textures and planes as PNG, the models as glTF, `map_settings.csv`, manifests), the round trip, `Work/data/maps_report_<disc>.txt` (§6e) |
+| `tools/data/mpdmodel.py` | the maps' model chunks and header models: readers, byte-identical writers, the glTF and its read-back (also the stages' geometry) |
+| `tools/data/stages.py` | every X2ST stage, BTLENKEI.DAT and X4EN background -> `Work/data/<disc>/stages/`, `backgrounds/` (images, glTF, manifests), the round trip, `Work/data/stages_report.txt` (§6f) |
+| `tools/data/scenery.py` | which stage and background each battle and terrain uses: data tables (`DATA_TABLES.md` §9b) |
 | `tools/data/pngio.py` | a small PNG reader and writer (zlib only: runs under `python -I`, no Pillow; indexed, RGB, RGBA) |
 
 `inventory.csv` columns: `disc`, `file`, `dirindex` (the directory index: the file id the engine loads by), `lba`,
@@ -87,10 +91,10 @@ included (all 1,176 X8PC files: none), and MGCIRCLE.BIN, X9EFFDAT, X4BLUE and X4
 
 | Status | Formats |
 |---|---|
-| **Decoded with round trip** (images, geometry + manifests (+ mapping CSVs) -> the disc's bytes, all four discs) | kao, face32, face64 (§6); icons: ITEM_CG and BOTAN_CG (§6a); chr, chp (§6b); model and model_char: the container, the textures (§6c), the meshes, the bone hierarchy and the animations as glTF (§6d); the game-data tables inside the modules (`DATA_TABLES.md`, the art mappings §9a there) |
-| **Round trip without CSV** (a writer reproduces the bytes, the editable form is not CSV yet) | text (X5: `tools/text`, all 251 translated banks byte for byte); the word-LZSS streams of battle_bg, mpd chunk 5, the stage and model textures (§5: every stream on the discs) |
-| **Decoded one way, writer valid but not byte-identical** | mpd (`tools/mpd/mpd_edit.py` edits in place); seq / ton (`tools/music/soundlib.py` builds new ones); battle_bg_s1 (converted to BTLENKEI entries) |
-| **Decoded one way** | battle_bg, stage (the port's converters), scene tables (`tools/decomp/scenes.py`, `tools/editor/original.py` edits battle tables and warps in place) |
+| **Decoded with round trip** (images, geometry + manifests (+ mapping CSVs) -> the disc's bytes, all four discs) | kao, face32, face64 (§6); icons: ITEM_CG and BOTAN_CG (§6a); chr, chp (§6b); model and model_char: the container, the textures (§6c), the meshes, the bone hierarchy and the animations as glTF (§6d); mpd (§6e); stage, battle_bg, battle_bg_s1 (§6f); the game-data tables inside the modules (`DATA_TABLES.md`, the art mappings §9a there) |
+| **Round trip without CSV** (a writer reproduces the bytes, the editable form is not CSV yet) | text (X5: `tools/text`, all 251 translated banks byte for byte) |
+| **Decoded one way, writer valid but not byte-identical** | seq / ton (`tools/music/soundlib.py` builds new ones) |
+| **Decoded one way** | scene tables (`tools/decomp/scenes.py`, `tools/editor/original.py` edits battle tables and warps in place) |
 | **Partly understood** | sound_dat, voice, movie (standard Sega FILM / Cinepak, no decoder of ours), spr and picture_bin (raw 15-bit pictures, sizes partly known), model_anim_s1, font_debug |
 | **Unknown** | overlay_x4, effect_table (X9EFFDAT), mgcircle, jijijane, illust |
 | **Code** (decompiled or to decompile, §8) | boot, module, scene, effect, effect_s12, sound_env |
@@ -122,9 +126,8 @@ Synival's sf3tools covers (`...\Synival\sf3tools`, read for methods only); the s
   terrain, X2ST900-914); the PD's battles X2ST401-410.
 - **Shared:** all 58 of S3's are on the PD too; 22 of S2's become S3's byte for byte once converted.
 - **Known:** layout; `tools/port/port_scenes.py` converts S1's and S2's to S3's. **sf3tools:** none.
-- **Status:** decoded one way. **Editable form** (§7): the floor page and each texture as PNG, the placements as CSV
-  (what a user moves), the chunk list and paddings in the manifest; which stage a battle or terrain uses is a mapping
-  table (X014's stage tables). **Missing:** placements' fields, a writer.
+- **Status:** decoded with round trip (§6f): chunk 0 is the backdrop picture, chunk 1 the ground's geometry (glTF),
+  chunk 2 the textures; which stage a battle or terrain uses: `battle_scenery`, `terrain_stages` (`DATA_TABLES.md` §9b).
 
 ### 4.3 battle_bg (BTLENKEI.DAT) and battle_bg_s1 (X4ENnnn.BIN): combat backgrounds
 
@@ -136,9 +139,8 @@ Synival's sf3tools covers (`...\Synival\sf3tools`, read for methods only); the s
 - **Known:** `ENGINE_NOTES.md` (battle backgrounds, X4EN); `tools/port/port_scenes.py` (S1 -> BTLENKEI entries),
   `tools/monsters/mixbank.py`. The encoder of §5 rewrites all 41 of S3's entries' streams byte for byte.
   **sf3tools:** BTLENKEI_File (read).
-- **Status:** decoded one way. **Editable form** (§7): one indexed PNG per entry (its palette in the PNG), the entries'
-  places and S2's header in the manifest; which background a battle uses is a mapping table (X014's background
-  records). The portraits' pattern. **Missing:** S2's header, the writer.
+- **Status:** decoded with round trip (§6f): one indexed PNG per entry; which background a battle uses:
+  `battle_scenery`, S1's `s1_battle_scenery` (`DATA_TABLES.md` §9b).
 
 ### 4.4 overlay_x4 (X4BLUE.BIN, X4SF3WK.BIN) and effect_table (X9EFFDAT.BIN)
 
@@ -209,10 +211,9 @@ Decoded with round trip on all four discs: §6.
 - **Known:** `tools/mpd/mpd_edit.py` (chunk 5 and the surface: edits; its encoder rewrites 339 of 341 chunk-5 streams byte for byte),
   `mpd_render.py`, `tools/port/mpd.py` (S2 -> S3 header). **sf3tools:** the most complete reader and writer (MPD_File,
   MPD_Writer with binary-reproduction tests, MPD_Analyzer, TextureExtractor).
-- **Status:** decoded one way, partial writer. **Editable form** (§7): `maps/<map>/`: what a user edits as CSV
-  (`cells.csv`: x, z, four corner heights, terrain, slope, event id; `tiles.csv`: x, z, texture, flips, rotation),
-  textures as PNG, models as geometry files like §4.6; the header, chunk list and the rest in the manifest. **Missing:** the other chunks' fields (use
-  sf3tools as the reference), a whole-file writer.
+- **Status:** decoded with round trip (§6e). **Missing:** the header's small tables as structure (switch groups,
+  gradient, ground animation stay bytes in the manifest), S1 SHIP2's older texture chunks, normals worked out again
+  for edited heights.
 
 ### 4.10 movie (*.CPK, S2's EDCPK.DAT)
 
@@ -590,6 +591,121 @@ materials, the texture sheet, the animations). The glTF rules checked on every f
 ranges, strictly increasing key times, buffer alignment); about 0.4% of the rotation keys on the discs are not unit
 quaternions (some idle keys hold (0, 0, 0, 0.5): S1's X8PC04A, S3's X8PC00X:11), kept as they are.
 
+## 6e. Maps: MPD (12 Nov 2026, `tools/data/mpd.py`, `tools/data/mpdmodel.py`)
+
+### 6e.1 The file
+
+Loaded at 0x00290000 (a pointer is 0x00290000 + the file offset). **0x0000-0x2000, the header area:** u32 at 0 points
+at the header's pointer, which points at the header (0x58 bytes on S1 / S2, 0x60 on S3 / PD; sf3tools' MPD_Header):
+flags, pointers to the light palette (+0x04) and direction (+0x08), the palette adjustment (+0x0C), view distance
+(+0x10), model switch groups (+0x14), texture animations (+0x18), gradient (+0x1C), ground animation (+0x20), the
+chest, locked chest and barrel models (+0x24, +0x28, +0x2C), the model angles (+0x30), ignored textures (+0x38), the
+ground and sky palettes (+0x3C, +0x40; S3 / PD: + texture palette +0x44, 8-bit texture list +0x48), the ground
+plane's place (+0x44 / +0x4C), the camera and battle boundaries (+0x54 / +0x5C); the small tables it points at.
+**0x2000:** the chunk directory, 32 x {u32 address, u32 size}: 20 entries used on S1, 22 on S2 on (one S2 and one S3
+map 20; S1's SHIP2 18), the rest zero; an empty chunk has size 0 at the running address. **The chunks** follow from
+0x2100 back to back, each on 4 bytes with zero fill; the file ends with the last (all 341 maps).
+
+| Chunk | Holds | Packing |
+|---|---|---|
+| 1 | models (S1 always; S2 on the low-memory or extra set), pointers 0x0029xxxx (in place) or 0x060Axxxx | plain |
+| 2 (or 20 with flag 0x8000) | the surface model: tile words (+0), vertex normals (+0x2000, 3 per vertex per block), vertex heights (+0xB600), 16 x 16 blocks of 4 x 4 tiles / 5 x 5 vertices | plain, 0xCF00 bytes |
+| 3 | the animated textures' frames | word-LZSS streams back to back on 4 bytes |
+| 5 | the surface data: walk corner heights (+0), cell words height << 8, flags, terrain (+0x4000), event grid (+0x6000) | word-LZSS, 0x7000 |
+| 6-10 | textures: u16 count, u16 first id, {u8 w, u8 h, u16 offset} each, the pixels (16-bit; 8-bit on S3 / PD for the header's list) | word-LZSS |
+| 11-13 | the chest, locked chest and barrel textures | word-LZSS |
+| 14-15, 17-18 | ground (or background) and sky planes: a 512-wide 8-bit picture (or 8 x 8 tiles: flags 0x1000 / 0x0010) | word-LZSS |
+| 16, 19 | the tiled plane's tile maps (64 x 64 blocks of words, tile number x 2) | word-LZSS |
+| 19 (S1, flag 0x0080) | the Titan's model (Z_AS), chunk 10 its textures | plain |
+| 20 | the models copied to 0x060A0000 (or the surface model) | plain |
+| 21 | extra textures (S2 on) | word-LZSS |
+
+**The model chunks** (sf3tools ModelChunk): {u32 walls header, u32 wall blocks, u16 instances, u16 0}, instances of
+0x3C bytes (8 PDATA pointers: levels of detail, the discs repeat one; s16 position (the world position negated); u16
+angles; 16.16 scale; u16 tag; u16 flags), u32 0; PDATAs {points, count, polygons, count, attributes} with the SGL
+tables of §6d; the walls: {points, lines}, points {s16 x, z}, lines {u16 point, point, u16 angle, u8 ?, u8 flag (off
+while story flag 0x200 + flag is set)}, 16 x 16 block pointers to u16 line lists ended by 0xFFFF. The pieces' order
+and the bytes between them vary from map to map (the manifest keeps them). Two chunk-20s (the PD's MOVSEL, OPPREM)
+were built for chunk 1's place (their pointers 0x0029214C...); chunk 20's instances may use chunk 1's PDATAs.
+**Header models** (sf3tools WriteHeaderModels): per instance its tables and PDATA, the instance table {PDATA, s16
+position, angles, 16.16 scale} (2 chests, 2 locked chests, 1 barrel), then 0x1B zero bytes.
+
+### 6e.2 The editable form (`Work/data/<disc>/maps/`)
+
+| File | What |
+|---|---|
+| `<MAP>/cells.csv` | the 64 x 64 cells (chunk 5): `x`, `z`, `terrain` (0-15; `terrain_name` info), `flags` (0x40: a steep step allowed; 0x80 is set at run time), `event` (type << 4 \| id; `event_kind` info), `height`, the corner heights `tl`, `tr`, `bl`, `br` (1/16 cell) |
+| `<MAP>/tiles.csv` | the surface tiles (maps with a surface model): `texture` (0xFF none), `rotation` (S3 / PD), `flip_h`, `flip_v`, `flat`, `other` (unknown bits 0x04 0x08 0x40) |
+| `<MAP>/vertices.csv` | the surface model's 65 x 65 vertex heights (the block copies of a vertex agree but where flat tiles hold another value: those in the manifest) |
+| `<MAP>/textures/<chunk>_<id>.png` | each texture: RGBA (16-bit, the sprites' alpha rule) or indexed (8-bit; the texture palette as a copy) |
+| `<MAP>/frames/<n>.png` | the animated textures' frames (chunk 3) |
+| `<MAP>/planes/<chunk>.png`, `planes/tilemap_<chunk>.csv` | ground / background / sky planes, indexed with their palette (the first picture showing a palette owns it); a tiled plane's 8 x 8 tiles 64 to a row and its tile map (tile numbers, blocks 4 across) |
+| `<MAP>/<MAP>.gltf` (+ .bin) | the models: a node per instance under its set (`chunk 20`, `chest`, ...; `<set> inst <n>`, tag and flags in the node's extras), a mesh per PDATA (`<set> pdata <n>`), a material per texture (`texture <id>`, the map's PNG mapped A B C D) or `flat` (COLOR_0), `... two-sided`; Y up, the world's (x, height, -z); plus `surface (view only)`: the tiles at their heights (tiles.csv and vertices.csv are its source) |
+| `<MAP>/walls_<chunk>.csv`, `wall_points_<chunk>.csv` | the walls: lines (`p1`, `p2`, `angle`, `unknown`, `flag`) and points (`x`, `z`) |
+| `map_settings.csv` | one row per map: `flags` (info), view distance, model angles, ground plane place and angle, background x / y, light pitch / yaw, camera and battle boundaries |
+| `manifests/<MAP>.MPD.json` | the header area's bytes with the parts the files hold left out (`holes`), the directory size, per chunk its kind and LZSS note, texture sizes, plane palettes' bit 15, the vertex normals (zlib, they agree on every copy), the texture animation table (its frame offsets follow the frames), per model chunk its layout (pieces, gaps), table sharing, instance records and per PDATA what glTF lacks (§6d's quads, kinds, face normals, vertex -> point maps) |
+
+**What the map holds versus the scene file.** The map holds the event grid: which cells are exits (type 1),
+step-on events (2), examine spots (3, 8-11, chests), prefetch exits (5), each with an id. What an id does is the
+scene file's: the warp table (header +0x18) maps exit ids to destinations, the talk / map tables (set_talk, slot 1)
+key examine and treasure actions by cell, arrivals (+0x30) give the entry points. Terrain, walk heights and walls are
+the map's; the battle's terrain costs and land effects per movement type are the battle scene's (slots 37 / 38).
+
+**The writer** rebuilds the header area (its bytes, then the palettes, the animation table, the settings and the
+header models over them), each chunk from its files, the directory from the sizes. A texture or frame that packs
+larger moves the chunks after it (the directory follows; pointers inside the low chunk 1 do not move: it comes
+first). Unchanged meshes and instances come from the manifest's maps; an edited mesh is rebuilt from its triangles
+(two triangles sharing the first corner and the diagonal a quad again, the commonest attributes), a moved node from
+its translation, rotation and scale; a node added as `<set> inst <n>` adds an instance, a deleted one removes it.
+Edited walls get their block lists worked out again (sf3tools' rule: the 128-unit square widened by 63). An edited
+height does not recompute the vertex normals (`tools/mpd/mpd_edit.py` does, in place).
+
+### 6e.3 Round trip (`Work/data/maps_report_<disc>.txt`)
+
+| Disc | Maps | Bytes | Rebuilt byte-identical | Textures | Model chunks (instances, PDATAs, polygons) | Walls | Chunks kept as they are |
+|---|---|---|---|---|---|---|---|
+| S1 | 109 | 26,074,784 | 109 | 10,718 | 109 (29,476, 35,580, 183,252) | 11,051 | 5 (SHIP2's, an older layout) |
+| S2 | 119 | 28,593,588 | 119 | 12,421 | 121 (35,882, 44,028, 226,628) | 13,366 | 0 |
+| S3 | 98 | 23,883,888 | 98 | 10,795 | 98 (27,065, 31,336, 165,872) | 10,405 | 0 |
+| PD | 15 | 2,080,548 | 15 | 1,082 | 16 (1,477, 1,776, 12,176) | 451 | 0 |
+
+Every word-LZSS stream (chunks 3, 5-19, 21) re-encodes byte for byte (no tail note). Edit test (PD FIELD, 12 Nov
+2026): a cell's terrain, a tile's flip, an instance moved 16 units in the glTF and a texture pixel each change their
+own bytes alone (the texture chunk grew 12 bytes, the chunks after it moved; the header area unchanged).
+
+## 6f. Combat stages and backgrounds (12 Nov 2026, `tools/data/stages.py`)
+
+**X2STnnn.BIN** (X014 0x0608F754 loads it; `decomp/s3/x014.c`): a 0x800-byte directory of 3 entries {offset, size,
+room, 0}, the chunks from 0x800 each in its room (0xFF fill). Chunk 0, the backdrop (x014_backdrop draws it twice as
+wide into VDP2's bitmap): 256 colours and 256 x 128 pixels (S1: a 4-byte header, 128 or 256 colours, 512 x 128).
+Chunk 1, **the ground is geometry** (not placements of pictures): {u32 placements, u32 parts}; placements 32 bytes
+{s16 part, s16 angles x, y, z, 16.16 position, 16.16 scale} ended by part -1 (x014_stage_draw: T Rz Ry Rx S); parts
+are SGL PDATAs (offsets from the chunk) whose textured polygons use the stage's textures. Chunk 2, the textures:
+{0x14, count, bytes, 0, 0}, 8-byte entries {w, h, offset / 8, (w / 8) << 8 | h}, one word-LZSS stream (S1, S2 and
+S3's X2ST037 / X2ST910: a word in front, 0x14 + 8 x count, and the stream's length before it). S1's 4 and every
+X2ST000's "dummy" files: text, or an empty stage whose texture stream packs the text 'dummy'.
+
+**BTLENKEI.DAT** (S2, S3, PD): 64 KB slots, entry n at n << 16 (S2: after a 0x800-byte directory {offset, size, room,
+0}, derived): 256 colours and a 512 x 256 picture as one word-LZSS stream; the rest of a slot zero (S2: the original
+tool's leftovers, kept). **X4ENnnn.BIN** (S1): 256 colours (bit 15 clear) and the 512 x 256 picture, plain; 11
+'dummy' files.
+
+**The editable form:** `stages/<FILE>/backdrop.png` (indexed, its palette), `stages/<FILE>/textures/<n>.png` (RGBA),
+`stages/<FILE>/<FILE>.gltf` (a mesh per part, a node per placement `stage inst <n>`, the maps' conventions),
+`stages/manifests/<FILE>.json`; `backgrounds/<FILE>_<n>.png` (indexed, the entry's palette; bit 15 in the manifest),
+`backgrounds/manifests/<FILE>.json`. Which stage and background a battle and terrain use: the data tables'
+`battle_scenery`, `terrain_stages` and S1's `s1_battle_scenery`, `s1_scenery_stages`, `s1_gdi_terrain`
+(`DATA_TABLES.md` §9b).
+
+**Round trip** (`Work/data/stages_report.txt`): every file byte-identical on all four discs.
+
+| Disc | Stage files | Stages (dummies) | Textures | Parts (polygons) | Placements | Backgrounds |
+|---|---|---|---|---|---|---|
+| S1 | 56 | 52 (4) | 224 | 138 (780) | 912 | 40 X4EN files: 29 pictures, 11 dummies |
+| S2 | 58 | 58 | 274 | 222 (1,289) | 1,073 | BTLENKEI: 34 |
+| S3 | 58 | 58 | 222 | 153 (834) | 967 | BTLENKEI: 41 |
+| PD | 68 | 68 | 230 | 172 (890) | 986 | BTLENKEI: 51 |
+
 ## 7. Editable forms: the conventions
 
 The user's decision (11 Nov 2026): **CSV is only for the data the user edits and remaps, not for format internals.**
@@ -648,8 +764,8 @@ textures (§6c), meshes, hierarchy and animations (§6d), and SF3's LZSS end rul
 | ~~3~~ | chp / chr sprite sheets | done | | §6b |
 | ~~4~~ | model / model_char meshes and animations | done | | §6c, §6d (S1's X8AN animation files not yet) |
 | 5 | scene tables (battle tables, warps, NPC lists, talk tables), shops, scene table | high | medium | layouts known (`BATTLE_TABLES.md`, `SCENE_API.md`); in place editing exists (`tools/editor/original.py`) |
-| 6 | mpd maps | high | hard | biggest format; chunk 5 and surface done; sf3tools' writer as the reference |
-| 7 | battle_bg, stage | medium | easy-medium | backgrounds round-trip with the portraits' pattern; stages need their placements decoded |
+| ~~6~~ | mpd maps | done | | §6e |
+| ~~7~~ | battle_bg, stage | done | | §6f, `DATA_TABLES.md` §9b |
 | 8 | text as CSV | medium | easy | the encoder is byte-identical already; a CSV front end |
 | 9 | seq / ton, voice | medium | medium | the audio editor exists; CSV + WAV forms and byte-identical writers |
 | 10 | spr, picture_bin, illust, jijijane, mgcircle, overlay_x4, effect_table, font_debug, BOTAN_CG | low | unknown | menus, logos and gallery art; find the loaders first |
