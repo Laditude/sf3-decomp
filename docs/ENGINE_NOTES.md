@@ -1700,7 +1700,11 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
     target, the zoom eased to a view angle, sound once / every n, DSP jobs and texture handles 50-99 (EFC-ERR 1/2
     past them), and the clean-up (tasks removed, floors reloaded, lights back). X014's variables are reached through
     its export table's data words (exports 92-132). Its handle allocator returns the count before the increment
-    (handles 50-99 are the effect's own) and calls 1ST's only past 99.
+    (handles 50-99 are the effect's own) and calls 1ST's only past 99. The effects draw random numbers every frame
+    (1ST's sgl_rand16 0x0600E820 and s1st_random 0x060137BC): a lockstep with 1ST's seed frozen per frame
+    (`lockstep.py --freeze-rng`) gives a draw the number of its place among its frame's draws, so C running at
+    another speed, which moves a draw across a V-blank, changes the numbers drawn after it in that frame (12 Nov
+    2026: the user's states 4 and 15, blocks 32 and 37: the same draws by the same callers in the same order).
   * Status functions the monster specials use (0x06083760..): poison 0x06085C74(r4: 0 weak 1 / 1 strong
     5; Luck roll table *0x06087264, skips a unit already as poisoned), paralysis 0x06085BEC (roll,
     +table turns, max 5, message 0x8EC), frozen feet 0x06085D00(r4: 0 only on terrain 11, 1 any; skips

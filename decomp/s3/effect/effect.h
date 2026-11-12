@@ -99,7 +99,7 @@
 #define x014_part_count     CALLF(0x06088210, s32, (u8 *, s32))    /* export 44: has the model that part */
 #define x014_event_count    CALLF(0x06088234, s32, (u8 *, s32, s32))   /* export 47 */
 #define x014_zoom_to        CALLF(0x06088270, void, (s32, s32))    /* export 52 */
-#define x014_cam_point      CALLF(0x06088288, void, (u8 *, s32 *, s32))   /* export 54 */
+#define x014_cam_point      CALLF(0x06088288, s32, (u8 *, s32 *, s32))    /* export 54: a model's camera point; its size */
 #define x014_fade           CALLF(0x06088324, void, (s32))         /* export 67 */
 #define x014_fade_back      CALLF(0x06088330, void, (s32))         /* export 68 */
 #define x014_stages_flag    CALLF(0x060883F0, void, (void))        /* export 84 */
@@ -159,5 +159,17 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 #define x014_model_turn     CALLF(0x0608803C, void, (u8 *, s32, s32, s32))   /* export 5: a model's angles */
 #define x014_model_scale    CALLF(0x06088048, void, (u8 *, s32, s32, s32))   /* export 6: its scale */
 #define x014_quat_matrix    CALLF(0x060881EC, void, (u8 *, s32 *))   /* export 41: a part's turn as a matrix */
+
+/* ---- added for block 48 (e48.c) ----------------------------------------------------------------------------------- */
+#define s1st_random         CALLF(FN1ST(0x060137BC), s32, (s32))          /* 0 .. n-1 */
+#define s1st_scale_diag     CALLF(0x060156D8, void, (s32, s32, s32))  /* (1ST's library, no C) the matrix's diagonal
+                                                                       * scaled */
+
+/* ---- added for block 33 (e33.c) ----------------------------------------------------------------------------------- */
+#define x002_record         CALLF(0x0602A084, u8 *, (s32))   /* X002 export 11: a unit's record (+0x9A its statuses) */
+
+/* ---- added for block 38 (e38.c) ---------------------------------------------------------------------------------- */
+#define s1st_fade_r         CALLF(FN1ST(0x0601417C), s32, (s32, s32, s16 *))   /* s1st_fade with its r0 (block 38's
+                                                                             * start returns it) */
 
 #endif
