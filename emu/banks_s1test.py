@@ -232,6 +232,17 @@ ACTIVE = 12                                                    # of them active,
                                                                # faulted in X1BTL102/103, 12 Nov 2026)
 
 
+# the scenarios' own items (12 Nov 2026): SF3X's ids on the reference (first, count) -> the registry's first id on an
+# image with item_ids 'registry' (SCENARIO_BANKS.md 13.8.9; S2's six ruin maps, 13.9)
+SCEN_ITEMS = {'S1': (0x1D0, 12, 0x12C), 'S2': (0x1E0, 6, 0x138)}
+
+
+def scen_rows(a):
+    """the port's scene rows of the scenario's bank (--scenario: S1 bank 1, S2 bank 2)"""
+    sc = getattr(a, 'scenario', 'S1')
+    return json.load(open(os.path.join(WORK, 'port', f'{sc}bank', 'scenes.json'), encoding='utf-8'))['banks'][sc[1]]['rows']
+
+
 def master_pc(h):
     from state_patch import offsets
     st = h.state_bytes()
@@ -269,8 +280,9 @@ def battle_play(h, blob, row, bid, a, logic_from=None, shots=None):
             for c in range(60):                       # characters' item words from SF3X's (12 Nov 2026: Kahn's
                 for o in range(0x2C, 0x38, 2):        # bound Orb 0x1D3, which battles 111/112 scan for)
                     w = h.r16(CHARS + 0xB0 * c + o)
-                    if w not in (0, 0xFFFF) and 0x1D0 <= (w & 0x1FF) <= 0x1DB:
-                        h.write(CHARS + 0xB0 * c + o, struct.pack('>H', (w & ~0x1FF) | ((w & 0x1FF) - 0x1D0 + 0x12C)))
+                    lo, n, to = SCEN_ITEMS[getattr(a, 'scenario', 'S1')]
+                    if w not in (0, 0xFFFF) and lo <= (w & 0x1FF) < lo + n:
+                        h.write(CHARS + 0xB0 * c + o, struct.pack('>H', (w & ~0x1FF) | ((w & 0x1FF) - lo + to)))
     if a.roster:                                      # S1's roster in force 1 (both sides alike)
         f0 = bytearray(h.read(0x06030FA0, 30))
         for i in ROSTER:
@@ -341,7 +353,7 @@ def battle_worker(a, row):
     import lockstep
     ra, rb = os.path.join(OUT, a.ref), os.path.join(OUT, a.image_tag)
     ma = json.load(open(os.path.join(ra, 'meta.json')))
-    rows_ = json.load(open(os.path.join(WORK, 'port', 'S1bank', 'scenes.json'), encoding='utf-8'))['banks']['1']['rows']
+    rows_ = scen_rows(a)
     bid = int(rows_[row]['chp'], 16)
     import pickle
     ba = open(os.path.join(ra, 'base.state'), 'rb').read()
@@ -383,7 +395,8 @@ def battle_worker(a, row):
         ad = addrs[i]
         base = 0x06033BE0 if 0x06033BE0 <= ad < 0x06033BE0 + 60 * 0xB0 else 0x060312A0 if 0x060312A0 <= ad < 0x06033BE0 else None
         if base is None or not (0x2C <= (ad - base) % 0xB0 < 0x38 and ad & 1): return False
-        m = [v - 0xA4 if 0xD0 <= v <= 0xDB else v for v in x]
+        lo, n_, to = SCEN_ITEMS[getattr(a, 'scenario', 'S1')]
+        m = [v - (lo - to) if lo & 0xFF <= v < (lo & 0xFF) + n_ else v for v in x]
         return m[:len(y)] == list(y)[:len(m)]
     live = lambda r: [e for e in r if addrs[e[0]] not in PLAY_TIME and not renumbered(*e)]
     odd = None if ok or lag is not None else live(lockstep.speed_only(ta, tb, len(ca), len(cb)))
@@ -409,12 +422,13 @@ def battle_worker(a, row):
 
 
 def battles(a):
-    rows_ = json.load(open(os.path.join(WORK, 'port', 'S1bank', 'scenes.json'), encoding='utf-8'))['banks']['1']['rows']
+    rows_ = scen_rows(a)
     todo = [int(x) for x in a.rows.split(',')] if a.rows else [r for r, x in enumerate(rows_) if int(x['chp'], 16)]
     if a.reverse: todo.reverse()                      # (a round started beside the reference's: from the other end)
     if a.one is not None:
         battle_worker(a, a.one); return
-    argv = [sys.executable, '-I', os.path.abspath(__file__), 'battles', a.ref, a.image_tag, '--cap', str(a.cap)] + \
+    argv = [sys.executable, '-I', os.path.abspath(__file__), 'battles', a.ref, a.image_tag, '--cap', str(a.cap),
+            '--scenario', a.scenario] + \
            (['--roster'] if a.roster else []) + (['--ref-only'] if a.ref_only else [])
     def go(r):
         p = subprocess.run(argv + ['--one', str(r)], capture_output=True, text=True)
@@ -467,8 +481,9 @@ def save(a):
     lead = h.read(h.r32(GS) + 0x100, 1)[0]
     lo, po = h.r32(UNIT_OBJ + 4 * lead), h.r32(UNIT_OBJ + 4 * a.priest)
     px, pz = (struct.unpack('>i', h.read(po + o, 4))[0] >> 16 for o in (12, 20))
-    h.write(lo + 12, struct.pack('>i', (px + 30) << 16)); h.write(lo + 20, struct.pack('>i', pz << 16))
-    h.write(lo + 8, struct.pack('>H', 0xC000)); h.write(lo + 104, struct.pack('>hh', px + 30, pz))
+    dx = a.priest_dx                                         # S2's Saraband church: across its counter, 60
+    h.write(lo + 12, struct.pack('>i', (px + dx) << 16)); h.write(lo + 20, struct.pack('>i', pz << 16))
+    h.write(lo + 8, struct.pack('>H', 0xC000)); h.write(lo + 104, struct.pack('>hh', px + dx, pz))
     import npc_visit
     def settle(limit=3000, idle=40):
         """B held while a text window types or waits (npc_visit.text_state), until none has been open for `idle`
@@ -532,7 +547,9 @@ def save(a):
     # lines, then the field loop's own probe (a request taken = the player has control there)
     control = None
     for f in range(6000):
-        run(1, ('B',) if f % 60 in range(30, 33) and f < 4000 else ())
+        # (S2's church resumes inside the priest's menu: from frame 3,000 cancel, RetroPad A, instead leaves it)
+        run(1, ('B',) if f % 60 in range(30, 33) and f < 3000 else ('A',) if f % 60 in range(30, 33) and f < 4000
+            else ())
         if f >= 4000 and f % 40 == 0:
             cand = h.state_bytes()
             request(h, a.church, 0); run(3)
@@ -542,6 +559,10 @@ def save(a):
     shot('church_again')
     say(f'the church with the player in control {f} frames after the load' if control is not None else
         'NO player control in the church after the load')
+    # (12 Nov 2026) X022's face table in RAM after the read: S3's own (0x060765B0, 300 x 12) means the module set
+    # wasn't loaded again for the bank (the bank's X022 build holds its own table)
+    s3t = open(os.path.join(WORK, 'S3', 'X022.BIN'), 'rb').read()[0x065B0:0x065B0 + 3600]
+    say('X022 face table after the read: ' + ("S3's own" if h.read(0x060765B0, 3600) == s3t else "not S3's (the bank's build)"))
     diff = []
     names = ['monster records', 'character records', 'game state', 'event flags']
     for (x, n), s, b, nm in zip(lockstep.LOGIC, saved, now, names):
@@ -575,7 +596,7 @@ def rows(a):
 def summary(a):
     """OUT/<IMAGE_TAG>/summary.txt from rows/<row>.txt, each row with its file (the port's scenes.json) and kind"""
     rb = os.path.join(OUT, a.image_tag)
-    rows_ = json.load(open(os.path.join(WORK, 'port', 'S1bank', 'scenes.json'), encoding='utf-8'))['banks']['1']['rows']
+    rows_ = scen_rows(a)
     lines, kinds = [], {}
     for r, row in enumerate(rows_):
         p = os.path.join(rb, 'rows', f'{r}.txt')
@@ -606,10 +627,13 @@ def main():
     ap.add_argument('--one', type=int)
     ap.add_argument('--church', type=int, default=44, help='save: the church row (S1 44 X1CHUR01; S2 54 X1SARCHR)')
     ap.add_argument('--priest', type=lambda x: int(x, 0), default=0x3D, help='save: the priest actor')
+    ap.add_argument('--priest-dx', type=int, default=30, help='save: the leader put this far right of the priest '
+                    '(S1 X1CHUR01 30; S2 X1SARCHR 60, across the counter)')
     ap.add_argument('--cap', type=int, default=60000, help='battles: frames before the forced win')
     ap.add_argument('--reverse', action='store_true', help='battles: the rows from the last')
     ap.add_argument('--ref-only', action='store_true', help='battles: only the reference\'s runs (kept for the rounds)')
     ap.add_argument('--roster', action='store_true', help='battles: the 21 characters of S1 in force 1 (both sides)')
+    ap.add_argument('--scenario', default='S1', choices=('S1', 'S2'), help='battles, summary: the bank\'s rows (S1, S2)')
     a = ap.parse_args()
     if a.step == 'boot':
         a.image = a.args[0]; a.frames = a.frames or 30000

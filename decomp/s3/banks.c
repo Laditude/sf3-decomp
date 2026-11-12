@@ -92,6 +92,10 @@ static u32 bank_last;                                          /* bank << 16 | t
 static u32 bank_dir_now;                                       /* the directory GFS has: 0 the root */
 static u32 bank_file_miss;                                     /* the last id the map didn't have (SF3X PORT_MISS) */
 static u32 bank_armed;                                         /* a new game since the last save read */
+static u32 bank_stale;                                         /* the swaps changed: X002 loads its module set again at
+                                                                * the next scene (12 Nov 2026: a save read into a bank
+                                                                * from S3's file menu kept S3's X022 and X008 resident:
+                                                                * S2's priest showed an S3 face after Continue) */
 static u16 bank_swapped[BANK_SWAPS_MAX];                       /* the engine files whose entries are swapped */
 static u8 bank_swap_saved[BANK_SWAPS_MAX][12];                 /* their own entries */
 static u32 bank_nswapped;
@@ -143,6 +147,7 @@ static void bank_swaps(u32 on)
         bank_swapped[bank_nswapped++] = p[0];
     }
     slots_forget(bank_swapped, bank_nswapped);
+    bank_stale = 1;
 }
 
 /* GFS's directory for bank file f: the root, or the bank's own directory (the root's S3 files first, so the engine's
@@ -616,6 +621,8 @@ s32 bank_scene_request(void)
     }
     bank_last = bank_campaign.bank << 16 | (u16)GS_SCENE;
     bank_store_sync();                                       /* scenes change the controlled force (S3's X1LECHA) */
+    if (bank_stale) moved = 2;                               /* swapped files are in again (a switch, a save read) */
+    bank_stale = 0;
     return bank_campaign.bank != was ? 2 : moved;
 }
 

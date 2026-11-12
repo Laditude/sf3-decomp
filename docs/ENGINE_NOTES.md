@@ -3882,6 +3882,37 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
 - S1's terrain tables (S1 X012 0x0607B65C-0x0607B91C) are byte rows and lists with two pointer arrays (0x0607B7AC,
   0x0607B8DC); some byte rows read as RAM addresses (0x06050703) and aren't.
 
+## S2's battles on S3's engine (code + Beetle, 12 Nov 2026; `SCENARIO_BANKS.md` §13.9)
+
+- **S3's boss barrier by class id** (X013 0x0608030C, the action's snapshot): every unit whose record +0x78 is 145,
+  162, 166, 185 or 187 (164 while flag 0 is clear) gets barrier high nibble 15 at each action's start. S2's X013 has
+  no such rule, and in S2's numbering these are S2's own monsters (0x91, 0xA2 Edmund Commander, 0xA4 Dark Kraken, 0xA6
+  Kraken Leg, 0xB9 Rogan's Fortress Gate, 0xBB); S1's monsters end at 0x8D. The layer's S2 battles skip it
+  (`BANK_BT_S2_RULES`).
+- **What S3's monster records do to an S2 battle** (Beetle, image s2a without S2's battle builds): S2's battle 201
+  places monster 0x57 (S2's Masked Monk, 15 HP, no spells) on side 3; S3's record 0x57 is Walcuray (2,500 HP, move 0,
+  two spells). About 13,300 frames into the AI's play, in one frame, a halfword fill (0x0039 x 1,090, then 0x008A x 216)
+  ran up the master stack from 0x060FF16C to 0x060FFBA0, and the next frame past its top into SGL's work area at
+  0x060FFC00 (GBR); the VBlank handler (0x0600407E) calls the word at GBR+0x14 (0x0600414C), now 0x008A008A: an
+  undefined instruction, and 1ST's report "GENERAL UNDEFINED INSTRUCTION" (the vector's stub 0x06010610 jumps to it;
+  in the option-on 1ST it loops at 0x0601B3B2, outside `banks_s1test.CRASH`'s ranges, so the harness saw a still
+  picture). The cause below.
+- **Battle-file slots** (12-byte jumps from 0x0605E000; `SCENE_HOOK(k)` = 0x0605E000 + 12k): S3's engine calls slots
+  up to 44 (X012: 41 a side's unit list, 43 a monster's placement entry, 44 the unit id remap; X007: 42 the extra
+  sheet members in front mode 4; X013/X011: 38 the land effect). S2's engine calls none past 40, and S2's battle
+  files (all 37) end their slots there: the file's code starts at 0x0605E1EC. On S3's engine, slot 44 (X012
+  0x06075818, every AI turn) runs from the middle of X1BTL201's talk handler for its unit 0x86 (message 0x994: an
+  endless talk, the round never ends), and slot 41 a function whose delay slot stores to GBR+0x168 and whose result
+  is taken as a list's count (X012 0x060747EC). The defaults S3's files give: 41 -1, 42 an empty list and 0, 43 -1,
+  44 the unit (S1's port files carry those). Slot 42 is called only in front mode 4 (no S2 battle: S2's modes are 0, 1,
+  2, 7).
+- **X002's module sets** (x002_main 0x0602C7E4): the room set (X008, X013 0x1CF, X017 0x1D3, 0x1D6, X022) or the
+  battle set is loaded only when the scene kind changes (a local, -1 at the loop's start); a save read from the file
+  menu goes on to the saved scene without a reload, so whatever a scenario layer swaps in those files must make the
+  loop load them again (SCENARIO_BANKS §13.9.1). S2's churches save from inside the priest's menu, and a Continue
+  resumes there ("Do you wish for something else?"), S1's church gives the player control. Traced by a `bra .` written over the handler's first word: PR
+  0x06074BB8, X012's relinked `x012_slot`.
+
 ## Items on the four discs and the record's fields (code + data + saves, 11 Nov 2026; `REGISTRY.md`, `SAVE_FORMAT.md`)
 
 - **The item rows of the four discs** (`tools/registry/items.py`): the translated images and the original discs have

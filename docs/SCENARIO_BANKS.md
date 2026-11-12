@@ -550,17 +550,17 @@ keeps such a cast and names only the number.)
 
 | Item | Bytes | Where |
 |---|---|---|
-| the layer's code and constants | 6,308 (12 Nov 2026, §13.9; of it the 45 entry stubs 540, S1's 5 engine functions and its actor numbering about 550, X007's battle reads and S1's COMPLETE save about 250, the map's look-up by runs about 90; the CD queue's stall watch, 216, retired) | 0x06024620, 1ST's old directory table |
-| its state | 9,112: the resident buffer 6,144 (3 sectors: S1's resident part is 4,384 with the map as runs, S2's 5,500; their new games 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 20 | the same |
-| **the layer, in all** | **15,420** of the old table's 15,600 (12 Nov: 15,592 with the stall watch and one map id a file; 15,056 before X007's reads) | |
-| GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,619, Complete S2 1,602, §13.9) | work RAM-L 0x0020B400-0x0020FFFF |
+| the layer's code and constants | 6,344 (12 Nov 2026, §13.9.1; of it the 45 entry stubs 540, S1's 5 engine functions and its actor numbering about 550, X007's battle reads and S1's COMPLETE save about 250, the map's look-up by runs about 90; the CD queue's stall watch, 216, retired) | 0x06024620, 1ST's old directory table |
+| its state | 9,116: the resident buffer 6,144 (3 sectors: S1's resident part is 4,384 with the map as runs, S2's 5,540; their new games 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 24 | the same |
+| **the layer, in all** | **15,460** of the old table's 15,600 (12 Nov: 15,420 before the module reload after a save read, 13.9.1; 15,592 with the stall watch and one map id a file; 15,056 before X007's reads) | |
+| GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,619, Complete S2 1,608 with its battle builds, §13.9) | work RAM-L 0x0020B400-0x0020FFFF |
 | S1's battle block and battle functions | 0 more: in S1's X007 and X013 builds, the free ends of their code regions (§13.8) | |
 | X002's hooks | in X002's own region (relinked: 828 bytes still free) | |
 | 1ST's hook | 0 (the same code size) | |
 | the scenarios' own items (§13.8.9-13.8.10) | 0 more: their rows (432) at the end of X002's relinked code region, their text (1,544) near the end of X003's, the icon tables' 72 more entries and moved spell tables in X011's, X021's and X026's; their 3 icons (734) after ITEM_CG.DAT's end, before 0x002E8000; their counts in bytes 238-255 of the depot and deals tables | |
 | stack | about 1 KB once, at the new game (the names kept while X033 runs) | |
 
-New RAM against the original game: 15,420 + 19,452 - 15,600 = **19,272 bytes** (12 Nov: 19,444 with the stall
+New RAM against the original game: 15,460 + 19,452 - 15,600 = **19,312 bytes** (12 Nov: 19,272 before 13.9.1; 19,444 with the stall
 watch; 18,908 before X007's reads), all of it the 19 KB of work RAM-L
 that is zero in every scene state; nothing in work RAM-H beyond what 1ST's table had. (The design's estimate, §8, was
 21,260.) The levers of §8 still apply: build-time file ids (the map: 716 bytes for S1 and 1,068 for S2 as runs, §13.9), the stubs
@@ -911,8 +911,8 @@ player's discs; nothing is written by hand.
 
 The same path as Complete S1, for S2: `banks_build.py layer | banks | image --scenario S2` -> `Work/banks/images/s2a/SF3
 Complete S2.cue` (the S3 engine with the option, S3's files and S2's, no SF3X code, no cartridge). Its first milestone
-is S2's opening: the boot, the opening scenes, the first field scenes, save and continue. S2's battles still run on
-S3's monster tables (S2's own battle builds, as S1's in §13.8, are not made yet).
+is S2's opening: the boot, the opening scenes, the first field scenes, save and continue. (First S2's battles ran on
+S3's monster tables; S2's own battle builds and the hang's causes: §13.9.1.)
 
 **The layer's room.** The CD queue's stall watch (`bank_cd_stall`, 216 bytes of code, 8 of state) is retired: 1ST's
 `OPT_FIX_CD_STALL` does it in every build (§13.8.8); its stub slot stays a bare return (the stubs keep their
@@ -976,8 +976,131 @@ X1SNIOKI entry 9, where the field takes a request 1,960 frames later (its base, 
 battle 201 about 13,400 frames into that play (the boot's own confirm-only play had run on through its 40,000
 frames): the picture and 1ST's game-frame counter stand still, the master processor loops at 1ST 0x0601B3B6 (PR
 0x0601B3B2), no CD read is queued (0x0602154C 0, no load record), the stack holds 0x06072520 and 0x0601060E; the
-state is `Work/banks/test/s2a/hang201.state`. Not traced yet. The battle runs on S3's monster tables (S2's monster
+state is `Work/banks/test/s2a/hang201.state`. Traced in §13.9.1. The battle runs on S3's monster tables (S2's monster
 records, the battle block and the rest of §13.8's builds are not made for S2 yet), and S2's battle 201 has scripts for
 its own monsters (0x82's AI mode after 2 turns, 0x83's flag 0x46), so S2's battle builds come first. Until then the
 field rows (47-56, the first town and its church) and save and continue (`banks_s1test.py save --church 54`; S2's
 priest is actor 0x3D as S1's) have no base on the image.
+
+#### 13.9.1 The hang's cause, S2's battle builds (12 Nov 2026, session 6)
+
+**The hang** (traced from `hang201.state`, a rerun of the same play and a trap on the battle file's code;
+`Work/banks/scratch`: find8a.py, units201.py, b201_probe.py, act_watch.py, ovl_watch.py, trap_handler.py): not a loop
+but 1ST's "GENERAL UNDEFINED INSTRUCTION" report. In one frame, about 13,334 frames into the play, a halfword fill
+(0x0039 x 1,090, then 0x008A x 216) ran up the master stack and, the next frame, past its top into SGL's work area at
+0x060FFC00, where the VBlank handler finds the function it calls (GBR+0x14): it called 0x008A008A (ENGINE_NOTES, "S2's
+battles on S3's engine"). Two causes, both S3's engine meeting S2's data:
+1. **S3's engine calls battle-file slots S2's files don't have.** A battle file starts with 12-byte slots (jumps) the
+   engine calls; S3's X012 calls slots 41, 43 and 44 and X007 slot 42 (a side's unit list, a monster's placement
+   entry, the unit id remap, the extra sheet members). S2's engine stops at slot 40, so in all 37 of S2's battle files
+   the file's own code begins where slot 41 would be (S1's port files have the slots: the port gave them S3's
+   defaults). In battle 201, X012's slot-44 call (`x012_slot`, at every unit's AI turn) ran into the middle of the
+   scene's talk handler for the priest (unit 0x86): "There is no time to talk now!" at every AI turn, the round never
+   ending (with S2's records: image s2b); slot 41 runs a two-instruction function whose delay slot writes GBR+0x168
+   and returns a bogus count for a list `x012_side_units` then reads: with S3's records (image s2a) the turn of unit
+   0x85 ended in the stack overrun. SF3X's port answered these slots for bank 2 with the defaults (its bank stubs).
+   The layer does the same (`BANK_BT_SLOTS_40`, banks.h; X012's three call sites): the defaults S3's files and
+   the port's S1 files give (-1, -1, the unit). X007's slot 42 runs only in front mode 4, which no S2 battle has
+   (S2's modes are 0, 1, 2 and 7), and is left alone: checks there pushed X007's battle function past its data
+   island at 0x0605A1CC and its code past the battle block (§13.8.1). The builder checks every battle file of the
+   bank against the flag (`link_scenes`: S2's 37 end at slot 40, S1's have 41-44).
+2. **S3's monster tables under S2's ids:** unit 0x85, S2's monster 0x57 (Masked Monk: 15 HP, no spells) on side 3,
+   ran on S3's record 0x57 (Walcuray: 2,500 HP, move 0, two spells). S2's battle builds below.
+
+**S2's battle builds** (`banks_build.py` `battle_builds`, `s1_battle_builds` generalised; `SCENARIOS[..]['battles']`:
+the X017 list's place on the scenario's disc, S1's own engine code or none, the rules flag). Swaps in S2's bank (12 of
+16): X033, X022 as before, and
+- **X019** with S2's 191 stat records (the port's bank data, `_2B0000.BIN`: S2's own records from the S2 disc with the
+  Kraken fix of BUGS_AND_FIXES, records 0xA4 and 0xA5 +0x3E = 0x1919; no S2 item words in them);
+- **X007** with S2's HUD figure table (S2 X007 0x0605CAD4) and S2's sprite-set table (0x0605CDD4) in S3's places
+  (0x0605CCE0, 0x0605CFE0, 192 x 4 each), and the battle block (388 bytes: bank 2, flags `BANK_BT_S2_RULES` and
+  `BANK_BT_SLOTS_40`, S2's 34
+  sprite-alias pairs, 85 sound pairs, 48 model pairs, its 6 own models from 0xD2);
+- **X014** with S2's combat scenery: its 41 map records in S3's table (672 of 736 bytes), its 10 stage lists (16
+  terrains each, 8-15 S3's own as for S1, §13.8.6 10) after X014's code in its region (0x0609952C, 640 of the 2,286
+  bytes free there; X014 stays in memory through a combat), since S3's table has room for the records only;
+- **X017** with S2's monster portrait list (S2 X017 0x0608E8B0, 188 bytes) in S3's place;
+- **X023** with S2's shop lists (40 lists, 1,636 bytes);
+- **ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP** (files 0xC3-0xC5) swapped whole for S2's own (the port's copies of S2's
+  files): S2's HUD figures and sprite sets in S2's tables' sectors. S1 has no set files and appends its own figures
+  to S3's ENEMY.CHP; S2 needs neither;
+- **FACE64M.DAT** S2's (from the S2 disc), **BTLENKEI.DAT** the port's S2 backgrounds.
+No S2 engine code: S2's battle files name no S2 engine function S3 lacks (13.9: no cartridge words but X1DREAM's).
+S1's builds are byte-for-byte as before (bank file and all builds compared).
+
+**S2's rules** (`BANK_BT_S2_RULES`, banks.h; X013 0x0608030C): S3's engine gives every unit of class 145, 162, 166,
+185, 187 (164 while flag 0 is clear) the barrier high nibble 15 at each action's start: S3's bosses. S2's X013 has no
+such rule, and these are S2's own monsters by S2's ids (0x91, 0xA2 Edmund Commander, 0xA4 Dark Kraken, 0xA6 Kraken
+Leg, 0xB9 Rogan's Fortress Gate, 0xBB); in S2's battles the snapshot skips it (SF3X's `battle.c` did the same for banks
+1 and 2). Option off, every build is unchanged (13.9.3). S2's special cases of battles 68-77 (`S2_BATTLE_RULES.md`
+A-J: monster swaps 71-76 at port time aside) are not done yet.
+
+**S2's ending** (X1DREAM 4.9): the built file keeps the original code there, which SF3X's port had patched in three
+places (`port_scenes.py` code_patches) to call its scene API 9 (the question whether to go on to Scenario 3). The
+image step takes them out again (`PORT_REVERTS`, checked against the port's bytes): S2's own code, which sets game
+state +0xFF and the continue point (scene 5 entry 10), calls X032 slot 9 (the COMPLETE save), clears +0xFF and goes
+on with S2's closing lines. Complete S2's files now name no cartridge RAM at all.
+
+**A save read into a bank** (found by S2's save test, image s2b): X002's scene loop loads its room modules (X008,
+X013, X017, X022 and the rest) only when the set changes (room or battle) or when `bank_scene_request` says the bank
+changed. A Continue from S3's file menu switches the bank inside the save read (`bank_after_load`), so the next scene
+request saw no change and S3's builds stayed resident: S3's X022 (its face table: S2's priest showed an S3 elf's face
+after the read) and, in Complete S1, S3's X008 (S1's field sprite parts) until the next battle. The layer now marks
+any change of its swaps (`bank_stale`) and the next scene request answers 2, so the module set is loaded again (40
+bytes; the layer is 15,460 of its 15,600 bytes). The new-game portal was not affected (the switch happens inside the
+request).
+
+#### 13.9.2 Provisional choices for S2's battles and ending (the user's to make; 12 Nov 2026)
+
+15. **S2's battles on S3's engine with S2's monster tables** (13.9.1): S2's records, sprite and figure tables, sets,
+    models, scenery, portraits and shops; the engine's rules S3's, except the two S2 rules below. As for S1 (§13.8.6,
+    10), combat stages for terrains 8-15 on S2's maps are S3's own (S2's lists have 8, as S1's).
+16. **No S3 boss barrier in S2's battles** (`BANK_BT_S2_RULES`): S2's monsters with the class ids S3 gives its bosses'
+    barrier (0x91, 0xA2 Edmund Commander, 0xA4 Dark Kraken, 0xA6 Kraken Leg, 0xB9 the Fortress Gate, 0xBB) are
+    affected by statuses as in S2 (SF3X did the same). The other way: S3's barrier for those ids.
+17. **The Kraken fix** (BUGS_AND_FIXES: Kraken Head and Arm ignore Support and Slow): in, as a bug fix (on by
+    default); it comes with the port's records (the S2 disc's records otherwise, checked).
+18. **S3's "effective against" lists by id** (X013's creature categories) apply to S2's monster ids as they did in
+    SF3X (S2's own X013 hard-codes its own category checks); S2's own rule would need S2's lists in an S2 X013 build.
+19. **S2's ending** (X1DREAM 4.9): S2's own code, the COMPLETE save and S2's closing lines; SF3X asked there whether
+    to go on to Scenario 3. What a COMPLETE save of S2 carries into S3 is open (the S3 carry-over question).
+20. **X008's copy of the monster portrait list** (0x0605C374, the same content as X017's; MONSTER_GRAPHICS_S2.md)
+    stays S3's in S1's and S2's banks (S2 has no X008 build); where X008 shows it was not checked (open, not a choice
+    yet).
+21. **After S2's ending** the engine goes to scene 2 (S2's title, X1OPMOV with its own name bank X5JINMEI), which the
+    port did not take (its rows 2-3 name row 62's files: a town scene ran after "End"). S2's bank file has portals on
+    its scenes 2 and 3 to S3's title flow (bank 0, Gabriel's room), as the title return (14).
+
+#### 13.9.3 Byte identity and tests (12 Nov 2026, session 6)
+
+**Byte identity with the option off** (copy sf3sync_banks_new13: X012's slot checks, X013's S2 rule, banks.h; X007
+back at HEAD in the final copy new14): the 35 modules and their manifest (new16m), S3 169, S1 159, S2 196 (new16),
+PD 28 (new15): all byte-identical.
+
+**Complete S1 again** (image s1m: the X013 and X012 builds, the layer's module reload after a save read): boot as s1k
+(scenes 38, 39, 40 at 5,353, 5,881, 9,495; the pictures at 8,000, 20,000, 40,000 and scene 2's the same); save and
+continue in S1's church passed as before (title return, Continue, the player in control, the version word 0xF310).
+
+**Complete S2** (images s2d, s2e; tests `Work/banks/test/s2d`, `s2e`; SYNTHETIC where the AI plays):
+- **Battle 201 from its start** (`Work/banks/scratch/b201_probe.py`: from the boot's state at the battle's start,
+  the battle harness's play, the force on the AI): the rounds go on as on the reference (round 4 at frame 7,750 on
+  both); before the slot fix the image stayed in round 1 (s2b).
+- **Battle 201 to its end** (`s2_after_btl.py` from the boot's end): won after 4,193 frames of the play (the
+  reference 4,397), 31 rounds (the reference 41: the two runs' AI plays differ from the boot's end on, and the
+  reference's force has SF3X's start rows), then X1SNIOKI entry 9 as on the reference; no forced win.
+- **The field rows 47-56** (image s2b with S2's builds, the reference's base and logic: `rows ref_s2b s2b 47,...`; the
+  battle fixes don't touch them): 9 rows the same values apart from speed; row 52 one byte (0x060FA5EA in X005's
+  object pool: the reference base's value 0x42 at frame 0, then the same values).
+- **Save and continue** in S2's Saraband church (row 54, X1SARCHR; `save --church 54 --priest-dx 60`: its priest,
+  actor 0x3D, is talked to across the counter): the save, "No" to S3's Gabriel's room (186 frames), Continue into
+  bank 2's church (the version word 0xF321), the player in control (the church resumes in the priest's menu: the
+  harness cancels it); the character records, game state and flags as saved apart from game state +0x28, flag byte
+  0x06030FC1 (as S1's) and 26 bytes at +0xAF of monster records 0xA2-0xBB (battle 201's leftovers; monster records are
+  not saved).
+- **S2's ending** (`Work/banks/scratch/s2_ending.py`: from the base, the request of X1DREAM 4.9, the auto input,
+  SYNTHETIC): game state +0xFF 1 and the continue point 5.10, X032's COMPLETE save ("Saving. Don't power down,
+  please."), +0xFF 0, S2's closing lines and "Shining Force 3 Scenario 2 End", then scene 2; on s2e (the portals of
+  21) scene 2 leads to bank 0's Gabriel's room (frame 2,886 of the run) and S3's title (3,614).
+- **The module reload after a save read** (s2e, the save test's new check): after Continue X022's face table in RAM
+  is the bank's build, no longer S3's (the priest's face is his own again).
+- s2e repeats s2d's boot, battle 201 (won after 4,193 frames) and save and continue.
