@@ -56,8 +56,10 @@ edition, target, mods and settings, and the discs it came from.
 
 ## Editions
 
-An edition is a starting point. Everything except Reference is **planned** for now: you can choose it, plan with it
-and see its limits, but it can't be built yet.
+An edition is a starting point. **The builder opens on Reference**: the original Scenario 3 rebuilt with nothing on, so a
+plain build changes nothing. In every other edition (Complete, Definitive, Enhanced) the **bug fixes that suit it are on by
+default**, together with whatever else that edition turns on; you can switch any of them off. Everything except Reference
+is **planned** for now: you can choose it, plan with it and see its limits, but it can't be built yet.
 
 | Edition | What it is | Status |
 |---|---|---|
@@ -65,7 +67,7 @@ and see its limits, but it can't be built yet.
 | **Definitive** | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. The **chronological cut is always included** (locked on): the game's new opening menu offers Scenario 1, 2, 3 or the chronological cut. Extras (character mods, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or an external backup cartridge, or go past it | planned |
 | **Enhanced** | for emulators: Definitive with the limits pushed (it starts with widescreen on; character mods may take the cast up to the engine's 126). The chronological cut is always included | planned |
 | **Gaidens** | four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. Need Scenarios 1-3; English only. In the tree: Gaidens. Chapters are chosen per Gaiden; individual battles can be left out | planned |
-| Reference (Scenario 3), in the Developer folder | the rebuilt engine with every change off, which plays like the original disc. A testing tool, not something to play. Shown when **Show developer items** (under the tree's search box) is on | **can be built** in the Build tab (from the English translation's Scenario 3 image) |
+| **Reference** (Scenario 3), the default | the original Scenario 3 rebuilt from the project's source code with every change off, which plays like the original disc. Mods can't be added to it; choose another edition for those | **can be built** in the Build tab (for now from the English translation's Scenario 3 image; building from the raw original discs comes later) |
 
 Planned targets: emulators first (Beetle Saturn / Mednafen, then SSF, Kronos, Yaba Sanshiro). A real Saturn with or
 without the 4 MB RAM cartridge comes next, and a native PC version is the long-term goal.
@@ -115,14 +117,14 @@ Items are grouped by what they do:
 | **Editions** | the editions above (Complete has its own folder) |
 | **Game content** | the campaigns, the Premium Disc's content, the chronological cut (always on in Definitive and Enhanced), **Sync battles** (optional, off by default: the battles two heroes fight at once are played from both sides), the extended item list, the **Characters** folder (each added character is its own mod), and the patcher's story changes |
 | **Gaidens** | the four side stories |
-| **Bug fixes** | fixes in the engine and the translation patcher's fixes, and the project's own (Remove Slowdown, which depends on measurement on a real Saturn and may become emulator-only) |
+| **Bug fixes** | (this section starts **closed** in the tree; open it to see or change them) fixes in the engine and the translation patcher's fixes, and the project's own (Remove Slowdown, which depends on measurement on a real Saturn and may become emulator-only) |
 | **Quality of life** | small improvements: the patcher's, and the project's own (Looping Music, Resistance Icons, Enemy Status, Weapon Rank, Sprite Portraits ...) |
 | **Tweaks** | changes to how the game plays, all off unless you tick them: **Centaurs move further in sand** (a patcher item) and the original game's debug buttons as separate items: **Instant win** (hold Z in a battle), **Instant defeat** (hold Y), **Defeat the first target** (hold X), **Defeat the current unit** (hold Start), **Walk through walls** (hold Z on the field), **Control monsters in combat scenes** (Start on controller 2) and **Scenario 2 battle 215's cutscenes on demand** (X, Y, Z on controller 2). The project's own tweaks sit in groups: **Headquarters** (a record point, church and kiosks), **Blacksmith** (choose, purchase, temper weapons), **Interface** (Weapon XP, Friendship Counter), **Sound** (StHA Music needs a Shining the Holy Ark (USA) disc, an optional input the disc list can't take yet; Revised Soundtrack; English and Japanese Voices, which can't be used together); also Enemy Levelling, Haggle Adjustment, Restored Friendships, Missing Weapons and Unhidden HP. All planned |
 | **Difficulty mods** | ways to make the games harder, all off unless ticked: Turnbased Combat, Permadeath and Chapter Death (not together), Hidden HP, Hidden MP and Hidden Stats (Hidden HP can't be used with Unhidden HP, Hidden Stats not with Enemy Status), Starting Weapon and Single Weapon (not together), Enemy Friendship, Enemy Specials. All planned |
 | **Display** | widescreen and the **New opening menu** (a placeholder: its design comes later) |
 | **Text and art** | the English translation and artwork items (they need the translation's patch folders, your own download, set on the Discs tab), and **Rename characters** (change the names of characters other than the heroes in a table in the builder; written into the game's text when it builds, in every edition) |
 | **Randomizers** | the character, class, item, magic, friendship, growth and special randomizers (each its own item; planned) |
-| **Developer** | for testing: Reference and the **Debug menu** (its own mod: the options button opens the developers' menu with Scn, Flg, Prm, Itm, Sav, Lod, Snd, 12P and Cfg); hidden unless "Show developer items" is on |
+| **Developer** | for testing: the **Debug menu** (its own mod: the options button opens the developers' menu with Scn, Flg, Prm, Itm, Sav, Lod, Snd, 12P and Cfg); hidden unless "Show developer items" is on |
 
 Each mod has a small badge: **SF3Sync** (the project's own), **Premium Disc** (a fix Sega made there, brought to the
 whole game) or **Translation patcher** (an item of the SF3 Translation Project's patcher). Mods you add yourself
@@ -139,7 +141,7 @@ its scenario); a note under the tree says how many and lets you show them.
 Each change from the original game is a **mod** you can turn on or off in the Build tab. Your choices are kept for
 each edition. Mods with no effect on your chosen build say so.
 
-Mods available in the source code today (under Bug fixes; on by default in Definitive):
+Mods available in the source code today (under Bug fixes; on by default in every edition except Reference, wherever they apply to the edition's scenarios):
 
 | Option | What it changes |
 |---|---|
@@ -147,6 +149,7 @@ Mods available in the source code today (under Bug fixes; on by default in Defin
 | Fix boss rules | the bosses' special combat rules apply only to enemies, not to party members whose class shares a boss's number (David's Commando, Unoma's Hermit) |
 | Fix staff sparks | the Elbesem Staff shows a staff's hit sparks, not a sword's |
 | No black screen in combat (stuck disc loads) | a combat scene whose disc reads got stuck behind other files' read-ahead goes on after about half a second instead of staying black for good (Scenario 1's battles showed it; on by default in every edition) |
+| Blaze thaws frozen feet | a Blaze hit clears the target's frozen feet and shows the thaw message, as Scenarios 1 and 2 did and Scenario 3's engine (which the Complete S1, S2 and Premium Disc builds also use) dropped |
 | Kraken Slow | the Kraken's parts that ignored Slow and Support (0 %) take them at 20 %: Scenario 2's Dark Kraken and Kraken Arm, the Premium Disc's Dark Kraken and Kraken Leg, and Scenario 3's two unused copies; no other monster changes (on by default in every edition) |
 | Premium Disc: Flyers and status effects | the Premium Disc's fix: both kinds of flying unit are immune to the effect Blizzard can cause (the original spared only one kind) |
 | Premium Disc: Spell 68's immunity check | the Premium Disc's fix: that spell's effect goes through the same immunity check as the others |

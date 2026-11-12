@@ -4,11 +4,11 @@
   "kind": "preset",
   "name": "Reference (Scenario 3)",
   "status": "available",
-  "order": 10,
-  "summary": "The rebuilt engine with every change off. It plays like the original Scenario 3 disc.",
+  "order": 5,
+  "summary": "The original Scenario 3, rebuilt from the project's source code with nothing changed. The builder's default.",
   "description": [
-    "A testing tool, not a version to play: the game rebuilt from the project's source code with no changes, so it can be compared with the original disc.",
-    "It is built from your Scenario 3 disc, the English translation's image, as the project's tools read it today."
+    "The original Scenario 3, rebuilt from the project's source code with nothing changed: no fixes, no extras. It plays like the original disc, and it is what the builder starts on. Choose another edition to add fixes and changes.",
+    "For now it is built from your Scenario 3 disc, the English translation's image, as the project's tools read it today; the project is moving to building from the raw original discs."
   ],
   "changes": [
     "Nothing: the rebuilt game with no changes from the original"

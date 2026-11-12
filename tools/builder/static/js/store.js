@@ -41,7 +41,7 @@ export const store = {
     this.info = { version: state.version, from_repo: state.from_repo, data_dir: state.data_dir, user_mods: state.user_mods };
     const sel = state.settings.selection || {};
     const presets = this.presets();
-    const first = presets.find(p => !p.developer) || presets.find(p => p.status === 'available') || presets[0];
+    const first = presets.find(p => p.id === 'reference' && !p.developer) || presets.find(p => !p.developer) || presets.find(p => p.status === 'available') || presets[0];
     this.preset = this.item(sel.preset) && this.item(sel.preset).kind === 'preset' ? sel.preset : first && first.id;
     this.enabledBy = sel.enabled_by_preset || {};
     this.targetBy = sel.target_by_preset || {};

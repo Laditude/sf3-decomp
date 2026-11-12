@@ -94,6 +94,7 @@ class Catalog:
                 folders.append((meta.get('order', 50), name, {'type': 'folder', 'name': name, 'path': ch['path'],
                                                              'description': meta.get('description', ''),
                                                              'developer': bool(meta.get('developer')),
+                                                             'collapsed': bool(meta.get('collapsed')),
                                                              'children': out(ch)}))
             items = sorted(node['items'], key=lambda m: (m['kind'] != 'preset', m.get('order', 50), m['name'].lower()))
             return [f for _, _, f in sorted(folders, key=lambda x: (x[0], x[1].lower()))] + \
