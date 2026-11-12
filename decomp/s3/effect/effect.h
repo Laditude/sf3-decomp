@@ -215,4 +215,10 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 #define x014_model_light    CALLF(0x06088090, void, (u8 *, s32))   /* export 12: a model's parts' light table k (-1: its
                                                                     * own, +0x118) */
 
+/* ---- added for block 12 (e12.c) ---------------------------------------------------------------------------------- */
+#define x014_flash_on       CALLF(0x06088264, s32, (void))         /* export 51: a flash running (X014 0x06099E5C != -1) */
+#define x014_streak_new     CALLF(0x06088294, u8 *, (s32 *, s32 *, s32, s32))  /* export 55: a streak from a to b
+                                                                    * (colour, delay); its record (+0x44 the head's frames,
+                                                                    * +0x48 the tail's lag) or 0 */
+
 #endif
