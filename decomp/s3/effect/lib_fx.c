@@ -1509,3 +1509,168 @@ LIB(E03, 0x0604C940) s32 fx_end_wait15(void)
     ef_end_fade2();
     return 0;
 }
+
+/* ---- written from block 29's copies (the specials' effect type 27): LIB(E29, addr), LIBSYM(E29, addr) (the
+ * library's names again at block 29's addresses) */
+LIBSYM(E29, 0x06049E6C) extern s32 ef_dsp_new(s32 kind, u32 params, u32 cb, s32 period);
+LIBSYM(E29, 0x0604A858) extern s32 ef_handle_new(void);
+LIBSYM(E29, 0x0604A910) extern void ef_tex_part(s32 dst, s32 src, s32 a, s32 h, s32 b);
+LIBSYM(E29, 0x0604C8B8) extern s32 ef_variant;
+LIBSYM(E29, 0x0604CA00) extern s32 fx_strip_job5[15];          /* the strips' texture's DSP job (34; +48 VDP1) */
+LIBSYM(E29, 0x0604CA3C) extern s32 fx_strip_k5[4];             /* 4 factors (16.16) */
+LIBSYM(E29, 0x0604DAA0) extern u16 fx_glow_pal[128];           /* fx_pal_glow's colours (CRAM 0x100) */
+LIBSYM(E29, 0x0604DBA0) extern s16 fx_strip_tbl5[16][2];       /* 4 rows of the factors x (0x2000 - 0x7D0 row) */
+LIBSYM(E29, 0x0604DBE0) extern u16 fx_grey_pal2[32];           /* fx_pal_grey2's colours (CRAM 0x180) */
+LIBSYM(E29, 0x0604DC20) extern u16 fx_yellow_pal[32];          /* fx_pal_yellow's colours (CRAM 0x1A0) */
+LIBSYM(E29, 0x0604DC60) extern u16 fx_fire_pal[128];           /* fx_pal_fire's colours (CRAM 0x180) */
+LIBSYM(E29, 0x0604DD60) extern s16 fx_flick4[1024][2];         /* a DSP job's 1024 entries */
+LIBSYM(E29, 0x0604ED60) extern s16 fx_flick4_b[1024][2];       /* (a second table, set once) */
+LIBSYM(E29, 0x06050560) extern EfAttr fx_strip_attr5[8];       /* attributes with the strips' handles */
+LIBSYM(E29, 0x060505E0) extern u16 fx_glow_map[128];           /* fx_pal_glow's map: i in both bytes, 0 for black */
+LIBSYM(E29, 0x060506E0) extern u16 fx_fire_map[128];           /* fx_pal_fire's map */
+LIBSYM(E29, 0x06050BE0) extern s16 fx_strip_tex5;              /* the strips' texture handle (16 x 32) */
+
+/* 128 colours to CRAM 0x100 and their map (blocks 29, 34, 49, 53): k = |i - 64| (at most 63), g = k/8 (from 48 on 6 +
+ * 3(k - 48)/2), h = k/2; the first 64 blue and red h, green g; the others by the variant (1 the same; 2 blue and red
+ * g, green h; 3 blue and green g, red h; others blue and green h, red g); the map i in both bytes, 0 for black */
+LIB(E29, 0x0604B540) void fx_pal_glow(void)
+{
+    s32 i, k, g, h, c;
+    for (i = 0; i <= 127; i++) {
+        k = i - 64 >= 0 ? i - 64 : 64 - i;
+        if (k > 63)
+            k = 63;
+        g = k > 47 ? (k - 48) * 3 / 2 + 6 : k / 8;
+        h = k / 2;
+        if (i <= 63 || ef_variant == 1)
+            c = (h & 31) << 10 | (g & 31) << 5 | (h & 31);
+        else if (ef_variant == 2)
+            c = (g & 31) << 10 | (h & 31) << 5 | (g & 31);
+        else if (ef_variant == 3)
+            c = (g & 31) << 10 | (g & 31) << 5 | (h & 31);
+        else
+            c = (h & 31) << 10 | (h & 31) << 5 | (g & 31);
+        c |= 0x8000;
+        fx_glow_pal[i] = c;
+        fx_glow_map[i] = c == 0x8000 ? 0 : i << 8 | i;
+    }
+    s1st_cram_queue((u32)fx_glow_pal, 0x100, 0x80);
+}
+
+/* the strips' set-up (blocks 29, 34; fx_strips_init4's kin): 4 x 4 factors x (0x2000 - 0x7D0 row) into a table, the
+ * colours (fx_pal_glow), the strips' texture (16 x 32, its handle kept) and its DSP job (ticked once), 8 handles of
+ * 4-row strips of it into the attributes */
+LIB(E29, 0x0604B718) void fx_strips_init5(void)
+{
+    s32 i, j, a, k;
+    for (i = 0, a = 0; i <= 3; i++, a += 0x7D0)
+        for (j = 0; j <= 3; j++)
+            fx_strip_tbl5[i * 4 + j][0] = sgl_mulfx(0x2000 - a, fx_strip_k5[j]);
+    fx_pal_glow();
+    fx_strip_tex5 = ef_handle_new();
+    F32(fx_strip_job5, 48) = s1st_tex_set(fx_strip_tex5, 16, 32, 2, 0, 16);
+    s1st_dsp_tick(ef_dsp_new(34, (u32)fx_strip_job5, 0, 0));
+    for (i = 0; i <= 7; i++) {
+        k = ef_handle_new();
+        ef_tex_part(k, fx_strip_tex5, i * 4, 4, 2);
+        fx_strip_attr5[i].tex = k;
+    }
+}
+
+/* 32 greys (blocks 29, 31, 34, 39, 52; fx_pal_grey's twin): black, then i in red, green and blue, to CRAM 0x180 */
+LIB(E29, 0x0604B818) void fx_pal_grey2(void)
+{
+    s32 i, c;
+    fx_grey_pal2[0] = 0;
+    for (i = 1; i <= 31; i++) {
+        c = i & 31;
+        fx_grey_pal2[i] = c << 10 | c << 5 | c | 0x8000;
+    }
+    s1st_cram_queue((u32)fx_grey_pal2, 0x180, 32);
+}
+
+/* 32 colours to CRAM 0x1A0 (blocks 29, 31, 34, 39): black, then red 31, green i, blue 2i - 32 (0-31) */
+LIB(E29, 0x0604BA5C) void fx_pal_yellow(void)
+{
+    s32 i, b;
+    fx_yellow_pal[0] = 0;
+    for (i = 1; i <= 31; i++) {
+        b = i * 2 - 32;
+        if (b < 0)
+            b = 0;
+        if (b > 31)
+            b = 31;
+        fx_yellow_pal[i] = (b & 31) << 10 | (i & 31) << 5 | 0x801F;
+    }
+    s1st_cram_queue((u32)fx_yellow_pal, 0x1A0, 32);
+}
+
+/* 128 colours to CRAM 0x180 (blocks 29, 34): blue i - 96 (from 97), green 2i - 192, red (3i - 225)/2, each 0-31, black
+ * 0; with map instead their indices into the map: (i + 0x7F) << 8 | i + 0x80 (0x8080 for 0), 0 for black */
+LIB(E29, 0x0604BC70) void fx_pal_fire(s32 map)
+{
+    s32 i, r, g, b, c;
+    if (!map) {
+        for (i = 0; i <= 127; i++) {
+            b = i > 96 ? i - 96 : 0;
+            g = i * 2 - 192;
+            if (g < 0)
+                g = 0;
+            if (g > 31)
+                g = 31;
+            r = (i * 3 - 225) / 2;
+            if (r > 31)
+                r = 31;
+            if (r < 0)
+                r = 0;
+            c = (b & 31) << 10 | (g & 31) << 5 | (r & 31) | 0x8000;
+            if (c == 0x8000)
+                c = 0;
+            fx_fire_pal[i] = c;
+        }
+        s1st_cram_queue((u32)fx_fire_pal, 0x180, 0x80);
+        return;
+    }
+    for (i = 0; i <= 127; i++) {
+        if (!fx_fire_pal[i])
+            fx_fire_map[i] = 0;
+        else if (i)
+            fx_fire_map[i] = (i + 0x7F) << 8 | (i + 0x80);
+        else
+            fx_fire_map[i] = (i + 0x80) << 8 | (i + 0x80);
+    }
+}
+
+/* a DSP job's callback (10 blocks: 27, 29, 31, 34, 39, 47, 59, 62, 65, 68; fx_dsp_flicker3 with 4i): the first call sets
+ * the 1024 entries ({4i, 0}) and the second table ({255, 1024}, the last 64 {250, 16}, the first 32 200 in the first
+ * word); every later call twice: two neighbouring entries from 0x3C0 on (random, even) a random second word (0-31) << 6
+ * + 0xD80, then two more a random first word */
+LIB(E29, 0x0604BD5C) void fx_dsp_flicker4(u32 rec, s32 n)
+{
+    s32 i, p;
+    if (!n) {
+        for (i = 0; i <= 0x3FF; i++) {
+            fx_flick4[i & 0x3FF][0] = 4 * i;
+            fx_flick4[i & 0x3FF][1] = 0;
+        }
+        for (i = 0; i <= 0x3FF; i++) {
+            fx_flick4_b[i][0] = 0xFF;
+            fx_flick4_b[i][1] = 0x400;
+            if (i > 0x3BF) {
+                fx_flick4_b[i][0] = 0xFA;
+                fx_flick4_b[i][1] = 16;
+            }
+            if (i <= 31)
+                fx_flick4_b[i][0] = 0xC8;
+        }
+        return;
+    }
+    for (i = 0; i <= 1; i++) {
+        p = (sgl_rand16() & 30) + 0x3C0;
+        fx_flick4[p & 0x3FF][1] = ((sgl_rand16() & 31) << 6) + 0xD80;
+        fx_flick4[(p + 1) & 0x3FF][1] = ((sgl_rand16() & 31) << 6) + 0xD80;
+        p = (sgl_rand16() & 30) + 0x3C0;
+        fx_flick4[p & 0x3FF][0] = ((sgl_rand16() & 31) << 6) + 0xD80;
+        fx_flick4[(p + 1) & 0x3FF][0] = ((sgl_rand16() & 31) << 6) + 0xD80;
+    }
+}
