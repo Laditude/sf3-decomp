@@ -1136,6 +1136,10 @@ base or the AI plays):
   corrected +0x10 test). **S1's ending** (`ending.py s1n 4 3`): +0xFF 1, the continue point 160.10, X032's COMPLETE save,
   +0xFF 0, S1's closing lines and "Shining Force 3 End", then scene 2.1 (S1's own title movie, X1OPMOV). On s1m it was
   broken: the play time overwritten (0x00A00000), entry 3156, scene 4 again and again.
+- S1's 36 battle rows (`battles ref s1n --cap 60000 --roster`): every one ends as before and as the reference's (won,
+  or the forced win, the same next scene), 13 the same values apart from speed, the rest course-of-battle bytes
+  (positions, HP, rounds); 8, 24 and 26 the reference stops and the image ends; 36 the image's known fault at frame
+  40,199 (the twelfth member's sprites over XBTL198, §13.8.6 8), as on s1g.
 - S2: boot as s2e (46, 47, 7 at 5,360, 5,923, 16,052); battle 201 won after 4,193 frames as s2e, then 47.9; the field
   rows 47-56 against the reference: all ten the same values apart from speed; rows 4, 5, 33, 35, 143 (the changed
   files) from s2e's base: identical; save and continue passed; S2's ending frame for frame as s2e's.
