@@ -178,7 +178,7 @@ ORIG(0x0605E5C0) undefined4 f_0605E5C0(void)
   f_06060D40(0x3d,0xa21);
   x022_actor_turn_to(0x3d,0);
   x002_cutscene_end();
-  uVar1 = (*(code *)0x2431250)(0x158,0x6088000);
+  uVar1 = bank_s1_file_load(0x158,0x6088000);
   return uVar1;
 }
 

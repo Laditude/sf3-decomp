@@ -136,7 +136,7 @@ ORIG(0x0605E364) undefined4 f_0605E364(void)
     s1st_task_add(FN(0x0605E314),0x100);
     x002_cutscene_begin();
     f_0605EE64(3,0);
-    (*(code *)0x2431260)(0x481,0x210000);
+    bank_s1_file_load_wait(0x481,0x210000);
     x005_sprite_register_sheet(0x210000);
     x022_cutscene_start(0x60602dc);
     x022_portrait_preload(2);
@@ -315,7 +315,7 @@ ORIG(0x0605EA08) int f_0605EA08(int param_1,int param_2)
   int iVar1;
   
   x022_portrait_open(param_1,0x2c,0x34,0x80);
-  (*(code *)0x2431260)(0x15f,0x6078000);
+  bank_s1_file_load_wait(0x15f,0x6078000);
   x003_msg_window(param_2,0x5a,0x14,0x81);
   s1st_load_wait();
   iVar1 = 10;
@@ -328,11 +328,11 @@ ORIG(0x0605EA08) int f_0605EA08(int param_1,int param_2)
       x033_apply_pending_exp(param_2 + 1, 0x994);
       break;
     case 2:
-      (*(code *)0x27191d4)(param_2 + 6,0x994);
+      bank_s1_zero(param_2 + 6,0x994);
       break;
     case 3:
       x002_force_party_resize(0xc);
-      iVar1 = (*(code *)0x2431270)(2,0);
+      iVar1 = bank_s1_force_list(2,0);
       if (iVar1 == 0) {
         x003_msg_window(param_2 + 0x11,0x5a,0x14,0x81);
       }

@@ -452,19 +452,19 @@ ORIG(0x0605ED48) void f_0605ED48(void)
   undefined2 *puVar1;
   int a0;
   
-  (*(code *)0x2431260)(0x13a,0x25c0e800);
+  bank_s1_file_load_wait(0x13a,0x25c0e800);
   puVar1 = (*(u16 *volatile *)0x06021924);
   *(*(u16 *volatile *)0x06021924) = 0x68;
   puVar1[1] = 0x68;
   puVar1[2] = 0x1d00;
   puVar1[3] = 0xd68;
   (*(volatile u16 *)0x060608E4) = 0;
-  (*(code *)0x2431260)(0x100,0x6090000);
+  bank_s1_file_load_wait(0x100,0x6090000);
   s1st_dma_copy(0x25c159c0,0x6090000,0x10a00);
   (*(volatile u32 *)0x06060CEC) = 0x2b38;
   (*(volatile u32 *)0x06060DB8) = 0x25c159c0;
   (*(volatile s32 *)0x06060D3C) = 0x25c263c0;
-  (*(code *)0x2431260)(0xfe,0x25c263c0);
+  bank_s1_file_load_wait(0xfe,0x25c263c0);
   (*(volatile s32 *)0x06060D3C) = (int)(*(volatile s32 *)0x06060D3C) >> 3 & 0xffff;
   (*(volatile s32 *)0x06060D98) = 0x25c493c0;
   s1st_dma_copy(0x25c493c0,0x6060edc,8);
@@ -687,10 +687,10 @@ LAB_0605e3f6:
         *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 2;
       }
       (*(code *)0x60c010c)();
-      (*(code *)0x2431250)(0x154,0x6080000);
-      (*(code *)0x2431250)(0x158,0x6088000);
-      (*(code *)0x2431250)(0x15b,0x6068000);
-      (*(code *)0x2431250)(0x15c,0x6070000);
+      bank_s1_file_load(0x154,0x6080000);
+      bank_s1_file_load(0x158,0x6088000);
+      bank_s1_file_load(0x15b,0x6068000);
+      bank_s1_file_load(0x15c,0x6070000);
       s1st_load_wait();
       return 0;
     }

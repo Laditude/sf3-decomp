@@ -761,7 +761,7 @@ ORIG(0x0605FA54) undefined4 f_0605FA54(short param_1,ushort param_2)
   
   cVar3 = f_0605FA14((s16)((int)param_1),0);
   iVar1 = x002_get_unit_record((s16)((int)param_1));
-  (*(int *)((u8 *)pipe_frame + 0x7C)) = (*(code *)0x2431230)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  (*(int *)((u8 *)pipe_frame + 0x7C)) = bank_s2_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));
   iVar6 = 0;
   if (0 < (*(int *)((u8 *)pipe_frame + 0x7C))) {
     (*(int *)((u8 *)pipe_frame + 0x78)) = cVar3 * 2;
@@ -826,7 +826,7 @@ ORIG(0x0605FBCC) void f_0605FBCC(void)
   short *psVar3;
   int iVar4;
   
-  iVar1 = (*(code *)0x2431230)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar1 = bank_s2_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));
   iVar4 = 0;
   if (0 < iVar1) {
     do {

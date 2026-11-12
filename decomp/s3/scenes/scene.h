@@ -6,6 +6,7 @@
 #ifndef SCENE_H
 #define SCENE_H
 #include "sf3.h"
+#include "banks.h"     /* the scenario layer: the S1/S2/PD scene C's file loads (tools/decomp/unthunk.py) */
 
 /* ---- types the library shares (lib*.c are compiled one after another into each file's source) ---------------- */
 /* a scene's object list entry (lib_objects.c): its places and objects, and where the list sits */

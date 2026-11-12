@@ -268,7 +268,7 @@ ORIG(0x0605F2B8) undefined4 f_0605F2B8(void)
   (*(volatile s16 *)0x06062D2C) = 0;
   s1st_task_add(FN(0x0605F218),0);
   s1st_task_add(FN(0x0605F27C),0x100);
-  (*(code *)0x2431220)(0x17f,0x6048d00);
+  bank_s2_file_load_wait(0x17f,0x6048d00);
   s1st_wait_frames(300);
   iVar4 = *(int *)((*(volatile u32 *)0x06061490) * 8 + 0x6061498);
   while (iVar4 != -1) {
@@ -314,8 +314,8 @@ ORIG(0x0605F2B8) undefined4 f_0605F2B8(void)
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   s1st_09D0C(1,0);
-  (*(code *)0x2431220)(0x16b,0x6080000);
-  (*(code *)0x2431220)(0x16f,0x6088000);
+  bank_s2_file_load_wait(0x16b,0x6080000);
+  bank_s2_file_load_wait(0x16f,0x6088000);
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 1;
   x002_flag_clear(0x113);
   x002_flag_clear(0x10f);

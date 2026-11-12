@@ -99,8 +99,8 @@ ORIG(0x0605E53C) void f_0605E53C(void)
 
 ORIG(0x0605E6A4) void f_0605E6A4(void)
 {
-  (*(code *)0x2431290)(0x1a1,0x6088000);
-  (*(code *)0x2431290)(0x1a2,0x6078000);
+  bank_pd_file_load(0x1a1,0x6088000);
+  bank_pd_file_load(0x1a2,0x6078000);
   return;
 }
 
@@ -108,10 +108,10 @@ ORIG(0x0605E6D4) void f_0605E6D4(void)
 {
   int iVar1;
   
-  (*(code *)0x2431290)(0x196,0x6088000);
-  (*(code *)0x2431290)(0xb7,0x2d0000);
+  bank_pd_file_load(0x196,0x6088000);
+  bank_pd_file_load(0xb7,0x2d0000);
   iVar1 = x002_chapter_file_id();
-  (*(code *)0x24312a8)(iVar1,0x6062ef4,0,0x800);
+  bank_pd_s3_file_load_part_wait(iVar1,0x6062ef4,0,0x800);
   x003_window_palette(0x6062ef4);
   return;
 }

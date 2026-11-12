@@ -36,13 +36,13 @@ ORIG(0x0605E268) undefined4 f_0605E268(void)
   if (iVar1 == 0) {
     x007_map_reset();
     x012_range_from_cost(0x6062058,0x2d0000);
-    (*(code *)0x2431260)(0x43d,0x210000);
+    bank_s1_file_load_wait(0x43d,0x210000);
     x005_sprite_register_sheet(0x210000);
     x002_flag_set(0x131);
     x022_cutscene_start(0x6061fc8);   /* the cutscene's actor table (r4) */
     ((s32 (*)())f_0605E680)();
     x002_flag_set(0x547);
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -277,13 +277,13 @@ ORIG(0x0605E3A4) undefined4 f_0605E3A4(void)
   /* the test state has X012 at the engine slots; a cutscene runs X022 there, so the X012 code at those slots misreads a cutscene's arguments and faults or hangs: the exports this function calls are answered (0), their argument counts are X022's, and every call is still compared by its arguments */
   int iVar1;
   
-  (*(code *)0x2431250)(0x15c,0);
+  bank_s1_file_load(0x15c,0);
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   x002_cutscene_begin();
   FUN_06070468();
   x012_range_from_cost(0x6062170,0x2d0000);
-  (*(code *)0x2431260)(0x43d,0x210000);
+  bank_s1_file_load_wait(0x43d,0x210000);
   x005_sprite_register_sheet(0x210000);
   x002_flag_set(0x131);
   x012_battle_deploy(0x60620f8);
@@ -324,7 +324,7 @@ ORIG(0x0605E500) int f_0605E500(int param_1)
 
   if (param_1 == 1) {
     x002_cutscene_begin();
-    (*(code *)0x2431260)(0x43d,0x2d0000);
+    bank_s1_file_load_wait(0x43d,0x2d0000);
     x005_sprite_register_sheet(0x2d0000);
     f_0605E9F4();
     x002_scene_load_files(99);

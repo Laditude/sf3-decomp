@@ -339,7 +339,7 @@ ORIG(0x0605FCA4) void f_0605FCA4(short param_1)
   int a0;
   
   a0 = (int)param_1;
-  sVar2 = (*(code *)0x2431270)(2,((short *)((u8 *)pipe_frame + 0x2)) + 1);
+  sVar2 = bank_s1_force_list(2,((short *)((u8 *)pipe_frame + 0x2)) + 1);
   iVar4 = (int)sVar2;
   bVar1 = false;
   iVar3 = 0;
@@ -425,7 +425,7 @@ LAB_0605fde8:
     }
     param_2[iVar8] = -1;
     if (param_3 != 0) {
-      sVar4 = (*(code *)0x2431270)(1,((short *)((u8 *)pipe_frame + 0x0)));
+      sVar4 = bank_s1_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
       iVar8 = (int)sVar4;
       iVar6 = 1;
       iVar5 = 0;
@@ -1061,7 +1061,7 @@ ORIG(0x0605EE28) undefined4 f_0605EE28(void)
     ((s32 (*)())f_0605ECAC)((s16)((int)(short)iVar3));
     iVar3 = iVar3 + 1;
   } while (0xbb >= iVar3);
-  iVar3 = (*(code *)0x2431270)(1,pipe_frame);
+  iVar3 = bank_s1_force_list(1,pipe_frame);
   psVar6 = (short *)pipe_frame;
   iVar7 = 0;
   if (0 < iVar3) {
@@ -1129,7 +1129,7 @@ ORIG(0x0605F0B0) void f_0605F0B0(void)
   puVar12 = &(*(u8 *)((u8 *)pipe_frame + 0x0));
   puVar13 = &(*(u8 *)((u8 *)pipe_frame + 0x0));
   x002_cutscene_begin();
-  (*(code *)0x2431270)(2,&(*(u8 *)((u8 *)pipe_frame + 0x0)));
+  bank_s1_force_list(2,&(*(u8 *)((u8 *)pipe_frame + 0x0)));
   iVar6 = 0;
   iVar14 = 0;
   iVar4 = 0x18;
@@ -1979,7 +1979,7 @@ ORIG(0x06060C78) undefined4 f_06060C78(short param_1,undefined4 param_2,undefine
   else if (bVar1 == 2) {
     iVar3 = x002_get_unit_record((*(int *)((u8 *)pipe_frame + 0x2EC)));
     *(undefined1 *)(iVar3 + 2) = 0;
-    ((short *)((u8 *)pipe_frame + 0x24C))[0] = (*(code *)0x2431270)(1,((short *)((u8 *)pipe_frame + 0x4)));
+    ((short *)((u8 *)pipe_frame + 0x24C))[0] = bank_s1_force_list(1,((short *)((u8 *)pipe_frame + 0x4)));
     ((short *)((u8 *)pipe_frame + 0x24C))[1] = 0;
     iVar3 = 0;
     if (0 < ((short *)((u8 *)pipe_frame + 0x24C))[0]) {

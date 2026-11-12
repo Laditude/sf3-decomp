@@ -57,7 +57,7 @@ ORIG(0x0605E258) void f_0605E258(undefined4 param_1,undefined4 param_2,int param
       x012_cost_fill(0x14,iVar1,param_3,param_4);
       (*(volatile u32 *)0x06023B04) = 0x998;
       x012_e19(6,0x80,param_3,param_4);
-      (*(code *)0x27180e0)(6,1);
+      bank_s1_x022_join(6,1);
       iVar1 = x002_get_unit_record(6);
       *(undefined1 *)(iVar1 + 0x96) = 0;
       x002_cutscene_end();
@@ -672,7 +672,7 @@ ORIG(0x0605E644) void f_0605E644(undefined4 param_1,undefined4 param_2,int param
   iVar3 = 3;
   x012_e36(0,3);
   x012_unit_set_ai_mode(0,iVar3);
-  (*(code *)0x2431250)(0x153,0);
+  bank_s1_file_load(0x153,0);
   x002_scene_load_files(1);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
@@ -847,7 +847,7 @@ ORIG(0x0605F2DC) void f_0605F2DC(void)
 
 
   
-  (*(code *)0x2431250)(0x15c,0);
+  bank_s1_file_load(0x15c,0);
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   x002_cutscene_begin();

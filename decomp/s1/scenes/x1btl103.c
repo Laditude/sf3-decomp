@@ -50,7 +50,7 @@ ORIG(0x0605E520) undefined4 f_0605E520(void)
   iVar2 = x002_flag_test(0x409);
   if (iVar2 != 1) {
     x007_map_reset();
-    (*(code *)0x2431260)(0x439,0x210000);
+    bank_s1_file_load_wait(0x439,0x210000);
     x005_sprite_register_sheet(0x210000);
     x002_flag_set(0x131);
     x012_range_from_cost((int)&(*(u8 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
@@ -335,10 +335,10 @@ ORIG(0x0605E520) undefined4 f_0605E520(void)
     x012_cost_fill(0x10,iVar2,dVar3,iVar7,a4,a5);
     x012_unit_has_held_triggers(0x40, 0x1);
     iVar2 = 1;
-    (*(code *)0x2718428)(0x40);
+    bank_s1_x022_obj_lit(0x40);
     x012_cost_fill(0x10,iVar2,dVar3,iVar7,a4,a5);
     iVar2 = 0;
-    (*(code *)0x2718428)(0x40);
+    bank_s1_x022_obj_lit(0x40);
     x012_cost_fill(8,iVar2,dVar3,iVar7,a4,a5);
     x012_tile_is_free(1,iVar2);
     x012_cost_fill(2,iVar2,dVar3,iVar7,a4,a5);
@@ -383,7 +383,7 @@ ORIG(0x0605E520) undefined4 f_0605E520(void)
     x012_e19(0x3d,0x80,dVar3,iVar7);
     x012_cost_fill(8,iVar2,dVar3,iVar7,a4,a5);
     s1st_sound_cmd(0xf0);
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();

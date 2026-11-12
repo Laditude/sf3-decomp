@@ -2,9 +2,11 @@
  * chronological cut's transitions, each force's gold and storage, and the ported S1/S2/PD scene C's file loads and
  * force lists, which SF3X served from cartridge RAM.
  *
- * A prototype behind OPT_SCENARIO_BANKS (off in every profile): no module calls it yet (the hooks are listed in the
- * doc's section 10), so it is compiled only to check it and to measure it. It lives in work RAM with its state (the
- * no-cartridge target: the doc's section 8). Original code it calls is named by its address, as in the modules' C. */
+ * Behind OPT_SCENARIO_BANKS (off in every profile). Its own file, linked at BANK_LAYER_ADDR (1ST's old directory
+ * table, the no-cartridge target: the doc's section 8) by tools/decomp/banks_build.py `layer`, which also writes
+ * banks_map.h, the addresses the engine's and the scenes' builds name it by. X002's main loop loads it at its start
+ * (BANK_LAYER_FILE) and calls bank_reset(). Original code it calls is named by its address, as in the modules' C. */
+#define BANKS_SELF
 #include "sf3.h"
 #include "banks.h"
 
@@ -20,17 +22,35 @@
 #define SCENE_TABLE_PTR     MEM32(0x06030260)                   /* X002 reads its scene rows through this */
 #define S3_SCENE_TABLE      0x0602F7D0                          /* X002's own 169 rows */
 #define LAST_AREA           MEMS32(0x060303DC)                  /* X002: the area of the scene before (-1: none) */
+#define PREFETCHED          MEMS32(0x0603665C)                  /* X002: the scene whose files export 1 prefetched */
 #define FORCE_NIBBLE_BYTES  30                                  /* flags 0x000-0x0EF: characters 0-59 */
+#define NAME_BYTES          15                                  /* a record's name: +0..+14 (X033 export 0) */
 #define GOLD_MAX            999999                              /* X023's limit */
 #define ITEM_KINDS          300                                 /* X002's counts cover items 0-299 */
+#define X033_BASE           0x06078000                          /* X033's export 0 is its first slot */
+#define LOAD_SLOT(k)        (0x060237E4 + (k) * 12)             /* 1ST's load slots: +0 file id, +4 sectors left,
+                                                                 * +8 the GFS handle */
 
 #define x002_members        CALLF(0x0602A0F0, s32, (s32, s16 *))   /* export 20 */
+#define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11 */
 #define x002_force_join     CALLF(0x0602A114, s32, (s32))          /* export 23 */
 #define x002_count          CALLF(0x0602C140, s32, (u8 *, s32))    /* an item's count in a counts table */
 #define x002_count_set      CALLF(0x0602C1A0, s32, (u8 *, s32, s32))  /* set, clamped to 9 or 99 (-1 then) */
+#define x003_msg_window     CALLF(0x060368A8, s32, (s32, s32, s32, s32))   /* export 14 */
+#define x003_print_number   CALLF(0x060368E4, s32, (s32, s32, s32, s32, s32))  /* export 19 */
+#define x003_msg_arg_set    CALLF(0x06036914, s32, (s32, s32))     /* export 23 */
+#define x003_windows_close  CALLF(0x060369D4, s32, (void))         /* export 39 */
+#define map_object          CALLF(0x0605450C, u8 *, (s32))         /* X007 / X008 export 1 */
+#define x008_icon_show      CALLF(0x0605A510, s32, (s32, s32, s32, s32, s32))
 #define x039_voice          CALLF(0x060C0100, s32, (s32, s32))     /* X039 export 0: a voice clip (id, sector) */
 #define fs_dir_change       CALLF(FN1ST(0x06019914), s32, (s32, const u32 *))  /* GFS: a directory read in */
 #define fs_dirtab_set       CALLF(FN1ST(0x060199BC), s32, (const u32 *))       /* GFS: the table registered */
+#define gfs_close           CALLF(FN1ST(0x06019C98), void, (s32))
+#define gfs_stop            CALLF(FN1ST(0x0601A344), void, (s32))   /* a file's reading stopped */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), void, (s32))
+#define s1st_sound_wait     CALLF(FN1ST(0x0601276C), void, (void))
+#define s1st_sound          CALLF(FN1ST(0x060128E8), void, (s32))
+#define s1st_tex_free       CALLF(FN1ST(0x060139F8), s32, (u32))
 #define s1st_load_cb        CALLF(FN1ST(0x06012238), s32, (s32, u32, s32, s32, u32, u32))
 #define s1st_load_cb_file   CALLF(FN1ST(0x0601249C), s32, (s32, u32, u32, u32))
 #define s1st_queue_load     CALLF(FN1ST(0x060124BC), s32, (s32, u32))
@@ -52,32 +72,78 @@
 #ifndef BANK_FILE_PD
 #define BANK_FILE_PD        0
 #endif
-/* the resident buffer: the largest bank's resident part, whole sectors (S2's: section 8) */
+/* the resident buffer: the largest bank's resident part, whole sectors (S2's 4: section 8; the builder sets it to the
+ * largest bank on the disc, Complete S1's 3) */
 #ifndef BANK_BUFFER_BYTES
 #define BANK_BUFFER_BYTES   (4 * 2048)
-#endif
-/* the directory table GFS reads a bank's directory into (1ST's own: 0x514 entries at 0x06024620; section 4) */
-#ifndef BANK_DIR_TABLE
-#define BANK_DIR_TABLE      0x06024620
-#endif
-#ifndef BANK_DIR_ENTRIES
-#define BANK_DIR_ENTRIES    0x514
 #endif
 
 static const u16 bank_file_ids[BANK_COUNT] = { BANK_FILE_S3, BANK_FILE_S1, BANK_FILE_S2, BANK_FILE_PD };
 
 /* ---- the state ---------------------------------------------------------------------------------------------- */
 
+/* the layer's first words: the magic X002 and 1ST test before calling it (BANK_LAYER_READY), the buffer's size */
+__attribute__((section(".head"), used)) const u32 bank_layer_head[2] = { BANK_LAYER_MAGIC, BANK_BUFFER_BYTES };
+
 BankCampaign bank_campaign;                                    /* saved with the game */
 static u32 bank_buffer[BANK_BUFFER_BYTES / 4];                 /* the active bank's resident part */
 static const BankFile *bank_block;                             /* 0: the engine's own tables (bank 0) */
-static u32 bank_last = 0xFFFFFFFF;                             /* bank << 16 | the scene that ran last */
+static u32 bank_last;                                          /* bank << 16 | the scene that ran last; ~0 none */
 static u32 bank_dir_now;                                       /* the directory GFS has: 0 the root */
 static u32 bank_file_miss;                                     /* the last id the map didn't have (SF3X PORT_MISS) */
+static u32 bank_armed;                                         /* a new game since the last save read */
+static u16 bank_swapped[BANK_SWAPS_MAX];                       /* the engine files whose entries are swapped */
+static u8 bank_swap_saved[BANK_SWAPS_MAX][12];                 /* their own entries */
+static u32 bank_nswapped;
+
+/* bit n (0-7) of a byte: SH-2 has no variable shift (GCC would call libgcc's, which 1ST doesn't carry) */
+static const u8 bits8[8] = { 1, 2, 4, 8, 16, 32, 64, 128 };
+#define BIT8(n)             bits8[(n) & 7]
 
 static const u8 *at(u32 offset) { return offset && bank_block ? (const u8 *)bank_block + offset : 0; }
 
 /* ---- the active bank's data --------------------------------------------------------------------------------- */
+
+/* 1ST's load slots keep a file open by its id: one of the ids given, not being read, is closed (its id then means
+ * another file) */
+static void slots_forget(const u16 *ids, u32 n)
+{
+    u32 k, i, s, h;
+    for (k = 0; k < 8; k++) {
+        s = LOAD_SLOT(k);
+        if (MEM32(s + 4)) continue;
+        for (i = 0; i < n && ids[i] != MEM32(s); i++) ;
+        if (i == n) continue;
+        h = MEM32(s + 8);
+        if (h) { gfs_stop(h); gfs_close(h); }
+        MEM32(s + 8) = 0;
+        MEM32(s) = 0;
+    }
+}
+
+/* the active bank's engine files (its swap list: X033, X022, ... builds with the bank's tables): each engine file's
+ * directory entry in GFS's table becomes the bank's file's, so every loader (1ST's, GFS's own) reads the bank's
+ * build by the engine's id; off: the saved entries back */
+static void bank_swaps(u32 on)
+{
+    u8 *dir = (u8 *)BANK_DIR_TABLE;
+    const u16 *p = on && bank_block ? (const u16 *)at(bank_block->swaps_at) : 0;
+    u32 k, j, n;
+    for (k = 0; k < bank_nswapped; k++)
+        for (j = 0; j < 12; j++) dir[bank_swapped[k] * 12 + j] = bank_swap_saved[k][j];
+    slots_forget(bank_swapped, bank_nswapped);
+    bank_nswapped = 0;
+    n = p ? bank_block->swaps : 0;
+    for (k = 0; k < n && k < BANK_SWAPS_MAX; k++, p += 2) {
+        if (p[0] >= BANK_DIR_ENTRIES || p[1] >= BANK_DIR_ENTRIES) continue;
+        for (j = 0; j < 12; j++) {
+            bank_swap_saved[bank_nswapped][j] = dir[p[0] * 12 + j];
+            dir[p[0] * 12 + j] = dir[p[1] * 12 + j];
+        }
+        bank_swapped[bank_nswapped++] = p[0];
+    }
+    slots_forget(bank_swapped, bank_nswapped);
+}
 
 /* GFS's directory for bank file f: the root, or the bank's own directory (the root's S3 files first, so the engine's
  * file ids stay the same, then the bank's: section 4). Back to the root through the directory's parent entry (1) */
@@ -91,12 +157,13 @@ static void bank_directory(u32 dir)
     bank_dir_now = dir;
 }
 
-/* the bank's resident part into the buffer, X002's scene table pointer, the directory; -1 for a bank whose file is
- * missing or doesn't fit */
+/* the bank's resident part into the buffer, its swaps, X002's scene table pointer, the directory; -1 for a bank whose
+ * file is missing or doesn't fit */
 static s32 bank_load_block(u32 b)
 {
     const BankFile *f = (const BankFile *)bank_buffer;
     u32 id = bank_file_ids[b];
+    bank_swaps(0);
     bank_block = 0;
     if (id) {
         bank_directory(0);                                   /* bank files are in the root */
@@ -106,6 +173,7 @@ static s32 bank_load_block(u32 b)
             return -1;
         bank_block = f;
         bank_directory(f->dir);
+        bank_swaps(1);
     } else if (b != BANK_S3) {
         return -1;
     }
@@ -146,6 +214,14 @@ u32 bank_leader_face(u32 s3_face)
     return s3_face;
 }
 
+s32 bank_actor_face(u32 actor)
+{
+    const u16 *p = bank_block ? (const u16 *)at(bank_block->actor_faces_at) : 0;
+    for (; p && p[0] != 0xFFFF; p += 2)
+        if (p[0] == actor) return p[1];
+    return -1;
+}
+
 /* ---- file ids ----------------------------------------------------------------------------------------------- */
 
 u32 bank_file(u32 source, u32 id)
@@ -158,10 +234,9 @@ u32 bank_file(u32 source, u32 id)
 
 u32 bank_swap_file(u32 id)
 {
-    const u16 *p = bank_block ? (const u16 *)at(bank_block->swaps_at) : 0;
     u32 k;
-    for (k = 0; p && k < bank_block->swaps; k++, p += 2)
-        if (p[0] == id) return p[1];
+    for (k = 0; k < bank_nswapped; k++)
+        if (bank_swapped[k] == id) return ((const u16 *)at(bank_block->swaps_at))[2 * k + 1];
     return id;
 }
 
@@ -195,6 +270,100 @@ s32 bank_force_list(s32 mode, s16 *out)
     for (k = 0; k < n; k++) out[k] = all[k];
     if (n < BANK_LIST_ROOM) out[n] = -1;
     return n;
+}
+
+/* ---- S1's engine extras (banks.h; S1's code read from its disc, the engine addresses S3's as the port's xlate
+ * numbers them) ----------------------------------------------------------------------------------------------- */
+
+/* S1 X008 0x0605B5CC: a stat's new value beside its old one in a list window (the level-up and promotion panels): with
+ * first 0 the list's header icon (3 at 40, 58, slot 5) and the column at 0xBE, else at 90; when now differs from was,
+ * the number (3 digits) at the column - 8 and row x 15 + y, and an up (1) or down (2) arrow at the column, + 8 */
+s32 bank_s1_x008_stat_pair(s32 list, s32 now, s32 was, s32 row, s32 first, s32 y)
+{
+    s32 col, arrow;
+    if (!first) {
+        x008_icon_show(list, 3, 40, 58, 5);
+        col = 0xBE;
+    } else {
+        col = 90;
+    }
+    if (now == was) return 0;
+    arrow = now > was ? 1 : 2;
+    x003_print_number(now, 3, list, col - 8, row * 15 + y);
+    return x008_icon_show(list, arrow, col, row * 15 + y + 8, row);
+}
+
+/* S1 X008 0x0605B700: the four textures of X008's table (S3 0x0605CC90) freed; 0 */
+s32 bank_s1_x008_tex_free(void)
+{
+    const u32 *t = (const u32 *)0x0605CC90;
+    s1st_tex_free(t[0]);
+    s1st_tex_free(t[1]);
+    s1st_tex_free(t[2]);
+    s1st_tex_free(t[3]);
+    return 0;
+}
+
+/* S1 X022 0x0607082C: a character joins: into the force, its class and name into the message (args 3 and 1), message
+ * 0x38 + (how & 15) at 0xA0 x 120, the join jingle (how & 0x80: 0x103, else 0x107) waited for, two frames, the
+ * windows closed */
+void bank_s1_x022_join(s32 id, s32 how)
+{
+    u8 *r = x002_record(id);
+    s32 big = how & 0x80;
+    x002_force_join(id);
+    x003_msg_arg_set(r[120], 3);
+    x003_msg_arg_set(id, 1);
+    x003_msg_window((how & 15) + 0x38, 0xA0, 120, 1);
+    s1st_sound(big ? 0x103 : 0x107);
+    s1st_sound_wait();
+    s1st_frame_wait(2);
+    x003_windows_close();
+}
+
+/* S1 X022 0x0607140C: a unit's map sprite lit or not (its sprite object's +4 and +28: 0x42C and 0x1798, or 0x428 and
+ * -1), for a sprite unit (map object +92 = 1) */
+void bank_s1_x022_obj_lit(s32 id, s32 on)
+{
+    u8 *o = map_object(id), *s;
+    if (!o || o[92] != 1) return;
+    s = *(u8 **)(o + 88);
+    if (on) {
+        *(s16 *)(s + 4) = 0x42C;
+        *(s16 *)(s + 28) = 0x1798;
+    } else {
+        *(s16 *)(s + 4) = 0x428;
+        *(s16 *)(s + 28) = -1;
+    }
+}
+
+/* S1's numbering of a scene's actors (banks.h): a bit per record of each of X008's four statics lists, set when the
+ * placement left the record out (its condition failed); records past BANK_S1_RECORDS count as placed */
+#define BANK_S1_RECORDS     176
+static u8 bank_s1_out[4][BANK_S1_RECORDS / 8];
+
+s32 bank_s1_numbering(void)
+{
+    return bank_block && bank_block->source == BANK_S1;
+}
+
+void bank_s1_leave_out(u32 list, u32 record, u32 left)
+{
+    u8 *b;
+    if (list > 3 || record >= BANK_S1_RECORDS) return;
+    b = &bank_s1_out[list][record >> 3];
+    *b = left ? *b | BIT8(record) : *b & ~BIT8(record);
+}
+
+s32 bank_s1_left_out(u32 list, u32 record)
+{
+    return list <= 3 && record < BANK_S1_RECORDS && (bank_s1_out[list][record >> 3] & BIT8(record)) != 0;
+}
+
+/* the S1 port's stub: S1 calls with no S3 counterpart (tools/port's report) return 0 */
+s32 bank_s1_zero(void)
+{
+    return 0;
 }
 
 /* ---- gold and storage per force ----------------------------------------------------------------------------- */
@@ -279,12 +448,12 @@ static void story_switch(u32 from, u32 to, const u16 *shared, u32 nshared)
     u32 k, f, bit;
     for (k = 0; k < BANK_STORY_BYTES; k++) {
         old[k] = live[k];
-        live[k] = bank_campaign.entered & (1 << to) ? now[k] : 0;
+        live[k] = bank_campaign.entered & BIT8(to) ? now[k] : 0;
     }
     for (k = 0; k < nshared; k++) {
         f = shared[k] - BANK_STORY_FIRST;
         if (f >= BANK_STORY_BYTES * 8) continue;
-        bit = 1 << (f & 7);
+        bit = BIT8(f & 7);
         live[f >> 3] = (live[f >> 3] & ~bit) | (old[f >> 3] & bit);
     }
 }
@@ -309,8 +478,8 @@ s32 bank_enter(u32 b, u32 scene, u32 entry)
         c->game[cur].force = gs[BANK_GS_FORCE];
         c->game[cur].front = gs[BANK_GS_FRONT];
         story_switch(cur, b, shared, n);
-        c->entered |= 1 << cur;
-        if (c->entered & (1 << b)) {
+        c->entered |= BIT8(cur);
+        if (c->entered & BIT8(b)) {
             gs[BANK_GS_LEADER] = c->game[b].leader;
             gs[BANK_GS_SCENARIO] = c->game[b].scenario;
             gs[BANK_GS_FORCE] = c->game[b].force;
@@ -321,9 +490,10 @@ s32 bank_enter(u32 b, u32 scene, u32 entry)
             gs[BANK_GS_FORCE] = bank_block->first.force;
             gs[BANK_GS_FRONT] = bank_block->first.front;
         }
-        c->entered |= 1 << b;
+        c->entered |= BIT8(b);
         c->bank = b;
         LAST_AREA = -1;                                      /* areas are numbered per bank: a new area */
+        PREFETCHED = -1;                                     /* X002's prefetch named the old bank's scene */
         store_in(store_of(gs[BANK_GS_FORCE]));
     }
     GS_SCENE = scene;
@@ -340,11 +510,11 @@ static s32 bank_transition(u32 from, u32 to)
     u32 k, b, cur = c->bank, sc, en, f;
     for (k = 0; t && k < bank_block->transitions; k++, t++) {
         if (t->from != from || t->to != to) continue;
-        if (c->done[t->done >> 3] & (1 << (t->done & 7))) continue;
-        if ((f = t->flag1) && !(FLAGS[((f - 1) & 0xFFF) >> 3] & (1 << ((f - 1) & 7)))) continue;
+        if (c->done[t->done >> 3] & BIT8(t->done & 7)) continue;
+        if ((f = t->flag1) && !(FLAGS[((f - 1) & 0xFFF) >> 3] & BIT8((f - 1) & 7))) continue;
         b = t->bank & ~BANK_TR_RESUME;
         if (b == cur && !(t->bank & BANK_TR_RESUME)) {      /* a detour in the bank */
-            c->done[t->done >> 3] |= 1 << (t->done & 7);
+            c->done[t->done >> 3] |= BIT8(t->done & 7);
             GS_SCENE = t->scene;
             GS_ENTRY = t->entry;
             return 1;
@@ -362,7 +532,7 @@ static s32 bank_transition(u32 from, u32 to)
         c->resume[cur].scene1 = to + 1;
         c->resume[cur].entry = GS_ENTRY;
         if (bank_enter(b, sc, en) < 0) continue;             /* (the old block is back: t still valid) */
-        c->done[tr.done >> 3] |= 1 << (tr.done & 7);
+        c->done[tr.done >> 3] |= BIT8(tr.done & 7);
         if (tr.store_action == BANK_STORE_MERGE) bank_store_merge(tr.store_a, tr.store_b);
         else if (tr.store_action == BANK_STORE_SPLIT) bank_store_split(tr.store_a, 0);
         return 1;
@@ -374,13 +544,14 @@ s32 bank_scene_request(void)
 {
     const BankPortal *p;
     BankPortal pt;
-    u32 to = (u16)GS_SCENE, k, moved = 0;
+    u32 to = (u16)GS_SCENE, k, moved = 0, was = bank_campaign.bank;
     if (bank_last >> 16 == bank_campaign.bank && (bank_last & 0xFFFF) != to)
         moved = bank_transition(bank_last & 0xFFFF, to);
     to = (u16)GS_SCENE;
     p = bank_block ? (const BankPortal *)at(bank_block->portals_at) : 0;
     for (k = 0; p && k < bank_block->portals; k++, p++) {
         if (p->number != to) continue;
+        if ((p->flags & BANK_PORTAL_NEW_GAME) && !bank_armed) continue;
         pt = *p;                                             /* the switch replaces the buffer p points into */
         if (bank_enter(pt.bank, pt.scene, pt.entry) == 0) {
             if (pt.flags & BANK_PORTAL_NEW_GAME) bank_new_game(pt.bank, bank_campaign.mode);
@@ -390,11 +561,13 @@ s32 bank_scene_request(void)
     }
     bank_last = bank_campaign.bank << 16 | (u16)GS_SCENE;
     bank_store_sync();                                       /* scenes change the controlled force (S3's X1LECHA) */
-    return moved;
+    return bank_campaign.bank != was ? 2 : moved;
 }
 
 /* ---- new game, saves --------------------------------------------------------------------------------------- */
 
+/* everything cleared; the stores bound: in the cut each force its own (the user, 11 Nov 2026), in a single scenario
+ * every force the one store (each original game has one gold value for all its forces) */
 static void campaign_clear(u32 mode)
 {
     u8 *p = (u8 *)&bank_campaign;
@@ -402,7 +575,7 @@ static void campaign_clear(u32 mode)
     for (k = 0; k < sizeof bank_campaign; k++) p[k] = 0;
     bank_campaign.version = BANK_CAMPAIGN_VERSION;
     bank_campaign.mode = mode;
-    for (k = 1; k <= BANK_FORCES; k++) bank_campaign.bind[k] = k - 1;   /* force f: store f - 1 */
+    for (k = 1; k <= BANK_FORCES; k++) bank_campaign.bind[k] = mode == BANK_MODE_CUT ? k - 1 : 0;
     bank_campaign.live = 0;
 }
 
@@ -410,29 +583,48 @@ void bank_reset(void)
 {
     campaign_clear(BANK_MODE_SINGLE);
     bank_last = 0xFFFFFFFF;
+    bank_dir_now = 0;
+    bank_armed = 0;
+    bank_nswapped = 0;
     bank_load_block(BANK_S3);
 }
 
-/* after X002's new game (its clear and X033's set-up from the bank's start rows): the bank's leader, scenario and
- * force bytes, its members alone in the force, its gold, its first scene (read from the bank file's new-game part,
- * which isn't resident: the scene file's area is free at this point of a new game) */
-#define NEW_GAME_SCRATCH    0x0605E000                           /* the scene file's area (X1, loaded after this) */
+void bank_new_game_arm(void)
+{
+    bank_armed = 1;
+}
+
+/* after the switch into bank b (its block and swaps in): the bank's new game. X033's export 0 again from the bank's
+ * X033 build (the bank's start rows; the names the player gave kept), then the game state's version word, gold,
+ * leader, scenario and force bytes, the bank's members alone in the force, its first scene. The new-game part comes
+ * with the buffer's read (the builder places it within BANK_BUFFER_BYTES, after the resident part). Nothing goes into
+ * the scene file's area: the scene before is still in it, its tasks and callbacks running until X002 turns them off
+ * after the row is read (12 Nov 2026: the names copied there ran as the old scene's code, 1ST's exception screen) */
 void bank_new_game(u32 b, u32 mode)
 {
     const BankNewGame *ng;
-    u8 *gs = GS;
-    u32 k, ofs;
+    u8 *gs = GS, names[60 * NAME_BYTES], *r;
+    u32 k, j, ofs;
     campaign_clear(mode);
     bank_campaign.bank = b;
-    bank_campaign.entered = 1 << b;
+    bank_campaign.entered = BIT8(b);
+    bank_armed = 0;
     if (bank_load_block(b) < 0 || !bank_block || !(ofs = bank_block->new_game_at)) return;
+    if (ofs + sizeof(BankNewGame) + 64 > BANK_BUFFER_BYTES) return;   /* (the builder keeps it inside the buffer) */
+    ng = (const BankNewGame *)((const u8 *)bank_block + ofs);
+    if (ng->x033) {
+        for (k = 0; k < 60; k++)
+            for (r = x002_record(k), j = 0; j < NAME_BYTES; j++) names[k * NAME_BYTES + j] = r[j];
+        s1st_load_file(ng->x033, X033_BASE);
+        CALLF(X033_BASE, void, (void))();
+        for (k = 0; k < 60; k++)
+            for (r = x002_record(k), j = 0; j < NAME_BYTES; j++) r[j] = names[k * NAME_BYTES + j];
+    }
+    MEM32((u32)gs) = ng->version;
     gs[BANK_GS_LEADER] = bank_block->first.leader;
     gs[BANK_GS_SCENARIO] = bank_block->first.scenario;
     gs[BANK_GS_FORCE] = bank_block->first.force;
     bank_campaign.live = store_of(gs[BANK_GS_FORCE]);       /* the gold and storage below are that force's */
-    /* the new-game part: one sector read into the scene area (the builder keeps it inside one sector) */
-    s1st_load_at(bank_file_ids[b], NEW_GAME_SCRATCH, ofs & ~2047, 2048);
-    ng = (const BankNewGame *)(NEW_GAME_SCRATCH + (ofs & 2047));
     LAST_AREA = -1;
     for (k = 0; k < FORCE_NIBBLE_BYTES; k++) FLAGS[k] = 0;   /* every character out of the forces */
     for (k = 0; k < ng->joins; k++) x002_force_join(ng->ids[k]);
@@ -448,21 +640,24 @@ void bank_before_save(void)
 }
 
 /* after a save is read: its campaign block (or, for a save without one, the bank its version word names: 0xF31x
- * S1, 0xF32x S2, else S3), the bank's block and directory, the live store */
+ * S1, 0xF32x S2, else S3), the bank's block, swaps and directory, the live store. The same bank as before: nothing
+ * changes (an S3 save on an S3 game reads as the original's) */
 s32 bank_after_load(const BankCampaign *saved, u32 version)
 {
     const u8 *s = (const u8 *)saved;
     u8 *d = (u8 *)&bank_campaign;
-    u32 k, v = version & 0xFFF0;
+    u32 k, v = version & 0xFFF0, was = bank_campaign.bank;
+    bank_armed = 0;
+    bank_last = 0xFFFFFFFF;
     if (saved && saved->version == BANK_CAMPAIGN_VERSION) {
         for (k = 0; k < sizeof bank_campaign; k++) d[k] = s[k];
     } else {
         campaign_clear(BANK_MODE_SINGLE);
         bank_campaign.bank = v == 0xF310 ? BANK_S1 : v == 0xF320 ? BANK_S2 : BANK_S3;
-        bank_campaign.entered = 1 << bank_campaign.bank;
+        bank_campaign.entered = BIT8(bank_campaign.bank);
         bank_campaign.live = store_of(GS[BANK_GS_FORCE]);
     }
-    bank_last = 0xFFFFFFFF;
+    if (bank_campaign.bank == was && (bank_block || was == BANK_S3)) return 0;
     LAST_AREA = -1;
     return bank_load_block(bank_campaign.bank);
 }

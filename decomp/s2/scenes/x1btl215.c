@@ -191,7 +191,7 @@ ORIG(0x0605E1F8) void f_0605E1F8(void)
     x002_remove_item(0x1b,3);
     x002_give_item(0x1b,0xef);
   }
-  (*(code *)0x2431210)(0x16a,0);
+  bank_s2_file_load(0x16a,0);
   x002_scene_load_files(1);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
@@ -805,7 +805,7 @@ ORIG(0x0605E9E0) undefined4 f_0605E9E0(void)
   int iVar3;
   u16 *pwVar;
 
-  (*(code *)0x2431210)(0x173,0);
+  bank_s2_file_load(0x173,0);
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   x002_cutscene_begin();

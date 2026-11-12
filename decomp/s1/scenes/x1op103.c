@@ -763,7 +763,7 @@ ORIG(0x0605E758) undefined4 f_0605E758(void)
   x022_actor_wait_move(1);
   x022_actor_set_anim(1,1);
   x022_actor_set_pos(1,0x10000000,0x10000000);
-  (*(code *)0x27180e0)(1,0);
+  bank_s1_x022_join(1,0);
   x022_actor_set_pos(0x40,0x10000000,0x10000000);
   x022_actor_set_pos(0x3e,0x10000000,0x10000000);
   x022_actor_set_pos(0x41,0x10000000,0x10000000);
@@ -773,7 +773,7 @@ ORIG(0x0605E758) undefined4 f_0605E758(void)
   x002_flag_set(0x201);
   x002_flag_set(0x202);
   x002_cutscene_end();
-  (*(code *)0x2431248)(0x48b,0x260000,FN(0x0605E744),0x260000);
+  bank_s1_file_load_whole_cb(0x48b,0x260000,FN(0x0605E744),0x260000);
   x002_flag_clear(0x12f);
   s1st_load_wait();
   return 0;

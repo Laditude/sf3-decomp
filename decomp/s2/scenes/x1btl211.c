@@ -316,7 +316,7 @@ ORIG(0x0606018C) undefined4 f_0606018C(void)
   undefined1 uVar5;
   int iVar6;
   
-  sVar3 = (*(code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  sVar3 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
   iVar6 = 0;
   iVar4 = *(int *)((*(u8 *volatile *)0x0606307C) + 4);
   if (0 < sVar3) {
@@ -376,7 +376,7 @@ ORIG(0x060602D0) undefined4 f_060602D0(int param_1)
     if ((sVar5 == 0) && (iVar2 = x002_flag_test(0x210), iVar2 == 0)) {
       return 0;
     }
-    sVar5 = (*(code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+    sVar5 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
     iVar8 = 0;
     iVar9 = 0;
     iVar7 = 0;

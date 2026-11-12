@@ -61,7 +61,7 @@ ORIG(0x0605E324) undefined4 f_0605E324(void)
   int iVar5;
   int iVar6;
   
-  sVar2 = (*(code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  sVar2 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
   iVar6 = (int)sVar2;
   iVar4 = 0;
   iVar5 = 0;
@@ -126,7 +126,7 @@ ORIG(0x06060678) undefined4 f_06060678(void)
   int iVar5;
   int iVar6;
   
-  sVar2 = (*(code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  sVar2 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
   iVar5 = 0;
   iVar6 = 5;
   if (0 < sVar2) {

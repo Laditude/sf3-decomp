@@ -35,7 +35,7 @@ ORIG(0x0605E084) void f_0605E084(void)
   x022_wait(10);
   x022_say(0xb,0x80);
   x022_wait(10);
-  (*(code *)0x27180e0)(0xb,0x81);
+  bank_s1_x022_join(0xb,0x81);
   x022_say(0xb,0x80);
   x022_wait(10);
   x022_actor_set_anim(0xb,3);

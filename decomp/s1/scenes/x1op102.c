@@ -454,10 +454,10 @@ ORIG(0x0605E088) undefined4 f_0605E088(void)
   iVar2 = x022_actor_get(0x3f);
   *(dword *)(iVar2 + 0x20) = 0x11000;
   f_0605E268();
-  (*(code *)0x2431250)(0x488,0);
+  bank_s1_file_load(0x488,0);
   x022_actor_set_anim(3,5);
   f_0605E420();
-  (*(code *)0x2431248)(0x488,0x2d0000,FN(0x0605E074),0x2d0000);
+  bank_s1_file_load_whole_cb(0x488,0x2d0000,FN(0x0605E074),0x2d0000);
   f_0605E6F4();
   s1st_sound_cmd(0x1a);
   s1st_sound_pump();

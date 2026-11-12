@@ -152,7 +152,7 @@ ORIG(0x0605E964) int f_0605E964(int param_1)
   bVar4 = false;
   (*(code *)0x28c00c)(1);
   (*(code *)0x28c048)(0x971,0x971);
-  iVar5 = (*(code *)0x2431230)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar5 = bank_s2_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));
   iVar9 = 0;
   if (0 < iVar5) {
     do {

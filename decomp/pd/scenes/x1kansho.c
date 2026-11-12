@@ -19,8 +19,8 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   s1st_DEC0(0x10);
   s1st_09D0C(5,1);
   s1st_task_add(FN(0x0605E1B4),0x100);
-  (*(code *)0x24312a0)(0x193,0x6088000);
-  (*(code *)0x24312a0)(0x1a5,0x6078000);
+  bank_pd_file_load_wait(0x193,0x6088000);
+  bank_pd_file_load_wait(0x1a5,0x6078000);
   do {
     x033_new_game();
     a1 = x003_window_open_se(0xa0,0xa0,0x92,0x10,0);
@@ -31,10 +31,10 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   s1st_fade_to_black(0x73,0x14);
   s1st_fade_wait();
   s1st_callbacks_reset();
-  (*(code *)0x24312a0)(0x1a2,0x6078000);
-  (*(code *)0x24312a0)(0x192,0x6080000);
-  (*(code *)0x24312a0)(0x196,0x6088000);
-  (*(code *)0x24312a0)(0x19a,0x6070000);
+  bank_pd_file_load_wait(0x1a2,0x6078000);
+  bank_pd_file_load_wait(0x192,0x6080000);
+  bank_pd_file_load_wait(0x196,0x6088000);
+  bank_pd_file_load_wait(0x19a,0x6070000);
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 1;
   return 0;
 }

@@ -63,7 +63,7 @@ ORIG(0x0605E2C0) undefined4 f_0605E2C0(void)
     x022_cutscene_start(0x060607EC);
     f_0605E5B4();
     x002_flag_set(0x559);
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -223,7 +223,7 @@ ORIG(0x0605F0C0) undefined4 f_0605F0C0(void)
   undefined1 uVar4;
   int iVar5;
   
-  sVar3 = (*(code *)0x2431270)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  sVar3 = bank_s1_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
   iVar5 = 0;
   if (0 < sVar3) {
     do {
@@ -305,7 +305,7 @@ ORIG(0x0605F150) undefined4 f_0605F150(int param_1,int param_2,int param_3)
             if (iVar2 != 0) {
               return 0;
             }
-            sVar4 = (*(code *)0x2431270)(1,((short *)((u8 *)pipe_frame + 0x0)));
+            sVar4 = bank_s1_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
             iVar2 = 0;
             iVar6 = 3;
             if (0 < sVar4) {
@@ -493,7 +493,7 @@ ORIG(0x0605E750) void f_0605E750(void)
   f_06060284(0xce, 0x10000000, 0x10000000);
   x022_wait(0x1e);
   s1st_sound_cmd(2);
-  n = (*(code *)0x2431270)(1, 0x6062800);
+  n = bank_s1_force_list(1, 0x6062800);
   i = 0;
   if (0 < n) {
     do {
@@ -539,7 +539,7 @@ ORIG(0x0605E750) void f_0605E750(void)
   x022_wait(10);
   x022_say(0x12, 0x80);
   x022_wait(10);
-  (*(code *)0x27180e0)(0x12, 1);
+  bank_s1_x022_join(0x12, 1);
   x002_play_scene_music();
   x022_wait(10);
   x022_actor_turn_to(0x80, 0);
@@ -607,7 +607,7 @@ ORIG(0x0605E9F8) void f_0605E9F8(void)
   x022_wait(10);
   x022_say(0x3e, 0x80);
   x022_wait(10);
-  (*(code *)0x2718428)(0x3e, 1);
+  bank_s1_x022_obj_lit(0x3e, 1);
   for (i = 0; i <= 9; i++) {
     x022_actor_boing(0x3e, 2);
     x022_actor_set_pos(0x3e, 0x10000000, 0x10000000);
@@ -707,7 +707,7 @@ ORIG(0x0605F028) void f_0605F028(int param_1)
   int iVar3;
 
   a0 = (s16)param_1;
-  n = (s16)(*(code *)0x2431270)(1, buf);
+  n = (s16)bank_s1_force_list(1, buf);
   found = 0;
   i = 0;
   if (0 < n) {

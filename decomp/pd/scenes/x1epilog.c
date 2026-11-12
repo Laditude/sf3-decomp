@@ -17,7 +17,7 @@ ORIG(0x0605E328) void f_0605E328(void)
     s1st_debug_print(0x605e314,10,0xb);
   }
   else {
-    (*(code *)0x24312a8)(0x9d,(*(volatile u32 *)0x0605FFE0),0,0x46000);
+    bank_pd_file_load_part_wait(0x9d,(*(volatile u32 *)0x0605FFE0),0,0x46000);
   }
   (*(volatile u32 *)0x0605FFE4) = 0;
   f_0605E06C(0x605ff4c,0,0,0x140,0xe0,(*(volatile u32 *)0x0605FFE0),0);
@@ -47,7 +47,7 @@ ORIG(0x0605E594) undefined4 f_0605E594(void)
   s1st_wait_frames(1);
   s1st_callbacks_reset();
   s1st_wait_frames(1);
-  (*(code *)0x2431290)(0x9d,0);
+  bank_pd_file_load(0x9d,0);
   x022_wait(0x96);
   s1st_DEC0(1);
   s1st_DEC0(0x10);
@@ -72,17 +72,17 @@ ORIG(0x0605E594) undefined4 f_0605E594(void)
   x022_wait(0x96);
   s1st_sound_cmd(0xf2);
   f_0605E418();
-  (*(code *)0x24312b8)(0x183,0,FN1ST(0x060128E8),0x6070000);
+  bank_pd_voice_play(0x183,0,FN1ST(0x060128E8),0x6070000);
   s1st_wait_frames(0x4e);
   f_0605E4E8();
   (*(code *)0x60c0118)();
   f_0605E480();
-  (*(code *)0x24312b8)(0x183,0x27,FN1ST(0x060128E8),0x6070000);
+  bank_pd_voice_play(0x183,0x27,FN1ST(0x060128E8),0x6070000);
   s1st_wait_frames(0x59);
   f_0605E4E8();
   (*(code *)0x60c0118)();
   f_0605E418();
-  (*(code *)0x24312b8)(0x183,0x52,FN1ST(0x060128E8),0x6070000);
+  bank_pd_voice_play(0x183,0x52,FN1ST(0x060128E8),0x6070000);
   s1st_wait_frames(0x32);
   f_0605E4E8();
   (*(code *)0x60c0118)();
@@ -90,19 +90,19 @@ ORIG(0x0605E594) undefined4 f_0605E594(void)
   x022_wait(0x3c);
   f_0605E4E8();
   f_0605E418();
-  (*(code *)0x24312b8)(0x183,0x6f,FN1ST(0x060128E8),0x6070000);
+  bank_pd_voice_play(0x183,0x6f,FN1ST(0x060128E8),0x6070000);
   (*(code *)0x60c0118)();
-  (*(code *)0x24312b8)(0x183,0xc6,FN1ST(0x060128E8),0x6070000);
+  bank_pd_voice_play(0x183,0xc6,FN1ST(0x060128E8),0x6070000);
   s1st_wait_frames(100);
   f_0605E4E8();
   (*(code *)0x60c0118)();
   f_0605E480();
-  (*(code *)0x24312b8)(0x183,0xf5,FN1ST(0x060128E8),0x6070000);
+  bank_pd_voice_play(0x183,0xf5,FN1ST(0x060128E8),0x6070000);
   s1st_wait_frames(0xa7);
   f_0605E4E8();
   (*(code *)0x60c0118)();
   f_0605E418();
-  (*(code *)0x24312b8)(0x183,0x13c,FN1ST(0x060128E8),0x6070000);
+  bank_pd_voice_play(0x183,0x13c,FN1ST(0x060128E8),0x6070000);
   s1st_wait_frames(0x111);
   x022_wait(0x1e);
   s1st_sound_cmd(0xf3);

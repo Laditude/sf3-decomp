@@ -157,7 +157,7 @@ and a mutation that isn't caught can mean the random ranges miss the state (a re
   library's variant, `s1_ascasl_0605FE84`) was linked at the function's old address: relink.py now gives such names
   the new address (S3 102 of 117 relinked files changed, S1 61 of 61, S2 78 of 80, PD 5 of 8). (2) lockstep's speed
   rule passed runs that had stopped (S1 X1BAL_7's relinked run: 5 logic states to the original's 87, 4 calls to 513;
-  207 relinked results were like that): lockstep.py's stalled() now makes them DIFFERS. The relinked files are tested
+  207 relinked results were like that): lockstep.py's stalled() now makes them DIFFERS (11 Nov 2026: behind(), judged in frames, not in counts of logic states: the frame each run reaches the same whole-logic state, and a run that stops changing). The relinked files are tested
   again with **scene_lockstep `--preload`**: each row asked for from a field state, the original run reading the disc
   and the other a test image with the builds (`decomp_image.py --test [--disc D]`), so the game loads the file and
   runs it from its start, nothing installed (no "saved inside" either: S2 included).
@@ -350,6 +350,13 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
   unused X1BTL399), each with `sc_movmem`'s signature (it includes the remainder's code, as X1AHIRU 0x06060DDC's
   does), so the library links `sc_movmem` there; no other start changed on the four discs. `sc_movmem_tail`'s C is
   now entered by nothing (only the original main entry branched to it).
+  Since 11 Nov 2026 (VERSION 6) a talk table is data too (`_talk_table()`, docs/ENGINE_NOTES.md "Field scene header"): a
+  start whose bytes are 12-byte records {key, condition, 0, action} (the halfword at +6 is 0, which is no instruction)
+  ended by a record with the key 0xFFFF0000, at least two before it, and that nothing calls. S3 X1FNKA01 0x06063C04
+  (the late story's table, X022 export 10 under flag 0x3D2) had a first key 0x000BC801, which reads as `rts` with a
+  clean delay slot; its empty C had written `rts; nop` over the record, and relinked, the pointer moved with the
+  "function" into code (relink refused the file, "functions not in C"). The only start to go on the four discs; packed
+  builds of all 169 + 159 + 196 + 28 files byte-identical, X1FNKA01 now relinks (115 functions).
   `SCENES_CACHE=FOLDER` keeps a session's analysis cache apart from the shared one (a subfolder per disc). Since 11
   Nov 2026 a cache file is written whole and then put in place, so a process reading it meanwhile never sees half
   of one (several rebuild at once after a VERSION change). It doesn't explain S1 X1INKA00's one packed build of
@@ -911,7 +918,7 @@ options on: `hybrid.py ... --profile decomp/profiles/definitive.txt` (or `--opt 
 | `PD_SPELL68_CHECK` | X013 0x0608443C (a spell's hit) | spell 68's status 0x40 through that check with no terrain test, not set unconditionally (the PD's) | the same as SF3X's patch with the target's movement type 4, 5, 6 and 2,400 random runs; against the original different (30 Oct 2026) |
 | `PD_CONFUSE_LEVELS` | X013 0x06085458 (the Confuse family) | the level tests "above 0", so levels 3-4 act as level 2 (the PD's) | the same as SF3X's patch on 600 runs with the level random; against the original different (30 Oct 2026) |
 | `FIX_STAFF_SPARKS` | X014 0x060907B0 (a model's weapon kind) | item types 60-63 by one range test, so the Elbesem Staff (type 63: items 256 and 298) gets the staves' sparks | Reference build byte-identical; Definitive one byte other (the function was already in the overflow area at the same size); against X014 with SF3X build 42's patch the same for items 47, 55, 256, 298 and 300 random; against the original different for 256 and 298 only (30 Oct 2026) |
-| `SCENARIO_BANKS` | the scenario layer, `s3/banks.c` and `include/banks.h` (`docs/SCENARIO_BANKS.md`); not wired in: no module calls it, no scene C names it | four scene sets on one engine: the bank switch, per-force stores, the S1/S2/PD scene C's file loads without the cartridge's thunks | a prototype, off in every profile: `banks.c` compiles with it on (4,152 bytes of code, 2,636 of saved state) and to nothing with it off; the 35 packed modules rebuilt with it in `options.h` byte-identical to `modules12p`; `tools/decomp/unthunk.py`'s rewrite of the scene C (dry run, 483 sites) compiles to identical objects with it off (11 Nov 2026) |
+| `SCENARIO_BANKS` | the scenario layer, `s3/banks.c` and `include/banks.h` (`docs/SCENARIO_BANKS.md` §13): its own file (`tools/decomp/banks_build.py layer`, at 0x06024620, 1ST's old directory table; the other builds name it through `banks_map.h`); hooks in 1ST `s1st_cd_init` (the directory table to work RAM-L) and X002 (`x002_main`, `x002_front_row`, `x002_portrait`, `x002_new_game`, `x002_load`) and X008 (S1's numbering of a scene's actors: `x008_statics_place`, `x008_static_entry`); the S1/S2/PD scene C rewritten by `tools/decomp/unthunk.py --apply` (555 sites, 12 Nov 2026) | four scene sets on one engine: the bank switch, per-force stores, the S1/S2/PD scene C's file loads without the cartridge's thunks | off in every profile. Off, every build byte-identical to HEAD's (12 Nov 2026: the 35 packed modules and their manifest, the packed scene builds of S3 169, S1 159, S2 196, PD 28). On: the image "Complete S1" (`banks_build.py image`; the modules relinked, `banks_build.py relink`: the packed X002 has no room for the hooks) runs S1's opening without the cartridge (`emu/banks_s1test.py`) |
 
 ## Status
 

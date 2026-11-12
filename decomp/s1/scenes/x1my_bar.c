@@ -394,7 +394,7 @@ ORIG(0x0605E8F0) int f_0605E8F0(void)
   int iVar2;
   int a0;
   
-  iVar1 = (*(code *)0x2431270)(0,((undefined1 *)((u8 *)pipe_frame + 0x0)));
+  iVar1 = bank_s1_force_list(0,((undefined1 *)((u8 *)pipe_frame + 0x0)));
   a0 = -iVar1 + 0x14;
   iVar2 = x002_flag_test(0x680);
   if (iVar2 != 0) {

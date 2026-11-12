@@ -824,7 +824,7 @@ ORIG(0x06061204) undefined4 f_06061204(void)
   int iVar6;
   int iVar7;
   
-  sVar3 = (*(code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  sVar3 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
   iVar6 = 0;
   iVar7 = 6;
   if (0 < sVar3) {
@@ -1029,7 +1029,7 @@ ORIG(0x0605EF7C) undefined4 f_0605EF7C(int param_1)
   if ((uVar3 & 7) != 0) {
     x002_force_bench(0x23);
   }
-  sVar4 = (*(code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  sVar4 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
   iVar8 = 0;
   iVar2 = 0;
   if (0 < sVar4) {
@@ -1055,7 +1055,7 @@ ORIG(0x0605EF7C) undefined4 f_0605EF7C(int param_1)
   psVar9 = (short *)0x6061aac;
   do {
     bVar1 = false;
-    sVar4 = (*(code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+    sVar4 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
     iVar6 = (int)sVar4;
     iVar5 = 0;
     if (0 < iVar6) {

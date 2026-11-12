@@ -33,7 +33,7 @@ ORIG(0x0605E4B0) undefined4 f_0605E4B0(void)
     x022_cutscene_start(0x06060E74);
     ((s32 (*)())f_0605E794)();
     x002_flag_set(0x496);
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -75,12 +75,12 @@ ORIG(0x0605E618) undefined4 f_0605E618(void)
   (*(undefined2 *)((u8 *)pipe_frame + 0x10)) = 0xffff;
   iVar1 = x002_flag_test(0x497);
   if (iVar1 == 0) {
-    (*(code *)0x2431250)(0x15c,0);
+    bank_s1_file_load(0x15c,0);
     s1st_fade_to_black(0x73,0x1e);
     s1st_fade_wait();
     x002_cutscene_begin();
     FUN_06070468();
-    (*(code *)0x2431260)(0x45c,0x210000);
+    bank_s1_file_load_wait(0x45c,0x210000);
     x005_sprite_register_sheet(0x210000);
     x002_flag_set(0x131);
     x012_range_from_cost((int)&(*(undefined2 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
@@ -509,14 +509,14 @@ ORIG(0x0605EDAC) void f_0605EDAC(void)
   s1st_sound_cmd(0x218);
   x022_flash_wait();
   ((s32 (*)())FN1ST(0x060142A8))((*(volatile u32 *)0x06023AF0), (*(volatile u32 *)0x06023AF4));
-  ((s32 (*)())0x2718428)(0x3d, 1);
+  bank_s1_x022_obj_lit(0x3d, 1);
   ((s32 (*)())0x603cab0)(0, 0);
   s1st_fade_in((*(volatile u32 *)0x06023AF0), (*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   x022_actor_boing(0x3d, 3);
   x022_wait(6);
   x022_actor_boing(0x3d, 1);
-  ((s32 (*)())0x2718428)(0x3d, 0);
+  bank_s1_x022_obj_lit(0x3d, 0);
   x022_actor_set_anim(0, 2);
   x022_actor_walk_to(0, 0x5500000, 0x4500000);
   x022_actor_wait_move(0);

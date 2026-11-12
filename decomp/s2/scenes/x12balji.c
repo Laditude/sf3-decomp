@@ -17,8 +17,8 @@ ORIG(0x0605E06C) void f_0605E06C(void)
   int iVar1;
   
   x002_cutscene_begin();
-  (*(code *)0x2431210)(0x2ea,0);
-  (*(code *)0x2431210)(0x176,0);
+  bank_s2_file_load(0x2ea,0);
+  bank_s2_file_load(0x176,0);
   (*(volatile u32 *)0x06023B04) = 0xa71;
   x022_say(-1,0x80);
   while ((*(volatile u16 *)0x060214AC) != 0) {
@@ -27,8 +27,8 @@ ORIG(0x0605E06C) void f_0605E06C(void)
   iVar1 = (*(code *)0x606809c)(0);
   x003_windows_close_all();
   if (iVar1 == 0) {
-    (*(code *)0x2431210)(0x2ea,0x200000);
-    (*(code *)0x2431210)(0x176,0x6078000);
+    bank_s2_file_load(0x2ea,0x200000);
+    bank_s2_file_load(0x176,0x6078000);
     s1st_load_wait();
     x033_new_game();
     x002_scene_load_files(0x5d);

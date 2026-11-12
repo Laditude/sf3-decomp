@@ -4,8 +4,10 @@ Definitive is S1-S3 and the PD on one disc, with the chronological cut (`STRUCTU
 Saturn without the RAM cartridge. One engine (S3's, decompiled) runs four scene sets. This file designs the scenario
 layer that switches between them, and its prototype:
 - `decomp/include/banks.h` and `decomp/s3/banks.c`: the API, behind `OPT_SCENARIO_BANKS` (`options.h`, off in every
-  profile). No module calls it and no scene C names it yet.
-- `tools/decomp/unthunk.py`: the mechanical rewrite of the S1/S2/PD scene C's cartridge calls. Dry run only.
+  profile). Wired into 1ST and X002 since 12 Nov 2026 (§13).
+- `tools/decomp/unthunk.py`: the mechanical rewrite of the S1/S2/PD scene C's cartridge calls. Applied 12 Nov 2026.
+- `tools/decomp/banks_build.py`: the layer's link, the bank files, the "Complete S1" test image; `emu/banks_s1test.py`
+  its tests (§13).
 
 SF3X's banks (`BANKS.md`, `patches/sf3x/src/cart/banks.c`, `cart/hooks.s`) are the research it builds on. None of
 their code is carried over.
@@ -473,3 +475,129 @@ What it doesn't have yet:
 8. **The two port bugs** (§9.2) show in SF3X/unified131 too: the PD's save window (X1SEWIN) and ending loading X039
    into cartridge RAM, and wrong window palettes in 8 S1/PD scenes. Should round 13 or the next round check them on
    unified131?
+
+## 13. The prototype: Complete S1 (12 Nov 2026)
+
+The first image where the decomp engine with `OPT_SCENARIO_BANKS` runs S1's scenes on its own layer, with no SF3X code
+and no cartridge: `python -I tools/decomp/banks_build.py layer | banks | image` (after the option-on builds, below) ->
+`Work/banks/images/s1/SF3 Complete S1.cue`. Handover notes: `Work/runs/banks_notes.md`.
+
+### 13.1 What is wired (all behind the option; off, every build is byte-identical, §13.4)
+
+| Where | What |
+|---|---|
+| 1ST `s1st_cd_init` | GFS's directory table at `BANK_DIR_TABLE` (work RAM-L 0x0020B400, 1,621 entries) instead of 0x06024620 (1,300). The same size of code: the packed 1ST keeps it in C at its slot |
+| X002 `x002_main` | at its start the layer file (`BANK_LAYER_FILE`, 1186) loaded to `BANK_LAYER_ADDR` (0x06024620, 1ST's old table) and `bank_reset()`; before each row is read `bank_scene_request()`, and after a switch (it returns 2) the module set is loaded again, so the bank's X022/X033 builds come in |
+| X002 `x002_front_row` | the bank's per-front maps and their count (`bank_fronts`) |
+| X002 `x002_portrait` | the leader's faces (`bank_leader_face`), speakers whose portrait is the bank's own (`bank_actor_face`, S1's actor 0x18), the NPC table (`bank_npc_faces`) |
+| X002 `x002_new_game` | arms the bank's new-game portals (`bank_new_game_arm`) |
+| X002 `x002_load` | `bank_after_load(0, version)`: the bank by the save's version word |
+| X008 `x008_statics_place` (export 2), `x008_static_entry` | in a bank of S1's scenes, S1's numbering of a scene's actors: a record whose condition fails takes no id (S1's X008 0x0605767C tests the condition first; S3's gives the id first), noted per list in the layer and skipped by the look-up by id (`bank_s1_numbering`, `bank_s1_leave_out`, `bank_s1_left_out`). Found by the tests: X1BALSA's cutscene moves actor 73, S1's 13th actor placed (SF3X's `cart/objects.c` research had the same) |
+| the S1/S2/PD scene C | `unthunk.py --apply`: 555 sites in 157 files (the 483 thunk calls, 71 calls of the 5 S1 engine functions the layer has in C, and the read of S1 X008 slot 10's data pointer, `bank_s1_x008_parts`) |
+| per-bank builds | S1's X033 (its 21 start rows at 0x0607D4E6), X022 (its face table at 0x060765B0), X008 (S1 X008 slot 10's field sprite parts for characters 0-20, 1,092 bytes, at the end of X008's code region, 0x0605AC58-0x0605B09C): the relinked modules with the bank's data written in, swapped for the engine's files |
+
+Each hook calls the layer only once it is loaded (`BANK_LAYER_READY`: its first word). The other builds name the
+layer's functions through `banks_map.h` (`BANKSYM_*`), the addresses of fixed 12-byte stubs right after its head, so
+they stay the same whatever the layer's code becomes.
+
+### 13.2 Departures from the design (and why)
+
+- **Swaps** (§4.2, §10's 1ST loader hook): the layer swaps the engine file's *directory entry* in GFS's table with the
+  bank's file's (and closes 1ST's load slots holding those ids), so every loader, GFS's own included, reads the bank's
+  build by the engine's id; no hook in 1ST's loader. (The packed 1ST keeps `s1st_load_cb` original for want of room,
+  so a hook there would have been lost, and loads that bypass it, X022's portraits, would have needed their own.)
+- **The directory** (§4.1): Complete is one scenario alone, so its root directory is S1's bank directory: S3's records,
+  with the places of S3's own scene files (the X1 files only S3's rows load, 159 of them; not the title's, Gabriel's
+  room's and the attract's) given to S1's files, and the rest after S3's (1,610 entries). Definitive keeps the
+  design's per-bank directories; the layer's `bank_directory()` is in place but unused (every bank's `dir` is 0).
+- **Where the layer lives** (§8): its own file in 1ST's old directory table (15,600 bytes), the table in work RAM-L's
+  19 KB. The design had both in the 19 KB.
+- **S1's actor numbering** wasn't in §10: X008's placement of a scene's actors in S1's way (above). S1's battle
+  placement (X007 0x0605C29E) will need the same.
+- **S1's engine functions** (§10, "scenes"): the 5 the field scenes call are C in the layer (about 400 bytes resident),
+  not in the S1 scene library: one copy instead of one per file, and no new functions in the scene files' layouts.
+- **The save's hook** (`bank_before_save`) isn't wired: a single scenario's save needs no campaign block (its bank is
+  its version word), and X002's packed `x002_save` has no room for it.
+- **Formats** (§3.1): `BankFile` gained `actor_faces_at`; `BankNewGame` the version word and X033's file id (its
+  export 0 runs again from the bank's X033 build, the names kept). Portals with `BANK_PORTAL_NEW_GAME` open only
+  while a new game is armed. A single scenario binds every force to one store (§7.3: each original game has one gold
+  value for all its forces); the cut binds each force to its own.
+- **The bank files** are padded to the buffer's size (the layer reads `BANK_BUFFER_BYTES` from the start: a read past
+  a file's end waits for ever), and the new-game part sits inside that read: the scene file's area isn't free when
+  `bank_scene_request()` runs (the previous scene's tasks and callbacks run until X002 turns them off after the row is
+  read; the first image copied the names there and ran into 1ST's exception screen).
+
+### 13.3 Provisional choices (the user's to make)
+
+1. **How Complete S1 starts:** S3's boot, title, Gabriel's room, file menu and name entry (all three heroes are
+   named), then S1's own new game (scene 38 entry 1, X1OP101) through a portal on S3's opening (0x2B) in the S3 bank
+   file. The original S1 boots into its own title and file menu (S1 scenes 2-4).
+2. **S1's game-state values at its new game** are S1's own (its X033 export 0 on the S1 disc): version word 0xF310,
+   500 gold, scenario and force 1, Synbios (0) the leader and the only member. SF3X keeps S3's 0xF331. With 0xF310 the
+   save takes S1's layout (21 characters, 34 monsters; X002 0x0602B1D4) and reads back as bank 1.
+3. **Characters 21-59** keep what S3's new game gave them (as SF3X); none is in S1's force.
+
+### 13.4 Byte identity with the option off
+
+`banks_build.py ref WHAT` (a `git archive` of HEAD: the reference and the frozen build tools) against `new WHAT` (the
+repository's C with everything above), `compare WHAT`, 12 Nov 2026: the packed build of the 35 modules
+(`build_modules.py --pack --pack-keep`) 35 of 35 byte-identical and the manifests equal; the packed scene builds
+(`scenes.py build`, SCENES_PACK=1) S3 169 of 169, S1 159 of 159, S2 196 of 196, PD 28 of 28. (S1 first had 5 files
+apart: one call through `((void (*)(int))0x2718098)` rewritten to an s32 name took another register; `unthunk.py` now
+keeps such a cast and names only the number.)
+
+### 13.5 RAM without the cartridge (measured)
+
+| Item | Bytes | Where |
+|---|---|---|
+| the layer's code and constants | 5,944 (of it the 39 entry stubs 468, S1's 5 engine functions and its actor numbering about 550) | 0x06024620, 1ST's old directory table |
+| its state | 9,112: the resident buffer 6,144 (3 sectors: S1's resident part is 6,016 and its new game 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 20 | the same |
+| **the layer, in all** | **15,056** of the old table's 15,600 | |
+| GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,611) | work RAM-L 0x0020B400-0x0020FFFF |
+| X002's hooks | in X002's own region (relinked: 828 bytes still free) | |
+| 1ST's hook | 0 (the same code size) | |
+| stack | about 1 KB once, at the new game (the names kept while X033 runs) | |
+
+New RAM against the original game: 15,056 + 19,452 - 15,600 = **18,908 bytes**, all of it the 19 KB of work RAM-L
+that is zero in every scene state; nothing in work RAM-H beyond what 1ST's table had. (The design's estimate, §8, was
+21,260.) The levers of §8 still apply: build-time file ids (the map, 2,392 bytes: the buffer to 2 sectors), the stubs
+(432) once the layer's link is settled, no story slot for the active bank (384).
+
+### 13.6 Tests (12 Nov 2026; `emu/banks_s1test.py`, outputs `Work/banks/test`)
+
+The reference for S1 on S3's engine is the unified image (`Work/images/unified131.cue`, SF3X's build, the cartridge
+on), used only to test; the Complete S1 image runs with the cartridge off.
+
+- **Power-on to S1's opening** (`boot`, the title input, 40,000 frames): the title, Gabriel's room, Begin and the name
+  entry, then the portal into bank 1 at frame 5,354 and S1's scenes 38 (X1OP101), 39 (X1OP102) at 5,882 and 40
+  (X1OP103) at 9,494; the unified image (its scenario question answered Scenario 1) reaches them at 5,541, 5,973 and
+  9,587. The pictures match (the town at 8,000, the hall with S1's portrait from the S1 X022 build at 20,000, the
+  player's control in X1OP103 at 40,000). After it: GFS's table in work RAM-L equal to the disc's records (1,608
+  files, the swaps applied), the game state's version 0xF310, gold 500, leader 0, scenario and force 1, Synbios and
+  Dantares in force 1 (X1OP103's join through `bank_s1_x022_join`), the layer's campaign in bank 1, single mode.
+- **Every S1 row** (`rows`, 3,000 frames, the auto input, the same seed; both sides from a field base in X1OP103,
+  the image's given the reference's logic bytes first: a SYNTHETIC base, since two new games on two engines roll
+  other stats; the version word and the map's file id left out). The 137 rows without a battle id: 43 identical,
+  91 the same values apart from speed (the decomp engine's speed against the original's with SF3X, the accepted
+  class), 3 differ: S1's own title (2 X1OPMOV) and file-menu and ending scenes (4 and 160 X1DREAM), which run the new
+  game's reset: X033's start rows are S1's here (the swap) and S3's in SF3X, and X1DREAM's ending calls SF3X's scene
+  API 9. Not on Complete S1's path (§13.3, 1). The 36 battle rows: 1 identical and 12 the same values apart from
+  speed within 3,000 frames (their opening scripts), 22 with other monster values (S3's monster tables: no per-bank
+  X019/X007/X013/X014/X017 builds yet), 1 stopped (8 X1BTL103, packed: 1ST's exception screen, not yet traced; the
+  battle files still name cartridge RAM, below).
+- Two faults the tests found and the layer now handles: X1JIN01 (and 9 more field files) read S1 X008 slot 10's data
+  from cartridge RAM (now S1's X008 build); X1BALSA's cutscene needed S1's actor numbering (X008 above).
+
+### 13.7 Not done yet
+
+- **S1's battles:** the battle headers' terrain rules (slots 37-40: S1 X012 0x06070F4C, 0x06070FF4, 0x06071048,
+  0x060710A8 and their 704 bytes of tables, SF3X's 0x027181E8...) and S1's X012/X007 functions the battle scenes call
+  (0x0607230C, 0x0607997C, 0x060566C4); the monster bank as per-bank builds (§3.2); S1's battle placement numbering
+  (X007); X006's combat backdrop bit; the loss checks (§10). X1BTL101's packed build keeps two thunk calls in original
+  code (it doesn't fit its region relinked).
+- S1's 12 renumbered items (0x1D0-0x1DB) in X002's item table and the text banks' names (`REGISTRY.md`).
+- The save: a Continue of an S1 save (version 0xF310, bank 1 by `bank_after_load`) is untested; the file menu shows
+  S3's place names for it (question 7); the campaign block and `bank_before_save` (the cut).
+- Leaving bank 1 to S3's title (a game over, the warp 0x309: scene 1 entry 2 of S1's table) needs Complete's own
+  title flow (§13.3, 1).
+- S2 and the PD: the same path (their bank files, transplants and their own engine differences).

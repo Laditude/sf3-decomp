@@ -34,7 +34,7 @@ ORIG(0x0605E0DC) int f_0605E0DC(void)
   int iVar1;
   
   x002_cutscene_begin();
-  (*(code *)0x2431260)(0x15d,0x6078000);
+  bank_s1_file_load_wait(0x15d,0x6078000);
   x033_set_class(0x3d,0xc, 0x99a, 0x991);
   iVar1 = x002_cutscene_end();
   return iVar1;
@@ -45,7 +45,7 @@ ORIG(0x0605E128) int f_0605E128(void)
   int iVar1;
   
   x002_cutscene_begin();
-  (*(code *)0x2431260)(0x15d,0x6078000);
+  bank_s1_file_load_wait(0x15d,0x6078000);
   x033_level_to(0x3e,0x65, 0x9c7, 0x991);
   iVar1 = x002_cutscene_end();
   return iVar1;
@@ -66,7 +66,7 @@ ORIG(0x0605E174) void f_0605E174(void)
     iVar1 = x002_get_unit_record(2);
     *(ushort *)(iVar1 + 0x2e) = *(ushort *)(iVar1 + 0x2e) | 0x4000;
   }
-  (*(code *)0x2431260)(0x15d,0x6078000);
+  bank_s1_file_load_wait(0x15d,0x6078000);
   s1st_load_wait();
   x033_level_to(0x40,0x71, 0x9f5, 0x991);
   x002_cutscene_end();
@@ -105,7 +105,7 @@ ORIG(0x06061EF4) int f_06061EF4(int param_1,int param_2)
   int iVar1;
   
   x022_portrait_open(param_1,0x2c,0x34,0x80);
-  (*(code *)0x2431260)(0x15f,0x6078000);
+  bank_s1_file_load_wait(0x15f,0x6078000);
   x003_msg_window(param_2,0x5a,0x14,0x81);
   s1st_load_wait();
   iVar1 = 10;
@@ -122,7 +122,7 @@ ORIG(0x06061EF4) int f_06061EF4(int param_1,int param_2)
       break;
     case 3:
       x002_force_party_resize(0xc);
-      iVar1 = (*(code *)0x2431270)(2,0);
+      iVar1 = bank_s1_force_list(2,0);
       if (iVar1 == 0) {
         x003_msg_window(param_2 + 0x11,0x5a,0x14,0x81);
       }
@@ -167,7 +167,7 @@ ORIG(0x0605F518) int f_0605F518(int param_1)
   x002_flag_set(0x22e);
   (*(code *)0x28c00c)(1);
   (*(code *)0x28c048)(0x991,0x991);
-  iVar5 = (*(code *)0x2431270)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar5 = bank_s1_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));
   iVar9 = 0;
   if (0 < iVar5) {
     do {
@@ -212,7 +212,7 @@ ORIG(0x0605F518) int f_0605F518(int param_1)
           sVar2 = ((short *)((u8 *)pipe_frame + 0x0))[iVar9];
           iVar9 = x002_get_unit_record((int)sVar2);
           if (*(short *)(iVar9 + 0x36) == 0) break;
-          (*(code *)0x2718098)();
+          bank_s1_x008_tex_free();
           s1st_sound_cmd(0x202);
         }
         (*(code *)0x28c024)(1);

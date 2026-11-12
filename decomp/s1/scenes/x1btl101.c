@@ -322,7 +322,7 @@ ORIG(0x0605E2E0) undefined4 f_0605E2E0(void)
     FUN_06070414(iVar7, 0x605fd64);
     s1st_sound_cmd(0x22d);
     x012_cost_fill(0x38,dVar9,dVar10,iVar4,a4,a5);
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -369,7 +369,7 @@ ORIG(0x0605E9B4) undefined4 f_0605E9B4(undefined4 param_1,undefined4 param_2,int
   ((s16 *)pipe_frame)[8] = -1;
   a4 = 1;
   a5 = 0x10001;
-  (*(code *)0x2431250)(0x15c,0);
+  bank_s1_file_load(0x15c,0);
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   x002_cutscene_begin();

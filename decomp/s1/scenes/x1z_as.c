@@ -529,7 +529,7 @@ ORIG(0x0605F138) void f_0605F138(void)
   int iVar3;
   
   x002_cutscene_begin();
-  (*(code *)0x2431260)(0x47b,0x210000);
+  bank_s1_file_load_wait(0x47b,0x210000);
   x005_sprite_register_sheet(0x210000);
   x002_flag_set(0x131);
   s1st_load_wait();
@@ -970,7 +970,7 @@ ORIG(0x0605FF74) void f_0605FF74(void)
   int iVar2;
   
   x002_cutscene_begin();
-  (*(code *)0x2431260)(0x440,0x210000);
+  bank_s1_file_load_wait(0x440,0x210000);
   x005_sprite_register_sheet(0x210000);
   x002_flag_set(0x131);
   x022_load_char_sprites(0x6062840,0x278000);

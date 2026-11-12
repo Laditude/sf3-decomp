@@ -396,7 +396,7 @@ ORIG(0x0605E6FC) void f_0605E6FC(void)
   x012_e36(0x3d,3);
   x012_unit_set_ai_mode(0x3d,iVar2);
   x012_cost_fill(10,iVar2,dVar3,a3,a4,a5);
-  (*(code *)0x2431210)(0x16a,0);
+  bank_s2_file_load(0x16a,0);
   x002_scene_load_files(1);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
@@ -592,7 +592,7 @@ ORIG(0x0606084C) char f_0606084C(short param_1,short param_2,short param_3,short
   (*(int *)((u8 *)pipe_frame + 0xA4)) = (int)param_4;
   (*(int *)((u8 *)pipe_frame + 0xA8)) = (int)param_5;
   (*(int *)((u8 *)pipe_frame + 0xAC)) = (int)param_6;
-  sVar4 = (*(code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  sVar4 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
   cVar2 = '\0';
   if (param_8 == (short *)0x0) {
     iVar8 = 0;
@@ -676,7 +676,7 @@ ORIG(0x0605EB0C) void f_0605EB0C(undefined4 param_1,undefined4 param_2,int param
 
   
   f_06061358();
-  (*(code *)0x2431210)(0x173,0);
+  bank_s2_file_load(0x173,0);
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   x002_cutscene_begin();

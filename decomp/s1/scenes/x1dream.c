@@ -38,10 +38,10 @@ ORIG(0x0605E5D8) undefined4 f_0605E5D8(void)
   bVar3 = false;
   puVar10 = (uint *)0x6024340;
   (*(volatile u32 *)0x060214C8) = FN1ST(0x06011684);
-  (*(code *)0x2431250)(0x9c,0x2d0000);
+  bank_s1_file_load(0x9c,0x2d0000);
   iVar9 = 0;
-  (*(code *)0x2431250)(0x161,0x6088000);
-  (*(code *)0x2431250)(0x162,0x6078000);
+  bank_s1_file_load(0x161,0x6088000);
+  bank_s1_file_load(0x162,0x6078000);
   s1st_wait_frames(1);
   do {
     uVar12 = *puVar10 & 0xffff0000;
@@ -503,7 +503,7 @@ LAB_0605f0c8:
       x002_flag_set(0x10f);
       x002_flag_set(0x113);
       s1st_callbacks_reset();
-      (*(code *)0x2431260)(0x9a,0x25c30000);
+      bank_s1_file_load_wait(0x9a,0x25c30000);
       s1st_task_add(FN(0x0605E09C),0x100);
       s1st_sound_cmd(0x2c);
       x022_wait(1);
@@ -544,7 +544,7 @@ LAB_0605f10a:
   x003_msg_window(dVar11 + 1,0x88,0x28,0x81);
 switchD_0605ee00_default:
   iVar9 = x002_chapter_file_id();
-  (*(code *)0x2431268)(iVar9,0x6061bb4,0,0x800);
+  bank_s1_s3_file_load_part_wait(iVar9,0x6061bb4,0,0x800);
   x003_window_palette(0x6061bb4);
   if (*(char *)((int)(*(u8 *volatile *)0x0602A054) + 0xfd) == '\0') {
     wVar1 = 0xf5;
@@ -558,7 +558,7 @@ switchD_0605ee00_default:
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_sound_cmd(0xf0);
   (*(code *)0x60880cc)((u8)(*(undefined1 *)((int)(*(u8 *volatile *)0x0602A054) + 0x102)));
-  (*(code *)0x2431260)(0x158,0x6088000);
+  bank_s1_file_load_wait(0x158,0x6088000);
   pcVar6 = (code *)FN1ST(0x06014090);
 LAB_0605f682:
   (*pcVar6)();

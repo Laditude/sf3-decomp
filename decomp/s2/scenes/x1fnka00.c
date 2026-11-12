@@ -139,7 +139,7 @@ ORIG(0x0605E340) undefined4 f_0605E340(void)
   (*(volatile u32 *)0x0606511C) = 0;
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 0xf) {
     x002_cutscene_begin();
-    (*(code *)0x2431220)(0x4c7,0x210000);
+    bank_s2_file_load_wait(0x4c7,0x210000);
     x005_sprite_register_sheet(0x210000);
     x022_load_char_sprites(0x6064198,0x2436fc);
     s1st_load_wait();
@@ -158,7 +158,7 @@ ORIG(0x0605E340) undefined4 f_0605E340(void)
   }
   else {
     x002_cutscene_begin();
-    (*(code *)0x2431220)(0x4c1,0x210000);
+    bank_s2_file_load_wait(0x4c1,0x210000);
     x005_sprite_register_sheet(0x210000);
     x022_cutscene_start(0x6063cec);
     f_0605EF9C((s8)((int)(char)*(undefined2 *)((*(volatile u32 *)0x0602A054) + 0x12)));
@@ -809,7 +809,7 @@ ORIG(0x0605F77C) int f_0605F77C(void)
   x002_flag_set(0x137);
   x002_cutscene_begin();
   x022_actor_turn_toward(0x40,0x14);
-  (*(code *)0x2431210)(0x174,0x6078000);
+  bank_s2_file_load(0x174,0x6078000);
   s1st_load_wait();
   x033_set_class(0x40,9, 0x9bd, 0x9b4);
   x022_actor_turn_to(0x40,0x4000);
@@ -824,7 +824,7 @@ ORIG(0x0605F7F8) int f_0605F7F8(void)
   x002_flag_set(0x137);
   x002_cutscene_begin();
   x022_actor_turn_toward(0x41,0x14);
-  (*(code *)0x2431210)(0x174,0x6078000);
+  bank_s2_file_load(0x174,0x6078000);
   s1st_load_wait();
   x033_level_to(0x41,0x6d, 0x9ea, 0x9b4);
   x022_actor_turn_to(0x41,0x4000);
@@ -1789,7 +1789,7 @@ ORIG(0x06062A10) int f_06062A10(int param_1)
   pipe_frame[32] = 0;
   (*(code *)0x28c00c)(1);
   (*(code *)0x28c048)(0x9b4,0x9b4);
-  iVar5 = (*(code *)0x2431230)(0,((short *)pipe_frame));
+  iVar5 = bank_s2_force_list(0,((short *)pipe_frame));
   iVar9 = 0;
   if (0 < iVar5) {
     do {

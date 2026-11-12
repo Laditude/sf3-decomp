@@ -194,7 +194,7 @@ ORIG(0x0605E570) void f_0605E570(void)
   ((short *)((u8 *)pipe_frame + 0x20))[6] = 0xffff;
   iVar11 = 0;
   x002_cutscene_begin();
-  (*(code *)0x2431230)(2,((short *)((u8 *)pipe_frame + 0x0)));
+  bank_s2_force_list(2,((short *)((u8 *)pipe_frame + 0x0)));
   ((short *)((u8 *)pipe_frame + 0x14))[0] = 0xffff;
   ((short *)((u8 *)pipe_frame + 0x14))[1] = 0xffff;
   ((short *)((u8 *)pipe_frame + 0x14))[2] = 0xffff;
@@ -403,7 +403,7 @@ ORIG(0x0605EAD8) void f_0605EAD8(void)
   iVar11 = 0;
   x002_cutscene_begin();
   s1st_sound_cmd(0x31);
-  (*(code *)0x2431230)(2,((short *)((u8 *)pipe_frame + 0x0)));
+  bank_s2_force_list(2,((short *)((u8 *)pipe_frame + 0x0)));
   ((short *)((u8 *)pipe_frame + 0x14))[0] = -1;
   ((short *)((u8 *)pipe_frame + 0x14))[1] = 0xffff;
   ((short *)((u8 *)pipe_frame + 0x14))[2] = 0xffff;

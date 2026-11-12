@@ -33,7 +33,7 @@ ORIG(0x0605E0C0) void f_0605E0C0(void)
   
   x002_cutscene_begin();
   psVar7 = (short *)0x6060b20;
-  (*(code *)0x2431270)(2,0x6060b20);
+  bank_s1_force_list(2,0x6060b20);
   iVar4 = 0;
   iVar5 = 0;
   psVar3 = (short *)0x60600a4;

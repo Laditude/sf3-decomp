@@ -448,7 +448,7 @@ ORIG(0x0605F2B8) void f_0605F2B8(void)
   (*(volatile u32 *)0x06023B04) = 0x968;
   x022_say(0x10,0x80);
   x022_wait(10);
-  (*(code *)0x27180e0)(0x10,1);
+  bank_s1_x022_join(0x10,1);
   x022_actor_set_anim(0x10,2);
   x022_actor_walk_to(0x10,0x1f00000,0x5300000);
   x022_actor_wait_move(0x10);
@@ -551,7 +551,7 @@ ORIG(0x0605F5C8) int f_0605F5C8(void)
   int iVar1;
   
   x002_cutscene_begin();
-  (*(code *)0x2431250)(0x15d,0x6078000);
+  bank_s1_file_load(0x15d,0x6078000);
   x022_actors_face_each_other(0x43,0);
   s1st_load_wait();
   x033_level_to(0x43,0x6d, 0x9c2, 0x98c);

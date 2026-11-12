@@ -524,7 +524,7 @@ ORIG(0x0605EECC) void f_0605EECC(void)
   x022_actor_set_anim(0x48,3);
   x022_actor_wait_anim(0x48);
   x022_say(5,0x80);
-  (*(code *)0x27180e0)(5,1);
+  bank_s1_x022_join(5,1);
   x022_wait(0x14);
   x022_actor_set_anim(1,3);
   x022_actor_set_anim(0x48,3);

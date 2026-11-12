@@ -224,7 +224,7 @@ ORIG(0x0605EB34) undefined4 f_0605EB34(void)
     o[0x97] = 5;
     x007_map_reset(0);
     x022_load_char_sprites(0x6062aa0, 0x2d0000);
-    ((s32 (*)())0x2431260)(0x437, 0x210000);
+    bank_s1_file_load_wait(0x437, 0x210000);
     x005_sprite_register_sheet(0x210000);
     x002_flag_set(0x131);
     x022_cutscene_start(0x6062860);   /* the cutscene's actor table (r4) */
@@ -423,7 +423,7 @@ ORIG(0x0605EB34) undefined4 f_0605EB34(void)
     ((s32 (*)())f_0605E470)();
     x022_actor_run_script(0x45, 0x60621e8);
     x022_actor_wait_script(0x45);
-    ((s32 (*)())0x2718428)(0x45, 1);
+    bank_s1_x022_obj_lit(0x45, 1);
     x005_obj_set_script((*(volatile u32 *)0x06065554), 0x606215c);
     x022_actor_run_script(0x45, 0x60621fc);
     x022_wait(10);
@@ -483,8 +483,8 @@ ORIG(0x0605EB34) undefined4 f_0605EB34(void)
     x022_actor_wait_anim(0x45);
     f_0605E8D0();
     x022_camera_follow(0x44, 1);
-    ((s32 (*)())0x2718428)(0x42, 1);
-    ((s32 (*)())0x2718428)(0x43, 1);
+    bank_s1_x022_obj_lit(0x42, 1);
+    bank_s1_x022_obj_lit(0x43, 1);
     s1st_sound_cmd(0x246);
     x022_wait(3);
     s1st_sound_cmd(0x246);
@@ -497,7 +497,7 @@ ORIG(0x0605EB34) undefined4 f_0605EB34(void)
     x022_actor_wait_script(0x43);
     x022_actor_set_pos(0x42, 0x10000000, 0x10000000);
     x022_actor_set_pos(0x43, 0x10000000, 0x10000000);
-    ((s32 (*)())0x2718428)(0x45, 0);
+    bank_s1_x022_obj_lit(0x45, 0);
     x005_obj_set_script((*(volatile u32 *)0x06065554), 0x6062180);
     ((s32 (*)())f_0605E7A4)();
     x022_actor_run_script(0x45, 0x6062294);
@@ -610,7 +610,7 @@ ORIG(0x0605EB34) undefined4 f_0605EB34(void)
     x022_wait(0x14);
     (*(volatile u32 *)0x06023B04) = 0x9a1;
     x022_say(0x3d, 0x80);
-    ((s32 (*)())0x2431250)(0x153, 0);
+    bank_s1_file_load(0x153, 0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0), (*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -917,7 +917,7 @@ ORIG(0x06060504) int f_06060504(undefined4 param_1,undefined4 param_2,int param_
     (*(volatile u32 *)0x06023B04) = 0x9ab;
     x012_e19(4,0x80,a2,a3);
     x012_cost_fill(5,a1_00,a2,a3);
-    (*(code *)0x27180e0)(4,1);
+    bank_s1_x022_join(4,1);
     iVar1 = x002_get_unit_record(4);
     *(undefined1 *)(iVar1 + 0x96) = 0;
     (*(volatile u32 *)0x06023B04) = 0x9ad;
@@ -1420,7 +1420,7 @@ ORIG(0x0605FDC4) undefined4 f_0605FDC4(void)
     (*(volatile u32 *)0x06023B04) = base + 3;
     x022_say(4, 0x80);
     x022_wait(5);
-    ((s32 (*)())0x27180e0)(4, 1);
+    bank_s1_x022_join(4, 1);
     *(u8 *)(x002_get_unit_record(4) + 0x96) = 0;
     (*(volatile u32 *)0x06023B04) = base + 5;
     x022_say(4, 0x80);

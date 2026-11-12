@@ -148,7 +148,7 @@ ORIG(0x0605E41C) int f_0605E41C(void)
   x002_cutscene_begin();
   iVar1 = x002_flag_test(0x561);
   if (iVar1 != 0) {
-    (*(code *)0x2431250)(0x15d,0x6078000);
+    bank_s1_file_load(0x15d,0x6078000);
     s1st_load_wait();
     x033_set_class(0x46,7, 0x9b0, 0x9a7);
   }
@@ -162,7 +162,7 @@ ORIG(0x0605E484) int f_0605E484(void)
   
   x002_cutscene_begin();
   x022_actor_turn_toward(0x4a,0);
-  (*(code *)0x2431250)(0x15d,0x6078000);
+  bank_s1_file_load(0x15d,0x6078000);
   s1st_load_wait();
   x033_level_to(0x4a,0x70, 0x9dd, 0x9a7);
   iVar1 = x002_cutscene_end();
@@ -291,7 +291,7 @@ LAB_0605fa50:
         dVar4 = 0x987;
       }
       x003_msg_window(dVar4,(int)(*(volatile s16 *)0x0606475C),0x14,0x81);
-      (*(code *)0x2718098)();
+      bank_s1_x008_tex_free();
     }
     f_06061004();
     f_06060EE0(1);

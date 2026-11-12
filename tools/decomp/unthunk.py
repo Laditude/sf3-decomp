@@ -46,6 +46,7 @@ ROUTINES = {                                            # routine k: what the th
     6: ('X002 export 20 force list (mode, out), capped at 60 (SF3X enum_short)', 'force_list'),
     7: ('X039 export 0 voice clip (id, sector)', 'voice_play'),
     8: ("X039's base 0x060C0100 as a value (a load's destination), which the port turned into entry 7", 'x039_base'),
+    9: ("one of S1's engine functions SF3X copied to cartridge RAM (RENAME)", 's1 transplant'),
 }
 # other cartridge addresses the ported scene C names (port_scenes.py report, S1: transplant.py)
 OTHER = {
@@ -62,6 +63,16 @@ OTHER = {
     0x027191D8: 'S1 X008 slot 10 data pointer (60 x 52 bytes of field sprite parts)',
 }
 SCENE_API = (0x024312C0, 0x024312C0 + 12 * 32)          # SF3X's scene API (scenes/sdk/sf3.h SF3X_API(k))
+# S1's engine functions whose C the layer has (banks.h, 12 Nov 2026): a call of one is rewritten to its name, as the
+# thunks are (the callee only; off, the name is the cartridge address again)
+RENAME = {
+    0x02718000: 'bank_s1_x008_stat_pair',
+    0x02718098: 'bank_s1_x008_tex_free',
+    0x027180E0: 'bank_s1_x022_join',
+    0x02718428: 'bank_s1_x022_obj_lit',
+    0x027191D4: 'bank_s1_zero',
+}
+READS = {0x027191D8: 'bank_s1_x008_parts'}   # a read of the word rewritten to the name (banks.h: off, the same read)
 
 LIT = r'0[xX]0?(2431[0-9A-Fa-f]{3})[uU]?\b'
 CALLEE = re.compile(r'\(\s*\*\s*\(\s*(?:gh_)?code\s*\*\s*\)\s*' + LIT + r'\s*\)'          # (*(code *)0x2431250)
@@ -231,6 +242,22 @@ def scan(path):
             a = int('0' + next(g for g in m.groups() if g), 16)
             if THUNKS <= a < THUNKS + 0xC0 or (m.start(), a) in seen: continue
             seen.add((m.start(), a))
+            if rx is CART_CALL and a in RENAME:
+                sites.append(dict(line=line_of(t, m.start()), addr=a, name=RENAME[a], src='s1', routine=9, kind='call',
+                                  first='none'))
+                if m.group(2):                       # ((void (*)(int))0x2718098): the cast kept, only the number
+                    edits.append((m.start(2) - (2 if t[m.start(2) - 2:m.start(2)].lower() == '0x' else 3), m.end(2),
+                                  RENAME[a]))       # named (its type the call's own: void, not the name's s32)
+                else:
+                    edits.append((m.start(), m.end(), RENAME[a]))
+                continue
+            if rx is CART_READ and a in READS:
+                sites.append(dict(line=line_of(t, m.start()), addr=a, name=READS[a], src='s1', routine=9, kind='call',
+                                  first='none'))
+                s0 = t.rfind('(', 0, m.start())          # the read's own parentheses: (*(volatile u32 *)0x027191D8)
+                e0 = m.end() + (1 if t[m.end():m.end() + 1] == ')' else 0)
+                edits.append((s0, e0, READS[a]) if t[s0 + 1:m.start()].strip() == '' else (m.start(), m.end(), READS[a]))
+                continue
             if SCENE_API[0] <= a < SCENE_API[1] and (a - SCENE_API[0]) % 12 == 0:
                 what = f'SF3X scene API {(a - SCENE_API[0]) // 12}'
             else:
@@ -306,7 +333,7 @@ def main():
           'engine-numbered, computed)')
     for k in sorted(per_routine, key=lambda k: (k[1], k[0], k[2])):
         src, r, name = k
-        addr = THUNKS + 8 * (8 * [s for s, n in SOURCES.items() if n == src][0] + min(r, 7))
+        addr = THUNKS + 8 * (8 * [s for s, n in SOURCES.items() if n == src][0] + min(r, 7)) if r < 9 else             next(x for x, n in list(RENAME.items()) + list(READS.items()) if n == name)
         f = first[k]
         fa = ', '.join(f'{n} {f[n]}' for n in ('literal', 'engine', 'computed') if f[n])
         print(f'  {addr:08X} {src.upper():2} {r}  {per_routine[k]:4} in {len(files_routine[k]):3} files  '

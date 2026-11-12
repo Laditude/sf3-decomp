@@ -34,7 +34,7 @@ ORIG(0x0605E118) void f_0605E118(void)
   x002_flag_set(0x138);
   x002_flag_set(0x137);
   x002_cutscene_begin();
-  (*(code *)0x2431220)(0x174,0x6078000);
+  bank_s2_file_load_wait(0x174,0x6078000);
   x033_set_class(0x4d,5, 0x9a0, 0x997);
   x002_cutscene_end();
   return;
@@ -45,7 +45,7 @@ ORIG(0x0605E17C) void f_0605E17C(void)
   x002_flag_set(0x138);
   x002_flag_set(0x137);
   x002_cutscene_begin();
-  (*(code *)0x2431220)(0x174,0x6078000);
+  bank_s2_file_load_wait(0x174,0x6078000);
   x033_level_to(0x4e,0x69, 0x9cd, 0x997);
   x002_cutscene_end();
   return;

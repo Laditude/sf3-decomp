@@ -170,16 +170,16 @@ ORIG(0x0605E1AC) int f_0605E1AC(uint param_1)
   f_0605E620();
   iVar4 = -1;
   if ((*(volatile s8 *)0x06067CDC) != '\0') {
-    (*(code *)0x24312a0)(0x162,0x25c30000);
+    bank_pd_file_load_wait(0x162,0x25c30000);
     f_0605E0E0();
     if ((*(volatile u8 *)0x060214D1) == '\0') {
-      (*(code *)0x24312a0)(0x164,0x25c30000);
+      bank_pd_file_load_wait(0x164,0x25c30000);
       (*(volatile u8 *)0x0605E771) = 0xff;
       (*(volatile u8 *)0x0605E770) = 0xff;
     }
   }
-  (*(code *)0x2431290)(0x199,0x6068000);
-  (*(code *)0x2431290)(0x19a,0x6070000);
+  bank_pd_file_load(0x199,0x6068000);
+  bank_pd_file_load(0x19a,0x6070000);
   s1st_fade_in(0x73,0x1e);
   s1st_task_add(FN(0x0605E074),0x100);
   s1st_task_add(FN(0x0605E178),0x100);
@@ -284,7 +284,7 @@ ORIG(0x0605E478) undefined4 f_0605E478(void)
   puVar3 = (uint *)0x6024340;
   iVar2 = 0;
   x002_cutscene_begin();
-  (*(code *)0x2431290)(0x162,0);
+  bank_pd_file_load(0x162,0);
   do {
     uVar1 = *puVar3 & 0xffff0000;
     if (((int)0x6043cff < (int)uVar1) && ((int)uVar1 < (int)0x6048d00)) {
@@ -300,10 +300,10 @@ ORIG(0x0605E478) undefined4 f_0605E478(void)
   (*(volatile u8 *)0x060214D0) = 1;
   s1st_fade_to_black(0x73,0x1e);
   if ((*(volatile s8 *)0x06067CDC) == '\0') {
-    (*(code *)0x2431290)(0x189,0x6036800);
-    (*(code *)0x2431290)(0x18b,0x603c900);
-    (*(code *)0x2431290)(0x18c,0x6043d00);
-    (*(code *)0x2431290)(0x18e,0x6054500);
+    bank_pd_file_load(0x189,0x6036800);
+    bank_pd_file_load(0x18b,0x603c900);
+    bank_pd_file_load(0x18c,0x6043d00);
+    bank_pd_file_load(0x18e,0x6054500);
   }
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 1;
   s1st_callbacks_reset();

@@ -634,7 +634,7 @@ ORIG(0x0605F2AC) void f_0605F2AC(void)
   s1st_sound_cmd(0x246);
   x022_actor_vanish_fx(0x44);
   x022_wait(10);
-  (*(code *)0x2431250)(0x162,0x6078000);
+  bank_s1_file_load(0x162,0x6078000);
   x022_wait(10);
   x003_msg_arg_set(100,5);
   x022_say(-1,0x80);
@@ -683,7 +683,7 @@ ORIG(0x0605F2AC) void f_0605F2AC(void)
     *(char *)(iVar2 + 0x95) = *(char *)(iVar2 + 0x95) + 'd';
     x008_field_levelup(7);
   }
-  (*(code *)0x2431250)(0x158,0x6088000);
+  bank_s1_file_load(0x158,0x6088000);
   s1st_load_wait();
   iVar2 = f_06060074();
   s1st_debug_print(0x605f27c,0,10);
@@ -991,7 +991,7 @@ LAB_0605f73c:
   x022_wait(10);
   x022_say(0x3d,0x80);
   x022_wait(10);
-  (*(code *)0x27180e0)(8,1);
+  bank_s1_x022_join(8,1);
   x022_camera_move(0x3900000,0,0x3900000,1);
   (*(s16 *volatile *)0x0603CA80)[1] = 0xc000;
   x022_camera_wait();

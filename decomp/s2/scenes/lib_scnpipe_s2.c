@@ -45,7 +45,7 @@ LIB(X12BALJI, 0x0605E2C4) void s2_2balji_0605E2C4(gh_dword *param_1)
   
   (*(gh_uint *)((u8 *)pipe_frame + 0x7C)) = 0;
   x002_flag_set(0x22e);
-  (*(int *)((u8 *)pipe_frame + 0x78)) = (*(gh_code *)0x2431230)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  (*(int *)((u8 *)pipe_frame + 0x78)) = bank_s2_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));
   a0_00 = 0x290000;
   iVar10 = 0;
   pwVar3 = (gh_word *)((int)param_1 + 2);
@@ -98,7 +98,7 @@ LIB(X12BALJI, 0x0605E2C4) void s2_2balji_0605E2C4(gh_dword *param_1)
             /* the original passes two more on the stack: the callback 0x0605E298 (the file's, s2s_2balji_0605E298)
                and the destination again; Ghidra dropped them and the loader took two stale stack words (S2's
                temples stopped at their start: lockstep 18 of 61 logic states, 9 Nov 2026) */
-            (*(gh_code *)0x2431200)((int)psVar9[1],a0_00,(gh_uint)uVar1 << 0xb,(gh_uint)uVar2 * 0x10,
+            bank_s2_file_load_cb((int)psVar9[1],a0_00,(gh_uint)uVar1 << 0xb,(gh_uint)uVar2 * 0x10,
                                     ((u32)&s2s_2balji_0605E298),a0_00);
           }
         }
@@ -140,7 +140,7 @@ LIB(X12BALJI, 0x0605E2C4) void s2_2balji_0605E2C4(gh_dword *param_1)
         else {
           dVar8 = 0x81;
         }
-        (*(gh_code *)0x2431228)(dVar8,a0_00,(gh_uint)uVar2 << 0xb,(gh_uint)uVar1 * 0x10);
+        bank_s2_file_load_part_wait(dVar8,a0_00,(gh_uint)uVar2 << 0xb,(gh_uint)uVar1 * 0x10);
         ((s32 (*)())((u32)&s2s_2balji_0605E298))(a0_00);
       }
     }
@@ -159,7 +159,7 @@ LIB(X12BALJI, 0x0605E53C) int s2_2balji_0605E53C(int param_1,int param_2)
   int iVar1;
   
   x022_portrait_open(param_1,0x2c,0x34,0x80);
-  (*(gh_code *)0x2431220)(0x177,0x6078000);
+  bank_s2_file_load_wait(0x177,0x6078000);
   iVar1 = 0x5a;
   x003_msg_window(param_2,0x5a,0x14,0x81);
   s1st_load_wait();
@@ -175,7 +175,7 @@ LIB(X12BALJI, 0x0605E53C) int s2_2balji_0605E53C(int param_1,int param_2)
       break;
     case 3:
       x002_force_party_resize(0xc);
-      iVar1 = (*(gh_code *)0x2431230)(2,0);
+      iVar1 = bank_s2_force_list(2,0);
       if (iVar1 == 0) {
         x003_msg_window(param_2 + 0x11,0x5a,0x14,0x81);
       }
@@ -203,8 +203,8 @@ extern int s2_2balch_0605EC3C(void);
 /* X12BALCH 0x0605E270: LIB, 15 files */
 LIB(X12BALCH, 0x0605E270) void s2_2balch_0605E270(void)
 {
-  (*(gh_code *)0x2431210)(0x175,0x28c000);
-  (*(gh_code *)0x2431210)(0x17a,0x6078000);
+  bank_s2_file_load(0x175,0x28c000);
+  bank_s2_file_load(0x17a,0x6078000);
   return;
 }
 
@@ -213,15 +213,15 @@ LIB(X12BALCH, 0x0605E2A0) gh_undefined4 s2_2balch_0605E2A0(void)
 {
   gh_undefined4 uVar1;
   
-  uVar1 = (*(gh_code *)0x2431210)(0x179,0x6088000);
+  uVar1 = bank_s2_file_load(0x179,0x6088000);
   return uVar1;
 }
 
 /* X12BALCH 0x0605E2C0: LIB, 15 files */
 LIB(X12BALCH, 0x0605E2C0) void s2_2balch_0605E2C0(void)
 {
-  (*(gh_code *)0x2431210)(0x16f,0x6088000);
-  (*(gh_code *)0x2431210)(0x9e,0x2d0000);
+  bank_s2_file_load(0x16f,0x6088000);
+  bank_s2_file_load(0x9e,0x2d0000);
   return;
 }
 
@@ -236,7 +236,7 @@ LIB(X12BALCH, 0x0605EC3C) int s2_2balch_0605EC3C(void)
   int iVar5;
   
   psVar3 = ((short *)((u8 *)pipe_frame + 0x0));
-  iVar1 = (*(gh_code *)0x2431230)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar1 = bank_s2_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));
   iVar5 = 0;
   iVar4 = 0;
   if (0 < iVar1) {
@@ -1914,7 +1914,7 @@ LIB(X1BTL202, 0x0605FB84) gh_undefined1 s2_btl202_0605FB84(int param_1)
   short *psVar5;
   
   psVar5 = ((short *)((u8 *)pipe_frame + 0x0));
-  iVar1 = (*(gh_code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar1 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
   iVar4 = 0;
   if (0 < iVar1) {
     do {
@@ -2168,7 +2168,7 @@ LIB(X1BTL203, 0x06061A70) int s2_btl203_06061A70(short param_1,int param_2)
   int iVar4;
   int iVar5;
   
-  sVar2 = (*(gh_code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  sVar2 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
   iVar4 = (int)sVar2;
   if (param_2 == -1) {
     iVar1 = 0;
@@ -2231,8 +2231,8 @@ LIB(X1BLANJI, 0x0605E06C) void s2_blanji_0605E06C(void)
   int iVar1;
   
   x002_cutscene_begin();
-  (*(gh_code *)0x2431210)(0x2ea,0);
-  (*(gh_code *)0x2431210)(0x176,0);
+  bank_s2_file_load(0x2ea,0);
+  bank_s2_file_load(0x176,0);
   (*(volatile u32 *)0x06023B04) = 0x990;
   x022_say(-1,0x80);
   while ((*(volatile u16 *)0x060214AC) != 0) {
@@ -2241,8 +2241,8 @@ LIB(X1BLANJI, 0x0605E06C) void s2_blanji_0605E06C(void)
   iVar1 = (*(gh_code *)0x606809c)(0);
   x003_windows_close_all();
   if (iVar1 == 0) {
-    (*(gh_code *)0x2431210)(0x2ea,0x200000);
-    (*(gh_code *)0x2431210)(0x176,0x6078000);
+    bank_s2_file_load(0x2ea,0x200000);
+    bank_s2_file_load(0x176,0x6078000);
     s1st_load_wait();
     x033_new_game();
     x002_scene_load_files(0x5d);
@@ -2261,7 +2261,7 @@ LIB(X1BLANJI, 0x0605E4FC) int s2_blanji_0605E4FC(int param_1,int param_2)
   int iVar1;
   
   x022_portrait_open(param_1,0x2c,0x34,0x80);
-  (*(gh_code *)0x2431220)(0x177,0x6078000);
+  bank_s2_file_load_wait(0x177,0x6078000);
   iVar1 = 0x5a;
   x003_msg_window(param_2,0x5a,0x14,0x81);
   s1st_load_wait();
@@ -2277,7 +2277,7 @@ LIB(X1BLANJI, 0x0605E4FC) int s2_blanji_0605E4FC(int param_1,int param_2)
       break;
     case 3:
       x002_force_party_resize(0xc);
-      iVar1 = (*(gh_code *)0x2431230)(2,0);
+      iVar1 = bank_s2_force_list(2,0);
       if (iVar1 == 0) {
         x003_msg_window(param_2 + 0x11,0x5a,0x14,0x81);
       }
@@ -3081,7 +3081,7 @@ LIB(X1BTL209, 0x0605F97C) gh_undefined1 s2_btl209_0605F97C(int param_1,int *para
   
   psVar4 = ((short *)((u8 *)pipe_frame + 0x0));
   uVar6 = 0;
-  iVar1 = (*(gh_code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar1 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x0)));
   iVar5 = 0;
   if (0 < iVar1) {
     do {
@@ -3947,7 +3947,7 @@ LIB(X1BTL214, 0x06061518) void s2_btl214_06061518(void)
   int iVar2;
   
   iVar1 = x002_get_unit_record(0x20);
-  iVar2 = (*(gh_code *)0x2431230)(1,0);
+  iVar2 = bank_s2_force_list(1,0);
   if (0xc < iVar2) {
     x002_force_bench(0x20);
   }
@@ -4629,7 +4629,7 @@ LIB(X1BTL221, 0x06061564) void s2_btl221_06061564(short param_1)
   int a0;
   
   a0 = (int)param_1;
-  sVar2 = (*(gh_code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x2)) + 1);
+  sVar2 = bank_s2_force_list(1,((short *)((u8 *)pipe_frame + 0x2)) + 1);
   iVar4 = (int)sVar2;
   bVar1 = 0;
   iVar3 = 0;
@@ -5720,7 +5720,7 @@ LIB(X1BTL227, 0x06060C10) int s2_btl227_06060C10(void)
   int iVar1;
   int iVar2;
   
-  iVar1 = (*(gh_code *)0x2431230)(0,0);
+  iVar1 = bank_s2_force_list(0,0);
   iVar2 = x002_flag_test(0x831);
   if (((iVar2 != 0) && (iVar2 = x002_flag_test(0x8f2), iVar2 != 0)) &&
      (iVar2 = x002_flag_test(0x8f3), iVar2 == 0)) {
@@ -7329,7 +7329,7 @@ LIB(X1FNJIN, 0x0605FC28) int s2_fnjin_0605FC28(int param_1,int param_2)
   int iVar1;
   
   x022_portrait_open(param_1,0x2c,0x34,0x80);
-  (*(gh_code *)0x2431220)(0x177,0x6078000);
+  bank_s2_file_load_wait(0x177,0x6078000);
   iVar1 = 0x5a;
   x003_msg_window(param_2,0x5a,0x14,0x81);
   s1st_load_wait();
@@ -7345,7 +7345,7 @@ LIB(X1FNJIN, 0x0605FC28) int s2_fnjin_0605FC28(int param_1,int param_2)
       break;
     case 3:
       x002_force_party_resize(0xc);
-      iVar1 = (*(gh_code *)0x2431230)(2,0);
+      iVar1 = bank_s2_force_list(2,0);
       if (iVar1 == 0) {
         x003_msg_window(param_2 + 0x11,0x5a,0x14,0x81);
       }
@@ -7521,7 +7521,7 @@ LIB(X1HNSN01, 0x06062120) void s2_hnsn01_06062120(int param_1)
   psVar2 = ((short *)((u8 *)pipe_frame + 0x0));
   a1 = -1;
   a0 = 0;
-  iVar1 = (*(gh_code *)0x2431230)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar1 = bank_s2_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));
   iVar3 = 0;
   if (0 < iVar1) {
     do {
@@ -11161,7 +11161,7 @@ LIB(X12BALCH, 0x0605E424) gh_undefined4 s2_2balch_0605E424(void)
   
   psVar3 = ((short *)((u8 *)pipe_frame + 0x0));
   x003_msg_window((*(volatile u32 *)((u32)((u32)&s2s_2balch_0606138C))) + 1,0x57,0x14,0x81);
-  (*(int *)((u8 *)pipe_frame + 0x80)) = (*(gh_code *)0x2431230)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  (*(int *)((u8 *)pipe_frame + 0x80)) = bank_s2_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));
   (*(int *)((u8 *)pipe_frame + 0x7C)) = 0;
   bVar4 = 0;
   if (0 < (*(int *)((u8 *)pipe_frame + 0x80))) {
@@ -11245,7 +11245,7 @@ LIB(X12BALCH, 0x0605E994) gh_undefined4 s2_2balch_0605E994(void)
   psVar5 = ((short *)((u8 *)pipe_frame + 0x0));
   bVar1 = 0;
   x003_msg_window((*(volatile u32 *)((u32)((u32)&s2s_2balch_0606138C))) + 1,0x57,0x14,0x81);
-  (*(int *)((u8 *)pipe_frame + 0x7C)) = (*(gh_code *)0x2431230)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  (*(int *)((u8 *)pipe_frame + 0x7C)) = bank_s2_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));
   iVar6 = 0;
   if (0 < (*(int *)((u8 *)pipe_frame + 0x7C))) {
     do {
@@ -11345,7 +11345,7 @@ LIB(X12BALCH, 0x0605ECA8) gh_undefined4 s2_2balch_0605ECA8(void)
     x003_msg_window((*(volatile u32 *)((u32)((u32)&s2s_2balch_060613A0))),0x57,0x14,0x81);
     return 0;
   }
-  (*(gh_code *)0x2431230)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  bank_s2_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));
   x002_flag_set(0x22e);
   (*(gh_code *)0x28c00c)(1);
 LAB_0605ed02:
@@ -11839,7 +11839,7 @@ LIB(X1BTL215, 0x060633A8) void s2_btl215_060633A8(int param_1,int param_2)
       s1st_debug_print(((u32)((u32)&s2s_btl215_06063374)),10,10);
     }
     else {
-      (*(gh_code *)0x2431228)(0x146,iVar2,0,0x1200);
+      bank_s2_file_load_part_wait(0x146,iVar2,0,0x1200);
     }
   }
   s1st_wait_frames(1);
@@ -11847,7 +11847,7 @@ LIB(X1BTL215, 0x060633A8) void s2_btl215_060633A8(int param_1,int param_2)
     s1st_debug_print(((u32)((u32)&s2s_btl215_0606338C)),10,0xb);
   }
   else {
-    (*(gh_code *)0x2431228)(0x146,iVar1,param_1 * 0xd800, 0xd800);
+    bank_s2_file_load_part_wait(0x146,iVar1,param_1 * 0xd800, 0xd800);
   }
   s1st_fade_wait();
   if (param_2 != 0) {
@@ -12487,7 +12487,7 @@ LIB(X1SHOP_T, 0x06060C90) void s2_shop_t_06060C90(int param_1, int param_2, int 
     param_3 = 0x34;
     param_4 = 0x880;
   }
-  (*(volatile u16 *)((u32)((u32)&s2s_shop_t_06065D2C))) = ((s32 (*)())0x2431230)(0,((u32)((u32)&s2s_shop_t_06065C80)),param_3,param_4);
+  (*(volatile u16 *)((u32)((u32)&s2s_shop_t_06065D2C))) = bank_s2_force_list(0,((u32)((u32)&s2s_shop_t_06065C80)),param_3,param_4);
   (*(gh_code *)0x6088048)();
   iVar2 = 0;
   iVar3 = 0;
@@ -14360,7 +14360,7 @@ LIB(X1BTL214, 0x06061554) int s2_btl214_06061554(void)
   int iVar6;
   int iVar7;
 
-  sVar4 = (*(gh_code *)0x2431230)(1,pipe_frame.ids);
+  sVar4 = bank_s2_force_list(1,pipe_frame.ids);
   iVar7 = (int)sVar4;
   iVar2 = s1st_rand_n(2);
   iVar6 = 0;
@@ -15624,7 +15624,7 @@ LIB(X1LINE_C, 0x0605E7AC) gh_undefined4 s2_line_c_0605E7AC(int param_1)
   fr.found = 0;
   (*(gh_code *)0x28c00c)(1);
   (*(gh_code *)0x28c048)(0x997,0x997);
-  iVar5 = (*(gh_code *)0x2431230)(0,fr.list);
+  iVar5 = bank_s2_force_list(0,fr.list);
   iVar9 = 0;
   if (0 < iVar5) {
     do {
@@ -16183,7 +16183,7 @@ LIB(X1BTL230, 0x0605E4EC) int s2_btl230_0605E4EC(void)
   u32 tbl2;
   int iVar1;
 
-  (*(gh_code *)0x2431210)(0x173,0);
+  bank_s2_file_load(0x173,0);
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   x002_cutscene_begin();

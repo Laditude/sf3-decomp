@@ -73,7 +73,7 @@ ORIG(0x0605E6AC) int f_0605E6AC(int param_1)
   found = 0;
   (*(code *)0x28c00c)(1);
   (*(code *)0x28c048)(0x980,0x980);
-  n = (*(code *)0x2431230)(0,list);
+  n = bank_s2_force_list(0,list);
   i = 0;
   if (0 < n) {
     p = list;

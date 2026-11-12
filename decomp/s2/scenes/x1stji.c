@@ -39,8 +39,8 @@ ORIG(0x0605E078) void f_0605E078(void)
   int iVar1;
   
   x002_cutscene_begin();
-  (*(code *)0x2431210)(0x2ea,0);
-  (*(code *)0x2431210)(0x176,0);
+  bank_s2_file_load(0x2ea,0);
+  bank_s2_file_load(0x176,0);
   (*(volatile u32 *)0x06023B04) = 0xa00;
   x022_say(-1,0x80);
   while ((*(volatile u16 *)0x060214AC) != 0) {
@@ -49,8 +49,8 @@ ORIG(0x0605E078) void f_0605E078(void)
   iVar1 = (*(code *)0x606809c)(0);
   x003_windows_close_all();
   if (iVar1 == 0) {
-    (*(code *)0x2431210)(0x2ea,0x200000);
-    (*(code *)0x2431210)(0x176,0x6078000);
+    bank_s2_file_load(0x2ea,0x200000);
+    bank_s2_file_load(0x176,0x6078000);
     s1st_load_wait();
     x033_new_game();
     x002_scene_load_files(0x5d);
@@ -125,7 +125,7 @@ ORIG(0x0605E3A0) undefined4 f_0605E3A0(void)
       return 0;
     }
     x002_cutscene_begin();
-    (*(code *)0x2431220)(0x47c,0x210000);
+    bank_s2_file_load_wait(0x47c,0x210000);
     x005_sprite_register_sheet(0x210000);
     x022_cutscene_start(0x6061ec8);
     f_0605FF0C(0x6061f40);
@@ -241,7 +241,7 @@ ORIG(0x0605E7DC) void f_0605E7DC(void)
 {
   int iVar1;
   
-  (*(code *)0x2431220)(0x4e6,0x210000);
+  bank_s2_file_load_wait(0x4e6,0x210000);
   x005_sprite_register_sheet(0x210000);
   x022_load_char_sprites(0x60625e0,0x24c5f0);
   s1st_load_wait();
@@ -538,7 +538,7 @@ ORIG(0x0605EF6C) void f_0605EF6C(void)
   undefined2 *puVar1;
   
   x002_cutscene_begin();
-  (*(code *)0x2431220)(0x4e6,0x210000);
+  bank_s2_file_load_wait(0x4e6,0x210000);
   x005_sprite_register_sheet(0x210000);
   x022_load_char_sprites(0x60626fc,0x24c5f0);
   x022_actor_set_pos(0x14,0x4d00000,0x2b00000);
@@ -805,7 +805,7 @@ ORIG(0x0605FE6C) void f_0605FE6C(void)
   if ((uVar1 & 8) == 0) {
     x002_force_party_resize(0xc);
     x002_force_bench(0x1d);
-    iVar2 = (*(code *)0x2431230)(2,((short *)((u8 *)pipe_frame + 0x0)));
+    iVar2 = bank_s2_force_list(2,((short *)((u8 *)pipe_frame + 0x0)));
     iVar3 = 0;
     if (0 < iVar2) {
       do {
@@ -826,7 +826,7 @@ ORIG(0x06060184) int f_06060184(int param_1,int param_2)
   int iVar1;
   
   x022_portrait_open(param_1,0x2c,0x34,0x80);
-  (*(code *)0x2431220)(0x177,0x6078000);
+  bank_s2_file_load_wait(0x177,0x6078000);
   iVar1 = 0x5a;
   x003_msg_window(param_2,0x5a,0x14,0x81);
   s1st_load_wait();
@@ -842,7 +842,7 @@ ORIG(0x06060184) int f_06060184(int param_1,int param_2)
       break;
     case 3:
       x002_force_party_resize(0xc);
-      iVar1 = (*(code *)0x2431230)(2,0);
+      iVar1 = bank_s2_force_list(2,0);
       if (iVar1 == 0) {
         x003_msg_window(param_2 + 0x11,0x5a,0x14,0x81);
       }
@@ -1247,7 +1247,7 @@ ORIG(0x0605F0A4) void f_0605F0A4(void)
   x022_actor_wait_anim(0x16);
   x022_say(0x16,0x80);
   x022_portrait_preload(0x3d);
-  iVar2 = (*(code *)0x2431230)(1,0);
+  iVar2 = bank_s2_force_list(1,0);
   x003_msg_arg_set(iVar2 + -1,5);
   x022_actor_boing(0x3d,1);
   x022_actor_wait_script(0x3d);

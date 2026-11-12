@@ -154,7 +154,7 @@ ORIG(0x0605E4B0) undefined4 f_0605E4B0(void)
     iVar3 = 1;
     x012_e36(1,1);
     x012_cost_fill(0xf,iVar3,a2,(int)psVar7,a4,in_stack_ffffffdc);
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();

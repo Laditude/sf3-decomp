@@ -681,7 +681,7 @@ ORIG(0x0605F724) void f_0605F724(int param_1)
         }
       }
     }
-    n = (s16)((s32 (*)())0x02431230)(1, buf);
+    n = (s16)bank_s2_force_list(1, buf);
     for (i = 0; i < n; i++) {
       iVar8 = buf[i];
       iVar2 = x002_get_unit_record(iVar8);

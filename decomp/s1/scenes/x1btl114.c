@@ -50,7 +50,7 @@ ORIG(0x0605E7EC) undefined4 f_0605E7EC(void)
     x022_cutscene_start(0x06062764);
     ((s32 (*)())f_0605EFE8)();
     x002_flag_set(0x48a);
-    (*(code *)0x2431250)(0x153,0);
+    bank_s1_file_load(0x153,0);
     x002_scene_load_files(1);
     s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -831,7 +831,7 @@ ORIG(0x0605F554) void f_0605F554(undefined4 param_1,undefined4 param_2,int param
   x012_block_hostiles(dVar5,iVar2);
   x012_path_dirs(7,0x6062484);
   iVar2 = 1;
-  (*(code *)0x2718428)(7, 0x1);
+  bank_s1_x022_obj_lit(7, 0x1);
   x012_cost_fill(10);
   x005_camera_shake(0,0);
   iVar2 = 0x80;
@@ -839,7 +839,7 @@ ORIG(0x0605F554) void f_0605F554(undefined4 param_1,undefined4 param_2,int param
   x012_cost_fill(10);
   iVar2 = 0;
   (*(s16 *volatile *)0x0603CA80)[1] = 0x9000;
-  (*(code *)0x2718428)(7, 0x0);
+  bank_s1_x022_obj_lit(7, 0x0);
   x012_cost_fill(5);
   dVar5 = 0x60629d4;
   *(dword *)((*(s16 *volatile *)0x0603CA80) + 2) = 0xfe000000;
@@ -924,7 +924,7 @@ ORIG(0x0605F554) void f_0605F554(undefined4 param_1,undefined4 param_2,int param
   x012_e36(2,4);
   x012_unit_has_held_triggers(0x40, 0x3);
   iVar2 = 1;
-  (*(code *)0x2718428)(0x40,iVar2);   /* original: r5 = r14 (=1, as in ai_strategy_magic(0x40,1)) */
+  bank_s1_x022_obj_lit(0x40,iVar2);   /* original: r5 = r14 (=1, as in ai_strategy_magic(0x40,1)) */
   x012_cost_fill(5);
   s1st_sound_cmd(0x213);
   s1st_sound_cmd(0xf0);
@@ -959,7 +959,7 @@ ORIG(0x0605F554) void f_0605F554(undefined4 param_1,undefined4 param_2,int param
   x012_unit_slot_param(2, 0x3000);
   x012_ai_strategy_magic(0,1);
   (*(s16 *volatile *)0x0603CA80)[1] = 0xf000;
-  (*(code *)0x2718428)(0x3e,1,0x10000000,1);   /* original: r5 = r14 (1); r6/r7 are what the earlier calls left (strategy_item's 0x10000000, return_home_ex's 1) */
+  bank_s1_x022_obj_lit(0x3e,1,0x10000000,1);   /* original: r5 = r14 (1); r6/r7 are what the earlier calls left (strategy_item's 0x10000000, return_home_ex's 1) */
   dVar6 = 0x606259c;
   x012_path_dirs(0x3e,0x606259c);
   x012_ai_return_home(0x3e);
@@ -1227,7 +1227,7 @@ ORIG(0x0605EB14) undefined4 f_0605EB14(void)
   }
   iVar1 = x002_flag_test(0x48b);
   if (iVar1 == 0) {
-    (*(code *)0x2431250)(0x15c,0);
+    bank_s1_file_load(0x15c,0);
     s1st_fade_to_black(0x73,0x1e);
     s1st_fade_wait();
     x002_cutscene_begin();
