@@ -194,4 +194,7 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
                                                                           * (4 screen points, depth, sprite record) */
 #define sgl_byte_ffdb8_set  CALLF(FN1ST(0x06009D0C), void, (s32, s32))  /* byte n of SGL's table at 0x060FFDB8 = v */
 
+/* ---- added for block 47 (e47.c) ---------------------------------------------------------------------------------- */
+#define x014_anim_speed     CALLF(0x060880F0, void, (u8 *, s32))   /* export 20: a model's animation speed (16.16) */
+
 #endif

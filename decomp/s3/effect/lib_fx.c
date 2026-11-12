@@ -2049,3 +2049,22 @@ LIB(E44, 0x0604CC44) void fx_bg_cam(void)
     fx_bg_cam_t++;
     F8(EF_SCENE, 28) = 1;
 }
+
+/* ---- written from block 47's copies (the specials' effect type 15): LIB(E47, addr), LIBSYM(E47, addr) (the library's
+ * names again at block 47's addresses) */
+LIBSYM(E47, 0x0604C81C) extern s32 ef_circle_t;
+LIBSYM(E47, 0x0604C8C4) extern s32 fx_cycleb_pos;              /* fx_cycle_back's position */
+LIBSYM(E47, 0x0604D6CC) extern u16 fx_cycleb_map[128];         /* (i + position) & 127, in both bytes */
+
+/* fx_cycle_step backwards (blocks 46, 47; a DSP job's callback too): (i + position) & 127 in both bytes; the position
+ * 6 back once the circle is complete */
+LIB(E47, 0x0604B160) void fx_cycle_back(void)
+{
+    s32 i, c;
+    for (i = 0; i <= 127; i++) {
+        c = (i + fx_cycleb_pos) & 127;
+        fx_cycleb_map[i] = c << 8 | c;
+    }
+    if (ef_circle_t > 15)
+        fx_cycleb_pos -= 6;
+}
