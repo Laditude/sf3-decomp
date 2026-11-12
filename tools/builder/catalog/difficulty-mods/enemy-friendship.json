@@ -4,8 +4,14 @@
   "kind": "mod",
   "name": "Enemy Friendship",
   "status": "planned",
-  "summary": "Adds random friendships between enemies when a battle starts.",
-  "description": "Adds random friendships between enemies when a battle starts.",
+  "summary": "Adds friendships between enemies when a battle starts.",
+  "description": [
+    "Enemies (never bosses) get friendships when a battle starts and the standard support bonuses from them, as your members do. The friendships stay fixed for the battle: no growth, no loss on a KO.",
+    "Limited and Ranged: half the enemies (rounded up) get a friendship, a third of those level 2 or higher, a third of those level 3; at most one Soulmate pair per battle (1 % chance; never in S1's or S2's chapters 1-2). Limited only pairs enemies whose start cells are 7 or fewer cells apart; Ranged pairs them at any distance.",
+    "Random: every pair of enemies gets 0-45 friendship points. Challenge: every pair has the chosen level.",
+    "Each monster's support type comes from a new monster-table column (Fixed) or is drawn at random (Random).",
+    "Memory: Limited and Ranged keep a list of pairs (2 bytes a pair, at most 128 bytes); Random and Challenge need none. A battle save holds a 4-byte seed; normal saves are unchanged."
+  ],
   "applies_to": [
     "S1",
     "S2",
@@ -15,5 +21,35 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Friendship"
+  "x-type": "Friendship",
+  "settings": [
+    {
+      "id": "mode",
+      "label": "Mode",
+      "type": "choice",
+      "default": "limited",
+      "choices": [
+        {"value": "limited", "label": "Limited (partners 7 cells or fewer apart)"},
+        {"value": "ranged", "label": "Ranged (partners at any distance)"},
+        {"value": "random", "label": "Random (every pair 0-45 points)"},
+        {"value": "challenge1", "label": "Challenge: level 1"},
+        {"value": "challenge2", "label": "Challenge: level 2"},
+        {"value": "challenge3", "label": "Challenge: level 3"},
+        {"value": "challenge4", "label": "Challenge: Soulmate"}
+      ],
+      "help": "How enemy friendships are made at the start of each battle."
+    },
+    {
+      "id": "support_types",
+      "label": "Enemy support types",
+      "type": "choice",
+      "default": "random",
+      "choices": [
+        {"value": "fixed", "label": "Fixed (the monster table's column)"},
+        {"value": "random", "label": "Random"}
+      ],
+      "help": "Which support bonus each enemy gives its partners."
+    }
+  ],
+  "x-decided": "12 Nov 2026 (the user, item sheet row 5 and chat): as described; default mode not stated (Limited assumed, listed first); open in the item sheet: counts nested or extra, one partner or several, how 7 cells are counted, reinforcements, Random's Soulmates, random support type per enemy or per kind, display."
 }

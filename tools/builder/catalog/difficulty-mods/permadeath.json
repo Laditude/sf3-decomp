@@ -5,7 +5,13 @@
   "name": "Permadeath",
   "status": "planned",
   "summary": "Death is permanent.",
-  "description": "Death is permanent.",
+  "description": [
+    "A character who falls in battle at any point stays dead: they leave the force when the battle ends and their items go to the depot (or are lost, with the Item Loss option). Churches can't raise them, and the new-chapter revive is off.",
+    "Guests and allied monsters too. A dead guest who would come back later stays out of those battles: they keep their place in the battle's list but never arrive, the engine's own state for reinforcements that haven't appeared yet, so battle scripts that refer to them still find them. Each such battle is tested.",
+    "The story ignores the dead: they still appear and speak in cutscenes as written.",
+    "Hero death (a setting): when someone whose fall loses the battle falls (Synbios, Medion, Julian, Gracia, Melinda, Domaric, in their battles), either game over, or the original's return to church. With return to church the hero is revived; everyone else who fell stays dead.",
+    "Reloading mid-battle saves: the player's choice (a setting)."
+  ],
   "applies_to": [
     "S1",
     "S2",
@@ -18,5 +24,6 @@
   "x-type": "Death",
   "conflicts": [
     "chapter-death"
-  ]
+  ],
+  "x-decided": "12 Nov 2026 (the user, item sheet row 6 and chat): as described; heroes include Domaric and Melinda; returning guests left out of later battles (placed but never arriving, chosen for stability over 0 HP, which would run the death handling)."
 }
