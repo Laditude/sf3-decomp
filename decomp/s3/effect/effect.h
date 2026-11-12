@@ -232,4 +232,14 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 /* ---- added for block 11 (e11.c) ---------------------------------------------------------------------------------- */
 #define EF_DROP_TEX         MEMS16(X014_VAR(112))   /* X014 0x0609D3A0: the drops' texture (the first of 4 handles) */
 
+/* ---- added for blocks 35, 8, 66 (lib_fx.c, e35.c) ---------------------------------------------------------------- */
+#define x014_obj_new        CALLF(0x060882AC, u8 *, (u8 *, u32))   /* export 57: a per-frame object on a model (model, fn(o, model)) */
+#define x014_obj_free       CALLF(0x060882B8, void, (u8 *))        /* export 58 */
+#define x014_anim_a         CALLF(0x060880CC, void, (u8 *, s32))   /* export 17: (model, animation) */
+#define x014_anim_b         CALLF(0x060880D8, void, (u8 *, s32))   /* export 18: (model, animation) */
+#define x014_exp19          CALLF(0x060880E4, void, (u8 *, s32))   /* export 19: (model, animation) */
+#define x014_exp49          CALLF(0x0608824C, void, (s32, s32, s32))   /* export 49 (block 66: 0, 48, 0xC3FF) */
+#define x014_exp50          CALLF(0x06088258, void, (s32, s32))    /* export 50 (block 66: 30, 1) */
+#define s1st_debug_number   CALLF(FN1ST(0x06014354), void, (s32, s32, s32))   /* (value, x, y) in the debug text layer */
+
 #endif
