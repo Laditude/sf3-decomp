@@ -9,6 +9,9 @@ Recipe (JSON):
     {"name": "Shade", "pool": "Shining Force Gaiden", "csv_key": "Shade", "notes": "...",
      "stages": {"U": {"base": "Hayward", "tier": 1}, "P1": {"base": "Hayward", "tier": 2}},
      "weapons": ["Arrow", "Quarrel"],                 (optional: the base's own weapon types)
+     "slots": [1, 3],                                 (optional, or a stage's: those of the base's weapon slots only,
+                                                       in that order, as model1, model2...: Dantares on the Bow
+                                                       Knight with its bow and shell, not its crossbow)
      "rules": [rule, ...], "stage_rules": {"P1": [rule, ...]}}       (stage rules come first)
   or another pack as the base: {"name": ..., "pack": "PACK_DIR", "stages": {"U": {"stage": "U"}, ...}, "rules": ...}:
   its models and sprite frames recoloured; set.json from setjson.batch (the monster hosts its notes name); a
@@ -618,6 +621,14 @@ def build(disc, t, recipe, out_dir):
         rules = recipe.get('stage_rules', {}).get(stage, []) + recipe.get('rules', [])
         subs = sub_models(disc, t, c, tier)
         if not subs: raise SystemExit(f'{s["base"]} has no combat model at tier {tier}')
+        slots = s.get('slots', recipe.get('slots'))      # some of the base's weapon slots, in this order
+        if slots:
+            missing = [k for k in slots if k - 1 not in subs]
+            if missing: raise SystemExit(f'{s["base"]} tier {tier} has no weapon slot {missing}')
+            orig = {i: k - 1 for i, k in enumerate(slots)}
+            subs = {i: subs[k - 1] for i, k in enumerate(slots)}
+        else:
+            orig = {w: w for w in subs}
         hd = s.get('head')                               # another character's head on the base's body
         donor = sub_models(disc, t, ids[hd['base']], hd['tier']) if hd and 'new' not in hd else None
         for w, d in subs.items():
@@ -654,9 +665,10 @@ def build(disc, t, recipe, out_dir):
                           + " (models; the sprites are the base's)")
         if weapons is None:
             row = next(r for r in t.stats(c) if cast.tier_of(r[1]) == tier)
-            weapons = [types[row[0x73 + w]] for w in sorted(subs)]
+            weapons = [types[row[0x73 + orig[w]]] for w in sorted(subs)]
         n = {k: write_set(disc, t, c, tier, k, os.path.join(pack, stage, 'sprites', k), rules) for k in ('battle', 'field')}
-        log.append(f'{stage}: {s["base"]} tier {tier}, models for weapon slots {[w + 1 for w in subs]}, sprites {n}')
+        log.append(f'{stage}: {s["base"]} tier {tier}, models for weapon slots {[w + 1 for w in subs]}'
+                   + (f' (the base\'s {[orig[w] + 1 for w in sorted(subs)]})' if slots else '') + f', sprites {n}')
     meta = {'name': recipe['name'], 'pool': recipe.get('pool', ''), 'csv_key': recipe.get('csv_key', recipe['name']),
             'stages': [s for s in STAGES if s in recipe['stages']], 'weapons': weapons,
             'options': recipe.get('options', {'leader': False, 'flies': False, 'melee': True, 'ranged': False,

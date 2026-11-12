@@ -848,6 +848,13 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   of the shell (nothing floats), side locks are sideburns lying on the face, human ears have a shaded hollow; the
   owner's first six revised. Every review pack rebuilt from Work/roster/recipes/review_all.json (one recipe per
   pack); the faults per head in Work/roster/hair_audit.md; the sheet of every head in Work/face_sheets.
+- **New weapons: Dantares with an Arrow and a Shell** (12 Nov, the owner). On the Bow Knight's rig and attack
+  (Waltz's promoted model; Dantares's own model has 26 parts to its 30-34, so his body can't take its
+  animations), its bow (weapon slot 1, Arrow) and its shell (slot 3, Shell) only, through makepack's new
+  "slots" ([1, 3]: those base slots, written as model1 and model2). Dantares's own head at each stage, the body
+  recoloured to his (steel chest, blue-teal under it, the gold kept, a red caparison, a dark brown horse);
+  Work/roster/recipes/weapons_dantares.json -> Work/newpacks_weapons. Beetle: both combat scenes (34/18), the bow
+  drawn in the close-up.
 
 ## Roster
 
