@@ -4,8 +4,11 @@
   "kind": "mod",
   "name": "Hidden HP",
   "status": "planned",
-  "summary": "All enemies show ???/??? for HP.",
-  "description": "All enemies show ???/??? for HP.",
+  "summary": "Enemies show ??? for their HP and MP numbers; the bar stays.",
+  "description": [
+    "Every enemy, bosses included, shows ??? instead of its HP and MP numbers, on the map, in the status windows and in the combat scene HUD. The gauge bar still shows.",
+    "Your units, guests and allied monsters show normally."
+  ],
   "applies_to": [
     "S1",
     "S2",
@@ -18,5 +21,6 @@
   "x-type": "Stats",
   "conflicts": [
     "tp-show-high-hp"
-  ]
+  ],
+  "x-decided": "12 Nov 2026 (the user, item sheet): keep the bar, hide only the numbers; bosses and ordinary enemies; the combat-scene HUD too; allies and guests shown normally."
 }
