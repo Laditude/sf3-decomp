@@ -15,7 +15,9 @@ Where it reads from (all from the player's own translated discs and the decomp, 
     the file's own functions and the library copies, each at its ORIG address), read statement by statement, so
     branches become condition rows with indented blocks; calls into the file's own functions are read in place (as
     tools/text/dialogue_sheet.py's walk() does), so a helper that says the current message gets each caller's;
-  - the text: each scene's X5 bank from the disc (dialogue_sheet.clean() for names and layout codes).
+  - the text: each scene's X5 bank from the disc (readable(): name codes as {Name}, codes kept as tokens);
+  - S1, S2, PD: their scene C is the code of the port's files (the original logic retargeted to S3's engine);
+    Bridge maps its addresses, message ids and renumbered ids back to the disc's own and checks every line's text.
 A call the reader has no wording for is still a row: the engine call's name and arguments, its function's address.
 The text in the workbooks is the player's own (a working view in Work only); the machine columns name the bank and
 message id, so the builder can ship only the lines the user wrote or changed.
@@ -42,7 +44,7 @@ NAMES_AT = {'S1': 0x137, 'S2': 0x13A, 'S3': 0x13A, 'PD': 0x13A}
 PLACES_AT = {'S1': 0x593, 'S2': 0x1E5, 'S3': 0x20A, 'PD': 0x20B}
 MONSTERS_AT = {'S1': 0x44A, 'S2': 0x5FB, 'S3': 0x648, 'PD': 0x539}
 ITEMS_AT = {'S1': 0x34A, 'S2': 0x4FB, 'S3': 0x51C, 'PD': 0x40D}
-NOTE_NO_C = "(this disc's scene code is not read: the decomp's scene C for S1, S2 and the PD is of the ported files, and their engines number the exports differently from S3's; the scene's lines follow in text-bank order)"
+NOTE_NO_C = "(this scene file's code is not read: the decomp has no C for it (the port did not carry it: a bank with its own layout); the scene's lines follow in text-bank order)"
 DSTART = {'S1': (0x831, 0x850), 'S2': (0x8CC, 0x8E6), 'S3': (0x966, 0x985), 'PD': (0x857, 0x78E)}  # TEXT_BANKS.md
 CURMSG = {'S1': 0x06022144, 'S2': 0x06023984, 'S3': 0x06023B04, 'PD': 0x06023AD4}   # x5refs.CURMSG
 START = {'S1': (0x26, 1), 'S2': (0x2E, 1), 'S3': (0x2B, 4), 'PD': None}   # X002 slot 10, a new game (ENGINE_NOTES)
@@ -109,19 +111,33 @@ def readable(text, names):
     """the message for writing: a name code as {Name} (follows the builder's renames, keyed to the character id),
     the leader's as {Leader}, values braced ({item}, {number}...), format and layout codes as short tokens (their
     meaning is not documented: TEXT_BANKS.md "Control codes"), lines and pages as line breaks"""
-    t = text
-    t = re.sub(r'\{0011\}\{([0-9A-F]{4})\}', lambda m: '{' + names.get(int(m.group(1), 16) - 1, f'character {int(m.group(1), 16) - 1}') + '}', t)
-    t = t.replace('{0010}', '{Leader}')
-    for c, w in (('0012', 'unit'), ('0013', 'class'), ('0014', 'item'), ('0015', 'spell'), ('0016', 'number'),
-                 ('0017', 'place'), ('0018', 'special'), ('0019', 'friendship')):
-        t = t.replace('{' + c + '}', '{' + w + '}')
-    t = re.sub(r'\{001C\}\{([0-9A-F]{4})\}\{([0-9A-F]{4})\}', r'{number \1:\2}', t)
-    t = re.sub(r'\{00(08|09|0A|0B|0C|0F)\}\{([0-9A-F]{4})\}', r'{fmt \1:\2}', t)
-    t = t.replace('{0005}', '{pause}')
-    t = re.sub(r'\{00(06|07)\}', r'{lay \1}', t)
-    t = t.replace('{0003}\n', '\n').replace('{0003}', '\n').replace('{0001}', '\n\n')
-    t = re.sub(r'\{(0000|0002|001E)\}', '', t)
-    t = re.sub(r'\{([0-9A-F]{4})\}', r'{code \1}', t)
+    # read code by code, each control code with its parameter words (x5lib.CTRL_PARAMS), so a parameter is never
+    # taken for a code of its own ({0008}{0010}: format 08 with 0x0010, not the leader's name)
+    toks = re.findall(r'\{[0-9A-F]{4}\}\n?|[^{]+|\{', text)
+    out, i = [], 0
+    words = {0x12: 'unit', 0x13: 'class', 0x14: 'item', 0x15: 'spell', 0x16: 'number', 0x17: 'place', 0x18: 'special',
+             0x19: 'friendship'}
+    while i < len(toks):
+        t = toks[i]; i += 1
+        m = re.match(r'\{([0-9A-F]{4})\}', t)
+        if not m: out.append(t); continue
+        c = int(m.group(1), 16)
+        n = x5lib.CTRL_PARAMS.get(c, 0)
+        ps = [x[1:5] for x in toks[i:i + n] if re.match(r'\{[0-9A-F]{4}\}', x)]
+        if len(ps) < n: ps = []
+        i += len(ps)
+        if c == 0x11 and ps: out.append('{' + names.get(int(ps[0], 16) - 1, f'character {int(ps[0], 16) - 1}') + '}')
+        elif c == 0x10: out.append('{Leader}')
+        elif c in words: out.append('{' + words[c] + '}')
+        elif c == 0x1C and ps: out.append('{number ' + ':'.join(ps) + '}')
+        elif n and ps: out.append(f'{{fmt {c:02X}:' + ':'.join(ps) + '}')
+        elif c == 0x05: out.append('{pause}')
+        elif c in (0x06, 0x07): out.append(f'{{lay {c:02X}}}')
+        elif c == 0x03: out.append('\n')
+        elif c == 0x01: out.append('\n\n')
+        elif c in (0x00, 0x02, 0x1E): pass
+        else: out.append(f'{{code {c:04X}}}')
+    t = ''.join(out)
     t = re.sub(r'[ \t]+\n', '\n', t)
     return re.sub(r'\n{3,}', '\n\n', t).strip()
 
@@ -133,9 +149,9 @@ def literal_names(text, names):
 
 
 class Disc:
-    """a disc's scenes: S3's files from the player's S3 disc; S1, S2 and PD's from the ports' output (server.DISC,
-    the files the scene C in Work/decomp_build/<disc> is the code of: S3's layout, its message ids). The scene table's
-    rows, places, entry points and exits come from the data tables (the ports keep the rows)."""
+    """a disc's scenes, every file read from the player's own disc (port=True, the old reading of the port's output,
+    is kept only as an option); S1/S2/PD's C is mapped to them by Bridge. The scene table's rows, places, entry
+    points and exits come from the data tables."""
     def __init__(self, tag):
         self.tag = tag
         self.port = False                                 # every disc read from its own files (no port output)
@@ -176,6 +192,11 @@ class Disc:
             self.npc.update(server.npc_names(BANKNO[tag]))
         except Exception as e:                            # names are a convenience: sprite codes otherwise
             print(f'{tag}: NPC names not available ({type(e).__name__}: {e})', flush=True)
+        self.bridge = None
+        if tag != 'S3':
+            try: self.bridge = Bridge(self)
+            except (OSError, KeyError, ValueError) as e:  # no port output: the scenes are listed without code
+                print(f'{tag}: the decomp C is not read (no port output to map it: {type(e).__name__}: {e})', flush=True)
         self.music = {}
         if tag == 'S3':
             for m in csv.DictReader(open(os.path.join(ROOT, 'docs', 'MUSIC_IDS.csv'), encoding='utf-8')):
@@ -294,6 +315,180 @@ class Disc:
             out.append((key, cond, act)); a += 12
         return out
 
+    # S1/S2/PD: the decomp C's addresses and ids <-> this disc's own (Bridge)
+    def cport(self, x1, a):
+        """an address in the disc's own scene file -> the same place in the file the C is the code of"""
+        return self.bridge.to_port(x1, a) if self.bridge is not None and a is not None else a
+
+    def corig(self, x1, a):
+        return self.bridge.to_orig(x1, a) if self.bridge is not None and a is not None else a
+
+
+class Bridge:
+    """S1, S2 and the PD: the decomp's scene C (Work/decomp_build/<disc>/scenes/src) is the code of the port's files
+    (Work/decomp_build/<disc>/originals: tools/port/port_scenes.py's output, each original scene's logic retargeted
+    mechanically to S3's engine). That code gives the scene's logic (order, directions, conditions, speakers, which
+    message each call shows); everything shown comes from the disc itself. The port changed only these, which are
+    mapped back here (the port's output is the bridge, never a source of text or tables):
+      - addresses: S1's files are laid out again (tools/port/s1layout.py: S3's longer header, warps and stubs, then the
+        body, moved by -0x1000 + the size difference); S2's and the PD's keep their addresses (a few words appended);
+      - message ids: each bank's dialogue moved to S3's family start (0x966 field, 0x985 battle: id + shift), the
+        shared-range ids the scenes use moved to S3's id of the same text or past the dialogue (the port's report.txt);
+        every line is checked by comparing the port bank's text with the disc's (names resolved on both sides);
+      - character ids (S2: Julian 0x1F -> 7, Gracia 0x28 -> 0x1F, port_scenes SOURCES charmap) and item ids
+        (report.txt "items: ... remapped");
+      - SF3X's code patches (CODE_PATCHES below): the disc's own code is read instead, with a Note row."""
+    def __init__(self, D):
+        self.D, self.tag = D, D.tag
+        b = os.path.join(WORK, 'port', D.tag + 'bank')
+        org = os.path.join(WORK, 'decomp_build', D.tag, 'originals')
+        self.files = {k: v for k, v in json.load(open(os.path.join(org, 'index.json'), encoding='utf-8')).items()
+                      if '_R' not in k}                    # X1<name>_R<row>: the port's per-row copies (data only)
+        self.org = org
+        self.delta, self.cache = {}, {}
+        ids, self.banks, self.items, self.patches = {}, {}, {}, []
+        self.transplants = {}                             # cartridge copy -> (module, the disc's engine address)
+        for ln in open(os.path.join(b, 'report.txt'), encoding='utf-8'):
+            m = re.match(r'file (\d+) (\S+) \d+', ln)
+            if m: ids[int(m.group(1))] = m.group(2); continue
+            m = re.match(r'(X5\w+\.BIN): (field|battle) bank, dialogue 0x([0-9A-F]+)\.\. shift ([+-]\d+); shared-range ids'
+                         r' (.*?) \(\d+ appended\)', ln)
+            if m:
+                inv = {int(y, 16): int(x, 16) for x, y in re.findall(r'([0-9A-F]+)->([0-9A-F]+)', m.group(5))}
+                self.banks[m.group(1)] = dict(kind=m.group(2), start=int(m.group(3), 16), shift=int(m.group(4)), inv=inv)
+                continue
+            m = re.match(r'items: \d+ \w+ ids remapped: (.*)', ln)
+            if m:
+                self.items = {int(y, 16): int(x, 16) for x, y in re.findall(r'(0x[0-9a-f]+)->(0x[0-9a-f]+)', m.group(1))}
+                continue
+            m = re.match(r'  (X1\w+\.BIN): ([0-9A-F]{8}) (.+)$', ln.rstrip('\n'))
+            if m: self.patches.append((m.group(1), int(m.group(2), 16), m.group(3)))
+            m = re.match(r'\w+ (X\d{3}) ([0-9A-F]{8}) -> ([0-9A-F]{8}) \(\d+ bytes\)', ln)
+            if m: self.transplants[int(m.group(3), 16)] = (m.group(1), int(m.group(2), 16))
+        self.port_x5 = {}                                 # the disc's bank name -> the port bank's file
+        for bk in json.load(open(os.path.join(b, 'scenes.json'), encoding='utf-8'))['banks'].values():
+            for k, r in enumerate(bk['rows']):
+                if k < len(D.rows) and r.get('x5') in ids and re.search(r'\((X1\w+\.BIN)\)', r.get('note', '')):
+                    self.port_x5.setdefault(D.rows[k]['x5_name'], os.path.join(b, 'mod', ids[r['x5']]))
+        self.chars = {7: 0x1F, 0x1F: 0x28} if D.tag == 'S2' else {}     # the port's charmap, back
+        self.mcache = {}
+        self.unmapped = {}                                # (x1, port id) -> (row, reason, the id used)
+
+    def has(self, x1): return x1 in self.files
+
+    def _delta(self, x1):
+        if x1 not in self.delta:
+            d = 0
+            if self.tag == 'S1':
+                o = self.D.read(x1) or b''
+                p = os.path.join(self.org, x1)
+                d = -0x1000 + os.path.getsize(p) - len(o) if os.path.exists(p) else 0
+            self.delta[x1] = d
+        return self.delta[x1]
+
+    def to_port(self, x1, a):
+        """S1: the scene's region (0x0605F000 up to 0x06068000, its work memory included) moves with the body"""
+        return a + self._delta(x1) if self.tag == 'S1' and 0x0605F000 <= a < 0x06068000 else a
+
+    def to_orig(self, x1, p):
+        return p - self._delta(x1) if self.tag == 'S1' and 0x0605E000 <= p < 0x06068000 else p
+
+    def char(self, c):
+        return self.chars.get(c, c)
+
+    def item(self, i):
+        return self.items.get(i, i)
+
+    def strings(self, key):
+        if key not in self.cache:
+            try: self.cache[key] = x5lib.X5(open(key, 'rb').read(), os.path.basename(key)).strings
+            except OSError: self.cache[key] = None
+        return self.cache[key]
+
+    def first_bank(self, x1):
+        """the bank the port renumbered the file's ids for: its first ported row's"""
+        for r in sorted(self.files.get(x1, {}).get('rows', [])):
+            if r < len(self.D.rows) and self.D.rows[r]['x1_name'] == x1 and self.D.rows[r]['x5_name'] in self.banks:
+                return self.D.rows[r]['x5_name'], r
+        for r in self.D.byfile.get(x1, []):
+            if self.D.rows[r]['x5_name'] in self.banks: return self.D.rows[r]['x5_name'], r
+        return None, None
+
+    @staticmethod
+    def norm(s, names):
+        """a message's text with its name codes as the names (the port writes some names out as letters)"""
+        t = x5lib.codes_to_text(s)
+        return re.sub(r'\{0011\}\{([0-9A-F]{4})\}', lambda m: names.get(int(m.group(1), 16) - 1, '#' + m.group(1)), t).rstrip('\x00')
+
+    def port_text(self, bank, p):
+        key = ('pt', bank)
+        if key not in self.cache:
+            ps = self.strings(self.port_x5.get(bank, '')) or []
+            pn = {}
+            for i in range(60):                           # the port bank's names: S3's table (its shared part)
+                if 0x13A + i < len(ps): pn[i] = re.sub(r'\{[0-9A-F]{4}\}', '', x5lib.codes_to_text(ps[0x13A + i])).strip()
+            self.cache[key] = (ps, pn)
+        ps, pn = self.cache[key]
+        return self.norm(ps[p], pn) if 0 <= p < len(ps) else None
+
+    def disc_texts(self, bank, row):
+        key = ('dt', bank)
+        if key not in self.cache:
+            dn = self.D.names()
+            self.cache[key] = [self.norm(s, dn) for s in self.D.x5(row)]
+        return self.cache[key]
+
+    def msg(self, x1, row, p):
+        """the C's message id (the port bank's) -> (the disc's own id, how it was found): 'checked' (the texts agree),
+        'by text' (found by its text), 'kept' (a shared-range id the port left as it was: the disc's own message,
+        its text not comparable), 'not mapped'"""
+        key = (x1, p)
+        if key in self.mcache: return self.mcache[key]
+        bank, r0 = self.first_bank(x1)
+        out = (p, 'not mapped')
+        info = self.banks.get(bank)
+        if info is not None:
+            fam = x5port_family(info['kind'])
+            if p in info['inv']: o = info['inv'][p]
+            elif p >= fam: o = p - info['shift']
+            else: o = p
+            pt, dl = self.port_text(bank, p), self.disc_texts(bank, r0)
+            if pt is None:
+                out = (o, 'not mapped')
+            else:
+                if 0 <= o < len(dl) and dl[o] == pt: out = (o, 'checked')
+                elif p < fam and p not in info['inv']: out = (o, 'kept')
+                else:
+                    hits = [i for i, t in enumerate(dl) if t == pt]
+                    out = (hits[0], 'by text') if len(hits) == 1 else (o, 'not mapped')
+        self.mcache[key] = out
+        if out[1] in ('not mapped', 'kept'): self.unmapped[key] = (row, out[1], out[0])
+        return out
+
+
+def x5port_family(kind):
+    return {'field': 0x966, 'battle': 0x985}[kind]          # tools/text/x5port.S3_FAMILY
+
+
+# SF3X's code patches (tools/port/port_scenes.py SOURCES[...]['code_patches']) in the C of the port's files: the
+# disc's own code is read instead (the C as the original bytes compile), with a Note row saying what SF3X changes.
+# (regular expression on the C, replacement, note); the marker call screenplay_note(k) becomes the Note row
+CODE_PATCHES = {
+    ('S1', 'X1DREAM.BIN'): [(
+        r'(\w+) = \(\*\(code \*\)0x243132c\)\(0x606096c\);(\s*)if \(\1 == 0\) \{',
+        r'screenplay_note(K); x032_save_game();\2{',
+        'SF3X\'s code patch (X1DREAM 0x0605F456/0x0605F45C/0x0605F620, "complete_ask") turns the save menu into a '
+        'question: go on to Scenario 2 now? Yes leaves at once, No goes on to the closing lines. The disc\'s own code '
+        '(shown): the save menu, then the closing lines and the end.')],
+    ('S2', 'X1BTL229.BIN'): [(
+        r'if \(\(\(ushort\)(\w+) & 7\) == 1\) \{',
+        r'screenplay_note(K); if (((ushort)\1 & 0xf) == 9) {',
+        'SF3X\'s code patch (X1BTL229 0x06061876) takes battle 69\'s guests from force 1 whether active or benched '
+        '(SF3X\'s unified roster). The disc\'s own code (shown): only members whose force value is 9 (force 1, '
+        'benched: S2 imported S1\'s force as reserves).')],
+}
+PATCH_NOTES = [n for v in CODE_PATCHES.values() for _, _, n in v]
+
 
 # ----------------------------------------------------------------------------------------------- C reading
 TOK = re.compile(r'(0[xX][0-9a-fA-F]+[uUlL]*|\d+[uUlL]*)|([A-Za-z_]\w*)|("(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\')'
@@ -336,9 +531,14 @@ class CSrc:
     DEF = re.compile(r'^[ \t]*#[ \t]*define[ \t]+(\w+)(\([^)]*\))?[ \t]*(.*)$', re.M)
     ADDR = re.compile(r'(?:CALLF\s*\(\s*|\(\s*\*\s*\)\s*\(\s*\)\s*\)\s*(?:FN1ST|FN)?\s*\(?\s*)(0x[0-9A-Fa-f]+)')
 
-    def __init__(self, path, scene_h=None):
+    def __init__(self, path, scene_h=None, patches=()):
         self.path = path
         raw = open(path, encoding='utf-8', errors='replace').read()
+        self.undone = []                                  # CODE_PATCHES applied: (note index, matches)
+        for pat, rep, note in patches:
+            k = PATCH_NOTES.index(note)
+            raw, n = re.subn(pat, rep.replace('screenplay_note(K)', f'screenplay_note({k})'), raw)
+            self.undone.append((PATCH_NOTES.index(note), n))
         text = re.sub(r'/\*.*?\*/|//[^\n]*', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), raw, flags=re.S)
         self.nl = [m.start() for m in re.finditer('\n', text)]
         self.macros, self.fmacros, self.addr = {}, {}, dict(scene_h or {})
@@ -783,12 +983,14 @@ class SceneReader:
         self.cast = {}                                    # actor id -> (sprite code, name)
         self.names = disc.names()
         self.room = {}
+        self.dups = set()                                 # NPC names two actors of one list share (labels)
         if not battle:
             k = 0
-            for code, cond, x, z, ang in disc.actor_list(row, disc.header_slot(row, disc.act_slot)):
+            recs = disc.actor_list(row, disc.header_slot(row, disc.act_slot))
+            for (code, cond, x, z, ang), nm in zip(recs, self.labels([c for c, *_ in recs])):
                 aid = code if code <= 59 else 61 + k
                 if code > 59: k += 1
-                self.room[aid] = (code, self.npc_name(code))
+                self.room[aid] = (code, nm)
         self.monsters = []
         self.talk_sets = []                               # set_talk tables the code names
         self.exits = []                                   # scene changes asked for in the event being read
@@ -802,12 +1004,18 @@ class SceneReader:
         if 0 <= code <= 59: return self.names.get(code, f'character {code}')
         return self.D.npc.get(code) or f'NPC (sprite 0x{code:X})'
 
-    def who(self, a):
+    def oa(self, p):
+        """an address in the C (the port's file for S1/S2/PD) -> the disc's own file"""
+        return self.D.corig(self.x1, p)
+
+    def who(self, a, disc=False):
+        """an actor id from the C (disc=False: S2's port renumbered two characters, Bridge.char) or the disc's tables"""
         if a is None: return 'someone'
         a &= 0xFFFFFFFF
         if a == 0xFFFFFFFF: return '(no one)'
         a &= 0xFFF
         if a & 0x800: return f'portrait {a & 0x7FF}'
+        if a <= 59 and not disc and self.D.bridge is not None: a = self.D.bridge.char(a)
         if a <= 59: return self.names.get(a, f'character {a}')
         if a == 60: return LEADER[self.D.tag]
         if a >= 0x80 and self.battle:
@@ -819,8 +1027,34 @@ class SceneReader:
         if a in self.room: return self.room[a][1]
         return f'actor {a}'
 
-    def item(self, i):
+    def labels(self, codes):
+        """the names of a list's actors (sprite codes, in list order). NPCs sharing a name get a letter in list order
+        (the k-th "Young Man" of any list of the scene is "Young Man" + the k-th letter): written as a placeholder,
+        resolved when the scene's rows are done (resolve), so a name that is shared in any list of the scene has its
+        letter everywhere in the scene"""
+        seen = collections.Counter(); out = []
+        for code in codes:
+            nm = self.npc_name(code)
+            if code is None or 0 <= code <= 59: out.append(nm); continue
+            k = seen[nm]; seen[nm] += 1
+            if k: self.dups.add(nm)
+            out.append(f'\x01{nm}\x02{k}\x03')
+        return out
+
+    def resolve(self, rows):
+        """the placeholders of labels() -> names (with a letter where the scene has two of that name)"""
+        def one(s):
+            if not isinstance(s, str) or '\x01' not in s: return s
+            return re.sub(r'\x01(.*?)\x02(\d+)\x03', lambda m: m.group(1) + (
+                ' ' + (chr(65 + int(m.group(2))) if int(m.group(2)) < 26 else m.group(2)) if m.group(1) in self.dups else ''), s)
+        for r in rows:
+            for k in ('text', 'who', 'event'):
+                if k in r: r[k] = one(r[k])
+        return rows
+
+    def item(self, i, disc=False):
         if i is None: return 'an item'
+        if not disc and self.D.bridge is not None: i = self.D.bridge.item(i)
         return self.D.named('items', i & 0x1FF, self.row) or f'item {i}'
 
     def place_of(self, scene):
@@ -830,8 +1064,8 @@ class SceneReader:
     def emit(self, typ, text, depth, func=None, off=None, **kw):
         r = Row(type=typ, text=text, depth=depth, event=self.event, disc=self.D.tag, scene=self.row,
                 x1=self.x1, x5=self.x5)
-        if func is not None:
-            r['fn'] = func.addr; r['src'] = f'{os.path.basename(func.path)}:{self.c.line(off) if off is not None else func.line}'
+        if func is not None:                              # the function's address in the disc's own file
+            r['fn'] = self.oa(func.addr); r['src'] = f'{os.path.basename(func.path)}:{self.c.line(off) if off is not None else func.line}'
         elif kw.get('fn') is not None:
             r['src'] = f'{self.x1} (binary, read straight through)'
         r.update(kw)
@@ -860,7 +1094,8 @@ class SceneReader:
                 found[0] = True; return
             for name, args, _ in calls_in(toks):
                 base = self.canon(name)
-                if base in SAY or base in DIRECTIONS or base in ('ask_yes_no', 'msg_set', 'flag_set', 'flag_clear'):
+                if base in SAY or base in DIRECTIONS or base in ('ask_yes_no', 'msg_set', 'flag_set', 'flag_clear') \
+                        or name == 'screenplay_note':
                     found[0] = True; return
                 g = self.c.by_name.get(name) or (self.c.funcs.get(self.c.addr.get(name)) if name in self.c.addr else None)
                 if g is not None and g is not f and self.interesting(g, stack + (f.addr,)):
@@ -1103,7 +1338,8 @@ class SceneReader:
         psize = lambda v: 1 if v.startswith(('pb', 'pc')) else 4 if v.startswith(('pi', 'pu', 'pd')) and not v.startswith('puVar') else 2
         alias = next((x.t for x in lhs if x.k == 'i' and ctx['alias'].get(x.t) == CAMV), None)
         o = None
-        for pat, fn in ((r'\(u8\*\)\w+\)?\+(\w+)\)$', lambda m: num(m.group(1))),
+        for pat, fn in ((r'\*\((?:volatile)?\w+\*\)\(+\*\(volatile\w+\*\)0x0603CA80\)+\+\(*(\w+)\)*$', lambda m: num(m.group(1))),
+                        (r'\(u8\*\)\w+\)?\+(\w+)\)$', lambda m: num(m.group(1))),
                         (r'MEM\d+\(+MEM32\(0x0603CA80\)\)*(?:\+(\w+))?\)+$', lambda m: num(m.group(1)) if m.group(1) else 0),
                         (r'\(\*\((\w+)\*volatile\*\)0x0603CA80\)\[(\w+)\]$', lambda m: size(m.group(1)) * num(m.group(2))),
                         (r'\(\*\((\w+)\*volatile\*\)0x0603CA80\)\+(\w+)\)$', lambda m: size(m.group(1)) * num(m.group(2))),
@@ -1143,7 +1379,7 @@ class SceneReader:
         else:
             part, ok = (f'field +0x{o:X} = 0x{val & 0xFFFFFFFF:X}' if o is not None else f'a field = 0x{val & 0xFFFFFFFF:X}'), False
         last = self.rows[-1] if self.rows else None
-        if last is not None and last.get('call') == '(camera view)' and last.get('fn') == f.addr and last['depth'] == depth:
+        if last is not None and last.get('call') == '(camera view)' and last.get('fn') == self.oa(f.addr) and last['depth'] == depth:
             last['text'] += f', {part}'; last['args'] += f'; {text_of(lhs)} = {text_of(rhs)}'
             last['raw'] = last['raw'] or not ok
             return
@@ -1304,6 +1540,14 @@ class SceneReader:
             g = self.c.funcs.get(t) if t is not None else None
             if g is None and t is not None and 0x02431200 <= t < 0x02431300:
                 self.stats['plumbing calls omitted'] += 1; return None     # a ported scene's file load (SF3X thunk)
+            tp = self.D.bridge.transplants.get(t) if g is None and t is not None and self.D.bridge is not None else None
+            if tp:                                        # an S1 engine function the port copied to the cartridge:
+                v = self.argv(args[1:], ctx)              # named by the disc's own module and address
+                nm = f'{tp[0].lower()}_{tp[1]:08X}'
+                self.emit('Direction', f'{nm}({", ".join(hx(x) if x is not None else "?" for x in v)})', depth, f, off,
+                          raw=True, call=f'{tp[0]} 0x{tp[1]:08X} (the disc\'s engine)', addr=f'0x{tp[1]:08X}',
+                          args=', '.join(hx(x) if x is not None else text_of(args[1:][i]) for i, x in enumerate(v)))
+                return None
             if g is None:
                 self.emit('Direction', f'(calls code through a pointer: {text_of(e) if e else "?"})', depth, f,
                           off, raw=True, call='(computed call)')
@@ -1314,20 +1558,25 @@ class SceneReader:
                 self.stats['plain helpers not shown'] += 1; return None
             ctx['msg'] = self.walk_func(g, v, depth, ctx['stack'], ctx['msg'], ctx['x022'])
             return None
+        if name == 'screenplay_note' and v and v[0] is not None:     # an SF3X code patch undone (CODE_PATCHES)
+            self.emit('Note', PATCH_NOTES[v[0]], depth, f, off, call='(SF3X code patch: the disc\'s own code shown)')
+            return None
         base = self.canon(name, ctx['x022'])
-        if base in QUIET:
+        if base in QUIET or re.search(r'(?i)file_load', base):     # (bank_s1_file_load, DM_FILE_LOAD: loads)
             self.stats['plumbing calls omitted'] += 1; return None
         if base == 'msg_set':
             ctx['msg'] = v[0] if v else None; return None
         if base in SAY:
             return self.say(base, name, v, depth, ctx, off)
-        if base in ('msg_window', 'print_msg') and v and v[0] is not None and 0x100 <= v[0] < len(self.D.x5(self.row)):
+        if base in ('msg_window', 'print_msg') and v and v[0] is not None and 0x100 <= self.dmsg(v[0])[0] < len(self.D.x5(self.row)):
             saved = ctx['msg']; ctx['msg'] = v[0]
             self.say('window', name, [-1] + v[1:], depth, ctx, off)
             ctx['msg'] = saved
             return None
         if base in ('cutscene_start', 'actors_add'):
-            return self.cast_table(base, v[0] if v else None, depth, ctx, off, name)
+            return self.cast_table(base, self.oa(v[0]) if v and v[0] is not None else None, depth, ctx, off, name)
+        if base == 'set_talk' and v and v[0] is not None:   # its people go in the town block (Book.town)
+            self.talk_sets.append(self.oa(v[0]))
         if base in ('flag_test', 'yes_no', 'ask_yes_no'):
             return None
         a = self.c.addr.get(name, SCENE_H.get(name))
@@ -1360,35 +1609,42 @@ class SceneReader:
             who_s = f'portrait {face}'
         else:
             who_s = self.who(who)
-        text = self.D.text(self.row, msg) if msg is not None else None
-        n = self.seen_msgs[msg]; self.seen_msgs[msg] += 1
+        om, how = self.dmsg(msg) if msg is not None else (None, '')
+        text = self.D.text(self.row, om) if om is not None else None
+        n = self.seen_msgs[om]; self.seen_msgs[om] += 1
         self.emit('Line', text if text is not None else '(message not known: computed)', depth, f, off, who=who_s,
-                  call=name, bank=self.x5, msg=f'0x{msg:X}' if msg is not None else '', repeat=n,
+                  call=name, bank=self.x5, msg=f'0x{om:X}' if om is not None else '', repeat=n,
                   face=f'{face if face != "" else ""}' + (f' pflags 0x{v[1]:X}' if len(v) > 1 and v[1] is not None else ''),
-                  args=', '.join(hx(x) for x in v),
-                  raw=text is None)
+                  args=', '.join(hx(x) for x in v) + (f'; C message 0x{msg:X}: {how}' if how else ''), mapped=how,
+                  cmsg=msg, raw=text is None)
         if msg is not None: ctx['msg'] = msg + 1
         return None
+
+    def dmsg(self, p):
+        """the C's message id -> (the disc's own id, how it was mapped): S3's are its own; S1/S2/PD's C has the port
+        bank's ids (Bridge.msg)"""
+        if self.D.bridge is None or self.c is None: return p, ''
+        return self.D.bridge.msg(self.x1, self.row, p)
 
     def cast_table(self, base, addr, depth, ctx, off, name):
         f = ctx['func']
         rows = self.D.actor_list(self.row, addr)
         if base == 'cutscene_start': self.cast = {}; nxt = 61
         else: nxt = max([61] + [i + 1 for i in list(self.cast) + list(self.room) if 61 <= i < 0x80])
-        people = []
-        for code, cond, x, z, ang in rows:
+        people, ids = [], []
+        for (code, cond, x, z, ang), nm in zip(rows, self.labels([c for c, *_ in rows])):
             if code <= 59: aid = code
             else: aid = nxt; nxt += 1
-            nm = self.npc_name(code)
             self.cast[aid] = (code, nm)
+            ids.append(f'{aid}=0x{code & 0xFFFF:X}')
             if off_map(x, z): where = f'at ({fx_cell(x)},{fx_cell(z)}) (off-map until moved)'
             else: where = f'({fx_cell(x)},{fx_cell(z)}) faces {facing(ang)}'
             people.append(f'{nm} {where}' + cond_text(cond))
         verb = 'Cast' if base == 'cutscene_start' else 'Also present'
         text = f'{verb}: ' + ('; '.join(people) if people else f'(actor list 0x{addr:08X} not in the tables)' if addr
                               else '(actor list computed)')
-        self.emit('Direction', text, depth, f, off, call=name, args=f'0x{addr:08X}' if addr else '?',
-                  raw=not people)
+        self.emit('Direction', text, depth, f, off, call=name, raw=not people,
+                  args=(f'0x{addr:08X}' if addr else '?') + (f'; actor id=sprite: {", ".join(ids)}' if ids else ''))
         return None
 
 
@@ -1529,7 +1785,8 @@ DIRECTIONS = {
     'give_item': lambda sr, v: f'{sr.who(v[0])} gets the {sr.item(v[1])} (quietly)',
     'remove_item': lambda sr, v: f'{sr.who(v[0])} loses an item',
     'force_heal': lambda sr, v: 'The force is healed',
-    'set_talk': lambda sr, v: f'Townspeople\'s lines switch to talk table 0x{v[0]:08X}',
+    'set_talk': lambda sr, v: f'Townspeople\'s lines switch to talk table 0x{sr.oa(v[0]):08X}',
+    'save_game': lambda sr, v: 'The save menu',
     'camera_shake': lambda sr, v: 'Screen shakes',
     'shake': lambda sr, v: 'Screen shakes',
     'portrait_open': lambda sr, v: f'{sr.who(v[0])}\'s portrait opens',
@@ -1573,12 +1830,18 @@ class Book:
         self.D = Disc(tag)
         self.src = {}
         self.stats = collections.Counter()
+        self.talk_named = {}                              # X1 -> talk tables its code passes to set_talk
 
     def csrc(self, x1):
-        if self.tag != 'S3': return None                  # the C of S1/S2/PD is the port's files': not used
+        """the scene file's C: S3's own; S1/S2/PD's is the port's files' (Bridge maps it to the disc's own)"""
+        if self.tag != 'S3' and (self.D.bridge is None or not self.D.bridge.has(x1)): return None
         if x1 not in self.src:
             p = os.path.join(SRC_DIR.format(tag=self.tag), x1.replace('.BIN', '.c'))
-            self.src[x1] = CSrc(p, SCENE_H) if os.path.exists(p) else None
+            pt = CODE_PATCHES.get((self.tag, x1), ())
+            self.src[x1] = CSrc(p, SCENE_H, pt) if os.path.exists(p) else None
+            if self.src[x1] is not None:
+                for k, n in self.src[x1].undone:
+                    if n != 1: print(f'{self.tag} {x1}: code patch {k} matched {n} times in the C (expected once)', flush=True)
         return self.src[x1]
 
     def header(self, row):
@@ -1642,9 +1905,13 @@ class Book:
         for k, kind, a in hdr:
             title = hooks.get(k + shift)
             if kind != 'code' or title is None: continue
-            if c is None: continue                        # no C for this disc's own files (below)
-            f = c.funcs.get(a)
-            if f is None: continue
+            if c is None: continue                        # no C for this scene file (below)
+            f = c.funcs.get(D.cport(x1, a))
+            if f is None:
+                sr.emit('Event', f'{title}: its code at 0x{a:08X} is not in the decomp C yet (not read; its lines are '
+                        f'among the bank\'s other lines)', 1, None, None, raw=True, args=f'0x{a:08X}')
+                sr.stats['events whose code is not in C'] += 1
+                continue
             if not sr.interesting(f): continue
             sr.event = title
             sr.emit('Event', title + ':', 1, f, None, call=f.name, addr=f'0x{a:08X}')
@@ -1662,7 +1929,7 @@ class Book:
                 sr.emit('Event', f'When {what} {key & 0xFFFF}' + cond_text(cond) + ': its code at 0x' + f'{act:08X}',
                         1, None, None, flags=cond_flag(cond), args=f'0x{act:08X}', raw=True)
                 continue
-            f = c.funcs.get(act)
+            f = c.funcs.get(D.cport(x1, act))
             if f is None or not sr.interesting(f): continue
             what = {1: 'using door', 2: 'stepping on cell', 3: 'examining spot', 0xB: 'event'}[kind]
             sr.event = f'{what} {key & 0xFFFF}'
@@ -1673,7 +1940,7 @@ class Book:
         if c is None:
             sr.rows.insert(0, Row(type='Direction', depth=1, text=NOTE_NO_C, raw=True, disc=self.tag, scene=row, x1=x1,
                                   x5=r['x5_name'], event=''))
-        rows += sr.rows
+        rows += sr.resolve(sr.rows)
         # the walkable exits
         ws = D.warps.get(row, [])
         if ws:
@@ -1686,6 +1953,7 @@ class Book:
                                 call='(warp)', args=f'warp {w["index"]}, section {w["section"]}', target=f'{sc}.{en}',
                                 flags='' if g == 0xFFF else f'0x{g:X}'))
         self.stats.update(sr.stats)
+        for a in sr.talk_sets: self.talk_named.setdefault(x1, []).append(a)
         return rows, sr.targets, sr
 
     def town(self, row):
@@ -1705,6 +1973,10 @@ class Book:
                     lists.append((a, 'chosen by an event or the story stage', recs))
         except Exception as e:
             print(f'{self.tag} {x1}: talk tables not scanned ({e})', flush=True)
+        for a in dict.fromkeys(self.talk_named.get(x1, [])):  # the tables the scene's code switches to (set_talk)
+            if a not in [l for l, _, _ in lists]:
+                recs = D.talk_list(row, a)
+                if recs: lists.append((a, 'set by the scene\'s code: "Townspeople\'s lines switch to ..." above', recs))
         out = []
         for lst, src, recs in lists:
             people = [(k, cd, ac) for k, cd, ac in recs if (k >> 16) & 0xFFF in (0, 0x13)]
@@ -1714,14 +1986,14 @@ class Book:
             for key, cond, act in people:
                 who = key & 0xFFFF; cnd = cond_text(cond)
                 if (key >> 16) & 0xFFF == 0x13:
-                    what = f'{act & 0xFFFF} gold' if act >> 24 == 2 else f'the {sr.item(act & 0xFFFF)}'
+                    what = f'{act & 0xFFFF} gold' if act >> 24 == 2 else f'the {sr.item(act & 0xFFFF, disc=True)}'
                     sr.emit('Talk', f'Chest {who}: {what}' + cnd, 2, None, None, flags=cond_flag(cond), call='(chest)',
                             args=f'0x{act:08X}')
                     continue
-                name = sr.who(who)
+                name = sr.who(who, disc=True)
                 sr.event = f'talk to {name}'
                 if B <= act < B + len(d):
-                    f = c.funcs.get(act) if c is not None else None
+                    f = c.funcs.get(D.cport(x1, act)) if c is not None else None
                     sr.emit('Talk', f'{name}{cnd}:', 2, f, None, flags=cond_flag(cond), call=f.name if f else '',
                             args=f'0x{act:08X}')
                     if c is None:
@@ -1736,7 +2008,7 @@ class Book:
                     sr.seen_msgs[act] += 1
             out += sr.rows
         self.stats.update(sr.stats)
-        return out
+        return sr.resolve(out)
 
 
 def off_map(x, z):
@@ -1762,6 +2034,26 @@ def cond_text(c):
 def cond_flag(c):
     c = _int(c, 0xFFFF)
     return '' if c == 0xFFFF else f'0x{c & 0xFFF:X}'
+
+
+SPEAKER_HEAD = re.compile(r'^(?:\{000[89ABCF]\}\{[0-9A-F]{4}\})*(?:\{0011\}\{([0-9A-F]{4})\}|(\{0010\})|([A-Za-z][^{}:\n]{0,23})):'
+                          r'\{0007\}')
+
+
+def speaker_in_text(enc, names):
+    """S2's (and S1's) lines name their speaker in a heading ({fmt 09:0004}{fmt 08:0006}{Name}:{lay 07}, at each
+    change of speaker): the name, or None"""
+    m = SPEAKER_HEAD.match(enc or '')
+    if not m: return None
+    if m.group(1): c = int(m.group(1), 16) - 1; return names.get(c, f'character {c}')
+    if m.group(2): return '{Leader}'
+    return m.group(3).strip()
+
+
+def unknown_speaker(w):
+    """no speaker, or only a number for one: the line's own heading may name it"""
+    return (not w or w in ('?', 'someone', '(no one)') or re.match(r'(actor|portrait|character) \d+$', w) is not None
+            or re.match(r'NPC \(sprite 0x[0-9A-F]+\)( [A-Z])?$', w) is not None)
 
 
 # ----------------------------------------------------------------------------------------------- story order
@@ -1840,6 +2132,7 @@ class Sheet:
     def __init__(self):
         self.rows, self.ids = [], collections.Counter()
         self.cov = collections.Counter()
+        self.disc = collections.Counter()                 # (disc, what) -> count: the per-disc coverage
         self.fn_n = collections.Counter()
 
     def add(self, r, place=''):
@@ -1859,9 +2152,17 @@ class Sheet:
         r['rowid'] = rid
         r.setdefault('place', place)
         self.rows.append(r)
-        if typ == 'Line': self.cov['lines'] += 1; self.cov['lines unknown'] += bool(r.get('raw'))
+        d = r.get('disc') or ''
+        if typ == 'Line':
+            self.cov['lines'] += 1; self.cov['lines unknown'] += bool(r.get('raw'))
+            self.disc[(d, 'lines')] += 1
+            if r.get('mapped'):
+                self.cov['lines mapped ' + r['mapped']] += 1
+                if r['mapped'] in ('kept', 'not mapped'): self.disc[(d, 'lines ' + r['mapped'])] += 1
+            if r.get('who_from'): self.cov['speakers from the text'] += 1
         elif typ == 'Direction':
             self.cov['directions'] += 1; self.cov['directions raw' if r.get('raw') else 'directions readable'] += 1
+            self.disc[(d, 'directions raw' if r.get('raw') else 'directions readable')] += 1
         elif typ == 'Condition':
             self.cov['conditions'] += 1; self.cov['conditions raw' if r.get('raw') else 'conditions readable'] += 1
         elif typ in ('Scene', 'Battle'): self.cov['scenes'] += 1
@@ -1954,14 +2255,26 @@ ABOUT = [
     ('Read from', 'The player\'s own translated discs, raw (x5lib.DISCS: S1 MK-81383_V1.001, S2 GS-9188_V2.000, S3 '
                   'GS-9203_V1.001, PD 6106979_V1.000): each scene file (X1) and text bank (X5) in its disc\'s own layout; '
                   'the scene table, entry points and exits from the data tables (Work/data/<disc>, read from the same discs); '
-                  'S3\'s scene C from the decomp build (Work/decomp_build/S3/scenes/src). Nothing from the SF3X port. S1, '
-                  'S2 and PD scenes have no code reading yet (their decomp C is of the ported files): scene start, '
-                  'townspeople, chests, exits and every line of the text bank in id order.'),
+                  'the scene logic from the decomp\'s scene C (Work/decomp_build/<disc>/scenes/src). S1, S2 and PD\'s C '
+                  'is the original scenes\' logic retargeted to S3\'s engine (the code of the port\'s files): its '
+                  'addresses and message ids are mapped back to the disc\'s own, every line checked by comparing the '
+                  'texts (Arguments: "C message ...: checked"); SF3X\'s code patches are undone (a Note row says what '
+                  'SF3X changes). Text, names and tables are never taken from the port. docs/SCREENPLAY.md has the '
+                  'details.'),
     ('Names in the text', '{Medion}: a name code, it follows the builder\'s renames (keyed to the character id); '
                           '{Leader}: the force leader\'s name. A name in plain letters is fixed text: Literal names lists '
                           'them per line, to turn into codes if they should follow renames. {item}, {number}, {place}... '
                           'are values the game fills in; {fmt 09:0004}, {lay 07}, {pause} are the bank\'s format, layout '
                           'and pause codes, kept so a line round-trips. Encoded (right) is the exact message as stored.'),
+    ('Place names', 'Each scene\'s place is the disc\'s own place-name text (S1 0x593, S2 0x1E5, S3 0x20A, PD 0x20B + the '
+                    'scene row; S3 its scene\'s bank): S1\'s list is the one its debug scene select shows. A "*" is part '
+                    'of that text, not added here: S1 writes it after the names of its movie, logo, ending and opening '
+                    'cutscenes ("Opening 2*") and before its shrines and ruins ("*Blue Ruins"); the game does not say '
+                    'what it marks.'),
+    ('Actors with one name', 'People the game gives the same name (two "Young Man" NPCs) get a letter in the order of '
+                             'the scene\'s actor lists: the first "Young Man" of a list is "Young Man A" everywhere in '
+                             'that scene, the second "Young Man B" (in Who, directions and the Cast rows). The actor ids '
+                             'stay in the machine columns (Arguments; a Cast row lists actor id=sprite).'),
     ('Readable columns', 'Scene (place), Type, Who, Text / direction, Notes (yours), Literal names. The text is indented by depth: rows '
                          'under a condition or choice are one step in.'),
     ('Machine columns', 'Grouped (the [-] above column G collapses them). Row id: stable (disc:bank:message for lines, '
@@ -2015,6 +2328,9 @@ class DiscRun:
                     try: r['encoded'] = self.D.encoded(r['scene'], int(r['msg'], 16))
                     except ValueError: continue
                     r['literal'] = literal_names(r.get('text'), names)
+                    if unknown_speaker(r.get('who')):        # S2 (and S1) lines name their speaker
+                        w = speaker_in_text(r['encoded'], names)
+                        if w: r['who'] = w; r['who_from'] = 'text'
 
     def bank_key(self, row):
         D = self.D
@@ -2035,6 +2351,7 @@ class DiscRun:
             import dialogue_sheet
         except Exception:
             dialogue_sheet = None
+        with_c = {self.bank_key(r['row']) for r in D.rows if self.book.csrc(r['x1_name']) is not None}
         for r in D.rows:
             row = r['row']; key = self.bank_key(row)
             if key in done: continue
@@ -2053,7 +2370,7 @@ class DiscRun:
             if rows:
                 rows.insert(0, Row(type='Event', depth=1, disc=D.tag, scene=row, x1=r['x1_name'], event='bank lines not reached',
                                    text=(f'Other lines of the text bank {r["x5_name"]} (no code read reaches them: shop and '
-                                         f'church blocks, messages chosen at run time, unused lines):') if D.tag == 'S3' else
+                                         f'church blocks, messages chosen at run time, unused lines):') if key in with_c else
                                    f'The lines of the text bank {r["x5_name"]} in id order (the talk-table lines above '
                                    f'left out; speakers as the text names them):'))
                 out[row] = rows
@@ -2086,6 +2403,24 @@ class DiscRun:
         for r in rows: sheet.add(r, place)
 
 
+def unmapped_about(sh):
+    """About rows: every line of the sheet whose message id (the C's, S1/S2/PD) was not checked against the disc's
+    text (Bridge.msg): 'not mapped' and 'kept' (a shared-range id the port left as it was)"""
+    bad = [r for r in sh.rows if r.get('type') == 'Line' and r.get('mapped') in ('not mapped', 'kept')]
+    if not bad: return [('Message ids', 'Every line read from the S1/S2/PD scene C maps to its disc\'s own message, '
+                                        'checked by comparing the texts.')] if any(r.get('mapped') for r in sh.rows) else []
+    out = [('Message ids not mapped', f'{len(bad)} lines read from the C whose message id is not checked by text (below). '
+                                      '"kept": a shared-range id the port left as it was, so the code\'s id is the disc\'s '
+                                      'own message (shown); the port bank has S3\'s message there, so the texts cannot be '
+                                      'compared. "not mapped": the id by the bank\'s shift shows a different text and the '
+                                      'port\'s text is not in the disc\'s bank once; the line is shown with that id.')]
+    for r in bad:
+        out.append((f'  {r.get("disc")} scene {r.get("scene")}', f'{r.get("x1")} {r.get("event")}: C message '
+                    f'0x{r["cmsg"]:X} -> {(r.get("bank") or "").replace(".BIN", "")} {r.get("msg")} ({r["mapped"]}): '
+                    + (r.get('text') or '').replace('\n', ' ')[:80]))
+    return out
+
+
 def disc_book(tag, path=None):
     run = DiscRun(tag)
     sh = Sheet()
@@ -2106,16 +2441,27 @@ def disc_book(tag, path=None):
                                   'scene changes first, then its exits, depth first); battles in their scene-table order, '
                                   'each the next one, so what lies behind a battle follows it. A town\'s people follow the '
                                   'scene, or the battle the scene\'s own code goes to. Approximate: re-sort by Scene row if '
-                                  'needed. The last section: scenes a new game never reaches.')], cov)
+                                  'needed. The last section: scenes a new game never reaches.')] + unmapped_about(sh), cov)
     return run, sh
 
 
 def coverage(sh, stats):
     c = sh.cov
     out = [('Scenes and battles', c['scenes']), ('Dialogue lines', c['lines']),
-           ('  of which the message is not known', c['lines unknown']),
+           ('  of which the message is not known', c['lines unknown'])]
+    if any(k.startswith('lines mapped') for k in c):     # S1/S2/PD lines read from the C (Bridge.msg)
+        out += [('  read from the C, message id checked by text', c['lines mapped checked']),
+                ('  read from the C, message id found by its text', c['lines mapped by text']),
+                ('  read from the C, shared-range id kept (not comparable)', c['lines mapped kept']),
+                ('  read from the C, message id not mapped', c['lines mapped not mapped'])]
+    if c['speakers from the text']: out.append(('  speaker named by the line\'s own heading', c['speakers from the text']))
+    out += [
            ('Directions', c['directions']), ('  readable', c['directions readable']), ('  raw (call as is)', c['directions raw']),
            ('Conditions', c['conditions']), ('  readable', c['conditions readable']), ('  raw C', c['conditions raw'])]
+    for d in sorted({d for d, _ in sh.disc if d}):
+        g = lambda k: sh.disc[(d, k)]
+        out.append((f'{d}', f'{g("lines")} lines ({g("lines not mapped")} message not mapped, {g("lines kept")} shared-range '
+                            f'id kept); directions {g("directions readable")} readable, {g("directions raw")} raw'))
     for k, v in sorted(stats.items()): out.append((k + ' (not rows; the whole run)', v))
     return out
 
@@ -2264,7 +2610,7 @@ def chrono_book(runs, steps, path, upto=None, title=None):
                                   'scenario; a place step starts at the first scene of that name. Scenes the list does not '
                                   'name come where they are first reachable. A town\'s people come after the last scene on '
                                   'its map before the player first has control there (after the battle its own code goes '
-                                  'to, when there is one).')], coverage(sh, stats))
+                                  'to, when there is one).')] + unmapped_about(sh), coverage(sh, stats))
     return sh
 
 
