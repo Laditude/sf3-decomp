@@ -1289,8 +1289,8 @@ ORIG(0x06039854) void x003_name_cat(u8 *dst, s32 unit, s32 max)
 ORIG(0x060398B4) s32 x003_expand(void)
 {
     /* the original's frame keeps w (24 codes) right before name (16 bytes), and a name decoded into w can be longer
-     * than 24 codes: S3's place names 0x217, 0x21C, 0x21E, 0x279 ("North Flagship Dragon Room", 26) and 0x299 ("Ark
-     * Hill Mountain Road 2", 24), with their end code one or three codes further. There they run on into name, which
+     * than 24 codes: the fan translation's place names 0x217, 0x21C, 0x21E, 0x279 (26 codes) and 0x299 (24), with
+     * their end code one or three codes further. There they run on into name, which
      * nothing reads after them (10 Nov 2026: as two separate arrays the end code landed elsewhere in the C's frame,
      * and entering scenes 143 and 111 left the field loop busy for good, flag 0x104 set, the window elements
      * misallocated; the whole-system lockstep's two stalls). Kept together, as the original lays them out */
@@ -1359,10 +1359,11 @@ ORIG(0x060398B4) s32 x003_expand(void)
             x003_msg_to(x003_arg_take(8) + 0x185, w);
             goto put;
         } else if (code == 26) {
-            name[0] = 0;
+            name[0] = 0;                 /* the original's 2 + 1 + 2 characters (the translation's 2 + 2 + 3:
+                                          * docs/TRANSLATION_CHANGES.md) */
             x003_name_cat(name, 7, 2);
-            x003_name_cat(name, 20, 2);
-            x003_name_cat(name, 0, 3);
+            x003_name_cat(name, 20, 1);
+            x003_name_cat(name, 0, 2);
         } else {
             a = x003_code();
             b = x003_code();

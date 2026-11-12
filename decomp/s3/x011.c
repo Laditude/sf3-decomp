@@ -1075,7 +1075,7 @@ ORIG(0x06069F80) void x011_snapshot(s32 unit, s32 side)
 }
 
 /* a side's window text: the name (message 0x137 with the unit as argument) at x 1, for characters (+0x103 0) also the
- * class (0x19F + class), "L" and the level (3 digits); "/" between HP and MP and their maximums at the right (+0xE4;
+ * class (0x19F + class), "L" and the level (2 digits); "/" between HP and MP and their maximums at the right (+0xE4;
  * "???" for values above 599) */
 ORIG(0x0606A29C) void x011_readout(s32 side)
 {
@@ -1105,7 +1105,7 @@ ORIG(0x0606A29C) void x011_readout(s32 side)
     x = (s16)(cw + w + 12);
     if (S[0x103] == 0) {
         x003_string(0x0606A290, *(u32 *)S, x + 6, 0);
-        x003_number((s8)S[0x100], 3, *(u32 *)S, (s8)S[0x100] > 9 ? x + 10 : x, 0);
+        x003_number((s8)S[0x100], 2, *(u32 *)S, (s8)S[0x100] > 9 ? x + 10 : x, 0);   /* 3 digits in the translation */
     }
     S = SIDE(sd);
     x003_string2(0x0606A294, *(u32 *)S, *(s16 *)(S + 0xE4) - 37, 16);
