@@ -12,6 +12,8 @@ private copy and outputs it leaves alone.
                                                         _BANKL.BIN and banks_map.h (also into the new copy)
     python -I tools/decomp/banks_build.py banks         the bank files and the per-bank module builds for Complete S1
     python -I tools/decomp/banks_build.py image         the Complete S1 image: Work/banks/images/s1/SF3 Complete S1.cue
+      --base original: on the original S3 disc, S3JP (12 Nov 2026: such an image stops at boot, see base_cue); the
+      default is still the fan translation's S3 image
       --scenario S2 (layer, banks, image): Complete S2 (12 Nov 2026: S2's opening fields; its own battle builds not yet):
       Work/banks/layer/S2, Work/banks/bankfiles_S2, Work/banks/images/s2/SF3 Complete S2.cue
 
@@ -455,10 +457,23 @@ def relink(a):
 
 # ---- the disc's plan -----------------------------------------------------------------------------------------------
 def s3_files():
-    """S3's root directory: [(id, name)] (ids 2-1185), from the player's disc"""
+    """S3's root directory: [(id, name)] (ids 2-1185), from the player's original disc (S3JP; the translated image has
+    the same names and ids, checked 12 Nov 2026)"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import x5lib, iso
-    return [(f['dirindex'], f['name']) for f in iso.Iso(x5lib.DISCS['S3']).walk()]
+    return [(f['dirindex'], f['name']) for f in iso.Iso(x5lib.DISCS[x5lib.original('S3')]).walk()]
+
+
+def base_cue(which):
+    """the S3 image a Complete image is built on (12 Nov 2026): 'translated' (the default for now), the fan translation's
+    image x5lib.DISCS['S3']; 'original', the original disc S3JP (x5lib.original). An image on S3JP stops at its first scene
+    change (images s1p, s2h: 1ST's undefined-instruction report in scene 43.4): the original's text banks are 0xB5xx to
+    0xFFD0 bytes (the translation's at most 0xB35C), loaded at 0x00200000, and so overwrite GFS's directory table, which
+    OPT_SCENARIO_BANKS moves to 0x0020B400 (the 19 KB found free on the translated image; SCENARIO_BANKS.md 13.5). The
+    table needs another place before the original can be the base (Work/runs/sf3x_cleanup_notes.md)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import x5lib
+    return os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue' if which == 'translated' else x5lib.cue(x5lib.original('S3'))
 
 
 def s3_rows():
@@ -1131,7 +1146,8 @@ def image(a):
     out_dir = os.path.join(IMAGES, a.name or SCEN.lower())
     os.makedirs(out_dir, exist_ok=True)
     tmp = os.path.join(out_dir, f'SF3 Complete {SCEN}')
-    build_disc.build(os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue', tmp, replace, add, repack=False)
+    build_disc.build(base_cue(a.base), tmp, replace, add, repack=False)
+    rep.append(f'base: {base_cue(a.base)}')
     order_root(tmp + ' (Track 1).bin', ids, reuse, s3)
     rep.append(f'image: {tmp}.cue ({len(replace)} S3 files replaced, {len(add)} added)')
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
@@ -1185,6 +1201,9 @@ def main():
     ap.add_argument('--cache', help='the analysis cache folder under Work/banks (BANKS_CACHE)')
     ap.add_argument('--refout', help='the ref builds: folder under Work/banks (default ref)')
     ap.add_argument('--newout', help='the option-off new builds: folder under Work/banks (default new)')
+    ap.add_argument('--base', default='translated', choices=('original', 'translated'),
+                    help='image: the S3 disc the image is built on: the translated image (default) or the original, S3JP '
+                    '(not yet bootable: base_cue)')
     ap.add_argument('--scenario', default='S1', choices=sorted(SCENARIOS),
                     help='layer, banks, image: the scenario the Complete image carries (default S1)')
     a = ap.parse_args()
