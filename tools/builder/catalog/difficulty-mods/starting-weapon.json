@@ -18,5 +18,6 @@
   "x-type": "Weapons",
   "conflicts": [
     "single-weapon"
-  ]
+  ],
+  "x-decided": "12 Nov 2026 (the user, item sheet + chat): each character keeps only the type of the weapon they join holding; those who join without one get one of their own types at random with a weapon that fits their join level (drawn per build, as Single Weapon); story weapons they can't use are fine; the blacksmith limited to the one type."
 }

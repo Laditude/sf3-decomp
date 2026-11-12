@@ -15,5 +15,6 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Battle"
+  "x-type": "Battle",
+  "x-decided": "12 Nov 2026 (the user, item sheet + chat): phases per round: the enemy first, then the player (AI-controlled members of the force act in the player's phase), then a third side (e.g. Domaric's guard); in the two refugee battles (S1 Railway Switching Point, S2 Elbesem Plains) the refugees go first. Agility order within a phase for that side only; extra turns in the next opposing phase; no End-turn command or banners; statuses at each unit's turn end; the round counter = one full cycle; reinforcements as now; AI plans alone. A silent agility bonus only as a fallback."
 }

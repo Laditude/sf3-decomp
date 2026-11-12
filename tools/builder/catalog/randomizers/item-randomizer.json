@@ -15,5 +15,6 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Items"
+  "x-type": "Items",
+  "x-decided": "12 Nov 2026 (the user, item sheet + chat): random within pools (no shuffle mode); pools by tier, from a new tier column in the items table that the user fills (also the blacksmith reference); story gifts and starting kits randomized; shops and blacksmith results not; one seed per build."
 }
