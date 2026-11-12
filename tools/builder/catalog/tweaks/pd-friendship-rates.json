@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "pd-friendship-rates",
+  "kind": "mod",
+  "name": "Premium Disc friendship rates",
+  "status": "planned",
+  "order": 50,
+  "summary": "For each character pair, the higher of Scenario 3's and the Premium Disc's soulmate rate.",
+  "description": [
+    "The Premium Disc changed the rate at which some pairs grow closer. With this on, every pair of characters uses the higher of Scenario 3's rate and the Premium Disc's, so no pair is slowed down (196 pairs rise to the Premium Disc's rate).",
+    "On by default in Definitive and Enhanced."
+  ],
+  "changes": [
+    "The soulmate (friendship) rate of 196 character pairs"
+  ],
+  "applies_to": [
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync",
+    "badge": "Premium Disc"
+  },
+  "x-type": "Friendship"
+}
