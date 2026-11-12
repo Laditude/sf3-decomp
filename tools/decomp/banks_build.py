@@ -12,6 +12,8 @@ private copy and outputs it leaves alone.
                                                         _BANKL.BIN and banks_map.h (also into the new copy)
     python -I tools/decomp/banks_build.py banks         the bank files and the per-bank module builds for Complete S1
     python -I tools/decomp/banks_build.py image         the Complete S1 image: Work/banks/images/s1/SF3 Complete S1.cue
+      --scenario S2 (layer, banks, image): Complete S2 (12 Nov 2026: S2's opening fields; its own battle builds not yet):
+      Work/banks/layer/S2, Work/banks/bankfiles_S2, Work/banks/images/s2/SF3 Complete S2.cue
 
 Copies (beside the repository, as the tools find Work two levels up from their own place):
 - SF3Sync/sf3sync_banks_ref: `git archive HEAD` of decomp/, tools/, emu/ as it was when the work began (the reference
@@ -53,6 +55,29 @@ NEW_FILES = ['_BANKL.BIN', '_BANK0.BIN', '_BANK1.BIN', '_S1X033.BIN', '_S1X022.B
              # 12 Nov 2026: the monster bank (S1's builds of the battle modules) and S1's monster portraits
              '_S1X019.BIN', '_S1X007.BIN', '_S1X013.BIN', '_S1X014.BIN', '_S1X017.BIN', '_S1F64M.DAT', '_S1X023.BIN',
              '_S1ENEMY.CHP']
+# the scenario a Complete image carries (`--scenario`, 12 Nov 2026): its port folder and bank data, bank number (banks.h
+# BANK_S1 ..; the map's source too), its files' prefix, its X033's new-game version and gold words (export 0: mov.l and
+# mov.w pool words), the first entry's leader, scenario, force and front mode (its X033 and X002 new game, S3's
+# numbering), the kinds of S3 places its files reuse (S3's own rows' X1 scene files, then their X5 text files: places
+# no row of the boot names), its bank-file folder, its own battle builds (S2's not yet: its first milestone is the
+# opening's fields)
+SCENARIOS = {
+    'S1': dict(port='S1bank', bd='_SB0000.BIN', bank=1, pre='_S1', ver_at=0x06078308, gold_at=0x060782B0,
+               first=(0, 1, 1, 0), reuse=(1,), out='bankfiles', battles=True, new_files=NEW_FILES),
+    'S2': dict(port='S2bank', bd='_2B0000.BIN', bank=2, pre='_S2', ver_at=0x06078348, gold_at=0x060782EC,
+               first=(20, 2, 2, 0), reuse=(1, 3), out='bankfiles_S2', battles=False,
+               new_files=['_BANKL.BIN', '_BANK0.BIN', '_BANK2.BIN', '_S2X033.BIN', '_S2X022.BIN']),
+}
+SCEN, SC = 'S1', SCENARIOS['S1']
+
+
+def use_scenario(name):
+    global SCEN, SC, PORT, OUT_BANKS, NEW_FILES, LAYER
+    SCEN, SC = name, SCENARIOS[name]
+    PORT = os.path.join(WORK, 'port', SC['port'])
+    OUT_BANKS = os.path.join(BANKS, SC['out'])
+    NEW_FILES = SC['new_files']
+    LAYER = os.path.join(BANKS, 'layer', *([] if name == 'S1' else [name]))   # its bank file's id (BANK_FILE_<S>)
 BATTLE_ADDR, BATTLE_END = 0x0605C400, 0x0605C608     # banks.h BANK_BATTLE_ADDR; X007's code region ends there
 BT_S1_RULES, BT_NO_SETS = 1, 2                        # banks.h BANK_BT_*
 # S1's engine functions its battles use that S3 lacks (tools/port/transplant.py, the port's choice of them): S1's own
@@ -82,7 +107,7 @@ RELINKED_BATTLE = ('X001', 'X002', 'X003', 'X005', 'X006', 'X007', 'X011', 'X012
 # ids for S1's 12 (0x1D0-0x1DB, tools/port/items.py NEW_BASE, in S1's record order, as the registry's 0x12C-0x137);
 # the builder gives them the registry's ids (the X019, X033 and X023 builds, the scene files' treasure rows) and puts
 # the rows of ids 0x12C-0x13D (the source discs' own) at the end of X002's code region (banks.h BANK_ITEM_ROWS)
-ITEM_REMAP = {0x1D0 + k: 0x12C + k for k in range(12)}
+ITEM_REMAP = {**{0x1D0 + k: 0x12C + k for k in range(12)}, **{0x1E0 + k: 0x138 + k for k in range(6)}}   # S1's, S2's
 ITEM_FIRST, ITEM_ROWS_N, ITEM_ROWS_END = 300, 18, 0x0602D38C       # banks.h BANK_ITEM_FIRST, _ROWS_N, X002's region end
 # S1 item sites in original code a packed scene file keeps (the 12 sites' C, BANK_ITEM_S1, is compiled elsewhere): the
 # pool word's address (X1BTL107's ruin-map test, x1btl107.c:66, the mov.w at 0x0605E692)
@@ -288,7 +313,8 @@ def compare(what):
 # ---- the layer -----------------------------------------------------------------------------------------------------
 # the layer's entry points, in a fixed order: each a 12-byte stub (mov.l, jmp, nop, the address; as the modules' export
 # stubs) right after the head, so the address the other builds name each by (banks_map.h) stays the same whatever the
-# layer's code becomes. Append only
+# layer's code becomes. Append only; a retired entry point keeps its slot as a bare return (RETIRED; banks_map.h
+# leaves it out)
 STUBS = ['bank_reset', 'bank_scene_request', 'bank_new_game_arm', 'bank_before_save', 'bank_after_load', 'bank_fronts',
          'bank_npc_faces', 'bank_leader_face', 'bank_actor_face', 'bank_force_list'] + \
         [f'bank_{s}_{r}' for s in ('s1', 's2', 'pd') for r in ('file_load_cb', 'file_load_whole_cb', 'file_load',
@@ -299,6 +325,7 @@ STUBS = ['bank_reset', 'bank_scene_request', 'bank_new_game_arm', 'bank_before_s
          'bank_s1_complete_save',                     # 12 Nov 2026: S1's ending's COMPLETE save (link_s1)
          'bank_sound_pairs', 'bank_extra_monster', 'bank_sheet_members', 'bank_key_record',   # X007's battle reads
          'bank_cd_stall']                             # 1ST's load job while its queue is paused (the stall watch)
+RETIRED = {'bank_cd_stall'}                           # 12 Nov 2026: 1ST's FIX_CD_STALL does it (216 bytes freed)
 
 
 def layer(a):
@@ -313,13 +340,14 @@ def layer(a):
         obj, elf, ld, so, s = (os.path.join(work, n) for n in ('banks.o', 'banks.elf', 'banks.ld', 'stubs.o', 'stubs.s'))
         flags = [f for f in hybrid.CFLAGS if f not in os.environ.get('HYBRID_EXTRA_CFLAGS', '').split()]
         hybrid.run([hybrid.tool('gcc'), *flags, '-DOPT_SCENARIO_BANKS=1', f'-DBANK_FILE_S3={BANK_S3_ID}',
-                    f'-DBANK_FILE_S1={BANK_S1_ID}', f'-DBANK_BUFFER_BYTES={BUFFER_BYTES}',
+                    f'-DBANK_FILE_{SCEN}={BANK_S1_ID}', f'-DBANK_BUFFER_BYTES={BUFFER_BYTES}',
                     '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', os.path.join(ROOT, 'decomp', 's3', 'banks.c'),
                     '-o', obj])
         asm = ['\t.section .stubs,"ax"', '\t.align 2']
         for n in STUBS:
-            asm += [f'\t.global _stub_{n}', f'_stub_{n}:', '\tmov.l\t1f,r0', '\tjmp\t@r0', '\tnop', '\t.align 2',
-                    f'1:\t.long\t_{n}']
+            asm += [f'\t.global _stub_{n}', f'_stub_{n}:'] + \
+                   (['\trts', '\tnop', '\t.long\t0', '\t.long\t0'] if n in RETIRED else
+                    ['\tmov.l\t1f,r0', '\tjmp\t@r0', '\tnop', '\t.align 2', f'1:\t.long\t_{n}'])
         open(s, 'w').write('\n'.join(asm) + '\n')
         hybrid.run([hybrid.tool('as'), '-big', '-o', so, s])
         lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in hybrid.LIBGCC.items()]
@@ -349,8 +377,14 @@ def layer(a):
     with open(os.path.join(LAYER, 'banks_map.h'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('/* written by tools/decomp/banks_build.py layer: the scenario layer\'s entry points (their stubs, at fixed '
                 'places after its head) and its state (banks.h) */\n')
-        for n in STUBS: f.write(f'#define BANKSYM_{n} 0x{syms["stub_" + n]:08X}\n')
+        for n in STUBS:
+            if n not in RETIRED: f.write(f'#define BANKSYM_{n} 0x{syms["stub_" + n]:08X}\n')
         f.write(f'#define BANKSYM_bank_campaign 0x{syms["bank_campaign"]:08X}\n')
+    main_map = os.path.join(BANKS, 'layer', 'banks_map.h')
+    if LAYER != os.path.dirname(main_map) and (not os.path.exists(main_map) or
+                                               open(main_map).read() != open(os.path.join(LAYER, 'banks_map.h')).read()):
+        sys.exit(f'{SCEN}\'s layer names its entry points elsewhere than {main_map}: build the S1 layer first (the '
+                 'other builds name them by one map)')
     if os.path.exists(os.path.join(NEW, 'decomp', 'include')):
         shutil.copy2(os.path.join(LAYER, 'banks_map.h'), os.path.join(NEW, 'decomp', 'include', 'banks_map.h'))
     code = sum(v for k, v in sizes.items() if k != '.bss')
@@ -400,28 +434,32 @@ def s3_rows():
 
 
 def port():
-    """the S1 port's numbers: scenes.json, the bank data, its file ids -> names"""
+    """the scenario's port's numbers: scenes.json, the bank data, its file ids -> names"""
     j = json.load(open(os.path.join(PORT, 'scenes.json'), encoding='utf-8'))
     names = {int(i): n for i, n in re.findall(r'^file (\d+) (\S+) \d+', open(os.path.join(PORT, 'report.txt'),
                                                                                 encoding='utf-8').read(), re.M)}
-    bd = open(os.path.join(PORT, 'mod', '_SB0000.BIN'), 'rb').read()
+    bd = open(os.path.join(PORT, 'mod', SC['bd']), 'rb').read()
     if bd[:4] != b'SF3B' or struct.unpack_from('>I', bd, 4)[0] != 11: sys.exit('the port\'s bank data is not version 11')
     offs = dict(zip('face npc lead act scen models mfiles shops ng places'.split(), struct.unpack_from('>10I', bd, 40)))
     return j, names, bd, offs
 
 
 def plan():
-    """{name: id} of every file of Complete S1's disc past S3's own and in the places of S3's scene files it reuses;
-    the reused S3 ids; the S1 port's file names in order"""
+    """{name: id} of every file of the Complete disc past S3's own and in the places of S3's files it reuses (S3's
+    own rows' scene files, for S2 also their text files: SC['reuse']); the reused S3 ids; the port's file names"""
     s3 = dict(s3_files())
     rows = s3_rows()
     j, names, bd, offs = port()
     keep = {rows[r][1] for r in BOOT_ROWS}                    # the boot's scene files
-    s1_s3 = {v for v in j['file_maps']['S1'] if v < FIRST_NEW}   # S3 files S1's map shares
-    reuse = sorted({r[1] for r in rows if r[1] > 0} - keep - s1_s3)
+    for r in BOOT_ROWS: keep |= {rows[r][k] for k in SC['reuse']}
+    s1_s3 = {v for v in j['file_maps'][SCEN] if v < FIRST_NEW}   # S3 files the scenario's map shares
+    reuse = []
+    never = {i for i, n in s3.items() if n in ('X5SAMPLE.BIN', 'X5SHOP_T.BIN')}   # (the sample and debug shop texts)
+    for k in SC['reuse']:                                         # the row's X1 (1), X5 (3)
+        reuse += sorted({r[k] for r in rows if 0 < r[k] < FIRST_NEW} - keep - s1_s3 - set(reuse) - never)
     for i in reuse:
-        if not s3[i].startswith('X1'): sys.exit(f'{i} {s3[i]}: not a scene file')
-    s1 = [n for i, n in sorted(names.items()) if n != '_SB0000.BIN']
+        if not s3[i].startswith(('X1', 'X5')): sys.exit(f'{i} {s3[i]}: not a scene or text file')
+    s1 = [n for i, n in sorted(names.items()) if n != SC['bd']]
     s1 = sorted(s1, key=lambda n: (not n.startswith('_SS'), n))   # the scene files into S3's scene files' places
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
     nxt = FIRST_NEW + len(NEW_FILES)
@@ -670,13 +708,34 @@ def s1_battle_builds(bd, img, rep):
     return out, img(bgf)
 
 
-def s1_new_game_values():
-    """S1's own new game (its X033 export 0, read from the player's S1 disc): the version word and the gold"""
-    x33 = open(os.path.join(WORK, 'S1', 'X033.BIN'), 'rb').read()
-    ver = struct.unpack_from('>I', x33, 0x06078308 - 0x06078000)[0]     # mov.l @(0x06078308),r1 at 0x060781CE
-    gold = struct.unpack_from('>H', x33, 0x060782B0 - 0x06078000)[0]    # mov.w @(0x060782B0),r1 at 0x060781DA
-    if ver >> 4 != 0xF31 or not 0 < gold < 100000: sys.exit(f'S1 X033: unexpected new-game values {ver:#x} {gold}')
+def new_game_values():
+    """the scenario's own new game (its X033 export 0, read from the player's disc): the version word and the gold
+    (S1: mov.l @(0x06078308),r1 at 0x060781CE, mov.w @(0x060782B0),r1 at 0x060781DA; S2: 0x060781F2, 0x060781FE)"""
+    x33 = open(os.path.join(WORK, SCEN, 'X033.BIN'), 'rb').read()
+    ver = struct.unpack_from('>I', x33, SC['ver_at'] - 0x06078000)[0]
+    gold = struct.unpack_from('>H', x33, SC['gold_at'] - 0x06078000)[0]
+    if ver >> 4 != 0xF30 + SC['bank'] or not 0 < gold < 100000:
+        sys.exit(f'{SCEN} X033: unexpected new-game values {ver:#x} {gold}')
     return ver, gold
+
+
+def map_runs(m, img):
+    """the bank's file map as runs (banks.h BankFile.map_at): {u16 runs, u16 0, runs x {u16 first, u16 id}}; a run's
+    files first.. are this disc's id, id + 1, ..; 0xFFFF: not on this disc; the last run past the map's end"""
+    out, prev = [], None
+    for k, v in enumerate(m):
+        d = 0xFFFF if v == 0xFFFF else img(v)
+        if d == 0xFFFF:
+            if prev is None or prev[1] != 0xFFFF: out.append((k, 0xFFFF))
+        elif prev is None or prev[1] == 0xFFFF or d != prev[1] + k - prev[0]:
+            out.append((k, d))
+        prev = out[-1]
+    if out[-1][1] != 0xFFFF: out.append((len(m), 0xFFFF))
+    for k, v in enumerate(m):                                   # checked: each id back through the runs
+        r = max(x for x in out if x[0] <= k)
+        if (0xFFFF if v == 0xFFFF else img(v)) != (0xFFFF if r[1] == 0xFFFF else r[1] + k - r[0]):
+            sys.exit(f'map_runs: id {k}')
+    return struct.pack('>HH', len(out), 0) + b''.join(struct.pack('>HH', a, b) for a, b in out)
 
 
 HEAD = 76                                         # sizeof(BankFile), banks.h
@@ -705,7 +764,7 @@ def banks(a):
     j, names, bd, offs = port()
     img = unified_to_image(ids, names)
     s3 = {n: i for i, n in s3_files()}
-    rep = [f'Complete S1: {nxt} directory entries (S3 2-1185, {len(reuse)} of S3\'s scene files\' places reused, '
+    rep = [f'Complete {SCEN}: {nxt} directory entries (S3 2-1185, {len(reuse)} of S3\'s scene and text files\' places reused, '
            f'{nxt - FIRST_NEW} after S3\'s; the table holds {(0x00210000 - 0x0020B400) // 12})']
     if nxt > (0x00210000 - 0x0020B400) // 12: sys.exit(rep[0] + ': too many')
     # per-bank builds: X033 with S1's start rows, X022 with S1's face table
@@ -728,7 +787,7 @@ def banks(a):
     room = next(k for k in range(0, 60 * 32 + 1, 32) if old[k] == 0xFF)
     if len(rows33) > room: sys.exit(f'S1\'s {len(rows33) // 32} start rows don\'t fit X033\'s {room // 32}')
     x33[at:at + len(rows33) + 1] = rows33 + b'\xFF'
-    open(os.path.join(OUT_BANKS, '_S1X033.BIN'), 'wb').write(x33)
+    open(os.path.join(OUT_BANKS, SC['pre'] + 'X033.BIN'), 'wb').write(x33)
     x22 = bytearray(open(module_of('X022.BIN'), 'rb').read())
     s3x22 = open(os.path.join(WORK, 'S3', 'X022.BIN'), 'rb').read()
     at22 = 0x060765B0 - 0x06070000
@@ -738,21 +797,23 @@ def banks(a):
         f, o, z = struct.unpack_from('>III', bd, offs['face'] + 12 * k)
         faces += struct.pack('>III', img(f), o, z)
     x22[at22:at22 + 3600] = faces
-    open(os.path.join(OUT_BANKS, '_S1X022.BIN'), 'wb').write(x22)
+    open(os.path.join(OUT_BANKS, SC['pre'] + 'X022.BIN'), 'wb').write(x22)
     # X008 with S1's X008 slot 10 data (the force members' field sprite parts, S1 disc 0x0605C250, 52 bytes a
     # character) for characters 0-20, ending where X008's code region ends (the original's layout: 0x0605B09C)
     x08 = bytearray(open(module_of('X008.BIN'), 'rb').read())
+    if SCEN != 'S1': x08 = None                      # (S2's scene C reads no X008 data of its own disc)
     head08 = open(module_of('X008.BIN') + '.map', encoding='utf-8').readline()
     lo08, hi08 = (int(x, 16) for x in re.search(r'the region ([0-9A-F]{8})-([0-9A-F]{8})', head08).groups())
     end08 = int(re.search(r'the code ends at ([0-9A-F]{8})', head08).group(1), 16)
     size08 = S1_PARTS_N * 52
-    if S1_PARTS + size08 != hi08 or end08 > S1_PARTS or \
-            x08[S1_PARTS - 0x06054500:hi08 - 0x06054500] != b'\x00\x09' * (size08 // 2):   # free: the relink's nops
+    if x08 is not None and (S1_PARTS + size08 != hi08 or end08 > S1_PARTS or
+                            x08[S1_PARTS - 0x06054500:hi08 - 0x06054500] != b'\x00\x09' * (size08 // 2)):   # the nops
         sys.exit(f'X008\'s code region ({lo08:08X}-{hi08:08X}, code to {end08:08X}) has no room at {S1_PARTS:08X}')
-    s1x08 = open(os.path.join(WORK, 'S1', 'X008.BIN'), 'rb').read()
-    src08 = 0x0605C250 - 0x06056000
-    x08[S1_PARTS - 0x06054500:S1_PARTS - 0x06054500 + size08] = s1x08[src08:src08 + size08]
-    open(os.path.join(OUT_BANKS, '_S1X008.BIN'), 'wb').write(x08)
+    if x08 is not None:
+        s1x08 = open(os.path.join(WORK, 'S1', 'X008.BIN'), 'rb').read()
+        src08 = 0x0605C250 - 0x06056000
+        x08[S1_PARTS - 0x06054500:S1_PARTS - 0x06054500 + size08] = s1x08[src08:src08 + size08]
+        open(os.path.join(OUT_BANKS, '_S1X008.BIN'), 'wb').write(x08)
     # X002 (the engine's, every bank) with the rows of the scenarios' own items at its code region's end
     x02 = bytearray(open(module_of('X002.BIN'), 'rb').read())
     lo02, hi02, end02, _ = relinked_maps(('X002',))['X002']
@@ -782,22 +843,24 @@ def banks(a):
         rep.append(f'{m}: the spells\' icon table at {nsp:08X}, the items\' (318) at {nitm:08X} (its code ends at {end:08X})')
     rep.append(f'ITEM_CG.DAT: {len(cg)} bytes ({len(cg) - 96380} appended); ids {ITEM_FIRST:#x}-: offsets '
                + ' '.join(f'{o:#x}' for o in icon_offs))
-    rep.append(f'per-bank builds: X033 with S1\'s {len(rows33) // 32} start rows (of {room // 32}), X022 with S1\'s face '
-               f'table (300 faces), X008 with S1\'s field sprite parts (characters 0-{S1_PARTS_N - 1} at '
-               f'{S1_PARTS:08X}; its code ends at {end08:08X})')
-    # the S1 bank file
-    ver, gold = s1_new_game_values()
-    bank = j['banks']['1']
+    rep.append(f'per-bank builds: X033 with {SCEN}\'s {len(rows33) // 32} start rows (of {room // 32}), X022 with its face '
+               f'table (300 faces)' + (f', X008 with S1\'s field sprite parts (characters 0-{S1_PARTS_N - 1} at '
+               f'{S1_PARTS:08X}; its code ends at {end08:08X})' if x08 is not None else ''))
+    # the scenario's bank file
+    ver, gold = new_game_values()
+    bank = j['banks'][str(SC['bank'])]
     rowsb = b''
     for r in bank['rows']:
         rowsb += struct.pack('>8H', int(r['location'], 16), img(r['x1']), int(r['chp'], 16), img(r['x5']),
                              int(r['music'], 16), img(r['mpd']), int(r['unknown'], 16), img(r['chr']))
-    m = j['file_maps']['S1']
-    mapb = struct.pack('>HH', len(m), 0) + b''.join(struct.pack('>H', img(v) if v != 0xFFFF else 0xFFFF) for v in m)
-    battle, bgf = s1_battle_builds(bd, img, rep)
-    sw = [(s3['X033.BIN'], ids['_S1X033.BIN']), (s3['X022.BIN'], ids['_S1X022.BIN']), (s3['X008.BIN'], ids['_S1X008.BIN'])]
-    sw += [(s3[m], ids['_S1' + m]) for m in ('X019.BIN', 'X007.BIN', 'X013.BIN', 'X014.BIN', 'X017.BIN', 'X023.BIN')]
-    sw += [(s3['BTLENKEI.DAT'], bgf), (s3['FACE64M.DAT'], ids['_S1F64M.DAT']), (s3['ENEMY.CHP'], ids['_S1ENEMY.CHP'])]
+    mapb = map_runs(j['file_maps'][SCEN], img)
+    pre = SC['pre']
+    sw = [(s3['X033.BIN'], ids[pre + 'X033.BIN']), (s3['X022.BIN'], ids[pre + 'X022.BIN'])]
+    if x08 is not None: sw.append((s3['X008.BIN'], ids['_S1X008.BIN']))
+    if SC['battles']:
+        battle, bgf = s1_battle_builds(bd, img, rep)
+        sw += [(s3[m], ids['_S1' + m]) for m in ('X019.BIN', 'X007.BIN', 'X013.BIN', 'X014.BIN', 'X017.BIN', 'X023.BIN')]
+        sw += [(s3['BTLENKEI.DAT'], bgf), (s3['FACE64M.DAT'], ids['_S1F64M.DAT']), (s3['ENEMY.CHP'], ids['_S1ENEMY.CHP'])]
     swaps = b''.join(struct.pack('>HH', a, b) for a, b in sw)
     fr = bank['fronts']
     frb = struct.pack('>HH', len(fr), 0)
@@ -826,12 +889,12 @@ def banks(a):
     for n, b in blocks:
         at_[n] = o; o += len(b) + (-len(b) % 4)
     resident = o
-    if resident > BUFFER_BYTES: sys.exit(f'S1\'s resident part is {resident} bytes: more than the buffer\'s {BUFFER_BYTES}')
+    if resident > BUFFER_BYTES: sys.exit(f'{SCEN}\'s resident part is {resident} bytes: more than the buffer\'s {BUFFER_BYTES}')
     # the new game right after the resident part, inside the buffer's read (banks.c bank_new_game reads it there)
-    if o + len(newg) > BUFFER_BYTES: sys.exit(f'S1\'s new game ends past the buffer ({o + len(newg)})')
+    if o + len(newg) > BUFFER_BYTES: sys.exit(f'{SCEN}\'s new game ends past the buffer ({o + len(newg)})')
     at_['ng'] = o
-    # first entry: leader 0 (Synbios), scenario 1, force 1, front mode 0 (S1's X033 and X002 new game)
-    head = bank_head(1, 1, (0, 1, 1, 0), resident, len(bank['rows']), 0, 1, len(sw), rows=at_['rows'], map=at_['map'],
+    # first entry: S1 leader 0 (Synbios), scenario 1, force 1; S2 leader 20 (Medion), scenario 2, force 2; front mode 0
+    head = bank_head(SC['bank'], SC['bank'], SC['first'], resident, len(bank['rows']), 0, 1, len(sw), rows=at_['rows'], map=at_['map'],
                      swaps=at_['swaps'], fronts=at_['fronts'], npc=at_['npc'], lead=at_['lead'], ng=at_['ng'],
                      act=at_['act'], portals=at_['portals'])
     f = bytearray(head)
@@ -839,27 +902,27 @@ def banks(a):
         f += bytes(at_[n] - len(f)) + b
     f += bytes(at_['ng'] - len(f)) + newg
     f += bytes(pad_to(len(f)) - len(f))
-    open(os.path.join(OUT_BANKS, '_BANK1.BIN'), 'wb').write(f)
-    rep.append(f'S1 bank file: {len(f)} bytes, resident {resident} (head {HEAD}, ' + ', '.join(f'{n} {len(b)}' for n, b in blocks)
+    open(os.path.join(OUT_BANKS, f'_BANK{SC["bank"]}.BIN'), 'wb').write(f)
+    rep.append(f'{SCEN} bank file: {len(f)} bytes, resident {resident} (head {HEAD}, ' + ', '.join(f'{n} {len(b)}' for n, b in blocks)
                + f'); new game: scene {sc} entry {en}, joins {joins}, gold {gold}, version {ver:#x}, X033 file '
                  f'{s3["X033.BIN"]}; swaps ' + ', '.join(f'{a} -> {b}' for a, b in sw))
     # the S3 bank file: no tables of its own; one portal, Complete S1's start: S3's opening (0x2B) after a new game
-    portal = struct.pack('>HBBHH', 0x2B, 1, 1, sc, en)          # BankPortal: number, bank 1, BANK_PORTAL_NEW_GAME
+    portal = struct.pack('>HBBHH', 0x2B, SC['bank'], 1, sc, en)  # BankPortal: number, the bank, BANK_PORTAL_NEW_GAME
     head = bank_head(0, 0, (0, 0, 0, 0), HEAD + len(portal), 0, 0, 1, 0, portals=HEAD)
     open(os.path.join(OUT_BANKS, '_BANK0.BIN'), 'wb').write(head + portal + bytes(pad_to(HEAD + len(portal)) - HEAD - len(portal)))
-    rep.append(f'S3 bank file: {HEAD + len(portal)} bytes: S3\'s own tables; portal 0x2B (after a new game) -> bank 1 scene '
-               f'{sc} entry {en} with its new game (provisional: Complete S1 has no opening menu)')
+    rep.append(f'S3 bank file: {HEAD + len(portal)} bytes: S3\'s own tables; portal 0x2B (after a new game) -> bank '
+               f'{SC["bank"]} scene {sc} entry {en} with its new game (provisional: Complete {SCEN} has no opening menu)')
     json.dump(dict(ids=ids, reuse=reuse, entries=nxt), open(os.path.join(OUT_BANKS, 'plan.json'), 'w'), indent=0)
     open(os.path.join(OUT_BANKS, 'banks.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
 
 # ---- the image -----------------------------------------------------------------------------------------------------
-def s1_scene_files():
+def scene_files():
     """{port file name: the S1 build to put on the disc}: the relinked build where relink.py made one, else the packed
     hybrid (Work/banks/new_opt/S1), else the port's own file (listed: its loads go to SF3X's cartridge thunks)"""
-    idx = json.load(open(os.path.join(WORK, 'decomp_build', 'S1', 'originals', 'index.json')))
-    b = os.path.join(BANKS, 'new_opt', 'S1')
+    idx = json.load(open(os.path.join(WORK, 'decomp_build', SCEN, 'originals', 'index.json')))
+    b = os.path.join(BANKS, 'new_opt', SCEN)
     out, missing = {}, []
     for x1, v in idx.items():
         pn = os.path.basename(v['file'])
@@ -879,25 +942,30 @@ def cart_words(path):
             for v in [struct.unpack_from('>I', d, o)[0]] if 0x02431200 <= v < 0x024313C0 or 0x02718000 <= v < 0x027191E0]
 
 
-def link_s1(scenes, rep):
+def link_scenes(scenes, rep):
     """the words naming SF3X's cartridge code in the built S1 scene files, linked to what replaces it (12 Nov 2026):
     the battle headers' terrain slots 37-40 and the three S1 battle functions the scenes call to S1's own code in S1's
     X007 and X013 builds (`banks`: s1_functions.json); SF3X's loader thunks and the field functions the layer has in C,
     where original code the packed files keep still names them (X1BTL101, X1BTL103), to the layer's entry points
     (banks_map.h). A copy of each file changed: Work/banks/s1link. {port file name: path}"""
-    fns = {int(k, 16): v for k, v in json.load(open(os.path.join(OUT_BANKS, 's1_functions.json'))).items()}
     syms = {m.group(1): int(m.group(2), 16) for m in re.finditer(r'#define BANKSYM_(\w+) 0x([0-9A-F]{8})',
                                                                   open(os.path.join(LAYER, 'banks_map.h')).read())}
-    to = {**fns, **{a: syms[n] for a, n in S1_CART_LAYER.items()}}
-    d_out = os.path.join(BANKS, 's1link')
+    if SCEN == 'S1':
+        fns = {int(k, 16): v for k, v in json.load(open(os.path.join(OUT_BANKS, 's1_functions.json'))).items()}
+        to = {**fns, **{a: syms[n] for a, n in S1_CART_LAYER.items()}}
+    else:                                          # SF3X's loader thunks for S2 (source 0, banks.h BANK_THUNK_S2)
+        to = {0x02431200 + 8 * r: syms[n if n.startswith('bank_') else f'bank_s2_{n}'] for r, n in enumerate(
+            ('file_load_cb', 'file_load_whole_cb', 'file_load', 'file_load_part', 'file_load_wait',
+             'file_load_part_wait', 'bank_force_list', 'voice_play'))}
+    d_out = os.path.join(BANKS, SCEN.lower() + 'link')
     os.makedirs(d_out, exist_ok=True)
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'port'))
     import items as port_items
-    idx = json.load(open(os.path.join(WORK, 'decomp_build', 'S1', 'originals', 'index.json')))
+    idx = json.load(open(os.path.join(WORK, 'decomp_build', SCEN, 'originals', 'index.json')))
     x1_of = {os.path.basename(v['file']): x1 for x1, v in idx.items()}
     out, count, treasure = {}, {}, {}
     for n, p in scenes.items():
-        kept = S1_KEPT_ITEM_SITES.get(x1_of.get(n), ())
+        kept = S1_KEPT_ITEM_SITES.get(x1_of.get(n), ()) if SCEN == 'S1' else ()
         if kept:                                   # S1 item ids in original code a packed file keeps (its C's
             d = bytearray(open(p, 'rb').read())    # BANK_ITEM_S1 isn't compiled there): the pool word, checked
             for at in kept:
@@ -923,7 +991,7 @@ def link_s1(scenes, rep):
         q = os.path.join(d_out, n)
         open(q, 'wb').write(d)
         out[n] = q
-    rep.append(f'S1 scene files linked: {len(out)} files, ' + ', '.join(f'{v:08X} -> {to[v]:08X} x{c}'
+    rep.append(f'{SCEN} scene files linked: {len(out)} files, ' + ', '.join(f'{v:08X} -> {to[v]:08X} x{c}'
                                                                       for v, c in sorted(count.items()))
                + f'; treasure rows with S1\'s own items to the registry\'s ids: {treasure}')
     return out
@@ -947,21 +1015,21 @@ def image(a):
         if n.startswith('X1') and i not in reuse and os.path.exists(os.path.join(s3sc, n)): replace[n] = os.path.join(s3sc, n)
     add = {'_BANKL.BIN': os.path.join(LAYER, '_BANKL.BIN')}
     for n in NEW_FILES[1:]: add[n] = os.path.join(OUT_BANKS, n)
-    scenes, missing = s1_scene_files()
-    scenes.update(link_s1(scenes, rep))
+    scenes, missing = scene_files()
+    scenes.update(link_scenes(scenes, rep))
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
     cart = {n: cart_words(p) for n, p in scenes.items()}
     cart = {n: w for n, w in cart.items() if w}
-    rep.append(f'S1 scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
+    rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
                f'relinked), not built (the port\'s own, SF3X\'s calls): {missing or "none"}')
-    rep.append(f'built S1 scene files with words naming cartridge RAM: {len(cart)}' +
+    rep.append(f'built {SCEN} scene files with words naming cartridge RAM: {len(cart)}' +
                ''.join(f'\n  {n}: ' + ' '.join(f'{o:08X}={v:08X}' for o, v in w[:6]) + (' ...' if len(w) > 6 else '')
                        for n, w in sorted(cart.items())))
-    out_dir = os.path.join(IMAGES, a.name or 's1')
+    out_dir = os.path.join(IMAGES, a.name or SCEN.lower())
     os.makedirs(out_dir, exist_ok=True)
-    tmp = os.path.join(out_dir, 'SF3 Complete S1')
+    tmp = os.path.join(out_dir, f'SF3 Complete {SCEN}')
     build_disc.build(os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue', tmp, replace, add, repack=False)
     order_root(tmp + ' (Track 1).bin', ids, reuse, s3)
     rep.append(f'image: {tmp}.cue ({len(replace)} S3 files replaced, {len(add)} added)')
@@ -1016,7 +1084,10 @@ def main():
     ap.add_argument('--cache', help='the analysis cache folder under Work/banks (BANKS_CACHE)')
     ap.add_argument('--refout', help='the ref builds: folder under Work/banks (default ref)')
     ap.add_argument('--newout', help='the option-off new builds: folder under Work/banks (default new)')
+    ap.add_argument('--scenario', default='S1', choices=sorted(SCENARIOS),
+                    help='layer, banks, image: the scenario the Complete image carries (default S1)')
     a = ap.parse_args()
+    use_scenario(a.scenario)
     global NEW, REF, CACHE, REFOUT, NEWOUT
     if a.copy_dir: NEW = os.path.normpath(os.path.join(ROOT, '..', a.copy_dir))
     if a.ref_copy: REF = os.path.normpath(os.path.join(ROOT, '..', a.ref_copy))

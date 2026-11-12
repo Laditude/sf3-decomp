@@ -1005,7 +1005,7 @@ ORIG(0x0605EF64) void f_0605EF64(int param_1)
   x003_msg_arg_set(param_1,1);
   base[5] = v;
   x012_e19(-1,a);
-  iVar1 = f_0605F034(0x1e3);
+  iVar1 = f_0605F034(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_4));
   if (iVar1 == 0) {
     base[5] = v + 1;
     x012_e19(-1,a);
@@ -1034,7 +1034,7 @@ ORIG(0x060606E8) undefined4 f_060606E8(void)
   iVar1 = x002_get_unit_record(0x20);
   uVar3 = f_06060E4C();
   *(u8 *)(iVar1 + 0x47) = uVar3;
-  f_06060D08(0x1e3,0x9d1);
+  f_06060D08(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_4),0x9d1);
   uVar2 = x002_force_nibble_get(0x88);
   if ((uVar2 & 7) == 2) {
     iVar1 = x002_get_unit_record(0x22);

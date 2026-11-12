@@ -49,8 +49,8 @@ ORIG(0x0605E1F4) undefined4 f_0605E1F4(undefined4 param_1,int param_2,int param_
     }
     iVar1 = x002_flag_test(0x213);
     if ((iVar1 != 0) && (iVar1 = x002_flag_test(0x956), iVar1 == 0)) {
-      a0 = 0x1e5;
-      iVar1 = f_0605E7C0(0x1e5);
+      a0 = BANK_ITEM_S2(ITEM_S2_RUIN_MAP_6);
+      iVar1 = f_0605E7C0(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_6));
       if (iVar1 != 0) {
         x002_cutscene_begin();
         iVar1 = x012_occ_build(a0,param_2);
@@ -258,7 +258,7 @@ ORIG(0x06060750) undefined4 f_06060750(short param_1)
 
 ORIG(0x06060804) undefined4 f_06060804(void)
 {
-  f_06060838(0x1e5,0x9d3);
+  f_06060838(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_6),0x9d3);
   return 1;
 }
 
@@ -301,7 +301,7 @@ ORIG(0x0605E688) void f_0605E688(int param_1,int param_2,int param_3,int param_4
   x003_msg_arg_set(param_1,1);
   (*(volatile u32 *)0x06023B04) = v;
   x012_e19(-1,w);
-  iVar1 = f_0605E7C0(0x1e5);
+  iVar1 = f_0605E7C0(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_6));
   if (iVar1 == 0) {
     (*(volatile u32 *)0x06023B04) = v - 4;
     x012_e19(-1,w);

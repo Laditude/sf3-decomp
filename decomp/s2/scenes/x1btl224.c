@@ -528,7 +528,7 @@ ORIG(0x06060508) undefined4 f_06060508(void)
     *(undefined2 *)(iVar1 + 0x82) = 0;
     *(undefined1 *)(iVar1 + 0x99) = 0;
   }
-  f_06060D18(0x1e4,0x933);
+  f_06060D18(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_5),0x933);
   return 1;
 }
 
@@ -640,7 +640,7 @@ ORIG(0x0605EC98) void f_0605EC98(int param_1)
   int unit;
 
   unit = x007_object_id_alloc(param_1);
-  if (f_0605EC20(0x1e4, &pipe_frame[0], &pipe_frame[1]) == 0) {
+  if (f_0605EC20(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_5), &pipe_frame[0], &pipe_frame[1]) == 0) {
     if (param_1 == 0x78) {
       return;
     }

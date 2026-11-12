@@ -224,10 +224,18 @@ s32 bank_actor_face(u32 actor)
 
 /* ---- file ids ----------------------------------------------------------------------------------------------- */
 
+/* the map as runs (banks.h BankFile.map_at): the last run whose first id is <= id, by halves */
 u32 bank_file(u32 source, u32 id)
 {
     const u16 *m = bank_block && bank_block->source == source ? (const u16 *)at(bank_block->map_at) : 0;
-    if (m && id < m[0] && m[2 + id] != 0xFFFF) return m[2 + id];
+    u32 lo = 0, hi, k;
+    if (m && (hi = m[0]) != 0) {
+        while (hi - lo > 1) {
+            k = (lo + hi) >> 1;
+            if (m[2 + 2 * k] <= id) lo = k; else hi = k;
+        }
+        if (m[2 + 2 * lo] <= id && m[3 + 2 * lo] != 0xFFFF) return m[3 + 2 * lo] + id - m[2 + 2 * lo];
+    }
     bank_file_miss = id;
     return id;
 }
@@ -409,36 +417,9 @@ s32 bank_s1_complete_save(void)
     return 0;
 }
 
-/* 1ST's CD load queue stalled (BUGS_AND_FIXES "S1 battle 1: Dantares's attack never loads"; SF3X build 55,
- * cart/boot.c cd_queue_tick, as the reference image runs it; 12 Nov 2026). The queue's job (0x06011CA0) pauses
- * (0x0602154C) when GFS has nothing to serve, and only a new request lifts the pause; when the open files' read-ahead
- * (X014's model and stage files queued with no address: their whole length set reading) fills the CD block's 200
- * sectors, the read being served can't go on, the pause stays and the waiting code only polls (S1 battles 107-109:
- * X8PC01X 142, the stage 33, a model 52 sectors, then the combat's sound bank queued). The job calls this while
- * paused: after 30 calls on the same stalled read (its record and frame count unchanged) the open files no queued
- * record uses are stopped and closed, as 1ST's s1st_load_drop does (their later reads open them again), and the
- * pause is lifted. Files with a queued record stay open (SF3X's first version closed one under transfer) */
-static u32 cd_stall[2];                                         /* the stalled read's key, the calls on it */
-void bank_cd_stall(void)
-{
-    u32 *rec = (u32 *)0x06024400, *s = (u32 *)LOAD_SLOT(0);   /* records: +0 file id, +24 state (0 done) */
-    u32 cur = MEM32(0x06028310), key, k, i;
-    if (MEM32(0x06021548) || cur > 15 || !rec[cur * 8 + 6])   /* the records being changed; no read pending */
-        return;
-    key = cur << 16 ^ MEM32(0x06021554);                        /* the record, the frames its read has taken */
-    if (key != cd_stall[0]) { cd_stall[0] = key; cd_stall[1] = 0; }
-    if (++cd_stall[1] <= 30) return;
-    cd_stall[1] = 0;
-    for (k = 0; k < 8; k++, s += 3) {
-        if (!s[2] || !s[1]) continue;
-        for (i = 0; i < 16 && !(rec[i * 8 + 6] && rec[i * 8] == s[0]); i++) ;
-        if (i < 16) continue;
-        gfs_stop(s[2]);
-        gfs_close(s[2]);
-        s[0] = s[1] = s[2] = 0;
-    }
-    MEM32(0x0602154C) = 0;                                      /* the pause lifted */
-}
+/* (1ST's CD load queue stall, BUGS_AND_FIXES "S1 battle 1: Dantares's attack never loads": the layer's own watch,
+ * bank_cd_stall, was retired 12 Nov 2026; the engine fix OPT_FIX_CD_STALL in 1ST's load job does it for every build,
+ * SCENARIO_BANKS.md 13.8.8. Its stub slot stays, a bare return: banks_build.py STUBS) */
 
 /* ---- gold and storage per force ----------------------------------------------------------------------------- */
 

@@ -76,14 +76,14 @@ ORIG(0x0605E0F4) void f_0605E0F4(void)
     if (iVar1 == 0) {
       (*(volatile u32 *)0x06023B04) = 0x979;
       x022_say(0x44,0x80);
-      iVar1 = x022_give_item_force(0x1e4,0);
+      iVar1 = x022_give_item_force(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_5),0);
       if (iVar1 == -1) {
         (*(volatile u32 *)0x06023B04) = 0x988;
         x022_say(-1,0x80);
         s1st_sound_cmd(0x108);
         (*(volatile u32 *)0x06023B04) = 0x986;
         x022_say(0x44,0x80);
-        x002_depot_add(0x1e4);
+        x002_depot_add(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_5));
       }
       (*(volatile u32 *)0x06023B04) = 0x97a;
       x022_say(0x44,0x80);

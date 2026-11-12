@@ -45,6 +45,7 @@
 #define BANK_ITEM_ROWS_N    18                      /* S1's 12 (0x12C-0x137) and S2's 6 (0x138-0x13D) */
 #define BANK_ITEM_ROWS      (0x0602D38C - BANK_ITEM_ROWS_N * 24)   /* X002's relinked code region ends at 0x0602D38C */
 #define BANK_ITEM_S1(id)    (OPT_SCENARIO_BANKS ? (id) : (id) - 0x12C + 0x1D0)
+#define BANK_ITEM_S2(id)    (OPT_SCENARIO_BANKS ? (id) : (id) - 0x138 + 0x1E0)   /* S2's 6 (SF3X's 0x1E0-0x1E5) */
 #define BANK_ITEM_LAST      (OPT_SCENARIO_BANKS ? BANK_ITEM_FIRST + BANK_ITEM_ROWS_N - 1 : 0x12B)   /* the lists' last */
 
 /* Their text (12 Nov 2026). S3's item names (0x51C + id) run into the monster names at 0x648 and its descriptions
@@ -333,8 +334,10 @@ typedef struct {
     u16 dir;                /* the bank's directory: its file id in the root directory, 0 = the root */
     u32 rows_at;            /* the scene table: rows x 16 bytes (X002's row: area, X1, battle id, X5, music, MPD,
                              * front mode, CHR; file ids of this disc) */
-    u32 map_at;             /* {u16 count, u16 pad, u16 ids[count]}: the source disc's file k is this disc's ids[k]
-                             * (0xFFFF: not on this disc) */
+    u32 map_at;             /* {u16 runs, u16 pad, runs x {u16 first, u16 id}}: the source disc's files first ..
+                             * (the next run's first - 1) are this disc's id, id + 1, .. (id 0xFFFF: not on this disc),
+                             * runs by first, the first run's 0, the last run's past the source disc's last file with
+                             * id 0xFFFF (12 Nov 2026: runs instead of one id a file, so S2's map fits the buffer) */
     u32 swaps_at;           /* swaps x {u16 engine file, u16 the bank's file}: X019 (monster stats), X022 (faces),
                              * X023 (shops), X033 (new-game rows), X007/X013/X014 (battle tables), FACE64M.DAT ... */
     u32 fronts_at;          /* {u16 count, u16 pad, count x 40 bytes}: X002's per-front maps (0x06030264's layout) */
@@ -450,7 +453,6 @@ typedef struct {
 #define BANKSYM_bank_extra_monster  0
 #define BANKSYM_bank_sheet_members 0
 #define BANKSYM_bank_key_record     0
-#define BANKSYM_bank_cd_stall       0
 #endif
 #if !defined(BANKS_SELF)
 /* the engine's calls (modules): the layer's functions at their link addresses, each called only once the layer is
@@ -473,8 +475,6 @@ typedef struct {
 #define bank_extra_monster  ((s32 (*)(s32))BANKSYM_bank_extra_monster)
 #define bank_sheet_members  ((s32 (*)(s32, s16 *))BANKSYM_bank_sheet_members)
 #define bank_key_record     ((u8 *(*)(s32))BANKSYM_bank_key_record)
-/* 1ST's load job while its queue is paused (12 Nov 2026): the stall watch (banks.c) */
-#define bank_cd_stall       ((void (*)(void))BANKSYM_bank_cd_stall)
 #endif
 
 #if OPT_SCENARIO_BANKS && defined(BANKS_SELF)
@@ -504,9 +504,6 @@ s32 bank_extra_monster(s32 k);
 s32 bank_sheet_members(s32 mode, s16 *list);
 u8 *bank_key_record(s32 id);
 s32 bank_s1_complete_save(void);
-/* 1ST's CD load queue paused on a read that can't go on (the open files' read-ahead fills the CD block's buffer):
- * after 30 such calls the files no queued read uses closed and the pause lifted (SF3X build 55's watchdog) */
-void bank_cd_stall(void);
 /* the state (resident; banks.c) */
 extern BankCampaign bank_campaign;
 

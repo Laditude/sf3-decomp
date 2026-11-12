@@ -88,7 +88,7 @@ them).
 |---|---|---|
 | head | yes | magic 'BANK', version, bank, source scene set, the game-state bytes for the first entry, counts, offsets |
 | rows | yes | the scene table, this disc's file ids |
-| map | yes | {u16 count, u16 ids}: source file k is this disc's ids[k]; 0xFFFF not on this disc |
+| map | yes | {u16 runs, u16 pad, runs x {u16 first, u16 id}}: the source's files from first on are this disc's id, id + 1, ...; 0xFFFF not on this disc (12 Nov 2026: runs, §13.9; was one id a file) |
 | swaps | yes | {u16 engine file, u16 the bank's file}: X019, X007, X013, X014, X017, X022, X023, X033, FACE64M.DAT, ENEMY*.CHP, BTLENKEI.DAT ... |
 | fronts | yes | X002's per-front maps |
 | NPC faces, leader faces | yes | X002 export 67's tables |
@@ -550,20 +550,20 @@ keeps such a cast and names only the number.)
 
 | Item | Bytes | Where |
 |---|---|---|
-| the layer's code and constants | 6,472 (12 Nov 2026; of it the 45 entry stubs 540, S1's 5 engine functions and its actor numbering about 550, X007's battle reads and S1's COMPLETE save about 250, the CD queue's stall watch 216, §13.8.8) | 0x06024620, 1ST's old directory table |
-| its state | 9,120: the resident buffer 6,144 (3 sectors: S1's resident part is 6,060 and its new game 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 28 | the same |
-| **the layer, in all** | **15,592** of the old table's 15,600 (12 Nov: 15,056; 12 Nov before the stall watch: 15,356) | |
-| GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,619) | work RAM-L 0x0020B400-0x0020FFFF |
+| the layer's code and constants | 6,308 (12 Nov 2026, §13.9; of it the 45 entry stubs 540, S1's 5 engine functions and its actor numbering about 550, X007's battle reads and S1's COMPLETE save about 250, the map's look-up by runs about 90; the CD queue's stall watch, 216, retired) | 0x06024620, 1ST's old directory table |
+| its state | 9,112: the resident buffer 6,144 (3 sectors: S1's resident part is 4,384 with the map as runs, S2's 5,500; their new games 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 20 | the same |
+| **the layer, in all** | **15,420** of the old table's 15,600 (12 Nov: 15,592 with the stall watch and one map id a file; 15,056 before X007's reads) | |
+| GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,619, Complete S2 1,602, §13.9) | work RAM-L 0x0020B400-0x0020FFFF |
 | S1's battle block and battle functions | 0 more: in S1's X007 and X013 builds, the free ends of their code regions (§13.8) | |
 | X002's hooks | in X002's own region (relinked: 828 bytes still free) | |
 | 1ST's hook | 0 (the same code size) | |
 | the scenarios' own items (§13.8.9-13.8.10) | 0 more: their rows (432) at the end of X002's relinked code region, their text (1,544) near the end of X003's, the icon tables' 72 more entries and moved spell tables in X011's, X021's and X026's; their 3 icons (734) after ITEM_CG.DAT's end, before 0x002E8000; their counts in bytes 238-255 of the depot and deals tables | |
 | stack | about 1 KB once, at the new game (the names kept while X033 runs) | |
 
-New RAM against the original game: 15,592 + 19,452 - 15,600 = **19,444 bytes** (12 Nov: 18,908; 12 Nov before the
-stall watch: 19,208), all of it the 19 KB of work RAM-L
+New RAM against the original game: 15,420 + 19,452 - 15,600 = **19,272 bytes** (12 Nov: 19,444 with the stall
+watch; 18,908 before X007's reads), all of it the 19 KB of work RAM-L
 that is zero in every scene state; nothing in work RAM-H beyond what 1ST's table had. (The design's estimate, §8, was
-21,260.) The levers of §8 still apply: build-time file ids (the map, 2,392 bytes: the buffer to 2 sectors), the stubs
+21,260.) The levers of §8 still apply: build-time file ids (the map: 716 bytes for S1 and 1,068 for S2 as runs, §13.9), the stubs
 (432) once the layer's link is settled, no story slot for the active bank (384).
 
 ### 13.6 Tests (12 Nov 2026; `emu/banks_s1test.py`, outputs `Work/banks/test`)
@@ -597,7 +597,7 @@ on), used only to test; the Complete S1 image runs with the cartridge off.
 - S1's 12 own items: done (ids and rows §13.8.9; names, icons and counts §13.8.10, 12 Nov 2026).
 - The save: the file menu shows S3's place names for an S1 save (question 7); the campaign block and
   `bank_before_save` (the cut).
-- S2 and the PD: the same path (their bank files, transplants and their own engine differences).
+- S2 and the PD: the same path (their bank files, transplants and their own engine differences). S2's first steps: §13.9.
 
 ### 13.8 S1's battles (12 Nov 2026)
 
@@ -838,8 +838,10 @@ the builder's "No black screen in combat"; `BUGS_AND_FIXES.md` §1): the same wa
 (`s1st_load_unstall`, after `s1st_sound_pump` in that function's slot, since the packed 1ST has no room in the
 job's; the paused frames counted in the high half of the read's frame count 0x06021554, the slots dropped as
 `s1st_load_drop` drops a file), so S3's own builds have it without the layer. The Complete S1 builds compile with
-it (`banks_build.py` OPT_FLAGS), so the layer's `bank_cd_stall` is no longer called (its 216 bytes can go at the
-layer's next change; its stub stays, the stubs are append-only). Checked: option off, byte-identical; on, S3's
+it (`banks_build.py` OPT_FLAGS), so the layer's `bank_cd_stall` is no longer called. (12 Nov 2026: retired. Its 216
+bytes of code and 8 of state are gone; its stub slot stays as a bare return, `banks_build.py` RETIRED, so the later
+stubs keep their addresses; 1ST's load job no longer names it, so with OPT_SCENARIO_BANKS and without the fix the
+original stall stays, as in every build without the fix.) Checked: option off, byte-identical; on, S3's
 battles 301, 305, 311, 317, 323 and 329 from power-on against an image differing only in 1ST's option
 (`emu/game_lockstep.py`, tag cstall, 6,000 frames each): the same logic values (3 identical, 3 apart from speed,
 the packing's other layout: battle 311's watch never counts past 29, `Work/banks/scratch/stall_probe.py`). Image s1j
@@ -904,3 +906,51 @@ player's discs; nothing is written by hand.
   the moved tables, S3's 300 item and 75 spell entries as on the disc, and ITEM_CG.DAT in RAM holds each of the 18
   icons' bytes where its entry points. In play (`menu_shot.py`): Synbios given four of them, the field menu's Use
   shows "Gladius", "Sword" and their icons (`Work/banks/test/s1j/menu_5.png`).
+
+### 13.9 Complete S2: the first steps (12 Nov 2026)
+
+The same path as Complete S1, for S2: `banks_build.py layer | banks | image --scenario S2` -> `Work/banks/images/s2a/SF3
+Complete S2.cue` (the S3 engine with the option, S3's files and S2's, no SF3X code, no cartridge). Its first milestone
+is S2's opening: the boot, the opening scenes, the first field scenes, save and continue. S2's battles still run on
+S3's monster tables (S2's own battle builds, as S1's in §13.8, are not made yet).
+
+**The layer's room.** The CD queue's stall watch (`bank_cd_stall`, 216 bytes of code, 8 of state) is retired: 1ST's
+`OPT_FIX_CD_STALL` does it in every build (§13.8.8); its stub slot stays a bare return (the stubs keep their
+addresses), 1ST's load job no longer names it. The layer is 15,420 of its 15,600 bytes (§13.5).
+
+**The directory.** S2's port has 637 files besides its bank data (Complete S1: 578). With S1's rule (S2's files in the
+places of S3's scene files only S3's own rows load, 159, the rest after S3's) the disc would need 1,678 directory
+entries; GFS's table holds 1,621. The least invasive change: S2's files also take the places of the X5 text files
+that only S3's own rows name, not the boot's rows (67 of them; X5SAMPLE and X5SHOP_T are left alone). Complete S2
+needs 1,602 entries, 19 to spare; S1's layout is unchanged (1,619). Only the builder changed: the engine loads a
+scene's text by its row, and in bank 2 the rows are S2's. (Six of S2's port files are byte copies of another file;
+they could share an entry if room runs short again.)
+
+**The resident buffer.** S2's resident part was 7,044 bytes with one map entry per S2 file id (1,280 ids, 2,564
+bytes): more than the 6,144-byte buffer (3 sectors). The map is now a list of runs (`BankFile.map_at`: {first id, this
+disc's id}, consecutive files in one run; `bank_file()` finds the run by halves, 52 bytes more code): S2's map 1,068
+bytes, its resident part 5,500; S1's map 716, its resident part 4,384 (was 6,068). The builder checks every id
+through the runs against the plain map.
+
+**S2's bank** (`_BANK2.BIN`, file 1188; the layer built with `BANK_FILE_S2`, Work/banks/layer/S2, the same entry points
+as S1's): S2's 206 rows, the map, 11 per-front maps, NPC faces, the leader's faces; swaps X033 (S2's 39 start rows)
+and X022 (S2's face table). No X008 build (S2's scene C reads no X008 data of its own disc). The new game: scene 46
+entry 1 (X1OP201), Medion (20) the leader and only member, scenario and force 2, version 0xF321, 500 gold (S2's own
+X033 export 0, ENGINE_NOTES). The S3 bank's portal on S3's opening (0x2B) leads there; the title return (warp 0x309,
+S2's row 1 is its debug shop X1SHOP_T as in S1) goes to S3's Gabriel's room as in Complete S1.
+
+**S2's own items in its scene C:** the 21 sites with SF3X's ids 0x1E0-0x1E5 (the ruin maps: X1AIRO's gift, battles
+202, 203, 209, 214, 217, 224, 227 and the S2 library) name `BANK_ITEM_S2(ITEM_S2_RUIN_MAP_k)` (banks.h: the registry's
+0x138-0x13D with the option, SF3X's ids without); the builder gives S2's X033 rows and its scene files' treasure rows
+the registry's ids as S1's.
+
+**Byte identity with the option off** (12 Nov 2026, copy sf3sync_banks_new11 against ref6): the 35 modules and their
+manifest, S3 169, S1 159, S2 196, PD 28, all byte-identical. **Complete S1 again** (image s1k: the map as runs, the
+retired stub): boot as s1j's (scenes 38, 39, 40 at frames 5,353, 5,881, 9,495), the pictures at 8,000, 20,000 and
+40,000 the same.
+
+**The reference for S2** (unified131): its scenario question (SF3X's, NEW_GAME.md: Yes/No for each scenario in turn,
+then whether to recall the earlier adventures) answered by input: No to Scenario 1 (Right, confirm), Yes to Scenario 2,
+No to the recall question. The state after the answers is `Work/banks/test/ref_s2/answered_s2.state` (a real-play
+state: inputs only; `Work/banks/scratch/ref_s2_probe.py`); from it the boot (`banks_s1test.py boot ... --start`, tag
+ref_s2b) reaches S2's scenes 46 at frame 188, 47 at 580 and 7 at 10,671.

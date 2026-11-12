@@ -117,15 +117,26 @@ their original balance (question 1).
 
 `OPT_REGISTRY_ITEMS` isn't a build option yet: `options.h` doesn't name it, so every build gets the original's values.
 
-### 1.6 Still to design for the merged table
+### 1.6 The merged table: what was built (12 Nov 2026, behind `OPT_SCENARIO_BANKS`)
 
-- **Text.** Names are messages 0x51C + id and run into the monster names at 0x648; descriptions are 0x3A6 + id and run
-  into the spell names at 0x4D2. The text becomes source files (`STRUCTURE.md` §3a), so the text compiler can give
-  items a block of 512 names and 512 descriptions in every bank.
-- **The rows' home.** X002's 7,200-byte table ends where the spell table starts (0x0602F16C), so 318 rows need a new
-  place.
-- **The icons.** ITEM_CG.DAT gets the 18 appended icons from their discs. Four offset tables (X011, X021, X026, X032)
-  become one.
+The appended items 300-317 (S1's 12, S2's 6) are built as `SCENARIO_BANKS.md` §13.8.9-13.8.10 describe; option off,
+every build is byte-identical.
+- **Text.** Names are messages 0x51C + id (into the monster names at 0x648) and descriptions 0x3A6 + id (into the
+  spell names at 0x4D2), as before. The plan of a 512-name block in every text bank was dropped: the largest bank ends
+  148 bytes before work RAM-L 0x0020B400, where the option puts GFS's directory table. Instead the 29 name and
+  description sites add `BANK_ITEM_NAME_MSG` / `BANK_ITEM_DESC_MSG` (banks.h) to the id, and X003's message openings
+  resolve S3's ids to S3's messages and ids 300-317 to their text in a table near the end of X003's relinked code
+  region (`BANK_ITEM_TEXT_AT`, 0x0603A684, 1,544 bytes: each text's codes as its source disc's X5SAMPLE.BIN holds
+  them).
+- **The rows' home.** Rows 300-317 at the end of X002's relinked code region (`BANK_ITEM_ROWS`, 0x0602D1DC, 432
+  bytes), each the source disc's own; `x002_item_row` reads them there. S3's 7,200-byte table stays where it is.
+- **The icons.** 15 of the 18 icons are S3 icons byte for byte (their entries point at S3's); Gladius, Dark Rapier and
+  Spark Blade are appended to ITEM_CG.DAT. X011's, X021's and X026's offset tables get 318 entries in their modules'
+  code regions; X032 has no item table (its library copy is unused). The tables stay four copies.
+- **Depot and deals.** Ids 300-317 count in bytes 255 down of the depot and deals tables, 0-9 each (provisional
+  choice 11 in `SCENARIO_BANKS.md` §13.8.6).
+- **Still open:** the text as source files for the text compiler (`STRUCTURE.md` §3a), where a block of names could
+  come back once the text banks are rebuilt.
 
 ## 2. Characters
 
