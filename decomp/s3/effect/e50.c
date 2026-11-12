@@ -1,4 +1,6 @@
-/* The specials' effect type 8 (EFFECT.BIN block 50, 21 specials, e.g. Vortex; tools/decomp/effects.py, the library in
+/* The specials' effect types 2, 5 and 11 (EFFECT.BIN block 50; the 21 specials are type 2: variant 1 Cross Break, Full
+ * Swing, Power Wheel and 8 more, 2 Mirage Dance, 3 Air Dance, Stampede, 4 Izuna Drop, 5 Mad Spin, 6 Carousel, 7
+ * Balloon Bomb, 8 Penko Carnival, 9 Slave Dance, 10 Gigaton Press; tools/decomp/effects.py, the library in
  * lib_effect.c and lib_fx.c): no magic circle; the start waits for the near side's hit (ef_hit_wait) and makes a ring
  * (32 quads between radius 20 and 30 on the floor, a 32 x 1 texture of colours 0x80-0x94-0x80 over 32 greys). Then
  * the frame task moves the target (the far side's model) by the variant (ef_variant, the special's variant + 1), on

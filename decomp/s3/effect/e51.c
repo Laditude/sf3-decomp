@@ -1,5 +1,6 @@
-/* The specials' effect type 23 (EFFECT.BIN block 51, 15 specials, e.g. Fatal Strike; tools/decomp/effects.py, the
- * library in lib_effect.c and lib_fx.c): no magic circle; the start waits for the near side's hit (ef_hit_wait), makes
+/* The specials' effect type 23 (EFFECT.BIN block 51, 15 specials: variant 1 Alchemy, 2 Death Charge, Sky Dance, Hell
+ * Dive, 3 Soul Eater, Melt Armour, Drain Arrow, Shadow Loom, 4 Midas Strike, Stone Circle, 5 Shadow Edge, 6 Hammer
+ * Throw, 7 Dark Demon, 8 Metal Jacket; tools/decomp/effects.py, the library in lib_effect.c and lib_fx.c): no magic circle; the start waits for the near side's hit (ef_hit_wait), makes
  * the two flickering textures (A and B, 64 x 124, each with a part of its top 120 rows and four strips of 31 rows;
  * fx_dsp_flicker2) and 128 colours at CRAM 0x180 (e51_pal: a fire ramp, dark to red, yellow and white; variant 4 the
  * same mirrored; 1 red 20 with green and blue round a circle; 3 and 6 a circle of hues), and lights the scene by the
