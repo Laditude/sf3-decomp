@@ -422,7 +422,7 @@ def source(bl, lib, block, present):
     orig = {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)', group_text(text, block))}
     mine = bl.funcs[block]
     out.append('/* the block\'s other functions, so that slots end where they start */')
-    out += [f'ENTRY(0x{e:08X})' for e in sorted(mine) if e not in orig]
+    out += [f'ENTRY(0x{e:08X})' for e in sorted(mine) if e not in orig and e - 2 not in orig]   # (e - 2: a start with a push word before the finder's, E13's main task)
     d = bl.data[block]
     m = disasm.Module(d[:used(d)], BASE); found = m.find_functions()
     inside = {}
@@ -573,7 +573,7 @@ def cover(blocks):
         own = own_addresses(block)
         per = {k: [0, 0] for k in kinds}
         for a, f in bl.funcs[block].items():
-            k = ('lib' if a in linked else 'own' if a in own else 'rt' if f['sig'] in rt else 'kept' if f['sig'] in sigs
+            k = ('lib' if a in linked else 'own' if a in own or a - 2 in own else 'rt' if f['sig'] in rt else 'kept' if f['sig'] in sigs
                  else 'none')
             per[k][0] += 1; per[k][1] += f['size']
         for k in kinds:
