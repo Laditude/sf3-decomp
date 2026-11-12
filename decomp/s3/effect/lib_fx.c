@@ -2299,3 +2299,180 @@ LIB(E54, 0x0604BA54) void fx_gusts64(void)
     s1st_15650();
     fx_gust_t++;
 }
+
+/* ---- written from block 42's copies (Panic, the specials' effect type 30): LIB(E42, addr), LIBSYM(E42, addr) (the
+ * library's names again at block 42's addresses) */
+LIBSYM(E42, 0x0604A858) extern s32 ef_handle_new(void);
+LIBSYM(E42, 0x0604BDEC) extern s32 ef_variant;
+LIBSYM(E42, 0x0604C3E8) extern u16 fx_pal128b[128];            /* fx_pal_rainbow2's colours (CRAM 0x180) */
+LIBSYM(E42, 0x0604C4E8) extern u16 fx_cyan32[32];              /* fx_pal_cyan2's (CRAM 0x1A0) */
+LIBSYM(E42, 0x0604C570) extern s32 fx_ring3_tex;               /* the ring's texture handle */
+LIBSYM(E42, 0x0604C574) extern s32 fx_streak2_tex;             /* the streak's */
+LIBSYM(E42, 0x0604C5A0) extern s32 fx_ring3_pts[32][3];        /* 16 x 2 points */
+LIBSYM(E42, 0x0604C720) extern EfAttr fx_ring3_attr[16];
+LIBSYM(E42, 0x0604C7E0) extern EfAttr fx_streak2_attr[8];
+LIBSYM(E42, 0x0604C8A0) extern EfObj fx_ring3_obj;
+LIBSYM(E42, 0x0604C960) extern s32 fx_streak2_pts[18][3];      /* 9 x 2 points */
+LIBSYM(E42, 0x0604CBC0) extern EfPoly fx_ring3_poly[16];
+LIBSYM(E42, 0x0604CD00) extern EfPoly fx_streak2_poly[8];
+LIBSYM(E42, 0x0604CDA0) extern EfObj fx_streak2_obj;
+
+/* the ring's colours (blocks 42, 45; fx_pal_rainbow's kin): variants 3 on 128 round a circle of hues to CRAM 0x180
+ * (red 16 (1 + cos of i/32 turn), green and blue 16 (1 + cos, sin of i/64 turn), each 0-31; black left 0), others a
+ * grey ramp of 32 to 0x180 (black, then i, i, i) */
+LIB(E42, 0x0604B0AC) void fx_pal_rainbow2(void)
+{
+    s32 i, a, r, g, b, c;
+    s16 t;
+    u16 *p = fx_pal128b;
+    if (ef_variant > 2) {
+        for (i = 0, a = 0; i <= 127; i++, a += 0x800) {
+            r = sgl_mulfx(16, sgl_cos((s16)a) + 0x10000);
+            t = (s16)(i << 10);
+            g = sgl_mulfx(16, sgl_cos(t) + 0x10000);
+            b = sgl_mulfx(16, sgl_sin(t) + 0x10000);
+            if (r > 31)
+                r = 31;
+            if (r < 0)
+                r = 0;
+            if (g > 31)
+                g = 31;
+            if (g < 0)
+                g = 0;
+            if (b > 31)
+                b = 31;
+            if (b < 0)
+                b = 0;
+            c = (b & 31) << 10 | (g & 31) << 5 | (r & 31) | 0x8000;
+            if (c == 0x8000)
+                c = 0;
+            p[i] = c;
+        }
+        s1st_cram_queue((u32)p, 0x180, 128);
+        return;
+    }
+    p[0] = 0;
+    for (i = 1; i <= 31; i++) {
+        c = i & 31;
+        p[i] = c << 10 | c << 5 | c | 0x8000;
+    }
+    s1st_cram_queue((u32)p, 0x180, 32);
+}
+
+/* the ring (blocks 42, 45): its colours (fx_pal_rainbow2), a texture of colours from 0x80 (variants 3 on: 32 x 32,
+ * row i 4i on: j - 128 up to j 19, then -108 - (20j - 400) / 11; others 32 x 1, row 0: the grey ramp up to 20, then
+ * down to black), 16 quads round the ring (2i, 2i + 1 and the next pair, the last back to the first) with it, order
+ * 70; the points every 1/16 turn at radius 20 (z 0) and 21 (z 5): a band flat in x-y, its outer edge 5 further on */
+LIB(E42, 0x0604B1E4) void fx_ring3_init(void)
+{
+    s8 t[32][32], row[32];
+    s32 i, j, a, r, z, v, w, h;
+    EfPoly *q;
+    EfAttr *at;
+    EfObj *o;
+    fx_pal_rainbow2();
+    if (ef_variant > 2) {
+        for (i = 0; i <= 31; i++)
+            for (j = 0; j <= 31; j++)
+                t[i][j] = j > 19 ? i * 4 - (j * 20 - 400) / 11 - 108 : i * 4 + j - 128;
+        fx_ring3_tex = h = ef_handle_new();
+        s1st_tex_set(h, 32, 32, 2, (u32)t, 16);
+    } else {
+        for (j = 0; j <= 31; j++)
+            row[j] = j > 19 ? -108 - (j * 20 - 400) / 11 : j - 128;
+        fx_ring3_tex = h = ef_handle_new();
+        s1st_tex_set(h, 32, 1, 2, (u32)row, 16);
+    }
+    for (i = 0, q = fx_ring3_poly; i <= 15; i++, q++) {
+        v = (s16)(2 * i);
+        q->v[0] = v;
+        q->v[1] = v + 1;
+        w = (v + 2) % 32;
+        q->v[2] = w + 1;
+        q->v[3] = w;
+    }
+    o = &fx_ring3_obj;
+    o->pts = (u32)fx_ring3_pts;
+    o->npts = 32;
+    o->polys = (u32)fx_ring3_poly;
+    o->npolys = 16;
+    o->attrs = (u32)fx_ring3_attr;
+    for (i = 0, at = fx_ring3_attr; i <= 15; i++, at++) {
+        at->flag = 1;
+        at->sort = 70;
+        at->tex = fx_ring3_tex;
+        at->atr = 0x14A0;
+        at->col = 0x4100;
+        at->gou = 0;
+        at->dir = 2;
+    }
+    for (i = 0, a = 0; i <= 15; i++, a += 0x1000)
+        for (j = 0, z = 0; j <= 1; j++, z += 0x50000) {
+            r = (j << 16) + 0x140000;
+            fx_ring3_pts[2 * i + j][0] = sgl_mulfx(sgl_cos((s16)a), r);
+            fx_ring3_pts[2 * i + j][1] = sgl_mulfx(sgl_sin((s16)a), r);
+            fx_ring3_pts[2 * i + j][2] = z;
+        }
+}
+
+/* a cyan ramp (blocks 42, 45, 52; fx_pal_rainbow's second half): 32 to CRAM 0x1A0, black, then blue and green i, red
+ * i/2 */
+LIB(E42, 0x0604B484) void fx_pal_cyan2(void)
+{
+    s32 i, c;
+    u16 *p = fx_cyan32;
+    p[0] = 0;
+    for (i = 1; i <= 31; i++) {
+        c = i & 31;
+        p[i] = c << 10 | c << 5 | ((i / 2) & 31) | 0x8000;
+    }
+    s1st_cram_queue((u32)p, 0x1A0, 32);
+}
+
+/* the streak (blocks 42, 45; made but not drawn in block 42; fx_streak_init's twin on the cyan ramp alone): the
+ * colours (fx_pal_cyan2), an 8 x 1 texture (colour 0xB0 - 4 |i - 4|: the ramp's), 8 quads along x (the points
+ * 5 i (i + 1) out, 1 above and below: 360 long, 2 high), order 71 */
+LIB(E42, 0x0604B4E0) void fx_streak2_init(void)
+{
+    s8 t[8];
+    s32 i, j, d, h, v;
+    EfPoly *q;
+    EfAttr *at;
+    EfObj *o;
+    fx_pal_cyan2();
+    for (i = 0; i <= 7; i++) {
+        d = i - 4 >= 0 ? i - 4 : 4 - i;
+        t[i] = -65 - d * 15 / 4;                /* (overwritten at once) */
+        t[i] = -80 - d * 4;
+    }
+    fx_streak2_tex = h = ef_handle_new();
+    s1st_tex_set(h, 8, 1, 2, (u32)t, 16);
+    for (i = 0, q = fx_streak2_poly; i <= 7; i++, q++) {
+        v = (s16)(2 * i);
+        q->v[0] = v;
+        q->v[1] = v + 1;
+        q->v[2] = v + 3;
+        q->v[3] = v + 2;
+    }
+    o = &fx_streak2_obj;
+    o->pts = (u32)fx_streak2_pts;
+    o->npts = 18;
+    o->polys = (u32)fx_streak2_poly;
+    o->npolys = 8;
+    o->attrs = (u32)fx_streak2_attr;
+    for (i = 0, at = fx_streak2_attr; i <= 7; i++, at++) {
+        at->flag = 1;
+        at->sort = 71;
+        at->tex = fx_streak2_tex;
+        at->atr = 0x14A0;
+        at->col = 0x4100;
+        at->gou = 0;
+        at->dir = 2;
+    }
+    for (i = 0; i <= 8; i++)
+        for (j = 0; j <= 1; j++) {
+            fx_streak2_pts[2 * i + j][0] = i * (i + 1) * 5 << 16;
+            fx_streak2_pts[2 * i + j][1] = j * 0x20000 - 0x10000;
+            fx_streak2_pts[2 * i + j][2] = 0;
+        }
+}
