@@ -76,6 +76,7 @@
 #define s1st_155F0          CALLF(0x060155F0, void, (void))
 #define s1st_15650          CALLF(0x06015650, s32, (void))
 #define s1st_15676          CALLF(0x06015676, s32, (void))
+#define s1st_170DC          CALLF(FN1ST(0x060170DC), s32, (u32))   /* an XPDATA record drawn */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))
 #define s1st_memcpy         CALLF(0x06020F08, void, (void *, const void *, u32))
 
