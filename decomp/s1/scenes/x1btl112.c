@@ -283,7 +283,7 @@ ORIG(0x0605F7CC) int f_0605F7CC(short param_1,int param_2,int param_3,short *par
         iVar3 = 0;
         do {
           sVar2 = (short)iVar3;
-          if (*(word *)(iVar1 + 0x2c + iVar3 * 2) == 0x1d3) break;
+          if (*(word *)(iVar1 + 0x2c + iVar3 * 2) == BANK_ITEM_S1(ITEM_S1_ELBESEM_ORB_BOUND)) break;
           sVar2 = sVar2 + 1;
           iVar3 = (int)sVar2;
         } while (iVar3 < 4);
@@ -390,7 +390,7 @@ ORIG(0x0605F92C) undefined4 f_0605F92C(short param_1,int param_2,int param_3,und
     iVar6 = 0;
     do {
       sVar4 = (short)iVar6;
-      if (*(word *)(iVar1 + 0x2c + iVar6 * 2) == 0x1d3) break;
+      if (*(word *)(iVar1 + 0x2c + iVar6 * 2) == BANK_ITEM_S1(ITEM_S1_ELBESEM_ORB_BOUND)) break;
       sVar4 = sVar4 + 1;
       iVar6 = (int)sVar4;
     } while (iVar6 < 4);

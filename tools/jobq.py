@@ -47,7 +47,12 @@ def save(jobs):
     jobs = jobs + [j for j in load() if (j['name'], j.get('added')) not in have]
     tmp = QF + '.tmp'
     json.dump(jobs, open(tmp, 'w'), indent=1)
-    os.replace(tmp, QF)
+    for k in range(100):                              # a reader holding the file open (Windows): retry (12 Nov 2026:
+        try:                                          # the runner died twice on it and left the lock)
+            os.replace(tmp, QF); return
+        except PermissionError:
+            if k == 99: raise
+            time.sleep(0.1)
 
 
 class FILETIME(ctypes.Structure):

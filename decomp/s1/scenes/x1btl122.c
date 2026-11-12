@@ -312,7 +312,7 @@ ORIG(0x0605F958) undefined1 f_0605F958(void)
       iVar2 = 0;
       do {
         iVar2 = iVar2 + 1;
-        if (*(word *)(iVar3 + 0x30) == 0x1da) {
+        if (*(word *)(iVar3 + 0x30) == BANK_ITEM_S1(ITEM_S1_RUIN_MAP_5)) {
           return 1;
         }
         iVar3 = iVar3 + 2;
@@ -433,7 +433,7 @@ ORIG(0x0605FE58) undefined4 f_0605FE58(void)
   
   iVar1 = x002_get_unit_record(0x80);
   *(undefined1 *)(iVar1 + 0x9a) = 2;
-  f_0606150C(0x1da);
+  f_0606150C(BANK_ITEM_S1(ITEM_S1_RUIN_MAP_5));
   return 1;
 }
 
@@ -1148,7 +1148,7 @@ ORIG(0x0605E9B4) undefined4 f_0605E9B4(void)
            x002_flag_test(0x206) || x002_flag_test(0x207) || x002_flag_test(0x209) ||
            x002_flag_test(0x20a)) {
     (*(volatile u32 *)0x06023B04) = 0x9b7;
-    x003_msg_arg_set(0x1d3,2);
+    x003_msg_arg_set(BANK_ITEM_S1(ITEM_S1_ELBESEM_ORB_BOUND),2);
   }
   else if (x002_flag_test(0x290)) {
     (*(volatile u32 *)0x06023B04) = 0x9b5;

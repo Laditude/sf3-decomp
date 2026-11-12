@@ -1059,7 +1059,7 @@ ORIG(0x0605E560) __attribute__((optimize("no-gcse,no-tree-pre,no-tree-fre,no-tre
   pipe_frame[2] = param_1;
   iVar1 = x007_object_id_alloc();
   x002_cutscene_begin();
-  iVar2 = f_0605E4E8(0x1d8, &pipe_frame[0], &pipe_frame[1]);
+  iVar2 = f_0605E4E8(BANK_ITEM_S1(ITEM_S1_RUIN_MAP_3), &pipe_frame[0], &pipe_frame[1]);
   if (iVar2 == 0) {
     (*(volatile u32 *)0x06023B04) = 0x9c1;
     s1st_load_wait();

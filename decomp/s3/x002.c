@@ -634,9 +634,12 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
 #define ITEMS(r)  ((s16 *)((r) + 0x30))
 #define WORN(r)   ((s16 *)((r) + 0x2C))
 
-/* export 41: an item's row */
+/* export 41: an item's row. OPT_SCENARIO_BANKS: the ids past S3's 300 (the scenarios' own items) from the rows the
+ * image's builder puts at the end of X002's code region (banks.h BANK_ITEM_ROWS) */
 ORIG(0x0602BC48) u8 *x002_item_row(s32 kind)
 {
+    if (OPT_SCENARIO_BANKS && (u32)((kind & 0x1FF) - BANK_ITEM_FIRST) < BANK_ITEM_ROWS_N)
+        return (u8 *)BANK_ITEM_ROWS + ((kind & 0x1FF) - BANK_ITEM_FIRST) * 24;
     return (u8 *)0x0602D54C + (kind & 0x1FF) * 24;
 }
 

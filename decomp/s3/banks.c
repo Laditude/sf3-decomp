@@ -402,11 +402,42 @@ u8 *bank_key_record(s32 id)
 /* S1's ending (X1DREAM 4.3): the COMPLETE save, X032 slot 9's save menu, as S1's own X1DREAM calls it; 0, so the
  * scene goes on with its closing lines and the end logo, as S1 does. (SF3X's port made this call its scene API 9,
  * which then asked whether to go on to Scenario 2 and cleared game state +0xFF; banks_build.py links the port's call
- * here, 13 Nov 2026) */
+ * here, 12 Nov 2026) */
 s32 bank_s1_complete_save(void)
 {
     CALLF(0x0608806C, s32, (void))();
     return 0;
+}
+
+/* 1ST's CD load queue stalled (BUGS_AND_FIXES "S1 battle 1: Dantares's attack never loads"; SF3X build 55,
+ * cart/boot.c cd_queue_tick, as the reference image runs it; 12 Nov 2026). The queue's job (0x06011CA0) pauses
+ * (0x0602154C) when GFS has nothing to serve, and only a new request lifts the pause; when the open files' read-ahead
+ * (X014's model and stage files queued with no address: their whole length set reading) fills the CD block's 200
+ * sectors, the read being served can't go on, the pause stays and the waiting code only polls (S1 battles 107-109:
+ * X8PC01X 142, the stage 33, a model 52 sectors, then the combat's sound bank queued). The job calls this while
+ * paused: after 30 calls on the same stalled read (its record and frame count unchanged) the open files no queued
+ * record uses are stopped and closed, as 1ST's s1st_load_drop does (their later reads open them again), and the
+ * pause is lifted. Files with a queued record stay open (SF3X's first version closed one under transfer) */
+static u32 cd_stall[2];                                         /* the stalled read's key, the calls on it */
+void bank_cd_stall(void)
+{
+    u32 *rec = (u32 *)0x06024400, *s = (u32 *)LOAD_SLOT(0);   /* records: +0 file id, +24 state (0 done) */
+    u32 cur = MEM32(0x06028310), key, k, i;
+    if (MEM32(0x06021548) || cur > 15 || !rec[cur * 8 + 6])   /* the records being changed; no read pending */
+        return;
+    key = cur << 16 ^ MEM32(0x06021554);                        /* the record, the frames its read has taken */
+    if (key != cd_stall[0]) { cd_stall[0] = key; cd_stall[1] = 0; }
+    if (++cd_stall[1] <= 30) return;
+    cd_stall[1] = 0;
+    for (k = 0; k < 8; k++, s += 3) {
+        if (!s[2] || !s[1]) continue;
+        for (i = 0; i < 16 && !(rec[i * 8 + 6] && rec[i * 8] == s[0]); i++) ;
+        if (i < 16) continue;
+        gfs_stop(s[2]);
+        gfs_close(s[2]);
+        s[0] = s[1] = s[2] = 0;
+    }
+    MEM32(0x0602154C) = 0;                                      /* the pause lifted */
 }
 
 /* ---- gold and storage per force ----------------------------------------------------------------------------- */

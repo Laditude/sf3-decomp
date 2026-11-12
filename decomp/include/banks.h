@@ -21,6 +21,7 @@
 #define BANKS_H
 
 #include "sf3.h"
+#include "registry_items.h"    /* the items' ids (ITEM_S1_*: BANK_ITEM_S1) */
 
 /* ---- where the layer lives (no cartridge: docs/SCENARIO_BANKS.md section 8) ------------------------------------
  * GFS's directory table moves from 1ST's 0x06024620 (0x514 entries) to work RAM-L 0x0020B400-0x0020FFFF, the 19 KB
@@ -34,6 +35,16 @@
 #define BANK_DIR_TABLE      0x0020B400              /* GFS's directory table (12 bytes an entry, by file id) */
 #define BANK_DIR_ENTRIES    ((0x00210000 - BANK_DIR_TABLE) / 12)    /* 1,621 */
 #define BANK_LAYER_READY    (MEM32(BANK_LAYER_ADDR) == BANK_LAYER_MAGIC)
+
+/* ---- the scenarios' own items (data/registry/items.json, docs/REGISTRY.md: ids 0x12C-0x13D) -------------------
+ * Their rows (24 bytes each, the source disc's own) sit at the end of X002's code region in the image's X002 build
+ * (tools/decomp/banks_build.py writes them; the relink leaves nops there): X002's item-row look-up (export 41) reads
+ * ids 300 and up from there. The S1 scene C names S1's items by the registry's ids with the option and by SF3X's
+ * port's (0x1D0-0x1DB, which the port's data and the option-off builds keep) without */
+#define BANK_ITEM_FIRST     300                     /* 0x12C: the first id past S3's table (0x0602D54C, 300 rows) */
+#define BANK_ITEM_ROWS_N    18                      /* S1's 12 (0x12C-0x137) and S2's 6 (0x138-0x13D) */
+#define BANK_ITEM_ROWS      (0x0602D38C - BANK_ITEM_ROWS_N * 24)   /* X002's relinked code region ends at 0x0602D38C */
+#define BANK_ITEM_S1(id)    (OPT_SCENARIO_BANKS ? (id) : (id) - 0x12C + 0x1D0)
 
 /* ---- banks --------------------------------------------------------------------------------------------------- */
 
@@ -342,7 +353,7 @@ typedef struct {
     u8 ids[1];              /* (more follow, padded to 4) */
 } BankNewGame;
 
-/* ---- a bank's battle block (13 Nov 2026) -------------------------------------------------------------------------
+/* ---- a bank's battle block (12 Nov 2026) -------------------------------------------------------------------------
  * The monster tables the battle modules read that a bank replaces and that don't fit in place in its builds of those
  * modules (docs/SCENARIO_BANKS.md section 13.8): in the bank's build of X007 (a swap; X007 runs every battle and stays
  * in memory through it), at a fixed place at the end of its code region. The modules read it while its magic is there,
@@ -398,6 +409,7 @@ typedef struct {
 #define BANKSYM_bank_extra_monster  0
 #define BANKSYM_bank_sheet_members 0
 #define BANKSYM_bank_key_record     0
+#define BANKSYM_bank_cd_stall       0
 #endif
 #if !defined(BANKS_SELF)
 /* the engine's calls (modules): the layer's functions at their link addresses, each called only once the layer is
@@ -414,12 +426,14 @@ typedef struct {
 #define bank_s1_numbering   ((s32 (*)(void))BANKSYM_bank_s1_numbering)
 #define bank_s1_leave_out   ((void (*)(u32, u32, u32))BANKSYM_bank_s1_leave_out)
 #define bank_s1_left_out    ((s32 (*)(u32, u32))BANKSYM_bank_s1_left_out)
-/* X007's battle reads (13 Nov 2026; through the layer, so X007's own code hardly grows: its relink keeps a function
+/* X007's battle reads (12 Nov 2026; through the layer, so X007's own code hardly grows: its relink keeps a function
  * before each data island it fits) */
 #define bank_sound_pairs    ((const u8 *(*)(void))BANKSYM_bank_sound_pairs)
 #define bank_extra_monster  ((s32 (*)(s32))BANKSYM_bank_extra_monster)
 #define bank_sheet_members  ((s32 (*)(s32, s16 *))BANKSYM_bank_sheet_members)
 #define bank_key_record     ((u8 *(*)(s32))BANKSYM_bank_key_record)
+/* 1ST's load job while its queue is paused (12 Nov 2026): the stall watch (banks.c) */
+#define bank_cd_stall       ((void (*)(void))BANKSYM_bank_cd_stall)
 #endif
 
 #if OPT_SCENARIO_BANKS && defined(BANKS_SELF)
@@ -449,6 +463,9 @@ s32 bank_extra_monster(s32 k);
 s32 bank_sheet_members(s32 mode, s16 *list);
 u8 *bank_key_record(s32 id);
 s32 bank_s1_complete_save(void);
+/* 1ST's CD load queue paused on a read that can't go on (the open files' read-ahead fills the CD block's buffer):
+ * after 30 such calls the files no queued read uses closed and the pause lifted (SF3X build 55's watchdog) */
+void bank_cd_stall(void);
 /* the state (resident; banks.c) */
 extern BankCampaign bank_campaign;
 
