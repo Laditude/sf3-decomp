@@ -2592,3 +2592,101 @@ LIB(E67, 0x0604B368) void fx_ring4_init(void)
         t->dir = 2;
     }
 }
+
+/* ---- written from block 45's copies (blocks 45, 56 the glow; 45, 57 the ramp pair): LIB(E45, addr), LIBSYM(E45,
+ * addr) (the library's names again at block 45's addresses) */
+LIBSYM(E45, 0x06049E6C) extern s32 ef_dsp_new(s32 kind, u32 params, u32 cb, s32 period);
+LIBSYM(E45, 0x0604A858) extern s32 ef_handle_new(void);
+LIBSYM(E45, 0x0604B0AC) extern void fx_dsp_grid16c(u32 rec, s32 n);
+LIBSYM(E45, 0x0604B178) extern void fx_cycle_step(void);
+LIBSYM(E45, 0x0604BB44) extern void ef_attr_flat3(u8 *p);       /* (block 45's copy of ef_attr_flat) */
+LIBSYM(E45, 0x0604C240) extern s32 ef_variant;
+LIBSYM(E45, 0x0604C2E4) extern s32 ef_orbit_step;
+LIBSYM(E45, 0x0604C320) extern s32 fx_red_job_grid[10];         /* DSP job records: the glow's grid (17) */
+LIBSYM(E45, 0x0604C348) extern s32 fx_red_job_tex[15];          /* its texture (34; +48 its VDP1 address) */
+LIBSYM(E45, 0x0604C890) extern u16 fx_red_hook[16];             /* the glow's hook command (VDP1) */
+LIBSYM(E45, 0x0604C8D0) extern u16 fx_ramp2[64];                /* two colour ramps (x014_ramp_set) */
+LIBSYM(E45, 0x0604D250) extern u16 fx_red_glow_pal[128];        /* the glow's colours (CRAM 0x200) */
+LIBSYM(E45, 0x0604D4D0) extern u16 fx_red_glow_tex;             /* the glow's texture handle */
+
+/* the glow's set-up, red to white (blocks 45, 56; block 0's e00_glow_init with the colour cycle on variant 3): the
+ * hook command (a 320 x 240 polygon), the glow's texture (224 x 64) and its DSP jobs, the cycle's table, 128 colours
+ * (a ramp from the middle out, k: red (k - 64)/2, green k - 96, blue 2(k - 96), each 0-31 x 3/4) to CRAM 0x200 */
+LIB(E45, 0x0604B1BC) void fx_glow_init_red(void)
+{
+    u16 *c = fx_red_hook;
+    s32 i, k, r, g, b;
+    c[0] = 4;
+    c[1] = 0;
+    c[2] = 0x6C0;
+    c[3] = 0;
+    c[4] = 0;
+    c[5] = 0;
+    c[14] = -1;
+    c[6] = -0xA0;
+    c[7] = -120;
+    c[8] = 0x9F;
+    c[9] = -120;
+    c[10] = 0x9F;
+    c[11] = 119;
+    c[12] = -0xA0;
+    c[13] = 119;
+    s1st_hook_set((u32)c);
+    fx_red_glow_tex = ef_handle_new();
+    F32(fx_red_job_tex, 48) = s1st_tex_set(fx_red_glow_tex, 0xE0, 64, 2, 0, 16);
+    ef_dsp_new(17, (u32)fx_red_job_grid, (u32)fx_dsp_grid16c, 1);
+    s1st_dsp_job_chain(34, (u32)fx_red_job_tex, ef_variant == 3 ? (u32)fx_cycle_step : 0);
+    fx_cycle_step();
+    for (i = 0; i <= 127; i++) {
+        k = i - 64 >= 0 ? i : 128 - i;
+        g = k > 96 ? k - 96 : 0;
+        if (g > 31)
+            g = 31;
+        if (g < 0)
+            g = 0;
+        b = (k - 96) * 2;
+        if (b < 0)
+            b = 0;
+        if (b > 31)
+            b = 31;
+        r = (k - 64) / 2;
+        if (r < 0)
+            r = 0;
+        if (r > 31)
+            r = 31;
+        fx_red_glow_pal[i] = (b * 3 / 4 & 31) << 10 | (g * 3 / 4 & 31) << 5 | (r * 3 / 4 & 31) | 0x8000;
+    }
+    s1st_cram_queue((u32)fx_red_glow_pal, 0x200, 0x80);
+}
+
+/* two colour ramps for the near side's models (blocks 45, 57): ef_orbit_step 0x400; ramps 16-31 alternately set
+ * (x014_ramp_set) to the pair's two tables of 32 colours: the first a grey rise (j - 3, from 19 on) with a light
+ * green band before it (15 - (17 - j)/8 in blue and red, green 15), the second a plain grey ramp; each model's
+ * attributes are then made flat (ef_attr_flat) */
+LIB(E45, 0x0604BB54) void fx_ramp2_init(void)
+{
+    s32 i, j, k, v;
+    u16 *p;
+    ef_orbit_step = 0x400;
+    for (i = 16; i <= 31; i++)
+        x014_ramp_set(i, fx_ramp2 + (i & 1) * 32);
+    for (k = 0, p = fx_ramp2; k <= 1; k++, p += 32)
+        for (j = 0; j <= 31; j++) {
+            if (k <= 0 && j <= 18) {
+                v = 15 - (17 - j) / 8;
+                if (v > 31)
+                    v = 31;
+                if (v < 0)
+                    v = 0;
+                p[j] = (v & 31) << 10 | ((v & 31) | 0x1E0) | 0x8000;
+            } else {
+                v = k > 0 ? j : j - 3;
+                if (v > 31)
+                    v = 31;
+                if (v < 0)
+                    v = 0;
+                p[j] = (v & 31) << 10 | (v & 31) << 5 | (v & 31) | 0x8000;
+            }
+        }
+    x014_model_items(EF_SIDE0, (u32)ef_attr_flat3);
+}
