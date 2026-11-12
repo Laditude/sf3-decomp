@@ -252,9 +252,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   The PD's X014 (table 0x0609A110, 11 records, BTLENKEI.DAT is file 9 there with entries 41-50)
   keys its PD battles by 0x0608FFC0(map, battle id) = 4401-4410, stages X2ST401-410.
 - (verified) **X2ST stage files** (combat floors): a 0x800-byte directory of {offset, size, size
-  rounded to sectors, 0} and three chunks. Chunk 0: the floor page, 256 colours (colour 0 = 0, bit 15
-  on the others) and 256 x 128 8-bit pixels (0x8200 bytes). Chunk 1: placements, {8, size} then
-  32-byte records of 16.16 values (position, rotation, scale 1.0). Chunk 2: the texture directory,
+  rounded to sectors, 0} and three chunks. Chunk 0: the backdrop picture (corrected 12 Nov 2026, not a floor
+  page), 256 colours (colour 0 = 0, bit 15 on the others) and 256 x 128 8-bit pixels (0x8200 bytes). Chunk 1:
+  the stage's 3D geometry, placed SGL parts (corrected 12 Nov 2026, not picture placements): {8, size} then
+  32-byte records of 16.16 values (position, rotation, scale 1.0); DATA_FORMATS.md §6f decodes it. Chunk 2: the texture directory,
   {0x14, count, total bytes, 0, 0}, 8-byte entries {w, h, offset / 8, (w / 8) << 8 | h} for 16-bit
   textures, then their word-LZSS data. **S2's** chunk 2 has two more words: one in front (0x14 + 8 x
   count, where the data starts) and the data's byte length before the data. Chunks 0 and 1 are S3's.
@@ -3834,6 +3835,20 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   S1's X022 0x0607140C sets a sprite unit's frames (+4 0x42C/0x428, +28 0x1798/-1).
 - 1ST's game-frame counter (0x06029A18) stands still for long stretches outside the field (Gabriel's room's talk):
   a "stopped" test needs another sign (the picture).
+
+## S1's battle engine against S3's (code, 13 Nov 2026; `SCENARIO_BANKS.md` §13.8)
+
+- **S1's Titan** (S1 X013 0x0608256C, after every hit, where S3 has the empty 0x06082584): for target unit > 59 with
+  monster id 0x6A, if its record's HP *before* the hit is above 5,000 and the snapshot's HP after it at most 4,999:
+  flag 0x2F0, cut-in commands (26, 1) and (36, target), message 0x820; else if the HP before is above 4,000 and after
+  at most 3,999: flag 0x2F1, the same cut-in, message 0x821. So one hit from above 5,000 to below 4,000 breaks only
+  the right arm, and the left one never breaks after it (SF3X's port checks the flags and both thresholds).
+- **The title warp** (X002 export 2, warp 0x309): S1's X002 (0x0602A65A) goes to scene 4 entry 2 (S1's X1DREAM),
+  S3's to scene 1 entry 2 (S3's X1DREAM).
+- **S1's battle sheets** reach further than S3's: XBTL102's and XBTL198's last frames start at 0x5194C and 0x511AA
+  from the sheet's start at 0x00210000 (S3's largest, XBTL92, at 0x4B8AC).
+- S1's terrain tables (S1 X012 0x0607B65C-0x0607B91C) are byte rows and lists with two pointer arrays (0x0607B7AC,
+  0x0607B8DC); some byte rows read as RAM addresses (0x06050703) and aren't.
 
 ## Items on the four discs and the record's fields (code + data + saves, 11 Nov 2026; `REGISTRY.md`, `SAVE_FORMAT.md`)
 
