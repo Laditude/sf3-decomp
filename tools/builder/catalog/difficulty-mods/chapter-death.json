@@ -5,7 +5,13 @@
   "name": "Chapter Death",
   "status": "planned",
   "summary": "Death lasts until the end of the current chapter.",
-  "description": "Death lasts until the end of the current chapter.",
+  "description": [
+    "A recruited member who falls stays in the force but can't be deployed (greyed-out portrait) until their force's next chapter starts; churches find no dead members to raise.",
+    "A chapter starts at the game's chapter title scene and its save prompt; the fallen of that force come back at full HP. In the chronological cut only the force whose chapter it is gets its members back.",
+    "Guests don't count, only recruited members.",
+    "When a key character falls (the battle is lost), a game over screen replaces the original's church restart and takes you to load your last save.",
+    "Needs one bit per character in the save; the builder shows the save and RAM change."
+  ],
   "applies_to": [
     "S1",
     "S2",
@@ -18,5 +24,6 @@
   "x-type": "Death",
   "conflicts": [
     "permadeath"
-  ]
+  ],
+  "x-decided": "12 Nov 2026 (the user, item sheet row 7 and chat): as described."
 }
