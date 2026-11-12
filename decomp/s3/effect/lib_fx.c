@@ -2079,3 +2079,125 @@ LIB(E39, 0x0604B1CC) void fx_tree_near(void)
 {
     fx_tree_fn((u8 *)F32(EF_SIDE0, 16));
 }
+
+/* ---- written from block 53's copies (the specials' effect type 10): LIB(E53, addr), LIBSYM(E53, addr) (the library's
+ * names again at block 53's addresses) */
+LIBSYM(E53, 0x0604A2C0) extern s32 ef_view(s32 kind, s32 mul);
+LIBSYM(E53, 0x0604C590) extern EfAttr fx_strip_attr4[8];       /* fx_strips_init4's attributes: the strips' handles */
+LIBSYM(E53, 0x0604C62C) extern s32 fx_bolt6_t;                 /* fx_bolts6's frames */
+LIBSYM(E53, 0x0604C630) extern s32 fx_bolt6_t2;                /* fx_bolts6b's (its twin, never called) */
+LIBSYM(E53, 0x0604CD80) extern EfObj fx_bolt6_obj[6];          /* 6 bolts */
+LIBSYM(E53, 0x0604CE00) extern EfPoly fx_bolt6_poly[16];
+LIBSYM(E53, 0x0604DD10) extern s32 fx_bolt6_pts[6 * 34][3];    /* 6 bolts x 34 points */
+LIBSYM(E53, 0x0604EBB0) extern EfAttr fx_bolt6_attr[16];
+
+/* the 6 bolts' set-up (blocks 49, 53; e48_bolts_init's kin, the points not zeroed): 6 objects of 34 points and 16
+ * quads between them (2i, 2i + 1, 2i + 3, 2i + 2), the strips' textures two quads each, order 71 */
+LIB(E53, 0x0604B2F4) void fx_bolts6_init(void)
+{
+    s32 i, v;
+    EfPoly *q;
+    EfObj *o;
+    EfAttr *t;
+    for (i = 0, q = fx_bolt6_poly; i <= 15; i++, q++) {
+        v = (s16)(2 * i);
+        q->v[0] = v;
+        q->v[1] = v + 1;
+        q->v[2] = v + 3;
+        q->v[3] = v + 2;
+    }
+    for (i = 0, o = fx_bolt6_obj; i <= 5; i++, o++) {
+        o->pts = (u32)&fx_bolt6_pts[i * 34];
+        o->npts = 34;
+        o->polys = (u32)fx_bolt6_poly;
+        o->npolys = 16;
+        o->attrs = (u32)fx_bolt6_attr;
+    }
+    for (i = 0, t = fx_bolt6_attr; i <= 15; i++, t++) {
+        t->flag = 1;
+        t->sort = 71;
+        t->tex = fx_strip_attr4[i / 2].tex;
+        t->atr = 0x14A0;
+        t->col = 0x4100;
+        t->gou = 0;
+        t->dir = 2;
+    }
+}
+
+/* the body of fx_bolts6 and its twin fx_bolts6b (the same code, each with its own frame counter *t): per bolt b, 4
+ * segments a frame, m = (4 frame + 4b + j) mod 34 for j = 0-3 (from 17 on the bolt is whole: 16): segment m from a
+ * random place near the last one's end (x, z within 40, y 15 up to 45 down; segment 0 at 0), as long as 10 / (b + 1)
+ * and turned away from the middle; then the points 2 to 2m - 1 smoothed (x 0.95 plus 0.05 of the points 2 before and
+ * 2 after, weighted by place), the rest of the 34 repeating the last pair. Drawn round the target (ef_view(1, 1)):
+ * bolt b at x 10b, 240 up, half scale in x and y */
+static inline __attribute__((always_inline)) void fx_bolts6_run(s32 *t)
+{
+    s32 b, j, m, i, n, x, y, z, a, d, s, k, w[3];
+    s32 (*p)[3];
+    ++*t;
+    for (b = 0; b <= 5; b++) {
+        p = &fx_bolt6_pts[b * 34];
+        for (j = 0; j <= 3; j++) {
+            m = (*t * 4 + j + b * 4) % 34;
+            if (m > 16) {
+                m = 16;
+                continue;
+            }
+            if (!m) {
+                x = 0;
+                y = 0;
+                z = 0;
+            } else {
+                x = p[2 * (m - 1)][0] + (sgl_rand16() - 0x8000) * 40;
+                z = p[2 * (m - 1)][2] + (sgl_rand16() - 0x8000) * 40;
+                y = p[2 * (m - 1)][1] + (sgl_rand16() - 0x4000) * 60;
+            }
+            a = (s16)sgl_atan2(x, z);
+            p[2 * m][0] = x;
+            p[2 * m][1] = y;
+            p[2 * m][2] = z;
+            d = s1st_div(0xA0000, b + 1);
+            p[2 * m + 1][0] = x + sgl_mulfx(sgl_cos(a), d);
+            p[2 * m + 1][1] = y;
+            p[2 * m + 1][2] = z + sgl_mulfx(sgl_sin(a), d);
+        }
+        s = sgl_div16(m << 17, 0xCCC);
+        n = 2 * m;
+        for (i = 2; i < n; i++) {
+            for (k = 0; k <= 2; k++)
+                w[k] = p[i - 2][k] * (n - i) + p[i + 2][k] * i;
+            for (k = 0; k <= 2; k++) {
+                d = sgl_mulfx(p[i][k], 0xF333);
+                p[i][k] = sgl_mulfx(w[k], s) + d;
+            }
+        }
+        for (i = 2 * m + 2; i <= 33; i++) {
+            p[i][0] = p[i - 2][0];
+            p[i][1] = p[i - 2][1];
+            p[i][2] = p[i - 2][2];
+        }
+    }
+    ef_view(1, 1);
+    for (b = 0; b <= 5; b++) {
+        s1st_15620();
+        sgl_matrix_scale(0x8000, 0x8000, 0x10000);
+        sgl_translate(b * 0xA0000, -0xF00000, 0);
+        sgl_cmd_queue_obj((u32)&fx_bolt6_obj[b]);
+        s1st_15650();
+    }
+    s1st_15650();
+}
+
+/* the 6 bolts drawn (blocks 49, 53; e48_bolts_draw's kin; block 53's main task from the near side's cast, never
+ * called in block 49) */
+LIB(E53, 0x0604B3C8) void fx_bolts6(void)
+{
+    fx_bolts6_run(&fx_bolt6_t);
+}
+
+/* fx_bolts6's twin with its own frame counter (blocks 49, 53: one signature, two copies a block; neither block calls
+ * it) */
+LIB(E53, 0x0604B714) void fx_bolts6b(void)
+{
+    fx_bolts6_run(&fx_bolt6_t2);
+}
