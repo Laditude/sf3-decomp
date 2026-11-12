@@ -280,6 +280,23 @@ Notes:
   (`merge.py --init`) and `diff_overrides.py` turns edits of their merged copies into override rows. An override names
   an asset as the merged tables do (`PD/KAO005.DAT:1`); a builder writing it to another disc copies the asset first.
 
+## 9b. Combat scenery: stages and backgrounds by battle and terrain (`tools/data/scenery.py`, 12 Nov 2026)
+
+Which stage (X2ST file: the 3D ground) and background (BTLENKEI.DAT entry; S1: X4EN file) a combat uses. The pictures
+and geometry themselves are `DATA_FORMATS.md` §6f. Round trip into X014 on every disc (OK, 12 Nov 2026).
+
+| Table | Key | Stored | Where (X014) | Discs |
+|---|---|---|---|---|
+| `battle_scenery` | map (the battle map's file id; the PD's own battles 4401-4410) | `stage` (X2ST file id, or the address of a `terrain_stages` list), `background` (BTLENKEI.DAT entry), `mode` (1-3: which VDP2 bank x014_backdrop fills; 0 none), `flag`, `end` (0xFFFF) | S3 0x06099EDC, S2 0x060999A0, PD 0x0609A110: 16-byte records to -1; not listed: the first record's | S2, S3, PD |
+| `terrain_stages` | list, terrain (0-7) | `stage` (X2ST file id) | the lists the records point at (S3 0x06099E9C; S2 three) | S2, S3 |
+| `s1_battle_scenery` | map | `scenery` (number: n, 0x100 + n, 0x200 + terrain) | 0x06097A8C pairs to -1 (28); not listed: 0x200 + terrain | S1 |
+| `s1_scenery_stages` | scenery | `stage` (X2ST file id, -1 none) | 0x06097BB0 (30), 0x06097C64 (12), 0x06097C28 (15) | S1 |
+| `s1_gdi_terrain` | terrain (0-15) | `scenery` | 0x06097B70 (GDI.MPD picks by terrain) | S1 |
+
+Info columns name the files (`map_name`, `stage_name`), the background asset (`BTLENKEI.DAT:<n>`; S1 `X4ENnnn.BIN`).
+The merged copies stack the discs (`sf3sync_id` = `<disc>/<key>`: file ids are each disc's own); they are not in
+`MERGED_TABLES` yet (no override files).
+
 ## 10. Later work
 
 - **Not located on S1 and S2:** the specials' status lists, the creature lists, the effect-slot tables (X014), the

@@ -402,6 +402,8 @@ class Merge:
         import art                      # the art mappings (portraits, sprites, icons, models: tools/data/art.py)
         NATURAL.update(art.NATURAL)
         o.update(art.merged(self))
+        import scenery
+        o.update(scenery.merged(self))
         for n in list(o): o[n] = project_ids(n, *o[n])
         return self
 
