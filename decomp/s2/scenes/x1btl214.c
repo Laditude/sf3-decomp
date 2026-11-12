@@ -786,7 +786,7 @@ ORIG(0x0605EDFC) void f_0605EDFC(int param_1)
   int iVar4;
 
   iVar1 = x007_object_id_alloc();
-  iVar2 = f_0605ED84(0x1e2,&fr[0],&fr[1]);
+  iVar2 = f_0605ED84(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_3),&fr[0],&fr[1]);
   if (iVar2 == 0) {
     if (param_1 == 0x78) {
       return;
@@ -862,7 +862,7 @@ ORIG(0x0606061C) undefined4 f_0606061C(void)
   iVar1 = x002_get_unit_record(0x20);
   uVar2 = f_06061554();
   *(undefined1 *)(iVar1 + 0x47) = uVar2;
-  f_060618D4(0x1e2,0xffffffff);
+  f_060618D4(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_3),0xffffffff);
   return 1;
 }
 

@@ -809,7 +809,7 @@ ORIG(0x0605FB14) void f_0605FB14(int param_1,undefined4 param_2,int param_3,int 
   x003_msg_arg_set(param_1,1);
   (*(volatile u32 *)0x06023B04) = 0x9c7;
   x012_e19(-1,0x80,param_3,param_4);
-  iVar1 = f_0605FB84(0x1e0);
+  iVar1 = f_0605FB84(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_1));
   if (iVar1 == 0) {
     (*(volatile u32 *)0x06023B04) = 0x9cc;
     x012_e19(-1,0x80,param_3,param_4);

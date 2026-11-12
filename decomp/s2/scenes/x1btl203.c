@@ -487,7 +487,7 @@ ORIG(0x0605F840) void f_0605F840(int param_1,undefined4 param_2,int param_3,int 
   x003_msg_arg_set(param_1,1);
   (*(volatile u32 *)0x06023B04) = 0x9ba;
   x012_e19(-1,0x80,param_3,param_4);
-  iVar1 = f_0605FA38(0x1e0);
+  iVar1 = f_0605FA38(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_1));
   if (iVar1 == 0) {
     (*(volatile u32 *)0x06023B04) = 0x9bf;
     x012_e19(-1,0x80,param_3,param_4);
@@ -612,7 +612,7 @@ ORIG(0x060613A4) undefined4 f_060613A4(short param_1)
 
 ORIG(0x0606142C) undefined4 f_0606142C(void)
 {
-  f_06061A70(0x1e0,0xffffffff);
+  f_06061A70(BANK_ITEM_S2(ITEM_S2_RUIN_MAP_1),0xffffffff);
   return 1;
 }
 

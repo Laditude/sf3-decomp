@@ -67,7 +67,11 @@ def boot(a):
     out = os.path.join(OUT, a.tag)
     os.makedirs(out, exist_ok=True)
     h = host(a.image, a.cart)
-    g, raw, stall, inbank, last, k, lines, still, lastpic = 0, None, 0, None, None, 0, [], 0, None
+    lines = []
+    if a.start:                                # (12 Nov 2026) from a state, e.g. the reference past its scenario
+        h.load_state(open(a.start, 'rb').read())   # question answered for S2 (frames count from it)
+        lines.append(f'from {a.start}')
+    g, raw, stall, inbank, last, k, still, lastpic = 0, None, 0, None, None, 0, 0, None
     for f in range(a.frames):
         w = where(h)
         if inbank is None and w and w[0] not in NOT_S1: inbank = f
@@ -610,7 +614,8 @@ def main():
         os.makedirs(os.path.join(OUT, a.tag), exist_ok=True)
         # item_ids: the image's S1 items have the registry's ids (images from 12 Nov 2026, s1f on; SCENARIO_BANKS.md
         # 13.8.9): the synthetic bases' item words are translated from the reference's SF3X ids
-        json.dump(dict(image=os.path.abspath(a.image), cart=a.cart, item_ids='registry'),
+        json.dump(dict(image=os.path.abspath(a.image), cart=a.cart,
+                       **({} if os.path.abspath(a.image) == os.path.abspath(REF_CUE) else dict(item_ids='registry'))),
                   open(os.path.join(OUT, a.tag, 'meta.json'), 'w'))
         boot(a)
     elif a.step == 'base':

@@ -1055,10 +1055,9 @@ ORIG(0x06011CA0) void s1st_load_job(void)
     u32 rec, cell;
 #if OPT_FIX_CD_STALL
     if (LOAD_STOP)
-        s1st_load_unstall();                /* the stall watch: may lift the pause (options.h) */
-#else
-    if (OPT_SCENARIO_BANKS && LOAD_STOP && BANK_LAYER_READY)
-        bank_cd_stall();                    /* the layer's stall watch: may lift the pause (banks.c) */
+        s1st_load_unstall();                /* the stall watch: may lift the pause (options.h); without the fix the
+                                             * original stall stays, with OPT_SCENARIO_BANKS too (the layer's own watch
+                                             * was retired 12 Nov 2026) */
 #endif
     if (LOAD_BUSY || MEM8(0x06024600) || LOAD_STOP)
         return;

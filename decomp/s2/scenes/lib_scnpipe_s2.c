@@ -13326,10 +13326,10 @@ LIB(X1BTL212, 0x0605EA10) void s2_btl212_0605EA10(void)
   u8 *p;
   int c;
 
-  ids[0] = 0x1e2;
-  ids[1] = 0x1e3;
-  ids[2] = 0x1e4;
-  ids[3] = 0x1e5;
+  ids[0] = BANK_ITEM_S2(ITEM_S2_RUIN_MAP_3);
+  ids[1] = BANK_ITEM_S2(ITEM_S2_RUIN_MAP_4);
+  ids[2] = BANK_ITEM_S2(ITEM_S2_RUIN_MAP_5);
+  ids[3] = BANK_ITEM_S2(ITEM_S2_RUIN_MAP_6);
   ids[4] = -1;
   for (i = 0; i < 4; i++) {
     p = (u8 *)s2s_btl212_0605FB3C(ids[i]);

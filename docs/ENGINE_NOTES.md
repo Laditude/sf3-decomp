@@ -3853,6 +3853,11 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   S1's X022 0x0607140C sets a sprite unit's frames (+4 0x42C/0x428, +28 0x1798/-1).
 - 1ST's game-frame counter (0x06029A18) stands still for long stretches outside the field (Gabriel's room's talk):
   a "stopped" test needs another sign (the picture).
+- S2's own new game (its X033 export 0, the same code as S1's 0x24 bytes later): the version word 0xF321 (mov.l
+  @(0x06078348) at 0x060781F2; S1's 0xF310 at 0x06078308, S3's 0xF331 at 0x06078340), gold 500 (mov.w @(0x060782EC)
+  at 0x060781FE; S1's 0x060782B0), scenario +0x101 and force +0x102 both 2 (`mov #2,r3` at 0x060781F6; S1's 1); 39
+  start rows. S2's scene row 1 is its debug shop X1SHOP_T, as in S1, and its new game's first scene is 46 entry 1
+  (X1OP201), Medion (20) the only member.
 
 ## S1's battle engine against S3's (code, 12 Nov 2026; `SCENARIO_BANKS.md` §13.8)
 
@@ -4125,8 +4130,8 @@ as it is.
   nothing it can serve, the processor sets 0x0602154C on the read and X014's steps only poll its state (1ST
   0x060121B8): black picture for good. Nothing in S3's engine lifts it; SF3X's watchdog (build 55, `cart/boot.c
   cd_queue_tick`) closes the read-ahead-only files after 30 paused frames, and the decomp's scenario layer did the
-  same (`bank_cd_stall`, called by `s1st_load_job` under `OPT_SCENARIO_BANKS`; SCENARIO_BANKS.md 13.8). Since 12 Nov
-  2026 the engine's own bug fix `OPT_FIX_CD_STALL` does it in 1ST, with or without the layer (`s1st_load_unstall`:
+  same (`bank_cd_stall`, called by `s1st_load_job` under `OPT_SCENARIO_BANKS`; SCENARIO_BANKS.md 13.8; retired 12
+  Nov 2026, its stub a bare return). Since 12 Nov 2026 the engine's own bug fix `OPT_FIX_CD_STALL` does it in 1ST, with or without the layer (`s1st_load_unstall`:
   the paused frames counted in the high half of the read's frame count 0x06021554, which only the load job uses; the
   slots dropped as `s1st_load_drop` drops a file). The packed 1ST has no room for it in the job's slot (732 bytes,
   the C 696, the largest free part 308): it sits after `s1st_sound_pump` in that function's slot (272 bytes free),
