@@ -611,3 +611,410 @@ LIB(E32, 0x0604B8CC) s32 fx_ramp_white(s32 k)
     k &= 31;
     return k << 10 | k << 5 | k | 0x8000;
 }
+
+/* ---- written from block 48's copies (Bolt): LIB(E48, addr), LIBSYM(E48, addr) (the library's names again at block
+ * 48's addresses, as for blocks 28 and 32 above) */
+LIBSYM(E48, 0x06049E6C) extern s32 ef_dsp_new(s32 kind, u32 params, u32 cb, s32 period);
+LIBSYM(E48, 0x0604A858) extern s32 ef_handle_new(void);
+LIBSYM(E48, 0x0604A910) extern void ef_tex_part(s32 dst, s32 src, s32 a, s32 h, s32 b);
+LIBSYM(E48, 0x0604B720) extern void fx_pal_hook2(void);        /* the block's own colours (block 48: e48_pal_init) */
+LIBSYM(E48, 0x0604CE28) extern s32 ef_variant;
+LIBSYM(E48, 0x0604CF74) extern EfAttr fx_strip_attr4[8];       /* attributes with the strips' handles */
+LIBSYM(E48, 0x0604CFD4) extern s32 fx_strip_job4[15];          /* the strips' texture's DSP job (34; +48 VDP1) */
+LIBSYM(E48, 0x0604D014) extern s32 fx_strip_k4[4];             /* 4 factors (16.16) */
+LIBSYM(E48, 0x0604D658) extern s16 fx_g16d[256][2];            /* a DSP job's 16 x 16 entries */
+LIBSYM(E48, 0x0604DA58) extern s16 fx_g16d_b[256][2];          /* (a second table, set once) */
+LIBSYM(E48, 0x0604E158) extern s16 fx_strip_tbl4[16][2];       /* 4 rows of the factors x (1/4 - row/32) */
+
+/* fx_dsp_grid16 with n x 0x222 (13 blocks: 0, 1, 13, 23, 24, 29, 31, 33, 45, 46, 48, 56, 61) */
+LIB(E48, 0x0604B0AC) void fx_dsp_grid16c(u32 rec, s32 n)
+{
+    s32 i, j, k = 0, s;
+    if (!n) {
+        for (i = 0; i <= 15; i++)
+            for (j = 0; j <= 15; j++, k++) {
+                fx_g16d[k][0] = 0;
+                fx_g16d[k][1] = 0;
+                if (j == 15) {
+                    fx_g16d_b[k][0] = 0x80;
+                    fx_g16d_b[k][1] = 0;
+                } else {
+                    fx_g16d_b[k][0] = 0xFF;
+                    fx_g16d_b[k][1] = 0x3E8;
+                }
+            }
+        return;
+    }
+    s = n * 0x222;
+    if (s > 0xFFFF)
+        s = 0x10000;
+    s = s * ef_variant / 4;
+    fx_g16d[0][1] = sgl_mulfx((sgl_rand16() & 7) << 8, s);
+}
+
+/* a colour ramp (for ef_ramps_fn; blocks 48, 49, 53, 61): odd k grey k/2; even k blue 3k/2 (at most 31) over green
+ * and red k */
+LIB(E48, 0x0604B664) s32 fx_ramp_bolt(s32 k)
+{
+    s32 v;
+    if ((k & 1) > 0) {
+        v = k / 2 & 31;
+        return v << 10 | v << 5 | v | 0x8000;
+    }
+    v = k * 3 / 2;
+    if (v > 31)
+        v = 31;
+    return (v & 31) << 10 | (k & 31) << 5 | (k & 31) | 0x8000;
+}
+
+/* the strips' set-up with 4 rows (blocks 21, 22, 23, 48, 49, 53, 67; fx_strips_init's kin): 4 x 4 factors x (0x2000
+ * - 0x7D0 row) into a table, the block's own colours (fx_pal_hook2), the strips' texture (32 x 64) and its DSP job
+ * (ticked once), 8 handles of 8-row strips of it into the attributes */
+LIB(E48, 0x0604BD1C) void fx_strips_init4(void)
+{
+    s32 i, j, a, h, k;
+    for (i = 0, a = 0; i <= 3; i++, a += 0x7D0)
+        for (j = 0; j <= 3; j++)
+            fx_strip_tbl4[i * 4 + j][0] = sgl_mulfx(0x2000 - a, fx_strip_k4[j]);
+    fx_pal_hook2();
+    h = ef_handle_new();
+    F32(fx_strip_job4, 48) = s1st_tex_set(h, 32, 64, 2, 0, 16);
+    s1st_dsp_tick(ef_dsp_new(34, (u32)fx_strip_job4, 0, 0));
+    for (i = 0; i <= 7; i++) {
+        k = ef_handle_new();
+        ef_tex_part(k, h, i * 8, 8, 2);
+        fx_strip_attr4[i].tex = k;
+    }
+}
+
+/* ---- written from block 33's copies (Tornado): LIB(E33, addr), LIBSYM(E33, addr) */
+LIBSYM(E33, 0x0604DCE8) extern s16 fx_flick2[1024][2];         /* a DSP job's 1024 entries */
+LIBSYM(E33, 0x0604ECE8) extern s16 fx_flick2_b[1024][2];       /* (a second table, set once) */
+LIBSYM(E33, 0x0604FCE8) extern u16 fx_wind_ramp[32];           /* fx_ramp_wind's colours */
+LIBSYM(E33, 0x0604FD80) extern EfObj fx_q64_obj;               /* fx_quads64_init's object */
+LIBSYM(E33, 0x0604FFE0) extern s32 fx_q64_tex;                 /* its texture handle (the block's) */
+LIBSYM(E33, 0x06050100) extern EfAttr fx_q64_attr[64];
+LIBSYM(E33, 0x06050400) extern EfPoly fx_q64_poly[64];
+LIBSYM(E33, 0x060509A0) extern s32 fx_q64_pts[256][3];
+
+/* a DSP job's callback (12 blocks: 1, 2, 11, 21, 22, 30, 33, 46, 51, 54, 57, 61; fx_dsp_flicker's kin): the first
+ * call sets the 1024 entries ({0, 0} but a random (0-15) << 7 in entry 0; the second table {255, 1024}, the last 64
+ * {250, 16}, the first 32 200 in the first word); later calls twice: two neighbouring entries from 0x3C0 on (random,
+ * even) a random second word (0-31) << 6 + 0xD80, then two more a random first word */
+LIB(E33, 0x0604B718) void fx_dsp_flicker2(u32 rec, s32 n)
+{
+    s32 i, j, p;
+    if (!n) {
+        for (i = 0; i <= 0x3FF; i++) {
+            if (!i)
+                fx_flick2[i & 0x3FF][0] = (sgl_rand16() & 15) << 7;
+            else
+                fx_flick2[i & 0x3FF][0] = 0;
+            fx_flick2[i & 0x3FF][1] = 0;
+        }
+        for (i = 0; i <= 0x3FF; i++) {
+            fx_flick2_b[i][0] = 0xFF;
+            fx_flick2_b[i][1] = 0x400;
+            if (i > 0x3BF) {
+                fx_flick2_b[i][0] = 0xFA;
+                fx_flick2_b[i][1] = 16;
+            }
+            if (i <= 31)
+                fx_flick2_b[i][0] = 0xC8;
+        }
+        return;
+    }
+    for (j = 0; j <= 1; j++) {
+        p = (sgl_rand16() & 30) + 0x3C0;
+        fx_flick2[p & 0x3FF][1] = ((sgl_rand16() & 31) << 6) + 0xD80;
+        fx_flick2[(p + 1) & 0x3FF][1] = ((sgl_rand16() & 31) << 6) + 0xD80;
+        p = (sgl_rand16() & 30) + 0x3C0;
+        fx_flick2[p & 0x3FF][0] = ((sgl_rand16() & 31) << 6) + 0xD80;
+        fx_flick2[(p + 1) & 0x3FF][0] = ((sgl_rand16() & 31) << 6) + 0xD80;
+    }
+}
+
+/* 32 colours to CRAM 0x180 (blocks 33, 54): black, then green and red i, blue i - 8 */
+LIB(E33, 0x0604B87C) void fx_ramp_wind(void)
+{
+    s32 i, b;
+    fx_wind_ramp[0] = 0;
+    for (i = 1; i <= 31; i++) {
+        b = i - 8;
+        if (b < 0)
+            b = 0;
+        fx_wind_ramp[i] = (b & 31) << 10 | (i & 31) << 5 | (i & 31) | 0x8000;
+    }
+    s1st_cram_queue((u32)fx_wind_ramp, 0x180, 32);
+}
+
+/* an object of 64 quads (blocks 11, 33, 54): quads (4i, 4i + 1, 4i + 3, 4i + 2; normals 0) over 256 points, the block's
+ * texture at order 71; the first 20 points zeroed */
+LIB(E33, 0x0604BD88) void fx_quads64_init(void)
+{
+    s32 i, j, v;
+    EfPoly *q;
+    EfAttr *t;
+    EfObj *o = &fx_q64_obj;
+    for (i = 0, q = fx_q64_poly; i <= 63; i++, q++) {
+        v = (s16)(i << 2);
+        q->norm[0] = 0;
+        q->norm[1] = 0;
+        q->norm[2] = 0;
+        q->v[0] = v;
+        q->v[1] = v + 1;
+        q->v[2] = v + 3;
+        q->v[3] = v + 2;
+    }
+    o->pts = (u32)fx_q64_pts;
+    o->npts = 0x100;
+    o->polys = (u32)fx_q64_poly;
+    o->npolys = 64;
+    o->attrs = (u32)fx_q64_attr;
+    for (i = 0, t = fx_q64_attr; i <= 63; i++, t++) {
+        t->flag = 1;
+        t->sort = 71;
+        t->tex = fx_q64_tex;
+        t->atr = 0x14A0;
+        t->col = 0x4100;
+        t->gou = 0;
+        t->dir = 2;
+    }
+    for (i = 0; i <= 8; i++)
+        for (j = 0; j <= 3; j++) {
+            fx_q64_pts[2 * i + j][0] = 0;
+            fx_q64_pts[2 * i + j][1] = 0;
+            fx_q64_pts[2 * i + j][2] = 0;
+        }
+}
+
+/* the distance from b to a (16.16; each axis / 32 first, against overflow) (blocks 48, 49, 53) */
+LIB(E48, 0x0604BE18) s32 fx_dist(s32 *a, s32 *b)
+{
+    s32 x = (a[0] - b[0]) / 32, y = (a[1] - b[1]) / 32, z = (a[2] - b[2]) / 32;
+    x = sgl_mulfx(x, x);
+    y = sgl_mulfx(y, y);
+    z = sgl_mulfx(z, z);
+    return sgl_sqrt8(x + y + z) * 32;
+}
+
+/* ---- written from block 38's copies (item heals, Egress): LIB(E38, addr), LIBSYM(E38, addr) (the library's names
+ * again at block 38's addresses) */
+LIBSYM(E38, 0x06049E6C) extern s32 ef_dsp_new(s32 kind, u32 params, u32 cb, s32 period);
+LIBSYM(E38, 0x0604A1A4) extern void ef_end_fade2(void);
+LIBSYM(E38, 0x0604A684) extern void ef_light_rgb(s32 r, s32 g, s32 b);
+LIBSYM(E38, 0x0604A770) extern void ef_light_set(s32 r, s32 g, s32 b);
+LIBSYM(E38, 0x0604A858) extern s32 ef_handle_new(void);
+LIBSYM(E38, 0x0604A910) extern void ef_tex_part(s32 dst, s32 src, s32 a, s32 h, s32 b);
+LIBSYM(E38, 0x0604BECC) extern s32 fx_cycle6_pos;              /* fx_cycle6's position */
+LIBSYM(E38, 0x0604BED0) extern s32 fx_strip_job2[15];          /* the strips' texture's DSP job (34; +48 VDP1) */
+LIBSYM(E38, 0x0604BF0C) extern EfAttr fx_strip_attr2[8];       /* attributes with the strips' handles */
+LIBSYM(E38, 0x0604BF6C) extern s32 fx_strip_k2[16];            /* 16 factors (16.16) */
+LIBSYM(E38, 0x0604CCEC) extern u16 fx_cycle6_map[128];         /* (i + position) & 127, in both bytes */
+LIBSYM(E38, 0x0604CEEC) extern u16 fx_cyan_pal[128];           /* fx_pal_cyan's colours (CRAM 0x100) */
+LIBSYM(E38, 0x0604CFEC) extern s16 fx_strip_tbl2[16][2];       /* the factors x 1/8, in the first words */
+LIBSYM(E38, 0x0604D1A0) extern u16 fx_cyan_bright[128];        /* per colour: i << 8 | i but black, else 0 */
+
+/* the colour cycle's table without the circle's wait (blocks 29, 38; fx_cycle_step's kin; a DSP job's callback):
+ * (i + position) & 127 in both bytes, the position 6 on every call */
+LIB(E38, 0x0604B180) void fx_cycle6(void)
+{
+    s32 i, c;
+    for (i = 0; i <= 127; i++) {
+        c = (i + fx_cycle6_pos) & 127;
+        fx_cycle6_map[i] = c << 8 | c;
+    }
+    fx_cycle6_pos += 6;
+}
+
+/* the strips' colours (blocks 22, 38, 67; for fx_strips_init2 / fx_strips_init4): 128 to CRAM 0x100, from the middle
+ * out (k, at most 63); g k/8, from k 48 6 + 3/2 of the rest, h k/2: the first half violet (h, g, h in blue, green,
+ * red), the second cyan (h, h, g); and which are bright: all but black (i << 8 | i) */
+LIB(E38, 0x0604B6BC) void fx_pal_cyan(void)
+{
+    s32 i, k, g, h, c;
+    for (i = 0; i <= 127; i++) {
+        k = i - 64 >= 0 ? i - 64 : 64 - i;
+        if (k > 63)
+            k = 63;
+        g = (k > 47 ? (k - 48) * 3 / 2 + 6 : k / 8) & 31;
+        h = k / 2 & 31;
+        c = (i <= 63 ? h << 10 | g << 5 | h : h << 10 | h << 5 | g) | 0x8000;
+        fx_cyan_pal[i] = c;
+        fx_cyan_bright[i] = c == 0x8000 ? 0 : i << 8 | i;
+    }
+    s1st_cram_queue((u32)fx_cyan_pal, 0x100, 0x80);
+}
+
+/* the strips' set-up (blocks 38, 41; fx_strips_init without keeping the texture's handle): 16 factors x 1/8 into a
+ * table, the block's own colours (fx_pal_cyan; the build names block 41's own function at that call so), the strips'
+ * texture (32 x 64) and its DSP job (ticked once), 8 handles of 8-row strips of it into the attributes */
+LIB(E38, 0x0604B7F8) void fx_strips_init2(void)
+{
+    s32 i, h, k;
+    for (i = 0; i <= 15; i++)
+        fx_strip_tbl2[i][0] = sgl_mulfx(0x1FFF, fx_strip_k2[i]);
+    fx_pal_cyan();
+    h = ef_handle_new();
+    F32(fx_strip_job2, 48) = s1st_tex_set(h, 32, 64, 2, 0, 16);
+    s1st_dsp_tick(ef_dsp_new(34, (u32)fx_strip_job2, 0, 0));
+    for (i = 0; i <= 7; i++) {
+        k = ef_handle_new();
+        ef_tex_part(k, h, i * 8, 8, 2);
+        fx_strip_attr2[i].tex = k;
+    }
+}
+
+/* the lights at 0.4 (blocks 13, 38, 40) */
+LIB(E38, 0x0604B8F8) void fx_lights_dim(void)
+{
+    ef_light_rgb(0x6666, 0x6666, 0x6666);
+    ef_light_set(0x6666, 0x6666, 0x6666);
+}
+
+/* the effect's end (stub 2; 15 blocks: 0, 12, 13, 18, 34, 38, 41, 42, 43, 45, 46, 49, 56, 66, 67): ef_end_fade2 */
+LIB(E38, 0x0604BCE4) s32 fx_end_fade2(void)
+{
+    ef_end_fade2();
+    return 0;
+}
+
+/* ---- written from block 1's copies (the status spells): LIB(E01, addr), LIBSYM(E01, addr) (the library's names
+ * again at block 1's addresses) */
+LIBSYM(E01, 0x0604A114) extern void ef_end_fade(void);
+LIBSYM(E01, 0x0604B05C) extern void ef_far_back(void);
+LIBSYM(E01, 0x0604CD34) extern s32 ef_variant;
+LIBSYM(E01, 0x0604DF08) extern u16 fx_skin_a[8];               /* texture A's handle, [1] its top 120 rows, [2-5]
+                                                                 * four strips of 31 rows */
+LIBSYM(E01, 0x0604DF18) extern u16 fx_skin_b[8];               /* texture B's (the same) */
+
+/* an object's quads drawn with the effect's textures (blocks 1, 46; fx_obj_frost's kin): each quad's
+ * points through the matrix, its corners turned so that the two lowest on the screen (the largest y; a pair of
+ * neighbours) come first, textured (sort | 4), flipped vertically but for variant 3; a quad whose first and last
+ * points lie over 5.0 apart in height gets the textures' 120-row part, else one of the four strips by its first
+ * point's height (|y| / 0.125, cycling); A for even quads, B for odd */
+LIB(E01, 0x0604BC6C) void fx_obj_skin(EfObj *o)
+{
+    s32 tp[4][3], k, hi, hi2, y1, y2, y, d;
+    s16 sv[4];
+    u32 n;
+    u8 *pts = (u8 *)o->pts;
+    EfPoly *q = (EfPoly *)o->polys;
+    EfAttr *t = (EfAttr *)o->attrs;
+    for (n = 0; n < (u32)o->npolys; n++, q++, t++) {
+        for (k = 0; k <= 3; k++) {
+            sv[k] = q->v[k];
+            s1st_13224((u32)(pts + sv[k] * 12), tp[k]);
+        }
+        hi = hi2 = -1;
+        y1 = y2 = (s32)0xD8F00000;
+        for (k = 0; k <= 3; k++) {
+            y = tp[k][1];
+            if (y > y1) {
+                y2 = y1;
+                hi2 = hi;
+                y1 = y;
+                hi = k;
+            } else if (y > y2) {
+                y2 = y;
+                hi2 = k;
+            }
+        }
+        if ((hi == 1 && hi2 == 2) || (hi == 2 && hi2 == 1)) {
+            for (k = 0; k <= 3; k++)
+                q->v[k] = sv[(k + 1) & 3];
+        } else if ((hi == 2 && hi2 == 3) || (hi == 3 && hi2 == 2)) {
+            for (k = 0; k <= 3; k++)
+                q->v[k] = sv[(k + 2) & 3];
+        } else if ((hi == 3 && hi2 == 0) || (hi == 0 && hi2 == 3)) {
+            for (k = 0; k <= 3; k++)
+                q->v[k] = sv[(k + 3) & 3];
+        }
+        t->sort |= 4;
+        t->col = 0x4100;
+        t->atr = 0x14A0;
+        t->dir = ef_variant == 3 ? 2 : 34;
+        y = F32(pts, (u16)q->v[0] * 12 + 4);
+        d = y - F32(pts, (u16)q->v[3] * 12 + 4);
+        if (d < 0)
+            d = F32(pts, (u16)q->v[3] * 12 + 4) - y;
+        if (d > 0x4FFFF) {
+            t->tex = n & 1 ? fx_skin_b[1] : fx_skin_a[1];
+            continue;
+        }
+        if (y < 0)
+            y = -y;
+        k = y / 8192 % 4;
+        t->tex = n & 1 ? fx_skin_b[2 + k] : fx_skin_a[2 + k];
+    }
+}
+
+/* a model's part tree drawn with the effect's textures (14 blocks, 19 copies; the build names each block's own
+ * function for the objects at the fx_obj_skin call): each part's matrix (its position unless 0, its turn, its
+ * scale), each of its objects (fx_obj_skin), its children inside the matrix and its next part after it */
+LIB(E01, 0x0604BF08) void fx_tree_skin(u8 *n)
+{
+    s32 m[12];
+    u8 *p;
+    s1st_15620();
+    s1st_142CC(F32(n, 16), F32(n, 20), F32(n, 24));
+    x014_quat_matrix(n + 96, m);
+    sgl_matrix_mul(m);
+    sgl_matrix_scale(F32(n, 56), F32(n, 60), F32(n, 64));
+    s1st_15620();
+    for (p = (u8 *)F32(n, 12); p; p = (u8 *)F32(p, 8))
+        if (F32(p, 4))
+            fx_obj_skin((EfObj *)F32(p, 4));
+    s1st_15650();
+    if (F32(n, 4))
+        fx_tree_skin((u8 *)F32(n, 4));
+    s1st_15650();
+    if (F32(n, 8))
+        fx_tree_skin((u8 *)F32(n, 8));
+}
+
+/* a model item's object textured (blocks 1, 21, 22; x014_model_items's callback; not called in block 1): its
+ * attributes sort | 4, the effect's, flipped vertically but for variant 3 */
+LIB(E01, 0x0604BFAC) void fx_item_attrs(u8 *it)
+{
+    u32 i;
+    EfAttr *t;
+    if (!F32(it, 4))
+        return;
+    t = (EfAttr *)((EfObj *)F32(it, 4))->attrs;
+    for (i = 0; i < (u32)((EfObj *)F32(it, 4))->npolys; i++, t++) {
+        t->sort |= 4;
+        t->col = 0x4100;
+        t->atr = 0x14A0;
+        t->dir = ef_variant == 3 ? 2 : 34;
+    }
+}
+
+/* fx_item_attrs on each of a model's items (7 blocks; the build names each block's own callback at that call; not
+ * called in block 1) */
+LIB(E01, 0x0604C00C) void fx_model_attrs(u8 *m)
+{
+    if (m)
+        x014_model_items(m, (u32)fx_item_attrs);
+}
+
+/* a colour ramp (blocks 1, 3, 19, 26; for ef_ramps_fn; not called in block 1): fx_ramp_fire's twin in other code,
+ * even k blue and green k, red 3k/2 (at most 31); odd k blue k/4, green k/2, red k */
+LIB(E01, 0x0604C054) s32 fx_ramp_fire2(s32 k)
+{
+    s32 r;
+    if ((k & 1) > 0)
+        return (k / 4 & 31) << 10 | (k / 2 & 31) << 5 | (k & 31) | 0x8000;
+    r = k * 3 / 2;
+    if (r > 31)
+        r = 31;
+    return (k & 31) << 10 | (k & 31) << 5 | (r & 31) | 0x8000;
+}
+
+/* the effect's end (stub 2; blocks 1, 60): the far side's model's data back in place (ef_far_back), ef_end_fade */
+LIB(E01, 0x0604CC88) s32 fx_end_far_back(void)
+{
+    ef_far_back();
+    ef_end_fade();
+    return 0;
+}
