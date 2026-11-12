@@ -248,7 +248,7 @@ def one(file, a):
         ovl += overflow(os.path.join(BUILD, file))
     from libretro_host import POKE_CORE          # writes the CPUs see (installs, the frozen seed)
     h = Host(core=POKE_CORE, options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
-    h.load_game(os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue')
+    h.load_game(x5lib.cue(x5lib.TEST_DISC))
     hs = h                                       # the system run's host: --image, a disc of its own (a second core)
     if a.image:
         hs = Host(core=lockstep.second_core(POKE_CORE), options={'beetle_saturn_cart': 'Extended RAM (4MB)'})

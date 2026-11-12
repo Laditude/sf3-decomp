@@ -54,7 +54,31 @@ DISCS = {
     'S3JP': PROJECT + 'SF3Sync/Shining Force III - Scenario 3 - Hyouheki no Jashinguu (Japan) (Track 1).bin',
     'PDJP': PROJECT + 'SF3Sync/Shining Force III Premium Disc (Japan) (Track 1).bin',
 }
+# 12 Nov 2026 (docs/TRANSLATION_CHANGES.md): the base is the raw original discs. 'S1', 'S2', 'S3', 'PD' above are the
+# fan translation's patched images: read them for viewing text only (the screenplay workbooks, name labels). Code, data
+# values and art come from the original of each, ORIGINALS[tag]; a tool asks for it explicitly (original(tag)).
+ORIGINALS = {'S1': 'S1US', 'S2': 'S2JP', 'S3': 'S3JP', 'PD': 'PDJP'}
+TRANSLATED = {v: k for k, v in ORIGINALS.items()}
+# the image the saved-state test corpus (Work/runs/scenes, Work/states, the scene and module lockstep states) was made
+# on: a state holds the file system's directory of its image, so its tests run on that image. The translated S3 until
+# the corpus is remade on S3JP (states of the original disc: Work/states/s3jp). SF3_TEST_DISC overrides. emu/scene_test,
+# scene_states and scene_lockstep still name DISCS['S3'] (the same image): their code is in verify_cache's keys, so
+# they change with the corpus, not before (every cached result would be run again for nothing)
+TEST_DISC = os.environ.get('SF3_TEST_DISC', 'S3')
 WORK = PROJECT + 'Work/text/'
+
+
+def original(tag):
+    """the original disc's tag for a scenario tag ('S3' -> 'S3JP'); an original's tag or a path as it is"""
+    return ORIGINALS.get(tag, tag)
+
+
+def cue(tag_or_path):
+    """the .cue of a disc image (a tag or a track 1 .bin): the originals' are named without ' (Track 1)'"""
+    p = os.path.splitext(DISCS.get(tag_or_path, tag_or_path))[0]
+    for c in (p + '.cue', p.replace(' (Track 1)', '') + '.cue'):
+        if os.path.exists(c): return c
+    raise FileNotFoundError(f'no .cue for {tag_or_path}')
 
 
 # ----------------------------------------------------------------------------- disc access

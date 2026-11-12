@@ -66,10 +66,16 @@ EFFECTIVE = {1: 'Sword', 2: 'Lance', 3: 'Axe/Mace', 4: 'Bow', 5: 'Magic/Rod', 6:
 
 # ----------------------------------------------------------------------------------------------- the discs
 class Disc:
-    """one player's disc: files by name (read once), module addresses, the text of the shared dialogue bank"""
-    def __init__(self, tag, path=None):
+    """one player's disc: files by name (read once), module addresses, the text of the shared dialogue bank.
+    12 Nov 2026 (docs/TRANSLATION_CHANGES.md): the files and every value come from the original disc
+    (x5lib.original(tag): S1US, S2JP, S3JP, PDJP); the shared bank's names, which only label columns use, from the fan
+    translation's image (x5lib.DISCS[tag]) when it is there, else from the original's own bank (text_path)"""
+    def __init__(self, tag, path=None, text_path=None):
         self.tag = tag
-        self.path = path or x5lib.DISCS[tag]
+        self.path = path or x5lib.DISCS[x5lib.original(tag)]
+        if text_path is None and path is None and tag in x5lib.ORIGINALS and os.path.exists(x5lib.DISCS[tag]):
+            text_path = x5lib.DISCS[tag]
+        self.text_path = text_path                   # None: the labels from this disc's own bank
         self.iso = Iso(self.path)
         self.files = {e['name']: e for e in self.iso.walk()}
         self.by_index = {e['dirindex']: e['name'] for e in self.files.values()}
@@ -98,7 +104,13 @@ class Disc:
     @property
     def strings(self):
         if self._text is None:
-            x5 = x5lib.X5(self.read('X5SAMPLE.BIN'), 'X5SAMPLE.BIN')
+            if self.text_path:
+                iso = Iso(self.text_path)
+                e = next(e for e in iso.walk() if e['name'] == 'X5SAMPLE.BIN')
+                bank = iso.read(e['lba'], e['size'])
+            else:
+                bank = self.read('X5SAMPLE.BIN')
+            x5 = x5lib.X5(bank, 'X5SAMPLE.BIN')
             self._text = [x5lib.codes_to_text(c).replace('\n', ' ').strip() for c in x5.strings]
         return self._text
 

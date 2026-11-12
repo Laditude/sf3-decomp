@@ -7,6 +7,7 @@ state, so emu/lockstep.py leaves it original there; booting runs it from its sta
     --title: Start tapped every 120 frames from frame 900 as well (emu/story_run.py's boot input), through the title
     into Gabriel's room, X032's file menu (Begin on an empty backup RAM) and the name entry (B types, Start: Done)
     --saves DIR: the backup RAM from DIR (IMAGE.bkr, named as the image), each run on its own copy; else an empty one
+    --quiet N: no input in the first N frames (the original Japanese discs: 600, else the JP BIOS opens its CD player)
     The taps (--title's Start, --auto's B) are counted in game frames (9 Nov 2026), lockstep.py --monkey's clock: 1ST's
     game-frame counter, and where it stands for 8 V-blanks one every 2 (by V-blank, code of another speed meets the
     menus on other frames); --vblank-input counts V-blanks as before. The verdict has lockstep.behind() too: the
@@ -30,7 +31,8 @@ import state_patch
 CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_poke_libretro.dll'   # Host.write through the CPUs' caches
 
 
-def one(cue, out, frames, auto, ovl_from, cart, show, save=None, freeze=None, title=False, saves=None, vblank=False):
+def one(cue, out, frames, auto, ovl_from, cart, show, save=None, freeze=None, title=False, saves=None, vblank=False,
+        quiet=0):
     """one image from power-on: the per-frame logic hashes to OUT, each logic byte's sequence of values to OUT.traj
     (lockstep.speed_only), with --show the logic bytes to OUT.mem; save (frame, path): the state before that frame to
     path, then stop; freeze: from that frame on the random seed is written back after every frame (lockstep.py
@@ -49,6 +51,7 @@ def one(cue, out, frames, auto, ovl_from, cart, show, save=None, freeze=None, ti
         t = f if vblank else g
         h.buttons = {PAD['B']} if auto and t % 20 in range(10, 13) else set()
         if title and t > 900 and t % 120 in range(60, 64): h.buttons = h.buttons | {PAD['START']}
+        if f < quiet: h.buttons = set()
         if auto and f % 30 == 0:
             for cid in range(60):
                 r = 0x06033BE0 + 0xB0 * cid
@@ -99,20 +102,22 @@ def main():
     ap.add_argument('--save', nargs=2, metavar=('FRAME', 'OUT')); ap.add_argument('--freeze-rng', type=int, metavar='FRAME')
     ap.add_argument('--title', action='store_true'); ap.add_argument('--saves')
     ap.add_argument('--vblank-input', action='store_true', help='the taps by V-blank, as before 9 Nov 2026')
+    ap.add_argument('--quiet', type=int, default=0, help='no input in the first N frames: the original Japanese discs '
+                    'boot with the JP BIOS, whose intro opens its CD player on a press (600 is enough; 12 Nov 2026)')
     a = ap.parse_args()
     if a.save:
         one(a.original, None, int(a.save[0]) + 1, a.auto, a.ovl, a.cart, False, (int(a.save[0]), a.save[1]), None, a.title,
-            copy_saves(a.saves), a.vblank_input)
+            copy_saves(a.saves), a.vblank_input, a.quiet)
         return
     if a.one:
         one(a.original, a.one, a.frames, a.auto, a.ovl, a.cart, a.show, None, a.freeze_rng, a.title, a.saves,
-            a.vblank_input); return
+            a.vblank_input, a.quiet); return
     tmp = tempfile.mkdtemp()
     runs = []
     for k, cue in enumerate((a.original, a.hybrid)):
         out = os.path.join(tmp, f'run{k}.txt')
         cmd = [sys.executable, '-I', os.path.abspath(__file__), cue, '--one', out, '--frames', str(a.frames),
-               '--cart', a.cart] + (['--auto'] if a.auto else []) + (['--show'] if a.show else [])               + (['--title'] if a.title else []) + (['--vblank-input'] if a.vblank_input else []) + ['--saves', copy_saves(a.saves)] \
+               '--cart', a.cart] + (['--auto'] if a.auto else []) + (['--show'] if a.show else [])               + (['--title'] if a.title else []) + (['--vblank-input'] if a.vblank_input else []) + ['--saves', copy_saves(a.saves)] + ['--quiet', str(a.quiet)] \
               + (['--ovl', a.ovl] if a.ovl else []) + (['--freeze-rng', str(a.freeze_rng)] if a.freeze_rng is not None else [])
         runs.append((subprocess.Popen(cmd), out))
     res = []

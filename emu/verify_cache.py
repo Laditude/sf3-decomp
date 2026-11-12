@@ -158,7 +158,7 @@ def setup(disc):
     if disc == 'S3':
         build = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', 'S3', 'scenes')
         return dict(build=build, originals=os.path.join(WORK, 'S3', 'scenes'), states=os.path.join(WORK, 'runs', 'scenes'),
-                    cue=os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue')
+                    cue=x5lib.cue(x5lib.TEST_DISC))
     s = scene_states.disc_setup(disc)
     return dict(build=s['build'], originals=s['originals'], states=s['states'], cue=s['cue'])
 

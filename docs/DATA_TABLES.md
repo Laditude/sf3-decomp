@@ -8,6 +8,15 @@ content. The builder's tabs will edit them later.
 player's machine it extracts the full tables from the player's own discs, then applies the overrides. So the extractor
 is the build's real input, and no Sega data is in the repository (`STRUCTURE.md` §2, §7a).
 
+**Which disc (12 Nov 2026).** Every value comes from the **original discs**: S1US, S2JP, S3JP, PDJP
+(`tools/text/x5lib.py` ORIGINALS; `common.Disc(tag)` opens `x5lib.original(tag)`). The fan translation's images
+(x5lib.DISCS 'S1', 'S2', 'S3', 'PD') are read for one thing only: the **name labels** (the info columns that name a
+character, class, item, spell, special, monster, type, place or description: the shared bank X5SAMPLE.BIN), when the
+player has them; without them the labels come from the original's own bank (the Japanese discs' names as codes). Until
+12 Nov the tables were extracted from the translated images; re-extracted from the originals, **no value cell and no
+label changed** on any of the four discs (`Work/data_review/2026-11-12/originals_diff.md`): the translation's changes
+to the modules are code (`TRANSLATION_CHANGES.md`), not table data.
+
 ```
 player's discs --extract.py--> Work/data/<disc>/*.csv --merge.py (+ data/overrides)--> Work/data/merged/*.csv --> build
                   (round trip: CSV -> binary = the disc's bytes)
