@@ -133,7 +133,7 @@ def story(a):
         for p, name in jobs: print(name, rows.get(p['row']), p['event'])
         return
     h = Host(core=CORE, options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
-    h.load_game(os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue')
+    h.load_game(x5lib.cue(x5lib.TEST_DISC))
     start = blob_of(scene_states.START)
     made = 0
     for p, name in jobs:
@@ -183,7 +183,7 @@ def main():
     disc = a.disc.upper()
     if disc == 'S3':
         rows, states = scene_states.scene_files(), os.path.join(scene_states.WORK, 'runs', 'scenes')
-        cue = os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue'
+        cue = x5lib.cue(x5lib.TEST_DISC)
     else:
         s = scene_states.disc_setup(disc)
         rows, states, cue = s['rows'], s['states'], s['cue']

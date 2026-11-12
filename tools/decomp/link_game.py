@@ -168,7 +168,7 @@ def effect(a):
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
     import x5lib, iso
     moved = {o: n for o, n in first_map(a).items() if o != n}
-    d = iso.Iso(x5lib.DISCS['S3'])
+    d = iso.Iso(x5lib.DISCS[x5lib.original('S3')])      # the original disc (S3JP; EFFECT.BIN the same on both)
     f = next(x for x in d.walk() if x['name'] == 'EFFECT.BIN')
     data = bytearray(d.read(f['lba'], f['size']))
     lits = set()
@@ -215,7 +215,7 @@ def image(a):
     out = os.path.join(a.out, 'images', name, f'SF3 S3 {name}')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     print(f'{name}: {len(files) - len(sc)} engine files, {len(sc)} scene files ({rel} relinked, {len(sc) - rel} packed)')
-    build_disc.build(os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue', out, files, {}, repack=False)
+    build_disc.build(x5lib.cue(x5lib.original('S3')), out, files, {}, repack=False)   # on S3JP (12 Nov 2026)
     print('image:', out + '.cue')
 
 

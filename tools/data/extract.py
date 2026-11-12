@@ -6,7 +6,8 @@ For each disc: DIR/<disc>/<table>.csv (default DIR = Work/data; game data, never
 trip of each table (CSV -> binary, byte-identical to the disc's blocks), then tools/data/merge.py: the merged tables
 with the project's overrides (data/overrides) applied, DIR/merged/<table>.csv. DIR/report.txt lists row counts per
 disc, the round-trip results, the merge's counts and every problem. docs/DATA_TABLES.md describes every column.
-Discs: tools/text/x5lib.py DISCS (the translated images a player supplies)."""
+Discs (12 Nov 2026): the values from the original discs (x5lib.ORIGINALS: S1US, S2JP, S3JP, PDJP), the name labels
+from the fan translation's images (x5lib.DISCS 'S1'..'PD') when they are there (common.Disc)."""
 import os, sys, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)

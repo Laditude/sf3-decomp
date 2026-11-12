@@ -1,4 +1,4 @@
-"""Disc images of the decomp (F2b, 9 Nov 2026). S3: the player's S3 disc with 1ST, the 31 engine modules and the 169
+"""Disc images of the decomp (F2b, 9 Nov 2026). S3: the original S3 disc (S3JP since 12 Nov 2026) with 1ST, the 31 engine modules and the 169
 scene files replaced by their builds. S1, S2, PD (--disc, 9 Nov 2026): the unified image (Work/images/unified131)
 with that disc's scene files (its bank files, decomp_build/<D>/originals/index.json) replaced; the engine is the
 unified image's. Modules: the packed hybrids (tools/decomp/build_modules.py --pack --pack-keep). Scene files: the
@@ -31,13 +31,16 @@ ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
 UNIFIED = os.path.join(WORK, 'images', 'unified131')          # the image S1, S2 and the PD's scenes run in
 
 
-def set_disc(disc):
-    """points SCENES and ORIGINALS at DISC's; returns (the base image's cue, {X1 name: its name on that disc})"""
+def set_disc(disc, test=False):
+    """points SCENES and ORIGINALS at DISC's; returns (the base image's cue, {X1 name: its name on that disc}). S3: the
+    original disc (S3JP, 12 Nov 2026: docs/TRANSLATION_CHANGES.md); a test image (TEST) the image the saved-state
+    test corpus was made on (x5lib.TEST_DISC: the translated S3 image until the corpus is remade), whose layout the
+    states' cached file directory needs (the scene files are the same on both)"""
     global SCENES, ORIGINALS
     SCENES = os.path.join(WORK, 'decomp_build', disc, 'scenes')
     if disc == 'S3':
         ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
-        return os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue', {}
+        return x5lib.cue(x5lib.TEST_DISC if test else x5lib.original('S3')), {}
     ORIGINALS = os.path.join(WORK, 'decomp_build', disc, 'originals')
     index = json.load(open(os.path.join(ORIGINALS, 'index.json')))
     return UNIFIED + '.cue', {n: os.path.basename(v['file'].replace('\\', '/')) for n, v in index.items()}
@@ -90,7 +93,7 @@ def main():
     global MODULES
     if a.modules: MODULES = os.path.abspath(a.modules)
     disc = a.disc.upper()
-    cue, names = set_disc(disc)
+    cue, names = set_disc(disc, a.test)
     orig = {x.strip().upper() + ('' if x.strip().upper().endswith('.BIN') else '.BIN') for x in a.original.split(',') if x.strip()}
     a.out = a.out or (os.path.join(WORK, 'build', f'decomp_{disc}_test', f'SF3 {disc} scenes test') if a.test
                       else os.path.join(WORK, 'build', f'decomp_{disc}', f'SF3 {disc} decomp'))
