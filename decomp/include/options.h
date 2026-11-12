@@ -70,4 +70,15 @@
 #define OPT_FIX_ITEM_COUNTER 0
 #endif
 
+/* 1ST 0x06011CA0 (s1st_load_job, the CD load queue's frame job): a read paused for 30 frames with the buffer full
+ * (the CD block's 200 sectors held by other open files' read-ahead) is freed: the open load slots no queued read
+ * uses are stopped and closed (their next reads open them again) and the pause lifted. The original only lifts the
+ * pause on a new request, so a combat scene that queues its models and stage and then only polls waits for ever (a
+ * black picture). BUGS_AND_FIXES §1 "S1 battle 1: Dantares's attack never loads"; SF3X build 55's watchdog
+ * (cart/boot.c cd_queue_tick). The paused frames are counted in the high half of the read's frame count (0x06021554),
+ * which only this job uses. Definitive, on by default (a bug fix) */
+#ifndef OPT_FIX_CD_STALL
+#define OPT_FIX_CD_STALL 0
+#endif
+
 #endif

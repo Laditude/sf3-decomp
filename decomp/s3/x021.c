@@ -14,6 +14,7 @@
  * the level picked, +0xE4 each icon's blink phase, +0xF4 the command icons' messages, +0x104 the unit, +0x108 the
  * description window's y. */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -224,7 +225,7 @@ ORIG(0x060683BC) void x021_label(u8 *m, u32 w1, u32 w2, s32 sel)
         break;
     case 2:
     case 3:
-        x003_text_at((ENTRIES[sel] & 0x1FF) + 0x51C, w1, 0, 0);
+        x003_text_at((ENTRIES[sel] & 0x1FF) + BANK_ITEM_NAME_MSG, w1, 0, 0);
         break;
     }
     x021_icons_relink((u32 *)w2, (u8 **)m, sel);
@@ -690,7 +691,7 @@ ORIG(0x06069300) s32 x021_desc(u8 *m, s32 sel)
     case 1:
         for (k = 0; k <= 3; k++) {
             if (M_W(m, 0xDC) == 1) w = (s16)x003_msg_width(SPELL_ID(k) + 0x35C);
-            if (M_W(m, 0xDC) == 2) w = (s16)x003_msg_width((ENTRIES[k] & 0x1FF) + 0x3A6);
+            if (M_W(m, 0xDC) == 2) w = (s16)x003_msg_width((ENTRIES[k] & 0x1FF) + BANK_ITEM_DESC_MSG);
             max = (s16)((s16)w >= max ? w : max);
         }
         DESC_WIN = x003_export2(0xA0, M_W(m, 0xDC) == 2 ? M_W(m, 0x108) : 0xA0, max + 6, 16, 0);
@@ -701,7 +702,7 @@ ORIG(0x06069300) s32 x021_desc(u8 *m, s32 sel)
         x003_export6(DESC_WIN);
         x003_style_reset();
         if (M_W(m, 0xDC) == 1) x003_text_at(SPELL_ID(sel) + 0x35C, DESC_WIN, 2, 0);
-        if (M_W(m, 0xDC) == 2) x003_text_at((ENTRIES[sel] & 0x1FF) + 0x3A6, DESC_WIN, 2, 0);
+        if (M_W(m, 0xDC) == 2) x003_text_at((ENTRIES[sel] & 0x1FF) + BANK_ITEM_DESC_MSG, DESC_WIN, 2, 0);
         return 0;
     case 4:
         x003_window_close_se(DESC_WIN);

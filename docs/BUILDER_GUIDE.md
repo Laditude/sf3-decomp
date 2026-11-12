@@ -144,6 +144,7 @@ Mods available in the source code today (under Bug fixes; on by default in Defin
 | Fix EXP tiers | EXP from damage counts first-promotion classes as first promotions (the original used Scenarios 1-2's level boundary, so some got a second promotion's bonus) |
 | Fix boss rules | the bosses' special combat rules apply only to enemies, not to party members whose class shares a boss's number (David's Commando, Unoma's Hermit) |
 | Fix staff sparks | the Elbesem Staff shows a staff's hit sparks, not a sword's |
+| No black screen in combat (stuck disc loads) | a combat scene whose disc reads got stuck behind other files' read-ahead goes on after about half a second instead of staying black for good (Scenario 1's battles showed it; on by default in every edition) |
 | Premium Disc: Flyers and status effects | the Premium Disc's fix: both kinds of flying unit are immune to the effect Blizzard can cause (the original spared only one kind) |
 | Premium Disc: Spell 68's immunity check | the Premium Disc's fix: that spell's effect goes through the same immunity check as the others |
 | Premium Disc: Confuse levels | the Premium Disc's fix: levels 3 and 4 of the Confuse family work as level 2, not level 1 |

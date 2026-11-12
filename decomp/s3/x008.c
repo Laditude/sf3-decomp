@@ -2571,13 +2571,13 @@ ORIG(0x0605907C) s32 x008_info_panel(s32 u, s32 mode)
             it = MEM16(x002_record_stub(u) + 44 + i * 2) & 0x1FF;
             if (it) {
                 x003_string(0x06059078, MW(5), -2, i * 15);
-                x003_text_at(it + 0x51C, MW(5), 8, y);
+                x003_text_at(it + BANK_ITEM_NAME_MSG, MW(5), 8, y);
             }
         }
         for (i = 0, y = 32; i <= 3; i++, y += 15) {
             it = MEM16(x002_record_stub(u) + 48 + i * 2) & 0x1FF;
             if (it)
-                x003_text_at(it + 0x51C, MW(5), 8, y);
+                x003_text_at(it + BANK_ITEM_NAME_MSG, MW(5), 8, y);
         }
         return 0;
     }

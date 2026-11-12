@@ -4,6 +4,7 @@
  * Slots 0-7 are exports (0x06088000 + 12 k). The code is 0x06088060-0x0608D7E4, data after it. Functions not in this
  * file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -1016,7 +1017,7 @@ ORIG(0x06089A94) s32 x017_worn_view(u32 win, s32 unit, s32 mode, s32 flag)
     for (k = 0; k <= 1; k++) {
         if (it[k]) {
             x017_icon(win, (s32 *)(SPR_EQ + 28 * k), it[k], x, y + 24 * k, (s8)mode, on);
-            x003_text_at(0x51C + (it[k] & 0x1FF), win, x + 6, y + 23 * k - 9);
+            x003_text_at(BANK_ITEM_NAME_MSG + (it[k] & 0x1FF), win, x + 6, y + 23 * k - 9);
         } else
             x017_icon(win, (s32 *)(SPR_EQ + 28 * k), 0, x, y + 23 * k, mode == 0 ? 6 : 7, on);
     }
@@ -1088,7 +1089,7 @@ ORIG(0x06089FDC) s32 x017_items_view(u32 win, s32 unit, s32 mode, s32 flag)
             if (!flag) x017_icon(win, (s32 *)(SPR_ITEM + 28 * k), it, x + 28 * k, y + 12, (s8)mode, 0);
             if (flag == 1) {
                 x017_icon(win, (s32 *)(SPR_ITEM + 28 * k), it, x, y + 23 * k, (s8)mode, 0);
-                x003_text_at(0x51C + (it & 0x1FF), win, x + 8, y + 23 * k - 9);
+                x003_text_at(BANK_ITEM_NAME_MSG + (it & 0x1FF), win, x + 8, y + 23 * k - 9);
             }
         } else {
             if (!flag) x017_icon(win, (s32 *)(SPR_ITEM + 28 * k), 0, x + 28 * k, y + 12, mode == 0 ? 6 : 7, 0);
@@ -1863,7 +1864,7 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
                 }
             v = worn[PART_SEL[2]];
         }
-        if (v > 0) x003_text_at(v + 0x3A6, win, 0, -1);
+        if (v > 0) x003_text_at(v + BANK_ITEM_DESC_MSG, win, 0, -1);
         break;
     }
     return 0;

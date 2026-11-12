@@ -5,6 +5,7 @@
  * slots (0x06088000 + 12 k; slot 7 a data word, 0x0608E4FC), the file-name template "SFORCE3X" after them. 110
  * functions; SHC's block copy (0x0608DC3C) stays as it is. BSS from 0x0609075C (the save buffer, *0x06097C54). */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -2601,7 +2602,7 @@ ORIG(0x0608C68C) void x032_icon_label(u8 *m, u32 w1, u32 w2, s32 sel)
         break;
     case 2:
     case 3:
-        x003_text_at(ENTRIES[sel] + 0x51C, w1, 0, 0);
+        x003_text_at(ENTRIES[sel] + BANK_ITEM_NAME_MSG, w1, 0, 0);
         break;
     }
     x032_icons_relink((u32 *)w2, (u8 **)m, sel);
@@ -3073,7 +3074,7 @@ ORIG(0x0608D6AC) s32 x032_desc(u8 *m, s32 sel)
     case 1:
         for (k = 0; k <= 3; k++) {
             if (M_W(m, 0xDC) == 1) w = (s16)x003_msg_width(SPELL_ID(k) + 0x35C);
-            if (M_W(m, 0xDC) == 2) w = (s16)x003_msg_width(ENTRIES[k] + 0x3A6);
+            if (M_W(m, 0xDC) == 2) w = (s16)x003_msg_width(ENTRIES[k] + BANK_ITEM_DESC_MSG);
             max = (s16)((s16)w >= max ? w : max);
         }
         DESC_WIN = (u32)x003_window_se(0xA0, 0xA0, max + 6, 16, 0);
@@ -3084,7 +3085,7 @@ ORIG(0x0608D6AC) s32 x032_desc(u8 *m, s32 sel)
         x003_export6(DESC_WIN);
         x003_style_reset();
         if (M_W(m, 0xDC) == 1) x003_text_at(SPELL_ID(sel) + 0x35C, DESC_WIN, 2, 0);
-        if (M_W(m, 0xDC) == 2) x003_text_at(ENTRIES[sel] + 0x3A6, DESC_WIN, 2, 0);
+        if (M_W(m, 0xDC) == 2) x003_text_at(ENTRIES[sel] + BANK_ITEM_DESC_MSG, DESC_WIN, 2, 0);
         return 0;
     case 4:
         x003_window_close_se(DESC_WIN);

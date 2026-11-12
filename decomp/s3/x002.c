@@ -836,26 +836,39 @@ ORIG(0x0602C0B4) void x002_rare_init(void)
     s1st_debug_number(next - 150, 10, 11);     /* (void: its only caller, new game, calls X033 next) */
 }
 
-/* an item's count in a table; -1 past item 299 */
+/* an item's count in a table; -1 past item 299 (OPT_SCENARIO_BANKS: the scenarios' own items, ids 300-317, a byte
+ * each from the table's end down: banks.h BANK_ITEM_COUNT_AT) */
 ORIG(0x0602C140) s32 x002_count(u8 *t, s32 kind)
 {
     s32 k = kind & 0x1FF, x;
-    if (k > 299) return -1;
+    if (k > 299) {
+        if (!OPT_SCENARIO_BANKS || k > BANK_ITEM_LAST) return -1;
+        return t[BANK_ITEM_COUNT_AT(k)];
+    }
     x = RARE_INDEX[k];
     if (x) return t[x];
     if (k & 1) return t[k / 2] & 15;
     return t[k / 2] >> 4;
 }
 
-/* an item's count set (clamped to 0-9 or 0-99: -1 then, and past item 299) */
+/* an item's count set (clamped to 0-9 or 0-99: -1 then, and past item 299; OPT_SCENARIO_BANKS: ids 300-317 in their
+ * bytes, 0-9) */
 ORIG(0x0602C1A0) s32 x002_count_set(u8 *t, s32 kind, s32 v)
 {
     s32 k = kind & 0x1FF, x, ret = 0;
     u8 *p;
-    if (k > 299) return -1;
+    if (k > 299 && (!OPT_SCENARIO_BANKS || k > BANK_ITEM_LAST)) return -1;
     if (v < 0) {
         v = 0;
         ret = -1;
+    }
+    if (OPT_SCENARIO_BANKS && k > 299) {
+        if (v > 9) {
+            v = 9;
+            ret = -1;
+        }
+        t[BANK_ITEM_COUNT_AT(k)] = v;
+        return ret;
     }
     x = RARE_INDEX[k];
     if (x) {

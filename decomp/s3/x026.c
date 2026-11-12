@@ -3,6 +3,7 @@
  * "The party screen, X026"). Slots 0-3 are exports (0x06078000 + 12 k). The code is 0x06078030-0x0607D5E4, data after
  * it. Functions not in this file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 
 /* 1ST */
 #define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
@@ -123,8 +124,8 @@
 #define S_MAXMP             0x0607C8F0              /* "MAXMP" */
 
 /* the module's tables (after the code) */
-#define SPELL_ICONS         ((u32 *)0x0607D62C)     /* the spells' icons: offsets into 0x002E2A48 */
-#define ITEM_ICONS          ((u32 *)0x0607D758)     /* the items' icons: offsets into 0x002D0000 */
+#define SPELL_ICONS         ((u32 *)(OPT_SCENARIO_BANKS ? BANK_X026_SPELL_ICONS : 0x0607D62C))     /* the spells' icons: offsets into 0x002E2A48 */
+#define ITEM_ICONS          ((u32 *)(OPT_SCENARIO_BANKS ? BANK_X026_ITEM_ICONS : 0x0607D758))     /* the items' icons: offsets into 0x002D0000 */
 #define DOT_IMG             0x0607DC08              /* an 8 x 8 image */
 /* the depot's windows (in the module's data) */
 #define WIN_A               MEM32(0x0607DC48)       /* the item's window */
@@ -1648,7 +1649,7 @@ ORIG(0x0607BC90) void x026_item_info(s32 item, s32 a, s32 left, s32 c)
     } else
         x003_export6(WIN_A);
     if (item == -1) return;
-    x003_text_at(item + 0x51C, WIN_A, 0, 0);
+    x003_text_at(item + BANK_ITEM_NAME_MSG, WIN_A, 0, 0);
     x003_text_at(DEPOT_ARG, WIN_A, 80, 15);
     x003_number(x002_depot_count(item, 0), 2, WIN_A, 0x82, 15);
     row = x002_item(item);
@@ -1807,7 +1808,7 @@ ORIG(0x0607C044) s32 x026_slot_pick(s32 m, s32 mode)
         if (redraw) {
             x003_export6(WIN_DC68);
             x026_item_info(ITEMS7[k] & 0x1FF, 1, mode, k);
-            x003_text_at((ITEMS7[k] & 0x1FF) + 0x3A6, WIN_DC68, 0, -1);
+            x003_text_at((ITEMS7[k] & 0x1FF) + BANK_ITEM_DESC_MSG, WIN_DC68, 0, -1);
             if (LIST_CURSOR) x003_export33(LIST_CURSOR, k * 30 + (k > 1 ? 30 : 4), 0, 6);
             redraw = 0;
         }
@@ -2038,10 +2039,10 @@ ORIG(0x0607CDC4) s32 x026_depot_count(void)
 {
     s32 n = 0, k;
 
-    for (k = 0; k <= 0x12B; k++)
+    for (k = 0; k <= BANK_ITEM_LAST; k++)
         if (x002_equip_slot(k) != -1 && x002_depot_count(k, 0)) DEPOT_KINDS[n++] = k;
     x026_sort(0, n - 1);
-    for (k = 0; k <= 0x12B; k++)
+    for (k = 0; k <= BANK_ITEM_LAST; k++)
         if (x002_equip_slot(k) == -1 && x002_depot_count(k, 0)) DEPOT_KINDS[n++] = k;
     DEPOT_KINDS[n] = 0;
     return n;
@@ -2083,7 +2084,7 @@ ORIG(0x0607CE58) s32 x026_depot_pick(s32 mode, s32 *prow, s32 *pcol)
         if (!WIN_DC68) goto close;
     }
     shown = x026_icons_row(w, LIST_P + row * 7, 0, 0, 0);
-    x003_text_at(LIST_P[idx] + 0x3A6, WIN_DC68, 0, 0);
+    x003_text_at(LIST_P[idx] + BANK_ITEM_DESC_MSG, WIN_DC68, 0, 0);
     LIST_CURSOR = x003_export32(w, 0, 36, 36, 0);
     x003_export33(LIST_CURSOR, col * 44, 1, 6);
     if (last > row) {
@@ -2182,7 +2183,7 @@ ORIG(0x0607CE58) s32 x026_depot_pick(s32 mode, s32 *prow, s32 *pcol)
         x003_export6(WIN_DC68);
         idx = row * 7 + col;
         x026_item_info(LIST_P[idx], 1, 0, 2);
-        x003_text_at(LIST_P[idx] + 0x3A6, WIN_DC68, 0, 0);
+        x003_text_at(LIST_P[idx] + BANK_ITEM_DESC_MSG, WIN_DC68, 0, 0);
         x003_export33(LIST_CURSOR, col * 44, 1, 6);
         *pcol = col;
         *prow = row;

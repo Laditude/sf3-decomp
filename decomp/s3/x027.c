@@ -8,6 +8,7 @@
  * after them are X027's own. A compressed image follows the slot, the code is 0x060787CC-0x0607C454, data after it.
  * 55 functions, all in C. */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -448,7 +449,7 @@ ORIG(0x06078CFC) s32 x027_pick(s32 mode, s32 msg, s32 *prow, s32 *pcol)
         if (!WIN_NAME) goto close;
     }
     shown = x027_icons_row(w, LIST_P + row * 7, 0, 0, 0);
-    x003_text_at(LIST_P[idx] + 0x3A6, WIN_NAME, 0, 0);
+    x003_text_at(LIST_P[idx] + BANK_ITEM_DESC_MSG, WIN_NAME, 0, 0);
     LIST_CURSOR = x003_export32(w, 0, 40, 40, 0);
     x003_export33(LIST_CURSOR, col * 44, 1, 6);
     if (last > row) {
@@ -556,7 +557,7 @@ ORIG(0x06078CFC) s32 x027_pick(s32 mode, s32 msg, s32 *prow, s32 *pcol)
         x003_export6(WIN_NAME);
         idx = row * 7 + col;
         x027_item_info(LIST_P[idx], 1, 0, 2);
-        x003_text_at(LIST_P[idx] + 0x3A6, WIN_NAME, 0, 0);
+        x003_text_at(LIST_P[idx] + BANK_ITEM_DESC_MSG, WIN_NAME, 0, 0);
         x003_export33(LIST_CURSOR, col * 44, 1, 6);
         *pcol = col;
         *prow = row;
@@ -659,10 +660,10 @@ ORIG(0x060794A8) u32 *x027_deals_list(void)
     s32 n = 0, k;
 
     if (!MODE) {
-        for (k = 0; k <= 0x12B; k++)
+        for (k = 0; k <= BANK_ITEM_LAST; k++)
             if (x002_deal_count(k, 0) && !x002_equip_slot(k)) DEALS[n++] = k;
     } else {
-        for (k = 0; k <= 0x12B; k++)
+        for (k = 0; k <= BANK_ITEM_LAST; k++)
             if (x002_deal_count(k, 0) && x002_equip_slot(k)) DEALS[n++] = k;
     }
     DEALS[n] = 0;
@@ -1120,7 +1121,7 @@ ORIG(0x0607A34C) NO_TABLES void x027_item_info(s32 item, s32 n, s32 mode, s32 sl
     } else
         x003_export6(WIN_A);
     if (item == -1) return;
-    x003_text_at((item & 0x1FF) + 0x51C, WIN_A, 0, 0);
+    x003_text_at((item & 0x1FF) + BANK_ITEM_NAME_MSG, WIN_A, 0, 0);
     r = x027_usable(item, slot, mode);
     if (r) {
         if (r == 2) {
@@ -1303,7 +1304,7 @@ ORIG(0x0607A834) s32 x027_slot_pick(s32 m, s32 mode)
         if (redraw) {
             x003_export6(WIN_NAME);
             x027_item_info(ITEMS7[k], 1, mode, k);
-            x003_text_at((ITEMS7[k] & 0x1FF) + 0x3A6, WIN_NAME, 0, -1);
+            x003_text_at((ITEMS7[k] & 0x1FF) + BANK_ITEM_DESC_MSG, WIN_NAME, 0, -1);
             if (LIST_CURSOR) x003_export33(LIST_CURSOR, k * 30 + (k > 1 ? 30 : 4), 0, 6);
             redraw = 0;
         }

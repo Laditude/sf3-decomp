@@ -6,6 +6,7 @@
  * (TEXT_BUF) and typed by a task into text streams. All 83 functions are here (the 67 the disassembler finds and 16
  * it doesn't); 14 don't fit their slots and are linked in the overflow area (0x02706800), a jump left in the slot. */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 
 #define GS                  ((u8 *)MEM32(0x0602A054))              /* the game state */
 #define NO_BIT_TESTS        __attribute__((optimize("no-bit-tests")))   /* a chain of == lowered to a bit mask
@@ -992,7 +993,13 @@ ORIG(0x060392A0) s32 x003_bit(u8 **pp, u8 *mask)
 /* a 16-bit code from the message stream: two characters */
 ORIG(0x060392CC) s32 x003_code(void)
 {
-    s32 a = x003_huff();
+    s32 a;
+    if (OPT_SCENARIO_BANKS && MEM32(0x0603B6E0) >= 0x06000000) {   /* an appended item's text: its codes as they are */
+        a = *(u16 *)MEM32(0x0603B6E0);                               /* (x003_open, banks.h BANK_ITEM_OPEN) */
+        MEM32(0x0603B6E0) += 2;
+        return a;
+    }
+    a = x003_huff();
     return (u16)(a << 8) + x003_huff();
 }
 
@@ -1002,6 +1009,14 @@ ORIG(0x060392F0) void x003_open(s32 msg)
 {
     u8 *p;
     s32 i, n;
+    if (OPT_SCENARIO_BANKS && msg >= BANK_ITEM_MARK) {   /* an item's name or description (banks.h) */
+        u32 at = BANK_ITEM_OPEN(msg);
+        if (at) {
+            MEM32(0x0603B6D8) = 1;
+            MEM32(0x0603B6E0) = at;
+            return;
+        }
+    }
     MEM32(0x0603B6D8) = 1;
     MEM8(0x0603B6DC) = 0;
     MEM8(0x0603B6E4) = 0x80;
@@ -1062,7 +1077,13 @@ ORIG(0x0603935C) s32 x003_huff(void)
 /* the second decoder's code (its state at 0x0603B6E5-0x0603B6EC) */
 ORIG(0x06039470) s32 x003_code2(void)
 {
-    s32 a = (u8)x003_huff2();
+    s32 a;
+    if (OPT_SCENARIO_BANKS && MEM32(0x0603B6E8) >= 0x06000000) {   /* an appended item's text (x003_code) */
+        a = *(u16 *)MEM32(0x0603B6E8);
+        MEM32(0x0603B6E8) += 2;
+        return a;
+    }
+    a = (u8)x003_huff2();
     return (a << 8) + (u8)x003_huff2();
 }
 
@@ -1071,6 +1092,13 @@ ORIG(0x06039494) void x003_open2(s32 msg)
 {
     u8 *p;
     s32 i, n;
+    if (OPT_SCENARIO_BANKS && msg >= BANK_ITEM_MARK) {   /* an item's name or description (x003_open) */
+        u32 at = BANK_ITEM_OPEN(msg);
+        if (at) {
+            MEM32(0x0603B6E8) = at;
+            return;
+        }
+    }
     MEM8(0x0603B6E5) = 0;
     MEM8(0x0603B6EC) = 0x80;
     p = (u8 *)MEM32(MEM32(0x00200024) + msg / 256 * 4);
@@ -1308,7 +1336,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
             x003_msg_to(x003_arg_take(3) + 0x19F, w);
             goto put;
         } else if (code == 20) {
-            x003_msg_to((x003_arg_take(2) & 0x1FF) + 0x51C, w);
+            x003_msg_to((x003_arg_take(2) & 0x1FF) + BANK_ITEM_NAME_MSG, w);
             goto put;
         } else if (code == 21) {
             x003_msg_to((x003_arg_take(4) & 127) + 0x4D2, w);
