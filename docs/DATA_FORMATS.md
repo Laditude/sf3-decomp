@@ -244,7 +244,9 @@ Decoded with round trip on all four discs: §6.
   (`tools/drv68k`).
 - **SOUND.DAT** (S2, S3, PD): the SCSP DSP program, tone bank 1 and SEQ banks 0-2 (`MUSIC_AUDIT.md` 1.3). The DSP
   program is effect microcode, not SH-2 or 68000 code. Partly understood.
-- **VOICE.DAT / VOICEEG.DAT:** PCM clips with a clip directory (X039's table 0x0608A00C; X045 picks combat voices).
+- **VOICE.DAT / VOICEEG.DAT:** a header {u32, u32 1, u32 8, 80-bit extended 22,050} (by its look channels, bits,
+  rate: mono 8-bit 22,050 Hz; to check) and PCM that X039 streams from a start sector; clip starts in the debug sound test's table (X018 0x0608A00C,
+  u16 sectors) and the scenes' calls; X045 picks combat voices.
   **Editable form:** one WAV a clip, rate and loop in the manifest; which clip a character says is a mapping
   table (X039, X045). Partly understood.
 
@@ -294,8 +296,8 @@ Not yet CSV (all decoded somewhere; same pattern as `DATA_TABLES.md`):
 |---|---|---|---|
 | sprite rows: party (CBP), field (CBF), leaders (CBW), monsters (ENEMY*.CHP) | X007 0x0605C650, X022 0x06075EE0, X008 0x0605B0F4, X007 0x0605CCE0 / 0x0605CFE0 | `ENGINE_NOTES.md` "Character sprite sets" | high |
 | combat model tables (monster -> model, character rows, summons) | X014 0x06099DE0 and the character rows | `ENGINE_NOTES.md`, `MONSTER_GRAPHICS_S2.md` | high |
-| music tables (groups, tones, battle music) | 1ST 0x06021558-0x0602190B, X007 | `MUSIC_AUDIT.md` | medium |
-| voice clip tables | X039 0x0608A00C, X045 | `ENGINE_NOTES.md` "combat voices" | low |
+| ~~music tables (groups, tones, battle music)~~ | 1ST 0x06021558-0x0602190B, X007 | done 12 Nov 2026: `DATA_TABLES.md` §9f | |
+| voice clip tables | X018 0x0608A00C (the sound test's; X039 plays), X045 | `ENGINE_NOTES.md` "combat voices" | low |
 | movie tables | X009, X049 | `ENGINE_NOTES.md` movies | low |
 
 ## 5. Compression: SF3's word-LZSS, reproduced

@@ -481,13 +481,35 @@ table 16-byte aligned from +4. A string with a code its trees lack: the S2, S3 a
 codes 0x80-0x85, 0x90, 0xA0 and 0xFE-0xFF stay `{XXXX}`. Building a bank in layout S2 for S1 from these CSVs (the
 translation's form) is the builder's step.
 
+## 9f. Music and sound ids (`tools/data/music.py`, 12 Nov 2026)
+
+1ST's sound tables (the pump at 0x06012E00, `MUSIC_AUDIT.md` §1.2) and X007's battle music (S3 `x007_unit_sound`),
+per disc, raw values, written back in place; `extract.py` writes them, `merge.py` stacks them (`sf3sync_id` =
+`<disc>/<key>`). File ids are GFS directory indexes (`Work/assets/inventory.csv`'s `dirindex`). The songs and tone banks
+themselves are `DATA_FORMATS.md` §6g. **Every table round-trips on all four discs** (12 Nov 2026).
+
+| Table | Key | One row is | Where | S1 | S2 | S3 | PD |
+|---|---|---|---|---|---|---|---|
+| `music_groups` | group | a group's SEQ file (loaded as SEQ bank 3; group 0 the resident bank, file 0) and tone index (99: none) | 1ST group table (S3 0x06021558, 8 bytes a group) | 18 | 21 | 31 | 31 |
+| `music_tones` | tone | the TON file a tone index loads as tone bank 2 | 1ST tone table (S3 0x06021650) | 9 | 12 | 12 | 12 |
+| `music_ids` | group, id | an id the group plays and its song; consecutive rows of a group form one block of the map, searched in this order | 1ST id map (S3 0x06021680; up to the volume table: a longer map is refused) | 43 | 50 | 75 | 74 |
+| `music_volumes` | id | the level a music id plays at | 1ST volume table (S3 0x0602182C) | 48 | 60 | 72 | 72 |
+| `effect_slots` | id | a sound effect id's (0x200 + n) byte, read where the pump starts the effect (1ST 0x06012A34) | 1ST (S3 0x06021874; the code adds the id to 0x06021674) | 104 | 132 | 152 | 152 |
+| `battle_music_party` | entry | the music of a force member's turn: entry = force nibble x 3 + class tier | X007 (S2 0x0605D5D0, S3 0x0605D714); S1 decides in code, the PD's X007 has none | - | 12 | 12 | - |
+| `battle_music_pairs` | monster | a listed monster's turn music (others play 5) | X007 pairs {monster, music} until 0xFF (S3 0x0605D6D4, PD 0x0605D694); a shorter list zero-fills, a longer one is refused | - | - | 31 | 9 |
+| `battle_music_monsters` | monster | a monster's turn music, by monster id | X007 (S1 0x0605E49C, 154 bytes to the next table; S2 0x0605D510, 192) | 154 | 192 | - | - |
+
+Located by measurement: the effect table's base on each disc from the code the pump uses (S1 0x0601FCCC, S2
+0x060214FC, S3 0x06021674, PD 0x06021644 + 0x200), its length to the variables after it; the volume table runs to the
+effect table. Code values stay in the code (S3: character 58's 56, the default 5).
+
 ## 10. Later work
 
 - **Not located on S1 and S2:** the specials' status lists, the creature lists, the effect-slot tables (X014), the
   monster sprite and model aliases. Their columns are empty there.
 - **Linked tables not done yet:** the X013 table at 0x06087A58 ({spell, level,
-  ?, ?} rows before the effect list: meaning unknown), monster art tables not in §9a (X007 battle music, X014 unit
-  kinds and scale: `MONSTER_BANKS.md`), friendship-level names, the difficulty multipliers. The NPC faces, portraits,
+  ?, ?} rows before the effect list: meaning unknown), monster art tables not in §9a (X014 unit
+  kinds and scale: `MONSTER_BANKS.md`; X007's battle music is §9f), friendship-level names, the difficulty multipliers. The NPC faces, portraits,
   sprite rows, icons (items and spells, with their copies) and model tables are §9a.
 - **The build side:** packing the merged tables into the engine's binaries (items: `items.pack_merged`), the per-disc
   id lookups (§4.2), the widened id fields.
@@ -1808,5 +1830,95 @@ Record: X025's entries (x025_bookcase, export 0). The Engine column gives each f
 | `info2` | id/hex 16 | 0x1000 the character's class, else message 0x64E + n | +10 |
 | `info3` | id/hex 16 | message 0x6AD + n | +12 |
 | `text` | id/hex 16 | the main text: message 0x42B + n | +14 |
+
+### music_groups
+
+the music groups: the SEQ file each loads into SEQ bank 3 and its tone index
+
+Key: group.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `group` | u8 | the group (0 the resident songs of SEQ bank 2) |  |
+| `seq_file` | id/hex 32 | the SEQ file's GFS id (0 in group 0) | 1ST's sound tables (the pump 0x06012E00, MUSIC_AUDIT.md §1.2) |
+| `tone` | u32 | the tone index (music_tones; 99 none: no tone bank 2) | 1ST's sound tables (the pump 0x06012E00, MUSIC_AUDIT.md §1.2) |
+
+### music_tones
+
+the tone banks a group loads into tone bank 2, by tone index
+
+Key: tone.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `tone` | u8 | the tone index (music_groups.tone) |  |
+| `ton_file` | id/hex 32 | the TON file's GFS id | 1ST's sound tables (the pump 0x06012E00, MUSIC_AUDIT.md §1.2) |
+
+### music_ids
+
+the music ids: which group and which song of its SEQ bank each id plays (searched in this order)
+
+Key: group, id.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `group` | u16 | the group (music_groups); consecutive rows of one group form a block | 1ST's sound tables (the pump 0x06012E00, MUSIC_AUDIT.md §1.2) |
+| `id` | id/hex 16 | the music id (the scene table's music column, the scripts' calls) | 1ST's sound tables (the pump 0x06012E00, MUSIC_AUDIT.md §1.2) |
+| `song` | u16 | the song of the group's SEQ bank | 1ST's sound tables (the pump 0x06012E00, MUSIC_AUDIT.md §1.2) |
+
+### music_volumes
+
+the level each music id plays at
+
+Key: id.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `id` | id/hex 8 | the music id |  |
+| `volume` | u8 | the level (the pump sets it as the song starts) | 1ST's sound tables (the pump 0x06012E00, MUSIC_AUDIT.md §1.2) |
+
+### effect_slots
+
+a byte per sound effect id (0x200 + n), read where the pump starts an effect
+
+Key: id.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `id` | id/hex 16 | the sound effect id (0x200 the first) |  |
+| `slot` | u8 | the effect's byte (1ST 0x06012A34: the slot) | 1ST's sound tables (the pump 0x06012E00, MUSIC_AUDIT.md §1.2) |
+
+### battle_music_party
+
+the music a force member's turn plays: force nibble x 3 + class tier
+
+Key: entry.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `entry` | u8 | force nibble (0-3) x 3 + class tier (0-2) |  |
+| `music` | id/hex 8 | the music id | X007's unit music (x007_unit_sound) |
+
+### battle_music_pairs
+
+the music a monster's turn plays, for the monsters listed (others: 5)
+
+Key: monster.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `monster` | id/hex 8 | the monster id (unit +0x78) | X007's unit music (x007_unit_sound) |
+| `music` | id/hex 8 | the music id | X007's unit music (x007_unit_sound) |
+
+### battle_music_monsters
+
+the music a monster's turn plays, by monster id
+
+Key: monster.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `monster` | id/hex 8 | the monster id |  |
+| `music` | id/hex 8 | the music id | X007's unit music (x007_unit_sound) |
 
 <!-- columns:end -->
