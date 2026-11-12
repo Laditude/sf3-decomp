@@ -1238,6 +1238,28 @@ class MakePack(unittest.TestCase):
         box = im.getbbox()
         self.assertGreater(box[0], 20, box)                                  # what is drawn sits right of the middle
 
+    def test_transplant_body(self):
+        """another character's parts on a base's rig (makepack.transplant_body, 12 Nov: Dantares's armour on the Bow
+        Knight): each part's geometry the donor's as it lies, or mirrored, the base's other parts and animations
+        kept, dropped parts down to one polygon; the "slots" option picks the base's weapon slots"""
+        import makepack, cast, x8view
+        d = disc(); t = cast.Tables(d)
+        import scenario
+        game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        host = makepack.sub_models(d, t, ids['Waltz'], 1)[0]
+        donor = makepack.sub_models(d, t, ids['Dantares'], 0)[0]
+        out, _ = makepack.transplant_body(host, donor, {"1": 1, "7": "-4"}, drop=[13])
+        H, D, N = x8view.Model(host), x8view.Model(donor), x8view.Model(out)
+        self.assertEqual(len(N.parts), len(H.parts))
+        self.assertEqual(N.parts[1][0], D.parts[1][0])                              # as it lies
+        self.assertEqual(N.parts[7][0], [(-x, y, z) for x, y, z in D.parts[4][0]])  # mirrored
+        self.assertEqual(len(N.parts[13][1]), 1)
+        self.assertEqual(N.parts[2][0], H.parts[2][0])                              # the rest as it was (textures renumbered)
+        self.assertEqual(len(N.parts[2][1]), len(H.parts[2][1])); self.assertEqual(N.anims, H.anims)
+        subs = makepack.sub_models(d, t, ids['Waltz'], 1)
+        self.assertEqual(sorted(subs), [0, 1, 2])                                   # bow, crossbow, shell
+
     def test_new_head_face(self):
         """a face's shape taken from disc heads (makepack.face_shapes, headmodel.face_ref and Head.fit): the face
         lattice's points on the disc face, symmetric, weighted between two faces; the textured face to the sides"""

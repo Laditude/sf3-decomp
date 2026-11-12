@@ -849,12 +849,15 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   owner's first six revised. Every review pack rebuilt from Work/roster/recipes/review_all.json (one recipe per
   pack); the faults per head in Work/roster/hair_audit.md; the sheet of every head in Work/face_sheets.
 - **New weapons: Dantares with an Arrow and a Shell** (12 Nov, the owner). On the Bow Knight's rig and attack
-  (Waltz's promoted model; Dantares's own model has 26 parts to its 30-34, so his body can't take its
-  animations), its bow (weapon slot 1, Arrow) and its shell (slot 3, Shell) only, through makepack's new
-  "slots" ([1, 3]: those base slots, written as model1 and model2). Dantares's own head at each stage, the body
-  recoloured to his (steel chest, blue-teal under it, the gold kept, a red caparison, a dark brown horse);
-  Work/roster/recipes/weapons_dantares.json -> Work/newpacks_weapons. Beetle: both combat scenes (34/18), the bow
-  drawn in the close-up.
+  (Waltz's promoted model), its bow (weapon slot 1, Arrow) and its shell (slot 3, Shell) only, through
+  makepack's new "slots" ([1, 3]: those base slots, written as model1 and model2). His own armour on it (the
+  owner: "his original armour, adapted to the new rig"): the two centaurs share one skeleton (the same parts at
+  the same places at rest; the Bow Knight has more: bow limbs, shoulder pads, a quiver, a two-piece tail), so
+  makepack's new stage "body" (transplant_body) puts Dantares's parts into the Bow Knight's as they lie: horse,
+  legs, tail, torso, head, arms; the bow arm his other forearm mirrored (no shield: that hand holds the bow); the
+  bow, arrow or shell and quiver the Bow Knight's; its shoulder pads and second tail piece folded away (446 and
+  451 polygons to its 486 and 491). Unpromoted only for now: Work/roster/recipes/weapons_dantares.json ->
+  Work/newpacks_weapons. Beetle: both combat scenes (27/10), the armour following the draw and shot.
 
 ## Roster
 
