@@ -102,6 +102,36 @@ def clean(text, names):
     return re.sub(r'\n{3,}', '\n\n', t).strip()
 
 
+TEXT_MODE = 'codes'           # 'codes': {Name}, {Leader}, {item}... and format codes kept as tokens; 'plain': clean()
+
+
+def readable(text, names):
+    """the message for writing: a name code as {Name} (follows the builder's renames, keyed to the character id),
+    the leader's as {Leader}, values braced ({item}, {number}...), format and layout codes as short tokens (their
+    meaning is not documented: TEXT_BANKS.md "Control codes"), lines and pages as line breaks"""
+    t = text
+    t = re.sub(r'\{0011\}\{([0-9A-F]{4})\}', lambda m: '{' + names.get(int(m.group(1), 16) - 1, f'character {int(m.group(1), 16) - 1}') + '}', t)
+    t = t.replace('{0010}', '{Leader}')
+    for c, w in (('0012', 'unit'), ('0013', 'class'), ('0014', 'item'), ('0015', 'spell'), ('0016', 'number'),
+                 ('0017', 'place'), ('0018', 'special'), ('0019', 'friendship')):
+        t = t.replace('{' + c + '}', '{' + w + '}')
+    t = re.sub(r'\{001C\}\{([0-9A-F]{4})\}\{([0-9A-F]{4})\}', r'{number \1:\2}', t)
+    t = re.sub(r'\{00(08|09|0A|0B|0C|0F)\}\{([0-9A-F]{4})\}', r'{fmt \1:\2}', t)
+    t = t.replace('{0005}', '{pause}')
+    t = re.sub(r'\{00(06|07)\}', r'{lay \1}', t)
+    t = t.replace('{0003}\n', '\n').replace('{0003}', '\n').replace('{0001}', '\n\n')
+    t = re.sub(r'\{(0000|0002|001E)\}', '', t)
+    t = re.sub(r'\{([0-9A-F]{4})\}', r'{code \1}', t)
+    t = re.sub(r'[ \t]+\n', '\n', t)
+    return re.sub(r'\n{3,}', '\n\n', t).strip()
+
+
+def literal_names(text, names):
+    """character names written as letters (not codes) in a readable line"""
+    plain = re.sub(r'\{[^{}]*\}', ' ', text or '')
+    return ', '.join(sorted({n for n in names.values() if len(n) > 2 and re.search(r'\b' + re.escape(n) + r'\b', plain)}))
+
+
 class Disc:
     """a disc's scenes: S3's files from the player's S3 disc; S1, S2 and PD's from the ports' output (server.DISC,
     the files the scene C in Work/decomp_build/<disc> is the code of: S3's layout, its message ids). The scene table's
@@ -202,7 +232,11 @@ class Disc:
     def text(self, row, msg):
         s = self.x5(row)
         if msg is None or not 0 <= msg < len(s): return None
-        return clean(x5lib.codes_to_text(s[msg]), self.names())
+        return (readable if TEXT_MODE == 'codes' else clean)(x5lib.codes_to_text(s[msg]), self.names())
+
+    def encoded(self, row, msg):
+        s = self.x5(row)
+        return x5lib.codes_to_text(s[msg]) if msg is not None and 0 <= msg < len(s) else ''
 
     def table_at(self, kind):
         return {'monsters': 0x648, 'items': 0x51C}[kind] if self.port else {'monsters': MONSTERS_AT, 'items': ITEMS_AT}[kind][self.tag]
@@ -1791,8 +1825,9 @@ def story_order(book, targets):
 # ----------------------------------------------------------------------------------------------- workbook
 COLS = [  # (header, width, machine)
     ('Scene', 18, False), ('Type', 11, False), ('Who', 16, False), ('Text / direction', 80, False), ('Notes', 24, False),
+    ('Literal names', 14, False),
     ('Row id', 22, True), ('Disc', 5, True), ('Scene row', 6, True), ('Event', 18, True), ('Call', 22, True),
-    ('Arguments', 28, True), ('Bank', 13, True), ('Msg', 7, True), ('Portrait', 12, True), ('Flags', 9, True),
+    ('Arguments', 28, True), ('Bank', 13, True), ('Msg', 7, True), ('Encoded', 40, True), ('Portrait', 12, True), ('Flags', 9, True),
     ('Target', 10, True), ('Files', 30, True), ('Entry points', 30, True), ('Function', 11, True), ('Depth', 5, True),
     ('Source', 22, True)]
 FILLS = {'Section': '1F2937', 'Scene': 'DCE6F2', 'Battle': 'F4CCCC', 'Event': 'EDEDED', 'Line': None,
@@ -1854,9 +1889,9 @@ def write_book(path, title, tabs, about, coverage):
         fills = {k: PatternFill('solid', start_color=v) for k, v in FILLS.items() if v}
         for i, r in enumerate(sheet.rows, start=2):
             typ = r.get('type', '')
-            vals = [r.get('place', ''), typ, r.get('who', ''), r.get('text', ''), r.get('notes', ''),
+            vals = [r.get('place', ''), typ, r.get('who', ''), r.get('text', ''), r.get('notes', ''), r.get('literal', ''),
                     r.get('rowid', ''), r.get('disc', ''), r.get('scene', ''), r.get('event', ''), r.get('call', ''),
-                    r.get('args', ''), (r.get('bank') or '').replace('.BIN', ''), r.get('msg', ''), r.get('face', ''),
+                    r.get('args', ''), (r.get('bank') or '').replace('.BIN', ''), r.get('msg', ''), r.get('encoded', ''), r.get('face', ''),
                     r.get('flags', ''), r.get('target', ''), r.get('files', ''), r.get('entry', ''),
                     f'0x{r["fn"]:08X}' if r.get('fn') is not None else '', r.get('depth', ''), r.get('src', '')]
             for j, v in enumerate(vals, start=1):
@@ -1881,7 +1916,7 @@ def write_book(path, title, tabs, about, coverage):
                 c.font = fnt if j <= nread else Font(name='Arial', size=8, color='595959')
                 if fill is not None and (j <= nread or typ in ('Section',)): c.fill = fill
                 if j == 4: c.alignment = Alignment(wrap_text=True, vertical='top', indent=ind)
-                elif j in (1, 3, 5): c.alignment = Alignment(wrap_text=True, vertical='top')
+                elif j in (1, 3, 5, 6): c.alignment = Alignment(wrap_text=True, vertical='top')
                 else: c.alignment = Alignment(vertical='top')
                 if j == nread + 1: c.border = Border(left=thick)
         ws.freeze_panes = 'E2'
@@ -1922,7 +1957,12 @@ ABOUT = [
                   'S3\'s scene C from the decomp build (Work/decomp_build/S3/scenes/src). Nothing from the SF3X port. S1, '
                   'S2 and PD scenes have no code reading yet (their decomp C is of the ported files): scene start, '
                   'townspeople, chests, exits and every line of the text bank in id order.'),
-    ('Readable columns', 'Scene (place), Type, Who, Text / direction, Notes (yours). The text is indented by depth: rows '
+    ('Names in the text', '{Medion}: a name code, it follows the builder\'s renames (keyed to the character id); '
+                          '{Leader}: the force leader\'s name. A name in plain letters is fixed text: Literal names lists '
+                          'them per line, to turn into codes if they should follow renames. {item}, {number}, {place}... '
+                          'are values the game fills in; {fmt 09:0004}, {lay 07}, {pause} are the bank\'s format, layout '
+                          'and pause codes, kept so a line round-trips. Encoded (right) is the exact message as stored.'),
+    ('Readable columns', 'Scene (place), Type, Who, Text / direction, Notes (yours), Literal names. The text is indented by depth: rows '
                          'under a condition or choice are one step in.'),
     ('Machine columns', 'Grouped (the [-] above column F collapses them). Row id: stable (disc:bank:message for lines, '
                         'disc:file:function:line for the rest), to diff an edited copy against the generated one. '
@@ -1968,6 +2008,13 @@ class DiscRun:
                     self.town_rows[r['row']] = []
         self.order, self.rest = story_order(self.book, self.targets)
         self.extra = self.bank_rest()
+        names = self.D.names()
+        for rows in list(self.scene_rows.values()) + list(self.town_rows.values()) + list(self.extra.values()):
+            for r in rows:
+                if r.get('type') == 'Line' and r.get('msg') and r.get('scene') is not None:
+                    try: r['encoded'] = self.D.encoded(r['scene'], int(r['msg'], 16))
+                    except ValueError: continue
+                    r['literal'] = literal_names(r.get('text'), names)
 
     def bank_key(self, row):
         D = self.D
@@ -2272,14 +2319,16 @@ def system_book(path):
 
 # ----------------------------------------------------------------------------------------------- main
 def main(argv):
+    global TEXT_MODE
+    if '--plain-names' in argv: TEXT_MODE = 'plain'; argv = [a for a in argv if a != '--plain-names']
     what = argv[0] if argv else 'sample'
     os.makedirs(OUT_DIR, exist_ok=True)
     if what == 'sample':
-        run = DiscRun('S2')
+        runs = {t: DiscRun(t) for t in ('S1', 'S2')}
         steps = chrono_steps()
-        k = next(i for i, s in enumerate(steps) if s['kind'] == 'handover')
-        chrono_book({'S2': run}, steps, os.path.join(OUT_DIR, 'sample_chrono_ch1.xlsx'), upto=k + 1,
-                    title='Shining Force III, the chronological cut: chapter 1 (sample)')
+        k = next(i for i, s in enumerate(steps) if s['kind'] == 'step' and s['tag'] == 'S1' and s['text'] == 'B5')
+        chrono_book(runs, steps, os.path.join(OUT_DIR, 'sample_chrono_ch1.xlsx'), upto=k + 1,
+                    title='Shining Force III, the chronological cut: up to the end of S1 chapter 1 (sample)')
     elif what == 'disc':
         for t in argv[1:] or TAGS: disc_book(t)
     elif what == 'chrono':
