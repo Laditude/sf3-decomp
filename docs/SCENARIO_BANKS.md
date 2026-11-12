@@ -552,7 +552,7 @@ keeps such a cast and names only the number.)
 |---|---|---|
 | the layer's code and constants | 6,344 (12 Nov 2026, §13.9.1; of it the 45 entry stubs 540, S1's 5 engine functions and its actor numbering about 550, X007's battle reads and S1's COMPLETE save about 250, the map's look-up by runs about 90; the CD queue's stall watch, 216, retired) | 0x06024620, 1ST's old directory table |
 | its state | 9,116: the resident buffer 6,144 (3 sectors: S1's resident part is 4,384 with the map as runs, S2's 5,540; their new games 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 24 | the same |
-| **the layer, in all** | **15,460** of the old table's 15,600 (12 Nov: 15,420 before the module reload after a save read, 13.9.1; 15,592 with the stall watch and one map id a file; 15,056 before X007's reads) | |
+| **the layer, in all** | **15,440** of the old table's 15,600 (12 Nov evening: `bank_s1_complete_save` retired, §13.10; 15,460 before; 15,420 before the module reload after a save read, 13.9.1; 15,592 with the stall watch and one map id a file; 15,056 before X007's reads) | |
 | GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,619, Complete S2 1,608 with its battle builds, §13.9) | work RAM-L 0x0020B400-0x0020FFFF |
 | S1's battle block and battle functions | 0 more: in S1's X007 and X013 builds, the free ends of their code regions (§13.8) | |
 | X002's hooks | in X002's own region (relinked: 828 bytes still free) | |
@@ -560,7 +560,7 @@ keeps such a cast and names only the number.)
 | the scenarios' own items (§13.8.9-13.8.10) | 0 more: their rows (432) at the end of X002's relinked code region, their text (1,544) near the end of X003's, the icon tables' 72 more entries and moved spell tables in X011's, X021's and X026's; their 3 icons (734) after ITEM_CG.DAT's end, before 0x002E8000; their counts in bytes 238-255 of the depot and deals tables | |
 | stack | about 1 KB once, at the new game (the names kept while X033 runs) | |
 
-New RAM against the original game: 15,460 + 19,452 - 15,600 = **19,312 bytes** (12 Nov: 19,272 before 13.9.1; 19,444 with the stall
+New RAM against the original game: 15,440 + 19,452 - 15,600 = **19,292 bytes** (12 Nov evening; 19,312 before §13.10, 19,272 before 13.9.1; 19,444 with the stall
 watch; 18,908 before X007's reads), all of it the 19 KB of work RAM-L
 that is zero in every scene state; nothing in work RAM-H beyond what 1ST's table had. (The design's estimate, §8, was
 21,260.) The levers of §8 still apply: build-time file ids (the map: 716 bytes for S1 and 1,068 for S2 as runs, §13.9), the stubs
@@ -648,7 +648,8 @@ X007, stays in memory through a battle; X012's place is X022's during a battle's
 naming SF3X's cartridge code becomes what replaces it. The headers' slots 37-40 (35 battle files) and the calls of the
 three battle functions name S1's code in X007 and X013; in the packed files' original code (X1BTL101, X1BTL103,
 X1BTL107) the loader thunks and the field functions name the layer's entry points; X1DREAM's call of SF3X's scene API
-9 names the layer's `bank_s1_complete_save` (13.8.4). No built S1 file names cartridge RAM any more.
+9 named the layer's `bank_s1_complete_save` (13.8.4) until the port lost SF3X's patch (12 Nov 2026 evening, §13.10: S1's
+own code calls X032 slot 9 again; the layer's entry retired). No built S1 file names cartridge RAM any more.
 
 #### 13.8.3 S1's battle rules (`BANK_BT_S1_RULES`, as SF3X ran S1's battles)
 
@@ -667,7 +668,8 @@ X1BTL107) the loader thunks and the field functions name the layer's entry point
   title flow Complete S1 starts with (§13.3, 1). From there Begin starts S1's new game again (the portal on 0x2B),
   Continue reads a save into its bank. S1's churches ask "quit?" after a save and take this warp.
 - **S1's ending** (X1DREAM 4.3, after the last battle): the COMPLETE save (X032 slot 9), then S1's closing lines and
-  logo, as S1 does (`bank_s1_complete_save`). SF3X's port asked there whether to go on to Scenario 2.
+  logo, as S1 does (§13.10: S1's own code since 12 Nov 2026 evening; before, the layer's `bank_s1_complete_save` stood in
+  for SF3X's scene API 9). SF3X's port asked there whether to go on to Scenario 2.
 
 #### 13.8.5 Tests (`emu/banks_s1test.py`, image `Work/banks/images/s1d`, outputs `Work/banks/test/s1d`)
 
@@ -962,7 +964,8 @@ frames against the reference's 10,091. The pictures show the same scenes: the op
 harbour with Medion's portrait (from S2's X022 build), battle 201's map (`Work/banks/test/s2a/cmp_ref.png`). The
 built S2 scene files name no cartridge RAM but one word: S2's X1DREAM (rows 4-5, its file menu and ending) keeps
 SF3X's scene API 9 at 0x0605F700, the port's COMPLETE-save patch (`tools/port/port_scenes.py` code_patches, with two
-more at 0x0605F53C and 0x0605F544); not on the opening's path, open for S2's ending.
+more at 0x0605F53C and 0x0605F544); not on the opening's path, open for S2's ending. (Gone from the port since 12 Nov
+2026 evening, §13.10.)
 
 **Provisional choices for S2** (the user's to make; the same as S1's): 12. Complete S2 starts as Complete S1 (§13.3,
 1): S3's boot, title, Gabriel's room and name entry, then S2's new game through the portal on S3's opening; S2's own
@@ -1037,7 +1040,7 @@ A-J: monster swaps 71-76 at port time aside) are not done yet.
 
 **S2's ending** (X1DREAM 4.9): the built file keeps the original code there, which SF3X's port had patched in three
 places (`port_scenes.py` code_patches) to call its scene API 9 (the question whether to go on to Scenario 3). The
-image step takes them out again (`PORT_REVERTS`, checked against the port's bytes): S2's own code, which sets game
+image step took them out again (`PORT_REVERTS`; since 12 Nov 2026 evening the port has no such patch, §13.10): S2's own code, which sets game
 state +0xFF and the continue point (scene 5 entry 10), calls X032 slot 9 (the COMPLETE save), clears +0xFF and goes
 on with S2's closing lines. Complete S2's files now name no cartridge RAM at all.
 

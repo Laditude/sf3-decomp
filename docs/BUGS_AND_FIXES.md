@@ -80,20 +80,18 @@ README names them, Chris 13 Oct 2026), so every fix the campaign wants has to be
 
 ## 3. Content fixes to re-apply when porting scenes and battles
 
-Build 49: the port extracts S1/S2 scene files with the wizard's scene fixes applied as they are (they work on
-the player's own discs unchanged; `tools/fixes/wizard.py` SCENE_FIXES, applied by `tools/port/extract.py`),
-so conversion, retargeting and item renumbering carry them. Status per row in the last column.
+Build 49 to 12 Nov 2026 the port extracted S1/S2 scene files with the wizard's scene fixes applied as they are (`tools/fixes/wizard.py` SCENE_FIXES, applied by `tools/port/extract.py`). **12 Nov 2026 (evening): taken out** (the user: nothing from SF3X or the translation patcher): the port's scene files are the discs' with mechanical retargeting only, the S1/S2 scene C has the discs' own code again (`Work/runs/sf3x_cleanup_notes.md`), and each fix the user wants becomes an SF3Sync option or builder item of its own (their catalog items exist, planned). The rows below say what SF3X did; the status of each in SF3Sync is the first words.
 
 | Fix | Files | Scenario | Status |
 |---|---|---|---|
-| Elbesem Orb non-functional if Kahn's inventory full | X1RINJIN | S1 | Done by the port itself (S1 items: Rinjin's storage fallback gives the working Orb, 0xEF) |
-| Storich HQ chicken appears unearned; Benetram as Vagabond advisor on revisit | X1STRI_H | S1 | Done (build 49, wizard scene fix) |
+| Elbesem Orb non-functional if Kahn's inventory full | X1RINJIN | S1 | **Not in SF3Sync** (12 Nov 2026: S1's own code, the bound Orb to storage; catalog `tp-elbesem-orb-fix`, planned). SF3X's port gave the working Orb, 0xEF, there |
+| Storich HQ chicken appears unearned; Benetram as Vagabond advisor on revisit | X1STRI_H | S1 | **Not in SF3Sync** (12 Nov 2026; catalog `tp-storich-chicken-fix`, planned). SF3X: build 49, the wizard's scene fix as is |
 | Conrad's HP in Battle 20 reflects his state (cosmetic) | X1BTL120 | S1 | Left out: cosmetic (the wizard's General category); it rewrites the battle header stub the S1 conversion reads |
 | Irene survivable on Insane in Battle 6 (self-heal once, 15% land effect) | X1BTL106, HRRAIL.MPD | S1 | Left out: an optional balance change (wizard QoL, off by default) |
 | Silver Ring missing from HQ stash when inventories full | X1SERM23 | S2 | Not needed: only S2 v1.003; the S2 disc used is v2.000 |
-| Syntesis can be in reserve at the arrest, losing the Saraband Key | X1SAR_E5 | S2 | Done (build 49, wizard scene fix) |
-| Battle 27 barrels vanish on reload (flags shared with enemies) | X1BTL227 | S2 | Done (build 49, wizard scene fix); S2's flags stay per bank, so the clash was still there |
-| Final battle: S1 characters' stats ignore equipment until first turn | X1BTL229 | S2 | Done (build 49, wizard scene fix; its recalculation sits beside SF3Sync's battle 69 rules) |
+| Syntesis can be in reserve at the arrest, losing the Saraband Key | X1SAR_E5 | S2 | **Not in SF3Sync** (12 Nov 2026; catalog `tp-sc2-syntesis-with-saraband-key-fix`, planned). SF3X: build 49, the wizard's scene fix as is |
+| Battle 27 barrels vanish on reload (flags shared with enemies) | X1BTL227 | S2 | **Not in SF3Sync** (12 Nov 2026; catalog `tp-sc2-battle-27-barrel-fix`, planned). SF3X: build 49, the wizard's scene fix as is; S2's flags stay per bank, so the clash was still there |
+| Final battle: S1 characters' stats ignore equipment until first turn | X1BTL229 | S2 | **Not in SF3Sync** (12 Nov 2026; catalog `tp-sc1-character-stats-in-sc2-fix`, planned). SF3X: build 49, the wizard's scene fix as is, beside SF3X's battle 69 guest rule (force 1 active or benched, also taken out: S2's own test, the S1 force as reserves) |
 | Edmund's redemption scene restored (Stella spared, Edmund alive) | X1BTL312 | S3 | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): the wizard's own patch, applied by the build from the player's wizard install (it works with SF3Sync unchanged). The patch's flags are battle 12's own: 0xC49 = the escape through the ruins (set in the battle when the force carries the Mountain Map, item 0xEB), 0xC47/0xC48 Edmund's state. The "Stella spared in S2" condition the wizard names comes from S2's outcome flags, which build 48 shares across scenarios (`CAMPAIGN.md`, Shared story outcomes) |
 | Ruins of the Wise: no reward if the boss dies on its own turn | X1BTL330–339 | S3 | **Fixed in SF3X build 47:** a monster receiver (the boss fell on its own turn) becomes the force leader (`cart/rules.c ruins_reward_*`, hooks on the three reward literals of all ten battles) |
 | S2's ruin maps not recognised at the ruins entrances (port bug: the maps became items 0x1E0-0x1E5, but the story battles' map checks still asked for 0xE9-0xEE) | X1BTL202, 203, 209, 214, 217, 224, 227 | S2 | **Fixed in build 50:** the 14 check sites (a local "does the force carry item r4" over X002 20/11) are listed in `port_scenes.py` S2 `items` and renumbered with the rest; found by an item audit of every S1/S2 scene (S1's six checks were already listed). Town chests and hidden items, X019 monster items and drops, and placement-table held items were checked in the same audit: all intact |

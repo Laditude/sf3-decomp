@@ -514,7 +514,6 @@ const u8 *bank_sound_pairs(void);
 s32 bank_extra_monster(s32 k);
 s32 bank_sheet_members(s32 mode, s16 *list);
 u8 *bank_key_record(s32 id);
-s32 bank_s1_complete_save(void);
 /* the state (resident; banks.c) */
 extern BankCampaign bank_campaign;
 

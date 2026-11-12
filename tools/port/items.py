@@ -90,9 +90,9 @@ def remap_treasure(d, base, remap):
     return n
 
 
-def remap_sites(d, src, src_base, sites, fn, remap, extra=None):
+def remap_sites(d, src, src_base, sites, fn, remap):
     """code literals: sites [(file, source address, old id)] (mov.w @(disp,PC) pool words), found in d by
-    the 16 source bytes from 4 before the site; extra {(file, address): new id} overrides the remap.
+    the 16 source bytes from 4 before the site (12 Nov 2026: no overrides, the remap only).
     -> list of (address, old, new) changed; raises if a site is not found or not as expected"""
     out = []
     for f, a, old in sites:
@@ -108,7 +108,7 @@ def remap_sites(d, src, src_base, sites, fn, remap, extra=None):
         pool = at + 4 + 2 * (op & 0xFF)
         v = struct.unpack_from('>H', d, pool)[0]
         if v != old: raise SystemExit(f'{fn} {a:08X}: literal {v:#x}, expected {old:#x}')
-        new = (extra or {}).get((f, a), remap.get(old, old))
+        new = remap.get(old, old)
         struct.pack_into('>H', d, pool, new); out.append((a, old, new))
     return out
 

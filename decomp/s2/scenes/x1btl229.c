@@ -28,7 +28,6 @@ undefined4 f_06061628(void);
 void f_06061668(void);
 void f_06061850(void);
 uint f_06061A10(short param_1);
-int f_060646A0(void);
 
 ORIG(0x0605E1F0) undefined4 f_0605E1F0(void)
 {
@@ -374,10 +373,15 @@ LAB_060614f8:
   return 0;
 }
 
+/* S2's own code (12 Nov 2026: the patch wizard's "Sc1 Character Stats in Sc2 Fix", a routine it appended at 0x060646A0
+ * that recomputed units 2-18 first, taken out of the port) */
 ORIG(0x06061628) undefined4 f_06061628(void)
 {
+  int iVar1;
+
   f_06061668();
-  f_060646A0();
+  iVar1 = x002_get_unit_record(0x81);
+  *(undefined1 *)(iVar1 + 0x97) = 9;
   return 1;
 }
 
@@ -439,7 +443,9 @@ ORIG(0x06061850) void f_06061850(void)
   iVar2 = 0;
   do {
     iVar1 = x002_force_nibble_get(iVar2 << 2);
-    if (((ushort)iVar1 & 7) == 1) {
+    /* S2's own test: force 1 benched (nibble 9: S2 imported S1's force as its reserves). 12 Nov 2026: SF3X's port
+     * patch (force 1, active or benched) taken out */
+    if (((ushort)iVar1 & 8) != 0 && ((ushort)iVar1 & 7) == 1) {
       ((short *)((u8 *)pipe_frame + 0x0))[iVar5] = (short)iVar2;
       iVar5 = (int)(short)((short)iVar5 + 1);
     }
@@ -517,20 +523,6 @@ ORIG(0x06061A10) uint f_06061A10(short param_1)
     } while ((int)a0 < 0x8b);
   }
   return a0_00;
-}
-
-ORIG(0x060646A0) int f_060646A0(void)
-{
-  int iVar1;
-  
-  iVar1 = 2;
-  do {
-    x002_unit_recalc(iVar1);
-    iVar1 = (int)(short)((short)iVar1 + 1);
-  } while (iVar1 < 0x13);
-  iVar1 = x002_get_unit_record(0x81);
-  *(undefined1 *)(iVar1 + 0x97) = 9;
-  return iVar1;
 }
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */

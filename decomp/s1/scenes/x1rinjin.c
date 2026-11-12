@@ -330,7 +330,9 @@ ORIG(0x0605E274) void f_0605E274(void)
     x022_say(-1,0x80);
     (*(volatile u32 *)0x06023B04) = 0x98e;
     x022_say(0x3d,0x80);
-    x002_depot_add(0xef);
+    /* S1's own item: the bound Orb (S1 0xE5) goes to storage when Kahn's bag is full, a known S1 bug left as S1 has
+     * it (12 Nov 2026: SF3X's fix, the working Orb 0xEF here, taken out of the port; the fix is a builder item) */
+    x002_depot_add(BANK_ITEM_S1(ITEM_S1_ELBESEM_ORB_BOUND));
   }
   x022_wait(10);
   x022_actor_boing(10,2);

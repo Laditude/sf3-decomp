@@ -1,6 +1,6 @@
 """Extract one SF3 disc's code modules, scene files (X1*) and dialogue banks (X5*) for porting work.
 
-    python -I extract.py WORK TAG DISC [--base-from S3] [--wizard PATCHES_DIR]
+    python -I extract.py WORK TAG DISC [--base-from S3]
 
 WORK: a folder outside the repository (it receives game data). TAG: S1, S2, S3 or PD.
 Writes
@@ -10,18 +10,17 @@ Writes
     WORK/TAG/X1/<X1*.BIN>             scene files
     WORK/TAG/X5/<X5*.BIN>             dialogue banks
     WORK/TAG/files.json               every file on the disc: name, dirindex (= GFS file id), lba, size, sha1
-Scene files get the SF3Translation wizard's scene fixes for this disc as they are (tools/fixes/wizard.py
-SCENE_FIXES, read from the player's wizard install; old bytes checked), so the port carries them.
+Every file as the disc has it (12 Nov 2026: the translation patch wizard's scene fixes, which build 49 applied
+here, are no longer applied; nothing from SF3X or the patcher goes into the port's input).
 Module load addresses come from tools/sh2/disasm.find_base; when a module has no jump table to
 place it (S2 X019 is data only), the base is taken from the --base-from disc's .setup.
 """
 import os, sys, json, hashlib, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..')
-for p in ('tools/sh2', 'tools/disc', 'tools/fixes'): sys.path.insert(0, os.path.join(ROOT, p))
+for p in ('tools/sh2', 'tools/disc'): sys.path.insert(0, os.path.join(ROOT, p))
 from disasm import find_base
 from iso import Iso
-import wizard
 
 FIXED = {'1ST.BIN': 0x06004000}
 
@@ -35,10 +34,7 @@ def setup_base(path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('work'); ap.add_argument('tag'); ap.add_argument('disc'); ap.add_argument('--base-from')
-    ap.add_argument('--wizard', default=wizard.WIZARD)
     o = ap.parse_args()
-    fixes, missing = wizard.scene_fixes(o.tag, o.wizard)
-    for m_ in missing: print(f'{o.tag}: wizard scene fix "{m_}" not found in {o.wizard} (left out)')
     dest = os.path.join(o.work, o.tag)
     for sub in ('', 'X1', 'X5'): os.makedirs(os.path.join(dest, sub), exist_ok=True)
     iso = Iso(o.disc); files = []; n = {'mod': 0, 'X1': 0, 'X5': 0}
@@ -61,8 +57,6 @@ def main():
                 else:
                     print(f'{name}: load address unknown, no .setup written')
         elif name.startswith('X1') and name.endswith('.BIN'):
-            for patch, recs in fixes.get(name, []):
-                data = wizard.apply(data, recs, f'{o.tag} {name} ({patch})'); print(f'{o.tag} {name}: {patch}')
             open(os.path.join(dest, 'X1', name), 'wb').write(data); n['X1'] += 1
         elif name.startswith('X5') and name.endswith('.BIN'):
             open(os.path.join(dest, 'X5', name), 'wb').write(data); n['X5'] += 1

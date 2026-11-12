@@ -36,6 +36,12 @@ directory size + their rank in name order (--base-count to override).
 Writes DIR/mod/ (the files, a patch-wizard style folder for emu/make_image.py), DIR/scenes.json
 (bank 2's rows and the file map, for build_sf3x.py --port) and DIR/report.txt. Not converted yet:
 location ids and music ids (S2 values kept), Julian 0x1F -> 7, NPC/battle tables.
+
+The output is the source disc's content with mechanical retargeting only (12 Nov 2026, the user: nothing from SF3X or
+the translation patcher): no fixes, no code patches, no other values. SF3X's code patches (S1/S2 X1DREAM's "go on to
+the next scenario?" question, S2 X1BTL229's guest choice), the community Kraken fix in the monster records and the
+Elbesem Orb fix in S1 X1RINJIN were taken out; fixes are the engine's own options and builder items
+(docs/BUGS_AND_FIXES.md). Work/runs/sf3x_cleanup_notes.md lists what was removed.
 """
 import os, sys, json, struct, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -71,24 +77,8 @@ SOURCES = {
                             stage_convert=True),
                # combat models: S2's X014 maps monsters through {s16 monster, s16 model} pairs (0x06097E7C)
                models=dict(pairs=0x0609A528),
-               # code patches (file, address, old, new): battle 69 (X1BTL229) takes its S1 guests from
-               # ids 0-19 in force 1; S2 wanted them benched (force value 9: S2 imported S1's force as
-               # reserves), the unified roster has S1's force active or benched
-               code_patches=[('X1BTL229.BIN', 0x06061876, '8d09', '8d00',
-                              'guest choice: force 1, active or benched (bt/s to the next instruction)'),
-                             # build 64: Gabriel after S2's COMPLETE save (X1DREAM 4.9, 0x0605F4D0) asks whether
-                             # to go on to Scenario 3 now, as S1's (cart/banks.c complete_ask, scene API 9)
-                             ('X1DREAM.BIN', 0x0605F53C, 'e20a', 'd465',
-                              "complete save: r4 = Gabriel's talking flag (pool 0x0605F6D4) for scene API 9 "
-                              '(it sets entry 10 itself)'),
-                             ('X1DREAM.BIN', 0x0605F700, '0608806c', '0243132c',
-                              'complete save: X032 slot 9 (save menu) -> scene API 9, complete_ask'),
-                             ('X1DREAM.BIN', 0x0605F544, 'd06c6102e40f318ce3002130', 'e40f20088901a0ad00090009',
-                              "complete save: Yes -> the scene's exit (0x0605F6A8: scene 2.1, exit 999); No -> "
-                              'the closing lines (+0xFF is cleared by complete_ask)')],
-               # monster record fixes (record, field, old, new): the community "Kraken Support and Slow
-               # Fix" (patch wizard; Kraken Head and Arm, +0x3E)
-               stat_fixes=[(0xA4, 0x3E, '0000', '1919'), (0xA5, 0x3E, '0000', '1919')],
+               # (12 Nov 2026: SF3X's code patches - X1BTL229's guest choice, X1DREAM's "go on to Scenario 3?" - and
+               # the community Kraken fix in records 0xA4/0xA5 taken out: the port carries S2's own code and records)
                # items (tools/port/items.py): S2's table, names, descriptions, shops; its six ruin maps
                # become items of their own; X1AIRO gives one (X022 slot 13); the story battles test for the
                # maps where a ruins entrance is (a local "does the force carry item r4" over X002 20/11, then
@@ -116,9 +106,9 @@ SOURCES = {
                # parameter) pairs; they all become one generated 160x112 placeholder (tools/video/film.py)
                video=dict(scene='X1ENDING.BIN', ids=(0x78, 0x98), size=(160, 112)),
                # items (tools/port/items.py): S1's table (X002), names, descriptions, shops (X023); the
-               # bound Elbesem Orb (AI scans in battles 111/112, the advisor hint in 122) and the six ruin
-               # maps (ruin checks) are code literals; X1RINJIN's storage fallback deposits S1's bound Orb
-               # (a known S1 bug): the Orb Zero brings back (0xEF) instead
+               # bound Elbesem Orb (AI scans in battles 111/112, the advisor hint in 122, X1RINJIN's storage
+               # fallback, which deposits it: S1's own behaviour, a known S1 bug left as it is) and the six ruin
+               # maps (ruin checks) are code literals
                items=dict(table=0x0602B328, n=256, names=0x34A, descs=0x216, shops=0x0607DA2C, base=0x0605F000,
                           sites=[('X1BTL111.BIN', 0x0605FEF4, 0xE5), ('X1BTL111.BIN', 0x06060100, 0xE5),
                                  ('X1BTL112.BIN', 0x06060730, 0xE5), ('X1BTL112.BIN', 0x06060992, 0xE5),
@@ -126,8 +116,7 @@ SOURCES = {
                                  ('X1BTL105.BIN', 0x0605F69A, 0xE9), ('X1BTL107.BIN', 0x0605F5AE, 0xEA),
                                  ('X1BTL114.BIN', 0x0605F49E, 0xEB), ('X1BTL117.BIN', 0x0605F4A6, 0xEC),
                                  ('X1BTL122.BIN', 0x0606089A, 0xED), ('X1BTL122.BIN', 0x06060D84, 0xED),
-                                 ('X1BTL127.BIN', 0x0605FC8A, 0xEE)],
-                          extra={('X1RINJIN.BIN', 0x0605F742): 0xEF}),
+                                 ('X1BTL127.BIN', 0x0605FC8A, 0xEE)]),
                # combat models: S1's monster -> model compare chain (X014 0x06091ED4) and its X8PC files
                models=dict(chain=(0x06091F4A, 0x06092022)),
                # battle header slots 37-40 (terrain rules) -> S1's X012 functions with their tables (PORT_S1.md §6)
@@ -137,19 +126,8 @@ SOURCES = {
                # new game: S1's reset starts X1OP101 (scene 0x26 entry 1) and joins Synbios (S1 X002
                # 0x06028E70(0), leader 0)
                new_game=dict(init=0x1D80, start=(0x26, 1), joins=(0,)),
-               # build 63: after the COMPLETE save (X1DREAM 4.3, S1 0x060603CC; here S1 - 0xFE0) Gabriel asks
-               # whether to go on to Scenario 2 now (Chris, 15 Oct 2026): the save-menu call (X032 slot 9)
-               # becomes scene API 9 (cart/banks.c complete_ask: the save menu, +0xFF cleared, the question)
-               # with Gabriel's talking flag in r4; Yes branches to the scene's exit (scene 2.1, which
-               # scene_load turns into S2's new game), No goes on to the closing lines and the end logo
-               code_patches=[('X1DREAM.BIN', 0x0605F456, 'e20a', 'd468',
-                              "complete save: r4 = Gabriel's talking flag (pool 0x0605F5F8) for scene API 9 "
-                              '(it sets entry 10 itself)'),
-                             ('X1DREAM.BIN', 0x0605F620, '0608806c', '0243132c',
-                              'complete save: X032 slot 9 (save menu) -> scene API 9, complete_ask'),
-                             ('X1DREAM.BIN', 0x0605F45C, 'd36f6132e40f318ce0002100', 'e40f20088901a09f00090009',
-                              "complete save: Yes -> the scene's exit (0x0605F5A4: scene 2.1, exit 999); No -> "
-                              'the closing lines (+0xFF is cleared by complete_ask)')],
+               # (12 Nov 2026: SF3X's X1DREAM patches - the COMPLETE save's "go on to Scenario 2?" question through
+               # its scene API 9 - taken out: S1's own ending code, X032 slot 9 then the closing lines)
                # S1 engine functions S3 lacks, copied to the bank's cart data (transplant.py); other unmapped
                # calls into S1's libraries go to a stub that returns 0
                transplants=(('X008', 15), ('X008', 18), ('X002', 73), ('X022', 11),
@@ -204,8 +182,7 @@ SOURCES = {
                scenery=dict(table=0x0609A110, bg='BTLENKEI.DAT', bg_skip=0, own_stages=True,
                             battle_keys=(0x0609A0A8, 10, 0x16A)),
                # combat models: the PD's X014 has its own monster -> model byte pairs (0x0609CF78, lookup 0x06099FF0)
-               models=dict(bytepairs=0x0609CF78),
-               stat_fixes=[(0x49, 0x3E, '0000', '1919'), (0xA4, 0x3E, '0000', '1919')]),   # the Kraken fix
+               models=dict(bytepairs=0x0609CF78)),   # (12 Nov 2026: the community Kraken fix taken out)
 }
 X1BASE = 0x0605E000
 JOIN_TWO = 0x3A                 # shared message: "{name} the {class} and {name} the {class} join the force!" (X022 12)
@@ -772,15 +749,9 @@ def main():
                 if s_['use'] == 'arg r4' and (s_['target'] in SRC_LOADERS or s_['target'] == X039_PLAY): literal_ids.add(s_['value'])
             if itm and iremap:                        # item ids (tools/port/items.py)
                 nt_ = items.remap_treasure(d, X1BASE, iremap)
-                ch_ = items.remap_sites(d, read(row['x1']), itm['base'], itm.get('sites', ()), x1n, iremap, itm.get('extra'))
+                ch_ = items.remap_sites(d, read(row['x1']), itm['base'], itm.get('sites', ()), x1n, iremap)
                 if nt_ or ch_:
                     rep.append(f'  {x1n}: items: {nt_} treasure rows' + ''.join(f', literal {a_:08X} {o_:#x}->{n_:#x}' for a_, o_, n_ in ch_))
-            for f_, a_, old_, new_, why_ in SRC.get('code_patches', ()):
-                if f_ != x1n: continue
-                o_ = a_ - X1BASE; old_, new_ = bytes.fromhex(old_), bytes.fromhex(new_)
-                if bytes(d[o_:o_ + len(old_)]) != old_: raise SystemExit(f'{x1n} {a_:08X}: {bytes(d[o_:o_ + len(old_)]).hex()}, expected {old_.hex()}')
-                d[o_:o_ + len(new_)] = new_
-                rep.append(f'  {x1n}: {a_:08X} {why_}')
             done[x1n] = bytes(d)
             rep.append(f'{x1n}: {len(sites)} message ids in code, {len(names)} place names')
         ids = {}
@@ -839,15 +810,7 @@ def main():
             rep.append(f'added {nm} ({tag} file {i:#x}' + (', loaded by id' if i in literal_ids else '') + f') as {name}')
     # bank data (cart/banks.c, loaded to the cart at boot): S2's monster stats for bank 2's battles
     x019 = read(next(e for e in s2f if e['name'] == 'X019.BIN')['dirindex'])
-    stats = x019[SRC['stats']:SRC['stats'] + 0x4C * SRC['monsters']]
-    if SRC.get('stat_fixes'):                       # community fixes to the source's monster records
-        st_ = bytearray(stats)
-        for m_, f_, old_, new_ in SRC['stat_fixes']:
-            o_ = 0x4C * m_ + f_; old_, new_ = bytes.fromhex(old_), bytes.fromhex(new_)
-            if bytes(st_[o_:o_ + len(old_)]) != old_: raise SystemExit(f'{tag} monster {m_:#x} +{f_:#x}: {bytes(st_[o_:o_ + len(old_)]).hex()}, expected {old_.hex()}')
-            st_[o_:o_ + len(new_)] = new_
-        stats = bytes(st_)
-        rep.append(f'monster record fixes: {len(SRC["stat_fixes"])}')
+    stats = x019[SRC['stats']:SRC['stats'] + 0x4C * SRC['monsters']]   # the source's records as they are
     if iremap:
         stats, k_ = items.remap_x019(stats, SRC['monsters'], iremap)
         rep.append(f'items: {k_} item fields of {tag} monster records remapped')
