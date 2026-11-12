@@ -15,12 +15,15 @@ def _swap16(b):
     return bytes(out)
 
 
+_FLIP = bytes(x ^ 0x80 for x in range(256))        # signed <-> unsigned 8-bit
+
+
 def to_wav_data(pcm, bits):
-    return bytes(x ^ 0x80 for x in pcm) if bits == 8 else _swap16(pcm)
+    return bytes(pcm).translate(_FLIP) if bits == 8 else _swap16(pcm)
 
 
 def from_wav_data(data, bits):
-    return bytes(x ^ 0x80 for x in data) if bits == 8 else _swap16(data)
+    return bytes(data).translate(_FLIP) if bits == 8 else _swap16(data)
 
 
 def chunk(tag, body):

@@ -58,6 +58,7 @@ player's discs --extract.py--> Work/data/<disc>/*.csv --merge.py (+ data/overrid
 | `tools/data/scenefiles.py`, `battles.py`, `shops.py` (§9c) | the scene table, the scene files' tables, the battle placement tables, the shops: written back in place |
 | `tools/data/battlerules.py`, `sceneobjects.py`, `bookcase.py` (§9d) | the battle files' terrain rules, AI lists, map objects and monster sets, the scene objects, the HQ bookcase |
 | `tools/data/textbanks.py` (§9e) | the original Japanese discs' text banks as CSV (one per bank) and their writer |
+| `tools/data/music.py` (§9f), `voices.py` (§9g) | the music and sound id tables; the tables that name voice clips (`voices.py` also extracts the clips, `DATA_FORMATS.md` §6h) |
 
 Discs: `tools/text/x5lib.py` `DISCS` (the translated images: S1 MK-81383, S2 GS-9188, S3 GS-9203, PD 6106979). Run
 everything with `python -I`.
@@ -502,6 +503,34 @@ themselves are `DATA_FORMATS.md` §6g. **Every table round-trips on all four dis
 Located by measurement: the effect table's base on each disc from the code the pump uses (S1 0x0601FCCC, S2
 0x060214FC, S3 0x06021674, PD 0x06021644 + 0x200), its length to the variables after it; the volume table runs to the
 effect table. Code values stay in the code (S3: character 58's 56, the default 5).
+
+## 9g. Voice clips: the sound test's list and the combat voices (`tools/data/voices.py`, 12 Nov 2026)
+
+The tables that name a clip of VOICE.DAT (the clips themselves: `DATA_FORMATS.md` §6h, one WAV each). They hold the
+clip's start sector; a sector that starts a clip is written as the clip, `VOICE.DAT:<n>` (the WAV `voices/VOICE/<n>.wav`),
+any other as the number, and the writers turn clips back into start sectors from the voice file as built: a clip that
+grows or shrinks moves the ones after it, and every row follows with no CSV edit. On the discs every value starts a
+clip. Per disc, raw values, written back in place; `extract.py` writes them, `merge.py` stacks them (`sf3sync_id` =
+`<disc>/<key>`). **Every table round-trips on all four discs** (12 Nov 2026).
+
+| Table | Key | One row is | Where | S1 | S2 | S3 | PD |
+|---|---|---|---|---|---|---|---|
+| `voice_test` | entry | the debug sound test's voice n (X039 plays it from VOICE.DAT) | X018 u16 sectors (S1 +0x1B80, S2 +0x1E00, S3 and PD +0x200C = 0x0608A00C); the count is the sound test's limit (the u32 before the table) + 1 | 134 | 314 | 547 | 547 |
+| `voice_actions` | row | a unit's clip for an action (an attack, a spell or item, or a kind of them), searched in row order | X045 export 0's table (0x060A0660), {s16 unit, s16 action, s16 sector, s16 length} | - | - | 321 | 323 |
+| `voice_specials` | row | a unit's clip for a special, searched in row order | X045 export 1's table (S3 0x060A1068, PD 0x060A1078), {s16 unit, u8 kind, u8 n + 1, s16 sector, s16 length} | - | - | 206 | 208 |
+| `voice_picks` | table, index | an entry of X045's small tables (characters 14, 38, 58; models 0x203F, 0x2090, 0x208D-0x208F) | X045 0x060A05C8-0x060A065F, {s16 sector, s16 length} | - | - | 38 | 38 |
+
+- The counts and places are the code's: X045's table addresses are literals at 0x060A0414 and 0x060A057C, the loop
+  limits at 0x060A0464 and 0x060A05C2 (S3 0x140 and 0xCD, PD 0x142 and 0xCF: the PD has two more rows of each).
+  S1 and S2 have no X045. S2's sound test lists one entry past its clips (entry 313: the 0 after the table, clip 0).
+- `length` is raw: the time X014 holds the combat scene for the voice (`x014_voice`); on the discs it is the clip's
+  sectors (header and gap included) x 128 in every row, so an edited clip may want its rows' length changed with it.
+- Not tables yet: the clips the code names as literals (X007's cries when a key character falls: S3 sectors 107,
+  0xC39, 0x1BC1, 0x48A, 0x1C98, 0x2FD6 = clips 7, 151, 323, 56, 332, 536; the scenes' voice_start calls: S1 X1MARO_H,
+  X1OBHONJ, X1RINJIN, X1STRI_H, X1S_RM02, S3 X1DORA, the ending's VOICEEG.DAT clips at sectors 0, 39, 82, 111, 198),
+  and the PD's X1SEWIN list (412 u16 sectors at +0x2810, every one a clip start).
+  They stay in the code; a moved clip leaves them pointing at the old sector until they are written as calls (like
+  `shop_calls`).
 
 ## 10. Later work
 
@@ -1920,5 +1949,58 @@ Key: monster.
 |---|---|---|---|
 | `monster` | id/hex 8 | the monster id |  |
 | `music` | id/hex 8 | the music id | X007's unit music (x007_unit_sound) |
+
+### voice_test
+
+the debug sound test's voice list: entry n plays this clip
+
+Key: entry.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `entry` | u16 | the sound test's voice number | X018 sound test (S3 0x0608A00C; the limits before it, 0x06089FFC: the last entry at -4) |
+| `clip` | text | the clip: 'VOICE.DAT:<n>' (the WAV voices/VOICE/<n>.wav; written back as its start sector), or a sector number that starts no clip | X018 sound test (S3 0x0608A00C; the limits before it, 0x06089FFC: the last entry at -4) |
+
+### voice_actions
+
+the combat voices for actions: a unit's clip for an attack, a spell or an item (the first row that fits)
+
+Key: row.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `row` | u16 | the row, searched in this order | X045 action table (S3 0x060A0660) |
+| `unit` | id/hex 16 | the unit: a character id, or 0x2000 + a monster id or combat model | X045 action table (S3 0x060A0660) |
+| `action` | id/hex 16 | bits 0-11 the action (0 an attack, else the spell or item; 0x3DD-0x3E5 the kinds X045 tests), bit 14 far or boss scenes only (as stored) | X045 action table (S3 0x060A0660) |
+| `clip` | text | the clip: 'VOICE.DAT:<n>' (the WAV voices/VOICE/<n>.wav; written back as its start sector), or a sector number that starts no clip | X045 action table (S3 0x060A0660) |
+| `length` | s16 | the time X014 holds the combat scene for the clip (raw; on the discs the clip's sectors, header and gap included, x 128) | X045 action table (S3 0x060A0660) |
+
+### voice_specials
+
+the combat voices for specials: a unit's clip for a special (the first row that fits)
+
+Key: row.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `row` | u16 | the row, searched in this order | X045 special table (S3 0x060A1068, PD 0x060A1078) |
+| `unit` | id/hex 16 | the unit: a character id, or 0x2000 + a monster id or combat model | X045 special table (S3 0x060A1068, PD 0x060A1078) |
+| `kind` | u8 | the special (99 any; 0xBE-0xC1 groups X045 tests) | X045 special table (S3 0x060A1068, PD 0x060A1078) |
+| `n` | u8 | the value X014 keeps at 0x0609D0B6, + 1 (99 any) | X045 special table (S3 0x060A1068, PD 0x060A1078) |
+| `clip` | text | the clip: 'VOICE.DAT:<n>' (the WAV voices/VOICE/<n>.wav; written back as its start sector), or a sector number that starts no clip | X045 special table (S3 0x060A1068, PD 0x060A1078) |
+| `length` | s16 | the time X014 holds the combat scene for the clip (raw; on the discs the clip's sectors, header and gap included, x 128) | X045 special table (S3 0x060A1068, PD 0x060A1078) |
+
+### voice_picks
+
+the combat voices X045 picks in code for a few characters and models: its small tables of clips
+
+Key: table, index.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `table` | id/hex 32 | the table's address (0x060A05C8 character 14's nine, 0x060A05EC character 38's six, 0x060A0604 character 58's six (attacks), 0x060A061C model 0x203F's four, 0x060A062C model 0x2090's four, 0x060A063C models 0x208D-0x208F, three each) | X045 small tables (0x060A05C8-0x060A065F) |
+| `index` | u8 | the entry | X045 small tables (0x060A05C8-0x060A065F) |
+| `clip` | text | the clip: 'VOICE.DAT:<n>' (the WAV voices/VOICE/<n>.wav; written back as its start sector), or a sector number that starts no clip | X045 small tables (0x060A05C8-0x060A065F) |
+| `length` | s16 | the time X014 holds the combat scene for the clip (raw; on the discs the clip's sectors, header and gap included, x 128) | X045 small tables (0x060A05C8-0x060A065F) |
 
 <!-- columns:end -->
