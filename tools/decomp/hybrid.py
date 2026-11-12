@@ -380,6 +380,42 @@ def slots(data, base, extra=(), middle=()):
     return out
 
 
+# DATA_AT(addr) (12 Nov 2026; decomp/include/sf3.h): a const array the C puts in section ".data_at.<addr>" under a build
+# option, whose bytes go over the original's data at addr (the first: X019's monster records, OPT_FIX_KRAKEN_SLOW). The
+# link leaves the sections out; they are read from the object, may hold no address (no relocation), and must lie in the
+# module's data: inside the file, in no function's slot (here) and outside the code region (relink_modules.py). With no
+# such section (every build so far, and every one with its option off) nothing changes.
+DATA_AT_DISCARD = '*(.data_at.*)'
+
+
+def data_at_sections(obj, work):
+    """the DATA_AT() arrays of a compiled object: [(address, bytes)], by address"""
+    heads = run([tool('objdump'), '-h', obj])
+    out = []
+    for n in re.findall(r'^\s*\d+\s+(\.data_at\.0x[0-9A-Fa-f]+)\s', heads, re.M):
+        if re.search(r'R_SH_', run([tool('objdump'), '-r', '-j', n, obj])):
+            sys.exit(f'{n}: DATA_AT data holds an address (a relocation); only plain bytes can go over the original\'s')
+        b = os.path.join(work, n.strip('.') + '.bin')
+        run([tool('objcopy'), '-O', 'binary', '-j', n, obj, b])
+        out.append((int(n.split('.')[2], 16), open(b, 'rb').read()))
+    return sorted(out)
+
+
+def put_data_at(data, base, obj, work, code_ranges):
+    """DATA_AT() bytes over data (the module, loaded at base), each checked to lie inside it and outside every range of
+    code_ranges [(lo, hi)]; -> report lines"""
+    lines = []
+    for a, b in data_at_sections(obj, work):
+        if not b or a < base or a + len(b) > base + len(data):
+            sys.exit(f'DATA_AT(0x{a:08X}): {len(b)} bytes, outside the module {base:08X}-{base + len(data):08X}')
+        hit = [(lo, hi) for lo, hi in code_ranges if a < hi and lo < a + len(b)]
+        if hit: sys.exit(f'DATA_AT(0x{a:08X}): {len(b)} bytes over code ({hit[0][0]:08X}-{hit[0][1]:08X})')
+        old = bytes(data[a - base:a - base + len(b)])
+        data[a - base:a - base + len(b)] = b
+        lines.append(f'data at {a:08X}: {old.hex()} -> {b.hex()} (DATA_AT)')
+    return lines
+
+
 def options(profile=None, names=()):
     """the -DOPT_<NAME>=1 flags for a build profile's names and more (decomp/include/options.h defines each)"""
     known = set(re.findall(r'^#ifndef OPT_(\w+)', open(os.path.join(ROOT, 'decomp', 'include', 'options.h'),
@@ -572,7 +608,7 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
             ovl[a] = nxt; nxt = (nxt + sz + 3) & ~3
         lds.append(f'  {n} 0x{kept_at.get(a, ovl.get(a, a)):08X} : {{ *({n}) }}')
     if nxt > hi_: sys.exit(f'overflow area full: {nxt - lo_} bytes')
-    lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
+    lds += [f'  /DISCARD/ : {{ *(.comment) *(.note*) *(.eh_frame*) {DATA_AT_DISCARD} }}', '}']
     ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
     elf = os.path.join(work, 'c.elf')
     run([tool('ld'), '-EB', '-q', '-T', ld, '-o', elf, *([wrap_obj] if save_mac else []), obj])   # -q: relocations kept
@@ -635,6 +671,8 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
         for s, e in free:
             if used[s - base:e - base] != b'\1' * (e - s): sys.exit(f'--pack: the free part {s:08X}-{e:08X} isn\'t free')
         nfree, nbra = sum(e - s for s, e in free), sum(near(a, at) for a, at in ovl.items())
+    if 'DATA_AT(' in marks:                              # DATA_AT (a build option's data)
+        lines += put_data_at(data, base, obj, work, [(a, e) for a, e in sl.items()])
     open(out, 'wb').write(data)
     if ovl and not pack: open(out + '.ovl', 'wb').write(b'OVL1' + struct.pack('>I', lo_) + bytes(blob))
     elif os.path.exists(out + '.ovl'): os.remove(out + '.ovl')

@@ -73,6 +73,13 @@ typedef signed int s32;
  * wrapper that pushes MACH, MACL and PR, calls the C and pops them (no stack arguments then). Expands to nothing. */
 #define SAVEMAC(addr)
 
+/* data a build option writes over the original's at addr (12 Nov 2026; the first: X019's monster records under
+ * OPT_FIX_KRAKEN_SLOW): a const array of plain bytes (no address) in section ".data_at.<addr>"; hybrid.py and
+ * relink_modules.py write it at addr, which must be the module's data (no function's slot, outside a relinked code
+ * region). Written only inside #if OPT_...: with the option off nothing is compiled and the build is the original's.
+ * The address is a literal (the section's name), the bytes the C's. */
+#define DATA_AT(addr) __attribute__((section(".data_at." #addr), used))
+
 /* scene files (decomp/s3/scenes, tools/decomp/scenes.py): a library function written from one file's copy and linked
  * at every copy's address, and a variable or scene function it uses (its address in that file; the build finds it
  * in the others). The build replaces both before compiling. */

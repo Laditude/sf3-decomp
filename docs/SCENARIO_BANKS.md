@@ -1013,8 +1013,9 @@ battles on S3's engine"). Two causes, both S3's engine meeting S2's data:
 **S2's battle builds** (`banks_build.py` `battle_builds`, `s1_battle_builds` generalised; `SCENARIOS[..]['battles']`:
 the X017 list's place on the scenario's disc, S1's own engine code or none, the rules flag). Swaps in S2's bank (12 of
 16): X033, X022 as before, and
-- **X019** with S2's 191 stat records (the port's bank data, `_2B0000.BIN`: S2's own records from the S2 disc with the
-  Kraken fix of BUGS_AND_FIXES, records 0xA4 and 0xA5 +0x3E = 0x1919; no S2 item words in them);
+- **X019** with S2's 191 stat records (the port's bank data, `_2B0000.BIN`: S2's own records from the S2 disc; until 12
+  Nov 2026 evening with the community Kraken fix, records 0xA4 and 0xA5 +0x3E = 0x1919, now the engine's option
+  `FIX_KRAKEN_SLOW` in this build, 20/20, §13.10; no S2 item words in them);
 - **X007** with S2's HUD figure table (S2 X007 0x0605CAD4) and S2's sprite-set table (0x0605CDD4) in S3's places
   (0x0605CCE0, 0x0605CFE0, 192 x 4 each), and the battle block (388 bytes: bank 2, flags `BANK_BT_S2_RULES` and
   `BANK_BT_SLOTS_40`, S2's 34
@@ -1061,8 +1062,8 @@ request).
 16. **No S3 boss barrier in S2's battles** (`BANK_BT_S2_RULES`): S2's monsters with the class ids S3 gives its bosses'
     barrier (0x91, 0xA2 Edmund Commander, 0xA4 Dark Kraken, 0xA6 Kraken Leg, 0xB9 the Fortress Gate, 0xBB) are
     affected by statuses as in S2 (SF3X did the same). The other way: S3's barrier for those ids.
-17. **The Kraken fix** (BUGS_AND_FIXES: Kraken Head and Arm ignore Support and Slow): in, as a bug fix (on by
-    default); it comes with the port's records (the S2 disc's records otherwise, checked).
+17. ~~**The Kraken fix** comes with the port's records~~: settled 12 Nov 2026 (the user: a bug, 20 % Slow and Support):
+    the engine's option `FIX_KRAKEN_SLOW`, on by default, in S2's X019 build here (§13.10); the port carries S2's records.
 18. **S3's "effective against" lists by id** (X013's creature categories) apply to S2's monster ids as they did in
     SF3X (S2's own X013 hard-codes its own category checks); S2's own rule would need S2's lists in an S2 X013 build.
 19. **S2's ending** (X1DREAM 4.9): S2's own code, the COMPLETE save and S2's closing lines; SF3X asked there whether

@@ -3,7 +3,7 @@
   "id": "tp-kraken-support-and-slow-fix",
   "kind": "mod",
   "name": "Kraken Slow",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "summary": "The Kraken's head and limbs that ignore Slow and Support take them (20 %).",
   "applies_to": [
@@ -11,16 +11,27 @@
     "S3",
     "PD"
   ],
-  "source": {
-    "type": "sf3sync"
-  },
   "description": [
     "Some of the Kraken's parts have 0 % in their monster records' Slow and Support values (+0x3E/+0x3F), so those spells do nothing to them, unlike the other limbs (25/25). This sets 20 % Slow and 20 % Support on them.",
     "Records: S2 0xA4 Dark Kraken and 0xA5 Kraken Arm (battle 215); the PD's 0xA4 Dark Kraken and 0x49 Kraken Leg (PD battle 1); S3's unused 0xA4 Dark Kraken and 0xCA Tentacle Arm (no S3 battle places them; a new battle that does gets the fix too). Monster list: Work/analysis/slow_boost.md.",
     "A bug fix: on by default."
   ],
+  "changes": [
+    "The Slow and Support values of those six monster records (0 % -> 20 %); no other monster"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "options": [
+    "FIX_KRAKEN_SLOW"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_KRAKEN_SLOW"
+  },
   "x-type": "Battle",
   "x-decided": "12 Nov 2026 (the user, item sheet row 10 and chat): a bug; 20 % for both values; fix S3's unused copies too; the Tentacle Arm too (other 0/0 monsters stay as they are).",
+  "x-built": "12 Nov 2026: engine option FIX_KRAKEN_SLOW (decomp/include/options.h). S3's records by decomp/s3/x019.c (DATA_AT, the X019 build); S2's and the PD's in their scenario X019 builds (tools/decomp/banks_build.py KRAKEN_SLOW; the Complete S2 image has it, the PD's waits for a PD build). The port no longer carries the community fix (25 %).",
   "x-reference": {
     "translation_patcher_item": "Kraken Support and Slow Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher (the patcher uses 25 %)"

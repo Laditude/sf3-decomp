@@ -81,4 +81,16 @@
 #define OPT_FIX_CD_STALL 0
 #endif
 
+/* X019's monster records (0x060A0EB0, 76 bytes each): +0x3E Slow and +0x3F Support (the chance, in %) are 0 and 0 for
+ * some of the Kraken's parts, so those spells never work on them, where the other limbs have 25 and 25. With the
+ * option they are 20 and 20 (the user's decision, 12 Nov 2026; the patch wizard's community fix uses 25): S3's 0xA4
+ * Dark Kraken and 0xCA Tentacle Arm (S3 places neither; a battle that does gets the fix), written by x019.c's DATA_AT
+ * (sf3.h); S2's 0xA4 Dark Kraken and 0xA5 Kraken Arm (S2 battle 215) and the PD's 0xA4 Dark Kraken and 0x49 Kraken Leg
+ * (PD battle 1), written into those scenarios' X019 builds by tools/decomp/banks_build.py (KRAKEN_SLOW). No other
+ * monster changes (other 0/0 monsters stay). BUGS_AND_FIXES §1 "Kraken parts ignore Slow and Support"; catalog
+ * bug-fixes/kraken-support-and-slow-fix.json. Definitive, on by default (a bug fix) */
+#ifndef OPT_FIX_KRAKEN_SLOW
+#define OPT_FIX_KRAKEN_SLOW 0
+#endif
+
 #endif
