@@ -77,6 +77,7 @@ def boot(a):
         if inbank is None and w and w[0] not in NOT_S1: inbank = f
         h.buttons = {PAD['B']} if g % 20 in range(10, 13) else set()
         if inbank is None and g > 900 and g % 120 in range(60, 64): h.buttons = h.buttons | {PAD['START']}
+        if f < a.quiet: h.buttons = set()      # --quiet: the JP BIOS opens its CD player on a press in its intro
         h.run(1)
         cur = h.r32(lockstep.GAME_FRAME)
         d = 0 if raw is None else (cur - raw) & 0xFFFFFFFF
@@ -624,6 +625,8 @@ def main():
     ap.add_argument('--tag'); ap.add_argument('--cart', default='none', choices=sorted(CARTS))
     ap.add_argument('--frames', type=int, default=None); ap.add_argument('--jobs', type=int, default=4)
     ap.add_argument('--start'); ap.add_argument('--probe', type=int, default=41)
+    ap.add_argument('--quiet', type=int, default=0, help='boot: no input in the first N frames (600 for an image on a '
+                    'Japanese disc: its BIOS opens the CD player on a press during its intro; 12 Nov 2026)')
     ap.add_argument('--one', type=int)
     ap.add_argument('--church', type=int, default=44, help='save: the church row (S1 44 X1CHUR01; S2 54 X1SARCHR)')
     ap.add_argument('--priest', type=lambda x: int(x, 0), default=0x3D, help='save: the priest actor')

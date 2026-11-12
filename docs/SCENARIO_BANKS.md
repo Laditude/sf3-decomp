@@ -553,7 +553,7 @@ keeps such a cast and names only the number.)
 | the layer's code and constants | 6,344 (12 Nov 2026, §13.9.1; of it the 45 entry stubs 540, S1's 5 engine functions and its actor numbering about 550, X007's battle reads and S1's COMPLETE save about 250, the map's look-up by runs about 90; the CD queue's stall watch, 216, retired) | 0x06024620, 1ST's old directory table |
 | its state | 9,116: the resident buffer 6,144 (3 sectors: S1's resident part is 4,384 with the map as runs, S2's 5,540; their new games 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 24 | the same |
 | **the layer, in all** | **15,440** of the old table's 15,600 (12 Nov evening: `bank_s1_complete_save` retired, §13.10; 15,460 before; 15,420 before the module reload after a save read, 13.9.1; 15,592 with the stall watch and one map id a file; 15,056 before X007's reads) | |
-| GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,619, Complete S2 1,608 with its battle builds, §13.9) | work RAM-L 0x0020B400-0x0020FFFF |
+| GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,619, Complete S2 1,608 with its battle builds, §13.9) | work RAM-L 0x0020B400-0x0020FFFF (free on the translated discs only: the original Japanese discs' text banks reach 0x0020FFD0, §13.10) |
 | S1's battle block and battle functions | 0 more: in S1's X007 and X013 builds, the free ends of their code regions (§13.8) | |
 | X002's hooks | in X002's own region (relinked: 828 bytes still free) | |
 | 1ST's hook | 0 (the same code size) | |
@@ -1108,3 +1108,42 @@ continue in S1's church passed as before (title return, Continue, the player in 
 - **The module reload after a save read** (s2e, the save test's new check): after Continue X022's face table in RAM
   is the bank's build, no longer S3's (the priest's face is his own again).
 - s2e repeats s2d's boot, battle 201 (won after 4,193 frames) and save and continue.
+
+### 13.10 SF3X's content taken out of the port (12 Nov 2026, evening)
+
+The user: nothing from SF3X or the translation patcher. The port (`tools/port`) had baked some of both into the files
+Complete S1/S2 are built from; they are out, and the scene C has the discs' own code again (`Work/runs/sf3x_cleanup_notes.md`,
+docs/BUGS_AND_FIXES.md §1 and §3):
+- **port_scenes.py**: no community Kraken fix in the S2 and PD records (now the engine's option `FIX_KRAKEN_SLOW`,
+  in the scenario X019 builds: `banks_build.py` KRAKEN_SLOW, on by default; the user's 20 %), no SF3X code patches (S1's
+  and S2's X1DREAM "go on to the next scenario?" through SF3X's scene API 9; S2 X1BTL229's battle 69 guest choice), no
+  override of S1 X1RINJIN's storage fallback (S1's own: the bound Orb goes to storage, a known S1 bug).
+- **extract.py**: the patch wizard's scene fixes are no longer applied (S1 X1STRI_H, S2 X1BTL227, X1BTL229, X1SAR_E5);
+  `tools/fixes/wizard.py` removed. The fixes are planned catalog items (`tp-...`), the user's to decide.
+- The port re-run from the discs as it was made on 20 Oct differs from the old output only at those sites (S2 5 files,
+  PD 1, S1 3; scenes.json equal).
+- **Scene C** back to the discs' code: S1 x1dream.c (the COMPLETE save as S1 has it; also a draft bug, game state +4 for
+  the continue point's +0x10 in four places), x1rinjin.c, x1stri_h.c; S2 x1btl229.c (S2's guest test: S1's force
+  benched, nibble 9; the wizard's appended routine gone), x1sar_e5.c. Option off, only those files' builds differ (S1
+  156 of 159 identical, S2 192 of 196); funcdiff of each changed function against the clean originals: the same.
+- **The image step**: no PORT_REVERTS (S2's X1DREAM comes clean from the port), S1's X1DREAM calls X032 slot 9 itself:
+  the layer's `bank_s1_complete_save` is retired (its stub slot a bare return; the layer 15,440 bytes).
+
+**Tests** (images s1n and s2f: the clean port, the translated S3 base; `Work/banks/test/s1n`, `s2f`; SYNTHETIC where a
+base or the AI plays):
+- S1: boot as s1m (scenes 38, 39, 40 at 5,354, 5,882, 9,496); save and continue passed; rows from s1m's base to s1n's:
+  69, 101, 132 (X1STRI_H) and 116 (X1RINJIN) identical apart from timing, 4 the same values, 160 differs (X1DREAM's
+  corrected +0x10 test). **S1's ending** (`ending.py s1n 4 3`): +0xFF 1, the continue point 160.10, X032's COMPLETE save,
+  +0xFF 0, S1's closing lines and "Shining Force 3 End", then scene 2.1 (S1's own title movie, X1OPMOV). On s1m it was
+  broken: the play time overwritten (0x00A00000), entry 3156, scene 4 again and again.
+- S2: boot as s2e (46, 47, 7 at 5,360, 5,923, 16,052); battle 201 won after 4,193 frames as s2e, then 47.9; the field
+  rows 47-56 against the reference: all ten the same values apart from speed; rows 4, 5, 33, 35, 143 (the changed
+  files) from s2e's base: identical; save and continue passed; S2's ending frame for frame as s2e's.
+
+**On the original S3 disc** (`banks_build.py image --base original`, images s1p and s2h; the default stays the
+translated image): both stop at the first scene change of the boot (scene 43.4: 1ST's undefined-instruction report). The
+original's text banks are larger (S3JP's X5 files 0xB5xx-0xFFD0 bytes, the translation's at most 0xB35C), are loaded
+at 0x00200000 and overwrite GFS's directory table, which the option moves to 0x0020B400 (§13.5: the 19 KB measured free
+on the translated image; checked in the stopped state: 17,692 of 17,692 bytes there equal X5SAMPLE.BIN's from +0xB400).
+The table needs another place (19,452 bytes) before the original disc can be the base; S2's and the PD's original banks
+are as large (S2JP to 0xFCF8, PDJP 0xE9D8).
