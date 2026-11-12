@@ -35,6 +35,7 @@ only when every file of every disc rebuilds byte-identical.
 | `tools/data/scenefiles.py` | X002's scene table and per-front table, every X1 scene file's warps, entry points, place names, actor lists and talk tables (the header's and the ones its code passes to X022): data tables written back in place, manifests in `Work/data/<disc>/scenes/` (`DATA_TABLES.md` §9c) |
 | `tools/data/battles.py` | the battle placement tables: units, AI orders and triggers, regions, points, paths, spawn points, side masks (§9c there) |
 | `tools/data/shops.py` | X023's shop, deal and rare-item lists, the scenes' shop calls (§9c there) |
+| `tools/data/battlerules.py`, `sceneobjects.py`, `bookcase.py` | the battle files' terrain table, AI lists, map objects by front and slot-42 monster sets; the scene files' object lists; X025's bookcase (§9d there) |
 | `tools/data/pngio.py` | a small PNG reader and writer (zlib only: runs under `python -I`, no Pillow; indexed, RGB, RGBA) |
 
 `inventory.csv` columns: `disc`, `file`, `dirindex` (the directory index: the file id the engine loads by), `lba`,
@@ -97,7 +98,7 @@ included (all 1,176 X8PC files: none), and MGCIRCLE.BIN, X9EFFDAT, X4BLUE and X4
 | **Decoded with round trip** (images, geometry + manifests (+ mapping CSVs) -> the disc's bytes, all four discs) | kao, face32, face64 (§6); icons: ITEM_CG and BOTAN_CG (§6a); chr, chp (§6b); model and model_char: the container, the textures (§6c), the meshes, the bone hierarchy and the animations as glTF (§6d); mpd (§6e); stage, battle_bg, battle_bg_s1 (§6f); the game-data tables inside the modules (`DATA_TABLES.md`, the art mappings §9a there) |
 | **Round trip without CSV** (a writer reproduces the bytes, the editable form is not CSV yet) | text (X5: `tools/text`, all 251 translated banks byte for byte) |
 | **Decoded one way, writer valid but not byte-identical** | seq / ton (`tools/music/soundlib.py` builds new ones) |
-| **Scene-file tables as CSV with round trip** (12 Nov 2026, `DATA_TABLES.md` §9c) | the scene table, warps, entry points, place names, actor lists, talk tables, the battle placement tables, the shops: written back in place into the scene files and X002 / X023 on all four discs; the scene files' terrain costs, map objects and scene objects not yet |
+| **Scene-file tables as CSV with round trip** (12 Nov 2026, `DATA_TABLES.md` §9c) | the scene table, warps, entry points, place names, actor lists, talk tables, the battle placement tables, the shops: written back in place into the scene files and X002 / X023 on all four discs; the battle files' terrain rules, AI lists, map objects and extra monster sets, the scene objects, the HQ bookcase (X025) (§9d) |
 | **Partly understood** | sound_dat, voice, movie (standard Sega FILM / Cinepak, no decoder of ours), spr and picture_bin (raw 15-bit pictures, sizes partly known), model_anim_s1, font_debug |
 | **Unknown** | overlay_x4, effect_table (X9EFFDAT), mgcircle, jijijane, illust |
 | **Code** (decompiled or to decompile, §8) | boot, module, scene, effect, effect_s12, sound_env |
@@ -279,14 +280,14 @@ Each is a format of its own. Done (CSV with round trip, `DATA_TABLES.md`): items
 special_effects, special_chance, effect_types, classes, weapon_types, characters, character_classes, promotions,
 hero_list, monsters, monster_aliases, the friendship tables, element_bonus, weapon_ranks; the art mappings (§9a
 there), the combat scenery (§9b); the scene table, the scene files' warps, entry points, place names, actor lists,
-talk tables, battle placement tables and the shops (§9c, 12 Nov 2026).
+talk tables, battle placement tables and the shops (§9c, 12 Nov 2026); the battle files' terrain costs and land
+effects, the AI's rank and bonus lists, the map objects by front, the slot-42 monster sets, the scene objects and the
+HQ bookcase (§9d, 12 Nov 2026).
 
 Not yet CSV (all decoded somewhere; same pattern as `DATA_TABLES.md`):
 
 | Table | Where (S3) | Known from | Value |
 |---|---|---|---|
-| battle terrain costs and land effect, map objects, monster sets | each battle's X1 (header slots 37, 32, 42) | `ENGINE_NOTES.md` "Chests, barrels and map painting", `BATTLE_EDITOR_ORIGINAL.md` | high |
-| scene objects (places, objects) | each X1 (`lib_objects.c` lists) | `ENGINE_NOTES.md` "Scene files" | medium |
 | sprite rows: party (CBP), field (CBF), leaders (CBW), monsters (ENEMY*.CHP) | X007 0x0605C650, X022 0x06075EE0, X008 0x0605B0F4, X007 0x0605CCE0 / 0x0605CFE0 | `ENGINE_NOTES.md` "Character sprite sets" | high |
 | combat model tables (monster -> model, character rows, summons) | X014 0x06099DE0 and the character rows | `ENGINE_NOTES.md`, `MONSTER_GRAPHICS_S2.md` | high |
 | music tables (groups, tones, battle music) | 1ST 0x06021558-0x0602190B, X007 | `MUSIC_AUDIT.md` | medium |
@@ -762,7 +763,7 @@ textures (§6c), meshes, hierarchy and animations (§6d), and SF3's LZSS end rul
 | ~~2~~ | face and sprite reference tables | done | | `DATA_TABLES.md` §9a (S1's sprite rows not yet) |
 | ~~3~~ | chp / chr sprite sheets | done | | §6b |
 | ~~4~~ | model / model_char meshes and animations | done | | §6c, §6d (S1's X8AN animation files not yet) |
-| ~~5~~ | scene tables (battle tables, warps, NPC lists, talk tables), shops, scene table | done | | `DATA_TABLES.md` §9c (terrain costs, map objects, scene objects still to do) |
+| ~~5~~ | scene tables (battle tables, warps, NPC lists, talk tables), shops, scene table | done | | `DATA_TABLES.md` §9c, §9d (terrain rules, map objects, monster sets, scene objects, bookcase: 12 Nov) |
 | ~~6~~ | mpd maps | done | | §6e |
 | ~~7~~ | battle_bg, stage | done | | §6f, `DATA_TABLES.md` §9b |
 | 8 | text as CSV | medium | easy | the encoder is byte-identical already; a CSV front end |

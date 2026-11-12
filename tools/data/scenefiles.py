@@ -32,6 +32,7 @@ BTL99_BASE = 0x06060000
 FIELD_SLOTS = dict(S1=dict(talk=1, actors=2, entries=3),
                    S3=dict(talk=1, warps=2, actors=3, entries=4, places=8))
 BATTLE_SLOTS = dict(S1=dict(talk=1, p=2), S3=dict(talk=1, warps=2, p=3))
+MAP_OBJECTS = 32                          # S2, S3, PD battles: four words by front, each 0 or an actor list (X007)
 X002_BASE = dict(S1=0x06028800, S2=0x0602A000, S3=0x0602A000, PD=0x0602A000)
 SCENE_TABLE = dict(S1=(0x0602CFA4, 173), S2=(0x0602EBD8, 206), S3=(0x0602F7D0, 169), PD=(0x0602F8BC, 30))
 FRONTS = dict(S1=(0x0602DA78, 8), S2=(0x0602F8BC, 11), S3=(0x06030264, 9))   # X002 0x0602CDC0's table (none on the PD)
@@ -260,7 +261,16 @@ class SceneScan:
                 else: f['places'] = dict(at=base + p, size=n)
         else:
             f['p'] = base + word(slots['p'])
-        have = {('talk', t['at']) for t in f['talk']} | {('actors', a['at']) for a in f['actors']}
+            if lt == 'S3' and len(sig) > MAP_OBJECTS and sig[MAP_OBJECTS] == 'D':     # the map objects by front
+                fronts = collections.defaultdict(list)
+                for k in range(4):
+                    v = u32(x, word(MAP_OBJECTS) + 4 * k)
+                    if v: fronts[v].append(str(k + 1))
+                for v, fr in fronts.items():
+                    n = actor_size(x, v - base) if base <= v < base + len(x) else None
+                    if n is None: self.problems.append(f'{name}: header slot 32 gives {v:#010x}, which is no actor list')
+                    else: f['actors'].append(dict(at=v, size=n, source=f'map objects (slot 32, front {", ".join(fr)})'))
+        have ={('talk', t['at']) for t in f['talk']} | {('actors', a['at']) for a in f['actors']}
         un = []
         lists = code_lists(d, x, base, name, un)
         for k, pc in un:
@@ -473,9 +483,10 @@ class Actors(SceneList):
             Field(X('unused', 2, 'not read by X008 (nonzero in some files)', AW + ' +22', 4), 22)]).check()
 
     def info_cols(self):
-        return [(None, info('source', 'header (the scene\'s people), cutscene_start (a cast that replaces them), actors_add; "(copied)": a template the code copies to the stack first')),
+        return [(None, info('source', 'header (the scene\'s people), cutscene_start (a cast that replaces them), actors_add; "(copied)": a template the code copies to the stack first; '
+                                 'map objects: a battle\'s header slot 32 by front (battle_objects; X007 0x0605B67C places them)')),
                 ('code', info('actor', 'the actor id it takes (S3\'s numbering: every NPC record takes one, shown or not; '
-                              'S1 numbers only the ones shown)'))]
+                              'S1 numbers only the ones shown; map objects take ids from the first free one: blank)'))]
 
     def info(self, d, f, place, i, rec):
         x = d.read(f['name'])
@@ -485,6 +496,7 @@ class Actors(SceneList):
             c = u16(x, o + 24 * k)
             if c <= 59: aid = c
             elif c <= 0x2705: aid = nxt; nxt += 1
+        if place['source'].startswith('map objects') and u16(x, o + 24 * i) > 59: aid = None   # (ids from the first free)
         return dict(source=place['source'], actor=str(aid) if aid is not None else '')
 
 
