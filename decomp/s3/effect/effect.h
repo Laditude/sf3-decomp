@@ -210,4 +210,9 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 /* ---- added for block 31 (e31.c) ---------------------------------------------------------------------------------- */
 #define sgl_matrix_identity CALLF(FN1ST(0x0600D160), void, (s32 *))   /* the unit matrix in m (0: the current one) */
 
+/* ---- added for block 63 (e63.c) ---------------------------------------------------------------------------------- */
+#define s1st_debug_print    CALLF(FN1ST(0x060142E8), void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
+#define x014_model_light    CALLF(0x06088090, void, (u8 *, s32))   /* export 12: a model's parts' light table k (-1: its
+                                                                    * own, +0x118) */
+
 #endif
