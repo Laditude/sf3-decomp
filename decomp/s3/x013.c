@@ -2267,7 +2267,7 @@ ORIG(0x0608418C) void x013_spell_damage(void)
  * 40 (the caster healed by it), at level 1 at most its MP, commands 28 (0x8DA), 2 (0x20F) and 41 (the caster's MP up by
  * it); else command 23 (0x8BE, damage) and the spell's extra: Keppyoudo (68) status 64 (command 36, message 0x8F3,
  * command 64; option PD_SPELL68_CHECK: through 0x06085D00 with no terrain test), Acid Breath (36) status 53 down, Panic
- * (48) Confuse at level 1, Black Breath (57) at level 0 */
+ * (48) Confuse at level 1, Black Breath (57) at level 0; option FIX_BLAZE_THAW: Blaze (1) clears the target's frozen feet */
 ORIG(0x0608443C) void x013_spell_hit(void)
 {
     u8 *rt = s3_unit_record(ACT_TARGET);
@@ -2304,6 +2304,13 @@ ORIG(0x0608443C) void x013_spell_hit(void)
     if (ACT_SPELL == 36) x013_status_53();
     if (ACT_SPELL == 48) { ACT_LEVEL = 1; x013_confuse(0); }
     if (ACT_SPELL == 57) { ACT_LEVEL = 0; x013_confuse(0); }
+    /* option FIX_BLAZE_THAW: S1's (0x06084644) and S2's (0x06084808) Blaze (1) thaws frozen feet: a target with +0xA9 set
+     * has it cleared (record, at once, no command) and message 0x904 shown (S1's 0x7D7, S2's 0x86B; S3's text bank
+     * still has it, "'s frozen feet thaw!", unused). Every level, whatever the damage, a living target or one going down */
+    if (OPT_FIX_BLAZE_THAW && ACT_SPELL == 1 && rt[0xA9]) {
+        rt[0xA9] = 0;
+        x013_cmd31(0x904);
+    }
 }
 
 /* the attack spells (0x06083D7C's dispatch for spell row byte 1 == 0; SF3X hooks it): the spell's critical roll;
