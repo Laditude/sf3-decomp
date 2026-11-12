@@ -15,5 +15,6 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Sound"
+  "x-type": "Sound",
+  "x-decided": "12 Nov 2026 (the user, item sheet + chat): a music CSV, one row per town and battle (not scenes) in all four campaigns, with track ids and names, filled with the original allocation so tracks can be replaced for a mod build and customised later. Sources: the four discs plus Shining the Holy Ark's music (the user's disc: Discs/Shining the Holy Ark (USA).bin; checked against the S3 sound driver first). Combat music is not part of it. The user's own allocation comes later."
 }

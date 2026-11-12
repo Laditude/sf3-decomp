@@ -20,5 +20,5 @@
     "type": "project"
   },
   "x-type": "Specials",
-  "x-decided": "12 Nov 2026 (the user, item sheet): a separate component from Enemy Specials; blank special columns default to Critical Hit; the chance stays the engine default by number of specials; monsters on your side too. Open: bosses, the mix with Enemy Specials (sheet questions 6-9)."
+  "x-decided": "12 Nov 2026 (the user, item sheet + chat): a separate component from Enemy Specials; enemies (bosses too) whose special columns are blank get Critical Hit; the chance stays the engine default by number of specials; monsters on the player's side too. Open: how it combines with Enemy Specials."
 }

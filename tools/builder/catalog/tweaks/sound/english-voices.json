@@ -18,5 +18,6 @@
   "x-type": "Sound",
   "conflicts": [
     "japanese-voices"
-  ]
+  ],
+  "x-decided": "12 Nov 2026 (the user): one Voices component with three choices, Japanese Only (default), Japanese Priority, English Priority; field voice clips follow the same choice; a unit with no Japanese clip is silent under Japanese Only. English source: the US S1 disc; the European S1 disc, the Japanese S1 disc and S2's first (pre-revision) release as sources later. Japanese S1 clips from S3's voice file (coverage to check)."
 }
