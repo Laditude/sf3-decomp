@@ -2201,3 +2201,101 @@ LIB(E53, 0x0604B714) void fx_bolts6b(void)
 {
     fx_bolts6_run(&fx_bolt6_t2);
 }
+
+/* ---- written from block 54's copies (the specials' effect type 9): LIB(E54, addr), LIBSYM(E54, addr) (the library's
+ * names again at block 54's addresses) */
+LIBSYM(E54, 0x0604C370) extern s32 ef_variant;
+LIBSYM(E54, 0x0604ED20) extern s32 ef_centre[3];
+LIBSYM(E54, 0x0604ED40) extern s32 ef_mid[3];
+LIBSYM(E54, 0x06048D70) extern void ef_near_point(s32 *out);
+LIBSYM(E54, 0x06048E78) extern void ef_far_point(s32 *out);
+LIBSYM(E54, 0x0604A250) extern void ef_centre_save(void);
+LIBSYM(E54, 0x0604A26C) extern void ef_centre_load(void);
+LIBSYM(E54, 0x0604A288) extern void ef_mid_save(void);
+LIBSYM(E54, 0x0604A2A4) extern void ef_mid_load(void);
+LIBSYM(E54, 0x0604A2C0) extern s32 ef_view(s32 kind, s32 mul);
+LIBSYM(E54, 0x0604C4F8) extern s32 fx_gust_slot;               /* fx_gusts64's next quad (0-63) */
+LIBSYM(E54, 0x0604C4FC) extern s32 fx_gust_t;                  /* its frames */
+LIBSYM(E54, 0x0604CA14) extern s16 fx_gust_ang[64];            /* each gust's heading */
+LIBSYM(E54, 0x0604ED50) extern EfObj fx_q64_obj;               /* fx_quads64_init's object */
+LIBSYM(E54, 0x0604F3D0) extern EfPoly fx_q64_poly[64];         /* (their normals: the gusts' speeds) */
+LIBSYM(E54, 0x0604F970) extern s32 fx_q64_pts[256][3];
+
+/* 64 gusts on fx_quads64_init's 64 quads (blocks 11, 54; called by neither): 3 new a frame (quads in turn), each with
+ * its points 0, 2 and 3 at the centre and 1 up to 4.0 off in x and y, heading a random way in x-y (its quad's normal: 10
+ * to 15 a frame); every frame each one's tail follows its head (point 3 0.8 of the way to 2, 2 0.6 to 1, 1 0.8 to 0),
+ * the head moves on and its speed sways (3 sin(frames x 0x100) along its heading and in z; variant 4 never below 0 in
+ * y). Drawn at the target (ef_view(1, 1)); variant 1 at the near side's point turned to the far side's (ef_view(2, 1)).
+ * (Three random offsets are worked out and dropped; the original's n % 64 calls 1ST's shift chain, 0x06020E00) */
+LIB(E54, 0x0604BA54) void fx_gusts64(void)
+{
+    s32 k, i, q, a, r, x, s;
+    s32 (*p)[3];
+    EfPoly *v;
+    s1st_15676();
+    sgl_look_at(CAM_POS, CAM_TARGET, CAM_ROLL);
+    if (ef_variant == 1) {
+        ef_centre_save();
+        ef_mid_save();
+        ef_near_point(ef_centre);
+        ef_far_point(ef_mid);
+        ef_view(2, 1);
+        ef_centre_load();
+        ef_mid_load();
+    } else
+        ef_view(1, 1);
+    for (k = 0; k <= 2; k++) {
+        i = fx_gust_slot;
+        fx_gust_slot = (i + 1) % 64;
+        sgl_mulfx(0xA0000, sgl_rand16() - 0x8000);
+        sgl_mulfx(0xA0000, -sgl_rand16());
+        sgl_mulfx(0xA0000, sgl_rand16() - 0x8000);
+        p = &fx_q64_pts[4 * i];
+        p[0][0] = 0;
+        p[0][1] = 0;
+        p[0][2] = 0;
+        p[1][0] = (sgl_rand16() - 0x8000) * 8;
+        p[1][1] = (sgl_rand16() - 0x8000) * 8;
+        p[1][2] = 0;
+        p[2][0] = 0;
+        p[2][1] = 0;
+        p[2][2] = 0;
+        p[3][0] = 0;
+        p[3][1] = 0;
+        p[3][2] = 0;
+        a = (s16)sgl_rand16();
+        r = (sgl_rand16() / 2 + 0x10000) * 10;
+        fx_gust_ang[i] = a;
+        v = &fx_q64_poly[i];
+        v->norm[0] = sgl_mulfx(sgl_cos((s16)(a - 0x8000)), r);
+        v->norm[1] = sgl_mulfx(sgl_sin((s16)(a - 0x8000)), r);
+        v->norm[2] = 0;
+    }
+    for (q = 0, p = fx_q64_pts, v = fx_q64_poly; q <= 63; q++, p += 4, v++) {
+        for (k = 0; k <= 2; k++) {
+            x = sgl_mulfx(p[2][k], 0xCCCC);
+            p[3][k] = sgl_mulfx(p[3][k], 0x3333) + x;
+        }
+        for (k = 0; k <= 2; k++) {
+            x = sgl_mulfx(p[1][k], 0x9999);
+            p[2][k] = sgl_mulfx(p[2][k], 0x6666) + x;
+        }
+        for (k = 0; k <= 2; k++) {
+            x = sgl_mulfx(p[0][k], 0xCCCC);
+            p[1][k] = sgl_mulfx(p[1][k], 0x3333) + x;
+        }
+        p[0][0] += v->norm[0];
+        p[0][1] += v->norm[1];
+        if (ef_variant == 4 && p[0][1] >= 0)
+            p[0][1] = 0;
+        p[0][2] += v->norm[2];
+        s = sgl_mulfx(0x30000, sgl_sin((s16)(fx_gust_t << 8)));
+        v->norm[0] += sgl_mulfx(sgl_cos(fx_gust_ang[q]), s);
+        v->norm[1] += sgl_mulfx(sgl_sin(fx_gust_ang[q]), s);
+        v->norm[2] += s;
+    }
+    sgl_cmd_queue_obj((u32)&fx_q64_obj);
+    s1st_15650();
+    s1st_15650();
+    fx_gust_t++;
+}
