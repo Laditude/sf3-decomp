@@ -1,5 +1,5 @@
-"""Raw 15-bit pictures (the SPR files, S1's LOGOBG.BIN): one PNG each plus a machine manifest; the writer rebuilds every
-file byte for byte (docs/DATA_FORMATS.md §6i).
+"""Raw 15-bit pictures (the SPR files, S1's LOGOBG.BIN) and the debug font (DEBUG.FNT): one PNG each plus a machine
+manifest; the writer rebuilds every file byte for byte (docs/DATA_FORMATS.md §6i).
 
     python -I tools/data/pictures.py [--discs S1,S2,S3,PD] [--out DIR]     # extract + round trip
     python -I tools/data/pictures.py --build DIR/<disc>/pictures OUTDIR     # rebuild the files
@@ -12,11 +12,18 @@ neighbours at the right one, by far, and the pictures look whole): the loaders' 
   224  TOMEGA (S1, 896 rows)        192  NOWLOAD ("Now Loading ...", 34 rows)        40  KODERA (S1, 40 rows)
 STTL1.SPR (the chapter title cards, 288 wide below a block of another layout at the top) is not here yet.
 
+DEBUG.FNT (8,192 bytes, the same on every disc; 1ST's main loads it to VDP2 RAM): 128 cells of 8 x 8 pixels, one byte a
+pixel (VDP2's 256-colour cells), in ASCII order (cell 0x41 'A'); the bytes are colour numbers (0, 7 and 8 on the discs),
+the colours themselves are VDP2 colour RAM's, not in the file.
+
 The editable form, DIR/<disc>/pictures/ (DIR = Work/data; game data, never into the repo):
   <FILE>.png                  RGB where every word has bit 15 set, else RGBA (as the sprite sheets: alpha 255 = bit 15
                               set, 0 = the word 0, 128 = a colour without bit 15); colours exact (v << 3 | v >> 2)
+  DEBUG.FNT.png               the font: 16 cells a row (128 x 64), indexed; the PNG's palette is for viewing only
+                              (the 16 CGA colours, then grey), the writer takes the indices
   manifests/<FILE>.json       the machine file: width, height, the PNG's mode, the checksum
-The writer takes the PNG's pixels back to words; the size must stay the manifest's (the code draws that size)."""
+The writer takes the PNG's pixels back to words (the font: bytes, cell by cell); the size must stay the manifest's
+(the code draws that size)."""
 import os, sys, struct, argparse, hashlib, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -25,13 +32,46 @@ import common, manifest, pngio, sprites                             # noqa: E402
 WIDTHS = {'LOGO.SPR': 320, 'ENDLOGO.SPR': 320, 'MODESEL.SPR': 320, 'MOVIESEL.SPR': 320, 'MOVSEL2.SPR': 320,
           'HAJUNOMA.SPR': 320, 'ENDING.SPR': 320, 'LOGOBG.BIN': 320, 'TOMEGA.SPR': 224, 'NOWLOAD.SPR': 192,
           'KODERA.SPR': 40}
+CELLS = {'DEBUG.FNT': (8, 8, 16)}                                   # cell width, height, cells a PNG row
 E = [(v << 3) | (v >> 2) for v in range(32)]
+CGA = [(0, 0, 0), (0, 0, 170), (0, 170, 0), (0, 170, 170), (170, 0, 0), (170, 0, 170), (170, 85, 0), (170, 170, 170),
+       (85, 85, 85), (85, 85, 255), (85, 255, 85), (85, 255, 255), (255, 85, 85), (255, 85, 255), (255, 255, 85),
+       (255, 255, 255)]
+VIEW = CGA + [(v, v, v) for v in range(16, 256)]                  # the viewing palette of indexed PNGs
+
+
+def cells_extract(name, b, outdir):
+    cw, ch, per = CELLS[name]
+    n = len(b) // (cw * ch)
+    if len(b) % (cw * ch) or n % per: raise ValueError(f'{name}: {len(b)} bytes is not whole rows of {per} cells')
+    w, h = per * cw, n // per * ch
+    px = [0] * (w * h)
+    for c in range(n):
+        x0, y0 = c % per * cw, c // per * ch
+        for y in range(ch):
+            px[(y0 + y) * w + x0:(y0 + y) * w + x0 + cw] = b[(c * ch + y) * cw:(c * ch + y + 1) * cw]
+    pngio.write(os.path.join(outdir, name + '.png'), w, h, px, VIEW)
+    return dict(format='picture', file=name, size=len(b), sha1=hashlib.sha1(b).hexdigest(), width=w, height=h,
+                mode='cells', cell=[cw, ch], per_row=per)
+
+
+def cells_build(m, path):
+    w, h, px, pal = pngio.read(path)
+    if pal is None: raise ValueError(f'{path}: an indexed PNG is needed (the bytes are colour numbers)')
+    if (w, h) != (m['width'], m['height']): raise ValueError(f'{path}: {w} x {h}, the font is {m["width"]} x {m["height"]}')
+    (cw, ch), per = m['cell'], m['per_row']
+    out = bytearray()
+    for c in range(w // cw * (h // ch)):
+        x0, y0 = c % per * cw, c // per * ch
+        for y in range(ch): out += bytes(px[(y0 + y) * w + x0:(y0 + y) * w + x0 + cw])
+    return bytes(out)
 
 
 def words(b): return struct.unpack(f'>{len(b) // 2}H', b)
 
 
 def extract_file(name, b, outdir):
+    if name in CELLS: return cells_extract(name, b, outdir)
     w = WIDTHS[name]
     if len(b) % (2 * w): raise ValueError(f'{name}: {len(b)} bytes is not whole rows of {w}')
     h = len(b) // (2 * w)
@@ -46,6 +86,7 @@ def extract_file(name, b, outdir):
 
 def build_file(m, srcdir):
     path = os.path.join(srcdir, m['file'] + '.png')
+    if m['mode'] == 'cells': return cells_build(m, path)
     w, h, px = sprites.png_read(path)
     if (w, h) != (m['width'], m['height']):
         raise ValueError(f'{path}: {w} x {h}, the game draws {m["width"]} x {m["height"]}')
@@ -61,7 +102,7 @@ def extract(tag, root):
     outdir = os.path.join(root, tag, 'pictures')
     if os.path.isdir(outdir): shutil.rmtree(outdir)
     os.makedirs(os.path.join(outdir, 'manifests'), exist_ok=True)
-    names = [n for n in sorted(d.files) if n in WIDTHS]
+    names = [n for n in sorted(d.files) if n in WIDTHS or n in CELLS]
     ms = {}
     for n in names:
         ms[n] = extract_file(n, d.read(n), outdir)
