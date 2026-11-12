@@ -75,10 +75,21 @@ Positions are map cells (x,z), as the `.sfs` scripts write them (16.16 map units
 number); facing N/E/S/W (N is +z, up the map). Indentation (the Text column's indent and the Depth column) is the
 nesting depth.
 
+## Names and codes in the text
+
+`readable()` (default; `--plain-names` switches back to `clean()`, plain default names): a name code ({0011}{p},
+character p-1) shows as `{Medion}`, the force leader's ({0010}) as `{Leader}`: braced names follow the builder's
+renames (keyed to the character id); a name in plain letters is fixed text, listed per line in **Literal names**
+(to turn into a code if it should follow renames). Values the game fills in are braced (`{item}`, `{number}`,
+`{place}`, `{unit}`, `{class}`, `{spell}`, `{special}`, `{friendship}`); the format codes with a parameter
+(0x08-0x0C, 0x0F) show as `{fmt 09:0004}`, layout codes 0x06/0x07 as `{lay 07}`, 0x05 as `{pause}` (their meaning
+is not documented yet); lines and pages are line breaks. **Encoded** (machine side) is the exact
+`x5lib.codes_to_text()` string of the message, which round-trips.
+
 ## Columns
 
-Readable: Scene (place), Type, Who, Text / direction, Notes (the writer's). Machine (grouped, collapsible with the
-outline button above column F; header in grey): Row id, Disc, Scene row, Event, Call, Arguments, Bank, Msg,
+Readable: Scene (place), Type, Who, Text / direction, Notes (the writer's), Literal names. Machine (grouped, collapsible with the
+outline button above column F; header in grey): Row id, Disc, Scene row, Event, Call, Arguments, Bank, Msg, Encoded,
 Portrait, Flags, Target, Files, Entry points, Function, Depth, Source.
 
 **Row id** is stable across regenerations while the code does not change: `disc:bank:msg` for lines
