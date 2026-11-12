@@ -229,4 +229,7 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 #define s1st_13374          CALLF(0x06013374, void, (u32, u32))   /* (1ST's library, no C) a polygon list drawn lit (list,
                                                                    * light) */
 
+/* ---- added for block 11 (e11.c) ---------------------------------------------------------------------------------- */
+#define EF_DROP_TEX         MEMS16(X014_VAR(112))   /* X014 0x0609D3A0: the drops' texture (the first of 4 handles) */
+
 #endif
