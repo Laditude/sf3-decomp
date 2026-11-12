@@ -36,6 +36,7 @@ only when every file of every disc rebuilds byte-identical.
 | `tools/data/battles.py` | the battle placement tables: units, AI orders and triggers, regions, points, paths, spawn points, side masks (§9c there) |
 | `tools/data/shops.py` | X023's shop, deal and rare-item lists, the scenes' shop calls (§9c there) |
 | `tools/data/battlerules.py`, `sceneobjects.py`, `bookcase.py` | the battle files' terrain table, AI lists, map objects by front and slot-42 monster sets; the scene files' object lists; X025's bookcase (§9d there) |
+| `tools/data/textbanks.py` | the original Japanese discs' X5 banks as CSV (one per bank) and the writer (§9e there) |
 | `tools/data/pngio.py` | a small PNG reader and writer (zlib only: runs under `python -I`, no Pillow; indexed, RGB, RGBA) |
 
 `inventory.csv` columns: `disc`, `file`, `dirindex` (the directory index: the file id the engine loads by), `lba`,
@@ -96,7 +97,7 @@ included (all 1,176 X8PC files: none), and MGCIRCLE.BIN, X9EFFDAT, X4BLUE and X4
 | Status | Formats |
 |---|---|
 | **Decoded with round trip** (images, geometry + manifests (+ mapping CSVs) -> the disc's bytes, all four discs) | kao, face32, face64 (§6); icons: ITEM_CG and BOTAN_CG (§6a); chr, chp (§6b); model and model_char: the container, the textures (§6c), the meshes, the bone hierarchy and the animations as glTF (§6d); mpd (§6e); stage, battle_bg, battle_bg_s1 (§6f); the game-data tables inside the modules (`DATA_TABLES.md`, the art mappings §9a there) |
-| **Round trip without CSV** (a writer reproduces the bytes, the editable form is not CSV yet) | text (X5: `tools/text`, all 251 translated banks byte for byte) |
+| **Text as CSV with round trip** (12 Nov 2026, `DATA_TABLES.md` §9e) | the X5 banks of the original Japanese discs, one CSV per bank (`tools/data/textbanks.py`): all 251 banks byte for byte (S1 82, S2 85, S3 75, PD 9; the writer keeps each bank's own Huffman trees). The translated banks: `tools/text` (251 byte for byte), never read into the tables |
 | **Decoded one way, writer valid but not byte-identical** | seq / ton (`tools/music/soundlib.py` builds new ones) |
 | **Scene-file tables as CSV with round trip** (12 Nov 2026, `DATA_TABLES.md` §9c) | the scene table, warps, entry points, place names, actor lists, talk tables, the battle placement tables, the shops: written back in place into the scene files and X002 / X023 on all four discs; the battle files' terrain rules, AI lists, map objects and extra monster sets, the scene objects, the HQ bookcase (X025) (§9d) |
 | **Partly understood** | sound_dat, voice, movie (standard Sega FILM / Cinepak, no decoder of ours), spr and picture_bin (raw 15-bit pictures, sizes partly known), model_anim_s1, font_debug |
@@ -766,7 +767,7 @@ textures (§6c), meshes, hierarchy and animations (§6d), and SF3's LZSS end rul
 | ~~5~~ | scene tables (battle tables, warps, NPC lists, talk tables), shops, scene table | done | | `DATA_TABLES.md` §9c, §9d (terrain rules, map objects, monster sets, scene objects, bookcase: 12 Nov) |
 | ~~6~~ | mpd maps | done | | §6e |
 | ~~7~~ | battle_bg, stage | done | | §6f, `DATA_TABLES.md` §9b |
-| 8 | text as CSV | medium | easy | the encoder is byte-identical already; a CSV front end |
+| ~~8~~ | text as CSV | done | | `DATA_TABLES.md` §9e (the Japanese originals; kanji stay glyph codes) |
 | 9 | seq / ton, voice | medium | medium | the audio editor exists; CSV + WAV forms and byte-identical writers |
 | 10 | spr, picture_bin, illust, jijijane, mgcircle, overlay_x4, effect_table, font_debug, BOTAN_CG | low | unknown | menus, logos and gallery art; find the loaders first |
 | 11 | movies | low | standard format | copy unless edited; outside encoder |

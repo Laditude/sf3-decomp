@@ -57,6 +57,7 @@ player's discs --extract.py--> Work/data/<disc>/*.csv --merge.py (+ data/overrid
 | `tools/data/items.py`, `spells.py`, `specials.py`, `classes.py`, `characters.py`, `monsters.py`, `friendship.py`, `art.py` (§9a) | the tables: reader, writer, columns; `python -I <table>.py [DISC]` runs the round trip |
 | `tools/data/scenefiles.py`, `battles.py`, `shops.py` (§9c) | the scene table, the scene files' tables, the battle placement tables, the shops: written back in place |
 | `tools/data/battlerules.py`, `sceneobjects.py`, `bookcase.py` (§9d) | the battle files' terrain rules, AI lists, map objects and monster sets, the scene objects, the HQ bookcase |
+| `tools/data/textbanks.py` (§9e) | the original Japanese discs' text banks as CSV (one per bank) and their writer |
 
 Discs: `tools/text/x5lib.py` `DISCS` (the translated images: S1 MK-81383, S2 GS-9188, S3 GS-9203, PD 6106979). Run
 everything with `python -I`.
@@ -453,6 +454,32 @@ other six message ids of the HQ text (file 0x300) as offsets from each field's b
 **Open.** The scene's start may pass more object lists through a register no call resolves (above). The extra sets'
 values are code literals: a decomp build has them in its C (not wired, as `shop_calls`). S1's battles have no
 map-object slot (its header has no slot 32).
+
+## 9e. Text as CSV: the original Japanese banks (`tools/data/textbanks.py`, 12 Nov 2026)
+
+Every X5 text bank of the **original Japanese discs** (`x5lib.DISCS` S1JP, S2JP, S3JP, PDJP), one CSV per bank,
+one row per string: `Work/data/<disc>/text_jp/<BANK>.csv`, machine facts in `text_jp/manifests/<BANK>.json`, the
+report `Work/data/text_jp_report.txt`. The English translation is a user-supplied mod: it is never read into these
+files (the other tables' discs are the translated images; the text alone comes from the originals). Not part of
+`extract.py` or the merge (each bank is its own file: about 590,000 strings on the four discs).
+
+| Column | |
+|---|---|
+| `bank` | the file (X5*.BIN) |
+| `index` | the string's place (0 first) |
+| `id` | the message id the engine opens (block = id >> 8, place = id & 0xFF): the same number, in hex |
+| `text` | the codes: 0x20-0x7E as characters, the base font's kana as kana (0xA1-0xDF the JIS X 0201 half-width katakana with separate voicing marks, hiragana at 0x86-0x8F, 0x91-0x9F, 0xE0-0xFD), every other code and every control code's parameters as `{XXXX}`, a line break after `{0003}` (ignored on reading). Kanji are `{0100}` + n: the bank's own glyph n (each Japanese bank carries only the kanji it uses, `TEXT_BANKS.md`). One code, one character: nothing translated or changed. |
+
+**The round trip** (CSV -> the bank's bytes, compared with the disc): **byte-identical on all four discs**: S1 82 of 82
+banks (180,813 strings), S2 85 of 85 (200,696), S3 75 of 75 (189,173), PD 9 of 9 (20,535). The writer keeps the bank's
+own Huffman trees (everything up to the first string) and codes each string with them; S1's layout puts the block
+table 16-byte aligned from +4. A string with a code its trees lack: the S2, S3 and PD banks are rebuilt with new trees
+(`x5lib.encode`: valid, not the disc's bytes); S1's own layout is refused (the project builds S1's text in layout S2).
+`python -I tools/data/textbanks.py build S3 X5SAMPLE.csv -o X5SAMPLE.BIN` builds one bank from its CSV.
+
+**Open.** The kanji glyphs have no character map (each bank's own 12 x 12 glyphs; a map would make them readable); the
+codes 0x80-0x85, 0x90, 0xA0 and 0xFE-0xFF stay `{XXXX}`. Building a bank in layout S2 for S1 from these CSVs (the
+translation's form) is the builder's step.
 
 ## 10. Later work
 
