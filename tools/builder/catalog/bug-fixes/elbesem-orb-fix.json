@@ -20,5 +20,6 @@
   "x-reference": {
     "translation_patcher_item": "Elbesem Orb Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "x-open": "12 Nov 2026: the user thinks it is a bug but is unsure of the preferred behaviour; follow-up in questions_2026-11-11.md (41e)."
 }
