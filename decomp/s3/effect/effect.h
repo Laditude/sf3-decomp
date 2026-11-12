@@ -203,4 +203,8 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 #define x014_billboard      CALLF(0x06088354, void, (s32 *, u32, s32, s32, s32))   /* export 71: a w x h quad at a point
                                                                     * facing the camera (point, sprite record, angle, w, h) */
 
+/* ---- added for block 2 (e02.c) ----------------------------------------------------------------------------------- */
+#define x014_model_items_placed CALLF(0x0608806C, void, (u8 *, u32))   /* export 9: a callback on each of a model's
+                                                                    * items as placed (the model's placement first) */
+
 #endif

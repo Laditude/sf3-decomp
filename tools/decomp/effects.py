@@ -538,6 +538,9 @@ def links(blocks):
 # the compiler's runtime linked into every block, left as it is (as 1ST's helpers are): SHC's logical shift right
 # (r4 >> r5, a computed jump into a chain of shifts), lib_effect.c's ef_lshr. cover counts its copies apart ('rt')
 RUNTIME = [('E06', 0x0604CC68)]
+# Sega's library code left binary the same way (no Sega library code in C): block 2's SGL Gouraud extension
+# (hand-written SH-2 with its data inside the code, 0x06048D68-0x06049033; e02.c calls 0x06048E28 by address)
+RUNTIME += [('E02', a) for a in (0x06048D68, 0x06048E28, 0x06048E6E, 0x06048EC6, 0x06048ECC, 0x06048F44, 0x06048F68)]
 
 
 def block_sigs(bl, lib):
@@ -572,9 +575,9 @@ def cover(blocks):
     done = [b for b, per, p in rows if not per['kept'][0] and not per['none'][0]]
     summary = (f'EFFECT.BIN: {len(rows)} blocks, {nf} functions ({nb} code bytes); in C {total["lib"][0] + total["own"][0]} '
                f'({inc} bytes, {100 * inc / max(nb, 1):.1f}%): library {total["lib"][0]}, own {total["own"][0]}; the '
-               f'compiler runtime {total["rt"][0]} ({total["rt"][1]} bytes); left original: library copies '
-               f'{total["kept"][0]}, the rest {total["none"][0]} ({total["none"][1]} bytes); '
-               f'blocks wholly in C (but the runtime): {len(done)} ({" ".join(done)})')
+               f'compiler runtime and block 2\'s SGL code {total["rt"][0]} ({total["rt"][1]} bytes); left original: '
+               f'library copies {total["kept"][0]}, the rest {total["none"][0]} ({total["none"][1]} bytes); '
+               f'blocks wholly in C (but those): {len(done)} ({" ".join(done)})')
     out = [summary, ''] + [f'{b}  {fmt(per)}' + (f'  ({p} problems)' if p else '') for b, per, p in rows]
     os.makedirs(OUT, exist_ok=True)
     open(os.path.join(OUT, 'cover.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
