@@ -1100,6 +1100,30 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     texture (8 to 64 texels wide); mirrored halves share one with dir 0x22. Heads built that way from nothing
     (Mars on Synbios, 97 polygons; Pyra and Karry on Masqurin, 124 and 125, her ponytail part folded) drew and
     animated in both combat scenes of battle 301, their fringe triangles (0xC1) over the forehead.
+  - (data, 12 Nov 2026; `tools/data/x8model.py`, every X8PC model of the four discs read and rewritten byte for byte;
+    `DATA_FORMATS.md` §6d) **Corrections and additions.**
+    - The mesh chunk's header is {u32 list table, u32 hierarchy}; the list table (always at 8) holds the part lists'
+      offsets, -1 ended: x8view's "part table, weapon part" is the two-list case. Three or four lists on the
+      fighters' models: Irene, Kahn and Frank (all discs), Hera and Robby (S2 on), Cyclops (S3, PD) (sf3tools: a
+      monk's unarmed arm).
+    - The 0x30 weapon mount's 10 words are position, quaternion x y z w and scale (sf3tools' reading; not
+      "rotation, scale, 1.0"): 1,066 of the discs' 1,093 are (0, 0, 0, 1) and 1.0, the others hold unit quaternions
+      that turn the weapon or a scale (0.5; 0.71, 0.8, 1.0).
+    - Bone k (0xFD in stream order) is the keyframe table's record k, and the k-th body part (0x00 / 0x80) list 0's
+      record k, on all 1,623 models. The stream ends with the 0xFE that closes the root, then zeros to 4 bytes.
+    - The keys rotate the bones' parts as glTF does (a bone's TRS in its parent's frame, rotation the quaternion as
+      stored): rendered from the glTF, Synbios's Attack close keeps its sword and shield in hand; with the conjugate
+      quaternions it flies apart.
+    - Face normals are the original tool's: a recomputation from the corners (rounded or truncated) matches 44%, so
+      they are data, not derivable.
+    - The resident animations are windows of one timeline that share their end frames (Synbios: Idle 1-35, Counter
+      35-85, Block 85-105, Hurt 105-133); no key on the discs lies outside every window. S1's X8PC700 stores 16.16
+      rotations (4 bytes a component), every other model s16 with 1.0 = 16384. About 0.4% of the rotation keys are
+      not unit quaternions (some idle keys hold (0, 0, 0, 0.5): S1's X8PC04A, S3's X8PC00X:11); whether X014 normalizes them is not
+      known (a glTF viewer does).
+    - The on-demand animations' packing (X014 0x06099D24's decoder, read the other way) is deterministic: literals from
+      +8, the bit stream on the next 4-byte boundary, zero bits after the last code; an encoder doing that writes all
+      6,521 on-demand chunks of the four discs byte for byte.
 - (data, 27 Oct 2026; all of S3's party sets, revised the same day) **Map sprite frame order.** A
   set's frames run pose after pose, each pose a frame per direction (SSE, ESE, ENE, NNE, then S and
   N in 6-direction sets; the entry's byte +6 is the count); the scripts' frame numbers are pose x

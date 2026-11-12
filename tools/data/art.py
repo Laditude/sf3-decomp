@@ -648,10 +648,59 @@ TABLES = [DialogueFaces(), NpcFaces(), PortraitSlots(), MonsterPortraits(), Char
 NATURAL = {t.name: t.key for t in TABLES}
 
 
+def asset_bytes(d, name, n):
+    """the bytes of asset '<name>:<n>' on disc d: a KAO block, a FACE64 slot, an icon's stream, a sprite sheet, a model
+    container (a dummy model file: the file)"""
+    a = assets(d); b = a.data(name)
+    if name.startswith('KAO'):
+        off, size = a.kao(name)[n]; return b[off:off + size]
+    if name.startswith('FACE64'): return b[n * 0x2000:(n + 1) * 0x2000]
+    if name in ('ITEM_CG.DAT', 'BOTAN_CG.DAT'):
+        offs = a.icons(name); return b[offs[n]:offs[n + 1] if n + 1 < len(offs) else len(b)]
+    if name.endswith(('.CHP', '.CHR')):
+        off, size = a.sheets(name)[n]; return b[off:off + size]
+    if name.startswith('X8PC'):
+        import models
+        cs = models.containers(b) if len(b) >= 0x800 else []
+        if not cs: return b
+        o, _, _, end = cs[n]; return b[o:end]
+    return b
+
+
+_HASH = {}
+
+
+def asset_hash(cell):
+    """sha1 of the bytes a merged table's asset cell names ('<disc>/<FILE>:<n>'), None for any other value"""
+    s = (cell or '').strip()
+    if s not in _HASH:
+        h = None
+        if '/' in s:
+            tag, rest = s.split('/', 1)
+            a = manifest.parse_asset(rest)
+            if tag in TAGS and a and a[1] is not None:
+                try:
+                    import hashlib
+                    h = hashlib.sha1(asset_bytes(disc(tag), *a)).hexdigest()
+                except (KeyError, IndexError, ValueError, OSError):
+                    h = None
+        _HASH[s] = h
+    return _HASH[s]
+
+
+def same_asset(col, a, b):
+    """two merged cells name the same picture, sheet or model: equal text, or two discs' assets with the same bytes"""
+    if a == b: return True
+    ha = asset_hash(a)
+    return ha is not None and ha == asset_hash(b)
+
+
 def merged(m):
     """the merged art tables (tools/data/merge.py calls this): {name: (header, rows)}. In the merged set an asset names
     its disc ('S1/ITEM_CG.DAT:5': S1's picture), so a row whose discs use their own pictures shows them in its
-    '<column>@<disc>' cells"""
+    '<column>@<disc>' cells; two discs' assets with the same bytes count as the same ('same')"""
+    for t in TABLES:
+        m.same[t.name] = same_asset
     for t in TABLES:
         cols = [c.name for c in t.columns('S3') if c.fmt == 'raw' and c.stored and c.name != 'classes']
         for tag in m.tags:

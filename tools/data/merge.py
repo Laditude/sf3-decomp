@@ -71,16 +71,17 @@ def zero_is_none(table, c):
     return bool(col and col.ref in ('items', 'spells', 'specials', 'weapon_spells') or re.match(ZERO_NONE, c))
 
 
-def fill_disc_columns(table, rows, discs_of, diffcols):
-    """every '<column>@<disc>' cell of every row: 'same' (the disc's value is the canonical one), 'none' (the disc
-    has no such entry: not that thing at all, or 0 / blank where 0 means none), else the disc's value. A column
-    exists only where that disc differs in at least one row."""
+def fill_disc_columns(table, rows, discs_of, diffcols, eq=None):
+    """every '<column>@<disc>' cell of every row: 'same' (the disc's value is the canonical one, or equal by eq(column,
+    value, canonical): the art tables compare their assets by content), 'none' (the disc has no such entry: not that
+    thing at all, or 0 / blank where 0 means none), else the disc's value. A column exists only where that disc differs
+    in at least one row."""
     for row, per in zip(rows, discs_of):
         for c, t in diffcols:
             o = per.get(t)
             if o is None: row[f'{c}@{t}'] = NONE; continue
             v = o.get(c, '')
-            if v == row.get(c, ''): row[f'{c}@{t}'] = SAME
+            if v == row.get(c, '') or eq and eq(c, v, row.get(c, '')): row[f'{c}@{t}'] = SAME
             elif v == '' or zero_is_none(table, c) and v.strip().lower() in ('0', '0x00', '0x0000', '0x000'):
                 row[f'{c}@{t}'] = NONE
             else: row[f'{c}@{t}'] = v
@@ -99,6 +100,7 @@ class Merge:
         self.out = {}                   # table -> (header, rows)
         self.notes = []
         self.name_slots = []            # (disc, slot, name) of character slots that are no character
+        self.same = {}                  # table -> eq(column, a, b): values equal although their text differs (art assets)
 
     def rows(self, tag, name):
         if (tag, name) not in self.raw:
@@ -275,6 +277,7 @@ class Merge:
             self.notes.append(f'{name}: disc rows with no project row (empty records, unused slots, speakers, the unused S2 7): '
                               + ', '.join(f'{t} {n}' for t, n in skipped.items()))
         diffcols = set()
+        eq = self.same.get(name)
         out, discs_of = [], []
         for k, by in groups.items():
             canon_tag = next(t for t in ORDER if t in by)
@@ -288,9 +291,10 @@ class Merge:
             for t, o in per.items():
                 if t == canon_tag: continue
                 for c in stored + list(info_diff):
-                    if o.get(c, '') not in ('', canon.get(c, '')): diffcols.add((c, t))
+                    v = o.get(c, '')
+                    if v not in ('', canon.get(c, '')) and not (eq and eq(c, v, canon.get(c, ''))): diffcols.add((c, t))
             out.append(row); discs_of.append(per)
-        fill_disc_columns(name, out, discs_of, diffcols)
+        fill_disc_columns(name, out, discs_of, diffcols, eq)
         if order_key: out.sort(key=order_key)
         allcols = list(key) + [f'{t}_id' for t in TAGS] + \
             (['based_on'] if name in BASED_ON else []) + [c for c in cols if c not in key]
@@ -591,9 +595,11 @@ def build(data=WORK_DATA, tags=TAGS, odir=OVERRIDES):
     return report
 
 
+import art                                                                  # noqa: E402 (the art mappings, §9a)
 MERGED_TABLES = ('items', 'spells', 'weapon_spells', 'specials', 'special_effects', 'special_chance', 'effect_types',
                  'classes', 'weapon_types', 'characters', 'character_classes', 'promotions', 'hero_list', 'monster_types',
-                 'friendship_pairs', 'support_bonuses', 'friendship_levels', 'element_bonus', 'weapon_ranks')
+                 'friendship_pairs', 'support_bonuses', 'friendship_levels', 'element_bonus', 'weapon_ranks') + \
+    tuple(t.name for t in art.TABLES)
 
 
 def init_overrides(odir=OVERRIDES):

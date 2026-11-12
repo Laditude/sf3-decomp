@@ -22,7 +22,9 @@ only when every file of every disc rebuilds byte-identical.
 | `tools/data/portraits.py` | the portraits (KAO, FACE32, FACE64) of every disc -> `Work/data/<disc>/portraits/` (images + manifests), the round trip, `Work/data/portraits_report.txt`; `--build SRC OUT` rebuilds the files from an edited copy |
 | `tools/data/icons.py` | the item and spell icons (ITEM_CG) and the PD's sound-test buttons (BOTAN_CG) -> `Work/data/<disc>/icons/` (images + manifests), the round trip, `Work/data/icons_report.txt` (§6a) |
 | `tools/data/sprites.py` | every CHR and CHP sprite file -> `Work/data/<disc>/sprites/` (a PNG per sheet, the editable properties in CSV, manifests), the round trip, `Work/data/sprites_report_<disc>.txt` (§6b) |
-| `tools/data/models.py` | every X8PC combat model file -> `Work/data/<disc>/models/` (texture sheets, the mesh and animation chunks, manifests), the round trip, `Work/data/models_report_<disc>.txt` (§6c) |
+| `tools/data/models.py` | every X8PC combat model file -> `Work/data/<disc>/models/` (texture sheets, a glTF per model, the animation definitions in CSV, manifests), the round trip, `Work/data/models_report_<disc>.txt` (§6c, §6d) |
+| `tools/data/x8model.py` | the combat models' mesh, hierarchy and animation chunks: readers, byte-identical writers, the on-demand animations' packer, the mapping to and from glTF (§6d) |
+| `tools/data/gltf.py` | a small glTF 2.0 writer and reader (.gltf + .bin, .glb; under `python -I`) |
 | `tools/data/art.py` | the art mappings: faces, portrait slots, sprite sheets, icons, combat models by character, tier, NPC, monster, item, spell (`DATA_TABLES.md` §9a; run by `extract.py`, merged by `merge.py`) |
 | `tools/data/manifest.py` | the machine files: one JSON manifest per original file (§7) |
 | `tools/data/lzss.py` | SF3's word-LZSS: decoder, the encoder that writes SF3's own streams byte for byte (§5) |
@@ -85,9 +87,9 @@ included (all 1,176 X8PC files: none), and MGCIRCLE.BIN, X9EFFDAT, X4BLUE and X4
 
 | Status | Formats |
 |---|---|
-| **Decoded with round trip** (images + manifests (+ mapping CSVs) -> the disc's bytes, all four discs) | kao, face32, face64 (§6); icons: ITEM_CG and BOTAN_CG (§6a); chr, chp (§6b); model and model_char: the container and the textures (§6c; meshes and animations kept as chunks); the game-data tables inside the modules (`DATA_TABLES.md`, the art mappings §9a there) |
+| **Decoded with round trip** (images, geometry + manifests (+ mapping CSVs) -> the disc's bytes, all four discs) | kao, face32, face64 (§6); icons: ITEM_CG and BOTAN_CG (§6a); chr, chp (§6b); model and model_char: the container, the textures (§6c), the meshes, the bone hierarchy and the animations as glTF (§6d); the game-data tables inside the modules (`DATA_TABLES.md`, the art mappings §9a there) |
 | **Round trip without CSV** (a writer reproduces the bytes, the editable form is not CSV yet) | text (X5: `tools/text`, all 251 translated banks byte for byte); the word-LZSS streams of battle_bg, mpd chunk 5, the stage and model textures (§5: every stream on the discs) |
-| **Decoded one way, writer valid but not byte-identical** | model meshes (`tools/randomizer/makepack.py`: 382 of 384 meshes byte for byte); mpd (`tools/mpd/mpd_edit.py` edits in place); seq / ton (`tools/music/soundlib.py` builds new ones); battle_bg_s1 (converted to BTLENKEI entries) |
+| **Decoded one way, writer valid but not byte-identical** | mpd (`tools/mpd/mpd_edit.py` edits in place); seq / ton (`tools/music/soundlib.py` builds new ones); battle_bg_s1 (converted to BTLENKEI entries) |
 | **Decoded one way** | battle_bg, stage (the port's converters), scene tables (`tools/decomp/scenes.py`, `tools/editor/original.py` edits battle tables and warps in place) |
 | **Partly understood** | sound_dat, voice, movie (standard Sega FILM / Cinepak, no decoder of ours), spr and picture_bin (raw 15-bit pictures, sizes partly known), model_anim_s1, font_debug |
 | **Unknown** | overlay_x4, effect_table (X9EFFDAT), mgcircle, jijijane, illust |
@@ -169,13 +171,13 @@ Synival's sf3tools covers (`...\Synival\sf3tools`, read for methods only); the s
   The encoder of §5 reproduces every texture stream (chunk 1 is one stream a model: 973 of 973): textures can
   round-trip now. A character file X8PCnnX holds its sub-models at a fixed stride (`model_packs` entry size), each a
   container of its own; chunks start on sectors with 0xFF to the next. **sf3tools:** X8PC_File (read, write, chunk commit), X8AN_File, ModelConverter (glTF), X8PC_Analyzer.
-- **Status:** the container and the textures decoded with round trip (§6c); meshes and animations kept as chunks.
-- **Editable form** (§6c, §7): texture sheets (PNG) and a manifest per file now; next a geometry file per sub-model
-  (glTF, or OBJ) with the polygon attributes the Saturn needs (SGL attribute words, colour, texture, sort mode) in the
-  manifest unless a user edits them, the animations as keys (a CSV only if users edit timings). Which model a
-  character or monster uses: `combat_models` (`DATA_TABLES.md` §9a).
-- **Missing:** the meshes (chunk 2) to glTF / OBJ and back, the animations (chunks 3 on); X8AN's layout (S1 only;
-  dropped from builds, `S1_S2_GAPS.md`).
+- **Status:** decoded with round trip: the container and the textures (§6c), the meshes, the hierarchy and the
+  animations (§6d).
+- **Editable form** (§6c, §6d, §7): texture sheets (PNG), a glTF 2.0 file per model (meshes, bones, markers,
+  animations), the animation definitions in `model_animations.csv` (id, timing, distance, commands), a manifest per
+  file. Which model a character or monster uses: `combat_models` (`DATA_TABLES.md` §9a).
+- **Missing:** X8AN's layout (S1's character animations; S1 only, dropped from builds, `S1_S2_GAPS.md`); the
+  commands' meanings beyond sf3tools' names (§6d).
 
 ### 4.7 chr (X<scene>.CHR) and chp (CBPnn, CBFnn, CBWnn, CBEnn, ENEMY*.CHP): sprite sheets
 
@@ -480,15 +482,16 @@ animation table, 4 on the animations. After the last container: zeros to the fil
 files end with one 0xFF). S1's 96 and S2's 62 dummy files ("dummy", "0") are a few bytes of text.
 
 **The editable form** (`Work/data/<disc>/models/`): `textures/<FILE>_<container>.png`, a container's textures on one
-RGBA sheet (alpha 255 = bit 15 set, 0 = colour 0); `chunks/<FILE>_<container>_<chunk>.bin`, the chunks from 2 on as
-they are (meshes and animations, to be decoded: geometry files with their attributes, §7); `manifests/<FILE>.json`
-(containers' offsets, chunk sizes, each texture's size and place on the sheet, the end entry, odd paddings, the bytes
-after the last container, a dummy's content). No CSV: which model belongs to which character (tier, slot) or monster is
+RGBA sheet (alpha 255 = bit 15 set, 0 = colour 0); the chunks from 2 on (meshes and animations) as a glTF file per
+container and the animation definitions' CSV (§6d); `chunks/<FILE>_<container>_<chunk>.bin` only for a chunk the
+decoder could not reproduce (none on the discs, 12 Nov 2026); `manifests/<FILE>.json` (containers' offsets, chunk sizes,
+each texture's size and place on the sheet, the model's machine part (§6d), the end entry, odd paddings, the bytes
+after the last container, a dummy's content). Which model belongs to which character (tier, slot) or monster is
 the data tables' `combat_models`, `monster_model_files` and `monster_aliases`; a model is named `<FILE>:<container>`,
 and the packs' stride comes from the file.
 
 **The writer** builds each container: the texture directory from the sheet's rectangles, the textures packed (§5),
-the chunks from the .bin files, each in its room with 0xFF, the directory from the sizes; the containers at their
+the meshes and animations from the glTF (§6d), each chunk in its room with 0xFF, the directory from the sizes; the containers at their
 offsets, zeros to the file's length. A container that outgrows the stride stops the writer (the pack's stride, X014,
 must grow with it: the builder's).
 
@@ -503,6 +506,90 @@ must grow with it: the builder's).
 
 Every X8PC file of the four discs rebuilds byte-identical from its texture sheets, chunk files and manifest. An edited texture (one pixel of S2's X8PC700) rebuilds to a file whose texture stream decodes to the edit and whose other chunks are unchanged.
 
+## 6d. Combat models: meshes, hierarchy and animations (12 Nov 2026)
+
+### 6d.1 The chunks (`tools/data/x8model.py` has the full layouts)
+
+- **Chunk 2, the meshes:** {u32 list table (8), u32 hierarchy}; the list table: offsets of the part lists, -1 ended
+  (list 0 the body, list 1 the weapon, lists 2-3 on a few fighters' models: Irene, Kahn, Frank, Hera, Robby and Cyclops; sf3tools: a monk's
+  unarmed arm); a part list: 24-byte records {points, count, polygons, count, attributes, vertex normals}, -1
+  ended. Points 16.16 (y down, the model facing -z); vertex normals 3 x s16 (1.0 = 4096); polygons {16.16 face
+  normal, 4 u16 corners} (a triangle repeats a corner); attributes 12 bytes {flag (1: two-sided), sort and options
+  (bit 2 texture, 3 lit, 6 near clip, 7 Gouraud, bits 0-1 the sort point), texture, VDP1 mode (0x100 mesh, 0x80 /
+  0x40 end code and transparent pixel off, 4 Gouraud), colour (bit 15 + BGR), Gouraud table (0 on the discs), direction
+  (low nibble 2 textured, 4 flat; 0x10 / 0x20 flip)}. In the file: header, list table, per part points, normals,
+  polygons, attributes, then the part lists, then the hierarchy, each piece on 4 bytes with zero fill; 2,508 gaps
+  on the four discs differ from that fill (a -1 and zeros before the part lists, four zeros between them, a -1 before
+  a few parts, normal tables longer than their points), all kept in the manifest.
+- **The hierarchy:** 0xFD a bone, 0xFE its end (the last one closes the root), 0x00 the next body part, 0x80 the next
+  as an alternate (hidden at rest), other bytes a marker at the next 4-byte boundary: 3 words (a 16.16 position;
+  0x09 chest, 0x10 grip, 0x11 tip, 0x20-0x27 and 0x01 effect points) or, for 0x30 (the weapon mount) and 0x81, 10
+  words: position, quaternion x y z w, scale (sf3tools' reading; 1,066 of the discs' 1,093 mounts are (0, 0, 0, 1) and 1.0, the others turn the weapon by a unit quaternion or scale it). The k-th body part is list 0's record
+  k; bone k (in 0xFD order) is the keyframe table's record k (all 1,623 models).
+- **Chunk 3, the animations:** {16.16 centre, half size, u32 keyframe table}; definitions from +0x1C, 12 bytes
+  {start frame (| 0x1000: on demand), frames, id, distance, u32 commands}, 0xFFFF ended; per definition its commands
+  {frame, command}, 0xFFFF ended; per bone its keys (frame lists for position, rotation and scale; position x, y, z
+  16.16; rotation x, y, z, w s16 with 1.0 = 16384 (16.16 in S1's X8PC700); scale 16.16); the keyframe table, 64
+  bytes a bone, -1 ended. The resident definitions are windows of one timeline (Synbios: Idle 1-35, Counter 35-85,
+  Block 85-105, Hurt 105-133: windows share their end frames; no key lies outside every window on the discs).
+- **Chunks 4 on, the on-demand animations:** one per definition with 0x1000, in order (S1's character models have
+  the flags but no chunks: the X8AN files hold those); each the same keyframe area (a u32 table offset first) packed
+  as 16-bit words by X014 0x06099D24's scheme: {u32 words, u32 bit-stream offset from +4}, literals from +8; two
+  channels in turn, each sample a zigzag delta from its channel's prediction (twice the last value less the one
+  before), a 16-bit literal or, after a delta below 0x249, a code in the bit stream (n ones, a zero, 3n bits, plus
+  (8^n - 1) / 7). **The packer** (`x8model.pack`: the literals, then the bit stream on the next 4-byte boundary, its
+  last word filled with zero bits) writes every on-demand chunk of the four discs byte for byte (6,521 chunks, 2,127
+  distinct).
+
+### 6d.2 The editable form (`Work/data/<disc>/models/`)
+
+| File | What |
+|---|---|
+| `gltf/<FILE>_<container>.gltf` (+ `.bin`) | the model in glTF 2.0. Y up, facing +Z: the Saturn's (x, -y, -z), a half turn (handedness and winding kept; 16.16 values are exact in the floats, the largest point is 192.7). Nodes in the hierarchy's order, named `<seq> bone <n>`, `<seq> part <n>` (`... alternate`), `<seq> marker 0x30` (its position, rotation, scale); the weapon's parts `list1 part <n>` under the weapon mount (no mount: under the root), other lists' parts `list<L> part <n>` under the root. A mesh per part, a primitive per material (`flat`, `flat two-sided`, `textured`, `textured two-sided`): positions, vertex normals, textured polygons' UVs mapping their whole texture from the container's sheet (`../textures/<FILE>_<container>.png`, nearest, alpha mask), flat polygons' colour as COLOR_0 (linear); quads as two triangles, triangles as one. An animation per definition (`<index> <name>`: `03 Attack close`): the bones' translation, rotation (x, -y, -z, w) and scale keys, 30 frames a second, times from the definition's start |
+| `model_animations.csv` | the definitions, one row each: `file`, `container`, `anim` (its index), `id` (the animation: `0x30`, or a name: Idle, Hurt, Block, Attack close, Magic, Item, Attack at range, Counter, Special 1-3, Death, Weapon special, Extra; the remap: a definition given another id plays in that role), `start`, `frames` (its window on the timeline), `distance` (from the enemy), `loadable` (`yes`: a chunk of its own, loaded on demand), `commands` (`frame:command`; 0xFFnn plays sound nn); info: `id_name`, `command_names` (sf3tools' names: hold, weapon swoosh, special freeze, hit, dust poof, stop if dead, shield, glowing eyes, hand impact, muzzle flash), `gltf` (the animation's name) |
+| `manifests/<FILE>.json`, a container's `model` | what glTF does not hold. `mesh`: the part lists' sizes; the attribute kinds (sort and option byte, VDP1 mode, Gouraud table, direction); per part `mat` (each polygon's material in the chunk's order: the primitives split them), `shape` (which corners repeat: 15 patterns), `kind`, `fn` (the face normals: the original tool's do not follow from the points, a recomputation matches 44%), `vpoint` (each glTF vertex's point), `crc` (the points and normals: moved ones recompute the part's face normals); the gaps off the fill rule. `anims`: centre, half size, rotation size, the resident windows' key fingerprints, the gaps; per on-demand chunk its definition, its time base where a key precedes the start (5 chunks) |
+
+Not in glTF, so in the manifest: the quads (glTF has triangles), the sort point, near clip, Gouraud and lit bits and
+the VDP1 mode (mesh transparency, end codes), the face normals' exact values, which part is an alternate (in its
+name), the Saturn's distorted-sprite mapping of a texture onto a triangle (glTF shows the three corners' UVs; the
+writer reads the texture and flips from them). OBJ + MTL would hold less still (no hierarchy, no animations), so
+glTF it is.
+
+### 6d.3 The writer
+
+The hierarchy comes from the node tree (names, then order), the parts from the meshes. A part whose primitives still
+have the extractor's vertices and triangles takes the manifest's corner and point maps (moved vertices move their
+points; a moved point recomputes the part's face normals). A part edited further is rebuilt from its triangles:
+points merged by position and normal, a triangle pair the extractor's way (a b c, a c d) a quad again, the others
+triangles, the part's commonest attribute kind (or 0xC7 / 0x4AC textured, 0xC3 / 0x4C4 flat). Texture and flips come
+from the UVs (the rectangle on the sheet they span, the corner the first vertex sits at), the colour from COLOR_0,
+two-sided from the material. Animations: each definition's keys from its channels (frame = start + time x 30); the
+resident ones merged into the one timeline (where two windows share a frame, an edited animation's key wins); each
+on-demand one packed. The definitions come from the CSV. A structure that changed (other part, definition or bone
+counts) drops the stored gaps.
+
+### 6d.4 Round trip (`Work/data/models_report_<disc>.txt`)
+
+| Disc | Files | Rebuilt byte-identical | Models in glTF | Parts | Polygons | With animations | Definitions | On-demand chunks decoded | Chunks kept as they are |
+|---|---|---|---|---|---|---|---|---|---|
+| S1 | 275 | 275 | 179 | 4,040 | 67,667 | 179 | 1,316 | 0 | 0 |
+| S2 | 361 | 361 | 299 | 6,777 | 122,847 | 299 | 2,297 | 1,241 | 0 |
+| S3 | 270 | 270 | 569 | 13,401 | 246,330 | 569 | 4,651 | 2,627 | 0 |
+| PD | 270 | 270 | 576 | 13,578 | 249,581 | 576 | 4,699 | 2,653 | 0 |
+
+Every X8PC file of the four discs (1,176) rebuilds byte-identical from its texture sheets, glTF files,
+`model_animations.csv` and manifest; no chunk is kept as it is, every on-demand chunk (6,521) is unpacked, read and
+packed again. A disc takes 1 (S1) to 11 minutes (S3, the PD). Edits (S3's X8PC00X, 12 Nov 2026): a point moved in
+the glTF (its vertices) rebuilds a mesh in which only that point changed and the part's face normals were worked out
+again (its corners and attributes the same, the other parts and containers byte-identical); a rotation key changed in `00 Idle` changes that key alone; a
+distance changed in the CSV that definition alone; a quad's two triangles deleted leave the part one polygon short,
+the 22 others kept; a head's textured primitive written as a modeller exports it (each triangle its own vertices,
+quads split on the other diagonal, the triangles shuffled) comes back with all 23 textured quads on the same
+texture and corners and its 2 triangles as triangles. Godot 4.5's glTF importer reads the files (nodes, meshes,
+materials, the texture sheet, the animations). The glTF rules checked on every file hold (accessor bounds, index
+ranges, strictly increasing key times, buffer alignment); about 0.4% of the rotation keys on the discs are not unit
+quaternions (some idle keys hold (0, 0, 0, 0.5): S1's X8PC04A, S3's X8PC00X:11), kept as they are.
+
 ## 7. Editable forms: the conventions
 
 The user's decision (11 Nov 2026): **CSV is only for the data the user edits and remaps, not for format internals.**
@@ -513,12 +600,13 @@ Every format splits three ways:
   (FACE64); RGBA PNG for 15-bit pictures where bit 15 varies per pixel (sprites, model textures: alpha 255 = set, 0 =
   colour 0, 128 = a colour without it). Colours convert exactly (5 bits: v << 3 | v >> 2). A **shared palette** is a
   machine value unless the user would edit it as a palette: FACE32's and the icons' are machine values (in the
-  manifest; each PNG carries a copy for viewing, the writer takes the indices). Geometry: glTF or OBJ; sound: WAV;
-  video: video files.
+  manifest; each PNG carries a copy for viewing, the writer takes the indices). Geometry: glTF 2.0 (`.gltf` +
+  `.bin`, textures referenced from the format's PNGs; the combat models, §6d: OBJ would lose the hierarchy and the
+  animations); sound: WAV; video: video files.
 - **Mappings in CSV, with the data tables** (`tools/data/art.py`, `DATA_TABLES.md` §9a): which portrait, sprite sheet,
   icon or model belongs to which character, tier, NPC, monster, item or spell, plus properties a user genuinely edits
   (a sprite's id, scale and shadow, the animation timings: `sprite_entries.csv`, `sprite_animations.csv` beside the
-  sprites). Per disc with raw ids like the other tables (`Work/data/<disc>/<table>.csv`), merged by
+  sprites; a combat model's animation definitions: `model_animations.csv` beside the models). Per disc with raw ids like the other tables (`Work/data/<disc>/<table>.csv`), merged by
   `tools/data/merge.py` under the project's ids (`Work/data/merged/`). A mapping names an **asset**:
   `<FILE>:<n>` (a KAO block, a FACE64 slot, an icon, a sprite sheet, a model's sub-model); in the merged tables
   `<disc>/<FILE>:<n>`.
@@ -549,16 +637,16 @@ Not processor code but a program: SOUND.DAT's DSP microcode (S2, S3, PD). The mo
 
 ## 9. Order of work
 
-Value to the user's editing and to the builder, against difficulty. Done (11 Nov 2026): the portraits (§6), the
-icons (§6a), the art mappings (`DATA_TABLES.md` §9a), the sprite sheets (§6b), the model containers and textures
-(§6c), and SF3's LZSS end rule (§5).
+Value to the user's editing and to the builder, against difficulty. Done (11-12 Nov 2026): the portraits (§6), the
+icons (§6a), the art mappings (`DATA_TABLES.md` §9a), the sprite sheets (§6b), the combat models: containers and
+textures (§6c), meshes, hierarchy and animations (§6d), and SF3's LZSS end rule (§5).
 
 | # | Format | Value | Difficulty | Why this place |
 |---|---|---|---|---|
 | ~~1~~ | icons (ITEM_CG, BOTAN_CG) | done | | §6a |
 | ~~2~~ | face and sprite reference tables | done | | `DATA_TABLES.md` §9a (S1's sprite rows not yet) |
 | ~~3~~ | chp / chr sprite sheets | done | | §6b |
-| 4 | model / model_char meshes and animations | very high: combat models | hard | container and textures done (§6c); meshes to glTF next, then animations |
+| ~~4~~ | model / model_char meshes and animations | done | | §6c, §6d (S1's X8AN animation files not yet) |
 | 5 | scene tables (battle tables, warps, NPC lists, talk tables), shops, scene table | high | medium | layouts known (`BATTLE_TABLES.md`, `SCENE_API.md`); in place editing exists (`tools/editor/original.py`) |
 | 6 | mpd maps | high | hard | biggest format; chunk 5 and surface done; sf3tools' writer as the reference |
 | 7 | battle_bg, stage | medium | easy-medium | backgrounds round-trip with the portraits' pattern; stages need their placements decoded |

@@ -246,7 +246,9 @@ Which picture, sprite sheet or model belongs to which character, tier, NPC, mons
 others (per disc, raw ids, the round trip; `extract.py` writes them, `merge.py` merges them under the project's ids).
 A cell names an **asset**: `<FILE>:<n>`, a KAO block, a FACE64 slot, an icon, a sprite sheet or a model's sub-model
 (the pictures are in `Work/data/<disc>/portraits`, `icons`, `sprites`: `DATA_FORMATS.md` §6-6b); in the merged tables
-`<disc>/<FILE>:<n>`, so a row whose discs use their own pictures shows them in its `@<disc>` cells. The module bytes
+`<disc>/<FILE>:<n>`, so a row whose discs use their own pictures shows them in its `@<disc>` cells; two discs'
+assets with the same bytes count as the same (`same`: the merge compares an asset cell by the content hash of the
+block, slot, icon, sheet or model container it names, `art.same_asset`, 12 Nov 2026). The module bytes
 hold file ids, offsets, sectors and sizes; the writers work them out from where the assets are in the built files
 (a bigger picture moves the ones after it, and nothing in the CSV changes). What is neither mapping nor derivable (the
 'none' form of a few entries, the sprite rows' order, S2's first model files) is in
@@ -268,13 +270,15 @@ disc that has it (round trips in `Work/data/report.txt`).
 | `monster_models_s2` | monster (S2's id) | `model` | X014 S2 0x0609A528 u16 pairs to 0xFFFF (S3's and the PD's are `monster_aliases`) | S2 |
 
 Notes:
-- `item_icons` and the items table's `icon_offset` both write X011's item offsets (the items table's column predates
-  the mapping; it should become info: left to the items table's owner).
+- X011's item icon offsets are `item_icons`' alone: the items table's `icon_offset` is info since 12 Nov 2026 (shown
+  for reading, ignored on write; the merge makes no `icon_offset@<disc>` columns, overrides of it are ignored).
 - S1 keeps no party, field or leader rows of this layout (its X008 has 52-byte rows, not mapped) and no ENEMY*.CHP;
   S1's monster -> model is a chain of compares in X014's code (0x06091ED4), not a table.
 - The writers refuse lists that outgrow the disc's (npc_faces, monster_portraits, monster_models_s2) and sprite rows
   whose sets are in more than one file; an asset of another disc must be copied into this disc's file first.
-- Not in the overrides yet (`data/overrides`): the art tables are merged but not in `MERGED_TABLES`.
+- The art tables are in `MERGED_TABLES` (12 Nov 2026): each has its header-only override file in `data/overrides`
+  (`merge.py --init`) and `diff_overrides.py` turns edits of their merged copies into override rows. An override names
+  an asset as the merged tables do (`PD/KAO005.DAT:1`); a builder writing it to another disc copies the asset first.
 
 ## 10. Later work
 
@@ -282,10 +286,9 @@ Notes:
   monster sprite and model aliases. Their columns are empty there.
 - **Linked tables not done yet:** shops (X023 shop, deal and haggle lists: `tools/randomizer/scenario.py` reads them),
   terrain costs and land effect (per battle scene file: the battle editor), the X013 table at 0x06087A58 ({spell, level,
-  ?, ?} rows before the effect list: meaning unknown), spell menu icons (X011 0x0606B980: the spell icons' offsets,
-  `DATA_FORMATS.md` icons), item icon offset copies (X021, X026, X032), monster art tables not in §9a (X007 battle
-  music, X014 unit kinds and scale: `MONSTER_BANKS.md`), friendship-level names, the difficulty multipliers. The NPC
-  faces, portraits, sprite rows, icons and model tables are §9a.
+  ?, ?} rows before the effect list: meaning unknown), monster art tables not in §9a (X007 battle music, X014 unit
+  kinds and scale: `MONSTER_BANKS.md`), friendship-level names, the difficulty multipliers. The NPC faces, portraits,
+  sprite rows, icons (items and spells, with their copies) and model tables are §9a.
 - **The build side:** packing the merged tables into the engine's binaries (items: `items.pack_merged`), the per-disc
   id lookups (§4.2), the widened id fields.
 
@@ -342,7 +345,7 @@ Record: X002 item row (x002_item_row 0x0602BC48: 0x0602D54C + 24 x id). The Engi
 | `use_spell` | id/hex 8 | the spell it casts when used (0 none) (refers to spells) | +22 |
 | `use_spell_name` | info |  |  |
 | `use_level` | u8 | that spell's level (1-4) | +23 |
-| `icon_offset` | id/hex 32 | the icon's byte offset in ITEM_CG.DAT | X011 icon offsets (u32 per item; copies in X021, X026, X032 not handled yet) |
+| `icon_offset` | info | the icon's byte offset in ITEM_CG.DAT, for reading: the writer ignores it; which icon an item shows is the art table item_icons (DATA_TABLES.md §9a), whose writer works these offsets out from ITEM_CG.DAT as built | X011 icon offsets (u32 per item; copies in X021, X026) |
 
 ### spells
 
