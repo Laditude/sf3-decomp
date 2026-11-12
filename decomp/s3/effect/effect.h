@@ -197,4 +197,10 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 /* ---- added for block 47 (e47.c) ---------------------------------------------------------------------------------- */
 #define x014_anim_speed     CALLF(0x060880F0, void, (u8 *, s32))   /* export 20: a model's animation speed (16.16) */
 
+/* ---- added for block 39 (e39.c) ---------------------------------------------------------------------------------- */
+#define x014_effect_done    CALLF(0x060881F8, void, (void))        /* export 42: the effect's moment (X014 0x0609CF28 = 1,
+                                                                    * which x014_hit waits for) */
+#define x014_billboard      CALLF(0x06088354, void, (s32 *, u32, s32, s32, s32))   /* export 71: a w x h quad at a point
+                                                                    * facing the camera (point, sprite record, angle, w, h) */
+
 #endif
