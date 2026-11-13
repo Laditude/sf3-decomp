@@ -9,6 +9,7 @@ import { mountDiscs } from './pages/discs.js';
 import { mountEditors } from './pages/editors.js';
 import { mountRandomizer } from './pages/randomizer.js';
 import { mountPatch } from './pages/patch.js';
+import { mountSettings } from './pages/settings.js';
 
 const $ = id => document.getElementById(id);
 
@@ -59,6 +60,8 @@ async function boot() {
   mountBuild($('view-build'));
   mountDiscs($('view-discs'));
   mountRandomizer($('view-randomizer'));
+  const refreshSettings = mountSettings($('view-settings'));
+  whenShown('settings', refreshSettings);
   const refreshEditors = mountEditors($('view-editors'));
   const refreshPatch = mountPatch($('view-patch'));
   whenShown('editors', refreshEditors);

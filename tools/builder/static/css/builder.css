@@ -485,3 +485,13 @@ dialog.modal .mfoot { display: flex; justify-content: flex-end; gap: 8px; paddin
   .page-head { flex-direction: column; }
   .page-head .actions { margin-left: 0; }
 }
+
+/* test-play (pages/testplay.js) */
+.tp-buttons { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tp-note { margin-left: 4px; max-width: 60ch; }
+.tp-note.bad { color: var(--bad); }
+.tp-row { margin-top: 8px; }
+.log-play { padding: 6px 14px; border-bottom: 1px solid var(--border); }
+.tp-dialog { max-width: min(760px, 94vw); }
+.tp-steps { margin: 0 0 10px 20px; color: var(--text-2); }
+.tp-scenes { max-height: 280px; overflow: auto; margin-top: 8px; }

@@ -1,6 +1,6 @@
-// Tabs: the address's #hash names the tab (#build, #randomizer, #editors, #discs, #patch).
+// Tabs: the address's #hash names the tab (#build, #randomizer, #editors, #discs, #patch, #settings).
 
-const TABS = ['build', 'randomizer', 'editors', 'discs', 'patch'];
+const TABS = ['build', 'randomizer', 'editors', 'discs', 'patch', 'settings'];
 const shown = new Set();
 const onShow = {};
 

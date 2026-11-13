@@ -41,15 +41,34 @@ Run `builder.bat` (in the SF3Sync folder). It opens the builder in your web brow
 its window open while you use the builder; closing it stops the builder. Later the builder becomes one program with
 its own window, and **that program will include the editors**, so there is no separate editor window to start.
 
-The builder has five tabs:
+The builder has six tabs:
 
 | Tab | What it does today |
 |---|---|
 | **Build** | Left: the editions (pick one) and the mods (tick the ones you want), grouped by what they do, each with a small badge for where it comes from. Middle: the chosen item: what it changes, what it needs, its own settings, what it works with. Right: your build: what it is **built for** (a Saturn without the cartridge, with the 4 MB cartridge, or an emulator), the limits your choices add up to on that target, the discs it needs, the folder the image goes to, and the Build button with the reasons it can't run yet. Bottom: the build's log |
 | **Randomizer** | Opens the randomizer's character importer. The form for making a randomized disc from here is planned |
 | **Editors** | The project's editors as tabs inside the builder: scenes, audio, campaign map, maps and monsters. They run on the scene editor's local server: press **Start editors** if they aren't running (a console window opens; keep it open). More editors are planned |
-| **Discs** | Where your four discs and the translation's patch folder are, and what each one is: the translation's image or the original disc. "Find discs" looks through a folder and tells you which images are which |
+| **Discs** | Where your four discs and the translation's patch folder are, and what each one is: the translation's image or the original disc. "Find discs" looks through a folder and tells you which images are which. Below them, **Images the builder made**, each with the test-play buttons (below) |
 | **Patch an image** | Planned: change the mods on an image the builder already made. Lists the images it has made |
+| **Settings** | The emulator for test-play (below) |
+
+### Test-play
+
+Set your emulator once in **Settings**: RetroArch with the Beetle Saturn core (the usual choice; press **Find RetroArch**
+to look in its usual places, never the whole disk), Mednafen, Kronos or SSF, with the program's path (and the core's, for
+RetroArch). The builder ships no emulator, BIOS or core. Command lines: `retroarch.exe -L <core> <image.cue>`, `mednafen.exe <image.cue>`
+(both as the emulators document them); `kronos.exe -i <image.cue> -a` and `SSF.exe <image.cue>` are **untested** (their own
+documentation lists no command line), and Settings says so.
+
+After a build (under the log) and in the Discs tab, each image has:
+- **Play**: starts your emulator with the image.
+- **Jump to a battle or scene**: makes a temporary test copy with the Debug menu on, starts it, and shows a searchable
+  list of scenes and battles with their names ("S1 battle 14, Barrand North Highlands") and the number to pick. The game
+  can't be told which scene to start in, so you open the debug list yourself: walk on the field (or in a battle press
+  Cancel for the free cursor), press Start, choose **Scn**, set the number (Left/Right by 1, L/R by 5, A to go). The
+  copy is in a temporary folder, deleted when the builder closes or the next test copy is made; your image is never changed.
+  Test copies are for checking and development; builds you share don't have the Debug menu unless you tick it.
+- **Check it boots**: starts the image without a window and checks that it reaches the title screen (a few seconds).
 
 Each image the builder writes gets a small note beside it (`<name>.sf3sync.json`) saying what went into it: the
 edition, target, mods and settings, and the discs it came from.

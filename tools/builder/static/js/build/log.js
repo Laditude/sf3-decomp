@@ -3,6 +3,7 @@
 import { h, clear, icon, toast, pref } from '../dom.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
+import { playButtons } from '../pages/testplay.js';
 
 let lines = [], jobId = null, timer = null;
 
@@ -23,9 +24,10 @@ export function mountLog(pane) {
     body.classList.toggle('hide-out', !e.target.checked); pref.set('logRaw', e.target.checked);
   } });
   body.classList.toggle('hide-out', !raw.checked);
+  const playBox = h('div', { class: 'log-play', hidden: true });
   pane.append(h('div', { class: 'log-head' }, h('h4', null, 'Build log'), status, h('span', { class: 'spacer' }),
     h('label', { class: 'check small', title: 'The build tools\' own messages, for reporting a problem' }, raw, 'Tool output'),
-    stop, open, copy, fold), body);
+    stop, open, copy, fold), playBox, body);
 
   const setOpen = o => {
     pane.classList.toggle('collapsed', !o);
@@ -40,6 +42,10 @@ export function mountLog(pane) {
     const j = job || store.job;
     stop.hidden = !(j && j.status === 'running');
     open.hidden = !(j && j.status === 'done' && j.result && (j.result.image || j.result.folder));
+    const img = j && j.status === 'done' && j.result && j.result.image;
+    if (img && playBox.dataset.image !== img) { playBox.dataset.image = img; clear(playBox, playButtons(img)); }
+    playBox.hidden = !img;
+    if (!img) delete playBox.dataset.image;
     if (!j) {
       status.textContent = '';
       clear(body, h('div', { class: 'log-empty' }, 'Nothing built yet in this session. The build\'s progress shows here.'));

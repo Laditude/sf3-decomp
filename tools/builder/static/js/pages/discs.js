@@ -6,6 +6,7 @@
 import { h, clear, icon, toast } from '../dom.js';
 import { store } from '../store.js';
 import { api, pick } from '../api.js';
+import { playButtons } from './testplay.js';
 
 const EXPECT = {
   S1: 'the US release, MK-81383 version 1.001',
@@ -18,6 +19,7 @@ export function mountDiscs(view) {
   const page = h('div', { class: 'page' });
   view.append(page);
   let scan = null;           // the last "find discs" result
+  let made = null;           // the images the builder made (their build records)
 
   function render() {
     const d = store.discs;
@@ -36,9 +38,21 @@ export function mountDiscs(view) {
           h('button', { class: 'btn', type: 'button', onclick: refresh }, icon('refresh'), 'Check again'))),
       h('div', { class: 'grid-cards' }, ['S1', 'S2', 'S3', 'PD'].map(s => discCard(s, d.discs[s])), patchCard(d.patch)),
       h('div', { class: 'section-title' }, h('h3', null, 'Find discs in a folder')),
-      scanBox());
+      scanBox(),
+      h('div', { class: 'section-title' }, h('h3', null, 'Images the builder made')),
+      madeList());
     // long paths: show their end (the file's name)
     requestAnimationFrame(() => page.querySelectorAll('.path-row .input').forEach(i => { i.scrollLeft = i.scrollWidth; }));
+  }
+
+  function madeList() {
+    if (!made) return h('p', { class: 'muted' }, 'Looking...');
+    const rows = made.builds.filter(b => b.image_ok);
+    if (!rows.length) return h('p', { class: 'muted' }, 'None yet. Images you build in the Build tab show up here, with Play and Jump to a battle or scene.');
+    return h('div', { class: 'table-wrap' }, h('table', { class: 'list' },
+      h('thead', null, h('tr', null, h('th', null, 'Image'), h('th', null, 'Built'), h('th', null, 'Test-play'))),
+      h('tbody', null, rows.map(b => h('tr', null, h('td', null, b.image), h('td', null, (b.built || '').replace('T', ' ')),
+        h('td', null, playButtons(b.image_path)))))));
   }
 
   function needList(l) { return !l.length ? 'nothing yet' : l.length > 4 ? l.slice(0, 3).join(', ') + ` and ${l.length - 3} more` : l.join(', '); }
@@ -72,6 +86,7 @@ export function mountDiscs(view) {
         h('dt', null, 'Language'), h('dd', null, r.translated ? `English (translation ${r.translation_version})` : r.region === 'USA' ? 'English' : 'Japanese'),
         h('dt', null, 'Size'), h('dd', null, `${r.mib} MiB (${Math.floor(r.minutes)} of the 80 minutes a disc holds)`),
         r.build ? [h('dt', null, 'Made by'), h('dd', null, 'this builder')] : null)) : null,
+      r.build && r.state === 'ok' && r.cue ? h('div', { class: 'tp-row' }, playButtons(r.cue)) : null,
       r.state === 'ok' && !r.translated && r.region === 'Japan' ? h('div', { class: 'msg note' },
         'An original Japanese disc: without an English translation item (Text and art) it builds in Japanese. Identified only for now.') : null,
       r.message ? h('div', { class: 'msg ' + (r.state === 'ok' ? 'warn' : 'bad') }, r.message) :
@@ -162,6 +177,9 @@ export function mountDiscs(view) {
   async function refresh() { await store.refreshDiscs(); store.refreshPlan(true); }
 
   store.on('discs', render);
+  store.on('job', j => { if (j && j.status === 'done') loadMade(); });
+  async function loadMade() { try { made = await api.builds(); } catch (e) { made = { builds: [] }; } render(); }
+  loadMade();
   render();
 }
 

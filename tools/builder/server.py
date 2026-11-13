@@ -15,7 +15,7 @@ from urllib.parse import urlparse, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import app_paths, catalog, discs, recipes, launch, pickers
+import app_paths, catalog, discs, recipes, launch, pickers, testplay
 from jobs import Runner
 
 DEFAULT_PORT = 8730
@@ -89,6 +89,41 @@ def start_build(body):
     return {'ok': True, 'job': job.snapshot()}
 
 
+def _image_discs(cue):
+    """the scenarios a builder image holds, from its build record (S3 when there is none)"""
+    try: rec = json.load(open(os.path.splitext(cue)[0] + recipes.RECORD_EXT, encoding='utf-8'))
+    except (OSError, ValueError): rec = {}
+    return [d for d in (rec.get('discs') or {'S3': 1}) if d in catalog.SLOTS]
+
+
+def play_image(cue, jump=False):
+    """starts the player's emulator on the image CUE, or (JUMP) on a test copy of it with the Debug menu on"""
+    em = app_paths.load_settings().get('emulator')
+    probs = testplay.emulator_problems(em)
+    if probs: return {'ok': False, 'needs_settings': True, 'message': ' '.join(probs)}
+    if not jump: return testplay.play(em, cue)
+    c = testplay.make_test_copy(cue)
+    if not c['ok']: return c
+    r = testplay.play(em, c['image'])
+    r.update({'test_copy': c['image'], 'how_to': testplay.HOW_TO, 'discs': _image_discs(cue)})
+    if r['ok']: r['message'] = 'Started a test copy with the Debug menu on. ' + r['message']
+    return r
+
+
+def boot_check(cue):
+    """the quick check: boots the image headless (boot_check.py, in its own process) and reports pass or fail"""
+    import subprocess
+    if not app_paths.REPO: return {'ok': False, 'message': 'The quick check needs the SF3Sync project folder.'}
+    if not (cue.lower().endswith('.cue') and os.path.isfile(cue)): return {'ok': False, 'message': 'That image is not there.'}
+    try:
+        r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'boot_check.py'), cue], capture_output=True, text=True,
+                           timeout=240, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except subprocess.TimeoutExpired:
+        return {'ok': True, 'passed': False, 'message': 'The check took too long and was stopped.'}
+    line = (r.stdout.strip().splitlines() or [r.stderr.strip()[-200:] or 'No answer from the check.'])[-1]
+    return {'ok': True, 'passed': r.returncode == 0, 'message': re.sub(r'^(PASS|FAIL): ', '', line)}
+
+
 def state():
     s = app_paths.load_settings()
     cat = get_catalog()
@@ -148,6 +183,12 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/api/builds':
                 s = app_paths.load_settings()
                 return self.send(200, {'folder': s.get('output_dir'), 'builds': recipes.builds(s.get('output_dir'))})
+            if p == '/api/emulator':
+                return self.send(200, {'kinds': testplay.kinds_public(), 'emulator': app_paths.load_settings().get('emulator'),
+                                       'problems': testplay.emulator_problems(app_paths.load_settings().get('emulator'))})
+            if p == '/api/scenes':
+                return self.send(200, {'scenes': testplay.scene_list([d for d in q.get('discs', [''])[0].split(',') if d in catalog.SLOTS]),
+                                       'how_to': testplay.HOW_TO})
             return self.send(404, {'error': 'not found'})
         except Exception as ex:
             traceback.print_exc()
@@ -176,6 +217,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, {'path': pickers.pick(b.get('kind', 'folder'), b.get('start', ''), b.get('title'))})
                 except RuntimeError as ex:
                     return self.send(200, {'path': '', 'error': str(ex)})
+            if p == '/api/emulator/detect': return self.send(200, testplay.detect_retroarch())
+            if p == '/api/play': return self.send(200, play_image(b.get('image', ''), bool(b.get('jump'))))
+            if p == '/api/bootcheck': return self.send(200, boot_check(b.get('image', '')))
             if p == '/api/build': return self.send(200, start_build(b))
             if p == '/api/job/cancel':
                 if RUNNER.job: RUNNER.job.cancel()
@@ -211,6 +255,7 @@ def serve(port=DEFAULT_PORT):
 
 
 def main():
+    testplay.clear_test_dir()                     # a test copy left by a run that was cut short
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=DEFAULT_PORT)
     ap.add_argument('--no-browser', action='store_true', help="don't open the page in the browser")
@@ -232,6 +277,8 @@ def main():
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        testplay.clear_test_dir()
 
 
 if __name__ == '__main__':
