@@ -149,4 +149,16 @@
 #define OPT_FIX_STORICH_CHICKEN 0
 #endif
 
+/* S2 X1BTL229 0x06061668 (battle 69, Aspia Castle Gate; the after-deployment hook): S1's characters who fight as guests
+ * (the list in flag bytes 0x280/0x288) have their record's current HP and stats (+0x82..+0x94) set from their base
+ * stats by 0x060617A8, with no weapon or accessory, and keep them until their first turn recomputes them. With the
+ * option each is recomputed (X002 unit_recalc) right after, so they start the battle with their equipment (the fixed
+ * weapon the scene puts on them at battle start, until the Consistent Equipment tweak replaces it, and the accessory).
+ * The user, 12 Nov 2026 (question 41b). BUGS_AND_FIXES §1 "Final battle: S1 characters' stats ignore equipment until
+ * first turn"; catalog bug-fixes/sc1-character-stats-in-sc2-fix.json. Scene C (S2's scene builds take it from
+ * HYBRID_EXTRA_CFLAGS). Definitive, in the presets */
+#ifndef OPT_FIX_S1_STATS_IN_S2
+#define OPT_FIX_S1_STATS_IN_S2 0
+#endif
+
 #endif
