@@ -2977,3 +2977,31 @@ LIB(E30, 0x0604CAC0) s32 fx_summon_end(void)
     ef_end_fade();
     return 0;
 }
+
+/* ---- written from block 20's copies (summons 19, 20): LIB(E20, addr) ------------------------------------------ */
+LIBSYM(E20, 0x0604DD74) extern s16 fx_spk_a[256][2];        /* a DSP job's 256 pairs (set once) */
+LIBSYM(E20, 0x0604D974) extern s16 fx_spk_b[256][2];        /* 256 {height, speed} pairs */
+
+/* a DSP job's callback (rec, n) (blocks 19, 20): n = 0 sets table A to {0xFD, 0x80} (the first pair {0, 16}) and table B
+ * to zero; otherwise every 10th call one random pair of B gets the speed b = 0xB40 + random 0-31 x 64. (The original's
+ * / 256 for the index is 1ST's shift helper 0x06020DFC after adding 255 to a negative: a truncating division) */
+LIB(E20, 0x0604B6C4) void fx_job_sparkle(u32 rec, s32 n)
+{
+    s32 i, a, b;
+    if (n == 0) {
+        for (i = 0; i <= 255; i++) {
+            fx_spk_a[i][0] = 0xFD;
+            fx_spk_a[i][1] = 0x80;
+        }
+        fx_spk_a[0][0] = 0;
+        fx_spk_a[0][1] = 16;
+        for (i = 0; i <= 255; i++) {
+            fx_spk_b[i][0] = 0;
+            fx_spk_b[i][1] = 0;
+        }
+    } else if (n % 10 == 0) {
+        a = sgl_rand16();
+        b = sgl_rand16();
+        fx_spk_b[a % 256][1] = (b & 31) * 64 + 0xB40;
+    }
+}
