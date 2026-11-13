@@ -119,4 +119,13 @@
 #define OPT_FIX_STAT_CAP 0
 #endif
 
+/* S1 X1BTL114 0x0605F554 (battle 14, Barrand North Highlands: Julian leaves the force): his 4 bag items (record +0x30) and
+ * 2 worn ones (+0x2C, +0x2E) are put in the depot (x002_depot_add) but stay in his record, so each exists twice. With
+ * the option each slot is emptied as its item goes to the depot. BUGS_AND_FIXES §1 "Julian's items are duplicated";
+ * catalog bug-fixes/julian-items-duplicated-fix.json (the user, 13 Nov 2026). Scene C: S1's scene builds (scenes.py
+ * --disc S1) take it from HYBRID_EXTRA_CFLAGS. Definitive, on by default (a bug fix) */
+#ifndef OPT_FIX_JULIAN_ITEMS
+#define OPT_FIX_JULIAN_ITEMS 0
+#endif
+
 #endif

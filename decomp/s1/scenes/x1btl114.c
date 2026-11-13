@@ -896,6 +896,9 @@ ORIG(0x0605F554) void f_0605F554(undefined4 param_1,undefined4 param_2,int param
     uVar3 = (uint)(byte)*(undefined2 *)(iVar2 * 2 + iVar8 + 0x30);
     if (uVar3 != 0) {
       x002_depot_add(uVar3);
+      /* option FIX_JULIAN_ITEMS: the original leaves the item in his bag (+0x30, 4 slots) as well as the depot's, so it
+       * exists twice; the slot is emptied as it goes there */
+      if (OPT_FIX_JULIAN_ITEMS) *(s16 *)(iVar2 * 2 + iVar8 + 0x30) = 0;
     }
     iVar2 = iVar2 + 1;
   } while (iVar2 < 4);
@@ -905,6 +908,8 @@ ORIG(0x0605F554) void f_0605F554(undefined4 param_1,undefined4 param_2,int param
     uVar3 = (uint)(byte)*(undefined2 *)(iVar2 * 2 + iVar8 + 0x2c);
     if (uVar3 != 0) {
       x002_depot_add(uVar3);
+      /* option FIX_JULIAN_ITEMS: likewise his worn weapon and accessory (+0x2C, +0x2E) */
+      if (OPT_FIX_JULIAN_ITEMS) *(s16 *)(iVar2 * 2 + iVar8 + 0x2c) = 0;
     }
     iVar2 = iVar2 + 1;
   } while (iVar2 < 2);
