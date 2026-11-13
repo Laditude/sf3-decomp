@@ -67,6 +67,7 @@ player's discs --extract.py--> Work/data/<disc>/*.csv --merge.py (+ data/overrid
 | `tools/data/scenefiles.py`, `battles.py`, `shops.py` (§9c) | the scene table, the scene files' tables, the battle placement tables, the shops: written back in place |
 | `tools/data/battlerules.py`, `sceneobjects.py`, `bookcase.py` (§9d) | the battle files' terrain rules, AI lists, map objects and monster sets, the scene objects, the HQ bookcase |
 | `tools/data/textbanks.py` (§9e) | the original Japanese discs' text banks as CSV (one per bank) and their writer |
+| `tools/data/blacksmith.py` (§9h) | the blacksmith's material table: what a mithril forges, by weapon type, with weights and price |
 | `tools/data/music.py` (§9f), `voices.py` (§9g) | the music and sound id tables; the tables that name voice clips (`voices.py` also extracts the clips, `DATA_FORMATS.md` §6h) |
 
 Discs: `tools/text/x5lib.py` `DISCS` (the translated images: S1 MK-81383, S2 GS-9188, S3 GS-9203, PD 6106979). Run
@@ -540,6 +541,24 @@ clip. Per disc, raw values, written back in place; `extract.py` writes them, `me
   and the PD's X1SEWIN list (412 u16 sectors at +0x2810, every one a clip start).
   They stay in the code; a moved clip leaves them pointing at the old sector until they are written as calls (like
   `shop_calls`).
+
+## 9h. The blacksmith: what a material forges (`tools/data/blacksmith.py`, 13 Nov 2026)
+
+One table, `blacksmith_materials` (`Work/data/<disc>/blacksmith_materials.csv`), the one the forge reads (ENGINE_NOTES.md
+"The blacksmith, X027"). A row is one material (item 101 Large Mithril, 102 Small Mithril, 103 Dark Matter, 286
+Orichalcum) for one weapon type: the weapons it can make (up to eight), each one's weight (the chance is the weight over
+the row's sum, after the forge drops the weapons the member can't equip) and the gold asked. The row is chosen by the type
+of the weapon or accessory the member wears, else by one of the member's eight weapon types; type 0x81 matches any. Rows of
+one material are together; the same material may have several rows. Chances and prices are the only per-row rules in
+the table: the rest (the first row that fits, class 72 or below retried with promotion, character 31) is code, not data.
+**S3 and the PD 58 rows, S1 31, S2 33**; the round trip is byte-identical on all four discs (`python -I
+tools/data/blacksmith.py [DISC]`). S1 and S2 have no X027: their forge code sits in the scene files and X023, with the same
+table (shorter: S1's has no Silver Beak row); the project uses S3's table for S1 and S2 too. The table
+is found by its first row's bytes, in every file of the disc: every copy is written with the same bytes (S3 and the PD
+three: X027 twice, X023; S1 three scenes; S2 eight). The row count is fixed (the rows keep their places; a weapon list may be
+shorter, not longer than eight). The manifest `Work/data/<disc>/blacksmith/manifests/materials.json` lists the copies. The
+table is not in the merged set yet. TABLE_E2A0, the second table the forge's code looks in (12-byte rows keyed by item),
+is empty on every disc.
 
 ## 10. Later work
 
@@ -2011,5 +2030,26 @@ Key: table, index.
 | `index` | u8 | the entry | X045 small tables (0x060A05C8-0x060A065F) |
 | `clip` | text | the clip: 'VOICE.DAT:<n>' (the WAV voices/VOICE/<n>.wav; written back as its start sector), or a sector number that starts no clip | X045 small tables (0x060A05C8-0x060A065F) |
 | `length` | s16 | the time X014 holds the combat scene for the clip (raw; on the discs the clip's sectors, header and gap included, x 128) | X045 small tables (0x060A05C8-0x060A065F) |
+
+### blacksmith_materials
+
+what a material forges: per material and weapon type, the weapons that may come out, their weights and the price
+
+Key: row.
+
+Record: material table row (S3 X027 0x0607D830, 40 bytes). The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `row` | info | the row (0 to the last; the rows keep their places) |  |
+| `material` | id/hex 16 | the item put in (101 Large Mithril, 102, 103, 286): rows of one material follow each other | +0 |
+| `material_name` | info |  |  |
+| `weapon_type` | id/hex 16 | the weapon type the row is for: the kind of the weapon or accessory the member wears (item row +2), or 0x81 for any | +2 |
+| `type_name` | info |  |  |
+| `weapons` | text | the weapons the row can make, in order (item ids, space-separated, up to 8); the member must be able to equip them | material table row (S3 X027 0x0607D830, 40 bytes) +4, 8 pairs (weapon word) |
+| `weapon_names` | info |  |  |
+| `weights` | text | each weapon's weight, in the same order (the chance is its weight over the sum) | material table row (S3 X027 0x0607D830, 40 bytes) +6, each pair's second word |
+| `chances` | info | each weapon's chance, weight over the row's sum (before the member's equip test drops some of them) |  |
+| `price` | u32 | the gold the smith asks | +36 |
 
 <!-- columns:end -->
