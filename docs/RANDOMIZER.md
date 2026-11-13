@@ -858,6 +858,16 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   bow, arrow or shell and quiver the Bow Knight's; its shoulder pads and second tail piece folded away (446 and
   451 polygons to its 486 and 491). Unpromoted only for now: Work/roster/recipes/weapons_dantares.json ->
   Work/newpacks_weapons. Beetle: both combat scenes (27/10), the armour following the draw and shot.
+- **On the enemy Bow Knight** (13 Nov, the owner: the Bow Knight of S1 chapter 6's battles, monster 7,
+  X8PC707.BIN): Dantares and Campbell (both centaur Knights) with an Arrow, their own armour on its rig the same
+  way, through makepack's stage "monster" (a monster's one model and attack as the base, the sprites from the
+  body's donor). The same skeleton again (legs, arms, bodies at the same places); the monster's arrow is three
+  parts in the hand opposite the bow, its plume and neck separate (folded), its tail two parts (the knight's
+  one tail on the root). Dantares 442 polygons; Campbell 495 with all his parts (his head 118, his pauldrons 40
+  each), so the monster's lighter horse rear body in his colours and no quiver: 483. Recipe
+  Work/roster/recipes/weapons_bk_enemy.json ("Dantares BK", "Campbell BK"); attack videos (scratch dvideo.py:
+  the opening battle's combats sent to stage X2ST008 and backdrop 8 in the test image, X014's scenery table
+  records 0 and 1; the unit's MP held at 0 so the AI attacks) in Work/videos.
 
 ## Roster
 
