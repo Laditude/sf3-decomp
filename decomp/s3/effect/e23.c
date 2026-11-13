@@ -331,7 +331,7 @@ ORIG(0x0604BBB4) void e23_init(void)
         }
 }
 
-/* the sparks (e22_sparks's twin; this block's task never draws them): two launched a frame (the next two of 32: the head
+/* the sparks (e22_sparks's twin; this block's task never draws them, unless option FIX_THOR_SPARKS): two launched a frame (the next two of 32: the head
  * point at the centre, the second 8.0 x a random offset away, a heading and a speed 10 x (1.0 + random / 2) as the
  * quad's normal), then every spark's tail points pulled towards the head (the fourth towards the third 0.8, the third
  * towards the second 0.6, the second towards the first 0.8), the head moved by the normal (variant 4: kept at or below
@@ -403,6 +403,11 @@ ORIG(0x0604BCBC) void e23_sparks(void)
         nr[1] += -0x20000;
         nr[2] += sgl_mulfx(sgl_sin((s16)(E23_ANGS[k] + 0x1000)), 0x30000);
     }
+    /* option FIX_THOR_SPARKS: the sparks' object queued for drawing, as e22_sparks does at this point (the camera looked
+     * through above, the two matrix calls below put it back). The original never queues it: the 32 sparks are moved
+     * every frame and nothing is drawn */
+    if (OPT_FIX_THOR_SPARKS)
+        sgl_cmd_queue_obj((u32)E23_SP_OBJ);
     s1st_15650();
     s1st_15650();
     E23_SPK2++;
