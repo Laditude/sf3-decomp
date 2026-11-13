@@ -895,6 +895,16 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   models dropped that frame, no freeze), then Proserpina 1,381, Shining 1,370, Chaos 1,258, Thor 1,236, the
   breaths about 1,110-1,230, Spark 1,167; every slot ran at the scene's usual rate (slot 52, the unfinished title
   effect, never ends, as known).
+- **512 is the defender model limit.** A lighter model when defending would need X014 to load a second sub-model for
+  side 1 (the defender's buffers); its animations need nothing new while the parts stay the same (they move whole
+  parts: polygons cut within parts, or parts folded to one polygon, keep the animation data as it is). Not done.
+- **Medion with a bow on Kate's rig** (13 Nov, the owner; a test): Kate's Sniper model (tier 1, weapon slot 1;
+  she has no tier-0 model) with Medion's parts **fitted**, as the two skeletons differ (her 32 parts to his 17,
+  shorter): makepack's body parts take {"part", "fit": "top" | "bottom" | "centre"} and a body "scale" (0.94):
+  each limb put by its top joint, the head by its neck, the chest by its waist; her skirt, hair and hip pieces
+  folded to one point each first (fold_parts: the mesh had passed its 0x8000 buffer with them kept). 498
+  polygons, mesh 0x7C18. Beetle: the bow drawn and shot with his arms (and her After Burner special, also with
+  him); videos and frame sheets in Work/videos.
 
 ## Roster
 
