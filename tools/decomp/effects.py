@@ -7,6 +7,7 @@ library and the block's own C, and EFFECT.BIN rebuilt from the built blocks.
     python -I tools/decomp/effects.py where BLOCK:ADDR|NAME   every copy of a function
     python -I tools/decomp/effects.py build [BLOCK...]        hybrids -> OUT/E<nn>.BIN (+ .txt), OUT/src/E<nn>.c
     python -I tools/decomp/effects.py links [BLOCK...]        every built library copy's words against its model's
+    python -I tools/decomp/effects.py audit [BLOCK...] [--data]  the built C's function words against the original's (wrong binds)
     python -I tools/decomp/effects.py cover [BLOCK...]        how much of each block is C -> OUT/cover.txt
     python -I tools/decomp/effects.py image [--out FILE]      EFFECT.BIN from the built blocks (the others original)
 
@@ -373,7 +374,15 @@ def resolve(bl, lib, block):
                     if 0 <= vr - s['addr'] < 0x100 and (best is None or s['addr'] > best['addr']): best = s
                 if best is None:
                     probs.append(f'{b["name"]} at {a:08X}: literal {vr:08X} in {b["file"]} has no LIB or LIBSYM'); continue
-                names.setdefault(best['name'], set()).add(vf - (vr - best['addr']))
+                at_here = vf - (vr - best['addr'])
+                names.setdefault(best['name'], set()).add(at_here)
+                j = lib_name.get(best['name'])
+                if j is not None and vr == best['addr']:          # a library FUNCTION named through a LIBSYM (13 Nov
+                    if j not in copies:                           # 2026, fa2eb89): the pool word here must be this
+                        why = why or f'WRONG BIND: names {best["name"]}, which the block has no copy of ({at_here:08X} is another function)'
+                    elif at_here not in copies[j]:                # block's own copy of that function, not whatever
+                        why = why or (f'WRONG BIND: binds {best["name"]} to {at_here:08X} where the copy here is at '
+                                      + ' '.join(f'{x:08X}' for x in sorted(copies[j])))
             for k, vs in names.items():
                 if len(vs) > 1: why = why or f'{k} would be {" and ".join(f"{v:08X}" for v in sorted(vs))}'
             cand[(i, a)] = ({k: min(vs) for k, vs in names.items()}, why)
@@ -561,6 +570,76 @@ def links(blocks):
     return bad
 
 
+def lit_words(m, code):
+    """every 32-bit literal (pool word) the instructions load: [(instruction pc, value)]"""
+    out = []
+    for pc in sorted(code):
+        ins = disasm.decode(m.w(pc), pc)
+        if ins.lit is not None and ins.litsize == 4 and m.inside(ins.lit) and ins.lit + 4 <= m.end:
+            out.append((pc, m.l(ins.lit)))
+    return out
+
+
+def span_words(m, lo, hi):
+    """the aligned 32-bit words of lo..hi (a function's code and pool: the pool words are the ones of interest; a
+    word of two instructions that looks like an address of the block is not met in practice)"""
+    return [m.l(x) for x in range((lo + 3) & ~3, hi - 3, 4) if m.inside(x) and x + 4 <= m.end]
+
+
+def audit(blocks, data=False):
+    """the static bind audit (13 Nov 2026, after fa2eb89: a library copy's call bound by NAME to a function that is
+    another address in that block, ef_end_fade2 for the original's ef_end_fade): every function the build replaced
+    with C (a library copy, or the block's own), compared with the block's ORIGINAL copy at the same address.
+    A block's own functions and variables sit at the same addresses in the hybrid as in the original (the build
+    moves only code, and a moved function is reached by its old address), so a correct bind gives the SAME address.
+    FUNCTIONS (strict, every function): the set of the block's own function starts its pool words name (the words the instructions load and the aligned words of its extent: either finder alone misses a pool after the function's end or a case behind a jump table) (calls, tasks and callbacks handed on). GCC loads a pointer
+    fewer times and in another order than the original's compiler, so sets, not sequences. DATA (data=True; library
+    copies only, informational): the set of in-area literal words that are not call targets; the C may reach a
+    variable as base + field where the original loads each, so a word counts as matched when the other side has one
+    within 0x400 of it. A swap of two variables inside one function is left to the tests.
+    -> the list of problems (empty: the binds agree)"""
+    bl, lib = Blocks(), Library()
+    bad, dat, miss = [], [], []
+    nb = nc = nown = ncall = ndata = 0
+    for block in blocks or sorted(bl.data):
+        if not os.path.exists(os.path.join(OUT, block + '.txt')): continue
+        present = resolve(bl, lib, block)[0]
+        linked = {a: lib.blocks[i]['name'] for i, v in present.items() for a in v}
+        built = built_copies(block)
+        hyb = open(os.path.join(OUT, block + '.BIN'), 'rb').read()
+        mh = disasm.Module(hyb[:used(hyb)], BASE)
+        mo = disasm.Module(bl.data[block][:used(bl.data[block])], BASE)
+        nb += 1
+        entries = set(bl.funcs[block]) | {BASE, BASE + 12, BASE + 24}
+        for a, (c, at) in sorted(built.items()):
+            kind = linked.get(a)
+            if a not in bl.funcs[block] and a - 2 in bl.funcs[block]: continue          # (a start with a push word before the finder's: E13's main task; its words are not comparable)
+            if a not in bl.funcs[block]: miss.append(f'{block}:{a:08X}: not a function of the original'); continue
+            nc, nown = nc + bool(kind), nown + (not kind)
+            wo = span_words(mo, a, min(min((x for x in bl.funcs[block] if x > a), default=AREA_END), bl.funcs[block][a]['end'] + 0x40)) + [v for _, v in lit_words(mo, set(bl.funcs[block][a]['code']) | mo.walk(a)[0])]
+            wh = span_words(mh, at, at + len(c)) + [v for _, v in lit_words(mh, mh.walk(at)[0])]
+            so, sh = {v for v in wo if v in entries}, {v for v in wh if v in entries}
+            ncall += len(so)
+            who = f'{block}:{a:08X} {kind or "own"}'
+            if so != sh:
+                bad.append(f'{who}: names {" ".join(f"{v:08X}" for v in sorted(so - sh)) or "-"} in the original, '
+                           f'{" ".join(f"{v:08X}" for v in sorted(sh - so)) or "-"} in the C instead')
+            if data and kind:
+                do = {v for v in wo if BASE <= v < AREA_END and v not in entries}
+                dh = {v for v in wh if BASE <= v < AREA_END and v not in entries}
+                ndata += len(do)
+                lo = sorted(v for v in do if not any(abs(v - w) < 0x400 for w in dh))
+                lh = sorted(v for v in dh if not any(abs(v - w) < 0x400 for w in do))
+                if lo or lh:
+                    dat.append(f'{who}: data {" ".join(f"{v:08X}" for v in lo) or "-"} in the original only, '
+                               f'{" ".join(f"{v:08X}" for v in lh) or "-"} in the C only')
+    for x in bad + dat + miss: print(x)
+    print(f'audit: {nb} blocks, {nc} library copies and {nown} own functions checked, {ncall} function words'
+          + (f', {ndata} data words (library copies)' if data else '') + f', {len(bad)} function mismatches'
+          + (f', {len(dat)} data mismatches' if data else '') + f', {len(miss)} not found')
+    return bad + dat + miss
+
+
 # the compiler's runtime linked into every block, left as it is (as 1ST's helpers are): SHC's logical shift right
 # (r4 >> r5, a computed jump into a chain of shifts), lib_effect.c's ef_lshr. cover counts its copies apart ('rt')
 RUNTIME = [('E06', 0x0604CC68)]
@@ -663,8 +742,9 @@ def where(arg):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['scan', 'dis', 'where', 'build', 'links', 'cover', 'image'])
+    ap.add_argument('cmd', choices=['scan', 'dis', 'where', 'build', 'links', 'audit', 'cover', 'image'])
     ap.add_argument('args', nargs='*')
+    ap.add_argument('--data', action='store_true', help='audit: also the library copies data words (informational)')
     ap.add_argument('--out', help='image: the file to write (default OUT/EFFECT.BIN)')
     a = ap.parse_args()
     if a.cmd == 'scan': scan()
@@ -672,6 +752,7 @@ def main():
     elif a.cmd == 'where': where(a.args[0])
     elif a.cmd == 'build': build([bname(x) for x in a.args])
     elif a.cmd == 'links': sys.exit(1 if links([bname(x) for x in a.args]) else 0)
+    elif a.cmd == 'audit': sys.exit(1 if audit([bname(x) for x in a.args], a.data) else 0)
     elif a.cmd == 'cover': cover([bname(x) for x in a.args])
     else: image(a.out, [bname(x) for x in a.args] or None)
 
