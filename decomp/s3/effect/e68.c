@@ -13,8 +13,6 @@
 #include "effect.h"
 
 #define E68_SECOND      (*(u8 *)0x0604C338)         /* variants 5-8 (the variant is reduced by 4) */
-#define E68_JOB_TEX     0x0604C33C                  /* DSP job record: the 16 x 32 texture (+48 its VDP1 address) */
-#define E68_COEF        ((s32 *)0x0604C378)         /* 4 constants (the block's data) */
 #define E68_JOB_FLICK   0x0604C388                  /* the flicker job (17) */
 #define E68_JOB_A       0x0604C3B0                  /* the big texture's (34; +48 its VDP1 address) */
 #define E68_MESH_T      (*(s32 *)0x0604C3EC)        /* e68_mesh_draw's frames */
@@ -29,7 +27,6 @@
 #define E68_ANG         (*(s32 *)0x0604C40C)        /* the lights' angle (x 0x1000; +2 a frame) */
 #define E68_TEX         ((u16 *)0x0604C940)         /* [0] the 32 x 128 texture's handle, [1-16] its slices */
 #define E68_PAL         ((u16 *)0x0604C980)         /* 128 colours (CRAM 0x100) */
-#define E68_TAB         0x0604CA80                  /* 16 pairs of halves (the first of each is set; e68_wave_init) */
 #define E68_MID         ((s32 *)0x0604EAD0)         /* the near side's centre ([1] = -20.0) */
 #define E68_MID2        ((s32 *)0x0604EAF0)
 #define E68_RING_PTS    ((s32 (*)[3])0x0604EB00)    /* 2 x 17 */
@@ -88,19 +85,7 @@ ORIG(0x0604B0AC) void e68_pal(void)
     s1st_cram_queue((u32)E68_PAL, 0x100, 0x80);
 }
 
-/* the 4 x 4 table (word [4a + b] = constant b x (1.0 - 0.0305 a)), the colours, a 16 x 32 texture and the job that
- * shows it (shared with block 65) */
-ORIG(0x0604B404) void e68_wave_init(void)
-{
-    s32 a, b, d = 0, h;
-    for (a = 0; a <= 3; a++, d += 0x7D0)
-        for (b = 0; b <= 3; b++)
-            ((s16 (*)[2])E68_TAB)[a * 4 + b][0] = sgl_mulfx(0x2000 - d, E68_COEF[b]);
-    e68_pal();
-    h = ef_handle_new();
-    F32(E68_JOB_TEX, 48) = s1st_tex_set(h, 16, 32, 2, 0, 16);
-    s1st_dsp_tick(ef_dsp_new(34, E68_JOB_TEX, 0, 0));
-}
+/* (e68_wave_init B404 is the shared fx_wave_init in lib_fx.c) */
 
 /* the ramp function passed to ef_ramps_fn and fx_ramps_near (the finder missed it until 13 Nov: effects.py _uses):
  * an odd argument gives 0x8000; else by ef_variant 1: 0xFFF0, 2: 0xFE10, 3: 0xC3FF, otherwise 0xC3F0 */
@@ -262,7 +247,7 @@ ORIG(0x0604BBC8) s32 e68_start(void)
         *t = ef_handle_new();
         ef_tex_part(*t, E68_TEX[0], (E68_SECOND ? 48 : 24) + 4 * j, 4, 2);
     }
-    e68_wave_init();
+    fx_wave_init();
     e68_mesh_init();
     e68_ring_init();
     ef_light_set(0xB333, 0xB333, 0xB333);

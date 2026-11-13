@@ -2690,3 +2690,25 @@ LIB(E45, 0x0604BB54) void fx_ramp2_init(void)
         }
     x014_model_items(EF_SIDE0, (u32)ef_attr_flat3);
 }
+
+/* ---- written from block 68's copy (blocks 65, 68): LIB(E68, addr), LIBSYM(E68, addr) */
+LIBSYM(E68, 0x06049E6C) extern s32 ef_dsp_new(s32 kind, u32 params, u32 cb, s32 period);
+LIBSYM(E68, 0x0604A858) extern s32 ef_handle_new(void);
+LIBSYM(E68, 0x0604B0AC) extern void fx_wave_pal(void);          /* the block's colours (block 65's twin is its own function) */
+LIBSYM(E68, 0x0604C33C) extern s32 fx_wave_job[15];             /* DSP job record: the 16 x 32 texture (+48 its VDP1 address) */
+LIBSYM(E68, 0x0604C378) extern s32 fx_wave_coef[4];             /* 4 constants (the block's data) */
+LIBSYM(E68, 0x0604CA80) extern s16 fx_wave_tab[16][2];          /* 16 pairs of halves (the first of each is set) */
+
+/* the 4 x 4 table (word [4a + b] = constant b x (1.0 - 0.0305 a)), the colours, a 16 x 32 texture and the job that
+ * shows it (blocks 65, 68) */
+LIB(E68, 0x0604B404) void fx_wave_init(void)
+{
+    s32 a, b, d = 0, h;
+    for (a = 0; a <= 3; a++, d += 0x7D0)
+        for (b = 0; b <= 3; b++)
+            fx_wave_tab[a * 4 + b][0] = sgl_mulfx(0x2000 - d, fx_wave_coef[b]);
+    fx_wave_pal();
+    h = ef_handle_new();
+    fx_wave_job[12] = s1st_tex_set(h, 16, 32, 2, 0, 16);
+    s1st_dsp_tick(ef_dsp_new(34, (u32)fx_wave_job, 0, 0));
+}
