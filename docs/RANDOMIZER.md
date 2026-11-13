@@ -905,7 +905,12 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   fitted by its neck onto her head it sank 2 units into his chest, the owner); her skirt, hair and hip pieces
   folded to one point each first (fold_parts: the mesh had passed its 0x8000 buffer with them kept). 498
   polygons, mesh 0x7C18. Beetle: the bow drawn and shot with his arms (and her After Burner special, also with
-  him); videos and frame sheets in Work/videos.
+  him); videos and frame sheets in Work/videos. **Textures have a side's limit too:** the first build carried
+  0x231C0 bytes of textures (Kate's for the folded pieces kept, his left and right limbs' twice) and in Beetle
+  everything below his stomach drew with other texels (the owner saw Kate's skirt); a combat side holds 0x1C000
+  (X014 copies the rest elsewhere while the textures keep their first addresses). makepack now leaves out
+  textures nothing draws and keeps identical ones once (compact_textures, after a body transplant): 0x18670, his
+  armour whole in Beetle; and warns past 0x1C000.
 
 ## Roster
 
