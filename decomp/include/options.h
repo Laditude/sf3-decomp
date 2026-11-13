@@ -172,4 +172,14 @@
 #define OPT_FIX_SYNTESIS_KEY 0
 #endif
 
+/* EFFECT.BIN block 23 (Thor's summon; decomp/s3/effect/e23.c, e23_sparks at 0x0604BCBC): the frame task moves 32 sparks
+ * every frame (set up by e23_init) but never queues their object, so nothing is drawn; block 22 (Thanatos) ends its
+ * e22_sparks with sgl_cmd_queue_obj of the same object. With the option e23_sparks queues E23_SP_OBJ the same way. The
+ * user, 13 Nov 2026 ("the Thor Spark arc"). catalog bug-fixes/thor-sparks-fix.json. Effect C: a build takes it from
+ * HYBRID_EXTRA_CFLAGS (tools/decomp/effects.py build 23), and the index lists it as "other C". Definitive, in the
+ * presets */
+#ifndef OPT_FIX_THOR_SPARKS
+#define OPT_FIX_THOR_SPARKS 0
+#endif
+
 #endif
