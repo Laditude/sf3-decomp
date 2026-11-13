@@ -5,12 +5,16 @@ builder can't make yet. Pass 1 has one recipe, the Reference image (decomp_image
 Every finished image gets a build record beside its .cue: <name>.sf3sync.json (what was built, from which discs,
 with which mods and settings). The Discs and Patch tabs read it to recognise the builder's own images.
 
-Build options (decomp/include/options.h; a mod's manifest names them in "options"): the engine modules whose C tests
-an option are rebuilt with the chosen ones on (tools/decomp/build_modules.py --pack --pack-keep --profile), into
-<output folder>/build_work/<image name>/modules; the other modules are the project's packed builds, copied beside
-them into .../merged with the rebuilt ones over them (manifest.json kept consistent), and decomp_image.py reads that
-folder (--modules). With no option chosen the plain Reference build runs, as before. The scene C uses no option today
-(checked when a build starts: a scene file naming one would stop the build).
+Build options (decomp/include/options.h; a mod's manifest names them in "options"; tools/decomp/option_index.py says
+which C tests each). The engine modules whose C tests an option are rebuilt with the chosen ones on
+(tools/decomp/build_modules.py --pack --pack-keep --profile) into <output folder>/build_work/<image name>/modules; the
+others are the project's packed builds, copied beside them into .../merged with the rebuilt ones over them
+(manifest.json kept consistent), and decomp_image.py reads that folder (--modules). The scene files whose C tests an
+option (13 Nov 2026) are rebuilt per disc (tools/decomp/scenes.py build, SCENES_PACK=1, HYBRID_EXTRA_CFLAGS from the
+choices) into .../scenes_<disc>, kept in Work/builder/scene_cache by (the file's C, the options it tests that are on,
+the headers and libraries, the original) so the next build with the same choices reuses them, and decomp_image.py lays
+them over its scene set (--scenes). A rebuilt scene file must keep every function in C, or the build stops naming the
+option and the file. With no option chosen the plain Reference build runs, as before.
 """
 import os, re, sys, json, time, shutil, datetime
 
@@ -65,31 +69,130 @@ def s3_reference_info():
     return out
 
 
+_index_mod = None
+
+
+def option_index():
+    """tools/decomp/option_index.py's index of the project's C (cached under the builder's data folder)"""
+    global _index_mod
+    if _index_mod is None:
+        d = app_paths.repo_path('tools', 'decomp')
+        if d not in sys.path: sys.path.append(d)
+        import option_index as oi
+        _index_mod = oi
+    return _index_mod.index(_work('builder', 'option_index.json'))
+
+
 def option_modules(options):
-    """{module: [options]} of the engine modules whose C (decomp/s3/<module>.c) tests one of OPTIONS; Failed when
-    other C (a scene file) names one: that build isn't supported yet"""
-    out, root = {}, app_paths.repo_path('decomp')
-    for d, _, files in os.walk(root):
-        for f in sorted(files):
-            if not f.endswith('.c'): continue
-            path = os.path.join(d, f)
-            txt = open(path, encoding='utf-8', errors='replace').read()
-            hit = [o for o in options if re.search('(?<![A-Za-z0-9_])OPT_' + re.escape(o) + '(?![A-Za-z0-9_])', txt)]
-            if not hit: continue
-            if os.path.dirname(path) == os.path.join(root, 's3') and re.fullmatch(r'(x\d+|1st)\.c', f):
-                out.setdefault(f[:-2].upper(), []).extend(hit)
-            else:
-                raise Failed(f'The option {hit[0]} is used by {f}, which this builder doesn\'t rebuild for options yet.')
+    """{module: [options]} of the engine modules whose C (decomp/s3/<module>.c) tests one of OPTIONS; Failed for an
+    option no C tests, or one only a scene library or the layer tests (this builder can't rebuild that)"""
+    idx, out = option_index(), {}
     for o in options:
-        if not any(o in v for v in out.values()):
-            raise Failed(f'The option {o} changes no engine part this builder knows how to rebuild.')
+        r = idx.get(o)
+        if not r or not (r['modules'] or r['scenes'] or r['libs'] or r['other']):
+            raise Failed(f'The option {o} changes nothing: no part of the game\'s code tests it.')
+        if r['libs']:
+            raise Failed(f'The option {o} is tested by the scene library ({r["libs"][0]}), which this builder doesn\'t rebuild for options.')
+        if not r['modules'] and not r['scenes']:
+            raise Failed(f'The option {o} changes no engine part or scene file this builder knows how to rebuild.')
+        for m in r['modules']: out.setdefault(m, []).append(o)
     return out
 
 
-def build_with_options(job, options, work):
-    """rebuilds the modules the OPTIONS touch and merges them over the project's packed ones; returns the merged
-    folder (decomp_image.py --modules)"""
+def option_scenes(options, discs):
+    """{disc: {X1 name (no extension): [options it tests]}} of the scene files of DISCS whose C tests one of OPTIONS"""
+    idx, out = option_index(), {}
+    for o in options:
+        for d, names in idx.get(o, {}).get('scenes', {}).items():
+            if d in discs:
+                for n in names: out.setdefault(d, {}).setdefault(n, []).append(o)
+    return out
+
+
+def _sha(*parts):
+    import hashlib
+    h = hashlib.sha1()
+    for p in parts:
+        h.update(p if isinstance(p, bytes) else str(p).encode())
+        h.update(b'\0')
+    return h.hexdigest()
+
+
+def _scene_context(disc):
+    """a hash of what a scene file's build reads besides its own C: the headers, the scene libraries"""
+    import glob
+    root = app_paths.repo_path('decomp')
+    files = sorted(glob.glob(os.path.join(root, 'include', '*.h')) + glob.glob(os.path.join(root, 's3', 'scenes', 'lib*.c'))
+                   + glob.glob(os.path.join(root, disc.lower(), 'scenes', 'lib*.c')))
+    return _sha(*[open(f, 'rb').read() for f in files])
+
+
+def _scene_key(disc, name, opts, ctx_hash):
+    """the cache key of a rebuilt scene file: its C, the options it tests that are on, and (so a stale file is never
+    reused) what it reads besides: the headers, the libraries, the original it is built from"""
+    c = app_paths.repo_path('decomp', disc.lower(), 'scenes', name.lower() + '.c')
+    orig = _work('S3', 'scenes', name + '.BIN') if disc == 'S3' else _work('decomp_build', disc, 'originals', name + '.BIN')
+    return _sha(open(c, 'rb').read(), ','.join(sorted(opts)), ctx_hash, open(orig, 'rb').read() if os.path.isfile(orig) else b'')
+
+
+def build_scene_options(job, options, work, discs):
+    """rebuilds the scene files of DISCS whose C tests an option that is on (tools/decomp/scenes.py build, packed, the
+    options as -DOPT_<NAME>=1), reusing the ones built before with the same choices; returns {disc: folder of the
+    rebuilt X1*.BIN (+ .txt)}, {disc: [names]}. A file with a function that stays original stops the build."""
+    found = option_scenes(options, discs)
+    folders, names = {}, {}
+    cache_root = _work('builder', 'scene_cache')
+    flags = ' '.join(f'-DOPT_{o}=1' for o in sorted(options))
+    for disc, files in sorted(found.items()):
+        dst = os.path.join(work, 'scenes_' + disc)
+        if os.path.isdir(dst): shutil.rmtree(dst)
+        os.makedirs(dst)
+        ctx = _scene_context(disc)
+        keys = {n: _scene_key(disc, n, o, ctx) for n, o in files.items()}
+        have = {n for n, k in keys.items() if os.path.isfile(os.path.join(cache_root, disc, k, n + '.BIN'))}
+        miss = sorted(set(files) - have)
+        nopt = len({o for v in files.values() for o in v})
+        job.say(f'Rebuilding {len(files)} {disc} scene file{"s" if len(files) != 1 else ""} for {nopt} change'
+                f'{"s" if nopt != 1 else ""}' + (f' ({len(have)} already built with these choices).' if have else '.'))
+        if miss:
+            out = os.path.join(work, 'scenes_build_' + disc)
+            if os.path.isdir(out): shutil.rmtree(out)
+            os.makedirs(out)
+            seen = []
+            rc = job.run([sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'scenes.py'), 'build', '--disc', disc]
+                         + [n + '.BIN' for n in miss], cwd=app_paths.REPO,
+                         env={'SCENES_OUT': out, 'SCENES_PACK': '1', 'HYBRID_EXTRA_CFLAGS': flags}, on_line=seen.append)
+            if rc: raise Failed('Rebuilding the scene files stopped with an error. The lines above say where.')
+            held = [ln.split()[0][:-4] for ln in seen if re.match(r'\s+X1\S+\.BIN \S+ C \d+ slot \d+', ln)]
+            done = [m for m in (re.match(r'(\d+) files built, (\d+) functions in C, \d+ moved within their file, (\d+) kept original', ln)
+                                for ln in seen) if m]
+            if held or not done or int(done[-1].group(3)):
+                bad = sorted(set(held)) or miss
+                opts = sorted({o for n in bad for o in files.get(n, [])})
+                raise Failed(f'The scene file{"s" if len(bad) != 1 else ""} {", ".join(bad)} can\'t be rebuilt with '
+                             f'{", ".join(opts)} on: some of its code no longer fits where the original\'s was, so it would stay '
+                             'as the original. Turn that change off, or tell the developer.')
+            for n in miss:
+                if not os.path.isfile(os.path.join(out, n + '.BIN')): raise Failed(f'The scene file {n} wasn\'t built.')
+                kd = os.path.join(cache_root, disc, keys[n])
+                os.makedirs(kd, exist_ok=True)
+                for ext in ('.BIN', '.BIN.txt'):
+                    if os.path.isfile(os.path.join(out, n + ext)): shutil.copy2(os.path.join(out, n + ext), os.path.join(kd, n + ext))
+        for n in files:
+            for ext in ('.BIN', '.BIN.txt'):
+                src = os.path.join(cache_root, disc, keys[n], n + ext)
+                if os.path.isfile(src): shutil.copy2(src, os.path.join(dst, n + ext))
+        folders[disc], names[disc] = dst, sorted(files)
+    return folders, names
+
+
+def build_with_options(job, options, work, discs=('S3',)):
+    """rebuilds what the OPTIONS touch: the engine modules (merged over the project's packed ones; returns that folder,
+    decomp_image.py --modules, or None when no module is touched) and the scene files of DISCS ({disc: folder},
+    decomp_image.py --scenes, and {disc: names})"""
     mods = option_modules(options)
+    scenes = build_scene_options(job, options, work, discs)
+    if not mods: return None, scenes
     packed = _work('decomp_build', 'S3', 'modules_packed')
     rebuilt, merged = os.path.join(work, 'modules'), os.path.join(work, 'merged')
     for d in (rebuilt, merged):
@@ -115,7 +218,7 @@ def build_with_options(job, options, work):
         try: os.link(src, dst)
         except OSError: shutil.copy2(src, dst)
     json.dump([new.get(m['module'], m) for m in man], open(os.path.join(merged, 'manifest.json'), 'w'), indent=1)
-    return merged
+    return merged, scenes
 
 
 def s3_reference_run(job, plan, ctx):
@@ -130,7 +233,10 @@ def s3_reference_run(job, plan, ctx):
     extra = []
     if plan.get('options'):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
-        extra = ['--modules', build_with_options(job, plan['options'], work)]
+        merged, (scene_dirs, scene_names) = build_with_options(job, plan['options'], work, ('S3',))
+        if merged: extra += ['--modules', merged]
+        if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
+        plan['rebuilt_scenes'] = scene_names
 
     def progress(ln):                       # the tool's lines, in plain words (its own words stay in the tool output)
         m = re.match(r'S3 scene files: (\d+) relinked, (\d+) packed, (\d+) original .*modules: (\d+)', ln)
@@ -181,7 +287,7 @@ def write_record(prefix, plan, ctx):
     rec = {'format': 1, 'builder': app_paths.VERSION, 'built': datetime.datetime.now().isoformat(timespec='seconds'),
            'image': os.path.basename(prefix) + '.cue', 'preset': plan['preset'],
            'preset_name': cat.items[plan['preset']]['name'], 'target': plan.get('target'), 'mods': plan['on'],
-           'options': plan['options'],
+           'options': plan['options'], 'scene_files_rebuilt': plan.get('rebuilt_scenes') or {},
            'settings': plan['settings'],
            'discs': {s: {k: d.get(k) for k in ('product', 'version', 'title', 'translated', 'translation_version')}
                      for s, d in ctx['discs'].items() if s in [x['slot'] for x in plan['discs']]}}

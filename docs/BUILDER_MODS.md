@@ -236,6 +236,21 @@ gets a build record beside its `.cue`, `<name>.sf3sync.json`: the edition, targe
 identity of each disc it came from. The Discs tab recognises the builder's images by it, and Patch an image starts
 from it.
 
+**Options in a build (13 Nov 2026).** `tools/decomp/option_index.py` lists, per option, the engine modules and, per disc,
+the scene files whose C tests it (`python -I tools/decomp/option_index.py [OPTION]`; cached by the C files' hashes in
+`Work/builder/option_index.json`). `catalog.py --check` reports an item whose option no C tests ("changes nothing").
+`recipes.build_with_options` then rebuilds only what the chosen options touch: the engine modules
+(`build_modules.py --profile`, merged over the packed ones) and, per disc, the scene files (`scenes.py build --disc D`
+with `SCENES_OUT` in the job's folder, `SCENES_PACK=1`, `HYBRID_EXTRA_CFLAGS=-DOPT_<NAME>=1 ...`). A rebuilt scene
+file must keep every function in C; if one stays original the build stops, naming the option and the file. The rebuilt
+files are kept in `Work/builder/scene_cache` by (the file's C, the options it tests that are on, the headers and
+scene libraries, the original), so the next build with the same choices reuses them; `decomp_image.py --scenes DIR`
+lays them over the project's relinked or packed scene set. With no option on, nothing is rebuilt and the set is the
+project's. The build record lists `options` and `scene_files_rebuilt`. `banks_build.py` no longer has a fixed flag
+list: `--options NAME,NAME` (the builder's choices) or, without it, the scenario's Complete preset's locked items and
+defaults from the catalog (`BANKS_OPT_FLAGS` still overrides for tests); Reference passes none. Only the S3 image is
+written by the builder today; the other discs' scene files are rebuilt by the same function when their recipes exist.
+
 Discs: each scenario slot takes either the translation's image or the original disc. A mod's `disc_forms` can demand
 one; otherwise either does. With an original Japanese disc, the plan says the English text and art come from the
 translation's patch folder. Today the builder only identifies original discs; building from them comes later.

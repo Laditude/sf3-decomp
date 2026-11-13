@@ -89,7 +89,7 @@ def main():
     ap.add_argument('--no-relinked', action='store_true', help='packed hybrids for every scene file')
     ap.add_argument('--modules', help='DIR of the packed engine modules + manifest.json (default '
                     'Work/decomp_build/S3/modules_packed); a build with options on passes a merged folder')
-    ap.add_argument('--scenes', help='DIR of scene files rebuilt with options on (X1*.BIN): they replace the project's')
+    ap.add_argument('--scenes', help='DIR of scene files rebuilt with options on (X1*.BIN): they replace the project ones')
     ap.add_argument('--stage-only', action='store_true', help='stage the scene files, no image')
     ap.add_argument('--original', default='', help='NAME[,NAME...]: scene files left as the disc has them')
     ap.add_argument('--test', action='store_true', help='a test image: every relinked file, tested or not, the others '

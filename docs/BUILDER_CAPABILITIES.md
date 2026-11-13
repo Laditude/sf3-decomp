@@ -28,6 +28,8 @@ The mod format itself (keys, local ids, the load order, manifest.csv, requiremen
   - With every option off, a file is byte-identical to the project's (already the rule).
 - **Player sees:** nothing new. The fixes simply work when ticked, with "Rebuilding 3 scene files for 2 changes" in the build log.
 
+**Built (13 Nov 2026):** `tools/decomp/option_index.py`; the catalog check's "changes nothing" problem; `recipes.build_scene_options` / `build_with_options` (cache `Work/builder/scene_cache`, "Rebuilding N <disc> scene files for M changes" in the log, a `Failed` naming the option and file when a function stays original); `decomp_image.py --scenes`; `banks_build.py --options` (default: the Complete preset's catalog defaults). With the three S1 scene options on, only X1BTL114, X1RINJIN, X1STRI_H, X1JIN01 and X1OBAJIN change, byte-identical to a direct `scenes.py build`; about 20 s the first time, instant from the cache. See BUILDER_MODS.md, "The build plan and the build record".
+
 **Questions:** none; this is development.
 
 ## 2. Test-play
