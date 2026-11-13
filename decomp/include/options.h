@@ -172,4 +172,16 @@
 #define OPT_FIX_SYNTESIS_KEY 0
 #endif
 
+/* S2 X1BTL227 (battle 27): the table-2 barrels (slots 33 and 34) and the ruins front's table-4 barrels (slots 33 and 34)
+ * carry the same "broken" flags, 0x92D and 0x92E. X012 deploys a barrel dead when its flag is set (0x060752BE), and the
+ * battle's header hook sets it for every dead barrel, so breaking one in one table makes its twin in the other vanish
+ * once the battle is loaded from a save. With the option the table-4 barrels take flags of their own, 0x927 (slot 33)
+ * and 0x918 (slot 34): numbers no S2 scene, table or code uses (the gaps in the barrel block 0x910-0x931). DATA_AT
+ * writes the two s16 fields (X1BTL227 0x0606365A and 0x0606368E). The user, 12 Nov 2026 (question 41c). BUGS_AND_FIXES
+ * §1 "Battle 27 barrels vanish on reload"; catalog bug-fixes/sc2-battle-27-barrel-fix.json. Scene data. Definitive,
+ * in the presets */
+#ifndef OPT_FIX_BATTLE27_BARRELS
+#define OPT_FIX_BATTLE27_BARRELS 0
+#endif
+
 #endif
