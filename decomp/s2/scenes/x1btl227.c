@@ -4,6 +4,16 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
+
+/* option FIX_BATTLE27_BARRELS (options.h): table 4 (the ruins front, 0x06062F6A) has its two
+ * barrels (slots 33 and 34, monster 0x5F) on the "broken" flags 0x92D and 0x92E, the flags of table 2's barrels at the
+ * same slots; each barrel's flag is the s16 at +50 of its 0x34-byte slot (table + 0x0A + 0x34 * slot). They get flags of
+ * their own: 0x927 and 0x918, which nothing else in S2 uses. Only those two s16 are written, here, data and no
+ * function's text */
+#if OPT_FIX_BATTLE27_BARRELS
+DATA_AT(0x0606365A) const u8 x1btl227_t4_barrel33_flag[2] = { 0x09, 0x27 };
+DATA_AT(0x0606368E) const u8 x1btl227_t4_barrel34_flag[2] = { 0x09, 0x18 };
+#endif
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
 #define f_0605E7C0 ((s32 (*)())FN(0x0605E7C0))
 #define f_0605E828 ((s32 (*)())FN(0x0605E828))

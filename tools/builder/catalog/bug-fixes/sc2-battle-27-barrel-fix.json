@@ -3,15 +3,25 @@
   "id": "tp-sc2-battle-27-barrel-fix",
   "kind": "mod",
   "name": "Barrel ID",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "summary": "Barrels that share an ID with enemies are moved to empty slots.",
   "applies_to": [
     "S2"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_BATTLE27_BARRELS"
   },
+  "changes": [
+    "In battle 27 the ruins front's two barrels have broken flags of their own, so breaking a barrel no longer makes the matching one of the other table vanish after a load (S2)"
+  ],
+  "discs": [
+    "S2"
+  ],
+  "options": [
+    "FIX_BATTLE27_BARRELS"
+  ],
   "description": [
     "Barrels with the same ID as enemies are reassigned to empty slots.",
     "In the translation patcher this is \"Sc2 Battle 27 Barrel Fix\": The barrels no longer vanish after you load a save."
@@ -21,5 +31,6 @@
     "translation_patcher_item": "Sc2 Battle 27 Barrel Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "12 Nov 2026 (the user, question 41c): a bug; our own fix (the patcher's is out of the port). In the presets, not on by default (Reference is the default build)."
+  "x-decided": "12 Nov 2026 (the user, question 41c): a bug; our own fix (the patcher's is out of the port). In the presets, not on by default (Reference is the default build).",
+  "x-built": "13 Nov 2026: engine option FIX_BATTLE27_BARRELS (decomp/include/options.h), S2 scene data decomp/s2/scenes/x1btl227.c (DATA_AT: table 4's slots 33 and 34 take the flags 0x927 and 0x918, free in S2)."
 }
