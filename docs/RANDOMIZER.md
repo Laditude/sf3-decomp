@@ -885,6 +885,16 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   2,500 can't be reached in a combat: two fighters (the defender at most 512, a model's mesh at most 0x8000
   bytes, about 640 polygons of real geometry) and the stage come to about 1,400-1,500. Textures are a separate
   budget (both fighters' share VDP1 memory; a model at most 0x2C000).
+- **What the game itself uses** (13 Nov; scratch polysurvey.py, effectsurvey.py, the GS-9203 disc): no model
+  passes 512 polygons. The force: Penn, Penko, Marky, Unoma and Gracia 512 at most (promoted), Turk and Pendolf
+  511, Campbell, Isabella and Brigit 510; the fewest Hagane 315. Monsters: Galm 512, Jane 509, Rogan 507, Bulzome
+  502. Summon creatures (which take the caster's place): Demon King 510, Thor 507, Zephyrus 456, Tiamat and
+  Hell Dragon 438, Proserpina 429, Thanatos 411, Golem 404, Phoenix 286, Wendigo 156. Every EFFECT.BIN slot played
+  in battle 1's first combat (X014's spell -> slot table set in RAM, a 483-polygon caster against a Masked Monk of
+  398; 934 polygons on screen before the effect): the most in a frame, Tremor 1,603 (past SGL's 1,500, so some
+  models dropped that frame, no freeze), then Proserpina 1,381, Shining 1,370, Chaos 1,258, Thor 1,236, the
+  breaths about 1,110-1,230, Spark 1,167; every slot ran at the scene's usual rate (slot 52, the unfinished title
+  effect, never ends, as known).
 
 ## Roster
 
