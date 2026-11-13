@@ -22,6 +22,10 @@ Scans the generated sources of a build (<build>/src/X1*.c: every function compil
 is listed with its copies' values: one edit there changes every copy.
 
     python -I tools/decomp/call_args.py [--disc S3|S1|S2|PD ...] [--apply] [FILE ...]
+
+--own (13 Nov 2026) lists the same fault for calls to the scene file's own functions (its C, a library copy, or code
+kept as the original's through FN()): the callee's count is its C's parameters capped by the argument registers its
+original code reads before writing them; nothing is changed (the missing values are mostly the caller's variables).
 """
 import os, re, sys, glob, json, struct, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -255,6 +259,128 @@ def stack_short(disc, files):
                         src, ln = where(text, pos)
                         out.append(dict(file=file, func=a, src=src, line=ln + body[:s].count('\n'), call=body[s:e],
                                         tgt=tgt, n=nargs(args), k=k))
+    return out
+
+
+FN_DEF = re.compile(r'#define\s+(\w+)\s+\(\(\w+ \(\*\)\(\)\)\s*FN\(0x([0-9A-Fa-f]{8})\)\)')   # a file's own address
+REG_RE = re.compile(r'\br(\d+)\b')
+PURE_WRITES = {'mov', 'mov.b', 'mov.w', 'mov.l', 'mova', 'movt', 'extu.b', 'extu.w', 'exts.b', 'exts.w', 'neg', 'not',
+               'swap.b', 'swap.w', 'sts', 'stc', 'negc'}
+READ_ONLY = {'cmp/eq', 'cmp/hs', 'cmp/ge', 'cmp/hi', 'cmp/gt', 'tst', 'cmp/str', 'cmp/pz', 'cmp/pl', 'div0s', 'mul.l',
+             'mulu.w', 'muls.w', 'dmulu.l', 'dmuls.l', 'lds', 'ldc', 'jmp', 'jsr', 'braf', 'bsrf'}
+
+
+def reads_writes(i):
+    """(registers read, registers written) by an instruction (disasm.decode's Insn), from its operands"""
+    ops = str(i.ops)
+    parts = [p.strip() for p in re.split(r',(?![^(]*\))', ops)] if ops else []
+    rd, wr = set(), set()
+    if not parts: return rd, wr
+    for p in parts[:-1]:
+        rd.update(int(x) for x in REG_RE.findall(p))
+        if '@' in p and '+' in p: wr.update(int(x) for x in REG_RE.findall(p))      # @Rm+
+    last = parts[-1]
+    m = re.fullmatch(r'r(\d+)', last)
+    if m:
+        wr.add(int(m.group(1)))
+        if i.mn not in PURE_WRITES or len(parts) == 1: rd.add(int(m.group(1)))      # add, shifts ... read it too
+    else:
+        rd.update(int(x) for x in REG_RE.findall(last))                            # a store's address register
+        if '@-' in last: wr.update(int(x) for x in REG_RE.findall(last))
+    if i.mn in READ_ONLY or i.mn in ('lds.l', 'ldc.l', 'mac.w', 'mac.l', 'tas.b'):
+        rd.update(int(x) for x in REG_RE.findall(ops))
+        if i.mn in READ_ONLY: wr.clear()
+    return rd, wr
+
+
+def args_read(code, start, end):
+    """the argument registers (r4-r7) the original function at start reads before writing them on some path (a call
+    reads none and leaves r0-r7 unknown; only code reachable from start, up to end): its register-argument count is the
+    highest of them - 3 (13 Nov 2026)"""
+    from disasm import decode
+    rd16 = lambda a: int.from_bytes(code[a - BASE:a - BASE + 2], 'big')
+    states, work, found, n = {start: frozenset()}, [start], set(), 0
+
+    def merge(pc, written):
+        if not (start <= pc < end - 1): return
+        old = states.get(pc)
+        if old is None: states[pc] = frozenset(written); work.append(pc); return
+        new = old & written
+        if new != old: states[pc] = new; work.append(pc)
+
+    def eff(pc, written):
+        r, w = reads_writes(decode(rd16(pc), pc))
+        found.update(x for x in r if 4 <= x <= 7 and x not in written)
+        return set(written) | w
+
+    while work and n < 20000:
+        n += 1
+        pc = work.pop()
+        written = set(states[pc])
+        w = rd16(pc)
+        if w & 0xF0FF == 0x400B or w & 0xF000 == 0xB000 or w & 0xF0FF == 0x0003:     # jsr / bsr / bsrf
+            if w & 0xF000 == 0x4000 and 4 <= w >> 8 & 15 <= 7 and w >> 8 & 15 not in written: found.add(w >> 8 & 15)
+            merge(pc + 4, eff(pc + 2, written) | set(range(8)))
+        elif w == 0x000B or w & 0xF0FF in (0x402B, 0x0023):                           # rts / jmp / braf
+            if w != 0x000B: eff(pc, written)
+            eff(pc + 2, written)
+        elif w & 0xF000 == 0xA000:                                                    # bra
+            merge(pc + 4 + sx(w & 0xFFF, 12) * 2, eff(pc + 2, written))
+        elif w & 0xFF00 in (0x8900, 0x8B00):                                          # bt / bf
+            merge(pc + 2, written); merge(pc + 4 + sx(w & 0xFF, 8) * 2, written)
+        elif w & 0xFF00 in (0x8D00, 0x8F00):                                          # bt/s / bf/s
+            written = eff(pc + 2, written)
+            merge(pc + 4, written); merge(pc + 4 + sx(w & 0xFF, 8) * 2, written)
+        else:
+            merge(pc + 2, eff(pc, written))
+    return max(found) - 3 if found else 0
+
+
+def own_short(disc, files):
+    """calls in the scene C to the file's OWN functions (C in the file or a library copy, or code kept as the original's
+    through FN()) passing fewer register arguments than the callee reads - its C parameters, capped by the registers
+    its original code reads before writing them (args_read) - where the original sets the missing registers for the
+    call (13 Nov 2026: S1 X1BTL118's f_06060C48(iVar12) dropped sc_unit_home's two out-pointers; the C left
+    0x060415A8, X005's END script word, in r5 and the unit's x was written there: Complete S1's battle 0x12 ended in an
+    undefined instruction. The register scan above only knows the engine's functions). Listed, not changed: the values
+    are mostly the caller's variables. [dict(file, func, src, line, call, tgt, n, want, regs)]"""
+    srcd, origd, cache = folders(disc)
+    out = []
+    for p in sorted(glob.glob(os.path.join(srcd, 'X1*.c'))):
+        file = os.path.basename(p)[:-2].upper() + '.BIN'
+        if files and file not in files: continue
+        op = os.path.join(origd, file)
+        if not os.path.exists(op): continue
+        code = open(op, 'rb').read()
+        text = open(p, encoding='utf-8').read()
+        names = own_names(text)
+        names.update({m.group(1): int(m.group(2), 16) for m in FN_DEF.finditer(text)})
+        own = {int(m.group(1), 16): min(nparams(m.group(4)), 4) for m in SIG_RE.finditer(text)}
+        starts = starts_of(cache, file, code)
+        marks = [(m.start(), int(m.group(1), 16)) for m in ORIG_RE.finditer(text)]
+        reads = {}
+        for k, (pos, a) in enumerate(marks):
+            body = text[pos:marks[k + 1][0] if k + 1 < len(marks) else len(text)]
+            cs = [c for c in calls_in(body, names) if BASE <= c[2] < BASE + len(code)]
+            if not cs: continue
+            fend = min([s for s in starts if s > a] + [BASE + len(code)])
+            oc = trace(code, a, fend)
+            for tgt in sorted({c[2] for c in cs}):
+                if tgt not in reads:
+                    reads[tgt] = args_read(code, tgt, min([s for s in starts if s > tgt] + [BASE + len(code)]))
+                want = min(own.get(tgt, 4), reads[tgt])
+                mine = [c for c in cs if c[2] == tgt]
+                theirs = [r for t, r in oc if t == tgt]
+                if len(mine) != len(theirs): continue                # unpaired: not judged
+                for (s, e, _, args), regs in zip(mine, theirs):
+                    have = nargs(args)
+                    run = 0
+                    while 4 + run in regs: run += 1
+                    if have >= min(want, run): continue
+                    src, ln = where(text, pos)
+                    out.append(dict(file=file, func=a, src=src, line=ln + body[:s].count('\n'), call=body[s:e],
+                                    tgt=tgt, n=have, want=min(want, run),
+                                    regs={r: regs[r] for r in range(4 + have, 4 + min(want, run))}))
     return out
 
 
@@ -526,8 +652,24 @@ def main():
                                                         'pushes none (with --apply: write it)')
     ap.add_argument('--stack', action='store_true', help='list calls passing fewer arguments than the original pushes '
                     'on the stack for them (fifth on)')
+    ap.add_argument('--own', action='store_true', help='list calls to the file\'s own functions passing fewer register '
+                    'arguments than the callee reads while the original sets them (own_short)')
     a = ap.parse_args()
     files = {f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files}
+    if a.own:
+        allr = []
+        for disc in [d.upper() for d in (a.disc or ['S3', 'S1', 'S2', 'PD'])]:
+            rs = own_short(disc, files)
+            for r in rs: r['disc'] = disc
+            allr += rs
+            print(f'{disc}: {len(rs)} calls to the file\'s own functions short of what the callee reads')
+            for r in rs:
+                print(f'    {os.path.basename(r["src"] or "?")}:{r["line"]}  {r["tgt"]:08X} C {r["n"]}, reads {r["want"]}; '
+                      f'the original sets ' + ' '.join(f'r{k}=' + ('?' if v is None else cval(v)) for k, v in r['regs'].items())
+                      + f'  {r["call"][:70]}')
+        if a.json: json.dump([dict(r, regs={str(k): v for k, v in r['regs'].items()}) for r in allr], open(a.json, 'w'),
+                             indent=1)
+        return
     if a.stack:
         allr = []
         for disc in [d.upper() for d in (a.disc or ['S3', 'S1', 'S2', 'PD'])]:

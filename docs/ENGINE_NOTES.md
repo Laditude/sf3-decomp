@@ -4226,6 +4226,25 @@ as it is.
   slots dropped as `s1st_load_drop` drops a file). The packed 1ST has no room for it in the job's slot (732 bytes,
   the C 696, the largest free part 308): it sits after `s1st_sound_pump` in that function's slot (272 bytes free),
   a static function in the same `.orig` section, kept second by `no_reorder`; the job only calls it.
+- **The file system entered from the frame interrupt** (13 Nov 2026, Complete S1 battle 0x20, `Work/tmp/main/dirhome`
+  replay.py with the write-watch core, below): 1ST's load job (0x06011CA0) runs from the frame interrupt (SGL's user
+  function 0x0600433C) and calls GFS (the server, the read state, the next read). 1ST's own load calls hold
+  0x06021548 (busy) over their GFS calls, so the job skips the frame; X014's file-size check (0x06094660: open, size,
+  close) and X044's twin don't. GFS's CD command queue has one slot per kind (+0x338 the drop-sectors slot: state,
+  partition, position, count) and a submit writes the state before the values (0x0601E848, the original's order): the
+  interrupt came in between, its wait drove the slot's old request (drop 23 sectors of partition 2, which held 11; CD
+  command 0x62 refused with WAIT on every pass) until the pump's time-out (0x30000 passes, 174 a frame here: about
+  1,130 frames of a frozen game), and the time-out's reset (0x0601F998) clears all 24 partition-in-use flags while the
+  open files keep their numbers. The next opens took partitions 0 and 1 again: 0x577 (_SF0235) and 0x317 (X8PC00X)
+  shared partition 1, X014's drop of 0x317 after its model reset that partition (0x48) with 0x577's 21 read-ahead
+  sectors in it, and 0x577's read waited for sectors the drive (paused on 0x317's range) never sent: 1ST's "CD READ
+  ERROR!" every 300 frames. GFS handle (0xA8 bytes from 0x060231EC): +0 in use, +0xC the file id, +0x2C the
+  partition, +0x34 the filter; the CD server's block (*0x06029DA4 = 0x06022658): bytes 0-23 the partitions in use,
+  24-47 the filters, +0x3C the time-out count. Option `FIX_CD_STALL` (BUGS_AND_FIXES §1) has the two checks hold busy.
+- **Write watch** (13 Nov 2026): `P:/sf3-toolchain/beetle-saturn-writes/mednafen_saturn_writes_libretro.dll` (the
+  reads core's tree + `retro_sf3trace_writelog_window(lo, hi)`, `retro_sf3trace_writelog(out, max, clear)`, flags bit
+  64): every write into a bus-address window, by either SH-2 (pc, pr), an SH-2 DMA channel, the SCU's DMA or its DSP;
+  the captures (bit 2) work alongside. Emulation unchanged (the same states replay to the same frames).
 - **Battle Scenes off** (SF3X build 85, `cart/skip.c`): with game state +0xFD = 0 the hook `x007_scene_prep`
   leaves the read-ahead out, and `x014_scene` takes X007's scene call: it goes through the script itself and does
   each command's game changes as above, level-ups through SF3X's cartridge copy of X033 (0x02580D2C, 0x02580DD8,

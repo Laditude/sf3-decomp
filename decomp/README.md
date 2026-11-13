@@ -476,7 +476,14 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     S2 442. Since 9 Nov the original's registers come from a data flow over the function's branches, from the code
     reachable from its start (a straight pass forgot every value at a branch and read literal pools as code):
     unpaired calls S3 3,412 -> 601, S2 1,879 -> 212, and 67 more arguments filled (S1 X1BTL112's actor_turn_to(0,
-    -0x8000), set before a branch).
+    -0x8000), set before a branch). `--own` (13 Nov 2026): the same for calls to the file's own functions (its C, a
+    library copy, or code kept original through `FN()`), which the engine scan never looked at; the callee's count
+    is its C's parameters capped by the argument registers its original code reads before writing them. Listed only
+    (the missing values are mostly the caller's variables: Ghidra computes them into a variable just before the call
+    and leaves them out of it). Found S1 10 (all fixed by hand, 13 Nov: x1btl103, 107, 108 x3, 111, 114, 118 x3),
+    S2 4, S3 2 (open), PD 0. The worst kind are dropped out-pointers: S1 X1BTL118's `f_06060C48(iVar12)` (sc_unit_home's
+    `s16 *x, *y`) wrote the unit's x through whatever r5 held, in Complete S1's battle 0x12 X005's END script word
+    (0x060415A8): object 16 later ran op 48 and 1ST stopped on an undefined instruction (SCENARIO_BANKS 13.12).
   - **What the shrink and register rounds found** (9 Nov 2026; `Work/decomp_build/BRIEF_SHRINK.md`, `BRIEF_REGS.md`,
     the fix ledger):
     - The camera object pointer `*(0x0603CA80)` was typed `u8 *` in 10 S1/S2 files while its angle fields are

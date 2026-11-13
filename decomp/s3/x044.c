@@ -581,16 +581,27 @@ ORIG(0x06078A24) void x044_list_fix(u32 t)
         ;
 }
 
-/* (X014 0x06094660) a file's size in bytes (0 for -1) */
+/* (X014 0x06094660) a file's size in bytes (0 for -1). OPT_FIX_CD_STALL: 1ST's loader held busy (0x06021548) over
+ * the file-system calls, so its load job (the frame interrupt) stays out of them meanwhile (x014.c's twin) */
 ORIG(0x06078A3C) s32 x044_file_size(s32 file)
 {
     s32 sz[3];
     s32 h;
+#if OPT_FIX_CD_STALL
+    u32 busy;
+#endif
     if (file == -1)
         return 0;
+#if OPT_FIX_CD_STALL
+    busy = MEM32(0x06021548);
+    MEM32(0x06021548) = 1;
+#endif
     h = s1st_11AA8(file);
     s1st_19E84(h, sz, sz + 1, sz + 2);
     s1st_19C98(h);
+#if OPT_FIX_CD_STALL
+    MEM32(0x06021548) = busy;
+#endif
     return sz[0] * (sz[1] - 1) + sz[2];
 }
 

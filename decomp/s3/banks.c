@@ -30,6 +30,8 @@
 #define X033_BASE           0x06078000                          /* X033's export 0 is its first slot */
 #define LOAD_SLOT(k)        (0x060237E4 + (k) * 12)             /* 1ST's load slots: +0 file id, +4 sectors left,
                                                                  * +8 the GFS handle */
+#define LOAD_BUSY           MEM32(0x06021548)                   /* 1ST's loader busy: its load job (the frame
+                                                                 * interrupt) keeps out of GFS while it is set */
 
 #define x002_members        CALLF(0x0602A0F0, s32, (s32, s16 *))   /* export 20 */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11 */
@@ -109,10 +111,12 @@ static const u8 *at(u32 offset) { return offset && bank_block ? (const u8 *)bank
 /* ---- the active bank's data --------------------------------------------------------------------------------- */
 
 /* 1ST's load slots keep a file open by its id: one of the ids given, not being read, is closed (its id then means
- * another file) */
+ * another file). With the loader busy, as 1ST's own load calls (13 Nov 2026: the frame interrupt's load job entering
+ * GFS in the middle of a close can wreck GFS's CD buffer partitions; options.h OPT_FIX_CD_STALL) */
 static void slots_forget(const u16 *ids, u32 n)
 {
-    u32 k, i, s, h;
+    u32 k, i, s, h, busy = LOAD_BUSY;
+    LOAD_BUSY = 1;
     for (k = 0; k < 8; k++) {
         s = LOAD_SLOT(k);
         if (MEM32(s + 4)) continue;
@@ -123,6 +127,7 @@ static void slots_forget(const u16 *ids, u32 n)
         MEM32(s + 8) = 0;
         MEM32(s) = 0;
     }
+    LOAD_BUSY = busy;
 }
 
 /* the active bank's engine files (its swap list: X033, X022, ... builds with the bank's tables): each engine file's
@@ -155,7 +160,10 @@ static void bank_swaps(u32 on)
 static void bank_directory(u32 dir)
 {
     static u32 desc[3];                                    /* GFS keeps the descriptor's address */
+    u32 busy;
     if (dir == bank_dir_now) return;
+    busy = LOAD_BUSY;                                      /* GFS with the loader busy (slots_forget) */
+    LOAD_BUSY = 1;
     desc[0] = 0;
     desc[1] = BANK_DIR_ENTRIES;
     desc[2] = BANK_DIR_NOW;
@@ -163,6 +171,7 @@ static void bank_directory(u32 dir)
     if (dir) fs_dir_change(dir, desc);
     fs_dirtab_set(desc);
     bank_dir_now = dir;
+    LOAD_BUSY = busy;
 }
 
 /* the bank's resident part into the buffer, its swaps, X002's scene table pointer, the directory; -1 for a bank whose

@@ -406,7 +406,7 @@ ORIG(0x0605EA30) void f_0605EA30(void)
           else {
             dVar10 = 0x60614c8;
           }
-          f_060608C0(iVar11);
+          f_060608C0(iVar11,dVar10);
           iVar12 = iVar12 + 1;
           iVar11 = iVar11 + 1;
         } while (iVar12 < 5);
@@ -417,7 +417,7 @@ ORIG(0x0605EA30) void f_0605EA30(void)
           f_060608C0(0x54,(&(*(u8 *volatile *)0x060617A0))[(*(volatile u8 *)0x0606404C)]);
           f_060608C0(0x53,(&(*(u8 *volatile *)0x0606179C))[(*(volatile u8 *)0x0606404C)]);
           dVar10 = *(dword *)((uint)(*(volatile u8 *)0x0606404C) * 4 + 0x6061798);
-          f_060608C0(0x56);
+          f_060608C0(0x56,dVar10);
         }
         (*(volatile u8 *)0x0606404C) = (*(volatile u8 *)0x0606404C) + 1;
         if (uVar13 == 1) {
@@ -994,7 +994,7 @@ ORIG(0x0605E784) void f_0605E784(void)
         f_060608C0(0x50,(&(*(u8 *volatile *)0x060615B8))[(*(volatile u8 *)0x06064049)]);
         f_060608C0(0x51,(&(*(u8 *volatile *)0x060615B4))[(*(volatile u8 *)0x06064049)]);
         dVar5 = *(dword *)((uint)(*(volatile u8 *)0x06064049) * 4 + 0x60615b0);
-        f_060608C0(0x52);
+        f_060608C0(0x52,dVar5);
         (*(volatile u8 *)0x06064049) = (*(volatile u8 *)0x06064049) + 1;
         if (uVar7 == 1) {
           iVar4 = 0x6e;
