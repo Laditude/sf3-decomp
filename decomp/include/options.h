@@ -161,4 +161,15 @@
 #define OPT_FIX_S1_STATS_IN_S2 0
 #endif
 
+/* S2 X1SAR_E5 0x0605FBCC (the Saraband arrest, chapter 5): the call that clears the party sends every member of the
+ * current group except Medion (0x14), Syntesis (0x16) and Arthur (0x23) to group 3, active or in the reserve. Syntesis
+ * is left as he is, so when he was in the reserve (force nibble 10) he stays out of the party. With the option he is made
+ * active (2), so he is in the main party, with the Secret Key (item 0xF2, the "Saraband Key" of the item's title) that 0x0605F9BC has put in his bag, from the
+ * arrest on. The user, 12 Nov 2026 (question 41d). BUGS_AND_FIXES §1 "Syntesis can be in reserve at the arrest";
+ * catalog bug-fixes/sc2-syntesis-with-saraband-key-fix.json. Scene C (S2's scene builds take it from
+ * HYBRID_EXTRA_CFLAGS). Definitive, in the presets */
+#ifndef OPT_FIX_SYNTESIS_KEY
+#define OPT_FIX_SYNTESIS_KEY 0
+#endif
+
 #endif

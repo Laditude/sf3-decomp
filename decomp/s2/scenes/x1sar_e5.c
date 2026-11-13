@@ -832,6 +832,12 @@ ORIG(0x0605FBCC) void f_0605FBCC(void)
     do {
       psVar3 = ((short *)((u8 *)pipe_frame + 0x0)) + iVar4;
       iVar2 = (int)*psVar3;
+      /* option FIX_SYNTESIS_KEY: the party-clearing below leaves Syntesis (0x16) as he is; in the reserve (nibble 10: this
+       * group, benched) he stays out of the party that goes on with the Secret Key (0xF2) in his bag. He is made active
+       * (2) here: the main party for the arrest, as the item says */
+      if (OPT_FIX_SYNTESIS_KEY && iVar2 == 0x16 && x002_force_nibble_get(0x16 << 2) == 10) {
+        x002_force_nibble_set(0x16 << 2,2);
+      }
       if ((((iVar2 != 0x14) && (iVar2 != 0x16)) && (iVar2 != 0x23)) &&
          (((iVar2 = x002_force_nibble_get(iVar2 << 2), iVar2 == 2 ||
            (iVar2 = x002_force_nibble_get((int)*psVar3 << 2), iVar2 == 10)) &&
