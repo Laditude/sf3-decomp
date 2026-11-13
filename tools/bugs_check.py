@@ -105,9 +105,9 @@ def check(unlisted=False):
     notes = ' '.join(r['notes'] for r in rows)
     for m in cat.items.values():
         if not m['_file'].startswith('bug-fixes/') or m['kind'] != 'mod': continue
-        for o in m['options']:
-            if o not in listed: problems.append(f'catalog {m["id"]}: option {o} has no row in bugs.csv')
-        if m['id'] not in NOT_BUGS and m['id'] not in notes and not any(o in listed for o in m['options']):
+        for o in m['switches']:
+            if o not in listed: problems.append(f'catalog {m["id"]}: switch {o} has no row in bugs.csv')
+        if m['id'] not in NOT_BUGS and m['id'] not in notes and not any(o in listed for o in m['switches']):
             problems.append(f'catalog {m["id"]}: no row names it ("catalog: {m["id"]}" in a row\'s notes)')
     used = {r['anchor'] for r in rows if r['anchor']}
     missing = [v['first'] for v in mdr.values() if v['anchor'] not in used]
