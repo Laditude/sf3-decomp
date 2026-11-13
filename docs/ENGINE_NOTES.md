@@ -1814,7 +1814,10 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
   87-89), particles, sound (0x060128E8) and timing are block code. Blocks 19/21/22 rewrite the creature's
   polygon ATTRs to flat colours (0x14A0 / 0x4100); others fade colours. Stub 0 (0x06048D00) starts the effect
   (X014 0x0608B108), stub 2 (0x06048D18) cleans up; variant = ((effect code >> 8) & 15) + 1 (library
-  0x06049BEC). Every block loads MGCIRCLE.BIN (0x19C) to 0x00290000. Unused: EFFECT.BIN slots 16, 40, 52;
+  0x06049BEC). Every block loads MGCIRCLE.BIN (0x19C) to 0x00290000. Unused: EFFECT.BIN slots 16, 40, 52 (52 is
+  an unfinished 'Shining Force 3' title effect: text from the font at *0x00200000 (32-byte glyphs; the real bank has 26) rendered
+  into 0x060B0000, which is X014's model-item pool in this build, so it cannot run in a battle; its frame task waits for a
+  word, 0x0604C5A0, nothing sets);
   model values 0x20C5 / 0x20CA (dummy files). Levels 3-4 reach variants vanilla never used (Tiamat 3/4,
   brightness curves in Thanatos/Thor/Zephyrus/Golem, Proserpina 4, Penn/Penko 5 colours): build 70's L3/L4
   casts of their copies played without faults (unified89). To check in game: Tiamat's block shows Hell
