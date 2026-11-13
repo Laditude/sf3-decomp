@@ -30,7 +30,7 @@ The mod format itself (keys, local ids, the load order, manifest.csv, requiremen
 
 **Built (13 Nov 2026):** `tools/decomp/option_index.py`; the catalog check's "changes nothing" problem; `recipes.build_scene_options` / `build_with_options` (cache `Work/builder/scene_cache`, "Rebuilding N <disc> scene files for M changes" in the log, a `Failed` naming the option and file when a function stays original); `decomp_image.py --scenes`; `banks_build.py --options` (default: the Complete preset's catalog defaults). With the three S1 scene options on, only X1BTL114, X1RINJIN, X1STRI_H, X1JIN01 and X1OBAJIN change, byte-identical to a direct `scenes.py build`; about 20 s the first time, instant from the cache. See BUILDER_MODS.md, "The build plan and the build record".
 
-**Questions:** none; this is development.
+**Questions:** none; this is development. **Agreed (the user, 13 Nov 2026).**
 
 ## 2. Test-play
 
@@ -47,6 +47,8 @@ The mod format itself (keys, local ids, the load order, manifest.csv, requiremen
 **Questions:**
 - Which emulator do you play on? (Mednafen, RetroArch with Beetle, Kronos, SSF.) This decides how "Jump to" starts it.
 - Should the test copy go next to the real image or in a temporary folder that is cleared?
+
+**Decided (the user, 13 Nov 2026):** the user plays on Beetle in RetroArch; support it first, the others (Mednafen, Kronos, SSF) as well. Test copies are for us (development and checking); the shipped builds are meant to be stable. Test copies go to a temporary folder that is cleared when the test session ends.
 
 ## 3. "What changed" report
 
@@ -73,6 +75,8 @@ The mod format itself (keys, local ids, the load order, manifest.csv, requiremen
 
 **Questions:**
 - By default, a short summary per mod with the cell lists folded away, or everything open?
+
+**Decided (the user, 13 Nov 2026):** a report with the details collapsed, in a tree of folders split by mod; plus an archive per build of CSVs of every change, and the selected mods, components and options, as a backup.
 
 ## 4. Mod checks before building
 
@@ -101,6 +105,8 @@ Each problem is `bad` (stops the build), `warn` or `info`.
 **Questions:**
 - Should a `warn` (for example an out-of-date mod) stop the build until you tick "build anyway", or only show?
 
+**Decided (the user, 13 Nov 2026):** a warning pauses the build, describes the issue and names the mod, and offers to restart the build with that mod switched off.
+
 ## 5. Randomizer seeds
 
 **For:** sharing a randomised game, and checking two players have the same one.
@@ -115,6 +121,8 @@ Each problem is `bad` (stops the build), `warn` or `info`.
 **Questions:**
 - Spoiler log: always written (hidden until asked), or only when ticked?
 - Do you want the check picture?
+
+**Decided (the user, 13 Nov 2026):** seeds as designed. The spoiler log is asked for in a pop-up when the player confirms the build, only when randomizer components are on.
 
 ## 6. Share and install mods
 
@@ -138,6 +146,8 @@ Each problem is `bad` (stops the build), `warn` or `info`.
 - The file extension (for example `.sf3mod`)?
 - Can an installed mod replace one that ships with the builder, or only add new ones?
 
+**Decided (the user, 13 Nov 2026):** the extension is `.sf3`; an installed mod can only add, never replace a shipped one. An updater may come later (no server yet): not designed now.
+
 ## 7. Hardware readiness
 
 **For:** knowing before burning whether a build runs on a real Saturn, and with what.
@@ -156,6 +166,8 @@ Each problem is `bad` (stops the build), `warn` or `info`.
 
 **Questions:**
 - Do you test on hardware, and how: CD-R, or an optical drive emulator (Fenrir, Rhea/Phoebe, Satiator)? With which cartridge?
+
+**Decided (the user, 13 Nov 2026):** no hardware testing is possible; the verdict comes from the builder's own tracking of what the mod choices do to memory and storage (the limits summary), shown live as mods are chosen.
 
 ## 8. Known issues per build
 
@@ -176,7 +188,7 @@ Each problem is `bad` (stops the build), `warn` or `info`.
   - the issues each mod declares in its manifest (`known_issues`);
   - the decomp's own known differences, if any affect play (none known today).
 
-**Questions:** none.
+**Questions:** none. **Agreed (the user, 13 Nov 2026).**
 
 ## Order of building
 
