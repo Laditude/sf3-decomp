@@ -69,6 +69,22 @@ def option_names():
     return set(re.findall(r'#define\s+OPT_([A-Z0-9_]+)\s', open(p, encoding='utf-8').read()))
 
 
+option_index = None
+
+
+def option_tests():
+    """decomp/'s option index (tools/decomp/option_index.py), or None when the app doesn't run from the repo"""
+    global option_index
+    d = app_paths.repo_path('tools', 'decomp')
+    if not d or not os.path.isfile(os.path.join(d, 'option_index.py')): return None
+    if option_index is None:
+        if d not in sys.path: sys.path.append(d)
+        import option_index as oi
+        option_index = oi
+    cache = os.path.join(app_paths.WORK, 'builder', 'option_index.json') if app_paths.WORK else None
+    return option_index.index(cache)
+
+
 class Catalog:
     def __init__(self, items, folders, problems):
         self.items = items              # id -> manifest (+ _file, _root, _user)
@@ -181,6 +197,12 @@ def load():
                 if x not in items: problems.append(f'{m["_file"]}: {key} names {x}, which isn\'t in the catalog')
                 elif key in ('includes', 'defaults', 'excludes') and items[x]['kind'] != 'mod':
                     problems.append(f'{m["_file"]}: {key} names {x}, a preset')
+    if opts is not None:                    # an option no C tests changes nothing
+        idx = option_tests()
+        for m in items.values():
+            for o in m.get('options', []):
+                if o in opts and idx is not None and not option_index.tested(idx, o):
+                    problems.append(f'{m["_file"]}: option {o} is tested by no C, so it changes nothing')
     for m in items.values():
         for x in (m.get('setting_ranges') or {}):
             if x not in items: problems.append(f'{m["_file"]}: setting_ranges names {x}, which is not in the catalog')
@@ -658,6 +680,12 @@ def plan(cat, sel, env):
     result['reasons'] = list(dict.fromkeys(reasons))
     result['can_build'] = not result['reasons']
     return result
+
+
+def preset_options(cat, preset_id):
+    """the build options a preset has on before the player changes anything: those of its locked items and its defaults"""
+    m = cat.items[preset_id]
+    return sorted({o for i in list(m['includes']) + list(m['defaults']) if i in cat.items for o in cat.items[i]['options']})
 
 
 def main():

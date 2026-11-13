@@ -6,7 +6,7 @@ normally linked one (tools/decomp/relink.py) where its test passed, else the pac
 SCENES_PACK=1). Every file keeps its size, so the disc's layout stays.
 
     python -I tools/decomp/decomp_image.py [--disc D] [--out PREFIX] [--no-relinked] [--original NAMES] [--test]
-                                           [--stage-only] [--modules DIR]
+                                           [--stage-only] [--modules DIR] [--scenes DIR]
 
 Stages the scene files in <scene build>/image (--test: image_test): packed hybrids with their reports, relinked ones
 without. Then writes PREFIX.cue and its tracks with tools/disc/build_disc.py (default Work/build/decomp_<D>/SF3 <D>
@@ -15,6 +15,8 @@ A relinked file counts as passed when its pre-load lockstep log (<build>/relink/
 emu/scene_lockstep.py --preload run on a --test image with SCENES_OUT=<build>/relink) is newer than the file and ends
 "N states, 0 with different logic" (9 Nov 2026: not the lockstep that installs the file into a state saved with it
 loaded: its verdict let runs that stopped pass as slower, and S2's states were saved inside the files).
+--scenes DIR (13 Nov 2026, the builder's options builds): scene files rebuilt with options on (X1*.BIN, packed
+hybrids with their reports); a file there replaces the project's relinked or packed one, the others stay as above.
 --test: every relinked file, tested or not, the others packed, and no engine module replaced (a difference is the
 scene files'): the image emu/scene_lockstep.py --preload tests relinked files on.
 """
@@ -28,6 +30,7 @@ import x5lib
 SCENES = os.path.join(WORK, 'decomp_build', 'S3', 'scenes')
 MODULES = os.path.join(WORK, 'decomp_build', 'S3', 'modules_packed')
 ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
+OVERLAY = None                                                # --scenes: a folder of rebuilt scene files that win
 UNIFIED = os.path.join(WORK, 'images', 'unified131')          # the image S1, S2 and the PD's scenes run in
 
 
@@ -68,7 +71,8 @@ def stage(relinked=True, original=(), every=False, img=None):
         if n in original: continue
         r = relink_passed(n) if relinked and not every else None
         if every and os.path.exists(os.path.join(SCENES, 'relink', n)): r = os.path.join(SCENES, 'relink', n)
-        src = r or os.path.join(SCENES, n)
+        if OVERLAY and os.path.exists(os.path.join(OVERLAY, n)): r, src = None, os.path.join(OVERLAY, n)
+        else: src = r or os.path.join(SCENES, n)
         if not os.path.exists(src): sys.exit(f'{n}: no build')
         if os.path.getsize(src) != os.path.getsize(o): sys.exit(f'{n}: {os.path.getsize(src)} bytes, the original {os.path.getsize(o)}')
         shutil.copy2(src, os.path.join(img, n))
@@ -85,13 +89,15 @@ def main():
     ap.add_argument('--no-relinked', action='store_true', help='packed hybrids for every scene file')
     ap.add_argument('--modules', help='DIR of the packed engine modules + manifest.json (default '
                     'Work/decomp_build/S3/modules_packed); a build with options on passes a merged folder')
+    ap.add_argument('--scenes', help='DIR of scene files rebuilt with options on (X1*.BIN): they replace the project's')
     ap.add_argument('--stage-only', action='store_true', help='stage the scene files, no image')
     ap.add_argument('--original', default='', help='NAME[,NAME...]: scene files left as the disc has them')
     ap.add_argument('--test', action='store_true', help='a test image: every relinked file, tested or not, the others '
                     'packed, no engine module replaced (so a difference is the scene files\'); staged in <build>/image_test')
     a = ap.parse_args()
-    global MODULES
+    global MODULES, OVERLAY
     if a.modules: MODULES = os.path.abspath(a.modules)
+    if a.scenes: OVERLAY = os.path.abspath(a.scenes)
     disc = a.disc.upper()
     cue, names = set_disc(disc, a.test)
     orig = {x.strip().upper() + ('' if x.strip().upper().endswith('.BIN') else '.BIN') for x in a.original.split(',') if x.strip()}
