@@ -1575,8 +1575,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     banks still carry the message at the same relative id, 0x904 (S1 0x7D7 + 0x12D; 0x8F3 "frozen in place" - 0x7C6
     = 0x12D), unused by S3's code; 0x915 is the turn-end version with a pause. Option FIX_BLAZE_THAW puts the Blaze
     case back (spell 1, +0xA9 non-zero -> 0, message 0x904).
-    **Option FIX_FREEZE_FEET restores Freeze's** (the user, 12 Nov 2026: "Restore it anyway - terrain 10 is fine for
-    this purpose"), in the same order (after the damage command, after the Blaze case): the cell (map 0x060B6000, record
+    **Removed 13 Nov 2026 at the user's decision** ("we don't associate freeze and terrain 10 any more, that was a
+    mistake"): the option FIX_FREEZE_FEET, built 12 Nov to restore Freeze's case, is gone from code, catalog and
+    presets; the planned tweak Snow Freeze (catalog tweaks/snow-freeze.json) replaces it. The research stays. What the
+    option did (the user had said on 12 Nov "Restore it anyway - terrain 10 is fine for this purpose"), in the same order (after the damage command, after the Blaze case): the cell (map 0x060B6000, record
     +124, **+125**) through X012 0x06070084 = 10, then +0xA9 = 1, command 36 (the target), message 0x8F3 (S3's text
     is the same 19 characters as S1's 0x7C6: "'s feet are frozen in place!"; Keppyoudo already shows it). Checked
     instruction by instruction against S1 0x060846D4-0x06084722 and S2 0x0608489A-0x060848EC. **+125 is the unit's
@@ -1586,7 +1588,7 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     row. S1's and S2's Freeze looks the terrain up at (column, height) (a cell of the map's first rows, nowhere
     near the unit); the option keeps that, as the originals did. Terrain 10 is the "can't stay" ground: on the
     original discs S1's Railway Switching Point has 378 such cells, S2's Elbesem Temple 2, S3's Great Cavern (X1BTL305)
-    30, the PD none (`Work/tmp/main/fz/terrain_counts.json`), so S3 and the PD never meet it in play.
+    30, the PD none (`Work/tmp/main/fz/terrain_counts.json`), so S3 and the PD never meet it in play (the option built from this is removed, above).
   * before the handler, in the cast set-up 0x06083D7C: Fake Charm (59) picks another spell, Blessing (70)
     on a target of a side other than 0 and 8 becomes 73 (corrected 27 Oct from the decomp), Shining (9) costs all the caster's MP (0x06087E88 = unit +0x84). These
     are not reached by behaviour ids (below).
