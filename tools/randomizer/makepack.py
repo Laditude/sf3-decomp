@@ -65,7 +65,14 @@ STAGES = ('U', 'P1', 'P2')
 # pictures to the frame (no slowdown at all); 522 and 606 (test models: a band added, polygons drawn twice) ran
 # the first scene (he attacks the Masked Monk) as the others did, and froze the second (the Masked Pegasus attacks
 # him): black from its first frame, no new picture in 4,637 frames, never ended. So it is a freeze, not slowdown,
-# and it depends on the other side: 606 against the Monk ran, 522 against the Pegasus froze
+# and it depends on the other side: 606 against the Monk ran, 522 against the Pegasus froze.
+# 13 Nov, measured (scratch polytest.py, both sides padded with polygons drawn twice, 17 runs): the limit is the
+# DEFENDER's: 512 polygons ran, 513 and more crashed as the scene opened (the master CPU in 1ST's error loop
+# 0x0601058E; the fault in X014's item walk 0x06098316, its part and item pools at 0x060B8000 and 0x060B0000
+# written over with gouraud-like words). Attackers of 579, 630 and 704 ran (X014 numbers at most 512 gouraud tables
+# a model, 0x0609623C; past that they share the last). Up to 1,392 polygons counted on screen, the same frame rate
+# as the stock scenes; SGL's own cap (1ST.BIN +0xC152, 1500) lowered to 700 dropped stage pieces, no freeze, no
+# slowdown. Every unit can be attacked, so 512 is a model's limit
 COMBAT_POLYS = 483
 
 
