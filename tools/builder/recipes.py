@@ -89,10 +89,12 @@ def option_modules(options):
     idx, out = option_index(), {}
     for o in options:
         r = idx.get(o)
-        if not r or not (r['modules'] or r['scenes'] or r['libs'] or r['other']):
+        if not r or not (r['modules'] or r['scenes'] or r['libs'] or r['effects'] or r['other']):
             raise Failed(f'The option {o} changes nothing: no part of the game\'s code tests it.')
         if r['libs']:
             raise Failed(f'The option {o} is tested by the scene library ({r["libs"][0]}), which this builder doesn\'t rebuild for options.')
+        if r['effects'] and not r['modules'] and not r['scenes']:
+            raise Failed(f'The option {o} is tested only by effect blocks ({", ".join(r["effects"])}), which this builder doesn\'t rebuild yet.')
         if not r['modules'] and not r['scenes']:
             raise Failed(f'The option {o} changes no engine part or scene file this builder knows how to rebuild.')
         for m in r['modules']: out.setdefault(m, []).append(o)
