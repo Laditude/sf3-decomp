@@ -2806,3 +2806,151 @@ LIB(E59, 0x0604B1F8) s32 fx_vis_slice(void)
     s1st_15650();
     return fx_vis_all;
 }
+
+/* ---- written from block 30's copies (the summons Golem 30, 22, 23, 24): LIB(E30, addr) ------------------------- */
+LIBSYM(E30, 0x0604D2F0) extern s16 fx_skin4_a[8];               /* texture A's handle, [1] its top 120 rows, [2-5] four strips of 31 rows */
+LIBSYM(E30, 0x0604D300) extern s16 fx_skin4_b[8];               /* texture B's (the same) */
+
+/* an object's quads given the summon's textures (fx_obj_skin3's kin, with fx_obj_vis's s1st_13224 for the points):
+ * the quad's corners turned so that the two lowest on the screen come first, a quad whose first and last points lie
+ * over 5.0 apart in height gets the tall texture, else one of four strips by its first point's height (|y| / 8192,
+ * cycling); A for even quads, B for odd; sort | 4, atr 0x14AC, col 0xC210, dir 34 */
+LIB(E30, 0x0604B49C) void fx_obj_skin4(EfObj *o)
+{
+    s32 tp[4][3], k, hi, hi2, y1, y2, y, d;
+    s16 sv[4];
+    u32 n;
+    u8 *pts = (u8 *)o->pts;
+    EfPoly *q = (EfPoly *)o->polys;
+    EfAttr *t = (EfAttr *)o->attrs;
+    for (n = 0; n < (u32)o->npolys; n++, q++, t++) {
+        for (k = 0; k <= 3; k++) {
+            sv[k] = q->v[k];
+            s1st_13224((u32)(pts + sv[k] * 12), tp[k]);
+        }
+        hi = hi2 = -1;
+        y1 = y2 = (s32)0xD8F00000;
+        for (k = 0; k <= 3; k++) {
+            y = tp[k][1];
+            if (y > y1) {
+                y2 = y1;
+                hi2 = hi;
+                y1 = y;
+                hi = k;
+            } else if (y > y2) {
+                y2 = y;
+                hi2 = k;
+            }
+        }
+        if ((hi == 1 && hi2 == 2) || (hi == 2 && hi2 == 1)) {
+            for (k = 0; k <= 3; k++)
+                q->v[k] = sv[(k + 1) & 3];
+        } else if ((hi == 2 && hi2 == 3) || (hi == 3 && hi2 == 2)) {
+            for (k = 0; k <= 3; k++)
+                q->v[k] = sv[(k + 2) & 3];
+        } else if ((hi == 3 && hi2 == 0) || (hi == 0 && hi2 == 3)) {
+            for (k = 0; k <= 3; k++)
+                q->v[k] = sv[(k + 3) & 3];
+        }
+        t->sort |= 4;
+        t->col = 0xC210;
+        t->atr = 0x14AC;
+        t->dir = 34;
+        y = F32(pts, (u16)q->v[0] * 12 + 4);
+        d = y - F32(pts, (u16)q->v[3] * 12 + 4);
+        if (d < 0)
+            d = F32(pts, (u16)q->v[3] * 12 + 4) - y;
+        if (d > 0x4FFFF) {
+            t->tex = n & 1 ? fx_skin4_b[1] : fx_skin4_a[1];
+            continue;
+        }
+        y = F32(pts, (u16)q->v[0] * 12 + 4);
+        if (y < 0)
+            y = -y;
+        k = y / 8192 % 4;
+        t->tex = n & 1 ? fx_skin4_b[2 + k] : fx_skin4_a[2 + k];
+    }
+}
+
+LIBSYM(E30, 0x0604B988) extern void ef_attr_flat4(u8 *p);      /* (block 30's second copy of ef_attr_flat) */
+LIBSYM(E30, 0x06049068) extern void ef_keep_restore(void);
+LIBSYM(E30, 0x0604A114) extern void ef_end_fade(void);
+LIBSYM(E30, 0x0604B7C8) extern void fx_item_cb(u8 *it);         /* the block's own callback (block 30: e30_item_attrs) */
+LIBSYM(E30, 0x0604CCC8) extern u16 *fx_item_cur;                /* the callback's cursor in the saved attributes */
+LIBSYM(E30, 0x0604CCCC) extern s32 fx_item_save;                /* 1: the callback saves and sets, 0: it puts back */
+LIBSYM(E30, 0x0604F590) extern u16 fx_item_buf[1];              /* the saved attributes (12 bytes a quad) */
+LIBSYM(E30, 0x0604D310) extern u16 fx_stone_pal[32];            /* the model's 32 grey colours (the ramps point at it) */
+LIBSYM(E30, 0x0604F560) extern s32 fx_summon_pos[3];            /* the creature's place */
+LIBSYM(E30, 0x0604C234) extern void fx_summon_task(void);       /* the block's frame task */
+
+/* the stone summons' model ramp (6 blocks): even k grey (3k/2, at most 31), odd k k/2 in red and green, k/4 in blue */
+LIB(E30, 0x0604B914) s32 fx_ramp_stone(s32 k)
+{
+    s32 a, b;
+    if (!(k & 1)) {
+        a = 3 * k / 2;
+        if (a > 31)
+            a = 31;
+        a &= 31;
+        return (a << 10 | a << 5 | a) | 0x8000;
+    }
+    a = (k / 2) & 31;
+    b = (k / 4) & 31;
+    return (a << 10 | a << 5 | b) | 0x8000;
+}
+
+/* the near side's model items' attributes saved (flag toggled on: the block's callback keeps each quad's attributes
+ * and sets its own) or put back (toggled off); the cursor restarts at the buffer (3 blocks) */
+LIB(E30, 0x0604B8C0) void fx_items_toggle(u8 *m, s32 unused)
+{
+    fx_item_cur = fx_item_buf;
+    fx_item_save = !fx_item_save;
+    if (m)
+        x014_model_items(m, (u32)fx_item_cb);
+}
+
+LIB(E30, 0x0604B8F8) void fx_items_stone(void)
+{
+    fx_items_toggle(EF_SIDE0, 0);
+}
+
+/* the model's ramps 16-31 pointed at fx_stone_pal and its 32 grey colours made (i for even i, i/2 for odd i), the
+ * model's items flat (3 blocks) */
+LIB(E30, 0x0604B998) void fx_stone_ramps(void)
+{
+    s32 i, a;
+    for (i = 16; i <= 31; i++)
+        x014_ramp_set(i, fx_stone_pal);
+    for (i = 0; i <= 31; i++) {
+        a = (i & 1) ? (i / 2) & 31 : i & 31;
+        fx_stone_pal[i] = a << 10 | a << 5 | a | 0x8000;
+    }
+    x014_model_items(EF_SIDE0, (u32)ef_attr_flat4);
+}
+
+/* the 32 grey colours faded to white: (i or i/2) x t + 31 x (1.0 - t) (3 blocks) */
+LIB(E30, 0x0604BA38) void fx_stone_fade(s32 t)
+{
+    s32 i, a, b, v;
+    for (i = 0; i <= 31; i++) {
+        a = sgl_mulfx((i & 1) ? i / 2 : i, t);
+        b = sgl_mulfx(31, 0x10000 - t);
+        v = (a + b) & 31;
+        fx_stone_pal[i] = v << 10 | v << 5 | v | 0x8000;
+    }
+}
+
+/* a stone summon's end (stub 2; blocks 30, 22): the creature put at its place and its scale back, the frame task
+ * removed, the kept model put back (ef_keep_restore), wait for the model, the fade */
+LIB(E30, 0x0604CAC0) s32 fx_summon_end(void)
+{
+    u8 *m;
+    x014_model_pos(EF_SIDE0, fx_summon_pos[0], fx_summon_pos[1], fx_summon_pos[2]);
+    x014_model_scale(EF_SIDE0, 0x10000, 0x10000, 0x10000);
+    s1st_task_remove((u32)fx_summon_task);
+    ef_keep_restore();
+    while (!(m = EF_SIDE0) || !F8(m, 0x105))
+        s1st_frame_wait(1);
+    ef_end_fade();
+    return 0;
+}
