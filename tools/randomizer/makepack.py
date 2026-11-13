@@ -59,7 +59,13 @@ STAGES = ('U', 'P1', 'P2')
 # attacked and was then attacked by the Masked Pegasus; at 483 polygons or fewer both scenes ran, at 510, 514, 521
 # and 581 the second went black and never ended, whatever the file, mesh or texture size (480 polygons in a 0x7604
 # mesh ran, 521 in 0x6F00 hung). The disc has models of up to 512 (Unoma), so the room presumably depends on the
-# other side: a model may have its base's own count or COMBAT_POLYS, whichever is more
+# other side: a model may have its base's own count or COMBAT_POLYS, whichever is more. 13 Nov, Campbell on the
+# enemy Bow Knight's rig in the same battle (scratch hangtest.py; every combat scene timed, and how many of its
+# frames showed a new picture): 483, 486, 495 and 506 polygons ran every scene with the same frames and the same
+# pictures to the frame (no slowdown at all); 522 and 606 (test models: a band added, polygons drawn twice) ran
+# the first scene (he attacks the Masked Monk) as the others did, and froze the second (the Masked Pegasus attacks
+# him): black from its first frame, no new picture in 4,637 frames, never ended. So it is a freeze, not slowdown,
+# and it depends on the other side: 606 against the Monk ran, 522 against the Pegasus froze
 COMBAT_POLYS = 483
 
 
