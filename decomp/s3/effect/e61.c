@@ -43,7 +43,11 @@
 #define E61_SC_R1       (*(s32 *)0x0604D46C)        /* the first's */
 #define E61_SC_X        (*(s32 *)0x0604D474)        /* the ring's scale */
 #define E61_SC_Y        (*(s32 *)0x0604D478)
-#define E61_ROT         (*(s16 *)0x060500DC)        /* the arcs' turn (never set) */
+#define E61_ROT         (*(s16 *)0x060500DC)        /* the arcs' last turn: this is the library's ef_cam_pitch at block 61's address (ef_after_begin and ef_cam_clamp write
+ * it each frame; this block never does). NOTE (13 Nov 2026): the arcs' first turn, `ang' in e61_arcs_a and e61_arcs_b, is
+ * atan2 (0, 0) when the near side's parts 9 and 32 stand over each other: a divide by zero whose quotient indexes
+ * 0x8600A7A2, the SH-2's cache data array, so the original's angle is whatever the cache holds there (0xA776 in the
+ * original's run, 0 in the C's): not reproducible, not a bug in the C */
 #define E61_NEAR_PT     ((s32 *)0x060500D0)         /* the near side's point */
 #define E61_V0          ((s32 *)0x060500F0)         /* the far side's centre */
 #define E61_BURST_A     ((s32 *)0x060500A0)         /* a point the arcs give the burst (arc 4) */
