@@ -3,14 +3,15 @@
   "id": "tp-elbesem-orb-fix",
   "kind": "mod",
   "name": "Duplicate Orb",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "summary": "Kahn keeps the bound Elbesem Orb even when his bag is full.",
   "applies_to": [
     "S1"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_ELBESEM_ORB"
   },
   "description": [
     "When the Elbesem Orb comes back and Kahn's bag is full, S1 puts the bound Orb (the one meant to stay in his hands) into storage, where it doesn't work (S1 X1RINJIN 0x0605E274).",
@@ -22,5 +23,15 @@
     "translation_patcher_item": "Elbesem Orb Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "12 Nov 2026 (the user, question 41e): a bug; method 3: move one of Kahn's items to storage and give him the bound Orb as normal."
+  "changes": [
+    "When no bag in the hand-over's list has room, Kahn's last bag item goes to storage and he gets the Orb as with a free slot (S1)"
+  ],
+  "discs": [
+    "S1"
+  ],
+  "options": [
+    "FIX_ELBESEM_ORB"
+  ],
+  "x-decided": "12 Nov 2026 (the user, question 41e): a bug; method 3: move one of Kahn's items to storage and give him the bound Orb as normal.",
+  "x-built": "13 Nov 2026: engine option FIX_ELBESEM_ORB (decomp/include/options.h), S1 scene C decomp/s1/scenes/x1rinjin.c f_0605E274. Which of Kahn's items moves was not specified: the last bag slot (an assumption for the user to confirm). On in the Complete S1, Definitive and Enhanced editions."
 }
