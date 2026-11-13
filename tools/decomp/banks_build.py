@@ -252,13 +252,26 @@ def icon_tables(mod, name, offs, lo, hi, end):
     return nsp, nitm
 S1_PARTS, S1_PARTS_N = 0x0605AC58, 21                # banks.h BANK_S1_X008_PARTS: S1's characters 0-20
 LAYER_ID, BANK_S3_ID, BANK_S1_ID = 1186, 1187, 1188
-# the option-on builds: the layer, and the engine's bug fixes the layer once carried itself (12 Nov 2026: the CD queue's
-# stall watch, OPT_FIX_CD_STALL, in 1ST; the layer's bank_cd_stall is then never called) and the Kraken parts' Slow and
-# Support (OPT_FIX_KRAKEN_SLOW, 12 Nov 2026 evening: bug fixes are on by default). BANKS_OPT_FLAGS overrides (tests)
-# 13 Nov 2026: the stat cap on level-up (X031/X033) and S1's three scene fixes (Julian's items, the Elbesem Orb, the
-# Storich Chicken), bug fixes on by default; the scene ones are S1's files only (the flag is ignored by the others)
-OPT_FLAGS = os.environ.get('BANKS_OPT_FLAGS', '-DOPT_SCENARIO_BANKS=1 -DOPT_FIX_CD_STALL=1 -DOPT_FIX_KRAKEN_SLOW=1 '
-                           '-DOPT_FIX_STAT_CAP=1 -DOPT_FIX_JULIAN_ITEMS=1 -DOPT_FIX_ELBESEM_ORB=1 -DOPT_FIX_STORICH_CHICKEN=1')
+# the option-on builds: the layer (OPT_SCENARIO_BANKS) and the build's options. One source (13 Nov 2026): the flags come
+# from the build, not a constant here. In order: BANKS_OPT_FLAGS (the raw -D flags; the tests' override); --options
+# NAME,NAME (the builder passes the player's choices; the scenario's layer flag is added); neither: the scenario's
+# Complete preset's own options, its locked items and defaults in the catalog (the bug fixes), as the builder would
+# have them before anything is changed. set_opt_flags() settles it once the arguments are read.
+OPT_FLAGS = os.environ.get('BANKS_OPT_FLAGS', '')
+
+
+def catalog_options(scenario):
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+    import catalog
+    return catalog.preset_options(catalog.load(), 'complete-' + scenario.lower())
+
+
+def set_opt_flags(options, scenario):
+    """OPT_FLAGS for the run: BANKS_OPT_FLAGS if set, else OPTIONS (names; None: the Complete preset's defaults)"""
+    global OPT_FLAGS
+    if os.environ.get('BANKS_OPT_FLAGS'): return
+    names = catalog_options(scenario) if options is None else [o for o in options if o]
+    OPT_FLAGS = ' '.join(['-DOPT_SCENARIO_BANKS=1'] + [f'-DOPT_{o}=1' for o in sorted(set(names)) if o != 'SCENARIO_BANKS'])
 # OPT_FIX_KRAKEN_SLOW (decomp/include/options.h; the user's decision, 12 Nov 2026): the Kraken parts whose Slow and
 # Support (records +0x3E, +0x3F) are 0 and 0 on their disc take 20 and 20, by scenario: S3's by x019.c's DATA_AT (the
 # relinked X019 build), S2's and the PD's here, in their X019 builds (battle_builds); S1 has no Kraken
@@ -1251,10 +1264,13 @@ def main():
     ap.add_argument('--base', default='original', choices=('original', 'translated'),
                     help='image: the S3 disc the image is built on: the original, S3JP (default; its text banks put GFS\'s '
                     'directory table on the RAM cartridge: text_room), or the fan translation\'s image')
+    ap.add_argument('--options', help='the build options on, NAME,NAME (the builder passes the player choices; default: the '
+                    'the scenario Complete preset locked items and defaults; BANKS_OPT_FLAGS overrides both)')
     ap.add_argument('--scenario', default='S1', choices=sorted(SCENARIOS),
                     help='layer, banks, image: the scenario the Complete image carries (default S1)')
     a = ap.parse_args()
     use_scenario(a.scenario)
+    set_opt_flags(None if a.options is None else a.options.split(','), a.scenario)
     global NEW, REF, CACHE, REFOUT, NEWOUT
     if a.copy_dir: NEW = os.path.normpath(os.path.join(ROOT, '..', a.copy_dir))
     if a.ref_copy: REF = os.path.normpath(os.path.join(ROOT, '..', a.ref_copy))
