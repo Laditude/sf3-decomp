@@ -228,6 +228,10 @@ def load():
     for m in items.values():                # developer items: in a developer folder, or marked
         m['developer'] = bool(m.get('developer')) or any(
             folders.get(tuple(m['category'][:i + 1]), {}).get('developer') for i in range(len(m['category'])))
+    names = {p[0] for p, meta in folders.items() if len(p) == 1 and meta.get('section')}
+    for m in items.values():                # a player's mod whose category isn't one of the sections goes under Mods
+        if m['_user'] and m['category'] and m['category'][0] not in names:
+            m['category'] = ['Mods'] + m['category']
     for m in items.values():                # Core: in a locked folder (always on; the player can't switch it off)
         m['core'] = any(folders.get(tuple(m['category'][:i + 1]), {}).get('locked') for i in range(len(m['category'])))
         m['extension'] = bool(m.get('auto'))

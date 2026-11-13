@@ -1,7 +1,10 @@
 // The left pane: templates (radio) and mods (checkboxes) in the catalog's folder tree, grouped by what they do. Each
 // mod has a small badge saying where it comes from (SF3Sync, Premium Disc, Translation patcher). Planned items show
 // by default; items the chosen template can't take are hidden (with a note and a way to show them); the Developer
-// folder shows only when "Show developer items" is on. Clicking a row shows it on the right; the radio or checkbox
+// package (Debug) and the Base template show only when "Show developer items" is on. Top to bottom the sections are
+// Templates, then Core (collapsed, locked: nothing in it can be switched off), Gaiden, Sync, Characters, Packages, Mods,
+// Tweaks; a small number on a section is its load order. Core's Campaigns and Translation show only when linked;
+// Extensions turn themselves on, with the reason. Clicking a row shows it on the right; the radio or checkbox
 // changes the build.
 
 import { h, clear, icon, highlight, pref } from '../dom.js';
@@ -34,9 +37,10 @@ export function mountTree(pane) {
 
   const hiddenDev = m => m.developer && !store.showDeveloper();
   const hiddenAway = m => m.kind === 'mod' && !!store.why(m.id) && !showAway();
+  const hiddenUnlinked = m => m.kind === 'mod' && store.notLinked(m.id);
 
   function visible(m, q) {
-    if (hiddenDev(m) || hiddenAway(m)) return false;
+    if (hiddenDev(m) || hiddenAway(m) || hiddenUnlinked(m)) return false;
     if (!showPlanned.checked && m.status === 'planned' && m.kind !== 'template' && !store.isOn(m.id)) return false;
     if (!q) return true;
     const s = (m.name + ' ' + (m.summary || '') + ' ' + (m.badge || '') + ' ' + (m.source && m.source.item || '')).toLowerCase();
@@ -48,8 +52,9 @@ export function mountTree(pane) {
     if (!cat) return;
     if (!open) {
       const saved = pref.get('openFolders', null);
-      open = new Set(saved || cat.tree.filter(n => n.type === 'folder' && !n.collapsed).map(n => key(n.path)));
-      // a folder marked "collapsed" (Bug fixes) starts closed; a player's own saved open/closed choice stays
+      const starts = [];       // every folder not marked "collapsed" (Core, Bug fixes) starts open; a saved open/closed choice stays
+      (function walk(ch) { for (const n of ch) if (n.type === 'folder') { if (!n.collapsed) starts.push(key(n.path)); walk(n.children); } })(cat.tree);
+      open = new Set(saved || starts);
     }
     const q = search.value.trim();
     const top = list.scrollTop;
@@ -62,7 +67,7 @@ export function mountTree(pane) {
         if (c.type === 'folder') { const [a, b] = folderStats(c); on += a; n += b; }
         else {
           const m = cat.items[c.id];
-          if (m.kind !== 'mod' || hiddenDev(m) || hiddenAway(m)) continue;
+          if (m.kind !== 'mod' || hiddenDev(m) || hiddenAway(m) || hiddenUnlinked(m)) continue;
           n++; if (store.isOn(c.id)) on++;
         }
       }
@@ -74,8 +79,11 @@ export function mountTree(pane) {
       for (const c of children) {
         if (c.type === 'folder') {
           if (c.developer && !store.showDeveloper()) continue;
-          const kids = nodes(c.children, depth + 1);
-          if (!kids.length) continue;
+          let kids = nodes(c.children, depth + 1);
+          if (!kids.length) {
+            if (c.children.length || q) continue;        // everything in it is filtered out
+            kids = [h('li', null, h('div', { class: 'tree-section-note' }, 'Nothing here yet.'))];
+          }
           const k = key(c.path), isOpen = q ? true : open.has(k);
           const [on, n] = folderStats(c);
           const sel = store.selected && store.selected.type === 'folder' && key(store.selected.path) === k;
@@ -87,11 +95,14 @@ export function mountTree(pane) {
               store.select({ type: 'folder', path: c.path });
             },
           }, icon('caret', 'caret'), h('span', { class: 'tname' }, c.name),
+            c.locked ? h('span', { title: 'Locked: nothing in it can be switched off' }, icon('lock', 'lock')) : null,
+            c.load_order ? h('span', { class: 'lo', title: `Load order ${c.load_order} of ${cat.sections.length}` }, String(c.load_order)) : null,
             n ? h('span', { class: 'fcount' + (on ? ' some' : '') }, `${on}/${n}`) : null);
           out.push(h('li', null, row, isOpen ? h('ul', { role: 'group' }, kids) : null));
         } else {
           const m = cat.items[c.id];
           if (hiddenDev(m)) continue;
+          if (hiddenUnlinked(m)) continue;
           if (hiddenAway(m)) { away++; continue; }
           total++;
           if (!visible(m, q)) continue;
@@ -142,6 +153,9 @@ export function mountTree(pane) {
       },
     });
     const planned = m.status === 'planned' && !builtIn;
+    const core = !isTemplate && store.isCore(m.id), auto = !isTemplate && store.isExtension(m.id) ? store.autoReason(m.id) : '';
+    const lockTip = core ? (store.isExtension(m.id) ? (auto ? `Automatic: ${auto}` : 'Automatic: it turns on when a mod needs it') : "Core: always on, it can't be switched off")
+      : `Part of ${store.templateItem().name}`;
     const tip = builtIn ? `${m.name}: built in. ${m.notes || ''}` : away ? store.why(m.id) : m.summary || '';
     return h('div', {
       class: `trow item${isTemplate ? ' template' : ''}${planned ? ' planned' : ''}${sel ? ' selected' : ''}${dim ? ' dim' : ''}${builtIn ? ' builtin' : ''}`,
@@ -152,7 +166,8 @@ export function mountTree(pane) {
         if (e.key === ' ' && !input.disabled) { e.preventDefault(); input.click(); }
       },
     }, input, h('span', { class: 'tname' }, highlight(m.name, q)),
-      locked && !builtIn ? h('span', { title: `Part of ${store.templateItem().name}` }, icon('lock', 'lock')) : null,
+      locked && !builtIn ? h('span', { title: lockTip }, icon('lock', 'lock')) : null,
+      auto ? h('span', { class: 'src auto', title: auto }, 'Automatic') : null,
       m._user ? h('span', { class: 'badge accent' }, 'Yours') : null,
       planned ? h('span', { class: 'pdot', title: 'Planned: it can be ticked to plan with, but not built yet' }) : null,
       builtIn ? h('span', { class: 'src built', title: m.notes || 'Built into the rebuilt engine' }, icon('lock', 'lock'), 'Built in') : sourcePill(m),
