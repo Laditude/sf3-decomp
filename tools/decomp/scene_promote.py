@@ -454,6 +454,8 @@ def unowned(text, blocks):
     for a in sorted(blocks, key=lambda a: -ofs[a]['start']):
         o = ofs[a]
         e = o['end'] + (1 if text[o['end']:o['end'] + 1] == '\n' else 0)
+        found = scenes.hand_blocks(text[o['pre']:e])      # (13 Nov 2026) a function carrying a fix isn't taken out
+        if found: sys.exit(f'{o["name"]} (0x{a:08X}) holds hand-written blocks ({", ".join(found)}): not taken out of its x1 file; promote it by hand')
         text = text[:o['pre']] + text[e:]
     defs = [f'#define {old} {new}   /* lib_xdisc.c (tools/decomp/scene_promote.py) */'
             for a, (old, new) in sorted(blocks.items()) if old != new]

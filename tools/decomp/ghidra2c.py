@@ -2,7 +2,7 @@
 Work/decomp/full/S3SC2: engine calls named by scene.h, literal pools folded). For tools/decomp/scenes.py: the
 library's copies are left out; every other function of the file gets ORIG(its address).
 
-    python -I tools/decomp/ghidra2c.py FILE [--out decomp/s3/scenes/x1<name>.c] [--only ADDR,...]
+    python -I tools/decomp/ghidra2c.py FILE [--out decomp/s3/scenes/x1<name>.c] [--only ADDR,...] [--force]
 
 What it does to Ghidra's C: its types to ours (decomp/s3/scenes/ghidra.h), DAT_xxxxxxxx globals to fixed-address
 memory (the access size from the instruction that uses the address, from the disassembly), the file's other
@@ -111,7 +111,11 @@ def convert(file, only=None, lib_of=None):
     return '\n'.join(out) + '\n', len(bodies), len(mine)
 
 
+FORCE = False
+
+
 def write(path, text):
+    scenes.guard_hand_blocks(path, FORCE)      # a scene file with hand-written option blocks isn't overwritten (13 Nov 2026)
     open(path, 'w', encoding='utf-8', newline='\n').write(text)
 
 
@@ -119,7 +123,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('file', help='a scene file, or a batch list (Work/decomp_build/S3/scenes/batches/scn_NN.txt)')
     ap.add_argument('--out'); ap.add_argument('--only')
+    ap.add_argument('--force', action='store_true', help='overwrite a file that holds hand-written OPT_ or DATA_AT blocks')
     a = ap.parse_args()
+    global FORCE
+    FORCE = a.force
     if a.file.endswith('.txt'):                     # a batch: each file's OWN functions to x1<name>.c, the shared
         rows = [l.split() for l in open(a.file) if l.strip()]   # ones (PAIR, LIB) to lib_scn<NN>.c as LIB blocks
         files, nn, libtext = rows[0][1:], os.path.basename(a.file)[4:6], []

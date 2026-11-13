@@ -738,6 +738,25 @@ def own_source(file, disc=None):
     return p if os.path.exists(p) else None
 
 
+HAND_RE = re.compile(r'(?<![A-Za-z0-9_])OPT_([A-Z0-9_]+)(?![A-Za-z0-9_])|^[ \t]*(DATA_AT)\(', re.M)   # #if lines and inline tests
+
+
+def hand_blocks(text):
+    """the hand-written blocks in a scene file's C that no tool regenerates: the options its #if lines test (OPT_X),
+    and DATA_AT (a data patch) -> sorted names"""
+    return sorted({('OPT_' + m.group(1)) if m.group(1) else m.group(2) for m in HAND_RE.finditer(text)})
+
+
+def guard_hand_blocks(path, force=False, text=None):
+    """exit when a tool is about to overwrite PATH (or take TEXT's parts out of it) and the file now holds hand-written
+    option blocks (hand_blocks): they would be lost without a trace (13 Nov 2026). force: --force, the caller's choice"""
+    if force or not os.path.isfile(path): return
+    found = hand_blocks(open(path, encoding='utf-8', errors='replace').read() if text is None else text)
+    if found:
+        sys.exit(f'{path}: refusing to overwrite; it holds hand-written blocks ({", ".join(found)}) that a regenerated file '
+                 'would lose. Merge them by hand, or pass --force to overwrite anyway.')
+
+
 def own_addresses(file, disc=None):
     """the addresses a file's own C defines (its ORIG() lines)"""
     p = own_source(file, disc)
