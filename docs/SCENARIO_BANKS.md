@@ -4,7 +4,7 @@ Definitive is S1-S3 and the PD on one disc, with the chronological cut (`STRUCTU
 Saturn without the RAM cartridge. One engine (S3's, decompiled) runs four scene sets. This file designs the scenario
 layer that switches between them, and its prototype:
 - `decomp/include/banks.h` and `decomp/s3/banks.c`: the API, behind `OPT_SCENARIO_BANKS` (`options.h`, off in every
-  profile). Wired into 1ST and X002 since 12 Nov 2026 (§13).
+  preset). Wired into 1ST and X002 since 12 Nov 2026 (§13).
 - `tools/decomp/unthunk.py`: the mechanical rewrite of the S1/S2/PD scene C's cartridge calls. Applied 12 Nov 2026.
 - `tools/decomp/banks_build.py`: the layer's link, the bank files, the "Complete S1" test image; `emu/banks_s1test.py`
   its tests (§13).

@@ -1,9 +1,25 @@
 # The SF3Sync builder: a guide for players
 
 **Status: in development, not yet released.** This guide describes the builder as it is planned and is kept up to
-date as it is built. Each section says what works today and what is still planned. Last updated 11 Nov 2026 (later): the
+date as it is built. Each section says what works today and what is still planned. Last updated 13 Nov 2026: the terms (Template, Base, switches, Options; see Terms). Before that, 11 Nov 2026 (later): the
 user's list of 66 items added to the catalog (a Difficulty mods folder, Randomizers, Tweaks groups), and the number of
 characters is no longer a setting: each character mod adds its own (up to 126).
+
+## Terms
+
+These words mean the same thing in the builder, the catalog, the docs and the source code (decided 13 Nov 2026).
+
+| Term | What it is |
+|---|---|
+| **Template** | A preselection of mods: a starting point you pick on the left of the Build tab (Base, Complete, Definitive, Enhanced ...). A template's display name, such as "Definitive Edition", can still say edition; the concept is a template. (Older names: edition, preset.) |
+| **Base** | The untouched original game, rebuilt from source with nothing changed: the template the builder opens on. (Older name: the Reference template.) |
+| **Reference tables** | The comprehensive set of ids and tables every mod is keyed to (the unified tables of `UNIFICATION.md`). "Reference" is kept for this meaning only. |
+| **Core, Tweaks, Packages, Mods** | The catalog's sections, to come: the Build tab's tree will be regrouped under these. Today's tree has the folders described under The tree below. |
+| **Mod** | One change you can turn on or off: a fix, a quality-of-life change, a tweak, a campaign. |
+| **Component** | A part of the project a mod is made from or relies on (an engine part, a scene file, a data file). |
+| **Options** | A mod's own settings, such as a volume or a percentage. Shown as Options on the mod's page (the manifest field is still called `settings`). |
+| **Switches** | The engine's compile-time on/off switches (the `OPT_` names in `decomp/include/options.h`) a mod turns on when you build it. Mod makers see them as "Build switches" (the manifest field `switches`, once `options`). Players never need them. |
+| **Presets** | The files in `decomp/presets/` that list the engine switches a build turns on (`base.txt`: none; `definitive.txt`). Developer-facing. (Older name: profiles.) |
 
 ## What the builder does
 
@@ -32,7 +48,7 @@ discs for what you build. For example, a Scenario 3 build needs only Scenario 3.
 
 The builder checks each disc by what it is, not by its file name: the game and scenario, the product code and
 version written on the disc, and whether it's the English translation's image. Today the Discs tab only identifies
-original discs; building from them comes later. The Reference build reads the English translation's Scenario 3 image
+original discs; building from them comes later. The Base build reads the English translation's Scenario 3 image
 (the one the project's tools use).
 
 ## Starting the builder
@@ -45,7 +61,7 @@ The builder has six tabs:
 
 | Tab | What it does today |
 |---|---|
-| **Build** | Left: the editions (pick one) and the mods (tick the ones you want), grouped by what they do, each with a small badge for where it comes from. Middle: the chosen item: what it changes, what it needs, its own settings, what it works with. Right: your build: what it is **built for** (a Saturn without the cartridge, with the 4 MB cartridge, or an emulator), the limits your choices add up to on that target, the discs it needs, the folder the image goes to, and the Build button with the reasons it can't run yet. Bottom: the build's log |
+| **Build** | Left: the templates (pick one) and the mods (tick the ones you want), grouped by what they do, each with a small badge for where it comes from. Middle: the chosen item: what it changes, what it needs, its own Options, what it works with. Right: your build: what it is **built for** (a Saturn without the cartridge, with the 4 MB cartridge, or an emulator), the limits your choices add up to on that target, the discs it needs, the folder the image goes to, and the Build button with the reasons it can't run yet. Bottom: the build's log |
 | **Randomizer** | Opens the randomizer's character importer. The form for making a randomized disc from here is planned |
 | **Editors** | The project's editors as tabs inside the builder: scenes, audio, campaign map, maps and monsters. They run on the scene editor's local server: press **Start editors** if they aren't running (a console window opens; keep it open). More editors are planned |
 | **Discs** | Where your four discs and the translation's patch folder are, and what each one is: the translation's image or the original disc. "Find discs" looks through a folder and tells you which images are which. Below them, **Images the builder made**, each with the test-play buttons (below) |
@@ -71,22 +87,22 @@ After a build (under the log) and in the Discs tab, each image has:
 - **Check it boots**: starts the image without a window and checks that it reaches the title screen (a few seconds).
 
 Each image the builder writes gets a small note beside it (`<name>.sf3sync.json`) saying what went into it: the
-edition, target, mods and settings, and the discs it came from.
+template, target, mods and options, and the discs it came from.
 
-## Editions
+## Templates
 
-An edition is a starting point. **The builder opens on Reference**: the original Scenario 3 rebuilt with nothing on, so a
-plain build changes nothing. In every other edition (Complete, Definitive, Enhanced) the **bug fixes that suit it are on by
-default**, together with whatever else that edition turns on; you can switch any of them off. Everything except Reference
+A template is a starting point. **The builder opens on Base**: the original Scenario 3 rebuilt with nothing on, so a
+plain build changes nothing. In every other template (Complete, Definitive, Enhanced) the **bug fixes that suit it are on by
+default**, together with whatever else that template turns on; you can switch any of them off. Everything except Base
 is **planned** for now: you can choose it, plan with it and see its limits, but it can't be built yet.
 
-| Edition | What it is | Status |
+| Template | What it is | Status |
 |---|---|---|
 | **Complete** (one for each scenario: 1, 2, 3 and the Premium Disc) | that scenario on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on by default (you can change them) and only the items that suit that scenario. It keeps the original 60 characters and save, so it runs on a Saturn **without** the 4 MB cartridge | planned |
 | **Definitive** | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. The **chronological cut is always included** (locked on): the game's new opening menu offers Scenario 1, 2, 3 or the chronological cut. Extras (character mods, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or an external backup cartridge, or go past it | planned |
 | **Enhanced** | for emulators: Definitive with the limits pushed (it starts with widescreen on; character mods may take the cast up to the engine's 126). The chronological cut is always included | planned |
 | **Gaidens** | four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. Need Scenarios 1-3; English only. In the tree: Gaidens. Chapters are chosen per Gaiden; individual battles can be left out | planned |
-| **Reference** (Scenario 3), the default | the original Scenario 3 rebuilt from the project's source code with every change off, which plays like the original disc. Mods can't be added to it; choose another edition for those | **can be built** in the Build tab (for now from the English translation's Scenario 3 image; building from the raw original discs comes later) |
+| **Base** (Scenario 3), the default | the original Scenario 3 rebuilt from the project's source code with every change off, which plays like the original disc. Mods can't be added to it; choose another template for those | **can be built** in the Build tab (for now from the English translation's Scenario 3 image; building from the raw original discs comes later) |
 
 Planned targets: emulators first (Beetle Saturn / Mednafen, then SSF, Kronos, Yaba Sanshiro). A real Saturn with or
 without the 4 MB RAM cartridge comes next, and a native PC version is the long-term goal.
@@ -157,7 +173,7 @@ Items are grouped by what they do:
 
 | Folder | What is in it |
 |---|---|
-| **Editions** | the editions above (Complete has its own folder) |
+| **Templates** | the templates above (Complete has its own folder) |
 | **Game content** | the campaigns, the Premium Disc's content, the chronological cut (always on in Definitive and Enhanced), **Sync battles** (optional, off by default: the battles two heroes fight at once are played from both sides), the extended item list, the **Characters** folder (each added character is its own mod), and the patcher's story changes |
 | **Gaidens** | the four side stories |
 | **Bug fixes** | (this section starts **closed** in the tree; open it to see or change them) fixes in the engine and the translation patcher's fixes, and the project's own (Remove Slowdown, which depends on measurement on a real Saturn and may become emulator-only) |
@@ -165,7 +181,7 @@ Items are grouped by what they do:
 | **Tweaks** | changes to how the game plays, all off unless you tick them: **Centaurs move further in sand** (a patcher item) and the original game's debug buttons as separate items: **Instant win** (hold Z in a battle), **Instant defeat** (hold Y), **Defeat the first target** (hold X), **Defeat the current unit** (hold Start), **Walk through walls** (hold Z on the field), **Control monsters in combat scenes** (Start on controller 2) and **Scenario 2 battle 215's cutscenes on demand** (X, Y, Z on controller 2). The project's own tweaks sit in groups: **Headquarters** (a record point, church and kiosks), **Blacksmith** (choose, purchase, temper weapons), **Interface** (Weapon XP, Friendship Counter), **Sound** (StHA Music needs a Shining the Holy Ark (USA) disc, an optional input the disc list can't take yet; Revised Soundtrack; English and Japanese Voices, which can't be used together); also Enemy Levelling, Haggle Adjustment, Restored Friendships, Missing Weapons and Unhidden HP. All planned |
 | **Difficulty mods** | ways to make the games harder, all off unless ticked: Turnbased Combat, Permadeath and Chapter Death (not together), Hidden HP, Hidden MP and Hidden Stats (Hidden HP can't be used with Unhidden HP, Hidden Stats not with Enemy Status), Starting Weapon and Single Weapon (not together), Enemy Friendship, Enemy Specials. All planned |
 | **Display** | widescreen and the **New opening menu** (a placeholder: its design comes later) |
-| **Text and art** | the English translation and artwork items (they need the translation's patch folders, your own download, set on the Discs tab), and **Rename characters** (change the names of characters other than the heroes in a table in the builder; written into the game's text when it builds, in every edition) |
+| **Text and art** | the English translation and artwork items (they need the translation's patch folders, your own download, set on the Discs tab), and **Rename characters** (change the names of characters other than the heroes in a table in the builder; written into the game's text when it builds, in every template) |
 | **Randomizers** | the character, class, item, magic, friendship, growth and special randomizers (each its own item; planned) |
 | **Developer** | for testing: the **Debug menu** (its own mod: the options button opens the developers' menu with Scn, Flg, Prm, Itm, Sav, Lod, Snd, 12P and Cfg); hidden unless "Show developer items" is on |
 
@@ -176,24 +192,24 @@ show **Yours**.
 Planned items stay visible (the **Show planned** switch hides them); a purple dot marks them. Five patcher items
 (critical hits and counters, party members and enemy weaknesses, Ratchet's healing EXP, Illusion in Scenario 2,
 weapons' bonus effects) are marked **Built in**: the rebuilt engine already does what they do, so they are locked
-on and greyed, with nothing to apply. An edition leaves out mods that don't suit it (Complete shows only what fits
+on and greyed, with nothing to apply. A template leaves out mods that don't suit it (Complete shows only what fits
 its scenario); a note under the tree says how many and lets you show them.
 
-## Options
+## Mods
 
 Each change from the original game is a **mod** you can turn on or off in the Build tab. Your choices are kept for
-each edition. Mods with no effect on your chosen build say so.
+each template. Mods with no effect on your chosen build say so.
 
-Mods available in the source code today (under Bug fixes; on by default in every edition except Reference, wherever they apply to the edition's scenarios):
+Mods available in the source code today (under Bug fixes; on by default in every template except Base, wherever they apply to the template's scenarios):
 
-| Option | What it changes |
+| Mod | What it changes |
 |---|---|
 | Fix EXP tiers | EXP from damage counts first-promotion classes as first promotions (the original used Scenarios 1-2's level boundary, so some got a second promotion's bonus) |
 | Fix boss rules | the bosses' special combat rules apply only to enemies, not to party members whose class shares a boss's number (David's Commando, Unoma's Hermit) |
 | Fix staff sparks | the Elbesem Staff shows a staff's hit sparks, not a sword's |
-| No black screen in combat (stuck disc loads) | a combat scene whose disc reads got stuck behind other files' read-ahead goes on after about half a second instead of staying black for good (Scenario 1's battles showed it; on by default in every edition) |
+| No black screen in combat (stuck disc loads) | a combat scene whose disc reads got stuck behind other files' read-ahead goes on after about half a second instead of staying black for good (Scenario 1's battles showed it; on by default in every template) |
 | Blaze thaws frozen feet | a Blaze hit clears the target's frozen feet and shows the thaw message, as Scenarios 1 and 2 did and Scenario 3's engine (which the Complete S1, S2 and Premium Disc builds also use) dropped |
-| Kraken Slow | the Kraken's parts that ignored Slow and Support (0 %) take them at 20 %: Scenario 2's Dark Kraken and Kraken Arm, the Premium Disc's Dark Kraken and Kraken Leg, and Scenario 3's two unused copies; no other monster changes (on by default in every edition) |
+| Kraken Slow | the Kraken's parts that ignored Slow and Support (0 %) take them at 20 %: Scenario 2's Dark Kraken and Kraken Arm, the Premium Disc's Dark Kraken and Kraken Leg, and Scenario 3's two unused copies; no other monster changes (on by default in every template) |
 | Premium Disc: Flyers and status effects | the Premium Disc's fix: both kinds of flying unit are immune to the effect Blizzard can cause (the original spared only one kind) |
 | Premium Disc: Spell 68's immunity check | the Premium Disc's fix: that spell's effect goes through the same immunity check as the others |
 | Premium Disc: Confuse levels | the Premium Disc's fix: levels 3 and 4 of the Confuse family work as level 2, not level 1 |
@@ -205,12 +221,12 @@ bug fixes (`BUGS_AND_FIXES.md`) and the Premium Disc's other engine improvements
 
 ## Making your own mods
 
-A mod can bring its own options, settings and **data files** (text, names, tables, portraits, art, sprites, models,
+A mod can bring its own **Options** (settings such as a volume) and **data files** (text, names, tables, portraits, art, sprites, models,
 songs, sounds, maps), each saying what it replaces or adds. It can't bring code. Put it in a folder under `mods/` in
 the builder's data folder, with a `mod.json`; it shows in the tree with a "Yours" badge. The format, the check and an
 example are in `BUILDER_MODS.md`.
 
-Mod makers: each mod is a small file the builder reads. A mod's build option names are in the collapsed "For mod
+Mod makers: each mod is a small file the builder reads. A mod's build switch names are in the collapsed "For mod
 makers" section of its page.
 
 ## Ideas and requests for the builder
@@ -220,10 +236,10 @@ Features asked for, kept here until they're planned or built:
 - **The first milestone, Definitive Edition** (11 Nov 2026): one disc with the Scenario 1, 2 and 3 campaigns, the
   Premium Disc's content, the chronological cut (the heroes' stories in the order they happen), and whichever other
   patches and mods the builder offers. The item list is extended so every item of the four discs fits. *Pass 2: the
-  editions are in the Build tab, marked planned; the base keeps 60 characters, and character mods add more (see
+  templates are in the Build tab, marked planned; the base keeps 60 characters, and character mods add more (see
   Characters above).*
-- **A mod-manager layout:** editions and other mods in a folder tree on the left; the selected one's details and
-  per-mod options on the right; tabs for the randomizer and the editors. *Built (Build, Randomizer, Editors, Discs,
+- **A mod-manager layout:** templates and other mods in a folder tree on the left; the selected one's details and
+  per-mod Options on the right; tabs for the randomizer and the editors. *Built (Build, Randomizer, Editors, Discs,
   Patch an image); pass 2 put the editors inside the builder.*
 - **A patcher too:** the builder also applies mods to images it has already built. *The tab describes it and lists
   the builder's images.*

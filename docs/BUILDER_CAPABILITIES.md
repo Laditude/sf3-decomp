@@ -9,26 +9,26 @@ Eight capabilities proposed on 13 Nov 2026, in the order the user asked to desig
 
 The mod format itself (keys, local ids, the load order, manifest.csv, requirements.csv) waits for the data layout review (`Work/runs/overnight_2026-11-12.md` item 10). Capabilities 3, 4 and 6 read that format, so they are built after the review.
 
-## 1. Rebuild scene-level options
+## 1. Rebuild scene-level switches
 
 **For:** most bug fixes and many mods change scene code (S1 X1BTL114, X1RINJIN, X1STRI_H ...). Today the builder can't turn those on.
 
 **Today:**
-- `recipes.option_modules` rebuilds only engine modules (X0xx, 1ST). It refuses an option that scene C uses: "doesn't rebuild for options yet".
+- `recipes.switch_modules` (once `option_modules`) rebuilds only engine modules (X0xx, 1ST). It refuses a switch that scene C uses: "doesn't rebuild for switches yet".
 - The Complete builds go through `banks_build.py`, which has a fixed `OPT_FLAGS` list, so they get the bug fixes whatever the player picked.
 
 **Design:**
-- **Option index.** `tools/decomp/option_index.py` scans `decomp/` for `OPT_<name>` and writes, for each option, the engine modules and, per disc, the scene files whose C tests it. The index is cached by the C files' hashes.
-  - The catalog check uses the index: an item whose option tests nothing is reported ("changes nothing").
-- **Scene rebuild.** For each disc in the build, rebuild only the scene files that test an option that is on. This uses `scenes.py build` with `SCENES_OUT` set to the job's folder, `SCENES_PACK=1`, and `HYBRID_EXTRA_CFLAGS` built from the selection. The rebuilt files are merged over the project's packed scenes, the way the rebuilt modules are merged today.
-- **One source of options.** `banks_build.py` takes its flags from the build plan; the constant goes. Reference gets none. The fixes on today become the Complete presets' defaults, as the catalog already says.
-- **Cache.** A rebuilt file is kept under the key (file hash, the options it tests that are on). The next build with the same choices reuses it.
+- **Switch index.** `tools/decomp/option_index.py` scans `decomp/` for `OPT_<name>` and writes, for each switch, the engine modules and, per disc, the scene files whose C tests it. The index is cached by the C files' hashes.
+  - The catalog check uses the index: an item whose switch tests nothing is reported ("changes nothing").
+- **Scene rebuild.** For each disc in the build, rebuild only the scene files that test a switch that is on. This uses `scenes.py build` with `SCENES_OUT` set to the job's folder, `SCENES_PACK=1`, and `HYBRID_EXTRA_CFLAGS` built from the selection. The rebuilt files are merged over the project's packed scenes, the way the rebuilt modules are merged today.
+- **One source of switches.** `banks_build.py` takes its flags from the build plan; the constant goes. Base gets none. The fixes on today become the Complete templates' defaults, as the catalog already says.
+- **Cache.** A rebuilt file is kept under the key (file hash, the switches it tests that are on). The next build with the same choices reuses it.
 - **Checks.**
-  - A rebuilt file must still pack with every function in C. If an option makes a function too big for its slot, the plan names the option and the file, and the build stops.
-  - With every option off, a file is byte-identical to the project's (already the rule).
+  - A rebuilt file must still pack with every function in C. If a switch makes a function too big for its slot, the plan names the switch and the file, and the build stops.
+  - With every switch off, a file is byte-identical to the project's (already the rule).
 - **Player sees:** nothing new. The fixes simply work when ticked, with "Rebuilding 3 scene files for 2 changes" in the build log.
 
-**Built (13 Nov 2026):** `tools/decomp/option_index.py`; the catalog check's "changes nothing" problem; `recipes.build_scene_options` / `build_with_options` (cache `Work/builder/scene_cache`, "Rebuilding N <disc> scene files for M changes" in the log, a `Failed` naming the option and file when a function stays original); `decomp_image.py --scenes`; `banks_build.py --options` (default: the Complete preset's catalog defaults). With the three S1 scene options on, only X1BTL114, X1RINJIN, X1STRI_H, X1JIN01 and X1OBAJIN change, byte-identical to a direct `scenes.py build`; about 20 s the first time, instant from the cache. See BUILDER_MODS.md, "The build plan and the build record".
+**Built (13 Nov 2026):** `tools/decomp/option_index.py`; the catalog check's "changes nothing" problem; `recipes.build_scene_switches` / `build_with_switches` (once `build_scene_options` / `build_with_options`) (cache `Work/builder/scene_cache`, "Rebuilding N <disc> scene files for M changes" in the log, a `Failed` naming the switch and file when a function stays original); `decomp_image.py --scenes`; `banks_build.py --switches` (once `--options`) (default: the Complete preset's catalog defaults). With the three S1 scene options on, only X1BTL114, X1RINJIN, X1STRI_H, X1JIN01 and X1OBAJIN change, byte-identical to a direct `scenes.py build`; about 20 s the first time, instant from the cache. See BUILDER_MODS.md, "The build plan and the build record".
 
 **Questions:** none; this is development. **Agreed (the user, 13 Nov 2026).**
 
@@ -55,11 +55,11 @@ The mod format itself (keys, local ids, the load order, manifest.csv, requiremen
 ## 3. "What changed" report
 
 **For:**
-- knowing exactly what a build changes against Reference;
+- knowing exactly what a build changes against the Reference tables;
 - a changelog when sharing;
 - checking a mod does what it says.
 
-**Today:** each build writes a build record, `<name>.sf3sync.json`, with the edition, mods, options and settings, but no values.
+**Today:** each build writes a build record, `<name>.sf3sync.json`, with the template, mods, switches and options (the mods' `settings`), but no values.
 
 **Design:**
 - **Written at each build,** beside the image:
@@ -67,7 +67,7 @@ The mod format itself (keys, local ids, the load order, manifest.csv, requiremen
   - `<name>.changes.csv`: every changed cell.
 - **Each group shows:**
   - its options, in plain words from the catalog;
-  - its data changes, cell by cell: table, entry name, column, Reference value, new value;
+  - its data changes, cell by cell: table, entry name, column, Reference table value, new value;
   - added entries;
   - replaced files;
   - a count of text changes.
@@ -100,7 +100,7 @@ Each problem is `bad` (stops the build), `warn` or `info`.
 - **Overwrites.** Each overwrite of an existing id is listed: the pale orange of the editor, as a report for CSV-only mods.
 - **Broken references.** After the merge, references must point at something: a shop item, a drop or a starting kit naming an id nobody defines.
 - **Requirements.** Each mod's requirements.csv is checked against the mods that are on, per submod.
-- **Out of date.** Each overridden cell's recorded original is compared with the current Reference. A mismatch is listed as "made against an older Reference".
+- **Out of date.** Each overridden cell's recorded original is compared with the current Reference tables. A mismatch is listed as "made against an older Reference" (tables).
 - **Limits.** Table sizes are checked (items, characters up to 126, the forge's 8 items per row and fixed row count), and text lengths against window widths.
 - **Every problem has two lines:** a plain one ("The Big Swords mod changes Steel Sword's attack, and so does Balance Pack; Balance Pack is later in the order, so its value is used") and a technical one (`items.csv 0x00B attack: big-swords 14, balance-pack 13 → 13`).
 
@@ -137,7 +137,7 @@ Each problem is `bad` (stops the build), `warn` or `info`.
 - **Install:** pick a file. The builder shows:
   - the manifest: name, author, version, what it changes;
   - what it needs;
-  - the Reference version it was made for, with the out-of-date check;
+  - the Reference tables' version it was made for, with the out-of-date check;
   - the files.
 
   After a confirmation, it unpacks into `mods/`.
@@ -182,8 +182,8 @@ Each problem is `bad` (stops the build), `warn` or `info`.
   - id;
   - title in plain words;
   - scenarios;
-  - status: fixed by an option, left, or a candidate;
-  - the option that fixes it;
+  - status: fixed by a switch, left, or a candidate;
+  - the switch that fixes it;
   - a link to the BUGS_AND_FIXES row.
 - **In the build summary:**
   - the original bugs still present, because their fix is off or not written;
