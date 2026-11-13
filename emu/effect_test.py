@@ -9,7 +9,7 @@ at the base before every run, and a block's variables lie after its code, so the
 running effect's) stay as they are. The hybrid must equal the original past that point (checked). Captured calls come
 from Work/runs/effect/cap/E<nn> (each from its frame's state; a call where RAM held another block's code is skipped by
 funcdiff's own check); the grid runs on the first captured state (--grid-state another). funcdiff runs with
-`--quick --steps 500000 --const-grid` (as emu/scene_test.py's passes), under FAST_PY. Logs:
+`--quick --steps 500000 --nargs <effect.h's CALLF counts> --const-grid` (as emu/scene_test.py's passes), under FAST_PY. Logs:
 Work/decomp_build/S3/effect/test/E<nn>.txt (--out another folder); the summary line is funcdiff's.
 """
 import os, sys, json, argparse, subprocess
@@ -19,6 +19,30 @@ from paths import WORK, FAST_PY
 import effects
 
 CAP = os.path.join(WORK, 'runs', 'effect', 'cap')
+HEADERS = [os.path.join(HERE, '..', 'decomp', 's3', 'effect', 'effect.h'), os.path.join(HERE, '..', 'decomp', 'include', 'sf3.h')]
+
+
+def header_nargs():
+    """'ADDR=N,...' for every CALLF(addr, type, (params)) declared in effect.h (and sf3.h): funcdiff reads CALLF counts
+    only from the --c source, and the headers come in by #include (13 Nov 2026: calls out of a block were compared by
+    four registers whatever the callee takes: s1st_155F0 takes none, so junk r4-r7 differed; a count above four also
+    gets its stack words compared)"""
+    import re
+    out = {}
+    for hp in HEADERS:
+        if not os.path.exists(hp): continue
+        src = open(hp, encoding='utf-8').read()
+        for m in re.finditer(r'CALLF\((?:FN1ST\()?0x([0-9A-Fa-f]{8})\)?\s*,', src):
+            i = m.end()
+            while src[i] != '(': i += 1              # the return type, then the parameter list's own parenthesis
+            k, depth, commas, i = i + 1, 1, 0, i + 1
+            while depth:
+                ch = src[k]; k += 1
+                depth += (ch == '(') - (ch == ')')
+                commas += ch == ',' and depth == 1
+            body = src[i:k - 1].strip()
+            out[int(m.group(1), 16)] = 0 if body in ('', 'void') else commas + 1
+    return ','.join('%08X=%d' % kv for kv in sorted(out.items()))
 
 
 def code_end(bl, block):
@@ -58,7 +82,8 @@ def main():
         grid = a.grid_state or (os.path.join(cap, caps[0]['state']) if caps else None)
         if not grid: sys.exit(f'{blk}: no captures in {cap} and no --grid-state')
         cmd = [FAST_PY, '-I', os.path.join(HERE, 'funcdiff.py'), grid, po, ph, '%08X' % effects.BASE,
-               '--c', os.path.join(built, 'src', blk + '.c'), '--quick', '--steps', '500000']
+               '--c', os.path.join(built, 'src', blk + '.c'), '--quick', '--steps', '500000',
+               '--nargs', header_nargs()]
         if caps: cmd += ['--captures', cap]
         if not a.no_const_grid and '--args' not in extra: cmd += ['--const-grid']
         if a.only: cmd += ['--only', a.only]
