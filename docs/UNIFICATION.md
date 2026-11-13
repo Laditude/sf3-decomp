@@ -25,10 +25,15 @@ This document records what changes when Scenario 1, Scenario 2 and the Premium D
 | Julian's spell line (class row 0x07/0x20) | spell 0x03 at 2/8/14/20 | spell 0x15 at 1/2/8/14 | S3's line | 13 Nov 2026 |
 | Summoner class (0x2F) | tier 2 in S1 | tier 1 | S2/S3's (S1's class is unused) | 13 Nov 2026 |
 | Base special and counter chance | 0 in S1 | 3 | S3's values | 13 Nov 2026 |
-| Friendship rates | | S3 and PD differ for 817 pairs | **The higher of S3's and the PD's** for each pair | 13 Nov 2026 |
+| Friendship (soulmate) rates | S1 55 pairs, S2 87 pairs differ | S3 vs PD 817 pairs | **The highest of the four discs** for each pair | 13 Nov 2026 |
 | Growth curves | the same rows on every disc, except S1 Hagane's MP at 30 (26) | 36 | Every story uses the S3 class rows of the foundation tables (`Work/analysis/growth_variations.md`). Garosh's level-30 HP is a bug fix (Growth Curves). | 11-12 Nov 2026 |
 | Illusion | S2: Penguin Flash causes Illusion | S3: Plasma Shell | **Both cause Illusion**, same chance and duration. In the catalog as `tp-sc2-special-illusion-fix`. S3's Illusion list in X013 (0x0608719C) needs Penguin Flash added. | 11 Nov 2026 |
 | Weapon rank 0 display | | | Weapon Rank shows a spell rank of 0 as a dash: "(C/-)" | 13 Nov 2026 |
+| The PD's extra spell levels | | Confuse level 3, Chaos level 2 (PD only) | **Canon: kept** | 13 Nov 2026 |
+| Counter on weapons | S1: "Counter +3" on about 135 weapon modifier slots (modifier kind 20, which only S1's engine reads), base chances 0 % | S2/S3: no counter on weapons; every unit has a base 3 % counter and 3 % special-trigger chance (`special_chance` row 0) | **S3's**: the S1 weapons lose the modifier, which frees those slots | 13 Nov 2026 |
+| Cursed Siren (0xFE), Dazzle Curse (0xFF) | | S3: no trigger; PD: trigger with anti-magic / slow | **The PD's versions everywhere** | 13 Nov 2026 |
+| Looks of Oni Hyakusoku, Rocket Punch (and Force Edge, Destruction) | S1/S2 animations | S3's | **S3's** | 13 Nov 2026 |
+| Tremor (0x31), Rockfall (0x32) | range 0 | range 9 / 8 (markers for the Golem battles' scene code); damage the same everywhere | **S3's values, provided S1's Golem battle behaves exactly as in S1** (to be checked in a run of the battle; any change in behaviour is an issue) | 13 Nov 2026 |
 
 **Port facts:** these follow from the engine and were not choices.
 - S2's Julian (character 0x1F, S2-only class ids) is S3's Julian (7).
@@ -38,16 +43,8 @@ This document records what changes when Scenario 1, Scenario 2 and the Premium D
 
 ## 2. Open
 
-1. **Tremor (0x31) and Rockfall (0x32).**
-   - The damage is the same on every disc: Tremor 12 at both levels, Rockfall 20.
-   - The only difference is the range. S1/S2 have 0; S3 and the PD have 9 and 8. Those are not distances: they mark the spell for the Golem battles' own scene code, which picks the targets (everyone in range on every side; `ENGINE_NOTES.md`, "Tremor / Rockfall"). S1's Lookover Wall battle supplies the same targeting in its own scene.
-   - So a second, stronger level isn't needed. Proposed: S3's values. To confirm.
-2. **The PD's extra spell levels.** Confuse level 3 and Chaos level 2 exist only on the PD. Keep them (they add a level), or S3's (none)?
-3. **Friendship rates on S1 and S2.** 55 pairs differ on S1 and 87 on S2. Should they also take the highest value, or S3/PD's?
-4. **S1's counter on weapons.** About 135 modifier slots on S1 weapons carry "Counter +3"; S3 has counter on characters, not weapons. Keep S1's on S1's weapons, or S3's (none)?
-5. **PD special changes.** The PD lets Cursed Siren (0xFE, with anti-magic) and Dazzle Curse (0xFF, with slow) trigger; S3 doesn't. Should the PD's version be used everywhere, or only in PD content?
-6. **Special looks.** Oni Hyakusoku and Rocket Punch (and Force Edge and Destruction, which take S3's values) look different on S1/S2. Use S3's looks?
-7. **S2 consumables.** 23 S2 consumables differ from S3's (herbs, stat items, Mithril, Force Blade, Kusanagi, Freeze Ball; `S1_S2_GAPS.md` A6). They are not in the foundation tables' differences, so they need checking first.
+1. **Tremor and Rockfall check.** Run S1's Golem battle (Lookover Wall) with S3's values and compare the Golem's targets and damage with S1's own. The damage is the same everywhere (Tremor 12, Rockfall 20). S3's 9 and 8 are markers for the battle's scene code (`ENGINE_NOTES.md`, "Tremor / Rockfall"), and S1's scene supplies the same targeting.
+2. **S2 consumables.** 23 S2 consumables differ from S3's (herbs, stat items, Mithril, Force Blade, Kusanagi, Freeze Ball; `S1_S2_GAPS.md` A6). They are not in the foundation tables' differences, so they need checking first.
 
 ## 3. Engine behaviour that changes with S3's engine
 

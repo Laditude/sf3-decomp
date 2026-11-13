@@ -77,7 +77,8 @@
     "tp-titan-hp-fix",
     "tp-walcuray-be-quiet",
     "julian-items-duplicated-fix",
-    "thor-sparks-fix"
+    "thor-sparks-fix",
+    "stat-cap-fix"
   ],
   "targets": [
     "none",

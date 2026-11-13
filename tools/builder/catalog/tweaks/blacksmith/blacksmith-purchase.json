@@ -17,5 +17,7 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Blacksmith"
+  "x-type": "Blacksmith",
+  "x-decided": "13 Nov 2026 (the user, item sheet): to be part of a larger Blacksmith mod: a core that adds a 4-choice menu, with components and settings for pricing. Purchase: price = the weapon's price + the material's price; unlimited; the list = every weapon that material forges which the member can equip; \"come back later\". Reforge: any weapon a material forges (per the crafting tables) gives back 1 of that material, for the item's sale price less the material's price (at least the material's sale price); \"come back later\"; a cursed weapon must be taken off at a priest first (no reforging while worn). Three new materials: Fine Mithril (special items: non-mithril, non-cursed rare weapons), Ancient Mithril (the rarest accessories, e.g. White Ring), Mithril Ingot (the StHA Armour mod's armours). The user proposes per-item columns material, craft chance and craft type (prepared in Work/data_review/2026-11-13b).",
+  "x-open": "The menu's four choices; whether the item columns become the source the builder writes the forge rows from."
 }

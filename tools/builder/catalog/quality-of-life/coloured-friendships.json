@@ -15,5 +15,6 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Interface"
+  "x-type": "Interface",
+  "x-decided": "13 Nov (item sheet): the tints are a good start, settled once the icons are; no original artwork: icons are existing game art used or downscaled (magic weapons, spell icons, other small icons); an array of candidates to be mocked up."
 }

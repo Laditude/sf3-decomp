@@ -29,13 +29,34 @@
       "type": "choice",
       "default": "limited",
       "choices": [
-        {"value": "limited", "label": "Limited (partners 7 cells or fewer apart)"},
-        {"value": "ranged", "label": "Ranged (partners at any distance)"},
-        {"value": "random", "label": "Random (every pair 0-45 points)"},
-        {"value": "challenge1", "label": "Challenge: level 1"},
-        {"value": "challenge2", "label": "Challenge: level 2"},
-        {"value": "challenge3", "label": "Challenge: level 3"},
-        {"value": "challenge4", "label": "Challenge: Soulmate"}
+        {
+          "value": "limited",
+          "label": "Limited (partners 7 cells or fewer apart)"
+        },
+        {
+          "value": "ranged",
+          "label": "Ranged (partners at any distance)"
+        },
+        {
+          "value": "random",
+          "label": "Random (every pair 0-45 points)"
+        },
+        {
+          "value": "challenge1",
+          "label": "Challenge: level 1"
+        },
+        {
+          "value": "challenge2",
+          "label": "Challenge: level 2"
+        },
+        {
+          "value": "challenge3",
+          "label": "Challenge: level 3"
+        },
+        {
+          "value": "challenge4",
+          "label": "Challenge: Soulmate"
+        }
       ],
       "help": "How enemy friendships are made at the start of each battle."
     },
@@ -45,11 +66,18 @@
       "type": "choice",
       "default": "random",
       "choices": [
-        {"value": "fixed", "label": "Fixed (the monster table's column)"},
-        {"value": "random", "label": "Random"}
+        {
+          "value": "fixed",
+          "label": "Fixed (the monster table's column)"
+        },
+        {
+          "value": "random",
+          "label": "Random"
+        }
       ],
       "help": "Which support bonus each enemy gives its partners."
     }
   ],
-  "x-decided": "12 Nov 2026 (the user, item sheet row 5 and chat): as described; default mode not stated (Limited assumed, listed first); open in the item sheet: counts nested or extra, one partner or several, how 7 cells are counted, reinforcements, Random's Soulmates, random support type per enemy or per kind, display."
+  "x-decided": "12 Nov 2026 (the user, item sheet row 5 and chat): as described; 13 Nov (item sheet): Limited is the default; the levels nest inside the half (30 enemies: 15 with a friendship, 10 at level 1, 3 at level 2, 2 at level 3); each has one partner who shares that friendship (7 pairs for 14); distance = cells between the two units; reinforcements measured from their arrival cell; Random kept as it is (inherently unbalanced); random support types drawn per enemy per battle, 1 or 2 each, shown in the Friendship section of the enemy's advanced status pages; display (b): the enemy pages' friendship tab, not the map markers.",
+  "x-open": "An odd number of chosen enemies (15): the last one without a partner? Diagonal distance: steps across plus down, or the larger of the two?"
 }
