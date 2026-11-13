@@ -3429,6 +3429,12 @@ The 13 after them (0x0607B548-0x0607C454) are X027's own.
   the hands: the slot emptied and the stats recomputed; from the bag: X002 export 46), the gold, and the order kept.
   Any answer of the new order but 0 sets the two flags, so a forge cancelled after the material was picked sets them
   too, with no order kept (no effect: they are read only with an order, and a scene change clears them).
+- **The table as data** (13 Nov 2026): `tools/data/blacksmith.py` writes it as `blacksmith_materials.csv` (DATA_TABLES.md
+  §9h). The same bytes sit three times in S3 and the PD (X027 0x0607D830 and TABLE_D968 0x0607CEE4, X023 0x0607D968; the
+  forge reads the first) and in the files carrying S1's (31 rows) and S2's (33 rows) forge, which are in their scenes and
+  X023; S1's has no Silver Beak row. The second table, TABLE_E2A0, is empty everywhere. The chances are the rows' weights
+  over their sum before the equip test; the only code rules besides the table are the type match, the promotion retry
+  and character 31.
 - **The weapon** (0x0607BC98): the first of the material's rows whose type is 0x81 or the kind (item row +2) of the
   member's weapon or accessory worn; else the first whose type is one of the member's 8 weapon types (record
   +0x5A-0x61; with debug flag 0x128 each test waits 30 frames). Of that row's weapons those the member may equip (X002
