@@ -21,7 +21,7 @@ The mod format itself (keys, local ids, the load order, manifest.csv, requiremen
 - **Switch index.** `tools/decomp/option_index.py` scans `decomp/` for `OPT_<name>` and writes, for each switch, the engine modules and, per disc, the scene files whose C tests it. The index is cached by the C files' hashes.
   - The catalog check uses the index: an item whose switch tests nothing is reported ("changes nothing").
 - **Scene rebuild.** For each disc in the build, rebuild only the scene files that test a switch that is on. This uses `scenes.py build` with `SCENES_OUT` set to the job's folder, `SCENES_PACK=1`, and `HYBRID_EXTRA_CFLAGS` built from the selection. The rebuilt files are merged over the project's packed scenes, the way the rebuilt modules are merged today.
-- **One source of switches.** `banks_build.py` takes its flags from the build plan; the constant goes. Base gets none. The fixes on today become the Complete templates' defaults, as the catalog already says.
+- **One source of switches.** `banks_build.py` takes its flags from the build plan; the constant goes. Base gets none. The fixes on today are Core (always on in a template that takes them), as the catalog now says; `template_switches` includes them.
 - **Cache.** A rebuilt file is kept under the key (file hash, the switches it tests that are on). The next build with the same choices reuses it.
 - **Checks.**
   - A rebuilt file must still pack with every function in C. If a switch makes a function too big for its slot, the plan names the switch and the file, and the build stops.

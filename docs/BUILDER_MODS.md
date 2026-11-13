@@ -25,19 +25,40 @@ The app reads the catalog again whenever a manifest changes, so a running builde
 Each folder under `catalog/` is a folder of the tree. A `folder.json` in it names and places it:
 
 ```json
-{ "name": "Bug fixes", "order": 20, "description": "Mistakes in the original games, fixed." }
+{ "name": "Core", "order": 10, "section": true, "collapsed": true, "locked": true, "description": "What every build has." }
 ```
 
-`order` sorts folders (lower first, default 50); without a `folder.json` the folder's own name is shown (dashes become
-spaces). `"developer": true` makes it a developer folder, shown only when the player turns on "Show developer items".
-Every other `.json` file in the tree is a manifest.
+| Field | Meaning |
+|---|---|
+| `name` | what the tree shows (default: the folder's own name, dashes become spaces) |
+| `order` | sorts folders (lower first, default 50). On a top-level section it is also the **load order**: sections are ranked by it |
+| `section` | true on a top-level folder that is a section (Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks). A section's place among the sections (1, 2, ...) is its load-order number, shown in the tree and used by the plan. A top-level folder that is not a section (Templates; `"load": false` also keeps one out) is not loaded; the check reports a mod outside a section (a player's mod outside one goes under Mods) |
+| `package` | true on a folder that is a package: a group of mods that belong together inside a section (Randomizers, Difficulty, Expanded Blacksmith, Item Additions, Graphics, Debug). Shown as a "Package" badge |
+| `collapsed` | the folder starts closed (Core, Bug fixes). A player's own open/closed choices are kept |
+| `locked` | everything under the folder is **Core**: on in every template that can take it, and the player can't switch it off. The plan puts these items in `locked`/`core`; an item's Options can still be changed. A template excludes a Core item with `excludes` (Complete leaves out other scenarios' campaigns) |
+| `developer` | true makes it a developer folder, shown only when the player turns on "Show developer items" (Debug) |
+| `description` | text under the folder's name |
 
-The tree groups by what an item does. Today: Templates (with Complete inside), Game content, Gaidens, Bug fixes,
-Quality of life, Tweaks (with Headquarters, Blacksmith, Interface and Sound inside), Difficulty mods, Display, Text and art,
-Randomizers, Developer. Tweaks holds gameplay-altering content: the
-patcher's centaur item and the original debug mode's button functions (instant win and so on); the Debug menu itself
-is a mod in Developer. Where an item comes from is not a folder: it is the
+A folder with a `folder.json` shows even with nothing in it ("Nothing here yet": Mods, Sync / Characters). Every other `.json` file in the tree is a manifest.
+
+The tree today, top to bottom (this is also the default load order): **Templates** (with Complete inside), then
+**Core** (1: Campaigns, Translation, Unification, Chronology, Extensions, Bug fixes, Quality of life), **Gaiden** (2),
+**Sync** (3, with a Characters package), **Characters** (4), **Packages** (5: Randomizers, Difficulty, Expanded
+Blacksmith, Item Additions), **Mods** (6, empty) and **Tweaks** (7: Headquarters, Interface, Sound, Graphics, Debug).
+The disk folders carry the same names (`core/bug-fixes/`, `packages/expanded-blacksmith/` ...); moving a manifest
+between folders changes only where it shows, never its id. Where an item comes from is not a folder: it is the
 badge (`source`, below), so a Premium Disc fix sits among the bug fixes.
+
+**Core and Extensions (13 Nov 2026).** Core's items need no listing in a template: `plan()` puts every mod in a locked
+folder on when the template can take it (it is not in the template's `excludes`, its `applies_to` suits the template's
+scenarios, it is linked, and the template does not accept `none`: Base turns nothing on). A Core mod for a disc
+(`needs_linked: "S1"` ...) or for the translation patch folder (`needs_linked: "patch"`) shows, and is on, only
+when that disc or the folder is linked on the Discs tab; the plan lists the others in `not_linked` and the tree leaves
+them out. An **Extension** is a Core mod with an `auto` rule (a capacity extension, such as the extended item list): it is
+never switched by the player. `plan()` turns on exactly the Extensions that something on needs and says why in `plan.auto`
+(`{id: "on because Item Additions adds items"}`, shown in the tree and the details). Something needs one when it names it in
+`needs_extensions`, or adds what the Extension's `auto.adds` watches (`items`, `characters`; a mod says `adds: ["items"]`, and
+`adds_characters` counts as adding characters). If a template excludes an Extension a mod needs, the plan reports a problem.
 
 ## A mod
 
@@ -76,6 +97,11 @@ badge (`source`, below), so a Premium Disc fix sits among the bug fixes.
 | `switches` | list of names | the build switches it turns on: names `decomp/include/options.h` defines (without `OPT_`); the check refuses unknown names. They show only under "For mod makers". `options` is the old name of this field: still read as a synonym, never written |
 | `settings` | list | the mod's own settings, shown to users as **Options** (the field keeps the name `settings` so it doesn't swap meaning with the old `options`), below |
 | `requires` | list of ids | mods that must be on with it; the player gets a "Turn on" button |
+| `needs_extensions` | list of ids | Extensions (Core mods with `auto`) this mod needs. The plan turns them on, with this mod as the reason. Campaigns need the extended item list this way |
+| `adds` | list of `items` / `characters` | what the mod adds. An Extension whose `auto.adds` names it turns on when this mod is on (a mod that adds items turns on the extended item list; `adds_characters` already counts as `characters`) |
+| `auto` | {when, adds} | marks an **Extension** (in Core only): `when` says in plain words when it is needed (shown in the details), `adds` (optional) is `items` or `characters`. Extensions can also be needed by name through `needs_extensions` |
+| `needs_linked` | `S1` `S2` `S3` `PD` / `patch` | the mod shows and is on only when that disc, or the translation patch folder, is linked (Discs tab) |
+| `multi_campaign` | true / false | only in a template with more than one scenario (the chronological cut) |
 | `conflicts` | list of ids | mods it can't be used with (either side may list the other); the player gets a "Turn off" button for the side they can change |
 | `adds_characters` | whole number, 1 to 66 | a character mod: how many characters it adds to the force (the cast is 60 plus the chosen mods' numbers, at most 126; see Limits and targets) |
 | `limits` | list | what it changes in the limits summary, below |
@@ -84,7 +110,7 @@ badge (`source`, below), so a Premium Disc fix sits among the bug fixes.
 | `files` | list | data files (format 2, player mods): below |
 | `notes` | text | a highlighted note |
 | `source` | {type, item, default_on, badge} | where it comes from: `decomp-option` (item = the option), `translation-patcher` (item = the patcher's folder name, which the patch folder check looks for; default_on = the patcher's own default), `project`. `badge` is the small label in the tree: by default "SF3Sync", or "Translation patcher" for the patcher; the Premium Disc's fixes set "Premium Disc" |
-| `developer` | true / false | a developer item (also true for everything in a developer folder) |
+| `developer` | true / false | a developer item (also true for everything in a developer folder). Base is one |
 | `order` | number | sorts items in a folder (default 50, then by name) |
 | `author`, `version` | text | for player-made mods |
 | `x-...` | anything | custom fields; any other unknown field is reported. The catalog uses `x-type` (the user's grouping word for an item, such as Interface or Blacksmith), `x-patcher-items` (the patcher's names when one item stands for several) and `x-optional-disc` (an optional disc the builder's fixed disc list can't take yet) |
@@ -174,8 +200,9 @@ it's built.
 
 | Field | Meaning |
 |---|---|
-| `includes` | mods always on with this template (locked in the tree). Definitive and Enhanced include `chronological-cut` |
-| `defaults` | mods on when the player first picks the template; they can turn them off. The player's choices (and target) are kept per template |
+| `includes` | mods always on with this template (locked in the tree) that are not Core. Core items are never listed: they are always on. Definitive and Enhanced include `new-opening-menu` |
+| `defaults` | non-Core mods on when the player first picks the template; they can turn them off. The player's choices (and target) are kept per template |
+| `default` | true on the template the builder opens on (Definitive). Without one, the first template that isn't a developer item |
 | `accepts` | `all` (any mod can be added) or `none` (the template keeps the original game) |
 | `scenarios` | the scenarios the disc holds (default: `discs`). A mod whose `applies_to` names none of them is hidden ("doesn't suit") |
 | `setting_ranges` | `{mod id: {setting: {min, max}}}`: narrows a mod's setting range for this template (no template uses it today: character capacity is no longer a setting). The plan returns it; the form and the clamp use it |
@@ -196,7 +223,7 @@ The project's templates are in `tools/builder/catalog/templates/` (once `edition
 | Template | What | Target | Status |
 |---|---|---|---|
 | Complete (one per scenario: S1, S2, S3, PD) | that scenario on the rebuilt S3 engine, fixes and quality of life on by default, only mods that suit it; the original 60 characters and save, so it runs without the cartridge | No cartridge | planned |
-| Definitive | S1-S3 and the PD on one disc, for real hardware too; the chronological cut is always in (locked); character mods are extras (up to the engine's 126), with warnings | all three, starts on No cartridge | planned |
+| Definitive (the default) | S1-S3 and the PD on one disc, for real hardware too; the chronological cut is always in (Core); character mods are extras (up to the engine's 126), with warnings | all three, starts on No cartridge | planned |
 | Enhanced | for emulators: Definitive with widescreen on to start, for the largest casts | Emulator | planned |
 | Base (Scenario 3) | the engine with every change off | No cartridge | builds |
 
@@ -238,7 +265,9 @@ The server turns a selection (`{template, enabled, settings, target}`; `preset` 
 problems (requirements, conflicts, planned items, discs, warnings for the target), the discs and their state, the
 limits, the build switches (the union of the mods' `switches`: what a preset file lists today,
 `decomp/presets/*.txt`), the mods the template can't take (`unavailable`), the built-in ones, the data files, and the
-reasons the Build button can't run. Problem levels are `bad` (stops the build), `warn` and `info`. A finished image
+reasons the Build button can't run. `on` is in load order (the section's number: Core, Gaiden, Sync, Characters, Packages,
+Mods, Tweaks; the choice order within a section); `load_order` gives each mod's number, `sections` the names, `core` the Core
+mods on, `auto` the Extensions that turned on with their reasons, `not_linked` the Core entries whose disc or patch folder isn't linked. Problem levels are `bad` (stops the build), `warn` and `info`. A finished image
 gets a build record beside its `.cue`, `<name>.sf3sync.json`: the template, target, mods, switches, options (the mods' `settings`) and the
 identity of each disc it came from. The Discs tab recognises the builder's images by it, and Patch an image starts
 from it.
