@@ -1258,3 +1258,23 @@ Each row replays to the frame from a saved state (`dirhome/replay.py`), which fo
   frame 95,000 and beyond. Not a lock: the main loop waiting in SGL's frame sync is any frame's wait. The harness
   (`emu/banks_s1test.py` battle_play) now writes the forced win again every 600 frames until the battle ends, and
   names the option-on 1ST's moved report loops (CRASH; the undefined-instruction report at 0x0601B38C).
+
+**Tests** (13 Nov 2026; images s1s and s2j on S3JP with the table on the cartridge, s1t on the translated base; built
+from SF3Sync/sf3sync_banks_new18; `Work/banks/test/<tag>`; SYNTHETIC where a base or the AI plays):
+- Option off: the 35 packed modules byte-identical to the build before (new19m against new18m). With the option the
+  packed X014 and X044 place the guarded check (moved, not kept original); the relinked ones carry it.
+- funcdiff of every changed S1 function: the same (x1btl103's and 114's in the packed build; 118's, 107's, 108's
+  two and 111's in an unpacked build, the packed one keeping them original). `call_args.py --own` on the new build:
+  S1 0.
+- Boots as before: s1s at s1q's frames (4,425, 4,953, 8,567), s1t at s1o's (5,353, 5,881, 9,495), s2j at s2i's
+  (4,430, 4,993, 15,122). Complete S2's battle 201 on s2j left after 4,218 frames to 47.9, as on s2i.
+- Row 154 played from the base with the GFS time-out reset (0x0601F998) watched: s1o once (frame 34,544, then the CD
+  error from 36,777), s1s never (the forced win at 59,999, the battle left).
+- s1s, all 36 battle rows against s1q and s1o: every row ends as the reference's but the known four (8, 24 and 26
+  the reference stops, 36 the XBTL198 fault at 40,199, §13.8.7); rows 17 (won at 68,228), 23 (61,615) and 154
+  (60,081) end now. 15 the same values apart from speed, 21 course-of-battle bytes (s1q 15 and 21).
+- s1t (the translated base), rows 8, 12, 13, 16, 17, 19, 23 and 154 (the changed files' battles and the three faults)
+  against s1o: every row ends as the reference's but 8 (the reference stops); 23 won at 61,595 and 154 at 60,543 (on
+  s1o the undefined instruction and the CD READ ERROR); 12, 13, 17 and 19 at s1o's frames, 16 one frame later. Row
+  13's first run hung in its worker after frame 60,000 (the process busy, the game state sound: a replay from 60,500 and
+  a rerun of the row both won at 61,319): a harness hiccup, not the image.
