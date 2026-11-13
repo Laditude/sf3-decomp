@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "snow-freeze",
+  "kind": "mod",
+  "name": "Snow Freeze",
+  "status": "planned",
+  "order": 50,
+  "summary": "Non-flying units on snow can get frozen feet.",
+  "description": [
+    "Battle-map cells that show snow (found by their ground textures; only S3 has snowy battle maps: Outside Bowlet Cabin, Bowlet Mountain Pass, Remotest Gate, Bulzome Temple Shrines) are marked at build time, and a non-flying unit on them can get frozen feet (one turn).",
+    "The trigger and which attacks count are open in the item sheet. Analysis: Work/analysis/weather_and_snow.md."
+  ],
+  "applies_to": [
+    "S3"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Battle",
+  "x-decided": "13 Nov 2026 (the user, chat): a snow/ice tweak in place of terrain 10: any land in snow graphics freezes the feet of non-flying units. Open: trigger, which attacks, ice maps, removing FIX_FREEZE_FEET."
+}
