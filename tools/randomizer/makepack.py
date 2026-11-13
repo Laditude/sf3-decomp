@@ -411,7 +411,7 @@ def anchor_of(pts, how):
     return cx, y, cz
 
 
-def transplant_part(host, donor, hp, dp, mirror=False, fit=None, scale=1.0):
+def transplant_part(host, donor, hp, dp, mirror=False, fit=None, scale=1.0, ref=None):
     """host's sub-model with its part hp's geometry replaced by the donor's part dp as it lies (the same frame: two
     characters of one skeleton, Dantares's centaur parts on the Bow Knight's), or mirrored left to right (mirror:
     x negated, each polygon's corners the other way round so it still faces out), or fitted (fit "top" / "bottom" /
@@ -428,10 +428,15 @@ def transplant_part(host, donor, hp, dp, mirror=False, fit=None, scale=1.0):
     dpt, dnpt, dpl, dnpl, dat, dvn = allrec[dp]
     sx = -1 if mirror else 1
     raw = [struct.unpack_from('>3i', dm, dpt + 12 * k) for k in range(dnpt)]
-    if fit:
+    if fit or ref:
         H = x8view.Model(host)
         src = [(sx * x / 65536, y / 65536, z / 65536) for x, y, z in raw]
-        da, ha = anchor_of(src, fit), anchor_of(H.parts[hp][0], fit)
+        if ref:      # (donor part, host part, fit): moved as that part was, keeping its place against it (a head on
+            rd, rh, rf = ref                                   # its own chest, not sunk in it: Medion's on Kate's)
+            rs = [(sx * x, y, z) for x, y, z in D.parts[rd][0]]
+            da, ha = anchor_of(rs, rf), anchor_of(H.parts[rh][0], rf)
+        else:
+            da, ha = anchor_of(src, fit), anchor_of(H.parts[hp][0], fit)
         raw = [tuple(round(((p[i] - da[i]) * scale + ha[i]) * 65536) for i in range(3)) for p in src]
         sx = 1
     pts = b''.join(struct.pack('>3i', sx * x, y, z) for x, y, z in raw)
@@ -466,15 +471,19 @@ def transplant_part(host, donor, hp, dp, mirror=False, fit=None, scale=1.0):
 
 def transplant_body(host, donor, parts, drop=(), scale=1.0):
     """host's sub-model with several parts' geometry from the donor (transplant_part): parts {host part: donor part,
-    or "-n": the donor's part n mirrored, or {"part": n, "mirror": false, "fit": "top" | "bottom" | "centre"}: fitted
-    onto the host part, scaled by scale}; drop: host parts folded away (rebuild_mesh's empty) -> (bytes, every new
+    or "-n": the donor's part n mirrored, or {"part": n, "mirror": false, "fit": "top" | "bottom" | "centre", "with": m}: fitted
+    onto the host part, scaled by scale; "with": placed as donor part m was, keeping its place against it}; drop: host parts folded away (rebuild_mesh's empty) -> (bytes, every new
     texture number)"""
     out, tex = host, set()
     if drop:                     # first, so the mesh never passes its buffer on the way (Medion's parts on Kate's)
         out = fold_parts(out, drop)
     for hp, dp in sorted(parts.items(), key=lambda kv: int(kv[0])):
         if isinstance(dp, dict):
-            out, new = transplant_part(out, donor, int(hp), int(dp['part']), dp.get('mirror', False), dp.get('fit'), scale)
+            ref = None
+            if 'with' in dp:          # placed as the donor part "with" was (where it went, how it was fitted)
+                rh, rv = next((int(k), v) for k, v in parts.items() if isinstance(v, dict) and int(v['part']) == int(dp['with']))
+                ref = (int(dp['with']), rh, rv.get('fit', 'centre'))
+            out, new = transplant_part(out, donor, int(hp), int(dp['part']), dp.get('mirror', False), dp.get('fit'), scale, ref)
         else:
             mir = isinstance(dp, str) and dp.startswith('-')
             out, new = transplant_part(out, donor, int(hp), abs(int(dp)), mir)
