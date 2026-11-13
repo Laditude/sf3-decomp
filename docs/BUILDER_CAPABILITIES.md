@@ -1,0 +1,183 @@
+# Builder capabilities: designs
+
+Eight capabilities proposed on 13 Nov 2026, in the order the user asked to design them. Nothing here is built yet. Each section gives:
+- what the capability is for;
+- what exists today;
+- the design;
+- what the player sees;
+- the questions only the user can answer.
+
+The mod format itself (keys, local ids, the load order, manifest.csv, requirements.csv) waits for the data layout review (`Work/runs/overnight_2026-11-12.md` item 10). Capabilities 3, 4 and 6 read that format, so they are built after the review.
+
+## 1. Rebuild scene-level options
+
+**For:** most bug fixes and many mods change scene code (S1 X1BTL114, X1RINJIN, X1STRI_H ...). Today the builder can't turn those on.
+
+**Today:**
+- `recipes.option_modules` rebuilds only engine modules (X0xx, 1ST). It refuses an option that scene C uses: "doesn't rebuild for options yet".
+- The Complete builds go through `banks_build.py`, which has a fixed `OPT_FLAGS` list, so they get the bug fixes whatever the player picked.
+
+**Design:**
+- **Option index.** `tools/decomp/option_index.py` scans `decomp/` for `OPT_<name>` and writes, for each option, the engine modules and, per disc, the scene files whose C tests it. The index is cached by the C files' hashes.
+  - The catalog check uses the index: an item whose option tests nothing is reported ("changes nothing").
+- **Scene rebuild.** For each disc in the build, rebuild only the scene files that test an option that is on. This uses `scenes.py build` with `SCENES_OUT` set to the job's folder, `SCENES_PACK=1`, and `HYBRID_EXTRA_CFLAGS` built from the selection. The rebuilt files are merged over the project's packed scenes, the way the rebuilt modules are merged today.
+- **One source of options.** `banks_build.py` takes its flags from the build plan; the constant goes. Reference gets none. The fixes on today become the Complete presets' defaults, as the catalog already says.
+- **Cache.** A rebuilt file is kept under the key (file hash, the options it tests that are on). The next build with the same choices reuses it.
+- **Checks.**
+  - A rebuilt file must still pack with every function in C. If an option makes a function too big for its slot, the plan names the option and the file, and the build stops.
+  - With every option off, a file is byte-identical to the project's (already the rule).
+- **Player sees:** nothing new. The fixes simply work when ticked, with "Rebuilding 3 scene files for 2 changes" in the build log.
+
+**Questions:** none; this is development.
+
+## 2. Test-play
+
+**For:** checking a build or a mod quickly without burning a disc or playing up to the right place.
+
+**Today:** the project runs the Beetle core headless for tests (`emu/libretro_host.py`). There is no button for the player.
+
+**Design:**
+- **A Play button** on a finished image (Build tab, Discs tab). It starts the player's own emulator with the image. The player sets the emulator's path once in Settings. The builder ships no emulator or BIOS.
+- **Jump to.** "Jump to a battle or scene" makes a test copy of the image with the Debug menu mod on, and starts that. The game's debug scene list then opens any scene or battle directly. The player's real image is never changed.
+  - The list shows the builder's own names for scenes and battles (from `scenes.csv`), so the player picks "S1 battle 14, Barrand North Highlands" rather than a number.
+- **Quick check.** For a mod with data changes, an optional headless boot-to-title check: the image boots and reaches the title screen. It is reported as a pass or a fail, so a broken image is caught before the player plays it.
+
+**Questions:**
+- Which emulator do you play on? (Mednafen, RetroArch with Beetle, Kronos, SSF.) This decides how "Jump to" starts it.
+- Should the test copy go next to the real image or in a temporary folder that is cleared?
+
+## 3. "What changed" report
+
+**For:**
+- knowing exactly what a build changes against Reference;
+- a changelog when sharing;
+- checking a mod does what it says.
+
+**Today:** each build writes a build record, `<name>.sf3sync.json`, with the edition, mods, options and settings, but no values.
+
+**Design:**
+- **Written at each build,** beside the image:
+  - `<name>.changes.html`: grouped by layer in load order. The unification layer comes first, then the bug fixes, then each mod.
+  - `<name>.changes.csv`: every changed cell.
+- **Each group shows:**
+  - its options, in plain words from the catalog;
+  - its data changes, cell by cell: table, entry name, column, Reference value, new value;
+  - added entries;
+  - replaced files;
+  - a count of text changes.
+- **Conflicts settled by load order** show which mod won and what the loser wanted.
+- **Plain words for tables** come from a column dictionary taken from `DATA_TABLES.md`. For example, "Steel Sword: attack 12 → 14", not "items.csv 0x00B attack".
+- **Later:** "Compare two builds" diffs two build records.
+
+**Questions:**
+- By default, a short summary per mod with the cell lists folded away, or everything open?
+
+## 4. Mod checks before building
+
+**For:** catching a broken or stale mod before a long build, with every problem in plain and technical words.
+
+**Today:** `catalog.py --check` and the build plan's problems cover:
+- manifest fields;
+- missing files;
+- refused code files;
+- requirements and conflicts between catalog items;
+- planned items;
+- targets.
+
+Each problem is `bad` (stops the build), `warn` or `info`.
+
+**Design (added checks):**
+- **Layout.** A mod's CSV header is checked against its table's columns, and every key column must be present.
+- **Values.** Each value must fit its column: byte columns 0-255, ids that exist, choices from the column's list.
+- **Overwrites.** Each overwrite of an existing id is listed: the pale orange of the editor, as a report for CSV-only mods.
+- **Broken references.** After the merge, references must point at something: a shop item, a drop or a starting kit naming an id nobody defines.
+- **Requirements.** Each mod's requirements.csv is checked against the mods that are on, per submod.
+- **Out of date.** Each overridden cell's recorded original is compared with the current Reference. A mismatch is listed as "made against an older Reference".
+- **Limits.** Table sizes are checked (items, characters up to 126, the forge's 8 items per row and fixed row count), and text lengths against window widths.
+- **Every problem has two lines:** a plain one ("The Big Swords mod changes Steel Sword's attack, and so does Balance Pack; Balance Pack is later in the order, so its value is used") and a technical one (`items.csv 0x00B attack: big-swords 14, balance-pack 13 → 13`).
+
+**Questions:**
+- Should a `warn` (for example an out-of-date mod) stop the build until you tick "build anyway", or only show?
+
+## 5. Randomizer seeds
+
+**For:** sharing a randomised game, and checking two players have the same one.
+
+**Today:** randomizer items have `seed` settings, a number with a "New seed" button.
+
+**Design:**
+- **A seed string,** such as `SF3R-7KQ2-M9XD`, encodes the randomizers that are on, their settings, the seed number and the builder's version. The same string on the same version gives the same game. Pasting a string sets everything.
+- **A spoiler log** (`<name>.spoiler.html` and `.csv`): per randomizer, what went where. It is written beside the image and hidden behind "Show spoilers".
+- **A check picture:** a few item icons picked from the result, shown after the build. Two players compare them to confirm they have the same game, as other randomizers do.
+
+**Questions:**
+- Spoiler log: always written (hidden until asked), or only when ticked?
+- Do you want the check picture?
+
+## 6. Share and install mods
+
+**For:** passing mods around as one file.
+
+**Today:** player mods are folders under `<data folder>/mods/`. The check already refuses code.
+
+**Design:**
+- **Pack:** a mod folder becomes one file (a zip with its own extension) holding the manifest, requirements, data and art. Code is refused, as now.
+- **Install:** pick a file. The builder shows:
+  - the manifest: name, author, version, what it changes;
+  - what it needs;
+  - the Reference version it was made for, with the out-of-date check;
+  - the files.
+
+  After a confirmation, it unpacks into `mods/`.
+- **Update:** a newer version of the same mod id replaces the older one and keeps the player's settings.
+- **No network features.** Sharing happens outside the builder.
+
+**Questions:**
+- The file extension (for example `.sf3mod`)?
+- Can an installed mod replace one that ships with the builder, or only add new ones?
+
+## 7. Hardware readiness
+
+**For:** knowing before burning whether a build runs on a real Saturn, and with what.
+
+**Today:**
+- The target choice (`none`, `cart`, `emulator`).
+- The limits summary: memory, save size and save target.
+- Mods' `target_notes`.
+
+**Design:** a verdict per build: "Runs on a Saturn with: ..." or "Emulator only, because: ...". It checks:
+- the image size against a 74- and 80-minute CD-R;
+- the RAM cartridge needed (none, 1 MB or 4 MB; for example Japanese-text multi-scenario builds need 4 MB);
+- the save size against internal memory and a backup cartridge;
+- the boot region;
+- features that are emulator-only today. The cartridge's bus set-up for real hardware is still to do, so cartridge builds say "not yet on hardware" until it is.
+
+**Questions:**
+- Do you test on hardware, and how: CD-R, or an optical drive emulator (Fenrir, Rhea/Phoebe, Satiator)? With which cartridge?
+
+## 8. Known issues per build
+
+**For:** honest notes with each build: which original bugs it still has, and any issues its mods bring.
+
+**Today:** `BUGS_AND_FIXES.md` is prose tables.
+
+**Design:**
+- **A bug list as data** (`docs/bugs.csv`), with these fields:
+  - id;
+  - title in plain words;
+  - scenarios;
+  - status: fixed by an option, left, or a candidate;
+  - the option that fixes it;
+  - a link to the BUGS_AND_FIXES row.
+- **In the build summary:**
+  - the original bugs still present, because their fix is off or not written;
+  - the issues each mod declares in its manifest (`known_issues`);
+  - the decomp's own known differences, if any affect play (none known today).
+
+**Questions:** none.
+
+## Order of building
+
+1. Capability 1. Every scene fix needs it.
+2. Then 2, 7 and 8. They don't depend on the mod format.
+3. Then, after the data layout review: 4, 3, 6 and 5.
