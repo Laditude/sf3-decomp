@@ -139,4 +139,14 @@
 #define OPT_FIX_ELBESEM_ORB 0
 #endif
 
+/* S1 X1STRI_H 0x0605E224 (the Storich HQ's entry): the Chicken (actor 62, sprite 0x59) is sent off the map while flag
+ * 0x45E is clear, but the original does that before a visit with flag 0x390 set starts its cutscene cast (0x0605F9F4),
+ * which replaces the room's people with its own and puts the Chicken back, so it shows in the HQ unearned. With the
+ * option the cast is started first, then the Chicken hidden, as X1JIN01's and X1OBAJIN's entries order them. The user's
+ * decision, 12 Nov 2026 (the Chicken is only there once earned). BUGS_AND_FIXES §1 "Storich HQ chicken appears
+ * unearned"; catalog bug-fixes/storich-chicken-fix.json. Scene C. Definitive, on by default (a bug fix) */
+#ifndef OPT_FIX_STORICH_CHICKEN
+#define OPT_FIX_STORICH_CHICKEN 0
+#endif
+
 #endif

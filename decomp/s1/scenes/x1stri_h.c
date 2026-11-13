@@ -69,14 +69,25 @@ ORIG(0x0605E224) __attribute__((optimize("no-tree-switch-conversion", "no-jump-t
   
   x002_cutscene_begin();
   /* S1's own order (12 Nov 2026: the patch wizard's "Storich Chicken Fix", which swapped these two tests, taken out of
-   * the port) */
+   * the port): the Chicken (actor 62, sprite 0x59) is sent off the map while flag 0x45e (the Chicken follows) is clear,
+   * and THEN a visit with flag 0x390 set starts its cutscene cast (0x605F9F4), which replaces the room's people with
+   * its own, the Chicken again at (880, 1040): so it stands in the HQ unearned. The other HQs' entries (X1JIN01,
+   * X1OBAJIN) start the cast first and hide after, as the option does here (option FIX_STORICH_CHICKEN) */
+  if (OPT_FIX_STORICH_CHICKEN) {
+    iVar1 = x002_flag_test(0x390);
+    if (iVar1 != 0) {
+      x022_cutscene_start(0x605f9f4);
+    }
+  }
   iVar1 = x002_flag_test(0x45e);
   if (iVar1 == 0) {
     x022_actor_set_pos(0x3e,0x10000000,0x10000000);
   }
-  iVar1 = x002_flag_test(0x390);
-  if (iVar1 != 0) {
-    x022_cutscene_start(0x605f9f4);
+  if (!OPT_FIX_STORICH_CHICKEN) {
+    iVar1 = x002_flag_test(0x390);
+    if (iVar1 != 0) {
+      x022_cutscene_start(0x605f9f4);
+    }
   }
   f_0605E710(0x605fa54);
   (*(volatile u32 *)0x06023AA4) = 0x605fa54;
