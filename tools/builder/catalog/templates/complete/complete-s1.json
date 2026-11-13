@@ -42,7 +42,6 @@
   "includes": [],
   "defaults": [
     "elbesems-light",
-    "tp-gameshark-weapons",
     "tp-silver-beak-in-sc1"
   ],
   "recipe": "complete-s1",
