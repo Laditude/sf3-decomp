@@ -481,7 +481,14 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     is its C's parameters capped by the argument registers its original code reads before writing them. Listed only
     (the missing values are mostly the caller's variables: Ghidra computes them into a variable just before the call
     and leaves them out of it). Found S1 10 (all fixed by hand, 13 Nov: x1btl103, 107, 108 x3, 111, 114, 118 x3),
-    S2 4, S3 2 (open), PD 0. The worst kind are dropped out-pointers: S1 X1BTL118's `f_06060C48(iVar12)` (sc_unit_home's
+    S2 4, S3 2 (fixed 13 Nov, the values the original's code sets: S2 X1BTL203 sc_ruins_close(0x1F, 0x29) and
+    X1BTL209 sc_ruins_open(0x17, 0x1E), the y in the delay slot of the flag test's branch; X1BTL52's fade loop
+    sc_palette_shift(-16 - i, -13 - i, -13), the two variables Ghidra set and left out; X1SWA_RM 0x0605E1C4 hands its
+    own (s8) argument to 0x0605E338; S3 X1KANSHO sc_hq_class_x(the record's +0x22 - 200), X1LECHA
+    sc_promo_weapon(the class id it then sets)), PD 0: none left on the four discs' C (S1's on a build of its fixed
+    C). The tests' own states reach only X1SWA_RM's call (its captured call too); the others were shown with forced
+    paths (funcdiff `--stub` on the flag test or the callee, `--set` a record), where a planted wrong value differs and
+    the fix doesn't. The worst kind are dropped out-pointers: S1 X1BTL118's `f_06060C48(iVar12)` (sc_unit_home's
     `s16 *x, *y`) wrote the unit's x through whatever r5 held, in Complete S1's battle 0x12 X005's END script word
     (0x060415A8): object 16 later ran op 48 and 1ST stopped on an undefined instruction (SCENARIO_BANKS 13.12).
   - **What the shrink and register rounds found** (9 Nov 2026; `Work/decomp_build/BRIEF_SHRINK.md`, `BRIEF_REGS.md`,

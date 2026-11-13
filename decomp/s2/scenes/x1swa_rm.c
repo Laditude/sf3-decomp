@@ -141,7 +141,7 @@ ORIG(0x0605E1C4) __attribute__((optimize("no-tree-switch-conversion", "no-jump-t
   }
   *puVar4 = 1;
 switchD_0605e1f2_default:
-  f_0605E338();
+  f_0605E338((s8)param_1);
   (*(volatile s16 *)0x060624C8) = 4;
   (*(volatile s16 *)0x060624C4) = 4;
   (*(volatile s16 *)0x060624CA) = -1;

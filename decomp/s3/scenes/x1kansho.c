@@ -159,7 +159,7 @@ ORIG(0x0605EB5C) undefined4 f_0605EB5C(void)
   iVar1 = FUN_0605480c();
   if ((((iVar1 != 0) && ((*(byte *)(iVar1 + 0x5c) & 0xf) == 1)) && (*(int *)(iVar1 + 0x58) != 0)) &&
      ((int)*(short *)(*(int *)(iVar1 + 0x58) + 0x22) - 200U < 0x100)) {
-    uVar2 = f_0605EB38();
+    uVar2 = f_0605EB38((int)*(short *)(*(int *)(iVar1 + 0x58) + 0x22) - 200);
     return uVar2;
   }
   return 0;
