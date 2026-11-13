@@ -59,5 +59,6 @@
   "targets": [
     "none"
   ],
-  "target": "none"
+  "target": "none",
+  "developer": true
 }

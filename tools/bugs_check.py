@@ -104,7 +104,7 @@ def check(unlisted=False):
     listed = {o for r in rows for o in r['option']}
     notes = ' '.join(r['notes'] for r in rows)
     for m in cat.items.values():
-        if not m['_file'].startswith('bug-fixes/') or m['kind'] != 'mod': continue
+        if not m['_file'].startswith('core/bug-fixes/') or m['kind'] != 'mod': continue
         for o in m['switches']:
             if o not in listed: problems.append(f'catalog {m["id"]}: switch {o} has no row in bugs.csv')
         if m['id'] not in NOT_BUGS and m['id'] not in notes and not any(o in listed for o in m['switches']):

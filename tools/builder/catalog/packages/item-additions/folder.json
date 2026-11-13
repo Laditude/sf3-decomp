@@ -1,0 +1,6 @@
+{
+  "name": "Item Additions",
+  "order": 4,
+  "package": true,
+  "description": "Items added to the games, such as weapons that could only be had with cheat codes. A mod here that adds items makes the Extended item list (Core) switch itself on."
+}

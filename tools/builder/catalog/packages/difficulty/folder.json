@@ -1,0 +1,6 @@
+{
+  "name": "Difficulty",
+  "order": 2,
+  "package": true,
+  "description": "Ways to make the games harder. All off unless you tick them."
+}

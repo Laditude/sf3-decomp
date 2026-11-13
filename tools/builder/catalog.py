@@ -63,7 +63,10 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'applies_to', 'patch_data', 'switches', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
-          'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues'}
+          'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked',
+          'multi_campaign', 'default'}
+LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
+ADDS = ('items', 'characters')  # what a mod can say it adds (an Extension's auto rule names one)
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
 
@@ -100,23 +103,50 @@ class Catalog:
     def templates(self):
         return sorted((m for m in self.items.values() if m['kind'] == 'template'), key=lambda m: (m.get('order', 50), m['name']))
 
+    def default_template(self):
+        """the template the builder starts on: the one marked "default", else the first ordinary one (not a developer item)"""
+        ts = self.templates()
+        return next((m for m in ts if m.get('default')), None) or next((m for m in ts if not m['developer']), None) or (ts[0] if ts else None)
+
+    def sections(self):
+        """the load sections, top to bottom: [(name, order)] of the top-level folders marked "section" that load (the
+        Templates folder does not). A section's place in this list is its load order (1, 2, ...)"""
+        s = [(meta.get('order', 50), path[0]) for path, meta in self.folders.items()
+             if len(path) == 1 and meta.get('section') and meta.get('load', True)]
+        return [(n, o) for o, n in sorted(s)]
+
+    def load_order(self, m):
+        """the load order of an item: its section's place in sections() (1 is first); 0 for a template (not loaded)"""
+        if m['kind'] == 'template': return 0
+        names = [n for n, _ in self.sections()]
+        return names.index(m['category'][0]) + 1 if m['category'] and m['category'][0] in names else len(names) + 1
+
     def tree(self):
-        """[{type: 'folder', name, path, description, children}, {type: 'item', id}], templates first"""
+        """[{type: 'folder', name, path, description, children}, {type: 'item', id}], templates first. A folder with a
+        folder.json shows even with nothing in it (an empty section)"""
         root = {'children': {}, 'items': []}
-        for m in self.items.values():
+        def node_at(path):
             node = root
-            for i, part in enumerate(m['category']):
-                node = node['children'].setdefault(part, {'children': {}, 'items': [], 'path': m['category'][:i + 1]})
-            node['items'].append(m)
+            for i, part in enumerate(path):
+                node = node['children'].setdefault(part, {'children': {}, 'items': [], 'path': list(path[:i + 1])})
+            return node
+        for path in self.folders: node_at(path)
+        for m in self.items.values():
+            node_at(m['category'])['items'].append(m)
+        load = {n: i + 1 for i, (n, _) in enumerate(self.sections())}
 
         def out(node):
             folders = []
             for name, ch in node['children'].items():
                 meta = self.folders.get(tuple(ch['path']), {})
+                top = len(ch['path']) == 1
                 folders.append((meta.get('order', 50), name, {'type': 'folder', 'name': name, 'path': ch['path'],
                                                              'description': meta.get('description', ''),
                                                              'developer': bool(meta.get('developer')),
                                                              'collapsed': bool(meta.get('collapsed')),
+                                                             'locked': any(self.folders.get(tuple(ch['path'][:i + 1]), {}).get('locked') for i in range(len(ch['path']))),
+                                                             'section': bool(meta.get('section')), 'package': bool(meta.get('package')),
+                                                             'load_order': load.get(name, 0) if top else 0,
                                                              'children': out(ch)}))
             items = sorted(node['items'], key=lambda m: (m['kind'] != 'template', m.get('order', 50), m['name'].lower()))
             return [f for _, _, f in sorted(folders, key=lambda x: (x[0], x[1].lower()))] + \
@@ -128,6 +158,7 @@ class Catalog:
         items = {k: {kk: vv for kk, vv in m.items() if not kk.startswith('_') or kk in ('_file', '_user')}
                  for k, m in self.items.items()}
         return {'items': items, 'tree': self.tree(), 'problems': self.problems, 'slots': SLOT_NAMES,
+                'sections': [n for n, _ in self.sections()],
                 'targets': {k: {'name': t['name'], 'text': t['text'], 'saves': list(t['saves'])} for k, t in TARGETS.items()},
                 'save_targets': {k: {'name': t['name'], 'text': t['text'], 'bytes': t['bytes']} for k, t in SAVE_TARGETS.items()},
                 'file_categories': FILE_CATEGORIES}
@@ -197,22 +228,37 @@ def load():
     for m in items.values():                # developer items: in a developer folder, or marked
         m['developer'] = bool(m.get('developer')) or any(
             folders.get(tuple(m['category'][:i + 1]), {}).get('developer') for i in range(len(m['category'])))
+    for m in items.values():                # Core: in a locked folder (always on; the player can't switch it off)
+        m['core'] = any(folders.get(tuple(m['category'][:i + 1]), {}).get('locked') for i in range(len(m['category'])))
+        m['extension'] = bool(m.get('auto'))
+        m['section'] = m['category'][0] if m['category'] else ''
+        m['_sort'] = tuple(folders.get(tuple(m['category'][:i + 1]), {}).get('order', 50) for i in range(len(m['category']))) + (m.get('order', 50),)
     for m in items.values():                # references between items
-        for key in ('requires', 'conflicts', 'includes', 'defaults', 'excludes'):
+        for key in ('requires', 'conflicts', 'includes', 'defaults', 'excludes', 'needs_extensions'):
             for x in m.get(key, []):
                 if x not in items: problems.append(f'{m["_file"]}: {key} names {x}, which isn\'t in the catalog')
-                elif key in ('includes', 'defaults', 'excludes') and items[x]['kind'] != 'mod':
+                elif key in ('includes', 'defaults', 'excludes', 'needs_extensions') and items[x]['kind'] != 'mod':
                     problems.append(f'{m["_file"]}: {key} names {x}, a template')
+                elif key == 'needs_extensions' and not items[x]['extension']:
+                    problems.append(f'{m["_file"]}: needs_extensions names {x}, which is not an Extension (it has no "auto")')
     if opts is not None:                    # a switch no C tests changes nothing
         idx = option_tests()
         for m in items.values():
             for o in m['switches']:
                 if o in opts and idx is not None and not option_index.tested(idx, o):
                     problems.append(f'{m["_file"]}: switch {o} is tested by no C, so it changes nothing')
+    cat = Catalog(items, folders, problems)
+    for m in items.values():
+        if m['kind'] == 'template' or not m['category']: continue
+        top = tuple(m['category'][:1])
+        if not m['_user'] and not folders.get(top, {}).get('section'):
+            problems.append(f'{m["_file"]}: its top folder {top[0]} is not a section (folder.json "section": true)')
+        if m['extension'] and not m['core']:
+            problems.append(f'{m["_file"]}: an Extension (it has "auto") belongs in Core')
     for m in items.values():
         for x in (m.get('setting_ranges') or {}):
             if x not in items: problems.append(f'{m["_file"]}: setting_ranges names {x}, which is not in the catalog')
-    return Catalog(items, folders, problems)
+    return cat
 
 
 def check_manifest(m, opts=None, base=None, mod_dir=False):
@@ -268,6 +314,22 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
             e.append(f'adds_characters: a whole number from 1 to {CHAR_MAX - ORIGINAL_CHARS} (the original {ORIGINAL_CHARS} plus what mods add can not pass {CHAR_MAX})')
     if 'fixed_cast' in m and (not is_template(m) or not isinstance(m['fixed_cast'], bool)):
         e.append('fixed_cast: true or false, on a template')
+    is_mod = m.get('kind', 'mod') == 'mod'
+    if 'needs_extensions' in m and (not is_mod or not isinstance(m['needs_extensions'], list)):
+        e.append('needs_extensions: the list of Extension ids it needs')
+    if 'adds' in m and (not is_mod or not isinstance(m['adds'], list) or any(x not in ADDS for x in m['adds'])):
+        e.append(f'adds: the list of what it adds ({", ".join(ADDS)})')
+    if 'needs_linked' in m and (not is_mod or m['needs_linked'] not in LINKS):
+        e.append(f'needs_linked: one of {", ".join(LINKS)} (the mod shows only when that disc or the patch folder is linked)')
+    if 'multi_campaign' in m and (not is_mod or not isinstance(m['multi_campaign'], bool)):
+        e.append('multi_campaign: true or false, on a mod')
+    if 'default' in m and (not is_template(m) or not isinstance(m['default'], bool)):
+        e.append('default: true or false, on a template')
+    if 'auto' in m:
+        a = m['auto']
+        if (not is_mod or not isinstance(a, dict) or set(a) - {'when', 'adds'} or not isinstance(a.get('when'), str)
+                or a.get('adds', ADDS[0]) not in ADDS):
+            e.append(f'auto: the Extension rule {{"when": plain words, "adds": optional, one of {", ".join(ADDS)}}}')
     ki = m.get('known_issues')
     if ki is not None and (not isinstance(ki, list) or any(not isinstance(x, str) or not x.strip() for x in ki)):
         e.append('known_issues: a list of plain-words texts')
@@ -330,13 +392,14 @@ def normalise(m, fpath, user=False):
     if 'options' in m:                      # the old name of "switches" (the build switches of decomp/include/options.h)
         m['switches'] = list(dict.fromkeys(list(m.get('switches', [])) + list(m.pop('options'))))
     m.setdefault('kind', 'mod'); m.setdefault('status', 'planned'); m.setdefault('summary', '')
-    m['category'] = ['Templates' if x == 'Editions' else x for x in (m.get('category') or fpath or (['Player mods'] if user else []))]
+    m['category'] = ['Templates' if x == 'Editions' else x for x in (m.get('category') or fpath or (['Mods'] if user else []))]
     if isinstance(m.get('description'), list): m['description'] = '\n\n'.join(m['description'])
     m.setdefault('description', '')
     for k in ('changes', 'discs', 'applies_to', 'switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
-              'limits', 'excludes', 'files', 'known_issues'):
+              'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds'):
         m.setdefault(k, [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
+    m.setdefault('multi_campaign', False); m.setdefault('needs_linked', None)
     m.setdefault('target_notes', {})
     if m['kind'] == 'mod':
         m.setdefault('adds_characters', 0)
@@ -593,10 +656,52 @@ def unavailable_for(cat, template):
             out[m['id']] = f'{template["name"]} doesn\'t have this.'
         elif m['adds_characters'] and template['fixed_cast']:
             out[m['id']] = f'{template["name"]} keeps the original {ORIGINAL_CHARS} characters.'
+        elif m['multi_campaign'] and len(scen) < 2:
+            out[m['id']] = f'It joins more than one campaign, and {template["name"]} has one.'
         elif m['applies_to'] and not scen & set(m['applies_to']):
             out[m['id']] = (f'It changes {" and ".join(SLOT_NAMES[s] for s in m["applies_to"])}, '
                             f'which {template["name"]} doesn\'t include.')
     return out
+
+
+def linked_set(env):
+    """what is linked: the discs the player's images identify (S1, S2, S3, PD) and 'patch' (the translation patch folder)"""
+    out = {s for s, d in (env.get('discs') or {}).items() if d.get('state') in ('ok', 'other-version') and d.get('slot') == s}
+    if (env.get('patch') or {}).get('state') == 'ok': out.add('patch')
+    return out
+
+
+def core_for(cat, template, unavailable, linked):
+    """the Core mods a template has on: every mod in a locked folder that the template can take (not excluded, not for a
+    campaign it hasn't), is linked where it needs a disc or the patch folder, and is no Extension (those turn on by need).
+    The template that accepts nothing (Base) has none"""
+    if template['accepts'] == 'none': return []
+    return [m['id'] for m in sorted(cat.items.values(), key=lambda m: m['_sort'])
+            if m['kind'] == 'mod' and m['core'] and not m['extension'] and not m['built_in'] and m['id'] not in unavailable
+            and m['id'] not in template['includes'] and (not m.get('needs_linked') or m['needs_linked'] in linked)]
+
+
+def extensions_of(cat):
+    return sorted((m for m in cat.items.values() if m['extension']), key=lambda m: m['_sort'])
+
+
+def _names(ms):
+    n = [m['name'] for m in ms]
+    return n[0] if len(n) == 1 else ', '.join(n[:-1]) + ' and ' + n[-1] if len(n) <= 3 else ', '.join(n[:2]) + f' and {len(n) - 2} more'
+
+
+def extension_reason(cat, x, mods):
+    """why the Extension X is needed by MODS (manifests): None, or (a sentence start, the reason): mods that name it in
+    needs_extensions, and mods that add what its auto rule watches (items, characters)"""
+    wants = [m for m in mods if x['id'] in m['needs_extensions']]
+    what = (x.get('auto') or {}).get('adds')
+    adders = [m for m in mods if what and m['id'] != x['id'] and (what in m['adds'] or (what == 'characters' and m['adds_characters']))]
+    parts = []
+    if adders:
+        parts.append(f'{_names(adders)} {"adds" if len(adders) == 1 else "add"} {what}')
+    if wants:
+        parts.append(f'{_names(wants)} {"needs" if len(wants) == 1 else "need"} it')
+    return None if not parts else (f'{x["name"]} is needed: ' + ' and '.join(parts), ' and '.join(parts))
 
 
 def plan(cat, sel, env):
@@ -607,7 +712,7 @@ def plan(cat, sel, env):
     tid = sel.get('template') or sel.get('edition') or sel.get('preset')     # the old names of the key
     template = cat.items.get(LEGACY_IDS.get(tid, tid))
     if not template or template['kind'] != 'template':
-        template = next((p for p in templates if p['status'] == 'available'), templates[0] if templates else None)
+        template = cat.default_template()
     issues, reasons = [], []
     if template is None:
         return {'template': None, 'on': [], 'issues': [{'level': 'bad', 'text': 'The catalog has no templates.'}],
@@ -617,10 +722,13 @@ def plan(cat, sel, env):
     save_target = sel.get('save_target') if sel.get('save_target') in save_targets else (
         template['save_target'] if template['save_target'] in save_targets else save_targets[0])
     unavailable = unavailable_for(cat, template)
-    locked = [i for i in template['includes'] if i in cat.items]
+    linked = linked_set(env)
+    not_linked = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m.get('needs_linked') and m['needs_linked'] not in linked]
+    core = core_for(cat, template, unavailable, linked)
+    locked = [i for i in template['includes'] if i in cat.items] + [i for i in core if i not in template['includes']]
     built_in = [i for i, m in cat.items.items() if m['built_in'] and m['kind'] == 'mod']
     asked = [i for i in sel.get('enabled', []) if i in cat.items and cat.items[i]['kind'] == 'mod' and i not in locked
-             and i not in unavailable and i not in built_in]
+             and i not in unavailable and i not in built_in and i not in not_linked and not cat.items[i]['extension']]
     ignored = []
     if template['accepts'] == 'none':
         ignored, asked = asked, []
@@ -629,6 +737,17 @@ def plan(cat, sel, env):
                                                     + ('the mod you ticked isn\'t used.' if len(ignored) == 1 else
                                                        f'the {len(ignored)} mods you ticked aren\'t used.')})
     on = locked + [i for i in asked if i not in locked]
+    # Extensions: on automatically, exactly the ones the chosen mods need, each with its reason
+    auto = {}
+    for x in extensions_of(cat):
+        why = extension_reason(cat, x, [cat.items[i] for i in on])
+        if not why: continue
+        if x['id'] in unavailable:
+            issues.append({'level': 'bad', 'item': x['id'],
+                           'text': f"{x['name']} is needed ({why[1]}), but {template['name']} doesn't have it."})
+            continue
+        on.append(x['id']); locked.append(x['id']); auto[x['id']] = f'on because {why[1]}'
+    on.sort(key=lambda i: cat.load_order(cat.items[i]))           # the load order: Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks
     onset = set(on)
     for i in on:
         m = cat.items[i]
@@ -834,6 +953,9 @@ def plan(cat, sel, env):
     if not env.get('output_dir'): reasons.append('Choose a folder for the finished disc image.')
     files = [dict(f, mod=i) for i in on for f in cat.items[i]['files']]
     result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
+              'core': [i for i in on if cat.items[i]['core'] and not cat.items[i]['extension']], 'auto': auto,
+              'not_linked': not_linked, 'load_order': {i: cat.load_order(cat.items[i]) for i in on},
+              'sections': [n for n, _ in cat.sections()],
               'built_in': built_in, 'unavailable': unavailable, 'target': target, 'targets': template['targets'],
               'needs_cart': needs_cart, 'save_target': save_target, 'save_targets': save_targets,
               'fits_internal': fits_internal, 'needs_backup': fits_internal is False,
@@ -852,7 +974,8 @@ def plan(cat, sel, env):
 def template_switches(cat, template_id):
     """the build switches a template has on before the player changes anything: those of its locked mods and its defaults"""
     m = cat.items[template_id]
-    return sorted({o for i in list(m['includes']) + list(m['defaults']) if i in cat.items for o in cat.items[i]['switches']})
+    core = core_for(cat, m, unavailable_for(cat, m), set(LINKS))        # every disc and the patch folder taken as linked
+    return sorted({o for i in list(m['includes']) + list(m['defaults']) + core if i in cat.items for o in cat.items[i]['switches']})
 
 
 preset_options = template_switches        # the old name (before 13 Nov 2026), kept for the project's other tools

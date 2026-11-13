@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "translation",
+  "kind": "mod",
+  "name": "English translation",
+  "status": "available",
+  "order": 10,
+  "summary": "English text and the engine changes it needs.",
+  "description": [
+    "Appears only when the translation patch folder is linked on the Discs tab. With it, the build takes the English text and the engine changes that text needs, and nothing else from the patcher. Without it, an original Japanese disc builds in Japanese.",
+    "It is not a mod and has no mods of its own: it is a Core entry that shows when the folder is linked."
+  ],
+  "changes": [
+    "The English text",
+    "The engine changes the English text needs"
+  ],
+  "needs_linked": "patch",
+  "source": {
+    "type": "project"
+  }
+}

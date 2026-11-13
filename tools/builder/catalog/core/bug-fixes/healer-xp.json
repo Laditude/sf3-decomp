@@ -1,0 +1,36 @@
+{
+  "format": 2,
+  "id": "healer-xp",
+  "kind": "mod",
+  "name": "Healer XP",
+  "status": "planned",
+  "order": 50,
+  "summary": "Ratchet earns no healing XP in his first promotion; Irene earns healing XP in her second; Jane (Premium Disc) is on the healer list.",
+  "applies_to": [
+    "S1",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "notes": "Ratchet's part is already in the rebuilt engine (it is Scenario 3's), so only Irene's and Jane's parts are still to build.",
+  "description": [
+    "Healer XP (the user's wording): removes Ratchet's healing XP in his first promotion, and adds Irene's healing XP in her second promotion.",
+    "Jane (Premium Disc): her class 0x6B learns Aura, so it is on the healer list too and she earns healing XP.",
+    "In the translation patcher these are two items, \"Ratchet Healing XP Fix\" (Ratchet no longer earns the healing EXP meant for priests) and \"Irene Healer XP Fix\" (Irene keeps earning EXP for healing after her final promotion)."
+  ],
+  "changes": [
+    "Ratchet: no healing XP in his first promotion (already in the rebuilt engine)",
+    "Irene: healing XP in her second promotion",
+    "Jane (Premium Disc): on the healer list"
+  ],
+  "x-type": "Class XP",
+  "x-reference": {
+    "translation_patcher_items": [
+      "Irene Healer XP Fix",
+      "Ratchet Healing XP Fix"
+    ],
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
+}

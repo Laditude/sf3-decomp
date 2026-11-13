@@ -1,0 +1,23 @@
+{
+  "format": 2,
+  "id": "campaign-s3",
+  "kind": "mod",
+  "name": "Scenario 3 campaign",
+  "status": "available",
+  "order": 30,
+  "summary": "Julian's story from Scenario 3: the rebuilt engine's own game, the base of every build.",
+  "description": "Every town, battle and scene of Scenario 3, read from your Scenario 3 disc. The rebuilt engine is Scenario 3's, so this is the game the other campaigns are added to.",
+  "changes": [
+    "Scenario 3's story"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "applies_to": [
+    "S3"
+  ],
+  "needs_linked": "S3",
+  "source": {
+    "type": "sf3sync"
+  }
+}

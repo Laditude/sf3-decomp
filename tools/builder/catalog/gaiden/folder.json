@@ -1,0 +1,6 @@
+{
+  "name": "Gaiden",
+  "order": 20,
+  "section": true,
+  "description": "Four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. They are close to campaigns of their own, so they load straight after Core. Chapters are chosen per Gaiden; individual battles can be left out."
+}

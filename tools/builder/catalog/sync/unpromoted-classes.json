@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "unpromoted-classes",
+  "kind": "mod",
+  "name": "Unpromoted Classes",
+  "status": "planned",
+  "order": 30,
+  "summary": "The unpromoted stats, art and other data for characters who join already promoted.",
+  "description": [
+    "Adds the unpromoted stats, art and other data for characters who join already promoted, or a place to add that data."
+  ],
+  "changes": [
+    "Unpromoted stats, art and other data for characters who join already promoted"
+  ],
+  "source": {
+    "type": "project"
+  }
+}
