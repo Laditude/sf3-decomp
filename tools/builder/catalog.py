@@ -57,7 +57,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'applies_to', 'patch_data', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
-          'setting_ranges', 'adds_characters', 'fixed_cast'}
+          'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues'}
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
 
@@ -262,6 +262,9 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
             e.append(f'adds_characters: a whole number from 1 to {CHAR_MAX - ORIGINAL_CHARS} (the original {ORIGINAL_CHARS} plus what mods add can not pass {CHAR_MAX})')
     if 'fixed_cast' in m and (m.get('kind') != 'preset' or not isinstance(m['fixed_cast'], bool)):
         e.append('fixed_cast: true or false, on an edition')
+    ki = m.get('known_issues')
+    if ki is not None and (not isinstance(ki, list) or any(not isinstance(x, str) or not x.strip() for x in ki)):
+        e.append('known_issues: a list of plain-words texts')
     src = m.get('source')
     if src is not None and not isinstance(src, dict): e.append('source: an object {type, item, ...}')
     elif src and src.get('badge') is not None and not (isinstance(src['badge'], str) and 0 < len(src['badge']) <= 24):
@@ -322,7 +325,7 @@ def normalise(m, fpath, user=False):
     if isinstance(m.get('description'), list): m['description'] = '\n\n'.join(m['description'])
     m.setdefault('description', '')
     for k in ('changes', 'discs', 'applies_to', 'options', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
-              'limits', 'excludes', 'files'):
+              'limits', 'excludes', 'files', 'known_issues'):
         m.setdefault(k, [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
     m.setdefault('target_notes', {})
@@ -442,6 +445,134 @@ def character_costs(n, target):
     return changes, issues
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# hardware readiness (capability 7): can the build run on a real Saturn, and with what. No hardware testing is
+# possible, so the verdict comes from what the plan already tracks (target, memory, save, image size, region).
+
+CD_MIB = {74: 650, 80: 703}     # what a 74- and an 80-minute CD-R hold (333,000 and 360,000 sectors of 2,048 bytes)
+DISC_FULL_MIB = {'S1': 203, 'S2': 252, 'S3': 420, 'PD': 461}   # each disc's files, videos included (docs/DISC_BUDGET.md)
+DISC_ALL_MIB = 540                                              # all four discs' game data, repeats and videos left out
+EMULATOR_ONLY = [
+    # What only works in an emulator today. A row goes when real-hardware support lands for it. `when` is a fact of the
+    # build: needs_cart (it uses the 4 MB RAM cartridge, by need or by target), emulator_target
+    {'id': 'cartridge-bus', 'when': 'needs_cart', 'name': 'The 4 MB RAM cartridge',
+     'text': "the cartridge's bus set-up for real hardware isn't done yet, so a build that needs the cartridge is not yet on real hardware"},
+    {'id': 'emulator-target', 'when': 'emulator_target', 'name': 'The emulator target',
+     'text': "it is built for the emulator, which assumes the emulator's own cartridge and storage options"},
+]
+
+
+def estimate_disc_mib(slots):
+    """a rough image size (MiB) from docs/DISC_BUDGET.md: the included discs' files, but never more than all four
+    discs' game data without repeats and videos (540). An estimate, used only when the plan has no size of its own"""
+    n = sum(DISC_FULL_MIB[s] for s in set(slots) if s in DISC_FULL_MIB)
+    return min(n, DISC_ALL_MIB) or None
+
+
+def hardware_verdict(f):
+    """the verdict from F, the plan's facts: target, needs_cart, japanese_multi, save_bytes, fits_internal, save_target,
+    disc_mib (value, estimate), regions, over (what already exceeds a limit). {runs, line, because, with, details}"""
+    det, because, using = [], [], []
+    def add(id, label, text, level='ok'): det.append({'id': id, 'label': label, 'text': text, 'level': level})
+    tn = TARGETS[f['target']]['name']
+    # the RAM cartridge
+    if f['japanese_multi']:
+        add('ram', 'Memory', 'The 4 MB RAM cartridge: the original Japanese text leaves no spare main memory for a build of several scenarios.', 'warn')
+    elif f['ram_over_none']:
+        add('ram', 'Memory', 'The 4 MB RAM cartridge: the build needs more spare memory than a Saturn without one has.', 'warn')
+    elif f['target'] == 'cart':
+        add('ram', 'Memory', 'Built for the 4 MB RAM cartridge.', 'warn')
+    else:
+        add('ram', 'Memory', 'No RAM cartridge needed.')
+        using.append('no RAM cartridge')
+    # the saves
+    need_backup = f['fits_internal'] is False
+    if f['fits_internal'] is None:
+        add('save', 'Saves', 'The save size is not known for this build.', 'info')
+        using.append('internal memory saves')
+    elif need_backup:
+        add('save', 'Saves', f'The biggest save ({f["save_bytes"]:,} bytes) does not fit the internal memory ({SAVE_TARGETS["internal"]["bytes"]:,}): '
+            f'it needs an external backup cartridge (about {SAVE_TARGETS["external"]["bytes"]:,} bytes, an estimate).', 'warn')
+        using.append('a backup cartridge')
+    else:
+        add('save', 'Saves', f'The biggest save ({f["save_bytes"]:,} bytes, {save_blocks(f["save_bytes"])} of 510 blocks) fits the internal memory.')
+        using.append('internal memory saves')
+    if f['needs_cart'] and need_backup:
+        because.append("it needs both the RAM cartridge and a backup cartridge, and the Saturn has one cartridge slot")
+        det[-1]['level'] = 'bad'
+    # the disc
+    mib, est = f['disc_mib'], f['disc_estimate']
+    about = 'about ' if est else ''
+    if mib is None:
+        add('disc', 'Disc', 'The image size is not known yet (it shows once the disc is found).', 'info')
+        using.append('a CD-R')
+    elif mib > CD_MIB[80]:
+        add('disc', 'Disc', f'The image is {about}{mib:,.0f} MiB: more than an 80-minute CD-R holds ({CD_MIB[80]} MiB).', 'bad')
+        because.append(f'the image ({about}{mib:,.0f} MiB) is more than an 80-minute CD-R holds')
+    elif mib > CD_MIB[74]:
+        add('disc', 'Disc', f'The image is {about}{mib:,.0f} MiB: it needs an 80-minute CD-R (a 74-minute one holds {CD_MIB[74]} MiB).' + (' An estimate from the disc budget.' if est else ''))
+        using.append('an 80-minute CD-R')
+    else:
+        add('disc', 'Disc', f'The image is {about}{mib:,.0f} MiB: it fits a 74-minute CD-R ({CD_MIB[74]} MiB) and an 80-minute one.' + (' An estimate from the disc budget.' if est else ''))
+        using.append('a CD-R')
+    # the region
+    regs = sorted(f['regions'])
+    if regs:
+        jp = 'Japan' in regs
+        add('region', 'Region', 'The image boots as a ' + ('Japanese' if jp else regs[0]) + ' disc'
+            + (' (the translation and the original Scenario 2, Scenario 3 and Premium Disc are Japanese); a Saturn of another region needs a region adaptor' if jp else '') + '.', 'info')
+    # what already exceeds a limit, and what is emulator-only today
+    for t in f['over']: because.append(t)
+    for feat in EMULATOR_ONLY:
+        if f.get(feat['when']):
+            because.append(feat['text'])
+            add('emulator-' + feat['id'], 'Emulator only', f'{feat["name"]}: {feat["text"]}.', 'bad')
+    runs = not because
+    if runs:
+        line = 'Runs on a Saturn with: ' + ', '.join(using) + '.'
+    else:
+        line = 'Emulator only, because: ' + '; '.join(because) + '.'
+    return {'runs': runs, 'line': line, 'with': using, 'because': because, 'details': det, 'target': tn}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# known issues (capability 8): the original bugs a build still has (docs/bugs.csv) and what its mods declare
+
+BUG_STATUSES = ('fixed-by-option', 'left', 'candidate', 'parked')
+_bugs_cache = {}
+
+
+def bug_list():
+    """docs/bugs.csv's rows [{id, title, scenarios, status, option: [..], notes, anchor}] ([] when the app doesn't run from the repo)"""
+    p = app_paths.repo_path('docs', 'bugs.csv')
+    if not p or not os.path.isfile(p): return []
+    mt = os.path.getmtime(p)
+    if _bugs_cache.get('mt') != mt:
+        import csv
+        with open(p, encoding='utf-8', newline='') as f:
+            rows = list(csv.DictReader(f))
+        for r in rows:
+            r['scenarios'] = [x for x in r['scenarios'].split(';') if x]
+            r['option'] = [x for x in r['option'].split(';') if x]
+        _bugs_cache.update(mt=mt, rows=rows)
+    return _bugs_cache['rows']
+
+
+def original_bugs_present(scenarios, options):
+    """the bugs of docs/bugs.csv that the build still has: its scenarios hold the bug, and no fix is on. Each is
+    {id, title, status, why, notes, anchor}"""
+    on, out = set(options), []
+    for r in bug_list():
+        if not set(r['scenarios']) & set(scenarios): continue
+        if r['status'] == 'fixed-by-option':
+            if not r['option'] or all(o in on for o in r['option']): continue
+            why = 'its fix is off (' + ', '.join(o for o in r['option'] if o not in on) + ')'
+        else:
+            why = {'left': 'kept as the original', 'candidate': 'no fix is built yet', 'parked': 'parked: waiting on something else'}[r['status']]
+        out.append({'id': r['id'], 'title': r['title'], 'status': r['status'], 'why': why, 'notes': r['notes'], 'anchor': r['anchor']})
+    return out
+
+
 def unavailable_for(cat, preset):
     """{mod id: why not}: the mods this preset can't take (its own list, and mods for scenarios it doesn't include)"""
     out = {}
@@ -533,7 +664,7 @@ def plan(cat, sel, env):
         if d.get('state') == 'ok' and d.get('slot') != s: why = f'This is {d.get("game")}, not {SLOT_NAMES[s]}.'
         if ok and got == 'original' and d.get('region') == 'Japan': japanese_original.append(s)
         dl.append({'slot': s, 'name': SLOT_NAMES[s], 'form': want, 'have': got, 'ok': ok, 'why': why, 'game': d.get('game'),
-                   'path': d.get('path'), 'for': need[s]})
+                   'path': d.get('path'), 'for': need[s], 'region': d.get('region')})
     patch = None
     if any(cat.items[i]['patch_data'] for i in on):
         p = env.get('patch') or {'state': 'missing'}
@@ -545,11 +676,19 @@ def plan(cat, sel, env):
         patch = {'ok': p.get('state') == 'ok' and not missing, 'path': p.get('path'), 'message': p.get('message'),
                  'missing': missing}
     # an original Japanese disc with no English translation item for it builds in Japanese: a plain note
+    japanese_text = []
     for s_ in japanese_original:
         if not any(cat.items[i].get('x-translation') and s_ in (cat.items[i]['applies_to'] or [s_]) for i in on):
+            japanese_text.append(s_)
             issues.append({'level': 'info', 'text': f'{SLOT_NAMES[s_]} is the original Japanese disc and no English translation '
                                                     f'item is on for it, so it builds in Japanese (the English translation items '
                                                     f'under Text and art make it English).'})
+    # Japanese text in a build that changes the game leaves no spare main memory: it needs the 4 MB cartridge (Q49, 13 Nov 2026)
+    japanese_multi = bool(japanese_text) and preset['accepts'] != 'none'
+    if japanese_multi and target == 'none':
+        issues.append({'level': 'warn', 'fix': {'target': 'cart'} if 'cart' in preset['targets'] else None,
+                       'text': 'This build keeps the original Japanese text, which leaves no spare main memory for the extra data a '
+                               'changed or multi-scenario build needs: it needs the 4 MB RAM cartridge.'})
     # limits: the preset's, then each mod's changes in order, then the target's budgets
     limits, order, tinfo = {}, [], TARGETS[target]
     for lim in preset['limits']:
@@ -599,9 +738,10 @@ def plan(cat, sel, env):
             order.insert(order.index('save') + 1, 'save_where')
     ram_used = limits.get('ram', {}).get('value') or 0
     needs_cart = ram_used > TARGETS['none']['ram']
-    cart_text = {'none': 'Not used' if not needs_cart else 'Needed, and this target has none',
-                 'cart': 'Needed' if needs_cart else 'Not needed',
-                 'emulator': 'Turn the emulator\'s on' if needs_cart else 'Not needed'}[target]
+    wants_cart = needs_cart or japanese_multi
+    cart_text = {'none': 'Not used' if not wants_cart else 'Needed, and this target has none',
+                 'cart': 'Needed' if wants_cart else 'Not needed',
+                 'emulator': 'Turn the emulator\'s on' if wants_cart else 'Not needed'}[target]
     limits['cart'] = {'id': 'cart', 'label': '4 MB RAM cartridge', 'text': cart_text}
     if 'cart' not in order: order.append('cart')
     if added and total <= CHAR_MAX and 'save' in limits:        # the effect of the cast, in plain words
@@ -649,6 +789,21 @@ def plan(cat, sel, env):
             else:
                 issues.append({'level': 'bad', 'text': f'{lim["label"]}: {v:,.0f} is more than the {mx:,.0f} that fit.'})
         lout.append(lim)
+    # hardware readiness and known issues (capabilities 7 and 8)
+    mib_lim = next((x for x in lout if x['id'] == 'disc'), None) or {}
+    mib, mib_est = mib_lim.get('value'), bool(mib_lim.get('estimate'))
+    if not isinstance(mib, (int, float)):
+        mib, mib_est = estimate_disc_mib(content), True
+    base = 'S3' if any(x['slot'] == 'S3' for x in dl) else dl[0]['slot'] if dl else None
+    regions = {d['region'] for d in dl if d['slot'] == base and d.get('region')}
+    hw = hardware_verdict({
+        'target': target, 'needs_cart': wants_cart or target == 'cart', 'japanese_multi': japanese_multi,
+        'ram_over_none': needs_cart, 'save_bytes': limits.get('save', {}).get('value'), 'fits_internal': fits_internal,
+        'disc_mib': mib, 'disc_estimate': mib_est, 'regions': regions, 'emulator_target': target == 'emulator',
+        'over': [f'{x["label"].lower()} is over its limit' for x in lout if x.get('over') and x['id'] not in ('ram', 'save', 'disc')]})
+    opts_on = sorted({o for i in on for o in cat.items[i]['options']})
+    known = {'original': original_bugs_present(content, opts_on),
+             'mods': [{'mod': i, 'name': cat.items[i]['name'], 'text': t} for i in on for t in cat.items[i]['known_issues']]}
     # can it build?
     if preset['status'] != 'available': reasons.append(f'{preset["name"]} is planned: it can\'t be built yet.')
     if planned:
@@ -673,7 +828,7 @@ def plan(cat, sel, env):
               'setting_ranges': preset['setting_ranges'], 'characters': characters,
               'issues': issues, 'discs': dl, 'patch': patch, 'limits': lout, 'files': files,
               'options': sorted({o for i in on for o in cat.items[i]['options']}),
-              'settings': settings,
+              'settings': settings, 'hardware': hw, 'known_issues': known,
               'recipe': recipe, 'output_dir': env.get('output_dir'), 'output_name': preset.get('output_name') or preset['name']}
     if not reasons and recipe in recipes:
         reasons += recipes[recipe](result)

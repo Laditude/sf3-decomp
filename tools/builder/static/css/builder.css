@@ -319,6 +319,16 @@ details.maker .kv { margin-top: 8px; }
 .issue .i { margin-top: 2px; }
 .issue.bad .i { color: var(--bad); }
 .issue .btn { margin-left: auto; }
+/* folds in the summary (hardware details, known issues) */
+.fold { font-size: 13px; }
+.fold > summary { cursor: pointer; color: var(--text-2); font-size: 12.5px; }
+.fold-body { display: grid; gap: 6px; margin-top: 8px; max-height: 320px; overflow: auto; }
+.fold-group { display: grid; gap: 4px; }
+.fold-title { font-weight: 600; font-size: 12px; color: var(--text-2); margin-top: 6px; }
+.fold-row { display: grid; gap: 1px; padding: 4px 8px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2); }
+.fold-row b { color: var(--text); font-weight: 600; }
+.fold-row.bad { background: var(--bad-soft); }
+.fold-row.warn { background: var(--warn-soft); }
 
 .meter { display: grid; gap: 4px; font-size: 13px; }
 .meter .mtop { display: flex; justify-content: space-between; gap: 8px; }

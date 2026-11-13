@@ -27,10 +27,14 @@ export function mountSummary(pane) {
       saveBlock(plan, cat),
       // limits, up front: they change as you choose
       plan.limits.length ? h('div', { class: 'sum-block' }, h('h4', null, `Limits: ${cat.targets[plan.target].name}`), plan.limits.map(meter)) : null,
+      // can it run on a real Saturn? (from the limits above, so it follows each choice)
+      hardware(plan),
       // what's on
       changes(plan, cat),
       // problems
       plan.issues.length ? h('div', { class: 'sum-block' }, h('h4', null, 'Check'), plan.issues.map(issue)) : null,
+      // the known issues of this build, folded
+      knownIssues(plan),
       // discs
       h('div', { class: 'sum-block' },
         h('h4', null, 'Discs', h('a', { class: 'link', href: '#discs' }, 'Discs tab')),
@@ -58,6 +62,47 @@ export function mountSummary(pane) {
 
   ['plan', 'job'].forEach(ev => store.on(ev, render));
   render();
+}
+
+// the fold state survives the page redrawing on every choice
+const folds = {};
+function fold(key, summary, ...kids) {
+  return h('details', { class: 'fold', open: !!folds[key], ontoggle: e => { folds[key] = e.target.open; } },
+    h('summary', null, summary), kids);
+}
+
+// "Runs on a Saturn with: ..." or "Emulator only, because: ...", one line, and the reasons in a fold
+function hardware(plan) {
+  const hw = plan.hardware;
+  if (!hw) return null;
+  return h('div', { class: 'sum-block hw' },
+    h('h4', null, 'On a real Saturn'),
+    h('div', { class: 'issue ' + (hw.runs ? 'info' : 'warn'), 'data-hw': hw.runs ? 'runs' : 'emulator' },
+      icon(hw.runs ? 'checkCircle' : 'alert'), h('div', null, hw.line)),
+    fold('hw', 'Details', h('div', { class: 'fold-body' }, hw.details.map(d =>
+      h('div', { class: 'fold-row ' + d.level }, h('b', null, d.label), h('span', null, d.text)))),
+      h('div', { class: 'muted small' }, 'Worked out from the limits above; no hardware testing is behind it.')));
+}
+
+// the original bugs this build still has and what its mods say they bring
+function knownIssues(plan) {
+  const k = plan.known_issues;
+  if (!k) return null;
+  const orig = k.original || [], mods = k.mods || [];
+  const label = `Known issues: ${orig.length} original bug${orig.length === 1 ? '' : 's'}` + (mods.length ? `, ${mods.length} from mods` : '');
+  const order = ['left', 'parked', 'candidate', 'fixed-by-option'];
+  const names = { left: 'Kept as the original', parked: 'Parked', candidate: 'Known, no fix built yet', 'fixed-by-option': 'Fix is turned off' };
+  return h('div', { class: 'sum-block known' },
+    h('h4', null, 'Known issues'),
+    fold('known', label, h('div', { class: 'fold-body' },
+      mods.length ? h('div', { class: 'fold-group' }, h('div', { class: 'fold-title' }, 'From the mods you chose'),
+        mods.map(x => h('div', { class: 'fold-row' }, h('b', null, x.name), h('span', null, x.text)))) : null,
+      order.map(st => {
+        const rows = orig.filter(x => x.status === st);
+        return rows.length ? h('div', { class: 'fold-group' }, h('div', { class: 'fold-title' }, `${names[st]} (${rows.length})`),
+          rows.map(x => h('div', { class: 'fold-row', title: x.notes || '' }, h('span', null, x.title)))) : null;
+      }),
+      !orig.length && !mods.length ? h('p', { class: 'muted small' }, 'None known.') : null)));
 }
 
 function changes(plan, cat) {
