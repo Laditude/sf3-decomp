@@ -16,5 +16,5 @@
     "type": "project"
   },
   "x-type": "Specials",
-  "x-decided": "12 Nov 2026 (the user, item sheet + chat): remixes enemies' specials; Limited (only specials whose animation works on any model) or Unlimited (any special); the pool is every special in the game; bosses and monsters on the player's side too; the user fills the monster tables' special columns going forward. Open: how it combines with Enemy Criticals."
+  "x-decided": "12 Nov 2026 (the user, item sheet + chat): remixes enemies' specials; Limited (only specials whose animation works on any model) or Unlimited (any special); the pool is every special in the game; bosses and monsters on the player's side too; the user fills the monster tables' special columns going forward. With both on: Enemy Criticals' Critical Hit is remixed like any other special (13 Nov, option a)."
 }
