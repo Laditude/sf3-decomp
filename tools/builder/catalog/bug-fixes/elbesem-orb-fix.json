@@ -32,6 +32,6 @@
   "options": [
     "FIX_ELBESEM_ORB"
   ],
-  "x-decided": "12 Nov 2026 (the user, question 41e): a bug; method 3: move one of Kahn's items to storage and give him the bound Orb as normal.",
+  "x-decided": "12 Nov 2026 (the user, question 41e): a bug; method 3: move one of Kahn's items to storage and give him the bound Orb as normal. 13 Nov (chat): when every bag is full, Kahn's last bag item goes to storage (FIX_ELBESEM_ORB, 7dd4dda).",
   "x-built": "13 Nov 2026: engine option FIX_ELBESEM_ORB (decomp/include/options.h), S1 scene C decomp/s1/scenes/x1rinjin.c f_0605E274. Which of Kahn's items moves was not specified: the last bag slot (an assumption for the user to confirm). On in the Complete S1, Definitive and Enhanced editions."
 }
