@@ -69,5 +69,6 @@
     "S2",
     "S3",
     "PD"
-  ]
+  ],
+  "x-decided": "13 Nov 2026 (the user, item sheet): the full version is an immersive replacement: species, sex, class and name references found and adjusted for the newcomer (a lite version first if the full one takes long); pools from CSVs with a visual pool editor in the Randomizer tab; modes decide the allocation; components intra-force and inter-force, no character twice across the campaigns; newcomers join at the replaced character's promotion tier and level; extra characters only if modded in; characters only (no item or enemy shuffling here). To do: check the randomizers' scopes don't overlap."
 }

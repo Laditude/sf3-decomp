@@ -15,5 +15,6 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Growths"
+  "x-type": "Growths",
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): two methods (setting): random within a budget equal to the character's total, or shuffle between characters within promotion tiers; totals kept; at most 7 per stat per level (settable); promotion bonuses reallocated at random, at most 15 per stat; enemies as a separate setting, from enemy growth curves the user adds to the monster table (a base character and promotion tier)."
 }

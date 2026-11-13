@@ -15,5 +15,6 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Growths"
+  "x-type": "Growths",
+  "x-decided": "13 Nov 2026 (the user, item sheet): an enemy levels up whenever it starts a combat action (friendly spells too); gains from its base character in a new monster-table column (enemies will later get all of a member's parameters); no cap on levels gained per battle (assumed: the engine's own caps, level 99 and the stat caps, as members); a level-up message, no status-window mark; no gold or item change (the EXP rise is enough); spell levels don't rise; allied monsters and dragons included; bosses at 15 %; done = in a test battle levels and stats rise as set and the EXP is right."
 }
