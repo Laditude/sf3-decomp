@@ -33,7 +33,16 @@ This document records what changes when Scenario 1, Scenario 2 and the Premium D
 | Counter on weapons | S1: "Counter +3" on about 135 weapon modifier slots (modifier kind 20, which only S1's engine reads), base chances 0 % | S2/S3: no counter on weapons; every unit has a base 3 % counter and 3 % special-trigger chance (`special_chance` row 0) | **S3's**: the S1 weapons lose the modifier, which frees those slots | 13 Nov 2026 |
 | Cursed Siren (0xFE), Dazzle Curse (0xFF) | | S3: no trigger; PD: trigger with anti-magic / slow | **The PD's versions everywhere** | 13 Nov 2026 |
 | Looks of Oni Hyakusoku, Rocket Punch (and Force Edge, Destruction) | S1/S2 animations | S3's | **S3's** | 13 Nov 2026 |
-| Tremor (0x31), Rockfall (0x32) | range 0 | range 9 / 8 (markers for the Golem battles' scene code); damage the same everywhere | **S3's values, provided S1's Golem battle behaves exactly as in S1** (to be checked in a run of the battle; any change in behaviour is an issue) | 13 Nov 2026 |
+| Tremor (0x31), Rockfall (0x32) | range 0 | range 9 / 8 (markers for the Golem battles' scene code); damage the same everywhere | **S3's values.** Checked 13 Nov 2026 (code reading, below): S1's Golem battle (Lookover Wall, X1BTL123, S1 battle 28 / scene 28) behaves the same under S1's range 0 and S3's 9 / 8, because nothing on the Golem's path reads those bytes. See "Tremor and Rockfall check" below | 13 Nov 2026 |
+
+**Tremor and Rockfall check (13 Nov 2026).** The Golem's targets, damage and casting are the same under S3's range bytes (9 / 8) and S1's (0), and the same as on the S1 disc. The question was whether S3's range bytes change the Golem. They do not, because the scene supplies every list and X013 reads none:
+- **Battles.** Only one: S1 X1BTL123 (battle 28), the Golem is unit 0x80 (monster 0x1F at 19, 55). Nothing else in S1 or S2 casts spell 0x31 / 0x32 (`ENGINE_NOTES.md`, "Spell tables by scenario"; no other S1 scene file builds these casts).
+- **Original S1 and our build take the same path.** In both engines the scene's AI override (X1BTL123 stub 19, `f_0605F4F4`) is the first strategy of every monster class list (S3 X012 table 0x0607BAA4, classes 0-3: 0x060787A0 first; S1's own classes list its override first). For unit 0x80 it calls `golem_act` (`decomp/s1/scenes/x1btl123.c`, `f_06060CB4`), which writes the whole act itself: spell 0x31 L1, 0x31 L2, 0x32 L1, then again, with the hit list from the scene's own box collector (`f_06061A14`: Tremor the 5 x 9 box around it, Rockfall one of three 3 x 25 strips north). No range or area byte of the spell table is read. The AI's reach functions (`x012_spell_reach`, 0x060733FC) are only called after a strategy has chosen a spell, and the override returns "handled" before that.
+- **The scene's range and area hooks (stubs 29 and 30)** answer only while the Golem's mode flags are set by `golem_act`, and otherwise return -1 so that the engine's collector would run. They don't read the bytes either way.
+- **X013** (cast, damage, apply) takes the act list as given; it never calls the range or area collectors (its only X012 reach call, export 21, is the weapon counter check). Damage comes from the unchanged power (Tremor 12, Rockfall 20) and formula 2.
+- **Verdict per data choice:** S3's values (9 / 8), same behaviour; S1's values (0 / 0), same behaviour; both the same as the disc, as far as the Golem's own casts. The only data-dependent difference is the cast animation: the effect slot (18 / 66) comes from X014's own table, so it is S3's engine presentation under either choice (a presentation change that Section 3 already covers).
+- **The port's old bug is fixed** (17 Oct 2026, `tools/port/xlate.py`: S1 X012 slot 57 paired to S3's `occ_build`). The current scene C calls it correctly (`x012_occ_build` = 0x06070294).
+- **Run evidence** (an earlier run, not repeated now): Beetle unified100, S1 battle 28, AI against AI (`Work/runs/golem100c/run.log`): cast 49 L1 listed all four units in the box and each lost 10-12 HP; the cycle was 49 L1, 49 L2, 50, 49 L1, 49 L2 as in S1; Rockfall hit the unit in its strip. That build's table isn't recorded, which doesn't matter given the above. No new run was made: the game's own battle needs the Golem's scene to reach this point, and the code shows the bytes are not read.
 
 **Port facts:** these follow from the engine and were not choices.
 - S2's Julian (character 0x1F, S2-only class ids) is S3's Julian (7).
@@ -43,8 +52,7 @@ This document records what changes when Scenario 1, Scenario 2 and the Premium D
 
 ## 2. Open
 
-1. **Tremor and Rockfall check.** Run S1's Golem battle (Lookover Wall) with S3's values and compare the Golem's targets and damage with S1's own. The damage is the same everywhere (Tremor 12, Rockfall 20). S3's 9 and 8 are markers for the battle's scene code (`ENGINE_NOTES.md`, "Tremor / Rockfall"), and S1's scene supplies the same targeting.
-2. **S2 consumables.** 23 S2 consumables differ from S3's (herbs, stat items, Mithril, Force Blade, Kusanagi, Freeze Ball; `S1_S2_GAPS.md` A6). They are not in the foundation tables' differences, so they need checking first.
+1. **S2 consumables.** 23 S2 consumables differ from S3's (herbs, stat items, Mithril, Force Blade, Kusanagi, Freeze Ball; `S1_S2_GAPS.md` A6). They are not in the foundation tables' differences, so they need checking first.
 
 ## 3. Engine behaviour that changes with S3's engine
 
