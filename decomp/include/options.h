@@ -109,4 +109,14 @@
 #define OPT_FIX_BLAZE_THAW 0
 #endif
 
+/* X031 0x0604D038 and its twin X033 0x06078874 (x031_growth, an unpromoted class's stat gain): a gain that would pass the
+ * cap (HP 999, the others 250) is cut to what is left, cap - cur, as the promoted class's rule (0x0604CEE0) does, so the
+ * stat stops at the cap. The original answers the excess, cur + gain - cap, which the level-up adds to the stat: it ends
+ * at 2 cur + gain - cap, a sharp drop near the cap or a value over it. Unreachable in S3 (unpromoted classes stop at
+ * level 20); it matters for raised growth. BUGS_AND_FIXES §1 "An unpromoted class's stat gain that would pass the
+ * cap"; catalog bug-fixes/stat-cap-fix.json (the user, 13 Nov 2026). Definitive, on by default (a bug fix) */
+#ifndef OPT_FIX_STAT_CAP
+#define OPT_FIX_STAT_CAP 0
+#endif
+
 #endif

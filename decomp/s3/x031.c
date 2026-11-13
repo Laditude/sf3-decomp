@@ -320,8 +320,15 @@ ORIG(0x0604D038) s32 x031_growth(s32 lv, s32 cur, u8 *curve, s32 cap)
         g = d + s1st_random(0x80);
         g = (g + s1st_random(0x80)) / 256;
     }
-    if (cur + g > cap)
-        g = cur + g - cap;
+    if (cur + g > cap) {
+        /* option FIX_STAT_CAP: what is left, cap - cur, as the promoted rule above, so the stat ends at the cap. The
+         * original's excess, cur + g - cap (the else), is added to the stat by the caller: it ends at 2 cur + g - cap,
+         * a sharp drop from a stat near the cap (200 + 60 -> 210) or over it (249 + 10 -> 258) */
+        if (OPT_FIX_STAT_CAP)
+            g = cap - cur;
+        else
+            g = cur + g - cap;
+    }
     return g;
 }
 
