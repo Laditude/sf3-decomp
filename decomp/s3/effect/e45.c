@@ -131,3 +131,10 @@ ORIG(0x0604BCD4) void e45_main_task(void)
     ef_light_set(r, g, b);
     e->light_t++;
 }
+
+/* the end (stub 2): ef_end_fade (the circle's fade, not ef_end_fade2: this block's end calls 0x0604A114); 0 */
+ORIG(0x0604C19C) s32 e45_end(void)
+{
+    ef_end_fade();
+    return 0;
+}
