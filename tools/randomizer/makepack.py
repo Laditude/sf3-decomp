@@ -25,6 +25,8 @@ A rule changes a 15-bit colour; the first rule that matches a colour decides it:
         greys (saturation <= smax): tinted to hue `to` at saturation s
     {"from": "#rrggbb", "to": "#rrggbb", "tol": 24}
         colours within tol (per channel, 0-255) of `from`: shifted by the same difference to `to`
+  A stage may be on a monster's rig: "U": {"monster": 7, "body": {...}} (X8PC707.BIN, the enemy Bow Knight: its
+  one model and attack in weapon slot 1; the sprites "sprites": {"base", "tier"} or the body's donor's).
   A stage may take another character's parts on the base's rig: "body": {"base": "Dantares", "tier": 0, "slot": 1,
   "parts": {"host part": donor part | "-n" (the donor's part n mirrored)}, "drop": [host parts folded away]}
   (transplant_body: each part as it lies, for two characters of one skeleton: Dantares's armour on the Bow
@@ -697,10 +699,19 @@ def build(disc, t, recipe, out_dir):
             json.dump({'format': 'sf3-randomizer-character/2', 'meta': meta, 'files': {}}, f, indent=2)
         return pack, log
     for stage, s in recipe['stages'].items():
-        c, tier = ids[s['base']], s['tier']
         rules = recipe.get('stage_rules', {}).get(stage, []) + recipe.get('rules', [])
-        subs = sub_models(disc, t, c, tier)
-        if not subs: raise SystemExit(f'{s["base"]} has no combat model at tier {tier}')
+        if 'monster' in s:
+            # a monster's combat model as the rig (one model, its own attack: packs on monster rigs fill weapon slot
+            # 1); the sprites, the class's weapon types and the like come from "sprites": a cast character, tier
+            data = disc.read(f'X8PC{700 + s["monster"]:03d}.BIN')
+            cs = x8view.chunks(data)
+            subs = {0: bytes(data[:max(c_['off'] + c_['size'] for c_ in cs)])}
+            sp = s.get('sprites') or s.get('body', {})
+            c, tier = ids[sp['base']], sp['tier']
+        else:
+            c, tier = ids[s['base']], s['tier']
+            subs = sub_models(disc, t, c, tier)
+        if not subs: raise SystemExit(f'{s.get("base")} has no combat model at tier {tier}')
         slots = s.get('slots', recipe.get('slots'))      # some of the base's weapon slots, in this order
         if slots:
             missing = [k for k in slots if k - 1 not in subs]
@@ -751,7 +762,8 @@ def build(disc, t, recipe, out_dir):
             row = next(r for r in t.stats(c) if cast.tier_of(r[1]) == tier)
             weapons = [types[row[0x73 + orig[w]]] for w in sorted(subs)]
         n = {k: write_set(disc, t, c, tier, k, os.path.join(pack, stage, 'sprites', k), rules) for k in ('battle', 'field')}
-        log.append(f'{stage}: {s["base"]} tier {tier}, models for weapon slots {[w + 1 for w in subs]}'
+        log.append(f'{stage}: ' + (f'monster {s["monster"]}, sprites of ' if 'monster' in s else '')
+                   + f'{s.get("base") or sp["base"]} tier {tier}, models for weapon slots {[w + 1 for w in subs]}'
                    + (f' (the base\'s {[orig[w] + 1 for w in sorted(subs)]})' if slots else '') + f', sprites {n}')
     meta = {'name': recipe['name'], 'pool': recipe.get('pool', ''), 'csv_key': recipe.get('csv_key', recipe['name']),
             'stages': [s for s in STAGES if s in recipe['stages']], 'weapons': weapons,
