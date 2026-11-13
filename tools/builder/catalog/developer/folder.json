@@ -1,6 +1,0 @@
-{
-  "name": "Developer",
-  "order": 90,
-  "developer": true,
-  "description": "Tools for testing the project, not for playing. Shown when \"Show developer items\" is on."
-}

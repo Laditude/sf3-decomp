@@ -1,0 +1,6 @@
+{
+  "name": "Mods",
+  "order": 60,
+  "section": true,
+  "description": "Mods of your own, and mods that fit no package. Empty for now."
+}

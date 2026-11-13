@@ -1,0 +1,5 @@
+{
+  "name": "Translation",
+  "order": 2,
+  "description": "The English text and the engine changes it needs. Appears only when the translation patch folder is linked on the Discs tab. It is not a mod and has no mods of its own."
+}

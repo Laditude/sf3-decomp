@@ -1,0 +1,6 @@
+{
+  "name": "Graphics",
+  "order": 40,
+  "package": true,
+  "description": "How the game looks and starts on your screen."
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Sync",
+  "order": 30,
+  "section": true,
+  "description": "Mods only for the synchronous campaign: content that cannot exist in a 1 > 2 > 3 progression."
+}

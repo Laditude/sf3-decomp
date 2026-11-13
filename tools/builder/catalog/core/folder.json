@@ -1,0 +1,8 @@
+{
+  "name": "Core",
+  "order": 10,
+  "section": true,
+  "collapsed": true,
+  "locked": true,
+  "description": "What every build has. Core is on by default and locked: you can open it and read about every item, and change the Options of an item that has some, but you cannot switch anything in it off."
+}

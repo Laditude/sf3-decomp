@@ -1,0 +1,5 @@
+{
+  "name": "Chronology",
+  "order": 4,
+  "description": "The chronological cut. It applies only in templates with more than one campaign."
+}

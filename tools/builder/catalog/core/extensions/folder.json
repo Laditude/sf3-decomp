@@ -1,0 +1,5 @@
+{
+  "name": "Extensions",
+  "order": 5,
+  "description": "Capacity extensions (a bigger item list, a longer character list). You do not switch these: the build turns on exactly the ones your chosen mods need, and each says why it is on."
+}
