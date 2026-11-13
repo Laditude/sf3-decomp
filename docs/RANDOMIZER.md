@@ -874,6 +874,17 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   at 522 and 606 the scene where the Masked Pegasus attacks him went black on its first frame and never ended,
   while his own attack on the Masked Monk ran normally even at 606. The limit depends on the other fighter
   (makepack's COMBAT_POLYS note); 483 stays the budget until more pairs are measured.
+- **The combat polygon limits, measured** (13 Nov; scratch polytest.py: our unit and the Masked Monks and Pegasus
+  padded with polygons drawn twice, 17 runs of battle 1, every scene timed and its picture rate and SGL's count
+  read). **A defender over 512 polygons crashes the scene as it opens** (512 ran, 513 and 516 crashed): the
+  master CPU in 1ST's error loop, X014's model part and item pools (0x060B8000, 0x060B0000) overwritten. Attackers
+  of 579 to 704 ran, but every unit is attacked sooner or later, so **512 is a model's limit**. On screen, up to
+  1,392 polygons (both fighters, the stage, other units) ran at the stock frame rate: no slowdown. SGL's per-frame
+  cap (1,500; 1ST.BIN +0xC152) only stops drawing models that start past it: lowered to 1,000 nothing changed (it
+  is checked before each model), at 700 pieces of the stage weren't drawn, with no freeze or slowdown. Totals of
+  2,500 can't be reached in a combat: two fighters (the defender at most 512, a model's mesh at most 0x8000
+  bytes, about 640 polygons of real geometry) and the stage come to about 1,400-1,500. Textures are a separate
+  budget (both fighters' share VDP1 memory; a model at most 0x2C000).
 
 ## Roster
 
