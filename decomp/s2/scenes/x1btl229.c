@@ -420,6 +420,12 @@ ORIG(0x06061668) void f_06061668(void)
       f_060617A8(iVar2);
       iVar2 = x002_flagbyte_get(a0);
       *(char *)(iVar3 + 8) = (char)iVar2;
+      /* option FIX_S1_STATS_IN_S2: f_060617A8 above sets the guest's current HP and stats (+0x82..+0x94) from its base
+       * stats, with no weapon or accessory; the stats stay so until the unit's first turn recomputes them. Recompute
+       * them now, as the weapon swap (f_0605E714, at battle start) had before f_060617A8 undid it. The list's first
+       * entry (i = 0) isn't passed through this loop, so its stats keep the swap's recompute */
+      if (OPT_FIX_S1_STATS_IN_S2)
+        x002_unit_recalc(iVar2);
       *(undefined1 *)(iVar3 + 0x98) = 0;
       *(undefined1 *)(iVar3 + 0x99) = 0;
       local_28 = (int)(short)((short)local_28 + 1);

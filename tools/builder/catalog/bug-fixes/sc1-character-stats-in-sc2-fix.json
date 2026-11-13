@@ -3,18 +3,29 @@
   "id": "tp-sc1-character-stats-in-sc2-fix",
   "kind": "mod",
   "name": "Scenario 1 characters' stats in Scenario 2",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "summary": "In Scenario 2's final battle, Scenario 1's characters count their equipment from the start, not only after their first turn.",
   "applies_to": [
     "S2"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_S1_STATS_IN_S2"
   },
+  "changes": [
+    "In Scenario 2's final battle (battle 69) the guests from Scenario 1 start with the stats their weapon and accessory give, not the bare ones"
+  ],
+  "discs": [
+    "S2"
+  ],
+  "options": [
+    "FIX_S1_STATS_IN_S2"
+  ],
   "x-reference": {
     "translation_patcher_item": "Sc1 Character Stats in Sc2 Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "12 Nov 2026 (the user, question 41b): a bug; our own fix (the patcher's is out of the port). In the presets, not on by default (Reference is the default build)."
+  "x-decided": "12 Nov 2026 (the user, question 41b): a bug; our own fix (the patcher's is out of the port). In the presets, not on by default (Reference is the default build).",
+  "x-built": "13 Nov 2026: engine option FIX_S1_STATS_IN_S2 (decomp/include/options.h), S2 scene C decomp/s2/scenes/x1btl229.c f_06061668 (the after-deployment hook: it recomputes each guest's stats once the scene has set them from the base stats). Independent of the Consistent Equipment tweak: it recomputes whatever the guest wears at that point, so the tweak (own weapon in place of the fixed one) needs nothing changed here."
 }
