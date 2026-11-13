@@ -16,5 +16,6 @@
     "type": "project"
   },
   "x-type": "Interface",
-  "x-decided": "13 Nov (item sheet): the tints are a good start, settled once the icons are; no original artwork: icons are existing game art used or downscaled (magic weapons, spell icons, other small icons); an array of candidates to be mocked up."
+  "x-decided": "13 Nov (item sheet): the tints are a good start, settled once the icons are; no original artwork: icons are existing game art used or downscaled (magic weapons, spell icons, other small icons); an array of candidates to be mocked up. 13 Nov (item sheet): for now the new types use the default icons as placeholders; the type icons need more consideration (paused after one more mockup: menu, element and emotion symbols).",
+  "x-open": "Tints (B/C/D), heart (E-M), the type icons, which of two types the heart shows: paused."
 }

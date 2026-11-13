@@ -17,5 +17,6 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Blacksmith"
+  "x-type": "Blacksmith",
+  "x-decided": "13 Nov 2026 (the user, item sheet): undeveloped; when on, it replaces Gamble in the Blacksmith mod's 4-choice menu."
 }
