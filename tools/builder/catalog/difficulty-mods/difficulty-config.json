@@ -1,0 +1,24 @@
+{
+  "format": 2,
+  "id": "difficulty-config",
+  "kind": "mod",
+  "name": "Difficulty Config",
+  "status": "planned",
+  "order": 50,
+  "summary": "Replaces the difficulty setting with a menu where you set the difficulty yourself.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "Removes the standard difficulty choice (Standard, Hard, Harder, Insane) and puts a menu in its place where you set what the difficulty changes yourself."
+  ],
+  "x-type": "Difficulty",
+  "x-decided": "13 Nov 2026 (the user, item sheet, Difficulty Order): a difficulty mod; the original's difficulty mechanics stay in the base game.",
+  "x-open": "What the menu sets (enemy attack and defence bonuses, AI, EXP, ...): to ask when the bug fixes and QoL questions are done."
+}

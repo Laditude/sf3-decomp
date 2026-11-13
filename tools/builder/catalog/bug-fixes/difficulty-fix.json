@@ -23,5 +23,7 @@
   "x-reference": {
     "translation_patcher_item": "Difficulty Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): the difficulty order was swapped by accident (Hard and Harder): fix the order; keep the Standard/Hard/Harder/Insane wording and the original values. A change mid-battle works as in the original: the AI uses the new level at once, and stats are recalculated the default way (after casting Egress and re-entering). \"Casting Return\" = Egress (a translation issue). Definitive keeps the normal 4 options; customising is the Difficulty Config mod; open without a finished save is the QoL item (Difficulty options and sound test).",
+  "x-open": "Q3: in Definitive, one difficulty for the whole game, or one per campaign?"
 }

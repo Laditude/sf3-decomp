@@ -15,5 +15,6 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Class"
+  "x-type": "Class",
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): data only, not the look. Per-character weapon and attack animations will be built later; the randomizer waits for them and only allows weapons that have a model file. Same promotion tier only (every class line will become 3 tiers). The Synbios/Medion/Julian class is the only Hero class, and every initial party needs one. S3's first group (4, or 5 with Edmund) needs a Holy Child (Gracia's class) for the Shining requirement. Healer status, class name and promotion items follow the class line (Staff of Besem, Unicorn Horn, Dragon Talon). Class comes first in the hierarchy (specials and magic after). Class weights: 1 for a class that appears once, 2.5 for one that appears twice or more."
 }

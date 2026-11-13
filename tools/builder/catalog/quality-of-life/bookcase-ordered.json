@@ -23,5 +23,6 @@
   "x-reference": {
     "translation_patcher_item": "Bookcase Ordered",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): S1 lacks a bookcase (S2 has one): S1 and the PD (and any S2 HQ without one) get S3's bookcase model, in the same place in the HQ as in S2/S3; story flags decide who appears in S1's bookcase when; alphabetical by S3's translated (western canon) names, characters renamed in the builder re-sorted; Synbios, Medion and Julian always in the first section; sorted within each section; the current sections for now (an expanded bookcase mod with new sections is for later); the user writes the entries for new characters; a short CD read is fine."
 }

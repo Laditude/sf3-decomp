@@ -15,5 +15,6 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Magic"
+  "x-type": "Magic",
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): two methods (setting): shuffle between characters, or random. Characters without magic get no spells or MP growth. Each spell level's learn level is drawn between the lowest level any character learns it in that campaign and the latest level any default character learns it in the original. A force (the playable characters of one campaign) gets as many healing spells (Heal, Aura, Blessing) as it would otherwise. Only the Leader can learn Egress (the default leaders unless the Character Randomizer changes them). Spell weights are settable in the component: 3 for basic elemental damage spells, 2 for buff/debuff spells, 1 for summons and the rest. The 3-spell limit is kept."
 }
