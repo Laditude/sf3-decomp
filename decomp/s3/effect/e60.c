@@ -329,3 +329,11 @@ ORIG(0x0604B7CC) void e60_main_task(void)
         F8(EF_SCENE, 28) = 1;
     }
 }
+
+/* the end (stub 2): the background's end (fx_bg_end, not ef_far_back), ef_end_fade; 0 */
+ORIG(0x0604BBF8) s32 e60_end(void)
+{
+    fx_bg_end();
+    ef_end_fade();
+    return 0;
+}

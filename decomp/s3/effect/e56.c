@@ -299,3 +299,10 @@ ORIG(0x0604BA64) void e56_main_task(void)
         s1st_15650();
     }
 }
+
+/* the end (stub 2): ef_end_fade (the circle's fade, not ef_end_fade2: this block's end calls 0x0604A114); 0 */
+ORIG(0x0604BC9C) s32 e56_end(void)
+{
+    ef_end_fade();
+    return 0;
+}
