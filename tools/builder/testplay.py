@@ -205,7 +205,7 @@ def _write_test_record(src_cue, prefix):
     """the test copy's build record: the original's, with the Debug menu among its mods"""
     src = os.path.splitext(src_cue)[0] + '.sf3sync.json'
     try: rec = json.load(open(src, encoding='utf-8'))
-    except (OSError, ValueError): rec = {'format': 1, 'preset': None, 'mods': [], 'options': [], 'settings': {}}
+    except (OSError, ValueError): rec = {'format': 1, 'template': None, 'mods': [], 'switches': [], 'settings': {}}
     rec['image'] = os.path.basename(prefix) + '.cue'
     rec['mods'] = sorted(set(rec.get('mods') or []) | {'debug-menu'})
     rec['test_copy_of'] = os.path.basename(src_cue)

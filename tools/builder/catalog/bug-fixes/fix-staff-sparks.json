@@ -13,7 +13,7 @@
   "discs": [
     "S3"
   ],
-  "options": [
+  "switches": [
     "FIX_STAFF_SPARKS"
   ],
   "source": {

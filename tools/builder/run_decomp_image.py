@@ -1,4 +1,4 @@
-"""The Reference build's step: tools/decomp/decomp_image.py run unchanged, on the Scenario 3 image the player chose.
+"""The Base build's step: tools/decomp/decomp_image.py run unchanged, on the Scenario 3 image the player chose.
 
     python -I tools/builder/run_decomp_image.py --s3-cue CUE [decomp_image.py's arguments, e.g. --out PREFIX]
 

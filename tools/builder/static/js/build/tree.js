@@ -1,6 +1,6 @@
-// The left pane: editions (radio) and mods (checkboxes) in the catalog's folder tree, grouped by what they do. Each
+// The left pane: templates (radio) and mods (checkboxes) in the catalog's folder tree, grouped by what they do. Each
 // mod has a small badge saying where it comes from (SF3Sync, Premium Disc, Translation patcher). Planned items show
-// by default; items the chosen edition can't take are hidden (with a note and a way to show them); the Developer
+// by default; items the chosen template can't take are hidden (with a note and a way to show them); the Developer
 // folder shows only when "Show developer items" is on. Clicking a row shows it on the right; the radio or checkbox
 // changes the build.
 
@@ -11,16 +11,16 @@ const key = path => path.join('/');
 const SRC_CLASS = { 'SF3Sync': 'sf', 'Premium Disc': 'pd', 'Translation patcher': 'tp' };
 
 export function sourcePill(m) {
-  if (m.kind === 'preset' || !m.badge) return null;
+  if (m.kind === 'template' || !m.badge) return null;
   return h('span', { class: 'src ' + (SRC_CLASS[m.badge] || 'sf'), title: 'Where it comes from: ' + m.badge }, m.badge);
 }
 
 export function mountTree(pane) {
-  const search = h('input', { class: 'input', type: 'search', placeholder: 'Search mods and presets', 'aria-label': 'Search mods and presets' });
+  const search = h('input', { class: 'input', type: 'search', placeholder: 'Search mods and templates', 'aria-label': 'Search mods and templates' });
   const showPlanned = h('input', { type: 'checkbox', checked: pref.get('showPlanned', true) });
   const showDev = h('input', { type: 'checkbox', checked: store.showDeveloper() });
   const count = h('span', { class: 'count' });
-  const list = h('div', { class: 'tree', role: 'tree', 'aria-label': 'Presets and mods' });
+  const list = h('div', { class: 'tree', role: 'tree', 'aria-label': 'Templates and mods' });
   pane.append(
     h('div', { class: 'tree-tools' },
       h('div', { class: 'search' }, icon('search'), search),
@@ -37,7 +37,7 @@ export function mountTree(pane) {
 
   function visible(m, q) {
     if (hiddenDev(m) || hiddenAway(m)) return false;
-    if (!showPlanned.checked && m.status === 'planned' && m.kind !== 'preset' && !store.isOn(m.id)) return false;
+    if (!showPlanned.checked && m.status === 'planned' && m.kind !== 'template' && !store.isOn(m.id)) return false;
     if (!q) return true;
     const s = (m.name + ' ' + (m.summary || '') + ' ' + (m.badge || '') + ' ' + (m.source && m.source.item || '')).toLowerCase();
     return s.includes(q.toLowerCase());
@@ -104,9 +104,9 @@ export function mountTree(pane) {
 
     clear(list);
     const tree = nodes(cat.tree, 0);
-    const p = store.presetItem();
+    const p = store.templateItem();
     if (p && !store.accepts()) {
-      // after the editions' folder: why the mods are greyed
+      // after the templates' folder: why the mods are greyed
       tree.splice(1, 0, h('li', null, h('div', { class: 'tree-section-note' },
         icon('info'), ' ', `${p.name} keeps the original game: mods can't be added to it.`)));
     }
@@ -124,27 +124,27 @@ export function mountTree(pane) {
   }
 
   function itemRow(m, depth, q) {
-    const isPreset = m.kind === 'preset';
-    const on = isPreset ? store.preset === m.id : store.isOn(m.id);
-    const builtIn = !isPreset && m.built_in;
-    const locked = !isPreset && store.isLocked(m.id);
-    const away = !isPreset && !!store.why(m.id);
-    const dim = (!isPreset && !store.accepts()) || builtIn || away;
+    const isTemplate = m.kind === 'template';
+    const on = isTemplate ? store.template === m.id : store.isOn(m.id);
+    const builtIn = !isTemplate && m.built_in;
+    const locked = !isTemplate && store.isLocked(m.id);
+    const away = !isTemplate && !!store.why(m.id);
+    const dim = (!isTemplate && !store.accepts()) || builtIn || away;
     const sel = store.selected && store.selected.type === 'item' && store.selected.id === m.id;
     const input = h('input', {
-      type: isPreset ? 'radio' : 'checkbox', name: isPreset ? 'preset' : undefined, checked: on,
+      type: isTemplate ? 'radio' : 'checkbox', name: isTemplate ? 'template' : undefined, checked: on,
       disabled: locked || dim, tabindex: '-1',
-      'aria-label': (isPreset ? 'Use ' : 'Turn on ') + m.name,
+      'aria-label': (isTemplate ? 'Use ' : 'Turn on ') + m.name,
       onclick: e => e.stopPropagation(),
       onchange: e => {
-        if (isPreset) { store.setPreset(m.id); store.select({ type: 'item', id: m.id }); }
+        if (isTemplate) { store.setTemplate(m.id); store.select({ type: 'item', id: m.id }); }
         else store.toggle(m.id, e.target.checked);
       },
     });
     const planned = m.status === 'planned' && !builtIn;
     const tip = builtIn ? `${m.name}: built in. ${m.notes || ''}` : away ? store.why(m.id) : m.summary || '';
     return h('div', {
-      class: `trow item${isPreset ? ' preset' : ''}${planned ? ' planned' : ''}${sel ? ' selected' : ''}${dim ? ' dim' : ''}${builtIn ? ' builtin' : ''}`,
+      class: `trow item${isTemplate ? ' template' : ''}${planned ? ' planned' : ''}${sel ? ' selected' : ''}${dim ? ' dim' : ''}${builtIn ? ' builtin' : ''}`,
       style: { '--depth': depth }, role: 'treeitem', tabindex: '0', 'aria-selected': String(!!sel),
       dataset: { key: 'i:' + m.id }, title: tip,
       onclick: () => store.select({ type: 'item', id: m.id }),
@@ -152,11 +152,11 @@ export function mountTree(pane) {
         if (e.key === ' ' && !input.disabled) { e.preventDefault(); input.click(); }
       },
     }, input, h('span', { class: 'tname' }, highlight(m.name, q)),
-      locked && !builtIn ? h('span', { title: `Part of ${store.presetItem().name}` }, icon('lock', 'lock')) : null,
+      locked && !builtIn ? h('span', { title: `Part of ${store.templateItem().name}` }, icon('lock', 'lock')) : null,
       m._user ? h('span', { class: 'badge accent' }, 'Yours') : null,
       planned ? h('span', { class: 'pdot', title: 'Planned: it can be ticked to plan with, but not built yet' }) : null,
       builtIn ? h('span', { class: 'src built', title: m.notes || 'Built into the rebuilt engine' }, icon('lock', 'lock'), 'Built in') : sourcePill(m),
-      isPreset && m.status === 'planned' ? h('span', { class: 'badge planned' }, 'Planned') : null);
+      isTemplate && m.status === 'planned' ? h('span', { class: 'badge planned' }, 'Planned') : null);
   }
 
   // arrow keys move between rows; left/right close and open folders
@@ -178,12 +178,12 @@ export function mountTree(pane) {
   search.addEventListener('input', render);
   showPlanned.addEventListener('change', () => { pref.set('showPlanned', showPlanned.checked); render(); });
   showDev.addEventListener('change', () => { store.setShowDeveloper(showDev.checked); });
-  // turning developer items off while a developer edition is chosen moves to the first ordinary edition
+  // turning developer items off while a developer template is chosen moves to the first ordinary template
   store.on('developer', () => {
-    const p = store.presetItem();
+    const p = store.templateItem();
     if (p && p.developer && !store.showDeveloper()) {
-      const next = store.presets().find(x => !x.developer);
-      if (next) { store.setPreset(next.id); store.select({ type: 'item', id: next.id }); }
+      const next = store.templates().find(x => !x.developer);
+      if (next) { store.setTemplate(next.id); store.select({ type: 'item', id: next.id }); }
     }
     render();
   });

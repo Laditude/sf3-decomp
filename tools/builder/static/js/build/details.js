@@ -1,5 +1,5 @@
-// The middle pane: the selected preset, mod or folder. A mod shows what it changes, what it needs, its settings
-// (the per-mod options, "plugins"), what it works with, and a section for mod makers.
+// The middle pane: the selected template, mod or folder. A mod shows what it changes, what it needs, its Options
+// (a mod's `settings` in the manifest, shown to users as Options), what it works with, and a section for mod makers.
 
 import { h, clear, icon, badgeFor, pref } from '../dom.js';
 import { store } from '../store.js';
@@ -17,7 +17,7 @@ export function mountDetails(pane) {
     if (s.type === 'folder') return clear(root, folderView(s.path));
     const m = store.item(s.id);
     if (!m) return clear(root, empty());
-    clear(root, m.kind === 'preset' ? presetView(m) : modView(m));
+    clear(root, m.kind === 'template' ? templateView(m) : modView(m));
     pane.scrollTop = 0;
   }
   ['catalog', 'selected', 'plan', 'discs'].forEach(ev => store.on(ev, () => {
@@ -27,7 +27,7 @@ export function mountDetails(pane) {
 }
 
 function empty() {
-  return h('div', { class: 'empty-details' }, h('div', null, icon('layers'), h('p', null, 'Choose a preset or a mod on the left.')));
+  return h('div', { class: 'empty-details' }, h('div', null, icon('layers'), h('p', null, 'Choose a template or a mod on the left.')));
 }
 
 function crumbs(path, extra) {
@@ -50,7 +50,7 @@ function itemLink(id, extra) {
   if (!m) return null;
   const on = m.kind === 'mod' && store.isOn(id);
   return h('button', { class: 'item-link', type: 'button', onclick: () => store.select({ type: 'item', id }) },
-    icon(on ? 'checkCircle' : m.kind === 'preset' ? 'layers' : 'box'),
+    icon(on ? 'checkCircle' : m.kind === 'template' ? 'layers' : 'box'),
     h('span', { class: 'tname' }, m.name), extra, m.built_in ? h('span', { class: 'badge' }, 'Built in') : m.status === 'planned' ? h('span', { class: 'badge planned' }, 'Planned') : null);
 }
 
@@ -81,7 +81,7 @@ function needs(m) {
 
 function modView(m) {
   const on = store.isOn(m.id), locked = store.isLocked(m.id), accepts = store.accepts();
-  const p = store.presetItem();
+  const p = store.templateItem();
   const plan = store.plan;
   const issues = plan ? plan.issues.filter(x => x.item === m.id) : [];
   const away = store.why(m.id);
@@ -99,7 +99,7 @@ function modView(m) {
     h('div', { class: 'toggle-bar' }, toggle,
       h('span', { class: 'note' }, m.built_in ? 'Locked on: nothing to turn on or off.' :
         locked ? `Part of ${p.name}: it can't be turned off.` :
-        away ? 'Not part of this edition.' :
+        away ? 'Not part of this template.' :
         !accepts ? `${p.name} keeps the original game: mods can't be added to it.` :
         m.status === 'planned' ? 'Planned: you can plan with it, but it can\'t be built yet.' : '')),
     m.built_in ? h('div', { class: 'callout info' }, icon('lock', 'lock'), h('div', null,
@@ -112,7 +112,7 @@ function modView(m) {
     (m.changes || []).length ? section('What it changes', h('ul', { class: 'plain' }, m.changes.map(c => h('li', null, c)))) : null,
     (m.applies_to || []).length ? section('Scenarios it changes', h('div', { class: 'chips' }, m.applies_to.map(s => h('span', { class: 'chip' }, store.catalog.slots[s])))) : null,
     m.built_in ? null : section('What it needs', needs(m)),
-    (m.settings || []).length ? section('Settings', settingsForm(m)) : null,
+    (m.settings || []).length ? section('Options', settingsForm(m)) : null,
     (m.files || []).length ? section('Data files', filesList(m)) : null,
     (m.requires || []).length || (m.conflicts || []).length || neededBy.length ? section('Works with',
       (m.requires || []).length ? h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Needs'), h('div', { class: 'item-list' }, m.requires.map(id => itemLink(id)))) : null,
@@ -131,8 +131,8 @@ function makerInfo(m) {
     h('dl', { class: 'kv' },
       h('dt', null, 'Id'), h('dd', null, h('code', null, m.id)),
       h('dt', null, 'File'), h('dd', null, h('code', null, m._file)),
-      m.kind === 'preset' ? [h('dt', null, 'Build recipe'), h('dd', null, h('code', null, m.recipe || 'none'))] : null,
-      (m.options || []).length ? [h('dt', null, 'Build options'), h('dd', null, m.options.map((o, i) => [i ? ', ' : '', h('code', null, o)]))] : null,
+      m.kind === 'template' ? [h('dt', null, 'Build recipe'), h('dd', null, h('code', null, m.recipe || 'none'))] : null,
+      (m.switches || []).length ? [h('dt', null, 'Build switches'), h('dd', null, m.switches.map((o, i) => [i ? ', ' : '', h('code', null, o)]))] : null,
       (m.files || []).length ? [h('dt', null, 'Data files'), h('dd', null, m.files.map((f, i) => [i ? ', ' : '', h('code', null, f.path)]))] : null,
       src.type ? [h('dt', null, 'Source'), h('dd', null, src.type === 'decomp-option' ? 'the rebuilt engine\'s source code' :
         src.type === 'translation-patcher' ? 'the translation patcher' : src.type)] : null,
@@ -172,7 +172,7 @@ function settingsForm(m) {
           s.choices.map(c => h('option', { value: c.value, selected: v(s) === c.value }, c.label)));
       }
     } else if (s.type === 'int' || s.type === 'seed') {
-      const rg = ((store.plan && store.plan.setting_ranges || {})[m.id] || {})[s.id] || {};   // the edition's narrower range
+      const rg = ((store.plan && store.plan.setting_ranges || {})[m.id] || {})[s.id] || {};   // the template's narrower range
       const lo = rg.min !== undefined ? Math.max(rg.min, s.min ?? rg.min) : s.min, hi = rg.max !== undefined ? Math.min(rg.max, s.max ?? rg.max) : s.max;
       const inp = h('input', { id, class: 'input', type: 'number', value: v(s) ?? '', min: lo, max: hi, style: { maxWidth: '180px' },
         onchange: e => set(s, e.target.value === '' ? null : Number(e.target.value)) });
@@ -190,12 +190,12 @@ function settingsForm(m) {
     return h('div', { class: 'field' }, h('label', { for: id }, s.label), control, s.help ? h('span', { class: 'help' }, s.help) : null);
   });
   return h('div', { class: 'settings-box' + (m.status === 'planned' ? ' disabled' : '') },
-    m.status === 'planned' ? h('div', { class: 'callout planned' }, icon('info'), h('div', null, 'These settings are kept with your choices and take effect once this mod is ready.')) : null,
+    m.status === 'planned' ? h('div', { class: 'callout planned' }, icon('info'), h('div', null, 'These options are kept with your choices and take effect once this mod is ready.')) : null,
     fields);
 }
 
-function presetView(m) {
-  const chosen = store.preset === m.id;
+function templateView(m) {
+  const chosen = store.template === m.id;
   const cat = store.catalog;
   const defaults = (m.defaults || []).filter(id => cat.items[id]);
   const byGroup = {};
@@ -205,8 +205,8 @@ function presetView(m) {
     h('div', { class: 'dhead' }, h('h2', null, m.name), h('div', { class: 'badges' }, badgeFor(m.status),
       chosen ? h('span', { class: 'badge accent' }, icon('check'), 'Chosen') : null)),
     m.summary ? h('p', { class: 'lead' }, m.summary) : null,
-    chosen ? null : h('div', { class: 'toggle-bar' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: () => store.setPreset(m.id) }, 'Use this preset'),
-      h('span', { class: 'note' }, 'Your mod choices for each preset are kept when you switch.')),
+    chosen ? null : h('div', { class: 'toggle-bar' }, h('button', { class: 'btn btn-primary', type: 'button', onclick: () => store.setTemplate(m.id) }, 'Use this template'),
+      h('span', { class: 'note' }, 'Your mod choices for each template are kept when you switch.')),
     m.status === 'planned' ? h('div', { class: 'callout planned' }, icon('info'), h('div', null,
       'Planned: you can choose it and plan your build with it, but it can\'t be built yet.')) : null,
     m.developer ? h('div', { class: 'callout' }, icon('info'), h('div', null,
@@ -214,13 +214,13 @@ function presetView(m) {
     paragraphs(m.description),
     (m.changes || []).length ? section('What it changes', h('ul', { class: 'plain' }, m.changes.map(c => h('li', null, c)))) : null,
     (m.includes || []).length ? section('Always included', h('div', { class: 'item-list' }, m.includes.map(id => itemLink(id, icon('lock'))))) : null,
-    m.accepts === 'none' ? section('Mods', h('p', { class: 'desc' }, 'None: this preset keeps the original game, so mods can\'t be added to it.')) :
+    m.accepts === 'none' ? section('Mods', h('p', { class: 'desc' }, 'None: this template keeps the original game, so mods can\'t be added to it.')) :
       section(`Starts with ${defaults.length} change${defaults.length === 1 ? '' : 's'} on`,
         defaults.length ? Object.entries(byGroup).map(([g, ids]) => h('details', { class: 'maker', style: { marginTop: '6px' } },
           h('summary', null, `${g} (${ids.length})`), h('div', { class: 'item-list', style: { marginTop: '6px' } }, ids.map(id => itemLink(id))))) :
           h('p', { class: 'desc' }, 'None; add any you like.'),
         h('p', { class: 'muted small', style: { marginTop: '8px' } }, 'You can turn these off and add others in the tree.'),
-        chosen ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.resetPreset() }, icon('refresh'), 'Back to these') : null),
+        chosen ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.resetTemplate() }, icon('refresh'), 'Back to these') : null),
     section('What it needs', needs(m)),
     m.accepts !== 'none' ? section('Built for', h('div', { class: 'item-list' }, m.targets.map(t => h('div', { class: 'item-link static' },
       icon('disc'), h('span', { class: 'tname' }, h('b', null, cat.targets[t].name), ' ', cat.targets[t].text),

@@ -15,7 +15,7 @@
   "discs": [
     "S3"
   ],
-  "options": [
+  "switches": [
     "FIX_CD_STALL"
   ],
   "source": {

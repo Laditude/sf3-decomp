@@ -53,7 +53,9 @@ if app_paths.WORK:
     assert len(testplay.scene_list(['S1', 'S3'])) > len(s)
 
 # a test copy of a real builder image: Debug menu on in its record, the original untouched
-out = os.path.join(app_paths.WORK or '', 'builder', 'output', 'SF3Sync Reference (Scenario 3).cue')
+out = os.path.join(app_paths.WORK or '', 'builder', 'output', 'SF3Sync Base (Scenario 3).cue')
+if not os.path.isfile(out):      # an image built before the Reference template became Base
+    out = os.path.join(app_paths.WORK or '', 'builder', 'output', 'SF3Sync Reference (Scenario 3).cue')
 if app_paths.REPO and os.path.isfile(out):
     os.environ['SF3SYNC_TEST_DIR'] = os.path.join(d, 'testcopy')
     t1 = out.replace('.cue', ' (Track 1).bin')

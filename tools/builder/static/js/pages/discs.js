@@ -58,7 +58,7 @@ export function mountDiscs(view) {
   function needList(l) { return !l.length ? 'nothing yet' : l.length > 4 ? l.slice(0, 3).join(', ') + ` and ${l.length - 3} more` : l.join(', '); }
 
   function neededBy(slot) {
-    return Object.values(store.catalog.items).filter(m => m.kind === 'preset' && (m.discs || []).includes(slot)).map(m => m.name);
+    return Object.values(store.catalog.items).filter(m => m.kind === 'template' && (m.discs || []).includes(slot)).map(m => m.name);
   }
 
   function discCard(slot, r) {

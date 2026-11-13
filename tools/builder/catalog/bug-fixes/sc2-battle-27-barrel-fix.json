@@ -19,7 +19,7 @@
   "discs": [
     "S2"
   ],
-  "options": [
+  "switches": [
     "FIX_BATTLE27_BARRELS"
   ],
   "description": [
@@ -31,6 +31,6 @@
     "translation_patcher_item": "Sc2 Battle 27 Barrel Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "12 Nov 2026 (the user, question 41c): a bug; our own fix (the patcher's is out of the port). In the presets, not on by default (Reference is the default build).",
-  "x-built": "13 Nov 2026: engine option FIX_BATTLE27_BARRELS (decomp/include/options.h), S2 scene data decomp/s2/scenes/x1btl227.c (DATA_AT: table 4's slots 33 and 34 take the flags 0x927 and 0x918, free in S2)."
+  "x-decided": "12 Nov 2026 (the user, question 41c): a bug; our own fix (the patcher's is out of the port). In the templates, not on by default (Base is the default build).",
+  "x-built": "13 Nov 2026: engine switch FIX_BATTLE27_BARRELS (decomp/include/options.h), S2 scene data decomp/s2/scenes/x1btl227.c (DATA_AT: table 4's slots 33 and 34 take the flags 0x927 and 0x918, free in S2)."
 }

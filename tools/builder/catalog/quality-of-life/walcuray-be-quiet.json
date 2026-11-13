@@ -20,5 +20,5 @@
     "translation_patcher_item": "Walcuray Be Quiet",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "11-13 Nov 2026 (the user, item sheet): Walcuray's map sound, in every battle and cutscene he's in; a volume setting with mute, 30 % by default when the mod is on; the game itself (Reference) keeps 100 %."
+  "x-decided": "11-13 Nov 2026 (the user, item sheet): Walcuray's map sound, in every battle and cutscene he's in; a volume setting with mute, 30 % by default when the mod is on; the game itself (Base) keeps 100 %."
 }

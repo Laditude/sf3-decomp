@@ -1,7 +1,7 @@
 {
   "format": 2,
   "id": "complete-s1",
-  "kind": "preset",
+  "kind": "template",
   "name": "Complete: Scenario 1",
   "status": "planned",
   "order": 31,

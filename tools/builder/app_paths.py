@@ -81,7 +81,7 @@ DEFAULTS = {
     'patch_folder': '',          # '' -> default_patch_folder()
     'output_dir': '',            # where builds go ('' -> WORK/builder/output from the repo)
     'scan_dir': '',              # the folder "Find discs" looked in last
-    'selection': {},             # {preset, enabled: [ids], settings: {id: {key: value}}}
+    'selection': {},             # {template, enabled: [ids], settings: {id: {key: value}}}  (older: preset or edition for template)
     'theme': 'auto',
     'show_developer': False,     # show the Developer folder of the Build tab's tree
     'emulator': {'kind': '', 'path': '', 'core': ''},   # test-play: retroarch | mednafen | kronos | ssf, its program, RetroArch's core

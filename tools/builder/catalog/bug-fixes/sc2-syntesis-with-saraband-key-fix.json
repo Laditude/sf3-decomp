@@ -19,7 +19,7 @@
   "discs": [
     "S2"
   ],
-  "options": [
+  "switches": [
     "FIX_SYNTESIS_KEY"
   ],
   "description": [
@@ -31,6 +31,6 @@
     "translation_patcher_item": "Sc2 Syntesis with Saraband Key Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "12 Nov 2026 (the user, question 41d): a bug; our own fix (the patcher's is out of the port). In the presets, not on by default (Reference is the default build).",
-  "x-built": "13 Nov 2026: engine option FIX_SYNTESIS_KEY (decomp/include/options.h), S2 scene C decomp/s2/scenes/x1sar_e5.c f_0605FBCC (the end of the arrest cutscene: Syntesis's force nibble 10, reserve, becomes 2, active)."
+  "x-decided": "12 Nov 2026 (the user, question 41d): a bug; our own fix (the patcher's is out of the port). In the templates, not on by default (Base is the default build).",
+  "x-built": "13 Nov 2026: engine switch FIX_SYNTESIS_KEY (decomp/include/options.h), S2 scene C decomp/s2/scenes/x1sar_e5.c f_0605FBCC (the end of the arrest cutscene: Syntesis's force nibble 10, reserve, becomes 2, active)."
 }
