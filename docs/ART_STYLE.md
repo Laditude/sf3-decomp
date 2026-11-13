@@ -14,7 +14,8 @@ listed under Not yet studied; nothing here should be applied to them without mea
   crashes the scene the moment it is attacked (measured 13 Nov: 512 ran, 513 crashed; RANDOMIZER.md "The combat
   polygon limits, measured"). Attacking, up to 704 ran, but every unit is attacked sooner or later, so a model
   stays at 512 or fewer; no model on the disc passes 512. makepack still holds new packs to their base's total or
-  483, whichever is larger, until that budget is raised. A head part is 93 to 106 polygons (Synbios 94 to 97,
+  483, whichever is larger, until that budget is raised. **Textures: 0x1C000 bytes a model** (a combat side's
+  room; past it the last textures draw with other texels, a lower half gone, Medion on Kate's rig). A head part is 93 to 106 polygons (Synbios 94 to 97,
   Julian 104, Medion 96); aim at the base's own head.
 - **Spend polygons where the camera looks:** the face, the hair's outline, spikes and locks. Pair triangles of one
   colour into quads on the crown and under the jaw; leave out faces nothing sees (the neck's back under the nape).

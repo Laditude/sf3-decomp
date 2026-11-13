@@ -251,6 +251,44 @@ def textures_of(m, parts=None):
     return out
 
 
+TEX_SIDE = 0x1C000    # texture bytes a combat side holds (X014 0x060948CC step 4: past it the rest is copied to a
+                      # second area, 0x0609D0C8, while every texture keeps its address from the first): Medion's
+                      # parts on Kate's rig at 0x231C0 drew his lower half with other texels in Beetle, 13 Nov
+
+
+def compact_textures(d):
+    """a sub-model's textures that nothing draws left out, and textures of the same texels drawn by more than one
+    polygon kept once (a transplanted body brings its donor's, and its left and right limbs often draw the same)
+    -> bytes"""
+    import wlzss
+    cs = x8view.chunks(d)
+    m = bytes(d[cs[2]['off']:cs[2]['off'] + cs[2]['size']])
+    words, _ = wlzss.decompress(d, cs[1]['off']); words = list(words)
+    o0 = cs[0]['off']
+    hs, cnt, _ = struct.unpack_from('>III', d, o0)
+    ent = [struct.unpack_from('>HHHH', d, o0 + hs + 8 * k) for k in range(cnt)]
+    new_no, seen, kept = {}, {}, []
+    for k in sorted(textures_of(m)):
+        if k >= cnt: continue
+        w, h, off, size = ent[k]
+        key = (w, h, tuple(words[off * 4:off * 4 + w * h]))
+        if key in seen: new_no[k] = seen[key]; continue
+        seen[key] = new_no[k] = len(kept); kept.append(k)
+    if len(kept) == cnt and all(new_no[k] == k for k in kept): return d
+    out_words, hdr = [], []
+    for k in kept:
+        w, h, off, size = ent[k]
+        while len(out_words) % 4: out_words.append(0)
+        hdr.append(struct.pack('>HHHH', w, h, len(out_words) // 4, size))
+        out_words += words[off * 4:off * 4 + w * h]
+    while len(out_words) % 4: out_words.append(0)
+    c0 = bytearray(d[o0:o0 + hs]) + b''.join(hdr)
+    struct.pack_into('>II', c0, 4, len(hdr), 2 * len(out_words))
+    out = replace_chunk(d, 2, bytes(renumber_textures(m, new_no)))
+    out = replace_chunk(out, 1, wlzss.compress(out_words))
+    return replace_chunk(out, 0, bytes(c0))
+
+
 def renumber_textures(m, new_no):
     """the mesh with its textured attributes' numbers mapped by new_no"""
     m = bytearray(m)
@@ -488,7 +526,9 @@ def transplant_body(host, donor, parts, drop=(), scale=1.0):
             mir = isinstance(dp, str) and dp.startswith('-')
             out, new = transplant_part(out, donor, int(hp), abs(int(dp)), mir)
         tex |= new
-    return out, tex
+    # the host's textures its folded and replaced parts no longer draw, and the donor's drawn twice, out: past
+    # TEX_SIDE bytes a combat draws the last ones wrong
+    return compact_textures(out), tex
 
 
 def fold_parts(d, parts):
@@ -500,7 +540,7 @@ def fold_parts(d, parts):
     recs, wr = part_records(m)
     allrec = [r for _, r in recs] + ([struct.unpack_from('>6I', m, wr)] if wr is not None else [])
     # the one polygon flat-coloured (a flat polygon's attributes from the model), so no texture is squeezed onto a
-    # point (an orange patch by Medion's hip in Beetle, first taken for one, was the enemy beyond him)
+    # point
     flat = next((m[r[4] + 12 * k:r[4] + 12 * k + 12] for r in allrec for k in range(r[3])
                  if struct.unpack_from('>H', m, r[4] + 12 * k + 10)[0] & 0xF != 2), None)
     rep = {}
@@ -816,6 +856,9 @@ def build(disc, t, recipe, out_dir):
                     data = headgear.add_gear(data, gear, s.get('gear_part', recipe.get('gear_part', head_p)))
                 except ValueError as e:
                     log.append(f'{stage} weapon slot {w + 1}: no gear ({e})')
+            tb = x8view.Model(data).tex_bytes
+            if tb > TEX_SIDE:
+                log.append(f'{stage} weapon slot {w + 1}: textures {tb:#x} bytes, over {TEX_SIDE:#x} (drawn wrong in a combat)')
             n_polys, budget = polygons(data), max(COMBAT_POLYS, polygons(subs[w]))
             if n_polys > budget:
                 log.append(f'{stage} weapon slot {w + 1}: {n_polys} polygons, over {budget} (may hang a combat)')
