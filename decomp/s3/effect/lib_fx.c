@@ -2872,6 +2872,29 @@ LIB(E30, 0x0604B49C) void fx_obj_skin4(EfObj *o)
     }
 }
 
+/* fx_tree_skin's twin (blocks 21, 22, 23, 24, 30), the same walk of a model's part tree with fx_obj_skin4 for the
+ * objects; written from block 30's copy (its own function, as the literal pools differ at the object call) */
+LIB(E30, 0x0604B724) void fx_tree_skin4(u8 *n)
+{
+    s32 m[12];
+    u8 *p;
+    s1st_15620();
+    s1st_142CC(F32(n, 16), F32(n, 20), F32(n, 24));
+    x014_quat_matrix(n + 96, m);
+    sgl_matrix_mul(m);
+    sgl_matrix_scale(F32(n, 56), F32(n, 60), F32(n, 64));
+    s1st_15620();
+    for (p = (u8 *)F32(n, 12); p; p = (u8 *)F32(p, 8))
+        if (F32(p, 4))
+            fx_obj_skin4((EfObj *)F32(p, 4));
+    s1st_15650();
+    if (F32(n, 4))
+        fx_tree_skin4((u8 *)F32(n, 4));
+    s1st_15650();
+    if (F32(n, 8))
+        fx_tree_skin4((u8 *)F32(n, 8));
+}
+
 LIBSYM(E30, 0x0604B988) extern void ef_attr_flat4(u8 *p);      /* (block 30's second copy of ef_attr_flat) */
 LIBSYM(E30, 0x06049068) extern void ef_keep_restore(void);
 LIBSYM(E30, 0x0604A114) extern void ef_end_fade(void);
