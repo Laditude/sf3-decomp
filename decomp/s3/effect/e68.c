@@ -102,6 +102,21 @@ ORIG(0x0604B404) void e68_wave_init(void)
     s1st_dsp_tick(ef_dsp_new(34, E68_JOB_TEX, 0, 0));
 }
 
+/* the ramp function passed to ef_ramps_fn and fx_ramps_near (the finder missed it until 13 Nov: effects.py _uses):
+ * an odd argument gives 0x8000; else by ef_variant 1: 0xFFF0, 2: 0xFE10, 3: 0xC3FF, otherwise 0xC3F0 */
+ORIG(0x0604B5FC) s32 e68_ramp_fn(s32 k)
+{
+    if (k & 1)
+        return 0x8000;
+    if (ef_variant == 1)
+        return 0xFFF0;
+    if (ef_variant == 2)
+        return 0xFE10;
+    if (ef_variant == 3)
+        return 0xC3FF;
+    return 0xC3F0;
+}
+
 /* the mesh: 17 rings of 16 points (radius the near side's +0x84 plus 3.0, or 10.0 in the second flag; ring a at
  * z = 16.0 a, turned a x 22.5 degrees in the first, else by a drift of 0x0C00 a ring) and 256 faces (2 triangles'
  * worth of quad each, the texture slice 16 - j/16); the radius is also shown in the debug text */
@@ -272,8 +287,8 @@ ORIG(0x0604BD38) void e68_main_task(void)
         }
     } else if (E68_T == 1) {
         if (!F8(EF_SCENE, 38)) {
-            ef_ramps_fn((s32 (*)(s32))0x0604B5FC);
-            fx_ramps_near((s32 (*)(s32))0x0604B5FC);
+            ef_ramps_fn(e68_ramp_fn);
+            fx_ramps_near(e68_ramp_fn);
             s1st_sound(0x215);
             E68_ON_A = 1;
             E68_T++;

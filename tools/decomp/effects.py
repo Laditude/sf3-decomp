@@ -55,7 +55,33 @@ ORIGINALS = os.path.join(WORK, 'S3', 'effect')
 OUT = os.environ.get('EFFECT_OUT') or os.path.join(WORK, 'decomp_build', 'S3', 'effect')
 CACHE = os.path.join(OUT, 'cache')
 SRC = os.path.join(ROOT, 'decomp', 's3', 'effect')
-VERSION = 1                                       # of the analysis below (the cache is redone when it changes)
+VERSION = 2                                       # of the analysis below (the cache is redone when it changes)
+
+
+def _uses(m, code):
+    """scenes._uses with the register values forgotten where a path ends (bra, rts, jmp, rte: 13 Nov 2026). The scene
+    version follows the registers in address order across every branch, so a pointer loaded on one path and a
+    register of the same number read through on another (block 68 0x0604BDF8 `mov.l @(lit),r8` for the ramp function
+    0x0604B5FC, `mov.l @r8,r1` after a switch's jump) made the function look read as a table and left it out of
+    the function list"""
+    called, read, regs, clear = set(), set(), {}, False
+    for pc in sorted(code):
+        if clear == 'now': regs.clear(); clear = False
+        elif clear: clear = 'now'
+        ins = disasm.decode(m.w(pc), pc)
+        if ins.target is not None: called.add(ins.target)
+        if ins.mn in ('jsr', 'jmp') and ins.ops.strip('@') in regs: called.add(regs[ins.ops.strip('@')])
+        r = _sc._READ_RE.match(ins.ops or '')
+        if r and r.group(1) in regs and ins.mn.startswith('mov'): read.add(regs[r.group(1)])
+        dst = (ins.ops or '').rsplit(',', 1)[-1]
+        if re.fullmatch(r'r\d+', dst): regs.pop(dst, None)
+        if ins.lit is not None and ins.litsize == 4 and m.inside(ins.lit) and ins.lit + 4 <= m.end:
+            regs[dst] = m.l(ins.lit)
+        if ins.mn in ('bra', 'rts', 'jmp', 'rte'): clear = 'next'    # forgotten after the delay slot
+    return called, read
+
+
+_sc._uses = _uses
 
 
 def bname(x):
