@@ -224,7 +224,9 @@ def row_worker(a, row):
 
 
 CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636),   # 1ST's error loops (an address error, an undefined
-         (0x0600A6FC, 0x0600A72A)]                             # (12 Nov 2026: the "ADDRESS ERROR" report's own loop)
+         (0x0600A6FC, 0x0600A72A),                             # (12 Nov 2026: the "ADDRESS ERROR" report's own loop)
+         (0x0601B38C, 0x0601B3B8), (0x060194A8, 0x060194E4),   # (13 Nov 2026) the option-on packed 1ST's moved
+         (0x0601BB6C, 0x0601BBA8), (0x0601BBDC, 0x0601BC18)]   # reports: undefined instruction, DMA, slot, matrix
 CHARS, MONS = 0x06033BE0, 0x0602BAA0                           # instruction); the records (X002 export 11)
 ROSTER = range(21)                                             # S1's characters (its X033's 21 start rows)
 ACTIVE = 12                                                    # of them active, the rest in reserve: X007 loads every
@@ -322,11 +324,14 @@ def battle_play(h, blob, row, bid, a, logic_from=None, shots=None):
                 stop = f'fault (1ST error loop, PC {pc:08X}) at frame {f}'; break
         if still >= STILL:
             stop = f'stopped (the same picture for {STILL} frames) at frame {f}'; break
-        if forced is None and left is None and f == a.cap - 1:
+        # the forced win; again every 600 frames while the battle goes on (13 Nov 2026: a combat under way at the cap
+        # writes its own result back, so an enemy hit to 1 HP in it stands again; s1q's row 17, battle 0x0C, whose
+        # boss then heals itself for good)
+        if left is None and (f == a.cap - 1 if forced is None else (f - forced) % 600 == 599):
             ens = [MONS + 0xB0 * i for i in range(0x80, 0xBC)]
             ens = [r for r in ens if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] and h.r16(r + 0x82)]
             for r in ens: h.write(r + 0x82, b'\x00\x00')
-            forced, limit = f, a.cap + a.cap // 4
+            if forced is None: forced, limit = f, a.cap + a.cap // 4
         mem = bytearray(b''.join(h.read(x, n) for x, n in ranges))
         o = 0
         for x, n in ranges:

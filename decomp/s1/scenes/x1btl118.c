@@ -202,7 +202,7 @@ ORIG(0x0605EC80) int f_0605EC80(void)
         if (iVar12 == -1) break;
         puVar9 = &(*(u8 *)((u8 *)pipe_frame + 0x0));
         a2 = &(*(u8 *)((u8 *)pipe_frame + 0x2));
-        f_06060C48(iVar12);
+        f_06060C48(iVar12,(int)puVar9,(int)a2);
         iVar4 = x012_unit_path_to(iVar12,(int)puVar9,(int)a2);
         *(undefined1 *)(iVar4 + 0x5c) = 0;
         puVar9 = (undefined1 *)(((short)(*(int *)((u8 *)pipe_frame + 0x0)) * 0x20 + 0x10) * 0x10000);
@@ -256,7 +256,7 @@ ORIG(0x0605EC80) int f_0605EC80(void)
           iVar4 = x012_unit_path_to(0x80,iVar4,dVar7,iVar11,(*(int *)((u8 *)pipe_frame + 0x0)),iVar3);
           *(undefined1 *)(iVar4 + 0x5c) = 1;
           iVar4 = (*(volatile u32 *)0x06063C18);
-          f_0605F1C8(0x80,1);
+          f_0605F1C8(0x80,1,iVar4);
           x012_path_dirs(0x80,0x6060fac,iVar4,iVar11,(*(int *)((u8 *)pipe_frame + 0x0)),iVar3);
           iVar8 = 0x40;
           x012_cell_taken(0xa00000,0x40,iVar4,iVar11);
@@ -330,7 +330,7 @@ ORIG(0x0605EC80) int f_0605EC80(void)
             dVar7 = 0;
           } while (iVar8 < 0x40);
           iVar14 = (*(volatile u32 *)0x06063C18);
-          f_0605F1C8(0x80);
+          f_0605F1C8(0x80,0,iVar14);
           x012_ai_return_home(0x80,dVar7,iVar14,iVar11,(*(int *)((u8 *)pipe_frame + 0x0)));
           *(undefined1 *)(iVar12 + 0x5d) = uVar1;
           *(undefined4 *)(iVar12 + 0x38) = uVar5;

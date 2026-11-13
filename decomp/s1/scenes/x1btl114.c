@@ -266,7 +266,7 @@ ORIG(0x06060650) undefined4 f_06060650(undefined4 param_1,undefined4 param_2,wor
     uVar1 = 6;
   }
   else {
-    f_060606C8(0);
+    f_060606C8(0,0);
     uVar1 = 0xffffffff;
   }
   return uVar1;

@@ -727,7 +727,7 @@ ORIG(0x0605F71C) undefined4 f_0605F71C(short param_1,short param_2,short param_3
   if (param_1 < (short)0x8e) {
     uVar1 = 1;
     if ((short)0x86 < param_1) {
-      sVar2 = f_06060E64(6);
+      sVar2 = f_06060E64(6,(int)param_2,(int)param_3);
       if ((sVar2 != 1) && (sVar2 = f_06060E64(7,(int)param_2,(int)param_3), sVar2 != 1)) {
         return 1;
       }

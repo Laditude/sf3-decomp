@@ -1214,9 +1214,47 @@ AI plays). Image s1r (the translated base with this layer, the table in work RAM
   frames sooner, the scene pictures an animation frame apart); the heroes' default names are Japanese (half-width
   katakana, e.g. シンビオス for Synbios) and appear so in S1's and S2's English dialogue and battle windows, which
   shifts battle timings by a few frames (battle 201 25 frames).
-- **A fault that isn't the table's** (open): late in some S1 battle rows a combat scene goes black or shows "CD READ
+- **A fault that isn't the table's** (found and fixed 13 Nov 2026: §13.12): late in some S1 battle rows a combat scene goes black or shows "CD READ
   ERROR! PLEASE CHECK CD AND PICKUP LENS." and the battle never ends: on s1q row 17 (battle 0x0C; the main loop waits
   in SGL's frame sync), on s1o rows 23 (0x12; 1ST's undefined-instruction report) and 154 (0x20); s1n, the build before
   the original modules and the Kraken option, passed all three, and each image passes the others' rows: it moves with
   the timing. Rerun of s1o's row 23 with the table checked every 300 frames: unchanged to the end (s1q's is on the
   cartridge, which the game doesn't touch).
+
+### 13.12 The late battle faults: three causes, none from the original modules (13 Nov 2026)
+
+**Bisect.** s1n and s1o differ in seven files only, each at the same place and size: X003 (2 bytes), X011 (1), X017
+and `_S1X017` (116 each), X032 (2), X019 and `_S1X019` (the 4 Kraken bytes; the module-data feature with the option off
+gives s1n's bytes, d1e9196's own test). Images of s1n with one change each (b03, b11, b17 with `_S1X017`, b32, bkr with
+`_S1X019`; `Work/tmp/main/dirhome/mkbisect.py`) all boot as s1o (scenes 38, 39, 40 at 5,353, 5,881, 9,495) and give
+s1o's results to the frame (row 17 won at 68,232; row 23 stopped at 62,171; row 154 not won by 75,000), and so does
+s1n's own image booted again (s1n2). s1n's boot of 12 Nov had run one frame later (5,354 ...): another base state,
+another course of battle. The changes are not the cause; the faults are latent and show with the course of a battle.
+Each row replays to the frame from a saved state (`dirhome/replay.py`), which found them:
+
+- **Row 23 (s1o, battle 0x12, X1BTL118): a dropped argument in the S1 scene C.** The Ghidra draft calls
+  `f_06060C48(iVar12)`: sc_unit_home(unit, s16 *x, s16 *y) without the two out-pointers the original passes (r5 = sp,
+  r6 = sp + 2), so it writes through what r5 and r6 hold. At frame 38,669 r5 was 0x060415A8 (left by X005's
+  obj_stop), X005's END script word: three units' x (0x20, 0x26, 0x22) went there (the write watch: pc 0x06060B4C).
+  About 20,000 frames later object 16, stopped on that script, read 0x00220010 (skipped), then the countdown
+  (0x060415AC = 15) as op 15 with the frame counter (0x060415B0) as its jump index, op 48, handler 2: 1ST's
+  undefined-instruction report. The same function also left out btl310_unit_mark's slot (twice). `call_args.py --own`
+  (new) finds the class: S1 10 calls in six files, all fixed (x1btl103, 107, 108 x3, 111, 114, 118 x3; 107's function
+  stays original in the packed build, 114's build is unchanged); S2 4 and S3 2 open (decomp/README).
+- **Row 154 (s1o, battle 0x20): a race in the original engine.** X014's file-size check (0x06094660, every combat's
+  model) opens, sizes and closes a file through GFS from the main program without 1ST's loader busy flag, while 1ST's
+  load job runs from the frame interrupt and serves the queued reads through GFS too. At frame 33,415 the interrupt
+  came between GFS's drop-sectors slot's "queued" mark and its values (0x0601E848; the original has the same order):
+  its wait drove the slot's previous request (drop 23 sectors from partition 2, which held 11; CD command 0x62
+  refused) for about 1,130 frames until the pump's time-out, whose reset marks all 24 buffer partitions free while open
+  files keep theirs. Two files then shared partition 1 (0x577 _SF0235's read-ahead and 0x317 X8PC00X), X014's drop of
+  0x317 after its model emptied it, and 0x577's read never ended: "CD READ ERROR!" every 300 frames from frame 36,777.
+  Fixed as an engine bug fix in option `FIX_CD_STALL` (BUGS_AND_FIXES §1 "The file system entered from the frame
+  interrupt"): x014_file_size and its X044 twin hold the loader busy over their GFS calls, as 1ST's own load calls do.
+  The layer's own GFS calls (slots_forget, bank_directory) hold it too (the layer 15,500 bytes).
+- **Row 17 (s1q, battle 0x0C, X1BTL112): the test's forced win, not the engine.** At frame 59,999 the harness writes 0
+  into every live enemy's HP; a combat under way then wrote its own result back (x014_hp_step, x014_cmd_attack: the
+  boss, unit 0x80, at 1 HP), and the boss heals itself every other turn: the battle plays on (combats, experience) to
+  frame 95,000 and beyond. Not a lock: the main loop waiting in SGL's frame sync is any frame's wait. The harness
+  (`emu/banks_s1test.py` battle_play) now writes the forced win again every 600 frames until the battle ends, and
+  names the option-on 1ST's moved report loops (CRASH; the undefined-instruction report at 0x0601B38C).

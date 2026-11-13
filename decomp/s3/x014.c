@@ -6234,16 +6234,32 @@ ORIG(0x06094628) void x014_list_fix(u32 t)
             MEM16(a + 4) = MEM16(a + 4) | 0x1000;
 }
 
-/* a file's size in bytes (0 for -1) */
+/* a file's size in bytes (0 for -1). The file system is called straight from the main program here (open, size,
+ * close), while 1ST's load job, run by the frame interrupt, serves the queued reads through it too. 1ST's own load
+ * calls hold the loader busy (0x06021548) meanwhile, so the job skips the frame; this didn't, and the job could enter
+ * the file system in the middle of the open's or close's CD command queueing. OPT_FIX_CD_STALL: busy held here as
+ * well (options.h; 13 Nov 2026, Complete S1's battle 0x20: the job came in between a slot's "queued" mark and its
+ * values, drove the slot's old request until the file system's time-out, which frees every buffer partition while
+ * files still hold them: two files then share one, and a read never ends, "CD READ ERROR!") */
 ORIG(0x06094660) s32 x014_file_size(s32 file)
 {
     s32 sz[3];
     s32 h;
+#if OPT_FIX_CD_STALL
+    u32 busy;
+#endif
     if (file == -1)
         return 0;
+#if OPT_FIX_CD_STALL
+    busy = MEM32(0x06021548);
+    MEM32(0x06021548) = 1;
+#endif
     h = s1st_11AA8(file);
     s1st_19E84(h, sz, sz + 1, sz + 2);
     s1st_19C98(h);
+#if OPT_FIX_CD_STALL
+    MEM32(0x06021548) = busy;
+#endif
     return sz[0] * (sz[1] - 1) + sz[2];
 }
 

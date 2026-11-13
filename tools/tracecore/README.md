@@ -40,6 +40,7 @@ S1 real-play state, an S3 field load state and an S3 battle load state (`python 
 | `const uint8_t *retro_sf3trace_slave_coverage(void)` | the slave's executed instructions, laid out as `retro_sf3trace_coverage` (flags bit 4) |
 | `void retro_sf3trace_copier(uint32_t lo, uint32_t hi, unsigned on)` | mark the H-WRAM instructions [lo, hi) as a block copy's: their reads go to `reads(3)` (not cleared by reset) |
 | `void retro_sf3trace_readlog_window(uint32_t lo, uint32_t hi)` / `size_t retro_sf3trace_readlog(uint32_t *out, size_t max, unsigned clear)` | log the master's data reads of [lo, hi) as (instruction address, address, bytes) triples (finding who reads what) |
+| `void retro_sf3trace_writelog_window(uint32_t lo, uint32_t hi)` / `size_t retro_sf3trace_writelog(uint32_t *out, size_t max, unsigned clear)` | (flags bit 6; 13 Nov 2026) log every write into [lo, hi) (bus addresses: the area bits dropped, H-WRAM's mirrors folded) as 5 words: who | size << 8 (who: 0 master SH-2, 1 slave, 2 an SH-2 DMA channel, 4 the SCU's DMA, 5 the SCU DSP), the instruction (a DMA: its source address), the address, the value, PR (a CPU write's; an SH-2 DMA: its channel). Finding who wrote what (the first bad write) |
 | `void retro_sf3trace_poke(uint32_t addr, const uint8_t *data, uint32_t n)` | write `n` bytes as the CPUs see them: RAM and both SH-2s' caches (the core's cheat write; 9 Nov 2026). A plain write to work RAM stays invisible to a CPU holding that line in its cache: lockstep's frozen random seed was ignored at some frames, so battle 301's damage differed by the code's cache use alone. `Host.write` uses it when the core has it |
 
 `emu/sf3trace.py` drives it: runs save states with pad input, attributes everything to module + offset
@@ -69,6 +70,6 @@ load (verify_cache stamps lockstep results with it). The data reads (10 Nov 2026
 `P:\sf3-toolchain\beetle-saturn-reads\mednafen_saturn_reads_libretro.dll`, built in a copy of the source tree (so the
 tree the two DLLs above come from is untouched): `cp -a beetle-saturn beetle-saturn-reads`, the current patch's
 changes there, `make -j4 platform=win TARGET_NAME=mednafen_saturn_reads` (5 minutes: only ss.cpp and sf3trace.cpp
-compile, then the LTO link); `emu/classify_trace.py` (READS_CORE) loads it. This patch is that tree's
+compile, then the LTO link); `emu/classify_trace.py` (READS_CORE) loads it. The write watch (13 Nov 2026) is in `P:/sf3-toolchain/beetle-saturn-writes/mednafen_saturn_writes_libretro.dll`, another copy of the tree (`cp -a beetle-saturn-reads beetle-saturn-writes`, `make -j4 platform=win TARGET_NAME=mednafen_saturn_writes` with TMP on a path without spaces: the LTO link keeps its parts there); it has every export above. This patch is that tree's
 `git diff HEAD` (carriage returns dropped); it applies to the clean commit as above and gives the same sources. Native SF3 states need the core option `beetle_saturn_cart` = `Backup Memory`; SF3X builds use
 `Extended RAM (4MB)`.

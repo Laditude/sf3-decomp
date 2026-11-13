@@ -11,7 +11,7 @@ index b0a80c3..e97124a 100644
  	$(CORE_EMU_DIR)/scu_dsp_mvi.cpp \
  	$(CORE_EMU_DIR)/scu_dsp_jmp.cpp \
 diff --git a/mednafen/ss/scu.inc b/mednafen/ss/scu.inc
-index c2060de..edae76a 100644
+index c2060de..a3ba1e0 100644
 --- a/mednafen/ss/scu.inc
 +++ b/mednafen/ss/scu.inc
 @@ -1249,6 +1249,7 @@ static uint32_t DMA_ReadCBus(uint32_t offset)
@@ -22,12 +22,31 @@ index c2060de..edae76a 100644
    return ((uint32_t)WorkRAMH[idx_] << 16) | WorkRAMH[idx_ + 1];
   }
  }
+@@ -1468,6 +1469,9 @@ static INLINE void DMA_Write(DMALevelS* d, uint32_t DB)
+  const uint32_t A = d->CurWriteAddr &~ (sizeof(T) - 1);
+  int32_t WriteOverhead = 0;
+ 
++ if(MDFN_UNLIKELY(sf3trace_flags & 64))       // sf3trace (13 Nov 2026): the write watch, the SCU's DMA
++  sf3trace_write(4, sizeof(T), d->CurReadBase, A, (uint32_t)(T)(DB >> (((A & 3) ^ (4 - sizeof(T))) << 3)), 0);
++
+  if(WriteBus == 0)
+  {
+   ABus_Write_DB32<T>(A, DB, NULL, &WriteOverhead);
+@@ -1848,6 +1852,8 @@ static NO_INLINE NO_CLONE void DMAInstr(DSPS* dsp)
+    {
+     /* ne16_wbo_be<uint32_t>(WorkRAMH, byte_off, DB) folded. */
+     const uint32_t idx_ = (addr & 0xFFFFC) >> 1;
++    if(MDFN_UNLIKELY(sf3trace_flags & 64))     // sf3trace (13 Nov 2026): the write watch, the SCU DSP
++     sf3trace_write(5, 4, 0, 0x06000000 | (addr & 0xFFFFC), DB, 0);
+     WorkRAMH[idx_ + 0] = DB >> 16;
+     WorkRAMH[idx_ + 1] = DB;
+     addr += addr_add_amount;
 diff --git a/mednafen/ss/sf3trace.cpp b/mednafen/ss/sf3trace.cpp
 new file mode 100644
-index 0000000..108cbb4
+index 0000000..0362621
 --- /dev/null
 +++ b/mednafen/ss/sf3trace.cpp
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,219 @@
 +// sf3trace: see sf3trace.h. Exported functions are named retro_* so link.T keeps them.
 +#include "sf3trace.h"
 +#include <unordered_map>
@@ -141,6 +160,36 @@ index 0000000..108cbb4
 + return n;
 +}
 +
++// (13 Nov 2026) the write watch (flags bit 6, sf3trace.h): [lo, hi) as bus addresses; records of 5 words
++uint32_t sf3trace_wlo = 0, sf3trace_whi = 0;
++static std::vector<uint32_t> writelog;
++
++void sf3trace_logwrite(unsigned who, unsigned size, uint32_t pc, uint32_t A, uint32_t V, uint32_t pr)
++{
++ if(writelog.size() < 5u * (1u << 20))
++ {
++  writelog.push_back(who | (size << 8)); writelog.push_back(pc); writelog.push_back(A); writelog.push_back(V);
++  writelog.push_back(pr);
++ }
++}
++
++SF3TRACE_API void retro_sf3trace_writelog_window(uint32_t lo, uint32_t hi)
++{
++ sf3trace_wlo = lo; sf3trace_whi = hi;
++}
++
++// the logged writes as (who | size << 8, pc, address, value, pr), up to max; returns how many there are; clear empties
++SF3TRACE_API size_t retro_sf3trace_writelog(uint32_t* out, size_t max, unsigned clear)
++{
++ size_t n = writelog.size() / 5;
++ for(size_t i = 0; i < n && i < max; i++)
++  for(unsigned k = 0; k < 5; k++)
++   out[5 * i + k] = writelog[5 * i + k];
++ if(clear)
++  writelog.clear();
++ return n;
++}
++
 +// the slave SH-2's executed instructions (flags bit 4), laid out as retro_sf3trace_coverage()
 +SF3TRACE_API const uint8_t* retro_sf3trace_slave_coverage(void)
 +{
@@ -219,10 +268,10 @@ index 0000000..108cbb4
 +}
 diff --git a/mednafen/ss/sf3trace.h b/mednafen/ss/sf3trace.h
 new file mode 100644
-index 0000000..d2e7904
+index 0000000..cf8561b
 --- /dev/null
 +++ b/mednafen/ss/sf3trace.h
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,114 @@
 +// sf3trace: call/jump edges and instruction coverage of the master SH-2 (SF3 decomp project tooling).
 +// Off unless retro_sf3trace_set() enables it. Since 10 Nov 2026 also: the bytes each SH-2 reads as data (bit 3 master,
 +// bit 4 slave, with the slave's instruction coverage) and the bytes DMA reads (bit 5: the SCU's and both SH-2s'
@@ -310,36 +359,68 @@ index 0000000..d2e7904
 + sf3trace_read((p < 0x100000u && (sf3trace_copier[p >> 4] >> ((p >> 1) & 7) & 1)) ? 3 : 0, A, n);
 +}
 +
++// (13 Nov 2026) the write watch (flags bit 6): every write into [wlo, whi) (a bus address: the area bits dropped,
++// H-WRAM's mirrors folded to 0x06000000-0x060FFFFF) logged as (who | size << 8, pc, address, value, pr). who: 0 the
++// master SH-2, 1 the slave (pc = the instruction, pr its PR), 2 an SH-2 DMA channel (pc = its source address),
++// 4 the SCU's DMA (pc = its read address), 5 the SCU DSP. Only a log is written: emulation is unchanged.
++extern uint32_t sf3trace_wlo, sf3trace_whi;
++void sf3trace_logwrite(unsigned who, unsigned size, uint32_t pc, uint32_t A, uint32_t V, uint32_t pr);
++
++static inline uint32_t sf3trace_busaddr(uint32_t A)
++{
++ uint32_t a = A & 0x07FFFFFF;
++ if(a >= 0x06000000u)
++  a = 0x06000000u | (a & 0xFFFFF);
++ return a;
++}
++
++static inline void sf3trace_write(unsigned who, unsigned size, uint32_t pc, uint32_t A, uint32_t V, uint32_t pr)
++{
++ if(!(sf3trace_flags & 64))
++  return;
++ if((A >> 29) > 1 && who < 2)                // a CPU's on-chip or cache areas: not memory
++  return;
++ const uint32_t a = sf3trace_busaddr(A);
++ if(a + size > sf3trace_wlo && a < sf3trace_whi)
++  sf3trace_logwrite(who, size, pc, a, V, pr);
++}
++
 +#endif
 diff --git a/mednafen/ss/sh7095.inc b/mednafen/ss/sh7095.inc
-index 7f4689b..c243b6a 100644
+index 7f4689b..7413b31 100644
 --- a/mednafen/ss/sh7095.inc
 +++ b/mednafen/ss/sh7095.inc
-@@ -546,6 +546,7 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
+@@ -546,7 +546,9 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
  	{
  	 uint8_t buffer;
  
 +	 if(MDFN_UNLIKELY(sf3trace_flags & 32)) sf3trace_read(2, sar & 0x07FFFFFF, 1);
  	 buffer = BSC_BusRead<uint8_t>(sar & 0x07FFFFFF, false, &DMA_Timestamp);
++	 sf3trace_write(2, 1, sar, dar & 0x07FFFFFF, buffer, ch);
  	 BSC_BusWrite<uint8_t>(dar & 0x07FFFFFF, buffer, false, &DMA_Timestamp);
  
-@@ -559,6 +560,7 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
+ 	 sar += ainc[0][sm];
+@@ -559,7 +561,9 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
  	{
  	 uint16_t buffer;
  
 +	 if(MDFN_UNLIKELY(sf3trace_flags & 32)) sf3trace_read(2, sar & 0x07FFFFFE, 2);
  	 buffer = BSC_BusRead<uint16_t>(sar & 0x07FFFFFE, false, &DMA_Timestamp);
++	 sf3trace_write(2, 2, sar, dar & 0x07FFFFFE, buffer, ch);
  	 BSC_BusWrite<uint16_t>(dar & 0x07FFFFFE, buffer, false, &DMA_Timestamp);
  
-@@ -580,6 +582,7 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
+ 	 if(MDFN_UNLIKELY((sar | dar) & 0x1))
+@@ -580,7 +584,9 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
  	{
  	 uint32_t buffer;
  
 +	 if(MDFN_UNLIKELY(sf3trace_flags & 32)) sf3trace_read(2, sar & 0x07FFFFFC, 4);
  	 buffer = BSC_BusRead<uint32_t>(sar & 0x07FFFFFC, false, &DMA_Timestamp);
++	 sf3trace_write(2, 4, sar, dar & 0x07FFFFFC, buffer, ch);
  	 BSC_BusWrite<uint32_t>(dar & 0x07FFFFFC, buffer, false, &DMA_Timestamp);
  
-@@ -611,6 +614,7 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
+ 	 if(MDFN_UNLIKELY((sar | dar) & 0x3))
+@@ -611,6 +617,7 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
  
  	 for(unsigned i = 0; i < 4; i++)
  	 {
@@ -347,7 +428,15 @@ index 7f4689b..c243b6a 100644
  	  buffer[i] = BSC_BusRead<uint32_t>((sar + (i << 2)) & 0x07FFFFFC, (bool)i, &DMA_Timestamp);
  	 }
  
-@@ -3043,9 +3047,12 @@ void SS_DumpOpPairProfile(void)
+@@ -618,6 +625,7 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
+ 
+ 	 for(unsigned i = 0; i < 4; i++)
+ 	 {
++	  sf3trace_write(2, 4, sar - 0x10 + (i << 2), dar & 0x07FFFFFC, buffer[i], ch);
+ 	  BSC_BusWrite<uint32_t>(dar & 0x07FFFFFC, buffer[i], false, &DMA_Timestamp);
+ 	  dar += ainc[2][dm];
+ 	  tcr = (tcr - 1) & 0xFFFFFF;
+@@ -3043,15 +3051,20 @@ void SS_DumpOpPairProfile(void)
  #define ExtBusWrite(T, A, V) ExtBusWrite_NI<which, false, T>(A, V)
  
  #define MemReadInstr(A, outval) { outval = (MRFPI[(A) >> 29](A)); }
@@ -363,7 +452,18 @@ index 7f4689b..c243b6a 100644
  #define MemRead16_I(A, outval) { outval = (MRFP16_I[(A) >> 29](A)); }
  #define MemRead32_I(A, outval) { outval = (MRFP32_I[(A) >> 29](A)); }
  
-@@ -3068,6 +3075,10 @@ NO_INLINE MDFN_HOT void SH7095::DoIDIF_NI(void)
+-#define MemWrite8(A, V) MWFP8[(A) >> 29]((A), (V));
+-#define MemWrite16(A, V) MWFP16[(A) >> 29]((A), (V));
+-#define MemWrite32(A, V) MWFP32[(A) >> 29]((A), (V));
++// sf3trace (13 Nov 2026): the write watch (flags bit 6, sf3trace.h)
++#define SF3TRACE_WRITE(A_, n_, V_) { if(MDFN_UNLIKELY(sf3trace_flags & 64)) sf3trace_write(which, (n_), PC - 4, (A_), (V_), PR); }
++#define MemWrite8(A, V) { SF3TRACE_WRITE((A), 1, (V)); MWFP8[(A) >> 29]((A), (V)); }
++#define MemWrite16(A, V) { SF3TRACE_WRITE((A), 2, (V)); MWFP16[(A) >> 29]((A), (V)); }
++#define MemWrite32(A, V) { SF3TRACE_WRITE((A), 4, (V)); MWFP32[(A) >> 29]((A), (V)); }
+ #define CHECK_EXIT_RESUME() { if(EmulateICache && !which) { CPU[1].RunSlaveUntil(timestamp); } }
+ #define CONST_VAR(T, n) const T n
+ #define RESUME_VAR(T, n) T n
+@@ -3068,6 +3081,10 @@ NO_INLINE MDFN_HOT void SH7095::DoIDIF_NI(void)
   DoIDIF_INLINE<EmulateICache, IntPreventNext>();
  }
  
@@ -374,7 +474,7 @@ index 7f4689b..c243b6a 100644
  template<unsigned which, bool EmulateICache>
  FORCE_INLINE void SH7095::Step(void)
  {
-@@ -3088,6 +3099,17 @@ FORCE_INLINE void SH7095::Step(void)
+@@ -3088,6 +3105,17 @@ FORCE_INLINE void SH7095::Step(void)
   const uint32_t instr = (uint16_t)Pipe_ID;
   const unsigned instr_nyb1 = (instr >> 4) & 0xF;
   const unsigned instr_nyb2 = (instr >> 8) & 0xF;
@@ -392,11 +492,12 @@ index 7f4689b..c243b6a 100644
  // asm volatile("":: "a"(instr_nyb1), "d"(instr_nyb2));
   OP_PAIR_TICK(which);
   //
-@@ -3106,6 +3128,7 @@ FORCE_INLINE void SH7095::Step(void)
+@@ -3106,6 +3134,8 @@ FORCE_INLINE void SH7095::Step(void)
  #undef MemRead32
  #undef MemRead16_I
  #undef MemRead32_I
 +#undef SF3TRACE_READ
++#undef SF3TRACE_WRITE
  #undef MemWrite8
  #undef MemWrite16
  #undef MemWrite32
@@ -456,6 +557,23 @@ index 0b592db..396f192 100644
  
  static uint8_t SCU_MSH2VectorFetch(void);
  static uint8_t SCU_SSH2VectorFetch(void);
+@@ -449,11 +450,11 @@ static MDFN_COLD void CheatMemWrite(uint32_t A, uint8_t V)
+ 
+  if(FMIsWriteable_get(A >> SH7095_EXT_MAP_GRAN_BITS))
+  {
+-  /* ne16_wbo_be<uint8_t>(base, A, V) folded. */
+-#ifdef MSB_FIRST
+-  ((uint8_t*)SH7095_FastMap[A >> SH7095_EXT_MAP_GRAN_BITS])[A] = V;
+-#else
+-  ((uint8_t*)SH7095_FastMap[A >> SH7095_EXT_MAP_GRAN_BITS])[A ^ 1] = V;
++  /* ne16_wbo_be<uint8_t>(base, A, V) folded. */
++#ifdef MSB_FIRST
++  ((uint8_t*)SH7095_FastMap[A >> SH7095_EXT_MAP_GRAN_BITS])[A] = V;
++#else
++  ((uint8_t*)SH7095_FastMap[A >> SH7095_EXT_MAP_GRAN_BITS])[A ^ 1] = V;
+ #endif
+ 
+   for(unsigned c = 0; c < 2; c++)
 @@ -468,6 +469,19 @@ static MDFN_COLD void CheatMemWrite(uint32_t A, uint8_t V)
    }
   }

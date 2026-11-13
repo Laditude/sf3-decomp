@@ -76,7 +76,13 @@
  * pause on a new request, so a combat scene that queues its models and stage and then only polls waits for ever (a
  * black picture). BUGS_AND_FIXES §1 "S1 battle 1: Dantares's attack never loads"; SF3X build 55's watchdog
  * (cart/boot.c cd_queue_tick). The paused frames are counted in the high half of the read's frame count (0x06021554),
- * which only this job uses. Definitive, on by default (a bug fix) */
+ * which only this job uses. Definitive, on by default (a bug fix).
+ * Also (13 Nov 2026): X014's and X044's file-size check (x014_file_size, x044_file_size: open, size, close) holds the
+ * loader busy (0x06021548) as 1ST's own load calls do, so the job, which the frame interrupt runs, keeps out of the
+ * file system meanwhile. The original lets it in: coming between a CD command slot's "queued" mark and its values
+ * (1ST 0x0601E848), it drives the slot's old request until the file system's time-out, which marks every CD buffer
+ * partition free while files hold them; two files then share one and a read never ends ("CD READ ERROR!"). BUGS_AND_
+ * FIXES §1 "The file system entered from the frame interrupt" */
 #ifndef OPT_FIX_CD_STALL
 #define OPT_FIX_CD_STALL 0
 #endif

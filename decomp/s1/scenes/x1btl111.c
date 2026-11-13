@@ -202,7 +202,7 @@ ORIG(0x0605EB38) void f_0605EB38(ushort param_1,short param_2,short param_3,shor
     *(short *)(iVar5 + 8) = *(short *)(((u8 *)0x060611B0) + iVar2);
     iVar6 = (int)*(short *)(((u8 *)0x060611AE) + iVar2) << 0x10;
     iVar5 = (int)*(short *)(iVar2 + 0x60611acU) << 0x10;
-    f_06060348(0x4000);
+    f_06060348(0x4000,iVar5,iVar6);
     x002_flag_set((int)*(short *)(iVar2 + 0x60611b2));
     iVar2 = 0;
     do {

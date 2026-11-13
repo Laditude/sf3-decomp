@@ -63,7 +63,7 @@ ORIG(0x0605E670) void f_0605E670(int param_1,undefined4 param_2,undefined4 param
   iVar1 = x007_object_id_alloc();
   x002_cutscene_begin();
   a2 = &(*(u8 *)((u8 *)pipe_frame + 0x4));
-  iVar2 = f_0605E5F8(BANK_ITEM_S1(ITEM_S1_RUIN_MAP_2));
+  iVar2 = f_0605E5F8(BANK_ITEM_S1(ITEM_S1_RUIN_MAP_2),(int)a1,(int)a2);
   if (iVar2 == 0) {
     (*(volatile u32 *)0x06023B04) = 0x9ab;
     s1st_load_wait();
