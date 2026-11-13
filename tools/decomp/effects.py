@@ -613,7 +613,7 @@ def audit(blocks, data=False):
         entries = set(bl.funcs[block]) | {BASE, BASE + 12, BASE + 24}
         for a, (c, at) in sorted(built.items()):
             kind = linked.get(a)
-            if a not in bl.funcs[block] and a - 2 in bl.funcs[block]: continue          # (a start with a push word before the finder's: E13's main task; its words are not comparable)
+            if a not in bl.funcs[block] and a + 2 in bl.funcs[block]: continue          # (ORIG two bytes before the finder start, a push word: E13 main task; not compared)
             if a not in bl.funcs[block]: miss.append(f'{block}:{a:08X}: not a function of the original'); continue
             nc, nown = nc + bool(kind), nown + (not kind)
             wo = span_words(mo, a, min(min((x for x in bl.funcs[block] if x > a), default=AREA_END), bl.funcs[block][a]['end'] + 0x40)) + [v for _, v in lit_words(mo, set(bl.funcs[block][a]['code']) | mo.walk(a)[0])]
