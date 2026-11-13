@@ -685,14 +685,16 @@ def plan(cat, sel, env):
                    any(x not in names for x in patcher_items(cat.items[i]))]
         patch = {'ok': p.get('state') == 'ok' and not missing, 'path': p.get('path'), 'message': p.get('message'),
                  'missing': missing}
-    # an original Japanese disc with no English translation item for it builds in Japanese: a plain note
+    # an original Japanese disc builds in Japanese unless the translation is linked (the user, 13 Nov 2026: the translation
+    # is not a mod; linked = the build takes its English text and the engine changes the text needs, nothing else from the
+    # patcher; unlinked = not done)
+    translation_linked = (env.get('patch') or {}).get('state') == 'ok'
     japanese_text = []
     for s_ in japanese_original:
-        if not any(cat.items[i].get('x-translation') and s_ in (cat.items[i]['applies_to'] or [s_]) for i in on):
+        if not translation_linked:
             japanese_text.append(s_)
-            issues.append({'level': 'info', 'text': f'{SLOT_NAMES[s_]} is the original Japanese disc and no English translation '
-                                                    f'item is on for it, so it builds in Japanese (the English translation items '
-                                                    f'under Text and art make it English).'})
+            issues.append({'level': 'info', 'text': f'{SLOT_NAMES[s_]} is the original Japanese disc and the English translation '
+                                                    f'isn\'t linked (Discs tab), so it builds in Japanese.'})
     # Japanese text in a build that changes the game leaves no spare main memory: it needs the 4 MB cartridge (Q49, 13 Nov 2026)
     japanese_multi = bool(japanese_text) and template['accepts'] != 'none'
     if japanese_multi and target == 'none':

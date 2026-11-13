@@ -33,7 +33,7 @@ export function mountDiscs(view) {
             'image (.cue, .bin or .iso); it is checked by what it is, not its file name.'),
           h('p', { class: 'small muted', style: { maxWidth: '70ch', margin: '6px 0 0' } },
             'For now the builder only identifies the discs. Building from the original Japanese discs comes later; it will take the English ' +
-            'text and art from the translation\'s patch folder.')),
+            'text (and the engine changes it needs) from the translation\'s patch folder when it is linked.')),
         h('div', { class: 'actions' }, h('span', { class: 'badge ' + (ready === 4 ? 'ok' : 'warn') }, `${ready} of 4 found`),
           h('button', { class: 'btn', type: 'button', onclick: refresh }, icon('refresh'), 'Check again'))),
       h('div', { class: 'grid-cards' }, ['S1', 'S2', 'S3', 'PD'].map(s => discCard(s, d.discs[s])), patchCard(d.patch)),
@@ -88,7 +88,7 @@ export function mountDiscs(view) {
         r.build ? [h('dt', null, 'Made by'), h('dd', null, 'this builder')] : null)) : null,
       r.build && r.state === 'ok' && r.cue ? h('div', { class: 'tp-row' }, playButtons(r.cue)) : null,
       r.state === 'ok' && !r.translated && r.region === 'Japan' ? h('div', { class: 'msg note' },
-        'An original Japanese disc: without an English translation item (Text and art) it builds in Japanese. Identified only for now.') : null,
+        'An original Japanese disc: unless the English translation is linked (below), it builds in Japanese. Identified only for now.') : null,
       r.message ? h('div', { class: 'msg ' + (r.state === 'ok' ? 'warn' : 'bad') }, r.message) :
         wrongSlot ? h('div', { class: 'msg bad' }, `This is ${store.catalog.slots[r.slot]}, not ${store.catalog.slots[slot]}.`) : null,
       h('div', { class: 'needed' }, 'Needed by: ', needList(neededBy(slot))));
@@ -102,7 +102,7 @@ export function mountDiscs(view) {
       'aria-label': 'Translation patch folder', onchange: e => setPatch(e.target.value.trim()) });
     return h('div', { class: 'card disc-card' },
       h('div', { class: 'card-head' }, h('div', { class: 'card-icon' }, icon('folder')),
-        h('div', null, h('h3', null, 'Translation patch folder'), h('div', { class: 'sub' }, 'The SF3 Translation Project\'s "Patches" folder: English text and art, and the patcher\'s options')),
+        h('div', null, h('h3', null, 'Translation patch folder'), h('div', { class: 'sub' }, 'The SF3 Translation Project\'s "Patches" folder. Linking it gives the build the English text and the engine changes the text needs; nothing else from the patcher is used.')),
         h('span', { class: 'badge ' + (p.state === 'ok' ? 'ok' : p.state === 'missing' && !p.path ? '' : 'bad') },
           p.state === 'ok' ? 'Ready' : p.path && p.path !== '.' ? 'Not found' : 'Not chosen')),
       h('div', { class: 'path-row' }, h('div', { style: { flex: 1, minWidth: 0 } }, inp),
@@ -112,7 +112,7 @@ export function mountDiscs(view) {
         } }, 'Browse')),
       p.state === 'ok' ? h('div', { class: 'ident' }, h('dl', { class: 'kv' },
         h('dt', null, 'Patch items'), h('dd', null, String(p.items.length)),
-        h('dt', null, 'In the builder'), h('dd', null, `${found} of the ${tp.length} items the builder lists are here`))) :
+        h('dt', null, 'Used'), h('dd', null, 'the English text and the engine changes it needs only'))) :
         h('div', { class: 'msg ' + (p.path ? 'bad' : '') }, p.message),
       h('div', { class: 'msg note' }, 'Your own download: the builder never supplies the translation\'s text or art. The English translation items (Text and art) need it. Get it from the SF3 Translation Project\'s own download page.'),
       h('p', { class: 'small muted' }, 'The patcher program itself isn\'t needed: the builder reads the folders.'));
