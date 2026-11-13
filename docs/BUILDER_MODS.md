@@ -1,8 +1,12 @@
 # Builder mods: the manifest format
 
-The builder (`tools/builder/`, `builder.bat`; the player's guide is `BUILDER_GUIDE.md`) shows editions and mods from a
-**catalog**: one small JSON file per edition or mod, in a folder tree. This is format 2 (11 Nov 2026, design pass 2;
-format 1, from pass 1, is still read). The catalog is data: adding a mod, renaming a folder or changing an edition's
+**Terms (13 Nov 2026; see `BUILDER_GUIDE.md`, Terms):** a *template* is a preselection of mods (once edition, preset); *Base* is the untouched
+original (once the Reference template); a mod's own `settings` are shown as *Options*; a mod's `switches` (once `options`) are the engine's
+`OPT_` build switches; *presets* are the `decomp/presets/*.txt` switch lists (once profiles). Old names are still read.
+
+The builder (`tools/builder/`, `builder.bat`; the player's guide is `BUILDER_GUIDE.md`) shows templates and mods from a
+**catalog**: one small JSON file per template or mod, in a folder tree. This is format 2 (11 Nov 2026, design pass 2;
+format 1, from pass 1, is still read). The catalog is data: adding a mod, renaming a folder or changing a template's
 defaults needs no code change.
 
 Check every manifest after editing:
@@ -15,7 +19,7 @@ The app reads the catalog again whenever a manifest changes, so a running builde
 
 | Folder | What |
 |---|---|
-| `tools/builder/catalog/` | the project's editions and mods (shipped with the builder) |
+| `tools/builder/catalog/` | the project's templates and mods (shipped with the builder) |
 | `<data folder>/mods/` | the player's own mods, shown with a "Yours" badge. The data folder is `Work/builder` when the builder runs from the repo, else `%APPDATA%\SF3Sync Builder` (`SF3SYNC_BUILDER_DATA` overrides it) |
 
 Each folder under `catalog/` is a folder of the tree. A `folder.json` in it names and places it:
@@ -28,7 +32,7 @@ Each folder under `catalog/` is a folder of the tree. A `folder.json` in it name
 spaces). `"developer": true` makes it a developer folder, shown only when the player turns on "Show developer items".
 Every other `.json` file in the tree is a manifest.
 
-The tree groups by what an item does. Today: Editions (with Complete inside), Game content, Gaidens, Bug fixes,
+The tree groups by what an item does. Today: Templates (with Complete inside), Game content, Gaidens, Bug fixes,
 Quality of life, Tweaks (with Headquarters, Blacksmith, Interface and Sound inside), Difficulty mods, Display, Text and art,
 Randomizers, Developer. Tweaks holds gameplay-altering content: the
 patcher's centaur item and the original debug mode's button functions (instant win and so on); the Debug menu itself
@@ -48,16 +52,16 @@ badge (`source`, below), so a Premium Disc fix sits among the bug fixes.
   "description": "The original worked out the EXP bonus with ...",
   "changes": ["Battle EXP for characters in their first promotion"],
   "discs": ["S3"],
-  "options": ["FIX_EXP_TIERS"],
+  "switches": ["FIX_EXP_TIERS"],
   "source": {"type": "decomp-option", "item": "FIX_EXP_TIERS"}
 }
 ```
 
 | Field | Type | Meaning |
 |---|---|---|
-| `format` | 1 or 2 | the manifest's format. Format 2 adds `files`, `built_in`, `target_notes` and the edition fields below |
+| `format` | 1 or 2 | the manifest's format. Format 2 adds `files`, `built_in`, `target_notes` and the template fields below |
 | `id` | text | unique: lowercase letters, digits and dashes (`tp-bookcase-ordered`) |
-| `kind` | `mod` / `preset` | default `mod`. A preset is an edition (below) |
+| `kind` | `mod` / `template` | default `mod`. A template is a preselection of mods (below). `preset` and `edition` are the old names of `template`: still read, never written |
 | `name` | text | what the player sees |
 | `category` | list of text | the folder path the item shows under. Optional: by default its folders' names (a player's mod with none shows under "Player mods"). The check warns when it differs from the folders |
 | `summary` | text | one line, shown under the name and as the tree's tooltip |
@@ -67,10 +71,10 @@ badge (`source`, below), so a Premium Disc fix sits among the bug fixes.
 | `built_in` | true / false | the rebuilt engine already does this. Shown as "Built in": locked on, greyed, never part of the plan. Used for the patcher items the engine makes redundant |
 | `discs` | list of `S1` `S2` `S3` `PD` | discs the build needs when this is on |
 | `disc_forms` | {disc: `original` / `translated` / `either`} | which form of a disc it needs (default `either`). The strictest choice wins; an original-versus-translated clash is reported |
-| `applies_to` | list of discs | the scenarios whose content it changes. An edition that holds none of them (Complete) doesn't offer it; in Definitive and Enhanced, with none of them in the build, the player is told it has no effect |
+| `applies_to` | list of discs | the scenarios whose content it changes. A template that holds none of them (Complete) doesn't offer it; in Definitive and Enhanced, with none of them in the build, the player is told it has no effect |
 | `patch_data` | true / false | it needs the SF3 Translation Project's patch folder (Discs tab) |
-| `options` | list of names | the build options it turns on: names `decomp/include/options.h` defines (without `OPT_`); the check refuses unknown names. They show only under "For mod makers" |
-| `settings` | list | the mod's own options (the "plugins"), below |
+| `switches` | list of names | the build switches it turns on: names `decomp/include/options.h` defines (without `OPT_`); the check refuses unknown names. They show only under "For mod makers". `options` is the old name of this field: still read as a synonym, never written |
+| `settings` | list | the mod's own settings, shown to users as **Options** (the field keeps the name `settings` so it doesn't swap meaning with the old `options`), below |
 | `requires` | list of ids | mods that must be on with it; the player gets a "Turn on" button |
 | `conflicts` | list of ids | mods it can't be used with (either side may list the other); the player gets a "Turn off" button for the side they can change |
 | `adds_characters` | whole number, 1 to 66 | a character mod: how many characters it adds to the force (the cast is 60 plus the chosen mods' numbers, at most 126; see Limits and targets) |
@@ -104,7 +108,7 @@ doesn't fit (a choice not listed, a number out of range) falls back to the defau
 ### Limits and targets
 
 The player picks a **target** for the build: `none` (a Saturn without the 4 MB RAM cartridge), `cart` (with it) or
-`emulator`. The limits summary ("Your build") starts from the edition's `limits`, applies each mod's, then measures
+`emulator`. The limits summary ("Your build") starts from the template's `limits`, applies each mod's, then measures
 against the target's budget. Budgets are in `catalog.py` (`TARGETS`), from `SAVE_FORMAT.md` section 0 and
 `SAVES_AND_CAPACITY.md`:
 
@@ -118,7 +122,7 @@ against the target's budget. Budgets are in `catalog.py` (`TARGETS`), from `SAVE
 `catalog.py`): `internal` (the Saturn's internal memory, 29,548 bytes) or `external` (a backup cartridge, 512 KB,
 about 524,288 bytes: an estimate). `none` and `emulator` allow both; `cart` only `internal`, because the RAM
 cartridge fills the one slot and keeps no saves. The player picks one under "Saves to" (the selection's
-`save_target`; an edition's `save_target` is where it starts, default `internal`). The `save` limit is measured
+`save_target`; a template's `save_target` is where it starts, default `internal`). The `save` limit is measured
 against it, a "Saves to" row says whether the save fits internal memory or needs the external cartridge, and a save
 over the chosen budget is a problem (with a "Use external backup cartridge" button where the target allows it).
 The plan returns `save_target`, `save_targets`, `fits_internal` and `needs_backup`.
@@ -149,18 +153,18 @@ later Enhanced or PC change): the plan returns `characters` ({base, added, total
 is a blocking problem. The save entry is the biggest save; whether it fits the chosen save target is the builder's
 check. Player mods can't bring calculators (no code); they use `set`, `add` and `adds_characters`.
 
-A preset's entry is `{"id", "label", "value", "max", "unit", "note"}`, `{"id", "label", "text"}` for a fact without a
+A template's entry is `{"id", "label", "value", "max", "unit", "note"}`, `{"id", "label", "text"}` for a fact without a
 number, or `"from_disc": "S3"` for the size of the player's disc in MiB. Figures from a design not yet built are
 `"estimate": true`.
 
-## An edition (preset)
+## A template
 
-An edition is a starting point: the mods it always includes, the ones it starts with, the target it is for, and how
+A template is a starting point: the mods it always includes, the ones it starts with, the target it is for, and how
 it's built.
 
 ```json
 {
-  "format": 2, "id": "complete-s1", "kind": "preset", "name": "Complete: Scenario 1", "status": "planned",
+  "format": 2, "id": "complete-s1", "kind": "template", "name": "Complete: Scenario 1", "status": "planned",
   "discs": ["S1", "S3"], "scenarios": ["S1"], "accepts": "all", "excludes": ["campaign-s2"], "fixed_cast": true,
   "targets": ["none"], "target": "none", "includes": [], "defaults": ["fix-exp-tiers"],
   "recipe": "complete-s1", "output_name": "SF3Sync Complete (Scenario 1)",
@@ -170,33 +174,35 @@ it's built.
 
 | Field | Meaning |
 |---|---|
-| `includes` | mods always on with this edition (locked in the tree). Definitive and Enhanced include `chronological-cut` |
-| `defaults` | mods on when the player first picks the edition; they can turn them off. The player's choices (and target) are kept per edition |
-| `accepts` | `all` (any mod can be added) or `none` (the edition keeps the original game) |
+| `includes` | mods always on with this template (locked in the tree). Definitive and Enhanced include `chronological-cut` |
+| `defaults` | mods on when the player first picks the template; they can turn them off. The player's choices (and target) are kept per template |
+| `accepts` | `all` (any mod can be added) or `none` (the template keeps the original game) |
 | `scenarios` | the scenarios the disc holds (default: `discs`). A mod whose `applies_to` names none of them is hidden ("doesn't suit") |
-| `setting_ranges` | `{mod id: {setting: {min, max}}}`: narrows a mod's setting range for this edition (no edition uses it today: character capacity is no longer a setting). The plan returns it; the form and the clamp use it |
-| `fixed_cast` | true on an edition that keeps the original 60 characters (Complete): mods with `adds_characters` aren't offered |
+| `setting_ranges` | `{mod id: {setting: {min, max}}}`: narrows a mod's setting range for this template (no template uses it today: character capacity is no longer a setting). The plan returns it; the form and the clamp use it |
+| `fixed_cast` | true on a template that keeps the original 60 characters (Complete): mods with `adds_characters` aren't offered |
 | `save_target` | where saves go when the player hasn't chosen: `internal` (default) or `external` |
-| `excludes` | mod ids this edition doesn't take (Complete leaves out the campaigns, the Gaidens ...). Hidden with a note, and a "Show them" link |
-| `targets`, `target` | the targets the edition is built for (default: all three) and the one it starts on |
-| `recipe` | how it's built: a name in `tools/builder/recipes.py`. An edition whose recipe isn't there shows as one the builder can't make yet |
+| `excludes` | mod ids this template doesn't take (Complete leaves out the campaigns, the Gaidens ...). Hidden with a note, and a "Show them" link |
+| `targets`, `target` | the targets the template is built for (default: all three) and the one it starts on |
+| `recipe` | how it's built: a name in `tools/builder/recipes.py`. A template whose recipe isn't there shows as one the builder can't make yet |
 | `output_name` | the image's name (`<output folder>/<output_name>.cue`) |
 | `limits` | the limits summary's starting entries |
 
 The other mod fields (`discs`, `disc_forms`, `summary`, `description`, `changes`, `developer`) work as for a mod.
 
-### The editions today
+The project's templates are in `tools/builder/catalog/templates/` (once `editions/`; a folder of that old name in a player's data is still read, as Templates). The Base template is the id `base` with the recipe `s3-base` (once `reference` and `s3-reference`: both old names still work).
 
-| Edition | What | Target | Status |
+### The templates today
+
+| Template | What | Target | Status |
 |---|---|---|---|
 | Complete (one per scenario: S1, S2, S3, PD) | that scenario on the rebuilt S3 engine, fixes and quality of life on by default, only mods that suit it; the original 60 characters and save, so it runs without the cartridge | No cartridge | planned |
-| Definitive | S1-S3 and the PD on one disc, for real hardware too; the chronological cut is always in (locked); character mods are options (up to the engine's 126), with warnings | all three, starts on No cartridge | planned |
+| Definitive | S1-S3 and the PD on one disc, for real hardware too; the chronological cut is always in (locked); character mods are extras (up to the engine's 126), with warnings | all three, starts on No cartridge | planned |
 | Enhanced | for emulators: Definitive with widescreen on to start, for the largest casts | Emulator | planned |
-| Reference (Scenario 3), in Developer | the engine with every change off | No cartridge | builds |
+| Base (Scenario 3) | the engine with every change off | No cartridge | builds |
 
 ## Player mods (format 2)
 
-A player's mod may bring **options** (`options`), its own **settings** (`settings`) and **data files** (`files`). It
+A player's mod may bring **switches** (`switches`), its own **Options** (`settings`) and **data files** (`files`). It
 may not bring code: no programs, scripts or source files. The check refuses a mod whose folder holds one
 (`.exe .dll .bat .cmd .ps1 .vbs .js .py .sh .jar .c .h .s .asm ...`, `CODE_EXT` in `catalog.py`).
 
@@ -228,28 +234,28 @@ code file listed or anywhere in the mod's folder. The build plan lists the files
 
 ## The build plan and the build record
 
-The server turns a selection (`{preset, enabled, settings, target}`) into a plan (`catalog.plan()`): the mods on,
+The server turns a selection (`{template, enabled, settings, target}`; `preset` and `edition` are read as `template`, and the id `reference` as `base`) into a plan (`catalog.plan()`): the mods on,
 problems (requirements, conflicts, planned items, discs, warnings for the target), the discs and their state, the
-limits, the build options (the union of the mods' `options`: what a profile file lists today,
-`decomp/profiles/*.txt`), the mods the edition can't take (`unavailable`), the built-in ones, the data files, and the
+limits, the build switches (the union of the mods' `switches`: what a preset file lists today,
+`decomp/presets/*.txt`), the mods the template can't take (`unavailable`), the built-in ones, the data files, and the
 reasons the Build button can't run. Problem levels are `bad` (stops the build), `warn` and `info`. A finished image
-gets a build record beside its `.cue`, `<name>.sf3sync.json`: the edition, target, mods, options, settings and the
+gets a build record beside its `.cue`, `<name>.sf3sync.json`: the template, target, mods, switches, options (the mods' `settings`) and the
 identity of each disc it came from. The Discs tab recognises the builder's images by it, and Patch an image starts
 from it.
 
-**Options in a build (13 Nov 2026).** `tools/decomp/option_index.py` lists, per option, the engine modules and, per disc,
+**Switches in a build (13 Nov 2026).** `tools/decomp/option_index.py` lists, per switch, the engine modules and, per disc,
 the scene files whose C tests it (`python -I tools/decomp/option_index.py [OPTION]`; cached by the C files' hashes in
-`Work/builder/option_index.json`). `catalog.py --check` reports an item whose option no C tests ("changes nothing").
-`recipes.build_with_options` then rebuilds only what the chosen options touch: the engine modules
-(`build_modules.py --profile`, merged over the packed ones) and, per disc, the scene files (`scenes.py build --disc D`
+`Work/builder/option_index.json`). `catalog.py --check` reports an item whose switch no C tests ("changes nothing").
+`recipes.build_with_switches` (once `build_with_options`) then rebuilds only what the chosen switches touch: the engine modules
+(`build_modules.py --preset`, once `--profile`, merged over the packed ones) and, per disc, the scene files (`scenes.py build --disc D`
 with `SCENES_OUT` in the job's folder, `SCENES_PACK=1`, `HYBRID_EXTRA_CFLAGS=-DOPT_<NAME>=1 ...`). A rebuilt scene
-file must keep every function in C; if one stays original the build stops, naming the option and the file. The rebuilt
-files are kept in `Work/builder/scene_cache` by (the file's C, the options it tests that are on, the headers and
+file must keep every function in C; if one stays original the build stops, naming the switch and the file. The rebuilt
+files are kept in `Work/builder/scene_cache` by (the file's C, the switches it tests that are on, the headers and
 scene libraries, the original), so the next build with the same choices reuses them; `decomp_image.py --scenes DIR`
-lays them over the project's relinked or packed scene set. With no option on, nothing is rebuilt and the set is the
-project's. The build record lists `options` and `scene_files_rebuilt`. `banks_build.py` no longer has a fixed flag
-list: `--options NAME,NAME` (the builder's choices) or, without it, the scenario's Complete preset's locked items and
-defaults from the catalog (`BANKS_OPT_FLAGS` still overrides for tests); Reference passes none. Only the S3 image is
+lays them over the project's relinked or packed scene set. With no switch on, nothing is rebuilt and the set is the
+project's. The build record lists `switches` (once `options`) and `scene_files_rebuilt`. `banks_build.py` no longer has a fixed flag
+list: `--switches NAME,NAME` (once `--options`; the builder's choices) or, without it, the scenario's Complete template's locked mods and
+defaults from the catalog (`BANKS_OPT_FLAGS` still overrides for tests); Base passes none. Only the S3 image is
 written by the builder today; the other discs' scene files are rebuilt by the same function when their recipes exist.
 
 **Hardware readiness (`plan.hardware`).** No hardware testing is possible, so the verdict comes from what the plan tracks:
@@ -265,10 +271,10 @@ emulator target): delete a row when hardware support lands.
 **Known issues (`plan.known_issues`).** `docs/bugs.csv` lists the original game's bugs (columns id, title, scenarios,
 status `fixed-by-option` / `left` / `candidate` / `parked`, option, notes, and an anchor into `BUGS_AND_FIXES.md`; the
 header of `tools/bugs_check.py` explains each). The plan lists `original`: the rows whose scenarios the build holds and whose
-fix is not on (every option of a `fixed-by-option` row must be on; with no option it is built into the engine or data;
+fix is not on (every switch of a `fixed-by-option` row must be on (the column is still called `option`); with none it is built into the engine or data;
 `left`, `candidate` and `parked` rows are always present), and `mods`: the `known_issues` of the mods that are on. The build
 summary shows both in a fold, and the build record carries them (`known_issues`, `hardware`). `python -I tools/bugs_check.py`
-checks the CSV: every option exists in `options.h`, every anchor finds its register row, every option of a catalog bug-fix
+checks the CSV: every switch exists in `options.h`, every anchor finds its register row, every switch of a catalog bug-fix
 item has a row, and every bug-fix item is named by a row (`catalog: <id>` in the notes).
 
 Discs: each scenario slot takes either the translation's image or the original disc. A mod's `disc_forms` can demand

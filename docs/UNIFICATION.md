@@ -2,6 +2,8 @@
 
 This document records what changes when Scenario 1, Scenario 2 and the Premium Disc run on Scenario 3's engine with one set of tables (Definitive, Enhanced and the merged builds). These changes are not bug fixes and not quality-of-life items. Each one is a choice about which version of something the trilogy keeps. Every decision here is the user's; this file records it, with the date.
 
+**Terms (13 Nov 2026):** Definitive, Enhanced and the Complete builds are *templates* of the builder (once editions); the unified tables are the *Reference tables*, the comprehensive set of ids and tables every mod is keyed to. "Reference" here means those tables and nothing else; the untouched original game is the *Base* template. See `BUILDER_GUIDE.md`, Terms.
+
 **Sources:**
 - The full data comparison: `Work/analysis/scenario_differences.md` and `.xlsx` (2,059 cases from the foundation tables; rerun `scenario_differences.py` after the tables change).
 - The engine comparisons: `engine_s1_vs_s3_detail.txt`, `engine_s2_vs_s3_detail.txt` and `ENGINE_S3_VS_PD.md`.
