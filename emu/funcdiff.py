@@ -17,6 +17,11 @@ the states hold the library set up). --nargs ADDR=N[,...]: ARGS_READ entries
 for this run (a scene's object callbacks, one register); --nargs-default N for every callee nothing names
 (ARGS_READ, the C's CALLF declarations): X005's VM calls only object callbacks so (one register).
 
+Stack arguments (13 Nov 2026): at a call out to a function whose argument count is known and above 4 (its C in
+decomp/s3, a CALLF in --c, --nargs ADDR=N) the 5th..Nth words at r15 are compared as well (--no-stack-args: off);
+unknown counts change nothing. --buf CALLEE=ARGn:LEN[,...]: the LEN bytes an argument (1-based; 5th on from the
+stack) points to inside the caller's frame, compared at calls to CALLEE (a colour strip built on the stack).
+
 --load ADDR=FILE[,...]: a file's bytes written at ADDR before every run (a disc file the stubbed loads would have
 read: X026's FACE32C at 0x06090000; 28 Oct 2026).
 
@@ -347,13 +352,13 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
 # gave a field scene's x022_cutscene_start(script) X012 export 8's count, 0, so its argument went unchecked)
 
 
-def decomp_nargs():
+def decomp_nargs(full=False):
     """{address: parameter count} of every engine function the decomp has in C (decomp/s3/*.c ORIG definitions):
     a call to one (or through an export slot to one) is compared by that many registers when ARGS_READ has no entry
     (2 Nov 2026: scene files call X002's cutscene begin/end and 1ST's fades with leftovers in r4-r7, which no version
     reads). Modules sharing a base (X012/X022, X007/X008, ...) can give one address two counts: the larger is taken."""
     import re
-    out = {}
+    out, seen = {}, {}
     d = os.path.join(HERE, '..', 'decomp', 's3')
     for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         if not fn.endswith('.c'): continue
@@ -365,13 +370,19 @@ def decomp_nargs():
                 depth += (ch == '(') - (ch == ')')
                 commas += ch == ',' and depth == 1
             body = src[m.end():k - 1].strip()
-            n = min(4, 0 if body in ('', 'void') else commas + 1)
+            n = 0 if body in ('', 'void') else commas + 1
             a = int(m.group(1), 16)
-            out[a] = max(out.get(a, 0), n)
+            seen.setdefault(a, set()).add(n)
+            out[a] = max(out.get(a, 0), min(4, n))
+    if full:
+        # the true counts, for the stack words; an address two modules define with other counts (the overlays share
+        # addresses) has no known count above four: nothing past r7 is compared there
+        for a, ns in seen.items():
+            if len(ns) == 1: out[a] = max(ns)
     return out
 
 
-LIST_OPTS = ('--stub', '--nargs', '--set', '--load', '--per-frame', '--random', '--random-words')
+LIST_OPTS = ('--stub', '--nargs', '--set', '--load', '--per-frame', '--random', '--random-words', '--buf')
 
 
 def merge_lists(argv):
@@ -463,6 +474,39 @@ def nargs(c, pc):
 
 
 NARGS_DEFAULT = [4]                          # --nargs-default
+
+# stack arguments (13 Nov 2026): the 5th argument on of a call out goes to the stack (SH-2 GCC / Hitachi convention: the
+# 5th at r15, the 6th at r15 + 4 ...). Compared at a call to a function whose total count is known and above 4 (STK_N:
+# the callee's own C in decomp/s3, the C's CALLF declarations, --nargs ADDR=N with N > 4); where the count is unknown
+# nothing is read. --no-stack-args turns it off. Before this the 5th word on and the bytes of a frame buffer given to a
+# call were never compared (EFFECT.BIN block 57: ten plants on s1st_tex_set's, x014_billboard's and x014_side_new's
+# fifth words and a colour strip survived).
+STK_N = {}                                   # callee address -> its total argument count (> 4)
+STK_ON = [True]                              # off with --no-stack-args
+BUFS = {}                                    # --buf: callee -> [(argument number from 1, bytes)]
+
+
+def arg_note(addr, n, force=False):
+    """the argument count n of a callee: the registers (at most 4) and, above 4, the stack words. An explicit count
+    (--nargs) replaces what is known; the C's and the CALLF declarations only fill what nothing named"""
+    if force or addr not in ARGS_READ:
+        ARGS_READ[addr] = min(4, n)
+        if n > 4: STK_N[addr] = n
+        else: STK_N.pop(addr, None)
+
+
+def stack_extra(c, pc, tgt, stack):
+    """what a call out adds to its compared registers: the stack words (5th on) of a callee with a known count, and
+    the bytes behind an argument that points into the caller's frame (--buf CALLEE=ARGn:LEN)"""
+    out = ()
+    if STK_ON[0]:
+        n = STK_N.get(tgt) or STK_N.get(pc, 0)
+        out = tuple(stack(c.rl(c.r[15] + 4 * k)) for k in range(n - 4))
+    for k, ln in BUFS.get(tgt, BUFS.get(pc, ())):
+        v = c.r[4 + k - 1] if k <= 4 else c.rl(c.r[15] + 4 * (k - 5))
+        if stack(v) == 'stack':
+            out += ('bytes ' + bytes(c.rb((v + i) & M32) for i in range(ln)).hex(),)
+    return out
 LIB_NARGS = {0x0600FF80: 1}                  # 1ST library routines without C: the registers each reads
 PORT_THUNKS = 0x02431200                     # the unified build's file-load thunks (main(): their argument counts)
 PORT_LOADERS = [0x06012238, 0x0601249C, 0x060124BC, 0x060124DC, 0x060124F4, 0x06012510]   # 1ST, port_scenes' order
@@ -584,7 +628,8 @@ class Runner:
             if lp is not None and inside(lp) and not inside(pc) \
                     and pc != c.pr and not PURE_SHIFTS[0] <= pc < PURE_SHIFTS[1]:  # a call or a tail jump out
                                                                                     # (a return lands on PR)
-                calls.append((slot_target(c, pc), tuple(stack(v) for v in c.r[4:4 + nargs(c, pc)])))
+                tg = slot_target(c, pc)
+                calls.append((tg, tuple(stack(v) for v in c.r[4:4 + nargs(c, pc)]) + stack_extra(c, pc, tg, stack)))
         c.write_hook, c.exec_hook, c.max_steps = wh, eh, steps
         # the stubbed waits, loads and sounds (COMMON_STUBS) run before the exec hook, so their calls were never
         # compared (a sound id or a frame count could differ unseen); a stub reached from the module is recorded
@@ -593,7 +638,8 @@ class Runner:
         def recorded(addr, f):
             def g(cpu):
                 if last[0] is not None and inside(last[0]):
-                    calls.append((addr, tuple(stack(v) for v in cpu.r[4:4 + ARGS_READ.get(addr, 4)])))
+                    calls.append((addr, tuple(stack(v) for v in cpu.r[4:4 + ARGS_READ.get(addr, 4)])
+                                  + stack_extra(cpu, addr, addr, stack)))
                 f(cpu)
             return g
         # the function under test runs even when it is one of the stubbed (1ST's own frame wait, loader and sound
@@ -689,15 +735,24 @@ def main():
                     help='registers compared for a call whose callee nothing names (an object callback: 1)')
     ap.add_argument('--nargs', default='',
                     help='ADDR=N[,...]: calls to ADDR compared by N registers (ARGS_READ for this run: scene callbacks)')
+    ap.add_argument('--no-stack-args', action='store_true',
+                    help='do not compare the 5th..Nth argument words (stack) of calls out to functions with a known count above 4')
+    ap.add_argument('--buf', default='',
+                    help='CALLEE=ARGn:LEN[,...]: the LEN bytes an argument points to in the frame of the function under test, compared at calls to CALLEE')
     ap.add_argument('--const-grid', action='store_true',
                     help="grid rows from the values each function compares with (const_rows), without --args")
     a = ap.parse_args(merge_lists(sys.argv[1:]))
     NARGS_DEFAULT[0] = a.nargs_default
     for kv in filter(None, a.nargs.split(',')):
         k, v = kv.split('=')
-        ARGS_READ[int(k, 16)] = int(v)
-    for k, v in decomp_nargs().items():        # the callee's own C before the caller's CALLF declarations
-        ARGS_READ.setdefault(k, v)
+        arg_note(int(k, 16), int(v), True)
+    STK_ON[0] = not a.no_stack_args
+    for item in filter(None, a.buf.split(',')):
+        cal, spec = item.split('=')
+        kk, ln = spec.upper().replace('ARG', '').split(':')
+        BUFS.setdefault(int(cal, 16), []).append((int(kk), int(ln, 0)))
+    for k, v in decomp_nargs(True).items():    # the callee's own C before the caller's CALLF declarations
+        arg_note(k, v)
     # 1ST's library routines with no C of their own (the libraries stay binary), by what they read (6 Nov 2026:
     # S1 fixers gave 0x0600FF80 --nargs 0600FF80=1 by hand in four functions; it only sets the SR mask from r4)
     for k, v in LIB_NARGS.items():
@@ -739,7 +794,8 @@ def main():
         # arguments, and a declaration too short still shows, as the callee reads the hybrid's other leftovers
         for m in re.finditer(r'CALLF\(0x([0-9A-Fa-f]{8}),\s*[^,()]+(?:\([^)]*\))?[^,()]*,\s*\(([^)]*)\)\)', src):
             ps = m.group(2).strip()
-            ARGS_READ.setdefault(int(m.group(1), 16), min(4, 0 if ps in ('', 'void') else ps.count(',') + 1))
+            nn = 0 if ps in ('', 'void') else ps.count(',') + 1
+            arg_note(int(m.group(1), 16), nn)
     starts = sorted(starts)
     changed = sorted({max(s for s in starts if s <= a.base + o) for o in range(len(orig)) if orig[o] != hyb[o]})
     if a.only: changed = [f for f in changed if f'{f:08X}' in a.only.upper().split(',')]
