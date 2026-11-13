@@ -3,7 +3,7 @@ lockstep, emu/system_lockstep.py), with a manifest and a check that no two overf
 base (X012/X022, X007/X008, the overlays at 0x06078000 and 0x06088000) are resident by turns, but their overflow
 code all sits in cartridge RAM at once.
 
-    python -I tools/decomp/build_modules.py [--out Work/decomp_build/S3/modules] [--profile FILE] [--opt NAME] [--pack] [MODULE ...]
+    python -I tools/decomp/build_modules.py [--out Work/decomp_build/S3/modules] [--preset FILE] [--opt NAME] [--pack] [MODULE ...]
 
 Writes OUT/<MODULE>.BIN (+ .ovl, .txt) and OUT/manifest.json [{module, base, size, ovl: [lo, hi] or null}].
 --pack (5 Nov 2026): hybrid.py --pack, no overflow area (default OUT Work/decomp_build/S3/modules_packed); the check
@@ -66,8 +66,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('modules', nargs='*')
     ap.add_argument('--out', default=os.path.join(WORK, 'decomp_build', 'S3', 'modules'))
-    ap.add_argument('--profile', help='a build profile (decomp/profiles/<name>.txt): the options it turns on')
-    ap.add_argument('--opt', action='append', default=[], help='a build option to turn on (NAME[,NAME...])')
+    ap.add_argument('--preset', '--profile', dest='preset', help='a preset file (decomp/presets/<name>.txt): the switches it turns on '
+                    '(--profile is the old name)')
+    ap.add_argument('--opt', '--switch', action='append', default=[], help='a build switch to turn on (NAME[,NAME...])')
     ap.add_argument('--pack', action='store_true', help='no overflow area (hybrid.py --pack)')
     ap.add_argument('--pack-keep', action='store_true', help='with --pack: a function finding no place stays the '
                                                              'original code (hybrid.py --pack-keep, KEPT)')
@@ -83,7 +84,7 @@ def main():
         cmd = [sys.executable, '-I', os.path.join(HERE, 'hybrid.py'), orig, f'{base:08X}',
                os.path.join(ROOT, 'decomp', 's3', m.lower() + '.c'), out, '--report', out + '.txt']
         if ovl and not a.pack: cmd += ['--ovl', f'{ovl:08X}']
-        if a.profile: cmd += ['--profile', a.profile]
+        if a.preset: cmd += ['--preset', a.preset]
         for o in a.opt: cmd += ['--opt', o]
         if a.pack: cmd += ['--pack'] + (['--pack-keep'] if a.pack_keep else [])
         env = dict(os.environ, HYBRID_KEEP=','.join(f'{x:08X}' for x in KEEP_ORIGINAL.get(m, [])))

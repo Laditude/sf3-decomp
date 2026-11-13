@@ -1,6 +1,6 @@
 """Hybrid module build: decompiled C functions spliced into the original module at their own addresses.
 
-    python -I tools/decomp/hybrid.py ORIGINAL.BIN BASE C_FILE OUT.BIN [--report OUT.txt] [--profile FILE] [--opt NAME]
+    python -I tools/decomp/hybrid.py ORIGINAL.BIN BASE C_FILE OUT.BIN [--report OUT.txt] [--preset FILE] [--opt NAME]
                                      [--pack]
 
 ORIGINAL.BIN: the module from the player's disc (e.g. Work/S3/X015.BIN); BASE: its load address (MODULES.md).
@@ -12,9 +12,9 @@ every other byte stays original, so a module can be decompiled one function at a
 and calls the C compiler makes to its own helpers (division, ...) are refused for now.
 Compiler: sh2eb-elf-gcc 14.2 (Toolchain/sh-gcc-14.2.0), -Os -m2 -mb, freestanding (-Os: shared epilogues
 like the original's, so functions fit their slots more often).
-Build options (decomp/include/options.h): --profile FILE (decomp/profiles/<name>.txt, one name a line) and --opt NAME
-(repeatable or comma-separated) compile with -DOPT_<NAME>=1; a name options.h doesn't define is refused. With none
-on, the build is the Reference one (30 Oct 2026).
+Build switches (decomp/include/options.h, the OPT_ macros): --preset FILE (decomp/presets/<name>.txt, one name a line;
+--profile is its old name) and --opt NAME (repeatable or comma-separated) compile with -DOPT_<NAME>=1; a name options.h
+doesn't define is refused. With none on, the build is the Base one (30 Oct 2026; called Reference until 13 Nov 2026).
 --pack (5 Nov 2026): no overflow area; what doesn't fit its slot goes into free space of the module's other slots
 (PACK below; pack_slots()). The report marks those functions "-> moved ADDR".
 """
@@ -416,16 +416,16 @@ def put_data_at(data, base, obj, work, code_ranges):
     return lines
 
 
-def options(profile=None, names=()):
-    """the -DOPT_<NAME>=1 flags for a build profile's names and more (decomp/include/options.h defines each)"""
+def options(preset=None, names=()):
+    """the -DOPT_<NAME>=1 flags for a preset file's names and more (decomp/include/options.h defines each switch)"""
     known = set(re.findall(r'^#ifndef OPT_(\w+)', open(os.path.join(ROOT, 'decomp', 'include', 'options.h'),
                                                        encoding='utf-8').read(), re.M))
     want = [n for n in names if n]
-    if profile:
-        want += [l.split('#')[0].strip() for l in open(profile, encoding='utf-8')]
+    if preset:
+        want += [l.split('#')[0].strip() for l in open(preset, encoding='utf-8')]
     want = [n for n in want if n]
     bad = [n for n in want if n not in known]
-    if bad: sys.exit(f'unknown build options {bad} (decomp/include/options.h: {sorted(known)})')
+    if bad: sys.exit(f'unknown build switches {bad} (decomp/include/options.h: {sorted(known)})')
     return [f'-DOPT_{n}=1' for n in dict.fromkeys(want)]
 
 
@@ -705,15 +705,16 @@ def main():
     ap.add_argument('original'); ap.add_argument('base', type=lambda v: int(v, 16)); ap.add_argument('c_file')
     ap.add_argument('out'); ap.add_argument('--report')
     ap.add_argument('--ovl', type=lambda v: int(v, 16), help='the overflow area of a module not in OVL_AREAS')
-    ap.add_argument('--profile', help='a build profile: decomp/profiles/<name>.txt, the options it turns on')
-    ap.add_argument('--opt', action='append', default=[], help='a build option to turn on (NAME[,NAME...])')
+    ap.add_argument('--preset', '--profile', dest='preset', help='a preset file: decomp/presets/<name>.txt, the switches it turns on '
+                    '(--profile is the old name)')
+    ap.add_argument('--opt', '--switch', action='append', default=[], help='a build switch to turn on (NAME[,NAME...])')
     ap.add_argument('--pack', action='store_true', help='no overflow area: what doesn\'t fit goes into the module\'s '
                                                         'other slots (PACK)')
     ap.add_argument('--pack-keep', action='store_true', help='with --pack: a function finding no place stays the '
                                                              'original code (KEPT)')
     a = ap.parse_args()
     build(a.original, a.base, a.c_file, a.out, a.report, a.ovl,
-          options(a.profile, [n.strip() for o in a.opt for n in o.split(',')]), pack=a.pack, pack_keep=a.pack_keep)
+          options(a.preset, [n.strip() for o in a.opt for n in o.split(',')]), pack=a.pack, pack_keep=a.pack_keep)
 
 
 if __name__ == '__main__':

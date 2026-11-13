@@ -1,11 +1,12 @@
-/* Named build options (docs/STRUCTURE.md, "Options"): each changes the engine's behaviour from the original's (a fix,
- * a quality-of-life change, a capacity change). All are off here: that is the Reference build. A build profile
- * (decomp/profiles/<name>.txt, one option a line) turns some on: tools/decomp/hybrid.py --profile FILE or --opt NAME
- * compiles with -DOPT_<NAME>=1, and refuses a name this file doesn't define. Code tests an option as a plain C
- * constant, if (OPT_NAME) ..., so with it off the compiler drops the new branch and the Reference build keeps the
+/* Named build switches (the OPT_ macros; docs/STRUCTURE.md, "Options"): each changes the engine's behaviour from the
+ * original's (a fix, a quality-of-life change, a capacity change). The prefix stays OPT_; the builder's term is "switch"
+ * (a mod's own Options are its `settings`). All are off here: that is the Base build (called Reference until 13 Nov
+ * 2026). A preset (decomp/presets/<name>.txt, one switch a line) turns some on: tools/decomp/hybrid.py --preset FILE or
+ * --opt NAME compiles with -DOPT_<NAME>=1, and refuses a name this file doesn't define. Code tests a switch as a plain C
+ * constant, if (OPT_NAME) ..., so with it off the compiler drops the new branch and the Base build keeps the
  * original's code byte for byte.
  *
- * Each option: the module and function it changes, the BUGS_AND_FIXES row it implements, where it came from. */
+ * Each switch: the module and function it changes, the BUGS_AND_FIXES row it implements, where it came from. */
 #ifndef OPTIONS_H
 #define OPTIONS_H
 
@@ -104,7 +105,7 @@
  * the spell hits, whether it goes down or not, with no chance roll; S3 dropped it and has Keppyoudo (68) freeze feet
  * instead (S1/S2's Freeze (2) froze them on terrain 10). No other spell or fire attack thaws. The user's request,
  * 12 Nov 2026. BUGS_AND_FIXES §1 "Blaze no longer thaws frozen feet"; catalog bug-fixes/blaze-thaw.json. Not in any
- * profile yet (the user decides presets) */
+ * preset or template yet (the user decides) */
 #ifndef OPT_FIX_BLAZE_THAW
 #define OPT_FIX_BLAZE_THAW 0
 #endif
