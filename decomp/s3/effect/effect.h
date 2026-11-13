@@ -246,4 +246,8 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 /* ---- added for block 68 (e68.c) ---------------------------------------------------------------------------------- */
 #define sgl_num_to_cells    CALLF(FN1ST(0x0600CB34), void, (s32, u32))   /* a number in the debug text layer (value, cell) */
 
+/* ---- added for block 16 (e16.c) ---------------------------------------------------------------------------------- */
+#define sgl_word428_lo      CALLF(FN1ST(0x0600E580), void, (s32))        /* a word of SGL's state (0x140 in block 16) */
+#define s1st_tex_free       CALLF(FN1ST(0x060139F8), void, (s32))        /* a texture handle given back */
+
 #endif
