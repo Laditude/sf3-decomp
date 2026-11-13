@@ -75,7 +75,9 @@
     "tp-titan-defeatable-with-orb",
     "tp-titan-hp-fix",
     "tp-walcuray-be-quiet",
-    "widescreen"
+    "widescreen",
+    "julian-items-duplicated-fix",
+    "thor-sparks-fix"
   ],
   "targets": [
     "emulator"

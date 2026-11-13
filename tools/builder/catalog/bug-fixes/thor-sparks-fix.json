@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "thor-sparks-fix",
+  "kind": "mod",
+  "name": "Thor's sparks",
+  "status": "planned",
+  "order": 50,
+  "summary": "The Thor summon draws the sparks it sets up but never shows.",
+  "applies_to": [
+    "S3"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "The Thor summon's effect code (EFFECT.BIN block 23) sets up and moves 32 sparks every frame, as the Thanatos summon does, but never puts them on screen. Thanatos shows the same sparks.",
+    "This fix draws them, as Thanatos does."
+  ],
+  "x-type": "Effect",
+  "x-decided": "13 Nov 2026 (the user, chat: \"the arc bugfix\"): a bug fix item. Found in the decomp of block 23 (e23_sparks at 0x0604BCBC; commit 2f51c46)."
+}
