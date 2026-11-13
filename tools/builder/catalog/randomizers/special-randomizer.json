@@ -35,5 +35,6 @@
         }
       ]
     }
-  ]
+  ],
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): Unlimited = any special on any character/weapon combination; Limited = only the preset pools. Unlimited's visual bugs: a projectile special's effect (Sonic Wave, Twin Wave) on a special like Lance Charge hangs. Each character keeps their mix of kinds; in practice all are attack specials (checked: 252 of 258 specials have the attack trigger, one (0x02 Counter, enemies only) the counter trigger, none a double)."
 }

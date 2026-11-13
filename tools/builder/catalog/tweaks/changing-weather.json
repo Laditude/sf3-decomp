@@ -20,5 +20,5 @@
     "type": "project"
   },
   "x-type": "World",
-  "x-decided": "13 Nov 2026 (the user, chat + item sheet): changes after every battle completed or settlement left; 70 % clear, 10 % each rain, storm, snow; battles and towns (the world map later); snow allows Snow Freeze; storm -15 ice and fire resistance for all units; rain +15 fire, -10 spark and ice; indoor maps excluded; the same everywhere. Open: does snow weather make every outdoor cell count as snow."
+  "x-decided": "13 Nov 2026 (the user, chat + item sheet): changes after every battle completed or settlement left; 70 % clear, 10 % each rain, storm, snow; battles and towns (the world map later); snow allows Snow Freeze, on cells with snow textures only; storm -15 ice and fire resistance for all units; rain +15 fire, -10 spark and ice; indoor maps excluded; the same everywhere."
 }

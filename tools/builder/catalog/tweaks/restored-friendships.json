@@ -22,5 +22,7 @@
     "Friendships for gold drop",
     "Friendships for an XP bonus",
     "More to come"
-  ]
+  ],
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): HP and MP regen 1/3/5/8 by level, at turn end, capped; EXP and Gold as the table, to the attacker; Guard = a chance to swap places with the target and defend in the combat scene, at the Critical support's values (15/17/20/25 %); Ally left alone; the friendship types in their own data table with placeholder names editable in the data; two extra friendship columns per character (restored_support1/2), the originals as fallback, still 2 types each, per character, fixed in the build; the default adjacency; the Friendship Randomizer draws from all but EXP and Gold; earth resistance ignored (barely used; a later spell mod).",
+  "x-open": "Q12: resistance per element (+8/+15/+25/+40) or grouped (fire/spark/light and ice/wind/dark, +4/+8/+12/+20), or both as a setting."
 }

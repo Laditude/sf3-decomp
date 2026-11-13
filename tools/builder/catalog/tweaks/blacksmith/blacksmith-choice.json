@@ -17,5 +17,6 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Blacksmith"
+  "x-type": "Blacksmith",
+  "x-decided": "13 Nov 2026 (the user, item sheet): pick from every row the member can use, shown as a list like a normal shop's; price = the crafting cost + 1/4 of the chosen weapon's value (shown and charged); keep \"come back later\"; weapons usable only after promotion allowed; Blacksmith Results hidden when Choice is on. To check (development): what S1's blacksmith screen shows (the user thinks it shows the party's gold)."
 }

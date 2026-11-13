@@ -17,5 +17,7 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Weapons"
+  "x-type": "Weapons",
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): the weapon's own attack and spell ranks, in its description text only, as letters \"(A/B)\"; rank 4 (S, unused) displayable in case it is ever used; nothing for accessories.",
+  "x-open": "Q7: spell rank 0 (no bonus at all; 118 of 237 weapons): \"(C/-)\" or \"(C)\"."
 }

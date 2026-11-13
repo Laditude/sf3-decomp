@@ -23,5 +23,5 @@
     "translation_patcher_item": "Sc1 Character Weapons in Sc2",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "11-13 Nov 2026 (the user, item sheet and chat): S1's reserves in S2 battle 69 keep their real weapon and accessory (from the S1 save; sold or in HQ = not equipped); without an S1 save the original's stand-in units fill the places (the fallback, already the original's behaviour: x1btl229 f_06061668); a Tweak, since it changes difficulty without being a difficulty mod. Julian's duplicated items (S1 battle 14) are a separate bug fix. Open: Q6 (a weapon the S2 class can't use)."
+  "x-decided": "11-13 Nov 2026 (the user, item sheet and chat): S1's reserves in S2 battle 69 keep their real weapon and accessory (from the S1 save; sold or in HQ = not equipped); without an S1 save the original's stand-in units fill the places (the fallback, already the original's behaviour: x1btl229 f_06061668); a Tweak, since it changes difficulty without being a difficulty mod. Julian's duplicated items (S1 battle 14) are a separate bug fix. Q6 (13 Nov, item sheet): a reserve whose S1 weapon their S2 class can't use (only with mixed versions or mods) gets the highest-tier standard (non-rare) weapon of their type; unarmed if the type doesn't exist in that scenario."
 }
