@@ -83,6 +83,8 @@ def main():
     ap.add_argument('--play', type=int, default=1500); ap.add_argument('--max', type=int, default=40)
     ap.add_argument('--max-frame', type=int, default=2); ap.add_argument('--state', default=VIEWER)
     ap.add_argument('--out'); ap.add_argument('--shots', action='store_true')
+    ap.add_argument('--remap', default='', help='N[,N...]: spells whose slot in X014 table (0x0609B0D0) is written as this block before each fire '
+                    '(a block no spell or type uses: a SYNTHETIC fire, the tag gets "map")')
     ap.add_argument('--cue', default=DISC[:-4] + '.cue')
     a = ap.parse_args()
     import effects
@@ -95,7 +97,9 @@ def main():
     want = b''.join(orig[s - BASE:e - BASE] for s, e in spans)
     out = a.out or os.path.join(WORK, 'runs', 'effect', 'cap', blk)
     os.makedirs(out, exist_ok=True)
+    remap = [int(x, 0) for x in a.remap.split(',') if x]
     fires = parse_fires(a.fire) if a.fire else default_fires(slot)
+    if remap: fires = [(tag + 'map', n, lv) for tag, n, lv in fires]
     if not fires: sys.exit(f'{blk}: no spell or effect type uses slot {slot}: give --fire')
     h = Host(core=CORE, options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
     L = h.lib; L.retro_sf3trace_captures_ex.restype = C.c_size_t
@@ -111,6 +115,7 @@ def main():
     for tag, n, lv in fires:
         caps = [c for c in caps if c.get('fire') != tag]          # a fire captured again replaces its old calls
         h.load_state(viewer); h.run(2)
+        for r_ in remap: h.write(0x0609B0D0 + 2 * r_, struct.pack('>h', slot))
         h.write(EFF_VALUES, struct.pack('>hh', n, lv)); h.write(EFF_ROW, bytes(4))
         h.buttons = {PAD['B']}; h.run(20); h.buttons = set(); h.run(20)        # Saturn A: the effect test opens
         L.retro_sf3trace_set(0)
