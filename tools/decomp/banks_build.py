@@ -255,7 +255,10 @@ LAYER_ID, BANK_S3_ID, BANK_S1_ID = 1186, 1187, 1188
 # the option-on builds: the layer, and the engine's bug fixes the layer once carried itself (12 Nov 2026: the CD queue's
 # stall watch, OPT_FIX_CD_STALL, in 1ST; the layer's bank_cd_stall is then never called) and the Kraken parts' Slow and
 # Support (OPT_FIX_KRAKEN_SLOW, 12 Nov 2026 evening: bug fixes are on by default). BANKS_OPT_FLAGS overrides (tests)
-OPT_FLAGS = os.environ.get('BANKS_OPT_FLAGS', '-DOPT_SCENARIO_BANKS=1 -DOPT_FIX_CD_STALL=1 -DOPT_FIX_KRAKEN_SLOW=1')
+# 13 Nov 2026: the stat cap on level-up (X031/X033) and S1's three scene fixes (Julian's items, the Elbesem Orb, the
+# Storich Chicken), bug fixes on by default; the scene ones are S1's files only (the flag is ignored by the others)
+OPT_FLAGS = os.environ.get('BANKS_OPT_FLAGS', '-DOPT_SCENARIO_BANKS=1 -DOPT_FIX_CD_STALL=1 -DOPT_FIX_KRAKEN_SLOW=1 '
+                           '-DOPT_FIX_STAT_CAP=1 -DOPT_FIX_JULIAN_ITEMS=1 -DOPT_FIX_ELBESEM_ORB=1 -DOPT_FIX_STORICH_CHICKEN=1')
 # OPT_FIX_KRAKEN_SLOW (decomp/include/options.h; the user's decision, 12 Nov 2026): the Kraken parts whose Slow and
 # Support (records +0x3E, +0x3F) are 0 and 0 on their disc take 20 and 20, by scenario: S3's by x019.c's DATA_AT (the
 # relinked X019 build), S2's and the PD's here, in their X019 builds (battle_builds); S1 has no Kraken
