@@ -88,7 +88,7 @@ Build 49 to 12 Nov 2026 the port extracted S1/S2 scene files with the wizard's s
 
 | Fix | Files | Scenario | Status |
 |---|---|---|---|
-| Elbesem Orb non-functional if Kahn's inventory full | X1RINJIN | S1 | **Not in SF3Sync** (12 Nov 2026: S1's own code, the bound Orb to storage; catalog `tp-elbesem-orb-fix`, planned). SF3X's port gave the working Orb, 0xEF, there |
+| Elbesem Orb non-functional if Kahn's inventory full | X1RINJIN | S1 | **Fixed: option `FIX_ELBESEM_ORB`** (13 Nov 2026, the user's method 3 of 12 Nov; catalog `bug-fixes/elbesem-orb-fix.json`): when the hand-over of the Orb (0x0605EC74, item 0xEF: Kahn, else characters 5, 8, 9) finds every bag full, Kahn's last bag slot goes to the depot and the hand-over runs again, so he gets the Orb as with a free slot; the original plays the Duke's "I'll keep this with your deposits" lines and puts S1's bound Orb (0xE5, "cannot unequip") in the depot, where it doesn't work. Which of Kahn's items moves was not specified: the last one (assumption, to confirm). Off: byte-identical; on: checked by a run of the scene function with the bags set (README option table). SF3X's port gave the working Orb, 0xEF, to the depot there |
 | Storich HQ chicken appears unearned; Benetram as Vagabond advisor on revisit | X1STRI_H | S1 | **Not in SF3Sync** (12 Nov 2026; catalog `tp-storich-chicken-fix`, planned). SF3X: build 49, the wizard's scene fix as is |
 | Conrad's HP in Battle 20 reflects his state (cosmetic) | X1BTL120 | S1 | Left out: cosmetic (the wizard's General category); it rewrites the battle header stub the S1 conversion reads |
 | Irene survivable on Insane in Battle 6 (self-heal once, 15% land effect) | X1BTL106, HRRAIL.MPD | S1 | Left out: an optional balance change (wizard QoL, off by default) |

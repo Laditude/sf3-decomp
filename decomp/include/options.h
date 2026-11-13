@@ -128,4 +128,15 @@
 #define OPT_FIX_JULIAN_ITEMS 0
 #endif
 
+/* S1 X1RINJIN 0x0605E274 (the Duke returns the Elbesem Orb): the hand-over (0x0605EC74: Kahn, else characters 5, 8, 9 in
+ * the force) fails when all four bags are full, and the original then shows the Duke's "I'll keep this with your
+ * deposits" lines and puts the bound Orb (S1's 0xE5, ITEM_S1_ELBESEM_ORB_BOUND) in the depot, where it doesn't work.
+ * With the option Kahn's last bag slot (+0x36) goes to the depot and the hand-over runs again as with a free slot. The
+ * user's decision, 12 Nov 2026 ("method 3"). BUGS_AND_FIXES §1 "Elbesem Orb non-functional if Kahn's inventory full";
+ * catalog bug-fixes/elbesem-orb-fix.json. Scene C (S1's scene builds take it from HYBRID_EXTRA_CFLAGS). Definitive, on
+ * by default (a bug fix) */
+#ifndef OPT_FIX_ELBESEM_ORB
+#define OPT_FIX_ELBESEM_ORB 0
+#endif
+
 #endif

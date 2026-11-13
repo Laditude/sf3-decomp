@@ -325,6 +325,16 @@ ORIG(0x0605E274) void f_0605E274(void)
   x022_actor_run_script_tgt(10,0x1003d,0x60608c4);
   x022_wait(10);
   iVar2 = ((s32 (*)())f_0605EC74)(0xef,0x97f,10,&(*(undefined4 *)((u8 *)pipe_frame + 0x0)),3);
+  /* option FIX_ELBESEM_ORB (the user's "method 3", 12 Nov 2026): when no bag in the list (Kahn's, then characters 5, 8, 9)
+   * has room, the original shows the Duke's "keep this with your deposits" lines and puts S1's bound Orb (0xE5) in the
+   * depot, where it doesn't work. Here Kahn's last bag slot (+0x36) goes to the depot and the same hand-over runs
+   * again, as it would with a free slot (the Orb 0xEF to Kahn, "handed the Elbesem Orb", the jingle) */
+  if (OPT_FIX_ELBESEM_ORB && iVar2 == -1) {
+    s16 *orb_slot = (s16 *)(x002_get_unit_record(10) + 0x36);
+    x002_depot_add(*orb_slot & 0x1ff);
+    *orb_slot = 0;
+    iVar2 = ((s32 (*)())f_0605EC74)(0xef,0x97f,10,&(*(undefined4 *)((u8 *)pipe_frame + 0x0)),3);
+  }
   if (iVar2 == -1) {
     (*(volatile u32 *)0x06023B04) = 0x97f;
     x022_say(-1,0x80);
