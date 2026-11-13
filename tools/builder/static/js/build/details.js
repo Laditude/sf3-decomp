@@ -39,6 +39,12 @@ function crumbs(path, extra) {
   return h('div', { class: 'crumbs' }, parts, extra);
 }
 
+// "Loads 1st of 7: Core": where an item's section is in the load order
+function loadLine(order) {
+  const n = (store.catalog.sections || []).length;
+  return order ? h('p', { class: 'muted small loadline' }, `Load order: ${order} of ${n} (${store.catalog.sections[order - 1]}).`) : null;
+}
+
 function section(title, ...body) { return h('div', { class: 'dsection' }, h('h4', null, title), body); }
 
 function paragraphs(text) {
@@ -85,10 +91,12 @@ function modView(m) {
   const plan = store.plan;
   const issues = plan ? plan.issues.filter(x => x.item === m.id) : [];
   const away = store.why(m.id);
+  const core = store.isCore(m.id) && !m.built_in, ext = store.isExtension(m.id), auto = store.autoReason(m.id);
   const toggle = h('label', { class: 'switch' },
     h('input', { type: 'checkbox', checked: on, disabled: locked || !accepts || !!away, onchange: e => store.toggle(m.id, e.target.checked) }),
-    h('span', { class: 'track' }), m.built_in ? 'Built in' : on ? 'On in your build' : 'Off');
-  const neededBy = Object.values(store.catalog.items).filter(x => (x.requires || []).includes(m.id)).map(x => x.id);
+    h('span', { class: 'track' }), m.built_in ? 'Built in' : ext ? (on ? 'On automatically' : 'Off: nothing needs it') : on ? 'On in your build' : 'Off');
+  const neededBy = Object.values(store.catalog.items).filter(x => (x.requires || []).includes(m.id) || (x.needs_extensions || []).includes(m.id)).map(x => x.id);
+  const loadOrder = ((store.catalog.sections || []).indexOf(m.category[0]) + 1);
   const src = m.source || {};
   return [
     crumbs(m.category),
@@ -96,8 +104,13 @@ function modView(m) {
       m.built_in ? h('span', { class: 'badge' }, icon('lock', 'lock'), 'Built in') : badgeFor(m.status),
       sourcePill(m), m._user ? h('span', { class: 'badge accent' }, 'Your mod') : null)),
     m.summary ? h('p', { class: 'lead' }, m.summary) : null,
+    loadLine(loadOrder),
+    ext ? h('div', { class: 'callout info' }, icon('info'), h('div', null, h('b', null, 'An Extension. '),
+      `You don't switch it: the build turns it on when ${m.auto.when}.`, auto ? [' Right now it is ', h('b', null, auto), '.'] : ' Nothing in your build needs it right now.')) : null,
     h('div', { class: 'toggle-bar' }, toggle,
       h('span', { class: 'note' }, m.built_in ? 'Locked on: nothing to turn on or off.' :
+        ext ? (auto ? auto.replace(/^on because/, 'Switched on by the build because') + '.' : 'The build switches it on by itself when a mod needs it.') :
+        core ? (away ? 'Not part of this template.' : "Part of Core: it can't be turned off. Its Options, if it has any, can be changed.") :
         locked ? `Part of ${p.name}: it can't be turned off.` :
         away ? 'Not part of this template.' :
         !accepts ? `${p.name} keeps the original game: mods can't be added to it.` :
@@ -114,8 +127,8 @@ function modView(m) {
     m.built_in ? null : section('What it needs', needs(m)),
     (m.settings || []).length ? section('Options', settingsForm(m)) : null,
     (m.files || []).length ? section('Data files', filesList(m)) : null,
-    (m.requires || []).length || (m.conflicts || []).length || neededBy.length ? section('Works with',
-      (m.requires || []).length ? h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Needs'), h('div', { class: 'item-list' }, m.requires.map(id => itemLink(id)))) : null,
+    (m.requires || []).length || (m.needs_extensions || []).length || (m.conflicts || []).length || neededBy.length ? section('Works with',
+      (m.requires || []).length || (m.needs_extensions || []).length ? h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Needs'), h('div', { class: 'item-list' }, [...m.requires, ...(m.needs_extensions || [])].map(id => itemLink(id)))) : null,
       neededBy.length ? h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Needed by'), h('div', { class: 'item-list' }, neededBy.map(id => itemLink(id)))) : null,
       (m.conflicts || []).length ? h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Can\'t be used with'), h('div', { class: 'item-list' }, m.conflicts.map(id => itemLink(id)))) : null) : null,
     src.type === 'translation-patcher' ? section('From the translation patcher',
@@ -213,6 +226,7 @@ function templateView(m) {
       'A developer item: a testing tool, not something to play. It shows because "Show developer items" is on.')) : null,
     paragraphs(m.description),
     (m.changes || []).length ? section('What it changes', h('ul', { class: 'plain' }, m.changes.map(c => h('li', null, c)))) : null,
+    m.accepts !== 'none' ? h('p', { class: 'muted small' }, "Core (the campaigns, fixes and quality-of-life changes this template can take) is always on and can't be switched off. The Extensions the chosen mods need turn on by themselves.") : null,
     (m.includes || []).length ? section('Always included', h('div', { class: 'item-list' }, m.includes.map(id => itemLink(id, icon('lock'))))) : null,
     m.accepts === 'none' ? section('Mods', h('p', { class: 'desc' }, 'None: this template keeps the original game, so mods can\'t be added to it.')) :
       section(`Starts with ${defaults.length} change${defaults.length === 1 ? '' : 's'} on`,
@@ -239,13 +253,18 @@ function folderView(path) {
   const mods = ids.filter(id => cat.items[id].kind === 'mod');
   const on = mods.filter(id => store.isOn(id)).length;
   const avail = ids.filter(id => cat.items[id].status === 'available').length;
+  const locked = node.locked;
   return [
     crumbs(path.slice(0, -1)),
     h('div', { class: 'dhead' }, h('h2', null, node.name),
-      h('div', { class: 'badges' }, mods.length ? h('span', { class: 'badge' + (on ? ' accent' : '') }, `${on} of ${mods.length} on`) : null)),
+      h('div', { class: 'badges' }, locked ? h('span', { class: 'badge' }, icon('lock', 'lock'), 'Locked') : null,
+        node.package ? h('span', { class: 'badge' }, 'Package') : null,
+        mods.length ? h('span', { class: 'badge' + (on ? ' accent' : '') }, `${on} of ${mods.length} on`) : null)),
     node.description ? h('p', { class: 'lead' }, node.description) : null,
-    h('p', { class: 'muted small' }, `${ids.length} item${ids.length === 1 ? '' : 's'}: ${avail} available, ${ids.length - avail} planned.`),
-    mods.length && store.accepts() ? h('div', { class: 'row', style: { margin: '10px 0 4px' } },
+    loadLine(node.load_order),
+    locked ? h('p', { class: 'muted small' }, 'Locked: nothing in here can be switched off. Open any item to read what it does.') : null,
+    h('p', { class: 'muted small' }, ids.length ? `${ids.length} item${ids.length === 1 ? '' : 's'}: ${avail} available, ${ids.length - avail} planned.` : 'Nothing here yet.'),
+    mods.length && store.accepts() && !locked ? h('div', { class: 'row', style: { margin: '10px 0 4px' } },
       h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.setMany(mods, true) }, 'Turn all on'),
       h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.setMany(mods, false) }, 'Turn all off')) : null,
     h('div', { class: 'dsection' },

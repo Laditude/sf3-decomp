@@ -41,12 +41,14 @@ export const store = {
     this.info = { version: state.version, from_repo: state.from_repo, data_dir: state.data_dir, user_mods: state.user_mods };
     const sel = state.settings.selection || {};
     const templates = this.templates();
-    const first = templates.find(p => p.id === 'base' && !p.developer) || templates.find(p => !p.developer) || templates.find(p => p.status === 'available') || templates[0];
+    // the default template is the one marked "default" (Definitive); a developer template (Base) is the player's choice only with developer items on
+    const first = templates.find(p => p.default && !p.developer) || templates.find(p => !p.developer) || templates.find(p => p.status === 'available') || templates[0];
     // a choice saved before 13 Nov 2026 used the keys preset / edition and the template id "reference" (now "base")
     const renamed = o => { o = Object.assign({}, o); if (o.reference && !o.base) o.base = o.reference; delete o.reference; return o; };
     const saved0 = sel.template || sel.edition || sel.preset;
     const saved = saved0 === 'reference' ? 'base' : saved0;
-    this.template = this.item(saved) && this.item(saved).kind === 'template' ? saved : first && first.id;
+    const hidden = id => !!(this.item(id) && this.item(id).developer && !this.showDeveloper());
+    this.template = this.item(saved) && this.item(saved).kind === 'template' && !hidden(saved) ? saved : first && first.id;
     this.enabledBy = renamed(sel.enabled_by_template || sel.enabled_by_edition || sel.enabled_by_preset);
     this.targetBy = renamed(sel.target_by_template || sel.target_by_edition || sel.target_by_preset);
     this.saveTargetBy = renamed(sel.save_target_by_template || sel.save_target_by_edition || sel.save_target_by_preset);
@@ -65,11 +67,20 @@ export const store = {
     return this.enabledBy[p.id];
   },
   isBuiltIn(id) { const m = this.item(id); return !!(m && m.built_in); },
+  // Core items (in a locked folder) and Extensions can't be switched by the player: the plan says which are on
+  isCore(id) { const m = this.item(id); return !!(m && m.kind === 'mod' && m.core); },
+  isExtension(id) { const m = this.item(id); return !!(m && m.extension); },
+  currentPlan() { return this.plan && this.plan.template === this.template ? this.plan : null; },
+  // why an Extension is on ("on because ..."), or ''
+  autoReason(id) { const p = this.currentPlan(); return (p && p.auto && p.auto[id]) || ''; },
+  // a Core entry for a disc or the translation patch folder that isn't linked (the tree leaves it out)
+  notLinked(id) { const p = this.currentPlan(); return !!(p && (p.not_linked || []).includes(id)); },
   isOn(id) {
     const p = this.templateItem();
+    if (this.isCore(id) && !this.isBuiltIn(id)) { const pl = this.currentPlan(); return !!(pl && pl.on.includes(id)); }
     return this.isBuiltIn(id) || (!!p && ((p.includes || []).includes(id) || (p.accepts !== 'none' && this.enabled().includes(id) && !this.why(id))));
   },
-  isLocked(id) { const p = this.templateItem(); return this.isBuiltIn(id) || (!!p && (p.includes || []).includes(id)); },
+  isLocked(id) { const p = this.templateItem(); return this.isBuiltIn(id) || this.isCore(id) || (!!p && (p.includes || []).includes(id)); },
   // why the chosen template can't take this mod (from the plan), or ''
   why(id) { return (this.plan && this.plan.template === this.template && this.plan.unavailable && this.plan.unavailable[id]) || ''; },
   // the target chosen for the template: one of its targets
