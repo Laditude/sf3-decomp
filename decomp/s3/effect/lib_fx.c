@@ -2712,3 +2712,54 @@ LIB(E68, 0x0604B404) void fx_wave_init(void)
     fx_wave_job[12] = s1st_tex_set(h, 16, 32, 2, 0, 16);
     s1st_dsp_tick(ef_dsp_new(34, (u32)fx_wave_job, 0, 0));
 }
+
+/* ---- written from block 61's copies (blocks 57, 61): LIB(E61, addr), LIBSYM(E61, addr) */
+LIBSYM(E61, 0x0604DE80) extern u16 fx_pal256_tab[256];          /* fx_pal256's colours (not queued to CRAM here) */
+
+/* 256 colours made from k = the index mod 128, folded to 64-127 (127 - k below 64): blue 3(k - 80)/2, green 2(k - 96),
+ * red k - 96 (each 0-31); the argument is not read (blocks 57, 61) */
+LIB(E61, 0x0604B6D4) void fx_pal256(s32 unused)
+{
+    s32 i, k, a, b, c;
+    for (i = 0; i <= 255; i++) {
+        k = i & 127;
+        if (k <= 63)
+            k = 127 - k;
+        a = k > 96 ? k - 96 : 0;
+        b = (k - 96) * 2;
+        if (b < 0)
+            b = 0;
+        if (b > 31)
+            b = 31;
+        c = (k - 80) * 3 / 2;
+        if (c > 31)
+            c = 31;
+        if (c < 0)
+            c = 0;
+        if (a > 31)
+            a = 31;
+        if (a < 0)
+            a = 0;
+        fx_pal256_tab[i] = (c & 31) << 10 | (b & 31) << 5 | (a & 31) | 0x8000;
+    }
+}
+
+/* two rings of 33 points on a circle in x-z, written through *p (blocks 57, 61): point j (and j + 33) at angle
+ * j x 0x800, the first ring at radius r1, the second (+0x18C) at r2, y 0 */
+LIB(E61, 0x0604C01C) void fx_ring33(u32 *p, s32 r1, s32 r2)
+{
+    s32 j, a, o, t;
+    for (j = 0, o = 0; j <= 32; j++, o += 12) {
+        a = (s16)(j * 0x800);
+        t = sgl_mulfx(sgl_cos(a), r1);
+        F32(*p, o) = t;
+        t = sgl_mulfx(sgl_sin(a), r1);
+        F32(*p + o, 8) = t;
+        F32(*p + o, 4) = 0;
+        t = sgl_mulfx(sgl_cos(a), r2);
+        F32(*p + o, 0x18C) = t;
+        t = sgl_mulfx(sgl_sin(a), r2);
+        F32(*p + o, 0x194) = t;
+        F32(*p + o, 0x190) = 0;
+    }
+}
