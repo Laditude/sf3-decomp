@@ -8,6 +8,8 @@ import os, threading
 _lock = threading.Lock()
 
 DISC_TYPES = [('Disc images', '*.cue *.bin *.iso *.img'), ('All files', '*.*')]
+PROGRAM_TYPES = [('Programs', '*.exe'), ('All files', '*.*')]
+ANY_TYPES = [('All files', '*.*'), ('Libretro cores', '*.dll')]
 
 
 def pick(kind='folder', start='', title=None):
@@ -31,7 +33,7 @@ def pick(kind='folder', start='', title=None):
                                             title=title or 'Choose a folder')
             else:
                 p = filedialog.askopenfilename(parent=root, initialdir=start_dir or None, initialfile=start_file or None,
-                                               filetypes=DISC_TYPES, title=title or 'Choose a disc image')
+                                               filetypes={'exe': PROGRAM_TYPES, 'file': ANY_TYPES}.get(kind, DISC_TYPES), title=title or 'Choose a disc image')
         finally:
             root.destroy()
     return os.path.normpath(p) if p else ''

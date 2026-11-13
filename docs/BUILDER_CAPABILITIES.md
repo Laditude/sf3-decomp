@@ -50,6 +50,8 @@ The mod format itself (keys, local ids, the load order, manifest.csv, requiremen
 
 **Decided (the user, 13 Nov 2026):** the user plays on Beetle in RetroArch; support it first, the others (Mednafen, Kronos, SSF) as well. Test copies are for us (development and checking); the shipped builds are meant to be stable. Test copies go to a temporary folder that is cleared when the test session ends.
 
+**Built (13 Nov 2026):** `tools/builder/testplay.py` (emulator kinds and command lines, RetroArch detection, test copy via `build_disc` with the debug byte switched on in 1ST, scene list from `Work/data/<disc>/scenes.csv`), `boot_check.py` (headless Beetle host; reaches the title in about 4 s), Settings tab, Play / Jump to / Check it boots buttons (Build log, Discs tab), tests in `test_testplay.py`. Kronos and SSF command lines are untested. Jump to can't start in a chosen scene (the game has no start-up parameter; patching the boot scene was left alone), so it shows the number to pick in Scn. The debug byte is set by `mov #1` in 1ST's start-up (the rebuilt 1ST: one instruction, which also fills the cleared RAM with 1 as the patcher's change does).
+
 ## 3. "What changed" report
 
 **For:**

@@ -41,4 +41,9 @@ export const api = {
   launch: tool => post('/api/launch', { tool }),
   reveal: path => post('/api/reveal', { path }),
   builds: () => get('/api/builds'),
+  emulator: () => get('/api/emulator'),
+  detectEmulator: () => post('/api/emulator/detect'),
+  play: (image, jump) => post('/api/play', { image, jump: !!jump }),
+  scenes: discs => get('/api/scenes?discs=' + encodeURIComponent((discs || []).join(','))),
+  bootCheck: image => post('/api/bootcheck', { image }),
 };
