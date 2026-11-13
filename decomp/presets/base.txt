@@ -1,0 +1,1 @@
+# Base: the original engine's behaviour, no switch on (decomp/include/options.h).

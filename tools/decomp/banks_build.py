@@ -252,10 +252,10 @@ def icon_tables(mod, name, offs, lo, hi, end):
     return nsp, nitm
 S1_PARTS, S1_PARTS_N = 0x0605AC58, 21                # banks.h BANK_S1_X008_PARTS: S1's characters 0-20
 LAYER_ID, BANK_S3_ID, BANK_S1_ID = 1186, 1187, 1188
-# the option-on builds: the layer (OPT_SCENARIO_BANKS) and the build's options. One source (13 Nov 2026): the flags come
-# from the build, not a constant here. In order: BANKS_OPT_FLAGS (the raw -D flags; the tests' override); --options
-# NAME,NAME (the builder passes the player's choices; the scenario's layer flag is added); neither: the scenario's
-# Complete preset's own options, its locked items and defaults in the catalog (the bug fixes), as the builder would
+# the switch-on builds: the layer (OPT_SCENARIO_BANKS) and the build's switches. One source (13 Nov 2026): the flags come
+# from the build, not a constant here. In order: BANKS_OPT_FLAGS (the raw -D flags; the tests' override); --switches
+# NAME,NAME (--options, the old name; the builder passes the player's choices; the scenario's layer flag is added); neither:
+# the scenario's Complete template's own switches, its locked mods and defaults in the catalog (the bug fixes), as the builder would
 # have them before anything is changed. set_opt_flags() settles it once the arguments are read.
 OPT_FLAGS = os.environ.get('BANKS_OPT_FLAGS', '')
 
@@ -263,11 +263,11 @@ OPT_FLAGS = os.environ.get('BANKS_OPT_FLAGS', '')
 def catalog_options(scenario):
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
     import catalog
-    return catalog.preset_options(catalog.load(), 'complete-' + scenario.lower())
+    return catalog.template_switches(catalog.load(), 'complete-' + scenario.lower())
 
 
 def set_opt_flags(options, scenario):
-    """OPT_FLAGS for the run: BANKS_OPT_FLAGS if set, else OPTIONS (names; None: the Complete preset's defaults)"""
+    """OPT_FLAGS for the run: BANKS_OPT_FLAGS if set, else OPTIONS (names; None: the Complete template's defaults)"""
     global OPT_FLAGS
     if os.environ.get('BANKS_OPT_FLAGS'): return
     names = catalog_options(scenario) if options is None else [o for o in options if o]
@@ -1264,8 +1264,9 @@ def main():
     ap.add_argument('--base', default='original', choices=('original', 'translated'),
                     help='image: the S3 disc the image is built on: the original, S3JP (default; its text banks put GFS\'s '
                     'directory table on the RAM cartridge: text_room), or the fan translation\'s image')
-    ap.add_argument('--options', help='the build options on, NAME,NAME (the builder passes the player choices; default: the '
-                    'the scenario Complete preset locked items and defaults; BANKS_OPT_FLAGS overrides both)')
+    ap.add_argument('--switches', '--options', dest='options', help='the build switches on, NAME,NAME (the builder passes the player '
+                    'choices; default: the scenario Complete template locked mods and defaults; BANKS_OPT_FLAGS overrides both; '
+                    '--options is the old name)')
     ap.add_argument('--scenario', default='S1', choices=sorted(SCENARIOS),
                     help='layer, banks, image: the scenario the Complete image carries (default S1)')
     a = ap.parse_args()

@@ -1,5 +1,5 @@
 # Definitive: the decompiled engine with its fixes and improvements (docs/STRUCTURE.md, Builds).
-# One option a line (decomp/include/options.h); # starts a comment.
+# One switch a line (decomp/include/options.h); # starts a comment.
 FIX_EXP_TIERS
 FIX_BOSS_RULES
 PD_FLYERS_STATUS40

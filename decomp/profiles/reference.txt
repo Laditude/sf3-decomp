@@ -1,1 +1,0 @@
-# Reference: the original engine's behaviour, no option on (decomp/include/options.h).

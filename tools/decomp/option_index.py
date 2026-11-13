@@ -1,6 +1,6 @@
-"""Which C tests which build option (13 Nov 2026; docs/BUILDER_CAPABILITIES.md section 1).
+"""Which C tests which build switch (13 Nov 2026; docs/BUILDER_CAPABILITIES.md section 1).
 
-    python -I tools/decomp/option_index.py [OPTION ...]     the listing (all options, or those named)
+    python -I tools/decomp/option_index.py [SWITCH ...]     the listing (all switches, or those named)
     python -I tools/decomp/option_index.py --json           the index as JSON
 
 Scans decomp/**/*.c for OPT_<NAME> (as a whole word; the headers' own uses, like OPT_SCENARIO_BANKS in banks.h, are not
@@ -51,7 +51,7 @@ def file_hash(path):
 
 
 def index(cache=None, root=DECOMP):
-    """the index (see the module doc); CACHE: path of a json file keeping each file's hash and the options it tests"""
+    """the index (see the module doc); CACHE: path of a json file keeping each file's hash and the switches it tests"""
     old = {}
     if cache and os.path.isfile(cache):
         try: old = json.load(open(cache, encoding='utf-8'))
@@ -78,7 +78,7 @@ def index(cache=None, root=DECOMP):
 
 
 def tested(idx, name):
-    """True when some C tests the option NAME"""
+    """True when some C tests the switch NAME"""
     r = idx.get(name)
     return bool(r and (r['modules'] or r['scenes'] or r['libs'] or r['effects'] or r['other']))
 
