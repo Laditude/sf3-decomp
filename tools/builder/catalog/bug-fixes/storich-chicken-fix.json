@@ -5,7 +5,7 @@
   "name": "Storich HQ",
   "status": "available",
   "order": 50,
-  "summary": "The chicken at the Storich HQ no longer appears before it is earned, and Benetram shows up right on a revisit at the Storich HQ and the two other HQs with the same scene (X1JIN01, X1OBAJIN).",
+  "summary": "The chicken at the Storich HQ no longer appears before it is earned, and Benetram shows up right on a revisit.",
   "applies_to": [
     "S1"
   ],
@@ -18,8 +18,7 @@
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
   "changes": [
-    "At the Storich HQ the Chicken is sent off the map after the visit's cutscene cast is placed, not before it, so it only stands there once earned (S1)",
-    "On a revisit after battle 16 the HQ's cutscene cast puts Benetram's own sprite at his seat, not the vagabond's, in the Storich HQ and the X1JIN01 and X1OBAJIN HQs (S1)"
+    "At the Storich HQ the Chicken is sent off the map after the visit's cutscene cast is placed, not before it, so it only stands there once earned (S1)"
   ],
   "discs": [
     "S1"
@@ -27,6 +26,6 @@
   "options": [
     "FIX_STORICH_CHICKEN"
   ],
-  "x-decided": "12 Nov 2026 (the user, question 41a): a bug; the chicken is only at the Storich HQ once earned. Our own fix (the patcher's, which swapped the two entry tests in X1STRI_H, is out of the port). 13 Nov (chat): the Benetram clause is a bug too (\"there's no dialogue explaining it and the vagabond never mentioned\"): on a flag-0x390 visit the cast's vagabond sprite (0x7F) in Benetram's place becomes Benetram (0x4C); done, with the same change in X1JIN01 and X1OBAJIN, which use the same cast.",
-  "x-built": "13 Nov 2026: engine option FIX_STORICH_CHICKEN (decomp/include/options.h), S1 scene C decomp/s1/scenes/x1stri_h.c f_0605E224 (X1ASPI_H has the same Chicken test and no cast: unchanged). The Benetram clause (13 Nov 2026): the cast's first code word (sprite 0x7F, actor 61, his seat) is written 0x004C by DATA_AT in decomp/s1/scenes/x1stri_h.c (cast 0x0605F9F4), x1jin01.c (0x0605F4BC) and x1obajin.c (0x0605FEBC); one byte each, nothing else of the cast changes (his position, angle and script were already his). On in the Complete S1, Definitive and Enhanced editions."
+  "x-decided": "12 Nov 2026 (the user, question 41a): a bug; the chicken is only at the Storich HQ once earned. Our own fix (the patcher's, which swapped the two entry tests in X1STRI_H, is out of the port). 13 Nov (chat, corrected): the sprite in the advisor's seat after battle 16 is Palsis, not a vagabond; the user: Benetram leaves after battle 15 at Aspia (Dantares takes over), Palsis joins as advisor after battle 22, and either of them showing outside those windows is the issue. The Benetram/Palsis cast change (92d2c5e) is reverted; the advisor seat in every S1 HQ is to be mapped against those windows first.",
+  "x-built": "13 Nov 2026: engine option FIX_STORICH_CHICKEN (decomp/include/options.h), S1 scene C decomp/s1/scenes/x1stri_h.c f_0605E224 (X1ASPI_H has the same Chicken test and no cast: unchanged). The item's Benetram clause is not implemented, see the question to the user (sprite 0x4C is Benetram; the cast shows sprite 0x7F in his place on a 0x390 visit, in X1STRI_H, X1JIN01 and X1OBAJIN alike). On in the Complete S1, Definitive and Enhanced editions."
 }

@@ -144,10 +144,7 @@
  * which replaces the room's people with its own and puts the Chicken back, so it shows in the HQ unearned. With the
  * option the cast is started first, then the Chicken hidden, as X1JIN01's and X1OBAJIN's entries order them. The user's
  * decision, 12 Nov 2026 (the Chicken is only there once earned). BUGS_AND_FIXES §1 "Storich HQ chicken appears
- * unearned"; catalog bug-fixes/storich-chicken-fix.json. Scene C. Definitive, on by default (a bug fix).
- * Second part (13 Nov 2026, the user: the vagabond "never mentioned"): the same cast puts sprite 0x7F, not Benetram's 0x4C,
- * at actor 61, his seat; the option writes 0x4C over the cast's first code word by DATA_AT in X1STRI_H (0x0605F9F4),
- * X1JIN01 (0x0605F4BC) and X1OBAJIN (0x0605FEBC) */
+ * unearned"; catalog bug-fixes/storich-chicken-fix.json. Scene C. Definitive, on by default (a bug fix) */
 #ifndef OPT_FIX_STORICH_CHICKEN
 #define OPT_FIX_STORICH_CHICKEN 0
 #endif
