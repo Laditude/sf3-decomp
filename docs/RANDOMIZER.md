@@ -901,7 +901,8 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
 - **Medion with a bow on Kate's rig** (13 Nov, the owner; a test): Kate's Sniper model (tier 1, weapon slot 1;
   she has no tier-0 model) with Medion's parts **fitted**, as the two skeletons differ (her 32 parts to his 17,
   shorter): makepack's body parts take {"part", "fit": "top" | "bottom" | "centre"} and a body "scale" (0.94):
-  each limb put by its top joint, the head by its neck, the chest by its waist; her skirt, hair and hip pieces
+  each limb put by its top joint, the chest by its waist, the head where it sits on his own chest ("with": 7;
+  fitted by its neck onto her head it sank 2 units into his chest, the owner); her skirt, hair and hip pieces
   folded to one point each first (fold_parts: the mesh had passed its 0x8000 buffer with them kept). 498
   polygons, mesh 0x7C18. Beetle: the bow drawn and shot with his arms (and her After Burner special, also with
   him); videos and frame sheets in Work/videos.
