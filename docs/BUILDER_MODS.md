@@ -76,6 +76,7 @@ badge (`source`, below), so a Premium Disc fix sits among the bug fixes.
 | `adds_characters` | whole number, 1 to 66 | a character mod: how many characters it adds to the force (the cast is 60 plus the chosen mods' numbers, at most 126; see Limits and targets) |
 | `limits` | list | what it changes in the limits summary, below |
 | `target_notes` | {target: text} | a warning shown when the mod is on and the build's target is that one (`none`, `cart`, `emulator`) |
+| `known_issues` | list of text | plain-words issues this mod brings (a glitch, a limit it hits). The build summary lists them for every mod that is on, and the build record keeps them |
 | `files` | list | data files (format 2, player mods): below |
 | `notes` | text | a highlighted note |
 | `source` | {type, item, default_on, badge} | where it comes from: `decomp-option` (item = the option), `translation-patcher` (item = the patcher's folder name, which the patch folder check looks for; default_on = the patcher's own default), `project`. `badge` is the small label in the tree: by default "SF3Sync", or "Translation patcher" for the patcher; the Premium Disc's fixes set "Premium Disc" |
@@ -250,6 +251,25 @@ project's. The build record lists `options` and `scene_files_rebuilt`. `banks_bu
 list: `--options NAME,NAME` (the builder's choices) or, without it, the scenario's Complete preset's locked items and
 defaults from the catalog (`BANKS_OPT_FLAGS` still overrides for tests); Reference passes none. Only the S3 image is
 written by the builder today; the other discs' scene files are rebuilt by the same function when their recipes exist.
+
+**Hardware readiness (`plan.hardware`).** No hardware testing is possible, so the verdict comes from what the plan tracks:
+the target, the memory a build needs (none, or the 4 MB cartridge: a build that keeps the original Japanese text and
+changes the game needs it, Q49), the save size against the internal memory and the backup cartridge (the RAM
+cartridge and a backup cartridge both need the Saturn's one slot), the image size against a 74-minute (650 MiB) and an
+80-minute (703 MiB) CD-R, and the region. The image size is the plan's `disc` limit; without one, an estimate from
+`docs/DISC_BUDGET.md` (the discs' files, at most 540 MiB), marked as an estimate. The result is "Runs on a Saturn with:
+..." or "Emulator only, because: ...", plus a list of details, shown beside the limits. What is emulator-only today sits
+in one table, `EMULATOR_ONLY` in `catalog.py` (the cartridge: its bus set-up for real hardware isn't done yet; the
+emulator target): delete a row when hardware support lands.
+
+**Known issues (`plan.known_issues`).** `docs/bugs.csv` lists the original game's bugs (columns id, title, scenarios,
+status `fixed-by-option` / `left` / `candidate` / `parked`, option, notes, and an anchor into `BUGS_AND_FIXES.md`; the
+header of `tools/bugs_check.py` explains each). The plan lists `original`: the rows whose scenarios the build holds and whose
+fix is not on (every option of a `fixed-by-option` row must be on; with no option it is built into the engine or data;
+`left`, `candidate` and `parked` rows are always present), and `mods`: the `known_issues` of the mods that are on. The build
+summary shows both in a fold, and the build record carries them (`known_issues`, `hardware`). `python -I tools/bugs_check.py`
+checks the CSV: every option exists in `options.h`, every anchor finds its register row, every option of a catalog bug-fix
+item has a row, and every bug-fix item is named by a row (`catalog: <id>` in the notes).
 
 Discs: each scenario slot takes either the translation's image or the original disc. A mod's `disc_forms` can demand
 one; otherwise either does. With an original Japanese disc, the plan says the English text and art come from the

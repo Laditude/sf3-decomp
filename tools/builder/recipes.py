@@ -289,6 +289,8 @@ def write_record(prefix, plan, ctx):
            'preset_name': cat.items[plan['preset']]['name'], 'target': plan.get('target'), 'mods': plan['on'],
            'options': plan['options'], 'scene_files_rebuilt': plan.get('rebuilt_scenes') or {},
            'settings': plan['settings'],
+           'hardware': {k: plan['hardware'][k] for k in ('runs', 'line', 'with', 'because')} if plan.get('hardware') else None,
+           'known_issues': plan.get('known_issues'),
            'discs': {s: {k: d.get(k) for k in ('product', 'version', 'title', 'translated', 'translation_version')}
                      for s, d in ctx['discs'].items() if s in [x['slot'] for x in plan['discs']]}}
     with open(prefix + RECORD_EXT, 'w', encoding='utf-8', newline='\n') as f:

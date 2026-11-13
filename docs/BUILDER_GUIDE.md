@@ -108,6 +108,30 @@ memory; **107 to 126 need the external backup cartridge**. With 100 characters a
 20,480 bytes of spare memory are used; on No cartridge the builder warns when the cast takes a quarter or more of it
 and offers to switch the target to the 4 MB cartridge. Complete keeps the original 60 and doesn't offer character mods.
 
+## Will it run on a real Saturn?
+
+There is no hardware testing behind this: the builder works it out from what your choices do to memory and storage, and
+shows it in **Your build** under the limits, changing as you choose. One line says either **Runs on a Saturn with:** (no RAM
+cartridge or the 4 MB one, internal or backup-cartridge saves, a 74- or 80-minute CD-R) or **Emulator only, because:** the
+reasons. The **Details** fold under it gives each part:
+
+- **Memory:** whether the build needs the 4 MB RAM cartridge. A build that changes the game and keeps the original Japanese
+  text needs it.
+- **Saves:** the biggest save against the internal memory, and the backup cartridge if it doesn't fit. The RAM cartridge and
+  the backup cartridge need the Saturn's one cartridge slot, so a build that needs both is emulator only.
+- **Disc:** the image size against a 74-minute (650 MiB) and an 80-minute (703 MiB) CD-R. Where the builder has no size of its
+  own it says "about" and uses the disc budget's estimate.
+- **Region:** the translation and the original Scenario 2, Scenario 3 and Premium Disc are Japanese discs.
+- **What is emulator only today:** every build that uses the 4 MB cartridge, because the cartridge's set-up for real hardware
+  isn't done yet, and every build for the Emulator target.
+
+## Known issues in your build
+
+Under **Known issues** (folded) the build lists the original game's bugs it still has, and what the mods you chose say
+they bring. A bug is listed when your build holds its scenario and its fix is off or not written: kept as the original,
+parked, known with no fix built yet, or fixed by an option you haven't turned on. `docs/bugs.csv` holds the list (from
+`docs/BUGS_AND_FIXES.md`). The finished image's `.sf3sync.json` record keeps the same lists.
+
 ## The tree
 
 Items are grouped by what they do:
