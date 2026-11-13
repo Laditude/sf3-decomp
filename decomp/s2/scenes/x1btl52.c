@@ -1389,7 +1389,7 @@ ORIG(0x0605F128) void f_0605F128(void)
     x006_light_tint(-1,-1,0);
     iVar16 = (int)(char)(-0xd - (char)iVar6);
     iVar11 = -0xd;
-    f_06061B08((s8)((int)(char)(-0x10 - (char)iVar6)));
+    f_06061B08((s8)((int)(char)(-0x10 - (char)iVar6)),iVar16,iVar11);
     x012_cost_fill(1);
     iVar6 = iVar6 + 1;
     iVar11 = 0;

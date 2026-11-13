@@ -1685,7 +1685,7 @@ ORIG(0x060625F4) void f_060625F4(void)
         do {
           piVar4 = (int *)(iVar3 * 4 + 0x6066000);
           if (*piVar4 - 0x2eU < 2) {
-            f_0605F238();
+            f_0605F238(*piVar4);
           }
           x033_set_class(*piVar4,*(int *)(iVar3 * 4 + 0x6065ef0));
           iVar3 = iVar3 + 1;

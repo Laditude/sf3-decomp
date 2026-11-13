@@ -450,7 +450,7 @@ ORIG(0x0605EFE8) void f_0605EFE8(void)
       }
     }
     else {
-      f_0605FDF8(0x1f);
+      f_0605FDF8(0x1f,0x29);
       iVar1 = x002_flag_test(0x813);
       if (iVar1 != 0) {
         iVar1 = f_06060DD8(0xff);
