@@ -26,5 +26,6 @@
   "x-reference": {
     "translation_patcher_item": "Show High HP v2",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): everywhere enemy HP shows; windows widened for 4-digit HP; gauge bands per 100 HP: grey, white, teal, purple, orange, brown (today's) then pink, blue, green, yellow up to 999; above 999 the gauge stays fully grey as now; all enemies including bosses."
 }

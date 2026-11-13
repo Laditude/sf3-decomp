@@ -15,5 +15,6 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Battle"
+  "x-type": "Battle",
+  "x-decided": "13 Nov 2026 (the user, item sheet): every use of the Elbesem Orb's flash, in all scenarios; a much softer peak (about 80 % less to start); classed as a bug fix (so on in the presets but Reference); other flashing effects not for now."
 }

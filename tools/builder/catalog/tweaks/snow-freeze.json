@@ -17,5 +17,5 @@
     "type": "project"
   },
   "x-type": "Battle",
-  "x-decided": "13 Nov 2026 (the user, chat): a snow/ice tweak in place of terrain 10: any land in snow graphics freezes the feet of non-flying units. Open: trigger, which attacks, ice maps, removing FIX_FREEZE_FEET."
+  "x-decided": "13 Nov 2026 (the user, item sheet): a non-flier on snow gets frozen feet when Freeze or any ice damage spell or special hits it; the Frozen Sea's ice and Outside Bowlet Cabin's pale-blue ice count as snow; Changing Weather's snow also allows it. Terrain 10 has nothing to do with freezing (FIX_FREEZE_FEET to be removed)."
 }
