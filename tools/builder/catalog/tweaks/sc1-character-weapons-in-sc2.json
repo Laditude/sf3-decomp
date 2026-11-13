@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "tp-sc1-character-weapons-in-sc2",
+  "kind": "mod",
+  "name": "Consistent Equipment",
+  "status": "planned",
+  "order": 60,
+  "summary": "S1's characters fight Scenario 2's final battle with their own weapons.",
+  "applies_to": [
+    "S2"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "In Scenario 2's final battle (battle 69, Aspia Castle Gate) the original swaps the weapon of each of Scenario 1's reserves for a fixed one by weapon type (a Bastard Sword for a sword user, a Heavy Lance for a lance user, and so on) and gives the real one back afterwards. With this tweak they fight with their own weapon and accessory.",
+    "Without a Scenario 1 save nothing changes: as in the original, the battle's stand-in units take the places nobody from Scenario 1 fills.",
+    "No other scene puts fixed gear on a character (all four discs checked).",
+    "In the translation patcher this is \"Sc1 Character Weapons in Sc2\"; nothing is taken from it."
+  ],
+  "x-type": "Weapons",
+  "x-reference": {
+    "translation_patcher_item": "Sc1 Character Weapons in Sc2",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  },
+  "x-decided": "11-13 Nov 2026 (the user, item sheet and chat): S1's reserves in S2 battle 69 keep their real weapon and accessory (from the S1 save; sold or in HQ = not equipped); without an S1 save the original's stand-in units fill the places (the fallback, already the original's behaviour: x1btl229 f_06061668); a Tweak, since it changes difficulty without being a difficulty mod. Julian's duplicated items (S1 battle 14) are a separate bug fix. Open: Q6 (a weapon the S2 class can't use)."
+}
