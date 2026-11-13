@@ -278,9 +278,9 @@ checks the CSV: every switch exists in `options.h`, every anchor finds its regis
 item has a row, and every bug-fix item is named by a row (`catalog: <id>` in the notes).
 
 Discs: each scenario slot takes either the translation's image or the original disc. A mod's `disc_forms` can demand
-one; otherwise either does. With an original Japanese disc, the plan says the English text and art come from the
-translation's patch folder. Today the builder only identifies original discs; building from them comes later.
+one; otherwise either does. With an original Japanese disc, the English text comes from the translation's patch folder when it is linked. Today the builder only identifies original discs; building from them comes later.
 
-Original (untranslated) Japanese discs are accepted in the slots. Without an English translation item switched on for
-a scenario, the plan notes (level `info`) that the disc builds in Japanese; the translation items (`x-translation`)
-turn it into English from the translation's patch folder.
+Original (untranslated) Japanese discs are accepted in the slots. The English translation is not a mod (the user, 13 Nov
+2026): it is linked or not, like a disc. Linked (the patch folder set on the Discs tab), a build takes the English text
+and the engine changes the text needs, and nothing else from the patcher (none of its packaged mods, fixes or artwork);
+not linked, an original Japanese disc builds in Japanese (an `info` note in the plan).

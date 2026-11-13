@@ -57,12 +57,9 @@
     "tp-dantares-paladin-sprite-fix",
     "tp-difficulty-fix",
     "tp-difficulty-options-and-sound-test",
-    "tp-english-artwork-pd",
-    "tp-english-translation-sc2-pd",
     "tp-garosh-leveling-fix",
     "tp-irene-healer-xp-fix",
-    "tp-kraken-support-and-slow-fix",
-    "tp-thanatos-animation"
+    "tp-kraken-support-and-slow-fix"
   ],
   "recipe": "complete-pd",
   "output_name": "SF3Sync Complete (Premium Disc)",
