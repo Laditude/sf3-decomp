@@ -19,13 +19,13 @@
   "discs": [
     "S2"
   ],
-  "options": [
+  "switches": [
     "FIX_S1_STATS_IN_S2"
   ],
   "x-reference": {
     "translation_patcher_item": "Sc1 Character Stats in Sc2 Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "12 Nov 2026 (the user, question 41b): a bug; our own fix (the patcher's is out of the port). In the presets, not on by default (Reference is the default build).",
-  "x-built": "13 Nov 2026: engine option FIX_S1_STATS_IN_S2 (decomp/include/options.h), S2 scene C decomp/s2/scenes/x1btl229.c f_06061668 (the after-deployment hook: it recomputes each guest's stats once the scene has set them from the base stats). Independent of the Consistent Equipment tweak: it recomputes whatever the guest wears at that point, so the tweak (own weapon in place of the fixed one) needs nothing changed here."
+  "x-decided": "12 Nov 2026 (the user, question 41b): a bug; our own fix (the patcher's is out of the port). In the templates, not on by default (Base is the default build).",
+  "x-built": "13 Nov 2026: engine switch FIX_S1_STATS_IN_S2 (decomp/include/options.h), S2 scene C decomp/s2/scenes/x1btl229.c f_06061668 (the after-deployment hook: it recomputes each guest's stats once the scene has set them from the base stats). Independent of the Consistent Equipment tweak: it recomputes whatever the guest wears at that point, so the tweak (own weapon in place of the fixed one) needs nothing changed here."
 }

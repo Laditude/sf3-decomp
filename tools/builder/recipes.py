@@ -1,20 +1,20 @@
-"""How each preset is built: a preset manifest names its recipe ("recipe": "s3-reference"); this file says what the
-recipe needs before it can start (check) and what it runs (run). A preset whose recipe isn't here shows as one the
-builder can't make yet. Pass 1 has one recipe, the Reference image (decomp_image.py, unchanged).
+"""How each template is built: a template manifest names its recipe ("recipe": "s3-base"); this file says what the
+recipe needs before it can start (check) and what it runs (run). A template whose recipe isn't here shows as one the
+builder can't make yet. Pass 1 has one recipe, the Base image (decomp_image.py, unchanged; "s3-reference" is its old name).
 
 Every finished image gets a build record beside its .cue: <name>.sf3sync.json (what was built, from which discs,
 with which mods and settings). The Discs and Patch tabs read it to recognise the builder's own images.
 
-Build options (decomp/include/options.h; a mod's manifest names them in "options"; tools/decomp/option_index.py says
-which C tests each). The engine modules whose C tests an option are rebuilt with the chosen ones on
-(tools/decomp/build_modules.py --pack --pack-keep --profile) into <output folder>/build_work/<image name>/modules; the
+Build switches (decomp/include/options.h, the OPT_ macros; a mod's manifest names them in "switches", once "options";
+tools/decomp/option_index.py says which C tests each). The engine modules whose C tests a switch are rebuilt with the
+chosen ones on (tools/decomp/build_modules.py --pack --pack-keep --preset, a preset file listing the switches) into <output folder>/build_work/<image name>/modules; the
 others are the project's packed builds, copied beside them into .../merged with the rebuilt ones over them
 (manifest.json kept consistent), and decomp_image.py reads that folder (--modules). The scene files whose C tests an
-option (13 Nov 2026) are rebuilt per disc (tools/decomp/scenes.py build, SCENES_PACK=1, HYBRID_EXTRA_CFLAGS from the
-choices) into .../scenes_<disc>, kept in Work/builder/scene_cache by (the file's C, the options it tests that are on,
+switch (13 Nov 2026) are rebuilt per disc (tools/decomp/scenes.py build, SCENES_PACK=1, HYBRID_EXTRA_CFLAGS from the
+choices) into .../scenes_<disc>, kept in Work/builder/scene_cache by (the file's C, the switches it tests that are on,
 the headers and libraries, the original) so the next build with the same choices reuses them, and decomp_image.py lays
 them over its scene set (--scenes). A rebuilt scene file must keep every function in C, or the build stops naming the
-option and the file. With no option chosen the plain Reference build runs, as before.
+switch and the file. With no switch chosen the plain Base build runs, as before.
 """
 import os, re, sys, json, time, shutil, datetime
 
@@ -35,12 +35,12 @@ def _when(path):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# s3-reference: Scenario 3 on the rebuilt engine, every option off. The engine modules and scene files are the ones
-# the project last compiled (Work/decomp_build/S3), which have no options on; decomp_image.py puts them on a copy of
+# s3-base: Scenario 3 on the rebuilt engine, every switch off. The engine modules and scene files are the ones
+# the project last compiled (Work/decomp_build/S3), which have no switches on; decomp_image.py puts them on a copy of
 # the player's Scenario 3 image.
 
-def s3_reference_parts():
-    """[(label, path, ok)] of what the Reference build reads besides the disc"""
+def s3_base_parts():
+    """[(label, path, ok)] of what the Base build reads besides the disc"""
     if not app_paths.REPO or not app_paths.WORK: return []
     man = _work('decomp_build', 'S3', 'modules_packed', 'manifest.json')
     scenes = _work('decomp_build', 'S3', 'scenes')
@@ -51,19 +51,19 @@ def s3_reference_parts():
             ('The image tool', tool, os.path.isfile(tool))]
 
 
-def s3_reference_check(plan):
+def s3_base_check(plan):
     if not app_paths.REPO:
         return ['This copy of the builder can\'t build images yet: it needs the SF3Sync project folder.']
     out = []
-    for label, path, ok in s3_reference_parts():
+    for label, path, ok in s3_base_parts():
         if not ok: out.append(f'{label} hasn\'t been compiled on this computer yet.')
     return out
 
 
-def s3_reference_info():
+def s3_base_info():
     """facts the Build tab shows under the summary"""
     out = []
-    for label, path, ok in s3_reference_parts():
+    for label, path, ok in s3_base_parts():
         if label == 'The image tool': continue
         out.append({'label': label, 'text': f'compiled {_when(path)}' if ok else 'not compiled yet', 'ok': ok})
     return out
@@ -83,28 +83,28 @@ def option_index():
     return _index_mod.index(_work('builder', 'option_index.json'))
 
 
-def option_modules(options):
-    """{module: [options]} of the engine modules whose C (decomp/s3/<module>.c) tests one of OPTIONS; Failed for an
-    option no C tests, or one only a scene library or the layer tests (this builder can't rebuild that)"""
+def switch_modules(switches):
+    """{module: [switches]} of the engine modules whose C (decomp/s3/<module>.c) tests one of SWITCHES; Failed for a
+    switch no C tests, or one only a scene library or the layer tests (this builder can't rebuild that)"""
     idx, out = option_index(), {}
-    for o in options:
+    for o in switches:
         r = idx.get(o)
         if not r or not (r['modules'] or r['scenes'] or r['libs'] or r['effects'] or r['other']):
-            raise Failed(f'The option {o} changes nothing: no part of the game\'s code tests it.')
+            raise Failed(f'The switch {o} changes nothing: no part of the game\'s code tests it.')
         if r['libs']:
-            raise Failed(f'The option {o} is tested by the scene library ({r["libs"][0]}), which this builder doesn\'t rebuild for options.')
+            raise Failed(f'The switch {o} is tested by the scene library ({r["libs"][0]}), which this builder doesn\'t rebuild for switches.')
         if r['effects'] and not r['modules'] and not r['scenes']:
-            raise Failed(f'The option {o} is tested only by effect blocks ({", ".join(r["effects"])}), which this builder doesn\'t rebuild yet.')
+            raise Failed(f'The switch {o} is tested only by effect blocks ({", ".join(r["effects"])}), which this builder doesn\'t rebuild yet.')
         if not r['modules'] and not r['scenes']:
-            raise Failed(f'The option {o} changes no engine part or scene file this builder knows how to rebuild.')
+            raise Failed(f'The switch {o} changes no engine part or scene file this builder knows how to rebuild.')
         for m in r['modules']: out.setdefault(m, []).append(o)
     return out
 
 
-def option_scenes(options, discs):
-    """{disc: {X1 name (no extension): [options it tests]}} of the scene files of DISCS whose C tests one of OPTIONS"""
+def switch_scenes(switches, discs):
+    """{disc: {X1 name (no extension): [switches it tests]}} of the scene files of DISCS whose C tests one of SWITCHES"""
     idx, out = option_index(), {}
-    for o in options:
+    for o in switches:
         for d, names in idx.get(o, {}).get('scenes', {}).items():
             if d in discs:
                 for n in names: out.setdefault(d, {}).setdefault(n, []).append(o)
@@ -130,21 +130,21 @@ def _scene_context(disc):
 
 
 def _scene_key(disc, name, opts, ctx_hash):
-    """the cache key of a rebuilt scene file: its C, the options it tests that are on, and (so a stale file is never
+    """the cache key of a rebuilt scene file: its C, the switches it tests that are on, and (so a stale file is never
     reused) what it reads besides: the headers, the libraries, the original it is built from"""
     c = app_paths.repo_path('decomp', disc.lower(), 'scenes', name.lower() + '.c')
     orig = _work('S3', 'scenes', name + '.BIN') if disc == 'S3' else _work('decomp_build', disc, 'originals', name + '.BIN')
     return _sha(open(c, 'rb').read(), ','.join(sorted(opts)), ctx_hash, open(orig, 'rb').read() if os.path.isfile(orig) else b'')
 
 
-def build_scene_options(job, options, work, discs):
-    """rebuilds the scene files of DISCS whose C tests an option that is on (tools/decomp/scenes.py build, packed, the
-    options as -DOPT_<NAME>=1), reusing the ones built before with the same choices; returns {disc: folder of the
+def build_scene_switches(job, switches, work, discs):
+    """rebuilds the scene files of DISCS whose C tests a switch that is on (tools/decomp/scenes.py build, packed, the
+    switches as -DOPT_<NAME>=1), reusing the ones built before with the same choices; returns {disc: folder of the
     rebuilt X1*.BIN (+ .txt)}, {disc: [names]}. A file with a function that stays original stops the build."""
-    found = option_scenes(options, discs)
+    found = switch_scenes(switches, discs)
     folders, names = {}, {}
     cache_root = _work('builder', 'scene_cache')
-    flags = ' '.join(f'-DOPT_{o}=1' for o in sorted(options))
+    flags = ' '.join(f'-DOPT_{o}=1' for o in sorted(switches))
     for disc, files in sorted(found.items()):
         dst = os.path.join(work, 'scenes_' + disc)
         if os.path.isdir(dst): shutil.rmtree(dst)
@@ -188,25 +188,25 @@ def build_scene_options(job, options, work, discs):
     return folders, names
 
 
-def build_with_options(job, options, work, discs=('S3',)):
+def build_with_switches(job, switches, work, discs=('S3',)):
     """rebuilds what the OPTIONS touch: the engine modules (merged over the project's packed ones; returns that folder,
     decomp_image.py --modules, or None when no module is touched) and the scene files of DISCS ({disc: folder},
     decomp_image.py --scenes, and {disc: names})"""
-    mods = option_modules(options)
-    scenes = build_scene_options(job, options, work, discs)
+    mods = switch_modules(switches)
+    scenes = build_scene_switches(job, switches, work, discs)
     if not mods: return None, scenes
     packed = _work('decomp_build', 'S3', 'modules_packed')
     rebuilt, merged = os.path.join(work, 'modules'), os.path.join(work, 'merged')
     for d in (rebuilt, merged):
         if os.path.isdir(d): shutil.rmtree(d)
         os.makedirs(d)
-    profile = os.path.join(work, 'options.txt')
-    with open(profile, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('# the options of this build (decomp/include/options.h)\n' + ''.join(o + '\n' for o in sorted(options)))
-    job.say(f'Rebuilding {len(mods)} engine part{"s" if len(mods) != 1 else ""} with {len(options)} change'
-            f'{"s" if len(options) != 1 else ""} on ({", ".join(sorted(mods))}). This takes a few minutes.')
+    preset = os.path.join(work, 'preset.txt')
+    with open(preset, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('# the switches of this build (decomp/include/options.h)\n' + ''.join(o + '\n' for o in sorted(switches)))
+    job.say(f'Rebuilding {len(mods)} engine part{"s" if len(mods) != 1 else ""} with {len(switches)} change'
+            f'{"s" if len(switches) != 1 else ""} on ({", ".join(sorted(mods))}). This takes a few minutes.')
     rc = job.run([sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
-                  '--profile', profile, '--out', rebuilt] + sorted(mods), cwd=app_paths.REPO,
+                  '--preset', preset, '--out', rebuilt] + sorted(mods), cwd=app_paths.REPO,
                  on_line=lambda ln: job.say(f'{ln.split(":")[0]} rebuilt.') if re.match(r'X\w+: built', ln) or ln.startswith('1ST: built') else None)
     if rc: raise Failed('Rebuilding the engine parts stopped with an error. The lines above say where.')
     man = json.load(open(os.path.join(packed, 'manifest.json')))
@@ -223,7 +223,7 @@ def build_with_options(job, options, work, discs=('S3',)):
     return merged, scenes
 
 
-def s3_reference_run(job, plan, ctx):
+def s3_base_run(job, plan, ctx):
     d = ctx['discs']['S3']
     cue = d.get('cue')
     if not cue: raise Failed('Your Scenario 3 image has no .cue file beside it; the build needs one.')
@@ -233,9 +233,9 @@ def s3_reference_run(job, plan, ctx):
     job.say('This copies your disc and puts the rebuilt game\'s code into the copy. It can take a minute.')
     t = time.time()
     extra = []
-    if plan.get('options'):
+    if plan.get('switches'):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
-        merged, (scene_dirs, scene_names) = build_with_options(job, plan['options'], work, ('S3',))
+        merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',))
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names
@@ -257,22 +257,25 @@ def s3_reference_run(job, plan, ctx):
 
 
 def complete_s3_check(plan):
-    out = s3_reference_check(plan)
+    out = s3_base_check(plan)
     if out: return out
     import catalog
     cat = catalog.load()
     for i in plan.get('on', []):
         m = cat.items.get(i)
-        if m and m['kind'] == 'mod' and not m['options']:
-            out.append(m['name'] + ' can' + chr(39) + 't be built into this edition yet: this builder only applies the engine options.')
+        if m and m['kind'] == 'mod' and not m['switches']:
+            out.append(m['name'] + ' can' + chr(39) + 't be built into this template yet: this builder only applies the engine switches.')
     return out
 
 
 RECIPES = {
-    's3-reference': {'check': s3_reference_check, 'run': s3_reference_run, 'info': s3_reference_info},
-    # Complete: Scenario 3 (its manifest is "planned" until the other changes can be built): the engine options only
-    'complete-s3': {'check': complete_s3_check, 'run': s3_reference_run, 'info': s3_reference_info},
+    's3-base': {'check': s3_base_check, 'run': s3_base_run, 'info': s3_base_info},
+    # Complete: Scenario 3 (its manifest is "planned" until the other changes can be built): the engine switches only
+    'complete-s3': {'check': complete_s3_check, 'run': s3_base_run, 'info': s3_base_info},
 }
+RECIPES['s3-reference'] = RECIPES['s3-base']        # the old recipe name (a player's template may still name it)
+s3_reference_check, s3_reference_run, s3_reference_info = s3_base_check, s3_base_run, s3_base_info    # old names
+build_with_options = build_with_switches
 
 
 def checks():
@@ -287,9 +290,9 @@ def info(name):
 def write_record(prefix, plan, ctx):
     cat = ctx['catalog']
     rec = {'format': 1, 'builder': app_paths.VERSION, 'built': datetime.datetime.now().isoformat(timespec='seconds'),
-           'image': os.path.basename(prefix) + '.cue', 'preset': plan['preset'],
-           'preset_name': cat.items[plan['preset']]['name'], 'target': plan.get('target'), 'mods': plan['on'],
-           'options': plan['options'], 'scene_files_rebuilt': plan.get('rebuilt_scenes') or {},
+           'image': os.path.basename(prefix) + '.cue', 'template': plan['template'],
+           'template_name': cat.items[plan['template']]['name'], 'target': plan.get('target'), 'mods': plan['on'],
+           'switches': plan['switches'], 'scene_files_rebuilt': plan.get('rebuilt_scenes') or {},
            'settings': plan['settings'],
            'hardware': {k: plan['hardware'][k] for k in ('runs', 'line', 'with', 'because')} if plan.get('hardware') else None,
            'known_issues': plan.get('known_issues'),
@@ -309,6 +312,9 @@ def builds(folder):
         try: r = json.load(open(p, encoding='utf-8'))
         except (OSError, ValueError): continue
         r['path'] = p
+        for new, old in (('template', 'edition'), ('template', 'preset'), ('template_name', 'edition_name'),
+                         ('template_name', 'preset_name'), ('switches', 'options')):     # records written before 13 Nov 2026
+            if new not in r and old in r: r[new] = r[old]
         r['image_path'] = os.path.join(folder, r.get('image', ''))
         r['image_ok'] = os.path.isfile(r['image_path'])
         out.append(r)

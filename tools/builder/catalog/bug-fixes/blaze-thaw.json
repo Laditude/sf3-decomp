@@ -15,7 +15,7 @@
   "description": [
     "In Scenarios 1 and 2 a Blaze that hit a unit with frozen feet (move 0) thawed them and showed \"'s frozen feet thaw!\". Scenario 3's engine dropped that and gave Keppyoudo (Ice Prison) the freezing instead, so nothing but the chance at the end of a turn thaws them. This restores the thaw: a unit hit by Blaze at any level, whether the hit leaves it standing or not, has its frozen feet cleared and the message shown. No chance roll; no other spell or fire attack thaws.",
     "Scenario 1's engine does it in X013 0x06084644 (message 0x7D7), Scenario 2's in X013 0x06084808 (message 0x86B); Scenario 3's version is in x013_spell_hit (0x0608443C) and uses the message 0x904 that Scenario 3's text banks still carry, unused.",
-    "The Complete S1, S2 and Premium Disc builds run on Scenario 3's rebuilt engine, so they lose the thaw too; the Premium Disc's own X013 (spell hit at 0x0608445C) has no thaw either (checked 12 Nov 2026: no Blaze case, no record +0xA9 write). A bug fix: off in the Reference build (the builder's default, nothing on); on in every other edition."
+    "The Complete S1, S2 and Premium Disc builds run on Scenario 3's rebuilt engine, so they lose the thaw too; the Premium Disc's own X013 (spell hit at 0x0608445C) has no thaw either (checked 12 Nov 2026: no Blaze case, no record +0xA9 write). A bug fix: off in the Base template (the builder's default, nothing on); on in every other edition."
   ],
   "changes": [
     "A Blaze hit clears the target's frozen feet (record +0xA9) and shows the thaw message"
@@ -23,7 +23,7 @@
   "discs": [
     "S3"
   ],
-  "options": [
+  "switches": [
     "FIX_BLAZE_THAW"
   ],
   "source": {
@@ -32,7 +32,7 @@
   },
   "x-type": "Battle",
   "x-decided": "12 Nov 2026 (the user): \"I've just learned that blaze in S1 and S2 had the ability to unthaw frozen feet, but it appears this was removed and a different function added in S3. I'd like this to be added as a bugfix to restore the capacity to S3.\"",
-  "x-built": "12 Nov 2026: engine option FIX_BLAZE_THAW (decomp/include/options.h), x013_spell_hit in decomp/s3/x013.c. On by default in the Complete, Definitive and Enhanced editions.",
+  "x-built": "12 Nov 2026: engine switch FIX_BLAZE_THAW (decomp/include/options.h), x013_spell_hit in decomp/s3/x013.c. On by default in the Complete, Definitive and Enhanced templates.",
   "x-reference": {
     "note": "reference only: S1 X013 0x06084644 and S2 X013 0x06084808 read from the original discs; nothing taken from the patcher or SF3X"
   }

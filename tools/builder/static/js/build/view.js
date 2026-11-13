@@ -20,7 +20,7 @@ export function mountBuild(view) {
     buttons.push([d, s]);
     return h('div', { class: 'narrow-switch' }, d, s);
   };
-  const tree = h('aside', { class: 'pane pane-tree', 'aria-label': 'Presets and mods' });
+  const tree = h('aside', { class: 'pane pane-tree', 'aria-label': 'Templates and mods' });
   const details = h('section', { class: 'pane pane-details', 'aria-label': 'Details' }, switcher());
   const summary = h('aside', { class: 'pane pane-summary', 'aria-label': 'Your build' }, switcher());
   const log = h('section', { class: 'pane pane-log', 'aria-label': 'Build log' });

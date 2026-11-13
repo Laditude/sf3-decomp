@@ -13,7 +13,7 @@
   "discs": [
     "S3"
   ],
-  "options": [
+  "switches": [
     "PD_CONFUSE_LEVELS"
   ],
   "source": {

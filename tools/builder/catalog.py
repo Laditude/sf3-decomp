@@ -1,10 +1,10 @@
-"""The builder's mod catalog: one small JSON manifest per mod or preset under catalog/ (and the player's own mods
+"""The builder's mod catalog: one small JSON manifest per mod or template under catalog/ (and the player's own mods
 folder), the folder tree the app shows, and the build plan for a selection. The format is docs/BUILDER_MODS.md.
 
     python -I tools/builder/catalog.py --check     every manifest checked (exit 1 on a problem)
     python -I tools/builder/catalog.py --tree      the tree as the app shows it
 
-A selection is {preset: id, enabled: [mod ids], settings: {mod id: {setting: value}}}. plan() turns it into what the
+A selection is {template: id, enabled: [mod ids], settings: {mod id: {setting: value}}}. plan() turns it into what the
 Build tab shows: the mods that are on, problems (requirements, conflicts, planned items, discs), the discs needed and
 their state, the limits (characters per save, disc space ...) and whether the Build button can run.
 """
@@ -16,7 +16,13 @@ import app_paths
 
 FORMAT = 2                      # the format written today; FORMATS are the ones read (1: pass 1, no data files)
 FORMATS = (1, 2)
-KINDS = ('mod', 'preset')
+KINDS = ('mod', 'template', 'preset', 'edition')     # 'preset' and 'edition' are the old names of 'template': read, never written
+TEMPLATE_KINDS = ('template', 'preset', 'edition')
+LEGACY_IDS = {'reference': 'base'}            # the Base template's id before 13 Nov 2026
+
+
+def is_template(m):
+    return m.get('kind') in TEMPLATE_KINDS
 STATUSES = ('available', 'planned')
 SLOTS = ('S1', 'S2', 'S3', 'PD')
 SLOT_NAMES = {'S1': 'Scenario 1', 'S2': 'Scenario 2', 'S3': 'Scenario 3', 'PD': 'Premium Disc'}
@@ -26,7 +32,7 @@ ID_RE = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
 TARGETS = {
     # what a build is for. ram: the budget the limits panel measures against (bytes). saves: where it may save
     'none': {'name': 'No cartridge', 'ram': 20480, 'saves': ('internal', 'external'),
-             'text': 'A Saturn without the 4 MB RAM cartridge. Every edition has to work here unless it says otherwise. The cartridge slot is free, so saves can go to an external backup cartridge.',
+             'text': 'A Saturn without the 4 MB RAM cartridge. Every template has to work here unless it says otherwise. The cartridge slot is free, so saves can go to an external backup cartridge.',
              'ram_note': "About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced."},
     'cart': {'name': '4 MB RAM cartridge', 'ram': 20480 + 4194304, 'saves': ('internal',),
              'text': 'A Saturn with the 4 MB RAM cartridge in its slot. The cartridge holds no saves and fills the only slot, so saves go to the internal memory.',
@@ -54,7 +60,7 @@ CODE_EXT = {'.exe', '.dll', '.com', '.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.v
 FILE_MAX_MIB = 64
 BADGES = ('SF3Sync', 'Premium Disc', 'Translation patcher')
 FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 'changes', 'discs', 'disc_forms',
-          'applies_to', 'patch_data', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
+          'applies_to', 'patch_data', 'switches', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues'}
@@ -63,7 +69,7 @@ MOD_FILE = 'mod.json'
 
 
 def option_names():
-    """the build option names decomp/include/options.h defines (None when the app doesn't run from the repo)"""
+    """the build switch names decomp/include/options.h defines (its OPT_ macros) (None when the app doesn't run from the repo)"""
     p = app_paths.repo_path('decomp', 'include', 'options.h')
     if not p or not os.path.isfile(p): return None
     return set(re.findall(r'#define\s+OPT_([A-Z0-9_]+)\s', open(p, encoding='utf-8').read()))
@@ -73,7 +79,7 @@ option_index = None
 
 
 def option_tests():
-    """decomp/'s option index (tools/decomp/option_index.py), or None when the app doesn't run from the repo"""
+    """decomp/'s switch index (tools/decomp/option_index.py), or None when the app doesn't run from the repo"""
     global option_index
     d = app_paths.repo_path('tools', 'decomp')
     if not d or not os.path.isfile(os.path.join(d, 'option_index.py')): return None
@@ -91,11 +97,11 @@ class Catalog:
         self.folders = folders          # tuple(category path) -> {name, order, description}
         self.problems = problems        # [str]
 
-    def presets(self):
-        return sorted((m for m in self.items.values() if m['kind'] == 'preset'), key=lambda m: (m.get('order', 50), m['name']))
+    def templates(self):
+        return sorted((m for m in self.items.values() if m['kind'] == 'template'), key=lambda m: (m.get('order', 50), m['name']))
 
     def tree(self):
-        """[{type: 'folder', name, path, description, children}, {type: 'item', id}], presets first"""
+        """[{type: 'folder', name, path, description, children}, {type: 'item', id}], templates first"""
         root = {'children': {}, 'items': []}
         for m in self.items.values():
             node = root
@@ -112,7 +118,7 @@ class Catalog:
                                                              'developer': bool(meta.get('developer')),
                                                              'collapsed': bool(meta.get('collapsed')),
                                                              'children': out(ch)}))
-            items = sorted(node['items'], key=lambda m: (m['kind'] != 'preset', m.get('order', 50), m['name'].lower()))
+            items = sorted(node['items'], key=lambda m: (m['kind'] != 'template', m.get('order', 50), m['name'].lower()))
             return [f for _, _, f in sorted(folders, key=lambda x: (x[0], x[1].lower()))] + \
                    [{'type': 'item', 'id': m['id']} for m in items]
         return out(root)
@@ -142,7 +148,7 @@ def _folder_path(root, d):
     parts, cur, out = rel.split(os.sep), root, []
     for p in parts:
         cur = os.path.join(cur, p)
-        out.append(_folder_meta(root, cur).get('name') or p.replace('-', ' ').capitalize())
+        out.append(_folder_meta(root, cur).get('name') or ('Templates' if p == 'editions' else p.replace('-', ' ').capitalize()))   # "editions": the old folder name
     return out
 
 
@@ -196,13 +202,13 @@ def load():
             for x in m.get(key, []):
                 if x not in items: problems.append(f'{m["_file"]}: {key} names {x}, which isn\'t in the catalog')
                 elif key in ('includes', 'defaults', 'excludes') and items[x]['kind'] != 'mod':
-                    problems.append(f'{m["_file"]}: {key} names {x}, a preset')
-    if opts is not None:                    # an option no C tests changes nothing
+                    problems.append(f'{m["_file"]}: {key} names {x}, a template')
+    if opts is not None:                    # a switch no C tests changes nothing
         idx = option_tests()
         for m in items.values():
-            for o in m.get('options', []):
+            for o in m['switches']:
                 if o in opts and idx is not None and not option_index.tested(idx, o):
-                    problems.append(f'{m["_file"]}: option {o} is tested by no C, so it changes nothing')
+                    problems.append(f'{m["_file"]}: switch {o} is tested by no C, so it changes nothing')
     for m in items.values():
         for x in (m.get('setting_ranges') or {}):
             if x not in items: problems.append(f'{m["_file"]}: setting_ranges names {x}, which is not in the catalog')
@@ -228,13 +234,13 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
     for s, f in (m.get('disc_forms') or {}).items():
         if s not in SLOTS or f not in FORMS: e.append(f'disc_forms: {s}: {f} (discs {", ".join(SLOTS)}; {", ".join(FORMS)})')
     if opts is not None:
-        for o in m.get('options', []):
-            if o not in opts: e.append(f'options: {o} isn\'t in decomp/include/options.h')
+        for o in m.get('switches', []) + m.get('options', []):       # "options" is the old name of "switches"
+            if o not in opts: e.append(f'switches: {o} isn\'t in decomp/include/options.h')
     for s in m.get('settings', []):
         if not isinstance(s, dict) or not s.get('id') or s.get('type') not in SETTING_TYPES:
             e.append(f'settings: each needs an id and a type ({", ".join(SETTING_TYPES)})'); continue
         if s['type'] == 'choice' and not s.get('choices'): e.append(f'settings: {s["id"]}: a choice needs choices')
-    if m.get('kind') == 'preset' and m.get('accepts', 'all') not in ('all', 'none'):
+    if is_template(m) and m.get('accepts', 'all') not in ('all', 'none'):
         e.append('accepts: all or none')
     for s in m.get('scenarios', []):
         if s not in SLOTS: e.append(f"scenarios: {s} isn't a disc ({', '.join(SLOTS)})")
@@ -249,7 +255,7 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append(f"save_target: {m['save_target']} isn't a save target ({', '.join(SAVE_TARGETS)})")
     rng = m.get('setting_ranges')
     if rng is not None:
-        if m.get('kind') != 'preset' or not isinstance(rng, dict): e.append("setting_ranges: an edition's {mod id: {setting: {min, max}}}")
+        if not is_template(m) or not isinstance(rng, dict): e.append("setting_ranges: a template's {mod id: {setting: {min, max}}}")
         else:
             for mid, ss in rng.items():
                 if not isinstance(ss, dict) or any(not isinstance(v, dict) or set(v) - {'min', 'max'} for v in ss.values()):
@@ -260,8 +266,8 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         if m.get('kind', 'mod') != 'mod': e.append('adds_characters: only a mod adds characters')
         elif not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= CHAR_MAX - ORIGINAL_CHARS:
             e.append(f'adds_characters: a whole number from 1 to {CHAR_MAX - ORIGINAL_CHARS} (the original {ORIGINAL_CHARS} plus what mods add can not pass {CHAR_MAX})')
-    if 'fixed_cast' in m and (m.get('kind') != 'preset' or not isinstance(m['fixed_cast'], bool)):
-        e.append('fixed_cast: true or false, on an edition')
+    if 'fixed_cast' in m and (not is_template(m) or not isinstance(m['fixed_cast'], bool)):
+        e.append('fixed_cast: true or false, on a template')
     ki = m.get('known_issues')
     if ki is not None and (not isinstance(ki, list) or any(not isinstance(x, str) or not x.strip() for x in ki)):
         e.append('known_issues: a list of plain-words texts')
@@ -284,7 +290,7 @@ def check_files(m, base, mod_dir):
     if files is not None and m.get('format', FORMAT) < 2: e.append('files: data files need "format": 2')
     if files is not None and not isinstance(files, list):
         return e + ['files: a list of {path, category, action, what}']
-    if m.get('kind', 'mod') == 'preset' and files: e.append('files: only mods have data files')
+    if is_template(m) and files: e.append('files: only mods have data files')
     seen = set()
     for f in files or []:
         if not isinstance(f, dict) or not isinstance(f.get('path'), str):
@@ -320,11 +326,14 @@ def check_files(m, base, mod_dir):
 
 def normalise(m, fpath, user=False):
     m = dict(m)
+    if m.get('kind') in ('preset', 'edition'): m['kind'] = 'template'
+    if 'options' in m:                      # the old name of "switches" (the build switches of decomp/include/options.h)
+        m['switches'] = list(dict.fromkeys(list(m.get('switches', [])) + list(m.pop('options'))))
     m.setdefault('kind', 'mod'); m.setdefault('status', 'planned'); m.setdefault('summary', '')
-    m['category'] = list(m.get('category') or fpath or (['Player mods'] if user else []))
+    m['category'] = ['Templates' if x == 'Editions' else x for x in (m.get('category') or fpath or (['Player mods'] if user else []))]
     if isinstance(m.get('description'), list): m['description'] = '\n\n'.join(m['description'])
     m.setdefault('description', '')
-    for k in ('changes', 'discs', 'applies_to', 'options', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
+    for k in ('changes', 'discs', 'applies_to', 'switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
               'limits', 'excludes', 'files', 'known_issues'):
         m.setdefault(k, [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
@@ -334,7 +343,7 @@ def normalise(m, fpath, user=False):
         if m['adds_characters']:
             n = m['adds_characters']
             m['changes'] = list(m['changes']) + [f'Adds {n} character{"" if n == 1 else "s"} to the force']
-    if m['kind'] == 'preset':
+    if m['kind'] == 'template':
         m.setdefault('fixed_cast', False)
         m.setdefault('accepts', 'all'); m.setdefault('recipe', None); m.setdefault('setting_ranges', {})
         m['save_target'] = m.get('save_target') or 'internal'
@@ -352,7 +361,7 @@ def normalise(m, fpath, user=False):
 # the plan for a selection
 
 def setting_range(s, ranges):
-    """the setting's (min, max), narrowed by the edition's setting_ranges ({setting: {min, max}})"""
+    """the setting's (min, max), narrowed by the template's setting_ranges ({setting: {min, max}})"""
     r = (ranges or {}).get(s['id']) or {}
     lo, hi = s.get('min'), s.get('max')
     if r.get('min') is not None: lo = r['min'] if lo is None else max(lo, r['min'])
@@ -361,7 +370,7 @@ def setting_range(s, ranges):
 
 
 def setting_values(m, given, ranges=None):
-    """the mod's settings with the player's values where valid, else the defaults. RANGES: the edition's
+    """the mod's settings with the player's values where valid, else the defaults. RANGES: the template's
     narrower limits for them ({setting: {min, max}})"""
     out = {}
     for s in m.get('settings', []):
@@ -573,20 +582,20 @@ def original_bugs_present(scenarios, options):
     return out
 
 
-def unavailable_for(cat, preset):
-    """{mod id: why not}: the mods this preset can't take (its own list, and mods for scenarios it doesn't include)"""
+def unavailable_for(cat, template):
+    """{mod id: why not}: the mods this template can't take (its own list, and mods for scenarios it doesn't include)"""
     out = {}
-    if preset['accepts'] == 'none': return out
-    scen = set(preset['scenarios'])
+    if template['accepts'] == 'none': return out
+    scen = set(template['scenarios'])
     for m in cat.items.values():
-        if m['kind'] != 'mod' or m['id'] in preset['includes']: continue
-        if m['id'] in preset['excludes']:
-            out[m['id']] = f'{preset["name"]} doesn\'t have this.'
-        elif m['adds_characters'] and preset['fixed_cast']:
-            out[m['id']] = f'{preset["name"]} keeps the original {ORIGINAL_CHARS} characters.'
+        if m['kind'] != 'mod' or m['id'] in template['includes']: continue
+        if m['id'] in template['excludes']:
+            out[m['id']] = f'{template["name"]} doesn\'t have this.'
+        elif m['adds_characters'] and template['fixed_cast']:
+            out[m['id']] = f'{template["name"]} keeps the original {ORIGINAL_CHARS} characters.'
         elif m['applies_to'] and not scen & set(m['applies_to']):
             out[m['id']] = (f'It changes {" and ".join(SLOT_NAMES[s] for s in m["applies_to"])}, '
-                            f'which {preset["name"]} doesn\'t include.')
+                            f'which {template["name"]} doesn\'t include.')
     return out
 
 
@@ -594,28 +603,29 @@ def plan(cat, sel, env):
     """ENV: {discs: {slot: discs.identify() result}, patch: discs.patch_folder() result, output_dir,
     recipes: {name: check(plan) -> [problems]}}"""
     sel = sel or {}
-    presets = cat.presets()
-    preset = cat.items.get(sel.get('preset'))
-    if not preset or preset['kind'] != 'preset':
-        preset = next((p for p in presets if p['status'] == 'available'), presets[0] if presets else None)
+    templates = cat.templates()
+    tid = sel.get('template') or sel.get('edition') or sel.get('preset')     # the old names of the key
+    template = cat.items.get(LEGACY_IDS.get(tid, tid))
+    if not template or template['kind'] != 'template':
+        template = next((p for p in templates if p['status'] == 'available'), templates[0] if templates else None)
     issues, reasons = [], []
-    if preset is None:
-        return {'preset': None, 'on': [], 'issues': [{'level': 'bad', 'text': 'The catalog has no presets.'}],
-                'can_build': False, 'reasons': ['The catalog has no presets.'], 'discs': [], 'limits': []}
-    target = sel.get('target') if sel.get('target') in preset['targets'] else preset['target']
+    if template is None:
+        return {'template': None, 'on': [], 'issues': [{'level': 'bad', 'text': 'The catalog has no templates.'}],
+                'can_build': False, 'reasons': ['The catalog has no templates.'], 'discs': [], 'limits': []}
+    target = sel.get('target') if sel.get('target') in template['targets'] else template['target']
     save_targets = list(TARGETS[target]['saves'])         # where this target can save; the player picks one
     save_target = sel.get('save_target') if sel.get('save_target') in save_targets else (
-        preset['save_target'] if preset['save_target'] in save_targets else save_targets[0])
-    unavailable = unavailable_for(cat, preset)
-    locked = [i for i in preset['includes'] if i in cat.items]
+        template['save_target'] if template['save_target'] in save_targets else save_targets[0])
+    unavailable = unavailable_for(cat, template)
+    locked = [i for i in template['includes'] if i in cat.items]
     built_in = [i for i, m in cat.items.items() if m['built_in'] and m['kind'] == 'mod']
     asked = [i for i in sel.get('enabled', []) if i in cat.items and cat.items[i]['kind'] == 'mod' and i not in locked
              and i not in unavailable and i not in built_in]
     ignored = []
-    if preset['accepts'] == 'none':
+    if template['accepts'] == 'none':
         ignored, asked = asked, []
         if ignored:
-            issues.append({'level': 'info', 'text': f'{preset["name"]} keeps the original game, so '
+            issues.append({'level': 'info', 'text': f'{template["name"]} keeps the original game, so '
                                                     + ('the mod you ticked isn\'t used.' if len(ignored) == 1 else
                                                        f'the {len(ignored)} mods you ticked aren\'t used.')})
     on = locked + [i for i in asked if i not in locked]
@@ -634,15 +644,15 @@ def plan(cat, sel, env):
         if m['target_notes'].get(target):
             issues.append({'level': 'warn', 'item': i, 'text': f'{m["name"]}: {m["target_notes"][target]}'})
     planned = [i for i in on if cat.items[i]['status'] == 'planned']
-    content = set(preset['scenarios']) | {s for i in on for s in cat.items[i]['discs']}
+    content = set(template['scenarios']) | {s for i in on for s in cat.items[i]['discs']}
     for i in on:
         m = cat.items[i]
         if m['applies_to'] and not content & set(m['applies_to']):
             issues.append({'level': 'info', 'item': i, 'text': f'{m["name"]} changes '
                            + ', '.join(SLOT_NAMES[s] for s in m['applies_to']) + ', which this build doesn\'t include.'})
-    # discs: the preset's and every mod's; the form (original or translated) the strictest asks
+    # discs: the template's and every mod's; the form (original or translated) the strictest asks
     need, forms = {}, {}
-    for m in [preset] + [cat.items[i] for i in on]:
+    for m in [template] + [cat.items[i] for i in on]:
         for s in m['discs']:
             need.setdefault(s, []).append(m['id'])
         for s, f in m['disc_forms'].items():
@@ -684,16 +694,16 @@ def plan(cat, sel, env):
                                                     f'item is on for it, so it builds in Japanese (the English translation items '
                                                     f'under Text and art make it English).'})
     # Japanese text in a build that changes the game leaves no spare main memory: it needs the 4 MB cartridge (Q49, 13 Nov 2026)
-    japanese_multi = bool(japanese_text) and preset['accepts'] != 'none'
+    japanese_multi = bool(japanese_text) and template['accepts'] != 'none'
     if japanese_multi and target == 'none':
-        issues.append({'level': 'warn', 'fix': {'target': 'cart'} if 'cart' in preset['targets'] else None,
+        issues.append({'level': 'warn', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
                        'text': 'This build keeps the original Japanese text, which leaves no spare main memory for the extra data a '
                                'changed or multi-scenario build needs: it needs the 4 MB RAM cartridge.'})
-    # limits: the preset's, then each mod's changes in order, then the target's budgets
+    # limits: the template's, then each mod's changes in order, then the target's budgets
     limits, order, tinfo = {}, [], TARGETS[target]
-    for lim in preset['limits']:
+    for lim in template['limits']:
         limits[lim['id']] = dict(lim); order.append(lim['id'])
-    settings = {i: setting_values(cat.items[i], (sel.get('settings') or {}).get(i), preset['setting_ranges'].get(i))
+    settings = {i: setting_values(cat.items[i], (sel.get('settings') or {}).get(i), template['setting_ranges'].get(i))
                 for i in on}
     def apply(changes, by):
         for ch in changes:
@@ -763,7 +773,7 @@ def plan(cat, sel, env):
         lim['over'] = isinstance(v, (int, float)) and isinstance(mx, (int, float)) and v > mx
         if lim['over']:
             if k == 'ram':
-                cart_fix = {'target': 'cart'} if 'cart' in preset['targets'] else None
+                cart_fix = {'target': 'cart'} if 'cart' in template['targets'] else None
                 issues.append({'level': 'bad', 'fix': cart_fix,
                                'text': f'This build needs more spare memory than {tinfo["name"].lower()} has '
                                        f'({v:,.0f} of {mx:,.0f} bytes).' + (' Choose the 4 MB cartridge.' if cart_fix and target == 'none' else '')})
@@ -801,18 +811,18 @@ def plan(cat, sel, env):
         'ram_over_none': needs_cart, 'save_bytes': limits.get('save', {}).get('value'), 'fits_internal': fits_internal,
         'disc_mib': mib, 'disc_estimate': mib_est, 'regions': regions, 'emulator_target': target == 'emulator',
         'over': [f'{x["label"].lower()} is over its limit' for x in lout if x.get('over') and x['id'] not in ('ram', 'save', 'disc')]})
-    opts_on = sorted({o for i in on for o in cat.items[i]['options']})
+    opts_on = sorted({o for i in on for o in cat.items[i]['switches']})
     known = {'original': original_bugs_present(content, opts_on),
              'mods': [{'mod': i, 'name': cat.items[i]['name'], 'text': t} for i in on for t in cat.items[i]['known_issues']]}
     # can it build?
-    if preset['status'] != 'available': reasons.append(f'{preset["name"]} is planned: it can\'t be built yet.')
+    if template['status'] != 'available': reasons.append(f'{template["name"]} is planned: it can\'t be built yet.')
     if planned:
         reasons.append(f'{cat.items[planned[0]]["name"]} is planned, not ready yet.' if len(planned) == 1 else
                        f'{len(planned)} of the chosen changes are planned, not ready yet (marked in the list).')
-    recipe = preset.get('recipe')
+    recipe = template.get('recipe')
     recipes = env.get('recipes') or {}
-    if preset['status'] == 'available' and recipe not in recipes:
-        reasons.append(f'This builder can\'t make {preset["name"]} yet.')
+    if template['status'] == 'available' and recipe not in recipes:
+        reasons.append(f'This builder can\'t make {template["name"]} yet.')
     for d in dl:
         if not d['ok']: reasons.append(f'{d["name"]}: {d["why"]}')
     if patch and not patch['ok']:
@@ -821,15 +831,15 @@ def plan(cat, sel, env):
     reasons += [x['text'] for x in issues if x['level'] == 'bad']
     if not env.get('output_dir'): reasons.append('Choose a folder for the finished disc image.')
     files = [dict(f, mod=i) for i in on for f in cat.items[i]['files']]
-    result = {'preset': preset['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
-              'built_in': built_in, 'unavailable': unavailable, 'target': target, 'targets': preset['targets'],
+    result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
+              'built_in': built_in, 'unavailable': unavailable, 'target': target, 'targets': template['targets'],
               'needs_cart': needs_cart, 'save_target': save_target, 'save_targets': save_targets,
               'fits_internal': fits_internal, 'needs_backup': fits_internal is False,
-              'setting_ranges': preset['setting_ranges'], 'characters': characters,
+              'setting_ranges': template['setting_ranges'], 'characters': characters,
               'issues': issues, 'discs': dl, 'patch': patch, 'limits': lout, 'files': files,
-              'options': sorted({o for i in on for o in cat.items[i]['options']}),
+              'switches': opts_on,
               'settings': settings, 'hardware': hw, 'known_issues': known,
-              'recipe': recipe, 'output_dir': env.get('output_dir'), 'output_name': preset.get('output_name') or preset['name']}
+              'recipe': recipe, 'output_dir': env.get('output_dir'), 'output_name': template.get('output_name') or template['name']}
     if not reasons and recipe in recipes:
         reasons += recipes[recipe](result)
     result['reasons'] = list(dict.fromkeys(reasons))
@@ -837,10 +847,13 @@ def plan(cat, sel, env):
     return result
 
 
-def preset_options(cat, preset_id):
-    """the build options a preset has on before the player changes anything: those of its locked items and its defaults"""
-    m = cat.items[preset_id]
-    return sorted({o for i in list(m['includes']) + list(m['defaults']) if i in cat.items for o in cat.items[i]['options']})
+def template_switches(cat, template_id):
+    """the build switches a template has on before the player changes anything: those of its locked mods and its defaults"""
+    m = cat.items[template_id]
+    return sorted({o for i in list(m['includes']) + list(m['defaults']) if i in cat.items for o in cat.items[i]['switches']})
+
+
+preset_options = template_switches        # the old name (before 13 Nov 2026), kept for the project's other tools
 
 
 def main():
@@ -852,10 +865,10 @@ def main():
                     print('  ' * ind + f'[{n["name"]}]'); show(n['children'], ind + 1)
                 else:
                     m = cat.items[n['id']]
-                    print('  ' * ind + f'{"(o)" if m["kind"] == "preset" else "[ ]"} {m["name"]}  ({m["status"]})')
+                    print('  ' * ind + f'{"(o)" if m["kind"] == "template" else "[ ]"} {m["name"]}  ({m["status"]})')
         show(cat.tree())
     n = len(cat.items)
-    print(f'{n} manifests ({sum(m["kind"] == "preset" for m in cat.items.values())} presets, '
+    print(f'{n} manifests ({sum(m["kind"] == "template" for m in cat.items.values())} templates, '
           f'{sum(m["status"] == "available" for m in cat.items.values())} available); {len(cat.problems)} problems')
     for p in cat.problems: print('  ' + p)
     return 1 if cat.problems else 0

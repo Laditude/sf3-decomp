@@ -1,4 +1,4 @@
-// The right pane, "Your build": the preset, what's on, problems, the discs, the limits (shown up front, updated as
+// The right pane, "Your build": the template, what's on, problems, the discs, the limits (shown up front, updated as
 // you choose), where the image goes, and the Build button with the reasons it can't run yet.
 
 import { h, clear, icon, badgeFor, fmtNum, toast, confirmBox } from '../dom.js';
@@ -14,12 +14,12 @@ export function mountSummary(pane) {
   function render() {
     const plan = store.plan, cat = store.catalog;
     if (!plan || !cat) return clear(root, h('p', { class: 'muted' }, 'Working out your build...'));
-    const p = cat.items[plan.preset];
+    const p = cat.items[plan.template];
     const running = store.job && store.job.status === 'running';
     clear(root,
       h('h3', null, 'Your build'),
-      // preset
-      h('div', { class: 'preset-card' },
+      // template
+      h('div', { class: 'template-card' },
         h('div', { class: 'pname' }, icon('layers'), p.name, h('span', { style: { marginLeft: 'auto' } }, badgeFor(p.status))),
         h('div', { class: 'muted small' }, p.summary)),
       // the target: what the build is for. The limits and warnings follow it
@@ -113,13 +113,13 @@ function changes(plan, cat) {
     h('h4', null, `Changes on: ${n}`),
     n ? h('div', { class: 'groups' }, Object.entries(groups).map(([g, k]) => h('div', { class: 'g' },
       h('a', { href: '#build', onclick: e => { e.preventDefault(); store.select({ type: 'folder', path: [g] }); } }, g), h('b', null, k)))) :
-      h('p', { class: 'muted small', style: { margin: 0 } }, store.accepts() ? 'None yet: tick mods on the left.' : 'None: this preset keeps the original game.'),
+      h('p', { class: 'muted small', style: { margin: 0 } }, store.accepts() ? 'None yet: tick mods on the left.' : 'None: this template keeps the original game.'),
     plan.planned.length ? h('p', { class: 'muted small', style: { margin: 0 } }, `${plan.planned.length} of them planned.`) : null,
     plan.built_in && plan.built_in.length && store.accepts() ? h('p', { class: 'muted small', style: { margin: 0 } },
       `${plan.built_in.length} patcher items are already built into the engine.`) : null);
 }
 
-// the target selector: No cartridge / 4 MB RAM cartridge / Emulator. An edition may allow only some of them
+// the target selector: No cartridge / 4 MB RAM cartridge / Emulator. A template may allow only some of them
 function targetBlock(plan, p, cat) {
   const one = p.targets.length === 1;
   return h('div', { class: 'sum-block' },

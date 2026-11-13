@@ -1,7 +1,7 @@
 {
   "format": 2,
   "id": "enhanced",
-  "kind": "preset",
+  "kind": "template",
   "name": "Enhanced",
   "status": "planned",
   "order": 20,

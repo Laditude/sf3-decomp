@@ -51,9 +51,10 @@ async function boot() {
     return;
   }
   store.load(state);
-  // #build/<id> shows that preset or mod; the address follows what's shown, so a reload keeps it
+  // #build/<id> shows that template or mod; the address follows what's shown, so a reload keeps it
   const deep = location.hash.match(/^#build\/([a-z0-9-]+)/);
-  if (deep && store.item(deep[1])) store.selected = { type: 'item', id: deep[1] };
+  const deepId = deep && (deep[1] === 'reference' ? 'base' : deep[1]);        // "reference" is the old id of "base"
+  if (deepId && store.item(deepId)) store.selected = { type: 'item', id: deepId };
   store.on('selected', node => {
     if (node && node.type === 'item' && location.hash.startsWith('#build')) history.replaceState(null, '', '#build/' + node.id);
   });

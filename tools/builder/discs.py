@@ -142,7 +142,7 @@ def identify(path):
     if os.path.isfile(rec):
         try:
             r['build'] = json.load(open(rec, encoding='utf-8'))
-            r['game'] = f'SF3Sync build: {r["build"].get("preset_name", "?")} (from {r["game"]})'
+            r['game'] = f'SF3Sync build: {(r["build"].get("template_name") or r["build"].get("edition_name") or r["build"].get("preset_name") or "?")} (from {r["game"]})'
         except (OSError, ValueError):
             pass
     if r['state'] in ('ok', 'other-version') and not cue and ext != '.iso':

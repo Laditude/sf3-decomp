@@ -26,10 +26,10 @@
   "discs": [
     "S3"
   ],
-  "options": [
+  "switches": [
     "FIX_STAT_CAP"
   ],
   "x-type": "Stats",
   "x-decided": "13 Nov 2026 (the user, item sheet, Growth Curves Q4): \"If it can max out as normal, that would be fine\": the stat stops at the cap. Its own bug fix (my choice of place; it is engine code, not the curves).",
-  "x-built": "13 Nov 2026: engine option FIX_STAT_CAP (decomp/include/options.h), x031_growth in decomp/s3/x031.c and its twin x033_growth in x033.c. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. Stat, HP and MP values of no character change; the curves are untouched."
+  "x-built": "13 Nov 2026: engine switch FIX_STAT_CAP (decomp/include/options.h), x031_growth in decomp/s3/x031.c and its twin x033_growth in x033.c. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. Stat, HP and MP values of no character change; the curves are untouched."
 }

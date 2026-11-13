@@ -13,7 +13,7 @@
   "discs": [
     "S3"
   ],
-  "options": [
+  "switches": [
     "FIX_BOSS_RULES"
   ],
   "source": {
