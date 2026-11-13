@@ -3,7 +3,7 @@
   "id": "stat-cap-fix",
   "kind": "mod",
   "name": "Stat cap on level-up",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "summary": "A level-up that would take a stat past its cap stops at the cap instead of wrapping round to a low value.",
   "applies_to": [
@@ -13,12 +13,23 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_STAT_CAP"
   },
   "description": [
     "When a level-up gain would take an unpromoted character's stat past its cap, the game sets the stat to (current + gain - cap) instead of the cap, so a stat close to its cap drops sharply (X031 0x0604D038; BUGS_AND_FIXES §1).",
     "No character gets that close before promotion in the original, so it never shows there; mods that raise growth (Growth Randomizer, Class Randomizer) would hit it. This fix stops the stat at its cap."
   ],
+  "changes": [
+    "An unpromoted class's level-up gain that would pass a stat's cap stops at the cap (HP 999, the others 250)"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "options": [
+    "FIX_STAT_CAP"
+  ],
   "x-type": "Stats",
-  "x-decided": "13 Nov 2026 (the user, item sheet, Growth Curves Q4): \"If it can max out as normal, that would be fine\": the stat stops at the cap. Its own bug fix (my choice of place; it is engine code, not the curves)."
+  "x-decided": "13 Nov 2026 (the user, item sheet, Growth Curves Q4): \"If it can max out as normal, that would be fine\": the stat stops at the cap. Its own bug fix (my choice of place; it is engine code, not the curves).",
+  "x-built": "13 Nov 2026: engine option FIX_STAT_CAP (decomp/include/options.h), x031_growth in decomp/s3/x031.c and its twin x033_growth in x033.c. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. Stat, HP and MP values of no character change; the curves are untouched."
 }
