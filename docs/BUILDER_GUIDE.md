@@ -206,6 +206,17 @@ Features asked for, kept here until they're planned or built:
   that matched an existing one (mostly the patcher's) took the user's name and description and kept the patcher link.
   No fixed character counts: each character mod adds one character (or the number it declares), capacity is 60 plus
   those, and the builder shows the memory, save size and save target they need; the engine's 126 is shown as a fact.
+- **Mods for later** (the user, 13 Nov 2026), not planned yet:
+  - **Captives:** Scenario 2's Saraband Prison mechanic (prisoners stripped of their gear, freed with a key, gear
+    handed back) as its own mod for custom battles.
+  - **A recruit who brings a kit:** a character whose join scene gives them their own gear. Joins otherwise keep
+    using the character table, with a join hook for the mods that need one.
+  - **An expanded bookcase** with new sections to sort the characters into (Universal Bookcase keeps today's
+    sections).
+  - **Missing Weapons** as a Tweak, then a full mod for the new Shining the Holy Ark items and other new items.
+- **Data layout review** (the user, 13 Nov 2026): once the bug fixes and quality-of-life questions are settled, go
+  over where the data lives with the user: raw tables, the shipped unified tables, per-mod overrides, and the folders
+  that overlap or are no longer used.
 
 ## Known limits
 
