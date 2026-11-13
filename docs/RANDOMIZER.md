@@ -868,6 +868,12 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   Work/roster/recipes/weapons_bk_enemy.json ("Dantares BK", "Campbell BK"); attack videos (scratch dvideo.py:
   the opening battle's combats sent to stage X2ST008 and backdrop 8 in the test image, X014's scenery table
   records 0 and 1; the unit's MP held at 0 so the AI attacks) in Work/videos.
+- **Over the polygon limit: freeze, not slowdown** (13 Nov, the owner asked). Campbell on the enemy Bow Knight at
+  483, 486 (with the quiver), 495 (all his parts), 506 (nothing folded) and, as test models, 522 and 606, through
+  battle 1's combats (scratch hangtest.py): up to 506 every scene ran with the same frames and pictures as at 483;
+  at 522 and 606 the scene where the Masked Pegasus attacks him went black on its first frame and never ended,
+  while his own attack on the Masked Monk ran normally even at 606. The limit depends on the other fighter
+  (makepack's COMBAT_POLYS note); 483 stays the budget until more pairs are measured.
 
 ## Roster
 
