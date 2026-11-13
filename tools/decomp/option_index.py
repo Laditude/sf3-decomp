@@ -5,10 +5,11 @@
 
 Scans decomp/**/*.c for OPT_<NAME> (as a whole word; the headers' own uses, like OPT_SCENARIO_BANKS in banks.h, are not
 counted: they are the layer's). index() gives {NAME: {'modules': [X013, ...], 'scenes': {'S1': [X1BTL114, ...], ...},
-'libs': [file, ...], 'other': [file, ...]}}:
+'libs': [file, ...], 'effects': [E23, ...], 'other': [file, ...]}}:
   modules  the engine modules decomp/s3/x<nn>.c, 1st.c (build_modules.py's names)
   scenes   per disc (S3: decomp/s3/scenes, S1/S2/PD: decomp/<d>/scenes) the scene files x1*.c (name as the .BIN, no ext)
   libs     the scene libraries' files (lib*.c): their C is in many scene files, so a build can't rebuild "just those"
+  effects  the EFFECT.BIN blocks decomp/s3/effect/e<nn>.c (tools/decomp/effects.py builds them with HYBRID_EXTRA_CFLAGS)
   other    any other .c (banks.c ...)
 options.h's own definitions are not uses. The scan is cached by the files' hashes (CACHE, a json file; the builder
 passes one under its work folder).
@@ -28,6 +29,8 @@ def _kind(rel):
     f = p[-1]
     if len(p) == 2 and p[0] == 's3' and re.fullmatch(r'(x\d+|1st)\.c', f):
         return 'module', None, f[:-2].upper()
+    if len(p) == 3 and p[0] == 's3' and p[1] == 'effect' and re.fullmatch(r'e\d+\.c', f):
+        return 'effect', None, f[:-2].upper()
     if len(p) == 3 and p[1] == 'scenes' and p[0].upper() in DISCS:
         if re.fullmatch(r'x1\w*\.c', f) and not f.startswith('lib'):
             return 'scene', p[0].upper(), f[:-2].upper()
@@ -62,9 +65,10 @@ def index(cache=None, root=DECOMP):
         new[rel] = {'sha1': h, 'options': opts}
         kind, disc, name = _kind(rel)
         for o in opts:
-            r = out.setdefault(o, {'modules': [], 'scenes': {}, 'libs': [], 'other': []})
+            r = out.setdefault(o, {'modules': [], 'scenes': {}, 'libs': [], 'effects': [], 'other': []})
             if kind == 'module': r['modules'].append(name)
             elif kind == 'scene': r['scenes'].setdefault(disc, []).append(name)
+            elif kind == 'effect': r['effects'].append(name)
             elif kind == 'lib': r['libs'].append(f'{disc}/{name}')
             else: r['other'].append(name)
     if cache and new != old:
@@ -76,7 +80,7 @@ def index(cache=None, root=DECOMP):
 def tested(idx, name):
     """True when some C tests the option NAME"""
     r = idx.get(name)
-    return bool(r and (r['modules'] or r['scenes'] or r['libs'] or r['other']))
+    return bool(r and (r['modules'] or r['scenes'] or r['libs'] or r['effects'] or r['other']))
 
 
 def scene_hash(disc, name, root=DECOMP):
@@ -96,6 +100,7 @@ def main():
         for d in DISCS:
             if r['scenes'].get(d): print(f'  scenes {d}: ' + ' '.join(r['scenes'][d]))
         if r['libs']: print('  scene libraries: ' + ' '.join(r['libs']))
+        if r['effects']: print('  effect blocks: ' + ' '.join(r['effects']))
         if r['other']: print('  other C: ' + ' '.join(r['other']))
     if a:
         for o in a:
