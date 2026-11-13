@@ -4,14 +4,6 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-
-/* option FIX_STORICH_CHICKEN (options.h), its Benetram clause: the visit's cutscene cast (flag 0x390, battle 16 won),
- * 0x0605F4BC, places actor 61 (the advisor's seat, Benetram's own spot, angle and script, as the header does) with sprite
- * 0x7F, the vagabond; his own is 0x4C. Only the cast's first code word (s16) is written, here, data and no function's
- * text */
-#if OPT_FIX_STORICH_CHICKEN
-DATA_AT(0x0605F4BC) const u8 x1jin01_benetram[2] = { 0x00, 0x4C };
-#endif
 #define f_0605E22C ((s32 (*)())FN(0x0605E22C))
 int f_0605E084(void);
 undefined4 f_0605E0E4(void);
