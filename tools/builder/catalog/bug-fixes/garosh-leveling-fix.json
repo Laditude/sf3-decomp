@@ -27,5 +27,6 @@
   "x-reference": {
     "translation_patcher_item": "Garosh Leveling Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "x-decided": "11-13 Nov 2026 (the user, item sheet): every story uses the S3 class rows of the foundation tables, which fixes S1 Hagane's MP at 21-30 (Work/analysis/growth_variations.md: the curves are otherwise the same on all discs); Garosh's level-30 HP value 0x0C becomes 0x79; no other growth oddities known; just change the value (no long tests for a known single value). The unpromoted stat-cap overflow is its own bug fix (stat-cap-fix)."
 }

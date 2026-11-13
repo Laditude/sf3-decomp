@@ -20,5 +20,6 @@
     "none": "On a real Saturn this depends on measurement: the slowdown may be real hardware limits that cannot be removed. It may end up emulator-only.",
     "cart": "On a real Saturn this depends on measurement: the slowdown may be real hardware limits that cannot be removed. It may end up emulator-only."
   },
-  "notes": "On real hardware this depends on measurement, and it may become emulator-only."
+  "notes": "On real hardware this depends on measurement, and it may become emulator-only.",
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): stabilise only, no higher frame rate (so much is tied to frames); done = no frame takes longer than 1/30 s in the named places: the waterfall battle (moving and spinning the camera there shows it), the train battle, the boat battles and S3 battle 1's ship."
 }
