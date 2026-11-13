@@ -2763,3 +2763,46 @@ LIB(E61, 0x0604C01C) void fx_ring33(u32 *p, s32 r1, s32 r2)
         F32(*p + o, 0x190) = 0;
     }
 }
+
+/* ---- written from block 59's copies (the ten summons, blocks 19-24, 30, 57-59): LIB(E59, addr) ---------------- */
+LIBSYM(E59, 0x0604C45C) extern s32 fx_vis_near;             /* the visibility pass's near depth */
+LIBSYM(E59, 0x0604C460) extern s32 fx_vis_far;              /* its far depth (near + 4.0) */
+LIBSYM(E59, 0x0604B154) extern void fx_tree_skin(u8 *n);     /* (the part tree walk; its object call is fx_obj_vis) */
+LIBSYM(E59, 0x0604CA20) extern s8 fx_vis_all;               /* every quad of the last object seen was inside the far depth */
+
+/* an object's quads sorted by depth (the summons' model, drawn a slice at a time): each quad's first point through
+ * the matrix; beyond the far depth its sort byte is 127, between the near and the far depth its attribute word gets
+ * 0x100, and a point inside the far depth clears the flag fx_vis_all */
+LIB(E59, 0x0604B0AC) void fx_obj_vis(EfObj *o)
+{
+    s32 pt[3];
+    s32 all = 1;
+    u32 i;
+    EfPoly *q = (EfPoly *)o->polys;
+    EfAttr *t = (EfAttr *)o->attrs;
+    for (i = 0; i < (u32)o->npolys; i++, q++, t++) {
+        s1st_13224(o->pts + (s16)q->v[0] * 12, pt);
+        if (pt[1] > fx_vis_far) {
+            t->sort = 127;
+        } else {
+            all = 0;
+            if (pt[1] > fx_vis_near)
+                t->atr |= 0x100;
+        }
+    }
+    if (!all)
+        fx_vis_all = 0;
+}
+
+/* one slice of the summon's model: the near depth moves back 1.0, the far depth is 4.0 beyond it, and the near
+ * side's model tree is drawn (fx_tree_skin with fx_obj_vis); returns the flag (1 when nothing was inside) */
+LIB(E59, 0x0604B1F8) s32 fx_vis_slice(void)
+{
+    fx_vis_all = 1;
+    fx_vis_near -= 0x10000;
+    fx_vis_far = fx_vis_near + 0x40000;
+    s1st_15676();
+    fx_tree_skin((u8 *)F32(EF_SIDE0, 16));
+    s1st_15650();
+    return fx_vis_all;
+}
