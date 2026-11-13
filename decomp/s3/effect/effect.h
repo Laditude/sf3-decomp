@@ -243,4 +243,7 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 #define x014_exp50          CALLF(0x06088258, void, (s32, s32))    /* export 50 (block 66: 30, 1) */
 #define s1st_debug_number   CALLF(FN1ST(0x06014354), void, (s32, s32, s32))   /* (value, x, y) in the debug text layer */
 
+/* ---- added for block 68 (e68.c) ---------------------------------------------------------------------------------- */
+#define sgl_num_to_cells    CALLF(FN1ST(0x0600CB34), void, (s32, u32))   /* a number in the debug text layer (value, cell) */
+
 #endif
