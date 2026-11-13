@@ -1,7 +1,7 @@
 # The SF3Sync builder: a guide for players
 
 **Status: in development, not yet released.** This guide describes the builder as it is planned and is kept up to
-date as it is built. Each section says what works today and what is still planned. Last updated 13 Nov 2026: the terms (Template, Base, switches, Options; see Terms). Before that, 11 Nov 2026 (later): the
+date as it is built. Each section says what works today and what is still planned. Last updated 13 Nov 2026 (later): the catalog's sections (Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks; see The tree). Earlier that day: the terms (Template, Base, switches, Options; see Terms). Before that, 11 Nov 2026 (later): the
 user's list of 66 items added to the catalog (a Difficulty mods folder, Randomizers, Tweaks groups), and the number of
 characters is no longer a setting: each character mod adds its own (up to 126).
 
@@ -12,9 +12,12 @@ These words mean the same thing in the builder, the catalog, the docs and the so
 | Term | What it is |
 |---|---|
 | **Template** | A preselection of mods: a starting point you pick on the left of the Build tab (Base, Complete, Definitive, Enhanced ...). A template's display name, such as "Definitive Edition", can still say edition; the concept is a template. (Older names: edition, preset.) |
-| **Base** | The untouched original game, rebuilt from source with nothing changed: the template the builder opens on. (Older name: the Reference template.) |
+| **Base** | The untouched original game, rebuilt from source with nothing changed. A developer item: shown only with "Show developer items" on. (Older name: the Reference template.) |
 | **Reference tables** | The comprehensive set of ids and tables every mod is keyed to (the unified tables of `UNIFICATION.md`). "Reference" is kept for this meaning only. |
-| **Core, Tweaks, Packages, Mods** | The catalog's sections, to come: the Build tab's tree will be regrouped under these. Today's tree has the folders described under The tree below. |
+| **Section** | One of the tree's top-level groups, in load order: Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks (the templates sit above them). Each has a load-order number, shown as a small number beside it |
+| **Core** | What every build has: the campaigns, the translation, unification, the chronological cut, the Extensions, the bug fixes and the quality-of-life changes. On by default and **locked**: you can open it and read every item, and change an item's Options, but not switch anything off |
+| **Extension** | A capacity extension in Core (the extended item list, the extended character list). You never switch one: the build turns on exactly the ones your mods need, and says why ("on because Item Additions adds items") |
+| **Package** | A group of mods inside a section that belong together (Randomizers, Difficulty, Expanded Blacksmith, Item Additions, Graphics, Debug) |
 | **Mod** | One change you can turn on or off: a fix, a quality-of-life change, a tweak, a campaign. |
 | **Component** | A part of the project a mod is made from or relies on (an engine part, a scene file, a data file). |
 | **Options** | A mod's own settings, such as a volume or a percentage. Shown as Options on the mod's page (the manifest field is still called `settings`). |
@@ -39,9 +42,9 @@ build; the project only supplies its own code, tools and data.
 | Scenario 2 (Japan, GS-9188) | anything with Scenario 2's story |
 | Scenario 3 (Japan, GS-9203) | every build: the rebuilt game runs on Scenario 3's engine |
 | Premium Disc (Japan, 6106979) | the Premium Disc's content |
-| The SF3 Translation Project's patch folders (your own download, from the project's own download page) | the English translation's text and art, and the patcher's optional items. The builder never supplies or bundles them: the English translation and artwork are mods under Text and art that need these folders. The builder reads the folders' data directly; the patcher program isn't needed |
+| The SF3 Translation Project's patch folders (your own download, from the project's own download page) | the English translation's text and the engine changes it needs (the Translation entry in Core, which appears only when the folder is linked). The builder never supplies or bundles them. The builder reads the folders' data directly; the patcher program isn't needed |
 
-Original (untranslated) Japanese discs are accepted. Without the English translation items for a scenario the build is in Japanese; the Build tab shows that as a plain note, not an error.
+Original (untranslated) Japanese discs are accepted. Without the translation patch folder linked (the Translation entry in Core) a scenario the build is in Japanese; the Build tab shows that as a plain note, not an error.
 
 Each disc slot takes **either the translation's English image of that disc or the original disc**. You only need the
 discs for what you build. For example, a Scenario 3 build needs only Scenario 3.
@@ -91,9 +94,7 @@ template, target, mods and options, and the discs it came from.
 
 ## Templates
 
-A template is a starting point. **The builder opens on Base**: the original Scenario 3 rebuilt with nothing on, so a
-plain build changes nothing. In every other template (Complete, Definitive, Enhanced) the **bug fixes that suit it are on by
-default**, together with whatever else that template turns on; you can switch any of them off. Everything except Base
+A template is a starting point, shown at the top of the tree. **The builder opens on Definitive.** Base, the original Scenario 3 rebuilt with nothing on (a plain build changes nothing), is a developer item: it shows only with "Show developer items" on. In every other template (Complete, Definitive, Enhanced) **Core is on**: the campaigns, fixes and quality-of-life changes that suit the template, which you can't switch off (a template lists no Core item itself; it only says which it leaves out). Beyond Core, a template turns on whatever else it names, and you can switch those off. Everything except Base
 is **planned** for now: you can choose it, plan with it and see its limits, but it can't be built yet.
 
 | Template | What it is | Status |
@@ -102,7 +103,7 @@ is **planned** for now: you can choose it, plan with it and see its limits, but 
 | **Definitive** | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. The **chronological cut is always included** (locked on): the game's new opening menu offers Scenario 1, 2, 3 or the chronological cut. Extras (character mods, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or an external backup cartridge, or go past it | planned |
 | **Enhanced** | for emulators: Definitive with the limits pushed (it starts with widescreen on; character mods may take the cast up to the engine's 126). The chronological cut is always included | planned |
 | **Gaidens** | four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. Need Scenarios 1-3; English only. In the tree: Gaidens. Chapters are chosen per Gaiden; individual battles can be left out | planned |
-| **Base** (Scenario 3), the default | the original Scenario 3 rebuilt from the project's source code with every change off, which plays like the original disc. Mods can't be added to it; choose another template for those | **can be built** in the Build tab (for now from the English translation's Scenario 3 image; building from the raw original discs comes later) |
+| **Base** (Scenario 3), developer only | the original Scenario 3 rebuilt from the project's source code with every change off, which plays like the original disc. Mods can't be added to it; choose another template for those | **can be built** in the Build tab (for now from the English translation's Scenario 3 image; building from the raw original discs comes later) |
 
 Planned targets: emulators first (Beetle Saturn / Mednafen, then SSF, Kronos, Yaba Sanshiro). A real Saturn with or
 without the 4 MB RAM cartridge comes next, and a native PC version is the long-term goal.
@@ -169,21 +170,18 @@ parked, known with no fix built yet, or fixed by an option you haven't turned on
 
 ## The tree
 
-Items are grouped by what they do:
+Items are grouped into sections. Top to bottom they are also the **load order** (the small number beside each section): Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks. The templates sit above Core.
 
-| Folder | What is in it |
+| Section | What is in it |
 |---|---|
-| **Templates** | the templates above (Complete has its own folder) |
-| **Game content** | the campaigns, the Premium Disc's content, the chronological cut (always on in Definitive and Enhanced), **Sync battles** (optional, off by default: the battles two heroes fight at once are played from both sides), the extended item list, the **Characters** folder (each added character is its own mod), and the patcher's story changes |
-| **Gaidens** | the four side stories |
-| **Bug fixes** | (this section starts **closed** in the tree; open it to see or change them) fixes in the engine and the translation patcher's fixes, and the project's own (Remove Slowdown, which depends on measurement on a real Saturn and may become emulator-only) |
-| **Quality of life** | small improvements: the patcher's, and the project's own (Looping Music, Resistance Icons, Enemy Status, Weapon Rank, Sprite Portraits ...) |
-| **Tweaks** | changes to how the game plays, all off unless you tick them: **Centaurs move further in sand** (a patcher item) and the original game's debug buttons as separate items: **Instant win** (hold Z in a battle), **Instant defeat** (hold Y), **Defeat the first target** (hold X), **Defeat the current unit** (hold Start), **Walk through walls** (hold Z on the field), **Control monsters in combat scenes** (Start on controller 2) and **Scenario 2 battle 215's cutscenes on demand** (X, Y, Z on controller 2). The project's own tweaks sit in groups: **Headquarters** (a record point, church and kiosks), **Blacksmith** (choose, purchase, temper weapons), **Interface** (Weapon XP, Friendship Counter), **Sound** (StHA Music needs a Shining the Holy Ark (USA) disc, an optional input the disc list can't take yet; Revised Soundtrack; English and Japanese Voices, which can't be used together); also Enemy Levelling, Haggle Adjustment, Restored Friendships, Missing Weapons and Unhidden HP. All planned |
-| **Difficulty mods** | ways to make the games harder, all off unless ticked: Turnbased Combat, Permadeath and Chapter Death (not together), Hidden HP, Hidden MP and Hidden Stats (Hidden HP can't be used with Unhidden HP, Hidden Stats not with Enemy Status), Starting Weapon and Single Weapon (not together), Enemy Friendship, Enemy Specials. All planned |
-| **Display** | widescreen and the **New opening menu** (a placeholder: its design comes later) |
-| **Text and art** | the English translation and artwork items (they need the translation's patch folders, your own download, set on the Discs tab), and **Rename characters** (change the names of characters other than the heroes in a table in the builder; written into the game's text when it builds, in every template) |
-| **Randomizers** | the character, class, item, magic, friendship, growth and special randomizers (each its own item; planned) |
-| **Developer** | for testing: the **Debug menu** (its own mod: the options button opens the developers' menu with Scn, Flg, Prm, Itm, Sav, Lod, Snd, 12P and Cfg); hidden unless "Show developer items" is on |
+| **Templates** | the templates above (Complete has its own folder). Base shows only with "Show developer items" on |
+| **Core** (1) | starts **closed** and is **locked**: you can open it and read every item, and change the Options of an item that has some, but nothing in it can be switched off. Subsections: **Campaigns** (each linked disc appears as its campaign: Scenario 1, 2 and 3 and the Premium Disc; a disc that isn't linked on the Discs tab doesn't appear), **Translation** (appears only when the translation patch folder is linked: the English text and the engine changes it needs; it isn't a mod), **Unification** (Jane's Premium Disc data, the Premium Disc friendship rates and specials, and a placeholder, Unification decisions, that points to `docs/UNIFICATION.md`), **Chronology** (the chronological cut; only in a template with more than one campaign), **Extensions** (the extended item list and the extended character list; they switch on by themselves and show why), **Bug fixes** (engine fixes and the translation patcher's, and the project's own, Remove Slowdown included, which depends on measurement on a real Saturn and may become emulator-only; Healer XP is one item) and **Quality of life** (Looping Music, Resistance Icons, Enemy Status, Weapon Rank, Sprite Portraits, Reserves in shops and in town ...) |
+| **Gaiden** (2) | the four side stories (Prelude, Aspia, Destonia, Bulzome). Close to campaigns of their own, so they load right after Core |
+| **Sync** (3) | mods only for the synchronous campaign, adding what a 1 > 2 > 3 progression can't have: **Sync battles** (optional, off by default: the battles two heroes fight at once are played from both sides), **Jane's integration** (Jane can equip Staff, Rod, Wand and Ankh at every promotion stage), **Unpromoted Classes** (unpromoted stats, art and data for characters who join already promoted) and a **Characters** package, empty for now. All planned |
+| **Characters** (4) | each added character is its own mod (today an example that adds one) |
+| **Packages** (5) | **Randomizers**, **Difficulty** (the harder-game mods), **Expanded Blacksmith** (what the blacksmith does, the Silver Beak in Scenario 1 and the HQ blacksmith) and **Item Additions** (the cheat-only weapons) |
+| **Mods** (6) | empty for now; your own mods show here |
+| **Tweaks** (7) | changes to how the game plays, all off unless you tick them: **Centaurs move further in sand** (a patcher item) and the original game's debug buttons as separate items: **Instant win** (hold Z in a battle), **Instant defeat** (hold Y), **Defeat the first target** (hold X), **Defeat the current unit** (hold Start), **Walk through walls** (hold Z on the field), **Control monsters in combat scenes** (Start on controller 2) and **Scenario 2 battle 215's cutscenes on demand** (X, Y, Z on controller 2). The project's own tweaks sit in groups: **Headquarters** (a record point, church and kiosks), **Interface** (Weapon XP, Friendship Counter), **Sound** (StHA Music needs a Shining the Holy Ark (USA) disc, an optional input the disc list can't take yet; Revised Soundtrack; English and Japanese Voices, which can't be used together); also Enemy Levelling, Haggle Adjustment, Haggled items become deals, Restored Friendships, Missing Weapons, Consistent Equipment, Elbesem's Light, Quiet Walcuray, Rename characters (change the names of characters other than the heroes in a table in the builder; written into the game's text when it builds, in every template), the character-control items (Control Domaric and his guards, Melinda, Rogan, Kahn, Donhort) and Unhidden HP. Two packages: **Graphics** (widescreen and the New opening menu, a placeholder) and **Debug** (developer only, shown with "Show developer items" on: the original game's debug buttons above, and the Debug menu, the options button's developers' menu with Scn, Flg, Prm, Itm, Sav, Lod, Snd, 12P and Cfg). All planned |
 
 Each mod has a small badge: **SF3Sync** (the project's own), **Premium Disc** (a fix Sega made there, brought to the
 whole game) or **Translation patcher** (an item of the SF3 Translation Project's patcher). Mods you add yourself
