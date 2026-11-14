@@ -20,7 +20,9 @@ def main():
     if not os.path.isfile(cue): sys.exit(f'{cue}: not found')
     sys.path.insert(0, os.path.join(REPO, 'tools', 'text'))
     import x5lib
-    x5lib.DISCS['S3'] = os.path.splitext(cue)[0] + '.bin'
+    # decomp_image.py reads the original disc's tag (x5lib.original('S3') = 'S3JP' since 12 Nov 2026), so both point
+    # at the player's image
+    x5lib.DISCS['S3'] = x5lib.DISCS[x5lib.original('S3')] = os.path.splitext(cue)[0] + '.bin'
     sys.argv = [TOOL] + rest
     runpy.run_path(TOOL, run_name='__main__')
 
