@@ -481,7 +481,7 @@ h4.gold { font-size: 14.5px; margin: 18px 0 6px; }
 /* step 1: the template tiles and the link fields */
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 /* Definitive and Enhanced: the top row, two columns each and wider (the whole painting, top third kept in view) */
-.tile.big { grid-column: span 2; aspect-ratio: 4 / 3; background-position: center 50%; }
+.tile.big { grid-column: span 2; aspect-ratio: 4 / 3; background-position: center 50%; background-size: 90% auto; }
 .tile.big.has-art .tile-name { font-size: 15px; padding: 30px 10px 11px; }
 .tile:not(.big).has-art .tile-name { font-size: 11.5px; padding: 22px 6px 8px; }
 .tile {
