@@ -5,7 +5,7 @@ stage change and the MP held at 0 (so the AI attacks rather than casts) are not 
 
     python weapontest.py PACK OUT_DIR [--slot 7] [--model N] [--special] [--every 2] [--skip 0]
 
---model N: the pack's weapon slot N is the one the unit holds (its other models moved aside for the test); --special:
+--model N: the pack's weapon slot N filmed (put in every weapon slot of a copy, so whatever the unit equips shows it); --special:
 keep the unit's MP (it may cast or use a special instead); --skip: pass over the unit's first attacks (a wide camera).
 -> OUT_DIR/attack.gif, OUT_DIR/frames/, OUT_DIR/result.json. Needs the S3 disc image (GS-9203) and Beetle (emu/)."""
 import os, sys, json, struct, shutil, argparse, zlib
@@ -25,12 +25,17 @@ def image(pack, out, slot=7, model=None, cue=CUE):
     from s3_swap import Disc, Mod
     img = os.path.join(out, 'img')
     src = pack
-    if model and model != 1:                  # the chosen weapon's model as the pack's first (the unit holds slot 1)
+    if model:
+        # the chosen weapon's model in every weapon slot: the unit holds whatever its own character equips, which
+        # needn't be weapon slot 1 (Julian's sword picked Medion's 4th model, his own sword, 14 Nov)
         src = os.path.join(out, 'pack'); shutil.rmtree(src, ignore_errors=True); shutil.copytree(pack, src)
         for st in os.listdir(src):
-            a, b = os.path.join(src, st, 'model1'), os.path.join(src, st, f'model{model}')
-            if os.path.isdir(a) and os.path.isdir(b):
-                os.rename(a, a + '_'); os.rename(b, a); os.rename(a + '_', b)
+            chosen = os.path.join(src, st, f'model{model}', 'model.x8')
+            if not os.path.isfile(chosen): continue
+            data = open(chosen, 'rb').read()
+            for k in range(1, 5):
+                p = os.path.join(src, st, f'model{k}', 'model.x8')
+                if os.path.isfile(p) and k != model: open(p, 'wb').write(data)
     m = importer.load(os.path.join(src, 'character.json'))
     disc = Disc(randomize.track1(cue)); t = cast.Tables(disc); mod = Mod(disc)
     packart.put_models(disc, t, mod, slot, src, m['meta'])
