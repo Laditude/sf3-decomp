@@ -465,7 +465,7 @@ h4.gold { font-size: 14.5px; margin: 18px 0 6px; }
 .wiz-pages { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .wiz-page { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 20px; }
 .wiz-cols { display: grid; gap: 16px; flex: 1; min-height: 0; }
-.link-cols { grid-template-columns: minmax(280px, 420px) minmax(0, 1fr); }
+.link-cols { grid-template-columns: minmax(300px, 480px) minmax(0, 1fr); }
 .build-cols { grid-template-columns: minmax(300px, 460px) minmax(0, 1fr); }
 .mods-cols { grid-template-columns: 200px minmax(0, 1fr) minmax(300px, 370px); }
 .one-col { grid-template-columns: minmax(0, 960px); }
@@ -479,13 +479,21 @@ h4.gold { font-size: 14.5px; margin: 18px 0 6px; }
 .wiz-foot .btn { height: 34px; min-width: 96px; }
 
 /* step 1: the template tiles and the link fields */
-.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .tile {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 112px; padding: 14px 10px;
-  border-radius: 12px; border: 1px solid var(--border); background: var(--surface-3); color: var(--text); font: inherit; cursor: pointer; text-align: center;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; aspect-ratio: 2 / 3; padding: 10px 8px; overflow: hidden;
+  border-radius: 12px; border: 1px solid var(--border); background: var(--surface-3) center / cover no-repeat; color: var(--text); font: inherit; cursor: pointer; text-align: center;
 }
-.tile:hover { border-color: var(--border-strong); background: var(--surface); }
-.tile.on { background: var(--gold-soft); border-color: var(--gold-line); box-shadow: inset 0 0 0 1px var(--gold-line); }
+.tile:hover { border-color: var(--border-strong); background-color: var(--surface); }
+.tile.on { background-color: var(--gold-soft); border-color: var(--gold-line); box-shadow: inset 0 0 0 2px var(--gold), 0 0 0 1px var(--gold-line); }
+.tile:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.tile.has-art { justify-content: flex-end; padding: 0; }
+.tile.has-art .tile-name { width: 100%; padding: 26px 8px 9px; font-size: 13px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); background: linear-gradient(to top, rgba(0, 0, 0, .88), rgba(0, 0, 0, .55) 55%, transparent); }
+.tile.has-art .tile-tag { background: rgba(0, 0, 0, .6); padding: 1px 6px; border-radius: 99px; top: 6px; right: 6px; }
+.panel.has-bg { background-image: linear-gradient(color-mix(in srgb, var(--surface-2) 90%, transparent), color-mix(in srgb, var(--surface-2) 90%, transparent)), var(--panel-art); background-size: cover; background-position: center; }
+.wiz-headright { margin-left: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.wiz-dev { font-size: 11px; color: var(--text-3); opacity: .8; }
+.wiz-dev:hover, .wiz-dev:focus-within { opacity: 1; color: var(--text-2); }
 .tile-icon { width: 34px; height: 34px; color: var(--gold); stroke-width: 1.6; }
 .tile-name { font-weight: 700; line-height: 1.25; }
 .tile-tag { position: absolute; top: 6px; right: 8px; font-size: 10.5px; font-weight: 600; color: var(--planned); }

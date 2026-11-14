@@ -38,7 +38,7 @@ export const store = {
     this.catalog = state.catalog;
     this.settings = state.settings;
     this.defaults = state.defaults;
-    this.info = { version: state.version, from_repo: state.from_repo, data_dir: state.data_dir, user_mods: state.user_mods };
+    this.info = { version: state.version, from_repo: state.from_repo, data_dir: state.data_dir, user_mods: state.user_mods, art: state.art || [] };
     const sel = state.settings.selection || {};
     const templates = this.templates();
     // the default template is the one marked "default" (Definitive); a developer template (Base) is the player's choice only with developer items on

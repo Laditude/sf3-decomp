@@ -27,10 +27,12 @@ export function mountBuild(view) {
   const count = h('div', { class: 'wiz-count' });
   const mark = h('div', { class: 'wiz-mark' });
   const lang = h('div', { class: 'wiz-lang', title: 'The language the build\'s text will be' });
+  const dev = h('label', { class: 'check wiz-dev', title: 'Show the Base template (and the Debug mods): for development' },
+    h('input', { type: 'checkbox', onchange: e => store.setShowDeveloper(e.target.checked) }), 'Developer Template');
   const stepper = h('ol', { class: 'wiz-steps', 'aria-label': 'Steps' }, STEPS.map((s, i) => h('li', null, h('button', {
     class: 'wiz-step', type: 'button', dataset: { step: s.id }, onclick: () => goStep(s.id), 'aria-label': `Step ${i + 1} of ${STEPS.length}: ${s.label}`,
   }, h('span', { class: 'n' }, String(i + 1)), h('span', { class: 'l' }, s.label)))));
-  const head = h('header', { class: 'wiz-head' }, mark, h('div', { class: 'wiz-titles' }, title, count), stepper, lang);
+  const head = h('header', { class: 'wiz-head' }, mark, h('div', { class: 'wiz-titles' }, title, count), stepper, h('div', { class: 'wiz-headright' }, dev, lang));
   const pages = h('div', { class: 'wiz-pages' });
   const prev = h('button', { class: 'btn', type: 'button', onclick: () => move(-1) }, '← Previous');
   const next = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => move(1) }, 'Next →');
@@ -81,6 +83,8 @@ export function mountBuild(view) {
       p.page.hidden = x.id !== step;
       if (p.left) p.left.hidden = x.id !== step;
     }
+    dev.hidden = step !== 'link';
+    dev.querySelector('input').checked = store.showDeveloper();
     prev.hidden = i === 0;
     next.hidden = i === STEPS.length - 1;
     if (changed && parts[step].onShow) parts[step].onShow();
@@ -95,6 +99,7 @@ export function mountBuild(view) {
   }
   title.tabIndex = -1;
   store.on('discs', language);
+  store.on('developer', () => { dev.querySelector('input').checked = store.showDeveloper(); });
   store.on('catalog', () => { language(); sync(); });
   whenShown('build', sync);
   language();
