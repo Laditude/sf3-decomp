@@ -22,85 +22,127 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import x8view, makepack, rigs
 
-MAIN = ('head', 'neck', 'chest', 'waist', 'pelvis', 'horse', 'upper arm', 'forearm', 'hand', 'thigh', 'shin', 'foot')
-UPPER = ('head', 'neck', 'chest', 'waist', 'hair', 'back')            # placed with the shoulder line
-LIMB_TOP = {'upper arm': 'shoulder', 'forearm': 'elbow', 'hand': 'wrist', 'thigh': 'hip', 'shin': 'knee', 'foot': 'ankle'}
+MAIN = ('head', 'neck', 'chest', 'waist', 'pelvis', 'horse', 'shoulder', 'upper arm', 'forearm', 'hand', 'thigh', 'shin',
+        'foot')
+LIMB_TOP = {'shoulder': 'shoulder', 'upper arm': 'shoulder', 'forearm': 'elbow', 'hand': 'wrist', 'thigh': 'hip',
+            'shin': 'knee', 'foot': 'ankle'}
 SEGMENT = {'upper arm': ('shoulder', 'elbow'), 'forearm': ('elbow', 'wrist'), 'thigh': ('hip', 'knee'),
            'shin': ('knee', 'ankle')}
+TURN_AS = {'shoulder': 'upper arm', 'hand': 'forearm'}      # pieces with no segment of their own turn with this one
 LIMITS = dict(polygons=512, mesh=x8view.MESH_MAX, textures=makepack.TEX_SIDE)   # the defender limit; the buffers
 
 
+def base_role(role):
+    """'shin 2' -> 'shin', 'forearm 2' -> 'forearm' (extra segments go with the main one)"""
+    return role.split(' ')[0] if role.startswith(('shin ', 'forearm ')) else role
+
+
+def is_main(role): return base_role(role) in MAIN
+
+
 def _key(p):
-    """a part's role and side ('' for the middle; a centaur's legs 'front left' ...)"""
+    """a part's role and side ('' for the middle; a centaur's legs 'front left'; its horse bodies 'front', 'back')"""
     return p['role'], p['side']
 
 
 def gear_parts(host, others):
-    """the rig's parts that belong to its weapon: those not drawn the same in its other weapon slots (bow limbs,
-    arrows, a quiver that changes) -> set of part numbers"""
-    H = x8view.Model(host)
-    if not others: return set()
-    # by geometry (the slots number their parts differently: Kate's bow slot has one more); a part missing from ANY
-    # other slot changes with the weapon (Kate's bow limbs are in her shell slot too, not in her crossbow slot)
-    sets = [{(tuple(pts), len(polys)) for pts, polys in x8view.Model(o).parts if pts} for o in others]
-    return {i for i, (pts, polys) in enumerate(H.parts) if pts and any((tuple(pts), len(polys)) not in s for s in sets)}
+    """the rig's weapon gear (rigs.weapon_gear): kept for older callers"""
+    return rigs.weapon_gear(host, others)
 
 
 def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
-    """-> {assign: {host part: [donor parts]}, fold: [host parts], keep: [host parts], mode, notes}"""
+    """-> {assign: {host part: [donor parts]}, fold: [host parts], keep: [host parts], notes}. The survey marks each
+    model's weapon gear ("gear": parts that change between its character's weapon slots, held): the rig's stays,
+    the character's is left out (its bow is not the new weapon)"""
     notes = []
     if drig['family'] != hrig['family'] or drig['family'] == 'other':
         raise ValueError(f'a {drig["family"]} character on a {hrig["family"]} rig: not offered')
     dparts, hparts = drig['parts'], hrig['parts']
-    hmain = {_key(p): p['part'] for p in hparts if p['role'] in MAIN}
-    dmain = {_key(p): p['part'] for p in dparts if p['role'] in MAIN}
+    hmain = {_key(p): p['part'] for p in hparts if is_main(p['role'])}
+    dmain = {_key(p): p['part'] for p in dparts if is_main(p['role'])}
     assign = {}
     for k, hp in hmain.items():
         if k in dmain: assign[hp] = [dmain[k]]
-    # the character's main pieces the rig lacks merge into the nearest the rig has (no waist: into the chest)
-    near = {'neck': ['head', 'chest'], 'waist': ['chest', 'pelvis'], 'pelvis': ['waist', 'chest'],
-            'chest': ['waist'], 'forearm': ['upper arm', 'hand'], 'hand': ['forearm']}
+    # the character's main pieces the rig lacks merge into the nearest the rig has: no waist into the chest, a
+    # second shin into the shin, a shoulder pad into the upper arm, the hindquarters into the one horse body
+    near = {'neck': ['head', 'chest'], 'waist': ['chest', 'pelvis'], 'pelvis': ['waist', 'chest'], 'chest': ['waist'],
+            'forearm': ['upper arm', 'hand'], 'hand': ['forearm'], 'shoulder': ['upper arm'], 'upper arm': ['shoulder'],
+            'thigh': ['shin', 'foot'], 'shin': ['thigh', 'foot'], 'foot': ['shin']}   # Primula's hind legs: one part
     for k, dp in dmain.items():
         if k in hmain: continue
-        tgt = next((hmain[(n, k[1])] for n in near.get(k[0], []) if (n, k[1]) in hmain), None)
+        role, side = k
+        tries = [(n, side) for n in ([base_role(role)] if base_role(role) != role else [])
+                 + near.get(role, near.get(base_role(role), []))]
+        if role == 'horse': tries += [('horse', x) for x in ('', 'front', 'back') if x != side]
+        tgt = next((hmain[t] for t in tries if t in hmain), None)
         if tgt is not None: assign.setdefault(tgt, []).append(dp)
-        else: notes.append(f'its {k[1]} {k[0]} has no place on this rig: left out'.replace('  ', ' '))
-    # the character's extras: into the rig part its region's main piece went to
+        else: notes.append(f'its {side} {role} has no place on this rig: left out'.replace('  ', ' '))
+    # the character's extras: into the rig part its region's piece went to (its own weapon gear left out)
     region_main = {'hair': 'head', 'back': 'chest', 'hips': 'pelvis', 'tail': 'horse'}
+    limbs = ('shoulder', 'upper arm', 'forearm', 'hand', 'thigh', 'shin', 'foot')
+    dropped = 0
+    # a part lying mostly below the feet at rest is put in place by its own bone's animation (Hayward's and Bernard's
+    # quiver hangs 7 below their feet until their animation lifts it to the back): the rig's animation won't, so it
+    # would hang through the floor. One or two such parts; more is a hem the survey's feet stand above (Gracia's robe)
+    feet_y = [p['box'][1][1] for p in dparts if base_role(p['role']) == 'foot']
+    floor = max(feet_y) if feet_y else None
+    low = [p['part'] for p in dparts if floor is not None and not is_main(p['role']) and p['role'] not in ('weapon', 'gear')
+           and p['box'][1][1] - floor > (p['box'][1][1] - p['box'][0][1]) / 2]
+    if len(low) > 2: low = []
     for p in dparts:
-        if p['role'] in MAIN or p['role'] == 'weapon': continue
+        if is_main(p['role']) or p['role'] == 'weapon' or p['part'] in low: continue
+        if p['role'] == 'gear': dropped += 1; continue
         if p['role'] in ('arm extra', 'leg extra'):
-            # the limb piece it lies nearest, same side
-            c = [q for q in dparts if q['role'] in ('upper arm', 'forearm', 'hand', 'thigh', 'shin', 'foot')
-                 and q['side'] == p['side']]
+            c = [q for q in dparts if base_role(q['role']) in limbs and q['side'] == p['side']]
             ctr = [(a + b) / 2 for a, b in zip(*p['box'])]
             m = min(c, key=lambda q: math.dist(ctr, [(a + b) / 2 for a, b in zip(*q['box'])]), default=None)
             k = _key(m) if m else None
+            if k and k not in hmain: k = next(((n, k[1]) for n in [base_role(k[0])] + near.get(k[0], []) if (n, k[1]) in hmain), k)
         else:
             want = region_main.get(p['role'])
-            k = (want, '') if want else None
+            k = (want, p['side'] if want == 'horse' else '') if want else None
+            if want == 'horse' and k not in hmain: k = next((('horse', x) for x in ('', 'front', 'back') if ('horse', x) in hmain), k)
             if k not in hmain and want == 'pelvis': k = ('chest', '')
         tgt = hmain.get(k) if k else None
-        if tgt is not None and tgt in assign: assign[tgt].append(p['part'])
+        # a rig piece the character has nothing of its own for carries the extras alone (Kate's skirt on Zero's
+        # pelvis: her waist went into his chest)
+        if tgt is not None: assign.setdefault(tgt, []).append(p['part'])
         else: notes.append(f'its part {p["part"]} ({p["role"]}) has no place: left out')
-    gear = gear_parts(host, host_others) if keep_gear else set()
+    if dropped: notes.append(f'its own weapon gear left out ({dropped} parts)')
+    if low: notes.append(f'its parts {", ".join(map(str, low))} lie below its feet until its own animation lifts '
+                         f'them: left out')
     keep, fold = [], []
     for p in hparts:
         i = p['part']
         if i in assign: continue
-        # the weapon's own pieces: on the arm (bow limbs, a string) or hung from no body bone (Kate's flying arrow);
-        # what changes between weapon slots on the back or the hips folds (Zero's wings, a quiver)
-        held = p['role'] in ('arm extra', 'other') or p.get('free')
-        if p['role'] == 'weapon' or (i in gear and held): keep.append(i)
+        if p['role'] == 'weapon' or (keep_gear and p['role'] == 'gear'): keep.append(i)
         else: fold.append(i)
     return dict(assign=assign, fold=fold, keep=keep, family=hrig['family'], notes=notes)
 
 
+def _rotation(u, v):
+    """the 3 x 3 rotation turning direction u onto direction v"""
+    nu, nv = math.sqrt(sum(x * x for x in u)) or 1, math.sqrt(sum(x * x for x in v)) or 1
+    a = [x / nu for x in u]; b = [x / nv for x in v]
+    c = sum(x * y for x, y in zip(a, b))
+    w = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    sn = math.sqrt(sum(x * x for x in w))
+    if sn < 1e-9:
+        return [[1, 0, 0], [0, 1, 0], [0, 0, 1]] if c > 0 else [[-1, 0, 0], [0, -1, 0], [0, 0, 1]]
+    k = [x / sn for x in w]
+    K = [[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]]
+    K2 = [[sum(K[i][m] * K[m][j] for m in range(3)) for j in range(3)] for i in range(3)]
+    return [[(1 if i == j else 0) + sn * K[i][j] + (1 - c) * K2[i][j] for j in range(3)] for i in range(3)]
+
+
+def _apply(R, p): return tuple(sum(R[i][j] * p[j] for j in range(3)) for i in range(3))
+
+
 def _transform(drig, hrig):
-    """{donor part: function (x, y, z) -> (x, y, z)} for the placing in the module's notes"""
+    """-> function part -> (point function, rotation or None) for the placing in the module's notes"""
     dp, hp = drig['points'], hrig['points']
     if drig['family'] == 'centaur':
-        return lambda part: (lambda p: p)
+        return lambda part: ((lambda p: p), None)
     s = hrig['measures']['height'] / drig['measures']['height']
     mid = lambda P, a, b: [(u + v) / 2 for u, v in zip(P[a], P[b])]
     dsh, hsh = mid(dp, 'shoulder left', 'shoulder right'), mid(hp, 'shoulder left', 'shoulder right')
@@ -113,30 +155,48 @@ def _transform(drig, hrig):
     def upper(p):
         return (hsh[0] + s * (p[0] - dsh[0]), hsh[1] + s * (p[1] - dsh[1]), hsh[2] + s * (p[2] - dsh[2]))
 
+    def segment(role, side):
+        """(the turn, the scale) of a limb segment: the character's segment direction turned onto the rig's, its
+        length scaled to the rig's (within a quarter of the body's scale)"""
+        e0, e1 = SEGMENT[role]
+        da, db = dp.get(f'{e0} {side}'), dp.get(f'{e1} {side}')
+        ha, hb = hp.get(f'{e0} {side}'), hp.get(f'{e1} {side}')
+        if not (da and db and ha and hb): return None, s
+        R = _rotation([db[i] - da[i] for i in range(3)], [hb[i] - ha[i] for i in range(3)])
+        k = math.dist(ha, hb) / (math.dist(da, db) or 1)
+        return R, min(max(k, 0.8 * s), 1.25 * s)
+
     def limb(role, side):
         top = LIMB_TOP[role]
         a, b = dp.get(f'{top} {side}'), hp.get(f'{top} {side}')
-        if not a or not b: return upper
-        k = s
-        if role in SEGMENT:
-            e0, e1 = SEGMENT[role]
-            da, db = dp.get(f'{e1} {side}'), hp.get(f'{e1} {side}')
-            if da and db:
-                k = math.dist(b, db) / (math.dist(a, da) or 1)
-                k = min(max(k, 0.8 * s), 1.25 * s)             # a segment no more than a quarter off the body's scale
+        if not a or not b: return upper, None
+        seg = role if role in SEGMENT else TURN_AS.get(role)
+        R, k = segment(seg, side) if seg else (None, s)
+        if role == 'foot': R, k = None, s                    # the feet stay flat on the floor
         shift = dz if role in ('thigh', 'shin', 'foot') else 0.0
-        return lambda p: (b[0] + k * (p[0] - a[0]), b[1] + k * (p[1] - a[1]), b[2] + shift + k * (p[2] - a[2]))
+        if R is None:
+            return (lambda p: (b[0] + k * (p[0] - a[0]), b[1] + k * (p[1] - a[1]), b[2] + shift + k * (p[2] - a[2]))), None
+        def f(p):
+            q = _apply(R, (p[0] - a[0], p[1] - a[1], p[2] - a[2]))
+            return (b[0] + k * q[0], b[1] + k * q[1], b[2] + shift + k * q[2])
+        return f, R
 
     def pelvis(p):
         return (s * (p[0] - dhip[0]), hhip[1] + s * (p[1] - dhip[1]), hhip[2] + dz + s * (p[2] - dhip[2]))
 
     def f(part):
         r = roles.get(part)
-        if r is None: return upper
-        role, side = r['role'], r['side']
+        if r is None: return upper, None
+        role, side = base_role(r['role']), r['side']
         if role in LIMB_TOP and side: return limb(role, side)
-        if role in ('pelvis', 'hips'): return pelvis
-        return upper
+        if role in ('arm extra', 'leg extra') and side:
+            # an extra moves with the limb piece it lies nearest
+            c = [q for q in drig['parts'] if base_role(q['role']) in LIMB_TOP and q['side'] == side]
+            ctr = [(x + y) / 2 for x, y in zip(*r['box'])]
+            m = min(c, key=lambda q: math.dist(ctr, [(x + y) / 2 for x, y in zip(*q['box'])]), default=None)
+            if m: return limb(base_role(m['role']), side)
+        if role in ('pelvis', 'hips'): return pelvis, None
+        return upper, None
     return f
 
 
@@ -151,13 +211,20 @@ def put_parts(host, donor, hp, dps, xf_of):
     pts, nrm, polys, attrs, base = [], [], bytearray(), bytearray(), 0
     for dp in dps:
         pt, npt, pl, npl, at, vn = allrec[dp]
-        f = xf_of(dp)
+        f, R = xf_of(dp)
         for k in range(npt):
             p = tuple(v / 65536 for v in struct.unpack_from('>3i', dm, pt + 12 * k))
             pts.append(struct.pack('>3i', *(round(v * 65536) for v in f(p))))
-            nrm.append(dm[vn + 6 * k:vn + 6 * k + 6] if vn else b'\0\0\x10\0\0\0')
+            if vn and R is not None:             # the vertex normal turned with the piece
+                n = _apply(R, struct.unpack_from('>3h', dm, vn + 6 * k))
+                nrm.append(struct.pack('>3h', *(max(-32768, min(32767, round(x))) for x in n)))
+            else:
+                nrm.append(dm[vn + 6 * k:vn + 6 * k + 6] if vn else b'\0\0\x10\0\0\0')
         for k in range(npl):
             q = bytearray(dm[pl + 20 * k:pl + 20 * k + 20])
+            if R is not None:                    # and the face normal
+                n = _apply(R, struct.unpack_from('>3i', q, 0))
+                struct.pack_into('>3i', q, 0, *(round(x) for x in n))
             v = struct.unpack_from('>4H', q, 12)
             struct.pack_into('>4H', q, 12, *(x + base for x in v))
             polys += q

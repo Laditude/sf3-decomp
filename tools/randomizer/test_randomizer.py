@@ -1269,15 +1269,27 @@ class MakePack(unittest.TestCase):
         med = makepack.sub_models(d, t, ids['Medion'], 0)[0]
         kate = [v for k, v in sorted(makepack.sub_models(d, t, ids['Kate'], 1).items())]
         waltz = makepack.sub_models(d, t, ids['Waltz'], 1)[0]
-        rm, rk, rw = rigs.survey(med), rigs.survey(kate[0]), rigs.survey(waltz)
+        gear = wm.gear_parts(kate[0], kate[1:])
+        self.assertTrue({10, 11, 12, 13, 14} <= gear)                        # her bow limbs: not in her crossbow slot
+        rm, rk, rw = rigs.survey(med), rigs.survey(kate[0], gear=gear), rigs.survey(waltz)
         self.assertEqual((rm['family'], rk['family'], rw['family']), ('humanoid', 'humanoid', 'centaur'))
         self.assertTrue(rm['complete'] and rk['complete'])
         roles = {p['part']: p['role'] for p in rm['parts']}
         self.assertEqual((roles[14], roles[7], roles[0], roles[16]), ('head', 'chest', 'pelvis', 'weapon'))
         self.assertEqual(sorted(p['side'] for p in rm['parts'] if p['role'] == 'thigh'), ['left', 'right'])
         self.assertGreater(rk['measures']['chest over hips z'], 0.8)        # Kate's legs stand forward of her chest
-        gear = wm.gear_parts(kate[0], kate[1:])
-        self.assertTrue({10, 11, 12, 13, 14} <= gear)                        # her bow limbs: not in her crossbow slot
+        # Zero's talons (a toe in front, a spur behind, parting at the ankle) are two feet, not a horse's four
+        self.assertEqual(rigs.survey(makepack.sub_models(d, t, ids['Zero'], 1)[0])['family'], 'humanoid')
+        # Waltz on Donhort's spear: all of the horse taken, Waltz's own bow left out
+        wsub = [v for k, v in sorted(makepack.sub_models(d, t, ids['Waltz'], 1).items())]
+        don = [v for k, v in sorted(makepack.sub_models(d, t, ids['Donhort'], 1).items())]
+        rw = rigs.survey(waltz, gear=rigs.weapon_gear(waltz, wsub[1:]))
+        rd = rigs.survey(don[1], gear=rigs.weapon_gear(don[1], [don[0]] + don[2:]))
+        self.assertTrue(any(p['role'] == 'gear' for p in rw['parts']))
+        pw = wm.plan(waltz, rw, don[1], rd)
+        took = {i for v in pw['assign'].values() for i in v}
+        self.assertTrue({p['part'] for p in rw['parts'] if p['role'].startswith(('horse', 'thigh', 'shin', 'foot'))} <= took)
+        self.assertFalse({p['part'] for p in rw['parts'] if p['role'] == 'gear'} & took)
         pl = wm.plan(med, rm, kate[0], rk, kate[1:])
         out, rep = wm.build(med, rm, kate[0], rk, pl)
         self.assertLessEqual(rep['polygons'], 512); self.assertLessEqual(rep['mesh'], 0x8000)
