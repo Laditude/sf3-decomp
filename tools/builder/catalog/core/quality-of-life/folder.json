@@ -1,5 +1,6 @@
 {
   "name": "Quality of life",
   "order": 7,
-  "description": "Small changes that make the games nicer to play. Part of Core, so always on where it applies."
+  "description": "Small changes that make the games nicer to play. Part of Core, but not locked: each is on by default and you can switch any of them off.",
+  "locked": false
 }

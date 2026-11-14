@@ -35,16 +35,16 @@ Each folder under `catalog/` is a folder of the tree. A `folder.json` in it name
 | `section` | true on a top-level folder that is a section (Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks). A section's place among the sections (1, 2, ...) is its load-order number, shown in the tree and used by the plan. A top-level folder that is not a section (Templates; `"load": false` also keeps one out) is not loaded; the check reports a mod outside a section (a player's mod outside one goes under Mods) |
 | `package` | true on a folder that is a package: a group of mods that belong together inside a section (Randomizers, Difficulty, Expanded Blacksmith, Item Additions, Graphics, Debug). Shown as a "Package" badge |
 | `collapsed` | the folder starts closed (Core, Bug fixes). A player's own open/closed choices are kept |
-| `locked` | everything under the folder is **Core**: on in every template that can take it, and the player can't switch it off. The plan puts these items in `locked`/`core`; an item's Options can still be changed. A template excludes a Core item with `excludes` (Complete leaves out other scenarios' campaigns) |
+| `locked` | everything under the folder is **Core**: on in every template that can take it, and the player can't switch it off. The plan puts these items in `locked`/`core`; an item's Options can still be changed. A template excludes a Core item with `excludes` (Complete leaves out other scenarios' campaigns). **Per folder, the deepest `locked` wins** (14 Nov 2026): a folder under Core with `"locked": false` (Quality of life) is **optional Core**: its items are on by default (`m.optional_core`, plan `optional_core`), the player can switch each off (the selection's `disabled` list; `plan()` leaves them out; the plan's `optional_off` lists them), and `template_switches()` counts them as on. Base (accepts nothing) has none. Deselect All turns them off too |
 | `developer` | true makes it a developer folder, shown only when the player turns on "Show developer items" (Debug) |
 | `description` | text under the folder's name |
 
 A folder with a `folder.json` shows even with nothing in it ("Nothing here yet": Mods, Sync / Characters). Every other `.json` file in the tree is a manifest.
 
 The tree today, top to bottom (this is also the default load order): **Templates** (with Complete inside), then
-**Core** (1: Campaigns (the chronological cut last), Translation, Unification, Bug fixes, Quality of life), **Gaiden** (2),
+**Core** (1: Campaigns (the chronological cut last), Translation, Unification, Bug fixes (Unpromoted Classes among them), Quality of life (unlocked)), **Gaiden** (2),
 **Sync** (3, with a Characters package), **Characters** (4), **Packages** (5: Randomizers, Difficulty, Expanded
-Blacksmith, Item Additions), **Mods** (6, empty) and **Tweaks** (7: Headquarters, Interface, Sound, Graphics, Debug).
+Blacksmith, Item Additions), **Mods** (6, empty) and **Tweaks** (7: Headquarters, Sound, Graphics, Debug).
 The disk folders carry the same names (`core/bug-fixes/`, `packages/expanded-blacksmith/` ...); moving a manifest
 between folders changes only where it shows, never its id. Where an item comes from is not a folder: it is the
 badge (`source`, below), so a Premium Disc fix sits among the bug fixes.

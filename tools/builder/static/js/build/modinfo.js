@@ -111,6 +111,7 @@ function modView(m) {
   const note = m.built_in ? 'Locked on: nothing to turn on or off.' :
     ext ? (auto ? auto.replace(/^on because/, 'Switched on by the build because') + '.' : 'The build switches it on by itself when a mod needs it.') :
     core ? (away ? 'Not part of this template.' : "Part of Core: it can't be turned off. Its Options, if it has any, can be changed.") :
+    store.isOptionalCore(m.id) && !away && accepts ? 'Part of Core and on by default, but you can turn it off.' :
     locked ? `Part of ${p.name}: it can't be turned off.` :
     away ? 'Not part of this template.' :
     !accepts ? `${p.name} keeps the original game: mods can't be added to it.` :
