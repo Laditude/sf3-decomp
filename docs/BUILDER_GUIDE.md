@@ -11,7 +11,7 @@ These words mean the same thing in the builder, the catalog, the docs and the so
 
 | Term | What it is |
 |---|---|
-| **Template** | A preselection of mods: a starting point you pick on the left of the Build tab (Base, Complete, Definitive, Enhanced ...). A template's display name, such as "Definitive Edition", can still say edition; the concept is a template. (Older names: edition, preset.) |
+| **Template** | A preselection of mods: a starting point you pick on step 1 of the Build tab (Base, Complete, Definitive, Enhanced ...). A template's display name, such as "Definitive Edition", can still say edition; the concept is a template. (Older names: edition, preset.) |
 | **Base** | The untouched original game, rebuilt from source with nothing changed. A developer item: shown only with "Show developer items" on. (Older name: the Reference template.) |
 | **Reference tables** | The comprehensive set of ids and tables every mod is keyed to (the unified tables of `UNIFICATION.md`). "Reference" is kept for this meaning only. |
 | **Section** | One of the tree's top-level groups, in load order: Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks (the templates sit above them). Each has a load-order number, shown as a small number beside it |
@@ -64,12 +64,28 @@ The builder has six tabs:
 
 | Tab | What it does today |
 |---|---|
-| **Build** | Left: the templates (pick one) and the mods (tick the ones you want), grouped by what they do, each with a small badge for where it comes from. Middle: the chosen item: what it changes, what it needs, its own Options, what it works with. Right: your build: what it is **built for** (a Saturn without the cartridge, with the 4 MB cartridge, or an emulator), the limits your choices add up to on that target, the discs it needs, the folder the image goes to, and the Build button with the reasons it can't run yet. Bottom: the build's log |
+| **Build** | A five-step wizard (see below): Link, Mods and components, Review, Build, Test-play |
 | **Randomizer** | Opens the randomizer's character importer. The form for making a randomized disc from here is planned |
 | **Editors** | The project's editors as tabs inside the builder: scenes, audio, campaign map, maps, monsters and weapon models (give a character weapons it has no animations for: see below). They run on the scene editor's local server: press **Start editors** if they aren't running (a console window opens; keep it open). More editors are planned |
 | **Discs** | Where your four discs and the translation's patch folder are, and what each one is: the translation's image or the original disc. "Find discs" looks through a folder and tells you which images are which. Below them, **Images the builder made**, each with the test-play buttons (below) |
 | **Patch an image** | Planned: change the mods on an image the builder already made. Lists the images it has made |
 | **Settings** | The emulator for test-play (below) |
+
+### The Build wizard
+
+The Build tab is a wizard. A header shows the step's title, "Step N of 5", the five steps as buttons you can jump between, and the language the build's text will be (**Text: English** or **Japanese**). A footer has **Previous** and **Next**. The address names the step (`#build/link`, `#build/mods`, `#build/review`, `#build/build`, `#build/play`), so a reload stays where you were. The other tabs (Randomizer, Editors, Discs, Patch an image, Settings) stay in the bar above. The template choice is part of step 1 rather than a step of its own.
+
+| Step | What it has |
+|---|---|
+| **1. Link** | Left: the templates as tiles (Definitive, the default; Enhanced; the four Complete ones; Base only with "Show developer items" on), the chosen one lit, with a line saying what it needs. Right, **Link your discs**: a path field for Scenario 1, 2, 3 and the Premium Disc (a green check when it is the right disc, a red cross when not, **Browse** beside each; the same identification as the Discs tab), the translation's patch folder (linked or not), then **Folders**: where the finished image goes, and the builder's work folder (shown, with **Show**: where it lives depends on how the builder was started). Last, **Text language**: English when the patch folder is linked or the discs are English; Japanese for original Japanese discs without it |
+| **2. Mods and components** | Left, **Select a category**: All, Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks, each with its number of mods (developer-only items are left out unless the setting is on). Centre: a search box; four **bars** for the build's memory and storage (below); then the table **Mod / Component, Selection, Status**: sections and packages open and close, each mod has a tick box and opens into its components (the engine switches and data files it uses). A folder's Selection is how many of its mods are on (n/m); Core rows show *locked*, Extensions *auto* (the reason is on hover); Status is a green tick, an amber triangle for a warning or a red cross for a problem the plan found. Right, **Mod details**: name and status, whether it is on, description, what it changes, authors (if it has any), section and package, the scenarios it applies to, its **Options** (editable) and **Conflicts and dependencies**: a table of type and description (needs, can't be used with, needed by, automatic, discs, problems), each with the plain line on the row and the technical line on hover or keyboard focus. Footer: **Deselect All** (never Core), **Import Selection**, **Export Selection** (a small file with the template, mods, Options and target), **Add Custom Mod** (shows where to put your mod's folder: a guided form for making one is coming) |
+| **3. Review** | The template, the changes that are on (by section), the discs, the checks with their fixes, why it can't be built yet, the limits, the hardware verdict ("Runs on a Saturn with ..." or "Emulator only, because ...") and the known issues. The detailed "what changed" report is planned (it will be written beside the image) and the step says so |
+| **4. Build** | Where the image goes, the **Build** button with the reasons it can't run yet, and the build log |
+| **5. Test-play** | The image you just built and the images the builder made before, each with Play, Jump to a battle or scene and Check it boots (below) |
+
+**The bars (step 2)** follow every choice. *Main memory*: the memory the build uses against the spare main memory (about 20 KB). *RAM cartridge*: whether the build needs it, and how much of its 4 MB it uses on that target. *Save size*: one save against the internal memory and against the backup cartridge. *Disc image*: the image against a 74 and an 80 minute CD-R. A bar is green, **amber from 85 % of its limit** and **red over it**; hover a cell for the figures. Under them, **Built for** (no cartridge, 4 MB RAM cartridge, emulator) and **Saves to** (internal memory or backup cartridge) choose what the bars are measured against.
+
+There is no "ignore warnings" box: a warning will pause the build, say what it is and which mod it is about, and offer to restart the build without that mod (decided 13 Nov 2026; the pause is not built yet, so a warning only shows today).
 
 ### Test-play
 
@@ -195,7 +211,7 @@ its scenario); a note under the tree says how many and lets you show them.
 
 ## Mods
 
-Each change from the original game is a **mod** you can turn on or off in the Build tab. Your choices are kept for
+Each change from the original game is a **mod** you can turn on or off in step 2 of the Build tab. Your choices are kept for
 each template. Mods with no effect on your chosen build say so.
 
 Mods available in the source code today (under Bug fixes; on by default in every template except Base, wherever they apply to the template's scenarios):
