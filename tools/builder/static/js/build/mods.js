@@ -42,7 +42,7 @@ export function mountMods(page) {
   const hiddenDev = m => m.developer && !store.showDeveloper();
   const hiddenAway = m => m.kind === 'mod' && !!store.why(m.id) && !showAway();
   const hiddenUnlinked = m => m.kind === 'mod' && store.notLinked(m.id);
-  const usable = m => m.kind === 'mod' && !hiddenDev(m) && !hiddenAway(m) && !hiddenUnlinked(m);
+  const usable = m => m.kind === 'mod' && !store.isExtension(m.id) && !hiddenDev(m) && !hiddenAway(m) && !hiddenUnlinked(m);
 
   function sectionNode(name) { return store.catalog.tree.find(n => n.type === 'folder' && n.name === name); }
   function modsIn(children) {

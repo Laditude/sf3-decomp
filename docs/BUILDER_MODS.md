@@ -42,14 +42,14 @@ Each folder under `catalog/` is a folder of the tree. A `folder.json` in it name
 A folder with a `folder.json` shows even with nothing in it ("Nothing here yet": Mods, Sync / Characters). Every other `.json` file in the tree is a manifest.
 
 The tree today, top to bottom (this is also the default load order): **Templates** (with Complete inside), then
-**Core** (1: Campaigns, Translation, Unification, Chronology, Extensions, Bug fixes, Quality of life), **Gaiden** (2),
+**Core** (1: Campaigns (the chronological cut last), Translation, Unification, Bug fixes, Quality of life), **Gaiden** (2),
 **Sync** (3, with a Characters package), **Characters** (4), **Packages** (5: Randomizers, Difficulty, Expanded
 Blacksmith, Item Additions), **Mods** (6, empty) and **Tweaks** (7: Headquarters, Interface, Sound, Graphics, Debug).
 The disk folders carry the same names (`core/bug-fixes/`, `packages/expanded-blacksmith/` ...); moving a manifest
 between folders changes only where it shows, never its id. Where an item comes from is not a folder: it is the
 badge (`source`, below), so a Premium Disc fix sits among the bug fixes.
 
-**Core and Extensions (13 Nov 2026).** Core's items need no listing in a template: `plan()` puts every mod in a locked
+**Core and Extensions (13 Nov 2026; Extensions hidden 14 Nov).** Extensions stay in the catalog and the plan (and the build record) but are hidden from the Mods step's tree and counts: they switch on as needed, and the reason shows in the details of the mod that needs one and in the Review step's limits. Core's items need no listing in a template: `plan()` puts every mod in a locked
 folder on when the template can take it (it is not in the template's `excludes`, its `applies_to` suits the template's
 scenarios, it is linked, and the template does not accept `none`: Base turns nothing on). A Core mod for a disc
 (`needs_linked: "S1"` ...) or for the translation patch folder (`needs_linked: "patch"`) shows, and is on, only

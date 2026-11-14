@@ -40,9 +40,16 @@ export function mountReview(page) {
       plan.issues.length ? h('div', { class: 'sum-block' }, h('h4', null, `Check: ${plan.issues.length}`), plan.issues.map(issue))
         : h('div', { class: 'issue info' }, icon('checkCircle'), h('div', null, 'Nothing to fix.')),
       plan.reasons.length ? h('div', { class: 'sum-block' }, h('h4', null, 'Why it can\'t be built yet'), h('ul', { class: 'reasons' }, plan.reasons.map(r => h('li', null, r)))) : null,
-      plan.limits.length ? h('div', { class: 'sum-block' }, h('h4', null, `Limits: ${cat.targets[plan.target].name}`), plan.limits.map(meter)) : null,
+      plan.limits.length ? h('div', { class: 'sum-block' }, h('h4', null, `Limits: ${cat.targets[plan.target].name}`), plan.limits.map(meter), autoExt(plan)) : null,
       hardware(plan),
       knownIssues(plan));
+  }
+  // the Extensions are hidden from the Mods step: the ones that switched on are listed here with their reasons
+  function autoExt(plan) {
+    const ids = Object.keys(plan.auto || {});
+    if (!ids.length) return null;
+    return h('div', { class: 'small muted', style: { marginTop: '8px' } }, h('div', null, 'Switched on as needed:'),
+      h('ul', { class: 'reasons' }, ids.map(id => h('li', null, `${(store.item(id) || {}).name || id}: ${plan.auto[id]}`))));
   }
   ['catalog', 'plan', 'discs'].forEach(ev => store.on(ev, render));
   render();

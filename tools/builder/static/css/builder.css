@@ -490,7 +490,12 @@ h4.gold { font-size: 14.5px; margin: 18px 0 6px; }
 .tile.has-art { justify-content: flex-end; padding: 0; }
 .tile.has-art .tile-name { width: 100%; padding: 26px 8px 9px; font-size: 13px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); background: linear-gradient(to top, rgba(0, 0, 0, .88), rgba(0, 0, 0, .55) 55%, transparent); }
 .tile.has-art .tile-tag { background: rgba(0, 0, 0, .6); padding: 1px 6px; border-radius: 99px; top: 6px; right: 6px; }
-.panel.has-bg { background-image: linear-gradient(color-mix(in srgb, var(--surface-2) 90%, transparent), color-mix(in srgb, var(--surface-2) 90%, transparent)), var(--panel-art); background-size: cover; background-position: center; }
+.panel.has-bg { background-color: var(--surface-2); background-image: linear-gradient(color-mix(in srgb, var(--surface-2) 80%, transparent), color-mix(in srgb, var(--surface-2) 80%, transparent)), var(--panel-art); background-size: cover; background-position: center; background-repeat: no-repeat; }
+.panel.has-bg.art-top { background-position: center, center 20%; }
+/* the card painting faded 20% toward the card colour; the name band and tags sit above it */
+.tile.has-art::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--surface-3) 20%, transparent); pointer-events: none; }
+.tile.has-art .tile-name, .tile.has-art .tile-tag { position: relative; z-index: 1; }
+.tile.has-art .tile-tag { position: absolute; }
 .wiz-headright { margin-left: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .wiz-dev { font-size: 11px; color: var(--text-3); opacity: .8; }
 .wiz-dev:hover, .wiz-dev:focus-within { opacity: 1; color: var(--text-2); }
