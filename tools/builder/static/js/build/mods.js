@@ -277,9 +277,10 @@ export function mountMods(page) {
   } });
   const left = h('div', { class: 'foot-group' },
     h('button', { class: 'btn', type: 'button', onclick: async () => {
-      const n = store.enabled().filter(id => !store.isLocked(id)).length;
-      if (!n) return toast('Nothing to turn off: only Core is on.');
-      if (await confirmBox('Deselect all?', `Turns off ${n} mod${n === 1 ? '' : 's'}. Core stays on: it can't be switched off.`, 'Deselect all')) { store.deselectAll(); toast(`${n} mods turned off. Core stays on.`); }
+      const n = store.enabled().filter(id => !store.isLocked(id) && !store.isOptionalCore(id)).length
+        + Object.keys(store.catalog.items).filter(id => store.isOptionalCore(id) && store.isOn(id)).length;
+      if (!n) return toast('Nothing to turn off: only the locked part of Core is on.');
+      if (await confirmBox('Deselect all?', `Turns off ${n} mod${n === 1 ? '' : 's'}. Core's locked parts stay on: they can't be switched off.`, 'Deselect all')) { store.deselectAll(); toast(`${n} mods turned off. Core's locked parts stay on.`); }
     } }, 'Deselect All'),
     h('button', { class: 'btn', type: 'button', onclick: () => fileInput.click() }, 'Import Selection'),
     h('button', { class: 'btn', type: 'button', onclick: () => {

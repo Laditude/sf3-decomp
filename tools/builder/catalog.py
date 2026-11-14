@@ -71,6 +71,16 @@ FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
 
 
+def lock_state(folders, path):
+    """(locked, optional_core) for a folder path. A folder's `locked` (true or false) sets it for everything under it, and
+    the deepest folder that says anything wins: Core is locked, but Quality of life under it says false. locked = Core: on,
+    the player can't switch it off. optional_core = in Core's scope but unlocked: on by default, the player can switch it off"""
+    marks = [folders.get(tuple(path[:i + 1]), {}).get('locked') for i in range(len(path))]
+    said = [x for x in marks if x is not None]
+    locked = bool(said and said[-1])
+    return locked, bool(any(marks) and not locked)
+
+
 def option_names():
     """the build switch names decomp/include/options.h defines (its OPT_ macros) (None when the app doesn't run from the repo)"""
     p = app_paths.repo_path('decomp', 'include', 'options.h')
@@ -144,7 +154,7 @@ class Catalog:
                                                              'description': meta.get('description', ''),
                                                              'developer': bool(meta.get('developer')),
                                                              'collapsed': bool(meta.get('collapsed')),
-                                                             'locked': any(self.folders.get(tuple(ch['path'][:i + 1]), {}).get('locked') for i in range(len(ch['path']))),
+                                                             'locked': lock_state(self.folders, ch['path'])[0], 'optional_core': lock_state(self.folders, ch['path'])[1],
                                                              'section': bool(meta.get('section')), 'package': bool(meta.get('package')),
                                                              'load_order': load.get(name, 0) if top else 0,
                                                              'children': out(ch)}))
@@ -233,7 +243,7 @@ def load():
         if m['_user'] and m['category'] and m['category'][0] not in names:
             m['category'] = ['Mods'] + m['category']
     for m in items.values():                # Core: in a locked folder (always on; the player can't switch it off)
-        m['core'] = any(folders.get(tuple(m['category'][:i + 1]), {}).get('locked') for i in range(len(m['category'])))
+        m['core'], m['optional_core'] = lock_state(folders, m['category'])
         m['extension'] = bool(m.get('auto'))
         m['section'] = m['category'][0] if m['category'] else ''
         m['_sort'] = tuple(folders.get(tuple(m['category'][:i + 1]), {}).get('order', 50) for i in range(len(m['category']))) + (m.get('order', 50),)
@@ -676,13 +686,14 @@ def linked_set(env):
     return out
 
 
-def core_for(cat, template, unavailable, linked):
+def core_for(cat, template, unavailable, linked, optional=False):
     """the Core mods a template has on: every mod in a locked folder that the template can take (not excluded, not for a
     campaign it hasn't), is linked where it needs a disc or the patch folder, and is no Extension (those turn on by need).
-    The template that accepts nothing (Base) has none"""
+    The template that accepts nothing (Base) has none. OPTIONAL: the unlocked items of Core's scope instead (Quality of
+    life): on by default, the player can switch each off"""
     if template['accepts'] == 'none': return []
     return [m['id'] for m in sorted(cat.items.values(), key=lambda m: m['_sort'])
-            if m['kind'] == 'mod' and m['core'] and not m['extension'] and not m['built_in'] and m['id'] not in unavailable
+            if m['kind'] == 'mod' and m['optional_core' if optional else 'core'] and not m['extension'] and not m['built_in'] and m['id'] not in unavailable
             and m['id'] not in template['includes'] and (not m.get('needs_linked') or m['needs_linked'] in linked)]
 
 
@@ -731,9 +742,13 @@ def plan(cat, sel, env):
     not_linked = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m.get('needs_linked') and m['needs_linked'] not in linked]
     core = core_for(cat, template, unavailable, linked)
     locked = [i for i in template['includes'] if i in cat.items] + [i for i in core if i not in template['includes']]
+    optional = core_for(cat, template, unavailable, linked, optional=True)       # Core's unlocked items: on unless the player turned them off
+    disabled = {i for i in (sel.get('disabled') or []) if isinstance(i, str)}
+    optional_on = [i for i in optional if i not in disabled and i not in locked]
     built_in = [i for i, m in cat.items.items() if m['built_in'] and m['kind'] == 'mod']
     asked = [i for i in sel.get('enabled', []) if i in cat.items and cat.items[i]['kind'] == 'mod' and i not in locked
-             and i not in unavailable and i not in built_in and i not in not_linked and not cat.items[i]['extension']]
+             and i not in unavailable and i not in built_in and i not in not_linked and not cat.items[i]['extension']
+             and i not in optional]
     ignored = []
     if template['accepts'] == 'none':
         ignored, asked = asked, []
@@ -741,7 +756,7 @@ def plan(cat, sel, env):
             issues.append({'level': 'info', 'text': f'{template["name"]} keeps the original game, so '
                                                     + ('the mod you ticked isn\'t used.' if len(ignored) == 1 else
                                                        f'the {len(ignored)} mods you ticked aren\'t used.')})
-    on = locked + [i for i in asked if i not in locked]
+    on = locked + optional_on + [i for i in asked if i not in locked]
     # Extensions: on automatically, exactly the ones the chosen mods need, each with its reason
     auto = {}
     for x in extensions_of(cat):
@@ -962,6 +977,7 @@ def plan(cat, sel, env):
     files = [dict(f, mod=i) for i in on for f in cat.items[i]['files']]
     result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
               'core': [i for i in on if cat.items[i]['core'] and not cat.items[i]['extension']], 'auto': auto,
+              'optional_core': optional_on, 'optional_off': [i for i in optional if i not in optional_on],
               'not_linked': not_linked, 'load_order': {i: cat.load_order(cat.items[i]) for i in on},
               'sections': [n for n, _ in cat.sections()],
               'built_in': built_in, 'unavailable': unavailable, 'target': target, 'targets': template['targets'],
@@ -982,7 +998,8 @@ def plan(cat, sel, env):
 def template_switches(cat, template_id):
     """the build switches a template has on before the player changes anything: those of its locked mods and its defaults"""
     m = cat.items[template_id]
-    core = core_for(cat, m, unavailable_for(cat, m), set(LINKS))        # every disc and the patch folder taken as linked
+    un, links = unavailable_for(cat, m), set(LINKS)                      # every disc and the patch folder taken as linked
+    core = core_for(cat, m, un, links) + core_for(cat, m, un, links, optional=True)     # Core's unlocked items are on by default
     return sorted({o for i in list(m['includes']) + list(m['defaults']) + core if i in cat.items for o in cat.items[i]['switches']})
 
 

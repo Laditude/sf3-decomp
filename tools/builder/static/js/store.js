@@ -13,6 +13,7 @@ export const store = {
   defaults: null,         // {discs, patch_folder}
   info: {},               // version, from_repo, data_dir, user_mods
   template: null,         // the chosen template's id
+  disabledBy: {},         // template id -> [Core's unlocked mod ids switched off]
   enabledBy: {},          // template id -> [mod ids on]
   targetBy: {},           // template id -> the target chosen (none, cart, emulator)
   saveTargetBy: {},       // template id -> where it saves (internal, external)
@@ -50,6 +51,7 @@ export const store = {
     const hidden = id => !!(this.item(id) && this.item(id).developer && !this.showDeveloper());
     this.template = this.item(saved) && this.item(saved).kind === 'template' && !hidden(saved) ? saved : first && first.id;
     this.enabledBy = renamed(sel.enabled_by_template || sel.enabled_by_edition || sel.enabled_by_preset);
+    this.disabledBy = renamed(sel.disabled_by_template);
     this.targetBy = renamed(sel.target_by_template || sel.target_by_edition || sel.target_by_preset);
     this.saveTargetBy = renamed(sel.save_target_by_template || sel.save_target_by_edition || sel.save_target_by_preset);
     this.modSettings = sel.settings || {};
@@ -66,6 +68,14 @@ export const store = {
     if (!this.enabledBy[p.id]) this.enabledBy[p.id] = [...(p.defaults || [])];
     return this.enabledBy[p.id];
   },
+  // Core's unlocked items (Quality of life): on by default, the player can switch each off; the ones switched off are kept per template
+  disabled() { const p = this.templateItem(); if (!p) return []; return this.disabledBy[p.id] || (this.disabledBy[p.id] = []); },
+  isOptionalCore(id) { const m = this.item(id); return !!(m && m.kind === 'mod' && m.optional_core && !m.built_in); },
+  setOptional(id, on) {
+    const list = this.disabled(), i = list.indexOf(id);
+    if (on && i >= 0) list.splice(i, 1);
+    if (!on && i < 0) list.push(id);
+  },
   isBuiltIn(id) { const m = this.item(id); return !!(m && m.built_in); },
   // Core items (in a locked folder) and Extensions can't be switched by the player: the plan says which are on
   isCore(id) { const m = this.item(id); return !!(m && m.kind === 'mod' && m.core); },
@@ -77,6 +87,7 @@ export const store = {
   notLinked(id) { const p = this.currentPlan(); return !!(p && (p.not_linked || []).includes(id)); },
   isOn(id) {
     const p = this.templateItem();
+    if (this.isOptionalCore(id)) return !!p && p.accepts !== 'none' && !this.why(id) && !this.notLinked(id) && !this.disabled().includes(id);
     if (this.isCore(id) && !this.isBuiltIn(id)) { const pl = this.currentPlan(); return !!(pl && pl.on.includes(id)); }
     return this.isBuiltIn(id) || (!!p && ((p.includes || []).includes(id) || (p.accepts !== 'none' && this.enabled().includes(id) && !this.why(id))));
   },
@@ -100,7 +111,7 @@ export const store = {
   accepts() { const p = this.templateItem(); return !p || p.accepts !== 'none'; },
 
   selection() {
-    return { template: this.template, enabled: [...this.enabled()], settings: this.modSettings, target: this.target(), save_target: this.saveTarget() };
+    return { template: this.template, enabled: [...this.enabled()], disabled: [...this.disabled()], settings: this.modSettings, target: this.target(), save_target: this.saveTarget() };
   },
 
   setTemplate(id) {
@@ -110,6 +121,7 @@ export const store = {
   },
   toggle(id, on) {
     if (this.isLocked(id)) return;
+    if (this.isOptionalCore(id)) { this.setOptional(id, on); return this.changed(); }
     const list = this.enabled();
     const i = list.indexOf(id);
     if (on && i < 0) list.push(id);
@@ -120,6 +132,7 @@ export const store = {
     const list = this.enabled();
     for (const id of ids) {
       if (this.isLocked(id) || this.why(id)) continue;
+      if (this.isOptionalCore(id)) { this.setOptional(id, on); continue; }
       const i = list.indexOf(id);
       if (on && i < 0) list.push(id);
       if (!on && i >= 0) list.splice(i, 1);
@@ -147,6 +160,7 @@ export const store = {
     const p = this.templateItem();
     if (!p) return;
     this.enabledBy[p.id] = [...(p.defaults || [])];
+    this.disabledBy[p.id] = [];
     this.changed();
   },
   // every mod the player can switch off goes off (Core, a template's own items and built-in ones stay)
@@ -154,6 +168,8 @@ export const store = {
     const list = this.enabled();
     const keep = list.filter(id => this.isLocked(id));
     list.splice(0, list.length, ...keep);
+    const off = this.disabled();                        // Quality of life goes off too (it isn't locked)
+    for (const id of Object.keys(this.catalog.items)) if (this.isOptionalCore(id) && !off.includes(id)) off.push(id);
     this.changed();
   },
   // a choice saved by "Export Selection": {format, template, enabled, settings, target, save_target}. Unknown ids are dropped
@@ -164,6 +180,7 @@ export const store = {
     if (t && t.kind === 'template' && !(t.developer && !this.showDeveloper())) this.template = t.id;
     const ids = obj.enabled.filter(id => { const m = this.item(id); return m && m.kind === 'mod' && !(m.developer && !this.showDeveloper()); });
     this.enabledBy[this.template] = ids;
+    this.disabledBy[this.template] = Array.isArray(obj.disabled) ? obj.disabled.filter(id => this.isOptionalCore(id)) : [];
     for (const [id, vals] of Object.entries(obj.settings || {})) if (this.item(id) && vals && typeof vals === 'object') this.modSettings[id] = Object.assign({}, vals);
     const p = this.templateItem();
     if (p && p.targets.includes(obj.target)) this.targetBy[p.id] = obj.target;
@@ -172,7 +189,7 @@ export const store = {
     return { template: this.template, kept: ids.length, dropped: obj.enabled.length - ids.length };
   },
   exportSelection() {
-    return { format: 'sf3sync-selection', version: 1, template: this.template, enabled: [...this.enabled()],
+    return { format: 'sf3sync-selection', version: 1, template: this.template, enabled: [...this.enabled()], disabled: [...this.disabled()],
              settings: this.modSettings, target: this.target(), save_target: this.saveTarget() };
   },
   // the discs and the translation's patch folder (saved, then identified again)
@@ -200,7 +217,7 @@ export const store = {
   },
 
   persist: debounce(function () {
-    store.settings.selection = { template: store.template, enabled_by_template: store.enabledBy, settings: store.modSettings,
+    store.settings.selection = { template: store.template, enabled_by_template: store.enabledBy, disabled_by_template: store.disabledBy, settings: store.modSettings,
                                  target_by_template: store.targetBy, save_target_by_template: store.saveTargetBy };
     api.saveSettings({ selection: store.settings.selection }).catch(() => {});
   }, 400),
