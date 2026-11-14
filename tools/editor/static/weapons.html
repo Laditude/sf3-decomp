@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weapon models</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { --bg: #1e1f26; --panel: #272832; --line: #3a3c48; --text: #e6e6ec; --dim: #9a9cab; --ok: #6fcf8f; --warn: #f0b060; --bad: #f07070; --accent: #7aa2f7; }
+body { margin: 0; font: 14px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+header { padding: 12px 18px; border-bottom: 1px solid var(--line); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+h1 { font-size: 18px; margin: 0 12px 0 0; }
+select, button { font: inherit; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; }
+button { cursor: pointer; } button:hover { border-color: var(--accent); }
+main { padding: 12px 18px; }
+.limits { color: var(--dim); font-size: 13px; margin: 0 0 10px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { color: var(--dim); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+tr.own td:first-child { color: var(--ok); }
+.specials { color: var(--dim); font-size: 13px; }
+.tag { font-size: 11px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line); margin-left: 4px; }
+.tag.ok { color: var(--ok); border-color: var(--ok); } .tag.warn { color: var(--warn); border-color: var(--warn); }
+.out { margin: 6px 0 0; } .out img { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+.report { font-size: 13px; color: var(--dim); } .bad { color: var(--bad); } .good { color: var(--ok); }
+#bar { position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding: 10px 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+#rigpane { position: fixed; inset: 40px 40px auto auto; width: min(1040px, calc(100vw - 80px)); max-height: calc(100vh - 80px); overflow: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: none; box-shadow: 0 8px 30px #0008; }
+#rigpane img { max-width: 100%; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Weapon models</h1>
+  <label>Character <select id="who"></select></label>
+  <label>Stage <select id="tier"></select></label>
+  <span id="fam" class="specials"></span>
+</header>
+<main>
+  <p class="limits">A character holds 4 weapons (its class row's slots). Each model at most <b>512 polygons</b> (the defender
+  limit: more crashes the scene when the character is attacked), <b>0x1C000 bytes of textures</b> and a <b>0x8000-byte mesh</b>.
+  A new weapon takes the rig's animations and its specials for that weapon (listed: they are the base).</p>
+  <table>
+    <thead><tr><th>Weapon</th><th>Use</th><th>Rig</th><th>Specials (the rig's, for this weapon)</th><th>Animations</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<div id="bar">
+  <span id="count"></span>
+  <button id="build">Build the pack</button>
+  <span id="built" class="report"></span>
+</div>
+<div id="rigpane"></div>
+<script src="/static/weapons.js"></script>
+</body>
+</html>

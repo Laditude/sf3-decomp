@@ -1932,6 +1932,14 @@ def audio():
     return _AUDIO[0]
 
 
+# the weapon models page (/weapons, tools/editor/weapons_api.py): made on first use
+import weapons_api
+_WEAPONS = []
+def weapons():
+    if not _WEAPONS: _WEAPONS.append(weapons_api.Weapons(WORK))
+    return _WEAPONS[0]
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *a): pass
 
@@ -2059,6 +2067,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not PREVIEW.frame: return self.send(204, b'', 'image/jpeg')
                 return self.send(200, PREVIEW.frame, 'image/jpeg')
             if (p == '/audio' or p.startswith('/api/audio/')) and audio_api.routes_get(self, p, q, audio()): return
+            if (p == '/weapons' or p.startswith('/api/weapons/')) and weapons_api.routes_get(self, p, q, weapons()): return
             return self.send(404, {'error': 'not found'})
         except Exception as ex:
             traceback.print_exc()
@@ -2070,6 +2079,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             b = self.body()
             if p.startswith('/api/audio/') and audio_api.routes_post(self, p, b, audio()): return
+            if p.startswith('/api/weapons/') and weapons_api.routes_post(self, p, b, weapons()): return
             if p == '/api/parse': return self.send(200, parse(b.get('name'), b.get('config', {}), b.get('script', '')))
             if p == '/api/castgroups':               # scenes/cast_groups.json from the cast's right-click menu
                 return self.send(200, {'id': int(b['id']), 'groups': set_cast_group(b['id'], b['group'], bool(b.get('on')))})

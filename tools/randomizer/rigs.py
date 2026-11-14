@@ -1,0 +1,230 @@
+"""The rig survey: every combat model's skeleton, the roles of its parts and its proportions, for building one
+character's weapon models on another character's rig (weaponmodel.py, docs/WEAPON_MODELS.md).
+
+    python -I rigs.py IMAGE.cue OUT_DIR [--only NAME ...]     -> OUT_DIR/rigs.json and a review sheet per rig
+
+A sub-model's skeleton is its hierarchy stream (x8model.stream_read): 0xFD opens a bone under the open one, 0xFE closes
+it, each body part hangs on the bone open when it comes, the weapon on the bone that holds the weapon mount (marker
+0x30). The parts lie assembled at rest (model space: x across, the model's left +x; y down, the floor about 0; z from
+the front, -z, to the back). From that:
+  feet     the bones of the parts that reach the floor (2: a humanoid, 4: a centaur)
+  pelvis   the feet's bones' last common ancestor (a centaur's horse body)
+  legs     the chains from the pelvis down to each foot: thigh, shin, foot (more bones: the extra ones named knee)
+  spine    the chain from the pelvis up to the head's bone (waist, chest, neck as there are bones)
+  arms     the two chains that hang off the spine below the head with the most polygons (left and right by x):
+           upper arm, forearm, hand; the weapon hand the one holding the weapon mount
+  extras   every other part, by where it hangs: hair (head), hips (pelvis: skirts, belts), back (spine: capes,
+           quivers), arm (shields, bow limbs), leg, other
+Measured at rest, each a point (x, y, z): the head's top, centre and bottom (the neck), the shoulders (the upper arms'
+top ends), elbows, wrists, the chest's centre, top and bottom (the waist), the pelvis's centre, the hips (the thighs'
+top ends), knees, ankles; and from them the height, head height, shoulder and hip widths, arm and leg lengths, the
+torso's length, how far the torso leans forward or back over the hips (z), how far forward the legs stand (z), and how
+far off the middle the head and chest sit (x). Every value in model units (Synbios is about 31 tall).
+
+A rig is "verified" once someone has looked at its review sheet (Work/rigs/verified.json, {rig id: true}); the module
+offers verified rigs first."""
+import os, sys, json, struct, math
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'data'))
+import x8view
+import x8model
+
+ROLE_COLOURS = {'head': (240, 200, 160), 'chest': (70, 130, 220), 'waist': (90, 150, 230), 'neck': (110, 170, 240),
+                'pelvis': (230, 200, 60), 'thigh': (60, 180, 90), 'shin': (40, 150, 70), 'foot': (20, 110, 50),
+                'knee': (50, 160, 80), 'upper arm': (220, 90, 60), 'forearm': (200, 70, 50), 'hand': (170, 50, 40),
+                'weapon': (230, 230, 230), 'hair': (160, 110, 60), 'hips': (200, 120, 200), 'back': (150, 80, 180),
+                'arm extra': (240, 150, 120), 'leg extra': (120, 200, 160), 'other': (120, 120, 120),
+                'tail': (190, 170, 120), 'horse': (230, 200, 60)}
+
+
+def skeleton(d):
+    """a sub-model's bytes -> (Model, parent bone of each bone, the bone of each part, the weapon hand's bone)"""
+    M = x8view.Model(d)
+    cs = x8view.chunks(d)
+    m = d[cs[2]['off']:cs[2]['off'] + cs[2]['size']]
+    toks, _ = x8model.stream_read(m, struct.unpack_from('>I', m, 4)[0])
+    parent, owner, stack, nb, pk, mount = {}, {}, [], 0, 0, None
+    for t in toks[:-1]:
+        if t[0] == 'push':
+            parent[nb] = stack[-1] if stack else None; stack.append(nb); nb += 1
+        elif t[0] == 'pop':
+            stack.pop()
+        elif t[0] == 'part':
+            owner[pk] = stack[-1] if stack else None; pk += 1
+        elif t[1] == 0x30 and stack and mount is None:
+            mount = stack[-1]
+    if M.weapon_part < len(M.parts): owner[M.weapon_part] = mount
+    return M, parent, owner, mount
+
+
+def box(pts):
+    xs, ys, zs = zip(*pts)
+    return (min(xs), min(ys), min(zs)), (max(xs), max(ys), max(zs))
+
+
+def top_of(pts):
+    (x0, y0, z0), (x1, y1, z1) = box(pts); return ((x0 + x1) / 2, y0, (z0 + z1) / 2)
+
+
+def bottom_of(pts):
+    (x0, y0, z0), (x1, y1, z1) = box(pts); return ((x0 + x1) / 2, y1, (z0 + z1) / 2)
+
+
+def centre_of(pts):
+    (x0, y0, z0), (x1, y1, z1) = box(pts); return ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+
+
+def survey(d, head=None):
+    """a sub-model -> its rig (rigsurvey_core.survey: the skeleton walked from the feet and the head)"""
+    import rigsurvey_core
+    return rigsurvey_core.survey(d, head)
+
+
+# ---- the review sheet ---------------------------------------------------------------------------------------------
+def draw(d, rig, size=300, yaws=(0.0, 1.5708)):
+    """the model's parts filled in their roles' colours (shaded by facing), the measured points marked, front and
+    side views (as the game draws them: +x on the right); -> PIL image"""
+    from PIL import Image, ImageDraw
+    M = x8view.Model(d)
+    roles = {p['part']: p['role'] for p in rig['parts']}
+    pts_all = [p for i, (pts, _) in enumerate(M.parts) if i in roles for p in pts]
+    if not pts_all: return Image.new('RGB', (size * len(yaws), size))
+    (x0, y0, z0), (x1, y1, z1) = box(pts_all)
+    span = max(x1 - x0, y1 - y0, z1 - z0) or 1
+    sc = 0.88 * size / span
+    out = Image.new('RGB', (size * len(yaws), size), (34, 34, 42))
+    dr = ImageDraw.Draw(out)
+    cx, cz, cy = (x0 + x1) / 2, (z0 + z1) / 2, (y0 + y1) / 2
+    for k, yaw in enumerate(yaws):
+        c, s = math.cos(yaw), math.sin(yaw)
+        def proj(p):
+            x, z = (p[0] - cx) * c - (p[2] - cz) * s, (p[0] - cx) * s + (p[2] - cz) * c
+            return (size * k + size / 2 + sc * x, size / 2 + sc * (p[1] - cy)), z
+        faces = []
+        for i, (pts, polys) in enumerate(M.parts):
+            if i not in roles: continue
+            col = ROLE_COLOURS.get(roles[i], (120, 120, 120))
+            for vs, dirr, tx, cl in polys:
+                if max(vs) >= len(pts): continue
+                q = [proj(pts[v]) for v in vs]
+                a, b, e = (pts[vs[0]], pts[vs[1]], pts[vs[2]])
+                n = [(b[1] - a[1]) * (e[2] - a[2]) - (b[2] - a[2]) * (e[1] - a[1]),
+                     (b[2] - a[2]) * (e[0] - a[0]) - (b[0] - a[0]) * (e[2] - a[2]),
+                     (b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0])]
+                L = math.sqrt(sum(v * v for v in n)) or 1
+                lit = 0.55 + 0.45 * abs((n[0] * s - n[2] * c) / L)
+                faces.append((sum(z for _, z in q) / len(q), [p for p, _ in q], tuple(int(v * lit) for v in col)))
+        for _, q, col in sorted(faces, key=lambda f: -f[0]):
+            dr.polygon(q, fill=col)
+        for key, p in rig['points'].items():
+            (u, v), _ = proj(p)
+            dr.ellipse((u - 3, v - 3, u + 3, v + 3), fill=(255, 255, 255), outline=(0, 0, 0))
+    return out
+
+
+def sheet(entries, path, size=300):
+    """entries [(label, bytes, rig)] -> one PNG: each rig's front and side views, its measures beside them"""
+    from PIL import Image, ImageDraw
+    W = size * 2 + 420
+    rows = []
+    for label, d, rig in entries:
+        im = Image.new('RGB', (W, size), (24, 24, 30))
+        im.paste(draw(d, rig, size), (0, 0))
+        t = ImageDraw.Draw(im)
+        t.text((size * 2 + 10, 6), f'{label}: {rig["family"]}, {rig.get("polygons", "?")} polygons', fill=(255, 255, 255))
+        ms = list(rig['measures'].items()) + [('note', n) for n in rig['notes']]
+        half = (len(ms) + 1) // 2
+        for j, (k, v) in enumerate(ms):
+            t.text((size * 2 + 10 + 205 * (j // half), 22 + 13 * (j % half)), f'{k}: {v}',
+                   fill=(255, 160, 120) if k == 'note' else (200, 200, 210))
+        y = size - 14 * ((len(ROLE_COLOURS) + 2) // 3) - 4
+        for j, (r, col) in enumerate(ROLE_COLOURS.items()):
+            t.rectangle((size * 2 + 10 + 135 * (j % 3), y + 14 * (j // 3), size * 2 + 20 + 135 * (j % 3), y + 14 * (j // 3) + 10), fill=col)
+            t.text((size * 2 + 24 + 135 * (j % 3), y + 14 * (j // 3)), r, fill=(180, 180, 190))
+        rows.append(im)
+    out = Image.new('RGB', (W, size * len(rows)))
+    for k, im in enumerate(rows): out.paste(im, (0, size * k))
+    out.save(path)
+
+
+# ---- every model on a disc ----------------------------------------------------------------------------------------
+TYPE_NAMES, SPECIAL_NAMES = 0x81B, 0x71B          # S3's text: weapon types, specials (+ id)
+ANIMS = {0x00: 'Idle', 0x10: 'Hurt', 0x20: 'Block', 0x30: 'Attack close', 0x40: 'Magic', 0x50: 'Item',
+         0x60: 'Attack at range', 0x70: 'Counter', 0x80: 'Special 1', 0x90: 'Special 2', 0xA0: 'Special 3',
+         0xE0: 'Death', 0xF0: 'Weapon special', 0xF1: 'Extra'}       # x8model.ANIM_NAMES
+
+
+def all_rigs(disc, t, game, only=None):
+    """{rig id: {kind, name, character or monster, tier, slot, weapon type, specials, animations, rig}}: every cast
+    character's sub-models (tier x weapon slot) and every monster's model"""
+    import makepack, cast, s3_enemies
+    out = {}
+    names = {c: game.text(t.c['name_base'] + c) for c in t.cast()}
+    for c in t.cast():
+        n = names[c]
+        if only and n not in only: continue
+        for tier in (0, 1, 2):
+            try: subs = makepack.sub_models(disc, t, c, tier)
+            except Exception: continue
+            if not subs: continue
+            row = next((r for r in t.stats(c) if cast.tier_of(r[1]) == tier), None)
+            for w, d in subs.items():
+                try: rig = survey(d)
+                except Exception as e: rig = dict(family='error', notes=[str(e)], parts=[], points={}, measures={})
+                M = x8view.Model(d)
+                wt = row[0x73 + w] if row else None
+                sps = [row[0x4E + 3 * w + k] for k in range(3)] if row else []
+                out[f'{n}:{tier}:{w + 1}'] = dict(
+                    kind='character', name=n, character=c, tier=tier, slot=w + 1, class_name=game.text(0x19F + row[1]) if row else '',
+                    weapon_type=wt, weapon_name=game.text(TYPE_NAMES + wt) if wt else '',
+                    specials=[dict(id=x, name=game.text(SPECIAL_NAMES + x)) for x in sps if x],
+                    animations=[ANIMS.get(a['code'], f'0x{a["code"]:02X}') for a in M.anims], rig=rig)
+    mons = s3_enemies.Monsters(game)
+    for m in range(256):
+        fn = f'X8PC{700 + m:03d}.BIN'
+        if fn not in disc.files: continue
+        try: name = mons.name(m) or f'monster {m}'
+        except Exception: name = f'monster {m}'
+        if only and name not in only: continue
+        try:
+            d = disc.read(fn); cs = x8view.chunks(d); d = bytes(d[:max(c_['off'] + c_['size'] for c_ in cs)])
+            rig = survey(d); M = x8view.Model(d)
+        except Exception as e:
+            continue
+        out[f'monster:{m}'] = dict(kind='monster', name=name, monster=m, tier=None, slot=1, weapon_type=None,
+                                   weapon_name='', specials=[], rig=rig,
+                                   animations=[ANIMS.get(a['code'], f'0x{a["code"]:02X}') for a in M.anims])
+    return out
+
+
+def model_of(disc, t, entry):
+    import makepack
+    if entry['kind'] == 'monster':
+        d = disc.read(f'X8PC{700 + entry["monster"]:03d}.BIN'); cs = x8view.chunks(d)
+        return bytes(d[:max(c['off'] + c['size'] for c in cs)])
+    return makepack.sub_models(disc, t, entry['character'], entry['tier'])[entry['slot'] - 1]
+
+
+def main():
+    import argparse, randomize, cast, scenario
+    from s3_swap import Disc
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('image'); ap.add_argument('out'); ap.add_argument('--only', nargs='*')
+    ap.add_argument('--sheets', action='store_true', help='a review sheet per family as well')
+    a = ap.parse_args()
+    disc = Disc(randomize.track1(a.image)); t = cast.Tables(disc); game = scenario.Game(disc)
+    rigs = all_rigs(disc, t, game, set(a.only) if a.only else None)
+    os.makedirs(a.out, exist_ok=True)
+    json.dump(rigs, open(os.path.join(a.out, 'rigs.json'), 'w', encoding='utf-8'), indent=1)
+    fam = {}
+    for k, e in rigs.items(): fam.setdefault(e['rig']['family'], []).append(k)
+    print({f: len(v) for f, v in fam.items()})
+    if a.sheets:
+        for f, keys in fam.items():
+            for j in range(0, len(keys), 12):
+                ents = [(k, model_of(disc, t, rigs[k]), rigs[k]['rig']) for k in keys[j:j + 12]]
+                sheet(ents, os.path.join(a.out, f'review_{f}_{j // 12 + 1:02d}.png'))
+
+
+if __name__ == '__main__':
+    main()

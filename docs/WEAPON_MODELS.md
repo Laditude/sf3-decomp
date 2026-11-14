@@ -1,0 +1,109 @@
+# Weapon models: a character with weapons it has no animations for
+
+A combat model holds one weapon's animations: a character's class row lists up to four weapon types (its weapon
+slots), each with its own sub-model of the character's body, that weapon, its attacks and its three specials. To give
+a character a weapon none of its models has, its body goes onto a model that has the weapon (a **rig**): the rig's
+skeleton, animations and specials, the character's own parts. The weapon models page does this per character
+(started 13 Nov 2026, the owner's design).
+
+- `tools/randomizer/rigs.py` (+ `rigsurvey_core.py`): **the rig survey**, every combat model's skeleton, the roles of
+  its parts and its proportions -> `Work/rigs/rigs.json` and review pictures.
+- `tools/randomizer/weaponmodel.py`: **the fitting** (plan, build) and **the module** (a character's weapon grid,
+  candidates ranked, a pack written).
+- `tools/randomizer/weapontest.py`: **the test**, a pack's attack filmed in Beetle (a GIF).
+- `tools/editor/weapons_api.py`, `static/weapons.html`, `weapons.js`: **the page**, `/weapons` in the editor server.
+- `makepack.py`: the pieces underneath (part transplants, folding parts, compacting textures, the limits).
+
+## The page
+
+Pick a character and a stage (U, P1, P2: the character's model at that tier). Every weapon type is a row:
+
+- **its own** weapons (its class row's slots) filled in, ticked;
+- every other weapon offers the **rigs** that hold it, of the same family (humanoid or centaur), checked rigs first,
+  then fully measured ones, then the closest in proportions ("fit": 0 the same; each measure against the height);
+- picking a rig lists **its specials for that weapon** (the rig character's class row, that slot) and its animations:
+  the rig's specials are the base the new model plays (a model holds the animations it has);
+- **Preview** builds the model and shows it beside the rig and the character, with its polygons, texture bytes and mesh
+  bytes against the limits (green within, red past), and any parts folded to fit;
+- **rig** shows the rig's review picture (parts coloured by role, joints marked, measures); tick it once the roles
+  and joints look right (`Work/rigs/verified.json`);
+- **Build the pack** writes `Work/weaponpacks/<name>` with the ticked weapons (four at most: the weapon slots) in
+  order, the character's own sprites; **Test in Beetle** films a weapon's attack (`Work/weapon_tests/<name>_<n>`).
+
+The limits shown up front: 4 weapons; a model at most **512 polygons** (the defender limit: past it the scene crashes
+when the character is attacked, `RANDOMIZER.md` "The combat polygon limits, measured"), **0x1C000 bytes of textures**
+(a combat side's room: past it the last textures draw with other texels), **a 0x8000-byte mesh**.
+
+## The survey (rigs.py)
+
+The skeleton is the hierarchy stream: 0xFD opens a bone, 0xFE closes it, each part hangs on the bone open when it
+comes, the weapon on the bone holding the weapon mount (marker 0x30, the first). At rest the parts lie assembled
+(x across, +x the model's left, drawn on the viewer's right; y down, the floor about 0; z from the front, -z, back).
+Bones without parts are common (a shoulder joint, the root holding pelvis and chest side by side).
+
+- **Feet**: the lowest parts at the end of a chain of two or more parts. Of those, the legs are the **mirrored pair**
+  (one each side, hung as deep, the same front-to-back place); a second pair in front of or behind the first, on a
+  model deeper than 0.6 of its height, makes a centaur. A robe's hem, a staff, a bow string, a stray part at the
+  root reach the floor too (Grace, Hayward, Kate's arrow): they don't pair.
+- **Floor**: the feet's bottom (the lowest mirrored pair), not the lowest part (Hayward's hangs 13 below his feet).
+- **Legs**: from each foot up the bones with parts until a bone another foot or the head also hangs from (thigh, shin,
+  foot; a centaur's hind legs have two shins). The first bone with a part above where the legs meet is the **pelvis**
+  (a centaur's **horse**).
+- **Spine**: from the common root of the feet and the head down to the head; its bones with parts are named once the
+  arms are found: the **chest** is the one the arms hang from, above it the **neck**, below it the **waist** (on
+  Masqurin the bone between chest and head is her collar).
+- **Arms**: the heaviest chain hanging off the spine each side (by x), neither the head's nor a foot's: upper arm,
+  forearm, hand (a one-part arm, Irene's staff arm, stays one).
+- **Extras**: every other part, by the main bone it hangs from: hair (head, neck), back (chest, waist: capes,
+  quivers), hips (pelvis: skirts, belts), tail (horse), arm and leg extras; a part hanging from no main bone (Kate's
+  skirt pieces under a bone of their own) by its height.
+- **Points** (x, y, z at rest): head top, centre and bottom (neck); chest top, centre, bottom; waist; pelvis;
+  shoulders, elbows, wrists (each arm piece's top end); hips, knees, ankles (humanoids).
+- **Measures**: height, head height, shoulder and hip widths and heights, neck above shoulders, each arm and leg
+  segment, whole arms, torso length, and the alignments the fitting needs: **chest over hips z** (Kate's +1.2: her legs
+  stand forward), chest over hips x, chest off x, head off x, head over chest z, shoulders over hips z.
+- **Complete**: the points fitting needs are all there (head, neck, chest, shoulders; a humanoid's hips, knees and
+  ankles). Incomplete rigs say what's missing and come last in the lists.
+
+Survey of the S3 disc (GS-9203, 13 Nov 2026): 564 models. The cast's 384 sub-models: 306 humanoid (243 complete), 63
+centaur (all complete), 15 other; 180 monster models (133 humanoid, 109 complete; 12 centaur; 35 other). The cast's characters:
+humanoid at some tier 48, centaur 10 (Arthur, Campbell, Cybel, Dantares, Donhort, Hazuki, Honesty, Justin, Primula,
+Waltz). Not humanoid or centaur (roles by hand when wanted): Penn, Penko and Pendolf's round forms, Ratchet, Turk,
+Rollie (a beast), one of Gracia's and Spiriel's tiers. Partly measured on purpose: seated models (Jade, Harold tier
+1: no arms on the body), one-part staff arms (Irene, Hera), Kahn's unarmed arm (a separate model).
+
+## The fitting (weaponmodel.py)
+
+**Plan**: each rig part with a main role gets the character's part of the same role and side; the character's main
+pieces the rig lacks merge into the nearest it has (no waist: into the chest); the character's extras merge into the
+rig part their region's piece went to (hair into the head, pauldrons into the upper arm); the rig's weapon and its
+**weapon gear** stay (parts missing from any of the rig character's other weapon slots: Kate's bow limbs, which her
+crossbow slot lacks); the rig's other parts fold to one point and one flat polygon.
+
+**Placing** (humanoids; Medion on Kate's rig taught each rule, 13 Nov):
+
+| Parts | Placed | Why |
+|---|---|---|
+| chest, waist, neck, head, their extras | on the rig's shoulder line, centred (x 0), scaled by the heights' ratio | by one shoulder the head stood off the middle; by its waist or by the rig's head it stood high or sank |
+| each arm and leg piece | its top end on the rig's joint (shoulder, elbow, wrist, hip, knee, ankle), scaled to the rig's segment (within a quarter of the body's scale) | the rig's animation bends at the rig's joints |
+| pelvis, legs | moved front to back so the hips stand under the chest as on the character's own model | Kate's legs stand 1.5 forward of her chest: Medion's top half looked behind his legs |
+| centaur on centaur | as they lie | the same skeleton (Dantares on the Bow Knight) |
+
+**Build**: the replaced and folded parts are folded first (the mesh stays small on the way), then each rig part
+replaced by the character's parts merged into one, textures compacted (unused out, identical ones once). If the mesh
+would pass 0x8000, the kept gear farthest from the weapon folds too, one part at a time, and the report says which
+(Kate's quiver for Medion: 502 polygons, mesh 0x7D88).
+
+## Specials
+
+The new model plays the rig's animations, so its specials are the rig's for that weapon: the page lists them along
+the row (Kate's bow: Ice Arrow, Hypno Arrow, Drain Arrow). Giving the character those specials (its class row's
+specials for the slot) belongs with its stats, not the model; the pack's character.json names the rig for each model.
+Still open: whether the character should keep its own specials for a new weapon (only possible between rigs of one
+skeleton) or take the rig's by kind.
+
+## Not yet
+
+- Packs of characters from outside S3 (their models are in packs, not on the disc): the survey reads disc models only.
+- The promoted stages in one pack (the page writes one stage; build each stage in turn).
+- Lighter models for defending (a second sub-model for side 1; X014 would have to load it).

@@ -1,7 +1,7 @@
 # The SF3Sync builder: a guide for players
 
 **Status: in development, not yet released.** This guide describes the builder as it is planned and is kept up to
-date as it is built. Each section says what works today and what is still planned. Last updated 13 Nov 2026 (later): the catalog's sections (Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks; see The tree). Earlier that day: the terms (Template, Base, switches, Options; see Terms). Before that, 11 Nov 2026 (later): the
+date as it is built. Each section says what works today and what is still planned. Last updated 14 Nov 2026: the Weapon models editor (see Weapon models). Before that, 13 Nov 2026 (later): the catalog's sections (Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks; see The tree). Earlier that day: the terms (Template, Base, switches, Options; see Terms). Before that, 11 Nov 2026 (later): the
 user's list of 66 items added to the catalog (a Difficulty mods folder, Randomizers, Tweaks groups), and the number of
 characters is no longer a setting: each character mod adds its own (up to 126).
 
@@ -66,7 +66,7 @@ The builder has six tabs:
 |---|---|
 | **Build** | Left: the templates (pick one) and the mods (tick the ones you want), grouped by what they do, each with a small badge for where it comes from. Middle: the chosen item: what it changes, what it needs, its own Options, what it works with. Right: your build: what it is **built for** (a Saturn without the cartridge, with the 4 MB cartridge, or an emulator), the limits your choices add up to on that target, the discs it needs, the folder the image goes to, and the Build button with the reasons it can't run yet. Bottom: the build's log |
 | **Randomizer** | Opens the randomizer's character importer. The form for making a randomized disc from here is planned |
-| **Editors** | The project's editors as tabs inside the builder: scenes, audio, campaign map, maps and monsters. They run on the scene editor's local server: press **Start editors** if they aren't running (a console window opens; keep it open). More editors are planned |
+| **Editors** | The project's editors as tabs inside the builder: scenes, audio, campaign map, maps, monsters and weapon models (give a character weapons it has no animations for: see below). They run on the scene editor's local server: press **Start editors** if they aren't running (a console window opens; keep it open). More editors are planned |
 | **Discs** | Where your four discs and the translation's patch folder are, and what each one is: the translation's image or the original disc. "Find discs" looks through a folder and tells you which images are which. Below them, **Images the builder made**, each with the test-play buttons (below) |
 | **Patch an image** | Planned: change the mods on an image the builder already made. Lists the images it has made |
 | **Settings** | The emulator for test-play (below) |
@@ -274,6 +274,20 @@ Features asked for, kept here until they're planned or built:
 - **Data layout review** (the user, 13 Nov 2026): once the bug fixes and quality-of-life questions are settled, go
   over where the data lives with the user: raw tables, the shipped unified tables, per-mod overrides, and the folders
   that overlap or are no longer used.
+
+## Weapon models (in use for testing)
+
+The **Weapon models** editor gives a character a weapon its own models don't have. Pick the character and its
+stage: every weapon is a row. Its own weapons are already ticked. For any other, choose a character who uses that
+weapon (a rig): the new model is your character's own body moving with that character's animations, and it takes
+that character's three specials for the weapon, which the row lists. The closest-built characters are offered
+first, and the ones checked by hand are marked. **Preview** shows the new model beside the rig and your character,
+with its size against the game's limits; **Build the pack** saves the character with up to four weapons (the most
+a character can hold); **Test in Beetle** films the new weapon's attack in a real battle.
+
+Limits shown on the page: four weapons a character; a model at most 512 polygons (more crashes the battle when the
+character is attacked) and about 112 KB of textures. Humans go on humans and centaurs on centaurs; flying, round
+and robot characters aren't offered yet.
 
 ## Known limits
 

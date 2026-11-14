@@ -895,6 +895,10 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   models dropped that frame, no freeze), then Proserpina 1,381, Shining 1,370, Chaos 1,258, Thor 1,236, the
   breaths about 1,110-1,230, Spark 1,167; every slot ran at the scene's usual rate (slot 52, the unfinished title
   effect, never ends, as known).
+- **Weapon models, the module** (14 Nov; the owner's design): docs/WEAPON_MODELS.md. The rig survey (rigs.py:
+  every combat model's skeleton, part roles and proportions, Work/rigs), the fitting (weaponmodel.py: the Medion
+  on Kate lessons as rules), the test (weapontest.py) and the page /weapons in the editor server (a character's
+  weapon grid, rigs ranked, the rig's specials listed, previews, packs, Beetle videos).
 - **512 is the defender model limit.** A lighter model when defending would need X014 to load a second sub-model for
   side 1 (the defender's buffers); its animations need nothing new while the parts stay the same (they move whole
   parts: polygons cut within parts, or parts folded to one polygon, keep the animation data as it is). Not done.
