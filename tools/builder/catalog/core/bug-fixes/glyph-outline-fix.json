@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "glyph-outline-fix",
+  "kind": "mod",
+  "name": "Glyph outline read",
+  "status": "planned",
+  "order": 60,
+  "summary": "Glyph outline read: the original's bug fixed.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "See docs/bugs.csv (glyph-outline-read) and Work/analysis/bug_fix_assessment.md."
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): add to bug fixes and fix it."
+}

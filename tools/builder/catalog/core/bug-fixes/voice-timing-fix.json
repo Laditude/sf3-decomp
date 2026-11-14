@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "voice-timing-fix",
+  "kind": "mod",
+  "name": "Voice lines move on on time",
+  "status": "planned",
+  "order": 60,
+  "summary": "Voice lines move on on time: the original's bug fixed.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "See docs/bugs.csv (voice-second-number) and Work/analysis/bug_fix_assessment.md."
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): add to bug fixes and fix it."
+}
