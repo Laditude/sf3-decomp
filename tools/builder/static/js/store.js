@@ -149,6 +149,45 @@ export const store = {
     this.enabledBy[p.id] = [...(p.defaults || [])];
     this.changed();
   },
+  // every mod the player can switch off goes off (Core, a template's own items and built-in ones stay)
+  deselectAll() {
+    const list = this.enabled();
+    const keep = list.filter(id => this.isLocked(id));
+    list.splice(0, list.length, ...keep);
+    this.changed();
+  },
+  // a choice saved by "Export Selection": {format, template, enabled, settings, target, save_target}. Unknown ids are dropped
+  // and reported, a Core or locked item stays as it is. Returns {template, kept, dropped}
+  importSelection(obj) {
+    if (!obj || obj.format !== 'sf3sync-selection' || !Array.isArray(obj.enabled)) throw new Error('That file is not a selection saved by the builder.');
+    const t = this.item(obj.template);
+    if (t && t.kind === 'template' && !(t.developer && !this.showDeveloper())) this.template = t.id;
+    const ids = obj.enabled.filter(id => { const m = this.item(id); return m && m.kind === 'mod' && !(m.developer && !this.showDeveloper()); });
+    this.enabledBy[this.template] = ids;
+    for (const [id, vals] of Object.entries(obj.settings || {})) if (this.item(id) && vals && typeof vals === 'object') this.modSettings[id] = Object.assign({}, vals);
+    const p = this.templateItem();
+    if (p && p.targets.includes(obj.target)) this.targetBy[p.id] = obj.target;
+    if (obj.save_target) this.saveTargetBy[this.template] = obj.save_target;
+    this.changed();
+    return { template: this.template, kept: ids.length, dropped: obj.enabled.length - ids.length };
+  },
+  exportSelection() {
+    return { format: 'sf3sync-selection', version: 1, template: this.template, enabled: [...this.enabled()],
+             settings: this.modSettings, target: this.target(), save_target: this.saveTarget() };
+  },
+  // the discs and the translation's patch folder (saved, then identified again)
+  async setDisc(slot, path) {
+    const discs = Object.assign({}, this.settings.discs || {}, { [slot]: path });
+    await this.saveSettings({ discs });
+    await this.refreshDiscs();
+    this.refreshPlan(true);
+    return this.discs.discs[slot];
+  },
+  async setPatch(path) {
+    await this.saveSettings({ patch_folder: path });
+    await this.refreshDiscs();
+    this.refreshPlan(true);
+  },
   select(node) {
     this.selected = node;
     this.emit('selected', node);

@@ -162,17 +162,11 @@ export function mountDiscs(view) {
   }
 
   async function setDisc(slot, path) {
-    const discs = Object.assign({}, store.settings.discs || {}, { [slot]: path });
-    await store.saveSettings({ discs });
-    await refresh();
-    const r = store.discs.discs[slot];
+    const r = await store.setDisc(slot, path);
     toast(r.state === 'ok' ? `${store.catalog.slots[slot]}: ${r.summary}` : `${store.catalog.slots[slot]}: ${r.message || r.summary}`);
   }
 
-  async function setPatch(path) {
-    await store.saveSettings({ patch_folder: path });
-    await refresh();
-  }
+  async function setPatch(path) { await store.setPatch(path); }
 
   async function refresh() { await store.refreshDiscs(); store.refreshPlan(true); }
 
