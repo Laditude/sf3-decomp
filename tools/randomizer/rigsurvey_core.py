@@ -76,16 +76,28 @@ def survey(d, head=None, gear=(), arm_cap=None):
                 if len(anc(a)) != len(anc(b)): continue         # mirrored legs hang as deep (not a bow arm and a stray part)
                 sym = abs(pa[0] + pb[0]) + abs(pa[2] - pb[2])
                 if sym < 0.2 * width: pairs.append((sym, a, b, (pa[2] + pb[2]) / 2))
-        pairs.sort()
+        def pieces(g):
+            """the bones with parts a leg has to itself: up from its foot to the first bone the head or another
+            floor-reaching chain hangs from too (a leg is two or more: thigh and foot at least)"""
+            shared = set(anc(hb)) | {x for f, _ in cand if f != g for x in anc(f)}
+            n = 0
+            for x in anc(g):
+                if x in shared: break
+                n += 1 if parts_of.get(x) else 0
+            return n
+        own = {b: pieces(b) for b, _ in cand}
+        # legs before one-piece pairs (Primula's wing tips reach the floor behind her, as mirrored as her legs)
+        pairs.sort(key=lambda p: (min(own[p[1]], own[p[2]]) < 2, p[0]))
         feet = list(pairs[0][1:3]) if pairs else []
         if pairs:
             # a second pair a horse's length in front of or behind the first: a centaur (by the pairs' own spacing:
-            # the model's depth changed with what it held, Justin's bow)
-            # and its legs part from the first pair's where the first pair's own legs part, or above: a talon's
-            # spur behind a toe (Zero, Eldar, Fynnding) parts from the toe at the ankle, below the hips
+            # the model's depth changed with what it held, Justin's bow), if its legs part from the first pair's
+            # where the first pair's own legs part, or above (a talon's spur behind a toe, Zero, Eldar, Fynnding,
+            # parts from the toe at the ankle, below the hips), and each is a leg of two pieces or more
             meet = lca(feet)
             other = [p for p in pairs[1:] if not {p[1], p[2]} & set(feet) and abs(p[3] - pairs[0][3]) > 0.2 * height
-                     and all(lca([f, g]) in anc(meet) for f in feet for g in p[1:3])]
+                     and all(lca([f, g]) in anc(meet) for f in feet for g in p[1:3])
+                     and own[p[1]] >= 2 and own[p[2]] >= 2]
             if other: feet += list(other[0][1:3])
     family = 'humanoid' if len(feet) == 2 else 'centaur' if len(feet) == 4 else 'other'
     if family != 'other' and len(cand) != len(feet):
@@ -230,13 +242,19 @@ def survey(d, head=None, gear=(), arm_cap=None):
         pv = part_with('pelvis') or part_with('horse')
         if pv is not None: put('pelvis', centre_of(P[pv][0]))
         for sd in ('left', 'right'):
-            for key, name in (('shoulder', 'upper arm'), ('elbow', 'forearm'), ('wrist', 'hand')):
+            for key, name in (('shoulder', 'upper arm'), ('elbow', 'forearm'), ('elbow 2', 'forearm 2'), ('wrist', 'hand')):
                 i = part_with(name, sd)
                 if i is not None: put(f'{key} {sd}', top_of(P[i][0]))
-            if family == 'humanoid':
-                for key, name in (('hip', 'thigh'), ('knee', 'shin'), ('ankle', 'foot')):
-                    i = part_with(name, sd)
-                    if i is not None: put(f'{key} {sd}', top_of(P[i][0]))
+        # the legs' joints, each piece's top; a leg's top is its hip whatever the piece is called (Primula's hind legs
+        # are one part each: hip only)
+        for sd in (('left', 'right') if family == 'humanoid' else ('front left', 'front right', 'back left', 'back right')):
+            leg = [(k, part_with(n, sd)) for k, n in (('hip', 'thigh'), ('knee', 'shin'), ('knee 2', 'shin 2'), ('ankle', 'foot'))]
+            leg = [(k, i) for k, i in leg if i is not None and side.get(i) == sd]
+            for n, (key, i) in enumerate(leg): put(f'{"hip" if n == 0 else key} {sd}', top_of(P[i][0]))
+        if family == 'centaur':
+            for sd in ('front', 'back', ''):
+                i = next((i for i in body if role.get(i) == 'horse' and side.get(i, '') == sd), None)
+                if i is not None: put(f'horse {sd}'.strip(), centre_of(P[i][0]))
         ms = rig['measures']
         g = pts.get
 
