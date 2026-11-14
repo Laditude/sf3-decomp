@@ -758,12 +758,13 @@ def plan(cat, sel, env):
         for r in m['requires']:
             if r in cat.items and r not in onset:
                 issues.append({'level': 'bad', 'text': f'{m["name"]} needs {cat.items[r]["name"]}.', 'fix': {'enable': r},
-                               'item': i})
+                               'item': i, 'other': r, 'tech': f'requires: {i} -> {r} (not on)'})
         for c in m['conflicts']:
             if c in onset and (c > i or i not in cat.items[c]['conflicts']):
                 off = i if i not in locked else c if c not in locked else None      # the side the player can turn off
                 issues.append({'level': 'bad', 'text': f'{m["name"]} can\'t be used with {cat.items[c]["name"]}.',
-                               'fix': {'disable': off} if off else None, 'item': i})
+                               'fix': {'disable': off} if off else None, 'item': i, 'other': c,
+                               'tech': f'conflicts: {i} <-> {c} (both on)'})
         if m['target_notes'].get(target):
             issues.append({'level': 'warn', 'item': i, 'text': f'{m["name"]}: {m["target_notes"][target]}'})
     planned = [i for i in on if cat.items[i]['status'] == 'planned']

@@ -267,7 +267,7 @@ limits, the build switches (the union of the mods' `switches`: what a preset fil
 `decomp/presets/*.txt`), the mods the template can't take (`unavailable`), the built-in ones, the data files, and the
 reasons the Build button can't run. `on` is in load order (the section's number: Core, Gaiden, Sync, Characters, Packages,
 Mods, Tweaks; the choice order within a section); `load_order` gives each mod's number, `sections` the names, `core` the Core
-mods on, `auto` the Extensions that turned on with their reasons, `not_linked` the Core entries whose disc or patch folder isn't linked. Problem levels are `bad` (stops the build), `warn` and `info`. A finished image
+mods on, `auto` the Extensions that turned on with their reasons, `not_linked` the Core entries whose disc or patch folder isn't linked. Problem levels are `bad` (stops the build), `warn` and `info`. A problem about a requirement or a conflict also names the other side (`other`) and carries a technical line (`tech`), which the Mods step shows on hover beside the plain text. A finished image
 gets a build record beside its `.cue`, `<name>.sf3sync.json`: the template, target, mods, switches, options (the mods' `settings`) and the
 identity of each disc it came from. The Discs tab recognises the builder's images by it, and Patch an image starts
 from it.
