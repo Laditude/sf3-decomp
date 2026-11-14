@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "leader-always-active-fix",
+  "kind": "mod",
+  "name": "Leader always in the force",
+  "status": "planned",
+  "order": 50,
+  "summary": "The force's leader can't be put in reserve in Scenarios 1 and 2.",
+  "applies_to": [
+    "S1",
+    "S2"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "S3's own force resize never benches the leader or Gracia; Scenarios 1 and 2 let the leader be put in reserve. Our own fix, as S3 does it."
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): fix it as a Core bug fix (our own code; nothing from the patcher)."
+}

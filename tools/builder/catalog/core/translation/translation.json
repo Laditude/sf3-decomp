@@ -42,9 +42,8 @@
           "label": "Random"
         }
       ],
-      "help": "Japanese or English: that language first, a clip missing in it falls back to the other. Japanese Only: a unit with no Japanese clip is silent. Random: see the open question (per character or per line)."
+      "help": "Japanese or English: that language first, a clip missing in it falls back to the other. Japanese Only: a unit with no Japanese clip is silent. Random: each character gets one of the two at random, kept for the build."
     }
   ],
-  "x-decided": "14 Nov 2026 (the user): Voice Language Priority, Japanese or English (one or the other), lives here and replaces the two Voices mods (english-voices, japanese-voices, removed). Japanese is the default, carried over from the 12 Nov 'Japanese default'; the 12 Nov 'Japanese Only' choice (a unit with no Japanese clip stays silent) was dropped by this decision. Sources: English voices from the US S1 disc; the European S1 disc, the Japanese S1 disc and S2's first (pre-revision) release as sources later. Japanese S1 clips from S3's voice file (coverage to check). 14 Nov (the user): Japanese Only is back as a third choice (a unit with no Japanese clip is silent), and Random as a fourth.",
-  "x-open": "Random: per character (fixed for the build) or per line?"
+  "x-decided": "14 Nov 2026 (the user): Voice Language Priority, Japanese or English (one or the other), lives here and replaces the two Voices mods (english-voices, japanese-voices, removed). Japanese is the default, carried over from the 12 Nov 'Japanese default'; the 12 Nov 'Japanese Only' choice (a unit with no Japanese clip stays silent) was dropped by this decision. Sources: English voices from the US S1 disc; the European S1 disc, the Japanese S1 disc and S2's first (pre-revision) release as sources later. Japanese S1 clips from S3's voice file (coverage to check). 14 Nov (the user): Japanese Only is back as a third choice (a unit with no Japanese clip is silent), and Random as a fourth. 14 Nov: Random = random per character (each character keeps one language for the build)."
 }

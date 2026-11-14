@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "pd-dead-guests-list",
+  "kind": "mod",
+  "name": "Dead guests out of unit lists",
+  "status": "planned",
+  "order": 50,
+  "summary": "Dead allied guests are no longer included in command 0x61's unit list.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "The Premium Disc's own fix, applied to every scenario."
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): use the Premium Disc's fix as a Core bug fix."
+}

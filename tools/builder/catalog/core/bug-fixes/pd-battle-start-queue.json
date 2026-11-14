@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "pd-battle-start-queue",
+  "kind": "mod",
+  "name": "Battle start waits for its sprites",
+  "status": "planned",
+  "order": 50,
+  "summary": "A battle no longer starts before the disc reads for its sprites have finished.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "The Premium Disc's own fix, applied to every scenario."
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): use the Premium Disc's fix as a Core bug fix."
+}

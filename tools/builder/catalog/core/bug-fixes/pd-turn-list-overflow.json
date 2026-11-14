@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "pd-turn-list-overflow",
+  "kind": "mod",
+  "name": "Turn list size",
+  "status": "planned",
+  "order": 50,
+  "summary": "The turn list no longer overflows its 78-entry buffer with a big force plus guests.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "The Premium Disc's own fix, applied to every scenario."
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): use the Premium Disc's fix as a Core bug fix."
+}
