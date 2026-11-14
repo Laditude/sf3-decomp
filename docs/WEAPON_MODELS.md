@@ -77,8 +77,10 @@ Rollie (a beast), one of Gracia's and Spiriel's tiers. Partly measured on purpos
 **Plan**: each rig part with a main role gets the character's part of the same role and side; the character's main
 pieces the rig lacks merge into the nearest it has (no waist: into the chest); the character's extras merge into the
 rig part their region's piece went to (hair into the head, pauldrons into the upper arm); the rig's weapon and its
-**weapon gear** stay (parts missing from any of the rig character's other weapon slots: Kate's bow limbs, which her
-crossbow slot lacks); the rig's other parts fold to one point and one flat polygon.
+**weapon gear** stay: parts missing from any of the rig character's other weapon slots that hang on the arm or from
+no body bone (Kate's bow limbs, which her crossbow slot lacks; her flying arrow). What changes between slots on the
+back or hips folds (Zero's wings, which differ in each of his slots, came along onto Obright before 14 Nov; Kate's
+quiver). The rig's other parts fold to one point and one flat polygon.
 
 **Placing** (humanoids; Medion on Kate's rig taught each rule, 13 Nov):
 
