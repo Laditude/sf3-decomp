@@ -1,0 +1,102 @@
+// The RAM / storage threshold bars of the Mods step: four compact cells that follow every choice (they redraw when the
+// plan does). Main memory, the 4 MB RAM cartridge, the save size (against the internal memory and the backup cartridge)
+// and the disc image (against a 74 and an 80 minute CD-R). A bar is amber from 85 % of its limit and red over it.
+
+import { h, clear, fmtNum } from '../dom.js';
+import { store } from '../store.js';
+import { withTip } from './common.js';
+
+const AMBER = 0.85;
+const CD74 = 650, CD80 = 703;                 // MiB: what a 74 and an 80 minute CD-R hold (docs/DISC_BUDGET.md)
+const SPARE_RAM = 20480;                      // the Saturn's main memory that is free in every scene measured
+
+export function fmtBytes(n) {
+  if (typeof n !== 'number') return '?';
+  if (n < 1024) return `${fmtNum(n)} B`;
+  if (n < 1048576) return `${fmtNum(Math.round(n / 102.4) / 10)} KB`;
+  return `${fmtNum(Math.round(n / 104857.6) / 10)} MB`;
+}
+const fmtMiB = n => `${fmtNum(Math.round(n))} MiB`;
+// "25.8 / 28.9 KB": both in the unit of the limit, so the cell stays short
+function ratio(v, max, est) {
+  const [u, name] = max >= 1048576 ? [1048576, 'MB'] : max >= 1024 ? [1024, 'KB'] : [1, 'B'];
+  const f = x => fmtNum(Math.round(x / u * 10) / 10);
+  return `${est ? '~' : ''}${f(v)} / ${f(max)} ${name}`;
+}
+const miRatio = (v, max, est) => `${est ? '~' : ''}${fmtNum(Math.round(v))} / ${max} MiB`;
+
+// one bar: VALUE of MAX, shown as a fraction of its width; a class says how near the limit it is
+export function bar(value, max, label) {
+  const f = typeof value === 'number' && max > 0 ? value / max : 0;
+  const level = f > 1 ? 'over' : f >= AMBER ? 'near' : 'fine';
+  return h('div', { class: 'tbar ' + level, role: 'meter', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': value ?? 0,
+    'aria-valuetext': `${Math.round(f * 100)} percent of ${label}` }, h('span', { style: { width: Math.min(100, f * 100) + '%' } }));
+}
+
+// a cell: a title, then one or more rows [caption, value text, bar]; TIP is the plain line and the figures behind it
+function cell(title, rows, tip, level) {
+  const el = h('div', { class: 'tcell ' + (level || ''), tabindex: '0' },
+    h('div', { class: 'tcell-title' }, title),
+    rows.map(r => h('div', { class: 'tcell-row' + (r.dim ? ' dim' : '') },
+      h('div', { class: 'tcell-top' }, h('span', { class: 'tcell-cap' }, r.cap), h('span', { class: 'tcell-val' }, r.val)),
+      r.bar || null)));
+  return withTip(el, tip[0], tip[1]);
+}
+
+const worst = (...fs) => { const m = Math.max(...fs.map(f => (typeof f === 'number' ? f : 0))); return m > 1 ? 'over' : m >= AMBER ? 'near' : 'fine'; };
+
+export function mountBars(root) {
+  function render() {
+    const plan = store.currentPlan();
+    if (!plan) return clear(root, h('div', { class: 'tcell' }, h('div', { class: 'tcell-title' }, 'Working out your build...')));
+    const L = Object.fromEntries(plan.limits.map(l => [l.id, l]));
+    const est = l => (l && l.estimate ? 'about ' : '');
+    const cells = [];
+
+    // main memory
+    const ram = L.ram;
+    if (ram) {
+      const spare = SPARE_RAM, used = ram.value || 0;
+      const cartOn = plan.target === 'cart';
+      const mainMax = cartOn ? SPARE_RAM : ram.max;
+      const mainUsed = cartOn ? Math.min(used, SPARE_RAM) : used;
+      cells.push(cell('Main memory', [{ cap: 'used', val: ratio(mainUsed, mainMax, ram.estimate), bar: bar(mainUsed, mainMax, 'the spare main memory') }],
+        [`The build's own memory use is ${est(ram)}${fmtBytes(used)}; about ${fmtBytes(spare)} of the Saturn's main memory is free in every scene measured.`,
+          `limits.ram: ${used} of ${ram.max} bytes${ram.estimate ? ' (estimate)' : ''}`], worst(mainUsed / mainMax)));
+    }
+    // the 4 MB RAM cartridge
+    const cart = L.cart;
+    if (cart) {
+      const cartOn = plan.target === 'cart' && L.ram;
+      const used = cartOn ? Math.max(0, (L.ram.value || 0) - SPARE_RAM) : 0, cmax = 4194304;
+      cells.push(cell('RAM cartridge', cartOn
+        ? [{ cap: 'used', val: ratio(used, cmax, L.ram.estimate), bar: bar(used, cmax, 'the 4 MB RAM cartridge') }]
+        : [{ cap: cart.text || 'Not used', val: plan.needs_cart ? 'needed' : 'none', bar: bar(plan.needs_cart ? 1 : 0, 1, 'whether the build needs the RAM cartridge') }],
+        [cart.text ? `${cart.text}.` : '', `target: ${plan.target}; needs_cart: ${!!plan.needs_cart}`], cartOn ? worst(used / cmax) : plan.needs_cart ? 'near' : 'fine'));
+    }
+    // the save size against the internal memory and the backup cartridge
+    const save = L.save;
+    if (save) {
+      const sv = store.catalog.save_targets, v = save.value || 0, onInternal = plan.save_target === 'internal';
+      cells.push(cell('Save size', [
+        { cap: 'internal', val: ratio(v, sv.internal.bytes, save.estimate), bar: bar(v, sv.internal.bytes, 'the internal memory'), dim: !onInternal },
+        { cap: 'backup cart', val: ratio(v, sv.external.bytes, save.estimate), bar: bar(v, sv.external.bytes, 'the backup cartridge'), dim: onInternal },
+      ], [`One save is ${est(save)}${fmtBytes(v)}. It must fit the place saves go: ${sv[plan.save_target].name.toLowerCase()} (chosen); the other is shown for comparison.`,
+        `limits.save: ${v} bytes; internal ${sv.internal.bytes}, backup ${sv.external.bytes} (estimate)`],
+        worst(v / (sv[plan.save_target].bytes || 1))));
+    }
+    // the disc image against a 74 and an 80 minute CD-R
+    const disc = L.disc;
+    if (disc) {
+      const v = disc.value || 0;
+      cells.push(cell('Disc image', [
+        { cap: '74 min', val: miRatio(v, CD74, disc.estimate), bar: bar(v, CD74, 'a 74 minute CD-R') },
+        { cap: '80 min', val: miRatio(v, CD80, disc.estimate), bar: bar(v, CD80, 'an 80 minute CD-R') },
+      ], [`The image is ${est(disc)}${fmtMiB(v)}. ${v > CD80 ? 'Too big for a CD-R.' : v > CD74 ? 'Fits an 80 minute CD-R only.' : 'Fits either CD-R.'}`,
+        `limits.disc: ${v} MiB of ${CD74} / ${CD80}${disc.estimate ? ' (estimate from docs/DISC_BUDGET.md)' : ''}`], worst(v / CD80)));
+    }
+    clear(root, cells);
+  }
+  ['plan', 'catalog'].forEach(ev => store.on(ev, render));
+  render();
+}

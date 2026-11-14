@@ -39,7 +39,7 @@ function jobChip() {
 async function boot() {
   setTheme(new URLSearchParams(location.search).get('theme') || getTheme());
   $('theme-btn').addEventListener('click', () => setTheme(THEMES[(THEMES.indexOf(getTheme()) + 1) % THEMES.length]));
-  $('job-chip').addEventListener('click', () => { go('build'); store.emit('logopen'); });
+  $('job-chip').addEventListener('click', () => { go('build/build'); store.emit('logopen'); });
   store.on('job', jobChip);
   store.on('discs', d => { $('discs-dot').hidden = Object.values(d.discs).some(x => x.state === 'ok'); });
 
@@ -51,13 +51,6 @@ async function boot() {
     return;
   }
   store.load(state);
-  // #build/<id> shows that template or mod; the address follows what's shown, so a reload keeps it
-  const deep = location.hash.match(/^#build\/([a-z0-9-]+)/);
-  const deepId = deep && (deep[1] === 'reference' ? 'base' : deep[1]);        // "reference" is the old id of "base"
-  if (deepId && store.item(deepId)) store.selected = { type: 'item', id: deepId };
-  store.on('selected', node => {
-    if (node && node.type === 'item' && location.hash.startsWith('#build')) history.replaceState(null, '', '#build/' + node.id);
-  });
   mountBuild($('view-build'));
   mountDiscs($('view-discs'));
   mountRandomizer($('view-randomizer'));
