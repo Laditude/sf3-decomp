@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "text-code-14-fix",
+  "kind": "mod",
+  "name": "Text code 14 (position)",
+  "status": "planned",
+  "order": 60,
+  "summary": "Text code 14 (position): the original's bug fixed.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "See docs/bugs.csv (text-code-14) and Work/analysis/bug_fix_assessment.md for the exact change."
+  ],
+  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods)."
+}
