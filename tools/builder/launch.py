@@ -14,6 +14,7 @@ TOOLS = {
     'campaign': {'name': 'Campaign map', 'web': '/campaign', 'script': ('tools', 'editor', 'server.py'), 'args': ['--no-browser']},
     'maps': {'name': 'Maps', 'web': '/maps', 'script': ('tools', 'editor', 'server.py'), 'args': ['--no-browser']},
     'monsters': {'name': 'Monsters', 'web': '/monsters', 'script': ('tools', 'editor', 'server.py'), 'args': ['--no-browser']},
+    'weapons': {'name': 'Weapon models', 'web': '/weapons', 'script': ('tools', 'editor', 'server.py'), 'args': ['--no-browser']},
     'importer': {'name': 'Character importer', 'script': ('tools', 'randomizer', 'importer.py'), 'args': []},
 }
 

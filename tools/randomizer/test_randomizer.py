@@ -1260,6 +1260,33 @@ class MakePack(unittest.TestCase):
         subs = makepack.sub_models(d, t, ids['Waltz'], 1)
         self.assertEqual(sorted(subs), [0, 1, 2])                                   # bow, crossbow, shell
 
+    def test_rig_survey_and_weapon_model(self):
+        """the rig survey (rigs.py: skeletons, roles, joints) and a character on another's rig (weaponmodel.py,
+        docs/WEAPON_MODELS.md): Medion's parts on Kate's bow rig within the limits, his head centred, her bow kept"""
+        import makepack, cast, scenario, rigs, weaponmodel as wm, x8view
+        d = disc(); t = cast.Tables(d); game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        med = makepack.sub_models(d, t, ids['Medion'], 0)[0]
+        kate = [v for k, v in sorted(makepack.sub_models(d, t, ids['Kate'], 1).items())]
+        waltz = makepack.sub_models(d, t, ids['Waltz'], 1)[0]
+        rm, rk, rw = rigs.survey(med), rigs.survey(kate[0]), rigs.survey(waltz)
+        self.assertEqual((rm['family'], rk['family'], rw['family']), ('humanoid', 'humanoid', 'centaur'))
+        self.assertTrue(rm['complete'] and rk['complete'])
+        roles = {p['part']: p['role'] for p in rm['parts']}
+        self.assertEqual((roles[14], roles[7], roles[0], roles[16]), ('head', 'chest', 'pelvis', 'weapon'))
+        self.assertEqual(sorted(p['side'] for p in rm['parts'] if p['role'] == 'thigh'), ['left', 'right'])
+        self.assertGreater(rk['measures']['chest over hips z'], 0.8)        # Kate's legs stand forward of her chest
+        gear = wm.gear_parts(kate[0], kate[1:])
+        self.assertTrue({10, 11, 12, 13, 14} <= gear)                        # her bow limbs: not in her crossbow slot
+        pl = wm.plan(med, rm, kate[0], rk, kate[1:])
+        out, rep = wm.build(med, rm, kate[0], rk, pl)
+        self.assertLessEqual(rep['polygons'], 512); self.assertLessEqual(rep['mesh'], 0x8000)
+        self.assertLessEqual(rep['textures'], 0x1C000); self.assertEqual(rep['problems'], [])
+        N = x8view.Model(out)
+        head = N.parts[rk['head_part']][0]
+        self.assertAlmostEqual((min(p[0] for p in head) + max(p[0] for p in head)) / 2, 0.0, places=1)
+        with self.assertRaises(ValueError): wm.plan(med, rm, waltz, rw)     # a humanoid on a centaur: not offered
+
     def test_new_head_face(self):
         """a face's shape taken from disc heads (makepack.face_shapes, headmodel.face_ref and Head.fit): the face
         lattice's points on the disc face, symmetric, weighted between two faces; the textured face to the sides"""
