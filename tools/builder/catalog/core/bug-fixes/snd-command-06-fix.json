@@ -3,9 +3,9 @@
   "id": "snd-command-06-fix",
   "kind": "mod",
   "name": "Sound driver: command 06",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Sound driver: command 06: the original's bug fixed.",
+  "summary": "Command 06 resets the channel records, not the stack page.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,23 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_SND_COMMAND_06"
   },
   "description": [
-    "See docs/bugs.csv (snd-command-06) and Work/analysis/bug_fix_assessment.md for the exact change."
+    "Command 06 (a full stop) cleared 128 records from 0x9C00, the stack page included, instead of the channel records. No sender on the discs; it matters for mods that send it."
   ],
-  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods)."
+  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods).",
+  "changes": [
+    "Command 06 resets the channel records, not the stack page"
+  ],
+  "discs": [
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "switches": [
+    "FIX_SND_COMMAND_06"
+  ],
+  "x-built": "14 Nov 2026: driver switch FIX_SND_COMMAND_06 (decomp/include/options.h), C driver decomp/drv68k. A build with it on uses the C-built driver (tools/drv68k/build_driver.py --opt FIX_SND_COMMAND_06); with all off the disc keeps its own SOUND.ENV. Driver 2.2.0: S2, S3, the PD; S1 has 2.08 and no C. In the Definitive preset; off in Base."
 }

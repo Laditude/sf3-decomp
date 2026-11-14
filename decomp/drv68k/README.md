@@ -58,6 +58,13 @@ game state that call is gone (seen in battle 301's sound RAM). The C needs that 
 fills tables inside its code range as it runs (0x37A1, 0x5261-0x5357, 0x6250), so a game's sound RAM differs from
 SOUND.ENV there too.
 
+## Build switches (14 Nov 2026)
+
+drv.h includes ../include/options.h: the driver's bug fixes are `OPT_FIX_SND_*` (command 10 with the mixer load, event IRQ,
+command 06, 33rd layer, pan controller, hold pedal), all 0 = the original's behaviour, the build byte for byte. A disc
+reaches the C driver only through tools/drv68k/build_driver.py (`--opt NAMES` or `--preset FILE`), which is not yet part of
+the builder: a build ships the disc's own SOUND.ENV. tools/drv68k/snd_fix_test.py checks them on the tick bench.
+
 ## Timers
 
 Timer B is the interrupt (0x16E0 reloads it with 0x01D4: 88 samples, about 501 Hz at 44.1 kHz). Timer A is polled

@@ -303,4 +303,47 @@
 #define OPT_FIX_VOICE_TIMING 0
 #endif
 
+/* The 68000 sound driver's bug fixes of 14 Nov 2026 (decomp/drv68k, C; the user's decision on the bug sheet: Core bug
+ * fixes, on in every template but Base). The driver reaches a disc only through tools/drv68k/build_driver.py (a build
+ * with any of these on uses the C-built driver; with all off the disc keeps its own). Driver 2.2.0: S2, S3, the PD.
+ * Catalog core/bug-fixes/snd-*-fix.json. Switch off: the driver build is byte-identical. */
+
+/* drv68k lv3.c cmd_10 (0x1ECC, command 10): the fifth switch read its byte through the A0 that the mixer-level load
+ * (0x1802) leaves past its table (the byte after the 16 levels, 0x888E); with the option the returned A0 is dropped
+ * (bugs snd-command-10 and snd-mixer-a0). The shipped sends leave it the same. Catalog snd-command-10-fix */
+#ifndef OPT_FIX_SND_COMMAND_10
+#define OPT_FIX_SND_COMMAND_10 0
+#endif
+
+/* drv68k lv0_a.c pending_event_add (0x5014): the SR is saved before it masks interrupts (0x2700) and restored on both
+ * returns, not left masked for the rest of the tick. Catalog snd-event-irq-fix */
+#ifndef OPT_FIX_SND_EVENT_IRQ
+#define OPT_FIX_SND_EVENT_IRQ 0
+#endif
+
+/* drv68k lv3.c cmd_06 (0x1DE4, command 06): the channel records are reset from the work area (0x7000), not from the
+ * 0x9C00 that 0x1FD4 leaves in A6 (the stack page was cleared). No sender on the discs. Catalog snd-command-06-fix */
+#ifndef OPT_FIX_SND_COMMAND_06
+#define OPT_FIX_SND_COMMAND_06 0
+#endif
+
+/* drv68k lv3.c midi_note_on (0x3086): the 33rd layer matching a key is refused before it is stored (the original
+ * stored it past the 32-entry list, then checked). No tone has more than 5. Catalog snd-33rd-layer-fix */
+#ifndef OPT_FIX_SND_33RD_LAYER
+#define OPT_FIX_SND_33RD_LAYER 0
+#endif
+
+/* drv68k lv3.c midi_pan (0x2D72): the player is read before the slot loop on every path (the mono and override
+ * paths compared against the channel record's offset). Catalog snd-pan-controller-fix */
+#ifndef OPT_FIX_SND_PAN_CONTROLLER
+#define OPT_FIX_SND_PAN_CONTROLLER 0
+#endif
+
+/* drv68k lv3.c midi_hold_pedal (0x2DFA, controller 64): at pedal-up the slots are matched against the player, not
+ * against D6 (which the loop overwrote with each slot's +0x34 byte), so every held note of the channel is released, not
+ * the first. AUDIBLE: Dragon Graveyard (C34.SEQ song 1, channel 6). Catalog snd-hold-pedal-fix */
+#ifndef OPT_FIX_SND_HOLD_PEDAL
+#define OPT_FIX_SND_HOLD_PEDAL 0
+#endif
+
 #endif
