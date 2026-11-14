@@ -479,7 +479,11 @@ h4.gold { font-size: 14.5px; margin: 18px 0 6px; }
 .wiz-foot .btn { height: 34px; min-width: 96px; }
 
 /* step 1: the template tiles and the link fields */
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+/* Definitive and Enhanced: the top row, two columns each and wider (the whole painting, top third kept in view) */
+.tile.big { grid-column: span 2; aspect-ratio: 4 / 3; background-position: center 30%; }
+.tile.big.has-art .tile-name { font-size: 15px; padding: 30px 10px 11px; }
+.tile:not(.big).has-art .tile-name { font-size: 11.5px; padding: 22px 6px 8px; }
 .tile {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; aspect-ratio: 2 / 3; padding: 10px 8px; overflow: hidden;
   border-radius: 12px; border: 1px solid var(--border); background: var(--surface-3) center / cover no-repeat; color: var(--text); font: inherit; cursor: pointer; text-align: center;

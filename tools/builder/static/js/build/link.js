@@ -79,18 +79,23 @@ export function mountLink(page) {
 
   // ---- left: the templates
   function templatePanel() {
-    const tiles = store.templates().filter(m => !m.developer || store.showDeveloper());
+    // Definitive and Enhanced: the top row, two columns wide each; the Complete ones below, one column each (14 Nov 2026)
+    const BIG = new Set(['definitive', 'enhanced']);
+    const all = store.templates().filter(m => !m.developer || store.showDeveloper());
+    const tiles = all.filter(m => BIG.has(m.id)).concat(all.filter(m => !BIG.has(m.id)));
     const cur = store.templateItem();
     const choose = (m) => { store.setTemplate(m.id); render(); };
     const grid = h('div', { class: 'tiles', role: 'radiogroup', 'aria-label': 'Template' }, tiles.map(m => {
-      const art = ART[m.id] && hasArt(ART[m.id] + '_card.webp') ? ART[m.id] + '_card.webp' : null;
+      const big = BIG.has(m.id);
+      const file = ART[m.id] ? ART[m.id] + (big ? '.webp' : '_card.webp') : null;
+      const art = file && hasArt(file) ? file : (ART[m.id] && hasArt(ART[m.id] + '_card.webp') ? ART[m.id] + '_card.webp' : null);
       return h('button', {
-      class: 'tile' + (m.id === store.template ? ' on' : '') + (art ? ' has-art' : ''), style: art ? { backgroundImage: artUrl(art) } : null, type: 'button', role: 'radio', 'aria-checked': String(m.id === store.template),
+      class: 'tile' + (big ? ' big' : '') + (m.id === store.template ? ' on' : '') + (art ? ' has-art' : ''), style: art ? { backgroundImage: artUrl(art) } : null, type: 'button', role: 'radio', 'aria-checked': String(m.id === store.template),
       tabindex: m.id === store.template ? '0' : '-1', dataset: { k: 't:' + m.id }, title: m.summary || '',
       onclick: () => choose(m),
       onkeydown: e => {
         const i = tiles.indexOf(m);
-        const step = { ArrowRight: 1, ArrowDown: 3, ArrowLeft: -1, ArrowUp: -3 }[e.key];
+        const step = { ArrowRight: 1, ArrowDown: 2, ArrowLeft: -1, ArrowUp: -2 }[e.key];
         if (!step) return;
         const n = tiles[i + step];
         if (n) { e.preventDefault(); choose(n); requestAnimationFrame(() => { const t = page.querySelector(`[data-k="t:${CSS.escape(n.id)}"]`); if (t) t.focus(); }); }
