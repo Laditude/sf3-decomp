@@ -3,9 +3,9 @@
   "id": "voice-timing-fix",
   "kind": "mod",
   "name": "Voice lines move on on time",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Voice lines move on on time: the original's bug fixed.",
+  "summary": "The Dark Priest's combat voice lines hold the scene for their own length.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,21 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_VOICE_TIMING"
   },
   "description": [
-    "See docs/bugs.csv (voice-second-number) and Work/analysis/bug_fix_assessment.md."
+    "A combat voice's second number (the scene hold) is read from the next clip's row for models 0x208D and 0x208F, the Dark Priest's (X045 0x060A01B0): the scene pauses 5 and 17 frames longer after those lines in battles 327 and 328 (and the PD's P06). The fix reads the clip's own row; timing only, nothing audible."
   ],
-  "x-decided": "14 Nov 2026 (the user, bug sheet): add to bug fixes and fix it."
+  "changes": [
+    "The Dark Priest's combat voice lines hold the scene for their own length"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_VOICE_TIMING"
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): add to bug fixes and fix it.",
+  "x-built": "14 Nov 2026: engine switch FIX_VOICE_TIMING (decomp/include/options.h), X045 x045_model_208D (0x060A01B0). Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

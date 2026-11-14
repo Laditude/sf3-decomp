@@ -3,9 +3,9 @@
   "id": "raised-tile-flips-fix",
   "kind": "mod",
   "name": "Raised tiles drawn flipped",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Raised tiles drawn flipped: the original's bug fixed.",
+  "summary": "Raised tiles with a flip bit are drawn flipped (S3's LEMON and BARRIE maps).",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,21 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_RAISED_TILE_FLIPS"
   },
   "description": [
-    "See docs/bugs.csv (raised-tile-flips) and Work/analysis/bug_fix_assessment.md; before/after in Work/runs/bug_media."
+    "A raised tile on the polygon map with a flip bit writes its flags far past the quad table and is drawn unflipped (X006 0x06047EF8; S3's LEMON has 15 such tiles, BARRIE one; S2's S_SOTO 30 and TANK00 2). The fix writes them in the quad's own attributes, so those tiles are drawn flipped."
   ],
-  "x-decided": "14 Nov 2026 (the user, after the before/after media): fix it as a Core bug fix."
+  "changes": [
+    "Raised tiles with a flip bit are drawn flipped (S3's LEMON and BARRIE maps)"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_RAISED_TILE_FLIPS"
+  ],
+  "x-decided": "14 Nov 2026 (the user, after the before/after media): fix it as a Core bug fix.",
+  "x-built": "14 Nov 2026: engine switch FIX_RAISED_TILE_FLIPS (decomp/include/options.h), X006 x006_quads_build (0x06047EF8). Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

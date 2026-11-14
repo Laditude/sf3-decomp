@@ -4185,6 +4185,9 @@ ORIG(0x06090630) void x014_horizon(void)
     s1st_09ADC(head);
     s1st_09BCC(0, 0, 0x1000000, v);
     s1st_CC60(0x06023A60);
+#if OPT_FIX_HORIZON_SCROLL
+    scr[0] = scr[1] = 0;
+#endif
     s1st_C9F4(v, scr);
     y = (-134 - scr[1]) << 16;
     s1st_A234(head << 9, y);
@@ -6476,7 +6479,11 @@ ORIG(0x06094A10) void x014_model_step(void)
         s1st_decompress(MEM32(0x0609A530), 0x290000);
         if ((s32)h[2] > 0x1C000) {
             s1st_dma_copy(MEM32(m + 28), 0x290000, 0x1C000);
+#if OPT_FIX_MODEL_TEXTURE_COPY
+            s1st_dma_copy(MEM32(0x0609D0C8), 0x290000 + 0x1C000, h[2] - 0x1C000);
+#else
             s1st_dma_copy(MEM32(0x0609D0C8), 0x290000, h[2] - 0x1C000);
+#endif
         } else
             s1st_dma_copy(MEM32(m + 28), 0x290000, h[2]);
         s1st_C90C();

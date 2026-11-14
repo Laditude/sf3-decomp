@@ -333,7 +333,11 @@ ORIG(0x06078AB0) s32 x023_icons4_cursor(s32 k)
                                                    cursor set back three times, the others never */
             for (i = 0; i <= 3; i++)
                 if (i != k)
+#if OPT_FIX_FOUR_ICON_CURSOR
+                    ((u32 *)LIST_REC[i * 7])[3] = 0x10000;
+#else
                     ((u32 *)LIST_REC[k * 7])[3] = 0x10000;
+#endif
         r = x023_icons4_input(k);
         if (r > -1) {
             k = r;

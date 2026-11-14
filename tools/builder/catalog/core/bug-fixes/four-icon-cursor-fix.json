@@ -3,9 +3,9 @@
   "id": "four-icon-cursor-fix",
   "kind": "mod",
   "name": "Four-icon cursor",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Four-icon cursor: the original's bug fixed.",
+  "summary": "The four-icon cursor resets the other three icons, not the one under it three times.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,21 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_FOUR_ICON_CURSOR"
   },
   "description": [
-    "See docs/bugs.csv (four-icon-cursor) and Work/analysis/bug_fix_assessment.md for the exact change."
+    "The four-icon cursor resets the icon records by the cursor's index instead of the loop's, so the icon under the cursor is reset three times and the others never (X008 0x0605A1F0 and its copies in X023, X024 and X027). Nothing on the discs calls it; a mod using it would get the icons it expects."
   ],
-  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods)."
+  "changes": [
+    "The four-icon cursor resets the other three icons, not the one under it three times"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_FOUR_ICON_CURSOR"
+  ],
+  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods).",
+  "x-built": "14 Nov 2026: engine switch FIX_FOUR_ICON_CURSOR (decomp/include/options.h), X008 x008_list_cursor (0x0605A1F0) and its copies X023 0x06078AB0, X024 0x0028C32C, X027 0x06078A98. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

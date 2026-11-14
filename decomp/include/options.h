@@ -206,4 +206,101 @@
 #define OPT_WIDE_MONSTER_IDS 0
 #endif
 
+/* The 14 engine bug fixes of 14 Nov 2026 (the user's decision on the bug sheet: Core bug fixes, on in every template but
+ * Base; docs/BUGS_AND_FIXES.md, Work/analysis/bug_fix_assessment.md for the sites and why). Each is a few tokens in an
+ * engine module (decomp/s3), switch off byte-identical, in the presets other than base. Catalog core/bug-fixes/<item>.json. */
+
+/* X014 0x06094A10 (x014_model_step, case 4): a model's texture total above 0x1C000 bytes was copied in two parts, the
+ * second from the start of the unpacked buffer (0x290000) instead of from 0x290000 + 0x1C000. Catalog model-texture-copy-fix */
+#ifndef OPT_FIX_MODEL_TEXTURE_COPY
+#define OPT_FIX_MODEL_TEXTURE_COPY 0
+#endif
+
+/* X014 0x06090630 (x014_horizon): the screen point of the horizon is left unwritten by 0x0600C9F4 when it lies behind
+ * the near plane (a battle scene's first frame, the camera not yet set), and the original reads its stack leftovers into
+ * the line-scroll table. With the option the point is 0, 0 first: a defined value (the first frame differs from the
+ * original's arbitrary one). Catalog horizon-scroll-fix */
+#ifndef OPT_FIX_HORIZON_SCROLL
+#define OPT_FIX_HORIZON_SCROLL 0
+#endif
+
+/* X003 0x060379D8 (x003_task): text code 14 (a position) read x twice and left y (rec[2]); with the option the second
+ * value is y. No shipped message uses it. Catalog text-code-14-fix */
+#ifndef OPT_FIX_TEXT_CODE_14
+#define OPT_FIX_TEXT_CODE_14 0
+#endif
+
+/* X003 0x060379D8 (x003_task): a stream that waits (its window opening or closing, or the speed-0 half frames) made the
+ * loop `continue` without moving to the next record, so the streams after it waited too; with the option it goes on to
+ * the next record. Differs only with two or three streams typing at once. Catalog text-streams-wait-fix */
+#ifndef OPT_FIX_TEXT_STREAMS_WAIT
+#define OPT_FIX_TEXT_STREAMS_WAIT 0
+#endif
+
+/* X003 0x06038E80 (x003_outline): the top row of a glyph looked at p[-17], 17 bytes before the glyph's pixel buffer
+ * (the stack), and drew an outline pixel by what was there; with the option the top row skips that test. Catalog
+ * glyph-outline-fix */
+#ifndef OPT_FIX_GLYPH_OUTLINE
+#define OPT_FIX_GLYPH_OUTLINE 0
+#endif
+
+/* X008 0x060586B0 (x008_item_equip, use of a worn item): the use event was looked up with `slot` (-1 until a carried
+ * item was picked) instead of the worn item's `k`; with the option it is k, as the call after it. Catalog
+ * equip-use-item-fix */
+#ifndef OPT_FIX_EQUIP_USE_ITEM
+#define OPT_FIX_EQUIP_USE_ITEM 0
+#endif
+
+/* X008 0x060586B0 (same branch): the event ran with the message speed 3 the menu sets (GS[0xFC] = GS[0xFC]); with the
+ * option the player's saved speed, as the carried-item path does. Catalog equip-use-speed-fix */
+#ifndef OPT_FIX_EQUIP_USE_SPEED
+#define OPT_FIX_EQUIP_USE_SPEED 0
+#endif
+
+/* X005 0x0603D4A4 (x005_sheet_unload_vram): the directory slot freed was the first entry's each time round the loop;
+ * with the option each entry's own. Catalog sprite-unload-slot-fix */
+#ifndef OPT_FIX_SPRITE_UNLOAD_SLOT
+#define OPT_FIX_SPRITE_UNLOAD_SLOT 0
+#endif
+
+/* X006 0x06047EF8 (x006_quads_build): a raised tile with a flip bit wrote its flags at QUAD_ATTRS + cell * 48 + 10, far
+ * past the table, and was drawn unflipped; with the option at quad n's attributes, so it is drawn flipped (S3's LEMON
+ * and BARRIE hold such tiles). Catalog raised-tile-flips-fix */
+#ifndef OPT_FIX_RAISED_TILE_FLIPS
+#define OPT_FIX_RAISED_TILE_FLIPS 0
+#endif
+
+/* X022 0x06071610, 0x06072764, 0x06072A44, 0x06072B94 (actor_set_pos, obj_place, sobj_place, obj_place_xz): a teleport
+ * cleared the move target's +60 twice and kept +68 (z); with the option +68 is cleared, so a wait on that actor does not
+ * run out its time. Catalog teleport-move-target-fix */
+#ifndef OPT_FIX_TELEPORT_MOVE_TARGET
+#define OPT_FIX_TELEPORT_MOVE_TARGET 0
+#endif
+
+/* X022 0x06071B80 (x022_actor_tint): a 33rd tinted actor wrote past the 32-entry table; with the option the call
+ * prints "full" and returns. Catalog actor-tint-fix */
+#ifndef OPT_FIX_ACTOR_TINT
+#define OPT_FIX_ACTOR_TINT 0
+#endif
+
+/* X032 0x0608ACDC (x032_fm_members): the save list's fifth column took the class tier from members 5 and 9 (m[j * 4 + 4])
+ * for the 13th and 14th members' faces; with the option from their own (m[12 + j]). Catalog save-list-faces-fix */
+#ifndef OPT_FIX_SAVE_LIST_FACES
+#define OPT_FIX_SAVE_LIST_FACES 0
+#endif
+
+/* X008 0x0605A1F0 (x008_list_cursor) and its copies X023 0x06078AB0, X024 0x0028C32C, X027 0x06078A98: the four-icon
+ * cursor reset the icon records by the cursor's k, not the loop's i (the icon under the cursor three times, the others
+ * never); with the option each other icon. No caller on the discs. Catalog four-icon-cursor-fix */
+#ifndef OPT_FIX_FOUR_ICON_CURSOR
+#define OPT_FIX_FOUR_ICON_CURSOR 0
+#endif
+
+/* X045 0x060A01B0 (x045_model_208D): a combat voice's second number (the scene hold) was read from the next clip's row
+ * for the "other poses" case (models 0x208D and 0x208F: Dark Priest, +5 and +17 frames of hold); with the option from
+ * its own row. Catalog voice-timing-fix */
+#ifndef OPT_FIX_VOICE_TIMING
+#define OPT_FIX_VOICE_TIMING 0
+#endif
+
 #endif

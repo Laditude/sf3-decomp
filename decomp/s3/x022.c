@@ -914,7 +914,11 @@ ORIG(0x06071610) void x022_actor_set_pos(s32 a, s32 x, s32 z)
         MEM32(o + 20) = z;
         MEM32(o + 60) = 0x80000000;
         MEM32(o + 64) = 0x80000000;
+#if OPT_FIX_TELEPORT_MOVE_TARGET
+        MEM32(o + 68) = 0x80000000;
+#else
         MEM32(o + 60) = 0x80000000;
+#endif
     }
 }
 
@@ -1143,10 +1147,18 @@ ORIG(0x06071B80) void x022_actor_tint(s32 a, s32 on, s32 c0, s32 c1, s32 c2, s32
     if (!on) {
         k = x022_tint_take();
         d0 = d1 = d2 = d3 = 0x4210;
+#if OPT_FIX_ACTOR_TINT
+        if (k > 31) {
+            s1st_debug_print(0x06071B70, 18, 12);
+            return;
+        }
+#endif
         x022_actor_gouraud(a, 1, MEM32(TINT_VRAM) + k * 8);
         TINT_ACTORS[k] = a;
+#if !OPT_FIX_ACTOR_TINT
         if (k > 31)
             s1st_debug_print(0x06071B70, 18, 12);
+#endif
     } else {
         for (k = 0; k <= 31; k++)
             if (TINT_ACTORS[k] == a)
@@ -1584,7 +1596,11 @@ ORIG(0x06072764) void x022_obj_place(u8 *o, s32 x, s32 y, s32 z)
     MEM32(o + 20) = z;
     MEM32(o + 60) = 0x80000000;
     MEM32(o + 64) = 0x80000000;
+#if OPT_FIX_TELEPORT_MOVE_TARGET
+    MEM32(o + 68) = 0x80000000;
+#else
     MEM32(o + 60) = 0x80000000;
+#endif
 }
 
 /* export 69: an object (+93 and +99 0) moves to (x, y, z) in frames: its speed and acceleration the distance (whole
@@ -1681,7 +1697,11 @@ ORIG(0x06072A44) void x022_sobj_place(s32 id, s32 x, s32 z)
     MEM32(o + 20) = z;
     MEM32(o + 60) = 0x80000000;
     MEM32(o + 64) = 0x80000000;
+#if OPT_FIX_TELEPORT_MOVE_TARGET
+    MEM32(o + 68) = 0x80000000;
+#else
     MEM32(o + 60) = 0x80000000;
+#endif
 }
 
 /* export 85: nothing */
@@ -1750,7 +1770,11 @@ ORIG(0x06072B94) void x022_obj_place_xz(u8 *o, s32 x, s32 z)
     MEM32(o + 20) = z;
     MEM32(o + 60) = 0x80000000;
     MEM32(o + 64) = 0x80000000;
+#if OPT_FIX_TELEPORT_MOVE_TARGET
+    MEM32(o + 68) = 0x80000000;
+#else
     MEM32(o + 60) = 0x80000000;
+#endif
 }
 
 /* a balloon's frame (its script's callback): over its actor (+108; its +24 twice and the balloon's own above the

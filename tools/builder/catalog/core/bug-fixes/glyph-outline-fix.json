@@ -3,9 +3,9 @@
   "id": "glyph-outline-fix",
   "kind": "mod",
   "name": "Glyph outline read",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Glyph outline read: the original's bug fixed.",
+  "summary": "A glyph's top row no longer reads the byte 17 before its pixel buffer.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,21 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_GLYPH_OUTLINE"
   },
   "description": [
-    "See docs/bugs.csv (glyph-outline-read) and Work/analysis/bug_fix_assessment.md."
+    "A glyph's outline pass reads the byte 17 before the pixel buffer on its top row (X003 0x06038E80), which is stack memory. When that byte happens to equal the fill colour a stray outline pixel can appear above the glyph; the fix skips that test on the top row."
   ],
-  "x-decided": "14 Nov 2026 (the user, bug sheet): add to bug fixes and fix it."
+  "changes": [
+    "A glyph's top row no longer reads the byte 17 before its pixel buffer"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_GLYPH_OUTLINE"
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): add to bug fixes and fix it.",
+  "x-built": "14 Nov 2026: engine switch FIX_GLYPH_OUTLINE (decomp/include/options.h), X003 x003_outline (0x06038E80). Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }
