@@ -2,7 +2,7 @@
   "format": 2,
   "id": "base",
   "kind": "template",
-  "name": "Base (Scenario 3)",
+  "name": "Base",
   "status": "available",
   "order": 5,
   "summary": "The original Scenario 3, rebuilt from the project's source code with nothing changed. The builder's default.",

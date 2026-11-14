@@ -9,6 +9,11 @@ import { textLanguage } from './common.js';
 
 const TILE_ICON = { definitive: 'layers', enhanced: 'sliders', base: 'box', 'complete-s1': 'disc', 'complete-s2': 'disc', 'complete-s3': 'disc', 'complete-pd': 'disc' };
 
+// the template art, read from <data folder>/art when it is there (the server lists what exists in info.art); none = plain cards
+const ART = { definitive: 'definitive', enhanced: 'enhanced', 'complete-pd': 'complete-pd', 'complete-s3': 'complete-s3', 'complete-s2': 'complete-s2', 'complete-s1': 'complete-s1' };
+const hasArt = f => !!(store.info && (store.info.art || []).includes(f));
+const artUrl = f => `url("/art/${f}")`;
+
 const EXPECT = {
   S1: 'the US release, MK-81383 version 1.001',
   S2: 'the Japanese disc, GS-9188 version 2.000',
@@ -26,6 +31,11 @@ export function mountLink(page) {
     const focus = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.k;
     clear(left, templatePanel());
     clear(right, folderPanel());
+    // the faded painting behind each panel, when the art is there
+    left.classList.toggle('has-bg', hasArt('template-bg.webp'));
+    right.classList.toggle('has-bg', hasArt('link-bg.webp'));
+    if (hasArt('template-bg.webp')) left.style.setProperty('--panel-art', artUrl('template-bg.webp'));
+    if (hasArt('link-bg.webp')) right.style.setProperty('--panel-art', artUrl('link-bg.webp'));
     if (focus) { const f = page.querySelector(`[data-k="${CSS.escape(focus)}"]`); if (f) f.focus(); }
     requestAnimationFrame(() => page.querySelectorAll('.lf-input input').forEach(i => { if (document.activeElement !== i) i.scrollLeft = i.scrollWidth; }));
   }
@@ -35,20 +45,23 @@ export function mountLink(page) {
     const tiles = store.templates().filter(m => !m.developer || store.showDeveloper());
     const cur = store.templateItem();
     const choose = (m) => { store.setTemplate(m.id); render(); };
-    const grid = h('div', { class: 'tiles', role: 'radiogroup', 'aria-label': 'Template' }, tiles.map(m => h('button', {
-      class: 'tile' + (m.id === store.template ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(m.id === store.template),
+    const grid = h('div', { class: 'tiles', role: 'radiogroup', 'aria-label': 'Template' }, tiles.map(m => {
+      const art = ART[m.id] && hasArt(ART[m.id] + '_card.webp') ? ART[m.id] + '_card.webp' : null;
+      return h('button', {
+      class: 'tile' + (m.id === store.template ? ' on' : '') + (art ? ' has-art' : ''), style: art ? { backgroundImage: artUrl(art) } : null, type: 'button', role: 'radio', 'aria-checked': String(m.id === store.template),
       tabindex: m.id === store.template ? '0' : '-1', dataset: { k: 't:' + m.id }, title: m.summary || '',
       onclick: () => choose(m),
       onkeydown: e => {
         const i = tiles.indexOf(m);
-        const step = { ArrowRight: 1, ArrowDown: 2, ArrowLeft: -1, ArrowUp: -2 }[e.key];
+        const step = { ArrowRight: 1, ArrowDown: 3, ArrowLeft: -1, ArrowUp: -3 }[e.key];
         if (!step) return;
         const n = tiles[i + step];
         if (n) { e.preventDefault(); choose(n); requestAnimationFrame(() => { const t = page.querySelector(`[data-k="t:${CSS.escape(n.id)}"]`); if (t) t.focus(); }); }
       },
-    }, icon(TILE_ICON[m.id] || 'layers', 'tile-icon'), h('span', { class: 'tile-name' }, m.name),
+    }, art ? null : icon(TILE_ICON[m.id] || 'layers', 'tile-icon'), h('span', { class: 'tile-name' }, m.name),
       m.status === 'planned' ? h('span', { class: 'tile-tag' }, 'Planned') : null,
-      m.developer ? h('span', { class: 'tile-tag dev' }, 'Developer') : null)));
+      m.developer ? h('span', { class: 'tile-tag dev' }, 'Developer') : null);
+    }));
     const need = cur ? (cur.discs || []).map(s => store.catalog.slots[s]) : [];
     return [
       h('h3', { class: 'gold', id: 'link-h-tpl' }, 'Select a template'),
@@ -57,9 +70,6 @@ export function mountLink(page) {
         h('p', null, cur.summary),
         need.length ? h('p', { class: 'small muted' }, 'Needs: ', need.join(', '), '.') : null,
         cur.status === 'planned' ? h('p', { class: 'small planned-note' }, icon('info'), ' Planned: you can plan with it, but it can\'t be built yet.') : null) : null,
-      h('label', { class: 'check small dev-check' },
-        h('input', { type: 'checkbox', checked: store.showDeveloper(), onchange: e => store.setShowDeveloper(e.target.checked) }),
-        'Show developer items (the Base template, the Debug mods)'),
     ];
   }
 

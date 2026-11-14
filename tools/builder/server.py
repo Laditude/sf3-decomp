@@ -21,7 +21,8 @@ from jobs import Runner
 DEFAULT_PORT = 8730
 TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
          '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
-         '.woff2': 'font/woff2'}
+         '.woff2': 'font/woff2', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'}
+ART_TYPES = ('.webp', '.png', '.jpg', '.jpeg')   # what /art/<name> serves, from <data folder>/art only (game art is never in the repo)
 RUNNER = Runner()
 _cat = {'sig': None, 'cat': None}
 _cat_lock = threading.Lock()
@@ -124,13 +125,20 @@ def boot_check(cue):
     return {'ok': True, 'passed': r.returncode == 0, 'message': re.sub(r'^(PASS|FAIL): ', '', line)}
 
 
+def art_names():
+    """the image files in <data folder>/art (none on a fresh checkout: the page then shows plain cards)"""
+    d = os.path.join(app_paths.DATA_DIR, 'art')
+    try: return sorted(n for n in os.listdir(d) if n.lower().endswith(ART_TYPES) and os.path.isfile(os.path.join(d, n)))
+    except OSError: return []
+
+
 def state():
     s = app_paths.load_settings()
     cat = get_catalog()
     return {'version': app_paths.VERSION, 'from_repo': bool(app_paths.REPO), 'catalog': cat.public(), 'settings': s,
             'defaults': {'discs': app_paths.default_discs(), 'patch_folder': app_paths.default_patch_folder()},
             'data_dir': app_paths.DATA_DIR, 'user_mods': app_paths.USER_MODS, 'recipes': sorted(recipes.RECIPES),
-            'job': RUNNER.snapshot()}
+            'art': art_names(), 'job': RUNNER.snapshot()}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -175,6 +183,10 @@ class Handler(BaseHTTPRequestHandler):
                 f = os.path.normpath(os.path.join(app_paths.STATIC, p[len('/static/'):]))
                 if not f.startswith(os.path.normpath(app_paths.STATIC) + os.sep): return self.send(403, {})
                 return self.file(f)
+            if p.startswith('/art/'):
+                n = p[len('/art/'):]
+                if n not in art_names(): return self.send(404, {'error': 'not found'})
+                return self.file(os.path.join(app_paths.DATA_DIR, 'art', n))
             if p == '/api/state': return self.send(200, state())
             if p == '/api/discs': return self.send(200, {'discs': disc_report(), 'patch': patch_report()})
             if p == '/api/job':
