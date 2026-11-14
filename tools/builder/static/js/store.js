@@ -219,6 +219,13 @@ export const store = {
     if (now) go(); else this._planLater(go);
   },
   _planLater: debounce(fn => fn(), 120),
+  // the plan for the choice as it stands now (waits for it; the pause dialog needs the answer before it goes on)
+  async planNow() {
+    const seq = ++this._planSeq;
+    const plan = await api.plan(this.selection());
+    if (seq === this._planSeq) { this.plan = plan; this.emit('plan', plan); }
+    return this.currentPlan() || plan;
+  },
 
   async saveSettings(changes) {
     this.settings = await api.saveSettings(changes);

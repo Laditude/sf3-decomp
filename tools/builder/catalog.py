@@ -515,6 +515,7 @@ def character_costs(n, target):
     spare = TARGETS['none']['ram']
     if target == 'none' and ram >= spare * 0.25:
         issues.append({'level': 'warn', 'fix': {'target': 'cart'},
+                       'tech': f'characters: {n} -> about {ram:,} bytes of {spare:,} spare (target none)',
                        'text': f"{n} characters take about {ram:,} bytes of the roughly {spare:,} bytes of spare memory a Saturn "
                                f"without the cartridge is sure to have (an estimate). The data files that grow with them aren't "
                                f"counted yet. The 4 MB cartridge removes the worry."})
@@ -766,7 +767,8 @@ def plan(cat, sel, env):
                                'fix': {'disable': off} if off else None, 'item': i, 'other': c,
                                'tech': f'conflicts: {i} <-> {c} (both on)'})
         if m['target_notes'].get(target):
-            issues.append({'level': 'warn', 'item': i, 'text': f'{m["name"]}: {m["target_notes"][target]}'})
+            issues.append({'level': 'warn', 'item': i, 'text': f'{m["name"]}: {m["target_notes"][target]}',
+                           'tech': f'target_notes: {i} with target {target}'})
     planned = [i for i in on if cat.items[i]['status'] == 'planned']
     content = set(template['scenarios']) | {s for i in on for s in cat.items[i]['discs']}
     for i in on:
@@ -823,6 +825,7 @@ def plan(cat, sel, env):
     japanese_multi = bool(japanese_text) and template['accepts'] != 'none'
     if japanese_multi and target == 'none':
         issues.append({'level': 'warn', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
+                       'tech': 'japanese text + changed build + target none: no spare main memory',
                        'text': 'This build keeps the original Japanese text, which leaves no spare main memory for the extra data a '
                                'changed or multi-scenario build needs: it needs the 4 MB RAM cartridge.'})
     # limits: the template's, then each mod's changes in order, then the target's budgets

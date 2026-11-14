@@ -109,6 +109,8 @@ Each problem is `bad` (stops the build), `warn` or `info`.
 
 **Decided (the user, 13 Nov 2026):** a warning pauses the build, describes the issue and names the mod, and offers to restart the build with that mod switched off.
 
+**Built (14 Nov 2026):** `static/js/build/pause.js`; the Build button on step 4 calls `clearToBuild()` first. Every `warn` in the plan is listed (plain line, technical line, mod with section and package) with "Build without <mod>" (an untick: it changes the saved selection, and the dialog says so; the plan is worked out again with `store.planNow()` and the dialog shows again while warnings remain) and "Back to mods" (step 2 with the mod selected); no "build anyway". Core is locked, so a warning from a Core item (today Remove Slowdown on every target but the emulator) can't be fixed by a switch: it is shown as information, and when nothing else is left the build goes ahead after one dialog with the reason. A warning from the target or template with a plan fix (the 4 MB cartridge, the save target) gets a "Change target" button. The plan's `warn` problems now all carry a technical line. During a build: `recipes.py` raises only `Failed` (a failure), never a warning, so there is nothing to pause on yet; add it when a recipe has one. Tested in the browser with Sync battles on (target none) and a stubbed `api.build`; no real build was started because no disc is linked here.
+
 ## 5. Randomizer seeds
 
 **For:** sharing a randomised game, and checking two players have the same one.
