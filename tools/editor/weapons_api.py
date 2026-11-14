@@ -44,11 +44,12 @@ class Weapons:
         return os.path.join(d, name), f'/cache/weapons/{name}'
 
     def characters(self):
+        import weaponmodel
         self.disc()
         out = {}
         for k, e in self.R.items():
             if e['kind'] != 'character' or e['slot'] != 1: continue
-            out.setdefault(e['name'], []).append(dict(tier=e['tier'], family=e['rig']['family'],
+            out.setdefault(e['name'], []).append(dict(tier=e['tier'], family=weaponmodel.group(e['rig']),
                                                       complete=e['rig'].get('complete', False), class_name=e.get('class_name', '')))
         return [dict(name=n, tiers=sorted(v, key=lambda x: x['tier'])) for n, v in out.items()]
 

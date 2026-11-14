@@ -1292,6 +1292,21 @@ class MakePack(unittest.TestCase):
         took = {i for v in pw['assign'].values() for i in v}
         self.assertTrue({p['part'] for p in rw['parts'] if p['role'].startswith(('horse', 'thigh', 'shin', 'foot'))} <= took)
         self.assertFalse({p['part'] for p in rw['parts'] if p['role'] == 'gear'} & took)
+        # Hayward's four-piece arm: the elbow is the joint nearest the arm's middle (cap, upper arm, forearm, hand)
+        hay = [v for k, v in sorted(makepack.sub_models(d, t, ids['Hayward'], 1).items())]
+        rh = rigs.survey(hay[0], gear=rigs.weapon_gear(hay[0], hay[1:]))        # his bow left out, as all_rigs does
+        self.assertEqual(sorted(p['role'] for p in rh['parts'] if p['side'] == 'left' and p['role'] in wm.ARM),
+                         ['forearm', 'hand', 'shoulder', 'upper arm'])
+        # Hedva on Hagane's shuriken: her arms against her own chest, not on his wider shoulders
+        hed = makepack.sub_models(d, t, ids['Hedva'], 0)[0]
+        hag = [v for k, v in sorted(makepack.sub_models(d, t, ids['Hagane'], 1).items())]
+        rhd, rhg = rigs.survey(hed), rigs.survey(hag[1], gear=rigs.weapon_gear(hag[1], [hag[0]] + hag[2:]))
+        out, rep = wm.build(hed, rhd, hag[1], rhg, wm.plan(hed, rhd, hag[1], rhg))
+        N, role = x8view.Model(out), {(p['role'], p['side']): p['part'] for p in rhg['parts']}
+        chest_x = max(p[0] for p in N.parts[role[('chest', '')]][0])
+        self.assertLess(min(p[0] for p in N.parts[role[('upper arm', 'left')]][0]), chest_x + 0.3)
+        # flyers are a family of their own (their class's movement type)
+        with self.assertRaises(ValueError): wm.plan(med, dict(rm, flies=True), kate[0], rk, kate[1:])
         pl = wm.plan(med, rm, kate[0], rk, kate[1:])
         out, rep = wm.build(med, rm, kate[0], rk, pl)
         self.assertLessEqual(rep['polygons'], 512); self.assertLessEqual(rep['mesh'], 0x8000)

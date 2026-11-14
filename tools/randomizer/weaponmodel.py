@@ -42,6 +42,16 @@ def base_role(role):
 def is_main(role): return base_role(role) in MAIN
 
 
+def group(rig):
+    """the family rigs are offered within: the body (humanoid, centaur) and whether it flies (its class's movement
+    type, rigs.py): flyers are their own, as centaurs are (the owner, 14 Nov): 'flyer' (Zero, Eldar, Fynnding,
+    Primula, Thousand), 'flying centaur' (Honesty, the pegasi)"""
+    f = rig['family']
+    if rig.get('flies') and f == 'humanoid': return 'flyer'
+    if rig.get('flies') and f == 'centaur': return 'flying centaur'
+    return f
+
+
 def _key(p):
     """a part's role and side ('' for the middle; a centaur's legs 'front left'; its horse bodies 'front', 'back')"""
     return p['role'], p['side']
@@ -57,8 +67,8 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
     model's weapon gear ("gear": parts that change between its character's weapon slots, held): the rig's stays,
     the character's is left out (its bow is not the new weapon)"""
     notes = []
-    if drig['family'] != hrig['family'] or drig['family'] == 'other':
-        raise ValueError(f'a {drig["family"]} character on a {hrig["family"]} rig: not offered')
+    if group(drig) != group(hrig) or drig['family'] == 'other':
+        raise ValueError(f'a {group(drig)} character on a {group(hrig)} rig: not offered')
     dparts, hparts = drig['parts'], hrig['parts']
     hmain = {_key(p): p['part'] for p in hparts if is_main(p['role'])}
     dmain = {_key(p): p['part'] for p in dparts if is_main(p['role'])}
@@ -161,13 +171,17 @@ def _transform(drig, hrig):
     def upper(p):
         return (hsh[0] + s * (p[0] - dsh[0]), hsh[1] + s * (p[1] - dsh[1]), hsh[2] + s * (p[2] - dsh[2]))
 
-    def moved(a, b, k=s, R=None, shift=0.0):
-        """donor point a onto rig point b, scaled by k, turned by R about a"""
+    def moved(a, b, k=s, R=None, shift=0.0, u=None):
+        """donor point a onto rig point b, turned by R about a, scaled by k; with u (the rig's bone direction) only
+        along u by k, across it by the body's scale s: a limb piece takes the rig's length and keeps its own
+        thickness (scaled whole, Hedva's forearms on Hagane's long ones came out thicker than her upper arms)"""
         if R is None:
             return lambda p: (b[0] + k * (p[0] - a[0]), b[1] + k * (p[1] - a[1]), b[2] + shift + k * (p[2] - a[2]))
         def f(p):
             q = _apply(R, (p[0] - a[0], p[1] - a[1], p[2] - a[2]))
-            return (b[0] + k * q[0], b[1] + k * q[1], b[2] + shift + k * q[2])
+            if u is None: return (b[0] + k * q[0], b[1] + k * q[1], b[2] + shift + k * q[2])
+            t = q[0] * u[0] + q[1] * u[1] + q[2] * u[2]
+            return tuple(b[i] + s * (q[i] - t * u[i]) + k * t * u[i] + (shift if i == 2 else 0.0) for i in range(3))
         return f
 
     if centaur:
@@ -184,35 +198,49 @@ def _transform(drig, hrig):
         body = moved(dhip, (0.0, hhip[1], hhip[2]), shift=dz)
 
     def turn(joint, side, kind):
-        """(the turn, the scale) from a joint to the next joint both models have: the character's direction turned
-        onto the rig's, the length scaled to the rig's (within a quarter of the body's scale)"""
+        """(the turn, the stretch, the rig's direction) from a joint to the next joint both models have: the
+        character's direction turned onto the rig's, its length stretched to the rig's (between half and twice the
+        body's scale: a piece kept shorter than the rig's left a gap at the next joint)"""
         J = JOINTS[kind]
         da, ha = dp.get(f'{joint} {side}'), hp.get(f'{joint} {side}')
         nxt = next((j for j in J[J.index(joint) + 1:] if f'{j} {side}' in dp and f'{j} {side}' in hp), None)
-        if not (da and ha and nxt): return None, s
+        if not (da and ha and nxt): return None, s, None
         db, hb = dp[f'{nxt} {side}'], hp[f'{nxt} {side}']
-        R = _rotation([db[i] - da[i] for i in range(3)], [hb[i] - ha[i] for i in range(3)])
-        k = math.dist(ha, hb) / (math.dist(da, db) or 1)
-        return R, min(max(k, 0.8 * s), 1.25 * s)
+        v = [hb[i] - ha[i] for i in range(3)]
+        R = _rotation([db[i] - da[i] for i in range(3)], v)
+        L = math.dist(ha, hb)
+        k = L / (math.dist(da, db) or 1)
+        return R, min(max(k, 0.5 * s), 2.0 * s), ([x / L for x in v] if L else None)
+
+    def dx(kind, side):
+        """how far across a limb moves from the rig's joints to hang where the character's own chest or hips put it:
+        Hedva's shoulders 3.8 apart on Hagane's 6.2 hung her arms off her chest; Hayward's 9.2 on Synbios' 6.7 sank
+        his upper arms into his. Across only: a swing forward or back turns about that axis, so the joint holds"""
+        top = 'shoulder' if kind == 'arm' else 'hip'
+        a, b = dp.get(f'{top} {side}'), hp.get(f'{top} {side}')
+        if not a or not b: return 0.0
+        return (upper if kind == 'arm' else body)(a)[0] - b[0]
 
     def limb(role, side):
         kind = 'arm' if role in ARM else 'leg'
         chain = ARM if kind == 'arm' else LEG
         top = LIMB_TOP[role]
         a, b = dp.get(f'{top} {side}'), hp.get(f'{top} {side}')
+        if b: b = (b[0] + dx(kind, side), b[1], b[2])
         if not a or not b:
             # the rig has no joint here (a one-part hind leg, an arm without an elbow): with the piece above, or the
             # body at the top of the limb
             above = next((r for r in reversed(chain[:chain.index(role)]) if LIMB_TOP[r] != top), None)
             if above: return limb(above, side)
             return (upper if kind == 'arm' else body), None
-        if role == 'foot': R, k = None, s                    # the feet stay flat on the floor
-        elif role in TURN_AS:                                # a hand turns as its forearm, a shoulder pad as the arm
-            J = JOINTS[kind]
+        if role == 'foot': R, k, u = None, s, None           # the feet stay flat on the floor
+        elif role in TURN_AS:                                # a hand turns as its forearm, a shoulder cap as the arm,
+            J = JOINTS[kind]                                 # neither stretched
             prev = next((j for j in reversed(J[:J.index(top)]) if f'{j} {side}' in dp and f'{j} {side}' in hp), None)
-            R, k = turn(prev if role == 'hand' and prev else top, side, kind)
-        else: R, k = turn(top, side, kind)
-        return moved(a, b, k, R, dz if kind == 'leg' else 0.0), R
+            R, k, u = turn(prev if role == 'hand' and prev else top, side, kind)
+            k, u = s, None
+        else: R, k, u = turn(top, side, kind)
+        return moved(a, b, k, R, dz if kind == 'leg' else 0.0, u), R
 
     def f(part):
         r = roles.get(part)
@@ -227,6 +255,7 @@ def _transform(drig, hrig):
             if m: return limb(m['role'], side)
         if role in ('horse', 'tail') or (role in ('pelvis', 'hips') and not centaur): return body, None
         return upper, None
+    f.dx = dx                      # the build moves the rig's kept weapon and gear with the arm that holds them
     return f
 
 
@@ -278,6 +307,23 @@ def put_parts(host, donor, hp, dps, xf_of):
     return makepack.put_head(host, hp, (), base, npl_all, (b''.join(pts), b''.join(nrm), bytes(polys), bytes(attrs)), textures)
 
 
+def _shift_kept(out, host, hrig, keep, xf_of):
+    """the rig's kept parts (its weapon, its gear) that hang on an arm moved across with that arm (the fitting's dx):
+    else Hedva's arms, moved in onto her chest, would leave Hagane's shuriken in the air beside her hand"""
+    dx = getattr(xf_of, 'dx', None)
+    if dx is None or not keep: return out
+    _, parent, owner, _ = rigs.skeleton(host)
+    arm_bone = {owner.get(p['part']): p['side'] for p in hrig['parts'] if p['role'] in ARM and p['side'] in ('left', 'right')}
+    for i in keep:
+        b, sd = owner.get(i), None
+        while b is not None and sd is None:
+            sd = arm_bone.get(b); b = parent.get(b)
+        d = dx('arm', sd) if sd else 0.0
+        if abs(d) < 0.02: continue
+        out, _ = put_parts(out, host, i, [i], lambda part, d=d: ((lambda p: (p[0] + d, p[1], p[2])), None))
+    return out
+
+
 def build(donor, drig, host, hrig, pl):
     """-> (sub-model bytes, report {polygons, mesh, textures, problems, folded}). When the mesh would pass its 0x8000
     buffer, the kept gear farthest from the weapon is folded too, one part at a time (Kate's quiver for Medion)"""
@@ -291,6 +337,7 @@ def build(donor, drig, host, hrig, pl):
             out = makepack.fold_parts(host, sorted(set(fold) | set(pl['assign'])))   # small first: the mesh stays in its buffer
             for hp, dps in sorted(pl['assign'].items()):
                 out, _ = put_parts(out, donor, hp, dps, xf_of)
+            out = _shift_kept(out, host, hrig, [i for i in pl['keep'] if i not in fold], xf_of)
             break
         except ValueError as e:
             if 'mesh' not in str(e): raise
@@ -355,7 +402,7 @@ def grid(R, name, tier, game, work):
     each with its specials and animations -> {character, family, rows: [{type, name, own, candidates}], slots}"""
     me = R.get(f'{name}:{tier}:1')
     if not me: raise ValueError(f'{name} has no model at tier {tier}')
-    fam, drig = me['rig']['family'], me['rig']
+    fam, drig = group(me['rig']), me['rig']
     ver, ovr = verified(work), overrides(work)
     own = {e['weapon_type']: (k, e) for k, e in R.items()
            if e.get('name') == name and e.get('tier') == tier and e['kind'] == 'character' and e.get('weapon_type')}
@@ -368,7 +415,7 @@ def grid(R, name, tier, game, work):
             row['own'] = dict(rig=k, slot=e['slot'], specials=e['specials'], animations=e['animations'])
         for k, e in R.items():
             w = ovr.get(k, {}).get('weapon_type', e.get('weapon_type'))
-            if w != wt or e['rig']['family'] != fam or fam == 'other' or e.get('name') == name: continue
+            if w != wt or group(e['rig']) != fam or fam == 'other' or e.get('name') == name: continue
             row['candidates'].append(dict(rig=k, name=e['name'], class_name=e.get('class_name', ''), tier=e.get('tier'),
                                           slot=e['slot'], specials=e['specials'], animations=e['animations'],
                                           polygons=e['rig'].get('polygons'), complete=e['rig'].get('complete', False),

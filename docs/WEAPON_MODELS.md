@@ -19,7 +19,7 @@ skeleton, animations and specials, the character's own parts. The weapon models 
 Pick a character and a stage (U, P1, P2: the character's model at that tier). Every weapon type is a row:
 
 - **its own** weapons (its class row's slots) filled in, ticked;
-- every other weapon offers the **rigs** that hold it, of the same family (humanoid or centaur), checked rigs first,
+- every other weapon offers the **rigs** that hold it, of the same family, checked rigs first,
   then fully measured ones, then the closest in proportions ("fit": 0 the same; each measure against the height);
 - picking a rig lists **its specials for that weapon** (the rig character's class row, that slot) and its animations:
   the rig's specials are the base the new model plays (a model holds the animations it has);
@@ -33,6 +33,12 @@ Pick a character and a stage (U, P1, P2: the character's model at that tier). Ev
 The limits shown up front: 4 weapons; a model at most **512 polygons** (the defender limit: past it the scene crashes
 when the character is attacked, `RANDOMIZER.md` "The combat polygon limits, measured"), **0x1C000 bytes of textures**
 (a combat side's room: past it the last textures draw with other texels), **a 0x8000-byte mesh**.
+
+**Families**: rigs are offered within a family, the body (humanoid, centaur; "other" none) and whether it flies,
+from its class's movement type (Flying: a class row's +0x6A, a monster record's +0x41): **flyers** are their own
+family as centaurs are (the owner, 14 Nov): Zero, Eldar, Fynnding, Primula, Thousand; Honesty a **flying centaur**
+(the only one in the cast: nothing offered). Monster flyers: Birdman, Harpy, Wing Knight, the dragons and others;
+flying centaurs: the pegasi, the Chimera.
 
 ## The survey (rigs.py)
 
@@ -56,10 +62,12 @@ Bones without parts are common (a shoulder joint, the root holding pelvis and ch
 - **Spine**: from the common root of the feet and the head down to the head; its bones with parts are named once the
   arms are found: the **chest** is the one the arms hang from, above it the **neck**, below it the **waist** (on
   Masqurin the bone between chest and head is her collar).
-- **Arms**: the heaviest chain hanging off the spine each side (by x), neither the head's nor a foot's, all of it:
-  upper arm, forearm, a second forearm piece where there is one (Hayward's), hand; a short first piece above a long
-  one is a shoulder pad (a one-part arm, Irene's staff arm, stays one). Legs likewise: thigh, shin, a second shin
-  (a centaur's hind legs, Zero's talons), foot.
+- **Arms**: the heaviest chain hanging off the spine each side (by x), neither the head's nor a foot's, all of it,
+  the last piece the hand. Of four pieces or more the **elbow** is the joint (a piece's top) nearest the middle of
+  shoulder to wrist: above it a shoulder cap and the upper arm, below it the forearm and a second forearm piece
+  (Hayward: cap 2.1, upper arm 2.5, forearm 3.2; named by order alone his upper arm was taken for a forearm and
+  his rigs had no upper arms, 14 Nov. Hagane: upper arm, forearm, a second forearm piece). A one-part arm (Irene's
+  staff arm) stays one. Legs: thigh, shin, a second shin (a centaur's hind legs, Zero's talons), foot.
 - **Extras**: every other part, by the main bone it hangs from: hair (head, neck), back (chest, waist: capes,
   quivers), hips (pelvis: skirts, belts), tail (horse), arm and leg extras; a part hanging from no main bone (Kate's
   skirt pieces under a bone of their own) by its height.
@@ -105,7 +113,8 @@ stays). The rig's other parts fold to one point and one flat polygon, the point 
 | Parts | Placed | Why |
 |---|---|---|
 | chest, waist, neck, head, their extras | on the rig's shoulder line, centred (x 0), scaled by the heights' ratio | by one shoulder the head stood off the middle; by its waist or by the rig's head it stood high or sank |
-| each arm and leg piece | its top end on the rig's joint (shoulder, elbow, wrist, hip, knee, ankle), turned from the character's segment direction onto the rig's, scaled to the rig's segment (within a quarter of the body's scale); feet stay flat | the rig's animation bends at the rig's joints; unturned, a limb that hung differently at rest came apart from the next when animated (Brigit, 14 Nov) |
+| each arm and leg piece | its top end on the rig's joint (shoulder, elbow, wrist, hip, knee, ankle), turned from the character's segment direction onto the rig's, stretched along the bone to the rig's segment (between half and twice the body's scale), across it the body's scale; hands and shoulder caps turned, not stretched; feet stay flat | the rig's animation bends at the rig's joints; unturned, a limb that hung differently at rest came apart from the next when animated (Brigit, 14 Nov); scaled whole, a long rig segment made a thick limb (Hedva's forearms on Hagane's) |
+| each limb, across | moved across (x) to where the character's own chest or hips put its shoulder or hip; the rig's weapon and gear on that arm with it | on the rig's shoulders Hedva's arms (shoulders 3.8 apart on Hagane's 6.2) hung off her chest and Hayward's (9.2 on Synbios' 6.7) sank into his. Across only: a swing forward or back turns about that axis, so the joint holds |
 | arm and leg extras | with the limb piece they lie nearest | |
 | pelvis, legs | moved front to back so the hips stand under the chest as on the character's own model | Kate's legs stand 1.5 forward of her chest: Medion's top half looked behind his legs |
 | a piece whose joint the rig lacks (a second forearm, a one-part hind leg, no elbow) | with the piece above it, or the body at the top of the limb | |
