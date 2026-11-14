@@ -53,6 +53,11 @@ This document records what changes when Scenario 1, Scenario 2 and the Premium D
 | Weapon type names | S2 'Hatchet', S1/S2 'Ordinary Weapon', 'Ring accessory' | S3 'Tomahawk', 'Regular Weapon', 'Ring' | **S3's names** (Tomahawk, Regular Weapon, Ring) | 14 Nov 2026 |
 | Battle camera, lighting, heal targeting | S1/S2 engines | S3's | **S3's behaviour for all** | 14 Nov 2026 |
 | Monster tables | | | **S1 and S2 battles keep their own monster tables** (S3's differ; any monster, character or item deviation from the original is a concern) | 14 Nov 2026 |
+| Kusanagi (item 0x0C8) | S1/S2 values unused (nothing gives it out) | S3: attack 37, price 27,000, rank 3 | **S3's** (canon) | 14 Nov 2026 |
+| Battle loss when a hero falls | S1: the leader only | S3: the leader, and units 0, 20, 31, 7 at 0 HP, deployed or not | **S3's rule everywhere** (a universal rule; none of them should be at 0 HP without a game over) | 14 Nov 2026 |
+| Monster portraits | S1 has faces for about a third of its monsters | | **The existing portraits stay**; Sprite Portraits only fills monsters with no art | 14 Nov 2026 |
+| S3's boss rule (no knockback, fewer criticals; ids 145, 162, 166, 185, 187, 164) | S2: no such rule | S3 | **Keep S2's behaviour** (no change unless necessary) | 14 Nov 2026 |
+| Weapon effectiveness lists (Magic, Holy, Demon, Vandal) | S2's own categories | S3's lists by monster id | **S2's own rule for S2's monsters** (no wrong weaknesses) | 14 Nov 2026 |
 
 **Port facts:** these follow from the engine and were not choices.
 - S2's Julian (character 0x1F, S2-only class ids) is S3's Julian (7).
