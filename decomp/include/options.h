@@ -196,4 +196,14 @@
 #define OPT_SNOW_FREEZE 0
 #endif
 
+/* Extended monster list (the Extension, docs/WIDE_MONSTER_IDS.md): monster ids past 255 (the user's size: 1024). The unit
+ * record's free halfword +0x72 holds the monster's base type id and +0x78 stays the legacy id every class rule, special
+ * case and scene compare reads; the stats rows, names, looks, sounds, portraits and categories are read by type through a
+ * per-battle bank. Phase 1 (14 Nov 2026) is the header and its accessors only (registry_monsters.h: MON_ID, MON_LEGACY,
+ * MON_WIDE, MON_COUNT): with the switch off every accessor is `r[0x78]`, the build byte-identical. Nothing else tests it
+ * yet. An Extension: in no preset */
+#ifndef OPT_WIDE_MONSTER_IDS
+#define OPT_WIDE_MONSTER_IDS 0
+#endif
+
 #endif
