@@ -58,6 +58,10 @@ This document records what changes when Scenario 1, Scenario 2 and the Premium D
 | Monster portraits | S1 has faces for about a third of its monsters | | **The existing portraits stay**; Sprite Portraits only fills monsters with no art | 14 Nov 2026 |
 | S3's boss rule (no knockback, fewer criticals; ids 145, 162, 166, 185, 187, 164) | S2: no such rule | S3 | **Keep S2's behaviour** (no change unless necessary) | 14 Nov 2026 |
 | Weapon effectiveness lists (Magic, Holy, Demon, Vandal) | S2's own categories | S3's lists by monster id | **S2's own rule for S2's monsters** (no wrong weaknesses) | 14 Nov 2026 |
+| Item 0x80 counter (0-99 in depot/deals) | S2: Orichalcum only | S3: 22 items | **S3's flags everywhere**, no extra items | 14 Nov 2026 |
+| Combat stages for terrains 8-15 | each disc's own lists (S1 differs on 900-909, 914) | S3's fill | **Each disc's full 16-entry lists carried over**, S3's only where a disc has none; S1 must look as intended | 14 Nov 2026 |
+| Monster tables across scenarios | per-scenario banks | | **Safe route now: a master table (Reference tables) loaded per battle into the one-byte banks**; a wide monster id (512-2048) as a separate, planned Extension patch to test once developed | 14 Nov 2026 |
+| Field copy of the monster portrait list (X008) | | | Left for now; trace whether it is reached, then fold into the master table | 14 Nov 2026 |
 
 **Port facts:** these follow from the engine and were not choices.
 - S2's Julian (character 0x1F, S2-only class ids) is S3's Julian (7).
