@@ -45,8 +45,10 @@ Bones without parts are common (a shoulder joint, the root holding pelvis and ch
   (one each side, hung as deep, the same front-to-back place); a second pair a fifth of the height or more in front
   of or behind the first makes a centaur, if its legs part from the first pair's where the first pair's own legs
   part or above (a horse's four legs meet at the horse; a talon's spur behind its toe, Zero's, Eldar's, Fynnding's,
-  parts from the toe at the ankle: two feet). A robe's hem, a staff, a bow string, a stray part at the root reach
-  the floor too (Grace, Hayward, Kate's arrow): they don't pair.
+  parts from the toe at the ankle: two feet), and each is a leg of two pieces or more of its own (Primula's wing tips,
+  one piece each, reach the floor behind her as mirrored as her legs; a pair of legs is taken before such a pair).
+  Front to hind feet on the disc's centaurs: 0.27 of the height (the pegasi) to 0.72 (the Chimera). A robe's hem, a
+  staff, a bow string, a stray part at the root reach the floor too (Grace, Hayward, Kate's arrow): they don't pair.
 - **Floor**: the feet's bottom (the lowest mirrored pair), not the lowest part (Hayward's hangs 13 below his feet).
 - **Legs**: from each foot up the bones with parts until a bone another foot or the head also hangs from (thigh, shin,
   foot; a centaur's hind legs have two shins). The first bone with a part above where the legs meet is the **pelvis**
@@ -62,17 +64,19 @@ Bones without parts are common (a shoulder joint, the root holding pelvis and ch
   quivers), hips (pelvis: skirts, belts), tail (horse), arm and leg extras; a part hanging from no main bone (Kate's
   skirt pieces under a bone of their own) by its height.
 - **Points** (x, y, z at rest): head top, centre and bottom (neck); chest top, centre, bottom; waist; pelvis;
-  shoulders, elbows, wrists (each arm piece's top end); hips, knees, ankles (humanoids).
+  shoulders, elbows, second elbows, wrists (each arm piece's top end); hips, knees, second knees, ankles per leg (a
+  centaur's four: "hip front left"; a leg's top is its hip whatever its piece is called); a centaur's horse halves'
+  centres.
 - **Measures**: height, head height, shoulder and hip widths and heights, neck above shoulders, each arm and leg
   segment, whole arms, torso length, and the alignments the fitting needs: **chest over hips z** (Kate's +1.2: her legs
   stand forward), chest over hips x, chest off x, head off x, head over chest z, shoulders over hips z.
 - **Complete**: the points fitting needs are all there (head, neck, chest, shoulders; a humanoid's hips, knees and
   ankles). Incomplete rigs say what's missing and come last in the lists.
 
-Survey of the S3 disc (GS-9203, 13 Nov 2026): 564 models. The cast's 384 sub-models: 306 humanoid (243 complete), 63
-centaur (all complete), 15 other; 180 monster models (133 humanoid, 109 complete; 12 centaur; 35 other). The cast's characters:
-humanoid at some tier 48, centaur 10 (Arthur, Campbell, Cybel, Dantares, Donhort, Hazuki, Honesty, Justin, Primula,
-Waltz). Not humanoid or centaur (roles by hand when wanted): Penn, Penko and Pendolf's round forms, Ratchet, Turk,
+Survey of the S3 disc (GS-9203, 14 Nov 2026): 564 models. The cast's 384 sub-models: 308 humanoid (245 complete), 61
+centaur (all complete), 15 other; 180 monster models (132 humanoid, 108 complete; 13 centaur; 35 other). The cast's
+characters: humanoid at some tier 48, centaur 9 (Arthur, Campbell, Cybel, Dantares, Donhort, Honesty, Justin, Waltz;
+Hazuki's first tier's third slot). Primula is winged, not a centaur (to 14 Nov she read as one). Not humanoid or centaur (roles by hand when wanted): Penn, Penko and Pendolf's round forms, Ratchet, Turk,
 Rollie (a beast), one of Gracia's and Spiriel's tiers. Partly measured on purpose: seated models (Jade, Harold tier
 1: no arms on the body), one-part staff arms (Irene, Hera), Kahn's unarmed arm (a separate model).
 
@@ -104,7 +108,9 @@ stays). The rig's other parts fold to one point and one flat polygon, the point 
 | each arm and leg piece | its top end on the rig's joint (shoulder, elbow, wrist, hip, knee, ankle), turned from the character's segment direction onto the rig's, scaled to the rig's segment (within a quarter of the body's scale); feet stay flat | the rig's animation bends at the rig's joints; unturned, a limb that hung differently at rest came apart from the next when animated (Brigit, 14 Nov) |
 | arm and leg extras | with the limb piece they lie nearest | |
 | pelvis, legs | moved front to back so the hips stand under the chest as on the character's own model | Kate's legs stand 1.5 forward of her chest: Medion's top half looked behind his legs |
-| centaur on centaur | as they lie | the same skeleton (Dantares on the Bow Knight) |
+| a piece whose joint the rig lacks (a second forearm, a one-part hind leg, no elbow) | with the piece above it, or the body at the top of the limb | |
+| centaur on centaur, one skeleton | as they lie | the knights' horse (Arthur, Campbell, Cybel, Dantares, Donhort, Justin, Waltz, the Bow Knight and most horse monsters: joints within 0.10 of the height of each other's) |
+| centaur on centaur, another skeleton | like a humanoid: the upper body on the shoulder line, the horse by its halves' middle, each leg piece on the rig's joint, turned | as they lay, legs came apart when the other skeleton's animation bent them (Campbell on Primula, 14 Nov, before she read as winged); Honesty's, the Chimera's, Cerberus', the Durahan's are 0.13 and more off |
 
 **Build**: the replaced and folded parts are folded first (the mesh stays small on the way), then each rig part
 replaced by the character's parts merged into one, textures compacted (unused out, identical ones once). If the mesh

@@ -1278,8 +1278,10 @@ class MakePack(unittest.TestCase):
         self.assertEqual((roles[14], roles[7], roles[0], roles[16]), ('head', 'chest', 'pelvis', 'weapon'))
         self.assertEqual(sorted(p['side'] for p in rm['parts'] if p['role'] == 'thigh'), ['left', 'right'])
         self.assertGreater(rk['measures']['chest over hips z'], 0.8)        # Kate's legs stand forward of her chest
-        # Zero's talons (a toe in front, a spur behind, parting at the ankle) are two feet, not a horse's four
+        # Zero's talons (a toe in front, a spur behind, parting at the ankle) are two feet, not a horse's four;
+        # Primula's one-piece wing tips reaching the floor behind her aren't hind legs
         self.assertEqual(rigs.survey(makepack.sub_models(d, t, ids['Zero'], 1)[0])['family'], 'humanoid')
+        self.assertEqual(rigs.survey(makepack.sub_models(d, t, ids['Primula'], 1)[0])['family'], 'humanoid')
         # Waltz on Donhort's spear: all of the horse taken, Waltz's own bow left out
         wsub = [v for k, v in sorted(makepack.sub_models(d, t, ids['Waltz'], 1).items())]
         don = [v for k, v in sorted(makepack.sub_models(d, t, ids['Donhort'], 1).items())]

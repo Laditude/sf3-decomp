@@ -24,10 +24,12 @@ import x8view, makepack, rigs
 
 MAIN = ('head', 'neck', 'chest', 'waist', 'pelvis', 'horse', 'shoulder', 'upper arm', 'forearm', 'hand', 'thigh', 'shin',
         'foot')
-LIMB_TOP = {'shoulder': 'shoulder', 'upper arm': 'shoulder', 'forearm': 'elbow', 'hand': 'wrist', 'thigh': 'hip',
-            'shin': 'knee', 'foot': 'ankle'}
-SEGMENT = {'upper arm': ('shoulder', 'elbow'), 'forearm': ('elbow', 'wrist'), 'thigh': ('hip', 'knee'),
-           'shin': ('knee', 'ankle')}
+LIMB_TOP = {'shoulder': 'shoulder', 'upper arm': 'shoulder', 'forearm': 'elbow', 'forearm 2': 'elbow 2', 'hand': 'wrist',
+            'thigh': 'hip', 'shin': 'knee', 'shin 2': 'knee 2', 'foot': 'ankle'}
+# each limb's pieces top to bottom, and its joints: a piece is turned along its joint to the next joint both models have
+ARM = ('shoulder', 'upper arm', 'forearm', 'forearm 2', 'hand')
+LEG = ('thigh', 'shin', 'shin 2', 'foot')
+JOINTS = {'arm': ('shoulder', 'elbow', 'elbow 2', 'wrist'), 'leg': ('hip', 'knee', 'knee 2', 'ankle')}
 TURN_AS = {'shoulder': 'upper arm', 'hand': 'forearm'}      # pieces with no segment of their own turn with this one
 LIMITS = dict(polygons=512, mesh=x8view.MESH_MAX, textures=makepack.TEX_SIDE)   # the defender limit; the buffers
 
@@ -141,61 +143,89 @@ def _apply(R, p): return tuple(sum(R[i][j] * p[j] for j in range(3)) for i in ra
 def _transform(drig, hrig):
     """-> function part -> (point function, rotation or None) for the placing in the module's notes"""
     dp, hp = drig['points'], hrig['points']
-    if drig['family'] == 'centaur':
-        return lambda part: ((lambda p: p), None)
-    s = hrig['measures']['height'] / drig['measures']['height']
+    centaur = drig['family'] == 'centaur'
+    H = hrig['measures']['height']
+    s = H / drig['measures']['height']
+    if centaur:
+        # one skeleton (the knights' horse: Dantares on the Bow Knight, joints within 0.10 of the height of each
+        # other's): as they lie. Another (Honesty's, four monsters', 0.13 and more off) is fitted joint by joint like a
+        # humanoid: as they lay, legs came apart when the other skeleton's animation bent them (Campbell on Primula)
+        common = [k for k in dp if k in hp and k.split(' ')[0] in ('shoulder', 'hip', 'knee', 'ankle', 'horse')]
+        if common and max(math.dist(dp[k], hp[k]) for k in common) < 0.12 * H:
+            return lambda part: ((lambda p: p), None)
     mid = lambda P, a, b: [(u + v) / 2 for u, v in zip(P[a], P[b])]
     dsh, hsh = mid(dp, 'shoulder left', 'shoulder right'), mid(hp, 'shoulder left', 'shoulder right')
-    dhip, hhip = mid(dp, 'hip left', 'hip right'), mid(hp, 'hip left', 'hip right')
     hsh[0] = 0.0
-    # the legs and pelvis moved front to back so the hips stand under the chest as on the character's own model
-    dz = (hsh[2] + s * (dhip[2] - dsh[2])) - hhip[2]
     roles = {p['part']: p for p in drig['parts']}
 
     def upper(p):
         return (hsh[0] + s * (p[0] - dsh[0]), hsh[1] + s * (p[1] - dsh[1]), hsh[2] + s * (p[2] - dsh[2]))
 
-    def segment(role, side):
-        """(the turn, the scale) of a limb segment: the character's segment direction turned onto the rig's, its
-        length scaled to the rig's (within a quarter of the body's scale)"""
-        e0, e1 = SEGMENT[role]
-        da, db = dp.get(f'{e0} {side}'), dp.get(f'{e1} {side}')
-        ha, hb = hp.get(f'{e0} {side}'), hp.get(f'{e1} {side}')
-        if not (da and db and ha and hb): return None, s
+    def moved(a, b, k=s, R=None, shift=0.0):
+        """donor point a onto rig point b, scaled by k, turned by R about a"""
+        if R is None:
+            return lambda p: (b[0] + k * (p[0] - a[0]), b[1] + k * (p[1] - a[1]), b[2] + shift + k * (p[2] - a[2]))
+        def f(p):
+            q = _apply(R, (p[0] - a[0], p[1] - a[1], p[2] - a[2]))
+            return (b[0] + k * q[0], b[1] + k * q[1], b[2] + shift + k * q[2])
+        return f
+
+    if centaur:
+        # the horse by the middle of its halves (a rig's halves may not be the character's)
+        hc = lambda P: [sum(v) / len(v) for v in zip(*[P[k] for k in ('horse front', 'horse back', 'horse') if k in P])] \
+            if any(k in P for k in ('horse front', 'horse back', 'horse')) else P.get('pelvis')
+        da, ha = hc(dp), hc(hp)
+        body = moved(da, ha) if da and ha else upper
+        dz = 0.0
+    else:
+        dhip, hhip = mid(dp, 'hip left', 'hip right'), mid(hp, 'hip left', 'hip right')
+        # the legs and pelvis moved front to back so the hips stand under the chest as on the character's own model
+        dz = (hsh[2] + s * (dhip[2] - dsh[2])) - hhip[2]
+        body = moved(dhip, (0.0, hhip[1], hhip[2]), shift=dz)
+
+    def turn(joint, side, kind):
+        """(the turn, the scale) from a joint to the next joint both models have: the character's direction turned
+        onto the rig's, the length scaled to the rig's (within a quarter of the body's scale)"""
+        J = JOINTS[kind]
+        da, ha = dp.get(f'{joint} {side}'), hp.get(f'{joint} {side}')
+        nxt = next((j for j in J[J.index(joint) + 1:] if f'{j} {side}' in dp and f'{j} {side}' in hp), None)
+        if not (da and ha and nxt): return None, s
+        db, hb = dp[f'{nxt} {side}'], hp[f'{nxt} {side}']
         R = _rotation([db[i] - da[i] for i in range(3)], [hb[i] - ha[i] for i in range(3)])
         k = math.dist(ha, hb) / (math.dist(da, db) or 1)
         return R, min(max(k, 0.8 * s), 1.25 * s)
 
     def limb(role, side):
+        kind = 'arm' if role in ARM else 'leg'
+        chain = ARM if kind == 'arm' else LEG
         top = LIMB_TOP[role]
         a, b = dp.get(f'{top} {side}'), hp.get(f'{top} {side}')
-        if not a or not b: return upper, None
-        seg = role if role in SEGMENT else TURN_AS.get(role)
-        R, k = segment(seg, side) if seg else (None, s)
+        if not a or not b:
+            # the rig has no joint here (a one-part hind leg, an arm without an elbow): with the piece above, or the
+            # body at the top of the limb
+            above = next((r for r in reversed(chain[:chain.index(role)]) if LIMB_TOP[r] != top), None)
+            if above: return limb(above, side)
+            return (upper if kind == 'arm' else body), None
         if role == 'foot': R, k = None, s                    # the feet stay flat on the floor
-        shift = dz if role in ('thigh', 'shin', 'foot') else 0.0
-        if R is None:
-            return (lambda p: (b[0] + k * (p[0] - a[0]), b[1] + k * (p[1] - a[1]), b[2] + shift + k * (p[2] - a[2]))), None
-        def f(p):
-            q = _apply(R, (p[0] - a[0], p[1] - a[1], p[2] - a[2]))
-            return (b[0] + k * q[0], b[1] + k * q[1], b[2] + shift + k * q[2])
-        return f, R
-
-    def pelvis(p):
-        return (s * (p[0] - dhip[0]), hhip[1] + s * (p[1] - dhip[1]), hhip[2] + dz + s * (p[2] - dhip[2]))
+        elif role in TURN_AS:                                # a hand turns as its forearm, a shoulder pad as the arm
+            J = JOINTS[kind]
+            prev = next((j for j in reversed(J[:J.index(top)]) if f'{j} {side}' in dp and f'{j} {side}' in hp), None)
+            R, k = turn(prev if role == 'hand' and prev else top, side, kind)
+        else: R, k = turn(top, side, kind)
+        return moved(a, b, k, R, dz if kind == 'leg' else 0.0), R
 
     def f(part):
         r = roles.get(part)
         if r is None: return upper, None
-        role, side = base_role(r['role']), r['side']
+        role, side = (r['role'] if r['role'] in LIMB_TOP else base_role(r['role'])), r['side']
         if role in LIMB_TOP and side: return limb(role, side)
         if role in ('arm extra', 'leg extra') and side:
             # an extra moves with the limb piece it lies nearest
-            c = [q for q in drig['parts'] if base_role(q['role']) in LIMB_TOP and q['side'] == side]
+            c = [q for q in drig['parts'] if q['role'] in LIMB_TOP and q['side'] == side]
             ctr = [(x + y) / 2 for x, y in zip(*r['box'])]
             m = min(c, key=lambda q: math.dist(ctr, [(x + y) / 2 for x, y in zip(*q['box'])]), default=None)
-            if m: return limb(base_role(m['role']), side)
-        if role in ('pelvis', 'hips'): return pelvis, None
+            if m: return limb(m['role'], side)
+        if role in ('horse', 'tail') or (role in ('pelvis', 'hips') and not centaur): return body, None
         return upper, None
     return f
 
