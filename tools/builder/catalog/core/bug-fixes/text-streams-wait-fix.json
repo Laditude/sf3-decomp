@@ -3,9 +3,9 @@
   "id": "text-streams-wait-fix",
   "kind": "mod",
   "name": "Text streams waiting",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Text streams waiting: the original's bug fixed.",
+  "summary": "A text stream that waits no longer makes the streams after it wait.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,21 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_TEXT_STREAMS_WAIT"
   },
   "description": [
-    "See docs/bugs.csv (text-streams-wait) and Work/analysis/bug_fix_assessment.md for the exact change."
+    "A text stream whose window is opening or closing (or that waits at speed 0) makes the typing loop skip the records after it as well (X003 0x060379D8). It matters only when two or three streams type at once; the fix lets each stream wait on its own."
   ],
-  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple and safe."
+  "changes": [
+    "A text stream that waits no longer makes the streams after it wait"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_TEXT_STREAMS_WAIT"
+  ],
+  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple and safe.",
+  "x-built": "14 Nov 2026: engine switch FIX_TEXT_STREAMS_WAIT (decomp/include/options.h), X003 x003_task (0x060379D8). Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

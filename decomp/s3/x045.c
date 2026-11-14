@@ -95,7 +95,11 @@ ORIG(0x060A01B0) void x045_model_208D(s32 unit, s32 *a, s32 *b, s32 pose)
         *b = t[1];
     } else {
         *a = T_208D[k * 3 * 2];
+#if OPT_FIX_VOICE_TIMING
+        *b = T_208D[k * 3 * 2 + 1];
+#else
         *b = T_208D[(k * 3 + 1) * 2 + 1];
+#endif
     }
 }
 

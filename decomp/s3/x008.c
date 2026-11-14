@@ -2416,9 +2416,17 @@ use_worn:
     k = m != 1;
     raw = MEMS16(x002_record_stub(who) + 44 + k * 2);
     x002_item_row_stub(raw);
+#if OPT_FIX_EQUIP_USE_ITEM
+    if (x008_item_event(who, k, 1)) {
+#else
     if (x008_item_event(who, slot, 1)) {
+#endif
         x008_menu_close();
+#if OPT_FIX_EQUIP_USE_SPEED
+        GS[0xFC] = speed;
+#else
         GS[0xFC] = GS[0xFC];
+#endif
         x008_use_item(who, k, 1);
         GS[0xFC] = 3;
         goto done;
@@ -3077,7 +3085,11 @@ ORIG(0x0605A1F0) s32 x008_list_cursor(s32 k)
                                                    cursor set back three times, the others never */
             for (i = 0; i <= 3; i++)
                 if (i != k)
+#if OPT_FIX_FOUR_ICON_CURSOR
+                    ((u32 *)LIST_REC[i * 7])[3] = 0x10000;
+#else
                     ((u32 *)LIST_REC[k * 7])[3] = 0x10000;
+#endif
         r = x008_list_input(k);
         if (r > -1) {
             k = r;

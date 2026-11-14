@@ -2155,7 +2155,11 @@ ORIG(0x06047EF8) void x006_quads_build(void)
             a = QUAD_ATTRS + n * 12;
             MEM16(a + 2) = lo;
             MEM16(a + 10) = 34;
+#if OPT_FIX_RAISED_TILE_FLIPS
+            a = QUAD_ATTRS + n * 12 + 10;
+#else
             a = QUAD_ATTRS + cell * 4 * 12 + 10;
+#endif
             if (hi & 16) {
                 if (rot & 1)
                     MEM16(a) &= 0xFFDF;

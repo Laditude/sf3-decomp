@@ -3,9 +3,9 @@
   "id": "equip-use-item-fix",
   "kind": "mod",
   "name": "Using a worn item: the right item",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Using a worn item: the right item: the original's bug fixed.",
+  "summary": "Using a worn item from the equip screen looks for the use event of that item.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,21 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_EQUIP_USE_ITEM"
   },
   "description": [
-    "See docs/bugs.csv (equip-use-wrong-item) and Work/analysis/bug_fix_assessment.md for the exact change."
+    "Using a worn item from the equip screen looks up its use event with the last carried-item slot picked (-1 when none), which reads an unrelated record as the item number (X008 0x060586B0). The fix looks up the worn item itself."
   ],
-  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple and safe."
+  "changes": [
+    "Using a worn item from the equip screen looks for the use event of that item"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_EQUIP_USE_ITEM"
+  ],
+  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple and safe.",
+  "x-built": "14 Nov 2026: engine switch FIX_EQUIP_USE_ITEM (decomp/include/options.h), X008 x008_item_equip (0x060586B0). Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

@@ -3,9 +3,9 @@
   "id": "actor-tint-fix",
   "kind": "mod",
   "name": "Tinted cutscene actors",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Tinted cutscene actors: the original's bug fixed.",
+  "summary": "A 33rd tinted cutscene actor is refused instead of written past the tint table.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,21 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_ACTOR_TINT"
   },
   "description": [
-    "See docs/bugs.csv (actor-tint-overflow) and Work/analysis/bug_fix_assessment.md for the exact change."
+    "A 33rd actor added to the cutscene tints writes past the 32-entry table (X022 0x06071B80). The fix prints the \"full\" message and returns. No scene adds more than 3."
   ],
-  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods)."
+  "changes": [
+    "A 33rd tinted cutscene actor is refused instead of written past the tint table"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_ACTOR_TINT"
+  ],
+  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods).",
+  "x-built": "14 Nov 2026: engine switch FIX_ACTOR_TINT (decomp/include/options.h), X022 x022_actor_tint (0x06071B80). Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

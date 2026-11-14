@@ -3,9 +3,9 @@
   "id": "text-code-14-fix",
   "kind": "mod",
   "name": "Text code 14 (position)",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Text code 14 (position): the original's bug fixed.",
+  "summary": "Text code 14 (a position) sets x and then y, as intended.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,21 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_TEXT_CODE_14"
   },
   "description": [
-    "See docs/bugs.csv (text-code-14) and Work/analysis/bug_fix_assessment.md for the exact change."
+    "Text code 14 (a window position) reads its two values into x both times and leaves y (X003 0x060379D8). No message on the discs uses it as a code (every {000E} is a parameter of another code); a mod that does would get the position it wrote."
   ],
-  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods)."
+  "changes": [
+    "Text code 14 (a position) sets x and then y, as intended"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_TEXT_CODE_14"
+  ],
+  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods).",
+  "x-built": "14 Nov 2026: engine switch FIX_TEXT_CODE_14 (decomp/include/options.h), X003 x003_task (0x060379D8). Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

@@ -612,6 +612,9 @@ ORIG(0x0603D4A4) void x005_sheet_unload_vram(u8 *sheet)
     if (MEMS16(sheet) != -1) {
         s = &DIR_IDS[MEMS16(sheet)];
         for (e = sheet; MEMS16(e) != -1; e += 24) {
+#if OPT_FIX_SPRITE_UNLOAD_SLOT
+            s = &DIR_IDS[MEMS16(e)];
+#endif
             k = *s;
             *s = 63;
             DIR_SLOTS[k] = 0;

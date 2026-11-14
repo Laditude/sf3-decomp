@@ -820,7 +820,11 @@ ORIG(0x06038E80) void x003_outline(s8 *p)
     for (n = 0xE0; n; n--, p++) {
         if (!(n & 15) || p[0] != fill)
             continue;
+#if OPT_FIX_GLYPH_OUTLINE
+        if (n < 0xD1 && p[-17] == fill) {
+#else
         if (p[-17] == fill) {
+#endif
             if (!p[-16] && p[-1] != fill)
                 p[-16] = out;
             if (!p[-1] && p[-16] != fill)
@@ -1421,10 +1425,17 @@ ORIG(0x060379D8) void x003_task(void)
     for (i = 0; i <= 2; i++) {
         if (!rec[0])
             goto next;
+#if OPT_FIX_TEXT_STREAMS_WAIT
+        if (MEM16(rec[0] + 52))
+            goto next;
+        if (!x003_pad() && !GS[0xFC] && (MEM32(0x0603B370) & 1))
+            goto next;
+#else
         if (MEM16(rec[0] + 52))
             continue;
         if (!x003_pad() && !GS[0xFC] && (MEM32(0x0603B370) & 1))
             continue;
+#endif
         if (MEMS16(rec[0] + 34)) {
             x003_anim_step((u8 *)rec[0]);
             goto next;
@@ -1503,7 +1514,11 @@ ORIG(0x060379D8) void x003_task(void)
                 rec[3] = (u8)(rec[3] + 1);
                 rec[1] = MEM16(TEXT_BUF + rec[3] * 2);
                 rec[3] = (u8)(rec[3] + 1);
+#if OPT_FIX_TEXT_CODE_14
+                rec[2] = MEM16(TEXT_BUF + rec[3] * 2);
+#else
                 rec[1] = MEM16(TEXT_BUF + rec[3] * 2);
+#endif
             } else if (code == 15) {
                 rec[3] = (u8)(rec[3] + 1);
                 MEM16(rec[0] + 34) = MEM16(TEXT_BUF + rec[3] * 2);

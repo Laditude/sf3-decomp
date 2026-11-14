@@ -1798,7 +1798,11 @@ ORIG(0x0608ACDC) s32 x032_fm_members(u8 **list, u32 w, s32 mode)
         if (j + 12 >= n)
             x032_face_out(w, FM_RECS + (12 + j) * 28, 0, 0xAB, 34 * j + 49, 0x10000, mode, 1, 0);
         else {
+#if OPT_FIX_SAVE_LIST_FACES
+            v = m[12 + j];
+#else
             v = m[j * 4 + 4];
+#endif
             if (v < 0)
                 v += 0xFF;
             x032_face_out(w, FM_RECS + (12 + j) * 28, (u8)m[12 + j], 0xAB, 34 * j + 49, 0x10000, mode, 0,
