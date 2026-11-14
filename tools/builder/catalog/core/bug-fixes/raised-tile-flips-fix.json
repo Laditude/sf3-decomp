@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "raised-tile-flips-fix",
+  "kind": "mod",
+  "name": "Raised tiles drawn flipped",
+  "status": "planned",
+  "order": 60,
+  "summary": "Raised tiles drawn flipped: the original's bug fixed.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "See docs/bugs.csv (raised-tile-flips) and Work/analysis/bug_fix_assessment.md; before/after in Work/runs/bug_media."
+  ],
+  "x-decided": "14 Nov 2026 (the user, after the before/after media): fix it as a Core bug fix."
+}
