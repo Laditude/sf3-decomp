@@ -3,9 +3,9 @@
   "id": "snd-event-irq-fix",
   "kind": "mod",
   "name": "Sound driver: pending events and interrupts",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Sound driver: pending events and interrupts: the original's bug fixed.",
+  "summary": "Adding a pending event gives the interrupt mask back.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,23 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_SND_EVENT_IRQ"
   },
   "description": [
-    "See docs/bugs.csv (snd-event-add-irq) and Work/analysis/bug_fix_assessment.md for the exact change."
+    "Adding a pending event (0x5014) masked interrupts and returned masked. The fix saves the status register first and restores it on both returns."
   ],
-  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple and safe."
+  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple and safe.",
+  "changes": [
+    "Adding a pending event gives the interrupt mask back"
+  ],
+  "discs": [
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "switches": [
+    "FIX_SND_EVENT_IRQ"
+  ],
+  "x-built": "14 Nov 2026: driver switch FIX_SND_EVENT_IRQ (decomp/include/options.h), C driver decomp/drv68k. A build with it on uses the C-built driver (tools/drv68k/build_driver.py --opt FIX_SND_EVENT_IRQ); with all off the disc keeps its own SOUND.ENV. Driver 2.2.0: S2, S3, the PD; S1 has 2.08 and no C. In the Definitive preset; off in Base."
 }

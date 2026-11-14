@@ -125,6 +125,9 @@ void cmd_06(const u8 *p)
     (void)p;
     base = players_reset_all();             /* the original's A6 afterwards: 0x9C00 */
     chip_slots_or_1f_at_0b();
+#if OPT_FIX_SND_COMMAND_06
+    base = WORK;                            /* the channel records' base, not the stack page */
+#endif
     channels_reset_from(base);
 }
 
@@ -166,7 +169,11 @@ void cmd_10(const u8 *p)
         chip_regs_780_clear();
         chip_block_700_clear();
         chip_clear_0c00();
+#if OPT_FIX_SND_COMMAND_10
+        mix_levels_load(a);                 /* the returned A0 is not used: p[4] stays p[4] */
+#else
         a = mix_levels_load(a);
+#endif
     }
     if (V8(a++) == 1) {
         mix_levels_clear();
@@ -293,6 +300,12 @@ static void midi_note_on(u32 chan, u32 key, u32 vel)
     off = 4;
     for (;;) {
         if (!((key & 0xFF) < M8(a2 + off)) && !((key & 0xFF) > M8(a2 + off + 1))) {
+#if OPT_FIX_SND_33RD_LAYER
+            if (d6 >= 0x20) {               /* the table holds 32: refuse the 33rd before the store */
+                V8(HOST_FLAGS_417) |= 0x40;
+                return;
+            }
+#endif
             M32(a1) = a2 + off;
             M32(a1 + 4) = d5;
             a1 += 8;
@@ -645,6 +658,9 @@ static void midi_pan(u32 chan, u32 value)
         d3 &= 0x1F;
         d0 = M16(CUR_PLAYER);
     }
+#if OPT_FIX_SND_PAN_CONTROLLER
+    d0 = M16(CUR_PLAYER);                   /* the mono and override paths compare with the player too */
+#endif
     d4 = 0;
     for (k = 0; k < 32; k++, d4 += 0x40) {
         u32 a0 = SLOTS + d4, d5;
@@ -663,6 +679,9 @@ static void midi_pan(u32 chan, u32 value)
 static void midi_hold_pedal(u32 chan, u32 value)
 {
     u32 d7 = (u16)((chan << 5) + M16(CUR_PLAYER)), d6 = M16(CUR_PLAYER), k, a4 = SLOTS, a5 = CHIP, o[2];
+#if OPT_FIX_SND_HOLD_PEDAL
+    u32 player = d6;
+#endif
     if (value & 0x40) {
         M8(WORK + IDX(d7) + 3) |= 0x40;
         return;
@@ -670,6 +689,14 @@ static void midi_hold_pedal(u32 chan, u32 value)
     M8(WORK + IDX(d7) + 3) &= ~0x40;
     for (k = 0; k < 32; k++, a4 += 0x40, a5 += 0x20) {
         u32 d5;
+#if OPT_FIX_SND_HOLD_PEDAL
+        /* the player stays in its own variable; the ramp setup's third parameter (D6, passed through) is the slot's +0x34 */
+        if (M16(a4 + 6) != (player & 0xFFFF)) continue;
+        if (M8(a4 + 2) != (chan & 0xFF)) continue;
+        if (M8(a4 + 0x34) & 0x80) continue;
+        if (M8(a4 + 0x3B) & 0x08) continue;
+        if (M8(a4) & 0x40) slot_level_ramp_setup(a4, 0, M8(a4 + 0x34), o);
+#else
         if (M16(a4 + 6) != (d6 & 0xFFFF)) continue;
         if (M8(a4 + 2) != (chan & 0xFF)) continue;
         d6 = (d6 & 0xFFFFFF00u) | M8(a4 + 0x34);
@@ -679,6 +706,7 @@ static void midi_hold_pedal(u32 chan, u32 value)
             slot_level_ramp_setup(a4, 0, d6, o);
             d6 = o[1];
         }
+#endif
         d5 = (V8(a5) & 7) | 0x10;
         V8(a5) = (u8)d5;
     }

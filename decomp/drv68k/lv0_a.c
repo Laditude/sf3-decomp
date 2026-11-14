@@ -389,6 +389,9 @@ u32 player_status0_set(u32 rec)
 u32 pending_event_add(u32 table, u32 d0, u32 d1, u32 d2, u32 d4, u32 a6)
 {
     u32 n;
+#if OPT_FIX_SND_EVENT_IRQ
+    u16 sr = sr_get();
+#endif
     sr_set(0x2700);
     for (n = 0; n < 0x20; n++, table += 12) {
         if (M8(table) & 0x80) continue;
@@ -398,8 +401,14 @@ u32 pending_event_add(u32 table, u32 d0, u32 d1, u32 d2, u32 d4, u32 a6)
         M32(table + 4) = d4;
         M32(table + 8) = a6;
         M8(table) |= 0x80;
+#if OPT_FIX_SND_EVENT_IRQ
+        sr_set(sr);
+#endif
         return 0;
     }
+#if OPT_FIX_SND_EVENT_IRQ
+    sr_set(sr);
+#endif
     return 1;
 }
 

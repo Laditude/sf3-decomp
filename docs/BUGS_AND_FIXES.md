@@ -190,14 +190,18 @@ Build 49 to 12 Nov 2026 the port extracted S1/S2 scene files with the wizard's s
 The C in `decomp/drv68k` reproduces each of these, since the base build is equivalent to the original. Each is a
 candidate fix for Definitive, to check by ear first: the game may never reach some of them.
 
+The fixes are driver switches (`FIX_SND_*`, decomp/include/options.h). The driver reaches a disc only as the C build
+(`tools/drv68k/build_driver.py SOUND.ENV OUT.ENV --opt NAMES` or `--preset FILE`); a disc with none of them on keeps its own
+SOUND.ENV. Note-off's release flag and pitch-bend entry 14 stay as the original (decided 14 Nov 2026).
+
 | Bug | Where | What happens | Notes |
 |---|---|---|---|
 | Note-off's release flag written to the wrong word | 0x37A8 | `move.w D4w,(2,SP)` lands 2 bytes past the word it tests, so the word stays 0 and the voice-envelope release (0x3848-0x38BC) never runs | `lv3.c` omits the unreachable release; a fix would restore it (a change in how released notes sound) |
-| Command 06 resets from the wrong base | 0x1DE4 | 0x1FD4 leaves A6 at 0x9C00, so 0x1F54 clears 128 records from 0x9C00 through 0xABFF, the stack page included, instead of the channel records at 0x7000 | SF3 probably never sends command 06 |
-| Command 10's fifth switch reads past its table | 0x1ECC | 0x1802 leaves A0 at 0x888E, the end of the level table, and the fifth parameter byte is read through it | reproduced |
-| Hold-pedal release compares against a changed value | 0x2DFA | D6 is overwritten by each matching slot's +0x34 byte, so later slots compare against the wrong value | reproduced |
-| Pan controller compares with the wrong record | 0x2D72 | two of its three paths compare the slot's player word with the channel record offset (0x180A), not the player's | reproduced |
+| Command 06 resets from the wrong base | 0x1DE4 | 0x1FD4 leaves A6 at 0x9C00, so 0x1F54 clears 128 records from 0x9C00 through 0xABFF, the stack page included, instead of the channel records at 0x7000 | **Fixed: option `FIX_SND_COMMAND_06`** (14 Nov 2026; Definitive): the records are reset from 0x7000. Not reachable on the discs (SF3 never sends it) |
+| Command 10's fifth switch reads past its table | 0x1ECC | 0x1802 leaves A0 at 0x888E, the end of the level table, and the fifth parameter byte is read through it | **Fixed: option `FIX_SND_COMMAND_10`** (14 Nov 2026; Definitive): the returned A0 is dropped. The sends the games make read the same byte (not 1) either way |
+| Hold-pedal release compares against a changed value | 0x2DFA | D6 is overwritten by each matching slot's +0x34 byte, so later slots compare against the wrong value | **Fixed: option `FIX_SND_HOLD_PEDAL`** (14 Nov 2026; Definitive; the user decided to fix it). The one audible driver fix: Dragon Graveyard (C34.SEQ song 1, channel 6). The player is kept in its own variable and the ramp setup gets the slot's +0x34 byte |
+| Pan controller compares with the wrong record | 0x2D72 | two of its three paths compare the slot's player word with the channel record offset (0x180A), not the player's | **Fixed: option `FIX_SND_PAN_CONTROLLER`** (14 Nov 2026; Definitive): the player is read before the slot loop on every path |
 | Pitch-bend table entry 14 | 0x3000 | jumps into the middle of shared code and adds the high 7 bits shifted, not the bend value | reproduced |
-| Note-on writes a 33rd layer before the overflow check | 0x3086 | the extra layer lands at 0x8A00, the start of the MIDI queue | reproduced |
-| Mixer load leaves A0 for its caller | 0x1802 / 0x1F40 | the caller reads its next command byte through 0x1802's left-over A0 | reproduced |
-| Pending-event add leaves interrupts masked | 0x5014 | it saves SR after raising it to 0x2700, so it returns with interrupts masked | reproduced |
+| Note-on writes a 33rd layer before the overflow check | 0x3086 | the extra layer lands at 0x8A00, the start of the MIDI queue | **Fixed: option `FIX_SND_33RD_LAYER`** (14 Nov 2026; Definitive): the 33rd layer is refused before the store. Not reachable on the discs (5 layers at most on a key) |
+| Mixer load leaves A0 for its caller | 0x1802 / 0x1F40 | the caller reads its next command byte through 0x1802's left-over A0 | **Fixed with command 10: option `FIX_SND_COMMAND_10`** (14 Nov 2026; Definitive) |
+| Pending-event add leaves interrupts masked | 0x5014 | it saves SR after raising it to 0x2700, so it returns with interrupts masked | **Fixed: option `FIX_SND_EVENT_IRQ`** (14 Nov 2026; Definitive): the status register is saved and restored on both returns |

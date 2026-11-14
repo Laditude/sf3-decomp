@@ -3,9 +3,9 @@
   "id": "snd-33rd-layer-fix",
   "kind": "mod",
   "name": "Sound driver: 33rd layer",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Sound driver: 33rd layer: the original's bug fixed.",
+  "summary": "A 33rd layer on one key is refused before it is stored.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,23 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_SND_33RD_LAYER"
   },
   "description": [
-    "See docs/bugs.csv (snd-33rd-layer) and Work/analysis/bug_fix_assessment.md for the exact change."
+    "A key matched by 33 layers wrote the 33rd entry past the layer list before the overflow check. The fix checks first. No tone has more than 5 layers on a key."
   ],
-  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods)."
+  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods).",
+  "changes": [
+    "A 33rd layer on one key is refused before it is stored"
+  ],
+  "discs": [
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "switches": [
+    "FIX_SND_33RD_LAYER"
+  ],
+  "x-built": "14 Nov 2026: driver switch FIX_SND_33RD_LAYER (decomp/include/options.h), C driver decomp/drv68k. A build with it on uses the C-built driver (tools/drv68k/build_driver.py --opt FIX_SND_33RD_LAYER); with all off the disc keeps its own SOUND.ENV. Driver 2.2.0: S2, S3, the PD; S1 has 2.08 and no C. In the Definitive preset; off in Base."
 }

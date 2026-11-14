@@ -3,9 +3,9 @@
   "id": "snd-pan-controller-fix",
   "kind": "mod",
   "name": "Sound driver: pan controller",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Sound driver: pan controller: the original's bug fixed.",
+  "summary": "The pan controller compares with the player on every path.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,23 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_SND_PAN_CONTROLLER"
   },
   "description": [
-    "See docs/bugs.csv (snd-pan-controller) and Work/analysis/bug_fix_assessment.md."
+    "In mono mode (and with a pan override) the pan controller compared the slots with the wrong word and wrote no pan. The fix compares with the player on every path."
   ],
-  "x-decided": "14 Nov 2026 (the user, bug sheet): add to bug fixes and fix it."
+  "x-decided": "14 Nov 2026 (the user, bug sheet): add to bug fixes and fix it.",
+  "changes": [
+    "The pan controller compares with the player on every path"
+  ],
+  "discs": [
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "switches": [
+    "FIX_SND_PAN_CONTROLLER"
+  ],
+  "x-built": "14 Nov 2026: driver switch FIX_SND_PAN_CONTROLLER (decomp/include/options.h), C driver decomp/drv68k. A build with it on uses the C-built driver (tools/drv68k/build_driver.py --opt FIX_SND_PAN_CONTROLLER); with all off the disc keeps its own SOUND.ENV. Driver 2.2.0: S2, S3, the PD; S1 has 2.08 and no C. In the Definitive preset; off in Base."
 }

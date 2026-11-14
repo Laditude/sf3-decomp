@@ -3,6 +3,8 @@
 #ifndef DRV_H
 #define DRV_H
 
+#include "../include/options.h"      /* the build switches (OPT_FIX_SND_*): all 0 = the original driver */
+
 typedef unsigned char u8;
 typedef signed char s8;
 typedef unsigned short u16;

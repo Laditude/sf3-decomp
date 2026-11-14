@@ -183,11 +183,11 @@ def stack_depths(dis):
     return {f: (depth(f), chain(f)) for f in ('drv_reset', 'main_loop_pass', 'timer_b_interrupt')}
 
 
-def build(env_bytes, work, cflags='-Os -flto'):
+def build(env_bytes, work, cflags='-Os -flto', switches=()):
     """(the 0x8000-byte SOUND.ENV, {symbol: address}, {section: (address, size)})"""
     os.makedirs(work, exist_ok=True)
     env = dict(os.environ, PATH=MINGW_BIN + os.pathsep + os.environ['PATH'])
-    opt = cflags.split()
+    opt = cflags.split() + [f'-DOPT_{n}=1' for n in switches]
     common = ['-m68000', '-ffreestanding', '-fno-builtin', '-nostdlib', '-Wall', '-Wno-array-bounds'] + NO_LIBCALLS
     data_c = os.path.join(work, 'drvdata.c')
     open(data_c, 'w', newline='\n').write(drvdata.c_source(env_bytes))
@@ -234,11 +234,21 @@ def main():
     ap.add_argument('env'); ap.add_argument('out')
     ap.add_argument('--cflags', default='-Os -flto')
     ap.add_argument('--work')
+    ap.add_argument('--preset', help='a preset file (decomp/presets/<name>.txt): its OPT_ switches the driver has are turned on')
+    ap.add_argument('--opt', action='append', default=[], help='switch names (comma separated), e.g. FIX_SND_HOLD_PEDAL')
     a = ap.parse_args()
     env_bytes = open(a.env, 'rb').read()
     if len(env_bytes) != 0x8000 or env_bytes[0x1020:0x1029] != b'Ver-2.2.0':
         sys.exit(f'{a.env}: not a 32 KB SOUND.ENV with driver 2.2.0')
-    out, syms, secs, depth = build(env_bytes, a.work or a.out + '.build', a.cflags)
+    hdr = open(os.path.join(ROOT, 'decomp', 'include', 'options.h'), encoding='utf-8').read()
+    drv = set(re.findall(r'^#ifndef OPT_(FIX_SND_\w+)', hdr, re.M))
+    want = [n.strip() for o in a.opt for n in o.split(',') if n.strip()]
+    if a.preset: want += [l.split('#')[0].strip() for l in open(a.preset, encoding='utf-8')]
+    bad = [n for n in want if n.startswith('FIX_SND_') and n not in drv]
+    if bad: sys.exit(f'unknown driver switches {bad}')
+    sw = sorted({n for n in want if n in drv})     # the engine's other switches are not the driver's
+    if sw: print('driver switches on:', ', '.join(sw))
+    out, syms, secs, depth = build(env_bytes, a.work or a.out + '.build', a.cflags, sw)
     open(a.out, 'wb').write(out)
     json.dump({k: v for k, v in sorted(syms.items())}, open(a.out + '.syms.json', 'w'), indent=0)
     end = max(s[0] + s[1] for n, s in secs.items() if n in ('.text', '.rodata', '.data', '.bss', '.tag'))

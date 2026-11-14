@@ -3,9 +3,9 @@
   "id": "snd-command-10-fix",
   "kind": "mod",
   "name": "Sound driver: command 10 and the mixer (one change)",
-  "status": "planned",
+  "status": "available",
   "order": 60,
-  "summary": "Sound driver: command 10 and the mixer (one change): the original's bug fixed.",
+  "summary": "Command 10 reads its fifth switch from the sender's byte, not from the byte after the mixer level table.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,10 +13,23 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_SND_COMMAND_10"
   },
   "description": [
-    "See docs/bugs.csv (snd-command-10) and Work/analysis/bug_fix_assessment.md for the exact change."
+    "The mixer load (0x1802) leaves its pointer past the level table and command 10 read its fifth switch through it (the byte at 0x888E). The fix drops the returned pointer, so the fifth switch is the sender's fifth byte. The sends the games make are unchanged. (bugs snd-command-10 and snd-mixer-a0)"
   ],
-  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple and safe."
+  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple and safe.",
+  "changes": [
+    "Command 10 reads its fifth switch from the sender's byte, not from the byte after the mixer level table"
+  ],
+  "discs": [
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "switches": [
+    "FIX_SND_COMMAND_10"
+  ],
+  "x-built": "14 Nov 2026: driver switch FIX_SND_COMMAND_10 (decomp/include/options.h), C driver decomp/drv68k. A build with it on uses the C-built driver (tools/drv68k/build_driver.py --opt FIX_SND_COMMAND_10); with all off the disc keeps its own SOUND.ENV. Driver 2.2.0: S2, S3, the PD; S1 has 2.08 and no C. In the Definitive preset; off in Base."
 }
