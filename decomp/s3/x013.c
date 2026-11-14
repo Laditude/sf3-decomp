@@ -6,6 +6,7 @@
  * Functions not in this file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
+#include "snow_textures.h"  /* OPT_SNOW_FREEZE: the textures that show snow, by battle map */
 
 /* entry points the disassembler doesn't find (reached through registers, no prologue; from the traces' call edges
  * and the code no found function covers), not decompiled yet: slots end there (sf3.h ENTRY). Data among the code:
@@ -2055,11 +2056,27 @@ ORIG(0x06083204) void x013_attack_script(void)
     x013_cmd1(32);
 }
 
+/* option SNOW_FREEZE (the Snow Freeze tweak): the target, a living non-flier (movement types 5 and 6 fly) whose +0xA9 copy
+ * in the snapshot is still 0, stands on a cell whose surface tile shows snow or ice. The tile word is read from the block
+ * grid (*0x060489AC: 16 x 16 blocks of 4 x 4 tile words, texture in the low byte) at the unit's map cell, and the texture
+ * looked up for the battle's map file id (game state +0x1A) in snow_textures.h (data/snow_textures.csv) */
+static inline __attribute__((always_inline)) s32 x013_snow_target(u8 *r)
+{
+    u16 *g = (u16 *)MEM32(0x060489AC);
+    u32 x = U_MAPX(r), z = U_MAPZ(r);
+    s32 i = x013_snap_find(ACT_TARGET);
+    if (!g || x > 63 || z > 63) return 0;
+    if ((u32)(U_MOVETYPE(r) - 5) < 2) return 0;
+    if (SNAP_HP(i) <= 0 || SNAP_B(i, 10)) return 0;
+    return snow_texture(MEMS16(MEM32(0x0602A054) + 0x1A), g[((z >> 2) * 16 + (x >> 2)) * 16 + (z & 3) * 4 + (x & 3)] & 0xFF);
+}
+
 /* a special's status effect on the target after an attack (not when the target is down in the snapshot or has
  * barrier 7), by the special's list: 0x06087160 status 53 down, 0x06087158 status 54, 0x06087188 / 0x0608719C
  * Confuse at level 1 / 0, 0x060871AC status 57 (0x06087EA2 cleared after it), 0x0608716C status 58, special 9
  * status 59 (1), 0x060871B4 status 59 (5), 0x06087180 status 60, 0x060871BC status 63, 0x06087150 status 64 (the
  * last three only while the snapshot's byte 20 / 23 / 10 is 0). The specials of 0x0608711C set 0x06087EA7 first */
+__attribute__((optimize("no-bit-tests")))
 ORIG(0x06083590) void x013_special_status(void)
 {
     s32 sid = VAR16S(0x06087EB4);
@@ -2081,6 +2098,12 @@ ORIG(0x06083590) void x013_special_status(void)
     } else if (x013_in_list(sid, (const u8 *)0x06087150)) {
         if (!SNAP_B(x013_snap_find(ACT_TARGET), 10)) x013_status_64(1);
     }
+    /* option SNOW_FREEZE: an ice special (a fixed-damage row of 0x06086D18 with element 2, as x013_special_damage reads it) that
+     * did damage freezes a non-flier standing on snow, as the specials of 0x06087150 do (those already froze above) */
+    if (OPT_SNOW_FREEZE && !x013_in_list(sid, (const u8 *)0x06087150) && VAR16S(0x06087EB0) > 0 &&
+        ((const s8 *)0x06086D18)[sid * 4 + 1] == 100 && ((const s8 *)0x06086D18)[sid * 4 + 2] == 2 &&
+        x013_snow_target(s3_unit_record(ACT_TARGET)))
+        x013_status_64(1);
 }
 
 /* an attack by `unit` on the action's first target (*(ACT_F4C + 8)). A target that can't be attacked (record +0x45
@@ -2267,7 +2290,9 @@ ORIG(0x0608418C) void x013_spell_damage(void)
  * 40 (the caster healed by it), at level 1 at most its MP, commands 28 (0x8DA), 2 (0x20F) and 41 (the caster's MP up by
  * it); else command 23 (0x8BE, damage) and the spell's extra: Keppyoudo (68) status 64 (command 36, message 0x8F3,
  * command 64; option PD_SPELL68_CHECK: through 0x06085D00 with no terrain test), Acid Breath (36) status 53 down, Panic
- * (48) Confuse at level 1, Black Breath (57) at level 0; option FIX_BLAZE_THAW: Blaze (1) clears the target's frozen feet */
+ * (48) Confuse at level 1, Black Breath (57) at level 0; option FIX_BLAZE_THAW: Blaze (1) clears the target's frozen feet;
+ * option SNOW_FREEZE: an ice spell freezes a non-flier on snow */
+__attribute__((optimize("no-bit-tests")))
 ORIG(0x0608443C) void x013_spell_hit(void)
 {
     u8 *rt = s3_unit_record(ACT_TARGET);
@@ -2311,6 +2336,10 @@ ORIG(0x0608443C) void x013_spell_hit(void)
         rt[0xA9] = 0;
         x013_cmd31(0x904);
     }
+    /* option SNOW_FREEZE: an ice spell (element 2 in its row) that did damage freezes a non-flier standing on snow, as
+     * Keppyoudo (68, which already freezes any target) does: command 64, 36 and message 0x8F3 through 0x06085D00 */
+    if (OPT_SNOW_FREEZE && ACT_SPELL != 68 && x013_snow_target(rt) && x002_spell(ACT_SPELL)[2] == 2)
+        x013_status_64(1);
 }
 
 /* the attack spells (0x06083D7C's dispatch for spell row byte 1 == 0; SF3X hooks it): the spell's critical roll;

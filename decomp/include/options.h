@@ -185,4 +185,15 @@
 #define OPT_FIX_BATTLE27_BARRELS 0
 #endif
 
+/* Snow Freeze (a tweak): a non-flying unit standing on a snow cell gets frozen feet (record +0xA9, move budget 0, the
+ * game's own: commands 64, 36 and message 0x8F3 through X013 0x06085D00, the state and duration Keppyoudo gives) when
+ * Freeze or any ice damage spell (spell row element byte 2 == 2; Keppyoudo already freezes everything) or an ice special
+ * (a fixed-damage special row with element 2) hits it. No chance roll. Snow cells are surface tiles with a snow or ice
+ * texture on a battle map (data/snow_textures.csv -> decomp/include/snow_textures.h by tools/decomp/gen_snow.py; S3's
+ * PARIN, SNRK00, LEMON, KUNIEI, BTLA8 and REMOTE); weather does not count. X013 x013_spell_hit and x013_special_status.
+ * The user's decision, 13 Nov 2026; catalog tweaks/snow-freeze.json. A tweak: in no preset */
+#ifndef OPT_SNOW_FREEZE
+#define OPT_SNOW_FREEZE 0
+#endif
+
 #endif
