@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "snd-command-06-fix",
+  "kind": "mod",
+  "name": "Sound driver: command 06",
+  "status": "planned",
+  "order": 60,
+  "summary": "Sound driver: command 06: the original's bug fixed.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "See docs/bugs.csv (snd-command-06) and Work/analysis/bug_fix_assessment.md for the exact change."
+  ],
+  "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods)."
+}
