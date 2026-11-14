@@ -26,16 +26,53 @@ export function mountLink(page) {
   const right = h('section', { class: 'panel wiz-right', 'aria-labelledby': 'link-h-disc' });
   page.append(h('div', { class: 'wiz-cols link-cols' }, left, right));
 
+  // one painting (link-bg) spans both panels as if it covered their combined rectangle (cover, centred), sepia, faded by the
+  // CSS overlay; the gap between the panels shows the page. Each panel gets its own size and offset, kept right on resize.
+  let art = null; // { url, w, h } once loaded; null = no art
+  let artFor = null;
+  function loadArt() {
+    const f = 'link-bg.webp';
+    if (!hasArt(f) || artFor === f) return;
+    artFor = f;
+    const img = new Image();
+    img.onload = () => {
+      let url = '/art/' + f;
+      try { // the sepia is baked into a copy so the panels' own backgrounds stay plain layers (they scroll nothing)
+        const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const g = c.getContext('2d'); g.filter = 'sepia(1)'; g.drawImage(img, 0, 0);
+        if (g.filter === 'sepia(1)') url = c.toDataURL('image/jpeg', 0.9);
+      } catch (e) { /* plain picture */ }
+      art = { url, w: img.naturalWidth, h: img.naturalHeight };
+      sharedArt();
+    };
+    img.onerror = () => { art = null; sharedArt(); };
+    img.src = '/art/' + f;
+  }
+  function sharedArt() {
+    loadArt();
+    for (const p of [left, right]) p.classList.toggle('has-bg', !!art);
+    if (!art) { for (const p of [left, right]) for (const v of ['--panel-art', '--art-size', '--art-pos']) p.style.removeProperty(v); return; }
+    const l = left.getBoundingClientRect(), r = right.getBoundingClientRect();
+    const x0 = Math.min(l.left, r.left), y0 = Math.min(l.top, r.top), x1 = Math.max(l.right, r.right), y1 = Math.max(l.bottom, r.bottom);
+    const W = x1 - x0, H = y1 - y0;
+    if (W < 2 || H < 2) return;
+    const k = Math.max(W / art.w, H / art.h), w = art.w * k, hh = art.h * k;
+    const ox = x0 + (W - w) / 2, oy = y0 + (H - hh) / 2;
+    for (const [p, b] of [[left, l], [right, r]]) {
+      p.style.setProperty('--panel-art', `url("${art.url}")`);
+      p.style.setProperty('--art-size', `${w.toFixed(1)}px ${hh.toFixed(1)}px`);
+      p.style.setProperty('--art-pos', `${(ox - b.left - p.clientLeft).toFixed(1)}px ${(oy - b.top - p.clientTop).toFixed(1)}px`);
+    }
+  }
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => sharedArt()); ro.observe(page); ro.observe(left); ro.observe(right); }
+  window.addEventListener('resize', () => sharedArt());
+
   function render() {
     if (!store.catalog) return;
     const focus = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.k;
     clear(left, templatePanel());
     clear(right, folderPanel());
-    // the faded painting behind each panel, when the art is there
-    left.classList.toggle('has-bg', hasArt('template-bg.webp'));
-    right.classList.toggle('has-bg', hasArt('link-bg.webp'));
-    if (hasArt('template-bg.webp')) left.style.setProperty('--panel-art', artUrl('template-bg.webp'));
-    if (hasArt('link-bg.webp')) right.style.setProperty('--panel-art', artUrl('link-bg.webp'));
+    sharedArt();
     if (focus) { const f = page.querySelector(`[data-k="${CSS.escape(focus)}"]`); if (f) f.focus(); }
     requestAnimationFrame(() => page.querySelectorAll('.lf-input input').forEach(i => { if (document.activeElement !== i) i.scrollLeft = i.scrollWidth; }));
   }
