@@ -82,6 +82,23 @@ def stage(relinked=True, original=(), every=False, img=None):
     return out, rel, pk
 
 
+def sound_driver(track1, switches, work):
+    """SOUND.ENV built from decomp/drv68k with SWITCHES on (tools/drv68k/build_driver.py), from the base image's own
+    SOUND.ENV (TRACK1: its track 1 file); returns the built file's path"""
+    import subprocess
+    os.makedirs(work, exist_ok=True)
+    iso, ents = x5lib.disc_files(track1)
+    e = next((e for e in ents if e['name'].upper().split(';')[0] == 'SOUND.ENV'), None)
+    if e is None: sys.exit('the base image has no SOUND.ENV')
+    src, out = os.path.join(work, 'SOUND.ENV.orig'), os.path.join(work, 'SOUND.ENV')
+    open(src, 'wb').write(iso.read(e['lba'], e['size']))
+    tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'drv68k', 'build_driver.py')
+    r = subprocess.run([sys.executable, '-I', tool, src, out, '--work', os.path.join(work, 'build'), '--opt', ','.join(switches)])
+    if r.returncode or not os.path.isfile(out): sys.exit('building the sound driver failed')
+    if os.path.getsize(out) != e['size']: sys.exit('the built SOUND.ENV is not the original\'s size')
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--disc', default='S3', help='S3 (default), or S1, S2, PD in the unified image')
@@ -94,6 +111,9 @@ def main():
     ap.add_argument('--original', default='', help='NAME[,NAME...]: scene files left as the disc has them')
     ap.add_argument('--test', action='store_true', help='a test image: every relinked file, tested or not, the others '
                     'packed, no engine module replaced (so a difference is the scene files\'); staged in <build>/image_test')
+    ap.add_argument('--sound-switches', default='', help='NAME[,NAME...]: FIX_SND_* switches; the sound driver (SOUND.ENV) '
+                    'is built from decomp/drv68k with them on (tools/drv68k/build_driver.py, from the base image\'s own '
+                    'SOUND.ENV) and replaces the disc\'s')
     a = ap.parse_args()
     global MODULES, OVERLAY
     if a.modules: MODULES = os.path.abspath(a.modules)
@@ -114,8 +134,12 @@ def main():
         files[n] = p
     print(f'{disc} scene files: {len(rel)} relinked, {len(pk)} packed, {len(orig)} original ({" ".join(sorted(orig))}); '
           f'modules: {len(man)} packed')
-    if a.stage_only: return
     import build_disc
+    snd = [n.strip() for n in a.sound_switches.split(',') if n.strip()]
+    if snd:
+        files['SOUND.ENV'] = sound_driver(build_disc.parse_cue(cue)[0]['file'], snd, a.out + '.sound')
+        print(f'sound driver: built from its C with {", ".join(snd)} on')
+    if a.stage_only: return
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     build_disc.build(cue, a.out, files, {}, repack=False)
     print(f'image: {a.out}.cue')

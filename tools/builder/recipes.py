@@ -93,6 +93,8 @@ def switch_modules(switches):
             raise Failed(f'The switch {o} changes nothing: no part of the game\'s code tests it.')
         if r['libs']:
             raise Failed(f'The switch {o} is tested by the scene library ({r["libs"][0]}), which this builder doesn\'t rebuild for switches.')
+        if r['other'] and all(p.startswith('drv68k/') for p in r['other']) and not (r['modules'] or r['scenes'] or r['effects']):
+            continue                                # the sound driver's: built by decomp_image.py --sound-switches
         if r['effects'] and not r['modules'] and not r['scenes']:
             raise Failed(f'The switch {o} is tested only by effect blocks ({", ".join(r["effects"])}), which this builder doesn\'t rebuild yet.')
         if not r['modules'] and not r['scenes']:
@@ -239,6 +241,10 @@ def s3_base_run(job, plan, ctx):
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names
+        snd = sorted(o for o in plan['switches'] if o.startswith('FIX_SND_'))
+        if snd:
+            job.say(f'Building the sound driver with {len(snd)} fix{"es" if len(snd) != 1 else ""} on.')
+            extra += ['--sound-switches', ','.join(snd)]
 
     def progress(ln):                       # the tool's lines, in plain words (its own words stay in the tool output)
         m = re.match(r'S3 scene files: (\d+) relinked, (\d+) packed, (\d+) original .*modules: (\d+)', ln)
