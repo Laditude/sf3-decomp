@@ -45,6 +45,14 @@ This document records what changes when Scenario 1, Scenario 2 and the Premium D
 - **Verdict per data choice:** S3's values (9 / 8), same behaviour; S1's values (0 / 0), same behaviour; both the same as the disc, as far as the Golem's own casts. The only data-dependent difference is the cast animation: the effect slot (18 / 66) comes from X014's own table, so it is S3's engine presentation under either choice (a presentation change that Section 3 already covers).
 - **The port's old bug is fixed** (17 Oct 2026, `tools/port/xlate.py`: S1 X012 slot 57 paired to S3's `occ_build`). The current scene C calls it correctly (`x012_occ_build` = 0x06070294).
 - **Run evidence** (an earlier run, not repeated now): Beetle unified100, S1 battle 28, AI against AI (`Work/runs/golem100c/run.log`): cast 49 L1 listed all four units in the box and each lost 10-12 HP; the cycle was 49 L1, 49 L2, 50, 49 L1, 49 L2 as in S1; Rockfall hit the unit in its strip. That build's table isn't recorded, which doesn't matter given the above. No new run was made: the game's own battle needs the Golem's scene to reach this point, and the code shows the bytes are not read.
+| Force Blade (item 0x082) | S1/S2: attack 28, price 21,000 ... (the S1 version appears unused) | attack 45, price 29,000 ... | **S3's** (canon) | 14 Nov 2026 |
+| Penguin Beak equip rule | S1: none | S3: male only | **S3's** | 14 Nov 2026 |
+| Thunder Wand | S2: its own item 0xF5 | PD: item 0x12B (cannot unequip; the player never receives it there) | **S2's Thunder Wand is canon** | 14 Nov 2026 |
+| Charm level 2 | not in S1 | S2/S3 have it | **S3's: level 2 everywhere** | 14 Nov 2026 |
+| Thanatos' look | | S3 block 22; PD block 69 | **S3's look everywhere** | 14 Nov 2026 |
+| Weapon type names | S2 'Hatchet', S1/S2 'Ordinary Weapon', 'Ring accessory' | S3 'Tomahawk', 'Regular Weapon', 'Ring' | **S3's names** (Tomahawk, Regular Weapon, Ring) | 14 Nov 2026 |
+| Battle camera, lighting, heal targeting | S1/S2 engines | S3's | **S3's behaviour for all** | 14 Nov 2026 |
+| Monster tables | | | **S1 and S2 battles keep their own monster tables** (S3's differ; any monster, character or item deviation from the original is a concern) | 14 Nov 2026 |
 
 **Port facts:** these follow from the engine and were not choices.
 - S2's Julian (character 0x1F, S2-only class ids) is S3's Julian (7).
