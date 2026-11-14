@@ -12,7 +12,7 @@ static inline __attribute__((always_inline)) s32 snow_texture(s32 map, s32 t)
     if (map == 0x18b) return t <= 3;   /* KUNIEI */
     if (map == 0x18f) return (t >= 10 && t <= 13);   /* LEMON */
     if (map == 0x1a3) return t <= 4 || t == 10 || t == 13 || t == 15 || (t >= 20 && t <= 22) || (t >= 26 && t <= 27);   /* PARIN */
-    if (map == 0x1a7) return (t >= 10 && t <= 65);   /* REMOTE */
+    if (map == 0x1a7) return (t >= 10 && t <= 79);   /* REMOTE */
     if (map == 0x1b2) return (t >= 9 && t <= 12) || t == 101;   /* SNRK00 */
     if (map == 0x7cf) return t == 35;   /* BTLA8 */
     return 0;

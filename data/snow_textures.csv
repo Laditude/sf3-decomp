@@ -5,4 +5,4 @@ LEMON,0x18F,10-13,Remotest Gate (X1BTL327)
 KUNIEI,0x18B,0-3,Bulzome Temple Shrines (X1BTL328; forces 3 and 4); textures 4-8 are rock
 BTLA8,0x20,35,Bulzome Temple Shrines forces 1 and 2; 37 is a lavender border and not counted
 BTLA8,0x7CF,35,the same map under the id X014 reads when game state +0x102 is 2 (a stage lookup alias; harmless if never seen in GS+0x1A)
-REMOTE,0x1A7,10-65,Frozen Sea (X1BTL326): 10-41 teal ice 42 the pale bank 47-65 the ice blocks; 66-79 (the grey-green shore fringe) are not counted (open question)
+REMOTE,0x1A7,10-79,Frozen Sea (X1BTL326): 10-41 teal ice 42 the pale bank 47-65 the ice blocks 66-79 the grey-green shore fringe (the user counted it 14 Nov 2026)
