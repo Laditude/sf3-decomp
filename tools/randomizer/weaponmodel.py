@@ -88,7 +88,10 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
     for p in hparts:
         i = p['part']
         if i in assign: continue
-        if p['role'] == 'weapon' or i in gear: keep.append(i)
+        # the weapon's own pieces: on the arm (bow limbs, a string) or hung from no body bone (Kate's flying arrow);
+        # what changes between weapon slots on the back or the hips folds (Zero's wings, a quiver)
+        held = p['role'] in ('arm extra', 'other') or p.get('free')
+        if p['role'] == 'weapon' or (i in gear and held): keep.append(i)
         else: fold.append(i)
     return dict(assign=assign, fold=fold, keep=keep, family=hrig['family'], notes=notes)
 

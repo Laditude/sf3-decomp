@@ -84,7 +84,7 @@ def survey(d, head=None):
         notes.append(f'{len(cand)} parts reach the floor; the legs taken are the mirrored ones')
     rig = dict(family=family, height=round(height, 2), floor=round(floor, 2), head_part=hp, weapon_part=M.weapon_part,
                weapon_hand=mount, bones=len(parent), polygons=M.polygons, parts=[], points={}, measures={}, notes=notes)
-    role, side, mainb = {}, {}, {}
+    role, side, mainb, free = {}, {}, {}, set()
     root = lca(feet + [hb]) if family != 'other' else None
     if family != 'other' and root is None:
         notes.append('the legs and the head hang from no common bone'); family = rig['family'] = 'other'
@@ -164,7 +164,8 @@ def survey(d, head=None):
             while x is not None and x not in mainb: x = parent.get(x)
             if x is not None:
                 role[i] = region_role.get(mainb.get(x), 'other')
-            else:                     # hung from no main bone (Kate's skirt pieces): by where it lies
+            else:                     # hung from no main bone (Kate's skirt pieces, her flying arrow): by where it lies
+                free.add(i)
                 cy, hy = centre_of(P[i][0])[1], box(P[hp][0])[1][1]
                 tall = box(P[i][0])[1][1] - box(P[i][0])[0][1] >= 0.6 * height
                 role[i] = 'other' if tall else 'hair' if cy < hy else 'hips' if cy > hy + 0.3 * (floor - hy) else 'back'
@@ -244,5 +245,6 @@ def survey(d, head=None):
         if missing: notes.append('not measured: ' + ', '.join(missing))
     for i in real:
         rig['parts'].append(dict(part=i, bone=owner.get(i), role='weapon' if i == M.weapon_part else role.get(i, 'other'),
-                                 side=side.get(i, ''), polygons=len(P[i][1]), box=[[round(v, 2) for v in c] for c in box(P[i][0])]))
+                                 side=side.get(i, ''), polygons=len(P[i][1]), free=i in free,
+                                 box=[[round(v, 2) for v in c] for c in box(P[i][0])]))
     return rig
