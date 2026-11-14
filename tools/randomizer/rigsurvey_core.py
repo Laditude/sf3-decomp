@@ -170,15 +170,20 @@ def survey(d, head=None, gear=(), arm_cap=None):
                 nxt = [c for c in kids.get(b, []) if pts_of(subtree(c))]
                 b = max(nxt, key=lambda c: polys_of(subtree(c))) if nxt else None
             arm_chains[sd] = ch
-            # the whole chain: a short first piece is a shoulder pad (Hayward's); past the hand, the rest are the hand's
-            span = lambda x: (lambda bb: bb[1][1] - bb[0][1])(box(pts_of([x])))
-            pad = len(ch) >= 4 and span(ch[0]) < 0.5 * span(ch[1])
-            body_ch = ch[1:] if pad else ch
-            n = len(body_ch)
-            names = (['upper arm', 'forearm'] + [f'forearm {j}' for j in range(2, n - 1)] + ['hand']) if n >= 3 else \
-                ['upper arm', 'hand'] if n == 2 else ['hand']
-            if pad: mainb[ch[0]] = 'shoulder'
-            for x, nm in zip(body_ch, names): mainb[x] = nm
+            # the whole chain, the last piece the hand. Of four or more, the elbow is the joint (a piece's top) nearest
+            # the middle of shoulder to wrist: the pieces above it a shoulder cap and the upper arm (Hayward's cap 2.1,
+            # upper arm 2.5, forearm 3.2: by the pieces' order alone his upper arm was named his forearm), the pieces
+            # below it the forearm and its second piece (Hagane's)
+            n = len(ch)
+            if n >= 4:
+                tops = [top_of(pts_of([x])) for x in ch]
+                e = min(range(1, n - 1), key=lambda j: abs(math.dist(tops[0], tops[j]) - math.dist(tops[j], tops[-1])))
+                names = (['shoulder'] if e >= 2 else []) + [None] * max(0, e - 2) + ['upper arm'] \
+                    + ['forearm'] + [f'forearm {j}' for j in range(2, n - e)] + ['hand']
+            else:
+                names = ['upper arm', 'forearm', 'hand'] if n == 3 else ['upper arm', 'hand'] if n == 2 else ['hand']
+            for x, nm in zip(ch, names):
+                if nm: mainb[x] = nm                 # a third piece above the elbow: an arm extra
         # the chest: the spine's bone with parts the arms hang from (or the lowest bone with parts above where they
         # branch); above it to the head the neck, below it the waist
         chest = None

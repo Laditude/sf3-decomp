@@ -178,6 +178,7 @@ def sheet(entries, path, size=300):
 
 # ---- every model on a disc ----------------------------------------------------------------------------------------
 TYPE_NAMES, SPECIAL_NAMES = 0x81B, 0x71B          # S3's text: weapon types, specials (+ id)
+FLYING = 5               # movement type: a class row's +0x6A, a monster record's +0x41 (roster.MOVES, s3_enemies)
 ANIMS = {0x00: 'Idle', 0x10: 'Hurt', 0x20: 'Block', 0x30: 'Attack close', 0x40: 'Magic', 0x50: 'Item',
          0x60: 'Attack at range', 0x70: 'Counter', 0x80: 'Special 1', 0x90: 'Special 2', 0xA0: 'Special 3',
          0xE0: 'Death', 0xF0: 'Weapon special', 0xF1: 'Extra'}       # x8model.ANIM_NAMES
@@ -203,6 +204,7 @@ def all_rigs(disc, t, game, only=None):
                     rig = survey(d, gear=g)
                 except Exception as e: rig = dict(family='error', notes=[str(e)], parts=[], points={}, measures={})
                 M = x8view.Model(d)
+                rig['flies'] = bool(row) and row[0x6A] == FLYING    # its class's movement type
                 wt = row[0x73 + w] if row else None
                 sps = [row[0x4E + 3 * w + k] for k in range(3)] if row else []
                 out[f'{n}:{tier}:{w + 1}'] = dict(
@@ -222,6 +224,8 @@ def all_rigs(disc, t, game, only=None):
             rig = survey(d); M = x8view.Model(d)
         except Exception as e:
             continue
+        try: rig['flies'] = mons.move(m) == FLYING                  # its record's movement type (+0x41)
+        except Exception: rig['flies'] = False
         out[f'monster:{m}'] = dict(kind='monster', name=name, monster=m, tier=None, slot=1, weapon_type=None,
                                    weapon_name='', specials=[], rig=rig,
                                    animations=[ANIMS.get(a['code'], f'0x{a["code"]:02X}') for a in M.anims])
