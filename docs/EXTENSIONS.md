@@ -22,10 +22,12 @@ Use `WIDE_MONSTER_IDS.md` as the worked example for each step.
      address.
    - Every table indexed by it (location, entry size, index, growth).
    - Tools: `tools/decomp/call_args.py` and `option_index.py` for who calls what and which switch tests what, a literal-offset
-     scan with base tracing for fields, `grep` for constants. Put the list in a CSV beside the doc
+     scan with base tracing for fields (`tools/decomp/monster_id_sites.py` is the worked one: it regenerates the CSV from the C
+     plus a hand-kept overrides file), `grep` for constants. Put the list in a CSV beside the doc
      (`docs/wide_monster_ids_sites.csv`: file, line, function, address, kind, verdict, reach).
-   - Verify every ambiguous hit (a `+0x78` may belong to another structure). Record what the scan cannot see: functions still
-     in the original's binary (`scenes.py cover`: "left original"), computed offsets, calls through tables.
+   - Verify every ambiguous hit (a `+0x78` may belong to another structure). Close what the scan cannot see by scanning the
+     original binary of **every** function, not a list of "left original" ones (that list could not be reproduced for the
+     monster ids: `monster_id_sites.py bin`), and read the computed offsets and the calls through tables.
    - Precedent: `REGISTRY_SITES.md` (items, characters).
 2. **Prove the storage choice from the code, not a census.**
    - A spare byte is "free" only if a search of every reader and writer finds none, including halfword and word accesses that

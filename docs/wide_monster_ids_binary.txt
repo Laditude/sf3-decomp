@@ -1,0 +1,156 @@
+Binary scan of every function (tools/decomp/monster_id_sites.py bin): the original images, so every function whether
+its C is linked or not: the scene files of S3, S1, S2, PD (S1, S2 and PD from the ported banks with the translation
+undone), the engine modules X001-X046 and 1ST of S3, the 69 EFFECT.BIN blocks.
+
+1. Functions per group (status: C = the C of the build replaces it; original = no C: left as the disc has it)
+   PD  scene   C               bytes=239554 fn+0x78=41 functions=1788 imm72/73=17
+   PD  scene   original        bytes=2938 functions=4
+   S1  scene   C               bytes=1147138 fn+0x78=56 functions=8582 imm72/73=53
+   S2  scene   C               bytes=2033062 fn+0x72=6 fn+0x73=6 fn+0x78=160 functions=12803 imm72/73=39
+   S2  scene   original        bytes=4168 functions=2
+   S3  effect  original image  bytes=642132 fn+0x72=1 fn+0x73=1 fn+0x78=2 functions=3551 imm72/73=1
+   S3  effect  stray           bytes=0 functions=3 stray=3
+   S3  engine  original image  bytes=501988 fn+0x72=23 fn+0x73=23 fn+0x78=65 functions=2741 imm72/73=32
+   S3  engine  stray           bytes=0 functions=15 stray=15
+   S3  scene   C               bytes=2190550 fn+0x72=16 fn+0x73=16 fn+0x78=214 functions=13259 imm72/73=43
+   S3  scene   original        bytes=812 functions=2
+   S3: functions with no C at all 2; the build manifests (Work/decomp_build/S3/scenes) say "kept original" for 50 functions in 26 files (a C function whose build left the disc code in its slot: its C is in the C scan)
+   S1: functions with no C at all 0; the build manifests (Work/decomp_build/S1/scenes) say "kept original" for 125 functions in 54 files (a C function whose build left the disc code in its slot: its C is in the C scan)
+   S2: functions with no C at all 2; the build manifests (Work/decomp_build/S2/scenes) say "kept original" for 82 functions in 34 files (a C function whose build left the disc code in its slot: its C is in the C scan)
+   PD: functions with no C at all 4; the build manifests (Work/decomp_build/PD/scenes) say "kept original" for 2 functions in 2 files (a C function whose build left the disc code in its slot: its C is in the C scan)
+
+2. Accesses at +0x72 / +0x73 (any size) through a pointer the tracker knows is a unit record (the record getter's result,
+   or a record array's address): 0
+
+3. Other accesses that cover +0x72 / +0x73 (base tag: A<n> = an argument register, L = a pointer loaded from memory,
+   R<addr> = the result of the call to <addr>): 114 events, all of them [4]-byte accesses at offset 0x70 (the
+   word +0x70..+0x73) and none a byte or halfword at +0x72 / +0x73. +0x70 of an object is its callback pointer
+   (x005.c 1098, x007.c 687: `o + 112`), a model has counters at +0x70 / +0x72 (x014.c 6858). The calls whose results carry the word:
+   L            32
+   R6070150     20
+   R603c918     20
+   A4           16
+   A7           10
+   A5           8
+   R605b9f4     4
+   R605f8e0     2
+   A6           2
+   every event:
+   S3 X1BTL329.BIN fn 0605F49C 0605F5E8 R6070150 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1BTL329.BIN fn 0605F49C 0605F714 R6070150 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1BTL329.BIN fn 0605F7A0 0605FC68 R6070150 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1BTLAHL.BIN fn 06060AE8 06060B90 R603c918 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1DESUTO.BIN fn 0605F17C 0605F244 R603c918 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1DORA.BIN fn 0605FA20 0605FAAA L mov.l r1,@r2 (offset 0x70, write)
+   S3 X1D_PORT.BIN fn 0605EA14 0605EA96 R605f8e0 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1HNEND2.BIN fn 0605EE38 0605EF06 R603c918 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1JASN01.BIN fn 0605E0F0 0605EEB8 R6070150 mov.l r8,@r1 (offset 0x70, write)
+   S3 X1JASN01.BIN fn 0605E0F0 0605EEC2 R6070150 mov.l r8,@r1 (offset 0x70, write)
+   S3 X1JASN01.BIN fn 0605E0F0 0605EF2C R6070150 mov.l r8,@r1 (offset 0x70, write)
+   S3 X1LEMON.BIN fn 06061F34 06062008 R603c918 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1LEMON.BIN fn 06062938 0606294C R6070150 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1PARIN.BIN fn 0605FC38 0605FCF0 R603c918 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1SINKO.BIN fn 06060850 060608F8 R603c918 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1SINKO.BIN fn 060609F4 06060AC8 R603c918 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1SINKO.BIN fn 06060B98 06060BF0 R603c918 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1SINKO.BIN fn 06060D08 06060D74 R603c918 mov.l r1,@r2 (offset 0x70, write)
+   S3 X1SNDN00.BIN fn 0605F5D8 0605F69C R603c918 mov.l r1,@r2 (offset 0x70, write)
+   S2 X12BAL.BIN fn 0605EA2C 0605EA78 L mov.l r1,@r2 (offset 0x70, write)
+   S2 X1BTL215.BIN fn 0605FAC8 0605FDEA R6070150 mov.l r1,@r2 (offset 0x70, write)
+   S2 X1BTL52.BIN fn 0605E3E8 0605EB2A R6070150 mov.l r1,@r2 (offset 0x70, write)
+   S2 X1HNSN01.BIN fn 0605E83C 0605E894 L mov.l r1,@r2 (offset 0x70, write)
+   S2 X1HNSN01.BIN fn 0605E83C 0605E8F4 L mov.l r1,@r2 (offset 0x70, write)
+   S2 X1SO_1FA.BIN fn 0605EBFC 0605EC30 R6070150 mov.l r8,@r1 (offset 0x70, write)
+   S2 X1UMI.BIN fn 0605E8B4 0605E946 L mov.l r1,@r2 (offset 0x70, write)
+   S2 X1UMI.BIN fn 0605E8B4 0605E9D2 L mov.l r1,@r2 (offset 0x70, write)
+   S3 X005.BIN fn 060409A4 060409AC A4 mov.l r5,@r1 (offset 0x70, write)
+   S3 X006.BIN fn 06045828 06045870 L mov.l @r1,r4 (offset 0x70, read)
+   S3 X006.BIN fn 06045970 060459BC L mov.l @r1,r4 (offset 0x70, read)
+   S3 X007.BIN fn 06055558 060555FE L mov.l r1,@r2 (offset 0x70, write)
+   S3 X007.BIN fn 06056138 06056176 R605b9f4 mov.l r1,@r2 (offset 0x70, write)
+   S3 X007.BIN fn 060561D4 06056204 R605b9f4 mov.l r1,@r2 (offset 0x70, write)
+   S3 X009.BIN fn 060388B4 060389E0 A5 mov.l r2,@r7 (offset 0x70, write)
+   S3 X009.BIN fn 060388B4 060389EE A5 mov.l @r7,r1 (offset 0x70, read)
+   S3 X009.BIN fn 06038BB4 06038BE4 A4 mov.l @r1,r3 (offset 0x70, read)
+   S3 X009.BIN fn 06039358 060394C0 A7 mov.l r2,@r7 (offset 0x70, write)
+   S3 X009.BIN fn 06039358 060394D0 A7 mov.l @r7,r1 (offset 0x70, read)
+   S3 X009.BIN fn 0603A438 0603A568 L mov.l r1,@(56,r3) (offset 0x70, write)
+   S3 X009.BIN fn 0603B700 0603B748 A4 mov.l @r3,r1 (offset 0x70, read)
+   S3 X014.BIN fn 06096C9C 06096D8C A4 mov.l r1,@r7 (offset 0x70, write)
+   S3 X022.BIN fn 06072D74 06072DFA A7 mov.l @r1,r1 (offset 0x70, read)
+   S3 X039.BIN fn 060C29A4 060C2A38 L mov.l r1,@r2 (offset 0x70, write)
+   S3 X039.BIN fn 060C2B9C 060C2EF8 L mov.l r1,@r2 (offset 0x70, write)
+   S3 X039.BIN fn 060C3EF4 060C400E L mov.l r2,@r1 (offset 0x70, write)
+   S3 X039.BIN fn 060C48C4 060C492E L mov.l @r7,r3 (offset 0x70, read)
+   S3 X039.BIN fn 060C48C4 060C4954 L mov.l @r7,r3 (offset 0x70, read)
+   S3 X044.BIN fn 0607AB2C 0607AC1C A4 mov.l r1,@r7 (offset 0x70, write)
+   S3 X049.BIN fn 0604A868 0604A994 A5 mov.l r2,@r7 (offset 0x70, write)
+   S3 X049.BIN fn 0604A868 0604A9A2 A5 mov.l @r7,r1 (offset 0x70, read)
+   S3 X049.BIN fn 0604AB68 0604AB98 A4 mov.l @r1,r3 (offset 0x70, read)
+   S3 X049.BIN fn 0604B30C 0604B474 A7 mov.l r2,@r7 (offset 0x70, write)
+   S3 X049.BIN fn 0604B30C 0604B484 A7 mov.l @r7,r1 (offset 0x70, read)
+   S3 X049.BIN fn 0604C3EC 0604C51C L mov.l r1,@(56,r3) (offset 0x70, write)
+   S3 X049.BIN fn 0604D6B4 0604D6FC A4 mov.l @r3,r1 (offset 0x70, read)
+   S3 effect/E57.BIN fn 0604C104 0604C27A A6 mov.l r1,@(4,r2) (offset 0x70, write)
+   S3 effect/E57.BIN fn 0604C104 0604C29E A4 mov.l r1,@(4,r2) (offset 0x70, write)
+
+4. Pointers formed with `add #114` / `add #115` (the other way to reach +0x72 / +0x73) and `mov #114/#115` immediates
+      1 ('effect', 'imm', 'add', 114)
+      4 ('engine', 'imm', 'add', 114)
+      6 ('engine', 'imm', 'add', 115)
+      8 ('engine', 'imm', 'mov', 114)
+     30 ('engine', 'imm', 'mov', 115)
+      9 ('scene', 'imm', 'add', 114)
+     23 ('scene', 'imm', 'mov', 114)
+    204 ('scene', 'imm', 'mov', 115)
+   the `add` ones (every one read in its context):
+   S3 X1BTL308.BIN fn 0605EBA0 0605EC7C add #114,r1
+   PD X1BTLP01.BIN fn 0605E418 0605E754 add #114,r1
+   PD X1BTLP03.BIN fn 0605E28C 0605E624 add #114,r1
+   PD X1BTLP04.BIN fn 0605E28C 0605E624 add #114,r1
+   PD X1BTLP06.BIN fn 0605E2C8 0605E660 add #114,r1
+   PD X1BTLP07.BIN fn 0605E318 0605E6B0 add #114,r1
+   PD X1BTLP08.BIN fn 0605E318 0605E6B0 add #114,r1
+   PD X1BTLP09.BIN fn 0605E2C8 0605E660 add #114,r1
+   PD X1BTLP10.BIN fn 0605E2D8 0605E670 add #114,r1
+   S3 X014.BIN fn 06095950 060959F4 add #114,r13
+   S3 X014.BIN fn 06095C40 06095D46 add #114,r1
+   S3 X031.BIN fn 0604CD90 0604CE90 add #115,r2
+   S3 X031.BIN fn 0604D5D0 0604D664 add #115,r1
+   S3 X033.BIN fn 060785CC 060786CC add #115,r2
+   S3 X033.BIN fn 06078E0C 06078EA0 add #115,r1
+   S3 X044.BIN fn 06079A00 06079AA4 add #114,r13
+   S3 X044.BIN fn 06079CF0 06079E3C add #114,r1
+   S3 X046.BIN fn 060406C8 06040746 add #115,r6
+   S3 X046.BIN fn 06041414 06041448 add #115,r1
+   S3 effect/E17.BIN fn 0604B2A8 0604B3A6 add #114,r10
+
+5. Words outside the functions found that decode as `mov #0x72/0x73` or `add #0x72/0x73` (data: ASCII text pairs)
+   S3 1ST.BIN: 13 halfwords
+   S3 X003.BIN: 1 halfwords
+   S3 X009.BIN: 2 halfwords
+   S3 X011.BIN: 3 halfwords
+   S3 X014.BIN: 2 halfwords
+   S3 X017.BIN: 4 halfwords
+   S3 X021.BIN: 3 halfwords
+   S3 X026.BIN: 1 halfwords
+   S3 X031.BIN: 11 halfwords
+   S3 X032.BIN: 2 halfwords
+   S3 X033.BIN: 11 halfwords
+   S3 X035.BIN: 1 halfwords
+   S3 X039.BIN: 2 halfwords
+   S3 X046.BIN: 13 halfwords
+   S3 X049.BIN: 3 halfwords
+   S3 effect/E56.BIN: 27 halfwords
+   S3 effect/E57.BIN: 2 halfwords
+   S3 effect/E60.BIN: 3 halfwords
+
+6. Functions with no C that touch +0x78 (every scene function of the four discs without C is in this list)
+   S3 X1BORO.BIN 0606045C size 406: no +0x78 access
+   S3 X1BTL313.BIN 06060480 size 406: no +0x78 access
+   S2 X1DREAM.BIN 0605E5D0 size 3532: 0605F39A mov #120,r5
+   S2 X1STAMP2.BIN 0605EA98 size 636: no +0x78 access
+   PD X1DREAM.BIN 060603D4 size 78: no +0x78 access
+   PD X1F3BKUP.BIN 0605F1BC size 380: no +0x78 access
+   PD X1F3BKUP.BIN 0605F3E4 size 2270: no +0x78 access
+   PD X1ILLUST.BIN 0605E084 size 210: no +0x78 access
