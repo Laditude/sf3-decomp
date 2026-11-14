@@ -3,19 +3,33 @@
   "id": "snow-freeze",
   "kind": "mod",
   "name": "Snow Freeze",
-  "status": "planned",
+  "status": "available",
   "order": 50,
-  "summary": "Non-flying units on snow can get frozen feet.",
+  "summary": "A non-flying unit standing on snow gets frozen feet when an ice attack hits it.",
   "description": [
-    "Battle-map cells that show snow (found by their ground textures; only S3 has snowy battle maps: Outside Bowlet Cabin, Bowlet Mountain Pass, Remotest Gate, Bulzome Temple Shrines) are marked at build time, and a non-flying unit on them can get frozen feet (one turn).",
-    "The trigger and which attacks count are open in the item sheet. Analysis: Work/analysis/weather_and_snow.md."
+    "A non-flying unit standing on a snow cell gets frozen feet (it cannot move on its next turn; the game's own state, the one Ice Prison gives, wearing off as that one does) when Freeze, or any other ice damage spell, or an ice special attack hits it. There is no chance roll: the hit freezes. The game's own message, \"'s feet are frozen in place!\", is shown.",
+    "Snow cells are battle-map cells whose ground texture is snow or ice: in Scenario 3 Outside Bowlet Cabin (including its pale-blue ice patches), Bowlet Mountain Pass, Remotest Gate, Bulzome Temple Shrines and the Frozen Sea (its teal ice and ice blocks). Only the ground texture counts: Changing Weather's snow does not widen it, and no map of Scenario 1, Scenario 2 or the Premium Disc has snow. The list of textures is data/snow_textures.csv.",
+    "Ice damage spells are those of the ice element (Freeze at every level, Blizzard, Blizzard Breath, Wendigo, Proserpina and the two Bubble Breaths); Ice Prison already freezes every target and is unchanged. Ice specials are the fixed-damage specials of the ice element; those that already freeze (Cold, Ice Breaker, Flash Gazer, Midas Strike, Stone Circle) do so on any ground and are unchanged. A target that is already frozen, is knocked out by the hit, or is a flier (movement types 5 and 6) is left alone. No other status is touched.",
+    "A tweak: off by default. Analysis: Work/analysis/weather_and_snow.md."
   ],
   "applies_to": [
     "S3"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "SNOW_FREEZE"
   },
   "x-type": "Battle",
-  "x-decided": "13 Nov 2026 (the user, item sheet): a non-flier on snow gets frozen feet when Freeze or any ice damage spell or special hits it; the Frozen Sea's ice and Outside Bowlet Cabin's pale-blue ice count as snow; Changing Weather's snow also allows it. Terrain 10 has nothing to do with freezing (the earlier freeze-feet option was removed on 13 Nov). Snow weather (Changing Weather) doesn't widen it: only cells with snow textures count (13 Nov, item sheet)."
+  "x-decided": "13 Nov 2026 (the user, item sheet): a non-flier on snow gets frozen feet when Freeze or any ice damage spell or special hits it; the Frozen Sea's ice and Outside Bowlet Cabin's pale-blue ice count as snow; Changing Weather's snow also allows it. Terrain 10 has nothing to do with freezing (the earlier freeze-feet option was removed on 13 Nov). Snow weather (Changing Weather) doesn't widen it: only cells with snow textures count (13 Nov, item sheet).",
+  "changes": [
+    "A non-flying unit on a snow-textured cell gets frozen feet from a Freeze or other ice spell, or an ice special, that hits it (S3)"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "SNOW_FREEZE"
+  ],
+  "x-built": "14 Nov 2026: engine switch SNOW_FREEZE (decomp/include/options.h), X013 x013_spell_hit and x013_special_status (decomp/s3/x013.c); the snow textures per map in data/snow_textures.csv, turned into decomp/include/snow_textures.h by tools/decomp/gen_snow.py. The check is at run time (the unit's surface tile against the map's list), so no map file is changed. In no preset.",
+  "x-open": "Which shore-fringe and 'ice-like' ground counts is the user's call: Frozen Sea textures 66-79 (the grey-green bank edge) are not counted; Breath Geyser and Umi Zato (element 2 specials) count as ice."
 }
