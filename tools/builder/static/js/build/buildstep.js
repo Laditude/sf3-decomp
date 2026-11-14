@@ -4,6 +4,7 @@ import { h, clear, icon, badgeFor } from '../dom.js';
 import { store } from '../store.js';
 import { output, build } from './summary.js';
 import { mountLog } from './log.js';
+import { clearToBuild } from './pause.js';
 
 export function mountBuildStep(page) {
   const left = h('section', { class: 'panel wiz-left', 'aria-labelledby': 'bd-h1' });
@@ -23,7 +24,7 @@ export function mountBuildStep(page) {
         h('div', { class: 'muted small' }, `${plan.on.length} changes on; built for ${cat.targets[plan.target].name.toLowerCase()}.`)),
       output(plan),
       h('div', { class: 'build-box' },
-        h('button', { class: 'btn btn-primary btn-big', type: 'button', disabled: !plan.can_build || running, onclick: () => build(plan) },
+        h('button', { class: 'btn btn-primary btn-big', type: 'button', disabled: !plan.can_build || running, onclick: async () => { if (await clearToBuild()) build(store.currentPlan() || plan); } },
           running ? [h('span', { class: 'spinner' }), 'Building...'] : [icon('play'), p.status === 'planned' ? `${p.name} is planned` : 'Build']),
         plan.reasons.length ? h('ul', { class: 'reasons' }, plan.reasons.slice(0, 3).map(r => h('li', null, r)),
           plan.reasons.length > 3 ? h('li', { class: 'muted' }, `and ${plan.reasons.length - 3} more`) : null) :

@@ -641,3 +641,11 @@ svg.st { width: 16px; height: 16px; stroke-width: 2.6; }
 }
 .modinfo .toggle-bar { flex-wrap: wrap; }
 .modinfo .switch { white-space: nowrap; }
+
+/* the pause for warnings (js/build/pause.js) */
+dialog.modal.pause { width: min(640px, calc(100vw - 32px)); max-width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+.pause-row { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.pause-tech { font-family: var(--mono, monospace); font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+.pause-from { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.pause-info { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; margin-top: 4px; }
+.pause-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
