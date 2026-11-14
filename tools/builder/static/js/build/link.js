@@ -10,7 +10,10 @@ import { textLanguage } from './common.js';
 const TILE_ICON = { definitive: 'layers', enhanced: 'sliders', base: 'box', 'complete-s1': 'disc', 'complete-s2': 'disc', 'complete-s3': 'disc', 'complete-pd': 'disc' };
 
 // the template art, read from <data folder>/art when it is there (the server lists what exists in info.art); none = plain cards
-const ART = { definitive: 'definitive', enhanced: 'enhanced', 'complete-pd': 'complete-pd', 'complete-s3': 'complete-s3', 'complete-s2': 'complete-s2', 'complete-s1': 'complete-s1' };
+// template -> its art file (14 Nov 2026, the user: Definitive and Enhanced swapped: Definitive shows the World Book cover,
+// Enhanced the Bulzome Palace painting); the big cards' vertical position per painting
+const ART = { definitive: 'enhanced', enhanced: 'definitive', 'complete-pd': 'complete-pd', 'complete-s3': 'complete-s3', 'complete-s2': 'complete-s2', 'complete-s1': 'complete-s1' };
+const BIG_POS = { definitive: 'center 57%', enhanced: 'center 45%' };   // keyed by art file: Bulzome Palace, World Book
 const hasArt = f => !!(store.info && (store.info.art || []).includes(f));
 const artUrl = f => `url("/art/${f}")`;
 
@@ -90,7 +93,7 @@ export function mountLink(page) {
       const file = ART[m.id] ? ART[m.id] + (big ? '.webp' : '_card.webp') : null;
       const art = file && hasArt(file) ? file : (ART[m.id] && hasArt(ART[m.id] + '_card.webp') ? ART[m.id] + '_card.webp' : null);
       return h('button', {
-      class: 'tile' + (big ? ' big' : '') + (m.id === store.template ? ' on' : '') + (art ? ' has-art' : ''), style: art ? { backgroundImage: artUrl(art) } : null, type: 'button', role: 'radio', 'aria-checked': String(m.id === store.template),
+      class: 'tile' + (big ? ' big' : '') + (m.id === store.template ? ' on' : '') + (art ? ' has-art' : ''), style: art ? Object.assign({ backgroundImage: artUrl(art) }, big && BIG_POS[ART[m.id]] ? { backgroundPosition: BIG_POS[ART[m.id]] } : {}) : null, type: 'button', role: 'radio', 'aria-checked': String(m.id === store.template),
       tabindex: m.id === store.template ? '0' : '-1', dataset: { k: 't:' + m.id }, title: m.summary || '',
       onclick: () => choose(m),
       onkeydown: e => {
