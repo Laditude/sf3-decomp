@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "fire-thaw",
+  "kind": "mod",
+  "name": "Fire thaws frozen feet",
+  "status": "planned",
+  "order": 50,
+  "summary": "Blaze, Inferno, Phoenix and every fire special thaw frozen feet.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "A unit with frozen feet is thawed when Blaze, Inferno, Phoenix or any fire special hits it, always, whether or not Snow Freeze is on. (The Blaze-only rule of Scenarios 1 and 2 is the bug fix Blaze thaws frozen feet.)"
+  ],
+  "x-decided": "14 Nov 2026 (the user, chat): fire thaws always, regardless of Snow Freeze; its own QoL item."
+}

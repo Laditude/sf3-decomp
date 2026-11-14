@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "titan-arms-fix",
+  "kind": "mod",
+  "name": "Titan's arms",
+  "status": "planned",
+  "order": 50,
+  "summary": "Titan's arms can be destroyed when their HP is exactly 5000 or 4000.",
+  "applies_to": [
+    "S1"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "Scenario 1's Titan tests its arms' thresholds so that exactly 5000 or 4000 HP never breaks them. Our own fix."
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): fix it as a Core bug fix (our own code)."
+}

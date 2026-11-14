@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "pd-hud-face-cursor",
+  "kind": "mod",
+  "name": "Battle HUD face",
+  "status": "planned",
+  "order": 50,
+  "summary": "The battle HUD no longer keeps the last hovered unit's face after the map cursor.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "description": [
+    "The Premium Disc's own fix, applied to every scenario."
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): use the Premium Disc's fix as a Core bug fix."
+}
