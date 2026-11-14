@@ -104,7 +104,7 @@ export function mountLink(page) {
   function patchField() {
     const p = store.discs && store.discs.patch;
     const set = p && p.path && p.path !== '.';
-    return field({
+    const f = field({
       key: 'patch', label: 'Translation patch folder', placeholder: "The patcher's Patches folder",
       tag: h('span', { class: 'badge' }, p && p.state === 'ok' ? 'Linked' : 'Not linked'),
       value: set ? p.path : '', mark: !p ? 'none' : p.state === 'ok' ? 'ok' : set ? 'bad' : 'none',
@@ -113,6 +113,18 @@ export function mountLink(page) {
       onSet: async x => { try { await store.setPatch(x); } catch (e) { toast(e.message); } },
       browse: { kind: 'folder', title: "Choose the translation's Patches folder" },
     });
+    // the translation's Option "Voice language priority", saved like any mod Option; only when the folder is linked (the entry is in the plan then)
+    const tr = store.item('translation');
+    const vs = tr && (tr.settings || []).find(x => x.id === 'voice_language');
+    if (vs && p && p.state === 'ok') {
+      const cur = ((store.modSettings.translation || {}).voice_language) || vs.default;
+      f.append(h('div', { class: 'lf-voice', role: 'radiogroup', 'aria-label': vs.label, style: { display: 'flex', gap: '14px', flexWrap: 'wrap', alignItems: 'center', marginTop: '6px' } },
+        h('span', { class: 'small' }, vs.label + ':'),
+        vs.choices.map(c => h('label', { class: 'check' },
+          h('input', { type: 'radio', name: 'voice-language', checked: cur === c.value, dataset: { k: 'voice:' + c.value }, onchange: () => store.setSetting('translation', 'voice_language', c.value) }), c.label))),
+        h('div', { class: 'lf-detail' }, 'The chosen language is used; a clip missing in it falls back to the other. Used when voice handling is built.'));
+    }
+    return f;
   }
 
   function outputField() {
