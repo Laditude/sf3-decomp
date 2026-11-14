@@ -1,0 +1,261 @@
+disc,area,file,line,function,address,field_or_table,kind,verdict,reach,note_or_text
+S3,1ST/other,decomp/s3/banks.c,340,bank_s1_x022_join,,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_msg_arg_set(r[120], 3);"
+S3,engine,decomp/s3/x002.c,231,x002_eff_level,,record +0x78,copy to a variable,record(trace),can be a monster (unverified per site),"s32 lv = r[0x13], cls = r[0x78];"
+S3,engine,decomp/s3/x002.c,327,x002_class_tier,,record +0x78,pass to a call,record,can be a monster (unverified per site),s32 c = x002_record(id)[0x78];
+S3,engine,decomp/s3/x002.c,661,x002_can_equip,,record +0x78,copy to a variable,record(trace),can be a monster (unverified per site),u32 cls = r[0x78];
+S3,engine,decomp/s3/x003.c,1329,x003_expand,,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_msg_to(rec[120] + 0x648, w);"
+S3,engine,decomp/s3/x007.c,478,x007_pick_class119,,record +0x78,compare to a constant,record,can be a monster (unverified per site),if ((unit & 0x80) && x002_record_stub(unit)[0x78] == 119) return a;
+S3,engine,decomp/s3/x007.c,550,x007_unit_sheet_load,,record +0x78,pass to a call,record,can be a monster (unverified per site),p = (u8 *)0x0605CCE0 + x005_monster_sheet(x002_record_stub(id)[0x78]) * 4;
+S3,engine,decomp/s3/x007.c,949,x007_unit_sound,,record +0x78,copy to a variable,record(trace),can be a monster (unverified per site),m = r[0x78];
+S3,engine,decomp/s3/x007.c,1531,x007_action_subject,,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (m[0x78] != 0xB5) continue;
+S3,engine,decomp/s3/x007.c,1541,x007_action_subject,,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (unit > 127 && r[0x78] == 0xA3)
+S3,engine,decomp/s3/x007.c,1543,x007_action_subject,,record +0x78,compare to a constant,record,can be a monster (unverified per site),if (x002_record_stub(id)[0x78] == 0x9E) {
+S3,engine,decomp/s3/x007.c,1547,x007_action_subject,,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (unit > 127 && r[0x78] == 0xBB)
+S3,engine,decomp/s3/x007.c,1549,x007_action_subject,,record +0x78,compare to a constant,record,can be a monster (unverified per site),if (x002_record_stub(id)[0x78] == 87) {
+S3,engine,decomp/s3/x007.c,1797,x007_unit_obj_create,,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),code = x005_monster_sheet(r[0x78]) + 200;
+S3,engine,decomp/s3/x007.c,2392,x007_sheets_load,,+0x78 of another structure,not a unit record,other,n/a,s16 list[120];
+S3,engine,decomp/s3/x007.c,2576,x007_item_info,,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_text_at(r[0x78] + 0x19F, *w, 2, -4);"
+S3,engine,decomp/s3/x007.c,2618,x007_item_info,,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),} else if (r[0x78] > 31)
+S3,engine,decomp/s3/x007.c,2621,x007_item_info,,record +0x78,write,record(trace),can be a monster (unverified per site),r[0x78] += 32;
+S3,engine,decomp/s3/x007.c,2623,x007_item_info,,record +0x78,write,record(trace),can be a monster (unverified per site),r[0x78] -= 32;
+S3,engine,decomp/s3/x007.c,3294,x007_player_turn,,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (unit <= 59 && r[0x78] != 6 && r[0x78] != 38 && !*(s16 *)(r + 44)) {
+S3,engine,decomp/s3/x008.c,2488,x008_list_page,,record +0x78,index (message text),record,can be a monster (unverified per site),"x003_text_at(x002_record_stub(who)[0x78] + 0x19F, MW(0), 0x60, y);"
+S3,engine,decomp/s3/x008.c,3263,x008_item_info,,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_text_at(r[0x78] + 0x19F, *w, 2, -4);"
+S3,engine,decomp/s3/x008.c,3305,x008_item_info,,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),} else if (r[0x78] > 31)
+S3,engine,decomp/s3/x008.c,3308,x008_item_info,,record +0x78,write,record(trace),can be a monster (unverified per site),r[0x78] += 32;
+S3,engine,decomp/s3/x008.c,3310,x008_item_info,,record +0x78,write,record(trace),can be a monster (unverified per site),r[0x78] -= 32;
+S3,engine,decomp/s3/x008.c,3497,x008_portrait_of,,record +0x78,pass to a call,record,can be a monster (unverified per site),c = x002_record_stub(u)[120];
+S3,engine,decomp/s3/x011.c,1032,x011_status_close,,+0x78 of another structure,not a unit record,other,n/a,s1st_text_free(*(s32 *)(S + 120));
+S3,engine,decomp/s3/x011.c,1101,x011_readout,,record +0x78,index (message text),record,can be a monster (unverified per site),k = x002_record(*(s32 *)(S + 0xFC))[0x78] + 0x19F;
+S3,engine,decomp/s3/x011.c,1161,x011_name_width,,record +0x78,index (message text),record,can be a monster (unverified per site),b = x003_msg_width(x002_record(*(s32 *)(S + 0xFC))[0x78] + 0x19F);
+S3,engine,decomp/s3/x012.c,2407,x012_monster_init,,record +0x78,write,record(trace),can be a monster (unverified per site),r[0x78] = mid;
+S3,engine,decomp/s3/x013.c,88,,,record +0x78,pass to a call,record,monster id (battle rules),#define U_CLASS(r)   ((r)[0x78])        /* class (monsters: monster id) */
+S3,engine,decomp/s3/x013.c,573,x013_after_hit,,record +0x78,compare to a constant,record,monster id (battle rules),if (t < 0x80 || !(r = s3_unit_record(t)) || r[0x78] != 0x6A) return;
+S3,engine,decomp/s3/x013.c,707,x013_level_up,,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if (t > 60 || (r[0x78] <= 31 && r[0x13] == 20) || r[0x13] == 99) ACT_EA2 = 1;
+S3,engine,decomp/s3/x013.c,1020,x013_heal_exp,,record +0x78,copy to a variable,record,monster id (battle rules),"s32 cls = U_CLASS(s3_unit_record(ACT_ATTACKER)), mult, q;"
+S3,engine,decomp/s3/x013.c,1137,x013_target_down,,record +0x78,compare to a constant,record,monster id (battle rules),if (U_CLASS(r) != 118 && r[0x46] == 1) {
+S3,engine,decomp/s3/x013.c,1142,x013_target_down,,record +0x78,compare to a constant,record,monster id (battle rules),if (ACT_SPELL == 44 && U_CLASS(r) == 70) return;
+S3,engine,decomp/s3/x013.c,1311,x013_unit_down,,record +0x78,compare to a constant,record,monster id (battle rules),if (U_CLASS(s3_unit_record(unit)) != 118 && s3_unit_record(unit)[0x46] == 1) {
+S3,engine,decomp/s3/x013.c,1343,x013_weapon_exp,,record +0x78,compare to a constant,record,class tier test (characters; a monster id passes through it if the unit can be a monster),if (U_CLASS(r) <= 31) {
+S3,engine,decomp/s3/x013.c,1495,x013_damage_points,,record +0x78,compare to a constant,record,class tier test (characters; a monster id passes through it if the unit can be a monster),if (U_CLASS(ra) > 31) lv = (s16)(lv + 10);
+S3,engine,decomp/s3/x013.c,1497,x013_damage_points,,record +0x78,compare to a constant,record,class tier test (characters; a monster id passes through it if the unit can be a monster),if (U_CLASS(ra) > 71) lv = (s16)(lv + 20);
+S3,engine,decomp/s3/x013.c,1498,x013_damage_points,,record +0x78,compare to a constant,record,monster id (battle rules),} else if (U_CLASS(ra) > 63)
+S3,engine,decomp/s3/x013.c,1524,x013_heal_points,,record +0x78,copy to a variable,record,monster id (battle rules),s32 cls = U_CLASS(s3_unit_record(ACT_ATTACKER));
+S3,engine,decomp/s3/x013.c,1593,x013_drop_specials,,record +0x78,copy to a variable,record,monster id (battle rules),"s1st_debug_number(U_CLASS(s3_unit_record(ACT_TARGET)), 15, 13);"
+S3,engine,decomp/s3/x013.c,1661,x013_equip_bonus,,record +0x78,compare to a constant,record,monster id (battle rules),if (*l == U_CLASS(rb)) { hit = 1; break; }
+S3,engine,decomp/s3/x013.c,1786,x013_spell_heal,,record +0x78,copy to a variable,record,monster id (battle rules),if (x013_is_healer_class((s8)U_CLASS(s3_unit_record(ACT_ATTACKER)))) {
+S3,engine,decomp/s3/x013.c,1978,x013_damage_exp,,record +0x78,compare to a constant,record,class tier test (characters; a monster id passes through it if the unit can be a monster),if (U_CLASS(ra) > 31) la = (s16)(la + 10);
+S3,engine,decomp/s3/x013.c,1979,x013_damage_exp,,record +0x78,compare to a constant,record,class tier test (characters; a monster id passes through it if the unit can be a monster),if (U_CLASS(ra) > 71) la = (s16)(la + 20);
+S3,engine,decomp/s3/x013.c,1981,x013_damage_exp,,record +0x78,compare to a constant,record,class tier test (characters; a monster id passes through it if the unit can be a monster),if (U_CLASS(rt) > 31) lt = (s16)(lt + 10);
+S3,engine,decomp/s3/x013.c,1982,x013_damage_exp,,record +0x78,compare to a constant,record,class tier test (characters; a monster id passes through it if the unit can be a monster),if (U_CLASS(rt) > 71) lt = (s16)(lt + 20);
+S3,engine,decomp/s3/x013.c,2192,x013_special_side,,record +0x78,copy to a variable,record,monster id (battle rules),c = U_CLASS(rt);
+S3,engine,decomp/s3/x013.c,2269,x013_spell_damage,,record +0x78,compare to a constant,record,monster id (battle rules),if (U_CLASS(rt) == 70) {
+S3,engine,decomp/s3/x013.c,2300,x013_spell_hit,,record +0x78,compare to a constant,record,monster id (battle rules),if (ACT_SPELL == 44 && U_CLASS(s3_unit_record(ACT_TARGET)) == 70) {
+S3,engine,decomp/s3/x013.c,2527,x013_ko,,record +0x78,compare to a constant,record,monster id (battle rules),if (U_CLASS(s3_unit_record(ACT_ATTACKER)) != 181) return 0;
+S3,engine,decomp/s3/x013.c,2553,x013_ko,,record +0x78,compare to a constant,record,monster id (battle rules),if (U_CLASS(r) == 108) {
+S3,engine,decomp/s3/x013.c,2813,x013_snapshot,,record +0x78,copy to a variable,record,monster id (battle rules),c = U_CLASS(r);
+S3,engine,decomp/s3/x013.c,2846,x013_snapshot,,record +0x78,copy to a variable,record,monster id (battle rules),c = U_CLASS(r);
+S3,engine,decomp/s3/x014.c,2843,x014_cam_point,,+0x78 of another structure,not a unit record,other,n/a,out[1] = MEMS32(m + 0x24) + MEMS32(m + 0x78) - MEMS32(m + 0x84) / 4;
+S3,engine,decomp/s3/x014.c,2847,x014_cam_point,,+0x78 of another structure,not a unit record,other,n/a,out[1] = MEMS32(m + 0x24) + MEMS32(m + 0x78);
+S3,engine,decomp/s3/x014.c,6525,x014_model_step,,+0x78 of another structure,not a unit record,other,n/a,MEM32(m + 120) = p[1];
+S3,engine,decomp/s3/x014.c,7178,x014_part_tween,,+0x78 of another structure,not a unit record,other,n/a,"MEM32(p + 104) = s1st_mulfx(a, MEM32(p + 0x88)) + s1st_mulfx(b, MEM32(p + 120));"
+S3,engine,decomp/s3/x014.c,7242,x014_part_keys,,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = ((s16 *)tr[11])[k] << 2;
+S3,engine,decomp/s3/x014.c,7251,x014_part_keys,,+0x78 of another structure,not a unit record,other,n/a,"z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));"
+S3,engine,decomp/s3/x014.c,7441,x014_part_pose,,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = v;
+S3,engine,decomp/s3/x014.c,7602,x014_part_seek,,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = ((s16 *)tr[11])[tn] << 2;
+S3,engine,decomp/s3/x014.c,7624,x014_part_seek,,+0x78 of another structure,not a unit record,other,n/a,"z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));"
+S3,engine,decomp/s3/x014.c,8677,x014_model_of_unit,,record +0x78,pass to a call,record,can be a monster (unverified per site),id = x014_monster_model(s3_unit_record(unit)[120]);
+S3,engine,decomp/s3/x015.c,403,x015_name_width,,record +0x78,index (message text),record,can be a monster (unverified per site),text = x003_export29(s3_unit_record(MEM32(who))[0x78] + 0x19F);
+S3,engine,decomp/s3/x017.c,681,x017_list_draw,,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_text_at(REC[0x78] + 0x19F, win, 80, y);"
+S3,engine,decomp/s3/x017.c,895,x017_unit_stats,,record +0x78,index (message text),record(trace),can be a monster (unverified per site),c = r[0x78] + 0x19F;
+S3,engine,decomp/s3/x017.c,1063,x017_status_view,,+0x78 of another structure,not a unit record,other,n/a,"x017_icon(win, (s32 *)(SPR_ST + 84 * row + 28 * k), st[k], 20 * k + 120, 14 * row + 25, (s8)mode, 0);"
+S3,engine,decomp/s3/x017.c,1491,x017_page_part,,record +0x78,index (message text),record,can be a monster (unverified per site),"x003_text_at(x002_record(unit)[0x78] + 0x19F, win, 4, 33);"
+S3,engine,decomp/s3/x017.c,2147,x017_page_head,,record +0x78,pass to a call,record,can be a monster (unverified per site),c = x002_record(unit)[0x78];
+S3,engine,decomp/s3/x017.c,2232,x017_npc_face,,record +0x78,pass to a call,record,can be a monster (unverified per site),c = x002_record(id)[0x78];
+S3,engine,decomp/s3/x018.c,266,__attribute__,,record +0x78,index (message text),record(trace),character only (screen of characters),"x003_text_at(rec[120] + 0x19F, win, 0x90, y);"
+S3,engine,decomp/s3/x018.c,316,x018_promote,,+0x78 of another structure,not a unit record,other,n/a,"x003_export33(cursor, col * 48 + 120, (row + 1) * 16 + 4, 6);"
+S3,engine,decomp/s3/x018.c,335,x018_promote,,record +0x78,copy to a variable,record(trace),character only (screen of characters),c = rec[120];
+S3,engine,decomp/s3/x018.c,344,x018_promote,,record +0x78,compare to a constant,record(trace),character only (screen of characters),if (c == rec[120]) rec[19] = 1;
+S3,engine,decomp/s3/x019.c,143,x019_allies,,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (rec[0x78] == 0xB7 && rec[0x99]) {
+S3,engine,decomp/s3/x019.c,334,x019_monsters,,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (rec[0x78] == 0xBC && rec[0x99]) {
+S3,engine,decomp/s3/x022.c,528,x022_join_force,,record +0x78,index (message text),record(trace),character only (screen of characters),"x003_msg_arg_set(r[120], 3);"
+S3,engine,decomp/s3/x022.c,543,x022_join_force2,,record +0x78,index (message text),record(trace),character only (screen of characters),"x003_msg_arg_set(r[120], 3);"
+S3,engine,decomp/s3/x022.c,548,x022_join_force2,,record +0x78,index (message text),record(trace),character only (screen of characters),"x003_msg_arg_set(r[120], 3);"
+S3,engine,decomp/s3/x022.c,635,x022_ask_yes_no,,+0x78 of another structure,not a unit record,other,n/a,if ((s32)((u32)out[1] + 120) > 120)
+S3,engine,decomp/s3/x023.c,1637,x023_panel_class,,record +0x78,copy (pointer to the byte),record(trace),character only (screen of characters),cls = rec + 0x78;
+S3,engine,decomp/s3/x023.c,2152,x023_next_class,,record +0x78,pass to a call,record,character only (screen of characters),u8 cls = x002_record(id)[0x78];
+S3,engine,decomp/s3/x023.c,2168,x023_promo_panel,,record +0x78,pass to a call,record(trace),character only (screen of characters),"u8 *g = x033_gains(*pid, rec[0x78] + 32);"
+S3,engine,decomp/s3/x023.c,2184,x023_promo_panel,,record +0x78,copy (pointer to the byte),record(trace),character only (screen of characters),cls = rec + 120;
+S3,engine,decomp/s3/x024.c,530,x024_panel_class,,record +0x78,index (message text),record(trace),character only (screen of characters),"x003_text_at(rec[0x78] + 0x19F, win, 8, 9);"
+S3,engine,decomp/s3/x024.c,870,x024_can_promote,,record +0x78,copy to a variable,record(trace),character only (screen of characters),cls = rec[0x78];
+S3,engine,decomp/s3/x024.c,880,x024_can_promote,,record +0x78,compare to a constant,record(trace),character only (screen of characters),if (*p != id || p[1] != rec[0x78]) continue;
+S3,engine,decomp/s3/x024.c,891,x024_next_class,,record +0x78,pass to a call,record,character only (screen of characters),u32 cls = x002_record(id)[0x78];
+S3,engine,decomp/s3/x024.c,927,x024_promote_ui,,record +0x78,index (message text),record(trace),character only (screen of characters),"x003_text_at(rec[120] + 0x19F, WIN_P, 8, 24);"
+S3,engine,decomp/s3/x025.c,313,x025_page_draw,,record +0x78,index (message text),record,character only (screen of characters),"x003_text_at(x002_record(E_ID(e) & 63)[0x78] + 0x19F, WIN_INFO, 32, 32);"
+S3,engine,decomp/s3/x026.c,1492,x026_panel_class,,record +0x78,index (message text),record(trace),character only (screen of characters),"x003_text_at(rec[0x78] + 0x19F, win, 8, 9);"
+S3,engine,decomp/s3/x026.c,1498,x026_panel_class,,record +0x78,index (message text),record(trace),character only (screen of characters),"x003_text_at(rec[0x78] + 0x19F + 32, win, 8, 58);"
+S3,engine,decomp/s3/x026.c,1973,x026_promo_panel,,record +0x78,copy (pointer to the byte),record(trace),character only (screen of characters),cls = rec + 120;
+S3,engine,decomp/s3/x027.c,935,x027_panel_class,,record +0x78,copy (pointer to the byte),record(trace),character only (screen of characters),cls = rec + 0x78;
+S3,engine,decomp/s3/x027.c,1450,x027_next_class,,record +0x78,pass to a call,record,character only (screen of characters),u8 cls = x002_record(id)[0x78];
+S3,engine,decomp/s3/x027.c,1466,x027_promo_panel,,record +0x78,pass to a call,record(trace),character only (screen of characters),"u8 *g = x033_gains(*pid, rec[0x78] + 32);"
+S3,engine,decomp/s3/x027.c,1482,x027_promo_panel,,record +0x78,copy (pointer to the byte),record(trace),character only (screen of characters),cls = rec + 120;
+S3,engine,decomp/s3/x027.c,1674,x027_deliver,,record +0x78,write,record(trace),character only (screen of characters),rec[0x78] += 32;
+S3,engine,decomp/s3/x027.c,1677,x027_deliver,,record +0x78,write,record(trace),character only (screen of characters),rec[0x78] -= 32;
+S3,engine,decomp/s3/x027.c,1868,x027_choose,,record +0x78,compare to a constant,record(trace),character only (screen of characters),if (retry || rec[0x78] > 72) goto none;
+S3,engine,decomp/s3/x031.c,239,x031_set_class,,record +0x78,write,record(trace),character only (screen of characters),r[120] = cls;
+S3,engine,decomp/s3/x031.c,343,x031_level_up,,record +0x78,copy to a variable,record(trace),character only (screen of characters),"s32 cls = r[120], lv = r[19], i, k, lvl, sp, sl;"
+S3,engine,decomp/s3/x031.c,469,x031_weapon_skill,,record +0x78,pass to a call,record(trace),character only (screen of characters),"w = x031_class_row(c, r[120]);"
+S3,engine,decomp/s3/x031.c,500,x031_promotion,,record +0x78,compare to a constant,record(trace),character only (screen of characters),if (r[120] == cls)
+S3,engine,decomp/s3/x032.c,535,x032_list,,+0x78 of another structure,not a unit record,other,n/a,r[70] = lead[120];
+S3,engine,decomp/s3/x032.c,548,x032_list,,+0x78 of another structure,not a unit record,other,n/a,MEM16(w) = p[120] << 8 | c;
+S3,engine,decomp/s3/x033.c,235,x033_set_class,,record +0x78,write,record(trace),character only (screen of characters),r[120] = cls;
+S3,engine,decomp/s3/x033.c,339,x033_level_up,,record +0x78,copy to a variable,record(trace),character only (screen of characters),"s32 cls = r[120], lv = r[19], i, k, lvl, sp, sl;"
+S3,engine,decomp/s3/x033.c,465,x033_weapon_skill,,record +0x78,pass to a call,record(trace),character only (screen of characters),"w = x033_class_row(c, r[120]);"
+S3,engine,decomp/s3/x033.c,496,x033_promotion,,record +0x78,compare to a constant,record(trace),character only (screen of characters),if (r[120] == cls)
+S3,engine,decomp/s3/x035.c,249,x035_panel,,record +0x78,index (message text),record(trace),character only (screen of characters),"x003_text_at(rec[120] + 0x19F, win, 86, -2);"
+S3,engine,decomp/s3/x044.c,862,x044_model_step,,+0x78 of another structure,not a unit record,other,n/a,MEM32(m + 120) = p[1];
+S3,engine,decomp/s3/x044.c,1407,x044_part_tween,,+0x78 of another structure,not a unit record,other,n/a,"MEM32(p + 104) = s1st_mulfx(a, MEM32(p + 0x88)) + s1st_mulfx(b, MEM32(p + 120));"
+S3,engine,decomp/s3/x044.c,1471,x044_part_keys,,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = ((s16 *)tr[11])[k] << 2;
+S3,engine,decomp/s3/x044.c,1480,x044_part_keys,,+0x78 of another structure,not a unit record,other,n/a,"z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));"
+S3,engine,decomp/s3/x044.c,1665,x044_part_pose,,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = v;
+S3,engine,decomp/s3/x044.c,1818,x044_part_seek,,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = ((s16 *)tr[11])[tn] << 2;
+S3,engine,decomp/s3/x044.c,1828,x044_part_seek,,+0x78 of another structure,not a unit record,other,n/a,"z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));"
+S3,engine,decomp/s3/x044.c,2981,x044_model_of_unit,,record +0x78,pass to a call,record,can be a monster (unverified per site),id = x044_monster_model(s3_unit_record(unit)[120]);
+S3,engine,decomp/s3/x044.c,3561,x044_select,,record +0x78,write,record,can be a monster (unverified per site),x002_record(*(s16 *)(m0 + 68))[0x78] = SEL;
+S3,engine,decomp/s3/x045.c,70,x045_model_2090,,record +0x78,compare to a constant,record,can be a monster (unverified per site),if (x002_record(unit)[0x78] == 0x90)
+S3,engine,decomp/s3/x045.c,108,x045_voice_id,,record +0x78,pass to a call,record,can be a monster (unverified per site),m = x002_record(unit)[0x78];
+S3,engine,decomp/s3/x046.c,705,x046_combat_test,,record +0x78,write,record,can be a monster (unverified per site),x002_record(0x80)[0x78] = 87;
+S3,engine,decomp/s3/x046.c,709,x046_combat_test,,record +0x78,write,record,can be a monster (unverified per site),x002_record(0x81)[0x78] = 28;
+S3,engine,decomp/s3/x046.c,1110,x046_model_test,,record +0x78,write,record,can be a monster (unverified per site),x002_record(MEMS16(m + 68))[120] = v;
+S3,scene library,decomp/s3/scenes/lib_battle1.c,186,sc_dead_monster_flags,,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (MEMS16(rec + 0x82) > 0 || rec[120] != 95)
+S3,scene library,decomp/s3/scenes/lib_battle1.c,1134,sc_monsters_drop,,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),if (rec[120] == sc_drop_monsters[k]) {
+S3,scene library,decomp/s3/scenes/lib_battle1.c,1177,sc_join_ask,,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),e = sc_join_entry(rec[120]);
+S3,scene library,decomp/s3/scenes/lib_battle2.c,497,sc_props_init,,+0x78 of another structure,not a unit record,other,n/a,g[120] = 0x3E73;
+S3,scene library,decomp/s3/scenes/lib_scn04.c,375,sc_props_init3,,+0x78 of another structure,not a unit record,other,n/a,g[120] = 0x5948;
+S3,scene library,decomp/s3/scenes/lib_scnpipe.c,3370,sc_maya_0605FDA8,0605FDA8,+0x78 of another structure,not a unit record,other,n/a,(*(int *)((u8 *)pipe_frame + 0x2C)) = (*(volatile u16 *)((u32)((u32)&scs_maya_06066530 + 0x78))) * -0x10000;
+S3,scene library,decomp/s3/scenes/lib_scnpipe.c,4535,sc_dlma2j_0606009C,0606009C,+0x78 of another structure,not a unit record,other,n/a,iVar2 = ((s32 (*)())((u32)&scs_dlma2j_0605FDD4))(*(gh_undefined1 *)(iVar2 + 0x78));
+S3,scene library,decomp/s3/scenes/lib_town1.c,222,sc_church_raise,,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),cost = (rec[0x13] + (rec[0x78] > 31 ? 10 : 0)) * 20;
+S3,scene library,decomp/s3/scenes/lib_town1.c,418,sc_church_promote,,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_msg_arg_set(rec[0x78], 3);"
+S3,scene library,decomp/s3/scenes/lib_town1.c,454,sc_church_promote,,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_msg_arg_set(rec[0x78], 3);"
+S3,scene library,decomp/s3/scenes/lib_town1.c,924,sc_unit_figure_add,,record +0x78,pass to a call,record,can be a monster (unverified per site),return sc_hq_figure_add(s3_unit_record(u)[0x78]);
+S3,scene library,decomp/s3/scenes/lib_town1.c,932,sc_unit_figure_remove,,record +0x78,pass to a call,record,can be a monster (unverified per site),return sc_hq_figure_remove(s3_unit_record(u)[0x78]);
+S3,scene library,decomp/s3/scenes/lib_town2.c,798,sc_figure_recruit,,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),g = sc_hq_figure(r[120]);
+S3,scene library,decomp/s3/scenes/lib_xdisc.c,2250,sc_sample_0605FA4C,0605FA4C,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((int)((u32)&scs_sample_0606295C + 0x78))) = ((s32 (*)())FN1ST(0x06013BEC))((*(volatile u32 *)((int)((u32)&scs_sample_0606
+S3,scene library,decomp/s3/scenes/lib_xdisc.c,2251,sc_sample_0605FA4C,0605FA4C,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((int)((u32)&scs_sample_0606295C + 0x78))) = (0x3f - uVar3) * iVar2 * 2 + (*(volatile u32 *)((int)((u32)&scs_sample_060629
+S3,scene library,decomp/s3/scenes/lib_xdisc.c,2340,sc_sample_0605FC38,0605FC38,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((int)((u32)&scs_sample_0606295C + 0x78))) = ((s32 (*)())FN1ST(0x06013BEC))((*(volatile u32 *)((int)((u32)&scs_sample_0606
+S3,scene library,decomp/s3/scenes/lib_xdisc.c,2341,sc_sample_0605FC38,0605FC38,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((int)((u32)&scs_sample_0606295C + 0x78))) = (*(volatile u32 *)((int)((u32)&scs_sample_0606295C + 0x78))) + iVar4;
+S3,scene library,decomp/s3/scenes/lib_xdisc.c,2351,sc_sample_0605FC38,0605FC38,+0x78 of another structure,not a unit record,other,n/a,"((s32 (*)())FN1ST(0x060152A0))(0x33,((int)((u32)&scs_sample_0606295C + 0x78)),0);"
+S3,scene library,decomp/s3/scenes/lib_xdisc.c,2503,sc_shop_t_06061768,06061768,+0x78 of another structure,not a unit record,other,n/a,"if ((((int)(short)(*(volatile u16 *)0x060214B4) & 0x8000U) != 0) && (s1st_sound_cmd(0x201), (*(volatile u32 *)((int)((u32)&scs_shop_t_060634"
+S3,scene,decomp/s3/scenes/x1aspi_h.c,189,asph_new_member,,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),fig = sc_hq_figure(MEM8(rec + 120));
+S3,scene,decomp/s3/scenes/x1beerji.c,182,bji_new_member,,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),fig = sc_hq_figure(MEM8(rec + 120));
+S3,scene,decomp/s3/scenes/x1btl308.c,624,b308_targets,,record +0x78,compare to a constant,"record (REC macro, by name)",monster id (monster 118/0xB5 tests in battle scenes),if (r && CELL_X(r) <= 35 && HP(r) > 0 && TABLE(r) == 3 && r[0x78] != 0xB5 && r[0x97])
+S3,scene,decomp/s3/scenes/x1btl309.c,310,btl309_after_action,,record +0x78,compare to a constant,"record (REC macro, by name)",monster id (monster 118/0xB5 tests in battle scenes),if (REC(0x90)[120] != 118 || *(s16 *)(REC(0x90) + 0x82) != 0) {
+S3,scene,decomp/s3/scenes/x1btl310.c,143,btl310_after_action,,record +0x78,compare to a constant,"record (probable, unverified)",monster id (monster 118/0xB5 tests in battle scenes),if (rec[120] == 118 && *(s16 *)(rec + 0x82) == 0) {
+S3,scene,decomp/s3/scenes/x1btl310.c,915,btl310_mech2,,+0x78 of another structure,not a unit record,other,n/a,q_[120] = 0x5948;                                                                                       \
+S3,scene,decomp/s3/scenes/x1btl311.c,85,btl311_after_action,,record +0x78,compare to a constant,"record (REC macro, by name)",monster id (monster 118/0xB5 tests in battle scenes),if (REC(0x8F)[120] != 118 || *(s16 *)(REC(0x8F) + 0x82) != 0)
+S3,scene,decomp/s3/scenes/x1btl312.c,90,btl312_after_action,,record +0x78,compare to a constant,"record (REC macro, by name)",monster id (monster 118/0xB5 tests in battle scenes),if (REC(0x8F)[120] == 118 && *(s16 *)(REC(0x8F) + 0x82) == 0) {
+S3,scene,decomp/s3/scenes/x1btl313.c,246,s313_turn,,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (rec[0x78] != 118)
+S3,scene,decomp/s3/scenes/x1btl313.c,407,s313_unit_list,,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (rec && rec[0x78] != 118 && rec[0x98] == front && S313_HP(rec) > 0 && rec[0x99] && rec[0x97] == side)
+S3,scene,decomp/s3/scenes/x1btl321.c,334,floor_victims,,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (rec[0x98] == GS[0x101] && MEMS16(rec + 0x82) <= 0 && rec[0x99] && rec[0x78] == 0xA2) {
+S3,scene,decomp/s3/scenes/x1btl329.c,873,unit88_join,,record +0x78,write,record(trace),can be a monster (unverified per site),rec[120] = 0xA5;
+S3,scene,decomp/s3/scenes/x1btl329.c,884,unit88_hold,,record +0x78,write,record(trace),can be a monster (unverified per site),rec[120] = 0x97;
+S3,scene,decomp/s3/scenes/x1btlahl.c,1447,f_0605F9E4,0605F9E4,+0x78 of another structure,not a unit record,other,n/a,while ((u8)*(char *)(v257 + 120) <= 31) {
+S3,scene,decomp/s3/scenes/x1dst_j.c,474,f_0605F7F0,0605F7F0,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_0605F528(*(undefined1 *)(iVar2 + 0x78));
+S3,scene,decomp/s3/scenes/x1fnka01.c,813,f_06062740,06062740,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_06062478(*(undefined1 *)(iVar2 + 0x78));
+S3,scene,decomp/s3/scenes/x1futt_j.c,188,f_0605EF48,0605EF48,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_0605EC80(*(undefined1 *)(iVar2 + 0x78));
+S3,scene,decomp/s3/scenes/x1gl_j.c,706,f_06060D18,06060D18,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_06060A50(*(undefined1 *)(iVar2 + 0x78));
+S3,scene,decomp/s3/scenes/x1how_j.c,396,f_06060620,06060620,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_06060358(*(undefined1 *)(iVar2 + 0x78));
+S3,scene,decomp/s3/scenes/x1jasn00.c,501,f_0605ECE0,0605ECE0,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if (*(byte *)(iVar2 + 0x78) < 0x48) {
+S3,scene,decomp/s3/scenes/x1jasn00.c,505,f_0605ECE0,0605ECE0,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if (*(byte *)(iVar2 + 0x78) < 0x48) {
+S3,scene,decomp/s3/scenes/x1jasn00.c,509,f_0605ECE0,0605ECE0,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if (*(byte *)(iVar2 + 0x78) < 0x48) {
+S3,scene,decomp/s3/scenes/x1jasn00.c,513,f_0605ECE0,0605ECE0,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if (*(byte *)(iVar2 + 0x78) < 0x20) {
+S3,scene,decomp/s3/scenes/x1jasn00.c,516,f_0605ECE0,0605ECE0,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),else if (*(byte *)(iVar2 + 0x78) < 0x48) {
+S3,scene,decomp/s3/scenes/x1jasn00.c,520,f_0605ECE0,0605ECE0,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if (*(byte *)(iVar2 + 0x78) < 0x20) {
+S3,scene,decomp/s3/scenes/x1jasn00.c,523,f_0605ECE0,0605ECE0,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),else if (*(byte *)(iVar2 + 0x78) < 0x48) {
+S3,scene,decomp/s3/scenes/x1kansho.c,282,f_0605EDBC,0605EDBC,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar3 = f_0605EAFC(*(undefined1 *)(iVar3 + 0x78));
+S3,scene,decomp/s3/scenes/x1kansho.c,1077,f_0605E248,0605E248,+0x78 of another structure,not a unit record,other,n/a,(*(short * *)((u8 *)pipe_frame + 0x78)) = psVar8;
+S3,scene,decomp/s3/scenes/x1kansho.c,1078,f_0605E248,0605E248,+0x78 of another structure,not a unit record,other,n/a,uVar4 = (uint)*(*(short * *)((u8 *)pipe_frame + 0x78));
+S3,scene,decomp/s3/scenes/x1kansho.c,1113,f_0605E248,0605E248,+0x78 of another structure,not a unit record,other,n/a,(*(short * *)((u8 *)pipe_frame + 0x78)) = (*(short * *)((u8 *)pipe_frame + 0x78)) + 1;
+S3,scene,decomp/s3/scenes/x1kansho.c,1115,f_0605E248,0605E248,+0x78 of another structure,not a unit record,other,n/a,psVar8 = (*(short * *)((u8 *)pipe_frame + 0x78));
+S3,scene,decomp/s3/scenes/x1lecha.c,1542,f_060623C0,060623C0,record +0x78,copy (pointer to the byte),record(trace),can be a monster (unverified per site),pbVar7 = (byte *)(iVar1 + 0x78);
+S3,scene,decomp/s3/scenes/x1lecha.c,1772,f_060628B0,060628B0,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if (((*(byte *)(iVar3 + 0x13) < 0x14) && (*(byte *)(iVar3 + 0x78) < 0x48)) ||
+S3,scene,decomp/s3/scenes/x1lecha.c,1773,f_060628B0,060628B0,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),(*(byte *)(iVar3 + 0x78) < 0x20)) {
+S3,scene,decomp/s3/scenes/x1lecha.c,1804,f_06062AD4,06062AD4,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_msg_arg_set((uint)*(byte *)(iVar1 + 0x78),3);"
+S3,scene,decomp/s3/scenes/x1lecha.c,1948,f_060641CC,060641CC,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_06063F04(*(undefined1 *)(iVar2 + 0x78));
+S3,scene,decomp/s3/scenes/x1lemo1j.c,549,f_06060A5C,06060A5C,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_06060794(*(undefined1 *)(iVar2 + 0x78));
+S3,scene,decomp/s3/scenes/x1lemo2j.c,322,f_060602BC,060602BC,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_0605FFF4(*(undefined1 *)(iVar2 + 0x78));
+S3,scene,decomp/s3/scenes/x1lemo3j.c,142,f_0605E320,0605E320,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_msg_arg_set((int)*(undefined1 *)(iVar1 + 0x78),3);"
+S3,scene,decomp/s3/scenes/x1lemo3j.c,313,f_06060480,06060480,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_060601B8(*(undefined1 *)(iVar2 + 0x78));
+S3,scene,decomp/s3/scenes/x1maya_j.c,194,f_060600FC,060600FC,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_0605FE34(*(undefined1 *)(iVar2 + 0x78));
+S3,scene,decomp/s3/scenes/x1ohra_j.c,220,f_06060154,06060154,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_0605FE8C(*(undefined1 *)(iVar2 + 0x78));
+S3,scene,decomp/s3/scenes/x1shop_t.c,517,f_0606108C,0606108C,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_06060DC4(*(undefined1 *)(iVar2 + 0x78));
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,210,s1_aspi_h_0605EAA0,0605EAA0,+0x78 of another structure,not a unit record,other,n/a,"(*(int *)((u8 *)pipe_frame + 0x78)) = bank_s1_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));"
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,223,s1_aspi_h_0605EAA0,0605EAA0,+0x78 of another structure,not a unit record,other,n/a,if (0 < (*(int *)((u8 *)pipe_frame + 0x78))) {
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,255,s1_aspi_h_0605EAA0,0605EAA0,+0x78 of another structure,not a unit record,other,n/a,} while (iVar8 < (*(int *)((u8 *)pipe_frame + 0x78)));
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,391,s1_aspi_c_0605E458,0605E458,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if (0x1f < *(gh_byte *)(iVar1 + 0x78)) {
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,559,s1_aspi_c_0605EC7C,0605EC7C,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if ((*(gh_byte *)(iVar2 + 0x78) < 0x20) &&
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,609,s1_aspi_c_0605ECE8,0605ECE8,record +0x78,copy (pointer to the byte),record(trace),can be a monster (unverified per site),pbVar3 = (gh_byte *)(iVar2 + 0x78);
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,1543,s1_bar01_0605F928,0605F928,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((u32)((u32)&s1s_bar01_0606304C + 0x78))) = ((s32 (*)())FN1ST(0x06013BEC))((*(volatile u32 *)((u32)((u32)&s1s_bar01_060609
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,1544,s1_bar01_0605F928,0605F928,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((u32)((u32)&s1s_bar01_0606304C + 0x78))) = (0x3f - uVar3) * iVar2 * 2 + (*(volatile u32 *)((u32)((u32)&s1s_bar01_0606304C
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,2319,s1_btl102_06061EAC,06061EAC,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if ((*(short *)(iVar1 + 0x82) < 1) && (*(char *)(iVar1 + 0x78) == '_')) {
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,3160,s1_btl114_06061C94,06061C94,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((u32)((u32)&s1s_btl114_06066884 + 0x78))) = ((s32 (*)())FN1ST(0x06013BEC))((int)(*(volatile u16 *)((u32)((u32)&s1s_btl114
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,3161,s1_btl114_06061C94,06061C94,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((u32)((u32)&s1s_btl114_06066884 + 0x78))) = (*(volatile u32 *)((u32)((u32)&s1s_btl114_06066884 + 0x78))) + iVar3;
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,4054,s1_btl122_0606150C,0606150C,+0x78 of another structure,not a unit record,other,n/a,if (*(char *)(iVar1 + 0x78) == *(char *)(iVar5 + ((u32)((u32)&s1s_btl122_060647EC)))) {
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,5947,s1_my_rm_0605FF94,0605FF94,+0x78 of another structure,not a unit record,other,n/a,bVar1 = *(gh_byte *)((*(int *)((u8 *)pipe_frame + 0x5C)) + 0x78);
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,6594,s1_my_bar_060602D4,060602D4,record +0x78,copy (pointer to the byte),record(trace),can be a monster (unverified per site),pbVar2 = (gh_byte *)(iVar1 + 0x78);
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,9131,s1_my_bar_0605FE68,0605FE68,record +0x78,copy (pointer to the byte),"record (probable, unverified)",can be a monster (unverified per site),pbVar11 = (gh_byte *)(iVar8 + 0x78);
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,9582,s1_my_bar_06061524,06061524,record +0x78,copy (pointer to the byte),record(trace),can be a monster (unverified per site),pbVar4 = (gh_byte *)(iVar1 + 0x78);
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,9814,s1_btl102_0605E258,0605E258,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (*(char *)(iVar2 + 0x78) == 'Z') goto LAB_0605e310;
+S1,scene library,decomp/s1/scenes/lib_scnpipe_s1.c,10489,s1_obake_0605F868,0605F868,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((u32)((u32)&s1s_obake_060634EC + 0x78))) = ((s32 (*)())FN1ST(0x06013BEC))(0xb);
+S1,scene,decomp/s1/scenes/x1btl111.c,440,f_0605F09C,0605F09C,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (*(char *)(iVar3 + 0x78) == 'F') {
+S1,scene,decomp/s1/scenes/x1btl112.c,367,f_0605F92C,0605F92C,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (*(char *)(iVar3 + 0x78) == 'U') {
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,48,s2_2balji_0605E2C4,0605E2C4,+0x78 of another structure,not a unit record,other,n/a,"(*(int *)((u8 *)pipe_frame + 0x78)) = bank_s2_force_list(0,((short *)((u8 *)pipe_frame + 0x0)));"
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,62,s2_2balji_0605E2C4,0605E2C4,+0x78 of another structure,not a unit record,other,n/a,if (0 < (*(int *)((u8 *)pipe_frame + 0x78))) {
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,109,s2_2balji_0605E2C4,0605E2C4,+0x78 of another structure,not a unit record,other,n/a,} while (iVar10 < (*(int *)((u8 *)pipe_frame + 0x78)));
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,245,s2_2balch_0605EC3C,0605EC3C,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if ((*(gh_byte *)(iVar2 + 0x78) < 0x20) &&
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,1711,s2_btl201_0605E36C,0605E36C,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if ((*(short *)(iVar1 + 0x82) < 1) && (*(char *)(iVar1 + 0x78) == '_')) {
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,1780,s2_btl201_06060790,06060790,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (((*(char *)(iVar1 + 0x97) == '\0') || (*(char *)(iVar1 + 0x78) != 'Y')) &&
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,1805,s2_btl201_0606080C,0606080C,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if ((*(char *)(iVar1 + 0x97) == '\0') || (*(char *)(iVar1 + 0x78) != 'Y')) {
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,2213,s2_btl203_06061A70,06061A70,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (*(char *)(iVar3 + 0x78) == *(char *)(iVar5 + ((u32)((u32)&s2s_btl203_06064D98)))) {
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,3712,s2_btl208_0605EAD0,0605EAD0,+0x78 of another structure,not a unit record,other,n/a,t[i + 0x78] = 0x3a95;
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,4915,s2_btl222_060613FC,060613FC,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((u32)((u32)&s2s_btl222_06065C1C + 0x78))) = ((s32 (*)())FN1ST(0x06013BEC))(0x96);
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,5198,s2_btl222_06061A1C,06061A1C,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((u32)((u32)&s2s_btl222_0606743C + 0x78))) = ((s32 (*)())FN1ST(0x06013BEC))((u16)((int)(*(volatile u16 *)((u32)((u32)&s2s_
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,5871,s2_btl227_06060E78,06060E78,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = s2_btl227_06060B74((u8)(*(gh_undefined1 *)(iVar2 + 0x78)));
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,8254,s2_sara21_06062774,06062774,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((u32)((u32)&s2s_sara21_0606560C + 0x78))) = ((s32 (*)())FN1ST(0x06013BEC))((u16)((int)(*(volatile u16 *)((u32)((u32)&s2s_
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,8255,s2_sara21_06062774,06062774,+0x78 of another structure,not a unit record,other,n/a,(*(volatile u32 *)((u32)((u32)&s2s_sara21_0606560C + 0x78))) = (0x17 - iVar2) * 0x30 + (*(volatile u32 *)((u32)((u32)&s2s_sara21_0606560C + 
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,10334,s2_shop_t_06060A80,06060A80,record +0x78,copy (pointer to the byte),record(trace),can be a monster (unverified per site),pbVar2 = (gh_byte *)(iVar1 + 0x78);
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,10948,s2_shop_t_06063698,06063698,+0x78 of another structure,not a unit record,other,n/a,bVar1 = *(gh_byte *)((*(int *)((u8 *)pipe_frame + 0x60)) + 0x78);
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,11174,s2_2balch_0605E424,0605E424,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if (0x1f < *(gh_byte *)(iVar1 + 0x78)) {
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,11370,s2_2balch_0605ECA8,0605ECA8,record +0x78,copy (pointer to the byte),record(trace),can be a monster (unverified per site),pbVar3 = (gh_byte *)(iVar2 + 0x78);
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,12411,s2_shop_t_0606062C,0606062C,record +0x78,copy (pointer to the byte),record(trace),can be a monster (unverified per site),pbVar11 = (gh_byte *)(iVar8 + 0x78);
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,12865,s2_shop_t_06061CEC,06061CEC,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),"iVar2 = x033_promotion_preview((int)*psVar4,*(gh_byte *)(iVar1 + 0x78) + 0x20);"
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,12890,s2_shop_t_06061CEC,06061CEC,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_print_msg(*(gh_byte *)(iVar1 + 0x78) + 0x19f,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643F4))),8,0x18);"
+S2,scene library,decomp/s2/scenes/lib_scnpipe_s2.c,12892,s2_shop_t_06061CEC,06061CEC,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_print_msg(*(gh_byte *)(iVar1 + 0x78) + 0x1bf,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643F4))),8,0x36);"
+S2,scene,decomp/s2/scenes/x1atbtl2.c,251,f_0605E414,0605E414,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if (*(byte *)(iVar10 + 0x78) < 0x20) {
+S2,scene,decomp/s2/scenes/x1btl216.c,670,f_06061250,06061250,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),switch(*(undefined1 *)(iVar2 + 0x78)) {
+S2,scene,decomp/s2/scenes/x1btl228.c,1301,f_06061E48,06061E48,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),"if (((*(char *)(iVar1 + 0x97) == '\0') || (uVar2 = 0, *(char *)(iVar1 + 0x78) != 'Y')) &&"
+S2,scene,decomp/s2/scenes/x1btl228.c,1325,f_06061EC4,06061EC4,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if ((*(char *)(iVar1 + 0x97) == '\0') || (*(char *)(iVar1 + 0x78) != 'Y')) {
+S2,scene,decomp/s2/scenes/x1sar_e5.c,767,f_0605FA54,0605FA54,+0x78 of another structure,not a unit record,other,n/a,(*(int *)((u8 *)pipe_frame + 0x78)) = cVar3 * 2;
+S2,scene,decomp/s2/scenes/x1stamp.c,370,f_0605EBE0,0605EBE0,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (*(char *)(iVar3 + 0x78) == '$') {
+S2,scene,decomp/s2/scenes/x1stji.c,880,f_06061694,06061694,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_06061390((u8)(*(undefined1 *)(iVar2 + 0x78)));
+PD,scene library,decomp/pd/scenes/lib_scnpipe_pd.c,102,pd_btlp01_0606000C,0606000C,record +0x78,copy to a variable,record(trace),can be a monster (unverified per site),iVar2 = ((s32 (*)())((u32)&pds_btlp01_0605FD44))(*(gh_undefined1 *)(iVar2 + 0x78));
+PD,scene,decomp/pd/scenes/x1f3bkup.c,539,f_06060110,06060110,record +0x78,copy to a variable,record(trace),can be a monster (unverified per site),bVar3 = *(byte *)(iVar1 + 0x78);
+S3,engine,decomp/s3/x012.c,2393,x012_monster_init (export 70),0607534C,argument mid (s16),"index (stats row = *(0x060A0000) + mid x 76) and write (record +0x78 = mid, low byte)",manual,all monsters,stats row; the one writer
+S3,engine,decomp/s3/x012.c,3830-3887,x012 deploy (0x06074BF8 region),06074BF8,placement slot +0 (s16),"compare (91 guest, 95 forced side 9, -1/-2/-3), pass to x012_monster_init",manual,all placements,tokens 91 and 95 stay reserved; the slot is already 16-bit
+S3,engine,decomp/s3/x012.c,552-644,x012_table_first_monster and slot walkers (export 67 et al.),06075B6C,placement slot +0 (s16),"compare to constants (91, -1)",manual,all placements,counts placed monsters per table
+S3,engine,decomp/s3/x019.c,"160,251,274,348",x019_allies / x019_monsters,060A0034+,"placement row +10 (0xB7, 0xBC)",pass to x012_monster_init; compare 0xB7 / 0xBC,manual,extra deployment,"tokens 0xB7 ""Ally Dragon"", 0xBC ""Monster"": two reserved monster ids"
+S3,engine,decomp/s3/x019.c,53-54,"x019_kraken_slow_a4, _ca","060A3F9E, 060A4AE6",offset 0x060A0EB0 + 76 x id + 0x3E,data patch inside the stats table,manual,"Kraken A4, CA",DATA_AT addresses are tied to the table layout
+S3,engine,decomp/s3/x005.c,2873,x005_monster_alias (export 39),060413FC,"u8 pairs at 0x06041824, 0xFF ends","index (alias lookup), compare",manual,all monsters,byte pairs: ids 0-254 only
+S3,engine,decomp/s3/x014.c,9286,x014_monster_model,06099DE0,"u8 pairs at 0x0609CED0, 0xFF ends",index (alias lookup),manual,all monsters,"byte pairs; result is a model id, 0x2000 or-ed in by callers"
+S3,engine,decomp/s3/x014.c,8663,x014_model_of_unit (export 73),06098AC8,record +0x78 via x014_monster_model,pass to a call,manual,all monsters,returns 0x2000|model
+S3,engine,decomp/s3/x014.c,8814,x014_miss_kind (export 80),06098E3C,s16 list 0x0609AEFC (|0x2000),compare,manual,51 monster models,"list keyed on the model, not the id"
+S3,engine,decomp/s3/x014.c,8843,x014_model_scale_of,06098EE0,"s32 pairs 0x0609AF64, key = model id or unit",compare,manual,45 keys,key is the model id; wide ids need only models
+S3,engine,decomp/s3/x007.c,940-960,x007_unit_sound,06056698,"u8 pairs 0x0605D6D4, 0xFF ends, key = +0x78",compare (k == m),manual,31 pairs,byte pairs
+S3,engine,decomp/s3/x007.c,2388-2435,x007 sheet loader (sprite set),0605CFE0,"table 192 x {u16 sector, u16 size/16} by X005 sheet",index,manual,192 sheets,"indexed by the alias (sheet), not the monster id"
+S3,engine,decomp/s3/x007.c,532-550,x007_unit_sheet_load,0605CCE0,table 192 x 4 by sheet,index,manual,192 sheets,HUD figure in ENEMY.CHP (file 0xC3)
+S3,engine,decomp/s3/x017.c,112,NPC_FACES (monster portrait list),0608E8C8,"s16 classes per FACE64M slot, 999 ends a group, -1 ends the list",compare,manual,~45 ids,sentinel 999 caps ids below 999
+S3,engine,decomp/s3/x008.c,3489-3497,x008_portrait_of,0605C374,copy of the same list,compare,manual,~45 ids,must be changed with X017
+S3,engine,decomp/s3/x013.c,1633,BONUS_LIST (kinds 5-8),06086C98 / CB8 / CDC / CF8,"u8 lists, 0 ends",compare to U_CLASS,manual,33 / 24 / 11 ids,0 ends the list; id 0 unusable and ids are bytes
+S3,engine,decomp/s3/x003.c,1329,x003_expand (text code 0x12),060398B4,message 0x648 + +0x78,index (message id),manual,all monsters,names 0x648-0x71A; 0x71B is the special names: no room to grow in place
+S3,engine,decomp/s3/x045.c,65-108,"x045_model_2090, x045_voice_id",0x060A0000 module,"ids 0x70,0x80,0xA7,0x9C,0x90; models 0x203F,0x208D-0x2090",compare,manual,5 ids,voice clips by monster id
+S3,scene,decomp/s3/scenes/lib_battle1.c,1116-1134,sc_monsters_drop,06061BEC,u8 list sc_drop_monsters[6],compare (id == list[k]),manual,X1BTL306,scene data table of ids
