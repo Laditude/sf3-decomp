@@ -452,8 +452,8 @@ so the manifest keeps it.
 | File | What |
 |---|---|
 | `sprites/<FILE>_<EXT>_<sheet>.png` | a sheet's frames in a row-wrapped grid, RGBA (the colours are 15-bit, no palette): alpha 255 for colours with bit 15, 0 for colour 0, 128 for a colour without bit 15 (none on the discs); 5 bits a channel |
-| `sprite_entries.csv` | what a user changes on a sprite, one row per entry: `file`, `sheet`, `entry`, `id` (the sprite id the set registers under: the Rogan fix's kind of change), `scale` (16.16), `v_offset`, `shadow`, `promotion` |
-| `sprite_animations.csv` | the animation scripts, one row per script: `file`, `sheet`, `script`, `used_by` (info: entry.animation), `steps` (`frame:time` pairs, commands in hex: `0:6 4:4 8:4 4:4 0xFE:0`) |
+| `sprite_entries.csv` | what a user changes on a sprite, one row per entry: `file`, `sheet`, `entry`, `id` (the sprite id the set registers under: the Rogan fix's kind of change), `scale` (16.16), `v_offset`, `shadow`, `promotion`. **Decided 14 Nov 2026 (the user): moves to the machine-only files** (done in the data layout review) |
+| `sprite_animations.csv` | the animation scripts, one row per script: `file`, `sheet`, `script`, `used_by` (info: entry.animation), `steps` (`frame:time` pairs, commands in hex: `0:6 4:4 8:4 4:4 0xFE:0`). **Decided 14 Nov 2026 (the user): moves to the machine-only files** (done in the data layout review) |
 | `manifests/<FILE>.json` | the machine file: the file's length and head, per sheet its offset (sector), end, `layout` (the pieces in file order: `E` the entries, `S#` scripts, `A#` animation tables, `T#` frame tables, `F#` frames; `~hex` a gap that is not the fill, `X@Y+n` a piece inside another), `tail` ('' = the sector rule, else `raw:hex`), the PNG, the end entry's bytes when not zero, each entry's width, height, directions, byte +8, pad and tables, the tables (size, items), each frame's rectangle on the PNG (and its bytes if the encoder would not write them the same: none) |
 
 Which sheet a character (tier) or a monster uses is the data tables' `character_sprites` and `monster_sprite_sets`

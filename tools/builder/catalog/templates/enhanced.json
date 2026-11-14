@@ -8,7 +8,7 @@
   "summary": "For emulators: Definitive with the limits pushed.",
   "description": [
     "Everything in Definitive, built for emulators, where the limits of a real Saturn don't apply. It starts with widescreen on, and has room for up to 126 characters through character mods.",
-    "The chronological cut is always part of it, as in Definitive: the new opening menu offers Scenario 1, 2, 3 or the chronological cut.",
+    "The chronological cut is always part of it, as in Definitive: the campaign select offers Scenario 1, 2, 3 or the chronological cut.",
     "Saves go to the emulator's internal memory by default; choose an external backup cartridge (512 KB) for the largest rosters. Original (untranslated) Japanese discs are accepted; without the English translation items the build is in Japanese.",
     "The long-term plan is for the same build to become the PC version."
   ],
@@ -68,5 +68,6 @@
       "label": "Items",
       "text": "Every item of all four discs"
     }
-  ]
+  ],
+  "x-decided": "14 Nov 2026 (the user, open questions 26): Definitive and Enhanced hold S1, S2, S3 and the Premium Disc on one disc. Play goes 1 > 2 > 3 > PD (starting at 1, 2 or 3) or the chronological cut. At the end of S1 or S2 (not in the chronological cut) Gabriel asks \"Are you ready to continue?\": Yes goes straight into the next scenario's intro, No to the next scenario's title, whose Start game gives the campaign choice. Start game on the opening menu opens the campaign select (Core) before Gabriel's room; S1's intro stays as the standard opening. The Complete Editions are the standalone version of each scenario."
 }
