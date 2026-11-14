@@ -4,14 +4,16 @@ import math
 from rigs import skeleton, box, top_of, bottom_of, centre_of
 
 
-def survey(d, head=None):
+def survey(d, head=None, gear=(), arm_cap=None):
     """a sub-model -> its rig: {family, parts: [{part, bone, role, side, polygons, box}], chains, points, measures,
-    notes}"""
+    notes}. gear: parts that belong to the weapon (rigs.weapon_gear: they change between the character's weapon
+    slots), left out of the body (role "gear"); arm_cap: at most that many pieces an arm (the first pass, before the
+    gear is known)"""
     import makepack
     M, parent, owner, mount = skeleton(d)
     P = M.parts
     real = [i for i, (pts, polys) in enumerate(P) if pts and polys and i not in M.alternates]
-    body = [i for i in real if i != M.weapon_part]
+    body = [i for i in real if i != M.weapon_part and i not in gear]
     allpts = [p for i in body for p in P[i][0]]
     (bx0, by0, bz0), (bx1, by1, bz1) = box(allpts)
     notes = []
@@ -77,8 +79,14 @@ def survey(d, head=None):
         pairs.sort()
         feet = list(pairs[0][1:3]) if pairs else []
         if pairs:
-            other = [p for p in pairs[1:] if not {p[1], p[2]} & set(feet) and abs(p[3] - pairs[0][3]) > 0.25 * (bz1 - bz0)]
-            if other and (bz1 - bz0) > 0.6 * height: feet += list(other[0][1:3])
+            # a second pair a horse's length in front of or behind the first: a centaur (by the pairs' own spacing:
+            # the model's depth changed with what it held, Justin's bow)
+            # and its legs part from the first pair's where the first pair's own legs part, or above: a talon's
+            # spur behind a toe (Zero, Eldar, Fynnding) parts from the toe at the ankle, below the hips
+            meet = lca(feet)
+            other = [p for p in pairs[1:] if not {p[1], p[2]} & set(feet) and abs(p[3] - pairs[0][3]) > 0.2 * height
+                     and all(lca([f, g]) in anc(meet) for f in feet for g in p[1:3])]
+            if other: feet += list(other[0][1:3])
     family = 'humanoid' if len(feet) == 2 else 'centaur' if len(feet) == 4 else 'other'
     if family != 'other' and len(cand) != len(feet):
         notes.append(f'{len(cand)} parts reach the floor; the legs taken are the mirrored ones')
@@ -101,8 +109,9 @@ def survey(d, head=None):
                 if parts_of.get(b): ch.append(b)
                 b = parent.get(b)
             legs.append(list(reversed(ch))); leg_tops.append(b)
-        for L in legs:
-            names = (['thigh'] + ['shin'] * max(0, len(L) - 2) + ['foot']) if len(L) >= 2 else ['foot']
+        for L in legs:                           # a second shin its own name (Zero's legs, a horse's hind legs)
+            names = (['thigh', 'shin'] + [f'shin {k}' for k in range(2, len(L) - 1)] + ['foot']) if len(L) >= 3 else \
+                ['thigh', 'foot'] if len(L) == 2 else ['foot']
             for x, n in zip(L, names): mainb[x] = n
         # the spine's bones with parts: those the feet hang from the pelvis (a centaur's horse); the rest named once
         # the arms are found (the chest is the one they hang from)
@@ -115,6 +124,16 @@ def survey(d, head=None):
             if b is not None and b not in mainb and b not in up:
                 mainb[b] = 'horse' if family == 'centaur' else 'pelvis'
         mainb[hb] = 'head'
+        # a centaur's horse is two bodies: the one the front legs hang from, and the hindquarters (Waltz's 0 and 22)
+        horse_side = {}
+        if family == 'centaur':
+            zc = (bz0 + bz1) / 2
+            fz = {f: centre_of(pts_of([f]))[2] for f in feet}
+            for b, n in mainb.items():
+                if n != 'horse': continue
+                under = [f for f in feet if f in subtree(b)]
+                fr = [f for f in under if fz[f] < zc]; bk = [f for f in under if fz[f] >= zc]
+                horse_side[b] = 'front' if fr and not bk else 'back' if bk and not fr else ''
         # arms: off the spine, neither the head's nor a foot's, the heaviest hanging one each side
         cands = []
         for sb in spine_path:
@@ -134,13 +153,20 @@ def survey(d, head=None):
         arm_chains = {}
         for sd, k in arms.items():
             ch, b = [], k
-            while b is not None and len(ch) < 3:
+            while b is not None and (arm_cap is None or len(ch) < arm_cap):
                 if parts_of.get(b): ch.append(b)
                 nxt = [c for c in kids.get(b, []) if pts_of(subtree(c))]
                 b = max(nxt, key=lambda c: polys_of(subtree(c))) if nxt else None
             arm_chains[sd] = ch
-            names = ['upper arm', 'forearm', 'hand'] if len(ch) == 3 else ['upper arm', 'hand'] if len(ch) == 2 else ['hand']
-            for x, n in zip(ch, names): mainb[x] = n
+            # the whole chain: a short first piece is a shoulder pad (Hayward's); past the hand, the rest are the hand's
+            span = lambda x: (lambda bb: bb[1][1] - bb[0][1])(box(pts_of([x])))
+            pad = len(ch) >= 4 and span(ch[0]) < 0.5 * span(ch[1])
+            body_ch = ch[1:] if pad else ch
+            n = len(body_ch)
+            names = (['upper arm', 'forearm'] + [f'forearm {j}' for j in range(2, n - 1)] + ['hand']) if n >= 3 else \
+                ['upper arm', 'hand'] if n == 2 else ['hand']
+            if pad: mainb[ch[0]] = 'shoulder'
+            for x, nm in zip(body_ch, names): mainb[x] = nm
         # the chest: the spine's bone with parts the arms hang from (or the lowest bone with parts above where they
         # branch); above it to the head the neck, below it the waist
         chest = None
@@ -155,8 +181,10 @@ def survey(d, head=None):
             mainb[b] = 'chest' if b == chest else 'neck' if up.index(b) > up.index(chest) else 'waist'
         main_part = {b: max(parts_of[b], key=lambda i: len(P[i][1])) for b in mainb if parts_of.get(b)}
         region_role = {'head': 'hair', 'neck': 'hair', 'chest': 'back', 'waist': 'back', 'pelvis': 'hips', 'horse': 'tail',
-                       'upper arm': 'arm extra', 'forearm': 'arm extra', 'hand': 'arm extra',
+                       'shoulder': 'arm extra', 'upper arm': 'arm extra', 'forearm': 'arm extra', 'hand': 'arm extra',
                        'thigh': 'leg extra', 'shin': 'leg extra', 'foot': 'leg extra'}
+        region_role.update({n: ('arm extra' if n.startswith('forearm') else 'leg extra') for n in mainb.values()
+                            if n.startswith(('forearm ', 'shin '))})
         for i in body:
             b = owner.get(i)
             if b in main_part and main_part[b] == i: role[i] = mainb[b]; continue
@@ -177,8 +205,13 @@ def survey(d, head=None):
             tp = top_of(pts_of(L))
             sd = 'left' if tp[0] > 0 else 'right'
             if family == 'centaur': sd = ('front ' if tp[2] < (bz0 + bz1) / 2 else 'back ') + sd
-            for b in L:
+            for b in subtree(L[0]):              # every piece under the leg (Zero's talons hang on bones of their own)
                 for i in parts_of.get(b, []): side[i] = sd
+        for b, sd in horse_side.items():
+            for i in parts_of.get(b, []): side[i] = sd
+            for x in subtree(b):                 # its tail with it
+                for i in parts_of.get(x, []):
+                    if role.get(i) == 'tail' and i not in side: side[i] = sd
         rig['chains'] = dict(root=root, spine=spine_path, legs=legs, arms=arm_chains, head=hb)
 
         def part_with(name, sd=None):
@@ -244,7 +277,8 @@ def survey(d, head=None):
         rig['complete'] = not missing
         if missing: notes.append('not measured: ' + ', '.join(missing))
     for i in real:
-        rig['parts'].append(dict(part=i, bone=owner.get(i), role='weapon' if i == M.weapon_part else role.get(i, 'other'),
+        rig['parts'].append(dict(part=i, bone=owner.get(i),
+                                 role='weapon' if i == M.weapon_part else 'gear' if i in gear else role.get(i, 'other'),
                                  side=side.get(i, ''), polygons=len(P[i][1]), free=i in free,
                                  box=[[round(v, 2) for v in c] for c in box(P[i][0])]))
     return rig

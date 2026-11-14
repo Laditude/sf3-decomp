@@ -42,9 +42,11 @@ comes, the weapon on the bone holding the weapon mount (marker 0x30, the first).
 Bones without parts are common (a shoulder joint, the root holding pelvis and chest side by side).
 
 - **Feet**: the lowest parts at the end of a chain of two or more parts. Of those, the legs are the **mirrored pair**
-  (one each side, hung as deep, the same front-to-back place); a second pair in front of or behind the first, on a
-  model deeper than 0.6 of its height, makes a centaur. A robe's hem, a staff, a bow string, a stray part at the
-  root reach the floor too (Grace, Hayward, Kate's arrow): they don't pair.
+  (one each side, hung as deep, the same front-to-back place); a second pair a fifth of the height or more in front
+  of or behind the first makes a centaur, if its legs part from the first pair's where the first pair's own legs
+  part or above (a horse's four legs meet at the horse; a talon's spur behind its toe, Zero's, Eldar's, Fynnding's,
+  parts from the toe at the ankle: two feet). A robe's hem, a staff, a bow string, a stray part at the root reach
+  the floor too (Grace, Hayward, Kate's arrow): they don't pair.
 - **Floor**: the feet's bottom (the lowest mirrored pair), not the lowest part (Hayward's hangs 13 below his feet).
 - **Legs**: from each foot up the bones with parts until a bone another foot or the head also hangs from (thigh, shin,
   foot; a centaur's hind legs have two shins). The first bone with a part above where the legs meet is the **pelvis**
@@ -52,8 +54,10 @@ Bones without parts are common (a shoulder joint, the root holding pelvis and ch
 - **Spine**: from the common root of the feet and the head down to the head; its bones with parts are named once the
   arms are found: the **chest** is the one the arms hang from, above it the **neck**, below it the **waist** (on
   Masqurin the bone between chest and head is her collar).
-- **Arms**: the heaviest chain hanging off the spine each side (by x), neither the head's nor a foot's: upper arm,
-  forearm, hand (a one-part arm, Irene's staff arm, stays one).
+- **Arms**: the heaviest chain hanging off the spine each side (by x), neither the head's nor a foot's, all of it:
+  upper arm, forearm, a second forearm piece where there is one (Hayward's), hand; a short first piece above a long
+  one is a shoulder pad (a one-part arm, Irene's staff arm, stays one). Legs likewise: thigh, shin, a second shin
+  (a centaur's hind legs, Zero's talons), foot.
 - **Extras**: every other part, by the main bone it hangs from: hair (head, neck), back (chest, waist: capes,
   quivers), hips (pelvis: skirts, belts), tail (horse), arm and leg extras; a part hanging from no main bone (Kate's
   skirt pieces under a bone of their own) by its height.
@@ -74,20 +78,31 @@ Rollie (a beast), one of Gracia's and Spiriel's tiers. Partly measured on purpos
 
 ## The fitting (weaponmodel.py)
 
+**Weapon gear** (both models): the parts missing from any of the character's other weapon slots that hang on the arm
+or from no body bone (Kate's bow limbs, which her crossbow slot lacks; her flying arrow; Justin's and Waltz's bows).
+What changes on the back or hips is the body's (Kate's quiver), except on a model that holds nothing and has no
+weapon part: its weapon is its back (Zero's, Eldar's, Fynnding's Wing slot: the wings). Found from a first survey
+whose arms stop at three pieces, so a bow in the hand isn't read as more arm; a model whose first survey places
+nothing, or whose "gear" would be most of it (Rogan's third slot), has none.
+
 **Plan**: each rig part with a main role gets the character's part of the same role and side; the character's main
-pieces the rig lacks merge into the nearest it has (no waist: into the chest); the character's extras merge into the
-rig part their region's piece went to (hair into the head, pauldrons into the upper arm); the rig's weapon and its
-**weapon gear** stay: parts missing from any of the rig character's other weapon slots that hang on the arm or from
-no body bone (Kate's bow limbs, which her crossbow slot lacks; her flying arrow). What changes between slots on the
-back or hips folds (Zero's wings, which differ in each of his slots, came along onto Obright before 14 Nov; Kate's
-quiver). The rig's other parts fold to one point and one flat polygon.
+pieces the rig lacks merge into the nearest it has (no waist: into the chest; a second forearm or shin into the
+first; a centaur's hind thigh and shins into a one-part hind leg, Primula's); the character's extras merge into the
+rig part their region's piece went to (hair into the head, pauldrons into the upper arm, a skirt into the pelvis,
+even when the character's own waist went elsewhere: Kate on Zero). The rig's weapon and weapon gear stay, the
+character's own weapon gear is left out (14 Nov: Justin and Waltz kept their bows beside the new weapon), and so
+are one or two parts lying mostly below its feet at rest, which its own animation lifts into place (Hayward's and
+Bernard's quiver: on another rig it would hang through the floor; more than two is a hem, Gracia's robe, and
+stays). The rig's other parts fold to one point and one flat polygon, the point nearest the body's upright middle
+(a wing's root, a bow's grip), hidden in the body.
 
 **Placing** (humanoids; Medion on Kate's rig taught each rule, 13 Nov):
 
 | Parts | Placed | Why |
 |---|---|---|
 | chest, waist, neck, head, their extras | on the rig's shoulder line, centred (x 0), scaled by the heights' ratio | by one shoulder the head stood off the middle; by its waist or by the rig's head it stood high or sank |
-| each arm and leg piece | its top end on the rig's joint (shoulder, elbow, wrist, hip, knee, ankle), scaled to the rig's segment (within a quarter of the body's scale) | the rig's animation bends at the rig's joints |
+| each arm and leg piece | its top end on the rig's joint (shoulder, elbow, wrist, hip, knee, ankle), turned from the character's segment direction onto the rig's, scaled to the rig's segment (within a quarter of the body's scale); feet stay flat | the rig's animation bends at the rig's joints; unturned, a limb that hung differently at rest came apart from the next when animated (Brigit, 14 Nov) |
+| arm and leg extras | with the limb piece they lie nearest | |
 | pelvis, legs | moved front to back so the hips stand under the chest as on the character's own model | Kate's legs stand 1.5 forward of her chest: Medion's top half looked behind his legs |
 | centaur on centaur | as they lie | the same skeleton (Dantares on the Bow Knight) |
 

@@ -548,7 +548,9 @@ def fold_parts(d, parts):
         pt, npt, pl, npl, at, vn = allrec[i]
         if not npt or not npl: continue
         xyz = [struct.unpack_from('>3i', m, pt + 12 * k) for k in range(npt)]
-        c = struct.pack('>3i', *(sum(p[j] for p in xyz) // npt for j in range(3)))
+        # the point nearest the body's upright middle (x 0, z 0): a wing's root, a bow's grip, in or behind the body,
+        # where the dot a folded polygon may still draw is hidden (its middle drew specks out by the wing tips)
+        c = struct.pack('>3i', *min(xyz, key=lambda p: p[0] * p[0] + p[2] * p[2]))
         poly = bytearray(m[pl:pl + 20]); struct.pack_into('>4H', poly, 12, 0, 0, 0, 0)
         rep[i] = (1, 1, (c, b'\x00\x00\x10\x00\x00\x00' if vn else b'', bytes(poly), flat or m[at:at + 12]))
     return replace_chunk(d, 2, rebuild_mesh(m, rep))

@@ -74,10 +74,39 @@ def centre_of(pts):
     (x0, y0, z0), (x1, y1, z1) = box(pts); return ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
 
 
-def survey(d, head=None):
+def survey(d, head=None, gear=(), arm_cap=None):
     """a sub-model -> its rig (rigsurvey_core.survey: the skeleton walked from the feet and the head)"""
     import rigsurvey_core
-    return rigsurvey_core.survey(d, head)
+    return rigsurvey_core.survey(d, head, gear, arm_cap)
+
+
+def changed_parts(d, others):
+    """the parts of d missing (by geometry) from any of the same character's other weapon slots: the slots number
+    their parts differently, and a part can be in one other slot and not another (Kate's bow limbs: in her shell
+    slot, not her crossbow slot)"""
+    M = x8view.Model(d)
+    sets = [{(tuple(pts), len(polys)) for pts, polys in x8view.Model(o).parts if pts} for o in others]
+    return {i for i, (pts, polys) in enumerate(M.parts) if pts and any((tuple(pts), len(polys)) not in s for s in sets)}
+
+
+def weapon_gear(d, others):
+    """the parts that belong to the weapon: changed between the character's weapon slots, and held (on an arm, past
+    its first three pieces, or hung from no body bone: bow limbs, a flying arrow). What changes on the back or hips
+    (a quiver) is the body's, unless the model holds nothing: then its weapon is its own back (Zero's wings)"""
+    if not others: return set()
+    first = survey(d, arm_cap=3)
+    if first['family'] not in ('humanoid', 'centaur'): return set()       # nothing placed: nothing told apart
+    ch = changed_parts(d, others)
+    g = {p['part'] for p in first['parts']
+         if p['part'] in ch and p['role'] != 'weapon' and (p['role'] in ('arm extra', 'other') or p.get('free'))}
+    if len(g) > 0.4 * len(first['parts']): return set()                  # never most of the body (Rogan's third slot)
+    M = x8view.Model(d)
+    if not g and (M.weapon_part is None or M.weapon_part >= len(M.parts) or not M.parts[M.weapon_part][0]):
+        # no weapon part and nothing held: the weapon is the body's own. Zero's Wing slot: his wings, two of the four
+        # pieces changed from his other slots: all four stay
+        back = {p['part'] for p in first['parts'] if p['role'] == 'back'}
+        if back & ch: g = back
+    return g
 
 
 # ---- the review sheet ---------------------------------------------------------------------------------------------
@@ -169,7 +198,9 @@ def all_rigs(disc, t, game, only=None):
             if not subs: continue
             row = next((r for r in t.stats(c) if cast.tier_of(r[1]) == tier), None)
             for w, d in subs.items():
-                try: rig = survey(d)
+                try:
+                    g = weapon_gear(d, [o for x, o in subs.items() if x != w])
+                    rig = survey(d, gear=g)
                 except Exception as e: rig = dict(family='error', notes=[str(e)], parts=[], points={}, measures={})
                 M = x8view.Model(d)
                 wt = row[0x73 + w] if row else None
