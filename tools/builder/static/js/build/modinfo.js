@@ -38,16 +38,20 @@ function dependencyRows(m) {
     rows.push({ type: 'Needs', ok: on, what: [link(r), on ? ' (on)' : ' (off: turn it on)'],
       plain: `${m.name} doesn't work without ${(store.item(r) || {}).name || r}.`, tech: `requires: ${m.id} -> ${r}; ${r} is ${on ? 'on' : 'off'}` });
   }
-  for (const r of m.needs_extensions || []) {
-    rows.push({ type: 'Needs extension', ok: store.isOn(r), what: [link(r), ' (turns on by itself)'],
-      plain: `${m.name} needs an Extension in Core. The build switches it on when this mod is on.`, tech: `needs_extensions: ${m.id} -> ${r}` });
+  // the Extensions are hidden from the tree: the mod that needs one says so here
+  const uses = new Set(m.needs_extensions || []);
+  for (const x of Object.values(cat.items)) if (x.extension && x.auto && x.auto.adds && x.id !== m.id && ((m.adds || []).includes(x.auto.adds) || (x.auto.adds === 'characters' && m.adds_characters))) uses.add(x.id);
+  for (const r of uses) {
+    const x = store.item(r), nm = ((x && x.name) || r).replace(/^./, c => c.toLowerCase());
+    rows.push({ type: 'Extension', ok: store.isOn(r), what: `Uses the ${nm} (switched on for you)`,
+      plain: `${m.name} uses the ${nm}. The build switches it on when this mod is on; you don't choose it.`, tech: `needs_extensions: ${m.id} -> ${r}; ${store.autoReason(r) || 'off'}` });
   }
   for (const c of m.conflicts || []) {
     const clash = store.isOn(m.id) && store.isOn(c);
     rows.push({ type: 'Conflict', ok: !clash, what: ['Can\'t be used with ', link(c)],
       plain: `${m.name} and ${(store.item(c) || {}).name || c} change the same thing, so only one can be on.`, tech: `conflicts: ${m.id} <-> ${c}; ${clash ? 'both on' : 'not both on'}` });
   }
-  const neededBy = Object.values(cat.items).filter(x => x.kind === 'mod' && ((x.requires || []).includes(m.id) || (x.needs_extensions || []).includes(m.id)));
+  const neededBy = Object.values(cat.items).filter(x => x.kind === 'mod' && !x.extension && ((x.requires || []).includes(m.id) || (x.needs_extensions || []).includes(m.id)));
   for (const x of neededBy) {
     rows.push({ type: 'Needed by', ok: null, what: [link(x.id), store.isOn(x.id) ? ' (on)' : ' (off)'],
       plain: `${x.name} needs ${m.name}.${store.isOn(x.id) && !store.isOn(m.id) ? ' It is on, so this one has to be.' : ''}`, tech: `requires: ${x.id} -> ${m.id}` });
