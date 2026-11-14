@@ -16,7 +16,5 @@
     "type": "project"
   },
   "x-type": "Stats",
-  "conflicts": [
-    "enemy-status"
-  ]
+  "x-decided": " 13 Nov (chat): no conflict: when Hidden Stats is on, the A/C detailed enemy pages of Enemy Status are not available (Hidden Stats removes them); Enemy Status stays in Core."
 }

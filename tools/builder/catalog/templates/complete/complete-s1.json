@@ -40,10 +40,7 @@
   ],
   "target": "none",
   "includes": [],
-  "defaults": [
-    "elbesems-light",
-    "tp-silver-beak-in-sc1"
-  ],
+  "defaults": [],
   "recipe": "complete-s1",
   "output_name": "SF3Sync Complete (Scenario 1)",
   "limits": [

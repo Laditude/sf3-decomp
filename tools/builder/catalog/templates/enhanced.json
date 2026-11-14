@@ -23,15 +23,8 @@
     "PD"
   ],
   "accepts": "all",
-  "includes": [
-    "new-opening-menu"
-  ],
-  "defaults": [
-    "elbesems-light",
-    "tp-silver-beak-in-sc1",
-    "tp-walcuray-be-quiet",
-    "widescreen"
-  ],
+  "includes": [],
+  "defaults": [],
   "targets": [
     "emulator"
   ],

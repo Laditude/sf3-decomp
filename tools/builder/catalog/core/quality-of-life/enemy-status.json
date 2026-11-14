@@ -16,8 +16,5 @@
     "type": "project"
   },
   "x-type": "Interface",
-  "conflicts": [
-    "hidden-stats"
-  ],
-  "x-decided": "13 Nov 2026 (the user, item sheet): enemies and bosses keep their usual status page, plus the in-depth pages (A/C) with the same information as the members' in-battle status pages, no friendship section unless Enemy Friendship is on; no portrait unless Sprite Portraits is installed; in battle (free look and target windows, and anywhere else an enemy summary appears); with Hidden HP the values show ?/? or ???/??? by space (Move and Luck ?/?); current values."
+  "x-decided": "13 Nov 2026 (the user, item sheet): enemies and bosses keep their usual status page, plus the in-depth pages (A/C) with the same information as the members' in-battle status pages, no friendship section unless Enemy Friendship is on; no portrait unless Sprite Portraits is installed; in battle (free look and target windows, and anywhere else an enemy summary appears); with Hidden HP the values show ?/? or ???/??? by space (Move and Luck ?/?); current values. 13 Nov (chat): no conflict: when Hidden Stats is on, the A/C detailed enemy pages of Enemy Status are not available (Hidden Stats removes them); Enemy Status stays in Core."
 }
