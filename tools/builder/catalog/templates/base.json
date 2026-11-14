@@ -60,5 +60,7 @@
     "none"
   ],
   "target": "none",
-  "developer": true
+  "developer": true,
+  "defaults": [],
+  "includes": []
 }

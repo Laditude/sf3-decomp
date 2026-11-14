@@ -40,9 +40,7 @@
   ],
   "target": "none",
   "includes": [],
-  "defaults": [
-    "elbesems-light"
-  ],
+  "defaults": [],
   "recipe": "complete-s2",
   "output_name": "SF3Sync Complete (Scenario 2)",
   "limits": [

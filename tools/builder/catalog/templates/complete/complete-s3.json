@@ -39,10 +39,7 @@
   ],
   "target": "none",
   "includes": [],
-  "defaults": [
-    "elbesems-light",
-    "tp-walcuray-be-quiet"
-  ],
+  "defaults": [],
   "recipe": "complete-s3",
   "output_name": "SF3Sync Complete (Scenario 3)",
   "limits": [
