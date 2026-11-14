@@ -8,7 +8,7 @@
   "summary": "Scenario 3 alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.",
   "description": [
     "Scenario 3 (Julian's story) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.",
-    "Only items that suit Scenario 3 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and keeps the original save."
+    "Only items that suit Scenario 3 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout."
   ],
   "changes": [
     "Scenario 3's campaign on the rebuilt engine",
@@ -73,5 +73,6 @@
       "note": "Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB."
     }
   ],
-  "fixed_cast": true
+  "fixed_cast": true,
+  "x-decided": "14 Nov 2026 (the user, open questions 19-38): a Complete Edition is one scenario as a standalone disc. It boots to that scenario's own title (not S3's), plays start to finish, ends with the COMPLETE save and the closing lines, then goes back to its own title; returning to the title during play also goes to its own title. Complete S2 ends there (S3 is not on the disc). Every Complete scenario uses S3's save layout and save version word, and the unified character table (all 60 recruitable characters in slots 0-59). New games use the scenario's own values (S1: 500 gold, Synbios alone; S2: 500 gold, Medion alone). What a COMPLETE save carries is what the original's carries."
 }

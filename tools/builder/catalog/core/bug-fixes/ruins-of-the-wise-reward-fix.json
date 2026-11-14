@@ -20,5 +20,6 @@
   "x-reference": {
     "translation_patcher_item": "Ruins of the Wise Reward Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "x-decided": "14 Nov 2026 (the user, open questions 16): the item goes to the last attacker; if their bag is full, to the force leader; if the leader's is full, to HQ. A boss that dies on its own turn with no counter (poison, say): the last attacker is the last force member who damaged it."
 }

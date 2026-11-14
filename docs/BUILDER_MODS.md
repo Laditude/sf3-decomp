@@ -200,7 +200,7 @@ it's built.
 
 | Field | Meaning |
 |---|---|
-| `includes` | mods always on with this template (locked in the tree) that are not Core. Core items are never listed: they are always on. Definitive and Enhanced include `new-opening-menu` |
+| `includes` | mods always on with this template (locked in the tree) that are not Core. Core items are never listed: they are always on |
 | `defaults` | non-Core mods on when the player first picks the template; they can turn them off. The player's choices (and target) are kept per template |
 | `default` | true on the template the builder opens on (Definitive). Without one, the first template that isn't a developer item |
 | `accepts` | `all` (any mod can be added) or `none` (the template keeps the original game) |

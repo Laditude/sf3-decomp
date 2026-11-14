@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "new-opening-menu",
+  "kind": "mod",
+  "name": "Campaign select",
+  "status": "planned",
+  "order": 60,
+  "summary": "Start game on the opening menu opens a list of the build's campaigns, then Gabriel's room.",
+  "description": [
+    "S1's intro stays the standard opening. Start game on the opening menu opens a list of the campaigns on the disc (Scenario 1, 2, 3, the Premium Disc, the chronological cut), in the style of Shining the Holy Ark's menus: the highlighted bar expands and contracts as the selection moves. The chosen campaign then goes on to Gabriel's room.",
+    "Only in builds with more than one campaign (Definitive, Enhanced); a Complete Edition boots to its own scenario's title."
+  ],
+  "changes": [
+    "The menu after Start game on the opening menu"
+  ],
+  "multi_campaign": true,
+  "x-decided": "14 Nov 2026 (the user, open questions, material 9): a Core mod; keep S1's intro as standard; Start game leads to a StHA-style campaign list (the highlighted bar expands and contracts, as SF3's), then Gabriel's room. Moved from Tweaks > Graphics and renamed (was New opening menu)."
+}

@@ -20,5 +20,6 @@
   "x-reference": {
     "translation_patcher_item": "PD Portraits",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "x-decided": "14 Nov 2026 (the user, open questions 17): make menu and status versions (64x64 and 32x32) of the Premium Disc's dialogue faces too, so they show on every screen."
 }
