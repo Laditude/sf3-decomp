@@ -223,8 +223,8 @@ def row_worker(a, row):
     print(('BAD ' if bad else 'ok  ') + line, flush=True)
 
 
+# 14 Nov 2026: 0x0600A6FC-0x0600A72A was listed here as an error loop; it is slAtan (live code), a false 'fault' in battle 69
 CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636),   # 1ST's error loops (an address error, an undefined
-         (0x0600A6FC, 0x0600A72A),                             # (12 Nov 2026: the "ADDRESS ERROR" report's own loop)
          (0x0601B38C, 0x0601B3B8), (0x060194A8, 0x060194E4),   # (13 Nov 2026) the option-on packed 1ST's moved
          (0x0601BB6C, 0x0601BBA8), (0x0601BBDC, 0x0601BC18)]   # reports: undefined instruction, DMA, slot, matrix
 CHARS, MONS = 0x06033BE0, 0x0602BAA0                           # instruction); the records (X002 export 11)
