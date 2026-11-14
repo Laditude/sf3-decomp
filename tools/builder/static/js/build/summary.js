@@ -1,68 +1,10 @@
-// The right pane, "Your build": the template, what's on, problems, the discs, the limits (shown up front, updated as
-// you choose), where the image goes, and the Build button with the reasons it can't run yet.
+// The pieces of the Review and Build steps: the limits' meters, the hardware verdict, the known issues, the changes
+// that are on, the problems with their fixes, where the image goes, and the build itself.
 
-import { h, clear, icon, badgeFor, fmtNum, toast, confirmBox } from '../dom.js';
+import { h, icon, fmtNum, toast, confirmBox } from '../dom.js';
 import { store } from '../store.js';
 import { api, pick } from '../api.js';
-import { go } from '../router.js';
 import { watchJob } from './log.js';
-
-export function mountSummary(pane) {
-  const root = h('div', { class: 'summary' });
-  pane.append(root);
-
-  function render() {
-    const plan = store.plan, cat = store.catalog;
-    if (!plan || !cat) return clear(root, h('p', { class: 'muted' }, 'Working out your build...'));
-    const p = cat.items[plan.template];
-    const running = store.job && store.job.status === 'running';
-    clear(root,
-      h('h3', null, 'Your build'),
-      // template
-      h('div', { class: 'template-card' },
-        h('div', { class: 'pname' }, icon('layers'), p.name, h('span', { style: { marginLeft: 'auto' } }, badgeFor(p.status))),
-        h('div', { class: 'muted small' }, p.summary)),
-      // the target: what the build is for. The limits and warnings follow it
-      targetBlock(plan, p, cat),
-      saveBlock(plan, cat),
-      // limits, up front: they change as you choose
-      plan.limits.length ? h('div', { class: 'sum-block' }, h('h4', null, `Limits: ${cat.targets[plan.target].name}`), plan.limits.map(meter)) : null,
-      // can it run on a real Saturn? (from the limits above, so it follows each choice)
-      hardware(plan),
-      // what's on
-      changes(plan, cat),
-      // problems
-      plan.issues.length ? h('div', { class: 'sum-block' }, h('h4', null, 'Check'), plan.issues.map(issue)) : null,
-      // the known issues of this build, folded
-      knownIssues(plan),
-      // discs
-      h('div', { class: 'sum-block' },
-        h('h4', null, 'Discs', h('a', { class: 'link', href: '#discs' }, 'Discs tab')),
-        plan.discs.map(d => h('div', { class: 'disc-row ' + (d.ok ? 'ok' : 'bad') }, icon(d.ok ? 'checkCircle' : 'xCircle'),
-          h('div', null, h('div', null, d.name, d.form === 'translated' ? ' (English translation)' : ''),
-            h('div', { class: 'what' }, d.ok ? d.game : d.why)))),
-        plan.patch ? h('div', { class: 'disc-row ' + (plan.patch.ok ? 'ok' : 'bad') }, icon(plan.patch.ok ? 'checkCircle' : 'xCircle'),
-          h('div', null, h('div', null, 'Translation patch folder'),
-            h('div', { class: 'what' }, plan.patch.ok ? plan.patch.message : (plan.patch.missing.length ? 'Lacks ' + plan.patch.missing.join(', ') : plan.patch.message)))) : null),
-      // what the build uses besides the discs
-      (plan.info || []).length ? h('div', { class: 'sum-block' }, h('h4', null, 'The rebuilt game'),
-        plan.info.map(x => h('div', { class: 'disc-row ' + (x.ok ? 'ok' : 'bad') }, icon(x.ok ? 'checkCircle' : 'xCircle'),
-          h('div', null, x.label, h('div', { class: 'what' }, x.text))))) : null,
-      // output
-      output(plan),
-      // build
-      h('div', { class: 'build-box' },
-        h('button', { class: 'btn btn-primary btn-big', type: 'button', disabled: !plan.can_build || running, onclick: () => build(plan) },
-          running ? [h('span', { class: 'spinner' }), 'Building...'] : [icon('play'), p.status === 'planned' ? `${p.name} is planned` : 'Build']),
-        plan.reasons.length ? h('ul', { class: 'reasons' }, plan.reasons.slice(0, 3).map(r => h('li', null, r)),
-          plan.reasons.length > 3 ? h('li', { class: 'muted' }, `and ${plan.reasons.length - 3} more`) : null) :
-          h('p', { class: 'muted small', style: { margin: 0 } }, 'Writes a .cue and its .bin tracks you can open in an emulator.')),
-    );
-  }
-
-  ['plan', 'job'].forEach(ev => store.on(ev, render));
-  render();
-}
 
 // the fold state survives the page redrawing on every choice
 const folds = {};
@@ -72,7 +14,7 @@ function fold(key, summary, ...kids) {
 }
 
 // "Runs on a Saturn with: ..." or "Emulator only, because: ...", one line, and the reasons in a fold
-function hardware(plan) {
+export function hardware(plan) {
   const hw = plan.hardware;
   if (!hw) return null;
   return h('div', { class: 'sum-block hw' },
@@ -85,7 +27,7 @@ function hardware(plan) {
 }
 
 // the original bugs this build still has and what its mods say they bring
-function knownIssues(plan) {
+export function knownIssues(plan) {
   const k = plan.known_issues;
   if (!k) return null;
   const orig = k.original || [], mods = k.mods || [];
@@ -105,58 +47,21 @@ function knownIssues(plan) {
       !orig.length && !mods.length ? h('p', { class: 'muted small' }, 'None known.') : null)));
 }
 
-function changes(plan, cat) {
+export function changes(plan, cat) {
   const groups = {};
   for (const id of plan.on) { const g = cat.items[id].category[0] || 'Other'; groups[g] = (groups[g] || 0) + 1; }
   const n = plan.on.length;
   return h('div', { class: 'sum-block' },
     h('h4', null, `Changes on: ${n}`),
     n ? h('div', { class: 'groups' }, Object.entries(groups).map(([g, k]) => h('div', { class: 'g' },
-      h('a', { href: '#build', onclick: e => { e.preventDefault(); store.select({ type: 'folder', path: [g] }); } }, g), h('b', null, k)))) :
-      h('p', { class: 'muted small', style: { margin: 0 } }, store.accepts() ? 'None yet: tick mods on the left.' : 'None: this template keeps the original game.'),
+      h('a', { href: '#build/mods', onclick: e => { e.preventDefault(); store.select({ type: 'folder', path: [g] }); location.hash = '#build/mods'; } }, g), h('b', null, k)))) :
+      h('p', { class: 'muted small', style: { margin: 0 } }, store.accepts() ? 'None yet: tick mods in the Mods step.' : 'None: this template keeps the original game.'),
     plan.planned.length ? h('p', { class: 'muted small', style: { margin: 0 } }, `${plan.planned.length} of them planned.`) : null,
     plan.built_in && plan.built_in.length && store.accepts() ? h('p', { class: 'muted small', style: { margin: 0 } },
       `${plan.built_in.length} patcher items are already built into the engine.`) : null);
 }
 
-// the target selector: No cartridge / 4 MB RAM cartridge / Emulator. A template may allow only some of them
-function targetBlock(plan, p, cat) {
-  const one = p.targets.length === 1;
-  return h('div', { class: 'sum-block' },
-    h('h4', null, 'Built for'),
-    h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'What the build is for' },
-      Object.keys(cat.targets).map(t => {
-        const allowed = p.targets.includes(t), on = plan.target === t;
-        return h('button', {
-          class: 'seg-btn', type: 'button', role: 'radio', 'aria-checked': String(on), disabled: !allowed || undefined,
-          title: allowed ? cat.targets[t].text : `${p.name} isn't built for this.`,
-          onclick: () => store.setTarget(t),
-        }, cat.targets[t].name);
-      })),
-    h('div', { class: 'muted small' }, cat.targets[plan.target].text),
-    one ? h('div', { class: 'muted small' }, `${p.name} is built for this target only.`) : null);
-}
-
-// where saves go: the internal memory or an external backup cartridge, as far as the target allows. The save size
-// (in the limits below) is measured against it
-function saveBlock(plan, cat) {
-  const allowed = plan.save_targets || ['internal'];
-  return h('div', { class: 'sum-block' },
-    h('h4', null, 'Saves to'),
-    h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Where the game saves' },
-      Object.keys(cat.save_targets).map(t => {
-        const ok = allowed.includes(t), on = plan.save_target === t;
-        return h('button', {
-          class: 'seg-btn', type: 'button', role: 'radio', 'aria-checked': String(on), disabled: !ok || undefined,
-          title: ok ? cat.save_targets[t].text : `${cat.targets[plan.target].name} can't save here.`,
-          onclick: () => store.setSaveTarget(t),
-        }, cat.save_targets[t].name);
-      })),
-    h('div', { class: 'muted small' }, cat.save_targets[plan.save_target].text),
-    allowed.length === 1 ? h('div', { class: 'muted small' }, `${cat.targets[plan.target].name} saves to the internal memory only.`) : null);
-}
-
-function issue(x) {
+export function issue(x) {
   const fix = x.fix && (x.fix.enable ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.toggle(x.fix.enable, true) }, 'Turn on')
     : x.fix.save_target ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.setSaveTarget(x.fix.save_target) },
         'Use ' + store.catalog.save_targets[x.fix.save_target].name.toLowerCase())
@@ -168,7 +73,7 @@ function issue(x) {
     icon(x.level === 'bad' || x.level === 'warn' ? 'alert' : 'info'), h('div', null, x.text), fix);
 }
 
-function meter(l) {
+export function meter(l) {
   const about = l.estimate ? 'about ' : '';
   if (l.text !== undefined && l.value === undefined) {
     return h('div', { class: 'meter text' }, h('div', { class: 'mtop' }, h('span', null, l.label), h('span', { class: 'mval' }, l.text)),
@@ -184,7 +89,7 @@ function meter(l) {
     l.note ? h('div', { class: 'mnote' }, l.note) : null);
 }
 
-function output(plan) {
+export function output(plan) {
   const inp = h('input', { class: 'input mono', value: plan.output_dir || '', 'aria-label': 'Folder for the finished image',
     onchange: e => store.saveSettings({ output_dir: e.target.value.trim() }) });
   return h('div', { class: 'sum-block' },
@@ -197,7 +102,7 @@ function output(plan) {
     plan.output_name ? h('div', { class: 'muted small' }, `As "${plan.output_name}.cue"`, plan.output_exists ? ' (one is already there: building replaces it)' : '') : null);
 }
 
-async function build(plan) {
+export async function build(plan) {
   let r = await api.build(store.selection(), false);
   if (r.exists) {
     if (!await confirmBox('Replace the image?', `"${plan.output_name}" is already in that folder. Building again replaces it.`, 'Replace')) return;

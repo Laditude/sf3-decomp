@@ -1,0 +1,167 @@
+// Step 1, "Link": the template (left: tiles, the chosen one lit) and "Link your discs" (right): one path field per disc,
+// the translation's patch folder, the folder the finished image goes to and the builder's work folder, each with a green
+// check when it is right and a Browse button; then the language the build's text will have.
+
+import { h, clear, icon, toast } from '../dom.js';
+import { store } from '../store.js';
+import { api, pick } from '../api.js';
+import { textLanguage } from './common.js';
+
+const TILE_ICON = { definitive: 'layers', enhanced: 'sliders', base: 'box', 'complete-s1': 'disc', 'complete-s2': 'disc', 'complete-s3': 'disc', 'complete-pd': 'disc' };
+
+const EXPECT = {
+  S1: 'the US release, MK-81383 version 1.001',
+  S2: 'the Japanese disc, GS-9188 version 2.000',
+  S3: 'the Japanese disc, GS-9203 version 1.001',
+  PD: 'the Japanese disc, 6106979 version 1.000',
+};
+
+export function mountLink(page) {
+  const left = h('section', { class: 'panel wiz-left', 'aria-labelledby': 'link-h-tpl' });
+  const right = h('section', { class: 'panel wiz-right', 'aria-labelledby': 'link-h-disc' });
+  page.append(h('div', { class: 'wiz-cols link-cols' }, left, right));
+
+  function render() {
+    if (!store.catalog) return;
+    const focus = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.k;
+    clear(left, templatePanel());
+    clear(right, folderPanel());
+    if (focus) { const f = page.querySelector(`[data-k="${CSS.escape(focus)}"]`); if (f) f.focus(); }
+    requestAnimationFrame(() => page.querySelectorAll('.lf-input input').forEach(i => { if (document.activeElement !== i) i.scrollLeft = i.scrollWidth; }));
+  }
+
+  // ---- left: the templates
+  function templatePanel() {
+    const tiles = store.templates().filter(m => !m.developer || store.showDeveloper());
+    const cur = store.templateItem();
+    const choose = (m) => { store.setTemplate(m.id); render(); };
+    const grid = h('div', { class: 'tiles', role: 'radiogroup', 'aria-label': 'Template' }, tiles.map(m => h('button', {
+      class: 'tile' + (m.id === store.template ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': String(m.id === store.template),
+      tabindex: m.id === store.template ? '0' : '-1', dataset: { k: 't:' + m.id }, title: m.summary || '',
+      onclick: () => choose(m),
+      onkeydown: e => {
+        const i = tiles.indexOf(m);
+        const step = { ArrowRight: 1, ArrowDown: 2, ArrowLeft: -1, ArrowUp: -2 }[e.key];
+        if (!step) return;
+        const n = tiles[i + step];
+        if (n) { e.preventDefault(); choose(n); requestAnimationFrame(() => { const t = page.querySelector(`[data-k="t:${CSS.escape(n.id)}"]`); if (t) t.focus(); }); }
+      },
+    }, icon(TILE_ICON[m.id] || 'layers', 'tile-icon'), h('span', { class: 'tile-name' }, m.name),
+      m.status === 'planned' ? h('span', { class: 'tile-tag' }, 'Planned') : null,
+      m.developer ? h('span', { class: 'tile-tag dev' }, 'Developer') : null)));
+    const need = cur ? (cur.discs || []).map(s => store.catalog.slots[s]) : [];
+    return [
+      h('h3', { class: 'gold', id: 'link-h-tpl' }, 'Select a template'),
+      grid,
+      cur ? h('div', { class: 'tpl-note' },
+        h('p', null, cur.summary),
+        need.length ? h('p', { class: 'small muted' }, 'Needs: ', need.join(', '), '.') : null,
+        cur.status === 'planned' ? h('p', { class: 'small planned-note' }, icon('info'), ' Planned: you can plan with it, but it can\'t be built yet.') : null) : null,
+      h('label', { class: 'check small dev-check' },
+        h('input', { type: 'checkbox', checked: store.showDeveloper(), onchange: e => store.setShowDeveloper(e.target.checked) }),
+        'Show developer items (the Base template, the Debug mods)'),
+    ];
+  }
+
+  // ---- right: the folders
+  function field({ key, label, tag, value, placeholder, mark, detail, onSet, browse, readonly, button }) {
+    const inp = h('input', { class: 'input mono', value: value || '', placeholder, readonly: readonly || undefined, dataset: { k: key },
+      'aria-label': label, onchange: e => onSet && onSet(e.target.value.trim()) });
+    const m = { ok: ['checkCircle', 'Right'], bad: ['xCircle', 'Problem'], warn: ['alert', 'Check this'], none: ['dots', 'Not set'] }[mark || 'none'];
+    return h('div', { class: 'lf' },
+      h('div', { class: 'lf-label' }, h('span', null, label), tag),
+      h('div', { class: 'lf-row' },
+        h('div', { class: 'lf-input ' + (mark || 'none') }, h('span', { class: 'lf-mark', title: m[1] }, icon(m[0]), h('span', { class: 'sr' }, m[1])), inp),
+        button || h('button', { class: 'btn', type: 'button', dataset: { k: key + ':b' }, 'aria-label': `Browse for ${label}`, onclick: async () => {
+          try { const p = await pick(browse.kind, inp.value, browse.title); if (p) onSet(p); } catch (e) { toast(e.message); }
+        } }, 'Browse')),
+      detail ? h('div', { class: 'lf-detail ' + (mark === 'bad' ? 'bad' : mark === 'warn' ? 'warn' : '') }, detail) : null);
+  }
+
+  function discField(slot) {
+    const d = store.discs && store.discs.discs[slot];
+    const t = store.templateItem();
+    const needed = t && (t.discs || []).includes(slot);
+    let mark = 'none', detail = '';
+    if (d) {
+      const set = d.path && d.path !== '.';
+      const wrong = d.state === 'ok' && d.slot !== slot;
+      if (wrong) { mark = 'bad'; detail = `This is ${store.catalog.slots[d.slot]}, not ${store.catalog.slots[slot]}.`; }
+      else if (d.state === 'ok') { mark = 'ok'; detail = d.summary; }
+      else if (d.state === 'other-version') { mark = 'warn'; detail = d.message || d.summary; }
+      else if (!set) { mark = 'none'; detail = `Either the original disc (${EXPECT[slot]}) or the translation's English image of it.`; }
+      else { mark = 'bad'; detail = d.message || d.summary || 'Not found.'; }
+    }
+    return field({
+      key: 'disc:' + slot, label: store.catalog.slots[slot], placeholder: 'Path to the .cue, .bin or .iso',
+      tag: needed ? h('span', { class: 'badge accent' }, `Needed by ${t.name}`) : h('span', { class: 'badge' }, `Not used by ${t ? t.name : 'this template'}`),
+      value: d && d.path && d.path !== '.' ? d.path : '', mark, detail,
+      onSet: async p => { try { const r = await store.setDisc(slot, p); if (r.state !== 'ok') toast(`${store.catalog.slots[slot]}: ${r.message || r.summary}`); } catch (e) { toast(e.message); } },
+      browse: { kind: 'disc', title: `Choose your ${store.catalog.slots[slot]} disc image` },
+    });
+  }
+
+  function patchField() {
+    const p = store.discs && store.discs.patch;
+    const set = p && p.path && p.path !== '.';
+    return field({
+      key: 'patch', label: 'Translation patch folder', placeholder: "The patcher's Patches folder",
+      tag: h('span', { class: 'badge' }, p && p.state === 'ok' ? 'Linked' : 'Not linked'),
+      value: set ? p.path : '', mark: !p ? 'none' : p.state === 'ok' ? 'ok' : set ? 'bad' : 'none',
+      detail: !p ? '' : p.state === 'ok' ? `English text and the engine changes it needs (${p.items.length} patch items found). Nothing else from the patcher is used.` :
+        set ? (p.message || 'Not found.') : 'English text and the engine changes it needs. Your own download from the SF3 Translation Project: the builder never supplies it.',
+      onSet: async x => { try { await store.setPatch(x); } catch (e) { toast(e.message); } },
+      browse: { kind: 'folder', title: "Choose the translation's Patches folder" },
+    });
+  }
+
+  function outputField() {
+    const s = store.settings || {};
+    const plan = store.currentPlan();
+    return field({
+      key: 'output', label: 'Output folder', placeholder: 'Where the finished disc image goes',
+      value: s.output_dir || '', mark: s.output_dir ? 'ok' : 'bad',
+      detail: plan && plan.output_name ? `The image is named "${plan.output_name}" (a .cue and its .bin tracks).` : 'The finished .cue and .bin tracks go here.',
+      onSet: x => store.saveSettings({ output_dir: x }),
+      browse: { kind: 'folder', title: 'Where should the builder save the disc image?' },
+    });
+  }
+
+  function workField() {
+    return field({
+      key: 'work', label: 'Work folder', value: store.info.data_dir || '', mark: store.info.data_dir ? 'ok' : 'none', readonly: true,
+      detail: "The builder's own files: your settings, your mods and the cache of what it has already rebuilt. Where it lives depends on how the builder was started, so it is shown, not changed here.",
+      button: h('button', { class: 'btn', type: 'button', 'aria-label': 'Show the work folder', onclick: () => api.reveal(store.info.data_dir) }, 'Show'),
+    });
+  }
+
+  function folderPanel() {
+    const lang = textLanguage();
+    return [
+      h('h3', { class: 'gold', id: 'link-h-disc' }, 'Link your discs'),
+      h('p', { class: 'small muted lead-s' }, 'The builder reads the game from your own discs; nothing from Sega comes with it. Each slot takes the original disc or the translation\'s English image of it. ',
+        h('a', { href: '#discs' }, 'Look for discs in a folder')),
+      ['S1', 'S2', 'S3', 'PD'].map(discField),
+      patchField(),
+      h('hr', { class: 'wiz-rule' }),
+      h('h3', { class: 'gold' }, 'Folders'),
+      outputField(),
+      workField(),
+      h('hr', { class: 'wiz-rule' }),
+      h('h3', { class: 'gold' }, 'Text language'),
+      h('div', { class: 'lang-row' },
+        h('span', { class: 'lang-flag ' + lang.code.toLowerCase(), 'aria-hidden': 'true' }, lang.code),
+        h('div', null, h('b', null, lang.label), h('div', { class: 'small muted' }, lang.note))),
+    ];
+  }
+
+  ['catalog', 'discs', 'plan', 'selection'].forEach(ev => store.on(ev, render));
+  // turning developer items off while a developer template is chosen moves to the first ordinary template
+  store.on('developer', () => {
+    const p = store.templateItem();
+    if (p && p.developer && !store.showDeveloper()) { const next = store.templates().find(x => !x.developer); if (next) store.setTemplate(next.id); }
+    render();
+  });
+  render();
+  return { onShow: render };
+}
