@@ -49,7 +49,8 @@
 
 /* OPT_FIX_KRAKEN_SLOW (options.h): records 0xA4 Dark Kraken and 0xCA Tentacle Arm take Slow and Support (+0x3E, +0x3F;
  * 0 and 0 on the disc) at 20 % (here, before the functions: data, no function's text) */
-#if OPT_FIX_KRAKEN_SLOW
+#if OPT_FIX_KRAKEN_SLOW && !OPT_WIDE_MONSTER_IDS      /* with the Extension the rows are the battle's bank: the fix is in the bank file
+                                                       (tools/data/monsters.py bank_rows) */
 DATA_AT(0x060A3F9E) const u8 x019_kraken_slow_a4[2] = { 20, 20 };     /* 0x060A0EB0 + 76 x 0xA4 + 0x3E */
 DATA_AT(0x060A4AE6) const u8 x019_kraken_slow_ca[2] = { 20, 20 };     /* 0x060A0EB0 + 76 x 0xCA + 0x3E */
 #endif
