@@ -1,0 +1,42 @@
+"""Tiny checks of two build-tool refusals (15 Nov 2026 code review): decomp_image.py --file (a replacement file of another
+size than the disc's) and hybrid.helper_slots (a HELPER whose host is not compiled from C, or is kept original).
+python tools/decomp/build_tools_test.py -> 'ok'"""
+import os, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'tools', 'sh2')]
+import decomp_image, hybrid, build_disc, x5lib
+
+
+def refused(fn, *args):
+    try:
+        fn(*args)
+    except SystemExit as e:
+        return str(e)
+    return None
+
+
+def main():
+    # helper_slots: host 0x100 (slot to 0x200), helper at 0x1C0
+    sl = {0x100: 0x200, 0x200: 0x300}
+    assert refused(hybrid.helper_slots, dict(sl), {0x1C0}) is None
+    s2 = dict(sl); hybrid.helper_slots(s2, {0x1C0}, {0x100, 0x1C0}, set())
+    assert s2[0x100] == 0x1C0 and s2[0x1C0] == 0x200
+    assert 'kept original' in refused(hybrid.helper_slots, dict(sl), {0x1C0}, {0x100, 0x1C0}, {0x100})
+    assert 'not compiled from C' in refused(hybrid.helper_slots, dict(sl), {0x1C0}, {0x1C0}, set())
+    assert 'not a 4-aligned' in refused(hybrid.helper_slots, dict(sl), {0x201}, {0x100}, set())
+    assert 'not a 4-aligned' in refused(hybrid.helper_slots, dict(sl), {0x200 + 0x100}, {0x100}, set())
+    # decomp_image.check_file_size: the base image's own SOUND.ENV size passes, a byte more or less is refused
+    track1 = build_disc.parse_cue(x5lib.cue(x5lib.original('S3')))[0]['file']
+    iso, ents = x5lib.disc_files(track1)
+    e = next(e for e in ents if e['name'].upper().split(';')[0] == 'SOUND.ENV')
+    d = tempfile.mkdtemp()
+    for delta, ok in ((0, True), (1, False), (-1, False)):
+        p = os.path.join(d, f'f{delta}')
+        open(p, 'wb').write(bytes(e['size'] + delta))
+        r = refused(decomp_image.check_file_size, track1, 'sound.env', p)
+        assert (r is None) == ok, (delta, r)
+    assert 'no such file' in refused(decomp_image.check_file_size, track1, 'NOPE.BIN', p)
+    print('ok')
+
+
+main()
