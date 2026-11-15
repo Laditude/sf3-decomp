@@ -1098,7 +1098,7 @@ ORIG(0x0606A29C) void x011_readout(s32 side)
         w = x003_msg_width(0x137);
         x011_name_arg(*(s32 *)(S + 0xFC), 0);
         x003_text_at(0x137, *(u32 *)S, 1, 0);
-        k = MON_ID(x002_record(*(s32 *)(S + 0xFC))) + 0x19F;
+        k = MON_CLASS_MSG(MON_ID(x002_record(*(s32 *)(S + 0xFC))));
         cw = x003_msg_width(k);
         x003_text_at(k, *(u32 *)S, w + 9, 0);
     }
@@ -1158,7 +1158,7 @@ ORIG(0x0606A550) s32 x011_name_width(s32 side)
     if (S[0x103] == 0) {
         x011_name_arg(*(s32 *)(S + 0xFC), 0);
         a = x003_msg_width(0x137);
-        b = x003_msg_width(MON_ID(x002_record(*(s32 *)(S + 0xFC))) + 0x19F);
+        b = x003_msg_width(MON_CLASS_MSG(MON_ID(x002_record(*(s32 *)(S + 0xFC)))));
     }
     w = a + b;
     if (S[0x103] == 1) return (s16)(w + 10);

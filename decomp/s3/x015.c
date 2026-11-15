@@ -400,7 +400,7 @@ ORIG(0x0609F214) s32 x015_name_width(u32 unit, s32 side)
             wmin = MEM32(base);
             x015_text_param(MEM32(who), 0);
             text = x003_export29(0x137);
-            text = x003_export29(MON_ID(s3_unit_record(MEM32(who))) + 0x19F);
+            text = x003_export29(MON_CLASS_MSG(MON_ID(s3_unit_record(MEM32(who)))));
         }
     }
     wmin += 94;

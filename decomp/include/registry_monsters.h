@@ -167,12 +167,16 @@ MON_INL const MonLook *mon_look_of_model(u16 model)
 {
     const u8 *b = MON_LOOK_BLOCK;
     const MonLook *rows = (const MonLook *)(b + 8);
+    const MonLook *first = 0;
     u32 i, n;
     if (*(const u32 *)b != MON_LOOK_MAGIC) return 0;
     n = *(const u16 *)(b + 4);
     for (i = 0; i < n; i++)
-        if (rows[i].model == model) return &rows[i];
-    return 0;
+        if (rows[i].model == model) {
+            if (rows[i].scale) return &rows[i];      /* a row with a scale first: the first one's 0 is "not derived" (review 2, 9) */
+            if (!first) first = &rows[i];
+        }
+    return first;
 }
 
 /* the resident block from a bank (rows sorted by base id; a base twice keeps the first) */
@@ -230,8 +234,10 @@ MON_INL void mon_look_load(const u8 *bank)
  * look block's place: 0x060F9600-0x060F9CC8, in the zero run 0x060F7600-0x060F9D00 of every battle state (phase 5's scan) and
  * below SGL's matrix stack (0x060F9DA8). */
 #define MON_NAME_MARK           0x6400                  /* the first mark message; the id is msg - this */
-#define MON_NAME_SPAN           0x400                   /* 1024 ids */
-#define MON_NAME_FIRST          212                     /* the first id whose name is a mark (the original's table ends here) */
+#define MON_NAME_SPAN           MON_COUNT_WIDE          /* 1024 ids: one limit with MON_COUNT (a change of it moves the mark range) */
+#define MON_NAME_FIRST          MON_COUNT_REFERENCE     /* the first id whose name is a mark (the original's table ends here) */
+/* the item marks end at 0x63FF (x003.c ITEM_MARK); the name marks must not run into them or past the next message range */
+_Static_assert(MON_NAME_MARK >= 0x6400 && MON_NAME_MARK + MON_NAME_SPAN <= 0x6800, "the monster name marks overlap another mark range");
 #ifndef MON_NAME_ADDR
 #define MON_NAME_ADDR           0x060F9600
 #endif
@@ -246,6 +252,8 @@ _Static_assert(MON_NAME_ADDR + 8 + MON_NAME_MAX * MON_NAME_ROW <= 0x060F9DA8, "t
 /* the message of a monster type's name */
 #define MON_NAME_MSG(id)        ((id) < MON_NAME_FIRST ? (id) + 0x648 : (id) + MON_NAME_MARK)
 #define MON_NAME_IS(msg)        ((u32)((msg) - MON_NAME_MARK) < MON_NAME_SPAN)
+/* the message of a monster type's class line (X011's and X015's windows: 0x19F + the legacy id, 212 messages) */
+#define MON_CLASS_MSG(id)       ((id) < MON_NAME_FIRST ? (id) + 0x19F : (id) + MON_NAME_MARK)
 #define X003_RAW_TEXT           1
 
 /* the address of a mark's codes, or of the empty text */
@@ -254,7 +262,13 @@ MON_INL u32 mon_name_open(s32 msg)
     const u8 *b = (const u8 *)MON_NAME_ADDR;
     u32 i, n = 0;
     u16 id = (u16)(msg - MON_NAME_MARK);
-    if (*(const u32 *)b == MON_NAME_MAGIC) n = *(const u16 *)(b + 4);
+    if (*(const u32 *)b == MON_NAME_MAGIC) {
+        n = *(const u16 *)(b + 4);
+        if (n > MON_NAME_MAX) n = MON_NAME_MAX;
+    } else {                                /* no bank loaded since boot (the viewer, a scene, a save loaded into one): make the */
+        *(u32 *)(b + 0) = 0;                /* block a real empty one, so +6, the empty text, is a zero halfword (review 2, 8) */
+        *(u32 *)(b + 4) = 0;
+    }
     for (i = 0; i < n; i++)
         if (*(const u16 *)(b + 8 + i * MON_NAME_ROW) == id) return (u32)(b + 8 + i * MON_NAME_ROW + 4);
     return (u32)(b + 6);
@@ -307,6 +321,7 @@ static inline void mon_bank_load(s32 battle)
 }
 #else
 #define MON_NAME_MSG(id)        ((id) + 0x648)
+#define MON_CLASS_MSG(id)       ((id) + 0x19F)
 #define MON_NAME_IS(msg)        0
 #define mon_name_open(msg)      0u
 #define X003_RAW_TEXT           OPT_SCENARIO_BANKS

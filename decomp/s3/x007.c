@@ -549,7 +549,7 @@ ORIG(0x06054CE0) void x007_unit_sheet_load(u32 id)
     } else {
 #if OPT_WIDE_MONSTER_IDS
         s32 hud = mon_look_hud((u16)MON_ID(x002_record_stub(id)));       /* the look row's HUD figure (phase 5) */
-        p = (u8 *)0x0605CCE0 + (hud >= 0 ? hud : x005_monster_sheet(MON_ID(x002_record_stub(id)))) * 4;
+        p = (u8 *)0x0605CCE0 + (hud >= 0 && hud < 192 ? hud : x005_monster_sheet(MON_ID(x002_record_stub(id)))) * 4;   /* the table has 192 rows (review 2, 10) */
 #else
         p = (u8 *)0x0605CCE0 + x005_monster_sheet(MON_ID(x002_record_stub(id))) * 4;
 #endif
