@@ -865,7 +865,7 @@ LAB_060612d2:
   uVar2 = x002_force_nibble_get(0x8c);
   if ((uVar2 & 7) != 0) {
     iVar6 = x002_get_unit_record(0x23);
-    *(char *)(iVar6 + 0x7c) = (char)f_06062F64;
+    *(char *)(iVar6 + 0x7c) = (char)(*(volatile s16 *)0x06062F68);   /* 15 Nov 2026: the original reads the halfword at 0x06062F68 (0x060612F8); the C stored the function macro's low byte */
     *(char *)(iVar6 + 0x7e) = (char)(*(volatile s16 *)0x06062F6A);
     *(undefined1 *)(iVar6 + 0x7d) = 0;
     *(undefined4 *)(iVar6 + 0x74) = 0xf;
