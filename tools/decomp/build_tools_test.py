@@ -36,6 +36,10 @@ def main():
         r = refused(decomp_image.check_file_size, track1, 'sound.env', p)
         assert (r is None) == ok, (delta, r)
     assert 'no such file' in refused(decomp_image.check_file_size, track1, 'NOPE.BIN', p)
+    # option_index: a switch tested only inside registry_monsters.h's macros counts for the modules that use them (review 2, 12)
+    import option_index
+    mods = option_index.index()['WIDE_MONSTER_IDS']['modules']
+    for m in ('X011', 'X015', 'X044', 'X046'): assert m in mods, (m, mods)
     print('ok')
 
 
