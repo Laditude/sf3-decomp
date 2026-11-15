@@ -99,6 +99,16 @@ def sound_driver(track1, switches, work):
     return out
 
 
+def check_file_size(track1, name, path):
+    """exits unless the file at PATH is the size of the base image's file NAME (the image is built with repack off: a
+    larger file would run over the next file's sectors)"""
+    iso, ents = x5lib.disc_files(track1)
+    e = next((e for e in ents if e['name'].upper().split(';')[0] == name.strip().upper()), None)
+    if e is None: sys.exit(f'--file {name}: the base image has no such file')
+    if os.path.getsize(path) != e['size']:
+        sys.exit(f'--file {name}: {os.path.getsize(path)} bytes, the disc file {e["size"]} (the image is not repacked)')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--disc', default='S3', help='S3 (default), or S1, S2, PD in the unified image')
@@ -144,6 +154,7 @@ def main():
     for x in a.file:
         n, _, p = x.partition('=')
         if not n or not os.path.isfile(p): sys.exit(f'--file {x}: NAME=PATH of an existing file')
+        check_file_size(build_disc.parse_cue(cue)[0]['file'], n, p)
         files[n.strip().upper()] = os.path.abspath(p)
         print(f'{n.strip().upper()}: replaced by {p}')
     if a.stage_only: return

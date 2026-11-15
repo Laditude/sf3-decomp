@@ -293,6 +293,13 @@ def stamp(folder):
     open(os.path.join(folder, 'flags.txt'), 'w', encoding='utf-8', newline='\n').write(' '.join(flag_set()) + '\n')
 
 
+def clear_stamp(folder):
+    """removes FOLDER's flags stamp before its stage is rebuilt: a rebuild that fails half way must not leave the old
+    stamp over a mix of old and new files (15 Nov 2026 review)"""
+    p = os.path.join(folder, 'flags.txt')
+    if os.path.exists(p): os.remove(p)
+
+
 def check_stamp(folder, what, rep):
     """exit when FOLDER's stage was built with other flags than this run's; no stamp (built before 15 Nov 2026): said"""
     p = os.path.join(folder, 'flags.txt')
@@ -354,8 +361,10 @@ def fresh_new():
     # the module build chain at its current version (15 Nov 2026): the frozen copy's hybrid.py and relink_modules.py predated
     # DATA_AT, so a switch whose data is a DATA_AT patch (FIX_ACID_BREATH_ELEMENT, FIX_KRAKEN_SLOW) was silently left out of
     # the relinked modules. Their changes are additive (the scene tools import hybrid and keep working); the scene analysis
-    # (scenes.py) stays frozen
-    for f in ('hybrid.py', 'relink_modules.py', 'build_modules.py'):
+    # (scenes.py) stays frozen. The three files' own sibling imports are refreshed with them (classify_check, which
+    # relink_modules imports; disasm and paths come from other folders); a new import of any other tools/decomp file
+    # must be added here (15 Nov 2026 review)
+    for f in ('hybrid.py', 'relink_modules.py', 'build_modules.py', 'classify_check.py'):
         shutil.copy2(os.path.join(ROOT, 'tools', 'decomp', f), os.path.join(NEW, 'tools', 'decomp', f))
     dst = os.path.join(NEW, 'decomp')
     if os.path.exists(dst): shutil.rmtree(dst)
@@ -365,6 +374,7 @@ def fresh_new():
 
 
 def build(copy, what, out, opt=False):
+    clear_stamp(out)
     extra = {'SCENES_CACHE': CACHE}
     if opt:
         if not os.path.exists(os.path.join(copy, 'decomp', 'include', 'banks_map.h')):
@@ -509,6 +519,7 @@ def relink(a):
     relink_modules.PACKED = packed
     relink_modules.mods(packed)
     out = os.path.join(BANKS, 'new_opt', 'relinked')
+    clear_stamp(out)
     pins = {m: v.get('pins', []) for m, v in json.load(open(os.path.join(WORK, 'decomp_build', 'S3', 'modules_relinked',
                                                                          'scan.json')))['modules'].items()}
     man, bad = [], {}
@@ -957,6 +968,7 @@ def bank_head(bank, source, first, resident, n_rows, n_transitions, n_portals, n
 
 def banks(a):
     os.makedirs(OUT_BANKS, exist_ok=True)
+    clear_stamp(OUT_BANKS)
     ids, reuse, s1, nxt = plan()
     j, names, bd, offs = port()
     img = unified_to_image(ids, names)

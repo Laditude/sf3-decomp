@@ -386,12 +386,19 @@ def slots(data, base, extra=(), middle=()):
 # function's slot (the original's code there is replaced by that function's shorter C), and takes the slot from addr
 # to that slot's end, the function before it the slot up to addr. With the option off the C defines no such function and
 # nothing changes (the marks are read only for functions the C defines).
-def helper_slots(sl, helpers):
-    """the slots of HELPER() functions cut out of the tail of the slot holding them (sl changed in place)"""
+def helper_slots(sl, helpers, defined=None, kept=()):
+    """the slots of HELPER() functions cut out of the tail of the slot holding them (sl changed in place). DEFINED: the
+    addresses the C defines (the host must be one: its code is then the C's, shorter than its slot's head), KEPT: the
+    functions left original (a kept host would run its original, longer code over the helper's bytes); both checked
+    when given (15 Nov 2026 review)"""
     for h in sorted(helpers):
         f = max((a for a in sl if a < h), default=None)
         if f is None or not h < sl[f] or h & 3:
             sys.exit(f'HELPER(0x{h:08X}): not a 4-aligned address inside the slot of an original function')
+        if defined is not None and f not in defined:
+            sys.exit(f'HELPER(0x{h:08X}): its host {f:08X} is not compiled from C (a function this C defines)')
+        if f in kept:
+            sys.exit(f'HELPER(0x{h:08X}): its host {f:08X} is kept original; the original code runs over the helper')
         sl[h], sl[f] = sl[f], h
 
 
@@ -567,7 +574,7 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
       defined = {int(n.split('.')[2], 16) for n, _ in orig}
       helpers = {int(x, 16) for x in re.findall(r'^\s*HELPER\((0x[0-9A-Fa-f]+)\)', marks, re.M)} & defined
       sl = slots(bytes(data), base, sorted(defined - helpers) + entries, middle)
-      helper_slots(sl, helpers)
+      helper_slots(sl, helpers, defined, kept)
       for k in [int(x, 16) for x in re.findall(r'^\s*KEEP\((0x[0-9A-Fa-f]+)\)', marks, re.M)]:   # KEEP(): a slot ends
           for a in sl:                                                                           # at the kept word
               if a <= k < sl[a]: sl[a] = k
@@ -604,6 +611,11 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
         pools += pool_keep(data, base, sl, {int(n.split('.')[2], 16) for n, _ in orig} - (kept | now), None, room)
         kept |= now                             # KEPT: compiled again (noipa), the others' sizes then packed again
         orig = compile_c()
+    for h in sorted(helpers):                    # --pack-keep may have kept a host or a helper after the check above
+        f = max(x for x in sl if x < h)
+        if f in kept or h in kept:
+            sys.exit(f'{c_file}: HELPER(0x{h:08X}): {"its host " + format(f, "08X") if f in kept else "it"} stays original '
+                     f'(kept); a HELPER function and its host must both be compiled from C')
     # a kept function runs the original's code, so what its C changes on purpose would silently not happen: a build
     # option (OPT_...) in one fails the build (8 Nov 2026; the scene C has none yet, X013's FIX_EXP_TIERS is a module's)
     carried = [a for a in sorted(kept) if 'OPT_' in function_text(src, a)]
