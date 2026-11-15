@@ -160,6 +160,24 @@ def _cart_dir_writes(blob, files, ram, offs):
 GFS_HANDLE = 0xA8   # bytes in one GFS file handle (fid, FAD, size, attributes, then the stream's FADs)
 
 
+def _other_dir_counts(ram, base):
+    """The PD's, S2's and S1's 1ST (15 Nov 2026): the words holding how many directory entries GFS loaded, as S3's
+    0x060243F0 and 0x06022630: GFS's current directory (capacity, table, count) found by its table word `base`, and the
+    word 0x230 below the table when it holds the same count (the PD 0x060243C0, S2 0x06024270; S1 has none). The
+    capacity is the word 12 below the table (S3, the PD, S2 1300, S1 1350). -> ([count addresses], count) or None"""
+    k = ram.find(struct.pack('>I', base))
+    while k >= 0:
+        if k % 4 == 0 and k + 8 <= len(ram):
+            n = struct.unpack_from('>I', ram, k + 4)[0]
+            cap = struct.unpack_from('>I', ram, base - 0x06000000 - 0x0C)[0]
+            if 0 < n <= cap and struct.unpack_from('>I', ram, k - 4)[0] == cap:
+                at = [0x06000000 + k + 4]
+                if struct.unpack_from('>I', ram, base - 0x06000000 - 0x230)[0] == n: at.append(base - 0x230)
+                return at, n
+        k = ram.find(struct.pack('>I', base), k + 1)
+    return None
+
+
 def gfs_dir_writes(blob, image, offs=None):
     """Writes that point GFS at `image`: its cached directory (FAD = LBA + 150, size per file id)
     and every open file handle (fid, FAD, size, then absolute FADs of the stream), whose FADs move
@@ -175,6 +193,7 @@ def gfs_dir_writes(blob, image, offs=None):
     base = find_gfs_dir(blob, files, offs)
     if base is None: raise RuntimeError('GFS directory table not found in work RAM')
     writes, handles = [], 0
+    other = _other_dir_counts(ram, base) if base != 0x06024620 else None
     for e in files:
         a = base + 12 * e['dirindex'] - 0x06000000
         old_fad, old_size = struct.unpack_from('>II', ram, a)
@@ -182,6 +201,8 @@ def gfs_dir_writes(blob, image, offs=None):
         writes.append((base + 12 * e['dirindex'], struct.pack('>II', new_fad, e['size'])))
         if e['dirindex'] >= struct.unpack_from('>I', ram, 0x060243F0 - 0x06000000)[0] and base == 0x06024620:
             writes.append((base + 12 * e['dirindex'] + 8, bytes(4)))      # added file: unit, gap, fn, atr 0
+        elif other and e['dirindex'] >= other[1]:
+            writes.append((base + 12 * e['dirindex'] + 8, bytes(4)))
         if old_fad == new_fad or not old_fad: continue
         key, end = struct.pack('>III', e['dirindex'], old_fad, old_size), old_fad + (old_size + 0x7FF) // 0x800
         h = ram.find(key)
@@ -195,6 +216,10 @@ def gfs_dir_writes(blob, image, offs=None):
     # entries GFS read at boot (1ST 0x06011B54 stores the count at 0x060243F0; GFS's current directory
     # 0x06022628 = capacity, table, count): an image with added files needs the bigger count in both
     count = max(e['dirindex'] for e in files) + 1
+    if other and other[1] < count:                  # the PD, S2, S1 (15 Nov 2026): the same, by _other_dir_counts
+        cap, loaded, at = w32(base - 0x0C), other[1], other[0]
+        if count > cap: raise RuntimeError(f'{count} directory entries: this disc\'s 1ST holds {cap}')
+        writes += [(a, struct.pack('>I', count)) for a in at]
     if base == 0x06024620 and w32(0x060243F0) < count <= w32(0x06024614):
         writes.append((0x060243F0, struct.pack('>I', count)))
         if w32(0x0602262C) == base and w32(0x06022630) == w32(0x060243F0):

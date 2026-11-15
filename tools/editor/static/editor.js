@@ -89,10 +89,12 @@ async function openOrig(key) {
   // the tables from the disc's own file (the bank shows the SF3Sync port's: S2 changed some of them)
   S.battle = await api(`/api/orig/${ORIG}/battleinfo/${nb ? nb.base : row}`);
   // a game scene's controls stay off except what an original battle uses: save, build, run, + Enemy
-  for (const id of ['btnSave', 'btnCheck', 'btnRun', 'btnAddActor']) $(id).disabled = false;
+  for (const id of ['btnSave', 'btnCheck', 'btnRun', 'btnAddActor', 'paintTool']) $(id).disabled = false;
   const tmp = $('scenePick').querySelector('option[data-template]'); if (tmp) tmp.remove();
   $('scenePick').value = 'orig:' + key;
   S.config.battle = await api(`/api/orig/${ORIG}/battle/${key}`);
+  const medits = await api(`/api/orig/${ORIG}/map/${key}`);   // the row's map edits (the painter: the row's own copy)
+  if (Object.keys(medits).length) S.config.map = medits; else delete S.config.map;
   S.origEvents = false; S.origOutline = $('code').value;   // (the game's own story, outlined: read only)
   S.fit = null;
   const sc = await api(`/api/orig/${ORIG}/script/${key}`);
@@ -121,11 +123,11 @@ function origFitSoon(ms = 900) {
     const seq = ++origFitSeq, key = S.orig.key;
     S.fitSig = key + JSON.stringify(S.config.battle || {});
     try {
-      const f = await api(`/api/orig/${ORIG}/fit/${key}`, { battle: S.config.battle || {}, script: S.origEvents ? $('code').value : null });
+      const f = await api(`/api/orig/${ORIG}/fit/${key}`, { battle: S.config.battle || {}, script: S.origEvents ? $('code').value : null, map: S.config.map || {} });
       if (seq !== origFitSeq || !S.orig || S.orig.key !== key) return;
       S.fit = f;
     } catch (x) { if (seq === origFitSeq) S.fit = { error: x.message }; }
-    renderFit(); syncPalette(true);
+    renderFit(); syncPalette(true); if (PAINT.tool) renderPaintBar();
   }, ms);
 }
 // a monster in this battle: 0 its sprite is on the sheet, n the bytes its sprite set takes when loaded, -1 it can't be
@@ -151,9 +153,16 @@ function fitWords(f) {
     out.push(`<div class="frow" title="The scene's memory (${kbx(m.window)}) above the battle file's own data (${kbx(m.data)}): what the battle adds (a longer warp table, its code: a script, stats, light, weather, the sprite list) and, in a shared row, the other battles' bytes"><b>${f.new ? `Row ${f.key.split('.')[0]} memory` : 'Memory for code'}</b> ${bar(used, m.room, 0.85)} ${kbx(m.free)} free of ${kbx(m.room)}`
       + (f.new ? ` <span class="dim">· ${f.row_battles.length} battle${f.row_battles.length > 1 ? 's' : ''} here; one more with every unit changed takes about ${kbx(m.battle)} (room for ${Math.max(0, Math.floor((m.free - 0x60) / m.battle))})</span>` : '') + '</div>');
   }
+  const pt = f.paint;
+  if (pt) out.push(pt.edits ? `<div class="frow" title="${esc(paintTitle(pt))}"><b>Map paint</b> ${pt.edits} edits: the row's own map ${esc(pt.file)} (${kbx(pt.edited || pt.size)}) <span class="dim">· ${pt.dir_left} files and ${Math.round(pt.cd_left / 1048576)} MB of CD left</span></div>`
+    : `<div class="frow dim" title="${esc(paintTitle(pt))}">Map unpainted: painting it gives this row its own copy (${kbx(pt.size)} on the disc; ${pt.dir_left} files left)</div>`);
   if (f.adds) out.push(`<div class="frow dim">Battle ids left ${f.ids_free} · free rows left ${f.rows_free}${f.new ? ` · <a href="#" id="bShare" title="Another battle on this row's map and sprite sheet: its own units, id, way in, exits and script">another battle in this row...</a>` : ''}</div>`);
   for (const p of f.problems || []) out.push(`<div class="frow err">${esc(p)}</div>`);
   return out.join('');
+}
+function paintTitle(pt) {                     // who keeps the original map when this row gets its own
+  const others = (pt.shared || []).map((r) => `row ${r.row} (${r.file})`);
+  return `Painting gives the row its own copy of ${pt.map} (an added file, ${pt.file}); ${others.length ? 'these keep the original: ' + others.join(', ') : 'no other row uses this map'}`;
 }
 function renderFit() {
   const el = $('origFit'); if (!el) return;
@@ -2598,6 +2607,7 @@ function editsChanged() {
   const m = S.config.map;
   if (m) { for (const k of Object.keys(m)) if (!Object.keys(m[k]).length) delete m[k]; if (!Object.keys(m).length) delete S.config.map; }
   S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); renderPaintBar(true);
+  if (S.orig) origFitSoon(1200);                     // the row's own map: its size and what is left (what fits)
 }
 const editOf = (kind, x, z) => { const m = (S.config.map || {})[kind]; return m && ek(x, z) in m ? parseNum(m[ek(x, z)]) : undefined; };
 const baseGrid = () => S.map.grids;
@@ -2608,8 +2618,10 @@ function eventAt(x, z) { const v = editOf('events', x, z); const g = baseGrid().
 // (2 per 1/16 cell). The mesh's vertex where the map has a surface mesh, else a cell's walk corner. A height edit
 // sets the mesh vertex and the four cells' walk corners there (tools/mpd/mpd_edit.py); cells keep their own
 // corners elsewhere (walk corners of neighbouring cells can differ: decks, cliffs)
-function baseVertex(x, z) {
-  const g = baseGrid(), c = g.mesh_corners && g.tiles && g.tiles.some((r) => r.some((t) => (t & 0xFF) !== 0xFF)) ? g.mesh_corners : g.height_corners;
+function baseVertex(x, z) { return gridVertex(baseGrid(), x, z); }
+function gridVertex(g, x, z) {                   // any map's grids (the copy tool reads other maps')
+  if (g._vc === undefined) g._vc = g.mesh_corners && g.tiles && g.tiles.some((r) => r.some((t) => (t & 0xFF) !== 0xFF)) ? 'mesh_corners' : 'height_corners';
+  const c = g[g._vc];
   if (x < 64 && z < 64) return c[z][x][3] / 2; if (x > 0 && z < 64) return c[z][x - 1][2] / 2;
   if (x < 64 && z > 0) return c[z - 1][x][0] / 2; return c[z - 1][x - 1][1] / 2;
 }
@@ -2753,6 +2765,8 @@ function drawPaint(c, ppc, W, H) {
         [x0, y0] = cellScreen(-0.5, i - 0.5); [x1, y1] = cellScreen(63.5, i - 0.5); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
       }
     }
+  } else if (t === 'copy') {
+    drawGhost(c, ppc, vis);
   } else if (t === 'events') {
     for (const k of Object.keys(edited('events'))) {
       const [x, z] = k.split(',').map(Number), p = vis(x, z); if (!p) continue;
@@ -2763,7 +2777,7 @@ function drawPaint(c, ppc, W, H) {
 const MOVE_NOTE = { 5: 'flying', 6: 'flying', 7: 'water' };
 function renderPaintBar(countOnly) {
   const bar = $('paintBar'), t = PAINT.tool;
-  bar.style.display = t ? '' : 'none'; if (!t) return;
+  bar.style.display = t ? '' : 'none'; if (!t) { showCopyPanel(false); return; }
   const m = S.config.map || {}, n = Object.values(m).reduce((a, o) => a + Object.keys(o).length, 0);
   if (countOnly && $('pCount')) { $('pCount').textContent = n ? `${n} map edits` : 'no map edits'; return; }
   const names = (S.map && S.map.grids && S.map.grids.terrain_names) || {};
@@ -2793,6 +2807,8 @@ function renderPaintBar(countOnly) {
         ${tx.rotation ? `<label>turn <select id="pRot">${['0', '90 left', '180', '90 right'].map((n, k) => `<option value="${k}" ${k === PAINT.rot ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '<span class="dim">(this map has no tile rotation)</span>'}
         <span class="dim">texture ${sel === null ? '-' : sel}; Ctrl+click a cell picks its tile; ${tx.textures} textures loaded, ${tx.ids.length} usable on tiles</span>`;
     }
+  } else if (t === 'copy') {
+    h = copyBar();
   } else if (t === 'events') {
     h = `<select id="pEt">${[[0, 'clear'], [1, 'exit (door k)'], [2, 'step-on'], [3, 'examine / chest'], [5, 'prefetch']].map(([v, l]) => `<option value="${v}" ${v === PAINT.evType ? 'selected' : ''}>${l}</option>`).join('')}</select>
       id <input id="pEi" type="number" min="0" max="15" value="${PAINT.evId}" style="width:50px"> <span class="dim">(an exit needs a link for its door in the scene's links; chests have their own tool)</span>`;
@@ -2800,7 +2816,11 @@ function renderPaintBar(countOnly) {
   const brushes = [['pen', 'pen', 'one cell (or corner) at a time; drag to paint a line'], ['pen3', '3x3', 'a 3 x 3 brush'],
     ['rect', 'box', 'drag a rectangle; it fills on release'], ['fill', 'fill', 'the connected cells showing the same value (not for heights)']];
   const bb = `<span class="brushes">${brushes.map(([k, nm, tip]) => `<button class="br ${PAINT.brush === k ? 'on' : ''}" data-b="${k}" title="${tip}">${nm}</button>`).join('')}</span>`;
-  bar.innerHTML = bb + h + ` <span class="spacer"></span><span id="pCount" class="dim">${n ? n + ' map edits' : 'no map edits'}</span>
+  const cost = S.orig && S.fit && S.fit.paint ? `<div class="paintcost ${S.fit.paint.problems.length ? 'err' : 'dim'}" title="${esc(paintTitle(S.fit.paint))}">`
+    + `${S.fit.paint.edits ? `This battle's row has its own map, ${esc(S.fit.paint.file)} (${kbx(S.fit.paint.edited || S.fit.paint.size)})` : `Painting gives this battle's row its own copy of ${esc(S.fit.paint.map || 'its map')} (${kbx(S.fit.paint.size)} on the disc)`}`
+    + `; ${(S.fit.paint.shared || []).length ? `${S.fit.paint.shared.length} other row${S.fit.paint.shared.length > 1 ? 's keep' : ' keeps'} the original` : 'no other row uses it'}`
+    + ` · ${S.fit.paint.dir_left} files and ${Math.round(S.fit.paint.cd_left / 1048576)} MB of CD left${S.fit.paint.problems.length ? ' · ' + esc(S.fit.paint.problems.join('; ')) : ''}</div>` : '';
+  bar.innerHTML = cost + (t === 'copy' ? '' : bb) + h + ` <span class="spacer"></span><span id="pCount" class="dim">${n ? n + ' map edits' : 'no map edits'}</span>
     <span class="dim">Alt: restore the map's own; Ctrl+click: pick; Shift+drag: pan; Ctrl+Z: undo</span> <button id="pClear" title="Remove this tool's edits">Clear</button>`;
   for (const b of bar.querySelectorAll('.br')) b.onclick = () => { PAINT.brush = b.dataset.b; renderPaintBar(); };
   for (const b of bar.querySelectorAll('.sw')) b.onclick = () => { PAINT.terrain = +b.dataset.t; renderPaintBar(); };
@@ -2814,7 +2834,257 @@ function renderPaintBar(countOnly) {
   if ($('pFv')) $('pFv').onchange = () => { PAINT.flipV = $('pFv').checked; };
   if ($('pRot')) $('pRot').onchange = () => { PAINT.rot = +$('pRot').value; };
   if ($('pEi')) $('pEi').onchange = () => { PAINT.evId = Math.max(0, Math.min(15, +$('pEi').value)); };
-  $('pClear').onclick = () => { if (S.config.map) delete S.config.map[t]; editsChanged(); drawMap(); };
+  $('pClear').onclick = () => { if (S.config.map) { if (t === 'copy') delete S.config.map; else delete S.config.map[t]; } editsChanged(); drawMap(); histCheck(); };
+  if (t === 'copy') { $('pClear').title = 'Remove every map edit (all the painters\' and the pastes\')'; wireCopyBar(); }
+  showCopyPanel(t === 'copy' && COPY.open);
+}
+
+// ---- copy from a map (15 Nov 2026): the painters' copy tool. A map's overhead view in a panel over the map (this map,
+// or any map of the four discs: the maps page's list); drag a box there to copy its cells, then click the map to paste
+// them (the box's middle at the cell clicked). From another map only its shape comes (corner heights, terrain, slopes:
+// each map has its own textures); from this map its textures too. Event cells only with their box ticked. Map models
+// (trees, houses) never come: they are not cells. The copy turns and flips before it is pasted; its heights are moved
+// to this map's ground where the box lands (the mean of the box's edge) unless that box is unticked, plus the offset
+const COPY = { open: false, srcKey: '', name: '', g: null, img: null, view: null, sel: null, drag: null, clip: null, maps: null, forMap: null,
+  layers: { heights: true, terrain: true, slope: true, tiles: true, events: false }, level: true, off: 0 };
+function gridCellToImg(g, x, z) {
+  const ux = (x + 0.5) * UNIT, uz = (z + 0.5) * UNIT, w = g.world_to_pixel;
+  if (w && w.matrix) { const m = w.matrix; return [m[0] * ux + m[1] * uz + m[2], m[3] * ux + m[4] * uz + m[5]]; }
+  const ppc = g.px_per_cell || 16; return [x * ppc + ppc / 2, z * ppc + ppc / 2];
+}
+function gridImgToCell(g, px, py) {
+  const w = g.world_to_pixel;
+  if (w && w.matrix) {
+    const m = w.matrix, det = m[0] * m[4] - m[1] * m[3], a = px - m[2], b = py - m[5];
+    return [(m[4] * a - m[1] * b) / det / UNIT - 0.5, (-m[3] * a + m[0] * b) / det / UNIT - 0.5];
+  }
+  const ppc = g.px_per_cell || 16; return [px / ppc - 0.5, py / ppc - 0.5];
+}
+function ensureCopyPanel() {
+  if ($('copyPanel')) return;
+  const d = document.createElement('div'); d.id = 'copyPanel'; d.className = 'copypanel'; d.style.display = 'none';
+  d.innerHTML = `<div class="cphead"><b>Copy from</b> <select id="cpSrc"><option value="">this map (its textures too)</option></select>
+    <button id="cpClose" title="Hide the panel (the copy is kept)">&times;</button></div><canvas id="cpCv" width="320" height="320"></canvas>
+    <div id="cpNote" class="cpnote dim">drag a box to copy it · wheel zooms · Shift+drag or right-drag pans</div>`;
+  $('mapWrap').appendChild(d);
+  $('cpClose').onclick = () => { COPY.open = false; showCopyPanel(false); renderPaintBar(); };
+  d.querySelector('.cphead').onmousedown = (e) => {      // drag the panel by its title, off the part of the map you paste on
+    if (e.target.closest('select,button')) return;
+    const wrap = $('mapWrap').getBoundingClientRect(), r = d.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    const move = (ev) => { d.style.left = Math.max(0, Math.min(wrap.width - 40, ev.clientX - wrap.left - dx)) + 'px'; d.style.top = Math.max(0, Math.min(wrap.height - 30, ev.clientY - wrap.top - dy)) + 'px'; d.style.right = 'auto'; };
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up); e.preventDefault();
+  };
+  $('cpSrc').onchange = () => copySource($('cpSrc').value);
+  const cv = $('cpCv'), cell = (e) => { const r = cv.getBoundingClientRect(); const [ix, iy] = cpToImg(e.clientX - r.left, e.clientY - r.top);
+    return gridImgToCell(COPY.g, ix, iy).map((v) => Math.max(0, Math.min(63, Math.round(v)))); };
+  cv.oncontextmenu = (e) => e.preventDefault();
+  cv.onmousedown = (e) => {
+    if (!COPY.g || !COPY.view) return;
+    if (e.shiftKey || e.button === 2) { COPY.pan = { x: e.clientX, y: e.clientY, px: COPY.view.px, py: COPY.view.py }; return; }
+    if (e.button !== 0) return;
+    const c = cell(e); COPY.drag = { a: c, b: c }; drawCopyPanel();
+  };
+  window.addEventListener('mousemove', (e) => {
+    if (COPY.pan) { COPY.view.px = COPY.pan.px - (e.clientX - COPY.pan.x) / COPY.view.zoom; COPY.view.py = COPY.pan.py - (e.clientY - COPY.pan.y) / COPY.view.zoom; drawCopyPanel(); }
+    else if (COPY.drag) { COPY.drag.b = cell(e); drawCopyPanel(); }
+  });
+  window.addEventListener('mouseup', () => {
+    if (COPY.pan) { COPY.pan = null; return; }
+    if (!COPY.drag) return;
+    const { a, b } = COPY.drag; COPY.drag = null;
+    makeClip(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]));
+  });
+  cv.onwheel = (e) => {
+    if (!COPY.view) return; e.preventDefault();
+    const r = cv.getBoundingClientRect(), sx = e.clientX - r.left, sy = e.clientY - r.top, [ix, iy] = cpToImg(sx, sy);
+    COPY.view.zoom = Math.max(0.1, Math.min(8, COPY.view.zoom * (e.deltaY < 0 ? 1.25 : 0.8)));
+    COPY.view.px = ix - sx / COPY.view.zoom; COPY.view.py = iy - sy / COPY.view.zoom; drawCopyPanel();
+  };
+}
+async function showCopyPanel(on) {
+  if (!on) { if ($('copyPanel')) $('copyPanel').style.display = 'none'; return; }
+  ensureCopyPanel(); const panel = $('copyPanel');
+  if (panel.style.display !== 'none') return;
+  panel.style.display = '';
+  const here = S.map && S.map.key;
+  if (COPY.forMap !== here) {                      // another scene or battle: "this map" is another map now
+    COPY.forMap = here; if (!COPY.srcKey) { COPY.g = null; COPY.sel = null; if (COPY.clip && COPY.clip.same) COPY.clip = null; }
+  }
+  if (!COPY.maps) {
+    COPY.maps = await api('/api/maps').catch(() => []);
+    const sel = $('cpSrc'), groups = {};
+    for (const m of COPY.maps) (groups[m.tag] = groups[m.tag] || []).push(m);
+    for (const tag of ['S1', 'S2', 'S3', 'PD']) {
+      if (!groups[tag]) continue;
+      const og = document.createElement('optgroup'); og.label = { S1: 'Scenario 1', S2: 'Scenario 2', S3: 'Scenario 3', PD: 'Premium Disc' }[tag];
+      for (const m of groups[tag].sort((a, b) => a.name.localeCompare(b.name))) {
+        const places = [...new Set(m.rows.filter((r) => r.place).sort((a, b) => b.battle - a.battle).map((r) => r.place))].slice(0, 2);
+        const o = document.createElement('option'); o.value = m.key;
+        o.textContent = `${m.name.replace(/\.MPD$/, '')}${places.length ? ' - ' + places.join(', ') : ''}${m.battles ? ` (${m.battles} battle${m.battles > 1 ? 's' : ''})` : ''}`;
+        og.appendChild(o);
+      }
+      sel.appendChild(og);
+    }
+    sel.value = COPY.srcKey;
+  }
+  if (!COPY.g) copySource(COPY.srcKey); else drawCopyPanel();
+}
+async function copySource(key) {
+  COPY.srcKey = key; COPY.g = null; COPY.img = null; COPY.view = null; COPY.sel = null; drawCopyPanel();
+  $('cpNote').textContent = 'loading the map...';
+  const r = key ? await api('/api/mapkey/' + key).catch((x) => ({ available: false, reason: x.message })) : S.map;
+  if (COPY.srcKey !== key) return;
+  if (!r || !r.available) { $('cpNote').textContent = (r && r.reason) || 'this map has no render'; return; }
+  COPY.g = r.grids; COPY.name = key ? (COPY.maps || []).filter((m) => m.key === key).map((m) => `${m.tag} ${m.name.replace(/\.MPD$/, '')}`)[0] || key : 'this map';
+  const im = new Image();
+  im.onload = () => { if (COPY.srcKey !== key) return; COPY.img = im; fitCopyView(); drawCopyPanel();
+    $('cpNote').textContent = (key ? 'its shape comes: corner heights, terrain, slopes (its textures are its own) · ' : '') + 'drag a box to copy it · wheel zooms · Shift+drag or right-drag pans'; };
+  im.src = (r.images && (r.images.composite || r.images.ground)) || '';
+}
+function fitCopyView() {
+  const cv = $('cpCv'), im = COPY.img, z = Math.min(cv.width / im.width, cv.height / im.height);
+  COPY.view = { zoom: z, px: -(cv.width / z - im.width) / 2, py: -(cv.height / z - im.height) / 2 };
+}
+const cpToImg = (sx, sy) => [sx / COPY.view.zoom + COPY.view.px, sy / COPY.view.zoom + COPY.view.py];
+const cpToScreen = (ix, iy) => [(ix - COPY.view.px) * COPY.view.zoom, (iy - COPY.view.py) * COPY.view.zoom];
+function drawCopyPanel() {
+  const cv = $('cpCv'); if (!cv) return; const c = cv.getContext('2d');
+  c.fillStyle = '#070a12'; c.fillRect(0, 0, cv.width, cv.height);
+  if (!COPY.img || !COPY.view) return;
+  const [ox, oy] = cpToScreen(0, 0); c.imageSmoothingEnabled = false;
+  c.drawImage(COPY.img, ox, oy, COPY.img.width * COPY.view.zoom, COPY.img.height * COPY.view.zoom);
+  const box = COPY.drag ? [Math.min(COPY.drag.a[0], COPY.drag.b[0]), Math.min(COPY.drag.a[1], COPY.drag.b[1]), Math.max(COPY.drag.a[0], COPY.drag.b[0]), Math.max(COPY.drag.a[1], COPY.drag.b[1])] : COPY.sel;
+  if (!box) return;
+  const [ax, ay] = cpToScreen(...gridCellToImg(COPY.g, box[0] - 0.5, box[3] + 0.5)), [bx, by] = cpToScreen(...gridCellToImg(COPY.g, box[2] + 0.5, box[1] - 0.5));
+  c.save(); c.fillStyle = 'rgba(255,211,77,.18)'; c.fillRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay));
+  c.strokeStyle = '#ffd34d'; c.lineWidth = 2; c.setLineDash([6, 4]); c.strokeRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)); c.restore();
+  c.fillStyle = '#ffd34d'; c.font = '12px sans-serif'; c.fillText(`${box[2] - box[0] + 1} x ${box[3] - box[1] + 1}`, Math.min(ax, bx) + 3, Math.min(ay, by) - 4);
+}
+// the copied box: its cells row by row (terrain, slope, event, tile word: this map's only) and its corners' heights
+function makeClip(x0, z0, x1, z1) {
+  const same = !COPY.srcKey, g = COPY.g, w = x1 - x0 + 1, h = z1 - z0 + 1, cells = [], verts = [];
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = x0 + i, z = z0 + j;
+    cells.push(same ? { t: terrainAt(x, z), s: slopeAt(x, z) ? 1 : 0, e: eventAt(x, z), tile: g.tiles ? tileAt(x, z) : null }
+      : { t: g.terrain[z][x], s: g.terrain_flags[z][x] & 0x40 ? 1 : 0, e: (g.field_event || g.event)[z][x] || 0, tile: null });
+  }
+  for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) verts.push(same ? vertexAt(x0 + i, z0 + j) : gridVertex(g, x0 + i, z0 + j));
+  COPY.sel = [x0, z0, x1, z1];
+  COPY.clip = { w, h, cells, verts, same, odd: false, from: `${COPY.name}, cells ${x0},${z0} to ${x1},${z1}` };
+  drawCopyPanel(); renderPaintBar(); status(`copied ${w} x ${h} cells from ${COPY.name}: click the map to paste`);
+}
+// a quarter turn of the copy (dir 1 clockwise on screen, -1 anticlockwise) or a flip; a tile's word follows (its
+// rotation counts anticlockwise quarter turns, drawn before its flips: drawTile)
+function clipTurn(dir) {
+  const c = COPY.clip; if (!c) return;
+  const turn = (arr, w, h, f) => {
+    const out = new Array(arr.length);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const [ni, nj] = dir > 0 ? [j, w - 1 - i] : [h - 1 - j, i], q = arr[j * w + i];
+      out[nj * h + ni] = f ? f(q) : q;
+    }
+    return out;
+  };
+  const tile = (t) => { if (t === null || (t & 0xFF) === 0xFF) return t; const odd = ((t >> 12) ^ (t >> 13)) & 1, r = ((t >> 8) + (odd ? dir : -dir)) & 3; return (t & ~0x0300) | r << 8; };
+  c.cells = turn(c.cells, c.w, c.h, (q) => Object.assign({}, q, { tile: tile(q.tile) }));
+  c.verts = turn(c.verts, c.w + 1, c.h + 1); [c.w, c.h] = [c.h, c.w]; c.odd = !c.odd;
+  renderPaintBar(); drawMap();
+}
+function clipFlip(lr) {
+  const c = COPY.clip; if (!c) return;
+  const flip = (arr, w, h, f) => {
+    const out = [];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = arr[(lr ? j : h - 1 - j) * w + (lr ? w - 1 - i : i)]; out.push(f ? f(q) : q); }
+    return out;
+  };
+  c.cells = flip(c.cells, c.w, c.h, (q) => Object.assign({}, q, { tile: q.tile === null || (q.tile & 0xFF) === 0xFF ? q.tile : q.tile ^ (lr ? 0x1000 : 0x2000) }));
+  c.verts = flip(c.verts, c.w + 1, c.h + 1); drawMap();
+}
+// where the box lands with its middle on cell (x, z): its first cell
+const clipOrigin = (c, x, z) => [Math.round(x) - Math.floor((c.w - 1) / 2), Math.round(z) - Math.floor((c.h - 1) / 2)];
+function clipOffset(c, x0, z0) {                 // the copy's heights moved to the ground where it lands, plus the offset
+  let off = Number(COPY.off) || 0;
+  if (!COPY.level) return off;
+  let here = 0, there = 0, n = 0;
+  for (let j = 0; j <= c.h; j++) for (let i = 0; i <= c.w; i++) {
+    if (i > 0 && i < c.w && j > 0 && j < c.h) continue;          // the box's edge
+    const x = x0 + i, z = z0 + j; if (x < 0 || z < 0 || x > 64 || z > 64) continue;
+    here += vertexAt(x, z); there += c.verts[j * (c.w + 1) + i]; n++;
+  }
+  return n ? off + Math.round((here - there) / n) : off;
+}
+function tilesWhy(c) {                           // why the copy's textures can't be pasted ('' they can)
+  if (!c) return '';
+  if (!c.same) return 'textures come only from this map: each map has its own';
+  if (!S.tex || S.tex.key !== (S.map && S.map.key)) { loadTextures().then((r) => { if (r) renderPaintBar(); }); return 'loading this map\'s textures'; }
+  if (!S.tex.surface) return 'this map has no surface tiles';
+  if (c.odd && !S.tex.rotation) return 'this map can\'t turn tiles: turn the copy a half turn or back';
+  return '';
+}
+function pasteClip(cx, cz) {
+  const c = COPY.clip, L = COPY.layers;
+  if (!c) { status('drag a box on a map in the copy panel first', 'err'); COPY.open = true; showCopyPanel(true); return; }
+  const [x0, z0] = clipOrigin(c, cx, cz), m = mapEdits(), g = baseGrid(), tilesOk = L.tiles && !tilesWhy(c) && g.tiles;
+  const put = (kind, x, z, v, base, fmt) => { m[kind] = m[kind] || {}; if (v === base) delete m[kind][ek(x, z)]; else m[kind][ek(x, z)] = fmt ? fmt(v) : v; };
+  const hex = (n) => (v) => '0x' + v.toString(16).toUpperCase().padStart(n, '0');
+  let cells = 0;
+  for (let j = 0; j < c.h; j++) for (let i = 0; i < c.w; i++) {
+    const x = x0 + i, z = z0 + j, q = c.cells[j * c.w + i];
+    if (x < 0 || z < 0 || x > 63 || z > 63) continue;
+    cells++;
+    const inner = x > 0 && z > 0 && x < 63 && z < 63;     // the engine makes the edge no-entry at load
+    if (L.terrain && inner) put('terrain', x, z, q.t, g.terrain[z][x]);
+    if (L.slope && inner) put('slope', x, z, q.s, g.terrain_flags[z][x] & 0x40 ? 1 : 0);
+    if (L.events) put('events', x, z, q.e, (g.field_event || g.event)[z][x] || 0, hex(2));
+    if (tilesOk && q.tile !== null) { const base = g.tiles[z][x]; put('tiles', x, z, (q.tile & ~0x8000) | (base & 0x8000), base, hex(4)); }
+  }
+  let off = 0;
+  if (L.heights) {
+    off = clipOffset(c, x0, z0);
+    for (let j = 0; j <= c.h; j++) for (let i = 0; i <= c.w; i++) {
+      const x = x0 + i, z = z0 + j; if (x < 0 || z < 0 || x > 64 || z > 64) continue;
+      put('heights', x, z, Math.max(0, Math.min(255, Math.round(c.verts[j * (c.w + 1) + i] + off))), baseVertex(x, z));
+    }
+  }
+  editsChanged(); drawMap(); histCheck();
+  const what = ['heights', 'terrain', 'slope', 'tiles', 'events'].filter((k) => L[k] && (k !== 'tiles' || tilesOk)).map((k) => ({ slope: 'slopes', tiles: 'textures', events: 'event cells' })[k] || k);
+  status(`pasted ${cells} cells at ${x0},${z0} (${what.join(', ')}${L.heights && off ? `; heights ${off > 0 ? '+' : ''}${off}` : ''})`);
+}
+function drawGhost(c, ppc, vis) {                // the copy where a click would paste it
+  const k = COPY.clip, at = S.ghostCell || S.mouseCell;
+  if (!k || !at) return;
+  const [x0, z0] = clipOrigin(k, at[0], at[1]);
+  for (let j = 0; j < k.h; j++) for (let i = 0; i < k.w; i++) {
+    const p = vis(x0 + i, z0 + j); if (!p) continue; const q = k.cells[j * k.w + i];
+    c.globalAlpha = 0.45; c.fillStyle = COPY.layers.terrain ? TERRAIN_COL[q.t] : '#ffd34d'; c.fillRect(p[0] - ppc / 2, p[1] - ppc / 2, ppc, ppc);
+  }
+  c.globalAlpha = 1;
+  const [ax, ay] = cellScreen(x0 - 0.5, z0 + k.h - 0.5), [bx, by] = cellScreen(x0 + k.w - 0.5, z0 - 0.5);
+  c.save(); c.strokeStyle = '#ffd34d'; c.lineWidth = 2; c.setLineDash([6, 4]);
+  c.strokeRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)); c.restore();
+}
+function copyBar() {
+  const c = COPY.clip, L = COPY.layers, why = tilesWhy(c);
+  const box = (k, label, tip) => `<label title="${esc(tip)}"><input type="checkbox" data-l="${k}" ${L[k] ? 'checked' : ''}> ${label}</label>`;
+  return `<button id="cpOpen">${COPY.open ? 'Hide' : 'Show'} the copy panel</button>
+    <span class="cpclip">${c ? `copied <b>${c.w} x ${c.h}</b> <span class="dim">(${esc(c.from)})</span>` : '<span class="dim">no copy yet: drag a box on a map in the copy panel</span>'}</span>
+    <span class="brushes"><button id="cpTL" title="Turn the copy a quarter left">&#10226;</button><button id="cpTR" title="Turn the copy a quarter right">&#10227;</button>
+    <button id="cpFH" title="Flip the copy left-right">&#8646;</button><button id="cpFV" title="Flip the copy top-bottom">&#8645;</button></span>
+    ${box('heights', 'heights', 'the corners\' heights (trees, houses and decks keep their own)')}${box('terrain', 'terrain', 'terrain types: what moving costs and the land effect')}${box('slope', 'slopes', 'the steep-step flag')}
+    <label title="${esc(why || 'this map\'s own textures, turned and flipped with the copy')}" class="${why ? 'dim' : ''}"><input type="checkbox" data-l="tiles" ${L.tiles ? 'checked' : ''} ${why ? 'disabled' : ''}> textures</label>
+    <label class="cpev" title="Exits, step-on and examine cells (chests): off unless ticked"><input type="checkbox" data-l="events" ${L.events ? 'checked' : ''}> event cells</label>
+    <label title="Move the pasted heights to this map's ground where the box lands (the mean of its edge)"><input type="checkbox" id="cpLevel" ${COPY.level ? 'checked' : ''}> match the ground</label>
+    <label title="Then raise (or with a minus, lower) the pasted heights by this much">+ <input id="cpOff" type="number" min="-255" max="255" value="${COPY.off}" style="width:56px"></label><span class="dim">(1/16 cell)</span>
+    <span class="dim">click the map to paste: the box's middle on the cell</span>`;
+}
+function wireCopyBar() {
+  $('cpOpen').onclick = () => { COPY.open = !COPY.open; renderPaintBar(); };
+  $('cpTL').onclick = () => clipTurn(-1); $('cpTR').onclick = () => clipTurn(1);
+  $('cpFH').onclick = () => clipFlip(true); $('cpFV').onclick = () => clipFlip(false);
+  for (const b of $('paintBar').querySelectorAll('input[data-l]')) b.onchange = () => { COPY.layers[b.dataset.l] = b.checked; drawMap(); };
+  $('cpLevel').onchange = () => { COPY.level = $('cpLevel').checked; };
+  $('cpOff').onchange = () => { COPY.off = Math.max(-255, Math.min(255, Math.round(Number($('cpOff').value) || 0))); };
 }
 
 // ---- chests (scene.json "chests"; tools/scenes/build_scenes.py plan_chests): the base map's (an examine cell of
@@ -3020,6 +3290,7 @@ map.addEventListener('mousedown', (e) => {
   }
   if (PAINT.tool && !e.shiftKey && S.map && S.map.available) {      // the map painters: left paints, Alt restores
     const [cx, cz] = imgToCell(...toImg(sx, sy)); PAINT.stroke = new Set();
+    if (PAINT.tool === 'copy') { pasteClip(cx, cz); return; }      // the copy tool: the copied box pasted here
     if (e.ctrlKey || e.metaKey) {                                  // the eyedropper: take what the cell has
       const x = Math.round(cx), z = Math.round(cz);
       if (PAINT.tool === 'tiles') {
@@ -3058,6 +3329,7 @@ window.addEventListener('mousemove', (e) => {
     const evv = S.map && S.map.available && Math.round(cx) >= 0 && Math.round(cz) >= 0 && Math.round(cx) < 64 && Math.round(cz) < 64 ? eventAt(Math.round(cx), Math.round(cz)) : 0;
     $('cellInfo').textContent = `cell ${Math.round(cx)},${Math.round(cz)}` + (evv ? ` ${(EVNAME[evv >> 4] || 'event ').trim()} ${evv & 15}` : '') + (S.map && S.map.available && Math.round(cx) >= 0 && Math.round(cz) >= 0 && Math.round(cx) < 64 && Math.round(cz) < 64
       ? `: ${(S.map.grids.terrain_names || {})[terrainAt(Math.round(cx), Math.round(cz))] || ''}, height ${cellHeight(Math.round(cx), Math.round(cz))}` : '');
+    if (PAINT.tool === 'copy' && COPY.clip && (!S.ghostCell || S.ghostCell[0] !== Math.round(cx) || S.ghostCell[1] !== Math.round(cz))) { S.ghostCell = [Math.round(cx), Math.round(cz)]; if (!drag) drawMap(); }
     if (PAINT.tool === 'heights') { const old = S.cursorCell; S.cursorCell = [cx, cz]; if (!drag && (!old || Math.abs(old[0] - cx) > 0.5 || Math.abs(old[1] - cz) > 0.5)) drawMap(); }
   }
   if (!drag) return;
@@ -3729,10 +4001,10 @@ $('entryPick').onchange = (e) => { S.entry = +e.target.value; rebuildSchedule();
 async function save() {
   if (S.orig) {                                       // an original disc's battle: its edits to the disc's project
     S.config.battle = await api(`/api/orig/${S.orig.disc}/battle/${S.orig.key}`,
-      Object.assign({ battle: S.config.battle }, S.origEvents ? { script: $('code').value } : {}));
+      Object.assign({ battle: S.config.battle, map: S.config.map || {} }, S.origEvents ? { script: $('code').value } : {}));
     S.dirty = false; status(`saved ${S.orig.nb ? 'battle ' + S.orig.key : 'row ' + S.orig.row} to the ${S.orig.disc} project`, 'ok');
     const o = [...$('scenePick').options].find((q) => q.value === 'orig:' + S.orig.key);
-    if (o && !S.orig.nb) o.textContent = o.textContent.replace(/\s+\[edited\]$/, '') + (Object.keys(S.config.battle).length ? '  [edited]' : '');
+    if (o && !S.orig.nb) o.textContent = o.textContent.replace(/\s+\[edited\]$/, '') + (Object.keys(S.config.battle).length || S.config.map ? '  [edited]' : '');
     origFitSoon(0);
     return;
   }
@@ -3821,7 +4093,7 @@ for (const k of ['stage', 'cam', 'story', 'code', 'town']) {         // the Read
   box.onchange = () => { localSet('read_' + k, box.checked ? '1' : '0'); renderRead(); };
 }
 for (const id of ['layBase', 'layEntries', 'layEvents', 'layGrid', 'layModels', 'layChests', 'layMini']) $(id).onchange = drawMap;
-$('paintTool').onchange = () => { PAINT.tool = $('paintTool').value; renderPaintBar(); drawMap(); };
+$('paintTool').onchange = () => { PAINT.tool = $('paintTool').value; if (PAINT.tool === 'copy') COPY.open = true; renderPaintBar(); drawMap(); };
 $('btnFit').onclick = fitMap;
 
 // game preview

@@ -65,7 +65,8 @@ being edited (`original.fit`, `/api/orig/<disc>/fit/<key>` with the page's unsav
 and the inspector show what a monster costs:
 
 - **The map and the sprite sheet** come with the scene table row (columns mpd and chr): a battle's units can be moved,
-  swapped, added and given orders, the map stays. A battle draws its units from its row's sheet (at 0x00210000; sprite
+  swapped, added and given orders, the map stays (unless it is painted: the row then gets its own copy, "Painting a
+  battle's map"). A battle draws its units from its row's sheet (at 0x00210000; sprite
   id 0xC8 + the monster's sprite index, X005 export 39's alias pairs, S3 0x06041824, the PD 0x06041834; S2's and S1's
   from the monster catalogue). The party's sets are loaded downward from 0x00290000 (X007 0x06054A30), so the sheet
   and the party share 512 KB, and S3's largest battle sheet (XBTL92.CHR, 0x4BE44 bytes) plays with any party of
@@ -259,6 +260,35 @@ them by row and entry: `"new": {"29": {...}, "29.2": {...}}`, their edits under 
   tables' used slots: 1-3 KB), what its code takes, and the selector (about 0x200 bytes once); the row's memory is the
   room above the base's data (7-14 KB on the PD's battles). The what fits box and the dialog show it, and the build
   refuses a row whose battles don't fit.
+
+## Painting a battle's map (15 Nov 2026, all four discs)
+
+The map's **paint** picker works on an original disc's battle as in the scene editor (`SCENE_EDITOR.md` "Painting the
+map": terrain, slopes, heights, textures, event cells, and **copy from a map**). The edits belong to the battle's row
+(a row's battles share its map) and are kept in the disc's project as `"maps": {row: edits}` beside `"battles"`
+(`original.save_battle`, `GET /api/orig/<disc>/map/<key>`).
+
+- **The row's own copy.** The build (`original.map_copies`) applies the edits to the row's map from the player's disc
+  (`tools/mpd/mpd_edit.py`) and adds it to the image as `_ZB<row>.MPD`, its file id (the ids after the disc's last, in
+  name order) in the row's mpd column: towns, cutscenes and other battles on the same map keep the original. The image
+  is then rebuilt around the added file (`tools/disc/build_disc.py`), every other file id kept.
+- **Shown before you paint, live while you paint** (`original.map_report`, in what fits and at the top of the paint
+  bar): the copy's size on the disc, the rows that keep the original (hover), how many files the disc's game can still
+  read and how much of an 80-minute CD is left. Each disc's 1ST reads a fixed directory: 1300 files on S3, S2 and the
+  PD, 1350 on S1. S3 has 114 free, the PD 480, S1 156, **S2 only 20** (1280 files already): at most 20 S2 rows can have
+  a map of their own. A row over the limit, an edited map over 0x70000 bytes or a disc past 80 minutes is a problem in
+  what fits and stops the build.
+- **Run in game** re-points the state's cached file directory at the rebuilt image, the added file and the bigger count
+  included (`emu/state_patch.py`: S3's layout, and since this the PD's, S2's and S1's: `_other_dir_counts`).
+- The editor shows the port's copy of an S1 or S2 map; its ground (chunk 5 and the surface tiles) is the same as the
+  player's disc's on all 75 S1 and S2 battle maps, so what is painted is what the build paints.
+
+Checked (15 Nov 2026; a throwaway project, `SF3_ORIG_PROJECT`, `Work/runs/paint`): S3 row 10 (Barrier Fortress Valley,
+BTL87.MPD) with a plateau beside where the camera starts: built as `_ZB00A.MPD` (file 1186), the row's mpd column 1186,
+and in Beetle from the S3 Run in game state the battle played on the edited ground. S2 row 12 (Anafect Docks) likewise
+as `_ZB00C.MPD` (file 1280): the battle loaded its map from the added file through the re-pointed directory. In the page
+(S3 row 10): a 17 x 15 box of S2's BTL42 copied and pasted (279 corners, 243 terrain cells, moved +3 to the ground), a
+box of this map pasted with its textures (44 tiles), event cells left alone, undo and redo a paste at a time.
 
 ## Checked
 
