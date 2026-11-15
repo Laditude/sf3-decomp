@@ -1,0 +1,1542 @@
+emulator.kronos.name	Kronos
+emulator.kronos.note	Untested: the form comes from Kronos's Yabause lineage (-i image, -a start at once); its own documentation lists no command line. If it only opens its window, load the .cue from its menu.
+emulator.mednafen.name	Mednafen
+emulator.mednafen.note	Mednafen finds the Saturn module by itself; the BIOS goes in its firmware folder.
+emulator.retroarch.name	RetroArch (Beetle Saturn core)
+emulator.retroarch.note	The usual choice. The core is the Beetle Saturn core (mednafen_saturn_libretro.dll), from RetroArch's Online Updater; the Saturn BIOS goes in RetroArch's system folder.
+emulator.ssf.name	SSF
+emulator.ssf.note	Untested: users report SSF takes the .cue path as its argument, but SSF's own documentation doesn't say so. If it only opens its window, drag the .cue onto it.
+emulator_only.cartridge-bus.name	The 4 MB RAM cartridge
+emulator_only.cartridge-bus.text	the cartridge's bus set-up for real hardware isn't done yet, so a build that needs the cartridge is not yet on real hardware
+emulator_only.emulator-target.name	The emulator target
+emulator_only.emulator-target.text	it is built for the emulator, which assumes the emulator's own cartridge and storage options
+file_category.art	Other pictures
+file_category.maps	Maps
+file_category.models	Combat models
+file_category.music	Songs
+file_category.names	Names (characters, places, items)
+file_category.portraits	Portraits
+file_category.sounds	Sound effects and voices
+file_category.sprites	Field and battle sprites
+file_category.tables	Stat, price and item tables
+file_category.text	Script text and menu text
+folder.characters.description	Each added character is its own mod, and each one adds one character (or the number it says). The cast is the original 60 plus what your chosen mods add, and the list grows to fit (the Extended character list, in Core, switches itself on). The engine holds up to 126 characters (unit ids are one byte; more would need two-byte ids, a later Enhanced or PC change). Your build shows what they cost: memory, save size, where the save fits (internal memory or an external backup cartridge) and whether the 4 MB RAM cartridge is needed.
+folder.characters.name	Characters
+folder.core.bug-fixes.description	Mistakes in the original games, fixed. Each item says whose fix it is. Part of Core, so always on where it applies.
+folder.core.bug-fixes.name	Bug fixes
+folder.core.campaigns.description	Each linked disc appears here as its campaign. A disc that is not linked on the Discs tab does not appear. The chronological cut comes last: it applies only in templates with more than one campaign.
+folder.core.campaigns.name	Campaigns
+folder.core.description	What every build has. Core is on by default and locked: you can open it and read about every item, and change the Options of an item that has some, but you cannot switch anything in it off. The one exception is Quality of life: on by default, but each item can be switched off.
+folder.core.extensions.description	Capacity extensions (a bigger item list, a longer character list). Hidden in the builder: the build turns on exactly the ones your chosen mods need, and the mod that needs one says why.
+folder.core.extensions.name	Extensions
+folder.core.name	Core
+folder.core.quality-of-life.description	Small changes that make the games nicer to play. Part of Core, but not locked: each is on by default and you can switch any of them off.
+folder.core.quality-of-life.ease-of-use.description	Changes that make the game easier in various ways, at the expense of balance. Unlike the rest of Quality of life they start off: tick the ones you want.
+folder.core.quality-of-life.ease-of-use.name	Ease of use
+folder.core.quality-of-life.name	Quality of life
+folder.core.translation.description	The English text and the engine changes it needs. Appears only when the translation patch folder is linked on the Discs tab. It is not a mod and has no mods of its own.
+folder.core.translation.name	Translation
+folder.core.unification.description	What brings the discs together on one engine: Premium Disc data kept where a character or system differs between the discs. The decisions still to take are in docs/UNIFICATION.md.
+folder.core.unification.name	Unification
+folder.gaiden.description	Four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. They are close to campaigns of their own, so they load straight after Core. Chapters are chosen per Gaiden; individual battles can be left out.
+folder.gaiden.name	Gaiden
+folder.mods.description	Mods of your own, and mods that fit no package. Empty for now.
+folder.mods.name	Mods
+folder.packages.description	Groups of mods that belong together.
+folder.packages.difficulty.description	Ways to make the games harder. All off unless you tick them.
+folder.packages.difficulty.name	Difficulty
+folder.packages.expanded-blacksmith.description	Everything about the blacksmith: what he does, the Silver Beak in Scenario 1, and the blacksmith at headquarters.
+folder.packages.expanded-blacksmith.name	Expanded Blacksmith
+folder.packages.item-additions.description	Items added to the games, such as weapons that could only be had with cheat codes. A mod here that adds items makes the Extended item list (Core) switch itself on.
+folder.packages.item-additions.name	Item Additions
+folder.packages.name	Packages
+folder.packages.randomizers.description	Shuffle the cast, items, magic and more. Each randomizer is its own item.
+folder.packages.randomizers.name	Randomizers
+folder.sync.characters.description	Characters that only make sense in the synchronous campaign. Empty for now.
+folder.sync.characters.name	Characters
+folder.sync.description	Mods only for the synchronous campaign: content that cannot exist in a 1 > 2 > 3 progression.
+folder.sync.name	Sync
+folder.templates.complete.description	One scenario on the rebuilt Scenario 3 engine, with fixes and quality-of-life changes on by default. It runs without the 4 MB RAM cartridge.
+folder.templates.complete.name	Complete
+folder.templates.description	Templates: starting points made by the project, each a preselection of mods. Pick one, then add or remove mods.
+folder.templates.name	Templates
+folder.tweaks.debug.description	The old debug buttons and the debug menu: testing tools, not for playing. Shown when "Show developer items" is on.
+folder.tweaks.debug.name	Debug
+folder.tweaks.description	Changes to how the game plays, rather than fixes or conveniences: weather, friendships, equipment, sound, graphics and the old debug buttons. All off unless you tick them.
+folder.tweaks.graphics.description	How the game looks and starts on your screen.
+folder.tweaks.graphics.name	Graphics
+folder.tweaks.headquarters.description	Services added to the headquarters (HQ).
+folder.tweaks.headquarters.name	Headquarters
+folder.tweaks.name	Tweaks
+folder.tweaks.sound.description	Music and voices.
+folder.tweaks.sound.name	Sound
+item.actor-tint-fix.changes	A 33rd tinted cutscene actor is refused instead of written past the tint table
+item.actor-tint-fix.description	A 33rd actor added to the cutscene tints writes past the 32-entry table (X022 0x06071B80). The fix prints the "full" message and returns. No scene adds more than 3.
+item.actor-tint-fix.name	Tinted cutscene actors
+item.actor-tint-fix.summary	A 33rd tinted cutscene actor is refused instead of written past the tint table.
+item.base.changes	Nothing: the rebuilt game with no changes from the original
+item.base.description	The original Scenario 3, rebuilt from the project's source code with nothing changed: no fixes, no extras. It plays like the original disc, and it is what the builder starts on. Choose another template to add fixes and changes.\n\nFor now it is built from your Scenario 3 disc, the English translation's image, as the project's tools read it today; the project is moving to building from the raw original discs.
+item.base.limit.characters.label	Characters a save holds
+item.base.limit.characters.note	As the original.
+item.base.limit.disc.label	Disc space
+item.base.limit.disc.note	The image keeps your Scenario 3 disc's layout and size.
+item.base.limit.ram.label	Spare memory used
+item.base.limit.ram.note	As the original.
+item.base.limit.save.label	Save size
+item.base.limit.save.note	One save takes 421 of the internal memory's 510 blocks, as the original.
+item.base.name	Base
+item.base.summary	The original Scenario 3, rebuilt from the project's source code with nothing changed. The builder's default.
+item.blacksmith-choice.description	You choose what to have made at the blacksmith.
+item.blacksmith-choice.name	Blacksmith Choice
+item.blacksmith-choice.summary	Choose from the blacksmith.
+item.blacksmith-purchase.description	You choose what to have made at the blacksmith, for a premium cost.
+item.blacksmith-purchase.name	Blacksmith Purchase
+item.blacksmith-purchase.summary	Choose from the blacksmith, for a premium cost.
+item.camera-memory.description	The battle map's camera remembers the angle (and zoom) you last set instead of resetting.
+item.camera-memory.name	Battle camera memory
+item.camera-memory.summary	The battle map's camera keeps the angle you last used.
+item.campaign-s1.changes	Adds Scenario 1's story
+item.campaign-s1.description	Every town, battle and scene of Scenario 1, read from your Scenario 1 disc and played on the rebuilt Scenario 3 engine.
+item.campaign-s1.name	Scenario 1 campaign
+item.campaign-s1.summary	Synbios's story from Scenario 1, on the rebuilt engine.
+item.campaign-s2.changes	Adds Scenario 2's story
+item.campaign-s2.description	Every town, battle and scene of Scenario 2, read from your Scenario 2 disc and played on the rebuilt Scenario 3 engine.
+item.campaign-s2.name	Scenario 2 campaign
+item.campaign-s2.summary	Medion's story from Scenario 2, on the rebuilt engine.
+item.campaign-s3.changes	Scenario 3's story
+item.campaign-s3.description	Every town, battle and scene of Scenario 3, read from your Scenario 3 disc. The rebuilt engine is Scenario 3's, so this is the game the other campaigns are added to.
+item.campaign-s3.name	Scenario 3 campaign
+item.campaign-s3.summary	Julian's story from Scenario 3: the rebuilt engine's own game, the base of every build.
+item.changing-weather.description	The weather changes every time the player completes a battle or leaves a settlement.\n\nWhat weather the engine can show, and where, is being researched; the details come to the item sheet.
+item.changing-weather.name	Changing Weather
+item.changing-weather.summary	The weather changes each time you finish a battle or leave a settlement.
+item.chapter-death.description	A recruited member who falls stays in the force but can't be deployed (greyed-out portrait) until their force's next chapter starts; churches find no dead members to raise.\n\nA chapter starts at the game's chapter title scene and its save prompt; the fallen of that force come back at full HP. In the chronological cut only the force whose chapter it is gets its members back.\n\nGuests don't count, only recruited members.\n\nWhen a key character falls (the battle is lost), a game over screen replaces the original's church restart and takes you to load your last save.\n\nNeeds one bit per character in the save; the builder shows the save and RAM change.
+item.chapter-death.name	Chapter Death
+item.chapter-death.summary	Death lasts until the end of the current chapter.
+item.character-randomizer.changes	The playable cast\nItems (optional)\nEnemies (optional)
+item.character-randomizer.description	Randomizes characters based on a variety of presets and customisable settings.\n\nA newcomer plays the replaced character's part everywhere: scenes, battles, menus and names. Items and enemies can be shuffled too. Today the randomizer works on the original discs (Randomizer tab); this entry is the planned version for builder images.
+item.character-randomizer.name	Character randomizer
+item.character-randomizer.setting.enemies.label	Shuffle enemies
+item.character-randomizer.setting.items.label	Shuffle items
+item.character-randomizer.setting.mode.choice.class	Someone of a similar class
+item.character-randomizer.setting.mode.choice.random	Anyone
+item.character-randomizer.setting.mode.choice.scenario	Someone from the same scenario
+item.character-randomizer.setting.mode.label	Who can replace whom
+item.character-randomizer.setting.names.label	Newcomers' names replace the old ones
+item.character-randomizer.setting.seed.help	The same seed and choices give the same result. 0 picks one at random.
+item.character-randomizer.setting.seed.label	Seed
+item.character-randomizer.summary	Randomizes characters based on a variety of presets and customisable settings.
+item.chronological-cut.changes	The order of the campaign
+item.chronological-cut.description	Instead of playing Scenario 1, then 2, then 3, the story moves between Synbios, Medion and Julian in the order the events happen, as one campaign.\n\nIt is always on in Definitive and Enhanced (it takes little disc space). The campaign select offers four starts: Scenario 1, Scenario 2, Scenario 3 or the chronological cut.
+item.chronological-cut.name	Chronological cut
+item.chronological-cut.summary	The heroes' stories in the order they happen, switching between them. Always included in Definitive and Enhanced.
+item.class-randomizer.description	Randomizes character classes.
+item.class-randomizer.name	Class Randomizer
+item.class-randomizer.summary	Randomizes character classes.
+item.colour-blind-colours.description	Alternative colours for the move and attack ranges and the friendship markers, easier to tell apart with colour blindness.
+item.colour-blind-colours.name	Colour-blind colours
+item.colour-blind-colours.summary	Colours that are easier to tell apart for the battle map's ranges and markers.
+item.coloured-friendships.description	The friendship icon backgrounds change colour to show the level of friendship.
+item.coloured-friendships.name	Coloured Friendships
+item.coloured-friendships.summary	The friendship icon backgrounds change colour to show the level of friendship.
+item.complete-pd.changes	Premium Disc's campaign on the rebuilt engine\nThe fixes and improvements you choose
+item.complete-pd.description	Premium Disc (the Premium Disc's battles and extras) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.\n\nOnly items that suit Premium Disc are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout.
+item.complete-pd.limit.characters.label	Characters in the force
+item.complete-pd.limit.characters.note	As the original.
+item.complete-pd.limit.disc.label	Disc space
+item.complete-pd.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
+item.complete-pd.limit.ram.label	Spare memory used
+item.complete-pd.limit.ram.note	As the original.
+item.complete-pd.limit.save.label	Save size
+item.complete-pd.limit.save.note	The original layout: 421 of the internal memory's 510 blocks.
+item.complete-pd.name	Complete Edition: Premium Disc
+item.complete-pd.summary	Premium Disc alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.
+item.complete-s1.changes	Scenario 1's campaign on the rebuilt engine\nThe fixes and improvements you choose
+item.complete-s1.description	Scenario 1 (Synbios's story) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.\n\nOnly items that suit Scenario 1 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout.
+item.complete-s1.limit.characters.label	Characters in the force
+item.complete-s1.limit.characters.note	As the original.
+item.complete-s1.limit.disc.label	Disc space
+item.complete-s1.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
+item.complete-s1.limit.ram.label	Spare memory used
+item.complete-s1.limit.ram.note	As the original.
+item.complete-s1.limit.save.label	Save size
+item.complete-s1.limit.save.note	The original layout: 421 of the internal memory's 510 blocks.
+item.complete-s1.name	Complete Edition: Scenario One
+item.complete-s1.summary	Scenario 1 alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.
+item.complete-s2.changes	Scenario 2's campaign on the rebuilt engine\nThe fixes and improvements you choose
+item.complete-s2.description	Scenario 2 (Medion's story) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.\n\nOnly items that suit Scenario 2 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout.
+item.complete-s2.limit.characters.label	Characters in the force
+item.complete-s2.limit.characters.note	As the original.
+item.complete-s2.limit.disc.label	Disc space
+item.complete-s2.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
+item.complete-s2.limit.ram.label	Spare memory used
+item.complete-s2.limit.ram.note	As the original.
+item.complete-s2.limit.save.label	Save size
+item.complete-s2.limit.save.note	The original layout: 421 of the internal memory's 510 blocks.
+item.complete-s2.name	Complete Edition: Scenario Two
+item.complete-s2.summary	Scenario 2 alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.
+item.complete-s3.changes	Scenario 3's campaign on the rebuilt engine\nThe fixes and improvements you choose
+item.complete-s3.description	Scenario 3 (Julian's story) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.\n\nOnly items that suit Scenario 3 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout.
+item.complete-s3.limit.characters.label	Characters in the force
+item.complete-s3.limit.characters.note	As the original.
+item.complete-s3.limit.disc.label	Disc space
+item.complete-s3.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
+item.complete-s3.limit.ram.label	Spare memory used
+item.complete-s3.limit.ram.note	As the original.
+item.complete-s3.limit.save.label	Save size
+item.complete-s3.limit.save.note	The original layout: 421 of the internal memory's 510 blocks.
+item.complete-s3.name	Complete Edition: Scenario Three
+item.complete-s3.summary	Scenario 3 alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.
+item.control-domaric.description	Control Domaric when he deploys alongside your force.\n\nOnly the battles where he fights beside you as an ally change (Scenario 2's battles 22-26). If he falls, the battle is still lost, as in the original game.
+item.control-domaric.name	Control Domaric
+item.control-domaric.summary	Control Domaric when he deploys alongside your force.
+item.control-domarics-guards.description	Control Domaric's Guards when they deploy alongside your force.\n\nOnly the battles where they fight beside you as allies change (Scenario 2's battles 22-26, the White Knights). If one falls, the battle goes on.
+item.control-domarics-guards.name	Control Domaric's Guards
+item.control-domarics-guards.summary	Control Domaric's Guards when they deploy alongside your force.
+item.control-melinda.description	Control Melinda when she deploys alongside your force.\n\nOnly the battles where she fights beside you as an ally change (Scenario 3's battle 9). If she falls, your force still has to withdraw, as in the original game.
+item.control-melinda.name	Control Melinda
+item.control-melinda.summary	Control Melinda when she deploys alongside your force.
+item.control-rogan.description	Control Rogan when he deploys alongside your force.\n\nOnly the battles where he fights beside you as an ally change (Scenario 2's battles 22-26, beside Domaric's guards). If he falls, the battle goes on.
+item.control-rogan.name	Control Rogan
+item.control-rogan.summary	Control Rogan when he deploys alongside your force.
+item.debug-menu.changes	Opens the debug menu with the options button\nScn, Flg, Prm, Itm, Sav, Lod, Snd, 12P, Cfg
+item.debug-menu.description	The original game's debug menu, as a mod of its own. It turns the debug mode on and opens the menu with the options button (Start in the default layout) on the field and in the battle map. It replaces the old "Enable debug mode" item.\n\nIts nine tools: Scn (warp to any scene and entry), Flg (see, set or clear the story flags), Prm (characters 20-59: change the force, promote the class, give EXP, raise weapon skills), Itm (give items, set gold to 999,999, fill the depot), Sav (the save menu), Lod (the load menu), Snd (sound test: music, jingles, effects, voices), 12P (trim the party to 12), Cfg (the ordinary options window).\n\nThe menu also brings the original's other debug extras: the frame-step pause (hold X + Y + Z), the action editor and battle overrides that the Flg tool can switch on, and the new game's questions about earlier adventures. The button-triggered cheats (instant win and so on) are separate items under Tweaks.
+item.debug-menu.name	Debug menu
+item.debug-menu.summary	The developers' debug menu, opened from the options button. For modders and testers, not for playing.
+item.definitive.changes	The four discs' content on one disc\nThe chronological cut, always included\nThe fixes and improvements you choose
+item.definitive.description	The project's first milestone. The Scenario 1, 2 and 3 campaigns and the Premium Disc on one disc, on the rebuilt engine, with an item list that holds every item of the four discs.\n\nThe chronological cut is always part of it: the campaign select offers Scenario 1, Scenario 2, Scenario 3 or the chronological cut (the three heroes' stories in the order they happen). Sync battles, its optional extra, stays up to you.\n\nIt starts at the original 60 characters and needs no cartridge. Each character mod you add makes room for the characters it brings (the engine holds up to 126), and the Your build panel shows the save size and warns when a choice needs the 4 MB cartridge, or an external backup cartridge for saves.\n\nOriginal (untranslated) Japanese discs are accepted. Without the English translation items the build is in Japanese.
+item.definitive.limit.characters.label	Characters in the force
+item.definitive.limit.characters.note	The original 60. Each character mod adds its own; the engine holds up to 126.
+item.definitive.limit.disc.label	Disc space
+item.definitive.limit.disc.note	Game data of the discs you include, with repeats and the videos left out (an upper bound, measured on the four discs). An 80-minute disc holds about 703 MiB.
+item.definitive.limit.items.label	Items
+item.definitive.limit.items.text	Every item of all four discs
+item.definitive.limit.ram.label	Spare memory used
+item.definitive.limit.ram.note	The other campaigns' flags and extra storage take about 2 KB.
+item.definitive.limit.save.label	Save size
+item.definitive.limit.save.note	The original layout plus room for the other campaigns' flags, resume points and gold: 457 of the internal memory's 510 blocks.
+item.definitive.name	Definitive Edition
+item.definitive.summary	Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too.
+item.difficulty-config.description	Removes the standard difficulty choice (Standard, Hard, Harder, Insane) and puts a menu in its place where you set what the difficulty changes yourself.
+item.difficulty-config.name	Difficulty Config
+item.difficulty-config.summary	Replaces the difficulty setting with a menu where you set the difficulty yourself.
+item.elbesems-light.changes	The Elbesem Orb's flash peaks at a fifth of its original screen colour offset, same timing
+item.elbesems-light.description	The Elbesem Orb and its animation no longer trigger photosensitivity. Every use of the Orb's flash, in every scenario, has a much softer peak: the screen's colour offset on the lit frames is cut by about 80 % (to a fifth of the original). Which frames are lit, and everything else in the animation, is unchanged. Other flashing effects are left alone for now.\n\nA bug fix: off in the Base template, on in every other edition. The strength is one constant (ELBESEMS_LIGHT_PERCENT in decomp/include/options.h, 20) to tune later.
+item.elbesems-light.name	Elbesem's Light
+item.elbesems-light.summary	The Elbesem Orb and its animation no longer trigger photosensitivity.
+item.enemy-criticals.description	A monster with no specials can't counter, and its critical chance is the engine's lowest. This gives every enemy whose special columns are blank the Critical Hit special, so it crits and counters at the engine's own chance for one special.\n\nWith Enemy Specials also on, the specials are mixed into the criticals (details open in the item sheet).
+item.enemy-criticals.name	Enemy Criticals
+item.enemy-criticals.summary	Enemies with no specials get Critical Hit, so they can land critical hits and counter.
+item.enemy-friendship.description	Enemies (never bosses) get friendships when a battle starts and the standard support bonuses from them, as your members do. The friendships stay fixed for the battle: no growth, no loss on a KO.\n\nLimited and Ranged: half the enemies (rounded up) get a friendship, a third of those level 2 or higher, a third of those level 3; at most one Soulmate pair per battle (1 % chance; never in S1's or S2's chapters 1-2). Limited only pairs enemies whose start cells are 7 or fewer cells apart; Ranged pairs them at any distance.\n\nRandom: every pair of enemies gets 0-45 friendship points. Challenge: every pair has the chosen level.\n\nEach monster's support type comes from a new monster-table column (Fixed) or is drawn at random (Random).\n\nMemory: Limited and Ranged keep a list of pairs (2 bytes a pair, at most 128 bytes); Random and Challenge need none. A battle save holds a 4-byte seed; normal saves are unchanged.
+item.enemy-friendship.name	Enemy Friendship
+item.enemy-friendship.setting.mode.choice.challenge1	Challenge: level 1
+item.enemy-friendship.setting.mode.choice.challenge2	Challenge: level 2
+item.enemy-friendship.setting.mode.choice.challenge3	Challenge: level 3
+item.enemy-friendship.setting.mode.choice.challenge4	Challenge: Soulmate
+item.enemy-friendship.setting.mode.choice.limited	Limited (partners 7 cells or fewer apart)
+item.enemy-friendship.setting.mode.choice.random	Random (every pair 0-45 points)
+item.enemy-friendship.setting.mode.choice.ranged	Ranged (partners at any distance)
+item.enemy-friendship.setting.mode.help	How enemy friendships are made at the start of each battle.
+item.enemy-friendship.setting.mode.label	Mode
+item.enemy-friendship.setting.support_types.choice.fixed	Fixed (the monster table's column)
+item.enemy-friendship.setting.support_types.choice.random	Random
+item.enemy-friendship.setting.support_types.help	Which support bonus each enemy gives its partners.
+item.enemy-friendship.setting.support_types.label	Enemy support types
+item.enemy-friendship.summary	Adds friendships between enemies when a battle starts.
+item.enemy-levelling.description	Enemy units have a chance of levelling up during combat, gaining stats and becoming more rewarding to defeat.
+item.enemy-levelling.name	Enemy Levelling
+item.enemy-levelling.summary	Enemy units have a chance of levelling up during combat, gaining stats and becoming more rewarding to defeat.
+item.enemy-movement-speed.description	Enemy units walk faster on the battle map: Normal (as the original), Fast or Instant. Combat scenes are unchanged.
+item.enemy-movement-speed.name	Faster enemy movement
+item.enemy-movement-speed.setting.speed.choice.fast	Fast
+item.enemy-movement-speed.setting.speed.choice.instant	Instant
+item.enemy-movement-speed.setting.speed.choice.normal	Normal
+item.enemy-movement-speed.setting.speed.help	Normal is the original speed.
+item.enemy-movement-speed.setting.speed.label	Enemy movement
+item.enemy-movement-speed.summary	Enemy units move faster on the battle map.
+item.enemy-specials.description	Gives special attacks to generic enemies.
+item.enemy-specials.name	Enemy Specials
+item.enemy-specials.summary	Gives special attacks to generic enemies.
+item.enemy-status.description	Lets you see additional stats for enemies by pressing A or C on the status screen.
+item.enemy-status.name	Enemy Status
+item.enemy-status.summary	Lets you see additional stats for enemies by pressing A or C on the status screen.
+item.enemy-variants.description	Tougher versions of existing monsters (stats, spells, items), picked per difficulty, using the monster variant design. A placeholder: the design comes later.
+item.enemy-variants.name	Enemy variants
+item.enemy-variants.summary	Tougher versions of existing monsters, by difficulty. Placeholder.
+item.enhanced.changes	Everything in Definitive\nWidescreen to start with, and room for up to 126 characters
+item.enhanced.description	Everything in Definitive, built for emulators, where the limits of a real Saturn don't apply. It starts with widescreen on, and has room for up to 126 characters through character mods.\n\nThe chronological cut is always part of it, as in Definitive: the campaign select offers Scenario 1, 2, 3 or the chronological cut.\n\nSaves go to the emulator's internal memory by default; choose an external backup cartridge (512 KB) for the largest rosters. Original (untranslated) Japanese discs are accepted; without the English translation items the build is in Japanese.\n\nThe long-term plan is for the same build to become the PC version.
+item.enhanced.limit.characters.label	Characters in the force
+item.enhanced.limit.characters.note	The original 60. Each character mod adds its own; the engine holds up to 126.
+item.enhanced.limit.disc.label	Disc space
+item.enhanced.limit.disc.note	Game data of the discs you include, with repeats and the videos left out (an upper bound, measured on the four discs). An 80-minute disc holds about 703 MiB.
+item.enhanced.limit.items.label	Items
+item.enhanced.limit.items.text	Every item of all four discs
+item.enhanced.limit.ram.label	Spare memory used
+item.enhanced.limit.ram.note	The other campaigns' flags and extra storage take about 2 KB.
+item.enhanced.limit.save.label	Save size
+item.enhanced.limit.save.note	The original layout plus room for the other campaigns' flags, resume points and gold: 457 of the internal memory's 510 blocks.
+item.enhanced.name	Enhanced Edition
+item.enhanced.summary	For emulators: Definitive with the limits pushed.
+item.equip-use-item-fix.changes	Using a worn item from the equip screen looks for the use event of that item
+item.equip-use-item-fix.description	Using a worn item from the equip screen looks up its use event with the last carried-item slot picked (-1 when none), which reads an unrelated record as the item number (X008 0x060586B0). The fix looks up the worn item itself.
+item.equip-use-item-fix.name	Using a worn item: the right item
+item.equip-use-item-fix.summary	Using a worn item from the equip screen looks for the use event of that item.
+item.equip-use-speed-fix.changes	A worn item used from the equip screen runs its event at the saved message speed
+item.equip-use-speed-fix.description	A worn item used from the equip screen runs its event with message speed 3 (the menu's) instead of the player's saved speed (X008 0x060586B0); the carried-item path already restores the saved speed. The fix does the same here.
+item.equip-use-speed-fix.name	Using a worn item: message speed
+item.equip-use-speed-fix.summary	A worn item used from the equip screen runs its event at the saved message speed.
+item.example-extra-character.description	A stand-in for a character mod: it adds one character to the force. It is here so you can see what a character costs.
+item.example-extra-character.name	Example: one extra character
+item.example-extra-character.summary	Adds one character. A stand-in that shows what a character costs.
+item.extended-characters.auto_when	a mod adds characters (more than the original 60 in the force)
+item.extended-characters.changes	The character list, the friendship table and the save, past 60 characters
+item.extended-characters.description	A placeholder for the capacity extension that lets the force hold more than the original 60 characters, up to the 126 the engine allows. It turns itself on when a mod adds characters (a mod's adds_characters); you do not switch it.\n\nWhat it costs (memory, save size) is already shown in Your build, from the figures in docs/SAVE_FORMAT.md. The extension itself is not built yet.
+item.extended-characters.name	Extended character list
+item.extended-characters.summary	The character list grows past the original 60, to fit the characters your mods add (placeholder).
+item.extended-items.auto_when	a campaign needs more than the 300 items Scenario 3 has, or a mod adds items
+item.extended-items.changes	The item list, shops and storage
+item.extended-items.description	The item list grows so that every item of the four discs fits, each with its own number, instead of the 300 places Scenario 3 has.
+item.extended-items.limit.items.text	Every item of all four discs
+item.extended-items.name	Extended item list
+item.extended-items.summary	Every item of Scenarios 1-3 and the Premium Disc gets its own place.
+item.fire-thaw.changes	Every fire spell and fire special that hits a unit clears its frozen feet and shows the thaw message
+item.fire-thaw.description	A unit with frozen feet is thawed when Blaze, Inferno, Phoenix or any fire special hits it, always, whether or not Snow Freeze is on. The frozen feet are cleared and "'s frozen feet thaw!" is shown. No chance roll.\n\nFire is the element the game's own tables give: the spells of the fire element are Blaze, Inferno, Fire Breath, Acid Breath, Phoenix, Hell Dragon and Penn (the last four are mostly enemy spells; Acid Breath is fire in the data). The fire specials (fixed-damage specials of the fire element) are Heat Wave, After Burner, Dragon Breath, Lord Rush, Giga Wheel, Vortex, Sky Dance, Heavenly Fire and Dragon Snipe. A special thaws when it did damage.\n\nIt does not depend on the bug fix Blaze thaws frozen feet (the Blaze-only rule of Scenarios 1 and 2): Blaze is fire, so with both on a Blaze thaws once and shows the message once, and with Fire Thaw alone Blaze and every other fire hit thaw.
+item.fire-thaw.name	Fire thaws frozen feet
+item.fire-thaw.summary	Blaze, Inferno, Phoenix and every fire special thaw frozen feet.
+item.fix-blaze-thaw.changes	A Blaze hit clears the target's frozen feet (record +0xA9) and shows the thaw message
+item.fix-blaze-thaw.description	In Scenarios 1 and 2 a Blaze that hit a unit with frozen feet (move 0) thawed them and showed "'s frozen feet thaw!". Scenario 3's engine dropped that and gave Keppyoudo (Ice Prison) the freezing instead, so nothing but the chance at the end of a turn thaws them. This restores the thaw: a unit hit by Blaze at any level, whether the hit leaves it standing or not, has its frozen feet cleared and the message shown. No chance roll; no other spell or fire attack thaws.\n\nScenario 1's engine does it in X013 0x06084644 (message 0x7D7), Scenario 2's in X013 0x06084808 (message 0x86B); Scenario 3's version is in x013_spell_hit (0x0608443C) and uses the message 0x904 that Scenario 3's text banks still carry, unused.\n\nThe Complete S1, S2 and Premium Disc builds run on Scenario 3's rebuilt engine, so they lose the thaw too; the Premium Disc's own X013 (spell hit at 0x0608445C) has no thaw either (checked 12 Nov 2026: no Blaze case, no record +0xA9 write). A bug fix: off in the Base template (the builder's default, nothing on); on in every other edition.
+item.fix-blaze-thaw.name	Blaze thaws frozen feet
+item.fix-blaze-thaw.summary	Blaze melts a target's frozen feet again, as it did in Scenarios 1 and 2.
+item.fix-boss-rules.changes	Combat rules for David (Commando) and Unoma (Hermit)
+item.fix-boss-rules.description	The original also applied them to party members whose class shares a boss's number: David as a Commando and Unoma as a Hermit.
+item.fix-boss-rules.name	Fix boss rules
+item.fix-boss-rules.summary	The bosses' special combat rules apply only to enemies.
+item.fix-cd-stall.changes	A combat scene that would have stopped on a black screen goes on about half a second later
+item.fix-cd-stall.description	The engine reads its files from the disc through a queue. A combat scene asks for its models and stage first and then only waits; when their read-ahead fills the CD drive's buffer before the next file in the queue gets its turn, the queue pauses and nothing ever lifts the pause, so the screen stays black for good. It happens in Scenario 1's battles (Dantares's attack in the first battle) and can happen in any combat. This fix notices a read that has waited 30 frames, closes the files that were only reading ahead (they are opened again when needed) and lets the queue go on. Nothing else changes.
+item.fix-cd-stall.name	No black screen in combat (stuck disc loads)
+item.fix-cd-stall.summary	A combat scene no longer hangs on a black screen when the disc's read buffer fills up.
+item.fix-counter-item-loss.changes	A monster felled by a counter on its own turn drops its item to the character who countered (full bag: the force leader, then HQ)\nRuins of the Wise: the gift goes to the character who countered, else the force leader; a full bag sends it to the leader, then HQ
+item.fix-counter-item-loss.description	In the original, a monster that dies on its own turn, for example to a counter, never drops its item, and the Ruins of the Wise boss gift goes into the dead boss's bag. With this fix the character who countered receives the item. A full bag sends it to the force leader, and a full leader's bag to HQ. If the Ruins boss dies on its own turn without a counter (poison, say), the game has no record of who damaged it last, so the gift goes to the force leader (then HQ).
+item.fix-counter-item-loss.name	Counter kills drop items
+item.fix-counter-item-loss.summary	A monster killed by a counter drops its item, and the Ruins of the Wise gift reaches a character.
+item.fix-exp-tiers.changes	Battle EXP for characters in their first promotion
+item.fix-exp-tiers.description	The original worked out the EXP bonus with Scenarios 1 and 2's level boundary, so some of Scenario 3's first-promotion classes got a second promotion's bonus.
+item.fix-exp-tiers.name	Fix EXP tiers
+item.fix-exp-tiers.summary	EXP from damage counts first-promotion classes as first promotions.
+item.fix-item-counter.changes	The counter chance of anyone wearing a "Counter +N" item
+item.fix-item-counter.description	Scenario 3's engine never applied the counter-bonus trait on items, so every "Counter +N" item did nothing: 44 of Scenario 3's items (Counter Sword, Counter Spear, Revenge Mace, Wire Cestus, Power Undies, Master Ring's counter half and more) and Scenario 1's Spark Blade and Pulsar Shot. This fix applies the bonus the item already lists. No item's values are changed.
+item.fix-item-counter.name	Counter bonuses work
+item.fix-item-counter.summary	Items that say "Counter +N" now raise the wearer's counter chance, as their descriptions promise.
+item.four-icon-cursor-fix.changes	The four-icon cursor resets the other three icons, not the one under it three times
+item.four-icon-cursor-fix.description	The four-icon cursor resets the icon records by the cursor's index instead of the loop's, so the icon under the cursor is reset three times and the others never (X008 0x0605A1F0 and its copies in X023, X024 and X027). Nothing on the discs calls it; a mod using it would get the icons it expects.
+item.four-icon-cursor-fix.name	Four-icon cursor
+item.four-icon-cursor-fix.summary	The four-icon cursor resets the other three icons, not the one under it three times.
+item.friendship-counter.description	Shows the friendship points between pairs of characters on the Friendship status screen.
+item.friendship-counter.name	Friendship Counter
+item.friendship-counter.summary	Shows the friendship points between pairs of characters on the Friendship status screen.
+item.friendship-randomizer.description	Two parts, each on its own: the support types and the friendship growth rates.\n\nTypes: each character gets 1 or 2 types at random (nobody 0), drawn evenly from the types that work; the restored types only when Restored Friendships is installed.\n\nGrowth rates: each pair gets a new random rate between today's lowest and highest (not a shuffle of the existing ones).
+item.friendship-randomizer.name	Friendship Randomizer
+item.friendship-randomizer.summary	Randomizes the friendship types.
+item.gaiden-aspia.changes	Adds a side story\nWhich chapters are played\nWhich battles are played
+item.gaiden-aspia.description	One of the four new side stories. It needs the Scenario 1, 2 and 3 discs. English only.\n\nWhen it is ready you will choose which chapters to play, and can leave out individual battles.
+item.gaiden-aspia.name	Gaiden: Aspia
+item.gaiden-aspia.summary	A new side story: Aspia.
+item.gaiden-bulzome.changes	Adds a side story\nWhich chapters are played\nWhich battles are played
+item.gaiden-bulzome.description	One of the four new side stories. It needs the Scenario 1, 2 and 3 discs. English only.\n\nWhen it is ready you will choose which chapters to play, and can leave out individual battles.
+item.gaiden-bulzome.name	Gaiden: Bulzome
+item.gaiden-bulzome.summary	A new side story: Bulzome.
+item.gaiden-destonia.changes	Adds a side story\nWhich chapters are played\nWhich battles are played
+item.gaiden-destonia.description	One of the four new side stories. It needs the Scenario 1, 2 and 3 discs. English only.\n\nWhen it is ready you will choose which chapters to play, and can leave out individual battles.
+item.gaiden-destonia.name	Gaiden: Destonia
+item.gaiden-destonia.summary	A new side story: Destonia.
+item.gaiden-prelude.changes	Adds a side story\nWhich chapters are played\nWhich battles are played
+item.gaiden-prelude.description	One of the four new side stories. It needs the Scenario 1, 2 and 3 discs. English only.\n\nWhen it is ready you will choose which chapters to play, and can leave out individual battles.
+item.gaiden-prelude.name	Gaiden: Prelude
+item.gaiden-prelude.summary	A new side story: Prelude.
+item.glyph-outline-fix.changes	A glyph's top row no longer reads the byte 17 before its pixel buffer
+item.glyph-outline-fix.description	A glyph's outline pass reads the byte 17 before the pixel buffer on its top row (X003 0x06038E80), which is stack memory. When that byte happens to equal the fill colour a stray outline pixel can appear above the glyph; the fix skips that test on the top row.
+item.glyph-outline-fix.name	Glyph outline read
+item.glyph-outline-fix.summary	A glyph's top row no longer reads the byte 17 before its pixel buffer.
+item.growth-randomizer.description	Randomizes the growth curves.
+item.growth-randomizer.name	Growth Randomizer
+item.growth-randomizer.summary	Randomizes the growth curves.
+item.healer-xp.changes	Irene: healing XP in her second promotion (class 0x4E)\nJane (Premium Disc): class 0x6B on the healer list\nRatchet: no healing XP in his first promotion (already in the rebuilt engine)
+item.healer-xp.description	Healer XP (the user's wording): removes Ratchet's healing XP in his first promotion, and adds Irene's healing XP in her second promotion.\n\nJane (Premium Disc): her class 0x6B learns Aura, so it is on the healer list too and she earns healing XP.\n\nIn the translation patcher these are two items, "Ratchet Healing XP Fix" (Ratchet no longer earns the healing EXP meant for priests) and "Irene Healer XP Fix" (Irene keeps earning EXP for healing after her final promotion).
+item.healer-xp.name	Healer XP
+item.healer-xp.summary	Irene earns healing XP in her second promotion, and Jane (Premium Disc) is on the healer list; Ratchet's part is S3's own.
+item.hidden-hp.description	Every enemy, bosses included, shows ??? instead of its HP and MP numbers, on the map, in the status windows and in the combat scene HUD. The gauge bar still shows.\n\nYour units, guests and allied monsters show normally.
+item.hidden-hp.name	Hidden HP
+item.hidden-hp.summary	Enemies show ??? for their HP and MP numbers; the bar stays.
+item.hidden-mp.description	All enemies show ???/??? for MP.
+item.hidden-mp.name	Hidden MP
+item.hidden-mp.summary	All enemies show ???/??? for MP.
+item.hidden-stats.description	The enemy status page cannot be viewed.
+item.hidden-stats.name	Hidden Stats
+item.hidden-stats.summary	The enemy status page cannot be viewed.
+item.horizon-scroll-fix.changes	The horizon's line scroll on a battle scene's first frame takes a defined value instead of stack leftovers
+item.horizon-scroll-fix.description	On a battle scene's first frame the camera is not yet set, the horizon point is behind the near plane and is never written, so the line-scroll table is built from whatever the stack held (X014 0x06090630). The fix starts the point at 0, 0: that one frame is deterministic instead of arbitrary.
+item.horizon-scroll-fix.name	Horizon scroll on a scene's first frame
+item.horizon-scroll-fix.summary	The horizon's line scroll on a battle scene's first frame takes a defined value instead of stack leftovers.
+item.hq-accessory.description	Adds an accessory kiosk to the HQ.
+item.hq-accessory.name	HQ Accessory
+item.hq-accessory.summary	Adds an accessory kiosk to the HQ.
+item.hq-bestiary.description	The back of the HQ bookshelf changes from a wooden panel to a shelf full of books, and examining it opens the Bestiary: the monsters met, split into chapters (left and right change the chapter). The enemies' names are listed on the left in ascending level order within the chapter, and the chosen one's status page is on the right.
+item.hq-bestiary.name	HQ Bestiary
+item.hq-bestiary.summary	A monster book at HQ, read from a bookshelf.
+item.hq-blacksmith.description	Adds a blacksmith kiosk to the HQ.
+item.hq-blacksmith.name	HQ Blacksmith
+item.hq-blacksmith.summary	Adds a blacksmith kiosk to the HQ.
+item.hq-church.description	Adds a chapel to the HQ.
+item.hq-church.name	HQ Church
+item.hq-church.summary	Adds a chapel to the HQ.
+item.hq-item-shop.description	Adds an item kiosk to the HQ.
+item.hq-item-shop.name	HQ Item Shop
+item.hq-item-shop.summary	Adds an item kiosk to the HQ.
+item.hq-record.description	Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished.
+item.hq-record.name	HQ Record
+item.hq-record.summary	Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished.
+item.hq-weapon-shop.description	Adds a weapon kiosk to the HQ.
+item.hq-weapon-shop.name	HQ Weapon Shop
+item.hq-weapon-shop.summary	Adds a weapon kiosk to the HQ.
+item.item-randomizer.description	Randomizes items within various pools and tiers.
+item.item-randomizer.name	Item Randomizer
+item.item-randomizer.summary	Randomizes items within various pools and tiers.
+item.jane-pd-data.changes	Jane's support type (3)\nJane's element row (75)\nJane's Premium Disc sprites and models
+item.jane-pd-data.description	Jane's Premium Disc data comes with her into the build: her support type 3, her element row (75), and her Premium Disc sprites and models. These are packaged with the builder.\n\nOn by default wherever Jane is in the build.
+item.jane-pd-data.name	Jane: Premium Disc data
+item.jane-pd-data.summary	Jane keeps her Premium Disc support type, element row and sprites and models.
+item.janes-integration.changes	Jane: Staff, Rod, Wand and Ankh at every promotion stage
+item.janes-integration.description	Jane can equip a Staff, a Rod, a Wand and an Ankh at every promotion stage. More may come (the user decided this on 13 Nov 2026).
+item.janes-integration.name	Jane's integration
+item.janes-integration.summary	Jane can equip Staff, Rod, Wand and Ankh at every promotion stage.
+item.julian-items-duplicated-fix.changes	Julian's bag and worn items are emptied from his record as they go to storage (S1 battle 14); no other item or value changes
+item.julian-items-duplicated-fix.description	In Scenario 1's battle 14 (Barrand North Highlands) Julian leaves the force. The game puts his four bag items and his weapon and accessory in storage but leaves them on him too, so they are duplicated (S1 X1BTL114 0x0605F554).\n\nThis fix empties his record as they go to storage, so each item exists once.
+item.julian-items-duplicated-fix.name	Julian's items
+item.julian-items-duplicated-fix.summary	When Julian leaves in Scenario 1, his items go to storage instead of being copied there.
+item.leader-always-active-fix.description	S3's own force resize never benches the leader or Gracia; Scenarios 1 and 2 let the leader be put in reserve. Our own fix, as S3 does it.
+item.leader-always-active-fix.name	Leader always in the force
+item.leader-always-active-fix.notes	The rebuilt engine already works this way (Scenario 3's): its force resize never benches the leader or character 31, and the Reserves screen refuses the heroes (0, 0x14, 7) and Gracia, so Scenarios 1 and 2 built on it can't bench the leader. Nothing to turn on (checked 15 Nov 2026).
+item.leader-always-active-fix.summary	The force's leader can't be put in reserve in Scenarios 1 and 2.
+item.looping-music.description	The music continues from where it left off before a combat scene.
+item.looping-music.name	Looping Music
+item.looping-music.summary	The music continues from where it left off before a combat scene.
+item.magic-randomizer.description	Randomizes the magic that characters learn.
+item.magic-randomizer.name	Magic Randomizer
+item.magic-randomizer.summary	Randomizes the magic that characters learn.
+item.missing-weapons.description	Adds items that were removed from SF3 back in appropriate places.
+item.missing-weapons.name	Missing Weapons
+item.missing-weapons.summary	Adds items that were removed from SF3 back in appropriate places.
+item.model-texture-copy-fix.changes	A combat model whose textures pass 0x1C000 bytes has its second part copied from the right place
+item.model-texture-copy-fix.description	A combat model's unpacked textures over 0x1C000 bytes are copied in two parts, and the second part is copied from the start of the buffer instead of from 0x1C000 on (X014 0x06094A10). No model on the four discs is that big (the largest is exactly 0x1C000), so it never shows there; a mod with bigger models would need it.
+item.model-texture-copy-fix.name	Big combat model textures
+item.model-texture-copy-fix.summary	A combat model whose textures pass 0x1C000 bytes has its second part copied from the right place.
+item.new-opening-menu.changes	The menu after Start game on the opening menu
+item.new-opening-menu.description	Start game (Definitive and Enhanced) opens a list with a wide window at the top and a two-line window at the bottom that explains the highlighted choice:\n\nScenario 1: plays as normal; Scenario 2 starts straight afterwards. Scenario 2: plays as normal; Scenario 3 starts straight afterwards. Scenario 3: plays as normal; afterwards you return to Remotest for bonus battles.\n\nGaiden Scenarios: choose from the installed Gaiden campaigns (shown only when at least one Gaiden is installed).\n\nChallenge Battles: the Premium Disc's battles. You go to Remotest after the final battle; entering the Ruins of the Wise starts a Premium Disc battle, and when it is won you are taken back to the entrance, where entering again starts the next battle.\n\nOptions: a configuration menu whose settings are kept (in memory, or a small hidden save) for the choice you then make.\n\nExtras: the Premium Disc's bonus content: Gallery, Sound Test, Model Viewer, Sprite Viewer, Map Viewer, Item Catalogue.\n\nS1's intro stays the standard opening. Complete Editions don't have this list: each boots to its own scenario's title.
+item.new-opening-menu.name	Campaign select
+item.new-opening-menu.summary	Start game opens a list of what the disc offers: the scenarios, the Gaidens, the challenge battles, options and extras.
+item.pd-battle-start-queue.changes	A battle starts only after the sprite preload's disc reads have finished
+item.pd-battle-start-queue.description	The original starts a battle while the reads of the sprite preload are still queued. The Premium Disc waits for the read queue (1ST 0x060120D8) right after the stage is set up; the fix does the same call at the same place.
+item.pd-battle-start-queue.name	Battle start waits for its sprites
+item.pd-battle-start-queue.summary	A battle waits for the disc reads of its sprites to finish before it starts.
+item.pd-confuse-levels.changes	The Confuse family of spells at levels 3 and 4
+item.pd-confuse-levels.description	The Premium Disc's fix. No unit on the original discs casts these spells above level 2, so it matters for mods and new battles.
+item.pd-confuse-levels.name	Confuse levels
+item.pd-confuse-levels.summary	Levels 3 and 4 of the Confuse family work as level 2, not level 1.
+item.pd-content.changes	Adds the Premium Disc's battles and features after the ending
+item.pd-content.description	After the final battle, a scene takes you back to Remotest outside the final dungeon. From there you reach the Premium Disc's battles, and people there act as shortcuts to its other features.
+item.pd-content.name	Premium Disc campaign
+item.pd-content.summary	The Premium Disc's battles and features, after the final battle.
+item.pd-dead-guests-list.changes	Dead allied guests are left out of the unit list of command 0x61
+item.pd-dead-guests-list.description	The unit list for command 0x61 (monsters on the player's side) included guests with no HP left. The Premium Disc skips a unit whose HP (+0x82) is not above 0; the fix does the same.
+item.pd-dead-guests-list.name	Dead guests out of unit lists
+item.pd-dead-guests-list.summary	Dead allied guests are no longer in the unit list of command 0x61.
+item.pd-flyers-status.changes	Which units Blizzard's extra effect can hit
+item.pd-flyers-status.description	The Premium Disc's fix: the original spared only one kind of flyer.
+item.pd-flyers-status.name	Flyers and status effects
+item.pd-flyers-status.summary	Both kinds of flying unit are immune to the effect Blizzard can cause.
+item.pd-friendship-rates.changes	The soulmate (friendship) rate of 196 character pairs
+item.pd-friendship-rates.description	The Premium Disc changed the rate at which some pairs grow closer. With this on, every pair of characters uses the higher of Scenario 3's rate and the Premium Disc's, so no pair is slowed down (196 pairs rise to the Premium Disc's rate).\n\nOn by default in Definitive and Enhanced.
+item.pd-friendship-rates.name	Premium Disc friendship rates
+item.pd-friendship-rates.summary	For each character pair, the higher of Scenario 3's and the Premium Disc's soulmate rate.
+item.pd-hud-face-cursor.changes	The battle HUD's face is restored after the map cursor
+item.pd-hud-face-cursor.description	When the action menu is cancelled into the free map cursor, the original leaves the last hovered unit's face in the HUD. The Premium Disc restores the unit's sprite before the cursor mode and loads its sheet again after it; the fix makes the same calls.
+item.pd-hud-face-cursor.name	Battle HUD face
+item.pd-hud-face-cursor.summary	After the map cursor, the battle HUD shows the right unit's face again.
+item.pd-party-status-nibbles.changes	Party units' status modifiers are reset between combats
+item.pd-party-status-nibbles.description	A party unit's record byte +0x9A (barrier and status modifiers) was never reset, so a modifier could last past the combat. The Premium Disc clears it for every party unit in the combat snapshot; the fix does the same (and, as the PD, applies no boss rule to party units).
+item.pd-party-status-nibbles.name	Status reset between combats
+item.pd-party-status-nibbles.summary	A party unit's status modifier byte is cleared at the start of every action.
+item.pd-poison-below-zero.changes	Poison can no longer push a unit's HP below 0
+item.pd-poison-below-zero.description	The original subtracts the poison damage from the unit's HP directly, so a poisoned unit could end below 0. The Premium Disc goes through X002's HP change (export 55), which keeps HP within 0 and its maximum; the fix does the same.
+item.pd-poison-below-zero.name	Poison stops at 0 HP
+item.pd-poison-below-zero.summary	Poison stops at 0 HP instead of pushing HP below 0.
+item.pd-specials.changes	Cursed Siren and Dazzle Curse: the Premium Disc's triggers\nCursed Siren and Dazzle Curse: antimagic and slow
+item.pd-specials.description	Cursed Siren and Dazzle Curse take the Premium Disc's special triggers and its status effects (antimagic, slow).\n\nThe user to confirm whether it's on by default.
+item.pd-specials.name	Premium Disc specials
+item.pd-specials.summary	Cursed Siren and Dazzle Curse gain the Premium Disc's triggers and status effects.
+item.pd-spell68-check.changes	One spell's status effect
+item.pd-spell68-check.description	The Premium Disc's fix: in the original it was applied without the check, so flyers and units already affected weren't spared.
+item.pd-spell68-check.name	Spell 68's immunity check
+item.pd-spell68-check.summary	That spell's effect goes through the same immunity check as the others.
+item.pd-turn-list-overflow.changes	The turn list no longer overflows its buffer with a big force plus guests
+item.pd-turn-list-overflow.description	The battle's list of units (force, allied guests, end mark) lives in a 78-entry stack buffer and could run past it with a big force plus guests. The Premium Disc has 128 entries; the fix makes the same size.
+item.pd-turn-list-overflow.name	Turn list size
+item.pd-turn-list-overflow.summary	The turn list's buffer holds 128 entries instead of 78.
+item.permadeath.description	A character who falls in battle at any point stays dead: they leave the force when the battle ends and their items go to the depot (or are lost, with the Item Loss option). Churches can't raise them, and the new-chapter revive is off.\n\nGuests and allied monsters too. A dead guest who would come back later stays out of those battles: they keep their place in the battle's list but never arrive, the engine's own state for reinforcements that haven't appeared yet, so battle scripts that refer to them still find them. Each such battle is tested.\n\nThe story ignores the dead: they still appear and speak in cutscenes as written.\n\nHero death (a setting): when someone whose fall loses the battle falls (Synbios, Medion, Julian, Gracia, Melinda, Domaric, in their battles), either game over, or the original's return to church. With return to church the hero is revived; everyone else who fell stays dead.\n\nReloading mid-battle saves: the player's choice (a setting).
+item.permadeath.name	Permadeath
+item.permadeath.summary	Death is permanent.
+item.raised-tile-flips-fix.changes	Raised tiles with a flip bit are drawn flipped (S3's LEMON and BARRIE maps)
+item.raised-tile-flips-fix.description	A raised tile on the polygon map with a flip bit writes its flags far past the quad table and is drawn unflipped (X006 0x06047EF8; S3's LEMON has 15 such tiles, BARRIE one; S2's S_SOTO 30 and TANK00 2). The fix writes them in the quad's own attributes, so those tiles are drawn flipped.
+item.raised-tile-flips-fix.name	Raised tiles drawn flipped
+item.raised-tile-flips-fix.summary	Raised tiles with a flip bit are drawn flipped (S3's LEMON and BARRIE maps).
+item.remove-slowdown.description	Removes slowdown from the game, keeping it at 30 FPS.
+item.remove-slowdown.name	Remove Slowdown
+item.remove-slowdown.notes	On real hardware this depends on measurement, and it may become emulator-only.
+item.remove-slowdown.summary	Removes slowdown from the game, keeping it at 30 FPS.
+item.remove-slowdown.target_notes.cart	On a real Saturn this depends on measurement: the slowdown may be real hardware limits that cannot be removed. It may end up emulator-only.
+item.remove-slowdown.target_notes.none	On a real Saturn this depends on measurement: the slowdown may be real hardware limits that cannot be removed. It may end up emulator-only.
+item.rename-characters.changes	Names of characters other than the heroes
+item.rename-characters.description	A table in the builder lists the characters other than the heroes; type the name you want for each. The builder writes the new names into the game's text when it builds, so this works in every template. The table is planned.
+item.rename-characters.name	Rename characters
+item.rename-characters.summary	Change the names of characters other than the heroes, in the builder.
+item.resistance-icons.description	Adds elemental icons to the resistance status screen.
+item.resistance-icons.name	Resistance Icons
+item.resistance-icons.summary	Adds elemental icons to the resistance status screen.
+item.restored-friendships.changes	Friendships for elemental resistance\nFriendships for HP regeneration\nFriendships for gold drop\nFriendships for an XP bonus\nMore to come
+item.restored-friendships.description	Adds friendships for specific elemental resistance, HP regeneration, gold drop and XP bonus (more to come).
+item.restored-friendships.name	Restored Friendships
+item.restored-friendships.summary	Adds friendships for specific elemental resistance, HP regeneration, gold drop and XP bonus (more to come).
+item.revised-soundtrack.description	The music allocation is changed.
+item.revised-soundtrack.name	Revised Soundtrack
+item.revised-soundtrack.summary	The music allocation is changed.
+item.save-list-faces-fix.changes	The save list's fifth column shows the right class tier of face for the 13th and 14th members
+item.save-list-faces-fix.description	The save list's fifth column takes the class tier from the 5th and 9th members for the 13th and 14th (X032 0x0608ACDC), so a promoted member can show an unpromoted face or the reverse. The fix uses their own.
+item.save-list-faces-fix.name	Save list faces
+item.save-list-faces-fix.summary	The save list's fifth column shows the right class tier of face for the 13th and 14th members.
+item.shouted-lines-edge-fix.description	A shouted line's window can be placed partly off the screen. The fix keeps it inside (BUGS_AND_FIXES, shouted lines).
+item.shouted-lines-edge-fix.name	Shouted lines on screen
+item.shouted-lines-edge-fix.summary	Shouted lines' windows no longer run off the screen edge.
+item.single-weapon.description	Each character can only use one of their own weapon types, drawn at random when the build is made (the build's seed). The other types are blocked by a new check in the engine (equip menus, shops, the starting kit); nothing is added to the save.\n\nA character whose starting weapon is of another type starts with the cheapest weapon (by price) of the drawn type instead.\n\nThe drawn type is not shown in the game.\n\nOnly the character's own types for now (their combat models exist); any type in the game becomes an option once animations exist for every character and weapon.
+item.single-weapon.name	Single Weapon
+item.single-weapon.summary	Each character can only use one randomly chosen weapon type.
+item.snd-33rd-layer-fix.changes	A 33rd layer on one key is refused before it is stored
+item.snd-33rd-layer-fix.description	A key matched by 33 layers wrote the 33rd entry past the layer list before the overflow check. The fix checks first. No tone has more than 5 layers on a key.
+item.snd-33rd-layer-fix.name	Sound driver: 33rd layer
+item.snd-33rd-layer-fix.summary	A 33rd layer on one key is refused before it is stored.
+item.snd-command-06-fix.changes	Command 06 resets the channel records, not the stack page
+item.snd-command-06-fix.description	Command 06 (a full stop) cleared 128 records from 0x9C00, the stack page included, instead of the channel records. No sender on the discs; it matters for mods that send it.
+item.snd-command-06-fix.name	Sound driver: command 06
+item.snd-command-06-fix.summary	Command 06 resets the channel records, not the stack page.
+item.snd-command-10-fix.changes	Command 10 reads its fifth switch from the sender's byte, not from the byte after the mixer level table
+item.snd-command-10-fix.description	The mixer load (0x1802) leaves its pointer past the level table and command 10 read its fifth switch through it (the byte at 0x888E). The fix drops the returned pointer, so the fifth switch is the sender's fifth byte. The sends the games make are unchanged. (bugs snd-command-10 and snd-mixer-a0)
+item.snd-command-10-fix.name	Sound driver: command 10 and the mixer (one change)
+item.snd-command-10-fix.summary	Command 10 reads its fifth switch from the sender's byte, not from the byte after the mixer level table.
+item.snd-event-irq-fix.changes	Adding a pending event gives the interrupt mask back
+item.snd-event-irq-fix.description	Adding a pending event (0x5014) masked interrupts and returned masked. The fix saves the status register first and restores it on both returns.
+item.snd-event-irq-fix.name	Sound driver: pending events and interrupts
+item.snd-event-irq-fix.summary	Adding a pending event gives the interrupt mask back.
+item.snd-hold-pedal-fix.changes	At pedal-up every held note of the channel is released, not only the first (Dragon Graveyard)
+item.snd-hold-pedal-fix.description	At pedal-up (controller 64 released) only the first held note of the channel was released, and the later ones when their byte happened to match. The fix releases every held note of the channel. This is the one fix you can hear: Dragon Graveyard (C34.SEQ song 1, channel 6) lets its pedalled notes end at the pedal-up instead of ringing on.
+item.snd-hold-pedal-fix.name	Sound driver: hold pedal
+item.snd-hold-pedal-fix.summary	At pedal-up every held note of the channel is released, not only the first (Dragon Graveyard).
+item.snd-pan-controller-fix.changes	The pan controller compares with the player on every path
+item.snd-pan-controller-fix.description	In mono mode (and with a pan override) the pan controller compared the slots with the wrong word and wrote no pan. The fix compares with the player on every path.
+item.snd-pan-controller-fix.name	Sound driver: pan controller
+item.snd-pan-controller-fix.summary	The pan controller compares with the player on every path.
+item.snow-freeze.changes	A non-flying unit on a snow-textured cell gets frozen feet from a Freeze or other ice spell, or an ice special, that hits it (S3)
+item.snow-freeze.description	A non-flying unit standing on a snow cell gets frozen feet (it cannot move on its next turn; the game's own state, the one Ice Prison gives, wearing off as that one does) when Freeze, or any other ice damage spell, or an ice special attack hits it. There is no chance roll: the hit freezes. The game's own message, "'s feet are frozen in place!", is shown.\n\nSnow cells are battle-map cells whose ground texture is snow or ice: in Scenario 3 Outside Bowlet Cabin (including its pale-blue ice patches), Bowlet Mountain Pass, Remotest Gate, Bulzome Temple Shrines and the Frozen Sea (its teal ice and ice blocks). Only the ground texture counts: Changing Weather's snow does not widen it, and no map of Scenario 1, Scenario 2 or the Premium Disc has snow. The list of textures is data/snow_textures.csv.\n\nIce damage spells are those of the ice element (Freeze at every level, Blizzard, Blizzard Breath, Wendigo, Proserpina and the two Bubble Breaths); Ice Prison already freezes every target and is unchanged. Ice specials are the fixed-damage specials of the ice element; those that already freeze (Cold, Ice Breaker, Flash Gazer, Midas Strike, Stone Circle) do so on any ground and are unchanged. A target that is already frozen, is knocked out by the hit, or is a flier (movement types 5 and 6) is left alone. No other status is touched.\n\nA tweak: off by default. Analysis: Work/analysis/weather_and_snow.md.
+item.snow-freeze.name	Snow Freeze
+item.snow-freeze.summary	A non-flying unit standing on snow gets frozen feet when an ice attack hits it.
+item.special-randomizer.description	Randomizes the allocation of special attacks. There are Limited and Unlimited versions; the Unlimited version has some visual bugs.
+item.special-randomizer.name	Special Randomizer
+item.special-randomizer.setting.version.choice.limited	Limited
+item.special-randomizer.setting.version.choice.unlimited	Unlimited (has some visual bugs)
+item.special-randomizer.setting.version.label	Version
+item.special-randomizer.summary	Randomizes the allocation of special attacks.
+item.sprite-portraits.description	New portraits made from sprites, used on the status screens, in dialogue and so on.
+item.sprite-portraits.name	Sprite Portraits
+item.sprite-portraits.summary	New portraits made from sprites, used on the status screens, in dialogue and so on.
+item.sprite-unload-slot-fix.changes	Unloading a sprite sheet frees the directory slot of each entry, not only the first
+item.sprite-unload-slot-fix.description	Unloading a VRAM sprite sheet frees the first entry's directory slot once for every entry (X005 0x0603D4A4). Nothing on the discs calls it; the fix frees each entry's own slot.
+item.sprite-unload-slot-fix.name	Sprite sheet unloading
+item.sprite-unload-slot-fix.summary	Unloading a sprite sheet frees the directory slot of each entry, not only the first.
+item.starting-weapon.description	Each character can only use the weapon type they start with.
+item.starting-weapon.name	Starting Weapon
+item.starting-weapon.summary	Each character can only use the weapon type they start with.
+item.stat-cap-fix.changes	An unpromoted class's level-up gain that would pass a stat's cap stops at the cap (HP 999, the others 250)
+item.stat-cap-fix.description	When a level-up gain would take an unpromoted character's stat past its cap (HP 999, others 250), the game adds only the excess (current + gain - cap) instead of what is left to the cap (cap - current), as the promoted rule does. So the stat lands short of the cap (245 + 8 gives 248, not 250) or, from closer in, above it (248 + 8 gives 254). X031 0x0604D038 and X033 0x06078874; BUGS_AND_FIXES section 1.\n\nNo character gets that close before promotion in the original, so it never shows there; mods that raise growth (Growth Randomizer, Class Randomizer) would hit it. This fix stops the stat at its cap.
+item.stat-cap-fix.name	Stat cap on level-up
+item.stat-cap-fix.summary	A level-up that would take a stat past its cap stops at the cap.
+item.stha-music.description	Adds the music from Shining the Holy Ark to the music library.
+item.stha-music.name	StHA Music
+item.stha-music.notes	Needs a Shining the Holy Ark (USA) disc as an optional input. The builder's disc list is a fixed set (the four Shining Force III discs), so that optional disc is not wired in yet; it is recorded here until the disc list can take it.
+item.stha-music.summary	Adds the music from Shining the Holy Ark to the music library.
+item.sync-battles.changes	How the three shared battles are played
+item.sync-battles.description	In the chronological cut, three battles happen to two heroes at once: Scenario 1's battles 8 and 15, and the final battle. With this on, each of them is played from both sides, switching between the two at set moments.\n\nOptional, and off by default.
+item.sync-battles.name	Sync battles
+item.sync-battles.summary	Battles two heroes fight at the same time are played from both sides. Off by default.
+item.sync-battles.target_notes.none	Holding a second battle ready may need the 4 MB cartridge. This hasn't been measured yet.
+item.teleport-move-target-fix.changes	A cutscene teleport clears the move target's z as well, so a wait on that actor does not run out its time
+item.teleport-move-target-fix.description	A cutscene teleport clears the actor's move target x twice and leaves its z (X022, four functions), so a wait on the actor's arrival after a teleport during a walk can run out its time. The fix clears z.
+item.teleport-move-target-fix.name	Cutscene teleport and waits
+item.teleport-move-target-fix.summary	A cutscene teleport clears the move target's z as well, so a wait on that actor does not run out its time.
+item.temper-weapons.description	The blacksmith offers to upgrade the weapon rank or spell rank of an item (in the disc version this affects all items of the same type).
+item.temper-weapons.name	Temper Weapons
+item.temper-weapons.summary	The blacksmith upgrades an item's weapon rank or spell rank.
+item.text-code-14-fix.changes	Text code 14 (a position) sets x and then y, as intended
+item.text-code-14-fix.description	Text code 14 (a window position) reads its two values into x both times and leaves y (X003 0x060379D8). No message on the discs uses it as a code (every {000E} is a parameter of another code); a mod that does would get the position it wrote.
+item.text-code-14-fix.name	Text code 14 (position)
+item.text-code-14-fix.summary	Text code 14 (a position) sets x and then y, as intended.
+item.text-streams-wait-fix.changes	A text stream that waits no longer makes the streams after it wait
+item.text-streams-wait-fix.description	A text stream whose window is opening or closing (or that waits at speed 0) makes the typing loop skip the records after it as well (X003 0x060379D8). It matters only when two or three streams type at once; the fix lets each stream wait on its own.
+item.text-streams-wait-fix.name	Text streams waiting
+item.text-streams-wait-fix.summary	A text stream that waits no longer makes the streams after it wait.
+item.titan-arms-fix.description	Scenario 1's Titan tests its arms' thresholds so that exactly 5000 or 4000 HP never breaks them. Our own fix.
+item.titan-arms-fix.name	Titan's arms
+item.titan-arms-fix.notes	Built into the Scenario 1 port: its Titan code (x013_after_hit, part of the scenario banks) already breaks the arms at 5000 and 4000 HP or less, so exactly 5000 or 4000 counts. Nothing to turn on (checked 15 Nov 2026); keep it so if that code is rewritten.
+item.titan-arms-fix.summary	Titan's arms can be destroyed when their HP is exactly 5000 or 4000.
+item.title-screen-art.description	New title screen art for builds with more than one campaign. The design comes later.
+item.title-screen-art.name	Title screen art
+item.title-screen-art.summary	New title screen art for the collection. Placeholder.
+item.tp-bookcase-ordered.description	Adds the bookcase to all scenarios, in alphabetical order.\n\nIn the translation patcher this is "Bookcase Ordered": The HQ bookcase (the Biographical Encyclopedia) lists characters alphabetically.
+item.tp-bookcase-ordered.name	Universal Bookcase
+item.tp-bookcase-ordered.summary	A bookcase in every scenario, in alphabetical order.
+item.tp-critical-and-counter-fix.description	The default 3% critical/counter chance on weapons is removed. Each character now has a 3% base critical/counter chance.\n\nIn the translation patcher this is "Critical and Counter Fix": Scenario 1 gives the 3% chance of critical hits and counters to characters instead of weapons, as the later scenarios do. Enemies need a special attack to use them.
+item.tp-critical-and-counter-fix.name	Critical/Counter
+item.tp-critical-and-counter-fix.notes	The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.
+item.tp-critical-and-counter-fix.summary	Characters, not weapons, carry the 3% critical and counter chance.
+item.tp-dantares-paladin-sprite-fix.description	Sprite fixes for Dantares, Jane and Rogan, and maybe Eldar too (to be decided).\n\nIn the translation patcher these are three items. "Dantares Paladin Sprite Fix": his field sprite changes after his final promotion, as on the Premium Disc. "Jane Sprite Fix": Jane holds the right weapon. "Rogan Sprite Fix": Rogan's sprite works when he is added to the force.
+item.tp-dantares-paladin-sprite-fix.name	Sprite Fixes
+item.tp-dantares-paladin-sprite-fix.summary	Sprite fixes for Dantares, Jane and Rogan (and perhaps Eldar).
+item.tp-difficulty-fix.changes	The menu's Hard and Harder entries set the flags the other way round, so each name gets its intended difficulty
+item.tp-difficulty-fix.description	The difficulty levels are reordered for clarity.\n\nIn the translation patcher this is "Difficulty Fix": The difficulty choices are in order and clearly named: Standard, Hard, Harder, Insane.
+item.tp-difficulty-fix.name	Difficulty Order
+item.tp-difficulty-fix.summary	The difficulty menu's Hard and Harder play the difficulty their names say.
+item.tp-difficulty-options-and-sound-test.description	The game's difficulty options (Standard, Hard, Harder, Insane) can be chosen without first finishing the game. The difficulty mechanics are otherwise the original's.
+item.tp-difficulty-options-and-sound-test.name	Difficulty Always Available
+item.tp-difficulty-options-and-sound-test.summary	The difficulty options are open without a finished save in storage.
+item.tp-donhort-control-in-sc2.description	You control Donhort in every battle where he fights as part of your force.\n\nHe keeps the EXP, levels, weapon skill and friendship he earns, and can use, give and receive items like any member of your force. If he falls, the battle goes on: revive him at a church as usual. He still appears in cutscenes and as part of the party.\n\nIn the translation patcher this is "Donhort Control in Sc2": You control Donhort yourself in Scenario 2's battles.
+item.tp-donhort-control-in-sc2.name	Control Donhort
+item.tp-donhort-control-in-sc2.summary	You control Donhort in every battle where he fights as part of your force.
+item.tp-elbesem-orb-fix.changes	When no bag in the hand-over's list has room, Kahn's last bag item goes to storage and he gets the Orb as with a free slot (S1)
+item.tp-elbesem-orb-fix.description	When the Elbesem Orb comes back and Kahn's bag is full, S1 puts the bound Orb (the one meant to stay in his hands) into storage, where it doesn't work (S1 X1RINJIN 0x0605E274).\n\nThis fix moves one of Kahn's items to storage instead and gives him the bound Orb as with a free slot, so the story goes on as it would have.\n\nIn the translation patcher a similar item is "Elbesem Orb Fix" (it puts a working Orb in storage instead); nothing is taken from it.
+item.tp-elbesem-orb-fix.name	Duplicate Orb
+item.tp-elbesem-orb-fix.summary	Kahn keeps the bound Elbesem Orb even when his bag is full.
+item.tp-gameshark-weapons.name	Cheat-only weapons obtainable
+item.tp-gameshark-weapons.summary	Weapons that were only reachable with cheat codes in Scenario 1 (such as the Moogie Arrow) can be found.
+item.tp-garosh-leveling-fix.description	Garosh's HP reduction is fixed and Hagane's MP curve is adjusted.\n\nGarosh (Scenario 3 and Premium Disc): the P2 HP growth entry 12 becomes 121. Hagane (Scenario 1 only): the P1 MP growth entry 26 becomes 36. The Hagane part is now moot, because every campaign uses Scenario 3's growth rows; it is kept here as a note.\n\nIn the translation patcher these are two items. "Garosh Leveling Fix": Garosh no longer loses stats at levels 20-29 after his final promotion (Scenarios 3 and Premium Disc). "Hagane MP Curve Fix": Hagane gains the MP he should at levels 21-30 (Scenario 1).
+item.tp-garosh-leveling-fix.name	Growth Curves
+item.tp-garosh-leveling-fix.summary	Garosh's HP reduction is fixed and Hagane's MP curve is adjusted.
+item.tp-haggle-75-chance.description	When you leave a shop, the game may offer the town's next rare item (X023 0x0607A004, x023_offer): 2 chances in 16 (12.5 %) in the original. Each item is offered once, at full price; a refused offer goes into the shop's deals (the standard behaviour, kept).\n\nThis item changes the chance to 25, 50, 75 or 100 %. The price stays full price. HQ kiosks will follow this setting when the HQ mod adds them.\n\nIn the translation patcher a similar item is "Haggle 75% Chance".
+item.tp-haggle-75-chance.name	Haggle Adjustment
+item.tp-haggle-75-chance.setting.chance.choice.100	100 %
+item.tp-haggle-75-chance.setting.chance.choice.12.5	12.5 % (original)
+item.tp-haggle-75-chance.setting.chance.choice.25	25 %
+item.tp-haggle-75-chance.setting.chance.choice.50	50 %
+item.tp-haggle-75-chance.setting.chance.choice.75	75 %
+item.tp-haggle-75-chance.setting.chance.help	The chance, each time you leave a shop, that it offers the town's next rare item. The original is 2 in 16 (12.5 %).
+item.tp-haggle-75-chance.setting.chance.label	Offer chance
+item.tp-haggle-75-chance.summary	Change how often a shop offers its next rare item when you leave.
+item.tp-haggle-items-become-deals.name	Haggled items become deals
+item.tp-haggle-items-become-deals.summary	Items you win by haggling show up among the shop's deals.
+item.tp-kahn-control-in-graveyard.description	You control Kahn during battle 11, the one battle where he fights as a guest.\n\nHe keeps the EXP, levels, weapon skill and friendship he earns there, and can use, give and receive items like any member of your force. If he falls, the battle goes on.\n\nIn the translation patcher this is "Kahn Control in Graveyard": You control Kahn yourself in Scenario 1's graveyard battle.
+item.tp-kahn-control-in-graveyard.name	Control Kahn
+item.tp-kahn-control-in-graveyard.summary	You control Kahn in battle 11.
+item.tp-kraken-support-and-slow-fix.changes	The Slow and Support values of those six monster records (0 % -> 20 %); no other monster
+item.tp-kraken-support-and-slow-fix.description	Some of the Kraken's parts have 0 % in their monster records' Slow and Support values (+0x3E/+0x3F), so those spells do nothing to them, unlike the other limbs (25/25). This sets 20 % Slow and 20 % Support on them.\n\nRecords: S2 0xA4 Dark Kraken and 0xA5 Kraken Arm (battle 215); the PD's 0xA4 Dark Kraken and 0x49 Kraken Leg (PD battle 1); S3's unused 0xA4 Dark Kraken and 0xCA Tentacle Arm (no S3 battle places them; a new battle that does gets the fix too). Monster list: Work/analysis/slow_boost.md.\n\nA bug fix: off in the Base template (the builder's default, nothing on); in the Complete, Definitive and Enhanced templates.
+item.tp-kraken-support-and-slow-fix.name	Kraken Slow
+item.tp-kraken-support-and-slow-fix.summary	The Kraken's head and limbs that ignore Slow and Support take them (20 %).
+item.tp-pcs-with-enemy-weaknesses-fix.description	Rock and others share types with various monsters, which made Rock weak to Demon attacks. This is fixed.\n\nIn the translation patcher this is "PCs with Enemy Weaknesses Fix v1.1": Party members no longer suffer weaknesses meant for enemies (such as extra damage against undead).
+item.tp-pcs-with-enemy-weaknesses-fix.name	Mixed Weakness
+item.tp-pcs-with-enemy-weaknesses-fix.notes	The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.
+item.tp-pcs-with-enemy-weaknesses-fix.summary	Rock is no longer weak to Demon attacks.
+item.tp-pd-portraits.description	Replaces Scenario 3's portraits with the Premium Disc's portraits for Dantares, Irene and Edmund.\n\nIn the translation patcher this is "PD Portraits": Scenario 3 uses the Premium Disc's portraits for final promotions (Synbios, Dantares, Irene, Julian, Medion, Edmund, Jane).
+item.tp-pd-portraits.name	PD Portraits
+item.tp-pd-portraits.summary	Scenario 3 uses the Premium Disc's portraits for Dantares, Irene and Edmund.
+item.tp-reserves-available-in-shops.name	Reserves in shops
+item.tp-reserves-available-in-shops.summary	Characters in reserve can use Scenario 1's shops and blacksmith.
+item.tp-reserves-available-in-town.name	Reserves in town
+item.tp-reserves-available-in-town.summary	The Reserves list can be opened from the town menu.
+item.tp-ruins-of-the-wise-reward-fix.changes	The gift of a boss that falls on its own turn goes to the character who countered, else the force leader (full bag: the leader, then HQ)
+item.tp-ruins-of-the-wise-reward-fix.description	Bosses in the Scenario 3 heroes test now give their items properly if they die during their own action: the gift goes to the character who countered, else the force leader, and a full bag sends it to the leader, then HQ.\n\nIn the translation patcher this is "Ruins of the Wise Reward Fix": The Ruins of the Wise give their reward even when the boss falls on its own turn.
+item.tp-ruins-of-the-wise-reward-fix.name	Hero Test Drops
+item.tp-ruins-of-the-wise-reward-fix.summary	Bosses in the Scenario 3 heroes test drop their items properly.
+item.tp-sc1-character-stats-in-sc2-fix.changes	In Scenario 2's final battle (battle 69) the guests from Scenario 1 start with the stats their weapon and accessory give, not the bare ones
+item.tp-sc1-character-stats-in-sc2-fix.name	Scenario 1 characters' stats in Scenario 2
+item.tp-sc1-character-stats-in-sc2-fix.summary	In Scenario 2's final battle, Scenario 1's characters count their equipment from the start, not only after their first turn.
+item.tp-sc1-character-weapons-in-sc2.description	In Scenario 2's final battle (battle 69, Aspia Castle Gate) the original swaps the weapon of each of Scenario 1's reserves for a fixed one by weapon type (a Bastard Sword for a sword user, a Heavy Lance for a lance user, and so on) and gives the real one back afterwards. With this tweak they fight with their own weapon and accessory.\n\nWithout a Scenario 1 save nothing changes: as in the original, the battle's stand-in units take the places nobody from Scenario 1 fills.\n\nNo other scene puts fixed gear on a character (all four discs checked).\n\nIn the translation patcher this is "Sc1 Character Weapons in Sc2"; nothing is taken from it.
+item.tp-sc1-character-weapons-in-sc2.name	Consistent Equipment
+item.tp-sc1-character-weapons-in-sc2.summary	S1's characters fight Scenario 2's final battle with their own weapons.
+item.tp-sc2-battle-27-barrel-fix.changes	In battle 27 the ruins front's two barrels have broken flags of their own, so breaking a barrel no longer makes the matching one of the other table vanish after a load (S2)
+item.tp-sc2-battle-27-barrel-fix.description	Barrels with the same ID as enemies are reassigned to empty slots.\n\nIn the translation patcher this is "Sc2 Battle 27 Barrel Fix": The barrels no longer vanish after you load a save.
+item.tp-sc2-battle-27-barrel-fix.name	Barrel ID
+item.tp-sc2-battle-27-barrel-fix.summary	Barrels that share an ID with enemies are moved to empty slots.
+item.tp-sc2-special-illusion-fix.description	Keeps the Illusion special effect on both Penguin Flash and Plasma Shell (Scenario 2 had it on one, Scenario 3 on the other).\n\nIn the translation patcher this is "Sc2 Special Illusion Fix": Illusion goes with Plasma Shell, as meant, not Penguin Flash.
+item.tp-sc2-special-illusion-fix.name	Illusion Specials
+item.tp-sc2-special-illusion-fix.notes	The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.\nNot built in after all (checked 11 Nov 2026): S3's Illusion list (X013 0x0608719C) holds only Plasma Shell; Penguin Flash needs adding.
+item.tp-sc2-special-illusion-fix.summary	Illusion stays on both Penguin Flash and Plasma Shell.
+item.tp-sc2-syntesis-with-saraband-key-fix.changes	At the arrest in Saraband chapter 5 Syntesis joins the main party if he was in the reserve, with the Secret Key (the item's title calls it the Saraband Key)
+item.tp-sc2-syntesis-with-saraband-key-fix.description	Syntesis is forced into the main party in Saraband chapter 5 (C5) if he is in reserve.\n\nIn the translation patcher this is "Sc2 Syntesis with Saraband Key Fix": If Syntesis is in reserve when he is arrested, the Saraband Key is no longer lost.
+item.tp-sc2-syntesis-with-saraband-key-fix.name	Secret Key
+item.tp-sc2-syntesis-with-saraband-key-fix.summary	Syntesis is forced into the main party in Saraband chapter 5 if he is in reserve.
+item.tp-sc3-unpromoted-music-fix.changes	A first-tier character plays the unpromoted battle track (forces 0, 1: 0x01; force 2: 0x03) instead of the promoted one
+item.tp-sc3-unpromoted-music-fix.description	Unpromoted characters get the appropriate battle music.\n\nIn the translation patcher this is "Sc3 Unpromoted Music Fix": Scenario 3 plays the unpromoted battle music for unpromoted characters.
+item.tp-sc3-unpromoted-music-fix.name	Unpromoted Audio
+item.tp-sc3-unpromoted-music-fix.summary	Unpromoted characters get the right battle music.
+item.tp-show-high-hp.description	Shows the actual HP if it is above 600.\n\nIn the translation patcher this is "Show High HP v2": Enemies with 600 HP or more show their HP instead of ???.
+item.tp-show-high-hp.name	Unhidden HP
+item.tp-show-high-hp.summary	Shows actual HP when it is above 600.
+item.tp-silver-beak-in-sc1.description	Allows the blacksmith in Scenario 1 to craft mithril beaks.\n\nIn the translation patcher this is "Silver Beak in Sc1": The Silver Beak can be made by Scenario 1's blacksmith.
+item.tp-silver-beak-in-sc1.name	Silver Beak
+item.tp-silver-beak-in-sc1.summary	Scenario 1's blacksmith can craft mithril beaks.
+item.tp-storich-chicken-fix.changes	At the Storich HQ the Chicken is sent off the map after the visit's cutscene cast is placed, not before it, so it only stands there once earned (S1)
+item.tp-storich-chicken-fix.name	Storich HQ chicken
+item.tp-storich-chicken-fix.summary	The chicken at the Storich HQ no longer appears before it is earned.
+item.tp-walcuray-be-quiet.description	Walcuray's sound is reduced by half.
+item.tp-walcuray-be-quiet.name	Quiet Walcuray
+item.tp-walcuray-be-quiet.summary	Walcuray's sound is halved.
+item.tp-weapon-bonus-effects-fix.description	The secondary bonus of weapons is now registered properly.\n\nIn the translation patcher this is "Weapon Bonus Effects Fix": Weapons' second and third bonus effects (against holy or demon foes and so on) work in Scenario 1.
+item.tp-weapon-bonus-effects-fix.name	Second Bonus
+item.tp-weapon-bonus-effects-fix.notes	The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.
+item.tp-weapon-bonus-effects-fix.summary	Weapons' secondary bonus is registered properly.
+item.translation.changes	The English text\nThe engine changes the English text needs
+item.translation.description	Appears only when the translation patch folder is linked on the Discs tab. With it, the build takes the English text and the engine changes that text needs, and nothing else from the patcher. Without it, an original Japanese disc builds in Japanese.\n\nIt is not a mod and has no mods of its own: it is a Core entry that shows when the folder is linked. Its one Option, Voice language priority (Japanese or English), is the language the voices use; a clip missing in the chosen language falls back to the other. It is shown in step 1 with the translation folder. Japanese is the default. It is kept with your choices; the build does nothing with it yet (used when voice handling is built).
+item.translation.name	English translation
+item.translation.setting.voice_language.choice.english	English
+item.translation.setting.voice_language.choice.japanese	Japanese
+item.translation.setting.voice_language.choice.japanese_only	Japanese Only
+item.translation.setting.voice_language.choice.random	Random
+item.translation.setting.voice_language.help	Japanese or English: that language first, a clip missing in it falls back to the other. Japanese Only: a unit with no Japanese clip is silent. Random: each character gets one of the two at random, kept for the build.
+item.translation.setting.voice_language.label	Voice language priority
+item.translation.summary	English text and the engine changes it needs.
+item.turn-order-strip.description	In battle, pressing B to go into free-cursor mode shows a single line at the bottom of the screen: the units' map sprites in turn order, as many as fit comfortably. It may instead be part of the Map button's view, depending on how the mockups look.
+item.turn-order-strip.name	Turn order strip
+item.turn-order-strip.summary	Shows who acts next in battle.
+item.turnbased-combat.description	The allied force, the opponent force and the neutral forces each take their turn in one block.
+item.turnbased-combat.name	Turnbased Combat
+item.turnbased-combat.summary	The allied force, the opponent force and the neutral forces each take their turn in one block.
+item.tweak-control-monsters.changes	Start on controller 2 in a combat scene: you control every unit
+item.tweak-control-monsters.description	The original game's debug function (its Japanese name was "Sousa", operation). Pressing Start on the second controller during a combat scene switches player control of every unit on or off, monsters too; monsters can then use the free-look cursor. The game shows "Sousa On" or "Sousa Off".\n\nButton: Start on controller 2, during a combat scene. The setting stays on, and is saved with the game, until you press it again.
+item.tweak-control-monsters.name	Control monsters in combat scenes (Start on controller 2)
+item.tweak-control-monsters.notes	The setting is saved with the game. The tweak will switch it off when a save is loaded, or show its on/off text, so it can't be left on by accident.
+item.tweak-control-monsters.summary	Press Start on the second controller during a combat scene to control every unit, monsters included.
+item.tweak-defeat-current-unit.changes	Start in a battle: the unit taking its turn falls
+item.tweak-defeat-current-unit.description	The original game's debug function. While you hold Start, the unit whose turn it is (named by the battle's current-unit slot) is set to 0 HP.\n\nButton: Start, held, during a battle (controller 1).
+item.tweak-defeat-current-unit.name	Defeat the current unit (hold Start)
+item.tweak-defeat-current-unit.notes	Which unit this picks was read from the code, not tried in play; it will be checked before this is built.
+item.tweak-defeat-current-unit.summary	Hold Start in a battle and the unit whose turn it is falls.
+item.tweak-defeat-first-target.changes	X in a battle: an attack's first target falls
+item.tweak-defeat-first-target.description	The original game's debug function. While you hold X, the first target of every attack action is set to 0 HP, whoever it is.\n\nButton: X, held, during a battle (controller 1).
+item.tweak-defeat-first-target.name	Defeat the first target (hold X)
+item.tweak-defeat-first-target.summary	Hold X in a battle and the first target of each attack is set to 0 HP.
+item.tweak-instant-defeat.changes	Y in a battle: your force falls after the next action
+item.tweak-instant-defeat.description	The original game's debug function. While you hold Y in a battle, every character in your force that still has HP is set to 0 HP after each action, so the battle is lost at once.\n\nButton: Y, held, during a battle (controller 1). Useful for testing defeat scenes.
+item.tweak-instant-defeat.name	Instant defeat (hold Y)
+item.tweak-instant-defeat.summary	Hold Y in a battle and your whole force falls after every action.
+item.tweak-instant-win.changes	Z in a battle: every enemy falls after the next action
+item.tweak-instant-win.description	The original game's debug function. While you hold Z in a battle, every enemy unit that still has HP is set to 0 HP after each action, so the battle is won at once.\n\nButton: Z, held, during a battle (controller 1).
+item.tweak-instant-win.name	Instant win (hold Z)
+item.tweak-instant-win.summary	Hold Z in a battle and the enemy force falls after every action.
+item.tweak-sc2-battle-215-cutscenes.changes	X, Y, Z on controller 2 in Scenario 2's battle 215: plays cutscenes 1, 2, 3
+item.tweak-sc2-battle-215-cutscenes.description	The original game's debug function, for one battle. In Scenario 2's battle 215, pressing X, Y or Z on the second controller plays that battle's cutscene 1, 2 or 3 and sets the story flag that goes with it.\n\nButtons: X, Y, Z on controller 2, in Scenario 2's battle 215.
+item.tweak-sc2-battle-215-cutscenes.name	Scenario 2 battle 215's cutscenes on demand (X, Y, Z on controller 2)
+item.tweak-sc2-battle-215-cutscenes.summary	In Scenario 2's battle 215, controller 2's X, Y and Z play that battle's three cutscenes when you choose.
+item.tweak-walk-through-walls.changes	Z on the field: the leader ignores walls and objects
+item.tweak-walk-through-walls.description	The original game's debug function. While you hold Z on a town or dungeon map, the leader no longer stops at walls or objects.\n\nButton: Z, held, on the field (controller 1).
+item.tweak-walk-through-walls.name	Walk through walls (hold Z)
+item.tweak-walk-through-walls.summary	Hold Z on the field and the leader walks through walls and objects.
+item.unification-decisions.description	A placeholder that points to docs/UNIFICATION.md, where the unified tables and the points still to decide are written down. It changes nothing in the build. Decisions made there will become items in this group.
+item.unification-decisions.name	Unification decisions
+item.unification-decisions.summary	The open decisions about bringing the four discs onto one engine: see docs/UNIFICATION.md (placeholder).
+item.unpromoted-classes.changes	Unpromoted stats, art and other data for characters who join already promoted
+item.unpromoted-classes.description	Adds the unpromoted stats, art and other data for characters who join already promoted, or a place to add that data.
+item.unpromoted-classes.name	Unpromoted Classes
+item.unpromoted-classes.summary	The unpromoted stats, art and other data for characters who join already promoted.
+item.voice-timing-fix.changes	The Dark Priest's combat voice lines hold the scene for their own length
+item.voice-timing-fix.description	A combat voice's second number (the scene hold) is read from the next clip's row for models 0x208D and 0x208F, the Dark Priest's (X045 0x060A01B0): the scene pauses 5 and 17 frames longer after those lines in battles 327 and 328 (and the PD's P06). The fix reads the clip's own row; timing only, nothing audible.
+item.voice-timing-fix.name	Voice lines move on on time
+item.voice-timing-fix.summary	The Dark Priest's combat voice lines hold the scene for their own length.
+item.weapon-rank.description	Shows the Weapon Rank of the equipped weapon type in its description, as Name (Attack Rank/Magic Rank).
+item.weapon-rank.name	Weapon Rank
+item.weapon-rank.summary	Shows the rank of the equipped weapon type in its description.
+item.weapon-xp.description	Shows the Weapon XP of the equipped weapon type on the status screen.
+item.weapon-xp.name	Weapon XP
+item.weapon-xp.summary	Shows the Weapon XP of the equipped weapon type on the status screen.
+item.wide-monster-ids.description	Widens the unit record's monster id (+0x78) and every table indexed by it. About 262 places in 85 C files; planned and mapped before any code (Work/incoming/open_questions_2026-11-14/unification_questions_answers_3_archive.xlsx, row 4).
+item.wide-monster-ids.name	Extended monster list (wide ids)
+item.wide-monster-ids.summary	Monster ids past 255 (up to 512 or 2048), as a separate Extension patch to test.
+item.widescreen.changes	The camera's field of view\nMenu and battle screen layout
+item.widescreen.description	The camera sees more to the sides, and the menus and battle screens are laid out for a wide screen. The picture is stored squeezed (anamorphic): set your emulator or TV to 16:9. Sharper graphics (upscaling) are your emulator's setting, not the builder's.
+item.widescreen.name	Widescreen
+item.widescreen.setting.shape.choice.16:9	16:9 (most TVs and monitors)
+item.widescreen.setting.shape.label	Screen shape
+item.widescreen.summary	A wider picture for 16:9 screens.
+msg.build.a_spell_effect_could_not_be	A spell effect could not be rebuilt fully in C, so it would stay as the original. Turn that change off, or tell the developer.
+msg.build.already_built	({count} already built with these choices).
+msg.build.building_output_name_from_game	Building {output_name} from {game}.
+msg.build.building_the_sound_driver_with_count	Building the sound driver with {count} fixes on.
+msg.build.building_the_sound_driver_with_count_one	Building the sound driver with {count} fix on.
+msg.build.change_count	{count} changes
+msg.build.change_count_one	{count} change
+msg.build.compiled_when	compiled {when}
+msg.build.disc_scene_files	{count} {disc} scene files
+msg.build.disc_scene_files_one	{count} {disc} scene file
+msg.build.done_in_seconds_seconds_name_cue	Done in {seconds} seconds: {name}.cue
+msg.build.engine_parts	{count} engine parts
+msg.build.engine_parts_one	{count} engine part
+msg.build.image_written_replaced_of_its_files	Image written: {replaced} of its {files} files replaced by the rebuilt ones.
+msg.build.label_hasn_t_been_compiled_on	{label} hasn't been compiled on this computer yet.
+msg.build.name_can_t_be_built_into	{name} can't be built into this template yet: this builder only applies the engine switches.
+msg.build.not_compiled_yet	not compiled yet
+msg.build.part_rebuilt	{part} rebuilt.
+msg.build.rebuilding_count_spell_effect_blocks_one	Rebuilding {count} spell effect ({blocks}).
+msg.build.rebuilding_count_spell_effects_blocks	Rebuilding {count} spell effects ({blocks}).
+msg.build.rebuilding_files_for_changes	Rebuilding {files} for {changes}{built}
+msg.build.rebuilding_parts_with_changes	Rebuilding {parts} with {changes} on ({list}). This takes a few minutes.
+msg.build.rebuilding_the_engine_parts_stopped_with	Rebuilding the engine parts stopped with an error. The lines above say where.
+msg.build.rebuilding_the_scene_files_stopped_with	Rebuilding the scene files stopped with an error. The lines above say where.
+msg.build.rebuilding_the_spell_effects_stopped_with	Rebuilding the spell effects stopped with an error. The lines above say where.
+msg.build.rebuilt_game_ready_scenes_scene_files	Rebuilt game ready: {scenes} scene files and {parts} engine parts. Writing the image...
+msg.build.the_build_ended_but_no_image	The build ended but no image was written.
+msg.build.the_build_stopped_with_an_error	The build stopped with an error. The lines above say where.
+msg.build.the_image_tool	The image tool
+msg.build.the_rebuilt_engine	The rebuilt engine
+msg.build.the_rebuilt_scenes	The rebuilt scenes
+msg.build.the_scene_file_files_can_t_one	The scene file {files} can't be rebuilt with {switches} on: some of its code no longer fits where the original's was, so it would stay as the original. Turn that change off, or tell the developer.
+msg.build.the_scene_file_n_wasn_t	The scene file {n} wasn't built.
+msg.build.the_scene_files_files_can_t	The scene files {files} can't be rebuilt with {switches} on: some of its code no longer fits where the original's was, so it would stay as the original. Turn that change off, or tell the developer.
+msg.build.the_switch_o_changes_no_engine	The switch {o} changes no engine part or scene file this builder knows how to rebuild.
+msg.build.the_switch_o_changes_nothing_no	The switch {o} changes nothing: no part of the game's code tests it.
+msg.build.the_switch_o_is_tested_by	The switch {o} is tested by the scene library ({library}), which this builder doesn't rebuild for switches.
+msg.build.this_copies_your_disc_and_puts	This copies your disc and puts the rebuilt game's code into the copy. It can take a minute.
+msg.build.this_copy_of_the_builder_can	This copy of the builder can't build images yet: it needs the SF3Sync project folder.
+msg.build.writing_the_rebuilt_spell_effects_stopped	Writing the rebuilt spell effects stopped with an error.
+msg.build.your_scenario_3_image_has_no	Your Scenario 3 image has no .cue file beside it; the build needs one.
+msg.check.debug_byte_debug	Debug byte {debug}.
+msg.check.did_not_reach_the_title_screen	Did not reach the title screen in {frames} frames (stopped in scene {scene}, entry {entry}).
+msg.check.got_past_the_title_scene_scene	Got past the title (scene {scene}) after about {frames} frames.
+msg.check.reached_the_title_screen_after_about	Reached the title screen after about {frames} frames.
+msg.check.the_check_could_not_run_e	The check could not run: {e}
+msg.dialogs.all_files	All files
+msg.dialogs.choose_a_disc_image	Choose a disc image
+msg.dialogs.choose_a_folder	Choose a folder
+msg.dialogs.disc_images	Disc images
+msg.dialogs.libretro_cores	Libretro cores
+msg.dialogs.no_file_dialog_on_this_computer	No file dialog on this computer: type the path instead.
+msg.dialogs.programs	Programs
+msg.discs.a_saturn_disc_but_not_one	A Saturn disc, but not one of Shining Force III's ({title}).
+msg.discs.a_translation_image_but_its_title	A translation image, but its title doesn't say which scenario it is.
+msg.discs.an_sf3_translation_project_image	An SF3 Translation Project image
+msg.discs.count_patch_items_found	{count} patch items found.
+msg.discs.english	English
+msg.discs.english_translation_version	English translation {version}
+msg.discs.file_not_found	File not found.
+msg.discs.folder_not_found	Folder not found.
+msg.discs.japanese	Japanese
+msg.discs.no_cue_file_found_beside_it_the	No .cue file found beside it: the build needs one.
+msg.discs.no_file_chosen	No file chosen.
+msg.discs.no_folder_chosen	No folder chosen.
+msg.discs.no_patch_items_found_here_choose	No patch items found here. Choose the "Patches" folder of the SF3 Translation Project's patcher.
+msg.discs.original.6106979	Shining Force III Premium Disc (Japan)
+msg.discs.original.gs_9175	Shining Force III Scenario 1 (Japan)
+msg.discs.original.gs_9188	Shining Force III Scenario 2 (Japan)
+msg.discs.original.gs_9203	Shining Force III Scenario 3 (Japan)
+msg.discs.original.mk_81383	Shining Force III Scenario 1 (USA)
+msg.discs.sf3sync_build_value_from_game	SF3Sync build: {template} (from {game})
+msg.discs.shining_force_iii_slot_english_translation	Shining Force III {slot}, English translation {tv}
+msg.discs.the_builder_doesn_t_use_this	The builder doesn't use this disc.
+msg.discs.the_cue_names_a_file_that	The .cue names a file that isn't there: {file}
+msg.discs.this_cue_names_no_data_file	This .cue names no data file.
+msg.discs.this_is_version_version_the_builder	This is version {version}; the builder expects {want}.
+msg.discs.this_isn_t_a_sega_saturn	This isn't a Sega Saturn disc image.
+msg.discs.unsupported.7z	Unpack the disc image first.
+msg.discs.unsupported.ccd	Use the .cue/.bin version of this disc.
+msg.discs.unsupported.chd	Compressed .chd images can't be read yet. Turn it back into .cue and .bin first (for example with chdman's extractcd).
+msg.discs.unsupported.mdf	Use the .cue/.bin version of this disc.
+msg.discs.unsupported.zip	Unzip the disc image first.
+msg.discs.why_not.gs_9175	This is the Japanese Scenario 1. The builder uses the US release of Scenario 1 (MK-81383).
+msg.editors.opened_name_in_your_browser	Opened {name} in your browser.
+msg.editors.starting_the_editor_name_opens_in	Starting the editor; {name} opens in your browser in a moment. Its window must stay open while you use it.
+msg.editors.starting_the_editors_this_takes_a	Starting the editors. This takes a few seconds.
+msg.editors.the_editors_are_running	The editors are running.
+msg.editors.the_name_isn_t_part_of	The {name} isn't part of this copy of the builder.
+msg.editors.the_name_opens_in_its_own	The {name} opens in its own window.
+msg.job.something_went_wrong_in_the_builder	Something went wrong in the builder: {ex}
+msg.job.stopped	Stopped.
+msg.plan.4_mb_ram_cartridge	4 MB RAM cartridge
+msg.plan.a_backup_cartridge	a backup cartridge
+msg.plan.a_battle_save_always_holds_60	A battle save always holds 60 enemy slots: {worst} bytes, {blocks} of the internal memory's 510 blocks. In the field it is always {field} bytes ({field_blocks} blocks), whatever has happened.
+msg.plan.a_cd_r	a CD-R
+msg.plan.adds_n_character_to_the_force_one	Adds {n} character to the force
+msg.plan.adds_n_characters_to_the_force	Adds {n} characters to the force
+msg.plan.an_80_minute_cd_r	an 80-minute CD-R
+msg.plan.an_estimate_from_the_disc_budget	An estimate from the disc budget.
+msg.plan.and	and
+msg.plan.built_for_the_4_mb_ram	Built for the 4 MB RAM cartridge.
+msg.plan.cart_needed	needed
+msg.plan.cart_not_needed	not needed
+msg.plan.cart_not_needed_advised	not needed, though advised (see the warning)
+msg.plan.cast_effect	{total} characters (the original {original_chars} and {added} added): about {extra_ram} bytes more main memory, and the biggest save (a battle, with its 60 enemy slots) is {save_bytes} bytes, {fit}. The 4 MB RAM cartridge is {cart}. The engine holds up to {char_max} characters.
+msg.plan.choose_a_folder_for_the_finished	Choose a folder for the finished disc image.
+msg.plan.choose_the_4_mb_cartridge	Choose the 4 MB cartridge.
+msg.plan.count_of_the_chosen_changes_are	{count} of the chosen changes are planned, not ready yet (marked in the list).
+msg.plan.disc	Disc
+msg.plan.doesn_t_fit_needs_the_external	doesn't fit: needs the external backup cartridge
+msg.plan.emulator_only	Emulator only
+msg.plan.emulator_only_because_because	Emulator only, because: {because}.
+msg.plan.emulator_only_item	{name}: {text}.
+msg.plan.fits_blocks_of_510_blocks	fits, {blocks} of 510 blocks
+msg.plan.internal_memory_saves	internal memory saves
+msg.plan.it_changes_discs_which_name_doesn	It changes {discs}, which {name} doesn't include.
+msg.plan.it_joins_more_than_one_campaign	It joins more than one campaign, and {name} has one.
+msg.plan.it_lacks_list	it lacks {list}
+msg.plan.it_needs_both_the_ram_cartridge	it needs both the RAM cartridge and a backup cartridge, and the Saturn has one cartridge slot
+msg.plan.it_would_fit_the_internal_memory	it would fit the internal memory too
+msg.plan.its_fix_is_off_options	its fix is off ({options})
+msg.plan.japanese	Japanese
+msg.plan.kept_as_the_original	kept as the original
+msg.plan.label_is_over_its_limit	{label} is over its limit
+msg.plan.label_v_is_more_than_the	{label}: {amount} is more than the {limit} that fit.
+msg.plan.memory	Memory
+msg.plan.n_characters_take_about_ram_bytes	{characters} characters take about {bytes} bytes of the roughly {spare} bytes of spare memory a Saturn without the cartridge is sure to have (an estimate). The data files that grow with them aren't counted yet. The 4 MB cartridge removes the worry.
+msg.plan.name_can_t_be_used_with	{name} can't be used with {other_name}.
+msg.plan.name_changes_discs_which_this_build	{name} changes {discs}, which this build doesn't include.
+msg.plan.name_doesn_t_have_this	{name} doesn't have this.
+msg.plan.name_is_needed_reason	{name} is needed: {reason}
+msg.plan.name_is_needed_why_but_name	{name} is needed ({why}), but {template} doesn't have it.
+msg.plan.name_is_planned_it_can_t	{name} is planned: it can't be built yet.
+msg.plan.name_is_planned_not_ready_yet	{name} is planned, not ready yet.
+msg.plan.name_keeps_the_original_game_so	{name} keeps the original game, so {ignored_note}
+msg.plan.name_keeps_the_original_original_chars	{name} keeps the original {original_chars} characters.
+msg.plan.name_needs_name_2	{name} needs {needed}.
+msg.plan.names_and_count_more	{names} and {count} more
+msg.plan.names_need_it	{names} need it
+msg.plan.names_needs_it_one	{names} needs it
+msg.plan.needed	Needed
+msg.plan.needed_and_this_target_has_none	Needed, and this target has none
+msg.plan.needed_it_doesn_t_fit_the	needed: it doesn't fit the internal memory
+msg.plan.no_disc_chosen	No disc chosen.
+msg.plan.no_fix_is_built_yet	no fix is built yet
+msg.plan.no_ram_cartridge	no RAM cartridge
+msg.plan.no_ram_cartridge_needed	No RAM cartridge needed.
+msg.plan.not_needed	Not needed
+msg.plan.not_used	Not used
+msg.plan.note_shown_once_your_slot_disc	{note} Shown once your {slot} disc is found.
+msg.plan.on_because_why	on because {why}
+msg.plan.parked_waiting_on_something_else	parked: waiting on something else
+msg.plan.region	Region
+msg.plan.runs_on_a_saturn_with_using	Runs on a Saturn with: {using}.
+msg.plan.saves	Saves
+msg.plan.saves_to	Saves to
+msg.plan.slot_is_the_original_japanese_disc	{slot} is the original Japanese disc and the English translation isn't linked (Discs tab), so it builds in Japanese.
+msg.plan.slot_one_choice_needs_the_original	{slot}: one choice needs the original disc, another the translated one.
+msg.plan.so_it_fits_the_internal_memory	so it fits the internal memory
+msg.plan.so_it_needs_the_external_backup	so it needs the external backup cartridge, not the internal memory
+msg.plan.the_4_mb_ram_cartridge_the	The 4 MB RAM cartridge: the original Japanese text leaves no spare main memory for a build of several scenarios.
+msg.plan.the_4_mb_ram_cartridge_the_2	The 4 MB RAM cartridge: the build needs more spare memory than a Saturn without one has.
+msg.plan.the_biggest_save_save_bytes_bytes	The biggest save ({save_bytes} bytes) does not fit the internal memory ({internal_bytes}): it needs an external backup cartridge (about {external_bytes} bytes, an estimate).
+msg.plan.the_biggest_save_save_bytes_bytes_2	The biggest save ({save_bytes} bytes, {blocks} of 510 blocks) fits the internal memory.
+msg.plan.the_catalog_has_no_templates	The catalog has no templates.
+msg.plan.the_character_mods_you_chose_bring	The character mods you chose bring the force to {characters} characters. The engine holds up to {char_max} characters; turn off some character mods.
+msg.plan.the_count_mods_you_ticked_aren	the {count} mods you ticked aren't used.
+msg.plan.the_engine_holds_up_to_char	The engine holds up to {char_max} characters. Every character has friendship with every other. The tighter save holds up to {fit_int} characters in the internal memory (battle save) and all {char_max} in an external backup cartridge.
+msg.plan.the_image_about_mib_mib_is	the image ({about}{mib} MiB) is more than an 80-minute CD-R holds
+msg.plan.the_image_boots_as_a_region	The image boots as a {region} disc{adaptor_note}.
+msg.plan.the_image_is_about_mib_mib	The image is {about}{mib} MiB: more than an 80-minute CD-R holds ({cd_mib} MiB).
+msg.plan.the_image_is_about_mib_mib_2	The image is {about}{mib} MiB: it needs an 80-minute CD-R (a 74-minute one holds {cd_mib} MiB).{estimate_note}
+msg.plan.the_image_is_about_mib_mib_3	The image is {about}{mib} MiB: it fits a 74-minute CD-R ({cd_mib} MiB) and an 80-minute one.{estimate_note}
+msg.plan.the_image_size_is_not_known	The image size is not known yet (it shows once the disc is found).
+msg.plan.the_mod_you_ticked_isn_t	the mod you ticked isn't used.
+msg.plan.the_save_size_is_not_known	The save size is not known for this build.
+msg.plan.the_save_v_bytes_doesn_t	The save ({save} bytes) doesn't fit the {where} ({limit} bytes). It needs the external backup cartridge: choose it under "Saves to", or use fewer characters.
+msg.plan.the_save_v_bytes_doesn_t_2	The save ({save} bytes) doesn't fit the {where} ({limit} bytes), and this target has no slot for an external backup cartridge (the 4 MB RAM cartridge takes it). Use fewer characters, or build for No cartridge or the emulator.
+msg.plan.the_save_v_bytes_doesn_t_3	The save ({save} bytes) doesn't fit the {where} ({limit} bytes).
+msg.plan.the_translation_and_the_original_scenario	(the translation and the original Scenario 2, Scenario 3 and Premium Disc are Japanese); a Saturn of another region needs a region adaptor
+msg.plan.the_translation_s_patch_folder_value	The translation's patch folder: {why}
+msg.plan.this_build_keeps_the_original_japanese	This build keeps the original Japanese text, which leaves no spare main memory for the extra data a changed or multi-scenario build needs: it needs the 4 MB RAM cartridge.
+msg.plan.this_build_needs_more_spare_memory	This build needs more spare memory than {target} has ({needed} of {limit} bytes).{advice}
+msg.plan.this_build_needs_the_english_translation	This build needs the English translation of {slot}.
+msg.plan.this_build_needs_the_original_of	This build needs the original of {slot}.
+msg.plan.this_builder_can_t_make_name	This builder can't make {name} yet.
+msg.plan.this_is_game	This is {game}.
+msg.plan.this_is_game_not_slot	This is {game}, not {slot}.
+msg.plan.turn_the_emulator_s_on	Turn the emulator's on
+msg.server.a_build_is_already_running	A build is already running.
+msg.server.building_output_name	Building {output_name}
+msg.server.folder_not_found	Folder not found.
+msg.server.no_answer_from_the_check	No answer from the check.
+msg.server.port_port_is_taken_by_another	Port {port} is taken by another program: try --port {port_2}
+msg.server.sf3sync_builder_url_keep_this_window	SF3Sync builder: {url}  (keep this window open; closing it stops the builder)
+msg.server.started_a_test_copy_with_the	Started a test copy with the Debug menu on. {message}
+msg.server.that_image_is_not_there	That image is not there.
+msg.server.the_builder_answers_its_own_pages	the builder answers its own pages only (open it as http://localhost)
+msg.server.the_builder_is_already_running_url	The builder is already running: {url}
+msg.server.the_builder_takes_requests_from_its	the builder takes requests from its own pages only
+msg.server.the_check_took_too_long_and	The check took too long and was stopped.
+msg.server.the_quick_check_needs_the_sf3sync	The quick check needs the SF3Sync project folder.
+msg.testplay.already_on	already on
+msg.testplay.battle_bat	battle {bat}
+msg.testplay.choose_scn_left_and_right_change	Choose Scn. Left and Right change the scene number by 1, L and R by 5; Up and Down switch between scene and entry; A goes there.
+msg.testplay.choose_your_emulator_in_settings_first	Choose your emulator in Settings first.
+msg.testplay.press_start_the_debug_menu_opens	Press Start. The Debug menu opens in place of the options window (in a battle, press Cancel first to get the free cursor).
+msg.testplay.retroarch_needs_the_beetle_saturn_core	RetroArch needs the Beetle Saturn core's path.
+msg.testplay.start_a_new_game_or_load	Start a new game or load a save, until you can walk around on the field (or are in a battle).
+msg.testplay.started_name_value	Started {name}.{note}
+msg.testplay.test_copies_need_the_sf3sync_project	Test copies need the SF3Sync project folder.
+msg.testplay.that_image_s_cue_file_isn	That image's .cue file isn't there any more.
+msg.testplay.that_image_s_cue_file_isn_2	That image's .cue file isn't there.
+msg.testplay.the_beetle_saturn_core_wasn_t	The Beetle Saturn core wasn't found at the path in Settings.
+msg.testplay.the_copy_couldn_t_be_made	The copy couldn't be made: {e}
+msg.testplay.the_emulator_s_program_isn_t	The emulator's program isn't set.
+msg.testplay.the_emulator_s_program_wasn_t	The emulator's program wasn't found at the path in Settings.
+msg.testplay.the_original_start_up	the original start-up
+msg.testplay.the_rebuilt_game_s_start_up	the rebuilt game's start-up
+msg.testplay.this_command_line_is_untested_for	This command line is untested for this emulator.
+msg.testplay.this_image_has_no_1st_bin	This image has no 1ST.BIN: it isn't a Shining Force III disc.
+msg.testplay.this_image_s_start_up_code	This image's start-up code isn't one the builder knows how to switch the Debug menu on in.
+save_target.external.name	External backup cartridge
+save_target.external.text	A backup cartridge (512 KB, about 524,288 bytes; an estimate), real or emulated. On a real Saturn it takes the cartridge slot, so it can't be used with the 4 MB RAM cartridge.
+save_target.internal.name	Internal memory
+save_target.internal.text	The Saturn's own memory: one save has to fit 510 blocks, 29,548 bytes.
+slot.PD	Premium Disc
+slot.S1	Scenario 1
+slot.S2	Scenario 2
+slot.S3	Scenario 3
+target.cart.name	4 MB RAM cartridge
+target.cart.ram_note	The cartridge's 4 MB on top of the same estimated 20 KB.
+target.cart.text	A Saturn with the 4 MB RAM cartridge in its slot. The cartridge holds no saves and fills the only slot, so saves go to the internal memory.
+target.emulator.name	Emulator
+target.emulator.ram_note	Assumes the emulator's 4 MB cartridge option is on.
+target.emulator.text	An emulator with its 4 MB cartridge option on. For play on a computer, where the limits are pushed. You choose where it saves: the internal memory or an emulated external backup cartridge.
+target.none.name	No cartridge
+target.none.ram_note	About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced.
+target.none.text	A Saturn without the 4 MB RAM cartridge. Every template has to work here unless it says otherwise. The cartridge slot is free, so saves can go to an external backup cartridge.
+tool.audio.name	Audio editor
+tool.campaign.name	Campaign map
+tool.importer.name	Character importer
+tool.maps.name	Maps
+tool.monsters.name	Monsters
+tool.scene-editor.name	Scene editor
+tool.weapons.name	Weapon models
+ui.app.as_your_system	as your system
+ui.app.build_failed	Build failed
+ui.app.build_finished	Build finished
+ui.app.build_stopped	Build stopped
+ui.app.building_minutes_seconds	Building {minutes}:{seconds}
+ui.app.that_file_is_not_a_selection	That file is not a selection saved by the builder.
+ui.app.the_builder_answered_status	The builder answered {status}
+ui.app.the_builder_s_server_isn_t	The builder's server isn't answering. Start it again with builder.bat and reload this page.
+ui.app.theme_theme_click_to_change	Theme: {theme} (click to change)
+ui.bars.a_74_minute_cd_r	a 74 minute CD-R
+ui.bars.an_80_minute_cd_r	an 80 minute CD-R
+ui.bars.backup_cart	backup cart
+ui.bars.disc_image	Disc image
+ui.bars.estimate_size_max_mib	{estimate}{size} / {max} MiB
+ui.bars.fits_an_80_minute_cd_r	Fits an 80 minute CD-R only.
+ui.bars.fits_either_cd_r	Fits either CD-R.
+ui.bars.internal	internal
+ui.bars.main_memory	Main memory
+ui.bars.n_kb	{n} KB
+ui.bars.n_mb	{n} MB
+ui.bars.n_mib	{n} MiB
+ui.bars.needed	needed
+ui.bars.not_used	Not used
+ui.bars.one_save_is_estimate_size_it	One save is {estimate}{size}. It must fit the place saves go: {save_target} (chosen); the other is shown for comparison.
+ui.bars.percent_percent_of_label	{percent} percent of {label}
+ui.bars.ram_cartridge	RAM cartridge
+ui.bars.save_size	Save size
+ui.bars.the_4_mb_ram_cartridge	the 4 MB RAM cartridge
+ui.bars.the_backup_cartridge	the backup cartridge
+ui.bars.the_build_s_own_memory_use	The build's own memory use is {estimate}{used}; about {spare} of the Saturn's main memory is free in every scene measured.
+ui.bars.the_image_is_estimate_size_verdict	The image is {estimate}{size}. {verdict}
+ui.bars.the_internal_memory	the internal memory
+ui.bars.the_spare_main_memory	the spare main memory
+ui.bars.too_big_for_a_cd_r	Too big for a CD-R.
+ui.bars.used	used
+ui.bars.whether_the_build_needs_the_ram	whether the build needs the RAM cartridge
+ui.build.and_more_more	and {more} more
+ui.build.build_the_image	Build the image
+ui.build.building	Building...
+ui.build.count_changes_on_built_for_target	{count} changes on; built for {target}.
+ui.build.name_is_planned	{name} is planned
+ui.build.writes_a_cue_and_its_bin	Writes a .cue and its .bin tracks you can open in an emulator.
+ui.common.about	about
+ui.common.available	Available
+ui.common.browse	Browse
+ui.common.build	Build
+ui.common.build_log	Build log
+ui.common.built	Built
+ui.common.built_in	Built in
+ui.common.cancel	Cancel
+ui.common.choose_the_translation_s_patches_folder	Choose the translation's Patches folder
+ui.common.close	Close
+ui.common.disc	Disc
+ui.common.english	English
+ui.common.file	File
+ui.common.fine	Fine
+ui.common.image	Image
+ui.common.images_the_builder_made	Images the builder made
+ui.common.items	Items
+ui.common.japanese	Japanese
+ui.common.looking	Looking...
+ui.common.mods	Mods
+ui.common.none	none
+ui.common.nothing_matches	Nothing matches.
+ui.common.off	Off
+ui.common.ok	OK
+ui.common.path_to_the_cue_bin_or	Path to the .cue, .bin or .iso
+ui.common.planned	Planned
+ui.common.problem	Problem
+ui.common.ready	Ready
+ui.common.settings	Settings
+ui.common.show	Show
+ui.common.template	Template
+ui.common.test_play	Test-play
+ui.common.the_japanese_disc_6106979_version_1	the Japanese disc, 6106979 version 1.000
+ui.common.the_japanese_disc_gs_9188_version	the Japanese disc, GS-9188 version 2.000
+ui.common.the_japanese_disc_gs_9203_version	the Japanese disc, GS-9203 version 1.001
+ui.common.the_patcher_s_patches_folder	The patcher's Patches folder
+ui.common.the_translation_patch_folder_is_linked	The translation patch folder is linked.
+ui.common.the_us_release_mk_81383_version	the US release, MK-81383 version 1.001
+ui.common.translation_patch_folder	Translation patch folder
+ui.common.warning	Warning
+ui.common.where_should_the_builder_save_the	Where should the builder save the disc image?
+ui.common.working_out_your_build	Working out your build...
+ui.discs.a_folder_with_your_disc_images	A folder with your disc images
+ui.discs.an_original_japanese_disc_unless_the	An original Japanese disc: unless the English translation is linked (below), it builds in Japanese. Identified only for now.
+ui.discs.and_more_more	and {more} more
+ui.discs.another_scenario	Another scenario
+ui.discs.check_again	Check again
+ui.discs.checking_your_discs	Checking your discs...
+ui.discs.choose_a_folder_first	Choose a folder first.
+ui.discs.choose_your_slot_disc_image	Choose your {slot} disc image
+ui.discs.disc_image	disc image
+ui.discs.either_the_original_disc	Either the original disc (
+ui.discs.english_translation_translation_version	English (translation {translation_version})
+ui.discs.find_discs	Find discs
+ui.discs.find_discs_in_a_folder	Find discs in a folder
+ui.discs.folder_to_look_in	Folder to look in
+ui.discs.for_now_the_builder_only_identifies	For now the builder only identifies the discs. Building from the original Japanese discs comes later; it will take the English text (and the engine changes it needs) from the translation's patch folder when it is linked.
+ui.discs.in_use	In use
+ui.discs.language	Language
+ui.discs.made_by	Made by
+ui.discs.mib_mib_minutes_of_the_80	{mib} MiB ({minutes} of the 80 minutes a disc holds)
+ui.discs.needed_by	Needed by:
+ui.discs.no_shining_force_iii_disc_images	No Shining Force III disc images found there.
+ui.discs.none_yet_images_you_build_in	None yet. Images you build in the Build tab show up here, with Play and Jump to a battle or scene.
+ui.discs.not_chosen	Not chosen
+ui.discs.not_found	Not found
+ui.discs.not_this_disc	Not this disc
+ui.discs.nothing_yet	nothing yet
+ui.discs.or_the_translation_s_english_image	) or the translation's English image of it
+ui.discs.original_disc_japanese	Original disc (Japanese)
+ui.discs.original_disc_us	Original disc (US)
+ui.discs.other_version	Other version
+ui.discs.others_other_saturn_images_there_not	{others} other Saturn images there (not Shining Force III).
+ui.discs.others_other_saturn_images_there_not_one	{others} other Saturn image there (not Shining Force III).
+ui.discs.patch_items	Patch items
+ui.discs.product_code	Product code
+ui.discs.ready_of_4_found	{ready} of 4 found
+ui.discs.size	Size
+ui.discs.stopped_after_400_files_choose_a	Stopped after 400 files: choose a smaller folder to see the rest.
+ui.discs.the_builder_looks_through_a_folder	The builder looks through a folder (and the folders in it) and tells you which images are which.
+ui.discs.the_builder_reads_the_game_from	The builder reads the game from your own discs: nothing from Sega comes with it. Each slot takes either the English translation's image of that disc or the original disc (Scenario 1: the original US disc). Point it at a disc image (.cue, .bin or .iso); it is checked by what it is, not its file name.
+ui.discs.the_english_text_and_the_engine	the English text and the engine changes it needs only
+ui.discs.the_english_translation_s_image	The English translation's image
+ui.discs.the_patcher_program_itself_isn_t	The patcher program itself isn't needed: the builder reads the folders.
+ui.discs.the_sf3_translation_project_s_patches	The SF3 Translation Project's "Patches" folder. Linking it gives the build the English text and the engine changes the text needs; nothing else from the patcher is used.
+ui.discs.this_builder	this builder
+ui.discs.this_is_found_not_slot	This is {found}, not {slot}.
+ui.discs.use_for_slot	Use for {slot}
+ui.discs.use_the_project_s_copy	Use the project's copy
+ui.discs.used	Used
+ui.discs.version	Version
+ui.discs.what_it_is	What it is
+ui.discs.which_form	Which form
+ui.discs.your_discs	Your discs
+ui.discs.your_own_download_the_builder_never	Your own download: the builder never supplies the translation's text or art. The English translation items (Text and art) need it. Get it from the SF3 Translation Project's own download page.
+ui.editors.a_console_window_opens_for_them	A console window opens for them. Keep it open while you use the editors.
+ui.editors.audio	Audio
+ui.editors.campaign_map	Campaign map
+ui.editors.characters	Characters
+ui.editors.check	Check
+ui.editors.editor	Editor
+ui.editors.editors	Editors
+ui.editors.editors_not_running	Editors not running
+ui.editors.editors_running	Editors running
+ui.editors.every_map_of_the_four_discs	Every map of the four discs, the scenes that use it, and new scenes on any of them.
+ui.editors.every_monster_of_the_four_discs	Every monster of the four discs, and the monster sets battles pick from.
+ui.editors.every_scene_of_a_scenario_and	Every scene of a scenario and the ways between them.
+ui.editors.listen_to_the_game_s_music	Listen to the game's music and voices, loop songs and samples, and make new songs from them.
+ui.editors.maps	Maps
+ui.editors.models_and_sprites	Models and sprites
+ui.editors.monsters	Monsters
+ui.editors.open_in_its_own_window	Open in its own window
+ui.editors.scenes	Scenes
+ui.editors.spells_and_specials	Spells and specials
+ui.editors.start_editors	Start editors
+ui.editors.starting	Starting...
+ui.editors.starting_the_editors_this_takes_a	Starting the editors. This takes a few seconds; the page appears here when they are ready.
+ui.editors.the_editors_are_separate_programs_that	The editors are separate programs that run on your computer. Start them and they appear here, as tabs of the builder.
+ui.editors.the_editors_could_not_start	The editors could not start.
+ui.editors.they_open_here_the_packaged_builder	They open here. The packaged builder will include them, with no separate window to start.
+ui.editors.this_editor_isn_t_part_of	This editor isn't part of this copy of the builder.
+ui.editors.towns_battles_and_cutscenes_the_scenes	Towns, battles and cutscenes: the scenes the build compiles. Try a scene in the built-in emulator.
+ui.link.an_original_japanese_disc_builds_in	An original Japanese disc builds in Japanese. Link the translation patch folder to build in English.
+ui.link.browse_for_label	Browse for {label}
+ui.link.check_this	Check this
+ui.link.checking	Checking
+ui.link.choose_your_slot_disc_image	Choose your {slot} disc image
+ui.link.developer	Developer
+ui.link.either_the_original_disc_expected_disc	Either the original disc ({expected_disc}) or the translation's English image of it.
+ui.link.en	EN
+ui.link.english_text_and_the_engine_changes	English text and the engine changes it needs ({count} patch items found). Nothing else from the patcher is used.
+ui.link.english_text_and_the_engine_changes_2	English text and the engine changes it needs. Your own download from the SF3 Translation Project: the builder never supplies it.
+ui.link.every_disc_you_linked_already_has	Every disc you linked already has English text.
+ui.link.folders	Folders
+ui.link.ja	JA
+ui.link.link_a_disc_to_see_what	Link a disc to see what language the text will be.
+ui.link.link_your_discs	Link your discs
+ui.link.linked	Linked
+ui.link.look_for_discs_in_a_folder	Look for discs in a folder
+ui.link.looking_at_your_discs	Looking at your discs.
+ui.link.needed_by_name	Needed by {name}
+ui.link.needs	Needs:
+ui.link.not_found	Not found.
+ui.link.not_known_yet	Not known yet
+ui.link.not_linked	Not linked
+ui.link.not_set	Not set
+ui.link.not_used_by_name	Not used by {name}
+ui.link.output_folder	Output folder
+ui.link.planned_you_can_plan_with_it	Planned: you can plan with it, but it can't be built yet.
+ui.link.right	Right
+ui.link.select_a_template	Select a template
+ui.link.show_the_work_folder	Show the work folder
+ui.link.text_language	Text language
+ui.link.the_builder_reads_the_game_from	The builder reads the game from your own discs; nothing from Sega comes with it. Each slot takes the original disc or the translation's English image of it.
+ui.link.the_builder_s_own_files_your	The builder's own files: your settings, your mods and the cache of what it has already rebuilt. Where it lives depends on how the builder was started, so it is shown, not changed here.
+ui.link.the_chosen_language_is_used_a	The chosen language is used; a clip missing in it falls back to the other. Used when voice handling is built.
+ui.link.the_english_text_comes_from_the	The English text comes from the translation patch folder.
+ui.link.the_finished_cue_and_bin_tracks	The finished .cue and .bin tracks go here.
+ui.link.the_image_is_named_output_name	The image is named "{output_name}" (a .cue and its .bin tracks).
+ui.link.this_is_found_not_slot	This is {found}, not {slot}.
+ui.link.this_template	this template
+ui.link.where_the_finished_disc_image_goes	Where the finished disc image goes
+ui.link.work_folder	Work folder
+ui.log.copy	Copy
+ui.log.copy_the_log	Copy the log
+ui.log.copying_isn_t_allowed_here_select	Copying isn't allowed here: select the text instead.
+ui.log.failed	failed
+ui.log.finished	finished
+ui.log.log_copied	Log copied.
+ui.log.nothing_built_yet_in_this_session	Nothing built yet in this session. The build's progress shows here.
+ui.log.show_or_hide_the_log	Show or hide the log
+ui.log.show_the_image	Show the image
+ui.log.stop	Stop
+ui.log.stopped	stopped
+ui.log.the_build_tools_own_messages_for	The build tools' own messages, for reporting a problem
+ui.log.title_status_after_minutes_seconds	{title}: {status} after {minutes}:{seconds}
+ui.log.tool_output	Tool output
+ui.modinfo.an_extension_you_don_t_switch	An Extension: you don't switch it. The build turns it on when {when}.
+ui.modinfo.applies_to	Applies to
+ui.modinfo.authors	Authors
+ui.modinfo.automatic	Automatic
+ui.modinfo.build_switches	Build switches
+ui.modinfo.can_t_be_used_with	Can't be used with
+ui.modinfo.conflict	Conflict
+ui.modinfo.conflicts_and_dependencies	Conflicts and dependencies
+ui.modinfo.data_files	Data files
+ui.modinfo.description	Description
+ui.modinfo.extension	Extension
+ui.modinfo.for_mod_makers	For mod makers
+ui.modinfo.format	Format
+ui.modinfo.id	Id
+ui.modinfo.it_is_on_so_this_one	It is on, so this one has to be.
+ui.modinfo.linked	linked
+ui.modinfo.load_order_order_of_sections_section	Load order: {order} of {sections} ({section}).
+ui.modinfo.locked	Locked
+ui.modinfo.locked_nothing_in_here_can_be	Locked: nothing in here can be switched off. Open any item to read what it does.
+ui.modinfo.locked_on_nothing_to_turn_on	Locked on: nothing to turn on or off.
+ui.modinfo.mod_details	Mod details
+ui.modinfo.name_and_other_name_change_the	{name} and {other_name} change the same thing, so only one can be on.
+ui.modinfo.name_doesn_t_work_without_needed	{name} doesn't work without {needed_name}.
+ui.modinfo.name_keeps_the_original_game_mods	{name} keeps the original game: mods can't be added to it.
+ui.modinfo.name_needs_needed_note	{name} needs {needed}.{note}
+ui.modinfo.name_reads_slot_which_isn_t	{name} reads {slot}, which isn't linked yet (Step 1).
+ui.modinfo.name_uses_the_extension_the_build	{name} uses the {extension}. The build switches it on when this mod is on; you don't choose it.
+ui.modinfo.needed_by	Needed by
+ui.modinfo.needs	Needs
+ui.modinfo.needs_the_translation_s_patch_folder	Needs the translation's patch folder (Step 1).
+ui.modinfo.not_available	Not available
+ui.modinfo.not_linked	not linked
+ui.modinfo.not_part_of_this_template	Not part of this template.
+ui.modinfo.note	Note
+ui.modinfo.nothing_it_needs_nothing_and_nothing	Nothing: it needs nothing and nothing clashes with it.
+ui.modinfo.nothing_to_apply_it_stays_on	Nothing to apply: it stays on in every build.
+ui.modinfo.off	(off)
+ui.modinfo.off_nothing_needs_it	Off: nothing needs it
+ui.modinfo.off_nothing_needs_it_right_now	Off: nothing needs it right now
+ui.modinfo.off_turn_it_on	(off: turn it on)
+ui.modinfo.on	(on)
+ui.modinfo.on_automatically	On automatically
+ui.modinfo.on_in_your_build	On in your build
+ui.modinfo.on_of_count_on	{on} of {count} on
+ui.modinfo.options	Options
+ui.modinfo.package	Package
+ui.modinfo.part_of_core_and_on_by	Part of Core and on by default, but you can turn it off.
+ui.modinfo.part_of_core_it_can_t	Part of Core: it can't be turned off. Its Options, if it has any, can be changed.
+ui.modinfo.part_of_name_it_can_t	Part of {name}: it can't be turned off.
+ui.modinfo.patch_folder_linked	Patch folder: linked
+ui.modinfo.patch_folder_not_linked	Patch folder: not linked
+ui.modinfo.pick_a_mod_in_the_table	Pick a mod in the table to read about it.
+ui.modinfo.planned_you_can_plan_with_it	Planned: you can plan with it, but it can't be built yet.
+ui.modinfo.section_and_package	Section and package
+ui.modinfo.slot_is_linked	{slot} is linked.
+ui.modinfo.source	Source
+ui.modinfo.switched_on_by_the_build_because	Switched on by the build because
+ui.modinfo.the_build_switches_it_on_by	The build switches it on by itself when a mod needs it.
+ui.modinfo.the_rebuilt_engine_already_does_this	The rebuilt engine already does this.
+ui.modinfo.the_rebuilt_engine_s_source_code	the rebuilt engine's source code
+ui.modinfo.the_translation_patcher	the translation patcher
+ui.modinfo.translation	Translation
+ui.modinfo.turn_all_off	Turn all off
+ui.modinfo.turn_all_on	Turn all on
+ui.modinfo.type	Type
+ui.modinfo.uses_the_extension_switched_on_for	Uses the {extension} (switched on for you)
+ui.modinfo.what_it_changes	What it changes
+ui.modinfo.whatever_the_build_includes	Whatever the build includes.
+ui.modinfo.where_it_comes_from_badge	Where it comes from: {badge}
+ui.modinfo.your_mod	Your mod
+ui.mods.a_compile_time_switch_the_rebuilt	A compile-time switch the rebuilt engine turns on for this mod.
+ui.mods.add_a_custom_mod	Add a custom mod
+ui.mods.add_custom_mod	Add Custom Mod
+ui.mods.adds	Adds
+ui.mods.all	All
+ui.mods.automatic_auto	Automatic: {auto}
+ui.mods.automatic_it_turns_on_when_a	Automatic: it turns on when a mod needs it
+ui.mods.away_items_that_don_t_suit	{away} items that don't suit {name} are hidden.
+ui.mods.built_for	Built for
+ui.mods.built_in_notes	Built in. {notes}
+ui.mods.category	Category
+ui.mods.core_always_on_it_can_t	Core: always on, it can't be switched off
+ui.mods.deselect_all	Deselect all?
+ui.mods.deselect_all_2	Deselect all
+ui.mods.deselect_all_3	Deselect All
+ui.mods.dropped_this_builder_doesn_t_know	; {dropped} this builder doesn't know were left out.
+ui.mods.engine_switch	Engine switch
+ui.mods.export_selection	Export Selection
+ui.mods.hide	Hide
+ui.mods.hide_them	Hide them
+ui.mods.import_selection	Import Selection
+ui.mods.load_order_load_order_of_sections	Load order {load_order} of {sections}
+ui.mods.loaded_kept_mods_for_name_dropped	Loaded {kept} mods for {name}{dropped_note}
+ui.mods.locked_nothing_in_it_can_be	Locked: nothing in it can be switched off
+ui.mods.memory_and_storage	Memory and storage
+ui.mods.mod_component	Mod / Component
+ui.mods.mods_and_components	Mods and components
+ui.mods.n_mods_turned_off_core_s	{n} mods turned off. Core's locked parts stay on.
+ui.mods.name_keeps_the_original_game_mods	{name} keeps the original game: mods can't be added to it.
+ui.mods.nothing_here	Nothing here.
+ui.mods.nothing_to_turn_off_only_the	Nothing to turn off: only the locked part of Core is on.
+ui.mods.on	On
+ui.mods.open_that_folder	Open that folder
+ui.mods.part_of_it	part of it
+ui.mods.part_of_name	Part of {name}
+ui.mods.planned_it_can_be_ticked_to	Planned: it can be ticked to plan with, but not built yet
+ui.mods.put_your_mod_s_folder_a	Put your mod's folder (a mod.json and its data files) in:\n{dir}\nIt shows in the table with a "Yours" badge. The format is in docs/BUILDER_MODS.md. A guided form for making a mod here is coming.
+ui.mods.replaces	Replaces
+ui.mods.saves_to	Saves to
+ui.mods.search_mods_and_components	Search mods and components
+ui.mods.select_a_category	Select a category
+ui.mods.selection	Selection
+ui.mods.selection_saved_as_a_file_import	Selection saved as a file: Import Selection loads it again.
+ui.mods.show_planned	Show planned
+ui.mods.show_them	Show them
+ui.mods.showing_away_items_name_can_t	Showing {away} items {name} can't take.
+ui.mods.shown_found	{shown} found
+ui.mods.shown_mods	{shown} mods
+ui.mods.status	Status
+ui.mods.that_file_could_not_be_read	That file could not be read.
+ui.mods.that_folder_is_not_there_yet	That folder is not there yet: make it, then put the mod in it.
+ui.mods.the_components_of_name	the components of {name}
+ui.mods.turn_on_name	Turn on {name}
+ui.mods.turns_off_n_mods_core_s	Turns off {n} mods. Core's locked parts stay on: they can't be switched off.
+ui.mods.turns_off_n_mods_core_s_one	Turns off {n} mod. Core's locked parts stay on: they can't be switched off.
+ui.mods.what_the_build_is_for	What the build is for
+ui.mods.where_the_game_saves	Where the game saves
+ui.mods.yours	Yours
+ui.nav.brand	SF3Sync
+ui.nav.brand_sub	Builder
+ui.nav.build	Build
+ui.nav.discs	Discs
+ui.nav.editors	Editors
+ui.nav.patch	Patch an image
+ui.nav.randomizer	Randomizer
+ui.nav.sections	Sections
+ui.nav.settings	Settings
+ui.nav.theme	Theme
+ui.nav.title	SF3Sync Builder
+ui.options.new_seed	New seed
+ui.options.these_options_are_kept_with_your	These options are kept with your choices and take effect once this mod is ready.
+ui.patch.add_or_remove_mods	Add or remove mods
+ui.patch.change_the_mods_on_an_image	Change the mods on an image the builder already made, without building it again from your discs. Your image stays as it is; the patched one is saved beside it.
+ui.patch.changes	Changes
+ui.patch.choose_an_image	Choose an image
+ui.patch.in	in
+ui.patch.mods_that_change_the_game_s	Mods that change the game's data (text, pictures, tables) can be patched in. Mods that change the game's code need a new build; the builder says which.
+ui.patch.none_yet_images_you_build_in	None yet. Images you build in the Build tab show up here.
+ui.patch.one_the_builder_made_it_keeps	One the builder made. It keeps a note beside each image of what went into it.
+ui.patch.patch	Patch
+ui.patch.patch_an_image	Patch an image
+ui.patch.saved_beside_the_old_one_with	Saved beside the old one, with its own note.
+ui.patch.see_what_s_in_it	See what's in it
+ui.patch.the_image_is_no_longer_there	The image is no longer there.
+ui.patch.the_template_the_mods_and_their	The template, the mods and their options, and the discs it came from.
+ui.patch.write_the_new_image	Write the new image
+ui.pause.a_warning_to_know_about	A warning to know about
+ui.pause.back_to_mods	Back to mods
+ui.pause.build_without_a_mod_switches_it	Build without a mod switches it off in your saved selection, the same as unticking it in the Mods step. Tick it there to bring it back.
+ui.pause.build_without_name	Build without {name}
+ui.pause.change_target_target	Change target: {target}
+ui.pause.from_the_build_s_target_or	From the build's target or template
+ui.pause.it_comes_from_the_build_s	It comes from the build's target or template, not from a mod, and nothing here switches it off.
+ui.pause.name_is_part_of_core_which	{name} is part of Core, which is locked: it can't be switched off.
+ui.pause.name_is_part_of_the_chosen	{name} is part of the chosen template or switched on by the build: it can't be switched off.
+ui.pause.no_package	, no package
+ui.pause.none_of_these_can_be_switched	None of these can be switched off from here, so the build goes ahead.
+ui.pause.package_package	, package {package}
+ui.pause.section_section_package_note	Section {section}{package_note}
+ui.pause.the_build_goes_ahead_for_this	The build goes ahead for this one.
+ui.pause.the_build_is_paused	The build is paused
+ui.pause.the_plan_has_a_warning_the	The plan has a warning. The build starts when it is dealt with.
+ui.pause.the_plan_has_count_warnings_the	The plan has {count} warnings. The build starts when they are dealt with.
+ui.pause.use_save_target	Use {save_target}
+ui.play.none_yet	None yet.
+ui.play.nothing_built_in_this_session_yet	Nothing built in this session yet. Build an image in Step 4, or pick one the builder made earlier below.
+ui.play.tab	tab.
+ui.play.the_emulator_these_buttons_start_is	The emulator these buttons start is set on the
+ui.play.the_image_you_just_built	The image you just built
+ui.randomizer.also_shuffle	Also shuffle
+ui.randomizer.anyone	Anyone
+ui.randomizer.bring_in_characters_from_outside_the	Bring in characters from outside the disc (Shining the Holy Ark, Shining Force 1 and 2, your own) as character packs: point it at their portraits, sprites and models, and it checks every file.
+ui.randomizer.character_importer	Character importer
+ui.randomizer.enemies	Enemies
+ui.randomizer.in_builder_images	In builder images
+ui.randomizer.make_a_randomized_disc	Make a randomized disc
+ui.randomizer.make_the_randomized_disc	Make the randomized disc
+ui.randomizer.no_disc_found_yet_discs_tab	No disc found yet (Discs tab)
+ui.randomizer.open_the_importer	Open the importer
+ui.randomizer.opens_in_its_own_window	Opens in its own window.
+ui.randomizer.planned_here	Planned here
+ui.randomizer.random	Random
+ui.randomizer.randomizer	Randomizer
+ui.randomizer.seed	Seed
+ui.randomizer.show_it_in_build	Show it in Build
+ui.randomizer.shuffle_the_cast_each_character_s	Shuffle the cast: each character's place in the story goes to someone drawn from pools you choose, and items and enemies can be shuffled too. Newcomers play the replaced character's part everywhere, with their own name, sprites and combat models.
+ui.randomizer.someone_from_the_same_scenario	Someone from the same scenario
+ui.randomizer.someone_of_a_similar_class	Someone of a similar class
+ui.randomizer.the_randomizer_as_a_mod_of	The randomizer as a mod of a builder image, with its settings beside the other mods.
+ui.randomizer.the_same_seed_and_choices_give	The same seed and choices give the same disc.
+ui.randomizer.this_form_is_the_planned_shape	This form is the planned shape. Until it works here, the project's randomize tool makes randomized discs (docs/RANDOMIZER.md).
+ui.randomizer.who_can_replace_whom	Who can replace whom
+ui.review.a_report_of_every_change_against	A report of every change against the original game, with the details folded away, is planned: the build will write it beside the image. It isn't built yet.
+ui.review.built_for_target_saves_to_save	Built for {target}; saves to {save_target}; text in {language}.
+ui.review.change_report	Change report
+ui.review.change_the_discs	Change the discs
+ui.review.check_count	Check: {count}
+ui.review.checks	Checks
+ui.review.discs	Discs
+ui.review.english_translation	(English translation)
+ui.review.lacks_missing	Lacks {missing}
+ui.review.limits_target	Limits: {target}
+ui.review.nothing_to_fix	Nothing to fix.
+ui.review.switched_on_as_needed	Switched on as needed:
+ui.review.the_rebuilt_game	The rebuilt game
+ui.review.why_it_can_t_be_built	Why it can't be built yet
+ui.review.your_build	Your build
+ui.settings.choose	Choose...
+ui.settings.command_line	Command line:
+ui.settings.core_mednafen_saturn_libretro_dll	Core (mednafen_saturn_libretro.dll)
+ui.settings.emulator	Emulator
+ui.settings.find_retroarch	Find RetroArch
+ui.settings.found_it_in_folder	Found it in {folder}.
+ui.settings.found_retroarch_in_folder_but_not	Found RetroArch in {folder}, but not the Beetle Saturn core: install it from RetroArch's Online Updater, then Browse to it.
+ui.settings.loading	Loading...
+ui.settings.looks_only_in_retroarch_s_usual	Looks only in RetroArch's usual places (Program Files, C:\\RetroArch, your user folders), never the whole disk.
+ui.settings.not_set_up	Not set up
+ui.settings.path_to_exe	Path to {exe}
+ui.settings.path_to_the_beetle_saturn_core	Path to the Beetle Saturn core
+ui.settings.retroarch_wasn_t_found_in_its	RetroArch wasn't found in its usual places: use Browse.
+ui.settings.the_emulator_the_play_button_and	The emulator the Play button and "Jump to a battle or scene" start. Set it once here. The builder doesn't come with an emulator, a Saturn BIOS or a core: get your own.
+ui.settings.untested	(untested)
+ui.settings.untested_2	Untested
+ui.settings.used_to_test_play_the_images	Used to test-play the images you build
+ui.settings.which_emulator	Which emulator
+ui.steps.build_the_image	Build the Image
+ui.steps.developer_template	Developer Template
+ui.steps.link	Link
+ui.steps.mod_and_component_selection	Mod and Component Selection
+ui.steps.next	Next →
+ui.steps.previous	← Previous
+ui.steps.review	Review
+ui.steps.review_your_build	Review Your Build
+ui.steps.show_the_base_template_and_the	Show the Base template (and the Debug mods): for development
+ui.steps.step_step_of_steps	Step {step} of {steps}
+ui.steps.step_step_of_steps_label	Step {step} of {steps}: {label}
+ui.steps.steps	Steps
+ui.steps.templates_and_discs	Templates and Discs
+ui.steps.text_label	Text: {label}
+ui.steps.the_language_the_build_s_text	The language the build's text will be
+ui.summary.as_output_name_cue	As "{output_name}.cue"
+ui.summary.changes_on_n	Changes on: {n}
+ui.summary.count_from_mods	, {count} from mods
+ui.summary.count_of_them_planned	{count} of them planned.
+ui.summary.count_patcher_items_are_already_built	{count} patcher items are already built into the engine.
+ui.summary.details	Details
+ui.summary.fix_is_turned_off	Fix is turned off
+ui.summary.folder_for_the_finished_image	Folder for the finished image
+ui.summary.from_the_mods_you_chose	From the mods you chose
+ui.summary.kept_as_the_original	Kept as the original
+ui.summary.known_issues	Known issues
+ui.summary.known_issues_count_original_bugs_mods	Known issues: {count} original bugs{mods_note}
+ui.summary.known_issues_count_original_bugs_mods_one	Known issues: {count} original bug{mods_note}
+ui.summary.known_no_fix_built_yet	Known, no fix built yet
+ui.summary.none_known	None known.
+ui.summary.none_this_template_keeps_the_original	None: this template keeps the original game.
+ui.summary.none_yet_tick_mods_in_the	None yet: tick mods in the Mods step.
+ui.summary.not_known_yet	not known yet
+ui.summary.of_max	of {max}
+ui.summary.on_a_real_saturn	On a real Saturn
+ui.summary.one_is_already_there_building_replaces	(one is already there: building replaces it)
+ui.summary.other	Other
+ui.summary.output_name_is_already_in_that	"{output_name}" is already in that folder. Building again replaces it.
+ui.summary.parked	Parked
+ui.summary.replace	Replace
+ui.summary.replace_the_image	Replace the image?
+ui.summary.save_the_image_to	Save the image to
+ui.summary.the_build_could_not_start	The build could not start.
+ui.summary.turn_off	Turn off
+ui.summary.turn_off_disabled_name	Turn off {disabled_name}
+ui.summary.turn_on	Turn on
+ui.summary.use_save_target	Use {save_target}
+ui.summary.use_target	Use {target}
+ui.summary.worked_out_from_the_limits_above	Worked out from the limits above; no hardware testing is behind it.
+ui.testplay.boots	Boots:
+ui.testplay.check_it_boots	Check it boots
+ui.testplay.checking	Checking...
+ui.testplay.it_lands_on_the_title_screen	It lands on the title screen: there is no way to tell the game which scene to start in, so pick the number below in the game's own list.
+ui.testplay.jump_to_a_battle_or_scene	Jump to a battle or scene
+ui.testplay.makes_a_temporary_copy_with_the	Makes a temporary copy with the Debug menu on and starts it; your image is not changed
+ui.testplay.making_a_test_copy	Making a test copy...
+ui.testplay.pick_this_number	Pick this number
+ui.testplay.play	Play
+ui.testplay.problem	Problem:
+ui.testplay.scene_file	Scene file
+ui.testplay.search_battle_14_barrand_saraband	Search: "battle 14", "Barrand", "Saraband"...
+ui.testplay.search_scenes	Search scenes
+ui.testplay.showing_300_of_count_search_to	Showing 300 of {count}: search to narrow it.
+ui.testplay.start_your_emulator_with_this_image	Start your emulator with this image
+ui.testplay.starts_the_image_without_a_window	Starts the image without a window and checks it reaches the title screen
+ui.testplay.the_test_copy_is_temporary_it	The test copy is temporary: it is deleted when the builder closes or you make another. Your own image is untouched.
+ui.testplay.where	Where
+ui.testplay.your_emulator_is_starting_a_test	Your emulator is starting a test copy of this image with the Debug menu on.
