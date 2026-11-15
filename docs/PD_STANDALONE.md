@@ -336,8 +336,9 @@ same without `BUILD_ORIGINALS` into another folder; then `python -I tools/decomp
 
 1. **S3's file-name order as project data.** The engine's C names files by S3's ids. To lay the PD's files out in that
    order without the S3 disc, the builder ships a list of S3's 1,184 file names in id order (`data/pd_standalone/
-   s3_files.json`: names only, no data). Is that acceptable? (The alternative, renumbering every file id in our C to a
-   neutral registry, is much larger work: STRUCTURE §3a's disc-file registry.)
+   s3_files.json`: names only, no data; the order is the ISO directory's, alphabetical, so the list is just S3's set
+   of names). Is that acceptable? (The alternative, renumbering every file id in our C to a neutral registry, is much
+   larger work: STRUCTURE §3a's disc-file registry.)
 2. **How the PD Standalone starts.** The PD boots straight into its Mode Select (no title, no file menu). Keep exactly
    that, or add a title / the new opening menu planned for Definitive? (The 14 Nov decision says "its own title"; for the
    PD that is Mode Select, provisional in phase 1.)
