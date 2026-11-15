@@ -2,18 +2,8 @@
   "format": 2,
   "id": "translation",
   "kind": "mod",
-  "name": "English translation",
   "status": "available",
   "order": 10,
-  "summary": "English text and the engine changes it needs.",
-  "description": [
-    "Appears only when the translation patch folder is linked on the Discs tab. With it, the build takes the English text and the engine changes that text needs, and nothing else from the patcher. Without it, an original Japanese disc builds in Japanese.",
-    "It is not a mod and has no mods of its own: it is a Core entry that shows when the folder is linked. Its one Option, Voice language priority (Japanese or English), is the language the voices use; a clip missing in the chosen language falls back to the other. It is shown in step 1 with the translation folder. Japanese is the default. It is kept with your choices; the build does nothing with it yet (used when voice handling is built)."
-  ],
-  "changes": [
-    "The English text",
-    "The engine changes the English text needs"
-  ],
   "needs_linked": "patch",
   "source": {
     "type": "project"
@@ -21,28 +11,22 @@
   "settings": [
     {
       "id": "voice_language",
-      "label": "Voice language priority",
       "type": "choice",
       "default": "japanese",
       "choices": [
         {
-          "value": "japanese",
-          "label": "Japanese"
+          "value": "japanese"
         },
         {
-          "value": "english",
-          "label": "English"
+          "value": "english"
         },
         {
-          "value": "japanese_only",
-          "label": "Japanese Only"
+          "value": "japanese_only"
         },
         {
-          "value": "random",
-          "label": "Random"
+          "value": "random"
         }
-      ],
-      "help": "Japanese or English: that language first, a clip missing in it falls back to the other. Japanese Only: a unit with no Japanese clip is silent. Random: each character gets one of the two at random, kept for the build."
+      ]
     }
   ],
   "x-decided": "14 Nov 2026 (the user): Voice Language Priority, Japanese or English (one or the other), lives here and replaces the two Voices mods (english-voices, japanese-voices, removed). Japanese is the default, carried over from the 12 Nov 'Japanese default'; the 12 Nov 'Japanese Only' choice (a unit with no Japanese clip stays silent) was dropped by this decision. Sources: English voices from the US S1 disc; the European S1 disc, the Japanese S1 disc and S2's first (pre-revision) release as sources later. Japanese S1 clips from S3's voice file (coverage to check). 14 Nov (the user): Japanese Only is back as a third choice (a unit with no Japanese clip is silent), and Random as a fourth. 14 Nov: Random = random per character (each character keeps one language for the build)."

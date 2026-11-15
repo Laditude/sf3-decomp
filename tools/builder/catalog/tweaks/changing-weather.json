@@ -2,14 +2,8 @@
   "format": 2,
   "id": "changing-weather",
   "kind": "mod",
-  "name": "Changing Weather",
   "status": "planned",
   "order": 50,
-  "summary": "The weather changes each time you finish a battle or leave a settlement.",
-  "description": [
-    "The weather changes every time the player completes a battle or leaves a settlement.",
-    "What weather the engine can show, and where, is being researched; the details come to the item sheet."
-  ],
   "applies_to": [
     "S1",
     "S2",

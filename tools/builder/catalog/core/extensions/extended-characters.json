@@ -2,19 +2,9 @@
   "format": 2,
   "id": "extended-characters",
   "kind": "mod",
-  "name": "Extended character list",
   "status": "planned",
   "order": 60,
-  "summary": "The character list grows past the original 60, to fit the characters your mods add (placeholder).",
-  "description": [
-    "A placeholder for the capacity extension that lets the force hold more than the original 60 characters, up to the 126 the engine allows. It turns itself on when a mod adds characters (a mod's adds_characters); you do not switch it.",
-    "What it costs (memory, save size) is already shown in Your build, from the figures in docs/SAVE_FORMAT.md. The extension itself is not built yet."
-  ],
-  "changes": [
-    "The character list, the friendship table and the save, past 60 characters"
-  ],
   "auto": {
-    "when": "a mod adds characters (more than the original 60 in the force)",
     "adds": "characters"
   },
   "source": {

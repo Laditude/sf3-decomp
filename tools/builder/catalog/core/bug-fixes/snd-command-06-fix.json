@@ -2,10 +2,8 @@
   "format": 2,
   "id": "snd-command-06-fix",
   "kind": "mod",
-  "name": "Sound driver: command 06",
   "status": "available",
   "order": 60,
-  "summary": "Command 06 resets the channel records, not the stack page.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,13 +14,7 @@
     "type": "decomp-option",
     "item": "FIX_SND_COMMAND_06"
   },
-  "description": [
-    "Command 06 (a full stop) cleared 128 records from 0x9C00, the stack page included, instead of the channel records. No sender on the discs; it matters for mods that send it."
-  ],
   "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods).",
-  "changes": [
-    "Command 06 resets the channel records, not the stack page"
-  ],
   "discs": [
     "S2",
     "S3",

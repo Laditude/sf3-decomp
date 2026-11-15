@@ -2,11 +2,8 @@
   "format": 2,
   "id": "unification-decisions",
   "kind": "mod",
-  "name": "Unification decisions",
   "status": "available",
   "order": 90,
-  "summary": "The open decisions about bringing the four discs onto one engine: see docs/UNIFICATION.md (placeholder).",
-  "description": "A placeholder that points to docs/UNIFICATION.md, where the unified tables and the points still to decide are written down. It changes nothing in the build. Decisions made there will become items in this group.",
   "source": {
     "type": "project"
   },

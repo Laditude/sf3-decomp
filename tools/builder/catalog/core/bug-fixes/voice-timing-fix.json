@@ -2,10 +2,8 @@
   "format": 2,
   "id": "voice-timing-fix",
   "kind": "mod",
-  "name": "Voice lines move on on time",
   "status": "available",
   "order": 60,
-  "summary": "The Dark Priest's combat voice lines hold the scene for their own length.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_VOICE_TIMING"
   },
-  "description": [
-    "A combat voice's second number (the scene hold) is read from the next clip's row for models 0x208D and 0x208F, the Dark Priest's (X045 0x060A01B0): the scene pauses 5 and 17 frames longer after those lines in battles 327 and 328 (and the PD's P06). The fix reads the clip's own row; timing only, nothing audible."
-  ],
-  "changes": [
-    "The Dark Priest's combat voice lines hold the scene for their own length"
-  ],
   "discs": [
     "S3"
   ],

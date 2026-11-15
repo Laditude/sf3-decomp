@@ -2,10 +2,8 @@
   "format": 2,
   "id": "tp-sc3-unpromoted-music-fix",
   "kind": "mod",
-  "name": "Unpromoted Audio",
   "status": "available",
   "order": 50,
-  "summary": "Unpromoted characters get the right battle music.",
   "applies_to": [
     "S3"
   ],
@@ -13,13 +11,6 @@
     "type": "decomp-option",
     "item": "FIX_UNPROMOTED_MUSIC"
   },
-  "description": [
-    "Unpromoted characters get the appropriate battle music.",
-    "In the translation patcher this is \"Sc3 Unpromoted Music Fix\": Scenario 3 plays the unpromoted battle music for unpromoted characters."
-  ],
-  "changes": [
-    "A first-tier character plays the unpromoted battle track (forces 0, 1: 0x01; force 2: 0x03) instead of the promoted one"
-  ],
   "discs": [
     "S3"
   ],

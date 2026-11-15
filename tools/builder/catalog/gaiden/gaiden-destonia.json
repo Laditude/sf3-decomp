@@ -2,22 +2,11 @@
   "format": 2,
   "id": "gaiden-destonia",
   "kind": "mod",
-  "name": "Gaiden: Destonia",
   "status": "planned",
   "order": 12,
   "discs": [
     "S1",
     "S2",
     "S3"
-  ],
-  "summary": "A new side story: Destonia.",
-  "description": [
-    "One of the four new side stories. It needs the Scenario 1, 2 and 3 discs. English only.",
-    "When it is ready you will choose which chapters to play, and can leave out individual battles."
-  ],
-  "changes": [
-    "Adds a side story",
-    "Which chapters are played",
-    "Which battles are played"
   ]
 }

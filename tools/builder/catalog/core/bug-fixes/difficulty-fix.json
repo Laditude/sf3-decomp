@@ -2,10 +2,8 @@
   "format": 2,
   "id": "tp-difficulty-fix",
   "kind": "mod",
-  "name": "Difficulty Order",
   "status": "available",
   "order": 50,
-  "summary": "The difficulty menu's Hard and Harder play the difficulty their names say.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,18 +14,11 @@
     "type": "decomp-option",
     "item": "FIX_DIFFICULTY_ORDER"
   },
-  "description": [
-    "The difficulty levels are reordered for clarity.",
-    "In the translation patcher this is \"Difficulty Fix\": The difficulty choices are in order and clearly named: Standard, Hard, Harder, Insane."
-  ],
   "x-type": "Difficulty",
   "x-reference": {
     "translation_patcher_item": "Difficulty Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "changes": [
-    "The menu's Hard and Harder entries set the flags the other way round, so each name gets its intended difficulty"
-  ],
   "discs": [
     "S3"
   ],

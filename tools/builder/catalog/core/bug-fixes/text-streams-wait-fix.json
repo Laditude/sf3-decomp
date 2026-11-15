@@ -2,10 +2,8 @@
   "format": 2,
   "id": "text-streams-wait-fix",
   "kind": "mod",
-  "name": "Text streams waiting",
   "status": "available",
   "order": 60,
-  "summary": "A text stream that waits no longer makes the streams after it wait.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_TEXT_STREAMS_WAIT"
   },
-  "description": [
-    "A text stream whose window is opening or closing (or that waits at speed 0) makes the typing loop skip the records after it as well (X003 0x060379D8). It matters only when two or three streams type at once; the fix lets each stream wait on its own."
-  ],
-  "changes": [
-    "A text stream that waits no longer makes the streams after it wait"
-  ],
   "discs": [
     "S3"
   ],

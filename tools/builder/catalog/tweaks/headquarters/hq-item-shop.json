@@ -2,10 +2,7 @@
   "format": 2,
   "id": "hq-item-shop",
   "kind": "mod",
-  "name": "HQ Item Shop",
   "status": "planned",
-  "summary": "Adds an item kiosk to the HQ.",
-  "description": "Adds an item kiosk to the HQ.",
   "applies_to": [
     "S1",
     "S2",

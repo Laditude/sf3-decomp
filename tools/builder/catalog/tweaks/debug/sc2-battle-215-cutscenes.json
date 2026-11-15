@@ -2,17 +2,8 @@
   "format": 2,
   "id": "tweak-sc2-battle-215-cutscenes",
   "kind": "mod",
-  "name": "Scenario 2 battle 215's cutscenes on demand (X, Y, Z on controller 2)",
   "status": "planned",
   "order": 26,
-  "summary": "In Scenario 2's battle 215, controller 2's X, Y and Z play that battle's three cutscenes when you choose.",
-  "description": [
-    "The original game's debug function, for one battle. In Scenario 2's battle 215, pressing X, Y or Z on the second controller plays that battle's cutscene 1, 2 or 3 and sets the story flag that goes with it.",
-    "Buttons: X, Y, Z on controller 2, in Scenario 2's battle 215."
-  ],
-  "changes": [
-    "X, Y, Z on controller 2 in Scenario 2's battle 215: plays cutscenes 1, 2, 3"
-  ],
   "applies_to": [
     "S2"
   ],

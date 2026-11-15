@@ -2,14 +2,8 @@
   "format": 2,
   "id": "fix-boss-rules",
   "kind": "mod",
-  "name": "Fix boss rules",
   "status": "available",
   "order": 11,
-  "summary": "The bosses' special combat rules apply only to enemies.",
-  "description": "The original also applied them to party members whose class shares a boss's number: David as a Commando and Unoma as a Hermit.",
-  "changes": [
-    "Combat rules for David (Commando) and Unoma (Hermit)"
-  ],
   "discs": [
     "S3"
   ],

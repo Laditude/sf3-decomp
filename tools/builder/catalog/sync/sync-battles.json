@@ -2,21 +2,9 @@
   "format": 2,
   "id": "sync-battles",
   "kind": "mod",
-  "name": "Sync battles",
   "status": "planned",
   "order": 45,
-  "summary": "Battles two heroes fight at the same time are played from both sides. Off by default.",
-  "description": [
-    "In the chronological cut, three battles happen to two heroes at once: Scenario 1's battles 8 and 15, and the final battle. With this on, each of them is played from both sides, switching between the two at set moments.",
-    "Optional, and off by default."
-  ],
-  "changes": [
-    "How the three shared battles are played"
-  ],
   "requires": [
     "chronological-cut"
-  ],
-  "target_notes": {
-    "none": "Holding a second battle ready may need the 4 MB cartridge. This hasn't been measured yet."
-  }
+  ]
 }

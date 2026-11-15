@@ -2,18 +2,8 @@
   "format": 2,
   "id": "pd-specials",
   "kind": "mod",
-  "name": "Premium Disc specials",
   "status": "planned",
   "order": 52,
-  "summary": "Cursed Siren and Dazzle Curse gain the Premium Disc's triggers and status effects.",
-  "description": [
-    "Cursed Siren and Dazzle Curse take the Premium Disc's special triggers and its status effects (antimagic, slow).",
-    "The user to confirm whether it's on by default."
-  ],
-  "changes": [
-    "Cursed Siren and Dazzle Curse: the Premium Disc's triggers",
-    "Cursed Siren and Dazzle Curse: antimagic and slow"
-  ],
   "applies_to": [
     "S3",
     "PD"

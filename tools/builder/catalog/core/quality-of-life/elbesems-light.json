@@ -2,16 +2,7 @@
   "format": 2,
   "id": "elbesems-light",
   "kind": "mod",
-  "name": "Elbesem's Light",
   "status": "available",
-  "summary": "The Elbesem Orb and its animation no longer trigger photosensitivity.",
-  "description": [
-    "The Elbesem Orb and its animation no longer trigger photosensitivity. Every use of the Orb's flash, in every scenario, has a much softer peak: the screen's colour offset on the lit frames is cut by about 80 % (to a fifth of the original). Which frames are lit, and everything else in the animation, is unchanged. Other flashing effects are left alone for now.",
-    "A bug fix: off in the Base template, on in every other edition. The strength is one constant (ELBESEMS_LIGHT_PERCENT in decomp/include/options.h, 20) to tune later."
-  ],
-  "changes": [
-    "The Elbesem Orb's flash peaks at a fifth of its original screen colour offset, same timing"
-  ],
   "applies_to": [
     "S1",
     "S2",

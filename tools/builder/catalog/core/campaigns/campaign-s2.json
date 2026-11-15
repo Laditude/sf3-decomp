@@ -1,14 +1,8 @@
 {
   "format": 2,
   "id": "campaign-s2",
-  "name": "Scenario 2 campaign",
   "status": "planned",
   "order": 20,
-  "summary": "Medion's story from Scenario 2, on the rebuilt engine.",
-  "description": "Every town, battle and scene of Scenario 2, read from your Scenario 2 disc and played on the rebuilt Scenario 3 engine.",
-  "changes": [
-    "Adds Scenario 2's story"
-  ],
   "discs": [
     "S2"
   ],

@@ -1,14 +1,8 @@
 {
   "format": 2,
   "id": "pd-content",
-  "name": "Premium Disc campaign",
   "status": "planned",
   "order": 40,
-  "summary": "The Premium Disc's battles and features, after the final battle.",
-  "description": "After the final battle, a scene takes you back to Remotest outside the final dungeon. From there you reach the Premium Disc's battles, and people there act as shortcuts to its other features.",
-  "changes": [
-    "Adds the Premium Disc's battles and features after the ending"
-  ],
   "discs": [
     "PD"
   ],

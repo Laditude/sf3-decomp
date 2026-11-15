@@ -2,10 +2,7 @@
   "format": 2,
   "id": "resistance-icons",
   "kind": "mod",
-  "name": "Resistance Icons",
   "status": "planned",
-  "summary": "Adds elemental icons to the resistance status screen.",
-  "description": "Adds elemental icons to the resistance status screen.",
   "applies_to": [
     "S1",
     "S2",

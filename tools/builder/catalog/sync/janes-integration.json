@@ -2,16 +2,8 @@
   "format": 2,
   "id": "janes-integration",
   "kind": "mod",
-  "name": "Jane's integration",
   "status": "planned",
   "order": 20,
-  "summary": "Jane can equip Staff, Rod, Wand and Ankh at every promotion stage.",
-  "description": [
-    "Jane can equip a Staff, a Rod, a Wand and an Ankh at every promotion stage. More may come (the user decided this on 13 Nov 2026)."
-  ],
-  "changes": [
-    "Jane: Staff, Rod, Wand and Ankh at every promotion stage"
-  ],
   "source": {
     "type": "project"
   }

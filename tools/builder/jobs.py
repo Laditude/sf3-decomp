@@ -4,6 +4,7 @@ A job runs a function in a thread; the function writes plain-English steps with 
 job.run(), whose output lines go to the log as they come. Cancel stops the running tool (its whole process tree).
 """
 import os, sys, time, threading, subprocess, traceback
+import wording
 
 
 class Cancelled(Exception):
@@ -90,11 +91,11 @@ class Runner:
                 fn(job)
                 job.status = 'done'
             except Cancelled:
-                job.say('Stopped.', 'bad'); job.status = 'cancelled'
+                job.say(wording.t('msg.job.stopped'), 'bad'); job.status = 'cancelled'
             except Failed as ex:
                 job.say(str(ex), 'bad'); job.status = 'failed'
             except Exception as ex:
-                job.say(f'Something went wrong in the builder: {ex}', 'bad')
+                job.say(wording.t('msg.job.something_went_wrong_in_the_builder', ex=ex), 'bad')
                 for ln in traceback.format_exc().splitlines(): job._add('out', ln)
                 job.status = 'failed'
             finally:

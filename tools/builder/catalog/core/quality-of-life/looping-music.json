@@ -2,10 +2,7 @@
   "format": 2,
   "id": "looping-music",
   "kind": "mod",
-  "name": "Looping Music",
   "status": "planned",
-  "summary": "The music continues from where it left off before a combat scene.",
-  "description": "The music continues from where it left off before a combat scene.",
   "applies_to": [
     "S1",
     "S2",

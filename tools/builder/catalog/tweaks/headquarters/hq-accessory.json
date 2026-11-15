@@ -2,10 +2,7 @@
   "format": 2,
   "id": "hq-accessory",
   "kind": "mod",
-  "name": "HQ Accessory",
   "status": "planned",
-  "summary": "Adds an accessory kiosk to the HQ.",
-  "description": "Adds an accessory kiosk to the HQ.",
   "applies_to": [
     "S1",
     "S2",

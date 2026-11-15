@@ -2,10 +2,7 @@
   "format": 2,
   "id": "revised-soundtrack",
   "kind": "mod",
-  "name": "Revised Soundtrack",
   "status": "planned",
-  "summary": "The music allocation is changed.",
-  "description": "The music allocation is changed.",
   "applies_to": [
     "S1",
     "S2",

@@ -2,12 +2,7 @@
   "format": 2,
   "id": "blacksmith-choice",
   "kind": "mod",
-  "name": "Blacksmith Choice",
   "status": "planned",
-  "summary": "Choose from the blacksmith.",
-  "description": [
-    "You choose what to have made at the blacksmith."
-  ],
   "applies_to": [
     "S1",
     "S2",

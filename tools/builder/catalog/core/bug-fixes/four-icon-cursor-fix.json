@@ -2,10 +2,8 @@
   "format": 2,
   "id": "four-icon-cursor-fix",
   "kind": "mod",
-  "name": "Four-icon cursor",
   "status": "available",
   "order": 60,
-  "summary": "The four-icon cursor resets the other three icons, not the one under it three times.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_FOUR_ICON_CURSOR"
   },
-  "description": [
-    "The four-icon cursor resets the icon records by the cursor's index instead of the loop's, so the icon under the cursor is reset three times and the others never (X008 0x0605A1F0 and its copies in X023, X024 and X027). Nothing on the discs calls it; a mod using it would get the icons it expects."
-  ],
-  "changes": [
-    "The four-icon cursor resets the other three icons, not the one under it three times"
-  ],
   "discs": [
     "S3"
   ],

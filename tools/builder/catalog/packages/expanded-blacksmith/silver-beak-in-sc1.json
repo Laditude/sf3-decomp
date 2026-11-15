@@ -2,20 +2,14 @@
   "format": 2,
   "id": "tp-silver-beak-in-sc1",
   "kind": "mod",
-  "name": "Silver Beak",
   "status": "planned",
   "order": 80,
-  "summary": "Scenario 1's blacksmith can craft mithril beaks.",
   "applies_to": [
     "S1"
   ],
   "source": {
     "type": "sf3sync"
   },
-  "description": [
-    "Allows the blacksmith in Scenario 1 to craft mithril beaks.",
-    "In the translation patcher this is \"Silver Beak in Sc1\": The Silver Beak can be made by Scenario 1's blacksmith."
-  ],
   "x-type": "Blacksmith",
   "x-reference": {
     "translation_patcher_item": "Silver Beak in Sc1",

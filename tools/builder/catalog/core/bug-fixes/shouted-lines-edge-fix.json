@@ -2,10 +2,8 @@
   "format": 2,
   "id": "shouted-lines-edge-fix",
   "kind": "mod",
-  "name": "Shouted lines on screen",
   "status": "planned",
   "order": 50,
-  "summary": "Shouted lines' windows no longer run off the screen edge.",
   "applies_to": [
     "S1",
     "S2",
@@ -15,8 +13,5 @@
   "source": {
     "type": "sf3sync"
   },
-  "description": [
-    "A shouted line's window can be placed partly off the screen. The fix keeps it inside (BUGS_AND_FIXES, shouted lines)."
-  ],
   "x-decided": "14 Nov 2026 (the user, bug sheet): fix it as a Core bug fix."
 }

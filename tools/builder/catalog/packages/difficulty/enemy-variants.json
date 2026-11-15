@@ -2,13 +2,8 @@
   "format": 2,
   "id": "enemy-variants",
   "kind": "mod",
-  "name": "Enemy variants",
   "status": "planned",
   "order": 50,
-  "summary": "Tougher versions of existing monsters, by difficulty. Placeholder.",
-  "description": [
-    "Tougher versions of existing monsters (stats, spells, items), picked per difficulty, using the monster variant design. A placeholder: the design comes later."
-  ],
   "applies_to": [
     "S1",
     "S2",

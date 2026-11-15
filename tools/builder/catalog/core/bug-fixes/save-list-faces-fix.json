@@ -2,10 +2,8 @@
   "format": 2,
   "id": "save-list-faces-fix",
   "kind": "mod",
-  "name": "Save list faces",
   "status": "available",
   "order": 60,
-  "summary": "The save list's fifth column shows the right class tier of face for the 13th and 14th members.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_SAVE_LIST_FACES"
   },
-  "description": [
-    "The save list's fifth column takes the class tier from the 5th and 9th members for the 13th and 14th (X032 0x0608ACDC), so a promoted member can show an unpromoted face or the reverse. The fix uses their own."
-  ],
-  "changes": [
-    "The save list's fifth column shows the right class tier of face for the 13th and 14th members"
-  ],
   "discs": [
     "S3"
   ],

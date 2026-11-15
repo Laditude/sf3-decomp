@@ -1,6 +1,4 @@
 {
-  "name": "Characters",
   "order": 10,
-  "package": true,
-  "description": "Characters that only make sense in the synchronous campaign. Empty for now."
+  "package": true
 }

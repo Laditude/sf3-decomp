@@ -11,25 +11,19 @@ import os, sys, re, csv, json, shutil, atexit, subprocess, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import app_paths
+import wording
 
 # kind -> label, whether the player must give a core, and whether the command line is checked against the
 # emulator's own documentation ('verified') or only taken from its lineage / forum notes ('untested')
-KINDS = {
-    'retroarch': {'name': 'RetroArch (Beetle Saturn core)', 'core': True, 'status': 'verified',
-                  'exe': 'retroarch.exe', 'form': 'retroarch.exe -L <core> <image.cue>',
-                  'note': 'The usual choice. The core is the Beetle Saturn core (mednafen_saturn_libretro.dll), '
-                          'from RetroArch\'s Online Updater; the Saturn BIOS goes in RetroArch\'s system folder.'},
-    'mednafen': {'name': 'Mednafen', 'core': False, 'status': 'verified',
-                 'exe': 'mednafen.exe', 'form': 'mednafen.exe <image.cue>',
-                 'note': 'Mednafen finds the Saturn module by itself; the BIOS goes in its firmware folder.'},
-    'kronos': {'name': 'Kronos', 'core': False, 'status': 'untested',
-               'exe': 'kronos.exe', 'form': 'kronos.exe -i <image.cue> -a',
-               'note': 'Untested: the form comes from Kronos\'s Yabause lineage (-i image, -a start at once); '
-                       'its own documentation lists no command line. If it only opens its window, load the .cue from its menu.'},
-    'ssf': {'name': 'SSF', 'core': False, 'status': 'untested',
-            'exe': 'SSF.exe', 'form': 'SSF.exe <image.cue>',
-            'note': 'Untested: users report SSF takes the .cue path as its argument, but SSF\'s own documentation '
-                    'doesn\'t say so. If it only opens its window, drag the .cue onto it.'},
+KINDS = {      # the name and note of each are emulator.<kind>.name and .note in wording.xlsx
+    'retroarch': wording.Record('emulator.retroarch.', ('name', 'note'), {'core': True, 'status': 'verified',
+                                'exe': 'retroarch.exe', 'form': 'retroarch.exe -L <core> <image.cue>'}),
+    'mednafen': wording.Record('emulator.mednafen.', ('name', 'note'), {'core': False, 'status': 'verified',
+                               'exe': 'mednafen.exe', 'form': 'mednafen.exe <image.cue>'}),
+    'kronos': wording.Record('emulator.kronos.', ('name', 'note'), {'core': False, 'status': 'untested',
+                             'exe': 'kronos.exe', 'form': 'kronos.exe -i <image.cue> -a'}),
+    'ssf': wording.Record('emulator.ssf.', ('name', 'note'), {'core': False, 'status': 'untested',
+                          'exe': 'SSF.exe', 'form': 'SSF.exe <image.cue>'}),
 }
 
 
@@ -43,9 +37,9 @@ def kinds_public():
 def command(kind, exe, core, cue):
     """the argument list that starts the emulator KIND (program EXE, RetroArch's core CORE) on the image CUE"""
     if kind not in KINDS: raise ValueError(f'unknown emulator kind {kind!r}')
-    if not exe: raise ValueError('The emulator\'s program isn\'t set.')
+    if not exe: raise ValueError(wording.t('msg.testplay.the_emulator_s_program_isn_t'))
     if kind == 'retroarch':
-        if not core: raise ValueError('RetroArch needs the Beetle Saturn core\'s path.')
+        if not core: raise ValueError(wording.t('msg.testplay.retroarch_needs_the_beetle_saturn_core'))
         return [exe, '-L', core, cue]
     if kind == 'mednafen': return [exe, cue]
     if kind == 'kronos': return [exe, '-i', cue, '-a']
@@ -55,10 +49,10 @@ def command(kind, exe, core, cue):
 def emulator_problems(em):
     """what is missing in the emulator settings EM ({kind, path, core}): [] when it can start"""
     out = []
-    if not em or em.get('kind') not in KINDS: return ['Choose your emulator in Settings first.']
-    if not em.get('path') or not os.path.isfile(em['path']): out.append('The emulator\'s program wasn\'t found at the path in Settings.')
+    if not em or em.get('kind') not in KINDS: return [wording.t('msg.testplay.choose_your_emulator_in_settings_first')]
+    if not em.get('path') or not os.path.isfile(em['path']): out.append(wording.t('msg.testplay.the_emulator_s_program_wasn_t'))
     if KINDS[em['kind']]['core'] and (not em.get('core') or not os.path.isfile(em['core'])):
-        out.append('The Beetle Saturn core wasn\'t found at the path in Settings.')
+        out.append(wording.t('msg.testplay.the_beetle_saturn_core_wasn_t'))
     return out
 
 
@@ -108,11 +102,11 @@ def play(em, cue, launcher=None):
     probs = emulator_problems(em)
     if probs: return {'ok': False, 'message': ' '.join(probs)}
     if not (cue and cue.lower().endswith('.cue') and os.path.isfile(cue)):
-        return {'ok': False, 'message': 'That image\'s .cue file isn\'t there any more.'}
+        return {'ok': False, 'message': wording.t('msg.testplay.that_image_s_cue_file_isn')}
     cmd = command(em['kind'], em['path'], em.get('core', ''), cue)
     k = KINDS[em['kind']]
     (launcher or _launch)(cmd, os.path.dirname(em['path']))
-    msg = f'Started {k["name"]}.' + (' This command line is untested for this emulator.' if k['status'] == 'untested' else '')
+    msg = wording.t('msg.testplay.started_name_value', name=k["name"], note=(' ' + wording.t('msg.testplay.this_command_line_is_untested_for')) if k['status'] == 'untested' else '')
     return {'ok': True, 'command': cmd, 'status': k['status'], 'message': msg}
 
 
@@ -152,18 +146,18 @@ def patch_1st(data):
         m = [x for x in _DECOMP.finditer(bytes(b[lo:hi]))]
         if len(m) == 1:
             b[lo + m[0].start() + 1] = 1
-            return bytes(b), 'the rebuilt game\'s start-up'
+            return bytes(b), wording.t('msg.testplay.the_rebuilt_game_s_start_up')
     for a, c in _ORIG:
         if len(b) > c + 1 and b[a:a + 2] == b'\xe3\x00' and b[c:c + 2] == b'\xe2\x00':
             b[a + 1] = 1; b[c + 1] = 1
-            return bytes(b), 'the original start-up'
+            return bytes(b), wording.t('msg.testplay.the_original_start_up')
         if len(b) > c + 1 and b[a:a + 2] == b'\xe3\x01' and b[c:c + 2] == b'\xe2\x01':
-            return bytes(b), 'already on'
-    raise ValueError('This image\'s start-up code isn\'t one the builder knows how to switch the Debug menu on in.')
+            return bytes(b), wording.t('msg.testplay.already_on')
+    raise ValueError(wording.t('msg.testplay.this_image_s_start_up_code'))
 
 
 def _build_disc():
-    if not app_paths.REPO: raise RuntimeError('Test copies need the SF3Sync project folder.')
+    if not app_paths.REPO: raise RuntimeError(wording.t('msg.testplay.test_copies_need_the_sf3sync_project'))
     d = os.path.join(app_paths.REPO, 'tools', 'disc')
     if d not in sys.path: sys.path.insert(0, d)
     import build_disc, iso
@@ -173,7 +167,7 @@ def _build_disc():
 def make_test_copy(cue):
     """a copy of the image CUE with the Debug menu on, in the temporary test folder; returns {ok, image, record, how}.
     The original's files are only read."""
-    if not (cue.lower().endswith('.cue') and os.path.isfile(cue)): return {'ok': False, 'message': 'That image\'s .cue file isn\'t there.'}
+    if not (cue.lower().endswith('.cue') and os.path.isfile(cue)): return {'ok': False, 'message': wording.t('msg.testplay.that_image_s_cue_file_isn_2')}
     try: bd, iso = _build_disc()
     except RuntimeError as e: return {'ok': False, 'message': str(e)}
     clear_test_dir()
@@ -184,7 +178,7 @@ def make_test_copy(cue):
         t1 = bd.parse_cue(cue)[0]['file']
         im = iso.Iso(t1)
         f = [e for e in im.walk() if e['name'].upper() == '1ST.BIN']
-        if not f: return {'ok': False, 'message': 'This image has no 1ST.BIN: it isn\'t a Shining Force III disc.'}
+        if not f: return {'ok': False, 'message': wording.t('msg.testplay.this_image_has_no_1st_bin')}
         data = im.read(f[0]['lba'], f[0]['size'])
         im.f.close()
         patched, how = patch_1st(data)
@@ -196,7 +190,7 @@ def make_test_copy(cue):
     except ValueError as e:
         return {'ok': False, 'message': str(e)}
     except SystemExit as e:
-        return {'ok': False, 'message': f'The copy couldn\'t be made: {e}'}
+        return {'ok': False, 'message': wording.t('msg.testplay.the_copy_couldn_t_be_made', e=e)}
     rec = _write_test_record(cue, prefix)
     return {'ok': True, 'image': prefix + '.cue', 'record': rec, 'how': how, 'folder': out_dir}
 
@@ -232,14 +226,14 @@ def scene_list(discs):
             except (KeyError, ValueError): continue
             bat = int(r.get('battle') or '0', 0)
             place = r.get('place') or ''
-            kind = f'battle {bat}' if bat else 'scene'
+            kind = wording.t('msg.testplay.battle_bat', bat=bat) if bat else 'scene'
             out.append({'disc': d, 'scene': n, 'hex': f'0x{n:X}', 'place': place, 'battle': bat, 'file': r.get('x1_name', ''),
                         'label': f'{d} {kind}, {place}' if bat else f'{d} {place}'})
     return out
 
 
-HOW_TO = [
-    'Start a new game or load a save, until you can walk around on the field (or are in a battle).',
-    'Press Start. The Debug menu opens in place of the options window (in a battle, press Cancel first to get the free cursor).',
-    'Choose Scn. Left and Right change the scene number by 1, L and R by 5; Up and Down switch between scene and entry; A goes there.',
-]
+def how_to():
+    """the steps of the Debug menu, in plain words (read live from wording.xlsx)"""
+    return [wording.t('msg.testplay.start_a_new_game_or_load'),
+            wording.t('msg.testplay.press_start_the_debug_menu_opens'),
+            wording.t('msg.testplay.choose_scn_left_and_right_change')]

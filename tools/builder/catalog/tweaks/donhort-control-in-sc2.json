@@ -2,21 +2,14 @@
   "format": 2,
   "id": "tp-donhort-control-in-sc2",
   "kind": "mod",
-  "name": "Control Donhort",
   "status": "planned",
   "order": 50,
-  "summary": "You control Donhort in every battle where he fights as part of your force.",
   "applies_to": [
     "S2"
   ],
   "source": {
     "type": "sf3sync"
   },
-  "description": [
-    "You control Donhort in every battle where he fights as part of your force.",
-    "He keeps the EXP, levels, weapon skill and friendship he earns, and can use, give and receive items like any member of your force. If he falls, the battle goes on: revive him at a church as usual. He still appears in cutscenes and as part of the party.",
-    "In the translation patcher this is \"Donhort Control in Sc2\": You control Donhort yourself in Scenario 2's battles."
-  ],
   "x-type": "Battle",
   "x-reference": {
     "translation_patcher_item": "Donhort Control in Sc2",

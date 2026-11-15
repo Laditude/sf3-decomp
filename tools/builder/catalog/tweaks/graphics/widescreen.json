@@ -1,25 +1,16 @@
 {
   "format": 2,
   "id": "widescreen",
-  "name": "Widescreen",
   "status": "planned",
   "order": 10,
-  "summary": "A wider picture for 16:9 screens.",
-  "description": "The camera sees more to the sides, and the menus and battle screens are laid out for a wide screen. The picture is stored squeezed (anamorphic): set your emulator or TV to 16:9. Sharper graphics (upscaling) are your emulator's setting, not the builder's.",
-  "changes": [
-    "The camera's field of view",
-    "Menu and battle screen layout"
-  ],
   "settings": [
     {
       "id": "shape",
-      "label": "Screen shape",
       "type": "choice",
       "default": "16:9",
       "choices": [
         {
-          "value": "16:9",
-          "label": "16:9 (most TVs and monitors)"
+          "value": "16:9"
         }
       ]
     }

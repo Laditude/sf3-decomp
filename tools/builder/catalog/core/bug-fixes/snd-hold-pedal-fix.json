@@ -2,10 +2,8 @@
   "format": 2,
   "id": "snd-hold-pedal-fix",
   "kind": "mod",
-  "name": "Sound driver: hold pedal",
   "status": "available",
   "order": 60,
-  "summary": "At pedal-up every held note of the channel is released, not only the first (Dragon Graveyard).",
   "applies_to": [
     "S1",
     "S2",
@@ -16,13 +14,7 @@
     "type": "decomp-option",
     "item": "FIX_SND_HOLD_PEDAL"
   },
-  "description": [
-    "At pedal-up (controller 64 released) only the first held note of the channel was released, and the later ones when their byte happened to match. The fix releases every held note of the channel. This is the one fix you can hear: Dragon Graveyard (C34.SEQ song 1, channel 6) lets its pedalled notes end at the pedal-up instead of ringing on."
-  ],
   "x-decided": "14 Nov 2026 (the user, after the before/after media): fix it as a Core bug fix.",
-  "changes": [
-    "At pedal-up every held note of the channel is released, not only the first (Dragon Graveyard)"
-  ],
   "discs": [
     "S2",
     "S3",

@@ -2,10 +2,8 @@
   "format": 2,
   "id": "pd-turn-list-overflow",
   "kind": "mod",
-  "name": "Turn list size",
   "status": "available",
   "order": 50,
-  "summary": "The turn list's buffer holds 128 entries instead of 78.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "item": "FIX_TURN_LIST_SIZE",
     "badge": "Premium Disc"
   },
-  "description": [
-    "The battle's list of units (force, allied guests, end mark) lives in a 78-entry stack buffer and could run past it with a big force plus guests. The Premium Disc has 128 entries; the fix makes the same size."
-  ],
-  "changes": [
-    "The turn list no longer overflows its buffer with a big force plus guests"
-  ],
   "discs": [
     "S3"
   ],

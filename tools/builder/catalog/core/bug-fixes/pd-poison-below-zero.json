@@ -2,10 +2,8 @@
   "format": 2,
   "id": "pd-poison-below-zero",
   "kind": "mod",
-  "name": "Poison stops at 0 HP",
   "status": "available",
   "order": 50,
-  "summary": "Poison stops at 0 HP instead of pushing HP below 0.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "item": "FIX_POISON_FLOOR",
     "badge": "Premium Disc"
   },
-  "description": [
-    "The original subtracts the poison damage from the unit's HP directly, so a poisoned unit could end below 0. The Premium Disc goes through X002's HP change (export 55), which keeps HP within 0 and its maximum; the fix does the same."
-  ],
-  "changes": [
-    "Poison can no longer push a unit's HP below 0"
-  ],
   "discs": [
     "S3"
   ],

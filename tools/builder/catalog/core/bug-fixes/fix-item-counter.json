@@ -2,16 +2,8 @@
   "format": 2,
   "id": "fix-item-counter",
   "kind": "mod",
-  "name": "Counter bonuses work",
   "status": "available",
   "order": 13,
-  "summary": "Items that say \"Counter +N\" now raise the wearer's counter chance, as their descriptions promise.",
-  "description": [
-    "Scenario 3's engine never applied the counter-bonus trait on items, so every \"Counter +N\" item did nothing: 44 of Scenario 3's items (Counter Sword, Counter Spear, Revenge Mace, Wire Cestus, Power Undies, Master Ring's counter half and more) and Scenario 1's Spark Blade and Pulsar Shot. This fix applies the bonus the item already lists. No item's values are changed."
-  ],
-  "changes": [
-    "The counter chance of anyone wearing a \"Counter +N\" item"
-  ],
   "discs": [
     "S3"
   ],

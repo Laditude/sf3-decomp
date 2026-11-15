@@ -2,10 +2,7 @@
   "format": 2,
   "id": "enemy-levelling",
   "kind": "mod",
-  "name": "Enemy Levelling",
   "status": "planned",
-  "summary": "Enemy units have a chance of levelling up during combat, gaining stats and becoming more rewarding to defeat.",
-  "description": "Enemy units have a chance of levelling up during combat, gaining stats and becoming more rewarding to defeat.",
   "applies_to": [
     "S1",
     "S2",

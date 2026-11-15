@@ -1,6 +1,4 @@
 {
-  "name": "Packages",
   "order": 50,
-  "section": true,
-  "description": "Groups of mods that belong together."
+  "section": true
 }

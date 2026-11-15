@@ -2,10 +2,8 @@
   "format": 2,
   "id": "wide-monster-ids",
   "kind": "mod",
-  "name": "Extended monster list (wide ids)",
   "status": "planned",
   "order": 90,
-  "summary": "Monster ids past 255 (up to 512 or 2048), as a separate Extension patch to test.",
   "applies_to": [
     "S1",
     "S2",
@@ -15,8 +13,5 @@
   "source": {
     "type": "sf3sync"
   },
-  "description": [
-    "Widens the unit record's monster id (+0x78) and every table indexed by it. About 262 places in 85 C files; planned and mapped before any code (Work/incoming/open_questions_2026-11-14/unification_questions_answers_3_archive.xlsx, row 4)."
-  ],
   "x-decided": "14 Nov 2026 (the user): a separate Extension patch, planned meticulously and tested once developed; the main project uses the safe route (master table, per-battle banks); if the patch causes problems, the per-campaign tables stay."
 }

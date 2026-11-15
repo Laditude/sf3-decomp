@@ -16,6 +16,7 @@ from urllib.parse import urlparse, parse_qs
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import app_paths, catalog, discs, recipes, launch, pickers, testplay
+import wording
 from jobs import Runner
 
 DEFAULT_PORT = 8730
@@ -29,12 +30,12 @@ _cat_lock = threading.Lock()
 
 
 def get_catalog():
-    """the catalog, read again when a manifest changed (mod makers edit the JSON while the app runs)"""
+    """the catalog, read again when a manifest or the wording file changed (mod makers edit the JSON while the app runs)"""
     sig = []
     for root, _ in catalog.roots():
         for d, _, files in os.walk(root):
             sig += [(os.path.join(d, f), os.path.getmtime(os.path.join(d, f))) for f in files if f.endswith('.json')]
-    sig = tuple(sorted(sig))
+    sig = (tuple(sorted(sig)), wording._sig())          # a manifest or wording.xlsx changed
     with _cat_lock:
         if sig != _cat['sig']:
             _cat['cat'], _cat['sig'] = catalog.load(), sig
@@ -85,8 +86,8 @@ def start_build(body):
     ctx = {'discs': disc_report(s), 'output_dir': plan['output_dir'], 'prefix': plan['output_prefix'],
            'catalog': get_catalog()}
     app_paths.save_settings({'selection': sel})
-    job = RUNNER.start(f'Building {plan["output_name"]}', lambda job: r['run'](job, plan, ctx))
-    if job is None: return {'ok': False, 'reasons': ['A build is already running.']}
+    job = RUNNER.start(wording.t('msg.server.building_output_name', output_name=plan["output_name"]), lambda job: r['run'](job, plan, ctx))
+    if job is None: return {'ok': False, 'reasons': [wording.t('msg.server.a_build_is_already_running')]}
     return {'ok': True, 'job': job.snapshot()}
 
 
@@ -106,22 +107,22 @@ def play_image(cue, jump=False):
     c = testplay.make_test_copy(cue)
     if not c['ok']: return c
     r = testplay.play(em, c['image'])
-    r.update({'test_copy': c['image'], 'how_to': testplay.HOW_TO, 'discs': _image_discs(cue)})
-    if r['ok']: r['message'] = 'Started a test copy with the Debug menu on. ' + r['message']
+    r.update({'test_copy': c['image'], 'how_to': testplay.how_to(), 'discs': _image_discs(cue)})
+    if r['ok']: r['message'] = wording.t('msg.server.started_a_test_copy_with_the', message=r['message'])
     return r
 
 
 def boot_check(cue):
     """the quick check: boots the image headless (boot_check.py, in its own process) and reports pass or fail"""
     import subprocess
-    if not app_paths.REPO: return {'ok': False, 'message': 'The quick check needs the SF3Sync project folder.'}
-    if not (cue.lower().endswith('.cue') and os.path.isfile(cue)): return {'ok': False, 'message': 'That image is not there.'}
+    if not app_paths.REPO: return {'ok': False, 'message': wording.t('msg.server.the_quick_check_needs_the_sf3sync')}
+    if not (cue.lower().endswith('.cue') and os.path.isfile(cue)): return {'ok': False, 'message': wording.t('msg.server.that_image_is_not_there')}
     try:
         r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'boot_check.py'), cue], capture_output=True, text=True,
                            timeout=240, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     except subprocess.TimeoutExpired:
-        return {'ok': True, 'passed': False, 'message': 'The check took too long and was stopped.'}
-    line = (r.stdout.strip().splitlines() or [r.stderr.strip()[-200:] or 'No answer from the check.'])[-1]
+        return {'ok': True, 'passed': False, 'message': wording.t('msg.server.the_check_took_too_long_and')}
+    line = (r.stdout.strip().splitlines() or [r.stderr.strip()[-200:] or wording.t('msg.server.no_answer_from_the_check')])[-1]
     return {'ok': True, 'passed': r.returncode == 0, 'message': re.sub(r'^(PASS|FAIL): ', '', line)}
 
 
@@ -176,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path); p = u.path; q = parse_qs(u.query)
-        if not self.local(): return self.send(403, {'error': 'the builder answers its own pages only (open it as http://localhost)'})
+        if not self.local(): return self.send(403, {'error': wording.t('msg.server.the_builder_answers_its_own_pages')})
         try:
             if p == '/' or p == '/index.html': return self.file(os.path.join(app_paths.STATIC, 'index.html'))
             if p.startswith('/static/'):
@@ -188,6 +189,7 @@ class Handler(BaseHTTPRequestHandler):
                 if n not in art_names(): return self.send(404, {'error': 'not found'})
                 return self.file(os.path.join(app_paths.DATA_DIR, 'art', n))
             if p == '/api/state': return self.send(200, state())
+            if p == '/api/wording': return self.send(200, wording.load())        # every word of the page (text/wording.xlsx)
             if p == '/api/discs': return self.send(200, {'discs': disc_report(), 'patch': patch_report()})
             if p == '/api/job':
                 return self.send(200, RUNNER.snapshot(int(q.get('since', ['0'])[0])) or {'status': 'none'})
@@ -200,7 +202,7 @@ class Handler(BaseHTTPRequestHandler):
                                        'problems': testplay.emulator_problems(app_paths.load_settings().get('emulator'))})
             if p == '/api/scenes':
                 return self.send(200, {'scenes': testplay.scene_list([d for d in q.get('discs', [''])[0].split(',') if d in catalog.SLOTS]),
-                                       'how_to': testplay.HOW_TO})
+                                       'how_to': testplay.how_to()})
             return self.send(404, {'error': 'not found'})
         except Exception as ex:
             traceback.print_exc()
@@ -208,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = urlparse(self.path).path
-        if not self.local(post=True): return self.send(403, {'error': 'the builder takes requests from its own pages only'})
+        if not self.local(post=True): return self.send(403, {'error': wording.t('msg.server.the_builder_takes_requests_from_its')})
         try:
             b = self.body()
             if p == '/api/plan': return self.send(200, make_plan(b.get('selection') or {}))
@@ -240,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/api/reveal':                       # show a folder (or a file in it) in the file manager
                 path = b.get('path') or app_paths.load_settings().get('output_dir')
                 folder = path if os.path.isdir(path) else os.path.dirname(path)
-                if not os.path.isdir(folder): return self.send(200, {'ok': False, 'message': 'Folder not found.'})
+                if not os.path.isdir(folder): return self.send(200, {'ok': False, 'message': wording.t('msg.server.folder_not_found')})
                 if os.name == 'nt': os.startfile(folder)
                 return self.send(200, {'ok': True})
             return self.send(404, {'error': 'not found'})
@@ -278,12 +280,12 @@ def main():
     except OSError:
         try:
             urllib.request.urlopen(url + '/api/tools', timeout=3).read()
-            print(f'The builder is already running: {url}')
+            print(wording.t('msg.server.the_builder_is_already_running_url', url=url))
             if not a.no_browser: webbrowser.open(url)
             return
         except Exception:
-            raise SystemExit(f'Port {a.port} is taken by another program: try --port {a.port + 1}')
-    print(f'SF3Sync builder: {url}  (keep this window open; closing it stops the builder)')
+            raise SystemExit(wording.t('msg.server.port_port_is_taken_by_another', port=a.port, port_2=a.port + 1))
+    print(wording.t('msg.server.sf3sync_builder_url_keep_this_window', url=url))
     if not a.no_browser: threading.Timer(0.8, webbrowser.open, (url,)).start()
     try:
         srv.serve_forever()

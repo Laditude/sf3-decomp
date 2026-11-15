@@ -2,10 +2,8 @@
   "format": 2,
   "id": "tp-ruins-of-the-wise-reward-fix",
   "kind": "mod",
-  "name": "Hero Test Drops",
   "status": "available",
   "order": 50,
-  "summary": "Bosses in the Scenario 3 heroes test drop their items properly.",
   "applies_to": [
     "S3"
   ],
@@ -13,18 +11,11 @@
     "type": "decomp-option",
     "item": "FIX_COUNTER_ITEMS"
   },
-  "description": [
-    "Bosses in the Scenario 3 heroes test now give their items properly if they die during their own action: the gift goes to the character who countered, else the force leader, and a full bag sends it to the leader, then HQ.",
-    "In the translation patcher this is \"Ruins of the Wise Reward Fix\": The Ruins of the Wise give their reward even when the boss falls on its own turn."
-  ],
   "x-type": "Battle",
   "x-reference": {
     "translation_patcher_item": "Ruins of the Wise Reward Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "changes": [
-    "The gift of a boss that falls on its own turn goes to the character who countered, else the force leader (full bag: the leader, then HQ)"
-  ],
   "discs": [
     "S3"
   ],

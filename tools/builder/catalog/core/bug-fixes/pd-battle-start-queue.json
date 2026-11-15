@@ -2,10 +2,8 @@
   "format": 2,
   "id": "pd-battle-start-queue",
   "kind": "mod",
-  "name": "Battle start waits for its sprites",
   "status": "available",
   "order": 50,
-  "summary": "A battle waits for the disc reads of its sprites to finish before it starts.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "item": "FIX_BATTLE_START_QUEUE",
     "badge": "Premium Disc"
   },
-  "description": [
-    "The original starts a battle while the reads of the sprite preload are still queued. The Premium Disc waits for the read queue (1ST 0x060120D8) right after the stage is set up; the fix does the same call at the same place."
-  ],
-  "changes": [
-    "A battle starts only after the sprite preload's disc reads have finished"
-  ],
   "discs": [
     "S3"
   ],

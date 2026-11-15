@@ -2,22 +2,14 @@
   "format": 2,
   "id": "tp-sc1-character-weapons-in-sc2",
   "kind": "mod",
-  "name": "Consistent Equipment",
   "status": "planned",
   "order": 60,
-  "summary": "S1's characters fight Scenario 2's final battle with their own weapons.",
   "applies_to": [
     "S2"
   ],
   "source": {
     "type": "sf3sync"
   },
-  "description": [
-    "In Scenario 2's final battle (battle 69, Aspia Castle Gate) the original swaps the weapon of each of Scenario 1's reserves for a fixed one by weapon type (a Bastard Sword for a sword user, a Heavy Lance for a lance user, and so on) and gives the real one back afterwards. With this tweak they fight with their own weapon and accessory.",
-    "Without a Scenario 1 save nothing changes: as in the original, the battle's stand-in units take the places nobody from Scenario 1 fills.",
-    "No other scene puts fixed gear on a character (all four discs checked).",
-    "In the translation patcher this is \"Sc1 Character Weapons in Sc2\"; nothing is taken from it."
-  ],
   "x-type": "Weapons",
   "x-reference": {
     "translation_patcher_item": "Sc1 Character Weapons in Sc2",

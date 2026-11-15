@@ -2,21 +2,12 @@
   "format": 2,
   "id": "fix-counter-item-loss",
   "kind": "mod",
-  "name": "Counter kills drop items",
   "status": "available",
   "order": 14,
-  "summary": "A monster killed by a counter drops its item, and the Ruins of the Wise gift reaches a character.",
-  "description": [
-    "In the original, a monster that dies on its own turn, for example to a counter, never drops its item, and the Ruins of the Wise boss gift goes into the dead boss's bag. With this fix the character who countered receives the item. A full bag sends it to the force leader, and a full leader's bag to HQ. If the Ruins boss dies on its own turn without a counter (poison, say), the game has no record of who damaged it last, so the gift goes to the force leader (then HQ)."
-  ],
   "source": {
     "type": "decomp-option",
     "item": "FIX_COUNTER_ITEMS"
   },
-  "changes": [
-    "A monster felled by a counter on its own turn drops its item to the character who countered (full bag: the force leader, then HQ)",
-    "Ruins of the Wise: the gift goes to the character who countered, else the force leader; a full bag sends it to the leader, then HQ"
-  ],
   "discs": [
     "S3"
   ],

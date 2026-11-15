@@ -1,5 +1,3 @@
 {
-  "name": "Campaigns",
-  "order": 1,
-  "description": "Each linked disc appears here as its campaign. A disc that is not linked on the Discs tab does not appear. The chronological cut comes last: it applies only in templates with more than one campaign."
+  "order": 1
 }

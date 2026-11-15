@@ -2,21 +2,14 @@
   "format": 2,
   "id": "tp-kahn-control-in-graveyard",
   "kind": "mod",
-  "name": "Control Kahn",
   "status": "planned",
   "order": 50,
-  "summary": "You control Kahn in battle 11.",
   "applies_to": [
     "S1"
   ],
   "source": {
     "type": "sf3sync"
   },
-  "description": [
-    "You control Kahn during battle 11, the one battle where he fights as a guest.",
-    "He keeps the EXP, levels, weapon skill and friendship he earns there, and can use, give and receive items like any member of your force. If he falls, the battle goes on.",
-    "In the translation patcher this is \"Kahn Control in Graveyard\": You control Kahn yourself in Scenario 1's graveyard battle."
-  ],
   "x-type": "Battle",
   "x-reference": {
     "translation_patcher_item": "Kahn Control in Graveyard",

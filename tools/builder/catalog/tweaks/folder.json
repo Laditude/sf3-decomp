@@ -1,6 +1,4 @@
 {
-  "name": "Tweaks",
   "order": 70,
-  "section": true,
-  "description": "Changes to how the game plays, rather than fixes or conveniences: weather, friendships, equipment, sound, graphics and the old debug buttons. All off unless you tick them."
+  "section": true
 }

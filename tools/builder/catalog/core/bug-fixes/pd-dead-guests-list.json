@@ -2,10 +2,8 @@
   "format": 2,
   "id": "pd-dead-guests-list",
   "kind": "mod",
-  "name": "Dead guests out of unit lists",
   "status": "available",
   "order": 50,
-  "summary": "Dead allied guests are no longer in the unit list of command 0x61.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "item": "FIX_DEAD_GUESTS_LIST",
     "badge": "Premium Disc"
   },
-  "description": [
-    "The unit list for command 0x61 (monsters on the player's side) included guests with no HP left. The Premium Disc skips a unit whose HP (+0x82) is not above 0; the fix does the same."
-  ],
-  "changes": [
-    "Dead allied guests are left out of the unit list of command 0x61"
-  ],
   "discs": [
     "S3"
   ],

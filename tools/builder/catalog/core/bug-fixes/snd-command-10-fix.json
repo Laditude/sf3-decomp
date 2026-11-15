@@ -2,10 +2,8 @@
   "format": 2,
   "id": "snd-command-10-fix",
   "kind": "mod",
-  "name": "Sound driver: command 10 and the mixer (one change)",
   "status": "available",
   "order": 60,
-  "summary": "Command 10 reads its fifth switch from the sender's byte, not from the byte after the mixer level table.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,13 +14,7 @@
     "type": "decomp-option",
     "item": "FIX_SND_COMMAND_10"
   },
-  "description": [
-    "The mixer load (0x1802) leaves its pointer past the level table and command 10 read its fifth switch through it (the byte at 0x888E). The fix drops the returned pointer, so the fifth switch is the sender's fifth byte. The sends the games make are unchanged. (bugs snd-command-10 and snd-mixer-a0)"
-  ],
   "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple and safe.",
-  "changes": [
-    "Command 10 reads its fifth switch from the sender's byte, not from the byte after the mixer level table"
-  ],
   "discs": [
     "S2",
     "S3",

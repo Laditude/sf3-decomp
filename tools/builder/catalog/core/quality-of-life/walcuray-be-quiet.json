@@ -2,19 +2,14 @@
   "format": 2,
   "id": "tp-walcuray-be-quiet",
   "kind": "mod",
-  "name": "Quiet Walcuray",
   "status": "planned",
   "order": 50,
-  "summary": "Walcuray's sound is halved.",
   "applies_to": [
     "S3"
   ],
   "source": {
     "type": "sf3sync"
   },
-  "description": [
-    "Walcuray's sound is reduced by half."
-  ],
   "x-type": "Battle",
   "x-reference": {
     "translation_patcher_item": "Walcuray Be Quiet",
