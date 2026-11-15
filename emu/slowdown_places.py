@@ -30,6 +30,7 @@ PLACES = {
     'archipelago': (S3DISC, S3 % 12, 'S3 battle 9, X1BTL309, BTL89 Guarder Archipelago, id 0x59'),
     'frozensea': (S3DISC, S3 % 29, 'S3 battle 26, X1BTL326, REMOTE Frozen Sea, id 0x6A'),
     's3ship': (S3DISC, S3 % 4, 'S3 battle 1, X1BTL301, HNSNOP Flagship Deck, id 0x51'),
+    'garzel': (UNIFIED, S1 % 20, 'S1 battle 15, X1BTL115, Garzel on a waterfall map (the far camera: emu/slowdown_far.py on the driven states, 15 Nov 2026)'),
     'titan': (UNIFIED, S1 % 33, 'S1 battle 28, X1BTL128, Z_AS The Titan of Aspia, id 0x1C (the Titan is not reached by autoplay)'),
 }
 

@@ -805,7 +805,7 @@ def main():
             nn = 0 if ps in ('', 'void') else ps.count(',') + 1
             arg_note(int(m.group(1), 16), nn)
     starts = sorted(starts)
-    changed = sorted({max(s for s in starts if s <= a.base + o) for o in range(len(orig)) if orig[o] != hyb[o]})
+    changed = sorted({max((s for s in starts if s <= a.base + o), default=0) for o in range(len(orig)) if orig[o] != hyb[o]} - {0})   # (bytes before the first function start belong to none)
     if a.only: changed = [f for f in changed if f'{f:08X}' in a.only.upper().split(',')]
     sets = [tuple(int(x, 0) for x in s.split(',')) for s in a.args.split(';')] if a.args else DEFAULT_ARGS
     ovl = overflow(a.hybrid)

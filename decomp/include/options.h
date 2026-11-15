@@ -481,7 +481,11 @@
  * (the same bytes written, the same values returned) by cheaper code: fewer and wider stores, the shading's tile classes and
  * counts kept in registers, the unit list read without a call a field, the flood fill's step cost and bucket queue inline with their
  * tables' addresses hoisted. No work is skipped or spread over frames, so nothing drawn changes; the CPU-bound hitches of the battle
- * maps (a camera crossing a block, a unit's move range) get shorter. Catalog remove-slowdown (measured 15 Nov 2026) */
+ * maps (a camera crossing a block, a unit's move range) get shorter. Second pass (15 Nov 2026): X012 0x06074554 (x012_unblock_all: the 4,096
+ * attribute halfwords cleared as words, not 4,096 calls), X006 0x060477D0 (x006_block_places: the points' heights written and their range
+ * taken in one pass), X002 0x0602A9AC (x002_members: the mode tested outside the loop, two characters a byte) and 1ST 0x060138C4
+ * (s1st_tex_alloc: the first-fit search by pointer; its C is longer than its slot, so a packed build gives it the original's code unless
+ * this switch's shorter search lets it be placed). Catalog remove-slowdown (measured 15 Nov 2026) */
 #ifndef OPT_FIX_SLOWDOWN
 #define OPT_FIX_SLOWDOWN 0
 #endif

@@ -57,9 +57,28 @@ def install_packed(h, build_dir, orig_dir, force_stack=False):
 def run(a):
     h = Host(core=a.core, options={'beetle_saturn_cart': a.cart})
     h.load_game(a.cue)
-    if a.state: h.load_state(a.state)
+    defaults = [x.split(':', 2) for x in a.install_default.split(',')] if a.install_default else []
+    blob = a.state
+    if defaults:                       # default builds (code in the slots + an overflow area in the cartridge): the cartridge's part goes into the state
+        import state_patch, funcdiff
+        blob = state_patch.load_blob(a.state)
+        for nm, base, path in defaults:
+            ovl = funcdiff.overflow(path)
+            if ovl: blob = state_patch.patch(blob, ovl)
+    if a.state: h.load_state(blob)
     L = h.lib
     if a.install: install_packed(h, a.install, a.orig_dir, a.force_stack)
+    for nm, base, path in defaults:
+        import lockstep
+        mod = open(path, 'rb').read(); orig = open(os.path.join(a.orig_dir, nm + '.BIN'), 'rb').read()
+        hh = h
+        if a.force_stack:
+            class _H2:
+                def __getattr__(self, k): return getattr(h, k)
+                def read(self, ad, n): return bytes(n) if ad == lockstep.STACK[0] else h.read(ad, n)
+            hh = _H2()
+        left = lockstep.install(hh, int(base, 16), mod, orig)
+        print(f'{nm}: default build installed, left original: {[hex(x) for x in left]}')
     L.retro_sf3prof_dump.restype = C.c_size_t; L.retro_sf3prof_vdp1.restype = C.c_size_t
     L.retro_sf3prof_clock.restype = C.c_int64
     N = 1 << 20
@@ -274,6 +293,7 @@ def main():
     r.add_argument('--install', help='a packed hybrid build dir (build_modules.py --pack): its modules written into the state first')
     r.add_argument('--force-stack', action='store_true', help='--install without the stack check (stale return addresses keep functions original)')
     r.add_argument('--orig-dir', default='P:/Projects/Modding - SF3 Project/Work/S3', help='the original modules for --install')
+    r.add_argument('--install-default', help='NAME:BASE:HYBRID.BIN[,...]: default builds (code in the slots, overflow in the cartridge: build_modules.py without --pack) installed as lockstep.py does, after --install')
     p = sub.add_parser('report'); p.add_argument('pkz'); p.add_argument('--top', type=int, default=12)
     p.add_argument('--all', action='store_true'); p.add_argument('--idle-m'); p.add_argument('--idle-s'); p.add_argument('--counter', action='store_true')
     a = ap.parse_args()

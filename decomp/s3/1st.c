@@ -2067,6 +2067,17 @@ ORIG(0x06013814) void s1st_tex_reset(s32 kind)
             s1st_tex_free(i);
 }
 
+/* OPT_FIX_SLOWDOWN: the first-fit search of s1st_tex_alloc along the map with a pointer (an occupied run skipped, a free run counted from its
+ * start, the entries past the table's end read as the original's inner loop reads them) and the same marks. A macro, as the function's C
+ * is too long for its slot (280 bytes in 228) and stays the original's code in a packed build unless the shorter search lets it be placed:
+ * with the switch off it is the original's code as before; the guard against option code in a kept function (hybrid.py --pack-keep) would
+ * refuse the off build for an option that only makes a function quicker */
+#if OPT_FIX_SLOWDOWN
+#define TEX_ALLOC_FIRST_FIT     {                                                                                                                  s16 *m = (s16 *)0x06028320, *p = m, *q, *e = m + 0x70D;                                                        for (;;) {                                                                                                         while (p < e && *p != -1)                                                                                          p++;                                                                                                       if (p >= e)                                                                                                        return -1;                                                                                                 start = p - m;                                                                                                 if (n <= 0)                                                                                                        return start << 8;                                                                                         for (q = p; *q == -1; ) {                                                                                          q++;                                                                                                           if ((q - m) - start >= n) {                                                                                        for (p = m + start; p < q; p++)                                                                                    *p = h;                                                                                                    return start << 8;                                                                                         }                                                                                                          }                                                                                                              p = q + 1;                                                                                                 }                                                                                                          }
+#else
+#define TEX_ALLOC_FIRST_FIT
+#endif
+
 /* VDP1 VRAM for handle h (bytes): kind 17 just under the free space at the top (whatever is there when there is
  * none), else the first free run from the bottom; marked as h's. Its offset from 0x25C0C300, or -1 */
 ORIG(0x060138C4) s32 s1st_tex_alloc(s32 h, s32 bytes, s32 kind)
@@ -2089,6 +2100,7 @@ ORIG(0x060138C4) s32 s1st_tex_alloc(s32 h, s32 bytes, s32 kind)
             TEX_MAP(i) = h;
         return start << 8;
     }
+    TEX_ALLOC_FIRST_FIT
     for (i = 0; ; i++) {
         if (i > 0x70C)
             return -1;

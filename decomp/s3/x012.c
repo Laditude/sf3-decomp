@@ -768,6 +768,29 @@ ORIG(0x06073D5C) void x012_ai_set_bit5(s16 unit, s16 v)
 ORIG(0x06074554) void x012_unblock_all(u16 *attr)
 {
     s16 x, y;
+#if OPT_FIX_SLOWDOWN
+    {
+        /* OPT_FIX_SLOWDOWN: the same 4,096 halfwords each with bit 7 cleared, two at a time as words (4,096 calls of x012_cell_unblock were
+         * about 170,000 cycles); an attribute table on a halfword boundary starts with one halfword, as the words must be aligned */
+        u16 *h = attr;
+        u32 *w;
+        s32 i, n = 4096;
+        if ((u32)h & 2) {
+            *h++ &= 0xFF7F;
+            n--;
+        }
+        w = (u32 *)h;
+        for (i = n >> 3; i > 0; i--, w += 4) {
+            w[0] &= 0xFF7FFF7F;
+            w[1] &= 0xFF7FFF7F;
+            w[2] &= 0xFF7FFF7F;
+            w[3] &= 0xFF7FFF7F;
+        }
+        for (i = (n >> 1) & 3; i > 0; i--, w++) *w &= 0xFF7FFF7F;
+        if (n & 1) *(u16 *)w &= 0xFF7F;
+        return;
+    }
+#endif
     for (y = 0; y <= 63; y++)
         for (x = 0; x <= 63; x++) x012_cell_unblock(attr, x, y);
 }

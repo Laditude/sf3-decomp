@@ -2027,6 +2027,25 @@ ORIG(0x060477D0) void x006_block_places(void)
                 continue;
             blk = (s16)(bz * 16 + bx);
             h = HEIGHTS + blk * 25;
+#if OPT_FIX_SLOWDOWN
+            {
+                /* OPT_FIX_SLOWDOWN: the points' heights written and their range and sum taken in one pass (the height read back is that
+                 * word's whole part, -2 x the byte, as the second pass of the original read it) */
+                u8 *bp = BLOCK_POINTS + k * 300 + 4;
+                lo = 0;
+                hi = -30000;
+                sum = 0;
+                for (j = 0; j <= 24; j++, bp += 12) {
+                    MEM32(bp) = -(h[j] << 17);
+                    y = -(h[j] << 1);
+                    if (y < lo)
+                        lo = y;
+                    else if (y > hi)
+                        hi = y;
+                    sum = (s16)(y + sum);
+                }
+            }
+#else
             for (j = 0; j <= 24; j++)
                 MEM32(BLOCK_POINTS + (k * 25 + j) * 12 + 4) = -(h[j] << 17);
             lo = 0;
@@ -2040,6 +2059,7 @@ ORIG(0x060477D0) void x006_block_places(void)
                     hi = y;
                 sum = (s16)(y + sum);
             }
+#endif
             MEM32(0xFFFFFF00) = 25;
             MEM32(0xFFFFFF04) = sum;
             pl = BLOCK_PLACES + k * 10;
