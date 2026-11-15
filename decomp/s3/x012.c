@@ -4437,3 +4437,317 @@ ORIG(0x0607A284) s32 x012_ai_move_and_act(s16 unit, u16 *cost, u16 *attr, s16 *a
     }
     return 1;
 }
+
+#if OPT_TURN_ORDER_STRIP
+/* ---- OPT_TURN_ORDER_STRIP: the turn order strip of X007's free-look cursor (x007_map_look calls these) ----------------
+ * A window at the bottom of the screen (X003 export 3, kind 2: the battle windows' frame; its body two half-transparent
+ * polygons instead of X003's shading, which darkens RGB sprites: turn_strip.h) with a
+ * head-and-shoulders picture of each unit in this round's turn order (GS +44 from its start, the entries the battle loop
+ * plays: not 60, the round's end, nor a unit down, on another front, with a skip count or slot flag 64), 13 at most, 23
+ * pixels apart. The pictures are elements of the window (type 2, an image, as X016's map overview has them), which
+ * X003 draws every frame; their texture (one 1ST texture slot, 24 x 18 a cell) is cut from each unit's first sprite
+ * frame (the front pose), decompressed as X005 does, and drawn as the game draws its sprites (RGB, end codes on), so the
+ * frame's end codes (0x7FFF) never show. The units that have acted this round are drawn at half brightness (VDP1's half
+ * luminance), the unit whose turn it is gets the game's corner arrows (the texture at VDP1 0x0C700 the game draws on its
+ * tile, here 26 x 25 round the cell), a unit selected (C on it, or stepped to with Z / X) X003's box as its box cursor
+ * draws it (x003_box's three commands) in the free cursor's green 0xAE44. The strip keeps the selected unit (else the
+ * turn unit) in the fourth cell, never scrolling past the round's end; a round shorter than 13 makes the window shorter,
+ * centred. While a unit is selected the camera-mode button (GS +0x10A's mask, X) steps back instead: the mask is 0 for
+ * X005's camera (x005_camera_update, which stays the original's code in every packed build) until the selection ends.
+ * The head's place in the frame: round 6's rule, or the offsets table (data/turn_order_offsets.csv ->
+ * turn_strip_offsets.h). The helpers sit in the dead tails of the AI functions' slots (HELPER; X012 is in memory
+ * whenever the battle map runs, its end too: the AI's code is there) */
+#define TURN_STRIP_X012
+#include "turn_strip.h"
+#include "turn_strip_offsets.h"
+
+#define x003_window_new     CALLF(0x06036824, u32, (s32, s32, s32, s32, s32))   /* export 3: a window (x, y, w, h, kind) */
+#define x003_window_close   CALLF(0x0603683C, void, (u32))         /* export 5: a window closed (no sound) */
+#define x003_cmd_new        CALLF(0x06036878, u8 *, (void))        /* export 10: an element (0: none free) */
+#define x003_cmd_link       CALLF(0x06036884, void, (u32, u8 *, s32))   /* export 11: (window, element, type) */
+#define x005_obj_move_to    CALLF(0x0603C930, s32, (u8 *, s32, s32, s32))   /* export 4: non-blocking */
+#define x005_obj_wait_move  CALLF(0x0603C9F0, s32, (u8 *))         /* export 20: until it is there */
+#define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* a texture slot (0x280: none) */
+#define s1st_handle_layout  CALLF(FN1ST(0x06013A80), u32, (s32, s32, s32, s32, u32, s32))   /* (slot, w, h, shift, source,
+                                                                      kind): its VDP1 address, 0 no room */
+#define s1st_text_free      CALLF(FN1ST(0x060139F8), s32, (u32))          /* a texture slot freed */
+#define s1st_decompress2    CALLF(FN1ST(0x060130F0), s32, (u32, u32))     /* (source, destination): a sprite frame */
+#define TS_UNIT_OBJ         ((u8 **)0x0605DCD0)    /* X007's units' objects by id */
+#define TS_MAP_OBJ          (*(u8 **)0x0605DC8C)   /* X007's map object (the camera's rig) */
+
+/* a mark's four corners (screen pixels x0..x1, y0..y1) into its command (X003 queues type 3 as it stands) */
+static inline __attribute__((always_inline)) void ts_quad(u8 *e, s32 x0, s32 y0, s32 x1, s32 y1)
+{
+    s16 *c = (s16 *)(e + 28);
+    if (!e)
+        return;
+    x0 -= 160;
+    x1 -= 160;
+    y0 -= 120;
+    y1 -= 120;
+    c[0] = x0;
+    c[1] = y0;
+    c[2] = x1;
+    c[3] = y0;
+    c[4] = x1;
+    c[5] = y1;
+    c[6] = x0;
+    c[7] = y1;
+}
+
+/* turn_strip_offsets.h's exceptions (TS_EXCEPTIONS keys, then their values) as this function's own bytes, its result
+ * their address: the hybrid linker has no data sections. In the dead tail of x012_ai_move_and_act's slot, after
+ * x012_ts_head */
+HELPER(0x0607AA40)
+ORIG(0x0607AA40) const u32 *x012_ts_table(void)
+{
+    const u32 *t;
+    __asm__("mova 1f,%0\n\tbra 2f\n\tnop\n\t.align 2\n1:\n" TS_EXCEPTION_TABLE "\t.align 1\n2:" : "=z"(t));
+    return t;
+}
+
+/* a cell's head (24 x 18 RGB at dst, VDP1 memory): the unit's first frame decompressed to 0x060B0000 (X005's scratch;
+ * a compressed frame in low work RAM, as x005_instance_draw checks), its 18 x 17 head from (x0, top): the offsets
+ * table's for a frame it lists (by a hash of its size and pixels), else round 6's rule: top the first row with a drawn
+ * pixel (bit 15), x0 so that the 18 columns centre on the middle of the widest run of drawn pixels in each of the first
+ * three rows, averaged (rounded half to even). Blank: no sprite object, a sprite turn_strip_offsets.h leaves blank, a
+ * frame over 8 KB or with nothing drawn. In the dead tail of x012_ai_move_and_act's slot */
+HELPER(0x0607A7D4)
+__attribute__((optimize("no-bit-tests")))          /* (ts_blank: GCC's bit test needs libgcc's variable shift) */
+ORIG(0x0607A7D4) void x012_ts_head(u16 *dst, s32 id)
+{
+    u8 *o = TS_UNIT_OBJ[id], *s;
+    u16 *f = (u16 *)0x060B0000, *p;
+    const u32 *t;
+    u32 fr, key;
+    s32 w, h, x, y, a, top, x0, n, sum, best, mid;
+    for (x = 0; x < TS_BYTES / 2; x++)
+        dst[x] = 0;
+    if (!o || (o[92] & 15) != 1 || !(s = *(u8 **)(o + 88)) || !s[63] || ts_blank(*(s16 *)(s + 34)))
+        return;
+    fr = **(u32 **)(s + 48);
+    w = *(s16 *)(s + 52);
+    h = *(s16 *)(s + 54);
+    if (fr - 0x210000 > 0xEFFFF || *(u16 *)fr || w * h > 0x1000)
+        return;
+    s1st_decompress2(fr, 0x060B0000);
+    key = w << 8 | h;
+    for (x = 0; x < w * h; x++)
+        key = (key ^ f[x]) * 16777619;            /* FNV-1a's step, a pixel at a time */
+    t = x012_ts_table();
+    for (n = 0; n < TS_EXCEPTIONS && t[n] != key; n++);
+    if (n < TS_EXCEPTIONS) {
+        x0 = ((const u8 *)(t + TS_EXCEPTIONS))[2 * n];          /* (bytes: a shift would call libgcc) */
+        top = ((const u8 *)(t + TS_EXCEPTIONS))[2 * n + 1];
+    } else {
+        for (top = 0, p = f; top < h; top++, p += w) {
+            for (x = 0; x < w && !(p[x] & 0x8000); x++);
+            if (x < w)
+                break;
+        }
+        if (top == h)
+            return;
+        sum = n = 0;
+        for (y = top; y < top + 3 && y < h; y++, p += w) {
+            best = 0;
+            for (x = 0; x < w;) {
+                if (!(p[x] & 0x8000)) {
+                    x++;
+                    continue;
+                }
+                for (a = x; x < w && (p[x] & 0x8000); x++);
+                if (x - a > best) {
+                    best = x - a;
+                    mid = a + x - 1;
+                }
+            }
+            if (best) {
+                sum += mid;
+                n++;
+            }
+        }
+        a = sum + 102 * n;                         /* (sum - 18 n) / 2n + 60: a positive quotient, a floor */
+        x0 = s1st_div(a, 2 * n);
+        a -= x0 * 2 * n;
+        if (a > n || (a == n && (x0 & 1)))
+            x0++;
+        x0 -= 60;
+    }
+    for (y = 0; y < 17 && top + y < h; y++, dst += 24)
+        for (x = 0, p = f + (top + y) * w + x0; x < 18; x++)
+            if ((u32)(x0 + x) < (u32)w)
+                dst[x] = p[x];
+}
+
+/* the strip opened: the round's list, the window (none for an empty round or with none free), the texture slot and the
+ * elements. In the dead tail of x012_ai_heal's slot */
+HELPER(0x0607B2D0)
+ORIG(0x0607B2D0) void x012_ts_open(TS *t)
+{
+    s16 *e = (s16 *)(GS + 44);
+    s32 k, id;
+    u8 *r, *c;
+    t->len = 0;
+    t->cur = -1;
+    for (k = 0; (id = e[k]) != -1 && t->len < 100; k++) {
+        if (id == 60)
+            continue;
+        r = x002_record_stub(id);
+        if (*(s16 *)(r + 0x82) <= 0 || r[0x98] != GS[0x101] || (s8)r[0xA5] || (x012_slot_flags((s16)id) & 64))
+            continue;
+        if (k == *(s16 *)(GS + 42))
+            t->cur = t->len;
+        t->id[t->len++] = id;
+    }
+    if ((u32)t->ref >= (u32)t->len)
+        t->ref = t->cur < 0 ? 0 : t->cur;
+    t->n = t->len < TS_CELLS ? t->len : TS_CELLS;
+    t->first = -1;
+    if (!t->n)
+        return;
+    k = 23 * t->n - 3;                             /* the inside's width (its frame 8 more each side) */
+    t->win = x003_window_new((304 - k) / 2 + 8 + k / 2, TS_TOP + 8, k, 21, 2);   /* kind 2: the frame, no shading */
+    if (!t->win)
+        return;
+    t->tex = s1st_handle_alloc();
+    t->vram = t->tex == 0x280 ? 0 : s1st_handle_layout(t->tex, 24, 18 * t->n, 1, 0, 64);
+    for (k = 0; k < TS_ELEMENTS; k++) {
+        c = 0;
+        if ((u32)(k - TS_HEAD) >= TS_CELLS || (k - TS_HEAD < t->n && t->vram))
+            c = x003_cmd_new();
+        t->el[k] = c;
+        if (!c)
+            continue;
+        if ((u32)(k - TS_HEAD) < TS_CELLS) {       /* a cell: an image of the window */
+            *(s16 *)(c + 8) = 23 * (k - TS_HEAD) + 13;
+            *(s16 *)(c + 10) = 11;
+            *(u32 *)(c + 12) = 0x10000;
+            *(s16 *)(c + 16) = 2;
+            *(s16 *)(c + 24) = ((t->vram - 0x25C00000) >> 3) + 108 * (k - TS_HEAD);
+            *(u16 *)(c + 26) = 0x312;
+            x003_cmd_link(t->win, c, 2);
+            continue;
+        }
+        /* x003_box's half-transparent polygon (its shade, and the body's two), its polylines, the corner arrows (32 x 32
+         * RGB, as the game draws them on the turn unit's tile) */
+        *(s16 *)(c + 16) = k < TS_HEAD ? 4 : k < TS_ARROWS ? 5 : 2;
+        *(s16 *)(c + 20) = k < TS_HEAD ? 0xEB : k < TS_ARROWS ? 0xE8 : 0x1428;
+        *(u16 *)(c + 22) = !k ? 0xF39C : k < TS_HEAD ? *(u16 *)0x25F00E1A | 0x8000 : k < TS_ARROWS ? 0xAE44 : 0;
+        *(s16 *)(c + 24) = 0x0C700 >> 3;
+        *(u16 *)(c + 26) = 0x420;
+        if ((u32)(k - TS_BODY) < 2)                /* the body: the window's inside (the frame round it) */
+            ts_quad(c, (304 - 23 * t->n + 3) / 2 + 8, TS_TOP - 2, (304 - 23 * t->n + 3) / 2 + 23 * t->n + 4, TS_TOP + 18);
+        x003_cmd_link(t->win, c, 3);
+    }
+}
+
+/* the strip shown (opened when it isn't) and scrolled to keep the selected place, else the turn unit's, in the fourth
+ * cell (never past the round's end): the cells' heads made again when that moved, the acted ones at half luminance; the
+ * corner arrows on the turn unit's cell, the box on the selected one's (not the turn unit's), else below the screen. In
+ * the dead tail of x012_ai_magic's slot */
+HELPER(0x06079340)
+ORIG(0x06079340) void x012_ts_show(TS *t)
+{
+    s32 k, f, x, y;
+    if (!t->win)
+        x012_ts_open(t);
+    if (!t->win)
+        return;
+    f = (t->sel >= 0 ? t->sel : t->cur) - 3;
+    if (f > t->len - t->n)
+        f = t->len - t->n;
+    if (f < 0)
+        f = 0;
+    if (f != t->first && t->vram)
+        for (k = 0; k < t->n; k++) {
+            x012_ts_head((u16 *)(t->vram + TS_BYTES * k), t->id[f + k]);
+            if (t->el[TS_HEAD + k])
+                *(s16 *)(t->el[TS_HEAD + k] + 20) = f + k < t->cur ? 0x2A : 0x28;
+        }
+    t->first = f;
+    x = (307 - 23 * t->n) / 2 + 9 - 23 * f;        /* the screen column of place 0's cell */
+    y = (u32)(t->cur - f) < (u32)t->n ? TS_TOP : TS_HIDE;
+    ts_quad(t->el[TS_ARROWS], x + 23 * t->cur - 4, y - 4, x + 23 * t->cur + 21, y + 20);
+    y = t->sel != t->cur && (u32)(t->sel - f) < (u32)t->n ? TS_TOP : TS_HIDE;
+    x += 23 * t->sel;
+    for (k = 0; k < 3; k++)                        /* x003_box (x - 1, y - 1, x + 18, y + 17): the shade, then the lines */
+        ts_quad(t->el[k ? TS_LINES - 1 + k : TS_SHADE], x - 1 - (k == 1), y - 1 - (k == 2), x + 18 + (k == 1),
+                y + 17 + (k == 2));
+}
+
+/* a step (Z dir 1, X -1) from the stepping place round the round's ends, the cursor's marker glided to its unit
+ * (x007_map_look's own glide for Z); the unit (-1: an empty round). In the dead tail of x012_ai_wander's slot */
+HELPER(0x06078648)
+ORIG(0x06078648) s32 x012_ts_step(TS *t, s32 dir)
+{
+    s32 k, id;
+    u8 *g = t->g, *m, *so;
+    if (!t->len)
+        return -1;
+    k = t->ref + dir;
+    if (k >= t->len)
+        k = 0;
+    if (k < 0)
+        k = t->len - 1;
+    t->ref = k;
+    id = t->id[k];
+    m = TS_MAP_OBJ;
+    *(s32 *)(m + 52) = 0x1E0000;
+    *(s32 *)(m + 56) = 0xC0000;
+    *(s32 *)(g + 52) = 0x200000;
+    *(s32 *)(g + 56) = 0x80000;
+    so = TS_UNIT_OBJ[id];
+    g[96] = 1;
+    g[93] = 0;
+    x005_obj_move_to(g, *(s32 *)(so + 12), *(s32 *)(g + 16), *(s32 *)(so + 20));
+    x005_obj_wait_move(g);
+    g[93] = 17;
+    *(s32 *)(g + 80) = *(s32 *)(so + 80);
+    m = TS_MAP_OBJ;
+    *(s32 *)(m + 52) = 0x100000;
+    *(s32 *)(m + 56) = 0x80000;
+    *(s32 *)(g + 52) = 0x80000;
+    *(s32 *)(g + 56) = 0x40000;
+    g[96] = 0;
+    return id;
+}
+
+/* the strip's selection: op 0 none (the strip back on the turn unit), 1 the unit id (the place of its next turn, else
+ * its last: C), 2 the place Z / X stepped to, 3 the strip closed (for a menu, or with the cursor: the window, its
+ * elements and the texture slot freed); while a place is selected the camera-mode button's mask (GS +0x10A) is 0. In
+ * the dead tail of x012_ai_attack_from's slot */
+HELPER(0x060776E8)
+ORIG(0x060776E8) void x012_ts_select(TS *t, s32 op, s32 id)
+{
+    s32 k;
+    if (t->sel >= 0)
+        *(u16 *)(GS + 0x10A) = t->xmask;
+    t->sel = -1;
+    t->xmask = 0;
+    if (op == 3) {
+        if (t->win) {
+            x003_window_close(t->win);
+            if (t->vram)
+                s1st_text_free(t->tex);
+        }
+        t->win = 0;
+        return;
+    }
+    if (op == 1) {
+        for (k = 0; k < t->len; k++)
+            if (t->id[k] == id) {
+                t->sel = k;
+                if (k >= t->cur)
+                    break;
+            }
+    } else if (op == 2)
+        t->sel = t->ref;
+    if (t->sel >= 0) {
+        t->ref = t->sel;
+        t->xmask = *(u16 *)(GS + 0x10A);
+        *(u16 *)(GS + 0x10A) = 0;
+    }
+    if (t->win)
+        x012_ts_show(t);
+}
+#endif

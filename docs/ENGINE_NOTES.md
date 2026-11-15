@@ -4463,3 +4463,28 @@ disc's Run in game state: S3 table 0x06024620 (capacity 1300; count 0x06022630 a
 1194 (S1) entries counting the root's two, so an image can add 114, 480, 20 and 156 files before the game's table is
 full. Added files take the ids after the last (names sorting after every other: `_Z...`); a state made on the original
 image needs the new entries and the bigger count written (`emu/state_patch.py` `gfs_dir_writes`, `_other_dir_counts`).
+
+## The turn order strip (code + Beetle, 15 Nov 2026; option TURN_ORDER_STRIP)
+
+- (Beetle, VDP2 registers in a battle state) **What a window's shading is, and why an RGB sprite in a window comes out
+  dark.** X003's shade spans (0x0603B6F0, copied to 0x25E57C00) are line window 0 (LWTA0 = 0x25E57C00); NBG1 (256-colour
+  cells in the window palette, CRAM 0x700-) shows only inside it (WCTLA high byte 0x03), at priority 4 (PRINA), colour
+  calculated with ratio 8 (CCRNA): 23/32 of the layer, 9/32 of what is below. RGB sprite pixels take sprite priority
+  register 0 (PRISA S0 = 2), so the map's polygons and any RGB sprite inside a window are darkened; X003's glyphs are
+  palette words 0x2000 | v (sprite type 4: PR 1, PRISA S1 = 4) and X016's map image is 8-bit palette (COLR 0x2100), so
+  they sit above it. The strip's window is opened with kind 2 (its frame, no shading) and its body drawn as two VDP1
+  half-transparent polygons in CRAM 0x70D's colour (the window palette's body blue, so the hue option follows): a
+  quarter of the map and three quarters of the colour, against the layer's 9/32 and 23/32.
+- (Beetle, VDP1 commands) **The corner arrows on the turn unit's tile** are the 32 x 32 RGB texture at VDP1 0x0C700
+  (corners only, the middle 0x0000), drawn as a distorted sprite with mode 0x1428 (high-speed shrink, user clipping,
+  RGB).
+- (code + data) **The turn sheet at 0x002E8000** (x007_unit_sheet_load, registered by x007_unit_sprite_reload at every
+  unit's turn start): a character's CBP sheet for its class tier (its row of 0x0605C650: file 104 + id = CBP00-59), a
+  monster's ENEMY.CHP figure (file 0xC3). So the turn unit's map sprite frames point there for its turn; for a monster
+  that is its HUD figure's art.
+- (Beetle) **The user's English S3 state 22 is a field scene** (scene 56; X008, X021 and X022 resident): game state
+  +44 still holds the last battle's round, which the mock-ups read as a battle. The user's English states 4-9 and 15
+  are battle 81 (the Flagship Deck, 9-11 units a round), 20 battle 85.
+- (code) **x005_camera_update (0x06040BFC) stays the original's code in every packed build** (its C is 1,672 bytes, its
+  slot 1,668): a switch's code there can't ship packed. The strip holds the camera-mode button off by zeroing its mask
+  (game state +0x10A) while a unit is selected, as FIRST_PERSON does for first person.

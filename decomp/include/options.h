@@ -532,4 +532,20 @@
 #define OPT_FIRST_PERSON 0
 #endif
 
+/* X007 0x06058EB8 (x007_map_look, the free-look cursor), which calls HELPERs in the dead tails of X012's AI functions (x012_ts_head,
+ * x012_ts_table, x012_ts_open, x012_ts_show, x012_ts_step, x012_ts_select; decomp/include/turn_strip.h): the Turn order strip. While
+ * the free cursor is up (B in a player's turn), a window at the bottom of the screen shows this round's turn order from start to
+ * finish (GS +44, the entries the battle loop plays) as the units' heads (the head-and-shoulders crop of each unit's first sprite
+ * frame: round 6's rule, or data/turn_order_offsets.csv -> turn_strip_offsets.h), 13 at most, 23 pixels apart, the window shorter
+ * and centred for a shorter round. Units that have acted are at half brightness, the turn unit has the game's corner arrows (VDP1
+ * 0x0C700), a selected unit X003's box in the free cursor's green (0xAE44); the strip keeps the selected unit (else the turn unit)
+ * in the fourth cell. C on a unit selects its next turn; Z steps to the next unit in the turn order (not id order) and X, while a
+ * unit is selected, to the one before, round the round's ends, each showing its move and attack range at once; the selection
+ * ends (the strip back on the turn unit) when the range display closes. X's camera-mode step is held off while a unit is
+ * selected (its mask GS +0x10A is 0 for X005 then). The strip closes for the menus and status pages the cursor opens. Catalog
+ * turn-order-strip (Ease of use: off by default) */
+#ifndef OPT_TURN_ORDER_STRIP
+#define OPT_TURN_ORDER_STRIP 0
+#endif
+
 #endif
