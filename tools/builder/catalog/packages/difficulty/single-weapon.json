@@ -2,15 +2,7 @@
   "format": 2,
   "id": "single-weapon",
   "kind": "mod",
-  "name": "Single Weapon",
   "status": "planned",
-  "summary": "Each character can only use one randomly chosen weapon type.",
-  "description": [
-    "Each character can only use one of their own weapon types, drawn at random when the build is made (the build's seed). The other types are blocked by a new check in the engine (equip menus, shops, the starting kit); nothing is added to the save.",
-    "A character whose starting weapon is of another type starts with the cheapest weapon (by price) of the drawn type instead.",
-    "The drawn type is not shown in the game.",
-    "Only the character's own types for now (their combat models exist); any type in the game becomes an option once animations exist for every character and weapon."
-  ],
   "applies_to": [
     "S1",
     "S2",

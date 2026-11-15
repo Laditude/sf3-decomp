@@ -2,19 +2,8 @@
   "format": 2,
   "id": "jane-pd-data",
   "kind": "mod",
-  "name": "Jane: Premium Disc data",
   "status": "planned",
   "order": 51,
-  "summary": "Jane keeps her Premium Disc support type, element row and sprites and models.",
-  "description": [
-    "Jane's Premium Disc data comes with her into the build: her support type 3, her element row (75), and her Premium Disc sprites and models. These are packaged with the builder.",
-    "On by default wherever Jane is in the build."
-  ],
-  "changes": [
-    "Jane's support type (3)",
-    "Jane's element row (75)",
-    "Jane's Premium Disc sprites and models"
-  ],
   "applies_to": [
     "PD"
   ],

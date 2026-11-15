@@ -9,32 +9,27 @@ VERSION 25.1 ..."). An image the builder wrote has a build record beside its .cu
     python -I tools/builder/discs.py IMAGE [IMAGE ...]      prints each image's identity
 """
 import os, re, sys, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wording
 
 SATURN = b'SEGA SEGASATURN '
 SECTOR_RAW, SECTOR_DATA = 2352, 2048
 CD80_SECTORS = 360000                     # an 80-minute disc (docs/DISC_BUDGET.md)
 
-SLOTS = {
-    'S1': 'Scenario 1', 'S2': 'Scenario 2', 'S3': 'Scenario 3', 'PD': 'Premium Disc',
-}
-# (product code) -> slot, region, the version the project uses, what the disc is
+SLOTS = wording.names('slot.', ('S1', 'S2', 'S3', 'PD'))        # the discs' names, read live from wording.xlsx
+# (product code) -> slot, region, the version the project uses, what the disc is (a wording key, read when used)
 ORIGINALS = {
-    'MK-81383': ('S1', 'USA', 'V1.001', 'Shining Force III Scenario 1 (USA)'),
-    'GS-9175': (None, 'Japan', None, 'Shining Force III Scenario 1 (Japan)'),
-    'GS-9188': ('S2', 'Japan', 'V2.000', 'Shining Force III Scenario 2 (Japan)'),
-    'GS-9203': ('S3', 'Japan', 'V1.001', 'Shining Force III Scenario 3 (Japan)'),
-    '6106979': ('PD', 'Japan', 'V1.000', 'Shining Force III Premium Disc (Japan)'),
+    'MK-81383': ('S1', 'USA', 'V1.001', wording.key('msg.discs.original.mk_81383')),
+    'GS-9175': (None, 'Japan', None, wording.key('msg.discs.original.gs_9175')),
+    'GS-9188': ('S2', 'Japan', 'V2.000', wording.key('msg.discs.original.gs_9188')),
+    'GS-9203': ('S3', 'Japan', 'V1.001', wording.key('msg.discs.original.gs_9203')),
+    '6106979': ('PD', 'Japan', 'V1.000', wording.key('msg.discs.original.6106979')),
 }
 TRANSLATION_CODE = 'SF3TRANS'
 TITLE_SLOT = [('SCENARIO 1', 'S1'), ('SCENARIO 2', 'S2'), ('SCENARIO 3', 'S3'), ('PREMIUM DISC', 'PD')]
-WHY_NOT = {
-    'GS-9175': 'This is the Japanese Scenario 1. The builder uses the US release of Scenario 1 (MK-81383).',
-}
+WHY_NOT = wording.names('msg.discs.why_not.', {'GS-9175': 'gs_9175'})
 IMAGE_EXT = ('.cue', '.bin', '.iso', '.img')
-UNSUPPORTED_EXT = {'.chd': 'Compressed .chd images can\'t be read yet. Turn it back into .cue and .bin first '
-                           '(for example with chdman\'s extractcd).',
-                   '.mdf': 'Use the .cue/.bin version of this disc.', '.ccd': 'Use the .cue/.bin version of this disc.',
-                   '.zip': 'Unzip the disc image first.', '.7z': 'Unpack the disc image first.'}
+UNSUPPORTED_EXT = wording.names('msg.discs.unsupported.', {'.chd': 'chd', '.mdf': 'mdf', '.ccd': 'ccd', '.zip': 'zip', '.7z': '7z'})
 
 
 def parse_cue(path):
@@ -85,10 +80,10 @@ def identify(path):
     and for a Saturn disc: cue, track1, product, version, date, area, title, slot, game, region, translated,
     translation_version, base_version_ok, sectors, mib, minutes, build (the builder's record, if it wrote it)"""
     path = os.path.normpath(os.path.expanduser((path or '').strip().strip('"')))
-    r = {'path': path, 'state': 'missing', 'message': 'No file chosen.'}
+    r = {'path': path, 'state': 'missing', 'message': wording.t('msg.discs.no_file_chosen')}
     if not path or path == '.': return r
     if not os.path.isfile(path):
-        r['message'] = 'File not found.'; return r
+        r['message'] = wording.t('msg.discs.file_not_found'); return r
     ext = os.path.splitext(path)[1].lower()
     if ext in UNSUPPORTED_EXT:
         r.update(state='unsupported', message=UNSUPPORTED_EXT[ext]); return r
@@ -97,10 +92,10 @@ def identify(path):
     try:
         if ext == '.cue':
             files = parse_cue(path)
-            if not files: raise ValueError('This .cue names no data file.')
+            if not files: raise ValueError(wording.t('msg.discs.this_cue_names_no_data_file'))
             missing = [f for f in files if not os.path.isfile(f)]
             if missing:
-                r.update(state='unreadable', message=f'The .cue names a file that isn\'t there: {os.path.basename(missing[0])}')
+                r.update(state='unreadable', message=wording.t('msg.discs.the_cue_names_a_file_that', file=os.path.basename(missing[0])))
                 return r
             cue, track1 = path, files[0]
         else:
@@ -110,7 +105,7 @@ def identify(path):
     except (OSError, ValueError) as ex:
         r.update(state='unreadable', message=str(ex)); return r
     if data[:16] != SATURN:
-        r.update(state='not-saturn', message='This isn\'t a Sega Saturn disc image.'); return r
+        r.update(state='not-saturn', message=wording.t('msg.discs.this_isn_t_a_sega_saturn')); return r
     product, version = _text(data[0x20:0x2A]), _text(data[0x2A:0x30])
     title = _text(data[0x60:0xD0])
     total = sum(os.path.getsize(f) for f in files if os.path.isfile(f))
@@ -123,30 +118,30 @@ def identify(path):
         slot = next((s for t, s in TITLE_SLOT if t in title.upper()), None)
         tv = version.lstrip('Vv') or None
         r.update(slot=slot, translated=True, translation_version=tv, region='Japan' if slot != 'S1' else 'USA',
-                 game=f'Shining Force III {SLOTS[slot]}, English translation {tv}' if slot else 'An SF3 Translation Project image',
+                 game=wording.t('msg.discs.shining_force_iii_slot_english_translation', slot=SLOTS[slot], tv=tv) if slot else wording.t('msg.discs.an_sf3_translation_project_image'),
                  state='ok' if slot else 'unknown',
-                 message='' if slot else 'A translation image, but its title doesn\'t say which scenario it is.')
+                 message='' if slot else wording.t('msg.discs.a_translation_image_but_its_title'))
     elif product in ORIGINALS:
         slot, region, want, game = ORIGINALS[product]
+        game = wording.t(game)
         r.update(slot=slot, region=region, game=game)
         if slot is None:
-            r.update(state='unknown', message=WHY_NOT.get(product, 'The builder doesn\'t use this disc.'))
+            r.update(state='unknown', message=WHY_NOT.get(product, wording.t('msg.discs.the_builder_doesn_t_use_this')))
         elif want and version != want:
-            r.update(state='other-version', message=f'This is version {version.lstrip("Vv")}; the builder expects '
-                                                    f'{want.lstrip("Vv")}.')
+            r.update(state='other-version', message=wording.t('msg.discs.this_is_version_version_the_builder', version=version.lstrip("Vv"), want=want.lstrip("Vv")))
         else:
             r.update(state='ok', message='')
     else:
-        r.update(message=f'A Saturn disc, but not one of Shining Force III\'s ({title or product}).')
+        r.update(message=wording.t('msg.discs.a_saturn_disc_but_not_one', title=title or product))
     rec = os.path.splitext(cue or track1)[0] + '.sf3sync.json'
     if os.path.isfile(rec):
         try:
             r['build'] = json.load(open(rec, encoding='utf-8'))
-            r['game'] = f'SF3Sync build: {(r["build"].get("template_name") or r["build"].get("edition_name") or r["build"].get("preset_name") or "?")} (from {r["game"]})'
+            r['game'] = wording.t('msg.discs.sf3sync_build_value_from_game', template=r["build"].get("template_name") or r["build"].get("edition_name") or r["build"].get("preset_name") or "?", game=r["game"])
         except (OSError, ValueError):
             pass
     if r['state'] in ('ok', 'other-version') and not cue and ext != '.iso':
-        r['message'] = (r['message'] + ' ' if r['message'] else '') + 'No .cue file found beside it: the build needs one.'
+        r['message'] = (r['message'] + ' ' if r['message'] else '') + wording.t('msg.discs.no_cue_file_found_beside_it_the')
     _cache[key] = dict(r)
     return r
 
@@ -154,8 +149,8 @@ def identify(path):
 def summary(r):
     """one line for a player: what the disc is"""
     if r['state'] in ('missing', 'unsupported', 'unreadable', 'not-saturn', 'unknown'): return r['message']
-    lang = (f'English translation {r["translation_version"]}' if r.get('translated')
-            else 'English' if r.get('region') == 'USA' else 'Japanese')
+    lang = (wording.t('msg.discs.english_translation_version', version=r["translation_version"]) if r.get('translated')
+            else wording.t('msg.discs.english') if r.get('region') == 'USA' else wording.t('msg.discs.japanese'))
     s = r.get('game') or r.get('title')
     return f'{s} ({r["product"]} {r["version"]}, {lang})' if not r.get('translated') else f'{s}'
 
@@ -171,7 +166,7 @@ def scan(folder, depth=2, limit=400):
     .cue there names. Returns {folder, images: [...], truncated}"""
     folder = os.path.abspath(os.path.expanduser((folder or '').strip().strip('"')))
     out, seen, n = [], set(), 0
-    if not os.path.isdir(folder): return {'folder': folder, 'images': [], 'error': 'Folder not found.'}
+    if not os.path.isdir(folder): return {'folder': folder, 'images': [], 'error': wording.t('msg.discs.folder_not_found')}
     for root, dirs, files in os.walk(folder):
         if root[len(folder):].count(os.sep) >= depth: dirs[:] = []
         dirs[:] = [d for d in dirs if not d.startswith('.')]
@@ -198,17 +193,16 @@ def patch_folder(path):
     """the SF3 Translation Project's patch folder: {path, state, items: [folder names with a metadata.json], message}.
     PATH may be the Patches folder or the folder above it. Only folder names are read here."""
     p = os.path.normpath(os.path.expanduser((path or '').strip().strip('"')))
-    r = {'path': p, 'state': 'missing', 'items': [], 'message': 'No folder chosen.'}
+    r = {'path': p, 'state': 'missing', 'items': [], 'message': wording.t('msg.discs.no_folder_chosen')}
     if not path: return r
     if not os.path.isdir(p):
-        r['message'] = 'Folder not found.'; return r
+        r['message'] = wording.t('msg.discs.folder_not_found'); return r
     if os.path.isdir(os.path.join(p, 'Patches')): p = os.path.join(p, 'Patches'); r['path'] = p
     items = sorted(d for d in os.listdir(p) if os.path.isfile(os.path.join(p, d, 'metadata.json')))
     if not items:
-        r.update(state='wrong', message='No patch items found here. Choose the "Patches" folder of the SF3 '
-                                         'Translation Project\'s patcher.')
+        r.update(state='wrong', message=wording.t('msg.discs.no_patch_items_found_here_choose'))
         return r
-    r.update(state='ok', items=items, message=f'{len(items)} patch items found.')
+    r.update(state='ok', items=items, message=wording.t('msg.discs.count_patch_items_found', count=len(items)))
     return r
 
 

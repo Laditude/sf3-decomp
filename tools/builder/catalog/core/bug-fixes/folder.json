@@ -1,6 +1,4 @@
 {
-  "name": "Bug fixes",
   "order": 6,
-  "collapsed": true,
-  "description": "Mistakes in the original games, fixed. Each item says whose fix it is. Part of Core, so always on where it applies."
+  "collapsed": true
 }

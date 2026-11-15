@@ -2,10 +2,8 @@
   "format": 2,
   "id": "snd-pan-controller-fix",
   "kind": "mod",
-  "name": "Sound driver: pan controller",
   "status": "available",
   "order": 60,
-  "summary": "The pan controller compares with the player on every path.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,13 +14,7 @@
     "type": "decomp-option",
     "item": "FIX_SND_PAN_CONTROLLER"
   },
-  "description": [
-    "In mono mode (and with a pan override) the pan controller compared the slots with the wrong word and wrote no pan. The fix compares with the player on every path."
-  ],
   "x-decided": "14 Nov 2026 (the user, bug sheet): add to bug fixes and fix it.",
-  "changes": [
-    "The pan controller compares with the player on every path"
-  ],
   "discs": [
     "S2",
     "S3",

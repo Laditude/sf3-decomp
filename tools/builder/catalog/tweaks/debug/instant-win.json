@@ -2,17 +2,8 @@
   "format": 2,
   "id": "tweak-instant-win",
   "kind": "mod",
-  "name": "Instant win (hold Z)",
   "status": "planned",
   "order": 20,
-  "summary": "Hold Z in a battle and the enemy force falls after every action.",
-  "description": [
-    "The original game's debug function. While you hold Z in a battle, every enemy unit that still has HP is set to 0 HP after each action, so the battle is won at once.",
-    "Button: Z, held, during a battle (controller 1)."
-  ],
-  "changes": [
-    "Z in a battle: every enemy falls after the next action"
-  ],
   "applies_to": [
     "S1",
     "S2",

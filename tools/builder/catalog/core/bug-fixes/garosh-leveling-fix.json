@@ -2,10 +2,8 @@
   "format": 2,
   "id": "tp-garosh-leveling-fix",
   "kind": "mod",
-  "name": "Growth Curves",
   "status": "planned",
   "order": 50,
-  "summary": "Garosh's HP reduction is fixed and Hagane's MP curve is adjusted.",
   "applies_to": [
     "S1",
     "S3",
@@ -14,11 +12,6 @@
   "source": {
     "type": "sf3sync"
   },
-  "description": [
-    "Garosh's HP reduction is fixed and Hagane's MP curve is adjusted.",
-    "Garosh (Scenario 3 and Premium Disc): the P2 HP growth entry 12 becomes 121. Hagane (Scenario 1 only): the P1 MP growth entry 26 becomes 36. The Hagane part is now moot, because every campaign uses Scenario 3's growth rows; it is kept here as a note.",
-    "In the translation patcher these are two items. \"Garosh Leveling Fix\": Garosh no longer loses stats at levels 20-29 after his final promotion (Scenarios 3 and Premium Disc). \"Hagane MP Curve Fix\": Hagane gains the MP he should at levels 21-30 (Scenario 1)."
-  ],
   "x-type": "Growths",
   "x-patcher-items": [
     "Garosh Leveling Fix",

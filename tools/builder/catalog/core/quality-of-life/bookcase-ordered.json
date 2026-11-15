@@ -2,10 +2,8 @@
   "format": 2,
   "id": "tp-bookcase-ordered",
   "kind": "mod",
-  "name": "Universal Bookcase",
   "status": "planned",
   "order": 50,
-  "summary": "A bookcase in every scenario, in alphabetical order.",
   "applies_to": [
     "S1",
     "S2",
@@ -15,10 +13,6 @@
   "source": {
     "type": "sf3sync"
   },
-  "description": [
-    "Adds the bookcase to all scenarios, in alphabetical order.",
-    "In the translation patcher this is \"Bookcase Ordered\": The HQ bookcase (the Biographical Encyclopedia) lists characters alphabetically."
-  ],
   "x-type": "Bookcase",
   "x-reference": {
     "translation_patcher_item": "Bookcase Ordered",

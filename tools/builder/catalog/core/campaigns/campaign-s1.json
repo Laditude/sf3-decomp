@@ -1,14 +1,8 @@
 {
   "format": 2,
   "id": "campaign-s1",
-  "name": "Scenario 1 campaign",
   "status": "planned",
   "order": 10,
-  "summary": "Synbios's story from Scenario 1, on the rebuilt engine.",
-  "description": "Every town, battle and scene of Scenario 1, read from your Scenario 1 disc and played on the rebuilt Scenario 3 engine.",
-  "changes": [
-    "Adds Scenario 1's story"
-  ],
   "discs": [
     "S1"
   ],

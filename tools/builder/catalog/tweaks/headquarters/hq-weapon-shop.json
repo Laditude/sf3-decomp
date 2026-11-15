@@ -2,10 +2,7 @@
   "format": 2,
   "id": "hq-weapon-shop",
   "kind": "mod",
-  "name": "HQ Weapon Shop",
   "status": "planned",
-  "summary": "Adds a weapon kiosk to the HQ.",
-  "description": "Adds a weapon kiosk to the HQ.",
   "applies_to": [
     "S1",
     "S2",

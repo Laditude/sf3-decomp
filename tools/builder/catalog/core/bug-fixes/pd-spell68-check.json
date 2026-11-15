@@ -2,14 +2,8 @@
   "format": 2,
   "id": "pd-spell68-check",
   "kind": "mod",
-  "name": "Spell 68's immunity check",
   "status": "available",
   "order": 30,
-  "summary": "That spell's effect goes through the same immunity check as the others.",
-  "description": "The Premium Disc's fix: in the original it was applied without the check, so flyers and units already affected weren't spared.",
-  "changes": [
-    "One spell's status effect"
-  ],
   "discs": [
     "S3"
   ],

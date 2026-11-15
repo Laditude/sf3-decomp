@@ -21,6 +21,7 @@ import os, re, sys, json, time, shutil, datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import app_paths
+import wording
 from jobs import Failed
 
 RECORD_EXT = '.sf3sync.json'
@@ -46,17 +47,17 @@ def s3_base_parts():
     scenes = _work('decomp_build', 'S3', 'scenes')
     n = len([f for f in os.listdir(scenes) if f.upper().startswith('X1') and f.upper().endswith('.BIN')]) if os.path.isdir(scenes) else 0
     tool = app_paths.repo_path('tools', 'decomp', 'decomp_image.py')
-    return [('The rebuilt engine', man, os.path.isfile(man)),
-            ('The rebuilt scenes', scenes, n > 0),
-            ('The image tool', tool, os.path.isfile(tool))]
+    return [(wording.t('msg.build.the_rebuilt_engine'), man, os.path.isfile(man)),
+            (wording.t('msg.build.the_rebuilt_scenes'), scenes, n > 0),
+            (wording.t('msg.build.the_image_tool'), tool, os.path.isfile(tool))]
 
 
 def s3_base_check(plan):
     if not app_paths.REPO:
-        return ['This copy of the builder can\'t build images yet: it needs the SF3Sync project folder.']
+        return [wording.t('msg.build.this_copy_of_the_builder_can')]
     out = []
     for label, path, ok in s3_base_parts():
-        if not ok: out.append(f'{label} hasn\'t been compiled on this computer yet.')
+        if not ok: out.append(wording.t('msg.build.label_hasn_t_been_compiled_on', label=label))
     return out
 
 
@@ -64,8 +65,8 @@ def s3_base_info():
     """facts the Build tab shows under the summary"""
     out = []
     for label, path, ok in s3_base_parts():
-        if label == 'The image tool': continue
-        out.append({'label': label, 'text': f'compiled {_when(path)}' if ok else 'not compiled yet', 'ok': ok})
+        if label == wording.t('msg.build.the_image_tool'): continue
+        out.append({'label': label, 'text': wording.t('msg.build.compiled_when', when=_when(path)) if ok else wording.t('msg.build.not_compiled_yet'), 'ok': ok})
     return out
 
 
@@ -90,15 +91,15 @@ def switch_modules(switches):
     for o in switches:
         r = idx.get(o)
         if not r or not (r['modules'] or r['scenes'] or r['libs'] or r['effects'] or r['other']):
-            raise Failed(f'The switch {o} changes nothing: no part of the game\'s code tests it.')
+            raise Failed(wording.t('msg.build.the_switch_o_changes_nothing_no', o=o))
         if r['libs']:
-            raise Failed(f'The switch {o} is tested by the scene library ({r["libs"][0]}), which this builder doesn\'t rebuild for switches.')
+            raise Failed(wording.t('msg.build.the_switch_o_is_tested_by', o=o, library=r["libs"][0]))
         if r['other'] and all(p.startswith('drv68k/') for p in r['other']) and not (r['modules'] or r['scenes'] or r['effects']):
             continue                                # the sound driver's: built by decomp_image.py --sound-switches
         if r['effects'] and not r['modules'] and not r['scenes']:
             continue                                # effect blocks only: build_effects() rebuilds EFFECT.BIN
         if not r['modules'] and not r['scenes']:
-            raise Failed(f'The switch {o} changes no engine part or scene file this builder knows how to rebuild.')
+            raise Failed(wording.t('msg.build.the_switch_o_changes_no_engine', o=o))
         for m in r['modules']: out.setdefault(m, []).append(o)
     return out
 
@@ -124,17 +125,17 @@ def build_effects(job, switches, work):
     os.makedirs(out)
     env = {'EFFECT_OUT': out, 'HYBRID_EXTRA_CFLAGS': ' '.join(f'-DOPT_{o}=1' for o in sorted(switches))}
     tool = app_paths.repo_path('tools', 'decomp', 'effects.py')
-    job.say(f'Rebuilding {len(blocks)} spell effect{"s" if len(blocks) != 1 else ""} ({", ".join(blocks)}).')
+    job.say(wording.t('msg.build.rebuilding_count_spell_effects_blocks' if len(blocks) != 1 else 'msg.build.rebuilding_count_spell_effect_blocks_one', count=len(blocks), blocks=", ".join(blocks)))
     seen = []
     if job.run([sys.executable, '-I', tool, 'build'] + blocks, cwd=app_paths.REPO, env=env, on_line=seen.append):
-        raise Failed('Rebuilding the spell effects stopped with an error. The lines above say where.')
+        raise Failed(wording.t('msg.build.rebuilding_the_spell_effects_stopped_with'))
     done = [m for m in (re.match(r'(\d+) blocks? built, \d+ functions in C, \d+ moved within their block, (\d+) kept original', ln)
                         for ln in seen) if m]
     if not done or int(done[-1].group(2)):
-        raise Failed('A spell effect could not be rebuilt fully in C, so it would stay as the original. Turn that change off, or tell the developer.')
+        raise Failed(wording.t('msg.build.a_spell_effect_could_not_be'))
     img = os.path.join(out, 'EFFECT.BIN')
     if job.run([sys.executable, '-I', tool, 'image', '--out', img] + blocks, cwd=app_paths.REPO, env=env) or not os.path.isfile(img):
-        raise Failed('Writing the rebuilt spell effects stopped with an error.')
+        raise Failed(wording.t('msg.build.writing_the_rebuilt_spell_effects_stopped'))
     return img
 
 
@@ -181,8 +182,10 @@ def build_scene_switches(job, switches, work, discs):
         have = {n for n, k in keys.items() if os.path.isfile(os.path.join(cache_root, disc, k, n + '.BIN'))}
         miss = sorted(set(files) - have)
         nopt = len({o for v in files.values() for o in v})
-        job.say(f'Rebuilding {len(files)} {disc} scene file{"s" if len(files) != 1 else ""} for {nopt} change'
-                f'{"s" if nopt != 1 else ""}' + (f' ({len(have)} already built with these choices).' if have else '.'))
+        job.say(wording.t('msg.build.rebuilding_files_for_changes',
+                          files=wording.t('msg.build.disc_scene_files' if len(files) != 1 else 'msg.build.disc_scene_files_one', count=len(files), disc=disc),
+                          changes=wording.t('msg.build.change_count' if nopt != 1 else 'msg.build.change_count_one', count=nopt),
+                          built=(' ' + wording.t('msg.build.already_built', count=len(have))) if have else '.'))
         if miss:
             out = os.path.join(work, 'scenes_build_' + disc)
             if os.path.isdir(out): shutil.rmtree(out)
@@ -191,18 +194,16 @@ def build_scene_switches(job, switches, work, discs):
             rc = job.run([sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'scenes.py'), 'build', '--disc', disc]
                          + [n + '.BIN' for n in miss], cwd=app_paths.REPO,
                          env={'SCENES_OUT': out, 'SCENES_PACK': '1', 'HYBRID_EXTRA_CFLAGS': flags}, on_line=seen.append)
-            if rc: raise Failed('Rebuilding the scene files stopped with an error. The lines above say where.')
+            if rc: raise Failed(wording.t('msg.build.rebuilding_the_scene_files_stopped_with'))
             held = [ln.split()[0][:-4] for ln in seen if re.match(r'\s+X1\S+\.BIN \S+ C \d+ slot \d+', ln)]
             done = [m for m in (re.match(r'(\d+) files built, (\d+) functions in C, \d+ moved within their file, (\d+) kept original', ln)
                                 for ln in seen) if m]
             if held or not done or int(done[-1].group(3)):
                 bad = sorted(set(held)) or miss
                 opts = sorted({o for n in bad for o in files.get(n, [])})
-                raise Failed(f'The scene file{"s" if len(bad) != 1 else ""} {", ".join(bad)} can\'t be rebuilt with '
-                             f'{", ".join(opts)} on: some of its code no longer fits where the original\'s was, so it would stay '
-                             'as the original. Turn that change off, or tell the developer.')
+                raise Failed(wording.t('msg.build.the_scene_files_files_can_t' if len(bad) != 1 else 'msg.build.the_scene_file_files_can_t_one', files=", ".join(bad), switches=", ".join(opts)))
             for n in miss:
-                if not os.path.isfile(os.path.join(out, n + '.BIN')): raise Failed(f'The scene file {n} wasn\'t built.')
+                if not os.path.isfile(os.path.join(out, n + '.BIN')): raise Failed(wording.t('msg.build.the_scene_file_n_wasn_t', n=n))
                 kd = os.path.join(cache_root, disc, keys[n])
                 os.makedirs(kd, exist_ok=True)
                 for ext in ('.BIN', '.BIN.txt'):
@@ -230,12 +231,14 @@ def build_with_switches(job, switches, work, discs=('S3',)):
     preset = os.path.join(work, 'preset.txt')
     with open(preset, 'w', encoding='utf-8', newline='\n') as f:
         f.write('# the switches of this build (decomp/include/options.h)\n' + ''.join(o + '\n' for o in sorted(switches)))
-    job.say(f'Rebuilding {len(mods)} engine part{"s" if len(mods) != 1 else ""} with {len(switches)} change'
-            f'{"s" if len(switches) != 1 else ""} on ({", ".join(sorted(mods))}). This takes a few minutes.')
+    job.say(wording.t('msg.build.rebuilding_parts_with_changes',
+                      parts=wording.t('msg.build.engine_parts' if len(mods) != 1 else 'msg.build.engine_parts_one', count=len(mods)),
+                      changes=wording.t('msg.build.change_count' if len(switches) != 1 else 'msg.build.change_count_one', count=len(switches)),
+                      list=", ".join(sorted(mods))))
     rc = job.run([sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
                   '--preset', preset, '--out', rebuilt] + sorted(mods), cwd=app_paths.REPO,
-                 on_line=lambda ln: job.say(f'{ln.split(":")[0]} rebuilt.') if re.match(r'X\w+: built', ln) or ln.startswith('1ST: built') else None)
-    if rc: raise Failed('Rebuilding the engine parts stopped with an error. The lines above say where.')
+                 on_line=lambda ln: job.say(wording.t('msg.build.part_rebuilt', part=ln.split(":")[0])) if re.match(r'X\w+: built', ln) or ln.startswith('1ST: built') else None)
+    if rc: raise Failed(wording.t('msg.build.rebuilding_the_engine_parts_stopped_with'))
     man = json.load(open(os.path.join(packed, 'manifest.json')))
     new = {m['module']: m for m in json.load(open(os.path.join(rebuilt, 'manifest.json')))}
     for f in os.listdir(packed):
@@ -253,11 +256,11 @@ def build_with_switches(job, switches, work, discs=('S3',)):
 def s3_base_run(job, plan, ctx):
     d = ctx['discs']['S3']
     cue = d.get('cue')
-    if not cue: raise Failed('Your Scenario 3 image has no .cue file beside it; the build needs one.')
+    if not cue: raise Failed(wording.t('msg.build.your_scenario_3_image_has_no'))
     out_dir, prefix = ctx['output_dir'], ctx['prefix']
     os.makedirs(out_dir, exist_ok=True)
-    job.say(f'Building {plan["output_name"]} from {d.get("game")}.')
-    job.say('This copies your disc and puts the rebuilt game\'s code into the copy. It can take a minute.')
+    job.say(wording.t('msg.build.building_output_name_from_game', output_name=plan["output_name"], game=d.get("game")))
+    job.say(wording.t('msg.build.this_copies_your_disc_and_puts'))
     t = time.time()
     extra = []
     if plan.get('switches'):
@@ -270,23 +273,22 @@ def s3_base_run(job, plan, ctx):
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
         snd = sorted(o for o in plan['switches'] if o.startswith('FIX_SND_'))
         if snd:
-            job.say(f'Building the sound driver with {len(snd)} fix{"es" if len(snd) != 1 else ""} on.')
+            job.say(wording.t('msg.build.building_the_sound_driver_with_count' if len(snd) != 1 else 'msg.build.building_the_sound_driver_with_count_one', count=len(snd)))
             extra += ['--sound-switches', ','.join(snd)]
 
     def progress(ln):                       # the tool's lines, in plain words (its own words stay in the tool output)
         m = re.match(r'S3 scene files: (\d+) relinked, (\d+) packed, (\d+) original .*modules: (\d+)', ln)
         if m:
-            job.say(f'Rebuilt game ready: {int(m.group(1)) + int(m.group(2))} scene files and {m.group(4)} engine parts. '
-                    'Writing the image...')
+            job.say(wording.t('msg.build.rebuilt_game_ready_scenes_scene_files', scenes=int(m.group(1)) + int(m.group(2)), parts=m.group(4)))
         m = re.match(r'(\d+) files \(.*?(\d+) replaced\)', ln)
-        if m: job.say(f'Image written: {m.group(2)} of its {m.group(1)} files replaced by the rebuilt ones.')
+        if m: job.say(wording.t('msg.build.image_written_replaced_of_its_files', replaced=m.group(2), files=m.group(1)))
     rc = job.run([sys.executable, '-I', os.path.join(HERE, 'run_decomp_image.py'), '--s3-cue', cue, '--out', prefix] + extra,
                  cwd=app_paths.REPO, on_line=progress)
-    if rc: raise Failed('The build stopped with an error. The lines above say where.')
-    if not os.path.isfile(prefix + '.cue'): raise Failed('The build ended but no image was written.')
+    if rc: raise Failed(wording.t('msg.build.the_build_stopped_with_an_error'))
+    if not os.path.isfile(prefix + '.cue'): raise Failed(wording.t('msg.build.the_build_ended_but_no_image'))
     write_record(prefix, plan, ctx)
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t)}
-    job.say(f'Done in {round(time.time() - t)} seconds: {os.path.basename(prefix)}.cue', 'ok')
+    job.say(wording.t('msg.build.done_in_seconds_seconds_name_cue', seconds=round(time.time() - t), name=os.path.basename(prefix)), 'ok')
 
 
 def complete_s3_check(plan):
@@ -297,7 +299,7 @@ def complete_s3_check(plan):
     for i in plan.get('on', []):
         m = cat.items.get(i)
         if m and m['kind'] == 'mod' and not m['switches']:
-            out.append(m['name'] + ' can' + chr(39) + 't be built into this template yet: this builder only applies the engine switches.')
+            out.append(wording.t('msg.build.name_can_t_be_built_into', name=m['name']))
     return out
 
 

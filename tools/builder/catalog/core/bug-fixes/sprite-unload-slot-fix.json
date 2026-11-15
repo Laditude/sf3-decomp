@@ -2,10 +2,8 @@
   "format": 2,
   "id": "sprite-unload-slot-fix",
   "kind": "mod",
-  "name": "Sprite sheet unloading",
   "status": "available",
   "order": 60,
-  "summary": "Unloading a sprite sheet frees the directory slot of each entry, not only the first.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_SPRITE_UNLOAD_SLOT"
   },
-  "description": [
-    "Unloading a VRAM sprite sheet frees the first entry's directory slot once for every entry (X005 0x0603D4A4). Nothing on the discs calls it; the fix frees each entry's own slot."
-  ],
-  "changes": [
-    "Unloading a sprite sheet frees the directory slot of each entry, not only the first"
-  ],
   "discs": [
     "S3"
   ],

@@ -2,10 +2,8 @@
   "format": 2,
   "id": "tp-storich-chicken-fix",
   "kind": "mod",
-  "name": "Storich HQ chicken",
   "status": "available",
   "order": 50,
-  "summary": "The chicken at the Storich HQ no longer appears before it is earned.",
   "applies_to": [
     "S1"
   ],
@@ -17,9 +15,6 @@
     "translation_patcher_item": "Storich Chicken Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "changes": [
-    "At the Storich HQ the Chicken is sent off the map after the visit's cutscene cast is placed, not before it, so it only stands there once earned (S1)"
-  ],
   "discs": [
     "S1"
   ],

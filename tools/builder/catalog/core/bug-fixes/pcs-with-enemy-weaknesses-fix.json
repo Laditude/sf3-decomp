@@ -2,10 +2,8 @@
   "format": 2,
   "id": "tp-pcs-with-enemy-weaknesses-fix",
   "kind": "mod",
-  "name": "Mixed Weakness",
   "status": "available",
   "order": 90,
-  "summary": "Rock is no longer weak to Demon attacks.",
   "applies_to": [
     "S1",
     "S2"
@@ -13,12 +11,7 @@
   "source": {
     "type": "sf3sync"
   },
-  "notes": "The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.",
   "built_in": true,
-  "description": [
-    "Rock and others share types with various monsters, which made Rock weak to Demon attacks. This is fixed.",
-    "In the translation patcher this is \"PCs with Enemy Weaknesses Fix v1.1\": Party members no longer suffer weaknesses meant for enemies (such as extra damage against undead)."
-  ],
   "x-type": "Weaknesses",
   "x-reference": {
     "translation_patcher_item": "PCs with Enemy Weaknesses Fix v1.1",

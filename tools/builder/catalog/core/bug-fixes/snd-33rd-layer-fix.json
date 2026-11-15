@@ -2,10 +2,8 @@
   "format": 2,
   "id": "snd-33rd-layer-fix",
   "kind": "mod",
-  "name": "Sound driver: 33rd layer",
   "status": "available",
   "order": 60,
-  "summary": "A 33rd layer on one key is refused before it is stored.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,13 +14,7 @@
     "type": "decomp-option",
     "item": "FIX_SND_33RD_LAYER"
   },
-  "description": [
-    "A key matched by 33 layers wrote the 33rd entry past the layer list before the overflow check. The fix checks first. No tone has more than 5 layers on a key."
-  ],
   "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple, and unreachable on the discs (for mods).",
-  "changes": [
-    "A 33rd layer on one key is refused before it is stored"
-  ],
   "discs": [
     "S2",
     "S3",

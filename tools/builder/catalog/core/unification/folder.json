@@ -1,5 +1,3 @@
 {
-  "name": "Unification",
-  "order": 3,
-  "description": "What brings the discs together on one engine: Premium Disc data kept where a character or system differs between the discs. The decisions still to take are in docs/UNIFICATION.md."
+  "order": 3
 }

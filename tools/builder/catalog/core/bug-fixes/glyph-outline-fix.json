@@ -2,10 +2,8 @@
   "format": 2,
   "id": "glyph-outline-fix",
   "kind": "mod",
-  "name": "Glyph outline read",
   "status": "available",
   "order": 60,
-  "summary": "A glyph's top row no longer reads the byte 17 before its pixel buffer.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_GLYPH_OUTLINE"
   },
-  "description": [
-    "A glyph's outline pass reads the byte 17 before the pixel buffer on its top row (X003 0x06038E80), which is stack memory. When that byte happens to equal the fill colour a stray outline pixel can appear above the glyph; the fix skips that test on the top row."
-  ],
-  "changes": [
-    "A glyph's top row no longer reads the byte 17 before its pixel buffer"
-  ],
   "discs": [
     "S3"
   ],

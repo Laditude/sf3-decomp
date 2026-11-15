@@ -2,24 +2,14 @@
   "format": 2,
   "id": "tp-sc2-special-illusion-fix",
   "kind": "mod",
-  "name": "Illusion Specials",
   "status": "available",
   "order": 90,
-  "summary": "Illusion stays on both Penguin Flash and Plasma Shell.",
   "applies_to": [
     "S2"
   ],
   "source": {
     "type": "sf3sync"
   },
-  "notes": [
-    "The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.",
-    "Not built in after all (checked 11 Nov 2026): S3's Illusion list (X013 0x0608719C) holds only Plasma Shell; Penguin Flash needs adding."
-  ],
-  "description": [
-    "Keeps the Illusion special effect on both Penguin Flash and Plasma Shell (Scenario 2 had it on one, Scenario 3 on the other).",
-    "In the translation patcher this is \"Sc2 Special Illusion Fix\": Illusion goes with Plasma Shell, as meant, not Penguin Flash."
-  ],
   "x-type": "Item",
   "x-reference": {
     "translation_patcher_item": "Sc2 Special Illusion Fix",

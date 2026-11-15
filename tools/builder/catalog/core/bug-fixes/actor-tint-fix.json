@@ -2,10 +2,8 @@
   "format": 2,
   "id": "actor-tint-fix",
   "kind": "mod",
-  "name": "Tinted cutscene actors",
   "status": "available",
   "order": 60,
-  "summary": "A 33rd tinted cutscene actor is refused instead of written past the tint table.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_ACTOR_TINT"
   },
-  "description": [
-    "A 33rd actor added to the cutscene tints writes past the 32-entry table (X022 0x06071B80). The fix prints the \"full\" message and returns. No scene adds more than 3."
-  ],
-  "changes": [
-    "A 33rd tinted cutscene actor is refused instead of written past the tint table"
-  ],
   "discs": [
     "S3"
   ],

@@ -2,10 +2,8 @@
   "format": 2,
   "id": "tp-difficulty-options-and-sound-test",
   "kind": "mod",
-  "name": "Difficulty Always Available",
   "status": "planned",
   "order": 50,
-  "summary": "The difficulty options are open without a finished save in storage.",
   "applies_to": [
     "S1",
     "S2",
@@ -15,8 +13,5 @@
   "source": {
     "type": "sf3sync"
   },
-  "x-decided": "13 Nov 2026 (the user, item sheet): this is the \"Difficulty Always Available\" QoL item: the difficulty options open without a finished save in storage; the difficulty mechanics otherwise as the original. 13 Nov (chat): only what the user asked for: the difficulty options always available (the patcher's sound test part removed).",
-  "description": [
-    "The game's difficulty options (Standard, Hard, Harder, Insane) can be chosen without first finishing the game. The difficulty mechanics are otherwise the original's."
-  ]
+  "x-decided": "13 Nov 2026 (the user, item sheet): this is the \"Difficulty Always Available\" QoL item: the difficulty options open without a finished save in storage; the difficulty mechanics otherwise as the original. 13 Nov (chat): only what the user asked for: the difficulty options always available (the patcher's sound test part removed)."
 }

@@ -2,10 +2,7 @@
   "format": 2,
   "id": "stha-music",
   "kind": "mod",
-  "name": "StHA Music",
   "status": "planned",
-  "summary": "Adds the music from Shining the Holy Ark to the music library.",
-  "description": "Adds the music from Shining the Holy Ark to the music library.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,6 +13,5 @@
     "type": "project"
   },
   "x-type": "Sound",
-  "notes": "Needs a Shining the Holy Ark (USA) disc as an optional input. The builder's disc list is a fixed set (the four Shining Force III discs), so that optional disc is not wired in yet; it is recorded here until the disc list can take it.",
   "x-optional-disc": "Shining the Holy Ark (USA)"
 }

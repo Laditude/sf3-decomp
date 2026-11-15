@@ -2,14 +2,8 @@
   "format": 2,
   "id": "enemy-criticals",
   "kind": "mod",
-  "name": "Enemy Criticals",
   "status": "planned",
   "order": 50,
-  "summary": "Enemies with no specials get Critical Hit, so they can land critical hits and counter.",
-  "description": [
-    "A monster with no specials can't counter, and its critical chance is the engine's lowest. This gives every enemy whose special columns are blank the Critical Hit special, so it crits and counters at the engine's own chance for one special.",
-    "With Enemy Specials also on, the specials are mixed into the criticals (details open in the item sheet)."
-  ],
   "applies_to": [
     "S1",
     "S2",

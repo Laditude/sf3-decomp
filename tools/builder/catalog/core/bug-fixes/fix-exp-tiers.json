@@ -2,14 +2,8 @@
   "format": 2,
   "id": "fix-exp-tiers",
   "kind": "mod",
-  "name": "Fix EXP tiers",
   "status": "available",
   "order": 10,
-  "summary": "EXP from damage counts first-promotion classes as first promotions.",
-  "description": "The original worked out the EXP bonus with Scenarios 1 and 2's level boundary, so some of Scenario 3's first-promotion classes got a second promotion's bonus.",
-  "changes": [
-    "Battle EXP for characters in their first promotion"
-  ],
   "discs": [
     "S3"
   ],

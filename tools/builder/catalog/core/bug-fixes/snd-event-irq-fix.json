@@ -2,10 +2,8 @@
   "format": 2,
   "id": "snd-event-irq-fix",
   "kind": "mod",
-  "name": "Sound driver: pending events and interrupts",
   "status": "available",
   "order": 60,
-  "summary": "Adding a pending event gives the interrupt mask back.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,13 +14,7 @@
     "type": "decomp-option",
     "item": "FIX_SND_EVENT_IRQ"
   },
-  "description": [
-    "Adding a pending event (0x5014) masked interrupts and returned masked. The fix saves the status register first and restores it on both returns."
-  ],
   "x-decided": "14 Nov 2026: the user's rule (bug sheet) \"bugfix if very simple, provided no downstream implications\"; the assessment (Work/analysis/bug_fix_assessment.md) found it simple and safe.",
-  "changes": [
-    "Adding a pending event gives the interrupt mask back"
-  ],
   "discs": [
     "S2",
     "S3",

@@ -1,6 +1,4 @@
 {
-  "name": "Randomizers",
   "order": 1,
-  "package": true,
-  "description": "Shuffle the cast, items, magic and more. Each randomizer is its own item."
+  "package": true
 }

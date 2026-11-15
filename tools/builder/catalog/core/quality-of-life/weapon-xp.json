@@ -2,10 +2,7 @@
   "format": 2,
   "id": "weapon-xp",
   "kind": "mod",
-  "name": "Weapon XP",
   "status": "planned",
-  "summary": "Shows the Weapon XP of the equipped weapon type on the status screen.",
-  "description": "Shows the Weapon XP of the equipped weapon type on the status screen.",
   "applies_to": [
     "S1",
     "S2",

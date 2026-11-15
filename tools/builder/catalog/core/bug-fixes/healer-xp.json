@@ -2,10 +2,8 @@
   "format": 2,
   "id": "healer-xp",
   "kind": "mod",
-  "name": "Healer XP",
   "status": "available",
   "order": 50,
-  "summary": "Irene earns healing XP in her second promotion, and Jane (Premium Disc) is on the healer list; Ratchet's part is S3's own.",
   "applies_to": [
     "S1",
     "S3",
@@ -15,16 +13,6 @@
     "type": "decomp-option",
     "item": "FIX_HEALER_CLASSES"
   },
-  "description": [
-    "Healer XP (the user's wording): removes Ratchet's healing XP in his first promotion, and adds Irene's healing XP in her second promotion.",
-    "Jane (Premium Disc): her class 0x6B learns Aura, so it is on the healer list too and she earns healing XP.",
-    "In the translation patcher these are two items, \"Ratchet Healing XP Fix\" (Ratchet no longer earns the healing EXP meant for priests) and \"Irene Healer XP Fix\" (Irene keeps earning EXP for healing after her final promotion)."
-  ],
-  "changes": [
-    "Irene: healing XP in her second promotion (class 0x4E)",
-    "Jane (Premium Disc): class 0x6B on the healer list",
-    "Ratchet: no healing XP in his first promotion (already in the rebuilt engine)"
-  ],
   "discs": [
     "S3"
   ],

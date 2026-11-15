@@ -2,10 +2,7 @@
   "format": 2,
   "id": "growth-randomizer",
   "kind": "mod",
-  "name": "Growth Randomizer",
   "status": "planned",
-  "summary": "Randomizes the growth curves.",
-  "description": "Randomizes the growth curves.",
   "applies_to": [
     "S1",
     "S2",

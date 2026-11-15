@@ -2,10 +2,8 @@
   "format": 2,
   "id": "raised-tile-flips-fix",
   "kind": "mod",
-  "name": "Raised tiles drawn flipped",
   "status": "available",
   "order": 60,
-  "summary": "Raised tiles with a flip bit are drawn flipped (S3's LEMON and BARRIE maps).",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_RAISED_TILE_FLIPS"
   },
-  "description": [
-    "A raised tile on the polygon map with a flip bit writes its flags far past the quad table and is drawn unflipped (X006 0x06047EF8; S3's LEMON has 15 such tiles, BARRIE one; S2's S_SOTO 30 and TANK00 2). The fix writes them in the quad's own attributes, so those tiles are drawn flipped."
-  ],
-  "changes": [
-    "Raised tiles with a flip bit are drawn flipped (S3's LEMON and BARRIE maps)"
-  ],
   "discs": [
     "S3"
   ],

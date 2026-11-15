@@ -2,20 +2,14 @@
   "format": 2,
   "id": "titan-arms-fix",
   "kind": "mod",
-  "name": "Titan's arms",
   "status": "available",
   "order": 50,
-  "summary": "Titan's arms can be destroyed when their HP is exactly 5000 or 4000.",
   "applies_to": [
     "S1"
   ],
   "source": {
     "type": "sf3sync"
   },
-  "description": [
-    "Scenario 1's Titan tests its arms' thresholds so that exactly 5000 or 4000 HP never breaks them. Our own fix."
-  ],
   "x-decided": "14 Nov 2026 (the user, bug sheet): fix it as a Core bug fix (our own code).",
-  "built_in": true,
-  "notes": "Built into the Scenario 1 port: its Titan code (x013_after_hit, part of the scenario banks) already breaks the arms at 5000 and 4000 HP or less, so exactly 5000 or 4000 counts. Nothing to turn on (checked 15 Nov 2026); keep it so if that code is rewritten."
+  "built_in": true
 }

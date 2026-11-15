@@ -1,17 +1,8 @@
 {
   "format": 2,
   "id": "chronological-cut",
-  "name": "Chronological cut",
   "status": "planned",
   "order": 50,
-  "summary": "The heroes' stories in the order they happen, switching between them. Always included in Definitive and Enhanced.",
-  "description": [
-    "Instead of playing Scenario 1, then 2, then 3, the story moves between Synbios, Medion and Julian in the order the events happen, as one campaign.",
-    "It is always on in Definitive and Enhanced (it takes little disc space). The campaign select offers four starts: Scenario 1, Scenario 2, Scenario 3 or the chronological cut."
-  ],
-  "changes": [
-    "The order of the campaign"
-  ],
   "requires": [
     "campaign-s1",
     "campaign-s2"

@@ -2,10 +2,8 @@
   "format": 2,
   "id": "fire-thaw",
   "kind": "mod",
-  "name": "Fire thaws frozen feet",
   "status": "available",
   "order": 50,
-  "summary": "Blaze, Inferno, Phoenix and every fire special thaw frozen feet.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,14 +14,6 @@
     "type": "decomp-option",
     "item": "FIRE_THAW"
   },
-  "description": [
-    "A unit with frozen feet is thawed when Blaze, Inferno, Phoenix or any fire special hits it, always, whether or not Snow Freeze is on. The frozen feet are cleared and \"'s frozen feet thaw!\" is shown. No chance roll.",
-    "Fire is the element the game's own tables give: the spells of the fire element are Blaze, Inferno, Fire Breath, Acid Breath, Phoenix, Hell Dragon and Penn (the last four are mostly enemy spells; Acid Breath is fire in the data). The fire specials (fixed-damage specials of the fire element) are Heat Wave, After Burner, Dragon Breath, Lord Rush, Giga Wheel, Vortex, Sky Dance, Heavenly Fire and Dragon Snipe. A special thaws when it did damage.",
-    "It does not depend on the bug fix Blaze thaws frozen feet (the Blaze-only rule of Scenarios 1 and 2): Blaze is fire, so with both on a Blaze thaws once and shows the message once, and with Fire Thaw alone Blaze and every other fire hit thaw."
-  ],
-  "changes": [
-    "Every fire spell and fire special that hits a unit clears its frozen feet and shows the thaw message"
-  ],
   "discs": [
     "S3"
   ],

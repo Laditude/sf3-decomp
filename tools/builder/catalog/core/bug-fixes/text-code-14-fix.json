@@ -2,10 +2,8 @@
   "format": 2,
   "id": "text-code-14-fix",
   "kind": "mod",
-  "name": "Text code 14 (position)",
   "status": "available",
   "order": 60,
-  "summary": "Text code 14 (a position) sets x and then y, as intended.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_TEXT_CODE_14"
   },
-  "description": [
-    "Text code 14 (a window position) reads its two values into x both times and leaves y (X003 0x060379D8). No message on the discs uses it as a code (every {000E} is a parameter of another code); a mod that does would get the position it wrote."
-  ],
-  "changes": [
-    "Text code 14 (a position) sets x and then y, as intended"
-  ],
   "discs": [
     "S3"
   ],

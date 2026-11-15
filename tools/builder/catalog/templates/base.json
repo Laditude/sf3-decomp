@@ -2,17 +2,8 @@
   "format": 2,
   "id": "base",
   "kind": "template",
-  "name": "Base",
   "status": "available",
   "order": 5,
-  "summary": "The original Scenario 3, rebuilt from the project's source code with nothing changed. The builder's default.",
-  "description": [
-    "The original Scenario 3, rebuilt from the project's source code with nothing changed: no fixes, no extras. It plays like the original disc, and it is what the builder starts on. Choose another template to add fixes and changes.",
-    "For now it is built from your Scenario 3 disc, the English translation's image, as the project's tools read it today; the project is moving to building from the raw original discs."
-  ],
-  "changes": [
-    "Nothing: the rebuilt game with no changes from the original"
-  ],
   "discs": [
     "S3"
   ],
@@ -25,32 +16,24 @@
   "limits": [
     {
       "id": "characters",
-      "label": "Characters a save holds",
       "value": 60,
-      "max": 60,
-      "note": "As the original."
+      "max": 60
     },
     {
       "id": "save",
-      "label": "Save size",
       "value": 24344,
       "max": 29548,
-      "unit": "bytes",
-      "note": "One save takes 421 of the internal memory's 510 blocks, as the original."
+      "unit": "bytes"
     },
     {
       "id": "ram",
-      "label": "Spare memory used",
-      "value": 0,
-      "note": "As the original."
+      "value": 0
     },
     {
       "id": "disc",
-      "label": "Disc space",
       "from_disc": "S3",
       "max": 703,
-      "unit": "MiB",
-      "note": "The image keeps your Scenario 3 disc's layout and size."
+      "unit": "MiB"
     }
   ],
   "scenarios": [

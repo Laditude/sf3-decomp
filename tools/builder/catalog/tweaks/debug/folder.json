@@ -1,7 +1,5 @@
 {
-  "name": "Debug",
   "order": 90,
   "package": true,
-  "developer": true,
-  "description": "The old debug buttons and the debug menu: testing tools, not for playing. Shown when \"Show developer items\" is on."
+  "developer": true
 }

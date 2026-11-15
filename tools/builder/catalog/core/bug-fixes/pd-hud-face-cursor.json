@@ -2,10 +2,8 @@
   "format": 2,
   "id": "pd-hud-face-cursor",
   "kind": "mod",
-  "name": "Battle HUD face",
   "status": "available",
   "order": 50,
-  "summary": "After the map cursor, the battle HUD shows the right unit's face again.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "item": "FIX_HUD_FACE_CURSOR",
     "badge": "Premium Disc"
   },
-  "description": [
-    "When the action menu is cancelled into the free map cursor, the original leaves the last hovered unit's face in the HUD. The Premium Disc restores the unit's sprite before the cursor mode and loads its sheet again after it; the fix makes the same calls."
-  ],
-  "changes": [
-    "The battle HUD's face is restored after the map cursor"
-  ],
   "discs": [
     "S3"
   ],

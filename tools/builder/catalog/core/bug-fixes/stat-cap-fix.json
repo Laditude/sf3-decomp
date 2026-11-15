@@ -2,10 +2,8 @@
   "format": 2,
   "id": "stat-cap-fix",
   "kind": "mod",
-  "name": "Stat cap on level-up",
   "status": "available",
   "order": 50,
-  "summary": "A level-up that would take a stat past its cap stops at the cap.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,13 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_STAT_CAP"
   },
-  "description": [
-    "When a level-up gain would take an unpromoted character's stat past its cap (HP 999, others 250), the game adds only the excess (current + gain - cap) instead of what is left to the cap (cap - current), as the promoted rule does. So the stat lands short of the cap (245 + 8 gives 248, not 250) or, from closer in, above it (248 + 8 gives 254). X031 0x0604D038 and X033 0x06078874; BUGS_AND_FIXES section 1.",
-    "No character gets that close before promotion in the original, so it never shows there; mods that raise growth (Growth Randomizer, Class Randomizer) would hit it. This fix stops the stat at its cap."
-  ],
-  "changes": [
-    "An unpromoted class's level-up gain that would pass a stat's cap stops at the cap (HP 999, the others 250)"
-  ],
   "discs": [
     "S3"
   ],

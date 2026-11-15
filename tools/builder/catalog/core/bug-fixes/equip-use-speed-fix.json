@@ -2,10 +2,8 @@
   "format": 2,
   "id": "equip-use-speed-fix",
   "kind": "mod",
-  "name": "Using a worn item: message speed",
   "status": "available",
   "order": 60,
-  "summary": "A worn item used from the equip screen runs its event at the saved message speed.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_EQUIP_USE_SPEED"
   },
-  "description": [
-    "A worn item used from the equip screen runs its event with message speed 3 (the menu's) instead of the player's saved speed (X008 0x060586B0); the carried-item path already restores the saved speed. The fix does the same here."
-  ],
-  "changes": [
-    "A worn item used from the equip screen runs its event at the saved message speed"
-  ],
   "discs": [
     "S3"
   ],

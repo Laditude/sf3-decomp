@@ -2,10 +2,8 @@
   "format": 2,
   "id": "horizon-scroll-fix",
   "kind": "mod",
-  "name": "Horizon scroll on a scene's first frame",
   "status": "available",
   "order": 60,
-  "summary": "The horizon's line scroll on a battle scene's first frame takes a defined value instead of stack leftovers.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_HORIZON_SCROLL"
   },
-  "description": [
-    "On a battle scene's first frame the camera is not yet set, the horizon point is behind the near plane and is never written, so the line-scroll table is built from whatever the stack held (X014 0x06090630). The fix starts the point at 0, 0: that one frame is deterministic instead of arbitrary."
-  ],
-  "changes": [
-    "The horizon's line scroll on a battle scene's first frame takes a defined value instead of stack leftovers"
-  ],
   "discs": [
     "S3"
   ],

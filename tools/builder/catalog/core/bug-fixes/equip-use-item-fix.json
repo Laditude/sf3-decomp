@@ -2,10 +2,8 @@
   "format": 2,
   "id": "equip-use-item-fix",
   "kind": "mod",
-  "name": "Using a worn item: the right item",
   "status": "available",
   "order": 60,
-  "summary": "Using a worn item from the equip screen looks for the use event of that item.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_EQUIP_USE_ITEM"
   },
-  "description": [
-    "Using a worn item from the equip screen looks up its use event with the last carried-item slot picked (-1 when none), which reads an unrelated record as the item number (X008 0x060586B0). The fix looks up the worn item itself."
-  ],
-  "changes": [
-    "Using a worn item from the equip screen looks for the use event of that item"
-  ],
   "discs": [
     "S3"
   ],

@@ -2,10 +2,8 @@
   "format": 2,
   "id": "tp-sc1-character-stats-in-sc2-fix",
   "kind": "mod",
-  "name": "Scenario 1 characters' stats in Scenario 2",
   "status": "available",
   "order": 50,
-  "summary": "In Scenario 2's final battle, Scenario 1's characters count their equipment from the start, not only after their first turn.",
   "applies_to": [
     "S2"
   ],
@@ -13,9 +11,6 @@
     "type": "decomp-option",
     "item": "FIX_S1_STATS_IN_S2"
   },
-  "changes": [
-    "In Scenario 2's final battle (battle 69) the guests from Scenario 1 start with the stats their weapon and accessory give, not the bare ones"
-  ],
   "discs": [
     "S2"
   ],

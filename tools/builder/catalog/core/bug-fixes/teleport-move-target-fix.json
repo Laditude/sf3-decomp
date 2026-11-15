@@ -2,10 +2,8 @@
   "format": 2,
   "id": "teleport-move-target-fix",
   "kind": "mod",
-  "name": "Cutscene teleport and waits",
   "status": "available",
   "order": 60,
-  "summary": "A cutscene teleport clears the move target's z as well, so a wait on that actor does not run out its time.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "type": "decomp-option",
     "item": "FIX_TELEPORT_MOVE_TARGET"
   },
-  "description": [
-    "A cutscene teleport clears the actor's move target x twice and leaves its z (X022, four functions), so a wait on the actor's arrival after a teleport during a walk can run out its time. The fix clears z."
-  ],
-  "changes": [
-    "A cutscene teleport clears the move target's z as well, so a wait on that actor does not run out its time"
-  ],
   "discs": [
     "S3"
   ],

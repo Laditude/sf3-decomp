@@ -8,6 +8,8 @@ the check passes when the game state's scene number gets there or further on. Wi
 the debug byte (0x06023A1E) is on. Prints one line: PASS or FAIL, and why. Exit code 0 on pass.
 """
 import os, sys, argparse, tempfile, shutil
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wording
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 sys.path.insert(0, os.path.join(REPO, 'emu'))
@@ -32,14 +34,14 @@ def check(cue, frames=3600, saves=None):
                     if scene == 0 and entry == 1 and title is None: title = f
                     if title is not None and f - title >= 60:
                         return {'passed': True, 'scene': scene, 'entry': entry, 'frames': f, 'debug': h.read(DEBUG_BYTE, 1)[0],
-                                'message': f'Reached the title screen after about {f} frames.'}
+                                'message': wording.t('msg.check.reached_the_title_screen_after_about', frames=f)}
                     if (scene, entry) not in ((0, 0), (0, 1)) and f > 600:
                         return {'passed': True, 'scene': scene, 'entry': entry, 'frames': f, 'debug': h.read(DEBUG_BYTE, 1)[0],
-                                'message': f'Got past the title (scene {scene}) after about {f} frames.'}
+                                'message': wording.t('msg.check.got_past_the_title_scene_scene', scene=scene, frames=f)}
         gs = h.r32(GS_PTR)
         sc = (h.r16(gs + 0x10), h.r16(gs + 0x12)) if 0x06000000 <= gs < 0x06100000 else (None, None)
         return {'passed': False, 'scene': sc[0], 'entry': sc[1], 'frames': frames, 'debug': h.read(DEBUG_BYTE, 1)[0],
-                'message': f'Did not reach the title screen in {frames} frames (stopped in scene {sc[0]}, entry {sc[1]}).'}
+                'message': wording.t('msg.check.did_not_reach_the_title_screen', frames=frames, scene=sc[0], entry=sc[1])}
     finally:
         try: h.close()
         except Exception: pass
@@ -51,8 +53,8 @@ def main():
     ap.add_argument('cue'); ap.add_argument('--frames', type=int, default=3600); ap.add_argument('--debug-byte', action='store_true')
     a = ap.parse_args()
     try: r = check(a.cue, a.frames)
-    except Exception as e: r = {'passed': False, 'message': f'The check could not run: {e}'}
-    print(('PASS: ' if r['passed'] else 'FAIL: ') + r['message'] + (f' Debug byte {r.get("debug")}.' if a.debug_byte and 'debug' in r else ''))
+    except Exception as e: r = {'passed': False, 'message': wording.t('msg.check.the_check_could_not_run_e', e=e)}
+    print(('PASS: ' if r['passed'] else 'FAIL: ') + r['message'] + ((' ' + wording.t('msg.check.debug_byte_debug', debug=r.get("debug"))) if a.debug_byte and 'debug' in r else ''))
     sys.exit(0 if r['passed'] else 1)
 
 

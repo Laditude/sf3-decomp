@@ -1,6 +1,4 @@
 {
-  "name": "Characters",
   "order": 40,
-  "section": true,
-  "description": "Each added character is its own mod, and each one adds one character (or the number it says). The cast is the original 60 plus what your chosen mods add, and the list grows to fit (the Extended character list, in Core, switches itself on). The engine holds up to 126 characters (unit ids are one byte; more would need two-byte ids, a later Enhanced or PC change). Your build shows what they cost: memory, save size, where the save fits (internal memory or an external backup cartridge) and whether the 4 MB RAM cartridge is needed."
+  "section": true
 }

@@ -2,22 +2,12 @@
   "format": 2,
   "id": "tp-kraken-support-and-slow-fix",
   "kind": "mod",
-  "name": "Kraken Slow",
   "status": "available",
   "order": 50,
-  "summary": "The Kraken's head and limbs that ignore Slow and Support take them (20 %).",
   "applies_to": [
     "S2",
     "S3",
     "PD"
-  ],
-  "description": [
-    "Some of the Kraken's parts have 0 % in their monster records' Slow and Support values (+0x3E/+0x3F), so those spells do nothing to them, unlike the other limbs (25/25). This sets 20 % Slow and 20 % Support on them.",
-    "Records: S2 0xA4 Dark Kraken and 0xA5 Kraken Arm (battle 215); the PD's 0xA4 Dark Kraken and 0x49 Kraken Leg (PD battle 1); S3's unused 0xA4 Dark Kraken and 0xCA Tentacle Arm (no S3 battle places them; a new battle that does gets the fix too). Monster list: Work/analysis/slow_boost.md.",
-    "A bug fix: off in the Base template (the builder's default, nothing on); in the Complete, Definitive and Enhanced templates."
-  ],
-  "changes": [
-    "The Slow and Support values of those six monster records (0 % -> 20 %); no other monster"
   ],
   "discs": [
     "S3"

@@ -2,10 +2,7 @@
   "format": 2,
   "id": "friendship-counter",
   "kind": "mod",
-  "name": "Friendship Counter",
   "status": "planned",
-  "summary": "Shows the friendship points between pairs of characters on the Friendship status screen.",
-  "description": "Shows the friendship points between pairs of characters on the Friendship status screen.",
   "applies_to": [
     "S1",
     "S2",

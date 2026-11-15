@@ -2,13 +2,8 @@
   "format": 2,
   "id": "turn-order-strip",
   "kind": "mod",
-  "name": "Turn order strip",
   "status": "planned",
   "order": 50,
-  "summary": "Shows who acts next in battle.",
-  "description": [
-    "In battle, pressing B to go into free-cursor mode shows a single line at the bottom of the screen: the units' map sprites in turn order, as many as fit comfortably. It may instead be part of the Map button's view, depending on how the mockups look."
-  ],
   "applies_to": [
     "S1",
     "S2",

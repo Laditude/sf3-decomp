@@ -2,13 +2,8 @@
   "format": 2,
   "id": "title-screen-art",
   "kind": "mod",
-  "name": "Title screen art",
   "status": "planned",
   "order": 55,
-  "summary": "New title screen art for the collection. Placeholder.",
-  "description": [
-    "New title screen art for builds with more than one campaign. The design comes later."
-  ],
   "applies_to": [
     "S1",
     "S2",

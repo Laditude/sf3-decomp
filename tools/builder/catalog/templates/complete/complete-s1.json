@@ -2,18 +2,8 @@
   "format": 2,
   "id": "complete-s1",
   "kind": "template",
-  "name": "Complete Edition: Scenario One",
   "status": "planned",
   "order": 31,
-  "summary": "Scenario 1 alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.",
-  "description": [
-    "Scenario 1 (Synbios's story) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.",
-    "Only items that suit Scenario 1 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout."
-  ],
-  "changes": [
-    "Scenario 1's campaign on the rebuilt engine",
-    "The fixes and improvements you choose"
-  ],
   "discs": [
     "S1",
     "S3"
@@ -46,32 +36,24 @@
   "limits": [
     {
       "id": "characters",
-      "label": "Characters in the force",
       "value": 60,
-      "max": 60,
-      "note": "As the original."
+      "max": 60
     },
     {
       "id": "save",
-      "label": "Save size",
       "value": 24344,
-      "unit": "bytes",
-      "note": "The original layout: 421 of the internal memory's 510 blocks."
+      "unit": "bytes"
     },
     {
       "id": "ram",
-      "label": "Spare memory used",
-      "value": 0,
-      "note": "As the original."
+      "value": 0
     },
     {
       "id": "disc",
-      "label": "Disc space",
       "value": 210,
       "max": 703,
       "unit": "MiB",
-      "estimate": true,
-      "note": "Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB."
+      "estimate": true
     }
   ],
   "fixed_cast": true,

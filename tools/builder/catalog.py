@@ -13,6 +13,7 @@ import os, re, sys, json
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import app_paths
+import wording
 
 FORMAT = 2                      # the format written today; FORMATS are the ones read (1: pass 1, no data files)
 FORMATS = (1, 2)
@@ -25,34 +26,25 @@ def is_template(m):
     return m.get('kind') in TEMPLATE_KINDS
 STATUSES = ('available', 'planned')
 SLOTS = ('S1', 'S2', 'S3', 'PD')
-SLOT_NAMES = {'S1': 'Scenario 1', 'S2': 'Scenario 2', 'S3': 'Scenario 3', 'PD': 'Premium Disc'}
+SLOT_NAMES = wording.names('slot.', SLOTS)                       # the discs' names, read live from wording.xlsx
 FORMS = ('original', 'translated', 'either')
 SETTING_TYPES = ('bool', 'choice', 'int', 'seed', 'text', 'folder')
 ID_RE = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
+
+
 TARGETS = {
-    # what a build is for. ram: the budget the limits panel measures against (bytes). saves: where it may save
-    'none': {'name': 'No cartridge', 'ram': 20480, 'saves': ('internal', 'external'),
-             'text': 'A Saturn without the 4 MB RAM cartridge. Every template has to work here unless it says otherwise. The cartridge slot is free, so saves can go to an external backup cartridge.',
-             'ram_note': "About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced."},
-    'cart': {'name': '4 MB RAM cartridge', 'ram': 20480 + 4194304, 'saves': ('internal',),
-             'text': 'A Saturn with the 4 MB RAM cartridge in its slot. The cartridge holds no saves and fills the only slot, so saves go to the internal memory.',
-             'ram_note': "The cartridge's 4 MB on top of the same estimated 20 KB."},
-    'emulator': {'name': 'Emulator', 'ram': 20480 + 4194304, 'saves': ('internal', 'external'),
-                 'text': 'An emulator with its 4 MB cartridge option on. For play on a computer, where the limits are pushed. You choose where it saves: the internal memory or an emulated external backup cartridge.',
-                 'ram_note': "Assumes the emulator's 4 MB cartridge option is on."},
+    # what a build is for. ram: the budget the limits panel measures against (bytes). saves: where it may save.
+    # The words (name, text, ram_note) are target.<id>.* in wording.xlsx
+    'none': wording.Record('target.none.', ('name', 'text', 'ram_note'), {'ram': 20480, 'saves': ('internal', 'external')}),
+    'cart': wording.Record('target.cart.', ('name', 'text', 'ram_note'), {'ram': 20480 + 4194304, 'saves': ('internal',)}),
+    'emulator': wording.Record('target.emulator.', ('name', 'text', 'ram_note'), {'ram': 20480 + 4194304, 'saves': ('internal', 'external')}),
 }
 SAVE_TARGETS = {
-    # where a save goes: the file size it has to fit (bytes)
-    'internal': {'name': 'Internal memory', 'bytes': 29548, 'estimate': False,
-                 'text': "The Saturn's own memory: one save has to fit 510 blocks, 29,548 bytes."},
-    'external': {'name': 'External backup cartridge', 'bytes': 524288, 'estimate': True,
-                 'text': "A backup cartridge (512 KB, about 524,288 bytes; an estimate), real or emulated. On a real Saturn it takes the cartridge slot, so it can't be used with the 4 MB RAM cartridge."},
+    # where a save goes: the file size it has to fit (bytes). The words (name, text) are save_target.<id>.* in wording.xlsx
+    'internal': wording.Record('save_target.internal.', ('name', 'text'), {'bytes': 29548, 'estimate': False}),
+    'external': wording.Record('save_target.external.', ('name', 'text'), {'bytes': 524288, 'estimate': True}),
 }
-FILE_CATEGORIES = {      # what a player mod's data file may replace or add
-    'text': 'Script text and menu text', 'names': 'Names (characters, places, items)', 'tables': 'Stat, price and item tables',
-    'portraits': 'Portraits', 'art': 'Other pictures', 'sprites': 'Field and battle sprites', 'models': 'Combat models',
-    'music': 'Songs', 'sounds': 'Sound effects and voices', 'maps': 'Maps',
-}
+FILE_CATEGORIES = wording.names('file_category.', ('text', 'names', 'tables', 'portraits', 'art', 'sprites', 'models', 'music', 'sounds', 'maps'))
 FILE_ACTIONS = ('replaces', 'adds')
 CODE_EXT = {'.exe', '.dll', '.com', '.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.vbe', '.wsf', '.js', '.mjs', '.jse', '.py', '.pyw',
             '.pyc', '.sh', '.bash', '.jar', '.msi', '.scr', '.lnk', '.c', '.h', '.cpp', '.s', '.asm', '.so', '.dylib', '.app',
@@ -171,19 +163,75 @@ class Catalog:
         """what the page gets: the items (without private keys), the tree, the problems"""
         items = {k: {kk: vv for kk, vv in m.items() if not kk.startswith('_') or kk in ('_file', '_user')}
                  for k, m in self.items.items()}
-        return {'items': items, 'tree': self.tree(), 'problems': self.problems, 'slots': SLOT_NAMES,
+        return {'items': items, 'tree': self.tree(), 'problems': self.problems, 'slots': SLOT_NAMES.asdict(),
                 'sections': [n for n, _ in self.sections()],
                 'targets': {k: {'name': t['name'], 'text': t['text'], 'saves': list(t['saves'])} for k, t in TARGETS.items()},
                 'save_targets': {k: {'name': t['name'], 'text': t['text'], 'bytes': t['bytes']} for k, t in SAVE_TARGETS.items()},
-                'file_categories': FILE_CATEGORIES}
+                'file_categories': FILE_CATEGORIES.asdict()}
+
+
+WORDING_FIELDS = ('summary', 'description', 'changes', 'notes', 'known_issues')     # item.<id>.<field> in wording.xlsx, besides name
+WORDING_LINES = ('changes', 'known_issues')                  # a list: one line per entry
+STRAY_FIELDS = ('name', 'summary', 'description', 'changes', 'notes', 'known_issues', 'target_notes')
+
+
+def apply_wording(m):
+    """a project item with its display text from wording.xlsx, the only place it lives (an item's JSON holds none):
+    item.<id>.name, .summary, .description, .changes, .notes, .known_issues, .target_notes.<target>, .auto_when,
+    .setting.<setting id>.label / .help / .choice.<value>, .limit.<limit id>.label / .note / .text"""
+    i = m.get('id')
+    if not isinstance(i, str): return m
+    W, p, m = wording.load(), f'item.{i}.', dict(m)
+    for f in ('name',) + WORDING_FIELDS:
+        if p + f in W: m[f] = wording.lines(p + f) if f in WORDING_LINES else W[p + f]
+    tn = {t: W[f'{p}target_notes.{t}'] for t in TARGETS if f'{p}target_notes.{t}' in W}
+    if tn: m['target_notes'] = tn
+    if p + 'auto_when' in W and isinstance(m.get('auto'), dict): m['auto'] = dict(m['auto'], when=W[p + 'auto_when'])
+    if isinstance(m.get('settings'), list):
+        out = []
+        for st in m['settings']:
+            if isinstance(st, dict) and isinstance(st.get('id'), str):
+                sp = f'{p}setting.{st["id"]}.'
+                st = dict(st)
+                for f in ('label', 'help'):
+                    if sp + f in W: st[f] = W[sp + f]
+                if isinstance(st.get('choices'), list):
+                    st['choices'] = [dict(c, label=W[f'{sp}choice.{c["value"]}']) if isinstance(c, dict) and f'{sp}choice.{c.get("value")}' in W else c
+                                     for c in st['choices']]
+            out.append(st)
+        m['settings'] = out
+    if isinstance(m.get('limits'), list):
+        out = []
+        for lim in m['limits']:
+            if isinstance(lim, dict) and isinstance(lim.get('id'), str):
+                lp = f'{p}limit.{lim["id"]}.'
+                lim = dict(lim, **{f: W[lp + f] for f in ('label', 'note', 'text') if lp + f in W})
+            out.append(lim)
+        m['limits'] = out
+    return m
+
+
+def stray_text(m):
+    """the display fields a project item's JSON still holds (they belong in wording.xlsx: wording.set_text)"""
+    out = [k for k in STRAY_FIELDS if k in m]
+    out += [f'settings {s["id"]} {k}' for s in m.get('settings') or [] if isinstance(s, dict) for k in ('label', 'help') if k in s]
+    out += [f'limits {l["id"]} {k}' for l in m.get('limits') or [] if isinstance(l, dict) and 'id' in l for k in ('label', 'note', 'text') if k in l]
+    return out
 
 
 def _folder_meta(root, d):
     p = os.path.join(d, FOLDER_FILE)
+    meta = {}
     if os.path.isfile(p):
-        try: return json.load(open(p, encoding='utf-8'))
+        try: meta = json.load(open(p, encoding='utf-8'))
         except ValueError: return {}
-    return {}
+    rel = os.path.relpath(d, root)
+    if meta and rel != '.' and os.path.normpath(root) == os.path.normpath(app_paths.CATALOG):     # the project's own folders: the words are in wording.xlsx
+        base = 'folder.' + rel.replace(os.sep, '.') + '.'
+        W = wording.load()
+        for f in ('name', 'description'):
+            if base + f in W: meta[f] = W[base + f]
+    return meta
 
 
 def _folder_path(root, d):
@@ -226,6 +274,10 @@ def load():
                     problems.append(f'{rel}: not valid JSON ({ex})'); continue
                 if not isinstance(m, dict):
                     problems.append(f'{rel}: not a JSON object'); continue
+                if not user:
+                    stray = stray_text(m)
+                    m = apply_wording(m)
+                    if stray: problems.append(f'{rel}: {", ".join(stray)} belong in wording.xlsx (item.{m.get("id")}.*), not in the JSON: use wording.set_text')
                 errs = check_manifest(m, opts, d if user else None, mod_dir)
                 if errs:
                     problems += [f'{rel}: {e}' for e in errs]
@@ -423,7 +475,7 @@ def normalise(m, fpath, user=False):
         m.setdefault('adds_characters', 0)
         if m['adds_characters']:
             n = m['adds_characters']
-            m['changes'] = list(m['changes']) + [f'Adds {n} character{"" if n == 1 else "s"} to the force']
+            m['changes'] = list(m['changes']) + [wording.t('msg.plan.adds_n_character_to_the_force_one' if n == 1 else 'msg.plan.adds_n_characters_to_the_force', n=n)]
     if m['kind'] == 'template':
         m.setdefault('fixed_cast', False)
         m.setdefault('accepts', 'all'); m.setdefault('recipe', None); m.setdefault('setting_ranges', {})
@@ -518,11 +570,9 @@ def character_costs(n, target):
     fit_int = characters_that_fit(SAVE_TARGETS['internal']['bytes'])
     changes = [
         {'id': 'characters', 'set': n, 'max': CHAR_MAX, 'estimate': False,
-         'note': f'The engine holds up to {CHAR_MAX} characters. Every character has friendship with every other. The tighter save '
-                 f'holds up to {fit_int} characters in the internal memory (battle save) and all {CHAR_MAX} in an external backup cartridge.'},
+         'note': wording.t('msg.plan.the_engine_holds_up_to_char', char_max=CHAR_MAX, fit_int=fit_int)},
         {'id': 'save', 'set': worst, 'estimate': True, 'unit': 'bytes',
-         'note': f"A battle save always holds 60 enemy slots: {worst:,} bytes, {save_blocks(worst)} of the internal memory's 510 blocks. "
-                 f'In the field it is always {field:,} bytes ({save_blocks(field)} blocks), whatever has happened.'},
+         'note': wording.t('msg.plan.a_battle_save_always_holds_60', worst=format(worst, ','), blocks=save_blocks(worst), field=format(field, ','), field_blocks=save_blocks(field))},
         {'id': 'ram', 'add': ram, 'estimate': True},
     ]
     issues = []
@@ -530,9 +580,7 @@ def character_costs(n, target):
     if target == 'none' and ram >= spare * 0.25:
         issues.append({'level': 'warn', 'fix': {'target': 'cart'},
                        'tech': f'characters: {n} -> about {ram:,} bytes of {spare:,} spare (target none)',
-                       'text': f"{n} characters take about {ram:,} bytes of the roughly {spare:,} bytes of spare memory a Saturn "
-                               f"without the cartridge is sure to have (an estimate). The data files that grow with them aren't "
-                               f"counted yet. The 4 MB cartridge removes the worry."})
+                       'text': wording.t('msg.plan.n_characters_take_about_ram_bytes', characters=n, bytes=format(ram, ','), spare=format(spare, ','))})
     return changes, issues
 
 
@@ -545,11 +593,10 @@ DISC_FULL_MIB = {'S1': 203, 'S2': 252, 'S3': 420, 'PD': 461}   # each disc's fil
 DISC_ALL_MIB = 540                                              # all four discs' game data, repeats and videos left out
 EMULATOR_ONLY = [
     # What only works in an emulator today. A row goes when real-hardware support lands for it. `when` is a fact of the
-    # build: needs_cart (it uses the 4 MB RAM cartridge, by need or by target), emulator_target
-    {'id': 'cartridge-bus', 'when': 'needs_cart', 'name': 'The 4 MB RAM cartridge',
-     'text': "the cartridge's bus set-up for real hardware isn't done yet, so a build that needs the cartridge is not yet on real hardware"},
-    {'id': 'emulator-target', 'when': 'emulator_target', 'name': 'The emulator target',
-     'text': "it is built for the emulator, which assumes the emulator's own cartridge and storage options"},
+    # build: needs_cart (it uses the 4 MB RAM cartridge, by need or by target), emulator_target. The words are
+    # emulator_only.<id>.name and .text in wording.xlsx
+    {'id': 'cartridge-bus', 'when': 'needs_cart'},
+    {'id': 'emulator-target', 'when': 'emulator_target'},
 ]
 
 
@@ -568,61 +615,59 @@ def hardware_verdict(f):
     tn = TARGETS[f['target']]['name']
     # the RAM cartridge
     if f['japanese_multi']:
-        add('ram', 'Memory', 'The 4 MB RAM cartridge: the original Japanese text leaves no spare main memory for a build of several scenarios.', 'warn')
+        add('ram', wording.t('msg.plan.memory'), wording.t('msg.plan.the_4_mb_ram_cartridge_the'), 'warn')
     elif f['ram_over_none']:
-        add('ram', 'Memory', 'The 4 MB RAM cartridge: the build needs more spare memory than a Saturn without one has.', 'warn')
+        add('ram', wording.t('msg.plan.memory'), wording.t('msg.plan.the_4_mb_ram_cartridge_the_2'), 'warn')
     elif f['target'] == 'cart':
-        add('ram', 'Memory', 'Built for the 4 MB RAM cartridge.', 'warn')
+        add('ram', wording.t('msg.plan.memory'), wording.t('msg.plan.built_for_the_4_mb_ram'), 'warn')
     else:
-        add('ram', 'Memory', 'No RAM cartridge needed.')
-        using.append('no RAM cartridge')
+        add('ram', wording.t('msg.plan.memory'), wording.t('msg.plan.no_ram_cartridge_needed'))
+        using.append(wording.t('msg.plan.no_ram_cartridge'))
     # the saves
     need_backup = f['fits_internal'] is False
     if f['fits_internal'] is None:
-        add('save', 'Saves', 'The save size is not known for this build.', 'info')
-        using.append('internal memory saves')
+        add('save', wording.t('msg.plan.saves'), wording.t('msg.plan.the_save_size_is_not_known'), 'info')
+        using.append(wording.t('msg.plan.internal_memory_saves'))
     elif need_backup:
-        add('save', 'Saves', f'The biggest save ({f["save_bytes"]:,} bytes) does not fit the internal memory ({SAVE_TARGETS["internal"]["bytes"]:,}): '
-            f'it needs an external backup cartridge (about {SAVE_TARGETS["external"]["bytes"]:,} bytes, an estimate).', 'warn')
-        using.append('a backup cartridge')
+        add('save', wording.t('msg.plan.saves'), wording.t('msg.plan.the_biggest_save_save_bytes_bytes', save_bytes=format(f["save_bytes"], ','), internal_bytes=format(SAVE_TARGETS["internal"]["bytes"], ','), external_bytes=format(SAVE_TARGETS["external"]["bytes"], ',')), 'warn')
+        using.append(wording.t('msg.plan.a_backup_cartridge'))
     else:
-        add('save', 'Saves', f'The biggest save ({f["save_bytes"]:,} bytes, {save_blocks(f["save_bytes"])} of 510 blocks) fits the internal memory.')
-        using.append('internal memory saves')
+        add('save', wording.t('msg.plan.saves'), wording.t('msg.plan.the_biggest_save_save_bytes_bytes_2', save_bytes=format(f["save_bytes"], ','), blocks=save_blocks(f["save_bytes"])))
+        using.append(wording.t('msg.plan.internal_memory_saves'))
     if f['needs_cart'] and need_backup:
-        because.append("it needs both the RAM cartridge and a backup cartridge, and the Saturn has one cartridge slot")
+        because.append(wording.t('msg.plan.it_needs_both_the_ram_cartridge'))
         det[-1]['level'] = 'bad'
     # the disc
     mib, est = f['disc_mib'], f['disc_estimate']
     about = 'about ' if est else ''
     if mib is None:
-        add('disc', 'Disc', 'The image size is not known yet (it shows once the disc is found).', 'info')
-        using.append('a CD-R')
+        add('disc', wording.t('msg.plan.disc'), wording.t('msg.plan.the_image_size_is_not_known'), 'info')
+        using.append(wording.t('msg.plan.a_cd_r'))
     elif mib > CD_MIB[80]:
-        add('disc', 'Disc', f'The image is {about}{mib:,.0f} MiB: more than an 80-minute CD-R holds ({CD_MIB[80]} MiB).', 'bad')
-        because.append(f'the image ({about}{mib:,.0f} MiB) is more than an 80-minute CD-R holds')
+        add('disc', wording.t('msg.plan.disc'), wording.t('msg.plan.the_image_is_about_mib_mib', about=about, mib=format(mib, ',.0f'), cd_mib=CD_MIB[80]), 'bad')
+        because.append(wording.t('msg.plan.the_image_about_mib_mib_is', about=about, mib=format(mib, ',.0f')))
     elif mib > CD_MIB[74]:
-        add('disc', 'Disc', f'The image is {about}{mib:,.0f} MiB: it needs an 80-minute CD-R (a 74-minute one holds {CD_MIB[74]} MiB).' + (' An estimate from the disc budget.' if est else ''))
-        using.append('an 80-minute CD-R')
+        add('disc', wording.t('msg.plan.disc'), wording.t('msg.plan.the_image_is_about_mib_mib_2', about=about, mib=format(mib, ',.0f'), cd_mib=CD_MIB[74], estimate_note=(' ' + wording.t('msg.plan.an_estimate_from_the_disc_budget')) if est else ''))
+        using.append(wording.t('msg.plan.an_80_minute_cd_r'))
     else:
-        add('disc', 'Disc', f'The image is {about}{mib:,.0f} MiB: it fits a 74-minute CD-R ({CD_MIB[74]} MiB) and an 80-minute one.' + (' An estimate from the disc budget.' if est else ''))
-        using.append('a CD-R')
+        add('disc', wording.t('msg.plan.disc'), wording.t('msg.plan.the_image_is_about_mib_mib_3', about=about, mib=format(mib, ',.0f'), cd_mib=CD_MIB[74], estimate_note=(' ' + wording.t('msg.plan.an_estimate_from_the_disc_budget')) if est else ''))
+        using.append(wording.t('msg.plan.a_cd_r'))
     # the region
     regs = sorted(f['regions'])
     if regs:
         jp = 'Japan' in regs
-        add('region', 'Region', 'The image boots as a ' + ('Japanese' if jp else regs[0]) + ' disc'
-            + (' (the translation and the original Scenario 2, Scenario 3 and Premium Disc are Japanese); a Saturn of another region needs a region adaptor' if jp else '') + '.', 'info')
+        add('region', wording.t('msg.plan.region'), wording.t('msg.plan.the_image_boots_as_a_region', region=wording.t('msg.plan.japanese') if jp else regs[0], adaptor_note=(' ' + wording.t('msg.plan.the_translation_and_the_original_scenario')) if jp else ''), 'info')
     # what already exceeds a limit, and what is emulator-only today
     for t in f['over']: because.append(t)
     for feat in EMULATOR_ONLY:
         if f.get(feat['when']):
-            because.append(feat['text'])
-            add('emulator-' + feat['id'], 'Emulator only', f'{feat["name"]}: {feat["text"]}.', 'bad')
+            because.append(wording.t(f'emulator_only.{feat["id"]}.text'))
+            add('emulator-' + feat['id'], wording.t('msg.plan.emulator_only'), wording.t('msg.plan.emulator_only_item', name=wording.t(f'emulator_only.{feat["id"]}.name'), text=wording.t(f'emulator_only.{feat["id"]}.text')), 'bad')
     runs = not because
     if runs:
-        line = 'Runs on a Saturn with: ' + ', '.join(using) + '.'
+        line = wording.t('msg.plan.runs_on_a_saturn_with_using', using=', '.join(using))
     else:
-        line = 'Emulator only, because: ' + '; '.join(because) + '.'
+        line = wording.t('msg.plan.emulator_only_because_because', because='; '.join(because))
     return {'runs': runs, 'line': line, 'with': using, 'because': because, 'details': det, 'target': tn}
 
 
@@ -657,9 +702,9 @@ def original_bugs_present(scenarios, options):
         if not set(r['scenarios']) & set(scenarios): continue
         if r['status'] == 'fixed-by-option':
             if not r['option'] or all(o in on for o in r['option']): continue
-            why = 'its fix is off (' + ', '.join(o for o in r['option'] if o not in on) + ')'
+            why = wording.t('msg.plan.its_fix_is_off_options', options=', '.join(o for o in r['option'] if o not in on))
         else:
-            why = {'left': 'kept as the original', 'candidate': 'no fix is built yet', 'parked': 'parked: waiting on something else'}[r['status']]
+            why = {'left': wording.t('msg.plan.kept_as_the_original'), 'candidate': wording.t('msg.plan.no_fix_is_built_yet'), 'parked': wording.t('msg.plan.parked_waiting_on_something_else')}[r['status']]
         out.append({'id': r['id'], 'title': r['title'], 'status': r['status'], 'why': why, 'notes': r['notes'], 'anchor': r['anchor']})
     return out
 
@@ -672,14 +717,13 @@ def unavailable_for(cat, template):
     for m in cat.items.values():
         if m['kind'] != 'mod' or m['id'] in template['includes']: continue
         if m['id'] in template['excludes']:
-            out[m['id']] = f'{template["name"]} doesn\'t have this.'
+            out[m['id']] = wording.t('msg.plan.name_doesn_t_have_this', name=template["name"])
         elif m['adds_characters'] and template['fixed_cast']:
-            out[m['id']] = f'{template["name"]} keeps the original {ORIGINAL_CHARS} characters.'
+            out[m['id']] = wording.t('msg.plan.name_keeps_the_original_original_chars', name=template["name"], original_chars=ORIGINAL_CHARS)
         elif m['multi_campaign'] and len(scen) < 2:
-            out[m['id']] = f'It joins more than one campaign, and {template["name"]} has one.'
+            out[m['id']] = wording.t('msg.plan.it_joins_more_than_one_campaign', name=template["name"])
         elif m['applies_to'] and not scen & set(m['applies_to']):
-            out[m['id']] = (f'It changes {" and ".join(SLOT_NAMES[s] for s in m["applies_to"])}, '
-                            f'which {template["name"]} doesn\'t include.')
+            out[m['id']] = (wording.t('msg.plan.it_changes_discs_which_name_doesn', discs=_and().join(SLOT_NAMES[s] for s in m["applies_to"]), name=template["name"]))
     return out
 
 
@@ -705,9 +749,13 @@ def extensions_of(cat):
     return sorted((m for m in cat.items.values() if m['extension']), key=lambda m: m['_sort'])
 
 
+def _and():
+    return ' ' + wording.t('msg.plan.and') + ' '
+
+
 def _names(ms):
     n = [m['name'] for m in ms]
-    return n[0] if len(n) == 1 else ', '.join(n[:-1]) + ' and ' + n[-1] if len(n) <= 3 else ', '.join(n[:2]) + f' and {len(n) - 2} more'
+    return n[0] if len(n) == 1 else ', '.join(n[:-1]) + _and() + n[-1] if len(n) <= 3 else wording.t('msg.plan.names_and_count_more', names=', '.join(n[:2]), count=len(n) - 2)
 
 
 def extension_reason(cat, x, mods):
@@ -720,8 +768,8 @@ def extension_reason(cat, x, mods):
     if adders:
         parts.append(f'{_names(adders)} {"adds" if len(adders) == 1 else "add"} {what}')
     if wants:
-        parts.append(f'{_names(wants)} {"needs" if len(wants) == 1 else "need"} it')
-    return None if not parts else (f'{x["name"]} is needed: ' + ' and '.join(parts), ' and '.join(parts))
+        parts.append(wording.t('msg.plan.names_needs_it_one' if len(wants) == 1 else 'msg.plan.names_need_it', names=_names(wants)))
+    return None if not parts else (wording.t('msg.plan.name_is_needed_reason', name=x["name"], reason=_and().join(parts)), _and().join(parts))
 
 
 def plan(cat, sel, env):
@@ -735,8 +783,8 @@ def plan(cat, sel, env):
         template = cat.default_template()
     issues, reasons = [], []
     if template is None:
-        return {'template': None, 'on': [], 'issues': [{'level': 'bad', 'text': 'The catalog has no templates.'}],
-                'can_build': False, 'reasons': ['The catalog has no templates.'], 'discs': [], 'limits': []}
+        return {'template': None, 'on': [], 'issues': [{'level': 'bad', 'text': wording.t('msg.plan.the_catalog_has_no_templates')}],
+                'can_build': False, 'reasons': [wording.t('msg.plan.the_catalog_has_no_templates')], 'discs': [], 'limits': []}
     target = sel.get('target') if sel.get('target') in template['targets'] else template['target']
     save_targets = list(TARGETS[target]['saves'])         # where this target can save; the player picks one
     save_target = sel.get('save_target') if sel.get('save_target') in save_targets else (
@@ -757,9 +805,8 @@ def plan(cat, sel, env):
     if template['accepts'] == 'none':
         ignored, asked = asked, []
         if ignored:
-            issues.append({'level': 'info', 'text': f'{template["name"]} keeps the original game, so '
-                                                    + ('the mod you ticked isn\'t used.' if len(ignored) == 1 else
-                                                       f'the {len(ignored)} mods you ticked aren\'t used.')})
+            issues.append({'level': 'info', 'text': wording.t('msg.plan.name_keeps_the_original_game_so', name=template["name"], ignored_note=wording.t('msg.plan.the_mod_you_ticked_isn_t') if len(ignored) == 1 else
+                                                       wording.t('msg.plan.the_count_mods_you_ticked_aren', count=len(ignored)))})
     on = locked + optional_on + [i for i in asked if i not in locked]
     # Extensions: on automatically, exactly the ones the chosen mods need, each with its reason
     auto = {}
@@ -768,21 +815,21 @@ def plan(cat, sel, env):
         if not why: continue
         if x['id'] in unavailable:
             issues.append({'level': 'bad', 'item': x['id'],
-                           'text': f"{x['name']} is needed ({why[1]}), but {template['name']} doesn't have it."})
+                           'text': wording.t('msg.plan.name_is_needed_why_but_name', name=x['name'], why=why[1], template=template['name'])})
             continue
-        on.append(x['id']); locked.append(x['id']); auto[x['id']] = f'on because {why[1]}'
+        on.append(x['id']); locked.append(x['id']); auto[x['id']] = wording.t('msg.plan.on_because_why', why=why[1])
     on.sort(key=lambda i: cat.load_order(cat.items[i]))           # the load order: Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks
     onset = set(on)
     for i in on:
         m = cat.items[i]
         for r in m['requires']:
             if r in cat.items and r not in onset:
-                issues.append({'level': 'bad', 'text': f'{m["name"]} needs {cat.items[r]["name"]}.', 'fix': {'enable': r},
+                issues.append({'level': 'bad', 'text': wording.t('msg.plan.name_needs_name_2', name=m["name"], needed=cat.items[r]["name"]), 'fix': {'enable': r},
                                'item': i, 'other': r, 'tech': f'requires: {i} -> {r} (not on)'})
         for c in m['conflicts']:
             if c in onset and (c > i or i not in cat.items[c]['conflicts']):
                 off = i if i not in locked else c if c not in locked else None      # the side the player can turn off
-                issues.append({'level': 'bad', 'text': f'{m["name"]} can\'t be used with {cat.items[c]["name"]}.',
+                issues.append({'level': 'bad', 'text': wording.t('msg.plan.name_can_t_be_used_with', name=m["name"], other_name=cat.items[c]["name"]),
                                'fix': {'disable': off} if off else None, 'item': i, 'other': c,
                                'tech': f'conflicts: {i} <-> {c} (both on)'})
         if m['target_notes'].get(target):
@@ -793,8 +840,7 @@ def plan(cat, sel, env):
     for i in on:
         m = cat.items[i]
         if m['applies_to'] and not content & set(m['applies_to']):
-            issues.append({'level': 'info', 'item': i, 'text': f'{m["name"]} changes '
-                           + ', '.join(SLOT_NAMES[s] for s in m['applies_to']) + ', which this build doesn\'t include.'})
+            issues.append({'level': 'info', 'item': i, 'text': wording.t('msg.plan.name_changes_discs_which_this_build', name=m["name"], discs=', '.join(SLOT_NAMES[s] for s in m['applies_to']))})
     # discs: the template's and every mod's; the form (original or translated) the strictest asks
     need, forms = {}, {}
     for m in [template] + [cat.items[i] for i in on]:
@@ -803,20 +849,18 @@ def plan(cat, sel, env):
         for s, f in m['disc_forms'].items():
             if f != 'either':
                 if forms.get(s, f) != f:
-                    issues.append({'level': 'bad', 'text': f'{SLOT_NAMES[s]}: one choice needs the original disc, '
-                                                           f'another the translated one.'})
+                    issues.append({'level': 'bad', 'text': wording.t('msg.plan.slot_one_choice_needs_the_original', slot=SLOT_NAMES[s])})
                 forms[s] = f
     dl, japanese_original = [], []
     for s in SLOTS:
         if s not in need: continue
-        d = (env.get('discs') or {}).get(s) or {'state': 'missing', 'message': 'No disc chosen.'}
+        d = (env.get('discs') or {}).get(s) or {'state': 'missing', 'message': wording.t('msg.plan.no_disc_chosen')}
         want = forms.get(s, 'either')
         got = 'translated' if d.get('translated') else 'original' if d.get('state') in ('ok', 'other-version') else None
         ok = d.get('state') == 'ok' and d.get('slot') == s and (want == 'either' or want == got)
-        why = '' if ok else (d.get('message') or (f'This is {d.get("game") or "another disc"}.' if d.get('slot') != s else
-                             f'This build needs the {"English translation" if want == "translated" else "original"} '
-                             f'of {SLOT_NAMES[s]}.'))
-        if d.get('state') == 'ok' and d.get('slot') != s: why = f'This is {d.get("game")}, not {SLOT_NAMES[s]}.'
+        why = '' if ok else (d.get('message') or (wording.t('msg.plan.this_is_game', game=d.get("game") or "another disc") if d.get('slot') != s else
+                             wording.t('msg.plan.this_build_needs_the_english_translation' if want == "translated" else 'msg.plan.this_build_needs_the_original_of', slot=SLOT_NAMES[s])))
+        if d.get('state') == 'ok' and d.get('slot') != s: why = wording.t('msg.plan.this_is_game_not_slot', game=d.get("game"), slot=SLOT_NAMES[s])
         if ok and got == 'original' and d.get('region') == 'Japan': japanese_original.append(s)
         dl.append({'slot': s, 'name': SLOT_NAMES[s], 'form': want, 'have': got, 'ok': ok, 'why': why, 'game': d.get('game'),
                    'path': d.get('path'), 'for': need[s], 'region': d.get('region')})
@@ -838,15 +882,13 @@ def plan(cat, sel, env):
     for s_ in japanese_original:
         if not translation_linked:
             japanese_text.append(s_)
-            issues.append({'level': 'info', 'text': f'{SLOT_NAMES[s_]} is the original Japanese disc and the English translation '
-                                                    f'isn\'t linked (Discs tab), so it builds in Japanese.'})
+            issues.append({'level': 'info', 'text': wording.t('msg.plan.slot_is_the_original_japanese_disc', slot=SLOT_NAMES[s_])})
     # Japanese text in a build that changes the game leaves no spare main memory: it needs the 4 MB cartridge (Q49, 13 Nov 2026)
     japanese_multi = bool(japanese_text) and template['accepts'] != 'none'
     if japanese_multi and target == 'none':
         issues.append({'level': 'warn', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
                        'tech': 'japanese text + changed build + target none: no spare main memory',
-                       'text': 'This build keeps the original Japanese text, which leaves no spare main memory for the extra data a '
-                               'changed or multi-scenario build needs: it needs the 4 MB RAM cartridge.'})
+                       'text': wording.t('msg.plan.this_build_keeps_the_original_japanese')})
     # limits: the template's, then each mod's changes in order, then the target's budgets
     limits, order, tinfo = {}, [], TARGETS[target]
     for lim in template['limits']:
@@ -888,27 +930,27 @@ def plan(cat, sel, env):
             sv['note'] = (sv.get('note', '') + ' ' + sinfo['text']).strip()
             fits_internal = sv['value'] <= SAVE_TARGETS['internal']['bytes']
             where = sinfo['name']
-            if fits_internal and save_target == 'internal': detail = f'fits, {save_blocks(sv["value"])} of 510 blocks'
-            elif fits_internal: detail = 'it would fit the internal memory too'
-            elif save_target == 'external': detail = "needed: it doesn't fit the internal memory"
-            else: detail = "doesn't fit: needs the external backup cartridge"
-            limits['save_where'] = {'id': 'save_where', 'label': 'Saves to', 'text': f'{where} ({detail})'}
+            if fits_internal and save_target == 'internal': detail = wording.t('msg.plan.fits_blocks_of_510_blocks', blocks=save_blocks(sv["value"]))
+            elif fits_internal: detail = wording.t('msg.plan.it_would_fit_the_internal_memory')
+            elif save_target == 'external': detail = wording.t('msg.plan.needed_it_doesn_t_fit_the')
+            else: detail = wording.t('msg.plan.doesn_t_fit_needs_the_external')
+            limits['save_where'] = {'id': 'save_where', 'label': wording.t('msg.plan.saves_to'), 'text': f'{where} ({detail})'}
             order.insert(order.index('save') + 1, 'save_where')
     ram_used = limits.get('ram', {}).get('value') or 0
     needs_cart = ram_used > TARGETS['none']['ram']
     wants_cart = needs_cart or japanese_multi
-    cart_text = {'none': 'Not used' if not wants_cart else 'Needed, and this target has none',
-                 'cart': 'Needed' if wants_cart else 'Not needed',
-                 'emulator': 'Turn the emulator\'s on' if wants_cart else 'Not needed'}[target]
-    limits['cart'] = {'id': 'cart', 'label': '4 MB RAM cartridge', 'text': cart_text}
+    cart_text = {'none': wording.t('msg.plan.not_used') if not wants_cart else wording.t('msg.plan.needed_and_this_target_has_none'),
+                 'cart': wording.t('msg.plan.needed') if wants_cart else wording.t('msg.plan.not_needed'),
+                 'emulator': wording.t('msg.plan.turn_the_emulator_s_on') if wants_cart else wording.t('msg.plan.not_needed')}[target]
+    limits['cart'] = {'id': 'cart', 'label': wording.t('msg.plan.4_mb_ram_cartridge'), 'text': cart_text}
     if 'cart' not in order: order.append('cart')
     if added and total <= CHAR_MAX and 'save' in limits:        # the effect of the cast, in plain words
-        issues.append({'level': 'info', 'item': char_mods[0], 'text': (
-            f'{total} characters (the original {ORIGINAL_CHARS} and {added} added): '
-            f'about {extra_ram(total):,} bytes more main memory, and the biggest save (a battle, with its 60 enemy slots) is '
-            f'{limits["save"]["value"]:,} bytes, '
-            + ('so it fits the internal memory' if fits_internal else 'so it needs the external backup cartridge, not the internal memory')
-            + f'. The 4 MB RAM cartridge is {"needed" if needs_cart else "not needed" + (", though advised (see the warning)" if tight else "")}. The engine holds up to {CHAR_MAX} characters.')})
+        cart_key = 'msg.plan.cart_needed' if needs_cart else 'msg.plan.cart_not_needed_advised' if tight else 'msg.plan.cart_not_needed'
+        issues.append({'level': 'info', 'item': char_mods[0], 'text': wording.t(
+            'msg.plan.cast_effect', total=total, original_chars=ORIGINAL_CHARS, added=added, extra_ram=format(extra_ram(total), ','),
+            save_bytes=format(limits['save']['value'], ','), char_max=CHAR_MAX,
+            fit=wording.t('msg.plan.so_it_fits_the_internal_memory' if fits_internal else 'msg.plan.so_it_needs_the_external_backup'),
+            cart=wording.t(cart_key))})
     lout = []
     for k in order:
         lim = dict(limits[k])
@@ -916,36 +958,31 @@ def plan(cat, sel, env):
         if src:
             d = (env.get('discs') or {}).get(src) or {}
             lim['value'] = d.get('mib') if d.get('state') == 'ok' else None
-            if lim['value'] is None: lim['note'] = (lim.get('note', '') + ' Shown once your ' + SLOT_NAMES[src] + ' disc is found.').strip()
+            if lim['value'] is None: lim['note'] = (wording.t('msg.plan.note_shown_once_your_slot_disc', note=lim.get('note', ''), slot=SLOT_NAMES[src])).strip()
         v, mx = lim.get('value'), lim.get('max')
         lim['over'] = isinstance(v, (int, float)) and isinstance(mx, (int, float)) and v > mx
         if lim['over']:
             if k == 'ram':
                 cart_fix = {'target': 'cart'} if 'cart' in template['targets'] else None
                 issues.append({'level': 'bad', 'fix': cart_fix,
-                               'text': f'This build needs more spare memory than {tinfo["name"].lower()} has '
-                                       f'({v:,.0f} of {mx:,.0f} bytes).' + (' Choose the 4 MB cartridge.' if cart_fix and target == 'none' else '')})
+                               'text': wording.t('msg.plan.this_build_needs_more_spare_memory', target=tinfo["name"].lower(), needed=format(v, ',.0f'), limit=format(mx, ',.0f'), advice=(' ' + wording.t('msg.plan.choose_the_4_mb_cartridge')) if cart_fix and target == 'none' else '')})
             elif k == 'characters':
                 issues.append({'level': 'bad', 'item': char_mods[0] if char_mods else None,
-                               'text': f'The character mods you chose bring the force to {v:,.0f} characters. '
-                                       f'The engine holds up to {CHAR_MAX} characters; turn off some character mods.'})
+                               'text': wording.t('msg.plan.the_character_mods_you_chose_bring', characters=format(v, ',.0f'), char_max=CHAR_MAX)})
             elif k == 'save':
                 where = sinfo['name'].lower()
                 if save_target == 'internal' and 'external' in save_targets:
                     fix = {'save_target': 'external'}
-                    why = (f"The save ({v:,.0f} bytes) doesn't fit the {where} ({mx:,.0f} bytes). It needs the external "
-                           f'backup cartridge: choose it under "Saves to", or use fewer characters.')
+                    why = (wording.t('msg.plan.the_save_v_bytes_doesn_t', save=format(v, ',.0f'), where=where, limit=format(mx, ',.0f')))
                 elif save_target == 'internal':
                     fix = None
-                    why = (f"The save ({v:,.0f} bytes) doesn't fit the {where} ({mx:,.0f} bytes), and this target has no slot for "
-                           f"an external backup cartridge (the 4 MB RAM cartridge takes it). Use fewer characters, or build for "
-                           f"No cartridge or the emulator.")
+                    why = (wording.t('msg.plan.the_save_v_bytes_doesn_t_2', save=format(v, ',.0f'), where=where, limit=format(mx, ',.0f')))
                 else:
                     fix = None
-                    why = f"The save ({v:,.0f} bytes) doesn't fit the {where} ({mx:,.0f} bytes)."
+                    why = wording.t('msg.plan.the_save_v_bytes_doesn_t_3', save=format(v, ',.0f'), where=where, limit=format(mx, ',.0f'))
                 issues.append({'level': 'bad', 'text': why, 'fix': fix})
             else:
-                issues.append({'level': 'bad', 'text': f'{lim["label"]}: {v:,.0f} is more than the {mx:,.0f} that fit.'})
+                issues.append({'level': 'bad', 'text': wording.t('msg.plan.label_v_is_more_than_the', label=lim["label"], amount=format(v, ',.0f'), limit=format(mx, ',.0f'))})
         lout.append(lim)
     # hardware readiness and known issues (capabilities 7 and 8)
     mib_lim = next((x for x in lout if x['id'] == 'disc'), None) or {}
@@ -958,26 +995,26 @@ def plan(cat, sel, env):
         'target': target, 'needs_cart': wants_cart or target == 'cart', 'japanese_multi': japanese_multi,
         'ram_over_none': needs_cart, 'save_bytes': limits.get('save', {}).get('value'), 'fits_internal': fits_internal,
         'disc_mib': mib, 'disc_estimate': mib_est, 'regions': regions, 'emulator_target': target == 'emulator',
-        'over': [f'{x["label"].lower()} is over its limit' for x in lout if x.get('over') and x['id'] not in ('ram', 'save', 'disc')]})
+        'over': [wording.t('msg.plan.label_is_over_its_limit', label=x["label"].lower()) for x in lout if x.get('over') and x['id'] not in ('ram', 'save', 'disc')]})
     opts_on = sorted({o for i in on for o in cat.items[i]['switches']})
     known = {'original': original_bugs_present(content, opts_on),
              'mods': [{'mod': i, 'name': cat.items[i]['name'], 'text': t} for i in on for t in cat.items[i]['known_issues']]}
     # can it build?
-    if template['status'] != 'available': reasons.append(f'{template["name"]} is planned: it can\'t be built yet.')
+    if template['status'] != 'available': reasons.append(wording.t('msg.plan.name_is_planned_it_can_t', name=template["name"]))
     if planned:
-        reasons.append(f'{cat.items[planned[0]]["name"]} is planned, not ready yet.' if len(planned) == 1 else
-                       f'{len(planned)} of the chosen changes are planned, not ready yet (marked in the list).')
+        reasons.append(wording.t('msg.plan.name_is_planned_not_ready_yet', name=cat.items[planned[0]]["name"]) if len(planned) == 1 else
+                       wording.t('msg.plan.count_of_the_chosen_changes_are', count=len(planned)))
     recipe = template.get('recipe')
     recipes = env.get('recipes') or {}
     if template['status'] == 'available' and recipe not in recipes:
-        reasons.append(f'This builder can\'t make {template["name"]} yet.')
+        reasons.append(wording.t('msg.plan.this_builder_can_t_make_name', name=template["name"]))
     for d in dl:
         if not d['ok']: reasons.append(f'{d["name"]}: {d["why"]}')
     if patch and not patch['ok']:
-        reasons.append('The translation\'s patch folder: ' + (patch['message'] if patch['missing'] == [] else
-                       'it lacks ' + ', '.join(patch['missing'][:4])))
+        reasons.append(wording.t('msg.plan.the_translation_s_patch_folder_value', why=patch['message'] if patch['missing'] == [] else
+                       wording.t('msg.plan.it_lacks_list', list=', '.join(patch['missing'][:4]))))
     reasons += [x['text'] for x in issues if x['level'] == 'bad']
-    if not env.get('output_dir'): reasons.append('Choose a folder for the finished disc image.')
+    if not env.get('output_dir'): reasons.append(wording.t('msg.plan.choose_a_folder_for_the_finished'))
     files = [dict(f, mod=i) for i in on for f in cat.items[i]['files']]
     result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
               'core': [i for i in on if cat.items[i]['core'] and not cat.items[i]['extension']], 'auto': auto,

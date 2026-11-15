@@ -2,23 +2,13 @@
   "format": 2,
   "id": "fix-blaze-thaw",
   "kind": "mod",
-  "name": "Blaze thaws frozen feet",
   "status": "available",
   "order": 51,
-  "summary": "Blaze melts a target's frozen feet again, as it did in Scenarios 1 and 2.",
   "applies_to": [
     "S1",
     "S2",
     "S3",
     "PD"
-  ],
-  "description": [
-    "In Scenarios 1 and 2 a Blaze that hit a unit with frozen feet (move 0) thawed them and showed \"'s frozen feet thaw!\". Scenario 3's engine dropped that and gave Keppyoudo (Ice Prison) the freezing instead, so nothing but the chance at the end of a turn thaws them. This restores the thaw: a unit hit by Blaze at any level, whether the hit leaves it standing or not, has its frozen feet cleared and the message shown. No chance roll; no other spell or fire attack thaws.",
-    "Scenario 1's engine does it in X013 0x06084644 (message 0x7D7), Scenario 2's in X013 0x06084808 (message 0x86B); Scenario 3's version is in x013_spell_hit (0x0608443C) and uses the message 0x904 that Scenario 3's text banks still carry, unused.",
-    "The Complete S1, S2 and Premium Disc builds run on Scenario 3's rebuilt engine, so they lose the thaw too; the Premium Disc's own X013 (spell hit at 0x0608445C) has no thaw either (checked 12 Nov 2026: no Blaze case, no record +0xA9 write). A bug fix: off in the Base template (the builder's default, nothing on); on in every other edition."
-  ],
-  "changes": [
-    "A Blaze hit clears the target's frozen feet (record +0xA9) and shows the thaw message"
   ],
   "discs": [
     "S3"

@@ -2,10 +2,7 @@
   "format": 2,
   "id": "enemy-specials",
   "kind": "mod",
-  "name": "Enemy Specials",
   "status": "planned",
-  "summary": "Gives special attacks to generic enemies.",
-  "description": "Gives special attacks to generic enemies.",
   "applies_to": [
     "S1",
     "S2",

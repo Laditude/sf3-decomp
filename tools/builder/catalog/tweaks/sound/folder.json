@@ -1,5 +1,3 @@
 {
-  "name": "Sound",
-  "order": 50,
-  "description": "Music and voices."
+  "order": 50
 }

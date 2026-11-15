@@ -2,10 +2,8 @@
   "format": 2,
   "id": "tp-elbesem-orb-fix",
   "kind": "mod",
-  "name": "Duplicate Orb",
   "status": "available",
   "order": 50,
-  "summary": "Kahn keeps the bound Elbesem Orb even when his bag is full.",
   "applies_to": [
     "S1"
   ],
@@ -13,19 +11,11 @@
     "type": "decomp-option",
     "item": "FIX_ELBESEM_ORB"
   },
-  "description": [
-    "When the Elbesem Orb comes back and Kahn's bag is full, S1 puts the bound Orb (the one meant to stay in his hands) into storage, where it doesn't work (S1 X1RINJIN 0x0605E274).",
-    "This fix moves one of Kahn's items to storage instead and gives him the bound Orb as with a free slot, so the story goes on as it would have.",
-    "In the translation patcher a similar item is \"Elbesem Orb Fix\" (it puts a working Orb in storage instead); nothing is taken from it."
-  ],
   "x-type": "Item",
   "x-reference": {
     "translation_patcher_item": "Elbesem Orb Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "changes": [
-    "When no bag in the hand-over's list has room, Kahn's last bag item goes to storage and he gets the Orb as with a free slot (S1)"
-  ],
   "discs": [
     "S1"
   ],

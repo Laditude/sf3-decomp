@@ -2,22 +2,15 @@
   "format": 2,
   "id": "tp-critical-and-counter-fix",
   "kind": "mod",
-  "name": "Critical/Counter",
   "status": "available",
   "order": 90,
-  "summary": "Characters, not weapons, carry the 3% critical and counter chance.",
   "applies_to": [
     "S1"
   ],
   "source": {
     "type": "sf3sync"
   },
-  "notes": "The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.",
   "built_in": true,
-  "description": [
-    "The default 3% critical/counter chance on weapons is removed. Each character now has a 3% base critical/counter chance.",
-    "In the translation patcher this is \"Critical and Counter Fix\": Scenario 1 gives the 3% chance of critical hits and counters to characters instead of weapons, as the later scenarios do. Enemies need a special attack to use them."
-  ],
   "x-type": "Items",
   "x-reference": {
     "translation_patcher_item": "Critical and Counter Fix",

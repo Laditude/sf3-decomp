@@ -2,10 +2,8 @@
   "format": 2,
   "id": "julian-items-duplicated-fix",
   "kind": "mod",
-  "name": "Julian's items",
   "status": "available",
   "order": 50,
-  "summary": "When Julian leaves in Scenario 1, his items go to storage instead of being copied there.",
   "applies_to": [
     "S1"
   ],
@@ -13,14 +11,7 @@
     "type": "decomp-option",
     "item": "FIX_JULIAN_ITEMS"
   },
-  "description": [
-    "In Scenario 1's battle 14 (Barrand North Highlands) Julian leaves the force. The game puts his four bag items and his weapon and accessory in storage but leaves them on him too, so they are duplicated (S1 X1BTL114 0x0605F554).",
-    "This fix empties his record as they go to storage, so each item exists once."
-  ],
   "x-type": "Item",
-  "changes": [
-    "Julian's bag and worn items are emptied from his record as they go to storage (S1 battle 14); no other item or value changes"
-  ],
   "discs": [
     "S1"
   ],

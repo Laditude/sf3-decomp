@@ -2,10 +2,7 @@
   "format": 2,
   "id": "example-extra-character",
   "kind": "mod",
-  "name": "Example: one extra character",
   "status": "planned",
-  "summary": "Adds one character. A stand-in that shows what a character costs.",
-  "description": "A stand-in for a character mod: it adds one character to the force. It is here so you can see what a character costs.",
   "applies_to": [
     "S1",
     "S2",

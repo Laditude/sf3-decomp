@@ -2,10 +2,8 @@
   "format": 2,
   "id": "tp-show-high-hp",
   "kind": "mod",
-  "name": "Unhidden HP",
   "status": "planned",
   "order": 50,
-  "summary": "Shows actual HP when it is above 600.",
   "applies_to": [
     "S1",
     "S2",
@@ -15,10 +13,6 @@
   "source": {
     "type": "sf3sync"
   },
-  "description": [
-    "Shows the actual HP if it is above 600.",
-    "In the translation patcher this is \"Show High HP v2\": Enemies with 600 HP or more show their HP instead of ???."
-  ],
   "x-type": "Interface",
   "conflicts": [
     "hidden-hp"

@@ -2,10 +2,8 @@
   "format": 2,
   "id": "pd-party-status-nibbles",
   "kind": "mod",
-  "name": "Status reset between combats",
   "status": "available",
   "order": 50,
-  "summary": "A party unit's status modifier byte is cleared at the start of every action.",
   "applies_to": [
     "S1",
     "S2",
@@ -16,12 +14,6 @@
     "item": "FIX_PARTY_STATUS_NIBBLES",
     "badge": "Premium Disc"
   },
-  "description": [
-    "A party unit's record byte +0x9A (barrier and status modifiers) was never reset, so a modifier could last past the combat. The Premium Disc clears it for every party unit in the combat snapshot; the fix does the same (and, as the PD, applies no boss rule to party units)."
-  ],
-  "changes": [
-    "Party units' status modifiers are reset between combats"
-  ],
   "discs": [
     "S3"
   ],

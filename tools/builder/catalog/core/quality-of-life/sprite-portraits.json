@@ -2,10 +2,7 @@
   "format": 2,
   "id": "sprite-portraits",
   "kind": "mod",
-  "name": "Sprite Portraits",
   "status": "planned",
-  "summary": "New portraits made from sprites, used on the status screens, in dialogue and so on.",
-  "description": "New portraits made from sprites, used on the status screens, in dialogue and so on.",
   "applies_to": [
     "S1",
     "S2",

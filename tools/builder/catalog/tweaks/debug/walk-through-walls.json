@@ -2,17 +2,8 @@
   "format": 2,
   "id": "tweak-walk-through-walls",
   "kind": "mod",
-  "name": "Walk through walls (hold Z)",
   "status": "planned",
   "order": 24,
-  "summary": "Hold Z on the field and the leader walks through walls and objects.",
-  "description": [
-    "The original game's debug function. While you hold Z on a town or dungeon map, the leader no longer stops at walls or objects.",
-    "Button: Z, held, on the field (controller 1)."
-  ],
-  "changes": [
-    "Z on the field: the leader ignores walls and objects"
-  ],
   "applies_to": [
     "S1",
     "S2",
