@@ -998,7 +998,7 @@ ORIG(0x060392A0) s32 x003_bit(u8 **pp, u8 *mask)
 ORIG(0x060392CC) s32 x003_code(void)
 {
     s32 a;
-    if (OPT_SCENARIO_BANKS && MEM32(0x0603B6E0) >= 0x06000000) {   /* an appended item's text: its codes as they are */
+    if (X003_RAW_TEXT && MEM32(0x0603B6E0) >= 0x06000000) {   /* an appended item's text: its codes as they are */
         a = *(u16 *)MEM32(0x0603B6E0);                               /* (x003_open, banks.h BANK_ITEM_OPEN) */
         MEM32(0x0603B6E0) += 2;
         return a;
@@ -1007,13 +1007,21 @@ ORIG(0x060392CC) s32 x003_code(void)
     return (u16)(a << 8) + x003_huff();
 }
 
+/* an item's mark: msg from 0x6000 (BANK_ITEM_MARK); with the Extension on, only 0x6000-0x63FF (0x6400 up is a monster's name) */
+#define ITEM_MARK(m)    (OPT_WIDE_MONSTER_IDS ? (u32)((m) - BANK_ITEM_MARK) < 0x400 : (m) >= BANK_ITEM_MARK)
+
 /* a message opened for the decoder: its block (*(*0x00200024 + msg / 256 * 4)), the message msg % 256 in it (each a
  * length byte, then the bits) */
 ORIG(0x060392F0) void x003_open(s32 msg)
 {
     u8 *p;
     s32 i, n;
-    if (OPT_SCENARIO_BANKS && msg >= BANK_ITEM_MARK) {   /* an item's name or description (banks.h) */
+    if (MON_NAME_IS(msg)) {   /* a wide monster id's name (registry_monsters.h) */
+        MEM32(0x0603B6D8) = 1;
+        MEM32(0x0603B6E0) = mon_name_open(msg);
+        return;
+    }
+    if (OPT_SCENARIO_BANKS && ITEM_MARK(msg)) {   /* an item's name or description (banks.h) */
         u32 at = BANK_ITEM_OPEN(msg);
         if (at) {
             MEM32(0x0603B6D8) = 1;
@@ -1082,7 +1090,7 @@ ORIG(0x0603935C) s32 x003_huff(void)
 ORIG(0x06039470) s32 x003_code2(void)
 {
     s32 a;
-    if (OPT_SCENARIO_BANKS && MEM32(0x0603B6E8) >= 0x06000000) {   /* an appended item's text (x003_code) */
+    if (X003_RAW_TEXT && MEM32(0x0603B6E8) >= 0x06000000) {   /* an appended item's text (x003_code) */
         a = *(u16 *)MEM32(0x0603B6E8);
         MEM32(0x0603B6E8) += 2;
         return a;
@@ -1096,7 +1104,11 @@ ORIG(0x06039494) void x003_open2(s32 msg)
 {
     u8 *p;
     s32 i, n;
-    if (OPT_SCENARIO_BANKS && msg >= BANK_ITEM_MARK) {   /* an item's name or description (x003_open) */
+    if (MON_NAME_IS(msg)) {   /* a wide monster id's name (x003_open) */
+        MEM32(0x0603B6E8) = mon_name_open(msg);
+        return;
+    }
+    if (OPT_SCENARIO_BANKS && ITEM_MARK(msg)) {   /* an item's name or description (x003_open) */
         u32 at = BANK_ITEM_OPEN(msg);
         if (at) {
             MEM32(0x0603B6E8) = at;
@@ -1330,7 +1342,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
                 a = x003_arg_take(1);
             if (code == 18 && a > 59) {
                 rec = x002_record(a);
-                x003_msg_to(MON_ID(rec) + 0x648, w);
+                x003_msg_to(MON_NAME_MSG(MON_ID(rec)), w);
                 goto put;
             }
             rec = x002_record(a);
