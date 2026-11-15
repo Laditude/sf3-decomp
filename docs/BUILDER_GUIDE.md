@@ -94,6 +94,8 @@ The Build tab is a wizard. A header shows the step's title, "Step N of 5", the f
 
 **A warning pauses the build (step 4).** There is no "ignore warnings" box. When you press **Build** and the plan has a warning, the build does not start: a dialog lists each warning with its plain line, its technical line and the mod it comes from (name, section, package). Each has **Build without <mod>**, which switches that mod off, plans again and, once no warning is left, starts the build. That is an untick like any other: it changes your saved selection, and you tick the mod again in the Mods step to bring it back. **Back to mods** leaves the dialog and opens the mod in step 2. A warning no mod switch can fix is shown differently: one with a fix from the plan (for example the 4 MB cartridge) has that button ("Change target"); one from a Core item (locked, so it can't be switched off) or from the target or template, with nothing to offer, is shown as information with the reason, and the build goes ahead for it. The build's own steps raise only failures, never warnings, so nothing pauses once the build has started.
 
+**The build confirmation (step 4).** After any warnings are dealt with, pressing **Build** opens a pop-up before anything runs. **What it needs** repeats the bars' figures: what the build runs on (the target), whether the 4 MB RAM cartridge is needed, the save size and where saves go (internal memory or backup cartridge), the spare RAM used and the disc space (an estimate says "about"). **Mods in use** lists the mods that are on, by section, in a box that scrolls. **Back** closes it without building; **Build** starts the build. The texts are the `ui.build.confirm.*` keys.
+
 ### Test-play
 
 Set your emulator once in **Settings**: RetroArch with the Beetle Saturn core (the usual choice; press **Find RetroArch**
@@ -303,8 +305,6 @@ Features asked for, kept here until they're planned or built:
 - **Output formats** (15 Nov 2026): BIN/CUE (as now), ISO and CHD; a layout for optical drive emulators to be
   worked out.
 - **Logs** (15 Nov 2026): each build's log is kept; no separate build history.
-- **Build confirmation** (15 Nov 2026): before every build, a pop-up sums up the build's system requirements
-  (cartridge, save storage, RAM, disc space) and the mods in use, to confirm or go back.
 
 ## Weapon models (in use for testing)
 
