@@ -73,3 +73,15 @@ changes there, `make -j4 platform=win TARGET_NAME=mednafen_saturn_reads` (5 minu
 compile, then the LTO link); `emu/classify_trace.py` (READS_CORE) loads it. The write watch (13 Nov 2026) is in `P:/sf3-toolchain/beetle-saturn-writes/mednafen_saturn_writes_libretro.dll`, another copy of the tree (`cp -a beetle-saturn-reads beetle-saturn-writes`, `make -j4 platform=win TARGET_NAME=mednafen_saturn_writes` with TMP on a path without spaces: the LTO link keeps its parts there); it has every export above. This patch is that tree's
 `git diff HEAD` (carriage returns dropped); it applies to the clean commit as above and gives the same sources. Native SF3 states need the core option `beetle_saturn_cart` = `Backup Memory`; SF3X builds use
 `Extended RAM (4MB)`.
+
+## Profile core (15 Nov 2026, the slowdown measurement)
+
+`sf3prof.patch` is a delta on the tree with the write watch (`P:/sf3-toolchain/beetle-saturn-writes`): `cp -a beetle-saturn-writes beetle-saturn-prof`, `patch -p1 < sf3prof.patch` (paths `mednafen/ss/...`), `make -j8 platform=win TARGET_NAME=mednafen_saturn_prof` with TMP on a path without spaces (about 5 minutes). Flags bit 7 (128) turns it on; emulation is unchanged (only counters are written).
+
+| Function | |
+|---|---|
+| `size_t retro_sf3prof_dump(unsigned who, uint32_t *out, size_t max)` | who 0 master, 1 slave: (address, cycles, instructions) triples since the last call, then cleared. Cycles are the core's clock from one instruction to the next (a delay slot is charged to its branch); address 0xFFFFFFFF = outside work RAM and the cartridge |
+| `size_t retro_sf3prof_vdp1(uint32_t *out, size_t max)` | the VDP1 events since the last call, 6 words each (kind, time low, time high, a, b, c): 1 draw start, 2 draw end (a commands run, b polygon/line, c sprite), 3 V-blank in (a drawing still active), 4 V-blank out (a drawing active when the frame buffers changed, b 1 if they changed, c command address), 5 forced end (ENDR). Time in master cycles since the profile began |
+| `int64_t retro_sf3prof_clock(void)` | the same running time now |
+
+`emu/slowdown_probe.py` drives it (frame times, CPU or drawing, hot functions); `emu/slowdown_drive.py` and `emu/slowdown_places.py` reach and measure the battles; results in `Work/analysis/slowdown_measure_2026-11-15.md`.
