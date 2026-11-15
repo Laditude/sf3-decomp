@@ -15,6 +15,33 @@ Check every manifest after editing:
 
 The app reads the catalog again whenever a manifest changes, so a running builder shows edits on its next refresh.
 
+## Where the display text lives (15 Nov 2026)
+
+**The words the player reads are not in the catalog's JSON.** The project's own items and folders have their text in one
+file, `tools/builder/text/wording.xlsx` (sheet "Wording": Key, Where, Text, Notes), together with every label, button and
+message of the builder. The JSON holds the data: id, kind, status, discs, switches, requires, limits' numbers, settings'
+types and defaults, and so on. `catalog.load()` fills the text in from the file before it checks the item, so the check
+sees the merged item. The keys:
+
+| Key | The text |
+|---|---|
+| `item.<id>.name`, `.summary`, `.description`, `.notes` | one cell each; a blank line starts a new paragraph of the description |
+| `item.<id>.changes`, `.known_issues` | one line per entry |
+| `item.<id>.target_notes.<target>` | a target's note (`none`, `cart`, `emulator`) |
+| `item.<id>.auto_when` | an Extension's `auto.when` |
+| `item.<id>.setting.<setting id>.label`, `.help`, `.choice.<value>` | an Option's label, help and each choice's label |
+| `item.<id>.limit.<limit id>.label`, `.note`, `.text` | a limit's words |
+| `folder.<path>.name`, `.description` | a folder's name and text; the path is its folder names from the catalog root, joined by dots (`folder.core.bug-fixes.name`) |
+
+A script or tool that adds an item writes its text with `wording.set_text(key, where, text)` (`tools/builder/wording.py`),
+not into the JSON; `catalog.py --check` reports display fields left in a project item's JSON. `python tools/builder/wording.py check`
+lists keys the catalog or the code needs that the file lacks, keys nothing uses and empty texts; `python tools/builder/wording.py dump`
+rewrites `tools/builder/text/wording.txt`, the sorted Key and Text mirror kept for readable git diffs (commit both after an edit).
+
+**A player's own mod is the exception:** its `mod.json` (in the mods folder) keeps its text in itself, as the tables below show,
+and it is not in the wording file. Everything below that says `name`, `summary`, `description`, `changes`, `label`,
+`help` or `note` describes the field a player's mod writes; for a project item the same words are the keys above.
+
 ## Where manifests live
 
 | Folder | What |
@@ -25,19 +52,19 @@ The app reads the catalog again whenever a manifest changes, so a running builde
 Each folder under `catalog/` is a folder of the tree. A `folder.json` in it names and places it:
 
 ```json
-{ "name": "Core", "order": 10, "section": true, "collapsed": true, "locked": true, "description": "What every build has." }
+{ "order": 10, "section": true, "collapsed": true, "locked": true }          (its name and description: folder.core.name and .description in wording.xlsx)
 ```
 
 | Field | Meaning |
 |---|---|
-| `name` | what the tree shows (default: the folder's own name, dashes become spaces) |
+| `name` | what the tree shows (default: the folder's own name, dashes become spaces). The project's folders keep it in `wording.xlsx` (`folder.<path>.name`), not in `folder.json` |
 | `order` | sorts folders (lower first, default 50). On a top-level section it is also the **load order**: sections are ranked by it |
 | `section` | true on a top-level folder that is a section (Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks). A section's place among the sections (1, 2, ...) is its load-order number, shown in the tree and used by the plan. A top-level folder that is not a section (Templates; `"load": false` also keeps one out) is not loaded; the check reports a mod outside a section (a player's mod outside one goes under Mods) |
 | `package` | true on a folder that is a package: a group of mods that belong together inside a section (Randomizers, Difficulty, Expanded Blacksmith, Item Additions, Graphics, Debug). Shown as a "Package" badge |
 | `collapsed` | the folder starts closed (Core, Bug fixes). A player's own open/closed choices are kept |
 | `locked` | everything under the folder is **Core**: on in every template that can take it, and the player can't switch it off. The plan puts these items in `locked`/`core`; an item's Options can still be changed. A template excludes a Core item with `excludes` (Complete leaves out other scenarios' campaigns). **Per folder, the deepest `locked` wins** (14 Nov 2026): a folder under Core with `"locked": false` (Quality of life) is **optional Core**: its items are on by default (`m.optional_core`, plan `optional_core`), the player can switch each off (the selection's `disabled` list; `plan()` leaves them out; the plan's `optional_off` lists them), and `template_switches()` counts them as on. Base (accepts nothing) has none. Deselect All turns them off too |
 | `developer` | true makes it a developer folder, shown only when the player turns on "Show developer items" (Debug) |
-| `description` | text under the folder's name |
+| `description` | text under the folder's name (the project's folders: `folder.<path>.description` in `wording.xlsx`) |
 
 A folder with a `folder.json` shows even with nothing in it ("Nothing here yet": Mods, Sync / Characters). Every other `.json` file in the tree is a manifest.
 
@@ -67,11 +94,7 @@ never switched by the player. `plan()` turns on exactly the Extensions that some
   "format": 2,
   "id": "fix-exp-tiers",
   "kind": "mod",
-  "name": "Fix EXP tiers",
   "status": "available",
-  "summary": "EXP from damage counts first-promotion classes as first promotions.",
-  "description": "The original worked out the EXP bonus with ...",
-  "changes": ["Battle EXP for characters in their first promotion"],
   "discs": ["S3"],
   "switches": ["FIX_EXP_TIERS"],
   "source": {"type": "decomp-option", "item": "FIX_EXP_TIERS"}
@@ -83,7 +106,7 @@ never switched by the player. `plan()` turns on exactly the Extensions that some
 | `format` | 1 or 2 | the manifest's format. Format 2 adds `files`, `built_in`, `target_notes` and the template fields below |
 | `id` | text | unique: lowercase letters, digits and dashes (`tp-bookcase-ordered`) |
 | `kind` | `mod` / `template` | default `mod`. A template is a preselection of mods (below). `preset` and `edition` are the old names of `template`: still read, never written |
-| `name` | text | what the player sees |
+| `name` | text | what the player sees (a project item: `item.<id>.name` in `wording.xlsx`; the example above holds no text for that reason) |
 | `category` | list of text | the folder path the item shows under. Optional: by default its folders' names (a player's mod with none shows under "Player mods"). The check warns when it differs from the folders |
 | `summary` | text | one line, shown under the name and as the tree's tooltip |
 | `description` | text, or a list of paragraphs | the details pane's text |
