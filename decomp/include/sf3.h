@@ -53,6 +53,12 @@ typedef signed int s32;
  * A slotted build leaves its bytes as they are (never run); tools/decomp/relink.py drops them. Expands to nothing. */
 #define TAIL(addr)
 
+/* beside the ORIG() of a function the original doesn't have (a build option's code moved out of a function that must
+ * stay at its address, which the option made too big): its address, 4-aligned, inside the dead tail of another
+ * function's slot that the C there leaves free. hybrid.py ends that slot at it and gives the helper the rest. Written
+ * only where the helper is defined (under its option; with the option off the mark is ignored). Expands to nothing. */
+#define HELPER(addr)
+
 /* an address the disassembler takes for a function start (a run of register pushes inside a function, X014
  * 0x06090B0C) that isn't one: hybrid.py and funcdiff.py read MIDDLE(0x...) and drop it from the starts, so the
  * function holding it gets its whole slot. Expands to nothing. */
