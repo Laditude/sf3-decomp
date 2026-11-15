@@ -19,6 +19,8 @@ Every other byte is the PD's own (where the PD's data differs from S3's, the PD'
                                                                     S3 file-name table)
     python -I tools/decomp/pd_base.py verify [FILE ...]             development: make, then each file against S3's:
                                                                     the bytes that differ, by kind (Work/pdstand/base/verify.txt)
+    python -I tools/decomp/pd_base.py compare A_DIR B_DIR           development: two builds of the same C (over S3's
+                                                                    originals, over the PD-made ones), file by file
     python -I tools/decomp/pd_base.py textmap                       development: S3's shared text ids -> the PD's
                                                                     (data/pd_standalone/shared_text.json; shared_strings()
                                                                     builds the shared part from the PD's own bank)
@@ -79,13 +81,16 @@ STUB = bytes.fromhex('d001402b00090009')       # an export entry: mov.l @(pc),r0
 
 
 def export_entries(d):
-    """the entries of a module's export table: 12-byte stubs from its start (a non-stub entry between two stubs, X032's
-    data pointer at +0x54, counts as one)"""
-    k = 0
+    """the entries of a module's export table: 12-byte stubs from its start, and its data entries (an exported
+    variable's address and 8 zero bytes: X032 +0x54, X002 +0x360, +0x390, +0x39C) up to the last stub (the same pattern
+    after the table is data: X014)"""
+    k, last = 0, 0
     while 12 * (k + 1) <= len(d):
-        if d[12 * k:12 * k + 8] == STUB or d[12 * k + 12:12 * k + 20] == STUB and k: k += 1
+        e = d[12 * k:12 * k + 12]
+        if e[:8] == STUB: k += 1; last = k
+        elif ram(struct.unpack_from('>I', e)[0]) and e[4:] == bytes(8): k += 1
         else: break
-    return k
+    return last
 
 
 def align(s3, pd):
@@ -196,9 +201,10 @@ def recipe_of(name, s3, pd, base, maps, s3id, pdname):
 
 def code_ranges(name, base):
     """[S3 offset, length] of a relinked module's code region without its islands (relink_modules' manifest, RELINKED):
-    the C replaces every byte there (relink_modules nop-fills it), so make writes nops (0x0009) instead of the PD's
-    code, which in a changed function sits where S3's other code was and would show relink's analysis branches into C
-    that aren't there (X032). 1ST (packed: its kept code is the PD's) has none"""
+    the C replaces every byte there (relink_modules nop-fills it), so make writes rts/nop pairs (0x000B 0x0009) instead
+    of the PD's code, which in a changed function sits where S3's other code was and would show relink's analysis
+    branches into C that aren't there (X032); bare nops would let its walk run on into an island's data (X014's
+    0x060984F4 came out pinned). 1ST (packed: its kept code is the PD's) has none"""
     if name == '1ST.BIN' or not os.path.exists(RELINKED): return []
     e = next((e for e in json.load(open(RELINKED)) if e['module'] + '.BIN' == name), None)
     if not e: return []
@@ -254,7 +260,7 @@ def make_one(name, r, pd, s3id_of_name, pdname):
             sys.exit(f'{name} +{a:#x}: file id {v} names no file S3\'s order holds')
         struct.pack_into('>H', out, a, s3id_of_name[pdname[v]])
     for a, n in r.get('code', ()):
-        out[a:a + n] = b'\x00\x09' * (n // 2)
+        out[a:a + n] = (b'\x00\x0b\x00\x09' * (n // 4 + 1))[:n]
     return bytes(out)
 
 
@@ -390,12 +396,40 @@ def addrs(out_csv):
     for (part, same), k in sorted(c.items()): print(f'  {part}: {k} ({same})')
 
 
+def compare(a_dir, b_dir):
+    """development: two builds of the same C, over S3's originals (A) and over the PD-made ones (B): per file the bytes
+    that differ, inside the code a relinked module's manifest names (lo to its code's end, islands left out) or outside
+    it (data)"""
+    import glob
+    man = {}
+    for d in (a_dir, b_dir):
+        p = os.path.join(d, 'manifest.json')
+        if os.path.exists(p):
+            for e in json.load(open(p)):
+                if e.get('relinked'): man[e['module']] = e
+    for p in sorted(glob.glob(os.path.join(a_dir, '*.BIN'))):
+        n = os.path.basename(p); q = os.path.join(b_dir, n)
+        if not os.path.exists(q): print(f'{n}: not in {b_dir}'); continue
+        a, b = open(p, 'rb').read(), open(q, 'rb').read()
+        e = man.get(n[:-4])
+        base = e['base'] if e else 0x06004000 if n == '1ST.BIN' else 0
+        code = lambda x: e and e['lo'] <= x < e['end'] and not any(s <= x < z for s, z in e['islands'])
+        diff = [k for k in range(min(len(a), len(b))) if a[k] != b[k]]
+        runs = []
+        for k in diff:
+            if runs and k - runs[-1][1] <= 8: runs[-1][1] = k + 1
+            else: runs.append([k, k + 1])
+        print(f'{n}: {len(diff)} bytes differ ({sum(1 for k in diff if code(base + k))} in the code), {len(runs)} runs'
+              + (': ' + ' '.join(f'{base + x:08X}+{y - x}' for x, y in runs[:8]) + (' ...' if len(runs) > 8 else '') if runs else ''))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('step', choices=['make', 'derive', 'verify', 'addrs', 'textmap'])
+    ap.add_argument('step', choices=['make', 'derive', 'verify', 'addrs', 'textmap', 'compare'])
     ap.add_argument('files', nargs='*')
     ap.add_argument('--out', default=OUT)
     a = ap.parse_args()
+    if a.step == 'compare': return compare(*a.files)
     names = [f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files] or FILES
     if a.step == 'derive': derive(names)
     elif a.step == 'addrs': addrs(os.path.join(ROOT, 'docs', 'pd_standalone_1st_addrs.csv'))

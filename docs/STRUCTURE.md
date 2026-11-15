@@ -227,6 +227,7 @@ replaces each piece.
 | Item and character registries (ids, sources, the merged item table), the C that depends on the counts | `REGISTRY.md`, `REGISTRY_SITES.md` |
 | Definitive's compact save (100 characters), reading original saves | `SAVE_FORMAT.md` |
 | Scenario banks for Definitive: the four scene sets on one engine, the switch, per-force stores, RAM cost, the scene C's cartridge calls | `SCENARIO_BANKS.md` (SF3X's banks, research only: `BANKS.md`) |
+| Definitive Standalone: Premium Disc without the S3 disc: the plan, the PD-made S3-layout originals (`tools/decomp/pd_base.py`), the PD's boot flow | `PD_STANDALONE.md` |
 | Function names (so far) | `docs/symbols/s3.csv` |
 | Every file format on the four discs, its status, editable form and the order of work; the portraits' CSV + PNG | `DATA_FORMATS.md` |
 
