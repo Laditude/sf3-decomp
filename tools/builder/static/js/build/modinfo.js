@@ -8,16 +8,17 @@ import { h, clear, icon, badgeFor, pref } from '../dom.js';
 import { store } from '../store.js';
 import { settingsForm } from './options.js';
 import { withTip, issuesFor, statusOf, techOf } from './common.js';
+import { t } from '../wording.js';
 
 const SRC_CLASS = { 'SF3Sync': 'sf', 'Premium Disc': 'pd', 'Translation patcher': 'tp' };
 
 export function sourcePill(m) {
   if (m.kind === 'template' || !m.badge) return null;
-  return h('span', { class: 'src ' + (SRC_CLASS[m.badge] || 'sf'), title: 'Where it comes from: ' + m.badge }, m.badge);
+  return h('span', { class: 'src ' + (SRC_CLASS[m.badge] || 'sf'), title: t('ui.modinfo.where_it_comes_from_badge', { badge: m.badge }) }, m.badge);
 }
 
 export const statusIcon = s => s === 'bad' ? icon('x', 'st st-bad') : s === 'warn' ? icon('alert', 'st st-warn') : s === 'ok' ? icon('check', 'st st-ok') : null;
-const statusWord = s => ({ bad: 'Problem', warn: 'Warning', ok: 'Fine', '': 'Off' })[s];
+const statusWord = s => ({ bad: t('ui.common.problem'), warn: t('ui.common.warning'), ok: t('ui.common.fine'), '': t('ui.common.off') })[s];
 
 function paragraphs(text) { return (text || '').split(/\n\s*\n/).filter(Boolean).map(t => h('p', { class: 'desc' }, t)); }
 
@@ -35,48 +36,48 @@ function dependencyRows(m) {
   const discs = (store.discs && store.discs.discs) || {};
   for (const r of m.requires || []) {
     const on = store.isOn(r);
-    rows.push({ type: 'Needs', ok: on, what: [link(r), on ? ' (on)' : ' (off: turn it on)'],
-      plain: `${m.name} doesn't work without ${(store.item(r) || {}).name || r}.`, tech: `requires: ${m.id} -> ${r}; ${r} is ${on ? 'on' : 'off'}` });
+    rows.push({ type: t('ui.modinfo.needs'), ok: on, what: [link(r), on ? (' ' + t('ui.modinfo.on')) : (' ' + t('ui.modinfo.off_turn_it_on'))],
+      plain: t('ui.modinfo.name_doesn_t_work_without_needed', { name: m.name, needed_name: (store.item(r) || {}).name || r }), tech: `requires: ${m.id} -> ${r}; ${r} is ${on ? 'on' : 'off'}` });
   }
   // the Extensions are hidden from the tree: the mod that needs one says so here
   const uses = new Set(m.needs_extensions || []);
   for (const x of Object.values(cat.items)) if (x.extension && x.auto && x.auto.adds && x.id !== m.id && ((m.adds || []).includes(x.auto.adds) || (x.auto.adds === 'characters' && m.adds_characters))) uses.add(x.id);
   for (const r of uses) {
     const x = store.item(r), nm = ((x && x.name) || r).replace(/^./, c => c.toLowerCase());
-    rows.push({ type: 'Extension', ok: store.isOn(r), what: `Uses the ${nm} (switched on for you)`,
-      plain: `${m.name} uses the ${nm}. The build switches it on when this mod is on; you don't choose it.`, tech: `needs_extensions: ${m.id} -> ${r}; ${store.autoReason(r) || 'off'}` });
+    rows.push({ type: t('ui.modinfo.extension'), ok: store.isOn(r), what: t('ui.modinfo.uses_the_extension_switched_on_for', { extension: nm }),
+      plain: t('ui.modinfo.name_uses_the_extension_the_build', { name: m.name, extension: nm }), tech: `needs_extensions: ${m.id} -> ${r}; ${store.autoReason(r) || 'off'}` });
   }
   for (const c of m.conflicts || []) {
     const clash = store.isOn(m.id) && store.isOn(c);
-    rows.push({ type: 'Conflict', ok: !clash, what: ['Can\'t be used with ', link(c)],
-      plain: `${m.name} and ${(store.item(c) || {}).name || c} change the same thing, so only one can be on.`, tech: `conflicts: ${m.id} <-> ${c}; ${clash ? 'both on' : 'not both on'}` });
+    rows.push({ type: t('ui.modinfo.conflict'), ok: !clash, what: [(t('ui.modinfo.can_t_be_used_with') + ' '), link(c)],
+      plain: t('ui.modinfo.name_and_other_name_change_the', { name: m.name, other_name: (store.item(c) || {}).name || c }), tech: `conflicts: ${m.id} <-> ${c}; ${clash ? 'both on' : 'not both on'}` });
   }
   const neededBy = Object.values(cat.items).filter(x => x.kind === 'mod' && !x.extension && ((x.requires || []).includes(m.id) || (x.needs_extensions || []).includes(m.id)));
   for (const x of neededBy) {
-    rows.push({ type: 'Needed by', ok: null, what: [link(x.id), store.isOn(x.id) ? ' (on)' : ' (off)'],
-      plain: `${x.name} needs ${m.name}.${store.isOn(x.id) && !store.isOn(m.id) ? ' It is on, so this one has to be.' : ''}`, tech: `requires: ${x.id} -> ${m.id}` });
+    rows.push({ type: t('ui.modinfo.needed_by'), ok: null, what: [link(x.id), store.isOn(x.id) ? (' ' + t('ui.modinfo.on')) : (' ' + t('ui.modinfo.off'))],
+      plain: t('ui.modinfo.name_needs_needed_note', { name: x.name, needed: m.name, note: store.isOn(x.id) && !store.isOn(m.id) ? (' ' + t('ui.modinfo.it_is_on_so_this_one')) : '' }), tech: `requires: ${x.id} -> ${m.id}` });
   }
   const auto = store.autoReason(m.id);
   if (m.extension) {
-    rows.push({ type: 'Automatic', ok: auto ? true : null, what: auto || 'Off: nothing needs it right now',
-      plain: `An Extension: you don't switch it. The build turns it on when ${m.auto && m.auto.when}.`, tech: auto || `auto.when: ${m.auto && m.auto.when}` });
+    rows.push({ type: t('ui.modinfo.automatic'), ok: auto ? true : null, what: auto || t('ui.modinfo.off_nothing_needs_it_right_now'),
+      plain: t('ui.modinfo.an_extension_you_don_t_switch', { when: m.auto && m.auto.when }), tech: auto || `auto.when: ${m.auto && m.auto.when}` });
   }
   for (const s of m.discs || []) {
     const d = discs[s], ok = !!d && d.state === 'ok' && d.slot === s;
-    rows.push({ type: 'Disc', ok, what: `${slots[s]}: ${ok ? 'linked' : 'not linked'}`,
-      plain: ok ? `${slots[s]} is linked.` : `${m.name} reads ${slots[s]}, which isn't linked yet (Step 1).`, tech: `discs: ${s}${d ? '; state ' + d.state : ''}` });
+    rows.push({ type: t('ui.common.disc'), ok, what: `${slots[s]}: ${ok ? t('ui.modinfo.linked') : t('ui.modinfo.not_linked')}`,
+      plain: ok ? t('ui.modinfo.slot_is_linked', { slot: slots[s] }) : t('ui.modinfo.name_reads_slot_which_isn_t', { name: m.name, slot: slots[s] }), tech: `discs: ${s}${d ? '; state ' + d.state : ''}` });
   }
   if (m.patch_data) {
     const p = store.discs && store.discs.patch, ok = !!p && p.state === 'ok';
-    rows.push({ type: 'Translation', ok, what: ok ? 'Patch folder: linked' : 'Patch folder: not linked',
-      plain: ok ? 'The translation patch folder is linked.' : 'Needs the translation\'s patch folder (Step 1).', tech: 'patch_data: true' });
+    rows.push({ type: t('ui.modinfo.translation'), ok, what: ok ? t('ui.modinfo.patch_folder_linked') : t('ui.modinfo.patch_folder_not_linked'),
+      plain: ok ? t('ui.common.the_translation_patch_folder_is_linked') : t('ui.modinfo.needs_the_translation_s_patch_folder'), tech: 'patch_data: true' });
   }
   const away = store.why(m.id);
-  if (away) rows.push({ type: 'Not available', ok: false, what: away, plain: away, tech: `plan.unavailable[${m.id}]` });
-  if (m.built_in) rows.push({ type: 'Built in', ok: true, what: 'The rebuilt engine already does this.', plain: m.notes || 'Nothing to apply: it stays on in every build.', tech: 'built_in: true' });
+  if (away) rows.push({ type: t('ui.modinfo.not_available'), ok: false, what: away, plain: away, tech: `plan.unavailable[${m.id}]` });
+  if (m.built_in) rows.push({ type: t('ui.common.built_in'), ok: true, what: t('ui.modinfo.the_rebuilt_engine_already_does_this'), plain: m.notes || t('ui.modinfo.nothing_to_apply_it_stays_on'), tech: 'built_in: true' });
   for (const x of issuesFor(m.id)) {
     if (x.other) continue;          // a requirement or conflict: shown above with its live state
-    rows.push({ type: x.level === 'bad' ? 'Problem' : x.level === 'warn' ? 'Warning' : 'Note', ok: x.level === 'bad' ? false : x.level === 'warn' ? 'warn' : null,
+    rows.push({ type: x.level === 'bad' ? t('ui.common.problem') : x.level === 'warn' ? t('ui.common.warning') : t('ui.modinfo.note'), ok: x.level === 'bad' ? false : x.level === 'warn' ? 'warn' : null,
       what: x.text, plain: x.text, tech: techOf(x) });
   }
   return rows;
@@ -84,9 +85,9 @@ function dependencyRows(m) {
 
 function depTable(m) {
   const rows = dependencyRows(m);
-  if (!rows.length) return h('p', { class: 'small muted' }, 'Nothing: it needs nothing and nothing clashes with it.');
-  return h('div', { class: 'deps', role: 'table', 'aria-label': 'Conflicts and dependencies' },
-    h('div', { class: 'deps-head', role: 'row' }, h('span', { role: 'columnheader' }, 'Type'), h('span', { role: 'columnheader' }, 'Description')),
+  if (!rows.length) return h('p', { class: 'small muted' }, t('ui.modinfo.nothing_it_needs_nothing_and_nothing'));
+  return h('div', { class: 'deps', role: 'table', 'aria-label': t('ui.modinfo.conflicts_and_dependencies') },
+    h('div', { class: 'deps-head', role: 'row' }, h('span', { role: 'columnheader' }, t('ui.modinfo.type')), h('span', { role: 'columnheader' }, t('ui.modinfo.description'))),
     rows.map(r => {
       const lvl = r.ok === false ? 'bad' : r.ok === 'warn' ? 'warn' : r.ok === true ? 'ok' : '';
       const el = h('div', { class: 'deps-row ' + lvl, role: 'row', tabindex: '0' },
@@ -107,33 +108,33 @@ function modView(m) {
   const on = store.isOn(m.id);
   const toggle = h('label', { class: 'switch' },
     h('input', { type: 'checkbox', checked: on, disabled: locked || !accepts || !!away, onchange: e => store.toggle(m.id, e.target.checked) }),
-    h('span', { class: 'track' }), m.built_in ? 'Built in' : ext ? (on ? 'On automatically' : 'Off: nothing needs it') : on ? 'On in your build' : 'Off');
-  const note = m.built_in ? 'Locked on: nothing to turn on or off.' :
-    ext ? (auto ? auto.replace(/^on because/, 'Switched on by the build because') + '.' : 'The build switches it on by itself when a mod needs it.') :
-    core ? (away ? 'Not part of this template.' : "Part of Core: it can't be turned off. Its Options, if it has any, can be changed.") :
-    store.isOptionalCore(m.id) && !away && accepts ? 'Part of Core and on by default, but you can turn it off.' :
-    locked ? `Part of ${p.name}: it can't be turned off.` :
-    away ? 'Not part of this template.' :
-    !accepts ? `${p.name} keeps the original game: mods can't be added to it.` :
-    m.status === 'planned' ? 'Planned: you can plan with it, but it can\'t be built yet.' : '';
+    h('span', { class: 'track' }), m.built_in ? t('ui.common.built_in') : ext ? (on ? t('ui.modinfo.on_automatically') : t('ui.modinfo.off_nothing_needs_it')) : on ? t('ui.modinfo.on_in_your_build') : t('ui.common.off'));
+  const note = m.built_in ? t('ui.modinfo.locked_on_nothing_to_turn_on') :
+    ext ? (auto ? auto.replace(/^on because/, t('ui.modinfo.switched_on_by_the_build_because')) + '.' : t('ui.modinfo.the_build_switches_it_on_by')) :
+    core ? (away ? t('ui.modinfo.not_part_of_this_template') : t('ui.modinfo.part_of_core_it_can_t')) :
+    store.isOptionalCore(m.id) && !away && accepts ? t('ui.modinfo.part_of_core_and_on_by') :
+    locked ? t('ui.modinfo.part_of_name_it_can_t', { name: p.name }) :
+    away ? t('ui.modinfo.not_part_of_this_template') :
+    !accepts ? t('ui.modinfo.name_keeps_the_original_game_mods', { name: p.name }) :
+    m.status === 'planned' ? t('ui.modinfo.planned_you_can_plan_with_it') : '';
   const pkg = m.category;
   return [
     h('div', { class: 'md-head' }, h('h2', null, m.name),
       h('span', { class: 'md-status ' + st, title: statusWord(st) }, statusIcon(st), h('span', { class: 'sr' }, statusWord(st)))),
-    h('div', { class: 'badges' }, m.built_in ? h('span', { class: 'badge' }, icon('lock', 'lock'), 'Built in') : badgeFor(m.status), sourcePill(m),
-      m._user ? h('span', { class: 'badge accent' }, 'Your mod') : null),
+    h('div', { class: 'badges' }, m.built_in ? h('span', { class: 'badge' }, icon('lock', 'lock'), t('ui.common.built_in')) : badgeFor(m.status), sourcePill(m),
+      m._user ? h('span', { class: 'badge accent' }, t('ui.modinfo.your_mod')) : null),
     h('div', { class: 'toggle-bar' }, toggle, note ? h('span', { class: 'note' }, note) : null),
-    h('h4', { class: 'gold' }, 'Description'),
+    h('h4', { class: 'gold' }, t('ui.modinfo.description')),
     m.summary ? h('p', { class: 'lead' }, m.summary) : null,
     paragraphs(m.description),
     m.notes && !m.built_in ? h('div', { class: 'callout info' }, icon('info'), h('div', null, m.notes)) : null,
-    (m.changes || []).length ? [h('h4', { class: 'gold' }, 'What it changes'), h('ul', { class: 'plain' }, m.changes.map(c => h('li', null, c)))] : null,
-    m.author ? [h('h4', { class: 'gold' }, 'Authors'), h('p', { class: 'desc' }, [].concat(m.author).join(', '))] : null,
-    h('h4', { class: 'gold' }, 'Section and package'), chips(pkg),
-    h('h4', { class: 'gold' }, 'Applies to'),
-    (m.applies_to || []).length ? chips(m.applies_to, s => store.catalog.slots[s]) : h('p', { class: 'small muted' }, 'Whatever the build includes.'),
-    (m.settings || []).length ? [h('h4', { class: 'gold' }, 'Options'), settingsForm(m)] : null,
-    h('h4', { class: 'gold dep-h' }, 'Conflicts and dependencies'),
+    (m.changes || []).length ? [h('h4', { class: 'gold' }, t('ui.modinfo.what_it_changes')), h('ul', { class: 'plain' }, m.changes.map(c => h('li', null, c)))] : null,
+    m.author ? [h('h4', { class: 'gold' }, t('ui.modinfo.authors')), h('p', { class: 'desc' }, [].concat(m.author).join(', '))] : null,
+    h('h4', { class: 'gold' }, t('ui.modinfo.section_and_package')), chips(pkg),
+    h('h4', { class: 'gold' }, t('ui.modinfo.applies_to')),
+    (m.applies_to || []).length ? chips(m.applies_to, s => store.catalog.slots[s]) : h('p', { class: 'small muted' }, t('ui.modinfo.whatever_the_build_includes')),
+    (m.settings || []).length ? [h('h4', { class: 'gold' }, t('ui.modinfo.options')), settingsForm(m)] : null,
+    h('h4', { class: 'gold dep-h' }, t('ui.modinfo.conflicts_and_dependencies')),
     depTable(m),
     makerInfo(m),
   ];
@@ -142,15 +143,15 @@ function modView(m) {
 function makerInfo(m) {
   const src = m.source || {};
   return h('details', { class: 'maker', open: pref.get('makerOpen', false), ontoggle: e => pref.set('makerOpen', e.target.open) },
-    h('summary', null, 'For mod makers'),
+    h('summary', null, t('ui.modinfo.for_mod_makers')),
     h('dl', { class: 'kv' },
-      h('dt', null, 'Id'), h('dd', null, h('code', null, m.id)),
-      h('dt', null, 'File'), h('dd', null, h('code', null, m._file)),
-      (m.switches || []).length ? [h('dt', null, 'Build switches'), h('dd', null, m.switches.map((o, i) => [i ? ', ' : '', h('code', null, o)]))] : null,
-      (m.files || []).length ? [h('dt', null, 'Data files'), h('dd', null, m.files.map((f, i) => [i ? ', ' : '', h('code', null, f.path)]))] : null,
-      src.type ? [h('dt', null, 'Source'), h('dd', null, src.type === 'decomp-option' ? "the rebuilt engine's source code" :
-        src.type === 'translation-patcher' ? 'the translation patcher' : src.type)] : null,
-      h('dt', null, 'Format'), h('dd', null, 'docs/BUILDER_MODS.md')));
+      h('dt', null, t('ui.modinfo.id')), h('dd', null, h('code', null, m.id)),
+      h('dt', null, t('ui.common.file')), h('dd', null, h('code', null, m._file)),
+      (m.switches || []).length ? [h('dt', null, t('ui.modinfo.build_switches')), h('dd', null, m.switches.map((o, i) => [i ? ', ' : '', h('code', null, o)]))] : null,
+      (m.files || []).length ? [h('dt', null, t('ui.modinfo.data_files')), h('dd', null, m.files.map((f, i) => [i ? ', ' : '', h('code', null, f.path)]))] : null,
+      src.type ? [h('dt', null, t('ui.modinfo.source')), h('dd', null, src.type === 'decomp-option' ? t('ui.modinfo.the_rebuilt_engine_s_source_code') :
+        src.type === 'translation-patcher' ? t('ui.modinfo.the_translation_patcher') : src.type)] : null,
+      h('dt', null, t('ui.modinfo.format')), h('dd', null, 'docs/BUILDER_MODS.md')));
 }
 
 function folderView(path) {
@@ -165,25 +166,25 @@ function folderView(path) {
   const order = node.load_order;
   return [
     h('div', { class: 'md-head' }, h('h2', null, node.name)),
-    h('div', { class: 'badges' }, node.locked ? h('span', { class: 'badge' }, icon('lock', 'lock'), 'Locked') : null,
-      node.package ? h('span', { class: 'badge' }, 'Package') : null,
-      mods.length ? h('span', { class: 'badge' + (on ? ' accent' : '') }, `${on} of ${mods.length} on`) : null),
-    node.description ? [h('h4', { class: 'gold' }, 'Description'), h('p', { class: 'lead' }, node.description)] : null,
-    order ? h('p', { class: 'muted small' }, `Load order: ${order} of ${cat.sections.length} (${cat.sections[order - 1]}).`) : null,
-    node.locked ? h('p', { class: 'muted small' }, 'Locked: nothing in here can be switched off. Open any item to read what it does.') : null,
+    h('div', { class: 'badges' }, node.locked ? h('span', { class: 'badge' }, icon('lock', 'lock'), t('ui.modinfo.locked')) : null,
+      node.package ? h('span', { class: 'badge' }, t('ui.modinfo.package')) : null,
+      mods.length ? h('span', { class: 'badge' + (on ? ' accent' : '') }, t('ui.modinfo.on_of_count_on', { on, count: mods.length })) : null),
+    node.description ? [h('h4', { class: 'gold' }, t('ui.modinfo.description')), h('p', { class: 'lead' }, node.description)] : null,
+    order ? h('p', { class: 'muted small' }, t('ui.modinfo.load_order_order_of_sections_section', { order, sections: cat.sections.length, section: cat.sections[order - 1] })) : null,
+    node.locked ? h('p', { class: 'muted small' }, t('ui.modinfo.locked_nothing_in_here_can_be')) : null,
     mods.length && store.accepts() && !node.locked ? h('div', { class: 'row', style: { margin: '10px 0 4px' } },
-      h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.setMany(mods, true) }, 'Turn all on'),
-      h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.setMany(mods, false) }, 'Turn all off')) : null,
+      h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.setMany(mods, true) }, t('ui.modinfo.turn_all_on')),
+      h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.setMany(mods, false) }, t('ui.modinfo.turn_all_off'))) : null,
   ];
 }
 
 function empty() {
-  return h('div', { class: 'empty-details' }, h('div', null, icon('layers'), h('p', null, 'Pick a mod in the table to read about it.')));
+  return h('div', { class: 'empty-details' }, h('div', null, icon('layers'), h('p', null, t('ui.modinfo.pick_a_mod_in_the_table'))));
 }
 
 export function mountModInfo(pane) {
   const root = h('div', { class: 'modinfo' });
-  pane.append(h('h3', { class: 'gold', id: 'md-h' }, 'Mod details'), root);
+  pane.append(h('h3', { class: 'gold', id: 'md-h' }, t('ui.modinfo.mod_details')), root);
   function render() {
     const s = store.selected;
     const top = pane.scrollTop;

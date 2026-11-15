@@ -1,5 +1,6 @@
 // Small DOM helpers: h() builds elements (text is always text, never HTML), icon() an inline SVG icon.
 
+import { t } from './wording.js';
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   if (attrs) {
@@ -72,8 +73,8 @@ export function icon(name, cls = '') {
 }
 
 export function badgeFor(status) {
-  return status === 'available' ? h('span', { class: 'badge ok' }, 'Available')
-       : h('span', { class: 'badge planned' }, 'Planned');
+  return status === 'available' ? h('span', { class: 'badge ok' }, t('ui.common.available'))
+       : h('span', { class: 'badge planned' }, t('ui.common.planned'));
 }
 
 let toastTimer = null;
@@ -85,7 +86,7 @@ export function toast(text, ms = 3500) {
 }
 
 // a small confirm dialog; resolves true or false
-export function confirmBox(title, text, ok = 'OK', cancel = 'Cancel') {
+export function confirmBox(title, text, ok = t('ui.common.ok'), cancel = t('ui.common.cancel')) {
   return new Promise(resolve => {
     const d = h('dialog', { class: 'modal' },
       h('div', { class: 'mbody' }, h('h3', null, title), h('p', null, text)),

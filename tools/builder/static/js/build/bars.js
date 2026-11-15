@@ -5,6 +5,7 @@
 import { h, clear, fmtNum } from '../dom.js';
 import { store } from '../store.js';
 import { withTip } from './common.js';
+import { t } from '../wording.js';
 
 const AMBER = 0.85;
 const CD74 = 650, CD80 = 703;                 // MiB: what a 74 and an 80 minute CD-R hold (docs/DISC_BUDGET.md)
@@ -13,24 +14,24 @@ const SPARE_RAM = 20480;                      // the Saturn's main memory that i
 export function fmtBytes(n) {
   if (typeof n !== 'number') return '?';
   if (n < 1024) return `${fmtNum(n)} B`;
-  if (n < 1048576) return `${fmtNum(Math.round(n / 102.4) / 10)} KB`;
-  return `${fmtNum(Math.round(n / 104857.6) / 10)} MB`;
+  if (n < 1048576) return t('ui.bars.n_kb', { n: fmtNum(Math.round(n / 102.4) / 10) });
+  return t('ui.bars.n_mb', { n: fmtNum(Math.round(n / 104857.6) / 10) });
 }
-const fmtMiB = n => `${fmtNum(Math.round(n))} MiB`;
+const fmtMiB = n => t('ui.bars.n_mib', { n: fmtNum(Math.round(n)) });
 // "25.8 / 28.9 KB": both in the unit of the limit, so the cell stays short
 function ratio(v, max, est) {
   const [u, name] = max >= 1048576 ? [1048576, 'MB'] : max >= 1024 ? [1024, 'KB'] : [1, 'B'];
   const f = x => fmtNum(Math.round(x / u * 10) / 10);
   return `${est ? '~' : ''}${f(v)} / ${f(max)} ${name}`;
 }
-const miRatio = (v, max, est) => `${est ? '~' : ''}${fmtNum(Math.round(v))} / ${max} MiB`;
+const miRatio = (v, max, est) => t('ui.bars.estimate_size_max_mib', { estimate: est ? '~' : '', size: fmtNum(Math.round(v)), max });
 
 // one bar: VALUE of MAX, shown as a fraction of its width; a class says how near the limit it is
 export function bar(value, max, label) {
   const f = typeof value === 'number' && max > 0 ? value / max : 0;
   const level = f > 1 ? 'over' : f >= AMBER ? 'near' : 'fine';
   return h('div', { class: 'tbar ' + level, role: 'meter', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': value ?? 0,
-    'aria-valuetext': `${Math.round(f * 100)} percent of ${label}` }, h('span', { style: { width: Math.min(100, f * 100) + '%' } }));
+    'aria-valuetext': t('ui.bars.percent_percent_of_label', { percent: Math.round(f * 100), label }) }, h('span', { style: { width: Math.min(100, f * 100) + '%' } }));
 }
 
 // a cell: a title, then one or more rows [caption, value text, bar]; TIP is the plain line and the figures behind it
@@ -48,9 +49,9 @@ const worst = (...fs) => { const m = Math.max(...fs.map(f => (typeof f === 'numb
 export function mountBars(root) {
   function render() {
     const plan = store.currentPlan();
-    if (!plan) return clear(root, h('div', { class: 'tcell' }, h('div', { class: 'tcell-title' }, 'Working out your build...')));
+    if (!plan) return clear(root, h('div', { class: 'tcell' }, h('div', { class: 'tcell-title' }, t('ui.common.working_out_your_build'))));
     const L = Object.fromEntries(plan.limits.map(l => [l.id, l]));
-    const est = l => (l && l.estimate ? 'about ' : '');
+    const est = l => (l && l.estimate ? (t('ui.common.about') + ' ') : '');
     const cells = [];
 
     // main memory
@@ -60,8 +61,8 @@ export function mountBars(root) {
       const cartOn = plan.target === 'cart';
       const mainMax = cartOn ? SPARE_RAM : ram.max;
       const mainUsed = cartOn ? Math.min(used, SPARE_RAM) : used;
-      cells.push(cell('Main memory', [{ cap: 'used', val: ratio(mainUsed, mainMax, ram.estimate), bar: bar(mainUsed, mainMax, 'the spare main memory') }],
-        [`The build's own memory use is ${est(ram)}${fmtBytes(used)}; about ${fmtBytes(spare)} of the Saturn's main memory is free in every scene measured.`,
+      cells.push(cell(t('ui.bars.main_memory'), [{ cap: t('ui.bars.used'), val: ratio(mainUsed, mainMax, ram.estimate), bar: bar(mainUsed, mainMax, t('ui.bars.the_spare_main_memory')) }],
+        [t('ui.bars.the_build_s_own_memory_use', { estimate: est(ram), used: fmtBytes(used), spare: fmtBytes(spare) }),
           `limits.ram: ${used} of ${ram.max} bytes${ram.estimate ? ' (estimate)' : ''}`], worst(mainUsed / mainMax)));
     }
     // the 4 MB RAM cartridge
@@ -69,19 +70,19 @@ export function mountBars(root) {
     if (cart) {
       const cartOn = plan.target === 'cart' && L.ram;
       const used = cartOn ? Math.max(0, (L.ram.value || 0) - SPARE_RAM) : 0, cmax = 4194304;
-      cells.push(cell('RAM cartridge', cartOn
-        ? [{ cap: 'used', val: ratio(used, cmax, L.ram.estimate), bar: bar(used, cmax, 'the 4 MB RAM cartridge') }]
-        : [{ cap: cart.text || 'Not used', val: plan.needs_cart ? 'needed' : 'none', bar: bar(plan.needs_cart ? 1 : 0, 1, 'whether the build needs the RAM cartridge') }],
+      cells.push(cell(t('ui.bars.ram_cartridge'), cartOn
+        ? [{ cap: t('ui.bars.used'), val: ratio(used, cmax, L.ram.estimate), bar: bar(used, cmax, t('ui.bars.the_4_mb_ram_cartridge')) }]
+        : [{ cap: cart.text || t('ui.bars.not_used'), val: plan.needs_cart ? t('ui.bars.needed') : t('ui.common.none'), bar: bar(plan.needs_cart ? 1 : 0, 1, t('ui.bars.whether_the_build_needs_the_ram')) }],
         [cart.text ? `${cart.text}.` : '', `target: ${plan.target}; needs_cart: ${!!plan.needs_cart}`], cartOn ? worst(used / cmax) : plan.needs_cart ? 'near' : 'fine'));
     }
     // the save size against the internal memory and the backup cartridge
     const save = L.save;
     if (save) {
-      const sv = store.catalog.save_targets, v = save.value || 0, onInternal = plan.save_target === 'internal';
-      cells.push(cell('Save size', [
-        { cap: 'internal', val: ratio(v, sv.internal.bytes, save.estimate), bar: bar(v, sv.internal.bytes, 'the internal memory'), dim: !onInternal },
-        { cap: 'backup cart', val: ratio(v, sv.external.bytes, save.estimate), bar: bar(v, sv.external.bytes, 'the backup cartridge'), dim: onInternal },
-      ], [`One save is ${est(save)}${fmtBytes(v)}. It must fit the place saves go: ${sv[plan.save_target].name.toLowerCase()} (chosen); the other is shown for comparison.`,
+      const sv = store.catalog.save_targets, v = save.value || 0, onInternal = plan.save_target === t('ui.bars.internal');
+      cells.push(cell(t('ui.bars.save_size'), [
+        { cap: t('ui.bars.internal'), val: ratio(v, sv.internal.bytes, save.estimate), bar: bar(v, sv.internal.bytes, t('ui.bars.the_internal_memory')), dim: !onInternal },
+        { cap: t('ui.bars.backup_cart'), val: ratio(v, sv.external.bytes, save.estimate), bar: bar(v, sv.external.bytes, t('ui.bars.the_backup_cartridge')), dim: onInternal },
+      ], [t('ui.bars.one_save_is_estimate_size_it', { estimate: est(save), size: fmtBytes(v), save_target: sv[plan.save_target].name.toLowerCase() }),
         `limits.save: ${v} bytes; internal ${sv.internal.bytes}, backup ${sv.external.bytes} (estimate)`],
         worst(v / (sv[plan.save_target].bytes || 1))));
     }
@@ -89,10 +90,10 @@ export function mountBars(root) {
     const disc = L.disc;
     if (disc) {
       const v = disc.value || 0;
-      cells.push(cell('Disc image', [
-        { cap: '74 min', val: miRatio(v, CD74, disc.estimate), bar: bar(v, CD74, 'a 74 minute CD-R') },
-        { cap: '80 min', val: miRatio(v, CD80, disc.estimate), bar: bar(v, CD80, 'an 80 minute CD-R') },
-      ], [`The image is ${est(disc)}${fmtMiB(v)}. ${v > CD80 ? 'Too big for a CD-R.' : v > CD74 ? 'Fits an 80 minute CD-R only.' : 'Fits either CD-R.'}`,
+      cells.push(cell(t('ui.bars.disc_image'), [
+        { cap: '74 min', val: miRatio(v, CD74, disc.estimate), bar: bar(v, CD74, t('ui.bars.a_74_minute_cd_r')) },
+        { cap: '80 min', val: miRatio(v, CD80, disc.estimate), bar: bar(v, CD80, t('ui.bars.an_80_minute_cd_r')) },
+      ], [t('ui.bars.the_image_is_estimate_size_verdict', { estimate: est(disc), size: fmtMiB(v), verdict: v > CD80 ? t('ui.bars.too_big_for_a_cd_r') : v > CD74 ? t('ui.bars.fits_an_80_minute_cd_r') : t('ui.bars.fits_either_cd_r') }),
         `limits.disc: ${v} MiB of ${CD74} / ${CD80}${disc.estimate ? ' (estimate from docs/DISC_BUDGET.md)' : ''}`], worst(v / CD80)));
     }
     clear(root, cells);

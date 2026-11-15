@@ -5,30 +5,31 @@ import { store } from '../store.js';
 import { output, build } from './summary.js';
 import { mountLog } from './log.js';
 import { clearToBuild } from './pause.js';
+import { t } from '../wording.js';
 
 export function mountBuildStep(page) {
   const left = h('section', { class: 'panel wiz-left', 'aria-labelledby': 'bd-h1' });
-  const logPane = h('section', { class: 'pane-log panel-log', 'aria-label': 'Build log' });
-  page.append(h('div', { class: 'wiz-cols build-cols' }, left, h('section', { class: 'panel wiz-right log-panel', 'aria-label': 'Build log' }, logPane)));
+  const logPane = h('section', { class: 'pane-log panel-log', 'aria-label': t('ui.common.build_log') });
+  page.append(h('div', { class: 'wiz-cols build-cols' }, left, h('section', { class: 'panel wiz-right log-panel', 'aria-label': t('ui.common.build_log') }, logPane)));
   mountLog(logPane);
 
   function render() {
     const plan = store.currentPlan(), cat = store.catalog;
-    if (!plan || !cat) return clear(left, h('p', { class: 'muted' }, 'Working out your build...'));
+    if (!plan || !cat) return clear(left, h('p', { class: 'muted' }, t('ui.common.working_out_your_build')));
     const p = cat.items[plan.template];
     const running = store.job && store.job.status === 'running';
     clear(left,
-      h('h3', { class: 'gold', id: 'bd-h1' }, 'Build the image'),
+      h('h3', { class: 'gold', id: 'bd-h1' }, t('ui.build.build_the_image')),
       h('div', { class: 'template-card' },
         h('div', { class: 'pname' }, icon('layers'), p.name, h('span', { style: { marginLeft: 'auto' } }, badgeFor(p.status))),
-        h('div', { class: 'muted small' }, `${plan.on.length} changes on; built for ${cat.targets[plan.target].name.toLowerCase()}.`)),
+        h('div', { class: 'muted small' }, t('ui.build.count_changes_on_built_for_target', { count: plan.on.length, target: cat.targets[plan.target].name.toLowerCase() }))),
       output(plan),
       h('div', { class: 'build-box' },
         h('button', { class: 'btn btn-primary btn-big', type: 'button', disabled: !plan.can_build || running, onclick: async () => { if (await clearToBuild()) build(store.currentPlan() || plan); } },
-          running ? [h('span', { class: 'spinner' }), 'Building...'] : [icon('play'), p.status === 'planned' ? `${p.name} is planned` : 'Build']),
+          running ? [h('span', { class: 'spinner' }), t('ui.build.building')] : [icon('play'), p.status === 'planned' ? t('ui.build.name_is_planned', { name: p.name }) : t('ui.common.build')]),
         plan.reasons.length ? h('ul', { class: 'reasons' }, plan.reasons.slice(0, 3).map(r => h('li', null, r)),
-          plan.reasons.length > 3 ? h('li', { class: 'muted' }, `and ${plan.reasons.length - 3} more`) : null) :
-          h('p', { class: 'muted small', style: { margin: 0 } }, 'Writes a .cue and its .bin tracks you can open in an emulator.')));
+          plan.reasons.length > 3 ? h('li', { class: 'muted' }, t('ui.build.and_more_more', { more: plan.reasons.length - 3 })) : null) :
+          h('p', { class: 'muted small', style: { margin: 0 } }, t('ui.build.writes_a_cue_and_its_bin'))));
   }
   ['plan', 'job'].forEach(ev => store.on(ev, render));
   render();

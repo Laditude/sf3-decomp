@@ -1,6 +1,7 @@
 // Everything the page asks of the builder goes through here. In a browser that is the local server (/api/...);
 // in a desktop window (pywebview, later) the native file dialogs come from the window's own API when it offers them.
 
+import { t } from './wording.js';
 async function call(method, path, body) {
   const r = await fetch(path, {
     method,
@@ -9,7 +10,7 @@ async function call(method, path, body) {
   });
   let data = null;
   try { data = await r.json(); } catch (e) { /* empty */ }
-  if (!r.ok) throw new Error((data && data.error) || `The builder answered ${r.status}`);
+  if (!r.ok) throw new Error((data && data.error) || t('ui.app.the_builder_answered_status', { status: r.status }));
   return data;
 }
 

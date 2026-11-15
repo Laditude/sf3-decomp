@@ -4,6 +4,7 @@
 
 import { api } from './api.js';
 import { debounce } from './dom.js';
+import { t } from './wording.js';
 
 const listeners = {};
 
@@ -175,9 +176,9 @@ export const store = {
   // a choice saved by "Export Selection": {format, template, enabled, settings, target, save_target}. Unknown ids are dropped
   // and reported, a Core or locked item stays as it is. Returns {template, kept, dropped}
   importSelection(obj) {
-    if (!obj || obj.format !== 'sf3sync-selection' || !Array.isArray(obj.enabled)) throw new Error('That file is not a selection saved by the builder.');
-    const t = this.item(obj.template);
-    if (t && t.kind === 'template' && !(t.developer && !this.showDeveloper())) this.template = t.id;
+    if (!obj || obj.format !== 'sf3sync-selection' || !Array.isArray(obj.enabled)) throw new Error(t('ui.app.that_file_is_not_a_selection'));
+    const tpl = this.item(obj.template);
+    if (tpl && tpl.kind === 'template' && !(tpl.developer && !this.showDeveloper())) this.template = tpl.id;
     const ids = obj.enabled.filter(id => { const m = this.item(id); return m && m.kind === 'mod' && !(m.developer && !this.showDeveloper()); });
     this.enabledBy[this.template] = ids;
     this.disabledBy[this.template] = Array.isArray(obj.disabled) ? obj.disabled.filter(id => this.isOptionalCore(id)) : [];

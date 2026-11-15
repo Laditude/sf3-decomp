@@ -6,6 +6,7 @@ import { h, clear, icon, toast } from '../dom.js';
 import { store } from '../store.js';
 import { api, pick } from '../api.js';
 import { textLanguage } from './common.js';
+import { t } from '../wording.js';
 
 const TILE_ICON = { definitive: 'layers', enhanced: 'sliders', base: 'box', 'complete-s1': 'disc', 'complete-s2': 'disc', 'complete-s3': 'disc', 'complete-pd': 'disc' };
 
@@ -18,10 +19,10 @@ const hasArt = f => !!(store.info && (store.info.art || []).includes(f));
 const artUrl = f => `url("/art/${f}")`;
 
 const EXPECT = {
-  S1: 'the US release, MK-81383 version 1.001',
-  S2: 'the Japanese disc, GS-9188 version 2.000',
-  S3: 'the Japanese disc, GS-9203 version 1.001',
-  PD: 'the Japanese disc, 6106979 version 1.000',
+  S1: t('ui.common.the_us_release_mk_81383_version'),
+  S2: t('ui.common.the_japanese_disc_gs_9188_version'),
+  S3: t('ui.common.the_japanese_disc_gs_9203_version'),
+  PD: t('ui.common.the_japanese_disc_6106979_version_1'),
 };
 
 export function mountLink(page) {
@@ -88,7 +89,7 @@ export function mountLink(page) {
     const tiles = all.filter(m => BIG.has(m.id)).concat(all.filter(m => !BIG.has(m.id)));
     const cur = store.templateItem();
     const choose = (m) => { store.setTemplate(m.id); render(); };
-    const grid = h('div', { class: 'tiles', role: 'radiogroup', 'aria-label': 'Template' }, tiles.map(m => {
+    const grid = h('div', { class: 'tiles', role: 'radiogroup', 'aria-label': t('ui.common.template') }, tiles.map(m => {
       const big = BIG.has(m.id);
       const file = ART[m.id] ? ART[m.id] + (big ? '.webp' : '_card.webp') : null;
       const art = file && hasArt(file) ? file : (ART[m.id] && hasArt(ART[m.id] + '_card.webp') ? ART[m.id] + '_card.webp' : null);
@@ -104,17 +105,17 @@ export function mountLink(page) {
         if (n) { e.preventDefault(); choose(n); requestAnimationFrame(() => { const t = page.querySelector(`[data-k="t:${CSS.escape(n.id)}"]`); if (t) t.focus(); }); }
       },
     }, art ? null : icon(TILE_ICON[m.id] || 'layers', 'tile-icon'), h('span', { class: 'tile-name' }, m.name),
-      m.status === 'planned' ? h('span', { class: 'tile-tag' }, 'Planned') : null,
-      m.developer ? h('span', { class: 'tile-tag dev' }, 'Developer') : null);
+      m.status === 'planned' ? h('span', { class: 'tile-tag' }, t('ui.common.planned')) : null,
+      m.developer ? h('span', { class: 'tile-tag dev' }, t('ui.link.developer')) : null);
     }));
     const need = cur ? (cur.discs || []).map(s => store.catalog.slots[s]) : [];
     return [
-      h('h3', { class: 'gold', id: 'link-h-tpl' }, 'Select a template'),
+      h('h3', { class: 'gold', id: 'link-h-tpl' }, t('ui.link.select_a_template')),
       grid,
       cur ? h('div', { class: 'tpl-note' },
         h('p', null, cur.summary),
-        need.length ? h('p', { class: 'small muted' }, 'Needs: ', need.join(', '), '.') : null,
-        cur.status === 'planned' ? h('p', { class: 'small planned-note' }, icon('info'), ' Planned: you can plan with it, but it can\'t be built yet.') : null) : null,
+        need.length ? h('p', { class: 'small muted' }, (t('ui.link.needs') + ' '), need.join(', '), '.') : null,
+        cur.status === 'planned' ? h('p', { class: 'small planned-note' }, icon('info'), (' ' + t('ui.link.planned_you_can_plan_with_it'))) : null) : null,
     ];
   }
 
@@ -122,37 +123,37 @@ export function mountLink(page) {
   function field({ key, label, tag, value, placeholder, mark, detail, onSet, browse, readonly, button }) {
     const inp = h('input', { class: 'input mono', value: value || '', placeholder, readonly: readonly || undefined, dataset: { k: key },
       'aria-label': label, onchange: e => onSet && onSet(e.target.value.trim()) });
-    const m = { ok: ['checkCircle', 'Right'], bad: ['xCircle', 'Problem'], warn: ['alert', 'Check this'], none: ['dots', 'Not set'] }[mark || 'none'];
+    const m = { ok: ['checkCircle', t('ui.link.right')], bad: ['xCircle', t('ui.common.problem')], warn: ['alert', t('ui.link.check_this')], none: ['dots', t('ui.link.not_set')] }[mark || 'none'];
     return h('div', { class: 'lf' },
       h('div', { class: 'lf-label' }, h('span', null, label), tag),
       h('div', { class: 'lf-row' },
         h('div', { class: 'lf-input ' + (mark || 'none') }, h('span', { class: 'lf-mark', title: m[1] }, icon(m[0]), h('span', { class: 'sr' }, m[1])), inp),
-        button || h('button', { class: 'btn', type: 'button', dataset: { k: key + ':b' }, 'aria-label': `Browse for ${label}`, onclick: async () => {
+        button || h('button', { class: 'btn', type: 'button', dataset: { k: key + ':b' }, 'aria-label': t('ui.link.browse_for_label', { label }), onclick: async () => {
           try { const p = await pick(browse.kind, inp.value, browse.title); if (p) onSet(p); } catch (e) { toast(e.message); }
-        } }, 'Browse')),
+        } }, t('ui.common.browse'))),
       detail ? h('div', { class: 'lf-detail ' + (mark === 'bad' ? 'bad' : mark === 'warn' ? 'warn' : '') }, detail) : null);
   }
 
   function discField(slot) {
     const d = store.discs && store.discs.discs[slot];
-    const t = store.templateItem();
-    const needed = t && (t.discs || []).includes(slot);
+    const tpl = store.templateItem();
+    const needed = tpl && (tpl.discs || []).includes(slot);
     let mark = 'none', detail = '';
     if (d) {
       const set = d.path && d.path !== '.';
       const wrong = d.state === 'ok' && d.slot !== slot;
-      if (wrong) { mark = 'bad'; detail = `This is ${store.catalog.slots[d.slot]}, not ${store.catalog.slots[slot]}.`; }
+      if (wrong) { mark = 'bad'; detail = t('ui.link.this_is_found_not_slot', { found: store.catalog.slots[d.slot], slot: store.catalog.slots[slot] }); }
       else if (d.state === 'ok') { mark = 'ok'; detail = d.summary; }
       else if (d.state === 'other-version') { mark = 'warn'; detail = d.message || d.summary; }
-      else if (!set) { mark = 'none'; detail = `Either the original disc (${EXPECT[slot]}) or the translation's English image of it.`; }
-      else { mark = 'bad'; detail = d.message || d.summary || 'Not found.'; }
+      else if (!set) { mark = 'none'; detail = t('ui.link.either_the_original_disc_expected_disc', { expected_disc: EXPECT[slot] }); }
+      else { mark = 'bad'; detail = d.message || d.summary || t('ui.link.not_found'); }
     }
     return field({
-      key: 'disc:' + slot, label: store.catalog.slots[slot], placeholder: 'Path to the .cue, .bin or .iso',
-      tag: needed ? h('span', { class: 'badge accent' }, `Needed by ${t.name}`) : h('span', { class: 'badge' }, `Not used by ${t ? t.name : 'this template'}`),
+      key: 'disc:' + slot, label: store.catalog.slots[slot], placeholder: t('ui.common.path_to_the_cue_bin_or'),
+      tag: needed ? h('span', { class: 'badge accent' }, t('ui.link.needed_by_name', { name: tpl.name })) : h('span', { class: 'badge' }, t('ui.link.not_used_by_name', { name: tpl ? tpl.name : t('ui.link.this_template') })),
       value: d && d.path && d.path !== '.' ? d.path : '', mark, detail,
       onSet: async p => { try { const r = await store.setDisc(slot, p); if (r.state !== 'ok') toast(`${store.catalog.slots[slot]}: ${r.message || r.summary}`); } catch (e) { toast(e.message); } },
-      browse: { kind: 'disc', title: `Choose your ${store.catalog.slots[slot]} disc image` },
+      browse: { kind: 'disc', title: t('ui.link.choose_your_slot_disc_image', { slot: store.catalog.slots[slot] }) },
     });
   }
 
@@ -160,13 +161,13 @@ export function mountLink(page) {
     const p = store.discs && store.discs.patch;
     const set = p && p.path && p.path !== '.';
     const f = field({
-      key: 'patch', label: 'Translation patch folder', placeholder: "The patcher's Patches folder",
-      tag: h('span', { class: 'badge' }, p && p.state === 'ok' ? 'Linked' : 'Not linked'),
+      key: 'patch', label: t('ui.common.translation_patch_folder'), placeholder: t('ui.common.the_patcher_s_patches_folder'),
+      tag: h('span', { class: 'badge' }, p && p.state === 'ok' ? t('ui.link.linked') : t('ui.link.not_linked')),
       value: set ? p.path : '', mark: !p ? 'none' : p.state === 'ok' ? 'ok' : set ? 'bad' : 'none',
-      detail: !p ? '' : p.state === 'ok' ? `English text and the engine changes it needs (${p.items.length} patch items found). Nothing else from the patcher is used.` :
-        set ? (p.message || 'Not found.') : 'English text and the engine changes it needs. Your own download from the SF3 Translation Project: the builder never supplies it.',
+      detail: !p ? '' : p.state === 'ok' ? t('ui.link.english_text_and_the_engine_changes', { count: p.items.length }) :
+        set ? (p.message || t('ui.link.not_found')) : t('ui.link.english_text_and_the_engine_changes_2'),
       onSet: async x => { try { await store.setPatch(x); } catch (e) { toast(e.message); } },
-      browse: { kind: 'folder', title: "Choose the translation's Patches folder" },
+      browse: { kind: 'folder', title: t('ui.common.choose_the_translation_s_patches_folder') },
     });
     // the translation's Option "Voice language priority", saved like any mod Option; only when the folder is linked (the entry is in the plan then)
     const tr = store.item('translation');
@@ -177,7 +178,7 @@ export function mountLink(page) {
         h('span', { class: 'small' }, vs.label + ':'),
         vs.choices.map(c => h('label', { class: 'check' },
           h('input', { type: 'radio', name: 'voice-language', checked: cur === c.value, dataset: { k: 'voice:' + c.value }, onchange: () => store.setSetting('translation', 'voice_language', c.value) }), c.label))),
-        h('div', { class: 'lf-detail' }, 'The chosen language is used; a clip missing in it falls back to the other. Used when voice handling is built.'));
+        h('div', { class: 'lf-detail' }, t('ui.link.the_chosen_language_is_used_a')));
     }
     return f;
   }
@@ -186,36 +187,36 @@ export function mountLink(page) {
     const s = store.settings || {};
     const plan = store.currentPlan();
     return field({
-      key: 'output', label: 'Output folder', placeholder: 'Where the finished disc image goes',
+      key: 'output', label: t('ui.link.output_folder'), placeholder: t('ui.link.where_the_finished_disc_image_goes'),
       value: s.output_dir || '', mark: s.output_dir ? 'ok' : 'bad',
-      detail: plan && plan.output_name ? `The image is named "${plan.output_name}" (a .cue and its .bin tracks).` : 'The finished .cue and .bin tracks go here.',
+      detail: plan && plan.output_name ? t('ui.link.the_image_is_named_output_name', { output_name: plan.output_name }) : t('ui.link.the_finished_cue_and_bin_tracks'),
       onSet: x => store.saveSettings({ output_dir: x }),
-      browse: { kind: 'folder', title: 'Where should the builder save the disc image?' },
+      browse: { kind: 'folder', title: t('ui.common.where_should_the_builder_save_the') },
     });
   }
 
   function workField() {
     return field({
-      key: 'work', label: 'Work folder', value: store.info.data_dir || '', mark: store.info.data_dir ? 'ok' : 'none', readonly: true,
-      detail: "The builder's own files: your settings, your mods and the cache of what it has already rebuilt. Where it lives depends on how the builder was started, so it is shown, not changed here.",
-      button: h('button', { class: 'btn', type: 'button', 'aria-label': 'Show the work folder', onclick: () => api.reveal(store.info.data_dir) }, 'Show'),
+      key: 'work', label: t('ui.link.work_folder'), value: store.info.data_dir || '', mark: store.info.data_dir ? 'ok' : 'none', readonly: true,
+      detail: t('ui.link.the_builder_s_own_files_your'),
+      button: h('button', { class: 'btn', type: 'button', 'aria-label': t('ui.link.show_the_work_folder'), onclick: () => api.reveal(store.info.data_dir) }, t('ui.common.show')),
     });
   }
 
   function folderPanel() {
     const lang = textLanguage();
     return [
-      h('h3', { class: 'gold', id: 'link-h-disc' }, 'Link your discs'),
-      h('p', { class: 'small muted lead-s' }, 'The builder reads the game from your own discs; nothing from Sega comes with it. Each slot takes the original disc or the translation\'s English image of it. ',
-        h('a', { href: '#discs' }, 'Look for discs in a folder')),
+      h('h3', { class: 'gold', id: 'link-h-disc' }, t('ui.link.link_your_discs')),
+      h('p', { class: 'small muted lead-s' }, (t('ui.link.the_builder_reads_the_game_from') + ' '),
+        h('a', { href: '#discs' }, t('ui.link.look_for_discs_in_a_folder'))),
       ['S1', 'S2', 'S3', 'PD'].map(discField),
       patchField(),
       h('hr', { class: 'wiz-rule' }),
-      h('h3', { class: 'gold' }, 'Folders'),
+      h('h3', { class: 'gold' }, t('ui.link.folders')),
       outputField(),
       workField(),
       h('hr', { class: 'wiz-rule' }),
-      h('h3', { class: 'gold' }, 'Text language'),
+      h('h3', { class: 'gold' }, t('ui.link.text_language')),
       h('div', { class: 'lang-row' },
         h('span', { class: 'lang-flag ' + lang.code.toLowerCase(), 'aria-hidden': 'true' }, lang.code),
         h('div', null, h('b', null, lang.label), h('div', { class: 'small muted' }, lang.note))),

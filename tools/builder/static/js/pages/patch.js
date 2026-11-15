@@ -4,6 +4,7 @@
 import { h, clear, icon } from '../dom.js';
 import { api } from '../api.js';
 import { store } from '../store.js';
+import { t } from '../wording.js';
 
 export function mountPatch(view) {
   const page = h('div', { class: 'page' });
@@ -13,37 +14,35 @@ export function mountPatch(view) {
   function render() {
     clear(page,
       h('div', { class: 'page-head' },
-        h('div', null, h('h2', null, 'Patch an image ', h('span', { class: 'badge planned', style: { verticalAlign: '4px' } }, 'Planned')),
-          h('p', { class: 'lead' }, 'Change the mods on an image the builder already made, without building it again from your discs. ' +
-            'Your image stays as it is; the patched one is saved beside it.'))),
+        h('div', null, h('h2', null, (t('ui.patch.patch_an_image') + ' '), h('span', { class: 'badge planned', style: { verticalAlign: '4px' } }, t('ui.common.planned'))),
+          h('p', { class: 'lead' }, t('ui.patch.change_the_mods_on_an_image')))),
       h('div', { class: 'steps' },
-        step('Choose an image', 'One the builder made. It keeps a note beside each image of what went into it.'),
-        step('See what\'s in it', 'The template, the mods and their options, and the discs it came from.'),
-        step('Add or remove mods', 'Mods that change the game\'s data (text, pictures, tables) can be patched in. Mods that change ' +
-          'the game\'s code need a new build; the builder says which.'),
-        step('Write the new image', 'Saved beside the old one, with its own note.')),
-      h('div', { class: 'section-title' }, h('h3', null, 'Images the builder made'),
-        builds ? h('span', { class: 'muted small' }, 'in ', h('code', null, builds.folder || '?')) : null),
+        step(t('ui.patch.choose_an_image'), t('ui.patch.one_the_builder_made_it_keeps')),
+        step(t('ui.patch.see_what_s_in_it'), t('ui.patch.the_template_the_mods_and_their')),
+        step(t('ui.patch.add_or_remove_mods'), t('ui.patch.mods_that_change_the_game_s')),
+        step(t('ui.patch.write_the_new_image'), t('ui.patch.saved_beside_the_old_one_with'))),
+      h('div', { class: 'section-title' }, h('h3', null, t('ui.common.images_the_builder_made')),
+        builds ? h('span', { class: 'muted small' }, (t('ui.patch.in') + ' '), h('code', null, builds.folder || '?')) : null),
       list());
   }
 
   function step(title, text) { return h('div', { class: 'step' }, h('h3', null, title), h('p', null, text)); }
 
   function list() {
-    if (!builds) return h('p', { class: 'muted' }, 'Looking...');
+    if (!builds) return h('p', { class: 'muted' }, t('ui.common.looking'));
     if (!builds.builds.length) return h('div', { class: 'callout' }, icon('info'), h('div', null,
-      'None yet. Images you build in the Build tab show up here.'));
+      t('ui.patch.none_yet_images_you_build_in')));
     const items = (store.catalog && store.catalog.items) || {};
     return h('div', { class: 'table-wrap' }, h('table', { class: 'list' },
-      h('thead', null, h('tr', null, h('th', null, 'Image'), h('th', null, 'Template'), h('th', null, 'Built'), h('th', null, 'Changes'), h('th', null, ''))),
+      h('thead', null, h('tr', null, h('th', null, t('ui.common.image')), h('th', null, t('ui.common.template')), h('th', null, t('ui.common.built')), h('th', null, t('ui.patch.changes')), h('th', null, ''))),
       h('tbody', null, builds.builds.map(b => h('tr', null,
-        h('td', null, h('div', null, b.image), b.image_ok ? null : h('div', { class: 'small muted' }, 'The image is no longer there.')),
+        h('td', null, h('div', null, b.image), b.image_ok ? null : h('div', { class: 'small muted' }, t('ui.patch.the_image_is_no_longer_there'))),
         h('td', null, b.template_name || b.template),
         h('td', null, (b.built || '').replace('T', ' ')),
-        h('td', null, (b.mods || []).length ? `${b.mods.length}` : 'none'),
+        h('td', null, (b.mods || []).length ? `${b.mods.length}` : t('ui.common.none')),
         h('td', { style: { textAlign: 'right', whiteSpace: 'nowrap' } },
-          h('button', { class: 'btn btn-sm', type: 'button', onclick: () => api.reveal(b.image_path) }, icon('folderOpen'), 'Show'), ' ',
-          h('button', { class: 'btn btn-sm', type: 'button', disabled: true, title: 'Planned' }, icon('patch'), 'Patch')))))));
+          h('button', { class: 'btn btn-sm', type: 'button', onclick: () => api.reveal(b.image_path) }, icon('folderOpen'), t('ui.common.show')), ' ',
+          h('button', { class: 'btn btn-sm', type: 'button', disabled: true, title: t('ui.common.planned') }, icon('patch'), t('ui.patch.patch'))))))));
   }
 
   async function refresh() { try { builds = await api.builds(); } catch (e) { builds = { builds: [] }; } render(); }
