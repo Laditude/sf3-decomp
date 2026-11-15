@@ -15,7 +15,7 @@ S3,engine,decomp/s3/x007.c,532-550,x007_unit_sheet_load,0605CCE0,table 192 x 4 b
 S3,engine,decomp/s3/x017.c,112,NPC_FACES (monster portrait list),0608E8C8,"s16 classes per FACE64M slot, 999 ends a group, -1 ends the list",compare,manual,~45 ids,sentinel 999 caps ids below 999,,phase 2: the reader x017_npc_face passes MON_ID(r); phase 5: DONE 15 Nov 2026 (the look row's portrait column: no 999 groups and no -1 end in the bank; the list stays for a type without a row)
 S3,engine,decomp/s3/x008.c,3489-3497,x008_portrait_of,0605C374,copy of the same list,compare,manual,~45 ids,must be changed with X017,,phase 2: converted (MON_ID); phase 5: DONE 15 Nov 2026 (as X017)
 S3,engine,decomp/s3/x013.c,1633,BONUS_LIST (kinds 5-8),06086C98 / CB8 / CDC / CF8,"u8 lists, 0 ends",compare to U_CLASS,manual,33 / 24 / 11 ids,0 ends the list; id 0 unusable and ids are bytes,,phase 2: the compare is MON_ID(rb); phase 5: DONE 15 Nov 2026 (the look row's category bits 5-8: no 0-ended lists in the bank; the lists stay for a type without a row)
-S3,engine,decomp/s3/x003.c,1329,x003_expand (text code 0x12),060398B4,message 0x648 + +0x78,index (message id),manual,all monsters,names 0x648-0x71A; 0x71B is the special names: no room to grow in place,,phase 2: converted (MON_ID); the names block: phase 6
+S3,engine,decomp/s3/x003.c,1329,x003_expand (text code 0x12),060398B4,message 0x648 + +0x78,index (message id),manual,all monsters,names 0x648-0x71A; 0x71B is the special names: no room to grow in place,,phase 2: converted (MON_ID); phase 6: DONE 15 Nov 2026 (MON_NAME_MSG: 0x648 + id below 212; from 212 the mark 0x6400 + id that x003_open / x003_open2 answer from the resident name block 0x060F9600 the bank's names section fills)
 S3,engine,decomp/s3/x045.c,65-108,"x045_model_2090, x045_voice_id",0x060A0000 module,"ids 0x70,0x80,0xA7,0x9C,0x90; models 0x203F,0x208D-0x2090",compare,manual,5 ids,voice clips by monster id,,phase 2: both compares are MON_LEGACY (voices keyed by legacy ids)
 S3,scene,decomp/s3/scenes/lib_battle1.c,1116-1134,sc_monsters_drop,06061BEC,u8 list sc_drop_monsters[6],compare (id == list[k]),manual,X1BTL306,scene data table of ids,,phase 2: converted (MON_LEGACY; the list widens with its scene)
 PD,scene library,decomp/pd/scenes/lib_scnpipe_pd.c,102,,,,copy to a variable,override,,,,
@@ -73,7 +73,7 @@ S3,scene,decomp/s3/scenes/x1jasn00.c,523,,,,,override,class tier test (character
 S3,scene,decomp/s3/scenes/x1lecha.c,1772,,,,,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
 S3,scene,decomp/s3/scenes/x1lecha.c,1773,,,,,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
 S3,engine,decomp/s3/x002.c,330,,,,pass to a call,override,,,,
-S3,engine,decomp/s3/x003.c,1333,,,message 0x648 + +0x78,index (message id),override,all monsters,,,
+S3,engine,decomp/s3/x003.c,1345,,,message 0x648 + +0x78,index (message id),override,all monsters,,,
 S3,engine,decomp/s3/x007.c,554,,,,pass to a call,override,,,,
 S3,engine,decomp/s3/x007.c,1812,,,,pass to a call,override,,,,
 S3,engine,decomp/s3/x007.c,2660,,,,,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
