@@ -1,0 +1,408 @@
+"""S3-layout originals made from the Premium Disc's own files (docs/PD_STANDALONE.md, 15 Nov 2026).
+
+Our engine C is S3's. Its builds start from an original file in S3's layout: hybrid.py's ORIGINAL (1ST: the libraries'
+code the C doesn't cover yet, its data), relink_modules' module data (the export table, the islands, the tables after
+the code). For the Definitive Standalone: Premium Disc those files are made from the player's PD disc alone: each PD
+file's bytes moved to S3's places and its address words re-pointed, by a recipe (data/pd_standalone/bases.json).
+
+A recipe holds offsets, never disc bytes:
+  segments  [S3 offset, PD offset, length]: the PD's bytes that go to S3's places;
+  fill      [S3 offset, length, byte]: S3's bytes the PD has no counterpart for (a byte we choose, 0 or a terminator);
+  add       [S3 offset, width, delta]: an address (or a message id) the PD names otherwise: the PD's value + delta;
+  fileid    [S3 offset, width]: a file id: the PD's id -> its name on the PD disc -> S3's id for that name
+            (data/pd_standalone/s3_files.json: S3's root directory, names in id order; names only).
+Every other byte is the PD's own (where the PD's data differs from S3's, the PD's value stays: the PD's content).
+
+    python -I tools/decomp/pd_base.py make [FILE ...] [--out DIR]   build time: the PD disc + the recipes -> DIR
+                                                                    (default Work/pdstand/base; FILE e.g. 1ST.BIN X002.BIN)
+    python -I tools/decomp/pd_base.py derive [FILE ...]             development: both discs -> the recipes (and the
+                                                                    S3 file-name table)
+    python -I tools/decomp/pd_base.py verify [FILE ...]             development: make, then each file against S3's:
+                                                                    the bytes that differ, by kind (Work/pdstand/base/verify.txt)
+    python -I tools/decomp/pd_base.py textmap                       development: S3's shared text ids -> the PD's
+                                                                    (data/pd_standalone/shared_text.json; shared_strings()
+                                                                    builds the shared part from the PD's own bank)
+    python -I tools/decomp/pd_base.py addrs                         development: every address in 1ST's range the C
+                                                                    names, its part, the PD's shift there, and whether the
+                                                                    PD-made 1ST holds S3's bytes (docs/pd_standalone_1st_addrs.csv)
+
+derive is run once on the developer's discs (S3JP GS-9203 V1.001, PDJP 6106979 V1.000); make checks the PD file's SHA-1
+against the recipe's, so another PD version is refused rather than mis-built.
+"""
+import os, sys, json, struct, hashlib, argparse, collections, difflib
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+for p in (os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools', 'text'), os.path.join(ROOT, 'tools', 'disc')):
+    if p not in sys.path: sys.path.insert(0, p)
+from paths import WORK
+
+DATA = os.path.join(ROOT, 'data', 'pd_standalone')
+RECIPES = os.path.join(DATA, 'bases.json')
+S3_FILES = os.path.join(DATA, 's3_files.json')
+OUT = os.path.join(WORK, 'pdstand', 'base')
+RELINKED = os.environ.get('PD_BASE_RELINKED') or os.path.join(WORK, 'banks', 'new_opt', 'relinked', 'manifest.json')
+# the files our builds start from: 1ST (the packed hybrid) and the engine modules (relink_modules, build_modules.MODULES)
+FILES = ['1ST.BIN'] + [f'X{n:03d}.BIN' for n in (1, 2, 3, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23,
+                                                 24, 25, 26, 27, 31, 32, 33, 35, 39, 44, 45, 46, 48, 49)]
+ANCHOR = 12                                  # bytes of a window that anchors an S3 offset to a PD offset (unique on the PD)
+RUN = 8                                      # ... in at least RUN window starts in a row with the same shift
+# S3 bytes the PD lacks whose fill is not 0: {file: [(lo, hi, byte)]}, for a fill run that starts in [lo, hi) (S3
+# addresses). 1ST 0x060217E4-0x060217EC: the sound id map (1st.c SND_IDMAP 0x06021680: per group {id, song} u16 pairs,
+# -1 ends): S3's group 0x18 has a fourth pair (0x38, 3) the PD's lacks; 0xFF ends the PD's group there as its own -1 does
+FILL_OVERRIDE = {'1ST.BIN': [(0x060217E4, 0x060217EC, 0xFF)]}
+
+
+def _x5lib():
+    import x5lib
+    return x5lib
+
+
+def disc(tag):
+    """(iso, {name: file record}) of the original disc S3 or PD (x5lib.original)"""
+    x5lib = _x5lib()
+    iso, files = x5lib.disc_files(x5lib.original(tag))
+    return iso, {f['name']: f for f in files}
+
+
+def read(iso, f):
+    return iso.read(f['lba'], f['size'])
+
+
+def ram(v):
+    """an address in work RAM-H/L (cache-through 0x2xxxxxxx folded), or None"""
+    if v >> 28 == 2: v &= 0x0FFFFFFF
+    return v if 0x06000000 <= v < 0x06100000 or 0x00200000 <= v < 0x00300000 else None
+
+
+# ---- derive ----------------------------------------------------------------------------------------------------------
+STUB = bytes.fromhex('d001402b00090009')       # an export entry: mov.l @(pc),r0; jmp @r0; nop; nop; .long target
+
+
+def export_entries(d):
+    """the entries of a module's export table: 12-byte stubs from its start (a non-stub entry between two stubs, X032's
+    data pointer at +0x54, counts as one)"""
+    k = 0
+    while 12 * (k + 1) <= len(d):
+        if d[12 * k:12 * k + 8] == STUB or d[12 * k + 12:12 * k + 20] == STUB and k: k += 1
+        else: break
+    return k
+
+
+def align(s3, pd):
+    """per S3 byte, the PD offset it comes from (None: no counterpart): unique ANCHOR-byte windows of the PD vote a
+    delta for the S3 bytes they cover; runs without a vote take their neighbours' delta (the same on both sides), or are
+    split where the bytes agree best (an insertion or deletion), or stay unmatched"""
+    idx = {}
+    for o in range(0, len(pd) - ANCHOR + 1):
+        w = pd[o:o + ANCHOR]
+        idx[w] = None if w in idx else o
+    raw = [None] * len(s3)
+    for o in range(0, len(s3) - ANCHOR + 1):
+        p = idx.get(s3[o:o + ANCHOR])
+        if p is not None: raw[o] = p - o
+    # a delta counts only where it holds for RUN window starts in a row (one window matching elsewhere by chance, a
+    # common literal or a short string, would pull its bytes to the wrong place)
+    votes = [None] * len(s3)
+    # a module's export table (12-byte entries from its start: the ABI, entry k is export k on both discs) by index:
+    # its stubs differ only in their addresses, so windows inside it match the wrong entry (X002, X032)
+    common = min(export_entries(s3), export_entries(pd))
+    for k in range(12 * common): votes[k] = 0
+    o = 0
+    while o < len(s3):
+        if raw[o] is None: o += 1; continue
+        a, d = o, raw[o]
+        while o < len(s3) and raw[o] == d: o += 1
+        if o - a >= RUN:
+            for k in range(a, min(o + ANCHOR - 1, len(s3))):
+                if votes[k] is None: votes[k] = d
+    # gaps between two shifts: matched locally first (the bytes between the two anchored runs on each side, byte runs
+    # of 4 and more in order: an export table two entries longer with a string after it, X032), then as below
+    n = len(s3)
+    k = 0
+    while k < n:
+        if votes[k] is not None: k += 1; continue
+        a = k
+        while k < n and votes[k] is None: k += 1
+        dp = votes[a - 1] if a else None
+        dn = votes[k] if k < n else None
+        if dp is None or dn is None or dp == dn or k + dn <= a + dp or (k - a) * (k + dn - a - dp) > 4000000: continue
+        sm = difflib.SequenceMatcher(None, s3[a:k], pd[a + dp:k + dn], autojunk=False)
+        for i, j, sz in sm.get_matching_blocks():
+            if sz >= 4:
+                for x in range(a + i, a + i + sz): votes[x] = dp + j - i
+    k = 0
+    while k < n:
+        if votes[k] is not None: k += 1; continue
+        a = k
+        while k < n and votes[k] is None: k += 1
+        dp = votes[a - 1] if a else None
+        dn = votes[k] if k < n else None
+        if dp is not None and dp == dn or dn is None and dp is not None:
+            for x in range(a, k): votes[x] = dp
+        elif dp is None and dn is not None:
+            for x in range(a, k): votes[x] = dn
+        elif dp is not None:
+            # split where the bytes agree best: [a, s) by dp, [s, k) by dn; when the PD has fewer bytes (dn < dp), the
+            # S3 bytes between the two runs have no counterpart: [s, s + dp - dn) unmatched
+            gap = min(dp - dn, k - a) if dp > dn else 0
+            eq = lambda x, d: 0 <= x + d < len(pd) and s3[x] == pd[x + d]
+            best, bs = a, -1
+            for s in range(a, k - gap + 1):
+                sc = sum(eq(x, dp) for x in range(a, s)) + sum(eq(x, dn) for x in range(s + gap, k))
+                if sc > bs: best, bs = s, sc
+            for x in range(a, best): votes[x] = dp
+            for x in range(best + gap, k): votes[x] = dn
+            for x in range(best, best + gap): votes[x] = 'gap'
+    return [None if v in (None, 'gap') or not 0 <= x + v < len(pd) else x + v for x, v in enumerate(votes)]
+
+
+def recipe_of(name, s3, pd, base, maps, s3id, pdname):
+    """the recipe for one file. maps: {file: (s3 base, pd base, [PD offset per S3 byte])} of the files whose addresses
+    this one names (itself, 1ST) to tell a re-pointed address from another value"""
+    src = align(s3, pd)
+    segs, fill = [], []
+    k = 0
+    while k < len(s3):
+        if src[k] is None:
+            a = k
+            while k < len(s3) and src[k] is None: k += 1
+            fill.append([a, k - a, next((b for lo, hi, b in FILL_OVERRIDE.get(name, ()) if lo <= base + a < hi), 0)])
+            continue
+        a, p = k, src[k]
+        while k < len(s3) and src[k] == p + (k - a): k += 1
+        segs.append([a, p, k - a])
+    made = bytearray(len(s3))
+    for a, p, n in segs: made[a:a + n] = pd[p:p + n]
+    for a, n, b in fill: made[a:a + n] = bytes([b]) * n
+    adds, fids = [], []
+    k = 0
+    while k + 4 <= len(s3):
+        if made[k:k + 4] == s3[k:k + 4]: k += 4 if k % 4 == 0 else 2; continue
+        if k % 4 == 0:
+            sw, mw = struct.unpack_from('>I', s3, k)[0], struct.unpack_from('>I', made, k)[0]
+            if ram(sw) and ram(mw) and abs(ram(sw) - ram(mw)) < 0x20000 and (sw >> 28) == (mw >> 28):
+                adds.append([k, 4, (sw - mw) & 0xFFFFFFFF]); made[k:k + 4] = s3[k:k + 4]; k += 4; continue
+        for h in (k, k + 2) if k % 4 == 0 else (k,):
+            sh, mh = struct.unpack_from('>H', s3, h)[0], struct.unpack_from('>H', made, h)[0]
+            if sh == mh: continue
+            if mh in pdname and s3id.get(pdname[mh]) == sh:
+                fids.append([h, 2]); made[h:h + 2] = s3[h:h + 2]
+            elif 0x100 <= sh < 0x1000 and 271 <= sh - mh <= 277:
+                adds.append([h, 2, sh - mh]); made[h:h + 2] = s3[h:h + 2]
+        k += 4 if k % 4 == 0 else 2
+    return dict(size=len(s3), base=base, pd_size=len(pd), pd_sha1=hashlib.sha1(pd).hexdigest(),
+                segments=segs, fill=fill, add=adds, fileid=fids, code=code_ranges(name, base))
+
+
+def code_ranges(name, base):
+    """[S3 offset, length] of a relinked module's code region without its islands (relink_modules' manifest, RELINKED):
+    the C replaces every byte there (relink_modules nop-fills it), so make writes nops (0x0009) instead of the PD's
+    code, which in a changed function sits where S3's other code was and would show relink's analysis branches into C
+    that aren't there (X032). 1ST (packed: its kept code is the PD's) has none"""
+    if name == '1ST.BIN' or not os.path.exists(RELINKED): return []
+    e = next((e for e in json.load(open(RELINKED)) if e['module'] + '.BIN' == name), None)
+    if not e: return []
+    out, at = [], e['lo']
+    for s, z in sorted(e['islands']) + [(e['hi'], e['hi'])]:
+        if s > at: out.append([at - base, s - at])
+        at = max(at, z)
+    return out
+
+
+def bases_of():
+    sys.path.insert(0, HERE)
+    import build_modules
+    return {(m + '.BIN'): b for m, (b, _) in build_modules.MODULES.items()}
+
+
+def derive(names):
+    iso3, f3 = disc('S3')
+    isop, fp = disc('PD')
+    s3id = {n: f['dirindex'] for n, f in f3.items()}
+    pdname = {f['dirindex']: n for n, f in fp.items()}
+    os.makedirs(DATA, exist_ok=True)
+    json.dump({'disc': 'S3JP GS-9203 V1.001: the root directory, names in id order (ids 2..)',
+               'names': [n for n, _ in sorted(s3id.items(), key=lambda x: x[1])],
+               'first_id': min(s3id.values())}, open(S3_FILES, 'w', encoding='utf-8', newline='\n'), indent=0)
+    old = json.load(open(RECIPES)) if os.path.exists(RECIPES) else {}
+    bases = bases_of()
+    for n in names:
+        s3, pd = read(iso3, f3[n]), read(isop, fp[n])
+        r = recipe_of(n, s3, pd, bases[n], {}, s3id, pdname)
+        old[n] = r
+        print(f'{n}: {len(r["segments"])} segments, {sum(x[1] for x in r["fill"])} bytes without a PD counterpart, '
+              f'{len(r["add"])} words re-pointed, {len(r["fileid"])} file ids', flush=True)
+    with open(RECIPES, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('{\n' + ',\n'.join(f'{json.dumps(k)}: {json.dumps(v, separators=(",", ":"))}' for k, v in sorted(old.items()))
+                + '\n}\n')
+
+
+# ---- make ------------------------------------------------------------------------------------------------------------
+def make_one(name, r, pd, s3id_of_name, pdname):
+    if hashlib.sha1(pd).hexdigest() != r['pd_sha1']:
+        sys.exit(f'{name}: the PD file is not the one the recipe was made for (PDJP 6106979 V1.000)')
+    out = bytearray(r['size'])
+    for a, p, n in r['segments']: out[a:a + n] = pd[p:p + n]
+    for a, n, b in r['fill']: out[a:a + n] = bytes([b]) * n
+    for a, w, d in r['add']:
+        f = '>I' if w == 4 else '>H'
+        v = struct.unpack_from(f, out, a)[0]
+        struct.pack_into(f, out, a, (v + d) & (0xFFFFFFFF if w == 4 else 0xFFFF))
+    for a, w in r['fileid']:
+        v = struct.unpack_from('>H', out, a)[0]
+        if v not in pdname or pdname[v] not in s3id_of_name:
+            sys.exit(f'{name} +{a:#x}: file id {v} names no file S3\'s order holds')
+        struct.pack_into('>H', out, a, s3id_of_name[pdname[v]])
+    for a, n in r.get('code', ()):
+        out[a:a + n] = b'\x00\x09' * (n // 2)
+    return bytes(out)
+
+
+def make(names, out):
+    recipes = json.load(open(RECIPES))
+    t = json.load(open(S3_FILES))
+    s3id_of_name = {n: t['first_id'] + k for k, n in enumerate(t['names'])}
+    isop, fp = disc('PD')
+    pdname = {f['dirindex']: n for n, f in fp.items()}
+    os.makedirs(out, exist_ok=True)
+    made = {}
+    for n in names:
+        made[n] = make_one(n, recipes[n], read(isop, fp[n]), s3id_of_name, pdname)
+        open(os.path.join(out, n), 'wb').write(made[n])
+    json.dump({'made_from': 'the PD disc (PDJP 6106979 V1.000) and data/pd_standalone/bases.json',
+               'files': {n: hashlib.sha1(d).hexdigest() for n, d in made.items()}},
+              open(os.path.join(out, 'provenance.json'), 'w'), indent=1)
+    print(f'{len(made)} files made from the PD disc -> {out}')
+    return made
+
+
+def verify(names, out):
+    made = make(names, out)
+    iso3, f3 = disc('S3')
+    recipes = json.load(open(RECIPES))
+    rep = []
+    for n in names:
+        s3, m = read(iso3, f3[n]), made[n]
+        r = recipes[n]
+        code = bytearray(len(s3))                 # the code region the relinked C replaces (nops here): not compared
+        for a, k in r.get('code', ()): code[a:a + k] = b'\1' * k
+        diff = [k for k in range(len(s3)) if s3[k] != m[k] and not code[k]]
+        gap = sum(x[1] for x in r['fill'])
+        runs = []
+        for k in diff:
+            if runs and k - runs[-1][1] <= 4: runs[-1][1] = k + 1
+            else: runs.append([k, k + 1])
+        rep.append(f'{n}: {len(diff)} bytes outside the relinked code region differ from S3\'s in {len(runs)} runs '
+                   f'({gap} bytes S3 has and the PD lacks, filled); {len(r["add"])} words re-pointed, '
+                   f'{len(r["fileid"])} file ids renumbered; code region {sum(k for _, k in r.get("code", ()))} bytes (nops)')
+        for a, b in runs:
+            rep.append(f'   {r["base"] + a:08X}-{r["base"] + b:08X} ({b - a})')
+    open(os.path.join(out, 'verify.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
+    print('\n'.join(x for x in rep if not x.startswith('   ')))
+
+
+# ---- the shared text (phase 1c) ---------------------------------------------------------------------------------------
+TEXT_MAP = os.path.join(DATA, 'shared_text.json')
+# the text families (tools/text/x5port.py S3_FAMILY): S3's shared ids end at 0x966 (field) / 0x985 (battle); the PD's
+# bank of each family that holds its shared part
+TEXT_FAMILIES = {'field': ('X5SAMPLE.BIN', 0x966, 'X5SAMPLE.BIN'), 'battle': ('X5BTL99.BIN', 0x985, 'X5BTL399.BIN')}
+
+
+def textmap():
+    """development: S3's shared ids -> the PD's, by aligning the strings of the two discs' family banks in order
+    (difflib): equal strings and same-place strings map, S3-only ids get none (an empty string). Writes
+    data/pd_standalone/shared_text.json as runs [S3 first id, count, PD first id] (ids only)"""
+    x5lib = _x5lib()
+    s3 = {n: x5lib.X5(d, n) for n, i, d in x5lib.iter_x5(x5lib.original('S3'))}
+    pd = {n: x5lib.X5(d, n) for n, i, d in x5lib.iter_x5(x5lib.original('PD'))}
+    out = {}
+    for kind, (n3, end, npd) in TEXT_FAMILIES.items():
+        a = [tuple(s) for s in s3[n3].strings[:end]]
+        b = [tuple(s) for s in pd[npd].strings]
+        runs, c = [], collections.Counter()
+        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            if op in ('equal', 'replace'):
+                n = min(i2 - i1, j2 - j1)
+                runs.append([i1, n, j1]); c[op] += n; c['S3 only'] += (i2 - i1) - n
+            elif op == 'delete': c['S3 only'] += i2 - i1
+            elif op == 'insert': c['PD only'] += j2 - j1
+        out[kind] = dict(s3_bank=n3, pd_bank=npd, end=end, runs=runs, counts=dict(c))
+        print(f'{kind}: {dict(c)}')
+    json.dump(out, open(TEXT_MAP, 'w', encoding='utf-8', newline='\n'), indent=0)
+
+
+def shared_strings(kind, pd_bank):
+    """build time: the shared part (ids 0 .. the family's end) in S3's numbering from the PD's own family bank (an
+    x5lib.X5 of PDJP's X5SAMPLE.BIN / X5BTL399.BIN): [codes] per id, [0] where S3's id has no PD counterpart"""
+    t = json.load(open(TEXT_MAP))[kind]
+    out = [[0] for _ in range(t['end'])]
+    for i, n, j in t['runs']:
+        for k in range(n): out[i + k] = list(pd_bank.strings[j + k])
+    return out
+
+
+# 1ST's parts (S3 addresses; decomp/README.md, ENGINE_NOTES "The program, 1ST", classify_check's kept ranges)
+FIRST_PARTS = [(0x06004000, 0x06004440, 'header, entry, SGL interrupt code'), (0x06004440, 0x06010160, 'SGL (C and assembly)'),
+               (0x06010160, 0x06013224, 'game code'), (0x06013224, 0x060137BC, 'gouraud library'),
+               (0x060137BC, 0x060153D8, 'game code'), (0x060153D8, 0x06016F6C, 'SGL assembly'),
+               (0x06016F6C, 0x06017338, 'game code'), (0x06017338, 0x060192CC, 'sound library'),
+               (0x060192CC, 0x06021362, 'CDC, GFS, compiler helpers, ZSYS'), (0x06021362, 0x06022570, 'data'),
+               (0x06022570, 0x0602A000, 'work area (not in the file)')]
+NUM_RE = r'(?<![\w.])0[xX](0?60[0-2][0-9A-Fa-f]{4})(?![\w.])'
+
+
+def addrs(out_csv):
+    """every address in 1ST's range (its file and work area up to 0x0602A000) a C source names (decomp/s3, its effect
+    and scene C, the S1/S2/PD scene C, decomp/include; 1ST's own C left out), with its part of 1ST, the PD's shift there
+    (0, -44 after 0x0601293C's change, -48 after the sound id map's group 0x18) and whether the S3-layout 1ST made
+    from the PD holds S3's bytes there (8 bytes from it; the work area: not in the file)"""
+    import re, glob, csv
+    srcs = [p for p in glob.glob(os.path.join(ROOT, 'decomp', '**', '*.[ch]'), recursive=True)
+            if not os.path.basename(p).startswith('1st')]
+    named = collections.defaultdict(set)
+    for p in srcs:
+        t = open(p, encoding='utf-8', errors='replace').read()
+        t = re.sub(r'/\*.*?\*/|//[^\n]*', ' ', t, flags=re.S)
+        for m in re.finditer(NUM_RE, t):
+            v = int(m.group(1), 16)
+            if 0x06004000 <= v < 0x0602A000: named[v].add(os.path.relpath(p, ROOT).replace(os.sep, '/'))
+    iso3, f3 = disc('S3')
+    s3 = read(iso3, f3['1ST.BIN'])
+    made = open(os.path.join(OUT, '1ST.BIN'), 'rb').read()
+    r = json.load(open(RECIPES))['1ST.BIN']
+    def shift(v):
+        o = v - 0x06004000
+        for a, p, n in r['segments']:
+            if a <= o < a + n: return p - a
+        return -48 if v >= 0x06022570 else None
+    rows = []
+    for v in sorted(named):
+        part = next(n for lo, hi, n in FIRST_PARTS if lo <= v < hi)
+        o = v - 0x06004000
+        same = 'work area' if o >= len(s3) else 'yes' if s3[o:o + 8] == made[o:o + 8] else 'no'
+        rows.append([f'0x{v:08X}', part, shift(v), same, len(named[v]), ' '.join(sorted(named[v])[:4])])
+    with open(out_csv, 'w', encoding='utf-8', newline='') as f:
+        w = csv.writer(f, lineterminator='\n')
+        w.writerow(['address', 'part of 1ST', 'PD shift', 'S3 bytes in the PD-made 1ST', 'files', 'first files'])
+        w.writerows(rows)
+    c = collections.Counter((x[1], x[3]) for x in rows)
+    print(f'{len(rows)} addresses -> {out_csv}')
+    for (part, same), k in sorted(c.items()): print(f'  {part}: {k} ({same})')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('step', choices=['make', 'derive', 'verify', 'addrs', 'textmap'])
+    ap.add_argument('files', nargs='*')
+    ap.add_argument('--out', default=OUT)
+    a = ap.parse_args()
+    names = [f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files] or FILES
+    if a.step == 'derive': derive(names)
+    elif a.step == 'addrs': addrs(os.path.join(ROOT, 'docs', 'pd_standalone_1st_addrs.csv'))
+    elif a.step == 'textmap': textmap()
+    elif a.step == 'make': make(names, a.out)
+    else: verify(names, a.out)
+
+
+if __name__ == '__main__':
+    main()

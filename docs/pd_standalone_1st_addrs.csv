@@ -1,0 +1,472 @@
+address,part of 1ST,PD shift,S3 bytes in the PD-made 1ST,files,first files
+0x06004028,"header, entry, SGL interrupt code",0,yes,1,decomp/s3/scenes/x1btl99.c
+0x06004042,"header, entry, SGL interrupt code",0,yes,1,decomp/s1/scenes/lib_scnpipe_s1.c
+0x0600404A,"header, entry, SGL interrupt code",0,yes,1,decomp/s1/scenes/lib_scnpipe_s1.c
+0x0600405A,"header, entry, SGL interrupt code",0,yes,1,decomp/s3/scenes/lib_town2.c
+0x0600406C,"header, entry, SGL interrupt code",0,yes,2,decomp/s1/scenes/lib_scnpipe_s1.c decomp/s3/scenes/lib_town2.c
+0x06004074,"header, entry, SGL interrupt code",0,yes,1,decomp/s1/scenes/lib_scnpipe_s1.c
+0x060040B4,"header, entry, SGL interrupt code",0,yes,1,decomp/s3/scenes/x1btl99.c
+0x060041D2,"header, entry, SGL interrupt code",0,yes,1,decomp/s3/scenes/lib_town2.c
+0x060042D4,"header, entry, SGL interrupt code",0,yes,1,decomp/s3/scenes/x1btl99.c
+0x060042F8,"header, entry, SGL interrupt code",0,yes,1,decomp/s3/scenes/x1btl99.c
+0x0600433C,"header, entry, SGL interrupt code",0,yes,1,decomp/s3/x039_p1.c
+0x06004EA0,SGL (C and assembly),0,yes,1,decomp/s3/x032.c
+0x06004F10,SGL (C and assembly),0,yes,5,decomp/s3/x001.c decomp/s3/x002.c decomp/s3/x031.c decomp/s3/x032.c
+0x06005530,SGL (C and assembly),0,yes,14,decomp/s3/effect/effect.h decomp/s3/scenes/lib_battle1.c decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_field2.c
+0x06005544,SGL (C and assembly),0,yes,25,decomp/pd/scenes/x1btlpre.c decomp/pd/scenes/x1illust.c decomp/pd/scenes/x1movsel.c decomp/pd/scenes/x1opprem.c
+0x060055BC,SGL (C and assembly),0,yes,18,decomp/s3/effect/effect.h decomp/s3/scenes/lib_battle1.c decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_field2.c
+0x06005708,SGL (C and assembly),0,yes,3,decomp/s1/scenes/x1logo.c decomp/s3/effect/effect.h decomp/s3/x014.c
+0x060057E0,SGL (C and assembly),0,yes,70,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl102.c decomp/s1/scenes/x1btl112.c
+0x06005804,SGL (C and assembly),0,yes,40,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl102.c decomp/s1/scenes/x1btl114.c
+0x06008558,SGL (C and assembly),0,yes,1,decomp/s3/scenes/x1btl99.c
+0x060085D0,SGL (C and assembly),0,yes,1,decomp/s3/scenes/x1btl99.c
+0x06008648,SGL (C and assembly),0,yes,1,decomp/s3/scenes/x1btl99.c
+0x060086C0,SGL (C and assembly),0,yes,1,decomp/s3/scenes/x1btl99.c
+0x060086EC,SGL (C and assembly),0,yes,1,decomp/s3/scenes/x1btl99.c
+0x06009906,SGL (C and assembly),0,yes,2,decomp/s3/scenes/lib_xdisc.c decomp/s3/scenes/x1dream.c
+0x06009A64,SGL (C and assembly),0,yes,47,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1tanida.c decomp/s2/scenes/lib_scnpipe_s2.c
+0x06009A6E,SGL (C and assembly),0,yes,1,decomp/s3/effect/effect.h
+0x06009ADC,SGL (C and assembly),0,yes,56,decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl102.c decomp/s1/scenes/x1btl128.c decomp/s1/scenes/x1tanida.c
+0x06009AE6,SGL (C and assembly),0,yes,1,decomp/s3/effect/effect.h
+0x06009B54,SGL (C and assembly),0,yes,38,decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl102.c decomp/s1/scenes/x1tanida.c decomp/s2/scenes/lib_scnpipe_s2.c
+0x06009BCC,SGL (C and assembly),0,yes,20,decomp/s3/effect/effect.h decomp/s3/scenes/lib_battle1.c decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_field2.c
+0x06009BF8,SGL (C and assembly),0,yes,11,decomp/s3/effect/effect.h decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_scn02.c decomp/s3/scenes/scene.h
+0x06009CC8,SGL (C and assembly),0,yes,6,decomp/s3/effect/e58.c decomp/s3/scenes/lib_battle2.c decomp/s3/x006.c decomp/s3/x014.c
+0x06009CF8,SGL (C and assembly),0,yes,7,decomp/pd/scenes/x1ending.c decomp/pd/scenes/x1illust.c decomp/s1/scenes/x1ending.c decomp/s2/scenes/x1ending.c
+0x06009D0C,SGL (C and assembly),0,yes,41,decomp/pd/scenes/x1btlpre.c decomp/pd/scenes/x1dream.c decomp/pd/scenes/x1ending.c decomp/pd/scenes/x1epilog.c
+0x06009D18,SGL (C and assembly),0,yes,2,decomp/s3/effect/effect.h decomp/s3/x014.c
+0x06009D28,SGL (C and assembly),0,yes,11,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s2/scenes/x1btl218.c decomp/s2/scenes/x1btl52.c decomp/s3/effect/effect.h
+0x06009D50,SGL (C and assembly),0,yes,6,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s2/scenes/x1btl218.c decomp/s2/scenes/x1btl52.c decomp/s3/effect/effect.h
+0x0600A234,SGL (C and assembly),0,yes,26,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1btlpre.c decomp/pd/scenes/x1dream.c decomp/pd/scenes/x1ending.c
+0x0600A274,SGL (C and assembly),0,yes,27,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl128.c decomp/s1/scenes/x1hnsn00.c
+0x0600A294,SGL (C and assembly),0,yes,1,decomp/s3/x006.c
+0x0600A2A0,SGL (C and assembly),0,yes,3,decomp/pd/scenes/x1illust.c decomp/s3/x009_p1.c decomp/s3/x049_lib.c
+0x0600A43C,SGL (C and assembly),0,yes,1,decomp/s3/scenes/x1btl99.c
+0x0600A6AC,SGL (C and assembly),0,yes,19,decomp/s3/effect/effect.h decomp/s3/scenes/lib_battle1.c decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_field2.c
+0x0600A6B8,SGL (C and assembly),0,yes,15,decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl111.c decomp/s1/scenes/x1tanida.c decomp/s3/effect/effect.h
+0x0600A6E4,SGL (C and assembly),0,yes,14,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s2/scenes/x1btl203.c decomp/s2/scenes/x1l_rm01.c decomp/s3/effect/effect.h
+0x0600A6F0,SGL (C and assembly),0,yes,15,decomp/s3/effect/effect.h decomp/s3/scenes/lib_battle1.c decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_field2.c
+0x0600A874,SGL (C and assembly),0,yes,1,decomp/s3/scenes/x1btl99.c
+0x0600A880,SGL (C and assembly),0,yes,1,decomp/s3/scenes/x1btl99.c
+0x0600A8B8,SGL (C and assembly),0,yes,1,decomp/s3/scenes/x1btl99.c
+0x0600C7D4,SGL (C and assembly),0,yes,3,decomp/s3/x006.c decomp/s3/x014.c decomp/s3/x044.c
+0x0600C7F0,SGL (C and assembly),0,yes,3,decomp/s3/effect/effect.h decomp/s3/x014.c decomp/s3/x044.c
+0x0600C8FC,SGL (C and assembly),0,yes,1,decomp/s3/x006.c
+0x0600C90C,SGL (C and assembly),0,yes,3,decomp/s3/x002.c decomp/s3/x014.c decomp/s3/x044.c
+0x0600C91C,SGL (C and assembly),0,yes,22,decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl128.c decomp/s1/scenes/x1tanida.c decomp/s2/scenes/lib_scnpipe_s2.c
+0x0600C9F4,SGL (C and assembly),0,yes,16,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s2/scenes/x1btl217.c decomp/s2/scenes/x1btl219.c decomp/s2/scenes/x1elbtl.c
+0x0600CA84,SGL (C and assembly),0,yes,1,decomp/s3/x014.c
+0x0600CAE4,SGL (C and assembly),0,yes,1,decomp/s3/scenes/x1btl99.c
+0x0600CB1C,SGL (C and assembly),0,yes,3,decomp/s3/scenes/lib_xdisc.c decomp/s3/scenes/x1epilog.c decomp/s3/x003.c
+0x0600CB28,SGL (C and assembly),0,yes,10,decomp/pd/scenes/x1epilog.c decomp/pd/scenes/x1illust.c decomp/s2/scenes/x1hnend.c decomp/s3/scenes/lib_xdisc.c
+0x0600CB34,SGL (C and assembly),0,yes,5,decomp/s3/effect/effect.h decomp/s3/scenes/lib_field2.c decomp/s3/scenes/scene.h decomp/s3/x014.c
+0x0600CC60,SGL (C and assembly),0,yes,33,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl128.c decomp/s1/scenes/x1tanida.c
+0x0600CC7C,SGL (C and assembly),0,yes,5,decomp/s1/scenes/x1op101.c decomp/s2/scenes/x1op201.c decomp/s3/effect/effect.h decomp/s3/x005.c
+0x0600CCD4,SGL (C and assembly),0,yes,6,decomp/pd/scenes/x1illust.c decomp/s2/scenes/x1hnend.c decomp/s3/scenes/x1daidai.c decomp/s3/scenes/x1hnend2.c
+0x0600CCF0,SGL (C and assembly),0,yes,3,decomp/s3/effect/effect.h decomp/s3/x014.c decomp/s3/x044.c
+0x0600CD5C,SGL (C and assembly),0,yes,26,decomp/pd/scenes/x1btlpre.c decomp/pd/scenes/x1dream.c decomp/pd/scenes/x1ending.c decomp/pd/scenes/x1epilog.c
+0x0600CD64,SGL (C and assembly),0,yes,2,decomp/s3/x014.c decomp/s3/x044.c
+0x0600CE28,SGL (C and assembly),0,yes,1,decomp/s3/scenes/x1btl99.c
+0x0600CE84,SGL (C and assembly),0,yes,45,decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1a_rm02.c decomp/s1/scenes/x1bakain.c decomp/s1/scenes/x1bal_3.c
+0x0600CF84,SGL (C and assembly),0,yes,9,decomp/pd/scenes/x1ending.c decomp/pd/scenes/x1illust.c decomp/s1/scenes/x1ending.c decomp/s2/scenes/x1ending.c
+0x0600CFA8,SGL (C and assembly),0,yes,3,decomp/pd/scenes/x1illust.c decomp/s3/x006.c decomp/s3/x014.c
+0x0600D04C,SGL (C and assembly),0,yes,4,decomp/s3/scenes/x1dlmant.c decomp/s3/x005.c decomp/s3/x008.c decomp/s3/x014.c
+0x0600D090,SGL (C and assembly),0,yes,1,decomp/s3/x039_p1.c
+0x0600D0C8,SGL (C and assembly),0,yes,2,decomp/s3/x014.c decomp/s3/x044.c
+0x0600D0DC,SGL (C and assembly),0,yes,2,decomp/s3/x009_p2.c decomp/s3/x049_lib.c
+0x0600D0F4,SGL (C and assembly),0,yes,3,decomp/s3/x009_p2.c decomp/s3/x009_p3.c decomp/s3/x049_lib.c
+0x0600D108,SGL (C and assembly),0,yes,15,decomp/pd/scenes/x1ending.c decomp/pd/scenes/x1illust.c decomp/s1/scenes/x1ending.c decomp/s1/scenes/x1hnsn00.c
+0x0600D114,SGL (C and assembly),0,yes,3,decomp/pd/scenes/x1illust.c decomp/s3/x006.c decomp/s3/x014.c
+0x0600D12C,SGL (C and assembly),0,yes,1,decomp/s3/x032.c
+0x0600D160,SGL (C and assembly),0,yes,1,decomp/s3/effect/effect.h
+0x0600D198,SGL (C and assembly),0,yes,3,decomp/s3/effect/effect.h decomp/s3/x014.c decomp/s3/x044.c
+0x0600D1A8,SGL (C and assembly),0,yes,2,decomp/s3/x009_p1.c decomp/s3/x049_lib.c
+0x0600D1C8,SGL (C and assembly),0,yes,2,decomp/s3/x009_p1.c decomp/s3/x049_lib.c
+0x0600D1E8,SGL (C and assembly),0,yes,2,decomp/s3/x009_p1.c decomp/s3/x049_lib.c
+0x0600D1F4,SGL (C and assembly),0,yes,2,decomp/s2/scenes/x1fed63.c decomp/s2/scenes/x1sar_w5.c
+0x0600D298,SGL (C and assembly),0,yes,19,decomp/pd/scenes/x1btlp10.c decomp/s1/scenes/x1btl106.c decomp/s1/scenes/x1btl115.c decomp/s2/scenes/lib_scnpipe_s2.c
+0x0600D2B4,SGL (C and assembly),0,yes,27,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1btlp06.c decomp/pd/scenes/x1btlp08.c decomp/pd/scenes/x1btlp09.c
+0x0600D7A8,SGL (C and assembly),0,yes,2,decomp/s3/effect/e52.c decomp/s3/x003.c
+0x0600DEC0,SGL (C and assembly),0,yes,74,decomp/pd/scenes/x1btlp01.c decomp/pd/scenes/x1btlp02.c decomp/pd/scenes/x1btlp03.c decomp/pd/scenes/x1btlp04.c
+0x0600DED0,SGL (C and assembly),0,yes,4,decomp/pd/scenes/x1illust.c decomp/s3/x002.c decomp/s3/x009_p1.c decomp/s3/x049_lib.c
+0x0600DEDC,SGL (C and assembly),0,yes,1,decomp/s3/x002.c
+0x0600DF7C,SGL (C and assembly),0,yes,2,decomp/pd/scenes/x1illust.c decomp/s3/x006.c
+0x0600DFEC,SGL (C and assembly),0,yes,2,decomp/pd/scenes/x1illust.c decomp/s3/x014.c
+0x0600E06C,SGL (C and assembly),0,yes,6,decomp/pd/scenes/x1illust.c decomp/s2/scenes/x1st2in.c decomp/s3/effect/effect.h decomp/s3/scenes/lib_scn06.c
+0x0600E078,SGL (C and assembly),0,yes,2,decomp/pd/scenes/x1illust.c decomp/s3/x014.c
+0x0600E0EC,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E0FC,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E158,SGL (C and assembly),0,yes,2,decomp/pd/scenes/x1illust.c decomp/s3/x006.c
+0x0600E160,SGL (C and assembly),0,yes,1,decomp/s3/x006.c
+0x0600E16C,SGL (C and assembly),0,yes,2,decomp/pd/scenes/x1illust.c decomp/s3/x006.c
+0x0600E178,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E184,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E19A,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E1B2,SGL (C and assembly),0,yes,1,decomp/s3/x006.c
+0x0600E1C8,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E1D0,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E1D8,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E1E4,SGL (C and assembly),0,yes,2,decomp/pd/scenes/x1illust.c decomp/s3/x006.c
+0x0600E274,SGL (C and assembly),0,yes,2,decomp/pd/scenes/x1illust.c decomp/s3/x006.c
+0x0600E280,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E28C,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E29C,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E2AC,SGL (C and assembly),0,yes,3,decomp/pd/scenes/x1illust.c decomp/s3/x014.c decomp/s3/x044.c
+0x0600E2B8,SGL (C and assembly),0,yes,2,decomp/pd/scenes/x1illust.c decomp/s3/x006.c
+0x0600E368,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E41C,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E4CC,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E580,SGL (C and assembly),0,yes,8,decomp/pd/scenes/x1epilog.c decomp/s1/scenes/x1ending.c decomp/s1/scenes/x1hnsn00.c decomp/s2/scenes/x1ending.c
+0x0600E590,SGL (C and assembly),0,yes,27,decomp/pd/scenes/x1epilog.c decomp/s1/scenes/x1ending.c decomp/s1/scenes/x1hnsn00.c decomp/s2/scenes/x1btl209.c
+0x0600E59C,SGL (C and assembly),0,yes,12,decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_field2.c decomp/s3/scenes/lib_scn01.c decomp/s3/scenes/lib_scn03.c
+0x0600E5A8,SGL (C and assembly),0,yes,4,decomp/s1/scenes/x1ending.c decomp/s2/scenes/x1ending.c decomp/s3/effect/effect.h decomp/s3/x014.c
+0x0600E5BC,SGL (C and assembly),0,yes,4,decomp/s1/scenes/x1ending.c decomp/s2/scenes/x1ending.c decomp/s3/effect/effect.h decomp/s3/x014.c
+0x0600E5EC,SGL (C and assembly),0,yes,7,decomp/pd/scenes/x1illust.c decomp/s2/scenes/x1hnend.c decomp/s3/scenes/x1daidai.c decomp/s3/scenes/x1hnend2.c
+0x0600E6BC,SGL (C and assembly),0,yes,4,decomp/pd/scenes/x1illust.c decomp/s3/x006.c decomp/s3/x014.c decomp/s3/x044.c
+0x0600E6E8,SGL (C and assembly),0,yes,2,decomp/s3/x009_p1.c decomp/s3/x049_lib.c
+0x0600E6F2,SGL (C and assembly),0,yes,2,decomp/s3/x009_p1.c decomp/s3/x049_lib.c
+0x0600E708,SGL (C and assembly),0,yes,1,decomp/pd/scenes/x1illust.c
+0x0600E722,SGL (C and assembly),0,yes,3,decomp/s3/x009_p1.c decomp/s3/x049_lib.c decomp/s3/x049_own.c
+0x0600E820,SGL (C and assembly),0,yes,10,decomp/s3/effect/effect.h decomp/s3/scenes/scene.h decomp/s3/scenes/x1btl326.c decomp/s3/scenes/x1btlahl.c
+0x0600E86C,SGL (C and assembly),0,yes,3,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s3/scenes/lib_town2.c decomp/s3/x006.c
+0x0600E884,SGL (C and assembly),0,yes,1,decomp/s3/x003.c
+0x0600E8B0,SGL (C and assembly),0,yes,1,decomp/s3/x014.c
+0x0600E914,SGL (C and assembly),0,yes,3,decomp/s3/effect/effect.h decomp/s3/x014.c decomp/s3/x044.c
+0x0600F0B4,SGL (C and assembly),0,yes,2,decomp/s3/x009_p4.c decomp/s3/x049_lib.c
+0x0600FAE8,SGL (C and assembly),0,yes,13,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s2/scenes/lib_scnpipe_s2.c decomp/s2/scenes/x1hnsn01.c decomp/s3/scenes/lib_battle1.c
+0x0600FB90,SGL (C and assembly),0,yes,2,decomp/s1/scenes/x1tanida.c decomp/s3/scenes/x1ryuta.c
+0x0600FDD0,SGL (C and assembly),0,yes,1,decomp/s3/scenes/x1btl99.c
+0x0600FEAC,SGL (C and assembly),0,yes,1,decomp/s3/x006.c
+0x0600FF80,SGL (C and assembly),0,yes,3,decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1jousai.c decomp/s1/scenes/x1rino.c
+0x0600FFA0,SGL (C and assembly),0,yes,2,decomp/s3/x009_p2.c decomp/s3/x049_lib.c
+0x06010000,SGL (C and assembly),0,yes,2,decomp/s2/scenes/x1sar_w.c decomp/s2/scenes/x1sar_w5.c
+0x06010010,SGL (C and assembly),0,yes,2,decomp/s3/x009_p4.c decomp/s3/x049_lib.c
+0x060102D6,game code,0,yes,1,decomp/s1/scenes/lib_scnpipe_s1.c
+0x0601032C,game code,0,yes,2,decomp/s3/x009_p1.c decomp/s3/x049_lib.c
+0x060106EC,game code,0,yes,1,decomp/s3/effect/effect.h
+0x06010708,game code,0,yes,43,decomp/s1/scenes/x1btl101.c decomp/s1/scenes/x1btl102.c decomp/s1/scenes/x1btl103.c decomp/s1/scenes/x1btl104.c
+0x060108B4,game code,0,yes,1,decomp/s3/scenes/x1btl99.c
+0x06010BA8,game code,0,yes,56,decomp/pd/scenes/x1dream.c decomp/pd/scenes/x1epilog.c decomp/pd/scenes/x1illust.c decomp/pd/scenes/x1kansho.c
+0x06010C64,game code,0,yes,24,decomp/s3/effect/effect.h decomp/s3/scenes/lib_scn03.c decomp/s3/scenes/lib_scn07.c decomp/s3/scenes/scene.h
+0x06010C70,game code,0,yes,1,decomp/s3/scenes/x1kansho.c
+0x06010CDC,game code,0,yes,1,decomp/s1/scenes/x1tanida.c
+0x06010D10,game code,0,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06010D14,game code,0,yes,17,decomp/s3/effect/effect.h decomp/s3/scenes/scene.h decomp/s3/scenes/x1btl306.c decomp/s3/scenes/x1btl326.c
+0x06010D20,game code,0,yes,1,decomp/s3/scenes/x1kansho.c
+0x06010D68,game code,0,yes,1,decomp/s3/x032.c
+0x06010DA4,game code,0,yes,1,decomp/s3/x032.c
+0x06010DC0,game code,0,yes,1,decomp/s3/scenes/x1ryuta.c
+0x060111A4,game code,0,yes,1,decomp/s1/scenes/x1tanida.c
+0x060111BC,game code,0,yes,1,decomp/s3/scenes/x1kansho.c
+0x060111C0,game code,0,yes,38,decomp/s3/banks.c decomp/s3/effect/e62.c decomp/s3/effect/effect.h decomp/s3/scenes/scene.h
+0x06011250,game code,0,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06011560,game code,0,yes,27,decomp/pd/scenes/x1illust.c decomp/pd/scenes/x1movsel.c decomp/pd/scenes/x1opprem.c decomp/pd/scenes/x1sewin.c
+0x06011564,game code,0,yes,1,decomp/s1/scenes/lib_scnpipe_s1.c
+0x06011684,game code,0,yes,10,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1btlpre.c decomp/pd/scenes/x1dream.c decomp/pd/scenes/x1opprem.c
+0x06011718,game code,0,yes,2,decomp/s3/x002.c decomp/s3/x007.c
+0x06011878,game code,0,yes,1,decomp/s3/x007.c
+0x06011AA8,game code,0,yes,6,decomp/s3/x009_p1.c decomp/s3/x014.c decomp/s3/x039_p1.c decomp/s3/x044.c
+0x06011F7C,game code,0,yes,35,decomp/pd/scenes/x1illust.c decomp/s2/scenes/lib_scnpipe_s2.c decomp/s2/scenes/x12balji.c decomp/s2/scenes/x1airoji.c
+0x06011F90,game code,0,yes,1,decomp/s3/scenes/x1kansho.c
+0x06012020,game code,0,yes,3,decomp/s3/x014.c decomp/s3/x044.c decomp/s3/x046.c
+0x060120D8,game code,0,yes,23,decomp/s3/scenes/scene.h decomp/s3/scenes/x1btl91.c decomp/s3/scenes/x1btlahl.c decomp/s3/scenes/x1howin.c
+0x060120EC,game code,0,yes,1,decomp/s3/scenes/x1kansho.c
+0x06012144,game code,0,yes,2,decomp/s3/x014.c decomp/s3/x044.c
+0x060121B8,game code,0,yes,2,decomp/s3/x014.c decomp/s3/x044.c
+0x060121D8,game code,0,yes,1,decomp/s3/x014.c
+0x060121F8,game code,0,yes,2,decomp/s3/effect/effect.h decomp/s3/x014.c
+0x06012238,game code,0,yes,7,decomp/include/banks.h decomp/s3/banks.c decomp/s3/x007.c decomp/s3/x008.c
+0x0601249C,game code,0,yes,2,decomp/include/banks.h decomp/s3/banks.c
+0x060124BC,game code,0,yes,13,decomp/include/banks.h decomp/s3/banks.c decomp/s3/effect/effect.h decomp/s3/scenes/scene.h
+0x060124D0,game code,0,yes,1,decomp/s3/scenes/x1kansho.c
+0x060124DC,game code,0,yes,8,decomp/include/banks.h decomp/s3/banks.c decomp/s3/x007.c decomp/s3/x008.c
+0x060124F4,game code,0,yes,14,decomp/include/banks.h decomp/s3/banks.c decomp/s3/scenes/scene.h decomp/s3/scenes/x1btlahl.c
+0x06012508,game code,0,yes,1,decomp/s3/scenes/x1kansho.c
+0x06012510,game code,0,yes,12,decomp/include/banks.h decomp/include/registry_monsters.h decomp/s3/banks.c decomp/s3/scenes/lib_town1.c
+0x06012524,game code,0,yes,1,decomp/s3/scenes/x1kansho.c
+0x0601276C,game code,0,yes,4,decomp/s3/banks.c decomp/s3/scenes/scene.h decomp/s3/x022.c decomp/s3/x032.c
+0x06012784,game code,0,yes,1,decomp/s3/scenes/x1kansho.c
+0x060128C8,game code,0,yes,2,decomp/s3/scenes/x1btl317.c decomp/s3/x007.c
+0x060128E8,game code,0,yes,30,decomp/pd/scenes/x1epilog.c decomp/pd/scenes/x1opprem.c decomp/s2/scenes/x1btl218.c decomp/s3/banks.c
+0x060128F0,game code,0,yes,1,decomp/s3/scenes/x1kansho.c
+0x0601293C,game code,0,yes,12,decomp/pd/scenes/x1opmov.c decomp/pd/scenes/x1opprem.c decomp/s1/scenes/x1as_oku.c decomp/s1/scenes/x1btl115.c
+0x0601296C,game code,0,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06012FF8,game code,-44,yes,48,decomp/pd/scenes/x1dream.c decomp/pd/scenes/x1f3bkup.c decomp/pd/scenes/x1illust.c decomp/pd/scenes/x1movsel.c
+0x060130F0,game code,-44,yes,2,decomp/s3/x005.c decomp/s3/x007.c
+0x06013224,gouraud library,-44,yes,2,decomp/s3/effect/effect.h decomp/s3/x014.c
+0x06013274,gouraud library,-44,yes,2,decomp/s3/x014.c decomp/s3/x044.c
+0x06013374,gouraud library,-44,yes,3,decomp/s3/effect/effect.h decomp/s3/x014.c decomp/s3/x044.c
+0x060133CC,gouraud library,-44,yes,2,decomp/s3/x014.c decomp/s3/x044.c
+0x06013424,gouraud library,-44,yes,3,decomp/s3/effect/effect.h decomp/s3/x014.c decomp/s3/x044.c
+0x0601342A,gouraud library,-44,yes,1,decomp/s3/x014.c
+0x060135AC,gouraud library,-44,yes,4,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s3/scenes/lib_battle2.c decomp/s3/scenes/lib_scn03.c decomp/s3/scenes/lib_scn04.c
+0x060137BC,game code,-44,yes,18,decomp/s3/effect/effect.h decomp/s3/scenes/scene.h decomp/s3/scenes/x1btl326.c decomp/s3/scenes/x1btl329.c
+0x06013800,game code,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06013814,game code,-44,yes,6,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s3/x003.c decomp/s3/x007.c decomp/s3/x008.c
+0x0601386C,game code,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x060138E0,game code,-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x060139A8,game code,-44,yes,1,decomp/s3/effect/effect.h
+0x060139F8,game code,-44,yes,31,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1ending.c decomp/pd/scenes/x1sewin.c decomp/s1/scenes/lib_scnpipe_s1.c
+0x06013A70,game code,-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x06013A80,game code,-44,yes,29,decomp/s3/effect/effect.h decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_scn01.c decomp/s3/scenes/lib_scn03.c
+0x06013BEC,game code,-44,yes,40,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1pd_map.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl118.c
+0x06013C0C,game code,-44,yes,5,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s3/scenes/lib_town2.c decomp/s3/x005.c decomp/s3/x014.c
+0x06013C38,game code,-44,yes,25,decomp/s3/effect/effect.h decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_scn01.c decomp/s3/scenes/lib_scn03.c
+0x06013C7C,game code,-44,yes,12,decomp/s3/effect/effect.h decomp/s3/scenes/lib_town2.c decomp/s3/scenes/scene.h decomp/s3/scenes/x1btl327.c
+0x06013C94,game code,-44,yes,2,decomp/s3/x014.c decomp/s3/x044.c
+0x06013CB8,game code,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06013CE4,game code,-44,yes,1,decomp/s3/effect/effect.h
+0x06013D24,game code,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x06013D64,game code,-44,yes,1,decomp/s3/effect/effect.h
+0x06013DA8,game code,-44,yes,1,decomp/s3/x014.c
+0x06013E50,game code,-44,yes,1,decomp/s3/effect/effect.h
+0x06014090,game code,-44,yes,13,decomp/s1/scenes/x1dream.c decomp/s3/scenes/lib_town2.c decomp/s3/scenes/scene.h decomp/s3/scenes/x1btl327.c
+0x060140CC,game code,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06014138,game code,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x06014148,game code,-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x0601417C,game code,-44,yes,4,decomp/s3/effect/effect.h decomp/s3/x006.c decomp/s3/x014.c decomp/s3/x022.c
+0x060141A4,game code,-44,yes,1,decomp/s3/x022.c
+0x060141B4,game code,-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x0601423C,game code,-44,yes,8,decomp/s3/scenes/lib_town2.c decomp/s3/scenes/scene.h decomp/s3/scenes/x1btl327.c decomp/s3/scenes/x1btl328.c
+0x06014260,game code,-44,yes,11,decomp/s3/scenes/lib_field2.c decomp/s3/scenes/lib_town2.c decomp/s3/scenes/scene.h decomp/s3/scenes/x1btl329.c
+0x06014278,game code,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06014284,game code,-44,yes,40,decomp/pd/scenes/x1dream.c decomp/s1/scenes/x1btl102.c decomp/s1/scenes/x1btl128.c decomp/s1/scenes/x1dream.c
+0x0601429C,game code,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x060142A8,game code,-44,yes,8,decomp/s1/scenes/x1bal_3.c decomp/s1/scenes/x1btl112.c decomp/s1/scenes/x1btl114.c decomp/s1/scenes/x1btl119.c
+0x060142C0,game code,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x060142CC,game code,-44,yes,3,decomp/s3/effect/effect.h decomp/s3/x014.c decomp/s3/x044.c
+0x060142E8,game code,-44,yes,21,decomp/s3/effect/effect.h decomp/s3/scenes/scene.h decomp/s3/x001.c decomp/s3/x002.c
+0x06014308,game code,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x0601431C,game code,-44,yes,13,decomp/s3/scenes/scene.h decomp/s3/x002.c decomp/s3/x005.c decomp/s3/x007.c
+0x06014324,game code,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06014354,game code,-44,yes,17,decomp/s3/effect/effect.h decomp/s3/scenes/scene.h decomp/s3/scenes/x1btl325.c decomp/s3/x001.c
+0x06014358,game code,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06014390,game code,-44,yes,2,decomp/s3/scenes/x1kansho.c decomp/s3/scenes/x1ryuta.c
+0x060143C4,game code,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x060143EC,game code,-44,yes,2,decomp/s3/scenes/lib_objects.c decomp/s3/scenes/x1btl310.c
+0x060143FC,game code,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x06014428,game code,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06014494,game code,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x060144B0,game code,-44,yes,1,decomp/s3/effect/effect.h
+0x060145B4,game code,-44,yes,3,decomp/s3/effect/effect.h decomp/s3/x014.c decomp/s3/x044.c
+0x060145F0,game code,-44,yes,1,decomp/s3/x014.c
+0x0601464C,game code,-44,yes,2,decomp/s3/effect/e58.c decomp/s3/x014.c
+0x060146C4,game code,-44,yes,16,decomp/pd/scenes/x1btlpre.c decomp/pd/scenes/x1illust.c decomp/pd/scenes/x1opprem.c decomp/s1/scenes/lib_scnpipe_s1.c
+0x060146F4,game code,-44,yes,1,decomp/s3/x001.c
+0x06014720,game code,-44,yes,1,decomp/s3/x003.c
+0x0601476C,game code,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x06014A98,game code,-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x06014E20,game code,-44,yes,3,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s3/effect/effect.h decomp/s3/scenes/lib_town2.c
+0x06015018,game code,-44,yes,2,decomp/s3/x006.c decomp/s3/x014.c
+0x060150CC,game code,-44,yes,43,decomp/s1/scenes/x1btl101.c decomp/s1/scenes/x1btl102.c decomp/s1/scenes/x1btl103.c decomp/s1/scenes/x1btl104.c
+0x060150F0,game code,-44,yes,43,decomp/s1/scenes/x1btl101.c decomp/s1/scenes/x1btl102.c decomp/s1/scenes/x1btl103.c decomp/s1/scenes/x1btl104.c
+0x0601514C,game code,-44,yes,1,decomp/s3/x014.c
+0x06015174,game code,-44,yes,39,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1pd_map.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl118.c
+0x06015254,game code,-44,yes,2,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s3/scenes/lib_town2.c
+0x060152A0,game code,-44,yes,38,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1pd_map.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl118.c
+0x060152E8,game code,-44,yes,5,decomp/s3/effect/effect.h decomp/s3/scenes/lib_xdisc.c decomp/s3/scenes/x1btl329.c decomp/s3/scenes/x1sample.c
+0x060153D8,SGL assembly,-44,yes,5,decomp/s3/scenes/lib_battle1.c decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_scn06.c decomp/s3/scenes/lib_scn07.c
+0x060153F0,SGL assembly,-44,yes,5,decomp/s3/scenes/lib_battle1.c decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_scn06.c decomp/s3/scenes/lib_scn07.c
+0x060155F0,SGL assembly,-44,yes,1,decomp/s3/effect/effect.h
+0x06015620,SGL assembly,-44,yes,52,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl102.c decomp/s1/scenes/x1btl128.c
+0x06015650,SGL assembly,-44,yes,64,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1illust.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl102.c
+0x0601565C,SGL assembly,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x0601566A,SGL assembly,-44,yes,1,decomp/s1/scenes/x1logo.c
+0x06015676,SGL assembly,-44,yes,33,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1illust.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl128.c
+0x0601568A,SGL assembly,-44,yes,39,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl128.c decomp/s1/scenes/x1hnsn00.c
+0x0601568C,SGL assembly,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x060156B2,SGL assembly,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x060156C6,SGL assembly,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x060156C8,SGL assembly,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x060156D8,SGL assembly,-44,yes,1,decomp/s3/effect/effect.h
+0x060156F0,SGL assembly,-44,yes,15,decomp/s3/effect/effect.h decomp/s3/scenes/lib_battle1.c decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_field2.c
+0x060156F8,SGL assembly,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x0601571E,SGL assembly,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x0601572C,SGL assembly,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06015732,SGL assembly,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x06015740,SGL assembly,-44,yes,17,decomp/s3/effect/effect.h decomp/s3/scenes/lib_battle1.c decomp/s3/scenes/lib_battle2.c decomp/s3/scenes/lib_field1.c
+0x0601577C,SGL assembly,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06015798,SGL assembly,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x060157E8,SGL assembly,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x06015960,SGL assembly,-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x06015990,SGL assembly,-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x060159B4,SGL assembly,-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x060159C8,SGL assembly,-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x06015DEC,SGL assembly,-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x06015EF0,SGL assembly,-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x0601621C,SGL assembly,-44,yes,4,decomp/pd/scenes/x1opprem.c decomp/s3/x007.c decomp/s3/x014.c decomp/s3/x044.c
+0x06016A94,SGL assembly,-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x06016CE6,SGL assembly,-44,yes,7,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s3/effect/e58.c decomp/s3/scenes/lib_battle2.c decomp/s3/scenes/lib_scnpipe.c
+0x06016D00,SGL assembly,-44,yes,4,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s3/scenes/lib_battle2.c decomp/s3/scenes/lib_scnpipe.c decomp/s3/x006.c
+0x06016E04,SGL assembly,-44,yes,12,decomp/s3/effect/effect.h decomp/s3/scenes/scene.h decomp/s3/x003.c decomp/s3/x006.c
+0x06016E40,SGL assembly,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06016EAC,SGL assembly,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x06016ED4,SGL assembly,-44,yes,6,decomp/s3/effect/effect.h decomp/s3/scenes/lib_field2.c decomp/s3/scenes/scene.h decomp/s3/x003.c
+0x06016F10,SGL assembly,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06016F7C,game code,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x0601700C,game code,-44,yes,19,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1dream.c decomp/pd/scenes/x1f3bkup.c decomp/pd/scenes/x1movsel.c
+0x0601706C,game code,-44,yes,10,decomp/s2/scenes/x1btl217.c decomp/s2/scenes/x1elbtl.c decomp/s3/scenes/lib_scn04.c decomp/s3/scenes/lib_scnpipe.c
+0x060170A4,game code,-44,yes,1,decomp/s3/x014.c
+0x060170DC,game code,-44,yes,16,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s2/scenes/x1ana.c decomp/s2/scenes/x1b_roya.c decomp/s2/scenes/x1btl222.c
+0x060170F0,game code,-44,yes,2,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s3/x006.c
+0x06017104,game code,-44,yes,2,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s3/x006.c
+0x060171C4,game code,-44,yes,1,decomp/s3/x003.c
+0x060172DC,game code,-44,yes,2,decomp/s3/x009_p1.c decomp/s3/x049_lib.c
+0x0601786C,sound library,-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x060179FC,sound library,-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x060180AC,sound library,-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x06018118,sound library,-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x060181B0,sound library,-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x06018230,sound library,-44,yes,2,decomp/s3/x009_p4.c decomp/s3/x049_lib.c
+0x06018270,sound library,-44,yes,1,decomp/s3/x039_p4.c
+0x06018424,sound library,-44,yes,3,decomp/s3/x009_p4.c decomp/s3/x039_p4.c decomp/s3/x049_lib.c
+0x060184B0,sound library,-44,yes,2,decomp/s3/x009_p4.c decomp/s3/x049_lib.c
+0x060184E8,sound library,-44,yes,1,decomp/s3/x039_p4.c
+0x06019278,sound library,-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x060192A8,sound library,-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x060192CC,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x060192E0,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x06019704,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x06019754,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x06019914,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/banks.c
+0x060199BC,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/banks.c
+0x06019C98,"CDC, GFS, compiler helpers, ZSYS",-44,yes,7,decomp/s3/banks.c decomp/s3/x009_p1.c decomp/s3/x014.c decomp/s3/x039_p1.c
+0x06019CD0,"CDC, GFS, compiler helpers, ZSYS",-44,yes,2,decomp/s3/x039_p1.c decomp/s3/x049_own.c
+0x06019E84,"CDC, GFS, compiler helpers, ZSYS",-44,yes,5,decomp/s3/x009_p1.c decomp/s3/x014.c decomp/s3/x039_p1.c decomp/s3/x044.c
+0x06019F58,"CDC, GFS, compiler helpers, ZSYS",-44,yes,2,decomp/s3/x009_p1.c decomp/s3/x049_lib.c
+0x0601A048,"CDC, GFS, compiler helpers, ZSYS",-44,yes,3,decomp/s3/x009_p1.c decomp/s3/x039_p2.c decomp/s3/x049_lib.c
+0x0601A188,"CDC, GFS, compiler helpers, ZSYS",-44,yes,3,decomp/s3/x009_p1.c decomp/s3/x039_p1.c decomp/s3/x049_lib.c
+0x0601A294,"CDC, GFS, compiler helpers, ZSYS",-44,yes,3,decomp/s3/x009_p1.c decomp/s3/x039_p1.c decomp/s3/x049_lib.c
+0x0601A344,"CDC, GFS, compiler helpers, ZSYS",-44,yes,2,decomp/s3/banks.c decomp/s3/x039_p1.c
+0x0601A3B0,"CDC, GFS, compiler helpers, ZSYS",-44,yes,3,decomp/s3/x009_p1.c decomp/s3/x039_p1.c decomp/s3/x049_lib.c
+0x0601A45C,"CDC, GFS, compiler helpers, ZSYS",-44,yes,3,decomp/s3/x009_p1.c decomp/s3/x039_p1.c decomp/s3/x049_lib.c
+0x0601A5F4,"CDC, GFS, compiler helpers, ZSYS",-44,yes,4,decomp/s3/x009_p1.c decomp/s3/x039_p1.c decomp/s3/x039_p2.c decomp/s3/x049_lib.c
+0x0601A6C4,"CDC, GFS, compiler helpers, ZSYS",-44,yes,4,decomp/s3/x009_p1.c decomp/s3/x039_p1.c decomp/s3/x039_p2.c decomp/s3/x049_lib.c
+0x0601A7E0,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/x049_own.c
+0x0601A84C,"CDC, GFS, compiler helpers, ZSYS",-44,yes,2,decomp/s3/x009_p1.c decomp/s3/x049_lib.c
+0x0601A9CC,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/scenes/x1btl99.c
+0x0601B2D0,"CDC, GFS, compiler helpers, ZSYS",-44,yes,3,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s3/scenes/lib_town2.c decomp/s3/x005.c
+0x0601F56E,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x0601F60C,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s1/scenes/x1tanida.c
+0x06020C6C,"CDC, GFS, compiler helpers, ZSYS",-44,yes,8,decomp/s1/scenes/lib_scnpipe_s1.c decomp/s2/scenes/lib_scnpipe_s2.c decomp/s2/scenes/x1stamp3.c decomp/s3/x002.c
+0x06020D3C,"CDC, GFS, compiler helpers, ZSYS",-44,yes,11,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s2/scenes/x1stamp3.c decomp/s3/x002.c decomp/s3/x003.c
+0x06020DDA,"CDC, GFS, compiler helpers, ZSYS",-44,yes,3,decomp/s2/scenes/x1tank00.c decomp/s3/scenes/lib_xdisc.c decomp/s3/scenes/x1hnend2.c
+0x06020DDE,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/x007.c
+0x06020DF0,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/x046.c
+0x06020DF2,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s2/scenes/x1btl52.c
+0x06020DF6,"CDC, GFS, compiler helpers, ZSYS",-44,yes,4,decomp/s1/scenes/x1ending.c decomp/s2/scenes/x1ending.c decomp/s3/scenes/x1boro.c decomp/s3/scenes/x1ending.c
+0x06020DFC,"CDC, GFS, compiler helpers, ZSYS",-44,yes,5,decomp/s1/scenes/x1fed06.c decomp/s1/scenes/x1obaken.c decomp/s3/scenes/x1btl317.c decomp/s3/x007.c
+0x06020DFE,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s2/scenes/lib_scnpipe_s2.c
+0x06020E00,"CDC, GFS, compiler helpers, ZSYS",-44,yes,4,decomp/s1/scenes/x1obaken.c decomp/s3/scenes/lib_scnpipe.c decomp/s3/scenes/x1boro.c decomp/s3/scenes/x1gl_bar.c
+0x06020E14,"CDC, GFS, compiler helpers, ZSYS",-44,yes,27,decomp/s1/scenes/lib_scnpipe_s1.c decomp/s2/scenes/lib_scnpipe_s2.c decomp/s3/effect/effect.h decomp/s3/scenes/lib_town2.c
+0x06020E36,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06020E50,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06020EB4,"CDC, GFS, compiler helpers, ZSYS",-44,yes,9,decomp/s1/scenes/x1logo.c decomp/s2/scenes/x1airoji.c decomp/s2/scenes/x1hasbtl.c decomp/s2/scenes/x1stji.c
+0x06020EBC,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x06020F08,"CDC, GFS, compiler helpers, ZSYS",-44,yes,13,decomp/s2/scenes/x1btl211.c decomp/s2/scenes/x1btl52.c decomp/s2/scenes/x1hasbtl.c decomp/s2/scenes/x1s_roya.c
+0x06021024,"CDC, GFS, compiler helpers, ZSYS",-44,yes,5,decomp/s3/effect/e58.c decomp/s3/effect/effect.h decomp/s3/x009_p2.c decomp/s3/x009_p3.c
+0x060210F0,"CDC, GFS, compiler helpers, ZSYS",-44,yes,4,decomp/s3/x009_p2.c decomp/s3/x009_p3.c decomp/s3/x032.c decomp/s3/x049_lib.c
+0x0602114C,"CDC, GFS, compiler helpers, ZSYS",-44,yes,1,decomp/s1/scenes/lib_scnpipe_s1.c
+0x060214A8,data,-44,yes,1,decomp/s3/x005.c
+0x060214AC,data,-44,yes,68,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1dream.c decomp/pd/scenes/x1ending.c decomp/pd/scenes/x1f3bkup.c
+0x060214AE,data,-44,yes,26,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1illust.c decomp/pd/scenes/x1movsel.c decomp/pd/scenes/x1opprem.c
+0x060214B0,data,-44,yes,17,decomp/s2/scenes/lib_scnpipe_s2.c decomp/s3/scenes/lib_xdisc.c decomp/s3/x001.c decomp/s3/x005.c
+0x060214B4,data,-44,yes,13,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s2/scenes/lib_scnpipe_s2.c decomp/s3/scenes/lib_xdisc.c
+0x060214BA,data,-44,yes,16,decomp/pd/scenes/x1dream.c decomp/s2/scenes/lib_scnpipe_s2.c decomp/s2/scenes/x1btl215.c decomp/s2/scenes/x1btl52.c
+0x060214BE,data,-44,yes,2,decomp/s3/x014.c decomp/s3/x044.c
+0x060214C8,data,-44,yes,12,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1btlpre.c decomp/pd/scenes/x1dream.c decomp/pd/scenes/x1opmov.c
+0x060214CC,data,-44,yes,12,decomp/pd/scenes/x1btlpre.c decomp/pd/scenes/x1dream.c decomp/s1/scenes/x1dream.c decomp/s3/scenes/x1dream.c
+0x060214D0,data,-44,yes,3,decomp/pd/scenes/x1movsel.c decomp/s3/x001.c decomp/s3/x002.c
+0x060214D1,data,-44,yes,4,decomp/pd/scenes/x1movsel.c decomp/pd/scenes/x1opprem.c decomp/s3/x018.c decomp/s3/x032.c
+0x060214E8,data,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x060214F6,data,-44,yes,1,decomp/s3/scenes/x1ryuta.c
+0x06021521,data,-44,yes,1,decomp/s3/x005.c
+0x06021525,data,-44,yes,1,decomp/s3/x032.c
+0x06021548,data,-44,yes,3,decomp/s3/banks.c decomp/s3/x014.c decomp/s3/x044.c
+0x06021554,data,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x06021562,data,-44,yes,1,decomp/s3/scenes/x1kansho.c
+0x0602191C,data,-48,yes,2,decomp/s3/effect/effect.h decomp/s3/x007.c
+0x06021920,data,-48,yes,4,decomp/s3/effect/effect.h decomp/s3/x007.c decomp/s3/x014.c decomp/s3/x044.c
+0x06021924,data,-48,yes,5,decomp/s1/scenes/x1logo.c decomp/s3/effect/effect.h decomp/s3/x007.c decomp/s3/x014.c
+0x06021944,data,-48,yes,1,decomp/s3/x022.c
+0x0602194C,data,-48,yes,1,decomp/s3/x022.c
+0x06021971,data,-48,yes,1,decomp/s3/x022.c
+0x06021D2C,data,-48,yes,1,decomp/s1/scenes/x1tanida.c
+0x06021DE0,data,-48,yes,1,decomp/s1/scenes/x1tanida.c
+0x06021DE8,data,-48,yes,1,decomp/s1/scenes/x1tanida.c
+0x06021DF0,data,-48,yes,1,decomp/s1/scenes/x1tanida.c
+0x06021DF8,data,-48,yes,1,decomp/s1/scenes/x1tanida.c
+0x060224A0,data,-48,yes,1,decomp/pd/scenes/lib_scnpipe_pd.c
+0x060224CC,data,-48,yes,1,decomp/s3/scenes/lib_scnpipe.c
+0x06022F6A,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1btl99.c
+0x06022F86,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1btl99.c
+0x06023024,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1btl99.c
+0x060237E4,work area (not in the file),-48,work area,1,decomp/s3/banks.c
+0x06023804,work area (not in the file),-48,work area,1,decomp/s1/scenes/x1tanida.c
+0x0602396C,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1ryuta.c
+0x06023A10,work area (not in the file),-48,work area,5,decomp/pd/scenes/x1btlpre.c decomp/pd/scenes/x1dream.c decomp/s1/scenes/x1dream.c decomp/s3/scenes/x1dream.c
+0x06023A14,work area (not in the file),-48,work area,1,decomp/s3/effect/effect.h
+0x06023A18,work area (not in the file),-48,work area,61,decomp/pd/scenes/x1btlpre.c decomp/pd/scenes/x1dream.c decomp/pd/scenes/x1f3bkup.c decomp/pd/scenes/x1illust.c
+0x06023A1C,work area (not in the file),-48,work area,37,decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl128.c decomp/s1/scenes/x1hnsn00.c decomp/s2/scenes/lib_scnpipe_s2.c
+0x06023A1E,work area (not in the file),-48,work area,18,decomp/pd/scenes/x1dream.c decomp/pd/scenes/x1illust.c decomp/s2/scenes/lib_scnpipe_s2.c decomp/s2/scenes/x1btl215.c
+0x06023A20,work area (not in the file),-48,work area,2,decomp/s3/scenes/x1ryuta.c decomp/s3/x014.c
+0x06023A24,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1ryuta.c
+0x06023A28,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1ryuta.c
+0x06023A2C,work area (not in the file),-48,work area,1,decomp/pd/scenes/lib_scnpipe_pd.c
+0x06023A30,work area (not in the file),-48,work area,3,decomp/s3/scenes/x1ryuta.c decomp/s3/x014.c decomp/s3/x044.c
+0x06023A34,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1ryuta.c
+0x06023A38,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1ryuta.c
+0x06023A40,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1ryuta.c
+0x06023A44,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1ryuta.c
+0x06023A60,work area (not in the file),-48,work area,3,decomp/s3/x014.c decomp/s3/x044.c decomp/s3/x046.c
+0x06023A80,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1ryuta.c
+0x06023A90,work area (not in the file),-48,work area,3,decomp/s3/x005.c decomp/s3/x007.c decomp/s3/x008.c
+0x06023AA0,work area (not in the file),-48,work area,2,decomp/s3/x007.c decomp/s3/x008.c
+0x06023AA4,work area (not in the file),-48,work area,6,decomp/s1/scenes/x1aspi_h.c decomp/s1/scenes/x1jin01.c decomp/s1/scenes/x1obajin.c decomp/s1/scenes/x1rail_h.c
+0x06023AAC,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1kansho.c
+0x06023AAE,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1kansho.c
+0x06023AB0,work area (not in the file),-48,work area,2,decomp/s3/x008.c decomp/s3/x022.c
+0x06023AC0,work area (not in the file),-48,work area,1,decomp/s3/x005.c
+0x06023AC1,work area (not in the file),-48,work area,3,decomp/s3/x005.c decomp/s3/x007.c decomp/s3/x008.c
+0x06023AC2,work area (not in the file),-48,work area,5,decomp/pd/scenes/x1illust.c decomp/s3/scenes/lib_town2.c decomp/s3/scenes/lib_xdisc.c decomp/s3/x001.c
+0x06023AC3,work area (not in the file),-48,work area,3,decomp/s3/x005.c decomp/s3/x007.c decomp/s3/x008.c
+0x06023AD0,work area (not in the file),-48,work area,43,decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl128.c decomp/s1/scenes/x1hnsn00.c decomp/s2/scenes/lib_scnpipe_s2.c
+0x06023AD2,work area (not in the file),-48,work area,1,decomp/pd/scenes/lib_scnpipe_pd.c
+0x06023AD4,work area (not in the file),-48,work area,1,decomp/s3/scenes/lib_scnpipe.c
+0x06023AD8,work area (not in the file),-48,work area,16,decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl128.c decomp/s2/scenes/lib_scnpipe_s2.c decomp/s2/scenes/x1b_roya.c
+0x06023ADC,work area (not in the file),-48,work area,4,decomp/pd/scenes/x1btlpre.c decomp/s3/scenes/lib_xdisc.c decomp/s3/x003.c decomp/s3/x022.c
+0x06023AE0,work area (not in the file),-48,work area,47,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl128.c decomp/s1/scenes/x1hnsn00.c
+0x06023AE4,work area (not in the file),-48,work area,3,decomp/s3/scenes/lib_scnpipe.c decomp/s3/scenes/lib_town2.c decomp/s3/scenes/x1btl304.c
+0x06023AE8,work area (not in the file),-48,work area,19,decomp/pd/scenes/lib_scnpipe_pd.c decomp/s1/scenes/lib_scnpipe_s1.c decomp/s1/scenes/x1btl128.c decomp/s2/scenes/lib_scnpipe_s2.c
+0x06023AF0,work area (not in the file),-48,work area,267,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1btlp01.c decomp/pd/scenes/x1btlp02.c decomp/pd/scenes/x1btlp05.c
+0x06023AF4,work area (not in the file),-48,work area,269,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1btlp01.c decomp/pd/scenes/x1btlp02.c decomp/pd/scenes/x1btlp05.c
+0x06023AF8,work area (not in the file),-48,work area,1,decomp/pd/scenes/lib_scnpipe_pd.c
+0x06023B04,work area (not in the file),-48,work area,402,decomp/pd/scenes/lib_scnpipe_pd.c decomp/pd/scenes/x1btlp05.c decomp/pd/scenes/x1btlpre.c decomp/pd/scenes/x1dream.c
+0x06023B14,work area (not in the file),-48,work area,1,decomp/s3/x005.c
+0x06023B30,work area (not in the file),-48,work area,3,decomp/s3/scenes/lib_battle2.c decomp/s3/scenes/lib_field1.c decomp/s3/scenes/lib_scn06.c
+0x06023B60,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1kansho.c
+0x06023B64,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1kansho.c
+0x06023B68,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1kansho.c
+0x06023B70,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1kansho.c
+0x06023B74,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1kansho.c
+0x06023B78,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1kansho.c
+0x06023B80,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1kansho.c
+0x06023B84,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1kansho.c
+0x06023B94,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1kansho.c
+0x06024340,work area (not in the file),-48,work area,9,decomp/pd/scenes/x1btlpre.c decomp/pd/scenes/x1dream.c decomp/pd/scenes/x1ending.c decomp/pd/scenes/x1movsel.c
+0x0602435C,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1dlmant.c
+0x060243E0,work area (not in the file),-48,work area,1,decomp/s3/x014.c
+0x060243E2,work area (not in the file),-48,work area,1,decomp/s3/x014.c
+0x060243E4,work area (not in the file),-48,work area,1,decomp/s3/x014.c
+0x0602446E,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1btl99.c
+0x06024520,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1btl99.c
+0x06024528,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1btl99.c
+0x06024530,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1btl99.c
+0x06024538,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1btl99.c
+0x06024550,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1btl99.c
+0x06024600,work area (not in the file),-48,work area,3,decomp/s3/x009_p1.c decomp/s3/x039_p1.c decomp/s3/x049_own.c
+0x06024618,work area (not in the file),-48,work area,1,decomp/include/banks.h
+0x06024620,work area (not in the file),-48,work area,1,decomp/include/banks.h
+0x06024790,work area (not in the file),-48,work area,1,decomp/s3/scenes/x1btl99.c
+0x06028314,work area (not in the file),-48,work area,1,decomp/s3/x009_p1.c
+0x0602831C,work area (not in the file),-48,work area,1,decomp/s3/x009_p1.c
