@@ -303,6 +303,8 @@ Features asked for, kept here until they're planned or built:
 - **Output formats** (15 Nov 2026): BIN/CUE (as now), ISO and CHD; a layout for optical drive emulators to be
   worked out.
 - **Logs** (15 Nov 2026): each build's log is kept; no separate build history.
+- **Build confirmation** (15 Nov 2026): before every build, a pop-up sums up the build's system requirements
+  (cartridge, save storage, RAM, disc space) and the mods in use, to confirm or go back.
 
 ## Weapon models (in use for testing)
 
