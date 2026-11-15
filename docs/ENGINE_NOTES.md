@@ -4452,3 +4452,14 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
 - (code) **Shared text:** the PD's family banks hold S3's shared messages in order with S3's place names and debug
   scene labels left out: of S3's 2,406 field ids 1,669 have the same string on the PD, 450 the PD's own string at that
   place, 287 none (0x218-0x234, 0x23C-0x2AC, 0x2C1-0x2DD, 0x2E4-0x356, 0x35B); shifts 0, then 271, 274, 277.
+
+## Each disc's file directory in RAM (states, 15 Nov 2026; the battle map painter's added maps)
+
+GFS's directory is read from the disc at boot into a fixed table (12 bytes a file id: FAD, size, unit/gap/fn/atr);
+the word 12 below the table is its capacity, and GFS's current directory is {capacity, table, count}. Read in each
+disc's Run in game state: S3 table 0x06024620 (capacity 1300; count 0x06022630 and the loaded count 0x060243F0 = table
+- 0x230), the PD 0x060245F0 (1300; 0x06022600 and 0x060243C0), S2 0x060244A0 (1300; 0x060224A0 and 0x06024270), S1
+0x06022C50 (1350; 0x06020C6C only: S1's 1ST keeps no second count). The discs hold 1186 (S3), 820 (PD), 1280 (S2) and
+1194 (S1) entries counting the root's two, so an image can add 114, 480, 20 and 156 files before the game's table is
+full. Added files take the ids after the last (names sorting after every other: `_Z...`); a state made on the original
+image needs the new entries and the bigger count written (`emu/state_patch.py` `gfs_dir_writes`, `_other_dir_counts`).

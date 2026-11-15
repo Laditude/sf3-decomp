@@ -590,6 +590,14 @@ edits go into scene.json `"map"` and the build gives the scene its own copy of t
   towns have no tiles (their floor is a picture), and ship decks are models above the tiles.
 - **event cells**: exits, step-on and examine cells with their id (an exit needs a link for its door;
   chests have their own tool).
+- **copy from a map** (15 Nov 2026): a panel over the map shows a map from above, this map or any map of the four
+  discs (the Maps page's list); drag a box on it to copy its cells, then click the map to paste them, the box's
+  middle on the cell clicked (a dashed outline shows where). From another map only its **shape** comes: corner
+  heights, terrain, slopes (each map has its own textures); from this map its **textures** too. **Event cells**
+  only with their box ticked. Map models (trees, houses) don't come. The bar turns the copy a quarter left or right
+  and flips it; its heights are moved to this map's ground where the box lands (the mean of the box's edge) unless
+  "match the ground" is unticked, plus an offset. A quarter turn of textures needs a map that turns tiles. Drag the
+  panel by its title; hiding it keeps the copy. Each paste is one undo step.
 
 ## Maps (`/maps`)
 

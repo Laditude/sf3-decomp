@@ -14,7 +14,7 @@ as they are, a swap names another monster of the disc by its own id.
 import os, re, sys, json, shutil, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
-for d in ('tools/scenes', 'tools/disc', 'tools/text', 'tools/port', 'emu'): sys.path.insert(0, os.path.join(ROOT, d))
+for d in ('tools/scenes', 'tools/disc', 'tools/text', 'tools/port', 'emu', 'tools/mpd'): sys.path.insert(0, os.path.join(ROOT, d))
 import build_scenes, x5lib
 from build_scenes import battle_tables, apply_ai, apply_ai_extras, facing_bits, TOKENS, RESERVE_OFF, BARREL
 from paths import WORK
@@ -263,9 +263,9 @@ def write(disc, pj):
         json.dump(pj, f, indent=2, ensure_ascii=False); f.write('\n')
 
 
-def save_battle(disc, row, battle, script=None):
+def save_battle(disc, row, battle, script=None, map_edits=None):
     """a battle's edits and its script (a new battle's own story, or events beside a game battle's own); an empty
-    battle without a script drops out of the project"""
+    battle without a script drops out of the project. map_edits (None: left as they are): its row's map edits"""
     pj, key = load(disc), norm_key(row)
     script = (script or '').strip('\n')
     if script and check_disc(disc) not in EVENT_DISCS:
@@ -275,8 +275,99 @@ def save_battle(disc, row, battle, script=None):
     if keep or script:
         pj['battles'][key] = dict({'battle': battle or {}}, **({'script': script + '\n'} if script else {}))
     else: pj['battles'].pop(key, None)
+    if map_edits is not None: put_map(pj, key, map_edits)
     write(disc, pj)
     return pj['battles'].get(key, {}).get('battle', {})
+
+
+# ---- the battle map painter (15 Nov 2026; docs/BATTLE_EDITOR_ORIGINAL.md "Painting a battle's map"): a row's map
+# edits (the scene editor's "map" form: tools/mpd/mpd_edit.py) in the project's "maps" {row: edits}, one set a row (a
+# row's battles share its map). The build gives the row its own copy of the map, an added file _ZB<row>.MPD whose id
+# goes in the row's mpd column: the disc's other rows on that map (a town, cutscenes) keep the original. An added file
+# takes a directory entry (each disc's 1ST holds DIR_CAP) and its sectors on the CD (CD_SECTORS, an 80-minute disc)
+CD_SECTORS = 360000                         # docs/DISC_BUDGET.md
+DIR_CAP = {'S3': 1300, 'PD': 1300, 'S2': 1300, 'S1': 1350}   # GFS's directory (the word 12 below its table, read in states)
+def map_row(key): return str(split_key(key)[0])
+def map_file(row): return f'_ZB{int(row):03X}.MPD'           # sorts after every disc's own names: file ids kept
+
+
+def load_map(disc, key):
+    """a row's map edits in the project ({} none)"""
+    return load(disc).get('maps', {}).get(map_row(key), {})
+
+
+def put_map(pj, key, edits):
+    """a row's map edits set (empty kinds dropped; none: the row keeps the disc's map)"""
+    edits = {k: v for k, v in (edits or {}).items() if v}
+    bad = set(edits) - {'terrain', 'slope', 'heights', 'tiles', 'events'}
+    if bad: raise ValueError(f'map edits: {", ".join(sorted(bad))} are not map edits')
+    maps = pj.setdefault('maps', {})
+    if edits: maps[map_row(key)] = edits
+    else: maps.pop(map_row(key), None)
+    if not maps: pj.pop('maps')
+
+
+def image_sectors(disc):
+    """the player's image's sectors (Track 1 and the audio, 2352 bytes each)"""
+    return os.path.getsize(x5lib.DISCS[disc]) // 2352
+
+
+def map_copies(src, disc, pj, x002, out):
+    """the rows' own maps: {added file name: bytes}, each row's mpd column in x002 set to its id. Added files take the
+    ids after the disc's last, in name order (tools/disc/build_disc.py keeps every other id)"""
+    import mpd_edit
+    T = TABLE[disc][0]
+    maps = {int(r): e for r, e in pj.get('maps', {}).items() if e}
+    if not maps: return {}
+    names = sorted(map_file(r) for r in maps)
+    first = max(src.by) + 1
+    if first + len(names) > DIR_CAP[disc]:
+        raise ValueError(f'{disc}: {len(names)} battle maps of their own would need {first + len(names)} directory entries; '
+                         f'this disc\'s game reads {DIR_CAP[disc]} ({DIR_CAP[disc] - first} left): paint fewer rows\' maps')
+    files, col = {}, T + 2 * build_scenes.COLS.index('mpd')
+    for r, ed in sorted(maps.items()):
+        fid = struct.unpack_from('>H', x002, col + 16 * r)[0]
+        if fid not in src.by: raise ValueError(f'{disc} row {r}: its map (file {fid}) is not on the disc')
+        try: data, notes = mpd_edit.apply(src.src.read(fid), ed)
+        except ValueError as e: raise ValueError(f'{disc} row {r}, map {src.by[fid]["name"]}: {e}')
+        n = map_file(r)
+        struct.pack_into('>H', x002, col + 16 * r, first + names.index(n))
+        files[n] = data
+        out.append(f'row {r}: its own map {n} (file {first + names.index(n)}, from {src.by[fid]["name"]}, '
+                   + ', '.join(f'{len(v)} {k}' for k, v in ed.items() if v) + ')' + ''.join(f'; {x}' for x in notes))
+    return files
+
+
+def map_report(src, disc, pj, row, mpd, edits):
+    """what painting a row's map costs, for the page (shown before painting, live while painting): its own copy's size,
+    the rows that keep the original, the directory entries and CD space left with every painted row's copy"""
+    import mpd_edit
+    name = src.by.get(mpd, {}).get('name')
+    out = {'map': name, 'file': map_file(row), 'size': src.by.get(mpd, {}).get('size', 0), 'edited': None, 'edits': 0,
+           'problems': [], 'shared': []}
+    T, n = TABLE[disc]
+    for r in range(n):
+        if r == row: continue
+        c = dict(zip(build_scenes.COLS, struct.unpack_from('>8H', src.src.x002, T + 16 * r)))
+        if c['mpd'] == mpd and c['x1'] in src.by: out['shared'].append({'row': r, 'file': src.by[c['x1']]['name']})
+    others = [int(r) for r, e in pj.get('maps', {}).items() if e and int(r) != row]
+    copies = len(others) + (1 if edits else 0)
+    out['edits'] = sum(len(v) for v in (edits or {}).values())
+    if edits and name:
+        try: out['edited'] = len(mpd_edit.apply(src.src.read(mpd), edits)[0])
+        except ValueError as e: out['problems'].append(str(e))
+    first = max(src.by) + 1
+    out['dir_left'] = DIR_CAP[disc] - first - copies
+    sizes = 0
+    for r in others:
+        c = dict(zip(build_scenes.COLS, struct.unpack_from('>8H', src.src.x002, T + 16 * r)))
+        sizes += src.by.get(c['mpd'], {}).get('size', 0)
+    sizes += (out['edited'] or out['size']) if edits else 0
+    out['cd_left'] = (CD_SECTORS - image_sectors(disc)) * 2048 - sizes
+    if out['dir_left'] < 0:
+        out['problems'].append(f'this disc\'s game reads {DIR_CAP[disc]} files: {-out["dir_left"]} too many rows with maps of their own')
+    if out['cd_left'] < 0: out['problems'].append('the disc would be longer than an 80-minute CD')
+    return out
 
 
 class Table:
@@ -1038,10 +1129,11 @@ def unit_count(disc, x1):
     return n
 
 
-def fit(disc, src, key, battle=None, script=None):
-    """what fits, for the page: a battle as it is being edited (`battle`, `script`: the page's, unsaved; None: the
-    project's) against the engine's counts (monster units, slots, force places), its sprites against its sheet, its row's
-    memory (a new battle: the row's battles built; a game battle: the room its code has), the rows and ids left"""
+def fit(disc, src, key, battle=None, script=None, map_edits=None):
+    """what fits, for the page: a battle as it is being edited (`battle`, `script`, `map_edits`: the page's, unsaved;
+    None: the project's) against the engine's counts (monster units, slots, force places), its sprites against its sheet,
+    its row's memory (a new battle: the row's battles built; a game battle: the room its code has), the rows and ids
+    left, and what its row's own map costs (map_report)"""
     pj, key = json.loads(json.dumps(load(disc))), norm_key(key)
     row, entry = split_key(key)
     if battle is not None or script is not None:
@@ -1078,7 +1170,10 @@ def fit(disc, src, key, battle=None, script=None):
             ex = battle_extras(src, disc, base_x1, x1, bt, key, sprite_plan(src, disc, base_x1, x1, r['chr'], r['unknown'], key))
             mem['free'] = with_code(src, disc, r['x5'], x1, base_x1, pj['battles'].get(key, {}).get('script'), ex, {}, key)[2] - low - VAR_MARGIN
     except ValueError as e: problems.append(str(e))
-    return {'key': key, 'base': base, 'file': name, 'map': src.by.get(cols['mpd'], {}).get('name'), 'new': bool(nb),
+    medits = pj.get('maps', {}).get(map_row(key), {}) if map_edits is None else map_edits
+    paint = map_report(src, disc, pj, row, cols['mpd'], medits)
+    problems += paint['problems']
+    return {'key': key, 'base': base, 'file': name, 'map': src.by.get(cols['mpd'], {}).get('name'), 'new': bool(nb), 'paint': paint,
             'units': {'monsters': unit_count(disc, x1), 'max': MONSTER_UNITS, 'tables': tabs, 'force': force, 'force_max': 12},
             'sprites': sp, 'memory': mem, 'problems': problems,
             'row_battles': [{'key': k, 'entry': e, 'battle_id': n_['battle_id']} for e, k, n_ in row_battles(pj, row)] if nb else [],
@@ -1147,6 +1242,7 @@ def build_files(disc, src=None):
             out.append(f'{name}: ' + '; '.join(f'scene {s} exit {e} leads into row {w[-1] & 0x1FF}'
                                                + (f' entry {w[-1] >> 27}' if w[-1] >> 27 != BATTLE_ENTRY else '')
                                                + ' until its battle is won' for s, e, w in ins))
+    files.update(map_copies(src, disc, pj, x002, out))    # the painted rows' own maps (added files)
     if bytes(x002) != src.src.x002: files['X002.BIN'] = bytes(x002)
     if new or appends: files.update(place_banks(src, new, out, appends))
     return files, out
@@ -1242,7 +1338,8 @@ def image_of(disc, src, files, out):
     os.makedirs(os.path.dirname(pre), exist_ok=True)
     bin_src = x5lib.DISCS[disc]; cue_src = os.path.splitext(bin_src)[0] + '.cue'
     size = {e['name']: e['size'] for e in src.files}
-    grows = [n for n, d in files.items() if (len(d) + 2047) // 2048 > (size[n] + 2047) // 2048]
+    added = sorted(n for n in files if n not in size)      # the painted rows' own maps (map_copies)
+    grows = [n for n, d in files.items() if n in size and (len(d) + 2047) // 2048 > (size[n] + 2047) // 2048] + added
     for p in (pre + '.bin', pre + ' (Track 1).bin', pre + ' (Track 2).bin'):
         try:
             if os.path.exists(p): os.remove(p)            # no image of an earlier build left over
@@ -1259,12 +1356,13 @@ def image_of(disc, src, files, out):
         return {'ok': True, 'output': '\n'.join(out), 'image': pre}
     fdir = os.path.join(os.path.dirname(pre), 'files')
     os.makedirs(fdir, exist_ok=True)
-    rep = {}
+    rep, add = {}, {}
     for n, d in files.items():
-        rep[n] = os.path.join(fdir, n)
-        open(rep[n], 'wb').write(d)
+        (add if n in added else rep)[n] = os.path.join(fdir, n)
+        open(os.path.join(fdir, n), 'wb').write(d)
     buf = io.StringIO()
-    with contextlib.redirect_stdout(buf): build_disc.build(cue_src, pre, rep, {})
+    with contextlib.redirect_stdout(buf): build_disc.build(cue_src, pre, rep, add)
     out += [l for l in buf.getvalue().splitlines() if l.strip()]
-    out.append(f'image: {pre}.cue (rebuilt: {", ".join(grows)} grew)')
+    out.append(f'image: {pre}.cue (rebuilt: {", ".join(n for n in grows if n not in added) or "no file"} grew'
+               + (f'; added {", ".join(added)}' if added else '') + ')')
     return {'ok': True, 'output': '\n'.join(out), 'image': pre}

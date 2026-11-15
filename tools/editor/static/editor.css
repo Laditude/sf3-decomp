@@ -415,3 +415,12 @@ table.palunits { width: 100%; border-collapse: collapse; font-size: 11px; }
 .palunits td.fit.load { color: #c9a227; }
 .palunits td.fit.no { color: var(--red); }
 .palunits tbody tr.nofit { opacity: .4; cursor: not-allowed; }
+
+/* the painters' copy tool (15 Nov 2026): the source map's panel over the map, and what painting costs on an original battle */
+.copypanel { position: absolute; top: 8px; right: 8px; z-index: 6; background: #0e1424; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.5); padding: 6px; }
+.copypanel .cphead { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; cursor: move; }
+.copypanel .cphead select { max-width: 220px; }
+.copypanel canvas { display: block; background: #070a12; cursor: crosshair; }
+.copypanel .cpnote { max-width: 320px; margin-top: 4px; font-size: 12px; }
+.paintbar .paintcost { width: 100%; font-size: 12px; }
+.paintbar .cpev { border-left: 1px solid var(--line); padding-left: 6px; }
