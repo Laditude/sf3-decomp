@@ -163,6 +163,10 @@ ORIG(0x0603E228) void x005_op_goscript(void);
 ORIG(0x0603E244) void x005_obj_wait_move(u8 *o);
 ORIG(0x0603E280) s32 x005_obj_arrived(u8 *o);
 ORIG(0x0603E2C8) void x005_vm_task(void);
+#if OPT_FIRST_PERSON
+ORIG(0x0603D0A0) u32 x005_fp_input(void);
+ORIG(0x0603EA70) void x005_fp_view(u32 mask);
+#endif
 ORIG(0x0603EBAC) void x005_obj_set_pos(u8 *o, s32 x, s32 y, s32 z);
 ORIG(0x0603EBD0) void x005_obj_move_to(u8 *o, s32 x, s32 y, s32 z);
 ORIG(0x0603EDAC) s32 x005_obj_hit(u8 *o, u32 p);
@@ -1304,13 +1308,73 @@ ORIG(0x0603E2C8) void x005_vm_task(void)
             }
         }
     }
+#if OPT_FIRST_PERSON
+    t = x005_fp_input();                 /* (the zoom button's mask, put back after the camera's frame) */
     x005_camera_update();
+    x005_fp_view(t);
+#else
+    x005_camera_update();
+#endif
     if (MEM8(0x06023AC2)) {
         s1st_1431C(0x25C7D000 - s1st_13C0C(), 16, 1);
         s1st_1B2D0(&out[0], &out[1], &out[2]);
         s1st_14354(out[2], 24, 1);
     }
 }
+
+#if OPT_FIRST_PERSON
+/* OPT_FIRST_PERSON, before the camera's frame (x005_vm_task; in the dead tail of x005_instance_draw's slot): in a battle (flag 0x103) X, Y and Z pressed together turn the
+ * first-person camera (camera mode GS +0x11E = 3) on or off, once a press: while the three are down the camera's own count
+ * (0x06041820, which spaces the zoom button's steps: a step needs it above 10) is held negative, and set to 0 when they are let go.
+ * In first person the zoom button's mask (GS +0x10A, X 0x40 unless reconfigured) is 0 for the camera's frame, so it doesn't step the mode; returned for
+ * x005_fp_view to put back. Outside a battle mode 3 becomes 0 (the zoom's mode 0). The flags are read from the game state's flag
+ * bytes (+0x350 + n / 8, bit n & 7), as X002 export 12 does */
+HELPER(0x0603D0A0)
+ORIG(0x0603D0A0) u32 x005_fp_input(void)
+{
+    u8 *gs = (u8 *)MEM32(0x0602A054);
+    s32 *n = (s32 *)0x06041820;
+    u32 mask = MEM16(gs + 0x10A);
+    if (!(gs[0x350 + (0x103 >> 3)] & 1 << (0x103 & 7))) {
+        if (gs[0x11E] == 3)
+            gs[0x11E] = 0;
+        return mask;
+    }
+    if ((MEM16(PAD_HELD) & 0x70) == 0x70) {
+        if (*n >= 0)
+            gs[0x11E] = gs[0x11E] == 3 ? 0 : 3;
+        *n = -0x10000;
+    } else if (*n < 0)
+        *n = 0;
+    if (gs[0x11E] == 3)
+        MEM16(gs + 0x10A) = 0;
+    return mask;
+}
+
+/* OPT_FIRST_PERSON, after the camera's frame (in the dead tail of x005_vm_task's slot): the zoom button's mask put back; in first person (unless a story cutscene, flag 0x116,
+ * or a scripted camera, flags 0x10C and 0x10D, has the camera) the eye put at the object the camera follows, 32 units up (its own
+ * sprite there is at the eye, so not drawn), and the point it looks at 256 ahead and 16 down (about 3.6 degrees), the way the
+ * camera faces (its yaw, which L and R turn). The camera's angles stay its own (X006 draws from the two points; its ground
+ * plane's set-up stalled the game with the pitch level, 15 Nov 2026) */
+HELPER(0x0603EA70)
+ORIG(0x0603EA70) void x005_fp_view(u32 mask)
+{
+    u8 *gs = (u8 *)MEM32(0x0602A054), *o = (u8 *)MEM32(CAMERA_TARGET);
+    s32 w[3], k, p;
+    MEM16(gs + 0x10A) = mask;
+    if (gs[0x11E] != 3 || !o || gs[0x350 + (0x10C >> 3)] & 0x30 || gs[0x350 + (0x116 >> 3)] & 1 << (0x116 & 7))
+        return;
+    s1st_15676();
+    s1st_09ADC(MEMS16(CAMERA_YAW));
+    s1st_09BCC(0, 0x100000, 0x1000000, w);
+    s1st_15650();
+    for (k = 0; k < 3; k++) {
+        p = MEM32(o + 12 + 4 * k) - (k == 1 ? 0x200000 : 0);
+        MEM32(CAMERA_POS + 4 * k) = p;
+        MEM32(CAMERA_AT + 4 * k) = p + w[k];
+    }
+}
+#endif
 
 /* export 3: an object put at (x, y, z), its move target dropped (0x80000000) and its velocity zeroed */
 ORIG(0x0603EBAC) void x005_obj_set_pos(u8 *o, s32 x, s32 y, s32 z)

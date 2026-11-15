@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "first-person-camera",
+  "kind": "mod",
+  "status": "available",
+  "order": 30,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIRST_PERSON"
+  },
+  "x-type": "Battle",
+  "x-decided": "15 Nov 2026 (the user, chat): a Tweak patch for the decomp builder: a first-person camera in battle, turned on by pressing X, Y and Z at the same time, locked to the cursor, L and R turning it as they turn the camera; the issues of the first look resolved (no sky above the horizon, the map drawn only around a point far ahead, the eye's own unit); the maps that take place inside get a texture like their floor as the 'sky'.",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIRST_PERSON"
+  ],
+  "x-built": "15 Nov 2026: engine switch FIRST_PERSON (decomp/include/options.h). X005: x005_vm_task (0x0603E2C8) calls x005_fp_input before the camera's frame (0x06040BFC, left the original's: its C does not fit its slot) and x005_fp_view after it; the two are HELPERs in dead slot tails (0x0603D0A0, x005_instance_draw's; 0x0603EA70, x005_vm_task's). The mode is the camera mode byte GS +0x11E = 3 (the zoom button, X, cycles 0-2), so no new memory; mode 3 becomes 0 outside a battle. The eye 32 units above the followed unit or cursor, looking 256 ahead and 16 down along the camera's yaw. X006: x006_view_window (0x0604775C) centres the 8 x 8 drawn blocks 448 units ahead in mode 3 (704 otherwise); x006_frame (0x06044E44) calls x006_fp_sky (HELPER 0x06047B54) after the polygon map, also for maps drawing their blocks by their own hook (S3's Flagship Deck): the back screen one colour a line in 1ST's back-colour slot 0x25E59E00 (per-line bit in SGL's copy of register 0xAC, 0x060FFD6C), put back to 1ST's one black colour when the mode ends. Indoor battles (data/first_person_indoor.csv, by battle id -> decomp/include/first_person_indoor.h by tools/decomp/gen_first_person.py; x006_fp_indoor HELPER 0x060480F8) get a grey vault and their floor blocks drawn again flattened 80 units above the eye, those within 768 units ahead (x006_fp_ceiling HELPER 0x06047330; two-sided already); every other map a blue sky (header byte 0 bit 3 is a scrolling ground plane, the sea or mist, not a sky). Off builds byte-identical (X005, X006, overflow). Beetle: S3 battle 1 (Flagship Deck), S1's waterfall battle with Garzel (unified131), the Ruins of the Wise (S3 0x6E): on, R turning, off; Work/runs/fp/test.",
+  "x-open": "The sky is one day-blue gradient for every outdoor battle, night battles too (S3's first, the Flagship Deck): a night list like the indoor one would give those a dark sky. The land-effect and unit windows stay on screen in first person (the game's own; they show what the cursor is on). With the game's debug mode on, X+Y+Z together is also 1ST's developer pause (Start goes on). Units are the game's sprites with their own few facings; walls and models very close to the eye can be cut by the near plane. The ruins' own floor texture is dark, so their ceiling is too."
+}

@@ -1,0 +1,25 @@
+disc,battle_id,map,note
+S1,0x06,HRRAIL,Railhead Cargo Hold (a train's hold)
+S1,0x0C,YAKATA,Quonus Mansion
+S1,0x14,FURAIN,Flagard Castle (inside)
+S1,0x1B,INKA00,Aspia Catacombs
+S1,0x1E,ZLV1,Ancient Shrine 1
+S1,0x1F,ZLV2,Ancient Shrine 2
+S1,0x20,ZLV3,Ancient Shrine 3
+S1,0x21,ZLV4,Ancient Shrine 4
+S2,0x30,TAID00,Waterfall Cave
+S2,0x3D,S_ROYA,Saraband Prison
+S2,0x40,SWND,Swampland Cave
+S2,0x43,CHIKA,Storich Underground Ruins
+S2,0x46,LVD_A,Ruins 1st Floor
+S2,0x4D,LVD_B,Ruins Bottom Floor
+S3,0x6E,SD_30,Ruins of the Wise L1
+S3,0x6F,SD_30,Ruins of the Wise L2
+S3,0x70,SD_30,Ruins of the Wise L4
+S3,0x71,SD_30,Ruins of the Wise L6
+S3,0x72,SD_30,Ruins of the Wise L8
+S3,0x73,SD_30,Ruins of the Wise L9
+S3,0x74,SD_30,Ruins of the Wise L10
+S3,0x75,SD_30,Ruins of the Wise L3
+S3,0x76,SD_30,Ruins of the Wise L5
+S3,0x77,SD_30,Ruins of the Wise L7

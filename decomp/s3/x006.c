@@ -5,6 +5,9 @@
  * it doesn't (tools/decomp/hybrid.py, overflow 0x0270C000). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
+#if OPT_FIRST_PERSON
+#include "first_person_indoor.h"   /* the indoor battles (a ceiling, not a sky) */
+#endif
 
 #define s1st_task_add       CALLF(FN1ST(0x06010C64), s32, (u32, s32))     /* a task (function, priority) */
 #define s1st_file_load      CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded (id, destination) */
@@ -218,6 +221,11 @@ ORIG(0x0604775C) void x006_view_window(s32 x, s32 z);
 ORIG(0x060477D0) void x006_block_places(void);
 ORIG(0x0604796C) void x006_view_attrs(void);
 ORIG(0x06047C5C) void x006_blocks_draw(void);
+#if OPT_FIRST_PERSON
+ORIG(0x06047330) s32 x006_fp_ceiling(s32 battle);
+ORIG(0x060480F8) s32 x006_fp_indoor(s32 battle);
+ORIG(0x06047B54) void x006_fp_sky(void);
+#endif
 ORIG(0x06047D38) void x006_quads_init(void);
 ORIG(0x06047EF8) void x006_quads_build(void);
 ORIG(0x06048190) s32 x006_stream_busy(void);
@@ -821,6 +829,9 @@ ORIG(0x06044E44) void x006_frame(void)
             x006_quads_draw();
     } else
         MEM8(SLAVE_BUSY) = 0;
+#if OPT_FIRST_PERSON
+    x006_fp_sky();
+#endif
     s1st_slave_func(0x06044E38, 0);
     if (HDR[0] & 1) {
         if (HOOKS[0])
@@ -2053,8 +2064,15 @@ ORIG(0x060476DC) void x006_cell_textures(u32 a)
  * direction */
 ORIG(0x0604775C) void x006_view_window(s32 x, s32 z)
 {
+#if OPT_FIRST_PERSON
+    /* OPT_FIRST_PERSON: in first person (camera mode 3) the window 448 units ahead, so the ground at the eye's feet is in it */
+    s32 k = ((u8 *)MEM32(0x0602A054))[0x11E] == 3 ? 0x1C0 : 0x2C0;
+    MEM16(VIEW_BX) = ((s16)x + WHOLE(MEM32(0x06048740) * k)) / 128 - 4;
+    MEM16(VIEW_BZ) = ((s16)z + WHOLE(MEM32(0x06048748) * k)) / 128 - 4;
+#else
     MEM16(VIEW_BX) = ((s16)x + WHOLE(MEM32(0x06048740) * 0x2C0)) / 128 - 4;
     MEM16(VIEW_BZ) = ((s16)z + WHOLE(MEM32(0x06048748) * 0x2C0)) / 128 - 4;
+#endif
 }
 
 /* the view window's 64 blocks placed (-1 for those off the 16 x 16 map): their 25 points' heights (y = -2 x the
@@ -2226,6 +2244,81 @@ ORIG(0x06047C5C) void x006_blocks_draw(void)
         x006_model_draw((u32)(BLOCK_MODELS + i * 20), pos, scale, rot);
     }
 }
+
+#if OPT_FIRST_PERSON
+/* OPT_FIRST_PERSON: is the battle (its id, GS +0x18) one fought indoors (data/first_person_indoor.csv, first_person_indoor.h); in the dead
+ * tail of x006_quads_build's slot */
+HELPER(0x060480F8)
+ORIG(0x060480F8) s32 x006_fp_indoor(s32 battle)
+{
+    return fp_indoor(battle);
+}
+
+/* OPT_FIRST_PERSON, the ceiling in first person (from x006_fp_sky): for an indoor battle (x006_fp_indoor, by battle id GS +0x18) the floor's
+ * blocks drawn again flattened (scale y 0: their polygons are two-sided, flag 1 in their attributes, so seen from below too, and
+ * coloured by their own Gouraud tables) 80 units above the eye; only those within 768 units ahead of it (along the look direction
+ * 0x06048740, none more than 128 behind): all 64 would take SGL's 1,500-polygon budget (GBR+136) from the models drawn after them.
+ * 1 then, 0 for another battle (nothing drawn) */
+HELPER(0x06047330)
+ORIG(0x06047330) s32 x006_fp_ceiling(s32 battle)
+{
+    s32 pos[3], scale[3], i, dx, dz, d;
+    s16 rot[3];
+    u8 *b;
+    if (!x006_fp_indoor(battle))
+        return 0;
+    scale[0] = 0x10000;
+    scale[1] = 0;
+    scale[2] = 0x10000;
+    rot[0] = 0;
+    rot[1] = 0;
+    rot[2] = 0;
+    pos[1] = MEMS32(CAMERA_POS + 4) - 0x500000;
+    for (i = 0; i <= 63; i++) {
+        b = BLOCK_PLACES + i * 10;
+        dx = MEMS16(b + 2) - (MEMS32(CAMERA_POS) >> 16);
+        dz = MEMS16(b + 6) - (MEMS32(CAMERA_POS + 8) >> 16);
+        d = (dx * MEMS32(0x06048740) + dz * MEMS32(0x06048748)) >> 16;
+        if (MEMS16(b) < 0 || d < -128 || d > 768)
+            continue;
+        pos[0] = MEMS16(b + 2) << 16;
+        pos[2] = MEMS16(b + 6) << 16;
+        x006_model_draw((u32)(BLOCK_MODELS + i * 20), pos, scale, rot);
+    }
+    return 1;
+}
+
+/* OPT_FIRST_PERSON, after the polygon map each frame (x006_frame; also for a map drawing its blocks by its own hook 1, as S3's
+ * Flagship Deck does): what is above the horizon in first person (camera mode
+ * GS +0x11E = 3), on the back screen, one colour a line (240 words in 1ST's back-colour slot 0x25E59E00, the table address with its
+ * per-line bit in SGL's copy of VDP2 register 0xAC, 0x060FFD6C, and in the register): an indoor battle gets its ceiling
+ * (x006_fp_ceiling) over a dim vault, dark grey at the top (7 of 31) to black at line 127 and below; any other map a sky, deep blue
+ * at the top to pale at line 127 (a map's scrolling plane, header byte 0 bit 3, is a ground: the sea, Garzel's mist, drawn below
+ * the horizon over the back screen). The table is written again when its first word isn't the
+ * wanted top colour. Out of first person a table of ours is put back as 1ST left it (0x0600DED0: one colour, the slot's first word
+ * black; its other words zero, as the display's set-up cleared them) */
+HELPER(0x06047B54)
+ORIG(0x06047B54) void x006_fp_sky(void)
+{
+    u8 *gs = (u8 *)MEM32(0x0602A054);
+    volatile u16 *t = (u16 *)0x25E59E00;
+    u32 want = 0x92F2CF00, now = MEM32(0x060FFD6C), top = 20 << 10 | 8 << 5 | 4;
+    s32 i, c, in = gs[0x11E] == 3 && x006_fp_ceiling(MEMS16(gs + 24));
+    if (in)
+        top = 7 << 10 | 7 << 5 | 7;
+    else if (gs[0x11E] != 3)
+        want = 0x12F2CF00;
+    if (want == 0x12F2CF00 ? now != 0x92F2CF00 : now == want && t[0] == top)
+        return;
+    for (i = 0; i < 240; i++) {
+        c = i < 128 ? i : 127;
+        t[i] = want == 0x12F2CF00 ? 0 : in ? (u16)(((127 - c) >> 4) * (1 << 10 | 1 << 5 | 1))
+            : (u16)(top + ((c >> 4) << 10) + ((c >> 3) << 5) + (c >> 3));
+    }
+    MEM32(0x060FFD6C) = want;
+    MEM32(0x25F800AC) = want;           /* (registers 0xAC, 0xAE in one write, as SGL's DMA of its copy writes them) */
+}
+#endif
 
 /* the 150 one-quad models set up (0x002BC000 on): all free, each a 32-unit square's four points, its polygon (normal
  * up, points 0 1 3 2) and the attribute (flag 1, sort 70, mode 0x142C, dir 2), copied from the first */
