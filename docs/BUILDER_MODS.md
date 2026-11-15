@@ -62,13 +62,13 @@ Each folder under `catalog/` is a folder of the tree. A `folder.json` in it name
 | `section` | true on a top-level folder that is a section (Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks). A section's place among the sections (1, 2, ...) is its load-order number, shown in the tree and used by the plan. A top-level folder that is not a section (Templates; `"load": false` also keeps one out) is not loaded; the check reports a mod outside a section (a player's mod outside one goes under Mods) |
 | `package` | true on a folder that is a package: a group of mods that belong together inside a section (Randomizers, Difficulty, Expanded Blacksmith, Item Additions, Graphics, Debug). Shown as a "Package" badge |
 | `collapsed` | the folder starts closed (Core, Bug fixes). A player's own open/closed choices are kept |
-| `locked` | everything under the folder is **Core**: on in every template that can take it, and the player can't switch it off. The plan puts these items in `locked`/`core`; an item's Options can still be changed. A template excludes a Core item with `excludes` (Complete leaves out other scenarios' campaigns). **Per folder, the deepest `locked` wins** (14 Nov 2026): a folder under Core with `"locked": false` (Quality of life) is **optional Core**: its items are on by default (`m.optional_core`, plan `optional_core`), the player can switch each off (the selection's `disabled` list; `plan()` leaves them out; the plan's `optional_off` lists them), and `template_switches()` counts them as on. Base (accepts nothing) has none. Deselect All turns them off too |
+| `locked` | everything under the folder is **Core**: on in every template that can take it, and the player can't switch it off. The plan puts these items in `locked`/`core`; an item's Options can still be changed. A template excludes a Core item with `excludes` (a single-scenario Definitive Edition leaves out other scenarios' campaigns). **Per folder, the deepest `locked` wins** (14 Nov 2026): a folder under Core with `"locked": false` (Quality of life) is **optional Core**: its items are on by default (`m.optional_core`, plan `optional_core`), the player can switch each off (the selection's `disabled` list; `plan()` leaves them out; the plan's `optional_off` lists them), and `template_switches()` counts them as on. Base (accepts nothing) has none. Deselect All turns them off too |
 | `developer` | true makes it a developer folder, shown only when the player turns on "Show developer items" (Debug) |
 | `description` | text under the folder's name (the project's folders: `folder.<path>.description` in `wording.xlsx`) |
 
 A folder with a `folder.json` shows even with nothing in it ("Nothing here yet": Mods, Sync / Characters). Every other `.json` file in the tree is a manifest.
 
-The tree today, top to bottom (this is also the default load order): **Templates** (with Complete inside), then
+The tree today, top to bottom (this is also the default load order): **Templates** (with the single-scenario Definitive Editions inside, in the folder `templates/definitive-single`), then
 **Core** (1: Campaigns (the chronological cut last), Translation, Unification, Bug fixes (Unpromoted Classes among them), Quality of life (unlocked)), **Gaiden** (2),
 **Sync** (3, with a Characters package), **Characters** (4), **Packages** (5: Randomizers, Difficulty, Expanded
 Blacksmith, Item Additions), **Mods** (6, empty) and **Tweaks** (7: Headquarters, Sound, Graphics, Debug).
@@ -115,7 +115,7 @@ never switched by the player. `plan()` turns on exactly the Extensions that some
 | `built_in` | true / false | the rebuilt engine already does this. Shown as "Built in": locked on, greyed, never part of the plan. Used for the patcher items the engine makes redundant |
 | `discs` | list of `S1` `S2` `S3` `PD` | discs the build needs when this is on |
 | `disc_forms` | {disc: `original` / `translated` / `either`} | which form of a disc it needs (default `either`). The strictest choice wins; an original-versus-translated clash is reported |
-| `applies_to` | list of discs | the scenarios whose content it changes. A template that holds none of them (Complete) doesn't offer it; in Definitive and Enhanced, with none of them in the build, the player is told it has no effect |
+| `applies_to` | list of discs | the scenarios whose content it changes. A template that holds none of them (a single-scenario Definitive Edition) doesn't offer it; in Definitive and Enhanced, with none of them in the build, the player is told it has no effect |
 | `patch_data` | true / false | it needs the SF3 Translation Project's patch folder (Discs tab) |
 | `switches` | list of names | the build switches it turns on: names `decomp/include/options.h` defines (without `OPT_`); the check refuses unknown names. They show only under "For mod makers". `options` is the old name of this field: still read as a synonym, never written |
 | `settings` | list | the mod's own settings, shown to users as **Options** (the field keeps the name `settings` so it doesn't swap meaning with the old `options`), below |
@@ -213,10 +213,10 @@ it's built.
 
 ```json
 {
-  "format": 2, "id": "complete-s1", "kind": "template", "name": "Complete: Scenario 1", "status": "planned",
+  "format": 2, "id": "definitive-s1", "kind": "template", "name": "Definitive Edition: Scenario One", "status": "planned",
   "discs": ["S1", "S3"], "scenarios": ["S1"], "accepts": "all", "excludes": ["campaign-s2"], "fixed_cast": true,
   "targets": ["none"], "target": "none", "includes": [], "defaults": ["fix-exp-tiers"],
-  "recipe": "complete-s1", "output_name": "SF3Sync Complete (Scenario 1)",
+  "recipe": "definitive-s1", "output_name": "SF3Sync Definitive (Scenario 1)",
   "limits": [{"id": "save", "label": "Save size", "value": 24344, "unit": "bytes"}]
 }
 ```
@@ -229,9 +229,9 @@ it's built.
 | `accepts` | `all` (any mod can be added) or `none` (the template keeps the original game) |
 | `scenarios` | the scenarios the disc holds (default: `discs`). A mod whose `applies_to` names none of them is hidden ("doesn't suit") |
 | `setting_ranges` | `{mod id: {setting: {min, max}}}`: narrows a mod's setting range for this template (no template uses it today: character capacity is no longer a setting). The plan returns it; the form and the clamp use it |
-| `fixed_cast` | true on a template that keeps the original 60 characters (Complete): mods with `adds_characters` aren't offered |
+| `fixed_cast` | true on a template that keeps the original 60 characters (the single-scenario Definitive Editions): mods with `adds_characters` aren't offered |
 | `save_target` | where saves go when the player hasn't chosen: `internal` (default) or `external` |
-| `excludes` | mod ids this template doesn't take (Complete leaves out the campaigns, the Gaidens ...). Hidden with a note, and a "Show them" link |
+| `excludes` | mod ids this template doesn't take (a single-scenario Definitive Edition leaves out the campaigns, the Gaidens ...). Hidden with a note, and a "Show them" link |
 | `targets`, `target` | the targets the template is built for (default: all three) and the one it starts on |
 | `recipe` | how it's built: a name in `tools/builder/recipes.py`. A template whose recipe isn't there shows as one the builder can't make yet |
 | `output_name` | the image's name (`<output folder>/<output_name>.cue`) |
@@ -245,7 +245,7 @@ The project's templates are in `tools/builder/catalog/templates/` (once `edition
 
 | Template | What | Target | Status |
 |---|---|---|---|
-| Complete (one per scenario: S1, S2, S3, PD) | that scenario on the rebuilt S3 engine, fixes and quality of life on by default, only mods that suit it; the original 60 characters and save, so it runs without the cartridge | No cartridge | planned |
+| Definitive Edition: Scenario One, Two, Three, Premium Disc (one per scenario: S1, S2, S3, PD; formerly the Complete templates `complete-s1` ... `complete-pd`) | that scenario on the rebuilt S3 engine, fixes and quality of life on by default, only mods that suit it; the original 60 characters and save, so it runs without the cartridge | No cartridge | planned |
 | Definitive (the default) | S1-S3 and the PD on one disc, for real hardware too; the chronological cut is always in (Core); character mods are extras (up to the engine's 126), with warnings | all three, starts on No cartridge | planned |
 | Enhanced | for emulators: Definitive with widescreen on to start, for the largest casts | Emulator | planned |
 | Base (Scenario 3) | the engine with every change off | No cartridge | builds |
@@ -306,7 +306,7 @@ files are kept in `Work/builder/scene_cache` by (the file's C, the switches it t
 scene libraries, the original), so the next build with the same choices reuses them; `decomp_image.py --scenes DIR`
 lays them over the project's relinked or packed scene set. With no switch on, nothing is rebuilt and the set is the
 project's. The build record lists `switches` (once `options`) and `scene_files_rebuilt`. `banks_build.py` no longer has a fixed flag
-list: `--switches NAME,NAME` (once `--options`; the builder's choices) or, without it, the scenario's Complete template's locked mods and
+list: `--switches NAME,NAME` (once `--options`; the builder's choices) or, without it, the scenario's single-scenario Definitive template's locked mods and
 defaults from the catalog (`BANKS_OPT_FLAGS` still overrides for tests); Base passes none. Only the S3 image is
 written by the builder today; the other discs' scene files are rebuilt by the same function when their recipes exist.
 

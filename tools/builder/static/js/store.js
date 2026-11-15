@@ -46,9 +46,15 @@ export const store = {
     // the default template is the one marked "default" (Definitive); a developer template (Base) is the player's choice only with developer items on
     const first = templates.find(p => p.default && !p.developer) || templates.find(p => !p.developer) || templates.find(p => p.status === 'available') || templates[0];
     // a choice saved before 13 Nov 2026 used the keys preset / edition and the template id "reference" (now "base")
-    const renamed = o => { o = Object.assign({}, o); if (o.reference && !o.base) o.base = o.reference; delete o.reference; return o; };
+    // and (15 Nov 2026) the four Complete templates became Definitive: complete-s1 > definitive-s1 ... complete-pd > definitive-pd
+    const OLD_IDS = { reference: 'base', 'complete-s1': 'definitive-s1', 'complete-s2': 'definitive-s2', 'complete-s3': 'definitive-s3', 'complete-pd': 'definitive-pd' };
+    const renamed = o => {
+      const out = {};
+      for (const [k, v] of Object.entries(o || {})) { const n = OLD_IDS[k] || k; if (!(n in out) || n === k) out[n] = v; }
+      return out;
+    };
     const saved0 = sel.template || sel.edition || sel.preset;
-    const saved = saved0 === 'reference' ? 'base' : saved0;
+    const saved = OLD_IDS[saved0] || saved0;
     const hidden = id => !!(this.item(id) && this.item(id).developer && !this.showDeveloper());
     this.template = this.item(saved) && this.item(saved).kind === 'template' && !hidden(saved) ? saved : first && first.id;
     this.enabledBy = renamed(sel.enabled_by_template || sel.enabled_by_edition || sel.enabled_by_preset);

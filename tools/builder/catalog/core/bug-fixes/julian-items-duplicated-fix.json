@@ -19,5 +19,5 @@
     "FIX_JULIAN_ITEMS"
   ],
   "x-decided": "13 Nov 2026 (the user, chat): a bug; Julian's items should not be duplicated when he leaves.",
-  "x-built": "13 Nov 2026: engine switch FIX_JULIAN_ITEMS (decomp/include/options.h), S1 scene C decomp/s1/scenes/x1btl114.c f_0605F554. On in the Complete S1, Definitive and Enhanced templates."
+  "x-built": "13 Nov 2026: engine switch FIX_JULIAN_ITEMS (decomp/include/options.h), S1 scene C decomp/s1/scenes/x1btl114.c f_0605F554. On in Definitive: Scenario One, Definitive (all four on one disc) and Enhanced."
 }

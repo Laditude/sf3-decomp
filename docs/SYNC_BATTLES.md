@@ -31,7 +31,7 @@ So a sync battle needs no new deployment or save machinery. The open questions a
 - **One battle file per sync battle, based on one of the two original battles** (its map, enemies and script),
   with a placement table for each force: table 1 Synbios, table 2 Medion (table 3 Julian for battle 3). The other
   scenario's battle is not played; the sync battle replaces both in the chronological cut. In single-campaign play
-  (Complete, or one campaign of Definitive) the original battles stay as they are.
+  (Definitive with one scenario, or one campaign of Definitive with all four) the original battles stay as they are.
 - **Switching:** the engine's own mode (forces take turns by round, with a short fade and camera move to the
   active force) costs no new engine code and matches S3's penultimate battle. Switching on *every unit's turn*
   (whoever acts, their force's portraits and camera) is possible but needs new engine code and is harder on the

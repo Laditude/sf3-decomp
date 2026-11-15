@@ -263,7 +263,7 @@ OPT_FLAGS = os.environ.get('BANKS_OPT_FLAGS', '')
 def catalog_options(scenario):
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
     import catalog
-    return catalog.template_switches(catalog.load(), 'complete-' + scenario.lower())
+    return catalog.template_switches(catalog.load(), 'definitive-' + scenario.lower())
 
 
 def set_opt_flags(options, scenario):

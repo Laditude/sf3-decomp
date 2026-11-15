@@ -2,7 +2,7 @@
 
 This document records what changes when Scenario 1, Scenario 2 and the Premium Disc run on Scenario 3's engine with one set of tables (Definitive, Enhanced and the merged builds). These changes are not bug fixes and not quality-of-life items. Each one is a choice about which version of something the trilogy keeps. Every decision here is the user's; this file records it, with the date.
 
-**Terms (13 Nov 2026):** Definitive, Enhanced and the Complete builds are *templates* of the builder (once editions); the unified tables are the *Reference tables*, the comprehensive set of ids and tables every mod is keyed to. "Reference" here means those tables and nothing else; the untouched original game is the *Base* template. See `BUILDER_GUIDE.md`, Terms.
+**Terms (13 Nov 2026):** Definitive, Enhanced and the single-scenario Definitive builds (formerly the Complete builds) are *templates* of the builder (once editions); the unified tables are the *Reference tables*, the comprehensive set of ids and tables every mod is keyed to. "Reference" here means those tables and nothing else; the untouched original game is the *Base* template. See `BUILDER_GUIDE.md`, Terms.
 
 **Sources:**
 - The full data comparison: `Work/analysis/scenario_differences.md` and `.xlsx` (2,059 cases from the foundation tables; rerun `scenario_differences.py` after the tables change).
@@ -62,7 +62,7 @@ This document records what changes when Scenario 1, Scenario 2 and the Premium D
 | Combat stages for terrains 8-15 | each disc's own lists (S1 differs on 900-909, 914) | S3's fill | **Each disc's full 16-entry lists carried over**, S3's only where a disc has none; S1 must look as intended | 14 Nov 2026 |
 | Monster tables across scenarios | per-scenario banks | | **Safe route now: a master table (Reference tables) loaded per battle into the one-byte banks**; a wide monster id (512-2048) as a separate, planned Extension patch to test once developed | 14 Nov 2026 |
 | Field copy of the monster portrait list (X008) | | | Left for now; trace whether it is reached, then fold into the master table | 14 Nov 2026 |
-| Save layout of the Complete Editions | S1: its own (version word 0xF310: 21 characters, 34 monsters); S2: its own | S3's | **S3's layout and save version word on every Complete scenario** (unification kept consistent) | 14 Nov 2026 |
+| Save layout of the single-scenario Definitive Editions | S1: its own (version word 0xF310: 21 characters, 34 monsters); S2: its own | S3's | **S3's layout and save version word on every single-scenario Definitive Edition** (unification kept consistent) | 14 Nov 2026 |
 | Character slots | S1: 21 characters of its own numbering | S3: 0-59 | **All 60 recruitable characters of every scenario in slots 0-59, in every build** (part of the Core unification) | 14 Nov 2026 |
 | S1's 12 and S2's 6 own items in the depot and deals | 0-9 each | | **Keep 0-9** | 14 Nov 2026 |
 | What a COMPLETE save carries | | | **What the original's COMPLETE save carries** | 14 Nov 2026 |

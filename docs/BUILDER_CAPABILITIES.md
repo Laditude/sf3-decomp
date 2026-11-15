@@ -15,7 +15,7 @@ The mod format itself (keys, local ids, the load order, manifest.csv, requiremen
 
 **Today:**
 - `recipes.switch_modules` (once `option_modules`) rebuilds only engine modules (X0xx, 1ST). It refuses a switch that scene C uses: "doesn't rebuild for switches yet".
-- The Complete builds go through `banks_build.py`, which has a fixed `OPT_FLAGS` list, so they get the bug fixes whatever the player picked.
+- The single-scenario Definitive builds go through `banks_build.py`, which has a fixed `OPT_FLAGS` list, so they get the bug fixes whatever the player picked.
 
 **Design:**
 - **Switch index.** `tools/decomp/option_index.py` scans `decomp/` for `OPT_<name>` and writes, for each switch, the engine modules and, per disc, the scene files whose C tests it. The index is cached by the C files' hashes.
@@ -28,7 +28,7 @@ The mod format itself (keys, local ids, the load order, manifest.csv, requiremen
   - With every switch off, a file is byte-identical to the project's (already the rule).
 - **Player sees:** nothing new. The fixes simply work when ticked, with "Rebuilding 3 scene files for 2 changes" in the build log.
 
-**Built (13 Nov 2026):** `tools/decomp/option_index.py`; the catalog check's "changes nothing" problem; `recipes.build_scene_switches` / `build_with_switches` (once `build_scene_options` / `build_with_options`) (cache `Work/builder/scene_cache`, "Rebuilding N <disc> scene files for M changes" in the log, a `Failed` naming the switch and file when a function stays original); `decomp_image.py --scenes`; `banks_build.py --switches` (once `--options`) (default: the Complete preset's catalog defaults). With the three S1 scene options on, only X1BTL114, X1RINJIN, X1STRI_H, X1JIN01 and X1OBAJIN change, byte-identical to a direct `scenes.py build`; about 20 s the first time, instant from the cache. See BUILDER_MODS.md, "The build plan and the build record".
+**Built (13 Nov 2026):** `tools/decomp/option_index.py`; the catalog check's "changes nothing" problem; `recipes.build_scene_switches` / `build_with_switches` (once `build_scene_options` / `build_with_options`) (cache `Work/builder/scene_cache`, "Rebuilding N <disc> scene files for M changes" in the log, a `Failed` naming the switch and file when a function stays original); `decomp_image.py --scenes`; `banks_build.py --switches` (once `--options`) (default: the single-scenario Definitive template's catalog defaults). With the three S1 scene options on, only X1BTL114, X1RINJIN, X1STRI_H, X1JIN01 and X1OBAJIN change, byte-identical to a direct `scenes.py build`; about 20 s the first time, instant from the cache. See BUILDER_MODS.md, "The build plan and the build record".
 
 **Questions:** none; this is development. **Agreed (the user, 13 Nov 2026).**
 

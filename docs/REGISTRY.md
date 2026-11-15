@@ -143,7 +143,7 @@ every build is byte-identical.
 ### 2.1 The roster size and the id plan
 
 The roster size is a build-time choice (the user, 11 Nov 2026):
-- **60 characters:** S3's, with the original save. Used by Reference, Complete (S1 or S2 alone, no cartridge) and the
+- **60 characters:** S3's, with the original save. Used by Reference, Definitive (one scenario: S1 or S2 alone, no cartridge) and the
   base Definitive.
 - **The option Extra characters:** 61 to 100 characters with the compact save.
 

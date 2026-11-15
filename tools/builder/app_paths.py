@@ -88,6 +88,21 @@ DEFAULTS = {
 }
 
 
+# template ids renamed on 15 Nov 2026 (the Complete editions became Definitive): saved settings and build records may still hold the old ones
+TEMPLATE_RENAMES = {'complete-s1': 'definitive-s1', 'complete-s2': 'definitive-s2', 'complete-s3': 'definitive-s3', 'complete-pd': 'definitive-pd'}
+
+
+def migrate_selection(sel):
+    """a saved selection with the old template ids mapped to the new ones (the template and the per-template maps)"""
+    if not isinstance(sel, dict): return sel
+    sel = dict(sel)
+    for k, v in list(sel.items()):
+        if k in ('template', 'edition', 'preset') and v in TEMPLATE_RENAMES: sel[k] = TEMPLATE_RENAMES[v]
+        elif k.endswith(('_by_template', '_by_edition', '_by_preset')) and isinstance(v, dict):
+            sel[k] = {TEMPLATE_RENAMES.get(a, a): b for a, b in v.items() if not (a in TEMPLATE_RENAMES and TEMPLATE_RENAMES[a] in v)}
+    return sel
+
+
 def load_settings():
     s = json.loads(json.dumps(DEFAULTS))
     try:
@@ -95,6 +110,7 @@ def load_settings():
             s.update(json.load(f))
     except (OSError, ValueError):
         pass
+    s['selection'] = migrate_selection(s.get('selection'))
     if not s.get('output_dir'):
         s['output_dir'] = os.path.join(WORK, 'builder', 'output') if WORK else os.path.join(os.path.expanduser('~'), 'SF3Sync builds')
     return s
