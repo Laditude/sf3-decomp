@@ -667,7 +667,7 @@ ORIG(0x06061250) undefined4 f_06061250(short param_1,int param_2,int param_3,sho
       iVar2 = x002_get_unit_record((int)*psVar4);
       if (*(char *)(iVar2 + 0x97) == '\a') {
         iVar2 = x002_get_unit_record((int)*psVar4);
-        switch(*(undefined1 *)(iVar2 + 0x78)) {
+        switch(MON_LEGACY((undefined1 *)iVar2)) {
         case 0x49:
           psVar4 = (short *)(iVar5 * 2 + param_3);
           sVar3 = *psVar4 + 0xf;

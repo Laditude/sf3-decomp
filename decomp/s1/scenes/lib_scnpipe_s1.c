@@ -2316,7 +2316,7 @@ LIB(X1BTL102, 0x06061EAC) void s1_btl102_06061EAC(void)
   a0 = 0x80;
   do {
     iVar1 = x002_get_unit_record(a0);
-    if ((*(short *)(iVar1 + 0x82) < 1) && (*(char *)(iVar1 + 0x78) == '_')) {
+    if ((*(short *)(iVar1 + 0x82) < 1) && (MON_LEGACY((char *)iVar1) == '_')) {
       iVar1 = x012_unit_slot_param(a0);
       x002_flag_set((int)(short)iVar1);
     }
@@ -4051,7 +4051,7 @@ LAB_06061650:
     if ((*(short *)((*(volatile u32 *)0x0602A054) + 0x18) == 0x1b) || (*(short *)((*(volatile u32 *)0x0602A054) + 0x18) == 0x16)) {
       iVar5 = 0;
       do {
-        if (*(char *)(iVar1 + 0x78) == *(char *)(iVar5 + ((u32)((u32)&s1s_btl122_060647EC)))) {
+        if (MON_LEGACY((char *)iVar1) == *(char *)(iVar5 + ((u32)((u32)&s1s_btl122_060647EC)))) {
           *(gh_undefined1 *)(iVar1 + 0x98) = 0;
           *(gh_undefined1 *)(iVar1 + 0x99) = 0;
           *(gh_undefined2 *)(iVar1 + 0x82) = 0;
@@ -9811,7 +9811,7 @@ LIB(X1BTL102, 0x0605E258) int s1_btl102_0605E258(void)
         case 4:
         case 5:
         case 6:
-          if (*(char *)(iVar2 + 0x78) == 'Z') goto LAB_0605e310;
+          if (MON_LEGACY((char *)iVar2) == 'Z') goto LAB_0605e310;
           *(gh_undefined2 *)(iVar2 + 0x82) = 0;
           iVar3 = iVar3 + 1;
         }

@@ -37,7 +37,7 @@ DOCS = os.path.join(ROOT, 'docs')
 CSV_PATH = os.path.join(DOCS, 'wide_monster_ids_sites.csv')
 MANUAL_PATH = os.path.join(DOCS, 'wide_monster_ids_manual.csv')
 COLUMNS = ['disc', 'area', 'file', 'line', 'function', 'address', 'field_or_table', 'kind', 'verdict', 'reach',
-           'note_or_text']
+           'note_or_text', 'status']
 
 # the unit record arrays (docs/WIDE_MONSTER_IDS.md 1.1): characters at 0x06033BE0 + 0xB0 id, monsters at 0x0602BAA0 + 0xB0 n
 REC_ARRAYS = ((0x06033BE0, 60), (0x0602BAA0, 60))
@@ -189,11 +189,34 @@ def disc_of(path):
     return {'s1': 'S1', 's2': 'S2', 'pd': 'PD'}.get(p.split('/')[0], 'S3'), p
 
 
+ACCESSOR_RE = re.compile(r'\bMON_(ID|LEGACY)\s*\(')
+CAST_RE = re.compile(r'^\(\s*[A-Za-z_][\w ]*\*\s*\)\s*')
+
+
+def normalise(line):
+    """phase 2 (WIDE_MONSTER_IDS.md section 5): a converted site reads MON_ID(r) / MON_LEGACY(r), which is r[0x78] with the
+    switch off; the scan reads the line as the original's expression so a converted site stays in the list. Returns the
+    line with every accessor call turned back into r[0x78] (a cast on the argument dropped: the load's type is the
+    accessor's pointer's) and the set of accessors found."""
+    found = set()
+    while True:
+        m = ACCESSOR_RE.search(line)
+        if not m: return line, found
+        found.add(m.group(1))
+        arg = balanced(line, m.end() - 1).strip()
+        end = m.end() + len(balanced(line, m.end() - 1)) + 1
+        inner = CAST_RE.sub('', arg)
+        if not (re.fullmatch(r'\w+', inner) or inner.endswith(')')): inner = '(' + inner + ')'
+        line = line[:m.start()] + inner + '[0x78]' + line[end:]
+
+
 def c_rows():
     rows = []
     for path in c_files():
         disc, rel = disc_of(path)
-        lines = code_lines(open(path, encoding='utf-8', errors='replace').read())
+        raw = code_lines(open(path, encoding='utf-8', errors='replace').read())
+        norm = [normalise(l) for l in raw]
+        lines = [n[0] for n in norm]
         scene = '/scenes/' in rel
         lib = os.path.basename(path).startswith('lib')
         area = ('scene library' if lib else 'scene') if scene else ('1ST/other' if 'banks.c' in rel or '1st' in rel else 'engine')
@@ -212,9 +235,11 @@ def c_rows():
                 elif var and re.search(r'\b(MON_REC|CHAR_REC|REC)\b|unit_record', var): verdict = 'record (REC macro, by name)'
                 else: verdict = 'unresolved'
                 kind, reach, field = kind_of(code, var), 'can be a monster (unverified per site)', 'record +0x78'
+            acc = norm[i][1]
+            status = ('phase 2: converted to ' + ' and '.join('MON_' + a for a in sorted(acc))) if acc else ''
             rows.append(dict(disc=disc, area=area, file='decomp/' + rel, line=i + 1, function=fn, address=addr,
                              field_or_table=field, kind=kind, verdict=verdict, reach=reach,
-                             note_or_text=code.strip()[:140]))
+                             note_or_text=raw[i].strip()[:140], status=status))
     return rows
 
 
@@ -239,7 +264,7 @@ def sites():
         if o:
             used.add((r['file'], str(r['line'])))
             if o.get('set_verdict'): r['verdict'] = o['set_verdict']
-            for k in ('reach', 'kind', 'field_or_table'):
+            for k in ('reach', 'kind', 'field_or_table', 'status'):
                 if o.get(k): r[k] = o[k]
     stale = [k for k in over if k not in used]
     return rows + manual, stale

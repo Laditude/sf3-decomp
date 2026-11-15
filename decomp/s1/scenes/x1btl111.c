@@ -437,7 +437,7 @@ ORIG(0x0605F09C) undefined4 f_0605F09C(short param_1,int param_2,int param_3,und
         if (0 < sVar4) {
           do {
             iVar3 = x002_get_unit_record((int)((short *)((u8 *)pipe_frame + 0x90))[iVar7]);
-            if (*(char *)(iVar3 + 0x78) == 'F') {
+            if (MON_LEGACY((char *)iVar3) == 'F') {
               *psVar6 = *psVar6 + 1;
             }
             iVar7 = (int)(short)((short)iVar7 + 1);

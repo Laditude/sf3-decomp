@@ -475,7 +475,7 @@ ORIG(0x06059A48) s32 x007_ovl_73_0(s32 unit)
 /* a for a monster (bit 7) of class 119 (record +0x78), else b */
 ORIG(0x06059A64) s32 x007_pick_class119(s32 unit, s32 a, s32 b)
 {
-    if ((unit & 0x80) && x002_record_stub(unit)[0x78] == 119) return a;
+    if ((unit & 0x80) && MON_LEGACY(x002_record_stub(unit)) == 119) return a;
     return b;
 }
 
@@ -547,7 +547,7 @@ ORIG(0x06054CE0) void x007_unit_sheet_load(u32 id)
         sec = *(u16 *)(p + t + 4);
         size = *(u16 *)(p + t + 6);
     } else {
-        p = (u8 *)0x0605CCE0 + x005_monster_sheet(x002_record_stub(id)[0x78]) * 4;
+        p = (u8 *)0x0605CCE0 + x005_monster_sheet(MON_ID(x002_record_stub(id))) * 4;
         sec = *(u16 *)p;
         size = *(u16 *)(p + 2);
         file = 0xC3;
@@ -951,7 +951,7 @@ ORIG(0x06056698) s32 x007_unit_sound(s32 id)
         if (!r[0x97])
             snd = t[(x002_nibble_stub(GS[0x100] << 2) & 3) * 3];
         else {
-            m = r[0x78];
+            m = MON_ID(r);
             snd = 5;
             for (p = UNIT_SOUNDS;; p += 2) {
                 k = p[0];
@@ -1533,7 +1533,7 @@ ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
     if (cmd[0] == 1 && cmd[1] == 66)
         for (id = 0x80; id <= 0xBB; id++) {
             m = x002_record_stub(id);
-            if (m[0x78] != 0xB5) continue;
+            if (MON_LEGACY(m) != 0xB5) continue;
             dx = r[0x7C] - m[0x7C];
             if (dx < 0) dx = m[0x7C] - r[0x7C];
             dy = r[0x7E] - m[0x7E];
@@ -1543,15 +1543,15 @@ ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
                 break;
             }
         }
-    if (unit > 127 && r[0x78] == 0xA3)
+    if (unit > 127 && MON_LEGACY(r) == 0xA3)
         for (id = 0x80; id <= 0xBB; id++)
-            if (x002_record_stub(id)[0x78] == 0x9E) {
+            if (MON_LEGACY(x002_record_stub(id)) == 0x9E) {
                 res = id;
                 break;
             }
-    if (unit > 127 && r[0x78] == 0xBB)
+    if (unit > 127 && MON_LEGACY(r) == 0xBB)
         for (id = 0x80; id <= 0xBB; id++)
-            if (x002_record_stub(id)[0x78] == 87) {
+            if (MON_LEGACY(x002_record_stub(id)) == 87) {
                 res = id;
                 break;
             }
@@ -1799,7 +1799,7 @@ ORIG(0x06054E44) void x007_unit_obj_create(u32 id)
     }
     if (id - 128 <= 59) {
         p = &UNIT_OBJ[id];
-        code = x005_monster_sheet(r[0x78]) + 200;
+        code = x005_monster_sheet(MON_ID(r)) + 200;
     }
     if (!p) return;
     r[0x7D] = *((const u8 *)0x060B6000 + r[0x7E] * 128 + r[0x7C] * 2);

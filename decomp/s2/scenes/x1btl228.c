@@ -1298,7 +1298,7 @@ ORIG(0x06061E48) uint f_06061E48(short param_1,short param_2)
   uint uVar2;
   
   iVar1 = x002_get_unit_record((s16)((int)param_2));
-  if (((*(char *)(iVar1 + 0x97) == '\0') || (uVar2 = 0, *(char *)(iVar1 + 0x78) != 'Y')) &&
+  if (((*(char *)(iVar1 + 0x97) == '\0') || (uVar2 = 0, MON_LEGACY((char *)iVar1) != 'Y')) &&
      (uVar2 = 0, *(char *)(iVar1 + 0x97) == '\0')) {
     iVar1 = x002_get_unit_record((s16)((int)param_1));
     uVar2 = 0;
@@ -1322,7 +1322,7 @@ ORIG(0x06061EC4) undefined1 f_06061EC4(short param_1,short param_2)
   
   a0 = (int)param_2;
   iVar1 = x002_get_unit_record((s16)(a0));
-  if ((*(char *)(iVar1 + 0x97) == '\0') || (*(char *)(iVar1 + 0x78) != 'Y')) {
+  if ((*(char *)(iVar1 + 0x97) == '\0') || (MON_LEGACY((char *)iVar1) != 'Y')) {
     uVar2 = 3;
     if (a0 < 0x80) {
       if (*(char *)(iVar1 + 0x97) == '\0') {

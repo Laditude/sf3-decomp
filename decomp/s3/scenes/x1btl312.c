@@ -87,7 +87,7 @@ ORIG(0x0605E3CC) s32 btl312_after_action(s32 unit)
     sc_dead_monster_flags();
     if ((x002_force_nibble_get(0xA8) & 7) != 3 && *(s16 *)(REC(0x8E) + 0x82) == 0 && !x002_flag_test(0xC48))
         btl312_edmund_flees();
-    if (REC(0x8F)[120] == 118 && *(s16 *)(REC(0x8F) + 0x82) == 0) {
+    if (MON_LEGACY(REC(0x8F)) == 118 && *(s16 *)(REC(0x8F) + 0x82) == 0) {
         x002_cutscene_begin();
         SAY_MSG = 0x9C2;
         x022_actor_boing(0x8F, 2);

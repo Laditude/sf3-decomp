@@ -82,7 +82,7 @@ ORIG(0x0605E2CC) s32 btl311_after_action(s32 unit)
         else
             btl311_talk_c45b();
     }
-    if (REC(0x8F)[120] != 118 || *(s16 *)(REC(0x8F) + 0x82) != 0)
+    if (MON_LEGACY(REC(0x8F)) != 118 || *(s16 *)(REC(0x8F) + 0x82) != 0)
         return 0;
     x002_cutscene_begin();
     SAY_MSG = 0x9C2;

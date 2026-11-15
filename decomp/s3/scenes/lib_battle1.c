@@ -1131,7 +1131,7 @@ LIB(X1BTL306, 0x06061BEC) void sc_monsters_drop(s32 item, s32 flag)
     for (u = 0x80; u <= 0xBB; u = (s16)(u + 1)) {
         rec = s3_unit_record(u);
         for (k = 0; k <= 5; k = (s16)(k + 1))
-            if (rec[120] == sc_drop_monsters[k]) {
+            if (MON_LEGACY(rec) == sc_drop_monsters[k]) {
                 rec[0x98] = 0;
                 rec[0x99] = 0;
                 MEM16(rec + 0x82) = 0;

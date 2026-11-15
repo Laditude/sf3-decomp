@@ -1708,7 +1708,7 @@ LIB(X1BTL201, 0x0605E36C) void s2_btl201_0605E36C(void)
   a0 = 0x80;
   do {
     iVar1 = x002_get_unit_record(a0);
-    if ((*(short *)(iVar1 + 0x82) < 1) && (*(char *)(iVar1 + 0x78) == '_')) {
+    if ((*(short *)(iVar1 + 0x82) < 1) && (MON_LEGACY((char *)iVar1) == '_')) {
       iVar1 = x012_unit_slot_param(a0);
       x002_flag_set((int)(short)iVar1);
     }
@@ -1777,7 +1777,7 @@ LIB(X1BTL201, 0x06060790) gh_uint s2_btl201_06060790(short param_1,short param_2
   gh_uint uVar2;
   
   iVar1 = x002_get_unit_record((int)param_2);
-  if (((*(char *)(iVar1 + 0x97) == '\0') || (*(char *)(iVar1 + 0x78) != 'Y')) &&
+  if (((*(char *)(iVar1 + 0x97) == '\0') || (MON_LEGACY((char *)iVar1) != 'Y')) &&
      (*(char *)(iVar1 + 0x97) == '\0')) {
     iVar1 = x002_get_unit_record((int)param_1);
     uVar2 = 0;
@@ -1802,7 +1802,7 @@ LIB(X1BTL201, 0x0606080C) gh_undefined1 s2_btl201_0606080C(short param_1,short p
   
   a0 = (int)param_2;
   iVar1 = x002_get_unit_record(a0);
-  if ((*(char *)(iVar1 + 0x97) == '\0') || (*(char *)(iVar1 + 0x78) != 'Y')) {
+  if ((*(char *)(iVar1 + 0x97) == '\0') || (MON_LEGACY((char *)iVar1) != 'Y')) {
     uVar2 = 0;
     if (a0 < 0x80) {
       if (*(char *)(iVar1 + 0x97) == '\0') {
@@ -2210,7 +2210,7 @@ LIB(X1BTL203, 0x06061A70) int s2_btl203_06061A70(short param_1,int param_2)
     iVar1 = 0;
     do {
       iVar5 = iVar1;
-      if (*(char *)(iVar3 + 0x78) == *(char *)(iVar5 + ((u32)((u32)&s2s_btl203_06064D98)))) {
+      if (MON_LEGACY((char *)iVar3) == *(char *)(iVar5 + ((u32)((u32)&s2s_btl203_06064D98)))) {
         *(gh_undefined1 *)(iVar3 + 0x98) = 0;
         *(gh_undefined1 *)(iVar3 + 0x99) = 0;
         *(gh_undefined2 *)(iVar3 + 0x82) = 0;

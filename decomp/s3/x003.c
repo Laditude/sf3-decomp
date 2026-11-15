@@ -1330,7 +1330,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
                 a = x003_arg_take(1);
             if (code == 18 && a > 59) {
                 rec = x002_record(a);
-                x003_msg_to(rec[120] + 0x648, w);
+                x003_msg_to(MON_ID(rec) + 0x648, w);
                 goto put;
             }
             rec = x002_record(a);

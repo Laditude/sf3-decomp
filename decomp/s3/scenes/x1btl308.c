@@ -621,7 +621,7 @@ ORIG(0x06060AD8) s32 b308_targets(s16 unit, s32 x, s32 y, s32 h, s32 far, s32 ne
         for (i = 0; i <= 59; i++) {
             u = 0x80 + i;
             r = REC(u);
-            if (r && CELL_X(r) <= 35 && HP(r) > 0 && TABLE(r) == 3 && r[0x78] != 0xB5 && r[0x97])
+            if (r && CELL_X(r) <= 35 && HP(r) > 0 && TABLE(r) == 3 && MON_LEGACY(r) != 0xB5 && r[0x97])
                 list[n++] = u;
         }
     } else {
