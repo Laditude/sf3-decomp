@@ -29,6 +29,9 @@ def _kind(rel):
     f = p[-1]
     if len(p) == 2 and p[0] == 's3' and re.fullmatch(r'(x\d+|1st)\.c', f):
         return 'module', None, f[:-2].upper()
+    g = len(p) == 2 and p[0] == 's3' and re.fullmatch(r'(x\d+)_p\d+\.c|(1st)_\w+\.c|(x\d+)_lib\.c', f)
+    if g:                                    # a part file the module's C includes (x039_p2.c, 1st_cd.c): the module's
+        return 'module', None, (g.group(1) or g.group(2) or g.group(3)).upper()
     if len(p) == 3 and p[0] == 's3' and p[1] == 'effect' and re.fullmatch(r'e\d+\.c', f):
         return 'effect', None, f[:-2].upper()
     if len(p) == 3 and p[1] == 'scenes' and p[0].upper() in DISCS:
