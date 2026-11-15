@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "camera-memory",
+  "kind": "mod",
+  "name": "Battle camera memory",
+  "status": "planned",
+  "order": 50,
+  "summary": "The battle map's camera keeps the angle you last used.",
+  "description": [
+    "The battle map's camera remembers the angle (and zoom) you last set instead of resetting."
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-decided": "15 Nov 2026 (the user, chat): a QoL item."
+}

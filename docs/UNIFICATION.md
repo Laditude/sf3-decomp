@@ -66,6 +66,7 @@ This document records what changes when Scenario 1, Scenario 2 and the Premium D
 | Character slots | S1: 21 characters of its own numbering | S3: 0-59 | **All 60 recruitable characters of every scenario in slots 0-59, in every build** (part of the Core unification) | 14 Nov 2026 |
 | S1's 12 and S2's 6 own items in the depot and deals | 0-9 each | | **Keep 0-9** | 14 Nov 2026 |
 | What a COMPLETE save carries | | | **What the original's COMPLETE save carries** | 14 Nov 2026 |
+| Kahn's bound Elbesem Orb (S1) | S1: its own 'bound' Orb (cannot unequip) until the story unbinds it | S3: the Orb (0xEF) | **Scrapped: the standard Orb**; battles 111, 112 and 122 look for the standard Orb, and if the player takes it off Kahn, his AI simply doesn't use it (the player's choice) | 15 Nov 2026 |
 
 **Port facts:** these follow from the engine and were not choices.
 - S2's Julian (character 0x1F, S2-only class ids) is S3's Julian (7).

@@ -78,6 +78,10 @@ def lock_state(folders, path):
     marks = [folders.get(tuple(path[:i + 1]), {}).get('locked') for i in range(len(path))]
     said = [x for x in marks if x is not None]
     locked = bool(said and said[-1])
+    # a folder with "default_off": true (Quality of life > Ease of use, 15 Nov 2026) is unlocked and off by default:
+    # its items are ordinary choices, though they sit under Core
+    if not locked and any(folders.get(tuple(path[:i + 1]), {}).get('default_off') for i in range(len(path))):
+        return False, False
     return locked, bool(any(marks) and not locked)
 
 

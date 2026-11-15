@@ -5,14 +5,19 @@
   "name": "Campaign select",
   "status": "planned",
   "order": 60,
-  "summary": "Start game on the opening menu opens a list of the build's campaigns, then Gabriel's room.",
+  "summary": "Start game opens a list of what the disc offers: the scenarios, the Gaidens, the challenge battles, options and extras.",
   "description": [
-    "S1's intro stays the standard opening. Start game on the opening menu opens a list of the campaigns on the disc (Scenario 1, 2, 3, the Premium Disc, the chronological cut), in the style of Shining the Holy Ark's menus: the highlighted bar expands and contracts as the selection moves. The chosen campaign then goes on to Gabriel's room.",
-    "Only in builds with more than one campaign (Definitive, Enhanced); a Complete Edition boots to its own scenario's title."
+    "Start game (Definitive and Enhanced) opens a list with a wide window at the top and a two-line window at the bottom that explains the highlighted choice:",
+    "Scenario 1: plays as normal; Scenario 2 starts straight afterwards. Scenario 2: plays as normal; Scenario 3 starts straight afterwards. Scenario 3: plays as normal; afterwards you return to Remotest for bonus battles.",
+    "Gaiden Scenarios: choose from the installed Gaiden campaigns (shown only when at least one Gaiden is installed).",
+    "Challenge Battles: the Premium Disc's battles. You go to Remotest after the final battle; entering the Ruins of the Wise starts a Premium Disc battle, and when it is won you are taken back to the entrance, where entering again starts the next battle.",
+    "Options: a configuration menu whose settings are kept (in memory, or a small hidden save) for the choice you then make.",
+    "Extras: the Premium Disc's bonus content: Gallery, Sound Test, Model Viewer, Sprite Viewer, Map Viewer, Item Catalogue.",
+    "S1's intro stays the standard opening. Complete Editions don't have this list: each boots to its own scenario's title."
   ],
   "changes": [
     "The menu after Start game on the opening menu"
   ],
   "multi_campaign": true,
-  "x-decided": "14 Nov 2026 (the user, open questions, material 9): a Core mod; keep S1's intro as standard; Start game leads to a StHA-style campaign list (the highlighted bar expands and contracts, as SF3's), then Gabriel's room. Moved from Tweaks > Graphics and renamed (was New opening menu)."
+  "x-decided": "14 Nov 2026 (the user, open questions, material 9): a Core mod; keep S1's intro as standard; Start game leads to a StHA-style campaign list (the highlighted bar expands and contracts, as SF3's), then Gabriel's room. Moved from Tweaks > Graphics and renamed (was New opening menu). 15 Nov 2026 (the user, chat): the list (Scenario 1, 2, 3, Gaiden Scenarios, Challenge Battles, Options, Extras) with a wide window on top and a two-line info window at the bottom; the info texts above are the user's placeholders."
 }
