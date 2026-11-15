@@ -114,6 +114,8 @@ def main():
     ap.add_argument('--sound-switches', default='', help='NAME[,NAME...]: FIX_SND_* switches; the sound driver (SOUND.ENV) '
                     'is built from decomp/drv68k with them on (tools/drv68k/build_driver.py, from the base image\'s own '
                     'SOUND.ENV) and replaces the disc\'s')
+    ap.add_argument('--file', action='append', default=[], help='NAME=PATH: a disc file replaced by PATH (same size, e.g. '
+                    'EFFECT.BIN rebuilt with switches on)')
     a = ap.parse_args()
     global MODULES, OVERLAY
     if a.modules: MODULES = os.path.abspath(a.modules)
@@ -139,6 +141,11 @@ def main():
     if snd:
         files['SOUND.ENV'] = sound_driver(build_disc.parse_cue(cue)[0]['file'], snd, a.out + '.sound')
         print(f'sound driver: built from its C with {", ".join(snd)} on')
+    for x in a.file:
+        n, _, p = x.partition('=')
+        if not n or not os.path.isfile(p): sys.exit(f'--file {x}: NAME=PATH of an existing file')
+        files[n.strip().upper()] = os.path.abspath(p)
+        print(f'{n.strip().upper()}: replaced by {p}')
     if a.stage_only: return
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     build_disc.build(cue, a.out, files, {}, repack=False)
