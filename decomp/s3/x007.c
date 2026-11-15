@@ -1568,6 +1568,14 @@ ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
     return res;
 }
 
+/* OPT_ENEMY_MOVE_SPEED (options.h): an enemy is a unit whose record side (+0x97) is none of 0, 3, 6, 7, 8, 9 (the win check's
+ * test, x007_bosses_down): guests (3) and the player's own sides are not. 1: 1.5x, speed and acceleration of the object
+ * 0xC0000 / 0x60000 (the game's own are 0x80000 / 0x40000); 2: 2x, 0x100000 / 0x80000 (the game's walk-back values); 3: 3x,
+ * 0x180000 / 0xC0000; 4: Instant (the walk skipped, the object put on the last cell) */
+#define X007_ENEMY_SIDE(r)  ((r)[0x97] && (r)[0x97] != 3 && (r)[0x97] != 6 && (r)[0x97] != 7 && (r)[0x97] != 8 && (r)[0x97] != 9)
+#define EMS_SPEED  (OPT_ENEMY_MOVE_SPEED == 1 ? 0xC0000 : OPT_ENEMY_MOVE_SPEED == 2 ? 0x100000 : 0x180000)
+#define EMS_ACCEL  (OPT_ENEMY_MOVE_SPEED == 1 ? 0x60000 : OPT_ENEMY_MOVE_SPEED == 2 ? 0x80000 : 0xC0000)
+
 /* a unit walked along a path of up to 20 cells ({x, y} words, ended by x = -1): its record's cell (+0x7C, +0x7E) and
  * the cell's height (+0x7D, the attribute map 0x060B6000's high byte) set at each step, its object (when there is
  * one) moved to the cell's centre and waited for, +96 set on the last step; the step sound runs meanwhile (0x060567EC
@@ -1577,6 +1585,10 @@ ORIG(0x06059820) s32 x007_unit_walk_path(s32 unit, const s16 *path)
 {
     u8 *r = x002_record_stub(unit), *o = x007_unit_obj(unit);
     s32 i, x, y;
+#if OPT_ENEMY_MOVE_SPEED == 4
+    /* Instant: an enemy's object is put on the last cell (below), not walked; fx, fy the last step taken */
+    s32 jump = o && X007_ENEMY_SIDE(r), lx = r[0x7C], ly = r[0x7E], fx = 0, fy = 0;
+#endif
     if (o) o[96] = 0;
     x007_step_task_start(unit);
     for (i = 0; i <= 19; i++) {
@@ -1587,11 +1599,33 @@ ORIG(0x06059820) s32 x007_unit_walk_path(s32 unit, const s16 *path)
         r[0x7D] = *((const u8 *)0x060B6000 + y * 128 + x * 2);
         r[0x7E] = y;
         if (!o) continue;
+#if OPT_ENEMY_MOVE_SPEED == 4
+        if (jump) {
+            if (x != lx || y != ly) { fx = x - lx; fy = y - ly; }
+            lx = x;
+            ly = y;
+            continue;
+        }
+#endif
         if (*path == -1) o[96] = 1;
         x005_obj_move_to(o, x * 0x200000 + 0x100000, *(s32 *)(o + 16), y * 0x200000 + 0x100000);
         x005_obj_wait_move(o);
     }
     if (o) {
+#if OPT_ENEMY_MOVE_SPEED == 4
+        if (jump) {                                 /* the object on the last cell's centre, still, facing the last step */
+            *(s32 *)(o + 12) = r[0x7C] * 0x200000 + 0x100000;
+            *(s32 *)(o + 20) = r[0x7E] * 0x200000 + 0x100000;
+            *(s32 *)(o + 40) = 0;
+            *(s32 *)(o + 48) = 0;
+            *(u32 *)(o + 60) = 0x80000000;
+            *(u32 *)(o + 68) = 0x80000000;
+            if (fy > 0) *(s16 *)(o + 8) = 0;
+            else if (fy < 0) *(s16 *)(o + 8) = (s16)0x8000;
+            else if (fx > 0) *(s16 *)(o + 8) = 0x4000;
+            else if (fx < 0) *(s16 *)(o + 8) = (s16)0xC000;
+        }
+#endif
         *(s32 *)(o + 52) = 0x100000;
         *(s32 *)(o + 56) = 0x80000;
         o[98] = 0;
@@ -2560,6 +2594,12 @@ ORIG(0x06058528) s32 x007_ai_turn(s32 unit, s16 *act)
     o[96] = 0;
     *(s32 *)(o + 52) = 0x80000;
     *(s32 *)(o + 56) = 0x40000;
+#if OPT_ENEMY_MOVE_SPEED && OPT_ENEMY_MOVE_SPEED < 4
+    if (X007_ENEMY_SIDE(r)) {                       /* an enemy walks faster (the guests and the player's own units don't) */
+        *(s32 *)(o + 52) = EMS_SPEED;
+        *(s32 *)(o + 56) = EMS_ACCEL;
+    }
+#endif
     o[92] |= 0x80;
     s1st_frame_wait(1);
     x002_flag_set_stub(0x248);
@@ -2932,6 +2972,12 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
         *(s32 *)(g + 24) = *(s32 *)(o + 24);
         *(s32 *)(g + 52) = 0x100000;
         *(s32 *)(g + 56) = 0x80000;
+#if OPT_FAST_AUTO_CURSOR
+        if (mode & 1) {                             /* the AI's target cursor (not the player's own) hops at twice the speed */
+            *(s32 *)(g + 52) = 0x200000;
+            *(s32 *)(g + 56) = 0x100000;
+        }
+#endif
         g[98] = 0;
         g[96] = 1;
         *(u8 **)(MAP_OBJ + 108) = g;
@@ -2977,7 +3023,11 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
                     return res;
                 }
                 if (++i >= n) i = 0;
+#if OPT_FAST_AUTO_CURSOR
+                s1st_frame_wait(5);
+#else
                 s1st_frame_wait(10);
+#endif
                 break;
             }
             pad = *(s16 *)0x060214AE;
@@ -3672,6 +3722,16 @@ loop:
         dx = (s16)((*(s32 *)(o + 12) - *(s32 *)(g + 12)) / 0x10000);
         dz = (s16)((*(s32 *)(o + 20) - *(s32 *)(g + 20)) / 0x10000);
         sp = s1st_0A6B8(dx * dx + dz * dz) << 13;
+#if OPT_FAST_AUTO_CURSOR
+        sp <<= 1;                                   /* twice the speed, the clamps too, faster ramps; the camera rig with it */
+        if (sp > 0x800000) sp = 0x800000;
+        if (sp <= 0x1FFFFF) sp = 0x200000;
+        *(s32 *)(g + 52) = sp;
+        *(s32 *)(g + 56) = sp / 2;
+        m = MAP_OBJ;
+        *(s32 *)(m + 52) = sp;
+        *(s32 *)(m + 56) = sp / 4;
+#else
         if (sp > 0x400000) sp = 0x400000;
         if (sp <= 0xFFFFF) sp = 0x100000;
         *(s32 *)(g + 52) = sp;
@@ -3679,6 +3739,7 @@ loop:
         m = MAP_OBJ;
         *(s32 *)(m + 52) = sp;
         *(s32 *)(m + 56) = sp / 8;
+#endif
         g[98] = 0;
         g[96] = 1;
         x005_obj_move_to(g, *(s32 *)(o + 12), *(s32 *)(g + 16), *(s32 *)(o + 20));

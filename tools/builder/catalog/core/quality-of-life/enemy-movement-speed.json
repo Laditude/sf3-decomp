@@ -2,7 +2,7 @@
   "format": 2,
   "id": "enemy-movement-speed",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1",
@@ -11,7 +11,8 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "ENEMY_MOVE_SPEED"
   },
   "settings": [
     {
@@ -37,5 +38,22 @@
       ]
     }
   ],
-  "x-decided": "15 Nov 2026 (the user, chat): a QoL component with the options Normal / Fast / Instant. Asked too: whether the cursor's automatic flight to the next unit can be faster (viability to check). 15 Nov 2026 (the user, sheet): options 1x, 1.5x, 2x, 3x and Instant; enemies only (guests walk at the normal speed); the automatic cursor is its own item (faster-auto-cursor). Research (Work/analysis/movement_cursor_shout_2026-11-15.md): speed +52/accel +56 set in x007_ai_turn; 2x tested exact; past about 16.0 per tick the object orbits its target, so 3x needs a test (or more steps per tick); Instant = a teleport in x007_unit_walk_path keeping the per-cell record updates."
+  "x-decided": "15 Nov 2026 (the user, chat): a QoL component with the options Normal / Fast / Instant. Asked too: whether the cursor's automatic flight to the next unit can be faster (viability to check). 15 Nov 2026 (the user, sheet): options 1x, 1.5x, 2x, 3x and Instant; enemies only (guests walk at the normal speed); the automatic cursor is its own item (faster-auto-cursor). Research (Work/analysis/movement_cursor_shout_2026-11-15.md): speed +52/accel +56 set in x007_ai_turn; 2x tested exact; past about 16.0 per tick the object orbits its target, so 3x needs a test (or more steps per tick); Instant = a teleport in x007_unit_walk_path keeping the per-cell record updates.",
+  "discs": [
+    "S3"
+  ],
+  "setting_switches": {
+    "speed": {
+      "switch": "ENEMY_MOVE_SPEED",
+      "values": {
+        "x1": 0,
+        "x1_5": 1,
+        "x2": 2,
+        "x3": 3,
+        "instant": 4
+      }
+    }
+  },
+  "x-type": "Battle",
+  "x-built": "15 Nov 2026: valued engine switch ENEMY_MOVE_SPEED (decomp/include/options.h; the builder maps the setting speed to it, setting_switches; x1 is 0, no switch), X007 x007_ai_turn (0x06058528: the unit object's speed +52 / acceleration +56 of 0x80000 / 0x40000 become 0xC0000 / 0x60000, 0x100000 / 0x80000, 0x180000 / 0xC0000 for an enemy) and x007_unit_walk_path (0x06059820: Instant keeps the per-cell record updates, skips move_to and wait_move, puts the object on the last cell, still, facing the last step). Enemy = record +0x97 none of 0, 3, 6, 7, 8, 9 (the win check's test), so guests and the player's own units walk as before. Default x1: no change. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine."
 }

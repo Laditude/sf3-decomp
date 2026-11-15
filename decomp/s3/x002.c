@@ -23,6 +23,12 @@
  * is incidental (a flag's bit mask, the end of a copy): scene event handlers end with calls to them and return that
  * r0 to their dispatcher (a scan of every S3 code file found no call site that reads r0 directly, 27 Oct 2026) */
 
+/* OPT_FIX_ACID_BREATH_ELEMENT (options.h): spell 36 Acid Breath's element byte (row +2 of the spell table 0x0602F16C + 20 x 36)
+ * is 1 (fire) on the disc; it takes 6 (Dark). Data, no function's text */
+#if OPT_FIX_ACID_BREATH_ELEMENT
+DATA_AT(0x0602F43E) const u8 x002_acid_breath_element[1] = { 6 };     /* 0x0602F16C + 20 x 36 + 2 */
+#endif
+
 /* X002's own functions not decompiled yet */
 
 /* exports reached through their stubs, as some functions call them (SF3X redirects stubs) */
