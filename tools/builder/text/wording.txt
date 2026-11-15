@@ -439,6 +439,9 @@ item.magic-randomizer.summary	Randomizes the magic that characters learn.
 item.missing-weapons.description	Adds items that were removed from SF3 back in appropriate places.
 item.missing-weapons.name	Missing Weapons
 item.missing-weapons.summary	Adds items that were removed from SF3 back in appropriate places.
+item.model-parts-pool-fix.description	When the 146-record pool of model parts is full, X014's x014_item_add (0x06098A24, with its X044 copy 0x0607CA74 and the same missing test in x014_parts_parse 0x060946D4) stores through a null record and clears the part's list. The fix stops adding parts when the pool is full. Not reached by the discs' own models; it matters for mods with bigger models.
+item.model-parts-pool-fix.name	Model parts pool full
+item.model-parts-pool-fix.summary	A combat model with more parts than the part pool holds no longer writes through an empty pointer.
 item.model-texture-copy-fix.changes	A combat model whose textures pass 0x1C000 bytes has its second part copied from the right place
 item.model-texture-copy-fix.description	A combat model's unpacked textures over 0x1C000 bytes are copied in two parts, and the second part is copied from the start of the buffer instead of from 0x1C000 on (X014 0x06094A10). No model on the four discs is that big (the largest is exactly 0x1C000), so it never shows there; a mod with bigger models would need it.
 item.model-texture-copy-fix.name	Big combat model textures
@@ -447,6 +450,9 @@ item.new-opening-menu.changes	The menu after Start game on the opening menu
 item.new-opening-menu.description	Start game (Definitive and Enhanced) opens a list with a wide window at the top and a two-line window at the bottom that explains the highlighted choice:\n\nScenario 1: plays as normal; Scenario 2 starts straight afterwards. Scenario 2: plays as normal; Scenario 3 starts straight afterwards. Scenario 3: plays as normal; afterwards you return to Remotest for bonus battles.\n\nSynchronology: play through all scenarios in chronological order, switching perspectives as events unfold.\n\nGaiden Scenarios: choose from the installed Gaiden campaigns (shown only when at least one Gaiden is installed).\n\nChallenge Battles: the Premium Disc's battles. You go to Remotest after the final battle; entering the Ruins of the Wise starts a Premium Disc battle, and when it is won you are taken back to the entrance, where entering again starts the next battle.\n\nOptions: a configuration menu whose settings are kept (in memory, or a small hidden save) for the choice you then make.\n\nExtras: the Premium Disc's bonus content: Gallery, Sound Test, Model Viewer, Sprite Viewer, Map Viewer, Item Catalogue.\n\nS1's intro stays the standard opening. The single-scenario Definitive Editions don't have this list: each boots to its own scenario's title.
 item.new-opening-menu.name	Campaign select
 item.new-opening-menu.summary	Start game opens a list of what the disc offers: the scenarios, the Gaidens, the challenge battles, options and extras.
+item.pcm-error-return-fix.description	X039's pcm_service (0x060C35CC) returns an unset value on its two error exits (0x702 and 0x703). The fix returns the error code. Not reached in normal play.
+item.pcm-error-return-fix.name	Sound streaming error return
+item.pcm-error-return-fix.summary	The sound streaming service returns a defined value on its error exits.
 item.pd-battle-start-queue.changes	A battle starts only after the sprite preload's disc reads have finished
 item.pd-battle-start-queue.description	The original starts a battle while the reads of the sprite preload are still queued. The Premium Disc waits for the read queue (1ST 0x060120D8) right after the stage is set up; the fix does the same call at the same place.
 item.pd-battle-start-queue.name	Battle start waits for its sprites
