@@ -185,6 +185,29 @@
 #define OPT_FIX_BATTLE27_BARRELS 0
 #endif
 
+/* Elbesem's Light (a bug fix for photosensitivity): the Elbesem Orb's flash (the *Orb spell, 44, whose effect is EFFECT.BIN block 34,
+ * the only spell on it) has its colour offset peak, 0x80 on each lit frame, cut to ELBESEMS_LIGHT_PERCENT of that (20: about 80 %
+ * softer, 0x19); which frames are lit is unchanged. Every use of the Orb in every scenario; other flashing effects are left alone for
+ * now. The user's decision, 13 Nov 2026; catalog quality-of-life/elbesems-light.json. Lives in an effect block (decomp/s3/effect/e34.c,
+ * built by tools/decomp/effects.py with HYBRID_EXTRA_CFLAGS=-DOPT_FIX_ELBESEMS_LIGHT=1): the builder doesn't rebuild effect blocks yet */
+#ifndef OPT_FIX_ELBESEMS_LIGHT
+#define OPT_FIX_ELBESEMS_LIGHT 0
+#endif
+#ifndef ELBESEMS_LIGHT_PERCENT
+#define ELBESEMS_LIGHT_PERCENT 20
+#endif
+
+/* Fire Thaw (a quality-of-life item): a unit with frozen feet (record +0xA9) is thawed, message 0x904 "'s frozen feet thaw!",
+ * when any fire spell (spell row element byte 2 == 1: Blaze, Inferno, Fire Breath, Acid Breath, Phoenix, Hell Dragon, Penn;
+ * X013 x013_spell_hit) or fire special (a fixed-damage row of 0x06086D18, element 1, that did damage: Heat Wave, After Burner,
+ * Dragon Breath, Lord Rush, Giga Wheel, Vortex, Sky Dance, Heavenly Fire, Dragon Snipe; x013_special_status) hits it, always,
+ * whether or not Snow Freeze is on. Independent of FIX_BLAZE_THAW (the Blaze-only rule of Scenarios 1 and 2): Blaze is fire,
+ * so with both on a Blaze thaws once (one message); Fire Thaw alone also thaws on the other fire hits. The user's decision,
+ * 14 Nov 2026; catalog quality-of-life/fire-thaw.json. In the Definitive preset */
+#ifndef OPT_FIRE_THAW
+#define OPT_FIRE_THAW 0
+#endif
+
 /* Snow Freeze (a tweak): a non-flying unit standing on a snow cell gets frozen feet (record +0xA9, move budget 0, the
  * game's own: commands 64, 36 and message 0x8F3 through X013 0x06085D00, the state and duration Keppyoudo gives) when
  * Freeze or any ice damage spell (spell row element byte 2 == 2; Keppyoudo already freezes everything) or an ice special

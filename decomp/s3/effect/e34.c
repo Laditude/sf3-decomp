@@ -15,6 +15,14 @@
  * and green), else 0. The end (stub 2) is the library's. */
 #include "effect.h"
 
+/* the screen's colour offset on a lit frame: 0x80 as the disc has it; with option FIX_ELBESEMS_LIGHT (the Elbesem Orb's light, the
+ * only spell on this block: spell 44, X014 slot 34) ELBESEMS_LIGHT_PERCENT of it. The timing (which frames are lit) is unchanged */
+#if OPT_FIX_ELBESEMS_LIGHT
+#define E34_FLASH_PEAK  (0x80 * ELBESEMS_LIGHT_PERCENT / 100)
+#else
+#define E34_FLASH_PEAK  0x80
+#endif
+
 typedef struct {
     s32 rib_t;                      /* 0x0604C840: the ribbons' frames (e34_ribbons, never called) */
     s8 started;                     /* 0x0604C844: the start ran (once only) */
@@ -438,18 +446,18 @@ ORIG(0x0604C1A0) void e34_main_task(void)
     if (lit)
         switch (ef_variant) {
         case 1:
-            rgb[0] += 0x80;
-            rgb[2] += 0x80;
+            rgb[0] += E34_FLASH_PEAK;
+            rgb[2] += E34_FLASH_PEAK;
             break;
         case 2:
-            rgb[1] += 0x80;
+            rgb[1] += E34_FLASH_PEAK;
             break;
         case 3:
-            rgb[0] += 0x80;
+            rgb[0] += E34_FLASH_PEAK;
             break;
         case 4:
-            rgb[2] += 0x80;
-            rgb[1] += 0x80;
+            rgb[2] += E34_FLASH_PEAK;
+            rgb[1] += E34_FLASH_PEAK;
             break;
         }
     e->frames++;
