@@ -390,4 +390,41 @@
 #define OPT_FIX_SND_HOLD_PEDAL 0
 #endif
 
+/* The 15 Nov 2026 batch of Core bug fixes (the user's decisions on the bug sheet and the 14 Nov answers; docs/BUGS_AND_FIXES.md;
+ * each a few tokens in an engine module, default off, in the Definitive preset, off byte-identical). */
+
+/* A monster that falls on its own turn to a counter drops its item, and the Ruins of the Wise gift reaches a character
+ * (the user's rule, 14 Nov: the last attacker; their bag full -> the force leader; the leader's full -> HQ). X013
+ * 0x0608009C (x013_ko): after a counter kill a tag entry (0x7F00 + the counter's character) goes into the drop list and the
+ * item roll is made for that character (+0x96 test, drop-rate support) as for any kill; X007 0x0605BF1C
+ * (x007_items_receive): the list's items go to the tagged character, then the leader, then HQ; X022 0x06070B14
+ * (x022_give_item_to, the gift's only caller): a non-character receiver (the dead boss, a beast) becomes the tagged character,
+ * else the leader, and a full bag falls to the leader. The game keeps no record of who last damaged a monster
+ * (record +0xAF is the last hitter of party units only), so a boss that falls on its own turn with no counter (poison)
+ * sends the gift to the leader. Catalog fix-counter-item-loss, tp-ruins-of-the-wise-reward-fix */
+#ifndef OPT_FIX_COUNTER_ITEMS
+#define OPT_FIX_COUNTER_ITEMS 0
+#endif
+
+/* X018 0x060895C8 (x018_options): the difficulty's two flags are written the other way round from how the game reads
+ * them (X012 reads flag 0x11D as 1 and 0x11C as 2: the attack and defence boost, the AI's score rule); the menu's second
+ * entry set 0x11C (the game's 2) and the third 0x11D (the game's 1). With the option entry 1 sets 0x11D and entry 2 sets
+ * 0x11C, and the menu reads them back the same way, so each name gets its intended difficulty. Catalog tp-difficulty-fix */
+#ifndef OPT_FIX_DIFFICULTY_ORDER
+#define OPT_FIX_DIFFICULTY_ORDER 0
+#endif
+
+/* X007 0x06056698 (x007_unit_sound): a character of the first tier (class 31 or below) plays S2's unpromoted track in
+ * a force that has one (nibble 0 and 1: 0x01, 2: 0x03; Julian's force has none) instead of the promoted one the
+ * party table gives it, unless a table edit already gave the tiers different tracks. Catalog tp-sc3-unpromoted-music-fix */
+#ifndef OPT_FIX_UNPROMOTED_MUSIC
+#define OPT_FIX_UNPROMOTED_MUSIC 0
+#endif
+
+/* X013 0x060825CC (x013_is_healer_class): Irene's final class 0x4E and Jane's class 0x6B (Premium Disc, learns Aura) are
+ * on the healer list, so they earn healer EXP for healing. Catalog healer-xp (Ratchet's part is S3's own list) */
+#ifndef OPT_FIX_HEALER_CLASSES
+#define OPT_FIX_HEALER_CLASSES 0
+#endif
+
 #endif

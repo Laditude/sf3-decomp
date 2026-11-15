@@ -774,6 +774,17 @@ ORIG(0x060894F8) void x018_labels(u32 win)
         x003_text_at(0xFB + 10, win, 16, 0xB4);
 }
 
+/* the difficulty's two flags: the menu's value is bit 0 + 2 x bit 1. The game (X012) reads 0x11D as 1 and 0x11C as 2, but the
+ * original menu set 0x11C for its second entry and 0x11D for its third, so "Hard" played as Harder and the reverse; with
+ * OPT_FIX_DIFFICULTY_ORDER bit 0 is 0x11D */
+#if OPT_FIX_DIFFICULTY_ORDER
+#define DIFF_BIT0 0x11D
+#define DIFF_BIT1 0x11C
+#else
+#define DIFF_BIT0 0x11C
+#define DIFF_BIT1 0x11D
+#endif
+
 /* export 0, the options: the chapter file's palette part loaded, a window with the labels, a slider per option (the
  * difficulty's off the window unless 0x060214D1 is set) and the cursor; up and down move it (help message 0x106 +
  * item at the top), left and right change the value within OPTION_MAX, which goes to the game state at once: message
@@ -807,8 +818,8 @@ ORIG(0x060895C8) s32 x018_options(void)
         v[7] = GS[0x11B];
         v[8] = GS[0x11D];
         v[9] = GS[0xFB];
-        k = x002_flag(0x11C);
-        v[10] = x002_flag(0x11D) * 2 + k;
+        k = x002_flag(DIFF_BIT0);
+        v[10] = x002_flag(DIFF_BIT1) * 2 + k;
         x018_labels(win);
         dy = 0;
         if (!OPTIONS_PLUS) dy = 10;
@@ -854,10 +865,10 @@ ORIG(0x060895C8) s32 x018_options(void)
                 x003_text_at(v[8] + 0x111, win, 0xF0, 0x94);
                 GS[0xFB] = v[9];
                 x003_text_at(v[9] + 0x111, win, 0xF0, 0xA4);
-                x002_flag_clear(0x11C);
-                x002_flag_clear(0x11D);
-                if (v[10] & 1) x002_flag_set(0x11C);
-                if (v[10] & 2) x002_flag_set(0x11D);
+                x002_flag_clear(DIFF_BIT0);
+                x002_flag_clear(DIFF_BIT1);
+                if (v[10] & 1) x002_flag_set(DIFF_BIT0);
+                if (v[10] & 2) x002_flag_set(DIFF_BIT1);
                 if (OPTIONS_PLUS) x003_text_at(v[10] + 0x119, win, 0xF0, 0xB4);
                 if (item == 1) {
                     x003_export8(win, 0, 0, 0x168, 16);

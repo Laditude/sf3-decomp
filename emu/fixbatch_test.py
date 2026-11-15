@@ -32,8 +32,9 @@ class Case:
     def __init__(self, mod, base):
         self.mod, self.base = mod, base
         p = lambda d: f'{TMP}/{d}/{mod}.BIN'
-        self.off, self.on = open(p('fixoff'), 'rb').read(), open(p('fixon'), 'rb').read()
-        self.ovl_off, self.ovl_on = F.overflow(p('fixoff')), F.overflow(p('fixon'))
+        d_off, d_on = os.environ.get('FIX_OFF', 'fixoff'), os.environ.get('FIX_ON', 'fixon')     # the build folders under TMP
+        self.off, self.on = open(p(d_off), 'rb').read(), open(p(d_on), 'rb').read()
+        self.ovl_off, self.ovl_on = F.overflow(p(d_off)), F.overflow(p(d_on))
         self.R = F.Runner(STATE, base, len(self.off), [])
 
     def plant(self, addr, data):
@@ -333,7 +334,147 @@ def hud_face():
     print('    off:', seq(ro)); print('    on: ', seq(rh))
 
 
+def healer():
+    """X013 x013_is_healer_class (0x060825CC): Irene's final class 0x4E and Jane's 0x6B (batch C, 15 Nov; FIX_HEALER_CLASSES)"""
+    c = Case('X013', 0x06080000)
+    res = {}
+    for cls in (0x4E, 0x6B, 0x4B, 0x50, 6, 0x10, 0x4F, 0x6A, 0x6C):
+        ro, rh = c.run(0x060825CC, (cls,))
+        res[cls] = (ro[0], rh[0])
+    print('[healer list] class: off, on  ' + '  '.join(f'{k:#x}: {a}, {b}' for k, (a, b) in res.items()))
+
+
+def music():
+    """X007 x007_unit_sound (0x06056698): the sound for a character by force nibble and class tier (FIX_UNPROMOTED_MUSIC)"""
+    out = []
+    for nib in range(4):
+        for tier in range(3):
+            c = Case('X007', 0x06054500)
+            c.stub(0x0602A0FC, [nib]); c.stub(0x0602A1BC, [tier])         # X002 nibble and class tier
+            c.stub(0x060128E8, [0])
+            ro, rh = c.run(0x06056698, (5,))
+            snd = lambda r: [x[1][0] for x in r[2] if x[0] == 0x060128E8]
+            out.append((nib, tier, snd(ro), snd(rh)))
+    print('[unit sound by force nibble, class tier] (off sound -> on sound)')
+    for nib in range(4):
+        print(f'    force {nib}: ' + ', '.join(f'tier {t}: {hex(a[0])} -> {hex(b[0])}' for n, t, a, b in out if n == nib))
+
+
+def difficulty():
+    """X018 x018_options (0x060895C8) with the pad scripted (down to the difficulty row, right n times, B) and every window
+    call stubbed: the two difficulty flags (0x11C, 0x11D) left set (FIX_DIFFICULTY_ORDER)"""
+    PADP, FLAGS_ = 0x060214AE, 0x06030FA0
+    bit = lambda f: (FLAGS_ + (f >> 3), 1 << (f & 7))
+
+    def one(start, rights):
+        c = Case('X018', 0x06088000)
+        R = c.R
+        for a in (0x0600E59C, 0x06010C64, 0x06010D14, 0x060111C0, 0x060120D8, 0x060124DC, 0x060128E8, 0x06012FF8, 0x060139F8, 0x06013A80,
+                  0x0601706C, 0x06036830, 0x06036848, 0x06036860, 0x06036884, 0x060368C0, 0x060368D8, 0x060368E4, 0x060368FC, 0x06036920,
+                  0x0603692C, 0x0603698C, 0x060369EC):
+            c.stub(a, [0])
+        for a, v in ((0x06036818, SCR + 0x2000), (0x06036980, SCR + 0x2100), (0x06013C38, SCR + 0x2200), (0x06036878, SCR + 0x2300)):
+            c.stub(a, [v])
+        c.plant(SCR + 0x2000, bytes(0x400)); c.plant(0x060214D1, bytes([1])); c.plant(0x060214AC, be(0, 2))
+        fa, fb = bit(0x11C), bit(0x11D)
+        R.restore(); cur = {fa[0]: R.c.rb(fa[0]), fb[0]: R.c.rb(fb[0])}
+        c.plant(fa[0], bytes([cur[fa[0]] & ~fa[1]])); c.plant(fb[0], bytes([(cur[fb[0]] & ~fb[1]) | (fb[1] if start else 0)]))
+        script = [0] + [0x2000] * 10 + [0x8000] * rights + [0x0100]
+        n = [0]
+
+        def tick(cpu):
+            v = script[min(n[0], len(script) - 1)]; n[0] += 1
+            cpu.ww(PADP, v)
+        res = []
+        for lab, mod, ovl in (('off', c.off, c.ovl_off), ('on', c.on, c.ovl_on)):
+            n[0] = 0
+            R.extra = ovl
+            R.c.stubs[0x06011560] = tick
+            r = R.run(mod, 0x060895C8, ())
+            m = r[1][0]
+            res.append((lab, r[0], bool(m.get(fa[0], 0) & fa[1]), bool(m.get(fb[0], 0) & fb[1])))
+        return res
+    for start, rights, what in ((0, 0, 'saved Standard, no change'), (0, 1, 'Standard, right x1 (Hard)'), (0, 2, 'right x2 (Harder)'),
+                                (0, 3, 'right x3 (Insane)'), (1, 0, 'saved with flag 0x11D only (Hard), no change'),
+                                (1, 1, 'saved with flag 0x11D only (Hard), right x1 (Harder)')):
+        r = one(start, rights)
+        print(f'[difficulty menu: {what}] ' + '; '.join(
+            f'{l}: flag 0x11C {int(a)}, 0x11D {int(b)} (X012 reads difficulty {int(b) + 2 * int(a)})' for l, _, a, b in r))
+
+
+def counter_ko():
+    """X013 x013_ko (0x0608009C) for a monster (0x80) that fell on its own turn to character 0's counter (FIX_COUNTER_ITEMS): the
+    drop list written, and for a character's own turn (the original's path) the same off and on"""
+    for lab, att, tgt, cnt, ai in (('counter by character 0', 0x80, 0, 1, 0), ('counter by an AI-controlled character 0', 0x80, 0, 1, 1),
+                                   ('no counter (a monster killed on its own turn)', 0x80, 0, 0, 0), ('a character kills it (the original path)', 0, 0x80, 0, 0)):
+        c = Case('X013', 0x06080000)
+        c.R.restore()
+        snap, lst, scr = SCR + 0x1000, SCR + 0x1200, SCR + 0x1400
+        c.plant(snap, be(0x80, 2) + be(0, 2) + bytes(20))                    # snapshot entry 0: unit 0x80, HP 0
+        c.plant(0x06086A0C, be(snap))
+        r80, r0 = rec(c, 0x80), rec(c, 0)
+        c.plant(r80 + 0x4A, be(0x58, 2)); c.plant(r80 + 0x4C, be(5, 2)); c.plant(r80 + 0x46, bytes([0])); c.plant(r80 + 0x96, bytes([0]))
+        c.plant(r0 + 0x96, bytes([ai]))
+        c.plant(0x06087E84, be(att)); c.plant(0x06087E98, be(tgt)); c.plant(0x06087EA1, bytes([cnt]))
+        c.plant(0x06087E70, be(lst)); c.plant(0x06086A10, be(0, 2)); c.plant(0x06087E74, be(scr))
+        c.plant(lst, bytes(16))
+        for a in (0x0602A228, 0x060863E4): c.stub(a, [0])                      # item remove, support bonus
+        c.stub(0x060137BC, [0])                                                # the drop roll succeeds
+        ro, rh = c.run(0x0608009C, (0x80,))
+        li = lambda x: [hex(((x[1][0].get(lst + 2 * k, 0) << 8) | x[1][0].get(lst + 2 * k + 1, 0))) for k in range(3)]
+        print(f'[x013_ko, {lab}] ' + ('SAME' if F.same(ro, rh) else 'DIFFERENT') + f' (results {ro[0]}, {rh[0]}); drop list off {li(ro)}, on {li(rh)}')
+
+
+def counter_receive():
+    """X007 x007_items_receive (0x0605BF1C) for a drop list [tag character 0, item 0x58] given by the monster 0x80's turn: the
+    receiver of the item (X002 give_item 0x0602A204 / deals 0x0602A258) with character 0's bag free, full, and the leader's full too"""
+    for lab, full0, fullL, tag in (('character 0 free', 0, 0, 1), ('character 0 full, leader free', 1, 0, 1),
+                                   ('both full', 1, 1, 1), ("no tag (unit 0x80's own turn, as the original)", 0, 0, 0)):
+        c = Case('X007', 0x06054500)
+        R = c.R
+        gs = (R.restore(), R.c.rl(0x0602A054))[1]
+        lead = 7
+        c.plant(gs + 0x100, bytes([lead]))
+        lst = SCR + 0x1300
+        ent = ([0x7F00 + 0] if tag else []) + [0x58, 0]
+        for k, v in enumerate(ent): c.plant(lst + 2 * k, be(v, 2))
+        c.plant(0x0602A360, be(lst))
+        for u, full in ((0, full0), (lead, fullL), (0x80, 0)):
+            c.plant(rec(c, u) + 54, be(0x1111 if full else 0, 2))
+        for a in (0x060368A8, 0x06036914, 0x0602A204, 0x0602A258, 0x060369D4): c.stub(a, [0])
+        ro, rh = c.run(0x0605BF1C, (0x80,))
+        calls = lambda r: [('give_item' if x[0] == 0x0602A204 else 'deals', [hex(v) for v in x[1]]) for x in r[2] if x[0] in (0x0602A204, 0x0602A258)]
+        msgs = lambda r: [hex(x[1][0]) for x in r[2] if x[0] == 0x060368A8]
+        print(f'[items_receive, {lab}] off {calls(ro)} msgs {msgs(ro)}; on {calls(rh)} msgs {msgs(rh)}')
+
+
+def counter_gift():
+    """X022 x022_give_item_to (0x06070B14), the Ruins of the Wise gift: the receiver the boss's gift goes to (X002 give_member
+    0x0602A204 results scripted), with a tag entry for character 0 in the drop list or none, and with full bags"""
+    cases = (('boss 0x80, countered by 0 (tag)', 0x80, 1, [0]), ('boss 0x80, no tag (poison)', 0x80, 0, [0]),
+             ('boss 0x80, tag, character 0 full', 0x80, 1, [-1, 0]), ('boss 0x80, tag, 0 and leader full', 0x80, 1, [-1, -1]),
+             ('a beast 0x90, no tag', 0x90, 0, [0]), ('character 3 (the original path), free', 3, 0, [0]),
+             ('character 3, full, leader free', 3, 0, [-1, 0]), ('character 3, full, leader full', 3, 0, [-1, -1]))
+    for lab, chr_, tag, rets in cases:
+        c = Case('X022', 0x06070000)
+        R = c.R
+        gs = (R.restore(), R.c.rl(0x0602A054))[1]
+        c.plant(gs + 0x100, bytes([7]))
+        lst = SCR + 0x1300
+        ent = ([0x7F00 + 0] if tag else []) + [0]
+        for k, v in enumerate(ent): c.plant(lst + 2 * k, be(v, 2))
+        if not tag: c.plant(lst, be(0xFFFF, 2))
+        c.plant(0x0602A360, be(lst))
+        for a in (0x060368A8, 0x06036914, 0x060369D4, 0x0601276C, 0x060128E8): c.stub(a, [0])
+        c.stub(0x0602A204, rets)
+        ro, rh = c.run(0x06070B14, (0x58, -1, chr_))
+        gv = lambda r: [hex(x[1][0] & 0xFFFFFFFF) for x in r[2] if x[0] == 0x0602A204]
+        print(f'[gift, {lab}] off: tried {gv(ro)} -> {ro[0]}; on: tried {gv(rh)} -> {rh[0]}')
+
+
 CASES = {
+    'healer': healer, 'music': music, 'difficulty': difficulty, 'counter_ko': counter_ko, 'counter_receive': counter_receive,
+    'counter_gift': counter_gift,
     'texture': texture, 'horizon': horizon, 'equip': equip, 'task': task, 'quads': quads,
     'cursor8': lambda: cursor('X008', 0x06054500, 0x0605A1F0, 0x0605CBE0, 0x0605A2FC),
     'cursor23': lambda: cursor('X023', 0x06078000, 0x06078AB0, 0x0607E340, 0x06078BBC),

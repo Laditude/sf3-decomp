@@ -3,22 +3,33 @@
   "id": "tp-sc3-unpromoted-music-fix",
   "kind": "mod",
   "name": "Unpromoted Audio",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "summary": "Unpromoted characters get the right battle music.",
   "applies_to": [
     "S3"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_UNPROMOTED_MUSIC"
   },
   "description": [
     "Unpromoted characters get the appropriate battle music.",
     "In the translation patcher this is \"Sc3 Unpromoted Music Fix\": Scenario 3 plays the unpromoted battle music for unpromoted characters."
   ],
+  "changes": [
+    "A first-tier character plays the unpromoted battle track (forces 0, 1: 0x01; force 2: 0x03) instead of the promoted one"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_UNPROMOTED_MUSIC"
+  ],
   "x-type": "Music",
   "x-reference": {
     "translation_patcher_item": "Sc3 Unpromoted Music Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "x-built": "15 Nov 2026: engine switch FIX_UNPROMOTED_MUSIC (decomp/include/options.h), X007 0x06056698 (x007_unit_sound): the party table gives tiers 0 and 1 the same track; with the switch tier 0 plays S2's unpromoted track (0x01, 0x01, 0x03 for the force nibbles 0-2; Julian's force has none). A table edit that already separates the tiers is left alone. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }
