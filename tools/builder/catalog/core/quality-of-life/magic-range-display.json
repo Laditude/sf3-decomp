@@ -13,5 +13,5 @@
   "source": {
     "type": "sf3sync"
   },
-  "x-decided": "15 Nov 2026 (the user): show the range of a caster's spells on the battle map in a different colour (a dark, muted red by default; the colour-blind palette's counterpart to be decided). 15 Nov 2026 (the user, round 4 review): a paler (faded) red; for colour-blind players black works; fix the half-coloured tiles where the spell colour meets another range colour."
+  "x-decided": "15 Nov 2026 (the user): show the range of a caster's spells on the battle map in a different colour (a dark, muted red by default; the colour-blind palette's counterpart to be decided). 15 Nov 2026 (the user, round 4 review): a paler (faded) red; for colour-blind players black works; fix the half-coloured tiles where the spell colour meets another range colour. 15 Nov 2026 (the user, evening): the red paler still; attack spells only; the caster's furthest spell reach; the attack range shows as normal and wins where they overlap; the spell range shows only beyond it (never spell range alone, unless the unit has no weapon and can't attack); in the C display only; no spell area. Colour-blind: a very muted, soft dark grey that stays clearly translucent (not solid black)."
 }

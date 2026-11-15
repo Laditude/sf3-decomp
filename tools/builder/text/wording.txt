@@ -92,12 +92,20 @@ item.base.summary	The original Scenario 3, rebuilt from the project's source cod
 item.bestiary-trackers.description	Adds to the Bestiary's status record: the damage the monster type has dealt and taken, how many you have defeated, and the names of your units it has killed. Needs the HQ Bestiary.
 item.bestiary-trackers.name	Bestiary Trackers
 item.bestiary-trackers.summary	The Bestiary keeps a record of each monster type's battles with your force.
-item.blacksmith-choice.description	You choose what to have made at the blacksmith.
-item.blacksmith-choice.name	Blacksmith Choice
-item.blacksmith-choice.summary	Choose from the blacksmith.
-item.blacksmith-purchase.description	You choose what to have made at the blacksmith, for a premium cost.
-item.blacksmith-purchase.name	Blacksmith Purchase
-item.blacksmith-purchase.summary	Choose from the blacksmith, for a premium cost.
+item.blacksmith-expansion.description	Adds the blacksmith's additional menu options and new crafting materials. The design comes later.
+item.blacksmith-expansion.name	Blacksmith Expansion
+item.blacksmith-expansion.summary	More blacksmith options and new crafting materials. Placeholder.
+item.blacksmith-selection.description	Pick a material from a character's inventory as usual, then choose from a shop menu of every weapon that material can make for that character. The cost is set below: 1x is the standard crafting cost.
+item.blacksmith-selection.name	Blacksmith Selection
+item.blacksmith-selection.setting.cost.choice.x0_5	0.5x
+item.blacksmith-selection.setting.cost.choice.x1	1x
+item.blacksmith-selection.setting.cost.choice.x1_5	1.5x
+item.blacksmith-selection.setting.cost.choice.x2	2x
+item.blacksmith-selection.setting.cost.choice.x2_5	2.5x
+item.blacksmith-selection.setting.cost.choice.x3	3x
+item.blacksmith-selection.setting.cost.help	1x is the standard crafting cost, with no premium.
+item.blacksmith-selection.setting.cost.label	Select Result cost
+item.blacksmith-selection.summary	Choose what the blacksmith makes instead of a random result.
 item.camera-memory.description	The battle map's camera remembers the angle (and zoom) you last set instead of resetting.
 item.camera-memory.name	Battle camera memory
 item.camera-memory.summary	The battle map's camera keeps the angle you last used.

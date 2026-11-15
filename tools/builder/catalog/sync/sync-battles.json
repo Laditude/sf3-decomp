@@ -6,5 +6,6 @@
   "order": 45,
   "requires": [
     "chronological-cut"
-  ]
+  ],
+  "x-decided": "15 Nov 2026 (the user, evening): the default is every 1 round when Sync battles are on."
 }
