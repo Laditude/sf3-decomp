@@ -305,25 +305,46 @@ ORIG(0x0602A9AC) s32 x002_members(u32 mode, s16 *out)
     u8 *r;
 #if OPT_FIX_SLOWDOWN
     {
-        /* the same list and count: the force nibble read in place (x002_nibble's f = id * 4: byte id >> 1, the high half for an odd id), the
-         * game state's bytes and the mode tested once, a record (id <= 59: CHAR_REC) only by modes 3 and 4 */
+        /* the same list and count: the force nibbles read in place (x002_nibble's f = id * 4: byte id >> 1, the high half for an odd id), the
+         * game state's bytes read once and the mode tested once, outside the loop. Modes 0, 1, 2 and 6 up are one compare of the nibble
+         * (mask 7 or 15) with a target (a group above 7 matches nothing, as g == group never holds for g <= 7); mode 5 any group; modes 3
+         * and 4 read the character's record (id <= 59: CHAR_REC) */
         u8 *gs = GS;
-        s32 front = gs[0x101], grp = gs[0x102], want = mode & 7;
+        s32 front = gs[0x101], grp = gs[0x102], mask, tv;
         if (front) {
             const u8 *fl = FLAGS;
-            for (id = 0; id <= 59; id++) {
-                v = id & 1 ? fl[id >> 1] >> 4 : fl[id >> 1] & 15;       /* (an odd id: the high half) */
-                g = v & 7;
-                if (mode == 0) hit = g == grp;
-                else if (mode == 1) hit = g == grp && !(v & 8);
-                else if (mode == 2) hit = g == grp && (v & 8);
-                else if (mode == 3) hit = g == grp && ((u8 *)CHAR_REC(id))[0x98] == front;
-                else if (mode == 4) hit = ((u8 *)CHAR_REC(id))[0x99] != 0;
-                else if (mode == 5) hit = g != 0;
-                else hit = g == want && !(v & 8);
-                if (hit) {
-                    n++;
-                    if (out) *out++ = id;
+            if (mode == 3 || mode == 4) {
+                const u8 *rec = (const u8 *)CHAR_REC(0);
+                for (id = 0; id <= 59; id++, rec += 0xB0) {
+                    v = id & 1 ? fl[id >> 1] >> 4 : fl[id >> 1] & 15;
+                    g = v & 7;
+                    hit = mode == 3 ? g == grp && rec[0x98] == front : rec[0x99] != 0;
+                    if (hit) {
+                        n++;
+                        if (out) *out++ = id;
+                    }
+                }
+            } else if (mode == 5) {
+                for (id = 0; id <= 59; id++) {
+                    v = id & 1 ? fl[id >> 1] >> 4 : fl[id >> 1] & 15;
+                    if (v & 7) {
+                        n++;
+                        if (out) *out++ = id;
+                    }
+                }
+            } else {
+                mask = mode == 0 ? 7 : 15;
+                tv = mode > 5 ? (s32)(mode & 7) : grp > 7 ? 0x100 : mode == 2 ? grp | 8 : grp;
+                for (id = 0; id <= 59; id += 2) {
+                    s32 bb = fl[id >> 1];
+                    if ((bb & mask) == tv) {
+                        n++;
+                        if (out) *out++ = id;
+                    }
+                    if (((bb >> 4) & mask) == tv) {
+                        n++;
+                        if (out) *out++ = id + 1;
+                    }
                 }
             }
         }
