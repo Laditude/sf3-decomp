@@ -70,6 +70,7 @@ void x013_damage_exp(void);
 s32 x013_special_side(s32 unused, s32 sp, s32 side);
 void x013_confuse(s32 x);
 s32 x013_cure_more(u8 *r);
+void x013_special_thaw(s32 sid);     /* a helper under OPT_FIRE_THAW (below); a call with the option off is never compiled */
 void x013_spell5_fx(void);
 void x013_spell19_fx(void);
 void x013_spell58_fx(void);
@@ -2085,6 +2086,25 @@ static inline __attribute__((always_inline)) s32 x013_snow_target(u8 *r)
     return snow_texture(MEMS16(MEM32(0x0602A054) + 0x1A), g[((z >> 2) * 16 + (x >> 2)) * 16 + (z & 3) * 4 + (x & 3)] & 0xFF);
 }
 
+#if OPT_FIRE_THAW
+/* option FIRE_THAW, a helper (not an original function: HELPER, 0x06084C00 lies in the dead tail of x013_cure_more's slot, whose C
+ * ends at 0x06084BFC; the packed build has no free part for x013_special_status with the thaw inside it). A fire special (a
+ * fixed-damage row of 0x06086D18 whose element, byte 2, is 1) that did damage clears the target's frozen feet (record +0xA9)
+ * and shows message 0x904, whether the target stays up or falls. Called from x013_special_status with the special's id */
+HELPER(0x06084C00)
+ORIG(0x06084C00) void x013_special_thaw(s32 sid)
+{
+    if (VAR16S(0x06087EB0) > 0 && ((const s8 *)0x06086D18)[sid * 4 + 1] == 100 &&
+        ((const s8 *)0x06086D18)[sid * 4 + 2] == 1) {
+        u8 *rf = s3_unit_record(ACT_TARGET);
+        if (rf[0xA9]) {
+            rf[0xA9] = 0;
+            x013_cmd31(0x904);
+        }
+    }
+}
+#endif
+
 /* a special's status effect on the target after an attack (not when the target is down in the snapshot or has
  * barrier 7), by the special's list: 0x06087160 status 53 down, 0x06087158 status 54, 0x06087188 / 0x0608719C
  * Confuse at level 1 / 0, 0x060871AC status 57 (0x06087EA2 cleared after it), 0x0608716C status 58, special 9
@@ -2095,16 +2115,8 @@ ORIG(0x06083590) void x013_special_status(void)
 {
     s32 sid = VAR16S(0x06087EB4);
     if (x013_in_list(sid, (const u8 *)0x0608711C)) VAR8(0x06087EA7) = 1;
-    /* option FIRE_THAW: a fire special (a fixed-damage row of 0x06086D18 whose element, byte 2, is 1) that did damage clears the
-     * target's frozen feet (record +0xA9) and shows message 0x904, whether the target stays up or falls */
-    if (OPT_FIRE_THAW && VAR16S(0x06087EB0) > 0 && ((const s8 *)0x06086D18)[sid * 4 + 1] == 100 &&
-        ((const s8 *)0x06086D18)[sid * 4 + 2] == 1) {
-        u8 *rf = s3_unit_record(ACT_TARGET);
-        if (rf[0xA9]) {
-            rf[0xA9] = 0;
-            x013_cmd31(0x904);
-        }
-    }
+    /* option FIRE_THAW: the thaw is x013_special_thaw's (a helper: this function has no room for it in its slot) */
+    if (OPT_FIRE_THAW) x013_special_thaw(sid);
     if (!SNAP_HP(x013_snap_find(ACT_TARGET))) return;
     if (x013_barrier(ACT_TARGET) == 7) return;
     if (x013_in_list(sid, (const u8 *)0x06087160)) x013_status_53();
@@ -2554,31 +2566,32 @@ ORIG(0x0608009C) s32 x013_ko(s32 unit)
     u8 *r = s3_unit_record(unit);
     s16 *p;
 #if OPT_FIX_COUNTER_ITEMS
-    s32 atk = ACT_ATTACKER;
+    s32 atk = ACT_ATTACKER, hp = SNAP_HP(i);
 #define KILLER atk
+#define HPI hp
 #else
 #define KILLER ACT_ATTACKER
+#define HPI SNAP_HP(i)
 #endif
-    if (!x013_is_character(ACT_ATTACKER)) {
+    if (!x013_is_character(KILLER)) {
 #if OPT_FIX_COUNTER_ITEMS
         /* the acting unit fell to a counter: the character who countered is the killer; a tag entry names it in the drop list
          * (X007 gives the list's items to it, X022 the Ruins of the Wise gift) */
-        if (unit == ACT_ATTACKER && ACT_COUNTER && SNAP_HP(i) <= 0 && x013_is_character(ACT_TARGET)) {
+        if (unit == atk && ACT_COUNTER && HPI <= 0 && x013_is_character(ACT_TARGET)) {
             atk = ACT_TARGET;
-            p = (s16 *)DROP_PTR;
-            DROP_PTR = (u32)(p + 1);
-            *p = 0x7F00 + ACT_TARGET;
+            *(s16 *)DROP_PTR = 0x7F00 + atk;
+            DROP_PTR += 2;
         } else
 #endif
         {
             if (*(s16 *)(MEM32(0x0602A054) + 24) != 103) return 0;
-            if (MON_LEGACY(s3_unit_record(ACT_ATTACKER)) != 181) return 0;
+            if (MON_LEGACY(s3_unit_record(KILLER)) != 181) return 0;
         }
     }
     if (U_4C(r) == 14) {
         if (!*(s16 *)(r + 0x30)) return 0;
-        if (SNAP_HP(i) > 0) {
-            if (SNAP_HP(i) >= U_HP(r)) return 0;
+        if (HPI > 0) {
+            if (HPI >= U_HP(r)) return 0;
             p = (s16 *)DROP_PTR;
             DROP_PTR = (u32)(p + 1);
             *p = item = *(s16 *)(r + 0x30) & 0x1FF;
@@ -2607,7 +2620,7 @@ ORIG(0x0608009C) s32 x013_ko(s32 unit)
         }
         return ret;
     }
-    if (SNAP_HP(i) > 0) return 0;
+    if (HPI > 0) return 0;
     VAR16S(0x06087F3C)++;
     if (s3_unit_record(KILLER)[0x96] == 1) return 0;
     item = *(s16 *)(r + 0x4A);
@@ -2629,6 +2642,7 @@ ORIG(0x0608009C) s32 x013_ko(s32 unit)
         x013_cmd31(0x91E);
     }
     return 0;
+#undef HPI
 #undef KILLER
 }
 

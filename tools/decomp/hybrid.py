@@ -199,7 +199,7 @@ def c_keep(text, data, base, sl, c_starts, must=None, room=12):
     Marker lines (ORIG, ENTRY, KEEP and the like) and comments aside. Shrinks sl in place; returns [(addr, start)]."""
     body = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
     body = re.sub(r'//[^\n]*', '', body)
-    body = re.sub(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|LIB|LIBSYM|LIBTAIL|TAIL|FN)\s*\([^)]*\)', '', body)
+    body = re.sub(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|HELPER|LIB|LIBSYM|LIBTAIL|TAIL|FN)\s*\([^)]*\)', '', body)
     hits = []
     for v in sorted({int(x, 16) for x in re.findall(r'\b0x0*([0-9A-Fa-f]{7,8})\b', body)}):
         if not base < v < base + len(data): continue
@@ -380,6 +380,21 @@ def slots(data, base, extra=(), middle=()):
     return out
 
 
+# HELPER(addr) (15 Nov 2026; decomp/include/sf3.h): an ORIG function that is not an original function: a build option's
+# code too big to add to a function that must stay at its address (X013's x013_special_status with FIRE_THAW: its C
+# outgrew the slot and no free part holds it). It is written at addr, a 4-aligned address inside the dead tail of another
+# function's slot (the original's code there is replaced by that function's shorter C), and takes the slot from addr
+# to that slot's end, the function before it the slot up to addr. With the option off the C defines no such function and
+# nothing changes (the marks are read only for functions the C defines).
+def helper_slots(sl, helpers):
+    """the slots of HELPER() functions cut out of the tail of the slot holding them (sl changed in place)"""
+    for h in sorted(helpers):
+        f = max((a for a in sl if a < h), default=None)
+        if f is None or not h < sl[f] or h & 3:
+            sys.exit(f'HELPER(0x{h:08X}): not a 4-aligned address inside the slot of an original function')
+        sl[h], sl[f] = sl[f], h
+
+
 # DATA_AT(addr) (12 Nov 2026; decomp/include/sf3.h): a const array the C puts in section ".data_at.<addr>" under a build
 # option, whose bytes go over the original's data at addr (the first: X019's monster records, OPT_FIX_KRAKEN_SLOW). The
 # link leaves the sections out; they are read from the object, may hold no address (no relocation), and must lie in the
@@ -549,7 +564,10 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
     keep_r0 = {int(x, 16) for x in re.findall(r'^\s*KEEPR0\((0x[0-9A-Fa-f]+)\)', marks, re.M)}
     room = 4 if pack else 12                     # a jump's bytes: --pack's bra, else stub()'s
     while True:                                 # (10 Nov 2026) until no scan finds a function that must stay original
-      sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig] + entries, middle)
+      defined = {int(n.split('.')[2], 16) for n, _ in orig}
+      helpers = {int(x, 16) for x in re.findall(r'^\s*HELPER\((0x[0-9A-Fa-f]+)\)', marks, re.M)} & defined
+      sl = slots(bytes(data), base, sorted(defined - helpers) + entries, middle)
+      helper_slots(sl, helpers)
       for k in [int(x, 16) for x in re.findall(r'^\s*KEEP\((0x[0-9A-Fa-f]+)\)', marks, re.M)]:   # KEEP(): a slot ends
           for a in sl:                                                                           # at the kept word
               if a <= k < sl[a]: sl[a] = k
