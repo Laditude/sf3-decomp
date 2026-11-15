@@ -702,11 +702,11 @@ ORIG(0x06040060) void x046_combat_test(void)
     x046_unit_ready(34);
     x002_record(0x80)[0x85] = 1;
     x002_record(0x80)[0x86] = 0xC7;
-    x002_record(0x80)[0x78] = 87;
+    MON_SET_ID(x002_record(0x80), 87);
     x002_record(0x80)[0x97] = 1;
     x002_record(0x81)[0x85] = 1;
     x002_record(0x81)[0x86] = 0xC7;
-    x002_record(0x81)[0x78] = 28;
+    MON_SET_ID(x002_record(0x81), 28);
     x002_record(0x81)[0x97] = 1;
     MEM16(x002_record(0x81) + 0x82) = 160;
     MEM16(x002_record(0x81) + 16) = 160;

@@ -3558,7 +3558,7 @@ ORIG(0x0607DA5C) void x044_select(void)
             if (id & 0x2000) {
                 x044_model_new(0x80, id, 1);
                 if (m0)
-                    x002_record(*(s16 *)(m0 + 68))[0x78] = SEL;
+                    MON_SET_ID(x002_record(*(s16 *)(m0 + 68)), SEL);
             } else {
                 mdl = x044_model_of_unit(id);
                 pose = mdl == -1 ? 0 : x044_weapon_pose(mdl, *(s16 *)(x002_record(id) + 44));

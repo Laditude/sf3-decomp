@@ -189,6 +189,7 @@ def disc_of(path):
     return {'s1': 'S1', 's2': 'S2', 'pd': 'PD'}.get(p.split('/')[0], 'S3'), p
 
 
+SET_RE = re.compile(r'\bMON_SET_ID\s*\(')
 ACCESSOR_RE = re.compile(r'\bMON_(ID|LEGACY)\s*\(')
 CAST_RE = re.compile(r'^\(\s*[A-Za-z_][\w ]*\*\s*\)\s*')
 
@@ -200,6 +201,18 @@ def normalise(line):
     accessor's pointer's) and the set of accessors found."""
     found = set()
     while True:
+        w = SET_RE.search(line)           # phase 3: MON_SET_ID(rec, id) is the original's rec[0x78] = id
+        if w:
+            arg = balanced(line, w.end() - 1)
+            depth, cut = 0, None
+            for j, ch in enumerate(arg):
+                depth += {'(': 1, ')': -1}.get(ch, 0)
+                if ch == ',' and depth == 0: cut = j
+            rec, val = arg[:cut].strip(), arg[cut + 1:].strip()
+            found.add('SET_ID')
+            end = w.end() + len(arg) + 1
+            line = line[:w.start()] + rec + '[0x78] = ' + val + line[end:]
+            continue
         m = ACCESSOR_RE.search(line)
         if not m: return line, found
         found.add(m.group(1))
@@ -236,7 +249,7 @@ def c_rows():
                 else: verdict = 'unresolved'
                 kind, reach, field = kind_of(code, var), 'can be a monster (unverified per site)', 'record +0x78'
             acc = norm[i][1]
-            status = ('phase 2: converted to ' + ' and '.join('MON_' + a for a in sorted(acc))) if acc else ''
+            status = (('phase 3: the writer, MON_SET_ID' if 'SET_ID' in acc else 'phase 2: converted to ' + ' and '.join('MON_' + a for a in sorted(acc)))) if acc else ''
             rows.append(dict(disc=disc, area=area, file='decomp/' + rel, line=i + 1, function=fn, address=addr,
                              field_or_table=field, kind=kind, verdict=verdict, reach=reach,
                              note_or_text=raw[i].strip()[:140], status=status))
