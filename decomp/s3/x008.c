@@ -2493,7 +2493,7 @@ ORIG(0x06058BB0) NO_TABLES s32 x008_list_page(s32 top, u32 page)
             LIST_NAME(who, y);
             i++;
             x003_style_reset();
-            x003_text_at(x002_record_stub(who)[0x78] + 0x19F, MW(0), 0x60, y);
+            x003_text_at(MON_ID(x002_record_stub(who)) + 0x19F, MW(0), 0x60, y);
             x003_export28(8);
             x003_number(x002_record_stub(who)[0x13], 2, MW(0), 0xB2, y);
         }
@@ -3506,7 +3506,7 @@ ORIG(0x0605AEF8) s32 x008_portrait_of(u32 u)
     s32 n = 0, c, k;
     if (u <= 59)
         return u;
-    c = x002_record_stub(u)[120];
+    c = MON_ID(x002_record_stub(u));
     for (;;) {
         k = *p++;
         if (k == -1)

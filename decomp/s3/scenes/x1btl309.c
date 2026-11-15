@@ -307,7 +307,7 @@ ORIG(0x0605E380) void btl309_intro_body(void)
  * then 0x992 from actor 61), 62; else the join question (lib_battle1.c's sc_join_ask), 0 */
 ORIG(0x0605EB80) s32 btl309_after_action(s32 who)
 {
-    if (REC(0x90)[120] != 118 || *(s16 *)(REC(0x90) + 0x82) != 0) {
+    if (MON_LEGACY(REC(0x90)) != 118 || *(s16 *)(REC(0x90) + 0x82) != 0) {
         sc_join_ask(who);
         return 0;
     }

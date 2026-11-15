@@ -140,7 +140,7 @@ ORIG(0x0605E300) s32 btl310_after_action(s32 unit)
 
     sc_join_ask(unit);
     rec = REC(0x95);
-    if (rec[120] == 118 && *(s16 *)(rec + 0x82) == 0) {
+    if (MON_LEGACY(rec) == 118 && *(s16 *)(rec + 0x82) == 0) {
         x002_flag_set(0xC1F);
         x002_cutscene_begin();
         x022_camera_move(CELL_POS(rec[124]), -1, CELL_POS(rec[126]), 0);

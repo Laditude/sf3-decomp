@@ -2978,7 +2978,7 @@ ORIG(0x0607CB18) s32 x044_model_of_unit(s32 unit)
             unit = 0;
         return unit * 16 + t * 4 + v;
     }
-    id = x044_monster_model(s3_unit_record(unit)[120]);
+    id = x044_monster_model(MON_ID(s3_unit_record(unit)));
     if (id >= x044_monster_models())
         id = 0;
     id |= 0x2000;

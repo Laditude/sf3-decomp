@@ -574,7 +574,7 @@ ORIG(0x06082584) void x013_after_hit(void)
      * both breaks only the right arm and the left one never: SF3X's community fix) */
     if (!BANK_BATTLE_S1) return;
     t = ACT_TARGET;
-    if (t < 0x80 || !(r = s3_unit_record(t)) || r[0x78] != 0x6A) return;
+    if (t < 0x80 || !(r = s3_unit_record(t)) || MON_LEGACY(r) != 0x6A) return;
     hp = SNAP_HP(x013_snap_find(t));
     if (!x002_flag(0x2F0) && hp <= 5000) {
         x002_flag_set_bank(0x2F0);
@@ -1138,12 +1138,12 @@ ORIG(0x060845AC) void x013_target_down(void)
     u8 *r = s3_unit_record(ACT_TARGET);
     x013_cmd2(26, 1);
     x013_cmd2(36, ACT_TARGET);
-    if (U_CLASS(r) != 118 && r[0x46] == 1) {
+    if (MON_LEGACY(r) != 118 && r[0x46] == 1) {
         x013_cmd31(0x8C5);
         x013_ko(ACT_TARGET);
         return;
     }
-    if (ACT_SPELL == 44 && U_CLASS(r) == 70) return;
+    if (ACT_SPELL == 44 && MON_LEGACY(r) == 70) return;
     if (!VAR8(0x06087EA5)) x013_cmd31(0x8BD);
     x013_ko(ACT_TARGET);
 }
@@ -1316,7 +1316,7 @@ ORIG(0x060834A4) void x013_unit_down(s32 unit)
 {
     s32 f = unit == ACT_ATTACKER ? VAR8(0x06087EA6) : VAR8(0x06087EA5);
     if (*(s16 *)(SNAP + x013_snap_find(unit) * 24 + 2) <= 0) {
-        if (U_CLASS(s3_unit_record(unit)) != 118 && s3_unit_record(unit)[0x46] == 1) {
+        if (MON_LEGACY(s3_unit_record(unit)) != 118 && s3_unit_record(unit)[0x46] == 1) {
             x013_cmd2(36, unit);
             x013_cmd31(0x8C5);
         } else if (!f) {
@@ -1666,7 +1666,7 @@ ORIG(0x06081754) s32 x013_equip_bonus(s32 a, s32 b)
             hit = (u8)(rb[0x51] - 5) <= 1;
         } else if (b > 127 && k <= 8) {
             for (l = BONUS_LIST(k); *l; l++)
-                if (*l == U_CLASS(rb)) { hit = 1; break; }
+                if (*l == MON_ID(rb)) { hit = 1; break; }
         }
         if (hit && ea[i * 2 + 1] > best) best = ea[i * 2 + 1];
     }
@@ -2284,7 +2284,7 @@ ORIG(0x0608418C) void x013_spell_damage(void)
     ACT_AMOUNT = p + a - s1st_random(r);
     if (x013_split_spell(ACT_SPELL)) ACT_AMOUNT = s1st_div(ACT_AMOUNT, n);
     if (ACT_SPELL == 44) {
-        if (U_CLASS(rt) == 70) {
+        if (MON_LEGACY(rt) == 70) {
             ACT_AMOUNT = U_HP(rt);
             U_BARRIER(rt) = 1;
         }
@@ -2315,7 +2315,7 @@ ORIG(0x0608443C) void x013_spell_hit(void)
 {
     u8 *rt = s3_unit_record(ACT_TARGET);
     x013_cmd1(33);
-    if (ACT_SPELL == 44 && U_CLASS(s3_unit_record(ACT_TARGET)) == 70) {
+    if (ACT_SPELL == 44 && MON_LEGACY(s3_unit_record(ACT_TARGET)) == 70) {
         x013_cmd3(23, 0x8C6, 0);
         return;
     }
@@ -2566,7 +2566,7 @@ ORIG(0x0608009C) s32 x013_ko(s32 unit)
 #endif
         {
             if (*(s16 *)(MEM32(0x0602A054) + 24) != 103) return 0;
-            if (U_CLASS(s3_unit_record(ACT_ATTACKER)) != 181) return 0;
+            if (MON_LEGACY(s3_unit_record(ACT_ATTACKER)) != 181) return 0;
         }
     }
     if (U_4C(r) == 14) {
@@ -2593,7 +2593,7 @@ ORIG(0x0608009C) s32 x013_ko(s32 unit)
             if (!ret) return 0;
         }
         x013_cmd2(36, unit);
-        if (U_CLASS(r) == 108) {
+        if (MON_LEGACY(r) == 108) {
             x013_cmd2(38, item);
             x013_cmd31(0x91E);
         } else {

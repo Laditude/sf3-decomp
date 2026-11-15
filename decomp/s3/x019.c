@@ -140,7 +140,7 @@ ORIG(0x060A0034) void x019_allies(s16 k, s16 *pid)
     search:
         for (j = 0; j <= 59; j++) {
             rec = x002_record(0x80 + j);
-            if (rec[0x78] == 0xB7 && rec[0x99]) {
+            if (MON_LEGACY(rec) == 0xB7 && rec[0x99]) {
                 unit = 0x80 + j;
                 break;
             }
@@ -331,7 +331,7 @@ ORIG(0x060A0A30) void x019_monsters(s16 k, s16 *pid)
     search:
         for (j = 0; j <= 59; j++) {
             rec = x002_record(0x80 + j);
-            if (rec[0x78] == 0xBC && rec[0x99]) {
+            if (MON_LEGACY(rec) == 0xBC && rec[0x99]) {
                 unit = 0x80 + j;
                 break;
             }

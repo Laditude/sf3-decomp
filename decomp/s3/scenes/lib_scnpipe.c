@@ -4532,7 +4532,7 @@ LIB(X1DLMA2J, 0x0606009C) int sc_dlma2j_0606009C(int param_1)
     }
     iVar2 = x002_get_unit_record(iVar6);
     if (*(short *)(iVar2 + 0x82) < 1) {
-      iVar2 = ((s32 (*)())((u32)&scs_dlma2j_0605FDD4))(*(gh_undefined1 *)(iVar2 + 0x78));
+      iVar2 = ((s32 (*)())((u32)&scs_dlma2j_0605FDD4))(MON_LEGACY((gh_undefined1 *)iVar2));
       if (iVar2 == 0) {
         return 0;
       }

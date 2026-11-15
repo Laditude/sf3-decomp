@@ -678,7 +678,7 @@ drawn:
             c = 0;
         }
         y = row * 14 + 14;
-        x003_text_at(REC[0x78] + 0x19F, win, 80, y);
+        x003_text_at(MON_ID(REC) + 0x19F, win, 80, y);
         x003_number_style(8);
         x003_number(REC[0x13], 2, win, 0xB4, y);
     }
@@ -892,7 +892,7 @@ ORIG(0x060894E8) s32 x017_unit_stats(u32 win, s32 unit, s32 mode)
         x003_style_reset();
         x017_name_arg(unit, 0);
         w = x003_msg_width(0x137);
-        c = r[0x78] + 0x19F;
+        c = MON_ID(r) + 0x19F;
         x003_text_at(c, win, w + 20, 0);
         w += x003_msg_width(c);
         x003_string(S_L, win, w + 30, 0);
@@ -1488,7 +1488,7 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
         x017_name_arg(unit, 0);
         x003_text_at(0x137, win, 4, 20);
         x003_style_reset();
-        x003_text_at(x002_record(unit)[0x78] + 0x19F, win, 4, 33);
+        x003_text_at(MON_ID(x002_record(unit)) + 0x19F, win, 4, 33);
         x003_string(S_LV, win, 4, 46);
         x003_number_style(8);
         x003_number(r[0x13], 2, win, 46, 46);
@@ -2144,7 +2144,7 @@ ORIG(0x0608D324) void x017_page_head(u32 win, s32 unit)
     x017_name_arg(unit, 0);
     x003_text_at(0x137, win, 4, 20);
     x003_style_reset();
-    c = x002_record(unit)[0x78];
+    c = MON_ID(x002_record(unit));
     if (PAGE_MODE == 2)
         x017_page_range(win, unit);
     else {
@@ -2229,7 +2229,7 @@ ORIG(0x0608D640) s32 x017_npc_face(u32 id)
     const s16 *p = NPC_FACES;
     s32 c, k = 0, v;
     if (id <= 59) return id;
-    c = x002_record(id)[0x78];
+    c = MON_ID(x002_record(id));
     for (;;) {
         v = *p++;
         if (v == -1) return -1;

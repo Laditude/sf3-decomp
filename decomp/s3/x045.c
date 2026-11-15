@@ -67,7 +67,7 @@ ORIG(0x060A0148) void x045_model_2090(s32 unit, s32 *a, s32 *b, s32 action)
 {
     s32 k;
     if (x014_model(unit) != 0x2090) return;
-    if (x002_record(unit)[0x78] == 0x90)
+    if (MON_LEGACY(x002_record(unit)) == 0x90)
         k = action == 0;
     else
         k = action ? 2 : 3;
@@ -109,7 +109,7 @@ ORIG(0x060A024C) s32 x045_voice_id(s32 unit, s32 model)
 {
     s32 m;
     if (unit & 0x80) {
-        m = x002_record(unit)[0x78];
+        m = MON_LEGACY(x002_record(unit));
         if (m == 0x70) model = 0x2070;
         if (m == 0x80) model = 0x2080;
         if (m == 0xA7) model = 0x20A7;
