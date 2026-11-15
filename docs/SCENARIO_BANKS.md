@@ -1323,6 +1323,7 @@ past the battle block); `FIX_BATTLE_START_QUEUE`, `FIX_TURN_LIST_SIZE`, `FIX_COU
 Next: make `relink_modules` treat `[BANK_BATTLE_ADDR, hi)` of X007 as an island under `OPT_SCENARIO_BANKS` (and try
 `layout_fit` for X007), or move S1's transplant to another module's free space; then rerun `copy`, `relink`, `banks`,
 `image --switches <the preset>` (the scene stage `new S1 --opt` is built and stamped with the Definitive set already) and
-`tools/builder/boot_check.py` on the image. Also open: the S3 builder's packed path fails on X013 with the Definitive preset
-(x013_ko with `FIX_COUNTER_ITEMS`, x013_special_status with `FIRE_THAW`: their C must fit the original slots under
-`--pack-keep`), and `SCENARIOS['PD']` does not exist.
+`tools/builder/boot_check.py` on the image. Also open: `SCENARIOS['PD']` does not exist. (Fixed 15 Nov 2026, 104fdb2: the
+S3 builder's packed X013 with the Definitive preset: x013_ko's FIX_COUNTER_ITEMS code made smaller, FIRE_THAW moved into a
+helper placed by the new `HELPER(addr)` mark; all 35 modules build packed with the preset. Still open: FIRE_THAW together
+with SNOW_FREEZE, a Tweak a player may tick, doesn't pack: x013_special_status needs a second helper.)
