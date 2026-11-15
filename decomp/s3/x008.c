@@ -3507,6 +3507,10 @@ ORIG(0x0605AEF8) s32 x008_portrait_of(u32 u)
     if (u <= 59)
         return u;
     c = MON_ID(x002_record_stub(u));
+#if OPT_WIDE_MONSTER_IDS
+    /* the look row's portrait (phase 5; no 999 groups, no -1 end); a type without a row reads the list */
+    if (mon_look_portrait((u16)c) != -2) return mon_look_portrait((u16)c);
+#endif
     for (;;) {
         k = *p++;
         if (k == -1)

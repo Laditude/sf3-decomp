@@ -2879,6 +2879,11 @@ ORIG(0x060413FC) s32 x005_monster_alias(s32 id)
 {
     u8 *p = (u8 *)0x06041824;
     u32 a, b;
+#if OPT_WIDE_MONSTER_IDS
+    /* the battle's look row of the base type (bank column sprite_sheet, WIDE_MONSTER_IDS.md phase 5); the pairs below stay for a type without one */
+    s32 v = mon_look_sprite((u16)id);
+    if (v >= 0) return v;
+#endif
     if (BANK_BATTLE_READY && BANK_BATTLE->alias_at) p = (u8 *)BANK_BATTLE->alias_at;
     for (;;) {
         a = *p++;

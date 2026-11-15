@@ -8832,6 +8832,13 @@ ORIG(0x06098E3C) s32 x014_miss_kind(s32 unit)
                 return 1;
         return 0;
     }
+#if OPT_WIDE_MONSTER_IDS
+    /* the look row's miss kind (the writer worked out the list and the three special models) */
+    {
+        const MonLook *l = mon_look_row(MON_ID(s3_unit_record(unit)));
+        if (l && l->miss != 0xFF) return l->miss;
+    }
+#endif
     id = x014_model_of_unit(unit);
     for (e = (s16 *)0x0609AEFC; *e != -1; e++)
         if ((s16)(*e | 0x2000) == id) {
@@ -8855,6 +8862,13 @@ ORIG(0x06098EE0) s32 x014_model_scale_of(u8 *m)
     if (!m)
         return 0x10000;
     key = MEMS16(m + 70) > 0x1FFF ? MEMS16(m + 70) : MEMS16(m + 68);
+#if OPT_WIDE_MONSTER_IDS
+    /* a monster model (0x2000 | model): the look row of a type that uses it (the scale column; 0: not derived) */
+    if (key > 0x1FFF && key < 0x4000) {
+        const MonLook *l = mon_look_of_model((u16)(key & 0x1FFF));
+        if (l && l->scale) return l->scale;
+    }
+#endif
     for (e = (s32 *)0x0609AF64; e[0] != -1; e += 2)
         if (e[0] == key)
             return e[1];
@@ -9295,6 +9309,11 @@ ORIG(0x06099DE0) s32 x014_monster_model(s32 kind)
 {
     u8 *p = (u8 *)0x0609CED0;
     u32 k, mdl;
+#if OPT_WIDE_MONSTER_IDS
+    /* the look row's model column (phase 5); the pairs stay for a type without one */
+    s32 v = mon_look_model((u16)kind);
+    if (v >= 0) return v;
+#endif
     if (BANK_BATTLE_READY && BANK_BATTLE->models_at) p = (u8 *)BANK_BATTLE->models_at;    /* OPT_SCENARIO_BANKS */
     for (;;) {
         k = *p++;

@@ -104,13 +104,125 @@ static inline const u8 *mon_bank_row(const u8 *bank, u16 id)
     return 0;
 }
 
+/* ---- the look columns (phase 5) ---------------------------------------------------------------------------------
+ * The bank row's columns after the stats (84 bytes in: u16 name_msg, sprite_sheet, hud_figure, model, categories; u8 sound,
+ * portrait; s32 scale; u8 miss_kind) are what the look tables of the original hold, one row per type instead of lists:
+ * X005's sprite alias pairs, X014's model alias pairs and its model-keyed scale and miss lists, X007's sound pairs, the
+ * portraits (X008 / X017's lists), X013's creature categories 5-8. There is no end mark, so none of the sentinels (0xFF,
+ * 0, 999, -1) can meet a type id (WIDE_MONSTER_IDS.md 8.5). The stats bank dies with X019 when X045 loads, but the looks
+ * are read all through the battle, so x012_battle_deploy copies the columns into a RESIDENT block, MON_LOOK_ADDR: header
+ * {u32 'MLOK', u16 count, u16 0}, then `count` MonLook rows sorted by the base type id (a binary search).
+ *
+ * OPEN (phase 5, WIDE_MONSTER_IDS.md): where the resident block lives is not decided. MON_LOOK_ADDR is a PROVISIONAL
+ * place, 1,288 bytes in work RAM-H that were zero over 800 frames of S3 battle 301 (0x060F0E2C-0x060F5F80); no free
+ * place is known to hold in every state (8.2). The macro is the one place to change.
+ *
+ * A column the writer could not derive holds its UNSET value and the reader falls back to the original's own table
+ * for that column (the accessors return -1). A type with no row at all reads the original tables too, exactly as with the
+ * switch off. */
+#ifndef MON_LOOK_ADDR
+#define MON_LOOK_ADDR           0x060F1000
+#endif
+#define MON_LOOK_MAGIC          0x4D4C4F4Bu             /* 'MLOK' */
+#define MON_LOOK_MAX            64                      /* 60 units at most, so at most 60 base types in a battle */
+#define MON_LOOK_AT             84                      /* the bank row's look columns */
+typedef struct {
+    u16 key, name_msg, sprite, hud, model, cats;
+    u8 sound, portrait, miss, pad;
+    s32 scale;
+} MonLook;
+#define MON_LOOK_BLOCK          ((u8 *)MON_LOOK_ADDR)
+
+/* the look row of a base type id, or 0 (always_inline: a static function would be code outside the ORIG() sections) */
+#define MON_INL static inline __attribute__((always_inline))
+MON_INL const MonLook *mon_look_row(u16 id)
+{
+    const u8 *b = MON_LOOK_BLOCK;
+    u32 lo = 0, hi, m;
+    const MonLook *rows = (const MonLook *)(b + 8);
+    if (*(const u32 *)b != MON_LOOK_MAGIC) return 0;
+    hi = *(const u16 *)(b + 4);
+    while (lo < hi) {
+        m = (lo + hi) >> 1;
+        if (rows[m].key == id) return &rows[m];
+        if (rows[m].key < id) lo = m + 1;
+        else hi = m;
+    }
+    return 0;
+}
+#define MON_LOOK_U16(f, un)     { const MonLook *l_ = mon_look_row(id); return l_ && l_->f != (un) ? (s32)l_->f : -1; }
+MON_INL s32 mon_look_sprite(u16 id) MON_LOOK_U16(sprite, 0xFFFF)
+MON_INL s32 mon_look_hud(u16 id)    MON_LOOK_U16(hud, 0xFFFF)
+MON_INL s32 mon_look_model(u16 id)  MON_LOOK_U16(model, 0xFFFF)
+MON_INL s32 mon_look_sound(u16 id)  { const MonLook *l_ = mon_look_row(id); return l_ && l_->sound != 0xFF ? (s32)l_->sound : -1; }
+/* the portrait: 0xFF is "none" for a type with a row (the engine's -1 result), so only a missing row falls back: -2 */
+MON_INL s32 mon_look_portrait(u16 id) { const MonLook *l_ = mon_look_row(id); return l_ ? (l_->portrait == 0xFF ? -1 : (s32)l_->portrait | 0x80) : -2; }
+/* the creature categories of X013's lists 5-8 (MASK = 1, 2, 4, 8 for kind 5-8): 1 / 0, or -1 without a row */
+MON_INL s32 mon_look_cat(u16 id, s32 mask) { const MonLook *l_ = mon_look_row(id); return l_ ? (l_->cats & mask) != 0 : -1; }
+/* the row of a combat model (a model-keyed list's key: the model | 0x2000 when it is a monster's), or 0 */
+MON_INL const MonLook *mon_look_of_model(u16 model)
+{
+    const u8 *b = MON_LOOK_BLOCK;
+    const MonLook *rows = (const MonLook *)(b + 8);
+    u32 i, n;
+    if (*(const u32 *)b != MON_LOOK_MAGIC) return 0;
+    n = *(const u16 *)(b + 4);
+    for (i = 0; i < n; i++)
+        if (rows[i].model == model) return &rows[i];
+    return 0;
+}
+
+/* the resident block from a bank (rows sorted by base id; a base twice keeps the first) */
+MON_INL void mon_look_load(const u8 *bank)
+{
+    u8 *b = MON_LOOK_BLOCK;
+    MonLook *rows = (MonLook *)(b + 8);
+    u32 i, j, n = 0, cnt, rsz;
+    const u8 *ix, *rp;
+    *(u32 *)b = 0;
+    if (!bank || *(const u32 *)bank != MON_BANK_MAGIC) return;
+    cnt = *(const u16 *)(bank + 6);
+    rsz = *(const u16 *)(bank + 8);
+    if (rsz < MON_LOOK_AT + 20) return;                     /* a phase 4 bank has no look columns */
+    ix = bank + *(const u16 *)(bank + 10);
+    for (i = 0; i < cnt && n < MON_LOOK_MAX; i++) {
+        u16 key;
+        rp = bank + *(const u16 *)(bank + 12) + *(const u16 *)(ix + i * 4 + 2) * rsz;
+        key = MON_ROW_BASE(rp);
+        for (j = 0; j < n && rows[j].key < key; j++) ;
+        if (j < n && rows[j].key == key) continue;
+        {
+            u32 k, w;      /* a row moved up by words (a struct copy would call libgcc's __movmem) */
+            for (k = n; k > j; k--)
+                for (w = 0; w < sizeof(MonLook) / 4; w++) ((u32 *)&rows[k])[w] = ((u32 *)&rows[k - 1])[w];
+        }
+        rows[j].key = key;
+        rows[j].name_msg = *(const u16 *)(rp + 84);
+        rows[j].sprite = *(const u16 *)(rp + 86);
+        rows[j].hud = *(const u16 *)(rp + 88);
+        rows[j].model = *(const u16 *)(rp + 90);
+        rows[j].cats = *(const u16 *)(rp + 92);
+        rows[j].sound = rp[94];
+        rows[j].portrait = rp[95];
+        rows[j].scale = *(const s32 *)(rp + 96);
+        rows[j].miss = rp[100];
+        rows[j].pad = 0;
+        n++;
+    }
+    *(u16 *)(b + 4) = (u16)n;
+    *(u16 *)(b + 6) = 0;
+    *(u32 *)b = MON_LOOK_MAGIC;
+}
+
 /* the battle's bank read into the rows' place (1ST's load of part of a file, 0x06012510: id, address, byte offset, bytes);
- * a battle without a slot empties it. Fresh battles only (X007 loads X019 then too) */
+ * a battle without a slot empties it. Fresh battles only (X007 loads X019 then too). The look columns go to the resident
+ * block (phase 5) */
 static inline void mon_bank_load(s32 battle)
 {
     u8 *dst = MON_BANK_BASE();
-    if ((u32)battle >= MON_BANK_BATTLES) { *(u32 *)dst = 0; return; }
+    if ((u32)battle >= MON_BANK_BATTLES) { *(u32 *)dst = 0; mon_look_load(0); return; }
     ((s32 (*)(s32, u32, s32, s32))FN1ST(0x06012510))(MON_BANK_FILE, (u32)dst, battle * MON_BANK_SLOT, MON_BANK_SLOT);
+    mon_look_load(dst);
 }
 #else
 #define MON_WIDE(r)             0
