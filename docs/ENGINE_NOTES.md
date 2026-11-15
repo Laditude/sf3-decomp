@@ -459,6 +459,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 
 ## Sprites and rendering
 
+- (verified 15 Nov 2026, mockups round 5) Sprite frames carry VDP1 end codes (the word 0x7FFF) just left and right of
+  each line's pixels, and two at each end of an empty line, so they sit in the frame box's outer columns. VDP1 ends the
+  line there and never draws them. tools/data/sprites.py stores them as alpha 128: anything that composites sprite
+  frames must treat that as transparent (they otherwise show as a pale outline and make the frame box look like the
+  sprite's own box).
 - (verified) Battle sprite sheet (scene row CHR) loads at 0x00210000 and is registered by X005's
   export 0x0603C96C (→ 0x0603D258): offsets become absolute pointers in place; sprite slots:
   0x06042AF0[sprite id] = slot (0x3F free), 0x060429E0[slot] = directory entry (0x18 bytes: id, w,

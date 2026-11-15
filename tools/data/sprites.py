@@ -19,7 +19,10 @@ tool's sector buffer still held: the bytes 0x800 before (reproduced; in a file's
 
 The editable form, DIR/<disc>/sprites/ (DIR = Work/data; game data, never into the repository):
   sprites/<FILE>_<EXT>_<sheet>.png   a sheet's frames, RGBA (the colours are 15-bit, not a palette): alpha 255 = bit
-                      15 set, 0 = colour 0, 128 = a colour without bit 15 (none on the discs); 5 bits a channel
+                      15 set, 0 = colour 0, 128 = a colour without bit 15: on the discs these are VDP1 end codes
+                      (0x7FFF), one just left and right of each line's pixels (two at each end of an empty line);
+                      VDP1 stops the line there and never draws them, so treat alpha 128 as transparent when
+                      compositing (15 Nov 2026); 5 bits a channel
   sprite_entries.csv  what a user changes on a sprite: its id (the sprite id the set registers under), scale (16.16),
                       vertical offset, shadow diameter, promotion
   sprite_animations.csv  the animation scripts: 'frame:time ... 0xF2:0' (commands in hex), used_by = entry.animation
