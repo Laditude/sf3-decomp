@@ -2089,6 +2089,16 @@ ORIG(0x06083590) void x013_special_status(void)
 {
     s32 sid = VAR16S(0x06087EB4);
     if (x013_in_list(sid, (const u8 *)0x0608711C)) VAR8(0x06087EA7) = 1;
+    /* option FIRE_THAW: a fire special (a fixed-damage row of 0x06086D18 whose element, byte 2, is 1) that did damage clears the
+     * target's frozen feet (record +0xA9) and shows message 0x904, whether the target stays up or falls */
+    if (OPT_FIRE_THAW && VAR16S(0x06087EB0) > 0 && ((const s8 *)0x06086D18)[sid * 4 + 1] == 100 &&
+        ((const s8 *)0x06086D18)[sid * 4 + 2] == 1) {
+        u8 *rf = s3_unit_record(ACT_TARGET);
+        if (rf[0xA9]) {
+            rf[0xA9] = 0;
+            x013_cmd31(0x904);
+        }
+    }
     if (!SNAP_HP(x013_snap_find(ACT_TARGET))) return;
     if (x013_barrier(ACT_TARGET) == 7) return;
     if (x013_in_list(sid, (const u8 *)0x06087160)) x013_status_53();
@@ -2299,7 +2309,7 @@ ORIG(0x0608418C) void x013_spell_damage(void)
  * it); else command 23 (0x8BE, damage) and the spell's extra: Keppyoudo (68) status 64 (command 36, message 0x8F3,
  * command 64; option PD_SPELL68_CHECK: through 0x06085D00 with no terrain test), Acid Breath (36) status 53 down, Panic
  * (48) Confuse at level 1, Black Breath (57) at level 0; option FIX_BLAZE_THAW: Blaze (1) clears the target's frozen feet;
- * option SNOW_FREEZE: an ice spell freezes a non-flier on snow */
+ * option FIRE_THAW: any fire spell (element 1) does too; option SNOW_FREEZE: an ice spell freezes a non-flier on snow */
 __attribute__((optimize("no-bit-tests")))
 ORIG(0x0608443C) void x013_spell_hit(void)
 {
@@ -2341,6 +2351,13 @@ ORIG(0x0608443C) void x013_spell_hit(void)
      * has it cleared (record, at once, no command) and message 0x904 shown (S1's 0x7D7, S2's 0x86B; S3's text bank
      * still has it, "'s frozen feet thaw!", unused). Every level, whatever the damage, a living target or one going down */
     if (OPT_FIX_BLAZE_THAW && ACT_SPELL == 1 && rt[0xA9]) {
+        rt[0xA9] = 0;
+        x013_cmd31(0x904);
+    }
+    /* option FIRE_THAW (the Fire Thaw item): any fire spell (element byte 2 == 1 in its row: Blaze, Inferno, Fire Breath, Acid
+     * Breath, Phoenix, Hell Dragon, Penn) clears a target's frozen feet and shows the thaw message, on its own (FIX_BLAZE_THAW
+     * above covers Blaze alone; with both on, whichever comes first clears it and the second finds it clear: one message) */
+    if (OPT_FIRE_THAW && x002_spell(ACT_SPELL)[2] == 1 && rt[0xA9]) {
         rt[0xA9] = 0;
         x013_cmd31(0x904);
     }

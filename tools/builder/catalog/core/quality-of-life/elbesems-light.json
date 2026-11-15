@@ -3,18 +3,33 @@
   "id": "elbesems-light",
   "kind": "mod",
   "name": "Elbesem's Light",
-  "status": "planned",
+  "status": "available",
   "summary": "The Elbesem Orb and its animation no longer trigger photosensitivity.",
-  "description": "The Elbesem Orb and its animation no longer trigger photosensitivity.",
+  "description": [
+    "The Elbesem Orb and its animation no longer trigger photosensitivity. Every use of the Orb's flash, in every scenario, has a much softer peak: the screen's colour offset on the lit frames is cut by about 80 % (to a fifth of the original). Which frames are lit, and everything else in the animation, is unchanged. Other flashing effects are left alone for now.",
+    "A bug fix: off in the Base template, on in every other edition. The strength is one constant (ELBESEMS_LIGHT_PERCENT in decomp/include/options.h, 20) to tune later."
+  ],
+  "changes": [
+    "The Elbesem Orb's flash peaks at a fifth of its original screen colour offset, same timing"
+  ],
   "applies_to": [
     "S1",
     "S2",
     "S3",
     "PD"
   ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_ELBESEMS_LIGHT"
+  ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "FIX_ELBESEMS_LIGHT"
   },
   "x-type": "Battle",
-  "x-decided": "13 Nov 2026 (the user, item sheet): every use of the Elbesem Orb's flash, in all scenarios; a much softer peak (about 80 % less to start); classed as a bug fix (so on in the templates but Base); other flashing effects not for now."
+  "x-decided": "13 Nov 2026 (the user, item sheet): every use of the Elbesem Orb's flash, in all scenarios; a much softer peak (about 80 % less to start); classed as a bug fix (so on in the templates but Base); other flashing effects not for now.",
+  "x-built": "15 Nov 2026: engine switch FIX_ELBESEMS_LIGHT (decomp/include/options.h), in EFFECT.BIN block 34 (decomp/s3/effect/e34.c: the *Orb spell 44's beam; its screen colour offset 0x80 on lit frames becomes 0x80 x ELBESEMS_LIGHT_PERCENT / 100 = 0x19). Built by tools/decomp/effects.py with HYBRID_EXTRA_CFLAGS=-DOPT_FIX_ELBESEMS_LIGHT=1.",
+  "x-open": "The builder cannot rebuild EFFECT.BIN blocks yet (tools/builder/recipes.py refuses a switch only effect blocks test), so a build that selects this item stops with that message until the effect step is added."
 }

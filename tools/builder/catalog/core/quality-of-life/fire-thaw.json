@@ -3,7 +3,7 @@
   "id": "fire-thaw",
   "kind": "mod",
   "name": "Fire thaws frozen feet",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "summary": "Blaze, Inferno, Phoenix and every fire special thaw frozen feet.",
   "applies_to": [
@@ -13,10 +13,24 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIRE_THAW"
   },
   "description": [
-    "A unit with frozen feet is thawed when Blaze, Inferno, Phoenix or any fire special hits it, always, whether or not Snow Freeze is on. (The Blaze-only rule of Scenarios 1 and 2 is the bug fix Blaze thaws frozen feet.)"
+    "A unit with frozen feet is thawed when Blaze, Inferno, Phoenix or any fire special hits it, always, whether or not Snow Freeze is on. The frozen feet are cleared and \"'s frozen feet thaw!\" is shown. No chance roll.",
+    "Fire is the element the game's own tables give: the spells of the fire element are Blaze, Inferno, Fire Breath, Acid Breath, Phoenix, Hell Dragon and Penn (the last four are mostly enemy spells; Acid Breath is fire in the data). The fire specials (fixed-damage specials of the fire element) are Heat Wave, After Burner, Dragon Breath, Lord Rush, Giga Wheel, Vortex, Sky Dance, Heavenly Fire and Dragon Snipe. A special thaws when it did damage.",
+    "It does not depend on the bug fix Blaze thaws frozen feet (the Blaze-only rule of Scenarios 1 and 2): Blaze is fire, so with both on a Blaze thaws once and shows the message once, and with Fire Thaw alone Blaze and every other fire hit thaw."
   ],
-  "x-decided": "14 Nov 2026 (the user, chat): fire thaws always, regardless of Snow Freeze; its own QoL item."
+  "changes": [
+    "Every fire spell and fire special that hits a unit clears its frozen feet and shows the thaw message"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIRE_THAW"
+  ],
+  "x-type": "Battle",
+  "x-decided": "14 Nov 2026 (the user, chat): fire thaws always, regardless of Snow Freeze; its own QoL item.",
+  "x-built": "15 Nov 2026: engine switch FIRE_THAW (decomp/include/options.h), X013 x013_spell_hit (0x0608443C) and x013_special_status (0x06083590) in decomp/s3/x013.c. Fire = element byte 1 in the spell row (+2) and in the fixed-damage special row (0x06086D18, byte 2). In the Definitive preset."
 }

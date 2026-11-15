@@ -472,7 +472,39 @@ def counter_gift():
         print(f'[gift, {lab}] off: tried {gv(ro)} -> {ro[0]}; on: tried {gv(rh)} -> {rh[0]}')
 
 
+def fire_thaw():
+    """X013 x013_spell_hit (0x0608443C) and x013_special_status (0x06083590) with the target's frozen feet (+0xA9) set (OPT_FIRE_THAW,
+    15 Nov 2026): fire spells and fire specials thaw (byte cleared, message 0x904 queued once), a non-fire spell or special does not.
+    Three off/on pairs of X013 builds under TMP: ftoff/fton (FIRE_THAW alone), snowoff/snowfire (both with SNOW_FREEZE), blazeoff/blazefire
+    (both with FIX_BLAZE_THAW): FIX_OFF / FIX_ON name the folders"""
+    spells = ((1, 'Blaze'), (6, 'Inferno'), (38, 'Phoenix'), (30, 'Fire Breath'), (36, 'Acid Breath'), (55, 'Hell Dragon'), (65, 'Penn'),
+              (2, 'Freeze (ice)'), (4, 'Wind Storm (wind)'), (3, 'Heal-like (spell 3)'))
+    specials = ((29, 'Heat Wave'), (39, 'After Burner'), (118, 'Dragon Snipe'), (88, 'Heavenly Fire'), (28, 'special 28 (element 3)'),
+                (31, 'special 31 (element 5)'), (40, 'special 40 (element 2)'))
+    for off, on, lab in (('ftoff', 'fton', 'Snow Freeze off'), ('snowoff', 'snowfire', 'Snow Freeze on'), ('blazeoff', 'blazefire', 'Blaze fix on')):
+        os.environ['FIX_OFF'], os.environ['FIX_ON'] = off, on
+        print(f'-- Fire Thaw off ({off}) against on ({on}); {lab}')
+        for kind, rows in (('spell hit', spells), ('special', specials)):
+            for sid, name in rows:
+                c = Case('X013', 0x06080000)
+                r = rec(c, 0)
+                buf, snap = SCR + 0x1000, SCR + 0x1400
+                c.plant(r + 0xA9, bytes([3])); c.plant(r + 0x9A, bytes([0]))
+                c.plant(snap, be(0, 2) + be(50, 2) + bytes(20)); c.plant(0x06086A0C, be(snap))     # snapshot entry 0: unit 0, 50 HP
+                c.plant(0x06087E98, be(0)); c.plant(0x06087E74, be(buf))                           # target 0, the command script's buffer
+                c.plant(0x06087E78, be(10)); c.plant(0x06087E94, be(0, 2)); c.plant(0x06087EB0, be(10, 2))   # damage 10, level 0
+                c.plant(0x06087E8A, be(sid, 2)); c.plant(0x06087EB4, be(sid, 2))
+                c.plant(r + 0x7C, bytes([1])); c.plant(r + 0x7D, bytes([1])); c.plant(r + 0x51, bytes([1])); c.plant(r + 0x78, bytes([40]))
+                for a in (0x06085D00,): c.stub(a, [0])
+                ro, rh = c.run(0x0608443C if kind == 'spell hit' else 0x06083590, ())
+                got = lambda x: (x[1][0].get(r + 0xA9, 3), [hex((x[1][0].get(buf + 2 * k, 0) << 8) | x[1][0].get(buf + 2 * k + 1, 0)) for k in range(40)
+                                                              if (buf + 2 * k) in x[1][0]].count('0x904'))
+                (fo, mo), (fn, mn) = got(ro), got(rh)
+                print(f'[{kind} {sid} {name}] feet off {fo} -> on {fn}; thaw message x{mo} -> x{mn}' + ('' if F.same(ro, rh) else '  (other differences too)'))
+
+
 CASES = {
+    'fire_thaw': fire_thaw,
     'healer': healer, 'music': music, 'difficulty': difficulty, 'counter_ko': counter_ko, 'counter_receive': counter_receive,
     'counter_gift': counter_gift,
     'texture': texture, 'horizon': horizon, 'equip': equip, 'task': task, 'quads': quads,
