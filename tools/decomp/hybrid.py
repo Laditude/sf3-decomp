@@ -448,7 +448,12 @@ def options(preset=None, names=()):
     want = [n for n in want if n]
     bad = [n for n in want if n.split('=')[0] not in known or ('=' in n and not re.fullmatch(r'\w+=\d+', n))]
     if bad: sys.exit(f'unknown build switches {bad} (decomp/include/options.h: {sorted(known)})')
-    return [f'-DOPT_{n}' if '=' in n else f'-DOPT_{n}=1' for n in dict.fromkeys(want)]   # NAME=N: a valued switch
+    val = {}                                    # a name given twice with different values (FOO from a preset, FOO=2 from --opt): refused
+    for n in want:
+        k, _, v = n.partition('=')
+        v = v or '1'
+        if val.setdefault(k, v) != v: sys.exit(f'build switch {k} given twice with different values ({val[k]} and {v})')
+    return [f'-DOPT_{k}={v}' for k, v in val.items()]   # NAME=N: a valued switch (NAME alone is NAME=1)
 
 
 def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False,
