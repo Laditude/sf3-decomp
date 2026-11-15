@@ -1,0 +1,392 @@
+[
+[
+"msg.plan.and",
+"The plan: checks, limits and the real-hardware verdict (Build > Review)",
+"and"
+],
+[
+"msg.plan.cast_effect",
+"The plan: checks, limits and the real-hardware verdict (Build > Review)",
+"{total} characters (the original {original_chars} and {added} added): about {extra_ram} bytes more main memory, and the biggest save (a battle, with its 60 enemy slots) is {save_bytes} bytes, {fit}. The 4 MB RAM cartridge is {cart}. The engine holds up to {char_max} characters."
+],
+[
+"msg.plan.so_it_fits_the_internal_memory",
+"The plan: checks, limits and the real-hardware verdict (Build > Review)",
+"so it fits the internal memory"
+],
+[
+"msg.plan.so_it_needs_the_external_backup",
+"The plan: checks, limits and the real-hardware verdict (Build > Review)",
+"so it needs the external backup cartridge, not the internal memory"
+],
+[
+"msg.plan.cart_needed",
+"The plan: checks, limits and the real-hardware verdict (Build > Review)",
+"needed"
+],
+[
+"msg.plan.cart_not_needed",
+"The plan: checks, limits and the real-hardware verdict (Build > Review)",
+"not needed"
+],
+[
+"msg.plan.cart_not_needed_advised",
+"The plan: checks, limits and the real-hardware verdict (Build > Review)",
+"not needed, though advised (see the warning)"
+],
+[
+"msg.plan.emulator_only_item",
+"The plan: checks, limits and the real-hardware verdict (Build > Review)",
+"{name}: {text}."
+],
+[
+"slot.S1",
+"Disc names (Build and Discs pages, the plan)",
+"Scenario 1"
+],
+[
+"slot.S2",
+"Disc names (Build and Discs pages, the plan)",
+"Scenario 2"
+],
+[
+"slot.S3",
+"Disc names (Build and Discs pages, the plan)",
+"Scenario 3"
+],
+[
+"slot.PD",
+"Disc names (Build and Discs pages, the plan)",
+"Premium Disc"
+],
+[
+"target.none.name",
+"What a build is for (Build > Mods step, the plan)",
+"No cartridge"
+],
+[
+"target.none.text",
+"What a build is for (Build > Mods step, the plan)",
+"A Saturn without the 4 MB RAM cartridge. Every template has to work here unless it says otherwise. The cartridge slot is free, so saves can go to an external backup cartridge."
+],
+[
+"target.none.ram_note",
+"What a build is for (Build > Mods step, the plan)",
+"About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced."
+],
+[
+"target.cart.name",
+"What a build is for (Build > Mods step, the plan)",
+"4 MB RAM cartridge"
+],
+[
+"target.cart.text",
+"What a build is for (Build > Mods step, the plan)",
+"A Saturn with the 4 MB RAM cartridge in its slot. The cartridge holds no saves and fills the only slot, so saves go to the internal memory."
+],
+[
+"target.cart.ram_note",
+"What a build is for (Build > Mods step, the plan)",
+"The cartridge's 4 MB on top of the same estimated 20 KB."
+],
+[
+"target.emulator.name",
+"What a build is for (Build > Mods step, the plan)",
+"Emulator"
+],
+[
+"target.emulator.text",
+"What a build is for (Build > Mods step, the plan)",
+"An emulator with its 4 MB cartridge option on. For play on a computer, where the limits are pushed. You choose where it saves: the internal memory or an emulated external backup cartridge."
+],
+[
+"target.emulator.ram_note",
+"What a build is for (Build > Mods step, the plan)",
+"Assumes the emulator's 4 MB cartridge option is on."
+],
+[
+"save_target.internal.name",
+"Where the game saves (Build > Mods step, the plan)",
+"Internal memory"
+],
+[
+"save_target.internal.text",
+"Where the game saves (Build > Mods step, the plan)",
+"The Saturn's own memory: one save has to fit 510 blocks, 29,548 bytes."
+],
+[
+"save_target.external.name",
+"Where the game saves (Build > Mods step, the plan)",
+"External backup cartridge"
+],
+[
+"save_target.external.text",
+"Where the game saves (Build > Mods step, the plan)",
+"A backup cartridge (512 KB, about 524,288 bytes; an estimate), real or emulated. On a real Saturn it takes the cartridge slot, so it can't be used with the 4 MB RAM cartridge."
+],
+[
+"file_category.text",
+"What a player mod's data file may replace or add (the mod format)",
+"Script text and menu text"
+],
+[
+"file_category.names",
+"What a player mod's data file may replace or add (the mod format)",
+"Names (characters, places, items)"
+],
+[
+"file_category.tables",
+"What a player mod's data file may replace or add (the mod format)",
+"Stat, price and item tables"
+],
+[
+"file_category.portraits",
+"What a player mod's data file may replace or add (the mod format)",
+"Portraits"
+],
+[
+"file_category.art",
+"What a player mod's data file may replace or add (the mod format)",
+"Other pictures"
+],
+[
+"file_category.sprites",
+"What a player mod's data file may replace or add (the mod format)",
+"Field and battle sprites"
+],
+[
+"file_category.models",
+"What a player mod's data file may replace or add (the mod format)",
+"Combat models"
+],
+[
+"file_category.music",
+"What a player mod's data file may replace or add (the mod format)",
+"Songs"
+],
+[
+"file_category.sounds",
+"What a player mod's data file may replace or add (the mod format)",
+"Sound effects and voices"
+],
+[
+"file_category.maps",
+"What a player mod's data file may replace or add (the mod format)",
+"Maps"
+],
+[
+"emulator_only.cartridge-bus.name",
+"What only works in an emulator today (the real-hardware verdict, Build > Review)",
+"The 4 MB RAM cartridge"
+],
+[
+"emulator_only.cartridge-bus.text",
+"What only works in an emulator today (the real-hardware verdict, Build > Review)",
+"the cartridge's bus set-up for real hardware isn't done yet, so a build that needs the cartridge is not yet on real hardware"
+],
+[
+"emulator_only.emulator-target.name",
+"What only works in an emulator today (the real-hardware verdict, Build > Review)",
+"The emulator target"
+],
+[
+"emulator_only.emulator-target.text",
+"What only works in an emulator today (the real-hardware verdict, Build > Review)",
+"it is built for the emulator, which assumes the emulator's own cartridge and storage options"
+],
+[
+"tool.scene-editor.name",
+"Editors: the names of the editors",
+"Scene editor"
+],
+[
+"tool.audio.name",
+"Editors: the names of the editors",
+"Audio editor"
+],
+[
+"tool.campaign.name",
+"Editors: the names of the editors",
+"Campaign map"
+],
+[
+"tool.maps.name",
+"Editors: the names of the editors",
+"Maps"
+],
+[
+"tool.monsters.name",
+"Editors: the names of the editors",
+"Monsters"
+],
+[
+"tool.weapons.name",
+"Editors: the names of the editors",
+"Weapon models"
+],
+[
+"tool.importer.name",
+"Editors: the names of the editors",
+"Character importer"
+],
+[
+"emulator.retroarch.name",
+"Settings: the emulators the Play button can start",
+"RetroArch (Beetle Saturn core)"
+],
+[
+"emulator.retroarch.note",
+"Settings: the emulators the Play button can start",
+"The usual choice. The core is the Beetle Saturn core (mednafen_saturn_libretro.dll), from RetroArch's Online Updater; the Saturn BIOS goes in RetroArch's system folder."
+],
+[
+"emulator.mednafen.name",
+"Settings: the emulators the Play button can start",
+"Mednafen"
+],
+[
+"emulator.mednafen.note",
+"Settings: the emulators the Play button can start",
+"Mednafen finds the Saturn module by itself; the BIOS goes in its firmware folder."
+],
+[
+"emulator.kronos.name",
+"Settings: the emulators the Play button can start",
+"Kronos"
+],
+[
+"emulator.kronos.note",
+"Settings: the emulators the Play button can start",
+"Untested: the form comes from Kronos's Yabause lineage (-i image, -a start at once); its own documentation lists no command line. If it only opens its window, load the .cue from its menu."
+],
+[
+"emulator.ssf.name",
+"Settings: the emulators the Play button can start",
+"SSF"
+],
+[
+"emulator.ssf.note",
+"Settings: the emulators the Play button can start",
+"Untested: users report SSF takes the .cue path as its argument, but SSF's own documentation doesn't say so. If it only opens its window, drag the .cue onto it."
+],
+[
+"msg.dialogs.programs",
+"File and folder dialogs",
+"Programs"
+],
+[
+"msg.discs.original.mk_81383",
+"Discs: what a disc image is, and what is wrong with it",
+"Shining Force III Scenario 1 (USA)"
+],
+[
+"msg.discs.original.gs_9175",
+"Discs: what a disc image is, and what is wrong with it",
+"Shining Force III Scenario 1 (Japan)"
+],
+[
+"msg.discs.original.gs_9188",
+"Discs: what a disc image is, and what is wrong with it",
+"Shining Force III Scenario 2 (Japan)"
+],
+[
+"msg.discs.original.gs_9203",
+"Discs: what a disc image is, and what is wrong with it",
+"Shining Force III Scenario 3 (Japan)"
+],
+[
+"msg.discs.original.6106979",
+"Discs: what a disc image is, and what is wrong with it",
+"Shining Force III Premium Disc (Japan)"
+],
+[
+"msg.discs.why_not.gs_9175",
+"Discs: what a disc image is, and what is wrong with it",
+"This is the Japanese Scenario 1. The builder uses the US release of Scenario 1 (MK-81383)."
+],
+[
+"msg.discs.unsupported.chd",
+"Discs: what a disc image is, and what is wrong with it",
+"Compressed .chd images can't be read yet. Turn it back into .cue and .bin first (for example with chdman's extractcd)."
+],
+[
+"msg.discs.unsupported.mdf",
+"Discs: what a disc image is, and what is wrong with it",
+"Use the .cue/.bin version of this disc."
+],
+[
+"msg.discs.unsupported.ccd",
+"Discs: what a disc image is, and what is wrong with it",
+"Use the .cue/.bin version of this disc."
+],
+[
+"msg.discs.unsupported.zip",
+"Discs: what a disc image is, and what is wrong with it",
+"Unzip the disc image first."
+],
+[
+"msg.discs.unsupported.7z",
+"Discs: what a disc image is, and what is wrong with it",
+"Unpack the disc image first."
+],
+[
+"msg.discs.no_cue_file_found_beside_it_the",
+"Discs: what a disc image is, and what is wrong with it",
+"No .cue file found beside it: the build needs one."
+],
+[
+"msg.build.rebuilding_files_for_changes",
+"Build log and build problems",
+"Rebuilding {files} for {changes}{built}"
+],
+[
+"msg.build.disc_scene_files",
+"Build log and build problems",
+"{count} {disc} scene files"
+],
+[
+"msg.build.disc_scene_files_one",
+"Build log and build problems",
+"{count} {disc} scene file"
+],
+[
+"msg.build.change_count",
+"Build log and build problems",
+"{count} changes"
+],
+[
+"msg.build.change_count_one",
+"Build log and build problems",
+"{count} change"
+],
+[
+"msg.build.already_built",
+"Build log and build problems",
+"({count} already built with these choices)."
+],
+[
+"msg.build.rebuilding_parts_with_changes",
+"Build log and build problems",
+"Rebuilding {parts} with {changes} on ({list}). This takes a few minutes."
+],
+[
+"msg.build.engine_parts",
+"Build log and build problems",
+"{count} engine parts"
+],
+[
+"msg.build.engine_parts_one",
+"Build log and build problems",
+"{count} engine part"
+],
+[
+"msg.build.part_rebuilt",
+"Build log and build problems",
+"{part} rebuilt."
+],
+[
+"msg.build.name_can_t_be_built_into",
+"Build log and build problems",
+"{name} can't be built into this template yet: this builder only applies the engine switches."
+]
+]
