@@ -96,6 +96,16 @@ def main():
     z = run(cn, 9)
     print('type not in the bank: stats 0, +0x78', hex(z[0x78]), 'ok' if z[0x10:0x5B] == bytes(0x4B) and z[0x78] == 9 else 'WRONG')
     bad += not (z[0x10:0x5B] == bytes(0x4B) and z[0x78] == 9)
+    # no bank at all (mon_bank_load found no 'MBNK' slot and left X019's rows where they were; 15 Nov 2026 review): the original's row
+    # for ids below 212, stats 0 for a wide id, the id and legacy byte as the writer sets them
+    d3 = disc('S3')
+    raw3 = d3.read('X019.BIN')[monsters.RECORDS['S3'][0]:monsters.RECORDS['S3'][0] + 76 * 212]
+    put(cn, raw3); put(co, raw3)
+    ok = all(bytes(run(co, m)[0x10:0x5B]) == bytes(run(cn, m)[0x10:0x5B]) and run(cn, m)[0x78] == m for m in (0, 5, 0x51, 211))
+    w = run(cn, 300)
+    ok = ok and w[0x10:0x5B] == bytes(0x4B) and (w[0x72] << 8 | w[0x73]) == 300
+    print('no bank loaded: the original rows are read for ids below 212, a wide id gets stats 0:', 'ok' if ok else 'WRONG')
+    bad += not ok
     for wide in (300, 1000, 0xFFFF):
         row = dict(master[0x51])
         st = monsters.LAYOUT.pack(row)

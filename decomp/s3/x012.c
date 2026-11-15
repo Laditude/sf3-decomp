@@ -2549,13 +2549,19 @@ ORIG(0x0607534C) void x012_monster_init(s16 unit, s16 mid)
 #if OPT_WIDE_MONSTER_IDS
     /* OPT_WIDE_MONSTER_IDS (phase 4): the row of type mid in the battle's bank (registry_monsters.h), which took the place of
      * X019's rows when the battle started; its base type id and legacy byte with it. No row (a type the battle's bank
-     * does not hold): the stats stay 0, the id as phase 3's writer */
-    src = (u8 *)mon_bank_row(MON_BANK_BASE(), (u16)mid);
-    if (src) {
-        for (i = 0; i < 75; i++) d[i] = src[MON_ROW_STATS + i];
-        MON_SET_BASE(r, MON_ROW_BASE(src), MON_ROW_LEGACY(src));
-    } else
+     * does not hold): the stats stay 0, the id as phase 3's writer. No bank loaded at all: the original's row (above) */
+    if (MON_BANK_LOADED()) {
+        src = (u8 *)mon_bank_row(MON_BANK_BASE(), (u16)mid);
+        if (src) {
+            for (i = 0; i < 75; i++) d[i] = src[MON_ROW_STATS + i];
+            MON_SET_BASE(r, MON_ROW_BASE(src), MON_ROW_LEGACY(src));
+        } else
+            MON_SET_ID(r, (u16)mid);
+    } else {                                        /* no bank for this battle (mon_bank_load): X019's own row, as the original */
+        if ((u16)mid < MON_COUNT_REFERENCE)         /* a wide id has no row there: stats 0, as a battle's bank without it */
+            for (i = 0; i < 75; i++) d[i] = src[i];
         MON_SET_ID(r, (u16)mid);
+    }
 #else
     for (i = 0; i < 75; i++) d[i] = src[i];
     MON_SET_ID(r, (u16)mid);

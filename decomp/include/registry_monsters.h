@@ -68,12 +68,13 @@ static inline u8 mon_legacy_of(u16 id)
  * its first word stay), loaded after X019 when a battle starts (x012_battle_deploy) from the battle's slot of the bank file.
  *
  *   +0  u32 magic 'MBNK'      +4  u16 version (1)      +6  u16 count
- *   +8  u16 row size (84)     +10 u16 index offset     +12 u16 rows offset      +14 u16 0
+ *   +8  u16 row size (104)    +10 u16 index offset     +12 u16 rows offset      +14 u16 0
  *   index  count x {u16 type_id, u16 row}, sorted by type_id (a binary search)
- *   rows   count x 84 bytes: +0 u16 type_id, +2 u8 legacy_id, +3 0, +4 u16 flags, +6 u16 base_id, +8 the 76-byte stats row
+ *   rows   count x 104 bytes (phase 5): +0 u16 type_id, +2 u8 legacy_id, +3 0, +4 u16 flags, +6 u16 base_id, +8 the 76-byte stats
+ *          row, +84 the 20 look columns (below)
  *
  * A battle's slot is MON_BANK_SLOT bytes at battle * MON_BANK_SLOT in the file MON_BANK_FILE; 60 units at most make
- * 60 rows, 5.3 KB, and X019's rows area is 16,112 bytes, so a slot never runs past it. */
+ * 60 rows, 6.2 KB (a bank holds 75 rows at most, 7.8 KB), and X019's rows area is 16,112 bytes, so a slot never runs past it. */
 #define MON_BANK_MAGIC          0x4D424E4Bu             /* 'MBNK' */
 #define MON_BANK_SLOT           0x2000                  /* bytes a battle's slot takes (4 sectors) */
 #define MON_BANK_BATTLES        128                     /* the slots: the battle flags 0x380-0x3FF */
@@ -125,7 +126,7 @@ static inline const u8 *mon_bank_row(const u8 *bank, u16 id)
 #define MON_LOOK_ADDR           0x060F9000
 #endif
 #define MON_LOOK_MAGIC          0x4D4C4F4Bu             /* 'MLOK' */
-#define MON_LOOK_MAX            64                      /* 60 units at most, so at most 60 base types in a battle */
+#define MON_LOOK_MAX            75                      /* a bank's rows (tools/data/monsters.py BANK_ROWS_MAX), so no row's look is dropped */
 #define MON_LOOK_AT             84                      /* the bank row's look columns */
 typedef struct {
     u16 key, name_msg, sprite, hud, model, cats;
@@ -133,6 +134,7 @@ typedef struct {
     s32 scale;
 } MonLook;
 #define MON_LOOK_BLOCK          ((u8 *)MON_LOOK_ADDR)
+#define MON_BANK_VERSION        1                       /* u16 at +4 (tools/data/monsters.py BANK_VERSION) */
 
 /* the look row of a base type id, or 0 (always_inline: a static function would be code outside the ORIG() sections) */
 #define MON_INL static inline __attribute__((always_inline))
@@ -237,6 +239,10 @@ MON_INL void mon_look_load(const u8 *bank)
 #define MON_NAME_MAX            48
 #define MON_NAME_ROW            36
 #define MON_NAME_CODES          16
+/* compile-time layout checks (15 Nov 2026 review): the look block ends before the name block, the name block before SGL's matrix
+ * stack (base 0x060F9DA8, growing upward); a larger MON_LOOK_MAX or MON_NAME_MAX that no longer fits fails the build */
+_Static_assert(MON_LOOK_ADDR + 8 + MON_LOOK_MAX * sizeof(MonLook) <= MON_NAME_ADDR, "the look block runs into the name block");
+_Static_assert(MON_NAME_ADDR + 8 + MON_NAME_MAX * MON_NAME_ROW <= 0x060F9DA8, "the name block runs into SGL's matrix stack");
 /* the message of a monster type's name */
 #define MON_NAME_MSG(id)        ((id) < MON_NAME_FIRST ? (id) + 0x648 : (id) + MON_NAME_MARK)
 #define MON_NAME_IS(msg)        ((u32)((msg) - MON_NAME_MARK) < MON_NAME_SPAN)
@@ -273,16 +279,31 @@ MON_INL void mon_name_load(const u8 *bank)
     *(u32 *)b = MON_NAME_MAGIC;
 }
 
+/* whether a bank is loaded in the rows' place (its magic: an original row's first word is never 'MBNK') */
+#define MON_BANK_LOADED()       (*(const u32 *)MON_BANK_BASE() == MON_BANK_MAGIC)
+
 /* the battle's bank read into the rows' place (1ST's load of part of a file, 0x06012510: id, address, byte offset, bytes);
- * a battle without a slot empties it. Fresh battles only (X007 loads X019 then too). The look columns go to the resident
- * block (phase 5) */
+ * a battle without a slot, or whose slot is not a bank (the file's first sector holds no 'MBNK' and version 1: a disc built
+ * without it, or MON_BANK_FILE another file), leaves X019's own rows where they are and the look and name blocks empty, so
+ * x012_monster_init and the look readers fall back to the original tables (15 Nov 2026 review). The sector is read into the look
+ * block's place first (nothing there is read before mon_look_load fills it, a fresh battle). Fresh battles only (X007 loads
+ * X019 then too). The look columns go to the resident block (phase 5) */
 static inline void mon_bank_load(s32 battle)
 {
     u8 *dst = MON_BANK_BASE();
-    if ((u32)battle >= MON_BANK_BATTLES) { *(u32 *)dst = 0; mon_look_load(0); mon_name_load(0); return; }
-    ((s32 (*)(s32, u32, s32, s32))FN1ST(0x06012510))(MON_BANK_FILE, (u32)dst, battle * MON_BANK_SLOT, MON_BANK_SLOT);
-    mon_look_load(dst);
-    mon_name_load(dst);
+    const u8 *head = (const u8 *)MON_LOOK_ADDR;
+    s32 (*rd)(s32, u32, s32, s32) = (s32 (*)(s32, u32, s32, s32))FN1ST(0x06012510);
+    if ((u32)battle < MON_BANK_BATTLES) {
+        rd(MON_BANK_FILE, (u32)head, battle * MON_BANK_SLOT, 2048);
+        if (*(const u32 *)head == MON_BANK_MAGIC && *(const u16 *)(head + 4) == MON_BANK_VERSION) {
+            rd(MON_BANK_FILE, (u32)dst, battle * MON_BANK_SLOT, MON_BANK_SLOT);
+            mon_look_load(dst);
+            mon_name_load(dst);
+            return;
+        }
+    }
+    mon_look_load(0);
+    mon_name_load(0);
 }
 #else
 #define MON_NAME_MSG(id)        ((id) + 0x648)

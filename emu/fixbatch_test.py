@@ -517,8 +517,12 @@ def snow_freeze():
             (0, 2, 'Freeze on LEMON texture 11', 1, 11, 0x18F, 50), (0, 2, 'Freeze on SNRK00 texture 101', 1, 101, 0x1B2, 50),
             (1, 114, 'special 114 (element 2, not in the freezing list) on snow', 1, 4, 0x1A3, 50), (1, 114, 'special 114, bare ground', 1, 5, 0x1A3, 50),
             (1, 114, 'special 114, flier', 5, 4, 0x1A3, 50), (1, 40, 'special 40 (already freezes) on snow', 1, 4, 0x1A3, 50), (1, 29, 'Heat Wave (fire) on snow', 1, 4, 0x1A3, 50),
-            (1, 28, 'special 28 (element 3) on snow', 1, 4, 0x1A3, 50))
-    for kind, sid, lab, mt, tex, mp, hp in rows:
+            (1, 28, 'special 28 (element 3) on snow', 1, 4, 0x1A3, 50),
+            # 15 Nov 2026 review fixes: a spell hit that did no damage (amount 0: a barrier 7 hit reaches x013_spell_hit) freezes nothing;
+            # a target with no snapshot entry (x013_snap_find gives 120) is refused before the table is read
+            (0, 2, 'Freeze, amount 0 (barrier 7) on snow', 1, 4, 0x1A3, 50, 0), (0, 2, 'Freeze, target not in the snapshot', 1, 4, 0x1A3, 50, 10, 7))
+    for kind, sid, lab, mt, tex, mp, hp, *more in rows:
+        amount, snap_unit = (more[0] if more else 10), (more[1] if len(more) > 1 else 0)
         c = Case('X013', 0x06080000)
         r = rec(c, 0)
         buf, snap, grid = SCR + 0x1000, SCR + 0x1400, SCR + 0x6000
@@ -527,11 +531,11 @@ def snow_freeze():
         c.plant(grid + 2 * (((0 >> 2) * 16 + 0) * 16 + 1 * 4 + 1), be(tex, 2))                # cell (1, 1): block 0, tile 5
         c.plant(r + 0x7C, bytes([1])); c.plant(r + 0x7E, bytes([1])); c.plant(r + 0x51, bytes([mt]))
         c.plant(r + 0xA9, bytes([0])); c.plant(r + 0x9A, bytes([0]))
-        c.plant(snap, be(0, 2) + be(hp, 2) + bytes(20)); c.plant(0x06086A0C, be(snap))
+        c.plant(snap, be(snap_unit, 2) + be(hp, 2) + bytes(20)); c.plant(0x06086A0C, be(snap))
         c.plant(0x06087E98, be(0)); c.plant(0x06087E74, be(buf))
-        c.plant(0x06087E78, be(10)); c.plant(0x06087E94, be(0, 2)); c.plant(0x06087EB0, be(10, 2))
+        c.plant(0x06087E78, be(amount)); c.plant(0x06087E94, be(0, 2)); c.plant(0x06087EB0, be(10, 2))
         c.plant(0x06087E8A, be(sid, 2)); c.plant(0x06087EB4, be(sid, 2))
-        c.stub(0x06085D00, [0])
+        c.stub(0x06085D00, [0]); c.stub(0x060142E8, [0])
         ro, rh = c.run(0x0608443C if kind == 0 else 0x06083590, ())
         n = lambda x: sum(1 for k in x[2] if k[0] == 0x06085D00)
         print(f'[{"spell hit" if kind == 0 else "special"} {sid} {lab}] freeze calls off {n(ro)} -> on {n(rh)}')

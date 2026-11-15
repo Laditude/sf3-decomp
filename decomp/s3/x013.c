@@ -2096,7 +2096,7 @@ ORIG(0x060805AC) s32 x013_snow_target(u8 *r)
     u16 *g = (u16 *)MEM32(0x060489AC);
     u32 x = U_MAPX(r), z = U_MAPZ(r);
     s32 i = x013_snap_find(ACT_TARGET);
-    if (!g || x > 63 || z > 63) return 0;
+    if (!g || x > 63 || z > 63 || i >= 120) return 0;      /* 120: the target has no snapshot entry (the next read would be past the table) */
     if ((u32)(U_MOVETYPE(r) - 5) < 2) return 0;
     if (SNAP_HP(i) <= 0 || SNAP_B(i, 10)) return 0;
     return x013_snow_tex(MEMS16(MEM32(0x0602A054) + 0x1A), g[((z >> 2) * 16 + (x >> 2)) * 16 + (z & 3) * 4 + (x & 3)] & 0xFF);
@@ -2125,18 +2125,17 @@ ORIG(0x06084C00) void x013_special_thaw(s32 sid)
 #if OPT_SNOW_FREEZE
 /* option SNOW_FREEZE, the third helper (HELPER, 0x06084C5C: in the dead tail of x013_cure_more's slot, after x013_special_thaw's slot part;
  * x013_spell_hit and x013_special_status are pinned in the packed build and had no room for the logic). sid < 0: x013_spell_hit's
- * call: an ice spell (element 2 in its row) that did damage freezes a non-flier standing on snow, as Keppyoudo (68, which already
+ * call: an ice spell (element 2 in its row) that did damage (ACT_AMOUNT above 0: a hit through barrier 7 reaches x013_spell_hit with 0) freezes a non-flier standing on snow, as Keppyoudo (68, which already
  * freezes any target) does: command 64, 36 and message 0x8F3 through 0x06085D00. sid >= 0: x013_special_status's call, after the
  * status effects: an ice special (a fixed-damage row of 0x06086D18 with element 2, as x013_special_damage reads it) that did damage
  * freezes a non-flier standing on snow, as the specials of 0x06087150 do (those already froze above) */
 HELPER(0x06084C5C)
 __attribute__((noinline, noclone, optimize("no-bit-tests")))
-__attribute__((optimize("no-bit-tests")))
 ORIG(0x06084C5C) void x013_snow_freeze(s32 sid)
 {
     u8 *rt = s3_unit_record(ACT_TARGET);
     if (sid < 0) {
-        if (ACT_SPELL == 68 || x002_spell(ACT_SPELL)[2] != 2) return;
+        if (ACT_SPELL == 68 || x002_spell(ACT_SPELL)[2] != 2 || ACT_AMOUNT <= 0) return;
     } else if (x013_in_list(sid, (const u8 *)0x06087150) || VAR16S(0x06087EB0) <= 0 ||
                ((const s8 *)0x06086D18)[sid * 4 + 1] != 100 || ((const s8 *)0x06086D18)[sid * 4 + 2] != 2)
         return;
