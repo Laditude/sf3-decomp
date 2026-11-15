@@ -303,6 +303,50 @@
 #define OPT_FIX_VOICE_TIMING 0
 #endif
 
+/* The Premium Disc's fixes of 14 Nov 2026 (the user's decision on the bug sheet: the PD's own fix as a Core bug fix,
+ * on in every template but Base; each copies what the PD's module does, found by the S3-against-PD function diff,
+ * docs/pd_changes/battle.md, Work/analysis/x013_s3_vs_pd.md). Engine modules X002, X007, X013 (decomp/s3); switch
+ * off byte-identical. Catalog core/bug-fixes/pd-*.json. */
+
+/* X007 0x0605A1D0 (x007_battle): after the stage is set up (overlay 62, 63) the read queue is waited out (1ST
+ * 0x060120D8, as the PD's 0x0605A1AA) before the battle's files are queued: the original starts the battle while the
+ * sprite preload's reads are still running. Catalog pd-battle-start-queue */
+#ifndef OPT_FIX_BATTLE_START_QUEUE
+#define OPT_FIX_BATTLE_START_QUEUE 0
+#endif
+
+/* X007 0x0605A1D0 (x007_battle): the turn list's stack buffer 128 halfwords, not 78 (the PD's frame 0x108): the force
+ * list (up to 60) + the units in enemy slots (up to 60) + the end mark overran it. Catalog pd-turn-list-overflow */
+#ifndef OPT_FIX_TURN_LIST_SIZE
+#define OPT_FIX_TURN_LIST_SIZE 0
+#endif
+
+/* X007 0x0605A1D0 (x007_battle, the action menu cancelled into map-cursor mode): the unit's sprite is restored (0x06054E14,
+ * then X005's animation 1 on its object) before the cursor mode and its sheet loaded again (0x06054CE0) after it,
+ * as the PD does; the original leaves the last hovered unit's face in the HUD. Catalog pd-hud-face-cursor */
+#ifndef OPT_FIX_HUD_FACE_CURSOR
+#define OPT_FIX_HUD_FACE_CURSOR 0
+#endif
+
+/* X002 0x0602A958 (x002_side0_monsters, export 81, the unit list of command 0x61): a unit with no HP left (+0x82 not
+ * above 0) is skipped, as the PD does; the original lists dead allied guests. Catalog pd-dead-guests-list */
+#ifndef OPT_FIX_DEAD_GUESTS_LIST
+#define OPT_FIX_DEAD_GUESTS_LIST 0
+#endif
+
+/* X013 0x0608030C (x013_snapshot): a party unit's record +0x9A (the barrier / status modifier byte) is cleared at
+ * every snapshot and takes no boss rule, as the PD does (units with an id up to 127); the original never resets it.
+ * Catalog pd-party-status-nibbles */
+#ifndef OPT_FIX_PARTY_STATUS_NIBBLES
+#define OPT_FIX_PARTY_STATUS_NIBBLES 0
+#endif
+
+/* X013 0x060810B8 (x013_poison_tick): the poison damage goes through X002's hp_add (export 55, kept within 0..max),
+ * as the PD's does; the original subtracts directly and HP can go below 0. Catalog pd-poison-below-zero */
+#ifndef OPT_FIX_POISON_FLOOR
+#define OPT_FIX_POISON_FLOOR 0
+#endif
+
 /* The 68000 sound driver's bug fixes of 14 Nov 2026 (decomp/drv68k, C; the user's decision on the bug sheet: Core bug
  * fixes, on in every template but Base). The driver reaches a disc only through tools/drv68k/build_driver.py (a build
  * with any of these on uses the C-built driver; with all off the disc keeps its own). Driver 2.2.0: S2, S3, the PD.

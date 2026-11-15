@@ -277,6 +277,9 @@ ORIG(0x0602A958) s32 x002_side0_monsters(s16 *out)
 {
     s32 id, n = 0;
     for (id = 0x80; id <= 0xBB; id++) {
+#if OPT_FIX_DEAD_GUESTS_LIST
+        if (*(s16 *)(x002_record(id) + 0x82) <= 0) continue;   /* the PD's: no dead guests */
+#endif
         if (x002_record(id)[0x97]) continue;
         if (out) *out++ = id;
         n++;

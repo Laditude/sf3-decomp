@@ -16,6 +16,7 @@
 #define x002_flag          CALLF(0x0602A090, s32, (s32))        /* export 12: event flag n set */
 #define x002_flag_set_bank CALLF(0x0602A09C, void, (s32))       /* export 13: event flag n set (OPT_SCENARIO_BANKS) */
 #define x002_members       CALLF(0x0602A0F0, s32, (s32, s16 *))  /* export 20: the force's ids by mode, -1 ended */
+#define x002_hp_add_export CALLF(0x0602A294, s32, (s32, s32))   /* export 55: a unit's HP + n, kept within 0..max (OPT_FIX_POISON_FLOOR) */
 #define x002_friend_points CALLF(0x0602A150, s32, (s32, s32))   /* export 28: friendship points of a pair */
 #define x002_friend_add    CALLF(0x0602A15C, void, (s32, s32, s32)) /* export 29: points of a pair changed by n */
 #define x002_spell         CALLF(0x0602A1D4, u8 *, (s32))       /* export 39: a spell's 20-byte row */
@@ -1243,7 +1244,11 @@ ORIG(0x060810B8) void x013_poison_tick(s32 unit)
     x003_text_param(unit, 1);
     x003_text_param(d, 5);
     x003_say(0x919, 0xA0, 0x98, 1);
+#if OPT_FIX_POISON_FLOOR
+    x002_hp_add_export(unit, -d);                       /* the PD's: kept at 0 */
+#else
     U_HP(r) -= d;
+#endif
     if (U_HP(r) > 0) return;
     x003_text_param(unit, 1);
     x003_text_param(d, 5);
@@ -2844,6 +2849,12 @@ ORIG(0x0608030C) void x013_snapshot(void)
         e[21] = r[0xA6];
         e[22] = r[0xA7];
         c = U_CLASS(r);
+#if OPT_FIX_PARTY_STATUS_NIBBLES
+        if (unit <= 127) {                              /* the PD's: a party unit's +0x9A reset, no boss rule */
+            r[0x9A] = 0;
+            continue;
+        }
+#endif
         if (BANK_BATTLE_S2) continue;                   /* OPT_SCENARIO_BANKS: S2's battles, S2's rule (banks.h) */
         if (c == 145 || c == 166 || c == 162 || c == 185 || c == 187 || (c == 164 && !x002_flag(0)))
             U_BARRIER(r) |= 0xF0;
