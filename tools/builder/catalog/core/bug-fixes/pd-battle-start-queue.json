@@ -3,19 +3,31 @@
   "id": "pd-battle-start-queue",
   "kind": "mod",
   "name": "Battle start waits for its sprites",
-  "status": "planned",
+  "status": "available",
   "order": 50,
-  "summary": "A battle no longer starts before the disc reads for its sprites have finished.",
+  "summary": "A battle waits for the disc reads of its sprites to finish before it starts.",
   "applies_to": [
     "S1",
     "S2",
     "S3"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_BATTLE_START_QUEUE",
+    "badge": "Premium Disc"
   },
   "description": [
-    "The Premium Disc's own fix, applied to every scenario."
+    "The original starts a battle while the reads of the sprite preload are still queued. The Premium Disc waits for the read queue (1ST 0x060120D8) right after the stage is set up; the fix does the same call at the same place."
   ],
-  "x-decided": "14 Nov 2026 (the user, bug sheet): use the Premium Disc's fix as a Core bug fix."
+  "changes": [
+    "A battle starts only after the sprite preload's disc reads have finished"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_BATTLE_START_QUEUE"
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): use the Premium Disc's fix as a Core bug fix.",
+  "x-built": "15 Nov 2026: engine switch FIX_BATTLE_START_QUEUE (decomp/include/options.h), X007 0x0605A1D0 (x007_battle), copied from the Premium Disc's own code. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

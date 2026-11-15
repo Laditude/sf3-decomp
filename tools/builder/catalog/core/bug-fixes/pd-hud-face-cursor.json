@@ -3,19 +3,31 @@
   "id": "pd-hud-face-cursor",
   "kind": "mod",
   "name": "Battle HUD face",
-  "status": "planned",
+  "status": "available",
   "order": 50,
-  "summary": "The battle HUD no longer keeps the last hovered unit's face after the map cursor.",
+  "summary": "After the map cursor, the battle HUD shows the right unit's face again.",
   "applies_to": [
     "S1",
     "S2",
     "S3"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_HUD_FACE_CURSOR",
+    "badge": "Premium Disc"
   },
   "description": [
-    "The Premium Disc's own fix, applied to every scenario."
+    "When the action menu is cancelled into the free map cursor, the original leaves the last hovered unit's face in the HUD. The Premium Disc restores the unit's sprite before the cursor mode and loads its sheet again after it; the fix makes the same calls."
   ],
-  "x-decided": "14 Nov 2026 (the user, bug sheet): use the Premium Disc's fix as a Core bug fix."
+  "changes": [
+    "The battle HUD's face is restored after the map cursor"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_HUD_FACE_CURSOR"
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): use the Premium Disc's fix as a Core bug fix.",
+  "x-built": "15 Nov 2026: engine switch FIX_HUD_FACE_CURSOR (decomp/include/options.h), X007 0x0605A1D0 (x007_battle, the action menu cancelled into map-cursor mode), copied from the Premium Disc's own code. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

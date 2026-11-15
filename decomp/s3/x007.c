@@ -3521,13 +3521,20 @@ out:
 
 ORIG(0x0605A1D0) s32 x007_battle(void)
 {
+#if OPT_FIX_TURN_LIST_SIZE
+    s16 list[128];                                      /* the PD's size */
+#else
     s16 list[78];
+#endif
     u8 *q, *o, *g, *prev, *m;
     s32 u, n, id, k, res, sub, t0, sa, sb, pk, h, h2, sp, dx, dz, ctl;
     if (!x002_flag_stub(0x109)) CALLF(SCENE_HOOK(18), void, (s32))(0);
     x007_sheets_load();
     x007_nothing();
     CALLF(OVL88(63), s32, (s32))(CALLF(OVL88(62), s32, (s32))(*(s16 *)(GS + 26)));
+#if OPT_FIX_BATTLE_START_QUEUE
+    s1st_load_wait();                                   /* the PD's: the sprite preload's reads finish first */
+#endif
     x002_scene_files(1);
     *(s16 *)(GS + 0x116) = 0;
     *(s16 *)(GS + 0x114) = 0;
@@ -3663,10 +3670,17 @@ again:
         if (k == -1) {
             x007_partners_unmark(u);
             x011_export20(0);
+#if OPT_FIX_HUD_FACE_CURSOR
+            x007_unit_sprite_refresh(u);                /* the PD's: the unit's sprite back before the cursor mode */
+            x005_obj_set_anim(o, 1);
+#endif
             if (x007_map_look(u) == 999) {
                 res = 0x309;
                 goto done;
             }
+#if OPT_FIX_HUD_FACE_CURSOR
+            x007_unit_sheet_load(u);                    /* and its sheet (the HUD face) after it */
+#endif
             goto again;
         }
     } else

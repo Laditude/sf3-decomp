@@ -3,19 +3,31 @@
   "id": "pd-party-status-nibbles",
   "kind": "mod",
   "name": "Status reset between combats",
-  "status": "planned",
+  "status": "available",
   "order": 50,
-  "summary": "Party units' status nibbles are reset between combats.",
+  "summary": "A party unit's status modifier byte is cleared at the start of every action.",
   "applies_to": [
     "S1",
     "S2",
     "S3"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_PARTY_STATUS_NIBBLES",
+    "badge": "Premium Disc"
   },
   "description": [
-    "The Premium Disc's own fix, applied to every scenario."
+    "A party unit's record byte +0x9A (barrier and status modifiers) was never reset, so a modifier could last past the combat. The Premium Disc clears it for every party unit in the combat snapshot; the fix does the same (and, as the PD, applies no boss rule to party units)."
   ],
-  "x-decided": "14 Nov 2026 (the user, bug sheet): use the Premium Disc's fix as a Core bug fix."
+  "changes": [
+    "Party units' status modifiers are reset between combats"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_PARTY_STATUS_NIBBLES"
+  ],
+  "x-decided": "14 Nov 2026 (the user, bug sheet): use the Premium Disc's fix as a Core bug fix.",
+  "x-built": "15 Nov 2026: engine switch FIX_PARTY_STATUS_NIBBLES (decomp/include/options.h), X013 0x0608030C (x013_snapshot), copied from the Premium Disc's own code. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

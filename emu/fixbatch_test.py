@@ -1,6 +1,8 @@
 """Targeted off-against-on runs of the 14 Nov 2026 engine fixes (sh2emu, funcdiff's Runner). Needs the two builds:
     python -I tools/decomp/build_modules.py --out $TMP/fixoff X003 X005 X006 X008 X014 X022 X023 X024 X027 X032 X045
     python -I tools/decomp/build_modules.py --preset decomp/presets/definitive.txt --out $TMP/fixon X003 ... (the same)
+(batch B, 15 Nov: the same with X002 X007 X013 and --opt FIX_BATTLE_START_QUEUE,FIX_TURN_LIST_SIZE,FIX_HUD_FACE_CURSOR,FIX_DEAD_GUESTS_LIST,
+FIX_PARTY_STATUS_NIBBLES,FIX_POISON_FLOOR for the second; cases poison snapshot guests queue hud)
 then (TMP the folder holding them; PyPy is faster):
     pypy3 -I emu/fixbatch_test.py [CASE ...]
 Each case plants the memory a function needs, runs the switch-off build (with its own overflow code) and the switch-on
@@ -236,12 +238,109 @@ def quads():
     print('    attribute words written by off:', sorted(hex(a - at) for a in ro[1][0] if at <= a < at + 0x700)[:4], 'on:', sorted(hex(a - at) for a in rh[1][0] if at <= a < at + 0x700)[:4])
 
 
+def rec(c, i):
+    """a unit's 0xB0-byte record in the state (X002's get_char_record through its export, 0x0602A084)"""
+    c.R.restore()
+    return c.R.c.call(0x0602A084, i) & 0xFFFFFFFF
+
+
+def poison():
+    for hp in (5, 40):
+        c = Case('X013', 0x06080000)
+        r = rec(c, 0)
+        c.plant(r + 0xA3, bytes([1])); c.plant(r + 0x10, be(100, 2)); c.plant(r + 0x82, be(hp, 2))
+        for a in (0x06036914, 0x060368A8): c.stub(a, [0])           # message parameters and the message
+        ro, rh = c.run(0x060810B8, (0,))
+        hpw = lambda x: (lambda v: v - 0x10000 if v & 0x8000 else v)(((x[1][0].get(r + 0x82, 0) << 8) | x[1][0].get(r + 0x83, 0)) if r + 0x82 in x[1][0] else hp)
+        print(f'[poison, HP {hp} of 100] ' + ('SAME' if F.same(ro, rh) else 'DIFFERENT: ' + F.detail(ro, rh)),
+              f'| HP after: off {hpw(ro)}, on {hpw(rh)}; calls off {len(ro[2])}, on {len(rh[2])}')
+
+
+def snapshot():
+    c = Case('X013', 0x06080000)
+    ids = (0, 5, 0x80, 0x85)
+    r = {i: rec(c, i) for i in ids}
+    for i in (0, 5): c.plant(r[i] + 0x9A, bytes([0x73 if i == 0 else 0x07]))     # a party unit's modifier / barrier byte
+    c.plant(r[0x80] + 0x78, bytes([145])); c.plant(r[0x80] + 0x9A, bytes([0x01]))  # a monster of a boss class (145)
+    c.plant(r[0x85] + 0x78, bytes([40])); c.plant(r[0x85] + 0x9A, bytes([0x52]))   # a plain monster
+    c.plant(0x06087E98, be(0xFFFFFFFF))                                            # no target (ACT_TARGET -1)
+    ro, rh = c.run(0x0608030C, ())
+    print('[snapshot] ' + ('SAME' if F.same(ro, rh) else 'DIFFERENT: ' + F.detail(ro, rh)), ro[0], rh[0])
+    b = lambda x, a: x[1][0].get(a)
+    base = r[0] + 0x9A
+    party = {base + 0xB0 * k for k in range(60)}
+    dif = sorted(a for a in set(ro[1][0]) | set(rh[1][0]) if ro[1][0].get(a) != rh[1][0].get(a))
+    print('    bytes that differ between off and on: %d, all among the 60 party records (+0x9A): %s; on writes: %s' % (
+        len(dif), all(a in party for a in dif), sorted({rh[1][0].get(a) for a in dif})))
+    for i, was in ((0, 0x73), (5, 0x07), (0x80, 0x01), (0x85, 0x52)):
+        a = r[i] + 0x9A
+        print(f'    unit {i:#x} +0x9A planted {was:#x}: off {b(ro, a) if a in ro[1][0] else "kept"}, on {b(rh, a) if a in rh[1][0] else "kept"}')
+
+
+def dead_guests():
+    c = Case('X002', 0x0602A000)
+    buf = SCR + 0x800
+    rs = {i: rec(c, i) for i in range(0x80, 0xBC)}
+    for i, rc in rs.items():
+        c.plant(rc + 0x97, bytes([1]))                      # an enemy
+    for i, hp, side in ((0x80, 10, 0), (0x81, 0, 0), (0x82, 5, 1), (0x83, 0xFFF6, 0), (0x84, 1, 0)):   # guests alive, dead, negative HP
+        c.plant(rs[i] + 0x97, bytes([side])); c.plant(rs[i] + 0x82, be(hp, 2))
+    c.plant(buf, bytes(0x100))
+    ro, rh = c.run(0x0602A958, (buf,))
+    lst = lambda x: [hex(((x[1][0].get(buf + 2 * k, 0) << 8) | x[1][0].get(buf + 2 * k + 1, 0))) for k in range(5)]
+    print('[side-0 monsters list] ' + ('SAME' if F.same(ro, rh) else 'DIFFERENT'), f'count off {ro[0]} on {rh[0]}', 'list off', lst(ro), 'on', lst(rh))
+
+
+def battle_x007():
+    """X007's x007_battle (0x0605A1D0) from a resumed battle (flag 0x109 set) with the player's turn cancelled twice into
+    map-cursor mode (the look answers 5, then 999 = leave), every other function it calls stubbed: the calls are compared"""
+    c = Case('X007', 0x06054500)
+    R = c.R
+    gs = (R.restore(), R.c.rl(0x0602A054))[1]
+    obj = SCR + 0x1000
+    c.plant(obj, bytes(0x200))
+    c.plant(0x06030FA0 + (0x109 >> 3), bytes([R.c.rb(0x06030FA0 + (0x109 >> 3)) | (1 << (0x109 & 7))]))
+    c.plant(gs + 0x100, bytes([0, 1, 1])); c.plant(gs + 42, be(0, 2)); c.plant(gs + 44, be(0, 2))   # leader 0, front 1, the unit whose turn: 0
+    for i, side, hp in ((0, 0, 10), (31, 0, 10), (0x80, 1, 10)):
+        r = rec(c, i)
+        c.plant(r + 0x82, be(hp, 2)); c.plant(r + 0x97, bytes([side, 1, 1])); c.plant(r + 0xA5, bytes([0]))
+        c.plant(r + 0x9E, bytes([0])); c.plant(r + 0x96, bytes([0])); c.plant(r + 0x9F, bytes([0])); c.plant(r + 0xA4, bytes([0])); c.plant(r + 0xA8, bytes([0]))
+    for i in range(0x81, 0xBC):
+        c.plant(rec(c, i) + 0x82, be(0, 2))
+    for k in range(100): c.stub(0x06088000 + 12 * k, [0])
+    for a in (0x06054A30, 0x0605510C, 0x060568B0, 0x06059A48, 0x06054D80, 0x06055E20, 0x06055D98, 0x06054E14, 0x06054CE0,
+              0x0602A00C, 0x06074BF8, 0x060680E4, 0x060680F0, 0x0603C948, 0x06070198, 0x0602A30C, 0x0602A03C, 0x06070120):
+        c.stub(a, [0])
+    c.stub(0x06057418, [-1, -1]); c.stub(0x06058EB8, [5, 999]); c.stub(0x0605B9F4, [obj, 0])
+    ro, rh = c.run(0x0605A1D0, ())
+    return c, ro, rh
+
+
+def battle_start_queue():
+    c, ro, rh = battle_x007()
+    names = {0x060120D8: 'load_wait', 0x060882E8: 'ovl62', 0x060882F4: 'ovl63', 0x0602A00C: 'scene_files'}
+    seq = lambda r: [names.get(x[0], hex(x[0])) + ('(%s)' % ','.join(hex(v) if not isinstance(v, str) else v for v in x[1]) if x[0] == 0x0602A00C else '') for x in r[2]][:14]
+    print('[battle start] ' + ('SAME' if F.same(ro, rh) else 'DIFFERENT: ' + F.detail(ro, rh)), ro[0], rh[0])
+    print('    first calls off', seq(ro)); print('    first calls on ', seq(rh))
+
+
+def hud_face():
+    c, ro, rh = battle_x007()
+    names = {0x06054E14: 'sprite_refresh', 0x0603C948: 'set_anim', 0x06054CE0: 'sheet_load', 0x06058EB8: 'map_look', 0x06057418: 'player_turn',
+             0x06055D98: 'partners_unmark', 0x060680F0: 'x011_20'}
+    seq = lambda r: [names[x[0]] for x in r[2] if x[0] in names]
+    print('[hud face] ' + ('SAME' if F.same(ro, rh) else 'DIFFERENT: ' + F.detail(ro, rh)), ro[0], rh[0], f'(results are {ro[0]})')
+    print('    off:', seq(ro)); print('    on: ', seq(rh))
+
+
 CASES = {
     'texture': texture, 'horizon': horizon, 'equip': equip, 'task': task, 'quads': quads,
     'cursor8': lambda: cursor('X008', 0x06054500, 0x0605A1F0, 0x0605CBE0, 0x0605A2FC),
     'cursor23': lambda: cursor('X023', 0x06078000, 0x06078AB0, 0x0607E340, 0x06078BBC),
     'cursor24': lambda: cursor('X024', 0x0028C000, 0x0028C32C, 0x0028E3B0, 0x0028C438),
     'cursor27': lambda: cursor('X027', 0x06078000, 0x06078A98, 0x0607E200, 0x06078BA4),
+    'poison': poison, 'snapshot': snapshot, 'guests': dead_guests,
+    'queue': battle_start_queue, 'hud': hud_face,
     'outline': outline, 'sprite': sprite_unload, 'sprite1': sprite_one, 'tint': tint, 'voice': voice, 'teleport': teleports, 'save': save_list,
 }
 if __name__ == '__main__':
