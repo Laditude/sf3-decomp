@@ -2,7 +2,7 @@
   "format": 2,
   "id": "model-parts-pool-fix",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 60,
   "applies_to": [
     "S1",
@@ -11,7 +11,16 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_PARTS_POOL"
   },
-  "x-decided": "15 Nov 2026: found by the strict-warnings pass (Work/analysis/strict_warnings_2026-11-15.md); under the user's rule of 14 Nov (\"bugfix if very simple, provided no downstream implications\") it is simple, and unreachable on the discs (for mods)."
+  "x-decided": "15 Nov 2026: found by the strict-warnings pass (Work/analysis/strict_warnings_2026-11-15.md); under the user's rule of 14 Nov (\"bugfix if very simple, provided no downstream implications\") it is simple, and unreachable on the discs (for mods).",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_PARTS_POOL"
+  ],
+  "x-type": "Battle",
+  "x-built": "15 Nov 2026: engine switch FIX_PARTS_POOL (decomp/include/options.h) in X014 and X044 (decomp/s3/x014.c, x044.c): x014_item_add / x044_item_add return 0 when the 146-record part pool is full (no store through the null record, the list head kept) and a 0xFD node under a missing parent makes no child. Not reached on the discs. In the Definitive preset."
 }

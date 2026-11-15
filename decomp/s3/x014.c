@@ -6289,6 +6289,11 @@ ORIG(0x060946D4) void x014_parts_parse(u8 *parent)
         if (c == 0xFE)
             return;
         if (c == 0xFD) {
+#if OPT_FIX_PARTS_POOL
+            if (!parent)
+                ch = 0;        /* the parent failed (pool full): nothing read through it */
+            else
+#endif
             ch = MEM32(parent + 4) ? x014_part_sibling((u8 *)MEM32(parent + 4)) : x014_part_child(parent);
             if (ch) {
                 n = MEM16(0x0609CF84);
@@ -8617,6 +8622,10 @@ ORIG(0x06098A24) u8 *x014_item_add(u8 *p, u32 list, u32 k)
     if (!p)
         return 0;
     it = x014_item_new(list, k);
+#if OPT_FIX_PARTS_POOL
+    if (!it)
+        return 0;       /* pool full: no store through a null record, the list head kept */
+#endif
     MEM32(it + 8) = MEM32(p + 12);
     MEM32(p + 12) = (u32)it;
     return it;

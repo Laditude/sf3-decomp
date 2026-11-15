@@ -486,4 +486,18 @@
 #define OPT_FIX_SLOWDOWN 0
 #endif
 
+/* X014 0x06098A24 (x014_item_add) and its X044 copy 0x0607CA74, and x014_parts_parse 0x060946D4 / X044 0x06078AB0: when the 146-record
+ * pool of model parts is full the item add returns 0 without storing through the null record (the original wrote the part's old list
+ * head to address 8 and cleared the part's list), and a 0xFD node under a part that could not be made reads nothing through it.
+ * Catalog model-parts-pool-fix */
+#ifndef OPT_FIX_PARTS_POOL
+#define OPT_FIX_PARTS_POOL 0
+#endif
+
+/* X039 0x060C35CC (pcm_service): the two error exits (no work area, 0x702 and 0x703) return the error code; the original returns an unset
+ * stack slot. Catalog pcm-error-return-fix */
+#ifndef OPT_FIX_PCM_RETURN
+#define OPT_FIX_PCM_RETURN 0
+#endif
+
 #endif
