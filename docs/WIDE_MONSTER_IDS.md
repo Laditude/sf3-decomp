@@ -633,8 +633,7 @@ A row is 0x4C bytes (X019's, `tools/data/monsters.py` layout); X012 copies its f
 | not assigned | unit type (+0x3C -> +0x4C: 14 = X013 halves damage, no counter), never-missed (+0x36 -> +0x46: map objects) | the row. Proposed: **base** (what kind of thing it is) |
 | none | reinforcement bits (+0x37 -> +0x47: 0 in every row, set by battles), weapon type (+0x4A -> +0x5A), pad (+0x4B) | not a field of a type |
 
-The unassigned rows are the user's to decide (design decisions are the user's); the proposals only keep the format
-complete.
+**Decided 15 Nov 2026 (the user): the proposals stand**: caster kind, AI flags, AI class, AI weight, the six AI action slots, slow and boost %, and the element-bonus row are **variant** fields; unit type and never-missed are **base** fields. In the safe route, a battle with two variants of a special base: if simple and safe, all but one get a neutral id (and lose the rule); otherwise the table check refuses it; a list of the battles where it happens was asked for.
 
 ### 9.2 What the code says (checked, with the user's statements)
 

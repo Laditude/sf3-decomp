@@ -17,13 +17,19 @@
     {
       "id": "speed",
       "type": "choice",
-      "default": "normal",
+      "default": "x1",
       "choices": [
         {
-          "value": "normal"
+          "value": "x1"
         },
         {
-          "value": "fast"
+          "value": "x1_5"
+        },
+        {
+          "value": "x2"
+        },
+        {
+          "value": "x3"
         },
         {
           "value": "instant"
@@ -31,5 +37,5 @@
       ]
     }
   ],
-  "x-decided": "15 Nov 2026 (the user, chat): a QoL component with the options Normal / Fast / Instant. Asked too: whether the cursor's automatic flight to the next unit can be faster (viability to check)."
+  "x-decided": "15 Nov 2026 (the user, chat): a QoL component with the options Normal / Fast / Instant. Asked too: whether the cursor's automatic flight to the next unit can be faster (viability to check). 15 Nov 2026 (the user, sheet): options 1x, 1.5x, 2x, 3x and Instant; enemies only (guests walk at the normal speed); the automatic cursor is its own item (faster-auto-cursor). Research (Work/analysis/movement_cursor_shout_2026-11-15.md): speed +52/accel +56 set in x007_ai_turn; 2x tested exact; past about 16.0 per tick the object orbits its target, so 3x needs a test (or more steps per tick); Instant = a teleport in x007_unit_walk_path keeping the per-cell record updates."
 }

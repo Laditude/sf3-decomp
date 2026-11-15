@@ -70,6 +70,9 @@ folder.tweaks.headquarters.name	Headquarters
 folder.tweaks.name	Tweaks
 folder.tweaks.sound.description	Music and voices.
 folder.tweaks.sound.name	Sound
+item.acid-breath-element-fix.description	The game's data gives Acid Breath the fire element. With this fix it is Dark, so fire resistance no longer applies to it and it doesn't thaw frozen feet.
+item.acid-breath-element-fix.name	Acid Breath's element
+item.acid-breath-element-fix.summary	Acid Breath counts as Dark, not Fire.
 item.actor-tint-fix.changes	A 33rd tinted cutscene actor is refused instead of written past the tint table
 item.actor-tint-fix.description	A 33rd actor added to the cutscene tints writes past the 32-entry table (X022 0x06071B80). The fix prints the "full" message and returns. No scene adds more than 3.
 item.actor-tint-fix.name	Tinted cutscene actors
@@ -246,12 +249,14 @@ item.enemy-friendship.summary	Adds friendships between enemies when a battle sta
 item.enemy-levelling.description	Enemy units have a chance of levelling up during combat, gaining stats and becoming more rewarding to defeat.
 item.enemy-levelling.name	Enemy Levelling
 item.enemy-levelling.summary	Enemy units have a chance of levelling up during combat, gaining stats and becoming more rewarding to defeat.
-item.enemy-movement-speed.description	Enemy units walk faster on the battle map: Normal (as the original), Fast or Instant. Combat scenes are unchanged.
+item.enemy-movement-speed.description	Enemy units walk faster on the battle map: 1x (as the original), 1.5x, 2x, 3x or Instant. Guests (computer-controlled allies) walk at the normal speed. Combat scenes are unchanged.
 item.enemy-movement-speed.name	Faster enemy movement
-item.enemy-movement-speed.setting.speed.choice.fast	Fast
 item.enemy-movement-speed.setting.speed.choice.instant	Instant
-item.enemy-movement-speed.setting.speed.choice.normal	Normal
-item.enemy-movement-speed.setting.speed.help	Normal is the original speed.
+item.enemy-movement-speed.setting.speed.choice.x1	1x (normal)
+item.enemy-movement-speed.setting.speed.choice.x1_5	1.5x
+item.enemy-movement-speed.setting.speed.choice.x2	2x
+item.enemy-movement-speed.setting.speed.choice.x3	3x
+item.enemy-movement-speed.setting.speed.help	1x is the original speed. Instant puts the enemy on its destination at once.
 item.enemy-movement-speed.setting.speed.label	Enemy movement
 item.enemy-movement-speed.summary	Enemy units move faster on the battle map.
 item.enemy-specials.description	Gives special attacks to generic enemies.
@@ -299,6 +304,9 @@ item.extended-items.description	The item list grows so that every item of the fo
 item.extended-items.limit.items.text	Every item of all four discs
 item.extended-items.name	Extended item list
 item.extended-items.summary	Every item of Scenarios 1-3 and the Premium Disc gets its own place.
+item.faster-auto-cursor.description	When a turn ends, the cursor flies to the next unit faster, and the enemy's target cursor hops between its choices with shorter pauses.
+item.faster-auto-cursor.name	Faster automatic cursor
+item.faster-auto-cursor.summary	The cursor moves faster when the game moves it for you.
 item.fire-thaw.changes	Every fire spell and fire special that hits a unit clears its frozen feet and shows the thaw message
 item.fire-thaw.description	A unit with frozen feet is thawed when Blaze, Inferno, Phoenix or any fire special hits it, always, whether or not Snow Freeze is on. The frozen feet are cleared and "'s frozen feet thaw!" is shown. No chance roll.\n\nFire is the element the game's own tables give: the spells of the fire element are Blaze, Inferno, Fire Breath, Acid Breath, Phoenix, Hell Dragon and Penn (the last four are mostly enemy spells; Acid Breath is fire in the data). The fire specials (fixed-damage specials of the fire element) are Heat Wave, After Burner, Dragon Breath, Lord Rush, Giga Wheel, Vortex, Sky Dance, Heavenly Fire and Dragon Snipe. A special thaws when it did damage.\n\nIt does not depend on the bug fix Blaze thaws frozen feet (the Blaze-only rule of Scenarios 1 and 2): Blaze is fire, so with both on a Blaze thaws once and shows the message once, and with Fire Thaw alone Blaze and every other fire hit thaw.
 item.fire-thaw.name	Fire thaws frozen feet
@@ -513,9 +521,6 @@ item.save-list-faces-fix.changes	The save list's fifth column shows the right cl
 item.save-list-faces-fix.description	The save list's fifth column takes the class tier from the 5th and 9th members for the 13th and 14th (X032 0x0608ACDC), so a promoted member can show an unpromoted face or the reverse. The fix uses their own.
 item.save-list-faces-fix.name	Save list faces
 item.save-list-faces-fix.summary	The save list's fifth column shows the right class tier of face for the 13th and 14th members.
-item.shouted-lines-edge-fix.description	A shouted line's window can be placed partly off the screen. The fix keeps it inside (BUGS_AND_FIXES, shouted lines).
-item.shouted-lines-edge-fix.name	Shouted lines on screen
-item.shouted-lines-edge-fix.summary	Shouted lines' windows no longer run off the screen edge.
 item.single-weapon.description	Each character can only use one of their own weapon types, drawn at random when the build is made (the build's seed). The other types are blocked by a new check in the engine (equip menus, shops, the starting kit); nothing is added to the save.\n\nA character whose starting weapon is of another type starts with the cheapest weapon (by price) of the drawn type instead.\n\nThe drawn type is not shown in the game.\n\nOnly the character's own types for now (their combat models exist); any type in the game becomes an option once animations exist for every character and weapon.
 item.single-weapon.name	Single Weapon
 item.single-weapon.summary	Each character can only use one randomly chosen weapon type.

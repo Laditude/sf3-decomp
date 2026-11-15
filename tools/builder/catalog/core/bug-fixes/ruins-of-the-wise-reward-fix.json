@@ -22,6 +22,6 @@
   "switches": [
     "FIX_COUNTER_ITEMS"
   ],
-  "x-decided": "14 Nov 2026 (the user, open questions 16): the item goes to the last attacker; if their bag is full, to the force leader; if the leader's is full, to HQ. A boss that dies on its own turn with no counter (poison, say): the last attacker is the last force member who damaged it.",
+  "x-decided": "14 Nov 2026 (the user, open questions 16): the item goes to the last attacker; if their bag is full, to the force leader; if the leader's is full, to HQ. A boss that dies on its own turn with no counter (poison, say): the last attacker is the last force member who damaged it. 15 Nov 2026 (the user, sheet): a boss dying with no counter: the leader, then HQ (as built). Kills on an AI ally's turn and counters by AI-controlled characters stay without a drop (\"imagine an ally would take it for themselves\").",
   "x-built": "15 Nov 2026: the same engine switch as fix-counter-item-loss, FIX_COUNTER_ITEMS: X022 0x06070B14 (x022_give_item_to) turns a non-character receiver into the countering character (the tag entry in the drop list), else the force leader, and a full bag falls to the leader, then the gift's own HQ branch. The ten scene files stay untouched. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }
