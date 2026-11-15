@@ -9,7 +9,7 @@ This file designs that save. It builds on the census in `SAVES_AND_CAPACITY.md` 
 the decomp's C (11 Nov 2026). Nothing is implemented yet.
 
 **Three editions, later the same day** (the user, 11 Nov 2026):
-- **Complete:** S1 or S2 alone on the S3 engine, without the 4 MB cartridge.
+- **Definitive (one scenario):** S1 or S2 alone on the S3 engine, without the 4 MB cartridge.
 - **Definitive:** S1-S3 and the PD on one disc, for hardware too. Extra characters, battles and content are options,
   and the builder warns when a choice needs the cartridge.
 - **Enhanced:** for emulators; it pushes the limits.
@@ -22,7 +22,7 @@ keeps the original format byte for byte in any case.
 
 | Choice | Save format | Used by |
 |---|---|---|
-| **60 characters** | the original layout (§7's table), plus the campaign extension that any merged campaign needs | Reference, Complete, base Definitive |
+| **60 characters** | the original layout (§7's table), plus the campaign extension that any merged campaign needs | Reference, Definitive (one scenario), base Definitive (all four on one disc) |
 | **Extra characters: 61 to 100** (`CHAR_COUNT_EXTRA`, `registry_chars.h`) | the compact layout of §3 | the Definitive option (up to 100) |
 | **Extra characters: up to 126** (the engine's maximum) | the compact layout of §3 | Enhanced (107 and up need the external backup cartridge for battle saves) |
 
@@ -347,7 +347,7 @@ copy:
 is `Work/saves_design/character_record_breakdown.xlsx`. Answers so far:
 - Items: S3's values everywhere; per-scenario values as listed options. S1's counter bonus: dropped, no option.
   S1/S2 items at 0x12C and up. Bound Orb and Thunder Wand stay separate items. No reserved ids yet.
-- Character ids: Complete keeps 60; Definitive and Enhanced need more (one of the first engine changes).
+- Character ids: Definitive (one scenario) keeps 60; Definitive (all four on one disc) and Enhanced need more (one of the first engine changes).
 - Definitive writes its own format and reads original saves (carry-over of items is fundamental).
 - Mid-battle saves are essential. Only the heroes are renameable in game; a builder mod "Rename Characters" edits
   other names.

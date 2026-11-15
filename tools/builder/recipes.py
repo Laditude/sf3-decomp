@@ -291,7 +291,7 @@ def s3_base_run(job, plan, ctx):
     job.say(wording.t('msg.build.done_in_seconds_seconds_name_cue', seconds=round(time.time() - t), name=os.path.basename(prefix)), 'ok')
 
 
-def complete_s3_check(plan):
+def definitive_s3_check(plan):
     out = s3_base_check(plan)
     if out: return out
     import catalog
@@ -305,10 +305,11 @@ def complete_s3_check(plan):
 
 RECIPES = {
     's3-base': {'check': s3_base_check, 'run': s3_base_run, 'info': s3_base_info},
-    # Complete: Scenario 3 (its manifest is "planned" until the other changes can be built): the engine switches only
-    'complete-s3': {'check': complete_s3_check, 'run': s3_base_run, 'info': s3_base_info},
+    # Definitive Edition: Scenario Three (its manifest is "planned" until the other changes can be built): the engine switches only
+    'definitive-s3': {'check': definitive_s3_check, 'run': s3_base_run, 'info': s3_base_info},
 }
 RECIPES['s3-reference'] = RECIPES['s3-base']        # the old recipe name (a player's template may still name it)
+RECIPES['complete-s3'] = RECIPES['definitive-s3']   # the old name (15 Nov 2026: the Complete editions became Definitive)
 s3_reference_check, s3_reference_run, s3_reference_info = s3_base_check, s3_base_run, s3_base_info    # old names
 build_with_options = build_with_switches
 
@@ -350,6 +351,9 @@ def builds(folder):
         for new, old in (('template', 'edition'), ('template', 'preset'), ('template_name', 'edition_name'),
                          ('template_name', 'preset_name'), ('switches', 'options')):     # records written before 13 Nov 2026
             if new not in r and old in r: r[new] = r[old]
+        if r.get('template') in app_paths.TEMPLATE_RENAMES:     # records written before 15 Nov 2026 (Complete -> Definitive)
+            r['template'] = app_paths.TEMPLATE_RENAMES[r['template']]
+            if r.get('template_name', '').startswith('Complete'): r['template_name'] = 'Definitive' + r['template_name'][len('Complete'):]
         r['image_path'] = os.path.join(folder, r.get('image', ''))
         r['image_ok'] = os.path.isfile(r['image_path'])
         out.append(r)

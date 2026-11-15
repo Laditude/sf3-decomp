@@ -6,7 +6,7 @@ layer that switches between them, and its prototype:
 - `decomp/include/banks.h` and `decomp/s3/banks.c`: the API, behind `OPT_SCENARIO_BANKS` (`options.h`, off in every
   preset). Wired into 1ST and X002 since 12 Nov 2026 (§13).
 - `tools/decomp/unthunk.py`: the mechanical rewrite of the S1/S2/PD scene C's cartridge calls. Applied 12 Nov 2026.
-- `tools/decomp/banks_build.py`: the layer's link, the bank files, the "Complete S1" test image; `emu/banks_s1test.py`
+- `tools/decomp/banks_build.py`: the layer's link, the bank files, the "Definitive S1" test image; `emu/banks_s1test.py`
   its tests (§13).
 
 SF3X's banks (`BANKS.md`, `patches/sf3x/src/cart/banks.c`, `cart/hooks.s`) are the research it builds on. None of
@@ -477,7 +477,7 @@ What it doesn't have yet:
    into cartridge RAM, and wrong window palettes in 8 S1/PD scenes. Should round 13 or the next round check them on
    unified131?
 
-## 13. The prototype: Complete S1 (12 Nov 2026)
+## 13. The prototype: Definitive S1 (called Complete S1 until 15 Nov 2026; its image file names still say Complete) (12 Nov 2026)
 
 The first image where the decomp engine with `OPT_SCENARIO_BANKS` runs S1's scenes on its own layer, with no SF3X code
 and no cartridge: `python -I tools/decomp/banks_build.py layer | banks | image` (after the option-on builds, below) ->
@@ -507,7 +507,7 @@ they stay the same whatever the layer's code becomes.
   bank's file's (and closes 1ST's load slots holding those ids), so every loader, GFS's own included, reads the bank's
   build by the engine's id; no hook in 1ST's loader. (The packed 1ST keeps `s1st_load_cb` original for want of room,
   so a hook there would have been lost, and loads that bypass it, X022's portraits, would have needed their own.)
-- **The directory** (§4.1): Complete is one scenario alone, so its root directory is S1's bank directory: S3's records,
+- **The directory** (§4.1): Definitive (one scenario) is one scenario alone, so its root directory is S1's bank directory: S3's records,
   with the places of S3's own scene files (the X1 files only S3's rows load, 159 of them; not the title's, Gabriel's
   room's and the attract's) given to S1's files, and the rest after S3's (1,610 entries). Definitive keeps the
   design's per-bank directories; the layer's `bank_directory()` is in place but unused (every bank's `dir` is 0).
@@ -530,7 +530,7 @@ they stay the same whatever the layer's code becomes.
 
 ### 13.3 Provisional choices (the user's to make)
 
-1. **How Complete S1 starts:** S3's boot, title, Gabriel's room, file menu and name entry (all three heroes are
+1. **How Definitive S1 starts:** S3's boot, title, Gabriel's room, file menu and name entry (all three heroes are
    named), then S1's own new game (scene 38 entry 1, X1OP101) through a portal on S3's opening (0x2B) in the S3 bank
    file. The original S1 boots into its own title and file menu (S1 scenes 2-4).
 2. **S1's game-state values at its new game** are S1's own (its X033 export 0 on the S1 disc): version word 0xF310,
@@ -554,7 +554,7 @@ keeps such a cast and names only the number.)
 | the layer's code and constants | 6,344 (12 Nov 2026, §13.9.1; of it the 45 entry stubs 540, S1's 5 engine functions and its actor numbering about 550, X007's battle reads and S1's COMPLETE save about 250, the map's look-up by runs about 90; the CD queue's stall watch, 216, retired) | 0x06024620, 1ST's old directory table |
 | its state | 9,116: the resident buffer 6,144 (3 sectors: S1's resident part is 4,384 with the map as runs, S2's 5,540; their new games 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 24 | the same |
 | **the layer, in all** | **15,456** of the old table's 15,600 (12 Nov 2026: the table's place read from GFS's descriptor, §13.11; 15,440 on 12 Nov evening: `bank_s1_complete_save` retired, §13.10; 15,460 before; 15,420 before the module reload after a save read, 13.9.1; 15,592 with the stall watch and one map id a file; 15,056 before X007's reads) | |
-| GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,619, Complete S2 1,608 with its battle builds, §13.9) | work RAM-L 0x0020B400-0x0020FFFF when every text bank ends before it (the translation's); on the original discs, whose Japanese banks reach 0x0020FFD0, the RAM cartridge (§13.11) |
+| GFS's directory table | 19,452 (1,621 entries; Definitive S1 uses 1,619, Definitive S2 1,608 with its battle builds, §13.9) | work RAM-L 0x0020B400-0x0020FFFF when every text bank ends before it (the translation's); on the original discs, whose Japanese banks reach 0x0020FFD0, the RAM cartridge (§13.11) |
 | S1's battle block and battle functions | 0 more: in S1's X007 and X013 builds, the free ends of their code regions (§13.8) | |
 | X002's hooks | in X002's own region (relinked: 828 bytes still free) | |
 | 1ST's hook | 0 (the same code size) | |
@@ -571,7 +571,7 @@ cartridge instead, §13.11); nothing in work RAM-H beyond what 1ST's table had. 
 ### 13.6 Tests (12 Nov 2026; `emu/banks_s1test.py`, outputs `Work/banks/test`)
 
 The reference for S1 on S3's engine is the unified image (`Work/images/unified131.cue`, SF3X's build, the cartridge
-on), used only to test; the Complete S1 image runs with the cartridge off.
+on), used only to test; the Definitive S1 image runs with the cartridge off.
 
 - **Power-on to S1's opening** (`boot`, the title input, 40,000 frames): the title, Gabriel's room, Begin and the name
   entry, then the portal into bank 1 at frame 5,354 and S1's scenes 38 (X1OP101), 39 (X1OP102) at 5,882 and 40
@@ -586,7 +586,7 @@ on), used only to test; the Complete S1 image runs with the cartridge off.
   91 the same values apart from speed (the decomp engine's speed against the original's with SF3X, the accepted
   class), 3 differ: S1's own title (2 X1OPMOV) and file-menu and ending scenes (4 and 160 X1DREAM), which run the new
   game's reset: X033's start rows are S1's here (the swap) and S3's in SF3X, and X1DREAM's ending calls SF3X's scene
-  API 9. Not on Complete S1's path (§13.3, 1). The 36 battle rows: 1 identical and 12 the same values apart from
+  API 9. Not on Definitive S1's path (§13.3, 1). The 36 battle rows: 1 identical and 12 the same values apart from
   speed within 3,000 frames (their opening scripts), 22 with other monster values (S3's monster tables: no per-bank
   X019/X007/X013/X014/X017 builds yet), 1 stopped (8 X1BTL103, packed: 1ST's exception screen, not yet traced; the
   battle files still name cartridge RAM, below).
@@ -614,7 +614,7 @@ The bank file's swaps (§13.2) now give 11 engine files S1's builds: X033, X022 
   (`BANK_BATTLE_READY`): S3's own X007 has nops there, X008 in the field its data;
 - **X013** with S1's battle AI search after its code (13.8.2);
 - **X014** with S1's combat scenery (28 maps, their per-terrain stage lists) in place of S3's table (0x06099EDC,
-  736 bytes), file ids to Complete S1's;
+  736 bytes), file ids to Definitive S1's;
 - **X017** with S1's monster portrait list (S1 X017 0x0608E680) where S3's is (0x0608E8C8);
 - **X023** with S1's 41 shop lists in S3's place (lists 0x0607CED8, table 0x0607D718);
 - **BTLENKEI.DAT** -> the port's `_SK0000.DAT` (S1's combat backdrops), **FACE64M.DAT** -> S1's own (from the S1 disc),
@@ -667,7 +667,7 @@ own code calls X032 slot 9 again; the layer's entry retired). No built S1 file n
 
 - **The title** (the engine's warp 0x309, scene 1 entry 2): S1's bank file has a portal on its scene 1 (X1SHOP_T,
   S1's debug shop, which no S1 scene requests) to bank 0's scene 1 entry 2, S3's Gabriel's room and file menu: the
-  title flow Complete S1 starts with (§13.3, 1). From there Begin starts S1's new game again (the portal on 0x2B),
+  title flow Definitive S1 starts with (§13.3, 1). From there Begin starts S1's new game again (the portal on 0x2B),
   Continue reads a save into its bank. S1's churches ask "quit?" after a save and take this warp.
 - **S1's ending** (X1DREAM 4.3, after the last battle): the COMPLETE save (X032 slot 9), then S1's closing lines and
   logo, as S1 does (§13.10: S1's own code since 12 Nov 2026 evening; before, the layer's `bank_s1_complete_save` stood in
@@ -694,7 +694,7 @@ own code calls X032 slot 9 again; the layer's entry retired). No built S1 file n
   differ only by the renumbering (§13.8.9). Final round (12 Nov 2026, 07:45): image **s1g** (Work/banks/images/s1g:
   the stall watch §13.8.8, S1's items §13.8.9), row 8 on **s1h** (s1g with S1's stage lists padded, §13.8.6 10):
 
-  | Row | Battle | Reference (unified131) | Complete S1 | Logic |
+  | Row | Battle | Reference (unified131) | Definitive S1 | Logic |
   |---|---|---|---|---|
   | 6 X1BTL101 | 0x01 | won, round 2, frame 8,845, scene 51 | won, round 2, frame 8,707, scene 51 | the same values apart from speed |
   | 7 X1BTL102 | 0x02 | won, round 11, frame 43,166, scene 54 | won, round 11, frame 41,858, scene 54 | the same values apart from speed |
@@ -750,7 +750,7 @@ own code calls X032 slot 9 again; the layer's entry retired). No built S1 file n
 #### 13.8.6 Provisional choices (the user's to make)
 
 1. **The title from inside S1** (the warp 0x309: a church's quit, the battle map's free-look exit): back to S3's
-   Gabriel's room and title (bank 0), the way Complete S1 starts (§13.3, 1). S1's own engine goes to its X1DREAM
+   Gabriel's room and title (bank 0), the way Definitive S1 starts (§13.3, 1). S1's own engine goes to its X1DREAM
    (scene 4 entry 2).
 2. **S1's Titan** breaks its arms in SF3X's form (5,000 / 4,000 HP left, each once by its flag; the left arm's barrier
    S3's no-damage status). S1's own code compares 4,999 / 3,999 against the HP before the hit, so a hit past both
@@ -763,7 +763,7 @@ own code calls X032 slot 9 again; the layer's entry retired). No built S1 file n
 6. **S1's battle functions are S1's own machine code** (the port's transplants, linked by the builder), not C yet:
    2,168 bytes in S1's X007 build, 1,920 in its X013 build.
 7. ~~The CD queue's stall watch comes with the scenario layer.~~ Settled 12 Nov 2026: it is the engine's own bug fix,
-   `OPT_FIX_CD_STALL` (on by default, every edition; §13.8.8), and the Complete S1 builds compile with it.
+   `OPT_FIX_CD_STALL` (on by default, every edition; §13.8.8), and the Definitive S1 builds compile with it.
 8. **Battle sheets past S3's largest** (§13.8.7) are left where they are: in a battle with 12 active members, the
    twelfth member's map sprites overwrite XBTL198's last 4,780 bytes (and XBTL102's with a twelfth member); battle 198
    then ends in 1ST's address-error report (with 11 active it runs to its end). Battle 198 goes to S1's title when it
@@ -841,7 +841,7 @@ Image s1e: battles 107-109 to their end as the reference (§13.8.5).
 the builder's "No black screen in combat"; `BUGS_AND_FIXES.md` §1): the same watch in 1ST itself
 (`s1st_load_unstall`, after `s1st_sound_pump` in that function's slot, since the packed 1ST has no room in the
 job's; the paused frames counted in the high half of the read's frame count 0x06021554, the slots dropped as
-`s1st_load_drop` drops a file), so S3's own builds have it without the layer. The Complete S1 builds compile with
+`s1st_load_drop` drops a file), so S3's own builds have it without the layer. The Definitive S1 builds compile with
 it (`banks_build.py` OPT_FLAGS), so the layer's `bank_cd_stall` is no longer called. (12 Nov 2026: retired. Its 216
 bytes of code and 8 of state are gone; its stub slot stays as a bare return, `banks_build.py` RETIRED, so the later
 stubs keep their addresses; 1ST's load job no longer names it, so with OPT_SCENARIO_BANKS and without the fix the
@@ -911,9 +911,9 @@ player's discs; nothing is written by hand.
   icons' bytes where its entry points. In play (`menu_shot.py`): Synbios given four of them, the field menu's Use
   shows "Gladius", "Sword" and their icons (`Work/banks/test/s1j/menu_5.png`).
 
-### 13.9 Complete S2: the first steps (12 Nov 2026)
+### 13.9 Definitive S2: the first steps (12 Nov 2026)
 
-The same path as Complete S1, for S2: `banks_build.py layer | banks | image --scenario S2` -> `Work/banks/images/s2a/SF3
+The same path as Definitive S1, for S2: `banks_build.py layer | banks | image --scenario S2` -> `Work/banks/images/s2a/SF3
 Complete S2.cue` (the S3 engine with the option, S3's files and S2's, no SF3X code, no cartridge). Its first milestone
 is S2's opening: the boot, the opening scenes, the first field scenes, save and continue. (First S2's battles ran on
 S3's monster tables; S2's own battle builds and the hang's causes: §13.9.1.)
@@ -922,10 +922,10 @@ S3's monster tables; S2's own battle builds and the hang's causes: §13.9.1.)
 `OPT_FIX_CD_STALL` does it in every build (§13.8.8); its stub slot stays a bare return (the stubs keep their
 addresses), 1ST's load job no longer names it. The layer is 15,420 of its 15,600 bytes (§13.5).
 
-**The directory.** S2's port has 637 files besides its bank data (Complete S1: 578). With S1's rule (S2's files in the
+**The directory.** S2's port has 637 files besides its bank data (Definitive S1: 578). With S1's rule (S2's files in the
 places of S3's scene files only S3's own rows load, 159, the rest after S3's) the disc would need 1,678 directory
 entries; GFS's table holds 1,621. The least invasive change: S2's files also take the places of the X5 text files
-that only S3's own rows name, not the boot's rows (67 of them; X5SAMPLE and X5SHOP_T are left alone). Complete S2
+that only S3's own rows name, not the boot's rows (67 of them; X5SAMPLE and X5SHOP_T are left alone). Definitive S2
 needs 1,602 entries, 19 to spare; S1's layout is unchanged (1,619). Only the builder changed: the engine loads a
 scene's text by its row, and in bank 2 the rows are S2's. (Six of S2's port files are byte copies of another file;
 they could share an entry if room runs short again.)
@@ -941,7 +941,7 @@ as S1's): S2's 206 rows, the map, 11 per-front maps, NPC faces, the leader's fac
 and X022 (S2's face table). No X008 build (S2's scene C reads no X008 data of its own disc). The new game: scene 46
 entry 1 (X1OP201), Medion (20) the leader and only member, scenario and force 2, version 0xF321, 500 gold (S2's own
 X033 export 0, ENGINE_NOTES). The S3 bank's portal on S3's opening (0x2B) leads there; the title return (warp 0x309,
-S2's row 1 is its debug shop X1SHOP_T as in S1) goes to S3's Gabriel's room as in Complete S1.
+S2's row 1 is its debug shop X1SHOP_T as in S1) goes to S3's Gabriel's room as in Definitive S1.
 
 **S2's own items in its scene C:** the 21 sites with SF3X's ids 0x1E0-0x1E5 (the ruin maps: X1AIRO's gift, battles
 202, 203, 209, 214, 217, 224, 227 and the S2 library) name `BANK_ITEM_S2(ITEM_S2_RUIN_MAP_k)` (banks.h: the registry's
@@ -949,7 +949,7 @@ S2's row 1 is its debug shop X1SHOP_T as in S1) goes to S3's Gabriel's room as i
 the registry's ids as S1's.
 
 **Byte identity with the option off** (12 Nov 2026, copy sf3sync_banks_new11 against ref6): the 35 modules and their
-manifest, S3 169, S1 159, S2 196, PD 28, all byte-identical. **Complete S1 again** (image s1k: the map as runs, the
+manifest, S3 169, S1 159, S2 196, PD 28, all byte-identical. **Definitive S1 again** (image s1k: the map as runs, the
 retired stub): boot as s1j's (scenes 38, 39, 40 at frames 5,353, 5,881, 9,495), the pictures at 8,000, 20,000 and
 40,000 the same.
 
@@ -969,7 +969,7 @@ SF3X's scene API 9 at 0x0605F700, the port's COMPLETE-save patch (`tools/port/po
 more at 0x0605F53C and 0x0605F544); not on the opening's path, open for S2's ending. (Gone from the port since 12 Nov
 2026 evening, §13.10.)
 
-**Provisional choices for S2** (the user's to make; the same as S1's): 12. Complete S2 starts as Complete S1 (§13.3,
+**Provisional choices for S2** (the user's to make; the same as S1's): 12. Definitive S2 starts as Definitive S1 (§13.3,
 1): S3's boot, title, Gabriel's room and name entry, then S2's new game through the portal on S3's opening; S2's own
 title scenes (rows 2-3, X1OPMOV with its own X5JINMEI, which the port skipped) are not on the path. 13. S2's
 game-state values at its new game are S2's own (above: 0xF321, 500 gold, scenario and force 2, Medion the leader and
@@ -1045,13 +1045,13 @@ A-J: monster swaps 71-76 at port time aside) are not done yet.
 places (`port_scenes.py` code_patches) to call its scene API 9 (the question whether to go on to Scenario 3). The
 image step took them out again (`PORT_REVERTS`; since 12 Nov 2026 evening the port has no such patch, §13.10): S2's own code, which sets game
 state +0xFF and the continue point (scene 5 entry 10), calls X032 slot 9 (the COMPLETE save), clears +0xFF and goes
-on with S2's closing lines. Complete S2's files now name no cartridge RAM at all.
+on with S2's closing lines. Definitive S2's files now name no cartridge RAM at all.
 
 **A save read into a bank** (found by S2's save test, image s2b): X002's scene loop loads its room modules (X008,
 X013, X017, X022 and the rest) only when the set changes (room or battle) or when `bank_scene_request` says the bank
 changed. A Continue from S3's file menu switches the bank inside the save read (`bank_after_load`), so the next scene
 request saw no change and S3's builds stayed resident: S3's X022 (its face table: S2's priest showed an S3 elf's face
-after the read) and, in Complete S1, S3's X008 (S1's field sprite parts) until the next battle. The layer now marks
+after the read) and, in Definitive S1, S3's X008 (S1's field sprite parts) until the next battle. The layer now marks
 any change of its swaps (`bank_stale`) and the next scene request answers 2, so the module set is loaded again (40
 bytes; the layer is 15,460 of its 15,600 bytes). The new-game portal was not affected (the switch happens inside the
 request).
@@ -1083,11 +1083,11 @@ request).
 back at HEAD in the final copy new14): the 35 modules and their manifest (new16m), S3 169, S1 159, S2 196 (new16),
 PD 28 (new15): all byte-identical.
 
-**Complete S1 again** (image s1m: the X013 and X012 builds, the layer's module reload after a save read): boot as s1k
+**Definitive S1 again** (image s1m: the X013 and X012 builds, the layer's module reload after a save read): boot as s1k
 (scenes 38, 39, 40 at 5,353, 5,881, 9,495; the pictures at 8,000, 20,000, 40,000 and scene 2's the same); save and
 continue in S1's church passed as before (title return, Continue, the player in control, the version word 0xF310).
 
-**Complete S2** (images s2d, s2e; tests `Work/banks/test/s2d`, `s2e`; SYNTHETIC where the AI plays):
+**Definitive S2** (images s2d, s2e; tests `Work/banks/test/s2d`, `s2e`; SYNTHETIC where the AI plays):
 - **Battle 201 from its start** (`Work/banks/scratch/b201_probe.py`: from the boot's state at the battle's start,
   the battle harness's play, the force on the AI): the rounds go on as on the reference (round 4 at frame 7,750 on
   both); before the slot fix the image stayed in round 1 (s2b).
@@ -1114,7 +1114,7 @@ continue in S1's church passed as before (title return, Continue, the player in 
 ### 13.10 SF3X's content taken out of the port (12 Nov 2026, evening)
 
 The user: nothing from SF3X or the translation patcher. The port (`tools/port`) had baked some of both into the files
-Complete S1/S2 are built from; they are out, and the scene C has the discs' own code again (`Work/runs/sf3x_cleanup_notes.md`,
+Definitive S1/S2 are built from; they are out, and the scene C has the discs' own code again (`Work/runs/sf3x_cleanup_notes.md`,
 docs/BUGS_AND_FIXES.md §1 and §3):
 - **port_scenes.py**: no community Kraken fix in the S2 and PD records (now the engine's option `FIX_KRAKEN_SLOW`,
   in the scenario X019 builds: `banks_build.py` KRAKEN_SLOW, on by default; the user's 20 %), no SF3X code patches (S1's
@@ -1159,7 +1159,7 @@ are as large (S2JP to 0xFCF8, PDJP 0xE9D8). (12 Nov 2026: §13.11.)
 **No free place in RAM.** Every 256-byte block of work RAM-H and -L, sound RAM and VDP1/VDP2 VRAM was checked for
 being non-zero in 1,458 save states (scratch `Work/tmp/main/dirhome/ramscan.py`, `ramscan2.py`, `zeroruns.py`): 364 of
 the original S3 disc (`Work/states/s3jp`: boot, battle 1, captures), 879 scene states of the translated S3 (every scene
-row, `Work/runs/scenes`), 75 Complete S1 and 55 Complete S2 states (`Work/banks/test`), 85 of unified131. Zero in all of
+row, `Work/runs/scenes`), 75 Definitive S1 and 55 Definitive S2 states (`Work/banks/test`), 85 of unified131. Zero in all of
 them: work RAM-H only 3,328 bytes (0x06001000-0x06001CFF, the slave stack's unused depth); work RAM-L, sound RAM and
 VDP2 VRAM nothing of 1 KB; VDP1 VRAM 10 KB (0x09400-0x0BBFF, the tail of the command table SGL sizes for 1,500
 polygons). What is free in some sets is a busy frame's buffer in others: SGL's polygon records (two halves, about 17 KB
@@ -1200,12 +1200,12 @@ documentation; emulators don't need it); not done.
 **Tests** (images s1q and s2i: S3JP, the table on the cartridge, `--cart 4mb`; against s1o and s2g, the same build on
 the translated image, whose checks past the boot were run now too; `Work/banks/test/<tag>`; SYNTHETIC where a base or the
 AI plays). Image s1r (the translated base with this layer, the table in work RAM-L) boots as s1o.
-- **Complete S1**: boot through S3's title, Gabriel's room and name entry to the portal and S1's scenes 38, 39, 40 at
+- **Definitive S1**: boot through S3's title, Gabriel's room and name entry to the portal and S1's scenes 38, 39, 40 at
   frames 4,425, 4,953, 8,567 (s1o 5,353, 5,881, 9,495): S1's part takes the same frames, S3's part 928 fewer; save and
   continue passed; S1's ending as on s1o (160.10, X032's COMPLETE save, scene 2.1). The 36 battle rows: the same
   verdicts as s1o's and s1n's (15 the same values apart from speed, 21 course-of-battle bytes; rows 8, 24, 26 the
   reference stops and the image ends, 36 the known XBTL198 fault, §13.8.7) but one: see below.
-- **Complete S2**: boot to 46, 47 and battle 201 at 4,430, 4,993, 15,122 (s2g 930 frames later each); battle 201 won after
+- **Definitive S2**: boot to 46, 47 and battle 201 at 4,430, 4,993, 15,122 (s2g 930 frames later each); battle 201 won after
   4,218 frames (s2g 4,193) -> 47.9; the field rows 47-56 against the reference: nine the same values apart from speed,
   row 52 one byte of the object pool at the base's frame 0 (0x060FA5EA, the case seen on s2b); save and continue
   passed (0xF321); the ending as s2g (the COMPLETE save, scene 2.1, the portal to Gabriel's room and S3's title).
@@ -1267,7 +1267,7 @@ from SF3Sync/sf3sync_banks_new18; `Work/banks/test/<tag>`; SYNTHETIC where a bas
   two and 111's in an unpacked build, the packed one keeping them original). `call_args.py --own` on the new build:
   S1 0.
 - Boots as before: s1s at s1q's frames (4,425, 4,953, 8,567), s1t at s1o's (5,353, 5,881, 9,495), s2j at s2i's
-  (4,430, 4,993, 15,122). Complete S2's battle 201 on s2j left after 4,218 frames to 47.9, as on s2i.
+  (4,430, 4,993, 15,122). Definitive S2's battle 201 on s2j left after 4,218 frames to 47.9, as on s2i.
 - Row 154 played from the base with the GFS time-out reset (0x0601F998) watched: s1o once (frame 34,544, then the CD
   error from 36,777), s1s never (the forced win at 59,999, the battle left).
 - s1s, all 36 battle rows against s1q and s1o: every row ends as the reference's but the known four (8, 24 and 26

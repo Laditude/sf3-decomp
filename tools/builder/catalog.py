@@ -19,7 +19,8 @@ FORMAT = 2                      # the format written today; FORMATS are the ones
 FORMATS = (1, 2)
 KINDS = ('mod', 'template', 'preset', 'edition')     # 'preset' and 'edition' are the old names of 'template': read, never written
 TEMPLATE_KINDS = ('template', 'preset', 'edition')
-LEGACY_IDS = {'reference': 'base'}            # the Base template's id before 13 Nov 2026
+LEGACY_IDS = {'reference': 'base',            # the Base template's id before 13 Nov 2026
+              'complete-s1': 'definitive-s1', 'complete-s2': 'definitive-s2', 'complete-s3': 'definitive-s3', 'complete-pd': 'definitive-pd'}   # renamed 15 Nov 2026
 
 
 def is_template(m):

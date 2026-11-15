@@ -1,6 +1,6 @@
 {
   "format": 2,
-  "id": "complete-s1",
+  "id": "definitive-s1",
   "kind": "template",
   "status": "planned",
   "order": 31,
@@ -31,8 +31,8 @@
   "target": "none",
   "includes": [],
   "defaults": [],
-  "recipe": "complete-s1",
-  "output_name": "SF3Sync Complete (Scenario 1)",
+  "recipe": "definitive-s1",
+  "output_name": "SF3Sync Definitive (Scenario 1)",
   "limits": [
     {
       "id": "characters",
@@ -57,5 +57,5 @@
     }
   ],
   "fixed_cast": true,
-  "x-decided": "14 Nov 2026 (the user, open questions 19-38): a Complete Edition is one scenario as a standalone disc. It boots to that scenario's own title (not S3's), plays start to finish, ends with the COMPLETE save and the closing lines, then goes back to its own title; returning to the title during play also goes to its own title. Complete S2 ends there (S3 is not on the disc). Every Complete scenario uses S3's save layout and save version word, and the unified character table (all 60 recruitable characters in slots 0-59). New games use the scenario's own values (S1: 500 gold, Synbios alone; S2: 500 gold, Medion alone). What a COMPLETE save carries is what the original's carries."
+  "x-decided": "14 Nov 2026 (the user, open questions 19-38): a single-scenario Definitive Edition is one scenario as a standalone disc. It boots to that scenario's own title (not S3's), plays start to finish, ends with the COMPLETE save and the closing lines, then goes back to its own title; returning to the title during play also goes to its own title. Definitive S2 ends there (S3 is not on the disc). Every single-scenario Definitive Edition uses S3's save layout and save version word, and the unified character table (all 60 recruitable characters in slots 0-59). New games use the scenario's own values (S1: 500 gold, Synbios alone; S2: 500 gold, Medion alone). What a COMPLETE save carries is what the original's carries."
 }

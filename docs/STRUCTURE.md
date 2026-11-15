@@ -245,7 +245,7 @@ replaces each piece.
   data files instead of the save). **SF3X (the patch builds on the original engine, `patches/sf3x`, `BUILDING.md`) is
   deprecated**: research only. The milestone's features are written in the decomp's C.
 - 11 Nov 2026, later (the user; refines the entry above): **three editions.**
-  - **Complete:** one scenario per disc (S1 or S2) on the S3 engine; fixes and QoL on by default, customisable; only
+  - **Definitive (one scenario)** (15 Nov 2026: formerly "Complete"): one scenario per disc (S1 or S2) on the S3 engine; fixes and QoL on by default, customisable; only
     mods compatible with that scenario. Must run on a Saturn without the 4 MB cartridge.
   - **Definitive:** S1-S3 and the PD on one disc, for hardware too. Extra characters, battles and content are
     options; the builder warns when the choices need the 4 MB cartridge or exceed it.
@@ -261,7 +261,7 @@ replaces each piece.
     set per sync battle.
   - **Gold and storage are separate per force.** Merging when forces join is a scene event that scenes can
     trigger, end or split.
-  - **Base Definitive:** 60 characters, no cartridge; extras are options with warnings. Complete keeps 60.
+  - **Base Definitive:** 60 characters, no cartridge; extras are options with warnings. Definitive (one scenario) keeps 60.
   - **Intro:** S1's Gabriel intro stays until the user's new script.
   - **Inputs:** the original Japanese discs should also work, with the English font and text from the
     translation's data (no re-translating of cutscenes).
@@ -297,7 +297,7 @@ replaces each piece.
   some C and tables until 12 Nov and are being redone (`Work/runs/originals_notes.md`, `TRANSLATION_CHANGES.md`).
   The translation is signposted, not required. Its engine changes come from the player's own translation patch at
   build time (the changes are designed around that one translation; an own translation may come later). Bug fixes,
-  QoL, mod packages and character patches are tagged on; Complete, Definitive and Enhanced are presets the player
+  QoL, mod packages and character patches are tagged on; the single-scenario Definitive, Definitive (all four on one disc) and Enhanced are presets the player
   alters, seeing the RAM/memory impact and whether the build suits hardware. Nothing from SF3X (the earlier patch
   builds) ships either: no code, fixes, patches or data; its images are test references only.
 - 3-4 Nov 2026 (the user, under review): native PC is the ultimate goal and the decomp keeps that path open; the

@@ -24,7 +24,7 @@ folder.characters.description	Each added character is its own mod, and each one 
 folder.characters.name	Characters
 folder.core.bug-fixes.description	Mistakes in the original games, fixed. Each item says whose fix it is. Part of Core, so always on where it applies.
 folder.core.bug-fixes.name	Bug fixes
-folder.core.campaigns.description	Each linked disc appears here as its campaign. A disc that is not linked on the Discs tab does not appear. The chronological cut comes last: it applies only in templates with more than one campaign.
+folder.core.campaigns.description	Each linked disc appears here as its campaign. A disc that is not linked on the Discs tab does not appear. Synchronology comes last: it applies only in templates with more than one campaign.
 folder.core.campaigns.name	Campaigns
 folder.core.description	What every build has. Core is on by default and locked: you can open it and read about every item, and change the Options of an item that has some, but you cannot switch anything in it off. The one exception is Quality of life: on by default, but each item can be switched off.
 folder.core.extensions.description	Capacity extensions (a bigger item list, a longer character list). Hidden in the builder: the build turns on exactly the ones your chosen mods need, and the mod that needs one says why.
@@ -56,8 +56,8 @@ folder.sync.characters.description	Characters that only make sense in the synchr
 folder.sync.characters.name	Characters
 folder.sync.description	Mods only for the synchronous campaign: content that cannot exist in a 1 > 2 > 3 progression.
 folder.sync.name	Sync
-folder.templates.complete.description	One scenario on the rebuilt Scenario 3 engine, with fixes and quality-of-life changes on by default. It runs without the 4 MB RAM cartridge.
-folder.templates.complete.name	Complete
+folder.templates.definitive-single.description	One scenario on the rebuilt Scenario 3 engine, with fixes and quality-of-life changes on by default. It runs without the 4 MB RAM cartridge.
+folder.templates.definitive-single.name	Definitive (one scenario)
 folder.templates.description	Templates: starting points made by the project, each a preselection of mods. Pick one, then add or remove mods.
 folder.templates.name	Templates
 folder.tweaks.debug.description	The old debug buttons and the debug menu: testing tools, not for playing. Shown when "Show developer items" is on.
@@ -113,7 +113,7 @@ item.campaign-s3.summary	Julian's story from Scenario 3: the rebuilt engine's ow
 item.changing-weather.description	The weather changes every time the player completes a battle or leaves a settlement.\n\nWhat weather the engine can show, and where, is being researched; the details come to the item sheet.
 item.changing-weather.name	Changing Weather
 item.changing-weather.summary	The weather changes each time you finish a battle or leave a settlement.
-item.chapter-death.description	A recruited member who falls stays in the force but can't be deployed (greyed-out portrait) until their force's next chapter starts; churches find no dead members to raise.\n\nA chapter starts at the game's chapter title scene and its save prompt; the fallen of that force come back at full HP. In the chronological cut only the force whose chapter it is gets its members back.\n\nGuests don't count, only recruited members.\n\nWhen a key character falls (the battle is lost), a game over screen replaces the original's church restart and takes you to load your last save.\n\nNeeds one bit per character in the save; the builder shows the save and RAM change.
+item.chapter-death.description	A recruited member who falls stays in the force but can't be deployed (greyed-out portrait) until their force's next chapter starts; churches find no dead members to raise.\n\nA chapter starts at the game's chapter title scene and its save prompt; the fallen of that force come back at full HP. In Synchronology only the force whose chapter it is gets its members back.\n\nGuests don't count, only recruited members.\n\nWhen a key character falls (the battle is lost), a game over screen replaces the original's church restart and takes you to load your last save.\n\nNeeds one bit per character in the save; the builder shows the save and RAM change.
 item.chapter-death.name	Chapter Death
 item.chapter-death.summary	Death lasts until the end of the current chapter.
 item.character-randomizer.changes	The playable cast\nItems (optional)\nEnemies (optional)
@@ -130,7 +130,7 @@ item.character-randomizer.setting.seed.help	The same seed and choices give the s
 item.character-randomizer.setting.seed.label	Seed
 item.character-randomizer.summary	Randomizes characters based on a variety of presets and customisable settings.
 item.chronological-cut.changes	The order of the campaign
-item.chronological-cut.description	Instead of playing Scenario 1, then 2, then 3, the story moves between Synbios, Medion and Julian in the order the events happen, as one campaign.\n\nIt is always on in Definitive and Enhanced (it takes little disc space). The campaign select offers four starts: Scenario 1, Scenario 2, Scenario 3 or the chronological cut.
+item.chronological-cut.description	Instead of playing Scenario 1, then 2, then 3, the story moves between Synbios, Medion and Julian in the order the events happen, as one campaign.\n\nIt is always on in Definitive and Enhanced (it takes little disc space). The campaign select offers four starts: Scenario 1, Scenario 2, Scenario 3 or Synchronology.
 item.chronological-cut.name	Synchronology
 item.chronological-cut.summary	The heroes' stories in the order they happen, switching between them. Always included in Definitive and Enhanced.
 item.class-randomizer.description	Randomizes character classes.
@@ -147,54 +147,6 @@ item.colour-blind-colours.summary	Colours that are easier to tell apart for the 
 item.coloured-friendships.description	The friendship icon backgrounds change colour to show the level of friendship.
 item.coloured-friendships.name	Coloured Friendships
 item.coloured-friendships.summary	The friendship icon backgrounds change colour to show the level of friendship.
-item.complete-pd.changes	Premium Disc's campaign on the rebuilt engine\nThe fixes and improvements you choose
-item.complete-pd.description	Premium Disc (the Premium Disc's battles and extras) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.\n\nOnly items that suit Premium Disc are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout.
-item.complete-pd.limit.characters.label	Characters in the force
-item.complete-pd.limit.characters.note	As the original.
-item.complete-pd.limit.disc.label	Disc space
-item.complete-pd.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
-item.complete-pd.limit.ram.label	Spare memory used
-item.complete-pd.limit.ram.note	As the original.
-item.complete-pd.limit.save.label	Save size
-item.complete-pd.limit.save.note	The original layout: 421 of the internal memory's 510 blocks.
-item.complete-pd.name	Complete Edition: Premium Disc
-item.complete-pd.summary	Premium Disc alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.
-item.complete-s1.changes	Scenario 1's campaign on the rebuilt engine\nThe fixes and improvements you choose
-item.complete-s1.description	Scenario 1 (Synbios's story) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.\n\nOnly items that suit Scenario 1 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout.
-item.complete-s1.limit.characters.label	Characters in the force
-item.complete-s1.limit.characters.note	As the original.
-item.complete-s1.limit.disc.label	Disc space
-item.complete-s1.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
-item.complete-s1.limit.ram.label	Spare memory used
-item.complete-s1.limit.ram.note	As the original.
-item.complete-s1.limit.save.label	Save size
-item.complete-s1.limit.save.note	The original layout: 421 of the internal memory's 510 blocks.
-item.complete-s1.name	Complete Edition: Scenario One
-item.complete-s1.summary	Scenario 1 alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.
-item.complete-s2.changes	Scenario 2's campaign on the rebuilt engine\nThe fixes and improvements you choose
-item.complete-s2.description	Scenario 2 (Medion's story) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.\n\nOnly items that suit Scenario 2 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout.
-item.complete-s2.limit.characters.label	Characters in the force
-item.complete-s2.limit.characters.note	As the original.
-item.complete-s2.limit.disc.label	Disc space
-item.complete-s2.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
-item.complete-s2.limit.ram.label	Spare memory used
-item.complete-s2.limit.ram.note	As the original.
-item.complete-s2.limit.save.label	Save size
-item.complete-s2.limit.save.note	The original layout: 421 of the internal memory's 510 blocks.
-item.complete-s2.name	Complete Edition: Scenario Two
-item.complete-s2.summary	Scenario 2 alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.
-item.complete-s3.changes	Scenario 3's campaign on the rebuilt engine\nThe fixes and improvements you choose
-item.complete-s3.description	Scenario 3 (Julian's story) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.\n\nOnly items that suit Scenario 3 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout.
-item.complete-s3.limit.characters.label	Characters in the force
-item.complete-s3.limit.characters.note	As the original.
-item.complete-s3.limit.disc.label	Disc space
-item.complete-s3.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
-item.complete-s3.limit.ram.label	Spare memory used
-item.complete-s3.limit.ram.note	As the original.
-item.complete-s3.limit.save.label	Save size
-item.complete-s3.limit.save.note	The original layout: 421 of the internal memory's 510 blocks.
-item.complete-s3.name	Complete Edition: Scenario Three
-item.complete-s3.summary	Scenario 3 alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.
 item.control-domaric.description	Control Domaric when he deploys alongside your force.\n\nOnly the battles where he fights beside you as an ally change (Scenario 2's battles 22-26). If he falls, the battle is still lost, as in the original game.
 item.control-domaric.name	Control Domaric
 item.control-domaric.summary	Control Domaric when he deploys alongside your force.
@@ -211,8 +163,56 @@ item.debug-menu.changes	Opens the debug menu with the options button\nScn, Flg, 
 item.debug-menu.description	The original game's debug menu, as a mod of its own. It turns the debug mode on and opens the menu with the options button (Start in the default layout) on the field and in the battle map. It replaces the old "Enable debug mode" item.\n\nIts nine tools: Scn (warp to any scene and entry), Flg (see, set or clear the story flags), Prm (characters 20-59: change the force, promote the class, give EXP, raise weapon skills), Itm (give items, set gold to 999,999, fill the depot), Sav (the save menu), Lod (the load menu), Snd (sound test: music, jingles, effects, voices), 12P (trim the party to 12), Cfg (the ordinary options window).\n\nThe menu also brings the original's other debug extras: the frame-step pause (hold X + Y + Z), the action editor and battle overrides that the Flg tool can switch on, and the new game's questions about earlier adventures. The button-triggered cheats (instant win and so on) are separate items under Tweaks.
 item.debug-menu.name	Debug menu
 item.debug-menu.summary	The developers' debug menu, opened from the options button. For modders and testers, not for playing.
-item.definitive.changes	The four discs' content on one disc\nThe chronological cut, always included\nThe fixes and improvements you choose
-item.definitive.description	The project's first milestone. The Scenario 1, 2 and 3 campaigns and the Premium Disc on one disc, on the rebuilt engine, with an item list that holds every item of the four discs.\n\nThe chronological cut is always part of it: the campaign select offers Scenario 1, Scenario 2, Scenario 3 or the chronological cut (the three heroes' stories in the order they happen). Sync battles, its optional extra, stays up to you.\n\nIt starts at the original 60 characters and needs no cartridge. Each character mod you add makes room for the characters it brings (the engine holds up to 126), and the Your build panel shows the save size and warns when a choice needs the 4 MB cartridge, or an external backup cartridge for saves.\n\nOriginal (untranslated) Japanese discs are accepted. Without the English translation items the build is in Japanese.
+item.definitive-pd.changes	Premium Disc's campaign on the rebuilt engine\nThe fixes and improvements you choose
+item.definitive-pd.description	Premium Disc (the Premium Disc's battles and extras) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.\n\nOnly items that suit Premium Disc are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout.
+item.definitive-pd.limit.characters.label	Characters in the force
+item.definitive-pd.limit.characters.note	As the original.
+item.definitive-pd.limit.disc.label	Disc space
+item.definitive-pd.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
+item.definitive-pd.limit.ram.label	Spare memory used
+item.definitive-pd.limit.ram.note	As the original.
+item.definitive-pd.limit.save.label	Save size
+item.definitive-pd.limit.save.note	The original layout: 421 of the internal memory's 510 blocks.
+item.definitive-pd.name	Definitive Edition: Premium Disc
+item.definitive-pd.summary	Premium Disc alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.
+item.definitive-s1.changes	Scenario 1's campaign on the rebuilt engine\nThe fixes and improvements you choose
+item.definitive-s1.description	Scenario 1 (Synbios's story) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.\n\nOnly items that suit Scenario 1 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout.
+item.definitive-s1.limit.characters.label	Characters in the force
+item.definitive-s1.limit.characters.note	As the original.
+item.definitive-s1.limit.disc.label	Disc space
+item.definitive-s1.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
+item.definitive-s1.limit.ram.label	Spare memory used
+item.definitive-s1.limit.ram.note	As the original.
+item.definitive-s1.limit.save.label	Save size
+item.definitive-s1.limit.save.note	The original layout: 421 of the internal memory's 510 blocks.
+item.definitive-s1.name	Definitive Edition: Scenario One
+item.definitive-s1.summary	Scenario 1 alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.
+item.definitive-s2.changes	Scenario 2's campaign on the rebuilt engine\nThe fixes and improvements you choose
+item.definitive-s2.description	Scenario 2 (Medion's story) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.\n\nOnly items that suit Scenario 2 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout.
+item.definitive-s2.limit.characters.label	Characters in the force
+item.definitive-s2.limit.characters.note	As the original.
+item.definitive-s2.limit.disc.label	Disc space
+item.definitive-s2.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
+item.definitive-s2.limit.ram.label	Spare memory used
+item.definitive-s2.limit.ram.note	As the original.
+item.definitive-s2.limit.save.label	Save size
+item.definitive-s2.limit.save.note	The original layout: 421 of the internal memory's 510 blocks.
+item.definitive-s2.name	Definitive Edition: Scenario Two
+item.definitive-s2.summary	Scenario 2 alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.
+item.definitive-s3.changes	Scenario 3's campaign on the rebuilt engine\nThe fixes and improvements you choose
+item.definitive-s3.description	Scenario 3 (Julian's story) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.\n\nOnly items that suit Scenario 3 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and uses Scenario 3's save layout.
+item.definitive-s3.limit.characters.label	Characters in the force
+item.definitive-s3.limit.characters.note	As the original.
+item.definitive-s3.limit.disc.label	Disc space
+item.definitive-s3.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
+item.definitive-s3.limit.ram.label	Spare memory used
+item.definitive-s3.limit.ram.note	As the original.
+item.definitive-s3.limit.save.label	Save size
+item.definitive-s3.limit.save.note	The original layout: 421 of the internal memory's 510 blocks.
+item.definitive-s3.name	Definitive Edition: Scenario Three
+item.definitive-s3.summary	Scenario 3 alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.
+item.definitive.changes	The four discs' content on one disc\nSynchronology, always included\nThe fixes and improvements you choose
+item.definitive.description	The project's first milestone. The Scenario 1, 2 and 3 campaigns and the Premium Disc on one disc, on the rebuilt engine, with an item list that holds every item of the four discs.\n\nSynchronology is always part of it: the campaign select offers Scenario 1, Scenario 2, Scenario 3 or Synchronology (the three heroes' stories in the order they happen). Sync battles, its optional extra, stays up to you.\n\nIt starts at the original 60 characters and needs no cartridge. Each character mod you add makes room for the characters it brings (the engine holds up to 126), and the Your build panel shows the save size and warns when a choice needs the 4 MB cartridge, or an external backup cartridge for saves.\n\nOriginal (untranslated) Japanese discs are accepted. Without the English translation items the build is in Japanese.
 item.definitive.limit.characters.label	Characters in the force
 item.definitive.limit.characters.note	The original 60. Each character mod adds its own; the engine holds up to 126.
 item.definitive.limit.disc.label	Disc space
@@ -274,7 +274,7 @@ item.enemy-variants.description	Tougher versions of existing monsters (stats, sp
 item.enemy-variants.name	Enemy variants
 item.enemy-variants.summary	Tougher versions of existing monsters, by difficulty. Placeholder.
 item.enhanced.changes	Everything in Definitive\nWidescreen to start with, and room for up to 126 characters
-item.enhanced.description	Everything in Definitive, built for emulators, where the limits of a real Saturn don't apply. It starts with widescreen on, and has room for up to 126 characters through character mods.\n\nThe chronological cut is always part of it, as in Definitive: the campaign select offers Scenario 1, 2, 3 or the chronological cut.\n\nSaves go to the emulator's internal memory by default; choose an external backup cartridge (512 KB) for the largest rosters. Original (untranslated) Japanese discs are accepted; without the English translation items the build is in Japanese.\n\nThe long-term plan is for the same build to become the PC version.
+item.enhanced.description	Everything in Definitive, built for emulators, where the limits of a real Saturn don't apply. It starts with widescreen on, and has room for up to 126 characters through character mods.\n\nSynchronology is always part of it, as in Definitive: the campaign select offers Scenario 1, 2, 3 or Synchronology.\n\nSaves go to the emulator's internal memory by default; choose an external backup cartridge (512 KB) for the largest rosters. Original (untranslated) Japanese discs are accepted; without the English translation items the build is in Japanese.\n\nThe long-term plan is for the same build to become the PC version.
 item.enhanced.limit.characters.label	Characters in the force
 item.enhanced.limit.characters.note	The original 60. Each character mod adds its own; the engine holds up to 126.
 item.enhanced.limit.disc.label	Disc space
@@ -317,7 +317,7 @@ item.fire-thaw.description	A unit with frozen feet is thawed when Blaze, Inferno
 item.fire-thaw.name	Fire thaws frozen feet
 item.fire-thaw.summary	Blaze, Inferno, Phoenix and every fire special thaw frozen feet.
 item.fix-blaze-thaw.changes	A Blaze hit clears the target's frozen feet (record +0xA9) and shows the thaw message
-item.fix-blaze-thaw.description	In Scenarios 1 and 2 a Blaze that hit a unit with frozen feet (move 0) thawed them and showed "'s frozen feet thaw!". Scenario 3's engine dropped that and gave Keppyoudo (Ice Prison) the freezing instead, so nothing but the chance at the end of a turn thaws them. This restores the thaw: a unit hit by Blaze at any level, whether the hit leaves it standing or not, has its frozen feet cleared and the message shown. No chance roll; no other spell or fire attack thaws.\n\nScenario 1's engine does it in X013 0x06084644 (message 0x7D7), Scenario 2's in X013 0x06084808 (message 0x86B); Scenario 3's version is in x013_spell_hit (0x0608443C) and uses the message 0x904 that Scenario 3's text banks still carry, unused.\n\nThe Complete S1, S2 and Premium Disc builds run on Scenario 3's rebuilt engine, so they lose the thaw too; the Premium Disc's own X013 (spell hit at 0x0608445C) has no thaw either (checked 12 Nov 2026: no Blaze case, no record +0xA9 write). A bug fix: off in the Base template (the builder's default, nothing on); on in every other edition.
+item.fix-blaze-thaw.description	In Scenarios 1 and 2 a Blaze that hit a unit with frozen feet (move 0) thawed them and showed "'s frozen feet thaw!". Scenario 3's engine dropped that and gave Keppyoudo (Ice Prison) the freezing instead, so nothing but the chance at the end of a turn thaws them. This restores the thaw: a unit hit by Blaze at any level, whether the hit leaves it standing or not, has its frozen feet cleared and the message shown. No chance roll; no other spell or fire attack thaws.\n\nScenario 1's engine does it in X013 0x06084644 (message 0x7D7), Scenario 2's in X013 0x06084808 (message 0x86B); Scenario 3's version is in x013_spell_hit (0x0608443C) and uses the message 0x904 that Scenario 3's text banks still carry, unused.\n\nThe Definitive S1, S2 and Premium Disc builds run on Scenario 3's rebuilt engine, so they lose the thaw too; the Premium Disc's own X013 (spell hit at 0x0608445C) has no thaw either (checked 12 Nov 2026: no Blaze case, no record +0xA9 write). A bug fix: off in the Base template (the builder's default, nothing on); on in every other edition.
 item.fix-blaze-thaw.name	Blaze thaws frozen feet
 item.fix-blaze-thaw.summary	Blaze melts a target's frozen feet again, as it did in Scenarios 1 and 2.
 item.fix-boss-rules.changes	Combat rules for David (Commando) and Unoma (Hermit)
@@ -444,7 +444,7 @@ item.model-texture-copy-fix.description	A combat model's unpacked textures over 
 item.model-texture-copy-fix.name	Big combat model textures
 item.model-texture-copy-fix.summary	A combat model whose textures pass 0x1C000 bytes has its second part copied from the right place.
 item.new-opening-menu.changes	The menu after Start game on the opening menu
-item.new-opening-menu.description	Start game (Definitive and Enhanced) opens a list with a wide window at the top and a two-line window at the bottom that explains the highlighted choice:\n\nScenario 1: plays as normal; Scenario 2 starts straight afterwards. Scenario 2: plays as normal; Scenario 3 starts straight afterwards. Scenario 3: plays as normal; afterwards you return to Remotest for bonus battles.\n\nSynchronology: play through all scenarios in chronological order, switching perspectives as events unfold.\n\nGaiden Scenarios: choose from the installed Gaiden campaigns (shown only when at least one Gaiden is installed).\n\nChallenge Battles: the Premium Disc's battles. You go to Remotest after the final battle; entering the Ruins of the Wise starts a Premium Disc battle, and when it is won you are taken back to the entrance, where entering again starts the next battle.\n\nOptions: a configuration menu whose settings are kept (in memory, or a small hidden save) for the choice you then make.\n\nExtras: the Premium Disc's bonus content: Gallery, Sound Test, Model Viewer, Sprite Viewer, Map Viewer, Item Catalogue.\n\nS1's intro stays the standard opening. Complete Editions don't have this list: each boots to its own scenario's title.
+item.new-opening-menu.description	Start game (Definitive and Enhanced) opens a list with a wide window at the top and a two-line window at the bottom that explains the highlighted choice:\n\nScenario 1: plays as normal; Scenario 2 starts straight afterwards. Scenario 2: plays as normal; Scenario 3 starts straight afterwards. Scenario 3: plays as normal; afterwards you return to Remotest for bonus battles.\n\nSynchronology: play through all scenarios in chronological order, switching perspectives as events unfold.\n\nGaiden Scenarios: choose from the installed Gaiden campaigns (shown only when at least one Gaiden is installed).\n\nChallenge Battles: the Premium Disc's battles. You go to Remotest after the final battle; entering the Ruins of the Wise starts a Premium Disc battle, and when it is won you are taken back to the entrance, where entering again starts the next battle.\n\nOptions: a configuration menu whose settings are kept (in memory, or a small hidden save) for the choice you then make.\n\nExtras: the Premium Disc's bonus content: Gallery, Sound Test, Model Viewer, Sprite Viewer, Map Viewer, Item Catalogue.\n\nS1's intro stays the standard opening. The single-scenario Definitive Editions don't have this list: each boots to its own scenario's title.
 item.new-opening-menu.name	Campaign select
 item.new-opening-menu.summary	Start game opens a list of what the disc offers: the scenarios, the Gaidens, the challenge battles, options and extras.
 item.pd-battle-start-queue.changes	A battle starts only after the sprite preload's disc reads have finished
@@ -582,7 +582,7 @@ item.stha-music.name	StHA Music
 item.stha-music.notes	Needs a Shining the Holy Ark (USA) disc as an optional input. The builder's disc list is a fixed set (the four Shining Force III discs), so that optional disc is not wired in yet; it is recorded here until the disc list can take it.
 item.stha-music.summary	Adds the music from Shining the Holy Ark to the music library.
 item.sync-battles.changes	How the three shared battles are played
-item.sync-battles.description	In the chronological cut, three battles happen to two heroes at once: Scenario 1's battles 8 and 15, and the final battle. With this on, each of them is played from both sides, switching between the two at set moments.\n\nOptional, and off by default.
+item.sync-battles.description	In Synchronology, three battles happen to two heroes at once: Scenario 1's battles 8 and 15, and the final battle. With this on, each of them is played from both sides, switching between the two at set moments.\n\nOptional, and off by default.
 item.sync-battles.name	Sync battles
 item.sync-battles.summary	Battles two heroes fight at the same time are played from both sides. Off by default.
 item.sync-battles.target_notes.none	Holding a second battle ready may need the 4 MB cartridge. This hasn't been measured yet.
@@ -653,7 +653,7 @@ item.tp-kahn-control-in-graveyard.description	You control Kahn during battle 11,
 item.tp-kahn-control-in-graveyard.name	Control Kahn
 item.tp-kahn-control-in-graveyard.summary	You control Kahn in battle 11.
 item.tp-kraken-support-and-slow-fix.changes	The Slow and Support values of those six monster records (0 % -> 20 %); no other monster
-item.tp-kraken-support-and-slow-fix.description	Some of the Kraken's parts have 0 % in their monster records' Slow and Support values (+0x3E/+0x3F), so those spells do nothing to them, unlike the other limbs (25/25). This sets 20 % Slow and 20 % Support on them.\n\nRecords: S2 0xA4 Dark Kraken and 0xA5 Kraken Arm (battle 215); the PD's 0xA4 Dark Kraken and 0x49 Kraken Leg (PD battle 1); S3's unused 0xA4 Dark Kraken and 0xCA Tentacle Arm (no S3 battle places them; a new battle that does gets the fix too). Monster list: Work/analysis/slow_boost.md.\n\nA bug fix: off in the Base template (the builder's default, nothing on); in the Complete, Definitive and Enhanced templates.
+item.tp-kraken-support-and-slow-fix.description	Some of the Kraken's parts have 0 % in their monster records' Slow and Support values (+0x3E/+0x3F), so those spells do nothing to them, unlike the other limbs (25/25). This sets 20 % Slow and 20 % Support on them.\n\nRecords: S2 0xA4 Dark Kraken and 0xA5 Kraken Arm (battle 215); the PD's 0xA4 Dark Kraken and 0x49 Kraken Leg (PD battle 1); S3's unused 0xA4 Dark Kraken and 0xCA Tentacle Arm (no S3 battle places them; a new battle that does gets the fix too). Monster list: Work/analysis/slow_boost.md.\n\nA bug fix: off in the Base template (the builder's default, nothing on); in the Definitive (one scenario), Definitive (all four on one disc) and Enhanced templates.
 item.tp-kraken-support-and-slow-fix.name	Kraken Slow
 item.tp-kraken-support-and-slow-fix.summary	The Kraken's head and limbs that ignore Slow and Support take them (20 %).
 item.tp-pcs-with-enemy-weaknesses-fix.description	Rock and others share types with various monsters, which made Rock weak to Demon attacks. This is fixed.\n\nIn the translation patcher this is "PCs with Enemy Weaknesses Fix v1.1": Party members no longer suffer weaknesses meant for enemies (such as extra damage against undead).

@@ -8,14 +8,18 @@ import { api, pick } from '../api.js';
 import { textLanguage } from './common.js';
 import { t } from '../wording.js';
 
-const TILE_ICON = { definitive: 'layers', enhanced: 'sliders', base: 'box', 'complete-s1': 'disc', 'complete-s2': 'disc', 'complete-s3': 'disc', 'complete-pd': 'disc' };
+const TILE_ICON = { definitive: 'layers', enhanced: 'sliders', base: 'box', 'definitive-s1': 'disc', 'definitive-s2': 'disc', 'definitive-s3': 'disc', 'definitive-pd': 'disc' };
 
 // the template art, read from <data folder>/art when it is there (the server lists what exists in info.art); none = plain cards
 // template -> its art file (14 Nov 2026, the user: Definitive and Enhanced swapped: Definitive shows the World Book cover,
 // Enhanced the Bulzome Palace painting); the big cards' vertical position per painting
-const ART = { definitive: 'enhanced', enhanced: 'definitive', 'complete-pd': 'complete-pd', 'complete-s3': 'complete-s3', 'complete-s2': 'complete-s2', 'complete-s1': 'complete-s1' };
+// (15 Nov 2026: the Complete templates became Definitive Edition: Scenario One ... Premium Disc, and their art files were
+// renamed with them: definitive-s1.webp ... definitive-pd.webp; the old complete-*.webp names still work when they are what's there)
+const ART = { definitive: 'enhanced', enhanced: 'definitive', 'definitive-pd': 'definitive-pd', 'definitive-s3': 'definitive-s3', 'definitive-s2': 'definitive-s2', 'definitive-s1': 'definitive-s1' };
+const OLD_ART = f => f.replace(/^definitive-(s1|s2|s3|pd)/, 'complete-$1');
 const BIG_POS = { definitive: 'center 57%', enhanced: 'center 45%' };   // keyed by art file: Bulzome Palace, World Book
 const hasArt = f => !!(store.info && (store.info.art || []).includes(f));
+const findArt = f => hasArt(f) ? f : (hasArt(OLD_ART(f)) ? OLD_ART(f) : null);   // the file named, else its old complete-* name
 const artUrl = f => `url("/art/${f}")`;
 
 const EXPECT = {
@@ -83,7 +87,7 @@ export function mountLink(page) {
 
   // ---- left: the templates
   function templatePanel() {
-    // Definitive and Enhanced: the top row, two columns wide each; the Complete ones below, one column each (14 Nov 2026)
+    // Definitive and Enhanced: the top row, two columns wide each; the single-scenario Definitive ones below, one column each (14 Nov 2026)
     const BIG = new Set(['definitive', 'enhanced']);
     const all = store.templates().filter(m => !m.developer || store.showDeveloper());
     const tiles = all.filter(m => BIG.has(m.id)).concat(all.filter(m => !BIG.has(m.id)));
@@ -92,7 +96,7 @@ export function mountLink(page) {
     const grid = h('div', { class: 'tiles', role: 'radiogroup', 'aria-label': t('ui.common.template') }, tiles.map(m => {
       const big = BIG.has(m.id);
       const file = ART[m.id] ? ART[m.id] + (big ? '.webp' : '_card.webp') : null;
-      const art = file && hasArt(file) ? file : (ART[m.id] && hasArt(ART[m.id] + '_card.webp') ? ART[m.id] + '_card.webp' : null);
+      const art = file && findArt(file) ? findArt(file) : (ART[m.id] ? findArt(ART[m.id] + '_card.webp') : null);
       return h('button', {
       class: 'tile' + (big ? ' big' : '') + (m.id === store.template ? ' on' : '') + (art ? ' has-art' : ''), style: art ? Object.assign({ backgroundImage: artUrl(art) }, big && BIG_POS[ART[m.id]] ? { backgroundPosition: BIG_POS[ART[m.id]] } : {}) : null, type: 'button', role: 'radio', 'aria-checked': String(m.id === store.template),
       tabindex: m.id === store.template ? '0' : '-1', dataset: { k: 't:' + m.id }, title: m.summary || '',

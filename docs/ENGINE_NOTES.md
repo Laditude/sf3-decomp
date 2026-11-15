@@ -4220,7 +4220,7 @@ as it is.
   left half done; the scene's flush is what drops them. Without it their sectors fill the CD buffer and the map's
   file never arrives (state 9 with the scene skipped, 4th action: black screen; build 85's `x014_scene` flushes
   and queues the map's files as the scene does).
-- **The queue's stall inside a combat scene** (12 Nov 2026, Complete S1 battles 107-109 on the decomp engine; the
+- **The queue's stall inside a combat scene** (12 Nov 2026, Definitive S1 battles 107-109 on the decomp engine; the
   same on unified131): X014 queues its model and stage files with no address before reading their parts
   (`x014_preload`, export 0, and `x014_stage_queue`: 1ST seeks the file and sets its whole length reading, so its
   sectors stream into the CD block's 200-sector buffer as read-ahead). When that read-ahead passes 200 sectors
@@ -4235,7 +4235,7 @@ as it is.
   slots dropped as `s1st_load_drop` drops a file). The packed 1ST has no room for it in the job's slot (732 bytes,
   the C 696, the largest free part 308): it sits after `s1st_sound_pump` in that function's slot (272 bytes free),
   a static function in the same `.orig` section, kept second by `no_reorder`; the job only calls it.
-- **The file system entered from the frame interrupt** (13 Nov 2026, Complete S1 battle 0x20, `Work/tmp/main/dirhome`
+- **The file system entered from the frame interrupt** (13 Nov 2026, Definitive S1 battle 0x20, `Work/tmp/main/dirhome`
   replay.py with the write-watch core, below): 1ST's load job (0x06011CA0) runs from the frame interrupt (SGL's user
   function 0x0600433C) and calls GFS (the server, the read state, the next read). 1ST's own load calls hold
   0x06021548 (busy) over their GFS calls, so the job skips the frame; X014's file-size check (0x06094660: open, size,
