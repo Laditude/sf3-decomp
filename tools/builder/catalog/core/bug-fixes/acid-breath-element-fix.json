@@ -2,7 +2,7 @@
   "format": 2,
   "id": "acid-breath-element-fix",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 60,
   "applies_to": [
     "S1",
@@ -11,7 +11,16 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_ACID_BREATH_ELEMENT"
   },
-  "x-decided": "15 Nov 2026 (the user, sheet): Acid Breath's element is fire in the game's data; it should be Dark. An individual bug fix (so it no longer thaws frozen feet under Fire Thaw, and fire resistances stop applying to it)."
+  "x-decided": "15 Nov 2026 (the user, sheet): Acid Breath's element is fire in the game's data; it should be Dark. An individual bug fix (so it no longer thaws frozen feet under Fire Thaw, and fire resistances stop applying to it).",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_ACID_BREATH_ELEMENT"
+  ],
+  "x-type": "Battle",
+  "x-built": "15 Nov 2026: engine switch FIX_ACID_BREATH_ELEMENT (decomp/include/options.h), a DATA_AT patch in X002 (decomp/s3/x002.c): the spell row's element byte (+2) of spell 0x24 (0x0602F16C + 20 x 36 + 2 = 0x0602F43E) 1 (fire) becomes 6 (Dark). The spell is id 0x24 with element 1 on all four discs' tables. Fire Thaw (FIRE_THAW) and the resistances read the byte, so it no longer thaws and fire resistance stops applying. In the Definitive preset."
 }

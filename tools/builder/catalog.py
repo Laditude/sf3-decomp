@@ -53,7 +53,7 @@ CODE_EXT = {'.exe', '.dll', '.com', '.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.v
 FILE_MAX_MIB = 64
 BADGES = ('SF3Sync', 'Premium Disc', 'Translation patcher')
 FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 'changes', 'discs', 'disc_forms',
-          'applies_to', 'patch_data', 'switches', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
+          'applies_to', 'patch_data', 'switches', 'setting_switches', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked',
@@ -315,7 +315,7 @@ def load():
     if opts is not None:                    # a switch no C tests changes nothing
         idx = option_tests()
         for m in items.values():
-            for o in m['switches']:
+            for o in m['switches'] + [v['switch'] for v in (m.get('setting_switches') or {}).values() if isinstance(v, dict)]:
                 if o in opts and idx is not None and not option_index.tested(idx, o):
                     problems.append(f'{m["_file"]}: switch {o} is tested by no C, so it changes nothing')
     cat = Catalog(items, folders, problems)
@@ -353,6 +353,15 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
     if opts is not None:
         for o in m.get('switches', []) + m.get('options', []):       # "options" is the old name of "switches"
             if o not in opts: e.append(f'switches: {o} isn\'t in decomp/include/options.h')
+    for sid, v in (m.get('setting_switches') or {}).items():
+        st = next((s for s in m.get('settings', []) if isinstance(s, dict) and s.get('id') == sid), None)
+        if not st or st.get('type') != 'choice': e.append(f'setting_switches: {sid} is not a choice setting of this item'); continue
+        if not isinstance(v, dict) or not isinstance(v.get('switch'), str) or not isinstance(v.get('values'), dict):
+            e.append(f'setting_switches: {sid} needs {{"switch": NAME, "values": {{choice: number}}}}'); continue
+        if opts is not None and v['switch'] not in opts: e.append(f'setting_switches: {v["switch"]} is not in decomp/include/options.h')
+        have = {c['value'] for c in st.get('choices', []) if isinstance(c, dict)}
+        if set(v['values']) != have or not all(isinstance(n, int) and n >= 0 for n in v['values'].values()):
+            e.append(f'setting_switches: {sid}: values must give each choice ({", ".join(sorted(have))}) a whole number')
     for s in m.get('settings', []):
         if not isinstance(s, dict) or not s.get('id') or s.get('type') not in SETTING_TYPES:
             e.append(f'settings: each needs an id and a type ({", ".join(SETTING_TYPES)})'); continue
@@ -466,6 +475,7 @@ def normalise(m, fpath, user=False):
     m['category'] = ['Templates' if x == 'Editions' else x for x in (m.get('category') or fpath or (['Mods'] if user else []))]
     if isinstance(m.get('description'), list): m['description'] = '\n\n'.join(m['description'])
     m.setdefault('description', '')
+    m.setdefault('setting_switches', {})
     for k in ('changes', 'discs', 'applies_to', 'switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
               'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds'):
         m.setdefault(k, [])
@@ -501,6 +511,20 @@ def setting_range(s, ranges):
     if r.get('min') is not None: lo = r['min'] if lo is None else max(lo, r['min'])
     if r.get('max') is not None: hi = r['max'] if hi is None else min(hi, r['max'])
     return lo, hi
+
+
+def item_switches(m, values=None):
+    """the build switches of one item: its "switches", plus a valued switch "NAME=N" for each "setting_switches" entry whose
+    setting (VALUES {setting: value}, else its default) maps to a number other than 0 (0 is the switch's default: it stays out,
+    so the build is the same as with no switch). tools/decomp/hybrid.py options() turns NAME=N into -DOPT_NAME=N"""
+    out = list(m['switches'])
+    for sid, v in (m.get('setting_switches') or {}).items():
+        st = next((s for s in m.get('settings', []) if s.get('id') == sid), None)
+        if not st: continue
+        val = (values or {}).get(sid, st.get('default'))
+        n = v['values'].get(val, v['values'].get(st.get('default'), 0))
+        if n: out.append(f'{v["switch"]}={n}')
+    return out
 
 
 def setting_values(m, given, ranges=None):
@@ -997,7 +1021,7 @@ def plan(cat, sel, env):
         'ram_over_none': needs_cart, 'save_bytes': limits.get('save', {}).get('value'), 'fits_internal': fits_internal,
         'disc_mib': mib, 'disc_estimate': mib_est, 'regions': regions, 'emulator_target': target == 'emulator',
         'over': [wording.t('msg.plan.label_is_over_its_limit', label=x["label"].lower()) for x in lout if x.get('over') and x['id'] not in ('ram', 'save', 'disc')]})
-    opts_on = sorted({o for i in on for o in cat.items[i]['switches']})
+    opts_on = sorted({o for i in on for o in item_switches(cat.items[i], settings.get(i))})
     known = {'original': original_bugs_present(content, opts_on),
              'mods': [{'mod': i, 'name': cat.items[i]['name'], 'text': t} for i in on for t in cat.items[i]['known_issues']]}
     # can it build?
@@ -1042,7 +1066,7 @@ def template_switches(cat, template_id):
     m = cat.items[template_id]
     un, links = unavailable_for(cat, m), set(LINKS)                      # every disc and the patch folder taken as linked
     core = core_for(cat, m, un, links) + core_for(cat, m, un, links, optional=True)     # Core's unlocked items are on by default
-    return sorted({o for i in list(m['includes']) + list(m['defaults']) + core if i in cat.items for o in cat.items[i]['switches']})
+    return sorted({o for i in list(m['includes']) + list(m['defaults']) + core if i in cat.items for o in item_switches(cat.items[i])})
 
 
 preset_options = template_switches        # the old name (before 13 Nov 2026), kept for the project's other tools

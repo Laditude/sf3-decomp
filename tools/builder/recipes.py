@@ -84,12 +84,22 @@ def option_index():
     return _index_mod.index(_work('builder', 'option_index.json'))
 
 
+def sw_name(o):
+    """the switch of a plan's entry: 'NAME' (on) or 'NAME=N' (a valued switch, see catalog.item_switches) -> NAME"""
+    return o.split('=')[0]
+
+
+def sw_flags(switches):
+    """the compiler flags of a plan's switches: -DOPT_NAME=1, or -DOPT_NAME=N for 'NAME=N'"""
+    return ' '.join(f'-DOPT_{o}' if '=' in o else f'-DOPT_{o}=1' for o in sorted(switches))
+
+
 def switch_modules(switches):
     """{module: [switches]} of the engine modules whose C (decomp/s3/<module>.c) tests one of SWITCHES; Failed for a
     switch no C tests, or one only a scene library or the layer tests (this builder can't rebuild that)"""
     idx, out = option_index(), {}
     for o in switches:
-        r = idx.get(o)
+        r = idx.get(sw_name(o))
         if not r or not (r['modules'] or r['scenes'] or r['libs'] or r['effects'] or r['other']):
             raise Failed(wording.t('msg.build.the_switch_o_changes_nothing_no', o=o))
         if r['libs']:
@@ -108,7 +118,7 @@ def switch_scenes(switches, discs):
     """{disc: {X1 name (no extension): [switches it tests]}} of the scene files of DISCS whose C tests one of SWITCHES"""
     idx, out = option_index(), {}
     for o in switches:
-        for d, names in idx.get(o, {}).get('scenes', {}).items():
+        for d, names in idx.get(sw_name(o), {}).get('scenes', {}).items():
             if d in discs:
                 for n in names: out.setdefault(d, {}).setdefault(n, []).append(o)
     return out
@@ -118,12 +128,12 @@ def build_effects(job, switches, work):
     """EFFECT.BIN with the blocks whose C tests a switch that is on rebuilt with the switches (tools/decomp/effects.py
     build, then image: the other blocks stay the original's bytes); returns its path, or None when no block is touched"""
     idx = option_index()
-    blocks = sorted({b for o in switches for b in (idx.get(o) or {}).get('effects', [])})
+    blocks = sorted({b for o in switches for b in (idx.get(sw_name(o)) or {}).get('effects', [])})
     if not blocks: return None
     out = os.path.join(work, 'effect')
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)
-    env = {'EFFECT_OUT': out, 'HYBRID_EXTRA_CFLAGS': ' '.join(f'-DOPT_{o}=1' for o in sorted(switches))}
+    env = {'EFFECT_OUT': out, 'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}
     tool = app_paths.repo_path('tools', 'decomp', 'effects.py')
     job.say(wording.t('msg.build.rebuilding_count_spell_effects_blocks' if len(blocks) != 1 else 'msg.build.rebuilding_count_spell_effect_blocks_one', count=len(blocks), blocks=", ".join(blocks)))
     seen = []
@@ -172,7 +182,7 @@ def build_scene_switches(job, switches, work, discs):
     found = switch_scenes(switches, discs)
     folders, names = {}, {}
     cache_root = _work('builder', 'scene_cache')
-    flags = ' '.join(f'-DOPT_{o}=1' for o in sorted(switches))
+    flags = sw_flags(switches)
     for disc, files in sorted(found.items()):
         dst = os.path.join(work, 'scenes_' + disc)
         if os.path.isdir(dst): shutil.rmtree(dst)
@@ -271,7 +281,7 @@ def s3_base_run(job, plan, ctx):
         plan['rebuilt_scenes'] = scene_names
         eff = build_effects(job, plan['switches'], work)
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
-        snd = sorted(o for o in plan['switches'] if o.startswith('FIX_SND_'))
+        snd = sorted(o for o in plan['switches'] if o.startswith('FIX_SND_') and '=' not in o)
         if snd:
             job.say(wording.t('msg.build.building_the_sound_driver_with_count' if len(snd) != 1 else 'msg.build.building_the_sound_driver_with_count_one', count=len(snd)))
             extra += ['--sound-switches', ','.join(snd)]

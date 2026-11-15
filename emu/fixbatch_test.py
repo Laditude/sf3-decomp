@@ -503,7 +503,112 @@ def fire_thaw():
                 print(f'[{kind} {sid} {name}] feet off {fo} -> on {fn}; thaw message x{mo} -> x{mn}' + ('' if F.same(ro, rh) else '  (other differences too)'))
 
 
+def _x007_unit(c, uid, side, cell=(5, 5), obj=None):
+    """a unit's record (side +0x97, cell +0x7C/+0x7E) and object (at the cell's centre) planted for X007: the record getter stubbed to
+    return the record, the object table 0x0605DCD0 pointing at the object; returns (record, object)"""
+    r = SCR + 0x2000 + 0x100 * (uid & 0xF)
+    o = obj or SCR + 0x3000 + 0x100 * (uid & 0xF)
+    c.plant(r + 0x97, bytes([side])); c.plant(r + 0x7C, bytes([cell[0]])); c.plant(r + 0x7E, bytes([cell[1]]))
+    c.plant(0x0605DCD0 + 4 * uid, be(o))
+    c.plant(o + 12, be(cell[0] * 0x200000 + 0x100000)); c.plant(o + 20, be(cell[1] * 0x200000 + 0x100000)); c.plant(o + 93, bytes([1]))
+    return r, o
+
+
+def enemy_speed():
+    """OPT_ENEMY_MOVE_SPEED (15 Nov 2026), X007: x007_ai_turn's speed and acceleration stores for the unit's side, then x007_unit_walk_path.
+    Builds under TMP: off, ems1 ... ems4 (build_modules.py --opt ENEMY_MOVE_SPEED=N X007). Each value against off, for a unit of side 1 (an enemy), 5
+    (an enemy), 3 (a guest) and 0 (the player's own); the walk: calls to the object move and wait, and the object after an Instant walk"""
+    sides = ((1, 'enemy side 1'), (5, 'enemy side 5'), (3, 'guest, side 3'), (0, 'player'))
+    for n in (1, 2, 3, 4):
+        os.environ['FIX_OFF'], os.environ['FIX_ON'] = 'off', f'ems{n}'
+        for side, lab in sides:
+            c = Case('X007', 0x06054500)
+            r, o = _x007_unit(c, 0x80, side)
+            c.stub(0x0602A084, [r])
+            for a in (0x06070048, 0x06043D48, 0x0602A09C, 0x0602A0A8, 0x06070108, 0x0603C948, 0x0607000C, 0x06057284, 0x060597F8, 0x060572EC):
+                c.stub(a, [0])
+            seen = []
+            def walk(cpu, seen=seen, o=o): seen.append((cpu.rl(o + 52), cpu.rl(o + 56)))
+            c.R.c.stubs[0x06059820] = walk
+            c.run(0x06058528, (0x80, SCR + 0x4000))
+            hx = lambda v: f'{v[0]:#x}/{v[1]:#x}'
+            print(f'[ai_turn ENEMY_MOVE_SPEED={n}, {lab}] speed/accel at the walk: off {hx(seen[0])}, on {hx(seen[1])}')
+        # the walk itself: a path of three cells (5,5) -> (6,5) -> (6,6) -> (6,7), then end
+        for side, lab in ((1, 'enemy'), (3, 'guest'), (0, 'player')):
+            c = Case('X007', 0x06054500)
+            r, o = _x007_unit(c, 0x80, side)
+            c.stub(0x0602A084, [r])
+            for a in (0x060567EC, 0x06056898, 0x0603C930, 0x0603C9F0):
+                c.stub(a, [0])
+            path = SCR + 0x4000
+            for i, v in enumerate((6, 5, 6, 6, 6, 7, -1)): c.plant(path + 2 * i, be(v, 2))
+            ro, rh = c.run(0x06059820, (0x80, path))
+            ncalls = lambda x, a: sum(1 for k in x[2] if k[0] == a)
+            fin = lambda x: ('cell', (x[1][0].get(r + 0x7C), x[1][0].get(r + 0x7E)),
+                             'obj x,z', tuple(hex(word(x[1][0], o + k) or 0) for k in (12, 20)), 'face', hex(word(x[1][0], o + 8) >> 16 if word(x[1][0], o + 8) is not None else 0),
+                             'vel', tuple(hex(word(x[1][0], o + k) or 0) for k in (40, 48)), 'target', tuple(hex(word(x[1][0], o + k) or 0) for k in (60, 68)))
+            same = ro[1] == rh[1] and [k[0] for k in ro[2]] == [k[0] for k in rh[2]]      # the memory written and the calls' targets (the
+            print(f'[walk ENEMY_MOVE_SPEED={n}, {lab}] ' + ('SAME as off' if same else 'differs') +      # stubs' leftover registers aside)
+                  f'; move_to calls off {ncalls(ro, 0x0603C930)} on {ncalls(rh, 0x0603C930)}, wait_move off {ncalls(ro, 0x0603C9F0)} on {ncalls(rh, 0x0603C9F0)}')
+            if n == 4: print('    on after the walk:', fin(rh))
+
+
+def fast_cursor():
+    """OPT_FAST_AUTO_CURSOR (15 Nov 2026), X007 x007_target_pick (0x06058804) in the AI's mode (1): the marker's speed and acceleration, and the
+    frame waits (the pause per candidate 10 -> 5). Builds under TMP: off, fac (--opt FAST_AUTO_CURSOR). Three candidates, the chosen the third.
+    The player's own cursor (mode without bit 0) is outside the switch's test"""
+    os.environ['FIX_OFF'], os.environ['FIX_ON'] = 'off', 'fac'
+    for mode, lab in ((1, 'AI mode'),):
+        c = Case('X007', 0x06054500)
+        r, o = _x007_unit(c, 0x80, 1)
+        _x007_unit(c, 1, 0); _x007_unit(c, 2, 0); _x007_unit(c, 3, 0)
+        g = SCR + 0x3800
+        c.plant(g + 12, be(0)); c.plant(g + 16, be(0)); c.plant(g + 20, be(0))
+        act = SCR + 0x4000
+        c.plant(act, be(0, 2)); c.plant(act + 8, be(3, 2))                 # a weapon attack; the AI chose unit 3 (act[4])
+        def ids(cpu):
+            for i, v in enumerate((1, 2, 3)): cpu.ww(cpu.r[6] + 2 * i, v)
+            cpu.r[0] = 3
+        c.R.c.stubs[0x06059614] = ids
+        c.stub(0x0602A084, [r]); c.stub(0x06055558, [g])
+        for a in (0x0603C930, 0x0603C9F0, 0x060680F0, 0x06055D44, 0x06058764, 0x06059998, 0x06059704, 0x0608003C, 0x06055C74, 0x060680E4,
+                  0x0603C93C, 0x0600A6F0, 0x06011560, 0x06013F10):
+            c.stub(a, [0])
+        ro, rh = c.run(0x06058804, (0x80, act, mode, 0))
+        waits = lambda x: [k[1][0] for k in x[2] if k[0] == 0x060111C0]
+        print(f'[target pick, {lab}] marker speed/accel off {word(ro[1][0], g + 52):#x}/{word(ro[1][0], g + 56):#x} on {word(rh[1][0], g + 52):#x}/{word(rh[1][0], g + 56):#x}; '
+              f'result off {ro[0]} on {rh[0]}\n    frame waits off {waits(ro)}\n    frame waits on  {waits(rh)}')
+
+
+def acid_breath():
+    """OPT_FIX_ACID_BREATH_ELEMENT (15 Nov 2026): X002's spell table byte (spell 0x24 row +2) off against on (builds under TMP: off, acid), then
+    X013's x013_spell_hit with that table in place: frozen feet (+0xA9) thawed by spell 36 with FIRE_THAW (builds fton from the fixbatch
+    set: FIRE_THAW alone) on both sides of the table. The X013 module is the same; only the table differs"""
+    off = open(f'{TMP}/off/X002.BIN', 'rb').read(); on = open(f'{TMP}/acid/X002.BIN', 'rb').read()
+    at = 0x0602F16C - 0x0602A000 + 20 * 36 + 2
+    print(f'[acid breath] spell 36 row +2 (element): off {off[at]} on {on[at]}; bytes differing in X002: {sum(1 for a, b in zip(off, on) if a != b)}; '
+          f'row off {off[at - 2:at - 2 + 20].hex()}, on {on[at - 2:at - 2 + 20].hex()}')
+    os.environ['FIX_OFF'], os.environ['FIX_ON'] = 'fton', 'fton'
+    for lab, x2 in (('original table', off), ('Acid Breath Dark', on)):
+        c = Case('X013', 0x06080000)
+        c.R.loads.append((0x0602A000, x2))
+        rr = rec(c, 0)
+        buf, snap = SCR + 0x1000, SCR + 0x1400
+        c.plant(rr + 0xA9, bytes([3])); c.plant(rr + 0x9A, bytes([0]))
+        c.plant(snap, be(0, 2) + be(50, 2) + bytes(20)); c.plant(0x06086A0C, be(snap))
+        c.plant(0x06087E98, be(0)); c.plant(0x06087E74, be(buf))
+        c.plant(0x06087E78, be(10)); c.plant(0x06087E94, be(0, 2)); c.plant(0x06087EB0, be(10, 2))
+        c.plant(0x06087E8A, be(36, 2)); c.plant(0x06087EB4, be(36, 2))
+        c.plant(rr + 0x7C, bytes([1])); c.plant(rr + 0x7D, bytes([1])); c.plant(rr + 0x51, bytes([1])); c.plant(rr + 0x78, bytes([40]))
+        c.stub(0x06085D00, [0])
+        ro, rh = c.run(0x0608443C, ())
+        got = lambda x: (x[1][0].get(rr + 0xA9, 3), [hex((x[1][0].get(buf + 2 * k, 0) << 8) | x[1][0].get(buf + 2 * k + 1, 0)) for k in range(40)
+                                                      if (buf + 2 * k) in x[1][0]].count('0x904'))
+        print(f'[Fire Thaw on spell 36 Acid Breath, {lab}] frozen feet after: {got(rh)[0]} (3 = still frozen), thaw message x{got(rh)[1]}')
+
+
 CASES = {
+    'enemy_speed': enemy_speed, 'fast_cursor': fast_cursor, 'acid_breath': acid_breath,
     'fire_thaw': fire_thaw,
     'healer': healer, 'music': music, 'difficulty': difficulty, 'counter_ko': counter_ko, 'counter_receive': counter_receive,
     'counter_gift': counter_gift,

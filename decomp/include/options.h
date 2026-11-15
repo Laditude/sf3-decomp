@@ -453,4 +453,27 @@
 #define OPT_FIX_HEALER_CLASSES 0
 #endif
 
+/* X007 0x06059820 (x007_unit_walk_path) and 0x06058528 (x007_ai_turn): how fast an enemy (record +0x97 none of 0, 3, 6, 7, 8, 9: not a
+ * guest or the player's own) walks on the battle map. A VALUED switch (0 off; the builder bakes it from the item's setting, the
+ * tools take NAME=N): 1 is 1.5x (the unit object's speed +52 0xC0000, acceleration +56 0x60000; the game's 0x80000 / 0x40000), 2 is
+ * 2x (0x100000 / 0x80000, the game's own walk-back values), 3 is 3x (0x180000 / 0xC0000), 4 is Instant (the per-cell record updates
+ * kept, the object put on the last cell, still, facing the last step). Catalog enemy-movement-speed (setting speed) */
+#ifndef OPT_ENEMY_MOVE_SPEED
+#define OPT_ENEMY_MOVE_SPEED 0
+#endif
+
+/* X007 0x0605A1D0 (x007_battle, the turn-start flight of the cursor to the next unit: twice the speed, faster ramps, the camera
+ * rig with it) and 0x06058804 (x007_target_pick, the AI's target cursor: the marker at twice the speed, 5 frames' pause at
+ * each candidate, not 10). Catalog faster-auto-cursor */
+#ifndef OPT_FAST_AUTO_CURSOR
+#define OPT_FAST_AUTO_CURSOR 0
+#endif
+
+/* X002 0x0602F43E (the spell table 0x0602F16C + 20 x 36 + 2, x002.c DATA_AT): Acid Breath's element byte 6 (Dark), not 1 (fire).
+ * The Fire Thaw switch and the resistances read the byte, so it no longer thaws and fire resistance stops applying.
+ * Catalog acid-breath-element-fix */
+#ifndef OPT_FIX_ACID_BREATH_ELEMENT
+#define OPT_FIX_ACID_BREATH_ELEMENT 0
+#endif
+
 #endif

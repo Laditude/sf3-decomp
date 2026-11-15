@@ -271,7 +271,7 @@ def set_opt_flags(options, scenario):
     global OPT_FLAGS
     if os.environ.get('BANKS_OPT_FLAGS'): return
     names = catalog_options(scenario) if options is None else [o for o in options if o]
-    OPT_FLAGS = ' '.join(['-DOPT_SCENARIO_BANKS=1'] + [f'-DOPT_{o}=1' for o in sorted(set(names)) if o != 'SCENARIO_BANKS'])
+    OPT_FLAGS = ' '.join(['-DOPT_SCENARIO_BANKS=1'] + [f'-DOPT_{o}' if '=' in o else f'-DOPT_{o}=1' for o in sorted(set(names)) if o != 'SCENARIO_BANKS'])
 # OPT_FIX_KRAKEN_SLOW (decomp/include/options.h; the user's decision, 12 Nov 2026): the Kraken parts whose Slow and
 # Support (records +0x3E, +0x3F) are 0 and 0 on their disc take 20 and 20, by scenario: S3's by x019.c's DATA_AT (the
 # relinked X019 build), S2's and the PD's here, in their X019 builds (battle_builds); S1 has no Kraken

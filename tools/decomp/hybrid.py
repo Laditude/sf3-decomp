@@ -417,16 +417,16 @@ def put_data_at(data, base, obj, work, code_ranges):
 
 
 def options(preset=None, names=()):
-    """the -DOPT_<NAME>=1 flags for a preset file's names and more (decomp/include/options.h defines each switch)"""
+    """the -DOPT_<NAME>=1 flags (NAME=N gives -DOPT_NAME=N, a valued switch) for a preset file's names and more (decomp/include/options.h defines each switch)"""
     known = set(re.findall(r'^#ifndef OPT_(\w+)', open(os.path.join(ROOT, 'decomp', 'include', 'options.h'),
                                                        encoding='utf-8').read(), re.M))
     want = [n for n in names if n]
     if preset:
         want += [l.split('#')[0].strip() for l in open(preset, encoding='utf-8')]
     want = [n for n in want if n]
-    bad = [n for n in want if n not in known]
+    bad = [n for n in want if n.split('=')[0] not in known or ('=' in n and not re.fullmatch(r'\w+=\d+', n))]
     if bad: sys.exit(f'unknown build switches {bad} (decomp/include/options.h: {sorted(known)})')
-    return [f'-DOPT_{n}=1' for n in dict.fromkeys(want)]
+    return [f'-DOPT_{n}' if '=' in n else f'-DOPT_{n}=1' for n in dict.fromkeys(want)]   # NAME=N: a valued switch
 
 
 def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False,
