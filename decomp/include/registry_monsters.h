@@ -113,15 +113,16 @@ static inline const u8 *mon_bank_row(const u8 *bank, u16 id)
  * are read all through the battle, so x012_battle_deploy copies the columns into a RESIDENT block, MON_LOOK_ADDR: header
  * {u32 'MLOK', u16 count, u16 0}, then `count` MonLook rows sorted by the base type id (a binary search).
  *
- * OPEN (phase 5, WIDE_MONSTER_IDS.md): where the resident block lives is not decided. MON_LOOK_ADDR is a PROVISIONAL
- * place, 1,288 bytes in work RAM-H that were zero over 800 frames of S3 battle 301 (0x060F0E2C-0x060F5F80); no free
- * place is known to hold in every state (8.2). The macro is the one place to change.
- *
- * A column the writer could not derive holds its UNSET value and the reader falls back to the original's own table
- * for that column (the accessors return -1). A type with no row at all reads the original tables too, exactly as with the
- * switch off. */
+ * WHERE the block lives (decided 15 Nov 2026, WIDE_MONSTER_IDS.md phase 5 row): 0x060F9000-0x060F9600, 1,536 bytes for the
+ * 1,288 used. It is the top of the slack between 1ST's boot module X001 (0x060F6000-0x060F66E8, boot only) and SGL's matrix stack (base 0x060F9DA8, which grows upward): nothing is loaded there, 1ST's stack marks
+ * (one word every 256 bytes from 0x060F7000, read only from 0x060FA000 up by the debug stack check) are the only
+ * content, and the draw-job queue (from 0x060EE228, unbounded) peaked at 0x060F55F8 over 151 battles of the four
+ * scenarios and at 0x060F6E40 in the highest cutscene, so the block is 14 KB above any battle's queue and 8 KB above that cutscene's. The earlier
+ * provisional place (0x060F1000) is INSIDE the queue: it was zero in one battle only, and a normal S3 battle's queue
+ * reaches 0x060F30E8. Proof (tools/decomp/look_addr_watch.py): over S3 battles with combat scenes and spells nothing writes
+ * 0x060F6700-0x060F9DA8, and the state sets' battles hold only zeros there (look_addr_scan.py). Do not move it down below 0x060F7000 without the watch again. */
 #ifndef MON_LOOK_ADDR
-#define MON_LOOK_ADDR           0x060F1000
+#define MON_LOOK_ADDR           0x060F9000
 #endif
 #define MON_LOOK_MAGIC          0x4D4C4F4Bu             /* 'MLOK' */
 #define MON_LOOK_MAX            64                      /* 60 units at most, so at most 60 base types in a battle */

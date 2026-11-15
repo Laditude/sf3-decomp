@@ -30,7 +30,10 @@ import monsters, music, art
 from common import disc
 
 BASES = {'X005': 0x0603C900, 'X007': 0x06054500, 'X008': 0x06054500, 'X013': 0x06080000, 'X014': 0x06088000, 'X017': 0x06088000}
-BLOCK, BANKAT, REC, OBJ = 0x060F1000, 0x06020000, 0x06201000, 0x06202000
+BANKAT, REC, OBJ = 0x06020000, 0x06201000, 0x06202000
+# the resident look block's place is the header's (the switch-on modules under test are built with it)
+BLOCK = int(__import__('re').search(r'define MON_LOOK_ADDR\s+(0x[0-9A-Fa-f]+)',
+            open(os.path.join(ROOT, 'decomp', 'include', 'registry_monsters.h')).read()).group(1), 16)
 STACK = 0x060FFFF0
 A_ALIAS, A_MODEL, A_MOU, A_MISS, A_SCALE = 0x060413FC, 0x06099DE0, 0x06098AC8, 0x06098E3C, 0x06098EE0
 A_SOUND, A_PORT8, A_PORT17, A_BONUS, A_EQUIP = 0x06056698, 0x0605AEF8, 0x0608D640, 0x06081754, 0x060816E0
