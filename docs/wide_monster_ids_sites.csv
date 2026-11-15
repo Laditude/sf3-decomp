@@ -131,10 +131,10 @@ S3,scene,decomp/s3/scenes/x1lemo3j.c,313,f_06060480,0x06060480,record +0x78,pass
 S3,scene,decomp/s3/scenes/x1maya_j.c,194,f_060600FC,0x060600FC,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_0605FE34(*(undefined1 *)(iVar2 + 0x78));,
 S3,scene,decomp/s3/scenes/x1ohra_j.c,220,f_06060154,0x06060154,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_0605FE8C(*(undefined1 *)(iVar2 + 0x78));,
 S3,scene,decomp/s3/scenes/x1shop_t.c,517,f_0606108C,0x0606108C,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),iVar2 = f_06060DC4(*(undefined1 *)(iVar2 + 0x78));,
-S3,engine,decomp/s3/x002.c,231,x002_eff_level,0x0602A7F8,record +0x78,copy to a variable,record(trace),can be a monster (unverified per site),"s32 lv = r[0x13], cls = r[0x78];",
-S3,engine,decomp/s3/x002.c,330,x002_class_tier,0x0602B044,record +0x78,pass to a call,record,can be a monster (unverified per site),s32 c = x002_record(id)[0x78];,
-S3,engine,decomp/s3/x002.c,664,x002_can_equip,0x0602BC84,record +0x78,copy to a variable,record(trace),can be a monster (unverified per site),u32 cls = r[0x78];,
-S3,engine,decomp/s3/x003.c,1333,x003_expand,0x060398B4,message 0x648 + +0x78,index (message id),record(trace),all monsters,"x003_msg_to(MON_ID(rec) + 0x648, w);",phase 2: converted to MON_ID
+S3,engine,decomp/s3/x002.c,237,x002_eff_level,0x0602A7F8,record +0x78,copy to a variable,record(trace),can be a monster (unverified per site),"s32 lv = r[0x13], cls = r[0x78];",
+S3,engine,decomp/s3/x002.c,385,x002_class_tier,0x0602B044,record +0x78,copy to a variable,record,can be a monster (unverified per site),s32 c = x002_record(id)[0x78];,
+S3,engine,decomp/s3/x002.c,719,x002_can_equip,0x0602BC84,record +0x78,copy to a variable,record(trace),can be a monster (unverified per site),u32 cls = r[0x78];,
+S3,engine,decomp/s3/x003.c,1345,x003_expand,0x060398B4,message 0x648 + +0x78,index (message id),record(trace),all monsters,"x003_msg_to(MON_NAME_MSG(MON_ID(rec)), w);",phase 2: converted to MON_ID
 S3,engine,decomp/s3/x007.c,478,x007_pick_class119,0x06059A64,record +0x78,compare to a constant,record,can be a monster (unverified per site),if ((unit & 0x80) && MON_LEGACY(x002_record_stub(unit)) == 119) return a;,phase 2: converted to MON_LEGACY
 S3,engine,decomp/s3/x007.c,551,x007_unit_sheet_load,0x06054CE0,record +0x78,copy to a variable,record,can be a monster (unverified per site),s32 hud = mon_look_hud((u16)MON_ID(x002_record_stub(id)));,phase 2: converted to MON_ID
 S3,engine,decomp/s3/x007.c,552,x007_unit_sheet_load,0x06054CE0,record +0x78,compare to a constant,record,can be a monster (unverified per site),p = (u8 *)0x0605CCE0 + (hud >= 0 ? hud : x005_monster_sheet(MON_ID(x002_record_stub(id)))) * 4;,phase 2: converted to MON_ID
@@ -145,13 +145,13 @@ S3,engine,decomp/s3/x007.c,1556,x007_action_subject,0x060572EC,record +0x78,comp
 S3,engine,decomp/s3/x007.c,1558,x007_action_subject,0x060572EC,record +0x78,compare to a constant,record,can be a monster (unverified per site),if (MON_LEGACY(x002_record_stub(id)) == 0x9E) {,phase 2: converted to MON_LEGACY
 S3,engine,decomp/s3/x007.c,1562,x007_action_subject,0x060572EC,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (unit > 127 && MON_LEGACY(r) == 0xBB),phase 2: converted to MON_LEGACY
 S3,engine,decomp/s3/x007.c,1564,x007_action_subject,0x060572EC,record +0x78,compare to a constant,record,can be a monster (unverified per site),if (MON_LEGACY(x002_record_stub(id)) == 87) {,phase 2: converted to MON_LEGACY
-S3,engine,decomp/s3/x007.c,1812,x007_unit_obj_create,0x06054E44,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),code = x005_monster_sheet(MON_ID(r)) + 200;,phase 2: converted to MON_ID
-S3,engine,decomp/s3/x007.c,2434,x007_sheets_load,0x06054A30,+0x78 of another structure,not a unit record,other,n/a,s16 list[120];,
-S3,engine,decomp/s3/x007.c,2618,x007_item_info,0x0605B2AC,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_text_at(r[0x78] + 0x19F, *w, 2, -4);",
-S3,engine,decomp/s3/x007.c,2660,x007_item_info,0x0605B2AC,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),} else if (r[0x78] > 31),
-S3,engine,decomp/s3/x007.c,2663,x007_item_info,0x0605B2AC,record +0x78,write,record(trace),can be a monster (unverified per site),r[0x78] += 32;,
-S3,engine,decomp/s3/x007.c,2665,x007_item_info,0x0605B2AC,record +0x78,write,record(trace),can be a monster (unverified per site),r[0x78] -= 32;,
-S3,engine,decomp/s3/x007.c,3336,x007_player_turn,0x06057418,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (unit <= 59 && r[0x78] != 6 && r[0x78] != 38 && !*(s16 *)(r + 44)) {,
+S3,engine,decomp/s3/x007.c,1846,x007_unit_obj_create,0x06054E44,record +0x78,copy to a variable,record(trace),can be a monster (unverified per site),code = x005_monster_sheet(MON_ID(r)) + 200;,phase 2: converted to MON_ID
+S3,engine,decomp/s3/x007.c,2468,x007_sheets_load,0x06054A30,+0x78 of another structure,not a unit record,other,n/a,s16 list[120];,
+S3,engine,decomp/s3/x007.c,2658,x007_item_info,0x0605B2AC,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_text_at(r[0x78] + 0x19F, *w, 2, -4);",
+S3,engine,decomp/s3/x007.c,2700,x007_item_info,0x0605B2AC,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),} else if (r[0x78] > 31),
+S3,engine,decomp/s3/x007.c,2703,x007_item_info,0x0605B2AC,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),r[0x78] += 32;,
+S3,engine,decomp/s3/x007.c,2705,x007_item_info,0x0605B2AC,record +0x78,pass to a call,record(trace),can be a monster (unverified per site),r[0x78] -= 32;,
+S3,engine,decomp/s3/x007.c,3386,x007_player_turn,0x06057418,record +0x78,compare to a constant,record(trace),can be a monster (unverified per site),if (unit <= 59 && r[0x78] != 6 && r[0x78] != 38 && !*(s16 *)(r + 44)) {,
 S3,engine,decomp/s3/x008.c,2496,x008_list_page,0x06058BB0,record +0x78,index (message text),record,can be a monster (unverified per site),"x003_text_at(MON_ID(x002_record_stub(who)) + 0x19F, MW(0), 0x60, y);",phase 2: converted to MON_ID
 S3,engine,decomp/s3/x008.c,3275,x008_item_info,0x0605A6E4,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_text_at(r[0x78] + 0x19F, *w, 2, -4);",
 S3,engine,decomp/s3/x008.c,3317,x008_item_info,0x0605A6E4,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),} else if (r[0x78] > 31),
@@ -161,8 +161,8 @@ S3,engine,decomp/s3/x008.c,3509,x008_portrait_of,0x0605AEF8,record +0x78,pass to
 S3,engine,decomp/s3/x011.c,1032,x011_status_close,0x06069EDC,+0x78 of another structure,not a unit record,other,n/a,s1st_text_free(*(s32 *)(S + 120));,
 S3,engine,decomp/s3/x011.c,1101,x011_readout,0x0606A29C,record +0x78,index (message text),record,can be a monster (unverified per site),k = MON_ID(x002_record(*(s32 *)(S + 0xFC))) + 0x19F;,phase 2: converted to MON_ID
 S3,engine,decomp/s3/x011.c,1161,x011_name_width,0x0606A550,record +0x78,index (message text),record,can be a monster (unverified per site),b = x003_msg_width(MON_ID(x002_record(*(s32 *)(S + 0xFC))) + 0x19F);,phase 2: converted to MON_ID
-S3,engine,decomp/s3/x012.c,2415,x012_monster_init,0x0607534C,record +0x78,write,record(trace),can be a monster (unverified per site),"MON_SET_ID(r, (u16)mid);","phase 3: the writer, MON_SET_ID"
-S3,engine,decomp/s3/x012.c,2418,x012_monster_init,0x0607534C,record +0x78,write,record(trace),can be a monster (unverified per site),"MON_SET_ID(r, (u16)mid);","phase 3: the writer, MON_SET_ID"
+S3,engine,decomp/s3/x012.c,2558,x012_monster_init,0x0607534C,record +0x78,write,record(trace),can be a monster (unverified per site),"MON_SET_ID(r, (u16)mid);","phase 3: the writer, MON_SET_ID"
+S3,engine,decomp/s3/x012.c,2561,x012_monster_init,0x0607534C,record +0x78,write,record(trace),can be a monster (unverified per site),"MON_SET_ID(r, (u16)mid);","phase 3: the writer, MON_SET_ID"
 S3,engine,decomp/s3/x013.c,89,,,record +0x78,pass to a call,record,monster id (battle rules),#define U_CLASS(r)   ((r)[0x78]),
 S3,engine,decomp/s3/x013.c,577,x013_after_hit,0x06082584,record +0x78,compare to a constant,record(trace),monster id (battle rules),if (t < 0x80 || !(r = s3_unit_record(t)) || MON_LEGACY(r) != 0x6A) return;,phase 2: converted to MON_LEGACY
 S3,engine,decomp/s3/x013.c,711,x013_level_up,0x06086818,record +0x78,compare to a constant,record(trace),class tier test (characters; a monster id passes through it if the unit can be a monster),if (t > 60 || (r[0x78] <= 31 && r[0x13] == 20) || r[0x13] == 99) ACT_EA2 = 1;,
@@ -193,15 +193,15 @@ S3,engine,decomp/s3/x013.c,2863,x013_snapshot,0x0608030C,record +0x78,copy to a 
 S3,engine,decomp/s3/x013.c,2896,x013_snapshot,0x0608030C,record +0x78,copy to a variable,record(trace),monster id (battle rules),c = U_CLASS(r);,
 S3,engine,decomp/s3/x014.c,2843,x014_cam_point,0x0608DB30,+0x78 of another structure,not a unit record,other,n/a,out[1] = MEMS32(m + 0x24) + MEMS32(m + 0x78) - MEMS32(m + 0x84) / 4;,
 S3,engine,decomp/s3/x014.c,2847,x014_cam_point,0x0608DB30,+0x78 of another structure,not a unit record,other,n/a,out[1] = MEMS32(m + 0x24) + MEMS32(m + 0x78);,
-S3,engine,decomp/s3/x014.c,6532,x014_model_step,0x06094A10,+0x78 of another structure,not a unit record,other,n/a,MEM32(m + 120) = p[1];,
-S3,engine,decomp/s3/x014.c,7185,x014_part_tween,0x060963F4,+0x78 of another structure,not a unit record,other,n/a,"MEM32(p + 104) = s1st_mulfx(a, MEM32(p + 0x88)) + s1st_mulfx(b, MEM32(p + 120));",
-S3,engine,decomp/s3/x014.c,7249,x014_part_keys,0x0609664C,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = ((s16 *)tr[11])[k] << 2;,
-S3,engine,decomp/s3/x014.c,7258,x014_part_keys,0x0609664C,+0x78 of another structure,not a unit record,other,n/a,"z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));",
-S3,engine,decomp/s3/x014.c,7448,x014_part_pose,0x06096C9C,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = v;,
-S3,engine,decomp/s3/x014.c,7609,x014_part_seek,0x06097030,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = ((s16 *)tr[11])[tn] << 2;,
-S3,engine,decomp/s3/x014.c,7631,x014_part_seek,0x06097030,+0x78 of another structure,not a unit record,other,n/a,"z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));",
-S3,engine,decomp/s3/x014.c,8684,x014_model_of_unit,0x06098AC8,record +0x78,pass to a call,record,can be a monster (unverified per site),id = x014_monster_model(MON_ID(s3_unit_record(unit)));,phase 2: converted to MON_ID
-S3,engine,decomp/s3/x014.c,8838,x014_miss_kind,0x06098E3C,record +0x78,copy to a variable,record,can be a monster (unverified per site),const MonLook *l = mon_look_row(MON_ID(s3_unit_record(unit)));,phase 2: converted to MON_ID
+S3,engine,decomp/s3/x014.c,6537,x014_model_step,0x06094A10,+0x78 of another structure,not a unit record,other,n/a,MEM32(m + 120) = p[1];,
+S3,engine,decomp/s3/x014.c,7190,x014_part_tween,0x060963F4,+0x78 of another structure,not a unit record,other,n/a,"MEM32(p + 104) = s1st_mulfx(a, MEM32(p + 0x88)) + s1st_mulfx(b, MEM32(p + 120));",
+S3,engine,decomp/s3/x014.c,7254,x014_part_keys,0x0609664C,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = ((s16 *)tr[11])[k] << 2;,
+S3,engine,decomp/s3/x014.c,7263,x014_part_keys,0x0609664C,+0x78 of another structure,not a unit record,other,n/a,"z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));",
+S3,engine,decomp/s3/x014.c,7453,x014_part_pose,0x06096C9C,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = v;,
+S3,engine,decomp/s3/x014.c,7614,x014_part_seek,0x06097030,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = ((s16 *)tr[11])[tn] << 2;,
+S3,engine,decomp/s3/x014.c,7636,x014_part_seek,0x06097030,+0x78 of another structure,not a unit record,other,n/a,"z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));",
+S3,engine,decomp/s3/x014.c,8693,x014_model_of_unit,0x06098AC8,record +0x78,copy to a variable,record,can be a monster (unverified per site),id = x014_monster_model(MON_ID(s3_unit_record(unit)));,phase 2: converted to MON_ID
+S3,engine,decomp/s3/x014.c,8847,x014_miss_kind,0x06098E3C,record +0x78,copy to a variable,record,can be a monster (unverified per site),const MonLook *l = mon_look_row(MON_ID(s3_unit_record(unit)));,phase 2: converted to MON_ID
 S3,engine,decomp/s3/x015.c,403,x015_name_width,0x0609F214,record +0x78,index (message text),record,can be a monster (unverified per site),text = x003_export29(MON_ID(s3_unit_record(MEM32(who))) + 0x19F);,phase 2: converted to MON_ID
 S3,engine,decomp/s3/x017.c,681,x017_list_draw,0x06088CB4,record +0x78,index (message text),record(trace),can be a monster (unverified per site),"x003_text_at(MON_ID(REC) + 0x19F, win, 80, y);",phase 2: converted to MON_ID
 S3,engine,decomp/s3/x017.c,895,x017_unit_stats,0x060894E8,record +0x78,index (message text),record(trace),can be a monster (unverified per site),c = MON_ID(r) + 0x19F;,phase 2: converted to MON_ID
@@ -252,15 +252,15 @@ S3,engine,decomp/s3/x033.c,339,x033_level_up,0x060789BC,record +0x78,copy to a v
 S3,engine,decomp/s3/x033.c,465,x033_weapon_skill,0x06078E0C,record +0x78,pass to a call,record(trace),character only (screen of characters),"w = x033_class_row(c, r[120]);",
 S3,engine,decomp/s3/x033.c,496,x033_promotion,0x06078F20,record +0x78,compare to a constant,record(trace),character only (screen of characters),if (r[120] == cls),
 S3,engine,decomp/s3/x035.c,249,x035_panel,0x06088558,record +0x78,index (message text),record(trace),character only (screen of characters),"x003_text_at(rec[120] + 0x19F, win, 86, -2);",
-S3,engine,decomp/s3/x044.c,862,x044_model_step,0x06078DD8,+0x78 of another structure,not a unit record,other,n/a,MEM32(m + 120) = p[1];,
-S3,engine,decomp/s3/x044.c,1407,x044_part_tween,0x0607A2A8,+0x78 of another structure,not a unit record,other,n/a,"MEM32(p + 104) = s1st_mulfx(a, MEM32(p + 0x88)) + s1st_mulfx(b, MEM32(p + 120));",
-S3,engine,decomp/s3/x044.c,1471,x044_part_keys,0x0607A500,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = ((s16 *)tr[11])[k] << 2;,
-S3,engine,decomp/s3/x044.c,1480,x044_part_keys,0x0607A500,+0x78 of another structure,not a unit record,other,n/a,"z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));",
-S3,engine,decomp/s3/x044.c,1665,x044_part_pose,0x0607AB2C,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = v;,
-S3,engine,decomp/s3/x044.c,1818,x044_part_seek,0x0607AE9C,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = ((s16 *)tr[11])[tn] << 2;,
-S3,engine,decomp/s3/x044.c,1828,x044_part_seek,0x0607AE9C,+0x78 of another structure,not a unit record,other,n/a,"z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));",
-S3,engine,decomp/s3/x044.c,2981,x044_model_of_unit,0x0607CB18,record +0x78,pass to a call,record,can be a monster (unverified per site),id = x044_monster_model(MON_ID(s3_unit_record(unit)));,phase 2: converted to MON_ID
-S3,engine,decomp/s3/x044.c,3561,x044_select,0x0607DA5C,record +0x78,write,record,can be a monster (unverified per site),"MON_SET_ID(x002_record(*(s16 *)(m0 + 68)), SEL);","phase 3: the writer, MON_SET_ID"
+S3,engine,decomp/s3/x044.c,867,x044_model_step,0x06078DD8,+0x78 of another structure,not a unit record,other,n/a,MEM32(m + 120) = p[1];,
+S3,engine,decomp/s3/x044.c,1412,x044_part_tween,0x0607A2A8,+0x78 of another structure,not a unit record,other,n/a,"MEM32(p + 104) = s1st_mulfx(a, MEM32(p + 0x88)) + s1st_mulfx(b, MEM32(p + 120));",
+S3,engine,decomp/s3/x044.c,1476,x044_part_keys,0x0607A500,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = ((s16 *)tr[11])[k] << 2;,
+S3,engine,decomp/s3/x044.c,1485,x044_part_keys,0x0607A500,+0x78 of another structure,not a unit record,other,n/a,"z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));",
+S3,engine,decomp/s3/x044.c,1670,x044_part_pose,0x0607AB2C,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = v;,
+S3,engine,decomp/s3/x044.c,1823,x044_part_seek,0x0607AE9C,+0x78 of another structure,not a unit record,other,n/a,MEM32(p + 120) = ((s16 *)tr[11])[tn] << 2;,
+S3,engine,decomp/s3/x044.c,1833,x044_part_seek,0x0607AE9C,+0x78 of another structure,not a unit record,other,n/a,"z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));",
+S3,engine,decomp/s3/x044.c,2990,x044_model_of_unit,0x0607CB18,record +0x78,copy to a variable,record,can be a monster (unverified per site),id = x044_monster_model(MON_ID(s3_unit_record(unit)));,phase 2: converted to MON_ID
+S3,engine,decomp/s3/x044.c,3570,x044_select,0x0607DA5C,record +0x78,write,record,can be a monster (unverified per site),"MON_SET_ID(x002_record(*(s16 *)(m0 + 68)), SEL);","phase 3: the writer, MON_SET_ID"
 S3,engine,decomp/s3/x045.c,70,x045_model_2090,0x060A0148,record +0x78,compare to a constant,record,can be a monster (unverified per site),if (MON_LEGACY(x002_record(unit)) == 0x90),phase 2: converted to MON_LEGACY
 S3,engine,decomp/s3/x045.c,112,x045_voice_id,0x060A024C,record +0x78,pass to a call,record,can be a monster (unverified per site),m = MON_LEGACY(x002_record(unit));,phase 2: converted to MON_LEGACY
 S3,engine,decomp/s3/x046.c,705,x046_combat_test,0x06040060,record +0x78,write,record,can be a monster (unverified per site),"MON_SET_ID(x002_record(0x80), 87);","phase 3: the writer, MON_SET_ID"
@@ -282,6 +282,6 @@ S3,engine,decomp/s3/x007.c,532-550,x007_unit_sheet_load,0605CCE0,table 192 x 4 b
 S3,engine,decomp/s3/x017.c,112,NPC_FACES (monster portrait list),0608E8C8,"s16 classes per FACE64M slot, 999 ends a group, -1 ends the list",compare,manual,~45 ids,sentinel 999 caps ids below 999,phase 2: the reader x017_npc_face passes MON_ID(r); phase 5: DONE 15 Nov 2026 (the look row's portrait column: no 999 groups and no -1 end in the bank; the list stays for a type without a row)
 S3,engine,decomp/s3/x008.c,3489-3497,x008_portrait_of,0605C374,copy of the same list,compare,manual,~45 ids,must be changed with X017,phase 2: converted (MON_ID); phase 5: DONE 15 Nov 2026 (as X017)
 S3,engine,decomp/s3/x013.c,1633,BONUS_LIST (kinds 5-8),06086C98 / CB8 / CDC / CF8,"u8 lists, 0 ends",compare to U_CLASS,manual,33 / 24 / 11 ids,0 ends the list; id 0 unusable and ids are bytes,phase 2: the compare is MON_ID(rb); phase 5: DONE 15 Nov 2026 (the look row's category bits 5-8: no 0-ended lists in the bank; the lists stay for a type without a row)
-S3,engine,decomp/s3/x003.c,1329,x003_expand (text code 0x12),060398B4,message 0x648 + +0x78,index (message id),manual,all monsters,names 0x648-0x71A; 0x71B is the special names: no room to grow in place,phase 2: converted (MON_ID); the names block: phase 6
+S3,engine,decomp/s3/x003.c,1329,x003_expand (text code 0x12),060398B4,message 0x648 + +0x78,index (message id),manual,all monsters,names 0x648-0x71A; 0x71B is the special names: no room to grow in place,phase 2: converted (MON_ID); phase 6: DONE 15 Nov 2026 (MON_NAME_MSG: 0x648 + id below 212; from 212 the mark 0x6400 + id that x003_open / x003_open2 answer from the resident name block 0x060F9600 the bank's names section fills)
 S3,engine,decomp/s3/x045.c,65-108,"x045_model_2090, x045_voice_id",0x060A0000 module,"ids 0x70,0x80,0xA7,0x9C,0x90; models 0x203F,0x208D-0x2090",compare,manual,5 ids,voice clips by monster id,phase 2: both compares are MON_LEGACY (voices keyed by legacy ids)
 S3,scene,decomp/s3/scenes/lib_battle1.c,1116-1134,sc_monsters_drop,06061BEC,u8 list sc_drop_monsters[6],compare (id == list[k]),manual,X1BTL306,scene data table of ids,phase 2: converted (MON_LEGACY; the list widens with its scene)
