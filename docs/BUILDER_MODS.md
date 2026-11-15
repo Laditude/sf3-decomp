@@ -214,10 +214,10 @@ it's built.
 
 ```json
 {
-  "format": 2, "id": "definitive-s1", "kind": "template", "name": "Definitive Edition: Scenario One", "status": "planned",
+  "format": 2, "id": "definitive-s1", "kind": "template", "name": "Definitive Standalone: Scenario One", "status": "planned",
   "discs": ["S1", "S3"], "scenarios": ["S1"], "accepts": "all", "excludes": ["campaign-s2"], "fixed_cast": true,
   "targets": ["none"], "target": "none", "includes": [], "defaults": ["fix-exp-tiers"],
-  "recipe": "definitive-s1", "output_name": "SF3Sync Definitive (Scenario 1)",
+  "recipe": "definitive-s1", "output_name": "SF3Sync Definitive Standalone (Scenario 1)",
   "limits": [{"id": "save", "label": "Save size", "value": 24344, "unit": "bytes"}]
 }
 ```
@@ -246,7 +246,7 @@ The project's templates are in `tools/builder/catalog/templates/` (once `edition
 
 | Template | What | Target | Status |
 |---|---|---|---|
-| Definitive Edition: Scenario One, Two, Three, Premium Disc (one per scenario: S1, S2, S3, PD; formerly the Complete templates `complete-s1` ... `complete-pd`) | that scenario on the rebuilt S3 engine, fixes and quality of life on by default, only mods that suit it; the original 60 characters and save, so it runs without the cartridge | No cartridge | planned |
+| Definitive Standalone: Scenario One, Two, Three, Premium Disc (one per scenario: S1, S2, S3, PD; formerly the Complete templates `complete-s1` ... `complete-pd`) | that scenario on the rebuilt S3 engine, fixes and quality of life on by default, only mods that suit it; the original 60 characters and save, so it runs without the cartridge | No cartridge | planned |
 | Definitive (the default) | S1-S3 and the PD on one disc, for real hardware too; the chronological cut is always in (Core); character mods are extras (up to the engine's 126), with warnings | all three, starts on No cartridge | planned |
 | Enhanced | for emulators: Definitive with widescreen on to start, for the largest casts | Emulator | planned |
 | Base (Scenario 3) | the engine with every change off | No cartridge | builds |

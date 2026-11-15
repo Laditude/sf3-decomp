@@ -32,7 +32,7 @@
   "includes": [],
   "defaults": [],
   "recipe": "definitive-s2",
-  "output_name": "SF3Sync Definitive (Scenario 2)",
+  "output_name": "SF3Sync Definitive Standalone (Scenario 2)",
   "limits": [
     {
       "id": "characters",

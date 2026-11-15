@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "pd-mode-select",
+  "kind": "mod",
+  "status": "planned",
+  "order": 30,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "multi_campaign": true,
+  "x-decided": "15 Nov 2026 (the user): the Premium Disc's Mode Select as the base of a campaign select tweak (the heroes' art in the top three boxes, Gaiden / Synchronology / Challenge boxes below, Options and Extras buttons); the artwork comes later."
+}

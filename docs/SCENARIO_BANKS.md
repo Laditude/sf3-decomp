@@ -507,7 +507,7 @@ they stay the same whatever the layer's code becomes.
   bank's file's (and closes 1ST's load slots holding those ids), so every loader, GFS's own included, reads the bank's
   build by the engine's id; no hook in 1ST's loader. (The packed 1ST keeps `s1st_load_cb` original for want of room,
   so a hook there would have been lost, and loads that bypass it, X022's portraits, would have needed their own.)
-- **The directory** (§4.1): Definitive (one scenario) is one scenario alone, so its root directory is S1's bank directory: S3's records,
+- **The directory** (§4.1): Definitive Standalone is one scenario alone, so its root directory is S1's bank directory: S3's records,
   with the places of S3's own scene files (the X1 files only S3's rows load, 159 of them; not the title's, Gabriel's
   room's and the attract's) given to S1's files, and the rest after S3's (1,610 entries). Definitive keeps the
   design's per-bank directories; the layer's `bank_directory()` is in place but unused (every bank's `dir` is 0).

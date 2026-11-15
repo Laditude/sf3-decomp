@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "pd-yasha-boss-rule-fix",
+  "kind": "mod",
+  "status": "planned",
+  "order": 60,
+  "applies_to": [
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-decided": "15 Nov 2026 (the user): a mistake on the Premium Disc: the Yasha in Special Battle 2 (battle 122, X1BTLP02) uses id 0xB9, S3's Fortress Gate id, so it gets the boss rule (no knockback, fewer criticals; x013_snapshot, class 185). Fix: that Yasha no longer gets the rule; the rule itself stays for the monsters it is meant for. Found by the special-variant check (Work/analysis/special_variant_battles_2026-11-15.md)."
+}
