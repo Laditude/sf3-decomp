@@ -2,7 +2,7 @@
   "format": 2,
   "id": "remove-slowdown",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "applies_to": [
     "S1",
     "S2",
@@ -10,9 +10,18 @@
     "PD"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "FIX_SLOWDOWN"
   },
   "x-type": "Battle",
   "x-decided": "12-13 Nov 2026 (the user, item sheet): stabilise only, no higher frame rate (so much is tied to frames); done = no frame takes longer than 1/30 s in the named places: the waterfall battle (moving and spinning the camera there shows it), the train battle, the boat battles and S3 battle 1's ship. 14 Nov 2026 (the user, open questions): measure first and find the cause in each place; S1's final battle once the Titan rises is added to the places. A CPU-bound place we can optimise is fixed in Core; a drawing-bound place is decided case by case.",
-  "x-measured": "15 Nov 2026 (Work/analysis/slowdown_measure_2026-11-15.md, emu/slowdown_probe.py): every place reached is CPU-bound on the master SH-2, not drawing (VDP1 peak 25 ms of 33.4): S2 battle 8 waterfall, S1 battles 9-10 train, S2 docks/ship battles (1, 6, 17, 18), S3 battle 1's ship; S3 sea battles 9 and 26 are clean; S1's Titan not reached (unclear). Hitching, not a low frame rate: normal frames 17-24 ms, bursts of 6-23 ms. Hot spots: x006_shade_tiles (map block rebuild when the camera crosses a block, 43 % of slow frames), x002 unit-list scans from X012's move range (20 %), x012_cost_fill (9 %, the worst spikes). So by the user's rule these are Core fixes (optimise our C, nothing visible)."
+  "x-measured": "15 Nov 2026 (Work/analysis/slowdown_measure_2026-11-15.md, emu/slowdown_probe.py): every place reached is CPU-bound on the master SH-2, not drawing (VDP1 peak 25 ms of 33.4): S2 battle 8 waterfall, S1 battles 9-10 train, S2 docks/ship battles (1, 6, 17, 18), S3 battle 1's ship; S3 sea battles 9 and 26 are clean; S1's Titan not reached (unclear). Hitching, not a low frame rate: normal frames 17-24 ms, bursts of 6-23 ms. Hot spots: x006_shade_tiles (map block rebuild when the camera crosses a block, 43 % of slow frames), x002 unit-list scans from X012's move range (20 %), x012_cost_fill (9 %, the worst spikes). So by the user's rule these are Core fixes (optimise our C, nothing visible).",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_SLOWDOWN"
+  ],
+  "x-built": "15 Nov 2026: engine switch FIX_SLOWDOWN (decomp/include/options.h), the same results by cheaper code, no work skipped or spread over frames: X006 x006_shade_tiles (0x06046F44; both steps), X012 x012_cost_fill (0x06070AD8: its flood fill stops when nothing is queued, a call with mp 0x4000 scanned up to 16,384 empty buckets after the fill ended), x012_side_units (0x060747EC) and X002 x002_members (0x0602A9AC). Checked: off byte-identical (X002, X006, X012, code and overflow, default and packed); funcdiff against the original modules on captured calls and random state; lockstep on S3 battle 1 (3,000 frames, AI and random input). Measured (Beetle profile core, 600 V-blanks, camera spin, master SH-2 cycles): x012_cost_fill -33 to -55 % per call (235,000 to 158,000 in the S2 waterfall; 128,000 to 58,000 on the S1 train), x006_shade_tiles -15 to -21 % per call, the unit-list scans (record, nibble, members, side_units, field) -56 % together on S3 battle 1; slow frames (3-9 V-blanks of 600): S2 waterfall 43 to 38 of 260, S1 train 66 to 55 and 31 to 20, S3 battle 1's ship 35 to 18 and 19 to 11 (in the unified image the S1/S2 X002 and X012 differ from the C in two functions, so the unit scans are measured on the S3 disc only). On in the Definitive preset.",
+  "x-open": "the user's rule (no frame over 1/30 s) is not met: the map block rebuild (x006_shade_tiles step 1, a read-modify-write of 16 KB in the low work RAM) is still 12 to 8 ms a call, the move-range flood fill still 10 to 20 ms in a full-map call, and s1st_tex_alloc / s1st_decompress2 / x003 text decode (file work, outside this fix) cause 15 to 25 % of the slow frames that are left; S2 Anafect Docks is unchanged."
 }

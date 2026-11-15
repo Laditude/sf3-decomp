@@ -1448,6 +1448,25 @@ ORIG(0x060747EC) s32 x012_side_units(s16 *out, s16 side, u8 front)
     s16 r = BANK_BATTLE_SLOTS_40 ? -1 : scene_hook41(out, side, front);   /* OPT_SCENARIO_BANKS: no slot 41 (banks.h) */
     if (r != -1) return r;
     k = x002_members_stub(4, ids);
+#if OPT_FIX_SLOWDOWN
+    {
+        /* one record lookup a unit (the four field reads each looked it up); reads only, the same list */
+        const u8 *rec;
+        for (i = 0; i < k; i++) {
+            u = ids[i];
+            rec = x002_record_stub(u);
+            if (*(const s16 *)(rec + 0x82) > 0 && rec[0x98] == front && rec[0x99] && (s32)rec[0x97] == side)
+                out[n++] = u;
+        }
+        for (u = 0x80; u <= 0xBB; u++) {
+            rec = x002_record_stub(u);
+            if (rec[0x98] == front && *(const s16 *)(rec + 0x82) > 0 && rec[0x99] && (s32)rec[0x97] == side)
+                out[n++] = u;
+        }
+        out[n] = -1;
+        return n;
+    }
+#endif
     for (i = 0; i < k; i++) {
         u = ids[i];
         if (x012_field_s16(u, 2) > 0 && x012_field_u8(u, 24) == front && x012_field_u8(u, 25)
@@ -1863,6 +1882,104 @@ static inline __attribute__((always_inline)) s32 x012_relax(s32 n, u32 mv, s32 c
     return 1;
 }
 
+#if OPT_FIX_SLOWDOWN
+/* OPT_FIX_SLOWDOWN: x012_cost_fill with the same writes and result, quicker: the two 0xFFFF fills by words, and each neighbour's step cost
+ * (x012_step_cost / _diag) and its bucket removal and insertion (x012_q_remove / x012_q_push) inline, with the cost table, the height
+ * factors' row for the expanded cell's height and the queue's addresses read once. Cells off the map are read and written at the same
+ * addresses as the original does (the neighbours of a border cell) */
+static inline __attribute__((always_inline)) void x012_fill_ffff(u16 *p, s32 n)
+{
+    s32 i;
+    if (!((u32)p & 3)) {
+        u32 *w = (u32 *)p;
+        for (i = n >> 1; i > 0; i -= 8, w += 8) {
+            w[0] = 0xFFFFFFFF; w[1] = 0xFFFFFFFF; w[2] = 0xFFFFFFFF; w[3] = 0xFFFFFFFF;
+            w[4] = 0xFFFFFFFF; w[5] = 0xFFFFFFFF; w[6] = 0xFFFFFFFF; w[7] = 0xFFFFFFFF;
+        }
+    } else
+        for (i = 0; i < n; i++) p[i] = 0xFFFF;
+}
+
+static inline __attribute__((always_inline)) s32 x012_relax_fast(s32 n, s32 mvflag, s32 c, s32 mp, const u16 *attr, u16 *cost,
+                                                                 const u32 *hrow, const u16 *ct, u8 *qb, u8 *qn, u8 *qp, s32 *pend, s32 diag)
+{
+    s32 cn = *(u16 *)((u8 *)cost + n), nc, a;
+    u32 t, f, st;
+    if (cn < c) return 1;
+    a = *(const s16 *)((const u8 *)attr + n);
+    if (a & 0x80) return 0;                 /* blocked: 0xFFFF, never within mp or below a cost */
+    if (diag && !(u8)a) return 0;
+    t = ct[a & 15];
+    if (t == 0xFFFF) return 0;
+    if (diag) t = (u16)(t * 0x16A) >> 8;
+    f = hrow[(u16)a >> 8];
+    if ((f & 1) && !(a & mvflag)) return 0;
+    st = (f * t) >> 13;
+    if (!st) st = 1;
+    nc = c + (s32)st;
+    if (nc > mp || nc >= cn) return 0;
+    if (cn != 0xFFFF) {
+        s16 prev = *(s16 *)(qp + n), next = *(s16 *)(qn + n);
+        if (prev < 0) *(s16 *)(qb - (prev + 2)) = next;
+        else *(s16 *)(qn + prev) = next;
+        if (next != -1) *(s16 *)(qp + next) = prev;
+        (*pend)--;
+    }
+    {
+        s32 b = (nc * 2) & 0xFFF;
+        s16 head = *(s16 *)(qb + b);
+        *(s16 *)(qn + n) = head;
+        if (head != -1) *(s16 *)(qp + head) = n;
+        *(s16 *)(qp + n) = -b - 2;
+        *(s16 *)(qb + b) = n;
+        (*pend)++;
+    }
+    *(u16 *)((u8 *)cost + n) = nc;
+    return 1;
+}
+
+static s32 x012_cost_fill_fast(s32 x, s32 y, s32 mp, const u16 *attr, u16 *cost, s16 mode)
+{
+    s32 cell = (y * 64 + x) * 2, c, open, k, pend = 1;       /* the cells queued and not yet taken */
+    s16 *head;
+    u32 mv;
+    const u16 *ct = COST_TABLE;
+    u8 *qb, *qn = Q_NEXT, *qp = Q_PREV;
+    x012_fill_ffff(cost, 0x1000);
+    qb = Q_BUCKETS;
+    x012_fill_ffff((u16 *)qb, 0x800);
+    x012_cost_table_build(mode);
+    x012_q_push(cell, 0);
+    *(u16 *)((u8 *)cost + cell) = 0;
+    for (c = 0; c < mp; c++) {
+        head = (s16 *)(qb + ((c * 2) & 0xFFF));
+        cell = *head;
+        if (cell == -1) continue;
+        *head = -1;
+        do {
+            const u32 *hrow;
+            pend--;
+            s32 mvflag;
+            mv = *(const u16 *)((const u8 *)attr + cell);
+            hrow = HEIGHT_F + 128 - (u8)(mv >> 8);
+            mvflag = mv & 0x40;
+            open = 0;
+            for (k = 0; k < 4; k++)        /* -y, +y, -x, +x */
+                if (x012_relax_fast(cell + ((k & 2) ? ((k & 1) ? 2 : -2) : ((k & 1) ? 128 : -128)), mvflag, c, mp, attr, cost,
+                                    hrow, ct, qb, qn, qp, &pend, 0))
+                    open |= (k & 2) ? ((k & 1) ? 8 : 4) : ((k & 1) ? 2 : 1);
+            for (k = 0; k < 4; k++)        /* the diagonals, each when either straight neighbour beside it is open */
+                if (open & (((k & 2) ? 2 : 1) | ((k & 1) ? 8 : 4)))
+                    x012_relax_fast(cell + ((k & 2) ? 128 : -128) + ((k & 1) ? 2 : -2), mvflag, c, mp, attr, cost, hrow,
+                                    ct, qb, qn, qp, &pend, 1);
+            cell = *(s16 *)(qn + cell);
+        } while (cell != -1);
+        if (!pend) break;           /* nothing queued: the buckets left are all empty, the rest of the loop reads them and writes nothing */
+    }
+    return mp;
+}
+#endif
+
 /* export 0: the movement-cost map from (x, y) with mp: cost map cleared to 0xFFFF, the height factors for the mode
  * (0x06070844), then the cells by cost through the bucket queue: each cell's four straight neighbours (-y, +y, -x,
  * +x), then a diagonal when either straight neighbour next to it is open. Costs above mp aren't kept. Returns mp */
@@ -1871,6 +1988,9 @@ ORIG(0x06070AD8) s32 x012_cost_fill(s32 x, s32 y, s32 mp, const u16 *attr, u16 *
     s32 cell = (y * 64 + x) * 2, c, open;
     s16 *head;
     u32 mv;
+#if OPT_FIX_SLOWDOWN
+    return x012_cost_fill_fast(x, y, mp, attr, cost, mode);
+#endif
     x012_map_fill(cost);
     x012_table_fill();
     x012_cost_table_build(mode);

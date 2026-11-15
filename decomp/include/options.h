@@ -476,4 +476,14 @@
 #define OPT_FIX_ACID_BREATH_ELEMENT 0
 #endif
 
+/* X006 0x06046F44 (x006_shade_tiles, the map block's tile shading), X002 0x0602A9AC (x002_members, a force's unit list scan), X012
+ * 0x060747EC (x012_side_units, the units of a side) and 0x06070AD8 (x012_cost_fill, the move-range flood fill): the same results
+ * (the same bytes written, the same values returned) by cheaper code: fewer and wider stores, the shading's tile classes and
+ * counts kept in registers, the unit list read without a call a field, the flood fill's step cost and bucket queue inline with their
+ * tables' addresses hoisted. No work is skipped or spread over frames, so nothing drawn changes; the CPU-bound hitches of the battle
+ * maps (a camera crossing a block, a unit's move range) get shorter. Catalog remove-slowdown (measured 15 Nov 2026) */
+#ifndef OPT_FIX_SLOWDOWN
+#define OPT_FIX_SLOWDOWN 0
+#endif
+
 #endif
