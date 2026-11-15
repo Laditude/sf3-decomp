@@ -587,8 +587,27 @@ ORIG(0x06070A4C) s32 x022_give_item_force(s32 item, s32 msg)
  * the character and the item, jingle 0x108, waited for, the windows closed. Returns the character */
 ORIG(0x06070B14) s32 x022_give_item_to(s32 item, s32 msg, s32 chr)
 {
+#if OPT_FIX_COUNTER_ITEMS
+    /* the Ruins of the Wise gift (this export's only caller) was given to the unit whose turn it was: a boss that fell on its own
+     * turn (or an allied beast) is no receiver. A non-character becomes the character whose counter felled it (the tag
+     * entry 0x7F00 + id of X013's drop list, kept in X002's buffer), else the force leader; a full bag falls to the leader,
+     * then the caller's own HQ branch (-1) */
+    s32 lead = GS[0x100];
+    if (chr > 59) {
+        s16 *l = *(s16 **)0x0602A360;
+        chr = lead;
+        for (; *l != 0 && *l != -1; l++)
+            if (*l >= 0x7F00) chr = *l - 0x7F00;
+    }
+    if (x002_give_member(chr, item) < 0) {
+        if (chr == lead || x002_give_member(lead, item) < 0)
+            return -1;
+        chr = lead;
+    }
+#else
     if (x002_give_member(chr, item) < 0)
         return -1;
+#endif
     if (!msg) {
         x003_msg_arg_set(chr, 1);
         x003_msg_arg_set(item, 2);

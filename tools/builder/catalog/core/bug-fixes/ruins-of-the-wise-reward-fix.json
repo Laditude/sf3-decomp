@@ -3,17 +3,18 @@
   "id": "tp-ruins-of-the-wise-reward-fix",
   "kind": "mod",
   "name": "Hero Test Drops",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "summary": "Bosses in the Scenario 3 heroes test drop their items properly.",
   "applies_to": [
     "S3"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_COUNTER_ITEMS"
   },
   "description": [
-    "Bosses in the Scenario 3 heroes test now give their items properly if they die during their own action.",
+    "Bosses in the Scenario 3 heroes test now give their items properly if they die during their own action: the gift goes to the character who countered, else the force leader, and a full bag sends it to the leader, then HQ.",
     "In the translation patcher this is \"Ruins of the Wise Reward Fix\": The Ruins of the Wise give their reward even when the boss falls on its own turn."
   ],
   "x-type": "Battle",
@@ -21,5 +22,15 @@
     "translation_patcher_item": "Ruins of the Wise Reward Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "14 Nov 2026 (the user, open questions 16): the item goes to the last attacker; if their bag is full, to the force leader; if the leader's is full, to HQ. A boss that dies on its own turn with no counter (poison, say): the last attacker is the last force member who damaged it."
+  "changes": [
+    "The gift of a boss that falls on its own turn goes to the character who countered, else the force leader (full bag: the leader, then HQ)"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_COUNTER_ITEMS"
+  ],
+  "x-decided": "14 Nov 2026 (the user, open questions 16): the item goes to the last attacker; if their bag is full, to the force leader; if the leader's is full, to HQ. A boss that dies on its own turn with no counter (poison, say): the last attacker is the last force member who damaged it.",
+  "x-built": "15 Nov 2026: the same engine switch as fix-counter-item-loss, FIX_COUNTER_ITEMS: X022 0x06070B14 (x022_give_item_to) turns a non-character receiver into the countering character (the tag entry in the drop list), else the force leader, and a full bag falls to the leader, then the gift's own HQ branch. The ten scene files stay untouched. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

@@ -3,9 +3,9 @@
   "id": "tp-difficulty-fix",
   "kind": "mod",
   "name": "Difficulty Order",
-  "status": "planned",
+  "status": "available",
   "order": 50,
-  "summary": "The difficulty levels are reordered for clarity.",
+  "summary": "The difficulty menu's Hard and Harder play the difficulty their names say.",
   "applies_to": [
     "S1",
     "S2",
@@ -13,7 +13,8 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_DIFFICULTY_ORDER"
   },
   "description": [
     "The difficulty levels are reordered for clarity.",
@@ -24,5 +25,15 @@
     "translation_patcher_item": "Difficulty Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "12-13 Nov 2026 (the user, item sheet): the difficulty order was swapped by accident (Hard and Harder): fix the order; keep the Standard/Hard/Harder/Insane wording and the original values. A change mid-battle works as in the original: the AI uses the new level at once, and stats are recalculated the default way (after casting Egress and re-entering). \"Casting Return\" = Egress (a translation issue). Definitive keeps the normal 4 options; customising is the Difficulty Config mod; open without a finished save is the QoL item (Difficulty options and sound test). Q3 (13 Nov, chat): in Definitive the next campaign keeps the difficulty you were playing on (one setting carried through)."
+  "changes": [
+    "The menu's Hard and Harder entries set the flags the other way round, so each name gets its intended difficulty"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_DIFFICULTY_ORDER"
+  ],
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): the difficulty order was swapped by accident (Hard and Harder): fix the order; keep the Standard/Hard/Harder/Insane wording and the original values. A change mid-battle works as in the original: the AI uses the new level at once, and stats are recalculated the default way (after casting Egress and re-entering). \"Casting Return\" = Egress (a translation issue). Definitive keeps the normal 4 options; customising is the Difficulty Config mod; open without a finished save is the QoL item (Difficulty options and sound test). Q3 (13 Nov, chat): in Definitive the next campaign keeps the difficulty you were playing on (one setting carried through).",
+  "x-built": "15 Nov 2026: engine switch FIX_DIFFICULTY_ORDER (decomp/include/options.h), X018 0x060895C8 (x018_options). What was swapped: X012 reads flag 0x11D as difficulty 1 and 0x11C as 2, but the menu set 0x11C for its second entry and 0x11D for its third; the labels and the values stay, the menu's flag mapping is swapped (and its read-back). A save made on the original's Hard now shows Harder and plays the same. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

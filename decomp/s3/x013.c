@@ -419,6 +419,9 @@ ORIG(0x060825CC) s32 x013_is_healer_class(s32 cls)
 {
     if (cls == 3 || cls == 6 || cls == 35 || cls == 38 || cls == 52 || cls == 54 || cls == 62 || cls == 88
         || cls == 95 || cls == 103 || cls == 75 || cls == 80) return 1;
+#if OPT_FIX_HEALER_CLASSES
+    if (cls == 0x4E || cls == 0x6B) return 1;               /* Irene's final class, Jane's (Premium Disc) */
+#endif
     return 0;
 }
 
@@ -2527,9 +2530,27 @@ ORIG(0x0608009C) s32 x013_ko(s32 unit)
     s32 ret = 0, i = x013_snap_find(unit), k, item = 0;
     u8 *r = s3_unit_record(unit);
     s16 *p;
+#if OPT_FIX_COUNTER_ITEMS
+    s32 atk = ACT_ATTACKER;
+#define KILLER atk
+#else
+#define KILLER ACT_ATTACKER
+#endif
     if (!x013_is_character(ACT_ATTACKER)) {
-        if (*(s16 *)(MEM32(0x0602A054) + 24) != 103) return 0;
-        if (U_CLASS(s3_unit_record(ACT_ATTACKER)) != 181) return 0;
+#if OPT_FIX_COUNTER_ITEMS
+        /* the acting unit fell to a counter: the character who countered is the killer; a tag entry names it in the drop list
+         * (X007 gives the list's items to it, X022 the Ruins of the Wise gift) */
+        if (unit == ACT_ATTACKER && ACT_COUNTER && SNAP_HP(i) <= 0 && x013_is_character(ACT_TARGET)) {
+            atk = ACT_TARGET;
+            p = (s16 *)DROP_PTR;
+            DROP_PTR = (u32)(p + 1);
+            *p = 0x7F00 + ACT_TARGET;
+        } else
+#endif
+        {
+            if (*(s16 *)(MEM32(0x0602A054) + 24) != 103) return 0;
+            if (U_CLASS(s3_unit_record(ACT_ATTACKER)) != 181) return 0;
+        }
     }
     if (U_4C(r) == 14) {
         if (!*(s16 *)(r + 0x30)) return 0;
@@ -2565,18 +2586,18 @@ ORIG(0x0608009C) s32 x013_ko(s32 unit)
     }
     if (SNAP_HP(i) > 0) return 0;
     VAR16S(0x06087F3C)++;
-    if (s3_unit_record(ACT_ATTACKER)[0x96] == 1) return 0;
+    if (s3_unit_record(KILLER)[0x96] == 1) return 0;
     item = *(s16 *)(r + 0x4A);
     if (item == -1 || item == 0) return 0;
     if (DROP_N) return 0;
-    if (s1st_random(((s16 *)0x06086A12)[U_4C(r) - x013_support_bonus(ACT_ATTACKER, 6)])) return 0;
+    if (s1st_random(((s16 *)0x06086A12)[U_4C(r) - x013_support_bonus(KILLER, 6)])) return 0;
     p = (s16 *)DROP_PTR;
     DROP_PTR = (u32)(p + 1);
     *p = *(s16 *)(r + 0x4A);
     DROP_N++;
     x002_item_remove(unit, 0);
     if (s3_unit_record(unit)[0x46] == 1) {
-        x013_cmd2(36, ACT_ATTACKER);
+        x013_cmd2(36, KILLER);
         x013_cmd2(38, *(s16 *)(r + 0x4A));
         x013_cmd31(0x923);
     } else {
@@ -2585,6 +2606,7 @@ ORIG(0x0608009C) s32 x013_ko(s32 unit)
         x013_cmd31(0x91E);
     }
     return 0;
+#undef KILLER
 }
 
 /* ---- batch 35 ---------------------------------------------------------------------------------------------- */

@@ -3,22 +3,26 @@
   "id": "fix-counter-item-loss",
   "kind": "mod",
   "name": "Counter kills drop items",
-  "status": "planned",
+  "status": "available",
   "order": 14,
-  "summary": "A monster killed by a counter (or on an AI ally's turn) drops its item, and the Ruins of the Wise gifts reach the character who earned them.",
+  "summary": "A monster killed by a counter drops its item, and the Ruins of the Wise gift reaches a character.",
   "description": [
-    "In the original, a monster that dies on its own turn, for example to a counter, never drops its item, and the Ruins of the Wise boss gift goes into the dead boss's bag. With this fix the character who countered receives the item; in the Ruins of the Wise a full bag sends it to HQ. If the boss dies on its own turn without a counter, the gift goes to HQ."
+    "In the original, a monster that dies on its own turn, for example to a counter, never drops its item, and the Ruins of the Wise boss gift goes into the dead boss's bag. With this fix the character who countered receives the item. A full bag sends it to the force leader, and a full leader's bag to HQ. If the Ruins boss dies on its own turn without a counter (poison, say), the game has no record of who damaged it last, so the gift goes to the force leader (then HQ)."
   ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_COUNTER_ITEMS"
+  },
   "changes": [
-    "Item drops and the Ruins of the Wise gifts when a monster dies on its own turn",
-    "Ruins of the Wise: the gift goes to HQ when the receiver's bag is full",
-    "Ruins of the Wise: the gift goes to HQ when the boss dies on its own turn without a counter"
+    "A monster felled by a counter on its own turn drops its item to the character who countered (full bag: the force leader, then HQ)",
+    "Ruins of the Wise: the gift goes to the character who countered, else the force leader; a full bag sends it to the leader, then HQ"
   ],
   "discs": [
     "S3"
   ],
-  "source": {
-    "type": "sf3sync"
-  },
-  "x-decided": "14 Nov 2026 (the user, open questions 16): the item goes to the last attacker; if their bag is full, to the force leader; if the leader's is full, to HQ. A boss that dies on its own turn with no counter (poison, say): the last attacker is the last force member who damaged it."
+  "switches": [
+    "FIX_COUNTER_ITEMS"
+  ],
+  "x-decided": "14 Nov 2026 (the user, open questions 16): the item goes to the last attacker; if their bag is full, to the force leader; if the leader's is full, to HQ. A boss that dies on its own turn with no counter (poison, say): the last attacker is the last force member who damaged it.",
+  "x-built": "15 Nov 2026: engine switch FIX_COUNTER_ITEMS (decomp/include/options.h): X013 0x0608009C (x013_ko; a counter kill puts a tag entry 0x7F00 + the countering character in the drop list and rolls the drop for that character), X007 0x0605BF1C (x007_items_receive: the items after a tag go to that character, then the force leader, then the deals), X022 0x06070B14 (x022_give_item_to, the Ruins gift's only caller). The same switch serves tp-ruins-of-the-wise-reward-fix. A monster killed on an AI ally's turn is not changed (not decided). Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
 }

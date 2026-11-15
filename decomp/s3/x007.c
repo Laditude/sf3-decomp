@@ -940,6 +940,11 @@ ORIG(0x06056698) s32 x007_unit_sound(s32 id)
     if (id <= 59) {
         nib = x002_nibble_stub(id << 2);
         snd = t[(nib & 3) * 3 + x002_class_tier_stub(id)];
+#if OPT_FIX_UNPROMOTED_MUSIC
+        /* the first tier gets S2's unpromoted track (0x01 for forces 0 and 1, 0x03 for force 2) while the table gives it the promoted one */
+        if (!x002_class_tier_stub(id) && (nib & 3) < 3 && t[(nib & 3) * 3] == t[(nib & 3) * 3 + 1])
+            snd = (nib & 3) == 2 ? 3 : 1;
+#endif
         if (id == 58) snd = 56;
     } else {
         r = x002_record_stub(id);
@@ -2188,8 +2193,35 @@ ORIG(0x0605BF1C) s32 x007_items_receive(s32 unit)
 {
     s16 *pp = *(s16 **)0x0602A360;
     s32 it, k, bk, w;
+#if OPT_FIX_COUNTER_ITEMS
+    s32 tagged = 0, dst;
+#endif
     while ((it = *pp) != 0) {
         pp++;
+#if OPT_FIX_COUNTER_ITEMS
+        /* a tag entry (X013 x013_ko, 0x7F00 + character) names the character whose counter felled the acting monster: the items
+         * after it go to that character; a full bag sends them to the force leader (game state +0x100), a full leader's to the deals (HQ) */
+        if (it >= 0x7F00) {
+            unit = it - 0x7F00;
+            tagged = 1;
+            continue;
+        }
+        if (tagged) {
+            dst = unit;
+            if (*(s16 *)(x002_record_stub(dst) + 54)) dst = GS[0x100];
+            if (*(s16 *)(x002_record_stub(dst) + 54)) {
+                x003_msg_arg_set(it, 2);
+                x003_say(0x976, 0xA0, 0x98, 1);
+                x002_deal_add(it);
+                continue;
+            }
+            x003_msg_arg_set(it, 2);
+            x003_msg_arg_set(dst, 1);
+            x003_say(0x973, 0xA0, 0x98, 1);
+            x002_give_item(dst, it);
+            continue;
+        }
+#endif
         if (!*(s16 *)(x002_record_stub(unit) + 54)) {
             x003_msg_arg_set(it, 2);
             x003_msg_arg_set(unit, 1);
