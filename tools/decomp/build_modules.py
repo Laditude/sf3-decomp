@@ -53,6 +53,12 @@ KEEP_ORIGINAL = {
 }
 
 
+def originals():
+    """the folder of the original files the builds start from: S3's (Work/S3), or BUILD_ORIGINALS (15 Nov 2026: the
+    Premium Disc Standalone's S3-layout files made from the PD disc, tools/decomp/pd_base.py, docs/PD_STANDALONE.md)"""
+    return os.environ.get('BUILD_ORIGINALS') or os.path.join(WORK, 'S3')
+
+
 def ovl_range(path):
     """[lo, hi) of a hybrid's overflow file ('OVL1', u32 address, bytes), or None"""
     if not os.path.exists(path): return None
@@ -79,7 +85,7 @@ def main():
     man, bad = [], 0
     for m in want:
         base, ovl = MODULES[m]
-        orig = os.path.join(WORK, 'S3', m + '.BIN')
+        orig = os.path.join(originals(), m + '.BIN')
         out = os.path.join(a.out, m + '.BIN')
         cmd = [sys.executable, '-I', os.path.join(HERE, 'hybrid.py'), orig, f'{base:08X}',
                os.path.join(ROOT, 'decomp', 's3', m.lower() + '.c'), out, '--report', out + '.txt']

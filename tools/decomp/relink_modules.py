@@ -90,7 +90,7 @@ class Mod:
     def __init__(self, name, packed=PACKED):
         self.name = name
         self.base, _ = build_modules.MODULES[name]
-        self.data = open(os.path.join(WORK, 'S3', name + '.BIN'), 'rb').read()
+        self.data = open(os.path.join(build_modules.originals(), name + '.BIN'), 'rb').read()   # S3's (or BUILD_ORIGINALS)
         self.end = self.base + len(self.data)
         self.c_file = os.path.join(ROOT, 'decomp', 's3', name.lower() + '.c')
         self.sources = includes_of(self.c_file)
