@@ -166,6 +166,7 @@ ORIG(0x0603E2C8) void x005_vm_task(void);
 #if OPT_FIRST_PERSON
 ORIG(0x0603D0A0) u32 x005_fp_input(void);
 ORIG(0x0603EA70) void x005_fp_view(u32 mask);
+ORIG(0x0603EB48) void x005_fp_windows(u8 *gs);
 #endif
 ORIG(0x0603EBAC) void x005_obj_set_pos(u8 *o, s32 x, s32 y, s32 z);
 ORIG(0x0603EBD0) void x005_obj_move_to(u8 *o, s32 x, s32 y, s32 z);
@@ -1355,13 +1356,14 @@ ORIG(0x0603D0A0) u32 x005_fp_input(void)
  * or a scripted camera, flags 0x10C and 0x10D, has the camera) the eye put at the object the camera follows, 32 units up (its own
  * sprite there is at the eye, so not drawn), and the point it looks at 256 ahead and 16 down (about 3.6 degrees), the way the
  * camera faces (its yaw, which L and R turn). The camera's angles stay its own (X006 draws from the two points; its ground
- * plane's set-up stalled the game with the pitch level, 15 Nov 2026) */
+ * plane's set-up stalled the game with the pitch level, 15 Nov 2026). X011's info windows first (x005_fp_windows) */
 HELPER(0x0603EA70)
 ORIG(0x0603EA70) void x005_fp_view(u32 mask)
 {
     u8 *gs = (u8 *)MEM32(0x0602A054), *o = (u8 *)MEM32(CAMERA_TARGET);
     s32 w[3], k, p;
     MEM16(gs + 0x10A) = mask;
+    x005_fp_windows(gs);
     if (gs[0x11E] != 3 || !o || gs[0x350 + (0x10C >> 3)] & 0x30 || gs[0x350 + (0x116 >> 3)] & 1 << (0x116 & 7))
         return;
     s1st_15676();
@@ -1372,6 +1374,24 @@ ORIG(0x0603EA70) void x005_fp_view(u32 mask)
         p = MEM32(o + 12 + 4 * k) - (k == 1 ? 0x200000 : 0);
         MEM32(CAMERA_POS + 4 * k) = p;
         MEM32(CAMERA_AT + 4 * k) = p + w[k];
+    }
+}
+
+/* OPT_FIRST_PERSON, each frame from x005_fp_view (in the dead tail of x005_vm_task's slot, after it): the battle's info windows,
+ * X011's unit status windows (side 0 at y 39, side 1 at y 201) and its land effect window (y 39), 34 high all, moved 1,024 to
+ * the left in first person (camera mode GS +0x11E = 3, which is 0 outside a battle) and back after it: off screen, X003 drawing
+ * them and their shading there (its spans clamped to the left edge, empty). Found among X003's 12 windows (0x0603BEC0, 56
+ * bytes: +4 in use, +10 height, +12 / +14 centre) by height and row, so not through X011's pointers, which outlive a window.
+ * A new one opens from zero size and is moved before it shows. The action menu and messages are other windows and stay */
+HELPER(0x0603EB48)
+ORIG(0x0603EB48) void x005_fp_windows(u8 *gs)
+{
+    u8 *w;
+    s32 x, d = gs[0x11E] == 3 ? -1024 : 1024;
+    for (w = (u8 *)0x0603BEC0; w < (u8 *)0x0603BEC0 + 12 * 56; w += 56) {
+        x = MEMS16(w + 12);
+        if (MEM32(w + 4) && MEMS16(w + 10) == 34 && (MEMS16(w + 14) == 39 || MEMS16(w + 14) == 201) && (x < -512) == (d > 0))
+            MEM16(w + 12) = x + d;
     }
 }
 #endif

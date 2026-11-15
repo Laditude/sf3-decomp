@@ -517,16 +517,17 @@
 #endif
 
 /* X005 0x0603E2C8 (x005_vm_task, around its call of the camera's frame 0x06040BFC, which stays the original's) and X006 0x0604775C
- * (x006_view_window), 0x06044E44 (x006_frame): a first-person camera in battle. X, Y and Z pressed together turn it on or off
+ * (x006_view_window), 0x06044E44 (x006_frame); helpers in X005, X006 and X003 (x003_task's tail): a first-person camera in battle. X, Y and Z pressed together turn it on or off
  * (camera mode GS +0x11E = 3; mode 0 again outside a battle); the eye at the unit or cursor the camera follows, 32 units up,
  * looking 256 ahead and 16 down the way the camera faces, so L and R turn it as before and the pad moves as before; X (the zoom)
  * doesn't step the camera mode then. The map's 8 x 8 drawn blocks centred 448 units ahead, not 704, so the ground at the unit's
- * feet is drawn. Above the horizon, on the back screen (one colour a line in 1ST's back-colour slot 0x25E59E00, put back to its
- * one black colour when first person is off): the indoor battles (data/first_person_indoor.csv -> decomp/include/
- * first_person_indoor.h, by battle id) a dim grey vault under a ceiling of their own floor blocks, flattened, 80 units above the
- * eye, those within 768 units ahead; every other map a sky, deep blue to pale at the horizon (a map's scrolling plane, header
- * byte 0 bit 3, is a ground: the sea, mist). Story cutscenes (flag 0x116) and scripted cameras (flags 0x10C, 0x10D) keep their
- * own view. Catalog first-person-camera */
+ * feet is drawn. X011's unit status and land effect windows moved off screen while it is on (the menus stay). Above the
+ * horizon, on the back screen (one colour a line in 1ST's back-colour slot 0x25E59E00, put back to its one black colour when
+ * first person is off), by battle id (data/first_person_indoor.csv, data/first_person_night.csv -> decomp/include/
+ * first_person.h): indoors a dim grey vault under a ceiling of the floor's own blocks, flattened, 80 units above the eye, those
+ * within 768 units ahead; at night a dark navy sky; every other battle a day sky, deep blue to pale at the horizon (a map's
+ * scrolling plane, header byte 0 bit 3, is a ground: the sea, mist). Story cutscenes (flag 0x116) and scripted cameras (flags
+ * 0x10C, 0x10D) keep their own view. Catalog first-person-camera */
 #ifndef OPT_FIRST_PERSON
 #define OPT_FIRST_PERSON 0
 #endif
