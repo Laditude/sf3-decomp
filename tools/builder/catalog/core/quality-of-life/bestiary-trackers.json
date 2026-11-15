@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "bestiary-trackers",
+  "kind": "mod",
+  "status": "planned",
+  "order": 70,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "requires": [
+    "hq-bestiary"
+  ],
+  "x-decided": "15 Nov 2026 (the user): a separate QoL mod (separate because it needs new counters and hooks, so it carries more risk): the right half of the Bestiary's status record shows Damage Dealt, Damage Taken, Defeated, and Losses (the names of the player's units this monster type has killed). Feasibility and save cost to be checked."
+}

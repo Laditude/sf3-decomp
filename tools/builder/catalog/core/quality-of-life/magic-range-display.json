@@ -1,0 +1,17 @@
+{
+  "format": 2,
+  "id": "magic-range-display",
+  "kind": "mod",
+  "status": "planned",
+  "order": 55,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-decided": "15 Nov 2026 (the user): show the range of a caster's spells on the battle map in a different colour (a dark, muted red by default; the colour-blind palette's counterpart to be decided)."
+}

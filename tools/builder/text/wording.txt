@@ -89,6 +89,9 @@ item.base.limit.save.label	Save size
 item.base.limit.save.note	One save takes 421 of the internal memory's 510 blocks, as the original.
 item.base.name	Base
 item.base.summary	The original Scenario 3, rebuilt from the project's source code with nothing changed. The builder's default.
+item.bestiary-trackers.description	Adds to the Bestiary's status record: the damage the monster type has dealt and taken, how many you have defeated, and the names of your units it has killed. Needs the HQ Bestiary.
+item.bestiary-trackers.name	Bestiary Trackers
+item.bestiary-trackers.summary	The Bestiary keeps a record of each monster type's battles with your force.
 item.blacksmith-choice.description	You choose what to have made at the blacksmith.
 item.blacksmith-choice.name	Blacksmith Choice
 item.blacksmith-choice.summary	Choose from the blacksmith.
@@ -436,6 +439,9 @@ item.looping-music.summary	The music continues from where it left off before a c
 item.magic-randomizer.description	Randomizes the magic that characters learn.
 item.magic-randomizer.name	Magic Randomizer
 item.magic-randomizer.summary	Randomizes the magic that characters learn.
+item.magic-range-display.description	On the battle map, the range of a caster's spells is shown in its own colour (a dark, muted red), next to the move and attack ranges.
+item.magic-range-display.name	Magic Range Display
+item.magic-range-display.summary	Shows how far a caster's spells reach, in a colour of its own.
 item.missing-weapons.description	Adds items that were removed from SF3 back in appropriate places.
 item.missing-weapons.name	Missing Weapons
 item.missing-weapons.summary	Adds items that were removed from SF3 back in appropriate places.

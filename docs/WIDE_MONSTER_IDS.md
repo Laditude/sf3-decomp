@@ -697,6 +697,8 @@ A row is 0x4C bytes (X019's, `tools/data/monsters.py` layout); X012 copies its f
 
 **Special variants in one battle (checked 15 Nov 2026, Work/analysis/special_variant_battles_2026-11-15.md):** only PD battle 122 (X1BTLP02) places two variants of a special base together: Yasha 0xEA and 0xF2, where the PD's id 0xB9 (S3's Fortress Gate id) carries the boss rule (x013_snapshot). Keep the original: that Yasha is its own variant with the boss rule as a bit of the type row's `flags`, so merging PD ids 0x9D and 0xB9 neither spreads nor drops it. S1 battle 1 and S2 battle 41 (two Masked Monk variants) only look special because S1/S2 ids 0x57 and 0x76 equal S3 special ids: no rule applies there. The six Thief ids {0x47, 0x7B-0x7F} that X1BTL306 and X1BTL203 take off the field fold into one Thief base: never give a Thief variant the neutral id. No battle depends on the unknown-look folding assumption. Monsters made at run time by scene scripts are not covered.
 
+**Decided 15 Nov 2026 (the user):** no 'all but one' fallback: in the safe route the battle check refuses a battle that puts two variants of a special base together (with the wide-id Extension on there is no such limit). The PD Yasha's boss rule becomes a bug fix (catalog pd-yasha-boss-rule-fix), so no original battle is refused. Thief variants: up to six in one battle can each take one of the game's six Thief ids.
+
 ### 9.5 The data format (the same for the safe route and the wide route)
 
 Section 6's type row splits in two. A **base row**: `base_id` (u16), `legacy_id` (u8), `name`, `sprite_sheet`, `hud_figure`,
