@@ -73,6 +73,11 @@ The builder has six tabs:
 | **Patch an image** | Planned: change the mods on an image the builder already made. Lists the images it has made |
 | **Settings** | The emulator for test-play (below) |
 
+**The builder's wording is in one file.** Every label, button, message and help text, and the name, summary and description
+of every template and mod, is in `tools/builder/text/wording.xlsx` (sheet "Wording"). Edit the Text column, save, and
+refresh the builder's page: the new words show without restarting. Keep `{name}`-style marks in a text (the builder fills them
+in), keep the Key column as it is, and run `python tools/builder/wording.py dump` afterwards to refresh the `wording.txt` mirror.
+
 ### The Build wizard
 
 The Build tab is a wizard. A header shows the step's title, "Step N of 5", the five steps as buttons you can jump between, and the language the build's text will be (**Text: English** or **Japanese**). A footer has **Previous** and **Next**. The address names the step (`#build/link`, `#build/mods`, `#build/review`, `#build/build`, `#build/play`), so a reload stays where you were. The other tabs (Randomizer, Editors, Discs, Patch an image, Settings) stay in the bar above. The template choice is part of step 1 rather than a step of its own.
