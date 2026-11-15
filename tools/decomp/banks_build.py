@@ -351,6 +351,12 @@ def fresh_new():
     for d in ('tools', 'emu', 'patches'):
         if not os.path.exists(os.path.join(NEW, d)):
             shutil.copytree(os.path.join(REF, d), os.path.join(NEW, d), ignore=shutil.ignore_patterns('__pycache__'))
+    # the module build chain at its current version (15 Nov 2026): the frozen copy's hybrid.py and relink_modules.py predated
+    # DATA_AT, so a switch whose data is a DATA_AT patch (FIX_ACID_BREATH_ELEMENT, FIX_KRAKEN_SLOW) was silently left out of
+    # the relinked modules. Their changes are additive (the scene tools import hybrid and keep working); the scene analysis
+    # (scenes.py) stays frozen
+    for f in ('hybrid.py', 'relink_modules.py', 'build_modules.py'):
+        shutil.copy2(os.path.join(ROOT, 'tools', 'decomp', f), os.path.join(NEW, 'tools', 'decomp', f))
     dst = os.path.join(NEW, 'decomp')
     if os.path.exists(dst): shutil.rmtree(dst)
     shutil.copytree(os.path.join(ROOT, 'decomp'), dst, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
@@ -368,6 +374,12 @@ def build(copy, what, out, opt=False):
         cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
                '--out', out]
         rc = run(cmd, os.path.join(out, 'build.log'), extra)
+        if opt and rc:                    # a module whose switch code outgrows its packed place fails here (x002, x013 with
+            log = open(os.path.join(out, 'build.log'), encoding='utf-8', errors='replace').read()   # their switches): the
+            fails = re.findall(r'^(\S+): FAILED .*carries build option code', log, re.M)             # relink step takes
+            if fails and len(fails) == len(re.findall(r'^\S+: FAILED', log, re.M)):                 # those, the packed ones
+                print(f'{", ".join(fails)}: not packable with the switches (relink builds them); the others built')   # are 1ST's
+                rc = 0
         if opt and not rc: stamp(out)
         return rc
     extra.update(SCENES_OUT=out, SCENES_PACK='1')
@@ -500,6 +512,7 @@ def relink(a):
     pins = {m: v.get('pins', []) for m, v in json.load(open(os.path.join(WORK, 'decomp_build', 'S3', 'modules_relinked',
                                                                          'scan.json')))['modules'].items()}
     man, bad = [], {}
+    for f in glob.glob(os.path.join(out, '*.BIN*')): os.remove(f)      # (a module that fails below keeps no older build)
     for m in sorted(build_modules.MODULES):
         if m == '1ST': continue
         try:
@@ -1213,6 +1226,17 @@ def image(a):
                          ('the relinked modules', os.path.join(BANKS, 'new_opt', 'relinked')),
                          (f'the {SCEN} scene files', os.path.join(BANKS, 'new_opt', SCEN)), ('the bank files', OUT_BANKS)):
         check_stamp(folder, what, rep)
+    # every engine module a switch that is on tests must be in the relinked set (1ST: the packed build): a module that
+    # stays the disc's would silently lack the switch
+    sys.path.insert(0, HERE)
+    import option_index
+    done = {m['module'] for m in json.load(open(os.path.join(BANKS, 'new_opt', 'relinked', 'manifest.json')))} | {'1ST'}
+    idx_ = option_index.index()
+    lack = {n: sorted(set(idx_.get(n, {}).get('modules', [])) - done) for n in on_switches()}
+    lack = {n: m for n, m in lack.items() if m}
+    if lack: sys.exit('modules not relinked with their switches (the image would lack them): ' +
+                      '; '.join(f'{n}: {" ".join(m)}' for n, m in sorted(lack.items())) +
+                      '. See new_opt/relinked build log (relink: "NOT RELINKED")')
     for p in sorted(glob.glob(os.path.join(BANKS, 'new_opt', 'relinked', '*.BIN'))) + ['1ST.BIN']:
         n = os.path.basename(p)
         if n in s3.values(): replace[n] = module_of(n)

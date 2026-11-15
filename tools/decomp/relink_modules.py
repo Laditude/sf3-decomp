@@ -527,6 +527,21 @@ def save_mac_asm(x, obj, work):
 SOFT_PINS = set()                                    # relink(): pins only for a fall-through
 
 
+def pin_grows(x, a, sz, hi, islands, lab):
+    """a pinned function whose C is larger than its original slot (15 Nov 2026: a build switch's code in a function other
+    modules call by address, X013's x013_ko with FIX_COUNTER_ITEMS) stays at its address when the bytes after the slot are
+    free to take: inside the region, no island there, and overwritten by the same files as its own slot (the other pins
+    are checked once all are placed, check_pins). The function after it moves on, as it does for any other"""
+    end = a + sz
+    return end <= hi and not any(s < end and a < e for s, e, _ in islands) and lab(a, end) <= lab(a, x.c[a]['slot'])
+
+
+def check_pins(fixed, pins, place):
+    """no two fixed ranges (islands, pinned functions) overlap"""
+    for (s1, e1), (s2, e2) in zip(fixed, fixed[1:]):
+        if s2 < e1: raise RelinkError(f'pinned functions or islands overlap: {s1:08X}-{e1:08X} and {s2:08X}-{e2:08X}')
+
+
 def layout(x, secs, pins, lo, hi, islands):
     """{section: address}: the C functions one after another in the original's order from lo, each at its section's
     alignment, around the islands (fixed bytes) and the pinned functions (at their own addresses). A function goes
@@ -544,11 +559,13 @@ def layout(x, secs, pins, lo, hi, islands):
             if sz > x.c[a]['slot'] - a:
                 if a in SOFT_PINS: print(f'{a:08X}: original code falls into it, but its C ({sz} bytes) is larger '
                                          f'than its slot ({x.c[a]["slot"] - a}): not pinned'); continue
-                raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C ({sz} bytes) is larger '
-                                  f'than its slot ({x.c[a]["slot"] - a})')
+                if not pin_grows(x, a, sz, hi, islands, lab):
+                    raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C ({sz} bytes) is larger '
+                                      f'than its slot ({x.c[a]["slot"] - a})')
             place[n] = a
             fixed.append((a, a + sz))
     fixed.sort()
+    check_pins(fixed, pins, place)
     starts = [s for s, _ in fixed]
     at = lo
     for n, (sz, al) in sorted(secs.items(), key=lambda kv: int(kv[0].split('.')[2], 16)):
@@ -589,11 +606,13 @@ def layout_fit(x, secs, pins, lo, hi, islands):
             if sz > x.c[a]['slot'] - a:
                 if a in SOFT_PINS: print(f'{a:08X}: original code falls into it, but its C ({sz} bytes) is larger '
                                          f'than its slot ({x.c[a]["slot"] - a}): not pinned'); continue
-                raise RelinkError(f'{a:08X} is pinned (named by address) but its C ({sz} bytes) is larger than its slot '
-                                  f'({x.c[a]["slot"] - a})')
+                if not pin_grows(x, a, sz, hi, islands, lab):
+                    raise RelinkError(f'{a:08X} is pinned (named by address) but its C ({sz} bytes) is larger than its slot '
+                                      f'({x.c[a]["slot"] - a})')
             place[n] = a
             fixed.append((a, a + sz))
     fixed.sort()
+    check_pins(fixed, pins, place)
     # the free parts, cut where the files overwriting the module change (each part one overwrite set)
     cuts = sorted({lo, hi} | {c for s, e, w in parts for c in (s, e) if lo < c < hi})
     free, cur = [], lo
