@@ -666,3 +666,13 @@ dialog.modal.pause { width: min(640px, calc(100vw - 32px)); max-width: min(640px
 .pause-from { font-size: 12px; color: var(--text-2); margin-top: 2px; }
 .pause-info { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; margin-top: 4px; }
 .pause-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+dialog.modal.confirm-build { width: min(560px, calc(100vw - 32px)); max-width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+.confirm-build h4 { margin: 12px 0 6px; }
+.cb-req { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; }
+.cb-req dt { color: var(--text-2); }
+.cb-req dd { margin: 0; font-weight: 600; }
+.cb-mods { max-height: 220px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+.cb-group + .cb-group { margin-top: 8px; }
+.cb-gname { font-weight: 600; }
+.cb-names { color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }

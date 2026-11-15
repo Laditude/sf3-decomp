@@ -1057,6 +1057,23 @@ ui.bars.whether_the_build_needs_the_ram	whether the build needs the RAM cartridg
 ui.build.and_more_more	and {more} more
 ui.build.build_the_image	Build the image
 ui.build.building	Building...
+ui.build.confirm.back	Back
+ui.build.confirm.build	Build
+ui.build.confirm.disc_space	Disc space
+ui.build.confirm.intro	Check what the {template} build needs and the mods it uses before it starts.
+ui.build.confirm.mods_in_use	Mods in use ({count})
+ui.build.confirm.needed	needed
+ui.build.confirm.no_mods	No mods are switched on: this build keeps the original.
+ui.build.confirm.not_needed	not needed
+ui.build.confirm.ram_cartridge	4 MB RAM cartridge
+ui.build.confirm.requirements	What it needs
+ui.build.confirm.save_size	Save size
+ui.build.confirm.size_mib	{size} MiB
+ui.build.confirm.size_saved_to	{size}, saved to the {where}
+ui.build.confirm.spare_ram	Spare RAM used
+ui.build.confirm.target	Runs on
+ui.build.confirm.title	Build this image?
+ui.build.confirm.used_of_spare	{used} of {spare}
 ui.build.count_changes_on_built_for_target	{count} changes on; built for {target}.
 ui.build.name_is_planned	{name} is planned
 ui.build.writes_a_cue_and_its_bin	Writes a .cue and its .bin tracks you can open in an emulator.
