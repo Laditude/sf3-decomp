@@ -78,6 +78,8 @@ MASTER_STACK = (0x060FE000, 0x060FFC00)  # the master CPU's frames in play (ENGI
 # isn't recorded; the original calls them where GCC shifts in line or the other way round (X014 0x06092D48's >> 10,
 # 28 Oct 2026). Their results still show in what follows
 PURE_SHIFTS = (0x06020DC0, 0x06020E10)
+FOLD_STACK_WRITES = [True]                # --raw-writes turns it off: a word that only looks like a stack address (packed bytes)
+PURE_EXTRA = set()                        # --pure: entries of other register-only callees (the C may shift in line)
 RAM = [(0x06000000, 0x06100000), (0x00200000, 0x00300000), (0x02400000, 0x02800000),   # work RAM H/L, cartridge,
        (0x00000000, 0x00100000)]          # and the BIOS ROM range (not writable; reached through invalid pointers)
 IO_MAX = 1_000_000                        # hardware writes recorded per run (in order, compared as prefixes)
@@ -617,7 +619,7 @@ class Runner:
             if sp - 0x4000 <= a < sp + 0x400: return
             v &= M32
             if any(lo <= a < hi for lo, hi in RAM):
-                if n == 4 and stack(v) == 'stack':  # a pointer into a frame kept in RAM counts as equal, as in calls
+                if n == 4 and FOLD_STACK_WRITES[0] and stack(v) == 'stack':  # a pointer into a frame kept in RAM counts as equal, as in calls
                     for k in range(4): mem[a + k] = 'stack'      # (X014 keeps one to its caller's light vector at
                     return                                       # 0x0609CF64, 28 Oct 2026)
                 for k in range(n): mem[a + k] = (v >> (8 * (n - 1 - k))) & 0xFF
@@ -626,7 +628,7 @@ class Runner:
         def eh(pc):
             lp = last[0]; last[0] = pc
             if lp is not None and inside(lp) and not inside(pc) \
-                    and pc != c.pr and not PURE_SHIFTS[0] <= pc < PURE_SHIFTS[1]:  # a call or a tail jump out
+                    and pc != c.pr and not PURE_SHIFTS[0] <= pc < PURE_SHIFTS[1] and pc not in PURE_EXTRA:  # a call or a tail jump out
                                                                                     # (a return lands on PR)
                 tg = slot_target(c, pc)
                 calls.append((tg, tuple(stack(v) for v in c.r[4:4 + nargs(c, pc)]) + stack_extra(c, pc, tg, stack)))
@@ -739,6 +741,10 @@ def main():
                     help='do not compare the 5th..Nth argument words (stack) of calls out to functions with a known count above 4')
     ap.add_argument('--buf', default='',
                     help='CALLEE=ARGn:LEN[,...]: the LEN bytes an argument points to in the frame of the function under test, compared at calls to CALLEE')
+    ap.add_argument('--pure', default='',
+                    help='ADDR[,...]: entries of callees that only compute from r4..r7 (1ST 0x06020C6C shl, 0x06020D3C shr): a call to one is not recorded, the C may do it in line (15 Nov 2026, OPT_FIX_SLOWDOWN)')
+    ap.add_argument('--raw-writes', action='store_true',
+                    help='4-byte writes of values in the stack window are compared as written, not as equal (a function packing four bytes into one word)')
     ap.add_argument('--const-grid', action='store_true',
                     help="grid rows from the values each function compares with (const_rows), without --args")
     a = ap.parse_args(merge_lists(sys.argv[1:]))
@@ -747,6 +753,8 @@ def main():
         k, v = kv.split('=')
         arg_note(int(k, 16), int(v), True)
     STK_ON[0] = not a.no_stack_args
+    FOLD_STACK_WRITES[0] = not a.raw_writes
+    PURE_EXTRA.update(int(x, 16) for x in filter(None, a.pure.split(',')))
     for item in filter(None, a.buf.split(',')):
         cal, spec = item.split('=')
         kk, ln = spec.upper().replace('ARG', '').split(':')

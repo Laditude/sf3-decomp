@@ -303,6 +303,34 @@ ORIG(0x0602A9AC) s32 x002_members(u32 mode, s16 *out)
 {
     s32 n = 0, id, v, g, hit;
     u8 *r;
+#if OPT_FIX_SLOWDOWN
+    {
+        /* the same list and count: the force nibble read in place (x002_nibble's f = id * 4: byte id >> 1, the high half for an odd id), the
+         * game state's bytes and the mode tested once, a record (id <= 59: CHAR_REC) only by modes 3 and 4 */
+        u8 *gs = GS;
+        s32 front = gs[0x101], grp = gs[0x102], want = mode & 7;
+        if (front) {
+            const u8 *fl = FLAGS;
+            for (id = 0; id <= 59; id++) {
+                v = id & 1 ? fl[id >> 1] >> 4 : fl[id >> 1] & 15;       /* (an odd id: the high half) */
+                g = v & 7;
+                if (mode == 0) hit = g == grp;
+                else if (mode == 1) hit = g == grp && !(v & 8);
+                else if (mode == 2) hit = g == grp && (v & 8);
+                else if (mode == 3) hit = g == grp && ((u8 *)CHAR_REC(id))[0x98] == front;
+                else if (mode == 4) hit = ((u8 *)CHAR_REC(id))[0x99] != 0;
+                else if (mode == 5) hit = g != 0;
+                else hit = g == want && !(v & 8);
+                if (hit) {
+                    n++;
+                    if (out) *out++ = id;
+                }
+            }
+        }
+        if (out) *out = -1;
+        return n;
+    }
+#endif
     if (GS[0x101]) {
         for (id = 0; id <= 59; id++) {
             v = x002_nibble(id * 4);

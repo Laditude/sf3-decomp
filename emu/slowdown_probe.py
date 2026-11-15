@@ -33,11 +33,33 @@ VBLANK_CNT = 0x060214CC        # 1ST's V-blank counter (the save's play time)
 CLOCK_HZ = 28636360.0
 
 
+def install_packed(h, build_dir, orig_dir, force_stack=False):
+    """write the packed hybrid modules of build_dir (build_modules.py --pack output: MODULE.BIN, MODULE.BIN.txt, manifest.json) into the
+    state's RAM a function's slot at a time, where RAM holds the original module (emu/lockstep.py install_funcs); orig_dir: the
+    original modules (Work/S3). Prints what was written (15 Nov 2026, the OPT_FIX_SLOWDOWN timing runs)"""
+    import json, lockstep
+    for m in json.load(open(os.path.join(build_dir, 'manifest.json'))):
+        name, base = m['module'], m['base']
+        mod = open(os.path.join(build_dir, name + '.BIN'), 'rb').read()
+        orig = open(os.path.join(orig_dir, name + '.BIN'), 'rb').read()
+        funcs = lockstep.packed_funcs(os.path.join(build_dir, name + '.BIN'))
+        hh = h
+        if force_stack:          # stale return addresses on the stack keep a function original in install_funcs(): not for the pure scans
+            class _H:
+                def __getattr__(self, k): return getattr(h, k)
+                def read(self, a, n): return bytes(n) if a == lockstep.STACK[0] else h.read(a, n)
+            hh = _H()
+        left = lockstep.install_funcs(hh, base, mod, orig, funcs)
+        now = h.read(base, len(orig))
+        print(f'{name}: installed, {sum(now[i] != orig[i] for i in range(len(orig)))} bytes differ from the original, left original: {[hex(x) for x in left]}')
+
+
 def run(a):
     h = Host(core=a.core, options={'beetle_saturn_cart': a.cart})
     h.load_game(a.cue)
     if a.state: h.load_state(a.state)
     L = h.lib
+    if a.install: install_packed(h, a.install, a.orig_dir, a.force_stack)
     L.retro_sf3prof_dump.restype = C.c_size_t; L.retro_sf3prof_vdp1.restype = C.c_size_t
     L.retro_sf3prof_clock.restype = C.c_int64
     N = 1 << 20
@@ -249,6 +271,9 @@ def main():
     r.add_argument('--spin', action='store_true'); r.add_argument('--pad'); r.add_argument('--shot')
     r.add_argument('--cart', default='Extended RAM (4MB)'); r.add_argument('--core', default=PROF_CORE)
     r.add_argument('--counter-addr', type=lambda x: int(x, 0), default=GAME_FRAME)
+    r.add_argument('--install', help='a packed hybrid build dir (build_modules.py --pack): its modules written into the state first')
+    r.add_argument('--force-stack', action='store_true', help='--install without the stack check (stale return addresses keep functions original)')
+    r.add_argument('--orig-dir', default='P:/Projects/Modding - SF3 Project/Work/S3', help='the original modules for --install')
     p = sub.add_parser('report'); p.add_argument('pkz'); p.add_argument('--top', type=int, default=12)
     p.add_argument('--all', action='store_true'); p.add_argument('--idle-m'); p.add_argument('--idle-s'); p.add_argument('--counter', action='store_true')
     a = ap.parse_args()

@@ -1683,6 +1683,99 @@ ORIG(0x06046E84) void x006_stream_init(void)
     x006_wave_row(0, 8, 8);
 }
 
+#if OPT_FIX_SLOWDOWN
+/* OPT_FIX_SLOWDOWN: the tile shading with the same bytes written (the shades' and the counts' tables are at the word aligned addresses
+ * x006_init sets, 0x002CA200 and 0x002C9100). Step 1: each tile's four corner shades are read and written as one word and its four
+ * counts held as another, the compare of each lane a carry, in registers only (measured: a store, a stack spill included, costs 7 to 16
+ * cycles in the profile core and the next read waits for it). Step 2: the corner shades cleared by words; each grid point's count (the
+ * tiles about it of kind 1 or 2, 10 more with a 2 among them, as the original reads the kinds, 64 x 64 with the byte after each row and the
+ * row below the last) made from each row's pair sums, a tile's class worked out once a row; no byte of the counts is written twice
+ * (the original clears the table and then counts into it). Same bytes at the end of each call; funcdiff, 972 random runs a step */
+static inline u32 x006_kind_class(u32 v)          /* 1 for kind 1, 0x11 for kind 2 (the high nibble: a 2 is among them), else 0 */
+{
+    u32 t = (u8)(v - 1);
+    return t <= 1 ? 1 + (t << 4) : 0;
+}
+
+/* the pair sums of a row of tile kinds k (flat, so x = 63's right neighbour is the next row's first, as the original reads it):
+ * hs[x] = class(x) + class(x + 1), without class(0) for x = 0; hs[64] = 0 */
+static inline __attribute__((always_inline)) void x006_kind_pairs(const u8 *k, u8 *hs)
+{
+    u32 prev = x006_kind_class(k[1]), cur;
+    s32 x;
+    hs[0] = prev;
+    for (x = 1; x < 64; x++) {
+        cur = x006_kind_class(k[x + 1]);
+        hs[x] = prev + cur;
+        prev = cur;
+    }
+    hs[64] = 0;
+}
+
+#define SHADE_COUNT(x) ({ u32 s_ = hsB[x] + (hsA[x] & zm); (s_ & 15) + ((s_ & 0xF0) ? 10 : 0); })
+
+static inline __attribute__((always_inline)) s32 x006_shade_tiles_fast(s32 st)
+{
+    s32 z, x, i, n;
+    u32 *p = (u32 *)CORNER_SHADES, *w;
+    u8 *cc = (u8 *)CORNER_COUNTS + 66, bufs[2][68], *hsA = bufs[0], *hsB = bufs[1], *t, *dp;
+    const u8 *k = TILE_KINDS;
+    if (st == 1) {
+        const u8 *c = (const u8 *)CORNER_COUNTS, *a = k;
+        /* each tile's four corner shades are the lanes of one word and its four counts those of another (c[0], c[1], c[66], c[65],
+         * the high byte first; the next tile's from this one's and two new bytes). A lane is set to 5 (kind 0xFF, count above 0) or -10
+         * (any kind but 2, count above 10) and then the count added, as the original does it lane by lane: the compare is a carry out of
+         * the low seven bits plus 127 or 117 with the sign bit clear, the add leaves no carry between lanes */
+        for (z = 0; z <= 63; z++, c++) {
+            u32 C = ((u32)c[0] << 16) | ((u32)c[65] << 8);
+            for (x = 64; x > 0; x--, a++, c++, p++) {
+                u32 kind = *a, K = 0, V = 0, m, M, S;
+                C = ((C & 0x00FF0000) << 8) | ((u32)c[1] << 16) | ((u32)c[66] << 8) | ((C >> 8) & 0xFF);
+                if (kind == 0xFF) {
+                    K = 0x7F7F7F7F;
+                    V = 0x05050505;
+                } else if (kind != 2) {
+                    K = 0x75757575;
+                    V = 0xF6F6F6F6;
+                }
+                m = ((((C & 0x7F7F7F7F) + K) & ~C) & 0x80808080) >> 7;
+                M = (m << 8) - m;
+                S = *p;
+                S ^= (S ^ V) & M;
+                *p = ((S & 0x7F7F7F7F) + (C & 0x7F7F7F7F)) ^ ((S ^ C) & 0x80808080);
+            }
+        }
+        return 1;
+    }
+    if (st != 2)
+        return 1;
+    for (i = 0; i <= 0xFFF; i += 8, p += 8) {
+        p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 0;
+        p[4] = 0; p[5] = 0; p[6] = 0; p[7] = 0;
+    }
+    w = (u32 *)CORNER_COUNTS;
+    for (i = 0; i < 16; i++)
+        w[i] = 0;
+    cc[-2] = 0;
+    cc[-1] = 0;
+    for (z = -1; z <= 63; z++) {
+        u32 zm = z ? 0xFF : 0;
+        x006_kind_pairs(k + (z + 1) * 64, hsB);
+        if (z >= 0) {
+            n = z < 63 ? 65 : 64;
+            dp = cc;
+            for (x = 0; x < n; x++)
+                *dp++ = SHADE_COUNT(x);
+            cc += 65;
+        }
+        t = hsA;
+        hsA = hsB;
+        hsB = t;
+    }
+    return 1;
+}
+#endif
+
 /* the tile shading, a step a call (0x0604898C): step 2 clears the corner shades and counts at each grid point the
  * tiles about it of kind 1 or 2, 10 more with a 2 among them; step 1 gives each tile's corners those counts, first
  * set to 5 (a tile of kind 0xFF, a count above 0) or -10 (kinds but 2, a count above 10) */
@@ -1692,6 +1785,9 @@ ORIG(0x06046F44) void x006_shade_tiles(void)
     u8 *a, v, two;
     s8 *c, *d;
     u32 *p;
+#if OPT_FIX_SLOWDOWN
+    if (x006_shade_tiles_fast(st)) return;
+#endif
     if (st == 1) {
         d = CORNER_SHADES;
         c = CORNER_COUNTS;
