@@ -1305,5 +1305,24 @@ Wired (15 Nov 2026, `banks_build.py`): `image` now rebuilds EFFECT.BIN with the 
 --opt`, `banks`) writes `flags.txt` with the flags it was built with and `image` stops when one differs from the run's
 `--switches` (a stage without one is listed as unchecked). The full order, each with the same `--switches A,B,...` and
 `--scenario`: `copy`, `new modules --opt`, `relink`, `new S1 --opt`, `layer`, `banks`, `image`. No switches: nothing
-rebuilt, no file replaced, so the image is as before. **What's next:** verify (a switch-on S1 build against a switch-off
-one, the Acid Breath byte in X002, the boot check); the PD scenario (`SCENARIOS['PD']`, bank 3).
+rebuilt, no file replaced, so the image is as before.
+
+Found while checking (15 Nov 2026), fixed: the frozen copy's `hybrid.py` / `relink_modules.py` had no DATA_AT, so the relinked
+modules of every Definitive build lacked `FIX_ACID_BREATH_ELEMENT` and `FIX_KRAKEN_SLOW` (X002's byte stayed 1); `copy` now
+refreshes those three build-chain files (`fresh_new`). `relink_modules.py` lets a pinned function outgrow its slot into free
+bytes (X013 `x013_ko` is 644 bytes with `FIX_COUNTER_ITEMS`, slot 624); with that all 34 modules relink with the full
+Definitive set and X002 holds 6 at 0x0602F43E (checked in `Work/banks/new_opt/relinked`). The packed build still cannot do
+X002 and X013 with the set (`--pack-keep`: it is the S3 builder's path too: `build_modules.py --pack --pack-keep --preset
+decomp/presets/definitive.txt X013` fails on x013_ko and x013_special_status, see below).
+
+**Open (blocks the Definitive S1 image):** `banks` stops at "S1's battle functions in X007 ... don't fit". X007's relinked code
+must end before `BANK_BATTLE_ADDR` 0x0605C400 less S1's 2,168 transplanted bytes (0x0605BB88; S2: 0x0605C400). Switch off the
+code ends at 0x0605B6B0; with the layer plus any one of `FIX_HUD_FACE_CURSOR`, `FIX_UNPROMOTED_MUSIC` or `FAST_AUTO_CURSOR` it
+ends at 0x0605C414 (the layout skips a part another file overwrites, `layout()`'s `lab` rule, and the last functions land
+past the battle block); `FIX_BATTLE_START_QUEUE`, `FIX_TURN_LIST_SIZE`, `FIX_COUNTER_ITEMS` alone leave it at 0x0605B6B0.
+Next: make `relink_modules` treat `[BANK_BATTLE_ADDR, hi)` of X007 as an island under `OPT_SCENARIO_BANKS` (and try
+`layout_fit` for X007), or move S1's transplant to another module's free space; then rerun `copy`, `relink`, `banks`,
+`image --switches <the preset>` (the scene stage `new S1 --opt` is built and stamped with the Definitive set already) and
+`tools/builder/boot_check.py` on the image. Also open: the S3 builder's packed path fails on X013 with the Definitive preset
+(x013_ko with `FIX_COUNTER_ITEMS`, x013_special_status with `FIRE_THAW`: their C must fit the original slots under
+`--pack-keep`), and `SCENARIOS['PD']` does not exist.
