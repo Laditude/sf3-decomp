@@ -1,0 +1,201 @@
+--- a/mednafen/ss/sf3trace.cpp	2026-11-13 00:47:01.320273000 +0000
++++ b/mednafen/ss/sf3trace.cpp	2026-11-15 00:58:04.611974500 +0000
+@@ -217,3 +217,99 @@
+   captures.clear();
+  return n;
+ }
++
++// ---- sf3prof (15 Nov 2026, slowdown measurement; flags bit 7 = 128) -----------------------------------------------
++// A cycle profile of both SH-2s by instruction address (the time between one instruction's start and the next, as
++// the core models it: memory waits, cache misses and bus stalls included) and a log of the VDP1's drawing events.
++// Emulation is unchanged: only counters are written.
++#define PROF_N 0x300000u                       // halfwords: H-WRAM 1 MB, L-WRAM 1 MB, cartridge 4 MB
++static uint32_t prof_cyc[2][PROF_N + 1], prof_ins[2][PROF_N + 1];
++static std::vector<uint32_t> prof_dirty[2];
++static uint32_t prof_lastpc[2], prof_lastts[2];
++static uint32_t prof_total[2];                 // cycles charged since the last dump, per CPU
++
++static inline uint32_t prof_index(uint32_t pc)
++{
++ uint32_t a = pc & 0x1FFFFFFF;
++ if(a - 0x06000000u < 0x100000u) return (a - 0x06000000u) >> 1;
++ if(a - 0x00200000u < 0x100000u) return 0x80000u + ((a - 0x00200000u) >> 1);
++ if(a - 0x02400000u < 0x400000u) return 0x100000u + ((a - 0x02400000u) >> 1);
++ return PROF_N;                                // anywhere else (BIOS, on-chip)
++}
++
++void sf3prof_step(unsigned which, uint32_t pc, int32_t ts, bool delay)
++{
++ const uint32_t d = (uint32_t)ts - prof_lastts[which];
++ if(d < 100000u)                               // a timestamp rebase at the frame end gives a huge or negative one
++ {
++  const uint32_t i = prof_index(prof_lastpc[which]);
++  if(prof_ins[which][i] == 0 && prof_cyc[which][i] == 0) prof_dirty[which].push_back(i);
++  prof_cyc[which][i] += d; prof_ins[which][i]++; prof_total[which] += d;
++ }
++ prof_lastts[which] = (uint32_t)ts;
++ if(!delay) prof_lastpc[which] = pc;
++}
++
++// the profile of one CPU since the last call as (address, cycles, instructions) triples, then cleared; the address
++// is the halfword's bus address, 0xFFFFFFFF for everything outside work RAM and the cartridge
++SF3TRACE_API size_t retro_sf3prof_dump(unsigned who, uint32_t* out, size_t max)
++{
++ size_t n = 0;
++ who &= 1;
++ for(uint32_t i : prof_dirty[who])
++ {
++  if(n < max)
++  {
++   uint32_t a = 0xFFFFFFFFu;
++   if(i < 0x80000u) a = 0x06000000u + 2 * i;
++   else if(i < 0x100000u) a = 0x00200000u + 2 * (i - 0x80000u);
++   else if(i < PROF_N) a = 0x02400000u + 2 * (i - 0x100000u);
++   out[3 * n] = a; out[3 * n + 1] = prof_cyc[who][i]; out[3 * n + 2] = prof_ins[who][i];
++   n++;
++  }
++  prof_cyc[who][i] = 0; prof_ins[who][i] = 0;
++ }
++ prof_dirty[who].clear();
++ prof_total[who] = 0;
++ return n;
++}
++
++// VDP1 events: kind 1 draw start, 2 draw end (a = commands run, b = polygon/line commands, c = sprite commands),
++// 3 v-blank in (a = drawing still active), 4 v-blank out (a = drawing active when the frame buffers changed (the
++// drawing is cut), b = 1 if they changed, c = the command address reached), 5 forced end (ENDR write)
++// ts is the master clock's timestamp; abs = ts - cum is a running time that survives the frame-end rebase
++struct VEvent { uint32_t kind; int64_t t; uint32_t a, b, c; };
++static std::vector<VEvent> vevents;
++static int64_t v_cum = 0;
++static uint32_t v_ncmd, v_npoly, v_nspr;
++
++extern "C" void sf3v_adjust(int32_t delta) { v_cum += delta; }
++extern "C" void sf3v_cmd(unsigned type)
++{
++ v_ncmd++;
++ if(type <= 3) v_nspr++; else if(type <= 7) v_npoly++;
++}
++extern "C" void sf3v_event(unsigned kind, int32_t ts, uint32_t a, uint32_t b, uint32_t c)
++{
++ if(!(sf3trace_flags & 128)) return;
++ if(kind == 1) { v_ncmd = v_npoly = v_nspr = 0; }
++ if(kind == 2 || kind == 5) { a = v_ncmd; b = v_npoly; c = v_nspr; }
++ if(vevents.size() < (1u << 22)) vevents.push_back({ kind, (int64_t)ts - v_cum, a, b, c });
++}
++
++// the events since the last call as 6 words (kind, time low, time high, a, b, c), then cleared
++SF3TRACE_API size_t retro_sf3prof_vdp1(uint32_t* out, size_t max)
++{
++ size_t n = 0;
++ for(const VEvent& e : vevents)
++ {
++  if(n >= max) break;
++  out[6 * n] = e.kind; out[6 * n + 1] = (uint32_t)e.t; out[6 * n + 2] = (uint32_t)((uint64_t)e.t >> 32);
++  out[6 * n + 3] = e.a; out[6 * n + 4] = e.b; out[6 * n + 5] = e.c; n++;
++ }
++ vevents.clear();
++ return n;
++}
++
++// the master clock's running time at the last call of the rebase (cycles since the profile began)
++SF3TRACE_API int64_t retro_sf3prof_clock(void) { return -v_cum; }
+--- a/mednafen/ss/sf3trace.h	2026-11-13 00:47:11.716749400 +0000
++++ b/mednafen/ss/sf3trace.h	2026-11-15 00:58:04.526749500 +0000
+@@ -111,4 +111,6 @@
+   sf3trace_logwrite(who, size, pc, a, V, pr);
+ }
+ 
++void sf3prof_step(unsigned which, uint32_t pc, int32_t ts, bool delay);
++
+ #endif
+--- a/mednafen/ss/sh7095.inc	2026-11-13 00:47:47.530992900 +0000
++++ b/mednafen/ss/sh7095.inc	2026-11-15 00:58:04.614519100 +0000
+@@ -3117,6 +3117,8 @@
+  if(which && MDFN_UNLIKELY(sf3trace_flags & 16) && !(Pipe_ID & 0x80000000))
+   sf3trace_pc_in(sf3trace_scov, PC - 4);
+ // asm volatile("":: "a"(instr_nyb1), "d"(instr_nyb2));
++ if(MDFN_UNLIKELY(sf3trace_flags & 128))
++  sf3prof_step(which, PC - 4, timestamp, (Pipe_ID & 0x80000000) != 0);
+  OP_PAIR_TICK(which);
+  //
+  #include "sh7095_ops.inc"
+--- a/mednafen/ss/vdp1.c	2026-10-26 14:18:00.110500900 +0000
++++ b/mednafen/ss/vdp1.c	2026-11-15 00:58:04.614519100 +0000
+@@ -78,6 +78,9 @@
+ 
+ 
+ enum { VDP1_UpdateTimingGran = 263 };
++extern void sf3v_event(unsigned kind, int32_t ts, uint32_t a, uint32_t b, uint32_t c);
++extern void sf3v_adjust(int32_t delta);
++extern void sf3v_cmd(unsigned type);
+ enum { VDP1_IdleTimingGran = 1019 };
+ 
+ /* namespace VDP1 removed */
+@@ -725,8 +728,10 @@
+ 
+    if(MDFN_LIKELY(!(CommandData[0] & 0xC000)))
+    {
++    sf3v_cmd(CommandData[0] & 0xF);
+     if(MDFN_UNLIKELY((CommandData[0] & 0xF) >= 0xC))
+     {
++     sf3v_event(2, lastts, 0, 0, 0);
+      DrawingActive = false;
+      goto Breakout;
+     }
+@@ -772,6 +777,7 @@
+    }
+    else if(MDFN_UNLIKELY(CommandData[0] & 0x8000))
+    {
++    sf3v_event(2, lastts, 0, 0, 0);
+     DrawingActive = false;
+ 
+     EDSR |= 0x2;	// TODO: Does EDSR reflect IRQ out status?
+@@ -874,6 +880,7 @@
+ 
+   if(vb_status) // Going into v-blank
+   {
++   sf3v_event(3, event_timestamp, DrawingActive, 0, 0);
+    //
+    // v-blank erase
+    //
+@@ -888,6 +895,7 @@
+   else // Leaving v-blank
+   {
+    InstantDrawSanityLimit = 1000000;
++   sf3v_event(4, event_timestamp, DrawingActive, (!(VDP1_FBCR & VDP1_FBCR_FCM) || (FBManualPending && (VDP1_FBCR & VDP1_FBCR_FCT))) ? 1 : 0, CurCommandAddr);
+ 
+    // Run vblank erase at end of vblank all at once(not strictly accurate, but should only have visible side effects wrt the debugger and reset).
+    if(FBVBEraseActive)
+@@ -979,6 +987,7 @@
+ 
+     if(PTMR & 0x2)	// Start drawing(but only if we swapped the frame)
+     {
++     sf3v_event(1, event_timestamp, 0, 0, 0);
+      StartDrawing();
+      SS_SetEventNT(&events[SS_EVENT_VDP1], VDP1_Update(event_timestamp));
+     }
+@@ -1135,6 +1144,7 @@
+ 
+ void VDP1_AdjustTS(const int32_t delta)
+ {
++ sf3v_adjust(delta);
+  lastts += delta;
+  if(FBVBEraseActive)
+   FBVBEraseLastTS += delta;
+@@ -1165,6 +1175,7 @@
+ 	PTMR = (value & 0x3);
+ 	if(value & 0x1)
+ 	{
++	 sf3v_event(1, SH7095_mem_timestamp, 0, 0, 0);
+ 	 StartDrawing();
+ 	 nt = SH7095_mem_timestamp + 1;
+ 	}
+@@ -1185,6 +1196,7 @@
+   case 0x6:	// ENDR
+ 	if(DrawingActive)
+ 	{
++	 sf3v_event(5, SH7095_mem_timestamp, 0, 0, 0);
+ 	 DrawingActive = false;
+ 	 if(CycleCounter < 0)
+ 	  CycleCounter = 0;
