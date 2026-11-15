@@ -461,6 +461,9 @@
 #ifndef OPT_ENEMY_MOVE_SPEED
 #define OPT_ENEMY_MOVE_SPEED 0
 #endif
+#if OPT_ENEMY_MOVE_SPEED < 0 || OPT_ENEMY_MOVE_SPEED > 4
+#error "OPT_ENEMY_MOVE_SPEED is 0 (off) to 4 (Instant)"
+#endif
 
 /* X007 0x0605A1D0 (x007_battle, the turn-start flight of the cursor to the next unit: twice the speed, faster ramps, the camera
  * rig with it) and 0x06058804 (x007_target_pick, the AI's target cursor: the marker at twice the speed, 5 frames' pause at
