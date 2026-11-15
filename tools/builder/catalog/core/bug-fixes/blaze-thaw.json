@@ -22,7 +22,7 @@
   },
   "x-type": "Battle",
   "x-decided": "12 Nov 2026 (the user): \"I've just learned that blaze in S1 and S2 had the ability to unthaw frozen feet, but it appears this was removed and a different function added in S3. I'd like this to be added as a bugfix to restore the capacity to S3.\"",
-  "x-built": "12 Nov 2026: engine switch FIX_BLAZE_THAW (decomp/include/options.h), x013_spell_hit in decomp/s3/x013.c. On by default in the Definitive (one scenario), Definitive (all four on one disc) and Enhanced templates.",
+  "x-built": "12 Nov 2026: engine switch FIX_BLAZE_THAW (decomp/include/options.h), x013_spell_hit in decomp/s3/x013.c. On by default in the Definitive Standalone, Definitive and Enhanced templates.",
   "x-reference": {
     "note": "reference only: S1 X013 0x06084644 and S2 X013 0x06084808 read from the original discs; nothing taken from the patcher or SF3X"
   }

@@ -32,7 +32,7 @@
   "includes": [],
   "defaults": [],
   "recipe": "definitive-pd",
-  "output_name": "SF3Sync Definitive (Premium Disc)",
+  "output_name": "SF3Sync Definitive Standalone (Premium Disc)",
   "limits": [
     {
       "id": "characters",
