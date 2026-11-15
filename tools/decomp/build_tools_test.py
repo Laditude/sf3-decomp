@@ -36,6 +36,10 @@ def main():
         r = refused(decomp_image.check_file_size, track1, 'sound.env', p)
         assert (r is None) == ok, (delta, r)
     assert 'no such file' in refused(decomp_image.check_file_size, track1, 'NOPE.BIN', p)
+    # hybrid.options: a name given twice with different values is refused (review 2, 17); the same value twice is one flag
+    assert 'twice' in refused(hybrid.options, None, ['FIX_STAT_CAP', 'FIX_STAT_CAP=0'])
+    assert 'twice' in refused(hybrid.options, None, ['COLOUR_BLIND_PALETTE=1', 'COLOUR_BLIND_PALETTE=2'])
+    assert hybrid.options(None, ['FIX_STAT_CAP', 'FIX_STAT_CAP=1', 'COLOUR_BLIND_PALETTE=2']) == ['-DOPT_FIX_STAT_CAP=1', '-DOPT_COLOUR_BLIND_PALETTE=2']
     # option_index: a switch tested only inside registry_monsters.h's macros counts for the modules that use them (review 2, 12)
     import option_index
     mods = option_index.index()['WIDE_MONSTER_IDS']['modules']

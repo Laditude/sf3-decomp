@@ -1411,11 +1411,11 @@ ORIG(0x06039C60) void x003_put_codes(s16 *p)
 /* the task (priority 0x100, every frame): the three text streams (0x0603C160, 8 words: window, x, y, the code index
  * into TEXT_BUF, a counter, colour, +24, size) typed by their codes (0 the end: the window closed; 1, 2 wait for a
  * button, 1 with the arrow; 3 a new line; 4 sixty frames; 5, 6 up to 15 or 60 frames or a button; 7 the style reset;
- * 8-10 colour, +24, size; 11, 12 the window's turn and scale; 14 x (twice: the second wins); 15 the window's
+ * 8-10 colour, +24, size; 11, 12 the window's turn and scale; 14 x (twice: the second wins; with FIX_TEXT_CODE_14 y); 15 the window's
  * animation; 29 a random mouth; 30 the end, the window left to the next close-all; the rest characters, a few a frame
  * by the text speed *GS+0xFC, each setting the mouth). A stream whose window is opening or closing, or every other
  * frame at speed 0 with no button held, waits (the loop's counter moves on, the stream doesn't: the later streams
- * wait too). Then the windows freed after closing (+50 = 99), sorted by layer (+22), top and left (a window stacked
+ * wait too; with FIX_TEXT_STREAMS_WAIT the next stream goes on). Then the windows freed after closing (+50 = 99), sorted by layer (+22), top and left (a window stacked
  * below another at the same x takes its key) and drawn: each element's sprite command placed by its type (1 a
  * character, shaken by flag 4, spun by 8; 2 an image; 16-19 the edges; 20-23 the corners), unchanged ones (flag
  * 0x8000) only queued again. Story flag 0x10A hides them all. */
