@@ -615,11 +615,19 @@ ORIG(0x060C35CC) s32 pcm_service(u32 *h)
     s32 ret, got, n, d, a, q, len;
     if (pcm2_AREAA == 0) {
         pcm_error(0x702);
+#if OPT_FIX_PCM_RETURN
+        return 0x702;
+#else
         return ret;
+#endif
     }
     if (pcm2_AREAB == 0) {
         pcm_error(0x703);
+#if OPT_FIX_PCM_RETURN
+        return 0x703;
+#else
         return ret;
+#endif
     }
     if (pcm2_W7EE4 == 0) {
         got = pcm_poll(h);

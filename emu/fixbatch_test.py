@@ -607,7 +607,51 @@ def acid_breath():
         print(f'[Fire Thaw on spell 36 Acid Breath, {lab}] frozen feet after: {got(rh)[0]} (3 = still frozen), thaw message x{got(rh)[1]}')
 
 
+def parts_pool():
+    """OPT_FIX_PARTS_POOL (15 Nov 2026): x014_item_add (0x06098A24) and X044's copy (0x0607CA74) with the 146-record pool full (every
+    record's number not 0xFF), then free. Off: stores through the null record (a write at address 8) and clears the part's list head
+    (+12); on: returns 0, nothing written, head kept. A free pool: the same both ways (builds under TMP: off, on; FIX_OFF/FIX_ON)"""
+    for mod, base, ia, pool, dbg in (('X014', 0x06088000, 0x06098A24, 0x0609A558, 0x060142E8), ('X044', 0x06078000, 0x0607CA74, 0x0607DE5C, 0x060142E8)):
+        for lab, full in (('pool full', True), ('pool free', False)):
+            c = Case(mod, base)
+            c.plant(pool, be(SCR + 0x2000))
+            for i in range(146): c.plant(SCR + 0x2000 + i * 56, bytes([0x10 if full else 0xFF]))
+            part = SCR + 0x1000
+            c.plant(part + 12, be(0x0600AAAA))
+            c.stub(dbg, [0])
+            ro, rh = c.run(ia, (part, SCR + 0x1800, 5))
+            head = lambda r: word(r[1][0], part + 12)           # None: not written, the planted value stays
+            wr = lambda r: sorted(hex(a) for a in r[1][0] if a < 0x100) + [hex(x[0]) for x in r[1][1] if x[0] < 0x100]
+            print(f'[{mod} item_add, {lab}] ' + ('SAME' if F.same(ro, rh) else 'DIFFERENT') +
+                  f' | result off {ro[0]} on {rh[0]}; part +12 after (planted 0x600aaaa): '
+                  f'off {head(ro) if head(ro) is None else hex(head(ro))} on {head(rh) if head(rh) is None else hex(head(rh))} | writes to low addresses: off {wr(ro)} on {wr(rh)}')
+
+    # x014_parts_parse / x044_parts_parse (0x060946D4 / 0x06078AB0) under a null parent (its part could not be made): a 0xFD node
+    # read parent+4 and wrote the new part through it (address 4); the stream FD FE FE, part_new stubbed
+    for mod, base, fn, pnew, rd in (('X014', 0x06088000, 0x060946D4, 0x060986E8, 0x0609CF88), ('X044', 0x06078000, 0x06078AB0, 0x0607C738, 0x0607ED20)):
+        c = Case(mod, base)
+        c.plant(SCR + 0x3000, bytes([0xFD, 0xFE, 0xFE])); c.plant(rd, be(SCR + 0x3000))
+        c.stub(pnew, [SCR + 0x2800])
+        ro, rh = c.run(fn, (0,))
+        wr = lambda r: sorted(hex(a) for a in r[1][0] if a < 0x100)
+        print(f'[{mod} parts_parse, null parent, node 0xFD] writes to low addresses: off {wr(ro)} on {wr(rh)}; stream read pointer after: '
+              f'off {word(ro[1][0], rd):#x} on {word(rh[1][0], rd):#x}')
+
+
+def pcm_return():
+    """OPT_FIX_PCM_RETURN (15 Nov 2026): X039's pcm_service (0x060C35CC) with the work area start (0x060C7EA4) then size (0x060C7EA8) zero:
+    the error exits 0x702 / 0x703 (pcm_error stubbed). Off returns an unset stack slot, on the code. Builds under TMP: off, on"""
+    for lab, a, b, want in (('no area start', 0, 0x1000, 0x702), ('no area size', 0x06200000, 0, 0x703)):
+        c = Case('X039', 0x060C0100)
+        c.plant(0x060C7EA4, be(a)); c.plant(0x060C7EA8, be(b))
+        c.stub(0x060C25B4, [0])
+        ro, rh = c.run(0x060C35CC, (SCR,))
+        print(f'[pcm_service, {lab}] result off {ro[0]} on {rh[0]} (want {hex(want)}); '
+              f'calls off {[hex(x[0]) for x in ro[2]]} on {[hex(x[0]) for x in rh[2]]}')
+
+
 CASES = {
+    'parts_pool': parts_pool, 'pcm_return': pcm_return,
     'enemy_speed': enemy_speed, 'fast_cursor': fast_cursor, 'acid_breath': acid_breath,
     'fire_thaw': fire_thaw,
     'healer': healer, 'music': music, 'difficulty': difficulty, 'counter_ko': counter_ko, 'counter_receive': counter_receive,

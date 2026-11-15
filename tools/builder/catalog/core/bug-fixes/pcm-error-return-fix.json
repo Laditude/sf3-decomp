@@ -2,7 +2,7 @@
   "format": 2,
   "id": "pcm-error-return-fix",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 60,
   "applies_to": [
     "S1",
@@ -11,7 +11,16 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_PCM_RETURN"
   },
-  "x-decided": "15 Nov 2026: found by the strict-warnings pass (Work/analysis/strict_warnings_2026-11-15.md); under the user's rule of 14 Nov (\"bugfix if very simple, provided no downstream implications\") it is simple, and unreachable in normal play."
+  "x-decided": "15 Nov 2026: found by the strict-warnings pass (Work/analysis/strict_warnings_2026-11-15.md); under the user's rule of 14 Nov (\"bugfix if very simple, provided no downstream implications\") it is simple, and unreachable in normal play.",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_PCM_RETURN"
+  ],
+  "x-type": "Sound",
+  "x-built": "15 Nov 2026: engine switch FIX_PCM_RETURN (decomp/include/options.h) in X039 (decomp/s3/x039_p2.c): pcm_service returns 0x702 / 0x703 on its two error exits. Not reached on the discs. In the Definitive preset."
 }
