@@ -4,20 +4,21 @@ import { h, clear, icon, toast, pref } from '../dom.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
 import { playButtons } from '../pages/testplay.js';
+import { t } from '../wording.js';
 
 let lines = [], jobId = null, timer = null;
 
 export function mountLog(pane) {
   const status = h('span', { class: 'log-status' });
-  const stop = h('button', { class: 'btn btn-sm btn-danger', type: 'button', hidden: true, onclick: async () => { await api.cancel(); } }, icon('stop'), 'Stop');
+  const stop = h('button', { class: 'btn btn-sm btn-danger', type: 'button', hidden: true, onclick: async () => { await api.cancel(); } }, icon('stop'), t('ui.log.stop'));
   const open = h('button', { class: 'btn btn-sm', type: 'button', hidden: true, onclick: () => {
     const r = store.job && store.job.result; api.reveal(r && (r.image || r.folder));
-  } }, icon('folderOpen'), 'Show the image');
-  const copy = h('button', { class: 'btn btn-sm btn-ghost', type: 'button', title: 'Copy the log', onclick: async () => {
-    try { await navigator.clipboard.writeText(lines.map(l => `${l[0]}\t${l[2]}`).join('\n')); toast('Log copied.'); }
-    catch (e) { toast('Copying isn\'t allowed here: select the text instead.'); }
-  } }, icon('copy'), 'Copy');
-  const fold = h('button', { class: 'icon-btn', type: 'button', title: 'Show or hide the log' }, icon('caret'));
+  } }, icon('folderOpen'), t('ui.log.show_the_image'));
+  const copy = h('button', { class: 'btn btn-sm btn-ghost', type: 'button', title: t('ui.log.copy_the_log'), onclick: async () => {
+    try { await navigator.clipboard.writeText(lines.map(l => `${l[0]}\t${l[2]}`).join('\n')); toast(t('ui.log.log_copied')); }
+    catch (e) { toast(t('ui.log.copying_isn_t_allowed_here_select')); }
+  } }, icon('copy'), t('ui.log.copy'));
+  const fold = h('button', { class: 'icon-btn', type: 'button', title: t('ui.log.show_or_hide_the_log') }, icon('caret'));
   const body = h('div', { class: 'log-body', role: 'log', 'aria-live': 'polite' });
   // the tools' own lines (their words, for reporting problems) are hidden unless asked for
   const raw = h('input', { type: 'checkbox', checked: pref.get('logRaw', false), onchange: e => {
@@ -25,8 +26,8 @@ export function mountLog(pane) {
   } });
   body.classList.toggle('hide-out', !raw.checked);
   const playBox = h('div', { class: 'log-play', hidden: true });
-  pane.append(h('div', { class: 'log-head' }, h('h4', null, 'Build log'), status, h('span', { class: 'spacer' }),
-    h('label', { class: 'check small', title: 'The build tools\' own messages, for reporting a problem' }, raw, 'Tool output'),
+  pane.append(h('div', { class: 'log-head' }, h('h4', null, t('ui.common.build_log')), status, h('span', { class: 'spacer' }),
+    h('label', { class: 'check small', title: t('ui.log.the_build_tools_own_messages_for') }, raw, t('ui.log.tool_output')),
     stop, open, copy, fold), playBox, body);
 
   const setOpen = o => {
@@ -48,12 +49,12 @@ export function mountLog(pane) {
     if (!img) delete playBox.dataset.image;
     if (!j) {
       status.textContent = '';
-      clear(body, h('div', { class: 'log-empty' }, 'Nothing built yet in this session. The build\'s progress shows here.'));
+      clear(body, h('div', { class: 'log-empty' }, t('ui.log.nothing_built_yet_in_this_session')));
       return;
     }
     const mins = Math.floor(j.elapsed / 60), secs = String(j.elapsed % 60).padStart(2, '0');
     status.replaceChildren(...(j.status === 'running' ? [h('span', { class: 'spinner' }), ` ${j.title}: ${mins}:${secs}`] :
-      [`${j.title}: ${{ done: 'finished', failed: 'failed', cancelled: 'stopped' }[j.status] || j.status} after ${mins}:${secs}`]));
+      [t('ui.log.title_status_after_minutes_seconds', { title: j.title, status: { done: t('ui.log.finished'), failed: t('ui.log.failed'), cancelled: t('ui.log.stopped') }[j.status] || j.status, minutes: mins, seconds: secs })]));
   }
 
   function append(newLines) {

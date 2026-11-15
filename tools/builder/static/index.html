@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SF3Sync Builder</title>
+<title data-t="ui.nav.title"></title>
 <link rel="icon" href="/static/img/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/css/builder.css">
 <script>
@@ -18,21 +18,21 @@
 </head>
 <body>
 <header class="appbar">
-  <a class="brand" href="#build" aria-label="SF3Sync Builder">
+  <a class="brand" href="#build" data-t-aria-label="ui.nav.title">
     <img src="/static/img/icon.svg" alt="" width="26" height="26">
-    <span class="brand-name">SF3Sync</span><span class="brand-sub">Builder</span>
+    <span class="brand-name" data-t="ui.nav.brand"></span><span class="brand-sub" data-t="ui.nav.brand_sub"></span>
   </a>
-  <nav class="tabs" role="tablist" aria-label="Sections">
-    <a role="tab" href="#build" data-tab="build">Build</a>
-    <a role="tab" href="#randomizer" data-tab="randomizer">Randomizer</a>
-    <a role="tab" href="#editors" data-tab="editors">Editors</a>
-    <a role="tab" href="#discs" data-tab="discs">Discs <span class="tab-dot" id="discs-dot" hidden></span></a>
-    <a role="tab" href="#patch" data-tab="patch">Patch an image</a>
-    <a role="tab" href="#settings" data-tab="settings">Settings</a>
+  <nav class="tabs" role="tablist" data-t-aria-label="ui.nav.sections">
+    <a role="tab" href="#build" data-tab="build" data-t="ui.nav.build"></a>
+    <a role="tab" href="#randomizer" data-tab="randomizer" data-t="ui.nav.randomizer"></a>
+    <a role="tab" href="#editors" data-tab="editors" data-t="ui.nav.editors"></a>
+    <a role="tab" href="#discs" data-tab="discs"><span data-t="ui.nav.discs"></span> <span class="tab-dot" id="discs-dot" hidden></span></a>
+    <a role="tab" href="#patch" data-tab="patch" data-t="ui.nav.patch"></a>
+    <a role="tab" href="#settings" data-tab="settings" data-t="ui.nav.settings"></a>
   </nav>
   <div class="appbar-end">
     <span class="job-chip" id="job-chip" hidden></span>
-    <button class="icon-btn" id="theme-btn" type="button" title="Theme"></button>
+    <button class="icon-btn" id="theme-btn" type="button" data-t-title="ui.nav.theme"></button>
   </div>
 </header>
 <main id="views">

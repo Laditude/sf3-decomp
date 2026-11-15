@@ -10,20 +10,21 @@
 import { h, icon } from '../dom.js';
 import { store } from '../store.js';
 import { techOf } from './common.js';
+import { t } from '../wording.js';
 
 // what the player can do about one warning
 export function classify(x) {
   const m = x.item && store.item(x.item);
   if (m && m.kind === 'mod') {
     if (store.isLocked(m.id) || store.isExtension(m.id)) {
-      return { kind: 'info', why: store.isCore(m.id) ? `${m.name} is part of Core, which is locked: it can't be switched off.`
-        : `${m.name} is part of the chosen template or switched on by the build: it can't be switched off.` };
+      return { kind: 'info', why: store.isCore(m.id) ? t('ui.pause.name_is_part_of_core_which', { name: m.name })
+        : t('ui.pause.name_is_part_of_the_chosen', { name: m.name }) };
     }
     if (store.isOn(m.id)) return { kind: 'mod', mod: m };
   }
   if (x.fix && x.fix.target && store.catalog.targets[x.fix.target]) return { kind: 'target', target: x.fix.target };
   if (x.fix && x.fix.save_target && store.catalog.save_targets[x.fix.save_target]) return { kind: 'save', target: x.fix.save_target };
-  return { kind: 'info', why: 'It comes from the build\'s target or template, not from a mod, and nothing here switches it off.' };
+  return { kind: 'info', why: t('ui.pause.it_comes_from_the_build_s') };
 }
 
 const warnings = plan => plan.issues.filter(x => x.level === 'warn').map(x => Object.assign({ c: classify(x) }, { x }));
@@ -31,7 +32,7 @@ const warnings = plan => plan.issues.filter(x => x.level === 'warn').map(x => Ob
 // where a mod sits: its section, then its package or folders
 function where(m) {
   const cat = m.category || [];
-  return `Section ${m.section || cat[0] || '-'}` + (cat.length > 1 ? `, package ${cat.slice(1).join(' / ')}` : ', no package');
+  return t('ui.pause.section_section_package_note', { section: m.section || cat[0] || '-', package_note: (cat.length > 1 ? t('ui.pause.package_package', { package: cat.slice(1).join(' / ') }) : t('ui.pause.no_package')) });
 }
 
 // Resolves 'go' (nothing left that pauses), 'back' (to the Mods step) or 'cancel' (closed). Plans again after each fix.
@@ -59,28 +60,28 @@ export function pauseForWarnings(plan) {
         h('div', { class: 'issue warn' }, icon('alert'), h('div', null,
           h('div', null, x.text),
           h('div', { class: 'pause-tech' }, techOf(x)),
-          m ? h('div', { class: 'pause-from' }, h('b', null, m.name), ' · ', where(m)) : h('div', { class: 'pause-from' }, 'From the build\'s target or template'),
-          c.kind === 'info' ? h('div', { class: 'pause-info' }, icon('info'), c.why + ' The build goes ahead for this one.') : null)),
+          m ? h('div', { class: 'pause-from' }, h('b', null, m.name), ' · ', where(m)) : h('div', { class: 'pause-from' }, t('ui.pause.from_the_build_s_target_or')),
+          c.kind === 'info' ? h('div', { class: 'pause-info' }, icon('info'), c.why + (' ' + t('ui.pause.the_build_goes_ahead_for_this'))) : null)),
         h('div', { class: 'pause-acts' },
           c.kind === 'mod' ? h('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: busy,
-            onclick: () => fix(() => store.toggle(c.mod.id, false)) }, `Build without ${c.mod.name}`) : null,
+            onclick: () => fix(() => store.toggle(c.mod.id, false)) }, t('ui.pause.build_without_name', { name: c.mod.name })) : null,
           c.kind === 'target' ? h('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: busy,
-            onclick: () => fix(() => store.setTarget(c.target)) }, 'Change target: ' + store.catalog.targets[c.target].name) : null,
+            onclick: () => fix(() => store.setTarget(c.target)) }, t('ui.pause.change_target_target', { target: store.catalog.targets[c.target].name })) : null,
           c.kind === 'save' ? h('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: busy,
-            onclick: () => fix(() => store.setSaveTarget(c.target)) }, 'Use ' + store.catalog.save_targets[c.target].name.toLowerCase()) : null,
-          c.mod ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => { store.select({ type: 'item', id: c.mod.id }); finish('back'); location.hash = '#build/mods/' + c.mod.id; } }, 'Back to mods') : null));
+            onclick: () => fix(() => store.setSaveTarget(c.target)) }, t('ui.pause.use_save_target', { save_target: store.catalog.save_targets[c.target].name.toLowerCase() })) : null,
+          c.mod ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => { store.select({ type: 'item', id: c.mod.id }); finish('back'); location.hash = '#build/mods/' + c.mod.id; } }, t('ui.pause.back_to_mods')) : null));
     }
 
     function render() {
       const ws = warnings(cur);
       d.replaceChildren(
         h('div', { class: 'mbody' },
-          h('h3', { id: 'pause-h' }, 'The build is paused'),
-          h('p', null, ws.length === 1 ? 'The plan has a warning. The build starts when it is dealt with.' : `The plan has ${ws.length} warnings. The build starts when they are dealt with.`),
-          h('p', { class: 'muted small' }, 'Build without a mod switches it off in your saved selection, the same as unticking it in the Mods step. Tick it there to bring it back.'),
+          h('h3', { id: 'pause-h' }, t('ui.pause.the_build_is_paused')),
+          h('p', null, ws.length === 1 ? t('ui.pause.the_plan_has_a_warning_the') : t('ui.pause.the_plan_has_count_warnings_the', { count: ws.length })),
+          h('p', { class: 'muted small' }, t('ui.pause.build_without_a_mod_switches_it')),
           ws.map(row)),
         h('div', { class: 'mfoot' },
-          h('button', { class: 'btn', type: 'button', onclick: () => finish('back') }, 'Back to mods')));
+          h('button', { class: 'btn', type: 'button', onclick: () => finish('back') }, t('ui.pause.back_to_mods'))));
     }
     render();
     document.body.append(d);
@@ -107,14 +108,14 @@ function infoOnly(ws) {
     let settled = false;
     const finish = r => { if (settled) return; settled = true; if (d.open) d.close(); d.remove(); resolve(r); };
     const d = h('dialog', { class: 'modal pause', 'aria-labelledby': 'pause-h' },
-      h('div', { class: 'mbody' }, h('h3', { id: 'pause-h' }, 'A warning to know about'),
-        h('p', { class: 'muted small' }, 'None of these can be switched off from here, so the build goes ahead.'),
+      h('div', { class: 'mbody' }, h('h3', { id: 'pause-h' }, t('ui.pause.a_warning_to_know_about')),
+        h('p', { class: 'muted small' }, t('ui.pause.none_of_these_can_be_switched')),
         ws.map(w => h('div', { class: 'pause-row' }, h('div', { class: 'issue warn' }, icon('alert'), h('div', null,
           h('div', null, w.x.text), h('div', { class: 'pause-tech' }, techOf(w.x)),
           h('div', { class: 'pause-info' }, icon('info'), w.c.why)))))),
       h('div', { class: 'mfoot' },
-        h('button', { class: 'btn', type: 'button', onclick: () => finish('cancel') }, 'Cancel'),
-        h('button', { class: 'btn btn-primary', type: 'button', onclick: () => finish('go') }, 'Build')));
+        h('button', { class: 'btn', type: 'button', onclick: () => finish('cancel') }, t('ui.common.cancel')),
+        h('button', { class: 'btn btn-primary', type: 'button', onclick: () => finish('go') }, t('ui.common.build'))));
     d.addEventListener('close', () => finish('cancel'));
     document.body.append(d);
     d.showModal();

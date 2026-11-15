@@ -8,33 +8,34 @@ import { api } from '../api.js';
 import { mountBars } from './bars.js';
 import { mountModInfo, sourcePill } from './modinfo.js';
 import { statusOf, withTip, hideTip } from './common.js';
+import { t } from '../wording.js';
 
 const key = path => path.join('/');
-const CAT_ICON = { All: 'layers', Core: 'lock', Gaiden: 'map', Sync: 'route', Characters: 'user', Packages: 'box', Mods: 'patch', Tweaks: 'sliders' };
+const CAT_ICON = { Core: 'lock', Gaiden: 'map', Sync: 'route', Characters: 'user', Packages: 'box', Mods: 'patch', Tweaks: 'sliders' };
 
 export function mountMods(page) {
-  const cats = h('ul', { class: 'cats', role: 'listbox', 'aria-label': 'Category' });
-  const search = h('input', { class: 'input', type: 'search', placeholder: 'Search mods and components', 'aria-label': 'Search mods and components' });
+  const cats = h('ul', { class: 'cats', role: 'listbox', 'aria-label': t('ui.mods.category') });
+  const search = h('input', { class: 'input', type: 'search', placeholder: t('ui.mods.search_mods_and_components'), 'aria-label': t('ui.mods.search_mods_and_components') });
   const showPlanned = h('input', { type: 'checkbox', checked: pref.get('showPlanned', true) });
   const count = h('span', { class: 'count small muted', 'aria-live': 'polite' });
-  const bars = h('div', { class: 'tbars', role: 'group', 'aria-label': 'Memory and storage' });
+  const bars = h('div', { class: 'tbars', role: 'group', 'aria-label': t('ui.mods.memory_and_storage') });
   const strip = h('div', { class: 'tstrip' });
-  const body = h('div', { class: 'wt-body', role: 'treegrid', 'aria-label': 'Mods and components' });
+  const body = h('div', { class: 'wt-body', role: 'treegrid', 'aria-label': t('ui.mods.mods_and_components') });
   const details = h('section', { class: 'panel wiz-details', 'aria-labelledby': 'md-h' });
   page.append(h('div', { class: 'wiz-cols mods-cols' },
-    h('section', { class: 'panel wiz-cats', 'aria-labelledby': 'cats-h' }, h('h3', { class: 'gold', id: 'cats-h' }, 'Select a category'), cats),
-    h('section', { class: 'wiz-centre', 'aria-label': 'Mods' },
+    h('section', { class: 'panel wiz-cats', 'aria-labelledby': 'cats-h' }, h('h3', { class: 'gold', id: 'cats-h' }, t('ui.mods.select_a_category')), cats),
+    h('section', { class: 'wiz-centre', 'aria-label': t('ui.common.mods') },
       h('div', { class: 'wt-search' }, h('div', { class: 'search' }, icon('search'), search),
-        h('label', { class: 'check small' }, showPlanned, 'Show planned'), count),
+        h('label', { class: 'check small' }, showPlanned, t('ui.mods.show_planned')), count),
       bars, strip,
       h('div', { class: 'wt-table' },
-        h('div', { class: 'wt-head', role: 'row' }, h('span', { role: 'columnheader' }, 'Mod / Component'), h('span', { role: 'columnheader' }, 'Selection'), h('span', { role: 'columnheader' }, 'Status')),
+        h('div', { class: 'wt-head', role: 'row' }, h('span', { role: 'columnheader' }, t('ui.mods.mod_component')), h('span', { role: 'columnheader' }, t('ui.mods.selection')), h('span', { role: 'columnheader' }, t('ui.mods.status'))),
         body)),
     details));
   mountBars(bars);
   mountModInfo(details);
 
-  let category = pref.get('category', 'All');
+  let category = pref.get('category', t('ui.mods.all'));
   let open = null;                       // keys of the open rows
   const saveOpen = () => pref.set('wopen', [...open]);
   const showAway = () => pref.get('showUnavailable', false);
@@ -53,8 +54,8 @@ export function mountMods(page) {
 
   // ---- categories
   function renderCats() {
-    const names = ['All', ...store.catalog.sections];
-    const total = n => n === 'All' ? store.catalog.sections.reduce((a, s) => a + (sectionNode(s) ? modsIn(sectionNode(s).children).length : 0), 0)
+    const names = [t('ui.mods.all'), ...store.catalog.sections];
+    const total = n => n === t('ui.mods.all') ? store.catalog.sections.reduce((a, s) => a + (sectionNode(s) ? modsIn(sectionNode(s).children).length : 0), 0)
       : (sectionNode(n) ? modsIn(sectionNode(n).children).length : 0);
     clear(cats, names.map(n => {
       const sel = n === category;
@@ -67,7 +68,7 @@ export function mountMods(page) {
           e.preventDefault(); category = names[i + d]; pref.set('category', category); render();
           requestAnimationFrame(() => { const b = cats.querySelector(`[data-cat="${category}"]`); if (b) b.focus(); });
         },
-      }, icon(CAT_ICON[n] || 'box', 'cat-icon'), h('span', { class: 'cat-name' }, n), h('span', { class: 'cat-count' }, String(total(n)))));
+      }, icon(n === t('ui.mods.all') ? 'layers' : CAT_ICON[n] || 'box', 'cat-icon'), h('span', { class: 'cat-name' }, n), h('span', { class: 'cat-count' }, String(total(n)))));
     }));
   }
 
@@ -80,8 +81,8 @@ export function mountMods(page) {
     return s.includes(q.toLowerCase());
   }
   const components = m => [
-    ...(m.switches || []).map(s => ({ name: s, kind: 'Engine switch', what: 'A compile-time switch the rebuilt engine turns on for this mod.' })),
-    ...(m.files || []).map(f => ({ name: f.path, kind: (store.catalog.file_categories || {})[f.category] || f.category, what: `${f.action === 'adds' ? 'Adds' : 'Replaces'}: ${f.what}` })),
+    ...(m.switches || []).map(s => ({ name: s, kind: t('ui.mods.engine_switch'), what: t('ui.mods.a_compile_time_switch_the_rebuilt') })),
+    ...(m.files || []).map(f => ({ name: f.path, kind: (store.catalog.file_categories || {})[f.category] || f.category, what: `${f.action === 'adds' ? t('ui.mods.adds') : t('ui.mods.replaces')}: ${f.what}` })),
   ];
 
   function buildRows(q) {
@@ -112,21 +113,21 @@ export function mountMods(page) {
       }
       return out;
     }
-    const secs = category === 'All' ? store.catalog.tree.filter(n => n.type === 'folder' && store.catalog.sections.includes(n.name))
+    const secs = category === t('ui.mods.all') ? store.catalog.tree.filter(n => n.type === 'folder' && store.catalog.sections.includes(n.name))
       : [sectionNode(category)].filter(Boolean);
-    if (category === 'All') rows.push(...walk(secs, 0));
+    if (category === t('ui.mods.all')) rows.push(...walk(secs, 0));
     else rows.push(...walk(secs[0] ? secs[0].children : [], 0));
     return { rows, shown };
   }
 
   const selText = r => {
     const m = r.m;
-    if (m.built_in) return ['Built in', 'locked'];
+    if (m.built_in) return [t('ui.common.built_in'), 'locked'];
     if (store.isExtension(m.id)) return [store.isOn(m.id) ? 'auto: on' : 'auto: off', 'auto'];
     if (store.isCore(m.id)) return ['locked', 'locked'];
     if (store.why(m.id)) return ['n/a', 'off'];
     if (store.isLocked(m.id)) return ['locked', 'locked'];
-    return store.isOn(m.id) ? ['On', 'on'] : ['Off', 'off'];
+    return store.isOn(m.id) ? [t('ui.mods.on'), 'on'] : [t('ui.common.off'), 'off'];
   };
 
   function renderRow(r, q) {
@@ -141,16 +142,16 @@ export function mountMods(page) {
         onclick: () => { if (!q) { r.open ? open.delete(r.key) : open.add(r.key); saveOpen(); } store.select({ type: 'folder', path: c.path }); },
       }),
         h('div', { class: 'wt-c wt-name', role: 'gridcell' }, icon('caret', 'caret'), h('span', { class: 'tname' }, c.name),
-          c.locked ? h('span', { title: 'Locked: nothing in it can be switched off' }, icon('lock', 'lock')) : null,
-          c.load_order ? h('span', { class: 'lo', title: `Load order ${c.load_order} of ${store.catalog.sections.length}` }, String(c.load_order)) : null),
+          c.locked ? h('span', { title: t('ui.mods.locked_nothing_in_it_can_be') }, icon('lock', 'lock')) : null,
+          c.load_order ? h('span', { class: 'lo', title: t('ui.mods.load_order_load_order_of_sections', { load_order: c.load_order, sections: store.catalog.sections.length }) }, String(c.load_order)) : null),
         h('div', { class: 'wt-c wt-sel ' + tone, role: 'gridcell' }, `${on}/${n}`),
-        h('div', { class: 'wt-c wt-st', role: 'gridcell' }, bad ? icon('x', 'st st-bad') : null, bad ? h('span', { class: 'sr' }, 'Problem') : null));
+        h('div', { class: 'wt-c wt-st', role: 'gridcell' }, bad ? icon('x', 'st st-bad') : null, bad ? h('span', { class: 'sr' }, t('ui.common.problem')) : null));
     }
     if (r.kind === 'comp') {
       const on = store.isOn(r.m.id);
       return withTip(h('div', Object.assign(base, { class: 'wt-row comp', 'aria-selected': 'false', onclick: () => store.select({ type: 'item', id: r.m.id }) }),
         h('div', { class: 'wt-c wt-name', role: 'gridcell' }, h('code', { class: 'tname' }, highlight(r.comp.name, q)), h('span', { class: 'ckind' }, r.comp.kind)),
-        h('div', { class: 'wt-c wt-sel off', role: 'gridcell' }, on ? 'part of it' : ''),
+        h('div', { class: 'wt-c wt-sel off', role: 'gridcell' }, on ? t('ui.mods.part_of_it') : ''),
         h('div', { class: 'wt-c wt-st', role: 'gridcell' }, on ? icon('check', 'st st-ok') : null)), r.comp.what, r.comp.name);
     }
     const m = r.m, isOn = store.isOn(m.id), locked = store.isLocked(m.id) || m.built_in;
@@ -158,24 +159,24 @@ export function mountMods(page) {
     const [txt, tone] = selText(r), st = statusOf(m.id);
     const auto = store.isExtension(m.id) ? store.autoReason(m.id) : '';
     const input = h('input', { type: 'checkbox', checked: isOn, disabled: locked || dim, tabindex: '-1',
-      'aria-label': 'Turn on ' + m.name, onclick: e => e.stopPropagation(), onchange: e => store.toggle(m.id, e.target.checked) });
-    const lockTip = m.built_in ? `Built in. ${m.notes || ''}` : store.isCore(m.id) ? (store.isExtension(m.id) ? (auto ? `Automatic: ${auto}` : 'Automatic: it turns on when a mod needs it') : "Core: always on, it can't be switched off") : `Part of ${store.templateItem().name}`;
+      'aria-label': t('ui.mods.turn_on_name', { name: m.name }), onclick: e => e.stopPropagation(), onchange: e => store.toggle(m.id, e.target.checked) });
+    const lockTip = m.built_in ? t('ui.mods.built_in_notes', { notes: m.notes || '' }) : store.isCore(m.id) ? (store.isExtension(m.id) ? (auto ? t('ui.mods.automatic_auto', { auto }) : t('ui.mods.automatic_it_turns_on_when_a')) : t('ui.mods.core_always_on_it_can_t')) : t('ui.mods.part_of_name', { name: store.templateItem().name });
     const row = h('div', Object.assign(base, {
       class: `wt-row mod${sel ? ' selected' : ''}${dim ? ' dim' : ''}${m.status === 'planned' ? ' planned' : ''}`, 'aria-selected': String(!!sel),
       'aria-expanded': r.comps ? String(r.open) : undefined, title: m.summary || undefined,
       onclick: () => store.select({ type: 'item', id: m.id }),
     }),
       h('div', { class: 'wt-c wt-name', role: 'gridcell' },
-        r.comps ? h('button', { class: 'caret-btn' + (r.open ? ' open' : ''), type: 'button', tabindex: '-1', 'aria-label': (r.open ? 'Hide' : 'Show') + ' the components of ' + m.name,
+        r.comps ? h('button', { class: 'caret-btn' + (r.open ? ' open' : ''), type: 'button', tabindex: '-1', 'aria-label': (r.open ? t('ui.mods.hide') : t('ui.common.show')) + (' ' + t('ui.mods.the_components_of_name', { name: m.name })),
           onclick: e => { e.stopPropagation(); r.open ? open.delete(r.key) : open.add(r.key); saveOpen(); render(); } }, icon('caret', 'caret')) : h('span', { class: 'caret-gap' }),
         input, h('span', { class: 'tname' }, highlight(m.name, q)),
         locked && !m.built_in ? withTip(h('span', { class: 'lockwrap', tabindex: '-1' }, icon('lock', 'lock')), lockTip) : null,
-        m._user ? h('span', { class: 'badge accent' }, 'Yours') : null,
-        m.status === 'planned' && !m.built_in ? h('span', { class: 'pdot', title: 'Planned: it can be ticked to plan with, but not built yet' }) : null,
-        m.built_in ? h('span', { class: 'src built' }, icon('lock', 'lock'), 'Built in') : sourcePill(m)),
+        m._user ? h('span', { class: 'badge accent' }, t('ui.mods.yours')) : null,
+        m.status === 'planned' && !m.built_in ? h('span', { class: 'pdot', title: t('ui.mods.planned_it_can_be_ticked_to') }) : null,
+        m.built_in ? h('span', { class: 'src built' }, icon('lock', 'lock'), t('ui.common.built_in')) : sourcePill(m)),
       h('div', { class: 'wt-c wt-sel ' + tone, role: 'gridcell', title: auto || undefined }, tone === 'locked' ? icon('lock', 'lock') : null, txt),
       h('div', { class: 'wt-c wt-st', role: 'gridcell' }, st === 'bad' ? icon('x', 'st st-bad') : st === 'warn' ? icon('alert', 'st st-warn') : st === 'ok' ? icon('check', 'st st-ok') : null,
-        st ? h('span', { class: 'sr' }, { bad: 'Problem', warn: 'Warning', ok: 'Fine' }[st]) : null));
+        st ? h('span', { class: 'sr' }, { bad: t('ui.common.problem'), warn: t('ui.common.warning'), ok: t('ui.common.fine') }[st]) : null));
     return row;
   }
 
@@ -194,7 +195,7 @@ export function mountMods(page) {
     const focusKey = document.activeElement && document.activeElement.dataset && document.activeElement.closest('.wt-body') ? document.activeElement.dataset.key : null;
     const { rows, shown } = buildRows(q);
     clear(body);
-    if (!rows.length) body.append(h('div', { class: 'tree-empty' }, q ? 'Nothing matches.' : 'Nothing here.'));
+    if (!rows.length) body.append(h('div', { class: 'tree-empty' }, q ? t('ui.common.nothing_matches') : t('ui.mods.nothing_here')));
     else rows.forEach(r => body.append(renderRow(r, q)));
     // the one row the Tab key reaches: the one that had focus, else the selected one, else the first
     const all = [...body.querySelectorAll('.wt-row')];
@@ -205,10 +206,10 @@ export function mountMods(page) {
     const p = store.templateItem();
     const away = Object.keys((store.plan && store.plan.unavailable) || {}).length;
     if (p && away) body.append(h('div', { class: 'tree-section-note' }, icon('info'), ' ',
-      showAway() ? `Showing ${away} items ${p.name} can't take. ` : `${away} items that don't suit ${p.name} are hidden. `,
-      h('a', { href: '#build/mods', onclick: e => { e.preventDefault(); pref.set('showUnavailable', !showAway()); render(); } }, showAway() ? 'Hide them' : 'Show them')));
-    if (p && !store.accepts()) body.prepend(h('div', { class: 'tree-section-note' }, icon('info'), ' ', `${p.name} keeps the original game: mods can't be added to it.`));
-    count.textContent = q ? `${shown} found` : `${shown} mods`;
+      showAway() ? (t('ui.mods.showing_away_items_name_can_t', { away, name: p.name }) + ' ') : (t('ui.mods.away_items_that_don_t_suit', { away, name: p.name }) + ' '),
+      h('a', { href: '#build/mods', onclick: e => { e.preventDefault(); pref.set('showUnavailable', !showAway()); render(); } }, showAway() ? t('ui.mods.hide_them') : t('ui.mods.show_them'))));
+    if (p && !store.accepts()) body.prepend(h('div', { class: 'tree-section-note' }, icon('info'), ' ', t('ui.mods.name_keeps_the_original_game_mods', { name: p.name })));
+    count.textContent = q ? t('ui.mods.shown_found', { shown }) : t('ui.mods.shown_mods', { shown });
     renderStrip();
   }
 
@@ -216,12 +217,12 @@ export function mountMods(page) {
   function renderStrip() {
     const plan = store.currentPlan(), cat = store.catalog, p = store.templateItem();
     if (!plan || !p) return clear(strip);
-    const tsel = h('select', { class: 'input sel-sm', 'aria-label': 'What the build is for', onchange: e => store.setTarget(e.target.value) },
+    const tsel = h('select', { class: 'input sel-sm', 'aria-label': t('ui.mods.what_the_build_is_for'), onchange: e => store.setTarget(e.target.value) },
       Object.keys(cat.targets).map(t => h('option', { value: t, selected: plan.target === t, disabled: !p.targets.includes(t) || undefined }, cat.targets[t].name)));
     const allowed = plan.save_targets || ['internal'];
-    const ssel = h('select', { class: 'input sel-sm', 'aria-label': 'Where the game saves', onchange: e => store.setSaveTarget(e.target.value) },
+    const ssel = h('select', { class: 'input sel-sm', 'aria-label': t('ui.mods.where_the_game_saves'), onchange: e => store.setSaveTarget(e.target.value) },
       Object.keys(cat.save_targets).map(t => h('option', { value: t, selected: plan.save_target === t, disabled: !allowed.includes(t) || undefined }, cat.save_targets[t].name)));
-    clear(strip, h('label', null, 'Built for ', tsel), h('label', null, 'Saves to ', ssel),
+    clear(strip, h('label', null, (t('ui.mods.built_for') + ' '), tsel), h('label', null, (t('ui.mods.saves_to') + ' '), ssel),
       h('span', { class: 'small muted tstrip-note', title: cat.targets[plan.target].text }, icon('info'), ' ', cat.targets[plan.target].name));
   }
 
@@ -258,7 +259,7 @@ export function mountMods(page) {
     if (!node || node.type !== 'item' || !store.item(node.id) || !open) return;
     const m = store.item(node.id);
     let changed = false;
-    if (category !== 'All' && category !== m.category[0] && m.category[0]) { category = 'All'; pref.set('category', 'All'); changed = true; }
+    if (category !== t('ui.mods.all') && category !== m.category[0] && m.category[0]) { category = t('ui.mods.all'); pref.set('category', t('ui.mods.all')); changed = true; }
     for (let i = 1; i <= m.category.length; i++) { const k = 'f:' + m.category.slice(0, i).join('/'); if (!open.has(k)) { open.add(k); changed = true; } }
     if (changed) { saveOpen(); render(); }
     const r = body.querySelector(`[data-key="${CSS.escape('m:' + node.id)}"]`);
@@ -272,29 +273,29 @@ export function mountMods(page) {
     if (!f) return;
     try {
       const r = store.importSelection(JSON.parse(await f.text()));
-      toast(`Loaded ${r.kept} mods for ${store.templateItem().name}` + (r.dropped ? `; ${r.dropped} this builder doesn't know were left out.` : '.'));
-    } catch (err) { toast(err.message || 'That file could not be read.'); }
+      toast(t('ui.mods.loaded_kept_mods_for_name_dropped', { kept: r.kept, name: store.templateItem().name, dropped_note: (r.dropped ? t('ui.mods.dropped_this_builder_doesn_t_know', { dropped: r.dropped }) : '.') }));
+    } catch (err) { toast(err.message || t('ui.mods.that_file_could_not_be_read')); }
   } });
   const left = h('div', { class: 'foot-group' },
     h('button', { class: 'btn', type: 'button', onclick: async () => {
       const n = store.enabled().filter(id => !store.isLocked(id) && !store.isOptionalCore(id)).length
         + Object.keys(store.catalog.items).filter(id => store.isOptionalCore(id) && store.isOn(id)).length;
-      if (!n) return toast('Nothing to turn off: only the locked part of Core is on.');
-      if (await confirmBox('Deselect all?', `Turns off ${n} mod${n === 1 ? '' : 's'}. Core's locked parts stay on: they can't be switched off.`, 'Deselect all')) { store.deselectAll(); toast(`${n} mods turned off. Core's locked parts stay on.`); }
-    } }, 'Deselect All'),
-    h('button', { class: 'btn', type: 'button', onclick: () => fileInput.click() }, 'Import Selection'),
+      if (!n) return toast(t('ui.mods.nothing_to_turn_off_only_the'));
+      if (await confirmBox(t('ui.mods.deselect_all'), t(n === 1 ? 'ui.mods.turns_off_n_mods_core_s_one' : 'ui.mods.turns_off_n_mods_core_s', { n }), t('ui.mods.deselect_all_2'))) { store.deselectAll(); toast(t('ui.mods.n_mods_turned_off_core_s', { n })); }
+    } }, t('ui.mods.deselect_all_3')),
+    h('button', { class: 'btn', type: 'button', onclick: () => fileInput.click() }, t('ui.mods.import_selection')),
     h('button', { class: 'btn', type: 'button', onclick: () => {
       const blob = new Blob([JSON.stringify(store.exportSelection(), null, 1)], { type: 'application/json' });
       const a = h('a', { href: URL.createObjectURL(blob), download: `sf3sync-selection-${store.template}.json` });
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      toast('Selection saved as a file: Import Selection loads it again.');
-    } }, 'Export Selection'),
+      toast(t('ui.mods.selection_saved_as_a_file_import'));
+    } }, t('ui.mods.export_selection')),
     h('button', { class: 'btn', type: 'button', onclick: async () => {
       const dir = store.info.user_mods;
-      if (await confirmBox('Add a custom mod', `Put your mod's folder (a mod.json and its data files) in:\n${dir}\nIt shows in the table with a "Yours" badge. The format is in docs/BUILDER_MODS.md. A guided form for making a mod here is coming.`, 'Open that folder', 'Close')) {
-        try { const r = await api.reveal(dir); if (r && r.ok === false) toast(r.message || 'That folder is not there yet: make it, then put the mod in it.'); } catch (e) { toast(e.message); }
+      if (await confirmBox(t('ui.mods.add_a_custom_mod'), t('ui.mods.put_your_mod_s_folder_a', { dir }), t('ui.mods.open_that_folder'), t('ui.common.close'))) {
+        try { const r = await api.reveal(dir); if (r && r.ok === false) toast(r.message || t('ui.mods.that_folder_is_not_there_yet')); } catch (e) { toast(e.message); }
       }
-    } }, 'Add Custom Mod'),
+    } }, t('ui.mods.add_custom_mod')),
     fileInput);
   return { left, onShow: render };
 }

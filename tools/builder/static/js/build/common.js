@@ -3,21 +3,22 @@
 
 import { h } from '../dom.js';
 import { store } from '../store.js';
+import { t } from '../wording.js';
 
 // what language the build's text will be: English when the translation's patch folder is linked or every disc linked is
 // English; Japanese when an original Japanese disc is linked without the patch folder; unknown with no disc yet
 export function textLanguage() {
   const d = store.discs;
-  if (!d) return { code: '..', label: 'Checking', note: 'Looking at your discs.' };
+  if (!d) return { code: '..', label: t('ui.link.checking'), note: t('ui.link.looking_at_your_discs') };
   const ok = Object.values(d.discs).filter(x => x.state === 'ok');
   const patch = !!(d.patch && d.patch.state === 'ok');
-  if (!ok.length) return { code: patch ? 'EN' : '--', label: patch ? 'English' : 'Not known yet',
-    note: patch ? 'The translation patch folder is linked.' : 'Link a disc to see what language the text will be.' };
+  if (!ok.length) return { code: patch ? t('ui.link.en') : '--', label: patch ? t('ui.common.english') : t('ui.link.not_known_yet'),
+    note: patch ? t('ui.common.the_translation_patch_folder_is_linked') : t('ui.link.link_a_disc_to_see_what') };
   const japanese = ok.filter(x => !x.translated && x.region !== 'USA');
-  if (patch || !japanese.length) return { code: 'EN', label: 'English',
-    note: patch ? 'The English text comes from the translation patch folder.' : 'Every disc you linked already has English text.' };
-  return { code: 'JA', label: 'Japanese',
-    note: 'An original Japanese disc builds in Japanese. Link the translation patch folder to build in English.' };
+  if (patch || !japanese.length) return { code: t('ui.link.en'), label: t('ui.common.english'),
+    note: patch ? t('ui.link.the_english_text_comes_from_the') : t('ui.link.every_disc_you_linked_already_has') };
+  return { code: t('ui.link.ja'), label: t('ui.common.japanese'),
+    note: t('ui.link.an_original_japanese_disc_builds_in') };
 }
 
 // the plan's problems that name this item (as the item or as the other side of a requirement or conflict)

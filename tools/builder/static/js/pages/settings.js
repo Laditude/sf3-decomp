@@ -4,6 +4,7 @@
 import { h, clear, icon, toast } from '../dom.js';
 import { api, pick } from '../api.js';
 import { store } from '../store.js';
+import { t } from '../wording.js';
 
 export function mountSettings(view) {
   const page = h('div', { class: 'page' });
@@ -11,7 +12,7 @@ export function mountSettings(view) {
   let info = null, em = { kind: '', path: '', core: '' }, detect = null;
 
   function render() {
-    if (!info) return clear(page, h('p', { class: 'muted' }, 'Loading...'));
+    if (!info) return clear(page, h('p', { class: 'muted' }, t('ui.settings.loading')));
     const k = info.kinds[em.kind];
     const pathInput = (key, label, ph, kind) => h('label', { class: 'field' }, h('span', null, label),
       h('div', { class: 'path-row' },
@@ -19,37 +20,36 @@ export function mountSettings(view) {
           onchange: e => { em[key] = e.target.value.trim(); save(); } }),
         h('button', { class: 'btn', type: 'button', onclick: async () => {
           try { const p = await pick(kind, em[key] || '', label); if (p) { em[key] = p; await save(); } } catch (e) { toast(e.message); }
-        } }, 'Browse')));
+        } }, t('ui.common.browse'))));
     const probs = info.problems;
     clear(page,
-      h('div', { class: 'page-head' }, h('div', null, h('h2', null, 'Settings'),
-        h('p', { class: 'lead' }, 'The emulator the Play button and "Jump to a battle or scene" start. Set it once here. ' +
-          'The builder doesn\'t come with an emulator, a Saturn BIOS or a core: get your own.'))),
+      h('div', { class: 'page-head' }, h('div', null, h('h2', null, t('ui.common.settings')),
+        h('p', { class: 'lead' }, t('ui.settings.the_emulator_the_play_button_and')))),
       h('div', { class: 'card disc-card' },
         h('div', { class: 'card-head' }, h('div', { class: 'card-icon' }, icon('play')),
-          h('div', null, h('h3', null, 'Emulator'), h('div', { class: 'sub' }, 'Used to test-play the images you build')),
-          h('span', { class: 'badge ' + (!probs.length ? 'ok' : '') }, !probs.length ? 'Ready' : 'Not set up')),
-        h('label', { class: 'field' }, h('span', null, 'Which emulator'),
-          h('select', { class: 'input', id: 'em-kind', 'aria-label': 'Emulator', onchange: e => { em.kind = e.target.value; save(); } },
-            h('option', { value: '' }, 'Choose...'),
-            Object.entries(info.kinds).map(([id, v]) => h('option', { value: id, selected: id === em.kind }, v.name + (v.status === 'untested' ? ' (untested)' : ''))))),
-        k ? [pathInput('path', `${k.exe}`, `Path to ${k.exe}`, 'exe'),
-             k.core ? pathInput('core', 'Core (mednafen_saturn_libretro.dll)', 'Path to the Beetle Saturn core', 'file') : null,
+          h('div', null, h('h3', null, t('ui.settings.emulator')), h('div', { class: 'sub' }, t('ui.settings.used_to_test_play_the_images'))),
+          h('span', { class: 'badge ' + (!probs.length ? 'ok' : '') }, !probs.length ? t('ui.common.ready') : t('ui.settings.not_set_up'))),
+        h('label', { class: 'field' }, h('span', null, t('ui.settings.which_emulator')),
+          h('select', { class: 'input', id: 'em-kind', 'aria-label': t('ui.settings.emulator'), onchange: e => { em.kind = e.target.value; save(); } },
+            h('option', { value: '' }, t('ui.settings.choose')),
+            Object.entries(info.kinds).map(([id, v]) => h('option', { value: id, selected: id === em.kind }, v.name + (v.status === 'untested' ? (' ' + t('ui.settings.untested')) : ''))))),
+        k ? [pathInput('path', `${k.exe}`, t('ui.settings.path_to_exe', { exe: k.exe }), 'exe'),
+             k.core ? pathInput('core', t('ui.settings.core_mednafen_saturn_libretro_dll'), t('ui.settings.path_to_the_beetle_saturn_core'), 'file') : null,
              h('div', { class: 'msg note' }, k.note),
-             h('div', { class: 'small' }, 'Command line: ', h('code', null, k.form),
-               k.status === 'untested' ? h('span', { class: 'badge warn', style: { marginLeft: '8px' } }, 'Untested') : null)] : null,
+             h('div', { class: 'small' }, (t('ui.settings.command_line') + ' '), h('code', null, k.form),
+               k.status === 'untested' ? h('span', { class: 'badge warn', style: { marginLeft: '8px' } }, t('ui.settings.untested_2')) : null)] : null,
         em.kind === 'retroarch' || !em.kind ? h('div', null,
-          h('button', { class: 'btn', type: 'button', onclick: find }, icon('search'), 'Find RetroArch'),
+          h('button', { class: 'btn', type: 'button', onclick: find }, icon('search'), t('ui.settings.find_retroarch')),
           detect ? h('span', { class: 'small muted', style: { marginLeft: '10px' } }, detect) : null,
-          h('p', { class: 'small muted' }, 'Looks only in RetroArch\'s usual places (Program Files, C:\\RetroArch, your user folders), never the whole disk.')) : null,
+          h('p', { class: 'small muted' }, t('ui.settings.looks_only_in_retroarch_s_usual'))) : null,
         probs.length && em.kind ? h('div', { class: 'msg bad' }, probs.join(' ')) : null));
   }
 
   async function find() {
     const r = await api.detectEmulator();
-    if (!r.found) { detect = 'RetroArch wasn\'t found in its usual places: use Browse.'; return render(); }
+    if (!r.found) { detect = t('ui.settings.retroarch_wasn_t_found_in_its'); return render(); }
     em = { kind: 'retroarch', path: r.path, core: r.core || em.core || '' };
-    detect = r.core ? `Found it in ${r.folder}.` : `Found RetroArch in ${r.folder}, but not the Beetle Saturn core: install it from RetroArch\'s Online Updater, then Browse to it.`;
+    detect = r.core ? t('ui.settings.found_it_in_folder', { folder: r.folder }) : t('ui.settings.found_retroarch_in_folder_but_not', { folder: r.folder });
     await save();
   }
 

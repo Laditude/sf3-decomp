@@ -10,6 +10,7 @@ import { mountEditors } from './pages/editors.js';
 import { mountRandomizer } from './pages/randomizer.js';
 import { mountPatch } from './pages/patch.js';
 import { mountSettings } from './pages/settings.js';
+import { t, applyStatic } from './wording.js';
 
 const $ = id => document.getElementById(id);
 
@@ -17,12 +18,12 @@ const $ = id => document.getElementById(id);
 const THEMES = ['auto', 'light', 'dark'];
 const THEME_ICON = { auto: 'auto', light: 'sun', dark: 'moon' };
 function getTheme() { try { return localStorage.getItem('sf3b.theme') || 'auto'; } catch (e) { return 'auto'; } }
-function setTheme(t) {
-  try { localStorage.setItem('sf3b.theme', t); } catch (e) { /* private window */ }
-  if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+function setTheme(theme) {
+  try { localStorage.setItem('sf3b.theme', theme); } catch (e) { /* private window */ }
+  if (theme === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', theme);
   const b = $('theme-btn');
-  clear(b, icon(THEME_ICON[t]));
-  b.title = `Theme: ${t === 'auto' ? 'as your system' : t} (click to change)`;
+  clear(b, icon(THEME_ICON[theme]));
+  b.title = t('ui.app.theme_theme_click_to_change', { theme: theme === 'auto' ? t('ui.app.as_your_system') : theme });
 }
 
 function jobChip() {
@@ -32,11 +33,12 @@ function jobChip() {
   c.hidden = false;
   c.className = 'job-chip ' + j.status;
   const m = Math.floor(j.elapsed / 60), s = String(j.elapsed % 60).padStart(2, '0');
-  clear(c, j.status === 'running' ? [h('span', { class: 'spinner' }), `Building ${m}:${s}`] :
-    j.status === 'done' ? [icon('check'), 'Build finished'] : [icon('alert'), j.status === 'cancelled' ? 'Build stopped' : 'Build failed']);
+  clear(c, j.status === 'running' ? [h('span', { class: 'spinner' }), t('ui.app.building_minutes_seconds', { minutes: m, seconds: s })] :
+    j.status === 'done' ? [icon('check'), t('ui.app.build_finished')] : [icon('alert'), j.status === 'cancelled' ? t('ui.app.build_stopped') : t('ui.app.build_failed')]);
 }
 
 async function boot() {
+  applyStatic();
   setTheme(new URLSearchParams(location.search).get('theme') || getTheme());
   $('theme-btn').addEventListener('click', () => setTheme(THEMES[(THEMES.indexOf(getTheme()) + 1) % THEMES.length]));
   $('job-chip').addEventListener('click', () => { go('build/build'); store.emit('logopen'); });
@@ -47,7 +49,7 @@ async function boot() {
   try { state = await api.state(); }
   catch (e) {
     clear($('views'), h('div', { class: 'page' }, h('div', { class: 'callout bad' }, icon('alert'),
-      h('div', null, 'The builder\'s server isn\'t answering. Start it again with builder.bat and reload this page.'))));
+      h('div', null, t('ui.app.the_builder_s_server_isn_t')))));
     return;
   }
   store.load(state);

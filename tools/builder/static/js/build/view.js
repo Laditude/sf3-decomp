@@ -13,29 +13,30 @@ import { mountReview } from './review.js';
 import { mountBuildStep } from './buildstep.js';
 import { mountPlay } from './playstep.js';
 import { textLanguage } from './common.js';
+import { t } from '../wording.js';
 
 const STEPS = [
-  { id: 'link', label: 'Link', title: 'Templates and Discs', icon: 'disc', mount: mountLink },
-  { id: 'mods', label: 'Mods', title: 'Mod and Component Selection', icon: 'box', mount: mountMods },
-  { id: 'review', label: 'Review', title: 'Review Your Build', icon: 'checkCircle', mount: mountReview },
-  { id: 'build', label: 'Build', title: 'Build the Image', icon: 'play', mount: mountBuildStep },
-  { id: 'play', label: 'Test-play', title: 'Test-play', icon: 'route', mount: mountPlay },
+  { id: 'link', label: t('ui.steps.link'), title: t('ui.steps.templates_and_discs'), icon: 'disc', mount: mountLink },
+  { id: 'mods', label: t('ui.common.mods'), title: t('ui.steps.mod_and_component_selection'), icon: 'box', mount: mountMods },
+  { id: 'review', label: t('ui.steps.review'), title: t('ui.steps.review_your_build'), icon: 'checkCircle', mount: mountReview },
+  { id: 'build', label: t('ui.common.build'), title: t('ui.steps.build_the_image'), icon: 'play', mount: mountBuildStep },
+  { id: 'play', label: t('ui.common.test_play'), title: t('ui.common.test_play'), icon: 'route', mount: mountPlay },
 ];
 
 export function mountBuild(view) {
   const title = h('h2', { class: 'wiz-title', id: 'wiz-title' });
   const count = h('div', { class: 'wiz-count' });
   const mark = h('div', { class: 'wiz-mark' });
-  const lang = h('div', { class: 'wiz-lang', title: 'The language the build\'s text will be' });
-  const dev = h('label', { class: 'check wiz-dev', title: 'Show the Base template (and the Debug mods): for development' },
-    h('input', { type: 'checkbox', onchange: e => store.setShowDeveloper(e.target.checked) }), 'Developer Template');
-  const stepper = h('ol', { class: 'wiz-steps', 'aria-label': 'Steps' }, STEPS.map((s, i) => h('li', null, h('button', {
-    class: 'wiz-step', type: 'button', dataset: { step: s.id }, onclick: () => goStep(s.id), 'aria-label': `Step ${i + 1} of ${STEPS.length}: ${s.label}`,
+  const lang = h('div', { class: 'wiz-lang', title: t('ui.steps.the_language_the_build_s_text') });
+  const dev = h('label', { class: 'check wiz-dev', title: t('ui.steps.show_the_base_template_and_the') },
+    h('input', { type: 'checkbox', onchange: e => store.setShowDeveloper(e.target.checked) }), t('ui.steps.developer_template'));
+  const stepper = h('ol', { class: 'wiz-steps', 'aria-label': t('ui.steps.steps') }, STEPS.map((s, i) => h('li', null, h('button', {
+    class: 'wiz-step', type: 'button', dataset: { step: s.id }, onclick: () => goStep(s.id), 'aria-label': t('ui.steps.step_step_of_steps_label', { step: i + 1, steps: STEPS.length, label: s.label }),
   }, h('span', { class: 'n' }, String(i + 1)), h('span', { class: 'l' }, s.label)))));
   const head = h('header', { class: 'wiz-head' }, mark, h('div', { class: 'wiz-titles' }, title, count), stepper, h('div', { class: 'wiz-headright' }, dev, lang));
   const pages = h('div', { class: 'wiz-pages' });
-  const prev = h('button', { class: 'btn', type: 'button', onclick: () => move(-1) }, '← Previous');
-  const next = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => move(1) }, 'Next →');
+  const prev = h('button', { class: 'btn', type: 'button', onclick: () => move(-1) }, t('ui.steps.previous'));
+  const next = h('button', { class: 'btn btn-primary', type: 'button', onclick: () => move(1) }, t('ui.steps.next'));
   const footLeft = h('div', { class: 'wiz-foot-left' });
   const foot = h('footer', { class: 'wiz-foot' }, footLeft, h('div', { class: 'wiz-foot-right' }, prev, next));
   view.append(head, pages, foot);
@@ -71,7 +72,7 @@ export function mountBuild(view) {
     pref.set('step', step);
     if (location.hash === '#build' || location.hash === '') history.replaceState(null, '', '#build/' + step);
     title.textContent = s.title;
-    count.textContent = `Step ${i + 1} of ${STEPS.length}`;
+    count.textContent = t('ui.steps.step_step_of_steps', { step: i + 1, steps: STEPS.length });
     mark.replaceChildren(icon(s.icon));
     stepper.querySelectorAll('.wiz-step').forEach(b => {
       const j = STEPS.findIndex(x => x.id === b.dataset.step);
@@ -95,7 +96,7 @@ export function mountBuild(view) {
 
   function language() {
     const l = textLanguage();
-    lang.replaceChildren(h('span', { class: 'lang-flag ' + l.code.toLowerCase(), 'aria-hidden': 'true' }, l.code), h('span', { class: 'lang-l' }, 'Text: ' + l.label));
+    lang.replaceChildren(h('span', { class: 'lang-flag ' + l.code.toLowerCase(), 'aria-hidden': 'true' }, l.code), h('span', { class: 'lang-l' }, t('ui.steps.text_label', { label: l.label })));
   }
   title.tabIndex = -1;
   store.on('discs', language);

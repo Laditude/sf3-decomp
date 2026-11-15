@@ -3,6 +3,7 @@
 import { h, icon } from '../dom.js';
 import { store } from '../store.js';
 import { pick } from '../api.js';
+import { t } from '../wording.js';
 
 export function settingsForm(m) {
   const vals = store.modSettings[m.id] || {};
@@ -32,18 +33,18 @@ export function settingsForm(m) {
         onchange: e => set(s, e.target.value === '' ? null : Number(e.target.value)) });
       control = s.type === 'seed' ? h('div', { class: 'row' }, inp, h('button', { class: 'btn', type: 'button', onclick: () => {
         const x = 1 + Math.floor(Math.random() * Math.min(s.max || 2147483647, 2147483646)); inp.value = x; set(s, x);
-      } }, icon('shuffle'), 'New seed')) : inp;
+      } }, icon('shuffle'), t('ui.options.new_seed'))) : inp;
     } else if (s.type === 'folder') {
       const inp = h('input', { id, class: 'input mono', value: v(s) || '', onchange: e => set(s, e.target.value) });
       control = h('div', { class: 'row' }, h('div', { class: 'grow' }, inp), h('button', { class: 'btn', type: 'button', onclick: async () => {
         const p = await pick('folder', inp.value); if (p) { inp.value = p; set(s, p); }
-      } }, 'Browse'));
+      } }, t('ui.common.browse')));
     } else {
       control = h('input', { id, class: 'input', value: v(s) || '', onchange: e => set(s, e.target.value) });
     }
     return h('div', { class: 'field' }, h('label', { for: id }, s.label), control, s.help ? h('span', { class: 'help' }, s.help) : null);
   });
   return h('div', { class: 'settings-box' + (m.status === 'planned' ? ' disabled' : '') },
-    m.status === 'planned' ? h('div', { class: 'callout planned' }, icon('info'), h('div', null, 'These options are kept with your choices and take effect once this mod is ready.')) : null,
+    m.status === 'planned' ? h('div', { class: 'callout planned' }, icon('info'), h('div', null, t('ui.options.these_options_are_kept_with_your'))) : null,
     fields);
 }
