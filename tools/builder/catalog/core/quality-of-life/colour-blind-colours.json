@@ -2,7 +2,7 @@
   "format": 2,
   "id": "colour-blind-colours",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1",
@@ -11,7 +11,8 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "COLOUR_BLIND_PALETTE"
   },
   "x-decided": "15 Nov 2026 (the user, chat): a QoL mod, if it looks okay (mockups first). 15 Nov 2026 (the user, chat): the blue/orange palette is the default colour-blind option. 15 Nov 2026 (the user, later): the mod also replaces the game's red move-range glow (used after story flag 0x158).",
   "settings": [
@@ -31,5 +32,21 @@
         }
       ]
     }
-  ]
+  ],
+  "discs": [
+    "S3"
+  ],
+  "setting_switches": {
+    "palette": {
+      "switch": "COLOUR_BLIND_PALETTE",
+      "values": {
+        "blue_orange": 1,
+        "white_red": 2,
+        "white_dark": 3
+      }
+    }
+  },
+  "x-type": "Battle",
+  "x-built": "15 Nov 2026: valued engine switch COLOUR_BLIND_PALETTE (decomp/include/options.h; 0 off = the original colours, 1 blue_orange, 2 white_red, 3 white_dark; the builder maps the setting palette to it, setting_switches; on by default, so the plan always carries COLOUR_BLIND_PALETTE=1 unless another palette is chosen), X006 x006_map_colours (0x06046920): the 20 shade colours, 0-9 the move glow and 10-19 the attack glow, each channel 16 plus the palette's peak offset scaled by the pulse level (move level over 12, attack second level held to 15 over 15), held to 0-31; the red glow under story flag 0x158 is replaced by the palette's move colour. Peak offsets (the mock-ups' values): blue_orange move +1/+6/+15, attack +15/+7/-5; white_red move +12/+12/+12, attack +15/-3/-3; white_dark move +12/+12/+12, attack -7/-7/-4. x006_shade_tiles (with its FIX_SLOWDOWN lane version) and x006_view_attrs are untouched. Off: X006 default, packed, FIX_SLOWDOWN and packed FIX_SLOWDOWN builds byte-identical to the build before. On: real battle renders (S3 JP battle 1, free-cursor range display) in Work/analysis/colour_blind_build_2026-11-15/. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine.",
+  "x-open": "Friendship markers: the item's description names them too, but no palette has been decided for them, so they are unchanged."
 }
