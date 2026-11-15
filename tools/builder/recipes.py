@@ -96,7 +96,7 @@ def switch_modules(switches):
         if r['other'] and all(p.startswith('drv68k/') for p in r['other']) and not (r['modules'] or r['scenes'] or r['effects']):
             continue                                # the sound driver's: built by decomp_image.py --sound-switches
         if r['effects'] and not r['modules'] and not r['scenes']:
-            raise Failed(f'The switch {o} is tested only by effect blocks ({", ".join(r["effects"])}), which this builder doesn\'t rebuild yet.')
+            continue                                # effect blocks only: build_effects() rebuilds EFFECT.BIN
         if not r['modules'] and not r['scenes']:
             raise Failed(f'The switch {o} changes no engine part or scene file this builder knows how to rebuild.')
         for m in r['modules']: out.setdefault(m, []).append(o)
@@ -111,6 +111,31 @@ def switch_scenes(switches, discs):
             if d in discs:
                 for n in names: out.setdefault(d, {}).setdefault(n, []).append(o)
     return out
+
+
+def build_effects(job, switches, work):
+    """EFFECT.BIN with the blocks whose C tests a switch that is on rebuilt with the switches (tools/decomp/effects.py
+    build, then image: the other blocks stay the original's bytes); returns its path, or None when no block is touched"""
+    idx = option_index()
+    blocks = sorted({b for o in switches for b in (idx.get(o) or {}).get('effects', [])})
+    if not blocks: return None
+    out = os.path.join(work, 'effect')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    env = {'EFFECT_OUT': out, 'HYBRID_EXTRA_CFLAGS': ' '.join(f'-DOPT_{o}=1' for o in sorted(switches))}
+    tool = app_paths.repo_path('tools', 'decomp', 'effects.py')
+    job.say(f'Rebuilding {len(blocks)} spell effect{"s" if len(blocks) != 1 else ""} ({", ".join(blocks)}).')
+    seen = []
+    if job.run([sys.executable, '-I', tool, 'build'] + blocks, cwd=app_paths.REPO, env=env, on_line=seen.append):
+        raise Failed('Rebuilding the spell effects stopped with an error. The lines above say where.')
+    done = [m for m in (re.match(r'(\d+) blocks? built, \d+ functions in C, \d+ moved within their block, (\d+) kept original', ln)
+                        for ln in seen) if m]
+    if not done or int(done[-1].group(2)):
+        raise Failed('A spell effect could not be rebuilt fully in C, so it would stay as the original. Turn that change off, or tell the developer.')
+    img = os.path.join(out, 'EFFECT.BIN')
+    if job.run([sys.executable, '-I', tool, 'image', '--out', img] + blocks, cwd=app_paths.REPO, env=env) or not os.path.isfile(img):
+        raise Failed('Writing the rebuilt spell effects stopped with an error.')
+    return img
 
 
 def _sha(*parts):
@@ -241,6 +266,8 @@ def s3_base_run(job, plan, ctx):
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names
+        eff = build_effects(job, plan['switches'], work)
+        if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
         snd = sorted(o for o in plan['switches'] if o.startswith('FIX_SND_'))
         if snd:
             job.say(f'Building the sound driver with {len(snd)} fix{"es" if len(snd) != 1 else ""} on.')
