@@ -246,7 +246,8 @@ def kraken_types(master):
 #                              S3's (model numbers are the project's own); miss_kind as x014_miss_kind works it out: the
 #                              model (0 past the 210 monster models) | 0x2000, the four remaps, in the list 1, the models
 #                              0x203F, 0x2041, 0x203B 2.
-#   name_msg                   0x648 + the id for the S3 types (phase 6 moves the names; unused until then), else UNSET.
+#   name_msg                   0x648 + the id for the S3 types; a type from 212 up with a name in the bank: 0x6400 + the id
+#                              (bank_bytes' names; the engine reads the message from the id, MON_NAME_MSG), else UNSET.
 LOOK_DISC_ORDER = ('S3', 'PD', 'S2', 'S1')
 _look_cache = {}
 MODEL_COUNT = 0x425 - 0x353
@@ -364,22 +365,60 @@ def bank_rows(types, master, scenario='S3', kraken_slow=False, base=None, flags=
     return out
 
 
-def bank_bytes(rows):
-    """one battle's bank: the format above"""
+NAME_MARK, NAME_FIRST, NAME_ROW, NAME_CODES, NAME_MAX = 0x6400, 212, 36, 16, 48     # registry_monsters.h's MON_NAME_*
+
+
+def name_codes(name):
+    """a name's text codes (u16, 0-ended, at most NAME_CODES - 1 characters): text with {XXXX} escapes, or a list of codes"""
+    if isinstance(name, str):
+        sys.path.insert(0, os.path.join(HERE, '..', 'text'))
+        import x5lib
+        name = x5lib.text_to_codes(name)
+    codes = [c & 0xFFFF for c in name]
+    codes = codes[:codes.index(0)] if 0 in codes else codes
+    if len(codes) > NAME_CODES - 1: raise ValueError(f'a name holds {NAME_CODES - 1} characters, {len(codes)} given')
+    return codes + [0] * (NAME_CODES - len(codes))
+
+
+def bank_bytes(rows, names=None):
+    """one battle's bank: the format above. NAMES {type_id: text or codes} are the names of the types from NAME_FIRST up
+    (message NAME_MARK + id; the engine's name block holds NAME_MAX): header +14 is their section's offset (0 none)"""
     n = len(rows)
     if n > BANK_ROWS_MAX: raise ValueError(f'a bank holds {BANK_ROWS_MAX} types, {n} given')
     if len({r['type_id'] for r in rows}) != n: raise ValueError('a type twice in one bank')
+    names = names or {}
+    if len(names) > NAME_MAX: raise ValueError(f'a battle shows {NAME_MAX} new names at most, {len(names)} given')
+    for t in names:
+        if t < NAME_FIRST: raise ValueError(f'type {t}: ids below {NAME_FIRST} keep the original names (message 0x648 + id)')
+        if not t < 0x400: raise ValueError(f'type {t}: the marks cover 1024 ids')
     ix = 16
     rows_off = ix + 4 * n
-    out = bytearray(BANK_MAGIC) + struct.pack('>HHHHHH', BANK_VERSION, n, BANK_ROW, ix, rows_off, 0)
+    names_off = (rows_off + n * BANK_ROW + 3) & ~3 if names else 0
+    out = bytearray(BANK_MAGIC) + struct.pack('>HHHHHH', BANK_VERSION, n, BANK_ROW, ix, rows_off, names_off)
     for k, r in sorted(enumerate(rows), key=lambda e: e[1]['type_id']):
         out += struct.pack('>HH', r['type_id'], k)
     for r in rows:
         assert len(r['stats']) == 76
         lk = dict(LOOK_UNSET, **r.get('look', {}))
+        if r['type_id'] in names: lk['name_msg'] = NAME_MARK + r['type_id']
         out += struct.pack('>HBBHH', r['type_id'], r['legacy_id'], 0, r['flags'], r['base_id']) + r['stats']
         out += struct.pack(LOOK_STRUCT, *[lk[k] for k in LOOK_ORDER])
+    if names:
+        out += bytes(names_off - len(out)) + struct.pack('>HH', len(names), 0)
+        for t in sorted(names): out += struct.pack('>HH%dH' % NAME_CODES, t, 0, *name_codes(names[t]))
     return bytes(out)
+
+
+def parse_names(data):
+    """-> {type_id: codes (to the 0)} of a bank's names section"""
+    off = struct.unpack_from('>H', data, 14)[0]
+    if not off: return {}
+    n = struct.unpack_from('>H', data, off)[0]
+    out = {}
+    for k in range(n):
+        v = struct.unpack_from('>HH%dH' % NAME_CODES, data, off + 4 + k * NAME_ROW)
+        out[v[0]] = list(v[2:v[2:].index(0) + 2])
+    return out
 
 
 def parse_bank(data):
