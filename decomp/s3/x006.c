@@ -1516,6 +1516,36 @@ ORIG(0x06046908) s32 x006_copy(u8 *s, u8 *d, s32 n)
  * (0x06048674/0x0604868C over 0x06048680; a negative one none): 0-9 grey (red-tinted with flag 0x158; 4 also to
  * 0x060489E8), 10-19 blue-green from both, and each placed block's cells' corners coloured from their shades
  * (turned with the tile's bits 8-9 under header byte 1's bit 1) */
+#if OPT_COLOUR_BLIND_PALETTE
+/* the palettes' peak offsets of a shade colour's channels from the Gouraud neutral 16 (of 31): the move glow and the attack glow (the
+ * mock-ups' values, Work/analysis/mockups_2026-11-15/scripts/make_colours.py); 1 blue / orange, 2 white / red, 3 white / dark */
+#if OPT_COLOUR_BLIND_PALETTE == 1
+#define CB_MOVE_R 1
+#define CB_MOVE_G 6
+#define CB_MOVE_B 15
+#define CB_REACH_R 15
+#define CB_REACH_G 7
+#define CB_REACH_B (-5)
+#elif OPT_COLOUR_BLIND_PALETTE == 2
+#define CB_MOVE_R 12
+#define CB_MOVE_G 12
+#define CB_MOVE_B 12
+#define CB_REACH_R 15
+#define CB_REACH_G (-3)
+#define CB_REACH_B (-3)
+#else
+#define CB_MOVE_R 12
+#define CB_MOVE_G 12
+#define CB_MOVE_B 12
+#define CB_REACH_R (-7)
+#define CB_REACH_G (-7)
+#define CB_REACH_B (-4)
+#endif
+/* one channel: 16 + the peak offset P scaled by LV over its peak (RECIP = 65536 / peak, rounded), held to 0-31 */
+#define CB_RAW(P, LV, RECIP) (16 + (((P) * (s32)(LV) * (RECIP) + 32768) >> 16))
+#define CB_LEVEL(P, LV, RECIP) (CB_RAW(P, LV, RECIP) < 0 ? 0 : CB_RAW(P, LV, RECIP) > 31 ? 31 : CB_RAW(P, LV, RECIP))
+#endif
+
 ORIG(0x06046920) void x006_map_colours(void)
 {
     s32 f2 = HDR[1] & 2, st, i, k, m, c, blk, q, src, dst, w, r, g, b, rot;
@@ -1582,6 +1612,14 @@ ORIG(0x06046920) void x006_map_colours(void)
                 SHADE_RGB[k] = 0xFFFF;
                 continue;
             }
+#if OPT_COLOUR_BLIND_PALETTE
+            /* OPT_COLOUR_BLIND_PALETTE: the move glow in the palette's colour (flag 0x158's red one replaced too): its peak offsets scaled by
+             * the level over 12 (the highest level any shade holds) */
+            r = CB_LEVEL(CB_MOVE_R, lv[k], 5461);
+            g = CB_LEVEL(CB_MOVE_G, lv[k], 5461);
+            b = CB_LEVEL(CB_MOVE_B, lv[k], 5461);
+            SHADE_RGB[k] = (b << 10) | (g << 5) | r;
+#else
             c = (s16)(lv[k] + 16);
             if (c > 31)
                 c = 31;
@@ -1591,6 +1629,7 @@ ORIG(0x06046920) void x006_map_colours(void)
                 SHADE_RGB[k] = (((c >> 1) & 31) << 10) | (((c >> 1) & 31) << 5) | (c & 31);
             else
                 SHADE_RGB[k] = ((c & 31) << 10) | ((c & 31) << 5) | (c & 31);
+#endif
             if (k == 4)
                 MEM16(0x060489E8) = SHADE_RGB[4];
         } else {
@@ -1598,6 +1637,14 @@ ORIG(0x06046920) void x006_map_colours(void)
                 SHADE_RGB[k] = 0xFFFF;
                 continue;
             }
+#if OPT_COLOUR_BLIND_PALETTE
+            /* OPT_COLOUR_BLIND_PALETTE: the attack glow in the palette's colour, its peak offsets scaled by the second level (held to 15) over 15 */
+            w = lv2[k - 10] > 15 ? 15 : lv2[k - 10];
+            r = CB_LEVEL(CB_REACH_R, w, 4369);
+            g = CB_LEVEL(CB_REACH_G, w, 4369);
+            b = CB_LEVEL(CB_REACH_B, w, 4369);
+            SHADE_RGB[k] = (b << 10) | (g << 5) | r;
+#else
             r = (s16)(lv[k - 10] + 16);
             if (r > 31)
                 r = 31;
@@ -1611,6 +1658,7 @@ ORIG(0x06046920) void x006_map_colours(void)
                 b = 0;
             g = b - 2;
             SHADE_RGB[k] = ((b & 31) << 10) | ((g & 31) << 5) | (r & 31);
+#endif
         }
     }
     for (i = 0; i <= 63; i++) {

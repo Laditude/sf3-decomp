@@ -504,4 +504,13 @@
 #define OPT_FIX_PCM_RETURN 0
 #endif
 
+/* X006 0x06046920 (x006_map_colours): a VALUED switch (0 off: the original colours; 1 blue / orange, 2 white / red, 3 white / dark): the
+ * move range's glow (the 10 shade colours 0-9, grey; red with story flag 0x158, which this replaces too) and the attack reach's glow
+ * (10-19, blue-green) in the palette's colours, each channel's peak offset from the Gouraud neutral scaled by the pulse level (values
+ * from the mock-ups, Work/analysis/mockups_2026-11-15). Only the colour data changes: x006_shade_tiles (and its FIX_SLOWDOWN lane
+ * version) and x006_view_attrs are untouched. Catalog colour-blind-colours (setting palette; on by default, blue / orange) */
+#ifndef OPT_COLOUR_BLIND_PALETTE
+#define OPT_COLOUR_BLIND_PALETTE 0
+#endif
+
 #endif
