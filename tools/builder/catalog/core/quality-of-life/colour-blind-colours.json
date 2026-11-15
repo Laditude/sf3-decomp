@@ -13,7 +13,7 @@
   "source": {
     "type": "sf3sync"
   },
-  "x-decided": "15 Nov 2026 (the user, chat): a QoL mod, if it looks okay (mockups first). 15 Nov 2026 (the user, chat): the blue/orange palette is the default colour-blind option.",
+  "x-decided": "15 Nov 2026 (the user, chat): a QoL mod, if it looks okay (mockups first). 15 Nov 2026 (the user, chat): the blue/orange palette is the default colour-blind option. 15 Nov 2026 (the user, later): the mod also replaces the game's red move-range glow (used after story flag 0x158).",
   "settings": [
     {
       "id": "palette",
