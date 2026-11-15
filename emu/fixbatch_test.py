@@ -503,6 +503,40 @@ def fire_thaw():
                 print(f'[{kind} {sid} {name}] feet off {fo} -> on {fn}; thaw message x{mo} -> x{mn}' + ('' if F.same(ro, rh) else '  (other differences too)'))
 
 
+def snow_freeze():
+    """X013 x013_spell_hit (0x0608443C) and x013_special_status (0x06083590) with OPT_SNOW_FREEZE (15 Nov 2026, the HELPER build): the
+    freezing call 0x06085D00 (stubbed, counted) off against on, for a target on a cell of the battle map's snow texture. Folders under
+    TMP: FIX_OFF / FIX_ON (default snowpre / snowon: the packed preset, and the packed preset + SNOW_FREEZE). Map 0x1A3 (PARIN), texture 4
+    shows snow, 5 does not; the grid 0x060489AC is planted; the unit stands on cell (1, 1); spell and special ids by their rows"""
+    os.environ.setdefault('FIX_OFF', 'snowpre'); os.environ.setdefault('FIX_ON', 'snowon')
+    # (kind, id, label, movement type, texture, map, target HP)
+    rows = ((0, 2, 'Freeze (ice) on snow', 1, 4, 0x1A3, 50), (0, 2, 'Freeze, flier (type 5)', 5, 4, 0x1A3, 50),
+            (0, 2, 'Freeze, flier (type 6)', 6, 4, 0x1A3, 50), (0, 2, 'Freeze, bare ground (texture 5)', 1, 5, 0x1A3, 50),
+            (0, 2, 'Freeze, no snow map (0x18B has none at 40)', 1, 40, 0x18B, 50), (0, 2, 'Freeze, target down (HP 0)', 1, 4, 0x1A3, 0),
+            (0, 1, 'Blaze (fire) on snow', 1, 4, 0x1A3, 50), (0, 68, 'Keppyoudo on snow', 1, 4, 0x1A3, 50),
+            (0, 2, 'Freeze on LEMON texture 11', 1, 11, 0x18F, 50), (0, 2, 'Freeze on SNRK00 texture 101', 1, 101, 0x1B2, 50),
+            (1, 114, 'special 114 (element 2, not in the freezing list) on snow', 1, 4, 0x1A3, 50), (1, 114, 'special 114, bare ground', 1, 5, 0x1A3, 50),
+            (1, 114, 'special 114, flier', 5, 4, 0x1A3, 50), (1, 40, 'special 40 (already freezes) on snow', 1, 4, 0x1A3, 50), (1, 29, 'Heat Wave (fire) on snow', 1, 4, 0x1A3, 50),
+            (1, 28, 'special 28 (element 3) on snow', 1, 4, 0x1A3, 50))
+    for kind, sid, lab, mt, tex, mp, hp in rows:
+        c = Case('X013', 0x06080000)
+        r = rec(c, 0)
+        buf, snap, grid = SCR + 0x1000, SCR + 0x1400, SCR + 0x6000
+        gs = c.R.c.rl(0x0602A054)
+        c.plant(gs + 0x1A, be(mp, 2)); c.plant(0x060489AC, be(grid))
+        c.plant(grid + 2 * (((0 >> 2) * 16 + 0) * 16 + 1 * 4 + 1), be(tex, 2))                # cell (1, 1): block 0, tile 5
+        c.plant(r + 0x7C, bytes([1])); c.plant(r + 0x7E, bytes([1])); c.plant(r + 0x51, bytes([mt]))
+        c.plant(r + 0xA9, bytes([0])); c.plant(r + 0x9A, bytes([0]))
+        c.plant(snap, be(0, 2) + be(hp, 2) + bytes(20)); c.plant(0x06086A0C, be(snap))
+        c.plant(0x06087E98, be(0)); c.plant(0x06087E74, be(buf))
+        c.plant(0x06087E78, be(10)); c.plant(0x06087E94, be(0, 2)); c.plant(0x06087EB0, be(10, 2))
+        c.plant(0x06087E8A, be(sid, 2)); c.plant(0x06087EB4, be(sid, 2))
+        c.stub(0x06085D00, [0])
+        ro, rh = c.run(0x0608443C if kind == 0 else 0x06083590, ())
+        n = lambda x: sum(1 for k in x[2] if k[0] == 0x06085D00)
+        print(f'[{"spell hit" if kind == 0 else "special"} {sid} {lab}] freeze calls off {n(ro)} -> on {n(rh)}')
+
+
 def _x007_unit(c, uid, side, cell=(5, 5), obj=None):
     """a unit's record (side +0x97, cell +0x7C/+0x7E) and object (at the cell's centre) planted for X007: the record getter stubbed to
     return the record, the object table 0x0605DCD0 pointing at the object; returns (record, object)"""
@@ -653,7 +687,7 @@ def pcm_return():
 CASES = {
     'parts_pool': parts_pool, 'pcm_return': pcm_return,
     'enemy_speed': enemy_speed, 'fast_cursor': fast_cursor, 'acid_breath': acid_breath,
-    'fire_thaw': fire_thaw,
+    'fire_thaw': fire_thaw, 'snow_freeze': snow_freeze,
     'healer': healer, 'music': music, 'difficulty': difficulty, 'counter_ko': counter_ko, 'counter_receive': counter_receive,
     'counter_gift': counter_gift,
     'texture': texture, 'horizon': horizon, 'equip': equip, 'task': task, 'quads': quads,
