@@ -1299,4 +1299,11 @@ switches), 0 on the PD (the PD has no scenario here); the 7 effect and sound swi
 module part files (`x039_p2.c` for `FIX_PCM_RETURN`, `1st_*.c`, `x009_p*.c`): `option_index.py` now counts them under their
 module (the S3 builder had stopped `FIX_PCM_RETURN` as "changes no engine part").
 
-What is wired (section 14 "done" list below): see git log. **What's next:** the PD scenario (`SCENARIOS['PD']`, bank 3).
+Wired (15 Nov 2026, `banks_build.py`): `image` now rebuilds EFFECT.BIN with the effect blocks whose C tests a switch that is on
+(`effects.py build` / `image`, as `recipes.build_effects`) and SOUND.ENV with the `FIX_SND_*` switches
+(`decomp_image.sound_driver`), both into the image's replaced files; each stage (`new modules --opt`, `relink`, `new S1|S2
+--opt`, `banks`) writes `flags.txt` with the flags it was built with and `image` stops when one differs from the run's
+`--switches` (a stage without one is listed as unchecked). The full order, each with the same `--switches A,B,...` and
+`--scenario`: `copy`, `new modules --opt`, `relink`, `new S1 --opt`, `layer`, `banks`, `image`. No switches: nothing
+rebuilt, no file replaced, so the image is as before. **What's next:** verify (a switch-on S1 build against a switch-off
+one, the Acid Breath byte in X002, the boot check); the PD scenario (`SCENARIOS['PD']`, bank 3).

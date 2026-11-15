@@ -283,6 +283,38 @@ def kraken_slow_on():
     return '-DOPT_FIX_KRAKEN_SLOW=1' in OPT_FLAGS.split()
 
 
+def flag_set():
+    return sorted(OPT_FLAGS.split())
+
+
+def stamp(folder):
+    """the flags a stage was built with, beside its output (`image` refuses a stage built with other flags)"""
+    os.makedirs(folder, exist_ok=True)
+    open(os.path.join(folder, 'flags.txt'), 'w', encoding='utf-8', newline='\n').write(' '.join(flag_set()) + '\n')
+
+
+def check_stamp(folder, what, rep):
+    """exit when FOLDER's stage was built with other flags than this run's; no stamp (built before 15 Nov 2026): said"""
+    p = os.path.join(folder, 'flags.txt')
+    if not os.path.exists(p):
+        rep.append(f'{what}: no flags.txt (built before the switch check); its switches are unchecked')
+        return
+    got = open(p, encoding='utf-8').read().split()
+    if sorted(got) != flag_set():
+        sys.exit(f'{what} ({folder}) was built with other switches than this run: '
+                 f'only in it: {sorted(set(got) - set(flag_set()))}, only here: {sorted(set(flag_set()) - set(got))}. '
+                 'Run its step again with the same --switches')
+
+
+def on_switches():
+    """{NAME: value} of the build's switches that are on (valued ones at 0 are off), OPT_SCENARIO_BANKS aside"""
+    out = {}
+    for f in OPT_FLAGS.split():
+        m = re.fullmatch(r'-DOPT_(\w+?)(?:=(\S*))?', f)
+        if m and m.group(1) != 'SCENARIO_BANKS' and m.group(2) not in ('0', ''): out[m.group(1)] = m.group(2) or '1'
+    return out
+
+
 def kraken_slow(recs, scen):
     """monster records (76 bytes each, record 0 first) with OPT_FIX_KRAKEN_SLOW's values for the scenario's Kraken parts
     (each must be 0 and 0, as on the disc)"""
@@ -335,7 +367,9 @@ def build(copy, what, out, opt=False):
     if what == 'modules':
         cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
                '--out', out]
-        return run(cmd, os.path.join(out, 'build.log'), extra)
+        rc = run(cmd, os.path.join(out, 'build.log'), extra)
+        if opt and not rc: stamp(out)
+        return rc
     extra.update(SCENES_OUT=out, SCENES_PACK='1')
     cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'scenes.py'), 'build'] + \
           ([] if what == 'S3' else ['--disc', what])
@@ -343,6 +377,7 @@ def build(copy, what, out, opt=False):
     if opt and what != 'S3':                         # and the relinked files (relink.py --all), as the images take
         cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), '--all', '--disc', what]
         rc = run(cmd, os.path.join(out, 'relink.log'), extra) or rc
+    if opt and not rc: stamp(out)
     return rc
 
 
@@ -472,6 +507,7 @@ def relink(a):
         except (relink_modules.RelinkError, SystemExit) as ex:
             bad[m] = str(ex); print(f'{m}: NOT RELINKED: {ex}', flush=True)
     json.dump(man, open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
+    stamp(out)
     print(f'{len(man)} relinked, {len(bad)} not: {sorted(bad)}')
 
 
@@ -1069,6 +1105,7 @@ def banks(a):
                f'{SC["bank"]} scene {sc} entry {en} with its new game (provisional: Complete {SCEN} has no opening menu)')
     json.dump(dict(ids=ids, reuse=reuse, entries=nxt), open(os.path.join(OUT_BANKS, 'plan.json'), 'w'), indent=0)
     open(os.path.join(OUT_BANKS, 'banks.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
+    stamp(OUT_BANKS)
     print('\n'.join(rep))
 
 
@@ -1171,6 +1208,11 @@ def image(a):
     s3 = dict(s3_files())
     rep = []
     replace = {}
+    # the stages' switches (15 Nov 2026): each stage the image takes was built with this run's flags, or the image stops
+    for what, folder in (('the packed modules', os.path.join(BANKS, 'new_opt', 'modules')),
+                         ('the relinked modules', os.path.join(BANKS, 'new_opt', 'relinked')),
+                         (f'the {SCEN} scene files', os.path.join(BANKS, 'new_opt', SCEN)), ('the bank files', OUT_BANKS)):
+        check_stamp(folder, what, rep)
     for p in sorted(glob.glob(os.path.join(BANKS, 'new_opt', 'relinked', '*.BIN'))) + ['1ST.BIN']:
         n = os.path.basename(p)
         if n in s3.values(): replace[n] = module_of(n)
@@ -1196,6 +1238,7 @@ def image(a):
                                               f'the RAM CARTRIDGE 0x{DIR_CART:08X} (the largest text bank, {big}, ends at '
                                               f'0x{TEXT_AT + size:08X}, past 0x{DIR_RAML:08X}): the image needs the '
                                               f'cartridge (1ST built with BANK_DIR_ON_CART)'))
+    extra_files(a, replace, rep)
     cart = {n: cart_words(p) for n, p in scenes.items()}
     cart = {n: w for n, w in cart.items() if w}
     rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
@@ -1212,6 +1255,39 @@ def image(a):
     rep.append(f'image: {tmp}.cue ({len(replace)} S3 files replaced, {len(add)} added)')
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
+
+
+def extra_files(a, replace, rep):
+    """the files the switches rebuild besides the modules and scenes, as the builder does for S3 (15 Nov 2026):
+    EFFECT.BIN with the blocks whose C tests a switch that is on (tools/decomp/effects.py), SOUND.ENV from decomp/drv68k
+    with the FIX_SND_* switches (decomp_image.sound_driver). Both keep their size and replace the base disc's"""
+    sw = on_switches()
+    sys.path.insert(0, HERE)
+    import option_index
+    idx = option_index.index()
+    blocks = sorted({b for n in sw for b in (idx.get(n) or {}).get('effects', [])})
+    if blocks:
+        out = os.path.join(BANKS, 'effect_' + SCEN.lower())
+        if os.path.isdir(out): shutil.rmtree(out)
+        os.makedirs(out)
+        flags = ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)
+        ex = {'EFFECT_OUT': out, 'HYBRID_EXTRA_CFLAGS': flags}
+        tool = os.path.join(ROOT, 'tools', 'decomp', 'effects.py')
+        if run([sys.executable, '-I', tool, 'build'] + blocks, os.path.join(out, 'build.log'), ex, cwd=ROOT):
+            sys.exit('the effect blocks did not build: ' + os.path.join(out, 'build.log'))
+        if run([sys.executable, '-I', tool, 'image', '--out', os.path.join(out, 'EFFECT.BIN')] + blocks,
+               os.path.join(out, 'image.log'), ex, cwd=ROOT) or not os.path.isfile(os.path.join(out, 'EFFECT.BIN')):
+            sys.exit('EFFECT.BIN was not written: ' + os.path.join(out, 'image.log'))
+        replace['EFFECT.BIN'] = os.path.join(out, 'EFFECT.BIN')
+        rep.append('EFFECT.BIN: blocks ' + ', '.join(blocks) + ' rebuilt with '
+                   + ', '.join(sorted(n for n in sw if (idx.get(n) or {}).get('effects'))))
+    snd = sorted(n for n in sw if n.startswith('FIX_SND_'))
+    if snd:
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+        import build_disc, decomp_image
+        replace['SOUND.ENV'] = decomp_image.sound_driver(build_disc.parse_cue(base_cue(a.base))[0]['file'], snd,
+                                                         os.path.join(BANKS, 'sound_' + SCEN.lower()))
+        rep.append('SOUND.ENV: the driver built from its C with ' + ', '.join(snd))
 
 
 def order_root(track1, ids, reuse, s3):
