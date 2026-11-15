@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "enemy-variants",
+  "kind": "mod",
+  "name": "Enemy variants",
+  "status": "planned",
+  "order": 50,
+  "summary": "Tougher versions of existing monsters, by difficulty. Placeholder.",
+  "description": [
+    "Tougher versions of existing monsters (stats, spells, items), picked per difficulty, using the monster variant design. A placeholder: the design comes later."
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-decided": "15 Nov 2026 (the user, chat): a new difficulty mod, left as a placeholder for now (it needs a bit of work)."
+}

@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "hq-bestiary",
+  "kind": "mod",
+  "name": "HQ Bestiary",
+  "status": "planned",
+  "order": 50,
+  "summary": "A monster book at HQ, read from a bookshelf.",
+  "description": [
+    "The back of the HQ bookshelf changes from a wooden panel to a shelf full of books, and examining it opens the Bestiary: the monsters met, split into chapters (left and right change the chapter). The enemies' names are listed on the left in ascending level order within the chapter, and the chosen one's status page is on the right."
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-decided": "15 Nov 2026 (the user, chat): the HQ Bestiary with the bookshelf texture patch and the interaction; mockups requested."
+}

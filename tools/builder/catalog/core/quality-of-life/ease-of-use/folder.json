@@ -1,0 +1,7 @@
+{
+  "name": "Ease of use",
+  "order": 90,
+  "locked": false,
+  "default_off": true,
+  "description": "Changes that make the game easier in various ways, at the expense of balance. Unlike the rest of Quality of life they start off: tick the ones you want."
+}

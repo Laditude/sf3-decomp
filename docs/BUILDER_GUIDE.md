@@ -118,7 +118,7 @@ is **planned** for now: you can choose it, plan with it and see its limits, but 
 | Template | What it is | Status |
 |---|---|---|
 | **Complete** (one for each scenario: 1, 2, 3 and the Premium Disc) | that scenario alone, as a standalone disc on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on by default (you can change them) and only the items that suit that scenario. It boots to the scenario's own title, plays start to finish, ends with the COMPLETE save and the closing lines, and goes back to its own title (Complete Scenario 2 ends there: Scenario 3 isn't on the disc). It uses Scenario 3's save layout and the 60 characters of the unified table, so it runs on a Saturn **without** the 4 MB cartridge | planned |
-| **Definitive** | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. Play goes 1 > 2 > 3 > Premium Disc (start at 1, 2 or 3), or the **chronological cut**, which is always included (locked on). Start game on the opening menu opens the **campaign select** (Scenario 1, 2, 3, the Premium Disc or the chronological cut), then Gabriel's room. At the end of Scenario 1 or 2, Gabriel asks "Are you ready to continue?": Yes goes straight into the next scenario, No to the next scenario's title. Extras (character mods, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or an external backup cartridge, or go past it | planned |
+| **Definitive** | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. Play goes 1 > 2 > 3 > Premium Disc (start at 1, 2 or 3), or the **chronological cut**, which is always included (locked on). Start game on the opening menu opens the **campaign select**: Scenario 1, 2, 3, Gaiden Scenarios, Challenge Battles (the Premium Disc's battles), Options and Extras. After the COMPLETE save at the end of Scenario 1 or 2, Gabriel asks "You must be weary... but the journey is not over. Will you continue?": Yes goes straight into the next scenario, No to the next scenario's title. At the end of Scenario 3 he asks "Will you return to the Holy Land? There is still much to see." (back to Remotest for the bonus battles). Extras (character mods, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or an external backup cartridge, or go past it | planned |
 | **Enhanced** | for emulators: Definitive with the limits pushed (it starts with widescreen on; character mods may take the cast up to the engine's 126). The chronological cut is always included | planned |
 | **Gaidens** | four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. Need Scenarios 1-3; English only. In the tree: Gaidens. Chapters are chosen per Gaiden; individual battles can be left out | planned |
 | **Base** (Scenario 3), developer only | the original Scenario 3 rebuilt from the project's source code with every change off, which plays like the original disc. Mods can't be added to it; choose another template for those | **can be built** in the Build tab (for now from the English translation's Scenario 3 image; building from the raw original discs comes later) |
@@ -292,6 +292,12 @@ Features asked for, kept here until they're planned or built:
 - **Data layout review** (the user, 13 Nov 2026): once the bug fixes and quality-of-life questions are settled, go
   over where the data lives with the user: raw tables, the shipped unified tables, per-mod overrides, and the folders
   that overlap or are no longer used.
+
+- **Share code** (15 Nov 2026): a short text code for a build's choices (template, items, options) to paste into a
+  forum post or chat; the builder turns it back into the same selection. Holds no disc data.
+- **Output formats** (15 Nov 2026): BIN/CUE (as now), ISO and CHD; a layout for optical drive emulators to be
+  worked out.
+- **Logs** (15 Nov 2026): each build's log is kept; no separate build history.
 
 ## Weapon models (in use for testing)
 

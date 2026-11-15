@@ -1,0 +1,45 @@
+{
+  "format": 2,
+  "id": "enemy-movement-speed",
+  "kind": "mod",
+  "name": "Faster enemy movement",
+  "status": "planned",
+  "order": 50,
+  "summary": "Enemy units move faster on the battle map.",
+  "description": [
+    "Enemy units walk faster on the battle map: Normal (as the original), Fast or Instant. Combat scenes are unchanged."
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "settings": [
+    {
+      "id": "speed",
+      "label": "Enemy movement",
+      "type": "choice",
+      "default": "normal",
+      "choices": [
+        {
+          "value": "normal",
+          "label": "Normal"
+        },
+        {
+          "value": "fast",
+          "label": "Fast"
+        },
+        {
+          "value": "instant",
+          "label": "Instant"
+        }
+      ],
+      "help": "Normal is the original speed."
+    }
+  ],
+  "x-decided": "15 Nov 2026 (the user, chat): a QoL component with the options Normal / Fast / Instant. Asked too: whether the cursor's automatic flight to the next unit can be faster (viability to check)."
+}

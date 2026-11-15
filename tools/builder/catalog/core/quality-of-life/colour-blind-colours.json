@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "colour-blind-colours",
+  "kind": "mod",
+  "name": "Colour-blind colours",
+  "status": "planned",
+  "order": 50,
+  "summary": "Colours that are easier to tell apart for the battle map's ranges and markers.",
+  "description": [
+    "Alternative colours for the move and attack ranges and the friendship markers, easier to tell apart with colour blindness."
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-decided": "15 Nov 2026 (the user, chat): a QoL mod, if it looks okay (mockups first)."
+}
