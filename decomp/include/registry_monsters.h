@@ -60,6 +60,58 @@ static inline u8 mon_legacy_of(u16 id)
     return id < 256 ? (u8)id : MON_LEGACY_NEUTRAL;
 }
 #define MON_SET_ID(r, id)       do { u8 *mr_ = (u8 *)(r); u16 mi_ = (id); *(u16 *)(mr_ + REC_MON_WIDE) = mi_;                                      mr_[REC_MON_LEGACY] = mon_legacy_of(mi_); } while (0)
+/* the writer with a bank row's own base type id and legacy byte (phase 4) */
+#define MON_SET_BASE(r, base, legacy) do { u8 *mr_ = (u8 *)(r); *(u16 *)(mr_ + REC_MON_WIDE) = (base); mr_[REC_MON_LEGACY] = (legacy); } while (0)
+
+/* The per-battle stats bank (phase 4; the format is tools/data/monsters.py's, section 6 of the plan): the resolved 76-byte
+ * rows of the types one battle uses, in the place where X019's rows are today (*0x060A0000 = 0x060A0EB0; X019's code and
+ * its first word stay), loaded after X019 when a battle starts (x012_battle_deploy) from the battle's slot of the bank file.
+ *
+ *   +0  u32 magic 'MBNK'      +4  u16 version (1)      +6  u16 count
+ *   +8  u16 row size (84)     +10 u16 index offset     +12 u16 rows offset      +14 u16 0
+ *   index  count x {u16 type_id, u16 row}, sorted by type_id (a binary search)
+ *   rows   count x 84 bytes: +0 u16 type_id, +2 u8 legacy_id, +3 0, +4 u16 flags, +6 u16 base_id, +8 the 76-byte stats row
+ *
+ * A battle's slot is MON_BANK_SLOT bytes at battle * MON_BANK_SLOT in the file MON_BANK_FILE; 60 units at most make
+ * 60 rows, 5.3 KB, and X019's rows area is 16,112 bytes, so a slot never runs past it. */
+#define MON_BANK_MAGIC          0x4D424E4Bu             /* 'MBNK' */
+#define MON_BANK_SLOT           0x2000                  /* bytes a battle's slot takes (4 sectors) */
+#define MON_BANK_BATTLES        128                     /* the slots: the battle flags 0x380-0x3FF */
+#define MON_ROW_STATS           8
+#ifndef MON_BANK_FILE
+#define MON_BANK_FILE           1186                    /* the disc builder's appended file _MBANK.BIN (S3's 1,184 files + 2) */
+#endif
+#define MON_BANK_BASE()         (*(u8 **)0x060A0000)    /* X019's first word: where its rows are, and so the bank */
+#define MON_ROW_LEGACY(row)     ((row)[2])
+#define MON_ROW_BASE(row)       (*(const u16 *)((row) + 6))
+
+/* the row of type id in a bank, or 0 */
+static inline const u8 *mon_bank_row(const u8 *bank, u16 id)
+{
+    u32 lo = 0, hi, m;
+    const u8 *ix;
+    u16 k;
+    if (*(const u32 *)bank != MON_BANK_MAGIC) return 0;
+    hi = *(const u16 *)(bank + 6);
+    ix = bank + *(const u16 *)(bank + 10);
+    while (lo < hi) {
+        m = (lo + hi) >> 1;
+        k = *(const u16 *)(ix + m * 4);
+        if (k == id) return bank + *(const u16 *)(bank + 12) + *(const u16 *)(ix + m * 4 + 2) * *(const u16 *)(bank + 8);
+        if (k < id) lo = m + 1;
+        else hi = m;
+    }
+    return 0;
+}
+
+/* the battle's bank read into the rows' place (1ST's load of part of a file, 0x06012510: id, address, byte offset, bytes);
+ * a battle without a slot empties it. Fresh battles only (X007 loads X019 then too) */
+static inline void mon_bank_load(s32 battle)
+{
+    u8 *dst = MON_BANK_BASE();
+    if ((u32)battle >= MON_BANK_BATTLES) { *(u32 *)dst = 0; return; }
+    ((s32 (*)(s32, u32, s32, s32))FN1ST(0x06012510))(MON_BANK_FILE, (u32)dst, battle * MON_BANK_SLOT, MON_BANK_SLOT);
+}
 #else
 #define MON_WIDE(r)             0
 #define MON_ID(r)               ((r)[REC_MON_LEGACY])

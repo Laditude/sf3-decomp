@@ -8,7 +8,7 @@ import os, sys, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from common import (Col, Field, Layout, Table, ArrayTable, Patch, info, disc, number, round_trip, TAGS, ELEMENTS,
-                    MOVEMENT)
+                    MOVEMENT, read_csv, WORK_DATA)
 
 # X019 file offset of the records and their count (scenario.py SCENARIOS)
 RECORDS = dict(S1=(0x0C, 142), S2=(0x0C, 191), S3=(0xEB0, 212), PD=(0xEB0, 212))
@@ -180,7 +180,151 @@ class MonsterAliases(Table):
 TABLE = Monsters()
 TABLES = [TABLE, MonsterAliases()]
 
+
+# ----------------------------------------------------------------------------------------------- the per-battle bank
+# docs/WIDE_MONSTER_IDS.md sections 5 (phase 4) and 6: the resolved stats rows of the types one battle uses, built from the
+# master table (monster_types.csv). ONE format for the safe route's per-battle bank and the wide patch (the engine side:
+# decomp/include/registry_monsters.h, read by x012_monster_init). Big-endian.
+#
+#   +0  'MBNK'   +4 u16 version (1)   +6 u16 count   +8 u16 row size (84)   +10 u16 index offset (16)
+#   +12 u16 rows offset   +14 u16 0
+#   index  count x {u16 type_id, u16 row}, sorted by type_id (rows stay in the order given: stable)
+#   rows   count x 84: +0 u16 type_id, +2 u8 legacy_id, +3 u8 0, +4 u16 flags, +6 u16 base_id, +8 76 bytes: the X019 row
+#
+# The bank FILE (the disc builder's _MBANK.BIN) is one slot of BANK_SLOT bytes per battle number (BANK_BATTLES slots), so the
+# engine reads a battle's bank with one part-file read at battle * BANK_SLOT. Fields the later phases add (name message,
+# look, sound ...) append to the row and raise the row size; the header says how big a row is.
+BANK_MAGIC, BANK_VERSION, BANK_ROW = b'MBNK', 1, 84
+BANK_SLOT, BANK_BATTLES = 0x2000, 128
+BANK_ROWS_MAX = (BANK_SLOT - 16) // (BANK_ROW + 4)          # 97 rows in a slot (X019's rows area is 16,112 bytes)
+KRAKEN_SLOW = {'S3': (0xA4, 0xCA), 'S2': (0xA4, 0xA5), 'PD': (0xA4, 0x49), 'S1': ()}   # banks_build.py's list
+NEUTRAL_LEGACY = 0xFE                                        # registry_monsters.h MON_LEGACY_NEUTRAL
+
+
+def master_types(path=None):
+    """{sf3sync_id: row} of the master table (Work/data/merged/monster_types.csv unless PATH)"""
+    head, rows = read_csv(path or os.path.join(WORK_DATA, 'merged', 'monster_types.csv'))
+    return {number(r['sf3sync_id']): r for r in rows}
+
+
+def disc_ids(row, tag):
+    """the type's monster ids on a disc (the space-separated ids of its `<tag>_id` cell)"""
+    return [number(t) for t in (row.get(tag + '_id') or '').split()]
+
+
+def kraken_types(master):
+    """the types that are one of KRAKEN_SLOW's parts on any disc (OPT_FIX_KRAKEN_SLOW, banks_build.py)"""
+    return {t for t, r in master.items() for tag, ids in KRAKEN_SLOW.items() if set(ids) & set(disc_ids(r, tag))}
+
+
+def bank_rows(types, master, scenario='S3', kraken_slow=False, base=None, flags=None):
+    """[dict(type_id, legacy_id, flags, base_id, stats)] for the type ids TYPES (duplicates dropped, order kept). The
+    stats are the master row packed as an X019 record (all 76 bytes). legacy_id: the type's id on SCENARIO's disc (the
+    first, where a type has several: `ambiguous`), else the neutral id for a type with none; a type id below 256 with no
+    id on that disc is its own. kraken_slow: OPT_FIX_KRAKEN_SLOW's 20 / 20 in the parts whose Slow and Support are 0 / 0.
+    BASE and FLAGS map type id -> base type id / flag bits (variants, later: default the type itself, 0)"""
+    kraken = kraken_types(master) if kraken_slow else set()
+    out, seen = [], set()
+    for t in types:
+        if t in seen: continue
+        seen.add(t)
+        if t not in master: raise ValueError(f'monster type {t:#x} is not in the master table')
+        st = bytearray(LAYOUT.pack(master[t]))
+        if t in kraken and st[0x3E:0x40] == bytes(2): st[0x3E:0x40] = bytes((20, 20))
+        ids = disc_ids(master[t], scenario)
+        legacy = ids[0] if ids else (t if t < 256 else NEUTRAL_LEGACY)
+        out.append(dict(type_id=t, legacy_id=legacy, flags=(flags or {}).get(t, 0), base_id=(base or {}).get(t, t),
+                        stats=bytes(st), ambiguous=len(ids) > 1))
+    return out
+
+
+def bank_bytes(rows):
+    """one battle's bank: the format above"""
+    n = len(rows)
+    if n > BANK_ROWS_MAX: raise ValueError(f'a bank holds {BANK_ROWS_MAX} types, {n} given')
+    if len({r['type_id'] for r in rows}) != n: raise ValueError('a type twice in one bank')
+    ix = 16
+    rows_off = ix + 4 * n
+    out = bytearray(BANK_MAGIC) + struct.pack('>HHHHHH', BANK_VERSION, n, BANK_ROW, ix, rows_off, 0)
+    for k, r in sorted(enumerate(rows), key=lambda e: e[1]['type_id']):
+        out += struct.pack('>HH', r['type_id'], k)
+    for r in rows:
+        assert len(r['stats']) == 76
+        out += struct.pack('>HBBHH', r['type_id'], r['legacy_id'], 0, r['flags'], r['base_id']) + r['stats']
+    return bytes(out)
+
+
+def parse_bank(data):
+    """-> [dict(type_id, legacy_id, flags, base_id, stats)] in row order, and the index [(type_id, row)] (read back)"""
+    magic, ver, n, rsize, ix, ro, _ = struct.unpack_from('>4sHHHHHH', data, 0)
+    if magic != BANK_MAGIC or ver != BANK_VERSION: raise ValueError('not a monster bank')
+    rows = []
+    for k in range(n):
+        o = ro + k * rsize
+        t, leg, _, fl, base = struct.unpack_from('>HBBHH', data, o)
+        rows.append(dict(type_id=t, legacy_id=leg, flags=fl, base_id=base, stats=bytes(data[o + 8:o + 8 + 76])))
+    return rows, [struct.unpack_from('>HH', data, ix + 4 * k) for k in range(n)]
+
+
+def bank_file(banks):
+    """the bank file: {battle number: one battle's bank} -> BANK_BATTLES slots of BANK_SLOT bytes (battles with no bank:
+    zeros, which the engine reads as no rows)"""
+    if any(not 0 <= b < BANK_BATTLES for b in banks): raise ValueError(f'battle numbers are 0-{BANK_BATTLES - 1}')
+    out = bytearray()
+    for b in range(BANK_BATTLES):
+        d = banks.get(b, b'')
+        if len(d) > BANK_SLOT: raise ValueError(f'battle {b}: bank of {len(d)} bytes, a slot is {BANK_SLOT}')
+        out += d + bytes(BANK_SLOT - len(d))
+    return bytes(out)
+
+
+def battle_types(unit_rows, file):
+    """the monster type ids a battle file places (the battle_units rows' `unit`: 0xFFFF is a force member's place)"""
+    out = []
+    for r in unit_rows:
+        if r['file'] == file:
+            u = number(r['unit'])
+            if u != 0xFFFF and u not in out: out.append(u)
+    return out
+
+def bank_main(argv):
+    """python -I monsters.py bank OUT_FILE [--scenario S3] [--kraken-slow] [--master CSV] BATTLE=BATTLEFILE[+TYPE,TYPE..] ...
+    writes the bank file (one slot a battle number): each battle's types are the monster ids its battle file places
+    (battle_units.csv of the merged tables), plus any listed after '+' (a battle that takes stored allies or makes
+    monsters later must list them). The master table's ids are S3's for S3 (the types' own ids); other scenarios name their
+    battles' types by their disc ids, so give --scenario and the disc ids are looked up: a placement id P of that disc is
+    the type whose `<scenario>_id` holds P."""
+    import argparse
+    ap = argparse.ArgumentParser(prog='monsters.py bank')
+    ap.add_argument('out')
+    ap.add_argument('battles', nargs='+', help='NUMBER=X1BTLnnn.BIN[+0x51,0xA8]')
+    ap.add_argument('--scenario', default='S3', choices=TAGS)
+    ap.add_argument('--kraken-slow', action='store_true', help="OPT_FIX_KRAKEN_SLOW's values")
+    ap.add_argument('--master')
+    ap.add_argument('--units')
+    a = ap.parse_args(argv)
+    master = master_types(a.master)
+    by_disc = {i: t for t, r in master.items() for i in disc_ids(r, a.scenario)}
+    head, units = read_csv(a.units or os.path.join(WORK_DATA, 'merged', 'battle_units.csv'))
+    units = [r for r in units if r['scenario'] == a.scenario]
+    banks = {}
+    for spec in a.battles:
+        num, _, rest = spec.partition('=')
+        fname, _, extra = rest.partition('+')
+        ids = battle_types(units, fname) + [number(x) for x in extra.split(',') if x]
+        types = [by_disc[i] for i in ids]
+        rows = bank_rows(types, master, a.scenario, a.kraken_slow)
+        banks[int(num)] = bank_bytes(rows)
+        print(f'battle {num} ({fname}): {len(rows)} types, {len(banks[int(num)])} bytes'
+              + (f', ambiguous legacy ids: {[hex(r["type_id"]) for r in rows if r["ambiguous"]]}' if any(r['ambiguous'] for r in rows) else ''))
+    open(a.out, 'wb').write(bank_file(banks))
+    print(f'{a.out}: {BANK_BATTLES} slots of {BANK_SLOT} bytes')
+
+
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['bank']:
+        bank_main(sys.argv[2:])
+        sys.exit(0)
     for t in sys.argv[1:] or TAGS:
         d = disc(t)
         for tb in TABLES:

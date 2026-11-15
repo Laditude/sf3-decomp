@@ -2404,11 +2404,19 @@ ORIG(0x0607534C) void x012_monster_init(s16 unit, s16 mid)
     for (i = 1; i <= 8; i++) r[i] = 0;
     r[0xAF] = 0xFF;
 #if OPT_WIDE_MONSTER_IDS
-    /* no per-battle bank yet (phase 4): an id of 256 and above has no row, its stats stay 0 */
-    if ((u16)mid < 256)
-#endif
-        for (i = 0; i < 75; i++) d[i] = src[i];
+    /* OPT_WIDE_MONSTER_IDS (phase 4): the row of type mid in the battle's bank (registry_monsters.h), which took the place of
+     * X019's rows when the battle started; its base type id and legacy byte with it. No row (a type the battle's bank
+     * does not hold): the stats stay 0, the id as phase 3's writer */
+    src = (u8 *)mon_bank_row(MON_BANK_BASE(), (u16)mid);
+    if (src) {
+        for (i = 0; i < 75; i++) d[i] = src[MON_ROW_STATS + i];
+        MON_SET_BASE(r, MON_ROW_BASE(src), MON_ROW_LEGACY(src));
+    } else
+        MON_SET_ID(r, (u16)mid);
+#else
+    for (i = 0; i < 75; i++) d[i] = src[i];
     MON_SET_ID(r, (u16)mid);
+#endif
 }
 
 /* export 25: the unit moved to table g (1-4). A monster (side not 0) first gets its slot in that table (its own, or the
@@ -2905,9 +2913,13 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
  * 27, whose result is returned */
 ORIG(0x06074BF8) s32 x012_battle_deploy(void)
 {
-    s32 r = scene_hook26(), bit;
+    s32 r, bit;
     u8 mask, *rec;
     s16 u, g;
+#if OPT_WIDE_MONSTER_IDS
+    mon_bank_load(*(s16 *)(*(u8 **)0x0602A054 + 24));   /* the battle's stats bank in X019's rows' place (phase 4) */
+#endif
+    r = scene_hook26();
     if (!r) return r;
     mask = x012_tables_mask();
     *(s16 *)0x0607FF30 = 0x80;
