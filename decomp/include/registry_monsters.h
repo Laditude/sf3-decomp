@@ -42,11 +42,28 @@
 #define MON_LEGACY(r)           ((r)[REC_MON_LEGACY])
 
 #if OPT_WIDE_MONSTER_IDS
+/* The legacy byte of a type id, until the master table's legacy_id column reaches the build (phase 4's bank): an id
+ * below 256 is its own legacy id; a wider one gets the neutral reserved id (above 0xD3, below 0xFF, named by no special
+ * case: plan section 3.3). */
+#define MON_LEGACY_NEUTRAL      0xFE
 #define MON_WIDE(r)             (*(u16 *)((r) + REC_MON_WIDE))
-#define MON_ID(r)               (MON_WIDE(r) ? MON_WIDE(r) : (r)[REC_MON_LEGACY])
+/* a function, not a macro: r (often a getter call) is evaluated once */
+static inline u16 mon_id_of(const u8 *r)
+{
+    u16 w = *(const u16 *)(r + REC_MON_WIDE);
+    return w ? w : r[REC_MON_LEGACY];
+}
+#define MON_ID(r)               mon_id_of((const u8 *)(r))
+/* the writer: a unit record gets its base type id (+0x72) and its legacy byte (+0x78) */
+static inline u8 mon_legacy_of(u16 id)
+{
+    return id < 256 ? (u8)id : MON_LEGACY_NEUTRAL;
+}
+#define MON_SET_ID(r, id)       do { u8 *mr_ = (u8 *)(r); u16 mi_ = (id); *(u16 *)(mr_ + REC_MON_WIDE) = mi_;                                      mr_[REC_MON_LEGACY] = mon_legacy_of(mi_); } while (0)
 #else
 #define MON_WIDE(r)             0
 #define MON_ID(r)               ((r)[REC_MON_LEGACY])
+#define MON_SET_ID(r, id)       ((r)[REC_MON_LEGACY] = (id))
 #endif
 
 #endif

@@ -2403,8 +2403,12 @@ ORIG(0x0607534C) void x012_monster_init(s16 unit, s16 mid)
     r[0] = 6;
     for (i = 1; i <= 8; i++) r[i] = 0;
     r[0xAF] = 0xFF;
-    for (i = 0; i < 75; i++) d[i] = src[i];
-    r[0x78] = mid;
+#if OPT_WIDE_MONSTER_IDS
+    /* no per-battle bank yet (phase 4): an id of 256 and above has no row, its stats stay 0 */
+    if ((u16)mid < 256)
+#endif
+        for (i = 0; i < 75; i++) d[i] = src[i];
+    MON_SET_ID(r, (u16)mid);
 }
 
 /* export 25: the unit moved to table g (1-4). A monster (side not 0) first gets its slot in that table (its own, or the
