@@ -3,7 +3,7 @@
   "id": "leader-always-active-fix",
   "kind": "mod",
   "name": "Leader always in the force",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "summary": "The force's leader can't be put in reserve in Scenarios 1 and 2.",
   "applies_to": [
@@ -16,5 +16,7 @@
   "description": [
     "S3's own force resize never benches the leader or Gracia; Scenarios 1 and 2 let the leader be put in reserve. Our own fix, as S3 does it."
   ],
-  "x-decided": "14 Nov 2026 (the user, bug sheet): fix it as a Core bug fix (our own code; nothing from the patcher)."
+  "x-decided": "14 Nov 2026 (the user, bug sheet): fix it as a Core bug fix (our own code; nothing from the patcher).",
+  "built_in": true,
+  "notes": "The rebuilt engine already works this way (Scenario 3's): its force resize never benches the leader or character 31, and the Reserves screen refuses the heroes (0, 0x14, 7) and Gracia, so Scenarios 1 and 2 built on it can't bench the leader. Nothing to turn on (checked 15 Nov 2026)."
 }
