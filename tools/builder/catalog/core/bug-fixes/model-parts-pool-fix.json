@@ -1,0 +1,17 @@
+{
+  "format": 2,
+  "id": "model-parts-pool-fix",
+  "kind": "mod",
+  "status": "planned",
+  "order": 60,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-decided": "15 Nov 2026: found by the strict-warnings pass (Work/analysis/strict_warnings_2026-11-15.md); under the user's rule of 14 Nov (\"bugfix if very simple, provided no downstream implications\") it is simple, and unreachable on the discs (for mods)."
+}
