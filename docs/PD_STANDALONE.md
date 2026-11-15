@@ -1,0 +1,360 @@
+# Definitive Standalone: Premium Disc, without the Scenario 3 disc
+
+**Where we are (15 Nov 2026):** phase 0 (investigation) done, no blocker (section 5). Phase 1 started: 1a and 1b
+done (`tools/decomp/pd_base.py` makes the S3-layout originals from the PD disc; our packed 1ST built from them equals
+the S3-based build but the PD's own 4 bytes; 18 of the 31 relinked modules are byte-identical, the rest differ only in
+the PD's own data), 1c half done (the shared-text map). **Next:** 1c wired into the port (the PD's shared text and a
+merged kanji table), then 1d-1f (section 6). The new big item is phase 2, the PD's own engine parts (section 5.6).
+
+Planning and investigation, 15 Nov 2026. The template is `definitive-pd` ("Definitive Standalone: Premium Disc",
+`tools/builder/catalog/templates/definitive-single/definitive-pd.json`, status `planned`; it still lists the S3 disc).
+The inventory this plan starts from: `Work/analysis/standalone_s3_dependencies_2026-11-15.md` (section 5, the PD column).
+
+**The user's decisions (15 Nov 2026):**
+- "Anything we've decompiled and can compile from source counts as our own code." That includes the C decompiled from
+  Sega's library code on the discs: 1ST's libraries (SGL, GFS, CDC, ZSYS, the sound library), X009/X049, X039 and the
+  68000 driver (`decomp/drv68k`). It may ship.
+- Nothing from Sega's SDKs ships, and no disc assets (art, models, text, sound data). Assets come from the player's own
+  disc at build time.
+- "Start with PD standalone then move onto S2."
+- The single-scenario builds are called **Definitive Standalone**; this one is "Definitive Standalone: Premium Disc".
+
+**Earlier decisions that apply (14 Nov 2026, the template's `x-decided`):** a single-scenario edition boots to that
+scenario's own title, not S3's; returning to the title goes to its own title; it uses S3's save layout and save version
+word and the unified character table (60 characters in slots 0-59); new games use the scenario's own values.
+
+**Marking.** What was not read in the code or measured is marked *(unproven)*.
+
+---
+
+## 1. Goal and constraints
+
+**Goal.** An image of the Premium Disc's content on the decompiled engine, made from the player's PD disc and our
+compiled C, with nothing from the Scenario 3 disc. The PD's content is its Mode Select (section 5.5): the polygon
+character viewer, the setting illustrations, the Special Battles (ten battles), the Scenario III backup data, the movie
+select and the sound test. Fixes and quality of life are on by default and can be changed (a Definitive edition). It
+runs on a Saturn without the 4 MB cartridge, like every Standalone (STRUCTURE §9, 11 Nov 2026).
+
+**Constraints.**
+- **No S3 file and no S3 byte** in any file of the image, and no S3 file read while it is built. Every file comes from
+  the PD disc, from our builds, or from data our tools generate from the PD disc.
+- **What ships** (the project's repo and the builder): our C and tools, and data of our own. Recipes and maps hold
+  offsets, shifts and ids, never disc bytes (section 2).
+- **The engine is ours and S3's layout.** The C is S3's engine. The PD's binaries are linked against the PD's own
+  layout (1ST shifted by -44 and -48 bytes after 0x0601293C, the modules' changes), so none of the PD's *code* can run
+  on our engine as it is. What the PD's content needs from the PD's engine becomes C (phase 2).
+- **Switches off, every other build byte-identical.** The PD Standalone's tools are separate steps or environment
+  settings; the S1/S2/S3 builds don't change (`BUILD_ORIGINALS` unset: the tools read S3's files as before).
+- **Design choices are the user's** (section 8). Where a phase needs a choice to test anything, it takes a provisional
+  one, marked as such, as SCENARIO_BANKS §13.3 does.
+
+## 2. What the image is built from
+
+| Source | What | Ships? |
+|---|---|---|
+| **The player's PD disc** (PDJP 6106979 V1.000) | every asset (models, stages, sprites, portraits, maps, movies, sound, voices, text), the system area, and the bytes our C doesn't cover yet: the data of 1ST and the modules, 1ST's library code the C keeps original (gouraud library, SGL's assembly, compiler helpers, 14 kept functions), EFFECT.BIN's data and runtime | no: read at build time |
+| **Our builds** | 1ST (packed hybrid), the 34 engine modules (relinked), the scenario layer and the PD bank file, the PD's scene files, the per-bank module builds, the effect blocks and the sound driver when a switch needs them, the PD's engine parts (phase 2) | the C and the tools |
+| **Data our tools generate from the PD disc** | the S3-layout originals (`pd_base.py make`), the text banks in S3's numbering (phase 1c), the bank file's tables (the port's data) | no: generated at build time |
+| **Project data** (`data/pd_standalone/`) | `bases.json`: the recipes (offsets, shifts, which words are addresses or file ids); `s3_files.json`: S3's root directory as names in id order (the ids the engine's C names); the shared-text id map (phase 1c) | yes: no disc bytes |
+
+**Nothing from S3.** The recipes and the name table were derived once from both discs on the developer's machine
+(`pd_base.py derive`); what they hold is layout (where S3's engine expects each byte, which words are addresses), the
+same knowledge our C already encodes in its addresses and file ids. *(The name table is the one item that is S3's own
+in a sense: 1,184 file names in S3's order. It holds no asset. Question 8.1.)*
+
+## 3. The image, file by file
+
+The engine's C names files by S3's ids (a file's id is its place in the root directory). So the image's root directory
+keeps S3's id order for every name the engine loads, filled from the PD disc; the PD's own files fill the places of
+S3-only names, as Definitive S1 gives S3's scene files' places to S1's files (SCENARIO_BANKS §13.2).
+
+| File(s) | Comes from | How |
+|---|---|---|
+| System area (IP.BIN, 32 KB) | PD disc | kept as it is (the PD's product number and region symbols) |
+| Root directory | our build | S3's id order (`s3_files.json`), each name the PD's file of that name; S3-only places take the PD's own files or a placeholder (phase 1e) |
+| 1ST.BIN | our build | `build_modules.py --pack --pack-keep 1ST` over the S3-layout 1ST made from the PD's 1ST (`pd_base.py make`, `BUILD_ORIGINALS`) |
+| X001-X049, the 34 engine modules | our build | `relink_modules.py` over the S3-layout originals made from the PD's modules; X026 and X044 are S3's screens (Reserves, the equip model) whose data the PD lacks: the PD's own X026/X044 come in phase 2 |
+| `_BANKL.BIN` (the layer), `_BANK3.BIN` (the PD bank) | our build | `banks.c` with the option, the bank file from the PD port's data (phase 1d) |
+| The PD bank's module builds (X019, X007, X014, X017, X022, X023, X033 ...) | our build | `banks_build.py banks --scenario PD` from the port's data, over the PD-made relinked modules (phase 1d) |
+| The PD's 24 scene files (X1BTLP01-10, X1BTLPRE, X1OPPREM, X1PD_MAP, ...) | our build | `decomp/pd/scenes` (packed or relinked) over the port's retargeted PD files |
+| The PD's 9 text banks (X5) | generated | the PD's dialogue + the PD's own shared text in S3's numbering (phase 1c; today `x5port` copies S3's) |
+| EFFECT.BIN | our build | phase 3: the effect C over the S3-layout blocks made from the PD's EFFECT.BIN, plus the PD's three own blocks. Until then the PD's file is on the image but no combat scene may run (its blocks call the PD's layout) |
+| SOUND.ENV | PD disc / our build | byte-identical to S3's; with a `FIX_SND_*` switch the driver from `decomp/drv68k` with the PD's file's tables |
+| SOUND.DAT, the TON and SEQ files, VOICE.DAT, VOICEEG.DAT | PD disc | byte-identical to S3's |
+| Party and monster combat models (X8PC*), combat stages (X2ST*), ENEMY*.CHP, FACE*, KAO*, BTLENKEI.DAT, ITEM_CG.DAT, MGCIRCLE.BIN, X9EFFDAT.BIN, X4*.BIN, NOWLOAD.SPR, DEBUG.FNT | PD disc | the PD's versions (542 PD files are byte-identical to S3's; 211 have the same name and other bytes; section 5.4) |
+| Movies (SEGALOGO, F31OP-F33OP, TITLE, TAKAHAS*, SF3F_A/B, CFA-CFC, VALK) | PD disc | the PD's; X1MOVSEL's ids through the bank's file map (phase 5) |
+| S3-only names (431: S3's 161 scene files, 68 text banks, maps, field sprites, F33ED.CPK) | none | not on the image |
+
+## 4. Phases
+
+| Phase | Work | Gate |
+|---|---|---|
+| **0** Investigation | 1ST against the PD's libraries; the tables and text a PD image needs; the PD's boot flow and ending | findings recorded, blockers named: **done, none (section 5)** |
+| **1** An image with no S3 file | 1a `pd_base.py` (recipes, `make`, `verify`); 1b our builds over the PD bases (`BUILD_ORIGINALS`); 1c the text banks with the PD's own shared text; 1d `SCENARIOS['PD']` (the layer booting into bank 3, the bank file, the per-bank builds, the PD scene builds); 1e the image (S3's id order from the PD disc, placeholders, provenance list); 1f the boot check | a file-provenance list shows every file from the PD disc or our builds; `tools/builder/boot_check.py` (or a variant that waits for scene 27) reaches the PD's Mode Select |
+| **2** The PD's engine parts in C | the PD's X032 (its saves and the Special Battle's save checks, exports 28-29), X033 (its new game), X026 (Battle Mode's member selection), X044 (the polygon character viewer), and the PD-only and changed functions of X002, X013, X014 that its battles need (section 5.6): decompiled from the PD disc, tested against it (funcdiff, lockstep), built as the PD bank's module builds | each Mode Select entry opens and returns |
+| **3** Effects and sound | EFFECT.BIN from the PD's (the effect C over S3-layout blocks made from the PD's, the PD's blocks 69-71 in C); SOUND.ENV from the C driver | a combat scene with a spell plays |
+| **4** One PD battle | the Special Battle hub (X1BTLPRE), battle P01 to its end and back | P01 won (forced win as in the S1/S2 tests) and the hub reached again |
+| **5** The rest of the content | the ten battles, the viewer, the illustrations, the movie select, the sound test, the backup data; the PD's ending as the user decides (question 8.3) | every Mode Select entry, battle P10, the end |
+| **6** The builder | `definitive-pd` without the S3 disc (`discs`: PD only), its switches, RAM without the cartridge, a real-hardware smoke test at the milestone | the builder makes the image from the PD disc alone |
+
+## 5. Phase 0 findings (15 Nov 2026)
+
+### 5.1 1ST: our C links against the PD's own library bytes
+
+**Result: yes, with no change to the C.** The PD's 1ST is S3's in a shifted layout. `pd_base.py derive` aligns the two
+files byte by byte (unique 12-byte windows, 8 in a row, then a local match between anchored runs):
+
+| S3 range | PD shift | What |
+|---|---|---|
+| 0x06004000-0x06012DB6 | 0 | the header, SGL, game code up to the changed function |
+| 0x06012DB6-0x06012DE2 | (44 bytes S3 has more) | inside 0x0601293C (S3 1,424 bytes, the PD's 44 bytes shorter: the music interrupt, pd_changes #17); our C replaces the whole function |
+| 0x06012DE2-0x060217E6 | -44 | game code, gouraud library, SGL's assembly, the sound library, CDC, GFS, the compiler's helpers, ZSYS, data |
+| 0x060217E6-0x060217EA | (4 bytes S3 has more) | the sound id map (`1st.c` SND_IDMAP, 0x06021680): S3's group 0x18 has a fourth pair (0x38, song 3) the PD's lacks |
+| 0x060217EA-0x06022570 | -48 | data |
+| the work area after the file (0x06022570 on) | -48 | the PD's variables sit 48 bytes lower (GFS's work area, the sound library's variables, the load slots) |
+
+What the recipe does on top of the moves: **1,804 address words** re-pointed (the PD's literal pools and tables name
+the PD's addresses; each becomes S3's), **52 file ids** renumbered (the boot's load list at 0x060102D0, the sound
+tables at 0x06021560 and 0x06021650: the PD's id -> the name -> S3's id), the 4-byte gap filled with 0xFF (the PD's
+group then ends there as its own -1 does).
+
+**The proof:** the packed 1ST (`build_modules.py --pack --pack-keep 1ST`, the repository's C) built over the PD-made
+1ST is **byte-identical** to the same build over S3's 1ST except **4 bytes**: 0x060217E6-0x060217E9, the PD's own sound
+id map (FFFF FFFF where S3 has 0038 0003). Every kept-original function (the 14, among them the loader 0x06012238),
+the gouraud library, SGL's assembly, the compiler's helpers, the exception stubs and the data come out the same from
+the PD's bytes. Same report: 723 functions replaced, 261 moved, 14 kept original.
+
+**Library differences byte by byte:** none in code. The PD's 1ST differs from S3's in one game function (0x0601293C,
+replaced by our C), two code bytes in game functions our C replaces (0x06013E63, 0x060146E4; one is probably
+pd_changes #11, the VDP2 plane clear 28 -> 32 rows *(unproven)*; the build shows both overwritten by the C), the file
+ids, the address words, and the sound id map's one pair.
+The -44 shift is constant from 0x06012DE2 to 0x060217E6; the inventory's "82.5% / 76% of windows" were the address
+words, which the recipe re-points.
+
+**Every address our C names in 1ST's range** (the modules', effect blocks', scenes' and headers' C; 1ST's own C left
+out): **471**, listed in `docs/pd_standalone_1st_addrs.csv` (`pd_base.py addrs`: address, part of 1ST, the PD's shift
+there, whether the PD-made 1ST holds S3's bytes there, the files that name it). By part: SGL 131, game code 126,
+CDC/GFS/helpers/ZSYS 43, SGL's assembly 38, data 31, the sound library 12, the header 11, the gouraud library 7, and
+72 in the work area (not in the file: our C names S3's places, and the PD-made 1ST's code was re-pointed to them).
+**All 399 in the file hold S3's bytes in the PD-made 1ST** (8 bytes compared at each). (The inventory counted 294: the
+modules' and effect blocks' C only.)
+
+### 5.2 The modules' data: what a PD image needs, and whether the PD disc has it
+
+Every one of the 34 modules exists on the PD under the same name. `pd_base.py` makes each in S3's layout; the relinked
+build (`relink_modules.py`, the repository's C, the packed reference `Work/banks/new/modules`) over those files, against
+the same build over S3's files:
+
+| Relinked over the PD-made file, against over S3's | Modules |
+|---|---|
+| **byte-identical** (18) | X001, X003, X006, X009, X011, X012, X015, X016, X018, X021, X023, X024, X027, X032, X035, X039, X045, X048 |
+| **the same code, other data** (13) | X002 (1,697 bytes: from 0x0602F154 on, its scene table and per-front maps), X005 (29: a table at 0x06041824), X007 (390), X008 (4), X013 (822), X014 (444: one island word, the rest its tables after 0x06099E98), X017 (4), X019 (386), X022 (1,422), X025 (18), X033 (7), X046 (1,621); X026 (284 bytes of its islands: S3's debug strings) |
+| not relinked here, over either file (4) | 1ST (packed instead, 5.1), X031, X044, X049: a pinned function's C larger than its slot (the banks pipeline relinks them) |
+
+In no module does the new code differ: every difference is in data (the export table, the islands, the tables after
+the code). What differs is the PD's own data, never a missing S3 table the engine needs:
+- **The PD's own values** (data the PD changed, which a PD image should have): X005 (a 29-byte table at 0x06041824),
+  X008, X017, X025 (the menu redraw flag 0xC000 / 7 in two window records each: pd_changes #10), X033 (the PD's new
+  game rows: starting levels 10, pd_changes #18), X019 (the PD's monster records: its bosses), X022 (the PD's face
+  table: its portraits), X007, X013, X014 (the PD's battle tables: music, sprite sets, scenery, its battle ids 401-410).
+  The PD bank's module builds replace X007/X014/X017/X019/X022/X023/X033's bank tables with the port's data anyway
+  (SCENARIO_BANKS §3.2).
+- **S3 data the PD lacks** (filled with 0 by the recipe): X002's scene table (S3's 169 rows from 0x0602F7D0; the PD's
+  30 rows land at its start, the rest is filled: the PD bank's rows come from the bank file, so X002's own table is
+  bank 0's, unused when the layer boots into bank 3; 3,405 bytes), X046 (the combat-scene test, a debug module: 2,557
+  bytes), and the two S3 screens the PD replaced: **X026** (S3's Reserves screen: 14,952 bytes of S3's file have no
+  PD counterpart; the relinked X026 differs in 284 bytes of its islands, debug strings) and **X044** (S3's equip model
+  viewer: 19,794 bytes). S3's X026 is loaded by S3's HQ scenes, which the PD Standalone has none of; S3's X044: below.
+  The PD's own X026/X044 are phase 2.
+- **The relink tool on the PD-made files.** Two things the derivation had to learn, both in `pd_base.py`: a module's
+  export table is mapped entry by entry (entry k is export k on both discs; byte windows inside it matched the wrong
+  entry: X002, X032), and a relinked module's code region (which the C replaces) is written as rts/nop pairs, not the
+  PD's code (a changed PD function sitting where S3's other code was showed relink's analysis branches into C that
+  aren't there: X032 "original code that stays branches into C"). The 4 modules that don't relink here (1ST, X031,
+  X044, X049: a pinned function's C larger than its slot) fail the same way over S3's files; the banks pipeline's
+  relink step handles them (its pins and `pin_grows`). Also: the relink *scan* (`relink_modules.py scan`, its pins)
+  reads S3's scene files and S3's X5 banks for words naming module code; for the PD it must read the PD's scene builds
+  and banks instead (phase 1d).
+- **S3's equip model (X044) in our X011/X021.** S3's item and equip menus load X044 for the equip screen's 3D model;
+  the PD's menus don't (its X044 is the viewer). Our C is S3's, so in the PD Standalone the equip screen would load
+  S3's X044 with 19,794 bytes of its data missing. Either the PD's behaviour (no model there) or X044's data made from
+  the PD's X014 (S3's X044 is generated from X014's functions; whether its data copies X014's tables is unproven):
+  question 8.5.
+
+**File ids and message ids inside module data:** the recipe renumbers a file id where the PD names a file S3 also has
+(the PD's id -> its name -> S3's id), and re-points message ids by the PD's text shift (271-277). A PD-only file named
+in module data is not seen by the derivation (S3 has no such name); those tables are the bank's (the port maps them).
+*(unproven: no module outside the bank tables names a PD-only file.)*
+
+### 5.3 The shared text (T2): generable from the PD's own banks
+
+Today `x5port` builds every ported text bank from S3's shared messages (ids 0-0x965 field, 0-0x984 battle, about 27 KB)
+and the bank's dialogue. The PD's banks carry their own shared part at other ids (dialogue from 0x857: 271 lower).
+Aligned in order (`difflib` over the strings of S3JP's X5SAMPLE/X5BTL99 and PDJP's X5SAMPLE/X5BTL399, the original
+Japanese discs):
+
+| | S3 ids | the same string on the PD | the PD's own string at that place | S3 only | PD only |
+|---|---|---|---|---|---|
+| field (0-0x965) | 2,406 | 1,669 | 450 | 287 | 1 |
+| battle (0-0x984) | 2,437 | 1,688 | 462 | 287 | 48 |
+
+- The shifts: 0 for ids below 0x20E (menus, system text), then 271, 274 and 277 (and a few short runs).
+- **S3 only (287):** 0x218-0x234, 0x23C-0x2AC, 0x2C1-0x2DD, 0x2E4-0x356, 0x35B: S3's place names and the debug
+  scene labels ("BTL311", "HARBOR", "TESTRYUTA"). A PD image never shows them; they become empty strings.
+- **The PD's own string at S3's place (450):** the PD's wording of the same message, or its own place names where S3
+  had others. *(unproven which are which; a review of the 450 is part of phase 1c.)*
+- So the shared part can be built from the PD's own text: S3 id -> PD id by the alignment (a map of id runs, project
+  data), empty strings for the 287. Today's ported PD banks: largest 41,996 bytes; with the PD's own shared part about
+  the same (the PD's strings are the same length or shorter) *(unproven)*: under the 46,080 bytes before GFS's
+  directory table in work RAM-L (`text_room`), so no cartridge.
+
+### 5.4 Other files
+
+- **No engine file is S3-only.** S3 has 1,184 files, the PD 818: 542 byte-identical, 211 with the same name and other
+  bytes, 431 S3-only, 65 PD-only. The 431 are S3's scene content: 161 X1 scene files, 68 X5 text banks, maps (MPD),
+  field sprites (CHR) and F33ED.CPK. Every engine-level file exists on the PD: the modules, EFFECT.BIN, SOUND.*, the
+  TON/SEQ files, VOICE.DAT, VOICEEG.DAT, X8PC*, X2ST*, ENEMY*.CHP, FACE*, KAO*, BTLENKEI.DAT, ITEM_CG.DAT.
+- The 211 that differ: 1ST and the 34 modules (above), EFFECT.BIN, 9 FACE*.DAT, 11 KAO*.DAT, ITEM_CG.DAT, ENEMY*.CHP
+  (3), BTLENKEI.DAT, LOGO.SPR, 119 CBF/CBP*.CHP, 13 X8*.BIN, 8 X1 and 7 X5 of the same names, XTEST.CHR, ABSTRACT.TXT.
+  The PD's versions are the PD content's own.
+- **EFFECT.BIN** is the one large file our C builds over S3's today (the effect C, 69 blocks). The PD's has 72 blocks,
+  "linked per disc" (inventory F2): its code calls the PD's 1ST and X014 at the PD's addresses, so it can't run on our
+  engine as it is. Phase 3 makes the S3-layout blocks from the PD's with the same recipe method (per 32 KB block) and
+  builds the effect C over them; the PD's three own blocks (69-71, among them the PD's Thanatos animation) need C.
+- **SOUND.ENV, SOUND.DAT, the TON/SEQ files, VOICE.DAT, VOICEEG.DAT** are byte-identical to S3's.
+- **The port step reads S3's files.** `tools/port/port_scenes.py --src PD` (the PD bank's data, `Work/port/PDbank`)
+  reads S3's X002, X005, X007, X014, X022, its text banks and `Work/S3/files.json`. With the PD-made S3-layout files in
+  their place and the text from phase 1c it should read nothing of S3 *(unproven: phase 1d runs it so)*.
+
+### 5.5 The PD's own boot flow and ending
+
+Measured on the original PD disc in the headless host (`Work/tmp/pdstand/pdboot.py`, 9,000 frames, Start tapped) and
+read in the PD scene C (`decomp/pd/scenes`):
+- **Boot:** scene 0 entry 0 (frame 910) -> scene 14 entry 4 (X1HNSNOP, frame 990) -> **scene 27 entry 1, X1OPPREM:
+  "Mode Select"** (frame 1,000), where it stays. There is no title screen and no file menu.
+- **Mode Select** (six panels): ポリキャラ鑑賞 the polygon character viewer (X1KANSHO, row 19, with the PD's X044),
+  設定イラスト集 the setting illustrations (X1ILLUST, 22), スペシャルバトル the Special Battles (X1BTLPRE, 23),
+  シナリオIII バックアップデータ作成 the Scenario III backup data (X1F3BKUP, 24), ムービーセレクト the movie select
+  (X1MOVSEL, 25), サウンド鑑賞 the sound test (X1SEWIN, 26).
+- **The Special Battles:** X1BTLPRE runs X033's new game, then checks the saves through X032's exports (0x060880C0
+  counts, 0x06088148, 0x0608815C: the PD's X032 has two exports more than S3's, 28 and 29); with no usable save it says
+  so (message 0x9B3) and goes back to Mode Select (row 27 entry 7). Otherwise it sends the party to battle P01 (row 4)
+  with the return row 23 (game state +0x14 = 0x17); each battle comes back to the hub. The party comes from a
+  Scenario 3 save or from the Scenario III backup data the PD makes (X1F3BKUP: leader 0, force 3, joins 7, 31, 32,
+  40, 42; ENGINE_NOTES) *(the exact rule is in the PD's X032, unproven)*.
+- **The ending:** the PD has no story ending, no ending movie and no completed record (ENGINE_NOTES "End of game and
+  completed records"). Its X1ENDING (row 3) loads X013, X014 and X039 and goes back to Mode Select (row 27); X1EPILOG
+  (row 20) plays a voiced epilogue (VOICEEG.DAT through X039) and resets to row 0 (the boot). *(unproven: which path
+  reaches rows 3 and 20.)* **So the PD Standalone needs nothing of S3's ending** (F33ED.CPK, S3's X1ENDING): inventory
+  item G3 is not a dependency.
+- The 14 Nov decision says a Standalone "boots to that scenario's own title": for the PD that is Mode Select.
+
+### 5.6 What the inventory didn't count: the PD's engine parts
+
+The inventory listed what a PD image takes from the S3 disc. It didn't list what the PD's content needs from the PD's
+*engine*, which our C (S3's engine) lacks. From `ENGINE_S3_VS_PD.md` and the boot flow above:
+
+| Module | PD-only / changed functions | What the PD content uses it for |
+|---|---|---|
+| X026 | the PD's own module (26 functions, 17 PD-only, 5,102 bytes) | Battle Mode's member selection (X1BTLPRE, X014 five places, X032) |
+| X044 | the PD's own module (27 functions, 24 PD-only, 7,592 bytes) | the polygon character viewer (X1KANSHO; X014, X046) |
+| X032 | 4 PD-only, 10 changed (2 more exports) | the PD's saves ("SF3_PREM") and the Special Battle's save checks |
+| X033 | 1 PD-only (372 bytes), 1 changed | the PD's new game (X1BTLPRE) |
+| X014 | 6 PD-only, 10 changed, 4 values | the PD's battles: stage ids 4401-4410, the tint table, big-boss framing, Thanatos |
+| X013 | 2 PD-only, 6 changed | battle rules (some are the PD fixes we already have as switches) |
+| X002 | 1 PD-only, 6 changed, 2 values | game state (the 60-character limit, the guest list fix ...) |
+| EFFECT.BIN | 3 PD-only blocks | the PD's own spell/special animations |
+
+Our engine runs the PD's scenes through the scenario layer; where they call these PD functions, S3's module at that
+address does something else (X1BTLPRE calling X032 export 29 at 0x0608815C would run S3's strings). This is the
+largest piece of new work (phase 2). The PD port's smoke test saw the same (`PORT_S2.md` §10: the viewer and several
+battles faulted on S3's engine).
+
+### 5.7 Blockers
+
+**None.** Every S3 dependency of the inventory's PD column has a counterpart on the PD disc that our tools can put in
+S3's layout (1ST: proven by the build; the modules: proven by the build, section 5.2; the text: by the alignment), or
+isn't needed (the ending movie, S3's boot rows). The new item is the PD's engine parts (5.6): work, not a blocker.
+
+## 6. Phase 1 status
+
+| Step | Status (15 Nov 2026) |
+|---|---|
+| **1a** `tools/decomp/pd_base.py`: `derive` (both discs, development) -> `data/pd_standalone/bases.json` (35 recipes: 1ST and the 34 modules; 180 KB of offsets) and `s3_files.json` (S3's names in id order); `make` (build time: the PD disc and the recipes only, each PD file's SHA-1 checked) -> `Work/pdstand/base`; `verify`; `addrs`; `textmap` | **done** |
+| **1b** our builds over the PD-made files: `BUILD_ORIGINALS` (`build_modules.py`, `relink_modules.py`; unset, Work/S3 as before, so every other build is unchanged) | **done**: 1ST section 5.1, the modules section 5.2 |
+| **1c** the text banks | the id map (`shared_text.json`) and `pd_base.shared_strings(kind, bank)` (the shared part in S3's numbering from the PD's own X5SAMPLE / X5BTL399: 2,406 / 2,437 ids, 287 empty) **done**; not yet wired into the port |
+| **1d** `SCENARIOS['PD']` | not started |
+| **1e** the image | not started |
+| **1f** the boot check | not started |
+
+**Where phase 1 stops:** before the image. Nothing is built that would put the PD's content on a disc yet; the
+proof that every engine file can be made from the PD disc is done (5.1, 5.2). Next, in order:
+1. **The text (1c).** `tools/port/port_scenes.py --src PD` builds each PD bank from S3's template (`x5port.S3_FAMILY`):
+   S3's shared strings *and S3's font glyphs* (`x5lib.encode(strings, t.font_base, t.font_kanji)`: the X5 file carries
+   its font). Give it a PD mode: the shared part from `pd_base.shared_strings`, the base font from the PD's own bank
+   (the same in all nine PD banks and S3's). **Kanji:** the codes are file-local indices into each bank's own kanji
+   table (`TEXT_BANKS.md` §3, Fonts; the PD's nine banks hold 595-774 glyphs, no two tables alike), so a bank made of
+   X5SAMPLE's shared part and another bank's dialogue needs one table: the union of the glyphs both use, every kanji
+   code re-indexed. (Today's port encodes the source's dialogue with S3's template table: on the Japanese originals the
+   S2 and PD ports' dialogue kanji would then index S3's glyphs *(unproven in game; worth a look for Definitive S2)*.)
+2. **The port's other S3 reads (1d).** `port_scenes.py` also reads S3's X002, X005, X007, X014, X022, S3's X5 banks
+   (item names, X5JINMEI) and `Work/S3/files.json`. Point them at `Work/pdstand/base` and `s3_files.json` (a work folder
+   option), rerun the PD port into its own folder and compare with `Work/port/PDbank` file by file: what changes is
+   what came from S3.
+3. **`SCENARIOS['PD']` (1d)** in `banks_build.py`: bank 3, `_PB0000.BIN`, prefix `_PD`, the PD X033's version and gold
+   words, the first entry; the layer built to boot into bank 3 (a build constant in `banks.c`, the S1/S2 layers unchanged:
+   the PD Standalone has no bank 0 rows to boot from, S3's boot rows being S3 files); `relink` with `BUILD_ORIGINALS`;
+   `banks` (the bank file and the per-bank builds; the PD's battle builds can wait for phase 4); `new PD --opt` (the
+   scene builds, stamped).
+4. **The image (1e):** `build_disc` on the PD's cue (its system area), the root directory in S3's id order
+   (`s3_files.json`) with the PD's file of each name, the port's files in the places of S3-only names, a placeholder for
+   the other S3-only places, the layer and bank files after 1185 as now; `text_room` counts the PD's banks only; an
+   `image.txt` with each record's source (PD file, our build, generated) as the provenance list.
+5. **The gate (1f):** `tools/builder/boot_check.py` passes on scene 0 entry 1 (S3's title); the PD's boot goes 0.0 ->
+   14.4 -> 27.1, so the check needs a PD variant: pass at scene 27 (Mode Select).
+
+**Reproduce:** `python -I tools/decomp/pd_base.py make` (or `verify`), then with `BUILD_ORIGINALS=<Work>/pdstand/base`:
+`python -I tools/decomp/build_modules.py --pack --pack-keep --out OUT 1ST` and `python -I tools/decomp/relink_modules.py
+build --packed <Work>/banks/new/modules --out OUT` (a fresh OUT: the relink's scan, `scan.json`, is kept in it); the
+same without `BUILD_ORIGINALS` into another folder; then `python -I tools/decomp/pd_base.py compare S3_OUT PD_OUT`.
+
+## 7. Risks
+
+| Risk | Mitigation |
+|---|---|
+| A recipe re-points a word that only looks like an address, or misses one | `derive` re-points only where the PD and S3 differ by an address-sized step and both are RAM addresses; `verify` lists every byte that still differs from S3's; the build comparison (section 5.2) shows which reach a build. A PD-only change hidden in an "address" word would show in the lockstep tests of phase 2 |
+| Another PD disc version (a re-release) | `make` checks each PD file's SHA-1 against the recipe's and refuses another |
+| A PD-only file named in module data keeps the PD's id, which in S3's order names another file | the bank tables are the port's (mapped); the rest is checked by tracing the image's file loads (phase 4: a load log) |
+| The PD's scenes call PD-only engine functions our C lacks (5.6) | phase 2 before any battle or viewer test; until then the gate is the boot to Mode Select |
+| S3's X026/X044 code on the image with no data | not reached by the PD's content; replaced by the PD's own in phase 2 |
+| The text banks' shared part: 450 ids where the PD's string differs from S3's at the same place | phase 1c reviews them (menu and item text should be the PD's wording; place names the PD's own) |
+| RAM without the cartridge | the layer's 15,456 bytes and GFS's table in work RAM-L as for S1/S2 (SCENARIO_BANKS §13.5); the PD's own text banks fit (5.3); the PD's X044 is 48 KB against S3's 28 KB (its overlay region at 0x06078000: to check in phase 2) |
+| The Special Battle needs a save the Standalone can't make | X1F3BKUP makes one on the PD; with S3's save layout (the 14 Nov decision) the PD's X032 rules may change: question 8.4 |
+| Effects: the PD's EFFECT.BIN can't run on our engine | phase 3 before any combat scene |
+
+## 8. Questions for the user
+
+1. **S3's file-name order as project data.** The engine's C names files by S3's ids. To lay the PD's files out in that
+   order without the S3 disc, the builder ships a list of S3's 1,184 file names in id order (`data/pd_standalone/
+   s3_files.json`: names only, no data). Is that acceptable? (The alternative, renumbering every file id in our C to a
+   neutral registry, is much larger work: STRUCTURE §3a's disc-file registry.)
+2. **How the PD Standalone starts.** The PD boots straight into its Mode Select (no title, no file menu). Keep exactly
+   that, or add a title / the new opening menu planned for Definitive? (The 14 Nov decision says "its own title"; for the
+   PD that is Mode Select, provisional in phase 1.)
+3. **What its ending does.** The PD has no story ending, no completed record and no ending movie. Its X1ENDING returns
+   to Mode Select and X1EPILOG plays a voiced epilogue, then resets. Keep the PD's behaviour, or should the Standalone
+   have an end (for example after the tenth Special Battle: the epilogue, a COMPLETE save, then Mode Select)?
+4. **The Special Battle's party and saves.** On the PD the party comes from a Scenario 3 save or from the PD's
+   "Scenario III backup data", and the PD saves as "SF3_PREM". The 14 Nov decision gives every Standalone S3's save
+   layout and version word. Should the PD Standalone (a) read the original S3 saves and its own backup data as the PD
+   does, (b) also read the Definitive S3's saves, (c) keep the PD's "SF3_PREM" file name or use S3's "SFORCE3"?
+5. **The PD's own screens.** Battle Mode's member selection (the PD's X026) and the polygon character viewer (the
+   PD's X044) are separate PD modules. Decompile the PD's own (faithful; phase 2 as planned), or give the PD Standalone
+   S3's Reserves/equip screens or a new UI (the 11 Oct decision chose S3's screens for the campaign)? And the equip
+   screen's 3D model, which S3's menus show and the PD's don't (section 5.2): the PD's way (no model) or S3's (its
+   viewer's data made from the PD's X014, if that works)?
+6. **The PD's engine differences that aren't fixes** (the music interrupt in 1ST 0x0601293C: S3 ducks, the PD pauses;
+   the menu redraw flag; the PD's starting levels): in the PD Standalone, the PD's behaviour (as a per-bank build) or
+   S3's (as our C does now)?
+7. **The disc's identity.** The image keeps the PD's system area (product 6106979, "Premium Disc" in the header). Keep
+   it, or a header of our own like the other Definitive builds?

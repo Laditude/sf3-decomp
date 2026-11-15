@@ -4429,3 +4429,26 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
 - **The battle's info windows** (X011, X003's window system): the unit status windows of sides 0 (top right) and 1 (bottom left) keep their X003 window at 0x0606F9D0 + side x 0x108 (width at +0xE4, 34 high), the land effect window at *0x0606F18C (26 x 34); the pointers stay after a close, and the slot may then hold another window. X003's 12 windows (0x0603BEC0, 56 bytes: +4 in use, +8 / +10 size, +12 / +14 centre, +16 scale, +20 turn, +48..+52 opening and closing counts) are drawn by x003_task from +12 each frame, and their shading (x003_task2, spans a line, clamped to 0-640 half pixels) follows; story flag 0x10A hides them all, menus included. A new window opens from zero size, so moving it off screen within its first frame or two shows nothing. The action menu is another window and stays.
 - **Night in the battle maps** is in their textures and the story, not the header or VDP2's colour offset (0 outside flashes): a survey of the maps' top-down renders (Work/runs/fp/night: the editor cache's composite.png, lit pixels' mean) has S3's Flagship Deck darkest (17 of 255); in-game shots: Maya After Dark (S3 0x62) blue-dark, Ark Hill's second trial (0x64) over a black void, Dusty Mountain Trail (S2 0x2C) misty, Anafect Docks, Seagate and North of the Great Wall day. Bulzome Temple (S3 0x6D) is a dark hall. S2's Ruins have ten battles on two maps (0x46-0x4C LVD_A, 0x4D-0x4F LVD_B).
 - **Installing packed X005 into unified131's battle states**: unified131's X005 and X006 differ from S3's in one pointer each (X005 +0x74 -> 0x060F95E4, X006 +0x4E0 -> 0x060F9640: hooks of the S1 port); a stale master-stack word into x005_instance_draw keeps lockstep.install from writing that slot, and a half-written module stops the game; those two pointers copied into a packed X006 (code there) end in SGL's ADDRESS ERROR loop (1ST 0x0601058E; the faulting PC and SR in the exception frame on the master stack). Writing every byte the build changes at once works.
+
+## The Premium Disc's 1ST, modules and boot against S3's (code + Beetle, 15 Nov 2026; `PD_STANDALONE.md` §5)
+
+- (code, verified by a build) **The PD's 1ST is S3's in a shifted layout:** the same to 0x06012DB6, the music-interrupt
+  function 0x0601293C 44 bytes shorter, then everything (game code, gouraud library, SGL's assembly, the sound library,
+  CDC, GFS, the helpers, ZSYS) at -44 up to S3's 0x060217E6, then -48 to the end and in the work area after the file
+  (the PD's GFS work area, load slots and sound variables sit 48 bytes lower). The 4-byte step is the sound id map
+  (`1st.c` SND_IDMAP 0x06021680, per group {id, song} pairs ended by -1): S3's group 0x18 has a fourth pair (0x38, 3),
+  the PD's doesn't. Code differences besides 0x0601293C: two bytes (0x06013E63, 0x060146E4; one probably the VDP2
+  plane clear, pd_changes #11). Moved back to S3's places with 1,804 address words re-pointed and 52 file ids renumbered by name
+  (`tools/decomp/pd_base.py`), the packed 1ST built over it equals the S3-based build but those 4 bytes.
+- (code, verified by a build) **The modules:** made in S3's layout from the PD's files the same way, 17 of the 31 that
+  relink come out byte-identical to the S3-based relink; the rest differ only in data the PD changed (X002's scene
+  table, X007/X013/X014 battle tables, X019 monster records, X022 faces, X033 start rows, the menu redraw flag 0xC000
+  in X008/X017/X025's window records). The PD's X032 has two exports more than S3's (28, 29: 0x06088150,
+  0x0608815C, where S3 has its "SFORCE3X" strings) and also carries "SF3_PREM".
+- (verified, the original PD disc in the headless host) **The PD boots straight into its Mode Select:** scene 0.0 ->
+  14.4 (X1HNSNOP) -> 27.1 (X1OPPREM) by frame 1,000; no title and no file menu. Its Special Battle hub X1BTLPRE (row
+  23) runs X033's new game, counts the saves through X032's exports (0x060880C0) and without one says message 0x9B3
+  and returns to Mode Select (27.7); a battle returns to row 23 (game state +0x14 = 0x17).
+- (code) **Shared text:** the PD's family banks hold S3's shared messages in order with S3's place names and debug
+  scene labels left out: of S3's 2,406 field ids 1,669 have the same string on the PD, 450 the PD's own string at that
+  place, 287 none (0x218-0x234, 0x23C-0x2AC, 0x2C1-0x2DD, 0x2E4-0x356, 0x35B); shifts 0, then 271, 274, 277.
