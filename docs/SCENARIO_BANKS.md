@@ -1278,3 +1278,25 @@ from SF3Sync/sf3sync_banks_new18; `Work/banks/test/<tag>`; SYNTHETIC where a bas
   s1o the undefined instruction and the CD READ ERROR); 12, 13, 17 and 19 at s1o's frames, 16 one frame later. Row
   13's first run hung in its worker after frame 60,000 (the process busy, the game state sound: a replay from 60,500 and
   a rerun of the row both won at 61,319): a harness hiccup, not the image.
+
+## 14. Switches in the scenario builds (15 Nov 2026)
+
+`tools/decomp/switch_reach.py` prints the table below from `option_index.py` (which C tests each switch). The 54 switches of
+`decomp/presets/definitive.txt`:
+
+| Kind | Switches | S1 | S2 | PD |
+|---|---|---|---|---|
+| Engine modules (41 of 54) | the `FIX_*`, `PD_*`, `FIRE_THAW`, `FAST_AUTO_CURSOR`, `COLOUR_BLIND_PALETTE=1` (valued) ... | yes: `new modules --opt` (1ST) and `relink` take the flags (`HYBRID_EXTRA_CFLAGS`), DATA_AT too (`FIX_ACID_BREATH_ELEMENT`, `FIX_KRAKEN_SLOW`) | yes | no PD scenario in `banks_build.py` (`SCENARIOS` is S1, S2) |
+| Scene files, S1 | `FIX_JULIAN_ITEMS`, `FIX_ELBESEM_ORB`, `FIX_STORICH_CHICKEN` | yes: `new S1 --opt` | nothing to change | no PD scenes tested |
+| Scene files, S2 | `FIX_S1_STATS_IN_S2`, `FIX_SYNTESIS_KEY`, `FIX_BATTLE27_BARRELS` | nothing to change | yes: `new S2 --opt` | nothing to change |
+| Effect block 34 | `FIX_ELBESEMS_LIGHT` | **was no**: `image` never rebuilt EFFECT.BIN | same | same |
+| Sound driver (6) | `FIX_SND_*` | **was no**: `image` never rebuilt SOUND.ENV | same | same |
+
+Before 15 Nov: engine, scene and valued switches reached S1 and S2 only if every stage (`new modules --opt`, `relink`, the
+scene builds, `banks`) had been run with the same `--switches`, and nothing checked that (Work/banks/new_opt held 12-14 Nov
+builds; its X002 had the Acid Breath byte 1). Reach then: 44 of the 54 on S1 and on S2 (the 41 engine, the 3 own-disc scene
+switches), 0 on the PD (the PD has no scenario here); the 7 effect and sound switches missed. The index also missed the
+module part files (`x039_p2.c` for `FIX_PCM_RETURN`, `1st_*.c`, `x009_p*.c`): `option_index.py` now counts them under their
+module (the S3 builder had stopped `FIX_PCM_RETURN` as "changes no engine part").
+
+What is wired (section 14 "done" list below): see git log. **What's next:** the PD scenario (`SCENARIOS['PD']`, bank 3).
