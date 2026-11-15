@@ -131,13 +131,18 @@ item.character-randomizer.setting.seed.label	Seed
 item.character-randomizer.summary	Randomizes characters based on a variety of presets and customisable settings.
 item.chronological-cut.changes	The order of the campaign
 item.chronological-cut.description	Instead of playing Scenario 1, then 2, then 3, the story moves between Synbios, Medion and Julian in the order the events happen, as one campaign.\n\nIt is always on in Definitive and Enhanced (it takes little disc space). The campaign select offers four starts: Scenario 1, Scenario 2, Scenario 3 or the chronological cut.
-item.chronological-cut.name	Chronological cut
+item.chronological-cut.name	Synchronology
 item.chronological-cut.summary	The heroes' stories in the order they happen, switching between them. Always included in Definitive and Enhanced.
 item.class-randomizer.description	Randomizes character classes.
 item.class-randomizer.name	Class Randomizer
 item.class-randomizer.summary	Randomizes character classes.
 item.colour-blind-colours.description	Alternative colours for the move and attack ranges and the friendship markers, easier to tell apart with colour blindness.
 item.colour-blind-colours.name	Colour-blind colours
+item.colour-blind-colours.setting.palette.choice.blue_orange	Blue and orange
+item.colour-blind-colours.setting.palette.choice.white_dark	White and dark
+item.colour-blind-colours.setting.palette.choice.white_red	White and red
+item.colour-blind-colours.setting.palette.help	Blue and orange is the default.
+item.colour-blind-colours.setting.palette.label	Palette
 item.colour-blind-colours.summary	Colours that are easier to tell apart for the battle map's ranges and markers.
 item.coloured-friendships.description	The friendship icon backgrounds change colour to show the level of friendship.
 item.coloured-friendships.name	Coloured Friendships
@@ -439,7 +444,7 @@ item.model-texture-copy-fix.description	A combat model's unpacked textures over 
 item.model-texture-copy-fix.name	Big combat model textures
 item.model-texture-copy-fix.summary	A combat model whose textures pass 0x1C000 bytes has its second part copied from the right place.
 item.new-opening-menu.changes	The menu after Start game on the opening menu
-item.new-opening-menu.description	Start game (Definitive and Enhanced) opens a list with a wide window at the top and a two-line window at the bottom that explains the highlighted choice:\n\nScenario 1: plays as normal; Scenario 2 starts straight afterwards. Scenario 2: plays as normal; Scenario 3 starts straight afterwards. Scenario 3: plays as normal; afterwards you return to Remotest for bonus battles.\n\nGaiden Scenarios: choose from the installed Gaiden campaigns (shown only when at least one Gaiden is installed).\n\nChallenge Battles: the Premium Disc's battles. You go to Remotest after the final battle; entering the Ruins of the Wise starts a Premium Disc battle, and when it is won you are taken back to the entrance, where entering again starts the next battle.\n\nOptions: a configuration menu whose settings are kept (in memory, or a small hidden save) for the choice you then make.\n\nExtras: the Premium Disc's bonus content: Gallery, Sound Test, Model Viewer, Sprite Viewer, Map Viewer, Item Catalogue.\n\nS1's intro stays the standard opening. Complete Editions don't have this list: each boots to its own scenario's title.
+item.new-opening-menu.description	Start game (Definitive and Enhanced) opens a list with a wide window at the top and a two-line window at the bottom that explains the highlighted choice:\n\nScenario 1: plays as normal; Scenario 2 starts straight afterwards. Scenario 2: plays as normal; Scenario 3 starts straight afterwards. Scenario 3: plays as normal; afterwards you return to Remotest for bonus battles.\n\nSynchronology: play through all scenarios in chronological order, switching perspectives as events unfold.\n\nGaiden Scenarios: choose from the installed Gaiden campaigns (shown only when at least one Gaiden is installed).\n\nChallenge Battles: the Premium Disc's battles. You go to Remotest after the final battle; entering the Ruins of the Wise starts a Premium Disc battle, and when it is won you are taken back to the entrance, where entering again starts the next battle.\n\nOptions: a configuration menu whose settings are kept (in memory, or a small hidden save) for the choice you then make.\n\nExtras: the Premium Disc's bonus content: Gallery, Sound Test, Model Viewer, Sprite Viewer, Map Viewer, Item Catalogue.\n\nS1's intro stays the standard opening. Complete Editions don't have this list: each boots to its own scenario's title.
 item.new-opening-menu.name	Campaign select
 item.new-opening-menu.summary	Start game opens a list of what the disc offers: the scenarios, the Gaidens, the challenge battles, options and extras.
 item.pd-battle-start-queue.changes	A battle starts only after the sprite preload's disc reads have finished
@@ -714,7 +719,7 @@ item.translation.setting.voice_language.choice.random	Random
 item.translation.setting.voice_language.help	Japanese or English: that language first, a clip missing in it falls back to the other. Japanese Only: a unit with no Japanese clip is silent. Random: each character gets one of the two at random, kept for the build.
 item.translation.setting.voice_language.label	Voice language priority
 item.translation.summary	English text and the engine changes it needs.
-item.turn-order-strip.description	In battle, pressing B to go into free-cursor mode shows a single line at the bottom of the screen: the units' map sprites in turn order, as many as fit comfortably. It may instead be part of the Map button's view, depending on how the mockups look.
+item.turn-order-strip.description	In battle, pressing B (free-cursor mode) shows a strip along the bottom of the screen: the head and shoulders of every unit in this round's turn order, from start to finish. It scrolls along with whose turn it is.
 item.turn-order-strip.name	Turn order strip
 item.turn-order-strip.summary	Shows who acts next in battle.
 item.turnbased-combat.description	The allied force, the opponent force and the neutral forces each take their turn in one block.

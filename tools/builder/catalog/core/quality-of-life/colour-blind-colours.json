@@ -13,5 +13,23 @@
   "source": {
     "type": "sf3sync"
   },
-  "x-decided": "15 Nov 2026 (the user, chat): a QoL mod, if it looks okay (mockups first)."
+  "x-decided": "15 Nov 2026 (the user, chat): a QoL mod, if it looks okay (mockups first). 15 Nov 2026 (the user, chat): the blue/orange palette is the default colour-blind option.",
+  "settings": [
+    {
+      "id": "palette",
+      "type": "choice",
+      "default": "blue_orange",
+      "choices": [
+        {
+          "value": "blue_orange"
+        },
+        {
+          "value": "white_red"
+        },
+        {
+          "value": "white_dark"
+        }
+      ]
+    }
+  ]
 }
