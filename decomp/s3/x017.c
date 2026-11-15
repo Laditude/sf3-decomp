@@ -2230,6 +2230,10 @@ ORIG(0x0608D640) s32 x017_npc_face(u32 id)
     s32 c, k = 0, v;
     if (id <= 59) return id;
     c = MON_ID(x002_record(id));
+#if OPT_WIDE_MONSTER_IDS
+    /* the look row's portrait (phase 5; no 999 groups, no -1 end); a type without a row reads the list */
+    if (mon_look_portrait((u16)c) != -2) return mon_look_portrait((u16)c);
+#endif
     for (;;) {
         v = *p++;
         if (v == -1) return -1;

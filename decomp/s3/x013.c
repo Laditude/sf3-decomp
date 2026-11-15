@@ -1665,6 +1665,12 @@ ORIG(0x06081754) s32 x013_equip_bonus(s32 a, s32 b)
         } else if (k == 4) {
             hit = (u8)(rb[0x51] - 5) <= 1;
         } else if (b > 127 && k <= 8) {
+#if OPT_WIDE_MONSTER_IDS
+            /* the look row's category bit (phase 5: no 0-ended lists); a type without a row reads the list */
+            if (mon_look_cat((u16)MON_ID(rb), k == 5 ? 1 : k == 6 ? 2 : k == 7 ? 4 : 8) >= 0)
+                hit = mon_look_cat((u16)MON_ID(rb), k == 5 ? 1 : k == 6 ? 2 : k == 7 ? 4 : 8);
+            else
+#endif
             for (l = BONUS_LIST(k); *l; l++)
                 if (*l == MON_ID(rb)) { hit = 1; break; }
         }

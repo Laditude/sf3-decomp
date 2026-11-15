@@ -186,7 +186,7 @@ TABLES = [TABLE, MonsterAliases()]
 # master table (monster_types.csv). ONE format for the safe route's per-battle bank and the wide patch (the engine side:
 # decomp/include/registry_monsters.h, read by x012_monster_init). Big-endian.
 #
-#   +0  'MBNK'   +4 u16 version (1)   +6 u16 count   +8 u16 row size (84)   +10 u16 index offset (16)
+#   +0  'MBNK'   +4 u16 version (1)   +6 u16 count   +8 u16 row size (84 in phase 4, 104 with the look columns)   +10 u16 index offset (16)
 #   +12 u16 rows offset   +14 u16 0
 #   index  count x {u16 type_id, u16 row}, sorted by type_id (rows stay in the order given: stable)
 #   rows   count x 84: +0 u16 type_id, +2 u8 legacy_id, +3 u8 0, +4 u16 flags, +6 u16 base_id, +8 76 bytes: the X019 row
@@ -194,9 +194,24 @@ TABLES = [TABLE, MonsterAliases()]
 # The bank FILE (the disc builder's _MBANK.BIN) is one slot of BANK_SLOT bytes per battle number (BANK_BATTLES slots), so the
 # engine reads a battle's bank with one part-file read at battle * BANK_SLOT. Fields the later phases add (name message,
 # look, sound ...) append to the row and raise the row size; the header says how big a row is.
-BANK_MAGIC, BANK_VERSION, BANK_ROW = b'MBNK', 1, 84
+BANK_MAGIC, BANK_VERSION = b'MBNK', 1
+BANK_STATS = 84                                              # the row's first 84 bytes: phase 4 (ids, flags, the 76-byte stats row)
+BANK_ROW = 104                                               # phase 5 appends the look columns (BANK_LOOK, 20 bytes at +84)
 BANK_SLOT, BANK_BATTLES = 0x2000, 128
-BANK_ROWS_MAX = (BANK_SLOT - 16) // (BANK_ROW + 4)          # 97 rows in a slot (X019's rows area is 16,112 bytes)
+BANK_ROWS_MAX = (BANK_SLOT - 16) // (BANK_ROW + 4)          # 75 rows in a slot (X019's rows area is 16,112 bytes)
+# The look columns (phase 5, docs/WIDE_MONSTER_IDS.md section 6's type row), at +84 of a bank row, big-endian:
+#   +84 u16 name_msg  +86 u16 sprite_sheet  +88 u16 hud_figure  +90 u16 model  +92 u16 categories (bit k: X013's list 5 + k)
+#   +94 u8 sound  +95 u8 portrait  +96 s32 scale  +100 u8 miss_kind  +101 3 bytes 0
+# A column the writer could not derive (a type no disc table names) holds its UNSET value and the engine falls back to
+# its own table for that column: 0xFFFF (u16s), 0xFF (sound, portrait, miss_kind), 0 (scale; a real scale is 0x10000-ish).
+# The sentinels of the original lists (0xFF ends the byte pairs, 0 ends the category lists, 999 and -1 end the portrait
+# list) do not exist in the bank: a column per type has no end (8.5).
+LOOK_STRUCT = '>HHHHHBBiBxxx'
+LOOK_AT, LOOK_SIZE = BANK_STATS, 20
+LOOK_UNSET = dict(name_msg=0xFFFF, sprite_sheet=0xFFFF, hud_figure=0xFFFF, model=0xFFFF, categories=0, sound=0xFF,
+                  portrait=0xFF, scale=0, miss_kind=0xFF)
+LOOK_ORDER = ('name_msg', 'sprite_sheet', 'hud_figure', 'model', 'categories', 'sound', 'portrait', 'scale', 'miss_kind')
+assert struct.calcsize(LOOK_STRUCT) == LOOK_SIZE and LOOK_AT + LOOK_SIZE == BANK_ROW
 KRAKEN_SLOW = {'S3': (0xA4, 0xCA), 'S2': (0xA4, 0xA5), 'PD': (0xA4, 0x49), 'S1': ()}   # banks_build.py's list
 NEUTRAL_LEGACY = 0xFE                                        # registry_monsters.h MON_LEGACY_NEUTRAL
 
@@ -217,6 +232,117 @@ def kraken_types(master):
     return {t for t, r in master.items() for tag, ids in KRAKEN_SLOW.items() if set(ids) & set(disc_ids(r, tag))}
 
 
+# ----------------------------------------------------------------------------------------------- the look columns
+# Derived from each disc's own tables (the engine's first-match semantics), keyed by the type's id on that disc:
+#   sprite_sheet / hud_figure  X005's alias pairs {id, sheet} (S3, PD; 0xFF ends), else the id itself; the HUD table is
+#                              indexed by the same value (X007 0x0605CCE0 + alias x 4). S1 and S2 have no such table
+#                              in the data layer: the master's sprite_index column, else UNSET.
+#   model                      X014's pairs {id, model} (S3, PD), else the id; S1/S2: the master's `model` column, else UNSET.
+#   sound                      X007's pairs {id, music} (S3, PD; not listed: 5) or its per-id byte table (S1, S2).
+#   portrait                   the FACE64M slot (the group's number: the groups are split by 999 in X017 / X008's list);
+#                              not listed: UNSET (0xFF = the engine's -1).
+#   categories                 the master's creature_magic / holy / demon / vandal (X013's lists 5-8, S3 and PD).
+#   scale, miss_kind           from the model: X014's {model key, scale} list (0x0609AF64) and its model list (0x0609AEFC),
+#                              S3's (model numbers are the project's own); miss_kind as x014_miss_kind works it out: the
+#                              model (0 past the 210 monster models) | 0x2000, the four remaps, in the list 1, the models
+#                              0x203F, 0x2041, 0x203B 2.
+#   name_msg                   0x648 + the id for the S3 types (phase 6 moves the names; unused until then), else UNSET.
+LOOK_DISC_ORDER = ('S3', 'PD', 'S2', 'S1')
+_look_cache = {}
+MODEL_COUNT = 0x425 - 0x353
+MODEL_REMAP = {0x2070: 0x2F4, 0x2080: 0x2A4, 0x209C: 0x384, 0x20A7: 0x324}
+
+
+def _first_pairs(data, o):
+    out = {}
+    while data[o] != 0xFF:
+        out.setdefault(data[o], data[o + 1]); o += 2
+    return out
+
+
+def disc_tables(tag):
+    """the disc's own look tables, parsed: {sprite, model: {id: value}} (S3, PD), {sound: {id: music} or a list},
+    {portrait: {class: slot}}"""
+    if tag in _look_cache: return _look_cache[tag]
+    import music, art
+    d = disc(tag)
+    t = {}
+    if tag in ALIASES:
+        t['sprite'] = _first_pairs(d.read(ALIASES[tag]['sprite'][0] + '.BIN'), d.off(*ALIASES[tag]['sprite']))
+        t['model'] = _first_pairs(d.read(ALIASES[tag]['model'][0] + '.BIN'), d.off(*ALIASES[tag]['model']))
+    x = d.read('X007.BIN')
+    if tag in music.PAIRS: t['sound'] = _first_pairs(x, music.PAIRS[tag] - music.X007_BASE[tag])
+    elif tag in music.MONSTER:
+        a, n = music.MONSTER[tag]
+        o = a - music.X007_BASE[tag]
+        t['sound_by_id'] = list(x[o:o + n])
+    f, o = art.MONSTER_PORTRAITS[tag][0]
+    xf, port, g = d.read(f), {}, 0
+    while True:
+        v = struct.unpack_from('>h', xf, o)[0]; o += 2
+        if v == -1: break
+        if v == 999: g += 1
+        else: port.setdefault(v, g)
+    t['portrait'] = port
+    _look_cache[tag] = t
+    return t
+
+
+def x014_lists():
+    """S3's X014 model-keyed lists: the miss-kind models (s16, -1 ended) and the scale pairs (s32 {key, scale}, -1 ended)"""
+    if 'x014' in _look_cache: return _look_cache['x014']
+    d = disc('S3')
+    miss, o = [], 0
+    raw = d.ram('X014', 0x0609AEFC, 0x200)
+    while struct.unpack_from('>h', raw, o)[0] != -1: miss.append(struct.unpack_from('>H', raw, o)[0] | 0x2000); o += 2
+    raw = d.ram('X014', 0x0609AF64, 0x400)
+    scale, o = {}, 0
+    while struct.unpack_from('>i', raw, o)[0] != -1:
+        scale.setdefault(struct.unpack_from('>i', raw, o)[0], struct.unpack_from('>i', raw, o + 4)[0]); o += 8
+    _look_cache['x014'] = (miss, scale)
+    return miss, scale
+
+
+def model_miss_scale(model):
+    """x014_miss_kind and x014_model_scale_of for a monster whose (alias-resolved) model is MODEL"""
+    miss, scale = x014_lists()
+    mid = (model if model < MODEL_COUNT else 0) | 0x2000
+    mid = MODEL_REMAP.get(mid, mid)
+    kind = 1 if mid in miss else 0
+    if mid in (0x203F, 0x2041, 0x203B): kind = 2
+    return kind, scale.get(0x2000 | model, 0x10000)
+
+
+def type_look(t, master, scenario='S3'):
+    """the look columns of type T (a dict of LOOK_ORDER's names): from the first disc (SCENARIO's, then S3, PD, S2, S1)
+    whose tables name the type; a column no table gives is left out (UNSET)"""
+    row = master[t]
+    look = {}
+    cats = 0
+    for k, c in enumerate(CREATURE_COLS):
+        if number(row.get(c) or '0'): cats |= 1 << k
+    look['categories'] = cats
+    for tag in dict.fromkeys((scenario,) + LOOK_DISC_ORDER):
+        ids = disc_ids(row, tag)
+        if not ids: continue
+        i, tb = ids[0], disc_tables(tag)
+        if 'sprite' in tb:
+            look['sprite_sheet'] = look['hud_figure'] = tb['sprite'].get(i, i)
+            look['model'] = tb['model'].get(i, i)
+        else:
+            sp, md = row.get('sprite_index'), row.get('model')
+            if sp: look['sprite_sheet'] = look['hud_figure'] = number(sp)
+            if md: look['model'] = number(md)
+        if 'sound' in tb: look['sound'] = tb['sound'].get(i, 5)
+        elif i < len(tb['sound_by_id']): look['sound'] = tb['sound_by_id'][i]
+        if i in tb['portrait']: look['portrait'] = tb['portrait'][i]
+        if tag == 'S3': look['name_msg'] = 0x648 + i
+        break
+    if 'model' in look:
+        look['miss_kind'], look['scale'] = model_miss_scale(look['model'])
+    return look
+
+
 def bank_rows(types, master, scenario='S3', kraken_slow=False, base=None, flags=None):
     """[dict(type_id, legacy_id, flags, base_id, stats)] for the type ids TYPES (duplicates dropped, order kept). The
     stats are the master row packed as an X019 record (all 76 bytes). legacy_id: the type's id on SCENARIO's disc (the
@@ -234,7 +360,7 @@ def bank_rows(types, master, scenario='S3', kraken_slow=False, base=None, flags=
         ids = disc_ids(master[t], scenario)
         legacy = ids[0] if ids else (t if t < 256 else NEUTRAL_LEGACY)
         out.append(dict(type_id=t, legacy_id=legacy, flags=(flags or {}).get(t, 0), base_id=(base or {}).get(t, t),
-                        stats=bytes(st), ambiguous=len(ids) > 1))
+                        stats=bytes(st), ambiguous=len(ids) > 1, look=type_look(t, master, scenario)))
     return out
 
 
@@ -250,7 +376,9 @@ def bank_bytes(rows):
         out += struct.pack('>HH', r['type_id'], k)
     for r in rows:
         assert len(r['stats']) == 76
+        lk = dict(LOOK_UNSET, **r.get('look', {}))
         out += struct.pack('>HBBHH', r['type_id'], r['legacy_id'], 0, r['flags'], r['base_id']) + r['stats']
+        out += struct.pack(LOOK_STRUCT, *[lk[k] for k in LOOK_ORDER])
     return bytes(out)
 
 
@@ -262,7 +390,9 @@ def parse_bank(data):
     for k in range(n):
         o = ro + k * rsize
         t, leg, _, fl, base = struct.unpack_from('>HBBHH', data, o)
-        rows.append(dict(type_id=t, legacy_id=leg, flags=fl, base_id=base, stats=bytes(data[o + 8:o + 8 + 76])))
+        row = dict(type_id=t, legacy_id=leg, flags=fl, base_id=base, stats=bytes(data[o + 8:o + 8 + 76]))
+        if rsize >= BANK_ROW: row['look'] = dict(zip(LOOK_ORDER, struct.unpack_from(LOOK_STRUCT, data, o + LOOK_AT)))
+        rows.append(row)
     return rows, [struct.unpack_from('>HH', data, ix + 4 * k) for k in range(n)]
 
 

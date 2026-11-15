@@ -4,17 +4,17 @@ S3,engine,decomp/s3/x012.c,3837-3894,x012 deploy (0x06074BF8 region),06074BF8,pl
 S3,engine,decomp/s3/x012.c,552-644,x012_table_first_monster and slot walkers (export 67 et al.),06075B6C,placement slot +0 (s16),"compare to constants (91, -1)",manual,all placements,counts placed monsters per table,,"no change (compares placement slots, not a record; tokens stay reserved)"
 S3,engine,decomp/s3/x019.c,"160,251,274,348",x019_allies / x019_monsters,060A0034+,"placement row +10 (0xB7, 0xBC)",pass to x012_monster_init; compare 0xB7 / 0xBC,manual,extra deployment,"tokens 0xB7 ""Ally Dragon"", 0xBC ""Monster"": two reserved monster ids",,"phase 2: the two record compares (0xB7, 0xBC) are MON_LEGACY; the placement rows pass to the init: phase 3"
 S3,engine,decomp/s3/x019.c,53-54,"x019_kraken_slow_a4, _ca","060A3F9E, 060A4AE6",offset 0x060A0EB0 + 76 x id + 0x3E,data patch inside the stats table,manual,"Kraken A4, CA",DATA_AT addresses are tied to the table layout,,phase 4: DONE 15 Nov 2026 (with the switch on the rows are the battle bank and x019.c leaves the two patches out; the bank writer applies the fix: tools/data/monsters.py bank_rows kraken_slow)
-S3,engine,decomp/s3/x005.c,2873,x005_monster_alias (export 39),060413FC,"u8 pairs at 0x06041824, 0xFF ends","index (alias lookup), compare",manual,all monsters,byte pairs: ids 0-254 only,,"phase 2: the callers (x007 sheet, x007 obj create) pass MON_ID(r); the table: phase 5"
-S3,engine,decomp/s3/x014.c,9286,x014_monster_model,06099DE0,"u8 pairs at 0x0609CED0, 0xFF ends",index (alias lookup),manual,all monsters,"byte pairs; result is a model id, 0x2000 or-ed in by callers",,"phase 2: the callers (x014_model_of_unit, x044_model_of_unit) pass MON_ID(r); the table: phase 5"
+S3,engine,decomp/s3/x005.c,2873,x005_monster_alias (export 39),060413FC,"u8 pairs at 0x06041824, 0xFF ends","index (alias lookup), compare",manual,all monsters,byte pairs: ids 0-254 only,,phase 2: the callers pass MON_ID(r); phase 5: DONE 15 Nov 2026 (the look row's sprite_sheet column through mon_look_sprite; the pairs stay for a type without a row; no sentinel in the bank)
+S3,engine,decomp/s3/x014.c,9286,x014_monster_model,06099DE0,"u8 pairs at 0x0609CED0, 0xFF ends",index (alias lookup),manual,all monsters,"byte pairs; result is a model id, 0x2000 or-ed in by callers",,phase 2: the callers pass MON_ID(r); phase 5: DONE 15 Nov 2026 (the look row's model column through mon_look_model; the pairs stay for a type without a row)
 S3,engine,decomp/s3/x014.c,8663,x014_model_of_unit (export 73),06098AC8,record +0x78 via x014_monster_model,pass to a call,manual,all monsters,returns 0x2000|model,,phase 2: converted (MON_ID)
-S3,engine,decomp/s3/x014.c,8814,x014_miss_kind (export 80),06098E3C,s16 list 0x0609AEFC (|0x2000),compare,manual,51 monster models,"list keyed on the model, not the id",,no change (keyed by the model)
-S3,engine,decomp/s3/x014.c,8843,x014_model_scale_of,06098EE0,"s32 pairs 0x0609AF64, key = model id or unit",compare,manual,45 keys,key is the model id; wide ids need only models,,no change (keyed by the model)
-S3,engine,decomp/s3/x007.c,940-960,x007_unit_sound,06056698,"u8 pairs 0x0605D6D4, 0xFF ends, key = +0x78",compare (k == m),manual,31 pairs,byte pairs,,phase 2: m = MON_ID(r); the table: phase 5
+S3,engine,decomp/s3/x014.c,8814,x014_miss_kind (export 80),06098E3C,s16 list 0x0609AEFC (|0x2000),compare,manual,51 monster models,"list keyed on the model, not the id",,"phase 5: DONE 15 Nov 2026 (the look row's miss_kind column, derived by the writer from the model list; the list stays for a type without a row)"
+S3,engine,decomp/s3/x014.c,8843,x014_model_scale_of,06098EE0,"s32 pairs 0x0609AF64, key = model id or unit",compare,manual,45 keys,key is the model id; wide ids need only models,,"phase 5: DONE 15 Nov 2026 (the scale column of the look row that uses the model, for a monster model 0x2000-0x3FFF; the list stays for the rest)"
+S3,engine,decomp/s3/x007.c,940-960,x007_unit_sound,06056698,"u8 pairs 0x0605D6D4, 0xFF ends, key = +0x78",compare (k == m),manual,31 pairs,byte pairs,,phase 2: m = MON_ID(r); phase 5: DONE 15 Nov 2026 (the look row's sound column; the pairs stay for a type without one)
 S3,engine,decomp/s3/x007.c,2388-2435,x007 sheet loader (sprite set),0605CFE0,"table 192 x {u16 sector, u16 size/16} by X005 sheet",index,manual,192 sheets,"indexed by the alias (sheet), not the monster id",,"no change (by the sheet, not the id)"
 S3,engine,decomp/s3/x007.c,532-550,x007_unit_sheet_load,0605CCE0,table 192 x 4 by sheet,index,manual,192 sheets,HUD figure in ENEMY.CHP (file 0xC3),,phase 2: converted (MON_ID)
-S3,engine,decomp/s3/x017.c,112,NPC_FACES (monster portrait list),0608E8C8,"s16 classes per FACE64M slot, 999 ends a group, -1 ends the list",compare,manual,~45 ids,sentinel 999 caps ids below 999,,phase 2: the reader x017_npc_face passes MON_ID(r); the list (999 end): phase 5
-S3,engine,decomp/s3/x008.c,3489-3497,x008_portrait_of,0605C374,copy of the same list,compare,manual,~45 ids,must be changed with X017,,phase 2: converted (MON_ID); the list: phase 5
-S3,engine,decomp/s3/x013.c,1633,BONUS_LIST (kinds 5-8),06086C98 / CB8 / CDC / CF8,"u8 lists, 0 ends",compare to U_CLASS,manual,33 / 24 / 11 ids,0 ends the list; id 0 unusable and ids are bytes,,phase 2: the compare is MON_ID(rb); the lists: phase 5
+S3,engine,decomp/s3/x017.c,112,NPC_FACES (monster portrait list),0608E8C8,"s16 classes per FACE64M slot, 999 ends a group, -1 ends the list",compare,manual,~45 ids,sentinel 999 caps ids below 999,,phase 2: the reader x017_npc_face passes MON_ID(r); phase 5: DONE 15 Nov 2026 (the look row's portrait column: no 999 groups and no -1 end in the bank; the list stays for a type without a row)
+S3,engine,decomp/s3/x008.c,3489-3497,x008_portrait_of,0605C374,copy of the same list,compare,manual,~45 ids,must be changed with X017,,phase 2: converted (MON_ID); phase 5: DONE 15 Nov 2026 (as X017)
+S3,engine,decomp/s3/x013.c,1633,BONUS_LIST (kinds 5-8),06086C98 / CB8 / CDC / CF8,"u8 lists, 0 ends",compare to U_CLASS,manual,33 / 24 / 11 ids,0 ends the list; id 0 unusable and ids are bytes,,phase 2: the compare is MON_ID(rb); phase 5: DONE 15 Nov 2026 (the look row's category bits 5-8: no 0-ended lists in the bank; the lists stay for a type without a row)
 S3,engine,decomp/s3/x003.c,1329,x003_expand (text code 0x12),060398B4,message 0x648 + +0x78,index (message id),manual,all monsters,names 0x648-0x71A; 0x71B is the special names: no room to grow in place,,phase 2: converted (MON_ID); the names block: phase 6
 S3,engine,decomp/s3/x045.c,65-108,"x045_model_2090, x045_voice_id",0x060A0000 module,"ids 0x70,0x80,0xA7,0x9C,0x90; models 0x203F,0x208D-0x2090",compare,manual,5 ids,voice clips by monster id,,phase 2: both compares are MON_LEGACY (voices keyed by legacy ids)
 S3,scene,decomp/s3/scenes/lib_battle1.c,1116-1134,sc_monsters_drop,06061BEC,u8 list sc_drop_monsters[6],compare (id == list[k]),manual,X1BTL306,scene data table of ids,,phase 2: converted (MON_LEGACY; the list widens with its scene)
@@ -74,11 +74,11 @@ S3,scene,decomp/s3/scenes/x1lecha.c,1772,,,,,override,class tier test (character
 S3,scene,decomp/s3/scenes/x1lecha.c,1773,,,,,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
 S3,engine,decomp/s3/x002.c,330,,,,pass to a call,override,,,,
 S3,engine,decomp/s3/x003.c,1333,,,message 0x648 + +0x78,index (message id),override,all monsters,,,
-S3,engine,decomp/s3/x007.c,550,,,,pass to a call,override,,,,
-S3,engine,decomp/s3/x007.c,1802,,,,pass to a call,override,,,,
-S3,engine,decomp/s3/x007.c,2650,,,,,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
-S3,engine,decomp/s3/x007.c,2653,,,,write,override,,,,
-S3,engine,decomp/s3/x007.c,2655,,,,write,override,,,,
+S3,engine,decomp/s3/x007.c,554,,,,pass to a call,override,,,,
+S3,engine,decomp/s3/x007.c,1812,,,,pass to a call,override,,,,
+S3,engine,decomp/s3/x007.c,2660,,,,,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
+S3,engine,decomp/s3/x007.c,2663,,,,write,override,,,,
+S3,engine,decomp/s3/x007.c,2665,,,,write,override,,,,
 S3,engine,decomp/s3/x008.c,3317,,,,,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
 S3,engine,decomp/s3/x008.c,3320,,,,write,override,,,,
 S3,engine,decomp/s3/x008.c,3322,,,,write,override,,,,
@@ -98,19 +98,19 @@ S3,engine,decomp/s3/x013.c,1505,,,,compare to a constant,override,class tier tes
 S3,engine,decomp/s3/x013.c,1506,,,,compare to a constant,override,monster id (battle rules),,,
 S3,engine,decomp/s3/x013.c,1532,,,,copy to a variable,override,monster id (battle rules),,,
 S3,engine,decomp/s3/x013.c,1601,,,,copy to a variable,override,monster id (battle rules),,,
-S3,engine,decomp/s3/x013.c,1669,,,,compare to a constant,override,monster id (battle rules),,,
-S3,engine,decomp/s3/x013.c,1794,,,,copy to a variable,override,monster id (battle rules),,,
-S3,engine,decomp/s3/x013.c,1986,,,,compare to a constant,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
-S3,engine,decomp/s3/x013.c,1987,,,,compare to a constant,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
-S3,engine,decomp/s3/x013.c,1989,,,,compare to a constant,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
-S3,engine,decomp/s3/x013.c,1990,,,,compare to a constant,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
-S3,engine,decomp/s3/x013.c,2210,,,,copy to a variable,override,monster id (battle rules),,,
-S3,engine,decomp/s3/x013.c,2287,,,,compare to a constant,override,monster id (battle rules),,,
-S3,engine,decomp/s3/x013.c,2318,,,,compare to a constant,override,monster id (battle rules),,,
-S3,engine,decomp/s3/x013.c,2569,,,,compare to a constant,override,monster id (battle rules),,,
-S3,engine,decomp/s3/x013.c,2596,,,,compare to a constant,override,monster id (battle rules),,,
-S3,engine,decomp/s3/x013.c,2857,,,,copy to a variable,override,monster id (battle rules),,,
-S3,engine,decomp/s3/x013.c,2890,,,,copy to a variable,override,monster id (battle rules),,,
+S3,engine,decomp/s3/x013.c,1675,,,,compare to a constant,override,monster id (battle rules),,,
+S3,engine,decomp/s3/x013.c,1800,,,,copy to a variable,override,monster id (battle rules),,,
+S3,engine,decomp/s3/x013.c,1992,,,,compare to a constant,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
+S3,engine,decomp/s3/x013.c,1993,,,,compare to a constant,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
+S3,engine,decomp/s3/x013.c,1995,,,,compare to a constant,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
+S3,engine,decomp/s3/x013.c,1996,,,,compare to a constant,override,class tier test (characters; a monster id passes through it if the unit can be a monster),,,
+S3,engine,decomp/s3/x013.c,2216,,,,copy to a variable,override,monster id (battle rules),,,
+S3,engine,decomp/s3/x013.c,2293,,,,compare to a constant,override,monster id (battle rules),,,
+S3,engine,decomp/s3/x013.c,2324,,,,compare to a constant,override,monster id (battle rules),,,
+S3,engine,decomp/s3/x013.c,2575,,,,compare to a constant,override,monster id (battle rules),,,
+S3,engine,decomp/s3/x013.c,2602,,,,compare to a constant,override,monster id (battle rules),,,
+S3,engine,decomp/s3/x013.c,2863,,,,copy to a variable,override,monster id (battle rules),,,
+S3,engine,decomp/s3/x013.c,2896,,,,copy to a variable,override,monster id (battle rules),,,
 S3,engine,decomp/s3/x014.c,8684,,,,pass to a call,override,,,,
 S3,engine,decomp/s3/x015.c,403,,,,index (message text),override,,,,
 S3,engine,decomp/s3/x017.c,895,,,,index (message text),override,,,,
