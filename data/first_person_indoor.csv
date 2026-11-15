@@ -12,7 +12,16 @@ S2,0x3D,S_ROYA,Saraband Prison
 S2,0x40,SWND,Swampland Cave
 S2,0x43,CHIKA,Storich Underground Ruins
 S2,0x46,LVD_A,Ruins 1st Floor
+S2,0x47,LVD_A,Ruins 2nd Floor
+S2,0x48,LVD_A,Ruins 3rd Floor
+S2,0x49,LVD_A,Ruins 4th Floor
+S2,0x4A,LVD_A,Ruins 5th Floor
+S2,0x4B,LVD_A,Ruins 6th Floor
+S2,0x4C,LVD_A,Ruins 7th Floor
 S2,0x4D,LVD_B,Ruins Bottom Floor
+S2,0x4E,LVD_B,Ruins Bottom Floor (a later battle there)
+S2,0x4F,LVD_B,Ruins Bottom Floor (a later battle there)
+S3,0x6D,JASN00,Bulzome Temple (inside: a dark hall)
 S3,0x6E,SD_30,Ruins of the Wise L1
 S3,0x6F,SD_30,Ruins of the Wise L2
 S3,0x70,SD_30,Ruins of the Wise L4

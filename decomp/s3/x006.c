@@ -6,7 +6,8 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #if OPT_FIRST_PERSON
-#include "first_person_indoor.h"   /* the indoor battles (a ceiling, not a sky) */
+#define x003_fp_kind CALLF(0x0603882C, s32, (s32))   /* the battle's kind: 0 day, 1 indoor, 2 night (X003 HELPER) */
+#define x003_fp_sky  CALLF(0x06038740, void, (void))  /* first person's sky and ceiling (X003 HELPER) */
 #endif
 
 #define s1st_task_add       CALLF(FN1ST(0x06010C64), s32, (u32, s32))     /* a task (function, priority) */
@@ -222,9 +223,7 @@ ORIG(0x060477D0) void x006_block_places(void);
 ORIG(0x0604796C) void x006_view_attrs(void);
 ORIG(0x06047C5C) void x006_blocks_draw(void);
 #if OPT_FIRST_PERSON
-ORIG(0x06047330) s32 x006_fp_ceiling(s32 battle);
-ORIG(0x060480F8) s32 x006_fp_indoor(s32 battle);
-ORIG(0x06047B54) void x006_fp_sky(void);
+ORIG(0x06047330) s32 x006_fp_ceiling(u8 *gs);
 #endif
 ORIG(0x06047D38) void x006_quads_init(void);
 ORIG(0x06047EF8) void x006_quads_build(void);
@@ -830,7 +829,7 @@ ORIG(0x06044E44) void x006_frame(void)
     } else
         MEM8(SLAVE_BUSY) = 0;
 #if OPT_FIRST_PERSON
-    x006_fp_sky();
+    x003_fp_sky();
 #endif
     s1st_slave_func(0x06044E38, 0);
     if (HDR[0] & 1) {
@@ -2075,6 +2074,7 @@ ORIG(0x0604775C) void x006_view_window(s32 x, s32 z)
 #endif
 }
 
+
 /* the view window's 64 blocks placed (-1 for those off the 16 x 16 map): their 25 points' heights (y = -2 x the
  * height map's byte), each one's block, middle (x 128 + 64, z the same), mean height (through the SH-2 divider) and
  * twice its height range (lowest from 0; a point making a new lowest isn't tried as the highest) */
@@ -2246,27 +2246,21 @@ ORIG(0x06047C5C) void x006_blocks_draw(void)
 }
 
 #if OPT_FIRST_PERSON
-/* OPT_FIRST_PERSON: is the battle (its id, GS +0x18) one fought indoors (data/first_person_indoor.csv, first_person_indoor.h); in the dead
- * tail of x006_quads_build's slot */
-HELPER(0x060480F8)
-ORIG(0x060480F8) s32 x006_fp_indoor(s32 battle)
-{
-    return fp_indoor(battle);
-}
-
-/* OPT_FIRST_PERSON, the ceiling in first person (from x006_fp_sky): for an indoor battle (x006_fp_indoor, by battle id GS +0x18) the floor's
- * blocks drawn again flattened (scale y 0: their polygons are two-sided, flag 1 in their attributes, so seen from below too, and
- * coloured by their own Gouraud tables) 80 units above the eye; only those within 768 units ahead of it (along the look direction
- * 0x06048740, none more than 128 behind): all 64 would take SGL's 1,500-polygon budget (GBR+136) from the models drawn after them.
- * 1 then, 0 for another battle (nothing drawn) */
+/* OPT_FIRST_PERSON, each frame from x003_fp_sky: out of first person (camera mode GS +0x11E not 3) -1; else the battle's kind (x003_fp_kind, by battle id GS +0x18), and for an indoor battle (1) the floor's blocks drawn
+ * again flattened (scale y 0: their polygons are two-sided, flag 1 in their attributes, so seen from below too, and coloured by
+ * their own Gouraud tables) 80 units above the eye; only those within 768 units ahead of it (along the look direction
+ * 0x06048740, none more than 128 behind): all 64 would take SGL's 1,500-polygon budget (GBR+136) from the models drawn after them */
 HELPER(0x06047330)
-ORIG(0x06047330) s32 x006_fp_ceiling(s32 battle)
+ORIG(0x06047330) s32 x006_fp_ceiling(u8 *gs)
 {
     s32 pos[3], scale[3], i, dx, dz, d;
     s16 rot[3];
     u8 *b;
-    if (!x006_fp_indoor(battle))
-        return 0;
+    if (gs[0x11E] != 3)
+        return -1;
+    i = x003_fp_kind(MEMS16(gs + 24));
+    if (i != 1)
+        return i;
     scale[0] = 0x10000;
     scale[1] = 0;
     scale[2] = 0x10000;
@@ -2288,36 +2282,6 @@ ORIG(0x06047330) s32 x006_fp_ceiling(s32 battle)
     return 1;
 }
 
-/* OPT_FIRST_PERSON, after the polygon map each frame (x006_frame; also for a map drawing its blocks by its own hook 1, as S3's
- * Flagship Deck does): what is above the horizon in first person (camera mode
- * GS +0x11E = 3), on the back screen, one colour a line (240 words in 1ST's back-colour slot 0x25E59E00, the table address with its
- * per-line bit in SGL's copy of VDP2 register 0xAC, 0x060FFD6C, and in the register): an indoor battle gets its ceiling
- * (x006_fp_ceiling) over a dim vault, dark grey at the top (7 of 31) to black at line 127 and below; any other map a sky, deep blue
- * at the top to pale at line 127 (a map's scrolling plane, header byte 0 bit 3, is a ground: the sea, Garzel's mist, drawn below
- * the horizon over the back screen). The table is written again when its first word isn't the
- * wanted top colour. Out of first person a table of ours is put back as 1ST left it (0x0600DED0: one colour, the slot's first word
- * black; its other words zero, as the display's set-up cleared them) */
-HELPER(0x06047B54)
-ORIG(0x06047B54) void x006_fp_sky(void)
-{
-    u8 *gs = (u8 *)MEM32(0x0602A054);
-    volatile u16 *t = (u16 *)0x25E59E00;
-    u32 want = 0x92F2CF00, now = MEM32(0x060FFD6C), top = 20 << 10 | 8 << 5 | 4;
-    s32 i, c, in = gs[0x11E] == 3 && x006_fp_ceiling(MEMS16(gs + 24));
-    if (in)
-        top = 7 << 10 | 7 << 5 | 7;
-    else if (gs[0x11E] != 3)
-        want = 0x12F2CF00;
-    if (want == 0x12F2CF00 ? now != 0x92F2CF00 : now == want && t[0] == top)
-        return;
-    for (i = 0; i < 240; i++) {
-        c = i < 128 ? i : 127;
-        t[i] = want == 0x12F2CF00 ? 0 : in ? (u16)(((127 - c) >> 4) * (1 << 10 | 1 << 5 | 1))
-            : (u16)(top + ((c >> 4) << 10) + ((c >> 3) << 5) + (c >> 3));
-    }
-    MEM32(0x060FFD6C) = want;
-    MEM32(0x25F800AC) = want;           /* (registers 0xAC, 0xAE in one write, as SGL's DMA of its copy writes them) */
-}
 #endif
 
 /* the 150 one-quad models set up (0x002BC000 on): all free, each a 32-unit square's four points, its polygon (normal
