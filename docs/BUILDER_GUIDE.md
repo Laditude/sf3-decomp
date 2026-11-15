@@ -302,8 +302,10 @@ Features asked for, kept here until they're planned or built:
 
 - **Share code** (15 Nov 2026): a short text code for a build's choices (template, items, options) to paste into a
   forum post or chat; the builder turns it back into the same selection. Holds no disc data.
-- **Output formats** (15 Nov 2026): BIN/CUE (as now), ISO and CHD; a layout for optical drive emulators to be
-  worked out.
+- **Output formats** (15 Nov 2026): BIN/CUE (as now), ISO and CHD. For optical drive emulators, short file and
+  folder names (the user: SF3Definitive, SF3Enhanced and the like; lower case if needed).
+- **New Game+** (15 Nov 2026, the user: can be added later): start a campaign again from a COMPLETE save, keeping
+  levels and items.
 - **Logs** (15 Nov 2026): each build's log is kept; no separate build history.
 
 ## Weapon models (in use for testing)

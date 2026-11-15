@@ -21,6 +21,6 @@
     "FIRE_THAW"
   ],
   "x-type": "Battle",
-  "x-decided": "14 Nov 2026 (the user, chat): fire thaws always, regardless of Snow Freeze; its own QoL item.",
+  "x-decided": "14 Nov 2026 (the user, chat): fire thaws always, regardless of Snow Freeze; its own QoL item. 15 Nov 2026 (the user, sheet): Fire Breath, Hell Dragon and Penn count too; Acid Breath becomes Dark through its own bug fix (acid-breath-element-fix).",
   "x-built": "15 Nov 2026: engine switch FIRE_THAW (decomp/include/options.h), X013 x013_spell_hit (0x0608443C) and x013_special_status (0x06083590) in decomp/s3/x013.c. Fire = element byte 1 in the spell row (+2) and in the fixed-damage special row (0x06086D18, byte 2). In the Definitive preset."
 }
