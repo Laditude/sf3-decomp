@@ -189,7 +189,7 @@ ORIG(0x06040780) void x046_show_monster(s32 n)
     u32 w = WIN_A;
     x003_export8(w, 45, 16, 195, 32);
     x003_number(n, 3, w, 45, 16);
-    x003_text_at(n + 0x648, w, 90, 16);
+    x003_text_at(MON_NAME_MSG(n), w, 90, 16);
 }
 
 /* window A's third row: the name of model m's animation k (its id looked up in the names at 0x060433EC: {id, name},

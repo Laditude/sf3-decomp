@@ -215,17 +215,80 @@ MON_INL void mon_look_load(const u8 *bank)
     *(u32 *)b = MON_LOOK_MAGIC;
 }
 
+/* ---- the names (phase 6) --------------------------------------------------------------------------------------------
+ * A monster's name is a text message: the original's 0x648 + the id for ids below 212 (S3's table: X003's code 0x12, X046's
+ * viewer), and for ids from 212 up a MARK message, MON_NAME_MARK + id (0x6400-0x67FF, ids to 1023; the items use 0x6000-0x63FF,
+ * the original banks stay below 0xA85 and flags below 0x1000: WIDE_MONSTER_IDS.md 8.4). X003's two message openings (x003_open,
+ * x003_open2) answer a mark with the ADDRESS of the name's codes in work RAM-H (u16 codes, 0-ended: the same raw stream the
+ * items' marks use), found in a resident NAME BLOCK at MON_NAME_ADDR:
+ *   block  {u32 'MNAM', u16 count, u16 0 (the empty text, which a name not found returns)}, then count entries of 36 bytes:
+ *          {u16 id, u16 0, u16 codes[16]} (at most 15 characters and the 0), in the bank's order
+ * The bank carries them: header +14 is the names' offset (0 = none; phase 4's value), there {u16 count, u16 0, entries as above}.
+ * x012_battle_deploy copies up to MON_NAME_MAX entries when it copies the look columns (mon_bank_load). The block sits in the
+ * look block's place: 0x060F9600-0x060F9CC8, in the zero run 0x060F7600-0x060F9D00 of every battle state (phase 5's scan) and
+ * below SGL's matrix stack (0x060F9DA8). */
+#define MON_NAME_MARK           0x6400                  /* the first mark message; the id is msg - this */
+#define MON_NAME_SPAN           0x400                   /* 1024 ids */
+#define MON_NAME_FIRST          212                     /* the first id whose name is a mark (the original's table ends here) */
+#ifndef MON_NAME_ADDR
+#define MON_NAME_ADDR           0x060F9600
+#endif
+#define MON_NAME_MAGIC          0x4D4E414Du             /* 'MNAM' */
+#define MON_NAME_MAX            48
+#define MON_NAME_ROW            36
+#define MON_NAME_CODES          16
+/* the message of a monster type's name */
+#define MON_NAME_MSG(id)        ((id) < MON_NAME_FIRST ? (id) + 0x648 : (id) + MON_NAME_MARK)
+#define MON_NAME_IS(msg)        ((u32)((msg) - MON_NAME_MARK) < MON_NAME_SPAN)
+#define X003_RAW_TEXT           1
+
+/* the address of a mark's codes, or of the empty text */
+MON_INL u32 mon_name_open(s32 msg)
+{
+    const u8 *b = (const u8 *)MON_NAME_ADDR;
+    u32 i, n = 0;
+    u16 id = (u16)(msg - MON_NAME_MARK);
+    if (*(const u32 *)b == MON_NAME_MAGIC) n = *(const u16 *)(b + 4);
+    for (i = 0; i < n; i++)
+        if (*(const u16 *)(b + 8 + i * MON_NAME_ROW) == id) return (u32)(b + 8 + i * MON_NAME_ROW + 4);
+    return (u32)(b + 6);
+}
+
+/* the block from a bank's names section (none: an empty block) */
+MON_INL void mon_name_load(const u8 *bank)
+{
+    u8 *b = (u8 *)MON_NAME_ADDR;
+    const u8 *sec;
+    u32 i, n, off;
+    *(u32 *)b = 0;
+    *(u32 *)(b + 4) = 0;
+    if (!bank || *(const u32 *)bank != MON_BANK_MAGIC) return;
+    off = *(const u16 *)(bank + 14);
+    if (!off) return;
+    sec = bank + off;
+    n = *(const u16 *)sec;
+    if (n > MON_NAME_MAX) n = MON_NAME_MAX;
+    for (i = 0; i < n * (MON_NAME_ROW / 4); i++) ((u32 *)(b + 8))[i] = ((const u32 *)(sec + 4))[i];
+    *(u16 *)(b + 4) = (u16)n;
+    *(u32 *)b = MON_NAME_MAGIC;
+}
+
 /* the battle's bank read into the rows' place (1ST's load of part of a file, 0x06012510: id, address, byte offset, bytes);
  * a battle without a slot empties it. Fresh battles only (X007 loads X019 then too). The look columns go to the resident
  * block (phase 5) */
 static inline void mon_bank_load(s32 battle)
 {
     u8 *dst = MON_BANK_BASE();
-    if ((u32)battle >= MON_BANK_BATTLES) { *(u32 *)dst = 0; mon_look_load(0); return; }
+    if ((u32)battle >= MON_BANK_BATTLES) { *(u32 *)dst = 0; mon_look_load(0); mon_name_load(0); return; }
     ((s32 (*)(s32, u32, s32, s32))FN1ST(0x06012510))(MON_BANK_FILE, (u32)dst, battle * MON_BANK_SLOT, MON_BANK_SLOT);
     mon_look_load(dst);
+    mon_name_load(dst);
 }
 #else
+#define MON_NAME_MSG(id)        ((id) + 0x648)
+#define MON_NAME_IS(msg)        0
+#define mon_name_open(msg)      0u
+#define X003_RAW_TEXT           OPT_SCENARIO_BANKS
 #define MON_WIDE(r)             0
 #define MON_ID(r)               ((r)[REC_MON_LEGACY])
 #define MON_SET_ID(r, id)       ((r)[REC_MON_LEGACY] = (id))
