@@ -36,8 +36,15 @@
 #define x005_obj_free       CALLF(0x0603C990, s32, (u8 *))         /* export 12 */
 #define x005_obj_stop       CALLF(0x0603CA08, s32, (u8 *))         /* export 22 */
 #define X005_POOL           (*(u8 **)0x0603CA44)                   /* the object pool: 80 objects of 0x74 bytes */
+#if OPT_WIDE_MONSTER_IDS
+#define x005_monster_alias  CALLF(0x0603CAD4, s32, (s32))          /* export 39: a monster's sprite row (in X007's
+                                                                      table 0x0605CCE0) */
+#define x005_monster_sheet  x007_mon_sheet                         /* the look row's sprite first (a HELPER, below), then export 39 */
+s32 x007_mon_sheet(s32 id);
+#else
 #define x005_monster_sheet  CALLF(0x0603CAD4, s32, (s32))          /* export 39: a monster's sprite row (in X007's
                                                                       table 0x0605CCE0) */
+#endif
 
 /* X002 */
 #define x002_record_stub    CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -526,6 +533,21 @@ ORIG(0x060549F4) void x007_sheet_register_dbg(u32 sheet)
     x005_sheet_register(sheet);
     if (DEBUG_MODE) s1st_sound(0x200);
 }
+
+#if OPT_WIDE_MONSTER_IDS
+/* OPT_WIDE_MONSTER_IDS: a monster type's sprite row: the battle's look row (bank column sprite_sheet, WIDE_MONSTER_IDS.md phase 5),
+ * else X005 export 39's alias pairs, as X005's x005_monster_alias read them before 16 Nov 2026 (that function with the look inside
+ * finds no free part in the packed X005; this module is the export's only caller). Every call of export 39 here goes through it
+ * (x005_monster_sheet). A HELPER (not an original function) in the dead tail of x007_search's slot (its C ends at 0x0605A134) */
+HELPER(0x0605A134)
+__attribute__((noinline, noclone))
+ORIG(0x0605A134) s32 x007_mon_sheet(s32 id)
+{
+    s32 v = mon_look_sprite((u16)id);
+    if (v >= 0) return v;
+    return x005_monster_alias(id);
+}
+#endif
 
 /* a unit's sprite sheet loaded to 0x002E8000 (1ST 0x060124DC): a character's from its row of 0x0605C650 (28 bytes:
  * id, file, then {sector, size / 16} at +8 + 8 tier for its class tier, X002 export 37; a character not in the 60 rows
