@@ -811,12 +811,15 @@ def unit_name(u):
 
 
 def space_groups(cat, on, locked, settings):
-    """(the switches of what always gets its place: Core, the Extensions, the template's own items; [(item id, [switches],
-    tier)] of the items the player can turn off, tier 1 for Core's quality of life, 0 for the optional sections)"""
+    """(the switches of what always keeps its place: Core, its quality of life too (the user, 16 Nov 2026: "QoL takes
+    priority"; Ease of use, off by default, is part of it), the Extensions, the template's own items; [(item id,
+    [switches])] of the optional sections' items that are on (Gaiden, Sync, Characters, Packages, Mods, Tweaks): the only
+    items the code space advice names)"""
     core = (cat.sections() or [('', 0)])[0][0]
-    fixed = sorted({o for i in on if i in locked for o in item_switches(cat.items[i], (settings or {}).get(i))})
-    optional = [(i, item_switches(cat.items[i], (settings or {}).get(i)), 1 if cat.items[i]['section'] == core else 0)
-                for i in on if i not in locked and cat.items[i]['kind'] == 'mod']
+    keeps = lambda i: i in locked or cat.items[i]['section'] == core
+    sw = lambda i: item_switches(cat.items[i], (settings or {}).get(i))
+    fixed = sorted({o for i in on if keeps(i) for o in sw(i)})
+    optional = [(i, sw(i)) for i in on if not keeps(i) and cat.items[i]['kind'] == 'mod']
     return fixed, optional
 
 
@@ -829,7 +832,7 @@ def space_advice(cat, unit, on, locked, settings, real=False, layout=None):
     kind, ids = codespace.advise(unit, fixed, optional, layout=layout)
     if kind == 'fits' and real:
         rec = (codespace.data().get('units') or {}).get(unit) or {}
-        rel = [(i, codespace.keys_for(rec, sw)[0]) for i, sw, _ in optional]
+        rel = [(i, codespace.keys_for(rec, sw)[0]) for i, sw in optional]
         ids = [i for i, ks in sorted(rel, key=lambda x: -codespace.cost(unit, x[1])) if ks]
         kind = 'any' if ids else 'core'
     return kind, ids

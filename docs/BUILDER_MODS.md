@@ -331,10 +331,11 @@ each function's measured size changes added up and corrected by the pairs, then 
 is `{measured, estimate, made, stale: [units], units: [{id, name, kind, touched, fits, taken, spare, room, free, largest,
 fill, switches, unknown, need, stuck, by: [item ids adding code to it], advice}]}` (fullest touched first); `taken` is what
 the switches take of `spare`, the free bytes with no switch on. For a unit with no room the plan adds a `warn` issue
-(`codespace: <unit>`) naming what to turn off (`catalog.space_advice` / `codespace.advise`): never the locked items (Core,
-the Extensions, the template's own), first the optional sections' items (any one that makes room, the largest first, else a
-set together), Core's quality of life only when those can't; `item` and `fix.disable` are the first named. When the locked
-items alone don't fit the warning says so, with no item. The build (`recipes.build_with_switches`, `build_effects`) turns
+(`codespace: <unit>`) naming what to turn off (`catalog.space_advice` / `codespace.advise`): only the optional sections'
+items (any one that makes room, the largest first, else a set together); never Core's, its quality of life included (the
+user, 16 Nov 2026: "QoL takes priority"; `catalog.space_groups` counts every item of the Core section, Ease of use too,
+with the locked ones), the Extensions or the template's own; `item` and `fix.disable` are the first named. When Core,
+the Extensions and the template's own items alone don't fit the warning says so, with no item. The build (`recipes.build_with_switches`, `build_effects`) turns
 the packer's own refusal into the same advice (`recipes.no_room`, `msg.build.no_room_*`). Nothing is turned off by the
 builder.
 
