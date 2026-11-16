@@ -13,8 +13,8 @@ in r8-r14 across a branch target, which is where the loops keep it.
    S1  scene   C               fn SYMS literal=317 fn imm (getter calls)=10 functions=8582
    S2  scene   C               fn SYMS literal=389 fn imm (getter calls)=9 fn record +0x7F=9 functions=12803
    S2  scene   original        fn imm (getter calls)=1 functions=2
-   S3  effect  original image  fn SYMS literal=2 fn imm (getter calls)=1 functions=3551
-   S3  engine  original image  fn SYMS literal=46 fn imm (getter calls)=14 fn record +0x7F=1 functions=2741
+   S3  effect  original image  fn SYMS literal=5 fn imm (getter calls)=5 functions=11917
+   S3  engine  original image  fn SYMS literal=52 fn imm (getter calls)=15 fn record +0x7F=1 functions=3657
    S3  scene   C               fn SYMS literal=336 fn imm (getter calls)=3 fn record +0x7F=8 functions=13259
    S3  scene   original        functions=2
 
@@ -44,6 +44,7 @@ in r8-r14 across a branch target, which is where the loops keep it.
 3. Engine and effect functions with an event, and whether the site list has a C row in that function
    NO C ROW X011.BIN       06069B60: imm 0x38
    NO C ROW X012.BIN       06074EC0: imm 0x3A; imm 0x3C
+   NO C ROW X012.BIN       06075218: imm 0x3A; imm 0x3C
    C row X013.BIN       0608030C: X014 pointer word to 0x0609D0BA; X014 pointer word to 0x0609D142
    C row X013.BIN       06080B5C: X013 the critical's special; X014 pointer word to 0x0609D0BA; X014 pointer word to 0x0609D142
    C row X013.BIN       06082624: X013 list banned; x013_in_list
@@ -60,6 +61,7 @@ in r8-r14 across a branch target, which is where the loops keep it.
    C row X013.BIN       06083780: x013_special_status
    C row X013.BIN       060839D4: X013 power rows; imm 0x38; imm 0xAE
    C row X013.BIN       06083AAC: X013 debug: forced counter special; X013 debug: forced critical special; X013 the counter's special; imm 0x38; imm 0xAE
+   C row X013.BIN       060869CC: X013 special_effects
    C row X014.BIN       06088E88: X014 side 0's special; X014 side 1's special; x014_anim_pick
    C row X014.BIN       060892C8: X014 side 1's special
    C row X014.BIN       060896BC: x014_effect_slot
@@ -78,19 +80,30 @@ in r8-r14 across a branch target, which is where the loops keep it.
    NO C ROW X026.BIN       0607B9E8: X033 SKILL_UP
    NO C ROW X026.BIN       0607BACC: X033 SKILL_UP
    NO C ROW X026.BIN       0607CE58: X033 SKILL_UP
+   C row X031.BIN       0604C840: x031_weapon_skill
+   C row X031.BIN       0604CD58: X031 class rows
    C row X031.BIN       0604D59C: x031_weapon_skill
    C row X031.BIN       0604D5D0: imm 0x38
    C row X033.BIN       0607807C: x033_weapon_skill
+   C row X033.BIN       06078594: X033 class rows
    C row X033.BIN       06078DD8: x033_weapon_skill
    C row X033.BIN       06078E0C: X033 SKILL_UP; imm 0x38
+   C row X044.BIN       0607CDA0: X044 attack animations
    C row X045.BIN       060A02A0: X045 action voices {s16 voice id, s16 action: a special
    C row X046.BIN       06040060: X014 pointer word to 0x0609D0BA; X014 pointer word to 0x0609D142
    C row X046.BIN       06040584: X014 pointer word to 0x0609D0BA
    C row X046.BIN       06041950: X014 pointer word to 0x0609D0BA; X014 pointer word to 0x0609D142; imm 0x40
    NO C ROW effect/E19.BIN 0604C0D0: X031 class rows
+   NO C ROW effect/E19.BIN 0604C308: X031 class rows
+   NO C ROW effect/E19.BIN 0604C30C: X031 class rows
+   NO C ROW effect/E19.BIN 0604C390: X031 class rows
    NO C ROW effect/E33.BIN 0604BF54: imm 0x3A; imm 0x3C; imm 0x40
+   NO C ROW effect/E33.BIN 0604BFAC: imm 0x3A; imm 0x3C
+   NO C ROW effect/E33.BIN 0604C00C: imm 0x3A; imm 0x3C
+   NO C ROW effect/E33.BIN 0604C01C: imm 0x3A; imm 0x3C
+   NO C ROW effect/E33.BIN 0604C054: imm 0x3A; imm 0x3C
    NO C ROW effect/E47.BIN 060492B0: X031 export
-   functions with an event and no C row in the site list: 10 (each read: section 1.5 of the plan)
+   functions with an event and no C row in the site list: 18 (each read: section 1.5 of the plan)
 
 4. Scene functions with an event (as in 3), by status, and whether the site list has a C row in that function (a
    scene's own C names its functions f_<address>; a library function is matched by its own file only)

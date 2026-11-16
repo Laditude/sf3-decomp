@@ -4488,3 +4488,26 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
 - (code) **x005_camera_update (0x06040BFC) stays the original's code in every packed build** (its C is 1,672 bytes, its
   slot 1,668): a switch's code there can't ship packed. The strip holds the camera-mode button off by zeroing its mask
   (game state +0x10A) while a unit is selected, as FIRST_PERSON does for first person.
+
+## Special ids: where they are stored and carried (code + binary scan, 16 Nov 2026; `EXTENDED_SPECIALS.md`)
+
+- (code) **A special id is a byte only where it is stored**: record +0x38-+0x43 and +0xAE, the class rows (+78-+89),
+  the monster stats rows (+0x28-+0x2B), item modifier kind 18, X013's table A (`id * 4`) and its zero-ended lists, X014's
+  attack animations (0x0609ACC4, `e[2] == k`). Everywhere it travels it is 16 or 32 bits: X013 0x06087EB4 / 0x06087EB6,
+  X014 0x0609D142 / 0x0609D0BA (through X014's pointer words 0x060885AC / 0x060885B8), the model's +0x196, the combat
+  script, X003's message arguments (type 7 = a special's name, message 0x71B + id).
+- (code) **Two functions read a record's specials**: `x013_specials` (0x060839D4, export 10, also X017's class page)
+  and `x013_special_side` (0x06083AAC). Writers: `x033_weapon_skill` / X031's twin (the class row's special at a skill
+  level), `x002_recompute` (+0xAE from kind 18, ids 0-59 only), `x012_monster_init` (the row copy).
+- (code) **X045's two exports**: export 0 (`x045_action`, 0x060A02A0) is asked with the special an attack shows and
+  matches `row[1] & 0xFFF` of the action table 0x060A0660 (codes 0x3DD-0x3E5 beside the ids; code 0x3DD = specials
+  225-249); **export 1 (`x045_special`) is asked with the spell being cast** (X014 0x0609D160 = X013's `ACT_SPELL`), so
+  its table 0x060A1068 (DATA_TABLES `voice_specials`) holds spell voices.
+- (code) `x013_defence_pierce` (0x0608288C) takes the special id (the C called it `unit`). Table E (0x06087B0C) is read
+  only by `x013_special_fx`, so its key 0x103 is reached only by a special 0x103.
+- (binary) **Record +0x7F is never read or written as a byte**; the 21 accesses that cover it are 32-bit reads of +0x7C
+  masked with 0xFF00FF00 (X007 `x007_player_turn`, S3 X1BTL306/308/316/317/319/320, S2 X1BTL222/224 and its library).
+- (code) **S2's force change (X1BTL221) uses the departing characters' +0x38-+0x43 as six item words**: an item that
+  does not fit the receiver's four slots goes there, and the six words go to the depot and are cleared later. On S3's
+  engine those characters' learnt specials would then read 0 until their next skill level *(unproven: whether S2's own
+  engine rebuilt them)*.
