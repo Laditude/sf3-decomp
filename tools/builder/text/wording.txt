@@ -825,7 +825,7 @@ msg.build.banks.banks	Writing {scenario}'s bank file and its own builds of the b
 msg.build.banks.base_modules	Compiling the engine with no changes on: the plan the new layout follows. A few minutes.
 msg.build.banks.base_modules_cached	The engine with no changes on was compiled before from this same code: reused.
 msg.build.banks.building	Building {output_name} from {game} and {scenario_game}.
-msg.build.banks.cart1st	Your Scenario 3 disc's text is long (the original Japanese disc's is), so the file table goes on the 4 MB RAM cartridge: building the main program for that.
+msg.build.banks.cart1st	One of this build's text banks is long (Scenario 2's own, or the original Japanese Scenario 3 disc's), so the disc's file table goes on the 4 MB RAM cartridge: building the main program for that.
 msg.build.banks.copy	Taking a copy of the project's code for this build, so changes made meanwhile don't mix in.
 msg.build.banks.disc_missing	This build reads your {disc} disc, and none is linked. Link it on the Discs tab.
 msg.build.banks.doing.banks	writing {scenario}'s bank files

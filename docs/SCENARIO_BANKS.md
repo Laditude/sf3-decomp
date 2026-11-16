@@ -1512,3 +1512,55 @@ preprocesses identically with the 58 switches, so the switch-off builds stay as 
   vector table watched). S2 from power-on: 46, 47 and battle 201 at 4,441, 5,003, 15,133 (as s2fix); battle 201 played on
   AI-led from there (SYNTHETIC from that point): won (flag 0x380 + 0x29), back in scene 47 at frame 4,812; the block equal
   to the file in scenes 47 and 7 and after the battle.
+
+16 Nov 2026 (the builder's recipes, docs/BUILDER_GUIDE.md "How a Definitive Standalone S1 or S2 build works"): the
+builder makes Definitive Standalone S1 and S2 with this pipeline (`tools/builder/recipes.py` banks_run; for now from the
+command line, `tools/builder/build.py definitive-s1 --force`, the templates being planned):
+- *From the player's discs.* SF3_DISCS (tools/text/x5lib.py) gives every step and every tool it runs the player's linked
+  images, {tag: .cue}: each stands for both entries of its scenario (the tag and the original's), every other entry is a
+  path that doesn't exist, so nothing falls back to the developer's discs (S3's directory and the base image, ENEMY.CHP,
+  FACE64M.DAT, the scenarios' own items' names and icons, the specials block's names via `specials_block.py --disc`,
+  the sound driver's SOUND.ENV). `--base` then only says which the image given is; with the translation's S3 image the
+  directory table fits work RAM-L (no cart1st), with the original's the recipe runs `cart1st` when `image` asks for it
+  and says the image needs the cartridge. The other scenario's disc is needed too (the items 300-317 are S1's twelve
+  and S2's six on both images); the plan lists it (recipes.recipe_discs).
+- *Into its own folder.* BANKS_DIR (in place of Work/banks), BANKS_NEW (the copy, in the job's folder; its tools find
+  Work by SF3_WORK: emu/paths.py and now scenes.py), BANKS_REF = the repository (the copy takes the repository's tools,
+  not the frozen ref's: scenes.py VERSION 6), BANKS_COPY_DIRS tools,emu, BANKS_TMP, `image --out` the builder's image;
+  all under `<output>/build_work/<image name>/`. The option-off modules, S3's option-off scene files and the scenario's
+  scene files with the same switches are kept in `<data folder>/banks_cache` by what they are built from; the analysis
+  cache in banks_cache/analysis.
+- *The room.* The relink's own check is the build's: a module it can't lay out stops the build with the relink's figures
+  ("X013 (Battle results): its code needs 25,392 bytes where 25,072 are free.") and d287148's advice; so does `banks`'
+  put_in_region (S1's battle functions in X007, the AI search in X013, the items' text and rows, the icon tables, S2's
+  stage lists). The code space bars estimate the relinked layout (tools/builder/codespace.py relinked_estimate,
+  data/codespace_relinked.json from `tools/decomp/codespace.py --relinked`): the room is the region less ROOM, the need
+  the measured relink's bytes plus the change of the functions' C bytes. Checked against real relinks over the builder
+  run's copy (`--relinked-check`): SCENARIO_BANKS alone, the S2 set (52) and the older 58: all 34 modules' free bytes
+  exact but X013's 4; every switch on: X003 and X013 refuse in both (X013 320 bytes over in both; X003 376 real, 320
+  estimated: "pinned functions or islands overlap" too, FIRST_PERSON's helpers), the others within 100 bytes (X008,
+  X002, X012: the estimate roomier).
+- *Built through the builder* (`build.py definitive-s1 --force`, the template's default switches: 51; the dev's translated
+  images, hard-linked into a folder of their own, linked as the player's; 16 Nov 2026, alongside the comparison run):
+  copy 1 s, layer 4 s, the option-off modules 208 s, `new modules --opt` 233 s (X002, X008 and X013 not packable, as
+  expected), relink 106 s (34 of 34), S3's scene files 853 s, S1's 1,084 s (159 built, 117 relinked), banks, image 90 s:
+  43 minutes, the directory table in work RAM-L (no cartridge). `boot_check.py`: PASS (past the title, scene 43, after
+  about 1,050 frames). The dev pipeline with the same switches (`banks_build.py` steps with their defaults: the frozen
+  ref's tools, the dev's discs, `image --base translated`, only its folders moved: BANKS_DIR) gives the same: the layer,
+  the 35 option-off and 32 switch-on packed modules, the 34 relinked, the 169 S3 and 159 S1 scene files (and the 154
+  relinked), the 23 bank files and plan.json byte-identical, and the two images byte-identical (both tracks; 1,617
+  files, the same ids). Only the logs and scan.json differ (the folders' paths). No step named a developer's folder or
+  disc: the run's log and every log, report and map its steps wrote name only the player's images (every other x5lib
+  entry pointed nowhere), and nothing under Work/banks (but another session's Beetle test folders), Work/tmp/main,
+  Work/port, Work/S1-S3 or the decomp_build originals was written while the runs went.
+- *Definitive S2 through the builder* (`build.py definitive-s2 --force`, 52 switches, from a worktree of 9a5bb02: the
+  working tree held another session's unfinished banks.h, banks.c and x012.c): 48 minutes (S3's scene files 738 s,
+  the analysis cache warm by then; S2's 1,354 s: 196 built, 188 relinked). S2's own text bank `_2T02D2` ends at
+  0x0020BC0C, past the table's place in work RAM-L, so `image` asked for `cart1st`: the recipe built it, wrote the image
+  and said it needs the cartridge (as the dev's S2 images do). `boot_check.py`: PASS (scene 43 after about 1,050
+  frames). Against the dev pipeline (the same switches, cart1st as `image` asked): every stage and the bank files
+  byte-identical (the 34 relinked modules, 196 S2 scene files and 193 relinked, the 19 bank files, plan.json) and the
+  two images byte-identical (1,606 files). The same log check: only the player's images named.
+- *S3 recipes unchanged:* the Base build and Definitive Standalone S3 (its default switches) through HEAD's builder
+  (8d634c6) and through 9a5bb02's: both images byte-identical; every template's plan identical but definitive-s1 / -s2
+  (b0dbc79).
