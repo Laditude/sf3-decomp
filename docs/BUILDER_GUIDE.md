@@ -166,15 +166,17 @@ file with its own builds of the battle engine parts, and the image. Everything g
 `<output folder>/build_work/<image name>/` (`copy`, `banks`, `tmp`), and the image next to your other builds, with its
 build record.
 
-**Time.** On the developer's machine (16 Nov 2026) the first build took about 40 minutes (S1; S2 about 10 more for its
-scene files). What doesn't depend on your choices (the engine with no change, Scenario 3's scene files) and the
+**Time.** On the developer's machine (16 Nov 2026, with other builds running alongside) the first Definitive S1 build
+took 43 minutes: Scenario 3's scene files about 14 of them and Scenario 1's about 18; Scenario 2's take about 10 more. What doesn't depend on your choices (the engine with no change, Scenario 3's scene files) and the
 scenario's scene files with the same choices are kept in `<data folder>/banks_cache` by what they are built from, and
 reused: a build with other choices takes about 25 minutes, one with the same choices about 10. The last three of each are
 kept.
 
-**The 4 MB cartridge.** With the English translation's Scenario 3 image the disc's file table fits in main memory. The
-original Japanese disc's text is longer, so the table goes on the 4 MB RAM cartridge; the build says so in its log
-("play it with the cartridge in").
+**The 4 MB cartridge.** The disc's file table goes in main memory after the largest text bank when there is room:
+Definitive S1 from the English translation's images has it (16 Nov 2026). The original Japanese Scenario 3 disc's text
+banks are longer, and so is one of Scenario 2's own (the translation's `_2T02D2`), so those builds put the table on the
+4 MB RAM cartridge: the build makes the main program for that and says so in its log ("play it with the cartridge
+in"). The plan doesn't know this yet: it still says no cartridge (a known gap).
 
 **When an engine part has no room**, the build stops with the layout's own figures and the items to turn off, for
 example "X013 (Battle results): its code needs 25,190 bytes where 25,072 are free. X013 (Battle results) has no room for
