@@ -1041,7 +1041,9 @@ S1's builds are byte-for-byte as before (bank file and all builds compared).
 such rule, and these are S2's own monsters by S2's ids (0x91, 0xA2 Edmund Commander, 0xA4 Dark Kraken, 0xA6 Kraken
 Leg, 0xB9 Rogan's Fortress Gate, 0xBB); in S2's battles the snapshot skips it (SF3X's `battle.c` did the same for banks
 1 and 2). Option off, every build is unchanged (13.9.3). S2's special cases of battles 68-77 (`S2_BATTLE_RULES.md`
-A-J: monster swaps 71-76 at port time aside) are not done yet.
+A-J) are not done yet, but for A, the Ruins' monster swaps on floors 71-76: the port gives scene rows 37-42 their own
+copies of X1BTL230 with S2's swaps applied (`_2V0025`-`_2V002A`, built as X1BTL230_R37-R42), checked in Beetle on
+16 Nov 2026 (s2x007: every floor places what the S2 disc's own engine places; S2_BATTLE_RULES.md section 5).
 
 **S2's ending** (X1DREAM 4.9): the built file keeps the original code there, which SF3X's port had patched in three
 places (`port_scenes.py` code_patches) to call its scene API 9 (the question whether to go on to Scenario 3). The

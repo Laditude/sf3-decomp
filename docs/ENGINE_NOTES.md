@@ -590,6 +590,16 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   (X1BTL130-133, ids 0x1E-0x21, rows 152-155; X1SHIEF1-4 rows 156-159 are their fields). Only S3's
   floors give per-stage rewards to a receiver (0x0605E404/5A0/73C, SF3X build 47 fix); S2's Bottom
   floor deposits item 0xF5 in storage when nobody carries it; S1's shrine gives none.
+- (verified 16 Nov 2026, both engines in Beetle) **S2's Ruins floors 70-76 (X1BTL230):** S2's X012 0x06075354 (a
+  monster record's init, unit > 127) takes, while the battle id is 71-76 (`id - 71 <= 5`, unsigned), monster 23 from
+  the byte table 0x0607BA11 + id and 19 from 0x0607BA19 + id (the JP and translated discs' X012 are the same file):
+  71 48 / 22, 72 17 / 151, 73 45 / 17, 74 104 / 29, 75 44 / 114, 76 18 / 30 (Succubus / Skeleton, Hell Hound / Scissor
+  Crab, Harpy / Hell Hound, Queen Worm / Hydra, Wyvern / Blood Born, Cerberus / Minotaur; 70 keeps Zombie / Scaven).
+  X1BTL230's table 2 has one 23 (unit 0x80) and twelve 19 (0x81-0x8C); the file makes no other monster by id and has
+  no extra sets. Its own code (library 0x060608E8, in all seven files) then puts units 0x81-0x84 on table 2's field and
+  raises the level of units 0x80-0x8C by the battle id - 66 (+4 on floor 70 ... +10 on 76) with a recompute (X002
+  unit_recalc; max HP stays the row's). S3's engine has no such swap (S2_BATTLE_RULES.md case A): Definitive S2 gets
+  it from the port's per-floor copies of the file (section 5 there).
 - (verified) **GFS root re-read race:** cart/boot.c big_directory's GFS_LOAD_ROOT (1ST 0x0601A8C8 ->
   0x0601AF20) returns -1 without a GFS error when called right after the data file read on some
   timings (build 37's WRAM code layout hit it on every cold boot; build 36 never): every file past
