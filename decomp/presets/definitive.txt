@@ -5,7 +5,7 @@ FIX_BOSS_RULES
 PD_FLYERS_STATUS40
 PD_SPELL68_CHECK
 PD_CONFUSE_LEVELS
-FIX_STAFF_SPARKS
+# FIX_STAFF_SPARKS: left out (the user, 14 Nov 2026: the Elbesem Staff's sword sparks may be intentional; docs/bugs.csv staff-sparks)
 FIX_ITEM_COUNTER
 FIX_CD_STALL
 FIX_KRAKEN_SLOW
