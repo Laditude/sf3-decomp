@@ -584,4 +584,19 @@
 #define OPT_COLOURED_FRIENDSHIPS 0
 #endif
 
+/* The HQ Bestiary (docs/BESTIARY.md): the 13 HQ scenes on S3HONJ.MPD (X1ASPI_H, X1BEERJI, X1DLMA2J, X1DLMA_J, X1DST_J,
+ * X1FUTT_J, X1GL_J, X1HOW_J, X1LEMO1J, X1LEMO2J, X1LEMO3J, X1MAYA_J, X1OHRA_J) take the bookcase's talk entry without
+ * its facing check (DATA_AT on each talk table's first entry) and sort the facing in its handler (hq_bestiary.h
+ * HQ_BOOK_SIDE): the front asks the records question as before, the back opens the Bestiary (the overlay
+ * decomp/s3/bestiary.c, built by tools/decomp/bestiary_build.py with the data tool's block, on the disc in place of the
+ * dead X004.BIN and loaded at 0x06078000), a side opens the field menu as when nothing is found. The builder also puts
+ * the map with the bookcase's back showing the front's books (tools/data/bestiary.py mpd) on the image. The Bestiary
+ * lists each chapter's monsters (the title cards) in level order, those of no battle won yet as "?????"; a page per
+ * monster (portrait or sprite portrait, the walking sprite, stats, magic, equipment and the drop, resistances) and its
+ * record (STATUS / MAGIC / ITEM). "Met" is a battle won that places the monster (the save's battle-won flags): nothing
+ * new is saved. Catalog hq-bestiary (a Tweak: off by default) */
+#ifndef OPT_HQ_BESTIARY
+#define OPT_HQ_BESTIARY 0
+#endif
+
 #endif

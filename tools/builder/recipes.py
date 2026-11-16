@@ -149,6 +149,31 @@ def build_effects(job, switches, work):
     return img
 
 
+def build_bestiary(job, switches, work, cue):
+    """the HQ Bestiary's files (switch HQ_BESTIARY, docs/BESTIARY.md), made from the player's disc data: the chapters'
+    block (tools/data/bestiary.py), the overlay that goes on the disc as X004.BIN (tools/decomp/bestiary_build.py, with
+    the build's switches) and the HQ map with the bookcase's back showing books (tools/data/bestiary.py mpd, from the
+    player's Scenario 3 image). [(disc file name, path)] for decomp_image.py --file; [] when the switch is off"""
+    if 'HQ_BESTIARY' not in {sw_name(o) for o in switches}: return []
+    sys.path.insert(0, app_paths.repo_path('tools', 'disc'))
+    import build_disc
+    out = os.path.join(work, 'bestiary')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    job.say(wording.t('msg.build.making_the_bestiary'))
+    py = [sys.executable, '-I']
+    steps = ([app_paths.repo_path('tools', 'data', 'bestiary.py'), '--out', out],
+             [app_paths.repo_path('tools', 'data', 'bestiary.py'), 'mpd', '--out', out, '--image', build_disc.parse_cue(cue)[0]['file']],
+             [app_paths.repo_path('tools', 'decomp', 'bestiary_build.py'), '--data', os.path.join(out, 'bestiary_data.bin'), '--out', out])
+    for st in steps:
+        if job.run(py + st, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}):
+            raise Failed(wording.t('msg.build.the_bestiary_could_not_be_made'))
+    files = [('X004.BIN', os.path.join(out, 'X004.BIN')), ('S3HONJ.MPD', os.path.join(out, 'S3HONJ.MPD'))]
+    for _, p in files:
+        if not os.path.isfile(p): raise Failed(wording.t('msg.build.the_bestiary_could_not_be_made'))
+    return files
+
+
 def _sha(*parts):
     import hashlib
     h = hashlib.sha1()
@@ -281,6 +306,8 @@ def s3_base_run(job, plan, ctx):
         plan['rebuilt_scenes'] = scene_names
         eff = build_effects(job, plan['switches'], work)
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
+        for name, path in build_bestiary(job, plan['switches'], work, cue):
+            extra += ['--file', f'{name}={path}']
         snd = sorted(o for o in plan['switches'] if o.startswith('FIX_SND_') and '=' not in o)
         if snd:
             job.say(wording.t('msg.build.building_the_sound_driver_with_count' if len(snd) != 1 else 'msg.build.building_the_sound_driver_with_count_one', count=len(snd)))

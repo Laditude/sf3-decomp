@@ -1,0 +1,103 @@
+"""The HQ Bestiary's overlay (docs/BESTIARY.md; switch OPT_HQ_BESTIARY): decomp/s3/bestiary.c compiled as the modules are
+(hybrid.py's flags) with the switch on, linked at 0x06078000 (the HQ's overlay slot: X025, X026), its entry first, the
+data block from tools/data/bestiary.py after the code, its state (.bss) after that, outside the file. The file goes on
+the disc in place of X004.BIN (dead: nothing loads file 0x1C7) and so is padded to X004's size; it must fit there,
+and the state must end below the buffers bestiary.h places from BST_BUFFERS.
+
+    python -I tools/decomp/bestiary_build.py [--data BLOCK] [--out DIR]
+
+BLOCK defaults to Work/decomp_build/S3/bestiary/bestiary_data.bin (tools/data/bestiary.py makes it), DIR to that
+folder: X004.BIN, bestiary.map (the symbols), bestiary.elf, bestiary.txt (the sizes). HYBRID_EXTRA_CFLAGS adds the build's other
+switches (the builder's choices), as for the modules."""
+import os, re, sys, shutil, argparse, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
+sys.path[:0] = [HERE, os.path.join(ROOT, 'emu')]
+import hybrid                                              # noqa: E402
+from paths import WORK                                     # noqa: E402
+
+BASE = 0x06078000
+FILE_BYTES = 12464                                         # X004.BIN on the S3 disc
+OUT = os.path.join(WORK, 'decomp_build', 'S3', 'bestiary')
+SRC = os.path.join(ROOT, 'decomp', 's3', 'bestiary.c')
+INC = os.path.join(ROOT, 'decomp', 'include')
+
+
+def buffers():
+    """BST_BUFFERS from bestiary.h: where the state must end"""
+    t = open(os.path.join(INC, 'bestiary.h'), encoding='utf-8').read()
+    v = re.search(r'#define\s+BST_BUFFERS\s+(\w+)', t).group(1)
+    if not v.startswith('0x'): v = re.search(r'#define\s+' + v + r'\s+(0x[0-9A-Fa-f]+)', t).group(1)
+    return int(v, 16)
+
+
+def build(block, out):
+    os.makedirs(out, exist_ok=True)
+    tmp = os.path.join(WORK, 'tmp')
+    os.makedirs(tmp, exist_ok=True)
+    work = tempfile.mkdtemp(prefix='bestiary_', dir=tmp)
+    try:
+        obj, so, s, ld, elf, binf = (os.path.join(work, n) for n in
+                                     ('bestiary.o', 'head.o', 'head.s', 'bestiary.ld', 'bestiary.elf', 'bestiary.bin'))
+        flags = list(hybrid.CFLAGS)
+        if '-DOPT_HQ_BESTIARY=1' not in flags: flags.append('-DOPT_HQ_BESTIARY=1')
+        hybrid.run([hybrid.tool('gcc'), *flags, '-I', INC, '-c', SRC, '-o', obj])
+        blk = os.path.join(work, 'block.bin')
+        shutil.copyfile(block, blk)
+        open(s, 'w', encoding='utf-8', newline='\n').write('\n'.join([
+            '\t.section .head,"ax"', '\t.align 2', '\t.global _bst_entry', '_bst_entry:',
+            '\tmov.l\t1f,r0', '\tjmp\t@r0', '\tnop', '\t.align 2', '1:\t.long\t_bst_main',
+            '\t.section .block,"a"', '\t.align 2', '\t.global _bst_block', '_bst_block:', '\t.incbin "block.bin"',
+            '\t.align 2', '']))
+        cwd = os.getcwd()
+        os.chdir(work)                                     # .incbin finds block.bin here (the paths have spaces)
+        try:
+            hybrid.run([hybrid.tool('as'), '-big', '-o', so, s])
+        finally:
+            os.chdir(cwd)
+        lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in hybrid.LIBGCC.items()]
+        lds += ['SECTIONS {', f'  . = 0x{BASE:08X};', '  .head : { KEEP(*(.head)) }', '  .text : { *(.text*) }',
+                '  .rodata : { *(.rodata*) }', '  .data : { *(.data*) }', '  .block : { KEEP(*(.block)) }',
+                '  _bst_file_end = .;', '  .bss (NOLOAD) : { _bst_bss = .; *(.bss*) *(COMMON) . = ALIGN(4); _bst_bss_end = .; }',
+                '  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
+        open(ld, 'w', encoding='utf-8', newline='\n').write('\n'.join(lds) + '\n')
+        hybrid.run([hybrid.tool('ld'), '-EB', '-T', ld, '-o', elf, so, obj])
+        nm = hybrid.run([hybrid.tool('nm'), '-n', elf])
+        und = re.findall(r'^\s+U\s+(\S+)$', nm, re.M)
+        if und: sys.exit(f'the Bestiary names undefined symbols: {und}')
+        hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '-R', '.bss', elf, binf])
+        heads = hybrid.run([hybrid.tool('objdump'), '-h', elf])
+        sizes = {n: int(sz, 16) for n, sz in re.findall(r'^\s*\d+\s+(\.\w+)\s+([0-9a-f]+)', heads, re.M)}
+        syms = {p[2]: int(p[0], 16) for p in (ln.split() for ln in nm.splitlines()) if len(p) == 3}
+        open(os.path.join(out, 'bestiary.map'), 'w', encoding='utf-8', newline='\n').write(nm)
+        shutil.copyfile(elf, os.path.join(out, 'bestiary.elf'))
+        data = open(binf, 'rb').read()
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    if syms.get('_bst_entry') != BASE: sys.exit('the entry is not at the overlay\'s start')
+    if len(data) != syms['_bst_file_end'] - BASE: sys.exit('the file is not the sections laid out')
+    if len(data) > FILE_BYTES:
+        sys.exit(f'the Bestiary is {len(data)} bytes: more than X004.BIN\'s {FILE_BYTES} (over by {len(data) - FILE_BYTES})')
+    if syms['_bst_bss_end'] > buffers():
+        sys.exit(f'the Bestiary\'s state ends at {syms["_bst_bss_end"]:08X}, past its buffers at {buffers():08X}')
+    open(os.path.join(out, 'X004.BIN'), 'wb').write(data + bytes(FILE_BYTES - len(data)))
+    code = sizes.get('.head', 0) + sizes.get('.text', 0)
+    rep = (f'bestiary: {len(data)} of {FILE_BYTES} bytes ({FILE_BYTES - len(data)} free) at {BASE:08X}: code {code}, '
+           f'constants {sizes.get(".rodata", 0) + sizes.get(".data", 0)}, data block {sizes.get(".block", 0)}; state '
+           f'{sizes.get(".bss", 0)} bytes to {syms["_bst_bss_end"]:08X} (buffers from {buffers():08X})')
+    open(os.path.join(out, 'bestiary.txt'), 'w', encoding='utf-8', newline='\n').write(rep + '\n')
+    print(rep)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--data', default=os.path.join(OUT, 'bestiary_data.bin'))
+    ap.add_argument('--out', default=OUT)
+    o = ap.parse_args()
+    if not os.path.isfile(o.data): sys.exit(f'{o.data}: no data block (python -I tools/data/bestiary.py)')
+    build(o.data, o.out)
+
+
+if __name__ == '__main__':
+    main()

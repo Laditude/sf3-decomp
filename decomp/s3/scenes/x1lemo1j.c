@@ -1,6 +1,14 @@
 /* X1LEMO1J.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "hq_bestiary.h"     /* OPT_HQ_BESTIARY: the bookcase's back opens the Bestiary */
+#if OPT_HQ_BESTIARY
+/* the bookcase's talk entry (the first of each talk table) without its facing check: HQ_BOOK_SIDE() sorts it */
+DATA_AT(0x060629C6) const u8 hqb_who_060629C4[2] = HQB_WHO_BYTES;
+DATA_AT(0x06062A02) const u8 hqb_who_06062A00[2] = HQB_WHO_BYTES;
+DATA_AT(0x06062B8E) const u8 hqb_who_06062B8C[2] = HQB_WHO_BYTES;
+DATA_AT(0x06062D26) const u8 hqb_who_06062D24[2] = HQB_WHO_BYTES;
+#endif
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -72,6 +80,9 @@ ORIG(0x0605E180) void f_0605E180(void)
 {
   int iVar1;
   
+#if OPT_HQ_BESTIARY
+  if (HQ_BOOK_SIDE()) return;    /* the back: the Bestiary; a side: the field menu */
+#endif
   x002_cutscene_begin();
   s1st_file_load(0x300,0);
   s1st_file_load(0x1da,0);
