@@ -1,16 +1,17 @@
 # Extended specials: the plan for the Extension "Extended specials list"
 
-**Where we are / next (16 Nov 2026, evening):** phase 0 (the site map, the storage proof, the sizing), **phase 1** (the
+**Where we are / next (16 Nov 2026, night):** phase 0 (the site map, the storage proof, the sizing), **phase 1** (the
 header `registry_specials.h` and its accessors behind `OPT_EXTENDED_SPECIALS`; the catalog item `extended-specials`),
-**phase 2** (the two readers, X013) and **phase 6** (characters' class specials past 255: the user's answer to question
-3, "Build now as part of the Specials Extension") are **done**, with the part of phase 4 they need: **the specials block**
-(its layout, its loader at boot, its place measured in the field and in battle, its writer
-`tools/data/specials_block.py`) and **table A** (kinds and powers past 255) behind accessors. A character given a special
-past 255 in a class row learns it, lists it, uses it in battle and keeps it through a save and load (planted test, 6
-below). **Next:** phase 5 (the names: until then an id past 255 is named by message 0x71B + id, so 0x101 shows a weapon
-type's name and ids from 0x36A read past the text bank: the builder must not emit a special past 255 before phase 5),
-then phase 3 (monsters' bank column, item kind 22), the rest of phase 4 (status lists, table E, attack animations), and
-phase 7 (the builder writes `_SPBK.BIN`; the disc builder appends it and builds with `-DSPEC_BLOCK_FILE=<its id>`).
+**phase 2** (the two readers, X013), **phase 6** (characters' class specials past 255: the user's answer to question
+3, "Build now as part of the Specials Extension") and **phase 5** (the names: 3.6) are **done**, with the part of phase 4
+they need: **the specials block** (its layout, its loader at boot, its place measured in the field and in battle, its
+writer `tools/data/specials_block.py`, now with the names read from the player's discs or the translation at build time)
+and **table A** (kinds and powers past 255) behind accessors. A character given a special past 255 in a class row learns
+it, lists it, uses it in battle, keeps it through a save and load, and its name shows on the class page and in the
+battle's banner (planted tests, 6 below). **Next:** phase 3 (monsters' bank column, item kind 22; then HQ_BESTIARY's list
+of a monster's specials takes `SPEC_NAME_MSG` of the full id), the rest of phase 4 (status lists, table E, attack
+animations), and phase 7 (the builder writes `_SPBK.BIN`; the disc builder appends it and builds with
+`-DSPEC_BLOCK_FILE=<its id>`: `tools/decomp/banks_build.py`'s part is open).
 
 **The user's direction (16 Nov 2026):** "We'll need extended specials regardless so start working on it, 512 should be
 fine but higher is good." The process is `EXTENSIONS.md` Part 1; the worked example is `WIDE_MONSTER_IDS.md`.
@@ -70,7 +71,7 @@ field, 91 call, 12 data, 26 other. By what the Extension does:
 | accessor (phase 2) | 4 | `x013_specials`, `x013_special_side` (two functions) |
 | writer (phase 3) | 6 + 7 data | `x002_recompute`, `x033_weapon_skill`, `x031_weapon_skill`; `x012_monster_init` through the stats rows / bank (data rows) |
 | table by the id (phase 4) | 29 | X013 table A (4 sites), the lists (17), table E (1), X014 0x0609ACC4 and X044's copy, X045 0x060A0660, `x013_defence_pierce`, the merged tables |
-| names (phase 5) | 9 | X003 `x003_expand` code 24, X014 (5 arguments of type 7), X017 `x017_page_class`, X046 `x046_show_c4`, the text banks |
+| names (phase 5) | 10 | X003 `x003_expand` code 24, X014 (5 arguments of type 7: the full id already), X017 `x017_page_class`, X046 `x046_show_c4`, the text banks (done 16 Nov 2026); `bestiary.c` (HQ_BESTIARY: a monster's specials, bytes until phase 3) |
 | none (16/32 bits, full-width compares, not keyed by the id, not a special) | 203 | |
 | backup records' stash (4.6, no risk) | 5 | S2 `x1btl221.c` |
 
@@ -140,7 +141,7 @@ scene files of S3, S1, S2 and the PD (36,440 functions). Results:
 | F: effect slots | X014 0x0609B164, 37 x s16 | by the effect type (`desc & 0xFF`) | `x014_effect_slot` | not keyed by the id |
 | Attack animations | X014 0x0609ACC4, 122 x {s16 unit, u8 special, u8 anim} (X044's copy 0x0607E5C8) | `e[2] == k`: a byte | `x014_attack_anim` from `x014_anim_pick` (a weapon special, animation 0xF0) | never matches: the default animation (0x60, else 0x30). The block's rows (3.5) |
 | Action voices | X045 0x060A0660, 321 x {s16 voice id, s16 action, clip} | `row[1] & 0xFFF`; codes 0x3DD-0x3E5; `action - 225 <= 24` for code 0x3DD | `x045_action` (X014 1127) | **works below 0x3DD**: an id from 989 to 997 collides with a code (section 5) |
-| Names | every X5 text bank, message 0x71B + id (0x71B-0x81A, then 0x81B the weapon types) | message id | X003 code 24 (argument type 7), X017 class page, X046 viewer | **aliases**: 0x71B + 0x101 = 0x81C, a weapon type's name. A mark (3.6) |
+| Names | every X5 text bank, message 0x71B + id (0x71B-0x81A, then 0x81B the weapon types) | message id | X003 code 24 (argument type 7), X017 class page, X046 viewer | **aliases**: 0x71B + 0x101 = 0x81C, a weapon type's name. A mark (3.6, built) |
 | Merged tables | `specials.csv`, `special_effects.csv`, `monster_types.csv`, `character_classes.csv`, `items.csv` (kind 18), `voice_actions.csv` | u16 ids already | the writers | none: the Reference tables hold u16 ids |
 
 ---
@@ -215,7 +216,7 @@ by the builder and loaded once at boot:
 |---|---|
 | header (magic, version, count W, offsets) | 16 B |
 | rows: {u8 trigger, s8 power1, s8 power2, s8 power3, u16 status flags (the 16 lists as bits), u16 effect descriptor (0xFFFF none)} | 8 B x W |
-| names: 15 characters + 0 as u16 codes (the raw-stream form X003 reads for the item and monster marks) | 32 B x W |
+| names: 16 characters + 0 as u16 codes (the raw-stream form X003 reads for the item and monster marks; built: 3.6) | 34 B x W |
 | weapon specials (kind 22 rows): u16 | 2 B a row |
 | attack animations past 255: {s16 unit, u16 special, u8 anim, u8 0} | 6 B a row |
 | per-character high bits (3.4) | 3 B x characters |
@@ -232,6 +233,7 @@ additions): 160 B with names. Ids are assigned densely from 0x100, so row = id -
 | +8 | u16 offsets / counts of the parts phases 3-5 add (names +8, attack animations +10 / +12, weapon specials +14 / +16): 0 until then |
 | +24 | 8 zero bytes: the row of an id past 255 without one (no kinds: never a candidate; no power) |
 | +32 | the rows, 8 B each: {u8 kinds, s8 power x 3} (table A's 4 bytes), u16 status flags (bit i = `specials.py` LISTS[i]), u16 effect descriptor (0xFFFF none); the flags and the descriptor are written now and read from phase 4. At most 396 rows (`SPEC_ROWS_MAX`, with no names) |
+| +32 + 8 W | the names (phase 5; +8 holds this offset, 0 none): W x 34 B, special 0x100 + w's at w, u16 text codes 0-ended, at most 16 characters (`SPEC_NAME_CODES` 17). With names at most 75 rows (`SPEC_ROWS_MAX_NAMED`) |
 | +0xC80 | the per-character high bits (3.4), 384 B to the end |
 
 - **Loader:** `x002_main` (X002 export 0) at its start, each time it starts (X001 calls it at boot, after 1ST's stack marks,
@@ -261,16 +263,43 @@ the wide ids' blocks, 0x060F7600-0x060F9000, zero in every battle state of the f
 scan), not yet watched in the field (the highest draw queue seen in a field scene reached 0x060F6E40). It has other
 tenants: the monster look and name blocks (0x060F9000-0x060F9CC8, `OPT_WIDE_MONSTER_IDS`) above it, and the Magic Range
 Display's data at **0x060F8400-0x060F863B** (`magic_range.h`, 15 Nov 2026, being built). That leaves
-**0x060F7600-0x060F8400 (3,584 B)**: at 40 B a special with its name, about 89 specials past 255 (8 B without names,
-about 440). More need the names per battle (a phase 5 option) or the cartridge (Enhanced). The slack now has three users:
+**0x060F7600-0x060F8400 (3,584 B)**: at 42 B a special with its name, 75 specials past 255 beside the 384 B of the
+characters' bits (built: `SPEC_ROWS_MAX_NAMED`; 8 B a special without names: 396). More need the names per battle (a phase 5 option) or the cartridge (Enhanced). The slack now has three users:
 phase 4 starts with one RAM map of it (who uses which bytes, under which switch) beside `registry_monsters.h`'s note.
 
-### 3.6 Names: a mark range
+### 3.6 Names: a mark range (built, 16 Nov 2026)
 
 `SPEC_NAME_MSG(id)` = 0x71B + id below 256, **0x6800 + id** from 256 (marks 0x6900-0x6BFF for ids 256-1023). Free:
 the text banks' ids are below 0xA85, the item marks are 0x6000-0x63FF and the monster names 0x6400-0x67FF
 (WIDE_MONSTER_IDS.md 8.4). X003's two openings answer the range with the address of the name's codes in the block (as
-`MON_NAME_IS` does); `ITEM_MARK` is already a range test when the wide ids are on and must be one whenever this is on.
+`MON_NAME_IS` does); `ITEM_MARK` is a range test whenever either Extension is on.
+
+- **The readers:** `x003_open` and `x003_open2` answer `SPEC_NAME_IS(msg)` with `spec_name_open(msg)`: the name's codes
+  in the block (the raw stream, `X003_RAW_TEXT` on with the switch), or the empty text (+24) for an id with no name (no
+  row, no names part, the block cleared). `x003_expand`'s code 24, `x017_page_class` and `x046_show_c4` take
+  `SPEC_NAME_MSG` (with the switch on an inline function: its argument is read once). X014 needs nothing: its five type-7
+  arguments (the banner of `x014_cmd_attack` from 0x0609D142 and the model's +0x196, `x014_cmd_arg7`'s script word,
+  `x014_cmd_exp`'s `SKILL_UP[2]`, `x014_hit_step`) are the full id in 16 bits.
+- **The text:** the block's names part (3.5), written by `tools/data/specials_block.py` at build time: `--names discs`
+  (the default) reads each from the player's disc its row comes from (`specials.csv`'s S1_id / S2_id / S3_id / PD_id, the
+  first given: that disc's shared bank, message specials + id, at 0x4D7 / 0x6B9 / 0x71B / 0x60C for S1 / S2 / S3 / PD;
+  the fan translation's image when it is there, else the original), a CSV (`sf3sync_id, name`) from the translation
+  input. Flame Prison is S2's 0x6B9 + 0xC4, Demon Call S1's 0x4D7 + 0x26. No disc text in the repo.
+- **The length:** 16 characters, the longest special name on the four discs, translated or not ("Penetrate Armour", S1,
+  S2, S3 and PD's 0x0E; the originals' longest are 12 Japanese and 14 English). A longer name is refused by the writer,
+  never cut. The battle banner sizes its window from the name (X003 export 30).
+- **Kanji:** the codes are the source disc's. On the translated discs the names are ASCII; an original Japanese name's
+  kanji codes (0x100 + n) index that disc's bank font, which differs between discs (S3's and the PD's Tail Bomb start with
+  0x2D0 and 0x286), so a build of untranslated text would map them as the port's charmap does *(not built: open)*.
+- **Proven** (`tools/decomp/ext_specials_names_test.py`, sh2emu): the disc's X003 against the switch-on one with S3's
+  battle bank (X5BTL304) and the block: `x003_msg_to(0x71B + i)` equal for all 256 ids; the battle banner's message 0x89D
+  ("{code 24}" in every battle bank) equal for 0-255, and 0x100 / 0x101 print Flame Prison / Demon Call (the original:
+  0x81B / 0x81C, "Undefined" / "Regular Weapon"); the marks of ids with no name, 0x6BFF and a cleared block the empty
+  text; the first reader and export 18 the name. Planted on the user's states (SYNTHETIC, 6 below): Synbios's class page
+  and X014's banner print Demon Call. In real play (Beetle, SYNTHETIC: every character on the field given Demon Call as
+  its class specials, the switch-on X003 and X013 installed): the banner of Kate's critical shows Demon Call, the code
+  buffer and X014's 0x0609D142 (0x101) read at the time; the field's status page (the ITEM page, X017) lists it for Julian
+  (`Work/analysis/ext_specials_names_2026-11-16/`: screenshots and their scripts).
 
 ### 3.7 Save bytes
 
@@ -324,16 +353,16 @@ The id is a u16 wherever it travels, so **every count costs the same code**. Wha
 | Record +0x7F (monsters' 4 specials, a character's weapon special) | - | 1 bit each (4 bits) | 2 bits each (8 bits): the byte's limit |
 | Save | - | 0 B | 0 B |
 | Block rows (power, status flags, descriptor), RAM, resident | W | 8 B x W, at most 2,048 B | 8 B x W, at most 6,144 B |
-| Block names, RAM, resident | W | 32 B x W, at most 8,192 B | 32 B x W, at most 24,576 B |
+| Block names, RAM, resident | W | 34 B x W, at most 8,704 B | 34 B x W, at most 26,112 B |
 | Per-character high bits (3.4), RAM | characters | 1.5 B (2 B) a character: 120 B at 60, 252 B at 126 | 3 B a character: 180 B at 60, 378 B at 126 |
 | Monster bank column | rows | 2 B a row | 2 B a row |
 | Attack animation rows, weapon specials rows | pairs / items | 6 B / 2 B a row | same |
 | X045 voices (12-bit key) | - | nothing | 9 reserved ids (0x3DD-0x3E5) |
 | Name marks | - | 0x6800-0x69FF | 0x6800-0x6BFF |
-| Disc | W | the block file, 40 B a special (one sector for the Definitive) | same |
+| Disc | W | the block file, 42 B a special (one sector for the Definitive) | same |
 
 Reading it: **between 512 and 1024 only the ceiling of W moves**; a build pays for the specials it defines (the
-Definitive: 2-4, about 160 B with names). The resident place (3.5) caps W near 89 with names (440 without), whatever the cap.
+Definitive: 2-4, about 160 B with names). The resident place (3.5) caps W at 75 with names (396 without: `SPEC_ROWS_MAX_NAMED`, `SPEC_ROWS_MAX`), whatever the cap.
 
 **The choice: 1024** (0x000-0x3FF), with 0x3DD-0x3E5 reserved. (1) It is the most +0x7F can hold (2 bits a special);
 (2) RAM and disc follow W, not the cap; (3) the only extra cost is the 9 reserved ids; (4) going higher would need a
@@ -355,7 +384,7 @@ off stays byte-identical in every phase.
 | 2 | **The readers: DONE 16 Nov 2026** | `x013_specials`, `x013_special_side` take the full id from X003's HELPER `x003_spec_full` (0x06038600, in the dead tail of `x003_task`'s slot: inline, the reads made `x013_specials` 396 bytes for a 216-byte slot and `x013_special_side` 528 for 468, and X013 has no free part above 64 bytes with every switch); X017's name through `SPEC_NAME_MSG` moves to phase 5 (X003 must answer the marks first: until then the page asks for 0x71B + id) | as phase 6 |
 | 3 | **The writers** | `x012_monster_init` +0x7F from the bank column; `tools/data/monsters.py` (`bank_rows`: the column, Tybalt packs); `x002_recompute` kind 22 | switch off: X002, X012 byte-identical; `wide_ids_bank_test.py` with the column (S2 191 of 191 incl. Tybalt); a recompute test (a kind-22 item -> +0xAE / +0x7F) |
 | 4 | **The block and the tables: the block and table A DONE 16 Nov 2026** (with phase 6) | the block's format (3.5) and writer (`tools/data/specials_block.py`: the rows with their status flags and descriptors, the characters' bits; the registry lint: 0x3DD-0x3E5, ids past 1023, a low byte of 0 in a class row, a special past 255 without a row, classes of a character that disagree), its loader at boot (`x002_main`), its place measured (3.5); **table A** through X003's HELPER `x003_spec_row` (0x06038690) in `x013_specials`, `x013_special_damage`, `x013_special_thaw`, `x013_snow_freeze`. **Open:** the lists (as flags), table E, the attack animations | switch off identical (with phase 6); `ext_specials_probe.py`: `spec_row` (table A below 256, rows 0x100 and 0x101 of a block with W = 2, the zero row for 0x102, 0x3FF and -1); the battle with Demon Call's row (phase 6). Still to do: sh2emu per function for status, descriptor, animation; a battle with Tybalt |
-| 5 | **Names** | `SPEC_NAME_MSG` in X003 code 24, X017, X046; X003's openings answer 0x6800-0x6BFF from the block | the original X003 against the switch-on one (all 256 names equal; 0x100, 0x101 print theirs); a banner in battle |
+| 5 | **Names: DONE 16 Nov 2026** | `SPEC_NAME_MSG` in X003 code 24, X017, X046 (X014's arguments are the full id); X003's openings answer 0x6900-0x6BFF from the block's names part (3.5, 3.6), which `specials_block.py` fills from the player's discs or the translation | **Switch off, byte-identical:** X003, X014, X017, X046 built first at HEAD and again with the change, default and packed, with no switch, the Definitive preset and every switch but SCENARIO_BANKS (20 files: `.BIN` and `.ovl`). **Switch on, packed:** X002, X003, X013, X014, X017, X031, X033, X046 build with 0 problems alone, with the Definitive preset and with every switch but SCENARIO_BANKS (X003 2,232 bytes free with every switch; `x003_open` 296 and `x003_open2` 276 bytes, moved; the one X003 function kept original, 0x06036DB0, is kept original without the switch too); X003 and X017 build with SCENARIO_BANKS too (the layer's `banks_map.h`, unpacked). `ext_specials_names_test.py`: all 256 names and the banner's message for 0-255 equal the original's; 0x100 / 0x101 print Flame Prison / Demon Call; the marks, the cleared block, the first reader; PLANTED (SYNTHETIC): Synbios's class page (field state 11) and X014's banner (battle state 4) print Demon Call, the disc's modules Critical Hit / Regular Weapon. `wide_ids_name_test.py` on the every-switch build: the monsters' names and the item marks as before. `ext_specials_probe.py`: all cases. Real play (Beetle, SYNTHETIC): the banner and the status page, screenshots (3.6) |
 | 6 | **Class specials past 255: DONE 16 Nov 2026** (the user's answer to question 3) | the per-character high bits in the block (3.4), read by `x003_spec_full` (`SPEC_FULL`) and `SPEC_CLASS`; `x031_weapon_skill` / `x033_weapon_skill` keep the class row's byte and report the full id (`SKILL_UP[2]`); the builder's lint (`specials_block.py`) | **Switch off, byte-identical:** X002, X003, X013, X014, X017, X031, X033 built first at HEAD and again with the change, default and packed (`--pack --pack-keep`), with no switch, the Definitive preset and every switch but SCENARIO_BANKS (63 files: `.BIN`, `.ovl`, the reports but their path; with SCENARIO_BANKS X002 and X013 do not pack at HEAD either: those images relink). **Switch on, packed:** X002, X003, X013, X031, X033 build with 0 problems alone, with the Definitive preset and with every switch but SCENARIO_BANKS (`x013_specials` 204 of 216 bytes, `x013_special_side` 404 of 468, `x013_special_thaw` 92 of 92, `x013_snow_freeze` 172 of 192, the weapon-skill level-ups 264 of 276, `x002_main` 1,424 of 1,500; X013 kept original as without the switch). `ext_specials_probe.py`: all cases (the per-character bits of 128 units x 12 slots, `spec_full` = `SPEC_OF` / `SPEC_WEAPON` on 3,000 random records, the loader), two planted faults caught. `ext_specials_class_test.py` (sh2emu on the user's S3 states, the built modules written in), **planted, SYNTHETIC data** (Synbios given Demon Call 0x101 as his first class special of his weapon's type: class row byte 0x01, the block's bits 1): he **learns** it (X031 in battle state 4, X033 in town state 11: the record's byte 0x01, `SKILL_UP[2]` 0x101), it is **listed** (`x013_specials`: [0x101, his weapon's 0x1D]; X017's class page asks for message 0x71B + 0x101: the name is phase 5's), **used in battle** (`x013_pick_special(1)`: the critical's special 0x101; `x013_special_side`: code 0x80; `x013_special_damage`: 18-22 over 50 seeds, Demon Call's 18-23) and **kept through a save and load** (`x002_save`, the records and the block wiped, the block back, `x002_load`: the record's bytes equal, listed again); switch off, and switch on with the block cleared: the byte 0x01 everywhere (Critical Hit, damage 3-4, no slot code). **Real, nothing planted**, the merged tables' block (no character bits) against the disc's modules on 8 states (battles 4, 9, 15, 20; towns 11, 17, 22, 24): 1,563 lists, 1,848 side codes (states with X012 resident) and 899 forced weapon-skill level-ups equal. **Lockstep** (`ext_specials_battle_test.py`, `--auto --freeze-rng`, 4,000 frames, the switch-on X002, X003, X013, X031, X033 installed slot by slot): battle states 4, 6 and 9 give the same values apart from speed, the same verdicts, numbers and frames as the same run with the switch-off modules (the C X002 / X003 are faster than the original): the original specials behave the same. (A state saved inside `x003_task`'s original code, as 15, 18 and 20, cannot take the helpers mid-run: lockstep leaves that function original) |
 | 7 | **Builder, editors, catalog** | `specials.py` and the Reference tables' writer emit the block and kind 22; the limits list ("specials past 255: W of ..."); `BUILDER_GUIDE.md`, `DATA_TABLES.md` | builder tests; a build with the Definitive's specials |
 | 8 | **Whole-game tests** | `TEST_BATTLES.csv`'s matrix: switch on with only legacy ids against off (identical); the Tybalt battle; the Dark Rapier equipped in S1's battles; a battle save round trip | the user's real-play states first; synthetic states labelled |
