@@ -453,7 +453,11 @@ typedef struct {
                                      * sprite is in its battle's sheet): no extra monsters preloaded (X007 0x06054A30) */
 #define BANK_BT_S2_RULES    4       /* S2's battles on S3's engine (12 Nov 2026): S3's barrier for its bosses' class ids
                                      * (145, 162, 164, 166, 185, 187: X013 0x0608030C) not given, as S2's own X013 has no
-                                     * such rule (those ids are S2 monsters of its own; SF3X's battle.c did the same) */
+                                     * such rule (those ids are S2 monsters of its own; SF3X's battle.c did the same);
+                                     * (16 Nov 2026) S2's own rules of battles 68 and 77 (docs/S2_BATTLE_RULES.md B-E):
+                                     * battle 68's table 4 deployed from the benched (X012), its spawn point and the
+                                     * whole force's sprite sets (X012, X007's list), 68's and 77's returns by round
+                                     * (X012) */
 #define BANK_BT_SLOTS_40    8       /* the bank's battle files end their slots at 40 (12 Nov 2026; S2's: S2's engine calls
                                      * none past it, and the file's own code begins where S3's files have slots 41-44):
                                      * X012's hooks 41, 43 and 44 take the answers S3's files give by default (-1; -1;
@@ -531,8 +535,8 @@ void bank_s1_leave_out(u32 list, u32 record, u32 left);
 s32 bank_s1_left_out(u32 list, u32 record);
 /* X007's battle reads (the bank's battle block, BANK_BATTLE): a unit's sound by monster, the pairs (X007 0x06056698;
  * S3's 0x0605D6D4); the battle's extra monster kind k (X002 export 79; none in a bank without sprite sets of its own);
- * the members whose sheets a battle of front mode 0-2 loads (0, 1: the active members; 2: none, S1 the whole force,
- * benched too); a key character's
+ * the members whose sheets a battle of front mode 0-2 loads (0, 1: the active members; 2: none, S1 and S2 the whole
+ * force, benched too); a key character's
  * record for X007's defeat checks (0, 20, 31, 7: in S1's battles one not deployed reads as standing) */
 const u8 *bank_sound_pairs(void);
 s32 bank_extra_monster(s32 k);

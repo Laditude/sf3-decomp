@@ -3029,6 +3029,11 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
         /* OPT_SCENARIO_BANKS: with front mode 2, S1 deploys table 4 (the second front) from the controlled force's
          * benched members (S1 X012 0x0607494C; its battle 28, the dam team; SF3X's rules.c did the same) */
         if (BANK_BATTLE_S1 && g == 4 && GS[0x103] == 2 && (v & 8) && (v & 7) == GS[0x102]) v = 4;
+        /* OPT_SCENARIO_BANKS: S2's battle 68 (X1BTL228, front mode 2) deploys table 4 from the benched members of the
+         * first table's force (the first table the battle has, 0x06075F0C) and from no one else (S2 X012
+         * 0x06074C1C-0x06074C4E; S2_BATTLE_RULES.md case B) */
+        if (BANK_BATTLE_S2 && g == 4 && GS[0x103] == 2 && *(s16 *)(GS + 24) == 68)
+            v = (v & 8) && (s32)(v & 7) == (s16)x012_active_table() ? 4 : 8;
         if (!(v & 8) && (s32)(v & 7) == g) mem[m++] = ids[i];
     }
     if (!m) return;
@@ -3729,6 +3734,12 @@ ORIG(0x060755A0) s32 x012_place_unit(s16 unit, u16 *cost, u16 *attr, s16 size)
             xy[0] = *(s16 *)(sl + 2);
             xy[1] = *(s16 *)(sl + 4);
         }
+        /* OPT_SCENARIO_BANKS: S2's battle 68 while table 2 has the turn (+0x101): near (37, 24), after round 9 near (37,
+         * 4 x round - 16) (S2 X012 0x0607564A-0x0607567C; S2_BATTLE_RULES.md case C) */
+        if (BANK_BATTLE_S2 && *(s16 *)(GS + 24) == 68 && GS[0x101] == 2) {
+            xy[0] = 37;
+            xy[1] = GS[0x11F] > 9 ? GS[0x11F] * 4 - 16 : 24;
+        }
         x012_unblock_all(attr);
         x012_move_range_from(unit, xy[0], xy[1], cost, attr, 0x4000, 1);
         if (x002_flag_stub(0x13A)) {
@@ -3872,11 +3883,21 @@ chosen:
  * is placed, only its slot group (+10) is. Placed (export 10 with that size), kinds 2 and 3 take the fired triggers
  * as the mask and switch mode (0x060768D0), kinds 1, 3 and 4 count a return (at most 3), and the unit is listed (ended
  * -1). Battle 101 clears flag 0x2F0. Returns the first placed one's group (-1 none), or 0 when none was placed */
+/* OPT_SCENARIO_BANKS: S2's battles 77 and 68 (the latter while table 2 has the turn, +0x101): kinds 1 and 4-5 come back
+ * without the countdown and (kind 1) the count of returns, unless record +6 holds this round; +6 is then 0xFF (S2 X012
+ * 0x06076AB0, 0x06076C24; S2_BATTLE_RULES.md case D). The battle files' own hooks write +6: 0xFF after the deployment
+ * (hook 27), the round a unit is found fallen at each call's start (hook 31), so it returns the round after it fell.
+ * (S2 takes kind 6 as 4 and 5, S3 not at all; no S2 battle has one) */
+#define S2_ROUNDS_RULE()    (BANK_BATTLE_S2 && (*(s16 *)(GS + 24) == 77 || (*(s16 *)(GS + 24) == 68 && GS[0x101] == 2)))
+
 ORIG(0x06076968) s32 x012_reinforcements(s16 *list, u16 *cost, u16 *attr)
 {
     s16 k = 0, j, u, first, end, size, m, mask, i, n42;
     s32 r, counted;
     u8 *sl, *p27, *rec;
+#if OPT_SCENARIO_BANKS
+    s32 s2r = S2_ROUNDS_RULE();
+#endif
     x002_flag_set_stub(0x247);
     x012_region_triggers_round();
     s1st_frame_wait(1);
@@ -3906,6 +3927,14 @@ ORIG(0x06076968) s32 x012_reinforcements(s16 *list, u16 *cost, u16 *attr)
         m = sl[13] & 0x7F;
         if (m == 1) {
             if (x012_field_s16(u, 2) > 0) continue;
+#if OPT_SCENARIO_BANKS
+            if (s2r) {                              /* (S2's rounds: above) */
+                if (rec[6] == GS[0x11F]) continue;
+                rec[6] = 0xFF;
+                counted = 1;
+                goto s2_back;
+            }
+#endif
             if (*(s16 *)(GS + 24) > 109 && x012_field(u, -128)[5]) continue;
             if (--rec[0]) continue;
             if ((p27[2] & 3) >= sl[18]) continue;
@@ -3927,10 +3956,19 @@ ORIG(0x06076968) s32 x012_reinforcements(s16 *list, u16 *cost, u16 *attr)
         } else if (m == 4 || m == 5) {
             size = scene_hook22(u, sl, cost, attr);
             if (!size) continue;
+#if OPT_SCENARIO_BANKS
+            if (s2r) {                              /* (S2's rounds: above) */
+                if (rec[6] == GS[0x11F]) continue;
+                rec[6] = 0xFF;
+            } else
+#endif
             if ((s32)x012_field_u8(u, 24) <= 4 && --rec[0]) continue;
             counted = 1;
         } else
             continue;
+#if OPT_SCENARIO_BANKS
+s2_back:
+#endif
         if ((s32)x012_field_u8(u, 24) <= 4) {      /* an empty loop as long as game state +42 says */
             n42 = *(s16 *)(GS + 42);
             for (i = 0; i < n42; i++) __asm__ volatile("");
