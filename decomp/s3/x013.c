@@ -72,6 +72,8 @@ void x013_confuse(s32 x);
 s32 x013_cure_more(u8 *r);
 void x013_special_thaw(s32 sid);     /* a helper under OPT_FIRE_THAW (below); a call with the option off is never compiled */
 void x013_snow_freeze(s32 sid);      /* a helper under OPT_SNOW_FREEZE (below), likewise */
+s32 x013_look_cats(const u8 *r);     /* helpers under OPT_WIDE_MONSTER_IDS (below), likewise */
+s32 x013_cat_listed(const u8 *r, const u8 *l);
 void x013_spell5_fx(void);
 void x013_spell19_fx(void);
 void x013_spell58_fx(void);
@@ -1662,6 +1664,13 @@ ORIG(0x06081754) s32 x013_equip_bonus(s32 a, s32 b)
     if (!rb) return -1;
     x013_equip_bytes(a, ea);
     x013_equip_bytes(b, eb);
+#if OPT_WIDE_MONSTER_IDS
+    /* OPT_WIDE_MONSTER_IDS: the categories of kinds 5-8 (bit k - 5) read once: a monster's look row (phase 5: no 0-ended lists),
+     * for a type without one the lists; 0 for a character, which no kind 5-8 counts against (the helpers: below) */
+    s32 cats = 0;
+    if (b > 127 && (cats = x013_look_cats(rb)) < 0)
+        for (cats = 0, j = 8; j >= 5; j--) cats = cats << 1 | x013_cat_listed(rb, BONUS_LIST(j));
+#endif
     for (i = 0; i <= 3; i++) {
         k = ea[i * 2];
         if (!k) continue;
@@ -1671,20 +1680,47 @@ ORIG(0x06081754) s32 x013_equip_bonus(s32 a, s32 b)
                 if (eb[j * 2] == (k == 1 ? 3 : k - 1)) hit = 1;
         } else if (k == 4) {
             hit = (u8)(rb[0x51] - 5) <= 1;
-        } else if (b > 127 && k <= 8) {
 #if OPT_WIDE_MONSTER_IDS
-            /* the look row's category bit (phase 5: no 0-ended lists); a type without a row reads the list */
-            if (mon_look_cat((u16)MON_ID(rb), k == 5 ? 1 : k == 6 ? 2 : k == 7 ? 4 : 8) >= 0)
-                hit = mon_look_cat((u16)MON_ID(rb), k == 5 ? 1 : k == 6 ? 2 : k == 7 ? 4 : 8);
-            else
-#endif
+        } else if (k <= 8) {                    /* (cats is 0 for a character) */
+            for (hit = cats; k > 5; k--) hit >>= 1;
+            hit &= 1;
+#else
+        } else if (b > 127 && k <= 8) {
             for (l = BONUS_LIST(k); *l; l++)
                 if (*l == MON_ID(rb)) { hit = 1; break; }
+#endif
         }
         if (hit && ea[i * 2 + 1] > best) best = ea[i * 2 + 1];
     }
     return best;
 }
+
+#if OPT_WIDE_MONSTER_IDS
+/* OPT_WIDE_MONSTER_IDS, x013_equip_bonus's two helpers (HELPER: not original functions; the packed build has no room for the look
+ * inside x013_equip_bonus, whose slot holds x013_snow_tex too with SNOW_FREEZE). The creature category bits of a monster record's
+ * base type from the battle's look row (bit k - 5 for kind k, 5-8), -1 for a type without a row: in the dead tail of
+ * x013_friend_end's slot (its C ends at 0x06080A1C). That tail is in X013's first 4 KB, which holds combat data during a combat
+ * scene; x013_equip_bonus's callers (the action's critical, damage and counter rolls, X007's target cursor) run on the battle map,
+ * as x013_friend_end does, after the game has loaded X013 again */
+HELPER(0x06080A1C)
+__attribute__((noinline, noclone))
+ORIG(0x06080A1C) s32 x013_look_cats(const u8 *r)
+{
+    const MonLook *l = mon_look_row(MON_ID(r));
+    return l ? l->cats : -1;
+}
+
+/* whether a monster record's id is in a zero-ended class list (BONUS_LIST), as x013_equip_bonus reads them for a type without a
+ * look row: in the dead tail of x013_attack_script's slot (its C ends at 0x06083408) */
+HELPER(0x06083408)
+__attribute__((noinline, noclone))
+ORIG(0x06083408) s32 x013_cat_listed(const u8 *r, const u8 *l)
+{
+    for (; *l; l++)
+        if (*l == MON_ID(r)) return 1;
+    return 0;
+}
+#endif
 
 /* an attack's critical roll (ACT_CRIT): always when the attacker is berserk (record +0xA8); never on a target with
  * record +0x46 == 1, or by an enemy without a critical special; else a roll under a chance by its number of ready
@@ -2085,11 +2121,18 @@ ORIG(0x06083204) void x013_attack_script(void)
 #if OPT_SNOW_FREEZE
 /* the option's code is three helpers (HELPER: not original functions), each in the dead tail of another function's slot, as no
  * single tail holds it all and x013_spell_hit and x013_special_status (pinned in the packed build) have no room for it:
- * x013_snow_target 0x060805AC (the tail of x013_snapshot's slot), x013_snow_tex 0x06081870 (x013_equip_bonus's),
- * x013_snow_freeze 0x06084C5C (x013_cure_more's, after x013_special_thaw's part) */
+ * x013_snow_target 0x060805AC (the tail of x013_snapshot's slot), x013_snow_tex 0x06081870 (x013_equip_bonus's; 0x0608188C with
+ * OPT_WIDE_MONSTER_IDS, whose x013_equip_bonus is 308 bytes), x013_snow_freeze 0x06084C5C (x013_cure_more's, after
+ * x013_special_thaw's part) */
+#if OPT_WIDE_MONSTER_IDS
+HELPER(0x0608188C)
+__attribute__((noinline, noclone, optimize("no-bit-tests")))
+ORIG(0x0608188C) s32 x013_snow_tex(s32 map, s32 t)
+#else
 HELPER(0x06081870)
 __attribute__((noinline, noclone, optimize("no-bit-tests")))
 ORIG(0x06081870) s32 x013_snow_tex(s32 map, s32 t)
+#endif
 {
     return snow_texture(map, t);
 }
