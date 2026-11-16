@@ -10,7 +10,9 @@ tables); the switch-on module's own code (registry_monsters.h's mon_look_load, c
 into the resident block; then, in sh2emu (stubs for the record lookup 0x0602A084, X013's equipment bytes and 1ST's sound call):
 
   S3: the ORIGINAL functions (from the S3 disc's module files) on every S3 monster id against the switch-on functions on the
-      type's bank row: x005_monster_alias (sprite sheet), x014_monster_model (model), x014_model_of_unit, x014_miss_kind,
+      type's bank row: x005_monster_alias (sprite sheet; switch on, X007's x007_mon_sheet, which reads the look row and calls
+      X005's export 39 for a type without one, as X007 does since 16 Nov 2026: stubbed here to the X005 machine's
+      x005_monster_alias), x014_monster_model (model), x014_model_of_unit, x014_miss_kind,
       x014_model_scale_of, x007_unit_sound, x008_portrait_of, x017_npc_face, x013_equip_bonus for the four category kinds.
       Batches of at most 60 types per bank, as a battle's. Also the switch-on functions with NO block: every id equal to
       the original (the fallback).
@@ -37,6 +39,10 @@ BLOCK = int(__import__('re').search(r'define MON_LOOK_ADDR\s+(0x[0-9A-Fa-f]+)',
 STACK = 0x060FFFF0
 A_ALIAS, A_MODEL, A_MOU, A_MISS, A_SCALE = 0x060413FC, 0x06099DE0, 0x06098AC8, 0x06098E3C, 0x06098EE0
 A_SOUND, A_PORT8, A_PORT17, A_BONUS, A_EQUIP = 0x06056698, 0x0605AEF8, 0x0608D640, 0x06081754, 0x060816E0
+# x007_mon_sheet (a HELPER, 16 Nov 2026): the sprite's look row moved from x005_monster_alias into X007, export 39's only caller,
+# so the packed X005 has room; X005 export 39 (0x0603CAD4) stays the fallback. A tree without it reads the sprite in X005
+A_SHEET, A_EXPORT39 = 0x0605A134, 0x0603CAD4
+SHEET_IN_X007 = 'ORIG(0x0605A134) s32 x007_mon_sheet' in open(os.path.join(ROOT, 'decomp', 's3', 'x007.c'), encoding='utf-8').read()
 PROBE = r'''
 #include "sf3.h"
 #include "registry_monsters.h"
@@ -119,6 +125,9 @@ def machines(src, dir_on, tag='S3'):
             out[mod] = M(d, base, ovl if ovl and len(ovl) > 8 else None)
         else:
             out[mod] = M(src.read(mod + '.BIN'), base)
+    out['X007'].sheet = src is None and SHEET_IN_X007        # the switch-on build: the sprite through x007_mon_sheet
+    if out['X007'].sheet:                                     # its export 39 call: the X005 machine's function
+        out['X007'].cpu.stubs[A_EXPORT39] = lambda cpu: cpu.r.__setitem__(0, out['X005'].call(A_ALIAS, cpu.r[4]))
     return out
 
 
@@ -127,7 +136,7 @@ def lookups(ms, wide, legacy):
     for m in ms.values(): m.set(wide, legacy)
     key = wide if wide else legacy
     r = {}
-    r['sprite'] = ms['X005'].call(A_ALIAS, key)
+    r['sprite'] = ms['X007'].call(A_SHEET, key) if ms['X007'].sheet else ms['X005'].call(A_ALIAS, key)
     r['model'] = ms['X014'].call(A_MODEL, key)
     r['model_of_unit'] = ms['X014'].call(A_MOU, 0x80)
     r['miss'] = ms['X014'].call(A_MISS, 0x80)

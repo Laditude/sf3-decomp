@@ -2958,16 +2958,14 @@ ORIG(0x060413F8) void x005_nothing38(void)
 }
 
 /* export 39: a monster's sprite id through the alias pairs at 0x06041824 (0xFF ends them); id itself when none.
- * OPT_SCENARIO_BANKS: the bank's pairs in a battle of a bank that has its own (banks.h BANK_BATTLE) */
+ * OPT_SCENARIO_BANKS: the bank's pairs in a battle of a bank that has its own (banks.h BANK_BATTLE).
+ * OPT_WIDE_MONSTER_IDS: the battle's look row (bank column sprite_sheet, WIDE_MONSTER_IDS.md phase 5) is read before this, by
+ * X007's x007_mon_sheet (a HELPER in X007), which calls this export for a type without one: X007 is its only caller, and this
+ * function with the look inside (132 bytes against a 36-byte slot) finds no free part in the packed X005 */
 ORIG(0x060413FC) s32 x005_monster_alias(s32 id)
 {
     u8 *p = (u8 *)0x06041824;
     u32 a, b;
-#if OPT_WIDE_MONSTER_IDS
-    /* the battle's look row of the base type (bank column sprite_sheet, WIDE_MONSTER_IDS.md phase 5); the pairs below stay for a type without one */
-    s32 v = mon_look_sprite((u16)id);
-    if (v >= 0) return v;
-#endif
     if (BANK_BATTLE_READY && BANK_BATTLE->alias_at) p = (u8 *)BANK_BATTLE->alias_at;
     for (;;) {
         a = *p++;
