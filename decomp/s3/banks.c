@@ -26,7 +26,7 @@
 #define FORCE_NIBBLE_BYTES  30                                  /* flags 0x000-0x0EF: characters 0-59 */
 #define NAME_BYTES          15                                  /* a record's name: +0..+14 (X033 export 0) */
 #define GOLD_MAX            999999                              /* X023's limit */
-#define ITEM_KINDS          300                                 /* X002's counts cover items 0-299 */
+#define ITEM_KINDS          (BANK_ITEM_LAST + 1)                /* X002's counts: items 0-299 and the scenarios' own 300-317 */
 #define X033_BASE           0x06078000                          /* X033's export 0 is its first slot */
 #define LOAD_SLOT(k)        (0x060237E4 + (k) * 12)             /* 1ST's load slots: +0 file id, +4 sectors left,
                                                                  * +8 the GFS handle */
