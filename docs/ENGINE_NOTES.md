@@ -600,6 +600,31 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   raises the level of units 0x80-0x8C by the battle id - 66 (+4 on floor 70 ... +10 on 76) with a recompute (X002
   unit_recalc; max HP stays the row's). S3's engine has no such swap (S2_BATTLE_RULES.md case A): Definitive S2 gets
   it from the port's per-floor copies of the file (section 5 there).
+- (verified 16 Nov 2026, S2 disc in Beetle; S2_BATTLE_RULES.md sections 7-8) **S2's battles 68, 69 and 77 on S2's own
+  engine.** *68 (X1BTL228, front mode 2, tables 2 and 4):* table 2 holds 12 character cells and four spawn-point monsters
+  0x80-0x83 (slot +13 = 0x84: kind 4, bit 7); table 4 eight placed character cells, four unplaced, 21 monsters. X012's
+  deploy gives table 4 the benched members of the first table's force (the scene benches 29: nibble 0xA), the scene's
+  hook 27 (0x06061BE8) puts the force-list-mode-2 members (benched of +0x102) on table 4's cells, 29 first, and sets
+  0x80-0x83's record +6 to 0xFF. Its hook 22 (0x06061B10) answers 1 for a fallen 0x80-0x83 in rounds 1-14; hook 31
+  (0x06061CD0, at each reinforcement call's start, while +0x101 = 2) writes the round into +6 of a fallen one whose +6 is
+  0xFF; X012 then brings it back the round after (+6 not this round; +6 := 0xFF), with no countdown, near (37, 24) or,
+  after round 9, (37, 4 x round - 16): seen on the disc as rounds 2-10 around (36-38, 23-25), 11 (36-37, 27-28), 12
+  (36-37, 31-32), 13 (37, 35). The round counter (+0x11F) counts on the force's own front only, as in S3. *77 (X1BTL237):*
+  0x81-0x84 are kind 1 (slot +18 = 1); hook 27 (0x06060F44) sets their +6 to 0xFF and raises 0x80-0x84 by 10 levels, hook
+  31 (0x06060FB4) clears 0x81-0x83's return count (+0x47) and marks the fallen as in 68; they come back every round
+  after they fall, not once. *Losing:* S2's X007 loses a battle when the leader (+0x100) falls (0x0605A650 before each
+  turn, 0x0605AE52 after each action); S3's also when character 31 falls (before each turn) or 0, 20, 31 or 7 (after
+  each action). *69 (X1BTL229, front mode 7, table 2 only):* S1's characters fight Medion's force as enemies. The scene
+  (0x06061850) lists force 1's benched characters 0-19 (nibble 9) into flag bytes 0x51+ (count 0x50): 19 first, then 9
+  (flag 0x972), then the others but 1, eight at most; 19 takes table 2's guest entry (code 91, (37, 51), side 1); hook 27
+  (0x06061668) puts each later one on stand-in 0x84 + k's cell with its AI word, side, front and on-field byte (AI-led,
+  +0x96 = 1), takes the stand-in off and links it (stand-in +8 = the character); stand-ins left unlinked fight as the
+  monsters they are. X012 looks a character up as its stand-in (0x060760E0) for its slot and table, X013's snapshot
+  lists the guests after the force (slots 14+), X007 loads force 1's benched sets (mode 7). The user's S2 states (from
+  battle 41 on) have S1's 0, 1, 2, 3, 5, 8, 9, 10 and 18 in force 1 active and 19 benched, so battle 69 fields 19 and
+  seven stand-in monsters. S2's X007 sprite table (0x0605C6AC, 28-byte rows) has rows for 1-6 and 8-39 only: with S1's
+  character 0 among the benched (a synthetic state) S2's own engine stops with an address error in X005 (0x0603CA22)
+  during the battle's set-up; S3's table has all 60.
 - (verified) **GFS root re-read race:** cart/boot.c big_directory's GFS_LOAD_ROOT (1ST 0x0601A8C8 ->
   0x0601AF20) returns -1 without a GFS error when called right after the data file read on some
   timings (build 37's WRAM code layout hit it on every cold boot; build 36 never): every file past
