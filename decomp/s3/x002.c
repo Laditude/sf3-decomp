@@ -677,7 +677,7 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     s1st_clear_words(0x060304E0, 0x6EA);
     x002_rare_init();
     r = CALLF(0x06078000, s32, (void))();
-    *(s16 *)(GS + 16) = 0x2B;
+    *(s16 *)(GS + 16) = BANK_NEW_GAME_SCENE;        /* (banks.h: 0x2B, the PD Standalone's 14) */
     *(s16 *)(GS + 18) = 4;
     if (OPT_SCENARIO_BANKS && BANK_LAYER_READY) bank_new_game_arm();   /* a bank's new-game portal may open */
     return r;
@@ -1567,7 +1567,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     u8 *row, *p;
     *(s32 *)0x06036654 = 0;
     if (new) {
-        *(s16 *)(GS + 16) = 0;
+        *(s16 *)(GS + 16) = BANK_TITLE_SCENE;           /* (banks.h: 0, the PD Standalone's 27) */
         *(s16 *)(GS + 18) = 1;
     }
     if (OPT_SCENARIO_BANKS) {                     /* the scenario layer in, its state reset (bank 0) */

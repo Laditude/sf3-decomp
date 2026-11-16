@@ -4452,6 +4452,18 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
 - (code) **Shared text:** the PD's family banks hold S3's shared messages in order with S3's place names and debug
   scene labels left out: of S3's 2,406 field ids 1,669 have the same string on the PD, 450 the PD's own string at that
   place, 287 none (0x218-0x234, 0x23C-0x2AC, 0x2C1-0x2DD, 0x2E4-0x356, 0x35B); shifts 0, then 271, 274, 277.
+  (16 Nov 2026) Most of the 450 differ only in kanji codes (each file's own table: the same text, other codes); on the
+  translated discs 69 field / 79 battle differ, all the PD's own names and wording. Every original PD bank's kanji
+  table already holds the glyphs of the shared part it carries.
+- (code + Beetle, 16 Nov 2026; `PD_STANDALONE.md` 1f) **How the PD reaches its Mode Select: X002's two start scenes.**
+  The boot is the same as S3's (X001 export 0: 1ST 0x06009D0C(3, 0), then X002's main loop with 1), and before the main
+  loop runs, the game state goes through 0.0 and the new game's scene (X002 export 10). The PD's X002 differs in the two
+  constants: the main loop's boot path (`x002_main(1)`, PD 0x0602C79C) sets scene **27** entry 1 (pool word 0x0602C964
+  = 0x1B; S3 0x0602C9A0 = 0: the title) and export 10 (PD 0x0602BBB4) sets scene **14** entry 4 (pool 0x0602BBFC = 0x0E,
+  X1HNSNOP; S3 0x2B, the opening). These are X002's "2 values" of `ENGINE_S3_VS_PD.md`. S3's X002 C on the PD's scene
+  rows stops in 0.1 (the PD's X1OPMOV entry 1); with the PD's values (banks.h `BANK_TITLE_SCENE`, `BANK_NEW_GAME_SCENE`)
+  it boots to 27.1. 1ST loads X5SAMPLE (0x314) before X002 runs and X001's combat test X5BTL99 (0x2E3): on an image in
+  S3's file order those must be in S3's text numbering. The PD has no X5JINMEI (S3's 0x300, which X025-X027 load).
 
 ## Each disc's file directory in RAM (states, 15 Nov 2026; the battle map painter's added maps)
 
