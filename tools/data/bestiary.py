@@ -4,10 +4,13 @@ disc data (Work/data, tools/data/extract.py): nothing of the disc's goes into th
 
     python -I tools/data/bestiary.py [--scenario S] [--out DIR]          the data block (bestiary_data.bin) and its
                                                                           listing
-    python -I tools/data/bestiary.py mpd [--scenario S] [--out DIR] [--image BIN | --src FILE]   the HQ map
-                                                                          (S3HONJ.MPD, S2's S2HONJ.MPD) with the
-                                                                          bookcase's back showing the front's books
-                                                                          (texture 30, vertex order 6 5 4 7)
+    python -I tools/data/bestiary.py mpd [--scenario S] [--out DIR] [--image BIN | --src FILE] [--donor BIN]
+                                                                          the HQ map (S3HONJ.MPD, S2's S2HONJ.MPD)
+                                                                          with the bookcase's back showing the
+                                                                          front's books (texture 30, vertex order
+                                                                          6 5 4 7); S1's HONJIN.MPD with S3's bookcase
+                                                                          put in (from the S3 disc, or DONOR's
+                                                                          Track 1 .bin): s1_hq_map()
 
 S: S3 (the default), S2, S1 or PD: each scenario's own battles, monsters and title cards (its own numbers: the
 monster ids of its bank, its battle ids, which the Definitive editions keep, SCENARIO_BANKS.md 2). DIR defaults to
@@ -49,7 +52,8 @@ SCENARIOS = {
     'S3': dict(card=('X1BARRIE.BIN', 0x06060D28), first=0x51, last=0x77, number=301, fallback={'X1Z_AS.BIN': 0x5A},
                hq='S3HONJ.MPD'),
     'S2': dict(card=('X1BTL215.BIN', 0x060633A8), first=0x29, last=0x4F, number=201, fallback={}, hq='S2HONJ.MPD'),
-    'S1': dict(card=('X1ASPI_H.BIN', 0x0605F044), first=0x01, last=0x21, number=101, fallback={}, hq=None),
+    # S1's HQ map has no bookcase: S3's is put in (s1_hq_map; the user, 16 Nov 2026)
+    'S1': dict(card=('X1ASPI_H.BIN', 0x0605F044), first=0x01, last=0x21, number=101, fallback={}, hq='HONJIN.MPD'),
     'PD': dict(card=('X1OPMOV.BIN', 0x0605F3AC), first=None, last=None, number=None, fallback={}, hq=None),
 }
 
@@ -219,11 +223,9 @@ def write_listing(path, report):
 MPD_BASE = 0x00290000                   # where the map file is read (X002 export 41 mode 2: the whole file, in place)
 
 
-def bookcase_patch(mpd, name='S3HONJ.MPD'):
-    """[(file offset, bytes)]: the HQ bookcase's back polygon (the model of 5 polygons whose textures are 30, 31, 32,
-    31, 31; polygon 1, normal -z, vertices 4 5 6 7) with the vertex order 6 5 4 7 and texture 30 in each of the model's
-    eight attribute sets (one per Gouraud table: its PDATA records share the points and polygons). S2's HQ map has the
-    same bookcase (16 Nov 2026)"""
+def bookcase_find(mpd, name='S3HONJ.MPD'):
+    """the HQ bookcase's model (5 polygons whose textures are 30, 31, 32, 31, 31): (its polygons' pointer, [(PDATA
+    record offset, its attribute list's pointer)], one per attribute set, by offset)"""
     u32 = lambda o: struct.unpack_from('>I', mpd, o)[0]
     found = {}
     for o in range(0, len(mpd) - 20, 4):
@@ -232,9 +234,19 @@ def bookcase_patch(mpd, name='S3HONJ.MPD'):
         if not all(MPD_BASE <= p < MPD_BASE + len(mpd) for p in (pp, qp, ap)): continue
         texs = [struct.unpack_from('>H', mpd, ap - MPD_BASE + 12 * k + 2)[0] for k in range(5)]
         if texs != [30, 31, 32, 31, 31]: continue
-        found.setdefault(qp, []).append(ap)
+        found.setdefault(qp, []).append((o, ap))
     if len(found) != 1: sys.exit(f'{name}: {len(found)} bookcase models found, not 1')
-    (qp, aps), = found.items()
+    (qp, recs), = found.items()
+    return qp, recs
+
+
+def bookcase_patch(mpd, name='S3HONJ.MPD'):
+    """[(file offset, bytes)]: the HQ bookcase's back polygon (the model of 5 polygons whose textures are 30, 31, 32,
+    31, 31; polygon 1, normal -z, vertices 4 5 6 7) with the vertex order 6 5 4 7 and texture 30 in each of the model's
+    eight attribute sets (one per Gouraud table: its PDATA records share the points and polygons). S2's HQ map has the
+    same bookcase (16 Nov 2026)"""
+    qp, recs = bookcase_find(mpd, name)
+    aps = [ap for _, ap in recs]
     verts = qp - MPD_BASE + 20 * 1 + 12
     if mpd[verts:verts + 8] != bytes.fromhex('0004000500060007'):
         sys.exit(f'{name}: the bookcase\'s back is not vertices 4 5 6 7')
@@ -245,19 +257,158 @@ def bookcase_patch(mpd, name='S3HONJ.MPD'):
     return out
 
 
-def mpd_main(scen, out, image=None, src=None):
+# S1's HQ (the user, 16 Nov 2026: "place a bookcase with bestiary on the back in the same place as it is in S3"):
+# HONJIN.MPD is S3's HQ room without the bookcase (the same walls, exits and floor; S2HONJ.MPD is S1's map with it
+# added). Where S3's bookcase stands (cells (28, 29) and (29, 29), S3's model instance at x 928, z 944 between them)
+# S1 has two crates (instances at x 944 and 912, z 944: S3 replaced the same two), inside the same walls. S3's bookcase
+# goes in their place, read from the S3 disc's S3HONJ.MPD (every Definitive build has it) with its back showing the
+# books (bookcase_patch): its three textures (30-32, S2's equal) after S1's in chunk 7 (S1's ids end at 29, as S2's
+# chunk 7 before its three: chunks 8-10 then start at 33, as S2's), its model (8 PDATA records, points, polygons, 8
+# attribute sets) after the file's last chunk (read in place at 0x00290000 like chunk 1's own), the first crate's
+# instance turned into the bookcase (S3's position, turn, scale) and the second hidden (its first PDATA pointer's top
+# bit: X006 x006_scenery_draw skips it), so no instance moves (scenes may name map models by number), and the two
+# cells HQB_CELL: S1's talk tables have no bookcase entry, so the cells take an event type of their own that X008
+# opens the Bestiary for from the back (decomp/include/hq_bestiary.h HQB_CELL_TYPE; scenario builds)
+S1_HQ_CELLS = ((28, 29), (29, 29))
+HQB_CELL = 0xCF                         # event type 12 (unused on the four discs' maps), id 15
+
+
+def _texture_chunk(words):
+    """a texture chunk's words -> (first id, [(w, h, bytes)])"""
+    t = struct.pack('>%dH' % len(words), *words)
+    n, first = struct.unpack_from('>HH', t, 0)
+    offs = [struct.unpack_from('>BBH', t, 4 + 4 * k) for k in range(n)]
+    out = []
+    for k, (w, h, o) in enumerate(offs):
+        end = offs[k + 1][2] if k + 1 < n else len(t)
+        out.append((w, h, t[o:end]))
+    return first, out
+
+
+def _texture_words(first, texs):
+    head = struct.pack('>HH', len(texs), first)
+    o = 4 + 4 * len(texs)
+    for w, h, b in texs:
+        head += struct.pack('>BBH', w, h, o); o += len(b)
+    t = head + b''.join(b for _, _, b in texs)
+    if len(t) > 0x10000 or len(t) & 1: sys.exit(f'a texture chunk of {len(t)} bytes (u16 offsets, words)')
+    return list(struct.unpack('>%dH' % (len(t) // 2), t))
+
+
+def s1_hq_map(s1, s3):
+    """S1's HQ map (S1 the port's HONJIN.MPD, in S3's layout; S3 the S3 disc's S3HONJ.MPD) with S3's bookcase in place
+    of the two crates (the block note above) -> (bytes, report lines)"""
+    sys.path.insert(0, os.path.join(REPO, 'tools', 'mpd')); sys.path.insert(0, os.path.join(REPO, 'tools', 'port'))
+    import mpd_edit, wlzss
+    B, u32 = MPD_BASE, lambda d, o: struct.unpack_from('>I', d, o)[0]
+    rep = []
+    # S3's model (found before its back is patched: the patch changes a texture) and the instance that shows it
+    qp, recs = bookcase_find(bytes(s3))
+    s3 = bytearray(s3)
+    for o, v in bookcase_patch(bytes(s3), 'S3HONJ.MPD'): s3[o:o + len(v)] = v
+    s3 = bytes(s3)
+    c3, _ = mpd_edit.chunk(s3, 1)
+    insts = lambda d, c: [c + 12 + 0x3C * k for k in range(struct.unpack_from('>H', d, c + 8)[0])]
+    rec_set = {B + o for o, _ in recs}
+    own = [i for i in insts(s3, c3) if set(struct.unpack_from('>8I', s3, i)) <= rec_set]
+    if len(own) != 1: sys.exit(f'S3HONJ.MPD: {len(own)} instances of the bookcase, not 1')
+    ptrs3 = struct.unpack_from('>8I', s3, own[0])
+    place = s3[own[0] + 0x20:own[0] + 0x3C]                 # position, turn, scale, tag, flags
+    x, y, z = struct.unpack_from('>3h', place, 0)
+    if (-x // 32, -z // 32) != (29, 29) or -x % 32 or y:
+        sys.exit(f'S3HONJ.MPD: the bookcase at ({-x}, {-y}, {-z}), not on the line between cells (28, 29) and (29, 29)')
+    vp, vn, pp, pn, _ = struct.unpack_from('>5I', s3, ptrs3[0] - B)
+    for p in ptrs3:
+        if struct.unpack_from('>4I', s3, p - B) != (vp, vn, pp, pn): sys.exit('S3HONJ.MPD: the bookcase\'s sets differ')
+    # S1: the two crates on the cells, nothing else there
+    d = bytes(s1)
+    c1, _ = mpd_edit.chunk(d, 1)
+    crates = []
+    for i in insts(d, c1):
+        cx, cy, cz = struct.unpack_from('>3h', d, i + 0x20)
+        if (-cx // 32, -cz // 32) in S1_HQ_CELLS: crates.append(i)
+    if len(crates) != 2 or u32(d, crates[0]) != u32(d, crates[1]):
+        sys.exit(f'HONJIN.MPD: {len(crates)} models on the bookcase\'s cells, not the two crates')
+    s5 = mpd_edit.read_chunk5(d)
+    busy = [(cx, cz, s5[0x6000 + cz * 64 + cx]) for cx, cz in S1_HQ_CELLS if s5[0x6000 + cz * 64 + cx]]
+    if busy: sys.exit(f'HONJIN.MPD: the bookcase\'s cells hold events already: {busy}')
+    # the cells
+    d, notes = mpd_edit.apply(d, {'events': {f'{cx},{cz}': HQB_CELL for cx, cz in S1_HQ_CELLS}})
+    rep.append('cells %s: event 0x%02X' % (' '.join('(%d, %d)' % c for c in S1_HQ_CELLS), HQB_CELL))
+    # the textures: S3's 30-32 after S1's in chunk 7
+    def tex_chunk(m, k):
+        o, s = mpd_edit.chunk(m, k)
+        return _texture_chunk(wlzss.decompress(m[o:o + s])[0])
+    src = None
+    for k in range(6, 11):
+        f3, t3 = tex_chunk(s3, k)
+        if f3 <= 30 and f3 + len(t3) >= 33: src = t3[30 - f3:33 - f3]
+    if not src: sys.exit('S3HONJ.MPD: textures 30-32 not found')
+    for w, h, b in src:
+        if len(b) != 2 * w * h: sys.exit(f'S3HONJ.MPD: a bookcase texture of {len(b)} bytes, not {w} x {h} RGB')
+    f7, t7 = tex_chunk(d, 7)
+    if f7 + len(t7) != 30: sys.exit(f'HONJIN.MPD: chunk 7 holds textures {f7}-{f7 + len(t7) - 1}, not up to 29')
+    for k in (8, 9, 10):
+        fk, tk = tex_chunk(d, k)
+        if tk or fk != 30: sys.exit(f'HONJIN.MPD: chunk {k} is not empty from id 30')
+    size0 = len(d)
+    d = mpd_edit.put_chunk(d, 7, mpd_edit.encode(_texture_words(f7, t7 + src)))
+    for k in (8, 9, 10):
+        d = mpd_edit.put_chunk(d, k, mpd_edit.encode(_texture_words(33, [])))
+    rep.append(f'textures 30-32 ({", ".join("%d x %d" % (w, h) for w, h, _ in src)}) after chunk 7\'s 21-29; '
+               f'chunks 8-10 from id 33 ({len(d) - size0:+d} bytes)')
+    # the model after the last chunk
+    d = bytearray(d)
+    d += bytes(-len(d) % 4)
+    at = len(d)
+    order = sorted(set(ptrs3))
+    p_recs = at
+    p_pts = p_recs + 20 * len(order)
+    p_pol = p_pts + 12 * vn
+    p_att = p_pol + 20 * pn
+    blk = bytearray()
+    new_of = {}
+    for k, p in enumerate(order):
+        new_of[p] = B + p_recs + 20 * k
+        blk += struct.pack('>5I', B + p_pts, vn, B + p_pol, pn, B + p_att + 12 * pn * k)
+    blk += s3[vp - B:vp - B + 12 * vn] + s3[pp - B:pp - B + 20 * pn]
+    for p in order:
+        ap = u32(s3, p - B + 16)
+        blk += s3[ap - B:ap - B + 12 * pn]
+    d += blk
+    rep.append(f'the bookcase\'s model ({len(order)} PDATA records, {vn} points, {pn} polygons, {len(order)} attribute '
+               f'sets: {len(blk)} bytes) at 0x{B + at:08X}')
+    # the crates: the first the bookcase, the second hidden
+    a, b = crates
+    struct.pack_into('>8I', d, a, *[new_of[p] for p in ptrs3])
+    d[a + 0x20:a + 0x3C] = place
+    struct.pack_into('>I', d, b, u32(d, b) | 0x80000000)
+    k = lambda i: (i - c1 - 12) // 0x3C
+    rep.append(f'model {k(a)} (a crate) the bookcase at ({-x}, {-y}, {-z}); model {k(b)} (the other crate) hidden')
+    if len(d) > mpd_edit.MAX_FILE: sys.exit(f'HONJIN.MPD: {len(d)} bytes, more than {mpd_edit.MAX_FILE}')
+    if B + len(d) > 0x002D0000: sys.exit(f'HONJIN.MPD: ends at 0x{B + len(d):08X}, over ITEM_CG.DAT (0x002D0000)')
+    rep.append(f'{len(s1)} -> {len(d)} bytes (to 0x{B + len(d):08X})')
+    return bytes(d), rep
+
+
+def mpd_main(scen, out, image=None, src=None, donor=None):
     """the scenario's HQ map read from the player's image (IMAGE: its Track 1 .bin; default the original disc the data
-    tables read, tools/data/common.py) or from the file SRC (Definitive S2: the port's copy, banks_build.py), patched,
-    written to OUT under the map's own name"""
+    tables read, tools/data/common.py) or from the file SRC (Definitive S2 and S1: the port's copy, banks_build.py),
+    patched (S1: s1_hq_map, S3's bookcase from DONOR or the S3 disc), written to OUT under the map's own name"""
     name = SCENARIOS[scen]['hq']
     if not name: sys.exit(f'{scen}: no HQ bookcase (docs/BESTIARY.md)')
     sys.path.insert(0, HERE)
     import common
     b = bytearray(open(src, 'rb').read() if src else common.Disc(scen, image).read(name))
-    patch = bookcase_patch(bytes(b), name)
-    for o, v in patch: b[o:o + len(v)] = v
     os.makedirs(out, exist_ok=True)
     p = os.path.join(out, name)
+    if scen == 'S1':
+        m, rep = s1_hq_map(bytes(b), common.Disc('S3', donor).read(SCENARIOS['S3']['hq']))
+        open(p, 'wb').write(m)
+        print('%s: S3\'s bookcase put in: %s' % (p, '; '.join(rep)))
+        return
+    patch = bookcase_patch(bytes(b), name)
+    for o, v in patch: b[o:o + len(v)] = v
     open(p, 'wb').write(bytes(b))
     print('%s: %d bytes changed in %d places (%s)' % (p, sum(len(v) for _, v in patch), len(patch),
                                                       ', '.join('0x%X' % o for o, _ in patch)))
@@ -270,10 +421,12 @@ def main():
     ap.add_argument('--out')
     ap.add_argument('--image', help='mpd: the scenario\'s image (Track 1 .bin) to read the map from')
     ap.add_argument('--src', help='mpd: the map file to patch (in place of reading it from the image)')
+    ap.add_argument('--donor', help='mpd --scenario S1: the S3 image (Track 1 .bin) S3\'s bookcase is read from '
+                                    '(default the original S3 disc)')
     o = ap.parse_args()
     out = o.out or out_dir(o.scenario)
     if o.what == 'mpd':
-        return mpd_main(o.scenario, out, o.image, o.src)
+        return mpd_main(o.scenario, out, o.image, o.src, o.donor)
     blob, report = build(o.scenario)
     os.makedirs(out, exist_ok=True)
     open(os.path.join(out, 'bestiary_data.bin'), 'wb').write(blob)
