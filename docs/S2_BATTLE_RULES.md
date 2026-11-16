@@ -1,7 +1,10 @@
 # S2 battle-id special cases vs the S3 engine (static analysis, 12 Oct 2026)
 
 **Status in Definitive S2 (16 Nov 2026; S2 on S3's engine through the scenario layer):** A is done, at port time
-(section 5, verified in game); B-J are not done; K is not needed (the column "Definitive S2" in section 2; the sizes in
+(section 5, verified in game); B, C, D and E's mode 2 (battles 68 and 77) are done in the engine (section 7, checked
+against the S2 disc in game); battle 69 follows the user's decision of 16 Nov 2026 (section 8: E's mode 7, H, I and S2's
+losing rule done; F, G, J and K not needed on S3's engine; the second force's choice is a question). Before that
+(below, kept as written): B-J were not done; K is not needed (the column "Definitive S2" in section 2; the sizes in
 section 6). SF3X's `cart/rules.c` (the build-43 notes below, PORT_S2.md's build 26) is SF3X's own code and is in no
 SF3Sync build. What the layer has that comes near: S1's front-mode-2 rules (`BANK_BT_S1_RULES`, banks.h: X012
 `x012_deploy_members` deploys table 4 from the controlled force's benched members, S1's battle 28; the layer's
@@ -61,15 +64,15 @@ reader loads 0x0602A054 itself. (Research scripts were not kept in the repositor
 | # | S2 site | Id(s) / scene | What it does | S3 engine | Definitive S2 (16 Nov 2026) |
 |---|---|---|---|---|---|
 | A | X012 0x06075354 (init monster record), 0x06075372 | **71–76** (X1BTL230) | `id−71 ≤ 5`: placement monster **23 → byte table 0x0607BA11[id]** = 48, 17, 45, 104, 44, 18 and **19 → 0x0607BA19[id]** = 22, 151, 17, 29, 114, 30 (ids 71..76). Battle 70 keeps 23/19. X1BTL230's table has one 23 and twelve 19. (SF3Tools S2 names: Zombie/Scaven → Succubus/Skeleton, Hellhound/Scissor Crab, Harpy/Hellhound, Queen Worm/Hydra, Wyvern/Blood Born, Cerberus/Minotaur; name mapping unverified.) | **Missing** (S3 0x0607534C has no check). Without it 71–76 replay battle 70's monsters. | **Done at port time**: rows 37-42 play their own copies of X1BTL230 with the swaps applied (section 5) |
-| B | X012 0x06074BC4 (deploy, S3 export 8 0x06074CD0), check at 0x06074C1C–0x06074C4E | **68** (X1BTL228) | When +0x103 = 2 and deploying table 4: table 4 takes force members that are **benched** (nibble bit 8) **and** whose force (nibble&7) = first non-empty table index (0x06075EFC → 2). Normal rule: not benched and `table & (nibble&7)`. X1BTL228 benches char 29 as force 2 (X002 0x0602A108(116, 10)). | **Missing** (S3: not benched and nibble&7 == table; no id check). | Missing (S1's own rule only, `BANK_BATTLE_S1`) |
-| C | X012 0x060755E8 (place unit; S3 0x060755A0), 0x0607564A–0x0607567C | **68**, only while +0x101 = 2 | Units placed from a spawn point (slot +13 bit 7; X1BTL228 table 2 has four, mode 0x84) go to **(37, 24)**; after round 9 (+0x11F > 9) y = 4·round − 16. | **Missing.** S3's slot has ids 99 (use slot x/y) and 90 instead. | Missing |
-| D | X012 unit/reinforcement loop 0x06076974 (S3 0x06076968): case 1 at 0x06076AB0, cases 4–6 at 0x06076C24 | **68 (while +0x101 = 2) and 77** (X1BTL237) | Reinforcement mode (slot +13 & 0x7F) 1 = respawn when dead, 4–6 = scene stub 0x108 decides. Normally a countdown in unit record +0 must reach 0. In 68/77 the countdown is skipped: the unit returns unless record +6 == round counter (+0x11F), then record +6 := 0xFF. X1BTL237 has four mode-1 slots; X1BTL228 four mode-4 slots. Who writes record +6 was not found in any module (scene code?). | **Missing** (S3 case 1: countdown, plus a >109 check on record +5). | Missing |
-| E | X007 0x06054D6E (battle sprite-set list), switch on +0x103 | **68 (=2), 69 (=7)** via column 6 | 0/1: list mode 1 (active). **2: mode 0 (whole force incl. benched)**. 3–6: +0x101 \| 0x1000. **7: mode 1 + mode 2 with +0x102 temporarily 1 (force 1 benched; inferred: the S1 characters)**. | **Missing**: S3 0x06054A80 handles 0/1, 3, 4 (mode 1 + stub 0x1F8); 2 and 7 fall through with count 0 (r11 = 0 at 0x06054A44): no party sprite sets are loaded. | Missing: mode 2 loads the whole force in S1's battles only (`bank_sheet_members`); mode 7 none |
-| F | X007 0x060571BE / 0x06057200 (front change each round, flag 0x22D) | 69 (=7) via column 6 | +0x103 1–2: +0x101 alternates 4 ↔ +0x102. **> 2: +0x101 rotates 1→2→3→1.** | 1–2 same. 3 rotates via X002 0x0602BB1C. **7 does not rotate.** | Missing |
-| G | X012 0x06074640 (list units by side/group; S3 0x060747EC), 0x06074726 | **69** (X1BTL229) | Also scans units 0x84–0x8A: the byte at record +8 is a linked character id; adds that character if group/HP/on-field/side match. | **Replaced by scene stub 0x1EC** (S3 0x0607480E). SF3X bstub gives −1 (default) in bank 2: missing. | Missing (hook 41 gives S3's default -1: `BANK_BT_SLOTS_40`); maybe not needed: SF3X's build 43 found S3's list takes force-list mode 4, which holds the guests (not checked here) |
-| H | X012 0x06075870 (find slot of unit; S3 0x06075818), 0x0607587C; X012 0x06075B1C (unit → table index; S3 0x06075AC0, export at 0x06070318), 0x06075B28; mapper 0x060760E0 (S2 only) | **69** | Maps a character id to its stand-in unit 0x84–0x8A (the one whose record +8 = character), unless the unit has a side and is > 127. | find_slot: **replaced by stub 0x210** (default = unchanged) → missing. 0x06075AC0 (called by place unit, export, 0x06075D4E…): **no hook point at all**. | Missing (hook 44 gives the unit; 0x06075AC0 has no hook) |
-| I | X012 0x06077930 (usable spells; S3 0x0607792C), 0x060779D4, 0x060779FE | **69**, unit id ≤ 19 (S1 characters) | Drops spell 5 (Soul Steal) and lists level-4 spells as level 3. | **Missing.** | Missing |
-| J | X013 0x060802DC (battle-start unit snapshot; S3 0x0608030C), 0x060802EE | **69** | Count = event-flag byte 0x50 (flag 0x280), ids = bytes 0x51… (flags 0x288 + 8i, read by X002 0x0602A0C0). Those units take snapshot slots 14+ ahead of monsters (table 0x06086E94: id, HP, MP, stats). X1BTL229 writes these bytes itself (X002 0x0602A0CC ×2). Purpose inferred: results/EXP tracking for the S1 guests. | **Missing** (S3: slots 14+ = monsters only). | Missing |
+| B | X012 0x06074BC4 (deploy, S3 export 8 0x06074CD0), check at 0x06074C1C–0x06074C4E | **68** (X1BTL228) | When +0x103 = 2 and deploying table 4: table 4 takes force members that are **benched** (nibble bit 8) **and** whose force (nibble&7) = first non-empty table index (0x06075EFC → 2). Normal rule: not benched and `table & (nibble&7)`. X1BTL228 benches char 29 as force 2 (X002 0x0602A108(116, 10)). | **Missing** (S3: not benched and nibble&7 == table; no id check). | **Done** (16 Nov 2026, X012 `x012_deploy_members`; section 7) |
+| C | X012 0x060755E8 (place unit; S3 0x060755A0), 0x0607564A–0x0607567C | **68**, only while +0x101 = 2 | Units placed from a spawn point (slot +13 bit 7; X1BTL228 table 2 has four, mode 0x84) go to **(37, 24)**; after round 9 (+0x11F > 9) y = 4·round − 16. | **Missing.** S3's slot has ids 99 (use slot x/y) and 90 instead. | **Done** (X012 `x012_place_unit`; section 7) |
+| D | X012 unit/reinforcement loop 0x06076974 (S3 0x06076968): case 1 at 0x06076AB0, cases 4–6 at 0x06076C24 | **68 (while +0x101 = 2) and 77** (X1BTL237) | Reinforcement mode (slot +13 & 0x7F) 1 = respawn when dead, 4–6 = scene stub 0x108 decides. Normally a countdown in unit record +0 must reach 0. In 68/77 the countdown is skipped: the unit returns unless record +6 == round counter (+0x11F), then record +6 := 0xFF. X1BTL237 has four mode-1 slots; X1BTL228 four mode-4 slots. Record +6 is written by the battle files' own hooks 27 (0xFF) and 31 (the round a fallen unit is found; section 7). | **Missing** (S3 case 1: countdown, plus a >109 check on record +5). | **Done** (X012 `x012_reinforcements`; section 7) |
+| E | X007 0x06054D6E (battle sprite-set list), switch on +0x103 | **68 (=2), 69 (=7)** via column 6 | 0/1: list mode 1 (active). **2: mode 0 (whole force incl. benched)**. 3–6: +0x101 \| 0x1000. **7: mode 1 + mode 2 with +0x102 temporarily 1 (force 1 benched: the S1 characters battle 69 can field)**. | **Missing**: S3 0x06054A80 handles 0/1, 3, 4 (mode 1 + stub 0x1F8); 2 and 7 fall through with count 0 (r11 = 0 at 0x06054A44): no party sprite sets are loaded. | **Done**: mode 2 (the layer's `bank_sheet_members`, section 7), mode 7 (X007 `x007_sheets_load`, section 8) |
+| F | X007 0x060571BE / 0x06057200 (front change each round, flag 0x22D) | 69 (=7) via column 6 | +0x103 1–2: +0x101 alternates 4 ↔ +0x102. **> 2: +0x101 rotates 1→2→3→1.** | 1–2 same. 3 rotates via X002 0x0602BB1C. **7 does not rotate.** | **Not needed** (16 Nov 2026): S2 rotates only under flag 0x22D, which nothing sets in battle 69 (section 8) |
+| G | X012 0x06074640 (list units by side/group; S3 0x060747EC), 0x06074726 | **69** (X1BTL229) | Also scans units 0x84–0x8A: the byte at record +8 is a linked character id; adds that character if group/HP/on-field/side match. | **Replaced by scene stub 0x1EC** (S3 0x0607480E). SF3X bstub gives −1 (default) in bank 2: missing. | **Not needed**: S3's list takes force-list mode 4 (every character on the field), which holds the fielded S1 characters (checked, section 8; S2 lists them twice) |
+| H | X012 0x06075870 (find slot of unit; S3 0x06075818), 0x0607587C; X012 0x06075B1C (unit → table index; S3 0x06075AC0, export at 0x06070318), 0x06075B28; mapper 0x060760E0 (S2 only) | **69** | Maps a character id to its stand-in unit 0x84–0x8A (the one whose record +8 = character), unless the unit has a side and is > 127. | find_slot: **replaced by stub 0x210** (default = unchanged) → missing. 0x06075AC0 (called by place unit, export, 0x06075D4E…): **no hook point at all**. | **Done** (X012 `x012_slot` at hook 44's place, `x012_home_table`; section 8) |
+| I | X012 0x06077930 (usable spells; S3 0x0607792C), 0x060779D4, 0x060779FE | **69**, unit id ≤ 19 (S1 characters) | Drops spell 5 (Soul Steal) and lists level-4 spells as level 3. | **Missing.** | **Done** (X012 `x012_unit_spells`; section 8) |
+| J | X013 0x060802DC (battle-start unit snapshot; S3 0x0608030C), 0x060802EE | **69** | Count = event-flag byte 0x50 (flag 0x280), ids = bytes 0x51… (flags 0x288 + 8i, read by X002 0x0602A0C0). Those units take snapshot slots 14+ ahead of monsters (table 0x06086E94: id, HP, MP, stats). X1BTL229 writes these bytes itself (X002 0x0602A0CC ×2). Purpose inferred: results/EXP tracking for the S1 guests. | **Missing** (S3: slots 14+ = monsters only). | **Not needed**: S3's snapshot covers all 60 characters (section 8) |
 | K | X013 0x06083DCC (eligible specials, S2-only function), 0x06083E00 | **69**, unit ≤ 19 | An S1 character with side ≠ 0 still uses the weapon-slot specials path, not the monster path. | **Not needed**: S3 0x060839D4 decides by id (≤ 59 = character). | Not needed |
 
 Generic reads, identical in both engines: X006 0x06046162 (S3 0x0604575A, "in battle?"), X007 0x0605AFEA/
@@ -183,3 +186,147 @@ none for all of them: tools/builder/data/codespace.json).
   after-action check to count only the player's side (the build-43 note above). Then a play test of battle 69 with the
   S1 characters. The other way (S1's characters as real force-1 members in S3's mode 3) changes S2's scene, so it is
   the user's call.
+
+## 7. Cases B-E (battles 68 and 77): done in the engine (16 Nov 2026)
+
+**Where.** Behind `OPT_SCENARIO_BANKS` and the S2 bank's battle-block flag `BANK_BT_S2_RULES` (banks.h; the battle
+block is in the S2 bank's own X007 build, so S3's and S1's battles never take these paths), commit 0fdae9a:
+- **B**, X012 `x012_deploy_members`: in battle 68 with front mode 2 (+0x103), table 4 takes the benched members whose
+  force is the first table's (`x012_active_table`, S3 0x06075F0C = S2 0x06075EFC for ids up to 109) and no one else.
+- **C**, X012 `x012_place_unit`: in battle 68 while +0x101 = 2, a spawn-point unit's target is (37, 24), after round 9
+  (37, 4 x round - 16); the move range and ring search around it are S3's own (the same as S2's).
+- **D**, X012 `x012_reinforcements`: in battle 77, and in 68 while +0x101 = 2, kinds 1 and 4-5 come back without the
+  countdown (record +0) and, for kind 1, without the count of returns (+0x47 against slot +18), unless record +6 holds
+  this round; then +6 = 0xFF and the unit is placed. **Who writes +6** (the open question of section 2): the battle
+  files' own code, which Definitive S2 runs unchanged: hook 27 after the deployment (0xFF: X1BTL228 0x06061BE8 for
+  0x80-0x83, X1BTL237 0x06060F44 for 0x81-0x84) and hook 31 at the start of each reinforcement call (the round, for a
+  fallen unit whose +6 is 0xFF: X1BTL228 0x06061CD0 while +0x101 = 2, X1BTL237 0x06060FB4); S3's engine calls both hooks
+  at the same places (`x012_battle_deploy`, `x012_reinforcements`). S2 takes kind 6 as 4 and 5, S3 not at all; no S2
+  battle has a kind 5 or 6 (a scan of the 31 battle files' tables), so S3's is kept.
+- **E**, mode 2, the layer's `bank_sheet_members`: front mode 2 loads the whole force's sprite sets (list mode 0) for
+  S2's battles as for S1's; the layer stays 15,500 bytes (the flag test's immediate only).
+
+Switch off: X012 is byte-identical with the commit before (hybrid default, packed with no switch, with the Definitive
+preset, with every switch but SCENARIO_BANKS); D's two places are `#if OPT_SCENARIO_BANKS` blocks (a runtime test of a
+constant 0 changed the packed function by 4 bytes). The Definitive S2 relink (the 57 switches of s2x007,
+`banks_build.py relink`, relink_modules' room check and ROOM entries): 34 of 34, every module the same as the shared
+build's but X012, whose code still ends at 0x0607B4B8 (332 of its 7,562 free bytes used).
+
+**Checked in Beetle** (scripts in Work/tmp/s2rules: `b68.py`; runs in Work/tmp/s2rules/runs). Every run starts from a
+field and asks for the battle's row (**SYNTHETIC**: the field's scene request; no state of the user's reaches rows 34
+or 43, the last is battle 65), the force AI-led (record +0x96, lockstep's auto input), and **boosted x4 at the
+deployment (SYNTHETIC**: levels at least 20, max HP and attack / defence / agility x4, as Work/tmp/s2ruins's floors),
+so it kills the returning units over many rounds:
+- *S2 disc* (JP Rev A, the user's state 125, scene 111): battle 68 deploys table 2 with 20, 21, 22, 23, 24, 25 and 28
+  and table 4 with 29 alone (nibble 0xA) at (15, 3), all on the field; the sprite sets of all eight are loaded. Over 13
+  rounds (80,000 frames) 0x80, 0x81 and 0x83 fall 22 times; each time hook 31 writes the round into +6 within the same
+  round and the unit is back at the start of the next round on table 2's turn (rounds 2-10 at (36-38, 23-25), 11 at
+  (36-37, 27-28), 12 at (36-37, 31-32), 13 at (37, 35)). Battle 77: 0x82 (round 3), 0x84 and 0x83 (round 4) fall, +6
+  takes the round, and each is back at the start of the next round at its slot's cell ((13, 22), (13, 12), (3, 12)).
+- *Definitive S2 before* (s2x007, its own state after battle 201, the S2 state's flags 0x000-0xFFF and 60 character
+  records written into it, **SYNTHETIC**): battle 68 leaves 29 off the field (table 4's +0x98 = 4 from the scene's hook
+  27, but +0x99 = 0), loads no party sprite set, and brings a fallen 0x83 back by S3's countdown (+0 from 6 down, +6
+  written by the hook but not read) at its slot's cell (39, 22).
+
+- *Definitive S2 after* (image s2r = 0fdae9a with s2x007's 57 switches, `--cart 4mb`; its own new game from power-on,
+  battle 201 won AI-led with no fault, then the S2 state's flags and character records written in at the request,
+  **SYNTHETIC**): battle 68 deploys exactly as the S2 disc (the same members on the same tables and cells, 29 on table 4
+  at (15, 3) on the field, the eight sprite sets loaded). x4 (80,000 frames): 16 falls of 0x81 and 0x83 in rounds 1-8,
+  each back at the start of the next round on table 2's turn at (36-38, 23-24); the leader fell in round 9 (a loss: the
+  AI-led force). x10 (**SYNTHETIC**, so the force lives on; 100,000 frames, 13 rounds, no fault): 36 falls of 0x80-0x83,
+  35 returns, each the round after: rounds 2-10 at (36-38, 23-25), 11 at (36-38, 27-29), 12 at (36-38, 31-32), 13 at
+  (36-38, 35-36), as the disc's. Battle 77, x10: 0x82, 0x83 and 0x84 fall in round 3 and are all back at round 4's start
+  at their slots' cells ((13, 22), (3, 12), (13, 12)), 0x81 (round 4) at round 5 at (3, 22), 0x83 again (round 6) at
+  round 7: a second return, which S3's count of returns (slot +18 = 1) would refuse. (At x4 the leader fell in round 3,
+  a loss, before any return.)
+- *A fault met on the way, not from these cases:* the x10 battle-77 run stops in round 7 (frame 26,400) with an
+  illegal instruction: X006's map shading called `MAGIC_RANGE_DISPLAY`'s `x012_ring_shade` (0x06075218) while X022,
+  not X012, was at 0x06070000 (the call landed in X022's `x022_face_test`), because the switch's masks at 0x060F8614
+  held other data: in the frames before, 0x060EB5E0-0x060F83FF is written over wholesale (seen by filling the RAM below
+  the switch's area with a pattern) and the words at 0x060F8600-0x060F863F are another user's. No module or scene
+  build names that area but the switch's; the cases above don't touch it. Reported separately (an open item).
+
+## 8. Battle 69 (X1BTL229): the user's decision and its port (16 Nov 2026)
+
+**The user's decision** (16 Nov 2026, verbatim): "Port S2 faithfully, with the exception of how the second force is
+handled due to our cross-scenario unified roster."
+
+**What S2 does** (read from the S2 disc and run on it; ENGINE_NOTES "S2's battles 68, 69 and 77"): in battle 69 the
+second force is S1's characters, fighting Medion's force as enemies, with their own character records. The scene
+(0x06061850) picks force 1's **benched** characters 0-19 (nibble 9: S2's way of holding S1's force, its reserve), 19
+first, then 9, then the others but 1, eight at most; 19 takes table 2's guest entry, each later one the place of a
+stand-in monster 0x84-0x8A (its cell, AI, side 1, front), the stand-in taken off the field and linked to it by record
++8. A stand-in no character replaces fights as the monster it is. So the stand-ins are placeholders for table slots;
+the units the player meets are the real characters. The engine's part (cases E7, H, I below, and S2's losing rule)
+makes the real characters behave as S2 has them: their slots are the stand-ins' (AI modes by round from the scene's
+hook 19, home table), their spells are S2's for them, their sprite sets are loaded at the start.
+
+**Done in the engine** (behind `OPT_SCENARIO_BANKS` and `BANK_BT_S2_RULES`, battle 69 only unless said):
+- **E, mode 7**, X007 `x007_sheets_load`: the active members, then force 1's benched (list mode 2 with +0x102 at 1 for
+  the call), as S2 X007 0x06054DA8. (The layer had 100 bytes left and this took 124, so it is in X007.)
+- **H**, X012 `x012_slot` and `x012_home_table`: a character, or a monster of side 0, is looked up as the stand-in
+  0x84-0x8A whose +8 names it (S2 X012 0x060760E0, which S2's 0x06075870 and 0x06075B1C call first in battle 69); in
+  `x012_slot` at the place of S3's hook 44 (the scene's id remap, which S2's files don't have: BANK_BT_SLOTS_40).
+- **I**, X012 `x012_unit_spells`: S1's characters (0-19) leave out spell 5 and take a level-4 spell as level 3 (S2 X012
+  0x060779D4, 0x060779FE). S1's characters in the user's S2 states (level 15) carry spells at level 4 (2: spell 1; 3,
+  6 and 10: spell 17) and spell 5 (11, 17).
+- **S2's losing rule**, the layer's `bank_key_record` (all S2 battles): S3 loses a battle when character 0, 20, 31 or 7
+  falls (and 31 before each turn); S2 by the leader alone. In S2's battles every key but the leader now reads as
+  standing. Battle 69 can field S1's 0 and 7 as enemies, so without it beating them would lose the battle. Layer: 15,536
+  of 15,600 bytes (the stubs at the same places).
+
+**Not needed on S3's engine:**
+- **F** (the front rotation for +0x103 = 7): S2 rotates only while flag 0x22D is set, and nothing sets it in battle 69:
+  X1BTL229 names no 0x22D, X1BTL228 sets it in its battle-start hook 5 (0x0605E1F0) for 68, and X002's scene loop clears
+  flags 0x200-0x2FF at each scene (x002.c), so it doesn't carry over. Battle 69 has one table (2); on the S2 disc its
+  rounds stay on front 2.
+- **G** (the list by side): S3's list takes every character on the field (force list mode 4: record +0x99, any force),
+  so the real characters are on it. S2's mode 4 is the same (S2 X002 0x0602A9C4), so S2's extra scan of the stand-ins'
+  linked characters puts each fielded S1 character on the list **twice**; S3's list has it once. Not copied (open,
+  section 8's questions): the list feeds the AI's target candidates, where a second entry only doubles the character's
+  chance when several targets tie for the best score.
+- **J** (the battle-start snapshot): S3's covers all 60 characters and 60 monsters (120 entries); S2's the deployed force
+  and then the guests.
+- **K**: as section 2.
+
+**Checked in Beetle** (16 Nov 2026; `b68.py` row 35, `calls69.py`, `deploy_of.py` in Work/tmp/s2rules; runs there).
+Battle 69 asked for from a field (**SYNTHETIC**), with S1's 2, 3 and 9 put in force 1's reserve (**SYNTHETIC**: nibble
+9, as S2's guest choice takes them; 19 is benched in the user's data), the force boosted x4 at the deployment
+(**SYNTHETIC**) and AI-led:
+- *S2 disc* (JP Rev A, the user's state 125): guests 19, 9, 2, 3 (flag bytes 0x50-0x54); 19 at (37, 51), 9, 2, 3 on
+  0x84-0x86's cells, side 1, AI-led; the three stand-ins off the field with +8 = 9, 2, 3; 0x87-0x8A fight as monsters;
+  the sprite sets of 2, 3, 9, 19 and the force's eight loaded. With S1's 0 benched as well (0, 2, 9), S2's own engine
+  stops with an address error during the set-up (X005 0x0603CA22; S2's sprite table has no row for 0).
+- *Definitive S2* (image s2r69 = d569ac8 with s2x007's 57 switches, `--cart 4mb`; its own state after battle 201, which
+  it won AI-led from power-on, with the S2 state's flags and character records written in, **SYNTHETIC**): the same
+  deployment in every character's cell, side, AI byte and front, the same stand-ins off and linked, the same guest
+  bytes and the same sprite sets. X012's functions called on both deploy states (tools/sh2emu): the slot of 2, 3, 9 is
+  the stand-in's (0x06062A22, 0x06062A56, 0x060629EE), 19's the guest entry, their home table 2, on both engines (S2's
+  quirk too: 0, not fielded, finds unlinked 0x87's slot by +8 = 0); the spells of S1's 2, 3, 10 at level 4 come as 3
+  and 11's and 17's spell 5 is left out, on both. The image without the battle-69 code (s2r = 0fdae9a) gives the S1
+  characters no slot (0, home table -1), their spells unchanged and no party sprite set, and its S1 characters leave
+  their places at once (on S2's engine and s2r69 they keep them until their round in the scene's hook 19). S1's characters fall in rounds 2-4 on both engines; the
+  battle then goes on (Definitive: to round 9, where the leader falls, HP 0 at frame 47,049, a loss; the S2 disc: 60,000
+  frames, no end).
+- *S3's key characters as enemies* (Definitive only: S1's 0, 7 and 9 in force 1's reserve, **SYNTHETIC**; S2's own engine
+  can't field 0): s2r69 fields 19, 9, 0, 7 (0 and 7 on 0x85 and 0x86, S3's sprite table having their rows); 7 falls in
+  round 2, 0 in round 3, and the battle goes on to round 15 (then lost, back in a church: scene 181). On s2r (S3's
+  losing rule) the battle is lost the moment 0 falls (round 1, frame 3,270). No fault in any battle-69 run (the image's
+  own exception vectors).
+
+**The second force, under the unified roster: a question (not built).** S2's scene picks force 1's *benched* S1
+characters, and the scene file is S2's own (the port carries the disc's code; SF3X's patch "force 1, active or
+benched" was taken out on 12 Nov 2026, f24c292). What S2 itself fields depends on where S1's characters are:
+- *S2's own data* (the user's S2 states, from battle 41 on): 0, 1, 2, 3, 5, 8, 9, 10 and 18 in force 1 active, 19
+  benched: battle 69 fields 19 and seven stand-in monsters.
+- *Definitive S2 Standalone*: its new game joins S2's own characters only (the bank's joins, 20), so force 1 is empty
+  and battle 69 fields eight stand-in monsters, as S2 started without S1's characters would.
+- *The unified roster* (an image with S1 and S2, S1's force kept in force 1 as S1's play left it): S2's test takes only
+  its reserve.
+Options for "how the second force is handled": (a) S2's test as it is (force 1's reserve; the rest stand-in
+monsters); (b) force 1 whole, active and benched, in S2's order (19, then 9, then the others but 1, eight at most):
+the scene's reserve-bit test at 0x06061870-0x06061876 (x1btl229.c `f_06061850`) and X007's mode-7 list (force 1
+whole: list mode 0 with +0x102 at 1);
+(c) force 1's active members only. With (b) or (c) S1's 0 and 7 can be fielded on S3's engine (its sprite table has
+rows for all 60; S2's has none for 0 and 7, which is why S2's own engine stops when 0 is benched), and S2's losing rule
+above keeps their fall from losing the battle. Also open: S2's list counts each fielded S1 character twice (G above).

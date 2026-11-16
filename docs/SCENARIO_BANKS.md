@@ -1041,9 +1041,16 @@ S1's builds are byte-for-byte as before (bank file and all builds compared).
 such rule, and these are S2's own monsters by S2's ids (0x91, 0xA2 Edmund Commander, 0xA4 Dark Kraken, 0xA6 Kraken
 Leg, 0xB9 Rogan's Fortress Gate, 0xBB); in S2's battles the snapshot skips it (SF3X's `battle.c` did the same for banks
 1 and 2). Option off, every build is unchanged (13.9.3). S2's special cases of battles 68-77 (`S2_BATTLE_RULES.md`
-A-J) are not done yet, but for A, the Ruins' monster swaps on floors 71-76: the port gives scene rows 37-42 their own
+A-K): A, the Ruins' monster swaps on floors 71-76, is done at port time: the port gives scene rows 37-42 their own
 copies of X1BTL230 with S2's swaps applied (`_2V0025`-`_2V002A`, built as X1BTL230_R37-R42), checked in Beetle on
-16 Nov 2026 (s2x007: every floor places what the S2 disc's own engine places; S2_BATTLE_RULES.md section 5).
+16 Nov 2026 (s2x007: every floor places what the S2 disc's own engine places; S2_BATTLE_RULES.md section 5). B-E
+(battles 68 and 77: table 4 from the benched, the moving spawn point, the returns by round that the battle files' own
+hooks 27 and 31 drive through record +6, the whole force's sprite sets in front mode 2) are done in the engine under
+the same flag (16 Nov 2026, 0fdae9a: X012 and the layer's `bank_sheet_members`; S2_BATTLE_RULES.md section 7).
+Battle 69 under the user's decision of 16 Nov 2026 (S2 faithfully, the second force by the unified roster;
+S2_BATTLE_RULES.md section 8): X007's mode-7 sprite list, X012's stand-in look-up and S1's spells there, and S2's
+losing rule for every S2 battle (the layer's `bank_key_record`: only the leader's fall loses, as S2's X007; S3's keys
+0, 31 and 7 read as standing in the S2 bank). The layer: 15,536 of 15,600 bytes.
 
 **S2's ending** (X1DREAM 4.9): the built file keeps the original code there, which SF3X's port had patched in three
 places (`port_scenes.py` code_patches) to call its scene API 9 (the question whether to go on to Scenario 3). The
