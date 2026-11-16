@@ -603,10 +603,18 @@
  * members' records to the monster-pool records 149-161 and strips the 10 prisoners; Egress and defeat copy each backup's
  * weapon, accessory and four pack words back over the live record. A prisoner who had his things returned in the prison
  * (0x0605E50C, flag 0x2A0+index) and used a stat booster got the booster back with the boost kept, and Medion, 22 and 35
- * (never stripped) the same. With the option the backup is put back only over a prisoner who still has the things to get
- * back (flag clear, or force nibble 0, whose flag the init set); the others keep their live record. Things found in
- * the prison by a prisoner who got his back therefore stay; those of one who did not are overwritten as before. The user,
- * 16 Nov 2026. BUGS_AND_FIXES; catalog bug-fixes/prison-glitch-fix.json. Scene C. Definitive, in the presets */
+ * (never stripped) the same, and whatever a prisoner had found in the prison was lost. With the option Egress and defeat
+ * merge: Medion, 22, 35 and a prisoner who got his things back keep their record (a used booster stays used); a
+ * prisoner who did not (flag clear, or force nibble 0, whose flag the init set) gets the backup's weapon, accessory and
+ * four items back in their places, and what he found and held there is set aside (a found weapon or accessory where
+ * the backup has one, as the reclaim moves it), as is the stash of one who got his back (+0x38-+0x43 of the backup:
+ * what didn't fit at the reclaim). What is set aside goes into free item slots, the rest to HQ (x002_depot_add, as the
+ * victory slot sends the stash); an item HQ refuses (its count full) takes a free slot first, else it is left out: the
+ * backup's own things never make way for a found one. One corner is left: the reclaim keeps the Saraband Key (0xE5) in
+ * the bag and stashes one of the backup's items instead; held key, full bag and HQ refusing that item, it is left out.
+ * Victory unchanged. The user, 16 Nov 2026 ("Merge with any overflow going to HQ, and if that's not possible then their
+ * originally-held items take priority"). BUGS_AND_FIXES; catalog bug-fixes/prison-glitch-fix.json. Scene C. Definitive,
+ * in the presets */
 #ifndef OPT_FIX_PRISON_GLITCH
 #define OPT_FIX_PRISON_GLITCH 0
 #endif

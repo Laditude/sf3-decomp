@@ -4,7 +4,12 @@ The scene is S2's original X1BTL221.BIN; the engine is S3's original X002.BIN (t
 get_unit_record, record_backup / record_load); the flag, force-nibble, recalc, give-item and depot calls are small
 Python stand-ins.  SYNTHETIC state: planted records, not a play state.
 
-    python -I prison_test.py
+    python -I prison_stash_test.py [SCENE.BIN]            the original's prison, as analysed
+    python -I prison_stash_test.py --fix OFF.BIN ON.BIN   FIX_PRISON_GLITCH off against on (a built hybrid; its .ovl,
+                                                          when there is one, is loaded at its address too)
+
+--fix runs X002's own item code as well: give-item (export 43) and the depot (exports 73, the count table, its rare
+index built by 0x0602C0B4), so a full depot refuses as the game's does.
 """
 import os, sys, struct
 ROOT = 'P:/Projects/Modding - SF3 Project/SF3Sync/sf3sync'
@@ -33,11 +38,16 @@ def build(scene_path):
     sc = open(scene_path, 'rb').read()
     cpu.write_bytes(0x0605E000, sc)
     cpu.map(0x060FF000, 0x1000)
+    if os.path.exists(scene_path + '.ovl'):                  # a hybrid's overflow area: 'OVL1', its address, the code
+        ovl = open(scene_path + '.ovl', 'rb').read()
+        at = struct.unpack('>I', ovl[4:8])[0]
+        cpu.map(at, (len(ovl) - 8 + 0xFFF) & ~0xFFF)
+        cpu.write_bytes(at, ovl[8:])
     return cpu
 
 
 class World:
-    def __init__(self, cpu):
+    def __init__(self, cpu, real_items=False):
         self.cpu = cpu
         self.flags = set()
         self.nib = {}
@@ -49,8 +59,11 @@ class World:
         s[0x0602A0FC] = lambda c: self.ret(c, self.nib.get(c.r[4] >> 2, 0))       # force_nibble_get(id << 2)
         s[0x0602A108] = lambda c: (self.nib.__setitem__(c.r[4] >> 2, c.r[5]), self.ret(c, 0))
         s[0x0602A1B0] = lambda c: (self.log.append(('recalc', c.r[4])), self.ret(c, 0))
-        s[0x0602A204] = self.give_item
-        s[0x0602A36C] = lambda c: (self.depot.append(c.r[4] & 0xFFFF), self.ret(c, 0))
+        if real_items:                                       # X002's own give-item and depot; the rare index built
+            cpu.call(0x0602C0B4, sp=0x060FFFF0)
+        else:
+            s[0x0602A204] = self.give_item
+            s[0x0602A36C] = lambda c: (self.depot.append(c.r[4] & 0xFFFF), self.ret(c, 0))
         s[0x0602A330] = lambda c: self.ret(c, 0)
         s[0x0602A33C] = lambda c: self.ret(c, 0)
         s[0x0602A12C] = lambda c: self.ret(c, 0)
@@ -133,35 +146,82 @@ def scenario(scene_path, name):
     return out
 
 
+KEY = 0xE5                                    # the Saraband Key, found in the prison
+DEPOT = 0x060311A0                            # X002's depot counts (HQ)
+X002_COUNT, X002_COUNT_SET = 0x0602C140, 0x0602C1A0
+SP = 0x060FFFF0
+
+
+def orig_of(i):
+    """character i's planted things (n = its index in A): weapon 10 + n, accessory 30 + n, items 50 + 4n.. (kinds below
+    300, the depot's range; 84-101 are rare items in S3's table, counted to 99). 25 and 26 carry three items."""
+    n = A.index(i)
+    items = [50 + 4 * n + k for k in range(4)]
+    if i in (25, 26):
+        items[3] = 0
+    return [10 + n, 30 + n] + items
+
+
+FULL = (167, 168, orig_of(26)[2])             # SYNTHETIC: the depot full for two found kinds and one of 26's own
+FOUND = list(range(160, 180)) + [KEY]
+
+
 def prison_run(scene_path, path):
-    """FIX_PRISON_GLITCH test, SYNTHETIC planted state (not a play state): the 13 characters with weapon, accessory and four
-    items, the battle's init (slot 4), then in the prison:
-      21: things returned by the real reclaim 0x0605E50C (flag 0x2A0+1 set), then a stat booster (pack word 0, 0x115) used up
-          (word cleared, max HP raised);
-      20 (Medion, never stripped): booster used the same (pack word 1);
-      23: nothing returned yet, two things found in the pack words (0x300, 0x301);
-      24: force nibble 0 at the init (flag set by the init, not by a reclaim), stripped;
-      25: nothing returned, no finds (victory path: reclaimed there).
+    """FIX_PRISON_GLITCH test, SYNTHETIC planted state (not a play state), X002's own give-item and depot. The 13 with
+    their things (orig_of), force nibble 2 (24 and 35: 0), the depot full for FULL; the init (slot 4); then in the prison
+    (found things are kinds 160-179 and the key):
+      20 Medion (never stripped): a booster (item 1) used, max HP +5; 160 found and put in its slot
+      21: things back (the real reclaim 0x0605E50C, then flag 0x2A0+index as 0x0605E830 sets it); a booster (item 0) used,
+          max HP +5
+      22 (never stripped): item 3 given away, 161 found
+      23: not given back; 162, 163 found (pack full once the four come back)
+      24: force nibble 0 (flag set by the init), stripped, not in the battle
+      25: not given back; found weapon 164 and accessory 165 worn, 166 found (3 items of its own: 1 slot free)
+      26: not given back; 167, 168, 169 found, the depot full for 167, 168 and its own item 0 (1 slot free)
+      28: found weapon 172 worn, 170, 171 found; then things back: the reclaim's stash holds 170, 171, 172
+      29: holding the key, things back: 3 come back, item 3 goes to the stash; then the key is handed to 34
+      30: not given back; found weapon 173, accessory 174 worn and 175-178 found (6 found, none fit)
+      33: not given back; a found booster used (max HP +5), nothing else
+      34: not given back; holds the key (from 29)
+      35 (never stripped, nibble 0): nothing done
     path 'egress' (slot 11, 0x0605EB3C), 'defeat' (slot 10, 0x0605EB14) or 'victory' (slot 9, 0x0605EA7C).
-    Returns {character: (weapon, accessory, 4 pack words, max HP)} and the depot."""
+    Returns ({character: (weapon, accessory, 4 items, max HP)}, {character: its backup's stash words},
+    {kind: depot count}, {character: force nibble}) after the slot, and the records just before it."""
     cpu = build(scene_path)
-    w = World(cpu)
+    w = World(cpu, real_items=True)
     for i in A:
-        setw(cpu, i, 0x2C, [0x10 + i, 0x20 + i, 0x100 + i, 0x110 + i, 0x120 + i, 0x130 + i])
+        setw(cpu, i, 0x2C, orig_of(i))
         cpu.ww(REC(i) + 0x10, 50 + i); cpu.ww(REC(i) + 0x82, 30)
         w.nib[i] = 0 if i in (24, 35) else 2
-    cpu.call(0x0605E8D4, 0, sp=0x060FFFF0)                                   # slot 4: the init
-    cpu.call(0x0605E50C, 21, sp=0x060FFFF0)                                  # the reclaim for 21 (the real function)
-    w.flags.add(0x2A0 + A.index(21))
-    cpu.ww(REC(21) + 0x30, 0); cpu.ww(REC(21) + 0x10, 50 + 21 + 5)           # booster used: gone from the pack, stat up
-    cpu.ww(REC(20) + 0x32, 0); cpu.ww(REC(20) + 0x10, 50 + 20 + 5)           # Medion's too
-    setw(cpu, 23, 0x30, [0x300, 0x301, 0, 0])                                 # found in the prison
+    for k in FULL:
+        cpu.call(X002_COUNT_SET, DEPOT, k, 99, sp=SP)                      # clamped to the kind's maximum (9 or 99)
+    cpu.call(0x0605E8D4, 0, sp=SP)                                           # slot 4: the init
+
+    def reclaim(i):
+        cpu.call(0x0605E50C, i, sp=SP)
+        w.flags.add(0x2A0 + A.index(i))
+    reclaim(21); cpu.ww(REC(21) + 0x30, 0); cpu.ww(REC(21) + 0x10, 50 + 21 + 5)
+    cpu.ww(REC(20) + 0x32, 160); cpu.ww(REC(20) + 0x10, 50 + 20 + 5)
+    cpu.ww(REC(22) + 0x36, 161)
+    setw(cpu, 23, 0x30, [162, 163, 0, 0])
+    setw(cpu, 25, 0x2C, [164, 165, 166, 0, 0, 0])
+    setw(cpu, 26, 0x30, [167, 168, 169, 0])
+    setw(cpu, 28, 0x2C, [172, 0, 170, 171, 0, 0]); reclaim(28)
+    setw(cpu, 29, 0x30, [KEY, 0, 0, 0]); reclaim(29)
+    p = rec(cpu, 29, 0x30, 4); p.remove(KEY); setw(cpu, 29, 0x30, p + [0])  # the key handed on (the bag closes up)
+    cpu.call(0x0602A204, 34, KEY, sp=SP)                                     # X002 export 43: into 34's first free slot
+    setw(cpu, 30, 0x2C, [173, 174, 175, 176, 177, 178])
+    cpu.ww(REC(33) + 0x10, 50 + 33 + 5)
+    before = {i: tuple(rec(cpu, i, 0x2C, 6)) + (cpu.rw(REC(i) + 0x10),) for i in A}
     if path == 'victory':
-        cpu.call(0x0605E50C, 25, sp=0x060FFFF0); w.flags.add(0x2A0 + A.index(25))
-        cpu.call(0x0605EA7C, sp=0x060FFFF0)
+        cpu.call(0x0605EA7C, sp=SP)
     else:
-        cpu.call(0x0605EB3C if path == 'egress' else 0x0605EB14, sp=0x060FFFF0)
-    return {i: tuple(rec(cpu, i, 0x2C, 6)) + (cpu.rw(REC(i) + 0x10),) for i in A}, list(w.depot)
+        cpu.call(0x0605EB3C if path == 'egress' else 0x0605EB14, sp=SP)
+    recs = {i: tuple(rec(cpu, i, 0x2C, 6)) + (cpu.rw(REC(i) + 0x10),) for i in A}
+    stash = {i: tuple(rec(cpu, b, 0x38, 6)) for i, b in zip(A, B)}
+    kinds = sorted({k for i in A for k in orig_of(i) if k} | set(FOUND))
+    depot = {k: struct.unpack('>i', struct.pack('>I', cpu.call(X002_COUNT, DEPOT, k, sp=SP)))[0] for k in kinds}
+    return recs, stash, depot, dict(w.nib), before
 
 
 def fix_check(off_path, on_path):
@@ -171,25 +231,51 @@ def fix_check(off_path, on_path):
         nonlocal ok
         ok = ok and bool(cond)
         print(('PASS ' if cond else 'FAIL ') + msg)
-    orig = lambda i: (0x10 + i, 0x20 + i, 0x100 + i, 0x110 + i, 0x120 + i, 0x130 + i, 50 + i)
+    o = lambda i: tuple(orig_of(i))
+    maxhp = lambda i: 50 + i + (5 if i in (20, 21, 33) else 0)
+    full = {k: (99 if k in range(84, 102) else 9) for k in FULL}
+    sent = {162, 163, 164, 165, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, KEY}     # on: to HQ, one each
+    res = {}
     for path in ('egress', 'defeat', 'victory'):
-        off, doff = prison_run(off_path, path)
-        on, don = prison_run(on_path, path)
-        chk(f'{path}: the depot is the same, on and off', don == doff)
+        off, soff, doff, noff, boff = prison_run(off_path, path)
+        on, son, don, non, bon = prison_run(on_path, path)
+        res[path] = (on, son, don, non)
+        chk(f'{path}: the planted state before the slot is the same, on and off', bon == boff)
+        chk(f'{path}: force nibbles the same, on and off (prisoners in the force parked: 3)', non == noff)
         if path == 'victory':
-            chk('victory: every record the same, on and off', on == off)
+            chk('victory: records, stashes and the depot the same, on and off', (on, son, don) == (off, soff, doff))
+            lost = [k for k in (162, 163) if k not in sum((list(on[i][:6]) for i in A), []) and don[k] == 0]
+            print(f'info victory (original and option): 23\'s found {lost} are in no record and not in HQ '
+                  '(given back at victory by 0x0605F1CC, its flag clear, so 0x0605EA7C skips its stash)')
             continue
-        chk(f'{path}: off, the used booster of 21 comes back (the glitch)', off[21][2] == 0x100 + 21)
-        chk(f'{path}: off, Medion\'s used booster comes back', off[20][3] == 0x110 + 20)
-        chk(f'{path}: on, the booster of 21 stays used, weapon, accessory and the other three items as before',
-            on[21][:2] == orig(21)[:2] and on[21][2] == 0 and on[21][3:6] == orig(21)[3:6])
-        chk(f'{path}: on, Medion\'s booster stays used, the rest as before',
-            on[20][3] == 0 and on[20][:3] == orig(20)[:3] and on[20][4:6] == orig(20)[4:6])
-        chk(f'{path}: on, the boosted max HP stays (21: {on[21][6]}, 20: {on[20][6]})', on[21][6] == 76 and on[20][6] == 75)
-        chk(f'{path}: on, 23 (nothing returned, finds in the pack): as off, the backup over the finds',
-            on[23] == off[23] and on[23][:6] == orig(23)[:6])
-        chk(f'{path}: on, 24 (force nibble 0): as off, restored', on[24] == off[24] and on[24][:6] == orig(24)[:6])
-        chk(f'{path}: on, everyone else as off', all(on[i] == off[i] for i in A if i not in (20, 21)))
+        base = {k: (full.get(k, 0)) for k in doff}
+        chk(f'{path}: off, the depot untouched; everyone gets the backup (the glitch: used boosters of 20 and 21 back, '
+            'found things lost)', doff == base and all(off[i][:6] == o(i) for i in A))
+        chk(f'{path}: on, 20 Medion, 22 and 35 keep what they hold (20\'s booster stays used, 160 and 161 kept)',
+            all(on[i] == bon[i] for i in (20, 22, 35)) and on[20][3] == 160 and on[22][5] == 161)
+        chk(f'{path}: on, 21 (things back, a booster used) keeps its record: booster gone, max HP {on[21][6]}',
+            on[21] == bon[21] and on[21][2] == 0 and on[21][6] == maxhp(21) and on[20][6] == maxhp(20))
+        chk(f'{path}: on, 23 (a full pack): its own six back, 162 and 163 to HQ', on[23][:6] == o(23))
+        chk(f'{path}: on, 25 (found weapon and accessory worn): its own worn back, 164 and 165 to HQ, 166 in the free slot',
+            on[25][:6] == o(25)[:5] + (166,))
+        chk(f'{path}: on, 26 (depot full, synthetic): its own back (item 0 too, its kind full in HQ), 167 in the free slot, '
+            '169 to HQ, 168 left out', on[26][:6] == o(26)[:5] + (167,) and
+            all(168 not in on[i][:6] for i in A) and all(don[k] == full[k] for k in FULL))
+        chk(f'{path}: on, 28 (things back, pack full then): record kept, the stash 170, 171, 172 to HQ, stash cleared',
+            on[28] == bon[28] and on[28][:6] == o(28) and son[28] == (0,) * 6 and soff[28][2:5] == (170, 171, 172))
+        chk(f'{path}: on, 29 (things back with the key, key handed on): the stashed item 3 fills the free slot',
+            on[29][:6] == o(29) and bon[29][5] == 0 and son[29] == (0,) * 6)
+        chk(f'{path}: on, 30 (6 found, none fit): its own six back, all six found to HQ', on[30][:6] == o(30))
+        chk(f'{path}: on, 33 (a found booster used): its own back, max HP {on[33][6]} stays', on[33] == o(33) + (maxhp(33),))
+        chk(f'{path}: on, 34 (holds the key): its own back, the key to HQ', on[34][:6] == o(34))
+        chk(f'{path}: on, 24 (force nibble 0, not in the battle): restored as off', on[24] == off[24] and on[24][:6] == o(24))
+        exp = dict(base)
+        for k in sent: exp[k] += 1
+        chk(f'{path}: on, HQ gets exactly the {len(sent)} expected items, one each; no own item of anyone goes there',
+            don == exp)
+        chk(f'{path}: on, the reclaimed prisoners\' stashes cleared; off they stay',
+            all(son[i] == (0,) * 6 for i in A) and soff[28] != (0,) * 6)
+    chk('defeat: the same result as Egress (on)', res['defeat'] == res['egress'])
     return ok
 
 
