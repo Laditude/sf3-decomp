@@ -1568,6 +1568,10 @@ command line, `tools/builder/build.py definitive-s1 --force`, the templates bein
   frames). Against the dev pipeline (the same switches, cart1st as `image` asked): every stage and the bank files
   byte-identical (the 34 relinked modules, 196 S2 scene files and 193 relinked, the 19 bank files, plan.json) and the
   two images byte-identical (1,606 files). The same log check: only the player's images named.
+- *Definitive S1 again with the recipe's final code* (58e156b, which carries 0fdae9a's S2 battle rules in the engine, so
+  no cached build matched): 36 minutes, 34 of 34 relinked, `boot_check.py` PASS, only the player's images named. Built
+  once more with the same choices: 6 minutes (the option-off modules, S3's and S1's scene files reused from banks_cache;
+  `new modules --opt` 204 s and the relink 83 s run every time), the image byte-identical to the one before.
 - *S3 recipes unchanged:* the Base build and Definitive Standalone S3 (its default switches) through HEAD's builder
   (8d634c6) and through 9a5bb02's: both images byte-identical; every template's plan identical but definitive-s1 / -s2
   (b0dbc79).
