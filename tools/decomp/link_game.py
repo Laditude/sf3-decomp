@@ -86,8 +86,9 @@ def modules(a):
     relink_modules.mods(PACKED)
     out = os.path.join(a.out, 'game')
     fmap = first_map(a)
-    sj = os.path.join(RELINKED, 'scan.json')
-    pins = {m: v.get('pins', []) for m, v in json.load(open(sj))['modules'].items()}
+    # the PINs from a scan over this packed build, beside the output (S3's in RELINKED follows another packed build),
+    # scanned again when older than the C (relink_modules.scan_pins, 16 Nov 2026)
+    pins = relink_modules.scan_pins(out)
     man, bad = [json.load(open(os.path.join(out, '1ST.json')))], {}
     for m in sorted(build_modules.MODULES):
         if m == '1ST': continue
