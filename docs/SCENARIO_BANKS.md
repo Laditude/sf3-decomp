@@ -1346,6 +1346,29 @@ apart from speed (`banks_s1test.py battles ref s1x007 --one 6 --cart 4mb`, the i
 directory table). Switch off (`--switches ""`), S1: the 23 staged files of `bankfiles` and the 34 relinked modules have the
 same md5 with the old and the new `relink_modules`/`banks_build` (S2 not repeated: the same two files, the same code paths).
 `new modules` without `--opt` was rebuilt on the way (Work/banks/new/modules had been built on 11 Nov).
+
+**Fixed 16 Nov 2026: a HELPER another build calls by address kept no address.** The relink placed every `HELPER` freely, but
+some are called by number from another module's C: magic_range.h's `x012_spell_ring` 0x06076CCC (X007) and `x012_ring_shade`
+0x06075218 (X006); turn_strip.h's `x012_ts_show` 0x06079340, `x012_ts_select` 0x060776E8, `x012_ts_step` 0x06078648 (X007,
+`TURN_ORDER_STRIP`); `FIRST_PERSON`'s `x003_fp_sky` 0x06038740, `x003_fp_kind` 0x0603882C (X006) and `x006_fp_ceiling`
+0x06047330 (X003). The pins come from scan.json, which follows the option-off packed build (no helpers), so none was pinned:
+the images s1x007 and s2x007 (built before the fix: rebuild them) have `x012_spell_ring` at 0x060760A8 and `x012_ring_shade`
+at 0x06074978, while their X007 and X006 call 0x06076CCC and 0x06075218, the middle of other code (C on a unit in the free
+cursor; the ring's tile shading). `relink_modules.helper_pins` now pins a compiled HELPER that any C outside the module's own
+sources names by number (a module's own C naming an address of its own file excepted: an overlay); it fits there, its host's
+dead tail, as in the packed build. Checked (Work/tmp/helperpins): with the switches s1x007 and s2x007 were built with
+(new_opt/S2/flags.txt, 58) the 34 relink with X012's two pinned, every module byte-identical to both images' but X012 and the
+five `banks` writes into (X002, X003, X011, X021, X026); S1's template set now (51) relinks 34 of 34 with the same two pins;
+the 58 plus `TURN_ORDER_STRIP` and `FIRST_PERSON` put all seven at their addresses (X003, X006, X007, X012); switch off (`--switches ""`), the 34 relinked modules and the 19 bank files (and plan.json, banks.txt)
+have the same md5 as before. The reverse case (a helper calling another module's function by number): none, the helpers'
+numbers name data. Not checked in game: X012 can't be swapped into s1x007 alone (S1's AI search in `_S1X013` names X012's
+functions at their relinked addresses); a new image is the whole pipeline.
+Open (found on the way): (1) the layer, banks.c, calls X002's `x002_count` 0x0602C140 and `x002_count_set` 0x0602C1A0
+(`bank_store_merge`) and X008's `x008_icon_show` 0x0605A510 (`bank_s1_x008_stat_pair`, S1's level-up and promotion panels)
+by number, and the relink moves them (to 0x0602BF44, 0x0602BF9C, 0x06059E10, switch off too): scan.json dates from 11 Nov,
+before those calls; a fresh scan pins them, but that changes the switch-off builds. (2) `FIRST_PERSON` in an S1 or S2 build:
+X003's relinked code ends past the items' text at 0x0603A684 (0x0603A6E0 without the pins, 0x0603A7D4 with them), so `banks`
+stops; a `ROOM` for X003 would let the layout keep that part free.
 Also open: `SCENARIOS['PD']` does not exist. (Fixed 15 Nov 2026, 104fdb2: the
 S3 builder's packed X013 with the Definitive preset: x013_ko's FIX_COUNTER_ITEMS code made smaller, FIRE_THAW moved into a
 helper placed by the new `HELPER(addr)` mark; all 35 modules build packed with the preset. Still open: FIRE_THAW together

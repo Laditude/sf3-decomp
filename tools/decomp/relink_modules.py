@@ -46,7 +46,7 @@ MARK_RE = re.compile(r'^\s*(ENTRY|MIDDLE|KEEP|KEEPR0|SAVEMAC|HELPER)\(\s*(0x[0-9
 REPORT_RE = re.compile(r'^([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+(\S+)(.*)$', re.M)
 POOL_RE = re.compile(r'^(pool|ckeep) ([0-9A-F]{8}) .*?ends the slot of ([0-9A-F]{8})', re.M)
 COMMENT_RE = re.compile(r'/\*.*?\*/|//[^\n]*', re.S)
-MARKER_CALL_RE = re.compile(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|LIB|LIBSYM|LIBTAIL|TAIL)\s*\([^)]*\)')
+MARKER_CALL_RE = re.compile(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|HELPER|LIB|LIBSYM|LIBTAIL|TAIL)\s*\([^)]*\)')
 NUM_RE = re.compile(r'(?<![\w.])0[xX]([0-9A-Fa-f]{6,8})(?![\w.])')
 
 
@@ -188,6 +188,41 @@ def c_sources():
             if f.endswith(('.c', '.h')):
                 p = os.path.normpath(os.path.join(d, f))
                 out.append((p, owners.get(p, set())))
+    return out
+
+
+C_NUMBERS = None
+
+
+def c_numbers():
+    """[(path, owners, {address})]: the work RAM addresses each C source names by number (comments and the markers
+    left out), read once (helper_pins)"""
+    global C_NUMBERS
+    if C_NUMBERS is None:
+        C_NUMBERS = []
+        for path, owners in c_sources():
+            body = blank_comments(open(path, encoding='utf-8', errors='replace').read())
+            body = MARKER_CALL_RE.sub(lambda m: ' ' * len(m.group(0)), body)
+            C_NUMBERS.append((path, owners, {v for v in (ram(int(n, 16)) for n in NUM_RE.findall(body)) if v}))
+    return C_NUMBERS
+
+
+def helper_pins(x):
+    """the module's HELPER() functions that C outside the module's own sources names by address: magic_range.h's
+    x012_spell_ring 0x06076CCC (X007) and x012_ring_shade 0x06075218 (X006), turn_strip.h's x012_ts_show, x012_ts_select
+    and x012_ts_step (X007), FIRST_PERSON's x003_fp_sky and x003_fp_kind (X006) and x006_fp_ceiling (X003). The callers
+    are other builds, which this relink doesn't rewrite, so such a helper keeps its address (its C fits there: the
+    packed build put it in its host's dead tail). The reference scan can't list them (the option-off packed build has
+    no helpers), and a helper is only compiled with its option, so a build without one is unchanged. A number in a
+    module's own C at an address of that module's file names its own thing (an overlay sharing the address)"""
+    hs = {a for a, v in x.c.items() if v.get('helper')}
+    if not hs: return set()
+    own, ms, out = set(x.sources), mods(), set()
+    for path, owners, nums in c_numbers():
+        if path in own: continue
+        for v in nums & hs:
+            if x.name not in owners and any(ms[o].base <= v < ms[o].end for o in owners if o in ms): continue
+            out.add(v)
     return out
 
 
@@ -741,7 +776,8 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 n = f'.orig.0x{a:08X}'; secs[n] = (secs[n][0] + 24, max(4, secs[n][1]))
         # HELPER() functions (a build option's code that is not an original function, hybrid.helper_slots): the option-off
         # packed build the relink follows has no report line for them, so the module gets one here, its slot the tail of
-        # the function that holds it. Placed freely like any other function (nothing names their old address)
+        # the function that holds it. Placed freely like any other function, unless another build names it by address
+        # (helper_pins: X007's and X006's calls into X012's, FIRST_PERSON's between X003 and X006): then pinned
         for n in secs:
             h = int(n.split('.')[2], 16)
             if h in x.marks['HELPER'] and h not in x.c:
@@ -749,6 +785,10 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 if host is None or h >= x.c[host]['slot']:
                     raise RelinkError(f'HELPER(0x{h:08X}) is not inside the slot of a C function')
                 x.c[h] = dict(slot=x.c[host]['slot'], size=secs[n][0], sec=n, kept=False, moved=False, helper=True)
+        hpins = helper_pins(x)
+        pins |= hpins
+        if verbose and hpins: print(f'{name}: HELPERs named by address elsewhere, pinned: '
+                                    + ' '.join(f'{a:08X}' for a in sorted(hpins)))
         missing = sorted(set(x.c) - {int(n.split('.')[2], 16) for n in secs})
         if missing: raise RelinkError(f'the packed build has functions this C doesn\'t: {" ".join(f"{a:08X}" for a in missing[:6])}')
         extra = sorted({int(n.split('.')[2], 16) for n in secs} - set(x.c))
