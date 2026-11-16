@@ -415,10 +415,12 @@ s32 bank_extra_monster(s32 k)
     return BATTLE_HAS(BANK_BT_NO_SETS) ? 0 : x002_group_counter(k);
 }
 
+/* front mode 2: S1's and S2's own X007 load the whole force's (S1's battle 28, S2's 68: S2 X007 0x06054D6E, list mode 0;
+ * S2_BATTLE_RULES.md case E) */
 s32 bank_sheet_members(s32 mode, s16 *list)
 {
     if (mode <= 1) return x002_members(1, list);
-    return BATTLE_HAS(BANK_BT_S1_RULES) ? x002_members(0, list) : 0;
+    return BATTLE_HAS(BANK_BT_S1_RULES | BANK_BT_S2_RULES) ? x002_members(0, list) : 0;
 }
 
 /* S1's battles: a key character not deployed on the player's side (+0x98 0 or +0x97 not 0) reads as standing: a
