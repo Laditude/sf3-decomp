@@ -15,17 +15,17 @@ facts and its state, so that a fresh session can carry on.
 | 4. The record (STATUS / MAGIC / ITEM) | done | e2b611f |
 | 5. "Met so far" (battle-won flags) and its test (`emu/bestiary_test.py`); the catalog item available, README row, ENGINE_NOTES | done | 7d040aa |
 | 6. Earth on the main page between Wind and Light (the record's MAGIC order; the user, 16 Nov; shots in `Work/analysis/bestiary_all_games_2026-11-16`) | done | the commit "HQ Bestiary: Earth ..." |
-| 7. S1 (the user, 16 Nov: "the Bestiary for all games") | next | |
-| 8. S2 | | |
+| 7. S1 (the user, 16 Nov: "the Bestiary for all games"): the data tool per scenario (`--scenario S1/S2/PD`), S1's lists made; S1's HQ has no bookcase: **the user's design call** (below, "S1") | lists done, the way in waits | the commit "HQ Bestiary for all games, S1 ..." |
+| 8. S2 | next | |
 | 9. The PD | | |
 
 Built and tested on S3 (16 Nov 2026): the results are in `decomp/README.md`'s `HQ_BESTIARY` row, the screens against
 the mockups in `Work/analysis/bestiary_build_2026-11-16/index.html`.
 
-Next (none of it asked for yet):
-- S1, S2 and the PD: their HQ maps, scene files and battle tables differ (the data tool is S3's; the overlay itself
-  only needs the HQ scenes' event, a chapter block and the files' ids).
-- The Bestiary Trackers mod (the record's STATUS right half is kept empty for it).
+Next:
+- S2 (its HQ is S3's: the same bookcase at the same cells), then the PD (no HQ: the user's call).
+- S1's way in, once the user has chosen (below).
+- The Bestiary Trackers mod (the record's STATUS right half is kept empty for it; not asked for yet).
 - The X003 element pool (256 in the field) has about 40 left on the main screen with the JP names; with the
   translation's longer names check it again (a 9-row list of long names is the largest user).
 
@@ -124,6 +124,35 @@ Earth between Wind and Light as on the record's MAGIC row, the user, 16 Nov).
 The record (A or C): portrait, movement type, WEAK TO (up to 3), the page, the tabs, the description line; left /
 right the tabs, up / down the spell or item, B back. X003's shading darkens RGB sprites on a whole line between shaded
 windows, so the windows on the pictures' lines are kind 2 with the body drawn as two half-transparent polygons.
+
+## The other scenarios (16 Nov 2026, the user: "the Bestiary for all games")
+
+The overlay is the same for every scenario: what differs is each scenario's HQ (the way in), its data block (its own
+monster ids, battle ids and title cards) and how its file reaches the disc. `tools/data/bestiary.py --scenario S` makes
+each block from the scenario's own tables (Work/data/<S>, the merged placement tables, its scene files' title-card
+calls), into Work/decomp_build/<S>/bestiary. The chapter rule is S3's, with three cases S3 doesn't have: a card shown in
+a battle's own file ends its chapter after that battle (S1 105 and 124, S2 215); a card no battle warps into is
+followed back through the warps into scenes without a battle (S2's chapter 4: X1UMI <- X1HNSN01 <- battle 220); and a
+battle file with several ids (S2's Ruins: X1BTL230 is battles 230-236, X1BTL237 237-239) gives its monsters every id.
+S3's block, listing and map are byte-identical to the S3-only tool's.
+
+### S1: no bookcase (the user's design call)
+
+S1's HQ map (HONJIN.MPD, its 8 HQ scenes: X1JIN01, X1STRI_H, X1OBAJIN, X1RAIL_H, X1RINJIN, X1ASPI_H, X1OBHONJ,
+X1MARO_H) has no bookcase model and no bookcase cell; S1 has no records bookcase at all (X025 is S2's, S3's and the
+PD's). Its only examine cell is (27, 32), type 4 id 1, which X1STRI_H's and X1ASPI_H's talk tables name. Options:
+1. **Add S3's bookcase to S1's HQ**: its model (the 5 polygons and 3 textures, from the player's S3 disc, which every
+   Definitive build reads) placed in HONJIN.MPD at a free spot, two event cells, and a talk entry in the 8 scenes'
+   tables (packed back to back: each table needs room made); its back shows the books as in S2 and S3, and with no
+   records to ask about, any side could open the Bestiary. The largest change (a map edit and 8 scene files).
+2. **The existing examine spot** (27, 32) opens the Bestiary (in the scenes whose tables name it, after their own use;
+   a talk entry where they don't).
+3. **Another way in** for S1 only (an HQ person's menu, the field menu): a different design from the bookcase.
+4. **No Bestiary in S1.**
+
+S1's lists, ready for any of them (`--scenario S1`): 6 chapters (the cards end them after battles 105, 110, 115, 120,
+124), 16 / 17 / 20 / 18 / 11 / 24 entries. Its battle ids 0x79-0x7B (X1BTL113's second id, X1BTL198, X1BTL199) are
+listed as ids.
 
 ## Limits
 

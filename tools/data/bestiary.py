@@ -2,14 +2,23 @@
 level order, and the battles each is placed in (its "met" test: the battle-won flags 0x380 + id). Made from the player's
 disc data (Work/data, tools/data/extract.py): nothing of the disc's goes into the repository.
 
-    python -I tools/data/bestiary.py [--out DIR]          the data block (bestiary_data.bin) and its listing
-    python -I tools/data/bestiary.py mpd [--out DIR] [--image BIN]   S3HONJ.MPD with the bookcase's back showing the
-                                                          front's books (texture 30, vertex order 6 5 4 7)
+    python -I tools/data/bestiary.py [--scenario S] [--out DIR]          the data block (bestiary_data.bin) and its
+                                                                          listing
+    python -I tools/data/bestiary.py mpd [--scenario S] [--out DIR] [--image BIN | --src FILE]   the HQ map
+                                                                          (S3HONJ.MPD, S2's S2HONJ.MPD) with the
+                                                                          bookcase's back showing the front's books
+                                                                          (texture 30, vertex order 6 5 4 7)
+
+S: S3 (the default), S2, S1 or PD: each scenario's own battles, monsters and title cards (its own numbers: the
+monster ids of its bank, its battle ids, which the Definitive editions keep, SCENARIO_BANKS.md 2). DIR defaults to
+Work/decomp_build/<S>/bestiary.
 
 Inputs: Work/data/merged/battle_units.csv and battle_extra_sets.csv (the placement tables and the battles' extra
-monster sets: every table and front, reinforcements included), Work/data/S3/scenes.csv (each battle file's battle id),
-monsters.csv (levels, for the order), warps.csv (which battle leads into a title card's scene), the player's scene
-files (Work/S3/scenes: the copies of the title-card function) and the scene C (decomp/s3/scenes: the cards' numbers).
+monster sets: every table and front, reinforcements included), Work/data/<S>/scenes.csv (each battle file's battle ids:
+S2's Ruins floors share a file, so a file may have several), monsters.csv (levels, for the order), warps.csv (which
+battle leads into a title card's scene), the player's scene files (S3: Work/S3/scenes; the others:
+Work/decomp_build/<S>/originals: the copies of the title-card function) and the scene C (decomp/<s>/scenes: the cards'
+numbers).
 
 The block (big-endian; decomp/include/bestiary.h reads it):
   +0 u32 magic 'BSTY'; +4 u8 version 1, u8 chapters, u16 entries
@@ -25,18 +34,28 @@ REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
 PROJECT = os.path.normpath(os.path.join(REPO, '..', '..'))
 WORK = os.path.join(PROJECT, 'Work')
 DATA = os.path.join(WORK, 'data')
-OUT = os.path.join(WORK, 'decomp_build', 'S3', 'bestiary')
-SCENE_C = os.path.join(REPO, 'decomp', 's3', 'scenes')
 
 MAGIC = 0x42535459                      # 'BSTY'
 VERSION = 1
 BARREL = 0x5F
-CARD_MODEL = ('X1BARRIE.BIN', 0x06060D28)   # sc_title_card (lib_town3.c): the copy the others are found by
 SCENE_BASE = 0x0605E000
-# an end card whose scene no battle warps into: the battle it follows in the story (X1Z_AS, chapter 3's end: entered
-# from Aspia's scenes; the story order (tools/text/screenplay_sheet.py) has it after battle 310, and chapter 4's card
-# (X1S3C4OP) leads on to battle 311)
-END_FALLBACK = {'X1Z_AS.BIN': 0x5A}
+# per scenario: the title-card function's copy the others are found by (S3: sc_title_card, lib_town3.c; S2, S1, the
+# PD: the scene library's copy that loads the cards' file in 0xD800-byte parts), the battle ids' main range and its
+# first battle's number (S3 0x51 = 301 ... the ids' order is the story's), an end card whose scene no battle warps into
+# (the battle it follows in the story), the HQ map
+SCENARIOS = {
+    # X1Z_AS: chapter 3's end, entered from Aspia's scenes; the story order (tools/text/screenplay_sheet.py) has it
+    # after battle 310, and chapter 4's card (X1S3C4OP) leads on to battle 311
+    'S3': dict(card=('X1BARRIE.BIN', 0x06060D28), first=0x51, last=0x77, number=301, fallback={'X1Z_AS.BIN': 0x5A},
+               hq='S3HONJ.MPD'),
+    'S2': dict(card=('X1BTL215.BIN', 0x060633A8), first=0x29, last=0x4F, number=201, fallback={}, hq='S2HONJ.MPD'),
+    'S1': dict(card=('X1ASPI_H.BIN', 0x0605F044), first=0x01, last=0x21, number=101, fallback={}, hq=None),
+    'PD': dict(card=('X1OPMOV.BIN', 0x0605F3AC), first=None, last=None, number=None, fallback={}, hq=None),
+}
+
+
+def out_dir(scen):
+    return os.path.join(WORK, 'decomp_build', scen, 'bestiary')
 
 
 def rows(*p):
@@ -44,12 +63,25 @@ def rows(*p):
         return list(csv.DictReader(f))
 
 
-def title_cards():
+def label(scen, b):
+    """a battle id as the player knows it: S3's 0x51 is battle 301; an id outside the main range (S1's 0x79-0x7B, the
+    PD's) as its id"""
+    sc = SCENARIOS[scen]
+    if sc['first'] is not None and sc['first'] <= b <= sc['last']: return '%d' % (sc['number'] + b - sc['first'])
+    return 'id 0x%02X' % b
+
+
+def scene_dir(scen):
+    return os.path.join(WORK, 'S3', 'scenes') if scen == 'S3' else os.path.join(WORK, 'decomp_build', scen, 'originals')
+
+
+def title_cards(scen):
     """{scene file: (n, end)} of the title-card calls: the function's copies found in the player's scene files by its
     first 48 bytes, each copy's call (two numbers) read from the file's C"""
-    sd = os.path.join(WORK, 'S3', 'scenes')
-    model = open(os.path.join(sd, CARD_MODEL[0]), 'rb').read()
-    sig = model[CARD_MODEL[1] - SCENE_BASE:CARD_MODEL[1] - SCENE_BASE + 48]
+    sd, model_at = scene_dir(scen), SCENARIOS[scen]['card']
+    scene_c = os.path.join(REPO, 'decomp', scen.lower(), 'scenes')
+    model = open(os.path.join(sd, model_at[0]), 'rb').read()
+    sig = model[model_at[1] - SCENE_BASE:model_at[1] - SCENE_BASE + 48]
     out = {}
     for path in sorted(glob.glob(os.path.join(sd, 'X1*.BIN'))):
         name = os.path.basename(path)
@@ -57,30 +89,56 @@ def title_cards():
         at = d.find(sig)
         if at < 0: continue
         addr = '%08X' % (SCENE_BASE + at)
-        cfile = os.path.join(SCENE_C, name[:-4].lower() + '.c')
+        cfile = os.path.join(scene_c, name[:-4].lower() + '.c')
         if not os.path.isfile(cfile): continue
         text = open(cfile, encoding='utf-8').read()
         names = {m.group(1) for m in re.finditer(r'#define\s+(\w+)\s+\(\(s32 \(\*\)\(\)\)FN\(0x' + addr + r'\)\)', text, re.I)}
         names |= {m.group(1) for m in re.finditer(r'(?:ORIG|LIB)\([^)]*0x' + addr + r'\)[^(]*?\b(\w+)\s*\(', text, re.I)}
-        if name == CARD_MODEL[0]: names.add('sc_title_card')
+        if name == model_at[0] and scen == 'S3': names.add('sc_title_card')
         pat = r'(?:FN\(0x' + addr + r'\)\)|\b(?:' + '|'.join(map(re.escape, names or {'@'})) + r'))\s*\(\s*(\d+)\s*,\s*(\d+)\s*\)'
         calls = {(int(a), int(b)) for a, b in re.findall(pat, text, re.I)}
         for c in calls: out.setdefault(name, set()).add(c)
     return out
 
 
-def chapter_ends(cards, scene_rows, warps, battle_of_file):
-    """[the battle id each chapter 1-6 ends after], from the end cards: the battle whose win warps into the card's
-    scene (the latest when several do), else END_FALLBACK"""
+def card_battle(scen, f, scene_rows, warps, battles_of_file):
+    """the battle an end card (in scene file F) follows: F's own battle when F is a battle file (S1 105 and 124, S2
+    215 show it in the battle's file); else the battle whose win warps into the card's scene (the latest when several
+    do: S3); else the scenario's fallback; else the latest of the nearest battles going back through the warps into
+    scenes without one (S2's chapter 4 card: X1UMI <- X1HNSN01 <- battle 220; a warp's source is its file or, for
+    X002's warp table, S1's, its from_scene row)"""
+    if f in battles_of_file: return max(battles_of_file[f])
+    rows_of = {r['row'] for r in scene_rows if r['x1_name'] == f}
+    into = [max(battles_of_file[w['file']]) for w in warps if w['scene'] in rows_of and w['file'] in battles_of_file]
+    if into: return max(into)
+    if f in SCENARIOS[scen]['fallback']: return SCENARIOS[scen]['fallback'][f]
+    by_row = {r['row']: r for r in scene_rows}
+    seen, front = set(rows_of), set(rows_of)
+    while front:
+        found, nxt = [], set()
+        for w in warps:
+            if w['scene'] not in front: continue
+            src = {w['from_scene']} if w['from_scene'] in by_row else set()
+            if w['file'] != 'X002.BIN': src |= {r['row'] for r in scene_rows if r['x1_name'] == w['file']}
+            for s in src:
+                b = int(by_row[s]['battle'], 16)
+                if b: found.append(b)
+                elif s not in seen: seen.add(s); nxt.add(s)
+        if found: return max(found)
+        front = nxt
+    return None
+
+
+def chapter_ends(scen, cards, scene_rows, warps, battles_of_file):
+    """[the battle id each chapter 1-(n-1) ends after], from the end cards (card_battle)"""
     ends = {}
     for f, calls in cards.items():
         for n, end in calls:
             if not end: continue
-            rows_of = {r['row'] for r in scene_rows if r['x1_name'] == f}
-            into = [battle_of_file[w['file']] for w in warps if w['scene'] in rows_of and w['file'] in battle_of_file]
-            b = max(into) if into else END_FALLBACK.get(f)
+            b = card_battle(scen, f, scene_rows, warps, battles_of_file)
             if b is None: sys.exit(f'chapter {n}: its end card ({f}) follows no battle')
             ends[n] = b
+    if not ends: return []
     want = list(range(1, max(ends) + 1))
     if sorted(ends) != want: sys.exit(f'end cards for chapters {sorted(ends)}, not {want}')
     out = [ends[n] for n in want]
@@ -88,34 +146,37 @@ def chapter_ends(cards, scene_rows, warps, battle_of_file):
     return out
 
 
-def build():
-    scene_rows = rows('S3', 'scenes.csv')
-    battle_of_file = {r['x1_name']: int(r['battle'], 16) for r in scene_rows if int(r['battle'], 16)}
-    mons = {int(r['id'], 16): r for r in rows('S3', 'monsters.csv')}
-    units = [r for r in rows('merged', 'battle_units.csv') if r['scenario'] == 'S3']
-    extra = [r for r in rows('merged', 'battle_extra_sets.csv') if r['scenario'] == 'S3']
-    warps = rows('S3', 'warps.csv')
-    cards = title_cards()
-    ends = chapter_ends(cards, scene_rows, warps, battle_of_file)
+def build(scen='S3'):
+    scene_rows = rows(scen, 'scenes.csv')
+    battles_of_file = {}                    # a battle file's ids (S2's Ruins: one file, seven floors)
+    for r in scene_rows:
+        if int(r['battle'], 16): battles_of_file.setdefault(r['x1_name'], set()).add(int(r['battle'], 16))
+    battles_of_file = {f: sorted(v) for f, v in battles_of_file.items()}
+    mons = {int(r['id'], 16): r for r in rows(scen, 'monsters.csv')}
+    units = [r for r in rows('merged', 'battle_units.csv') if r['scenario'] == scen]
+    extra = [r for r in rows('merged', 'battle_extra_sets.csv') if r['scenario'] == scen]
+    warps = rows(scen, 'warps.csv')
+    cards = title_cards(scen)
+    ends = chapter_ends(scen, cards, scene_rows, warps, battles_of_file)
 
     seen = {}                       # monster -> {battles}, and its first (battle, table, slot)
     first = {}
     for r in units:
-        b = battle_of_file.get(r['file'])
+        bs = battles_of_file.get(r['file'])
         u = int(r['unit'], 16)
-        if b is None or u >= 0xFF00 or u in (0x5B, BARREL) or int(r['x']) == -1: continue
+        if bs is None or u >= 0xFF00 or u in (0x5B, BARREL) or int(r['x']) == -1: continue
         if u not in mons or u > 0xFF or not int(mons[u]['max_hp']): continue      # no stats (the Ally Dragon's row)
-        seen.setdefault(u, set()).add(b)
-        key = (b, int(r['table']), int(r['slot']))
+        seen.setdefault(u, set()).update(bs)
+        key = (bs[0], int(r['table']), int(r['slot']))
         if u not in first or key < first[u]: first[u] = key
     for r in extra:
-        b = battle_of_file.get(r['file'])
+        bs = battles_of_file.get(r['file'])
         v = int(r['value'], 16)
         u = v & 0xFFF
-        if b is None or not (v & 0x1000) or u == BARREL or u not in mons or u > 0xFF or not int(mons[u]['max_hp']):
+        if bs is None or not (v & 0x1000) or u == BARREL or u not in mons or u > 0xFF or not int(mons[u]['max_hp']):
             continue
-        seen.setdefault(u, set()).add(b)
-        if u not in first: first[u] = (b, 99, 0)
+        seen.setdefault(u, set()).update(bs)
+        if u not in first: first[u] = (bs[0], 99, 0)
     chapter = lambda b: 1 + sum(1 for e in ends if b > e)
     nch = len(ends) + 1
     lists = [[] for _ in range(nch)]
@@ -134,18 +195,20 @@ def build():
             if any(b > 0x7F for b in bs): sys.exit(f'monster {u:#x}: a battle id past 127')
             blob += bytes([u, len(bs)] + bs)
     if len(blob) & 1: blob += b'\0'
-    report = {'chapter_ends': ['%d (0x%02X)' % (300 + e - 0x50, e) for e in ends],
+    report = {'scenario': scen, 'chapter_ends': ['%s (0x%02X)' % (label(scen, e), e) for e in ends],
               'title_cards': {f: sorted(c) for f, c in sorted(cards.items())},
               'chapters': [[{'id': '0x%02X' % u, 'name': mons[u]['name'], 'level': int(mons[u]['level']),
-                             'battles': ['%d' % (300 + b - 0x50) for b in sorted(seen[u])]} for u in l] for l in lists],
+                             'battles': [label(scen, b) for b in sorted(seen[u])]} for u in l] for l in lists],
               'bytes': len(blob)}
+    if scen == 'S3': del report['scenario']             # (S3's listing as before)
     return bytes(blob), report
 
 
 def write_listing(path, report):
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('The HQ Bestiary\'s chapters (tools/data/bestiary.py): %d bytes; chapters end after battles %s\n'
-                % (report['bytes'], ', '.join(report['chapter_ends'])))
+        f.write('The HQ Bestiary\'s chapters (tools/data/bestiary.py%s): %d bytes; chapters end after battles %s\n'
+                % (' --scenario ' + report['scenario'] if 'scenario' in report else '', report['bytes'],
+                   ', '.join(report['chapter_ends']) or '(no end cards)'))
         for k, l in enumerate(report['chapters']):
             f.write('\nChapter %d: %d entries\n' % (k + 1, len(l)))
             for e in l:
@@ -156,10 +219,11 @@ def write_listing(path, report):
 MPD_BASE = 0x00290000                   # where the map file is read (X002 export 41 mode 2: the whole file, in place)
 
 
-def bookcase_patch(mpd):
+def bookcase_patch(mpd, name='S3HONJ.MPD'):
     """[(file offset, bytes)]: the HQ bookcase's back polygon (the model of 5 polygons whose textures are 30, 31, 32,
     31, 31; polygon 1, normal -z, vertices 4 5 6 7) with the vertex order 6 5 4 7 and texture 30 in each of the model's
-    eight attribute sets (one per Gouraud table: its PDATA records share the points and polygons)"""
+    eight attribute sets (one per Gouraud table: its PDATA records share the points and polygons). S2's HQ map has the
+    same bookcase (16 Nov 2026)"""
     u32 = lambda o: struct.unpack_from('>I', mpd, o)[0]
     found = {}
     for o in range(0, len(mpd) - 20, 4):
@@ -169,28 +233,31 @@ def bookcase_patch(mpd):
         texs = [struct.unpack_from('>H', mpd, ap - MPD_BASE + 12 * k + 2)[0] for k in range(5)]
         if texs != [30, 31, 32, 31, 31]: continue
         found.setdefault(qp, []).append(ap)
-    if len(found) != 1: sys.exit(f'S3HONJ.MPD: {len(found)} bookcase models found, not 1')
+    if len(found) != 1: sys.exit(f'{name}: {len(found)} bookcase models found, not 1')
     (qp, aps), = found.items()
     verts = qp - MPD_BASE + 20 * 1 + 12
     if mpd[verts:verts + 8] != bytes.fromhex('0004000500060007'):
-        sys.exit('S3HONJ.MPD: the bookcase\'s back is not vertices 4 5 6 7')
+        sys.exit(f'{name}: the bookcase\'s back is not vertices 4 5 6 7')
     if struct.unpack_from('>i', mpd, qp - MPD_BASE + 20 + 8)[0] >= 0:
-        sys.exit('S3HONJ.MPD: polygon 1 does not face -z')
+        sys.exit(f'{name}: polygon 1 does not face -z')
     out = [(verts, bytes.fromhex('0006000500040007'))]
     out += [(ap - MPD_BASE + 12 + 2, b'\x00\x1e') for ap in sorted(set(aps))]
     return out
 
 
-def mpd_main(out, image=None):
-    """S3HONJ.MPD read from the player's Scenario 3 image (IMAGE: its Track 1 .bin; default the original disc the data
-    tables read, tools/data/common.py), patched, written to OUT"""
+def mpd_main(scen, out, image=None, src=None):
+    """the scenario's HQ map read from the player's image (IMAGE: its Track 1 .bin; default the original disc the data
+    tables read, tools/data/common.py) or from the file SRC (Definitive S2: the port's copy, banks_build.py), patched,
+    written to OUT under the map's own name"""
+    name = SCENARIOS[scen]['hq']
+    if not name: sys.exit(f'{scen}: no HQ bookcase (docs/BESTIARY.md)')
     sys.path.insert(0, HERE)
     import common
-    b = bytearray(common.Disc('S3', image).read('S3HONJ.MPD'))
-    patch = bookcase_patch(bytes(b))
+    b = bytearray(open(src, 'rb').read() if src else common.Disc(scen, image).read(name))
+    patch = bookcase_patch(bytes(b), name)
     for o, v in patch: b[o:o + len(v)] = v
     os.makedirs(out, exist_ok=True)
-    p = os.path.join(out, 'S3HONJ.MPD')
+    p = os.path.join(out, name)
     open(p, 'wb').write(bytes(b))
     print('%s: %d bytes changed in %d places (%s)' % (p, sum(len(v) for _, v in patch), len(patch),
                                                       ', '.join('0x%X' % o for o, _ in patch)))
@@ -199,20 +266,23 @@ def mpd_main(out, image=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('what', nargs='?', default='data', choices=('data', 'mpd'))
-    ap.add_argument('--out', default=OUT)
-    ap.add_argument('--image', help='mpd: the Scenario 3 image (Track 1 .bin) to read the map from')
+    ap.add_argument('--scenario', default='S3', choices=sorted(SCENARIOS))
+    ap.add_argument('--out')
+    ap.add_argument('--image', help='mpd: the scenario\'s image (Track 1 .bin) to read the map from')
+    ap.add_argument('--src', help='mpd: the map file to patch (in place of reading it from the image)')
     o = ap.parse_args()
+    out = o.out or out_dir(o.scenario)
     if o.what == 'mpd':
-        return mpd_main(o.out, o.image)
-    blob, report = build()
-    os.makedirs(o.out, exist_ok=True)
-    open(os.path.join(o.out, 'bestiary_data.bin'), 'wb').write(blob)
-    with open(os.path.join(o.out, 'bestiary_data.json'), 'w', encoding='utf-8', newline='\n') as f:
+        return mpd_main(o.scenario, out, o.image, o.src)
+    blob, report = build(o.scenario)
+    os.makedirs(out, exist_ok=True)
+    open(os.path.join(out, 'bestiary_data.bin'), 'wb').write(blob)
+    with open(os.path.join(out, 'bestiary_data.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(report, f, indent=1)
-    write_listing(os.path.join(o.out, 'bestiary_lists.txt'), report)
-    print('bestiary data: %d bytes, %d chapters (%s entries), chapters end after battles %s'
-          % (len(blob), len(report['chapters']), '/'.join(str(len(l)) for l in report['chapters']),
-             ', '.join(report['chapter_ends'])))
+    write_listing(os.path.join(out, 'bestiary_lists.txt'), report)
+    print('bestiary data%s: %d bytes, %d chapters (%s entries), chapters end after battles %s'
+          % ('' if o.scenario == 'S3' else ' (' + o.scenario + ')', len(blob), len(report['chapters']),
+             '/'.join(str(len(l)) for l in report['chapters']), ', '.join(report['chapter_ends'])))
 
 
 if __name__ == '__main__':
