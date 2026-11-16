@@ -8,6 +8,8 @@ the builder needs to re-stitch scenes (the user's spec of 12 Nov 2026). Generate
     python tools/text/screenplay_sheet.py chrono     Work/script/screenplay/chrono_screenplay.xlsx
     python tools/text/screenplay_sheet.py system     Work/script/screenplay/system_text.xlsx
     python tools/text/screenplay_sheet.py all        all of them (about 6 minutes)
+    python tools/text/screenplay_plan.py             Work/script/screenplay/transitions_switching_point_waterfall.xlsx
+                                                     (a plan: "Authoring (proposal)" below; about 3 minutes)
 
 Plain `python` (openpyxl). The workbooks stay in Work: their text is the player's own translation. The machine
 columns name each line's text bank and message id, so the builder can ship only lines the user wrote or changed.
@@ -56,14 +58,17 @@ source of text or tables:
 
 The C is tokenized and parsed into statements (`if`/`else`, loops, `switch`), macros expanded (object- and
 function-like, from the file's own `#define`s). From the scene's header slots (field: slot 5 "On entering"; battle:
-4 init, 5 start, 6 before a unit's turn, 8 after every action, 9 victory, 10 defeat, 11 egress, 26/27 deployment) and
+4 init, 5 start, 6 before a unit's turn, 8 after every action, 9 victory, 10 defeat, 11 egress, 17 when reinforcements
+arrive (X007 calls it with their count: S1 battle 15's ambush, S2's "{unit} appears!"), 26/27 deployment) and
 the header talk table's door / step / examine entries, each event's function is walked in order:
 
 - a call into a function the file has in C is read in place (its parameters bound to the call's constant
   arguments; a condition on a bound parameter picks its branch), as `dialogue_sheet.walk()` does; a helper with
   nothing to show (no dialogue, staging, flags or scene changes) is left out;
 - the current message (`*(u32 *)0x06023B04`) is followed through stores and each say call (+1), so a line gets the
-  message the game shows; `x003_msg_window` / `print_msg` with a message id are lines too (no speaker);
+  message the game shows (each branch of a condition or choice starts from the message before the test);
+  `x003_msg_window` / `print_msg` with a message id are lines too (no speaker). Actor 60 is the active group's
+  adviser (S1: Benetram; S2, S3 "Adviser (actor 60)"; ENGINE_NOTES "Portrait id");
 - `x002_flag_test` conditions, Yes/No answers (`ask_yes_no`), the arrival entry (game state +0x12) become readable
   conditions; other tests keep their C on the right (Condition rows in brown are raw);
 - counted loops (`v < N` with a known start and a constant step) become "Repeat N times";
@@ -157,3 +162,81 @@ that function in that scene). A repeat gets `~2`, `~3`. **Source** is the build'
 - Code reached only through data (tasks, callbacks) is not read unless an event calls it.
 - System text (`system_text.xlsx`): each disc's shared tables (menus, names, descriptions, field/battle messages)
   from the bank most of its scenes use, in the original disc's own layout (`TEXT_BANKS.md`).
+
+## Authoring (proposal)
+
+*A proposal of 16 Nov 2026, for the user to decide.* The user's goal (16 Nov 2026): the workbooks become the script
+they write, "all scenes, scene actions (character joins, items, promotions, gaining or losing any attribute) and scene
+transitions of any nature to any force", and chapter ends added or removed where they make sense. The generated rows
+stay as they are (the original, addressed by their row ids); the writer adds rows in the same style and marks the
+generated rows the plan drops. The builder would read the edited copy against the generated one (row ids).
+
+Sample: `python tools/text/screenplay_plan.py` writes `Work/script/screenplay/transitions_switching_point_waterfall.xlsx`:
+the switching point (S2 battle 5, S1 battle 8) and the waterfall (S1 battle 15, S2 battle 10) with their pre- and
+post-battle scenes, in the user's order of 16 Nov, the quoted lines marked, and a Questions tab. Its plan is data in
+the script (`switching_point`, `waterfall`), so the rows are regenerated with the scenes, never hand-kept.
+
+**One new column, Plays** (readable, after Type): blank, the row plays; `skip`, the plan drops it (it stays, struck
+through, so the writer sees what is dropped); `?`, not decided. A skipped Scene, Battle, Event or Condition row drops
+its block. What a skip does to state is open (the sample's question 11); proposed: a skip drops the dialogue and the
+staging, while the flags, joins, items and scene changes in the skipped rows still happen unless a written row undoes
+them. The sample's Note above each dropped stretch lists the state its rows hold.
+
+**Addresses** are row ids (stable): a line `S1:X5BTL115:0x873`, a scene or battle `S1:scene20`, a scene and entry
+`S1:20.1`, a direction `S2:X1EV210:5EB38.12`. A written row's own id is `plan:N` (the builder renumbers).
+
+**Starts and cuts** (the user's convention, 16 Nov 2026): a line named where something starts, without stage
+directions, names the scene whose first dialogue it is, so play starts at that scene's start (its staging included).
+A scene part counts as a scene: a branch of the scene's start event that plays on its own visit (S2 scene 102's parts
+A-D, chosen by flags 0x854-0x856). A start at any other line is a mid-scene start and says so (`mid-scene`): the rows
+before it run unseen. A cut ("after X says ..., fade out") cuts after that line.
+
+**Transition rows** (Type Transition; Call: the verb; Target; Arguments; Who: the force that plays after the row). A
+written transition fires where it stands: after the generated row above it.
+
+| Call | Target | Arguments | Does |
+|---|---|---|---|
+| `cut` | the last row that plays (a line), or a battle (`S1:scene20`: its end) | `fade out` (default), `fade white`, `none`; `victory fade-out`; `keep state` | the scene or battle ends after that row; the rest of its block is skipped. `keep state`: its end state is kept for a continuation |
+| `start` | a scene, a scene part or a line | `fade in`; `mid-scene` | play begins there; the rows before it are skipped |
+| `go to` | `disc:scene.entry` (any disc, any scene), or a new row (`S1 +1`) | fade | that scene loads, in place of the scene's own next scene |
+| `switch` | (Who: the force) | `<disc> resumes at: <target>` | the controlled force changes (leader, roster, gold, the scenario's data); the force left keeps a resume point |
+| `resume` | a force | | that force goes on at its resume point |
+| `continue` | (on a written Scene or Battle row) the original scene | `from: <the cut's row id>` | a **new scene row** (below) |
+
+**Split scenes** (the user's suggestion, 16 Nov 2026, and the proposal's way to leave a battle and take it up later):
+a `cut ... keep state` ends the scene or battle; the continuation is a new scene-table row, written as a Scene or Battle
+row "NEW ROW S1 +1" (Call `continue`), with the original's files and battle id and a set-up that restores the kept
+state (for a battle: every unit's cell, HP, MP, statuses, deaths, the reinforcements that came, the round and turn order,
+the scene-local flags, the battle file's own variables; SYNC_BATTLES.md "Split battles"). The builder gives it the bank's
+next free scene number. S2's own way (a battle leaves itself for a field scene and comes back under flag 0x109, S2 battle
+10 and scene 102) stays where nothing else uses the battle memory in between.
+
+Triggers inside a battle with no row of their own: `on: region N`, `on: <unit> at N HP`, `on: <unit> falls`,
+`on: victory`, `on: round N`.
+
+**Chapter end rows** (Type Chapter end; Text: the title; Arguments `heal`, `save`, as the originals), followed by one
+Line row per summary window (Who `(summary)`). An original chapter end is the summary windows (no speaker) and flag
+0x119 (the force healed, the chapter-end screen offering to save; X002's main loop): the generated sheets would show
+each as a Chapter end row over its rows, so removing one is `skip` on that row, and adding one is a new Chapter end row
+with its lines. The code read draws no title or number; whether the new ones show one is the user's choice (sample,
+question 9).
+
+**Scene actions** are Direction rows with a verb in Call (Who: the character; Arguments: the values), written where
+they happen. The generated rows already show many of them ("The force receives the ...", "Flag 0x828 set",
+"Music: 0x0F"); a written one uses the same words.
+
+| Call | Who | Arguments |
+|---|---|---|
+| `join` / `leave` | a character | force (Synbios, Medion, Julian), `active` / `benched`, level, class; on leaving, `items to the depot` / `items kept` |
+| `force` | a character | force, `active` / `benched` (force membership without a join scene) |
+| `give` / `take` | a character or `force` | item and count, or `gold N` |
+| `promote` | a character | class |
+| `gain` / `lose` | a character | attribute and amount: `level +1`, `EXP +50`, `HP +5` (any stat), `spell Blaze 2`, `special <name>`, `friendship <character> +N` |
+| `set` | a character | attribute = value |
+| `flag` | | `0x828 set` / `clear` (or a flag's name from a list) |
+| `music` | | song id or name, `fade out`, `stop` |
+| `heal` | a character or `force` | (HP and MP full, statuses cleared) |
+
+Open with the proposal: whether the writer fills Call / Target / Arguments (the machine columns) or writes the Text and
+the tools read it; whether chapter ends and actions need their own row types instead (the sample uses one new type,
+Chapter end); the rule for a skip's state.

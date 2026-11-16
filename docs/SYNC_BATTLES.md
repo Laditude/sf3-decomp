@@ -72,3 +72,68 @@ So a sync battle needs no new deployment or save machinery. The open questions a
   Point: S1 `_SM011C` 253 KB, S2 `_2M001B` 133 KB. Suspension Bridge: S1 `_SM0144` 301 KB, S2 `_2M0158` 179 KB.
   Options in the reply to the user: switch battlefields through the mid-battle save and resume path, a merged
   map, or one scenario's map with both forces.
+
+## The user's plan of 16 Nov 2026 (sync battles 1 and 2)
+
+- **Battle 3** (the final battle): default order, Synbios > Medion > Julian (the user, 16 Nov 2026).
+- **Battle 1, the switching point**: Medion's pre-battle scene cut after Syntesis's "We can barely hear them..."; S1's
+  pre-battle scene from its start; Synbios's battle to its victory; Medion's battle from its start to its victory;
+  S1's post-battle scene. The two battles run one after the other: nothing is held.
+- **Battle 2, the waterfall**: Synbios's battle cut after Dantares's "flanked"; Medion's pre-battle scene and battle
+  until his force reaches the end of the map; Synbios's battle again until the bridge scene's "One problem down";
+  Medion's from "Damned Empire" to his victory; Synbios's to his victory, the waterfall scene, Uryudo's scene, a new
+  chapter end in place of both originals.
+- The plan as a script, with the questions it raises: `Work/script/screenplay/transitions_switching_point_waterfall.xlsx`
+  (`tools/text/screenplay_plan.py`; the vocabulary: `SCREENPLAY.md` "Authoring (proposal)").
+
+## Split battles (16 Nov 2026, the user's suggestion; code and data)
+
+A cut ends the battle and keeps its end state; the continuation is a new scene row with the same files and battle id,
+whose set-up restores that state. The engine's resume path does the rest: a battle entered with flag 0x109 set skips
+slots 18, 4 and 5 and the deployment, keeps the turn order and rebuilds the map through slot 0 (`x007_map_return`;
+ENGINE_NOTES "The battle module, X007"). S2's battle 10 already leaves itself this way for scene 102 and comes back
+(X1BTL210 slots 6 and 8: flag 0x10B, next scene 102.1, result 61; scene 102: flag 0x109, scene 16 entry 0); what is new
+is another battle using the same memory in between.
+
+**A battle's end state** (what a continuation restores):
+
+| Part | Where | Size |
+|---|---|---|
+| the enemies: cells, HP, MP, statuses, deaths (HP 0), AI words, the reinforcements' arrival state (countdown +0, returns +0x47, on the field +0x98: X012 keeps these in the record, `x012_field`) | monster records 0x060312A0, 176 bytes each | the battle's monsters x 176: S1 battle 15 30 (5,280), S2 battle 10 27 (4,752); 60 at most (10,560) |
+| the held force's units: cell, facing, HP, MP, statuses, battle group and on-field bytes (the other battle's deployment clears +0x98/+0x99 and the AI word of every character) | character records | about 31 bytes x the deployed (12: 372) |
+| the battle's game-state fields: leader +0x100, fronts +0x101-+0x103, battle id and map +0x18/+0x1A, turn index +0x2A, the turn list +0x2C-+0xFF, round +0x11F, camera +0x114/+0x116 (not gold or play time) | game state 0x06030C50 | about 230 |
+| scene-local flags 0x200-0x2FF (region triggers 0x200-0x26F, S1's bridge flags 0x280-0x282; X002 clears them on every scene entry unless flag 0x109) and the battle's system flags (0x10B, 0x114, 0x22A, 0x22D) | event flags | 32 |
+| the joining list | 0x060C8000 | 60 |
+| the battle file's own variables (per file, from its C: X1BTL210 keeps a round number at 0x060610EC, which a fresh read of the file resets) | the scene file | a few bytes each |
+
+About 6 KB for each of these two battles (11.3 KB at most). Story flags 0x400-0xFFF need nothing: the bank switch saves
+and restores them per bank (SCENARIO_BANKS §7.2).
+
+**Where it waits.** The waterfall holds one battle at a time (Synbios's while Medion's runs, then Medion's while
+Synbios's runs). With the 4 MB cartridge: its RAM. Without it there is no guaranteed room (SAVES_AND_CAPACITY §6: about
+19 KB at 0x0020B400 with the translation's text, none with the original text), so either split battles need the
+cartridge or the held state goes into the save at the cut. **In the save** only if the player can save while a battle
+is held (the battle map's Save during the other battle): S3's own layout (24,344 bytes, 60 monster records; S1's and S2's
+saves hold 34, monsters 0x80-0xA1) plus 6 KB is about 30.3 KB, over one internal-memory file (29,548); the compact layout
+(SAVE_FORMAT: 21,490 worst with 61 characters) plus 6 KB fits; or no saving between the halves.
+
+**New scene rows** (8-bit scene numbers per bank: S1 173 rows, S2 206; about 82 and 49 free). The switching point: none.
+The waterfall: S1 +2 (battle 15, parts 2 and 3), S2 +1 (battle 10, part 2), +1 if Medion's part C starts mid-scene at
+"Damned Empire" (a scene row whose set-up is the state at that line). If the cut originals must stay unchanged in the
+same bank (standalone S1/S2 played from the same disc), each cut scene needs a row too, or a chrono flag tested in its
+code: S1 +2-3 (battle 15 part 1, scene 97 before its chapter end, scene 71 if cut at Benetram's line), S2 +3-4 (scene 83
+cut, scene 102 with the new chapter end, battle 10 part 1, scene 83 entry 2 trimmed).
+
+**What the build lacks today.** `banks_build.py banks` writes the port's rows only (`j['banks'][...]['rows']` from
+`scenes.json`), with an empty transitions block (`n_transitions` 0): there is no input for added rows. A new row also
+needs its scene file: the original's C with the cut or the restore set-up added, built by `scenes.py --disc` under a
+new file name, given a file id in the image's directory and the file map. And the keep / restore code itself (at a
+`keep state` cut, and before the continuation's battle starts with flag 0x109), which is engine work in the decomp's C.
+
+**Battle ids.** One shared numbering 0x00-0x7F (won flag 0x380 + (id & 127), round count game state +0x120 + (id & 127)):
+S1 0x01-0x21 and 0x79-0x7B, the PD 0x23-0x28 and 0x7C-0x7F, S2 0x29-0x4F, S3 0x51-0x77; free 0x22, 0x50, 0x78. A split
+battle's parts reuse their battle's id (one won flag, one round count), so the waterfall needs none. Brand-new battles
+(the final battle's two BX, the Gaidens) need more than three: (a) per-bank battle flags, as SF3X's build 78 did for its
+mixed banks (the bank keeps its own 0x380-0x3FF and rounds table; a switch puts the shared ones aside, 16 + 128 bytes
+per bank, MONSTER_BANKS.md "Own battles"), so a new bank's battles take any id; or (b) ids 0x80-0xFF with a second won-flag
+range and 128 more round bytes in the save, X007's two writes and their readers changed in the C.
