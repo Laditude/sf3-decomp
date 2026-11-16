@@ -4579,9 +4579,11 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
 - **The work at a turn's start shows in lockstep**: a marker's frame is decompressed and bordered when the marker is
   made (X005 would have decompressed it at the first draw, three frames later). On story state sc7_end with every pair
   of its five members given friendship points by hand (up to four bordered markers a turn) `lockstep --auto
-  --freeze-rng` gives "the same values apart from speed" (4 logic bytes, near the end of 4,000 frames), the same with
-  the frame written by the CPU or by DMA, packed or not; a diagnostic build that makes the 24 x 20 markers without
-  building their frames is logic identical there, as the switch-off build is. State 9 with the same friendships:
-  logic identical.
+  --freeze-rng` gives "the same values apart from speed" (equal on 3,782 of 4,000 frames: from the first turn's start,
+  frame 155, the flags 0x06030FE8/9 and a unit's record step a frame or two later), the same with the frame written by
+  the CPU or by DMA, packed or not. Diagnostic builds that make the 24 x 20 markers without building their frames, or
+  that also decompress the frames but build no border, are logic identical there, as the switch-off build is: it is
+  the border loops' CPU time (rows, slot, placing: about 9,000 instructions a marker) in a busy turn-start frame. State
+  9 with the same friendships: logic identical.
 - The option keeps nothing resident (no RAM_SLACK.md range): X005's frame scratch 0x060B0000 inside the call, as X005
   and the turn order strip use it, and 96 bytes of stack.
