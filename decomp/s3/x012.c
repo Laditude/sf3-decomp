@@ -4751,3 +4751,184 @@ ORIG(0x060776E8) void x012_ts_select(TS *t, s32 op, s32 id)
         x012_ts_show(t);
 }
 #endif
+
+#if OPT_MAGIC_RANGE_DISPLAY
+/* ---- OPT_MAGIC_RANGE_DISPLAY: the spell ring of X007's free-cursor C display (decomp/include/magic_range.h) ------------
+ * Five helpers in the dead tails of X012 functions' slots (HELPER; X012 is in memory whenever the battle map runs, and the
+ * ring is only shown inside x007_map_look): x012_spell_ring (x007_map_look) with x012_ring_mark and x012_ring_colours mark
+ * the ring and its glow colours; x012_ring_shade (x006_map_colours, while it is shown) with x012_ring_counts shade it. */
+#define MAGIC_RANGE_X012
+#include "magic_range.h"
+
+s32 x012_ring_mark(s32 r, const u8 *range, const u16 *attr);
+s32 x012_ring_counts(void);
+void x012_ring_colours(void);
+
+/* the C display's spell ring: x007_map_look calls it after x012_attack_overlay (export 7, whose only caller that display is),
+ * so the range map holds the move range (1) and the weapon's reach (2). The unit's damage spells (x012_castable over every
+ * kind: the levels its MP pays for, as the AI and the magic menu offer them; then spell row byte 1, the kind, 0) give the
+ * farthest reach (x012_spell_reach's far), held to 3 (the diamonds stop there, as a weapon's reach does), marked by
+ * x012_ring_mark. A unit with no weapon has x012_weapon_range's reach of 1, so its attack range shows and the ring goes
+ * round it as for any unit; one with no damage spell (or silenced) gets no ring. The masks are set when a cell was marked
+ * (else cleared: no ring), and MR_FRESH waits for map_look's refresh request (X006 export 6). In the dead tail of
+ * x012_reinforcements' slot (its C 864 bytes of 1,064) */
+HELPER(0x06076CCC)
+ORIG(0x06076CCC) void x012_spell_ring(s16 unit, const u8 *range, const u16 *attr)
+{
+    u8 sp[24];
+    s16 far, near;
+    s32 best = 0, n, i;
+    n = (s16)x012_castable(unit, 4, sp, 0);
+    for (i = 0; i < n * 2; i += 2) {
+        if (x002_spell_row_stub(sp[i])[1])
+            continue;
+        x012_spell_reach(sp[i], sp[i + 1], &far, &near);
+        if (far > best)
+            best = far;
+    }
+    if (!x012_ring_mark(best > 3 ? 3 : best, range, attr)) {
+        MEM32(MR_MASKS) = 0;
+        MEM32(MR_MASKS + 4) = 0;
+    }
+    MEM32(MR_STATE) = MR_FRESH;
+}
+
+/* the ring of reach r round every move cell into the bitmap (cleared first; the glow colours and the masks written): the
+ * cells of the radius r diamond that x012_mark_shape would mark (on the map, with terrain: the attribute's low nibble, the
+ * height, its high byte, within the square's difference) and that the range map leaves 0xFF (the attack reach wins where
+ * both reach). The range map itself is not written (x012_collect, which x012_spell_mark uses, would clear it). Returns 1
+ * when it marked a cell. In the dead tail of x012_list_spell_targets' slot (its C 508 bytes of 836) */
+HELPER(0x06072638)
+ORIG(0x06072638) s32 x012_ring_mark(s32 r, const u8 *range, const u16 *attr)
+{
+    u8 *bits = (u8 *)MR_BITS, *mask = (u8 *)MR_MASKS;
+    s32 i, j, k, nx, ny, d, any = 0;
+    const s8 *p;
+    x012_ring_colours();
+    for (i = 0; i < MR_BITS_SIZE / 4; i++)
+        ((u32 *)bits)[i] = 0;
+    MEM32(MR_MASKS) = 0x01020408;
+    MEM32(MR_MASKS + 4) = 0x10204080;
+    if (r)
+        for (i = 0; i <= 0xFFF; i++) {                 /* each move cell (x, y) = (i & 63, i >> 6) */
+            if (range[i] != 1)
+                continue;
+            p = DIAMOND(r);
+            for (k = DIAMOND_N(r); k > 0; k--, p += 3) {
+                nx = p[0] + (i & 63);
+                ny = p[1] + ((u32)i >> 6);
+                if ((u32)nx > 63 || (u32)ny > 63)
+                    continue;
+                j = ny * 64 + nx;
+                if (!(attr[j] & 15))
+                    continue;
+                d = (attr[j] >> 8) - (attr[i] >> 8);
+                if (d < 0)
+                    d = -d;
+                if (d > p[2] || range[j] != 0xFF)
+                    continue;
+                bits[j >> 3] |= mask[j & 7];
+                any = 1;
+            }
+        }
+    return any;
+}
+
+/* a tile's kind with the ring: a cell the range map leaves 0xFF with its bit set is kind 3; a 3 in the map itself (none is
+ * ever written; the counts read the row past the map, the cost map's bytes) stays what the original makes of it, kind 1's
+ * rule and not counted (4) */
+#define MR_BIT(i)           (bits[(i) >> 3] & mask[(i) & 7])
+#define MR_TILE(i)          (k0[i] == 0xFF ? (MR_BIT(i) ? MR_KIND : 0xFF) : k0[i] == MR_KIND ? 4 : k0[i])
+
+/* x006_shade_tiles' step (0x0604898C) while the spell ring is shown: x006_map_colours calls it then instead of x006_shade_tiles
+ * (the original's code or FIX_SLOWDOWN's), the original's steps with a third tile kind, 3: step 2 x012_ring_counts; step 1
+ * (here) each tile's corners (counts c[0], c[1], c[66], c[65]) in its own kind's shades, so no tile is coloured in two: kind
+ * 0xFF 5 + the count where above 0 (the fade, in the shades the point's flag picks: 6-9, 16-19 or 26-29), kind 3 20 + the
+ * count (its tens dropped), kind 2 10 + the count (less 10 above 20), any other the count (less 20 above 20, 10 above 10).
+ * Without a 3 about a tile, the original's result. A tile of kind 0xFF with no count at its corners is left alone (adding 0).
+ * Returns 1. In the dead tail of x012_deploy_monsters' slot (its C 852 bytes of 1,164) */
+HELPER(0x06075218)
+ORIG(0x06075218) s32 x012_ring_shade(void)
+{
+    const u8 *k0 = *(const u8 **)0x060489E4, *bits = (const u8 *)MR_BITS, *mask = (const u8 *)MR_MASKS;
+    s8 *c = *(s8 **)0x060489D8, *d = *(s8 **)0x06048970;
+    s32 i, j, v, n, st = (s8)MEM8(0x0604898C);
+    if (st == 2)
+        return x012_ring_counts();
+    if (st != 1)
+        return 1;
+    for (i = 0; i <= 0xFFF; i++, c++, d += 4) {
+        if ((i & 63) == 0 && i)
+            c++;                                       /* the row's 65th point */
+        v = MR_TILE(i);
+        if (v == 0xFF && !(c[0] | c[1] | c[66] | c[65]))
+            continue;                                  /* far from any range tile (most of the map): nothing changes */
+        for (j = 0; j <= 3; j++) {
+            n = c[j < 2 ? j : 68 - j];
+            if (v == 0xFF) {
+                if (n > 0)
+                    d[j] = 5;
+            } else if (v == MR_KIND)
+                d[j] = n > 20 ? 0 : n > 10 ? 10 : 20;
+            else if (n > 20)
+                d[j] = v == 2 ? -10 : -20;
+            else if (n > 10 && v != 2)
+                d[j] = -10;
+            d[j] += n;
+        }
+    }
+    return 1;
+}
+
+/* step 2: at each grid point (x + 1, z + 1) the tiles about it, (x, z), (x + 1, z), (x, z + 1) and (x + 1, z + 1), of kinds
+ * 1-3 counted, 20 more with a 3 among them, else 10 more with a 2; as the original's (and FIX_SLOWDOWN's) the kinds are read
+ * flat (x + 1 = 64 is the next row's first) with the row below the last, and the tiles of row 0, and of column 0 where it is
+ * x, add nothing. Each row's tiles as classes (1 for kind 1, 9 for 2, 0x41 for 3, else 0: in a sum of four the count, the 2s
+ * and the 3s keep to bits 0-2, 3-5 and 6-8), so a point is four bytes summed. Returns 1. In the dead tail of x012_ai_item's
+ * slot (its C 804 bytes of 1,128) */
+HELPER(0x06079848)
+ORIG(0x06079848) s32 x012_ring_counts(void)
+{
+    const u8 *k0 = *(const u8 **)0x060489E4, *bits = (const u8 *)MR_BITS, *mask = (const u8 *)MR_MASKS;
+    s8 *c = *(s8 **)0x060489D8;
+    u32 *p = *(u32 **)0x06048970;
+    u8 rows[2][68], *ra = rows[0], *rb = rows[1], *t;
+    u32 i, x, z, v, s;
+    for (i = 0; i <= 0xFFF; i++)
+        p[i] = 0;
+    for (i = 0; i <= 0x1080; i++)
+        c[i] = 0;
+    c += 66;
+    for (z = 0; z <= 64; z++) {                        /* row z's classes into rb (row 0 and column 0 none) */
+        for (x = 0, i = z * 64; x <= 64; x++, i++) {
+            v = k0[i];
+            rb[x] = !x || !z ? 0 : v == 1 ? 1 : v == 2 ? 9 : v == 0xFF && MR_BIT(i) ? 0x41 : 0;
+        }
+        if (z) {                                       /* the points of row z - 1's tiles' lower corners */
+            for (x = 0; x <= 63; x++) {
+                s = ra[x] + ra[x + 1] + rb[x] + rb[x + 1];
+                *c++ = (s & 7) + (s & 0x1C0 ? 20 : s & 0x38 ? 10 : 0);
+            }
+            c++;                                       /* the row's 65th point */
+        }
+        t = ra;
+        ra = rb;
+        rb = t;
+    }
+    return 1;
+}
+
+/* the ring's glow colours (MR_RGB) at each pulse level w 0-15: each channel 16 + its peak offset (magic_range.h) x w / 15,
+ * rounded, as COLOUR_BLIND_PALETTE's attack glow (x006_map_colours' CB_LEVEL; an offset of at most 15 needs no clamp). In
+ * the dead tail of x012_ai_member_turn's slot (its C 400 bytes of 636) */
+_Static_assert(MR_SPELL_R >= -15 && MR_SPELL_R <= 15 && MR_SPELL_G >= -15 && MR_SPELL_G <= 15 && MR_SPELL_B >= -15
+               && MR_SPELL_B <= 15, "a ring glow offset beyond 15 would need a clamp");
+#define MR_CHANNEL(P, W)    (16 + (((P) * (W) * 4369 + 32768) >> 16))
+HELPER(0x06078A38)
+ORIG(0x06078A38) void x012_ring_colours(void)
+{
+    s32 w;
+    for (w = 0; w <= 15; w++)
+        ((u16 *)MR_RGB)[w] = (MR_CHANNEL(MR_SPELL_B, w) << 10) | (MR_CHANNEL(MR_SPELL_G, w) << 5) | MR_CHANNEL(MR_SPELL_R, w);
+}
+#endif
