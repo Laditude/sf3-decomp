@@ -13,7 +13,9 @@
     }
   ],
   "needs_extensions": [
-    "extended-items"
+    "extended-items",
+    "extended-specials"
   ],
-  "needs_linked": "S1"
+  "needs_linked": "S1",
+  "x-decided": "16 Nov 2026 (the user): needs the Extended specials list (option A): Flame Prison (S2) and Demon Call (S1) live in the extended table; the Extension is automatic as part of Core."
 }
