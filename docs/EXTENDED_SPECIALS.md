@@ -33,7 +33,7 @@ text banks); `bin` scans the binary (report `docs/extended_specials_binary.txt`)
 
 | Store | Where | Written by | Read by |
 |---|---|---|---|
-| Unit record +0x38-+0x43 | a character's 4 weapon slots x 3; a monster's 4 at +0x38-+0x3B (+0x3C-+0x43 are 0 for every monster on every disc) | `x033_weapon_skill` / `x031_weapon_skill` (`r[56 + n] = w[78 + n]`, x033.c 476, x031.c 480): the only writers for characters (SAVE_FORMAT.md 9); `x012_monster_init` (the 75-byte copy from the stats row) for monsters; S2's force-change scene (4.6) | `x013_specials` (0x060839D4, x013.c 1585: the candidates; X013 export 10, used by X017's class page), `x013_special_side` (0x06083AAC, x013.c 2259: which weapon slot holds the special shown) |
+| Unit record +0x38-+0x43 | a character's 4 weapon slots x 3; a monster's 4 at +0x38-+0x3B (+0x3C-+0x43 are 0 for every monster on every disc) | `x033_weapon_skill` / `x031_weapon_skill` (`r[56 + n] = w[78 + n]`, x033.c 476, x031.c 480): the only writers for characters (SAVE_FORMAT.md 9); `x012_monster_init` (the 75-byte copy from the stats row) for monsters; S2's prison scene writes item words in the +0x38-+0x43 of its backup records 149-161 (4.6) | `x013_specials` (0x060839D4, x013.c 1585: the candidates; X013 export 10, used by X017's class page), `x013_special_side` (0x06083AAC, x013.c 2259: which weapon slot holds the special shown) |
 | Unit record +0xAE | the weapon's special | `x002_recompute` (0x0602AB00, x002.c 1379 / 1407: item modifier kind 18, characters only) | the same two functions |
 | Class rows +78-+89 | X033 0x06079030, X031 0x0604D7F4 (123-byte rows, one per character and class) | the disc | the weapon-skill writers |
 | Monster stats rows +0x28-+0x2B | X019's rows (76 B), the wide ids' bank rows (`MBNK`, the 76-byte row at +8) | the disc / `tools/data/monsters.py` | `x012_monster_init` |
@@ -65,10 +65,10 @@ field, 91 call, 12 data, 26 other. By what the Extension does:
 | table by the id (phase 4) | 29 | X013 table A (4 sites), the lists (17), table E (1), X014 0x0609ACC4 and X044's copy, X045 0x060A0660, `x013_defence_pierce`, the merged tables |
 | names (phase 5) | 9 | X003 `x003_expand` code 24, X014 (5 arguments of type 7), X017 `x017_page_class`, X046 `x046_show_c4`, the text banks |
 | none (16/32 bits, full-width compares, not keyed by the id, not a special) | 203 | |
-| risk (4.6) | 5 | S2 `x1btl221.c` |
+| backup records' stash (4.6, no risk) | 5 | S2 `x1btl221.c` |
 
 **The engine reads a record's specials in two functions only**, and writes them in four. Every other place holds the id
-in 16 or 32 bits already. The scene C of the four discs names a record's specials in one file (S2 `x1btl221`, 4.6).
+in 16 or 32 bits already. The scene C of the four discs names a record's specials bytes in one file, for a purpose of its own (S2 `x1btl221`, 4.6).
 
 ### 1.3 Who uses the specials past 255 (`special_id_sites.py data`)
 
@@ -243,12 +243,14 @@ class specials come from data. A save made with the Extension and loaded in a bu
    at boot, never per battle.
 5. **X045's voice codes.** `x045_action` keys a special with 12 bits beside the codes 0x3DD-0x3E5 (and "225-249" for
    code 0x3DD). With the cap at 1024 the registry never assigns 0x3DD-0x3E5 (9 ids).
-6. **S2's force change (x1btl221) stashes items in the specials bytes.** When the receiver's four item slots are full,
-   S2's scene puts the item word at the departing character's +0x38 (+0x3A for the accessory) and four more words at
-   +0x3C-+0x43; later the six words go to the depot and are cleared (x1btl221.c 261-527). It does not touch +0x7F. On
-   the S3 engine the specials bytes are written only at a skill level, so those characters would show no learnt
-   specials until their next one *(unproven: whether S2's engine rebuilt them; a bug to check apart from this
-   Extension)*.
+6. **S2's prison scene (x1btl221) keeps items in the +0x38-+0x43 of its backup records, not of the characters'.**
+   Checked 16 Nov 2026 (`Work/analysis/s2_prison_stash_2026-11-16.md`; planted test on S3's X002): at the battle's init each
+   of the 13 characters' records is copied (record_backup + record_load) to a monster-pool record, 149-161 (0x95-0xA1), and
+   that copy's +0x38-+0x43 are cleared to be the overflow stash (six item words); only those copies are written there. A
+   character's own +0x38-+0x43 (the learnt specials) are never touched, so **no bug on the S3 engine**. The copies are never
+   deployed and no recompute or battle code reads their specials. It does not touch +0x7F. (The earlier reading, that the
+   stash was the departing character's own record, took the backup record for the character.)
+   A monster of the same battle in a slot from 149 would share the record, on S2's engine too.
 7. **Hard-coded ids.** All compare the full id (1.1): a wide id behaves as a generic special. The close-view rule
    (`> 19`) gives every wide id the close view, as most specials.
 8. **Table E's key 0x103** (1.5 item 6): unreached; phase 4 keeps it so.

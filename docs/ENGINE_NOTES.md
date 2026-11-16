@@ -4544,10 +4544,13 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   only by `x013_special_fx`, so its key 0x103 is reached only by a special 0x103.
 - (binary) **Record +0x7F is never read or written as a byte**; the 21 accesses that cover it are 32-bit reads of +0x7C
   masked with 0xFF00FF00 (X007 `x007_player_turn`, S3 X1BTL306/308/316/317/319/320, S2 X1BTL222/224 and its library).
-- (code) **S2's force change (X1BTL221) uses the departing characters' +0x38-+0x43 as six item words**: an item that
-  does not fit the receiver's four slots goes there, and the six words go to the depot and are cleared later. On S3's
-  engine those characters' learnt specials would then read 0 until their next skill level *(unproven: whether S2's own
-  engine rebuilt them)*.
+- (code + planted test, 16 Nov 2026) **S2's Saraband Prison (X1BTL221) keeps its backup in monster-pool records 149-161.**
+  Slot 4 (0x0605E8D4) copies the 13 force characters' records (20-26, 28-30, 33-35) to records 149-161 (X002 exports 34 and
+  35 through unit 127) and clears the copies' +0x38-+0x43, which the item merge (0x0605E50C) and the victory slot (0x0605EA7C)
+  then use as six overflow item words (weapon, accessory, 4 pack words). The characters' own +0x38-+0x43 (learnt
+  specials) are never written: no clash on S3's engine. The 10 prisoners (21, 23-26, 28-30, 33, 34) lose weapon,
+  accessory and pack at init; Egress and defeat (slots 11, 10) copy the backup's items back whole (stats, level, EXP kept: the
+  prison glitch); the victory slot merges them. See Work/analysis/s2_prison_stash_2026-11-16.md.
 
 ## Coloured Friendships: the support markers (code + Beetle, 16 Nov 2026; option COLOURED_FRIENDSHIPS)
 
