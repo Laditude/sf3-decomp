@@ -1,0 +1,14 @@
+{
+  "format": 2,
+  "id": "prison-glitch-fix",
+  "kind": "mod",
+  "status": "planned",
+  "order": 60,
+  "applies_to": [
+    "S2"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-decided": "16 Nov 2026 (the user): the S2 prison glitch becomes a bug fix, provided it's stable (Work/analysis/s2_prison_stash_2026-11-16.md): a stat booster used in the prison stays used after Egress; whether items found in the prison stay after Egress is part of the same fix (to settle when building)."
+}
