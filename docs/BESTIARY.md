@@ -16,15 +16,14 @@ facts and its state, so that a fresh session can carry on.
 | 5. "Met so far" (battle-won flags) and its test (`emu/bestiary_test.py`); the catalog item available, README row, ENGINE_NOTES | done | 7d040aa |
 | 6. Earth on the main page between Wind and Light (the record's MAGIC order; the user, 16 Nov; shots in `Work/analysis/bestiary_all_games_2026-11-16`) | done | 2d097eb |
 | 7. S1 (the user, 16 Nov: "the Bestiary for all games"): the data tool per scenario (`--scenario S1/S2/PD`), S1's lists made; S1's HQ has no bookcase: **the user's design call** (below, "S1") | lists done, the way in waits | 8931e3a |
-| 8. S2 (Definitive S2, on S3's engine): its 13 HQ scenes, its block and map, the bank's swap (`banks_build.py`), the overlay's bank alias pairs and its two internal calls placed per build; tested (below, "S2") | done | the commit "HQ Bestiary for all games, S2 ..." |
-| 9. The PD | next | |
+| 8. S2 (Definitive S2, on S3's engine): its 13 HQ scenes, its block and map, the bank's swap (`banks_build.py`), the overlay's bank alias pairs and its two internal calls placed per build; tested (below, "S2") | done | 06075c9 |
+| 9. The PD: its list made (`--scenario PD`); no HQ: **the user's design call** (below, "The PD"); the PD Standalone doesn't boot yet | list done, the way in waits | the commit "HQ Bestiary for all games, the PD ..." |
 
 Built and tested on S3 (16 Nov 2026): the results are in `decomp/README.md`'s `HQ_BESTIARY` row, the screens against
 the mockups in `Work/analysis/bestiary_build_2026-11-16/index.html`.
 
 Next:
-- The PD (no HQ: the user's call).
-- S1's way in, once the user has chosen (below).
+- S1's and the PD's ways in, once the user has chosen (below).
 - Definitive S2's image with the switch through the whole scenario pipeline: `banks_build.py` (`copy`, `new modules
   --opt`, `relink`, `new S2 --opt`, `banks`, `image`, each with `--switches ...,HQ_BESTIARY --scenario S2`); `banks`
   stops today on the X007 room with the Definitive set (SCENARIO_BANKS.md 14), not on the Bestiary.
@@ -202,6 +201,21 @@ PD's). Its only examine cell is (27, 32), type 4 id 1, which X1STRI_H's and X1AS
 S1's lists, ready for any of them (`--scenario S1`): 6 chapters (the cards end them after battles 105, 110, 115, 120,
 124), 16 / 17 / 20 / 18 / 11 / 24 entries. Its battle ids 0x79-0x7B (X1BTL113's second id, X1BTL198, X1BTL199) are
 listed as ids.
+
+### The PD: no HQ (the user's design call)
+
+The Premium Disc has no HQ and no field: its scenes are the Mode Select's (the main menu X1OPPREM, the Special Battles
+on PD_MAP.MPD, the character viewer X1KANSHO, the illustrations, the movies, the sound test, the Scenario III backup
+data). The PD Standalone (docs/PD_STANDALONE.md) is in phase 1 and doesn't boot yet, so nothing can be built or run on
+it now. Its list (`--scenario PD`): the ten Special Battles' 32 monsters, Lv 16-99, one list (no title cards). Options:
+1. **A Mode Select entry** ("Bestiary" on the main menu): the Special Battles' monsters, one list or a page per battle.
+2. **In the character viewer**: a monster section beside the characters.
+3. **No Bestiary on the PD.**
+And with any of them, which monsters show: those of the Special Battles won (their won flags, 0x380 + 0x79-0x7F,
+0x23-0x25: whether the PD's save keeps them is unproven), or all of them (a bonus disc's gallery). Note: the PD's
+scene table gives Special Battles 1-3 the ids 0x79-0x7B, which are S1's too (S1's X1BTL113 second id, X1BTL198,
+X1BTL199); SCENARIO_BANKS.md 2 lists the PD's as 0x23-0x28 and 0x7C-0x7F, so a combined Definitive needs those
+checked before any "met" rule shares the flags.
 
 ## Limits
 
