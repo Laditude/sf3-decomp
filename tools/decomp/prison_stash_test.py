@@ -186,7 +186,8 @@ def prison_run(scene_path, path):
       35 (never stripped, nibble 0): nothing done
     path 'egress' (slot 11, 0x0605EB3C), 'defeat' (slot 10, 0x0605EB14) or 'victory' (slot 9, 0x0605EA7C).
     Returns ({character: (weapon, accessory, 4 items, max HP)}, {character: its backup's stash words},
-    {kind: depot count}, {character: force nibble}) after the slot, and the records just before it."""
+    {kind: depot count}, {character: force nibble}) after the slot, the records just before it, and
+    {character: (its backup's six things, its backup's stash words, flag 0x2A0+index set)} just before it."""
     cpu = build(scene_path)
     w = World(cpu, real_items=True)
     for i in A:
@@ -213,6 +214,8 @@ def prison_run(scene_path, path):
     setw(cpu, 30, 0x2C, [173, 174, 175, 176, 177, 178])
     cpu.ww(REC(33) + 0x10, 50 + 33 + 5)
     before = {i: tuple(rec(cpu, i, 0x2C, 6)) + (cpu.rw(REC(i) + 0x10),) for i in A}
+    backups = {i: (tuple(rec(cpu, b, 0x2C, 6)), tuple(rec(cpu, b, 0x38, 6)), (0x2A0 + n) in w.flags)
+               for n, (i, b) in enumerate(zip(A, B))}
     if path == 'victory':
         cpu.call(0x0605EA7C, sp=SP)
     else:
@@ -221,7 +224,46 @@ def prison_run(scene_path, path):
     stash = {i: tuple(rec(cpu, b, 0x38, 6)) for i, b in zip(A, B)}
     kinds = sorted({k for i in A for k in orig_of(i) if k} | set(FOUND))
     depot = {k: struct.unpack('>i', struct.pack('>I', cpu.call(X002_COUNT, DEPOT, k, sp=SP)))[0] for k in kinds}
-    return recs, stash, depot, dict(w.nib), before
+    return recs, stash, depot, dict(w.nib), before, backups
+
+
+def victory_check(chk, off, soff, doff, on, son, don, nib, before, backups, full):
+    """victory (slot 9: 0x0605F1CC gives back the things of every prisoner still in the force whose flag 0x2A0+index
+    is clear, then 0x0605EA7C sends the stash of the flagged to HQ). The user, 16 Nov 2026: "Overflow to HQ also":
+    on, a prisoner given his things back only at victory sends what didn't fit his bag to HQ too; off (the original) it
+    stays in the backup record, lost. The key stays as the reclaim keeps it ("Keep the key")."""
+    from collections import Counter
+    late = [i for i in A if i not in (20, 22, 35) and not backups[i][2] and nib[i] in (2, 10)]
+    flagged = [i for i in A if i not in (20, 22, 35) and backups[i][2]]
+    words = lambda ws: Counter(k for k in ws if k)
+    gain = lambda d: Counter({k: v - full.get(k, 0) for k, v in d.items() if v - full.get(k, 0)})
+    held = lambda r: words(k for i in A for k in r[i][:6])
+    chk('victory: records and stashes the same, on and off (the option changes only what HQ gets)', (on, son) == (off, soff))
+    chk(f'victory: the prisoners given their things back only at victory: {late} (flag clear, in the force); '
+        f'flagged: {flagged} (24 by the init, force nibble 0)', late == [23, 25, 26, 30, 33, 34] and flagged == [21, 24, 28, 29])
+    stash_late = words(k for i in late for k in son[i])
+    stash_flag = words(k for i in flagged for k in son[i])
+    refused = Counter({k: v for k, v in (stash_late + stash_flag).items() if k in full})
+    chk('victory: off, HQ gets the stashes of the flagged only (the original): ' + str(sorted(gain(doff).elements())),
+        gain(doff) == stash_flag - Counter({k: v for k, v in stash_flag.items() if k in full}))
+    chk('victory: on, HQ also gets what didn\'t fit the bags of those given their things back at victory: '
+        + str(sorted((gain(don) - gain(doff)).elements())), gain(don) - gain(doff) == stash_late - refused
+        and gain(doff) - gain(don) == Counter())
+    world = held(before) + words(k for i in late for k in backups[i][0]) + words(k for i in flagged for k in backups[i][1])
+    chk('victory: on, nothing lost but what HQ refuses with the bag full (as the merge\'s rule): every item before the '
+        'slot (records, the backups of those given back now, the stashes) is in a record or HQ; refused '
+        + str(sorted(refused.elements())), held(on) + gain(don) + refused == world)
+    chk('victory: off, the stashes of those given back at victory lost: ' + str(sorted(stash_late.elements())),
+        held(off) + gain(doff) + stash_late + Counter({k: v for k, v in stash_flag.items() if k in full}) == world)
+    chk('victory: on, 23 (a full pack, things back only now): 162 and 163 to HQ (off: lost)',
+        don[162] == 1 and don[163] == 1 and doff[162] == 0 and doff[163] == 0 and on[23][:6] == tuple(orig_of(23)))
+    chk('victory: on, 34 (holds the key, things back only now): the key stays in its bag, its own item that didn\'t '
+        'fit to HQ', KEY in on[34][2:6] and set(orig_of(34)) - set(on[34][:6]) == {k for k in son[34] if k}
+        and all(don[k] == 1 for k in son[34] if k))
+    for i in late:
+        print(f'info victory on, {i}: own {orig_of(i)}, held before {list(before[i][:6])}, after {list(on[i][:6])}, '
+              f'to HQ {[k for k in son[i] if k and k not in full]}' +
+              (f', refused by HQ (bag full) {[k for k in son[i] if k in full]}' if any(k in full for k in son[i]) else ''))
 
 
 def fix_check(off_path, on_path):
@@ -237,16 +279,13 @@ def fix_check(off_path, on_path):
     sent = {162, 163, 164, 165, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, KEY}     # on: to HQ, one each
     res = {}
     for path in ('egress', 'defeat', 'victory'):
-        off, soff, doff, noff, boff = prison_run(off_path, path)
-        on, son, don, non, bon = prison_run(on_path, path)
+        off, soff, doff, noff, boff, kbo = prison_run(off_path, path)
+        on, son, don, non, bon, kbn = prison_run(on_path, path)
         res[path] = (on, son, don, non)
-        chk(f'{path}: the planted state before the slot is the same, on and off', bon == boff)
+        chk(f'{path}: the planted state before the slot is the same, on and off', bon == boff and kbn == kbo)
         chk(f'{path}: force nibbles the same, on and off (prisoners in the force parked: 3)', non == noff)
         if path == 'victory':
-            chk('victory: records, stashes and the depot the same, on and off', (on, son, don) == (off, soff, doff))
-            lost = [k for k in (162, 163) if k not in sum((list(on[i][:6]) for i in A), []) and don[k] == 0]
-            print(f'info victory (original and option): 23\'s found {lost} are in no record and not in HQ '
-                  '(given back at victory by 0x0605F1CC, its flag clear, so 0x0605EA7C skips its stash)')
+            victory_check(chk, off, soff, doff, on, son, don, non, bon, kbn, full)
             continue
         base = {k: (full.get(k, 0)) for k in doff}
         chk(f'{path}: off, the depot untouched; everyone gets the backup (the glitch: used boosters of 20 and 21 back, '

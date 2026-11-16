@@ -612,9 +612,12 @@
  * victory slot sends the stash); an item HQ refuses (its count full) takes a free slot first, else it is left out: the
  * backup's own things never make way for a found one. One corner is left: the reclaim keeps the Saraband Key (0xE5) in
  * the bag and stashes one of the backup's items instead; held key, full bag and HQ refusing that item, it is left out.
- * Victory unchanged. The user, 16 Nov 2026 ("Merge with any overflow going to HQ, and if that's not possible then their
- * originally-held items take priority"). BUGS_AND_FIXES; catalog bug-fixes/prison-glitch-fix.json. Scene C. Definitive,
- * in the presets */
+ * Victory (0x0605F1CC, before the slot's depot sends): a prisoner whose things come back only there gets flag
+ * 0x2A0+index as the field's reclaim gives it, so the slot sends what didn't fit his bag (the stash) to HQ, where the
+ * original lost it. The Saraband Key stays as the reclaim keeps it. The user, 16 Nov 2026 ("Merge with any overflow going
+ * to HQ, and if that's not possible then their originally-held items take priority"; "1. Keep the key, it's required to
+ * access the prison again if egressing. 2. Overflow to HQ also."). BUGS_AND_FIXES; catalog
+ * bug-fixes/prison-glitch-fix.json. Scene C. Definitive, in the presets */
 #ifndef OPT_FIX_PRISON_GLITCH
 #define OPT_FIX_PRISON_GLITCH 0
 #endif
