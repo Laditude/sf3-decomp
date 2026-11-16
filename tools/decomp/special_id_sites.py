@@ -393,18 +393,35 @@ def imm_events(word, lit_long, code):
     return out
 
 
-def funcs_of_blob(data, base):
+def funcs_of_blob(data, base, extra=()):
     m = disasm.Module(data, base)
-    m.find_functions()
+    m.find_functions(extra=[a for a in extra if base <= a < base + len(data)])
     return {e: sorted(f['code']) for e, f in m.funcs.items()}
 
 
-def scan_blob(disc, name, data, base, kind):
+def known_entries(name, setup):
+    """the function entries the finder may miss (a leaf with no prologue reached by jsr through a literal, as
+    x013_special_fx): the .setup's FUNC lines and every ORIG(0x...) / LIB(.., 0x...) address of the module's C"""
+    out = set()
+    if setup and os.path.exists(setup):
+        for ln in open(setup, encoding='utf-8'):
+            if ln.startswith('FUNC '): out.add(int(ln.split()[1], 16))
+    stem = os.path.splitext(os.path.basename(name))[0].lower()
+    d = os.path.join(ROOT, 'decomp', 's3', 'effect' if name.startswith('effect/') else '')
+    for fn in os.listdir(d):
+        if fn.endswith('.c') and (fn[:-2] == stem or fn.startswith(stem + '_') or fn.startswith('lib')):
+            for m in re.finditer(r'\b(?:ORIG\(|LIB\(\s*\w+\s*,\s*)(0x[0-9A-Fa-f]{8})', open(os.path.join(d, fn), encoding='utf-8',
+                                                                                         errors='replace').read()):
+                out.add(int(m.group(1), 16))
+    return out
+
+
+def scan_blob(disc, name, data, base, kind, extra=()):
     wk = msi.module_walker(data, base)
     word = lambda pc: struct.unpack_from('>H', data, pc - base)[0]
     lit_long = lambda a: struct.unpack_from('>I', data, a - base)[0] if base <= a < base + len(data) - 3 else 0
     res = []
-    for e, code in sorted(funcs_of_blob(data, base).items()):
+    for e, code in sorted(funcs_of_blob(data, base, extra).items()):
         ev = walk_events(wk, code) + literal_events(word, lit_long, code) + imm_events(word, lit_long, code)
         res.append(dict(disc=disc, file=name, addr=e, size=2 * len(code), status='original image', events=ev, kind=kind))
     return res
@@ -415,12 +432,14 @@ def scan_engine():
     s3 = os.path.join(WORK, 'S3')
     for fn in sorted(os.listdir(s3)):
         if not fn.endswith('.BIN') or not os.path.exists(os.path.join(s3, fn + '.setup')): continue
-        base = msi.setup_base(os.path.join(s3, fn + '.setup'))
-        res += scan_blob('S3', fn, open(os.path.join(s3, fn), 'rb').read(), base, 'engine')
+        setup = os.path.join(s3, fn + '.setup')
+        base = msi.setup_base(setup)
+        res += scan_blob('S3', fn, open(os.path.join(s3, fn), 'rb').read(), base, 'engine', known_entries(fn, setup))
     ed = os.path.join(s3, 'effect')
     for fn in sorted(os.listdir(ed)):
         if fn.endswith('.BIN'):
-            res += scan_blob('S3', 'effect/' + fn, open(os.path.join(ed, fn), 'rb').read(), 0x06048D00, 'effect')
+            res += scan_blob('S3', 'effect/' + fn, open(os.path.join(ed, fn), 'rb').read(), 0x06048D00, 'effect',
+                             known_entries('effect/' + fn, None))
     return res
 
 
