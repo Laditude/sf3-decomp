@@ -928,6 +928,8 @@ msg.build.this_copies_your_disc_and_puts	This copies your disc and puts the rebu
 msg.build.this_copy_of_the_builder_can	This copy of the builder can't build images yet: it needs the SF3Sync project folder.
 msg.build.writing_the_rebuilt_spell_effects_stopped	Writing the rebuilt spell effects stopped with an error.
 msg.build.your_scenario_3_image_has_no	Your Scenario 3 image has no .cue file beside it; the build needs one.
+msg.check.cart_4mb	(With the 4 MB RAM cartridge in.)
+msg.check.cart_none	(Without the RAM cartridge.)
 msg.check.debug_byte_debug	Debug byte {debug}.
 msg.check.did_not_reach_scene	Did not reach scene {want} in {frames} frames (stopped in scene {scene}, entry {entry}).
 msg.check.did_not_reach_the_title_screen	Did not reach the title screen in {frames} frames (stopped in scene {scene}, entry {entry}).

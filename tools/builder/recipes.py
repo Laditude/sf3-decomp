@@ -750,7 +750,7 @@ def banks_run(job, plan, ctx):
     if info_.get('cart'): job.say(wording.t('msg.build.banks.needs_cart'))
     sd = os.path.join(banks, 'new_opt', scen)                       # (as the S3 recipe's record: {disc: [names]})
     plan['rebuilt_scenes'] = {scen: sorted(f[:-4] for f in os.listdir(sd) if f.startswith('X1') and f.endswith('.BIN'))}
-    write_record(prefix, plan, ctx)
+    write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')))
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t), 'needs_cart': bool(info_.get('cart'))}
     job.say(wording.t('msg.build.banks.done', minutes=round((time.time() - t) / 60), name=os.path.basename(prefix)), 'ok')
 
@@ -794,7 +794,9 @@ def info(name):
     return r['info']() if r and 'info' in r else []
 
 
-def write_record(prefix, plan, ctx):
+def write_record(prefix, plan, ctx, needs_cart=None):
+    """the image's build record (<prefix>.sf3sync.json). NEEDS_CART (the Definitive Standalone S1 / S2 recipe, 16 Nov
+    2026): whether the image needs the 4 MB RAM cartridge (GFS's directory table on it); boot_check.py's default"""
     cat = ctx['catalog']
     rec = {'format': 1, 'builder': app_paths.VERSION, 'built': datetime.datetime.now().isoformat(timespec='seconds'),
            'image': os.path.basename(prefix) + '.cue', 'template': plan['template'],
@@ -805,6 +807,7 @@ def write_record(prefix, plan, ctx):
            'known_issues': plan.get('known_issues'),
            'discs': {s: {k: d.get(k) for k in ('product', 'version', 'title', 'translated', 'translation_version')}
                      for s, d in ctx['discs'].items() if s in [x['slot'] for x in plan['discs']]}}
+    if needs_cart is not None: rec['needs_cart'] = needs_cart
     with open(prefix + RECORD_EXT, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(rec, f, indent=1)
 
