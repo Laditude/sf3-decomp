@@ -1,8 +1,9 @@
 // The RAM / storage threshold bars of the Mods step: four compact cells that follow every choice (they redraw when the
 // plan does). Main memory, the 4 MB RAM cartridge, the save size (against the internal memory and the backup cartridge)
 // and the disc image (against a 74 and an 80 minute CD-R). A bar is amber from 85 % of its limit and red over it.
+// Under them the code space bars (mountCodeBars): each engine part's room for code, the same cells.
 
-import { h, clear, fmtNum } from '../dom.js';
+import { h, clear, fmtNum, pref } from '../dom.js';
 import { store } from '../store.js';
 import { withTip } from './common.js';
 import { t } from '../wording.js';
@@ -97,6 +98,66 @@ export function mountBars(root) {
         `limits.disc: ${v} MiB of ${CD74} / ${CD80}${disc.estimate ? ' (estimate from docs/DISC_BUDGET.md)' : ''}`], worst(v / CD80)));
     }
     clear(root, cells);
+  }
+  ['plan', 'catalog'].forEach(ev => store.on(ev, render));
+  render();
+}
+
+// ---- code space (16 Nov 2026): each engine part's room for code, like the bars above. The plan's code_space (catalog.py
+// code_space, estimated from data/codespace.json) gives every part (1ST, the X modules, the libraries, an EFFECT.BIN
+// block a switch touches): what the choices' code takes of the room the project's own C leaves free. The fullest four that
+// the choices change are shown; "Show all" opens every part. A part with no room is red and its tip names what to turn off
+// (the plan's warning for it); nothing is turned off for the player.
+const CODE_FEW = 4;
+
+function codeCell(u, plan) {
+  const level = u.fits === false ? 'over' : u.fill >= AMBER ? 'near' : 'fine';
+  const issue = (plan.issues || []).find(x => x.codespace === u.id);
+  const val = u.fits === false ? t('ui.codespace.no_room') : ratio(u.taken, u.spare, true);
+  const by = (u.by || []).map(i => (store.item(i) || {}).name || i);
+  const plain = u.fits === false ? (issue ? issue.text : t('ui.codespace.no_room_tip', { unit: u.id, name: u.name }))
+    : u.touched ? t('ui.codespace.cell_tip', { unit: u.id, name: u.name, taken: fmtBytes(u.taken), spare: fmtBytes(u.spare),
+        room: fmtBytes(u.room), largest: fmtBytes(u.largest ?? 0), by: by.join(', ') || t('ui.common.none') })
+    : t('ui.codespace.cell_tip_untouched', { unit: u.id, name: u.name, spare: fmtBytes(u.spare), room: fmtBytes(u.room) });
+  const tech = `code_space.${u.id}: takes ${u.taken} of ${u.spare} spare bytes (room ${u.room}, free ${u.free}, largest ${u.largest ?? '?'})`
+    + (u.switches.length ? `; switches ${u.switches.join(', ')}` : '') + (u.stuck.length ? `; no place for ${u.stuck.join(', ')}` : '')
+    + (u.unknown && u.unknown.length ? `; not measured: ${u.unknown.join(', ')}` : '')
+    + ((plan.code_space.stale || []).includes(u.id) ? '; measurement out of date (python -I tools/decomp/codespace.py)' : '')
+    + ' (estimate)';
+  const el = h('div', { class: 'tcell ' + level + (u.touched ? '' : ' untouched'), tabindex: '0', dataset: { unit: u.id } },
+    h('div', { class: 'tcell-title' }, h('span', { class: 'tcode-id' }, u.id), ' ', h('span', { class: 'tcode-name' }, u.name)),
+    h('div', { class: 'tcell-row' },
+      h('div', { class: 'tcell-top' }, h('span', { class: 'tcell-cap' }, t('ui.codespace.spare_used')), h('span', { class: 'tcell-val' }, val)),
+      bar(u.fits === false ? Math.max(u.taken, u.spare + 1) : u.taken, u.spare || 1, t('ui.codespace.the_spare_room_of_unit', { unit: u.id }))));
+  return withTip(el, plain, tech);
+}
+
+export function mountCodeBars(root) {
+  let all = pref.get('codeAll', false);
+  function render() {
+    const plan = store.currentPlan();
+    const cs = plan && plan.code_space;
+    if (!cs) return clear(root);
+    if (!cs.measured) return clear(root, h('div', { class: 'tcode-head' }, h('span', { class: 'tcell-title' }, t('ui.codespace.code_space')),
+      h('span', { class: 'small muted' }, t('ui.codespace.not_measured'))));
+    const units = cs.units;
+    const touched = units.filter(u => u.touched), over = units.filter(u => u.fits === false);
+    const shown = all ? units : touched.slice(0, CODE_FEW);
+    const note = over.length ? t(over.length === 1 ? 'ui.codespace.n_parts_full_one' : 'ui.codespace.n_parts_full', { count: over.length })
+      : touched.length ? t(touched.length === 1 ? 'ui.codespace.n_parts_changed_one' : 'ui.codespace.n_parts_changed', { count: touched.length })
+      : t('ui.codespace.nothing_changed');
+    const stale = (cs.stale || []).length;
+    clear(root,
+      h('div', { class: 'tcode-head' },
+        h('span', { class: 'tcell-title' }, t('ui.codespace.code_space')),
+        withTip(h('span', { class: 'small tcode-note ' + (over.length ? 'tcode-bad' : 'muted'), tabindex: '0' }, note),
+          t('ui.codespace.estimate_note'), `data/codespace.json, measured ${cs.made || '?'} (tools/decomp/codespace.py); the plan's code_space`),
+        stale ? withTip(h('span', { class: 'badge warn small', tabindex: '0' }, t('ui.codespace.out_of_date')),
+          t('ui.codespace.out_of_date_tip', { count: stale }), `stale: ${cs.stale.join(', ')}; python -I tools/decomp/codespace.py`) : null,
+        units.length > shown.length || all ? h('button', { class: 'linkbtn small', type: 'button', 'aria-expanded': String(all),
+          onclick: () => { all = !all; pref.set('codeAll', all); render(); } },
+          all ? t('ui.codespace.show_fewer') : t('ui.codespace.show_all', { count: units.length })) : null),
+      shown.length ? h('div', { class: 'tbars tcode-cells' }, shown.map(u => codeCell(u, plan))) : null);
   }
   ['plan', 'catalog'].forEach(ev => store.on(ev, render));
   render();

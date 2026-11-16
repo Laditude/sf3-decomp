@@ -321,6 +321,23 @@ cartridge and a backup cartridge both need the Saturn's one slot), the image siz
 in one table, `EMULATOR_ONLY` in `catalog.py` (the cartridge: its bus set-up for real hardware isn't done yet; the
 emulator target): delete a row when hardware support lands.
 
+**Code space (`plan.code_space`, 16 Nov 2026).** Each engine module (1ST, the X modules, the libraries) and each
+EFFECT.BIN block a switch touches has fixed room for its C in the packed build (`hybrid.py --pack --pack-keep`).
+`tools/decomp/codespace.py` measures it by building (no switch, each switch alone, each value of a valued switch, each
+pair of switches that change one function) into `tools/builder/data/codespace.json`, shipped with the builder; `--check`
+lists the units whose C, included headers or build tools changed since. `tools/builder/codespace.py` estimates a choice:
+each function's measured size changes added up and corrected by the pairs, then hybrid.py's own placement (`pack_slots`,
+--pack-keep's rule) run on them; a unit has no room when a function carrying switch code finds no place. `plan.code_space`
+is `{measured, estimate, made, stale: [units], units: [{id, name, kind, touched, fits, taken, spare, room, free, largest,
+fill, switches, unknown, need, stuck, by: [item ids adding code to it], advice}]}` (fullest touched first); `taken` is what
+the switches take of `spare`, the free bytes with no switch on. For a unit with no room the plan adds a `warn` issue
+(`codespace: <unit>`) naming what to turn off (`catalog.space_advice` / `codespace.advise`): never the locked items (Core,
+the Extensions, the template's own), first the optional sections' items (any one that makes room, the largest first, else a
+set together), Core's quality of life only when those can't; `item` and `fix.disable` are the first named. When the locked
+items alone don't fit the warning says so, with no item. The build (`recipes.build_with_switches`, `build_effects`) turns
+the packer's own refusal into the same advice (`recipes.no_room`, `msg.build.no_room_*`). Nothing is turned off by the
+builder.
+
 **Known issues (`plan.known_issues`).** `docs/bugs.csv` lists the original game's bugs (columns id, title, scenarios,
 status `fixed-by-option` / `left` / `candidate` / `parked`, option, notes, and an anchor into `BUGS_AND_FIXES.md`; the
 header of `tools/bugs_check.py` explains each). The plan lists `original`: the rows whose scenarios the build holds and whose
