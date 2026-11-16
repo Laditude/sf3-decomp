@@ -1,9 +1,49 @@
 /* X1DLMA_J.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "hq_bestiary.h"     /* OPT_HQ_BESTIARY: the bookcase's back opens the Bestiary */
+#if OPT_HQ_BESTIARY
+/* the bookcase's talk entry (the first of each talk table) without its facing check: HQ_BOOK_SIDE() sorts it */
+DATA_AT(0x06062742) const u8 hqb_who_06062740[2] = HQB_WHO_BYTES;
+DATA_AT(0x060628DA) const u8 hqb_who_060628D8[2] = HQB_WHO_BYTES;
+#endif
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
+
+/* the records question (the bookcase's front): lib_scnpipe.c's sc_dlma2j_0605E06C (X1DLMA2J and X1DLMA_J share it) as
+ * this file's own function, so that the switch's check is in the file's C (a library may not test a switch) */
+ORIG(0x0605E080) void dlmaj_records(void)
+{
+  int iVar1;
+  
+#if OPT_HQ_BESTIARY
+  if (HQ_BOOK_SIDE()) return;    /* the back: the Bestiary; a side: the field menu */
+#endif
+  x002_cutscene_begin();
+  s1st_file_load(0x300,0);
+  s1st_file_load(0x1da,0);
+  (*(volatile u32 *)0x06023B04) = 0x9d3;
+  x022_say(-1,0x80);
+  while ((*(volatile u16 *)0x060214AC) != 0) {
+    s1st_wait_frames(1);
+  }
+  iVar1 = (*(gh_code *)0x606809c)(0);
+  x003_windows_close_all();
+  if (iVar1 == 0) {
+    s1st_file_load(0x300,0x200000);
+    s1st_file_load(0x1da,0x6078000);
+    s1st_load_wait();
+    x033_new_game();
+    x002_scene_load_files(0x5d);
+    s1st_load_wait();
+  }
+  else {
+    ((s32 (*)())FN1ST(0x06011F7C))();
+  }
+  x002_cutscene_end();
+  return;
+}
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define f_0605EC10 ((s32 (*)())FN(0x0605EC10))

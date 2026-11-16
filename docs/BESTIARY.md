@@ -9,9 +9,9 @@ facts and its state, so that a fresh session can carry on.
 
 | Part | State | Commit |
 |---|---|---|
-| 1. The data tool (`tools/data/bestiary.py`) | in progress | |
-| 2. The bookcase (S3HONJ.MPD's back panel) | to do | |
-| 3. The screen (overlay `decomp/s3/bestiary.c`, the HQ scenes' examine event) | to do | |
+| 1. The data tool (`tools/data/bestiary.py`) | done | 2479be7 |
+| 2. The bookcase: its back's books (S3HONJ.MPD), the HQ scenes' examine event, the switch, the overlay's build (`tools/decomp/bestiary_build.py`, an empty overlay), the builder's step (`recipes.build_bestiary`) | done | this commit |
+| 3. The screen (overlay `decomp/s3/bestiary.c`) | to do | |
 | 4. The record (STATUS / MAGIC / ITEM) | to do | |
 | 5. "Met so far" (battle-won flags) | to do | |
 

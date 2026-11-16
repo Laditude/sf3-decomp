@@ -2,6 +2,11 @@
  * 62 once flag 0xC4B is set; actor 45) and their menus (X026, file 0x1DB at 0x06078000), new members joining the
  * HQ's figures, and the "start a new game" question. X1BEERJI's HQ has twins of most of these with other messages. */
 #include "scene.h"
+#include "hq_bestiary.h"     /* OPT_HQ_BESTIARY: the bookcase's back opens the Bestiary */
+#if OPT_HQ_BESTIARY
+/* the bookcase's talk entry (the first of each talk table) without its facing check: HQ_BOOK_SIDE() sorts it */
+DATA_AT(0x060622B2) const u8 hqb_who_060622B0[2] = HQB_WHO_BYTES;
+#endif
 
 #define asph_load_flush     CALLF(FN1ST(0x06011F7C), void, (void))        /* 1ST: the loads given up */
 #define asph_yes_no         CALLF(0x0606809C, s32, (s32))          /* X021 export 0: the yes/no window, 0 yes */
@@ -30,6 +35,9 @@ ORIG(0x0605E080) void asph_new_game(void)
 {
     s32 r;
 
+#if OPT_HQ_BESTIARY
+    if (HQ_BOOK_SIDE()) return;    /* the back: the Bestiary; a side: the field menu */
+#endif
     x002_cutscene_begin();
     s1st_file_load(0x300, 0);
     s1st_file_load(0x1DA, 0);

@@ -413,7 +413,7 @@ item.horizon-scroll-fix.summary	The horizon's line scroll on a battle scene's fi
 item.hq-accessory.description	Adds an accessory kiosk to the HQ.
 item.hq-accessory.name	HQ Accessory
 item.hq-accessory.summary	Adds an accessory kiosk to the HQ.
-item.hq-bestiary.description	The back of the HQ bookshelf changes from a wooden panel to a shelf full of books, and examining it opens the Bestiary: the monsters met, split into chapters (left and right change the chapter). The enemies' names are listed on the left in ascending level order within the chapter, and the chosen one's status page is on the right.
+item.hq-bestiary.description	The back of the HQ bookcase shows a shelf of books, and examining it opens the Bestiary: the monsters met, chapter by chapter (left and right change the chapter), each chapter's in level order; one not met yet shows as ?????. The chosen monster's page shows its portrait, its walk, its stats, magic, equipment and drop, and its resistances; A or C opens its full record (STATUS, MAGIC, ITEM). A monster counts as met once a battle it is placed in has been won: nothing new is saved.
 item.hq-bestiary.name	HQ Bestiary
 item.hq-bestiary.summary	A monster book at HQ, read from a bookshelf.
 item.hq-blacksmith.description	Adds a blacksmith kiosk to the HQ.
@@ -831,6 +831,7 @@ msg.build.engine_parts	{count} engine parts
 msg.build.engine_parts_one	{count} engine part
 msg.build.image_written_replaced_of_its_files	Image written: {replaced} of its {files} files replaced by the rebuilt ones.
 msg.build.label_hasn_t_been_compiled_on	{label} hasn't been compiled on this computer yet.
+msg.build.making_the_bestiary	Making the HQ Bestiary from your disc (its chapters, the screen, the bookcase).
 msg.build.name_can_t_be_built_into	{name} can't be built into this template yet: this builder only applies the engine switches.
 msg.build.not_compiled_yet	not compiled yet
 msg.build.part_rebuilt	{part} rebuilt.
@@ -842,6 +843,7 @@ msg.build.rebuilding_the_engine_parts_stopped_with	Rebuilding the engine parts s
 msg.build.rebuilding_the_scene_files_stopped_with	Rebuilding the scene files stopped with an error. The lines above say where.
 msg.build.rebuilding_the_spell_effects_stopped_with	Rebuilding the spell effects stopped with an error. The lines above say where.
 msg.build.rebuilt_game_ready_scenes_scene_files	Rebuilt game ready: {scenes} scene files and {parts} engine parts. Writing the image...
+msg.build.the_bestiary_could_not_be_made	The HQ Bestiary could not be made. Turn that change off, or tell the developer.
 msg.build.the_build_ended_but_no_image	The build ended but no image was written.
 msg.build.the_build_stopped_with_an_error	The build stopped with an error. The lines above say where.
 msg.build.the_image_tool	The image tool
