@@ -1777,6 +1777,28 @@ ORIG(0x0603882C) s32 x003_fp_kind(s32 battle)
 }
 #endif
 
+#if OPT_EXTENDED_SPECIALS
+/* OPT_EXTENDED_SPECIALS (docs/EXTENDED_SPECIALS.md): the two readers of the specials past 255 that X013 calls (registry_specials.h
+ * SPEC_FULL, SPEC_ROW), here in the dead tail of x003_task's slot, before FIRST_PERSON's helpers: X013's tails have no room left
+ * with every switch, and X003 is resident wherever X013 runs. The full special k of a unit's record (k = 0-11 the record's twelve,
+ * 12 the weapon's): a monster's first four with their high bits from +0x7F, a character's class specials with theirs from the
+ * specials block (the character's, data), a character's weapon special with +0x7F bits 0-1 */
+HELPER(0x06038600)
+__attribute__((noinline, noclone))
+ORIG(0x06038600) s32 x003_spec_full(s32 unit, const u8 *r, s32 k)
+{
+    return spec_full(unit, r, k);
+}
+
+/* a special's row of table A: X013's own (0x06086D18) below 256, the specials block's past 255 (4 zero bytes without one) */
+HELPER(0x06038690)
+__attribute__((noinline, noclone))
+ORIG(0x06038690) const s8 *x003_spec_row(s32 id)
+{
+    return spec_row(id);
+}
+#endif
+
 /* export 31: a message decoded (the second decoder) into a buffer of codes, 0-ended; codes 8-12 and 15 keep their
  * next code - 1, 14 two */
 ORIG(0x06039C94) void x003_msg_to(s32 msg, u16 *buf)

@@ -1589,8 +1589,13 @@ ORIG(0x060839D4) s32 x013_specials(s32 unit, s32 mask, s32 *out)
         n = x002_weapon_skill(unit)[1];
     }
     for (k = 0; k <= n; k++) {                      /* the last one: +0xAE */
+#if OPT_EXTENDED_SPECIALS                           /* the full id, its kinds from its row (X003's helpers, registry_specials.h) */
+        sp = SPEC_FULL(unit, r, k < n ? base + k : SPEC_K_WEAPON);
+        if (sp && (SPEC_ROW(sp)[0] & mask)) t[c++] = sp;
+#else
         sp = k < n ? r[0x38 + base + k] : r[0xAE];
         if (sp && (((const u8 *)0x06086D18)[sp * 4] & mask)) t[c++] = sp;
+#endif
     }
     if (out)
         for (k = 0; k < c; k++) out[k] = t[k];
@@ -1780,7 +1785,11 @@ ORIG(0x06081E0C) s32 x013_attack_damage(s32 a, s32 b)
 ORIG(0x060829F0) s32 x013_special_damage(s32 x)
 {
     s32 id = x ? VAR16S(0x06087EB6) : VAR16S(0x06087EB4);
+#if OPT_EXTENDED_SPECIALS
+    const s8 *t = SPEC_ROW(id);                     /* past 255: the specials block's row */
+#else
     const s8 *t = (const s8 *)0x06086D18 + id * 4;
+#endif
     s32 lo = t[1], mid = t[2], hi = t[3], v, r;
     if (lo == 100) {
         r = U_RESIST(s3_unit_record(ACT_TARGET), mid);
@@ -2161,8 +2170,13 @@ ORIG(0x060805AC) s32 x013_snow_target(u8 *r)
 HELPER(0x06084C00)
 ORIG(0x06084C00) void x013_special_thaw(s32 sid)
 {
+#if OPT_EXTENDED_SPECIALS
+    const s8 *t = SPEC_ROW(sid);                    /* past 255: the specials block's row */
+    if (VAR16S(0x06087EB0) > 0 && t[1] == 100 && t[2] == 1) {
+#else
     if (VAR16S(0x06087EB0) > 0 && ((const s8 *)0x06086D18)[sid * 4 + 1] == 100 &&
         ((const s8 *)0x06086D18)[sid * 4 + 2] == 1) {
+#endif
         u8 *rf = s3_unit_record(ACT_TARGET);
         if (rf[0xA9]) {
             rf[0xA9] = 0;
@@ -2186,9 +2200,17 @@ ORIG(0x06084C5C) void x013_snow_freeze(s32 sid)
     u8 *rt = s3_unit_record(ACT_TARGET);
     if (sid < 0) {
         if (ACT_SPELL == 68 || x002_spell(ACT_SPELL)[2] != 2 || ACT_AMOUNT <= 0) return;
+#if OPT_EXTENDED_SPECIALS
+    } else {
+        const s8 *t = SPEC_ROW(sid);                /* past 255: the specials block's row */
+        if (x013_in_list(sid, (const u8 *)0x06087150) || VAR16S(0x06087EB0) <= 0 || t[1] != 100 || t[2] != 2)
+            return;
+    }
+#else
     } else if (x013_in_list(sid, (const u8 *)0x06087150) || VAR16S(0x06087EB0) <= 0 ||
                ((const s8 *)0x06086D18)[sid * 4 + 1] != 100 || ((const s8 *)0x06086D18)[sid * 4 + 2] != 2)
         return;
+#endif
     if (x013_snow_target(rt)) x013_status_64(1);
 }
 #endif
@@ -2305,9 +2327,14 @@ ORIG(0x06083AAC) s32 x013_special_side(s32 unused, s32 sp, s32 side)
     }
     dst = side == 1 ? (s16 *)0x06087E7C : (s16 *)0x06087F50;
     if (sp > 2) {
+#if OPT_EXTENDED_SPECIALS                           /* the full ids (X003's helper): the twelve, then the weapon's */
+        for (i = 0; i <= SPEC_K_WEAPON; i++)
+            if (SPEC_FULL(ACT_ATTACKER, ra, i) == sp) { k = i == SPEC_K_WEAPON ? 3 : i % 3; break; }
+#else
         for (i = 0; i <= 11; i++)
             if (ra[0x38 + i] == sp) { k = i % 3; break; }
         if (k == -1 && ra[0xAE] == sp) k = 3;
+#endif
     }
     if (k == 0) *dst = 0x80;
     else if (k == 1) *dst = 0x90;

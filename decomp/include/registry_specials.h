@@ -7,8 +7,8 @@
  * 16 or 32 bits already (EXTENDED_SPECIALS.md 1.1). With the switch on the record keeps the low byte where it is and the
  * high bits go to the record's free byte +0x7F (no code, C or binary, reads or writes it as a byte: 3.1):
  *   a monster (unit 0x80 and up): bits 2k, 2k + 1 = bits 8-9 of its special k (k = 0-3);
- *   a character: bits 0-1 = bits 8-9 of its weapon's special (+0xAE); its class specials' high bits come from a
- *   per-character table in the specials block (3.4; phase 6: SPEC_CHAR_HI is 0 until then).
+ *   a character: bits 0-1 = bits 8-9 of its weapon's special (+0xAE); its class specials' high bits come from the
+ *   per-character part of the specials block (3.4, SPEC_CHAR_HI: data, the same in every class row of the character).
  * So ids reach 1023 (SPEC_COUNT_WIDE); 0x3DD-0x3E5 are never assigned (X045's voice codes, 4.5).
  *
  * With the switch off every accessor below expands to the original's expression (`r[0x38 + k]`, `r[0xAE]`, their stores,
@@ -68,14 +68,117 @@
 #define SPEC_SET_WEAPON(unit, r, id)    ((r)[SPEC_REC_WEAPON] = (id))
 #define SPEC_NAME_MSG(id)               ((id) + SPEC_NAME_BASE)
 #define SPEC_NAME_IS(msg)               0
+#define SPEC_BLOCK_LOAD()               ((void)0)
 
 #else
 
 #define SPEC_INL static inline __attribute__((always_inline))
 
-/* a character's class special k's high bits: the per-character table of the specials block (EXTENDED_SPECIALS.md 3.4,
- * phase 6). 0 until then: a character's class specials are the bytes, as in the original */
-#define SPEC_CHAR_HI(unit, k)           0
+/* ---- the specials block (EXTENDED_SPECIALS.md 3.4, 3.5; docs/RAM_SLACK.md) ------------------------------------------
+ * The static data of the specials past 255, resident from boot in the slack below SGL's matrix stack (the Extension's
+ * range 0x060F7600-0x060F83FF): x002_main loads it each time it starts (X001 calls it at boot, and again for the debug
+ * new game) from file SPEC_BLOCK_FILE, the disc builder's _SPBK.BIN (tools/data/specials.py writes it, SPEC_BLOCK_BYTES
+ * long). With no file (SPEC_BLOCK_FILE 0, the default: the builder names its id with -DSPEC_BLOCK_FILE=N), or a magic or
+ * version that isn't this one, the block is cleared: no row and no high bits, every special the byte.
+ *   +0      u32 'SPBK'
+ *   +4      u16 version (1)
+ *   +6      u16 W: the specials 0x100 .. 0x100 + W - 1 have a row
+ *   +8      u16 the names' offset (phase 5), +10 / +12 the attack animations' offset / count (phase 4), +14 / +16 the
+ *           weapon specials' (item modifier kind 22, phase 3); 0 while that part is not there
+ *   +24     8 zero bytes: the row of an id past 255 without one (no kinds, no power)
+ *   +32     the rows, 8 bytes each: {u8 kinds, s8 power x 3} as a row of X013's table A (0x06086D18), then u16 status
+ *           flags and u16 effect descriptor (phase 4 reads those two)
+ *   +0xC80  the class specials' high bits (3.4), to the block's end: 3 bytes for each unit id below 0x80 (a character);
+ *           class special k (the record's +0x38 + k, k = 0-11) has bits 8-9 in byte k / 4, bits 2 x (k % 4) and up.
+ *           Every class row of a character carries the same 12 specials (SAVE_FORMAT.md 9), so they are the
+ *           character's, as these bits are */
+#define SPEC_BLOCK_ADDR         0x060F7600
+#define SPEC_BLOCK_BYTES        0x0E00                 /* to 0x060F8400 (the Magic Range Display's data from there) */
+#define SPEC_BLOCK_MAGIC        0x5350424Bu            /* 'SPBK' */
+#define SPEC_BLOCK_VERSION      1
+#ifndef SPEC_BLOCK_FILE
+#define SPEC_BLOCK_FILE         0                      /* no file: the block cleared (the disc builder names its id) */
+#endif
+#define SPB_VERSION             4
+#define SPB_ROWS_N              6
+#define SPB_NAMES               8
+#define SPB_ANIMS               10
+#define SPB_ANIMS_N             12
+#define SPB_WEAPONS             14
+#define SPB_WEAPONS_N           16
+#define SPB_NO_ROW              24
+#define SPB_ROWS                32
+#define SPEC_ROW_BYTES          8
+#define SPEC_CHAR_UNITS         SPEC_UNIT_MONSTER      /* the high bits of unit ids 0-0x7F */
+#define SPB_CHAR_HI             (SPEC_BLOCK_BYTES - 3 * SPEC_CHAR_UNITS)   /* 0xC80 */
+#define SPEC_ROWS_MAX           ((SPB_CHAR_HI - SPB_ROWS) / SPEC_ROW_BYTES)  /* 396, with no names */
+#define SPEC_TABLE_A            0x06086D18             /* X013's table A: 4 bytes a special below 256 */
+#define SPEC_BLOCK              ((const u8 *)SPEC_BLOCK_ADDR)
+#define SPEC_K_WEAPON           SPEC_REC_COUNT         /* spec_full's k for the weapon's special (+0xAE) */
+
+/* the block loaded (x002_main, at its start): the first SPEC_BLOCK_BYTES of the file (1ST's part load, 0x06012510: id,
+ * address, byte offset, bytes, waited for), then cleared unless it is a block of this version (1ST's word clear,
+ * 0x0601706C: address, words) */
+SPEC_INL void spec_block_load(void)
+{
+    const u32 *b = (const u32 *)SPEC_BLOCK_ADDR;
+    if (SPEC_BLOCK_FILE)
+        ((s32 (*)(s32, u32, s32, s32))FN1ST(0x06012510))(SPEC_BLOCK_FILE, SPEC_BLOCK_ADDR, 0, SPEC_BLOCK_BYTES);
+    if (!SPEC_BLOCK_FILE || b[0] != SPEC_BLOCK_MAGIC || *(const u16 *)((const u8 *)b + SPB_VERSION) != SPEC_BLOCK_VERSION)
+        ((void (*)(u32, s32))FN1ST(0x0601706C))(SPEC_BLOCK_ADDR, SPEC_BLOCK_BYTES / 4);
+}
+#define SPEC_BLOCK_LOAD()               spec_block_load()
+
+/* a character's class special k's high bits (0-3): the block's per-character part. Constant shifts only */
+SPEC_INL u32 spec_char_hi(s32 unit, s32 k)
+{
+    u32 h = SPEC_BLOCK[SPB_CHAR_HI + unit * 3 + ((u32)k >> 2)];
+    if (k & 1) h >>= 2;
+    if (k & 2) h >>= 4;
+    return h & 3;
+}
+#define SPEC_CHAR_HI(unit, k)           spec_char_hi((s32)(unit), (s32)(k))
+
+/* a character's class special k (0-11) from its low byte lo (the class row's, or the record's +0x38 + k): 0 stays 0, "not
+ * learnt" (a class row never holds an id whose low byte is 0: the builder's lint, 3.4) */
+#define SPEC_CLASS(unit, k, lo)         ((lo) ? (s32)((lo) | SPEC_CHAR_HI(unit, k) << 8) : 0)
+
+/* a special's row of table A (4 bytes: its kinds, then three signed powers): X013's own below 256, else the block's row,
+ * or 4 zero bytes for an id past 255 without one (it never triggers and does no damage) */
+SPEC_INL const s8 *spec_row(s32 id)
+{
+    u32 w = (u32)id - SPEC_FIRST_WIDE;
+    if ((u32)id < SPEC_FIRST_WIDE) return (const s8 *)SPEC_TABLE_A + id * 4;
+    if (w < *(const u16 *)(SPEC_BLOCK + SPB_ROWS_N)) return (const s8 *)(SPEC_BLOCK + SPB_ROWS + w * SPEC_ROW_BYTES);
+    return (const s8 *)(SPEC_BLOCK + SPB_NO_ROW);
+}
+
+/* special k of a unit's record in one function, k = 0-11 the record's twelve (SPEC_OF), SPEC_K_WEAPON the weapon's
+ * (SPEC_WEAPON): the body of X003's helper x003_spec_full, which X013 calls (SPEC_FULL) */
+SPEC_INL s32 spec_full(s32 unit, const u8 *r, s32 k)
+{
+    u32 lo, h, s = (u32)k;
+    if (k >= SPEC_K_WEAPON) { lo = r[SPEC_REC_WEAPON]; s = 0; }
+    else lo = r[SPEC_REC_FIRST + k];
+    if ((u32)unit >= SPEC_UNIT_MONSTER) {                       /* a monster: its first four from +0x7F */
+        if ((u32)k >= SPEC_REC_MONSTER) return (s32)lo;
+        h = r[SPEC_REC_HI];
+    } else if (k >= SPEC_K_WEAPON) h = r[SPEC_REC_HI];          /* a character's weapon special: +0x7F bits 0-1 */
+    else {                                                      /* a character's class special: the block */
+        if (!lo) return 0;
+        h = SPEC_BLOCK[SPB_CHAR_HI + unit * 3 + ((u32)k >> 2)];
+    }
+    if (s & 1) h >>= 2;
+    if (s & 2) h >>= 4;
+    return (s32)(lo | (h & 3) << 8);
+}
+
+/* X003's two helpers (x003.c: HELPERs in the dead tail of x003_task's slot; X013 has no room for them, and X003 is resident
+ * wherever X013 runs): the full special k of a unit's record (spec_full) and a special's table A row (spec_row) */
+#define SPEC_FULL_AT            0x06038600
+#define SPEC_ROW_AT             0x06038690
+#define SPEC_FULL(unit, r, k)           CALLF(SPEC_FULL_AT, s32, (s32, const u8 *, s32))((s32)(unit), (const u8 *)(r), (s32)(k))
+#define SPEC_ROW(id)                    CALLF(SPEC_ROW_AT, const s8 *, (s32))((s32)(id))
 
 /* special k of a unit's record: the low byte, and for a monster's first four the high bits from +0x7F. A character's class
  * special keeps 0 as "not learnt" (a class row never holds an id whose low byte is 0: the builder's lint, 3.4). Constant
