@@ -1,26 +1,38 @@
 """The specials block (docs/EXTENDED_SPECIALS.md 3.4, 3.5; decomp/include/registry_specials.h, OPT_EXTENDED_SPECIALS): the
 static data of the specials past 255 that x002_main loads at boot to 0x060F7600, the disc builder's _SPBK.BIN.
 
-    python -I tools/data/specials_block.py OUT.BIN [--merged DIR]     the block from the merged tables (Work/data/merged)
+    python -I tools/data/specials_block.py OUT.BIN [--merged DIR] [--names discs|none|FILE.csv]
+                                                                       the block from the merged tables (Work/data/merged)
     python -I tools/data/specials_block.py --show FILE                 what a block holds
+
+--names: the names of the specials past 255 (phase 5): 'discs' (the default) reads each from the player's disc its row
+comes from (specials.csv's S1_id / S2_id / S3_id / PD_id, the first given: that disc's shared bank, message specials +
+its id there; the fan translation's image when it is there, else the original: common.Disc's rule), a CSV
+(sf3sync_id, name: text with {XXXX} escapes, x5lib's form) gives them from the translation input, 'none' leaves the
+names part out (an id past 255 then shows the empty text). The text is never kept in the repo.
 
 Layout (version 1, SPEC_BLOCK_BYTES = 0xE00 bytes, the whole file, so 1ST's part load of that many bytes reads it all):
   +0      u32 'SPBK', u16 version 1, u16 W (the specials 0x100 .. 0x100 + W - 1 have a row)
-  +8      u16 offsets / counts of the parts phases 3-5 add (names, attack animations, weapon specials): 0 here
-  +24     8 zero bytes: the row of an id past 255 without one
+  +8      u16 the names' offset (0: none), then offsets / counts of the parts phases 3-4 add (attack animations, weapon
+          specials): 0 here
+  +24     8 zero bytes: the row of an id past 255 without one, and the empty text
   +32     the rows, 8 bytes each: u8 kinds (table A's byte 0, the trigger: 1 critical, 2 counter), s8 power1-3 (table A's
           bytes 1-3), u16 status flags (bit i: the status list LISTS[i] of specials.py holds it), u16 effect descriptor
           (table E's; 0xFFFF none). The flags and the descriptor are written now and read from phase 4
+  names   (+8's offset, right after the rows) W names of 34 bytes, special 0x100 + w's at w: u16 text codes, 0-ended,
+          at most 16 characters (the longest special name of the four discs, translated or not); X003 reads them for
+          the marks 0x6800 + id (registry_specials.h SPEC_NAME_MSG). With names the block holds 75 rows
   +0xC80  the class specials' high bits, 3 bytes a character id 0-0x7F: class special k (k = 3 x (weapon slot - 1) +
           (special - 1), the record's +0x38 + k) has bits 8-9 in byte k / 4, bits 2 x (k % 4) and up
 Problems (the builder refuses the block): a class special past 255 whose low byte is 0 (it would read as "not learnt"), a
 character whose class rows disagree on a special (SAVE_FORMAT.md 9), an id from 0x3DD to 0x3E5 (X045's voice codes), an
-id past 1023, a special past 255 a class uses without a row, more rows than the block holds.
+id past 1023, a special past 255 a class uses without a row, more rows than the block holds, a name longer than 16
+characters (refused, never cut) or for an id with no row.
 """
 import os, sys, csv, struct, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-from common import WORK_DATA
+sys.path[:0] = [HERE, os.path.join(HERE, '..', 'text')]
+from common import WORK_DATA, TEXT
 from specials import LISTS
 
 MAGIC, VERSION, BYTES = b'SPBK', 1, 0x0E00            # registry_specials.h SPEC_BLOCK_MAGIC, _VERSION, _BYTES
@@ -31,6 +43,11 @@ ROWS_MAX = (CHAR_HI - ROWS) // ROW_BYTES                # SPEC_ROWS_MAX = 396
 FIRST_WIDE, LAST = 0x100, 0x3FF                         # SPEC_FIRST_WIDE, SPEC_COUNT_WIDE - 1
 VOICE_CODES = range(0x3DD, 0x3E6)                       # SPEC_VOICE_CODE_FIRST .. _LAST: never a special
 SLOT_COLS = [f'slot{j}_special{i}' for j in range(1, 5) for i in range(1, 4)]   # k = 0-11
+NAMES_AT = 8                                            # SPB_NAMES: the names' offset
+NAME_CODES = 17                                         # SPEC_NAME_CODES: 16 characters and the 0
+NAME_BYTES = 2 * NAME_CODES                             # SPEC_NAME_BYTES
+ROWS_MAX_NAMED = (CHAR_HI - ROWS) // (ROW_BYTES + NAME_BYTES)   # SPEC_ROWS_MAX_NAMED = 75
+SOURCES = ('S1', 'S2', 'S3', 'PD')                      # specials.csv's <tag>_id columns: the disc a row comes from
 
 
 def num(v, default=0):
@@ -38,13 +55,24 @@ def num(v, default=0):
     return int(v, 0) if v else default
 
 
-def block_bytes(rows, char_specials):
+def name_codes(name):
+    """a name's codes (to the 0, not kept): text with {XXXX} escapes, or a list of codes"""
+    if isinstance(name, str):
+        import x5lib
+        name = x5lib.text_to_codes(name)
+    codes = [c & 0xFFFF for c in name]
+    return codes[:codes.index(0)] if 0 in codes else codes
+
+
+def block_bytes(rows, char_specials, names=None):
     """rows {id: (kinds, power1, power2, power3, flags, descriptor)} for ids 0x100 and up; char_specials {character id:
-    [12 ids]} -> (the block, [problems])"""
+    [12 ids]}; names {id: text or codes} of ids 0x100 and up (None or empty: no names part) -> (the block, [problems])"""
     out, bad = bytearray(BYTES), []
     wide = sorted(i for i in rows if i >= FIRST_WIDE)
     w = wide[-1] - FIRST_WIDE + 1 if wide else 0
-    if w > ROWS_MAX: bad.append(f'{w} rows: the block holds {ROWS_MAX}')
+    names = {i: name_codes(t) for i, t in (names or {}).items()}
+    if names and w > ROWS_MAX_NAMED: bad.append(f'{w} rows: the block holds {ROWS_MAX_NAMED} with their names')
+    elif w > ROWS_MAX: bad.append(f'{w} rows: the block holds {ROWS_MAX}')
     for i in wide:
         if i > LAST: bad.append(f'special {i:#x}: past {LAST:#x}')
         if i in VOICE_CODES: bad.append(f'special {i:#x}: ids {VOICE_CODES[0]:#x}-{VOICE_CODES[-1]:#x} are X045\'s voice codes')
@@ -61,9 +89,55 @@ def block_bytes(rows, char_specials):
                 if i not in rows: bad.append(f'character {c} special {k + 1}: {i:#x} has no row')
                 if i > LAST or i in VOICE_CODES: bad.append(f'character {c} special {k + 1}: {i:#x} is not a special id')
             out[CHAR_HI + 3 * c + k // 4] |= ((i >> 8) & 3) << (2 * (k % 4))
+    if names and w:
+        at = ROWS + w * ROW_BYTES
+        struct.pack_into('>H', out, NAMES_AT, at)
+        for i, codes in sorted(names.items()):
+            if not FIRST_WIDE <= i < FIRST_WIDE + w: bad.append(f'special {i:#x}: a name but no row'); continue
+            if len(codes) > NAME_CODES - 1:
+                bad.append(f'special {i:#x}: its name has {len(codes)} characters, the block holds {NAME_CODES - 1}'); continue
+            if at + (i - FIRST_WIDE + 1) * NAME_BYTES > CHAR_HI: continue
+            struct.pack_into('>%dH' % len(codes), out, at + (i - FIRST_WIDE) * NAME_BYTES, *codes)
     out[0:4] = MAGIC
     struct.pack_into('>HH', out, 4, VERSION, w)
     return bytes(out), bad
+
+
+_BANKS = {}
+
+
+def disc_bank(tag):
+    """the messages (codes, 0-ended) of a player's disc's shared bank (X5SAMPLE.BIN): the fan translation's image when it
+    is there, else the original (common.Disc's rule)"""
+    if tag not in _BANKS:
+        import x5lib
+        path = x5lib.DISCS[tag] if os.path.exists(x5lib.DISCS[tag]) else x5lib.DISCS[x5lib.original(tag)]
+        iso, files = x5lib.disc_files(path)
+        e = next(f for f in files if f['name'] == 'X5SAMPLE.BIN')
+        _BANKS[tag] = x5lib.X5(iso.read(e['lba'], e['size']), 'X5SAMPLE.BIN').strings
+    return _BANKS[tag]
+
+
+def disc_names(merged=None):
+    """{id: codes} of the specials past 255: each from the disc its row comes from (the first of specials.csv's S1_id,
+    S2_id, S3_id, PD_id), that disc's message specials + id -> (names, [problems])"""
+    merged = merged or os.path.join(WORK_DATA, 'merged')
+    out, bad = {}, []
+    for r in csv.DictReader(open(os.path.join(merged, 'specials.csv'), encoding='utf-8-sig', newline='')):
+        i = num(r['sf3sync_id'])
+        if i < FIRST_WIDE: continue
+        src = next(((t, num(r[f'{t}_id'])) for t in SOURCES if (r.get(f'{t}_id') or '').strip()), None)
+        if not src: bad.append(f'special {i:#x}: no disc gives it (no S1_id / S2_id / S3_id / PD_id): no name'); continue
+        first, n = TEXT[src[0]]['specials']
+        if not src[1] < n: bad.append(f'special {i:#x}: {src[0]} id {src[1]:#x} past its {n} names'); continue
+        out[i] = name_codes(disc_bank(src[0])[first + src[1]])
+    return out, bad
+
+
+def csv_names(path):
+    """{id: codes} from a CSV of the translation input: sf3sync_id, name (text with {XXXX} escapes)"""
+    return {num(r['sf3sync_id']): name_codes(r['name'])
+            for r in csv.DictReader(open(path, encoding='utf-8-sig', newline='')) if num(r['sf3sync_id']) >= FIRST_WIDE}
 
 
 def from_merged(merged=None):
@@ -94,7 +168,11 @@ def show(data):
     for k in range(w):
         kinds, p1, p2, p3, flags, desc = struct.unpack_from('>BbbbHH', data, ROWS + k * ROW_BYTES)
         st = ', '.join(n for b, (n, _) in enumerate(LISTS) if flags >> b & 1) or '-'
-        lines.append(f'  {0x100 + k:#05x}: kinds {kinds:#04x}, power {p1} {p2} {p3}, status {st}, descriptor {desc:#06x}')
+        nm, at = '', struct.unpack_from('>H', data, NAMES_AT)[0]
+        if at:
+            import x5lib
+            nm = ', name "' + x5lib.codes_to_text(list(struct.unpack_from('>%dH' % NAME_CODES, data, at + k * NAME_BYTES))) + '"'
+        lines.append(f'  {0x100 + k:#05x}: kinds {kinds:#04x}, power {p1} {p2} {p3}, status {st}, descriptor {desc:#06x}{nm}')
     for c in range(CHARS):
         hi = [(data[CHAR_HI + 3 * c + k // 4] >> (2 * (k % 4))) & 3 for k in range(12)]
         if any(hi): lines.append(f'  character {c}: class specials\' high bits {hi}')
@@ -105,6 +183,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('out', nargs='?')
     ap.add_argument('--merged')
+    ap.add_argument('--names', default='discs', help="discs (the default), none, or a CSV (sf3sync_id, name)")
     ap.add_argument('--show')
     a = ap.parse_args()
     if a.show:
@@ -112,7 +191,13 @@ def main():
         return
     if not a.out: ap.error('OUT.BIN or --show FILE')
     rows, chars, bad = from_merged(a.merged)
-    data, bad2 = block_bytes(rows, chars)
+    names = {}
+    if a.names == 'discs':
+        names, b = disc_names(a.merged)
+        bad += b
+    elif a.names != 'none':
+        names = csv_names(a.names)
+    data, bad2 = block_bytes(rows, chars, names)
     for b in bad + bad2: print('problem:', b)
     if bad + bad2: sys.exit(1)
     open(a.out, 'wb').write(data)
