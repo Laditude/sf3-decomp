@@ -1,0 +1,29 @@
+# Spare work RAM used by mods and Extensions (allocation register)
+
+Every switch-on feature that keeps data resident in work RAM-H must take its range from this register, so two mods never
+overlap. Add a row before using a range; keep the rows sorted by address.
+
+## The proven-unused area: 0x060F6700 - 0x060F9DA7
+
+- Owner: nothing. X001 (boot only) ends at 0x060F66E8; SGL's matrix stack starts at 0x060F9DA8 and grows upward.
+- Evidence (commit 68b54d9, `tools/decomp/look_addr_watch.py`, `look_addr_scan.py`): no write by either SH-2, SH-2 DMA, SCU DMA
+  or DSP into 0x060F6700-0x060F9DA8 over about 100,000 battle frames (S3, S3 JP, S2, S1; 27 combat scenes in S3), and the range
+  is zero in every battle state checked (S1 USA 748, S1 JP 33, S2 T24 302, S2 JP 114, the clean S3 states).
+- Not covered: the Premium Disc in battle; combat scenes on the original S1/S2 engines; field/town scenes were not watched
+  (a block that must live outside battle needs its own check).
+- Known content: 1ST's stack-check marks, one word every 256 bytes from 0x060F7000, written once at boot and read only from
+  0x060FA000 up by the debug check (harmless to overwrite).
+- The draw-job queue (from 0x060EE228) grows upward to at most 0x060F6E40 (cutscene X1DESU02; battle peak 0x060F55F8): keep
+  allocations at 0x060F7000 and above for margin.
+
+## Allocations
+
+| Range | Size | Owner (switch) | Lives | Commit / status |
+|---|---|---|---|---|
+| 0x060F7600 - 0x060F83FF | 3,584 B (candidate) | Extended specials list (OPT_EXTENDED_SPECIALS): tables, names and animations past 255 | battle | reserved by the plan (docs/EXTENDED_SPECIALS.md), phase 4 measures it |
+| 0x060F8400 - 0x060F863B | 572 B | Magic Range Display (OPT_MAGIC_RANGE_DISPLAY): the spell-reach layer | battle | in progress (16 Nov 2026) |
+| 0x060F9000 - 0x060F95FF | 1,536 B | Extended monster list (OPT_WIDE_MONSTER_IDS): the resident look block | battle | 68b54d9 |
+| 0x060F9600 - 0x060F9CC7 | 1,736 B | Extended monster list (OPT_WIDE_MONSTER_IDS): the name block | battle | f879668 |
+
+Free: 0x060F7000-0x060F75FF, 0x060F863C-0x060F8FFF, 0x060F9CC8-0x060F9DA7 (the last only 224 B, below the matrix stack: keep a
+margin).
