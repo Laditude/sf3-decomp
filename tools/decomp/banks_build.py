@@ -40,6 +40,12 @@ then follow S3's files; the layer (file 1186), the S3 and S1 bank files and S1's
 after S3's files. The S1 bank file is built from the S1 disc and the port's numbers (scenes.json, the port's bank data
 _SB0000.BIN: rows, file map, per-front maps, NPC, leader and actor faces, the new game, the face table, X033's start
 rows); none of SF3X's code.
+
+**The specials block** (EXTENDED_SPECIALS, 16 Nov 2026): with the switch, `banks` writes `_SPBK.BIN`
+(tools/data/specials_block.py, the names from the player's discs) and `image` puts it at file SPBK_ID (1200, the same in
+S1 and S2); every stage is built with -DSPEC_BLOCK_FILE=1200 (in the run's flags and stamps), which x002_main loads.
+A build whose switches add files (the Bestiary's, the block) gives S1's files S3's own-row text places too (reuse_more),
+so the directory keeps room; a build whose switches add no file keeps its layout.
 """
 import os, re, sys, csv, json, glob, struct, shutil, argparse, subprocess, filecmp, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -72,8 +78,10 @@ NEW_FILES = ['_BANKL.BIN', '_BANK0.BIN', '_BANK1.BIN', '_S1X033.BIN', '_S1X022.B
 # no row of the boot names), its bank-file folder, its own battle builds (`battle_builds`: x017 = its monster portrait
 # list in its own X017, own_code = S1's engine functions its battles name (S1 only), rules = its BANK_BT_* rule flag)
 SCENARIOS = {
+    # reuse_more (16 Nov 2026): the kinds of S3 places its files also take when the switches add files (added_files):
+    # S1 the X5 text places, as S2 always does (the directory's room, SCENARIO_BANKS.md 13.9)
     'S1': dict(port='S1bank', bd='_SB0000.BIN', bank=1, pre='_S1', ver_at=0x06078308, gold_at=0x060782B0,
-               first=(0, 1, 1, 0), reuse=(1,), out='bankfiles', new_files=NEW_FILES,
+               first=(0, 1, 1, 0), reuse=(1,), reuse_more=(3,), out='bankfiles', new_files=NEW_FILES,
                battles=dict(x017=0x0608E680, own_code=True, rules=1)),
     # 12 Nov 2026 (session 6): S2's battle builds (X019, X007 with its HUD and sprite-set tables and the battle block,
     # X014, X017, X023; S2's own ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP, FACE64M.DAT, BTLENKEI.DAT by swaps). Its rules flag
@@ -103,6 +111,15 @@ SCENARIOS = {
                                scenes={'BANK_TITLE_SCENE': 0x0602C964, 'BANK_NEW_GAME_SCENE': 0x0602BBFC})),
 }
 SCEN, SC = 'S1', SCENARIOS['S1']
+# The specials block (OPT_EXTENDED_SPECIALS, docs/EXTENDED_SPECIALS.md 3.5, phase 7; 16 Nov 2026): tools/data/
+# specials_block.py's _SPBK.BIN on the disc, which x002_main loads at each start by its file id (-DSPEC_BLOCK_FILE, added
+# to the run's flags with the switch). One id in S1's and S2's images, right after S1's NEW_FILES (S2's 1197-1199 stay
+# port files), so both keep one set of switch-on builds (the relinked X002 names it); the PD Standalone doesn't carry it
+SPBK = '_SPBK.BIN'
+SPBK_ID = FIRST_NEW + max(len(SCENARIOS[s]['new_files']) for s in ('S1', 'S2'))      # 1200
+# S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
+# path) loads by number (x046.c), and the text banks the boot loads (`never` in plan)
+REUSE_MORE_NEVER = ('X5KANSHO.BIN',)
 # the switch-on builds' folder under Work/banks (the PD: its own); BANKS_OPT_OUT (16 Nov 2026): a run's own folder, so a
 # run with other switches leaves the shared new_opt as it is (with BANKS_FILES, BANKS_NEW and `image --name`)
 OPT_OUT = os.environ.get('BANKS_OPT_OUT') or 'new_opt'
@@ -300,9 +317,24 @@ def catalog_options(scenario):
 def set_opt_flags(options, scenario):
     """OPT_FLAGS for the run: BANKS_OPT_FLAGS if set, else OPTIONS (names; None: the Complete template's defaults)"""
     global OPT_FLAGS
-    if os.environ.get('BANKS_OPT_FLAGS'): return
-    names = catalog_options(scenario) if options is None else [o for o in options if o]
-    OPT_FLAGS = ' '.join(['-DOPT_SCENARIO_BANKS=1'] + [f'-DOPT_{o}' if '=' in o else f'-DOPT_{o}=1' for o in sorted(set(names)) if o != 'SCENARIO_BANKS'])
+    if not os.environ.get('BANKS_OPT_FLAGS'):
+        names = catalog_options(scenario) if options is None else [o for o in options if o]
+        OPT_FLAGS = ' '.join(['-DOPT_SCENARIO_BANKS=1'] + [f'-DOPT_{o}' if '=' in o else f'-DOPT_{o}=1' for o in sorted(set(names)) if o != 'SCENARIO_BANKS'])
+    # the specials block's file id with the Extension (SPBK_ID): in the flags, so every stage's stamp carries it
+    if spbk_on() and '-DSPEC_BLOCK_FILE=' not in OPT_FLAGS:
+        if 'standalone' in SCENARIOS[scenario]:
+            sys.exit('EXTENDED_SPECIALS: the PD Standalone carries no specials block yet (S1 and S2 do: SPBK_ID)')
+        OPT_FLAGS += f' -DSPEC_BLOCK_FILE={SPBK_ID}'
+
+
+def spbk_on():
+    """the specials block goes on the disc: the Extension's switch is on (S1, S2)"""
+    return 'EXTENDED_SPECIALS' in on_switches()
+
+
+def added_files():
+    """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block)"""
+    return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else [])
 # OPT_FIX_KRAKEN_SLOW (decomp/include/options.h; the user's decision, 12 Nov 2026): the Kraken parts whose Slow and
 # Support (records +0x3E, +0x3F) are 0 and 0 on their disc take 20 and 20, by scenario: S3's by x019.c's DATA_AT (the
 # relinked X019 build), S2's and the PD's here, in their X019 builds (battle_builds); S1 has no Kraken
@@ -571,10 +603,14 @@ def relink(a):
     ms = relink_modules.mods(packed)
     # X003: the items' text (`banks`, ITEM_TEXT_AT) follows its code, so the code ends before it (16 Nov 2026: with
     # FIRST_PERSON the original's order ended it at 0x0603A6E0, past 0x0603A684, and `banks` stopped)
+    # X002: the items' rows (`banks`, ITEM_ROWS_N x 24 bytes) end its region, so its code ends before them (16 Nov 2026:
+    # with EXTENDED_SPECIALS and the block's id x002_main grew and the original's order ended the code at 0x0602D1E8,
+    # past the rows' 0x0602D1DC; a layout that fitted before is the same)
     x3 = ms['X003']
     relink_modules.ROOM = ({} if 'standalone' in SC else      # (no S1 code goes into the PD Standalone's X007/X013,
                            {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM,   # no items' text)
-                            'X003': max(x3.slot[a] for a in x3.starts) - ITEM_TEXT_AT})
+                            'X003': max(x3.slot[a] for a in x3.starts) - ITEM_TEXT_AT,
+                            'X002': 24 * ITEM_ROWS_N})
     out = os.path.join(BANKS, OPT_OUT, 'relinked')
     clear_stamp(out)
     # the PINs from a scan of this copy's C over this packed build (its own, beside the relinked modules: S3's
@@ -662,26 +698,41 @@ def port():
 
 def plan():
     """{name: id} of every file of the Complete disc past S3's own and in the places of S3's files it reuses (S3's
-    own rows' scene files, for S2 also their text files: SC['reuse']); the reused S3 ids; the port's file names"""
+    own rows' scene files, for S2 also their text files: SC['reuse']; with files the switches add, SC['reuse_more'] too);
+    the reused S3 ids; the port's file names"""
     s3 = dict(s3_files())
     rows = s3_rows()
     j, names, bd, offs = port()
+    # (16 Nov 2026) a build whose switches add files (the Bestiary's, the specials block) gives the scenario's files the
+    # places of reuse_more's kinds too, after the others, so the directory keeps room: S1 the X5 text places (66 of S3's
+    # 67 own-row text banks; X5KANSHO kept, REUSE_MORE_NEVER). A build whose switches add no file keeps its layout
+    more = [k for k in SC.get('reuse_more', ()) if k not in SC['reuse']] if added_files() else []
+    kinds = list(SC['reuse']) + more
     keep = {rows[r][1] for r in BOOT_ROWS}                    # the boot's scene files
-    for r in BOOT_ROWS: keep |= {rows[r][k] for k in SC['reuse']}
+    for r in BOOT_ROWS: keep |= {rows[r][k] for k in kinds}
     s1_s3 = {v for v in j['file_maps'][SCEN] if v < FIRST_NEW}   # S3 files the scenario's map shares
     reuse = []
     never = {i for i, n in s3.items() if n in ('X5SAMPLE.BIN', 'X5SHOP_T.BIN')}   # (the sample and debug shop texts)
-    for k in SC['reuse']:                                         # the row's X1 (1), X5 (3)
-        reuse += sorted({r[k] for r in rows if 0 < r[k] < FIRST_NEW} - keep - s1_s3 - set(reuse) - never)
+    never_more = never | {i for i, n in s3.items() if n in REUSE_MORE_NEVER}
+    for k in kinds:                                               # the row's X1 (1), X5 (3)
+        reuse += sorted({r[k] for r in rows if 0 < r[k] < FIRST_NEW} - keep - s1_s3 - set(reuse)
+                        - (never_more if k in more else never))
     for i in reuse:
         if not s3[i].startswith(('X1', 'X5')): sys.exit(f'{i} {s3[i]}: not a scene or text file')
     s1 = [n for i, n in sorted(names.items()) if n != SC['bd']]
     s1 = sorted(s1, key=lambda n: (not n.startswith('_SS'), n))   # the scene files into S3's scene files' places
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
     nxt = FIRST_NEW + len(NEW_FILES)
+    if spbk_on():                                                 # the specials block at its one id (SPBK_ID)
+        if nxt > SPBK_ID: sys.exit(f'{SCEN}: {len(NEW_FILES)} files after S3\'s run past the specials block\'s id {SPBK_ID}')
+        ids[SPBK] = SPBK_ID
     for k, n in enumerate(s1):
         if k < len(reuse): ids[n] = reuse[k]
-        else: ids[n] = nxt; nxt += 1
+        else:
+            if SPBK in ids and nxt == SPBK_ID: nxt += 1
+            ids[n] = nxt; nxt += 1
+    if SPBK in ids and nxt <= SPBK_ID:
+        sys.exit(f'{SCEN}: the port\'s files end at {nxt - 1}, before the specials block\'s id {SPBK_ID}: the directory would have a hole')
     if bestiary_on(): ids[BESTIARY_FILE[SCEN]] = nxt; nxt += 1     # after every other file: the switch moves no id
     return ids, reuse, s1, nxt
 
@@ -726,6 +777,26 @@ def bestiary_files(j, names, rep):
                f'swapped for X004.BIN; {mpd} ({hq}) with ' + ('S3\'s bookcase put in, its back showing books '
                '(bestiary/mpd.log)' if SCEN == 'S1' else 'the bookcase\'s back showing books'))
     return {mpd: os.path.join(out, hq)}
+
+
+def spbk_file(ids, rep):
+    """the specials block (EXTENDED_SPECIALS: docs/EXTENDED_SPECIALS.md 3.5, 3.6) -> OUT_BANKS/_SPBK.BIN:
+    tools/data/specials_block.py from the merged tables, the names from the player's discs (--names discs); the image
+    puts it at SPBK_ID, the id the switch-on builds load (-DSPEC_BLOCK_FILE). Without the switch an older one is removed"""
+    out = os.path.join(OUT_BANKS, SPBK)
+    if not spbk_on():
+        if os.path.exists(out): os.remove(out)
+        return
+    if ids.get(SPBK) != SPBK_ID or f'-DSPEC_BLOCK_FILE={SPBK_ID}' not in OPT_FLAGS.split():
+        sys.exit(f'the specials block: file {ids.get(SPBK)}, the flags {[f for f in OPT_FLAGS.split() if "SPEC_BLOCK" in f]}: '
+                 f'not {SPBK_ID}')
+    log = os.path.join(OUT_BANKS, 'spbk.log')
+    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'data', 'specials_block.py'), out, '--names', 'discs'], log,
+           cwd=ROOT) or not os.path.isfile(out):
+        sys.exit(f'the specials block was not written: {log}')
+    shown = [ln.strip() for ln in open(log, encoding='utf-8').read().splitlines()
+             if ln.startswith(('version', '  0x', '  character'))]
+    rep.append(f'EXTENDED_SPECIALS: {SPBK} at file {SPBK_ID} (-DSPEC_BLOCK_FILE), {os.path.getsize(out)} bytes: ' + '; '.join(shown))
 
 
 def unified_to_image(ids, names):
@@ -1076,7 +1147,8 @@ def banks(a):
     img = unified_to_image(ids, names)
     s3 = {n: i for i, n in s3_files()}
     rep = [f'Complete {SCEN}: {nxt} directory entries (S3 2-1185, {len(reuse)} of S3\'s scene and text files\' places reused, '
-           f'{nxt - FIRST_NEW} after S3\'s; the table holds {(0x00210000 - 0x0020B400) // 12})']
+           f'{nxt - FIRST_NEW} after S3\'s; the table holds {(0x00210000 - 0x0020B400) // 12})'
+           + (f'; the switches add {", ".join(added_files())}' if added_files() else '')]
     if nxt > (0x00210000 - 0x0020B400) // 12: sys.exit(rep[0] + ': too many')
     # per-bank builds: X033 with S1's start rows, X022 with S1's face table
     x33 = bytearray(open(module_of('X033.BIN'), 'rb').read())
@@ -1174,6 +1246,7 @@ def banks(a):
                if m in battle]
         sw.append((s3['BTLENKEI.DAT'], bgf))
         sw += [(s3[n], ids[v] if isinstance(v, str) else v) for n, v in sorted(whole, key=lambda x: x[0] != 'FACE64M.DAT')]
+    spbk_file(ids, rep)                              # the specials block (EXTENDED_SPECIALS)
     port_files = {}                                  # port files the image takes from elsewhere (the Bestiary's map)
     if bestiary_on():
         port_files = bestiary_files(j, names, rep)
@@ -1591,6 +1664,9 @@ def image(a):
     for n in NEW_FILES[1:]: add[n] = os.path.join(OUT_BANKS, n)
     if SCEN in BESTIARY_FILE and BESTIARY_FILE[SCEN] in ids:    # the HQ Bestiary (`banks` with the switch)
         add[BESTIARY_FILE[SCEN]] = os.path.join(OUT_BANKS, BESTIARY_FILE[SCEN])
+    if SPBK in ids:                                             # the specials block (`banks` with EXTENDED_SPECIALS)
+        add[SPBK] = os.path.join(OUT_BANKS, SPBK)
+        rep.append(f'{SPBK}: the specials block at file {ids[SPBK]} (x002_main loads it: -DSPEC_BLOCK_FILE={SPBK_ID})')
     add.update(pl.get('port_files', {}))
     scenes, missing = scene_files()
     scenes.update(link_scenes(scenes, rep))

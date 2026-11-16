@@ -16,7 +16,7 @@ These words mean the same thing in the builder, the catalog, the docs and the so
 | **Reference tables** | The comprehensive set of ids and tables every mod is keyed to (the unified tables of `UNIFICATION.md`). "Reference" is kept for this meaning only. |
 | **Section** | One of the tree's top-level groups, in load order: Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks (the templates sit above them). Each has a load-order number, shown as a small number beside it |
 | **Core** | What every build has: the campaigns, the translation, unification, Synchronology, the bug fixes and the quality-of-life changes. On by default and **locked**: you can open it and read every item, and change an item's Options, but not switch anything off. The one exception is the **quality-of-life** subsection: on by default, but each item can be switched off (14 Nov 2026) |
-| **Extension** | A capacity extension in Core (the extended item list, the extended character list). You never switch one: the build turns on exactly the ones your mods need, and says why ("on because Item Additions adds items") |
+| **Extension** | A capacity extension in Core (the extended item list, the extended character list, the extended specials list). You never switch one: the build turns on exactly the ones your mods need, and says why ("on because Item Additions adds items") |
 | **Package** | A group of mods inside a section that belong together (Randomizers, Difficulty, Expanded Blacksmith, Item Additions, Graphics, Debug) |
 | **Mod** | One change you can turn on or off: a fix, a quality-of-life change, a tweak, a campaign. |
 | **Component** | A part of the project a mod is made from or relies on (an engine part, a scene file, a data file). |
@@ -174,6 +174,13 @@ internal memory with 1,292 bytes to spare); 126 characters 23,052 and 33,612. Up
 memory; **107 to 126 need the external backup cartridge**. With 100 characters about 10,240 bytes of the estimated
 20,480 bytes of spare memory are used; on No cartridge the builder warns when the cast takes a quarter or more of it
 and offers to switch the target to the 4 MB cartridge. The single-scenario Definitive Editions keep the original 60 and don't offer character mods.
+
+**Special attacks past 255.** The game numbers its special attacks 0-255, and Scenario 3 and the Premium Disc use every
+number, so Scenario 2's Flame Prison (Tybalt) and Scenario 1's Demon Call (the Dark Rapier) get numbers from 256 on. When
+your build needs them (the Scenario 1 and 2 campaigns, or a mod that adds specials), the **Extended specials list** turns
+on by itself and the image carries a small file with those specials: their power, effects and names, the names read from
+your discs. The limits show **Specials past 255: W of 75** with their names (Definitive: 2 of 75, Flame Prison and Demon
+Call). 75 is what the file holds with every special's name; a build that needs more stops with the limit shown in red.
 
 ## Will it run on a real Saturn?
 

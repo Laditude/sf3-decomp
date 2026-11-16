@@ -15,6 +15,10 @@ choices) into .../scenes_<disc>, kept in Work/builder/scene_cache by (the file's
 the headers and libraries, the original) so the next build with the same choices reuses them, and decomp_image.py lays
 them over its scene set (--scenes). A rebuilt scene file must keep every function in C, or the build stops naming the
 switch and the file. With no switch chosen the plain Base build runs, as before.
+With the Extended specials list (switch EXTENDED_SPECIALS, 16 Nov 2026) the image also carries the specials block,
+_SPBK.BIN (tools/data/specials_block.py, the names from the player's discs), added after the disc's own files
+(decomp_image.py --add; file 1186 on Scenario 3), and the engine modules are built with its id (-DSPEC_BLOCK_FILE), which
+x002_main loads at each start; the build checks that the image gave the block that id.
 """
 import os, re, sys, json, time, shutil, datetime
 
@@ -183,6 +187,33 @@ def build_bestiary(job, switches, work, cue, modules=None):
     return files
 
 
+SPBK = '_SPBK.BIN'              # the specials block's file (EXTENDED_SPECIALS: docs/EXTENDED_SPECIALS.md 3.5, 3.6)
+
+
+def specials_block_id(switches, cue):
+    """the file id the specials block gets on the image (added after the disc's own files: build_disc.added_ids, 1186
+    on Scenario 3), which X002 is built with (-DSPEC_BLOCK_FILE, x002_main loads it at each start); None when the
+    Extension's switch EXTENDED_SPECIALS is off (then nothing is added and X002 is built as before)"""
+    if 'EXTENDED_SPECIALS' not in {sw_name(o) for o in switches}: return None
+    sys.path.insert(0, app_paths.repo_path('tools', 'disc'))
+    import build_disc
+    return build_disc.added_ids(cue, [SPBK])[SPBK]
+
+
+def build_specials_block(job, work):
+    """_SPBK.BIN: the build's specials past 255 (the merged tables) with their names from the player's discs
+    (tools/data/specials_block.py --names discs); its path, for decomp_image.py --add"""
+    out = os.path.join(work, 'specials')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    path = os.path.join(out, SPBK)
+    job.say(wording.t('msg.build.making_the_specials_block'))
+    if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'specials_block.py'), path, '--names', 'discs'],
+               cwd=app_paths.REPO) or not os.path.isfile(path):
+        raise Failed(wording.t('msg.build.the_specials_block_could_not_be_made'))
+    return path
+
+
 def _sha(*parts):
     import hashlib
     h = hashlib.sha1()
@@ -287,11 +318,12 @@ def no_room(units, plan, cat):
     return (' '.join(out) + ' ' + wording.t('msg.build.nothing_turned_off')) if out else None
 
 
-def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None):
+def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None, cflags=''):
     """rebuilds what the OPTIONS touch: the engine modules (merged over the project's packed ones; returns that folder,
     decomp_image.py --modules, or None when no module is touched) and the scene files of DISCS ({disc: folder},
     decomp_image.py --scenes, and {disc: names}). PLAN and CAT (the build's plan and the catalog): a module with no room
-    for the chosen code stops the build naming the optional items to turn off (no_room)"""
+    for the chosen code stops the build naming the optional items to turn off (no_room). CFLAGS: more compiler flags for
+    the modules (the specials block's file id, -DSPEC_BLOCK_FILE=N)"""
     mods = switch_modules(switches)
     scenes = build_scene_switches(job, switches, work, discs)
     if not mods: return None, scenes
@@ -315,7 +347,8 @@ def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None)
         elif re.match(r'X\w+: built', ln) or ln.startswith('1ST: built'):
             job.say(wording.t('msg.build.part_rebuilt', part=ln.split(":")[0]))
     rc = job.run([sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
-                  '--preset', preset, '--out', rebuilt] + sorted(mods), cwd=app_paths.REPO, on_line=on_line)
+                  '--preset', preset, '--out', rebuilt] + sorted(mods), cwd=app_paths.REPO, on_line=on_line,
+                 env={'HYBRID_EXTRA_CFLAGS': cflags} if cflags else None)
     if rc:
         full = [(u, why) for u, why in failed if NO_ROOM_RE.search(why)]
         raise Failed((full and no_room(full, plan, cat)) or wording.t('msg.build.rebuilding_the_engine_parts_stopped_with'))
@@ -342,10 +375,13 @@ def s3_base_run(job, plan, ctx):
     job.say(wording.t('msg.build.building_output_name_from_game', output_name=plan["output_name"], game=d.get("game")))
     job.say(wording.t('msg.build.this_copies_your_disc_and_puts'))
     t = time.time()
-    extra = []
+    extra, spbk = [], None
     if plan.get('switches'):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
-        merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',), plan, ctx.get('catalog'))
+        spbk = specials_block_id(plan['switches'], cue)          # the Extension on: X002 loads the block by this id
+        merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',), plan, ctx.get('catalog'),
+                                                                cflags=f'-DSPEC_BLOCK_FILE={spbk}' if spbk else '')
+        if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work)}']
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names
@@ -358,15 +394,21 @@ def s3_base_run(job, plan, ctx):
             job.say(wording.t('msg.build.building_the_sound_driver_with_count' if len(snd) != 1 else 'msg.build.building_the_sound_driver_with_count_one', count=len(snd)))
             extra += ['--sound-switches', ','.join(snd)]
 
+    added = {}
+
     def progress(ln):                       # the tool's lines, in plain words (its own words stay in the tool output)
         m = re.match(r'S3 scene files: (\d+) relinked, (\d+) packed, (\d+) original .*modules: (\d+)', ln)
         if m:
             job.say(wording.t('msg.build.rebuilt_game_ready_scenes_scene_files', scenes=int(m.group(1)) + int(m.group(2)), parts=m.group(4)))
         m = re.match(r'(\d+) files \(.*?(\d+) replaced\)', ln)
         if m: job.say(wording.t('msg.build.image_written_replaced_of_its_files', replaced=m.group(2), files=m.group(1)))
+        m = re.match(r'(\S+): added as file (\d+)$', ln)
+        if m: added[m.group(1)] = int(m.group(2))
     rc = job.run([sys.executable, '-I', os.path.join(HERE, 'run_decomp_image.py'), '--s3-cue', cue, '--out', prefix] + extra,
                  cwd=app_paths.REPO, on_line=progress)
     if rc: raise Failed(wording.t('msg.build.the_build_stopped_with_an_error'))
+    if spbk and added.get(SPBK) != spbk:    # the id the image gave the block is the one X002 was built with
+        raise Failed(wording.t('msg.build.the_specials_block_s_file_id', got=added.get(SPBK), want=spbk))
     if not os.path.isfile(prefix + '.cue'): raise Failed(wording.t('msg.build.the_build_ended_but_no_image'))
     write_record(prefix, plan, ctx)
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t)}
