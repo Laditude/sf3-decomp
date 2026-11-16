@@ -672,17 +672,27 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
         pools += pool_keep(data, base, sl, {int(n.split('.')[2], 16) for n, _ in orig} - (kept | now), None, room)
         kept |= now                             # KEPT: compiled again (noipa), the others' sizes then packed again
         orig = compile_c()
+    def refuse(msg):
+        # HYBRID_REFUSAL_REPORT=1 (16 Nov 2026, tools/decomp/codespace.py): a refused --pack-keep build still writes its
+        # report, the slots and C sizes it packed (no placement), its first line saying why; unset, nothing is written
+        if report and os.environ.get('HYBRID_REFUSAL_REPORT'):
+            rows = [f'{os.path.basename(c_file)} -> refused: {msg}']
+            for n, sz in orig:
+                a = int(n.split('.')[2], 16)
+                rows.append(f'{a:08X}  slot {sl[a] - a:5d}  C {sz:5d}  {n}' + ('  -> kept original (no place)' if a in kept else ''))
+            open(report, 'w', encoding='utf-8', newline='\n').write('\n'.join(rows) + '\n')
+        sys.exit(msg)
     for h in sorted(helpers):                    # --pack-keep may have kept a host or a helper after the check above
         f = max(x for x in sl if x < h)
         if f in kept or h in kept:
-            sys.exit(f'{c_file}: HELPER(0x{h:08X}): {"its host " + format(f, "08X") if f in kept else "it"} stays original '
-                     f'(kept); a HELPER function and its host must both be compiled from C')
+            refuse(f'{c_file}: HELPER(0x{h:08X}): {"its host " + format(f, "08X") if f in kept else "it"} stays original '
+                   f'(kept); a HELPER function and its host must both be compiled from C')
     # a kept function runs the original's code, so what its C changes on purpose would silently not happen: a build
     # option (OPT_...) in one fails the build (8 Nov 2026; the scene C has none yet, X013's FIX_EXP_TIERS is a module's)
     carried = kept_with_options(src, kept)
     if carried:
-        sys.exit(f'{c_file}: --pack-keep: {", ".join(f"{a:08X}" for a in carried)} would stay the original\'s code but '
-                 f'carries build option code (OPT_): shorten its C to fit, or the option is lost')
+        refuse(f'{c_file}: --pack-keep: {", ".join(f"{a:08X}" for a in carried)} would stay the original\'s code but '
+               f'carries build option code (OPT_): shorten its C to fit, or the option is lost')
     # KEPT: linked out of the way (never written), only for the relocations: at an address nothing uses (10 Nov
     # 2026: they started at the overflow area's base too, on top of the overflow code: 'overlaps section')
     kept_at, knxt = {}, 0x0E000000
