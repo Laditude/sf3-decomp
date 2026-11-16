@@ -6,7 +6,12 @@
  * front goes on to the records question as before; the back (facing 0x8000, from behind the bookcase) opens the
  * Bestiary, the overlay on the disc in X004.BIN's place loaded at 0x06078000 (X025's and X026's slot); a side opens the
  * field menu, as X008 does when nothing is found (its region word 2), a frame later. With the switch off nothing here is
- * compiled. */
+ * compiled.
+ * Scenario 2 (16 Nov 2026, the user: "the Bestiary for all games"): its 13 HQ scenes on S2HONJ.MPD have the same
+ * bookcase at the same cells and the same records handler (S2's file numbers), on S3's engine in Definitive S2 only
+ * (OPT_SCENARIO_BANKS: the S2 bank swaps file 0x1C7 for its own Bestiary, tools/decomp/banks_build.py). S2's talk tables
+ * put the bookcase's entry anywhere (DATA_AT on each one's who); X1DUSJI's and X1ELBEJI's take any facing on the disc,
+ * so their front and sides keep the records question (HQ_BOOK_BACK). */
 #ifndef HQ_BESTIARY_H
 #define HQ_BESTIARY_H
 
@@ -24,6 +29,15 @@
 #define hqb_cutscene_end    CALLF(0x0602A33C, s32, (void))  /* X002 export 69 */
 #define hqb_load_file       CALLF(FN1ST(0x060124F4), s32, (s32, u32))   /* 1ST: a file loaded now (id, address) */
 
+/* the Bestiary loaded and run */
+#define HQB_OPEN()                                                                                                   \
+    do {                                                                                                            \
+        hqb_cutscene_begin();                                                                                       \
+        hqb_load_file(HQB_FILE, HQB_BASE);                                                                          \
+        CALLF(HQB_BASE, void, (void))();                                                                            \
+        hqb_cutscene_end();                                                                                         \
+    } while (0)
+
 /* at the top of an HQ scene's records handler (the bookcase's talk entry): 1 when the facing was the back (the
  * Bestiary shown and closed) or a side (the menu asked for), and the handler returns; 0 for the front */
 #define HQ_BOOK_SIDE()                                                                                               \
@@ -31,14 +45,20 @@
         s32 hqb_a = HQB_LEADER_ANGLE, hqb_r = 0;                                                                    \
         if (!HQB_NEAR(0, hqb_a)) {                                                                                  \
             hqb_r = 1;                                                                                              \
-            if (HQB_NEAR(0x8000, hqb_a)) {                                                                          \
-                hqb_cutscene_begin();                                                                               \
-                hqb_load_file(HQB_FILE, HQB_BASE);                                                                  \
-                CALLF(HQB_BASE, void, (void))();                                                                    \
-                hqb_cutscene_end();                                                                                 \
-            } else                                                                                                  \
+            if (HQB_NEAR(0x8000, hqb_a))                                                                            \
+                HQB_OPEN();                                                                                         \
+            else                                                                                                    \
                 HQB_MENU_REQUEST = 1;                                                                               \
         }                                                                                                           \
+        hqb_r;                                                                                                      \
+    })
+
+/* the same for a talk entry that takes any facing on the disc (S2's X1DUSJI, X1ELBEJI): 1 when the facing was the
+ * back (the Bestiary shown and closed); 0 for the front and the sides, which go on to the records question as before */
+#define HQ_BOOK_BACK()                                                                                               \
+    ({                                                                                                              \
+        s32 hqb_r = HQB_NEAR(0x8000, HQB_LEADER_ANGLE);                                                             \
+        if (hqb_r) HQB_OPEN();                                                                                      \
         hqb_r;                                                                                                      \
     })
 

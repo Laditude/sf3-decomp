@@ -4,12 +4,19 @@ data block from tools/data/bestiary.py after the code, its state (.bss) after th
 the disc in place of X004.BIN (dead: nothing loads file 0x1C7) and so is padded to X004's size; it must fit there,
 and the state must end below the buffers bestiary.h places from BST_BUFFERS.
 
-    python -I tools/decomp/bestiary_build.py [--data BLOCK] [--out DIR]
+    python -I tools/decomp/bestiary_build.py [--data BLOCK] [--out DIR] [--modules MODS]
 
-BLOCK defaults to Work/decomp_build/S3/bestiary/bestiary_data.bin (tools/data/bestiary.py makes it), DIR to that
-folder: X004.BIN, bestiary.map (the symbols), bestiary.elf, bestiary.txt (the sizes). HYBRID_EXTRA_CFLAGS adds the build's other
-switches (the builder's choices), as for the modules."""
-import os, re, sys, shutil, argparse, tempfile
+BLOCK defaults to Work/decomp_build/S3/bestiary/bestiary_data.bin (tools/data/bestiary.py makes it, --scenario for S2's),
+DIR to that folder: X004.BIN, bestiary.map (the symbols), bestiary.elf, bestiary.txt (the sizes). HYBRID_EXTRA_CFLAGS adds
+the build's other switches (the builder's choices), as for the modules. The code is the same for every scenario: only
+the block differs (Definitive S2's goes on its disc as its own file, which its bank swaps in for file 0x1C7).
+
+MODS: the image's engine module builds, packed (their manifest.json: build_modules.py) or relinked (their <module>.map:
+relink_modules.py, the scenario builds), so that the two functions the overlay calls that no export reaches (X003's
+glyph maker 0x06038CA8, X017's icon 0x0608A28C, INTERNAL) are called where those builds put them; without it the
+original's places (16 Nov 2026: Definitive S2's relinked X003 has the glyph maker at 0x060385E4, and the original's
+place there crashed it)."""
+import os, re, sys, json, shutil, argparse, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -32,8 +39,39 @@ def buffers():
     return int(v, 16)
 
 
-def build(block, out):
+# the functions the overlay calls that no export reaches: {module: {its define (bestiary.c): the original's address}}
+INTERNAL = {'X003': {'BST_X003_GLYPH': 0x06038CA8}, 'X017': {'BST_X017_ICON': 0x0608A28C}}
+
+
+def internal_addresses(mods):
+    """{define: address} of INTERNAL in the module builds in MODS: their manifest.json (a packed set's functions: [the
+    original's address, end, its address, size]; a relinked set's map: [the original's address, its address, size]),
+    else a relinked set's <module>.BIN.map ("ORIGINAL -> ADDRESS ..." lines); a module MODS doesn't have, or a function
+    its build doesn't list (kept original), keeps the original's place"""
+    out = {}
+    man = os.path.join(mods, 'manifest.json')
+    if os.path.isfile(man):
+        for m in json.load(open(man, encoding='utf-8')):
+            for name, a in INTERNAL.get(m['module'], {}).items():
+                for f in m.get('funcs', []):
+                    if f[0] == a: out[name] = f[2]
+                for f in m.get('map', []):
+                    if f[0] == a: out[name] = f[1]
+        return out
+    for mod, names in INTERNAL.items():
+        p = os.path.join(mods, mod + '.BIN.map')
+        if not os.path.isfile(p): continue
+        t = open(p, encoding='utf-8').read()
+        for name, a in names.items():
+            m = re.search(r'^%08X -> ([0-9A-F]{8})\b' % a, t, re.M)
+            if not m: sys.exit(f'{p}: no place for {a:08X}')
+            out[name] = int(m.group(1), 16)
+    return out
+
+
+def build(block, out, mods=None):
     os.makedirs(out, exist_ok=True)
+    places = internal_addresses(mods) if mods else {}
     tmp = os.path.join(WORK, 'tmp')
     os.makedirs(tmp, exist_ok=True)
     work = tempfile.mkdtemp(prefix='bestiary_', dir=tmp)
@@ -42,6 +80,7 @@ def build(block, out):
                                      ('bestiary.o', 'head.o', 'head.s', 'bestiary.ld', 'bestiary.elf', 'bestiary.bin'))
         flags = list(hybrid.CFLAGS)
         if '-DOPT_HQ_BESTIARY=1' not in flags: flags.append('-DOPT_HQ_BESTIARY=1')
+        flags += [f'-D{k}=0x{v:08X}' for k, v in sorted(places.items())]
         hybrid.run([hybrid.tool('gcc'), *flags, '-I', INC, '-c', SRC, '-o', obj])
         blk = os.path.join(work, 'block.bin')
         shutil.copyfile(block, blk)
@@ -85,7 +124,8 @@ def build(block, out):
     code = sizes.get('.head', 0) + sizes.get('.text', 0)
     rep = (f'bestiary: {len(data)} of {FILE_BYTES} bytes ({FILE_BYTES - len(data)} free) at {BASE:08X}: code {code}, '
            f'constants {sizes.get(".rodata", 0) + sizes.get(".data", 0)}, data block {sizes.get(".block", 0)}; state '
-           f'{sizes.get(".bss", 0)} bytes to {syms["_bst_bss_end"]:08X} (buffers from {buffers():08X})')
+           f'{sizes.get(".bss", 0)} bytes to {syms["_bst_bss_end"]:08X} (buffers from {buffers():08X})'
+           + ''.join(f'; {k} {v:08X}' for k, v in sorted(places.items())))
     open(os.path.join(out, 'bestiary.txt'), 'w', encoding='utf-8', newline='\n').write(rep + '\n')
     print(rep)
 
@@ -94,9 +134,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default=os.path.join(OUT, 'bestiary_data.bin'))
     ap.add_argument('--out', default=OUT)
+    ap.add_argument('--modules', help='the image\'s module builds (packed: manifest.json; relinked: <module>.BIN.map)')
     o = ap.parse_args()
     if not os.path.isfile(o.data): sys.exit(f'{o.data}: no data block (python -I tools/data/bestiary.py)')
-    build(o.data, o.out)
+    build(o.data, o.out, o.modules)
 
 
 if __name__ == '__main__':
