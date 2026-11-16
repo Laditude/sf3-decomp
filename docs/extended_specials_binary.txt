@@ -1,0 +1,140 @@
+Binary scan of every function (tools/decomp/special_id_sites.py bin): the original images, so every function whether
+its C is linked or not: the engine modules and 1ST of S3, the 69 EFFECT.BIN blocks, the scene files of S3, S1, S2, PD.
+Events: (a) an access at a record's specials offset (+0x38-+0x43, +0xAE) or at +0x7F through a pointer the tracker
+knows is a unit record (the record getter's result, a record array's address); (b) a pooled 32-bit literal that is one
+of the scanner's SYMS (the specials' tables, variables, functions and export slots); (c) the cruder pass: in a function
+that calls the record getter (0x0602A084) or names a record array, a pointer formed with a specials offset (`add
+#0x38..0x43`, or 0x38-0x43 / 0xAE put in r0 and used as an @(r0,rN) index): the tracker forgets a record pointer kept
+in r8-r14 across a branch target, which is where the loops keep it.
+
+1. Functions per group, and how many have each kind of event
+   PD  scene   C               fn SYMS literal=51 fn imm (getter calls)=1 functions=1788
+   PD  scene   original        functions=4
+   S1  scene   C               fn SYMS literal=317 fn imm (getter calls)=10 functions=8582
+   S2  scene   C               fn SYMS literal=389 fn imm (getter calls)=9 fn record +0x7F=9 functions=12803
+   S2  scene   original        fn imm (getter calls)=1 functions=2
+   S3  effect  original image  fn SYMS literal=2 fn imm (getter calls)=1 functions=3551
+   S3  engine  original image  fn SYMS literal=46 fn imm (getter calls)=14 fn record +0x7F=1 functions=2741
+   S3  scene   C               fn SYMS literal=336 fn imm (getter calls)=3 fn record +0x7F=8 functions=13259
+   S3  scene   original        functions=2
+
+2. Accesses that cover +0x7F through a unit record pointer (the candidate store must have none): 21
+   S3 X007.BIN fn 06057418 0605770C RG mov.l @r1,r2 (offset 0x7c, read)
+   S3 X007.BIN fn 06057418 0605775A RG mov.l @r1,r2 (offset 0x7c, read)
+   S3 X1BTL306.BIN fn 0605E428 0605E586 RG mov.l @r1,r1 (offset 0x7c, read)
+   S3 X1BTL308.BIN fn 060604FC 06060554 RG mov.l @r1,r1 (offset 0x7c, read)
+   S3 X1BTL308.BIN fn 060604FC 0606056A RG mov.l @r1,r1 (offset 0x7c, read)
+   S3 X1BTL308.BIN fn 060604FC 06060580 RG mov.l @r1,r1 (offset 0x7c, read)
+   S3 X1BTL316.BIN fn 0605ED08 0605ED6C RG mov.l @r1,r2 (offset 0x7c, read)
+   S3 X1BTL317.BIN fn 060622E0 06062434 RG mov.l @r1,r1 (offset 0x7c, read)
+   S3 X1BTL319.BIN fn 0605F248 0605F256 RG mov.l @r1,r2 (offset 0x7c, read)
+   S3 X1BTL319.BIN fn 0605F79C 0605F810 RG mov.l @r1,r2 (offset 0x7c, read)
+   S3 X1BTL319.BIN fn 06060D28 06060E4C RG mov.l @r1,r1 (offset 0x7c, read)
+   S3 X1BTL320.BIN fn 0605E230 0605E2CA RG mov.l @r1,r2 (offset 0x7c, read)
+   S2 X1BTL222.BIN fn 06060D2C 06060D90 RG mov.l @r1,r1 (offset 0x7c, read)
+   S2 X1BTL224.BIN fn 0605EED0 0605EF16 RG mov.l @r1,r2 (offset 0x7c, read)
+   S2 X1BTL230.BIN fn 0605E22C 0605E264 RG mov.l @r1,r1 (offset 0x7c, read)
+   S2 X1BTL230_R37.BIN fn 0605E22C 0605E264 RG mov.l @r1,r1 (offset 0x7c, read)
+   S2 X1BTL230_R38.BIN fn 0605E22C 0605E264 RG mov.l @r1,r1 (offset 0x7c, read)
+   S2 X1BTL230_R39.BIN fn 0605E22C 0605E264 RG mov.l @r1,r1 (offset 0x7c, read)
+   S2 X1BTL230_R40.BIN fn 0605E22C 0605E264 RG mov.l @r1,r1 (offset 0x7c, read)
+   S2 X1BTL230_R41.BIN fn 0605E22C 0605E264 RG mov.l @r1,r1 (offset 0x7c, read)
+   S2 X1BTL230_R42.BIN fn 0605E22C 0605E264 RG mov.l @r1,r1 (offset 0x7c, read)
+
+3. Engine and effect functions with an event, and whether the site list has a C row in that function
+   NO C ROW X011.BIN       06069B60: imm 0x38
+   NO C ROW X012.BIN       06074EC0: imm 0x3A; imm 0x3C
+   C row X013.BIN       0608030C: X014 pointer word to 0x0609D0BA; X014 pointer word to 0x0609D142
+   C row X013.BIN       06080B5C: X013 the critical's special; X014 pointer word to 0x0609D0BA; X014 pointer word to 0x0609D142
+   C row X013.BIN       06082624: X013 list banned; x013_in_list
+   C row X013.BIN       06082710: X013 debug: forced counter special; X013 debug: forced critical special; X013 the counter's special; X013 the critical's special; imm 0x38; x013_drop_specials; x013_specials
+   C row X013.BIN       06082858: x013_pick_special
+   C row X013.BIN       0608288C: X013 list penetrate armour; x013_in_list
+   C row X013.BIN       06082920: X013 list death; x013_in_list
+   C row X013.BIN       060829F0: X013 power rows; X013 the counter's special; X013 the critical's special; x013_defence_pierce
+   C row X013.BIN       06082B2C: X013 the counter's special; X013 the critical's special; x013_death_damage; x013_special_damage
+   C row X013.BIN       06082CE4: imm 0x40; x013_specials
+   C row X013.BIN       06082DDC: X013 debug: forced counter special; imm 0x40; x013_specials
+   C row X013.BIN       06083204: X013 list drain; X013 the critical's special; x013_in_list; x013_special_fx; x013_special_side
+   C row X013.BIN       06083590: X013 list antimagic; X013 list charm; X013 list confuse; X013 list drain; X013 list freeze; X013 list illusion; X013 list paralyse; X013 list poison; X013 list sleep; X013 list slow; X013 list unknown
+   C row X013.BIN       06083780: x013_special_status
+   C row X013.BIN       060839D4: X013 power rows; imm 0x38; imm 0xAE
+   C row X013.BIN       06083AAC: X013 debug: forced counter special; X013 debug: forced critical special; X013 the counter's special; imm 0x38; imm 0xAE
+   C row X014.BIN       06088E88: X014 side 0's special; X014 side 1's special; x014_anim_pick
+   C row X014.BIN       060892C8: X014 side 1's special
+   C row X014.BIN       060896BC: x014_effect_slot
+   C row X014.BIN       06089908: x014_attack_anim
+   C row X014.BIN       06089A4C: X014 side 0's special; X014 side 1's special; imm 0x40; x014_anim_pick
+   C row X014.BIN       0608B32C: X014 side 0's special; X014 side 1's special; imm 0x40; imm 0x42
+   C row X014.BIN       0608D2A0: X031 export
+   C row X014.BIN       0608D4F4: x014_anim_pick
+   C row X014.BIN       0608DC84: X014 side 0's special
+   C row X014.BIN       06090990: X014 side 0's special
+   C row X014.BIN       06098D50: X014 attack animations {s16 unit, u8 special, u8 anim} x 122
+   C row X014.BIN       06098F98: x014_effect_slot
+   C row X015.BIN       0609F214: imm 0x42
+   NO C ROW X025.BIN       060785E0: imm 0x40
+   NO C ROW X026.BIN       0607B8B0: X033 SKILL_UP
+   NO C ROW X026.BIN       0607B9E8: X033 SKILL_UP
+   NO C ROW X026.BIN       0607BACC: X033 SKILL_UP
+   NO C ROW X026.BIN       0607CE58: X033 SKILL_UP
+   C row X031.BIN       0604D59C: x031_weapon_skill
+   C row X031.BIN       0604D5D0: imm 0x38
+   C row X033.BIN       0607807C: x033_weapon_skill
+   C row X033.BIN       06078DD8: x033_weapon_skill
+   C row X033.BIN       06078E0C: X033 SKILL_UP; imm 0x38
+   C row X045.BIN       060A02A0: X045 action voices {s16 voice id, s16 action: a special
+   C row X046.BIN       06040060: X014 pointer word to 0x0609D0BA; X014 pointer word to 0x0609D142
+   C row X046.BIN       06040584: X014 pointer word to 0x0609D0BA
+   C row X046.BIN       06041950: X014 pointer word to 0x0609D0BA; X014 pointer word to 0x0609D142; imm 0x40
+   NO C ROW effect/E19.BIN 0604C0D0: X031 class rows
+   NO C ROW effect/E33.BIN 0604BF54: imm 0x3A; imm 0x3C; imm 0x40
+   NO C ROW effect/E47.BIN 060492B0: X031 export
+   functions with an event and no C row in the site list: 10 (each read: section 1.5 of the plan)
+
+4. Scene functions with an event (as in 3), by status, and whether the site list has a C row in that function (a
+   scene's own C names its functions f_<address>; a library function is matched by its own file only)
+   NO C ROW S3 X1BTL308.BIN 0605EBA0 (C): 0605EBC0 add #60,r1 (a pointer + a specials offset); 0605EBC8 add #62,r1 (a pointer + a specials offset); 0605EBD0 add #64,r1 (a pointer + a specials offset); 0605EBD8 add #66,r1 (a pointer + a specials offset); 0605EE3A add #60,r1 (a point
+   NO C ROW S3 X1BTL321.BIN 0605EAF4 (C): 0605EBAE add #60,r15 (a pointer + a specials offset)
+   NO C ROW S3 X1DREAM.BIN 0605E714 (C): 0605E8F8 add #64,r1 (a pointer + a specials offset); 0605E916 add #64,r1 (a pointer + a specials offset); 0605E946 add #64,r1 (a pointer + a specials offset); 0605E964 add #64,r1 (a pointer + a specials offset)
+   NO C ROW S1 X1BTL111.BIN 0605E4D8 (C): 0605E5DA add #64,r15 (a pointer + a specials offset)
+   NO C ROW S1 X1BTL122.BIN 0605EF98 (C): 0605EFB0 add #64,r2 (a pointer + a specials offset)
+   C row S1 X1BTL123.BIN 0605E500 (C): 0605E5C8 add #64,r2 (a pointer + a specials offset)
+   NO C ROW S1 X1BTL128.BIN 0605EE28 (C): 0605EED6 add #62,r8 (a pointer + a specials offset)
+   C row S1 X1DREAM.BIN 0605E5D8 (C): 0605E796 add #64,r1 (a pointer + a specials offset); 0605E7B4 add #64,r1 (a pointer + a specials offset); 0605E7E4 add #64,r1 (a pointer + a specials offset); 0605E802 add #64,r1 (a pointer + a specials offset)
+   NO C ROW S1 X1MY_BAR.BIN 0605FE68 (C): 0605FE80 mov #64,r0 then an @(r0,rN) access (offset 0x40)
+   NO C ROW S1 X1MY_RM.BIN 06060760 (C): 06060778 mov #64,r0 then an @(r0,rN) access (offset 0x40)
+   NO C ROW S1 X1MY_RM2.BIN 0606083C (C): 06060854 mov #64,r0 then an @(r0,rN) access (offset 0x40)
+   NO C ROW S1 X1RINOIN.BIN 0606072C (C): 06060744 mov #64,r0 then an @(r0,rN) access (offset 0x40)
+   NO C ROW S1 X1SHOP_T.BIN 060603BC (C): 060603D4 mov #64,r0 then an @(r0,rN) access (offset 0x40)
+   NO C ROW S2 X1BTL211.BIN 0606018C (C): 06060230 add #56,r1 (a pointer + a specials offset)
+   NO C ROW S2 X1BTL215.BIN 0605FAC8 (C): 0605FB22 add #61,r8 (a pointer + a specials offset); 0605FDD6 add #61,r8 (a pointer + a specials offset)
+   C row S2 X1BTL218.BIN 0605F61C (C): 0605F7AC add #64,r1 (a pointer + a specials offset); 0605F7BA add #64,r1 (a pointer + a specials offset); 0605F7C6 add #64,r1 (a pointer + a specials offset); 0605F7D2 add #64,r1 (a pointer + a specials offset); 0605F808 add #64,r1 (a point
+   NO C ROW S2 X1BTL220.BIN 0605EF54 (C): 0605EFDA add #64,r1 (a pointer + a specials offset); 0605F17E add #64,r1 (a pointer + a specials offset); 0605F1EC add #64,r1 (a pointer + a specials offset)
+   C row S2 X1BTL221.BIN 0605E50C (C): 0605E5FE add #56,r3 (a pointer + a specials offset); 0605E650 add #58,r3 (a pointer + a specials offset); 0605E77E add #60,r3 (a pointer + a specials offset)
+   C row S2 X1BTL221.BIN 0605E8D4 (C): 0605E914 add #56,r7 (a pointer + a specials offset)
+   C row S2 X1BTL221.BIN 0605EA7C (C): 0605EACA add #56,r9 (a pointer + a specials offset)
+   NO C ROW S2 X1BTL228.BIN 0605EB5C (C): 0605EC4A add #62,r8 (a pointer + a specials offset); 0605F0F8 add #61,r8 (a pointer + a specials offset)
+   NO C ROW S2 X1BTL229.BIN 0605E5C0 (C): 0605E628 add #64,r1 (a pointer + a specials offset); 0605E64A add #64,r1 (a pointer + a specials offset)
+   NO C ROW S2 X1DREAM.BIN 0605E5D0 (original): 0605E790 add #64,r1 (a pointer + a specials offset); 0605E7AE add #64,r1 (a pointer + a specials offset); 0605E7DE add #64,r1 (a pointer + a specials offset); 0605E7FC add #64,r1 (a pointer + a specials offset)
+   NO C ROW PD X1DREAM.BIN 0605E714 (C): 0605E8F8 add #64,r1 (a pointer + a specials offset); 0605E916 add #64,r1 (a pointer + a specials offset); 0605E946 add #64,r1 (a pointer + a specials offset); 0605E964 add #64,r1 (a pointer + a specials offset)
+   scene functions with an event and no C row in the site list: 18
+
+5. Literals of the shared-base addresses (0x060A000C: X045 export 1 or other modules' data at 0x060A0000; 0x06080078:
+   X013 export 10 or another overlay at 0x06080000), counted, not listed
+   PD scene 0x060A000C: 51
+   S1 scene 0x060A000C: 317
+   S2 scene 0x060A000C: 389
+   S3 engine 0x06080078: 1
+   S3 engine 0x060A000C: 5
+   S3 scene 0x060A000C: 336
+
+6. Scene functions with no C at all (every one, with or without an event)
+   S3 X1BORO.BIN 0606045C size 406: no event
+   S3 X1BTL313.BIN 06060480 size 406: no event
+   S2 X1DREAM.BIN 0605E5D0 size 3532: 0605E78C R6070150 mov.l r8,@(60,r2) (offset 0x3c, write), 0605E792 R6070150 mov.l r8,@r1 (offset 0x40, write), 0605E7AA R6070150 mov.l r8,@(60,r2) (offset 0x3c, write), 0605E7B0 R6070150 mov.l r8,@r1 (offset 0x40, write), 0605E7DA R6070150 mov.l r8,@(60,r2) (offset 0x3c, write), 0605E7E0 R6070150 mov.l r8,@r1 (offset 0x40, write), 0605E7F8 R6070150 mov.l r8,@(60,r2) (offset 0x3c, write), 0605E7FE 
+   S2 X1STAMP2.BIN 0605EA98 size 636: no event
+   PD X1DREAM.BIN 060603D4 size 78: no event
+   PD X1F3BKUP.BIN 0605F1BC size 380: no event
+   PD X1F3BKUP.BIN 0605F3E4 size 2270: no event
+   PD X1ILLUST.BIN 0605E084 size 210: no event
