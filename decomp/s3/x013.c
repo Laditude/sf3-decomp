@@ -1657,7 +1657,9 @@ __attribute__((optimize("no-tree-switch-conversion")))
 ORIG(0x06081754) s32 x013_equip_bonus(s32 a, s32 b)
 {
     u8 ea[8], eb[8], *rb;
+#if !OPT_WIDE_MONSTER_IDS
     const u8 *l;
+#endif
     s32 best = 0, i, j, k, hit;
     if (!s3_unit_record(a)) return -1;
     rb = s3_unit_record(b);
