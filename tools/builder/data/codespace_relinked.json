@@ -1,0 +1,396 @@
+{
+"codespace_made": "2026-11-16T18:27:57",
+"format": 1,
+"made": "2026-11-16T19:05:01",
+"switches": [
+"COLOURED_FRIENDSHIPS",
+"COLOUR_BLIND_PALETTE=1",
+"FAST_AUTO_CURSOR",
+"FIRE_THAW",
+"FIX_ACID_BREATH_ELEMENT",
+"FIX_ACTOR_TINT",
+"FIX_BATTLE_START_QUEUE",
+"FIX_BLAZE_THAW",
+"FIX_BOSS_RULES",
+"FIX_CD_STALL",
+"FIX_COUNTER_ITEMS",
+"FIX_DEAD_GUESTS_LIST",
+"FIX_DIFFICULTY_ORDER",
+"FIX_ELBESEMS_LIGHT",
+"FIX_ELBESEM_ORB",
+"FIX_EQUIP_USE_ITEM",
+"FIX_EQUIP_USE_SPEED",
+"FIX_EXP_TIERS",
+"FIX_FOUR_ICON_CURSOR",
+"FIX_GLYPH_OUTLINE",
+"FIX_HEALER_CLASSES",
+"FIX_HORIZON_SCROLL",
+"FIX_HUD_FACE_CURSOR",
+"FIX_ITEM_COUNTER",
+"FIX_JULIAN_ITEMS",
+"FIX_MODEL_TEXTURE_COPY",
+"FIX_PARTS_POOL",
+"FIX_PARTY_STATUS_NIBBLES",
+"FIX_PCM_RETURN",
+"FIX_POISON_FLOOR",
+"FIX_RAISED_TILE_FLIPS",
+"FIX_SAVE_LIST_FACES",
+"FIX_SLOWDOWN",
+"FIX_SND_33RD_LAYER",
+"FIX_SND_COMMAND_06",
+"FIX_SND_COMMAND_10",
+"FIX_SND_EVENT_IRQ",
+"FIX_SND_HOLD_PEDAL",
+"FIX_SND_PAN_CONTROLLER",
+"FIX_SPRITE_UNLOAD_SLOT",
+"FIX_STAT_CAP",
+"FIX_STORICH_CHICKEN",
+"FIX_TELEPORT_MOVE_TARGET",
+"FIX_TEXT_CODE_14",
+"FIX_TEXT_STREAMS_WAIT",
+"FIX_TURN_LIST_SIZE",
+"FIX_VOICE_TIMING",
+"MAGIC_RANGE_DISPLAY",
+"PD_CONFUSE_LEVELS",
+"PD_FLYERS_STATUS40",
+"PD_SPELL68_CHECK",
+"SCENARIO_BANKS"
+],
+"units": {
+"X001": {
+"c": 1440,
+"keys": [],
+"reserved": 0,
+"room": 1620,
+"used": 1440
+},
+"X002": {
+"c": 11420,
+"keys": [
+"FIX_ACID_BREATH_ELEMENT",
+"FIX_DEAD_GUESTS_LIST",
+"FIX_ITEM_COUNTER",
+"FIX_SLOWDOWN",
+"SCENARIO_BANKS"
+],
+"reserved": 432,
+"room": 11748,
+"used": 11512
+},
+"X003": {
+"c": 14628,
+"keys": [
+"FIX_GLYPH_OUTLINE",
+"FIX_TEXT_CODE_14",
+"FIX_TEXT_STREAMS_WAIT",
+"SCENARIO_BANKS"
+],
+"reserved": 2296,
+"room": 15488,
+"used": 14680
+},
+"X005": {
+"c": 16844,
+"keys": [
+"FIX_SPRITE_UNLOAD_SLOT",
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 18752,
+"used": 16964
+},
+"X006": {
+"c": 16434,
+"keys": [
+"COLOUR_BLIND_PALETTE=1",
+"FIX_RAISED_TILE_FLIPS",
+"FIX_SLOWDOWN",
+"MAGIC_RANGE_DISPLAY",
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 18372,
+"used": 16442
+},
+"X007": {
+"c": 29182,
+"keys": [
+"COLOURED_FRIENDSHIPS",
+"FAST_AUTO_CURSOR",
+"FIX_BATTLE_START_QUEUE",
+"FIX_COUNTER_ITEMS",
+"FIX_HUD_FACE_CURSOR",
+"FIX_TURN_LIST_SIZE",
+"MAGIC_RANGE_DISPLAY",
+"SCENARIO_BANKS"
+],
+"reserved": 2696,
+"room": 30000,
+"used": 29190
+},
+"X008": {
+"c": 24820,
+"keys": [
+"FIX_EQUIP_USE_ITEM",
+"FIX_EQUIP_USE_SPEED",
+"FIX_FOUR_ICON_CURSOR",
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 27284,
+"used": 24856
+},
+"X009": {
+"c": 20248,
+"keys": [],
+"reserved": 0,
+"room": 25528,
+"used": 22772
+},
+"X011": {
+"c": 12416,
+"keys": [
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 14352,
+"used": 12448
+},
+"X012": {
+"c": 38810,
+"keys": [
+"COLOUR_BLIND_PALETTE=1",
+"FIX_SLOWDOWN",
+"MAGIC_RANGE_DISPLAY",
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 46436,
+"used": 38874
+},
+"X013": {
+"c": 24642,
+"keys": [
+"COLOURED_FRIENDSHIPS",
+"FIRE_THAW",
+"FIX_BLAZE_THAW",
+"FIX_BOSS_RULES",
+"FIX_COUNTER_ITEMS",
+"FIX_EXP_TIERS",
+"FIX_HEALER_CLASSES",
+"FIX_PARTY_STATUS_NIBBLES",
+"FIX_POISON_FLOOR",
+"PD_CONFUSE_LEVELS",
+"PD_FLYERS_STATUS40",
+"PD_SPELL68_CHECK",
+"SCENARIO_BANKS"
+],
+"reserved": 1920,
+"room": 25072,
+"used": 24662
+},
+"X014": {
+"c": 65982,
+"keys": [
+"FIX_CD_STALL",
+"FIX_HORIZON_SCROLL",
+"FIX_MODEL_TEXTURE_COPY",
+"FIX_PARTS_POOL",
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 71632,
+"used": 66402
+},
+"X015": {
+"c": 7420,
+"keys": [],
+"reserved": 0,
+"room": 9104,
+"used": 7432
+},
+"X016": {
+"c": 3156,
+"keys": [],
+"reserved": 0,
+"room": 3436,
+"used": 3156
+},
+"X017": {
+"c": 19348,
+"keys": [
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 22404,
+"used": 19584
+},
+"X018": {
+"c": 6166,
+"keys": [
+"FIX_DIFFICULTY_ORDER"
+],
+"reserved": 0,
+"room": 7852,
+"used": 6254
+},
+"X019": {
+"c": 2928,
+"keys": [],
+"reserved": 0,
+"room": 3708,
+"used": 2952
+},
+"X021": {
+"c": 7014,
+"keys": [
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 7912,
+"used": 7018
+},
+"X022": {
+"c": 19328,
+"keys": [
+"FIX_ACTOR_TINT",
+"FIX_COUNTER_ITEMS",
+"FIX_TELEPORT_MOVE_TARGET"
+],
+"reserved": 0,
+"room": 22296,
+"used": 19848
+},
+"X023": {
+"c": 16722,
+"keys": [
+"FIX_FOUR_ICON_CURSOR",
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 18072,
+"used": 16786
+},
+"X024": {
+"c": 5942,
+"keys": [
+"FIX_FOUR_ICON_CURSOR"
+],
+"reserved": 0,
+"room": 6716,
+"used": 5958
+},
+"X025": {
+"c": 2756,
+"keys": [],
+"reserved": 0,
+"room": 3096,
+"used": 2756
+},
+"X026": {
+"c": 19242,
+"keys": [
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 21932,
+"used": 19618
+},
+"X027": {
+"c": 14042,
+"keys": [
+"FIX_FOUR_ICON_CURSOR",
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 15496,
+"used": 14158
+},
+"X031": {
+"c": 3364,
+"keys": [
+"FIX_STAT_CAP"
+],
+"reserved": 0,
+"room": 4044,
+"used": 3364
+},
+"X032": {
+"c": 21190,
+"keys": [
+"FIX_SAVE_LIST_FACES",
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 24980,
+"used": 21762
+},
+"X033": {
+"c": 3364,
+"keys": [
+"FIX_STAT_CAP"
+],
+"reserved": 0,
+"room": 4044,
+"used": 3364
+},
+"X035": {
+"c": 2528,
+"keys": [
+"SCENARIO_BANKS"
+],
+"reserved": 0,
+"room": 2840,
+"used": 2572
+},
+"X039": {
+"c": 14852,
+"keys": [
+"FIX_PCM_RETURN"
+],
+"reserved": 0,
+"room": 29264,
+"used": 15344
+},
+"X044": {
+"c": 20872,
+"keys": [
+"FIX_CD_STALL",
+"FIX_PARTS_POOL"
+],
+"reserved": 0,
+"room": 23996,
+"used": 21036
+},
+"X045": {
+"c": 1288,
+"keys": [
+"FIX_VOICE_TIMING"
+],
+"reserved": 0,
+"room": 1456,
+"used": 1288
+},
+"X046": {
+"c": 11180,
+"keys": [],
+"reserved": 0,
+"room": 12872,
+"used": 11756
+},
+"X048": {
+"c": 1280,
+"keys": [],
+"reserved": 0,
+"room": 1760,
+"used": 1436
+},
+"X049": {
+"c": 20768,
+"keys": [],
+"reserved": 0,
+"room": 26220,
+"used": 23588
+}
+}
+}

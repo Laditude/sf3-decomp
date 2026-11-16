@@ -12,6 +12,11 @@ placement, pack_slots with --pack-keep's rule, run on them). The real build stay
     python -I tools/decomp/codespace.py --verify [--preset FILE] [SWITCH ...]     the estimate against the real build of each
                                                                                     unit the switches touch (exit 1 on a
                                                                                     different verdict)
+    python -I tools/decomp/codespace.py --relinked FOLDER [--preset FILE] [SWITCH ...]   the relinked layout's measurement
+                                          (the Definitive S1 / S2 builds) from a banks_build.py relink output built with
+                                          those switches -> tools/builder/data/codespace_relinked.json (16 Nov 2026)
+    python -I tools/decomp/codespace.py --relinked-check FOLDER [--preset FILE] [SWITCH ...]   that estimate against
+                                          another relink output, built with the switches given: the free bytes per module
 
 UNIT: an engine module as build_modules.py names it (X013, 1ST, the libraries X009 X039 X049) or an EFFECT.BIN block a
 switch touches (E34: effects.py builds it). SWITCH: NAME or NAME=N (a valued switch); 'all' is every switch options.h
@@ -318,6 +323,34 @@ def selection(args):
     return sorted(set(out))
 
 
+RELINKED = os.path.join(ROOT, 'tools', 'builder', 'data', 'codespace_relinked.json')
+
+
+def measure_relinked(folder, switches, data):
+    """the relinked layout's measurement (16 Nov 2026; the builder's Definitive S1 / S2 estimate, tools/builder/codespace.py
+    relinked_estimate) from a `banks_build.py relink` output FOLDER (its manifest.json) built with SWITCHES (the plan's
+    keys; SCENARIO_BANKS added): per module its room for code (the region less banks_build's ROOM: what follows the code in
+    the S1 / S2 images), the bytes the relink used (its functions and islands) and this file's C bytes for those switches
+    (the estimate adds a choice's change from them). Written to tools/builder/data/codespace_relinked.json"""
+    import banks_build
+    est = estimator()
+    keys_all = sorted(set(switches) | {'SCENARIO_BANKS'})
+    reserved = {'X007': banks_build.S1_X007_ROOM + banks_build.BATTLE_END - banks_build.BATTLE_ADDR,
+                'X013': banks_build.S1_X013_ROOM, 'X002': 24 * banks_build.ITEM_ROWS_N}     # banks_build.relink's ROOM
+    out = {}
+    for m in json.load(open(os.path.join(folder, 'manifest.json'), encoding='utf-8')):
+        u, rec = m['module'], data['units'].get(m['module'])
+        if not rec or 'error' in rec: continue
+        res = m['hi'] - banks_build.ITEM_TEXT_AT if u == 'X003' else reserved.get(u, 0)
+        keys, unknown = est.keys_for(rec, keys_all)
+        c, errors = est.c_bytes(rec, keys)
+        if errors or unknown: sys.exit(f'{u}: no measurement of {errors or unknown} (measure the unit first)')
+        out[u] = {'room': m['hi'] - m['lo'] - res, 'reserved': res, 'used': m['hi'] - m['lo'] - m['free'], 'c': c,
+                  'keys': keys}
+    return {'format': 1, 'made': datetime.datetime.now().isoformat(timespec='seconds'), 'codespace_made': data.get('made'),
+            'switches': keys_all, 'units': out}
+
+
 def estimator():
     """tools/builder/codespace.py, the builder's estimate (loaded by path: it is codespace.py too)"""
     import importlib.util
@@ -344,9 +377,30 @@ def main():
     ap.add_argument('--estimate', action='store_true')
     ap.add_argument('--verify', action='store_true')
     ap.add_argument('--preset')
+    ap.add_argument('--relinked', metavar='FOLDER', help='the relinked layout\'s measurement from a banks_build.py relink '
+                    'output folder built with the switches given (tools/builder/data/codespace_relinked.json)')
+    ap.add_argument('--relinked-check', metavar='FOLDER', help='the relinked estimate for the switches given against that '
+                    'relink output (built with them): each module\'s free bytes, estimated and real')
     a = ap.parse_args()
     idx = option_index.index()
     data = load()
+    if a.relinked:
+        r = measure_relinked(a.relinked, selection(a), data)
+        with open(RELINKED, 'w', encoding='utf-8', newline='\n') as f: json.dump(r, f, indent=0, sort_keys=True)
+        print(f'{len(r["units"])} relinked modules measured ({len(r["switches"])} switches) -> {os.path.relpath(RELINKED, ROOT)}')
+        return
+    if a.relinked_check:
+        est = estimator().relinked_estimate(selection(a), data)
+        man = {m['module']: m for m in json.load(open(os.path.join(a.relinked_check, 'manifest.json'), encoding='utf-8'))}
+        worst = 0
+        for u, e in sorted(est.items()):
+            if e.get('layout') != 'relinked' or u not in man: continue
+            rr = estimator().relinked_data()['units'][u]
+            real = man[u]['free'] - rr['reserved']
+            worst = max(worst, abs((e['free'] - e['need']) - real))
+            print(f'{u:5} estimate free {e["free"] - e["need"]:6d}   real {real:6d}   ({(e["free"] - e["need"]) - real:+d})')
+        print(f'largest difference {worst} bytes')
+        return
     if a.check:
         bad = out_of_date(data, idx)
         for u, why in bad: print(f'{u}: {why}')

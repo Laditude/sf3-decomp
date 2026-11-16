@@ -119,7 +119,7 @@ function codeCell(u, plan) {
     : u.touched ? t('ui.codespace.cell_tip', { unit: u.id, name: u.name, taken: fmtBytes(u.taken), spare: fmtBytes(u.spare),
         room: fmtBytes(u.room), largest: fmtBytes(u.largest ?? 0), by: by.join(', ') || t('ui.common.none') })
     : t('ui.codespace.cell_tip_untouched', { unit: u.id, name: u.name, spare: fmtBytes(u.spare), room: fmtBytes(u.room) });
-  const tech = `code_space.${u.id}: takes ${u.taken} of ${u.spare} spare bytes (room ${u.room}, free ${u.free}, largest ${u.largest ?? '?'})`
+  const tech = `code_space.${u.id}${u.layout === 'relinked' ? ' (relinked)' : ''}: takes ${u.taken} of ${u.spare} spare bytes (room ${u.room}, free ${u.free}, largest ${u.largest ?? '?'})`
     + (u.switches.length ? `; switches ${u.switches.join(', ')}` : '') + (u.stuck.length ? `; no place for ${u.stuck.join(', ')}` : '')
     + (u.unknown && u.unknown.length ? `; not measured: ${u.unknown.join(', ')}` : '')
     + ((plan.code_space.stale || []).includes(u.id) ? '; measurement out of date (python -I tools/decomp/codespace.py)' : '')
@@ -138,6 +138,13 @@ export function mountCodeBars(root) {
     const plan = store.currentPlan();
     const cs = plan && plan.code_space;
     if (!cs) return clear(root);
+    // a template whose engine is laid out afresh (Definitive Standalone S1 / S2: the relink; 16 Nov 2026): the bars are
+    // the relinked layout's estimate (data/codespace_relinked.json); without that measurement, no bars: the build checks
+    // each part's room and names what to turn off
+    const relinked = cs.layout === 'relinked';
+    if (relinked && !cs.measured) return clear(root, h('div', { class: 'tcode-head' }, h('span', { class: 'tcell-title' }, t('ui.codespace.code_space')),
+      withTip(h('span', { class: 'small muted', tabindex: '0' }, t('ui.codespace.relinked')), t('ui.codespace.relinked_tip'),
+        "plan.code_space.layout 'relinked' (recipes.layouts): tools/decomp/relink_modules.py's ROOM check at build time")));
     if (!cs.measured) return clear(root, h('div', { class: 'tcode-head' }, h('span', { class: 'tcell-title' }, t('ui.codespace.code_space')),
       h('span', { class: 'small muted' }, t('ui.codespace.not_measured'))));
     const units = cs.units;
@@ -151,7 +158,9 @@ export function mountCodeBars(root) {
       h('div', { class: 'tcode-head' },
         h('span', { class: 'tcell-title' }, t('ui.codespace.code_space')),
         withTip(h('span', { class: 'small tcode-note ' + (over.length ? 'tcode-bad' : 'muted'), tabindex: '0' }, note),
-          t('ui.codespace.estimate_note'), `data/codespace.json, measured ${cs.made || '?'} (tools/decomp/codespace.py); the plan's code_space`),
+          t(relinked ? 'ui.codespace.relinked_estimate_note' : 'ui.codespace.estimate_note'),
+          relinked ? `data/codespace_relinked.json, measured ${cs.made || '?'} (tools/decomp/codespace.py --relinked); 1ST and the effect blocks packed`
+            : `data/codespace.json, measured ${cs.made || '?'} (tools/decomp/codespace.py); the plan's code_space`),
         stale ? withTip(h('span', { class: 'badge warn small', tabindex: '0' }, t('ui.codespace.out_of_date')),
           t('ui.codespace.out_of_date_tip', { count: stale }), `stale: ${cs.stale.join(', ')}; python -I tools/decomp/codespace.py`) : null,
         units.length > shown.length || all ? h('button', { class: 'linkbtn small', type: 'button', 'aria-expanded': String(all),

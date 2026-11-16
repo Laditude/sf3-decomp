@@ -1,6 +1,9 @@
 """How each template is built: a template manifest names its recipe ("recipe": "s3-base"); this file says what the
 recipe needs before it can start (check) and what it runs (run). A template whose recipe isn't here shows as one the
-builder can't make yet. Pass 1 has one recipe, the Base image (decomp_image.py, unchanged; "s3-reference" is its old name).
+builder can't make yet. The recipes: the Base image (decomp_image.py, unchanged; "s3-reference" is its old name) and
+Definitive Standalone: Scenario Three on it (the engine switches); Definitive Standalone: Scenario One and Two (16 Nov
+2026), the scenario layer's pipeline (tools/decomp/banks_build.py) from the player's discs into the build's own work
+folder (banks_run, below).
 
 Every finished image gets a build record beside its .cue: <name>.sf3sync.json (what was built, from which discs,
 with which mods and settings). The Discs and Patch tabs read it to recognise the builder's own images.
@@ -200,15 +203,24 @@ def specials_block_id(switches, cue):
     return build_disc.added_ids(cue, [SPBK])[SPBK]
 
 
-def build_specials_block(job, work):
+def linked_discs(discs):
+    """{slot: the image's .cue (else its first track)} of the player's linked discs (ctx['discs'], server.disc_report):
+    each one the builder identified as that slot's disc"""
+    return {s: d.get('cue') or d.get('track1') for s, d in (discs or {}).items()
+            if d.get('state') in ('ok', 'other-version') and d.get('slot') == s and (d.get('cue') or d.get('track1'))}
+
+
+def build_specials_block(job, work, discs=None):
     """_SPBK.BIN: the build's specials past 255 (the merged tables) with their names from the player's discs
-    (tools/data/specials_block.py --names discs); its path, for decomp_image.py --add"""
+    (tools/data/specials_block.py --names discs, given the linked discs DISCS as --disc: 16 Nov 2026, it read the
+    project's before); its path, for decomp_image.py --add"""
     out = os.path.join(work, 'specials')
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)
     path = os.path.join(out, SPBK)
     job.say(wording.t('msg.build.making_the_specials_block'))
-    if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'specials_block.py'), path, '--names', 'discs'],
+    given = [f'--disc={s}={p}' for s, p in sorted(linked_discs(discs).items())]
+    if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'specials_block.py'), path, '--names', 'discs'] + given,
                cwd=app_paths.REPO) or not os.path.isfile(path):
         raise Failed(wording.t('msg.build.the_specials_block_could_not_be_made'))
     return path
@@ -294,16 +306,17 @@ def build_scene_switches(job, switches, work, discs):
 NO_ROOM_RE = re.compile(r'--pack|finds no place|stays original|kept original|overflow area full|no room for the jump')
 
 
-def no_room(units, plan, cat):
+def no_room(units, plan, cat, layout=None):
     """the message for engine parts (or EFFECT.BIN blocks) the build found no room in, UNITS [(unit, the tool's reason)]:
-    for each, what the player can turn off (catalog.space_advice: the optional items, never Core's or an Extension's).
-    Nothing is turned off for the player (16 Nov 2026, the user: the builder names the item, the player decides). None
-    when there is no plan to name items from"""
+    for each, what the player can turn off (catalog.space_advice: the optional items, never Core's or an Extension's;
+    LAYOUT 'relinked': judged as the Definitive S1 / S2 builds lay the parts out). Nothing is turned off for the player
+    (16 Nov 2026, the user: the builder names the item, the player decides). None when there is no plan to name items from"""
     if not plan or not cat: return None
     import catalog
     groups = {}                                 # the parts with the same advice: one sentence for them
     for u, why in dict(units).items():
-        kind, ids = catalog.space_advice(cat, u, plan.get('on') or [], plan.get('locked') or [], plan.get('settings') or {}, real=True)
+        kind, ids = catalog.space_advice(cat, u, plan.get('on') or [], plan.get('locked') or [], plan.get('settings') or {},
+                                         real=True, layout=layout)
         groups.setdefault((kind, tuple(ids)), []).append(u)
     out = []
     for (kind, ids), us in groups.items():
@@ -381,7 +394,7 @@ def s3_base_run(job, plan, ctx):
         spbk = specials_block_id(plan['switches'], cue)          # the Extension on: X002 loads the block by this id
         merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',), plan, ctx.get('catalog'),
                                                                 cflags=f'-DSPEC_BLOCK_FILE={spbk}' if spbk else '')
-        if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work)}']
+        if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work, ctx.get("discs"))}']
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names
@@ -415,22 +428,342 @@ def s3_base_run(job, plan, ctx):
     job.say(wording.t('msg.build.done_in_seconds_seconds_name_cue', seconds=round(time.time() - t), name=os.path.basename(prefix)), 'ok')
 
 
+def switchless_mods(plan):
+    """the chosen mods this builder can't build in (no switches: the builder only applies the engine switches)"""
+    import catalog
+    cat = catalog.load()
+    return [wording.t('msg.build.name_can_t_be_built_into', name=m['name']) for m in (cat.items.get(i) for i in plan.get('on', []))
+            if m and m['kind'] == 'mod' and not m['switches']]
+
+
 def definitive_s3_check(plan):
     out = s3_base_check(plan)
     if out: return out
-    import catalog
-    cat = catalog.load()
-    for i in plan.get('on', []):
-        m = cat.items.get(i)
-        if m and m['kind'] == 'mod' and not m['switches']:
-            out.append(wording.t('msg.build.name_can_t_be_built_into', name=m['name']))
+    return switchless_mods(plan)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# definitive-s1 / definitive-s2 (16 Nov 2026): Definitive Standalone: Scenario One / Two, the scenario layer's images
+# (docs/SCENARIO_BANKS.md 14). tools/decomp/banks_build.py's steps (copy, layer, the option-off modules, `new modules
+# --opt`, relink, S3's scene files, `new S1|S2 --opt`, banks, image; cart1st when the image needs it) run with the
+# player's choices (--switches) and the player's discs (SF3_DISCS: their Scenario 3 image, the scenario's, and the other
+# scenario's, whose own items the shared item list carries: names and icons from it) into the build's own work folder
+# (<output folder>/build_work/<image name>: BANKS_DIR, the copy of the project's code BANKS_NEW, BANKS_TMP); nothing is
+# read from or written to the developer's Work/banks or his disc images. The engine modules are linked normally (the
+# relink), not packed: X002, X008 and X013 have no packed room for SCENARIO_BANKS with the Definitive set, and the relink
+# checks each part's room itself (its error names the function bytes against the room: room_figures). The code space
+# bars' packed estimate doesn't apply to it (the plan says so: layouts()). The builds that don't depend on the choices
+# (the option-off packed modules the relink follows, S3's scene files) and the scenario's scene files with the same
+# choices are kept in <data folder>/banks_cache by what they are built from, so a later build reuses them.
+# Read from the project, as the Base build reads its compiled engine: the port of the scenario (Work/port/<S>bank,
+# tools/port/port_scenes.py's output), the original engine files (Work/S3, Work/<S>), the analysis of the original scene
+# files (Work/decomp_build/<S>/originals).
+
+BANK_SCENARIOS = {'definitive-s1': 'S1', 'definitive-s2': 'S2'}
+OTHER_SCENARIO = {'S1': 'S2', 'S2': 'S1'}
+BANKS_TOOL = ('tools', 'decomp', 'banks_build.py')
+SCENE_MINUTES = {'S1': 15, 'S2': 25, 'S3': 15}       # the scene builds' time on the developer's machine (16 Nov 2026)
+CACHE_KEEP = 3                                       # builds kept per kind in banks_cache
+# what the cached builds are made from, in the copy (besides each kind's C): the build tools and what they import
+BUILD_TOOLS = tuple(f'tools/decomp/{n}.py' for n in ('scenes', 'hybrid', 'relink', 'build_modules', 'relink_modules',
+                                                    'classify_check', 'classify_trace', 'option_index')) + \
+    ('tools/sh2', 'tools/disc/iso.py', 'tools/text/x5lib.py', 'emu/paths.py')
+
+
+def banks_parts(scen):
+    """[(label, path, ok)] of the project's files the scenario's build reads besides the discs and the C"""
+    if not app_paths.REPO or not app_paths.WORK: return []
+    out = [(wording.t('msg.build.banks.part_port', scenario=wording.t('slot.' + scen)), _work('port', scen + 'bank', 'scenes.json')),
+           (wording.t('msg.build.banks.part_engine'), _work('S3', 'X002.BIN')),
+           (wording.t('msg.build.banks.part_own', scenario=wording.t('slot.' + scen)), _work(scen, 'X033.BIN')),
+           (wording.t('msg.build.banks.part_scenes', scenario=wording.t('slot.' + scen)),
+            _work('decomp_build', scen, 'originals', 'index.json'))]
+    if scen == 'S1': out.append((wording.t('msg.build.banks.part_xlate'), _work('port', 'xlate_S1_S3.json')))
+    out.append((wording.t('msg.build.the_image_tool'), app_paths.repo_path(*BANKS_TOOL)))
+    return [(label, p, os.path.isfile(p)) for label, p in out]
+
+
+def banks_ready(plan):
+    """what the scenario's build needs before it can start: the project's files, the other scenario's disc"""
+    if not app_paths.REPO or not app_paths.WORK: return [wording.t('msg.build.this_copy_of_the_builder_can')]
+    scen = BANK_SCENARIOS[plan['recipe']]
+    out = [wording.t('msg.build.banks.part_missing', label=label) for label, p, ok in banks_parts(scen) if not ok]
+    other = OTHER_SCENARIO[scen]                     # (the plan lists it among the discs: recipe_discs)
+    if not any(d['slot'] == other and d['ok'] for d in plan.get('discs') or []):
+        out.append(wording.t('msg.build.banks.needs_other_disc', other=wording.t('slot.' + other)))
     return out
+
+
+def banks_check(plan):
+    return banks_ready(plan) or switchless_mods(plan)
+
+
+def banks_info(scen):
+    """facts the Build tab shows under the summary: when the port was made, how long the build takes"""
+    out = []
+    for label, path, ok in banks_parts(scen)[:1]:
+        out.append({'label': label, 'text': wording.t('msg.build.banks.made_when', when=_when(path)) if ok else
+                    wording.t('msg.build.banks.not_made'), 'ok': ok})
+    out.append({'label': wording.t('msg.build.banks.info_time'), 'ok': True,
+                'text': wording.t('msg.build.banks.info_time_text', minutes=SCENE_MINUTES[scen] + SCENE_MINUTES['S3'] + 10,
+                                  later=SCENE_MINUTES[scen] + 8)})
+    out.append({'label': wording.t('ui.codespace.code_space'), 'ok': True, 'text': wording.t('msg.build.banks.info_room')})
+    return out
+
+
+def _tree_sig(root, rels, contents=True, skip=()):
+    """a hash of the files under ROOT's RELS (files or folders; SKIP: folders left out): their paths and contents (or,
+    CONTENTS false, sizes and modified times)"""
+    import hashlib
+    h = hashlib.sha1()
+    for rel in rels:
+        p = os.path.join(root, rel)
+        if os.path.isfile(p): files = [p]
+        else:
+            files = []
+            for dp, dn, fn in os.walk(p):
+                dn[:] = sorted(d for d in dn if d != '__pycache__' and
+                               os.path.relpath(os.path.join(dp, d), root).replace(os.sep, '/') not in skip)
+                files += [os.path.join(dp, f) for f in sorted(fn) if not f.endswith('.pyc')]
+        for f in files:
+            h.update(os.path.relpath(f, root).replace(os.sep, '/').encode() + b'\0')
+            if contents:
+                with open(f, 'rb') as fh: h.update(fh.read())
+            else:
+                st = os.stat(f); h.update(f'{st.st_size}:{int(st.st_mtime)}'.encode())
+            h.update(b'\0')
+    return h.hexdigest()
+
+
+def _banks_keys(copy, scen, banks, switches):
+    """the cache keys of the three cached builds: what each is built from"""
+    tools = _tree_sig(copy, BUILD_TOOLS)
+    inc = _tree_sig(copy, ('decomp/include',))
+    s3c = _tree_sig(copy, ('decomp/s3/scenes',))
+    mods = _tree_sig(copy, ('decomp/s3',), skip=('decomp/s3/scenes',))
+    work = lambda *p: _tree_sig(app_paths.WORK, ['/'.join(p)], contents=False)
+    own = _tree_sig(copy, (f'decomp/{scen.lower()}/scenes',))
+    lmap = open(os.path.join(banks, 'layer', 'banks_map.h'), 'rb').read()
+    flags = ','.join(sorted(switches))
+    return {'modules': _sha('modules', tools, inc, mods, _tree_sig(app_paths.WORK, ['S3'], False, skip=('S3/scenes',))),
+            'S3': _sha('S3', tools, inc, s3c, work('S3', 'scenes')),
+            scen: _sha(scen, tools, inc, s3c, own, lmap, flags, work('port', scen + 'bank', 'mod'),
+                       work('port', scen + 'bank', 'scenes.json'), work('port', scen + 'bank', 'report.txt'))}
+
+
+def _cached(job, kind, key, folder, build, say_cached):
+    """FOLDER (a build) from <data folder>/banks_cache/<kind>/<key> when it is there, else BUILD() (its exit code) and
+    kept there. Returns the exit code (0 when reused)"""
+    root = os.path.join(app_paths.DATA_DIR, 'banks_cache', kind)
+    d = os.path.join(root, key)
+    if os.path.isfile(os.path.join(d, '.done')):
+        if os.path.isdir(folder): shutil.rmtree(folder)
+        shutil.copytree(d, folder, ignore=shutil.ignore_patterns('.done'))
+        os.utime(os.path.join(d, '.done'))
+        job.say(say_cached)
+        return 0
+    rc = build()
+    if rc or not os.path.isdir(folder): return rc
+    tmp = d + '.tmp'
+    if os.path.isdir(tmp): shutil.rmtree(tmp)
+    shutil.copytree(folder, tmp)
+    open(os.path.join(tmp, '.done'), 'w').close()
+    if os.path.isdir(d): shutil.rmtree(d)
+    os.rename(tmp, d)
+    old = sorted((os.path.getmtime(os.path.join(root, k, '.done')), k) for k in os.listdir(root)
+                 if os.path.isfile(os.path.join(root, k, '.done')))
+    for _, k in old[:-CACHE_KEEP]: shutil.rmtree(os.path.join(root, k), ignore_errors=True)
+    return 0
+
+
+# the relink's and the bank step's room errors (tools/decomp/relink_modules.py RelinkError, banks_build.put_in_region):
+# (regex, figures(match) -> (need, room, key))
+ROOM_RES = [
+    (re.compile(r'functions need (\d+) bytes plus (\d+) of islands in the (\d+) left'),
+     lambda m: (int(m.group(1)) + int(m.group(2)), int(m.group(3)), wording.key('msg.build.banks.room_figures'))),
+    (re.compile(r'\((\d+) bytes\) finds no free part: \d+ bytes left in \d+ parts, the largest (\d+)'),
+     lambda m: (int(m.group(1)), int(m.group(2)), wording.key('msg.build.banks.room_piece'))),
+    (re.compile(r'is pinned .*?C \((\d+) bytes\) is larger than its slot \((\d+)\)'),
+     lambda m: (int(m.group(1)), int(m.group(2)), wording.key('msg.build.banks.room_pinned'))),
+    (re.compile(r'\((\d+) bytes\) finds no place before ([0-9A-F]{8}): the code needs more than the region holds'),
+     lambda m: (int(m.group(1)), None, wording.key('msg.build.banks.room_figures'))),
+]
+PUT_RE = re.compile(r"(.*?): (\d+) bytes at ([0-9A-F]{8}) don't fit after the code \(([0-9A-F]{8})\) in the region "
+                    r"\(to ([0-9A-F]{8})\)")
+
+
+def room_figures(unit, why):
+    """one sentence: the bytes UNIT's code needs against its room, from the tool's error WHY; None when it names none"""
+    for rx, fig in ROOM_RES:
+        m = rx.search(why)
+        if m:
+            need, room, key = fig(m)
+            if room is None: return wording.t('msg.build.banks.room_no_figures', unit=unit, name=catalog_unit_name(unit), need=f'{need:,}')
+            return wording.t(key, unit=unit, name=catalog_unit_name(unit), need=f'{need:,}', room=f'{room:,}')
+    m = PUT_RE.search(why)
+    if m:
+        free = int(m.group(5), 16) - ((int(m.group(4), 16) + 3) & ~3)
+        return wording.t('msg.build.banks.room_after', unit=unit, name=catalog_unit_name(unit), what=m.group(1),
+                         need=f'{int(m.group(2)):,}', room=f'{max(0, free):,}')
+    return None
+
+
+def catalog_unit_name(u):
+    import catalog
+    return catalog.unit_name(u)
+
+
+def room_failed(units, plan, cat):
+    """the message for engine parts the relink or the bank step found no room in, UNITS [(unit, the tool's error)]: each
+    part's figures (room_figures), then what to turn off (no_room, as the packed builds report it)"""
+    figs = [f for f in (room_figures(u, why) for u, why in units) if f]
+    advice = no_room(units, plan, cat, 'relinked')
+    return ' '.join(figs + ([advice] if advice else [])) or None
+
+
+def banks_run(job, plan, ctx):
+    scen = BANK_SCENARIOS[plan['recipe']]
+    other = OTHER_SCENARIO[scen]
+    sname = wording.t('slot.' + scen)
+    given = linked_discs(ctx['discs'])
+    for s in ('S3', scen, other):
+        if s not in given: raise Failed(wording.t('msg.build.banks.disc_missing', disc=wording.t('slot.' + s)))
+    out_dir, prefix = ctx['output_dir'], ctx['prefix']
+    os.makedirs(out_dir, exist_ok=True)
+    work = os.path.join(out_dir, 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(prefix)).strip('_'))
+    if os.path.isdir(work): shutil.rmtree(work)          # a fresh copy and fresh builds (each stage's stamp is checked)
+    banks, copy, tmp = (os.path.join(work, n) for n in ('banks', 'copy', 'tmp'))
+    os.makedirs(tmp)
+    env = {'SF3_WORK': app_paths.WORK, 'SF3_DISCS': json.dumps(given), 'BANKS_DIR': banks, 'BANKS_NEW': copy,
+           'BANKS_REF': app_paths.REPO, 'BANKS_COPY_DIRS': 'tools,emu', 'BANKS_TMP': tmp, 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp,
+           'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis')}
+    switches = list(plan.get('switches') or [])
+    common = ['--scenario', scen, '--switches', ','.join(switches)]
+    tool = [sys.executable, '-I', app_paths.repo_path(*BANKS_TOOL)]
+    d3, ds = ctx['discs']['S3'], ctx['discs'][scen]
+    job.say(wording.t('msg.build.banks.building', output_name=plan['output_name'], game=d3.get('game'), scenario_game=ds.get('game')))
+    job.say(wording.t('msg.build.banks.how', scenario=sname))
+    t = time.time()
+
+    def step(args, say=None, on_line=None):
+        """runs a banks_build step (SAY first, ON_LINE sees its lines) -> (exit code, its lines)"""
+        if say: job.say(say)
+        seen = []
+        def ol(ln):
+            seen.append(ln)
+            if on_line: on_line(ln)
+        rc = job.run(tool + args + common, cwd=app_paths.REPO, env=env, on_line=ol)
+        return rc, seen
+
+    def fail(doing):
+        raise Failed(wording.t('msg.build.banks.step_failed', step=wording.t('msg.build.banks.doing.' + doing, scenario=sname)))
+
+    # the copy of the project's code, the layer (S1's layer is the map every build names its entry points by)
+    if step(['copy'], wording.t('msg.build.banks.copy'))[0]: fail('copy')
+    job.say(wording.t('msg.build.banks.layer', scenario=sname))
+    for s in (['S1'] if scen == 'S1' else ['S1', scen]):
+        if job.run(tool + ['layer', '--scenario', s, '--switches', ','.join(switches)], cwd=app_paths.REPO, env=env):
+            fail('layer')
+    keys = _banks_keys(copy, scen, banks, switches)
+    # the engine with no switch (the relink follows its packed report)
+    rc = _cached(job, 'modules', keys['modules'], os.path.join(banks, 'new', 'modules'),
+                 lambda: step(['new', 'modules'], wording.t('msg.build.banks.base_modules'))[0],
+                 wording.t('msg.build.banks.base_modules_cached'))
+    if rc: fail('base')
+    # the engine parts with the switches (1ST is the image's; the others are relinked next), then the relink
+    nopt = len(switches)
+    changes = wording.t('msg.build.change_count' if nopt != 1 else 'msg.build.change_count_one', count=nopt)
+    rc, _ = step(['new', 'modules', '--opt'], wording.t('msg.build.banks.modules', changes=changes))
+    if rc:
+        log = os.path.join(banks, 'new_opt', 'modules', 'build.log')
+        lines = open(log, encoding='utf-8', errors='replace').read().splitlines() if os.path.isfile(log) else []
+        failed = [(m.group(1), m.group(2)) for m in (re.match(r'(X\w+|1ST): FAILED (.*)', ln) for ln in lines) if m]
+        full = [(u, why) for u, why in failed if NO_ROOM_RE.search(why)]
+        raise Failed((full and no_room(full, plan, ctx.get('catalog'))) or wording.t('msg.build.banks.step_failed',
+                     step=wording.t('msg.build.banks.doing.modules')))
+    not_relinked, laid = [], []
+
+    def relink_line(ln):
+        m = re.match(r'(X\w+|1ST): NOT RELINKED: (.*)', ln)
+        if m: not_relinked.append((m.group(1), m.group(2)))
+        m = re.match(r'(\d+) relinked, (\d+) not', ln)
+        if m: laid.append(int(m.group(1)))
+    rc, _ = step(['relink'], wording.t('msg.build.banks.relink'), relink_line)
+    if not_relinked:
+        room = [(u, why) for u, why in not_relinked if room_figures(u, why) or NO_ROOM_RE.search(why)]
+        if room: raise Failed(room_failed(room, plan, ctx.get('catalog')))
+        raise Failed(wording.t('msg.build.banks.not_laid_out', parts=', '.join(f'{u} ({catalog_unit_name(u)})' for u, _ in not_relinked)))
+    if rc or not laid: fail('relink')
+    job.say(wording.t('msg.build.banks.relinked', count=laid[-1]))
+    # S3's scene files (no switch: the image's S3 scenes are the boot's) and the scenario's with the switches
+    rc = _cached(job, 'S3', keys['S3'], os.path.join(banks, 'new', 'S3'),
+                 lambda: step(['new', 'S3'], wording.t('msg.build.banks.s3_scenes', minutes=SCENE_MINUTES['S3']))[0],
+                 wording.t('msg.build.banks.s3_scenes_cached'))
+    if rc: fail('s3_scenes')
+    rc = _cached(job, scen, keys[scen], os.path.join(banks, 'new_opt', scen),
+                 lambda: step(['new', scen, '--opt'], wording.t('msg.build.banks.scenes', scenario=sname,
+                                                                minutes=SCENE_MINUTES[scen], changes=changes))[0],
+                 wording.t('msg.build.banks.scenes_cached', scenario=sname))
+    log = os.path.join(banks, 'new_opt', scen, 'build.log')        # (banks_build shows only a step's last lines)
+    text = open(log, encoding='utf-8', errors='replace').read() if os.path.isfile(log) else ''
+    built = [int(m.group(1)) for m in re.finditer(r'^(\d+) files built, \d+ functions in C', text, re.M)]
+    if rc:
+        bad = sorted({os.path.basename(m.group(1)).upper().replace('.C', '.BIN')
+                      for m in re.finditer(r'(\S+\.c): --pack-keep: .*carries build option code', text)})
+        if bad:
+            idx = option_index()
+            sw = sorted({o for o in switches for n in bad if n[:-4] in idx.get(sw_name(o), {}).get('scenes', {}).get(scen, [])})
+            raise Failed(wording.t('msg.build.the_scene_files_files_can_t' if len(bad) != 1 else 'msg.build.the_scene_file_files_can_t_one',
+                                   files=', '.join(bad), switches=', '.join(sw) or changes))
+        fail('scenes')
+    if built: job.say(wording.t('msg.build.banks.scenes_built', count=built[-1], scenario=sname))
+    # the bank files and the scenario's own builds of the battle modules, then the image (cart1st when it needs it)
+    room = []
+
+    def banks_line(ln):
+        m = PUT_RE.search(ln)
+        if m:
+            u = re.search(r'\b(X\d{3})\b', m.group(1))
+            if u: room.append((u.group(1), ln))
+    rc, _ = step(['banks'], wording.t('msg.build.banks.banks', scenario=sname), banks_line)
+    if rc:
+        if room: raise Failed(room_failed(room, plan, ctx.get('catalog')))
+        fail('banks')
+    info_ = {}
+
+    def image_line(ln):
+        if 'run `cart1st` first' in ln: info_['cart1st'] = True
+        if 'the RAM CARTRIDGE' in ln: info_['cart'] = True
+        m = re.match(r'image: .*\((\d+) S3 files replaced, (\d+) added\)', ln)
+        if m: info_['counts'] = (int(m.group(1)), int(m.group(2)))
+    rc, _ = step(['image', '--out', prefix], wording.t('msg.build.banks.image', scenario=sname), image_line)
+    if rc and info_.get('cart1st'):
+        if step(['cart1st'], wording.t('msg.build.banks.cart1st'))[0]: fail('cart1st')
+        rc, _ = step(['image', '--out', prefix], None, image_line)
+    if rc: fail('image')
+    if not os.path.isfile(prefix + '.cue'): raise Failed(wording.t('msg.build.the_build_ended_but_no_image'))
+    if info_.get('counts'):
+        job.say(wording.t('msg.build.banks.image_written', replaced=info_['counts'][0], added=info_['counts'][1], scenario=sname))
+    if info_.get('cart'): job.say(wording.t('msg.build.banks.needs_cart'))
+    sd = os.path.join(banks, 'new_opt', scen)                       # (as the S3 recipe's record: {disc: [names]})
+    plan['rebuilt_scenes'] = {scen: sorted(f[:-4] for f in os.listdir(sd) if f.startswith('X1') and f.endswith('.BIN'))}
+    write_record(prefix, plan, ctx)
+    job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t), 'needs_cart': bool(info_.get('cart'))}
+    job.say(wording.t('msg.build.banks.done', minutes=round((time.time() - t) / 60), name=os.path.basename(prefix)), 'ok')
 
 
 RECIPES = {
     's3-base': {'check': s3_base_check, 'run': s3_base_run, 'info': s3_base_info},
     # Definitive Edition: Scenario Three (its manifest is "planned" until the other changes can be built): the engine switches only
     'definitive-s3': {'check': definitive_s3_check, 'run': s3_base_run, 'info': s3_base_info},
+    # Definitive Standalone: Scenario One / Two (16 Nov 2026; their manifests are "planned" too): the scenario layer's
+    # pipeline, the engine relinked (layout 'relinked': the code space bars' packed estimate doesn't apply, the build
+    # checks each part's room). 'ready': what the build needs besides the plan's own checks (the CLI's --force keeps it)
+    # 'discs': the discs the recipe reads besides the template's (the other scenario's: the shared item list's own items)
+    'definitive-s1': {'check': banks_check, 'ready': banks_ready, 'run': banks_run, 'info': lambda: banks_info('S1'),
+                      'layout': 'relinked', 'discs': ['S2']},
+    'definitive-s2': {'check': banks_check, 'ready': banks_ready, 'run': banks_run, 'info': lambda: banks_info('S2'),
+                      'layout': 'relinked', 'discs': ['S1']},
 }
 RECIPES['s3-reference'] = RECIPES['s3-base']        # the old recipe name (a player's template may still name it)
 RECIPES['complete-s3'] = RECIPES['definitive-s3']   # the old name (15 Nov 2026: the Complete editions became Definitive)
@@ -440,6 +773,17 @@ build_with_options = build_with_switches
 
 def checks():
     return {k: r['check'] for k, r in RECIPES.items()}
+
+
+def recipe_discs():
+    """{recipe: [slots]} of the discs a recipe reads besides its template's own (the plan lists them as needed)"""
+    return {k: list(r['discs']) for k, r in RECIPES.items() if r.get('discs')}
+
+
+def layouts():
+    """{recipe: how its engine is laid out}: 'relinked' (the scenario layer's builds: the code space bars' packed estimate
+    doesn't apply, the build checks the room), else the packed builds the bars measure"""
+    return {k: r.get('layout', 'packed') for k, r in RECIPES.items()}
 
 
 def info(name):

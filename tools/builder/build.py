@@ -1,0 +1,70 @@
+"""The builder from the command line (16 Nov 2026): one build, the same plan and recipe the page's Build button runs
+(server.make_plan, recipes.RECIPES[...]['run']), its log printed as it comes.
+
+    python -I tools/builder/build.py TEMPLATE [--disc SLOT=IMAGE ...] [--out FOLDER] [--enable ID ...] [--disable ID ...]
+                                     [--replace] [--force]
+
+TEMPLATE: a template id (definitive-s1, definitive-s2, base ...). The discs are the player's linked ones (the Discs tab's
+settings, else the defaults) unless --disc gives a slot's image (S1, S2, S3, PD; a .cue). --out: the folder for the image
+(default: the settings' output folder). --enable / --disable: mods on or off beside the template's defaults.
+--force (for development): build although the plan lists problems (a planned template, planned items, an item's missing
+requirement): they are printed and passed over; what the recipe itself needs before it can start (its 'ready' check:
+the project's files, the discs it reads) still stops it. Exit code 0 when the image was written.
+"""
+import os, sys, time, argparse
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import app_paths, discs, recipes, server, wording
+from jobs import Runner
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('template')
+    ap.add_argument('--disc', action='append', default=[], metavar='SLOT=IMAGE')
+    ap.add_argument('--out')
+    ap.add_argument('--enable', action='append', default=[])
+    ap.add_argument('--disable', action='append', default=[])
+    ap.add_argument('--replace', action='store_true', help='write over an image of the same name')
+    ap.add_argument('--force', action='store_true', help='build although the plan lists problems (development)')
+    a = ap.parse_args()
+    s = app_paths.load_settings()
+    s['discs'] = dict(s.get('discs') or {})
+    for d in a.disc:
+        slot, _, path = d.partition('=')
+        if slot not in ('S1', 'S2', 'S3', 'PD') or not path: ap.error(f'--disc {d}: SLOT=IMAGE')
+        s['discs'][slot] = os.path.abspath(path)
+    if a.out: s['output_dir'] = os.path.abspath(a.out)
+    sel = {'template': a.template, 'enabled': a.enable, 'disabled': a.disable}
+    plan = server.make_plan(sel, s)
+    if plan.get('template') != a.template: sys.exit(f'{a.template}: no such template')
+    print(f'template {plan["template"]} (recipe {plan.get("recipe")}), {len(plan["switches"])} switches: {",".join(plan["switches"])}')
+    for d in plan['discs']:
+        print(f'  disc {d["slot"]}: {d.get("path")} ({d.get("have")}){"" if d["ok"] else " - " + d["why"]}')
+    r = recipes.RECIPES.get(plan.get('recipe'))
+    if not r: sys.exit(f'no recipe for {a.template}: {plan["reasons"]}')
+    if not plan['can_build']:
+        if not a.force: sys.exit('the plan says it can\'t be built:\n  ' + '\n  '.join(plan['reasons']))
+        print('--force: building although the plan lists:\n  ' + '\n  '.join(plan['reasons']))
+        ready = (r.get('ready') or r['check'])(plan)
+        if ready: sys.exit('the recipe can\'t start:\n  ' + '\n  '.join(ready))
+    if not plan.get('output_prefix'): sys.exit('no output folder')
+    if plan.get('output_exists') and not a.replace: sys.exit(f'{plan["output_prefix"]}.cue exists (--replace)')
+    ctx = {'discs': server.disc_report(s), 'output_dir': plan['output_dir'], 'prefix': plan['output_prefix'],
+           'catalog': server.get_catalog()}
+    runner = Runner()
+    job = runner.start(wording.t('msg.server.building_output_name', output_name=plan['output_name']), lambda job: r['run'](job, plan, ctx))
+    n = 0
+    while True:
+        snap = job.snapshot(n)
+        for t, kind, text in snap['lines']:
+            print(f'[{t:7.1f}] {"   " if kind == "out" else kind.upper()[:3]} {text}', flush=True)
+        n = snap['n']
+        if snap['status'] != 'running' and not snap['lines']: break
+        time.sleep(0.5)
+    print(f'{snap["status"]} after {snap["elapsed"]} s: {job.result or ""}')
+    return 0 if snap['status'] == 'done' else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
