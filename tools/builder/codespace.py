@@ -14,7 +14,8 @@ plan names what to turn off, never turns anything off itself, and the build's ow
 
     estimate(switches)            {unit: result} for every unit (see unit_result)
     relinked_estimate(switches)   the same for the Definitive S1 / S2 builds' relinked layout (below; 16 Nov 2026)
-    advise(unit, fixed, optional) what to turn off when a unit is over-full: the optional items, never Core's
+    advise(unit, fixed, optional) what to turn off when a unit is over-full: the optional sections' items, never Core's
+                                  (its quality of life included: "QoL takes priority", the user, 16 Nov 2026)
     stale()                       the units whose measurement is out of date (from the repo only; else [])
 """
 import os, sys, json, threading
@@ -279,9 +280,10 @@ def cost(unit, keys, d=None):
 
 
 def advise(unit, fixed, optional, d=None, layout=None):
-    """what to turn off when UNIT is over-full. FIXED: the switches of what always gets its place (Core, the Extensions, the
-    template's own items); OPTIONAL: [(item id, [switches], tier)] of the items the player can turn off (tier 0 the optional
-    sections, 1 Core's quality of life: named only when tier 0 can't make room). -> (kind, [item ids]):
+    """what to turn off when UNIT is over-full. FIXED: the switches of what always keeps its place: Core (its bug fixes
+    and its quality of life: the user, 16 Nov 2026, "QoL takes priority"), the Extensions, the template's own items;
+    OPTIONAL: [(item id, [switches])] of the optional sections' items the player chose (Gaiden, Sync, Characters,
+    Packages, Mods, Tweaks), the only items ever named. -> (kind, [item ids]):
     'fits' nothing to do; 'core' the fixed switches alone don't fit (the project's problem, not the player's);
     'one' any one of the items, turned off, makes room (the largest first); 'all' these together make room.
     LAYOUT 'relinked': judged as the Definitive S1 / S2 builds lay the unit out (fits)"""
@@ -289,21 +291,20 @@ def advise(unit, fixed, optional, d=None, layout=None):
     rec = (d.get('units') or {}).get(unit)
     if not rec or 'error' in rec: return 'fits', []
     touches = lambda sw: bool(keys_for(rec, sw)[0] or keys_for(rec, sw)[1])
-    rel = [(i, sw, tier) for i, sw, tier in optional if touches(sw)]
+    rel = [(i, sw) for i, sw in optional if touches(sw)]
     def on_without(off):
-        return set(fixed) | {k for i, sw, _ in optional if i not in off for k in sw}
+        return set(fixed) | {k for i, sw in optional if i not in off for k in sw}
     ok = lambda sw: fits(unit, sw, d, layout)
     if ok(on_without(set())): return 'fits', []
     if not ok(set(fixed)): return 'core', []
-    by_cost = lambda xs: sorted(xs, key=lambda x: (-cost(unit, keys_for(rec, x[1])[0], d), x[0]))
-    for tier in (0, 1):
-        one = [i for i, sw, t in by_cost(rel) if t == tier and ok(on_without({i}))]
-        if one: return 'one', one
+    by_cost = sorted(rel, key=lambda x: (-cost(unit, keys_for(rec, x[1])[0], d), x[0]))
+    one = [i for i, sw in by_cost if ok(on_without({i}))]
+    if one: return 'one', one
     off = set()
-    for i, sw, t in sorted(by_cost(rel), key=lambda x: x[2]):       # tier 0 first, the largest first in each
+    for i, sw in by_cost:                                            # the largest first
         off.add(i)
-        if ok(on_without(off)): return 'all', [x[0] for x in by_cost(rel) if x[0] in off]
-    return 'all', [x[0] for x in by_cost(rel)]
+        if ok(on_without(off)): return 'all', [x[0] for x in by_cost if x[0] in off]
+    return 'all', [x[0] for x in by_cost]
 
 
 def _repo_sig():
