@@ -84,7 +84,7 @@ when that disc or the folder is linked on the Discs tab; the plan lists the othe
 them out. An **Extension** is a Core mod with an `auto` rule (a capacity extension, such as the extended item list): it is
 never switched by the player. `plan()` turns on exactly the Extensions that something on needs and says why in `plan.auto`
 (`{id: "on because Item Additions adds items"}`, shown in the tree and the details). Something needs one when it names it in
-`needs_extensions`, or adds what the Extension's `auto.adds` watches (`items`, `characters`; a mod says `adds: ["items"]`, and
+`needs_extensions`, or adds what the Extension's `auto.adds` watches (`items`, `characters`, `specials`; a mod says `adds: ["items"]`, and
 `adds_characters` counts as adding characters). If a template excludes an Extension a mod needs, the plan reports a problem.
 
 ## A mod
@@ -122,8 +122,8 @@ never switched by the player. `plan()` turns on exactly the Extensions that some
 | `settings` | list | the mod's own settings, shown to users as **Options** (the field keeps the name `settings` so it doesn't swap meaning with the old `options`), below |
 | `requires` | list of ids | mods that must be on with it; the player gets a "Turn on" button |
 | `needs_extensions` | list of ids | Extensions (Core mods with `auto`) this mod needs. The plan turns them on, with this mod as the reason. Campaigns need the extended item list this way |
-| `adds` | list of `items` / `characters` | what the mod adds. An Extension whose `auto.adds` names it turns on when this mod is on (a mod that adds items turns on the extended item list; `adds_characters` already counts as `characters`) |
-| `auto` | {when, adds} | marks an **Extension** (in Core only): `when` says in plain words when it is needed (shown in the details), `adds` (optional) is `items` or `characters`. Extensions can also be needed by name through `needs_extensions` |
+| `adds` | list of `items` / `characters` / `specials` | what the mod adds. An Extension whose `auto.adds` names it turns on when this mod is on (a mod that adds items turns on the extended item list, one that adds specials past 255 the extended specials list; `adds_characters` already counts as `characters`) |
+| `auto` | {when, adds} | marks an **Extension** (in Core only): `when` says in plain words when it is needed (shown in the details), `adds` (optional) is `items`, `characters` or `specials`. Extensions can also be needed by name through `needs_extensions` |
 | `needs_linked` | `S1` `S2` `S3` `PD` / `patch` | the mod shows and is on only when that disc, or the translation patch folder, is linked (Discs tab) |
 | `multi_campaign` | true / false | only in a template with more than one scenario (the chronological cut) |
 | `conflicts` | list of ids | mods it can't be used with (either side may list the other); the player gets a "Turn off" button for the side they can change |

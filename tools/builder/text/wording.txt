@@ -320,6 +320,11 @@ item.extended-items.description	The item list grows so that every item of the fo
 item.extended-items.limit.items.text	Every item of all four discs
 item.extended-items.name	Extended item list
 item.extended-items.summary	Every item of Scenarios 1-3 and the Premium Disc gets its own place.
+item.extended-specials.auto_when	a mod adds special attacks (more than the original 256)
+item.extended-specials.changes	The special attacks past 255: their numbers, power, effects and names
+item.extended-specials.description	A capacity extension. The game numbers its special attacks 0-255, and Scenario 3 and the Premium Disc already use every number. This lets the game hold up to 1,024, so that Scenario 2's Flame Prison (Tybalt) and Scenario 1's Demon Call (the Dark Rapier) keep specials of their own, and mods can add new ones. It turns itself on when something needs it; you do not switch it.\n\nNot built yet: the plan is docs/EXTENDED_SPECIALS.md.
+item.extended-specials.name	Extended specials list
+item.extended-specials.summary	Special attacks past the original 256, for the specials the scenarios and your mods add.
 item.faster-auto-cursor.description	When a turn ends, the cursor flies to the next unit faster, and the enemy's target cursor hops between its choices with shorter pauses.
 item.faster-auto-cursor.name	Faster automatic cursor
 item.faster-auto-cursor.summary	The cursor moves faster when the game moves it for you.
