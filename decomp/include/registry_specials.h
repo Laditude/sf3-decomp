@@ -251,6 +251,66 @@ SPEC_INL u32 spec_weapon_row(u32 row)
     return 0;
 }
 
+/* ---- the tables past 255 (phase 4) ----------------------------------------------------------------------------------
+ * X013's 16 status lists (0x0608711C-0x060871DB: zero-ended bytes, all read by x013_in_list) and its table E (the effect
+ * codes, read by x013_special_fx). A byte list never holds an id past 255, and table E's one key past 255 (0x103) is no
+ * special's, so an id from 256 reads its block row instead: the status flags (bit i = the i-th list by address, as
+ * tools/data/specials.py LISTS and specials_block.py write them) and the effect descriptor (0xFFFF none). An id past 255
+ * without a row is on no list and has no effect. Both are X003 helpers (x003_spec_in_list, x003_spec_fx), as the readers
+ * above: X013's x013_in_list jumps to the first, x013_special_fx calls the second for an id past 255 */
+#define SPEC_LISTS_FIRST        0x0608711C
+/* the lists' starts as bits of a 48-bit mask, bit (start - 0x0608711C) / 4: drain 0, death1 3, death2 9, list_copy 11,
+ * freeze 13, sleep 15, slow 17, paralyse 20, charm 25, confuse 27 (the low word); illusion 32, antimagic 36, poison 38,
+ * unknown 40, penetrate 41, monster_ban 43 (the high word). The list's bit in the flags is the number of starts before it */
+#define SPEC_LISTS_MASK_LO      0x0A12AA09u
+#define SPEC_LISTS_MASK_HI      0x00000B51u
+#define SPB_ROW_FLAGS           4                      /* a block row's u16 status flags */
+#define SPB_ROW_DESC            6                      /* its u16 effect descriptor (0xFFFF none) */
+
+/* the block row of an id past 255, or 0 (no row) */
+SPEC_INL const u8 *spec_wide_row(u32 id)
+{
+    u32 w = id - SPEC_FIRST_WIDE;
+    if (w < *(const u16 *)(SPEC_BLOCK + SPB_ROWS_N)) return SPEC_BLOCK + SPB_ROWS + w * SPEC_ROW_BYTES;
+    return 0;
+}
+
+/* whether special id is on the status list starting at `list` (one of the 16): the list's bytes below 256 (the original
+ * x013_in_list's loop), the block row's status flags past 255. Constant shifts only */
+SPEC_INL s32 spec_in_list(s32 id, const u8 *list)
+{
+    u32 lo = SPEC_LISTS_MASK_LO, hi = SPEC_LISTS_MASK_HI, f, p;
+    const u8 *row;
+    if ((u32)id < SPEC_FIRST_WIDE) {
+        for (; *list; list++)
+            if (*list == id) return 1;
+        return 0;
+    }
+    row = spec_wide_row((u32)id);
+    if (!row) return 0;
+    f = *(const u16 *)(row + SPB_ROW_FLAGS);
+    for (p = ((u32)list - SPEC_LISTS_FIRST) >> 2; p; p--) {
+        if (lo & 1) f >>= 1;
+        lo = lo >> 1 | hi << 31;
+        hi >>= 1;
+    }
+    return (s32)(f & 1);
+}
+
+/* the effect code of a special past 255 (x013_special_fx's result: the descriptor | 0x8000, -1 for none) */
+SPEC_INL s32 spec_fx(u32 id)
+{
+    const u8 *row = spec_wide_row(id);
+    u32 d;
+    if (!row) return -1;
+    d = *(const u16 *)(row + SPB_ROW_DESC);
+    return d == 0xFFFF ? -1 : (s32)(u16)(d | 0x8000);
+}
+#define SPEC_FX_AT              0x060386D0             /* X003's helpers, after x003_spec_row (with FIRST_PERSON's helpers */
+#define SPEC_IN_LIST_AT         0x06038710             /* from 0x06038740 hybrid.py places the second's code, a jump here) */
+#define SPEC_IN_LIST(id, list)          CALLF(SPEC_IN_LIST_AT, s32, (s32, const u8 *))((s32)(id), (const u8 *)(list))
+#define SPEC_FX(id)                     CALLF(SPEC_FX_AT, s32, (u32))((u32)(id))
+
 /* A monster's four specials' high bits come with its stats: the bank row's column MON_ROW_SPEC_HI (u8, the record's
  * +0x7F as SPEC_SET leaves it; registry_monsters.h's bank, OPT_WIDE_MONSTER_IDS), which x012_monster_init copies after the
  * stats. Without the bank (X019's own rows: every id below 256) +0x7F stays 0 */

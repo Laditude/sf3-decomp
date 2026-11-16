@@ -1807,6 +1807,25 @@ ORIG(0x06038690) const s8 *x003_spec_row(s32 id)
 {
     return spec_row(id);
 }
+
+/* phase 4: the effect code of a special past 255 (x013_special_fx calls it for those): the block row's descriptor | 0x8000,
+ * -1 for none (no row, or 0xFFFF) */
+HELPER(0x060386D0)
+__attribute__((noinline, noclone))
+ORIG(0x060386D0) s32 x003_spec_fx(u32 id)
+{
+    return spec_fx(id);
+}
+
+/* phase 4: whether a special is on one of X013's 16 status lists (x013_in_list jumps here): the list's bytes below 256, the
+ * specials block row's status flags past 255. Its 120 bytes are more than the 48 left here before FIRST_PERSON's helpers
+ * (0x06038740): with that switch hybrid.py --pack places them in a free part and leaves a jump at this address */
+HELPER(0x06038710)
+__attribute__((noinline, noclone))
+ORIG(0x06038710) s32 x003_spec_in_list(s32 id, const u8 *list)
+{
+    return spec_in_list(id, list);
+}
 #endif
 
 /* export 31: a message decoded (the second decoder) into a buffer of codes, 0-ended; codes 8-12 and 15 keep their

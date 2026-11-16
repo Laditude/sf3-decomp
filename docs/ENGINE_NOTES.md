@@ -4614,6 +4614,12 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   C on 521 units of 8 user states and 2,000 random records (`ext_specials_recompute_test.py`). The bank row's s32 scale
   (+96, `mon_look_put`) is read as a word, so a bank row must stay a multiple of 4 bytes long (an SH-2 address error
   otherwise).
+- (code + sh2emu, 16 Nov 2026, the Extension's phase 4) **X013's 16 status lists** (0x0608711C-0x060871DB) start on 4-byte
+  boundaries (zero padding after each list's 0), so a list's index cannot be counted by its zeros: the empty list
+  (0x060871BC) is all zeros. `list_copy` (0x06087148) starts as `drain` does (special 0x10 is on both). `x013_in_list`
+  (0x06082608) is their only reader. **X014's attack animation table** (0x0609ACC4, 122 rows) names any unit (-1, 97 rows)
+  or characters 9-58, never a monster: a monster's special plays 0x60 (else 0x30). X044's copy of `x014_attack_anim`
+  (0x0607CDA0) has no caller in X044.
 - (Beetle, 16 Nov 2026) **The fan translation's S3 image (GS-9203_V1.001, the user's states) has its own X003** (it
   differs from S3JP's in `x003_expand`, among others; X013 is the same): a test that installs a switch-on X003 into those
   states by writing where RAM holds "the original" must take the image's X003 as the original, else those functions are
