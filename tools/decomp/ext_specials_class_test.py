@@ -66,6 +66,7 @@ class Machine:
         self.c.map(BUF, 0x8000)
         self.c.max_steps = 5_000_000
         self.raw = {n: self.c.read_bytes(BASES[n], 0x400) for n in BASES}
+        self.x012 = self.c.read_bytes(0x06070000, 0xA000)      # X012's place as the state holds it (X033 is written over it)
         for name, data in mods.items(): self.c.write_bytes(BASES[name], data)
         self.snap = [bytes(r.b) for r in self.c.regions]
         self.sparse = dict(self.c.sparse)
@@ -203,8 +204,8 @@ def real(dir_on, states):
         ma, mb = Machine(st, {n: orig[n] for n in names}), Machine(st, {n: on[n] for n in names})
         for m in (mb,):
             m.c.write_bytes(BLOCK, blk); m.snap = [bytes(r.b) for r in m.c.regions]
-        x12 = orig['X012']                              # X012 resident (90% of its 32-byte blocks): x013_special_side's export 21
-        battle = sum(ma.c.read_bytes(0x06070000 + i, 32) == x12[i:i + 32] for i in range(0, len(x12) - 32, 32)) >= 0.9 * (len(x12) // 32)
+        x12, n12 = orig['X012'], min(len(orig['X012']), 0xA000) // 32   # X012 resident (90% of its 32-byte blocks as the
+        battle = sum(ma.x012[32 * i:32 * i + 32] == x12[32 * i:32 * i + 32] for i in range(n12)) >= 0.9 * n12   # state holds them): x013_special_side's export 21
         n_lists = n_side = n_skill = 0
         units = [u for u in range(60) if ma.c.rb(ma.rec(u) + 0x13)] + [u for u in range(0x80, 0xBC) if ma.c.rb(ma.rec(u) + 0x99)]
         for u in units:
@@ -237,7 +238,7 @@ def real(dir_on, states):
                 n_skill += 1
                 if res[0] != res[1]: bad.append(f'{os.path.basename(st)} character {u} skill entry {q}: {res[0][:2]} / {res[1][:2]}')
         ma.restore(); mb.restore()
-        out.append(f'{os.path.basename(st)}: {"battle" if battle else "field"}, {len(units)} units; {n_lists} lists, '
+        out.append(f'{os.path.basename(st)}: {"X012 resident" if battle else "no X012 (no side codes)"}, {len(units)} units; {n_lists} lists, '
                    f'{n_side} side codes, {n_skill} weapon-skill level-ups compared')
     return bad, out
 
