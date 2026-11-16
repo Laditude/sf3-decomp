@@ -4578,6 +4578,10 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   specials) are never written: no clash on S3's engine. The 10 prisoners (21, 23-26, 28-30, 33, 34) lose weapon,
   accessory and pack at init; Egress and defeat (slots 11, 10) copy the backup's items back whole (stats, level, EXP kept: the
   prison glitch); the victory slot merges them. See Work/analysis/s2_prison_stash_2026-11-16.md.
+  - (planted test, 16 Nov 2026) The victory slot's depot loop sends only the stash of prisoners whose flag 0x2A0+index is
+    set. 0x0605F1CC runs the merge for the others too but sets no flag, so a prisoner given his things back only at victory
+    loses what didn't fit. When the bag can't hold everything, the merge keeps the Saraband Key (0xE5) in the bag and
+    stashes one of the backup's own items in its place. Option FIX_PRISON_GLITCH makes Egress and defeat merge as well.
 
 ## Coloured Friendships: the support markers (code + Beetle, 16 Nov 2026; option COLOURED_FRIENDSHIPS)
 

@@ -576,10 +576,74 @@ ORIG(0x0605EBAC) undefined4 f_0605EBAC(void)
 }
 
 #if OPT_FIX_PRISON_GLITCH
+/* option FIX_PRISON_GLITCH (options.h), the user, 16 Nov 2026: Egress (slot 11) and defeat (slot 10) merge instead of
+ * copying the init's backup over the 13 (list A 0x06061944, their backups list B 0x06061960, whose +0x38-+0x43 is the
+ * reclaim's stash: weapon, accessory, 4 items that didn't fit when f_0605E50C gave the things back).
+ * - The prisoners still in the force are parked (nibble 3), as the original does.
+ * - Medion, 22 and 35 were never stripped: they keep what they hold.
+ * - A prisoner whose things were not given back (flag 0x2A0+index clear; or force nibble 0, whose flag the init set)
+ *   gets the backup's weapon, accessory and four items back in their places. What he found and held there is set
+ *   aside: the pack's items, and a found weapon or accessory where the backup has one (as the reclaim moves it).
+ * - A prisoner whose things were given back keeps his record (a used booster stays used); his stash is set aside.
+ * - What is set aside goes into his free item slots. Beyond what they hold, HQ (the depot, where the victory slot
+ *   sends the stash) takes the rest; an item HQ refuses (its count full) takes a free slot first, else it is left
+ *   out. The backup's own things never make way for a found one (one corner: the reclaim stashes one of the backup's
+ *   items when the Saraband Key holds a slot; key still held, bag full and HQ refusing it, that item is left out). */
 ORIG(0x0605F0E8) __attribute__((optimize("no-bit-tests"))) void f_0605F0E8(void)
+{
+  short id;
+  short *live;
+  short *bk;
+  short found[6];
+  int i;
+  int k;
+  int n;
+  int nfree;
+
+  for (i = 0; i < 10; i++) {
+    id = ((short *)0x606197c)[i];
+    if (id == -1) break;
+    k = x002_force_nibble_get(id << 2);
+    if (((short)k == 2) || ((short)k == 10)) {
+      x002_force_nibble_set(id << 2,3);
+    }
+  }
+  for (i = 0; i < 0xd; i++) {
+    id = ((short *)0x6061944)[i];
+    if (id == -1) {
+      return;
+    }
+    if ((id == 0x14) || (id == 0x16) || (id == 0x23)) continue;
+    live = (short *)(x002_get_unit_record(id) + 0x2c);                         /* +0x2C, +0x2E worn; +0x30.. items */
+    bk = (short *)(x002_get_unit_record(((short *)0x6061960)[i]) + 0x2c);      /* the backup; +0x38.. the stash */
+    n = 0;
+    if ((x002_flag_test(i + 0x2a0) == 0) || (x002_force_nibble_get(id << 2) == 0)) {
+      for (k = 0; k < 6; k++) {
+        if ((k >= 2) || (bk[k] != 0)) {
+          if (live[k] != 0) found[n++] = live[k];
+          live[k] = bk[k];
+        }
+      }
+    }
+    else {
+      for (k = 6; k < 12; k++) {
+        if (bk[k] != 0) found[n++] = bk[k];
+        bk[k] = 0;
+      }
+    }
+    nfree = 0;
+    for (k = 2; k < 6; k++) {
+      if (live[k] == 0) nfree++;
+    }
+    for (k = 0; k < n; k++) {
+      if ((n - k > nfree) && (x002_depot_add(found[k]) == 0)) continue;       /* more than the free slots: HQ */
+      if (x002_give_item(id, found[k]) >= 0) nfree--;                         /* a free slot; else left out */
+    }
+    x002_unit_recalc(id);
+  }
+}
 #else
 ORIG(0x0605F0E8) void f_0605F0E8(void)
-#endif
 {
   int iVar1;
   int iVar2;
@@ -608,17 +672,6 @@ ORIG(0x0605F0E8) void f_0605F0E8(void)
     if (*psVar8 == -1) {
       return;
     }
-#if OPT_FIX_PRISON_GLITCH
-    /* option FIX_PRISON_GLITCH (options.h): the backup is only put back over a prisoner who was stripped and has
-     * not had the things returned (reclaim f_0605E50C sets flag 0x2A0+index) and keeps what he has now otherwise;
-     * Medion, 22 and 35 were never stripped, so their live record is the truth. A prisoner whose force nibble is 0
-     * had the flag set at the battle's init without a reclaim: he is restored as before. */
-    if ((*psVar8 == 0x14) || (*psVar8 == 0x16) || (*psVar8 == 0x23) ||
-        (x002_flag_test(iVar9 + 0x2a0) != 0 && x002_force_nibble_get((int)*psVar8 << 2) != 0)) {
-      iVar9 = iVar9 + 1;
-      continue;
-    }
-#endif
     iVar1 = x002_get_unit_record((int)*(short *)(iVar9 * 2 + 0x6061960));
     iVar2 = x002_get_unit_record((int)*psVar8);
     iVar6 = 0;
@@ -647,6 +700,7 @@ ORIG(0x0605F0E8) void f_0605F0E8(void)
   } while (iVar9 < 0xd);
   return;
 }
+#endif
 
 ORIG(0x0605F1CC) void f_0605F1CC(void)
 {
