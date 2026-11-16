@@ -1011,8 +1011,9 @@ ORIG(0x060392CC) s32 x003_code(void)
     return (u16)(a << 8) + x003_huff();
 }
 
-/* an item's mark: msg from 0x6000 (BANK_ITEM_MARK); with the Extension on, only 0x6000-0x63FF (0x6400 up is a monster's name) */
-#define ITEM_MARK(m)    (OPT_WIDE_MONSTER_IDS ? (u32)((m) - BANK_ITEM_MARK) < 0x400 : (m) >= BANK_ITEM_MARK)
+/* an item's mark: msg from 0x6000 (BANK_ITEM_MARK); with either Extension on, only 0x6000-0x63FF (0x6400 up is a monster's
+ * name, 0x6900 up a special's) */
+#define ITEM_MARK(m)    (OPT_WIDE_MONSTER_IDS || OPT_EXTENDED_SPECIALS ? (u32)((m) - BANK_ITEM_MARK) < 0x400 : (m) >= BANK_ITEM_MARK)
 
 /* a message opened for the decoder: its block (*(*0x00200024 + msg / 256 * 4)), the message msg % 256 in it (each a
  * length byte, then the bits) */
@@ -1023,6 +1024,11 @@ ORIG(0x060392F0) void x003_open(s32 msg)
     if (MON_NAME_IS(msg)) {   /* a wide monster id's name (registry_monsters.h) */
         MEM32(0x0603B6D8) = 1;
         MEM32(0x0603B6E0) = mon_name_open(msg);
+        return;
+    }
+    if (SPEC_NAME_IS(msg)) {  /* a special past 255's name (registry_specials.h) */
+        MEM32(0x0603B6D8) = 1;
+        MEM32(0x0603B6E0) = spec_name_open(msg);
         return;
     }
     if (OPT_SCENARIO_BANKS && ITEM_MARK(msg)) {   /* an item's name or description (banks.h) */
@@ -1110,6 +1116,10 @@ ORIG(0x06039494) void x003_open2(s32 msg)
     s32 i, n;
     if (MON_NAME_IS(msg)) {   /* a wide monster id's name (x003_open) */
         MEM32(0x0603B6E8) = mon_name_open(msg);
+        return;
+    }
+    if (SPEC_NAME_IS(msg)) {  /* a special past 255's name (x003_open) */
+        MEM32(0x0603B6E8) = spec_name_open(msg);
         return;
     }
     if (OPT_SCENARIO_BANKS && ITEM_MARK(msg)) {   /* an item's name or description (x003_open) */
@@ -1373,7 +1383,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
             x003_msg_to(x003_arg_take(6) + 0x20A, w);
             goto put;
         } else if (code == 24) {
-            x003_msg_to(x003_arg_take(7) + 0x71B, w);
+            x003_msg_to(SPEC_NAME_MSG(x003_arg_take(7)), w);      /* 0x71B + id; past 255 a mark */
             goto put;
         } else if (code == 25) {
             x003_msg_to(x003_arg_take(8) + 0x185, w);

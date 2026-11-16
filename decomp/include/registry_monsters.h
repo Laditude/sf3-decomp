@@ -367,7 +367,7 @@ static inline void mon_bank_load(s32 battle)
 #define MON_CLASS_MSG(id)       ((id) + 0x19F)
 #define MON_NAME_IS(msg)        0
 #define mon_name_open(msg)      0u
-#define X003_RAW_TEXT           OPT_SCENARIO_BANKS
+#define X003_RAW_TEXT           (OPT_SCENARIO_BANKS || OPT_EXTENDED_SPECIALS)   /* the items' text; the specials' names */
 #define MON_WIDE(r)             0
 #define MON_ID(r)               ((r)[REC_MON_LEGACY])
 #define MON_SET_ID(r, id)       ((r)[REC_MON_LEGACY] = (id))

@@ -393,13 +393,13 @@ ORIG(0x0604176C) void x046_show_c3(s32 n)
     x003_number(n, 3, w, 90, 48);
 }
 
-/* a number and message 0x71B + n (a spell's name) */
+/* a number and message 0x71B + n (a special's name; past 255 its mark, SPEC_NAME_MSG) */
 ORIG(0x060417B8) void x046_show_c4(s32 n)
 {
     u32 w = WIN_C;
     x003_export8(w, 60, 64, 220, 80);
     x003_number(n, 3, w, 60, 64);
-    x003_text_at(n + 0x71B, w, 120, 64);
+    x003_text_at(SPEC_NAME_MSG(n), w, 120, 64);
 }
 
 /* for kinds 5-7 the byte of model m's unit's character record at 78 + 3 x its weapon's slot + (kind - 5); kind 2:
