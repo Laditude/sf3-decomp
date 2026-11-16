@@ -17,6 +17,7 @@ facts and its state, so that a fresh session can carry on.
 | 6. Earth on the main page between Wind and Light (the record's MAGIC order; the user, 16 Nov; shots in `Work/analysis/bestiary_all_games_2026-11-16`) | done | 2d097eb |
 | 7. S1 (the user, 16 Nov: "the Bestiary for all games"): the data tool per scenario (`--scenario S1/S2/PD`), S1's lists made | done | 8931e3a |
 | 7b. S1's way in (the user, 16 Nov: "place a bookcase with bestiary on the back in the same place as it is in S3"): S3's bookcase put into S1's HQ map at S3's cells in place of two crates, its back opening the Bestiary through X008 (S1's talk tables have no entry for it); `banks_build.py` adds S1's own Bestiary file and the map; Definitive S1 built and tested (below, "S1") | done | aa6c3f8 and the commit "HQ Bestiary, S1: Definitive S1 built and tested" |
+| 7c. S1 (the user, 16 Nov, verbatim below, "S1"): the bookcase's front opens the Bestiary too (until S1 has records); S1's chapters in alphabetical order (`--order`, S1's default); every S1 monster checked against the placement tables and the scene C (no list change: the 35 rows no battle places were never listed) | done | the commit "HQ Bestiary, S1: the front opens it too ..." |
 | 8. S2 (Definitive S2, on S3's engine): its 13 HQ scenes, its block and map, the bank's swap (`banks_build.py`), the overlay's bank alias pairs and its two internal calls placed per build; tested (below, "S2") | done | 06075c9 |
 | 9. The PD: its list made (`--scenario PD`); no HQ: **the user's design call** (below, "The PD"); the PD Standalone doesn't boot yet | list done, the way in waits | the commit "HQ Bestiary for all games, the PD ..." |
 
@@ -99,7 +100,7 @@ in `Work/tmp/bestiary/base_default` and `base_packed`.
 | Names, spell / item / special names, descriptions, the record's labels | the scene's text bank (shared part: monsters 0x648 + id, spells 0x4D2, items 0x51C, specials 0x71B, types 0x81B, spell text 0x35C, item text 0x3A6; tabs 0x99-0x9B, stats 0x9D-0xA2, 0xA8 MAGIC, 0xA9-0xAE the elements, 0xAF / 0xB0 / 0xB1, 0xBA power) | run time |
 | Portrait | X017's FACE64M groups (`x017_npc_face`'s list at 0x0608E8C8), drawn by X017 export 7 | when the cursor rests |
 | Spell levels' marks, icons | X017 (`x017_marks`, `x017_icon`), X021's icon tables, ITEM_CG.DAT at 0x002D0000 | run time |
-| Chapters, their entries in level order, each entry's battles | the data tool, from the placement tables (`Work/data/merged/battle_units.csv`, `battle_extra_sets.csv`), the scene table (battle ids), the monster rows (levels, HP) and the title cards | build time |
+| Chapters, their entries in level order (S1: by name, `--order`), each entry's battles | the data tool, from the placement tables (`Work/data/merged/battle_units.csv`, `battle_extra_sets.csv`), the scene table (battle ids), the monster rows (levels, HP) and the title cards | build time |
 
 Movement names ("keep the data's movement names"), the WEAK TO words and the mockups' headings are the overlay's own
 ASCII strings (X003 export 16 draws them in the bank's font, which has Latin upper and lower case on the JP disc too).
@@ -219,10 +220,16 @@ goes there, in their place; no other place was considered.
   records to ask about from the front. So the cells take an event type no map of the four discs uses, 12
   (`hq_bestiary.h` HQB_CELL_TYPE), and X008 handles it itself with OPT_HQ_BESTIARY and OPT_SCENARIO_BANKS:
   `x008_search` takes a type-12 cell when the leader faces 0x8000 (from behind, as the S2 and S3 backs), and
-  `x008_examine` then opens the Bestiary (HQB_OPEN: X004's id, which S1's bank swaps for its own file). The front and
-  the sides find nothing: the field menu opens, as at S3's sides (S3's front asks the records question; S1 has no
-  records, X025 being S2's, S3's and the PD's). No S1 scene file changes. With the switch off, or HQ_BESTIARY without
-  the banks option (the S3 builder), X008 is byte-identical.
+  `x008_examine` then opens the Bestiary (HQB_OPEN: X004's id, which S1's bank swaps for its own file). The sides find
+  nothing: the field menu opens, as at S3's sides. **The front opens the Bestiary too** (16 Nov 2026, the user,
+  verbatim: "S1 should open the records, but I understand that's a bit more involved. I still have to do the new
+  bookcase format and I don't know what flags determine when people appear in the bookcase, or how that appearance is
+  triggered even. Until that's done, open the bestiary."): `x008_search` takes the cell facing 0 as well as 0x8000
+  (until then the front found nothing and the field menu opened). S1 has no records (X025 is S2's, S3's and the PD's;
+  how S3's records appear: `Work/analysis/s3_bookcase_records_2026-11-16.md`). No S1 scene file changes. With the
+  switch off, or HQ_BESTIARY without the banks option (the S3 builder), X008 is byte-identical (preprocessed: with no
+  switch, HQ_BESTIARY alone, the banks option alone, the 58 Definitive switches with the banks option, and the 58 with
+  HQ_BESTIARY; only HQ_BESTIARY with the banks option differs).
 - **The files** (`banks_build.py banks` with the switch, as S2): S1's block (`--scenario S1`), `_S1X004.BIN` (the
   overlay with it, built for the relinked modules' places, the id after every other file) swapped for file 0x1C7 (the
   bank's 13th swap of 16), and the map in place of the port's `_SM00AF.MPD` (plan.json `port_files`); `image` puts both
@@ -230,6 +237,32 @@ goes there, in their place; no other place was considered.
 
 S1's lists (`--scenario S1`): 6 chapters (the cards end them after battles 105, 110, 115, 120, 124), 16 / 17 / 20 / 18 /
 11 / 24 entries. Its battle ids 0x79-0x7B (X1BTL113's second id, X1BTL198, X1BTL199) are listed as ids.
+
+**Alphabetical** (16 Nov 2026, the user, verbatim: "Chapter lists should be ordered alphabetically."): the data tool's
+`--order level|name` orders a chapter's entries by level (as before) or by the name the Bestiary shows (case ignored;
+the same name, as Masked Monk's, Refugee's and Thief's rows, then as the level order). S1's default is `name`, the
+others' `level`, so the builder's S1 block comes alphabetical and S3's, S2's and the PD's blocks, listings and json
+stay byte-identical; `--scenario S1 --order level` gives the earlier S1 block byte for byte. Same entries, same 468
+bytes; only the order within each chapter moves. The names are monsters.csv's (message monsters + id of the scenario's
+disc, the text the port's bank shows as 0x648 + id).
+
+**Level 0** (16 Nov 2026, the user, verbatim: "I think a lot of the level 0 monsters are unused, so if you can parse the
+monster table against the deployment tables, you should be able to determine which can be dropped. Any left over would
+be labelled level 0 rather than a dash."): every S1 monster row checked against every placement table of the 35 battle
+files with a battle id (tables 1 and 4, every slot, reinforcements and second fronts included) and the S1 scene C (no
+scene writes a monster id or makes a monster outside the tables; S1's X012 swaps none by battle: ENGINE_NOTES "S1 makes
+its monsters from the placement tables only"). S1's table has 35 level-0 rows: **30 are placed by no battle** and were
+never listed (the tool lists placed monsters only): 0x00 and 0x8D (empty rows) and 28 placeholder rows of HP 20
+(0x03 Gladiator, 0x06 Pegasus Knight, 0x08 Horseman, 0x0A Black Knight, 0x0B White Knight, 0x0C Saint, 0x0E Giant
+Armour, 0x10 Dragonewt, 0x17 Zombie, 0x18 Wolf Baron, 0x19 Clay Golem, 0x1B Durahan, 0x20 Mad Muscle, 0x22 Taros, 0x23
+Brover, 0x24 Titan, 0x26 Slash Bat, 0x29 Arch Dragon, 0x2A Wyrm, 0x2B Dragon Knight, 0x2F Chimera, 0x33 Hell Sniper,
+0x35 Chariot, 0x36 Catapult, 0x3A Necromancer, 0x3B Demon Mage, 0x3F Monk, 0x41 Blue); the barrels (0x5F) are placed
+and left out by the rule; **4 are placed and stay, shown "Lv 0"**: Bat 0x25 (battles 102-105, 0x7B), Saraband Knight
+0x44 (battle 103's six knights, reinforcements with Commander 0x5D: group 1, arrival kind 4), Masked Monk 0x50 (101-103)
+and 0x57 (101). Five rows of other levels are placed by no battle either and not listed: 0x01 Saraband Guard (Lv 1),
+0x51 Masked Monk (Lv 6), 0x52 Masked Monk (Lv 3: only in X1BTL99, a copy of X1BTL103 that no scene row loads), 0x5B
+(Lv 5: the id placement tables use for a guest character) and 0x73 Aspia Soldier (Lv 15). The overlay draws the level as
+a number ("Lv 0"), never a dash.
 
 Tested (16 Nov 2026; shots and logs in `Work/analysis/bestiary_s1_2026-11-16`): Definitive S1 built through the whole
 pipeline (SCENARIO_BANKS.md 14) with the 58 switches of the 16 Nov build plus HQ_BESTIARY, in a run's own folders
@@ -274,9 +307,11 @@ checked before any "met" rule shares the flags.
   the switch (the overlay with the switch off is byte-identical). A monster whose specials are past 255 in the master
   table (S2's Tybalt, Flame Prison 0x100) has them only in the battle bank's column, with the master's low byte: the
   Bestiary shows the disc row's (S2's 0xC4) as before.
-- S3, Definitive S2 and Definitive S1 (the PD: the user's call). In S1 the front of the bookcase finds nothing (the field
-  menu): S1 has no records question. On the JP disc the game's words are Japanese and the
+- S3, Definitive S2 and Definitive S1 (the PD: the user's call). In S1 the bookcase's front opens the Bestiary too, until
+  S1 has records (the user's redesign of the bookcase, 16 Nov 2026). On the JP disc the game's words are Japanese and the
   mockups' own words English (code text).
+- The order: S1's chapters alphabetical, S3's, S2's and the PD's by level (the user asked alphabetical for S1; the others
+  are the user's to choose: `--order name` makes them so).
 - Definitive S2's WEAK TO reads X013's creature lists, which the S2 bank leaves as S3's (S3's ids): its battles use the
   same lists by id (MONSTER_BANKS.md), so the record shows what the engine does, not S2's own disc.
 - Long translated names reach the list's right edge (S2's "Elbesem Temple Core").

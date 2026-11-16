@@ -600,6 +600,19 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   raises the level of units 0x80-0x8C by the battle id - 66 (+4 on floor 70 ... +10 on 76) with a recompute (X002
   unit_recalc; max HP stays the row's). S3's engine has no such swap (S2_BATTLE_RULES.md case A): Definitive S2 gets
   it from the port's per-floor copies of the file (section 5 there).
+- (code and data, 16 Nov 2026, the HQ Bestiary's S1 lists) **S1 makes its monsters from the placement tables only.**
+  S1's X012 monster init (0x060750B8, 128 bytes, S3's 0x0607534C) zero-fills the record and copies the stats row of the
+  id it is given: no swap by battle id (S2's 0x06075354 has one). No S1 scene writes a unit's monster id (+0x78): the
+  scene C's writes there are a character's class +/- 0x20 in the shop and promotion previews (lib_scnpipe_s1, x1my_rm,
+  x1my_rm2, x1rinoin), its `x012_monster(...)` calls are export 43 (a geometry test), `x007_unit_obj_replace` takes
+  units off the field, and its five `MON_LEGACY` sites only compare. S1 has no extra monster sets (no ENEMYS.CHP, no
+  header slot 42). Against the tables of its 35 battle files with a battle id in the scene table (36 ids; tables 1 and
+  4, every slot, reinforcements included), 35
+  of S1's 142 monster rows are placed by none: 0x00 and 0x8D (empty rows), the 28 level-0 rows of HP 20 (placeholder
+  stats under class names: Gladiator, Pegasus Knight ... Blue), Saraband Guard 0x01, Masked Monk 0x51, Masked Monk
+  0x52 (only in X1BTL99, a copy of X1BTL103 no scene row loads), 0x5B (the guest marker's id) and Aspia Soldier 0x73.
+  Level 0 and placed: Bat 0x25, Saraband Knight 0x44 (battle 103's six knights with Commander 0x5D: table 1 group 1,
+  arrival kind 4; the file's code handles units 0x87-0x8D), Masked Monk 0x50 and 0x57, and the barrels 0x5F.
 - (verified 16 Nov 2026, S2 disc in Beetle; S2_BATTLE_RULES.md sections 7-8) **S2's battles 68, 69 and 77 on S2's own
   engine.** *68 (X1BTL228, front mode 2, tables 2 and 4):* table 2 holds 12 character cells and four spawn-point monsters
   0x80-0x83 (slot +13 = 0x84: kind 4, bit 7); table 4 eight placed character cells, four unplaced, 21 monsters. X012's
