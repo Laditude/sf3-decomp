@@ -37,6 +37,16 @@ Writes DIR/mod/ (the files, a patch-wizard style folder for emu/make_image.py), 
 (bank 2's rows and the file map, for build_sf3x.py --port) and DIR/report.txt. Not converted yet:
 location ids and music ids (S2 values kept), Julian 0x1F -> 7, NPC/battle tables.
 
+--standalone [DIR] (--src PD only; 16 Nov 2026, docs/PD_STANDALONE.md 1c/1d): the port for the Definitive Standalone:
+Premium Disc, which reads nothing of the Scenario 3 disc. The text banks' shared part (S3's ids) comes from the PD's own
+family bank (tools/decomp/pd_base.py shared_strings, data/pd_standalone/shared_text.json), the base font from the bank
+itself, and the bank gets one kanji table: the union of the glyphs its strings use, every kanji code re-indexed
+(x5port.merge_kanji; a kanji code indexes its own file's table); the source's shared-range ids map through the same id
+map. The engine files the port reads (X002, X014, X022) come from DIR (default Work/pdstand/base: pd_base.py make), S3's
+file names and ids from data/pd_standalone/s3_files.json, and every file the image holds under one of S3's names is the
+PD's own of that name (its id in S3's order), so the PD's files are matched against the PD's own. The S3 disc is never
+opened. Without the option every output is as before.
+
 The output is the source disc's content with mechanical retargeting only (12 Nov 2026, the user: nothing from SF3X or
 the translation patcher): no fixes, no code patches, no other values. SF3X's code patches (S1/S2 X1DREAM's "go on to
 the next scenario?" question, S2 X1BTL229's guest choice), the community Kraken fix in the monster records and the
@@ -503,8 +513,21 @@ def main():
     ap.add_argument('work'); ap.add_argument('--rows', required=True); ap.add_argument('--fallback-row', type=lambda v: int(v, 0))
     ap.add_argument('--out'); ap.add_argument('--base-count', type=int)
     ap.add_argument('--src', default='S2', choices=sorted(SOURCES), help='source disc (scenario bank: S2 2, PD 3)')
+    ap.add_argument('--standalone', nargs='?', const='', metavar='DIR',
+                    help='the Premium Disc Standalone: no S3 file read (the PD\'s own shared text, merged kanji; engine '
+                    'files from DIR, default Work/pdstand/base; S3\'s names from data/pd_standalone/s3_files.json)')
     a = ap.parse_args()
     SRC = SOURCES[a.src]; tag = a.src
+    SA = None                                       # --standalone: the folder of the S3-layout files made from the PD
+    if a.standalone is not None:
+        if tag != 'PD': raise SystemExit('--standalone: the Premium Disc only (docs/PD_STANDALONE.md)')
+        sys.path.insert(0, os.path.join(HERE, '..', 'decomp'))
+        import pd_base
+        SA = a.standalone or pd_base.OUT
+        if not os.path.exists(os.path.join(SA, 'X002.BIN')): raise SystemExit(f'{SA}: run tools/decomp/pd_base.py make first')
+        pd_names = json.load(open(pd_base.S3_FILES, encoding='utf-8'))
+        pd_text = json.load(open(pd_base.TEXT_MAP, encoding='utf-8'))
+    s3mod = lambda n: os.path.join(SA, n) if SA else os.path.join(a.work, 'S3', n)   # an S3 engine file (or its PD-made one)
     out = a.out or os.path.join(a.work, 'port', 'S2scenes'); mod = os.path.join(out, 'mod')
     os.makedirs(mod, exist_ok=True)
     for n in os.listdir(mod): os.remove(os.path.join(mod, n))      # no stale files from an earlier run
@@ -513,7 +536,8 @@ def main():
     from xlate import Xlate
     xl = Xlate.load(os.path.join(a.work, 'port', 'xlate_%s_S3.json' % tag))
     SRC_LOADERS = {a_ for a_, v in xl.fn.get('1ST', {}).items() if v[0] in S3_LOADERS}   # the source's 1ST loaders
-    s3n = a.base_count or max(e['dirindex'] for e in Iso(S3_DISC).walk()) + 1
+    s3n = a.base_count or (pd_names['first_id'] + len(pd_names['names']) if SA else
+                           max(e['dirindex'] for e in Iso(S3_DISC).walk()) + 1)
     x002 = s2.read(next(e for e in s2f if e['name'] == 'X002.BIN')['lba'], next(e for e in s2f if e['name'] == 'X002.BIN')['size'])
     read = lambda fid: s2.read(by[fid]['lba'], by[fid]['size'])
     banks = x5port.disc_banks(tag); _, fam = x5port.families(banks)
@@ -523,7 +547,11 @@ def main():
     for x5n_, (lo_, hi_, rows_) in SRC.get('text_blocks', {}).items():
         fam[x5n_] = ('field', lo_, lo_); blk_hi[x5n_] = (hi_, set(rows_))
     sprite_ids = {e['dirindex'] for e in s2f if e['name'].endswith(('.CHP', '.CHR', '.SPR'))}
-    s3x5 = {n: d for n, i, d in x5lib.iter_x5('S3')}
+    s3x5 = {} if SA else {n: d for n, i, d in x5lib.iter_x5('S3')}
+    def shared_part(kind):
+        """--standalone: the shared part (S3's ids 0 .. the family's start) from the PD's own family bank, that bank"""
+        fb = banks[pd_base.TEXT_FAMILIES[kind][2]]
+        return pd_base.shared_strings(kind, fb), fb
     files, rep, scene_rows, shifts, done, literal_ids, s2ids = {}, [], [], {}, {}, set(), {}
     flagged = set()
     itm = SRC.get('items'); iremap, inew, ishops = {}, [], None
@@ -533,7 +561,7 @@ def main():
         nb_ = banks[SRC['names_bank'][0] if 'names_bank' in SRC else max(banks, key=lambda k: len(banks[k].strings))].strings
         x2s = open(os.path.join(a.work, tag, 'X002.BIN'), 'rb').read()
         x2b = int(open(os.path.join(a.work, tag, 'X002.BIN.setup')).read().split()[1], 16)
-        x23 = open(os.path.join(a.work, 'S3', 'X002.BIN'), 'rb').read()
+        x23 = open(s3mod('X002.BIN'), 'rb').read()
         s3rows = items.rows(x23, 0x0602A000, items.S3_ROWS, 300)
         srows = items.rows(x2s, x2b, itm['table'], itm['n'])
         iremap, inew = items.item_map(tag, srows, [txt_(nb_[itm['names'] + i]) for i in range(itm['n'])],
@@ -555,7 +583,7 @@ def main():
         fb_ = banks[fi['bank']].strings
         x2s = open(os.path.join(a.work, tag, 'X002.BIN'), 'rb').read()
         x2b = int(open(os.path.join(a.work, tag, 'X002.BIN.setup')).read().split()[1], 16)
-        x23 = open(os.path.join(a.work, 'S3', 'X002.BIN'), 'rb').read()
+        x23 = open(s3mod('X002.BIN'), 'rb').read()
         s3rows = items.rows(x23, 0x0602A000, items.S3_ROWS, 300)
         srows = items.rows(x2s, x2b, fi['table'], fi['n'])
         for it in items.filled_slots(srows, s3rows, [txt_(fb_[fi['names'] + i]).rstrip('\x00') for i in range(fi['n'])],
@@ -628,35 +656,62 @@ def main():
     nm_dst = charmap.names(x5lib.X5(s3x5['X5JINMEI.BIN'], 'X5JINMEI.BIN')) if nm_src else None
     # pass 2: banks (S3 shared part, the bank's dialogue at the S3 family start, then S2 shared-range
     # strings the scenes use that S3's shared part lacks); id maps
+    # --standalone: the shared part is the PD's own (pd_base.shared_strings), each string's kanji codes index the table
+    # of the file it comes from (origin: the PD's family bank or the bank itself), merged into one table at the end
     idmap = {}
     for x5n in sorted(need.keys() | {i[3] for i in info}):
         kind, fstart, _ = fam[x5n]
         fam_start, tname = x5port.S3_FAMILY[kind]
-        t = x5lib.X5(s3x5[tname], tname); src = banks[x5n]
+        src = banks[x5n]
         block = x5n in blk_hi                           # an outlier's dialogue block only, after S3's shared part
-        strings = [list(x) for x in t.strings[:fam_start]] + [list(x) for x in src.strings[fstart:blk_hi[x5n][0] if block else None]]
+        if SA:
+            sh_, fb_ = shared_part(kind)
+            t = None
+            strings = [list(x) for x in sh_[:fam_start]]
+            origin = [fb_] * len(strings)
+        else:
+            t = x5lib.X5(s3x5[tname], tname)
+            strings = [list(x) for x in t.strings[:fam_start]]
+        strings += [list(x) for x in src.strings[fstart:blk_hi[x5n][0] if block else None]]
+        if SA: origin += [src] * (len(strings) - len(origin))
         for k in range(1, SRC['monsters'] if not block else 1):   # monster names: the source's, as its bank's battles use
             strings[S3_MONSTER_NAMES + k] = list(src.strings[SRC['names'] + k])   # its monster ids and stats
+            if SA: origin[S3_MONSTER_NAMES + k] = src
         if len(src.strings) > JOIN_TWO and not block:   # X022 12's two-character join: S3 never shows it, and S3's
             strings[JOIN_TWO] = list(src.strings[JOIN_TWO])   # 0x3A names one; S1/S2's names both (Masqurin and Grace)
+            if SA: origin[JOIN_TWO] = src
         shift = fam_start - fstart
-        by_text = {}
-        for k in range(fam_start - 1, 0, -1): by_text[tuple(t.strings[k])] = k
         m, extra = {}, 0
-        for k in sorted(need[x5n]):
-            key = tuple(src.strings[k])
-            if key in by_text: m[k] = by_text[key]
-            else: m[k] = len(strings); strings.append(list(src.strings[k])); extra += 1
+        if SA:                                          # the source's shared ids -> S3's by the id map itself
+            inv = {}
+            for i_, n_, j_ in pd_text[kind]['runs']:
+                for k_ in range(n_): inv.setdefault(j_ + k_, i_ + k_)
+            for k in sorted(need[x5n]):
+                if k in inv: m[k] = inv[k]
+                else: m[k] = len(strings); strings.append(list(src.strings[k])); origin.append(src); extra += 1
+        else:
+            by_text = {}
+            for k in range(fam_start - 1, 0, -1): by_text[tuple(t.strings[k])] = k
+            for k in sorted(need[x5n]):
+                key = tuple(src.strings[k])
+                if key in by_text: m[k] = by_text[key]
+                else: m[k] = len(strings); strings.append(list(src.strings[k])); extra += 1
         nn = 0
         for k in range(fam_start, len(strings) if nm_src else 0):
             strings[k], c_ = charmap.name_codes(strings[k], nm_src, nm_dst, SRC['charmap']); nn += c_
-        data = x5lib.encode(strings, t.font_base, t.font_kanji, check=False)
+        if SA:
+            strings, kanji = x5port.merge_kanji(strings, origin)
+            data = x5lib.encode(strings, src.font_base, kanji, check=False)
+        else:
+            data = x5lib.encode(strings, t.font_base, t.font_kanji, check=False)
         if len(data) > x5lib.X5_RAM_LIMIT: raise SystemExit(f'{x5n}: ported bank too big ({len(data)})')
         if nn: rep.append(f'{x5n}: {nn} character names in dialogue for the unified roster')
         idmap[x5n] = (lambda k, m=m, fstart=fstart, shift=shift: m[k] if k < fstart else k + shift)
         shifts[x5n] = data
         rep.append(f'{x5n}: {kind} bank, dialogue 0x{fstart:X}.. shift {shift:+d}; shared-range ids '
-                   + ', '.join(f'{k:X}->{v:X}' for k, v in sorted(m.items())) + f' ({extra} appended); {len(data)} bytes')
+                   + ', '.join(f'{k:X}->{v:X}' for k, v in sorted(m.items())) + f' ({extra} appended); {len(data)} bytes'
+                   + (f'; the shared part the PD\'s own ({pd_base.TEXT_FAMILIES[kind][2]}), {len(kanji) // 24} kanji'
+                      if SA else ''))
     # engine functions the source has and S3 lacks (transplant.py), and a stub for other unmapped calls
     tblob, tcall, tnoop, tdata, tslots, tforce = b'', {}, None, {}, {}, set()
     tmod = {}                                   # stub address -> source module (X012/X022 slots share addresses)
@@ -790,7 +845,12 @@ def main():
     # S2 files the scenes load by literal id: modules and engine-shared data by name, S3-identical
     # files by content, others added as _2F<id>
     s2list = json.load(open(os.path.join(a.work, tag, 'files.json'), encoding='utf-8'))
-    s3list = json.load(open(os.path.join(a.work, 'S3', 'files.json'), encoding='utf-8'))
+    if SA:                                          # S3's names in id order; under each, the PD's own file of that name
+        sha_ = {f_['name']: f_['sha1'] for f_ in s2list}
+        s3list = [dict(name=n_, dirindex=pd_names['first_id'] + k_, sha1=sha_[n_])
+                  for k_, n_ in enumerate(pd_names['names']) if n_ in sha_]
+    else:
+        s3list = json.load(open(os.path.join(a.work, 'S3', 'files.json'), encoding='utf-8'))
     s3name = {f_['name']: f_['dirindex'] for f_ in s3list}; s3sha = {f_['sha1']: f_['dirindex'] for f_ in s3list}
     s2meta = {f_['dirindex']: f_ for f_ in s2list}
     def shared(i):
@@ -826,7 +886,7 @@ def main():
     gfx = SRC.get('gfx'); g_own = []; g_models = None; g_hudfile = None
     sm = SRC.get('models')
     if (gfx and gfx.get('hud') == 'by name') or sm:   # combat models (and S1's HUD figures by name below)
-        s3b = x5lib.X5(s3x5['X5SAMPLE.BIN'], 'X5SAMPLE.BIN').strings
+        s3b = shared_part('field')[0] if SA else x5lib.X5(s3x5['X5SAMPLE.BIN'], 'X5SAMPLE.BIN').strings
         srcb = banks[SRC['names_bank'][0] if 'names_bank' in SRC else info[0][3]].strings   # monster names: any scene bank
         txt = lambda x: x5lib.codes_to_text(x)
         la = json.load(open(os.path.join(HERE, SRC['lookalikes']), encoding='utf-8')) if SRC.get('lookalikes') else {}
@@ -838,12 +898,13 @@ def main():
         # wins; unused monsters (dummy files) go by name. Without it: by name
         src_n = [txt(srcb[SRC['names'] + k]) for k in range(SRC['monsters'])]
         s3_n = [txt(s3b[S3_MONSTER_NAMES + k]) for k in range(212)]
-        x14m = open(os.path.join(a.work, 'S3', 'X014.BIN'), 'rb').read(); o_ = 0x0609CED0 - 0x06088000; mp3 = {}
+        x14m = open(s3mod('X014.BIN'), 'rb').read(); o_ = 0x0609CED0 - 0x06088000; mp3 = {}
         while x14m[o_] != 0xFF: mp3[x14m[o_]] = x14m[o_ + 1]; o_ += 2
         by3 = {}
         for m3, nm in enumerate(s3_n): by3.setdefault(nm, m3)
-        s3iso_ = Iso(S3_DISC); s3x8 = {}; s3real = set()
+        s3iso_ = s2 if SA else Iso(S3_DISC); s3x8 = {}; s3real = set()   # (standalone: the PD's own, under S3's names)
         for e in sorted(s3iso_.walk(), key=lambda e: e['name']):
+            if SA and e['name'] not in s3name: continue
             if e['name'][:4] == 'X8PC' and e['name'][4:7].isdigit() and 0 <= int(e['name'][4:7]) - 700 < S3_MODELS_N:
                 d_ = s3iso_.read(e['lba'], e['size'])
                 if model_body(d_) is None: continue
@@ -970,7 +1031,7 @@ def main():
     sc = SRC.get('scenery'); scen = None
     if sc and sc.get('s1_table'):                   # S1: map -> scenery number -> X4EN background
         x14 = open(os.path.join(a.work, tag, 'X014.BIN'), 'rb').read(); b14 = 0x06088000
-        s3x14 = open(os.path.join(a.work, 'S3', 'X014.BIN'), 'rb').read()
+        s3x14 = open(s3mod('X014.BIN'), 'rb').read()
         s3generic = list(struct.unpack_from('>8I', s3x14, 0x06099E9C - b14))
         mpd_of = {row['mpd']: ids['mpd'] for r_, row, ids in scene_rows}
         byname = {f_['name']: i for i, f_ in s2meta.items()}
@@ -1018,7 +1079,8 @@ def main():
         recs, o = [], sc['table'] - b14
         while struct.unpack_from('>I', x14, o)[0] != 0xFFFFFFFF: recs.append(x14[o:o + 16]); o += 16
         mpd_of = {row['mpd']: ids['mpd'] for r_, row, ids in scene_rows}
-        s3st = Iso(S3_DISC); s3st_e = {x_['name']: x_ for x_ in s3st.walk()}
+        s3st = None if SA else Iso(S3_DISC)               # (S2's stage_convert only; the standalone opens no S3 disc)
+        s3st_e = {x_['name']: x_ for x_ in s3st.walk()} if s3st else {}
         def chunks_(d_):
             return [d_[o_:o_ + z_] for o_, z_ in (struct.unpack_from('>II', d_, 16 * k_) for k_ in range(3))]
         def scen_file(i):                           # the S3 file of the same content, or the source's added
@@ -1034,7 +1096,7 @@ def main():
             return s2ids[i]
         # own_stages: the source's X2ST stages (S2's converted, s2_stage); else S3's per-terrain stages
         # (X2ST900-907, S3's default list) with the source's own backgrounds
-        s3x14 = open(os.path.join(a.work, 'S3', 'X014.BIN'), 'rb').read()
+        s3x14 = open(s3mod('X014.BIN'), 'rb').read()
         s3generic = list(struct.unpack_from('>8I', s3x14, 0x06099E9C - b14))
         keep = []
         bk = sc.get('battle_keys')
@@ -1101,7 +1163,7 @@ def main():
         mfiles_off = head + len(body)
         body += struct.pack('>HH', S3_MODELS_N, len(g_own)) + b''.join(struct.pack('>H', fid[n_]) for n_ in g_own) + bytes(2 * (len(g_own) & 1))
     if fz:
-        x22m = open(os.path.join(a.work, 'S3', 'X022.BIN'), 'rb').read()
+        x22m = open(s3mod('X022.BIN'), 'rb').read()
         s3t = [struct.unpack_from('>III', x22m, S3_FACES - 0x06070000 + 12 * k) for k in range(300)]
         tab = [None] * 300
         tab[:120] = s3t[:120]                       # characters, tiers 0 and 1 (unified ids)

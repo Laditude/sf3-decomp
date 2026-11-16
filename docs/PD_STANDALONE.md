@@ -1,10 +1,11 @@
 # Definitive Standalone: Premium Disc, without the Scenario 3 disc
 
-**Where we are (15 Nov 2026):** phase 0 (investigation) done, no blocker (section 5). Phase 1 started: 1a and 1b
-done (`tools/decomp/pd_base.py` makes the S3-layout originals from the PD disc; our packed 1ST built from them equals
-the S3-based build but the PD's own 4 bytes; 18 of the 31 relinked modules are byte-identical, the rest differ only in
-the PD's own data), 1c half done (the shared-text map). **Next:** 1c wired into the port (the PD's shared text and a
-merged kanji table), then 1d-1f (section 6). The new big item is phase 2, the PD's own engine parts (section 5.6).
+**Where we are (16 Nov 2026):** phase 0 (investigation) done, no blocker (section 5). Phase 1: 1a and 1b done
+(`tools/decomp/pd_base.py` makes the S3-layout originals from the PD disc; our packed 1ST built from them equals the
+S3-based build but the PD's own 4 bytes; 18 of the 31 relinked modules are byte-identical, the rest differ only in the
+PD's own data); 1c done (the PD's own shared text, one merged kanji table per bank); the port part of 1d done
+(`port_scenes.py --standalone`: no S3 read, `Work/pdstand/port`). **Next:** `SCENARIOS['PD']`, the image, the boot
+check (section 6). The new big item is phase 2, the PD's own engine parts (section 5.6).
 
 Planning and investigation, 15 Nov 2026. The template is `definitive-pd` ("Definitive Standalone: Premium Disc",
 `tools/builder/catalog/templates/definitive-single/definitive-pd.json`, status `planned`; it still lists the S3 disc).
@@ -77,7 +78,7 @@ S3-only names, as Definitive S1 gives S3's scene files' places to S1's files (SC
 | `_BANKL.BIN` (the layer), `_BANK3.BIN` (the PD bank) | our build | `banks.c` with the option, the bank file from the PD port's data (phase 1d) |
 | The PD bank's module builds (X019, X007, X014, X017, X022, X023, X033 ...) | our build | `banks_build.py banks --scenario PD` from the port's data, over the PD-made relinked modules (phase 1d) |
 | The PD's 24 scene files (X1BTLP01-10, X1BTLPRE, X1OPPREM, X1PD_MAP, ...) | our build | `decomp/pd/scenes` (packed or relinked) over the port's retargeted PD files |
-| The PD's 9 text banks (X5) | generated | the PD's dialogue + the PD's own shared text in S3's numbering (phase 1c; today `x5port` copies S3's) |
+| The PD's 9 text banks (X5) | generated | the PD's dialogue + the PD's own shared text in S3's numbering, one merged kanji table (`port_scenes.py --standalone`, phase 1c) |
 | EFFECT.BIN | our build | phase 3: the effect C over the S3-layout blocks made from the PD's EFFECT.BIN, plus the PD's three own blocks. Until then the PD's file is on the image but no combat scene may run (its blocks call the PD's layout) |
 | SOUND.ENV | PD disc / our build | byte-identical to S3's; with a `FIX_SND_*` switch the driver from `decomp/drv68k` with the PD's file's tables |
 | SOUND.DAT, the TON and SEQ files, VOICE.DAT, VOICEEG.DAT | PD disc | byte-identical to S3's |
@@ -207,6 +208,27 @@ Japanese discs):
   data), empty strings for the 287. Today's ported PD banks: largest 41,996 bytes; with the PD's own shared part about
   the same (the PD's strings are the same length or shorter) *(unproven)*: under the 46,080 bytes before GFS's
   directory table in work RAM-L (`text_room`), so no cartridge.
+- **The 450 reviewed (16 Nov 2026, phase 1c).** On the Japanese originals most of the 450 / 462 "own strings" differ
+  only in their kanji codes: a kanji code is an index into the file's own kanji table (below), so the same text has
+  other codes in another file. Compared on the translated discs (the same ids; no kanji), 69 field and 79 battle pairs
+  differ, and every one is the PD's own content at S3's place: its place names and scene labels ("Special Battle 1"
+  where S3 has "Flagship Deck", "BTLP01" for "BTL301"), its monster names (Kraken Leg, Iom, Zeon, Darksol, Thanatos 2,
+  Kaiser Crab ...), its item (0x647: Thunder Wand) and its wording or fixes of the same message (S3 0x8D9 "steals {16}
+  HP" is "MP" on the PD; S3 0x982 "{12} is released" is "Release {12}?"). None is a different message at an S3 id the
+  engine shows for something else. Built: the ported banks are 2,240-2,352 bytes smaller (the 287 empty); the largest 39,628 bytes.
+- **Results of the merged kanji table (1c, on the Japanese PD, PDJP):** each of the nine banks built as the port builds
+  it (the PD's shared part in S3's numbering from X5SAMPLE / X5BTL399, the bank's dialogue at the family start, its
+  monster names), with one kanji table, then decoded again: **0 strings** whose glyphs differ from their source's.
+  The merged table is the bank's own (595-774 glyphs): every glyph the PD's shared part uses is in each bank's table
+  already, as each original bank carries the shared part. Sizes on the Japanese text: 47,288-60,252 bytes, under the
+  64 KB area but over 46,080: a Standalone with the Japanese text needs GFS's directory table on the cartridge
+  (`text_room`, as the S1/S2 images on the originals). Without the merge, 20-275 dialogue strings a bank would show
+  other glyphs (their codes read in the template's table).
+- **Kanji in Definitive S2 (the side finding).** Today's S2 port encodes S2's dialogue with S3's template table
+  (`x5lib.encode(strings, t.font_base, t.font_kanji)`). It reads the translated S2 disc and the translated S3 banks,
+  which hold **no kanji code at all** (0 in all 85 S2 banks and 75 S3 banks; the PD's 9 likewise), so Definitive S2
+  shows the right text today. The same fix (`x5port.merge_kanji`, the template's strings and the bank's with their own
+  tables) is needed only if the S2 port is ever fed Japanese text (S2JP: 632-792 kanji a bank). Not changed here.
 
 ### 5.4 Other files
 
@@ -224,7 +246,7 @@ Japanese discs):
 - **SOUND.ENV, SOUND.DAT, the TON/SEQ files, VOICE.DAT, VOICEEG.DAT** are byte-identical to S3's.
 - **The port step reads S3's files.** `tools/port/port_scenes.py --src PD` (the PD bank's data, `Work/port/PDbank`)
   reads S3's X002, X005, X007, X014, X022, its text banks and `Work/S3/files.json`. With the PD-made S3-layout files in
-  their place and the text from phase 1c it should read nothing of S3 *(unproven: phase 1d runs it so)*.
+  their place and the text from phase 1c it reads nothing of S3: `--standalone` (16 Nov 2026, section 6, 1d).
 
 ### 5.5 The PD's own boot flow and ending
 
@@ -282,25 +304,43 @@ isn't needed (the ending movie, S3's boot rows). The new item is the PD's engine
 |---|---|
 | **1a** `tools/decomp/pd_base.py`: `derive` (both discs, development) -> `data/pd_standalone/bases.json` (35 recipes: 1ST and the 34 modules; 180 KB of offsets) and `s3_files.json` (S3's names in id order); `make` (build time: the PD disc and the recipes only, each PD file's SHA-1 checked) -> `Work/pdstand/base`; `verify`; `addrs`; `textmap` | **done** |
 | **1b** our builds over the PD-made files: `BUILD_ORIGINALS` (`build_modules.py`, `relink_modules.py`; unset, Work/S3 as before, so every other build is unchanged) | **done**: 1ST section 5.1, the modules section 5.2 |
-| **1c** the text banks | the id map (`shared_text.json`) and `pd_base.shared_strings(kind, bank)` (the shared part in S3's numbering from the PD's own X5SAMPLE / X5BTL399: 2,406 / 2,437 ids, 287 empty) **done**; not yet wired into the port |
-| **1d** `SCENARIOS['PD']` | not started |
+| **1c** the text banks | **done** (16 Nov): the id map (`shared_text.json`) and `pd_base.shared_strings(kind, bank)` (the shared part in S3's numbering from the PD's own X5SAMPLE / X5BTL399: 2,406 / 2,437 ids, 287 empty); `port_scenes.py --standalone` builds each PD bank from it, the bank's own base font and one merged kanji table (`x5port.merge_kanji`); the 450 reviewed, the merge checked on the Japanese banks (section 5.3) |
+| **1d** the port without S3; `SCENARIOS['PD']` | the port **done** (16 Nov): `--standalone [DIR]` reads the engine files from `Work/pdstand/base`, S3's names from `s3_files.json`, never the S3 disc; output `Work/pdstand/port`, compared with `Work/port/PDbank` below. `SCENARIOS['PD']`: see the steps below |
 | **1e** the image | not started |
 | **1f** the boot check | not started |
 
 **Where phase 1 stops:** before the image. Nothing is built that would put the PD's content on a disc yet; the
 proof that every engine file can be made from the PD disc is done (5.1, 5.2). Next, in order:
-1. **The text (1c).** `tools/port/port_scenes.py --src PD` builds each PD bank from S3's template (`x5port.S3_FAMILY`):
-   S3's shared strings *and S3's font glyphs* (`x5lib.encode(strings, t.font_base, t.font_kanji)`: the X5 file carries
-   its font). Give it a PD mode: the shared part from `pd_base.shared_strings`, the base font from the PD's own bank
-   (the same in all nine PD banks and S3's). **Kanji:** the codes are file-local indices into each bank's own kanji
-   table (`TEXT_BANKS.md` §3, Fonts; the PD's nine banks hold 595-774 glyphs, no two tables alike), so a bank made of
-   X5SAMPLE's shared part and another bank's dialogue needs one table: the union of the glyphs both use, every kanji
-   code re-indexed. (Today's port encodes the source's dialogue with S3's template table: on the Japanese originals the
-   S2 and PD ports' dialogue kanji would then index S3's glyphs *(unproven in game; worth a look for Definitive S2)*.)
-2. **The port's other S3 reads (1d).** `port_scenes.py` also reads S3's X002, X005, X007, X014, X022, S3's X5 banks
-   (item names, X5JINMEI) and `Work/S3/files.json`. Point them at `Work/pdstand/base` and `s3_files.json` (a work folder
-   option), rerun the PD port into its own folder and compare with `Work/port/PDbank` file by file: what changes is
-   what came from S3.
+1. **The text (1c), done 16 Nov 2026.** `tools/port/port_scenes.py --src PD` built each PD bank from S3's template
+   (`x5port.S3_FAMILY`): S3's shared strings *and S3's font glyphs* (`x5lib.encode(strings, t.font_base, t.font_kanji)`:
+   the X5 file carries its font). With `--standalone`: the shared part from `pd_base.shared_strings` (the PD's own
+   family bank: X5SAMPLE for field banks, X5BTL399 for battle banks), the base font from the bank itself (the same in
+   all nine PD banks and S3's, on both the Japanese and the translated discs), and **one kanji table per bank**
+   (`x5port.merge_kanji`): a kanji code is an index into its own file's table (`TEXT_BANKS.md` §3, Fonts; the PD's nine
+   banks hold 595-774 glyphs, no two tables alike), so each string's codes are re-indexed into the union of the glyphs
+   the bank's strings use (control codes' parameter words left alone). The source's shared-range ids the scenes name
+   map through the id map itself (the PD port names none: "0 appended" before and after). Results, the review of the
+   450 and the S2 finding: section 5.3.
+2. **The port's other S3 reads (1d), done 16 Nov 2026.** `--standalone [DIR]` (PD only) also reads X002 (the item rows),
+   X014 (the monster -> model pairs, the generic stages) and X022 from DIR (default `Work/pdstand/base`, `pd_base.py
+   make`), S3's names in id order from `s3_files.json` (each with the PD's own file of that name: the image holds the
+   PD's file under each of S3's names), the model files from the PD disc, and never opens the S3 disc (the S3 disc's
+   file count: the names' count, 1186). Output `Work/pdstand/port` (`python -I tools/port/port_scenes.py WORK --src PD
+   --rows 0-29 --fallback-row 0 --standalone --out WORK/pdstand/port`). Without the option the port is unchanged
+   (rerun into a scratch folder: every file and `scenes.json` the same as `Work/port/PDbank`).
+   **Compared with `Work/port/PDbank`** (both with `--base-count 1824`, so the ids line up), file by file: 77 files
+   against 208; **68 the same**, among them all 28 scene files (`_PS*`), the maps and sheets (`_PM`/`_PC` of the
+   rows); **9 differ**: the 8 text banks (`_PT*`, 1c) and the bank data `_PB0000.BIN` (its file ids and model pairs);
+   **131 no longer carried**: 122 sprite sheets (`_PF*.CHP`), 1 `.SPR` (the PD's files of S3's names, whose bytes
+   differ from S3's: now the PD's own file at S3's id) and 8 combat models (`_PM00xx.BIN`: X8PC773-775, 823, 824, 826,
+   827, 902, "PD model" before; now the PD's own X8PC files at S3's ids: 197 monsters "the same model", 17 pairs
+   against 25). The report's other change: "PD 0x12b Thunder Wand in an empty S3 slot" is gone, as the PD-made X002
+   holds the PD's own row for it (`scenes.json` `items` empty). What came from S3 was the text's shared part and font,
+   the item rows' emptiness and the comparisons by content (sheets, models). Still S3-derived, upstream of the port:
+   `Work/port/xlate_PD_S3.json` (the PD -> S3 address map `retarget.py` used, made from both discs' modules on the
+   developer's machine, as `bases.json`; addresses only) and the retargeted scene files it made. Also: the port reads
+   the *translated* PD (`x5lib.DISCS['PD']`, as the S1/S2 ports read theirs) while `pd_base` and the image take the
+   original PDJP; a file the translation changed is matched by name (the image then holds PDJP's).
 3. **`SCENARIOS['PD']` (1d)** in `banks_build.py`: bank 3, `_PB0000.BIN`, prefix `_PD`, the PD X033's version and gold
    words, the first entry; the layer built to boot into bank 3 (a build constant in `banks.c`, the S1/S2 layers unchanged:
    the PD Standalone has no bank 0 rows to boot from, S3's boot rows being S3 files); `relink` with `BUILD_ORIGINALS`;
@@ -327,7 +367,7 @@ same without `BUILD_ORIGINALS` into another folder; then `python -I tools/decomp
 | A PD-only file named in module data keeps the PD's id, which in S3's order names another file | the bank tables are the port's (mapped); the rest is checked by tracing the image's file loads (phase 4: a load log) |
 | The PD's scenes call PD-only engine functions our C lacks (5.6) | phase 2 before any battle or viewer test; until then the gate is the boot to Mode Select |
 | S3's X026/X044 code on the image with no data | not reached by the PD's content; replaced by the PD's own in phase 2 |
-| The text banks' shared part: 450 ids where the PD's string differs from S3's at the same place | phase 1c reviews them (menu and item text should be the PD's wording; place names the PD's own) |
+| The text banks' shared part: 450 ids where the PD's string differs from S3's at the same place | reviewed in phase 1c (section 5.3): kanji codes, the PD's own names and wording; none a different message |
 | RAM without the cartridge | the layer's 15,456 bytes and GFS's table in work RAM-L as for S1/S2 (SCENARIO_BANKS §13.5); the PD's own text banks fit (5.3); the PD's X044 is 48 KB against S3's 28 KB (its overlay region at 0x06078000: to check in phase 2) |
 | The Special Battle needs a save the Standalone can't make | X1F3BKUP makes one on the PD; with S3's save layout (the 14 Nov decision) the PD's X032 rules may change: question 8.4 |
 | Effects: the PD's EFFECT.BIN can't run on our engine | phase 3 before any combat scene |

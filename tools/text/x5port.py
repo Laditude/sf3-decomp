@@ -71,6 +71,44 @@ def remap_chars(codes, cmap):
     return out
 
 
+def merge_kanji(strings, origins):
+    """One kanji table for a bank made of strings from several X5 files (16 Nov 2026, docs/PD_STANDALONE.md 1c).
+    A kanji code is 0x100 + n, n an index into the kanji table of the file the string comes from (TEXT_BANKS.md,
+    Fonts), so strings of two files can't share one table as they are. origins[k]: the x5lib.X5 whose table string k's
+    codes index (None: a string with no kanji). -> (the strings with every kanji code re-indexed, the merged table: the
+    union of the glyphs used, in first-use order, one entry per distinct glyph). The parameter words of control codes
+    (x5lib.CTRL_PARAMS) are left alone"""
+    table, index, out = [], {}, []
+    for k, s in enumerate(strings):
+        s, o, i = list(s), origins[k], 0
+        while i < len(s):
+            c = s[i]
+            if c in x5lib.CTRL_PARAMS:
+                i += 1 + x5lib.CTRL_PARAMS[c]; continue
+            if c >= 0x100:
+                g = o.kanji_glyph(c - 0x100) if o is not None else b''
+                if len(g) != x5lib.KANJI_GLYPH_SIZE:
+                    raise ValueError(f'string {k:#x}: kanji code {c:#x} past its file\'s table')
+                if g not in index: index[g] = len(table); table.append(g)
+                s[i] = 0x100 + index[g]
+            i += 1
+        out.append(s)
+    return out, b''.join(table)
+
+
+def glyphs(s, x5):
+    """a string as its glyphs: kanji codes as their 24-byte glyphs from x5's table, other codes as they are (the
+    merge's check: a re-indexed string shows the same glyphs as its source)"""
+    out, i = [], 0
+    while i < len(s):
+        c = s[i]
+        if c in x5lib.CTRL_PARAMS:
+            out += s[i:i + 1 + x5lib.CTRL_PARAMS[c]]; i += 1 + x5lib.CTRL_PARAMS[c]; continue
+        out.append(x5.kanji_glyph(c - 0x100) if c >= 0x100 else c)
+        i += 1
+    return out
+
+
 def port(src, src_start, kind, s3_template=None, start=None, cmap=None):
     fam_start, tname = S3_FAMILY[kind]
     if s3_template is None:
