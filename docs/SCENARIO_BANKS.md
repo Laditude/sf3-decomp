@@ -1363,12 +1363,87 @@ the 58 plus `TURN_ORDER_STRIP` and `FIRST_PERSON` put all seven at their address
 have the same md5 as before. The reverse case (a helper calling another module's function by number): none, the helpers'
 numbers name data. Not checked in game: X012 can't be swapped into s1x007 alone (S1's AI search in `_S1X013` names X012's
 functions at their relinked addresses); a new image is the whole pipeline.
-Open (found on the way): (1) the layer, banks.c, calls X002's `x002_count` 0x0602C140 and `x002_count_set` 0x0602C1A0
-(`bank_store_merge`) and X008's `x008_icon_show` 0x0605A510 (`bank_s1_x008_stat_pair`, S1's level-up and promotion panels)
-by number, and the relink moves them (to 0x0602BF44, 0x0602BF9C, 0x06059E10, switch off too): scan.json dates from 11 Nov,
-before those calls; a fresh scan pins them, but that changes the switch-off builds. (2) `FIRST_PERSON` in an S1 or S2 build:
-X003's relinked code ends past the items' text at 0x0603A684 (0x0603A6E0 without the pins, 0x0603A7D4 with them), so `banks`
-stops; a `ROOM` for X003 would let the layout keep that part free.
+Found on the way, both fixed below (646da3b): (1) the layer, banks.c, calls X002's `x002_count` 0x0602C140 and
+`x002_count_set` 0x0602C1A0 (`bank_store_merge`) and X008's `x008_icon_show` 0x0605A510 (`bank_s1_x008_stat_pair`) by
+number, and the relink moved them (to 0x0602BF44, 0x0602BF9C, 0x06059E10, switch off too): scan.json dated from 11 Nov,
+before those calls. (2) `FIRST_PERSON` in an S1 or S2 build: X003's relinked code ended past the items' text at 0x0603A684
+(0x0603A6E0 without the pins, 0x0603A7D4 with them), so `banks` stopped.
+
+**Fixed 16 Nov 2026 (646da3b): the relink follows a scan of the C it relinks; X003 keeps the items' text free.**
+- *The scan's age.* scan.json now holds a digest of what the scan read (`relink_modules.scan_inputs`: every line of the C,
+  comments and markers left out, naming a work RAM address inside a module's file, with its file and the modules that
+  build it; each module's file, C functions and slots from the packed build's report, pools, marks and stubs; the scan's
+  rules, `SCAN_RULES`). `scan_pins(dir)` reads the pins and scans again (34 s) when there is no scan.json or its digest
+  differs, printing why. `relink_modules.py build`, `banks_build.py relink` and `link_game.py` take their pins through it,
+  each from its own scan beside its output (`banks_build`: `Work/banks/new_opt/relinked/scan.json`, the new copy's C over
+  `Work/banks/new/modules`; the PD Standalone's in `new_opt_pd`; S3's `Work/decomp_build/S3/modules_relinked/scan.json`,
+  left as it was, is redone at its next `build`). A scan older than the C it covers can't be used silently any more.
+- *What a plain fresh scan would have pinned, and the scan's two new readings.* Besides the three calls above: 29 numbers of
+  the effect blocks' C (`decomp/s3/effect/`, 13 Nov) naming their own variables in the 32 KB block area at 0x06048D00, over
+  X031's and X049's code (21 in X049, 8 in X031), and banks.h's `BANK_X026_ITEM_ICONS (0x0607D758 - 72)`, X026's icon table,
+  over X044's code; four of those were larger than the slot of the X049/X031 function they hit and X044's was too, so those
+  three relinks would have failed. Now (`SCAN_RULES` 2): a number in an overlay's C inside its own load area is its own
+  (`OVERLAY_C`, the effect blocks), and a number under a data pointer cast (`(u16 *)`, `(E34Vars *)`, `(s16 (*)[2])`), a
+  memory macro (`MEMS32(`) or with an offset added or taken is data (`DATA_RE`, `OFFSET_RE`; reported as INFO). No pin of the
+  11 Nov scan is lost.
+- *Newly pinned by the fresh scan* (all checked): X002 `x002_count` 0x0602C140 and `x002_count_set` 0x0602C1A0, X008
+  `x008_icon_show` 0x0605A510 (banks.c, the fix); X003 `x003_glyph` 0x06038CA8 and X017 `x017_icon` 0x0608A28C (bestiary.c's
+  `BST_X003_GLYPH` / `BST_X017_ICON` defaults: bestiary_build.py passes the image's places anyway, so the pins are only a
+  second safety; both fit their slots); 1ST 14 (effect.h's and banks.c's `FN1ST()` calls, and four of 1ST's own
+  fall-throughs): 1ST isn't relinked here (the image takes the packed 1ST), so they matter only to the whole-game link.
+- *`pin_grows` back.* `x002_count_set` with OPT_SCENARIO_BANKS (the scenarios' own items) and the 58 switches is 136 bytes in
+  a 128-byte slot: a pinned function may again grow into the free bytes after its slot (inside the region, no island, the
+  same overwrite set; the other pins checked after), as it did for X013's x013_ko on 15 Nov.
+- *X003's room.* `banks_build.relink` adds `ROOM['X003']`: X003's code ends before `ITEM_TEXT_AT` (0x0603A684, the items'
+  text `banks` puts there). Without the switches and with the 58 the original's order already fits (unchanged); with
+  `FIRST_PERSON` it doesn't, and `layout_backfill` takes over: the 58 plus `FIRST_PERSON` relink 34 of 34 (X003 ends at
+  0x0603A4F0, its helpers and the bestiary's glyph maker at their addresses) and `banks` runs to the end; `FIRST_PERSON`
+  alone ends X003 at 0x0603A4D4; the 58 plus `TURN_ORDER_STRIP` and `FIRST_PERSON` relink 34 of 34 too (checked in
+  Work/tmp/rebuild/fp58, fp_only, fp_ts).
+- *cart1st's stamp.* Both images take the cartridge build of 1ST (GFS's directory table on the RAM cartridge), and `cart1st`
+  wrote no flags.txt: s1x007 and s2x007 had a 1ST of 14 Nov 01:12, whatever switches the run had. `cart1st` now stamps
+  its flags and `image` checks them.
+- *Unchanged:* the S3 builder's switch-off packed modules (build_modules / hybrid: neither file changed; Work/banks/new/modules
+  rebuilt, all 35 md5-identical to the 05:14 build). The S1/S2 relinked set changes (the pins), as intended.
+- *Rebuilt* (16 Nov 2026, the 58 switches of new_opt/S2/flags.txt for both): `copy`, `layer` (S1, S2: byte-identical),
+  `new modules`, `new modules --opt`, `relink` (34 of 34; X002 code to 0x0602D19C, X003 to 0x0603A578, X008 to 0x0605A8AC,
+  X017 to 0x0608D4AC, the pins at their addresses), `cart1st`, `new S1 --opt` (159 built, 117 relinked), `new S2 --opt` (196,
+  188), `banks`, `image` into Work/banks/images/s1x007 and s2x007 (replacing the 16 Nov morning images). `boot_check.py`:
+  PASS on both (the title after about 1,110 frames).
+- *In game* (`--cart 4mb`, faults from the image's own vectors; scripts and states in Work/tmp/rebuild; bases from each
+  image's own new game, `banks_s1test.py boot` + `base`, tags s1fix, s2fix; a battle entered by a scene request, the
+  tests' poke, the force AI-led by the harness, record +0x96):
+  - S1 battle 1 (row 6) won at frame 8,699, no level gained (Synbios 98 EXP, Dantares 49); from a base made after it (its
+    end state, the game's own) battle 2 (row 7) won at frame 39,937 with no forced win, Synbios 1 -> 3, Dantares 1 -> 2,
+    Hayward 1 -> 2. No fault.
+  - The level-up panel does not reach the layer's stat pair: in a battle X007 is loaded over X008, and the only caller of
+    `bank_s1_x008_stat_pair` in the images is S1's shop library function `s1_my_bar_0605FE68` (lib_scnpipe_s1.c, the
+    equipment comparison: five rows of old and new values with up/down arrows; LIB in X1MY_BAR, X1MY_RM, X1MY_RM2,
+    X1RINOIN, X1SHOP_T). None of them was reached trading from a new game's start (a request for row 1, X1SHOP_T, goes
+    through the bank's portal to S3's Gabriel's room; X1MY_RM's townsman is "packing up"; X1RINOIN by its entry 0 shows
+    a mostly black screen; a shop at a later story stage is a long play), so it was checked
+    by a SYNTHETIC call (statpair_check.py, tools/sh2emu, on the s1fix X1MY_BAR state at frame 900): X008's relinked code
+    in RAM is the image's `_S1X008.BIN`, an X003 window made as X008's item info makes its own, X008's icons loaded
+    (export 11), then the layer's stub as the shop calls it: both calls return 0, and the sprite commands of the header
+    icon (40, 58, icon 3) and the arrows (0xBE, 8, icon 1 up; 90, 38, icon 2 down) hold those places, the icons' VRAM
+    (char 0x97A0 ...), mode 0x2000, size 8 x 8; no exception vector entered. PASS.
+  - The Magic Range Display (battle 2, the s1fix2 base; Synbios's AI flag the harness had left set restored to 0): at his
+    turn, cancel to the free cursor, C on him: the masks 01 02 04 ... 80 set, 25 ring cells in the bitmap, and VDP1
+    draws 60 Gouraud polygons, 43 of them with a corner in the ring's glow colours (MR_RGB; none before C); after B the
+    masks are clear and no ring polygon is drawn; leaving the cursor, his turn ended (Stay) and the battle played on
+    6,000 frames to an enemy's turn. No fault.
+  - `bank_store_merge`: no image reaches it (only `bank_transition` calls it, for a transition of the chronological cut,
+    BANK_MODE_CUT; the S1 and S2 bank files have no transitions and the campaign is BANK_MODE_SINGLE); test_states.py's
+    store_merge is SF3X's cartridge code. SYNTHETIC call (merge_check.py, sh2emu, on the s1fix and s2fix states): two
+    stores set with X002's own `x002_count_set`, then the merge: gold 500 + 999,800 -> 999,999 and 301 left, item 5 and
+    160 3 + 8 -> 9 and 2 left, forces 2-4 bound to store 0, no exception. PASS. Found: item 300 (the scenarios' own
+    items, 300-317) is not merged (below).
+  - S2: battle 1 (X1BTL201), which the S2 image's own new game reaches by itself (boot_end.state, frame 15,133), played
+    on with the force AI-led: won (flag 0x380 + 0x29), left the battle at frame 5,852 for scene 47; character 22 1 -> 2.
+    No fault.
+- *Open (found here):* `bank_store_merge` loops over items 1-299 (banks.c `ITEM_KINDS` 300, written before X002's counts
+  took the scenarios' own items 300-317): in the chronological cut a merge would leave those items behind in the second
+  store. Not changed (no build reaches it yet; the fix is the loop's end, `BANK_ITEM_LAST`).
 Also open: `SCENARIOS['PD']` does not exist. (Fixed 15 Nov 2026, 104fdb2: the
 S3 builder's packed X013 with the Definitive preset: x013_ko's FIX_COUNTER_ITEMS code made smaller, FIRE_THAW moved into a
 helper placed by the new `HELPER(addr)` mark; all 35 modules build packed with the preset. Still open: FIRE_THAW together
