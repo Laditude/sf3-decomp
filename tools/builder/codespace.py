@@ -13,6 +13,7 @@ plan names what to turn off, never turns anything off itself, and the build's ow
 (recipes.py). Without the repo (no hybrid.py to place with) the verdict is the sum against the room.
 
     estimate(switches)            {unit: result} for every unit (see unit_result)
+    relinked_estimate(switches)   the same for the Definitive S1 / S2 builds' relinked layout (below; 16 Nov 2026)
     advise(unit, fixed, optional) what to turn off when a unit is over-full: the optional items, never Core's
     stale()                       the units whose measurement is out of date (from the repo only; else [])
 """
@@ -179,10 +180,94 @@ def estimate(switches, d=None):
     return {u: unit_result(u, rec, list(switches)) for u, rec in (d.get('units') or {}).items()}
 
 
-def fits(unit, switches, d=None):
+# ---- the relinked layout (16 Nov 2026): the Definitive Standalone S1 / S2 builds (tools/decomp/banks_build.py, the
+# builder's banks_run) link the X modules normally (tools/decomp/relink_modules.py): every function in C goes one after the
+# other into the module's code region, which ends early where the scenario's own code and tables follow (banks_build's
+# ROOM). A module has room when its functions and islands fit what is left. data/codespace_relinked.json (tools/decomp/
+# codespace.py --relinked, from a real relink) holds per module that room and the bytes the relink used with its
+# switches; a choice's need is that plus the change of its functions' C bytes from those switches to the choice's (this
+# file's measured sizes, first_order and the pairs). SCENARIO_BANKS is on in every such build. 1ST and the EFFECT.BIN
+# blocks stay packed (the image takes the packed 1ST; effects.py): the packed estimate, 1ST with SCENARIO_BANKS. Where
+# off: the layout leaves a gap before an island or at an overwrite boundary that a function doesn't fit (the relink then
+# tries biggest first and filling the skipped parts), so a verdict within a few dozen bytes of the edge can differ; the
+# build checks for itself.
+RELINKED = os.path.join(app_paths.APP_DIR, 'data', 'codespace_relinked.json')
+BANKS_SWITCH = 'SCENARIO_BANKS'
+_rcache = {'sig': None, 'data': None}
+
+
+def relinked_data():
+    """the relinked layout's measurement ({format, made, switches, units: {module: {room, used, c, keys}}}); {} when none"""
+    try: sig = (os.path.getmtime(RELINKED), os.path.getsize(RELINKED))
+    except OSError: return {}
+    with _lock:
+        if _rcache['sig'] != sig:
+            try: _rcache['data'] = json.load(open(RELINKED, encoding='utf-8'))
+            except (OSError, ValueError): _rcache['data'] = {}
+            _rcache['sig'] = sig
+        return _rcache['data']
+
+
+def c_bytes(rec, keys):
+    """(the unit's functions' C bytes added up with the switch KEYS on: first_order and the pairs, errors)"""
+    keys = sorted(keys)
+    slot, size, errors = first_order(rec, keys)
+    second_order(rec, keys, slot, size)
+    return sum(size.values()), errors
+
+
+def relinked_result(unit, rr, rec, switches):
+    """unit_result's fields for a relinked module RR (its relinked_data record) with SWITCHES (SCENARIO_BANKS added): the
+    spare is its room less what it needs with SCENARIO_BANKS alone; taken, what the switches add to that"""
+    switches = sorted(set(switches) | {BANKS_SWITCH})
+    keys, unknown = keys_for(rec, switches)
+    base_keys = keys_for(rec, [BANKS_SWITCH])[0]
+    now, errors = c_bytes(rec, keys)
+    base, _ = c_bytes(rec, base_keys)
+    need, need0 = rr['used'] + now - rr['c'], rr['used'] + base - rr['c']
+    spare, free = rr['room'] - need0, rr['room'] - need
+    taken = max(0, need - need0)
+    fits_ = free >= 0 and not errors
+    fill = taken / spare if spare > 0 else (0 if not taken else 2)
+    if not fits_: fill = max(fill, 1.0001)
+    return {'unit': unit, 'kind': 'module', 'layout': 'relinked', 'touched': bool(set(keys) - set(base_keys) or unknown),
+            'switches': sorted(set(keys) - set(base_keys)), 'unknown': unknown, 'room': rr['room'], 'spare': spare,
+            'free': max(0, free), 'largest': max(0, free), 'taken': taken, 'fits': fits_, 'stuck': [], 'need': max(0, -free),
+            'fill': fill, 'errors': errors}
+
+
+def relinked_estimate(switches, d=None, rd=None):
+    """{unit: result} of the relinked layout with the plan's SWITCHES: the relinked modules (relinked_result), 1ST packed
+    with SCENARIO_BANKS, the EFFECT.BIN blocks packed (unit_result); {} when there is no relinked measurement"""
+    d = d if d is not None else data()
+    rd = rd if rd is not None else relinked_data()
+    if not rd.get('units'): return {}
+    out = {}
+    for u in (d.get('units') or {}):
+        r = relinked_unit(u, switches, d, rd)
+        if r is not None: out[u] = r
+    return out
+
+
+def relinked_unit(u, switches, d, rd):
+    """one unit's result in the relinked layout (relinked_estimate); None for a unit the layout doesn't build"""
+    rec = d['units'][u]
+    if u in rd.get('units', {}) and 'error' not in rec: return relinked_result(u, rd['units'][u], rec, switches)
+    if u == '1ST': return unit_result(u, rec, sorted(set(switches) | {BANKS_SWITCH}))
+    if rec.get('kind') == 'effect': return unit_result(u, rec, list(switches))
+    return None
+
+
+def fits(unit, switches, d=None, layout=None):
+    """whether UNIT has room with SWITCHES; LAYOUT 'relinked': as the Definitive S1 / S2 builds lay it out"""
     d = d if d is not None else data()
     rec = (d.get('units') or {}).get(unit)
-    return True if not rec or 'error' in rec else unit_result(unit, rec, list(switches))['fits']
+    if not rec or 'error' in rec: return True
+    if layout == 'relinked':
+        rd = relinked_data()
+        r = relinked_unit(unit, switches, d, rd) if rd.get('units') else None
+        return True if r is None else r['fits']
+    return unit_result(unit, rec, list(switches))['fits']
 
 
 def cost(unit, keys, d=None):
@@ -193,12 +278,13 @@ def cost(unit, keys, d=None):
     return sum(max(0, rec.get('free', 0) - sw[k].get('free', 0)) for k in keys if k in sw and sw[k].get('ok'))
 
 
-def advise(unit, fixed, optional, d=None):
+def advise(unit, fixed, optional, d=None, layout=None):
     """what to turn off when UNIT is over-full. FIXED: the switches of what always gets its place (Core, the Extensions, the
     template's own items); OPTIONAL: [(item id, [switches], tier)] of the items the player can turn off (tier 0 the optional
     sections, 1 Core's quality of life: named only when tier 0 can't make room). -> (kind, [item ids]):
     'fits' nothing to do; 'core' the fixed switches alone don't fit (the project's problem, not the player's);
-    'one' any one of the items, turned off, makes room (the largest first); 'all' these together make room"""
+    'one' any one of the items, turned off, makes room (the largest first); 'all' these together make room.
+    LAYOUT 'relinked': judged as the Definitive S1 / S2 builds lay the unit out (fits)"""
     d = d if d is not None else data()
     rec = (d.get('units') or {}).get(unit)
     if not rec or 'error' in rec: return 'fits', []
@@ -206,16 +292,17 @@ def advise(unit, fixed, optional, d=None):
     rel = [(i, sw, tier) for i, sw, tier in optional if touches(sw)]
     def on_without(off):
         return set(fixed) | {k for i, sw, _ in optional if i not in off for k in sw}
-    if fits(unit, on_without(set()), d): return 'fits', []
-    if not fits(unit, set(fixed), d): return 'core', []
+    ok = lambda sw: fits(unit, sw, d, layout)
+    if ok(on_without(set())): return 'fits', []
+    if not ok(set(fixed)): return 'core', []
     by_cost = lambda xs: sorted(xs, key=lambda x: (-cost(unit, keys_for(rec, x[1])[0], d), x[0]))
     for tier in (0, 1):
-        one = [i for i, sw, t in by_cost(rel) if t == tier and fits(unit, on_without({i}), d)]
+        one = [i for i, sw, t in by_cost(rel) if t == tier and ok(on_without({i}))]
         if one: return 'one', one
     off = set()
     for i, sw, t in sorted(by_cost(rel), key=lambda x: x[2]):       # tier 0 first, the largest first in each
         off.add(i)
-        if fits(unit, on_without(off), d): return 'all', [x[0] for x in by_cost(rel) if x[0] in off]
+        if ok(on_without(off)): return 'all', [x[0] for x in by_cost(rel) if x[0] in off]
     return 'all', [x[0] for x in by_cost(rel)]
 
 

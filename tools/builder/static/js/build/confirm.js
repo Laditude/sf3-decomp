@@ -34,7 +34,8 @@ export function requirements(plan, cat) {
   if (L.ram) rows.push([t('ui.build.confirm.spare_ram'), t('ui.build.confirm.used_of_spare', { used: about(L.ram) + fmtBytes(L.ram.value || 0), spare: fmtBytes(20480) })]);
   if (L.disc) rows.push([t('ui.build.confirm.disc_space'), t('ui.build.confirm.size_mib', { size: about(L.disc) + Math.round(L.disc.value || 0) })]);
   const cs = plan.code_space;                 // the code space bars' verdict (an estimate: the build checks for itself)
-  if (cs && cs.measured) {
+  if (cs && cs.layout === 'relinked' && !cs.measured) rows.push([t('ui.build.confirm.code_space'), t('ui.build.confirm.code_space_at_build')]);
+  else if (cs && cs.measured) {
     const full = cs.units.filter(u => u.fits === false).map(u => u.id);
     rows.push([t('ui.build.confirm.code_space'), full.length ? t('ui.build.confirm.code_space_full', { units: full.join(', ') }) : t('ui.build.confirm.code_space_fits')]);
   }

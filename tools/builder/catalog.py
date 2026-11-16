@@ -820,12 +820,13 @@ def space_groups(cat, on, locked, settings):
     return fixed, optional
 
 
-def space_advice(cat, unit, on, locked, settings, real=False):
+def space_advice(cat, unit, on, locked, settings, real=False, layout=None):
     """(kind, [item ids]) for an over-full UNIT (codespace.advise). REAL: the build itself refused, so when the estimate
-    thinks it fits, the chosen items that add code to the unit are named instead ('any', largest first)"""
+    thinks it fits, the chosen items that add code to the unit are named instead ('any', largest first). LAYOUT
+    'relinked': the Definitive S1 / S2 builds' layout (codespace.relinked_estimate)"""
     import codespace
     fixed, optional = space_groups(cat, on, locked, settings)
-    kind, ids = codespace.advise(unit, fixed, optional)
+    kind, ids = codespace.advise(unit, fixed, optional, layout=layout)
     if kind == 'fits' and real:
         rec = (codespace.data().get('units') or {}).get(unit) or {}
         rel = [(i, codespace.keys_for(rec, sw)[0]) for i, sw, _ in optional]
@@ -834,26 +835,36 @@ def space_advice(cat, unit, on, locked, settings, real=False):
     return kind, ids
 
 
-def code_space(cat, on, locked, settings, switches):
-    """the plan's code space: {measured, estimate, stale: [units], units: [{id, name, touched, fits, taken, spare, room,
-    free, largest, fill, switches, by: [item ids that add code to it], advice}], issues}"""
+def code_space(cat, on, locked, settings, switches, layout=None):
+    """the plan's code space: {measured, estimate, layout, stale: [units], units: [{id, name, touched, fits, taken, spare,
+    room, free, largest, fill, switches, by: [item ids that add code to it], advice}], issues}. LAYOUT 'relinked' (the
+    template's recipe lays the engine out afresh: Definitive Standalone S1 / S2, recipes.layouts; 16 Nov 2026): the X
+    modules estimated as the relink lays them out (codespace.relinked_estimate, from data/codespace_relinked.json), 1ST
+    and the spell effect blocks packed; without that measurement no units and no warnings (the build checks the room)"""
     import codespace
     d = codespace.data()
-    out = {'measured': bool(d.get('units')), 'estimate': True, 'made': d.get('made'), 'units': [], 'issues': [],
+    relinked = layout == 'relinked'
+    rd = codespace.relinked_data() if relinked else {}
+    out = {'measured': bool(d.get('units')) and (not relinked or bool(rd.get('units'))), 'estimate': True,
+           'made': rd.get('made') if relinked else d.get('made'), 'units': [], 'issues': [], 'layout': layout or 'packed',
            'stale': codespace.stale(option_tests) if d.get('units') else []}
     if not out['measured']: return out
-    est = codespace.estimate(switches, d)
+    est = codespace.relinked_estimate(switches, d, rd) if relinked else codespace.estimate(switches, d)
     rec = d['units']
     sw_of = {i: item_switches(cat.items[i], (settings or {}).get(i)) for i in on}
     for u, r in est.items():
         row = {k: r[k] for k in ('touched', 'fits', 'taken', 'spare', 'room', 'free', 'largest', 'fill', 'switches', 'unknown', 'need')}
         row.update(id=u, name=unit_name(u), kind=r['kind'], stuck=[f'{a:08X}' for a in r['stuck']],
                    by=[i for i in on if codespace.keys_for(rec[u], sw_of[i])[0]])
+        row['layout'] = r.get('layout', 'packed')
         if r['fits'] is False:
-            kind, ids = space_advice(cat, u, on, locked, settings)
+            kind, ids = space_advice(cat, u, on, locked, settings, layout=layout)
             row['advice'] = {'kind': kind, 'items': ids}
             names = ', '.join(cat.items[i]['name'] for i in ids)
-            tech = (f'code space: {u} estimate (data/codespace.json, {d.get("made")}): the switches take {r["taken"]:,} of its '
+            tech = (f'code space: {u} relinked estimate (data/codespace_relinked.json, {rd.get("made")}): its code needs '
+                    f'{r["need"]:,} bytes more than its room for code ({r["room"]:,}); switches {", ".join(r["switches"])}'
+                    if r.get('layout') == 'relinked' else
+                    f'code space: {u} estimate (data/codespace.json, {d.get("made")}): the switches take {r["taken"]:,} of its '
                     f'{r["spare"]:,} spare bytes; {", ".join(row["stuck"]) or "-"} carry switch code and find no place '
                     f'(hybrid.py --pack-keep refuses); switches {", ".join(r["switches"])}')
             if kind == 'core':
@@ -1000,6 +1011,8 @@ def plan(cat, sel, env):
     for m in [template] + [cat.items[i] for i in on]:
         for s in m['discs']:
             need.setdefault(s, []).append(m['id'])
+    for s in (env.get('recipe_discs') or {}).get(template.get('recipe')) or []:   # read by the recipe itself (recipes.py)
+        need.setdefault(s, []).append(template['id'])
         for s, f in m['disc_forms'].items():
             if f != 'either':
                 if forms.get(s, f) != f:
@@ -1154,7 +1167,7 @@ def plan(cat, sel, env):
         'disc_mib': mib, 'disc_estimate': mib_est, 'regions': regions, 'emulator_target': target == 'emulator',
         'over': [wording.t('msg.plan.label_is_over_its_limit', label=x["label"].lower()) for x in lout if x.get('over') and x['id'] not in ('ram', 'save', 'disc')]})
     opts_on = sorted({o for i in on for o in item_switches(cat.items[i], settings.get(i))})
-    space = code_space(cat, on, locked, settings, opts_on)
+    space = code_space(cat, on, locked, settings, opts_on, (env.get('layouts') or {}).get(template.get('recipe')))
     issues += space.pop('issues')
     known = {'original': original_bugs_present(content, opts_on),
              'mods': [{'mod': i, 'name': cat.items[i]['name'], 'text': t} for i in on for t in cat.items[i]['known_issues']]}

@@ -66,7 +66,8 @@ def make_plan(selection, settings=None):
     s = settings or app_paths.load_settings()
     cat = get_catalog()
     p = catalog.plan(cat, selection, {'discs': disc_report(s), 'patch': patch_report(s), 'output_dir': s.get('output_dir'),
-                                      'recipes': recipes.checks()})
+                                      'recipes': recipes.checks(), 'layouts': recipes.layouts(),
+                                      'recipe_discs': recipes.recipe_discs()})
     p['info'] = recipes.info(p.get('recipe'))
     if p.get('output_dir') and p.get('output_name'):
         prefix = os.path.join(p['output_dir'], p['output_name'])

@@ -821,6 +821,56 @@ item.widescreen.setting.shape.label	Screen shape
 item.widescreen.summary	A wider picture for 16:9 screens.
 msg.build.a_spell_effect_could_not_be	A spell effect could not be rebuilt fully in C, so it would stay as the original. Turn that change off, or tell the developer.
 msg.build.already_built	({count} already built with these choices).
+msg.build.banks.banks	Writing {scenario}'s bank file and its own builds of the battle engine parts (its monsters, shops, scenery and new game).
+msg.build.banks.base_modules	Compiling the engine with no changes on: the plan the new layout follows. A few minutes.
+msg.build.banks.base_modules_cached	The engine with no changes on was compiled before from this same code: reused.
+msg.build.banks.building	Building {output_name} from {game} and {scenario_game}.
+msg.build.banks.cart1st	Your Scenario 3 disc's text is long (the original Japanese disc's is), so the file table goes on the 4 MB RAM cartridge: building the main program for that.
+msg.build.banks.copy	Taking a copy of the project's code for this build, so changes made meanwhile don't mix in.
+msg.build.banks.disc_missing	This build reads your {disc} disc, and none is linked. Link it on the Discs tab.
+msg.build.banks.doing.banks	writing {scenario}'s bank files
+msg.build.banks.doing.base	compiling the engine with no changes
+msg.build.banks.doing.cart1st	building the main program for the RAM cartridge
+msg.build.banks.doing.copy	taking a copy of the project's code
+msg.build.banks.doing.image	writing the image
+msg.build.banks.doing.layer	building the scenario layer
+msg.build.banks.doing.modules	compiling the engine parts with your changes
+msg.build.banks.doing.relink	laying out the engine parts
+msg.build.banks.doing.s3_scenes	compiling Scenario 3's scene files
+msg.build.banks.doing.scenes	compiling {scenario}'s scene files
+msg.build.banks.done	Done in {minutes} minutes: {name}.cue
+msg.build.banks.how	This compiles the game's code with your choices, lays the engine out afresh, and adds {scenario}'s files to a copy of your Scenario 3 disc. The first build takes half an hour or more.
+msg.build.banks.image	Writing the image: a copy of your Scenario 3 disc with {scenario}'s files added.
+msg.build.banks.image_written	Image written: {replaced} of the disc's files replaced, {added} of {scenario}'s added.
+msg.build.banks.info_room	The code space bars estimate this template's own layout (the engine laid out afresh); the build checks each part's room itself and names what to turn off.
+msg.build.banks.info_time	Build time
+msg.build.banks.info_time_text	About {minutes} minutes the first time; about {later} when only your choices changed (what doesn't depend on them is kept and reused).
+msg.build.banks.layer	Building the scenario layer: the code that switches between Scenario 3's scenes and {scenario}'s.
+msg.build.banks.made_when	made {when}
+msg.build.banks.modules	Compiling the engine parts with your {changes} on. A few minutes.
+msg.build.banks.needs_cart	This image keeps its file table on the 4 MB RAM cartridge: play it with the cartridge in.
+msg.build.banks.needs_other_disc	This build also reads your {other} disc: the shared item list carries {other}'s own items, and their names and icons come from it. Link it on the Discs tab.
+msg.build.banks.not_laid_out	These engine parts could not be laid out: {parts}. The lines above say why. Tell the developer.
+msg.build.banks.not_made	not made yet
+msg.build.banks.part_engine	The original engine files
+msg.build.banks.part_missing	{label} isn't in the project's Work folder on this computer, so this build can't be made here.
+msg.build.banks.part_own	{scenario}'s original engine files
+msg.build.banks.part_port	The {scenario} port (its scenes and files in Scenario 3's layout)
+msg.build.banks.part_scenes	{scenario}'s original scene files (made from its port)
+msg.build.banks.part_xlate	Scenario 1's address map (for its own battle functions)
+msg.build.banks.relink	Laying out the engine parts afresh with your changes, each part checked for room.
+msg.build.banks.relinked	{count} engine parts laid out: each has room for your changes.
+msg.build.banks.room_after	{unit} ({name}): after the code your choices add, {what} ({need} bytes) doesn't fit: {room} bytes are left.
+msg.build.banks.room_figures	{unit} ({name}): its code needs {need} bytes where {room} are free.
+msg.build.banks.room_no_figures	{unit} ({name}): a function of {need} bytes finds no place: the code needs more than the part holds.
+msg.build.banks.room_piece	{unit} ({name}): a function of {need} bytes finds no free piece; the largest left is {room} bytes.
+msg.build.banks.room_pinned	{unit} ({name}): a function that must stay at its address grows to {need} bytes; its place holds {room}.
+msg.build.banks.s3_scenes	Compiling Scenario 3's scene files (the title and Gabriel's room run from them). About {minutes} minutes the first time; later builds reuse them.
+msg.build.banks.s3_scenes_cached	Scenario 3's scene files were compiled before from this same code: reused.
+msg.build.banks.scenes	Compiling {scenario}'s scene files with your {changes} on. About {minutes} minutes.
+msg.build.banks.scenes_built	{count} {scenario} scene files compiled.
+msg.build.banks.scenes_cached	{scenario}'s scene files were compiled before with these same choices: reused.
+msg.build.banks.step_failed	The build stopped while {step}. The lines above say where.
 msg.build.building_output_name_from_game	Building {output_name} from {game}.
 msg.build.building_the_sound_driver_with_count	Building the sound driver with {count} fixes on.
 msg.build.building_the_sound_driver_with_count_one	Building the sound driver with {count} fix on.
@@ -1168,6 +1218,7 @@ ui.build.building	Building...
 ui.build.confirm.back	Back
 ui.build.confirm.build	Build
 ui.build.confirm.code_space	Code space
+ui.build.confirm.code_space_at_build	Checked during the build
 ui.build.confirm.code_space_fits	fits every engine part (an estimate)
 ui.build.confirm.code_space_full	no room in {units} (an estimate)
 ui.build.confirm.disc_space	Disc space
@@ -1202,6 +1253,9 @@ ui.codespace.not_measured	No measurements, so the engine's code space can't be s
 ui.codespace.nothing_changed	Your choices change no engine part.
 ui.codespace.out_of_date	out of date
 ui.codespace.out_of_date_tip	The measurements of {count} engine parts are older than their code, so their figures may be off. The build still checks for itself.
+ui.codespace.relinked	checked during the build
+ui.codespace.relinked_estimate_note	An estimate for this template's own layout: Scenario 1 and 2 builds lay the engine out afresh, and these figures come from measuring a real layout of it. The build checks each part's room itself.
+ui.codespace.relinked_tip	This template lays the engine out afresh, and this copy of the builder has no measurement of that layout, so there are no bars. The build checks each engine part's room itself and, if one is full, stops and names what to turn off. Nothing is turned off for you.
 ui.codespace.show_all	Show all {count}
 ui.codespace.show_fewer	Show the fullest only
 ui.codespace.spare_used	spare used
