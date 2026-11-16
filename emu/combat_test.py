@@ -21,6 +21,7 @@ sys.path.insert(0, HERE)
 from state_patch import load_blob, upgrade, offsets
 from libretro_host import Host
 import smoke_scenes
+import crash_handlers
 
 X014_BASE, X014_STATE = 0x06088000, 0x0609A524
 
@@ -80,6 +81,7 @@ def main():
             if f % 50 == 0 or f == a.frames - 1:
                 pc = mpc()
                 if 0x0601056C <= pc <= 0x060105A0 or 0x06010610 <= pc <= 0x06010636 or \
+                        any(lo <= pc <= hi for lo, hi in crash_handlers.handler_ranges(h.read)) or \
                         not (0x06000000 <= pc < 0x06100000 or 0x02000000 <= pc < 0x02800000):
                     fault = (f, pc); break
         total += combats; faults += bool(fault)
