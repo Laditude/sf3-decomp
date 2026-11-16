@@ -449,6 +449,53 @@ Notes:
 - Phase 4 is the heart and the risk: the compact rows are the same data the safe route's per-battle bank holds.
 - Do not combine phases in one funcdiff round beyond what the testing-scale rule allows (combined rounds, no over-testing).
 
+**Packed builds (16 Nov 2026).** With every switch on (all of `options.h` but SCENARIO_BANKS, valued ones at their maximum) plus
+this one, `hybrid.py --pack --pack-keep` refused X005, X012, X013 and X014: a function carrying the switch found no place and would
+have stayed the original's code (X005 `x005_monster_alias` 132 bytes against 36, X012 `x012_battle_deploy` 724 against 216, X014
+`x014_model_scale_of` 180 against 64; X013 `x013_equip_bonus` grew past the HELPER `x013_snow_tex` in its tail). The switch-on
+code now lives in HELPER functions (hybrid.py `HELPER()`, dead slot tails), so each function carrying it keeps to its own slot;
+nothing it does changed:
+- X005 has no switch code: X007 reads the sprite's look row first (`x007_mon_sheet`, 0x0605A134, x007_search's tail) and calls
+  X005 export 39 for a type without one; X007 is the export's only caller.
+- X012: the loader (`mon_bank_load`) is three HELPERs: `x012_bank_load` 0x06079C34 (x012_ai_pick_target's tail: the reads and the
+  names), `x012_look_load` 0x060716B4 (x012_path_search's), `x012_look_put` 0x06076484 (x012_region_tri_units'). The header's
+  steps are unchanged in what they do: `mon_look_put` is one row of `mon_look_load`, `mon_bank_load` calls the look and the name
+  step once (with the bank or 0), and a module names its own functions for the steps with `MON_LOOK_PUT_FN`, `MON_LOOK_LOAD_FN`,
+  `MON_NAME_LOAD_FN` before it includes sf3.h. `x012_battle_deploy` 212 of 216 bytes.
+- X013: `x013_equip_bonus` reads the categories of kinds 5-8 once per call (`x013_look_cats` 0x06080A1C, x013_friend_end's tail;
+  for a type without a look row the lists through `x013_cat_listed` 0x06083408, x013_attack_script's tail): 308 bytes, and with
+  this switch `x013_snow_tex` (SNOW_FREEZE) moves from 0x06081870 to 0x0608188C.
+- X014: `x014_look_row` 0x060967F8, `x014_unit_row` 0x06096850, `x014_model_wide` 0x0609687C (x014_part_keys' tail) and
+  `x014_scale_wide` 0x060973DC (the last 180 bytes of x014_part_seek's slot); `x014_miss_kind` calls `x014_unit_row` (156 of 164
+  bytes), `x014_monster_model` and `x014_model_scale_of` jump to `x014_model_wide` and `x014_scale_wide`.
+
+Result: all 35 modules pack with every switch plus this one (0 problems; X014 keeps 6 functions original for want of room, 4
+without this switch, none carrying a switch). Free bytes, every switch without / with this one: X005 1,308 / 1,308, X007 3,212
+/ 2,768, X012 5,016 / 4,148, X013 1,988 / 1,800, X014 4,438 / 4,074. With SCENARIO_BANKS too, X002, X008 and X013 refuse as they
+do without this switch (that switch's own: X002's 0x0602B918 and X008's 0x06055FE8 carry its code and find no place, and X013's
+x013_snapshot outgrows its slot up to the SNOW_FREEZE HELPER x013_snow_target, so stays original); X005, X012 and X014 pack
+there too. Proof: every switch-off build of the five modules byte-identical to the build before (default and packed; no switch,
+the Definitive preset, every switch, every switch with SCENARIO_BANKS (X013 refuses there before and after alike), SNOW_FREEZE
+alone), and the headers preprocess to the same text with the switch off; `wide_ids_look_test.py` on
+the default build and on the packed every-switch build: S3 212 of 212, fallback 212, PD 203, S2 189, S1 142, wide types ok; the
+same functions of HEAD's switch-on build against the new ones on 4,200 random calls each (sprite, equip bonus, miss kind,
+monster model, model of unit, scale), and the X012 loader HELPERs against HEAD's inline loader on 35 banks (look block, name
+block, rows: identical; sh2emu scripts `Work/tmp/widefit/wide_equiv.py`, `x012_loader_check.py`, also on the packed build with
+this switch alone and with the valued switches at 1); `emu/fixbatch_test.py snow_freeze` gives the same with this switch on as off.
+
+**Open: the battle test fails since 58b28ef (15 Nov 2026 review), before and after the packing work.** `wide_ids_look_battle_test.py`
+(S3 battle 301, `sc4_load.state`, the bank in VOICEEG.DAT of `Work/tmp/widemon5/bankdisc.cue`, 600 frames, `--auto --freeze-rng`)
+now stops in run 2 at frame 228 (the original goes on from 378; no monster record gets +0x72), for HEAD's own switch-on build as
+for the new ones. f879668 passes (logic identical, equal on 465 of 600 frames, +0x72 on 6 monsters); 58b28ef fails. What 58b28ef
+changed in the deploy: `mon_bank_load` reads the bank's first sector, checks it, then reads the slot, so two reads of 1ST's
+`s1st_load_at` (0x06012510: queued and waited for) in a row. Reading the slot once into the rows' place with the same magic and
+version check passes; two reads still hang with the first read's target moved to the rows' place or made two sectors. Why two
+reads hang is not known. Not changed here (the loader's behaviour is the Extension's design); with the loader reading once (a
+diagnostic build only, not committed) the new code passes:
+default build logic identical (465 of 600, +0x72 on 6), packed build with this switch alone logic identical (465 of 600, +0x72 on
+6; X012 is installed when the battle reloads it, so its HELPERs run), packed build with every switch plus this one: the same
+values apart from speed (equal on 491 of 600 frames, +0x72 on 6).
+
 ---
 
 ## 6. The master table: one data format for the safe route and this patch

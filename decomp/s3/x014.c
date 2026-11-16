@@ -8832,8 +8832,8 @@ ORIG(0x06098DBC) s32 x014_model_param(u8 *m, s32 a, s32 b)
  * HELPER functions (not original functions), so each of those three keeps to its own slot in the packed build (with the looks
  * inline they are 252, 132 and 180 bytes against slots of 164, 36 and 64; with every switch on the packed X014 found no place
  * for x014_model_scale_of, which would then stay the original's code and lose the option). x014_look_row, x014_unit_row and
- * x014_model_wide in the dead tail of x014_part_keys' slot (its C
- * ends at 0x060967F8), x014_scale_wide in x014_part_seek's (its C ends at 0x06097394; the helper takes the slot's last 180 bytes).
+ * x014_model_wide in the dead tail of x014_part_keys' slot (its C ends at 0x060967F8), x014_scale_wide in x014_part_seek's (its C
+ * ends at 0x06097394; the helper takes the slot's last 180 bytes).
  * The battle's look row of a base type (registry_monsters.h mon_look_row), one copy for x014_miss_kind and x014_monster_model */
 HELPER(0x060967F8)
 __attribute__((noinline, noclone))
@@ -8889,8 +8889,8 @@ ORIG(0x06098E3C) s32 x014_miss_kind(s32 unit)
 
 /* a model's scale (by its own id from 0x2000, else its unit; the table at 0x0609AF64 {key, scale} to -1); 1 */
 #if OPT_WIDE_MONSTER_IDS
-/* OPT_WIDE_MONSTER_IDS: the body below (with the look row's scale) is x014_scale_wide, a HELPER (above) at the end of
- * x014_part_seek's slot, and this function its jump: with the look the body is 180 bytes against this 64-byte slot */
+/* OPT_WIDE_MONSTER_IDS: the body below (with the look row's scale) is x014_scale_wide, a HELPER at the end of x014_part_seek's
+ * slot (see x014_look_row), and this function its jump: with the look the body is 180 bytes against this 64-byte slot */
 s32 x014_scale_wide(u8 *m);
 ORIG(0x06098EE0) s32 x014_model_scale_of(u8 *m)
 {
