@@ -274,6 +274,10 @@ def battle_play(h, blob, row, bid, a, logic_from=None, shots=None):
     sequences, and the outcome"""
     import lockstep
     h.load_state(blob)
+    # 16 Nov 2026: this image's own exception handlers, from the vector table in RAM (a rebuilt 1ST's ADDRESS ERROR loop is
+    # at 0x0600A722, inside the range 5679db1 dropped as slAtan: a fixed range is image-dependent); CRASH stays as a floor
+    import crash_handlers
+    handlers = list(CRASH) + crash_handlers.handler_ranges(h.read)
     if logic_from:                                    # the synthetic base: the reference's logic bytes
         keep = h.read(MASK[0][0], 4)
         for (x, n), b in zip(lockstep.LOGIC, logic_from):
@@ -320,7 +324,7 @@ def battle_play(h, blob, row, bid, a, logic_from=None, shots=None):
         lastpic = pic
         if f % 600 == 599:
             pc = master_pc(h)
-            if any(lo <= pc <= hi for lo, hi in CRASH):
+            if any(lo <= pc <= hi for lo, hi in handlers):
                 stop = f'fault (1ST error loop, PC {pc:08X}) at frame {f}'; break
         if still >= STILL:
             stop = f'stopped (the same picture for {STILL} frames) at frame {f}'; break
