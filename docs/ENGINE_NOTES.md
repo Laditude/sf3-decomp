@@ -4548,3 +4548,40 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   does not fit the receiver's four slots goes there, and the six words go to the depot and are cleared later. On S3's
   engine those characters' learnt specials would then read 0 until their next skill level *(unproven: whether S2's own
   engine rebuilt them)*.
+
+## Coloured Friendships: the support markers (code + Beetle, 16 Nov 2026; option COLOURED_FRIENDSHIPS)
+
+- **The markers**: at a turn's start X007 `x007_partners_mark` (0x06055E20) puts a balloon (`x007_marker_create`
+  0x06055C74: an X005 object of code 0x1187, sprite 0x187, script 0x0605D578, +106 the animation word, +108 the unit's
+  object; +104 starts as the unit's id and is then the pulse's frame count) on each force member X013 export 3 lists
+  as a support partner: a friendship level of 1 or more and a support type of band 1 (types 1-6: animation 1, the
+  sword) or 2 (types 7-13: animation 2, the shield); at level 4 animation 4, the heart. A type above 13 has band 0, so
+  such a partner gets no marker. `x007_partners_update` (0x06055EB8) sets the same animations again while the unit
+  moves (bit 7: the bigger pulse within 1 cell, 2 at level 4), `x007_partners_unmark` frees them when the action is
+  chosen; friendship points change after the action.
+- **The balloon sheet** (in every battle sheet; the mockups' battle has it at 0x00210000; directory entry: 16 x 16,
+  facing mode 1, y offset 0, 12 frames, 12 animations, 12-15 empty): every animation is one frame held, then stop
+  (`frame, 10, 0xF2, 0`): 0 the "!" frame 2, 1 the sword frame 0, 2 the shield frame 1, 3 the flag frame 6, 4 the heart
+  frame 5. The balloons share one outline that fills the frame (columns 0-15, the tail in rows 14-15); every texel
+  outside it is 0x0000. The heart's red is 0x801F (31 / 0 / 0).
+- **One upload a marker**: X005 (`x005_instance_draw`) uploads a compressed frame when the frame shown (+61) changes:
+  decompressed into its scratch 0x060B0000, then 1ST's texture set (0x06013A80) at the instance's size (+52, +54) into
+  its handle (+32). A marker is made at frame 55 of the mockups' run and uploaded at its first draw (58). The size comes
+  from the directory entry when the instance is made (`x005_instance_new`); `x005_instance_reset` and `x005_anim_set`
+  take the y offset (+66) from the entry's +7. So an entry set to 24 x 20 (y offset 2 lower) only while the object is
+  made gives a 24 x 20 instance, slot and command with the balloon where it was, and nothing else changes; the maker
+  must then fill the slot and set +61 to the frame, or X005 would lay the 16 x 16 frame out as 24 x 20.
+- **CPU writes to VDP1 memory are slow**: building the border as a 5 x 5 paint round each drawn texel straight into the
+  slot (about 5,000 writes a marker, 3 markers) made the frame the markers are made late (the pictures of frames 57-60
+  a frame behind the switch-off run's); from row bit masks (675 writes a marker) the pictures stayed equal. The build
+  makes the 24 x 20 frame in work RAM (X005's scratch, after the 16 x 16 one) and copies it with 1ST's texture set
+  (the SCU's DMA), as X005 uploads a frame.
+- **The work at a turn's start shows in lockstep**: a marker's frame is decompressed and bordered when the marker is
+  made (X005 would have decompressed it at the first draw, three frames later). On story state sc7_end with every pair
+  of its five members given friendship points by hand (up to four bordered markers a turn) `lockstep --auto
+  --freeze-rng` gives "the same values apart from speed" (4 logic bytes, near the end of 4,000 frames), the same with
+  the frame written by the CPU or by DMA, packed or not; a diagnostic build that makes the 24 x 20 markers without
+  building their frames is logic identical there, as the switch-off build is. State 9 with the same friendships:
+  logic identical.
+- The option keeps nothing resident (no RAM_SLACK.md range): X005's frame scratch 0x060B0000 inside the call, as X005
+  and the turn order strip use it, and 96 bytes of stack.

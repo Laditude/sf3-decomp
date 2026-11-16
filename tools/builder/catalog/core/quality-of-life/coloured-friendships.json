@@ -2,7 +2,7 @@
   "format": 2,
   "id": "coloured-friendships",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "applies_to": [
     "S1",
     "S2",
@@ -10,9 +10,17 @@
     "PD"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "COLOURED_FRIENDSHIPS"
   },
-  "x-type": "Interface",
   "x-decided": "13 Nov (item sheet): the tints are a good start, settled once the icons are; no original artwork: icons are existing game art used or downscaled (magic weapons, spell icons, other small icons); an array of candidates to be mocked up. 13 Nov (item sheet): for now the new types use the default icons as placeholders; the type icons need more consideration (paused after one more mockup: menu, element and emotion symbols). 15 Nov 2026 (the user, evening): levels 1-3: the light wash tint, with level 3's red replaced by purple (to see first); level 4: the standard heart, later a mix of colour-coded hearts and icons where they fit; keep the sword and shield for now; a new type shows a new icon, with the shield as its placeholder. 15 Nov 2026 (the user, round 6 review): the wash tints only the marker's white background, not the white parts of the sword, shield or heart; the washes darker (they're too muted); the purple deeper. 15 Nov 2026 (the user, round 7 review): round 7's fill of the white bubble looks right, but the bounce's first frame showed the original white; try instead a 1-pixel border around the outside in the strong colours; the level progression medium blue > royal purple > hot pink. 15 Nov 2026 (the user, round 8 review): a 2-texel outer border, no fills; level 1 hot pink, level 2 pastel red, level 3 scarlet red (level 4 the standard heart). 16 Nov 2026 (the user): FINAL: 2-texel outer border, no fills; level 1 yellow, level 2 hot pink, level 3 red; level 4 the standard heart (the red ring and the heart sharing a shade is intended). Build it.",
-  "x-open": "Tints (B/C/D), heart (E-M), the type icons, which of two types the heart shows: paused."
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "COLOURED_FRIENDSHIPS"
+  ],
+  "x-type": "Interface",
+  "x-built": "16 Nov 2026: engine switch COLOURED_FRIENDSHIPS (decomp/include/options.h; on in the Definitive preset, Quality of life). X007 x007_partners_mark (0x06055E20, the turn unit's support partners' markers) calls x007_cf_marker, a HELPER in the dead tail of x007_target_pick's slot (0x06058CE8, 456 of 464 bytes): levels 1-3 keep the game's icon (the sword for support types 1-6, the shield for 7-13) and get a 2-texel border round the outside of the balloon, no fill: level 1 yellow (15-bit 31/31/0, 0x83FF), level 2 hot pink (31/13/22, 0xD9BF), level 3 red (31/2/2, 0x885F); level 4 the game's heart, unchanged (16 x 16). Built at run time from the game's own marker frame, no disc art: while the marker is made the balloon sheet's directory entry (X005, sprite 0x187) is 24 x 20 with its y offset 2 lower, so X005 makes the instance, VRAM slot and command at that size and places the quad (the balloon where it was), then the entry is set back; the frame is decompressed as X005 does, the 24 x 20 frame built in X005's scratch (the frame at x 4, y 2, every transparent texel within 2 of a drawn one in the level's colour) and copied into the slot as X005 uploads (1ST's texture set, the SCU's DMA), and the instance marked as showing it, so X005 never uploads it. X013 x013_band_6_13 (0x06086470): a support type with no icon (above 13, or none of 1-13), which made no marker, is band 2, so it shows the shield as a placeholder. Off: X007 and X013 byte-identical (default and packed, base, Definitive and all-switches). Packed with the Definitive preset + the switch and the all-switches set + the switch: 0 problems, X007 nothing kept (X013's two kept functions are the all-switches set's own, as before). Beetle: Work/analysis/coloured_friendships_build_2026-11-16/.",
+  "x-open": "Tints (B/C/D), heart (E-M), the type icons, which of two types the heart shows: paused. The colour-blind palette (COLOUR_BLIND_PALETTE) has no friendship palette decided, so the border colours are the same with it. The border is made with the marker at the turn's start (x007_partners_mark); x007_partners_update sets the same animation again, so a level reached while the markers show would take its colour at the next turn (the game changes friendship after the action, once the markers are gone)."
 }
