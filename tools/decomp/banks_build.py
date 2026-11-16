@@ -566,13 +566,18 @@ def relink(a):
     import relink_modules, build_modules
     packed = os.path.join(BANKS, NEWOUT, 'modules')
     relink_modules.PACKED = packed
-    relink_modules.ROOM = ({} if 'standalone' in SC else      # (no S1 code goes into the PD Standalone's X007/X013)
-                           {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM})
-    relink_modules.mods(packed)
+    ms = relink_modules.mods(packed)
+    # X003: the items' text (`banks`, ITEM_TEXT_AT) follows its code, so the code ends before it (16 Nov 2026: with
+    # FIRST_PERSON the original's order ended it at 0x0603A6E0, past 0x0603A684, and `banks` stopped)
+    x3 = ms['X003']
+    relink_modules.ROOM = ({} if 'standalone' in SC else      # (no S1 code goes into the PD Standalone's X007/X013,
+                           {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM,   # no items' text)
+                            'X003': max(x3.slot[a] for a in x3.starts) - ITEM_TEXT_AT})
     out = os.path.join(BANKS, OPT_OUT, 'relinked')
     clear_stamp(out)
-    pins = {m: v.get('pins', []) for m, v in json.load(open(os.path.join(WORK, 'decomp_build', 'S3', 'modules_relinked',
-                                                                         'scan.json')))['modules'].items()}
+    # the PINs from a scan of this copy's C over this packed build (its own, beside the relinked modules: S3's
+    # Work/decomp_build/S3/modules_relinked/scan.json follows another packed build), scanned again when older (scan_pins)
+    pins = relink_modules.scan_pins(out)
     man, bad = [], {}
     for f in glob.glob(os.path.join(out, '*.BIN*')): os.remove(f)      # (a module that fails below keeps no older build)
     for m in sorted(build_modules.MODULES):
@@ -1590,6 +1595,8 @@ def image(a):
     if not room:
         p = os.path.join(BANKS, OPT_OUT, 'modules_cart', '1ST.BIN')
         if not os.path.exists(p): sys.exit(f'{p}: the text banks leave no room in work RAM-L: run `cart1st` first')
+        # (16 Nov 2026: cart1st had no stamp, so S1's and S2's images took a 1ST of 14 Nov whatever the run's switches)
+        check_stamp(os.path.dirname(p), 'the cartridge 1ST (cart1st)', rep)
         replace['1ST.BIN'] = p
     rep.append(f'GFS\'s directory table: ' + (f'work RAM-L 0x{DIR_RAML:08X} (the largest text bank, {big}, ends at '
                                               f'0x{TEXT_AT + size:08X})' if room else
@@ -1726,9 +1733,12 @@ def main():
         out = os.path.join(BANKS, OPT_OUT, 'modules_cart')
         cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
                '--out', out, '1ST']
-        sys.exit(run(cmd, os.path.join(out, 'build.log'),
-                     {'SCENES_CACHE': CACHE, 'HYBRID_EXTRA_CFLAGS': OPT_FLAGS + ' -DBANK_DIR_ON_CART=1',
-                      **({'BUILD_ORIGINALS': SC['standalone']['base']} if 'standalone' in SC else {})}))
+        clear_stamp(out)                          # (16 Nov 2026: stamped as the other stages; `image` checks it when it
+        rc = run(cmd, os.path.join(out, 'build.log'),            # takes this 1ST)
+                 {'SCENES_CACHE': CACHE, 'HYBRID_EXTRA_CFLAGS': OPT_FLAGS + ' -DBANK_DIR_ON_CART=1',
+                  **({'BUILD_ORIGINALS': SC['standalone']['base']} if 'standalone' in SC else {})})
+        if not rc: stamp(out)
+        sys.exit(rc)
     dict(layer=layer, relink=relink, banks=banks, image=image)[a.step](a)
 
 

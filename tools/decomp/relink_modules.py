@@ -15,7 +15,11 @@ tools/decomp/relink.py (the scene files).
   - code in other files calling into a module by direct address (a literal word of theirs, or a C number);
   - what a module's own data needs at a fixed address (the islands: data between functions, KEEP/POOL/CKEEP words,
     strings marked ENTRY).
-  Writes DIR/scan.txt and DIR/scan.json (default DIR Work/decomp_build/S3/modules_relinked).
+  Writes DIR/scan.txt and DIR/scan.json (default DIR Work/decomp_build/S3/modules_relinked). scan.json holds a digest of
+  what the scan read (scan_inputs: the C's lines naming a module's file by number, the packed build's functions, the
+  module files, the scan's rules); `build` and banks_build.py's `relink` take their PINs through scan_pins(), which
+  scans again when the digest differs (16 Nov 2026: an 11 Nov scan missed the layer's later calls into X002 and X008,
+  so the relink moved them).
 
 **build**: the relinked modules (relink()), DIR/<MODULE>.BIN (the original's size: a drop-in file), .map, and
 DIR/manifest.json in modules12p's shape (each entry: relinked true, the code region and the old -> new map). The
@@ -31,7 +35,7 @@ their slot): its relink is the whole-system link.
 Tests: emu/system_lockstep.py --modules DIR [--image IMAGE.cue] (whole-file installs, emu/relink_norm.py), the
 power-on runs (emu/bootstep.py on an image with the modules), emu/relink_funcdiff.py (funcdiff on a relinked module).
 """
-import os, re, sys, json, struct, bisect, argparse, collections, subprocess, tempfile, shutil
+import os, re, sys, json, struct, bisect, hashlib, argparse, collections, subprocess, tempfile, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 for p in (os.path.join(ROOT, 'tools', 'sh2'), HERE, os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools', 'text')):
@@ -48,6 +52,22 @@ POOL_RE = re.compile(r'^(pool|ckeep) ([0-9A-F]{8}) .*?ends the slot of ([0-9A-F]
 COMMENT_RE = re.compile(r'/\*.*?\*/|//[^\n]*', re.S)
 MARKER_CALL_RE = re.compile(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|HELPER|LIB|LIBSYM|LIBTAIL|TAIL)\s*\([^)]*\)')
 NUM_RE = re.compile(r'(?<![\w.])0[xX]([0-9A-Fa-f]{6,8})(?![\w.])')
+# the scan's reading of the C (scan_c); a scan.json made under other rules is redone (scan_pins). 2 (16 Nov 2026): the
+# overlays' own addresses (OVERLAY_C), numbers read as data (DATA_RE, OFFSET_RE) and the inputs digest
+SCAN_RULES = 2
+# C of a file loaded over the modules' code that isn't a module: its numbers inside its own load area name its own code
+# and variables (as a module's own C naming an address of its own file). The effect blocks (tools/decomp/effects.py:
+# 32 KB at 0x06048D00, over X031, X048 and X049) name their variables and their hand-written SGL code there
+OVERLAY_C = [('decomp/s3/effect/', 0x06048D00, 0x06048D00 + 0x8000)]
+# a number read as data: under a data pointer cast ((u16 *), (byte *volatile *), (s16 (*)[2]); not a function pointer's)
+# or a memory macro (MEM32( ...), or a base with an offset added (BANK_X026_ITEM_ICONS (0x0607D758 - 72))
+DATA_RE = re.compile(r'(\(\s*\w[\w\s]*\*[\w\s\*]*\)|\(\s*\w+\s*\(\s*\*\s*\)\s*\[[^\]]*\]\s*\)|\bMEMS?(8|16|32)\s*\()\s*$')
+OFFSET_RE = re.compile(r'\s*[-+]\s*(0[xX][0-9A-Fa-f]+|\d+)\b')
+
+
+def overlay_own(rel, v):
+    """the C file (path from the repository's root) is an overlay's (OVERLAY_C) and v lies in its load area"""
+    return any(rel.startswith(d) and lo <= v < hi for d, lo, hi in OVERLAY_C)
 
 
 def _unused_re():
@@ -148,12 +168,13 @@ class Mod:
         return ('data', None)
 
 
-MODS = None
+MODS, MODS_PACKED = None, None
 
 
 def mods(packed=PACKED):
-    global MODS
-    if MODS is None: MODS = {m: Mod(m, packed) for m in sorted(build_modules.MODULES)}
+    global MODS, MODS_PACKED
+    if MODS is None:
+        MODS, MODS_PACKED = {m: Mod(m, packed) for m in sorted(build_modules.MODULES)}, packed
     return MODS
 
 
@@ -220,8 +241,10 @@ def helper_pins(x):
     own, ms, out = set(x.sources), mods(), set()
     for path, owners, nums in c_numbers():
         if path in own: continue
+        rel = os.path.relpath(path, ROOT).replace('\\', '/')
         for v in nums & hs:
             if x.name not in owners and any(ms[o].base <= v < ms[o].end for o in owners if o in ms): continue
+            if overlay_own(rel, v): continue                 # (an effect block's own address)
             out.add(v)
     return out
 
@@ -237,7 +260,7 @@ def scan_c(ms):
         for ln, line in enumerate(body.splitlines(), 1):
             for mt in NUM_RE.finditer(line):
                 v = ram(int(mt.group(1), 16))
-                if v is None: continue
+                if v is None or overlay_own(rel, v): continue
                 cands = candidates(v, ms)
                 if not cands: continue
                 if owners & {m for m, _ in cands}: cands = [(m, w) for m, w in cands if m in owners]
@@ -251,8 +274,10 @@ def scan_c(ms):
                 # 0x0605C5B0 over X007's)
                 call = bool(re.search(r'CALLF\s*\(\s*$|\(\s*\*\s*\)\s*\([^()]*\)\s*\)\s*$', line[:mt.start()])
                             or re.search(r'#\s*define\s+(FUN_|\w+_fn\b|x\d{3}_)\w*\s', line[:mt.start()]))
+                # data (a variable or a value: an effect block's over X049's code, X026's icon table over X044's)
+                data = bool(DATA_RE.search(line[:mt.start()]) or OFFSET_RE.match(line[mt.end():]))
                 out.append(dict(file=rel, line=ln, value=v, own=bool(owners & {m for m, _ in cands}),
-                                owners=sorted(owners), fn=fn, plus=plus, call=call,
+                                owners=sorted(owners), fn=fn, plus=plus, call=call and not data, data=data,
                                 text=text.splitlines()[ln - 1].strip()[:140],
                                 targets=[[m, w[0], w[1]] for m, w in cands]))
     return out
@@ -382,12 +407,54 @@ def islands_of(x):
     return lo, hi, res
 
 
-def scan(out_dir):
+def scan_inputs(ms):
+    """a digest of what the scan's PINs follow: each line of the C (comments and markers left out) naming a work RAM
+    address inside a module's file, with its file and the modules that build it; each module's file, C functions and
+    slots (the packed build's report), pools, marks and export stubs; SCAN_RULES. A scan.json with another digest is
+    older than the C it should cover (scan_pins). (Not followed: which functions of the S3 scene builds are C, whose
+    literal words scan_words reads; a scene function moved into C brings its numbers into the C, which is.)"""
+    h = hashlib.sha1(f'rules {SCAN_RULES}\n'.encode())
+    spans = [(x.base, x.end) for x in ms.values()]
+    for path, owners in c_sources():
+        rel = os.path.relpath(path, ROOT).replace('\\', '/')
+        body = blank_comments(open(path, encoding='utf-8', errors='replace').read())
+        body = MARKER_CALL_RE.sub(lambda m: ' ' * len(m.group(0)), body)
+        for line in body.splitlines():
+            vs = [v for v in (ram(int(n, 16)) for n in NUM_RE.findall(line)) if v]
+            if any(b <= v < e for v in vs for b, e in spans):
+                h.update(f'{rel}|{",".join(sorted(owners))}|{line.strip()}\n'.encode())
+    for m in sorted(ms):
+        x = ms[m]
+        fs = sorted((a, v['slot'], v['size'], v['kept']) for a, v in x.c.items() if not v.get('helper'))
+        h.update(repr((m, x.base, hashlib.md5(x.data).hexdigest(), fs, sorted(x.pools),
+                       sorted((k, sorted(v)) for k, v in x.marks.items()), x.stubs)).encode())
+    return h.hexdigest()
+
+
+def scan_pins(scan_dir):
+    """{module: [addresses to pin]} from scan_dir/scan.json, scanned first (into scan_dir) when there is none or its
+    digest (scan_inputs) is not that of the C, the packed build (mods()) and the module files now: a relink never
+    follows a scan older than what it relinks (16 Nov 2026: Work/decomp_build/S3/modules_relinked/scan.json of 11 Nov
+    had none of the layer's calls into X002 and X008, so every Definitive S1 and S2 image called the middle of other code)"""
+    ms = mods()
+    sj = os.path.join(scan_dir, 'scan.json')
+    now = scan_inputs(ms)
+    js = json.load(open(sj)) if os.path.exists(sj) else None
+    why = ('no scan' if js is None else 'a scan without the inputs digest (made before 16 Nov 2026)' if 'inputs' not in js
+           else 'older than the C, the packed build or the module files it covers' if js['inputs'] != now else None)
+    if why:
+        print(f'{sj}: {why}: scanning again', flush=True)
+        scan(scan_dir, now)
+        js = json.load(open(sj))
+    return {m: v.get('pins', []) for m, v in js['modules'].items()}
+
+
+def scan(out_dir, inputs=None):
     ms = mods()
     nums = scan_c(ms)
     words = scan_words(ms)
     os.makedirs(out_dir, exist_ok=True)
-    js = dict(modules={})
+    js = dict(modules={}, inputs=inputs or scan_inputs(ms), rules=SCAN_RULES, packed=MODS_PACKED)
     lines = ['# Reference scan for the module relink (tools/decomp/relink_modules.py scan)', '',
              'Per module: what names its code by address. FIX = the relink handles it (a symbol for the C\'s own '
              'number, the word rewritten); KEEP = original code that stays where it is (option C), fine while it does; '
@@ -409,6 +476,8 @@ def scan(out_dir):
             ovl = any(overlap(o, m, ms) for o in n['owners'])
             note = ''
             if t[1] in ('orig-start', 'orig-inside'): c = 'KEEP'
+            elif n.get('data') and not n['own']:
+                c, note = 'INFO', ', read as data (a data pointer cast, a memory macro, a base with an offset), not a call'
             elif t[1] == 'inside' and not n['call']: c, note = 'INFO', ', a value or variable, not a call'
             elif not n['own'] and not n['call'] and ovl:
                 c, note = 'INFO', f', a variable of {"/".join(n["owners"])} (a file over this one\'s code)'
@@ -563,6 +632,16 @@ ROOM = {}                                            # module -> bytes of its re
 SOFT_PINS = set()                                  # relink(): pins only for a fall-through
 
 
+def pin_grows(x, a, sz, hi, islands, lab):
+    """a pinned function whose C is larger than its original slot stays at its address when the bytes after the slot are
+    free to take: inside the region, no island there, and overwritten by the same files as its own slot (the other pins
+    are checked once all are placed, check_pins); the function after it moves on, as any other does. (15 Nov 2026 for
+    X013's x013_ko, removed with no user left; again 16 Nov 2026: the layer calls X002's x002_count_set 0x0602C1A0,
+    136 bytes with OPT_SCENARIO_BANKS's own items in a 128-byte slot)"""
+    end = a + sz
+    return end <= hi and not any(s < end and a < e for s, e, _ in islands) and lab(a, end) <= lab(a, x.c[a]['slot'])
+
+
 def check_pins(fixed, pins, place):
     """no two fixed ranges (islands, pinned functions) overlap"""
     for (s1, e1), (s2, e2) in zip(fixed, fixed[1:]):
@@ -586,8 +665,9 @@ def layout(x, secs, pins, lo, hi, islands):
             if sz > x.c[a]['slot'] - a:
                 if a in SOFT_PINS: print(f'{a:08X}: original code falls into it, but its C ({sz} bytes) is larger '
                                          f'than its slot ({x.c[a]["slot"] - a}): not pinned'); continue
-                raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C ({sz} bytes) is larger '
-                                  f'than its slot ({x.c[a]["slot"] - a})')
+                if not pin_grows(x, a, sz, hi, islands, lab):
+                    raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C ({sz} bytes) is larger '
+                                      f'than its slot ({x.c[a]["slot"] - a})')
             place[n] = a
             fixed.append((a, a + sz))
     fixed.sort()
@@ -632,8 +712,9 @@ def layout_backfill(x, secs, pins, lo, hi, islands, by_size=False):
             if a % al: raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C needs {al}-alignment')
             if sz > x.c[a]['slot'] - a:
                 if a in SOFT_PINS: continue
-                raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C ({sz} bytes) is larger '
-                                  f'than its slot ({x.c[a]["slot"] - a})')
+                if not pin_grows(x, a, sz, hi, islands, lab):
+                    raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C ({sz} bytes) is larger '
+                                      f'than its slot ({x.c[a]["slot"] - a})')
             place[n] = a
             fixed.append((a, a + sz))
     fixed.sort()
@@ -695,8 +776,9 @@ def layout_fit(x, secs, pins, lo, hi, islands):
             if sz > x.c[a]['slot'] - a:
                 if a in SOFT_PINS: print(f'{a:08X}: original code falls into it, but its C ({sz} bytes) is larger '
                                          f'than its slot ({x.c[a]["slot"] - a}): not pinned'); continue
-                raise RelinkError(f'{a:08X} is pinned (named by address) but its C ({sz} bytes) is larger than its slot '
-                                  f'({x.c[a]["slot"] - a})')
+                if not pin_grows(x, a, sz, hi, islands, lab):
+                    raise RelinkError(f'{a:08X} is pinned (named by address) but its C ({sz} bytes) is larger than its '
+                                      f'slot ({x.c[a]["slot"] - a})')
             place[n] = a
             fixed.append((a, a + sz))
     fixed.sort()
@@ -926,12 +1008,9 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
 
 
 def build(names, out_dir, verbose=False):
-    pins_js = {}
-    sj = os.path.join(out_dir, 'scan.json')
-    if not os.path.exists(sj):                       # the PINs come from the scan: without it nothing would keep
-        print(f'no {sj}: scanning first')            # its address (S2 X1BTL221 calls X022 0x06072C3C directly)
-        scan(out_dir)
-    pins_js = {m: v.get('pins', []) for m, v in json.load(open(sj))['modules'].items()}
+    # the PINs come from the scan: without one, or with one older than the C, a function another file calls by address
+    # moves (S2 X1BTL221 calls X022 0x06072C3C directly): scan_pins scans again then
+    pins_js = scan_pins(out_dir)
     man, bad = [], {}
     for n in names:
         try:
