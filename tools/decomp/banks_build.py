@@ -20,6 +20,10 @@ private copy and outputs it leaves alone.
       needs the cartridge, and takes cart1st's 1ST)
       --scenario S2 (layer, banks, image): Complete S2 (12 Nov 2026: S2's opening fields; its own battle builds not yet):
       Work/banks/layer/S2, Work/banks/bankfiles_S2, Work/banks/images/s2/SF3 Complete S2.cue
+      --scenario PD (16 Nov 2026): the Definitive Standalone: Premium Disc, on the PD disc alone (docs/PD_STANDALONE.md):
+      `copy`, `layer`, `new modules --opt` (1ST over Work/pdstand/base), `relink`, `new PD --opt`, `banks`, `image`, each
+      with --scenario PD; the switch-on builds in Work/banks/new_opt_pd, Work/banks/layer/PD, Work/banks/bankfiles_PD,
+      Work/banks/images/pd/SF3 Definitive Standalone PD.cue (--base original: PDJP; translated: the fan translation's)
 
 Copies (beside the repository, as the tools find Work two levels up from their own place):
 - SF3Sync/sf3sync_banks_ref: `git archive HEAD` of decomp/, tools/, emu/ as it was when the work began (the reference
@@ -80,17 +84,32 @@ SCENARIOS = {
                new_files=['_BANKL.BIN', '_BANK0.BIN', '_BANK2.BIN', '_S2X033.BIN', '_S2X022.BIN',
                           '_S2X019.BIN', '_S2X007.BIN', '_S2X014.BIN', '_S2X017.BIN', '_S2F64M.DAT', '_S2X023.BIN'],
                battles=dict(x017=0x0608E8B0, own_code=False, rules=4 | 8)),
+    # 16 Nov 2026: the Definitive Standalone: Premium Disc (docs/PD_STANDALONE.md, phase 1), an image of the PD disc alone:
+    # no S3 file. `standalone`: the S3-layout originals made from the PD (pd_base.py make; BUILD_ORIGINALS of the 1ST and
+    # relink builds), the switch-on builds' own folder under Work/banks (they are built over other originals than S1's and
+    # S2's), the port (port_scenes.py --standalone, Work/pdstand/port); the layer boots into bank 3 (banks.c BANK_BOOT) and
+    # has no S3 bank file. Its X033 export 0 (PD disc): mov.l @(0x06078378),r1 (0xF332) at 0x060781E6, mov.w
+    # @(0x06078318),r1 (500) at 0x060781F2. `first` (leader 0, scenario 3, force 3, front mode 0, as X1F3BKUP's backup
+    # party) is provisional and unused in phase 1: no portal leads to the bank's new game (the PD's X1BTLPRE runs X033's
+    # itself). No per-bank swaps: every engine module is already made from the PD's own (X033's start rows, X022's
+    # face table ...); the PD's battle builds wait for phase 4
+    'PD': dict(port='PDstand', bd='_PB0000.BIN', bank=3, pre='_PD', ver_at=0x06078378, gold_at=0x06078318,
+               first=(0, 3, 3, 0), out='bankfiles_PD', new_files=['_BANKL.BIN', '_BANK3.BIN'],
+               standalone=dict(base=os.path.join(WORK, 'pdstand', 'base'), port=os.path.join(WORK, 'pdstand', 'port'),
+                               opt='new_opt_pd', placeholder='_PDNONE.BIN')),
 }
 SCEN, SC = 'S1', SCENARIOS['S1']
+OPT_OUT = 'new_opt'                                 # the switch-on builds' folder under Work/banks (the PD: its own)
 
 
 def use_scenario(name):
-    global SCEN, SC, PORT, OUT_BANKS, NEW_FILES, LAYER
+    global SCEN, SC, PORT, OUT_BANKS, NEW_FILES, LAYER, OPT_OUT
     SCEN, SC = name, SCENARIOS[name]
-    PORT = os.path.join(WORK, 'port', SC['port'])
+    PORT = SC['standalone']['port'] if 'standalone' in SC else os.path.join(WORK, 'port', SC['port'])
     OUT_BANKS = os.environ.get('BANKS_FILES') or os.path.join(BANKS, SC['out'])   # (BANKS_FILES: a test's own folder)
     NEW_FILES = SC['new_files']
     LAYER = os.path.join(BANKS, 'layer', *([] if name == 'S1' else [name]))   # its bank file's id (BANK_FILE_<S>)
+    OPT_OUT = SC['standalone']['opt'] if 'standalone' in SC else 'new_opt'
 BATTLE_ADDR, BATTLE_END = 0x0605C400, 0x0605C608     # banks.h BANK_BATTLE_ADDR; X007's code region ends there
 # The room the relinked battle modules must leave for S1's code (16 Nov 2026): S1's battle functions (2,168 bytes at 16 Nov)
 # go after X007's code, before the battle block at BATTLE_ADDR, and S1's AI search (1,920 bytes) after X013's code, so the
@@ -376,8 +395,9 @@ def fresh_new():
     dst = os.path.join(NEW, 'decomp')
     if os.path.exists(dst): shutil.rmtree(dst)
     shutil.copytree(os.path.join(ROOT, 'decomp'), dst, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-    if os.path.exists(os.path.join(LAYER, 'banks_map.h')):
-        shutil.copy2(os.path.join(LAYER, 'banks_map.h'), os.path.join(dst, 'include', 'banks_map.h'))
+    main_map = os.path.join(BANKS, 'layer', 'banks_map.h')    # (every layer's stubs are where it says: `layer`)
+    if os.path.exists(main_map):
+        shutil.copy2(main_map, os.path.join(dst, 'include', 'banks_map.h'))
 
 
 def build(copy, what, out, opt=False):
@@ -390,6 +410,9 @@ def build(copy, what, out, opt=False):
     if what == 'modules':
         cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
                '--out', out]
+        if opt and 'standalone' in SC:               # the PD Standalone: 1ST over the PD-made originals (the image
+            extra['BUILD_ORIGINALS'] = SC['standalone']['base']   # takes only 1ST from this build; relink the rest)
+            cmd.append('1ST')
         rc = run(cmd, os.path.join(out, 'build.log'), extra)
         if opt and rc:                    # a module whose switch code outgrows its packed place fails here (x002, x013 with
             log = open(os.path.join(out, 'build.log'), encoding='utf-8', errors='replace').read()   # their switches): the
@@ -458,8 +481,12 @@ def layer(a):
     try:
         obj, elf, ld, so, s = (os.path.join(work, n) for n in ('banks.o', 'banks.elf', 'banks.ld', 'stubs.o', 'stubs.s'))
         flags = [f for f in hybrid.CFLAGS if f not in os.environ.get('HYBRID_EXTRA_CFLAGS', '').split()]
-        hybrid.run([hybrid.tool('gcc'), *flags, '-DOPT_SCENARIO_BANKS=1', f'-DBANK_FILE_S3={BANK_S3_ID}',
-                    f'-DBANK_FILE_{SCEN}={BANK_S1_ID}', f'-DBANK_BUFFER_BYTES={BUFFER_BYTES}',
+        # the bank files' ids: S3's and the scenario's (1187, 1188); the PD Standalone: no S3 bank file, its own at 1187
+        # (NEW_FILES' order), the layer booting into it (banks.c BANK_BOOT)
+        own = FIRST_NEW + NEW_FILES.index('_BANK%d.BIN' % SC['bank'])
+        ids = ([f'-DBANK_FILE_{SCEN}={own}', '-DBANK_BOOT=%d' % SC['bank']] if 'standalone' in SC else
+               [f'-DBANK_FILE_S3={BANK_S3_ID}', f'-DBANK_FILE_{SCEN}={BANK_S1_ID}'])
+        hybrid.run([hybrid.tool('gcc'), *flags, '-DOPT_SCENARIO_BANKS=1', *ids, f'-DBANK_BUFFER_BYTES={BUFFER_BYTES}',
                     '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', os.path.join(ROOT, 'decomp', 's3', 'banks.c'),
                     '-o', obj])
         asm = ['\t.section .stubs,"ax"', '\t.align 2']
@@ -500,11 +527,15 @@ def layer(a):
             if n not in RETIRED: f.write(f'#define BANKSYM_{n} 0x{syms["stub_" + n]:08X}\n')
         f.write(f'#define BANKSYM_bank_campaign 0x{syms["bank_campaign"]:08X}\n')
     main_map = os.path.join(BANKS, 'layer', 'banks_map.h')
+    # the entry points (the stubs) must be where the main map says; the campaign block's place is the layer's own (no
+    # other build names it: the PD Standalone's layer, with BANK_BOOT's code, has it elsewhere): the main map stays
+    stubs_of = lambda p: [ln for ln in open(p).read().splitlines() if 'BANKSYM_bank_campaign ' not in ln]
     if LAYER != os.path.dirname(main_map) and (not os.path.exists(main_map) or
-                                               open(main_map).read() != open(os.path.join(LAYER, 'banks_map.h')).read()):
+                                               stubs_of(main_map) != stubs_of(os.path.join(LAYER, 'banks_map.h'))):
         sys.exit(f'{SCEN}\'s layer names its entry points elsewhere than {main_map}: build the S1 layer first (the '
                  'other builds name them by one map)')
-    if os.path.exists(os.path.join(NEW, 'decomp', 'include')):
+    if os.path.exists(os.path.join(NEW, 'decomp', 'include')) and (
+            LAYER == os.path.dirname(main_map) or open(main_map).read() == open(os.path.join(LAYER, 'banks_map.h')).read()):
         shutil.copy2(os.path.join(LAYER, 'banks_map.h'), os.path.join(NEW, 'decomp', 'include', 'banks_map.h'))
     code = sum(v for k, v in sizes.items() if k != '.bss')
     rep = (f'layer: {len(data)} bytes at {LAYER_ADDR:08X}-{LAYER_ADDR + len(data):08X} (of {LAYER_BYTES}): '
@@ -520,13 +551,16 @@ def relink(a):
     new copy's C with the option, following the option-off packed build (Work/banks/new/modules: the same functions);
     the packed build can't take X002's hooks (x002_load, x002_new_game ... outgrow their slots) -> new_opt/relinked"""
     os.environ['HYBRID_EXTRA_CFLAGS'] = OPT_FLAGS
+    if 'standalone' in SC:                           # the PD Standalone: over the PD-made originals (the same functions
+        os.environ['BUILD_ORIGINALS'] = SC['standalone']['base']   # as the packed build's report: the same C)
     sys.path.insert(0, os.path.join(NEW, 'tools', 'decomp'))
     import relink_modules, build_modules
     packed = os.path.join(BANKS, NEWOUT, 'modules')
     relink_modules.PACKED = packed
-    relink_modules.ROOM = {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM}
+    relink_modules.ROOM = ({} if 'standalone' in SC else      # (no S1 code goes into the PD Standalone's X007/X013)
+                           {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM})
     relink_modules.mods(packed)
-    out = os.path.join(BANKS, 'new_opt', 'relinked')
+    out = os.path.join(BANKS, OPT_OUT, 'relinked')
     clear_stamp(out)
     pins = {m: v.get('pins', []) for m, v in json.load(open(os.path.join(WORK, 'decomp_build', 'S3', 'modules_relinked',
                                                                          'scan.json')))['modules'].items()}
@@ -666,7 +700,7 @@ def bestiary_files(j, names, rep):
     for cmd, log in (([data, '--scenario', SCEN, '--out', out], 'data.log'),
                      ([data, 'mpd', '--scenario', SCEN, '--src', os.path.join(PORT, 'mod', mpd), '--out', out], 'mpd.log'),
                      ([os.path.join(ROOT, 'tools', 'decomp', 'bestiary_build.py'), '--data', os.path.join(out, 'bestiary_data.bin'),
-                       '--out', out, '--modules', os.path.join(BANKS, 'new_opt', 'relinked')], 'overlay.log')):
+                       '--out', out, '--modules', os.path.join(BANKS, OPT_OUT, 'relinked')], 'overlay.log')):
         if run([sys.executable, '-I'] + cmd, os.path.join(out, log), ex, cwd=ROOT): sys.exit(f'the Bestiary: {os.path.join(out, log)}')
     shutil.copyfile(os.path.join(out, 'X004.BIN'), os.path.join(OUT_BANKS, BESTIARY_FILE[SCEN]))
     rep.append(f'HQ_BESTIARY: {BESTIARY_FILE[SCEN]} ({open(os.path.join(out, "bestiary.txt"), encoding="utf-8").read().strip()}), '
@@ -687,7 +721,7 @@ def unified_to_image(ids, names):
 # ---- the bank files and the per-bank module builds -----------------------------------------------------------------
 def module_of(name):
     """the image's build of an engine module: the relinked one with the option (`relink`), 1ST the option-on packed"""
-    p = os.path.join(BANKS, 'new_opt', 'modules' if name == '1ST.BIN' else 'relinked', name)
+    p = os.path.join(BANKS, OPT_OUT, 'modules' if name == '1ST.BIN' else 'relinked', name)
     if not os.path.exists(p): sys.exit(f'{p}: run `new modules --opt` and `relink` first')
     return p
 
@@ -1014,6 +1048,7 @@ def bank_head(bank, source, first, resident, n_rows, n_transitions, n_portals, n
 
 
 def banks(a):
+    if 'standalone' in SC: return banks_pd(a)
     os.makedirs(OUT_BANKS, exist_ok=True)
     clear_stamp(OUT_BANKS)
     ids, reuse, s1, nxt = plan()
@@ -1189,12 +1224,106 @@ def banks(a):
     print('\n'.join(rep))
 
 
+# ---- the Premium Disc Standalone (docs/PD_STANDALONE.md, phase 1; 16 Nov 2026) ----------------------------------------
+# An image of the PD disc alone. The engine names files by S3's ids, so the root directory keeps S3's order (names only,
+# data/pd_standalone/s3_files.json) with the PD's file of each name; the places of S3's names the PD lacks take the
+# port's files (S3's scene files' places, then its text files') or a placeholder; the layer and the PD's bank file follow
+# S3's 1,184. Nothing of the S3 disc is read: the port's data (port_scenes.py --standalone), the builds over the PD-made
+# originals (pd_base.py make; `new modules --opt`, `relink` with --scenario PD)
+S3_NAMES = os.path.join(ROOT, 'data', 'pd_standalone', 's3_files.json')
+PD_KEEP_PLACEHOLDER = {'X5JINMEI.BIN'}              # S3-only places the engine loads by id (X025-X027): not a port file
+
+
+def pd_disc(which):
+    """the PD disc the image is built on: 'original' (PDJP, the default) or 'translated' (x5lib.DISCS['PD'])"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import x5lib
+    return 'PD' if which == 'translated' else x5lib.original('PD')
+
+
+def standalone_plan(which):
+    """({name: id} of every file the image holds that isn't the PD's own under one of S3's names: the port's files (but
+    its bank data) in S3-only places, the layer and the bank file after them; [the S3-only ids reused]; {S3-only id:
+    S3's name} of the placeholder places; S3's names {id: name}; the PD disc's names; the next id)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import x5lib
+    t = json.load(open(S3_NAMES, encoding='utf-8'))
+    s3 = {t['first_id'] + k: n for k, n in enumerate(t['names'])}
+    pd = {f['name'] for f in x5lib.disc_files(pd_disc(which))[1]}
+    only = [i for i, n in sorted(s3.items()) if n not in pd]
+    j, names, bd, offs = port()
+    files = sorted((n for n in names.values() if n != SC['bd']), key=lambda n: (not n.startswith('_PS'), n))
+    places = [i for i in only if s3[i].startswith('X1')] + \
+             [i for i in only if s3[i].startswith('X5') and s3[i] not in PD_KEEP_PLACEHOLDER]
+    if len(files) > len(places): sys.exit(f'{len(files)} port files, {len(places)} S3-only scene and text places')
+    ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
+    ids.update(zip(files, places))
+    reuse = places[:len(files)]
+    holes = {i: s3[i] for i in only if i not in reuse}
+    return ids, reuse, holes, s3, pd, FIRST_NEW + len(NEW_FILES)
+
+
+def banks_pd(a):
+    """the PD Standalone's bank file (_BANK3.BIN): the port's rows (64), its file map, the new game (unused in phase 1:
+    no portal leads to it); no swaps, fronts, NPC, leader or actor faces of its own (the engine modules are made from
+    the PD's own, which hold the PD's tables), no portals (provisional: the PD's scenes stay in its bank, as on the PD)"""
+    os.makedirs(OUT_BANKS, exist_ok=True)
+    clear_stamp(OUT_BANKS)
+    ids, reuse, holes, s3, pd, nxt = standalone_plan(a.base)
+    j, names, bd, offs = port()
+    img = unified_to_image(ids, names)
+    if nxt > (0x00210000 - 0x0020B400) // 12: sys.exit(f'{nxt} directory entries: more than the table holds')
+    rep = [f'{SCEN} Standalone: {nxt} directory entries: S3\'s names 2-1185 ({len(s3) - len(holes) - len(reuse)} the PD\'s '
+           f'files, {len(reuse)} S3-only places with the port\'s files, {len(holes)} placeholders), the layer and the bank '
+           f'file at {FIRST_NEW}-{nxt - 1}']
+    ver, gold = new_game_values()
+    bank = j['banks'][str(SC['bank'])]
+    rowsb = b''
+    for r in bank['rows']:
+        rowsb += struct.pack('>8H', int(r['location'], 16), img(r['x1']), int(r['chp'], 16), img(r['x5']),
+                             int(r['music'], 16), img(r['mpd']), int(r['unknown'], 16), img(r['chr']))
+    mapb = map_runs(j['file_maps'][SCEN], img)
+    ng = offs['ng']
+    sc, en, nj = struct.unpack_from('>HHB', bd, ng)
+    joins = list(bd[ng + 8:ng + 8 + nj])
+    x33 = {n: i for i, n in s3.items()}['X033.BIN']
+    newg = struct.pack('>HHIIHB', sc, en, gold, ver, x33, len(joins)) + bytes(joins)
+    newg += bytes(-len(newg) % 4)
+    blocks = [('rows', rowsb), ('map', mapb)]
+    o, at_ = HEAD, {}
+    for n, b in blocks:
+        at_[n] = o; o += len(b) + (-len(b) % 4)
+    resident = o
+    if resident > BUFFER_BYTES: sys.exit(f'{SCEN}\'s resident part is {resident} bytes: more than the buffer\'s {BUFFER_BYTES}')
+    if o + len(newg) > BUFFER_BYTES: sys.exit(f'{SCEN}\'s new game ends past the buffer ({o + len(newg)})')
+    at_['ng'] = o
+    head = bank_head(SC['bank'], SC['bank'], SC['first'], resident, len(bank['rows']), 0, 0, 0, rows=at_['rows'],
+                     map=at_['map'], ng=at_['ng'])
+    f = bytearray(head)
+    for n, b in blocks:
+        f += bytes(at_[n] - len(f)) + b
+    f += bytes(at_['ng'] - len(f)) + newg
+    f += bytes(pad_to(len(f)) - len(f))
+    open(os.path.join(OUT_BANKS, f'_BANK{SC["bank"]}.BIN'), 'wb').write(f)
+    open(os.path.join(OUT_BANKS, SC['standalone']['placeholder']), 'wb').write(bytes(2048))
+    rep.append(f'{SCEN} bank file: {len(f)} bytes, resident {resident} (head {HEAD}, '
+               + ', '.join(f'{n} {len(b)}' for n, b in blocks) + f'); the layer boots into it (BANK_BOOT {SC["bank"]}); '
+               f'new game (unused): scene {sc} entry {en}, joins {joins}, gold {gold}, version {ver:#x}, X033 file {x33}; '
+               'no swaps, no portals')
+    rep.append(f'placeholder {SC["standalone"]["placeholder"]} (2,048 zero bytes) under S3\'s names in {len(holes)} places')
+    json.dump(dict(ids=ids, reuse=reuse, holes={str(k): v for k, v in holes.items()}, entries=nxt),
+              open(os.path.join(OUT_BANKS, 'plan.json'), 'w'), indent=0)
+    open(os.path.join(OUT_BANKS, 'banks.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
+    stamp(OUT_BANKS)
+    print('\n'.join(rep))
+
+
 # ---- the image -----------------------------------------------------------------------------------------------------
 def scene_files():
     """{port file name: the S1 build to put on the disc}: the relinked build where relink.py made one, else the packed
     hybrid (Work/banks/new_opt/S1), else the port's own file (listed: its loads go to SF3X's cartridge thunks)"""
     idx = json.load(open(os.path.join(WORK, 'decomp_build', SCEN, 'originals', 'index.json')))
-    b = os.path.join(BANKS, 'new_opt', SCEN)
+    b = os.path.join(BANKS, OPT_OUT, SCEN)
     out, missing = {}, []
     for x1, v in idx.items():
         pn = os.path.basename(v['file'])
@@ -1225,8 +1354,9 @@ def link_scenes(scenes, rep):
     if SCEN == 'S1':
         fns = {int(k, 16): v for k, v in json.load(open(os.path.join(OUT_BANKS, 's1_functions.json'))).items()}
         to = {**fns, **{a: syms[n] for a, n in S1_CART_LAYER.items()}}
-    else:                                          # SF3X's loader thunks for S2 (source 0, banks.h BANK_THUNK_S2)
-        to = {0x02431200 + 8 * r: syms[n if n.startswith('bank_') else f'bank_s2_{n}'] for r, n in enumerate(
+    else:                                          # SF3X's loader thunks for S2 (source 0, banks.h BANK_THUNK_S2), the PD
+        src, set_ = (2, 'pd') if SCEN == 'PD' else (0, 's2')   # (source 2, BANK_THUNK_PD; 16 Nov 2026)
+        to = {0x02431200 + 8 * (8 * src + r): syms[n if n.startswith('bank_') else f'bank_{set_}_{n}'] for r, n in enumerate(
             ('file_load_cb', 'file_load_whole_cb', 'file_load', 'file_load_part', 'file_load_wait',
              'file_load_part_wait', 'bank_force_list', 'voice_play'))}
     d_out = os.path.join(BANKS, SCEN.lower() + 'link')
@@ -1289,22 +1419,22 @@ def image(a):
     rep = []
     replace = {}
     # the stages' switches (15 Nov 2026): each stage the image takes was built with this run's flags, or the image stops
-    for what, folder in (('the packed modules', os.path.join(BANKS, 'new_opt', 'modules')),
-                         ('the relinked modules', os.path.join(BANKS, 'new_opt', 'relinked')),
-                         (f'the {SCEN} scene files', os.path.join(BANKS, 'new_opt', SCEN)), ('the bank files', OUT_BANKS)):
+    for what, folder in (('the packed modules', os.path.join(BANKS, OPT_OUT, 'modules')),
+                         ('the relinked modules', os.path.join(BANKS, OPT_OUT, 'relinked')),
+                         (f'the {SCEN} scene files', os.path.join(BANKS, OPT_OUT, SCEN)), ('the bank files', OUT_BANKS)):
         check_stamp(folder, what, rep)
     # every engine module a switch that is on tests must be in the relinked set (1ST: the packed build): a module that
     # stays the disc's would silently lack the switch
     sys.path.insert(0, HERE)
     import option_index
-    done = {m['module'] for m in json.load(open(os.path.join(BANKS, 'new_opt', 'relinked', 'manifest.json')))} | {'1ST'}
+    done = {m['module'] for m in json.load(open(os.path.join(BANKS, OPT_OUT, 'relinked', 'manifest.json')))} | {'1ST'}
     idx_ = option_index.index()
     lack = {n: sorted(set(idx_.get(n, {}).get('modules', [])) - done) for n in on_switches()}
     lack = {n: m for n, m in lack.items() if m}
     if lack: sys.exit('modules not relinked with their switches (the image would lack them): ' +
                       '; '.join(f'{n}: {" ".join(m)}' for n, m in sorted(lack.items())) +
                       '. See new_opt/relinked build log (relink: "NOT RELINKED")')
-    for p in sorted(glob.glob(os.path.join(BANKS, 'new_opt', 'relinked', '*.BIN'))) + ['1ST.BIN']:
+    for p in sorted(glob.glob(os.path.join(BANKS, OPT_OUT, 'relinked', '*.BIN'))) + ['1ST.BIN']:
         n = os.path.basename(p)
         if n in s3.values(): replace[n] = module_of(n)
     for n in ('X002.BIN', 'X003.BIN', 'X011.BIN', 'X021.BIN', 'X026.BIN', 'ITEM_CG.DAT'):   # with the scenarios' own
@@ -1324,7 +1454,7 @@ def image(a):
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
     room, size, big = text_room(a.base, add)              # GFS's directory table: work RAM-L or the cartridge
     if not room:
-        p = os.path.join(BANKS, 'new_opt', 'modules_cart', '1ST.BIN')
+        p = os.path.join(BANKS, OPT_OUT, 'modules_cart', '1ST.BIN')
         if not os.path.exists(p): sys.exit(f'{p}: the text banks leave no room in work RAM-L: run `cart1st` first')
         replace['1ST.BIN'] = p
     rep.append(f'GFS\'s directory table: ' + (f'work RAM-L 0x{DIR_RAML:08X} (the largest text bank, {big}, ends at '
@@ -1454,16 +1584,17 @@ def main():
         fresh_new(); return
     if a.step == 'new':
         if not os.path.exists(os.path.join(NEW, 'decomp')): sys.exit('no new copy: run the copy step first')
-        sys.exit(build(NEW, a.what, os.path.join(BANKS, 'new_opt' if a.opt else NEWOUT, a.what), a.opt))
+        sys.exit(build(NEW, a.what, os.path.join(BANKS, OPT_OUT if a.opt else NEWOUT, a.what), a.opt))
     if a.step == 'compare':
         sys.exit(compare(a.what))
     if a.step == 'cart1st':                       # 1ST with the directory table on the RAM cartridge (text_room)
         if not os.path.exists(os.path.join(NEW, 'decomp', 'include', 'banks_map.h')): sys.exit('no new copy with the map')
-        out = os.path.join(BANKS, 'new_opt', 'modules_cart')
+        out = os.path.join(BANKS, OPT_OUT, 'modules_cart')
         cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
                '--out', out, '1ST']
         sys.exit(run(cmd, os.path.join(out, 'build.log'),
-                     {'SCENES_CACHE': CACHE, 'HYBRID_EXTRA_CFLAGS': OPT_FLAGS + ' -DBANK_DIR_ON_CART=1'}))
+                     {'SCENES_CACHE': CACHE, 'HYBRID_EXTRA_CFLAGS': OPT_FLAGS + ' -DBANK_DIR_ON_CART=1',
+                      **({'BUILD_ORIGINALS': SC['standalone']['base']} if 'standalone' in SC else {})}))
     dict(layer=layer, relink=relink, banks=banks, image=image)[a.step](a)
 
 

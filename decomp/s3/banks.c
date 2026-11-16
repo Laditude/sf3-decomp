@@ -74,6 +74,14 @@
 #ifndef BANK_FILE_PD
 #define BANK_FILE_PD        0
 #endif
+/* the bank the game boots into (bank_reset), and the one a save without a campaign block and with no scenario's version
+ * word reads into (bank_after_load): S3's for every image on the S3 disc. The Premium Disc Standalone
+ * (docs/PD_STANDALONE.md; banks_build.py --scenario PD) has no bank 0 rows to boot from (S3's boot rows are S3 files)
+ * and boots into the PD's bank, as the PD boots into its own Mode Select (provisional, the doc's question 8.2; its
+ * saves are question 8.4) */
+#ifndef BANK_BOOT
+#define BANK_BOOT           BANK_S3
+#endif
 /* the resident buffer: the largest bank's resident part, whole sectors (S2's 4: section 8; the builder sets it to the
  * largest bank on the disc, Complete S1's 3) */
 #ifndef BANK_BUFFER_BYTES
@@ -650,11 +658,15 @@ static void campaign_clear(u32 mode)
 void bank_reset(void)
 {
     campaign_clear(BANK_MODE_SINGLE);
+#if BANK_BOOT != BANK_S3
+    bank_campaign.bank = BANK_BOOT;
+    bank_campaign.entered = BIT8(BANK_BOOT);
+#endif
     bank_last = 0xFFFFFFFF;
     bank_dir_now = 0;
     bank_armed = 0;
     bank_nswapped = 0;
-    bank_load_block(BANK_S3);
+    bank_load_block(BANK_BOOT);
 }
 
 void bank_new_game_arm(void)
@@ -709,7 +721,7 @@ void bank_before_save(void)
 }
 
 /* after a save is read: its campaign block (or, for a save without one, the bank its version word names: 0xF31x
- * S1, 0xF32x S2, else S3), the bank's block, swaps and directory, the live store. The same bank as before: nothing
+ * S1, 0xF32x S2, else BANK_BOOT), the bank's block, swaps and directory, the live store. The same bank as before: nothing
  * changes (an S3 save on an S3 game reads as the original's) */
 s32 bank_after_load(const BankCampaign *saved, u32 version)
 {
@@ -722,7 +734,7 @@ s32 bank_after_load(const BankCampaign *saved, u32 version)
         for (k = 0; k < sizeof bank_campaign; k++) d[k] = s[k];
     } else {
         campaign_clear(BANK_MODE_SINGLE);
-        bank_campaign.bank = v == 0xF310 ? BANK_S1 : v == 0xF320 ? BANK_S2 : BANK_S3;
+        bank_campaign.bank = v == 0xF310 ? BANK_S1 : v == 0xF320 ? BANK_S2 : BANK_BOOT;
         bank_campaign.entered = BIT8(bank_campaign.bank);
         bank_campaign.live = store_of(GS[BANK_GS_FORCE]);
     }
