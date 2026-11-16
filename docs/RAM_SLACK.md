@@ -21,7 +21,7 @@ overlap. Add a row before using a range; keep the rows sorted by address.
 | Range | Size | Owner (switch) | Lives | Commit / status |
 |---|---|---|---|---|
 | 0x060F7600 - 0x060F83FF | 3,584 B (candidate) | Extended specials list (OPT_EXTENDED_SPECIALS): tables, names and animations past 255 | battle | reserved by the plan (docs/EXTENDED_SPECIALS.md), phase 4 measures it |
-| 0x060F8400 - 0x060F863B | 572 B | Magic Range Display (OPT_MAGIC_RANGE_DISPLAY): the spell-reach layer | battle | in progress (16 Nov 2026) |
+| 0x060F8400 - 0x060F863B | 572 B | Magic Range Display (OPT_MAGIC_RANGE_DISPLAY, `decomp/include/magic_range.h`): the spell-reach bitmap (0x060F8400, 528 B), a state word (0x060F8610), 8 masks (0x060F8614), 16 glow colours (0x060F861C) | battle; the state and masks (0x060F8610-0x060F861B) are also written zero in the field (x006_stream_init at a map's start, x006_request_refresh) and the masks read every frame by x006_map_colours (zero in the field states scanned: the user's English S3 states 11, 13, 22) | the Magic Range Display commit (16 Nov 2026) |
 | 0x060F9000 - 0x060F95FF | 1,536 B | Extended monster list (OPT_WIDE_MONSTER_IDS): the resident look block | battle | 68b54d9 |
 | 0x060F9600 - 0x060F9CC7 | 1,736 B | Extended monster list (OPT_WIDE_MONSTER_IDS): the name block | battle | f879668 |
 
