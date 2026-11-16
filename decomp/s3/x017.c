@@ -1653,7 +1653,7 @@ ORIG(0x0608BDA0) s32 x017_page_class(u32 win, s32 unit, u32 part)
         x003_text_at(0xB1, win, 4, 99);
         if ((*(s16 *)(x002_record(unit) + 44) & 0x1FF) > 0) {
             n = x013_specials(unit, 3, sp);
-            for (i = 0; i < n; i++) x003_text_at(sp[i] + 0x71B, win, 4, 113 + 13 * i);
+            for (i = 0; i < n; i++) x003_text_at(SPEC_NAME_MSG(sp[i]), win, 4, 113 + 13 * i);   /* 0x71B + id */
             q = x002_weapon_skill(unit);
             x003_text_at(q[0] + 0x81B, win, 4, 52);
             x003_number(q[1], 2, win, 58, 83);
