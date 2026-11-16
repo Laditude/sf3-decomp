@@ -10,8 +10,8 @@ and **table A** (kinds and powers past 255) behind accessors. A character given 
 it, lists it, uses it in battle, keeps it through a save and load, and its name shows on the class page and in the
 battle's banner (planted tests, 6 below). **Phase 3** (the writers) is **done** too: a monster's four specials past 255
 come from the bank row's new column (+0x7F; S2's Tybalt packs), and an item names a weapon special past 255 by modifier
-kind 22 (a row of the block's weapon table), which `x002_recompute` reads. **Next:** HQ_BESTIARY's list of a monster's
-specials takes `SPEC_NAME_MSG` of the full id, the rest of phase 4 (status lists, table E, attack animations), and phase 7 (the builder writes `_SPBK.BIN`; the disc builder appends it and builds with
+kind 22 (a row of the block's weapon table), which `x002_recompute` reads; HQ_BESTIARY's ITEM page names a monster's
+specials by `SPEC_NAME_MSG` (its rows are the disc's X019 rows, whose byte is the whole id: 1.2). **Next:** the rest of phase 4 (status lists, table E, attack animations), and phase 7 (the builder writes `_SPBK.BIN`; the disc builder appends it and builds with
 `-DSPEC_BLOCK_FILE=<its id>`: `tools/decomp/banks_build.py`'s part is open).
 
 **The user's direction (16 Nov 2026):** "We'll need extended specials regardless so start working on it, 512 should be
@@ -72,7 +72,7 @@ field, 91 call, 12 data, 26 other. By what the Extension does:
 | accessor (phase 2) | 4 | `x013_specials`, `x013_special_side` (two functions) |
 | writer (phase 3) | 6 + 7 data | `x002_recompute`, `x033_weapon_skill`, `x031_weapon_skill`; `x012_monster_init` through the stats rows / bank (data rows) |
 | table by the id (phase 4) | 29 | X013 table A (4 sites), the lists (17), table E (1), X014 0x0609ACC4 and X044's copy, X045 0x060A0660, `x013_defence_pierce`, the merged tables |
-| names (phase 5) | 10 | X003 `x003_expand` code 24, X014 (5 arguments of type 7: the full id already), X017 `x017_page_class`, X046 `x046_show_c4`, the text banks (done 16 Nov 2026); `bestiary.c` (HQ_BESTIARY: a monster's specials, bytes until phase 3) |
+| names (phase 5) | 10 | X003 `x003_expand` code 24, X014 (5 arguments of type 7: the full id already), X017 `x017_page_class`, X046 `x046_show_c4`, the text banks (done 16 Nov 2026); `bestiary.c` (HQ_BESTIARY: a monster's specials; `SPEC_NAME_MSG` with the switch on, 16 Nov 2026: the Bestiary reads each disc's X019 rows, in that scenario's own numbering, so the byte is the whole id; the bank's high bits pair with the master table's low byte, which those rows do not share) |
 | none (16/32 bits, full-width compares, not keyed by the id, not a special) | 203 | |
 | backup records' stash (4.6, no risk) | 5 | S2 `x1btl221.c` |
 

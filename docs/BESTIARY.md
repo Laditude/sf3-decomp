@@ -259,6 +259,12 @@ checked before any "met" rule shares the flags.
   names them by message 0x648 + id from the bank. A battle bank's wide types (ids past 255) are not listed: their names
   outside battle need the permanent name copy (`docs/WIDE_MONSTER_IDS.md` phase 6). The overlay builds the same with
   the switch on.
+- `OPT_EXTENDED_SPECIALS` (16 Nov 2026): the ITEM page names a monster's specials by `SPEC_NAME_MSG` (a special past 255
+  would be a mark X003 answers from the specials block). The rows it reads are the disc's X019 rows of the scenario's own
+  monster ids, whose special bytes are that scenario's whole ids (all below 256), so the names are the same as without
+  the switch (the overlay with the switch off is byte-identical). A monster whose specials are past 255 in the master
+  table (S2's Tybalt, Flame Prison 0x100) has them only in the battle bank's column, with the master's low byte: the
+  Bestiary shows the disc row's (S2's 0xC4) as before.
 - S3, Definitive S2 and Definitive S1 (the PD: the user's call). In S1 the front of the bookcase finds nothing (the field
   menu): S1 has no records question. On the JP disc the game's words are Japanese and the
   mockups' own words English (code text).

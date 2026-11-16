@@ -849,7 +849,15 @@ static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
     for (k = n = 0; k < 4; k++) {
         v = r[0x28 + k];
         for (x = 0; x < k && r[0x28 + x] != v; x++);
+#if OPT_EXTENDED_SPECIALS
+        /* the special's name by its full id (registry_specials.h; a mark from 0x6800 past 255, which X003 answers from the
+         * specials block). The row is the disc's X019 row of the scenario's own monster id, whose byte is the whole id:
+         * the high bits of a special past 255 live only in the battle bank's column (EXTENDED_SPECIALS.md 3.2), with
+         * the master table's low byte, which the disc rows do not share (S2's Tybalt: 0xC4 here, 0x100 = 0x00 + bits there) */
+        if (v && x == k) msg(w, SPEC_NAME_MSG(v), 90, 130 + 13 * n++, COL_WHITE);
+#else
         if (v && x == k) msg(w, MSG_SPECIAL + v, 90, 130 + 13 * n++, COL_WHITE);
+#endif
     }
     if (!n) text(w, "-", 90, 130, COL_WHITE);
     for (k = n = 0; k < 3; k++) {
