@@ -4582,6 +4582,21 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
     set. 0x0605F1CC runs the merge for the others too but sets no flag, so a prisoner given his things back only at victory
     loses what didn't fit. When the bag can't hold everything, the merge keeps the Saraband Key (0xE5) in the bag and
     stashes one of the backup's own items in its place. Option FIX_PRISON_GLITCH makes Egress and defeat merge as well.
+- (code, 16 Nov 2026, the Extension's phases 2 and 6) **`x013_specials` takes units above 59 for monsters** (`unit > 59`:
+  base 0, the first four slots), not units from 0x80: a character past 59 (the Extra characters' ids) would list its
+  slots 0-3 as a monster's four, whatever its weapon and skill levels. Its candidates are the current weapon type's
+  learnt specials (as many as that skill's level), then +0xAE, each kept when table A's kinds byte has a bit of the mask
+  (1 critical, 2 counter, 3 the class page). `x013_special_side` searches all twelve slots and +0xAE of the attacker for the special a side shows,
+  whatever the weapon.
+- (code) **The weapon-skill level-up's result reaches the player in battle only**: X014's EXP step calls X031 export 1
+  (`x031_skill`, the worn weapon's skill) and, when its result's third word (the special learnt) is not 0, shows message
+  0x922 with it as argument type 7 (a special's name, X003 code 24: 0x71B + id). X033's twin runs in the field from X018's
+  debug editor (case 3), which shows nothing.
+- (planted test + states, 16 Nov 2026) **The slack 0x060F7600-0x060F83FF in the user's states:** zero but for 1ST's stack
+  marks in every clean S3 V25.1 state (battles 81 and 85, towns and HQ scenes 44, 56, 125-129, 164); SF3X's code and data
+  in `GS-9203_V1.001.state`, `.state1`-`.state3` and every `b10` state (SF3X images); no write there in 40,000 frames of
+  random input in five town and HQ states (write-logging core). The stack mark at 0x060F8300 (and every 0x100 from
+  0x060F7000) is written once by X001's boot (`s1st_stack_mark`) before X002's main loop starts.
 
 ## Coloured Friendships: the support markers (code + Beetle, 16 Nov 2026; option COLOURED_FRIENDSHIPS)
 
