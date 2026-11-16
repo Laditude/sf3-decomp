@@ -11,7 +11,14 @@
  * bookcase at the same cells and the same records handler (S2's file numbers), on S3's engine in Definitive S2 only
  * (OPT_SCENARIO_BANKS: the S2 bank swaps file 0x1C7 for its own Bestiary, tools/decomp/banks_build.py). S2's talk tables
  * put the bookcase's entry anywhere (DATA_AT on each one's who); X1DUSJI's and X1ELBEJI's take any facing on the disc,
- * so their front and sides keep the records question (HQ_BOOK_BACK). */
+ * so their front and sides keep the records question (HQ_BOOK_BACK).
+ * Scenario 1 (16 Nov 2026, the user: "place a bookcase with bestiary on the back in the same place as it is in S3"):
+ * S1's HQ map gets S3's bookcase at the same cells at build time (tools/data/bestiary.py s1_hq_map), but S1's 8 HQ
+ * scenes have no bookcase entry in their 22 talk tables and no room for one (back to back; the packed files' free parts
+ * are 52 bytes at most), and S1 has no records to ask about. So the cells take an event type no map of the four discs
+ * uses, HQB_CELL_TYPE, and X008 itself (x008_search, x008_examine; OPT_SCENARIO_BANKS builds) opens the Bestiary when
+ * the leader examines such a cell facing 0x8000 (from behind); the front and the sides find nothing (the field menu,
+ * as S3's sides). */
 #ifndef HQ_BESTIARY_H
 #define HQ_BESTIARY_H
 
@@ -64,6 +71,10 @@
 
 /* a talk table's first entry (the bookcase) without its facing check: DATA_AT(table + 2) */
 #define HQB_WHO_BYTES       { 0x00, 0x0F }
+
+/* an event cell of this type (high nibble; unused on the four discs' maps) is a bookcase whose back opens the Bestiary
+ * with no talk entry (S1's HQ map, 0xCF: tools/data/bestiary.py HQB_CELL): X008 in the scenario builds */
+#define HQB_CELL_TYPE       12
 #endif
 
 #endif

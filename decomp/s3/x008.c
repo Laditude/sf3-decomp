@@ -9,9 +9,12 @@
  * 23 functions are X007's twins (scratch twins.py: the same instructions, addresses apart): copied from x007.c with
  * the addresses moved (scratch make_x008.py) and the item window's four messages changed.
  * OPT_SCENARIO_BANKS (docs/SCENARIO_BANKS.md section 13): in a bank of S1's scenes the scene's actors are numbered as
- * S1's X008 numbers them (export 2 and the look-up by id). */
+ * S1's X008 numbers them (export 2 and the look-up by id).
+ * OPT_HQ_BESTIARY with OPT_SCENARIO_BANKS (docs/BESTIARY.md, "S1"): an event cell of type HQB_CELL_TYPE (S1's HQ
+ * bookcase, which no talk table names) examined from behind opens the Bestiary (x008_search, x008_examine). */
 #include "sf3.h"
 #include "banks.h"
+#include "hq_bestiary.h"
 
 #define NO_TABLES           __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a value
                                                                       chosen by cases stays code (GCC makes a
@@ -877,6 +880,10 @@ ORIG(0x060558E4) s32 x008_search(void)
         t = c >> 4;
         if ((t == 3 || (u32)(t - 8) <= 1 || (u32)(t - 10) <= 1) && x008_event_find(t, c & 15))
             r = (s16)c;
+#if OPT_HQ_BESTIARY && OPT_SCENARIO_BANKS
+        else if (t == HQB_CELL_TYPE && HQB_NEAR(0x8000, MEMS16(o + 8)))
+            r = (s16)c;                         /* the bookcase's back (S1's HQ): x008_examine opens the Bestiary */
+#endif
     }
     return r;
 }
@@ -1386,6 +1393,12 @@ ORIG(0x060568D4) NO_TABLES void x008_examine(u32 code)
     s16 *e;
     s32 cond, n, who;
     u8 *g;
+#if OPT_HQ_BESTIARY && OPT_SCENARIO_BANKS
+    if (t == HQB_CELL_TYPE) {                   /* the bookcase's back, as x008_search found it: the Bestiary */
+        HQB_OPEN();
+        return;
+    }
+#endif
     if (!t)
         t = 7;
     e = x008_event_match(t, id);

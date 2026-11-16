@@ -103,7 +103,9 @@ SCENARIOS = {
                                scenes={'BANK_TITLE_SCENE': 0x0602C964, 'BANK_NEW_GAME_SCENE': 0x0602BBFC})),
 }
 SCEN, SC = 'S1', SCENARIOS['S1']
-OPT_OUT = 'new_opt'                                 # the switch-on builds' folder under Work/banks (the PD: its own)
+# the switch-on builds' folder under Work/banks (the PD: its own); BANKS_OPT_OUT (16 Nov 2026): a run's own folder, so a
+# run with other switches leaves the shared new_opt as it is (with BANKS_FILES, BANKS_NEW and `image --name`)
+OPT_OUT = os.environ.get('BANKS_OPT_OUT') or 'new_opt'
 
 
 def use_scenario(name):
@@ -113,7 +115,7 @@ def use_scenario(name):
     OUT_BANKS = os.environ.get('BANKS_FILES') or os.path.join(BANKS, SC['out'])   # (BANKS_FILES: a test's own folder)
     NEW_FILES = SC['new_files']
     LAYER = os.path.join(BANKS, 'layer', *([] if name == 'S1' else [name]))   # its bank file's id (BANK_FILE_<S>)
-    OPT_OUT = SC['standalone']['opt'] if 'standalone' in SC else 'new_opt'
+    OPT_OUT = SC['standalone']['opt'] if 'standalone' in SC else os.environ.get('BANKS_OPT_OUT') or 'new_opt'
 BATTLE_ADDR, BATTLE_END = 0x0605C400, 0x0605C608     # banks.h BANK_BATTLE_ADDR; X007's code region ends there
 # The room the relinked battle modules must leave for S1's code (16 Nov 2026): S1's battle functions (2,168 bytes at 16 Nov)
 # go after X007's code, before the battle block at BATTLE_ADDR, and S1's AI search (1,920 bytes) after X013's code, so the
@@ -688,9 +690,12 @@ def plan():
 # Definitive S2's own Bestiary: the overlay with S2's chapters (tools/data/bestiary.py --scenario S2, then
 # tools/decomp/bestiary_build.py with the relinked modules' places) as a file of its own after the port's, which its bank
 # swaps in for file 0x1C7 (X004.BIN, S3's carrier), and S2's HQ map (the port's copy) with the bookcase's back showing
-# books. S1 has no bookcase and the PD no HQ (the user's design calls): nothing is built for them
-BESTIARY_FILE = {'S2': '_S2X004.BIN'}
-BESTIARY_HQ = {'S2': 'S2HONJ.MPD'}
+# books. Definitive S1 the same (16 Nov 2026, the user: S3's bookcase in S1's HQ at the same cells): its HQ map is the
+# port's HONJIN.MPD with S3's bookcase put in from the S3 disc (bestiary.py s1_hq_map), whose cells X008 opens the
+# Bestiary for from behind (hq_bestiary.h HQB_CELL_TYPE: S1's talk tables have no bookcase entry). The PD has no HQ
+# (the user's design call): nothing is built for it
+BESTIARY_FILE = {'S1': '_S1X004.BIN', 'S2': '_S2X004.BIN'}
+BESTIARY_HQ = {'S1': 'HONJIN.MPD', 'S2': 'S2HONJ.MPD'}
 
 
 def bestiary_on():
@@ -718,7 +723,8 @@ def bestiary_files(j, names, rep):
         if run([sys.executable, '-I'] + cmd, os.path.join(out, log), ex, cwd=ROOT): sys.exit(f'the Bestiary: {os.path.join(out, log)}')
     shutil.copyfile(os.path.join(out, 'X004.BIN'), os.path.join(OUT_BANKS, BESTIARY_FILE[SCEN]))
     rep.append(f'HQ_BESTIARY: {BESTIARY_FILE[SCEN]} ({open(os.path.join(out, "bestiary.txt"), encoding="utf-8").read().strip()}), '
-               f'swapped for X004.BIN; {mpd} ({hq}) with the bookcase\'s back showing books')
+               f'swapped for X004.BIN; {mpd} ({hq}) with ' + ('S3\'s bookcase put in, its back showing books '
+               '(bestiary/mpd.log)' if SCEN == 'S1' else 'the bookcase\'s back showing books'))
     return {mpd: os.path.join(out, hq)}
 
 
@@ -1173,7 +1179,7 @@ def banks(a):
         port_files = bestiary_files(j, names, rep)
         sw.append((s3['X004.BIN'], ids[BESTIARY_FILE[SCEN]]))
     elif 'HQ_BESTIARY' in on_switches():
-        rep.append(f'HQ_BESTIARY: nothing for {SCEN} (no bookcase: the user\'s design call, docs/BESTIARY.md)')
+        rep.append(f'HQ_BESTIARY: nothing for {SCEN} (no HQ: the user\'s design call, docs/BESTIARY.md)')
     if len(sw) > 16: sys.exit(f'{SCEN}: {len(sw)} swaps, more than the layer keeps (banks.h BANK_SWAPS_MAX 16)')
     swaps = b''.join(struct.pack('>HH', a, b) for a, b in sw)
     fr = bank['fronts']
