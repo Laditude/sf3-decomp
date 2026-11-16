@@ -4590,3 +4590,52 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   9 with the same friendships: logic identical.
 - The option keeps nothing resident (no RAM_SLACK.md range): X005's frame scratch 0x060B0000 inside the call, as X005
   and the turn order strip use it, and 96 bytes of stack.
+
+## The HQ Bestiary: the HQ's bookcase, X003's windows outside battle, partial reads (code + Beetle, 16 Nov 2026; option HQ_BESTIARY)
+
+- **Examining a cell looks one cell ahead, not two**: `x008_search` (0x060558E4) moves the point (0, 0, 0x200000) by the
+  leader's position and angle: 0x200000 is 32 units (16.16), so the event cell is the next one ahead. The HQ's bookcase
+  is cells (28, 29) and (29, 29) of S3HONJ's event grid, type 3 id 15 (0x3F); its front is examined from z 896-927
+  facing angle 0 (looking +z: away from the room's camera), its back from z 960-991 facing 0x8000. Angle 0 looks +z.
+- **Every HQ talk table starts with the bookcase's front**: `{0x0003, 0x080F, 0xFFFF, handler}` (kind 3, id 15, facing
+  check: bit 11, facing 0 in bits 12-15) in all 25 tables of the 13 HQ scene files on S3HONJ.MPD (X1ASPI_H, X1BEERJI,
+  X1DLMA2J, X1DLMA_J, X1DST_J, X1FUTT_J, X1GL_J, X1HOW_J, X1LEMO1J, X1LEMO2J, X1LEMO3J, X1MAYA_J, X1OHRA_J; not the
+  cutscene rooms X1FNK1_J / X1FNK6_J). The handler asks the records question (0x992 and the like) and runs X025's
+  bookcase. The tables are packed back to back: a second entry has no room. A side examined (the leader looking +x or
+  -x at the cell) matches no entry, and X008 opens the field menu (region word 2) instead.
+- **Buttons in the field**: GS +0x108 (0x0400, Saturn A) opens the field menu before +0x104 is tested (0x0600, A or C),
+  so C (0x0200) is the field's examine / talk button and A the menu; B (0x0100) cancels. RetroPad R is Saturn C in
+  Beetle, B Saturn A, A Saturn B, Y Saturn X, X Saturn Y, L Saturn Z, L2 / R2 Saturn L / R (the field camera's turn).
+- **X017, X021, X013 and ITEM_CG.DAT are in memory at HQ** (the user's JP state 7, scene 53): X003, X005, X006, X008,
+  X017 (0x06088000), X021 (0x06068000), X022 and ITEM_CG.DAT (0x002D0000) as on the disc; X013 at 0x06080000 too (loaded
+  by the first battle, never overwritten in the field: the 0x06078000 overlays end by 0x0607ED18). The 0x06078000 slot
+  held X033 (the boot's), which X008 reloads itself before a level-up.
+- **X003's shading is one span a line**: a kind-0 window's body is a VDP2 line window (the table at 0x0603B6F0, copied to
+  0x25E57C00) that runs on each line from the leftmost kind-0 window's left edge to the rightmost's right edge, and it
+  darkens the RGB sprites under it (palette sprites, X003's text and the item / spell icons, are unchanged). An RGB
+  picture between two kind-0 windows on the same lines is darkened even inside a kind-2 window; X017's portrait sits
+  left of every other window on its lines, so it isn't. The Bestiary's windows on the pictures' lines are kind 2 with
+  the body as two half-transparent VDP1 polygons in the window palette's body colour (CRAM 0x70D, the turn strip's).
+- **X003's limits**: 12 windows; a closed window keeps its slot until its closing animation ends (a few frames), so a
+  screen that closes its windows and opens others must wait for the slots. 256 elements in the field (the full pool,
+  not the small one): every character is one, a window's frame takes 8; the Bestiary's main screen leaves about 40.
+  Elements of type 3 are queued as they stand (screen-placed commands, coordinates -160 / -120 from the centre in the
+  240-line space: screen y + 8); export 8 (remove inside a rectangle) tests +8 / +10, which they leave 0, as the frame's
+  parts do. VDP1 command codes in an element's +16: 2 a distorted sprite (X003's characters and images), 4 a polygon, 5
+  its outline, 6 a line.
+- **Partial reads of one file in a row need the loader flushed**: 1ST keeps a file it has read open in a load slot with
+  read-ahead; a second part of the same file read from another place right after came one sector late. Flushing
+  (0x06011F7C) and waiting a frame first, as X017's and X025's portrait reloads do, reads it right. Reads must start on a
+  sector (the offset's low 11 bits are dropped).
+- **Monster pictures outside battle**: the map sprite and HUD figure sheets are found through X007's two tables (192 x
+  {u16 sector, u16 size / 16} at 0x0605CCE0 for ENEMY.CHP, 0x0605CFE0 for ENEMYS.CHP; X007's file sectors 16-17), by
+  X005's alias pairs (0x06041824). A sheet's first sector holds its entry, scripts and tables; a frame's read with its
+  sector's slack is 3.7 KB at most on S3 (map frames up to 48 x 48, one HUD sheet 64 x 64). `s1st_decompress2`
+  (0x060130F0) writes straight into VDP1 memory. The walk is the sheet's second script (S1: frames 0, 4, 8, 4 for most).
+  Drawn as RGB with end codes on (+20 = 0x28): the white texels at each line's ends are the end codes, which VDP1 then
+  never draws (the "outline" the mockups removed).
+- **Spell icons without a picture**: monster spells 0x2D, 0x2E, 0x2F, 0x31, 0x32 and 0x3D show their own number, 0x38,
+  0x42, 0x48 are blank and 0x39 a black tile; every one has 2 colours at most, every real icon 4 or more. Fire Breath
+  (0x1E), 0x1F and 0x22 use other spells' pictures (0x11, 0x12, 0x14).
+- **X004.BIN carries the Bestiary**: the dead X004 (above) keeps its place and size on the disc; with the switch the
+  builder writes the overlay there (12,464 bytes, padded), so the disc's layout and every file's sectors stay.
