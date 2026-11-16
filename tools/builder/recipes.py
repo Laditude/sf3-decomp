@@ -634,7 +634,9 @@ def banks_run(job, plan, ctx):
     if os.path.isdir(work): shutil.rmtree(work)          # a fresh copy and fresh builds (each stage's stamp is checked)
     banks, copy, tmp = (os.path.join(work, n) for n in ('banks', 'copy', 'tmp'))
     os.makedirs(tmp)
-    env = {'SF3_WORK': app_paths.WORK, 'SF3_DISCS': json.dumps(given), 'BANKS_DIR': banks, 'BANKS_NEW': copy,
+    # (SF3_DISC: emu/paths.py's Scenario 3 image, which no step reads today; the player's, so none ever reads the dev's)
+    env = {'SF3_WORK': app_paths.WORK, 'SF3_DISCS': json.dumps(given), 'SF3_DISC': ctx['discs']['S3'].get('track1') or '',
+           'BANKS_DIR': banks, 'BANKS_NEW': copy,
            'BANKS_REF': app_paths.REPO, 'BANKS_COPY_DIRS': 'tools,emu', 'BANKS_TMP': tmp, 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp,
            'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis')}
     switches = list(plan.get('switches') or [])
