@@ -1315,15 +1315,38 @@ Definitive set and X002 holds 6 at 0x0602F43E (checked in `Work/banks/new_opt/re
 X002 and X013 with the set (`--pack-keep`: it is the S3 builder's path too: `build_modules.py --pack --pack-keep --preset
 decomp/presets/definitive.txt X013` fails on x013_ko and x013_special_status, see below).
 
-**Open (blocks the Definitive S1 image):** `banks` stops at "S1's battle functions in X007 ... don't fit". X007's relinked code
-must end before `BANK_BATTLE_ADDR` 0x0605C400 less S1's 2,168 transplanted bytes (0x0605BB88; S2: 0x0605C400). Switch off the
-code ends at 0x0605B6B0; with the layer plus any one of `FIX_HUD_FACE_CURSOR`, `FIX_UNPROMOTED_MUSIC` or `FAST_AUTO_CURSOR` it
-ends at 0x0605C414 (the layout skips a part another file overwrites, `layout()`'s `lab` rule, and the last functions land
-past the battle block); `FIX_BATTLE_START_QUEUE`, `FIX_TURN_LIST_SIZE`, `FIX_COUNTER_ITEMS` alone leave it at 0x0605B6B0.
-Next: make `relink_modules` treat `[BANK_BATTLE_ADDR, hi)` of X007 as an island under `OPT_SCENARIO_BANKS` (and try
-`layout_fit` for X007), or move S1's transplant to another module's free space; then rerun `copy`, `relink`, `banks`,
-`image --switches <the preset>` (the scene stage `new S1 --opt` is built and stamped with the Definitive set already) and
-`tools/builder/boot_check.py` on the image. Also open: `SCENARIOS['PD']` does not exist. (Fixed 15 Nov 2026, 104fdb2: the
+**Fixed 16 Nov 2026 (was: Open, blocks the Definitive S1 image).** `banks` stopped at "S1's battle functions in X007 ... don't
+fit". Cause: with the layer and a switch such as `FIX_HUD_FACE_CURSOR`, X007's relinked code was laid out in the original's
+order (`layout()`); a big function that did not fit before the island at 0x0605A1CC jumped past it and left 2,800 bytes
+unused, so the last functions ended at 0x0605C4BC, past the battle block, though the functions themselves (29,226 bytes)
+would have ended at 0x0605B882. Fix, `relink_modules.ROOM` (set by `banks_build.relink`, so the relinked set is the same for S1
+and S2): the layout is told that the region ends `ROOM[module]` bytes early (X007: `S1_X007_ROOM` 2,176 before the battle block,
+plus the block's 520 bytes; X013: `S1_X013_ROOM` 1,920, S1's AI search). The original's order then fails and `layout_fit`
+(biggest first, best fit) takes over; if that fails too (X013: its combat-data parts hold only the functions that were there,
+so best-fit strands bytes) `layout_backfill` (new: the original's order, later functions into the parts it skipped; or the
+biggest first from the start with the smaller ones into the skipped parts) is tried. Only when none fits, the error names the
+sizes (functions + islands against the bytes left); nothing is dropped, and `banks` still checks the real transplant sizes
+(`put_in_region`). Without `ROOM` (the S3 builder, no switches) the first two layouts are tried exactly as before.
+X007 ends at 0x0605BB80 (S1's functions 0x0605BB80-0x0605C3F8, the block at 0x0605C400), X013 at 0x06086134 (the AI search at
+the same place). Three more things stopped the full Definitive set on the way, all fixed: (1) the relink knew no `HELPER()`
+(16 Nov: X007's 06058CE8, X012's five, X013's 06084C00 are not in the option-off packed build the relink follows): it now
+adds a report line for a `HELPER` function the C defines, its slot the tail of the function holding it; (2) the 55ef9fe
+guard (`--pack-keep`, header macros count as option code) stopped the S1 and S2 scene builds even with no switches: the
+kept loader thunks name `bank_s1_*` / `bank_s2_*` (and X1BTL107's item site `BANK_ITEM_S1`), which the image's scene link
+(`link_scenes`, `S1_KEPT_ITEM_SITES`) writes in; `hybrid.option_code` leaves exactly those names out (any other header name,
+`BANK_ITEM_S2`, `bank_pd_*`, the Bestiary's `HQ_BOOK_*` still count); (3) the switch list: the preset plus the catalog
+template (`definitive-s1`: 58 names incl. `FIX_BLAZE_THAW`). Nothing is dropped: all 58 reach the relinked modules.
+Pipeline (S1; S2 the same with `--scenario S2`): `copy`, `new modules --opt`, `relink`, `new S1 --opt`, `banks`, `image`, all
+with the same `--switches`; the relink reads the packed report from the option-off `new/modules` (run `new modules` without
+`--opt` first when the C has new functions).
+Results (Definitive preset plus the template's switches, 58 names): S1 and S2 each ran `copy`, `new modules --opt`, `relink`
+(34 of 34), `new S1|S2 --opt`, `banks`, `image` to the end; `boot_check.py` reaches the title on both images
+(Work/banks/images/s1x007, s2x007); S1's first battle (row 6, battle 1) won in 8,728 frames with the logic the reference's,
+apart from speed (`banks_s1test.py battles ref s1x007 --one 6 --cart 4mb`, the image needs the RAM cartridge: its GFS
+directory table). Switch off (`--switches ""`), S1: the 23 staged files of `bankfiles` and the 34 relinked modules have the
+same md5 with the old and the new `relink_modules`/`banks_build` (S2 not repeated: the same two files, the same code paths).
+`new modules` without `--opt` was rebuilt on the way (Work/banks/new/modules had been built on 11 Nov).
+Also open: `SCENARIOS['PD']` does not exist. (Fixed 15 Nov 2026, 104fdb2: the
 S3 builder's packed X013 with the Definitive preset: x013_ko's FIX_COUNTER_ITEMS code made smaller, FIRE_THAW moved into a
 helper placed by the new `HELPER(addr)` mark; all 35 modules build packed with the preset. Still open: FIRE_THAW together
 with SNOW_FREEZE, a Tweak a player may tick, doesn't pack: x013_special_status needs a second helper.)

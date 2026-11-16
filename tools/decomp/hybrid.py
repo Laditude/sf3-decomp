@@ -534,7 +534,11 @@ def option_code(body, names=None):
     out = set(oi.OPT_RE.findall(code))
     names = oi.header_names() if names is None else names
     for t in set(oi.ID_RE.findall(code)):
-        if t in names: out |= names[t]
+        # bank_s1_*, bank_s2_* and BANK_ITEM_S1 (banks.h): S1's and S2's loader-thunk entry points of the layer and S1's item id.
+        # The S1 and S2 scene files keep these functions as original code on purpose (X1BTL101 0605E2E0 / 0605E9B4, X1BTL103, X1BTL109's thunks;
+        # X1BTL107 0605E670's item site 0605E814) and the image's scene link (banks_build.link_s1, S1_KEPT_ITEM_SITES) writes
+        # the layer's entry points and the registry's item id into them, so their C naming those loses nothing
+        if t in names and not (t.startswith(('bank_s1_', 'bank_s2_')) or t == 'BANK_ITEM_S1'): out |= names[t]
     return sorted(out)
 
 

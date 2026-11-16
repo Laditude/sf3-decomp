@@ -92,6 +92,12 @@ def use_scenario(name):
     NEW_FILES = SC['new_files']
     LAYER = os.path.join(BANKS, 'layer', *([] if name == 'S1' else [name]))   # its bank file's id (BANK_FILE_<S>)
 BATTLE_ADDR, BATTLE_END = 0x0605C400, 0x0605C608     # banks.h BANK_BATTLE_ADDR; X007's code region ends there
+# The room the relinked battle modules must leave for S1's code (16 Nov 2026): S1's battle functions (2,168 bytes at 16 Nov)
+# go after X007's code, before the battle block at BATTLE_ADDR, and S1's AI search (1,920 bytes) after X013's code, so the
+# relink (relink_modules.ROOM) ends their code that many bytes before the region's end, whatever the switches add. Both
+# scenarios share the relinked set, so S2 gives the room up too. `banks` still checks the real sizes (put_in_region)
+S1_X007_ROOM = 2176                                  # before BATTLE_ADDR
+S1_X013_ROOM = 1920                                  # before the region's end
 BT_S1_RULES, BT_NO_SETS, BT_S2_RULES, BT_SLOTS_40 = 1, 2, 4, 8   # banks.h BANK_BT_*
 STUB = bytes.fromhex('d001402b00090009')           # a scene file's slot: mov.l @(pc),r0; jmp @r0; nop; nop; .long target
 # S1's engine functions its battles use that S3 lacks (tools/port/transplant.py, the port's choice of them): S1's own
@@ -518,6 +524,7 @@ def relink(a):
     import relink_modules, build_modules
     packed = os.path.join(BANKS, NEWOUT, 'modules')
     relink_modules.PACKED = packed
+    relink_modules.ROOM = {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM}
     relink_modules.mods(packed)
     out = os.path.join(BANKS, 'new_opt', 'relinked')
     clear_stamp(out)
