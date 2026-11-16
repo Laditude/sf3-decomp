@@ -1011,13 +1011,13 @@ def plan(cat, sel, env):
     for m in [template] + [cat.items[i] for i in on]:
         for s in m['discs']:
             need.setdefault(s, []).append(m['id'])
-    for s in (env.get('recipe_discs') or {}).get(template.get('recipe')) or []:   # read by the recipe itself (recipes.py)
-        need.setdefault(s, []).append(template['id'])
         for s, f in m['disc_forms'].items():
             if f != 'either':
                 if forms.get(s, f) != f:
                     issues.append({'level': 'bad', 'text': wording.t('msg.plan.slot_one_choice_needs_the_original', slot=SLOT_NAMES[s])})
                 forms[s] = f
+    for s in (env.get('recipe_discs') or {}).get(template.get('recipe')) or []:   # read by the recipe itself (recipes.py)
+        need.setdefault(s, []).append(template['id'])
     dl, japanese_original = [], []
     for s in SLOTS:
         if s not in need: continue
