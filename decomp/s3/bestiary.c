@@ -653,6 +653,8 @@ static void main_open(void)
     shape(G.w, 6, 8, 29, 115, 29, 0x8000, 0);
 }
 
+static void record(void);
+
 /* the overlay's entry (0x06078000 jumps here): the Bestiary until cancel */
 void bst_main(void)
 {
@@ -680,7 +682,13 @@ void bst_main(void)
             s1st_sound(0x201);
             break;
         }
-        if (PAD_REPEAT & 0x3000) {
+        if ((pad & MEM16(GS + 0x104)) && G.sel >= 0) {
+            s1st_sound(0x201);
+            wins_close(G.w, W_MAIN);
+            record();
+            main_open();
+            redraw = 3;
+        } else if (PAD_REPEAT & 0x3000) {
             k = step(G.sel, PAD_REPEAT & 0x1000 ? -1 : 1);
             if (k >= 0) {
                 s1st_sound(0x200);
@@ -696,4 +704,196 @@ void bst_main(void)
     }
     wins_close(G.w, W_MAIN);
     s1st_load_flush();
+}
+
+/* ---- the record: STATUS / MAGIC / ITEM, laid out as the battle's status pages (X017), no Friendship tab ------------- */
+/* the windows (round 4-6): the portrait, the movement type, WEAK TO, the page, the tabs, the description line */
+static const u16 REC_WIN[V_REC][5] = {
+    { 0, 6, 80, 80, 2 }, { 0, 83, 80, 30, 0 }, { 0, 110, 80, 80, 0 }, { 77, 24, 240, 166, 0 }, { 77, 6, 240, 26, 0 },
+    { 0, 187, 317, 30, 0 },
+};
+/* the movement types (the data's names: tools/data/monsters.py MOVEMENT) */
+static const char *const MOVE_NAME[13] = { "Unknown", "Normal", "Centaur", "Beast", "Tank", "Flying", "Floating",
+                                           "Aquatic", "Archer", "Bowknight", "Elf", "Mage", "Healer" };
+static const char *const WEAK_NAME[5] = { "Magic", "Holy", "Demon", "Vandal", "Arrows" };
+#define CREATURES(k)        ((const u8 *)((k) == 0 ? 0x06086C98 : (k) == 1 ? 0x06086CB8 : (k) == 2 ? 0x06086CDC \
+                                                          : 0x06086CF8))   /* X013: lists 5-8, u8 ids, 0-ended */
+/* the status page's stats under HP and MP: the game's labels (X017) and the row's values; GOLD for EXP */
+static const u16 REC_STAT_MSG[6] = { 0x9D, 0x9E, 0x9F, 0xA2, 0xA0, 0 };
+static const u8 REC_STAT_OFF[6] = { 4, 5, 6, 8, 7, 0x38 };
+static const u8 REC_ELEM_OFF[7] = { 0x0D, 0x0E, 0x0F, 0x10, 0x0C, 0x11, 0x12 };    /* fire .. wind, earth, light, dark */
+
+static Win V[V_REC];
+
+static void record_head(Win *w, s32 id, const u8 *r, s32 lv)
+{
+    char b[12];
+    msg(w, MSG_MONSTER + id, 90, 37, COL_WHITE);
+    if (!lv) return;
+    text(w, "LV", 90, 63, COL_WHITE);
+    text_r(w, num(r[3], b), 156, 63, COL_WHITE);
+}
+
+/* a page of the record (tab 0 STATUS, 1 MAGIC, 2 ITEM) with the choice sel on it (MAGIC: the spell, ITEM: the item) */
+static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
+{
+    Win *w = &V[V_BIG];
+    s32 k, n, x, v, y, it[3], sp[3], lv[3];
+    u8 *q;
+    char b[12];
+    win_clear(w);
+    win_clear(&V[V_DESC]);
+    win_clear(&V[V_TABS]);
+    for (k = R_SPELL; k < R_COUNT; k++) rec_free(G.rec[k]);
+    for (k = 0, x = 88; k < 3; k++) {                   /* the tabs (the translation's spacing: 13 after each) */
+        msg(&V[V_TABS], 0x99 + k, x, 14, k == tab ? COL_WHITE : COL_TAB_OFF);
+        x += x003_msg_width(0x99 + k) + 13;
+    }
+    x003_style_reset();
+    record_head(w, id, r, tab < 2);
+    if (G.cursor) x003_cursor_free(G.cursor);
+    G.cursor = 0;
+    if (tab == 0) {
+        for (k = 0; k < 2; k++) {
+            text(w, k ? "MP" : "HP", 90, 76 + 13 * k, COL_WHITE);
+            v = k ? r[2] : r[0] << 8 | r[1];
+            text_r(w, num(v, b), 153 - width("/"), 76 + 13 * k, COL_WHITE);
+            text(w, "/", 153 - width("/"), 76 + 13 * k, COL_WHITE);
+            text_r(w, b, 178, 76 + 13 * k, COL_WHITE);
+        }
+        for (k = 0; k < 6; k++) {
+            if (REC_STAT_MSG[k]) msg(w, REC_STAT_MSG[k], 90, 102 + 13 * k, COL_YELLOW);
+            else text(w, "GOLD", 90, 102 + 13 * k, COL_YELLOW);
+            number_r(w, k == 5 ? r[0x38] << 8 | r[0x39] : r[REC_STAT_OFF[k]], 178, 102 + 13 * k, COL_WHITE);
+        }
+        return;
+    }
+    if (tab == 1) {
+        for (k = n = 0; k < 3; k++)
+            if (r[0x14 + 2 * k]) {
+                sp[n] = r[0x14 + 2 * k];
+                lv[n++] = r[0x15 + 2 * k];
+            }
+        text(w, "LV", 90, 78, COL_WHITE);
+        text(w, "MP", 114, 78, COL_WHITE);
+        msg(w, 0xBA, 138, 78, COL_WHITE);
+        s1st_decompress(MARKS_IMG, 0x060BE000);
+        for (k = 0; k < n; k++) {
+            icon(w, G.rec[R_SPELL + k], sp[k], 183, 34 + 24 * k, 1, 0);
+            msg(w, MSG_SPELL + sp[k], 204, 37 + 24 * k, COL_WHITE);
+            if (w->h) x017_marks(w->h, G.rec[R_MARKS + 4 * k], lv[k], 205 - w->ox + 8, 49 + 24 * k - w->oy + 4, 0);
+        }
+        if (n) {
+            q = x002_spell_row(sp[sel]);
+            for (k = 0, y = 91; k < lv[sel]; k++, y += 13) {
+                number_r(w, k + 1, 104, y, COL_WHITE);
+                number_r(w, q[6 + 4 * k], 128, y, COL_WHITE);
+                v = q[7 + 4 * k];
+                if (v <= 0) text_r(w, "-----", 168, y, COL_WHITE);
+                else if (v > 0xFE) text_r(w, "MAX", 168, y, COL_WHITE);
+                else number_r(w, v, 168, y, COL_WHITE);
+            }
+            msg(&V[V_DESC], MSG_SPELL_TEXT + sp[sel], 9, 197, COL_WHITE);
+            G.cursor = x003_cursor_new(w->h, 0, 24, 24, 0);
+            x003_cursor_move(G.cursor, 183 - w->ox - 2 + 2, 34 + 24 * sel - w->oy, 6);
+        }
+        msg(w, 0xA8, 90, 145, COL_YELLOW);
+        msg(w, 0x9E, 90, 161, COL_YELLOW);
+        x = x003_msg_width(0xA8);
+        n = x003_msg_width(0x9E);
+        x = 90 + (x > n ? x : n) + 3;
+        for (k = 0; k < 7; k++) {                       /* the game's six element names, Erth between Wnd and Lght; a */
+            v = (s8)r[REC_ELEM_OFF[k]];                 /* column as wide as its name or its value, 5 apart */
+            num(v, b);
+            n = k == 4 ? width("Erth") : x003_msg_width(0xA9 + k - (k > 4));
+            y = width(b) - n;
+            if (y > 0) x += y / 2;
+            if (k == 4) text(w, "Erth", x, 145, COL_ORANGE);
+            else msg(w, 0xA9 + k - (k > 4), x, 145, COL_WHITE);
+            text_c(w, b, x, n, 161, COL_WHITE);
+            x += n + 5 + (y > 0 ? y - y / 2 : 0);
+        }
+        return;
+    }
+    /* ITEM: the weapon's type, range and the monster's specials; the weapon, the accessory and the drop (again) */
+    it[0] = (r[0x1C] << 8 | r[0x1D]) & 0x1FF;
+    it[1] = (r[0x1E] << 8 | r[0x1F]) & 0x1FF;
+    it[2] = (r[0x3A] << 8 | r[0x3B]) & 0x1FF;
+    msg(w, 0xAF, 90, 54, COL_YELLOW);
+    text(w, "RNG", 90, 85, COL_YELLOW);
+    msg(w, 0xB0, 144, 85, COL_YELLOW);
+    text_r(w, "-", 162, 100, COL_WHITE);
+    if (it[0]) {
+        q = x002_item_row(it[0]);
+        msg(w, MSG_TYPE + q[2], 90, 69, COL_WHITE);
+        number_r(w, q[5] >> 4, 118, 100, COL_WHITE);
+    } else {
+        text(w, "-", 90, 69, COL_WHITE);
+        text_r(w, "-", 118, 100, COL_WHITE);
+    }
+    msg(w, 0xB1, 90, 116, COL_YELLOW);
+    for (k = n = 0; k < 4; k++) {
+        v = r[0x28 + k];
+        for (x = 0; x < k && r[0x28 + x] != v; x++);
+        if (v && x == k) msg(w, MSG_SPECIAL + v, 90, 130 + 13 * n++, COL_WHITE);
+    }
+    if (!n) text(w, "-", 90, 130, COL_WHITE);
+    for (k = n = 0; k < 3; k++) {
+        if (!it[k]) continue;
+        icon(w, G.rec[R_EQU + k], it[k], 181, 34 + 24 * k, 0, k < 2);
+        msg(w, MSG_ITEM + it[k], 202, 40 + 24 * k, COL_WHITE);
+        if (n++ == sel) {
+            msg(&V[V_DESC], MSG_ITEM_TEXT + it[k], 9, 197, COL_WHITE);
+            G.cursor = x003_cursor_new(w->h, 0, 24, 24, 0);
+            x003_cursor_move(G.cursor, 181 - w->ox, 34 + 24 * k - w->oy, 6);
+        }
+    }
+}
+
+/* the record of the selected monster until cancel: left / right the tabs, up / down the spell or item */
+static void record(void)
+{
+    s32 id = G.ent[G.cstart[G.chapter] + G.sel][0], tab = 0, sel = 0, k, n, cats;
+    const u8 *r = row_of(G.sel), *l;
+    u16 pad;
+    wins_open(V, REC_WIN, V_REC);
+    /* the left column: the movement type, WEAK TO (the creature categories, Arrows for fliers: up to 3) */
+    text(&V[V_MOVE], r[0x41] < 13 ? MOVE_NAME[r[0x41]] : "-", 11, 92, COL_WHITE);
+    text(&V[V_WEAK], "WEAK TO", 11, 119, COL_YELLOW);
+    for (k = n = 0; k < 5 && n < 3; k++) {
+        cats = 0;
+        if (k < 4) {
+            for (l = CREATURES(k); *l; l++)
+                if (*l == id) cats = 1;
+        } else
+            cats = (u8)(r[0x41] - 5) <= 1;
+        if (cats) text(&V[V_WEAK], WEAK_NAME[k], 11, 135 + 13 * n++, COL_WHITE);
+    }
+    if (!n) text(&V[V_WEAK], "-", 11, 135, COL_WHITE);
+    record_page(0, 0, id, r);
+    portrait(&V[V_PORT], G.rec[R_PORT], G.sel, 8, 14);
+    for (;;) {
+        s1st_frame_wait(1);
+        pad = PAD_PRESSED;
+        if (pad & MEM16(GS + 0x106)) {
+            s1st_sound(0x201);
+            break;
+        }
+        if (pad & 0xC000) {
+            tab = tab + (pad & 0x8000 ? 1 : 2);
+            if (tab > 2) tab -= 3;
+            sel = 0;
+        } else if (PAD_REPEAT & 0x3000 && tab) {
+            for (k = n = 0; k < 3; k++)
+                n += tab == 1 ? r[0x14 + 2 * k] != 0 : ((k < 2 ? r[0x1C + 2 * k] << 8 | r[0x1D + 2 * k]
+                                                               : r[0x3A] << 8 | r[0x3B]) & 0x1FF) != 0;
+            k = sel + (PAD_REPEAT & 0x1000 ? -1 : 1);
+            if (k < 0 || k >= n) continue;
+            sel = k;
+        } else
+            continue;
+        s1st_sound(0x200);
+        record_page(tab, sel, id, r);
+    }
+    wins_close(V, V_REC);
 }
