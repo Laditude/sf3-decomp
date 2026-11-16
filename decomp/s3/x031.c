@@ -477,10 +477,14 @@ ORIG(0x0604D5D0) s16 *x031_weapon_skill(s32 c, s32 type)
     if (j == 4)
         return 0;
     n = j * 3 + p[1] - 1;
-    r[56 + n] = w[78 + n];
+    r[56 + n] = w[78 + n];                         /* the low byte (a character's high bits are data: SPEC_CHAR_HI) */
     SKILL_UP[0] = type;
     SKILL_UP[1] = p[1];
+#if OPT_EXTENDED_SPECIALS
+    SKILL_UP[2] = SPEC_CLASS(c, n, v);              /* the special learnt, its full id (registry_specials.h) */
+#else
     SKILL_UP[2] = v;
+#endif
     x002_recompute(c);
     return SKILL_UP;
 }
