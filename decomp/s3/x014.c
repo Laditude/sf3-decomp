@@ -8827,6 +8827,30 @@ ORIG(0x06098DBC) s32 x014_model_param(u8 *m, s32 a, s32 b)
     return 64;
 }
 
+#if OPT_WIDE_MONSTER_IDS
+/* OPT_WIDE_MONSTER_IDS (16 Nov 2026): the look reads of x014_miss_kind, x014_monster_model and x014_model_scale_of live in four
+ * HELPER functions (not original functions), so each of those three keeps to its own slot in the packed build (with the looks
+ * inline they are 252, 132 and 180 bytes against slots of 164, 36 and 64; with every switch on the packed X014 found no place
+ * for x014_model_scale_of, which would then stay the original's code and lose the option). x014_look_row, x014_unit_row and
+ * x014_model_wide in the dead tail of x014_part_keys' slot (its C
+ * ends at 0x060967F8), x014_scale_wide in x014_part_seek's (its C ends at 0x06097394; the helper takes the slot's last 180 bytes).
+ * The battle's look row of a base type (registry_monsters.h mon_look_row), one copy for x014_miss_kind and x014_monster_model */
+HELPER(0x060967F8)
+__attribute__((noinline, noclone))
+ORIG(0x060967F8) const MonLook *x014_look_row(u16 id)
+{
+    return mon_look_row(id);
+}
+
+/* the look row of a monster unit's base type (record +0x72, else +0x78), for x014_miss_kind: a HELPER after x014_look_row */
+HELPER(0x06096850)
+__attribute__((noinline, noclone))
+ORIG(0x06096850) const MonLook *x014_unit_row(s32 unit)
+{
+    return x014_look_row(MON_ID(s3_unit_record(unit)));
+}
+#endif
+
 /* export 80: a target's miss kind: 1 for the characters listed at 0x0609AECA and the monsters at 0x0609AEFC, 2 for
  * the models 0x203F, 0x2041 and 0x203B, else 0 */
 ORIG(0x06098E3C) s32 x014_miss_kind(s32 unit)
@@ -8844,7 +8868,7 @@ ORIG(0x06098E3C) s32 x014_miss_kind(s32 unit)
 #if OPT_WIDE_MONSTER_IDS
     /* the look row's miss kind (the writer worked out the list and the three special models) */
     {
-        const MonLook *l = mon_look_row(MON_ID(s3_unit_record(unit)));
+        const MonLook *l = x014_unit_row(unit);
         if (l && l->miss != 0xFF) return l->miss;
     }
 #endif
@@ -8864,7 +8888,20 @@ ORIG(0x06098E3C) s32 x014_miss_kind(s32 unit)
 }
 
 /* a model's scale (by its own id from 0x2000, else its unit; the table at 0x0609AF64 {key, scale} to -1); 1 */
+#if OPT_WIDE_MONSTER_IDS
+/* OPT_WIDE_MONSTER_IDS: the body below (with the look row's scale) is x014_scale_wide, a HELPER (above) at the end of
+ * x014_part_seek's slot, and this function its jump: with the look the body is 180 bytes against this 64-byte slot */
+s32 x014_scale_wide(u8 *m);
 ORIG(0x06098EE0) s32 x014_model_scale_of(u8 *m)
+{
+    return x014_scale_wide(m);
+}
+
+HELPER(0x060973DC)
+ORIG(0x060973DC) s32 x014_scale_wide(u8 *m)
+#else
+ORIG(0x06098EE0) s32 x014_model_scale_of(u8 *m)
+#endif
 {
     s32 *e;
     s32 key;
@@ -9314,14 +9351,27 @@ ORIG(0x06099D24) void x014_anim_unpack(u32 src, u32 dst)
 }
 
 /* a monster kind's model (pairs at 0x0609CED0 to 0xFF; the kind itself when not there) */
+#if OPT_WIDE_MONSTER_IDS
+/* OPT_WIDE_MONSTER_IDS: the body below (with the look row's model) is x014_model_wide, a HELPER after x014_unit_row in
+ * x014_part_keys' tail (see x014_look_row), and this function its jump: with the look the body (76 bytes) outgrows this 36-byte slot */
+s32 x014_model_wide(s32 kind);
 ORIG(0x06099DE0) s32 x014_monster_model(s32 kind)
+{
+    return x014_model_wide(kind);
+}
+
+HELPER(0x0609687C)
+ORIG(0x0609687C) s32 x014_model_wide(s32 kind)
+#else
+ORIG(0x06099DE0) s32 x014_monster_model(s32 kind)
+#endif
 {
     u8 *p = (u8 *)0x0609CED0;
     u32 k, mdl;
 #if OPT_WIDE_MONSTER_IDS
-    /* the look row's model column (phase 5); the pairs stay for a type without one */
-    s32 v = mon_look_model((u16)kind);
-    if (v >= 0) return v;
+    /* the look row's model column (phase 5; mon_look_model's test through x014_look_row); the pairs stay for a type without one */
+    const MonLook *l = x014_look_row((u16)kind);
+    if (l && l->model != 0xFFFF) return l->model;
 #endif
     if (BANK_BATTLE_READY && BANK_BATTLE->models_at) p = (u8 *)BANK_BATTLE->models_at;    /* OPT_SCENARIO_BANKS */
     for (;;) {
