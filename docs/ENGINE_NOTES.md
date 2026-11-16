@@ -4597,6 +4597,20 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   in `GS-9203_V1.001.state`, `.state1`-`.state3` and every `b10` state (SF3X images); no write there in 40,000 frames of
   random input in five town and HQ states (write-logging core). The stack mark at 0x060F8300 (and every 0x100 from
   0x060F7000) is written once by X001's boot (`s1st_stack_mark`) before X002's main loop starts.
+- (text + code, 16 Nov 2026, the Extension's phase 5) **The specials' names by disc:** the shared bank's message specials
+  + id is at 0x4D7 (S1, 188 ids), 0x6B9 (S2, 201), 0x71B (S3, 256), 0x60C (PD, 256): Demon Call is S1's 0x4D7 + 0x26,
+  Flame Prison S2's 0x6B9 + 0xC4. The longest is 16 characters ("Penetrate Armour", 0x0E, on the four translated discs);
+  the originals' longest are 12 (Japanese) and 14 (S1 English). A Japanese name's kanji codes (0x100 + n) index that disc's
+  bank font, which differs between discs (Tail Bomb starts with 0x2D0 on S3, 0x286 on the PD).
+- (text + code + Beetle, 16 Nov 2026) **The battle's special banner is message 0x89D of the battle bank, "{code 24}" alone**
+  (every S3 X5BTL bank; the town banks' 0x89D is "{code 18} uses the {code 20}"): `x014_cmd_attack` passes the special a
+  side shows (0x0609D142, the model's +0x196) as argument type 7 and calls `x014_banner(0x89D, 25)`, which sizes its window
+  from X003 export 30's measure of the message, so the window fits the name. 0x8A4 and 0x922 (the skill-learnt message)
+  are the battle banks' other type-7 messages.
+- (Beetle, 16 Nov 2026) **The fan translation's S3 image (GS-9203_V1.001, the user's states) has its own X003** (it
+  differs from S3JP's in `x003_expand`, among others; X013 is the same): a test that installs a switch-on X003 into those
+  states by writing where RAM holds "the original" must take the image's X003 as the original, else those functions are
+  left out (the image's `x003_expand` ran, naming a special past 255 by message 0x71B + id).
 
 ## Coloured Friendships: the support markers (code + Beetle, 16 Nov 2026; option COLOURED_FRIENDSHIPS)
 
