@@ -4489,6 +4489,43 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   slot 1,668): a switch's code there can't ship packed. The strip holds the camera-mode button off by zeroing its mask
   (game state +0x10A) while a unit is selected, as FIRST_PERSON does for first person.
 
+## The Magic Range Display (code + Beetle, 15 Nov 2026; option MAGIC_RANGE_DISPLAY)
+
+- (code) **x012_attack_overlay (X012 export 7) has one caller**, x007_map_look's C display (`chosen:`, after
+  x012_move_range); the player's own movement phase draws the move range only, the commands their reach through
+  x012_collect (which clears the map it is given).
+- (Beetle, battle 84) **The C display's range stays after B**: x007_map_look leaves the range map as it is when the
+  display closes, and the glow is still drawn 80 frames later (the same pixels as while open); it goes with the next range
+  drawn (x012_move_range or x012_range_clear, then X006 export 6). Every way out of x007_map_look draws a range anew (the
+  map menu clears it first; leaving returns to x007_player_turn, which draws the move range).
+- (code + Beetle) **A spell's diamond reaches where a weapon's doesn't**: the diamonds (0x0607B97C) carry a height limit
+  per square and radius, so Julian's radius-2 Spark reaches the raised blocks beside battle 84's corridor (a ring on the
+  block tops) where his radius-1 weapon reach marks nothing.
+- (code) **The tile shading's exact rules** (x006_shade_tiles, the original's and FIX_SLOWDOWN's alike): step 2 counts at
+  grid point (x + 1, z + 1) the tiles (x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1) of kinds 1-2, reading the 64 x 64
+  kinds flat (x + 1 = 64 is the next row's first) and one row past the map (the cost map's first bytes at 0x060BA000);
+  tiles of row 0, and of column 0 in the x place, add nothing; 10 more with a 2 among them. Step 1: a tile of kind 0xFF
+  gets 5 + the count where the count is above 0 (the fade, in the palette the flag picks), kind 2 the count (10 + n),
+  any other kind the count less 10 above 10. The level tables (by shade mod 10): 0x06048674 move peaks -1, 6, 8, 10, 12,
+  0, 1, 3, 5, -1; 0x06048680 minimums -1, 0 ...; 0x0604868C attack peaks -1, 12, 14, 16, 16, 0, 5, 7, 9, -1 (-1: no
+  colour, the corner keeps the light's Gouraud). A shade colour replaces the corner's light Gouraud (it is not added to
+  it), so a glow's brightness on screen is 16 + level against the light's value there.
+- (code) **SHADE_RGB (0x060486A8, 20 entries) is read only by x006_map_colours** and ends at export 3's hooks
+  (0x060486D0), so a 30-entry table can't grow in place; the switch keeps it on x006_map_colours' stack.
+- (Beetle) **Range tiles over untextured cells** are drawn in colour 0xBDEF with the glow's Gouraud (x006_view_attrs:
+  kind 2, and the ring's kind 3, with draw mode 4 and attribute | 0xC0; kind 1 with mode 5 and | 0x1C0): the attack reach
+  shows pale blue there, the ring pale orange (the Colossus's map, story state sc39_end).
+- (code) **The switch's data** (decomp/include/magic_range.h): the bitmap, a state word, the masks and the 16 glow colours
+  at 0x060F8400-0x060F863B, in the slack below the Extended monster list's blocks; every state scanned (S3 English story
+  battles and the user's states, S3 JP, Definitive S1/S2) holds zeros there apart from 1ST's stack marks.
+- (packing) **x006_map_init (0x06044040, C 1,136 bytes, slot 1,132) packs only by trading slots with x006_map_colours**,
+  which must then fit map_init's slot less the jump, 1,120 bytes: the Definitive build's map_colours with the switch is
+  exactly 1,120. Anything more in map_colours keeps map_init original (and map_init carries OPT_SCENARIO_BANKS code).
+- (Beetle) **Speed**: while the ring is shown the two shading steps are X012's (the original's rules with a third kind,
+  the counts from per-row classes, step 1 skipping tiles of kind 0xFF with no count); the C display's refresh takes the
+  V-blanks the original's shading takes (FIX_SLOWDOWN off: 6 game frames in 12 V-blanks with the ring and without), up to
+  one more than FIX_SLOWDOWN's lane code (5 for 6 in 2 of 4 runs, the Definitive build).
+
 ## Special ids: where they are stored and carried (code + binary scan, 16 Nov 2026; `EXTENDED_SPECIALS.md`)
 
 - (code) **A special id is a byte only where it is stored**: record +0x38-+0x43 and +0xAE, the class rows (+78-+89),
