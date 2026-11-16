@@ -808,20 +808,121 @@ ORIG(0x06055D98) void x007_partners_unmark(s32 unit)
     }
 }
 
+#if OPT_COLOURED_FRIENDSHIPS
+/* ---- OPT_COLOURED_FRIENDSHIPS: the friendship level on the support markers ------------------------------------------
+ * A partner's marker (the balloon sheet 0x187: animation 1 the sword, 2 the shield, 4 the heart) shows its band, the
+ * heart at level 4; levels 1-3 get a 2-texel border round the outside of the balloon, no fill, in the level's colour.
+ * The balloon fills its 16 x 16 frame, so the border needs a 24 x 20 one: the sheet's directory entry (X005) is set to
+ * 24 x 20, its y offset 2 lower, while the marker is made, so X005 lays out the instance, its VRAM slot and command at
+ * that size and places the quad itself (the balloon where it was); the entry is set back at once (the heart, the boss
+ * flag and the "!" keep 16 x 16). The marker's single frame is the game's own, decompressed as X005 does (into its
+ * scratch), and its slot filled once; the instance is marked as showing that frame, so X005 never uploads it (it would
+ * lay the 16 x 16 frame out as 24 x 20). The markers' bounce squashes and stretches the quad. No
+ * disc art changes. */
+#define s1st_decompress2    CALLF(FN1ST(0x060130F0), s32, (u32, u32))     /* (source, destination): a sprite frame */
+#define CF_DIR_SLOTS        ((u8 **)0x060429E0)    /* X005's sprite directory: its 64 entries */
+#define CF_DIR_IDS          ((s16 *)0x06042AF0)    /* sprite id -> directory slot */
+#define CF_SHEET            0x187                  /* the balloon sheet (the markers) */
+#define CF_FRAME            ((u16 *)0x060B0000)    /* X005's scratch for a decompressed frame */
+#define CF_RING1            0x83FF                 /* level 1: yellow, 15-bit 31 / 31 / 0 (R / G / B) */
+#define CF_RING2            0xD9BF                 /* level 2: hot pink, 31 / 13 / 22 */
+#define CF_RING3            0x885F                 /* level 3: red, 31 / 2 / 2 */
+
+/* a support partner's marker (0x06055C74 as it is, animation v; lv its friendship level) with its level's border at
+ * levels 1-3: the marker made with the entry at 24 x 20 (the object it gets is X005's first free one, export 11), then
+ * its 24 x 20 frame built in X005's scratch after the 16 x 16 one and copied into its slot as X005 uploads a frame (1ST's
+ * texture set: the SCU's DMA, no CPU writes to VDP1 memory): the frame's drawn texels (bit 15) as they are at x 4, y 2,
+ * every other texel within 2 of one (8-neighbour) the colour, the rest 0 (as the game's frame has there). The border is
+ * found a row at a time: each frame row's drawn texels as bits (bit 4 + column) spread 2 each way, and slot row y the
+ * OR of frame rows y - 4 .. y (rows[] holds frame row r at r + 4, 0 round it). A frame the sheet doesn't hold as X005
+ * can decompress it (in low work RAM, first halfword 0): the marker as it is. In the dead tail of x007_target_pick's
+ * slot (464 bytes for 456) */
+HELPER(0x06058CE8)
+__attribute__((optimize("no-optimize-sibling-calls")))      /* (one epilogue: the slot is tight) */
+ORIG(0x06058CE8) void x007_cf_marker(s32 id, s32 v, s32 lv)
+{
+    u8 *e = CF_DIR_SLOTS[CF_DIR_IDS[CF_SHEET]], *m, *s;
+    u16 *q, *p, *slot, c;
+    u32 fr, w, h, y0, rows[24], mk, b;
+    s32 f, k, x, y;
+    if (v == 4 || !e)
+        goto plain;
+    f = *(s16 *)((u32 *)*(u32 *)(e + 20))[v];   /* the animation's first word: its frame */
+    fr = ((u32 *)*(u32 *)(e + 16))[f];
+    if (fr >> 20 != 2 || *(u16 *)fr)
+        goto plain;
+    w = *(u16 *)(e + 2);
+    h = *(u16 *)(e + 4);
+    y0 = e[7];
+    *(u16 *)(e + 2) = 24;
+    *(u16 *)(e + 4) = 20;
+    e[7] = y0 + 2;
+    m = x005_obj_alloc();                        /* the object x005_obj_create will take */
+    x007_marker_create(id, v);
+    *(u16 *)(e + 2) = w;
+    *(u16 *)(e + 4) = h;
+    e[7] = y0;
+    if (!m || !(s = *(u8 **)(m + 88)))         /* no marker made (a freed object is all zero) */
+        return;
+    c = CF_RING3;
+    if (lv == 1)
+        c = CF_RING1;
+    if (lv == 2)
+        c = CF_RING2;
+    s1st_decompress2(fr, (u32)CF_FRAME);
+    for (k = 0; k < 24; k++)
+        rows[k] = 0;
+    for (q = CF_FRAME, k = 4; k < 20; k++) {
+        for (mk = 0, b = 16, x = 16; x; x--, b <<= 1)
+            if (*q++ & 0x8000)
+                mk |= b;
+        rows[k] = mk | mk << 1 | mk << 2 | mk >> 1 | mk >> 2;
+    }
+    p = slot = CF_FRAME + 256;                   /* the 24 x 20 frame, after the 16 x 16 one */
+    for (y = 0; y < 20; y++) {
+        for (mk = 0, k = 0; k < 5; k++)
+            mk |= rows[y + k];
+        for (b = 1, x = 24; x; x--, b <<= 1)
+            *p++ = mk & b ? c : 0;
+    }
+    for (q = CF_FRAME, p = slot + 52, k = 16; k; k--, p += 8)  /* the frame's drawn texels over it */
+        for (x = 16; x; x--, p++, q++)
+            if (*q & 0x8000)
+                *p = *q;
+    s1st_handle_layout(*(s16 *)(s + 32), 24, 20, 1, (s32)slot, 16);   /* into the slot, as X005 uploads (the SCU's DMA) */
+    s[61] = f;                                   /* the frame shown: X005 leaves the slot as it is */
+    return;
+plain:
+    x007_marker_create(id, v);
+}
+#endif
+
 /* a unit's support partners (X013 export 3) marked (0x06055C74), each once: the marker's animation their band, 4 at
  * friendship level 4 (X013 export 11). The flags are kept by id in a 60-word frame array (a monster's id would
- * overrun it) */
+ * overrun it). OPT_COLOURED_FRIENDSHIPS: through x007_cf_marker (levels 1-3 with their border) */
 ORIG(0x06055E20) void x007_partners_mark(s32 unit)
 {
     s16 list[60], seen[60];
     s32 n, i, id, v;
+#if OPT_COLOURED_FRIENDSHIPS
+    s32 lv;
+#endif
     s1st_clear_words((u32)seen, 30);
     n = x013_partners(unit, list);
     for (i = 0; i < n; i++) {
         id = list[i * 2];
+#if OPT_COLOURED_FRIENDSHIPS
+        lv = x013_friend_level(unit, id);
+        v = lv == 4 ? 4 : list[i * 2 + 1];
+#else
         v = x013_friend_level(unit, id) == 4 ? 4 : list[i * 2 + 1];
+#endif
         if (!seen[id]) {
+#if OPT_COLOURED_FRIENDSHIPS
+            x007_cf_marker(id, v, lv);
+#else
             x007_marker_create(id, v);
+#endif
             seen[id] = 1;
         }
     }

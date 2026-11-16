@@ -297,12 +297,17 @@ ORIG(0x06086428) s32 x013_support_types(u32 unit, s32 *out)
     return n;
 }
 
-/* 1 up to 6, 2 up to 13, else 0 (from 0x06086318) */
+/* 1 up to 6, 2 up to 13, else 0 (from 0x06086318). OPT_COLOURED_FRIENDSHIPS: a type without an icon (above 13, or none
+ * of 1-13) is band 2, so its partner gets a marker, the shield as a placeholder (band 0 made none) */
 ORIG(0x06086470) s32 x013_band_6_13(s32 v)
 {
+#if OPT_COLOURED_FRIENDSHIPS
+    return (u32)(v - 1) < 6 ? 1 : 2;
+#else
     if (v <= 6) return 1;
     if (v <= 13) return 2;
     return 0;
+#endif
 }
 
 /* whether character `unit` gives support `type` */

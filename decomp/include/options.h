@@ -572,4 +572,16 @@
 #define OPT_EXTENDED_SPECIALS 0
 #endif
 
+/* X007 0x06055E20 (x007_partners_mark), which calls a HELPER in the dead tail of x007_target_pick's slot (x007_cf_marker,
+ * 0x06058CE8), and X013 0x06086470 (x013_band_6_13): Coloured Friendships. The support markers the battle map puts on a turn
+ * unit's partners keep their icon (the sword for support types 1-6, the shield for 7-13, the heart at level 4); at friendship
+ * levels 1-3 the balloon gets a 2-texel border round the outside, no fill: level 1 yellow (15-bit 31 / 31 / 0), level 2 hot pink
+ * (31 / 13 / 22), level 3 red (31 / 2 / 2). Made at run time from the game's own marker frame in a 24 x 20 slot (the sheet's
+ * directory entry, X005 sprite 0x187, is 24 x 20 while the marker is made); the heart is unchanged. A support type with no icon
+ * (above 13, or none of 1-13), which made no marker, shows the shield as a placeholder. COLOUR_BLIND_PALETTE leaves the colours
+ * as they are (no friendship palette decided). Catalog coloured-friendships (Quality of life: on by default) */
+#ifndef OPT_COLOURED_FRIENDSHIPS
+#define OPT_COLOURED_FRIENDSHIPS 0
+#endif
+
 #endif
