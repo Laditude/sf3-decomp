@@ -6,6 +6,9 @@
  * never set, the C uses the stand-in 0x0607 (decomp/README.md, "Stack arguments and unset stack slots").
  *
  * Exports return what the original leaves in r0 (battle scenes and X007/X013 call them; see X002's note). */
+/* OPT_WIDE_MONSTER_IDS: two of the bank loader's steps are this module's HELPER functions (registry_monsters.h; x012_bank_load) */
+#define MON_LOOK_PUT_FN     x012_look_put
+#define MON_LOOK_LOAD_FN    x012_look_load
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 
@@ -3056,6 +3059,36 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
     }
 }
 
+#if OPT_WIDE_MONSTER_IDS
+/* OPT_WIDE_MONSTER_IDS (phases 4-6): the battle's bank loaded (registry_monsters.h mon_bank_load: the stats rows in X019's rows'
+ * place, the look and name blocks) by three HELPER functions (not original functions), each in the dead tail of another
+ * function's slot: inline, the loader is 532 bytes more than x012_battle_deploy's 216-byte slot, and the packed build has no
+ * free part that size. x012_bank_load (the reads and the names) 0x06079C34, in x012_ai_pick_target's tail (X012's last part,
+ * which X023, X026, X027, X033 and X044 overwrite in the field; the battle loads X012 whole, as the AI's code there needs);
+ * x012_look_load (the look block) 0x060716B4, in x012_path_search's; x012_look_put (one row into it) 0x06076484, in
+ * x012_region_tri_units'. The steps are the header's own (MON_LOOK_LOAD_FN and MON_LOOK_PUT_FN name these, above) */
+HELPER(0x06076484)
+__attribute__((noinline, noclone))
+ORIG(0x06076484) u32 x012_look_put(MonLook *rows, u32 n, const u8 *rp)
+{
+    return mon_look_put(rows, n, rp);
+}
+
+HELPER(0x060716B4)
+__attribute__((noinline, noclone))
+ORIG(0x060716B4) void x012_look_load(const u8 *bank)
+{
+    mon_look_load(bank);
+}
+
+HELPER(0x06079C34)
+__attribute__((noinline, noclone))
+ORIG(0x06079C34) void x012_bank_load(s32 battle)
+{
+    mon_bank_load(battle);
+}
+#endif
+
 /* export 8: the battle's deployment, unless the scene's hook 26 returns 0: the next monster id (0x0607FF30) = 0x80,
  * characters 0-59 off the field (+0x98, +0x99 0, +0xAF 0xFF), then each table 1-4 that exists: its force members
  * (0x06074CD0), its monsters (0x06074EC0), the monster data module's two passes (0x060A000C, 0x060A0018); then hook
@@ -3066,7 +3099,7 @@ ORIG(0x06074BF8) s32 x012_battle_deploy(void)
     u8 mask, *rec;
     s16 u, g;
 #if OPT_WIDE_MONSTER_IDS
-    mon_bank_load(*(s16 *)(*(u8 **)0x0602A054 + 24));   /* the battle's stats bank in X019's rows' place (phase 4) */
+    x012_bank_load(*(s16 *)(*(u8 **)0x0602A054 + 24));  /* the battle's stats bank in X019's rows' place (phase 4; a HELPER, above) */
 #endif
     r = scene_hook26();
     if (!r) return r;

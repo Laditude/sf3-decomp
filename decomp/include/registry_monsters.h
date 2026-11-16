@@ -179,43 +179,68 @@ MON_INL const MonLook *mon_look_of_model(u16 model)
     return first;
 }
 
+/* The loader's steps (mon_look_put, mon_look_load, mon_name_load) are inline functions. A module whose packed build has no room
+ * for them inline (X012: x012_battle_deploy, the only caller of mon_bank_load) gives a step a function of its own, a HELPER,
+ * by defining MON_LOOK_PUT_FN, MON_LOOK_LOAD_FN or MON_NAME_LOAD_FN as its name before it includes sf3.h (16 Nov 2026); the
+ * header declares it, and the steps that call it call that function instead. Unset, each is the inline step */
+#ifdef MON_LOOK_PUT_FN
+u32 MON_LOOK_PUT_FN(MonLook *rows, u32 n, const u8 *rp);
+#else
+#define MON_LOOK_PUT_FN         mon_look_put
+#endif
+#ifdef MON_LOOK_LOAD_FN
+void MON_LOOK_LOAD_FN(const u8 *bank);
+#else
+#define MON_LOOK_LOAD_FN        mon_look_load
+#endif
+#ifdef MON_NAME_LOAD_FN
+void MON_NAME_LOAD_FN(const u8 *bank);
+#else
+#define MON_NAME_LOAD_FN        mon_name_load
+#endif
+
+/* one bank row's look columns into the block's rows (rows[0..n), sorted by base id): n + 1, or n when its base is there already
+ * (a base twice keeps the first) */
+MON_INL u32 mon_look_put(MonLook *rows, u32 n, const u8 *rp)
+{
+    u32 j;
+    u16 key = MON_ROW_BASE(rp);
+    for (j = 0; j < n && rows[j].key < key; j++) ;
+    if (j < n && rows[j].key == key) return n;
+    {
+        u32 k, w;      /* a row moved up by words (a struct copy would call libgcc's __movmem) */
+        for (k = n; k > j; k--)
+            for (w = 0; w < sizeof(MonLook) / 4; w++) ((u32 *)&rows[k])[w] = ((u32 *)&rows[k - 1])[w];
+    }
+    rows[j].key = key;
+    rows[j].name_msg = *(const u16 *)(rp + 84);
+    rows[j].sprite = *(const u16 *)(rp + 86);
+    rows[j].hud = *(const u16 *)(rp + 88);
+    rows[j].model = *(const u16 *)(rp + 90);
+    rows[j].cats = *(const u16 *)(rp + 92);
+    rows[j].sound = rp[94];
+    rows[j].portrait = rp[95];
+    rows[j].scale = *(const s32 *)(rp + 96);
+    rows[j].miss = rp[100];
+    rows[j].pad = 0;
+    return n + 1;
+}
+
 /* the resident block from a bank (rows sorted by base id; a base twice keeps the first) */
 MON_INL void mon_look_load(const u8 *bank)
 {
     u8 *b = MON_LOOK_BLOCK;
     MonLook *rows = (MonLook *)(b + 8);
-    u32 i, j, n = 0, cnt, rsz;
-    const u8 *ix, *rp;
+    u32 i, n = 0, cnt, rsz;
+    const u8 *ix;
     *(u32 *)b = 0;
     if (!bank || *(const u32 *)bank != MON_BANK_MAGIC) return;
     cnt = *(const u16 *)(bank + 6);
     rsz = *(const u16 *)(bank + 8);
     if (rsz < MON_LOOK_AT + 20) return;                     /* a phase 4 bank has no look columns */
     ix = bank + *(const u16 *)(bank + 10);
-    for (i = 0; i < cnt && n < MON_LOOK_MAX; i++) {
-        u16 key;
-        rp = bank + *(const u16 *)(bank + 12) + *(const u16 *)(ix + i * 4 + 2) * rsz;
-        key = MON_ROW_BASE(rp);
-        for (j = 0; j < n && rows[j].key < key; j++) ;
-        if (j < n && rows[j].key == key) continue;
-        {
-            u32 k, w;      /* a row moved up by words (a struct copy would call libgcc's __movmem) */
-            for (k = n; k > j; k--)
-                for (w = 0; w < sizeof(MonLook) / 4; w++) ((u32 *)&rows[k])[w] = ((u32 *)&rows[k - 1])[w];
-        }
-        rows[j].key = key;
-        rows[j].name_msg = *(const u16 *)(rp + 84);
-        rows[j].sprite = *(const u16 *)(rp + 86);
-        rows[j].hud = *(const u16 *)(rp + 88);
-        rows[j].model = *(const u16 *)(rp + 90);
-        rows[j].cats = *(const u16 *)(rp + 92);
-        rows[j].sound = rp[94];
-        rows[j].portrait = rp[95];
-        rows[j].scale = *(const s32 *)(rp + 96);
-        rows[j].miss = rp[100];
-        rows[j].pad = 0;
-        n++;
-    }
+    for (i = 0; i < cnt && n < MON_LOOK_MAX; i++)
+        n = MON_LOOK_PUT_FN(rows, n, bank + *(const u16 *)(bank + 12) + *(const u16 *)(ix + i * 4 + 2) * rsz);
     *(u16 *)(b + 4) = (u16)n;
     *(u16 *)(b + 6) = 0;
     *(u32 *)b = MON_LOOK_MAGIC;
@@ -304,20 +329,18 @@ MON_INL void mon_name_load(const u8 *bank)
  * X019 then too). The look columns go to the resident block (phase 5) */
 static inline void mon_bank_load(s32 battle)
 {
-    u8 *dst = MON_BANK_BASE();
+    u8 *dst = MON_BANK_BASE(), *bank = 0;
     const u8 *head = (const u8 *)MON_LOOK_ADDR;
     s32 (*rd)(s32, u32, s32, s32) = (s32 (*)(s32, u32, s32, s32))FN1ST(0x06012510);
     if ((u32)battle < MON_BANK_BATTLES) {
         rd(MON_BANK_FILE, (u32)head, battle * MON_BANK_SLOT, 2048);
         if (*(const u32 *)head == MON_BANK_MAGIC && *(const u16 *)(head + 4) == MON_BANK_VERSION) {
             rd(MON_BANK_FILE, (u32)dst, battle * MON_BANK_SLOT, MON_BANK_SLOT);
-            mon_look_load(dst);
-            mon_name_load(dst);
-            return;
+            bank = dst;
         }
     }
-    mon_look_load(0);
-    mon_name_load(0);
+    MON_LOOK_LOAD_FN(bank);                                 /* no bank: both blocks empty */
+    MON_NAME_LOAD_FN(bank);
 }
 #else
 #define MON_NAME_MSG(id)        ((id) + 0x648)
