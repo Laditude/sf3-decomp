@@ -437,9 +437,15 @@ ORIG(0x060825CC) s32 x013_is_healer_class(s32 cls)
 /* whether `id` is in a zero-ended byte list (specials lists 0x060871C0, 0x060871C8 ...) */
 ORIG(0x06082608) s32 x013_in_list(s32 id, const u8 *list)
 {
+#if OPT_EXTENDED_SPECIALS
+    /* OPT_EXTENDED_SPECIALS (phase 4): X003's helper, the same loop below 256 and the specials block's status flags past 255
+     * (registry_specials.h spec_in_list) */
+    return SPEC_IN_LIST(id, list);
+#else
     for (; *list; list++)
         if (*list == id) return 1;
     return 0;
+#endif
 }
 
 /* 30 % of the target's defence when `unit` has a special of list 0x060871C0, else 0 */
@@ -755,10 +761,20 @@ ORIG(0x060869CC) s32 x013_special_fx(u32 id)
     const u16 *t = (const u16 *)0x06087B0C;
     u32 i;
     id = (u16)id;
+#if OPT_EXTENDED_SPECIALS
+    /* OPT_EXTENDED_SPECIALS (phase 4): an id past 255 reads its specials block row (X003's helper: registry_specials.h
+     * spec_fx), so table E's key 0x103 stays unreached; below 256 the same search, as a pointer loop (the room for the call) */
+    if (id >= SPEC_FIRST_WIDE) return SPEC_FX(id);
+    for (; t < (const u16 *)0x06087B0C + 0xD8 * 2; t += 2)
+        if (*t == id) return (u16)(t[1] | 0x8000);
+    (void)i;
+    return -1;
+#else
     for (i = 0; i <= 0xD7; i++)
         if (t[i * 2] == id) break;
     if (i == 0xD8) return -1;
     return (u16)(t[i * 2 + 1] | 0x8000);
+#endif
 }
 
 /* ---- batch 7 ----------------------------------------------------------------------------------------------- */
