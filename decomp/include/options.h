@@ -599,4 +599,16 @@
 #define OPT_HQ_BESTIARY 0
 #endif
 
+/* S2 X1BTL221 (battle 21, the Saraband Prison) 0x0605F0E8 (Egress and defeat): the battle's init copies the 13 force
+ * members' records to the monster-pool records 149-161 and strips the 10 prisoners; Egress and defeat copy each backup's
+ * weapon, accessory and four pack words back over the live record. A prisoner who had his things returned in the prison
+ * (0x0605E50C, flag 0x2A0+index) and used a stat booster got the booster back with the boost kept, and Medion, 22 and 35
+ * (never stripped) the same. With the option the backup is put back only over a prisoner who still has the things to get
+ * back (flag clear, or force nibble 0, whose flag the init set); the others keep their live record. Things found in
+ * the prison by a prisoner who got his back therefore stay; those of one who did not are overwritten as before. The user,
+ * 16 Nov 2026. BUGS_AND_FIXES; catalog bug-fixes/prison-glitch-fix.json. Scene C. Definitive, in the presets */
+#ifndef OPT_FIX_PRISON_GLITCH
+#define OPT_FIX_PRISON_GLITCH 0
+#endif
+
 #endif
