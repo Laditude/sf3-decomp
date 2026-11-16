@@ -1441,10 +1441,11 @@ before those calls. (2) `FIRST_PERSON` in an S1 or S2 build: X003's relinked cod
   - S2: battle 1 (X1BTL201), which the S2 image's own new game reaches by itself (boot_end.state, frame 15,133), played
     on with the force AI-led: won (flag 0x380 + 0x29), left the battle at frame 5,852 for scene 47; character 22 1 -> 2.
     No fault.
-- *Open (found here):* `bank_store_merge` loops over items 1-299 (banks.c `ITEM_KINDS` 300, written before X002's counts
-  took the scenarios' own items 300-317): in the chronological cut a merge would leave those items behind in the second
-  store. Not changed (no build reaches it yet; the fix is the loop's end, `BANK_ITEM_LAST`).
-Also open: `SCENARIOS['PD']` does not exist. (Fixed 15 Nov 2026, 104fdb2: the
+- *Found here, fixed 16 Nov 2026:* `bank_store_merge` looped over items 1-299 (banks.c `ITEM_KINDS` 300, written before
+  X002's counts took the scenarios' own items 300-317), so in the chronological cut a merge would have left those items
+  behind in the second store. `ITEM_KINDS` is now `BANK_ITEM_LAST + 1` (the compiled loop ends at 318). The current
+  S1/S2 images still carry the old layer; no build reaches the merge yet, and their next `layer` step takes the fix.
+`SCENARIOS['PD']` exists since 5926b2b (the PD Standalone, docs/PD_STANDALONE.md). (Fixed 15 Nov 2026, 104fdb2: the
 S3 builder's packed X013 with the Definitive preset: x013_ko's FIX_COUNTER_ITEMS code made smaller, FIRE_THAW moved into a
 helper placed by the new `HELPER(addr)` mark; all 35 modules build packed with the preset. Still open: FIRE_THAW together
 with SNOW_FREEZE, a Tweak a player may tick, doesn't pack: x013_special_status needs a second helper.)
