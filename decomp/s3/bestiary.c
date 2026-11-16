@@ -509,8 +509,9 @@ static const u16 MAIN_WIN[W_MAIN][5] = {
 #define ROW_STEP            14
 static const char *const STAT_LABEL[6] = { "HP", "MP", "ATK", "DEF", "AGL", "MOV" };
 static const u8 STAT_OFF[6] = { 0, 2, 4, 5, 6, 7 };    /* X019 row: +0 u16 HP, then bytes */
-static const u8 ELEM_SPELL[7] = { 0x36, 1, 2, 3, 4, 9, 5 };     /* earth (Golem), fire, ice, spark, wind, light, dark */
-static const u8 ELEM_OFF[7] = { 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12 };
+/* fire, ice, spark, wind, earth (Golem), light, dark: the record's MAGIC row's order (the user, 16 Nov) */
+static const u8 ELEM_SPELL[7] = { 1, 2, 3, 4, 0x36, 9, 5 };
+static const u8 ELEM_OFF[7] = { 0x0D, 0x0E, 0x0F, 0x10, 0x0C, 0x11, 0x12 };
 static const u16 EQU_X[3] = { 236, 261, 286 };          /* weapon, accessory (centred: 25 to each), the item */
 /* the drop's mark: the font's d at half its height (round 10, 4 x 5); the chapter arrows (the English font's, rows 2-10) */
 static const u16 D_ROWS[5] = { 0x1000, 0x7000, 0x9000, 0x9000, 0x7000 };
@@ -721,7 +722,6 @@ static const char *const WEAK_NAME[5] = { "Magic", "Holy", "Demon", "Vandal", "A
 /* the status page's stats under HP and MP: the game's labels (X017) and the row's values; GOLD for EXP */
 static const u16 REC_STAT_MSG[6] = { 0x9D, 0x9E, 0x9F, 0xA2, 0xA0, 0 };
 static const u8 REC_STAT_OFF[6] = { 4, 5, 6, 8, 7, 0x38 };
-static const u8 REC_ELEM_OFF[7] = { 0x0D, 0x0E, 0x0F, 0x10, 0x0C, 0x11, 0x12 };    /* fire .. wind, earth, light, dark */
 
 static Win V[V_REC];
 
@@ -803,7 +803,7 @@ static void record_page(s32 tab, s32 sel, s32 id, const u8 *r)
         n = x003_msg_width(0x9E);
         x = 90 + (x > n ? x : n) + 3;
         for (k = 0; k < 7; k++) {                       /* the game's six element names, Erth between Wnd and Lght; a */
-            v = (s8)r[REC_ELEM_OFF[k]];                 /* column as wide as its name or its value, 5 apart */
+            v = (s8)r[ELEM_OFF[k]];                     /* column as wide as its name or its value, 5 apart */
             num(v, b);
             n = k == 4 ? width("Erth") : x003_msg_width(0xA9 + k - (k > 4));
             y = width(b) - n;

@@ -14,6 +14,10 @@ facts and its state, so that a fresh session can carry on.
 | 3. The screen (overlay `decomp/s3/bestiary.c`: the list, the page, the pictures) | done | 0771d15 |
 | 4. The record (STATUS / MAGIC / ITEM) | done | e2b611f |
 | 5. "Met so far" (battle-won flags) and its test (`emu/bestiary_test.py`); the catalog item available, README row, ENGINE_NOTES | done | 7d040aa |
+| 6. Earth on the main page between Wind and Light (the record's MAGIC order; the user, 16 Nov; shots in `Work/analysis/bestiary_all_games_2026-11-16`) | done | the commit "HQ Bestiary: Earth ..." |
+| 7. S1 (the user, 16 Nov: "the Bestiary for all games") | next | |
+| 8. S2 | | |
+| 9. The PD | | |
 
 Built and tested on S3 (16 Nov 2026): the results are in `decomp/README.md`'s `HQ_BESTIARY` row, the screens against
 the mockups in `Work/analysis/bestiary_build_2026-11-16/index.html`.
@@ -60,7 +64,7 @@ in `Work/tmp/bestiary/base_default` and `base_packed`.
   `tools/decomp/bestiary_build.py`, with the data block from the data tool after the code. It goes on the disc in
   place of **X004.BIN** (file 0x1C7, 12,464 bytes; dead: nothing loads it, MODULES.md), padded to that size, so the
   disc's layout is unchanged. The HQ handler loads it (`s1st_load_file(0x1C7, 0x06078000)`) and calls 0x06078000.
-  Size (16 Nov 2026): 9,752 bytes (code 8,668, constants 628, the block 456), 2,712 free.
+  Size (16 Nov 2026): 9,744 bytes (code 8,668, constants 620, the block 456), 2,720 free.
 - **RAM** (`decomp/include/bestiary.h`): the file, then its state (.bss, 2,236 bytes, to about 0x0607AED4), then the
   entries' table (each entry's X019 row and its two sheets' {sector, size}: 84 bytes, 113 entries), then a sheet's
   first sector (0x0607E800) and a frame's sectors (0x0607F000-0x0607FFFF); all only while it is open. X013 is resident
@@ -115,7 +119,8 @@ round the ends), the name and Lv, the portrait or the sprite portrait, the walk 
 frames in one texture, its frames' times), the stats, Magic (spells 30 apart, centred by count, the level digit at the
 icon's bottom right; a spell the disc leaves without a picture, 2 colours at most, gets the placeholder: a dark tile,
 a grey edge, a ?), Equipment (slots 236 / 261 / 286: the weapon, the accessory, the drop when it isn't worn; the d on
-the drop), the resistances (the element spells' icons: Golem's, Blaze, Freeze, Spark, Tornado, Shining, Soul Steal).
+the drop), the resistances (the element spells' icons: Blaze, Freeze, Spark, Tornado, Golem's, Shining, Soul Steal:
+Earth between Wind and Light as on the record's MAGIC row, the user, 16 Nov).
 The record (A or C): portrait, movement type, WEAK TO (up to 3), the page, the tabs, the description line; left /
 right the tabs, up / down the spell or item, B back. X003's shading darkens RGB sprites on a whole line between shaded
 windows, so the windows on the pictures' lines are kind 2 with the body drawn as two half-transparent polygons.
@@ -127,5 +132,4 @@ windows, so the windows on the pictures' lines are kind 2 with the body drawn as
   outside battle need the permanent name copy (`docs/WIDE_MONSTER_IDS.md` phase 6). The overlay builds the same with
   the switch on.
 - S3 only for now. On the JP disc the game's words are Japanese and the mockups' own words English (code text).
-- A four-digit HP touches its label (Walcuray's 2500). The main screen keeps the mockup's resistance order (Earth
-  first, icons only); the record's MAGIC row has Erth between Wnd and Lght.
+- A four-digit HP touches its label (Walcuray's 2500).
