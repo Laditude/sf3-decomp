@@ -13,8 +13,8 @@ names part out (an id past 255 then shows the empty text). The text is never kep
 
 Layout (version 1, SPEC_BLOCK_BYTES = 0xE00 bytes, the whole file, so 1ST's part load of that many bytes reads it all):
   +0      u32 'SPBK', u16 version 1, u16 W (the specials 0x100 .. 0x100 + W - 1 have a row)
-  +8      u16 the names' offset (0: none), then offsets / counts of the parts phases 3-4 add (attack animations, weapon
-          specials): 0 here
+  +8      u16 the names' offset (0: none), then offsets / counts of the parts phases 3-4 add (+10 / +12 attack
+          animations: 0 here; +14 / +16 the weapon specials, below)
   +24     8 zero bytes: the row of an id past 255 without one, and the empty text
   +32     the rows, 8 bytes each: u8 kinds (table A's byte 0, the trigger: 1 critical, 2 counter), s8 power1-3 (table A's
           bytes 1-3), u16 status flags (bit i: the status list LISTS[i] of specials.py holds it), u16 effect descriptor
@@ -22,12 +22,17 @@ Layout (version 1, SPEC_BLOCK_BYTES = 0xE00 bytes, the whole file, so 1ST's part
   names   (+8's offset, right after the rows) W names of 34 bytes, special 0x100 + w's at w: u16 text codes, 0-ended,
           at most 16 characters (the longest special name of the four discs, translated or not); X003 reads them for
           the marks 0x6800 + id (registry_specials.h SPEC_NAME_MSG). With names the block holds 75 rows
+  weapons (+14's offset, after the names, or the rows; +16 the count) the weapon specials past 255 (phase 3): u16 special
+          ids, a row each. An item whose modifier gives a special past 255 (kind 18, the weapon's special: S1's Dark
+          Rapier, Demon Call 0x101) takes item modifier kind 22 with the ROW as its value (item_modifier), which
+          x002_recompute reads with the switch on (registry_specials.h spec_weapon_row; 3.3)
   +0xC80  the class specials' high bits, 3 bytes a character id 0-0x7F: class special k (k = 3 x (weapon slot - 1) +
           (special - 1), the record's +0x38 + k) has bits 8-9 in byte k / 4, bits 2 x (k % 4) and up
 Problems (the builder refuses the block): a class special past 255 whose low byte is 0 (it would read as "not learnt"), a
 character whose class rows disagree on a special (SAVE_FORMAT.md 9), an id from 0x3DD to 0x3E5 (X045's voice codes), an
 id past 1023, a special past 255 a class uses without a row, more rows than the block holds, a name longer than 16
-characters (refused, never cut) or for an id with no row.
+characters (refused, never cut) or for an id with no row, a weapon special below 256 (kind 18 holds it), past 1023 or
+without a row, more than 256 weapon specials (the modifier's value is a byte), parts that run into the characters' bits.
 """
 import os, sys, csv, struct, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,6 +52,9 @@ NAMES_AT = 8                                            # SPB_NAMES: the names' 
 NAME_CODES = 17                                         # SPEC_NAME_CODES: 16 characters and the 0
 NAME_BYTES = 2 * NAME_CODES                             # SPEC_NAME_BYTES
 ROWS_MAX_NAMED = (CHAR_HI - ROWS) // (ROW_BYTES + NAME_BYTES)   # SPEC_ROWS_MAX_NAMED = 75
+WEAPONS_AT, WEAPONS_N_AT = 14, 16                       # SPB_WEAPONS, SPB_WEAPONS_N: the weapon specials' offset, count
+WEAPONS_MAX = 256                                       # an item modifier's value is a byte
+KIND_WEAPON, KIND_WIDE = 18, 22                         # item modifier kinds: the weapon's special, past 255 (SPEC_ITEM_KIND_WIDE)
 SOURCES = ('S1', 'S2', 'S3', 'PD')                      # specials.csv's <tag>_id columns: the disc a row comes from
 
 
@@ -64,9 +72,10 @@ def name_codes(name):
     return codes[:codes.index(0)] if 0 in codes else codes
 
 
-def block_bytes(rows, char_specials, names=None):
+def block_bytes(rows, char_specials, names=None, weapons=None):
     """rows {id: (kinds, power1, power2, power3, flags, descriptor)} for ids 0x100 and up; char_specials {character id:
-    [12 ids]}; names {id: text or codes} of ids 0x100 and up (None or empty: no names part) -> (the block, [problems])"""
+    [12 ids]}; names {id: text or codes} of ids 0x100 and up (None or empty: no names part); weapons [special ids past
+    255], row k = item modifier kind 22's value k (weapon_specials; None or empty: no part) -> (the block, [problems])"""
     out, bad = bytearray(BYTES), []
     wide = sorted(i for i in rows if i >= FIRST_WIDE)
     w = wide[-1] - FIRST_WIDE + 1 if wide else 0
@@ -98,6 +107,18 @@ def block_bytes(rows, char_specials, names=None):
                 bad.append(f'special {i:#x}: its name has {len(codes)} characters, the block holds {NAME_CODES - 1}'); continue
             if at + (i - FIRST_WIDE + 1) * NAME_BYTES > CHAR_HI: continue
             struct.pack_into('>%dH' % len(codes), out, at + (i - FIRST_WIDE) * NAME_BYTES, *codes)
+    if weapons:                                         # phase 3: the weapon specials (kind 22's rows), after the names
+        at = ROWS + w * ROW_BYTES + (w * NAME_BYTES if names and w else 0)
+        if len(weapons) > WEAPONS_MAX: bad.append(f'{len(weapons)} weapon specials: a modifier\'s value holds {WEAPONS_MAX}')
+        if at + 2 * len(weapons) > CHAR_HI:
+            bad.append(f'{len(weapons)} weapon specials: no room before the characters\' bits ({CHAR_HI - at} bytes left)')
+        else:
+            struct.pack_into('>HH', out, WEAPONS_AT, at, len(weapons))
+            for k, i in enumerate(weapons):
+                if i < FIRST_WIDE: bad.append(f'weapon special row {k}: {i:#x} is below 256 (item modifier kind 18 holds it)')
+                elif i > LAST or i in VOICE_CODES: bad.append(f'weapon special row {k}: {i:#x} is not a special id')
+                elif i not in rows: bad.append(f'weapon special row {k}: {i:#x} has no row')
+                struct.pack_into('>H', out, at + 2 * k, i & 0xFFFF)
     out[0:4] = MAGIC
     struct.pack_into('>HH', out, 4, VERSION, w)
     return bytes(out), bad
@@ -161,6 +182,32 @@ def from_merged(merged=None):
     return rows, chars, bad
 
 
+def weapon_specials(merged=None):
+    """the weapon specials past 255 of the merged items (items.csv: a modifier of kind 18 whose value, or a scenario's
+    value in its @TAG column, is past 255), sorted: the block's weapon table (row k = kind 22's value k)"""
+    merged = merged or os.path.join(WORK_DATA, 'merged')
+    out = set()
+    for r in csv.DictReader(open(os.path.join(merged, 'items.csv'), encoding='utf-8-sig', newline='')):
+        for k in range(1, 5):
+            kc, vc = f'mod{k}_kind', f'mod{k}_value'
+            for tag in [''] + ['@' + t for t in SOURCES]:
+                kind, val = (r.get(kc + tag) or '').strip(), (r.get(vc + tag) or '').strip()
+                if tag and kind in ('', 'same'): kind = (r.get(kc) or '').strip()
+                if tag and val in ('', 'same'): val = (r.get(vc) or '').strip()
+                if kind in ('', 'none') or val in ('', 'none'): continue
+                if num(kind) == KIND_WEAPON and num(val) >= FIRST_WIDE: out.add(num(val))
+    return sorted(out)
+
+
+def item_modifier(kind, value, weapons):
+    """an item modifier as the item row holds it: kind 18 with a special past 255 becomes kind 22 with its row of the
+    block's weapon table WEAPONS (weapon_specials); any other is itself"""
+    if kind == KIND_WEAPON and value >= FIRST_WIDE:
+        if value not in weapons: raise ValueError(f'weapon special {value:#x} is not in the block\'s weapon table')
+        return KIND_WIDE, weapons.index(value)
+    return kind, value
+
+
 def show(data):
     if data[:4] != MAGIC: return f'not a specials block (magic {data[:4]!r})'
     ver, w = struct.unpack_from('>HH', data, 4)
@@ -173,6 +220,10 @@ def show(data):
             import x5lib
             nm = ', name "' + x5lib.codes_to_text(list(struct.unpack_from('>%dH' % NAME_CODES, data, at + k * NAME_BYTES))) + '"'
         lines.append(f'  {0x100 + k:#05x}: kinds {kinds:#04x}, power {p1} {p2} {p3}, status {st}, descriptor {desc:#06x}{nm}')
+    at, n = struct.unpack_from('>HH', data, WEAPONS_AT)
+    if at:
+        lines.append('  weapon specials (item modifier kind 22): ' + ', '.join(
+            f'row {k} {struct.unpack_from(">H", data, at + 2 * k)[0]:#05x}' for k in range(n)))
     for c in range(CHARS):
         hi = [(data[CHAR_HI + 3 * c + k // 4] >> (2 * (k % 4))) & 3 for k in range(12)]
         if any(hi): lines.append(f'  character {c}: class specials\' high bits {hi}')
@@ -197,7 +248,7 @@ def main():
         bad += b
     elif a.names != 'none':
         names = csv_names(a.names)
-    data, bad2 = block_bytes(rows, chars, names)
+    data, bad2 = block_bytes(rows, chars, names, weapon_specials(a.merged))
     for b in bad + bad2: print('problem:', b)
     if bad + bad2: sys.exit(1)
     open(a.out, 'wb').write(data)

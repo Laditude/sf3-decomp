@@ -186,19 +186,28 @@ TABLES = [TABLE, MonsterAliases()]
 # master table (monster_types.csv). ONE format for the safe route's per-battle bank and the wide patch (the engine side:
 # decomp/include/registry_monsters.h, read by x012_monster_init). Big-endian.
 #
-#   +0  'MBNK'   +4 u16 version (1)   +6 u16 count   +8 u16 row size (84 in phase 4, 104 with the look columns)   +10 u16 index offset (16)
-#   +12 u16 rows offset   +14 u16 0
+#   +0  'MBNK'   +4 u16 version (1)   +6 u16 count   +8 u16 row size (84 in phase 4, 104 with the look columns, 108 with
+#   the specials' high bits)   +10 u16 index offset (16)   +12 u16 rows offset   +14 u16 0 (or the names' offset)
 #   index  count x {u16 type_id, u16 row}, sorted by type_id (rows stay in the order given: stable)
 #   rows   count x 84: +0 u16 type_id, +2 u8 legacy_id, +3 u8 0, +4 u16 flags, +6 u16 base_id, +8 76 bytes: the X019 row
 #
 # The bank FILE (the disc builder's _MBANK.BIN) is one slot of BANK_SLOT bytes per battle number (BANK_BATTLES slots), so the
 # engine reads a battle's bank with one part-file read at battle * BANK_SLOT. Fields the later phases add (name message,
-# look, sound ...) append to the row and raise the row size; the header says how big a row is.
+# look, sound ...) append to the row and raise the row size; the header says how big a row is. The row size stays a
+# multiple of 4: the look columns' s32 scale (+96) is read as a word, which the SH-2 must find aligned in every row.
 BANK_MAGIC, BANK_VERSION = b'MBNK', 1
 BANK_STATS = 84                                              # the row's first 84 bytes: phase 4 (ids, flags, the 76-byte stats row)
-BANK_ROW = 104                                               # phase 5 appends the look columns (BANK_LOOK, 20 bytes at +84)
+BANK_ROW = 108                                               # phase 5 appends the look columns (BANK_LOOK, 20 bytes at +84);
+                                                             # OPT_EXTENDED_SPECIALS phase 3 the specials' high bits (+104, 4 bytes)
 BANK_SLOT, BANK_BATTLES = 0x2000, 128
-BANK_ROWS_MAX = (BANK_SLOT - 16) // (BANK_ROW + 4)          # 75 rows in a slot (X019's rows area is 16,112 bytes)
+BANK_ROWS_MAX = (BANK_SLOT - 16) // (BANK_ROW + 4)          # 73 rows in a slot (X019's rows area is 16,112 bytes)
+# The specials' high bits (OPT_EXTENDED_SPECIALS, docs/EXTENDED_SPECIALS.md 3.2; registry_specials.h MON_ROW_SPEC_HI): at
+# +104 of a bank row, u8 = the record's +0x7F (bits 2k, 2k + 1: bits 8-9 of special k, k = 0-3), then 3 bytes 0. The stats
+# row keeps each special's low byte, so a special past 255 (S2's Tybalt: Flame Prison, 0x100) packs. x012_monster_init
+# copies it with the switch on (a row size past 104); with the switch off the engine never reads it, and a monster with a
+# special past 255 then has only its low byte (0x100 reads as 0, none)
+SPEC_HI_AT = 104
+SPEC_IDS = 0x400                                             # registry_specials.h SPEC_COUNT_WIDE: special ids 0-1023
 # The look columns (phase 5, docs/WIDE_MONSTER_IDS.md section 6's type row), at +84 of a bank row, big-endian:
 #   +84 u16 name_msg  +86 u16 sprite_sheet  +88 u16 hud_figure  +90 u16 model  +92 u16 categories (bit k: X013's list 5 + k)
 #   +94 u8 sound  +95 u8 portrait  +96 s32 scale  +100 u8 miss_kind  +101 3 bytes 0
@@ -211,7 +220,8 @@ LOOK_AT, LOOK_SIZE = BANK_STATS, 20
 LOOK_UNSET = dict(name_msg=0xFFFF, sprite_sheet=0xFFFF, hud_figure=0xFFFF, model=0xFFFF, categories=0, sound=0xFF,
                   portrait=0xFF, scale=0, miss_kind=0xFF)
 LOOK_ORDER = ('name_msg', 'sprite_sheet', 'hud_figure', 'model', 'categories', 'sound', 'portrait', 'scale', 'miss_kind')
-assert struct.calcsize(LOOK_STRUCT) == LOOK_SIZE and LOOK_AT + LOOK_SIZE == BANK_ROW
+assert struct.calcsize(LOOK_STRUCT) == LOOK_SIZE and LOOK_AT + LOOK_SIZE == SPEC_HI_AT and SPEC_HI_AT + 4 == BANK_ROW
+assert BANK_ROW % 4 == 0
 KRAKEN_SLOW = {'S3': (0xA4, 0xCA), 'S2': (0xA4, 0xA5), 'PD': (0xA4, 0x49), 'S1': ()}   # banks_build.py's list
 NEUTRAL_LEGACY = 0xFE                                        # registry_monsters.h MON_LEGACY_NEUTRAL
 
@@ -344,24 +354,43 @@ def type_look(t, master, scenario='S3'):
     return look
 
 
+def split_specials(row):
+    """a master row's specials as the record holds them: (the row with each special's low byte, the +0x7F byte of their
+    high bits). A monster has four (special1-4, k = 0-3: bits 2k, 2k + 1); special5-12 are one byte (0 on every disc).
+    Ids past 1023 are refused (docs/EXTENDED_SPECIALS.md 3.2)"""
+    row, hi = dict(row), 0
+    for k in range(12):
+        c = f'special{k + 1}'
+        v = number(row.get(c) or '0')
+        if v < 256: continue
+        if k >= 4: raise ValueError(f'{c} = {v:#x}: a monster\'s specials 5-12 are one byte')
+        if v >= SPEC_IDS: raise ValueError(f'{c} = {v:#x}: special ids are 0-{SPEC_IDS - 1:#x}')
+        row[c] = f'{v & 0xFF:#04x}'
+        hi |= (v >> 8) << (2 * k)
+    return row, hi
+
+
 def bank_rows(types, master, scenario='S3', kraken_slow=False, base=None, flags=None):
-    """[dict(type_id, legacy_id, flags, base_id, stats)] for the type ids TYPES (duplicates dropped, order kept). The
-    stats are the master row packed as an X019 record (all 76 bytes). legacy_id: the type's id on SCENARIO's disc (the
-    first, where a type has several: `ambiguous`), else the neutral id for a type with none; a type id below 256 with no
-    id on that disc is its own. kraken_slow: OPT_FIX_KRAKEN_SLOW's 20 / 20 in the parts whose Slow and Support are 0 / 0.
-    BASE and FLAGS map type id -> base type id / flag bits (variants, later: default the type itself, 0)"""
+    """[dict(type_id, legacy_id, flags, base_id, stats, spec_hi)] for the type ids TYPES (duplicates dropped, order kept).
+    The stats are the master row packed as an X019 record (all 76 bytes), each special's low byte; spec_hi the high bits of
+    the four specials (the record's +0x7F: OPT_EXTENDED_SPECIALS; 0 for a type whose specials are all below 256).
+    legacy_id: the type's id on SCENARIO's disc (the first, where a type has several: `ambiguous`), else the neutral id for
+    a type with none; a type id below 256 with no id on that disc is its own. kraken_slow: OPT_FIX_KRAKEN_SLOW's 20 / 20 in
+    the parts whose Slow and Support are 0 / 0. BASE and FLAGS map type id -> base type id / flag bits (variants, later:
+    default the type itself, 0)"""
     kraken = kraken_types(master) if kraken_slow else set()
     out, seen = [], set()
     for t in types:
         if t in seen: continue
         seen.add(t)
         if t not in master: raise ValueError(f'monster type {t:#x} is not in the master table')
-        st = bytearray(LAYOUT.pack(master[t]))
+        row, hi = split_specials(master[t])
+        st = bytearray(LAYOUT.pack(row))
         if t in kraken and st[0x3E:0x40] == bytes(2): st[0x3E:0x40] = bytes((20, 20))
         ids = disc_ids(master[t], scenario)
         legacy = ids[0] if ids else (t if t < 256 else NEUTRAL_LEGACY)
         out.append(dict(type_id=t, legacy_id=legacy, flags=(flags or {}).get(t, 0), base_id=(base or {}).get(t, t),
-                        stats=bytes(st), ambiguous=len(ids) > 1, look=type_look(t, master, scenario)))
+                        stats=bytes(st), spec_hi=hi, ambiguous=len(ids) > 1, look=type_look(t, master, scenario)))
     return out
 
 
@@ -403,6 +432,7 @@ def bank_bytes(rows, names=None):
         if r['type_id'] in names: lk['name_msg'] = NAME_MARK + r['type_id']
         out += struct.pack('>HBBHH', r['type_id'], r['legacy_id'], 0, r['flags'], r['base_id']) + r['stats']
         out += struct.pack(LOOK_STRUCT, *[lk[k] for k in LOOK_ORDER])
+        out += struct.pack('>B3x', r.get('spec_hi', 0))
     if names:
         out += bytes(names_off - len(out)) + struct.pack('>HH', len(names), 0)
         for t in sorted(names): out += struct.pack('>HH%dH' % NAME_CODES, t, 0, *name_codes(names[t]))
@@ -422,7 +452,8 @@ def parse_names(data):
 
 
 def parse_bank(data):
-    """-> [dict(type_id, legacy_id, flags, base_id, stats)] in row order, and the index [(type_id, row)] (read back)"""
+    """-> [dict(type_id, legacy_id, flags, base_id, stats, look, spec_hi)] in row order (look and spec_hi when the rows
+    have them), and the index [(type_id, row)] (read back)"""
     magic, ver, n, rsize, ix, ro, _ = struct.unpack_from('>4sHHHHHH', data, 0)
     if magic != BANK_MAGIC or ver != BANK_VERSION: raise ValueError('not a monster bank')
     rows = []
@@ -430,7 +461,8 @@ def parse_bank(data):
         o = ro + k * rsize
         t, leg, _, fl, base = struct.unpack_from('>HBBHH', data, o)
         row = dict(type_id=t, legacy_id=leg, flags=fl, base_id=base, stats=bytes(data[o + 8:o + 8 + 76]))
-        if rsize >= BANK_ROW: row['look'] = dict(zip(LOOK_ORDER, struct.unpack_from(LOOK_STRUCT, data, o + LOOK_AT)))
+        if rsize >= SPEC_HI_AT: row['look'] = dict(zip(LOOK_ORDER, struct.unpack_from(LOOK_STRUCT, data, o + LOOK_AT)))
+        if rsize > SPEC_HI_AT: row['spec_hi'] = data[o + SPEC_HI_AT]
         rows.append(row)
     return rows, [struct.unpack_from('>HH', data, ix + 4 * k) for k in range(n)]
 

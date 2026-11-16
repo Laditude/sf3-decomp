@@ -68,13 +68,15 @@ static inline u8 mon_legacy_of(u16 id)
  * its first word stay), loaded after X019 when a battle starts (x012_battle_deploy) from the battle's slot of the bank file.
  *
  *   +0  u32 magic 'MBNK'      +4  u16 version (1)      +6  u16 count
- *   +8  u16 row size (104)    +10 u16 index offset     +12 u16 rows offset      +14 u16 0
+ *   +8  u16 row size (108)    +10 u16 index offset     +12 u16 rows offset      +14 u16 0 (or the names' offset)
  *   index  count x {u16 type_id, u16 row}, sorted by type_id (a binary search)
- *   rows   count x 104 bytes (phase 5): +0 u16 type_id, +2 u8 legacy_id, +3 0, +4 u16 flags, +6 u16 base_id, +8 the 76-byte stats
- *          row, +84 the 20 look columns (below)
+ *   rows   count x 108 bytes: +0 u16 type_id, +2 u8 legacy_id, +3 0, +4 u16 flags, +6 u16 base_id, +8 the 76-byte stats
+ *          row, +84 the 20 look columns (phase 5, below), +104 u8 the specials' high bits (OPT_EXTENDED_SPECIALS: the
+ *          record's +0x7F, registry_specials.h MON_ROW_SPEC_HI), 3 bytes 0. The row size stays a multiple of 4 (the look
+ *          columns' s32 scale is read as a word)
  *
  * A battle's slot is MON_BANK_SLOT bytes at battle * MON_BANK_SLOT in the file MON_BANK_FILE; 60 units at most make
- * 60 rows, 6.2 KB (a bank holds 75 rows at most, 7.8 KB), and X019's rows area is 16,112 bytes, so a slot never runs past it. */
+ * 60 rows, 6.6 KB (a bank holds 73 rows at most, 8 KB), and X019's rows area is 16,112 bytes, so a slot never runs past it. */
 #define MON_BANK_MAGIC          0x4D424E4Bu             /* 'MBNK' */
 #define MON_BANK_SLOT           0x2000                  /* bytes a battle's slot takes (4 sectors) */
 #define MON_BANK_BATTLES        128                     /* the slots: the battle flags 0x380-0x3FF */
@@ -126,7 +128,7 @@ static inline const u8 *mon_bank_row(const u8 *bank, u16 id)
 #define MON_LOOK_ADDR           0x060F9000
 #endif
 #define MON_LOOK_MAGIC          0x4D4C4F4Bu             /* 'MLOK' */
-#define MON_LOOK_MAX            75                      /* a bank's rows (tools/data/monsters.py BANK_ROWS_MAX), so no row's look is dropped */
+#define MON_LOOK_MAX            75                      /* at least a bank's rows (tools/data/monsters.py BANK_ROWS_MAX, 73), so no row's look is dropped */
 #define MON_LOOK_AT             84                      /* the bank row's look columns */
 typedef struct {
     u16 key, name_msg, sprite, hud, model, cats;
