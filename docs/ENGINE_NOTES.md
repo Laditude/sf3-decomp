@@ -4639,3 +4639,29 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   (0x1E), 0x1F and 0x22 use other spells' pictures (0x11, 0x12, 0x14).
 - **X004.BIN carries the Bestiary**: the dead X004 (above) keeps its place and size on the disc; with the switch the
   builder writes the overlay there (12,464 bytes, padded), so the disc's layout and every file's sectors stay.
+
+### The other scenarios' HQs (16 Nov 2026, the Bestiary for all games)
+
+- **S2's HQ is S3's**: S2HONJ.MPD has the same bookcase model (5 polygons on textures 30, 31, 32, 31, 31; the back is
+  polygon 1, vertices 4 5 6 7, facing -z) at the same event cells (28, 29) and (29, 29), type 3 id 15, plus (28, 28) and
+  (29, 28) type 0 id 15, which no talk entry names. Its 13 HQ scene files (X1S_WJI, X12BALJI, X1DUSJI, X1LINE_H,
+  X1ANAJI, X1STAJI, X1ELBEJI, X1S_WJI5, X1S_EJI, X1AIROJI, X1SWA_JI, X1STJI, X1BLANJI) have the bookcase's talk entry
+  `{0x0003, 0x080F, ...}` with the same records handler ("Will you consult the biographical encyclopedia?", S2's file
+  numbers), but not always first in its table (X1LINE_H entry 10, X1S_WJI5 entries 1, 3, 14, 16, 18), and X1DUSJI's and
+  X1ELBEJI's tables give it who 0x000F on the disc: no facing check, so those two ask from any side. X1BLANJI and
+  X1S_WJI share the handler as a scene-library function. Talk entries are 12 bytes ({u16 kind, u16 who, u16 condition,
+  u16 0, u32 action}).
+- **S1's HQ has no bookcase**: HONJIN.MPD (S1's 8 HQ scenes: X1JIN01, X1STRI_H, X1OBAJIN, X1RAIL_H, X1RINJIN, X1ASPI_H,
+  X1OBHONJ, X1MARO_H) has no bookcase model and no type 3 cell; its only examine cell is (27, 32), type 4 id 1, which
+  X1STRI_H's and X1ASPI_H's tables name (S2HONJ has it too, unnamed). S1 has no records bookcase at all (X025's
+  entries exist for S2, S3 and the PD).
+- **The PD has no HQ**: its scenes are the Mode Select's (the menus, the viewer, the Special Battles on PD_MAP.MPD).
+- **Relinked modules move internal functions**: the scenario builds' relinked modules (relink_modules.py, Definitive S1 /
+  S2) put every function at a new address and keep only the export stubs: a caller of a function no export reaches
+  must take its place from the build's map (X003's glyph maker 0x06038CA8 is at 0x060385E4 on the 14 Nov S2 image,
+  0x060385E0 in the 15 Nov relink; X017's icon 0x0608A28C at 0x0608A0F4). The original's place there is the middle of
+  another function: the Bestiary hit an illegal instruction (vector 4, 1ST's handler loop at 0x0601B3B2). Data past a
+  module's code region (X003's window slots 0x0603BEC0, X013's lists 0x06086C98, X017's 0x0608E8C8) stays. Packed
+  builds keep both functions in place (their manifest lists each function's address).
+- **A bank's battle block is not in memory in the field**: X008 has 0x06054500 there (banks.h), so a field reader of the
+  bank's alias pairs reads them from the bank's X007 file (its sectors 15-16: the block at file offset 0x7F00).

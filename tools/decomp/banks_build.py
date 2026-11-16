@@ -37,7 +37,7 @@ after S3's files. The S1 bank file is built from the S1 disc and the port's numb
 _SB0000.BIN: rows, file map, per-front maps, NPC, leader and actor faces, the new game, the face table, X033's start
 rows); none of SF3X's code.
 """
-import os, re, sys, json, glob, struct, shutil, argparse, subprocess, filecmp, tempfile
+import os, re, sys, csv, json, glob, struct, shutil, argparse, subprocess, filecmp, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'emu'))
@@ -88,7 +88,7 @@ def use_scenario(name):
     global SCEN, SC, PORT, OUT_BANKS, NEW_FILES, LAYER
     SCEN, SC = name, SCENARIOS[name]
     PORT = os.path.join(WORK, 'port', SC['port'])
-    OUT_BANKS = os.path.join(BANKS, SC['out'])
+    OUT_BANKS = os.environ.get('BANKS_FILES') or os.path.join(BANKS, SC['out'])   # (BANKS_FILES: a test's own folder)
     NEW_FILES = SC['new_files']
     LAYER = os.path.join(BANKS, 'layer', *([] if name == 'S1' else [name]))   # its bank file's id (BANK_FILE_<S>)
 BATTLE_ADDR, BATTLE_END = 0x0605C400, 0x0605C608     # banks.h BANK_BATTLE_ADDR; X007's code region ends there
@@ -363,8 +363,9 @@ def fresh_new():
     # the relinked modules. Their changes are additive (the scene tools import hybrid and keep working); the scene analysis
     # (scenes.py) stays frozen. The three files' own sibling imports are refreshed with them (classify_check, which
     # relink_modules imports; disasm and paths come from other folders); a new import of any other tools/decomp file
-    # must be added here (15 Nov 2026 review)
-    for f in ('hybrid.py', 'relink_modules.py', 'build_modules.py', 'classify_check.py'):
+    # must be added here (15 Nov 2026 review). option_index.py: hybrid.py loads it by path since 4ebea8d (16 Nov 2026: a
+    # copy without it stopped every scene and module build)
+    for f in ('hybrid.py', 'relink_modules.py', 'build_modules.py', 'classify_check.py', 'option_index.py'):
         shutil.copy2(os.path.join(ROOT, 'tools', 'decomp', f), os.path.join(NEW, 'tools', 'decomp', f))
     dst = os.path.join(NEW, 'decomp')
     if os.path.exists(dst): shutil.rmtree(dst)
@@ -624,7 +625,46 @@ def plan():
     for k, n in enumerate(s1):
         if k < len(reuse): ids[n] = reuse[k]
         else: ids[n] = nxt; nxt += 1
+    if bestiary_on(): ids[BESTIARY_FILE[SCEN]] = nxt; nxt += 1     # after every other file: the switch moves no id
     return ids, reuse, s1, nxt
+
+
+# ---- the HQ Bestiary (switch HQ_BESTIARY, docs/BESTIARY.md; 16 Nov 2026) --------------------------------------------
+# Definitive S2's own Bestiary: the overlay with S2's chapters (tools/data/bestiary.py --scenario S2, then
+# tools/decomp/bestiary_build.py with the relinked modules' places) as a file of its own after the port's, which its bank
+# swaps in for file 0x1C7 (X004.BIN, S3's carrier), and S2's HQ map (the port's copy) with the bookcase's back showing
+# books. S1 has no bookcase and the PD no HQ (the user's design calls): nothing is built for them
+BESTIARY_FILE = {'S2': '_S2X004.BIN'}
+BESTIARY_HQ = {'S2': 'S2HONJ.MPD'}
+
+
+def bestiary_on():
+    return 'HQ_BESTIARY' in on_switches() and SCEN in BESTIARY_FILE
+
+
+def bestiary_files(j, names, rep):
+    """the scenario's Bestiary file (OUT_BANKS/<BESTIARY_FILE>) and its HQ map: {port file name: the patched map}"""
+    out = os.path.join(OUT_BANKS, 'bestiary')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    hq = BESTIARY_HQ[SCEN]
+    rows_ = list(csv.DictReader(open(os.path.join(WORK, 'data', SCEN, 'scenes.csv'), encoding='utf-8')))
+    src = {int(r['mpd'], 16) for r in rows_ if r['mpd_name'] == hq}
+    if len(src) != 1: sys.exit(f'{SCEN}: {hq} is not one file of its scene table ({src})')
+    port_id = j['file_maps'][SCEN][src.pop()]
+    if port_id < FIRST_NEW or port_id not in names: sys.exit(f'{SCEN}: {hq} is not a port file of its own ({port_id})')
+    mpd = names[port_id]
+    data = os.path.join(ROOT, 'tools', 'data', 'bestiary.py')
+    ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)}
+    for cmd, log in (([data, '--scenario', SCEN, '--out', out], 'data.log'),
+                     ([data, 'mpd', '--scenario', SCEN, '--src', os.path.join(PORT, 'mod', mpd), '--out', out], 'mpd.log'),
+                     ([os.path.join(ROOT, 'tools', 'decomp', 'bestiary_build.py'), '--data', os.path.join(out, 'bestiary_data.bin'),
+                       '--out', out, '--modules', os.path.join(BANKS, 'new_opt', 'relinked')], 'overlay.log')):
+        if run([sys.executable, '-I'] + cmd, os.path.join(out, log), ex, cwd=ROOT): sys.exit(f'the Bestiary: {os.path.join(out, log)}')
+    shutil.copyfile(os.path.join(out, 'X004.BIN'), os.path.join(OUT_BANKS, BESTIARY_FILE[SCEN]))
+    rep.append(f'HQ_BESTIARY: {BESTIARY_FILE[SCEN]} ({open(os.path.join(out, "bestiary.txt"), encoding="utf-8").read().strip()}), '
+               f'swapped for X004.BIN; {mpd} ({hq}) with the bookcase\'s back showing books')
+    return {mpd: os.path.join(out, hq)}
 
 
 def unified_to_image(ids, names):
@@ -1072,6 +1112,13 @@ def banks(a):
                if m in battle]
         sw.append((s3['BTLENKEI.DAT'], bgf))
         sw += [(s3[n], ids[v] if isinstance(v, str) else v) for n, v in sorted(whole, key=lambda x: x[0] != 'FACE64M.DAT')]
+    port_files = {}                                  # port files the image takes from elsewhere (the Bestiary's map)
+    if bestiary_on():
+        port_files = bestiary_files(j, names, rep)
+        sw.append((s3['X004.BIN'], ids[BESTIARY_FILE[SCEN]]))
+    elif 'HQ_BESTIARY' in on_switches():
+        rep.append(f'HQ_BESTIARY: nothing for {SCEN} (no bookcase: the user\'s design call, docs/BESTIARY.md)')
+    if len(sw) > 16: sys.exit(f'{SCEN}: {len(sw)} swaps, more than the layer keeps (banks.h BANK_SWAPS_MAX 16)')
     swaps = b''.join(struct.pack('>HH', a, b) for a, b in sw)
     fr = bank['fronts']
     frb = struct.pack('>HH', len(fr), 0)
@@ -1128,7 +1175,8 @@ def banks(a):
     open(os.path.join(OUT_BANKS, '_BANK0.BIN'), 'wb').write(head + portal + bytes(pad_to(HEAD + len(portal)) - HEAD - len(portal)))
     rep.append(f'S3 bank file: {HEAD + len(portal)} bytes: S3\'s own tables; portal 0x2B (after a new game) -> bank '
                f'{SC["bank"]} scene {sc} entry {en} with its new game (provisional: Complete {SCEN} has no opening menu)')
-    json.dump(dict(ids=ids, reuse=reuse, entries=nxt), open(os.path.join(OUT_BANKS, 'plan.json'), 'w'), indent=0)
+    json.dump(dict(ids=ids, reuse=reuse, entries=nxt, **({'port_files': port_files} if port_files else {})),
+              open(os.path.join(OUT_BANKS, 'plan.json'), 'w'), indent=0)
     open(os.path.join(OUT_BANKS, 'banks.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     stamp(OUT_BANKS)
     print('\n'.join(rep))
@@ -1259,6 +1307,9 @@ def image(a):
         if n.startswith('X1') and i not in reuse and os.path.exists(os.path.join(s3sc, n)): replace[n] = os.path.join(s3sc, n)
     add = {'_BANKL.BIN': os.path.join(LAYER, '_BANKL.BIN')}
     for n in NEW_FILES[1:]: add[n] = os.path.join(OUT_BANKS, n)
+    if SCEN in BESTIARY_FILE and BESTIARY_FILE[SCEN] in ids:    # the HQ Bestiary (`banks` with the switch)
+        add[BESTIARY_FILE[SCEN]] = os.path.join(OUT_BANKS, BESTIARY_FILE[SCEN])
+    add.update(pl.get('port_files', {}))
     scenes, missing = scene_files()
     scenes.update(link_scenes(scenes, rep))
     for n in ids:

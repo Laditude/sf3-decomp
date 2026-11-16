@@ -45,9 +45,17 @@
 #define x003_cursor_new     CALLF(0x06036980, u32, (u32, s32, s32, s32, s32))   /* export 32: (window, 0 a box, w, h) */
 #define x003_cursor_move    CALLF(0x0603698C, void, (u32, s32, s32, s32))   /* export 33: (cursor, x, y, colour) */
 #define x003_cursor_free    CALLF(0x06036998, void, (u32))         /* export 34 */
-#define x003_glyph          CALLF(0x06038CA8, u16 *, (u16 *, s32)) /* a 16 x 14 character texture from 13 rows */
+/* two functions no export reaches: their places in the image's builds of X003 and X017 (packed builds may move them,
+ * relinked ones do: bestiary_build.py --modules passes them; the defaults are the original's) */
+#ifndef BST_X003_GLYPH
+#define BST_X003_GLYPH      0x06038CA8
+#endif
+#ifndef BST_X017_ICON
+#define BST_X017_ICON       0x0608A28C
+#endif
+#define x003_glyph          CALLF(BST_X003_GLYPH, u16 *, (u16 *, s32)) /* a 16 x 14 character texture from 13 rows */
 /* X017 (status screens, resident in the field) */
-#define x017_icon           CALLF(0x0608A28C, s32, (u32, s32 *, s32, s32, s32, s32, s32))   /* (window, record, id, centre
+#define x017_icon           CALLF(BST_X017_ICON, s32,(u32, s32 *, s32, s32, s32, s32, s32))   /* (window, record, id, centre
                                                                       x, y, kind: 0 an item, 1 a spell, extra: 1 E) */
 #define x017_marks          CALLF(0x0608803C, s32, (u32, s32 *, s32, s32, s32, s32))   /* export 5: four level marks */
 #define x017_face_draw      CALLF(0x06088054, s32, (u32, s32 *, u32, s32, s32, s32))   /* export 7: a 64 x 64 portrait */
@@ -311,11 +319,11 @@ static void part_load(s32 file, u32 to, s32 off, s32 bytes)
 
 /* ---- the data -------------------------------------------------------------------------------------------------- */
 /* the block indexed and "met" worked out (a battle the entry is placed in has been won: flag 0x380 + its id); each
- * entry's X019 row and sprite sheets read (X019 in 6 KB parts a sector apart, X007's sectors 16-17). 0: no block, or
+ * entry's X019 row and sprite sheets read (X019 in 6 KB parts a sector apart, X007's sectors 15-17). 0: no block, or
  * more entries than the table holds */
 static s32 data_load(void)
 {
-    const u8 *b = bst_block, *p;
+    const u8 *b = bst_block, *p, *al;
     s32 c, k, i, n = 0, last = 0, off, start;
     u8 *t;
     G.chapters = 0;
@@ -347,11 +355,17 @@ static s32 data_load(void)
                 for (i = 0, t = (u8 *)BST_SHEET + off; i < BST_ROW_BYTES; i++) G.tab[k].row[i] = t[i];
         }
     }
-    part_load(BST_X007_FILE, BST_SHEET, BST_X007_OFF, 0x1000);
+    part_load(BST_X007_FILE, BST_SHEET, BST_X007_OFF, BST_X007_BYTES);
+    al = ALIASES;                       /* the map sprite: X005's alias pairs (the disc's: WIDE_MONSTER_IDS' look rows are
+                                           battle-only), or a scenario bank's own in its X007 build (as X005 export 39
+                                           takes them in its battles) */
+    off = MEM32(BST_BATTLE + 16) - 0x0605C400;
+    if (MEM32(BST_BATTLE) == BST_BATTLE_MAGIC && MEM16(BST_BATTLE + 4) - 1u < 3 && off > 0 && off < 0x208)
+        al = (const u8 *)(BST_BATTLE + off);
     for (k = 0; k < n; k++) {
-        for (c = G.ent[k][0], p = ALIASES; p[0] != 0xFF; p += 2)        /* the map sprite: X005's alias pairs (the */
-            if (p[0] == G.ent[k][0]) {                                  /* disc's: WIDE_MONSTER_IDS' look rows are */
-                c = p[1];                                               /* battle-only) */
+        for (c = G.ent[k][0], p = al; p[0] != 0xFF; p += 2)
+            if (p[0] == G.ent[k][0]) {
+                c = p[1];
                 break;
             }
         for (i = 0; i < 4; i++) {

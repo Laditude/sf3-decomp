@@ -24,12 +24,18 @@
 #define BST_ROW_OFF         0xEB0
 #define BST_ROW_BYTES       0x4C
 /* X007 (file 0x1CA, 0x06054500): the monster sprite sheets {u16 sector, u16 size / 16} x 192 at 0x0605CCE0 (the HUD
- * figures, ENEMY.CHP) and 0x0605CFE0 (the map sets, ENEMYS.CHP); its sectors 16-17 (file 0x8000-0x8FFF) read to
+ * figures, ENEMY.CHP) and 0x0605CFE0 (the map sets, ENEMYS.CHP), and a scenario bank's battle block at 0x0605C400
+ * (banks.h BankBattle: its own monster -> sprite alias pairs; Definitive S1 / S2 swap X007 for their builds, which carry
+ * it; X008 has that place in the field, so it is read from the file); its sectors 15-17 (file 0x7800-0x8FFF) read to
  * BST_SHEET when the Bestiary opens */
 #define BST_X007_FILE       0x1CA
-#define BST_X007_OFF        0x8000
-#define BST_HUD_TABLE       (BST_SHEET + 0x0605CCE0 - 0x06054500 - BST_X007_OFF)
-#define BST_MAP_TABLE       (BST_SHEET + 0x0605CFE0 - 0x06054500 - BST_X007_OFF)
+#define BST_X007_OFF        0x7800
+#define BST_X007_BYTES      0x1800
+#define BST_X007_BASE       0x06054500
+#define BST_BATTLE          (BST_SHEET + 0x0605C400 - BST_X007_BASE - BST_X007_OFF)   /* banks.h BANK_BATTLE_ADDR */
+#define BST_BATTLE_MAGIC    0x42544C42              /* 'BTLB' (banks.h BANK_BATTLE_MAGIC); +16 u32 alias_at */
+#define BST_HUD_TABLE       (BST_SHEET + 0x0605CCE0 - BST_X007_BASE - BST_X007_OFF)
+#define BST_MAP_TABLE       (BST_SHEET + 0x0605CFE0 - BST_X007_BASE - BST_X007_OFF)
 #define BST_HUD_FILE        0xC3                    /* ENEMY.CHP */
 #define BST_MAP_FILE        0xC4                    /* ENEMYS.CHP */
 

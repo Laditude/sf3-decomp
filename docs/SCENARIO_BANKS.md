@@ -1327,3 +1327,11 @@ Next: make `relink_modules` treat `[BANK_BATTLE_ADDR, hi)` of X007 as an island 
 S3 builder's packed X013 with the Definitive preset: x013_ko's FIX_COUNTER_ITEMS code made smaller, FIRE_THAW moved into a
 helper placed by the new `HELPER(addr)` mark; all 35 modules build packed with the preset. Still open: FIRE_THAW together
 with SNOW_FREEZE, a Tweak a player may tick, doesn't pack: x013_special_status needs a second helper.)
+
+16 Nov 2026 (the HQ Bestiary for S2, docs/BESTIARY.md): with `HQ_BESTIARY` among the switches, `banks --scenario S2`
+makes S2's own Bestiary file (`_S2X004.BIN`, given the id after every other file, so the switch moves no id) and the
+bank's swap of file 0x1C7 to it (13 swaps; `banks` now stops past BANK_SWAPS_MAX 16, which the layer would silently
+cut), and `image` puts it and the port's S2HONJ.MPD with the bookcase's back showing books (plan.json `port_files`) on
+the disc; for S1 it only says that S1 has no bookcase. `BANKS_FILES` names another folder for the bank files (a test's).
+Found on the way: `copy` left out `option_index.py`, which hybrid.py loads by path since 4ebea8d, so every scene and
+module build from a fresh copy stopped; `fresh_new` copies it now.

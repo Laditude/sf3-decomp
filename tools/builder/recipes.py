@@ -149,11 +149,13 @@ def build_effects(job, switches, work):
     return img
 
 
-def build_bestiary(job, switches, work, cue):
+def build_bestiary(job, switches, work, cue, modules=None):
     """the HQ Bestiary's files (switch HQ_BESTIARY, docs/BESTIARY.md), made from the player's disc data: the chapters'
     block (tools/data/bestiary.py), the overlay that goes on the disc as X004.BIN (tools/decomp/bestiary_build.py, with
-    the build's switches) and the HQ map with the bookcase's back showing books (tools/data/bestiary.py mpd, from the
-    player's Scenario 3 image). [(disc file name, path)] for decomp_image.py --file; [] when the switch is off"""
+    the build's switches and the places its engine modules (MODULES: the merged folder, else the project's packed
+    builds) give the two functions it calls that no export reaches) and the HQ map with the bookcase's back showing
+    books (tools/data/bestiary.py mpd, from the player's Scenario 3 image). [(disc file name, path)] for decomp_image.py
+    --file; [] when the switch is off"""
     if 'HQ_BESTIARY' not in {sw_name(o) for o in switches}: return []
     sys.path.insert(0, app_paths.repo_path('tools', 'disc'))
     import build_disc
@@ -164,7 +166,8 @@ def build_bestiary(job, switches, work, cue):
     py = [sys.executable, '-I']
     steps = ([app_paths.repo_path('tools', 'data', 'bestiary.py'), '--out', out],
              [app_paths.repo_path('tools', 'data', 'bestiary.py'), 'mpd', '--out', out, '--image', build_disc.parse_cue(cue)[0]['file']],
-             [app_paths.repo_path('tools', 'decomp', 'bestiary_build.py'), '--data', os.path.join(out, 'bestiary_data.bin'), '--out', out])
+             [app_paths.repo_path('tools', 'decomp', 'bestiary_build.py'), '--data', os.path.join(out, 'bestiary_data.bin'), '--out', out,
+              '--modules', modules or _work('decomp_build', 'S3', 'modules_packed')])
     for st in steps:
         if job.run(py + st, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}):
             raise Failed(wording.t('msg.build.the_bestiary_could_not_be_made'))
@@ -306,7 +309,7 @@ def s3_base_run(job, plan, ctx):
         plan['rebuilt_scenes'] = scene_names
         eff = build_effects(job, plan['switches'], work)
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
-        for name, path in build_bestiary(job, plan['switches'], work, cue):
+        for name, path in build_bestiary(job, plan['switches'], work, cue, merged):
             extra += ['--file', f'{name}={path}']
         snd = sorted(o for o in plan['switches'] if o.startswith('FIX_SND_') and '=' not in o)
         if snd:

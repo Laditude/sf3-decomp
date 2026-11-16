@@ -14,20 +14,24 @@ facts and its state, so that a fresh session can carry on.
 | 3. The screen (overlay `decomp/s3/bestiary.c`: the list, the page, the pictures) | done | 0771d15 |
 | 4. The record (STATUS / MAGIC / ITEM) | done | e2b611f |
 | 5. "Met so far" (battle-won flags) and its test (`emu/bestiary_test.py`); the catalog item available, README row, ENGINE_NOTES | done | 7d040aa |
-| 6. Earth on the main page between Wind and Light (the record's MAGIC order; the user, 16 Nov; shots in `Work/analysis/bestiary_all_games_2026-11-16`) | done | the commit "HQ Bestiary: Earth ..." |
-| 7. S1 (the user, 16 Nov: "the Bestiary for all games"): the data tool per scenario (`--scenario S1/S2/PD`), S1's lists made; S1's HQ has no bookcase: **the user's design call** (below, "S1") | lists done, the way in waits | the commit "HQ Bestiary for all games, S1 ..." |
-| 8. S2 | next | |
-| 9. The PD | | |
+| 6. Earth on the main page between Wind and Light (the record's MAGIC order; the user, 16 Nov; shots in `Work/analysis/bestiary_all_games_2026-11-16`) | done | 2d097eb |
+| 7. S1 (the user, 16 Nov: "the Bestiary for all games"): the data tool per scenario (`--scenario S1/S2/PD`), S1's lists made; S1's HQ has no bookcase: **the user's design call** (below, "S1") | lists done, the way in waits | 8931e3a |
+| 8. S2 (Definitive S2, on S3's engine): its 13 HQ scenes, its block and map, the bank's swap (`banks_build.py`), the overlay's bank alias pairs and its two internal calls placed per build; tested (below, "S2") | done | the commit "HQ Bestiary for all games, S2 ..." |
+| 9. The PD | next | |
 
 Built and tested on S3 (16 Nov 2026): the results are in `decomp/README.md`'s `HQ_BESTIARY` row, the screens against
 the mockups in `Work/analysis/bestiary_build_2026-11-16/index.html`.
 
 Next:
-- S2 (its HQ is S3's: the same bookcase at the same cells), then the PD (no HQ: the user's call).
+- The PD (no HQ: the user's call).
 - S1's way in, once the user has chosen (below).
+- Definitive S2's image with the switch through the whole scenario pipeline: `banks_build.py` (`copy`, `new modules
+  --opt`, `relink`, `new S2 --opt`, `banks`, `image`, each with `--switches ...,HQ_BESTIARY --scenario S2`); `banks`
+  stops today on the X007 room with the Definitive set (SCENARIO_BANKS.md 14), not on the Bestiary.
 - The Bestiary Trackers mod (the record's STATUS right half is kept empty for it; not asked for yet).
 - The X003 element pool (256 in the field) has about 40 left on the main screen with the JP names; with the
-  translation's longer names check it again (a 9-row list of long names is the largest user).
+  translation's longer names check it again (a 9-row list of long names is the largest user; Definitive S2's English
+  names drew in full on the pages tested, not measured).
 
 How to rebuild and test (scratch outputs under `Work/tmp/bestiary`):
 1. `python -I tools/data/bestiary.py` (the block, `Work/decomp_build/S3/bestiary/`); `python -I tools/data/bestiary.py
@@ -38,6 +42,14 @@ How to rebuild and test (scratch outputs under `Work/tmp/bestiary`):
 4. An image: `python -I tools/decomp/decomp_image.py --out PREFIX --scenes DIR --file X004.BIN=... --file
    S3HONJ.MPD=...` (the builder does 1-4 itself when the item is chosen).
 5. `python -I emu/bestiary_test.py game IMAGE.cue OUT [--enter] [--won 0x53,...]` and `states`.
+
+S2 (scratch `Work/tmp/bestiary2`): `tools/data/bestiary.py --scenario S2` (and `mpd --scenario S2 --src` the port's
+`_2M0129.MPD`); `bestiary_build.py --data ... --modules Work/banks/new_opt/relinked`; the 13 scene files with
+`OPT_SCENARIO_BANKS` need a banks copy (`banks_build.py copy --scenario S2 --copy NAME`, then its `scenes.py --disc S2
+build` with `HYBRID_EXTRA_CFLAGS="-DOPT_SCENARIO_BANKS=1 -DOPT_HQ_BESTIARY=1"`, `SCENES_CACHE=Work/banks/cache`); the
+test: `bestiary_test.py game IMAGE.cue OUT --scenario S2 --scene 51:0 --cart 4mb --build DIR --state
+Work/banks/test/s2k/after201.state`. Baselines: `Work/tmp/bestiary2/s2_base_*` (no banks) and `bk_base_*` (banks), HEAD
+2d097eb.
 
 Baselines for the switch-off checks: the 13 HQ scene files built from HEAD 09a7dd1 before any edit, default and packed,
 in `Work/tmp/bestiary/base_default` and `base_packed`.
@@ -64,7 +76,7 @@ in `Work/tmp/bestiary/base_default` and `base_packed`.
   `tools/decomp/bestiary_build.py`, with the data block from the data tool after the code. It goes on the disc in
   place of **X004.BIN** (file 0x1C7, 12,464 bytes; dead: nothing loads it, MODULES.md), padded to that size, so the
   disc's layout is unchanged. The HQ handler loads it (`s1st_load_file(0x1C7, 0x06078000)`) and calls 0x06078000.
-  Size (16 Nov 2026): 9,744 bytes (code 8,668, constants 620, the block 456), 2,720 free.
+  Size (16 Nov 2026): 9,828 bytes (code 8,752, constants 620, the block 456), 2,636 free; with S2's block (508) 9,880.
 - **RAM** (`decomp/include/bestiary.h`): the file, then its state (.bss, 2,236 bytes, to about 0x0607AED4), then the
   entries' table (each entry's X019 row and its two sheets' {sector, size}: 84 bytes, 113 entries), then a sheet's
   first sector (0x0607E800) and a frame's sectors (0x0607F000-0x0607FFFF); all only while it is open. X013 is resident
@@ -80,7 +92,7 @@ in `Work/tmp/bestiary/base_default` and `base_packed`.
 | What | From | When |
 |---|---|---|
 | Stats, spells, items, the drop, resistances, movement type | X019's monster rows (file 0x1D5, 0x4C bytes each from file offset 0xEB0), read in 6 KB parts | when it opens |
-| Sprite sheets | X007's tables of {sector, size / 16} at 0x0605CCE0 (HUD figures, ENEMY.CHP 0xC3) and 0x0605CFE0 (map sets, ENEMYS.CHP 0xC4), from X007.BIN's sectors 16-17, by X005's alias pairs (0x06041824; the disc's: WIDE_MONSTER_IDS' look rows are battle-only) | when it opens |
+| Sprite sheets | X007's tables of {sector, size / 16} at 0x0605CCE0 (HUD figures, ENEMY.CHP 0xC3) and 0x0605CFE0 (map sets, ENEMYS.CHP 0xC4), from X007.BIN's sectors 15-17, by X005's alias pairs (0x06041824; the disc's: WIDE_MONSTER_IDS' look rows are battle-only), or a scenario bank's own (its X007 build's battle block at file offset 0x7F00) | when it opens |
 | The walk, the sprite portrait | the sheet's first sector (entry, scripts, frame table) and each frame's sectors | when the cursor rests |
 | Creature categories (WEAK TO) | X013's lists at 0x06086C98 / CB8 / CDC / CF8 (u8 ids, 0-ended; X013 is resident in the field) | the record |
 | "Arrows" | movement types 5 and 6 (X013's kind-4 bonus) | the record |
@@ -136,6 +148,43 @@ followed back through the warps into scenes without a battle (S2's chapter 4: X1
 battle file with several ids (S2's Ruins: X1BTL230 is battles 230-236, X1BTL237 237-239) gives its monsters every id.
 S3's block, listing and map are byte-identical to the S3-only tool's.
 
+The overlay needs two functions no export reaches (X003's glyph maker 0x06038CA8, X017's icon 0x0608A28C): the
+scenario builds' relinked modules move every function, and the original's places crashed Definitive S2's first run
+(an illegal instruction). `bestiary_build.py --modules` takes their places from the image's module builds (a packed
+set's manifest, a relinked set's maps); the S3 builder passes its merged or packed folder (both keep them in place
+today: the S3 overlay is unchanged). Its X007 read is sectors 15-17 now (6 KB), so that a bank's battle block (its
+own alias pairs, banks.h `BankBattle`; X008 holds that place in the field) is read from the bank's X007: without one
+(S3) the pairs are X005's, as before.
+
+### S2: the HQ is S3's (built, Definitive S2)
+
+S2HONJ.MPD has S3's bookcase at the same cells (ENGINE_NOTES "The other scenarios' HQs"); its 13 HQ scenes
+(X1S_WJI, X12BALJI, X1DUSJI, X1LINE_H, X1ANAJI, X1STAJI, X1ELBEJI, X1S_WJI5, X1S_EJI, X1AIROJI, X1SWA_JI, X1STJI,
+X1BLANJI; 24 bookcase entries in their tables, 20 with the facing check) ask "Will you consult the biographical encyclopedia?" from the front. With
+`OPT_HQ_BESTIARY && OPT_SCENARIO_BANKS` (S2's scene C runs only on S3's engine; the Bestiary's S2 file comes through
+the bank) each bookcase entry's who goes to 0x000F (`DATA_AT`, wherever it is in its table) and the handler starts
+with `HQ_BOOK_SIDE()`; X1DUSJI's and X1ELBEJI's entries take any facing on the disc, so theirs is `HQ_BOOK_BACK()`
+(the back the Bestiary, the front and sides the question as before). X1S_WJI and X1BLANJI take the scene library's
+shared handler as their own function (as X1DLMA2J / X1DLMA_J). `banks_build.py banks` with the switch (S2 only)
+makes the S2 block, `_S2X004.BIN` (the overlay with it, placed after every other file so no id moves) and the bank's
+swap of file 0x1C7 to it (13 swaps of 16), and the port's S2HONJ.MPD (`_2M0129.MPD`) with the bookcase's back showing
+books; `image` puts both on the disc.
+
+S2's lists: 6 chapters (cards end them after battles 205, 209, 215, 220, 224), 20 / 12 / 18 / 28 / 17 / 26 entries;
+the Ruins' floors (230-236) list Scaven and Zombie, as Definitive S2 places them (S2's own engine swaps them per floor:
+S2_BATTLE_RULES.md case A, not built; when it is, the data tool must take its tables). "Water" (battle 218, HP 1) is
+listed by the rule (a battlefield entity with stats, as Walcuray).
+
+Tested (16 Nov 2026; shots in `Work/analysis/bestiary_all_games_2026-11-16`): switch off, the 13 files byte-identical
+to HEAD's, default and packed, with and without `OPT_SCENARIO_BANKS`; on, packed, nothing kept original. Beetle, the
+14 Nov Definitive S2 image (`Work/banks/images/s2k`, needs the cartridge) with the files patched in (the scene X1S_WJI,
+the map, and the S2 overlay in X004.BIN's place, standing in for the bank's swap; built for that image's relinked X003 /
+X017): the s2k test run's state after battle 201 (`Work/banks/test/s2k/after201.state`, real play), scene row 51 asked
+for from it (SYNTHETIC), the back examined: chapter 1 shows the 4 monsters of battle 201, the game's array equals the
+flags' answer; with battles 202-220 and 230 set by hand (SYNTHETIC): chapters 1-4 all met, 5-6 none, equal. The front
+still asks its question. `banks` itself can't run with today's relinked modules (the X007 room), so its Bestiary step
+was run alone (the file's id after every other, the same ids for the rest as without the switch, the swap, the map).
+
 ### S1: no bookcase (the user's design call)
 
 S1's HQ map (HONJIN.MPD, its 8 HQ scenes: X1JIN01, X1STRI_H, X1OBAJIN, X1RAIL_H, X1RINJIN, X1ASPI_H, X1OBHONJ,
@@ -160,5 +209,9 @@ listed as ids.
   names them by message 0x648 + id from the bank. A battle bank's wide types (ids past 255) are not listed: their names
   outside battle need the permanent name copy (`docs/WIDE_MONSTER_IDS.md` phase 6). The overlay builds the same with
   the switch on.
-- S3 only for now. On the JP disc the game's words are Japanese and the mockups' own words English (code text).
+- S3 and Definitive S2 (S1 and the PD: the user's calls). On the JP disc the game's words are Japanese and the
+  mockups' own words English (code text).
+- Definitive S2's WEAK TO reads X013's creature lists, which the S2 bank leaves as S3's (S3's ids): its battles use the
+  same lists by id (MONSTER_BANKS.md), so the record shows what the engine does, not S2's own disc.
+- Long translated names reach the list's right edge (S2's "Elbesem Temple Core").
 - A four-digit HP touches its label (Walcuray's 2500).

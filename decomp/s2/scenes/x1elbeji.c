@@ -1,6 +1,7 @@
 /* X1ELBEJI.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "hq_bestiary.h"     /* OPT_HQ_BESTIARY (Definitive S2: OPT_SCENARIO_BANKS): the bookcase's back opens the Bestiary */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -21,6 +22,9 @@ ORIG(0x0605E06C) void f_0605E06C(void)
 {
   int iVar1;
   
+#if OPT_HQ_BESTIARY && OPT_SCENARIO_BANKS
+  if (HQ_BOOK_BACK()) return;    /* the back: the Bestiary; the front and the sides: the question, as on the disc */
+#endif
   x002_cutscene_begin();
   bank_s2_file_load(0x2ea,0);
   bank_s2_file_load(0x176,0);
