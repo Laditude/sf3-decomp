@@ -4607,6 +4607,13 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   side shows (0x0609D142, the model's +0x196) as argument type 7 and calls `x014_banner(0x89D, 25)`, which sizes its window
   from X003 export 30's measure of the message, so the window fits the name. 0x8A4 and 0x922 (the skill-learnt message)
   are the battle banks' other type-7 messages.
+- (code + sh2emu, 16 Nov 2026, the Extension's phase 3) **`x002_recompute` (0x0602AB00) and the weapon special:** +0xAE is
+  cleared first, then the weapon's and the accessory's four modifiers are read in that order and a kind 18 sets +0xAE to
+  its value (read signed, stored as a byte) for units 0-59 only, so the last such modifier wins and a monster's +0xAE stays
+  0. Kinds it does not handle (0, 20 on S3's engine, 22 and up) are skipped. Checked by running the disc's X002 against the
+  C on 521 units of 8 user states and 2,000 random records (`ext_specials_recompute_test.py`). The bank row's s32 scale
+  (+96, `mon_look_put`) is read as a word, so a bank row must stay a multiple of 4 bytes long (an SH-2 address error
+  otherwise).
 - (Beetle, 16 Nov 2026) **The fan translation's S3 image (GS-9203_V1.001, the user's states) has its own X003** (it
   differs from S3JP's in `x003_expand`, among others; X013 is the same): a test that installs a switch-on X003 into those
   states by writing where RAM holds "the original" must take the image's X003 as the original, else those functions are

@@ -85,7 +85,7 @@
  *   +4      u16 version (1)
  *   +6      u16 W: the specials 0x100 .. 0x100 + W - 1 have a row
  *   +8      u16 the names' offset (phase 5), +10 / +12 the attack animations' offset / count (phase 4), +14 / +16 the
- *           weapon specials' (item modifier kind 22, phase 3); 0 while that part is not there
+ *           weapon specials' (item modifier kind 22, phase 3: u16 special ids, a row each); 0 while that part is not there
  *   +24     8 zero bytes: the row of an id past 255 without one (no kinds, no power), and the empty text
  *   +32     the rows, 8 bytes each: {u8 kinds, s8 power x 3} as a row of X013's table A (0x06086D18), then u16 status
  *           flags and u16 effect descriptor (phase 4 reads those two)
@@ -237,6 +237,24 @@ SPEC_INL void spec_set_weapon(s32 unit, u8 *r, u32 id)
 #define SPEC_WEAPON(unit, r)            spec_weapon((s32)(unit), (const u8 *)(r))
 #define SPEC_SET(unit, r, k, id)        spec_set((s32)(unit), (u8 *)(r), (s32)(k), (u32)(id))
 #define SPEC_SET_WEAPON(unit, r, id)    spec_set_weapon((s32)(unit), (u8 *)(r), (u32)(id))
+
+/* ---- the writers (phase 3) ------------------------------------------------------------------------------------------
+ * Item modifier kind 22, "weapon special past 255" (EXTENDED_SPECIALS.md 3.3): its value byte is a row of the block's
+ * weapon specials (u16 ids at +14's offset, +16 rows; tools/data/specials_block.py), as kind 17's value is a row of the
+ * weapon spells. x002_recompute reads it with the switch on (off, kind 22 is unknown and ignored, as the original ignores
+ * every kind it does not handle). A row the block does not have is special 0 (none) */
+#define SPEC_ITEM_KIND_WIDE     22
+SPEC_INL u32 spec_weapon_row(u32 row)
+{
+    u32 off = *(const u16 *)(SPEC_BLOCK + SPB_WEAPONS);
+    if (off && row < *(const u16 *)(SPEC_BLOCK + SPB_WEAPONS_N)) return *(const u16 *)(SPEC_BLOCK + off + row * 2);
+    return 0;
+}
+
+/* A monster's four specials' high bits come with its stats: the bank row's column MON_ROW_SPEC_HI (u8, the record's
+ * +0x7F as SPEC_SET leaves it; registry_monsters.h's bank, OPT_WIDE_MONSTER_IDS), which x012_monster_init copies after the
+ * stats. Without the bank (X019's own rows: every id below 256) +0x7F stays 0 */
+#define MON_ROW_SPEC_HI         104
 
 /* ---- the names (phase 5) --------------------------------------------------------------------------------------------
  * A special's name is message 0x71B + id below 256 (every text bank's, as the original) and the MARK message

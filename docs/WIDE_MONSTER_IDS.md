@@ -506,6 +506,15 @@ expected (the no-bank fallback ok); with the switch off X012 byte-identical (def
 preset, every switch with and without SCENARIO_BANKS) and the headers preprocess to the same text; all 35 modules pack with
 every switch plus this one.
 
+**The specials column (16 Nov 2026, EXTENDED_SPECIALS.md phase 3).** The bank row grows to **108 bytes**: +104 u8 the specials'
+high bits (the record's +0x7F: bits 2k, 2k + 1 = bits 8-9 of special k), then 3 bytes 0; the stats row keeps each special's low
+byte (`tools/data/monsters.py` `split_specials`), so **S2's Tybalt (Flame Prison, 0x100) packs**. `x012_monster_init` copies the
+column with OPT_EXTENDED_SPECIALS on when the bank's row size is past 104. The row size stays a multiple of 4: the look columns'
+s32 scale (+96) is read as a word (`mon_look_put`), and a row of 106 bytes (the first plan) would put it at 2 mod 4 in every
+odd row, an address error on the SH-2. A slot now holds 73 rows (`BANK_ROWS_MAX`; `MON_LOOK_MAX` stays 75). Tests:
+`wide_ids_bank_test.py` (S2 191 of 191 pack; Tybalt's full specials equal the disc's through the unified table),
+`wide_ids_look_test.py` and `wide_ids_writer_test.py` as before on the 108-byte rows.
+
 ---
 
 ## 6. The master table: one data format for the safe route and this patch

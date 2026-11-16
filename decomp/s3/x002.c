@@ -1357,7 +1357,8 @@ ORIG(0x0602D1D0) s32 x002_opening(void)
  *  - the weapon and accessory (+0x2C, +0x2E): row +6 attack, +7 defence, row flag 1 sets +0xA6 bit 0; then four
  *    {kind, value} at row +14: 1-16 add to those 16 stats; 17 a weapon spell (0x0602F734 + 5 x value: {spell, its
  *    level by weapon skill level 0-3}) to +0x2A / +0x2B, characters only, by the skill entry of the item's type;
- *    18 +0xAE = value (characters); 19 +0xAA (critical) + value; 21 +0xA6 bit 7
+ *    18 +0xAE = value (characters); 19 +0xAA (critical) + value; 21 +0xA6 bit 7 (OPT_EXTENDED_SPECIALS: 22, a weapon
+ *    special past 255, row `value` of the specials block's table; the weapon special's high bits in +0x7F bits 0-1)
  *  - a character's weapon skill: attack + 0x0602D39C[4 x weapon row +8 + skill level] (export 53 makes the entry)
  *  - statuses: +0xA7 adds +0xAC to +0x1A; +0x9C attack +15; +0xA8 attack + base attack; +0x9D > 0 (boost) / < 0
  *    (slow) defence and agility +/- base x +0x4F / +0x4E percent; +0x9B resistances +30
@@ -1365,11 +1366,17 @@ ORIG(0x0602D1D0) s32 x002_opening(void)
  *    0-200; resistances -100-100
  * then a skill entry made for the weapon's type when missing and a slot is free. Returns the index of that entry
  * when it was there, else 4 */
+#if OPT_EXTENDED_SPECIALS
+__attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* the clamps' limits as compares, not a table in .rodata */
+#endif
 ORIG(0x0602AB00) s32 x002_recompute(s32 id)
 {
     u8 *r = x002_record(id), *e, *m;
     const u8 *ws;
     s32 st[16], k, j, i, t, v, w, lv;
+#if OPT_EXTENDED_SPECIALS
+    u32 sw = 0;                     /* the weapon's special, the full id: stored after the items (kinds 18 and 22) */
+#endif
     r[0x2A] = 0;
     r[0x2B] = 0;
     for (i = 0; i < 8; i++) st[i] = r[0x14 + i];
@@ -1404,7 +1411,15 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
                         break;
                     }
             } else if (t == 18) {
+#if OPT_EXTENDED_SPECIALS
+                if (id <= 59) sw = (u8)v;                       /* the byte (v is signed) */
+#else
                 if (id <= 59) r[0xAE] = v;
+#endif
+#if OPT_EXTENDED_SPECIALS
+            } else if (t == SPEC_ITEM_KIND_WIDE) {              /* kind 22 (phase 3): row v of the block's weapon specials */
+                if (id <= 59) sw = spec_weapon_row((u8)v);
+#endif
             } else if (t == 19) {
                 r[0xAA] += v;
             } else if (OPT_FIX_ITEM_COUNTER && t == 20) {
@@ -1414,6 +1429,9 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
             }
         }
     }
+#if OPT_EXTENDED_SPECIALS
+    SPEC_SET_WEAPON(id, r, sw);     /* +0xAE, and a character's high bits of it (+0x7F bits 0-1; a monster's +0x7F kept) */
+#endif
     if (id <= 59) {
         lv = x002_skill_entry(id)[1];
         st[0] += ((s8 *)0x0602D39C)[x002_item_row(WORN(r)[0])[8] * 4 + lv];
@@ -1432,6 +1450,12 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
     }
     if (r[0x9B])
         for (i = 8; i < 16; i++) st[i] += 30;
+#if OPT_EXTENDED_SPECIALS
+    /* the same eight clamps, as a loop: shorter, the room kind 22 takes (in the packed builds this slot's tail holds
+     * x002_members, 356 bytes with FIX_SLOWDOWN, and no other part of X002 is big enough for it) */
+    for (i = 0; i < 8; i++)
+        st[i] = x002_clamp(st[i], i == 3 ? 15 : i == 5 ? 3 : i == 6 ? 10000 : i == 7 ? 200 : 250);
+#else
     st[0] = x002_clamp(st[0], 250);
     st[1] = x002_clamp(st[1], 250);
     st[2] = x002_clamp(st[2], 250);
@@ -1440,6 +1464,7 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
     st[5] = x002_clamp(st[5], 3);
     st[6] = x002_clamp(st[6], 10000);
     st[7] = x002_clamp(st[7], 200);
+#endif
     for (i = 8; i < 16; i++) {
         if (st[i] < -100) st[i] = -100;
         if (st[i] > 100) st[i] = 100;

@@ -2559,6 +2559,11 @@ ORIG(0x0607534C) void x012_monster_init(s16 unit, s16 mid)
         if (src) {
             for (i = 0; i < 75; i++) d[i] = src[MON_ROW_STATS + i];
             MON_SET_BASE(r, MON_ROW_BASE(src), MON_ROW_LEGACY(src));
+#if OPT_EXTENDED_SPECIALS
+            /* OPT_EXTENDED_SPECIALS (phase 3): its four specials' high bits (+0x7F, EXTENDED_SPECIALS.md 3.2), the bank row's
+             * column in a bank whose rows have it (the row size, +8, past it) */
+            if (*(const u16 *)(MON_BANK_BASE() + 8) > MON_ROW_SPEC_HI) r[SPEC_REC_HI] = src[MON_ROW_SPEC_HI];
+#endif
         } else
             MON_SET_ID(r, (u16)mid);
     } else {                                        /* no bank for this battle (mon_bank_load): X019's own row, as the original */

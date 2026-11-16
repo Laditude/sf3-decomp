@@ -1,10 +1,12 @@
-"""Phase 4 unit test of OPT_WIDE_MONSTER_IDS (docs/WIDE_MONSTER_IDS.md section 5): the per-battle stats bank, whole records.
+"""Phase 4 unit test of OPT_WIDE_MONSTER_IDS (docs/WIDE_MONSTER_IDS.md section 5): the per-battle stats bank, whole records;
+with OPT_EXTENDED_SPECIALS phase 3 (docs/EXTENDED_SPECIALS.md 3.2) the bank's specials column (the record's +0x7F).
 
-    python -I tools/decomp/wide_ids_bank_test.py DIR_OFF DIR_ON [DIR_OFF_KRAKEN]
+    python -I tools/decomp/wide_ids_bank_test.py DIR_OFF DIR_ON [DIR_OFF_KRAKEN] [--wide-only DIR]
 
 DIR_OFF / DIR_ON: build_modules.py outputs (X012.BIN + .ovl) built without and with --opt WIDE_MONSTER_IDS (ON also with
-FIX_KRAKEN_SLOW, as the bank writer's --kraken-slow below). DIR_OFF_KRAKEN: an output of X019 built with FIX_KRAKEN_SLOW
-(its rows carry the fix), for the S3 Kraken check.
+FIX_KRAKEN_SLOW, as the bank writer's --kraken-slow below, and with EXTENDED_SPECIALS: the specials' high bits).
+DIR_OFF_KRAKEN: an output of X019 built with FIX_KRAKEN_SLOW (its rows carry the fix), for the S3 Kraken check.
+--wide-only DIR: X012 built with WIDE_MONSTER_IDS (and FIX_KRAKEN_SLOW) but not EXTENDED_SPECIALS: it must leave +0x7F 0.
 
 For each disc (S3, PD, S2, S1) and each monster id of its X019: the ORIGINAL module's x012_monster_init (0x0607534C) runs
 on a fake X019 holding the disc's own rows, and the switch-on module's on a bank written by tools/data/monsters.py from
@@ -14,6 +16,11 @@ the rows the master table holds in the project's reference numbering (S2's spell
 failures; a row the master table cannot pack into the record's bytes is listed too). Also: a bank row read by binary search
 for every type (the index), a type the bank lacks leaves its stats 0, id 300 and 1000 get their rows and the neutral
 legacy byte, and S3's Kraken parts with OPT_FIX_KRAKEN_SLOW.
+The specials past 255 (EXTENDED_SPECIALS phase 3): a record whose bytes differ from the original's only in its four
+specials and +0x7F is equal when its full specials (the low byte | bits 2k, 2k + 1 of +0x7F) are the disc's own, read
+through the unified specials table (specials.csv's <disc>_id: S2's Tybalt, 0xC4 on the disc, is Flame Prison 0x100 in
+the master). Also: planted specials 0x100, 0x201, 0x3FF, 0x03C in one row, a bank whose rows are 104 bytes (no column:
++0x7F 0), and the --wide-only build (the column ignored).
 """
 import os, sys, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,7 +29,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
 from sh2emu import SH2
 import monsters
-from common import disc
+from common import disc, read_csv, number, WORK_DATA
 
 FUNC, BASE, REC, ROWS = 0x0607534C, 0x06070000, 0x06200000, 0x060A0EB0
 
@@ -55,11 +62,41 @@ def run(cpu, mid):
     return bytes(cpu.rb(REC + i) for i in range(0xB0))
 
 
+def unified_specials():
+    """{disc tag: {the disc's special id: the unified id}} (specials.csv)"""
+    _, rows = read_csv(os.path.join(WORK_DATA, 'merged', 'specials.csv'))
+    out = {t: {} for t in ('S1', 'S2', 'S3', 'PD')}
+    for r in rows:
+        for t in out:
+            if (r.get(t + '_id') or '').strip(): out[t].setdefault(number(r[t + '_id']), number(r['sf3sync_id']))
+    return out
+
+
+def full_specials(rec):
+    """a monster record's four specials, the full ids (registry_specials.h spec_of: the low byte | +0x7F's bits 2k, 2k + 1)"""
+    return [rec[0x38 + k] | ((rec[0x7F] >> (2 * k)) & 3) << 8 for k in range(4)]
+
+
+def narrow(bank):
+    """the same bank with 104-byte rows (no specials column: a bank written before EXTENDED_SPECIALS phase 3)"""
+    n, rsz, ix, ro = struct.unpack_from('>HHHH', bank, 6)
+    assert rsz == 108 and not struct.unpack_from('>H', bank, 14)[0]
+    out = bytearray(bank[:ro])
+    struct.pack_into('>H', out, 8, 104)
+    for k in range(n): out += bank[ro + k * rsz:ro + k * rsz + 104]
+    return bytes(out)
+
+
 def main():
-    off, on = sys.argv[1], sys.argv[2]
-    kdir = sys.argv[3] if len(sys.argv) > 3 else None
+    args = sys.argv[1:]
+    wide_only = None
+    if '--wide-only' in args:
+        i = args.index('--wide-only'); wide_only = args[i + 1]; del args[i:i + 2]
+    off, on = args[0], args[1]
+    kdir = args[2] if len(args) > 2 else None
     co, cn = machine(off), machine(on)
     master = monsters.master_types()
+    uni = unified_specials()
     bad = 0
     for tag in ('S3', 'PD', 'S2', 'S1'):
         d = disc(tag)
@@ -67,7 +104,7 @@ def main():
         raw = d.read('X019.BIN')[o:o + 76 * n]
         by = {i: t for t, r in master.items() for i in monsters.disc_ids(r, tag)}
         put(co, raw)
-        same = diffs = unpack = ambiguous = 0
+        same = diffs = unpack = ambiguous = wide = 0
         notes = []
         for mid in range(n):
             t = by[mid]
@@ -81,14 +118,25 @@ def main():
             ok = b[0x72:0x74] == bytes((t >> 8, t & 255)) and b[0x78] == rows[0]['legacy_id']
             b[0x72:0x74] = b'\0\0'
             if rows[0]['ambiguous']: ambiguous += 1; b[0x78] = a[0x78]       # another id of the same type
+            spec = [k for k in range(0xB0) if a[k] != b[k]]
             if not ok:
                 bad += 1; notes.append(f'{mid:#04x} wrong +0x72/+0x78')
             elif bytes(b) == a: same += 1
+            elif set(spec) <= {0x38, 0x39, 0x3A, 0x3B, 0x7F}:      # the specials only: equal if the full ids are the disc's
+                mine, disc_ = full_specials(b), [uni[tag].get(a[0x38 + k], a[0x38 + k]) for k in range(4)]
+                if mine == disc_ and a[0x7F] == 0:
+                    same += 1; wide += 1
+                    notes.append(f'{mid:#04x} {master[t]["name"]}: equal by the full specials {[hex(x) for x in mine]} '
+                                 f'(the disc: {[hex(a[0x38 + k]) for k in range(4)]}; +0x7F {b[0x7F]:#04x})')
+                else:
+                    bad += 1; notes.append(f'{mid:#04x} {master[t]["name"]}: specials {[hex(x) for x in mine]}, the disc '
+                                           f'unified {[hex(x) for x in disc_]}: WRONG')
             else:
                 diffs += 1
                 notes.append(f'{mid:#04x} {master[t]["name"]}: bytes ' + ','.join(f'{k:#x}' for k in range(0xB0) if a[k] != b[k]))
-        print(f'{tag}: {n} ids, {same} records equal in all 0xB0 bytes (+0x72 aside), {diffs} differ in reference-numbered '
-              f'fields, {unpack} not packable, {ambiguous} ids of a type that has several on the disc (legacy byte aside)')
+        print(f'{tag}: {n} ids, {same} records equal in all 0xB0 bytes (+0x72 aside; {wide} of them by their full specials, a '
+              f'special past 255), {diffs} differ in reference-numbered fields, {unpack} not packable, {ambiguous} ids of a '
+              f'type that has several on the disc (legacy byte aside)')
         for s in notes: print('   ', s)
         if tag in ('S3', 'PD'): bad += diffs + unpack          # the S3 and PD rows are the master's own: none may differ
     # a type the bank lacks, wide ids, the index
@@ -113,6 +161,28 @@ def main():
         r = run(cn, wide)
         ok = (r[0x72] << 8 | r[0x73]) == wide and r[0x78] == 0xFE and r[0x10:0x5B] == st[:0x4B] and r[0] == 6 and r[0xAF] == 0xFF
         print(f'wide id {wide}: +0x72 {r[0x72] << 8 | r[0x73]:#06x} +0x78 {r[0x78]:#04x} stats of Masked Monk', 'ok' if ok else 'WRONG')
+        bad += not ok
+    # the specials column (EXTENDED_SPECIALS phase 3): planted ids past 255 in one row, a bank without the column, the build
+    # without the Extension
+    row = dict(master[0x51], special1='0x100', special2='0x201', special3='0x3FF', special4='0x3C')
+    rows = monsters.bank_rows([0x51], {**master, 0x51: row})
+    put(cn, monsters.bank_bytes(rows))
+    r = run(cn, 0x51)
+    ok = full_specials(r) == [0x100, 0x201, 0x3FF, 0x3C] and r[0x7F] == 0x39 and bytes(r[0x38:0x3C]) == bytes((0, 1, 0xFF, 0x3C))
+    print(f'planted specials 0x100 0x201 0x3FF 0x3C: bytes {bytes(r[0x38:0x3C]).hex()} +0x7F {r[0x7F]:#04x}, full '
+          f'{[hex(x) for x in full_specials(r)]}', 'ok' if ok else 'WRONG')
+    bad += not ok
+    put(cn, narrow(monsters.bank_bytes(rows)))
+    r = run(cn, 0x51)
+    ok = r[0x7F] == 0 and bytes(r[0x38:0x3C]) == bytes((0, 1, 0xFF, 0x3C)) and (r[0x72] << 8 | r[0x73]) == 0x51
+    print('a bank of 104-byte rows (no specials column): +0x7F', hex(r[0x7F]), 'ok' if ok else 'WRONG')
+    bad += not ok
+    if wide_only:
+        cw = machine(wide_only)
+        put(cw, monsters.bank_bytes(rows))
+        r = run(cw, 0x51)
+        ok = r[0x7F] == 0 and bytes(r[0x38:0x3C]) == bytes((0, 1, 0xFF, 0x3C))
+        print('WIDE_MONSTER_IDS without EXTENDED_SPECIALS: the column ignored, +0x7F', hex(r[0x7F]), 'ok' if ok else 'WRONG')
         bad += not ok
     big = monsters.bank_rows(list(master)[:monsters.BANK_ROWS_MAX], master)
     put(cn, monsters.bank_bytes(big))
