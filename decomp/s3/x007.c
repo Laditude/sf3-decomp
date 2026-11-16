@@ -3091,6 +3091,10 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
  * stepped by X012's helpers (decomp/s3/x012.c, turn_strip.h) */
 #include "turn_strip.h"
 #endif
+#if OPT_MAGIC_RANGE_DISPLAY
+/* OPT_MAGIC_RANGE_DISPLAY: the C display's spell ring (X012's helper x012_spell_ring, magic_range.h) */
+#include "magic_range.h"
+#endif
 
 /* the map's free-look cursor from unit u: a ground marker (export 14; +93 17, the map object following it) and the
  * bosses (X012 export 57) marked (0x83). Each frame: GS +0x10E held moves it to the next unit listed on the front
@@ -3233,6 +3237,9 @@ chosen:
         s1st_frame_wait(1);
         x012_move_range((s16)id, 0x060B9000, 0x060BA000, 0x060B6000);
         x012_attack_overlay((s16)id, 0x060B9000, 0x060B6000);
+#if OPT_MAGIC_RANGE_DISPLAY
+        x012_spell_ring((s16)id, 0x060B9000, 0x060B6000);   /* the damage spells' reach beyond them (shown by the refresh) */
+#endif
         x006_export6(0);
         s1st_frame_wait(1);
 #if OPT_TURN_ORDER_STRIP

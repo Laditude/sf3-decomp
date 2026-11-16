@@ -9,6 +9,21 @@
 #define x003_fp_kind CALLF(0x0603882C, s32, (s32))   /* the battle's kind: 0 day, 1 indoor, 2 night (X003 HELPER) */
 #define x003_fp_sky  CALLF(0x06038740, void, (void))  /* first person's sky and ceiling (X003 HELPER) */
 #endif
+#if OPT_MAGIC_RANGE_DISPLAY
+/* OPT_MAGIC_RANGE_DISPLAY: the C display's spell ring (decomp/include/magic_range.h): while it is shown its masks are set, and a tile
+ * the range map leaves 0xFF with its bit set is tile kind 3 (MR_KIND); the range map is never written. A 3 in the map itself (none
+ * of the game's range writers makes one, but X022 loads faces at 0x060B9000 in the field) is taken as 0, out of range as the
+ * original takes it */
+#include "magic_range.h"
+#define MR_SHOWN()          MEM32(MR_MASKS)
+#define MR_MERGE(v, i)      ((v) == 0xFF ? ((MEM8(MR_BITS + ((i) >> 3)) & MEM8(MR_MASKS + ((i) & 7))) ? MR_KIND : 0xFF) \
+                             : (v) == MR_KIND ? 0 : (v))
+#define MR_RANGE_KINDS      3              /* tile kinds 1-3 are in range */
+#define MR_SHADE_LAST       29             /* shades 20-29: the spell ring's glow */
+#else
+#define MR_RANGE_KINDS      2
+#define MR_SHADE_LAST       19
+#endif
 
 #define s1st_task_add       CALLF(FN1ST(0x06010C64), s32, (u32, s32))     /* a task (function, priority) */
 #define s1st_file_load      CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded (id, destination) */
@@ -126,7 +141,12 @@
 #define s1st_CD5C           CALLF(FN1ST(0x0600CD5C), void, (s32))
 #define x002_flag_clear     CALLF(0x0602A0A8, void, (u32))         /* export 14 */
 #define x003_undim          CALLF(0x060369C8, void, (void))        /* X003 export 38 */
+#if OPT_MAGIC_RANGE_DISPLAY
+#define SHADE_RGB           shade_rgb              /* OPT_MAGIC_RANGE_DISPLAY: the 30 shade colours, x006_map_colours' own (it alone
+                                                      reads them; 0x060486A8's 20 end at export 3's hooks) */
+#else
 #define SHADE_RGB           ((u16 *)0x060486A8)    /* the 20 shade colours (0xFFFF none), past the module's end */
+#endif
 #define PULSE               0x06048698             /* s16: the light pulse's step (wave table row 0) */
 #define PULSE_DOWN          0x06048696             /* s16: 1 while it falls */
 #define PULSE_LEVEL         0x0604869A             /* s16: the wave's value at the step (a frame late) */
@@ -1367,6 +1387,15 @@ ORIG(0x06046370) void x006_map_models(void)
 ORIG(0x060463B8) void x006_request_refresh(s32 mode)
 {
     s32 m = (s8)mode;
+#if OPT_MAGIC_RANGE_DISPLAY
+    /* OPT_MAGIC_RANGE_DISPLAY: the spell ring shown by the refresh asked for just after it was marked (the C display's), dropped by
+     * any other (a range drawn anew) */
+    if (MEM32(MR_STATE) != MR_FRESH) {
+        MEM32(MR_MASKS) = 0;
+        MEM32(MR_MASKS + 4) = 0;
+    }
+    MEM32(MR_STATE) = 0;
+#endif
     MEM8(0x06048951) = 1;
     if (m != 2)
         s1st_frame_wait(1);
@@ -1562,6 +1591,9 @@ ORIG(0x06046920) void x006_map_colours(void)
     s8 lv[10], lv2[10], *sh;
     s16 tmp[4];
     u16 *d;
+#if OPT_MAGIC_RANGE_DISPLAY
+    u16 shade_rgb[30];                             /* SHADE_RGB: 0-9 move, 10-19 attack, 20-29 the spell ring */
+#endif
     st = (s8)MEM8(0x060489DC);
     if (st != 0 || MEM8(0x060489A9) == 1) {
         if (st != 1 && MEM8(0x060489A9) != 1) {
@@ -1590,6 +1622,13 @@ ORIG(0x06046920) void x006_map_colours(void)
         MEM16(PULSE) = MEMS16(PULSE) + 1;
     else
         MEM16(PULSE) = MEMS16(PULSE) - 1;
+#if OPT_MAGIC_RANGE_DISPLAY
+    /* OPT_MAGIC_RANGE_DISPLAY: while the spell ring is shown (only in X007's C display: X012 in memory) X012's x012_ring_shade takes
+     * the tile shading's step, x006_shade_tiles' with tile kind 3 (magic_range.h) */
+    if (MR_SHOWN())
+        x012_ring_shade();
+    else
+#endif
     x006_shade_tiles();
     if ((s8)MEM8(SHADE_STEP) > 0) {
         MEM16(PULSE_LEVEL) = 0;
@@ -1616,7 +1655,7 @@ ORIG(0x06046920) void x006_map_colours(void)
             lv2[k] = MEM8(0x06048680 + k);
     }
     MEM16(PULSE_LEVEL) = ((s8 *)WAVE)[MEMS16(PULSE)];
-    for (k = 0; k <= 19; k++) {
+    for (k = 0; k <= MR_SHADE_LAST; k++) {
         if (k <= 9) {
             if (lv[k] < 0) {
                 SHADE_RGB[k] = 0xFFFF;
@@ -1642,6 +1681,13 @@ ORIG(0x06046920) void x006_map_colours(void)
 #endif
             if (k == 4)
                 MEM16(0x060489E8) = SHADE_RGB[4];
+#if OPT_MAGIC_RANGE_DISPLAY
+        } else if (k >= 20) {
+            /* OPT_MAGIC_RANGE_DISPLAY: the spell ring's glow, pulsing and fading as the attack glow does (its second level, held to 15):
+             * MR_RGB's colour for that level (x012_ring_colours) */
+            w = lv2[k - 20];
+            SHADE_RGB[k] = w < 0 ? 0xFFFF : MEM16(MR_RGB + (w > 15 ? 15 : w) * 2);
+#endif
         } else {
             if (lv2[k - 10] < 0) {
                 SHADE_RGB[k] = 0xFFFF;
@@ -1732,6 +1778,11 @@ ORIG(0x06046E84) void x006_stream_init(void)
     MEM16(STREAM_BZ) = 800;
     MEM8(0x060489A8) = 10;
     MEM32(0x060489E4) = 0x060B9000;
+#if OPT_MAGIC_RANGE_DISPLAY
+    MEM32(MR_STATE) = 0;                           /* OPT_MAGIC_RANGE_DISPLAY: no spell ring on a new map */
+    MEM32(MR_MASKS) = 0;
+    MEM32(MR_MASKS + 4) = 0;
+#endif
     MEM32(0x06048998) = 0x002C0000;
     MEM32(0x060489A0) = 0x002C8000;
     MEM32(0x060489D8) = 0x002C9100;
@@ -2163,13 +2214,17 @@ ORIG(0x0604796C) void x006_view_attrs(void)
             hi = (u8)(*t >> 8);
             c = i * 16 + k;
             kind = TILE_KINDS[first + (k >> 2) * 64 + (k & 3)];
+#if OPT_MAGIC_RANGE_DISPLAY
+            /* OPT_MAGIC_RANGE_DISPLAY: a spell ring tile (kind 3) is in range, drawn as an attack reach tile (kind 2) */
+            kind = MR_MERGE(kind, first + (k >> 2) * 64 + (k & 3));
+#endif
             a = CELL_ATTRS + c * 12;
-            if (mode == 1 && (u8)(kind - 1) > 1)
+            if (mode == 1 && (u8)(kind - 1) > MR_RANGE_KINDS - 1)
                 MEM16(a + 4) = 0x142E;
             else
                 MEM16(a + 4) = 0x142C;
             if (lo == 0xFF) {
-                if ((u8)(kind - 1) > 1 || x002_flag(0x116) == 1) {
+                if ((u8)(kind - 1) > MR_RANGE_KINDS - 1 || x002_flag(0x116) == 1) {
                     n = (s16)(n - 1);
                     a[1] = 127;
                     MEM16(a + 6) = 0x7FFF;

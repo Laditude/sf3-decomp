@@ -548,6 +548,20 @@
 #define OPT_TURN_ORDER_STRIP 0
 #endif
 
+/* X007 0x06058EB8 (x007_map_look), X006 0x060463B8 (x006_request_refresh), 0x06046E84 (x006_stream_init), 0x06046920
+ * (x006_map_colours), 0x0604796C (x006_view_attrs), and five HELPERs in dead tails of X012's slots (x012_spell_ring 0x06076CCC,
+ * x012_ring_mark 0x06072638, x012_ring_colours 0x06078A38, x012_ring_shade 0x06075218, x012_ring_counts 0x06079848;
+ * decomp/include/magic_range.h): the Magic Range Display. In the free cursor's C display (the move range and attack reach of a
+ * unit), the reach of the unit's damage spells (spell kind 0, the levels its MP pays for, the farthest of them, at most 3 as
+ * weapons) round every move cell, on the cells the move and attack range leave free, in a third colour: orange (peak +14 / +10 / +7
+ * of 31), brown (+5 / -2 / -9) with COLOUR_BLIND_PALETTE; the same pulse, fade and edges as the attack glow (shades 20-29, each tile
+ * in its own kind's shades). The cells are a bitmap beside the range map, never a value 3 in it, shown from the C display's refresh
+ * until the next range is drawn; while shown, the tile shading's steps are X012's (x006_shade_tiles with a third kind), so
+ * x006_shade_tiles and its FIX_SLOWDOWN lane version are unchanged. Catalog magic-range-display (Quality of life: on by default) */
+#ifndef OPT_MAGIC_RANGE_DISPLAY
+#define OPT_MAGIC_RANGE_DISPLAY 0
+#endif
+
 /* Extended specials list (the Extension, docs/EXTENDED_SPECIALS.md): special ids past 255 (1024 proposed). The unit record
  * keeps each special's low byte where it is (+0x38-+0x43, +0xAE) and its high bits in the record's free byte +0x7F (a
  * monster's four specials, a character's weapon special); the tables, names and animations of the ids past 255 come from
