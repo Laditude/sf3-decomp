@@ -659,7 +659,10 @@ def main():
     # --standalone: the shared part is the PD's own (pd_base.shared_strings), each string's kanji codes index the table
     # of the file it comes from (origin: the PD's family bank or the bank itself), merged into one table at the end
     idmap = {}
-    for x5n in sorted(need.keys() | {i[3] for i in info}):
+    # --standalone: also the source's banks no row names whose name is one of S3's (X5BTL99: X001's combat test loads
+    # it by S3's id): the image holds them under S3's names, so they too are in S3's numbering
+    sa_extra = {n_ for n_ in banks if n_ in pd_names['names'] and fam[n_][0] != 'outlier'} if SA else set()
+    for x5n in sorted(need.keys() | {i[3] for i in info} | sa_extra):
         kind, fstart, _ = fam[x5n]
         fam_start, tname = x5port.S3_FAMILY[kind]
         src = banks[x5n]
@@ -823,6 +826,10 @@ def main():
         ids['mpd'] = put('mpd', row['mpd'], port_map(row['mpd']))
         ids['chr'] = put('chr', row['chr'], read(row['chr']))
         scene_rows.append((r, row, ids))
+    for x5n in sorted(sa_extra - {i[3] for i in info}):   # --standalone: the banks no row names (above)
+        i_ = next(e['dirindex'] for e in s2f if e['name'] == x5n)
+        s2ids[i_] = put('x5', i_, shifts[x5n])
+        rep.append(f'{x5n}: no row names it; ported as {s2ids[i_]} (its name is one of S3\'s)')
     # per-front maps (build 79): the source's X002 table of 40-byte entries {u32 scene, u8 music[4], u32 map[4],
     # u32 sheet[4]} by active force (S1's and S2's ruins fronts); S3's engine reads one such table, so
     # cart/banks.c fronts_load gives it each bank's (build_sf3x.py fronts_block). Their maps join the bank's files
