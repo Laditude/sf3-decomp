@@ -538,12 +538,27 @@ ORIG(0x06075A7C) s32 x012_is_boss(s16 unit)
     return (s[16] & 0x10) ? 1 : 0;
 }
 
+/* OPT_SCENARIO_BANKS: S2's battle 69 (X1BTL229): a character, or a monster of side 0, is looked up as the stand-in
+ * 0x84-0x8A whose record +8 names it (the scene's hook 27, X1BTL229 0x06061668, puts each of S1's characters it fields
+ * on a stand-in's cell, with its AI, side and front, takes the stand-in off and links it by +8): S2 X012 0x060760E0,
+ * which S2's slot look-up (0x06075870) and unit -> table (0x06075B1C) call first in battle 69, as S3's look-up calls
+ * the scene's hook 44 (none in S2's files: BANK_BT_SLOTS_40); S2_BATTLE_RULES.md case H */
+#if OPT_SCENARIO_BANKS
+#define S2_BATTLE69()       (BANK_BATTLE_S2 && *(s16 *)(GS + 24) == 69)
+#define S2_STANDIN(u)       do { s16 s_; if (S2_BATTLE69() && !(x012_field_u8(u, 23) && (u) > 127))           \
+                                 for (s_ = 0x84; s_ <= 0x8A; s_++)                                            \
+                                     if (x002_record_stub(s_)[8] == (u8)(u)) { (u) = s_; break; } } while (0)
+#endif
+
 /* export 66: the table (1-4) a unit was placed from: a character by the guest entries (code 91, +12 its id), a
  * monster by counting 0x80 on over the placed entries with another code above -1; -1 if none */
 ORIG(0x06075AC0) s32 x012_home_table(s16 unit)
 {
     s16 k, i, n, mon = 0, code;
     u8 *t, *e;
+#if OPT_SCENARIO_BANKS
+    S2_STANDIN(unit);                                    /* (above) */
+#endif
     for (k = 0; k <= 3; k++) {
         t = x012_table(k + 1);
         if (!t) continue;
@@ -621,6 +636,9 @@ ORIG(0x06075818) u8 *x012_slot(s16 unit)
     s32 u = BANK_BATTLE_SLOTS_40 ? unit : scene_hook44(unit);     /* OPT_SCENARIO_BANKS: no slot 44 (banks.h) */
     s16 k, i, n, code, mon;
     u8 *t, *e, *r;
+#if OPT_SCENARIO_BANKS
+    S2_STANDIN(u);                                       /* S2's battle 69 (x012_home_table) */
+#endif
     if ((s16)x012_home_table(u) != GS[0x101]) {
         r = x012_alt_slot(u, GS[0x101]);
         if (r) return r;
@@ -1790,8 +1808,16 @@ ORIG(0x0607792C) s32 x012_unit_spells(s16 unit, s16 kind, u8 *out)
         e = x002_spell_row_stub(p[0]);
         if (!(e[1] == kind || kind == 4 || (p[0] == 5 && !kind))) continue;
         if (e[3]) continue;
+#if OPT_SCENARIO_BANKS
+        /* S2's battle 69: S1's characters (0-19) leave out spell 5 and take a level-4 spell as level 3 (S2 X012
+         * 0x060779D4, 0x060779FE; S2_BATTLE_RULES.md case I) */
+        if (S2_BATTLE69() && unit <= 19 && p[0] == 5) continue;
+#endif
         out[n * 2] = p[0];
         out[n * 2 + 1] = p[1];
+#if OPT_SCENARIO_BANKS
+        if (S2_BATTLE69() && unit <= 19 && p[1] == 4) out[n * 2 + 1] = 3;
+#endif
         n++;
     }
     return n;

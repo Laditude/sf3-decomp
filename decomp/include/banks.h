@@ -457,7 +457,9 @@ typedef struct {
                                      * (16 Nov 2026) S2's own rules of battles 68 and 77 (docs/S2_BATTLE_RULES.md B-E):
                                      * battle 68's table 4 deployed from the benched (X012), its spawn point and the
                                      * whole force's sprite sets (X012, X007's list), 68's and 77's returns by round
-                                     * (X012) */
+                                     * (X012); battle 69's (section 8 there: X007's mode-7 sprite list, X012's
+                                     * stand-in look-up and S1's spells); a battle lost by the leader alone (the
+                                     * layer's bank_key_record) */
 #define BANK_BT_SLOTS_40    8       /* the bank's battle files end their slots at 40 (12 Nov 2026; S2's: S2's engine calls
                                      * none past it, and the file's own code begins where S3's files have slots 41-44):
                                      * X012's hooks 41, 43 and 44 take the answers S3's files give by default (-1; -1;
@@ -537,7 +539,8 @@ s32 bank_s1_left_out(u32 list, u32 record);
  * S3's 0x0605D6D4); the battle's extra monster kind k (X002 export 79; none in a bank without sprite sets of its own);
  * the members whose sheets a battle of front mode 0-2 loads (0, 1: the active members; 2: none, S1 and S2 the whole
  * force, benched too); a key character's
- * record for X007's defeat checks (0, 20, 31, 7: in S1's battles one not deployed reads as standing) */
+ * record for X007's defeat checks (0, 20, 31, 7: in S1's battles one not deployed reads as standing, in S2's every one
+ * but the leader) */
 const u8 *bank_sound_pairs(void);
 s32 bank_extra_monster(s32 k);
 s32 bank_sheet_members(s32 mode, s16 *list);
