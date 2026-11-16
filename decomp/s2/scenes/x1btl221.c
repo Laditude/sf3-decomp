@@ -715,7 +715,18 @@ ORIG(0x0605F1CC) void f_0605F1CC(void)
     if (iVar1 == -1) break;
     iVar1 = x002_force_nibble_get(iVar1 << 2);
     if (((short)iVar1 == 2) || ((short)iVar1 == 10)) {
+#if OPT_FIX_PRISON_GLITCH
+      /* option FIX_PRISON_GLITCH, the user, 16 Nov 2026 ("Overflow to HQ also"): a prisoner whose things come back only
+       * here (flag 0x2A0+index clear) is marked as the field's reclaim marks one (f_0605E830), so the victory slot
+       * (f_0605EA7C) sends what didn't fit his bag (the reclaim's stash) to HQ as it does for the others; the original
+       * left it in the backup record, lost */
+      iVar1 = ((s32 (*)())f_0605E50C)((int)*psVar3);
+      if ((ushort)iVar1 != 0xffff) {
+        x002_flag_set(iVar1 + 0x2a0);
+      }
+#else
       ((s32 (*)())f_0605E50C)((int)*psVar3);
+#endif
     }
     iVar2 = iVar2 + 1;
   } while (iVar2 < 0xd);

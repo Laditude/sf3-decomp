@@ -4629,7 +4629,11 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   - (planted test, 16 Nov 2026) The victory slot's depot loop sends only the stash of prisoners whose flag 0x2A0+index is
     set. 0x0605F1CC runs the merge for the others too but sets no flag, so a prisoner given his things back only at victory
     loses what didn't fit. When the bag can't hold everything, the merge keeps the Saraband Key (0xE5) in the bag and
-    stashes one of the backup's own items in its place. Option FIX_PRISON_GLITCH makes Egress and defeat merge as well.
+    stashes one of the backup's own items in its place. Option FIX_PRISON_GLITCH makes Egress and defeat merge as well,
+    and (16 Nov 2026, the user: "Overflow to HQ also") has 0x0605F1CC set the flag of each prisoner it gives back to,
+    as the field's reclaim (0x0605E830, flag 0x2A0 + the merge's returned index) does, so the victory slot's depot loop
+    sends his stash too. The stash is non-empty only when his bag was full, so an item HQ refuses (its count at 9, or 99
+    for a rare item) is left out at victory, in the original as with the option.
 - (code, 16 Nov 2026, the Extension's phases 2 and 6) **`x013_specials` takes units above 59 for monsters** (`unit > 59`:
   base 0, the first four slots), not units from 0x80: a character past 59 (the Extra characters' ids) would list its
   slots 0-3 as a monster's four, whatever its weapon and skill levels. Its candidates are the current weapon type's
