@@ -20,8 +20,8 @@ Inputs: Work/data/merged/battle_units.csv and battle_extra_sets.csv (the placeme
 monster sets: every table and front, reinforcements included), Work/data/<S>/scenes.csv (each battle file's battle ids:
 S2's Ruins floors share a file, so a file may have several), monsters.csv (levels, for the order), warps.csv (which
 battle leads into a title card's scene), the player's scene files (S3: Work/S3/scenes; the others:
-Work/decomp_build/<S>/originals: the copies of the title-card function) and the scene C (decomp/<s>/scenes: the cards'
-numbers).
+Work/decomp_build/<S>/originals: the copies of the title-card function), the scene C (decomp/<s>/scenes: the cards'
+numbers) and, for S2, its X012 (Work/S2/X012.BIN: the Ruins' per-floor monster swaps, monster_swaps()).
 
 The block (big-endian; decomp/include/bestiary.h reads it):
   +0 u32 magic 'BSTY'; +4 u8 version 1, u8 chapters, u16 entries
@@ -150,6 +150,24 @@ def chapter_ends(scen, cards, scene_rows, warps, battles_of_file):
     return out
 
 
+def monster_swaps(scen):
+    """{battle id: {placed monster: the monster the battle gets}}: the scenario's engine swaps monsters by battle id. S2's
+    X012 0x06075354 (a monster record's init; S2_BATTLE_RULES.md case A): in battles 71-76, the Ruins' floors that share
+    X1BTL230 with battle 70, monsters 23 and 19 become the entries of two byte tables indexed by the battle id. The port
+    gives those scene rows copies of the file with the swaps applied (tools/port/port_scenes.py, the same definition,
+    SOURCES' monster_swaps), so Definitive S2 places them as the S2 disc does; read here from the scenario's own X012
+    (Work/<S>/X012.BIN, the player's disc)"""
+    sys.path.insert(0, os.path.join(REPO, 'tools', 'port'))
+    import port_scenes
+    sw = port_scenes.SOURCES.get(scen, {}).get('monster_swaps')
+    if not sw: return {}
+    lo, hi, tabs = sw
+    p = os.path.join(WORK, scen, 'X012.BIN')
+    x = open(p, 'rb').read()
+    base = int(open(p + '.setup').read().split()[1], 16)
+    return {b: {m: x[t - base + b] for m, t in tabs} for b in range(lo, hi + 1)}
+
+
 def build(scen='S3'):
     scene_rows = rows(scen, 'scenes.csv')
     battles_of_file = {}                    # a battle file's ids (S2's Ruins: one file, seven floors)
@@ -162,25 +180,30 @@ def build(scen='S3'):
     warps = rows(scen, 'warps.csv')
     cards = title_cards(scen)
     ends = chapter_ends(scen, cards, scene_rows, warps, battles_of_file)
+    swaps = monster_swaps(scen)             # S2's Ruins: each floor's own monsters (the file's are battle 70's)
+    stats = lambda u: u in mons and u <= 0xFF and int(mons[u]['max_hp'])     # no stats: the Ally Dragon's row
 
     seen = {}                       # monster -> {battles}, and its first (battle, table, slot)
     first = {}
     for r in units:
         bs = battles_of_file.get(r['file'])
-        u = int(r['unit'], 16)
-        if bs is None or u >= 0xFF00 or u in (0x5B, BARREL) or int(r['x']) == -1: continue
-        if u not in mons or u > 0xFF or not int(mons[u]['max_hp']): continue      # no stats (the Ally Dragon's row)
-        seen.setdefault(u, set()).update(bs)
-        key = (bs[0], int(r['table']), int(r['slot']))
-        if u not in first or key < first[u]: first[u] = key
+        u0 = int(r['unit'], 16)
+        if bs is None or u0 >= 0xFF00 or u0 in (0x5B, BARREL) or int(r['x']) == -1: continue
+        for b in bs:
+            u = swaps.get(b, {}).get(u0, u0)
+            if u == BARREL or not stats(u): continue
+            seen.setdefault(u, set()).add(b)
+            key = (b, int(r['table']), int(r['slot']))
+            if u not in first or key < first[u]: first[u] = key
     for r in extra:
         bs = battles_of_file.get(r['file'])
         v = int(r['value'], 16)
-        u = v & 0xFFF
-        if bs is None or not (v & 0x1000) or u == BARREL or u not in mons or u > 0xFF or not int(mons[u]['max_hp']):
-            continue
-        seen.setdefault(u, set()).update(bs)
-        if u not in first: first[u] = (bs[0], 99, 0)
+        if bs is None or not (v & 0x1000): continue
+        for b in bs:
+            u = swaps.get(b, {}).get(v & 0xFFF, v & 0xFFF)
+            if u == BARREL or not stats(u): continue
+            seen.setdefault(u, set()).add(b)
+            if u not in first: first[u] = (b, 99, 0)
     chapter = lambda b: 1 + sum(1 for e in ends if b > e)
     nch = len(ends) + 1
     lists = [[] for _ in range(nch)]

@@ -145,7 +145,10 @@ each block from the scenario's own tables (Work/data/<S>, the merged placement t
 calls), into Work/decomp_build/<S>/bestiary. The chapter rule is S3's, with three cases S3 doesn't have: a card shown in
 a battle's own file ends its chapter after that battle (S1 105 and 124, S2 215); a card no battle warps into is
 followed back through the warps into scenes without a battle (S2's chapter 4: X1UMI <- X1HNSN01 <- battle 220); and a
-battle file with several ids (S2's Ruins: X1BTL230 is battles 230-236, X1BTL237 237-239) gives its monsters every id.
+battle file with several ids (S2's Ruins: X1BTL230 is battles 230-236, X1BTL237 237-239) gives its monsters every id,
+through the engine's own swaps by battle id where the scenario has them (`monster_swaps`: S2's X012 places other
+monsters for X1BTL230's 23 and 19 on floors 231-236, S2_BATTLE_RULES.md case A; read from the scenario's X012 at the
+tables the port uses, port_scenes.py `SOURCES`).
 S3's block, listing and map are byte-identical to the S3-only tool's.
 
 The overlay needs two functions no export reaches (X003's glyph maker 0x06038CA8, X017's icon 0x0608A28C): the
@@ -170,10 +173,16 @@ makes the S2 block, `_S2X004.BIN` (the overlay with it, placed after every other
 swap of file 0x1C7 to it (13 swaps of 16), and the port's S2HONJ.MPD (`_2M0129.MPD`) with the bookcase's back showing
 books; `image` puts both on the disc.
 
-S2's lists: 6 chapters (cards end them after battles 205, 209, 215, 220, 224), 20 / 12 / 18 / 28 / 17 / 26 entries;
-the Ruins' floors (230-236) list Scaven and Zombie, as Definitive S2 places them (S2's own engine swaps them per floor:
-S2_BATTLE_RULES.md case A, not built; when it is, the data tool must take its tables). "Water" (battle 218, HP 1) is
-listed by the rule (a battlefield entity with stats, as Walcuray).
+S2's lists: 6 chapters (cards end them after battles 205, 209, 215, 220, 224), 20 / 12 / 18 / 28 / 17 / 26 entries.
+The Ruins' floors list each floor's own monsters (16 Nov 2026, evening; until then the tool gave every floor battle
+230's Scaven and Zombie): 230 Zombie and Scaven, 231 Succubus and Skeleton, 232 Hell Hound and Scissor Crab, 233
+Harpy and Hell Hound, 234 Queen Worm and Hydra, 235 Wyvern and Blood Born, 236 Cerberus and Minotaur, as the S2 disc
+and Definitive S2 place them (S2_BATTLE_RULES.md section 5: the port's per-floor copies of X1BTL230; both engines
+checked in Beetle). All of them are met earlier in the story, so the entries and chapters stay (the same 506 bytes);
+only their battle lists change (Scaven and Zombie lose 231-236, eleven monsters gain their floor, Cerberus's first
+battle is now 236). The S3, S1 and PD blocks, listings and json are byte-identical to before. No image was rebuilt
+for it: a Definitive S2 build with `HQ_BESTIARY` takes the new block at its next `banks` step. "Water" (battle 218,
+HP 1) is listed by the rule (a battlefield entity with stats, as Walcuray).
 
 Tested (16 Nov 2026; shots in `Work/analysis/bestiary_all_games_2026-11-16`): switch off, the 13 files byte-identical
 to HEAD's, default and packed, with and without `OPT_SCENARIO_BANKS`; on, packed, nothing kept original. Beetle, the
