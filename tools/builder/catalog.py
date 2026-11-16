@@ -59,7 +59,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked',
           'multi_campaign', 'default'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
-ADDS = ('items', 'characters')  # what a mod can say it adds (an Extension's auto rule names one)
+ADDS = ('items', 'characters', 'specials')  # what a mod can say it adds (an Extension's auto rule names one)
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
 

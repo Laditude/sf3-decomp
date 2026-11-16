@@ -548,4 +548,14 @@
 #define OPT_TURN_ORDER_STRIP 0
 #endif
 
+/* Extended specials list (the Extension, docs/EXTENDED_SPECIALS.md): special ids past 255 (1024 proposed). The unit record
+ * keeps each special's low byte where it is (+0x38-+0x43, +0xAE) and its high bits in the record's free byte +0x7F (a
+ * monster's four specials, a character's weapon special); the tables, names and animations of the ids past 255 come from
+ * one resident block. Phase 1 (16 Nov 2026) is the header and its accessors only (registry_specials.h: SPEC_OF,
+ * SPEC_WEAPON, SPEC_SET, SPEC_SET_WEAPON, SPEC_NAME_MSG, SPEC_COUNT): with the switch off every accessor is the original's
+ * expression, the build byte-identical. Nothing else tests it yet. An Extension: in no preset */
+#ifndef OPT_EXTENDED_SPECIALS
+#define OPT_EXTENDED_SPECIALS 0
+#endif
+
 #endif

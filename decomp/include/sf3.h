@@ -40,6 +40,7 @@ typedef signed int s32;
 
 #include "options.h"     /* named build switches, all off unless a preset turns them on */
 #include "registry_monsters.h"   /* the monster id's accessors (MON_ID ...): r[0x78] with OPT_WIDE_MONSTER_IDS off */
+#include "registry_specials.h"   /* the special id's accessors (SPEC_OF ...): r[0x38 + k] with OPT_EXTENDED_SPECIALS off */
 
 /* an entry point of original code that the disassembler doesn't find (reached only through a register, no
  * prologue) and that isn't decompiled yet: hybrid.py and funcdiff.py read ENTRY(0x...) from the C file as a function
