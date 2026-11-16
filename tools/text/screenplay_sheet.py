@@ -51,7 +51,8 @@ START = {'S1': (0x26, 1), 'S2': (0x2E, 1), 'S3': (0x2B, 4), 'PD': None}   # X002
 # header slots: field start event; battle hooks (S1's battle header has no warp slot: each hook one lower)
 FIELD_START = {'S1': 4}
 BATTLE_HOOKS = {4: 'Battle init', 5: 'Battle start', 6: 'Before a unit\'s turn', 8: 'After every action',
-                9: 'Victory', 10: 'Defeat', 11: 'Egress', 26: 'Before deployment', 27: 'After deployment'}
+                9: 'Victory', 10: 'Defeat', 11: 'Egress', 17: 'When reinforcements arrive', 26: 'Before deployment',
+                27: 'After deployment'}           # 17: X007 calls it with x012_reinforce's count; non-zero: they walk in
 GS, FS, MSG, FADE_FRAMES, CAMV = 0x0602A054, 0x0602A06C, 0x06023B04, 0x06023AF4, 0x0603CA80
 STUBS = 0x06070000                                                    # X022 (field) / X012 (battle) export stubs
 DIRS8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
@@ -1014,10 +1015,15 @@ class SceneReader:
         a &= 0xFFFFFFFF
         if a == 0xFFFFFFFF: return '(no one)'
         a &= 0xFFF
-        if a & 0x800: return f'portrait {a & 0x7FF}'
+        if a & 0x800:                                     # a portrait id: character + 60 x class tier (X002 export 67)
+            n = a & 0x7FF
+            return self.names.get(n, f'portrait {n}') if n <= 59 else f'portrait {n}'
         if a <= 59 and not disc and self.D.bridge is not None: a = self.D.bridge.char(a)
         if a <= 59: return self.names.get(a, f'character {a}')
-        if a == 60: return LEADER[self.D.tag]
+        # 60: the active group's adviser (X002 export 67 picks its portrait by the group), not the leader: S1's actor-60
+        # lines are Benetram's (battle 15's ambush: "What...?", answered "Enough with your speeches, Benetram"), S2's
+        # and S3's address the leader ("What should we do, Prince {Medion}?", "{Julian}, thieves are after ...")
+        if a == 60: return 'Benetram' if self.D.tag == 'S1' else 'Adviser (actor 60)'
         if a >= 0x80 and self.battle:
             k = a - 0x80
             mid = self.monsters[k] if k < len(self.monsters) else None
@@ -1152,14 +1158,17 @@ class SceneReader:
                     self.stmt(s[2] if v else s[3], depth, ctx); return
             self.expr_calls(s[1], depth, ctx, s[4], cond=True)
             text, flags, kind = self.cond(s[1], ctx)
+            m0 = ctx['msg']                               # each branch starts from the message before the test
             if kind == 'choice':
                 yes_first = 'Yes' in text
                 r = self.emit('Choice', 'Player chooses:', depth, f, s[4], flags=flags)
                 self.emit('Choice', 'Yes:' if yes_first else 'No:', depth + 1, f, s[4], flags=flags)
                 self.stmt(s[2], depth + 2, ctx)
                 if s[3] is not None:
+                    m1 = ctx['msg']; ctx['msg'] = m0
                     self.emit('Choice', 'No:' if yes_first else 'Yes:', depth + 1, f, s[4], flags=flags)
                     self.stmt(s[3], depth + 2, ctx)
+                    if ctx['msg'] == m0: ctx['msg'] = m1
                 return
             n0 = len(self.rows)
             self.emit('Condition', f'If {text}:', depth, f, s[4], flags=flags, raw=kind == 'raw', args=text_of(s[1]))
@@ -1167,8 +1176,10 @@ class SceneReader:
             n1 = len(self.rows)
             el = s[3]
             if el is not None:
+                m1 = ctx['msg']; ctx['msg'] = m0
                 self.emit('Condition', 'Otherwise:', depth, f, s[4])
                 self.stmt(el, depth + 1, ctx)
+                if ctx['msg'] == m0: ctx['msg'] = m1           # the otherwise said nothing: go on from the if's
                 if len(self.rows) == n1 + 1: self.rows.pop()      # an empty otherwise
             if len(self.rows) == n0 + 1: self.rows.pop()          # nothing to show inside: no condition row
             elif n1 == n0 + 1 and len(self.rows) > n1:            # only the otherwise shows something: say it so
@@ -2125,6 +2136,20 @@ COLS = [  # (header, width, machine)
 FILLS = {'Section': '1F2937', 'Scene': 'DCE6F2', 'Battle': 'F4CCCC', 'Event': 'EDEDED', 'Line': None,
          'Direction': 'F7F7F7', 'Condition': 'FFF2CC', 'Choice': 'FCE4D6', 'Transition': 'E2EFDA', 'Talk': 'E4DFEC',
          'Hand-over': 'F8CBAD', 'Step': 'BDD7EE', 'Note': 'FFFFFF'}
+# a column's row key (the plan sheet's extra columns use their header in lower case: 'Plays' -> r['plays'])
+COL_KEYS = {'Scene': 'place', 'Type': 'type', 'Who': 'who', 'Text / direction': 'text', 'Notes': 'notes',
+            'Literal names': 'literal', 'Row id': 'rowid', 'Disc': 'disc', 'Scene row': 'scene', 'Event': 'event',
+            'Call': 'call', 'Arguments': 'args', 'Bank': 'bank', 'Msg': 'msg', 'Encoded': 'encoded', 'Portrait': 'face',
+            'Flags': 'flags', 'Target': 'target', 'Files': 'files', 'Entry points': 'entry', 'Function': 'fn',
+            'Depth': 'depth', 'Source': 'src'}
+WRAP = {'Scene', 'Who', 'Notes', 'Literal names', 'Plays'}
+
+
+def cell_value(h, r):
+    k = COL_KEYS.get(h, h.lower())
+    if k == 'bank': return (r.get('bank') or '').replace('.BIN', '')
+    if k == 'fn': return f'0x{r["fn"]:08X}' if r.get('fn') is not None else ''
+    return r.get(k, '')
 
 
 class Sheet:
@@ -2168,60 +2193,65 @@ class Sheet:
         elif typ in ('Scene', 'Battle'): self.cov['scenes'] += 1
 
 
-def write_book(path, title, tabs, about, coverage):
+def write_book(path, title, tabs, about, coverage, cols=None, fills=None):
+    """the workbook; `cols` (default COLS) and `fills` (default FILLS) let the plan sheet add its columns and row
+    types. A row whose 'plays' is 'skip' is struck through in grey, '?' (not decided) in orange italics"""
     from openpyxl import Workbook
     from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
     from openpyxl.utils import get_column_letter
+    cols = cols or COLS
+    fill_map = fills or FILLS
+    jtext = [h for h, _, _ in cols].index('Text / direction') + 1
     wb = Workbook()
     A = wb.active; A.title = 'About'
     for name, sheet in tabs:
         ws = wb.create_sheet(name)
-        nread = sum(1 for _, _, m in COLS if not m)
-        for j, (h, w, m) in enumerate(COLS, start=1):
+        nread = sum(1 for _, _, m in cols if not m)
+        for j, (h, w, m) in enumerate(cols, start=1):
             c = ws.cell(1, j, h)
             c.font = Font(name='Arial', bold=True, color='FFFFFF', size=10)
             c.fill = PatternFill('solid', start_color='595959' if m else '1F4E79')
             c.alignment = Alignment(vertical='center', wrap_text=True)
             ws.column_dimensions[get_column_letter(j)].width = w
         thick = Side(style='medium', color='1F4E79')
-        ws.column_dimensions.group(get_column_letter(nread + 1), get_column_letter(len(COLS)), outline_level=1, hidden=False)
+        ws.column_dimensions.group(get_column_letter(nread + 1), get_column_letter(len(cols)), outline_level=1, hidden=False)
         ws.sheet_properties.outlinePr.summaryRight = False
         fonts = {}
-        fills = {k: PatternFill('solid', start_color=v) for k, v in FILLS.items() if v}
+        fills = {k: PatternFill('solid', start_color=v) for k, v in fill_map.items() if v}
+        mfont = Font(name='Arial', size=8, color='595959')
         for i, r in enumerate(sheet.rows, start=2):
             typ = r.get('type', '')
-            vals = [r.get('place', ''), typ, r.get('who', ''), r.get('text', ''), r.get('notes', ''), r.get('literal', ''),
-                    r.get('rowid', ''), r.get('disc', ''), r.get('scene', ''), r.get('event', ''), r.get('call', ''),
-                    r.get('args', ''), (r.get('bank') or '').replace('.BIN', ''), r.get('msg', ''), r.get('encoded', ''), r.get('face', ''),
-                    r.get('flags', ''), r.get('target', ''), r.get('files', ''), r.get('entry', ''),
-                    f'0x{r["fn"]:08X}' if r.get('fn') is not None else '', r.get('depth', ''), r.get('src', '')]
-            for j, v in enumerate(vals, start=1):
+            for j, (h, _, _) in enumerate(cols, start=1):
+                v = cell_value(h, r)
                 if v is None: v = ''
                 if isinstance(v, str) and v.startswith('='): v = "'" + v
                 ws.cell(i, j, v)
-            key = (typ, bool(r.get('raw')))
+            plays = r.get('plays') or ''
+            key = (typ, bool(r.get('raw')), plays)
             if key not in fonts:
-                if typ in ('Scene', 'Battle', 'Hand-over', 'Step'): fonts[key] = Font(name='Arial', size=10, bold=True)
-                elif typ == 'Section': fonts[key] = Font(name='Arial', size=12, bold=True, color='FFFFFF')
-                elif typ == 'Direction': fonts[key] = Font(name='Arial', size=9, italic=True,
-                                                          color='A0522D' if r.get('raw') else '7F7F7F')
-                elif typ in ('Condition', 'Choice', 'Event'): fonts[key] = Font(name='Arial', size=10, italic=typ == 'Event',
-                                                                               color='7F6000' if typ == 'Condition' else '000000')
-                elif typ == 'Transition': fonts[key] = Font(name='Arial', size=10, color='375623')
-                else: fonts[key] = Font(name='Arial', size=10)
+                if typ in ('Scene', 'Battle', 'Hand-over', 'Step', 'Chapter end'): f = dict(size=10, bold=True)
+                elif typ == 'Section': f = dict(size=12, bold=True, color='FFFFFF')
+                elif typ == 'Direction': f = dict(size=9, italic=True, color='A0522D' if r.get('raw') else '7F7F7F')
+                elif typ in ('Condition', 'Choice', 'Event'): f = dict(size=10, italic=typ == 'Event',
+                                                                       color='7F6000' if typ == 'Condition' else '000000')
+                elif typ == 'Transition': f = dict(size=10, color='375623')
+                else: f = dict(size=10)
+                if plays == 'skip': f.update(color='A6A6A6', strike=True, bold=False)
+                elif plays == '?': f.update(color='C55A11', italic=True)
+                fonts[key] = Font(name='Arial', **f)
             fnt = fonts[key]
-            fill = fills.get(typ)
+            fill = fills.get(typ) if plays != 'skip' else None
             ind = min(int(r.get('depth') or 0), 15)
-            for j in range(1, len(COLS) + 1):
+            for j, (h, _, _) in enumerate(cols, start=1):
                 c = ws.cell(i, j)
-                c.font = fnt if j <= nread else Font(name='Arial', size=8, color='595959')
+                c.font = fnt if j <= nread else mfont
                 if fill is not None and (j <= nread or typ in ('Section',)): c.fill = fill
-                if j == 4: c.alignment = Alignment(wrap_text=True, vertical='top', indent=ind)
-                elif j in (1, 3, 5, 6): c.alignment = Alignment(wrap_text=True, vertical='top')
+                if j == jtext: c.alignment = Alignment(wrap_text=True, vertical='top', indent=ind)
+                elif h in WRAP: c.alignment = Alignment(wrap_text=True, vertical='top')
                 else: c.alignment = Alignment(vertical='top')
                 if j == nread + 1: c.border = Border(left=thick)
-        ws.freeze_panes = 'E2'
-        ws.auto_filter.ref = f'A1:{get_column_letter(len(COLS))}{max(2, ws.max_row)}'
+        ws.freeze_panes = f'{get_column_letter(jtext + 1)}2'
+        ws.auto_filter.ref = f'A1:{get_column_letter(len(cols))}{max(2, ws.max_row)}'
         ws.cell(1, nread + 1).border = Border(left=thick)
     A['A1'] = title; A['A1'].font = Font(name='Arial', bold=True, size=14)
     i = 3
@@ -2234,7 +2264,7 @@ def write_book(path, title, tabs, about, coverage):
     for k, v in coverage:
         A.cell(i, 1, k).font = Font(name='Arial'); A.cell(i, 2, v).font = Font(name='Arial'); i += 1
     A.cell(i + 1, 1, 'Row colours').font = Font(name='Arial', bold=True, size=12)
-    for j, (k, v) in enumerate(FILLS.items(), start=i + 2):
+    for j, (k, v) in enumerate(fill_map.items(), start=i + 2):
         c = A.cell(j, 1, k); c.font = Font(name='Arial', color='FFFFFF' if k == 'Section' else '000000')
         if v: c.fill = PatternFill('solid', start_color=v)
     A.column_dimensions['A'].width = 26; A.column_dimensions['B'].width = 120
