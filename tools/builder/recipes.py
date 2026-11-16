@@ -466,8 +466,8 @@ SCENE_MINUTES = {'S1': 15, 'S2': 25, 'S3': 15}       # the scene builds' time on
 CACHE_KEEP = 3                                       # builds kept per kind in banks_cache
 # what the cached builds are made from, in the copy (besides each kind's C): the build tools and what they import
 BUILD_TOOLS = tuple(f'tools/decomp/{n}.py' for n in ('scenes', 'hybrid', 'relink', 'build_modules', 'relink_modules',
-                                                    'classify_check', 'classify_trace', 'option_index')) + \
-    ('tools/sh2', 'tools/disc/iso.py', 'tools/text/x5lib.py', 'emu/paths.py')
+                                                    'classify_check', 'option_index')) + \
+    ('tools/sh2', 'tools/disc/iso.py', 'tools/text/x5lib.py', 'emu/paths.py', 'emu/classify_trace.py')
 
 
 def banks_parts(scen):
@@ -702,9 +702,10 @@ def banks_run(job, plan, ctx):
                  lambda: step(['new', 'S3'], wording.t('msg.build.banks.s3_scenes', minutes=SCENE_MINUTES['S3']))[0],
                  wording.t('msg.build.banks.s3_scenes_cached'))
     if rc: fail('s3_scenes')
+    ran = []                                                         # (built now, not reused: say how many)
     rc = _cached(job, scen, keys[scen], os.path.join(banks, 'new_opt', scen),
-                 lambda: step(['new', scen, '--opt'], wording.t('msg.build.banks.scenes', scenario=sname,
-                                                                minutes=SCENE_MINUTES[scen], changes=changes))[0],
+                 lambda: ran.append(1) or step(['new', scen, '--opt'], wording.t('msg.build.banks.scenes', scenario=sname,
+                                                                                minutes=SCENE_MINUTES[scen], changes=changes))[0],
                  wording.t('msg.build.banks.scenes_cached', scenario=sname))
     log = os.path.join(banks, 'new_opt', scen, 'build.log')        # (banks_build shows only a step's last lines)
     text = open(log, encoding='utf-8', errors='replace').read() if os.path.isfile(log) else ''
@@ -718,7 +719,7 @@ def banks_run(job, plan, ctx):
             raise Failed(wording.t('msg.build.the_scene_files_files_can_t' if len(bad) != 1 else 'msg.build.the_scene_file_files_can_t_one',
                                    files=', '.join(bad), switches=', '.join(sw) or changes))
         fail('scenes')
-    if built: job.say(wording.t('msg.build.banks.scenes_built', count=built[-1], scenario=sname))
+    if built and ran: job.say(wording.t('msg.build.banks.scenes_built', count=built[-1], scenario=sname))
     # the bank files and the scenario's own builds of the battle modules, then the image (cart1st when it needs it)
     room = []
 

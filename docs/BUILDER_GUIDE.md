@@ -169,7 +169,8 @@ build record.
 **Time.** On the developer's machine (16 Nov 2026, with other builds running alongside) the first Definitive S1 build
 took 43 minutes: Scenario 3's scene files about 14 of them and Scenario 1's about 18; Scenario 2's take about 10 more. What doesn't depend on your choices (the engine with no change, Scenario 3's scene files) and the
 scenario's scene files with the same choices are kept in `<data folder>/banks_cache` by what they are built from, and
-reused: a build with other choices takes about 25 minutes, one with the same choices about 10. The last three of each are
+reused: a build with other choices takes about 25 minutes, one with the same choices about 6 (measured, 16 Nov 2026: the
+engine parts with the changes and their layout, 5 minutes, then the image). The last three of each are
 kept.
 
 **The 4 MB cartridge.** The disc's file table goes in main memory after the largest text bank when there is room:
