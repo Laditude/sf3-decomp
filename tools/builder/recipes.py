@@ -124,9 +124,11 @@ def switch_scenes(switches, discs):
     return out
 
 
-def build_effects(job, switches, work):
+def build_effects(job, switches, work, plan=None, cat=None):
     """EFFECT.BIN with the blocks whose C tests a switch that is on rebuilt with the switches (tools/decomp/effects.py
-    build, then image: the other blocks stay the original's bytes); returns its path, or None when no block is touched"""
+    build, then image: the other blocks stay the original's bytes); returns its path, or None when no block is touched.
+    A block with no room for the chosen code stops the build naming what to turn off (no_room; PLAN, CAT as
+    build_with_switches)"""
     idx = option_index()
     blocks = sorted({b for o in switches for b in (idx.get(sw_name(o)) or {}).get('effects', [])})
     if not blocks: return None
@@ -138,11 +140,15 @@ def build_effects(job, switches, work):
     job.say(wording.t('msg.build.rebuilding_count_spell_effects_blocks' if len(blocks) != 1 else 'msg.build.rebuilding_count_spell_effect_blocks_one', count=len(blocks), blocks=", ".join(blocks)))
     seen = []
     if job.run([sys.executable, '-I', tool, 'build'] + blocks, cwd=app_paths.REPO, env=env, on_line=seen.append):
-        raise Failed(wording.t('msg.build.rebuilding_the_spell_effects_stopped_with'))
+        full = [(b, ln) for ln in seen if NO_ROOM_RE.search(ln) for b in blocks if b + '.c' in ln or ln.startswith(b)]
+        raise Failed((full and no_room(list(dict(full).items()), plan, cat))
+                     or wording.t('msg.build.rebuilding_the_spell_effects_stopped_with'))
     done = [m for m in (re.match(r'(\d+) blocks? built, \d+ functions in C, \d+ moved within their block, (\d+) kept original', ln)
                         for ln in seen) if m]
     if not done or int(done[-1].group(2)):
-        raise Failed(wording.t('msg.build.a_spell_effect_could_not_be'))
+        held = sorted({ln.split()[0] for ln in seen if re.match(r'\s+E\d+ [0-9A-F]{8} C \d+ slot \d+', ln)})
+        raise Failed((held and no_room([(b, 'kept original') for b in held], plan, cat))
+                     or wording.t('msg.build.a_spell_effect_could_not_be'))
     img = os.path.join(out, 'EFFECT.BIN')
     if job.run([sys.executable, '-I', tool, 'image', '--out', img] + blocks, cwd=app_paths.REPO, env=env) or not os.path.isfile(img):
         raise Failed(wording.t('msg.build.writing_the_rebuilt_spell_effects_stopped'))
@@ -254,10 +260,38 @@ def build_scene_switches(job, switches, work, discs):
     return folders, names
 
 
-def build_with_switches(job, switches, work, discs=('S3',)):
+NO_ROOM_RE = re.compile(r'--pack|finds no place|stays original|kept original|overflow area full|no room for the jump')
+
+
+def no_room(units, plan, cat):
+    """the message for engine parts (or EFFECT.BIN blocks) the build found no room in, UNITS [(unit, the tool's reason)]:
+    for each, what the player can turn off (catalog.space_advice: the optional items, never Core's or an Extension's).
+    Nothing is turned off for the player (16 Nov 2026, the user: the builder names the item, the player decides). None
+    when there is no plan to name items from"""
+    if not plan or not cat: return None
+    import catalog
+    groups = {}                                 # the parts with the same advice: one sentence for them
+    for u, why in dict(units).items():
+        kind, ids = catalog.space_advice(cat, u, plan.get('on') or [], plan.get('locked') or [], plan.get('settings') or {}, real=True)
+        groups.setdefault((kind, tuple(ids)), []).append(u)
+    out = []
+    for (kind, ids), us in groups.items():
+        parts = [f'{u} ({catalog.unit_name(u)})' for u in us]
+        parts = parts[0] if len(parts) == 1 else ', '.join(parts[:-1]) + catalog._and() + parts[-1]
+        many = len(us) > 1
+        if kind == 'core':
+            out.append(wording.t('msg.build.no_room_core_many' if many else 'msg.build.no_room_core', parts=parts)); continue
+        names = ', '.join(cat.items[i]['name'] for i in ids if i in cat.items)
+        what = 'msg.build.no_room_this' if len(ids) == 1 else {'one': 'msg.build.no_room_one', 'all': 'msg.build.no_room_all'}.get(kind, 'msg.build.no_room_any')
+        out.append(wording.t('msg.build.no_room_many' if many else 'msg.build.no_room', parts=parts) + ' ' + wording.t(what, items=names))
+    return (' '.join(out) + ' ' + wording.t('msg.build.nothing_turned_off')) if out else None
+
+
+def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None):
     """rebuilds what the OPTIONS touch: the engine modules (merged over the project's packed ones; returns that folder,
     decomp_image.py --modules, or None when no module is touched) and the scene files of DISCS ({disc: folder},
-    decomp_image.py --scenes, and {disc: names})"""
+    decomp_image.py --scenes, and {disc: names}). PLAN and CAT (the build's plan and the catalog): a module with no room
+    for the chosen code stops the build naming the optional items to turn off (no_room)"""
     mods = switch_modules(switches)
     scenes = build_scene_switches(job, switches, work, discs)
     if not mods: return None, scenes
@@ -273,10 +307,18 @@ def build_with_switches(job, switches, work, discs=('S3',)):
                       parts=wording.t('msg.build.engine_parts' if len(mods) != 1 else 'msg.build.engine_parts_one', count=len(mods)),
                       changes=wording.t('msg.build.change_count' if len(switches) != 1 else 'msg.build.change_count_one', count=len(switches)),
                       list=", ".join(sorted(mods))))
+    failed = []
+
+    def on_line(ln):
+        f = re.match(r'(X\w+|1ST): FAILED (.*)', ln)
+        if f: failed.append((f.group(1), f.group(2)))
+        elif re.match(r'X\w+: built', ln) or ln.startswith('1ST: built'):
+            job.say(wording.t('msg.build.part_rebuilt', part=ln.split(":")[0]))
     rc = job.run([sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
-                  '--preset', preset, '--out', rebuilt] + sorted(mods), cwd=app_paths.REPO,
-                 on_line=lambda ln: job.say(wording.t('msg.build.part_rebuilt', part=ln.split(":")[0])) if re.match(r'X\w+: built', ln) or ln.startswith('1ST: built') else None)
-    if rc: raise Failed(wording.t('msg.build.rebuilding_the_engine_parts_stopped_with'))
+                  '--preset', preset, '--out', rebuilt] + sorted(mods), cwd=app_paths.REPO, on_line=on_line)
+    if rc:
+        full = [(u, why) for u, why in failed if NO_ROOM_RE.search(why)]
+        raise Failed((full and no_room(full, plan, cat)) or wording.t('msg.build.rebuilding_the_engine_parts_stopped_with'))
     man = json.load(open(os.path.join(packed, 'manifest.json')))
     new = {m['module']: m for m in json.load(open(os.path.join(rebuilt, 'manifest.json')))}
     for f in os.listdir(packed):
@@ -303,11 +345,11 @@ def s3_base_run(job, plan, ctx):
     extra = []
     if plan.get('switches'):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
-        merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',))
+        merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',), plan, ctx.get('catalog'))
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names
-        eff = build_effects(job, plan['switches'], work)
+        eff = build_effects(job, plan['switches'], work, plan, ctx.get('catalog'))
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
         for name, path in build_bestiary(job, plan['switches'], work, cue, merged):
             extra += ['--file', f'{name}={path}']

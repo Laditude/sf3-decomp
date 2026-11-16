@@ -1,11 +1,11 @@
-// Step 2, "Mods and components": the sections as categories with counts (left), a search box, the RAM / storage bars and
-// the tree table "Mod / Component | Selection | Status" (centre), and "Mod details" (right). Core rows show locked and
+// Step 2, "Mods and components": the sections as categories with counts (left), a search box, the RAM / storage bars, the
+// code space bars and the tree table "Mod / Component | Selection | Status" (centre), and "Mod details" (right). Core rows show locked and
 // Extensions show "auto". The footer holds Deselect All (never Core), Import and Export Selection and Add Custom Mod.
 
 import { h, clear, icon, highlight, pref, toast, confirmBox } from '../dom.js';
 import { store } from '../store.js';
 import { api } from '../api.js';
-import { mountBars } from './bars.js';
+import { mountBars, mountCodeBars } from './bars.js';
 import { mountModInfo, sourcePill } from './modinfo.js';
 import { statusOf, withTip, hideTip } from './common.js';
 import { t } from '../wording.js';
@@ -19,6 +19,7 @@ export function mountMods(page) {
   const showPlanned = h('input', { type: 'checkbox', checked: pref.get('showPlanned', true) });
   const count = h('span', { class: 'count small muted', 'aria-live': 'polite' });
   const bars = h('div', { class: 'tbars', role: 'group', 'aria-label': t('ui.mods.memory_and_storage') });
+  const code = h('div', { class: 'tcode', role: 'group', 'aria-label': t('ui.codespace.code_space') });
   const strip = h('div', { class: 'tstrip' });
   const body = h('div', { class: 'wt-body', role: 'treegrid', 'aria-label': t('ui.mods.mods_and_components') });
   const details = h('section', { class: 'panel wiz-details', 'aria-labelledby': 'md-h' });
@@ -27,12 +28,13 @@ export function mountMods(page) {
     h('section', { class: 'wiz-centre', 'aria-label': t('ui.common.mods') },
       h('div', { class: 'wt-search' }, h('div', { class: 'search' }, icon('search'), search),
         h('label', { class: 'check small' }, showPlanned, t('ui.mods.show_planned')), count),
-      bars, strip,
+      bars, code, strip,
       h('div', { class: 'wt-table' },
         h('div', { class: 'wt-head', role: 'row' }, h('span', { role: 'columnheader' }, t('ui.mods.mod_component')), h('span', { role: 'columnheader' }, t('ui.mods.selection')), h('span', { role: 'columnheader' }, t('ui.mods.status'))),
         body)),
     details));
   mountBars(bars);
+  mountCodeBars(code);
   mountModInfo(details);
 
   let category = pref.get('category', t('ui.mods.all'));

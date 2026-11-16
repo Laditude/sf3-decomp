@@ -797,6 +797,78 @@ def extension_reason(cat, x, mods):
     return None if not parts else (wording.t('msg.plan.name_is_needed_reason', name=x["name"], reason=_and().join(parts)), _and().join(parts))
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# code space (16 Nov 2026; the user: "show each module's code space like the RAM/Storage bars" and "when space runs out,
+# Core and Extensions always get theirs and the builder names the optional item that doesn't fit"): each engine module's
+# room for C against the code the switches add, estimated from data/codespace.json (codespace.py). Nothing is ever turned
+# off by the builder: an over-full module is a warning naming what the player can turn off (the pause dialog's "Build
+# without"), and the real build stays the final word (recipes.py reports its own refusal the same way).
+
+def unit_name(u):
+    """a code space unit's name in plain words: msg.codespace.unit.<UNIT> (an EFFECT.BIN block: msg.codespace.effect_block)"""
+    if u.startswith('E') and u[1:].isdigit(): return wording.t('msg.codespace.effect_block', block=int(u[1:]))
+    return wording.t('msg.codespace.unit.' + u)
+
+
+def space_groups(cat, on, locked, settings):
+    """(the switches of what always gets its place: Core, the Extensions, the template's own items; [(item id, [switches],
+    tier)] of the items the player can turn off, tier 1 for Core's quality of life, 0 for the optional sections)"""
+    core = (cat.sections() or [('', 0)])[0][0]
+    fixed = sorted({o for i in on if i in locked for o in item_switches(cat.items[i], (settings or {}).get(i))})
+    optional = [(i, item_switches(cat.items[i], (settings or {}).get(i)), 1 if cat.items[i]['section'] == core else 0)
+                for i in on if i not in locked and cat.items[i]['kind'] == 'mod']
+    return fixed, optional
+
+
+def space_advice(cat, unit, on, locked, settings, real=False):
+    """(kind, [item ids]) for an over-full UNIT (codespace.advise). REAL: the build itself refused, so when the estimate
+    thinks it fits, the chosen items that add code to the unit are named instead ('any', largest first)"""
+    import codespace
+    fixed, optional = space_groups(cat, on, locked, settings)
+    kind, ids = codespace.advise(unit, fixed, optional)
+    if kind == 'fits' and real:
+        rec = (codespace.data().get('units') or {}).get(unit) or {}
+        rel = [(i, codespace.keys_for(rec, sw)[0]) for i, sw, _ in optional]
+        ids = [i for i, ks in sorted(rel, key=lambda x: -codespace.cost(unit, x[1])) if ks]
+        kind = 'any' if ids else 'core'
+    return kind, ids
+
+
+def code_space(cat, on, locked, settings, switches):
+    """the plan's code space: {measured, estimate, stale: [units], units: [{id, name, touched, fits, taken, spare, room,
+    free, largest, fill, switches, by: [item ids that add code to it], advice}], issues}"""
+    import codespace
+    d = codespace.data()
+    out = {'measured': bool(d.get('units')), 'estimate': True, 'made': d.get('made'), 'units': [], 'issues': [],
+           'stale': codespace.stale(option_tests) if d.get('units') else []}
+    if not out['measured']: return out
+    est = codespace.estimate(switches, d)
+    rec = d['units']
+    sw_of = {i: item_switches(cat.items[i], (settings or {}).get(i)) for i in on}
+    for u, r in est.items():
+        row = {k: r[k] for k in ('touched', 'fits', 'taken', 'spare', 'room', 'free', 'largest', 'fill', 'switches', 'unknown', 'need')}
+        row.update(id=u, name=unit_name(u), kind=r['kind'], stuck=[f'{a:08X}' for a in r['stuck']],
+                   by=[i for i in on if codespace.keys_for(rec[u], sw_of[i])[0]])
+        if r['fits'] is False:
+            kind, ids = space_advice(cat, u, on, locked, settings)
+            row['advice'] = {'kind': kind, 'items': ids}
+            names = ', '.join(cat.items[i]['name'] for i in ids)
+            tech = (f'code space: {u} estimate (data/codespace.json, {d.get("made")}): the switches take {r["taken"]:,} of its '
+                    f'{r["spare"]:,} spare bytes; {", ".join(row["stuck"]) or "-"} carry switch code and find no place '
+                    f'(hybrid.py --pack-keep refuses); switches {", ".join(r["switches"])}')
+            if kind == 'core':
+                out['issues'].append({'level': 'warn', 'codespace': u, 'tech': tech,
+                                      'text': wording.t('msg.codespace.over_core', unit=u, name=row['name'])})
+            elif ids:
+                out['issues'].append({'level': 'warn', 'codespace': u, 'item': ids[0], 'fix': {'disable': ids[0]}, 'tech': tech,
+                                      'text': wording.t('msg.codespace.over_one' if kind == 'one' and len(ids) > 1 else
+                                                        'msg.codespace.over_this' if len(ids) == 1 else 'msg.codespace.over_all',
+                                                        unit=u, name=row['name'], items=names)})
+        out['units'].append(row)
+    out['units'].sort(key=lambda x: (not x['touched'], -x['fill'], x['id']))
+    return out
+
+
 def plan(cat, sel, env):
     """ENV: {discs: {slot: discs.identify() result}, patch: discs.patch_folder() result, output_dir,
     recipes: {name: check(plan) -> [problems]}}"""
@@ -1022,6 +1094,8 @@ def plan(cat, sel, env):
         'disc_mib': mib, 'disc_estimate': mib_est, 'regions': regions, 'emulator_target': target == 'emulator',
         'over': [wording.t('msg.plan.label_is_over_its_limit', label=x["label"].lower()) for x in lout if x.get('over') and x['id'] not in ('ram', 'save', 'disc')]})
     opts_on = sorted({o for i in on for o in item_switches(cat.items[i], settings.get(i))})
+    space = code_space(cat, on, locked, settings, opts_on)
+    issues += space.pop('issues')
     known = {'original': original_bugs_present(content, opts_on),
              'mods': [{'mod': i, 'name': cat.items[i]['name'], 'text': t} for i in on for t in cat.items[i]['known_issues']]}
     # can it build?
@@ -1051,7 +1125,7 @@ def plan(cat, sel, env):
               'fits_internal': fits_internal, 'needs_backup': fits_internal is False,
               'setting_ranges': template['setting_ranges'], 'characters': characters,
               'issues': issues, 'discs': dl, 'patch': patch, 'limits': lout, 'files': files,
-              'switches': opts_on,
+              'switches': opts_on, 'code_space': space,
               'settings': settings, 'hardware': hw, 'known_issues': known,
               'recipe': recipe, 'output_dir': env.get('output_dir'), 'output_name': template.get('output_name') or template['name']}
     if not reasons and recipe in recipes:
