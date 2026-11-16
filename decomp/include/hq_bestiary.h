@@ -14,7 +14,7 @@
  * so their front and sides keep the records question (HQ_BOOK_BACK).
  * Scenario 1 (16 Nov 2026, the user: "place a bookcase with bestiary on the back in the same place as it is in S3"):
  * S1's HQ map gets S3's bookcase at the same cells at build time (tools/data/bestiary.py s1_hq_map), but S1's 8 HQ
- * scenes have no bookcase entry in their 22 talk tables and no room for one (back to back; the packed files' free parts
+ * scenes have no bookcase entry in their 21 talk tables and no room for one (back to back; the packed files' free parts
  * are 52 bytes at most), and S1 has no records to ask about. So the cells take an event type no map of the four discs
  * uses, HQB_CELL_TYPE, and X008 itself (x008_search, x008_examine; OPT_SCENARIO_BANKS builds) opens the Bestiary when
  * the leader examines such a cell facing 0x8000 (from behind); the front and the sides find nothing (the field menu,
