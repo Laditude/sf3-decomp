@@ -102,8 +102,8 @@ SCENARIOS = {
                battles=dict(x017=0x0608E680, own_code=True, rules=1)),
     # 12 Nov 2026 (session 6): S2's battle builds (X019, X007 with its HUD and sprite-set tables and the battle block,
     # X014, X017, X023; S2's own ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP, FACE64M.DAT, BTLENKEI.DAT by swaps). Its rules flag
-    # (BANK_BT_S2_RULES): no S3 boss barrier by class id (X013); S2's special cases of battles 68-77 are not done yet
-    # (docs/S2_BATTLE_RULES.md)
+    # (BANK_BT_S2_RULES): no S3 boss barrier by class id (X013), and S2's special cases of battles 68-77 (0fdae9a, battle
+    # 69 in d569ac8; docs/S2_BATTLE_RULES.md)
     'S2': dict(port='S2bank', bd='_2B0000.BIN', bank=2, pre='_S2', ver_at=0x06078348, gold_at=0x060782EC,
                first=(20, 2, 2, 0), reuse=(1, 3), out='bankfiles_S2',
                new_files=['_BANKL.BIN', '_BANK0.BIN', '_BANK2.BIN', '_S2X033.BIN', '_S2X022.BIN',
