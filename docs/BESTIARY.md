@@ -11,8 +11,8 @@ facts and its state, so that a fresh session can carry on.
 |---|---|---|
 | 1. The data tool (`tools/data/bestiary.py`) | done | 2479be7 |
 | 2. The bookcase: its back's books (S3HONJ.MPD), the HQ scenes' examine event, the switch, the overlay's build (`tools/decomp/bestiary_build.py`, an empty overlay), the builder's step (`recipes.build_bestiary`) | done | 4b4b1a8 |
-| 3. The screen (overlay `decomp/s3/bestiary.c`: the list, the page, the pictures) | done | this commit |
-| 4. The record (STATUS / MAGIC / ITEM) | to do | |
+| 3. The screen (overlay `decomp/s3/bestiary.c`: the list, the page, the pictures) | done | 0771d15 |
+| 4. The record (STATUS / MAGIC / ITEM) | done | this commit |
 | 5. "Met so far" (battle-won flags) | to do | |
 
 Baselines for the switch-off checks: the 13 HQ scene files built from HEAD before any edit, default and packed, in
