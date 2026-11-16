@@ -4701,6 +4701,23 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   X1OBHONJ, X1MARO_H) has no bookcase model and no type 3 cell; its only examine cell is (27, 32), type 4 id 1, which
   X1STRI_H's and X1ASPI_H's tables name (S2HONJ has it too, unnamed). S1 has no records bookcase at all (X025's
   entries exist for S2, S3 and the PD).
+- **S1's HQ room is S3's without the bookcase** (16 Nov 2026, the Bestiary for S1): HONJIN.MPD (the port's _SM00AF.MPD)
+  has S2HONJ's walls exactly (70 points, 69 lines; S3HONJ's add its west doorway, points 70-73), the same exits and
+  floor, and every HQ scene's entry point is (1216, 0, 912) facing 0x8000. On the bookcase's cells (28, 29) and (29, 29)
+  S1 has two crates (model instances 38 and 39 at x 944 and 912, z 944; the crate's PDATA 0x00295DF0, attributes equal
+  to S3's crate's) inside the same wall outline (x 900-964, z 926-964) that holds S3's bookcase (instance at x 928, z
+  944): S2 and S3 replaced those two crates with it. S1's map textures end at id 29 (chunk 6 0-20, chunk 7 21-29,
+  chunks 8-10 empty from 30); S2's chunk 7 is S1's with S3's bookcase textures 30-32 (64 x 64, 48 x 32, 32 x 48 RGB)
+  appended and its chunks 8-10 start at 33: re-made from S1's and S3's maps they come out byte-identical. S1's 8 HQ
+  files hold 21 talk tables (X1JIN01 3, X1STRI_H 8, X1OBAJIN 4, X1RINJIN 2, the others 1; X1JIN01, X1STRI_H and
+  X1RINJIN also an empty default in header slot 1), chosen by story stage through X022 slot 10 in X1JIN01, X1STRI_H,
+  X1OBAJIN and X1RINJIN, the header's in the rest; back to back, none with a kind 3 entry.
+- **Event types 7, 9, 10 and 12-15 occur on no map** of the four discs (573 map files: the editor cache's and the ports';
+  0-6, 8 and 11 do). X008's search takes types 3 and 8-11 (x008_search), its regions 1, 2 and 5 (x008_region_note).
+  Type 12 is the HQ Bestiary's bookcase without a talk entry (hq_bestiary.h HQB_CELL_TYPE; S1's map, OPT_SCENARIO_BANKS).
+- **X006 skips a map model whose first PDATA pointer is negative or below 0x10000** (x006_scenery_draw: the record's
+  first halfword `<= 0`): a model is hidden by the top bit of that pointer without moving the instance table (S1's
+  second crate under the bookcase).
 - **The PD has no HQ**: its scenes are the Mode Select's (the menus, the viewer, the Special Battles on PD_MAP.MPD).
 - **Relinked modules move internal functions**: the scenario builds' relinked modules (relink_modules.py, Definitive S1 /
   S2) put every function at a new address and keep only the export stubs: a caller of a function no export reaches

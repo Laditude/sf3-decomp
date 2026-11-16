@@ -1457,3 +1457,15 @@ cut), and `image` puts it and the port's S2HONJ.MPD with the bookcase's back sho
 the disc; for S1 it only says that S1 has no bookcase. `BANKS_FILES` names another folder for the bank files (a test's).
 Found on the way: `copy` left out `option_index.py`, which hybrid.py loads by path since 4ebea8d, so every scene and
 module build from a fresh copy stopped; `fresh_new` copies it now.
+
+16 Nov 2026 (the HQ Bestiary for S1, docs/BESTIARY.md "S1"): `banks --scenario S1` with `HQ_BESTIARY` makes S1's own
+Bestiary file (`_S1X004.BIN`, the id after every other file; the bank's 13th swap) and S1's HQ map with S3's bookcase
+put in (the port's `_SM00AF.MPD` replaced, plan.json `port_files`); X008's C tests the switch (with the banks option),
+so the relinked X008 carries it. `BANKS_OPT_OUT` names a run's own switch-on folder in place of `new_opt` (with
+`BANKS_FILES`, `--copy` and `image --name`, a run with other switches leaves the shared builds as they are).
+Run (16 Nov 2026) with the 58 switches of new_opt's flags.txt plus `HQ_BESTIARY`, from a worktree of aa6c3f8: every
+step to the end (`copy`, `new modules --opt`, `relink` 34 of 34, `cart1st`, `new S1 --opt`, `banks`, `image` ->
+Work/banks/images/s1book); against the shared 16 Nov build only X008 differs among the relinked modules and none of
+the 159 S1 scene files; the bank 13 swaps; GFS's table 1,620 entries of 1,621 (one left). In Beetle (BESTIARY.md "S1"):
+boot, battles 101 and 102 won, the HQ entered, the Bestiary from the bookcase's back. Without `HQ_BESTIARY` X008's C
+preprocesses identically with the 58 switches, so the switch-off builds stay as they were.

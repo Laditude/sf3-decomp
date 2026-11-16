@@ -15,7 +15,8 @@ facts and its state, so that a fresh session can carry on.
 | 4. The record (STATUS / MAGIC / ITEM) | done | e2b611f |
 | 5. "Met so far" (battle-won flags) and its test (`emu/bestiary_test.py`); the catalog item available, README row, ENGINE_NOTES | done | 7d040aa |
 | 6. Earth on the main page between Wind and Light (the record's MAGIC order; the user, 16 Nov; shots in `Work/analysis/bestiary_all_games_2026-11-16`) | done | 2d097eb |
-| 7. S1 (the user, 16 Nov: "the Bestiary for all games"): the data tool per scenario (`--scenario S1/S2/PD`), S1's lists made; S1's HQ has no bookcase: **the user's design call** (below, "S1") | lists done, the way in waits | 8931e3a |
+| 7. S1 (the user, 16 Nov: "the Bestiary for all games"): the data tool per scenario (`--scenario S1/S2/PD`), S1's lists made | done | 8931e3a |
+| 7b. S1's way in (the user, 16 Nov: "place a bookcase with bestiary on the back in the same place as it is in S3"): S3's bookcase put into S1's HQ map at S3's cells in place of two crates, its back opening the Bestiary through X008 (S1's talk tables have no entry for it); `banks_build.py` adds S1's own Bestiary file and the map; Definitive S1 built and tested (below, "S1") | done | aa6c3f8 and the commit "HQ Bestiary, S1: Definitive S1 built and tested" |
 | 8. S2 (Definitive S2, on S3's engine): its 13 HQ scenes, its block and map, the bank's swap (`banks_build.py`), the overlay's bank alias pairs and its two internal calls placed per build; tested (below, "S2") | done | 06075c9 |
 | 9. The PD: its list made (`--scenario PD`); no HQ: **the user's design call** (below, "The PD"); the PD Standalone doesn't boot yet | list done, the way in waits | the commit "HQ Bestiary for all games, the PD ..." |
 
@@ -23,7 +24,7 @@ Built and tested on S3 (16 Nov 2026): the results are in `decomp/README.md`'s `H
 the mockups in `Work/analysis/bestiary_build_2026-11-16/index.html`.
 
 Next:
-- S1's and the PD's ways in, once the user has chosen (below).
+- The PD's way in, once the user has chosen (below; the user, 16 Nov: "Leave PD for now").
 - Definitive S2's image with the switch through the whole scenario pipeline: `banks_build.py` (`copy`, `new modules
   --opt`, `relink`, `new S2 --opt`, `banks`, `image`, each with `--switches ...,HQ_BESTIARY --scenario S2`); `banks`
   stops today on the X007 room with the Definitive set (SCENARIO_BANKS.md 14), not on the Bestiary.
@@ -184,23 +185,58 @@ flags' answer; with battles 202-220 and 230 set by hand (SYNTHETIC): chapters 1-
 still asks its question. `banks` itself can't run with today's relinked modules (the X007 room), so its Bestiary step
 was run alone (the file's id after every other, the same ids for the rest as without the switch, the swap, the map).
 
-### S1: no bookcase (the user's design call)
+### S1: S3's bookcase put in (built, Definitive S1)
+
+The user (16 Nov 2026): "place a bookcase with bestiary on the back in the same place as it is in S3. Leave PD for now."
 
 S1's HQ map (HONJIN.MPD, its 8 HQ scenes: X1JIN01, X1STRI_H, X1OBAJIN, X1RAIL_H, X1RINJIN, X1ASPI_H, X1OBHONJ,
-X1MARO_H) has no bookcase model and no bookcase cell; S1 has no records bookcase at all (X025 is S2's, S3's and the
-PD's). Its only examine cell is (27, 32), type 4 id 1, which X1STRI_H's and X1ASPI_H's talk tables name. Options:
-1. **Add S3's bookcase to S1's HQ**: its model (the 5 polygons and 3 textures, from the player's S3 disc, which every
-   Definitive build reads) placed in HONJIN.MPD at a free spot, two event cells, and a talk entry in the 8 scenes'
-   tables (packed back to back: each table needs room made); its back shows the books as in S2 and S3, and with no
-   records to ask about, any side could open the Bestiary. The largest change (a map edit and 8 scene files).
-2. **The existing examine spot** (27, 32) opens the Bestiary (in the scenes whose tables name it, after their own use;
-   a talk entry where they don't).
-3. **Another way in** for S1 only (an HQ person's menu, the field menu): a different design from the bookcase.
-4. **No Bestiary in S1.**
+X1MARO_H) is S3's HQ room without the bookcase: the same walls (S2HONJ's exactly), exits, floor and entry point. Where
+S3's bookcase stands, cells (28, 29) and (29, 29), S1 has two crates, inside the same wall outline (x 900-964, z
+926-964) that holds S3's bookcase: S2 and S3 replaced those two crates with it (ENGINE_NOTES "S1's HQ room is S3's
+without the bookcase"; top-down: `Work/analysis/bestiary_s1_2026-11-16/map_topdown_s3_s1_s1new.png`). So the bookcase
+goes there, in their place; no other place was considered.
 
-S1's lists, ready for any of them (`--scenario S1`): 6 chapters (the cards end them after battles 105, 110, 115, 120,
-124), 16 / 17 / 20 / 18 / 11 / 24 entries. Its battle ids 0x79-0x7B (X1BTL113's second id, X1BTL198, X1BTL199) are
-listed as ids.
+- **The map** (`tools/data/bestiary.py mpd --scenario S1 --src <the port's _SM00AF.MPD>`, `s1_hq_map`): S3's bookcase
+  read from the S3 disc's S3HONJ.MPD (every Definitive build has it; `--donor` another S3 image), its back patched
+  with the books as S3's and S2's: its textures 30-32 after S1's 21-29 in chunk 7 and chunks 8-10 from id 33 (the four
+  chunks come out byte-identical to S2HONJ.MPD's, Sega's own S2 edit of this map); its model (8 PDATA records sharing
+  8 points and 5 polygons, 8 attribute sets: 836 bytes) after the file's last chunk (the map is read in place at
+  0x00290000, as chunk 1's own PDATAs); the first crate's instance (38) the bookcase at S3's place (928, 0, 944), the
+  second's (39) hidden by its first PDATA pointer's top bit (X006 skips it), so no instance number moves; the two
+  cells event 0xCF. The walls are unchanged (they already fit it). 136,548 -> 142,652 bytes, to 0x002B2D3C (below
+  ITEM_CG.DAT at 0x002D0000).
+- **The way in**: S1's 8 HQ scenes have no bookcase entry in their 21 talk tables (packed back to back, no room; the
+  packed S1 files' free parts are 52 bytes at most, too few for a handler and a table copy per file), and S1 has no
+  records to ask about from the front. So the cells take an event type no map of the four discs uses, 12
+  (`hq_bestiary.h` HQB_CELL_TYPE), and X008 handles it itself with OPT_HQ_BESTIARY and OPT_SCENARIO_BANKS:
+  `x008_search` takes a type-12 cell when the leader faces 0x8000 (from behind, as the S2 and S3 backs), and
+  `x008_examine` then opens the Bestiary (HQB_OPEN: X004's id, which S1's bank swaps for its own file). The front and
+  the sides find nothing: the field menu opens, as at S3's sides (S3's front asks the records question; S1 has no
+  records, X025 being S2's, S3's and the PD's). No S1 scene file changes. With the switch off, or HQ_BESTIARY without
+  the banks option (the S3 builder), X008 is byte-identical.
+- **The files** (`banks_build.py banks` with the switch, as S2): S1's block (`--scenario S1`), `_S1X004.BIN` (the
+  overlay with it, built for the relinked modules' places, the id after every other file) swapped for file 0x1C7 (the
+  bank's 13th swap of 16), and the map in place of the port's `_SM00AF.MPD` (plan.json `port_files`); `image` puts both
+  on the disc.
+
+S1's lists (`--scenario S1`): 6 chapters (the cards end them after battles 105, 110, 115, 120, 124), 16 / 17 / 20 / 18 /
+11 / 24 entries. Its battle ids 0x79-0x7B (X1BTL113's second id, X1BTL198, X1BTL199) are listed as ids.
+
+Tested (16 Nov 2026; shots and logs in `Work/analysis/bestiary_s1_2026-11-16`): Definitive S1 built through the whole
+pipeline (SCENARIO_BANKS.md 14) with the 58 switches of the 16 Nov build plus HQ_BESTIARY, in a run's own folders
+(`BANKS_OPT_OUT=new_opt_s1book`, `BANKS_FILES=Work/banks/bankfiles_s1book`, `--copy sf3sync_banks_new_s1book`, from a
+worktree of aa6c3f8): `copy`, `new modules --opt`, `relink` (34 of 34; only X008 differs from the shared build's),
+`cart1st`, `new S1 --opt` (the 159 files byte-identical to the shared build's: no S1 scene tests the switch), `banks`
+(13 swaps; 1,620 directory entries of the table's 1,621), `image` -> `Work/banks/images/s1book` (needs the cartridge).
+Beetle, the image's own play: power-on to S1's opening (`banks_s1test.py boot`, `base`), battles 101 and 102 won with
+the force AI-led (each entered by a scene request, the tests' usual poke), then the HQ's row 46 asked for (SYNTHETIC);
+in the HQ only pad input (scratch `Work/tmp/s1book/hq_check.py`): VDP1 draws the bookcase's three textures (found in
+VDP1 VRAM by their bytes; one distorted sprite each in front and behind); pushed into it 60 frames the leader stops at z
+917 in front (its wall 926) and 974 behind (964); C at the front opens the field menu and loads nothing; C at the back
+loads S1's own file at 0x06078000 with S1's block (6 chapters), its met array equal to the flags' answer (chapter 1: 7
+of 16 met, the rest none; from the new game: none, equal). The same from the new game's state.
+Not checked: S1's other 7 HQ scenes (the map and X008 are the same for all 8; only X1JIN01 was entered); a real walk
+into the HQ through its door.
 
 ### The PD: no HQ (the user's design call)
 
@@ -223,7 +259,8 @@ checked before any "met" rule shares the flags.
   names them by message 0x648 + id from the bank. A battle bank's wide types (ids past 255) are not listed: their names
   outside battle need the permanent name copy (`docs/WIDE_MONSTER_IDS.md` phase 6). The overlay builds the same with
   the switch on.
-- S3 and Definitive S2 (S1 and the PD: the user's calls). On the JP disc the game's words are Japanese and the
+- S3, Definitive S2 and Definitive S1 (the PD: the user's call). In S1 the front of the bookcase finds nothing (the field
+  menu): S1 has no records question. On the JP disc the game's words are Japanese and the
   mockups' own words English (code text).
 - Definitive S2's WEAK TO reads X013's creature lists, which the S2 bank leaves as S3's (S3's ids): its battles use the
   same lists by id (MONSTER_BANKS.md), so the record shows what the engine does, not S2's own disc.
