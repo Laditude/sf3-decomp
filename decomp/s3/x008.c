@@ -11,7 +11,8 @@
  * OPT_SCENARIO_BANKS (docs/SCENARIO_BANKS.md section 13): in a bank of S1's scenes the scene's actors are numbered as
  * S1's X008 numbers them (export 2 and the look-up by id).
  * OPT_HQ_BESTIARY with OPT_SCENARIO_BANKS (docs/BESTIARY.md, "S1"): an event cell of type HQB_CELL_TYPE (S1's HQ
- * bookcase, which no talk table names) examined from behind opens the Bestiary (x008_search, x008_examine). */
+ * bookcase, which no talk table names) examined from behind or from the front opens the Bestiary (x008_search,
+ * x008_examine; the front since 16 Nov 2026, the user: until S1 has records). */
 #include "sf3.h"
 #include "banks.h"
 #include "hq_bestiary.h"
@@ -881,8 +882,9 @@ ORIG(0x060558E4) s32 x008_search(void)
         if ((t == 3 || (u32)(t - 8) <= 1 || (u32)(t - 10) <= 1) && x008_event_find(t, c & 15))
             r = (s16)c;
 #if OPT_HQ_BESTIARY && OPT_SCENARIO_BANKS
-        else if (t == HQB_CELL_TYPE && HQB_NEAR(0x8000, MEMS16(o + 8)))
-            r = (s16)c;                         /* the bookcase's back (S1's HQ): x008_examine opens the Bestiary */
+        else if (t == HQB_CELL_TYPE && (HQB_NEAR(0x8000, MEMS16(o + 8)) || HQB_NEAR(0, MEMS16(o + 8))))
+            r = (s16)c;                         /* the bookcase's back or front (S1's HQ): x008_examine opens the
+                                                   Bestiary; a side finds nothing (the field menu) */
 #endif
     }
     return r;

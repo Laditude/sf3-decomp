@@ -413,7 +413,7 @@ item.horizon-scroll-fix.summary	The horizon's line scroll on a battle scene's fi
 item.hq-accessory.description	Adds an accessory kiosk to the HQ.
 item.hq-accessory.name	HQ Accessory
 item.hq-accessory.summary	Adds an accessory kiosk to the HQ.
-item.hq-bestiary.description	The back of the HQ bookcase shows a shelf of books, and examining it opens the Bestiary: the monsters met, chapter by chapter (left and right change the chapter), each chapter's in level order; one not met yet shows as ?????. The chosen monster's page shows its portrait, its walk, its stats, magic, equipment and drop, and its resistances; A or C opens its full record (STATUS, MAGIC, ITEM). A monster counts as met once a battle it is placed in has been won: nothing new is saved.
+item.hq-bestiary.description	The back of the HQ bookcase shows a shelf of books, and examining it opens the Bestiary: the monsters met, chapter by chapter (left and right change the chapter), each chapter's in level order (in Scenario 1 alphabetical); one not met yet shows as ?????. In Scenario 1 the bookcase's front opens it too. The chosen monster's page shows its portrait, its walk, its stats, magic, equipment and drop, and its resistances; A or C opens its full record (STATUS, MAGIC, ITEM). A monster counts as met once a battle it is placed in has been won: nothing new is saved.
 item.hq-bestiary.name	HQ Bestiary
 item.hq-bestiary.summary	A monster book at HQ, read from a bookshelf.
 item.hq-blacksmith.description	Adds a blacksmith kiosk to the HQ.

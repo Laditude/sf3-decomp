@@ -1,8 +1,9 @@
 """The HQ Bestiary's build-time data (docs/BESTIARY.md; switch OPT_HQ_BESTIARY): which monsters each chapter lists, in
-level order, and the battles each is placed in (its "met" test: the battle-won flags 0x380 + id). Made from the player's
-disc data (Work/data, tools/data/extract.py): nothing of the disc's goes into the repository.
+level or name order, and the battles each is placed in (its "met" test: the battle-won flags 0x380 + id). Made from the
+player's disc data (Work/data, tools/data/extract.py): nothing of the disc's goes into the repository.
 
-    python -I tools/data/bestiary.py [--scenario S] [--out DIR]          the data block (bestiary_data.bin) and its
+    python -I tools/data/bestiary.py [--scenario S] [--out DIR] [--order level|name]
+                                                                          the data block (bestiary_data.bin) and its
                                                                           listing
     python -I tools/data/bestiary.py mpd [--scenario S] [--out DIR] [--image BIN | --src FILE] [--donor BIN]
                                                                           the HQ map (S3HONJ.MPD, S2's S2HONJ.MPD)
@@ -14,7 +15,8 @@ disc data (Work/data, tools/data/extract.py): nothing of the disc's goes into th
 
 S: S3 (the default), S2, S1 or PD: each scenario's own battles, monsters and title cards (its own numbers: the
 monster ids of its bank, its battle ids, which the Definitive editions keep, SCENARIO_BANKS.md 2). DIR defaults to
-Work/decomp_build/<S>/bestiary.
+Work/decomp_build/<S>/bestiary. --order: a chapter's entries by level (S3, S2 and the PD by default) or alphabetically by
+the name the Bestiary shows (S1 by default: the user, 16 Nov 2026, "Chapter lists should be ordered alphabetically").
 
 Inputs: Work/data/merged/battle_units.csv and battle_extra_sets.csv (the placement tables and the battles' extra
 monster sets: every table and front, reinforcements included), Work/data/<S>/scenes.csv (each battle file's battle ids:
@@ -29,7 +31,11 @@ The block (big-endian; decomp/include/bestiary.h reads it):
      u8 monster id, u8 n, u8 battle ids[n] (0x380 + id is the battle's won flag)
 The rules (the user's, 15-16 Nov 2026): every monster placed on a battlefield (a battle with an id) that has stats (a
 row with HP: not the Ally Dragon's empty one) except barrels (0x5F); same-named monsters with other ids are rows of their own; a chapter lists the monsters first met in its battles
-(story order = battle number), by level, then by first appearance (battle, table, slot)."""
+(story order = battle number), by level, then by first appearance (battle, table, slot); in name order by the name
+(case ignored), then as the level order. A monster no battle places is not listed (S1: 35 of its 142 rows, 30 of them
+level 0; docs/BESTIARY.md "S1"). No scene's code makes a monster outside the placement tables (WIDE_MONSTER_IDS.md: the
+monster init has no scene caller; S1's scene C writes no monster id), and S1's engine swaps none by battle (S2's does:
+monster_swaps)."""
 import os, sys, re, csv, glob, json, struct, argparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,17 +51,20 @@ SCENE_BASE = 0x0605E000
 # per scenario: the title-card function's copy the others are found by (S3: sc_title_card, lib_town3.c; S2, S1, the
 # PD: the scene library's copy that loads the cards' file in 0xD800-byte parts), the battle ids' main range and its
 # first battle's number (S3 0x51 = 301 ... the ids' order is the story's), an end card whose scene no battle warps into
-# (the battle it follows in the story), the HQ map
+# (the battle it follows in the story), the HQ map, and the order of a chapter's entries (ORDERS; --order overrides)
 SCENARIOS = {
     # X1Z_AS: chapter 3's end, entered from Aspia's scenes; the story order (tools/text/screenplay_sheet.py) has it
     # after battle 310, and chapter 4's card (X1S3C4OP) leads on to battle 311
     'S3': dict(card=('X1BARRIE.BIN', 0x06060D28), first=0x51, last=0x77, number=301, fallback={'X1Z_AS.BIN': 0x5A},
                hq='S3HONJ.MPD'),
     'S2': dict(card=('X1BTL215.BIN', 0x060633A8), first=0x29, last=0x4F, number=201, fallback={}, hq='S2HONJ.MPD'),
-    # S1's HQ map has no bookcase: S3's is put in (s1_hq_map; the user, 16 Nov 2026)
-    'S1': dict(card=('X1ASPI_H.BIN', 0x0605F044), first=0x01, last=0x21, number=101, fallback={}, hq='HONJIN.MPD'),
+    # S1's HQ map has no bookcase: S3's is put in (s1_hq_map; the user, 16 Nov 2026); its lists in name order (the user,
+    # 16 Nov 2026: "Chapter lists should be ordered alphabetically")
+    'S1': dict(card=('X1ASPI_H.BIN', 0x0605F044), first=0x01, last=0x21, number=101, fallback={}, hq='HONJIN.MPD',
+               order='name'),
     'PD': dict(card=('X1OPMOV.BIN', 0x0605F3AC), first=None, last=None, number=None, fallback={}, hq=None),
 }
+ORDERS = ('level', 'name')              # a chapter's entries: by level, or by the name shown (then as by level)
 
 
 def out_dir(scen):
@@ -168,7 +177,9 @@ def monster_swaps(scen):
     return {b: {m: x[t - base + b] for m, t in tabs} for b in range(lo, hi + 1)}
 
 
-def build(scen='S3'):
+def build(scen='S3', order=None):
+    order = order or SCENARIOS[scen].get('order', 'level')
+    if order not in ORDERS: sys.exit(f'--order {order}: one of {", ".join(ORDERS)}')
     scene_rows = rows(scen, 'scenes.csv')
     battles_of_file = {}                    # a battle file's ids (S2's Ruins: one file, seven floors)
     for r in scene_rows:
@@ -209,8 +220,11 @@ def build(scen='S3'):
     lists = [[] for _ in range(nch)]
     for u, bs in seen.items():
         lists[chapter(first[u][0]) - 1].append(u)
+    by_level = lambda u: (int(mons[u]['level']), first[u], u)
     for k in range(nch):
-        lists[k].sort(key=lambda u: (int(mons[u]['level']), first[u], u))
+        # the name: the shared bank's (monsters.csv, message monsters + id of the scenario's disc), the text the overlay
+        # draws (message 0x648 + id of the bank the port made from the same disc)
+        lists[k].sort(key=(lambda u: (mons[u]['name'].casefold(),) + by_level(u)) if order == 'name' else by_level)
     for k, l in enumerate(lists):
         if len(l) > 255: sys.exit(f'chapter {k + 1}: {len(l)} entries (255 at most)')
     blob = bytearray(struct.pack('>IBBH', MAGIC, VERSION, nch, sum(map(len, lists))))
@@ -227,15 +241,17 @@ def build(scen='S3'):
               'chapters': [[{'id': '0x%02X' % u, 'name': mons[u]['name'], 'level': int(mons[u]['level']),
                              'battles': [label(scen, b) for b in sorted(seen[u])]} for u in l] for l in lists],
               'bytes': len(blob)}
+    if order != 'level': report['order'] = order        # (the level order's listings as before)
     if scen == 'S3': del report['scenario']             # (S3's listing as before)
     return bytes(blob), report
 
 
 def write_listing(path, report):
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
-        f.write('The HQ Bestiary\'s chapters (tools/data/bestiary.py%s): %d bytes; chapters end after battles %s\n'
+        f.write('The HQ Bestiary\'s chapters (tools/data/bestiary.py%s): %d bytes; chapters end after battles %s%s\n'
                 % (' --scenario ' + report['scenario'] if 'scenario' in report else '', report['bytes'],
-                   ', '.join(report['chapter_ends']) or '(no end cards)'))
+                   ', '.join(report['chapter_ends']) or '(no end cards)',
+                   '; entries in %s order' % report['order'] if 'order' in report else ''))
         for k, l in enumerate(report['chapters']):
             f.write('\nChapter %d: %d entries\n' % (k + 1, len(l)))
             for e in l:
@@ -446,11 +462,13 @@ def main():
     ap.add_argument('--src', help='mpd: the map file to patch (in place of reading it from the image)')
     ap.add_argument('--donor', help='mpd --scenario S1: the S3 image (Track 1 .bin) S3\'s bookcase is read from '
                                     '(default the original S3 disc)')
+    ap.add_argument('--order', choices=ORDERS, help='a chapter\'s entries by level or by name (default: the scenario\'s, '
+                                                    'S1 name, the others level)')
     o = ap.parse_args()
     out = o.out or out_dir(o.scenario)
     if o.what == 'mpd':
         return mpd_main(o.scenario, out, o.image, o.src, o.donor)
-    blob, report = build(o.scenario)
+    blob, report = build(o.scenario, o.order)
     os.makedirs(out, exist_ok=True)
     open(os.path.join(out, 'bestiary_data.bin'), 'wb').write(blob)
     with open(os.path.join(out, 'bestiary_data.json'), 'w', encoding='utf-8', newline='\n') as f:

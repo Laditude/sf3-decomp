@@ -17,8 +17,9 @@
  * scenes have no bookcase entry in their 21 talk tables and no room for one (back to back; the packed files' free parts
  * are 52 bytes at most), and S1 has no records to ask about. So the cells take an event type no map of the four discs
  * uses, HQB_CELL_TYPE, and X008 itself (x008_search, x008_examine; OPT_SCENARIO_BANKS builds) opens the Bestiary when
- * the leader examines such a cell facing 0x8000 (from behind); the front and the sides find nothing (the field menu,
- * as S3's sides). */
+ * the leader examines such a cell facing 0x8000 (from behind) or 0 (the front; the user, 16 Nov 2026: "S1 should open
+ * the records, but I understand that's a bit more involved. [...] Until that's done, open the bestiary."); the sides
+ * find nothing (the field menu, as S3's sides). */
 #ifndef HQ_BESTIARY_H
 #define HQ_BESTIARY_H
 
@@ -72,8 +73,8 @@
 /* a talk table's first entry (the bookcase) without its facing check: DATA_AT(table + 2) */
 #define HQB_WHO_BYTES       { 0x00, 0x0F }
 
-/* an event cell of this type (high nibble; unused on the four discs' maps) is a bookcase whose back opens the Bestiary
- * with no talk entry (S1's HQ map, 0xCF: tools/data/bestiary.py HQB_CELL): X008 in the scenario builds */
+/* an event cell of this type (high nibble; unused on the four discs' maps) is a bookcase whose back and front open the
+ * Bestiary with no talk entry (S1's HQ map, 0xCF: tools/data/bestiary.py HQB_CELL): X008 in the scenario builds */
 #define HQB_CELL_TYPE       12
 #endif
 
