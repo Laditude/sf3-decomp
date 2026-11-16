@@ -518,20 +518,29 @@ def function_text(text, a):
     return '\n'.join(out)
 
 
+def _option_index():
+    """tools/decomp/option_index.py, loaded by path (python -I leaves this folder off sys.path)"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('option_index', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'option_index.py'))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
 def option_code(body, names=None):
     """the build options a function's text carries: OPT_<X> in its code (#if/#ifdef/#elif lines or inline tests; comments
     don't count) and the switches of the option-dependent header macros/inlines it uses (option_index.header_names)"""
-    import option_index
+    oi = _option_index()
     code = _mask(body)
-    out = set(option_index.OPT_RE.findall(code))
-    names = option_index.header_names() if names is None else names
-    for t in set(option_index.ID_RE.findall(code)):
+    out = set(oi.OPT_RE.findall(code))
+    names = oi.header_names() if names is None else names
+    for t in set(oi.ID_RE.findall(code)):
         if t in names: out |= names[t]
     return sorted(out)
 
 
 def kept_with_options(src, kept, names=None):
     """the addresses in kept whose defining C carries build option code"""
+    names = _option_index().header_names() if names is None else names
     return [a for a in sorted(kept) if option_code(function_text(src, a), names)]
 
 
