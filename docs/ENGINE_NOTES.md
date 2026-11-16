@@ -2281,9 +2281,12 @@ All 88 functions of S3's X002 (0x0602A000; the 82 the disassembler finds and 6 r
 - **Area flags** (0x0602D088, each scene): flags 0x200-0x2FF are cleared unless flag 0x109 is set; entering
   another area (scene row +0, last at 0x060303DC) also clears 0x300-0x37F, sets flag 0x12F and +0x119 = 0xFF;
   flag 0x144 is cleared.
-- Portrait id (export 67): 0x800 | n is n; character id + 60 x class tier; the leader (id 60) by the active group
+- Portrait id (export 67): 0x800 | n is n; character id + 60 x class tier; id 60 by the active group
   (1 0xF6, 2 0xF0, 3 0xB4 after scene 93, else 0xD9); a monster through its model (0x0602D3B0 {model, portrait,
-  ?}, -1 ended); -1 otherwise. Set scenario (83): 0 cycles +0x101 1-3; 1 / 2 / 3 also set leader 0 / 20 / 7 and
+  ?}, -1 ended); -1 otherwise. (text, 16 Nov 2026) Id 60 is the group's **adviser**, not its leader: the lines the
+  scenes say with actor 60 address the leader ("What should we do, Prince {Medion}?" S2, "{Julian}, thieves are
+  after the treasure..." S3) and S1's are Benetram's (S1 battle 15's ambush: "What...?", answered "Enough with your
+  speeches, Benetram"; S2's copy of the scene gives it to Benetram). Set scenario (83): 0 cycles +0x101 1-3; 1 / 2 / 3 also set leader 0 / 20 / 7 and
   group (+0x102).
 
 ## Battle results, X013 (code, from the decomp, 27 Oct 2026; `decomp/s3/x013.c`)
