@@ -44,6 +44,7 @@ import x5lib
 from libretro_host import Host
 from state_patch import offsets
 from iso import Iso
+import crash_handlers
 
 MSG = 0x06023B04
 SELECT_Q = {'s1': 0x1203, 's2': 0x1204, 's3': 0x1205}   # Gabriel's question k (message 0x1202 + k) shows 0x1203 + k at its Yes/No
@@ -317,7 +318,8 @@ def main():
             say(f'  frame {f}: forced win ({len(en_)} enemies to 0 HP)')
         if f % 600 == 0:
             pc = mpc()
-            if any(lo <= pc <= hi for lo, hi in CRASH) or not (0x06000000 <= pc < 0x06100000 or 0x02000000 <= pc < 0x02800000 or 0x00200000 <= pc < 0x00300000):
+            # 16 Nov 2026: this image's own handlers (vector table in RAM), CRASH stays as a floor (see crash_handlers.py)
+            if any(lo <= pc <= hi for lo, hi in CRASH + crash_handlers.handler_ranges(h.read)) or not (0x06000000 <= pc < 0x06100000 or 0x02000000 <= pc < 0x02800000 or 0x00200000 <= pc < 0x00300000):
                 steps[-1]['result'] = f'FAULT, PC {pc:08X}'
                 say(f'  frame {f}: FAULT pc {pc:08X}'); h.screenshot(os.path.join(a.out, f'{a.scenario}_fault.png')); break
         control = menu_at is not None and f - menu_at > 600
