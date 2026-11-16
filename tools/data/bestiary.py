@@ -15,8 +15,8 @@ The block (big-endian; decomp/include/bestiary.h reads it):
   +0 u32 magic 'BSTY'; +4 u8 version 1, u8 chapters, u16 entries
   +8 u8 count[chapters], then (to an even offset) the entries, chapter by chapter:
      u8 monster id, u8 n, u8 battle ids[n] (0x380 + id is the battle's won flag)
-The rules (the user's, 15-16 Nov 2026): every monster placed on a battlefield (a battle with an id) except barrels
-(0x5F); same-named monsters with other ids are rows of their own; a chapter lists the monsters first met in its battles
+The rules (the user's, 15-16 Nov 2026): every monster placed on a battlefield (a battle with an id) that has stats (a
+row with HP: not the Ally Dragon's empty one) except barrels (0x5F); same-named monsters with other ids are rows of their own; a chapter lists the monsters first met in its battles
 (story order = battle number), by level, then by first appearance (battle, table, slot)."""
 import os, sys, re, csv, glob, json, struct, argparse
 
@@ -104,7 +104,7 @@ def build():
         b = battle_of_file.get(r['file'])
         u = int(r['unit'], 16)
         if b is None or u >= 0xFF00 or u in (0x5B, BARREL) or int(r['x']) == -1: continue
-        if u not in mons or u > 0xFF: continue
+        if u not in mons or u > 0xFF or not int(mons[u]['max_hp']): continue      # no stats (the Ally Dragon's row)
         seen.setdefault(u, set()).add(b)
         key = (b, int(r['table']), int(r['slot']))
         if u not in first or key < first[u]: first[u] = key
@@ -112,7 +112,8 @@ def build():
         b = battle_of_file.get(r['file'])
         v = int(r['value'], 16)
         u = v & 0xFFF
-        if b is None or not (v & 0x1000) or u == BARREL or u not in mons or u > 0xFF: continue
+        if b is None or not (v & 0x1000) or u == BARREL or u not in mons or u > 0xFF or not int(mons[u]['max_hp']):
+            continue
         seen.setdefault(u, set()).add(b)
         if u not in first: first[u] = (b, 99, 0)
     chapter = lambda b: 1 + sum(1 for e in ends if b > e)
