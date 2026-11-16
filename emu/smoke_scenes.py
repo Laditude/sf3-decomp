@@ -24,8 +24,22 @@ from state_patch import load_blob, upgrade, patch
 from libretro_host import Host
 from beetle import load
 from nav import sheet
+import crash_handlers
 
 CRASH = [(0x0601056C, 0x060105A0, 'error loop'), (0x06010610, 0x06010636, 'undefined instruction')]
+
+
+def crash_ranges(read):
+    """CRASH as a floor plus this image's own handlers from the vector table (16 Nov 2026): vectors 9/10 (address errors)
+    are the 'error loop', 4/6 (illegal instructions) the 'undefined instruction'"""
+    out = list(CRASH)
+    for vecs, name in (((9, 10), 'error loop'), ((4, 6), 'undefined instruction')):
+        crash_handlers.VECTORS = vecs
+        try: out += [(lo, hi, name) for lo, hi in crash_handlers.handler_ranges(read)]
+        finally: crash_handlers.VECTORS = (4, 6, 9, 10)
+    return out
+
+
 CODE = [(0x06000000, 0x06100000), (0x00200000, 0x00300000), (0x02400000, 0x02800000), (0x22400000, 0x22800000)]   # WRAM-H, WRAM-L, cart
 ENUM, JOIN, BENCH = 0x0602A0F0, 0x0602A114, 0x0602A12C   # X002: list force (mode, out), join, active -> reserve
 
@@ -95,7 +109,7 @@ def main():
                 p = os.path.join(out, f's{r["scene"]}_{f:04d}.png'); h.screenshot(p); pair.append(p)
         tmp = os.path.join(out, f's{r["scene"]}.state'); h.save_state(tmp)       # kept for inspection
         c, s = load(tmp)
-        crash = next((n for lo, hi, n in CRASH if lo <= c.pc <= hi), '')
+        crash = next((n for lo, hi, n in crash_ranges(h.read) if lo <= c.pc <= hi), '')
         if not crash and not any(lo <= c.pc < hi for lo, hi in CODE):
             crash = 'PC outside code memory'               # ran off into data (no exception taken)
         now = h.r16(gs + 0x10)
