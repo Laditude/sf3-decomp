@@ -1,0 +1,254 @@
+"""The code space estimate (16 Nov 2026; the code space bars, docs/BUILDER_GUIDE.md "The bars"). Each engine module (1ST,
+the X modules, the libraries) and each EFFECT.BIN block has fixed room for its C: the packed build (hybrid.py --pack
+--pack-keep) puts every function in C in its own slot or a free part of another, and refuses when a function that carries
+a switch's code finds no place. data/codespace.json (tools/decomp/codespace.py measures it, the builder ships it) holds each
+unit's functions in the build with no switch on and what each switch on alone changes; estimate() adds up the changes of
+the switches chosen and runs hybrid.py's own placement on the sizes, so a choice is judged as the build would judge it.
+
+How far off it can be: switches that change the same function are added up and corrected by the pair built together
+(three or more on one function: the pairs' corrections only added); a function kept original is compiled again noipa in
+the real build (its callers change by a few bytes). 16 Nov 2026, codespace.py --verify on nine choices (225 engine part
+builds): every verdict the same, the free bytes exact but for three 4 bytes off. The real build stays the final word: the
+plan names what to turn off, never turns anything off itself, and the build's own refusal is reported the same way
+(recipes.py). Without the repo (no hybrid.py to place with) the verdict is the sum against the room.
+
+    estimate(switches)            {unit: result} for every unit (see unit_result)
+    advise(unit, fixed, optional) what to turn off when a unit is over-full: the optional items, never Core's
+    stale()                       the units whose measurement is out of date (from the repo only; else [])
+"""
+import os, sys, json, threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path: sys.path.insert(0, HERE)
+import app_paths
+
+DATA = os.path.join(app_paths.APP_DIR, 'data', 'codespace.json')
+JUMP = 4                        # a moved function's jump (a bra; 12 bytes when far): what its slot keeps
+_lock = threading.Lock()
+_cache = {'sig': None, 'data': None, 'results': {}, 'stale_sig': None, 'stale': []}
+_packer = {}
+
+
+def data():
+    """the measured file ({format, made, units: {unit: record}}), read again when it changes; {} when there is none"""
+    try: sig = (os.path.getmtime(DATA), os.path.getsize(DATA))
+    except OSError: return {}
+    with _lock:
+        if _cache['sig'] != sig:
+            try: _cache['data'] = json.load(open(DATA, encoding='utf-8'))
+            except (OSError, ValueError): _cache['data'] = {}
+            _cache['sig'], _cache['results'] = sig, {}
+        return _cache['data']
+
+
+def packer():
+    """tools/decomp/hybrid.py (its pack_slots, pack_parts, PackError), or None when the app doesn't run from the repo"""
+    if 'mod' not in _packer:
+        _packer['mod'] = None
+        d = app_paths.repo_path('tools', 'decomp')
+        if d and os.path.isfile(os.path.join(d, 'hybrid.py')):
+            try:
+                import importlib.util
+                spec = importlib.util.spec_from_file_location('sf3sync_hybrid', os.path.join(d, 'hybrid.py'))
+                m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+                _packer['mod'] = m
+            except Exception:
+                _packer['mod'] = None
+    return _packer['mod']
+
+
+def keys_for(rec, switches):
+    """(the measured switch keys of SWITCHES that touch the unit, the ones that touch it but weren't measured): a plan's
+    switch is NAME or NAME=N, as the file's keys"""
+    have = rec.get('switches') or {}
+    names = {k.split('=')[0] for k in have}
+    keys = sorted(k for k in switches if k in have)
+    unknown = sorted(k for k in switches if k not in have and k.split('=')[0] in names)
+    return keys, unknown
+
+
+def first_order(rec, keys):
+    """(slot, size, errors): each function's slot and C bytes with the switch KEYS on, from each switch measured alone:
+    the base build's, each switch's change added (a HELPER a switch adds takes the end of its host's slot; one two switches
+    define is counted once, the larger). errors: the keys with no measurement to use"""
+    base = {a: (s, c) for a, s, c in rec['funcs']}
+    slot = {a: s for a, (s, c) in base.items()}
+    size = {a: c for a, (s, c) in base.items()}
+    new, gone, errors = {}, set(), []
+    for k in keys:
+        d = rec['switches'][k]
+        if 'funcs' not in d:                                     # its build alone failed before packing (no sizes)
+            errors.append(k); continue
+        for a, s, c in d['funcs']:
+            if a in base:
+                slot[a] = min(slot[a], s)
+                size[a] += c - base[a][1]
+            else:
+                o = new.get(a)
+                new[a] = (s, c) if o is None else (min(o[0], s), max(o[1], c))
+        gone |= set(d.get('gone') or ())
+    for a, (s, c) in new.items(): slot[a], size[a] = s, c
+    for a in gone:
+        slot.pop(a, None); size.pop(a, None)
+    return slot, size, errors
+
+
+def second_order(rec, keys, slot, size):
+    """the pairs' corrections (in place): two switches that change the same function were built together too (codespace.py
+    --pairs); [address, slot change, C change] against first_order, a function only the pair defines [address, slot, C, 1],
+    one it no longer defines [address, 0, 0, -1]"""
+    pairs = rec.get('pairs') or {}
+    for i, k1 in enumerate(keys):
+        for k2 in keys[i + 1:]:
+            for row in (pairs.get(f'{k1}|{k2}') or {}).get('funcs') or ():
+                a, ds, dc = row[:3]
+                tag = row[3] if len(row) > 3 else 0
+                if tag == 1: slot[a], size[a] = ds, dc
+                elif tag == -1: slot.pop(a, None); size.pop(a, None)
+                elif a in size: slot[a] += ds; size[a] += dc
+
+
+def simulate(rec, keys):
+    """the packed build of the unit RECORD with the switch KEYS on, estimated: {fits, room, free, largest, stuck, need,
+    kept, errors}. room: the bytes of the slots of its functions in C; free: what placement leaves; stuck: the functions
+    that carry switch code and find no place (the build refuses: hybrid.py's --pack-keep check), a HELPER or its host
+    among them; need: the bytes those would take beyond their own slots"""
+    keys = sorted(keys)
+    slot, size, errors = first_order(rec, keys)
+    second_order(rec, keys, slot, size)
+    room = sum(slot.values())
+    opts = set(rec.get('options') or ())
+    pk = packer()
+    if pk is None:                                           # no placement to run: the sum against the room
+        used = sum(size.values()) + JUMP * sum(size[a] > slot[a] for a in size)
+        return {'fits': used <= room and not errors, 'room': room, 'free': max(0, room - used), 'largest': None,
+                'stuck': [], 'need': max(0, used - room), 'kept': [], 'errors': errors, 'placed': False}
+    sl = {a: a + s for a, s in slot.items()}
+    keep_r0 = set(rec.get('keep_r0') or ())
+    parts = pk.pack_parts(rec['base'], rec['size'])
+    kept = {a for a in rec.get('pre_kept') or () if a in size}
+    with _lock:                                              # pack_slots reads the module's ODD_OK
+        pk.ODD_OK = set(rec.get('odd_ok') or ())
+        free = []
+        for _ in range(len(size) + 1):
+            c_sizes = {a: c for a, c in size.items() if a not in kept}
+            try:
+                free = pk.pack_slots(sl, c_sizes, keep_r0, parts)[1]
+                break
+            except pk.PackError as e:                        # --pack-keep: the one that finds no place stays original
+                if e.fn in c_sizes and e.fn not in kept:
+                    kept.add(e.fn); continue
+                errors.append(str(e)); break
+    stuck = {a for a in kept if a in opts}
+    for h in rec.get('helpers') or ():
+        if h in size:
+            host = max((x for x in sl if x < h), default=None)
+            if host in kept or h in kept: stuck.add(h)
+    nfree = sum(e - s for s, e in free)
+    need = sum(max(0, size[a] - slot[a]) + JUMP for a in stuck if a in size)
+    return {'fits': not stuck and not errors, 'room': room, 'free': nfree, 'largest': max([e - s for s, e in free], default=0),
+            'stuck': sorted(stuck), 'need': need, 'kept': sorted(kept), 'errors': errors, 'placed': True}
+
+
+def unit_result(unit, rec, switches):
+    """{unit, kind, touched, switches (the keys on that touch it), unknown, room, spare (the free bytes with no switch on),
+    free, largest, taken (what the switches take of the spare), fits, stuck, need, fill (taken / spare; over 1 when it won't
+    fit)}"""
+    keys, unknown = keys_for(rec, switches)
+    out = {'unit': unit, 'kind': rec.get('kind'), 'touched': bool(keys or unknown), 'switches': keys, 'unknown': unknown}
+    if 'error' in rec:
+        return dict(out, fits=None, room=0, spare=0, free=0, largest=0, taken=0, stuck=[], need=0, fill=0, error=rec['error'])
+    spare = rec['free']
+    if keys:
+        ck = (unit, tuple(keys))
+        r = _cache['results'].get(ck)
+        if r is None:
+            r = _cache['results'][ck] = simulate(rec, keys)
+    else:
+        r = {'fits': True, 'room': rec['room'], 'free': spare, 'largest': rec['largest'], 'stuck': [], 'need': 0, 'errors': []}
+    taken = max(0, spare - r['free']) + r['need']
+    fill = taken / spare if spare else (0 if not taken else 2)
+    if not r['fits']: fill = max(fill, 1.0001)
+    return dict(out, fits=r['fits'], room=r['room'], spare=spare, free=r['free'], largest=r['largest'], taken=taken,
+                stuck=r['stuck'], need=r['need'], fill=fill, errors=r['errors'])
+
+
+def estimate(switches, d=None):
+    """{unit: unit_result} for every measured unit, with the plan's switches SWITCHES (NAME or NAME=N) on"""
+    d = d if d is not None else data()
+    return {u: unit_result(u, rec, list(switches)) for u, rec in (d.get('units') or {}).items()}
+
+
+def fits(unit, switches, d=None):
+    d = d if d is not None else data()
+    rec = (d.get('units') or {}).get(unit)
+    return True if not rec or 'error' in rec else unit_result(unit, rec, list(switches))['fits']
+
+
+def cost(unit, keys, d=None):
+    """the bytes the switch KEYS take in the unit, each measured alone (its free bytes against the build with none)"""
+    d = d if d is not None else data()
+    rec = (d.get('units') or {}).get(unit) or {}
+    sw = rec.get('switches') or {}
+    return sum(max(0, rec.get('free', 0) - sw[k].get('free', 0)) for k in keys if k in sw and sw[k].get('ok'))
+
+
+def advise(unit, fixed, optional, d=None):
+    """what to turn off when UNIT is over-full. FIXED: the switches of what always gets its place (Core, the Extensions, the
+    template's own items); OPTIONAL: [(item id, [switches], tier)] of the items the player can turn off (tier 0 the optional
+    sections, 1 Core's quality of life: named only when tier 0 can't make room). -> (kind, [item ids]):
+    'fits' nothing to do; 'core' the fixed switches alone don't fit (the project's problem, not the player's);
+    'one' any one of the items, turned off, makes room (the largest first); 'all' these together make room"""
+    d = d if d is not None else data()
+    rec = (d.get('units') or {}).get(unit)
+    if not rec or 'error' in rec: return 'fits', []
+    touches = lambda sw: bool(keys_for(rec, sw)[0] or keys_for(rec, sw)[1])
+    rel = [(i, sw, tier) for i, sw, tier in optional if touches(sw)]
+    def on_without(off):
+        return set(fixed) | {k for i, sw, _ in optional if i not in off for k in sw}
+    if fits(unit, on_without(set()), d): return 'fits', []
+    if not fits(unit, set(fixed), d): return 'core', []
+    by_cost = lambda xs: sorted(xs, key=lambda x: (-cost(unit, keys_for(rec, x[1])[0], d), x[0]))
+    for tier in (0, 1):
+        one = [i for i, sw, t in by_cost(rel) if t == tier and fits(unit, on_without({i}), d)]
+        if one: return 'one', one
+    off = set()
+    for i, sw, t in sorted(by_cost(rel), key=lambda x: x[2]):       # tier 0 first, the largest first in each
+        off.add(i)
+        if fits(unit, on_without(off), d): return 'all', [x[0] for x in by_cost(rel) if x[0] in off]
+    return 'all', [x[0] for x in by_cost(rel)]
+
+
+def _repo_sig():
+    """the modified times of what the measurement reads (cheap): the stale check runs again only when one changes"""
+    import glob
+    root = app_paths.REPO
+    files = (glob.glob(os.path.join(root, 'decomp', 'include', '*.h')) + glob.glob(os.path.join(root, 'decomp', 's3', '*.c'))
+             + glob.glob(os.path.join(root, 'decomp', 's3', 'effect', '*.[ch]'))
+             + [os.path.join(root, 'tools', 'decomp', f) for f in ('hybrid.py', 'codespace.py', 'build_modules.py', 'effects.py', 'scenes.py')]
+             + [os.path.join(root, 'tools', 'sh2', 'disasm.py'), DATA])
+    return tuple((f, os.path.getmtime(f)) for f in sorted(files) if os.path.isfile(f))
+
+
+def stale(idx=None):
+    """[unit] whose measurement is out of date (the C, a header or the build tools changed since it was measured), from the
+    repo only (tools/decomp/codespace.py out_of_date); [] without the repo. IDX: option_index's index, or a function giving
+    it (called only when a file changed since the last check)"""
+    if not app_paths.REPO: return []
+    sig = _repo_sig()
+    if _cache['stale_sig'] == sig: return _cache['stale']
+    try:
+        d = app_paths.repo_path('tools', 'decomp')
+        if d not in sys.path: sys.path.append(d)
+        import importlib.util                                # the dev tool, by path (it is codespace.py too)
+        spec = importlib.util.spec_from_file_location('sf3sync_codespace_measure', os.path.join(d, 'codespace.py'))
+        cs = importlib.util.module_from_spec(spec); spec.loader.exec_module(cs)
+        if callable(idx): idx = idx()
+        if idx is None:
+            import option_index
+            idx = option_index.index(os.path.join(app_paths.WORK, 'builder', 'option_index.json') if app_paths.WORK else None)
+        out = sorted(u for u, _ in cs.out_of_date(cs.load(), idx))
+    except Exception:
+        out = []
+    _cache['stale_sig'], _cache['stale'] = sig, out
+    return out

@@ -1,0 +1,405 @@
+"""Code space (16 Nov 2026; the builder's code space bars, docs/BUILDER_GUIDE.md "The bars"): how much of each engine
+module's room for C a packed build uses (hybrid.py --pack --pack-keep: the slots of the functions in C are the room;
+build_modules.py, the builder's recipes), measured by building it with no switch on and with each switch it tests on
+alone, into tools/builder/data/codespace.json. The builder ships that file and estimates any choice of switches from it
+in milliseconds (tools/builder/codespace.py: each function's measured size changes added up, then hybrid.py's own
+placement, pack_slots with --pack-keep's rule, run on them). The real build stays the final word.
+
+    python -I tools/decomp/codespace.py [--jobs N] [--all] [UNIT ...]   measure the units whose inputs changed (--all: every
+                                                                          one; UNIT: only those) and write the file
+    python -I tools/decomp/codespace.py --check                         the units whose measurement is out of date (exit 1)
+    python -I tools/decomp/codespace.py --estimate [--preset FILE] [SWITCH ...]   the estimate for those switches
+    python -I tools/decomp/codespace.py --verify [--preset FILE] [SWITCH ...]     the estimate against the real build of each
+                                                                                    unit the switches touch (exit 1 on a
+                                                                                    different verdict)
+
+UNIT: an engine module as build_modules.py names it (X013, 1ST, the libraries X009 X039 X049) or an EFFECT.BIN block a
+switch touches (E34: effects.py builds it). SWITCH: NAME or NAME=N (a valued switch); 'all' is every switch options.h
+defines, each valued one at its highest value. SCENARIO_BANKS builds read the layer's banks_map.h from Work/banks/layer
+(CPATH).
+
+Per unit the file holds the base build (no switch): each function in C [address, slot bytes, C bytes], the ones kept
+original, at 2 mod 4 in their own slot (ODD_OK), with KEEPR0, carrying switch code (a kept one fails the build), the
+HELPER() marks, the free bytes; and per switch (per value for a valued one) the functions whose slot or C size differ
+from the base build (a HELPER the switch defines is new), the ones it no longer defines, its free bytes or why its build
+alone fails. The inputs' hash (the unit's C and the files it includes, decomp/include, hybrid.py, the disassembler,
+effects.py for a block, this tool's VERSION) says when a unit is out of date: the builder shows that, and --check lists it.
+
+Pairs: two switches that change the same function (or define the same new one) are built together too, and the record
+keeps the pair's correction to the first-order sum (code under `#if OPT_A || OPT_B` would be counted twice; the compiler's
+register choices). How far off the estimate can be: three or more switches on one function get only the pairs'
+corrections; the functions --pack-keep keeps original are compiled again noipa in the real build, which changes their
+callers by a few bytes; and the literal words original code reads from a kept function's neighbours (POOL) are not looked
+for again. --verify measures it against real builds: 16 Nov 2026, nine choices (the Definitive preset, every switch, every
+switch but SCENARIO_BANKS, six random ones), 225 unit builds, every verdict the same, free bytes exact but for three 4
+bytes off (docs/BUILDER_GUIDE.md).
+"""
+import os, re, sys, json, glob, hashlib, argparse, subprocess, tempfile, shutil, datetime
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
+if HERE not in sys.path: sys.path.append(HERE)
+import option_index
+import build_modules
+import hybrid
+
+VERSION = 2                                       # of what is measured (a new one makes every unit out of date)
+DATA = os.path.join(ROOT, 'tools', 'builder', 'data', 'codespace.json')
+HYBRID = os.path.join(HERE, 'hybrid.py')
+EFFECTS = os.path.join(HERE, 'effects.py')
+INCLUDE = os.path.join(ROOT, 'decomp', 'include')
+LAYER = os.path.join(build_modules.WORK, 'banks', 'layer')      # banks_map.h: SCENARIO_BANKS builds name the layer by it
+SCRATCH = os.path.join(build_modules.WORK, 'tmp', 'codespace')
+LINE = re.compile(r'([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+\S+(?:\s+-> (moved|kept))?')
+
+
+def c_path(unit):
+    return os.path.join(ROOT, 'decomp', 's3', unit.lower() + '.c')
+
+
+def units(idx):
+    """{unit: 'module' | 'effect'}: the engine modules with C, and the EFFECT.BIN blocks a switch touches"""
+    out = {m: 'module' for m in sorted(build_modules.MODULES) if os.path.isfile(c_path(m))}
+    for r in idx.values():
+        for e in r['effects']: out[e] = 'effect'
+    return out
+
+
+def option_names():
+    return re.findall(r'^#ifndef OPT_(\w+)', open(os.path.join(INCLUDE, 'options.h'), encoding='utf-8').read(), re.M)
+
+
+def valued():
+    """{switch: [values]} of the valued switches: the values the catalog's setting_switches map to (but 0), and those
+    options.h's range check allows (#if OPT_X < 0 || OPT_X > N)"""
+    out = {}
+    for f in glob.glob(os.path.join(ROOT, 'tools', 'builder', 'catalog', '**', '*.json'), recursive=True):
+        try: m = json.load(open(f, encoding='utf-8'))
+        except ValueError: continue
+        for v in (m.get('setting_switches') or {}).values() if isinstance(m, dict) else ():
+            if isinstance(v, dict) and isinstance(v.get('values'), dict):
+                out.setdefault(v['switch'], set()).update(n for n in v['values'].values() if isinstance(n, int) and n > 0)
+    for name, hi in re.findall(r'#if OPT_(\w+) < 0 \|\| OPT_\1 > (\d+)', open(os.path.join(INCLUDE, 'options.h'), encoding='utf-8').read()):
+        out.setdefault(name, set()).update(range(1, int(hi) + 1))
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def keys_of(name, vals):
+    """the measured keys of a switch: NAME, or NAME=N for each value of a valued one"""
+    return [f'{name}={n}' for n in vals[name]] if name in vals else [name]
+
+
+def unit_switches(idx, unit, kind):
+    """the switches whose C the unit's C tests"""
+    return sorted(o for o, r in idx.items() if unit in (r['modules'] if kind == 'module' else r['effects']))
+
+
+def _sha(paths, extra=''):
+    h = hashlib.sha1(f'{VERSION}\n{extra}'.encode())
+    for p in sorted(set(paths)):
+        h.update(os.path.relpath(p, ROOT).replace(os.sep, '/').encode() + b'\0')
+        h.update(open(p, 'rb').read() if os.path.isfile(p) else b'(none)')
+    return h.hexdigest()
+
+
+INCLUDE_RE = re.compile(r'^\s*#\s*include\s*["<]([^">]+)[">]', re.M)
+
+
+def include_closure(path, seen=None):
+    """the files PATH includes, and those they include: each name looked for in the including file's folder, then in
+    decomp/include (the compiler's order; a name found in neither, a system or generated header, is left out)"""
+    seen = set() if seen is None else seen
+    text = open(path, encoding='utf-8', errors='replace').read()
+    for name in INCLUDE_RE.findall(text):
+        for d in (os.path.dirname(path), INCLUDE):
+            p = os.path.normpath(os.path.join(d, name))
+            if os.path.isfile(p):
+                if p not in seen:
+                    seen.add(p); include_closure(p, seen)
+                break
+    return seen
+
+
+def input_files(unit, kind):
+    """the repo files a unit's packed build reads: its C and what it includes (a header no C of the unit includes doesn't
+    make it out of date), the packer, the disassembler, options.h"""
+    common = [HYBRID, os.path.join(ROOT, 'tools', 'sh2', 'disasm.py'), os.path.join(HERE, 'build_modules.py'),
+              os.path.join(INCLUDE, 'options.h')]
+    if kind == 'module':
+        c = c_path(unit)
+        return common + [c] + sorted(include_closure(c))
+    d = os.path.join(ROOT, 'decomp', 's3', 'effect')
+    own = glob.glob(os.path.join(d, '*.c')) + glob.glob(os.path.join(d, '*.h'))
+    inc = set()
+    for f in own: include_closure(f, inc)
+    return common + own + sorted(inc) + [EFFECTS, os.path.join(HERE, 'scenes.py')]
+
+
+def inputs_hash(unit, kind):
+    return _sha(input_files(unit, kind), unit)
+
+
+def parse_report(text):
+    """a hybrid.py --pack report -> {ok, free, largest, funcs: {address: [slot, C, '' | 'moved' | 'kept']}}; a refused
+    build's report (HYBRID_REFUSAL_REPORT) -> ok False, error, the funcs it packed"""
+    lines = text.splitlines()
+    m = re.search(r'(\d+) bytes of the slots free \(the largest part (\d+)\)', lines[0] if lines else '')
+    funcs = {}
+    for ln in lines[1:]:
+        f = LINE.match(ln)
+        if f: funcs[int(f.group(1), 16)] = [int(f.group(2)), int(f.group(3)), f.group(4) or '']
+    refused = re.search(r' -> refused: (.*)', lines[0] if lines else '')
+    if refused: return {'ok': False, 'error': refused.group(1)[:400], 'funcs': funcs}
+    return {'ok': True, 'free': int(m.group(1)) if m else 0, 'largest': int(m.group(2)) if m else 0, 'funcs': funcs}
+
+
+def flags(keys):
+    return ' '.join(f'-DOPT_{k}' if '=' in k else f'-DOPT_{k}=1' for k in sorted(keys))
+
+
+def build(unit, kind, keys, work):
+    """the packed build of UNIT with the switches KEYS on, in WORK -> parse_report()'s result, or {ok: False, error}"""
+    if os.path.isdir(work): shutil.rmtree(work)
+    os.makedirs(work)
+    env = dict(os.environ, CPATH=os.pathsep.join(x for x in (LAYER, os.environ.get('CPATH')) if x), HYBRID_REFUSAL_REPORT='1')
+    if kind == 'module':
+        base = build_modules.MODULES[unit][0]
+        out = os.path.join(work, unit + '.BIN')
+        rep = out + '.txt'
+        cmd = [sys.executable, '-I', HYBRID, os.path.join(build_modules.originals(), unit + '.BIN'), f'{base:08X}', c_path(unit),
+               out, '--report', rep, '--pack', '--pack-keep'] + (['--opt', ','.join(sorted(keys))] if keys else [])
+        env['HYBRID_KEEP'] = ','.join(f'{x:08X}' for x in build_modules.KEEP_ORIGINAL.get(unit, []))
+    else:
+        rep = os.path.join(work, unit + '.txt')
+        cmd = [sys.executable, '-I', EFFECTS, 'build', unit]
+        env.update(EFFECT_OUT=work, HYBRID_EXTRA_CFLAGS=flags(keys))
+        cache = os.path.join(build_modules.WORK, 'decomp_build', 'S3', 'effect', 'cache')
+        if os.path.isdir(cache): shutil.copytree(cache, os.path.join(work, 'cache'))     # the blocks' analysis, as effects.py keeps it
+    r = subprocess.run(cmd, capture_output=True, text=True, env=env, encoding='utf-8', errors='replace')
+    res = parse_report(open(rep, encoding='utf-8').read()) if os.path.isfile(rep) else None
+    if r.returncode or res is None or not res['ok']:
+        msg = [ln for ln in (r.stdout + r.stderr).strip().splitlines() if ln.strip()]
+        out = {'ok': False, 'error': (msg[-1] if msg else f'exit {r.returncode}')[:400]}
+        if res is not None and not res['ok']: out.update(error=res['error'], funcs=res['funcs'])    # refused: the sizes it had
+        return out
+    if kind == 'effect':
+        src = os.path.join(work, 'src', unit + '.c')
+        res['src'] = open(src, encoding='utf-8').read() if os.path.isfile(src) else ''
+    return res
+
+
+def marks(text, name):
+    return sorted({int(x, 16) for x in re.findall(r'^\s*%s\((0x[0-9A-Fa-f]+)\)' % name, text, re.M)})
+
+
+def run_builds(tasks, jobs):
+    """{unit: {key: build()}} for TASKS [(unit, kind, key)]: key '' the base build, 'A' a switch alone, 'A|B' two
+    together; every build in one pool"""
+    def one(t):
+        u, kind, k = t
+        return t, build(u, kind, k.split('|') if k else [], os.path.join(SCRATCH, 'measure', u, k.replace('=', '_').replace('|', '+') or 'base'))
+    out = {}
+    with ThreadPoolExecutor(max_workers=jobs) as ex:
+        for (u, kind, k), r in ex.map(one, tasks):
+            out.setdefault(u, {})[k] = r
+    return out
+
+
+def pairs_to_build(rec):
+    """the pairs of switch keys (of two different switches) that change the same function or define the same new one:
+    built together, their first-order sum is corrected (tools/builder/codespace.py second_order)"""
+    touched = {k: {a for a, s, c in v.get('funcs') or ()} for k, v in rec.get('switches', {}).items()}
+    ks = sorted(touched)
+    return [f'{k1}|{k2}' for i, k1 in enumerate(ks) for k2 in ks[i + 1:]
+            if k1.split('=')[0] != k2.split('=')[0] and touched[k1] & touched[k2]]
+
+
+def pair_record(rec, pair, r, est):
+    """the corrections of a pair's build R against first_order: {ok, error?, funcs: [[address, slot change, C change]
+    (a new function: [address, slot, C, 1]; one gone: [address, 0, 0, -1])]}"""
+    if 'funcs' not in r: return {'ok': False, 'error': r.get('error', '')}
+    slot, size, _ = est.first_order(rec, pair.split('|'))
+    real = {a: (s, c) for a, (s, c, f) in r['funcs'].items()}
+    rows = []
+    for a in sorted(set(real) | set(size)):
+        if a in real and a in size:
+            if (real[a][0] - slot[a], real[a][1] - size[a]) != (0, 0): rows.append([a, real[a][0] - slot[a], real[a][1] - size[a]])
+        elif a in real: rows.append([a, real[a][0], real[a][1], 1])
+        else: rows.append([a, 0, 0, -1])
+    out = {'ok': r['ok'], 'funcs': rows}
+    if not r['ok']: out['error'] = r['error']
+    return out
+
+
+def record(unit, kind, keys, runs):
+    """the unit's record from its builds RUNS {key: build()} ('' the base build; the switches alone)"""
+    base = runs['']
+    if not base['ok']:
+        return {'kind': kind, 'error': base['error']}
+    if kind == 'module':
+        src = open(c_path(unit), encoding='utf-8').read()
+        allmarks = src + hybrid.local_includes(c_path(unit), src)
+        size = os.path.getsize(os.path.join(build_modules.originals(), unit + '.BIN'))
+        addr = build_modules.MODULES[unit][0]
+    else:
+        src = allmarks = base.get('src', '')
+        size, addr = 0x8000, 0x06048D00
+    names = option_index.header_names()
+    defined = set(base['funcs'])
+    for k in keys:
+        defined |= set(runs[k].get('funcs') or ())
+    carry = hybrid.kept_with_options(src, defined, names)       # a kept one fails the build (hybrid.py, --pack-keep)
+    odd_ok = set()
+    for r in runs.values():
+        if r['ok']: odd_ok |= {a for a, (s, c, f) in r['funcs'].items() if a % 4 and f != 'moved' and f != 'kept'}
+    bf = base['funcs']
+    pre = [a for a, (s, c, f) in bf.items() if f == 'kept' and c <= s and not (a % 4 and a not in odd_ok)]
+    rec = {'kind': kind, 'base': addr, 'size': size, 'inputs': inputs_hash(unit, kind),
+           'funcs': [[a, s, c] for a, (s, c, f) in sorted(bf.items())], 'room': sum(s for s, c, f in bf.values()),
+           'free': base['free'], 'largest': base['largest'],
+           'kept': sorted(a for a, v in bf.items() if v[2] == 'kept'), 'pre_kept': sorted(pre),
+           'odd_ok': sorted(odd_ok), 'keep_r0': marks(allmarks, 'KEEPR0'), 'helpers': marks(allmarks, 'HELPER'),
+           'options': sorted(carry), 'switches': {}}
+    for k in keys:
+        r = runs[k]
+        if 'funcs' not in r:                            # failed before packing: nothing to estimate from
+            rec['switches'][k] = {'ok': False, 'error': r['error']}; continue
+        diff = [[a, s, c] for a, (s, c, f) in sorted(r['funcs'].items()) if a not in bf or bf[a][:2] != [s, c]]
+        rec['switches'][k] = {'ok': r['ok'], 'funcs': diff, 'gone': sorted(set(bf) - set(r['funcs'])),
+                              'kept': sorted(a for a, v in r['funcs'].items() if v[2] == 'kept')}
+        if r['ok']: rec['switches'][k].update(free=r['free'], largest=r['largest'])
+        else: rec['switches'][k]['error'] = r['error']        # refused alone: the sizes it packed (HYBRID_REFUSAL_REPORT)
+    return rec
+
+
+def load():
+    if os.path.isfile(DATA):
+        try: return json.load(open(DATA, encoding='utf-8'))
+        except ValueError: pass
+    return {'format': 1, 'units': {}}
+
+
+def save(data):
+    os.makedirs(os.path.dirname(DATA), exist_ok=True)
+    data['made'] = datetime.datetime.now().isoformat(timespec='seconds')
+    with open(DATA, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('{"format": 1, "made": %s, "tool": "tools/decomp/codespace.py", "version": %d, "units": {\n'
+                % (json.dumps(data['made']), VERSION))
+        us = sorted(data['units'].items())
+        for i, (u, r) in enumerate(us):              # one unit's record a line: readable diffs
+            f.write(json.dumps(u) + ': ' + json.dumps(r, separators=(',', ':'), sort_keys=True) + (',\n' if i + 1 < len(us) else '\n'))
+        f.write('}}\n')
+
+
+def out_of_date(data, idx):
+    """[(unit, why)] of the units whose record is missing or out of date"""
+    out, us, vals = [], units(idx), valued()
+    for u, kind in us.items():
+        r = data['units'].get(u)
+        if not r: out.append((u, 'not measured')); continue
+        if r.get('inputs') != inputs_hash(u, kind): out.append((u, 'its C or the build tools changed'))
+        else:
+            want = {k for o in unit_switches(idx, u, kind) for k in keys_of(o, vals)}
+            if want != set(r.get('switches', {})): out.append((u, 'the switches it tests changed'))
+    out += [(u, 'no longer a unit') for u in data['units'] if u not in us]
+    return out
+
+
+def selection(args):
+    """the switches named on the command line (and a preset file's)"""
+    names, vals = option_names(), valued()
+    out = []
+    for a in args.switches:
+        if a == 'all': out += [f'{n}={vals[n][-1]}' if n in vals else n for n in names]
+        else: out.append(a)
+    if args.preset:
+        out += [ln.split('#')[0].strip() for ln in open(args.preset, encoding='utf-8') if ln.split('#')[0].strip()]
+    return sorted(set(out))
+
+
+def estimator():
+    """tools/builder/codespace.py, the builder's estimate (loaded by path: it is codespace.py too)"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('sf3sync_codespace_estimate', os.path.join(ROOT, 'tools', 'builder', 'codespace.py'))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
+def show(est):
+    for u, r in sorted(est.items(), key=lambda x: -x[1]['fill']):
+        if not r['touched']: continue
+        verdict = 'fits' if r['fits'] else 'WON\'T FIT: ' + ', '.join(f'{a:08X}' for a in r['stuck']) + ' find no place'
+        print(f'{u:5} takes {r["taken"]:5d} of the spare {r["spare"]:5d} ({r["fill"] * 100:5.1f} %; room {r["room"]})  '
+              f'free {r["free"]:5d} (largest {r["largest"]})  {verdict}'
+              + (f'  [not measured: {", ".join(r["unknown"])}]' if r['unknown'] else ''))
+
+
+def main():
+    ap = argparse.ArgumentParser(description='code space: measure, check, estimate')
+    ap.add_argument('switches', nargs='*', help='UNIT names to measure, or with --estimate/--verify the switches')
+    ap.add_argument('--all', action='store_true', help='measure every unit, out of date or not')
+    ap.add_argument('--jobs', type=int, default=max(2, (os.cpu_count() or 4) // 2))
+    ap.add_argument('--check', action='store_true')
+    ap.add_argument('--estimate', action='store_true')
+    ap.add_argument('--verify', action='store_true')
+    ap.add_argument('--preset')
+    a = ap.parse_args()
+    idx = option_index.index()
+    data = load()
+    if a.check:
+        bad = out_of_date(data, idx)
+        for u, why in bad: print(f'{u}: {why}')
+        print(f'{len(bad)} units out of date' + (' (python -I tools/decomp/codespace.py measures them)' if bad else ''))
+        sys.exit(1 if bad else 0)
+    if a.estimate or a.verify:
+        est_mod = estimator()
+        sw = selection(a)
+        est = est_mod.estimate(sw, data)
+        show(est)
+        if not a.verify: return
+        print('-- the real builds:')
+        bad = 0
+        touched = [u for u, r in est.items() if r['touched']]
+        us = units(idx)
+
+        def real(u):
+            rel = [k for k in sw if k in est[u]['switches']]
+            return u, build(u, us[u], rel, os.path.join(SCRATCH, 'verify', u))
+        with ThreadPoolExecutor(max_workers=a.jobs) as ex:
+            for u, r in ex.map(real, touched):
+                e = est[u]
+                same = r['ok'] == e['fits']
+                bad += not same
+                print(f'{u:5} real: ' + (f'builds, free {r["free"]} (largest {r["largest"]}); estimate free {e["free"]} ({e["free"] - r["free"]:+d})'
+                                         if r['ok'] else f'refused ({r["error"][:160]})') + ('' if same else '  <-- THE VERDICT DIFFERS'))
+        sys.exit(1 if bad else 0)
+    us = units(idx)
+    want = [u.upper() for u in a.switches] or list(us)
+    stale = {u for u, _ in out_of_date(data, idx)}
+    vals = valued()
+    todo = [u for u in want if u in us and (a.all or a.switches or u in stale)]
+    for u in [u for u in data['units'] if u not in us]: del data['units'][u]
+    jobs = [(u, us[u], [k for o in unit_switches(idx, u, us[u]) for k in keys_of(o, vals)]) for u in todo]
+    print(f'{len(todo)} of {len(us)} units to measure ({sum(len(k) + 1 for _, _, k in jobs)} builds, then the pairs)'
+          + (f': {" ".join(todo)}' if todo else ''), flush=True)
+    runs = run_builds([(u, kind, k) for u, kind, keys in jobs for k in [''] + keys], a.jobs)
+    for u, kind, keys in jobs:
+        data['units'][u] = record(u, kind, keys, runs[u])
+    est = estimator()
+    pair_tasks = [(u, kind, p) for u, kind, _ in jobs if 'error' not in data['units'][u] for p in pairs_to_build(data['units'][u])]
+    print(f'{len(pair_tasks)} pair builds', flush=True)
+    pruns = run_builds(pair_tasks, a.jobs)
+    for u, kind, keys in jobs:
+        rec = data['units'][u]
+        if 'error' in rec: print(f'{u}: the base build fails: {rec["error"]}', flush=True); continue
+        rec['pairs'] = {p: pair_record(rec, p, r, est) for p, r in sorted((pruns.get(u) or {}).items())}
+        fails = [k for k, v in rec['switches'].items() if not v['ok']]
+        print(f'{u}: room {rec["room"]}, free {rec["free"]}, {len(keys)} switch builds, {len(rec["pairs"])} pairs' +
+              (f'; alone these fail: {", ".join(fails)}' if fails else ''), flush=True)
+    save(data)
+    print(f'-> {os.path.relpath(DATA, ROOT)}')
+
+
+if __name__ == '__main__':
+    main()
