@@ -192,6 +192,8 @@ item.definitive-s1.limit.characters.label	Characters in the force
 item.definitive-s1.limit.characters.note	As the original.
 item.definitive-s1.limit.disc.label	Disc space
 item.definitive-s1.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
+item.definitive-s1.limit.items.label	Items
+item.definitive-s1.limit.items.text	Scenario 3's 300, then the 18 of Scenarios 1 and 2's own (Scenario 1's twelve, Scenario 2's six) with the Definitive's numbers
 item.definitive-s1.limit.ram.label	Spare memory used
 item.definitive-s1.limit.ram.note	As the original.
 item.definitive-s1.limit.save.label	Save size
@@ -204,6 +206,8 @@ item.definitive-s2.limit.characters.label	Characters in the force
 item.definitive-s2.limit.characters.note	As the original.
 item.definitive-s2.limit.disc.label	Disc space
 item.definitive-s2.limit.disc.note	Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB.
+item.definitive-s2.limit.items.label	Items
+item.definitive-s2.limit.items.text	Scenario 3's 300, then the 18 of Scenarios 1 and 2's own (Scenario 1's twelve, Scenario 2's six) with the Definitive's numbers
 item.definitive-s2.limit.ram.label	Spare memory used
 item.definitive-s2.limit.ram.note	As the original.
 item.definitive-s2.limit.save.label	Save size

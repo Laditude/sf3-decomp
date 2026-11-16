@@ -215,8 +215,9 @@ it's built.
 ```json
 {
   "format": 2, "id": "definitive-s1", "kind": "template", "name": "Definitive Standalone: Scenario One", "status": "planned",
-  "discs": ["S1", "S3"], "scenarios": ["S1"], "accepts": "all", "excludes": ["campaign-s2"], "fixed_cast": true,
-  "targets": ["none"], "target": "none", "includes": [], "defaults": ["fix-exp-tiers"],
+  "discs": ["S1", "S3"], "scenarios": ["S1"], "standalone_of": "definitive", "accepts": "all",
+  "excludes": ["chronological-cut", "sync-battles"], "fixed_cast": true,
+  "targets": ["none"], "target": "none", "includes": [], "defaults": [],
   "recipe": "definitive-s1", "output_name": "SF3Sync Definitive Standalone (Scenario 1)",
   "limits": [{"id": "save", "label": "Save size", "value": 24344, "unit": "bytes"}]
 }
@@ -232,7 +233,8 @@ it's built.
 | `setting_ranges` | `{mod id: {setting: {min, max}}}`: narrows a mod's setting range for this template (no template uses it today: character capacity is no longer a setting). The plan returns it; the form and the clamp use it |
 | `fixed_cast` | true on a template that keeps the original 60 characters (the single-scenario Definitive Editions): mods with `adds_characters` aren't offered |
 | `save_target` | where saves go when the player hasn't chosen: `internal` (default) or `external` |
-| `excludes` | mod ids this template doesn't take (a single-scenario Definitive Edition leaves out the campaigns, the Gaidens ...). Hidden with a note, and a "Show them" link |
+| `excludes` | mod ids this template doesn't take (a single-scenario Definitive Edition leaves out the chronological cut, the Gaidens ...). Hidden with a note, and a "Show them" link. The other scenarios' campaigns need no entry: each campaign's `applies_to` names its own scenario |
+| `standalone_of` | on a single-scenario template: the all-in-one template it is the standalone of (`definitive`). The standalone is that template's campaign for its scenario (16 Nov 2026, the user: "the standalones are the same exact experience as that specific campaign on the Definitive Edition Synchronology disc"): its campaign item, the Extensions the campaign needs (`needs_extensions`), the fixes and quality of life that apply to it. Nothing is listed twice: the catalog check (`catalog.standalone_problems`) compares the template's default switches (`template_switches`, Extensions included) with its campaign's on the all-in-one template (`campaign_of`: that template narrowed to the scenario) and reports a difference |
 | `targets`, `target` | the targets the template is built for (default: all three) and the one it starts on |
 | `recipe` | how it's built: a name in `tools/builder/recipes.py`. A template whose recipe isn't there shows as one the builder can't make yet |
 | `output_name` | the image's name (`<output folder>/<output_name>.cue`) |
@@ -246,7 +248,7 @@ The project's templates are in `tools/builder/catalog/templates/` (once `edition
 
 | Template | What | Target | Status |
 |---|---|---|---|
-| Definitive Standalone: Scenario One, Two, Three, Premium Disc (one per scenario: S1, S2, S3, PD; formerly the Complete templates `complete-s1` ... `complete-pd`) | that scenario on the rebuilt S3 engine, fixes and quality of life on by default, only mods that suit it; the original 60 characters and save, so it runs without the cartridge | No cartridge | planned |
+| Definitive Standalone: Scenario One, Two, Three, Premium Disc (one per scenario: S1, S2, S3, PD; formerly the Complete templates `complete-s1` ... `complete-pd`) | that scenario's campaign as the Definitive has it (`standalone_of`), on the rebuilt S3 engine: its campaign item and the Extensions it needs (S1, S2: the Extended specials list with the Definitive's numbers, the extended item list), fixes and quality of life on by default, only mods that suit it; the original 60 characters and save, so it runs without the cartridge | No cartridge | planned |
 | Definitive (the default) | S1-S3 and the PD on one disc, for real hardware too; the chronological cut is always in (Core); character mods are extras (up to the engine's 126), with warnings | all three, starts on No cartridge | planned |
 | Enhanced | for emulators: Definitive with widescreen on to start, for the largest casts | Emulator | planned |
 | Base (Scenario 3) | the engine with every change off | No cartridge | builds |

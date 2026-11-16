@@ -1,7 +1,7 @@
 # The SF3Sync builder: a guide for players
 
 **Status: in development, not yet released.** This guide describes the builder as it is planned and is kept up to
-date as it is built. Each section says what works today and what is still planned. Last updated 15 Nov 2026: the First-person camera tweak (Tweaks, Graphics). Before that, 14 Nov 2026: the Weapon models editor (see Weapon models). Before that, 13 Nov 2026 (later): the catalog's sections (Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks; see The tree). Earlier that day: the terms (Template, Base, switches, Options; see Terms). Before that, 11 Nov 2026 (later): the
+date as it is built. Each section says what works today and what is still planned. Last updated 16 Nov 2026 (late): the standalones are their campaign as the Definitive has it (What a standalone has); Core's quality of life is never named when an engine part has no room. Before that, 15 Nov 2026: the First-person camera tweak (Tweaks, Graphics). Before that, 14 Nov 2026: the Weapon models editor (see Weapon models). Before that, 13 Nov 2026 (later): the catalog's sections (Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks; see The tree). Earlier that day: the terms (Template, Base, switches, Options; see Terms). Before that, 11 Nov 2026 (later): the
 user's list of 66 items added to the catalog (a Difficulty mods folder, Randomizers, Tweaks groups), and the number of
 characters is no longer a setting: each character mod adds its own (up to 126).
 
@@ -132,11 +132,28 @@ is **planned** for now: you can choose it, plan with it and see its limits, but 
 
 | Template | What it is | Status |
 |---|---|---|
-| **Definitive Standalone**: Definitive Standalone: Scenario One, Two, Three and Premium Disc (formerly the Complete editions) | that scenario alone, as a standalone disc on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on by default (you can change them) and only the items that suit that scenario. It boots to the scenario's own title, plays start to finish, ends with the COMPLETE save and the closing lines, and goes back to its own title (Definitive Standalone: Scenario Two ends there: Scenario 3 isn't on the disc). It uses Scenario 3's save layout and the 60 characters of the unified table, so it runs on a Saturn **without** the 4 MB cartridge | planned (Scenario One and Two: the builder's recipe runs from the command line for now, see "How a Definitive Standalone S1 or S2 build works" below) |
+| **Definitive Standalone**: Definitive Standalone: Scenario One, Two, Three and Premium Disc (formerly the Complete editions) | that scenario alone, as a standalone disc on the rebuilt Scenario 3 engine: **the same experience as that scenario's campaign on the Definitive disc** (the user, 16 Nov 2026), with the same fixes and quality-of-life changes on by default (you can change them), the same Extensions (Scenario One and Two: the Extended specials list, with the Definitive's numbers for Flame Prison and Demon Call, and the extended item list) and only the items that suit that scenario. The builder derives this from the Definitive (see "What a standalone has" below), so the two can't drift apart. It boots to the scenario's own title, plays start to finish, ends with the COMPLETE save and the closing lines, and goes back to its own title (Definitive Standalone: Scenario Two ends there: Scenario 3 isn't on the disc). It uses Scenario 3's save layout and the 60 characters of the unified table, so it runs on a Saturn **without** the 4 MB cartridge | planned (Scenario One and Two: the builder's recipe runs from the command line for now, see "How a Definitive Standalone S1 or S2 build works" below) |
 | **Definitive**: Definitive Edition | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. Play goes 1 > 2 > 3 > Premium Disc (start at 1, 2 or 3), or **Synchronology** (formerly the chronological cut), which is always included (locked on). Start game on the opening menu opens the **campaign select**: Scenario 1, 2, 3, Gaiden Scenarios, Challenge Battles (the Premium Disc's battles), Options and Extras. After the COMPLETE save at the end of Scenario 1 or 2, Gabriel asks "You must be weary... but the journey is not over. Will you continue?": Yes goes straight into the next scenario, No to the next scenario's title. At the end of Scenario 3 he asks "Will you return to the Holy Land? There is still much to see." (back to Remotest for the bonus battles). Extras (character mods, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or an external backup cartridge, or go past it | planned |
 | **Enhanced** | for emulators: Definitive with the limits pushed (it starts with widescreen on; character mods may take the cast up to the engine's 126). Synchronology is always included | planned |
 | **Gaidens** | four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. Need Scenarios 1-3; English only. In the tree: Gaidens. Chapters are chosen per Gaiden; individual battles can be left out | planned |
 | **Base** (Scenario 3), developer only | the original Scenario 3 rebuilt from the project's source code with every change off, which plays like the original disc. Mods can't be added to it; choose another template for those | **can be built** in the Build tab (for now from the English translation's Scenario 3 image; building from the raw original discs comes later) |
+
+### What a standalone has
+
+The user, 16 Nov 2026: "Use unified numbering, the idea is that the standalones are the same exact experience as that
+specific campaign on the Definitive Edition Synchronology disc, and that they're all stable. We aim to get everything
+compatible across all scenarios." So a Definitive Standalone is the Definitive narrowed to one scenario: its campaign
+(Scenario One's standalone has the Scenario 1 campaign item), the Extensions that campaign needs (for Scenario One and
+Two the Extended specials list, so Flame Prison and Demon Call keep the Definitive's numbers 256 and 257, and the
+extended item list), and every fix and quality-of-life change that applies to the scenario. What applies only to another
+scenario stays out (for example Scenario 3's unpromoted music fix). Nothing is listed twice by hand: the templates say
+which all-in-one template they are the standalone of, and the catalog check reports any difference between a
+standalone's switches and its campaign's on the Definitive. With nothing changed (16 Nov 2026): the Definitive has 58
+switches; Definitive Standalone: Scenario One 52 (the 58 less Scenario 2's and 3's own fixes: Battle 27's barrels, the
+Kraken's Slow, the prison glitch, Scenario 1's stats in Scenario 2, the Syntesis key, Scenario 3's unpromoted music),
+Scenario Two 53 (less Scenario 1's and 3's: the Elbesem Orb, Healer XP, Julian's items, the Storich chicken, the
+unpromoted music); Scenario Three 50 and the Premium Disc 43 are unchanged (their campaigns need no Extension with a
+switch; the Premium Disc's still leaves out its campaign item and the extended item list, a question for the user).
 
 ### How a Definitive Standalone S1 or S2 build works
 
@@ -289,13 +306,15 @@ Mods available in the source code today (under Bug fixes; on by default in every
 |---|---|
 | Fix EXP tiers | EXP from damage counts first-promotion classes as first promotions (the original used Scenarios 1-2's level boundary, so some got a second promotion's bonus) |
 | Fix boss rules | the bosses' special combat rules apply only to enemies, not to party members whose class shares a boss's number (David's Commando, Unoma's Hermit) |
-| Fix staff sparks | the Elbesem Staff shows a staff's hit sparks, not a sword's |
 | No black screen in combat (stuck disc loads) | a combat scene whose disc reads got stuck behind other files' read-ahead goes on after about half a second instead of staying black for good (Scenario 1's battles showed it; on by default in every template) |
 | Blaze thaws frozen feet | a Blaze hit clears the target's frozen feet and shows the thaw message, as Scenarios 1 and 2 did and Scenario 3's engine (which the Definitive S1, S2 and Premium Disc builds also use) dropped |
 | Kraken Slow | the Kraken's parts that ignored Slow and Support (0 %) take them at 20 %: Scenario 2's Dark Kraken and Kraken Arm, the Premium Disc's Dark Kraken and Kraken Leg, and Scenario 3's two unused copies; no other monster changes (on by default in every template) |
 | Premium Disc: Flyers and status effects | the Premium Disc's fix: both kinds of flying unit are immune to the effect Blizzard can cause (the original spared only one kind) |
 | Premium Disc: Spell 68's immunity check | the Premium Disc's fix: that spell's effect goes through the same immunity check as the others |
 | Premium Disc: Confuse levels | the Premium Disc's fix: levels 3 and 4 of the Confuse family work as level 2, not level 1 |
+
+The engine's staff-sparks change (the Elbesem Staff showing a staff's hit sparks) is not offered: the user left it out
+(14 Nov 2026; the original's sparks may be intended), and the developers' Definitive preset dropped it too (16 Nov 2026).
 
 Everything else in the tree is planned: the campaigns and other game content, character mods, Sync battles,
 widescreen, the campaign select, Rename characters, the Gaidens, the character randomizer, and the patcher items you

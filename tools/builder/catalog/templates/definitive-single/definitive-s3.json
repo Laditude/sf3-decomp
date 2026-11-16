@@ -10,11 +10,9 @@
   "scenarios": [
     "S3"
   ],
+  "standalone_of": "definitive",
   "accepts": "all",
   "excludes": [
-    "campaign-s1",
-    "campaign-s2",
-    "pd-content",
     "chronological-cut",
     "sync-battles",
     "extended-items",
@@ -56,5 +54,5 @@
     }
   ],
   "fixed_cast": true,
-  "x-decided": "14 Nov 2026 (the user, open questions 19-38): a single-scenario Definitive Edition is one scenario as a standalone disc. It boots to that scenario's own title (not S3's), plays start to finish, ends with the COMPLETE save and the closing lines, then goes back to its own title; returning to the title during play also goes to its own title. Definitive S2 ends there (S3 is not on the disc). Every single-scenario Definitive Edition uses S3's save layout and save version word, and the unified character table (all 60 recruitable characters in slots 0-59). New games use the scenario's own values (S1: 500 gold, Synbios alone; S2: 500 gold, Medion alone). What a COMPLETE save carries is what the original's carries."
+  "x-decided": "14 Nov 2026 (the user, open questions 19-38): a single-scenario Definitive Edition is one scenario as a standalone disc. It boots to that scenario's own title (not S3's), plays start to finish, ends with the COMPLETE save and the closing lines, then goes back to its own title; returning to the title during play also goes to its own title. Definitive S2 ends there (S3 is not on the disc). Every single-scenario Definitive Edition uses S3's save layout and save version word, and the unified character table (all 60 recruitable characters in slots 0-59). New games use the scenario's own values (S1: 500 gold, Synbios alone; S2: 500 gold, Medion alone). What a COMPLETE save carries is what the original's carries. 16 Nov 2026 (the user, the builder questions): \"Use unified numbering, the idea is that the standalones are the same exact experience as that specific campaign on the Definitive Edition Synchronology disc, and that they're all stable. We aim to get everything compatible across all scenarios.\" So a standalone is its campaign as the Definitive has it (\"standalone_of\": the catalog derives it: the campaign, which applies to its own scenario, with the Extensions it needs, e.g. the Extended specials list with the unified numbers, and the fixes and quality of life that apply to the scenario). 16 Nov 2026 (the user): \"the standalones should ideally be playable without a RAM cart, so if there are stable ways to get around this then that would be ideal.\" 16 Nov 2026 (the user, code space): \"QoL takes priority\" (when an engine part has no room, Core's quality of life keeps its place like the bug fixes and the Extensions; only the optional sections' items are named)."
 }
