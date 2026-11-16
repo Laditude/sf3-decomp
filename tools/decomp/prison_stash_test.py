@@ -1,0 +1,138 @@
+"""Planted test of S2's X1BTL221 (the Saraband Prison battle) on S3's engine records.
+
+The scene is S2's original X1BTL221.BIN; the engine is S3's original X002.BIN (the record functions run for real:
+get_unit_record, record_backup / record_load); the flag, force-nibble, recalc, give-item and depot calls are small
+Python stand-ins.  SYNTHETIC state: planted records, not a play state.
+
+    python -I prison_test.py
+"""
+import os, sys, struct
+ROOT = 'P:/Projects/Modding - SF3 Project/SF3Sync/sf3sync'
+DISC = "P:/Projects/Modding - SF3 Project/Disc files"
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+from sh2emu import SH2
+
+CHAR = lambda i: 0x06033BE0 + 0xB0 * i
+MON = lambda i: 0x0602BAA0 + 0xB0 * i      # i = 0x80..0xBB
+REC = lambda i: CHAR(i) if i < 60 else MON(i)
+A = [20, 21, 22, 23, 24, 25, 26, 28, 29, 30, 33, 34, 35]
+B = list(range(149, 162))
+PRIS = [21, 23, 24, 25, 26, 28, 29, 30, 33, 34]
+
+
+def build(scene_path):
+    cpu = SH2()
+    cpu.map(0x06000000, 0x00100000)
+    # fill with rts / nop so any unhandled engine call returns 0 at once
+    for a in range(0x06010000, 0x06060000, 4):
+        cpu.ww(a, 0x000B); cpu.ww(a + 2, 0x0009)
+    for a in range(0x0602A000, 0x06036800):        # X002's RAM and data: clear
+        cpu.wb(a, 0)
+    x2 = open(os.path.join(DISC, 's3', 'X002.BIN'), 'rb').read()
+    cpu.write_bytes(0x0602A000, x2)
+    sc = open(scene_path, 'rb').read()
+    cpu.write_bytes(0x0605E000, sc)
+    cpu.map(0x060FF000, 0x1000)
+    return cpu
+
+
+class World:
+    def __init__(self, cpu):
+        self.cpu = cpu
+        self.flags = set()
+        self.nib = {}
+        self.depot = []
+        self.log = []
+        s = cpu.stubs = {}
+        s[0x0602A090] = lambda c: self.ret(c, int(c.r[4] in self.flags))          # flag_test
+        s[0x0602A09C] = lambda c: (self.flags.add(c.r[4]), self.ret(c, 1))        # flag_set
+        s[0x0602A0FC] = lambda c: self.ret(c, self.nib.get(c.r[4] >> 2, 0))       # force_nibble_get(id << 2)
+        s[0x0602A108] = lambda c: (self.nib.__setitem__(c.r[4] >> 2, c.r[5]), self.ret(c, 0))
+        s[0x0602A1B0] = lambda c: (self.log.append(('recalc', c.r[4])), self.ret(c, 0))
+        s[0x0602A204] = self.give_item
+        s[0x0602A36C] = lambda c: (self.depot.append(c.r[4] & 0xFFFF), self.ret(c, 0))
+        s[0x0602A330] = lambda c: self.ret(c, 0)
+        s[0x0602A33C] = lambda c: self.ret(c, 0)
+        s[0x0602A12C] = lambda c: self.ret(c, 0)
+        s[0x0602A138] = lambda c: self.ret(c, 0)
+
+    @staticmethod
+    def ret(c, v):
+        c.r[0] = v & 0xFFFFFFFF
+
+    def give_item(self, c):
+        r = REC(c.r[4])
+        for k in range(4):
+            if c.rw(r + 0x30 + 2 * k) == 0:
+                c.ww(r + 0x30 + 2 * k, c.r[5]); return self.ret(c, k)
+        return self.ret(c, -1)
+
+
+def rec(cpu, i, off, n):
+    return [cpu.rw(REC(i) + off + 2 * k) for k in range(n)]
+
+
+def setw(cpu, i, off, vals):
+    for k, v in enumerate(vals): cpu.ww(REC(i) + off + 2 * k, v)
+
+
+def scenario(scene_path, name):
+    cpu = build(scene_path)
+    w = World(cpu)
+    # the planted force: 13 characters; weapon, accessory, 4 items, learnt specials (bytes) in +0x38-+0x43
+    for n, i in enumerate(A):
+        setw(cpu, i, 0x2C, [0x10 + i, 0x20 + i, 0x100 + i, 0x110 + i, 0x120 + i, 0x130 + i])
+        for k in range(12): cpu.wb(REC(i) + 0x38 + k, 0x40 + (i * 3 + k) % 60)       # learnt specials
+        cpu.ww(REC(i) + 0x10, 50 + i); cpu.ww(REC(i) + 0x82, 30)                     # max HP, HP
+        w.nib[i] = 2 if i in PRIS else (2 if i != 35 else 0)
+    spec0 = {i: bytes(cpu.rb(REC(i) + 0x38 + k) for k in range(12)) for i in A}
+    sc = lambda: {i: (rec(cpu, i, 0x2C, 6), bytes(cpu.rb(REC(i) + 0x38 + k) for k in range(12))) for i in A}
+
+    out = [f'== {name}']
+    cpu.call(0x0605E8D4, 0, sp=0x060FFFF0)                                  # slot 4: the battle's init
+    after_init = sc()
+    out.append('init: prisoners stripped: ' + str(all(after_init[i][0] == [0] * 6 for i in PRIS)) +
+               '; free (20, 22, 35) keep items: ' + str(all(after_init[i][0][0] for i in (20, 22, 35))))
+    out.append('init: characters\' +0x38-+0x43 kept: ' + str(all(after_init[i][1] == spec0[i] for i in A)))
+    bk = {i: (rec(cpu, b, 0x2C, 6), rec(cpu, b, 0x38, 6)) for i, b in zip(A, B)}
+    out.append('init: backup records 149-161 hold the items copy: ' +
+               str(all(bk[i][0] == [0x10 + i, 0x20 + i, 0x100 + i, 0x110 + i, 0x120 + i, 0x130 + i] for i in A)) +
+               '; their +0x38 stash cleared: ' + str(all(bk[i][1] == [0] * 6 for i in A)))
+    # in the prison: the player finds things and uses a stat booster (a base stat is raised: +0x10 max HP)
+    setw(cpu, 21, 0x30, [0x300, 0x301, 0x302, 0x303]); setw(cpu, 21, 0x2C, [0x310, 0x311])
+    cpu.ww(REC(21) + 0x10, 50 + 21 + 5)
+    # path 1: Egress (slot 11 = f_0605EB3C): the backup's items copied over, stats stay
+    cpu.call(0x0605F0E8, sp=0x060FFFF0)
+    r = sc()
+    out.append('egress: items back as the backup: ' + str(all(r[i][0] == [0x10 + i, 0x20 + i, 0x100 + i, 0x110 + i,
+                                                                      0x120 + i, 0x130 + i] for i in PRIS)))
+    out.append(f'egress: boosted max HP of 21 stays {cpu.rw(REC(21) + 0x10)} (planted 76; the boost is not undone)')
+    out.append('egress: +0x38-+0x43 of the characters kept: ' + str(all(r[i][1] == spec0[i] for i in A)))
+    # path 2: victory (slot 9) after taking more than the pack holds: a full pack and the stash
+    cpu2 = build(scene_path); w2 = World(cpu2)
+    for n, i in enumerate(A):
+        setw(cpu2, i, 0x2C, [0x10 + i, 0x20 + i, 0x100 + i, 0x110 + i, 0x120 + i, 0x130 + i])
+        for k in range(12): cpu2.wb(REC(i) + 0x38 + k, 0x40 + (i * 3 + k) % 60)
+        w2.nib[i] = 2 if i in PRIS else (2 if i != 35 else 0)
+    cpu2.call(0x0605E8D4, 0, sp=0x060FFFF0)
+    setw(cpu2, 21, 0x30, [0x300, 0x301, 0x302, 0x303]); setw(cpu2, 21, 0x2C, [0x310, 0x311])    # a full pack in the prison
+    cpu2.call(0x0605E50C, 21, sp=0x060FFFF0)                                 # the key / merge for one prisoner
+    b = REC(B[A.index(21)])
+    stash = [cpu2.rw(b + 0x38 + 2 * k) for k in range(6)]
+    out.append(f'merge of 21: stash words in the backup record (149+idx {B[A.index(21)]}): ' +
+               ' '.join('%04X' % v for v in stash))
+    out.append('merge of 21: character 21 +0x38-+0x43 kept: ' +
+               str(bytes(cpu2.rb(REC(21) + 0x38 + k) for k in range(12)) == spec0[21]) +
+               '; all other characters kept: ' + str(all(bytes(cpu2.rb(REC(i) + 0x38 + k) for k in range(12)) == spec0[i]
+                                                         for i in A if i != 21)))
+    w2.flags.add(0x2A0 + A.index(21))
+    cpu2.call(0x0605EA7C, sp=0x060FFFF0)                                     # slot 9: victory, stash to the depot
+    out.append('victory: the depot gets ' + ' '.join('%04X' % v for v in w2.depot))
+    out.append('victory: characters\' specials kept: ' +
+               str(all(bytes(cpu2.rb(REC(i) + 0x38 + k) for k in range(12)) == spec0[i] for i in A)))
+    return out
+
+
+if __name__ == '__main__':
+    scene = sys.argv[1] if len(sys.argv) > 1 else os.path.join(DISC, 's2', 'X1BTL221.BIN')
+    print('\n'.join(scenario(scene, os.path.basename(scene))))
