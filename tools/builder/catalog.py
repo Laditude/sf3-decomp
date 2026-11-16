@@ -57,7 +57,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked',
-          'multi_campaign', 'default'}
+          'multi_campaign', 'default', 'standalone_of'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials')  # what a mod can say it adds (an Extension's auto rule names one)
 FOLDER_FILE = 'folder.json'
@@ -329,6 +329,10 @@ def load():
     for m in items.values():
         for x in (m.get('setting_ranges') or {}):
             if x not in items: problems.append(f'{m["_file"]}: setting_ranges names {x}, which is not in the catalog')
+        so = m.get('standalone_of')
+        if so and (so not in items or items[so]['kind'] != 'template'):
+            problems.append(f'{m["_file"]}: standalone_of names {so}, which is not a template in the catalog')
+    problems += standalone_problems(cat)
     return cat
 
 
@@ -405,6 +409,8 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append('multi_campaign: true or false, on a mod')
     if 'default' in m and (not is_template(m) or not isinstance(m['default'], bool)):
         e.append('default: true or false, on a template')
+    if 'standalone_of' in m and (not is_template(m) or not isinstance(m['standalone_of'], str) or len(m.get('scenarios') or ()) != 1):
+        e.append('standalone_of: on a single-scenario template, the id of the all-in-one template it is the standalone of')
     if 'auto' in m:
         a = m['auto']
         if (not is_mod or not isinstance(a, dict) or set(a) - {'when', 'adds'} or not isinstance(a.get('when'), str)
@@ -797,6 +803,19 @@ def extension_reason(cat, x, mods):
     return None if not parts else (wording.t('msg.plan.name_is_needed_reason', name=x["name"], reason=_and().join(parts)), _and().join(parts))
 
 
+def auto_extensions(cat, on, unavailable):
+    """the Extensions the items ON need, in load order (each one on counts for the next): ([(id, why)] of those turned on,
+    [(id, why)] of those the template can't take); WHY as extension_reason gives it"""
+    on, got, blocked = list(on), [], []
+    for x in extensions_of(cat):
+        why = extension_reason(cat, x, [cat.items[i] for i in on])
+        if not why: continue
+        if x['id'] in unavailable:
+            blocked.append((x['id'], why)); continue
+        on.append(x['id']); got.append((x['id'], why))
+    return got, blocked
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # code space (16 Nov 2026; the user: "show each module's code space like the RAM/Storage bars" and "when space runs out,
 # Core and Extensions always get theirs and the builder names the optional item that doesn't fit"): each engine module's
@@ -978,14 +997,13 @@ def plan(cat, sel, env):
     on = locked + optional_on + [i for i in asked if i not in locked]
     # Extensions: on automatically, exactly the ones the chosen mods need, each with its reason
     auto = {}
-    for x in extensions_of(cat):
-        why = extension_reason(cat, x, [cat.items[i] for i in on])
-        if not why: continue
-        if x['id'] in unavailable:
-            issues.append({'level': 'bad', 'item': x['id'],
-                           'text': wording.t('msg.plan.name_is_needed_why_but_name', name=x['name'], why=why[1], template=template['name'])})
-            continue
-        on.append(x['id']); locked.append(x['id']); auto[x['id']] = wording.t('msg.plan.on_because_why', why=why[1])
+    got, blocked = auto_extensions(cat, on, unavailable)
+    for xid, why in blocked:
+        x = cat.items[xid]
+        issues.append({'level': 'bad', 'item': xid,
+                       'text': wording.t('msg.plan.name_is_needed_why_but_name', name=x['name'], why=why[1], template=template['name'])})
+    for xid, why in got:
+        on.append(xid); locked.append(xid); auto[xid] = wording.t('msg.plan.on_because_why', why=why[1])
     on.sort(key=lambda i: cat.load_order(cat.items[i]))           # the load order: Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks
     onset = set(on)
     for i in on:
@@ -1211,12 +1229,49 @@ def plan(cat, sel, env):
     return result
 
 
+def default_on(cat, template):
+    """the items TEMPLATE (a manifest) has on before the player changes anything, every disc and the patch folder taken as
+    linked: its own items and defaults, Core's (its quality of life too: on by default), and the Extensions those need
+    (16 Nov 2026: a standalone's campaign brings its Extensions, as on the Definitive)"""
+    un, links = unavailable_for(cat, template), set(LINKS)
+    core = core_for(cat, template, un, links) + core_for(cat, template, un, links, optional=True)
+    on = list(dict.fromkeys(i for i in list(template['includes']) + list(template['defaults']) + core if i in cat.items))
+    return on + [x for x, _ in auto_extensions(cat, on, un)[0]]
+
+
 def template_switches(cat, template_id):
-    """the build switches a template has on before the player changes anything: those of its locked mods and its defaults"""
-    m = cat.items[template_id]
-    un, links = unavailable_for(cat, m), set(LINKS)                      # every disc and the patch folder taken as linked
-    core = core_for(cat, m, un, links) + core_for(cat, m, un, links, optional=True)     # Core's unlocked items are on by default
-    return sorted({o for i in list(m['includes']) + list(m['defaults']) + core if i in cat.items for o in item_switches(cat.items[i])})
+    """the build switches a template has on before the player changes anything: those of default_on (its locked mods,
+    its defaults, Core's quality of life and the Extensions they need)"""
+    return sorted({o for i in default_on(cat, cat.items[template_id]) for o in item_switches(cat.items[i])})
+
+
+# ---- the standalones (the user, 16 Nov 2026: "Use unified numbering, the idea is that the standalones are the same exact
+# experience as that specific campaign on the Definitive Edition Synchronology disc, and that they're all stable. We aim to
+# get everything compatible across all scenarios."). A single-scenario template names the all-in-one template it is the
+# standalone of ("standalone_of": "definitive"); its items are that template's narrowed to its scenario by the same rules
+# as any template (unavailable_for: applies_to, multi_campaign): its campaign (each campaign applies to its own
+# scenario) with the Extensions the campaign needs (needs_extensions), its fixes and quality of life. Nothing is listed
+# twice by hand; the catalog check compares the two.
+
+def campaign_of(cat, template):
+    """the standalone TEMPLATE's campaign as its all-in-one template has it: that template narrowed to TEMPLATE's
+    scenarios (a manifest for default_on)"""
+    return dict(cat.items[template['standalone_of']], scenarios=list(template['scenarios']))
+
+
+def standalone_problems(cat):
+    """[problem] for each standalone template whose default switches differ from its campaign's on the all-in-one
+    template (campaign_of): what only one of them has"""
+    out = []
+    for m in cat.items.values():
+        if m['kind'] != 'template' or not m.get('standalone_of') or m['standalone_of'] not in cat.items: continue
+        mine = set(template_switches(cat, m['id']))
+        theirs = {o for i in default_on(cat, campaign_of(cat, m)) for o in item_switches(cat.items[i])}
+        if mine != theirs:
+            out.append(f'{m["_file"]}: its default switches are not {m["standalone_of"]}\'s {"/".join(m["scenarios"])} '
+                       f'campaign\'s: only here {", ".join(sorted(mine - theirs)) or "-"}; only there '
+                       f'{", ".join(sorted(theirs - mine)) or "-"}')
+    return out
 
 
 preset_options = template_switches        # the old name (before 13 Nov 2026), kept for the project's other tools

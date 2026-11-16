@@ -6,6 +6,9 @@
   "discs": [
     "PD"
   ],
+  "applies_to": [
+    "PD"
+  ],
   "limits": [
     {
       "id": "disc",
