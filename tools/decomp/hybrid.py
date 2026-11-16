@@ -484,12 +484,55 @@ def fn_refs(text):
     return {a: int(a, 16) for a in re.findall(r'\bFN\(0x([0-9A-Fa-f]{8})\)', text)}
 
 
+_MASK_RE = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
+
+
+def _mask(text):
+    """text with every comment and string/char literal blanked to spaces (newlines kept), the same length: braces and
+    ';' found in the masked text are code"""
+    return _MASK_RE.sub(lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text)
+
+
 def function_text(text, a):
-    """the source of the function ORIG(a) defines: from its ORIG() up to the next ORIG() (or the end); '' if none"""
-    m = re.search(r'\bORIG\(0x0*%X\)' % a, text, re.I)
-    if not m: return ''
-    n = re.search(r'\bORIG(?:_KEPT)?\(0x', text[m.end():])
-    return text[m.start():m.end() + (n.start() if n else len(text))]
+    """the source of the function ORIG(a) DEFINES: its header and braced body. A prototype or forward declaration (the
+    ORIG() whose declaration reaches a ';' before any '{', outside parentheses) is skipped, however many come first;
+    every definition's text is joined. '' if the file has none (16 Nov 2026: the first ORIG(a) used to be taken, often a
+    prototype, so a kept function's option code went unseen). ORIG_KEPT counts as ORIG."""
+    mk = _mask(text)
+    out = []
+    for m in re.finditer(r'\bORIG(?:_KEPT)?\(0x0*%X\)' % a, mk, re.I):
+        i, depth = m.end(), 0
+        while i < len(mk) and not (depth <= 0 and mk[i] in '{;'):
+            depth += (mk[i] == '(') - (mk[i] == ')')
+            i += 1
+        if i >= len(mk) or mk[i] != '{': continue      # a prototype
+        j, depth = i, 0
+        while j < len(mk):
+            depth += (mk[j] == '{') - (mk[j] == '}')
+            j += 1
+            if depth == 0: break
+        if depth:                                      # unbalanced (a brace in each #if branch): to the next ORIG
+            n = re.search(r'\bORIG(?:_KEPT)?\(0x', mk[i:])
+            j = i + n.start() if n else len(mk)
+        out.append(text[m.start():j])
+    return '\n'.join(out)
+
+
+def option_code(body, names=None):
+    """the build options a function's text carries: OPT_<X> in its code (#if/#ifdef/#elif lines or inline tests; comments
+    don't count) and the switches of the option-dependent header macros/inlines it uses (option_index.header_names)"""
+    import option_index
+    code = _mask(body)
+    out = set(option_index.OPT_RE.findall(code))
+    names = option_index.header_names() if names is None else names
+    for t in set(option_index.ID_RE.findall(code)):
+        if t in names: out |= names[t]
+    return sorted(out)
+
+
+def kept_with_options(src, kept, names=None):
+    """the addresses in kept whose defining C carries build option code"""
+    return [a for a in sorted(kept) if option_code(function_text(src, a), names)]
 
 
 def kept_source(text, kept):
@@ -623,7 +666,7 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
                      f'(kept); a HELPER function and its host must both be compiled from C')
     # a kept function runs the original's code, so what its C changes on purpose would silently not happen: a build
     # option (OPT_...) in one fails the build (8 Nov 2026; the scene C has none yet, X013's FIX_EXP_TIERS is a module's)
-    carried = [a for a in sorted(kept) if 'OPT_' in function_text(src, a)]
+    carried = kept_with_options(src, kept)
     if carried:
         sys.exit(f'{c_file}: --pack-keep: {", ".join(f"{a:08X}" for a in carried)} would stay the original\'s code but '
                  f'carries build option code (OPT_): shorten its C to fit, or the option is lost')

@@ -44,6 +44,22 @@ def main():
     import option_index
     mods = option_index.index()['WIDE_MONSTER_IDS']['modules']
     for m in ('X011', 'X015', 'X044', 'X046'): assert m in mods, (m, mods)
+    # the --pack-keep option guard (16 Nov 2026): a prototype first, the kept definition after it carries option code
+    proto = 'ORIG(0x06000100) void f_a(void);\nORIG(0x06000200) static void f_b(int x,\n    int y);\n'
+    defs = ('/* OPT_NOTE in a comment */\nORIG(0x06000100) __attribute__((used)) void f_a(void)\n{\n'
+            '#if OPT_X\n    g(1);\n#endif\n}\nORIG(0x06000200) static void f_b(int x,\n    int y)\n{\n    h(x, y); /* #if OPT_Y */\n}\n')
+    src = proto + defs
+    names = {'MYMAC': frozenset({'Z'})}
+    kept = {0x06000100, 0x06000200}
+    assert hybrid.function_text(src, 0x06000100).rstrip().endswith('}') and 'OPT_X' in hybrid.function_text(src, 0x06000100)
+    assert hybrid.kept_with_options(src, kept, names) == [0x06000100]                 # f_b: only a comment says OPT_
+    assert hybrid.kept_with_options(src.replace('#if OPT_X', '#if 1'), kept, names) == []
+    assert hybrid.kept_with_options(proto, kept, names) == []                          # no definition: nothing to carry
+    assert hybrid.kept_with_options(src.replace('#if OPT_X', '#ifdef OPT_X'), kept, names) == [0x06000100]
+    assert hybrid.kept_with_options(src.replace('#if OPT_X', '#if 0\n#elif OPT_X'), kept, names) == [0x06000100]
+    assert hybrid.kept_with_options(src.replace('#if OPT_X', '#if 1').replace('h(x, y);', 'MYMAC(x);'), kept, names) == [0x06000200]   # header macro only
+    assert hybrid.option_code('void f(void){ MYMAC(1); }', names) == ['Z']
+    assert hybrid.kept_with_options(src, set(), names) == []
     print('ok')
 
 
