@@ -120,7 +120,7 @@ CALLS = re.compile(r'\b(x013_specials|x013_special_fx|x013_special_side|x013_spe
                    r'x013_drop_specials|x013_special_status|x013_special_thaw|x013_snow_freeze|x013_defence_pierce|'
                    r'x013_death_damage|voice_action|x045_action|x014_attack_anim|x044_attack_anim|x014_anim_pick|x044_anim_pick|'
                    r'x031_skill|x033_weapon_skill|x031_weapon_skill|SKILL_UP|x014_cmd_arg7|x014_effect_slot|x044_effect_slot)\b')
-NAMES = re.compile(r'(\b0x0*71[Bb]\b|\b1819\b|arg_set\s*\([^;]*,\s*7\s*\)|arg_take\s*\(\s*7\s*\))')
+NAMES = re.compile(r'(\b0x0*71[Bb]\b|\b1819\b|arg_set\s*\([^;]*,\s*7\s*\)|arg_take\s*\(\s*7\s*\)|\bSPEC_NAME_MSG\s*\()')   # (phase 5's accessor too)
 MODEL_FIELD = re.compile(r'\b(0x196|406)\b')
 X014_VARS = re.compile(r'X014_VAR\s*\(\s*(121|122)\s*\)')
 
