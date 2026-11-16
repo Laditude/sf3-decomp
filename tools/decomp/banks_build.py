@@ -1241,6 +1241,12 @@ def pd_disc(which):
     return 'PD' if which == 'translated' else x5lib.original('PD')
 
 
+def pd_cue(which):
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import x5lib
+    return x5lib.cue(pd_disc(which)) if which != 'translated' else os.path.splitext(x5lib.DISCS['PD'])[0] + '.cue'
+
+
 def standalone_plan(which):
     """({name: id} of every file the image holds that isn't the PD's own under one of S3's names: the port's files (but
     its bank data) in S3-only places, the layer and the bank file after them; [the S3-only ids reused]; {S3-only id:
@@ -1316,6 +1322,124 @@ def banks_pd(a):
     open(os.path.join(OUT_BANKS, 'banks.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     stamp(OUT_BANKS)
     print('\n'.join(rep))
+
+
+def image_pd(a):
+    """the PD Standalone's image on the PD disc's cue (its system area): the engine (1ST, the relinked modules) and the
+    PD's text banks of S3's names (the port's, in S3's numbering) replaced; the port's files, the scene builds, the layer,
+    the bank file and the placeholder added; the root in S3's order (order_root_pd); image.txt lists each record's source"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import build_disc, x5lib, collections
+    pl = json.load(open(os.path.join(OUT_BANKS, 'plan.json')))
+    ids, holes = pl['ids'], {int(k): v for k, v in pl['holes'].items()}
+    t = json.load(open(S3_NAMES, encoding='utf-8'))
+    s3 = {t['first_id'] + k: n for k, n in enumerate(t['names'])}
+    j, names, bd, offs = port()
+    rep = []
+    for what, folder in (('the packed 1ST', os.path.join(BANKS, OPT_OUT, 'modules')),
+                         ('the relinked modules', os.path.join(BANKS, OPT_OUT, 'relinked')),
+                         (f'the {SCEN} scene files', os.path.join(BANKS, OPT_OUT, SCEN)), ('the bank files', OUT_BANKS)):
+        check_stamp(folder, what, rep)
+    cue = pd_cue(a.base)
+    pdf = {f['name']: f for f in x5lib.disc_files(pd_disc(a.base))[1]}
+    src = {}                                         # each record's source: image.txt
+    replace = {}
+    for p in sorted(glob.glob(os.path.join(BANKS, OPT_OUT, 'relinked', '*.BIN'))) + ['1ST.BIN']:
+        n = os.path.basename(p)
+        if n in pdf: replace[n] = module_of(n); src[n] = 'our build (' + os.path.relpath(replace[n], WORK) + ')'
+    # the text banks under S3's names: the port's (S3's numbering; the PD's own are in the PD's), by the PD file id in
+    # the port file's name (_PT<id>); 1ST loads X5SAMPLE at boot, X001's combat test X5BTL99
+    by_id = {f['dirindex']: n for n, f in pdf.items()}
+    for n in names.values():
+        if n.startswith('_PT') and int(n[3:7], 16) in by_id:
+            x5 = by_id[int(n[3:7], 16)]
+            if x5 in s3.values():
+                replace[x5] = os.path.join(PORT, 'mod', n); src[x5] = f'generated (the port\'s {n})'
+    left = sorted(n for n in s3.values() if n.startswith('X5') and n in pdf and n not in replace)
+    if left: sys.exit(f'text banks of S3\'s names left in the PD\'s numbering: {left}')
+    add = {'_BANKL.BIN': os.path.join(LAYER, '_BANKL.BIN'), SC['standalone']['placeholder']:
+           os.path.join(OUT_BANKS, SC['standalone']['placeholder'])}
+    for n in NEW_FILES[1:]: add[n] = os.path.join(OUT_BANKS, n)
+    scenes, missing = scene_files()
+    scenes.update(link_scenes(scenes, rep))
+    for n in ids:
+        if n in add: continue
+        add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
+    for n, p in add.items():
+        src[n] = ('our build (' + os.path.relpath(p, WORK) + ')' if n in scenes or n in NEW_FILES else
+                  'generated (the port\'s)' if p.startswith(PORT) else 'our build (placeholder)')
+    big = max((os.path.getsize(p), n) for n, p in list(replace.items()) + list(add.items())
+              if n.startswith('X5') or (n[:1] == '_' and n[2:3] == 'T'))
+    if TEXT_AT + big[0] > DIR_RAML: sys.exit(f'{big[1]} ({big[0]} bytes) reaches GFS\'s directory table: cart1st needed')
+    rep.append(f'GFS\'s directory table: work RAM-L 0x{DIR_RAML:08X} (the largest text bank, {big[1]}, ends at '
+               f'0x{TEXT_AT + big[0]:08X})')
+    cart = {n: w for n, w in ((n, cart_words(p)) for n, p in add.items() if n.startswith(SC['pre'][:2] + 'S')) if w}
+    if cart: sys.exit('scene files still naming cartridge RAM (SF3X): ' + ', '.join(sorted(cart)))
+    rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
+               f'relinked), not built (the port\'s, their loads linked to the layer): {missing or "none"}')
+    out_dir = os.path.join(IMAGES, a.name or 'pd')
+    os.makedirs(out_dir, exist_ok=True)
+    tmp = os.path.join(out_dir, 'SF3 Definitive Standalone PD')
+    build_disc.build(cue, tmp, replace, add, repack=False)
+    rep.append(f'base: {cue}')
+    order_root_pd(tmp + ' (Track 1).bin', tmp + ' (Track 2).bin', ids, holes, s3, SC['standalone']['placeholder'])
+    rep.append(f'image: {tmp}.cue ({len(replace)} PD files replaced, {len(add)} added)')
+    at_id = {i: n for n, i in ids.items()}
+    recs = []
+    for i in range(2, max(at_id) + 1):
+        n = at_id.get(i) or s3[i]
+        recs.append((i, n, f'our build (placeholder; S3-only name)' if i in holes else src.get(n) or 'the PD disc'))
+    kinds = collections.Counter(s.split(' (')[0] for i, n, s in recs)
+    rep.append('provenance (every record; no S3 file read, no S3 byte): ' + ', '.join(f'{k} {v}' for k, v in sorted(kinds.items())))
+    rep += [f'  {i} {n}: {s}' for i, n, s in recs]
+    open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
+    print('\n'.join(r for r in rep if not r.startswith('  ')))
+
+
+def order_root_pd(track1, track2, ids, holes, s3, placeholder):
+    """the root directory in S3's order (as order_root): the PD's record of S3's name, the port's file, the layer or the
+    bank file at their ids, a record of S3's name on the placeholder's sectors in the other places. Written at the end of
+    Track 1 when it outgrows the base's root (the volume size, the path tables and CDDA2's extent follow)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+    import build_disc
+    raw = bytearray(open(track1, 'rb').read())
+    t1 = build_disc.Track1.__new__(build_disc.Track1); t1.raw = raw
+    pvd = bytearray(t1.user(16))
+    root = pvd[156:190]
+    lba, size = build_disc.rec_extent(root), build_disc.rec_size(root)
+    recs = build_disc.records(t1, lba, size)
+    by = {build_disc.rec_name(r).split(b';')[0].decode('latin1'): r for r in recs[2:]}
+    at_id = {i: n for n, i in ids.items()}
+    ph = by[placeholder]
+    out = recs[:2]
+    for i in range(2, max(at_id) + 1):
+        if i in at_id: out.append(by[at_id[i]])
+        elif i in holes: out.append(build_disc.make_record(ph, build_disc.iso_name(s3[i]), build_disc.rec_extent(ph),
+                                                           build_disc.rec_size(ph)))
+        else: out.append(by[s3[i]])
+    have = (size + 2047) // 2048
+    secs = build_disc.pack_dir(out)
+    if len(secs) > have:                              # at the end of Track 1
+        lba, have = t1.nsect(), len(secs)
+    dsize = len(secs) * 2048
+    out[0] = build_disc.set_extent_size(out[0], lba, dsize)
+    out[1] = build_disc.set_extent_size(out[1], lba, dsize)
+    t1_secs = max(t1.nsect(), lba + len(secs))
+    for k, r in enumerate(out):                       # CDDA2 -> Track 2's first audio sector (after its pregap)
+        if build_disc.rec_name(r).split(b';')[0] == b'CDDA2':
+            out[k] = build_disc.set_extent_size(r, t1_secs + build_disc.PREGAP, build_disc.rec_size(r))
+    secs = build_disc.pack_dir(out)
+    for k in range(have):
+        t1.write(lba + k, secs[k] if k < len(secs) else b'')
+    pvd[156:190] = build_disc.set_extent_size(root, lba, dsize)
+    vol = t1.nsect() + os.path.getsize(track2) // build_disc.SECTOR
+    pvd[80:88] = struct.pack('<I', vol) + struct.pack('>I', vol)
+    t1.write(16, bytes(pvd))
+    lpt = struct.unpack('<I', pvd[140:144])[0]; mpt = struct.unpack('>I', pvd[148:152])[0]
+    pl_ = bytearray(t1.user(lpt)); pl_[2:6] = struct.pack('<I', lba); t1.write(lpt, bytes(pl_))
+    pm = bytearray(t1.user(mpt)); pm[2:6] = struct.pack('>I', lba); t1.write(mpt, bytes(pm))
+    open(track1, 'wb').write(t1.raw)
+    print(f'root directory in S3\'s order: {len(out)} records ({len(holes)} placeholders), {len(secs)} sectors at {lba}')
 
 
 # ---- the image -----------------------------------------------------------------------------------------------------
@@ -1411,6 +1535,7 @@ def link_scenes(scenes, rep):
 
 
 def image(a):
+    if 'standalone' in SC: return image_pd(a)
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import x5lib, build_disc
     pl = json.load(open(os.path.join(OUT_BANKS, 'plan.json')))
