@@ -133,6 +133,68 @@ def scenario(scene_path, name):
     return out
 
 
+def prison_run(scene_path, path):
+    """FIX_PRISON_GLITCH test, SYNTHETIC planted state (not a play state): the 13 characters with weapon, accessory and four
+    items, the battle's init (slot 4), then in the prison:
+      21: things returned by the real reclaim 0x0605E50C (flag 0x2A0+1 set), then a stat booster (pack word 0, 0x115) used up
+          (word cleared, max HP raised);
+      20 (Medion, never stripped): booster used the same (pack word 1);
+      23: nothing returned yet, two things found in the pack words (0x300, 0x301);
+      24: force nibble 0 at the init (flag set by the init, not by a reclaim), stripped;
+      25: nothing returned, no finds (victory path: reclaimed there).
+    path 'egress' (slot 11, 0x0605EB3C), 'defeat' (slot 10, 0x0605EB14) or 'victory' (slot 9, 0x0605EA7C).
+    Returns {character: (weapon, accessory, 4 pack words, max HP)} and the depot."""
+    cpu = build(scene_path)
+    w = World(cpu)
+    for i in A:
+        setw(cpu, i, 0x2C, [0x10 + i, 0x20 + i, 0x100 + i, 0x110 + i, 0x120 + i, 0x130 + i])
+        cpu.ww(REC(i) + 0x10, 50 + i); cpu.ww(REC(i) + 0x82, 30)
+        w.nib[i] = 0 if i in (24, 35) else 2
+    cpu.call(0x0605E8D4, 0, sp=0x060FFFF0)                                   # slot 4: the init
+    cpu.call(0x0605E50C, 21, sp=0x060FFFF0)                                  # the reclaim for 21 (the real function)
+    w.flags.add(0x2A0 + A.index(21))
+    cpu.ww(REC(21) + 0x30, 0); cpu.ww(REC(21) + 0x10, 50 + 21 + 5)           # booster used: gone from the pack, stat up
+    cpu.ww(REC(20) + 0x32, 0); cpu.ww(REC(20) + 0x10, 50 + 20 + 5)           # Medion's too
+    setw(cpu, 23, 0x30, [0x300, 0x301, 0, 0])                                 # found in the prison
+    if path == 'victory':
+        cpu.call(0x0605E50C, 25, sp=0x060FFFF0); w.flags.add(0x2A0 + A.index(25))
+        cpu.call(0x0605EA7C, sp=0x060FFFF0)
+    else:
+        cpu.call(0x0605EB3C if path == 'egress' else 0x0605EB14, sp=0x060FFFF0)
+    return {i: tuple(rec(cpu, i, 0x2C, 6)) + (cpu.rw(REC(i) + 0x10),) for i in A}, list(w.depot)
+
+
+def fix_check(off_path, on_path):
+    ok = True
+
+    def chk(msg, cond):
+        nonlocal ok
+        ok = ok and bool(cond)
+        print(('PASS ' if cond else 'FAIL ') + msg)
+    orig = lambda i: (0x10 + i, 0x20 + i, 0x100 + i, 0x110 + i, 0x120 + i, 0x130 + i, 50 + i)
+    for path in ('egress', 'defeat', 'victory'):
+        off, doff = prison_run(off_path, path)
+        on, don = prison_run(on_path, path)
+        chk(f'{path}: the depot is the same, on and off', don == doff)
+        if path == 'victory':
+            chk('victory: every record the same, on and off', on == off)
+            continue
+        chk(f'{path}: off, the used booster of 21 comes back (the glitch)', off[21][2] == 0x100 + 21)
+        chk(f'{path}: off, Medion\'s used booster comes back', off[20][3] == 0x110 + 20)
+        chk(f'{path}: on, the booster of 21 stays used, weapon, accessory and the other three items as before',
+            on[21][:2] == orig(21)[:2] and on[21][2] == 0 and on[21][3:6] == orig(21)[3:6])
+        chk(f'{path}: on, Medion\'s booster stays used, the rest as before',
+            on[20][3] == 0 and on[20][:3] == orig(20)[:3] and on[20][4:6] == orig(20)[4:6])
+        chk(f'{path}: on, the boosted max HP stays (21: {on[21][6]}, 20: {on[20][6]})', on[21][6] == 76 and on[20][6] == 75)
+        chk(f'{path}: on, 23 (nothing returned, finds in the pack): as off, the backup over the finds',
+            on[23] == off[23] and on[23][:6] == orig(23)[:6])
+        chk(f'{path}: on, 24 (force nibble 0): as off, restored', on[24] == off[24] and on[24][:6] == orig(24)[:6])
+        chk(f'{path}: on, everyone else as off', all(on[i] == off[i] for i in A if i not in (20, 21)))
+    return ok
+
+
 if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == '--fix':          # --fix OFF.BIN ON.BIN: FIX_PRISON_GLITCH off against on
+        sys.exit(0 if fix_check(sys.argv[2], sys.argv[3]) else 1)
     scene = sys.argv[1] if len(sys.argv) > 1 else os.path.join(DISC, 's2', 'X1BTL221.BIN')
     print('\n'.join(scenario(scene, os.path.basename(scene))))

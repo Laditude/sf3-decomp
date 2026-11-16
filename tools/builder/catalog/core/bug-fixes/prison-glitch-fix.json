@@ -2,13 +2,21 @@
   "format": 2,
   "id": "prison-glitch-fix",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 60,
   "applies_to": [
     "S2"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "FIX_PRISON_GLITCH"
   },
-  "x-decided": "16 Nov 2026 (the user): the S2 prison glitch becomes a bug fix, provided it's stable (Work/analysis/s2_prison_stash_2026-11-16.md): a stat booster used in the prison stays used after Egress; whether items found in the prison stay after Egress is part of the same fix (to settle when building)."
+  "discs": [
+    "S2"
+  ],
+  "switches": [
+    "FIX_PRISON_GLITCH"
+  ],
+  "x-decided": "16 Nov 2026 (the user): the S2 prison glitch becomes a bug fix, provided it's stable (Work/analysis/s2_prison_stash_2026-11-16.md): a stat booster used in the prison stays used after Egress; whether items found in the prison stay after Egress is part of the same fix (to settle when building).",
+  "x-built": "16 Nov 2026: switch FIX_PRISON_GLITCH (decomp/include/options.h), S2 scene C decomp/s2/scenes/x1btl221.c f_0605F0E8 (Egress and defeat): the backup is put back over a prisoner only when his things have not been returned in the prison (flag 0x2A0+index clear, or force nibble 0); Medion, 22 and 35 (never stripped) and prisoners who got their things back keep their live record, so a used booster stays used. Things found by a prisoner who got his back therefore stay too; things found by one who did not are overwritten as before (question to the user)."
 }

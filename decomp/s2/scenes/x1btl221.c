@@ -575,7 +575,11 @@ ORIG(0x0605EBAC) undefined4 f_0605EBAC(void)
   return 0;
 }
 
+#if OPT_FIX_PRISON_GLITCH
+ORIG(0x0605F0E8) __attribute__((optimize("no-bit-tests"))) void f_0605F0E8(void)
+#else
 ORIG(0x0605F0E8) void f_0605F0E8(void)
+#endif
 {
   int iVar1;
   int iVar2;
@@ -604,6 +608,17 @@ ORIG(0x0605F0E8) void f_0605F0E8(void)
     if (*psVar8 == -1) {
       return;
     }
+#if OPT_FIX_PRISON_GLITCH
+    /* option FIX_PRISON_GLITCH (options.h): the backup is only put back over a prisoner who was stripped and has
+     * not had the things returned (reclaim f_0605E50C sets flag 0x2A0+index) and keeps what he has now otherwise;
+     * Medion, 22 and 35 were never stripped, so their live record is the truth. A prisoner whose force nibble is 0
+     * had the flag set at the battle's init without a reclaim: he is restored as before. */
+    if ((*psVar8 == 0x14) || (*psVar8 == 0x16) || (*psVar8 == 0x23) ||
+        (x002_flag_test(iVar9 + 0x2a0) != 0 && x002_force_nibble_get((int)*psVar8 << 2) != 0)) {
+      iVar9 = iVar9 + 1;
+      continue;
+    }
+#endif
     iVar1 = x002_get_unit_record((int)*(short *)(iVar9 * 2 + 0x6061960));
     iVar2 = x002_get_unit_record((int)*psVar8);
     iVar6 = 0;
