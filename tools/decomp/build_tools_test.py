@@ -59,6 +59,12 @@ def main():
     assert hybrid.kept_with_options(src.replace('#if OPT_X', '#if 0\n#elif OPT_X'), kept, names) == [0x06000100]
     assert hybrid.kept_with_options(src.replace('#if OPT_X', '#if 1').replace('h(x, y);', 'MYMAC(x);'), kept, names) == [0x06000200]   # header macro only
     assert hybrid.option_code('void f(void){ MYMAC(1); }', names) == ['Z']
+    names['bank_s1_file_load'] = frozenset({'SCENARIO_BANKS'})                         # S1's kept loader thunks name it: not option code
+    assert hybrid.option_code('void f(void){ bank_s1_file_load(1); }', names) == []
+    names['BANK_ITEM_S1'] = frozenset({'SCENARIO_BANKS'})
+    assert hybrid.option_code('void f(void){ x = BANK_ITEM_S1(1); }', names) == []
+    assert hybrid.option_code('void f(void){ bank_s2_file_load(1); }', {'bank_s2_file_load': frozenset({'SCENARIO_BANKS'})}) == []
+    assert hybrid.option_code('void f(void){ bank_pd_file_load(1); BANK_ITEM_S2(1); }', {'bank_pd_file_load': frozenset({'SCENARIO_BANKS'}), 'BANK_ITEM_S2': frozenset({'SCENARIO_BANKS'})}) == ['SCENARIO_BANKS']
     assert hybrid.kept_with_options(src, set(), names) == []
     print('ok')
 

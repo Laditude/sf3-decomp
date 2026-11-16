@@ -42,7 +42,7 @@ from paths import WORK
 OUT = os.path.join(WORK, 'decomp_build', 'S3', 'modules_relinked')
 PACKED = os.path.join(WORK, 'decomp_build', 'S3', 'modules12p')       # the packed build the relink follows
 STUB = bytes.fromhex('d001402b00090009')
-MARK_RE = re.compile(r'^\s*(ENTRY|MIDDLE|KEEP|KEEPR0|SAVEMAC)\(\s*(0x[0-9A-Fa-f]+)\s*\)', re.M)
+MARK_RE = re.compile(r'^\s*(ENTRY|MIDDLE|KEEP|KEEPR0|SAVEMAC|HELPER)\(\s*(0x[0-9A-Fa-f]+)\s*\)', re.M)
 REPORT_RE = re.compile(r'^([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+(\S+)(.*)$', re.M)
 POOL_RE = re.compile(r'^(pool|ckeep) ([0-9A-F]{8}) .*?ends the slot of ([0-9A-F]{8})', re.M)
 COMMENT_RE = re.compile(r'/\*.*?\*/|//[^\n]*', re.S)
@@ -524,7 +524,8 @@ def save_mac_asm(x, obj, work):
     return o
 
 
-SOFT_PINS = set()                                    # relink(): pins only for a fall-through
+ROOM = {}                                            # module -> bytes of its region's end the code must leave free (relink())
+SOFT_PINS = set()                                  # relink(): pins only for a fall-through
 
 
 def check_pins(fixed, pins, place):
@@ -574,6 +575,69 @@ def layout(x, secs, pins, lo, hi, islands):
             bad = lab(p, p + sz) - own
             if bad:                                     # past the part another file overwrites
                 p = min(e for s, e, w in parts if w in bad and s < p + sz and p < e); continue
+            break
+        place[n] = p
+        at = p + sz
+    return place
+
+
+def layout_backfill(x, secs, pins, lo, hi, islands, by_size=False):
+    """{section: address} as layout()'s (the original's order, the same alignment and overwrite rules), but a part the
+    layout skipped (before an island or a pinned function, or a part another file overwrites, because the next function
+    didn't fit there) is kept and the later functions that fit go into it first, in order. For a region that
+    layout() leaves with gaps and layout_fit() fills worse (X013 with the Definitive set, 16 Nov 2026: S1's AI search
+    needs 1,920 bytes at the end of its code)"""
+    parts = hybrid.pack_parts(x.base, len(x.data))
+    lab = lambda a, b: frozenset(w for s, e, w in parts if s < b and a < e)
+    fixed = sorted([(s, e) for s, e, _ in islands])
+    place = {}
+    for n, (sz, al) in secs.items():
+        a = int(n.split('.')[2], 16)
+        if a in pins:
+            if a % al: raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C needs {al}-alignment')
+            if sz > x.c[a]['slot'] - a:
+                if a in SOFT_PINS: continue
+                raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C ({sz} bytes) is larger '
+                                  f'than its slot ({x.c[a]["slot"] - a})')
+            place[n] = a
+            fixed.append((a, a + sz))
+    fixed.sort()
+    check_pins(fixed, pins, place)
+    starts = [s for s, _ in fixed]
+    gaps = []                                          # [start, end): skipped, free
+    at = lo
+    for n, (sz, al) in sorted(secs.items(), key=lambda kv: ((-kv[1][0]) if by_size else 0, int(kv[0].split('.')[2], 16))):
+        a = int(n.split('.')[2], 16)
+        if n in place: continue
+        own = lab(a, x.c[a]['slot'])
+        done = False
+        for g in gaps:                                 # the first skipped part it fits
+            p = (g[0] + al - 1) // al * al
+            if p + sz <= g[1] and lab(p, p + sz) <= own and not any(s < p + sz and p < e for s, e in fixed):
+                place[n] = p
+                gaps.remove(g)
+                if p > g[0]: gaps.append([g[0], p])
+                if p + sz < g[1]: gaps.append([p + sz, g[1]])
+                gaps.sort()
+                done = True
+                break
+        if done: continue
+        p = at
+        while True:
+            q = (p + al - 1) // al * al
+            if q > p: gaps.append([p, q]); p = q
+            if p + sz > hi:
+                raise RelinkError(f'{a:08X} ({sz} bytes) finds no place before {hi:08X}: the code needs more than the '
+                                  f'region holds')
+            i = bisect.bisect_right(starts, p + sz - 1) - 1
+            hit = next(((s, e) for s, e in fixed[max(0, i - 2):i + 1] if s < p + sz and p < e), None)
+            if hit:
+                if hit[0] > p: gaps.append([p, hit[0]])
+                p = hit[1]; continue
+            bad = lab(p, p + sz) - own
+            if bad:
+                q = min(e for s, e, w in parts if w in bad and s < p + sz and p < e)
+                gaps.append([p, q]); p = q; continue
             break
         place[n] = p
         at = p + sz
@@ -675,14 +739,47 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         if wrap:
             for a in x.marks['SAVEMAC']:
                 n = f'.orig.0x{a:08X}'; secs[n] = (secs[n][0] + 24, max(4, secs[n][1]))
+        # HELPER() functions (a build option's code that is not an original function, hybrid.helper_slots): the option-off
+        # packed build the relink follows has no report line for them, so the module gets one here, its slot the tail of
+        # the function that holds it. Placed freely like any other function (nothing names their old address)
+        for n in secs:
+            h = int(n.split('.')[2], 16)
+            if h in x.marks['HELPER'] and h not in x.c:
+                host = max((a for a in x.c if a < h), default=None)
+                if host is None or h >= x.c[host]['slot']:
+                    raise RelinkError(f'HELPER(0x{h:08X}) is not inside the slot of a C function')
+                x.c[h] = dict(slot=x.c[host]['slot'], size=secs[n][0], sec=n, kept=False, moved=False, helper=True)
         missing = sorted(set(x.c) - {int(n.split('.')[2], 16) for n in secs})
         if missing: raise RelinkError(f'the packed build has functions this C doesn\'t: {" ".join(f"{a:08X}" for a in missing[:6])}')
         extra = sorted({int(n.split('.')[2], 16) for n in secs} - set(x.c))
         if extra: raise RelinkError(f'C functions the packed build doesn\'t have: {" ".join(f"{a:08X}" for a in extra[:6])}')
+        # ROOM (banks_build.relink): the last bytes of the region are another file's (X007: S1's battle functions and the
+        # battle block of OPT_SCENARIO_BANKS follow the code; X013: S1's AI search). The layout is told the
+        # region ends there; the original's order, which leaves a gap before an island (a part skipped for a big function),
+        # then fails and layout_fit fills the gaps. What still doesn't fit is reported with its sizes, never dropped
+        hi_lay = hi - ROOM.get(name, 0)
         try:
-            place, how = layout(x, secs, pins, lo, hi, islands), 'in the original\'s order'
+            place, how = layout(x, secs, pins, lo, hi_lay, islands), "in the original's order"
         except RelinkError:                            # the order wastes the gaps before the islands: fill them
-            place, how = layout_fit(x, secs, pins, lo, hi, islands), 'biggest first into the free parts (layout_fit)'
+            first_err = None
+            try:
+                place, how = layout_fit(x, secs, pins, lo, hi_lay, islands), 'biggest first into the free parts (layout_fit)'
+            except RelinkError as ex:
+                if hi_lay == hi: raise
+                first_err = str(ex)
+            if first_err is not None:                  # (only under ROOM: the other builds' layouts don't change)
+                try:
+                    try:
+                        place = layout_backfill(x, secs, pins, lo, hi_lay, islands)
+                        how = "in the original's order, later functions into the parts it skipped (layout_backfill)"
+                    except RelinkError:                # biggest first, the smaller ones into what it skips
+                        place = layout_backfill(x, secs, pins, lo, hi_lay, islands, by_size=True)
+                        how = 'biggest first from the start, smaller ones into the parts it skipped (layout_backfill)'
+                except RelinkError:
+                    raise RelinkError(f'{first_err}; the code must end before {hi_lay:08X} (ROOM: {hi - hi_lay} of the '
+                                      f'region holds {hi - lo} bytes, the rest is another file\'s) but its functions need '
+                                      f'{sum(v[0] for v in secs.values())} bytes plus {sum(e - s for s, e, _ in islands)} '
+                                      f'of islands in the {hi_lay - lo} left')
         new = {int(n.split('.')[2], 16): a for n, a in place.items()}
         lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in hybrid.LIBGCC.items()]
         lds += [f'PROVIDE(__fn_0x{t} = 0x{new.get(a, a):08X});' for t, a in fns.items()]
