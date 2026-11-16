@@ -7,6 +7,9 @@
   "auto": {
     "adds": "specials"
   },
+  "switches": [
+    "EXTENDED_SPECIALS"
+  ],
   "source": {
     "type": "sf3sync"
   },

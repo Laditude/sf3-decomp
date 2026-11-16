@@ -835,6 +835,7 @@ msg.build.engine_parts_one	{count} engine part
 msg.build.image_written_replaced_of_its_files	Image written: {replaced} of its {files} files replaced by the rebuilt ones.
 msg.build.label_hasn_t_been_compiled_on	{label} hasn't been compiled on this computer yet.
 msg.build.making_the_bestiary	Making the HQ Bestiary from your disc (its chapters, the screen, the bookcase).
+msg.build.making_the_specials_block	Making the specials block (the special attacks past 255 and their names, from your discs).
 msg.build.name_can_t_be_built_into	{name} can't be built into this template yet: this builder only applies the engine switches.
 msg.build.no_room	{parts} has no room for all the code your choices add, so the build stopped.
 msg.build.no_room_all	Turn off these together and build again: {items}.
@@ -864,6 +865,8 @@ msg.build.the_rebuilt_scenes	The rebuilt scenes
 msg.build.the_scene_file_files_can_t_one	The scene file {files} can't be rebuilt with {switches} on: some of its code no longer fits where the original's was, so it would stay as the original. Turn that change off, or tell the developer.
 msg.build.the_scene_file_n_wasn_t	The scene file {n} wasn't built.
 msg.build.the_scene_files_files_can_t	The scene files {files} can't be rebuilt with {switches} on: some of its code no longer fits where the original's was, so it would stay as the original. Turn that change off, or tell the developer.
+msg.build.the_specials_block_could_not_be_made	The specials block could not be made: a special's name may come from a disc that isn't found. Tell the developer.
+msg.build.the_specials_block_s_file_id	The specials block went to file {got} on the image, but the engine was built to load file {want}, so the build stopped. Tell the developer.
 msg.build.the_switch_o_changes_no_engine	The switch {o} changes no engine part or scene file this builder knows how to rebuild.
 msg.build.the_switch_o_changes_nothing_no	The switch {o} changes nothing: no part of the game's code tests it.
 msg.build.the_switch_o_is_tested_by	The switch {o} is tested by the scene library ({library}), which this builder doesn't rebuild for switches.
@@ -1033,6 +1036,10 @@ msg.plan.slot_is_the_original_japanese_disc	{slot} is the original Japanese disc
 msg.plan.slot_one_choice_needs_the_original	{slot}: one choice needs the original disc, another the translated one.
 msg.plan.so_it_fits_the_internal_memory	so it fits the internal memory
 msg.plan.so_it_needs_the_external_backup	so it needs the external backup cartridge, not the internal memory
+msg.plan.specials_past_255	Specials past 255
+msg.plan.specials_past_255_names	{names}
+msg.plan.specials_past_255_none	None: the specials block goes on the disc empty.
+msg.plan.specials_past_255_unknown	Shown once the data tables have been made from your discs.
 msg.plan.the_4_mb_ram_cartridge_the	The 4 MB RAM cartridge: the original Japanese text leaves no spare main memory for a build of several scenarios.
 msg.plan.the_4_mb_ram_cartridge_the_2	The 4 MB RAM cartridge: the build needs more spare memory than a Saturn without one has.
 msg.plan.the_biggest_save_save_bytes_bytes	The biggest save ({save_bytes} bytes) does not fit the internal memory ({internal_bytes}): it needs an external backup cartridge (about {external_bytes} bytes, an estimate).

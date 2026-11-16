@@ -554,7 +554,7 @@ keeps such a cast and names only the number.)
 | the layer's code and constants | 6,344 (12 Nov 2026, §13.9.1; of it the 45 entry stubs 540, S1's 5 engine functions and its actor numbering about 550, X007's battle reads and S1's COMPLETE save about 250, the map's look-up by runs about 90; the CD queue's stall watch, 216, retired) | 0x06024620, 1ST's old directory table |
 | its state | 9,116: the resident buffer 6,144 (3 sectors: S1's resident part is 4,384 with the map as runs, S2's 5,540; their new games 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 24 | the same |
 | **the layer, in all** | **15,456** of the old table's 15,600 (12 Nov 2026: the table's place read from GFS's descriptor, §13.11; 15,440 on 12 Nov evening: `bank_s1_complete_save` retired, §13.10; 15,460 before; 15,420 before the module reload after a save read, 13.9.1; 15,592 with the stall watch and one map id a file; 15,056 before X007's reads) | |
-| GFS's directory table | 19,452 (1,621 entries; Definitive S1 uses 1,619, Definitive S2 1,608 with its battle builds, §13.9) | work RAM-L 0x0020B400-0x0020FFFF when every text bank ends before it (the translation's); on the original discs, whose Japanese banks reach 0x0020FFD0, the RAM cartridge (§13.11) |
+| GFS's directory table | 19,452 (1,621 entries; Definitive S1 uses 1,619, Definitive S2 1,608 with its battle builds, §13.9; with the files switches add, the HQ Bestiary's and the specials block, S1 1,555 (its files then take S3's text places too) and S2 1,610, §14) | work RAM-L 0x0020B400-0x0020FFFF when every text bank ends before it (the translation's); on the original discs, whose Japanese banks reach 0x0020FFD0, the RAM cartridge (§13.11) |
 | S1's battle block and battle functions | 0 more: in S1's X007 and X013 builds, the free ends of their code regions (§13.8) | |
 | X002's hooks | in X002's own region (relinked: 828 bytes still free) | |
 | 1ST's hook | 0 (the same code size) | |
@@ -928,7 +928,9 @@ entries; GFS's table holds 1,621. The least invasive change: S2's files also tak
 that only S3's own rows name, not the boot's rows (67 of them; X5SAMPLE and X5SHOP_T are left alone). Definitive S2
 needs 1,602 entries, 19 to spare; S1's layout is unchanged (1,619). Only the builder changed: the engine loads a
 scene's text by its row, and in bank 2 the rows are S2's. (Six of S2's port files are byte copies of another file;
-they could share an entry if room runs short again.)
+they could share an entry if room runs short again.) (16 Nov 2026: S1 takes 66 of the same text places when its
+switches add files, §14; not X5KANSHO, 0x301, which X046's combat-scene test loads by number: S2's layout gives that
+place to one of its files, reached only by that debug test, X001's B start; open.)
 
 **The resident buffer.** S2's resident part was 7,044 bytes with one map entry per S2 file id (1,280 ids, 2,564
 bytes): more than the 6,144-byte buffer (3 sectors). The map is now a list of runs (`BankFile.map_at`: {first id, this
@@ -1469,3 +1471,42 @@ Work/banks/images/s1book); against the shared 16 Nov build only X008 differs amo
 the 159 S1 scene files; the bank 13 swaps; GFS's table 1,620 entries of 1,621 (one left). In Beetle (BESTIARY.md "S1"):
 boot, battles 101 and 102 won, the HQ entered, the Bestiary from the bookcase's back. Without `HQ_BESTIARY` X008's C
 preprocesses identically with the 58 switches, so the switch-off builds stay as they were.
+
+16 Nov 2026 (the specials block, docs/EXTENDED_SPECIALS.md phase 7; the directory's room):
+- *The block on the disc.* With `EXTENDED_SPECIALS` among the switches, `banks` writes `_SPBK.BIN`
+  (`tools/data/specials_block.py`, the names from the player's discs) and `image` puts it at file **1200** in S1 and S2
+  (`SPBK_ID`: right after S1's 14 bank files; S2's 1197-1199 stay port files), so one relinked X002 serves both. The run's
+  flags carry `-DSPEC_BLOCK_FILE=1200`, so every stage's stamp checks it; the PD Standalone stops with the switch (no
+  block there yet).
+- *X002's room.* With the switch and the block's id `x002_main` grew and the relink's original order ended X002's code at
+  0x0602D1E8, past the items' rows (0x0602D1DC), so `banks` would stop: `relink` now gives X002 a `ROOM` of the rows' 432
+  bytes, as X003's for the items' text; with the switch `layout_fit` ends it at 0x0602D1DC. A layout that fitted before is
+  the same: relinked with no switches and with the 58, the 34 modules are byte-identical to HEAD's `banks_build.py`.
+- *The directory.* The block takes the table's last entry in S1's old layout (1,621 of 1,621 with the Bestiary). A build
+  whose switches add files (`added_files`: the Bestiary's, the block) now gives S1's files S3's own-row text places too
+  (`reuse_more`, as S2's layout always does), after the scene places: **66 entries freed** (S1 with both: 1,555 of 1,621;
+  S2 1,610). X5KANSHO (0x301) is kept: X046's combat-scene test (X001's B start, a debug path) loads it by number. A build
+  whose switches add no file keeps its layout (`plan()` gives plan.json's ids for the 58 switches and for none). Why the 66
+  are unreached in an S1 image: (1) only S3's own rows name them (their text field), not the boot's rows (0-3, 0x2B), and
+  S1's file map names none; in bank 1 the rows are S1's. (2) The engine's own text loads are X002's (the row's +6), 1ST's
+  X5SAMPLE, X001's X5BTL99, X5JINMEI (X025-X027, two S3 scenes) and X046's X5KANSHO (§13.11); a scan of the decomp C
+  (modules, 1ST, effect blocks, S3 and S1 scene C, headers) for any of the 66 ids on a load or file line finds only
+  X046's 0x301. (3) A load log of s1book (1ST's 8 load slots and 16 read records polled every frame; power-on through
+  S3's title, Gabriel's room and the name entry to S1's scene 40, then rows 6 and 7, battles 1 and 2 won, and 44): 127 file
+  ids opened, none of the 66. (4) S2's images have had S2's files in those 66 places since 12 Nov. Not freed: S3's own-row
+  maps and field sprites (88 MPD, 101 CHR places): none was in the load log, but the engine loads S3 sprite files by
+  computed number (CBP00/01/04.CHP in S1's battles), so each would need its own check.
+- *Built* (from a worktree of c145b45 with this change, so before the Extension's phases 3 and 4, 5d8dcae and 5de4a91,
+  which landed meanwhile; the 58 switches plus `HQ_BESTIARY` and `EXTENDED_SPECIALS`, 60
+  names; `BANKS_OPT_OUT=new_opt_spbk`, `BANKS_FILES` bankfiles_spbk_s1 / _s2, images s1spbk and s2spbk; `image --newout
+  new` for S3's scene builds, as s1book): `relink` 34 of 34; against s1book's builds only the Extension's seven modules
+  differ (X002, X003, X013, X017, X031, X033, X046; X003's helpers pinned at 0x06038600 / 0x06038690), 1ST is the same, the
+  159 S1 scene files and their relinked builds are byte-identical.
+- *Tested* (Beetle, `--cart 4mb`, Work/banks/test/s1spbk, s2spbk): `boot_check.py` PASS on both (the title after about
+  1,110 frames). S1 from power-on (real play, the title input): scenes 38, 39, 40 at frames 4,436, 4,963, 8,575; the 3,584
+  bytes at 0x060F7600 equal `_SPBK.BIN` ('SPBK', version 1, 0x100 Flame Prison and 0x101 Demon Call by name) in scenes 38
+  and 40 and at the boot's end. S1 battle row 6 (battle 1) from the image's base (SYNTHETIC: the reference's logic bytes;
+  AI-led): won at frame 8,707 (the reference 8,805), the logic the same values apart from speed, no fault (the image's own
+  vector table watched). S2 from power-on: 46, 47 and battle 201 at 4,441, 5,003, 15,133 (as s2fix); battle 201 played on
+  AI-led from there (SYNTHETIC from that point): won (flag 0x380 + 0x29), back in scene 47 at frame 4,812; the block equal
+  to the file in scenes 47 and 7 and after the battle.

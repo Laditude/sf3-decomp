@@ -6,7 +6,8 @@ normally linked one (tools/decomp/relink.py) where its test passed, else the pac
 SCENES_PACK=1). Every file keeps its size, so the disc's layout stays.
 
     python -I tools/decomp/decomp_image.py [--disc D] [--out PREFIX] [--no-relinked] [--original NAMES] [--test]
-                                           [--stage-only] [--modules DIR] [--scenes DIR]
+                                           [--stage-only] [--modules DIR] [--scenes DIR] [--file NAME=PATH]
+                                           [--add NAME=PATH]
 
 Stages the scene files in <scene build>/image (--test: image_test): packed hybrids with their reports, relinked ones
 without. Then writes PREFIX.cue and its tracks with tools/disc/build_disc.py (default Work/build/decomp_<D>/SF3 <D>
@@ -19,6 +20,8 @@ loaded: its verdict let runs that stopped pass as slower, and S2's states were s
 hybrids with their reports); a file there replaces the project's relinked or packed one, the others stay as above.
 --test: every relinked file, tested or not, the others packed, and no engine module replaced (a difference is the
 scene files'): the image emu/scene_lockstep.py --preload tests relinked files on.
+--add NAME=PATH (16 Nov 2026, the builder's specials block _SPBK.BIN): a file added after the disc's own (file 1186 on
+S3); its id is printed before the image is written (build_disc.added_ids). Without it the image is as before.
 """
 import os, re, sys, glob, json, shutil, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -126,6 +129,9 @@ def main():
                     'SOUND.ENV) and replaces the disc\'s')
     ap.add_argument('--file', action='append', default=[], help='NAME=PATH: a disc file replaced by PATH (same size, e.g. '
                     'EFFECT.BIN rebuilt with switches on)')
+    ap.add_argument('--add', action='append', default=[], help='NAME=PATH: a file added after the disc\'s own (a name '
+                    'that sorts after them, e.g. _SPBK.BIN, the specials block); its file id is printed ("NAME: added as '
+                    'file N", build_disc.added_ids)')
     a = ap.parse_args()
     global MODULES, OVERLAY
     if a.modules: MODULES = os.path.abspath(a.modules)
@@ -157,9 +163,16 @@ def main():
         check_file_size(build_disc.parse_cue(cue)[0]['file'], n, p)
         files[n.strip().upper()] = os.path.abspath(p)
         print(f'{n.strip().upper()}: replaced by {p}')
+    add = {}
+    for x in a.add:
+        n, _, p = x.partition('=')
+        if not n or not os.path.isfile(p): sys.exit(f'--add {x}: NAME=PATH of an existing file')
+        add[n.strip().upper()] = os.path.abspath(p)
+    for n, i in (build_disc.added_ids(cue, list(add)) if add else {}).items():
+        print(f'{n}: added as file {i}')
     if a.stage_only: return
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
-    build_disc.build(cue, a.out, files, {}, repack=False)
+    build_disc.build(cue, a.out, files, add, repack=False)
     print(f'image: {a.out}.cue')
 
 

@@ -869,6 +869,63 @@ def code_space(cat, on, locked, settings, switches):
     return out
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# the specials past 255 (16 Nov 2026; the Extension "Extended specials list", docs/EXTENDED_SPECIALS.md 3.5): the
+# specials block on the disc holds the build's specials past 255 with their names, at most SPEC_ROWS_MAX_NAMED (75). The
+# limits show "W of 75" and the names, from the same tables the block is written from (Work/data/merged/specials.csv)
+
+_SPB = {}
+
+
+def specials_block_tool():
+    """tools/data/specials_block.py, imported once (its room, ROWS_MAX_NAMED, and its first id); None without the repo"""
+    if 'm' not in _SPB:
+        saved = list(sys.path)
+        try:
+            d = app_paths.repo_path('tools', 'data')
+            if not d: raise ImportError('no repo')
+            sys.path.insert(0, d)
+            import specials_block
+            _SPB['m'] = specials_block
+        except Exception:
+            _SPB['m'] = None
+        finally:
+            sys.path[:] = saved
+    return _SPB['m']
+
+
+def wide_specials():
+    """[(id, name)] of the specials past 255 the block holds (the merged tables' rows from 0x100, dense: the block has a
+    row for every id up to the last), or None when the tables aren't made yet"""
+    import csv
+    sb = specials_block_tool()
+    p = os.path.join(app_paths.WORK, 'data', 'merged', 'specials.csv') if app_paths.WORK else None
+    if not sb or not p or not os.path.isfile(p): return None
+    try:
+        rows = {}
+        for r in csv.DictReader(open(p, encoding='utf-8-sig', newline='')):
+            i = sb.num(r.get('sf3sync_id'))
+            if i >= sb.FIRST_WIDE: rows[i] = (r.get('name') or '').strip()
+    except (OSError, ValueError, KeyError):
+        return None
+    return [(i, rows.get(i, '')) for i in range(sb.FIRST_WIDE, max(rows) + 1)] if rows else []
+
+
+def specials_limit():
+    """the limits row of the specials past 255: {id, label, value: W, max: 75, note: their names}"""
+    sb, w = specials_block_tool(), wide_specials()
+    lim = {'id': 'specials', 'label': wording.t('msg.plan.specials_past_255')}
+    if sb: lim['max'] = sb.ROWS_MAX_NAMED
+    if w is None:
+        lim['value'] = None
+        lim['note'] = wording.t('msg.plan.specials_past_255_unknown')
+        return lim
+    lim['value'] = len(w)
+    lim['note'] = wording.t('msg.plan.specials_past_255_names', names=', '.join(f'{n or "?"} ({i:#x})' for i, n in w)) if w \
+        else wording.t('msg.plan.specials_past_255_none')
+    return lim
+
+
 def plan(cat, sel, env):
     """ENV: {discs: {slot: discs.identify() result}, patch: discs.patch_folder() result, output_dir,
     recipes: {name: check(plan) -> [problems]}}"""
@@ -1004,6 +1061,9 @@ def plan(cat, sel, env):
             cur.setdefault('by', []).extend(by)
     for i in on:
         apply(cat.items[i]['limits'], [cat.items[i]['name']])
+    if 'extended-specials' in onset:                       # the specials block's rows (the Extension's own limit)
+        limits['specials'] = dict(specials_limit(), by=[cat.items['extended-specials']['name']])
+        if 'specials' not in order: order.append('specials')
     # the cast: the original 60 plus what the chosen mods add (no fixed count); the list grows to fit
     char_mods = [i for i in on if cat.items[i]['adds_characters']]
     added, tight = sum(cat.items[i]['adds_characters'] for i in char_mods), False

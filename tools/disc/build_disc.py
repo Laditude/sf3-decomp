@@ -139,6 +139,32 @@ def compact(t1, files, keep_below, root_lba, root_secs):
     return moved, before - last
 
 
+def added_ids(base_cue, names):
+    """{name: file id} the added NAMES get from build() on BASE_CUE (the game's id is the root-directory place: '.' 0,
+    '..' 1, the base's files 2-, then the added ones in ISO order), so a build can name an added file's id before the
+    image is written (16 Nov 2026: the specials block, -DSPEC_BLOCK_FILE)"""
+    tracks = parse_cue(base_cue)
+    t1i, t2i = tracks[0], tracks[1] if len(tracks) > 1 else None
+    t1_len = (t2i['index0'] if t2i['index0'] is not None else t2i['index1'] - PREGAP * SECTOR) \
+        if t2i and t2i['file'] == t1i['file'] else os.path.getsize(t1i['file'])
+    with open(t1i['file'], 'rb') as f:
+        raw = f.read(min(t1_len, 64 * SECTOR))
+    t1 = Track1.__new__(Track1); t1.raw = bytearray(raw)
+    pvd = t1.user(16)
+    root = pvd[156:190]
+    lba, size = rec_extent(root), rec_size(root)
+    if lba + (size + DATA - 1) // DATA > t1.nsect():
+        with open(t1i['file'], 'rb') as f:
+            t1.raw = bytearray(f.read(min(t1_len, (lba + (size + DATA - 1) // DATA) * SECTOR)))
+    files = records(t1, lba, size)[2:]
+    last = rec_name(files[-1]).decode('latin1')
+    out = {}
+    for k, name in enumerate(sorted(names, key=iso_name)):
+        if iso_name(name) <= last: raise SystemExit(f'{name}: must sort after {last} to keep file ids (try a leading _)')
+        out[name] = 2 + len(files) + k
+    return out
+
+
 def build(base_cue, out_prefix, replace, add, repack=True):
     tracks = parse_cue(base_cue)
     t1i, t2i = tracks[0], tracks[1] if len(tracks) > 1 else None
