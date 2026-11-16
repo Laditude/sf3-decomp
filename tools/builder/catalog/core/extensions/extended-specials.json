@@ -10,5 +10,5 @@
   "source": {
     "type": "sf3sync"
   },
-  "x-decided": "16 Nov 2026 (the user): \"We'll need extended specials regardless so start working on it, 512 should be fine but higher is good.\" The plan is docs/EXTENDED_SPECIALS.md (phase 1 done: the header behind OPT_EXTENDED_SPECIALS, in no preset). Open (the plan's section 8): the size (1024 proposed), and whether the Definitive turns it on through campaign-s1 / campaign-s2 (Tybalt's Flame Prison 0x100, the Dark Rapier's Demon Call 0x101: section 7)."
+  "x-decided": "16 Nov 2026 (the user): \"We'll need extended specials regardless so start working on it, 512 should be fine but higher is good.\" The plan is docs/EXTENDED_SPECIALS.md (phase 1 done: the header behind OPT_EXTENDED_SPECIALS, in no preset). Open (the plan's section 8): the size (1024 proposed), and whether the Definitive turns it on through campaign-s1 / campaign-s2 (Tybalt's Flame Prison 0x100, the Dark Rapier's Demon Call 0x101: section 7). 16 Nov 2026 (the user): size 1024 (same code cost as 512); option A: switched on automatically (Core) when the S1/S2 campaigns or a mod need a special past 255."
 }

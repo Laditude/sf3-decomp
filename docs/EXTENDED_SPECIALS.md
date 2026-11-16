@@ -331,6 +331,12 @@ Recommendation: **A** (the data stays as unified; the Extension is needed for mo
 
 ---
 
+## 7a. Decided (16 Nov 2026, the user)
+
+- Size **1024**.
+- **Option A**: the Extension is automatic (Core); the Scenario 1 and 2 campaigns list it in `needs_extensions`, so Flame Prison and Demon Call live in the extended table.
+- Question 3 (class specials past 255) was re-asked with an explanation.
+
 ## 8. Questions for the user
 
 1. **Size:** 1024 (recommended: the same code and RAM as 512 for the specials a build has; ids 0x3DD-0x3E5 stay
