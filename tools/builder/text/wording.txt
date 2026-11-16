@@ -863,8 +863,10 @@ msg.build.this_copy_of_the_builder_can	This copy of the builder can't build imag
 msg.build.writing_the_rebuilt_spell_effects_stopped	Writing the rebuilt spell effects stopped with an error.
 msg.build.your_scenario_3_image_has_no	Your Scenario 3 image has no .cue file beside it; the build needs one.
 msg.check.debug_byte_debug	Debug byte {debug}.
+msg.check.did_not_reach_scene	Did not reach scene {want} in {frames} frames (stopped in scene {scene}, entry {entry}).
 msg.check.did_not_reach_the_title_screen	Did not reach the title screen in {frames} frames (stopped in scene {scene}, entry {entry}).
 msg.check.got_past_the_title_scene_scene	Got past the title (scene {scene}) after about {frames} frames.
+msg.check.reached_scene_after_about	Reached scene {scene} (entry {entry}) after about {frames} frames.
 msg.check.reached_the_title_screen_after_about	Reached the title screen after about {frames} frames.
 msg.check.the_check_could_not_run_e	The check could not run: {e}
 msg.dialogs.all_files	All files

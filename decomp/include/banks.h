@@ -109,6 +109,17 @@
 #define BANK_PD             3       /* the Premium Disc (6106979) */
 #define BANK_COUNT          4
 
+/* the scenes X002 starts at: a boot (x002_main(1)) and a new game (export 10, entry 4): S3's title (0) and opening
+ * (0x2B). The Premium Disc Standalone's X002 build takes the PD's own, read from the player's PD X002 by
+ * tools/decomp/banks_build.py (27: its Mode Select, 14: X1HNSNOP), so it boots as the PD does (docs/PD_STANDALONE.md,
+ * provisional: question 8.2). Every other build: these defaults, the original's constants */
+#ifndef BANK_TITLE_SCENE
+#define BANK_TITLE_SCENE    0
+#endif
+#ifndef BANK_NEW_GAME_SCENE
+#define BANK_NEW_GAME_SCENE 0x2B
+#endif
+
 /* SF3X's thunk source index of a scene set (patches/sf3x/src/cart/hooks.s): 0 S2, 1 S1, 2 PD */
 #define BANK_THUNK_S2       0
 #define BANK_THUNK_S1       1

@@ -96,7 +96,11 @@ SCENARIOS = {
     'PD': dict(port='PDstand', bd='_PB0000.BIN', bank=3, pre='_PD', ver_at=0x06078378, gold_at=0x06078318,
                first=(0, 3, 3, 0), out='bankfiles_PD', new_files=['_BANKL.BIN', '_BANK3.BIN'],
                standalone=dict(base=os.path.join(WORK, 'pdstand', 'base'), port=os.path.join(WORK, 'pdstand', 'port'),
-                               opt='new_opt_pd', placeholder='_PDNONE.BIN')),
+                               opt='new_opt_pd', placeholder='_PDNONE.BIN',
+                               # X002's start scenes (banks.h BANK_TITLE_SCENE, BANK_NEW_GAME_SCENE): the PD X002's
+                               # pool words of x002_main's boot (0x0602C79C: 27, S3 0) and export 10 (0x0602BBB4: 14,
+                               # S3 0x2B), read from the player's disc into the relinked X002
+                               scenes={'BANK_TITLE_SCENE': 0x0602C964, 'BANK_NEW_GAME_SCENE': 0x0602BBFC})),
 }
 SCEN, SC = 'S1', SCENARIOS['S1']
 OPT_OUT = 'new_opt'                                 # the switch-on builds' folder under Work/banks (the PD: its own)
@@ -553,6 +557,11 @@ def relink(a):
     os.environ['HYBRID_EXTRA_CFLAGS'] = OPT_FLAGS
     if 'standalone' in SC:                           # the PD Standalone: over the PD-made originals (the same functions
         os.environ['BUILD_ORIGINALS'] = SC['standalone']['base']   # as the packed build's report: the same C)
+        x2 = open(os.path.join(WORK, SCEN, 'X002.BIN'), 'rb').read()   # and X002's start scenes, the PD's own
+        sv = {k: struct.unpack_from('>I', x2, at - 0x0602A000)[0] for k, at in SC['standalone']['scenes'].items()}
+        if not all(0 < v < 64 for v in sv.values()): sys.exit(f'{SCEN} X002: unexpected start scenes {sv}')
+        os.environ['HYBRID_EXTRA_CFLAGS'] += ''.join(f' -D{k}={v}' for k, v in sorted(sv.items()))
+        print(f'{SCEN} X002 start scenes: {sv}')
     sys.path.insert(0, os.path.join(NEW, 'tools', 'decomp'))
     import relink_modules, build_modules
     packed = os.path.join(BANKS, NEWOUT, 'modules')
