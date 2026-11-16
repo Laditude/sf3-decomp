@@ -6,9 +6,10 @@
  * never set, the C uses the stand-in 0x0607 (decomp/README.md, "Stack arguments and unset stack slots").
  *
  * Exports return what the original leaves in r0 (battle scenes and X007/X013 call them; see X002's note). */
-/* OPT_WIDE_MONSTER_IDS: two of the bank loader's steps are this module's HELPER functions (registry_monsters.h; x012_bank_load) */
+/* OPT_WIDE_MONSTER_IDS: three of the bank loader's steps are this module's HELPER functions (registry_monsters.h; x012_bank_load) */
 #define MON_LOOK_PUT_FN     x012_look_put
 #define MON_LOOK_LOAD_FN    x012_look_load
+#define MON_NAME_LOAD_FN    x012_name_load
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 
@@ -3061,12 +3062,14 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
 
 #if OPT_WIDE_MONSTER_IDS
 /* OPT_WIDE_MONSTER_IDS (phases 4-6): the battle's bank loaded (registry_monsters.h mon_bank_load: the stats rows in X019's rows'
- * place, the look and name blocks) by three HELPER functions (not original functions), each in the dead tail of another
+ * place, the look and name blocks) by four HELPER functions (not original functions), each in the dead tail of another
  * function's slot: inline, the loader is 532 bytes more than x012_battle_deploy's 216-byte slot, and the packed build has no
- * free part that size. x012_bank_load (the reads and the names) 0x06079C34, in x012_ai_pick_target's tail (X012's last part,
- * which X023, X026, X027, X033 and X044 overwrite in the field; the battle loads X012 whole, as the AI's code there needs);
- * x012_look_load (the look block) 0x060716B4, in x012_path_search's; x012_look_put (one row into it) 0x06076484, in
- * x012_region_tri_units'. The steps are the header's own (MON_LOOK_LOAD_FN and MON_LOOK_PUT_FN name these, above) */
+ * free part that size. x012_bank_load (the reads, and the wait for the file between them: mon_file_idle) 0x06079C34, in
+ * x012_ai_pick_target's tail (X012's last part, which X023, X026, X027, X033 and X044 overwrite in the field; the battle
+ * loads X012 whole, as the AI's code there needs); x012_name_load (the name block) 0x06078E70, in x012_ai_strategy_weapon2's
+ * (the same part); x012_look_load (the look block) 0x060716B4, in x012_path_search's; x012_look_put (one row into it)
+ * 0x06076484, in x012_region_tri_units'. The steps are the header's own (MON_LOOK_LOAD_FN, MON_LOOK_PUT_FN and
+ * MON_NAME_LOAD_FN name these, above) */
 HELPER(0x06076484)
 __attribute__((noinline, noclone))
 ORIG(0x06076484) u32 x012_look_put(MonLook *rows, u32 n, const u8 *rp)
@@ -3079,6 +3082,13 @@ __attribute__((noinline, noclone))
 ORIG(0x060716B4) void x012_look_load(const u8 *bank)
 {
     mon_look_load(bank);
+}
+
+HELPER(0x06078E70)
+__attribute__((noinline, noclone))
+ORIG(0x06078E70) void x012_name_load(const u8 *bank)
+{
+    mon_name_load(bank);
 }
 
 HELPER(0x06079C34)

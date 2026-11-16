@@ -3915,6 +3915,21 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   swaps); 1ST's load slots (0x060237E4, 8 x {id, sectors left, handle}) keep files open by id, so a slot with a
   swapped id is closed first (GFS 0x0601A344 then 0x06019C98, as 1ST does).
 - A part read past a file's end (1ST 0x06012510 with more bytes than the file has) never completes.
+- **Two reads of one file in a row: the second can never complete** (code + Beetle, 16 Nov 2026; `WIDE_MONSTER_IDS.md` §5).
+  1ST's load job counts a read done once GFS's bytes done reach the bytes asked (`s1st_load_job`: the handle's access
+  state 0 *or* bytes >= asked), which can be before GFS's server has finished the handle (handle +4 the access state still
+  1, +8 the pending flag 1, +0x5C the server state 1; idle only once the server state is 4 and the transfer has nothing
+  left, `fs_serve_one` / `fs_busy_test`). `s1st_load_at` (0x06012510) returns then. A read of the same file queued at once
+  reuses the file's load slot (its sectors left 0, so a seek and a new read-ahead): GFS's read-ahead start (0x0601A294)
+  refuses a handle that is not idle with -16, which `s1st_load_cb` doesn't check, and the job's read start (0x0601A188)
+  starts the transfer but no CD read on a busy handle, so the record stays at state 1 for good (by the code, 1ST's CD error
+  screen after 300 frames of it). Seen in Beetle with the wide ids' bank loader (the slot's first sector, then the whole
+  slot, of VOICEEG.DAT 0x1C0 on a test disc): the handle at state 1 / server 1 when the second read was queued, then
+  server 4 and nothing more. Waiting until the file's handle is idle before the next read of it fixes it
+  (`registry_monsters.h` `mon_file_idle`: the handle of 1ST's load slot for the file, 0x060237E4, frames waited as
+  `s1st_load_wait` waits them; one frame was enough there). The original waits too where it reads a file again at once:
+  `lib_town3`'s two reads of 0x1B7 have a frame between them, and X017's portrait reload flushes the loader and waits a
+  frame first (the HQ Bestiary's partial reads, below, found a sector-late read without that).
 - (code + states, 12 Nov 2026; `SCENARIO_BANKS.md` §13.11) **Only text banks load into 0x00200000-0x0020FFFF**: X002's
   scene loader (the row's +6), 1ST's start (`s1st_main` loads X5SAMPLE, file 0x314, before X002 runs: right after
   GFS starts), X001 (0x2E3 X5BTL99), X025-X027, X1ASPI_H and X1BEERJI (0x300 X5JINMEI), X046 (0x301 X5KANSHO); 1ST's

@@ -180,7 +180,7 @@ MON_INL const MonLook *mon_look_of_model(u16 model)
 }
 
 /* The loader's steps (mon_look_put, mon_look_load, mon_name_load) are inline functions. A module whose packed build has no room
- * for them inline (X012: x012_battle_deploy, the only caller of mon_bank_load) gives a step a function of its own, a HELPER,
+ * for them inline (X012: x012_battle_deploy, the only caller of mon_bank_load, names all three) gives a step a function of its own, a HELPER,
  * by defining MON_LOOK_PUT_FN, MON_LOOK_LOAD_FN or MON_NAME_LOAD_FN as its name before it includes sf3.h (16 Nov 2026); the
  * header declares it, and the steps that call it call that function instead. Unset, each is the inline step */
 #ifdef MON_LOOK_PUT_FN
@@ -321,11 +321,30 @@ MON_INL void mon_name_load(const u8 *bank)
 /* whether a bank is loaded in the rows' place (its magic: an original row's first word is never 'MBNK') */
 #define MON_BANK_LOADED()       (*(const u32 *)MON_BANK_BASE() == MON_BANK_MAGIC)
 
+/* Two reads of one file in a row (16 Nov 2026, ENGINE_NOTES.md): 1ST counts a read done once its bytes are in (s1st_load_job:
+ * GFS's bytes done >= the bytes asked), which can be before GFS has finished the file's handle (its access state, handle +4,
+ * still 1). A read of the SAME file queued then is lost: s1st_load_cb starts its read-ahead with GFS 0x0601A294, which refuses
+ * a handle that is not idle (-16, unchecked), so the CD never reads it and the read's wait never ends. So, before the second
+ * read: frames waited, as s1st_load_wait waits them, until the GFS handle of 1ST's load slot for the file (0x060237E4, 8 x
+ * {file id, sectors left, handle}; the first with the id, as s1st_load_cb takes it) is idle */
+MON_INL void mon_file_idle(s32 id)
+{
+    const u32 *s = (const u32 *)0x060237E4;
+    u32 i;
+    for (i = 0; i < 8; i++, s += 3)
+        if (s[0] == (u32)id) {
+            while (s[2] && *(volatile s32 *)(s[2] + 4))
+                if (*(volatile u8 *)0x06021971 != 0xFF) ((void (*)(s32))FN1ST(0x060111C0))(1);   /* s1st_frame_wait */
+            break;
+        }
+}
+
 /* the battle's bank read into the rows' place (1ST's load of part of a file, 0x06012510: id, address, byte offset, bytes);
  * a battle without a slot, or whose slot is not a bank (the file's first sector holds no 'MBNK' and version 1: a disc built
  * without it, or MON_BANK_FILE another file), leaves X019's own rows where they are and the look and name blocks empty, so
  * x012_monster_init and the look readers fall back to the original tables (15 Nov 2026 review). The sector is read into the look
- * block's place first (nothing there is read before mon_look_load fills it, a fresh battle). Fresh battles only (X007 loads
+ * block's place first (nothing there is read before mon_look_load fills it, a fresh battle), and the slot only once GFS is done
+ * with that read (mon_file_idle: without the wait the second read never ends, 16 Nov 2026). Fresh battles only (X007 loads
  * X019 then too). The look columns go to the resident block (phase 5) */
 static inline void mon_bank_load(s32 battle)
 {
@@ -335,6 +354,7 @@ static inline void mon_bank_load(s32 battle)
     if ((u32)battle < MON_BANK_BATTLES) {
         rd(MON_BANK_FILE, (u32)head, battle * MON_BANK_SLOT, 2048);
         if (*(const u32 *)head == MON_BANK_MAGIC && *(const u16 *)(head + 4) == MON_BANK_VERSION) {
+            mon_file_idle(MON_BANK_FILE);                   /* GFS done with the first read (mon_file_idle, above) */
             rd(MON_BANK_FILE, (u32)dst, battle * MON_BANK_SLOT, MON_BANK_SLOT);
             bank = dst;
         }
