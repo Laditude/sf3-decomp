@@ -1,13 +1,14 @@
 """The specials block (docs/EXTENDED_SPECIALS.md 3.4, 3.5; decomp/include/registry_specials.h, OPT_EXTENDED_SPECIALS): the
 static data of the specials past 255 that x002_main loads at boot to 0x060F7600, the disc builder's _SPBK.BIN.
 
-    python -I tools/data/specials_block.py OUT.BIN [--merged DIR] [--names discs|none|FILE.csv]
+    python -I tools/data/specials_block.py OUT.BIN [--merged DIR] [--names discs|none|FILE.csv] [--disc TAG=IMAGE ...]
                                                                        the block from the merged tables (Work/data/merged)
     python -I tools/data/specials_block.py --show FILE                 what a block holds
 
 --names: the names of the specials past 255 (phase 5): 'discs' (the default) reads each from the player's disc its row
 comes from (specials.csv's S1_id / S2_id / S3_id / PD_id, the first given: that disc's shared bank, message specials +
-its id there; the fan translation's image when it is there, else the original: common.Disc's rule), a CSV
+its id there; the fan translation's image when it is there, else the original: common.Disc's rule; with --disc, only
+the discs given: the builder passes the player's linked discs, 16 Nov 2026, and a name on a disc not given is a problem), a CSV
 (sf3sync_id, name: text with {XXXX} escapes, x5lib's form) gives them from the translation input, 'none' leaves the
 names part out (an id past 255 then shows the empty text). The text is never kept in the repo.
 
@@ -125,14 +126,17 @@ def block_bytes(rows, char_specials, names=None, weapons=None):
 
 
 _BANKS = {}
+GIVEN = {}          # {tag: image} of --disc (the builder's: the player's linked discs); empty: the project's (x5lib.DISCS)
 
 
 def disc_bank(tag):
-    """the messages (codes, 0-ended) of a player's disc's shared bank (X5SAMPLE.BIN): the fan translation's image when it
-    is there, else the original (common.Disc's rule)"""
+    """the messages (codes, 0-ended) of a player's disc's shared bank (X5SAMPLE.BIN): the disc --disc gives for TAG (the
+    builder passes the player's discs, 16 Nov 2026); without --disc the fan translation's image when it is there, else
+    the original (common.Disc's rule)"""
     if tag not in _BANKS:
         import x5lib
-        path = x5lib.DISCS[tag] if os.path.exists(x5lib.DISCS[tag]) else x5lib.DISCS[x5lib.original(tag)]
+        if GIVEN: path = x5lib.track1(GIVEN[tag])
+        else: path = x5lib.DISCS[tag] if os.path.exists(x5lib.DISCS[tag]) else x5lib.DISCS[x5lib.original(tag)]
         iso, files = x5lib.disc_files(path)
         e = next(f for f in files if f['name'] == 'X5SAMPLE.BIN')
         _BANKS[tag] = x5lib.X5(iso.read(e['lba'], e['size']), 'X5SAMPLE.BIN').strings
@@ -149,6 +153,8 @@ def disc_names(merged=None):
         if i < FIRST_WIDE: continue
         src = next(((t, num(r[f'{t}_id'])) for t in SOURCES if (r.get(f'{t}_id') or '').strip()), None)
         if not src: bad.append(f'special {i:#x}: no disc gives it (no S1_id / S2_id / S3_id / PD_id): no name'); continue
+        if GIVEN and src[0] not in GIVEN:
+            bad.append(f'special {i:#x}: its name is on the {src[0]} disc, which --disc doesn\'t give'); continue
         first, n = TEXT[src[0]]['specials']
         if not src[1] < n: bad.append(f'special {i:#x}: {src[0]} id {src[1]:#x} past its {n} names'); continue
         out[i] = name_codes(disc_bank(src[0])[first + src[1]])
@@ -235,8 +241,15 @@ def main():
     ap.add_argument('out', nargs='?')
     ap.add_argument('--merged')
     ap.add_argument('--names', default='discs', help="discs (the default), none, or a CSV (sf3sync_id, name)")
+    ap.add_argument('--disc', action='append', default=[], metavar='TAG=IMAGE',
+                    help='--names discs: the disc of scenario TAG (S1, S2, S3, PD) to read, its .cue or first track; '
+                    'given once or more, only these are read (the builder passes the player\'s linked discs)')
     ap.add_argument('--show')
     a = ap.parse_args()
+    for d in a.disc:
+        tag, _, path = d.partition('=')
+        if tag not in SOURCES or not path: ap.error(f'--disc {d}: TAG=IMAGE, TAG one of {", ".join(SOURCES)}')
+        GIVEN[tag] = path
     if a.show:
         print(show(open(a.show, 'rb').read()))
         return
