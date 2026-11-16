@@ -2597,8 +2597,22 @@ ORIG(0x06054A30) void x007_sheets_load(void)
     for (i = 0; i <= 59; i++) SHEETS_CHAR[i] = 0;
     for (i = 0; i <= 15; i++) SHEETS_OTHER[i] = 0;
     mode = GS[0x103];
-    if ((u32)mode <= (OPT_SCENARIO_BANKS ? 2 : 1))       /* OPT_SCENARIO_BANKS: and front mode 2 (banks.h) */
-        n = OPT_SCENARIO_BANKS ? bank_sheet_members(mode, list) : x002_members_stub(1, list);
+#if OPT_SCENARIO_BANKS
+    if ((u32)mode <= 2)                                  /* front mode 2 through the layer (banks.h) */
+        n = bank_sheet_members(mode, list);
+    else if (mode == 7 && BANK_BATTLE_S2) {
+        /* S2's battle 69: the active members, then force 1's benched, the S1 characters X1BTL229 can field (S2 X007
+         * 0x06054DA8: list mode 2 with +0x102 at 1 for the call; S2_BATTLE_RULES.md case E) */
+        n = x002_members_stub(1, list);
+        t = GS[0x102];
+        GS[0x102] = 1;
+        n += x002_members_stub(2, list + n);
+        GS[0x102] = t;
+    }
+#else
+    if ((u32)mode <= 1)
+        n = x002_members_stub(1, list);
+#endif
     else if (mode == 4) {
         n = x002_members_stub(1, list);
         n += CALLF(SCENE_HOOK(42), s32, (s16 *))(list + n);

@@ -424,13 +424,16 @@ s32 bank_sheet_members(s32 mode, s16 *list)
 }
 
 /* S1's battles: a key character not deployed on the player's side (+0x98 0 or +0x97 not 0) reads as standing: a
- * record whose +0x82 (HP) is 1 (the checks read nothing else of it) */
+ * record whose +0x82 (HP) is 1 (the checks read nothing else of it). S2's battles: every one but the leader (+0x100)
+ * reads as standing, as S2's own X007 loses a battle by the leader alone (S2 X007 0x0605AE52, 0x0605A650): of S3's
+ * keys 0, 20, 31 and 7, battle 69 can field 0 and 7 (S1's) as enemies (S2_BATTLE_RULES.md) */
 static const s16 bank_standing[2] = { 1, 1 };
 
 u8 *bank_key_record(s32 id)
 {
     u8 *r = x002_record(id);
     if (BATTLE_HAS(BANK_BT_S1_RULES) && (!r[0x98] || r[0x97])) return (u8 *)bank_standing - 0x82;
+    if (BATTLE_HAS(BANK_BT_S2_RULES) && id != GS[BANK_GS_LEADER]) return (u8 *)bank_standing - 0x82;
     return r;
 }
 
