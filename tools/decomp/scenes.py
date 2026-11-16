@@ -81,7 +81,9 @@ OVL = 0x025C0000                               # cart RAM free in SF3X's map (EN
 # original does: no cartridge RAM, nothing the test tools must inject (an S1/S2 port's actor lookup tells the
 # scene's callers by their address, 0x0605E000-0x06067FFF).
 PACK = os.environ.get('SCENES_PACK') == '1'
-WORK = os.path.normpath(os.path.join(ROOT, '..', '..', 'Work'))
+# SF3_WORK (emu/paths.py's rule; 16 Nov 2026): the Work folder of a copy of the tools kept elsewhere (the builder's
+# Definitive S1 / S2 builds run a copy in their work folder); unset, two levels up from the repository
+WORK = os.environ.get('SF3_WORK') or os.path.normpath(os.path.join(ROOT, '..', '..', 'Work'))
 ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
 OUT = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', 'S3', 'scenes')
 # SCENES_CACHE (10 Nov 2026): a folder of one's own for the analysis cache (a subfolder per disc), so that a session

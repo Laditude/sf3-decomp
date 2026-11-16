@@ -66,6 +66,42 @@ TRANSLATED = {v: k for k, v in ORIGINALS.items()}
 # they change with the corpus, not before (every cached result would be run again for nothing)
 TEST_DISC = os.environ.get('SF3_TEST_DISC', 'S3')
 WORK = PROJECT + 'Work/text/'
+# SF3_DISCS (16 Nov 2026, the builder's Definitive S1 / S2 recipes, tools/builder/recipes.py): the player's discs, a JSON
+# object {scenario tag: the image's .cue (or its first track)}. Each given image stands for both of its scenario's
+# entries above (the tag and its original's: a player has one disc of each scenario, translated or not, and every value
+# is read from it), so every tool a build runs reads the player's discs. A scenario not given, and the reference-only
+# entries, get a path that doesn't exist: a tool that would read the project's disc of it stops, naming SF3_DISCS,
+# instead of falling back to the developer's discs. Unset: DISCS as above.
+CUES = {}                       # {normcase(first track): its .cue} of the given images (cue())
+
+
+def track1(path):
+    """the first data track of a disc image: a .cue's first FILE, else PATH itself"""
+    if not path.lower().endswith('.cue'): return path
+    import re
+    base = os.path.dirname(os.path.abspath(path))
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for ln in f:
+            m = re.match(r'\s*FILE\s+"([^"]+)"', ln) or re.match(r'\s*FILE\s+(\S+)', ln)
+            if m: return os.path.join(base, m.group(1))
+    raise ValueError(f'{path}: a .cue that names no file')
+
+
+def _player_discs():
+    raw = os.environ.get('SF3_DISCS')
+    if not raw: return
+    given = {k: v for k, v in json.loads(raw).items() if v}
+    for tag in list(DISCS):
+        DISCS[tag] = f'<{tag}: no disc given in SF3_DISCS>'
+    for tag, orig in ORIGINALS.items():
+        p = given.get(tag)
+        if not p: continue
+        t = os.path.abspath(track1(p))
+        if p.lower().endswith('.cue'): CUES[os.path.normcase(t)] = os.path.abspath(p)
+        DISCS[tag] = DISCS[orig] = t
+
+
+_player_discs()
 
 
 def original(tag):
@@ -74,8 +110,11 @@ def original(tag):
 
 
 def cue(tag_or_path):
-    """the .cue of a disc image (a tag or a track 1 .bin): the originals' are named without ' (Track 1)'"""
-    p = os.path.splitext(DISCS.get(tag_or_path, tag_or_path))[0]
+    """the .cue of a disc image (a tag or a track 1 .bin): the originals' are named without ' (Track 1)'; an image given
+    in SF3_DISCS by its .cue, that .cue"""
+    t = DISCS.get(tag_or_path, tag_or_path)
+    if os.path.normcase(os.path.abspath(t)) in CUES: return CUES[os.path.normcase(os.path.abspath(t))]
+    p = os.path.splitext(t)[0]
     for c in (p + '.cue', p.replace(' (Track 1)', '') + '.cue'):
         if os.path.exists(c): return c
     raise FileNotFoundError(f'no .cue for {tag_or_path}')

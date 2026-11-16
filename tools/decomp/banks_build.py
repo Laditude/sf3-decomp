@@ -46,6 +46,21 @@ rows); none of SF3X's code.
 S1 and S2); every stage is built with -DSPEC_BLOCK_FILE=1200 (in the run's flags and stamps), which x002_main loads.
 A build whose switches add files (the Bestiary's, the block) gives S1's files S3's own-row text places too (reuse_more),
 so the directory keeps room; a build whose switches add no file keeps its layout.
+
+**The builder's runs** (16 Nov 2026, tools/builder/recipes.py, the Definitive Standalone S1 / S2 recipes): the same steps
+with every folder and disc of the run its own, set by the environment (unset, everything is as above):
+- BANKS_DIR: the folder in place of Work/banks (the layer, the option-off and switch-on builds, the bank files, the
+  images' reports, s1link / s2link, effect_*, sound_*, and the analysis cache unless BANKS_CACHE names one);
+- BANKS_NEW: the copy (an absolute path; the builder's is in its work folder, its tools then find Work by SF3_WORK);
+  BANKS_REF: where `copy` takes the tools from (the builder: the repository itself); BANKS_COPY_DIRS: the folders it
+  copies (default tools,emu,patches; the builder: tools,emu);
+- BANKS_TMP: the temporary folder of the steps (default Work/tmp/main);
+- SF3_DISCS (tools/text/x5lib.py): the player's discs, {tag: .cue}; every disc read of the steps and the tools they run
+  (S3's directory and base image, ENEMY.CHP, FACE64M.DAT, the items' names and icons, the specials block's names, the
+  sound driver's SOUND.ENV) is then the player's, and a disc not given stops the step instead of reading the
+  developer's; --base then only names the image given;
+- `image --out PREFIX`: the image's files PREFIX.cue / PREFIX (Track N).bin in place of Work/banks/images/<name>/SF3
+  Complete <S>.* (image.txt stays in IMAGES/<name>).
 """
 import os, re, sys, csv, json, glob, struct, shutil, argparse, subprocess, filecmp, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -53,7 +68,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'emu'))
 from paths import WORK
 
-BANKS = os.path.join(WORK, 'banks')
+BANKS = os.environ.get('BANKS_DIR') or os.path.join(WORK, 'banks')      # (BANKS_DIR: the builder's run, above)
+TMP_MAIN = os.environ.get('BANKS_TMP') or os.path.join(WORK, 'tmp', 'main')
+COPY_DIRS = tuple(d for d in os.environ.get('BANKS_COPY_DIRS', 'tools,emu,patches').split(',') if d)
 # (12 Nov 2026: BANKS_REF, BANKS_CACHE, BANKS_REFOUT, BANKS_NEWOUT name another frozen copy, cache and output folders:
 # sf3sync_banks_ref2 = HEAD 476038f, scenes.py VERSION 6, cache Work/banks/cache6, outputs ref6 / new6)
 REF = os.environ.get('BANKS_REF') or os.path.normpath(os.path.join(ROOT, '..', 'sf3sync_banks_ref'))
@@ -401,7 +418,8 @@ BOOT_ROWS = (0, 1, 2, 3, 0x2B)                    # S3's rows the boot, title, G
 
 def env(extra=None):
     e = dict(os.environ)
-    tmp = os.path.join(WORK, 'tmp', 'main')
+    tmp = TMP_MAIN
+    os.makedirs(tmp, exist_ok=True)
     e.update(TMP=tmp, TEMP=tmp, TMPDIR=tmp)
     e.update(extra or {})
     return e
@@ -418,7 +436,7 @@ def run(cmd, log, extra=None, cwd=None):
 
 def fresh_new():
     """the new copy: the frozen tools, the repository's decomp/ now (and the layer's map, when there is one)"""
-    for d in ('tools', 'emu', 'patches'):
+    for d in COPY_DIRS:
         if not os.path.exists(os.path.join(NEW, d)):
             shutil.copytree(os.path.join(REF, d), os.path.join(NEW, d), ignore=shutil.ignore_patterns('__pycache__'))
     # the module build chain at its current version (15 Nov 2026): the frozen copy's hybrid.py and relink_modules.py predated
@@ -515,7 +533,8 @@ def layer(a):
     sys.path.insert(0, os.path.join(REF, 'tools', 'decomp'))
     import hybrid
     os.makedirs(LAYER, exist_ok=True)
-    work = tempfile.mkdtemp(prefix='banklayer_', dir=os.path.join(WORK, 'tmp', 'main'))
+    os.makedirs(TMP_MAIN, exist_ok=True)
+    work = tempfile.mkdtemp(prefix='banklayer_', dir=TMP_MAIN)
     try:
         obj, elf, ld, so, s = (os.path.join(work, n) for n in ('banks.o', 'banks.elf', 'banks.ld', 'stubs.o', 'stubs.s'))
         flags = [f for f in hybrid.CFLAGS if f not in os.environ.get('HYBRID_EXTRA_CFLAGS', '').split()]
@@ -646,7 +665,8 @@ def base_cue(which):
     SCENARIO_BANKS.md 13.11)"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import x5lib
-    return os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue' if which == 'translated' else x5lib.cue(x5lib.original('S3'))
+    # (16 Nov 2026: x5lib.cue for both, so an image given in SF3_DISCS by its .cue is found whatever its tracks' names)
+    return x5lib.cue(x5lib.DISCS['S3']) if which == 'translated' else x5lib.cue(x5lib.original('S3'))
 
 
 def base_bin(which):
@@ -791,8 +811,11 @@ def spbk_file(ids, rep):
         sys.exit(f'the specials block: file {ids.get(SPBK)}, the flags {[f for f in OPT_FLAGS.split() if "SPEC_BLOCK" in f]}: '
                  f'not {SPBK_ID}')
     log = os.path.join(OUT_BANKS, 'spbk.log')
-    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'data', 'specials_block.py'), out, '--names', 'discs'], log,
-           cwd=ROOT) or not os.path.isfile(out):
+    # the names from the player's discs: the builder's (SF3_DISCS) passed on as --disc, so the tool reads only those
+    given = json.loads(os.environ.get('SF3_DISCS') or '{}')
+    discs = [f'--disc={t}={p}' for t, p in sorted(given.items()) if p]
+    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'data', 'specials_block.py'), out, '--names', 'discs'] + discs,
+           log, cwd=ROOT) or not os.path.isfile(out):
         sys.exit(f'the specials block was not written: {log}')
     shown = [ln.strip() for ln in open(log, encoding='utf-8').read().splitlines()
              if ln.startswith(('version', '  0x', '  character'))]
@@ -1695,7 +1718,7 @@ def image(a):
                        for n, w in sorted(cart.items())))
     out_dir = os.path.join(IMAGES, a.name or SCEN.lower())
     os.makedirs(out_dir, exist_ok=True)
-    tmp = os.path.join(out_dir, f'SF3 Complete {SCEN}')
+    tmp = a.out or os.path.join(out_dir, f'SF3 Complete {SCEN}')      # (--out: the builder's image, 16 Nov 2026)
     build_disc.build(base_cue(a.base), tmp, replace, add, repack=False)
     rep.append(f'base: {base_cue(a.base)}')
     order_root(tmp + ' (Track 1).bin', ids, reuse, s3)
@@ -1778,6 +1801,8 @@ def main():
     ap.add_argument('what', nargs='?')
     ap.add_argument('--opt', action='store_true', help='new: with OPT_SCENARIO_BANKS (and the layer\'s map)')
     ap.add_argument('--name', help='image: the folder under Work/banks/images (default s1)')
+    ap.add_argument('--out', help='image (S1, S2): the image\'s files PREFIX.cue, PREFIX (Track N).bin in place of '
+                    '<images>/<name>/SF3 Complete <S> (the builder\'s output); image.txt stays in <images>/<name>')
     ap.add_argument('--copy', dest='copy_dir', help='the new copy\'s folder name beside the repository (default '
                     'sf3sync_banks_new): another one while builds run from the first')
     ap.add_argument('--ref-copy', help='the frozen reference copy (folder name beside the repository; BANKS_REF)')
