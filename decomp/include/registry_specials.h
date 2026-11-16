@@ -68,6 +68,7 @@
 #define SPEC_SET_WEAPON(unit, r, id)    ((r)[SPEC_REC_WEAPON] = (id))
 #define SPEC_NAME_MSG(id)               ((id) + SPEC_NAME_BASE)
 #define SPEC_NAME_IS(msg)               0
+#define spec_name_open(msg)             0u
 #define SPEC_BLOCK_LOAD()               ((void)0)
 
 #else
@@ -85,9 +86,13 @@
  *   +6      u16 W: the specials 0x100 .. 0x100 + W - 1 have a row
  *   +8      u16 the names' offset (phase 5), +10 / +12 the attack animations' offset / count (phase 4), +14 / +16 the
  *           weapon specials' (item modifier kind 22, phase 3); 0 while that part is not there
- *   +24     8 zero bytes: the row of an id past 255 without one (no kinds, no power)
+ *   +24     8 zero bytes: the row of an id past 255 without one (no kinds, no power), and the empty text
  *   +32     the rows, 8 bytes each: {u8 kinds, s8 power x 3} as a row of X013's table A (0x06086D18), then u16 status
  *           flags and u16 effect descriptor (phase 4 reads those two)
+ *   names   (at +8's offset, after the rows) W names of SPEC_NAME_BYTES, special 0x100 + w's at w: u16 text codes,
+ *           0-ended (the raw stream X003 reads for the item and monster marks), at most 16 characters (the longest
+ *           special name of the four discs, translated or not: "Penetrate Armour"). The text is the build's (the player's
+ *           discs, or the translation), never the repo's: tools/data/specials_block.py
  *   +0xC80  the class specials' high bits (3.4), to the block's end: 3 bytes for each unit id below 0x80 (a character);
  *           class special k (the record's +0x38 + k, k = 0-11) has bits 8-9 in byte k / 4, bits 2 x (k % 4) and up.
  *           Every class row of a character carries the same 12 specials (SAVE_FORMAT.md 9), so they are the
@@ -112,6 +117,9 @@
 #define SPEC_CHAR_UNITS         SPEC_UNIT_MONSTER      /* the high bits of unit ids 0-0x7F */
 #define SPB_CHAR_HI             (SPEC_BLOCK_BYTES - 3 * SPEC_CHAR_UNITS)   /* 0xC80 */
 #define SPEC_ROWS_MAX           ((SPB_CHAR_HI - SPB_ROWS) / SPEC_ROW_BYTES)  /* 396, with no names */
+#define SPEC_NAME_CODES         17                     /* 16 characters and the 0 */
+#define SPEC_NAME_BYTES         (2 * SPEC_NAME_CODES)
+#define SPEC_ROWS_MAX_NAMED     ((SPB_CHAR_HI - SPB_ROWS) / (SPEC_ROW_BYTES + SPEC_NAME_BYTES))   /* 75, with names */
 #define SPEC_TABLE_A            0x06086D18             /* X013's table A: 4 bytes a special below 256 */
 #define SPEC_BLOCK              ((const u8 *)SPEC_BLOCK_ADDR)
 #define SPEC_K_WEAPON           SPEC_REC_COUNT         /* spec_full's k for the weapon's special (+0xAE) */
@@ -229,8 +237,27 @@ SPEC_INL void spec_set_weapon(s32 unit, u8 *r, u32 id)
 #define SPEC_WEAPON(unit, r)            spec_weapon((s32)(unit), (const u8 *)(r))
 #define SPEC_SET(unit, r, k, id)        spec_set((s32)(unit), (u8 *)(r), (s32)(k), (u32)(id))
 #define SPEC_SET_WEAPON(unit, r, id)    spec_set_weapon((s32)(unit), (u8 *)(r), (u32)(id))
-#define SPEC_NAME_MSG(id)               ((u32)(id) < SPEC_COUNT_REFERENCE ? (u32)(id) + SPEC_NAME_BASE : SPEC_NAME_MARK + (u32)(id))
+
+/* ---- the names (phase 5) --------------------------------------------------------------------------------------------
+ * A special's name is message 0x71B + id below 256 (every text bank's, as the original) and the MARK message
+ * SPEC_NAME_MARK + id from 256 (0x6900-0x6BFF; the items' marks are 0x6000-0x63FF, the monsters' names 0x6400-0x67FF:
+ * WIDE_MONSTER_IDS.md 8.4). X003's two openings (x003_open, x003_open2) answer a mark with the address of the name's
+ * codes in the block (as MON_NAME_IS / mon_name_open do for the monsters' names); an id past 255 with no name in the
+ * block (no row, no names part, the block cleared) is the empty text */
+SPEC_INL u32 spec_name_msg(u32 id)
+{
+    return id < SPEC_COUNT_REFERENCE ? id + SPEC_NAME_BASE : id + SPEC_NAME_MARK;
+}
+#define SPEC_NAME_MSG(id)               spec_name_msg((u32)(id))
 #define SPEC_NAME_IS(msg)               ((u32)(msg) - (SPEC_NAME_MARK + SPEC_FIRST_WIDE) < SPEC_COUNT_WIDE - SPEC_FIRST_WIDE)
+
+/* the address of a name mark's codes, or of the empty text */
+SPEC_INL u32 spec_name_open(s32 msg)
+{
+    u32 w = (u32)msg - (SPEC_NAME_MARK + SPEC_FIRST_WIDE), off = *(const u16 *)(SPEC_BLOCK + SPB_NAMES);
+    if (off && w < *(const u16 *)(SPEC_BLOCK + SPB_ROWS_N)) return (u32)(SPEC_BLOCK + off + w * SPEC_NAME_BYTES);
+    return (u32)(SPEC_BLOCK + SPB_NO_ROW);
+}
 
 #endif
 
