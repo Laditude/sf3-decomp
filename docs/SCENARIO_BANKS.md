@@ -1734,3 +1734,23 @@ sprite-sheet places, as C proposed; the 16 Nov images (and every Definitive S2 b
 - *Left as it was:* a message id past the bank's strings (no valid id; in the original a garbage line) could now read a
   context entry past the cut table (string bytes as pointers) where it read zeros; none of the eight files' lines was
   outside the strings in the runs above.
+
+**17 Nov 2026 (evening): the S2 port regenerated, the monster bank's file id, the heroes' names.**
+- *The port* (`Work/port/S2`, `S2bank`) made again with `retarget.py`'s task rule (22de177): 6 of S2bank's 638 files
+  change, in the 10 literals the rule names; `scenes.json` and `report.txt` the same; S2's scene build and relink from
+  the new originals equal those from the old (`PORT_S2.md` 2.2). The builder's cached S2 scene builds key on the port
+  folder's files, so its next Definitive S2 build compiles S2's scene files again (the same bytes).
+- *The Extended monster list's bank* (`WIDE_MONSTER_IDS`): file 1201, `_MBANK.BIN`, in the S1 and S2 images, every stage
+  built with `-DMON_BANK_FILE=1201` (1186, the default, is the layer here); `banks` writes it from the scenario's battle
+  rows, each row keyed by the battle file's own monster id (`WIDE_MONSTER_IDS.md`, "The bank's own file"). One entry more
+  with the switch: S2 1,509 with the specials block too (27 spare of high1st's 1,536), S1 1,555 (66 of 1,621). Checked
+  in a Definitive S2 image with the switch alone (battle 201's monsters read their rows from file 1201); with
+  EXTENDED_SPECIALS too X003 finds no room in its relink (the scenarios' item text at its region's end), so `image`
+  refuses that pair (`WIDE_MONSTER_IDS.md`).
+- *The heroes' names* on an image built on the original S3 disc are its Japanese ones (half-width katakana), in S1's and
+  S2's English text too: S3's new game in Gabriel's room names the records from the base disc's X5DREAM and
+  `bank_new_game` keeps them; the ports print names only through the records (`ENGINE_NOTES.md`, "Japanese names in
+  Definitive S1 / S2's English text"). On the translated S3 image they are English.
+- *Battle 62 on Definitive S2* is won at its first action: S3's "Ally Dragon" rule (X019 export 1, monster 0xB7) takes
+  S2's Dessheren (0xB7) off the field, and X1BTL222's hook 8 ends the battle when he has no HP (`ENGINE_NOTES.md`,
+  `BUGS_AND_FIXES.md` section 2; open: no ally pass in S2's bank would fix it).

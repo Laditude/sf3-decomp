@@ -160,6 +160,10 @@ The tool decides per reference:
     C and the six relinked files with their maps byte-identical): the C replaces those functions in every build, so
     the regenerated words only bring the originals in line with it (the funcdiff notes' "the port's old readings" now
     describe the originals before 17 Nov).
+  - The other four tasks' cutscenes played against the S2 disc (battles 55, 60, 62, 66: no frame wait inside another,
+    the queue at the disc's depth, no fault, the flashes and tints as on the disc; `ENGINE_NOTES.md`, after "The draw-job
+    queue overflows in a battle cutscene"). Battle 62 itself needs a fix of its own on S3's engine (S2's Dessheren is S3's
+    "Ally Dragon" token 0xB7: `BUGS_AND_FIXES.md` section 2).
 
 ### 2.3 Module summary
 
