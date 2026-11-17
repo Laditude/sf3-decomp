@@ -1160,6 +1160,22 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   starting rows (0x0607D4E6). Dialogue code 0x11 and the menus print the record's name, so renaming
   a character means changing those strings in the bank loaded at that moment (X5DREAM, Gabriel's
   room), or the record itself.
+- (Beetle, 17 Nov 2026) **Japanese names in Definitive S1 / S2's English text come from the S3 disc the image is built
+  on, not from the scenario's text.** Medion read メディオン in battle 77's victory cutscene ("メディオン receives the
+  Thunder Wand", "メディオン's hands are full, so he gives シンテシス the Thunder Wand", the speaker's name box) on the
+  battle-77 images (`banks_build.py image`'s default base, the original S3 disc). Every one of those names is a record's
+  name: the ported banks print names only through codes (S2's 84 banks: 2,136 codes 0x11 for 36 characters, 2,921 0x10,
+  6,164 0x12; S1's 80 banks the same way) and hold no kana code in any string (the scan of every string's codes, no name
+  table is read). The record's bytes on that image, D2 C3 DE A8 B5 DD (half-width katakana), equal the original S3 disc's
+  X5DREAM string 0x13A + 0x14 byte for byte (the translated disc's is "Medion"): S3's new game in Gabriel's room names the
+  records from the base disc's bank, and the layer's `bank_new_game` keeps them (the names the player gave; characters 0,
+  20 and 7 are offered in the name entry). The same image's own play after battle 201 holds them already, before any
+  synthetic write; the battle-77 runs also wrote S2 state 125's records (the Japanese disc's) over them. An image built on
+  the translated S3 image takes that disc's names ("Medion", "Campbell", "Syntesis"), as a builder build from the
+  player's translated images does. Expected and documented for the original base (`SCENARIO_BANKS.md` 13.11): S3's own
+  scenes on the way in are Japanese there too. Nothing in the port, x5port or the name codes to fix; a build on the
+  original S3 disc with English scenario text would need S3's own banks from the translation as well (the builder's
+  text choice).
 - (data, 27 Oct 2026) **FACE32A-D** start with 256 u32 offsets, entry 4 c + t (character c, tier t;
   -1 none, the 4th of each group always -1), then a 0x200-byte palette before the first image. A
   holds characters 0-19, B 20-39, C 40-59 plus 7, 31 and 32, D all 60. **FACE64D** slot of
