@@ -129,6 +129,15 @@ The tool decides per reference:
   call sites. A function that reloads one module must have run under the other. Calls to X022-only
   slots (64 and up) count as evidence. 168 references (0.4 %) still rest on the "otherwise X012"
   assumption; each is flagged with the X022 reading.
+  **Tasks and callbacks (17 Nov 2026):** a function nothing calls directly but whose address is taken
+  (passed to 1ST's task_add, called through a pointer) now takes the state where its address is
+  taken. Before, such a function had no state, so the X022 calls of six S2 cutscene tasks kept X012's
+  reading: battle 77's victory task called S3's `say_at` (slot 26) for S2's actor getter (S3 28), its
+  portrait load waited frames inside the frame's task pass, which re-entered itself until the
+  draw-job queue overflowed (`ENGINE_NOTES.md` "The draw-job queue overflows in a battle cutscene").
+  The rule changes exactly 10 literals in X1BTL204, 215, 220, 222, 226 and 237, and nothing in S1's
+  or the PD's files; the six functions are C (`decomp/s2/scenes`), fixed there too
+  (`BUGS_AND_FIXES.md` section 3).
 
 ### 2.3 Module summary
 

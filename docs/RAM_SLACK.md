@@ -10,52 +10,74 @@ overlap. Add a row before using a range; keep the rows sorted by address.
   RAM-H (frame waits at about 0x060FFAE0, SGL's work area at 0x060FFC00).
 - Why it is safe where the area below is not: what grows into it is the stack, whose depth is bounded by the code's call
   depth (no recursion deep enough to matter), not by what a scene draws. The draw-job queue reaches it only by first
-  running over SGL's matrix stack and X005's whole object pool, which no game survives (Definitive S2's battle 77, below,
-  ran to 0x060FD894 that way and ended in the exception handler with or without anything here). Stack memory keeps what
-  was pushed and only 1ST's boot marks (0x19670704 every 256 bytes) were there before, so a saved state shows the stack's
-  deepest word since power-on.
-- Evidence (17 Nov 2026, `Work/tmp/magicfault/scan_low.py`): in 1,622 saved states of S3's engine (the S3 scene states
-  of `Work/runs/scenes`, S3 JP's battle 301 captures, the Definitive S1 / S2 test states of `Work/banks/test`, the
-  Definitive S2 battle runs of `Work/tmp/s2rules`, the user's S3 V25.1 and PD states) the deepest stack word is
-  0x060FEC60 (most states 0x060FEC00-0x060FF5FF); nothing else is ever written between the pool's end and it (only the
-  states of a crash, a runaway interrupt stack in scene 77, reach lower). Write watches (the tracing core's write log
-  over 0x060FC440-0x060FEC60, every writer): 17 Nov 2026 (`Work/tmp/magicfault/s3test.py`, the S3 image with the Magic
-  Range Display's X006 / X007 / X012): the user's S3 battle states 9 (battle 81, 8,000 frames AI-led, synthetic EXP 99:
-  3 level-ups, combat scenes, X022 loaded for an event) and 20 (battle 85, 8,000 frames, rounds 5-7), towns 11 and 22
-  (5,000 frames each), story state sc7_end with the C display then 6,000 frames: no writer but X006's and X012's code
-  for the block, none at all in the rest. Definitive S2's battle 77 (the f77 run's inputs on the fixed image, 26,400
-  frames to the overflow): X006's writes only, until the overflow frame, which writes the block and
-  0x060FC440-0x060FD894 after the matrix stack and the object pool; the switch-off image's run overflows the same way.
-- Keep allocations near the pool's end, far from the stack: the block below leaves 9.5 KB between it and the deepest
-  stack word seen.
+  running over SGL's matrix stack and X005's whole object pool, which no game survives (Definitive S2's battle 77 ran to
+  0x060FD894 that way before its fix, below, and ended in the exception handler). Stack memory keeps what was pushed and
+  only 1ST's boot marks (0x19670704 every 256 bytes) were there before, so a saved state shows the stack's deepest word
+  since power-on (the blocks below now overwrite some marks: a state's lowest non-mark word there is a block's).
+- The stack's deepest word: 0x060FEC60 in 1,622 saved states of S3's engine (17 Nov 2026, `Work/tmp/magicfault/scan_low.py`:
+  the S3 scene states of `Work/runs/scenes`, S3 JP's battle 301 captures, the Definitive S1 / S2 test states of
+  `Work/banks/test`, the Definitive S2 battle runs of `Work/tmp/s2rules`, the user's S3 V25.1 and PD states; most states
+  0x060FEC00-0x060FF5FF; only the states of a crash reach lower). The deepest path is the V-blank's CD load job
+  (1ST `s1st_load_job` into GFS, 0x060195xx-0x0601Fxxx) on top of nested interrupt frames: in the user's S3 state 18 the
+  words from 0x060FEC74 up are GFS return addresses under two SGL interrupt entries (0x06000900 / 0x06000928), about
+  400 bytes a level. The write watches below saw 0x060FECC0-0x060FECCC (GFS, PC 0x0601BECC) as their deepest.
+- Writes there (the tracing core's write log, every write by either SH-2, the SH-2 and SCU DMAs and the DSP):
+  - 17 Nov 2026 (`Work/tmp/magicfault/s3test.py`, the S3 image with the Magic Range Display's X006 / X007 / X012, over
+    0x060FC440-0x060FEC60): the user's S3 battle states 9 (battle 81, 8,000 frames AI-led, synthetic EXP 99: 3 level-ups,
+    combat scenes, X022 loaded for an event) and 20 (battle 85, 8,000 frames, rounds 5-7), towns 11 and 22 (5,000 frames
+    each), story state sc7_end with the C display then 6,000 frames: no writer but X006's and X012's code for the Magic
+    Range block, none at all in the rest.
+  - 17 Nov 2026, the register's new layout (`Work/tmp/drawq/watch.py`, the translated S3 image's own engine, 0x060EE228 up
+    to SGL's work area): states 9 (10,000 frames AI-led, synthetic EXP 99) and 20 (10,000 frames AI-led), towns 11 and 22
+    (6,000 frames each): no write in 0x060FC440-0x060FEC5F; queue peaks 0x060F0778, 0x060F1578, 0x060EF7C0, 0x060F0900;
+    the stack's deepest 0x060FECCC, 0x060FECC0, 0x060FF59C, 0x060FF4D8.
+  - 17 Nov 2026, Definitive S2 with the new layout (`Work/tmp/drawq`: s2r's 57 switches and EXTENDED_SPECIALS, the image's
+    own power-on, new game and battle 201): battle 201 from the end of the boot, 12,000 frames AI-led with combat scenes
+    (`watch.py`): no write in the specials block, the monster blocks, the free 192 B or the margin; X006's own writes in
+    the Magic Range block (its state and masks at each map start); queue peak 0x060F2588, the stack's deepest 0x060FEC7C.
+    Battle 77's victory cutscene (`s2run.py`; SYNTHETIC: row 43 asked for with S2 state 125's progress, the monsters put
+    to 0 HP at the deployment): 2,490 frames, the same, the cutscene's queue at most 0x060F3A88 as on the S2 disc. The
+    specials block equals the disc's `_SPBK.BIN` in the states after the boot, after battle 201, in the cutscene and
+    after it (`blockcheck.py`).
+- Keep allocations together near the pool's end, far from the stack: the blocks below end at 0x060FE207, 2,648 bytes
+  (about six interrupt levels of the deepest path) below the deepest stack word seen. Do not allocate 0x060FE208-0x060FEC5F:
+  it is the stack's margin.
 
 ## Not free: 0x060F6000 - 0x060F9DA7 (SGL's draw-job queue)
 
 - Until 17 Nov 2026 this register called 0x060F6700-0x060F9DA7 proven unused (commit 68b54d9: no write over about 100,000
   battle frames, zero in every battle state checked). It is the draw-job queue's: the queue (from 0x060EE228, unbounded:
-  SGL's job writer 1ST 0x06015770, ENGINE_NOTES "The draw-job queue") grows up into it whenever a frame draws enough, and
-  only SGL's matrix stack (0x060F9DA8) bounds it in the original game.
-- Found 16 Nov 2026: Definitive S2's battle 77 (X1BTL237), round 7, a battle cutscene (X022 in X012's place): one game
-  frame ran over several V-blanks without `sgl_frame_synch` and kept drawing X006's scenery (PR 0x06044952), so the queue
-  ran from 0x060EE228 over X001, the Extended specials block's range and the Magic Range Display's old block (0x060F8400),
-  whose masks it wrote non-zero: X006 called X012's helper while X022 was there and the game faulted at 0x060F899C. With
-  the block moved and X006's check the same frame runs on to 0x060FD894 and still faults (`ENGINE_NOTES.md` "The draw-job
-  queue overflows in a battle cutscene"; `Work/tmp/magicfault`). The earlier peaks (0x060F6E40 in S3's X1DESU02,
-  0x060F55F8 in battles) were AI play, which doesn't reach every scripted moment.
-- **At risk** (the rows below; neither switch is in the Definitive preset yet): the Extended specials block 0x060F7600-
-  0x060F83FF (written in that frame: the specials past 255 and the class-special high bits would read garbage until the
-  next start reloads it) and the Extended monster list's blocks 0x060F9000-0x060F9CC7 (not reached in that run; 2.6 KB
-  above the peak). Each needs a place outside the queue's reach, as the Magic Range Display's took.
+  SGL's job writers, `sgl_cmd_queue_obj` 1ST 0x06015740 for a model, `sgl_slave_call` for a call; ENGINE_NOTES "The
+  draw-job queue") grows up into it whenever a frame draws enough, and only SGL's matrix stack (0x060F9DA8) bounds it in
+  the original game. The highest seen in play: 0x060F6E40 (S3's X1DESU02, 35,864 bytes).
+- **What SGL does when it is full:** nothing. No job writer compares the write pointer (GBR + 0x48) with an end. The only
+  limit is the polygon window: `sgl_cmd_queue_obj` refuses a model (returns 0, the model not drawn) whose polygon or
+  vertex count would pass the limits at GBR + 136 (1,500 polygons in S3) from the frame's running count at GBR + 116
+  (reset by `sgl_frame_synch`); that bounds polygons, not bytes (a model of one polygon costs 72 bytes of queue, a call
+  job 12, and call jobs are never refused), so a long enough frame runs the queue over the matrix stack, X005's pool and
+  everything above. A bound in the job writers (a limit below the matrix stack, models dropped past it as the polygon
+  window drops them) would be an engine change of 1ST's SGL code under a switch; it is not done: the blocks below are out
+  of the queue's reach without it, and the only overflow seen was a port bug (below), fixed at its cause.
+- Found 16 Nov 2026: Definitive S2's battle 77 (X1BTL237), its victory cutscene (X022 in X012's place): one game frame ran
+  over several V-blanks without `sgl_frame_synch` and kept drawing X006's scenery (PR 0x06044952), so the queue ran from
+  0x060EE228 over X001, the then Extended specials block (0x060F7600), the Magic Range Display's old block (0x060F8400),
+  the matrix stack and X005's pool to 0x060FD894, and the game faulted. **Cause (17 Nov 2026):** a port error in the
+  cutscene's frame task (S3's X022 `say_at` called for S2's actor getter; its portrait load waits frames inside the
+  frame's task pass, which re-entered itself every V-blank), fixed in `tools/port/retarget.py` and the scene's C
+  (`ENGINE_NOTES.md` "The draw-job queue overflows in a battle cutscene", BUGS_AND_FIXES section 3). With the fix the
+  cutscene's queue stays at 0x060F3A88 (22,624 bytes), as on the S2 disc to the byte.
+- **Moved out (17 Nov 2026):** the Extended specials block (was 0x060F7600-0x060F83FF) and the Extended monster list's
+  look and name blocks (were 0x060F9000-0x060F9CC7) now live above X005's object pool (the rows below).
 - Known content: X001 (boot only, to 0x060F66E8); 1ST's stack-check marks every 256 bytes from 0x060F7000 (written once at
-  boot, read only from 0x060FA000 up by the debug check).
+  boot, read only from 0x060FA000 up by the debug check). No mod's data may live from 0x060EE228 to 0x060FC43F.
 
 ## Allocations
 
 | Range | Size | Owner (switch) | Lives | Commit / status |
 |---|---|---|---|---|
-| 0x060F7600 - 0x060F83FF | 3,584 B | Extended specials list (OPT_EXTENDED_SPECIALS): the specials block (`registry_specials.h`, `tools/data/specials_block.py`): header 0x060F7600, the rows of the specials past 255 from 0x060F7620 (8 B each), their names right after the rows (34 B each, 16 characters: phase 5, 16 Nov 2026; with names the block holds 75 specials, without 396; X003's openings read them), the weapon specials after them (item modifier kind 22's rows, u16 each: phase 3, 16 Nov 2026; read by `x002_recompute`), the attack animations to come (phase 4), the characters' class-special high bits 0x060F8280-0x060F83FF (3 B per unit id 0-0x7F). Static data: `x002_main` loads it from the disc builder's `_SPBK.BIN` (or clears it) at each start | from boot: field and battle (read by X003's helpers for X013, X033 / X031's weapon-skill level-up, X003's openings for the names, X002's recompute for kind 22) | the class-specials commit (16 Nov 2026; EXTENDED_SPECIALS.md 3.5): zero but for 1ST's stack marks in all clean S3 V25.1 states of the user's (battles and towns); no write in 40,000 frames of town and HQ play (write watch, random input). **At risk (17 Nov 2026): inside the draw-job queue's reach, which wrote all of it in Definitive S2's battle 77 (above)** |
-| 0x060F9000 - 0x060F95FF | 1,536 B | Extended monster list (OPT_WIDE_MONSTER_IDS): the resident look block | battle | 68b54d9. **At risk (17 Nov 2026): inside the draw-job queue's reach (above)** |
-| 0x060F9600 - 0x060F9CC7 | 1,736 B | Extended monster list (OPT_WIDE_MONSTER_IDS): the name block | battle | f879668. **At risk (17 Nov 2026): as above** |
 | 0x060FC500 - 0x060FC73F | 576 B | Magic Range Display (OPT_MAGIC_RANGE_DISPLAY, `decomp/include/magic_range.h`): the spell-reach bitmap (0x060FC500, 528 B), a state word (0x060FC710), 8 masks (0x060FC714), 16 glow colours (0x060FC71C), X012's key (0x060FC73C) | battle; the state, masks and key are also written in the field (x006_stream_init at a map's start, x006_request_refresh) and the masks read every frame by x006_map_colours' step (x006_ring_step) | 17 Nov 2026 (moved from 0x060F8400-0x060F863B, which the draw-job queue reaches); the write watches above |
+| 0x060FC740 - 0x060FD53F | 3,584 B | Extended specials list (OPT_EXTENDED_SPECIALS; automatic in the campaigns and standalones): the specials block (`registry_specials.h` `SPEC_BLOCK_ADDR`, `tools/data/specials_block.py`): header 0x060FC740, the rows of the specials past 255 from 0x060FC760 (8 B each), their names right after the rows (34 B each, 16 characters; with names the block holds 75 specials, without 396; X003's openings read them), the weapon specials after them (item modifier kind 22's rows, u16 each; read by `x002_recompute`), the attack animations to come (phase 4), the characters' class-special high bits 0x060FD3C0-0x060FD53F (3 B per unit id 0-0x7F). Static data: `x002_main` loads it from the disc builder's `_SPBK.BIN` (or clears it) at each start | from boot: field and battle (read by X003's helpers for X013, X033 / X031's weapon-skill level-up, X003's openings for the names, X002's recompute for kind 22) | 17 Nov 2026 (moved from 0x060F7600-0x060F83FF, which the draw-job queue reached in Definitive S2's battle 77; the same file, loader and offsets; the range checked at compile time); the write watches above. A larger block (about 45 more named rows, 1,890 B, the optional Tweak) would end about 0x060FE96A, 760 B below the deepest stack word: it does not fit here (EXTENDED_SPECIALS.md 3.5) |
+| 0x060FD540 - 0x060FDB3F | 1,536 B | Extended monster list (OPT_WIDE_MONSTER_IDS): the resident look block (`registry_monsters.h` `MON_LOOK_ADDR`; 8 + 75 rows of 20 B = 1,508 used; `mon_bank_load`'s first read, a 2,048-byte sector to check the bank's magic, also covers the name block's first 512 B, both rewritten at once) | battle | 17 Nov 2026 (moved from 0x060F9000-0x060F95FF, the draw-job queue's space; 68b54d9) |
+| 0x060FDB40 - 0x060FE207 | 1,736 B | Extended monster list (OPT_WIDE_MONSTER_IDS): the name block (`MON_NAME_ADDR`; 8 + 48 entries of 36 B) | battle | 17 Nov 2026 (moved from 0x060F9600-0x060F9CC7; f879668) |
 
-Free: 0x060FC440-0x060FC4FF and 0x060FC740-0x060FEC5F (keep to the low end: the stack grows down towards it).
+Free: 0x060FC440-0x060FC4FF (192 B). 0x060FE208-0x060FEC5F is the stack's margin, not free (above).

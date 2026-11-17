@@ -443,6 +443,22 @@ stays byte-identical in every phase. The Extension is turned on by the plan (EXT
 | 9 | **Editors, builder, catalog** | widen tool columns; the plan's auto Extension wiring and limits text; `BUILDER_GUIDE.md` / DATA_TABLES.md updated | builder tests; round trip of the monsters table through `tools/data/monsters.py`; a build with 600 monsters |
 | 10 | **Whole-game tests** | the matrix in `docs/TEST_BATTLES.csv`: every battle's first 600 frames, switch on with only legacy ids vs off (identical); then a build with wide ids in the battles that use them | `scene_lockstep`, headless battle runs, `test_states`; the user's real-play states stay the headline (synthetic states labelled) |
 
+**The blocks moved (17 Nov 2026; `docs/RAM_SLACK.md`):** phase 5's look block and phase 6's name block now live at
+**0x060FD540-0x060FDB3F** (`MON_LOOK_ADDR`, 1,536 B for the 1,508 used) and **0x060FDB40-0x060FE207** (`MON_NAME_ADDR`,
+1,736 B), above X005's object pool, after the Magic Range Display's block (0x060FC500) and the Extended specials block
+(0x060FC740). Their place of 15 Nov (0x060F9000-0x060F9CC7, below SGL's matrix stack) is the draw-job queue's space: the
+original lets the queue (from 0x060EE228, unbounded) grow up to the matrix stack, and in Definitive S2's battle 77 a port
+error made one frame draw the map four times over (a victory-cutscene task calling S3's say_at, which waits frames from
+inside the task pass: `ENGINE_NOTES.md` "The draw-job queue overflows in a battle cutscene"), the queue running to
+0x060FD894. The phase 5 evidence below (zero runs, write watches) was right about ordinary play and wrong about the space's
+owner. `registry_monsters.h` checks the new ranges at compile time (after the specials block, the name block ending by
+0x060FE208, 2.6 KB below the master stack's deepest word seen); the tests read both addresses from the header.
+`mon_bank_load`'s first read (the bank slot's first 2,048 B into the look block's place, to check the magic) covers the
+look block and the name block's first 512 B, both rewritten right after: it stays inside the two blocks. (Seen on the way:
+`MON_BANK_FILE` 1186 is the S3 builder's `_MBANK.BIN`, but the scenario layer's `_BANKL.BIN` in the Definitive S1 / S2
+images, where `banks_build.py` passes no other id: with this switch on there the magic would not match and both blocks
+would stay empty, the original tables answering.)
+
 Notes:
 - Phases 1-2 can ship without anything else: they change nothing with the switch off and give the safe route its accessors
   too.
