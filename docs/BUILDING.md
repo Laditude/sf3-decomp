@@ -78,6 +78,28 @@ that folder:
 - `python emu/church_check.py`: the church's promotion decision and the class shown, for every
   character, against `patches/sf3x/tools_roster.py --check`'s model.
 
+## The overnight regression run (17 Nov 2026)
+
+One entry point, `tools/nightly.py`, queues the long checks through `tools/jobq.py` and writes one summary:
+
+    python -I tools/nightly.py queue            (add --quick for the 30-minute short run, --only / --skip STEP,..)
+    python -I tools/jobq.py run                 (starts the jobs as the CPU allows; leave it running)
+    python -I tools/nightly.py summary          -> Work/nightly/<date>/SUMMARY.md
+
+SUMMARY.md opens with the verdict line, then one row a check (PASS / FAIL / SKIP / NOT RUN and a one-line reason), then
+the last log lines of each failure. It covers: the fast checks (build_tools_test, builder test_codespace, catalog and
+wording checks, codespace --check); the planted and unit tests (prison_stash_test both ways, the extended specials and
+wide ids tests, emu/fixbatch_test.py's cases poison snapshot guests queue hud); the switch-off identity of the 35 packed
+modules; the Definitive Standalone S1 and S2 builder builds (`tools/builder/build.py definitive-s1|s2 --force`) and the S3
+Definitive build (`emu/alltest_build.py definitive`) each with `boot_check.py`; one AI-led battle per standalone
+(`emu/standalone_battle.py`: S1's first battle, S2's battle 201); `emu/story_run.py` on the S3 image for 60,000 frames;
+and the all-switches battle sweep (`emu/alltest_build.py all|base` images from the working tree, `emu/alldrive.py` over
+every S3 battle row in three parts on each, `emu/alltest_summary.py`). Every job writes only into
+`Work/nightly/<date>/` (TMP included); `tools/nightly.py`'s docstring lists the steps, their CPU slots and what is left out.
+Tests that only print what differs between off and on (fixbatch_test) and the switch-off hashes are compared with a
+baseline (`Work/nightly/baseline/`, written by the first run): after an intended change of the switch-off build or of
+those outputs, `python -I tools/nightly.py accept` takes the last run's as the new baseline.
+
 ## Making it standalone (proposed)
 
 1. **One entry point:** `sf3sync.py build --s1 S1.bin --s2 S2.bin --s3 S3.bin --pd PD.bin

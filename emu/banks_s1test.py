@@ -32,7 +32,7 @@ from paths import WORK
 # another session meanwhile
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..', '..', 'sf3sync_banks_ref', 'emu')))
 
-OUT = os.path.join(WORK, 'banks', 'test')
+OUT = os.environ.get('BANKS_TEST_OUT') or os.path.join(WORK, 'banks', 'test')     # (BANKS_TEST_OUT: a run's own folder, tools/nightly.py)
 REF_CUE = os.path.join(WORK, 'images', 'unified131.cue')
 GS, FIELD, TABLE = 0x0602A054, 0x0602A06C, 0x06030260
 S3_TABLE = 0x0602F7D0
