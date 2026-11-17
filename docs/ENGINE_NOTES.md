@@ -4659,6 +4659,25 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   rows stops in 0.1 (the PD's X1OPMOV entry 1); with the PD's values (banks.h `BANK_TITLE_SCENE`, `BANK_NEW_GAME_SCENE`)
   it boots to 27.1. 1ST loads X5SAMPLE (0x314) before X002 runs and X001's combat test X5BTL99 (0x2E3): on an image in
   S3's file order those must be in S3's text numbering. The PD has no X5JINMEI (S3's 0x300, which X025-X027 load).
+- (code + Beetle, 17 Nov 2026; `decomp/pd/x032.c`, `PD_STANDALONE.md` 9) **The PD's saves.** The PD's X032 has two
+  export slots more than S3's: 28 (0x06088150) and 29 (0x0608815C) set a mode byte (0x0608E39C; 0 again whenever the
+  module is loaded): 0 S3's files (template "SFORCE3X" at 0x06088168), 1 the PD's own "SF3_PREM_nn" (0x06088174). The
+  count (export 16), the list (17, no version check in mode 1) and the new name (23) follow it; the PD's X002 (at
+  boot) and X007 (the battle's save, after loading X032) call export 29. The Special Battle hub (X1BTLPRE, scene 23)
+  counts the PD's files, else S3's; its "new" answer (export 3) runs X002's new game (X033's: version 0xF332), clears
+  flags 0-0xEF, calls 28, 24 and the file menu with command 8: **every SFORCE3 file of both devices, any scenario,
+  version or progress** (not only cleared saves, as `pd_changes/misc.md` had it; export 26 counts complete 0xF33x saves
+  but the hub doesn't call it); the picked file is read (export 20) and carried over whole by X002 export 32. Its own
+  files: load, copy, delete (29, file menu commands 1-3). Files of version 0xF332 show "PREMIUM" and their scene's
+  name. The faces come from FACE32D for every force (S3: FACE32A/B/C by scenario). The PD's own retargeted scene
+  (`Work/port`) named export 28 as 0x06088148 (the retarget mapped the 8 bytes S3 lacks to S3's slot 27).
+- (Beetle, 17 Nov 2026) **The "Scenario III backup data" (X1F3BKUP, Mode Select's fourth panel)** asks which of S1's and
+  S2's events happened (rescued Hayward, Garosh ...; each force's names entered) and writes an S3 save at S3's opening:
+  SFORCE33_01, version 0xF331, scene 0x2B entry 4, 500 gold, Julian leading force 3, not COMPLETE, S3's 0x5F18 layout.
+  It is a carry-over for players without S1/S2 saves; the hub's command 8 would list it (any SFORCE3 file).
+- (Beetle, 17 Nov 2026) With S3's COMPLETE save in internal memory and the 4 MB RAM cartridge in, the original PD
+  can't add a save ("容量不足のため新規保存はできません": two 0x5F18 files need 842 of internal memory's 510 blocks); its
+  own saves then need a backup cartridge.
 
 ## Each disc's file directory in RAM (states, 15 Nov 2026; the battle map painter's added maps)
 

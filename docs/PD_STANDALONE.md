@@ -1,6 +1,13 @@
 # Definitive Standalone: Premium Disc, without the Scenario 3 disc
 
-**Where we are (16 Nov 2026):** phase 0 (investigation) done, no blocker (section 5). Phase 1: 1a and 1b done
+**Where we are (17 Nov 2026):** the user's answers to section 8 are in 8a. Phase 2 started (section 9): the PD's own
+X026, X044 and X032 are C (faithful to the PD, tested against it) and on the image; the Special Battle reads only the
+saves the PD Standalone takes (9.3: the backup data and Special Battle games kept out of the import; original saves
+can't be told apart yet: question 10.1); a synthetic S3 save's party reaches the member selection and Special Battle 1
+on the image (9.4); the builder offers the text choice (9.1). Next: phase 2's other PD engine parts (X033's new game,
+X002/X013/X014's changes, the answers to the differences list), phase 3 (effects).
+
+**16 Nov 2026:** phase 0 (investigation) done, no blocker (section 5). Phase 1: 1a and 1b done
 (`tools/decomp/pd_base.py` makes the S3-layout originals from the PD disc; our packed 1ST built from them equals the
 S3-based build but the PD's own 4 bytes; 18 of the 31 relinked modules are byte-identical, the rest differ only in the
 PD's own data); 1c done (the PD's own shared text, one merged kanji table per bank); 1d done (`port_scenes.py
@@ -542,3 +549,101 @@ disc and counts as Japanese text, so the plan says the 4 MB cartridge is needed 
 template's targets are now `none` and `cart`); the translation needs the translated image or the original disc with the
 patch folder. Words only in `wording.xlsx`. The template is planned, so the choice is shown and checked; the build
 that honours it is phase 6 (`port_scenes.py --standalone` reads the translated PD today).
+
+### 9.2 The PD's own engine parts in C (answer 5): X026, X044, X032
+
+All in C, faithful to the PD, at the PD's own addresses in the PD's own files (`decomp/pd/`); one source builds for two
+layouts (`decomp/pd/pd.h`): the PD Standalone's by default (our engine is S3's: 1ST's functions and data by S3's
+addresses through `PFN1ST` / `PD_1ST`, file ids and shared message ids by `PDV(s3, pd)`), the PD disc's with
+`-DPD_DISC_LAYOUT` for the tests against the PD's own modules on states of the original PD (Japanese) in the headless
+host. Each module's header comment says how it was tested.
+
+| Module | Commit | Functions | Tests on the original PD |
+|---|---|---|---|
+| X026, Battle Mode's member selection (export 0; 1-3 S3's HQ menu and depot left empty) | 38f3818 | 39 (26 found, 13 more in the gaps, 8 of them dead) | funcdiff: 31 functions on captures from two hub states (cursor moves and page turns at 30M steps), export 0 on 5 pad paths (the 12 limit, removals, the hero, L/R pages), dead code on set arguments: identical; 11 of 11 mutations caught; lockstep on 3 states (1,500 frames): the same logic |
+| X044, the polygon character viewer (export 0, scene X1KANSHO) | 5037c9a | 43 | funcdiff on captures from the model view and pad paths (picker, class and weapon lists, options, X014's loads stubbed): identical; lockstep in the viewer (2 states, 2,500 frames): identical logic. 2 of 3 monkey lockstep runs from Mode Select part at frames 172-246 (the hybrid's logic stops changing; the monkey's input follows the game's frames, so a cancel may land elsewhere: not settled); against that, the packed PD-layout build written into a copy of the PD's image and the viewer opened from Mode Select with the same scripted input (a character, a class, a weapon, the model turned, an animation, the options, back, another pick; 6,090 frames): all 12 screenshots pixel-identical to the original's and X044's variables the same at 5 points |
+| X032, the saves (30 slots: S3's 28 and the PD's mode exports 28, 29) | 1545c4a, 1b2f3c5, 387babc | 120 (generated from `decomp/s3/x032.c` through `bases.json`'s segments, the PD's changed ones from its disassembly) | twins compiled and byte-compared (found 2 jump-table entries for command 8); funcdiff on captures from the hub with S3's COMPLETE save, the hub with SF3_PREM files on a backup cartridge and the battle's save menu, 22 pad paths: identical; 12 of 12 mutations; lockstep from the hub |
+
+For the image, `pd_base.py own` builds the three over the PD's own files (`OWN`: the PD's file is the base, with one
+data change: X044's eight animation-name messages, X5KANSHO's dialogue 0x86A-0x871, moved +0x10F as the standalone's
+port moves that bank's dialogue) with `hybrid.py --pack` (no overflow area, no function kept original): X026 2 functions
+moved within the module, X044 9, X032 25. X044's `x044_anims_make` (0x060793D0) keeps the model and the counts in locals
+(17 Nov 2026) so that it fits: retested on the X044 session's grid and capture runs, identical. `banks_build.py relink
+--scenario PD` runs it into `Work/banks/new_opt_pd/pd_own` and `image --scenario PD` takes those three in place of S3's
+relinked ones (7 lines). X1BTLPRE's C calls X032's export 28 at the PD's 0x06088150 (`X032_MODE_S3`): the port's
+retarget had mapped it to 0x06088148, inside S3's slot 27.
+
+What the PD's X026/X044 need from the rest of the engine, found by the sessions (open, phase 2-5):
+- X044 calls X014's export slots 134-144, the PD's own (S3's table ends at 133); the standalone's C calls S3's X014
+  functions of the same code directly, and two of S3's X014 variables, so those must keep their addresses in a
+  relinked X014 (or S3's X014 gets the PD's slots).
+- Class names are message 0x19F + class: PD 0x20A (class 0x6B, Jane's) has no S3 counterpart, and the PD's scene names
+  from 0x219 aren't one block in S3's numbering (X032's file details: PD scenes 0-13 only). Every engine module that
+  shows a class or scene name is affected; the text banks must place them.
+- X026's item icons (0x002D0000) and spell icons (0x002E2A32) use the PD's ITEM_CG.DAT layout (the image holds the PD's
+  file); S3's X008 reads spell icons at 0x12A48, the PD's at 0x12A32 (`pd_engine_differences` item 17).
+
+### 9.3 Saves (answer 4: "only Definitive Saves")
+
+**What the PD does** (decomp/pd/x032.c, ENGINE_NOTES "The PD's saves"): a mode byte chooses S3's files (SFORCE3<n>) or
+its own (SF3_PREM_nn); the hub counts its own, else S3's; "new" takes **any** SFORCE3 file (any scenario, version and
+progress) and hands it to X002's carry-over; its own files load, copy and delete. The "Scenario III backup data" is an
+S3 save at S3's opening (scene 0x2B, version 0xF331, not COMPLETE), so the hub would take it too.
+
+**What the PD Standalone does (chosen 17 Nov 2026, the default layout of decomp/pd/x032.c):**
+- *Layout:* the Definitive's, which is S3's: 0x5F18 bytes, 60 characters, the version word in the game state (a
+  Special Battle game 0xF332, as the PD's new game makes it; Definitive S3 saves 0xF33x).
+- *Name:* the Definitive's SFORCE3<n> for S3 saves; **the PD's own SF3_PREM_nn for the Special Battle's own saves**. The
+  code shows the reason not to use S3's name for them: the PD keeps the two apart by name only (the hub counts its own
+  files by name, with no file read), and S3's file menus list every SFORCE3 file, so a Special Battle save under S3's
+  name would be offered by the hub's import and by an S3 game's file menu as an S3 save.
+- *Which files:* the PD chooses by the mode byte, which the PD's own X002 and X007 set before a save; the standalone's
+  X002 and X007 are S3's C, so the byte as loaded (0) chooses by the game (a Special Battle game, 0xF332, its own
+  files; any other game S3's), and exports 28/29 choose explicitly (28 now sets 2). So the battle's save writes
+  SF3_PREM as on the PD, and X1F3BKUP's backup data stays an S3 file.
+- *What the hub takes:* among its own files only 0xF332 ones; among S3's (the import) any SFORCE3 file the PD takes
+  **except** a Special Battle game's (0xF332) and **the Scenario III backup data** (scenario 3's version at scene 0x2B,
+  where no game is ever saved). A file it doesn't take is left out of the list, and the hub's count (export 16, after
+  28 or 29) counts what the list takes, so with only such files the hub says "There is no record to load" and returns
+  to Mode Select (the PD's own path for no save; 9.4).
+- **Original saves are not refused yet.** A Definitive S3 save is byte for byte what the original S3 writes (the 14 Nov
+  decision: S3's layout and version word; the same name), and the PD Standalone's own saves are what the original PD
+  writes, so nothing in a file tells a Definitive save from an original one. The code has the hook (`DEF_SAVE_MARK(s)`,
+  undefined: every file passes it); a mark in the Definitive editions' saves is the user's question (section 10).
+- Room: two 0x5F18 files don't fit internal memory together (842 of its 510 blocks): as on the PD, the Special
+  Battle's own saves need a backup cartridge while a Definitive S3 save is in internal memory (the PD Standalone needs
+  no RAM cartridge, so the slot is free for one).
+
+### 9.4 The proof: a Definitive S3 save's party in a Special Battle
+
+The PD Standalone image (`banks_build.py` copy, layer, `new modules --opt`, relink, `new PD --opt`, banks, image, each
+`--scenario PD --switches ""`; 17 Nov 2026; the image holds the three PD modules from `new_opt_pd/pd_own`), the
+emulated Saturn **without** the cartridge, from power-on; the save in internal memory. The save is **synthetic, so
+labelled**: the user's own S3 COMPLETE save (SFORCE33_01, version 0xF331, from the original disc) standing in for a
+Definitive S3 save, which a Definitive S3 build writes in the same layout, version word and name (section 9.3).
+Artefacts: `Work/pdstand/proof_2026-11-17` (README, screenshots, states, the scripts).
+- Mode Select (frame 2,380) -> Special Battle -> the hub's dialogue -> Begin -> the file list shows the save ("Scen. 3
+  COMPLETE", Champion Lv 20) -> picked -> "Select the members of your force": the PD's X026 (C) with the save's party.
+  In RAM: all 60 character records the save's but for the carry-over's fields (+0x83/+0x84, +0x8D-+0x94, +0x9B: S3's
+  X002 export 32, which heals and clears the battle fields; the PD's would copy 59 and skip S3's story set-up:
+  `pd_engine_differences` item 7), 39 force members, the chosen ones nibble 1.
+- Cancel, "Are you prepared to go forth into the temple?" Yes: Special Battle 1 (scene 4) on the map, the save's
+  characters in place (Dantares, Paladin L15, the save's record 1). Combat scenes are phase 3 (EFFECT.BIN).
+- The same with only the Scenario III backup data in memory: "Sorry... There is no record to load.", back to Mode
+  Select. (Before the count followed the list, the menu offered a stale entry and the hub went on with X033's new
+  game party: fixed in decomp/pd/x032.c.)
+
+## 10. Questions for the user (17 Nov 2026)
+
+1. **A mark for Definitive saves.** "Only Definitive Saves" can't be enforced against original saves yet: a Definitive S3
+   save is byte for byte what the original S3 disc writes (S3's layout and version word, the 14 Nov decision, and S3's
+   file name), and the PD Standalone's own saves are what the original PD writes. To keep original saves out, the
+   Definitive editions' saves need a mark, which changes what the Definitive S1/S2/S3 builds write. Which: (a) a mark
+   in a game-state byte the original game never reads (the original discs still read the file), (b) a version word of
+   their own (the plan in `SAVE_FORMAT.md` 4; the original discs then list the file as unknown), (c) a mark outside the
+   game data (the backup directory's comment), or (d) let the PD Standalone take original saves too? The hook is in
+   place (`DEF_SAVE_MARK`, decomp/pd/x032.c).
+2. **The Special Battle's own saves keep the PD's name SF3_PREM_nn** (section 9.3: the PD keeps them apart from S3's
+   files by name only). Keep that, or another name?
+3. The PD's engine differences that aren't fixes: `Work/analysis/pd_engine_differences_2026-11-17.md` (49 items, for
+   the next round of questions; answer 6).

@@ -522,6 +522,18 @@ ORIG(0x060884D8) s32 x032_count_files(s32 dev, s32 n)
     r = x032_bup_dir(dev, name, 1, dir);
     if (r < 0)
         r = -r;
+#ifndef PD_DISC_LAYOUT
+    if (SAVE_MODE && r) {                    /* the PD Standalone, the files chosen by export 28 or 29 (the hub's):
+                                                those the list (export 17) takes on this device (S_REFUSED), so that a
+                                                hub with nothing to take says so (17 Nov 2026: with only the backup
+                                                data the count was 1, the list empty, and the file menu offered a stale
+                                                record) */
+        u8 **l = x032_list(n);
+        for (r = 0; (*l)[0]; l++)
+            if ((*l)[27] == dev)
+                r++;
+    }
+#endif
     return r;
 }
 
