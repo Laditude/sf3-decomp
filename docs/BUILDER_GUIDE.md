@@ -269,6 +269,13 @@ on by itself and the image carries a small file with those specials: their power
 your discs. The limits show **Specials past 255: W of 75** with their names (Definitive: 2 of 75, Flame Prison and Demon
 Call). 75 is what the file holds with every special's name; a build that needs more stops with the limit shown in red.
 
+**Files on the disc** (the Definitive Standalone of Scenario 1 or 2). The game finds its files through a directory of
+fixed size in main memory, and some choices add a file to the disc (the HQ Bestiary, the Extended specials list). The
+limits show **Files on the disc: N of M** with what your choices add: Scenario 2 holds 1,536 files without the 4 MB
+cartridge (1,508 with the specials list, 1,509 with the HQ Bestiary too), Scenario 1 1,621 (1,555 with both). Past it
+the builder warns before you build: Scenario 2's directory would go on the cartridge and the image would need it; past
+the cartridge's room too, the build stops. The build checks the real count itself.
+
 ## Will it run on a real Saturn?
 
 There is no hardware testing behind this: the builder works it out from what your choices do to memory and storage, and

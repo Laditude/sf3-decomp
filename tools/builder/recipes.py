@@ -23,7 +23,7 @@ _SPBK.BIN (tools/data/specials_block.py, the names from the player's discs), add
 (decomp_image.py --add; file 1186 on Scenario 3), and the engine modules are built with its id (-DSPEC_BLOCK_FILE), which
 x002_main loads at each start; the build checks that the image gave the block that id.
 """
-import os, re, sys, json, time, shutil, datetime
+import os, re, sys, glob, json, time, shutil, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -508,6 +508,97 @@ def banks_info(scen):
                 'text': wording.t('msg.build.banks.info_time_text', minutes=SCENE_MINUTES[scen] + SCENE_MINUTES['S3'] + 10,
                                   later=SCENE_MINUTES[scen] + 8)})
     out.append({'label': wording.t('ui.codespace.code_space'), 'ok': True, 'text': wording.t('msg.build.banks.info_room')})
+    return out
+
+
+# The disc's files (17 Nov 2026): GFS's directory table holds a fixed number of entries, so the switches that add a file
+# (the HQ Bestiary's, the specials block, ...: banks_build.added_files) can run a scenario's disc out of room. The plan
+# shows it as a limit before the build (catalog.plan, 'files'); banks_build's `image` still checks and stops for itself
+_ROOM = {'cache': {}}
+_ROOM_LOCK = __import__('threading').Lock()
+
+
+def disc_room(recipe, switches, discs):
+    """the directory of a Definitive Standalone S1 / S2 image as banks_build's `image` lays it out, worked out before the
+    build: {scenario, files: the entries the image takes (the root's two, S3's places, the scenario's own files and those
+    the switches add), place: where the build puts the table ('raml': work RAM-L from 0x0020B400; 'high': from 0x0020B800,
+    when a text bank of the port ends past 0x0020B400 and is laid out tight, Scenario 2; 'cart': the 4 MB cartridge, when
+    the player's Scenario 3 disc has the original Japanese text banks, which reach past it: banks_build.text_room),
+    room: the table's entries there, cart_room: on the cartridge (where `image` puts the table when the files pass
+    room), added: [(switch, [file names])]}. None for other recipes; files None (why: 'disc' or
+    'port') before the player's Scenario 3 disc is linked (S3's directory is read from it, never the developer's) or
+    without the project's port. banks_build's plan() runs in this process with SWITCHES (its globals saved and put back);
+    the image's own check stays the final word"""
+    scen = BANK_SCENARIOS.get(recipe)
+    if not scen: return None
+    unknown = {'scenario': scen, 'files': None, 'why': 'port'}
+    if not app_paths.REPO or not app_paths.WORK: return unknown
+    s3 = linked_discs(discs).get('S3')
+    if not s3: return dict(unknown, why='disc')
+    sw = sorted(set(switches or []))
+    try:
+        port = os.path.join(app_paths.WORK, 'port', scen + 'bank')
+        key = (scen, tuple(sw), os.path.normcase(s3)) + tuple(
+            os.path.getmtime(os.path.join(port, n)) for n in ('scenes.json', 'report.txt'))
+    except OSError:
+        return unknown
+    if key in _ROOM['cache']: return _ROOM['cache'][key]
+    with _ROOM_LOCK:
+        for d in ('decomp', 'disc', 'text'):
+            d = app_paths.repo_path('tools', d)
+            if d not in sys.path: sys.path.insert(0, d)
+        try:
+            import banks_build as bb
+            import iso, x5lib
+        except Exception:
+            return unknown
+        names = ('SCEN', 'SC', 'PORT', 'OUT_BANKS', 'NEW_FILES', 'LAYER', 'OPT_OUT', 'OPT_FLAGS', 's3_files')
+        saved = {n: getattr(bb, n) for n in names}
+        i = None
+        try:                                        # S3's root directory from the player's disc
+            i = iso.Iso(x5lib.track1(s3))
+            root = list(i.walk())
+        except Exception:
+            return dict(unknown, why='disc')
+        finally:
+            if i: i.f.close()
+
+        def s3_files():
+            return [(f['dirindex'], f['name']) for f in root]
+
+        def flags(on):
+            return ' '.join(['-DOPT_SCENARIO_BANKS=1'] + [f'-DOPT_{o}' if '=' in o else f'-DOPT_{o}=1' for o in on])
+        try:
+            bb.use_scenario(scen)
+            bb.s3_files = s3_files
+            bb.OPT_FLAGS = flags(sw)
+            ids, _, _, _ = bb.plan()
+            files = max(ids.values()) + 1           # (image: the root's records, '.', '..' and ids 2 ...)
+            every = bb.added_files()
+            added = []
+            for o in sw:                            # each switch's own files: those that go when it is off
+                bb.OPT_FLAGS = flags([x for x in sw if x != o])
+                mine = [f for f in every if f not in bb.added_files()]
+                if mine: added.append((sw_name(o), mine))
+            # the table's place (banks_build.text_room's rule): S3's text banks on the player's disc (the original
+            # Japanese ones reach past 0x0020B400: the cartridge), then the port's (X5 headed; one past it is laid out
+            # tight and the table goes from 0x0020B800)
+            japanese = any(bb.TEXT_AT + f['size'] > bb.DIR_RAML for f in root if f['name'].startswith('X5'))
+            tight = False
+            for p in glob.glob(os.path.join(bb.PORT, 'mod', '_?T*')):
+                with open(p, 'rb') as f:
+                    head = f.read(4)
+                if len(head) == 4 and int.from_bytes(head, 'big') in bb.X5_HEADS and \
+                        bb.TEXT_AT + os.path.getsize(p) > bb.DIR_RAML: tight = True
+            place = 'cart' if japanese else 'high' if tight else 'raml'
+            out = {'scenario': scen, 'files': files, 'place': place, 'added': added,
+                   'room': bb.dir_entries({'cart': bb.DIR_CART, 'high': bb.DIR_HIGH, 'raml': bb.DIR_RAML}[place]),
+                   'cart_room': bb.dir_entries(bb.DIR_CART)}
+        except (Exception, SystemExit):
+            out = unknown
+        finally:
+            for n, v in saved.items(): setattr(bb, n, v)
+    if out is not unknown: _ROOM['cache'][key] = out
     return out
 
 
