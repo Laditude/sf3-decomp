@@ -76,8 +76,10 @@
 #define SPEC_INL static inline __attribute__((always_inline))
 
 /* ---- the specials block (EXTENDED_SPECIALS.md 3.4, 3.5; docs/RAM_SLACK.md) ------------------------------------------
- * The static data of the specials past 255, resident from boot in the slack below SGL's matrix stack (the Extension's
- * range 0x060F7600-0x060F83FF): x002_main loads it each time it starts (X001 calls it at boot, and again for the debug
+ * The static data of the specials past 255, resident from boot above X005's object pool (the Extension's range
+ * 0x060FC740-0x060FD53F in docs/RAM_SLACK.md's register, after the Magic Range Display's block and before the Extended
+ * monster list's; 17 Nov 2026: until then 0x060F7600-0x060F83FF, which is SGL's draw-job queue's space: Definitive S2's
+ * battle 77 wrote all of it once, RAM_SLACK.md): x002_main loads it each time it starts (X001 calls it at boot, and again for the debug
  * new game) from file SPEC_BLOCK_FILE, the disc builder's _SPBK.BIN (tools/data/specials.py writes it, SPEC_BLOCK_BYTES
  * long). With no file (SPEC_BLOCK_FILE 0, the default: the builder names its id with -DSPEC_BLOCK_FILE=N), or a magic or
  * version that isn't this one, the block is cleared: no row and no high bits, every special the byte.
@@ -97,8 +99,12 @@
  *           class special k (the record's +0x38 + k, k = 0-11) has bits 8-9 in byte k / 4, bits 2 x (k % 4) and up.
  *           Every class row of a character carries the same 12 specials (SAVE_FORMAT.md 9), so they are the
  *           character's, as these bits are */
-#define SPEC_BLOCK_ADDR         0x060F7600
-#define SPEC_BLOCK_BYTES        0x0E00                 /* to 0x060F8400 (the Magic Range Display's data from there) */
+#define SPEC_BLOCK_ADDR         0x060FC740             /* magic_range.h MR_END: the Magic Range Display's block below */
+#define SPEC_BLOCK_BYTES        0x0E00                 /* to 0x060FD540 (the Extended monster list's look block from there,
+                                                          registry_monsters.h MON_LOOK_ADDR) */
+/* the register's range (RAM_SLACK.md): above the Magic Range Display's block, below the monster look block */
+_Static_assert(SPEC_BLOCK_ADDR >= 0x060FC740 && SPEC_BLOCK_ADDR + SPEC_BLOCK_BYTES <= 0x060FD540,
+               "the specials block left its range in docs/RAM_SLACK.md");
 #define SPEC_BLOCK_MAGIC        0x5350424Bu            /* 'SPBK' */
 #define SPEC_BLOCK_VERSION      1
 #ifndef SPEC_BLOCK_FILE

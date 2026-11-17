@@ -20,7 +20,8 @@ import specials_block
 from common import disc
 
 MODS = {'X013': 0x06080000, 'X002': 0x0602A000, 'X003': 0x06036800, 'X031': 0x0604C800, 'X033': 0x06078000}
-BLOCK_ADDR = 0x060F7600                                # registry_specials.h SPEC_BLOCK_ADDR
+BLOCK_ADDR = int(__import__('re').search(r'define SPEC_BLOCK_ADDR\s+(0x[0-9A-Fa-f]+)',
+            open(os.path.join(ROOT, 'decomp', 'include', 'registry_specials.h')).read()).group(1), 16)   # registry_specials.h SPEC_BLOCK_ADDR
 EXTRAS = []                                            # [(name, base, original, switch-on)] besides X013, lockstep's own
 BLOCK = specials_block.block_bytes(*specials_block.from_merged()[:2])[0]
 

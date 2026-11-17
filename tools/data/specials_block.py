@@ -1,5 +1,6 @@
 """The specials block (docs/EXTENDED_SPECIALS.md 3.4, 3.5; decomp/include/registry_specials.h, OPT_EXTENDED_SPECIALS): the
-static data of the specials past 255 that x002_main loads at boot to 0x060F7600, the disc builder's _SPBK.BIN.
+static data of the specials past 255 that x002_main loads at boot to SPEC_BLOCK_ADDR (0x060FC740 since 17 Nov 2026,
+docs/RAM_SLACK.md), the disc builder's _SPBK.BIN.
 
     python -I tools/data/specials_block.py OUT.BIN [--merged DIR] [--names discs|none|FILE.csv] [--disc TAG=IMAGE ...]
                                                                        the block from the merged tables (Work/data/merged)
