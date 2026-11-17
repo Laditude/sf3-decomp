@@ -1042,6 +1042,22 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   the highest seen. AI play doesn't reach every scripted moment (boss cutscenes inside battles), and
   field scenes were only measured where Chris's states were. PD rows 6 (P03), 9 (P06) and 23 faulted
   (PC 0xE0000224 / 0xFA / 0xF3): the known PD battle faults (`PORT_S2.md` §10), not the queue.
+- (Beetle, 16-17 Nov 2026) **The draw-job queue overflows in a battle cutscene** (Definitive S2, battle 77, X1BTL237,
+  round 7; X022 in X012's place; the force AI-led and boosted x10, synthetic, which only gets the battle that far). The
+  cutscene's frames draw 297 jobs each (the pointer, SGL's GBR + 0x48 = 0x060FFC48, back to 0x060EE228 at every
+  `sgl_frame_synch`, peak 0x060F3608); then one game frame runs over several V-blanks without reaching `sgl_frame_synch`
+  and keeps drawing: 137 + 223 + 239 + 275 jobs (almost all X006's scenery models: 1ST's job writer
+  0x06015770-0x060157AA, PR 0x06044952; 0x14 records, 5 words of PDATA and a 12-word matrix each), the queue from
+  0x060EE228 over X001, the whole slack, SGL's matrix stack (0x060F9DA8) and X005's object pool (0x060FA000-0x060FC43F)
+  to 0x060FD894, and the game ends in the general exception handler (1ST 0x06010610's code, at 0x0601B3B6 in that
+  image). The same image built without the Magic Range Display overflows the same way (to 0x060FD894, the same handler),
+  at round 12, where that run reaches the cutscene (the AI-led battle runs differently with other code). The build with
+  the Magic Range Display's old block (0x060F8400) faulted one V-blank earlier, at 0x060F899C: the overflow wrote that
+  block's masks and X006 called X012's helper into X022 (`RAM_SLACK.md`). Traced with the tracing core's write log from
+  the run's states (`Work/tmp/magicfault/watch_from.py`, `frame_detail.py`, `qtrace.py`). The map's task (x006_frame,
+  which draws the scenery) ran at two V-blanks with no `sgl_frame_synch` between (the read-tracing core's call edges).
+  Open: why that frame draws three times the jobs and never synchs; the space from X001 to the matrix stack is the
+  queue's in any case, and nothing a mod keeps may live there.
 
 ## Characters and portraits
 
@@ -4608,12 +4624,26 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
 - (Beetle) **Range tiles over untextured cells** are drawn in colour 0xBDEF with the glow's Gouraud (x006_view_attrs:
   kind 2, and the ring's kind 3, with draw mode 4 and attribute | 0xC0; kind 1 with mode 5 and | 0x1C0): the attack reach
   shows pale blue there, the ring pale orange (the Colossus's map, story state sc39_end).
-- (code) **The switch's data** (decomp/include/magic_range.h): the bitmap, a state word, the masks and the 16 glow colours
-  at 0x060F8400-0x060F863B, in the slack below the Extended monster list's blocks; every state scanned (S3 English story
-  battles and the user's states, S3 JP, Definitive S1/S2) holds zeros there apart from 1ST's stack marks.
+- (code) **The switch's data** (decomp/include/magic_range.h): the bitmap, a state word, the masks, the 16 glow colours
+  and X012's key at 0x060FC500-0x060FC73F, just above X005's object pool, below the master stack's deepest point
+  (`RAM_SLACK.md`). Until 17 Nov 2026 the block was at 0x060F8400, which the draw-job queue reaches (above, "The draw-job
+  queue overflows in a battle cutscene"): zero in every state scanned there, but not free.
+- (code + Beetle, 17 Nov 2026) **X012 in memory**: X006's frame calls X012's shading helper only through x006_ring_step
+  (a helper in x006_scenery_draw's dead tail), which compares a key of X012's code (the first 8 words of x012_ring_shade
+  0x06075218 and of x012_ring_counts 0x06079848, rotated into one word) with the one taken at the first step after the C
+  display's refresh (x006_request_refresh turns X012's MR_FRESH into a take mark), and drops the ring (masks 0) on any
+  difference. Before it the only test was the masks being non-zero, and nothing about which module sat at 0x06070000: a
+  battle cutscene loads X022 there (X002 export 68), inside one X023-X044 at 0x06078000 over X012's end, and a combat
+  scene fills X012's space with its own data (pointers from 0x06070000; X012 is loaded again after it). With the old
+  build and a ring's masks set in the user's S3 state 20 (battle 85, X022 loaded for a cutscene; synthetic masks) X006
+  called 0x06075218 inside X022 (the read-tracing core's call edges: from 0x0604415C); with the fix nothing calls it and
+  the masks are cleared on the first step. The key differs from X012's with S3's X022, Definitive S2's relinked X022 and
+  X023-X044 over it; the C display still draws the ring (story state sc7_end: 15 ring cells, 21 VDP1 Gouraud commands in
+  its colours).
 - (packing) **x006_map_init (0x06044040, C 1,136 bytes, slot 1,132) packs only by trading slots with x006_map_colours**,
-  which must then fit map_init's slot less the jump, 1,120 bytes: the Definitive build's map_colours with the switch is
-  exactly 1,120. Anything more in map_colours keeps map_init original (and map_init carries OPT_SCENARIO_BANKS code).
+  which must then fit map_init's slot less the jump, 1,120 bytes: the Definitive build's map_colours with the switch was
+  exactly 1,120 (16 Nov), 1,096 since the shading step's choice moved into x006_ring_step (17 Nov). Anything more in
+  map_colours keeps map_init original (and map_init carries OPT_SCENARIO_BANKS code).
 - (Beetle) **Speed**: while the ring is shown the two shading steps are X012's (the original's rules with a third kind,
   the counts from per-row classes, step 1 skipping tiles of kind 0xFF with no count); the C display's refresh takes the
   V-blanks the original's shading takes (FIX_SLOWDOWN off: 6 game frames in 12 V-blanks with the ring and without), up to
