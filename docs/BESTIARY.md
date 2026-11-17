@@ -17,7 +17,7 @@ facts and its state, so that a fresh session can carry on.
 | 6. Earth on the main page between Wind and Light (the record's MAGIC order; the user, 16 Nov; shots in `Work/analysis/bestiary_all_games_2026-11-16`) | done | 2d097eb |
 | 7. S1 (the user, 16 Nov: "the Bestiary for all games"): the data tool per scenario (`--scenario S1/S2/PD`), S1's lists made | done | 8931e3a |
 | 7b. S1's way in (the user, 16 Nov: "place a bookcase with bestiary on the back in the same place as it is in S3"): S3's bookcase put into S1's HQ map at S3's cells in place of two crates, its back opening the Bestiary through X008 (S1's talk tables have no entry for it); `banks_build.py` adds S1's own Bestiary file and the map; Definitive S1 built and tested (below, "S1") | done | aa6c3f8 and the commit "HQ Bestiary, S1: Definitive S1 built and tested" |
-| 7c. S1 (the user, 16 Nov, verbatim below, "S1"): the bookcase's front opens the Bestiary too (until S1 has records); S1's chapters in alphabetical order (`--order`, S1's default); every S1 monster checked against the placement tables and the scene C (no list change: the 35 rows no battle places were never listed) | done | the commit "HQ Bestiary, S1: the front opens it too ..." |
+| 7c. S1 (the user, 16 Nov, verbatim below, "S1"): the bookcase's front opens the Bestiary too (until S1 has records); S1's chapters in alphabetical order (`--order`, S1's default); every S1 monster checked against the placement tables and the scene C (no list change: the 35 rows no battle places were never listed) | done | 1101672 and the commit "HQ Bestiary, S1: the front and the alphabetical lists tested ..." |
 | 8. S2 (Definitive S2, on S3's engine): its 13 HQ scenes, its block and map, the bank's swap (`banks_build.py`), the overlay's bank alias pairs and its two internal calls placed per build; tested (below, "S2") | done | 06075c9 |
 | 9. The PD: its list made (`--scenario PD`); no HQ: **the user's design call** (below, "The PD"); the PD Standalone doesn't boot yet | list done, the way in waits | the commit "HQ Bestiary for all games, the PD ..." |
 
@@ -244,7 +244,8 @@ the same name, as Masked Monk's, Refugee's and Thief's rows, then as the level o
 others' `level`, so the builder's S1 block comes alphabetical and S3's, S2's and the PD's blocks, listings and json
 stay byte-identical; `--scenario S1 --order level` gives the earlier S1 block byte for byte. Same entries, same 468
 bytes; only the order within each chapter moves. The names are monsters.csv's (message monsters + id of the scenario's
-disc, the text the port's bank shows as 0x648 + id).
+disc); the port's S1 text banks hold the same names at 0x648 + id, the message the overlay draws (40 banks of
+Work/port/S1bank/mod checked, 142 names each: no difference).
 
 **Level 0** (16 Nov 2026, the user, verbatim: "I think a lot of the level 0 monsters are unused, so if you can parse the
 monster table against the deployment tables, you should be able to determine which can be dropped. Any left over would
@@ -264,6 +265,25 @@ and 0x57 (101). Five rows of other levels are placed by no battle either and not
 (Lv 5: the id placement tables use for a guest character) and 0x73 Aspia Soldier (Lv 15). The overlay draws the level as
 a number ("Lv 0"), never a dash.
 
+Tested (17 Nov 2026; shots and logs in `Work/analysis/bestiary_s1_front_2026-11-17`):
+- **The build.** Definitive S1 from a worktree of 1101672 through the whole pipeline (copy, layer, the option-off
+  modules, `new modules --opt`, `relink` 34 of 34, `cart1st`, S3's scenes, `new S1 --opt`, `banks`, `image`). Every
+  folder was the run's own (`BANKS_DIR`, `BANKS_NEW`, `BANKS_TMP`, `BANKS_CACHE` under `Work/tmp/bestiary3`), with
+  s1book's 59 switches. The image is `Work/tmp/bestiary3/image` (needs the cartridge).
+- **Against s1book.**
+  - The 159 S1 scene files are byte-identical.
+  - Of the relinked modules, X008 differs (this change) and so do X007 and X012 (0fdae9a and d569ac8, S2's battle
+    rules).
+  - `_S1X004.BIN` differs only inside its data block.
+- **Play.** Beetle, the image's own play: boot, base, battles 101 and 102 won AI-led (tags s1best3, s1best3b), then
+  the HQ's row 46 asked for (SYNTHETIC) and pad input only. Each pass started from the HQ as entered:
+  - **front**: C loads S1's own file with its block; met equals the flags (chapter 1: 7 of 16); chapter 1 reads Bat
+    (Lv 0), ?????, ?????, Domaric, Garosh, Impostor, Masked Monk, Masked Monk, Masked Priest;
+  - **east side** (x 974, z 953, facing 0xD2B9): C opens the field menu; nothing is loaded at 0x06078000;
+  - **back**: C opens the Bestiary as before, with met equal to the flags.
+- **Every chapter.** With every S1 battle-won flag set by hand (SYNTHETIC), all six chapters show in name order, with
+  met equal to the flags (106 of 106).
+
 Tested (16 Nov 2026; shots and logs in `Work/analysis/bestiary_s1_2026-11-16`): Definitive S1 built through the whole
 pipeline (SCENARIO_BANKS.md 14) with the 58 switches of the 16 Nov build plus HQ_BESTIARY, in a run's own folders
 (`BANKS_OPT_OUT=new_opt_s1book`, `BANKS_FILES=Work/banks/bankfiles_s1book`, `--copy sf3sync_banks_new_s1book`, from a
@@ -274,7 +294,8 @@ Beetle, the image's own play: power-on to S1's opening (`banks_s1test.py boot`, 
 the force AI-led (each entered by a scene request, the tests' usual poke), then the HQ's row 46 asked for (SYNTHETIC);
 in the HQ only pad input (scratch `Work/tmp/s1book/hq_check.py`): VDP1 draws the bookcase's three textures (found in
 VDP1 VRAM by their bytes; one distorted sprite each in front and behind); pushed into it 60 frames the leader stops at z
-917 in front (its wall 926) and 974 behind (964); C at the front opens the field menu and loads nothing; C at the back
+917 in front (its wall 926) and 974 behind (964); C at the front opens the field menu and loads nothing (as built then;
+the front opens the Bestiary since 1101672); C at the back
 loads S1's own file at 0x06078000 with S1's block (6 chapters), its met array equal to the flags' answer (chapter 1: 7
 of 16 met, the rest none; from the new game: none, equal). The same from the new game's state.
 Not checked: S1's other 7 HQ scenes (the map and X008 are the same for all 8; only X1JIN01 was entered); a real walk
