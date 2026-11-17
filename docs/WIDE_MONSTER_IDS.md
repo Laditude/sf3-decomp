@@ -481,6 +481,20 @@ The PD Standalone has no such file yet: `set_opt_flags` stops a PD run with the 
 Directory entries (the plan, with the Definitive set): S2 1,507 with neither Extension, 1,508 with one, 1,509 with both, of
 the 1,536 `high1st` keeps (27 spare); S1 1,554 with one, 1,555 with both, of 1,621 (66 spare). Switch off: nothing changes
 (no flag, no file, the same ids).
+Checks (17 Nov 2026): X012 built with the switch, `EXTENDED_SPECIALS`, `FIX_KRAKEN_SLOW` and `-DMON_BANK_FILE=1201` differs
+from the same build without the define in one word, 0x06079CD0 0x04A2 -> 0x04B1 (`mon_bank_load`'s file id);
+`wide_ids_bank_test.py`, `wide_ids_writer_test.py`, `wide_ids_look_test.py` (X003, X005, X007, X008, X012, X013, X014, X017
+so built) and `wide_ids_name_test.py` (its item marks on the relinked X003 of a Definitive S2 run with the switch) all as
+expected, as before. **Room:** with the switch and `EXTENDED_SPECIALS` together (alone or with the Definitive set) X003
+does not relink in the S1/S2 images: `x003_window_colours` (0x06036B40, 500 bytes) finds no free part before 0x0603A684,
+where the scenarios' item text is kept (`banks_build.py` relink's ROOM), so `image` refuses those switches; with this switch
+alone X003's code ends at 0x0603A474 and all 34 modules relink. **In an image** (Definitive S2 with this switch alone, on
+the translated S3 image, no cartridge, `_MBANK.BIN` at 1201, 1,508 entries): its own power-on, new game and battle 201
+(scene 47 at frame 5,922, the battle at 16,051, as without the switch; the deployment doesn't hang): the look block
+holds 'MLOK' with battle 41's five types (0x25, 0x5F, 0x11F, 0x124, 0x153) and the 13 monsters' records +0x72 the bank
+rows' base ids (0x50 -> 0x11F, 0x57 -> 0x124, 0x9D -> 0x153), which only the bank read from file 1201 gives; their stat
+bytes are S2's own rows with the deployment's own changes (attack less the worn item, the item given at +0x4A,
++0x31).
 
 Notes:
 - Phases 1-2 can ship without anything else: they change nothing with the switch off and give the safe route its accessors

@@ -1077,11 +1077,52 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0x060F3A88 to the byte, then scene 182, flag 0x3CD set); the image before faulted 657 frames into it.
   **Fixed** in the port (`retarget.py`: a function whose address is taken, a task or a callback, takes the overlay state
   where its address is taken) and in the six scene functions the rule changes (`decomp/s2/scenes`: X1BTL237 0x0605EA2C,
-  X1BTL222 0x06060730 and X1BTL215 0x0605F808 called `say_at` too, from a task, so the same re-entry: not run here, their
-  cutscenes are on a second front and in a battle event; X1BTL204 0x0605EEC4, X1BTL220 0x0605EE6C and X1BTL226
+  X1BTL222 0x06060730 and X1BTL215 0x0605F808 called `say_at` too, from a task, so the same re-entry (their cutscenes,
+  on a second front and in a battle event, run below); X1BTL204 0x0605EEC4, X1BTL220 0x0605EE6C and X1BTL226
   0x0605F410 called S3's slot 56, `camera_rotate`, where S2's slot 56 is its colour fade, S3's 71 `fade_color`: battle
   44's victory cutscene, X1BTL204, flashes white three times on the S2 disc and not at all on the image before the fix). S1's and the PD's ports have no such function (the rule changes none of their 196
   files). The space from X001 to the matrix stack stays the queue's: nothing a mod keeps may live there (`RAM_SLACK.md`).
+  **The other cutscenes the rule changed, run (17 Nov 2026, evening;** `Work/tmp/s2follow/cut.py`: the write log on; per
+  V-blank the queue's highest write, the master's stack pointer, and how many frame waits are open inside each other, i.e.
+  how often the frame wait's return address from its `jobs_run(0x100)` call (0x06011278 in Definitive S2's 1ST, 0x060112BA in
+  S2's) is on the stack above SP; the overlay at 0x06070000; faults). The S2 disc: the translation's T24 image
+  (`Discs/Backup/SF3 - Scenario 2 (Rev A) (T24).cue`: GS-9188 V2.000 differs from it, and the user's T24 states stall in
+  their first combat scene there) from the user's T24 states. Definitive S2: built from this tree (the Definitive set and
+  EXTENDED_SPECIALS, on the translated S3 image, no cartridge), its own power-on, new game and battle 201, then each battle
+  asked for with a T24 state's progress written in (flags, records; the records' names the image's). SYNTHETIC as named;
+  the force AI-led. **No nested frame wait anywhere (at most one open, on both), no fault, the queue at the disc's depth:**
+  - battle 55 (X1BTL215, the Kraken rising; its task 0x0605F808 moves the bubbles with X022's actor calls): SYNTHETIC flag
+    0x217 (region 7's trigger, which brings units 0x80-0x83 in: hook 17 with group 4), from state 220 / its progress: the
+    disc 1,693 frames, the image 1,820 (the English lines type longer), the same sequence side by side (bubbles, the head
+    rising, the white flash, "That! That must be the gigantic thing Zero saw!"); queue 0x060EF268 on both, to the byte;
+  - battle 60 (X1BTL220, the task 0x0605EE6C's flashes and tints): SYNTHETIC unit 0x81 to 0 HP (its hook 8 then plays the
+    scene), from state 299: the disc 1,151 frames, the image 1,453; on both the white flashes and then a tint every 31
+    frames, its colour random (each channel 64-127 from `s1st_rand16`: pink on the disc's run, cyan on the image's);
+    queue 0x060F0F08 / 0x060EFAB0;
+  - battle 66 (X1BTL226, round 3's tint 0x0605F410, called through a pointer): SYNTHETIC row 32 asked for from state 389's
+    field, AI-led: round 3's scene 650 / 685 frames, the red tint brightening, then darkening and back, the same frame for
+    frame; queue 0x060F4068 / 0x060F3140 (round 2's scene 0x060F4518 / 0x060F41E8);
+  - battle 77 (X1BTL237) again on this image: 1,618 frames, queue 0x060F3A88 (the T24 disc's 1,577 and 0x060F3A88);
+  - battle 62 (X1BTL222, front 4's throne room; the task 0x06060730 lights unit 0x8D): SYNTHETIC flag 0x22D (set by its hook
+    8 when a member steps through the teleporter: the second front opens), from state 349 on the disc: 11,004 frames,
+    queue 0x060F16C8 (the same from state 353). Definitive S2 can't play the battle as it is (the next entry): asked for
+    with state 348's progress (the field before it), SYNTHETIC Dessheren put back after the deployment as the disc places
+    him (unit 0x8D: table 4, his 130 HP, on the field) and flag 0x22D at round 1: the same throne-room scene and lines
+    side by side, 12,354 frames, queue 0x060F16F8 (48 bytes past the disc's), at most one frame wait open, no fault,
+    flag 0x8FA set after it as on the disc.
+- (Beetle, 17 Nov 2026) **Definitive S2's battle 62 is won at its first action: S3's "Ally Dragon" rule takes S2's
+  Dessheren off the field.** S2's monster 0xB7 is Dessheren, the second front's boss (X1BTL222 table 4 slot 25, unit
+  0x8D, group 0, placed at once); on S3's engine 0xB7 is a token, the "Ally Dragon" spot: X019 export 1 (`x019_allies`,
+  which `x012_battle_deploy` runs for every table after its monsters) gives each 0xB7 spot the next stored ally (flag
+  bytes 0xE80 +), and with none keeps the unit a plain 0xB7 off the field (+0x98 0, +0x99 0, HP 0). The write log at the
+  deployment: X012 places him (table 4, 130 HP), X019's code then zeroes table, field byte and HP. X1BTL222's hook 8
+  (0x06060350, after every action) returns 1 when unit 0x8D has no HP, so the first action ends the battle as won and
+  the game goes on to scene 159. The S2 disc, from the same progress (the user's T24 state 348, the field before the
+  battle, the row asked for: SYNTHETIC), places him and the battle plays; Definitive S2 from this tree and the image of
+  13:12 both lose him. No other S1 or S2 battle places 0xB7 (the PD's X1BTLP05 places it as S3's token; S2's X1BTL228
+  places 0xBC, which S2's disc names "Monster" too and X019 export 2 handles as Medion's force's spots: not checked here).
+  Not fixed (17 Nov 2026): S2's engine has no ally spots, so the fix would be no ally pass in S2's bank
+  (`BANK_BATTLE_S2`), `BUGS_AND_FIXES.md` section 2.
 - (code, 17 Nov 2026) **A frame task must never wait frames.** A task of level 0x100 (and 0x10x) runs from
   `s1st_frame_wait`'s `s1st_jobs_run(0x100)`, before the frame's `sgl_frame_synch`. Anything in it that waits frames
   (`s1st_frame_wait`, `s1st_load_wait`, `s1st_load_file` / `s1st_load_at`, X022's waits, message and portrait calls)
