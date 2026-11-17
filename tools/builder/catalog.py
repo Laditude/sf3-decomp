@@ -970,6 +970,35 @@ def specials_limit():
     return lim
 
 
+# the disc's files (17 Nov 2026): a Definitive Standalone S1 / S2 image's GFS directory table holds a fixed number of
+# entries (Scenario 2 without the cartridge 1,536, after its tight text bank; Scenario 1 1,621), and switches add files
+# (the HQ Bestiary's, the specials block). The limits show "Files on the disc: N of M" with what the choices add
+# (recipes.disc_room, from banks_build's own plan); past it a warning, and the build's own check stays the final word
+
+def files_limit(cat, room, on, settings):
+    """the limits row of the disc's files: {id, label, value, max, note} from ROOM (recipes.disc_room), and the names of the
+    chosen items that add files ({switch: [item names]} resolved from ON)"""
+    lim = {'id': 'files', 'label': wording.t('msg.plan.disc_files')}
+    scen = SLOT_NAMES.get(room['scenario'], room['scenario'])
+    if room.get('files') is None:
+        lim['value'] = None
+        lim['note'] = wording.t('msg.plan.disc_files_unknown_disc') if room.get('why') == 'disc' else \
+            wording.t('msg.plan.disc_files_unknown', scenario=scen)
+        return lim, []
+    count, names = 0, []
+    for sw, files in room['added']:
+        count += len(files)
+        names += [cat.items[i]['name'] for i in on if sw in {o.split('=')[0] for o in item_switches(cat.items[i], settings.get(i))}
+                  and cat.items[i]['name'] not in names]
+    lim['value'], lim['max'] = room['files'], room['room']
+    added = wording.t('msg.plan.disc_files_added_none') if not count else \
+        wording.t('msg.plan.disc_files_added_one', items=', '.join(names)) if count == 1 else \
+        wording.t('msg.plan.disc_files_added', count=count, items=', '.join(names))
+    lim['note'] = wording.t('msg.plan.disc_files_note_cart' if room['place'] == 'cart' else 'msg.plan.disc_files_note',
+                            room=format(room['room'], ','), spare=format(max(0, room['room'] - room['files']), ','), added=added)
+    return lim, names
+
+
 def plan(cat, sel, env):
     """ENV: {discs: {slot: discs.identify() result}, patch: discs.patch_folder() result, output_dir,
     recipes: {name: check(plan) -> [problems]}}"""
@@ -1133,6 +1162,14 @@ def plan(cat, sel, env):
     if 'extended-specials' in onset:                       # the specials block's rows (the Extension's own limit)
         limits['specials'] = dict(specials_limit(), by=[cat.items['extended-specials']['name']])
         if 'specials' not in order: order.append('specials')
+    opts_on = sorted({o for i in on for o in item_switches(cat.items[i], settings.get(i))})
+    # the disc's files (Definitive Standalone S1 / S2: GFS's directory table, recipes.disc_room)
+    room = env['disc_room'](template.get('recipe'), opts_on, env.get('discs')) if env.get('disc_room') else None
+    room_names, files_cart = [], False
+    if room:
+        limits['files'], room_names = files_limit(cat, room, on, settings)
+        if 'files' not in order: order.append('files')
+        files_cart = room['files'] is not None and room['place'] != 'cart' and room['room'] < room['files'] <= room['cart_room']
     # the cast: the original 60 plus what the chosen mods add (no fixed count); the list grows to fit
     char_mods = [i for i in on if cat.items[i]['adds_characters']]
     added, tight = sum(cat.items[i]['adds_characters'] for i in char_mods), False
@@ -1164,7 +1201,7 @@ def plan(cat, sel, env):
             order.insert(order.index('save') + 1, 'save_where')
     ram_used = limits.get('ram', {}).get('value') or 0
     needs_cart = ram_used > TARGETS['none']['ram']
-    wants_cart = needs_cart or japanese_multi
+    wants_cart = needs_cart or japanese_multi or files_cart      # (files_cart: the directory table goes on the cartridge)
     cart_text = {'none': wording.t('msg.plan.not_used') if not wants_cart else wording.t('msg.plan.needed_and_this_target_has_none'),
                  'cart': wording.t('msg.plan.needed') if wants_cart else wording.t('msg.plan.not_needed'),
                  'emulator': wording.t('msg.plan.turn_the_emulator_s_on') if wants_cart else wording.t('msg.plan.not_needed')}[target]
@@ -1192,6 +1229,15 @@ def plan(cat, sel, env):
                 cart_fix = {'target': 'cart'} if 'cart' in template['targets'] else None
                 issues.append({'level': 'bad', 'fix': cart_fix,
                                'text': wording.t('msg.plan.this_build_needs_more_spare_memory', target=tinfo["name"].lower(), needed=format(v, ',.0f'), limit=format(mx, ',.0f'), advice=(' ' + wording.t('msg.plan.choose_the_4_mb_cartridge')) if cart_fix and target == 'none' else '')})
+            elif k == 'files':                     # (17 Nov 2026) a warning: the build's own check is the final word
+                scen = SLOT_NAMES.get(room['scenario'], room['scenario'])
+                off = next((i for i in on if cat.items[i]['name'] in room_names and i not in locked), None)
+                issues.append({'level': 'warn', 'item': off, 'fix': {'disable': off} if off else None,
+                               'tech': f'files: {v} directory entries, the table holds {mx} ({room["place"]}), '
+                                       f'{room["cart_room"]} on the cartridge; added {room["added"]}',
+                               'text': wording.t('msg.plan.disc_files_over_room' if files_cart else 'msg.plan.disc_files_over',
+                                                 scenario=scen, files=format(v, ','), room=format(mx, ','),
+                                                 items=', '.join(room_names) or wording.t('msg.plan.disc_files_added_nothing'))})
             elif k == 'characters':
                 issues.append({'level': 'bad', 'item': char_mods[0] if char_mods else None,
                                'text': wording.t('msg.plan.the_character_mods_you_chose_bring', characters=format(v, ',.0f'), char_max=CHAR_MAX)})
@@ -1221,8 +1267,7 @@ def plan(cat, sel, env):
         'target': target, 'needs_cart': wants_cart or target == 'cart', 'japanese_multi': japanese_multi,
         'ram_over_none': needs_cart, 'save_bytes': limits.get('save', {}).get('value'), 'fits_internal': fits_internal,
         'disc_mib': mib, 'disc_estimate': mib_est, 'regions': regions, 'emulator_target': target == 'emulator',
-        'over': [wording.t('msg.plan.label_is_over_its_limit', label=x["label"].lower()) for x in lout if x.get('over') and x['id'] not in ('ram', 'save', 'disc')]})
-    opts_on = sorted({o for i in on for o in item_switches(cat.items[i], settings.get(i))})
+        'over': [wording.t('msg.plan.label_is_over_its_limit', label=x["label"].lower()) for x in lout if x.get('over') and x['id'] not in ('ram', 'save', 'disc', 'files')]})
     space = code_space(cat, on, locked, settings, opts_on, (env.get('layouts') or {}).get(template.get('recipe')),
                        template['scenarios'])
     issues += space.pop('issues')
