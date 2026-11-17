@@ -15,8 +15,9 @@ player's disc data (Work/data, tools/data/extract.py): nothing of the disc's goe
 
 S: S3 (the default), S2, S1 or PD: each scenario's own battles, monsters and title cards (its own numbers: the
 monster ids of its bank, its battle ids, which the Definitive editions keep, SCENARIO_BANKS.md 2). DIR defaults to
-Work/decomp_build/<S>/bestiary. --order: a chapter's entries by level (S3, S2 and the PD by default) or alphabetically by
-the name the Bestiary shows (S1 by default: the user, 16 Nov 2026, "Chapter lists should be ordered alphabetically").
+Work/decomp_build/<S>/bestiary. --order: a chapter's entries alphabetically by the name the Bestiary shows (every
+scenario's default: the user, 16 Nov 2026 for S1, "Chapter lists should be ordered alphabetically", and 17 Nov 2026 for
+S3, S2 and the PD, "Move to alphabetical") or by level.
 
 Inputs: Work/data/merged/battle_units.csv and battle_extra_sets.csv (the placement tables and the battles' extra
 monster sets: every table and front, reinforcements included), Work/data/<S>/scenes.csv (each battle file's battle ids:
@@ -51,17 +52,17 @@ SCENE_BASE = 0x0605E000
 # per scenario: the title-card function's copy the others are found by (S3: sc_title_card, lib_town3.c; S2, S1, the
 # PD: the scene library's copy that loads the cards' file in 0xD800-byte parts), the battle ids' main range and its
 # first battle's number (S3 0x51 = 301 ... the ids' order is the story's), an end card whose scene no battle warps into
-# (the battle it follows in the story), the HQ map, and the order of a chapter's entries (ORDERS; --order overrides)
+# (the battle it follows in the story), the HQ map, and the order of a chapter's entries (ORDERS, 'name' when not given;
+# --order overrides): every scenario's lists in name order (the user, 16 Nov 2026 for S1: "Chapter lists should be
+# ordered alphabetically"; 17 Nov 2026 for S3, S2 and the PD: "Move to alphabetical")
 SCENARIOS = {
     # X1Z_AS: chapter 3's end, entered from Aspia's scenes; the story order (tools/text/screenplay_sheet.py) has it
     # after battle 310, and chapter 4's card (X1S3C4OP) leads on to battle 311
     'S3': dict(card=('X1BARRIE.BIN', 0x06060D28), first=0x51, last=0x77, number=301, fallback={'X1Z_AS.BIN': 0x5A},
                hq='S3HONJ.MPD'),
     'S2': dict(card=('X1BTL215.BIN', 0x060633A8), first=0x29, last=0x4F, number=201, fallback={}, hq='S2HONJ.MPD'),
-    # S1's HQ map has no bookcase: S3's is put in (s1_hq_map; the user, 16 Nov 2026); its lists in name order (the user,
-    # 16 Nov 2026: "Chapter lists should be ordered alphabetically")
-    'S1': dict(card=('X1ASPI_H.BIN', 0x0605F044), first=0x01, last=0x21, number=101, fallback={}, hq='HONJIN.MPD',
-               order='name'),
+    # S1's HQ map has no bookcase: S3's is put in (s1_hq_map; the user, 16 Nov 2026)
+    'S1': dict(card=('X1ASPI_H.BIN', 0x0605F044), first=0x01, last=0x21, number=101, fallback={}, hq='HONJIN.MPD'),
     'PD': dict(card=('X1OPMOV.BIN', 0x0605F3AC), first=None, last=None, number=None, fallback={}, hq=None),
 }
 ORDERS = ('level', 'name')              # a chapter's entries: by level, or by the name shown (then as by level)
@@ -178,7 +179,7 @@ def monster_swaps(scen):
 
 
 def build(scen='S3', order=None):
-    order = order or SCENARIOS[scen].get('order', 'level')
+    order = order or SCENARIOS[scen].get('order', 'name')
     if order not in ORDERS: sys.exit(f'--order {order}: one of {", ".join(ORDERS)}')
     scene_rows = rows(scen, 'scenes.csv')
     battles_of_file = {}                    # a battle file's ids (S2's Ruins: one file, seven floors)
@@ -462,8 +463,8 @@ def main():
     ap.add_argument('--src', help='mpd: the map file to patch (in place of reading it from the image)')
     ap.add_argument('--donor', help='mpd --scenario S1: the S3 image (Track 1 .bin) S3\'s bookcase is read from '
                                     '(default the original S3 disc)')
-    ap.add_argument('--order', choices=ORDERS, help='a chapter\'s entries by level or by name (default: the scenario\'s, '
-                                                    'S1 name, the others level)')
+    ap.add_argument('--order', choices=ORDERS, help='a chapter\'s entries by level or by name (default: name, every '
+                                                    'scenario)')
     o = ap.parse_args()
     out = o.out or out_dir(o.scenario)
     if o.what == 'mpd':
