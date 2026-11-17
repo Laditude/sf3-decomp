@@ -4049,6 +4049,9 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   start clears 0x00200000-0x002FFFFF. The original Japanese banks are 0xC508-0xFFD0 bytes (each its own kanji, codes
   0x100 + n: 15,552-22,128 bytes), the translation's 0x88F8-0xB35C. Over 1,458 states (364 of the original S3 disc)
   no 1 KB of work RAM-L, sound RAM or VDP2 VRAM and no 4 KB of work RAM-H is zero in all: the game fills the machine.
+  (17 Nov 2026, `RAM_SLACK.md` "Work RAM-L") Finer, over 1,708 states of S3's engine with the Definitive S1 / S2 ones: no
+  256-byte run of work RAM-L is zero in all and none holds one content in all; the map file's header area
+  (0x00290000-0x00291FFF) is written by every map load, zeros included.
 - (Beetle + code, 17 Nov 2026; `SCENARIO_BANKS.md` 14, "Definitive S2 without the cartridge: done") **A file's load
   writes only its own bytes**, not its last sector whole: on a Definitive S2 image with the directory table on the
   cartridge, 0xA5 written over 0x0020B000-0x0020C7FF and row 33 requested, `_2T02D2` (48,140 bytes) loaded to
