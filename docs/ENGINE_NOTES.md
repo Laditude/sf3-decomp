@@ -638,6 +638,21 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   seven stand-in monsters. S2's X007 sprite table (0x0605C6AC, 28-byte rows) has rows for 1-6 and 8-39 only: with S1's
   character 0 among the benched (a synthetic state) S2's own engine stops with an address error in X005 (0x0603CA22)
   during the battle's set-up; S3's table has all 60.
+- (code + Beetle, 16 Nov 2026; S2_BATTLE_RULES.md section 8) **Battle 69's guest list through the battle (X1BTL229).**
+  The scene's hooks (slot k at 0x0605E000 + 12k): 18 (0x0605E6A4 -> 0x0605E714) makes the list (0x06061850) and swaps
+  the guests' weapons (each guest's +0x2C saved in record 0x99 + its place, the scene's weapon for its best weapon skill
+  put in: 0x0605E6B8 over +0x62/+0x64, table 0x0606224C); 27 (0x06061628) places it; 19 (0x0606139C) sets the stand-ins'
+  AI by round; 8 (0x0605E300) is Eldar's event next to 0x80; the end slots 9, 10 and 11 (win, loss, Egress: 0x0605E4E0,
+  0x0605E4FC, 0x0605E528 -> 0x0605E7CC) make the list again and put each saved weapon back by place. S3's `x007_battle`
+  runs hook 18 before `x007_sheets_load`, so the list is there when the sheets load. Table 2's guest entry (code 91,
+  character 19, slot +48 without 0x100) fields 19 whatever his nibble or HP, and hook 27 starts at the list's second
+  entry: S2's list takes 19 first, and when 19 is not in force 1's reserve its first entry is listed (weapon swapped)
+  but never placed (seen on the S2 disc, 19 put in force 1's active part: list 2, 3; 2 off the field). 19's sprite is
+  there without his set in X007's list (Definitive S2's own data, force 1 empty: registered from a sheet at 0x002E8000).
+  The list's bytes (flag bytes 0x50-0x58: flags 0x280-0x2C7) last a battle: X002 clears flags 0x200-0x2FF when a scene
+  starts unless flag 0x109 (a resumed battle). On S3's engine S1's characters earn EXP as enemies (`x013_is_character`:
+  any id 0-59; seen in Definitive S2's battle 69, S1's 3 ending it with 18 EXP), on S2's not (the player's side only;
+  the S2 disc's eight guests end its battle 69 with 0), so a guest's level can change during the battle.
 - (verified) **GFS root re-read race:** cart/boot.c big_directory's GFS_LOAD_ROOT (1ST 0x0601A8C8 ->
   0x0601AF20) returns -1 without a GFS error when called right after the data file read on some
   timings (build 37's WRAM code layout hit it on every cold boot; build 36 never): every file past

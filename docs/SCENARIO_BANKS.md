@@ -1050,7 +1050,9 @@ the same flag (16 Nov 2026, 0fdae9a: X012 and the layer's `bank_sheet_members`; 
 Battle 69 under the user's decision of 16 Nov 2026 (S2 faithfully, the second force by the unified roster;
 S2_BATTLE_RULES.md section 8): X007's mode-7 sprite list, X012's stand-in look-up and S1's spells there, and S2's
 losing rule for every S2 battle (the layer's `bank_key_record`: only the leader's fall loses, as S2's X007; S3's keys
-0, 31 and 7 read as standing in the S2 bank). The layer: 15,536 of 15,600 bytes.
+0, 31 and 7 read as standing in the S2 bank). The layer: 15,536 of 15,600 bytes. The guest choice by the user's
+answer (16 Nov 2026: force 1's reserve, lowest level first, eight places, S2's stand-ins for the rest) is in S2's
+scene C (x1btl229.c, under `OPT_SCENARIO_BANKS`), nothing in the engine or the layer.
 
 **S2's ending** (X1DREAM 4.9): the built file keeps the original code there, which SF3X's port had patched in three
 places (`port_scenes.py` code_patches) to call its scene API 9 (the question whether to go on to Scenario 3). The

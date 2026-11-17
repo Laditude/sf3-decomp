@@ -435,6 +435,55 @@ ORIG(0x06061668) void f_06061668(void)
   return;
 }
 
+#if OPT_SCENARIO_BANKS
+/* Definitive S2 (S2 on S3's engine, the unified roster), the guest choice by the user's decision (16 Nov 2026: "S2's
+ * rule, A, up to the maximum placement of 8, lowest level first, with fallback generic units as per S2 to fill any
+ * gaps"): S2's test (force 1's benched characters 0-19 but 1) and S2's eight places. 19 is first, as in S2: table 2's
+ * guest entry is his and fields him, and hook 27 (f_06061668) puts the list on the stand-ins from its second entry on.
+ * The others are taken lowest level (+0x13) first; a tie goes in S2's order (9, then by id). A stand-in no one takes
+ * fights as the monster it is (S2's). The list is made once a battle: S3's engine gives any character EXP, so a guest's
+ * level can change during the battle, and the end slots' weapon restore (f_0605E7CC) calls this again to find whose
+ * weapon each saved one is. Flag byte 0x280 is cleared when the battle's scene starts (X002's area flags; kept for a
+ * resumed battle, as is the list), so a count there is this battle's list. S2_BATTLE_RULES.md section 8 */
+ORIG(0x06061850) void f_06061850(void)
+{
+  short key[20];
+  int n;
+  int i;
+  int j;
+  int k;
+  int id;
+
+  if (x002_flagbyte_get(0x280) != 0) return;
+  n = 0;
+  for (i = 0; i < 0x13; i++) {                       /* 0-18; 19 below */
+    k = x002_force_nibble_get(i << 2);
+    if (((k & 8) == 0) || ((k & 7) != 1) || (i == 1)) continue;
+    k = (*(u8 *)(x002_get_unit_record(i) + 0x13) << 6) + ((i == 9) ? 0 : i + 1);
+    for (j = n; (j > 0) && (key[j - 1] > k); j--) key[j] = key[j - 1];
+    key[j] = (short)k;
+    n++;
+  }
+  k = 0;
+  i = x002_force_nibble_get(0x13 << 2);
+  if (((i & 8) != 0) && ((i & 7) == 1)) {
+    x002_flagbyte_set(0x288,0x13);
+    k = 1;
+  }
+  for (j = 0; (j < n) && (k < 8); j++) {
+    id = key[j] & 0x3f;
+    id = (id == 0) ? 9 : id - 1;
+    if (id == 9) x002_flag_set(0x972);
+    x002_flagbyte_set(k * 8 + 0x288,(u8)id);
+    k++;
+  }
+  x002_flagbyte_set(0x280,(u8)k);
+  if (x002_flag_test(0x11e) != 0) {
+    s1st_print_hex(k,s1st_text_cell_addr(10,0xc));
+    s1st_wait_frames(10);
+  }
+}
+#else
 ORIG(0x06061850) void f_06061850(void)
 {
   u32 pipe_frame[45];   /* the stack locals at Ghidra's offsets */
@@ -509,6 +558,7 @@ ORIG(0x06061850) void f_06061850(void)
   }
   return;
 }
+#endif
 
 ORIG(0x06061A10) uint f_06061A10(short param_1)
 {

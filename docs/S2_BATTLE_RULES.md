@@ -3,7 +3,8 @@
 **Status in Definitive S2 (16 Nov 2026; S2 on S3's engine through the scenario layer):** A is done, at port time
 (section 5, verified in game); B, C, D and E's mode 2 (battles 68 and 77) are done in the engine (section 7, checked
 against the S2 disc in game); battle 69 follows the user's decision of 16 Nov 2026 (section 8: E's mode 7, H, I and S2's
-losing rule done; F, G, J and K not needed on S3's engine; the second force's choice is a question). Before that
+losing rule done; F, G, J and K not needed on S3's engine; the second force's choice by the user's answer of the same
+day: force 1's reserve, lowest level first, eight places, S2's stand-ins for the rest). Before that
 (below, kept as written): B-J were not done; K is not needed (the column "Definitive S2" in section 2; the sizes in
 section 6). SF3X's `cart/rules.c` (the build-43 notes below, PORT_S2.md's build 26) is SF3X's own code and is in no
 SF3Sync build. What the layer has that comes near: S1's front-mode-2 rules (`BANK_BT_S1_RULES`, banks.h: X012
@@ -314,9 +315,10 @@ Battle 69 asked for from a field (**SYNTHETIC**), with S1's 2, 3 and 9 put in fo
   losing rule) the battle is lost the moment 0 falls (round 1, frame 3,270). No fault in any battle-69 run (the image's
   own exception vectors).
 
-**The second force, under the unified roster: a question (not built).** S2's scene picks force 1's *benched* S1
-characters, and the scene file is S2's own (the port carries the disc's code; SF3X's patch "force 1, active or
-benched" was taken out on 12 Nov 2026, f24c292). What S2 itself fields depends on where S1's characters are:
+**The second force, under the unified roster: the question as it was put (answered below, 16 Nov 2026).** S2's
+scene picks force 1's *benched* S1 characters, and the scene file is S2's own (the port carries the disc's code;
+SF3X's patch "force 1, active or benched" was taken out on 12 Nov 2026, f24c292). What S2 itself fields depends on
+where S1's characters are:
 - *S2's own data* (the user's S2 states, from battle 41 on): 0, 1, 2, 3, 5, 8, 9, 10 and 18 in force 1 active, 19
   benched: battle 69 fields 19 and seven stand-in monsters.
 - *Definitive S2 Standalone*: its new game joins S2's own characters only (the bank's joins, 20), so force 1 is empty
@@ -330,3 +332,80 @@ whole: list mode 0 with +0x102 at 1);
 (c) force 1's active members only. With (b) or (c) S1's 0 and 7 can be fielded on S3's engine (its sprite table has
 rows for all 60; S2's has none for 0 and 7, which is why S2's own engine stops when 0 is benched), and S2's losing rule
 above keeps their fall from losing the battle. Also open: S2's list counts each fielded S1 character twice (G above).
+
+**The user's answer (16 Nov 2026, verbatim):** "1 - S2's rule, A, up to the maximum placement of 8, lowest level first,
+with fallback generic units as per S2 to fill any gaps. 2 - list them once if that's stable."
+
+**Built** (x1btl229.c `f_06061850`, behind `OPT_SCENARIO_BANKS`, so only in Definitive S2; the switch-off scene builds
+are byte-identical): S2's test as it is (force 1's benched characters 0-19 but 1, nibble 9) and S2's eight places (table
+2's guest entry and the stand-ins 0x84-0x8A). 19 stays first: table 2's guest entry is his (code 91, character 19) and
+fields him whatever the list says, and hook 27 (0x06061668) puts the list on the stand-ins from its second entry on, so
+the list must start with him when he is benched (S2's own order does the same). The others are taken lowest level
+(+0x13) first, up to eight in all; a tie goes in S2's order (9, then by id), so with equal levels the list is S2's. The
+stand-ins no one takes fight as the monsters they are (S2's fallback). The list is made once a battle: hook 18
+(0x0605E714) makes it at the battle's start and swaps the guests' weapons (each guest's +0x2C saved in record 0x99 + its
+place, the scene's weapon for its best weapon skill put in), and the end slots 9, 10 and 11 (0x0605E7CC) make it again
+to put each saved weapon back by place. S2's order depends only on the force nibbles, which a battle doesn't change; a
+level does change on S3's engine, which gives EXP to any character 0-59 on any side (S2's only to the player's side), so
+a list made again by level could put a weapon back on the wrong guest. A count already in flag byte 0x50 (flag 0x280) is
+this battle's list: X002 clears flags 0x200-0x2FF when the battle's scene starts and keeps them on a resumed battle
+(flag 0x109), as it keeps the saved weapons. 2 (the list once): nothing to build; S3's list takes every character on the
+field once (case G above); stable with eight guests on it: the long run below goes 11 rounds with no fault.
+
+**Checked** (16 Nov 2026; `b69.py`, `choice_test.py`, `summ.py` in Work/tmp/s2b69; runs there):
+- *The choice as a function* (`choice_test.py`: the built X1BTL229 with and without the switch in tools/sh2emu on S3's
+  X002, SYNTHETIC planted records and nibbles), 8 cases, all as expected, packed, unpacked and as relinked for the
+  image: with the levels of the user's S2 state 125 (S1's characters level 15, Julian 4, Penn 1) and 2-19 in force 1's
+  reserve the list is 19, 14, 7, 9, 2, 3, 4, 5 (S2's: 19, 9, 2, 3, 4, 5, 6, 7); varied levels take the eight lowest,
+  ties by id; all at one level give S2's own list; Eldar at level 30 is left out where S2 takes him second; three in the
+  reserve give 19, 9, 2, 3 (both); only nibble 9 counts and 1 never; a second call after two levels changed keeps the
+  first list; none in the reserve gives an empty list (both).
+- *S2 disc* (JP Rev A, the user's state 125; S1's 2-6 and 8-18 put in force 1's reserve, **SYNTHETIC**, 19 there in the
+  user's data; 7 and 0 left out: S2's sprite table has no row for them; the force boosted x4 at the deployment and
+  AI-led, **SYNTHETIC**): S2's list 19, 9, 2, 3, 4, 5, 6, 8; 19 on his entry at (37, 51), the seven others on
+  0x84-0x8A's cells, side 1, the stand-ins off and linked; the sprite sets of all 17 in the reserve and the force's
+  eight loaded (25); the eight fall in rounds 2-5, the battle ends in round 8 (frame 31,130: the end slot puts the
+  weapons back, each guest's own as at the request) and its closing scene plays; no fault in 60,000 frames.
+- *S2 disc, Fynnding not in the reserve* (the user's state 125 with 19 in force 1's active part and 2, 3 in its reserve,
+  **SYNTHETIC**): S2's list is 2, 3; 3 goes on 0x84, 2 is listed (its weapon swapped) but never placed (hook 27 starts
+  at the second entry), and 19 is fielded by his table entry anyway, his sprite set not among those X007 loads: S2's own
+  quirk for a case S2's data never has (19 is always in the reserve there). Definitive S2 keeps it (the question below).
+- *Definitive S2 before* (image s2r69, d569ac8; its own state after battle 201, the S2 state's flags and records written
+  in, S1's 2-18 in force 1's reserve, **SYNTHETIC**): S2's list 19, 9, 2, 3, 4, 5, 6, 7 on the S2 disc's cells; 26
+  sprite sets (the lowest at 0x00228320), 36 of the sprite directory's 63 slots. With 19 in force 1's active part as
+  well (**SYNTHETIC**): S2's list 9, 2, 3, 4, 5, 6, 7, 8; Eldar listed (weapon swapped) but sitting out, 19 on the field
+  from his entry, unlisted (S2's quirk on S3's engine too).
+- *Definitive S2's own data* (s2r69, its own state after battle 201, nothing written: force 1 is empty in its new game):
+  the list is empty, Fynnding is fielded by his table entry at (37, 51) (his sprite registered all the same, from a
+  sheet at 0x002E8000 outside X007's list) and the seven stand-ins fight as monsters (S2's fallback; not eight
+  stand-ins, as section 8 said before); the force of two (levels 2) loses in round 1, back in a church (scene 181).
+- *Definitive S2 after* (image s2b69: the working tree with s2x007's switches, as s2r69, `--cart 4mb`; its own state
+  after battle 201, won AI-led from power-on, the S2 state's flags and records written in, **SYNTHETIC**): with the S2
+  disc run's reserve (2-6, 8-18) the list is 19, 14, 9, 2, 3, 4, 5, 6 (the S2 disc: 19, 9, 2, 3, 4, 5, 6, 8: Penn, level
+  1, in, Cybel out), each on its stand-in's cell (0x84 for the first after 19), side 1, the stand-ins off and linked, 25
+  sprite sets as the disc's; with 2-18 in the reserve (Julian too) 19, 14, 7, 9, 2, 3, 4, 5 (s2r69: 19, 9, 2, 3, 4, 5,
+  6, 7), 26 sets, 36 directory slots, the listed guests' weapons swapped and the others' not; with the S2 state's own
+  data (19 alone in the reserve) 19 and the seven stand-ins as monsters, as the S2 disc. Played on (2-18 in the reserve,
+  the force boosted x4 at the deployment and AI-led, the eight guests' EXP set to 99 there so their next EXP levels them
+  up, **SYNTHETIC**): Penn levels up in round 1 (to 2) and 2, 3, 5, 9 and 19 in round 2 (to 16); the list at the
+  battle's last check is still 19, 14, 7, 9, 2, 3, 4, 5 (made again by the new levels it would be 19, 14, 7, 4, 6, 8,
+  10, 11, as the choice function gives for those levels, so the end slot's restore would put 9's, 2's, 3's, 4's and 5's
+  saved weapons on 4, 6, 8, 10 and 11); the eight fall in rounds 2-4; the battle goes on to round 11 and is lost at
+  frame 49,120 (back in a church, scene 181), where every S1 character holds the weapon and accessory he held at the
+  request, the levels gained kept; no fault in the run (the image's own exception vectors). Its own data (force 1 empty)
+  as s2r69's: an empty list, Fynnding and the seven stand-ins as monsters. With 19 in force 1's active part
+  (**SYNTHETIC**) the list is 14, 7, 9, 2, 3, 4, 5, 6: Penn, the lowest, listed but sitting out, Fynnding on the field
+  from his entry (question 3 below).
+
+**Questions from the build (16 Nov 2026):**
+1. *Eldar (9).* S2 takes him right after Fynnding whenever he is in the reserve; his presence drives the scene's Eldar
+   event next to unit 0x80 (flag 0x970, hook 8) and turns 0x81-0x83 to AI mode 1 (flag 0x972, hook 19). As built he is
+   taken by level like the others (a tie goes to him). Options: (a) as built; (b) S2's priority: Fynnding, Eldar, then
+   the rest lowest level first.
+2. *Promotion.* "Level" is the level shown (+0x13), which starts again at a promotion: a promoted level 5 counts below
+   an unpromoted level 18. Options: (a) as built; (b) a promotion counts as levels (e.g. +20 each).
+3. *Fynnding outside the reserve* (S2's own quirk above, kept): his table entry fields him whatever his force, and the
+   list's first entry (with this rule the lowest level) is listed but sits out. Options: (a) as S2; (b) the list always
+   starts with Fynnding (his entry fields him anyway), so the seven stand-in places go to the reserve, lowest level
+   first, and his weapon is swapped and given back like the others'; (c) Fynnding fielded only when he is in the reserve
+   (hook 27 taking him off the field otherwise), his place then empty.
