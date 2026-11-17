@@ -554,7 +554,7 @@ keeps such a cast and names only the number.)
 | the layer's code and constants | 6,344 (12 Nov 2026, §13.9.1; of it the 45 entry stubs 540, S1's 5 engine functions and its actor numbering about 550, X007's battle reads and S1's COMPLETE save about 250, the map's look-up by runs about 90; the CD queue's stall watch, 216, retired) | 0x06024620, 1ST's old directory table |
 | its state | 9,116: the resident buffer 6,144 (3 sectors: S1's resident part is 4,384 with the map as runs, S2's 5,540; their new games 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 24 | the same |
 | **the layer, in all** | **15,456** of the old table's 15,600 (12 Nov 2026: the table's place read from GFS's descriptor, §13.11; 15,440 on 12 Nov evening: `bank_s1_complete_save` retired, §13.10; 15,460 before; 15,420 before the module reload after a save read, 13.9.1; 15,592 with the stall watch and one map id a file; 15,056 before X007's reads) | |
-| GFS's directory table | 19,452 (1,621 entries; Definitive S1 uses 1,619, Definitive S2 1,608 with its battle builds, §13.9; with the files switches add, the HQ Bestiary's and the specials block, S1 1,555 (its files then take S3's text places too) and S2 1,610, §14) | work RAM-L 0x0020B400-0x0020FFFF when every text bank ends before it (the translation's); on the original discs, whose Japanese banks reach 0x0020FFD0, the RAM cartridge (§13.11) |
+| GFS's directory table | 19,452 (1,621 entries; Definitive S1 uses 1,619, Definitive S2 1,608 with its battle builds, §13.9; with the files switches add, the HQ Bestiary's and the specials block, S1 1,555 (its files then take S3's text places too) and S2 1,610, §14) | work RAM-L 0x0020B400-0x0020FFFF when every text bank ends before it (the translation's); on the original discs, whose Japanese banks reach 0x0020FFD0, the RAM cartridge (§13.11); Definitive S2 from the translation too, its own `_2T02D2` being 48,140 bytes (§14, "Definitive S2 without the cartridge": the options) |
 | S1's battle block and battle functions | 0 more: in S1's X007 and X013 builds, the free ends of their code regions (§13.8) | |
 | X002's hooks | in X002's own region (relinked: 828 bytes still free) | |
 | 1ST's hook | 0 (the same code size) | |
@@ -1577,3 +1577,80 @@ command line, `tools/builder/build.py definitive-s1 --force`, the templates bein
 - *S3 recipes unchanged:* the Base build and Definitive Standalone S3 (its default switches) through HEAD's builder
   (8d634c6) and through 9a5bb02's: both images byte-identical; every template's plan identical but definitive-s1 / -s2
   (b0dbc79).
+
+16 Nov 2026 (late; the user's answers of the day, verbatim in the templates' `x-decided`):
+- *The standalones' switches from their campaign.* The user: "Use unified numbering, the idea is that the standalones are
+  the same exact experience as that specific campaign on the Definitive Edition Synchronology disc, and that they're all
+  stable. We aim to get everything compatible across all scenarios." The single-scenario templates had left out their own
+  campaign item, so the builder's Definitive S1 / S2 lacked what `campaign-s1` / `campaign-s2` pull in
+  (`needs_extensions`): no `EXTENDED_SPECIALS`, so not the Definitive's numbers 0x100 (Flame Prison) and 0x101 (Demon
+  Call). Now each campaign applies to its own scenario, the single templates name `"standalone_of": "definitive"` and
+  take their campaign by the ordinary rule, and `catalog.template_switches` (also `banks_build.py`'s default switch
+  set, `catalog_options`) includes the Extensions the campaign needs; the catalog check compares each standalone's
+  switches with its campaign's on the Definitive (BUILDER_MODS "standalone_of"). Derived sets, nothing changed:
+  - **S1, 52** (51 + `EXTENDED_SPECIALS`): `COLOURED_FRIENDSHIPS`, `COLOUR_BLIND_PALETTE=1`, `EXTENDED_SPECIALS`, `FAST_AUTO_CURSOR`, `FIRE_THAW`, `FIX_ACID_BREATH_ELEMENT`, `FIX_ACTOR_TINT`, `FIX_BATTLE_START_QUEUE`, `FIX_BLAZE_THAW`, `FIX_BOSS_RULES`, `FIX_CD_STALL`, `FIX_COUNTER_ITEMS`, `FIX_DEAD_GUESTS_LIST`, `FIX_DIFFICULTY_ORDER`, `FIX_ELBESEMS_LIGHT`, `FIX_ELBESEM_ORB`, `FIX_EQUIP_USE_ITEM`, `FIX_EQUIP_USE_SPEED`, `FIX_EXP_TIERS`, `FIX_FOUR_ICON_CURSOR`, `FIX_GLYPH_OUTLINE`, `FIX_HEALER_CLASSES`, `FIX_HORIZON_SCROLL`, `FIX_HUD_FACE_CURSOR`, `FIX_ITEM_COUNTER`, `FIX_JULIAN_ITEMS`, `FIX_MODEL_TEXTURE_COPY`, `FIX_PARTS_POOL`, `FIX_PARTY_STATUS_NIBBLES`, `FIX_PCM_RETURN`, `FIX_POISON_FLOOR`, `FIX_RAISED_TILE_FLIPS`, `FIX_SAVE_LIST_FACES`, `FIX_SLOWDOWN`, `FIX_SND_33RD_LAYER`, `FIX_SND_COMMAND_06`, `FIX_SND_COMMAND_10`, `FIX_SND_EVENT_IRQ`, `FIX_SND_HOLD_PEDAL`, `FIX_SND_PAN_CONTROLLER`, `FIX_SPRITE_UNLOAD_SLOT`, `FIX_STAT_CAP`, `FIX_STORICH_CHICKEN`, `FIX_TELEPORT_MOVE_TARGET`, `FIX_TEXT_CODE_14`, `FIX_TEXT_STREAMS_WAIT`, `FIX_TURN_LIST_SIZE`, `FIX_VOICE_TIMING`, `MAGIC_RANGE_DISPLAY`, `PD_CONFUSE_LEVELS`, `PD_FLYERS_STATUS40`, `PD_SPELL68_CHECK`
+  - **S2, 53** (52 + `EXTENDED_SPECIALS`): `COLOURED_FRIENDSHIPS`, `COLOUR_BLIND_PALETTE=1`, `EXTENDED_SPECIALS`, `FAST_AUTO_CURSOR`, `FIRE_THAW`, `FIX_ACID_BREATH_ELEMENT`, `FIX_ACTOR_TINT`, `FIX_BATTLE27_BARRELS`, `FIX_BATTLE_START_QUEUE`, `FIX_BLAZE_THAW`, `FIX_BOSS_RULES`, `FIX_CD_STALL`, `FIX_COUNTER_ITEMS`, `FIX_DEAD_GUESTS_LIST`, `FIX_DIFFICULTY_ORDER`, `FIX_ELBESEMS_LIGHT`, `FIX_EQUIP_USE_ITEM`, `FIX_EQUIP_USE_SPEED`, `FIX_EXP_TIERS`, `FIX_FOUR_ICON_CURSOR`, `FIX_GLYPH_OUTLINE`, `FIX_HORIZON_SCROLL`, `FIX_HUD_FACE_CURSOR`, `FIX_ITEM_COUNTER`, `FIX_KRAKEN_SLOW`, `FIX_MODEL_TEXTURE_COPY`, `FIX_PARTS_POOL`, `FIX_PARTY_STATUS_NIBBLES`, `FIX_PCM_RETURN`, `FIX_POISON_FLOOR`, `FIX_PRISON_GLITCH`, `FIX_RAISED_TILE_FLIPS`, `FIX_S1_STATS_IN_S2`, `FIX_SAVE_LIST_FACES`, `FIX_SLOWDOWN`, `FIX_SND_33RD_LAYER`, `FIX_SND_COMMAND_06`, `FIX_SND_COMMAND_10`, `FIX_SND_EVENT_IRQ`, `FIX_SND_HOLD_PEDAL`, `FIX_SND_PAN_CONTROLLER`, `FIX_SPRITE_UNLOAD_SLOT`, `FIX_STAT_CAP`, `FIX_SYNTESIS_KEY`, `FIX_TELEPORT_MOVE_TARGET`, `FIX_TEXT_CODE_14`, `FIX_TEXT_STREAMS_WAIT`, `FIX_TURN_LIST_SIZE`, `FIX_VOICE_TIMING`, `MAGIC_RANGE_DISPLAY`, `PD_CONFUSE_LEVELS`, `PD_FLYERS_STATUS40`, `PD_SPELL68_CHECK`
+  - The Definitive's 58 less what applies only to other scenarios: S1 drops `FIX_BATTLE27_BARRELS`, `FIX_KRAKEN_SLOW`,
+    `FIX_PRISON_GLITCH`, `FIX_S1_STATS_IN_S2`, `FIX_SYNTESIS_KEY`, `FIX_UNPROMOTED_MUSIC`; S2 drops `FIX_ELBESEM_ORB`,
+    `FIX_HEALER_CLASSES` (healer-xp applies to S1, S3, PD), `FIX_JULIAN_ITEMS`, `FIX_STORICH_CHICKEN`,
+    `FIX_UNPROMOTED_MUSIC` (S3's only, correct). `FIX_STAFF_SPARKS` is in neither (efcabf8: the user left it out, no
+    catalog item). S3 (50) and the PD (43) unchanged; the PD template still leaves out `pd-content` and the extended item
+    list (its build keeps the PD's own item numbers; no switch differs): a question for the user.
+- *`boot_check.py --cart none|4mb`.* The check always ran with the 4 MB cartridge in (libretro_host's default options),
+  so a cartridge image passed too: the 16 Nov builder images, `--cart none`: S1 (51 switches) PASS (scene 43 after about
+  1,050 frames), S2 FAIL (no title in 3,600 frames: its directory table is on the cartridge). Default now: the build
+  record's `needs_cart` (the S1 / S2 recipe writes it), else the cartridge in as before.
+- *Definitive S1 with the derived set* (`build.py definitive-s1 --force`, 52 switches, from a worktree of 3895889, the
+  dev's translated images as the player's, out Work/tmp/builderq/out_s1): 39 minutes (the option-off modules from
+  banks_cache, S3's scene files 720 s, S1's 987 s: 159 built, 117 relinked), relink 34 of 34, `_SPBK.BIN` at file 1200,
+  1,554 directory entries (S1's files take S3's own-row text places too, as with any added file), GFS's table in work
+  RAM-L (the largest bank `_ST02DA` ends at 0x0020B36C): no cartridge, record `needs_cart` false.
+  `boot_check.py --cart none`: PASS (the title after about 1,110 frames). From power-on with no cartridge
+  (`banks_s1test.py boot --cart none`, tag builderq_s1ns): through S3's title and Gabriel's room to S1's scenes
+  38, 39, 40 at frames 5,353, 5,882, 9,494; the 3,584 bytes at 0x060F7600 equal the image's `_SPBK.BIN` in scenes 38
+  and 40.
+- *Definitive S2 with the derived set* (`build.py definitive-s2 --force`, 53 switches, the worktree at 7658f3a, out
+  Work/tmp/builderq/out_s2): 42 minutes (the option-off modules and S3's scene files rebuilt, their cache keys having
+  moved; S2's scene files 1,177 s: 196 built, 188 relinked), relink 34 of 34, `_SPBK.BIN` at 1200, 1,609 directory
+  entries; `_2T02D2` ends at 0x0020BC0C, so the table went to the cartridge (cart1st), record `needs_cart` true.
+  `boot_check.py` (default: the record's cartridge): PASS (scene 43 after about 1,050 frames); `--cart none`: FAIL, as
+  expected. From power-on with the cartridge (tag builderq_s2): S2's scenes 46 and 47 at frames 5,360 and 5,923, the
+  block in RAM equal to the file in 47. The two images' `_SPBK.BIN` are byte-identical (version 1, two rows: 0x100
+  Flame Prison, 0x101 Demon Call): the unified numbers in both.
+
+**Definitive S2 without the cartridge (the user: "the standalones should ideally be playable without a RAM cart, so if
+there are stable ways to get around this then that would be ideal."): not done; the options.** Measured on the port
+(Work/port/S2bank, the translation's text) and the 16 Nov S2 image (1,608 directory entries):
+- *What doesn't fit.* One bank: `_2T02D2` (S2's X5BTL227) is 48,140 bytes and ends at 0x0020BC0C, 2,060 bytes into the
+  table's place (0x0020B400); the next largest S2 bank is 45,532 (`_2T0307`), every S1 bank and the translated S3 disc's
+  X5 files end before 0x0020B400. It is the battle-family bank of eight rows, the Juggernaut chapter: 33-35 (X1BTL227,
+  X1BTL228, X1BTL229) and 184-189 (X1FED68, X1AT_BTL, X1TANK00, X1SENNAI, X1ATBTL2): S3's shared part 0x000-0x984 and
+  276 lines of dialogue (12.2 KB, the largest of any bank: TEXT_BANKS.md 6).
+- *A. Split the bank by rows, each without the others' dialogue.* Not safe by analysis alone: which lines a scene shows
+  is not known exactly. A cut at each scene's first message ids (x5refs' sites; 57 ids over the eight files) would have
+  cut X1SENNAI's run, which the screenplay walk shows going on from 0x96F through 0x970-0x97F, ids X1BTL229's code names
+  first; 0x8EA-0x90A are an indexed table (computed ids); 115 lines 0x987-0x9F9 are reached by no event the walk reads
+  (battle 229's lines through tasks and data). A wrong cut is a blank line in game. Cost: an exact reachability analysis
+  of the eight files (their tasks and callbacks too) and a play-through of every branch.
+- *B. Fewer directory entries, the table moved up.* The table only needs as many entries as the disc has files. S2's
+  files already take S3's own-row scene and text places (226); S3's own-row maps (87) and field sprite sheets (101) that
+  the boot rows don't use and S2's map doesn't share would take 188 more: 1,420 entries, which fit after `_2T02D2`
+  (from 0x0020BC10 there is room for 1,449). Needs 1ST built with the table's place (banks.h's `BANK_DIR_RAML` made
+  overridable, as `cart1st` builds it with `BANK_DIR_ON_CART`) and the layer's entry count to match. Risk: the engine
+  keys behaviour on the battle map's file id (game state +0x1A: X014's combat stage and scenery, `x014_stage_of`,
+  `x014_scenery_init`, x014.c's `== 0x1AC`; X013's snow textures, snow_textures.h): an S2 map in an S3 map's place could
+  take S3's (to check: what S2's swapped X014 keys on). The sprite-sheet places alone give 1,507 entries: not enough.
+- *C. B with the sprite sheets only, and the bank laid out tighter (recommended to ask about).* X003 reads a context's
+  Huffman entry only for a context the bank's strings use (101 of 256, the highest 0x7A) and every part through the
+  header's pointers, so the context table can end at entry 0x7A with the trees and the block table after it: 48,140 ->
+  47,060 bytes, every one of the 2,713 strings decoding the same (Work/tmp/builderq/compact.py). The table after it then
+  holds about 1,540 entries; with the 101 sprite-sheet places S2 needs 1,508 (380 bytes to spare). Cost: banks_build
+  (the tighter layout at the image step, the sprite-sheet places, the table's place, a 1ST build), banks.h, and
+  tools/text/x5lib.py's reader (it reads all 256 entries; it would take only the contexts reachable from context 0).
+  Checks: each of the 101 S3 sprite sheets (ids 1,062-1,179, `X*.CHR`; a first scan of the modules' and 1ST's C and the
+  headers finds none of them on a load line) loaded by no engine code by number in the S2 bank (the binary parts and a
+  load log too),
+  the image boots without the cartridge, the Juggernaut chapter's scenes show their text, a battle won.
+- *Not possible:* a resident font for the banks (no RAM: 13.11), or text in the font's unused glyphs: the rebuilt
+  engine's name entry (X032's grids at 0x0608FDF4 / 0x0608FE78) offers kana, codes 0x86-0xFD, so names draw glyphs
+  0x80-0xFF. *D. Keep the cartridge* (today).
