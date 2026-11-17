@@ -24,6 +24,10 @@ Every other byte is the PD's own (where the PD's data differs from S3's, the PD'
     python -I tools/decomp/pd_base.py textmap                       development: S3's shared text ids -> the PD's
                                                                     (data/pd_standalone/shared_text.json; shared_strings()
                                                                     builds the shared part from the PD's own bank)
+    python -I tools/decomp/pd_base.py own [FILE ...] [--out DIR]    build time: the PD's own modules (X026, X044, X032:
+                                                                    decomp/pd) built over the PD's files -> DIR (default
+                                                                    Work/pdstand/own; HYBRID_EXTRA_CFLAGS: the switches;
+                                                                    the layer's map from Work/banks/layer)
     python -I tools/decomp/pd_base.py addrs                         development: every address in 1ST's range the C
                                                                     names, its part, the PD's shift there, and whether the
                                                                     PD-made 1ST holds S3's bytes (docs/pd_standalone_1st_addrs.csv)
@@ -282,6 +286,54 @@ def make(names, out):
     return made
 
 
+# ---- the PD's own engine modules (phase 2, 17 Nov 2026) ------------------------------------------------------------
+# X026 (Battle Mode's member selection), X044 (the polygon character viewer) and X032 (the saves with the PD's own
+# files) are the PD's, not S3's: their C (decomp/pd/x0NN.c, decomp/pd/pd.h) is linked at the PD's own addresses over the
+# PD's own file, which is the base as it is (its layout is its own) but for the data words the standalone's numbering
+# needs: OWN_ADD [address, width, delta]. Every other word of their data was checked: no 1ST address (those sit in the
+# literal pools, which the C replaces), no file id; the message ids in the C go through PDV.
+# X044 +0x7264..: the animation names' messages, X5KANSHO's own dialogue 0x86A-0x871, which the standalone's port moves
+# to S3's field family start (tools/text/x5port.py: the PD's dialogue from 0x857, S3's from 0x966: +0x10F)
+OWN = {'X026.BIN': (0x06078000, 'x026.c', []),
+       'X044.BIN': (0x06078000, 'x044.c', [(0x0607F264 + 8 * k, 4, 0x966 - 0x857) for k in range(8)]),
+       'X032.BIN': (0x06088000, 'x032.c', [])}
+
+
+def own(names, out, build=True, includes=(), c_dir=None):
+    """build time: the PD's own modules for the PD Standalone: the base (the PD's file with OWN_ADD) -> OUT/base, and the
+    C over it (tools/decomp/hybrid.py --pack: no overflow area, every function in C; HYBRID_EXTRA_CFLAGS as the caller set
+    them: the standalone's switches; INCLUDES: the folder of the layer's banks_map.h, which banks.h reads with
+    OPT_SCENARIO_BANKS; C_DIR: the C's folder, default decomp/pd here, a build copy's for banks_build) -> OUT. Returns
+    {name: path of the build}"""
+    sys.path.insert(0, HERE)
+    import hybrid
+    recipes = json.load(open(RECIPES))
+    isop, fp = disc('PD')
+    os.makedirs(os.path.join(out, 'base'), exist_ok=True)
+    built = {}
+    for n in names:
+        at, c, adds = OWN[n]
+        pd = read(isop, fp[n])
+        if hashlib.sha1(pd).hexdigest() != recipes[n]['pd_sha1']:
+            sys.exit(f'{n}: the PD file is not the one the recipe was made for (PDJP 6106979 V1.000)')
+        b = bytearray(pd)
+        for a, w, d in adds:
+            f = '>I' if w == 4 else '>H'
+            struct.pack_into(f, b, a - at, (struct.unpack_from(f, b, a - at)[0] + d) & (0xFFFFFFFF if w == 4 else 0xFFFF))
+        base = os.path.join(out, 'base', n)
+        open(base, 'wb').write(bytes(b))
+        if not build: continue
+        dst = os.path.join(out, n)
+        hybrid.build(base, at, os.path.join(c_dir or os.path.join(ROOT, 'decomp', 'pd'), c), dst, report=dst + '.txt', pack=True,
+                     includes=includes)
+        if os.path.exists(dst + '.ovl'): sys.exit(f'{n}: functions in the overflow area ({dst}.ovl): not for an image')
+        rep = open(dst + '.txt', encoding='utf-8').read()
+        if 'KEPT' in rep or 'kept original' in rep: sys.exit(f'{n}: functions kept original ({dst}.txt)')
+        built[n] = dst
+    print(f'{len(names)} of the PD\'s own modules -> {out}' + ('' if build else ' (bases only)'))
+    return built
+
+
 def verify(names, out):
     made = make(names, out)
     iso3, f3 = disc('S3')
@@ -425,11 +477,15 @@ def compare(a_dir, b_dir):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('step', choices=['make', 'derive', 'verify', 'addrs', 'textmap', 'compare'])
+    ap.add_argument('step', choices=['make', 'derive', 'verify', 'addrs', 'textmap', 'compare', 'own'])
     ap.add_argument('files', nargs='*')
     ap.add_argument('--out', default=OUT)
     a = ap.parse_args()
     if a.step == 'compare': return compare(*a.files)
+    if a.step == 'own':                      # default out: Work/pdstand/own
+        return own([f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files] or list(OWN),
+                   a.out if a.out != OUT else os.path.join(WORK, 'pdstand', 'own'),
+                   includes=[os.path.join(WORK, 'banks', 'layer')])
     names = [f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files] or FILES
     if a.step == 'derive': derive(names)
     elif a.step == 'addrs': addrs(os.path.join(ROOT, 'docs', 'pd_standalone_1st_addrs.csv'))

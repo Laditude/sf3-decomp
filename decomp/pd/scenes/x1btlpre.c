@@ -168,6 +168,12 @@ ORIG(0x0605E3C4) void f_0605E3C4(undefined4 param_1,undefined4 param_2,int param
   return;
 }
 
+/* X032's export 28 (S3's files; 29, 0x0608815C, the PD's own): the PD's X032 has two export slots more than S3's, at
+ * 0x06088150 and 0x0608815C. The port's retarget mapped the PD's 0x06088150 to 0x06088148 (inside S3's slot 27): the
+ * PD Standalone carries the PD's own X032 (decomp/pd/x032.c), so the PD's address (17 Nov 2026; the retargeted
+ * original this file is tested against still names 0x06088148 there) */
+#define X032_MODE_S3 0x06088150
+
 ORIG(0x0605E8AC) undefined4 f_0605E8AC(int param_1,undefined4 param_2,int param_3,int param_4)
 {
   word wVar1;
@@ -221,7 +227,7 @@ LAB_0605e8c4:
       uVar4 = 1;
       if (iVar3 + iVar2 < 1) {
         uVar4 = 0;
-        (*(code *)0x6088148)();
+        (*(code *)X032_MODE_S3)();
         iVar3 = (*(code *)0x60880c0)(1,0);
         iVar2 = (*(code *)0x60880c0)(0,0);
         if (iVar3 + iVar2 < 1) {
@@ -285,7 +291,7 @@ switchD_0605e976_caseD_0:
     x002_flag_clear(iVar3);
     iVar3 = iVar3 + 1;
   } while (iVar3 < 0xf0);
-  (*(code *)0x6088148)();
+  (*(code *)X032_MODE_S3)();
   (*(code *)0x6088120)();
   cVar5 = (*(code *)0x6088048)(0,8);
   if (cVar5 != -1) goto LAB_0605e9e2;

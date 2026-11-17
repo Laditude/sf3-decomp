@@ -674,6 +674,11 @@ def relink(a):
     json.dump(man, open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
     stamp(out)
     print(f'{len(man)} relinked, {len(bad)} not: {sorted(bad)}')
+    if 'standalone' in SC:                           # the PD's own engine modules (17 Nov 2026: decomp/pd X026, X044,
+        sys.path.insert(0, HERE)                     # X032 over the PD's own files, pd_base.py own), which the image
+        import pd_base                               # takes in place of S3's relinked ones: their screens and saves
+        pd_base.own(list(pd_base.OWN), os.path.join(BANKS, OPT_OUT, 'pd_own'),   # are the PD's
+                    includes=[os.path.join(NEW, 'decomp', 'include')], c_dir=os.path.join(NEW, 'decomp', 'pd'))
 
 
 # ---- the disc's plan -----------------------------------------------------------------------------------------------
@@ -1593,6 +1598,8 @@ def image_pd(a):
     for p in sorted(glob.glob(os.path.join(BANKS, OPT_OUT, 'relinked', '*.BIN'))) + ['1ST.BIN']:
         n = os.path.basename(p)
         if n in pdf: replace[n] = module_of(n); src[n] = 'our build (' + os.path.relpath(replace[n], WORK) + ')'
+    for p in sorted(glob.glob(os.path.join(BANKS, OPT_OUT, 'pd_own', 'X*.BIN'))):   # the PD's own (relink, 17 Nov 2026)
+        n = os.path.basename(p); replace[n] = p; src[n] = 'our build (' + os.path.relpath(p, WORK) + ')'
     # the text banks under S3's names: the port's (S3's numbering; the PD's own are in the PD's), by the PD file id in
     # the port file's name (_PT<id>); 1ST loads X5SAMPLE at boot, X001's combat test X5BTL99
     by_id = {f['dirindex']: n for n, f in pdf.items()}
