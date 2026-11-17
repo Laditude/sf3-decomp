@@ -40,6 +40,36 @@
 
 /* the PD's save rules (plain, to change for the PD Standalone) */
 #define SAVE_MODE           MEM8(0x0608E39C)       /* the files: 0 S3's (SFORCE3<n>), 1 the PD's (SF3_PREM) */
+/* The PD Standalone's save rules (the user, 17 Nov 2026, its question 4: "only Definitive Saves"; docs/PD_STANDALONE.md
+ * 9.2). Its saves are Definitive saves: S3's layout (0x5F18 bytes, 60 characters) and version word, a Special Battle
+ * game's 0xF332 (the PD's new game) under the PD's own name SF3_PREM_nn, as the PD keeps them apart from S3's files
+ * (by name: the hub counts its own files by name, and S3's file menus list every SFORCE3 file). The PD chooses the
+ * files by the mode byte, which the PD's X002 (at boot) and X007 (the battle's save) set with export 29; the
+ * standalone's X002 and X007 are S3's, so there the byte as loaded (0) chooses by the game: a Special Battle game
+ * (0xF332) its own files, any other S3's; export 28 sets MODE_S3_SET (S3's, chosen: the hub's import), 29 sets 1.
+ * PD_FILES: the PD's files are meant. On the PD disc (PD_DISC_LAYOUT) the PD's rule as it is. */
+#ifdef PD_DISC_LAYOUT
+#define MODE_S3_SET         0
+#define PD_FILES            (SAVE_MODE != 0)
+#else
+#define MODE_S3_SET         2
+#define PD_GAME             (MEM32(GS) == 0xF332)  /* the game state's version: a Special Battle game */
+#define PD_FILES            (SAVE_MODE == 1 || (!SAVE_MODE && PD_GAME))
+/* a file read into the save buffer that the PD Standalone doesn't take (left out of the list, export 17): among the
+ * PD's files any other than a Special Battle game's (0xF332); among S3's a Special Battle game's, and the Scenario III
+ * backup data (X1F3BKUP's file: scenario 3's version at S3's opening, scene 0x2B, where no game is saved); with
+ * DEF_SAVE_MARK(s) defined (how a Definitive build marks its saves: not decided, the user's question), every file
+ * without it (an original disc's) */
+#define S_VERSION(s)        MEM32((s) + 8)
+#define S_SCENE(s)          MEM16((s) + 28)        /* the game state's +0x10 */
+#ifdef DEF_SAVE_MARK
+#define S_UNMARKED(s)       (!DEF_SAVE_MARK(s))
+#else
+#define S_UNMARKED(s)       0
+#endif
+#define S_REFUSED(s)        (PD_FILES ? S_VERSION(s) != 0xF332 : S_VERSION(s) == 0xF332 || \
+                             (S_VERSION(s) >> 4 == 0xF33 && S_SCENE(s) == 0x2B) || S_UNMARKED(s))
+#endif
 #define NAME_S3             0x06088168             /* "SFORCE3X": S3's names, <n> the scenario at +7 */
 #define NAME_PD             0x06088174             /* "SF3_PREM": the PD's, "_nn" after it */
 #define CMD_IMPORT          8                      /* the file menu's command for the hub: every file listed (S3's after
@@ -358,7 +388,7 @@ ORIG(0x06088180) void x032_bup_init(void)
 /* export 28: S3's files from now on (SFORCE3<n>) */
 ORIG(0x060881EC) void x032_mode_s3(void)
 {
-    SAVE_MODE = 0;
+    SAVE_MODE = MODE_S3_SET;
 }
 
 /* export 29: the PD's own files from now on (SF3_PREM_nn) */
@@ -478,7 +508,7 @@ ORIG(0x060884D8) s32 x032_count_files(s32 dev, s32 n)
 {
     u8 dir[36], name[12];
     s32 r;
-    if (SAVE_MODE) {
+    if (PD_FILES) {
         x032_strcpy(name, NAME_PD);
         name[8] = 0;
     } else {
@@ -523,7 +553,7 @@ ORIG(0x060885A0) u8 **x032_list(s32 n)
     s32 dev = 0, code = 10, cnt, j, k = 0, c, m, v, i, best, o;
     for (i = 0; i <= 79; i++)
         RECS[i * 76] = 0;
-    if (SAVE_MODE) {                                /* the PD's files: no version check */
+    if (PD_FILES) {                                /* the PD's files: no version check */
         x032_strcpy(name, NAME_PD);
         name[8] = 0;
         n = 0;
@@ -548,6 +578,12 @@ ORIG(0x060885A0) u8 **x032_list(s32 n)
                 s1st_debug_print(0x06088584, 0, 5);
                 MEM8(PD_1ST(0x06023A10)) = 1;
             }
+#ifndef PD_DISC_LAYOUT
+            if (!v && S_REFUSED(s)) {               /* the PD Standalone: only Definitive saves (above) */
+                s1st_frame_wait(1);
+                continue;
+            }
+#endif
             d = (u8 *)DIR + j * 36;
             if (v || (n && (MEM32((u8 *)MEM32(SAVE_BUF) + 8) & ~15) != 0xF300 + (n << 4))) {
                 BROKEN[dev] = BROKEN[dev] + 1;
@@ -832,7 +868,7 @@ ORIG(0x06089044) u8 *x032_free_name(s32 dev, s32 n)
 {
     u8 dir[36];
     s32 len, a, b;
-    if (SAVE_MODE)
+    if (PD_FILES)
         x032_strcpy(NEW_NAME, NAME_PD);
     else {
         x032_strcpy(NEW_NAME, NAME_S3);
@@ -1630,7 +1666,7 @@ ORIG(0x0608A698) s32 x032_files_tally(s32 size, s32 n)
         FILES[0] = x032_count_files(0, n);
     if (!b)
         FILES[1] = x032_count_files(1, n);
-    if (SAVE_MODE)
+    if (PD_FILES)
         FILES[2] = FILES[0] + FILES[1];
     else
         FILES[2] = FILES[0] + FILES[1] + FILES[2];

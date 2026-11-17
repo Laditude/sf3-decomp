@@ -855,36 +855,44 @@ ORIG(0x060791EC) void x044_anim_keys(void)
 
 /* the model's animations: 48, 96, 0x80 (spells), 64 (a character's attack; 80 for those with NO_ATTACK; character
  * 52 twice; a monster model's 64, or its 80 when its row's +2 is set), 16, 32 (0 when none); the spells (0x80, 0x90,
- * 0xA0, 0xF0) it has; their window */
+ * 0xA0, 0xF0) it has; their window. (17 Nov 2026: the model and the counts held in locals, written at the end, for the
+ * standalone's packed build, where the function had to fit its own slot: the original reads MODEL again for each
+ * look-up and counts in memory; X014's look-up changes neither, so the result is the same) */
 ORIG(0x060793D0) void x044_anims_make(void)
 {
     u8 *m;
+    s16 *a, *b;
+    s32 n, k;
 
     if (ANIM_WIN) return;
     ANIM_SEL = 0;
-    ANIM_N = 0;
-    if (x014_anim_find((u8 *)MODEL, 48)) ANIMS(ANIM_N++) = 48;
-    if (x014_anim_find((u8 *)MODEL, 96)) ANIMS(ANIM_N++) = 96;
-    if (x014_anim_find((u8 *)MODEL, 0x80)) ANIMS(ANIM_N++) = 0x80;
     m = (u8 *)MODEL;
+    a = &ANIMS(0);
+    n = 0;
+    if (x014_anim_find(m, 48)) a[n++] = 48;
+    if (x014_anim_find(m, 96)) a[n++] = 96;
+    if (x014_anim_find(m, 0x80)) a[n++] = 0x80;
     if (!(*(s16 *)(m + 70) & 0x2000)) {
         if (!NO_ATTACK(*(s16 *)(m + 68))) {
-            if (x014_anim_find(m, 64)) ANIMS(ANIM_N++) = 64;
-            if (*(s16 *)(MODEL + 68) == 52) ANIMS(ANIM_N++) = 64;
+            if (x014_anim_find(m, 64)) a[n++] = 64;
+            if (*(s16 *)(m + 68) == 52) a[n++] = 64;
         } else if (x014_anim_find(m, 80))
-            ANIMS(ANIM_N++) = 80;
+            a[n++] = 80;
     } else if (x014_anim_find(m, 64)
-               || (x014_anim_find((u8 *)MODEL, 80) && MONSTERS[(*(s16 *)(MODEL + 70) - 0x2000) * 76 + 2]))
-        ANIMS(ANIM_N++) = 64;
-    if (x014_anim_find((u8 *)MODEL, 16)) ANIMS(ANIM_N++) = 16;
-    if (x014_anim_find((u8 *)MODEL, 32)) ANIMS(ANIM_N++) = 32;
-    if (!ANIM_N) ANIMS(ANIM_N++) = 0;
+               || (x014_anim_find(m, 80) && MONSTERS[(*(s16 *)(m + 70) - 0x2000) * 76 + 2]))
+        a[n++] = 64;
+    if (x014_anim_find(m, 16)) a[n++] = 16;
+    if (x014_anim_find(m, 32)) a[n++] = 32;
+    if (!n) a[n++] = 0;
+    ANIM_N = n;
     SUB_SEL = 0;
-    SUB_N = 0;
-    if (x014_anim_find((u8 *)MODEL, 0x80)) SUBS(SUB_N++) = 0x80;
-    if (x014_anim_find((u8 *)MODEL, 0x90)) SUBS(SUB_N++) = 0x90;
-    if (x014_anim_find((u8 *)MODEL, 0xA0)) SUBS(SUB_N++) = 0xA0;
-    if (x014_anim_find((u8 *)MODEL, 0xF0)) SUBS(SUB_N++) = 0xF0;
+    b = &SUBS(0);
+    k = 0;
+    if (x014_anim_find(m, 0x80)) b[k++] = 0x80;
+    if (x014_anim_find(m, 0x90)) b[k++] = 0x90;
+    if (x014_anim_find(m, 0xA0)) b[k++] = 0xA0;
+    if (x014_anim_find(m, 0xF0)) b[k++] = 0xF0;
+    SUB_N = k;
     ANIM_WIN = x003_export2(60, 0xD4, 80, 16, 0);
     x044_anim_name(ANIM_WIN, ANIMS(ANIM_SEL));
 }
