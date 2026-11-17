@@ -25,7 +25,8 @@
  * (80 x 0x74 bytes from 0x060FA000, ends 0x060FC440; X005 clears and walks exactly those 80) and below the master stack
  * (from 0x060FFC00 down; its deepest word in 1,600 saved states of S3's engine 0x060FEC60: stack memory keeps what was
  * pushed and only 1ST's boot marks were there before, so a state shows the deepest point since power-on), 9.5 KB below
- * that. Until 17 Nov the block was at 0x060F8400, inside the draw-job queue's reach: the queue (from 0x060EE228, up to
+ * that; the Extended specials and monster list blocks follow it (to 0x060FE208, RAM_SLACK.md's register). Until 17 Nov the
+ * block was at 0x060F8400, inside the draw-job queue's reach: the queue (from 0x060EE228, up to
  * SGL's matrix stack at 0x060F9DA8) reached 0x060F899C in Definitive S2's battle 77, round 7 (a battle cutscene, X022 in
  * X012's place), wrote the masks non-zero and X006 called 0x06075218 inside X022. The state and masks are written in the
  * field too, by X006 at a map's start and at each refresh request. */

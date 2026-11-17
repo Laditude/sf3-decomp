@@ -56,7 +56,10 @@ void p_load(void)                          { spec_block_load(); }
 PAIRS = (('p_of', 'p_of_ref'), ('p_slot', 'p_slot_ref'), ('p_eq', 'p_eq_ref'), ('p_weapon', 'p_weapon_ref'),
          ('p_set', 'p_set_ref'), ('p_setw', 'p_setw_ref'), ('p_name', 'p_name_ref'))
 # the specials block (registry_specials.h): its place, size, the per-character part, the rows, the zero row; X013's table A
-BLOCK, BLOCK_BYTES, CHAR_HI, ROWS, NO_ROW, TABLE_A = 0x060F7600, 0x0E00, 0x0C80, 32, 24, 0x06086D18
+BLOCK = int(__import__('re').search(r'define SPEC_BLOCK_ADDR\s+(0x[0-9A-Fa-f]+)',
+            open(os.path.join(ROOT, 'decomp', 'include', 'registry_specials.h')).read()).group(1), 16)
+BLOCK_BYTES, CHAR_HI, ROWS, NO_ROW, TABLE_A = 0x0E00, 0x0C80, 32, 24, 0x06086D18
+BLOCK_PAGE = BLOCK & ~0xFFF                          # the block's pages, mapped (cleared, as the loader leaves it)
 LOAD_PART, CLEAR_WORDS = 0x06012510, 0x0601706C      # the two 1ST calls of spec_block_load, stubbed in loader_cases
 
 
@@ -102,7 +105,7 @@ def run_cases(obj, work, opt):
     cpu.map(0x06000000, 0x2000, img)
     cpu.map(0x06010000, 0x1000)
     cpu.map(0x060FF000, 0x1000)
-    cpu.map(0x060F7000, 0x2000)                          # the specials block's place, cleared (as the loader leaves it)
+    cpu.map(BLOCK_PAGE, 0x2000)                          # the specials block's place, cleared (as the loader leaves it)
     rec = 0x06010000
     bad = []
 
@@ -205,7 +208,7 @@ def loader_cases(obj, work, file_id):
     bad = []
     for name, head in (('a block', (0x5350424B, 1)), ('another version', (0x5350424B, 2)), ('no magic', (0x19670704, 1))):
         cpu = SH2()
-        cpu.map(0x06000000, 0x2000, img); cpu.map(0x060FF000, 0x1000); cpu.map(0x060F7000, 0x2000)
+        cpu.map(0x06000000, 0x2000, img); cpu.map(0x060FF000, 0x1000); cpu.map(BLOCK_PAGE, 0x2000)
         cpu.write_bytes(BLOCK, b'\x5a' * BLOCK_BYTES)
         loads = []
 

@@ -39,7 +39,8 @@ import ext_specials_class_test as ect
 from common import disc
 
 BASE = 0x06036800
-BLOCK = 0x060F7600                                        # registry_specials.h SPEC_BLOCK_ADDR
+BLOCK = int(__import__('re').search(r'define SPEC_BLOCK_ADDR\s+(0x[0-9A-Fa-f]+)',
+            open(os.path.join(ROOT, 'decomp', 'include', 'registry_specials.h')).read()).group(1), 16)   # registry_specials.h SPEC_BLOCK_ADDR
 STACK, BUF, RAW = 0x060FFFF0, 0x06201000, 0x06202000
 A_MSG_TO, A_EXPAND, A_OPEN, A_CODE = 0x06039C94, 0x060398B4, 0x060392F0, 0x060392CC
 A_ARGS_CLEAR, A_ARG_SET, A_PRINT_MSG, A_PRINT_CODES = 0x060397D4, 0x060397F8, 0x060390B0, 0x06038F88

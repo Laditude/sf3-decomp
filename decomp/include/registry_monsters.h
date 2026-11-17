@@ -116,16 +116,17 @@ static inline const u8 *mon_bank_row(const u8 *bank, u16 id)
  * are read all through the battle, so x012_battle_deploy copies the columns into a RESIDENT block, MON_LOOK_ADDR: header
  * {u32 'MLOK', u16 count, u16 0}, then `count` MonLook rows sorted by the base type id (a binary search).
  *
- * WHERE the block lives (decided 15 Nov 2026, WIDE_MONSTER_IDS.md phase 5 row): 0x060F9000-0x060F9600, 1,536 bytes for the
- * 1,288 used. It is the top of the slack between 1ST's boot module X001 (0x060F6000-0x060F66E8, boot only) and SGL's matrix stack (base 0x060F9DA8, which grows upward): nothing is loaded there, 1ST's stack marks
- * (one word every 256 bytes from 0x060F7000, read only from 0x060FA000 up by the debug stack check) are the only
- * content, and the draw-job queue (from 0x060EE228, unbounded) peaked at 0x060F55F8 over 151 battles of the four
- * scenarios and at 0x060F6E40 in the highest cutscene, so the block is 14 KB above any battle's queue and 8 KB above that cutscene's. The earlier
- * provisional place (0x060F1000) is INSIDE the queue: it was zero in one battle only, and a normal S3 battle's queue
- * reaches 0x060F30E8. Proof (tools/decomp/look_addr_watch.py): over S3 battles with combat scenes and spells nothing writes
- * 0x060F6700-0x060F9DA8, and the state sets' battles hold only zeros there (look_addr_scan.py). Do not move it down below 0x060F7000 without the watch again. */
+ * WHERE the block lives (17 Nov 2026; docs/RAM_SLACK.md's register): 0x060FD540-0x060FDB3F, 1,536 bytes for the 1,508 used
+ * (8 + 75 rows of 20), above X005's object pool (80 x 0x74 bytes from 0x060FA000, ends 0x060FC440), after the Magic Range
+ * Display's block and the specials block, below the name block; the master stack's deepest word seen (0x060FEC60) is
+ * 2.6 KB above the name block's end. From 15 Nov to 17 Nov 2026 it was 0x060F9000-0x060F95FF, the top of the space between
+ * X001 (boot only) and SGL's matrix stack, which is not slack: it is the draw-job queue's (from 0x060EE228, unbounded),
+ * which went over all of it in Definitive S2's battle 77 (16 Nov 2026: a cutscene task calling S3's say_at for S2's actor
+ * getter re-entered the frame's task pass; RAM_SLACK.md, ENGINE_NOTES "The draw-job queue overflows in a battle
+ * cutscene"); the original game lets the queue grow up to the matrix stack (the highest seen in play, 0x060F6E40, is S3's
+ * X1DESU02), so no mod's data may live there. The earlier provisional place (0x060F1000) was inside the queue too. */
 #ifndef MON_LOOK_ADDR
-#define MON_LOOK_ADDR           0x060F9000
+#define MON_LOOK_ADDR           0x060FD540
 #endif
 #define MON_LOOK_MAGIC          0x4D4C4F4Bu             /* 'MLOK' */
 #define MON_LOOK_MAX            75                      /* at least a bank's rows (tools/data/monsters.py BANK_ROWS_MAX, 73), so no row's look is dropped */
@@ -257,25 +258,28 @@ MON_INL void mon_look_load(const u8 *bank)
  *   block  {u32 'MNAM', u16 count, u16 0 (the empty text, which a name not found returns)}, then count entries of 36 bytes:
  *          {u16 id, u16 0, u16 codes[16]} (at most 15 characters and the 0), in the bank's order
  * The bank carries them: header +14 is the names' offset (0 = none; phase 4's value), there {u16 count, u16 0, entries as above}.
- * x012_battle_deploy copies up to MON_NAME_MAX entries when it copies the look columns (mon_bank_load). The block sits in the
- * look block's place: 0x060F9600-0x060F9CC8, in the zero run 0x060F7600-0x060F9D00 of every battle state (phase 5's scan) and
- * below SGL's matrix stack (0x060F9DA8). */
+ * x012_battle_deploy copies up to MON_NAME_MAX entries when it copies the look columns (mon_bank_load). The block follows the
+ * look block: 0x060FDB40-0x060FE207 (17 Nov 2026, docs/RAM_SLACK.md; until then 0x060F9600-0x060F9CC7, inside the draw-job
+ * queue's space, as the look block above). */
 #define MON_NAME_MARK           0x6400                  /* the first mark message; the id is msg - this */
 #define MON_NAME_SPAN           MON_COUNT_WIDE          /* 1024 ids: one limit with MON_COUNT (a change of it moves the mark range) */
 #define MON_NAME_FIRST          MON_COUNT_REFERENCE     /* the first id whose name is a mark (the original's table ends here) */
 /* the item marks end at 0x63FF (x003.c ITEM_MARK); the name marks must not run into them or past the next message range */
 _Static_assert(MON_NAME_MARK >= 0x6400 && MON_NAME_MARK + MON_NAME_SPAN <= 0x6800, "the monster name marks overlap another mark range");
 #ifndef MON_NAME_ADDR
-#define MON_NAME_ADDR           0x060F9600
+#define MON_NAME_ADDR           0x060FDB40
 #endif
 #define MON_NAME_MAGIC          0x4D4E414Du             /* 'MNAM' */
 #define MON_NAME_MAX            48
 #define MON_NAME_ROW            36
 #define MON_NAME_CODES          16
-/* compile-time layout checks (15 Nov 2026 review): the look block ends before the name block, the name block before SGL's matrix
- * stack (base 0x060F9DA8, growing upward); a larger MON_LOOK_MAX or MON_NAME_MAX that no longer fits fails the build */
+/* compile-time layout checks (15 Nov 2026 review; the ranges of docs/RAM_SLACK.md's register since 17 Nov 2026): the look block
+ * starts after the specials block (registry_specials.h, to 0x060FD540) and ends before the name block, the name block by
+ * 0x060FE208 (the register's end of the blocks: 2.6 KB below the master stack's deepest word seen, 0x060FEC60); a larger
+ * MON_LOOK_MAX or MON_NAME_MAX that no longer fits fails the build */
+_Static_assert(MON_LOOK_ADDR >= 0x060FD540, "the look block runs into the specials block");
 _Static_assert(MON_LOOK_ADDR + 8 + MON_LOOK_MAX * sizeof(MonLook) <= MON_NAME_ADDR, "the look block runs into the name block");
-_Static_assert(MON_NAME_ADDR + 8 + MON_NAME_MAX * MON_NAME_ROW <= 0x060F9DA8, "the name block runs into SGL's matrix stack");
+_Static_assert(MON_NAME_ADDR + 8 + MON_NAME_MAX * MON_NAME_ROW <= 0x060FE208, "the name block left its range in docs/RAM_SLACK.md");
 /* the message of a monster type's name */
 #define MON_NAME_MSG(id)        ((id) < MON_NAME_FIRST ? (id) + 0x648 : (id) + MON_NAME_MARK)
 #define MON_NAME_IS(msg)        ((u32)((msg) - MON_NAME_MARK) < MON_NAME_SPAN)

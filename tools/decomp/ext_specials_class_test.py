@@ -39,7 +39,8 @@ from common import disc
 
 STATES = 'E:/RetroArch-Win64/states/Beetle Saturn/GS-9203_V1.001.state'
 BASES = {'X002': 0x0602A000, 'X003': 0x06036800, 'X013': 0x06080000, 'X031': 0x0604C800, 'X033': 0x06078000}
-BLOCK = 0x060F7600                                           # registry_specials.h SPEC_BLOCK_ADDR
+BLOCK = int(__import__('re').search(r'define SPEC_BLOCK_ADDR\s+(0x[0-9A-Fa-f]+)',
+            open(os.path.join(ROOT, 'decomp', 'include', 'registry_specials.h')).read()).group(1), 16)   # registry_specials.h SPEC_BLOCK_ADDR
 CHARS, MONS, REC = 0x06033BE0, 0x060312A0, 0xB0
 SP = 0x060FF400
 WEAPON_SLOT, WEAPON_SKILL = 0x0602A300, 0x0602A27C          # X002 exports 64, 53
