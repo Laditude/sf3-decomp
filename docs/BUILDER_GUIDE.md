@@ -194,7 +194,16 @@ kept.
 Definitive S1 from the English translation's images has it (16 Nov 2026). The original Japanese Scenario 3 disc's text
 banks are longer, and so is one of Scenario 2's own (the translation's `_2T02D2`), so those builds put the table on the
 4 MB RAM cartridge: the build makes the main program for that and says so in its log ("play it with the cartridge
-in"). The plan doesn't know this yet: it still says no cartridge (a known gap).
+in"). The plan doesn't know this yet: it still says no cartridge (a known gap). The image's build record says whether
+it needs the cartridge (`needs_cart`), and **Check it boots** runs with the cartridge in only then (`boot_check.py
+--cart none|4mb` sets it by hand).
+
+*Scenario Two without the cartridge* (the user, 16 Nov 2026: "the standalones should ideally be playable without a RAM
+cart, so if there are stable ways to get around this then that would be ideal"): not done yet. The one bank that is
+too long (`_2T02D2`, Scenario 2's text for the Juggernaut chapter: battles 227-229 and five scenes around them) can't
+be cut down safely by guesswork, and the ways that would work change how the disc's files are numbered or laid out;
+the options and what each costs are in `SCENARIO_BANKS.md` 14 ("Definitive S2 without the cartridge") and are the
+user's to choose. Scenario One's standalone runs without the cartridge.
 
 **When an engine part has no room**, the build stops with the layout's own figures and the items to turn off, for
 example "X013 (Battle results): its code needs 25,190 bytes where 25,072 are free. X013 (Battle results) has no room for
