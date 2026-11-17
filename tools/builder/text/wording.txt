@@ -949,6 +949,7 @@ msg.codespace.over_all	{unit} ({name}) has no room for all the code your choices
 msg.codespace.over_core	{unit} ({name}) has no room even for Core's own changes. That is a problem in the project, not in your choices; the build will say for sure.
 msg.codespace.over_one	{unit} ({name}) has no room for all the code your choices add. Turning off one of these makes room: {items}.
 msg.codespace.over_this	{unit} ({name}) has no room for all the code your choices add. Turning off {items} makes room.
+msg.codespace.scene_file	{disc} scene
 msg.codespace.unit.1ST	Main program
 msg.codespace.unit.X001	Boot
 msg.codespace.unit.X002	Game state
@@ -1089,6 +1090,7 @@ msg.plan.no_ram_cartridge_needed	No RAM cartridge needed.
 msg.plan.not_needed	Not needed
 msg.plan.not_used	Not used
 msg.plan.note_shown_once_your_slot_disc	{note} Shown once your {slot} disc is found.
+msg.plan.off_because_needs	off: it needs {needed}, which isn't chosen. It turns on again when you choose it.
 msg.plan.on_because_why	on because {why}
 msg.plan.parked_waiting_on_something_else	parked: waiting on something else
 msg.plan.region	Region
@@ -1262,6 +1264,10 @@ ui.codespace.n_parts_changed	Your choices add code to {count} engine parts.
 ui.codespace.n_parts_changed_one	Your choices add code to {count} engine part.
 ui.codespace.n_parts_full	{count} engine parts have no room for your choices.
 ui.codespace.n_parts_full_one	{count} engine part has no room for your choices.
+ui.codespace.n_scenes_changed	Your choices add code to {count} scene files.
+ui.codespace.n_scenes_changed_one	Your choices add code to {count} scene file.
+ui.codespace.n_scenes_full	{count} scene files have no room for your choices.
+ui.codespace.n_scenes_full_one	{count} scene file has no room for your choices.
 ui.codespace.no_room	no room
 ui.codespace.no_room_tip	{unit} ({name}) has no room for all the code your choices add.
 ui.codespace.not_measured	No measurements, so the engine's code space can't be shown here. The build still checks it.
@@ -1271,6 +1277,8 @@ ui.codespace.out_of_date_tip	The measurements of {count} engine parts are older 
 ui.codespace.relinked	checked during the build
 ui.codespace.relinked_estimate_note	An estimate for this template's own layout: Scenario 1 and 2 builds lay the engine out afresh, and these figures come from measuring a real layout of it. The build checks each part's room itself.
 ui.codespace.relinked_tip	This template lays the engine out afresh, and this copy of the builder has no measurement of that layout, so there are no bars. The build checks each engine part's room itself and, if one is full, stops and names what to turn off. Nothing is turned off for you.
+ui.codespace.scene_files	Scene files
+ui.codespace.scene_files_tip	A scene file (one place or event of the story) has its own room for code, like an engine part. Only the scene files your choices add code to are shown: for most choices there are none. An estimate from measurements of each file: the build has the final word.
 ui.codespace.show_all	Show all {count}
 ui.codespace.show_fewer	Show the fullest only
 ui.codespace.spare_used	spare used
@@ -1489,6 +1497,7 @@ ui.modinfo.note	Note
 ui.modinfo.nothing_it_needs_nothing_and_nothing	Nothing: it needs nothing and nothing clashes with it.
 ui.modinfo.nothing_to_apply_it_stays_on	Nothing to apply: it stays on in every build.
 ui.modinfo.off	(off)
+ui.modinfo.off_by_itself	{name} is on by default, but it can't work without what it needs, so it stays off until that is chosen. Nothing else has to change.
 ui.modinfo.off_nothing_needs_it	Off: nothing needs it
 ui.modinfo.off_nothing_needs_it_right_now	Off: nothing needs it right now
 ui.modinfo.off_turn_it_on	(off: turn it on)
@@ -1527,6 +1536,7 @@ ui.mods.add_a_custom_mod	Add a custom mod
 ui.mods.add_custom_mod	Add Custom Mod
 ui.mods.adds	Adds
 ui.mods.all	All
+ui.mods.auto_off	auto: off
 ui.mods.automatic_auto	Automatic: {auto}
 ui.mods.automatic_it_turns_on_when_a	Automatic: it turns on when a mod needs it
 ui.mods.away_items_that_don_t_suit	{away} items that don't suit {name} are hidden.
