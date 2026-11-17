@@ -18,6 +18,7 @@ facts and its state, so that a fresh session can carry on.
 | 7. S1 (the user, 16 Nov: "the Bestiary for all games"): the data tool per scenario (`--scenario S1/S2/PD`), S1's lists made | done | 8931e3a |
 | 7b. S1's way in (the user, 16 Nov: "place a bookcase with bestiary on the back in the same place as it is in S3"): S3's bookcase put into S1's HQ map at S3's cells in place of two crates, its back opening the Bestiary through X008 (S1's talk tables have no entry for it); `banks_build.py` adds S1's own Bestiary file and the map; Definitive S1 built and tested (below, "S1") | done | aa6c3f8 and the commit "HQ Bestiary, S1: Definitive S1 built and tested" |
 | 7c. S1 (the user, 16 Nov, verbatim below, "S1"): the bookcase's front opens the Bestiary too (until S1 has records); S1's chapters in alphabetical order (`--order`, S1's default); every S1 monster checked against the placement tables and the scene C (no list change: the 35 rows no battle places were never listed) | done | 1101672 and the commit "HQ Bestiary, S1: the front and the alphabetical lists tested ..." |
+| 7d. Every scenario's chapters alphabetical (the user, 17 Nov 2026, verbatim: "Move to alphabetical"): `--order name` the default for S3, S2 and the PD too (below, "Alphabetical") | done | the commit "HQ Bestiary: every scenario's chapters alphabetical ..." |
 | 8. S2 (Definitive S2, on S3's engine): its 13 HQ scenes, its block and map, the bank's swap (`banks_build.py`), the overlay's bank alias pairs and its two internal calls placed per build; tested (below, "S2") | done | 06075c9 |
 | 9. The PD: its list made (`--scenario PD`); no HQ: **the user's design call** (below, "The PD"); the PD Standalone doesn't boot yet | list done, the way in waits | the commit "HQ Bestiary for all games, the PD ..." |
 
@@ -100,7 +101,7 @@ in `Work/tmp/bestiary/base_default` and `base_packed`.
 | Names, spell / item / special names, descriptions, the record's labels | the scene's text bank (shared part: monsters 0x648 + id, spells 0x4D2, items 0x51C, specials 0x71B, types 0x81B, spell text 0x35C, item text 0x3A6; tabs 0x99-0x9B, stats 0x9D-0xA2, 0xA8 MAGIC, 0xA9-0xAE the elements, 0xAF / 0xB0 / 0xB1, 0xBA power) | run time |
 | Portrait | X017's FACE64M groups (`x017_npc_face`'s list at 0x0608E8C8), drawn by X017 export 7 | when the cursor rests |
 | Spell levels' marks, icons | X017 (`x017_marks`, `x017_icon`), X021's icon tables, ITEM_CG.DAT at 0x002D0000 | run time |
-| Chapters, their entries in level order (S1: by name, `--order`), each entry's battles | the data tool, from the placement tables (`Work/data/merged/battle_units.csv`, `battle_extra_sets.csv`), the scene table (battle ids), the monster rows (levels, HP) and the title cards | build time |
+| Chapters, their entries in name order (every scenario; `--order level` the earlier order), each entry's battles | the data tool, from the placement tables (`Work/data/merged/battle_units.csv`, `battle_extra_sets.csv`), the scene table (battle ids), the monster rows (levels, HP) and the title cards | build time |
 
 Movement names ("keep the data's movement names"), the WEAK TO words and the mockups' headings are the overlay's own
 ASCII strings (X003 export 16 draws them in the bank's font, which has Latin upper and lower case on the JP disc too).
@@ -243,7 +244,15 @@ S1's lists (`--scenario S1`): 6 chapters (the cards end them after battles 105, 
 the same name, as Masked Monk's, Refugee's and Thief's rows, then as the level order). S1's default is `name`, the
 others' `level`, so the builder's S1 block comes alphabetical and S3's, S2's and the PD's blocks, listings and json
 stay byte-identical; `--scenario S1 --order level` gives the earlier S1 block byte for byte. Same entries, same 468
-bytes; only the order within each chapter moves. The names are monsters.csv's (message monsters + id of the scenario's
+bytes; only the order within each chapter moves.
+
+**Every scenario alphabetical** (17 Nov 2026, the user, verbatim: "Move to alphabetical"): `name` is now every
+scenario's default (S3, S2 and the PD as S1), so the builder's and `banks_build.py`'s blocks come alphabetical; `--order
+level` gives each scenario's earlier block byte for byte. Checked against the tool before the change (scratch
+`Work/tmp/s2round3/best_*`): S1's block, listing and json byte-identical; S3 456 bytes (11/15/10/27/13/16/20), S2 506
+(20/12/18/28/17/26), the PD 106 (32): the same entries in each chapter with the same battles, the same sizes, the
+chapter ends and title cards the same, only the order within each chapter moves (108, 115 and 31 entries in another
+place), each chapter in name order (case ignored). The names are monsters.csv's (message monsters + id of the scenario's
 disc); the port's S1 text banks hold the same names at 0x648 + id, the message the overlay draws (40 banks of
 Work/port/S1bank/mod checked, 142 names each: no difference).
 
@@ -331,8 +340,8 @@ checked before any "met" rule shares the flags.
 - S3, Definitive S2 and Definitive S1 (the PD: the user's call). In S1 the bookcase's front opens the Bestiary too, until
   S1 has records (the user's redesign of the bookcase, 16 Nov 2026). On the JP disc the game's words are Japanese and the
   mockups' own words English (code text).
-- The order: S1's chapters alphabetical, S3's, S2's and the PD's by level (the user asked alphabetical for S1; the others
-  are the user's to choose: `--order name` makes them so).
+- The order: every scenario's chapters alphabetical (the user: S1 on 16 Nov 2026, S3, S2 and the PD on 17 Nov 2026,
+  "Move to alphabetical"); `--order level` makes the earlier level order.
 - Definitive S2's WEAK TO reads X013's creature lists, which the S2 bank leaves as S3's (S3's ids): its battles use the
   same lists by id (MONSTER_BANKS.md), so the record shows what the engine does, not S2's own disc.
 - Long translated names reach the list's right edge (S2's "Elbesem Temple Core").
