@@ -71,12 +71,34 @@ overlap. Add a row before using a range; keep the rows sorted by address.
 - Known content: X001 (boot only, to 0x060F66E8); 1ST's stack-check marks every 256 bytes from 0x060F7000 (written once at
   boot, read only from 0x060FA000 up by the debug check). No mod's data may live from 0x060EE228 to 0x060FC43F.
 
+## Work RAM-L (0x00200000 - 0x002FFFFF): no stable range (17 Nov 2026)
+
+- Looked for: a home for the larger specials block (the optional Tweak: 45 more named rows, about 1,890 B more;
+  `EXTENDED_SPECIALS.md` 3.5), in S3's engine as S3, Definitive S1 and Definitive S2 run it.
+- Method: 1ST's start clears all of work RAM-L, so a byte that is not zero in a saved state was written since power-on.
+  `Work/tmp/raml/lscan.py` (64-byte blocks, the scene) and `lscan2.py` (each 256-byte block's content) over 1,708 states
+  of S3's engine, no SF3X state: the 879 scene states of the translated S3 (`Work/runs/scenes`), 364 of S3JP
+  (`Work/states/s3jp`), 354 Definitive S1 / S2 states (`Work/banks/test` without the unified reference), 55 of
+  `Work/tmp/s2rules`, 30 of `Work/tmp/drawq`, the user's 26 S3 V25.1 states.
+- **Result: no 256-byte run is zero in all of them**, and no block holds one content in all (nothing written once at
+  boot and kept). Zero in every state of S3's own play only: 0x0020B400-0x0020FFFF, past the translation's text banks,
+  which is GFS's directory table in every build with the scenario layer (Definitive S1 from 0x0020B400, Definitive S2
+  from 0x0020B800, the PD Standalone) and the Japanese banks' in a build on that text (`SCENARIO_BANKS.md` 13.5, 13.11);
+  and 0x00201D00-0x00201FFF, inside every text bank (written with each). The least used run, 0x00291440-0x00291FFF
+  (non-zero in 33 states), is the map file's header area: each map load writes 0x00290000-0x00291FFF (`DATA_FORMATS.md`
+  6e.1). The places between known areas are busy: 0x002CF200-0x002CFFFF (after the tile-attribute map) non-zero in
+  1,615 states, 0x002E7880-0x002E7FFF (after ITEM_CG.DAT) 1,492, 0x002FD200-0x002FFFFF 1,437, 0x0028E600-0x0028FFFF
+  (under the party's sprite sets) 1,391, 0x0024A680-0x0024AFFF 1,269.
+- No write watch was run: a watch can only add writers, and every candidate already has some.
+- So a block past the 75 named specials has no resident place without the cartridge; the other ways are names loaded
+  when needed or a smaller name form (`EXTENDED_SPECIALS.md` 3.5: the user's choice).
+
 ## Allocations
 
 | Range | Size | Owner (switch) | Lives | Commit / status |
 |---|---|---|---|---|
 | 0x060FC500 - 0x060FC73F | 576 B | Magic Range Display (OPT_MAGIC_RANGE_DISPLAY, `decomp/include/magic_range.h`): the spell-reach bitmap (0x060FC500, 528 B), a state word (0x060FC710), 8 masks (0x060FC714), 16 glow colours (0x060FC71C), X012's key (0x060FC73C) | battle; the state, masks and key are also written in the field (x006_stream_init at a map's start, x006_request_refresh) and the masks read every frame by x006_map_colours' step (x006_ring_step) | 17 Nov 2026 (moved from 0x060F8400-0x060F863B, which the draw-job queue reaches); the write watches above |
-| 0x060FC740 - 0x060FD53F | 3,584 B | Extended specials list (OPT_EXTENDED_SPECIALS; automatic in the campaigns and standalones): the specials block (`registry_specials.h` `SPEC_BLOCK_ADDR`, `tools/data/specials_block.py`): header 0x060FC740, the rows of the specials past 255 from 0x060FC760 (8 B each), their names right after the rows (34 B each, 16 characters; with names the block holds 75 specials, without 396; X003's openings read them), the weapon specials after them (item modifier kind 22's rows, u16 each; read by `x002_recompute`), the attack animations to come (phase 4), the characters' class-special high bits 0x060FD3C0-0x060FD53F (3 B per unit id 0-0x7F). Static data: `x002_main` loads it from the disc builder's `_SPBK.BIN` (or clears it) at each start | from boot: field and battle (read by X003's helpers for X013, X033 / X031's weapon-skill level-up, X003's openings for the names, X002's recompute for kind 22) | 17 Nov 2026 (moved from 0x060F7600-0x060F83FF, which the draw-job queue reached in Definitive S2's battle 77; the same file, loader and offsets; the range checked at compile time); the write watches above. A larger block (about 45 more named rows, 1,890 B, the optional Tweak) would end about 0x060FE96A, 760 B below the deepest stack word: it does not fit here (EXTENDED_SPECIALS.md 3.5) |
+| 0x060FC740 - 0x060FD53F | 3,584 B | Extended specials list (OPT_EXTENDED_SPECIALS; automatic in the campaigns and standalones): the specials block (`registry_specials.h` `SPEC_BLOCK_ADDR`, `tools/data/specials_block.py`): header 0x060FC740, the rows of the specials past 255 from 0x060FC760 (8 B each), their names right after the rows (34 B each, 16 characters; with names the block holds 75 specials, without 396; X003's openings read them), the weapon specials after them (item modifier kind 22's rows, u16 each; read by `x002_recompute`), the attack animations to come (phase 4), the characters' class-special high bits 0x060FD3C0-0x060FD53F (3 B per unit id 0-0x7F). Static data: `x002_main` loads it from the disc builder's `_SPBK.BIN` (or clears it) at each start | from boot: field and battle (read by X003's helpers for X013, X033 / X031's weapon-skill level-up, X003's openings for the names, X002's recompute for kind 22) | 17 Nov 2026 (moved from 0x060F7600-0x060F83FF, which the draw-job queue reached in Definitive S2's battle 77; the same file, loader and offsets; the range checked at compile time); the write watches above. A larger block (about 45 more named rows, 1,890 B, the optional Tweak) would end about 0x060FE96A, 760 B below the deepest stack word: it does not fit here, nor anywhere in work RAM-L (above; EXTENDED_SPECIALS.md 3.5) |
 | 0x060FD540 - 0x060FDB3F | 1,536 B | Extended monster list (OPT_WIDE_MONSTER_IDS): the resident look block (`registry_monsters.h` `MON_LOOK_ADDR`; 8 + 75 rows of 20 B = 1,508 used; `mon_bank_load`'s first read, a 2,048-byte sector to check the bank's magic, also covers the name block's first 512 B, both rewritten at once) | battle | 17 Nov 2026 (moved from 0x060F9000-0x060F95FF, the draw-job queue's space; 68b54d9) |
 | 0x060FDB40 - 0x060FE207 | 1,736 B | Extended monster list (OPT_WIDE_MONSTER_IDS): the name block (`MON_NAME_ADDR`; 8 + 48 entries of 36 B) | battle | 17 Nov 2026 (moved from 0x060F9600-0x060F9CC7; f879668) |
 

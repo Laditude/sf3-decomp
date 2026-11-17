@@ -310,8 +310,28 @@ characters' bits (built: `SPEC_ROWS_MAX_NAMED`; 8 B a special without names: 396
 **A larger block (about 45 more named rows, an optional Tweak, 17 Nov 2026):** 45 x 42 B = 1,890 B more would end the
 blocks at about 0x060FE96A, 760 B below the master stack's deepest word seen (0x060FEC60; the deepest path is the V-blank's
 CD load job inside nested interrupt frames, about 400 B a level): too thin a margin, so it does not fit in work RAM-H's
-safe area. It needs another home (a survey of work RAM-L, or the cartridge in the builds that have one) or names kept
-per battle (`docs/RAM_SLACK.md`). The slack now has three users:
+safe area. **Work RAM-L has no stable range either** (the survey, 17 Nov 2026: no 256-byte run is zero in all 1,708
+states of S3's engine; `docs/RAM_SLACK.md` "Work RAM-L"), so the Tweak is not built. The ways left (the user's choice):
+- **A. The cartridge only.** The block on the 4 MB cartridge: 120 named past 255 take 5,072 B with the rows (plus the
+  weapon rows and the 384 B of characters' bits), all 768 named about 33 KB; work RAM-H's 3,584 B free in those builds.
+  Code: the block's address, size, cap and the characters' part's offset under the switch (`registry_specials.h`,
+  `x002_main`'s part load, `specials_block.py`); the readers stay. Costs: those builds need the cartridge (the
+  standalones are no-cartridge builds, so not there), the cartridge's RAM needs a register (GFS's table is at 0x22400000
+  on Japanese text), real hardware wants the A-bus set up before the first load (open, `SCENARIO_BANKS.md` 13.11).
+- **B. Names loaded when needed.** Every special's row resident (8 B), the names in a cache filled at each battle's start
+  with those its units can show (the monsters' specials, each force member's 12 class specials, every weapon special)
+  and in the field when the class page or the HQ Bestiary opens: with 120 rows about 60 name slots fit the present block.
+  Costs: a loader at the battle start and in the field menus (a sector read each, a buffer while it reads: X014's combat
+  area is free outside combat), an id-to-slot table in X003's name opening, a per-battle limit the battle editor shows;
+  a name not loaded shows empty, so the set must be complete. Cheaper: per scenario bank (at the layer's bank switch),
+  75 names a scenario.
+- **C. Names in bytes** (no new RAM): 18 B a name (16 one-byte codes, the 0, a pad) instead of 34, so 32 + 120 x 26 =
+  3,152 B: 120 named fit the present block beside its characters' part. Costs: X003's raw-text reader takes a byte form
+  for the specials' marks (a few instructions; X003 has 2 KB free), and only text whose names are one-byte codes (the
+  translation's ASCII): an original Japanese name has kanji codes past 255 (S3's Tail Bomb starts with 0x2D0), so a build
+  on Japanese text keeps 75. *(unproven: not built)*
+
+The slack now has three users:
 phase 4 starts with one RAM map of it (who uses which bytes, under which switch) beside `registry_monsters.h`'s note.
 
 ### 3.6 Names: a mark range (built, 16 Nov 2026)
