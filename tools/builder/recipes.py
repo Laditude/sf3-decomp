@@ -655,15 +655,23 @@ def _cached(job, kind, key, folder, build, say_cached):
         return 0
     rc = build()
     if rc or not os.path.isdir(folder): return rc
-    tmp = d + '.tmp'
-    if os.path.isdir(tmp): shutil.rmtree(tmp)
-    shutil.copytree(folder, tmp)
-    open(os.path.join(tmp, '.done'), 'w').close()
-    if os.path.isdir(d): shutil.rmtree(d)
-    os.rename(tmp, d)
-    old = sorted((os.path.getmtime(os.path.join(root, k, '.done')), k) for k in os.listdir(root)
-                 if os.path.isfile(os.path.join(root, k, '.done')))
-    for _, k in old[:-CACHE_KEEP]: shutil.rmtree(os.path.join(root, k), ignore_errors=True)
+    # keeping a copy is only a speed-up: a failure here never fails the build. The temporary copy is this process's
+    # own (17 Nov 2026: two builds storing the same key at once raced on one '.tmp' folder and the second build failed)
+    tmp = '%s.tmp%d' % (d, os.getpid())
+    try:
+        if os.path.isdir(tmp): shutil.rmtree(tmp)
+        shutil.copytree(folder, tmp)
+        open(os.path.join(tmp, '.done'), 'w').close()
+        if os.path.isfile(os.path.join(d, '.done')):
+            shutil.rmtree(tmp)                      # another build stored the same key meanwhile: keep theirs
+        else:
+            if os.path.isdir(d): shutil.rmtree(d)
+            os.rename(tmp, d)
+        old = sorted((os.path.getmtime(os.path.join(root, k, '.done')), k) for k in os.listdir(root)
+                     if os.path.isfile(os.path.join(root, k, '.done')))
+        for _, k in old[:-CACHE_KEEP]: shutil.rmtree(os.path.join(root, k), ignore_errors=True)
+    except OSError:
+        shutil.rmtree(tmp, ignore_errors=True)
     return 0
 
 

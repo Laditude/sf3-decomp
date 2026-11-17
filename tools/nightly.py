@@ -73,6 +73,10 @@ for _k in range(DRIVE_PARTS):
     STEPS[f'all_on_{_k}'] = (1, ['all_build_on'], False)
     STEPS[f'all_off_{_k}'] = (1, ['all_build_off'], False)
 STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off') for k in range(DRIVE_PARTS)], False)
+# builds that share a work folder run one after another (the first night, 17 Nov 2026: img_s1 and img_s2 raced on the
+# builder's banks_cache entry for S3, and all_build_on and img_s3 on decomp_build/S3/scenes/image); waiting only, so
+# one failing doesn't drop the next (no --if-ok)
+SERIAL = {'img_s2': ['img_s1'], 'all_build_off': ['img_s3'], 'all_build_on': ['all_build_off']}
 ORDER = ['img_s1', 'img_s2', 'img_s3', 'all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch', 'ident',
          'play_s1', 'play_s2', 'story_s3'] + [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off')] + ['all_report']
 
@@ -429,6 +433,8 @@ def queue(a):
         after = [x for x in after if x in pick]
         cmd = [PY, '-I', jobq, 'add', 'nt-' + k, '--slots', str(slots)]
         if after: cmd += ['--after', ','.join('nt-' + x for x in after)] + ([] if k == 'all_report' else ['--if-ok'])
+        elif [x for x in SERIAL.get(k, []) if x in pick]:
+            cmd += ['--after', ','.join('nt-' + x for x in SERIAL[k] if x in pick)]
         cmd += ['--', 'python', '-I', 'tools/nightly.py', 'step', '--date', date, k]
         subprocess.run(cmd, cwd=ROOT)
     print(f'\n{len(pick)} jobs queued for {date}. Next: python -I tools/jobq.py run   then   python -I tools/nightly.py summary --date {date}')
