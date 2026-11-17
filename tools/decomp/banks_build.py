@@ -48,6 +48,9 @@ rows); none of SF3X's code.
 **The specials block** (EXTENDED_SPECIALS, 16 Nov 2026): with the switch, `banks` writes `_SPBK.BIN`
 (tools/data/specials_block.py, the names from the player's discs) and `image` puts it at file SPBK_ID (1200, the same in
 S1 and S2); every stage is built with -DSPEC_BLOCK_FILE=1200 (in the run's flags and stamps), which x002_main loads.
+**The monster bank** (WIDE_MONSTER_IDS, 17 Nov 2026): with the switch, `banks` writes `_MBANK.BIN` (the scenario's battles'
+banks, keyed by their files' own monster ids: mbank_file) and `image` puts it at file MBANK_ID (1201, the same in S1 and
+S2); every stage is built with -DMON_BANK_FILE=1201 (registry_monsters.h's default, 1186, is the layer in these images).
 A build whose switches add files (the Bestiary's, the block) gives S1's files S3's own-row text places too (reuse_more),
 so the directory keeps room; a build whose switches add no file keeps its layout.
 
@@ -140,6 +143,14 @@ SCEN, SC = 'S1', SCENARIOS['S1']
 # port files), so both keep one set of switch-on builds (the relinked X002 names it); the PD Standalone doesn't carry it
 SPBK = '_SPBK.BIN'
 SPBK_ID = FIRST_NEW + max(len(SCENARIOS[s]['new_files']) for s in ('S1', 'S2'))      # 1200
+# The Extended monster list's bank file (OPT_WIDE_MONSTER_IDS, docs/WIDE_MONSTER_IDS.md; 17 Nov 2026): registry_monsters.h
+# reads a battle's slot of file MON_BANK_FILE, by default 1186 (the S3 builder's appended _MBANK.BIN), which in these images
+# is the layer's _BANKL.BIN: its magic never matched, so the switch loaded nothing. With the switch the S1 and S2 images
+# carry the scenario's bank (mbank_file) as _MBANK.BIN at MBANK_ID, the id after the specials block's (the same in both
+# images, so both keep one set of switch-on builds), and every stage is built with -DMON_BANK_FILE=MBANK_ID (in the run's
+# flags and stamps). The PD Standalone doesn't carry it yet
+MBANK = '_MBANK.BIN'
+MBANK_ID = SPBK_ID + 1                                                               # 1201
 # S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
 # path) loads by number (x046.c), and the text banks the boot loads (`never` in plan)
 REUSE_MORE_NEVER = ('X5KANSHO.BIN',)
@@ -348,6 +359,12 @@ def set_opt_flags(options, scenario):
         if 'standalone' in SCENARIOS[scenario]:
             sys.exit('EXTENDED_SPECIALS: the PD Standalone carries no specials block yet (S1 and S2 do: SPBK_ID)')
         OPT_FLAGS += f' -DSPEC_BLOCK_FILE={SPBK_ID}'
+    # the monster bank's file id with the Extended monster list (MBANK_ID): in the flags as well
+    if wide_on() and '-DMON_BANK_FILE=' not in OPT_FLAGS:
+        if 'standalone' in SCENARIOS[scenario]:
+            sys.exit('WIDE_MONSTER_IDS: the PD Standalone carries no monster bank file yet (S1 and S2 do: MBANK_ID); its '
+                     'file 1186, the default MON_BANK_FILE, is the layer')
+        OPT_FLAGS += f' -DMON_BANK_FILE={MBANK_ID}'
 
 
 def spbk_on():
@@ -355,9 +372,14 @@ def spbk_on():
     return 'EXTENDED_SPECIALS' in on_switches()
 
 
+def wide_on():
+    """the monster bank file goes on the disc: the Extended monster list's switch is on (S1, S2)"""
+    return 'WIDE_MONSTER_IDS' in on_switches()
+
+
 def added_files():
-    """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block)"""
-    return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else [])
+    """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block, the monster bank)"""
+    return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else []) + ([MBANK] if wide_on() else [])
 # OPT_FIX_KRAKEN_SLOW (decomp/include/options.h; the user's decision, 12 Nov 2026): the Kraken parts whose Slow and
 # Support (records +0x3E, +0x3F) are 0 and 0 on their disc take 20 and 20, by scenario: S3's by x019.c's DATA_AT (the
 # relinked X019 build), S2's and the PD's here, in their X019 builds (battle_builds); S1 has no Kraken
@@ -783,16 +805,19 @@ def plan():
     s1 = sorted(s1, key=lambda n: (not n.startswith('_SS'), n))   # the scene files into S3's scene files' places
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
     nxt = FIRST_NEW + len(NEW_FILES)
-    if spbk_on():                                                 # the specials block at its one id (SPBK_ID)
-        if nxt > SPBK_ID: sys.exit(f'{SCEN}: {len(NEW_FILES)} files after S3\'s run past the specials block\'s id {SPBK_ID}')
-        ids[SPBK] = SPBK_ID
+    # the specials block and the monster bank at their one ids (SPBK_ID, MBANK_ID: the switch-on builds name them)
+    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on())) if on}
+    for n, i in fixed.items():
+        if nxt > i: sys.exit(f'{SCEN}: {len(NEW_FILES)} files after S3\'s run past {n}\'s id {i}')
+        ids[n] = i
     for k, n in enumerate(s1):
         if k < len(reuse): ids[n] = reuse[k]
         else:
-            if SPBK in ids and nxt == SPBK_ID: nxt += 1
+            while nxt in fixed.values(): nxt += 1
             ids[n] = nxt; nxt += 1
-    if SPBK in ids and nxt <= SPBK_ID:
-        sys.exit(f'{SCEN}: the port\'s files end at {nxt - 1}, before the specials block\'s id {SPBK_ID}: the directory would have a hole')
+    if fixed and nxt <= max(fixed.values()):
+        sys.exit(f'{SCEN}: the port\'s files end at {nxt - 1}, before the id {max(fixed.values())} of '
+                 f'{", ".join(fixed)}: the directory would have a hole')
     if bestiary_on(): ids[BESTIARY_FILE[SCEN]] = nxt; nxt += 1     # after every other file: the switch moves no id
     return ids, reuse, s1, nxt
 
@@ -860,6 +885,70 @@ def spbk_file(ids, rep):
     shown = [ln.strip() for ln in open(log, encoding='utf-8').read().splitlines()
              if ln.startswith(('version', '  0x', '  character'))]
     rep.append(f'EXTENDED_SPECIALS: {SPBK} at file {SPBK_ID} (-DSPEC_BLOCK_FILE), {os.path.getsize(out)} bytes: ' + '; '.join(shown))
+
+
+def mbank_file(ids, j, rep):
+    """the monster bank (WIDE_MONSTER_IDS: docs/WIDE_MONSTER_IDS.md phases 4-6) -> OUT_BANKS/_MBANK.BIN: tools/data/monsters.py's
+    bank file, one slot per battle number, for the scenario's battle rows (scenes.json: the row's third column the battle,
+    its note the battle file). A battle's types are the monster ids its battle file places (the merged tables'
+    battle_units.csv), for S2's battles 71-76 (X1BTL230's rows) also the two monsters S2's X012 swaps in by battle id
+    (port_scenes.py SOURCES monster_swaps, read from the player's S2 disc). The scenario's battle files keep their disc's
+    ids in their placements, so each row's key (and legacy byte) is that id; its base id is the type's (the master
+    table's), which the look and name blocks are read by. A battle whose file the merged tables don't list gets no slot
+    (zeros: no magic, so X019's own rows and the original tables answer, as without the switch). The image puts it at
+    MBANK_ID, the id the switch-on builds read (-DMON_BANK_FILE). Without the switch an older one is removed"""
+    out = os.path.join(OUT_BANKS, MBANK)
+    if not wide_on():
+        if os.path.exists(out): os.remove(out)
+        return
+    if ids.get(MBANK) != MBANK_ID or f'-DMON_BANK_FILE={MBANK_ID}' not in OPT_FLAGS.split():
+        sys.exit(f'the monster bank: file {ids.get(MBANK)}, the flags {[f for f in OPT_FLAGS.split() if "MON_BANK" in f]}: '
+                 f'not {MBANK_ID}')
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
+    import monsters
+    from common import read_csv
+    master = monsters.master_types()
+    by_disc = {i: t for t, r in master.items() for i in monsters.disc_ids(r, SCEN)}
+    _, units = read_csv(os.path.join(monsters.WORK_DATA, 'merged', 'battle_units.csv'))
+    units = [r for r in units if r['scenario'] == SCEN]
+    listed = {r['file'] for r in units}
+    swaps = None
+    if SCEN == 'S2':
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'port'))
+        import port_scenes
+        lo, hi, tabs = port_scenes.SOURCES['S2']['monster_swaps']
+        x12 = disc_file('S2', 'X012.BIN')
+        swaps = (lo, hi, [(m, x12, t - 0x06070000) for m, t in tabs])
+    battles, without = {}, []
+    for r in j['banks'][str(SC['bank'])]['rows']:
+        bid, m = int(r['chp'], 16), re.search(r'\((X1\w+\.BIN)\)', r.get('note', ''))
+        if not bid or not m: continue
+        f = m.group(1)
+        if f not in listed:
+            without.append(f'{bid} {f}'); continue
+        got = battles.setdefault(bid, [])
+        for p in monsters.battle_types(units, f):
+            if p < 0x8000 and p not in got: got.append(p)       # (0xFFFE, 0xFFFD: a guest's, an override's slot)
+        if swaps and swaps[0] <= bid <= swaps[1]:                 # S2 X012 0x06075354's swaps (port_scenes.py)
+            for p in [x[o + bid] for _, x, o in swaps[2]]:
+                if p not in got: got.append(p)
+    banks, shown = {}, []
+    for bid, ps in sorted(battles.items()):
+        if not 0 <= bid < monsters.BANK_BATTLES: sys.exit(f'{SCEN} battle {bid}: past the bank file\'s {monsters.BANK_BATTLES} slots')
+        bad = [p for p in ps if p not in by_disc]
+        if bad: sys.exit(f'{SCEN} battle {bid}: monster ids {[hex(p) for p in bad]} are no type of the master table')
+        rows = []
+        for p in ps:
+            row = monsters.bank_rows([by_disc[p]], master, SCEN, kraken_slow_on())[0]
+            row.update(type_id=p, legacy_id=p)                  # the battle file's own id (its placement) as the key
+            rows.append(row)
+        banks[bid] = monsters.bank_bytes(rows)
+        shown.append(f'{bid}:{len(rows)}')
+    open(out, 'wb').write(monsters.bank_file(banks))
+    rep.append(f'WIDE_MONSTER_IDS: {MBANK} at file {MBANK_ID} (-DMON_BANK_FILE), {os.path.getsize(out)} bytes: '
+               f'{len(banks)} battles with a slot (battle:types {" ".join(shown)})'
+               + (f'; none for {len(without)} battle rows whose file the merged tables don\'t list ({", ".join(without)}): '
+                  'X019\'s own rows there' if without else ''))
 
 
 def unified_to_image(ids, names):
@@ -1310,6 +1399,7 @@ def banks(a):
         sw.append((s3['BTLENKEI.DAT'], bgf))
         sw += [(s3[n], ids[v] if isinstance(v, str) else v) for n, v in sorted(whole, key=lambda x: x[0] != 'FACE64M.DAT')]
     spbk_file(ids, rep)                              # the specials block (EXTENDED_SPECIALS)
+    mbank_file(ids, j, rep)                          # the monster bank (WIDE_MONSTER_IDS)
     port_files = {}                                  # port files the image takes from elsewhere (the Bestiary's map)
     if bestiary_on():
         port_files = bestiary_files(j, names, rep)
@@ -1730,6 +1820,10 @@ def image(a):
     if SPBK in ids:                                             # the specials block (`banks` with EXTENDED_SPECIALS)
         add[SPBK] = os.path.join(OUT_BANKS, SPBK)
         rep.append(f'{SPBK}: the specials block at file {ids[SPBK]} (x002_main loads it: -DSPEC_BLOCK_FILE={SPBK_ID})')
+    if MBANK in ids:                                            # the monster bank (`banks` with WIDE_MONSTER_IDS)
+        add[MBANK] = os.path.join(OUT_BANKS, MBANK)
+        rep.append(f'{MBANK}: the monster bank at file {ids[MBANK]} (x012_battle_deploy reads a battle\'s slot of it: '
+                   f'-DMON_BANK_FILE={MBANK_ID})')
     add.update(pl.get('port_files', {}))
     scenes, missing = scene_files()
     scenes.update(link_scenes(scenes, rep))
