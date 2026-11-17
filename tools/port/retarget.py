@@ -25,7 +25,8 @@ Which modules are resident: always 1ST, X001-X006; battles (header +0x24 -> batt
 X011, X012, X013, X014, X015; towns X008, X021, X022; plus every module the scene loads itself. X012
 and X022 share 0x06070000. In battle files X002 slot 68 ("begin cutscene") swaps X022 in and slot 69
 swaps X012 back; the state is followed through each function and into its callees (Port.contexts),
-then X022-only slots count as evidence; what is left is assumed X012 and flagged in the report.
+then X022-only slots count as evidence, then a task or callback takes the state where its address is
+taken; what is left is assumed X012 and flagged in the report.
 """
 import os, sys, json, struct, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -124,7 +125,11 @@ class Port:
         X012 and calls X022 slot 1; slot 69 ends the cutscene and reloads X012. So within a function
         the overlay follows those calls (and direct loads of X012/X022); a function with no switch
         of its own inherits the state at its call sites; failing that, X022-only slots it calls are
-        evidence; otherwise X012 is assumed. -> (state_at(func, pc) -> (module, why), entry ctx)"""
+        evidence; then a function nothing calls but whose address is taken (passed to 1ST's task_add,
+        called through a pointer: a task or a callback) inherits the state where its address is taken
+        (17 Nov 2026: six S2 battle tasks, added and removed inside a cutscene, kept X012's readings of
+        X022 slots, e.g. X1BTL237's victory-cutscene task called S3's say_at for S2's actor getter);
+        otherwise X012 is assumed. -> (state_at(func, pc) -> (module, why), entry ctx)"""
         x002 = self.x.mod['X002']['s2_base']            # the source disc's X002 (S1: 0x06028800)
         BEGIN, END = x002 + 68 * 12, x002 + 69 * 12
         m = s.m; trans = collections.defaultdict(list); sites = []
@@ -166,14 +171,23 @@ class Port:
             if st: return st[-1], 'cutscene call/load earlier in the function'
             if e in entry: return entry[e], why[e]
             return None, None
+        # the places a function's address is taken other than to call it (r4 of task_add / task_remove, a pointer
+        # called later): (function, pc, the function taken)
+        taken = [(e, pc, m.l(lit)) for lit, us in uses.items() if m.l(lit) in m.funcs
+                 for pc, e, role in us if role != 'call' and e != m.l(lit)]
         for _ in range(10):
-            calls_in = collections.defaultdict(set)
+            calls_in = collections.defaultdict(set); took = collections.defaultdict(set)
             for e, pc, t in sites: calls_in[t].add(at(e, pc)[0])
+            for e, pc, t in taken: took[t].add(at(e, pc)[0])
             changed = False
             for t, st in calls_in.items():
                 st = st - {None}
                 if t not in entry and len(st) == 1:
                     entry[t] = st.pop(); why[t] = 'state at its call sites'; changed = True
+            for t, st in took.items():
+                st = st - {None}
+                if t not in entry and len(st) == 1:
+                    entry[t] = st.pop(); why[t] = 'state where its address is taken (a task or callback)'; changed = True
             if not changed: break
 
         def state(e, pc):

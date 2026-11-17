@@ -442,9 +442,10 @@ ORIG(0x0605EDC8) undefined4 f_0605EDC8(undefined4 param_1,undefined4 param_2,int
 #include "ghidra.h"
 void f_0605EEC4(int p1,int p2,int p3,int p4);
 
+/* 17 Nov 2026: a cutscene task (added and removed with X022 in); the port read its 0x0607xxxx calls as X012's slots (retarget.py had no state for a task): they are S2's X022 slots, here S3's fade_color (slot 71; S2 56): the lightning's flashes, where S3's slot 56 turned the camera (docs/ENGINE_NOTES.md, the battle-77 draw-job queue overflow) */
 ORIG(0x0605EEC4) void f_0605EEC4(int p1,int p2,int p3,int p4)
 {
-  /* r7 stays the caller's (or the last average) and goes on to occ_get */
+  /* r7 stays the caller's (or the last average) and goes on to fade_color, which reads r4-r6 */
   int a;
   int b;
   int t;
@@ -477,20 +478,20 @@ ORIG(0x0605EEC4) void f_0605EEC4(int p1,int p2,int p3,int p4)
   v = (*(volatile u8 *)0x06062898);
   if (v == 0) {
     (*(volatile u32 *)0x06023AF4) = 1;
-    x012_occ_get(0,0,0,p4);
+    x022_fade_color(0,0,0,p4);
   }
   else {
     (*(volatile u32 *)0x06023AF4) = 1;
     if (v == 2) {
-      x012_occ_get(200,200,200,p4);
+      x022_fade_color(200,200,200,p4);
     }
     else if (v < 3) {
       if (v == 1) {
-        x012_occ_get(0x96,0x96,0x96,p4);
+        x022_fade_color(0x96,0x96,0x96,p4);
       }
     }
     else if (v == 3) {
-      x012_occ_get(0xff,0xff,0xff,p4);
+      x022_fade_color(0xff,0xff,0xff,p4);
       s1st_sound_cmd(0x21c);
     }
     (*(volatile u8 *)0x06062898) = (*(volatile u8 *)0x06062898) - 1;
