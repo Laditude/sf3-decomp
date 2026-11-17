@@ -1015,12 +1015,43 @@ ORIG(0x060392CC) s32 x003_code(void)
  * name, 0x6900 up a special's) */
 #define ITEM_MARK(m)    (OPT_WIDE_MONSTER_IDS || OPT_EXTENDED_SPECIALS ? (u32)((m) - BANK_ITEM_MARK) < 0x400 : (m) >= BANK_ITEM_MARK)
 
+/* (17 Nov 2026) in the scenarios' images with the Extended monster list, x003_open and x003_open2 ask one helper for a
+ * mark's text (x003_mark_at) instead of each holding the three look-ups: X003's code then ends before the scenarios'
+ * items' text with EXTENDED_SPECIALS on too (WIDE_MONSTER_IDS.md, "Room") */
+#define X003_MARKS_SHARED   (OPT_SCENARIO_BANKS && OPT_WIDE_MONSTER_IDS)
+#if X003_MARKS_SHARED
+/* the address of a mark's text: a wide monster id's name, a special past 255's name, an appended item's name or
+ * description; 0 for any other message (*pm, an item mark of S3's own items, changed to S3's message: BANK_ITEM_OPEN).
+ * In the dead tail of x003_window_open's slot (its C 348 of 804 bytes) */
+HELPER(0x06037160)
+__attribute__((noinline, noclone))
+ORIG(0x06037160) u32 x003_mark_at(s32 *pm)
+{
+    s32 msg = *pm;
+    u32 at;
+    if (MON_NAME_IS(msg)) return mon_name_open(msg);
+    if (SPEC_NAME_IS(msg)) return spec_name_open(msg);
+    if (!ITEM_MARK(msg)) return 0;
+    at = BANK_ITEM_OPEN(msg);
+    *pm = msg;
+    return at;
+}
+#endif
+
 /* a message opened for the decoder: its block (*(*0x00200024 + msg / 256 * 4)), the message msg % 256 in it (each a
  * length byte, then the bits) */
 ORIG(0x060392F0) void x003_open(s32 msg)
 {
     u8 *p;
     s32 i, n;
+#if X003_MARKS_SHARED
+    u32 at = x003_mark_at(&msg);
+    if (at) {
+        MEM32(0x0603B6D8) = 1;
+        MEM32(0x0603B6E0) = at;
+        return;
+    }
+#else
     if (MON_NAME_IS(msg)) {   /* a wide monster id's name (registry_monsters.h) */
         MEM32(0x0603B6D8) = 1;
         MEM32(0x0603B6E0) = mon_name_open(msg);
@@ -1039,6 +1070,7 @@ ORIG(0x060392F0) void x003_open(s32 msg)
             return;
         }
     }
+#endif
     MEM32(0x0603B6D8) = 1;
     MEM8(0x0603B6DC) = 0;
     MEM8(0x0603B6E4) = 0x80;
@@ -1114,6 +1146,13 @@ ORIG(0x06039494) void x003_open2(s32 msg)
 {
     u8 *p;
     s32 i, n;
+#if X003_MARKS_SHARED
+    u32 at = x003_mark_at(&msg);
+    if (at) {
+        MEM32(0x0603B6E8) = at;
+        return;
+    }
+#else
     if (MON_NAME_IS(msg)) {   /* a wide monster id's name (x003_open) */
         MEM32(0x0603B6E8) = mon_name_open(msg);
         return;
@@ -1129,6 +1168,7 @@ ORIG(0x06039494) void x003_open2(s32 msg)
             return;
         }
     }
+#endif
     MEM8(0x0603B6E5) = 0;
     MEM8(0x0603B6EC) = 0x80;
     p = (u8 *)MEM32(MEM32(0x00200024) + msg / 256 * 4);

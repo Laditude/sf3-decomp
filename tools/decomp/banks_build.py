@@ -940,6 +940,24 @@ def mbank_file(ids, j, rep):
         if swaps and swaps[0] <= bid <= swaps[1]:                 # S2 X012 0x06075354's swaps (port_scenes.py)
             for p in [x[o + bid] for _, x, o in swaps[2]]:
                 if p not in got: got.append(p)
+    # (17 Nov 2026) S1's and S2's monsters look as they do without the switch: the map sprite and HUD figure (the bank
+    # data's alias pairs), the combat model (its model pairs) and the battle music (its sound pairs), each by the row's own
+    # id, the pairs the bank's battle block gives X005, X007 and X014 (battle_builds). The master table's look columns
+    # follow S3's and the PD's tables, and an S1/S2-only type has none, so its fallbacks read those pairs by the base
+    # id (> 255: no pair): Definitive S1's and S2's first monster turn loaded a HUD figure from past the table and faulted
+    # in X005. The miss kind and the scale are left unset: X014 works them out from the model, as without the switch
+    own = None
+    if SCEN in ('S1', 'S2'):
+        bd = open(os.path.join(PORT, 'mod', SC['bd']), 'rb').read()
+        _, _, _, mo, ao, _, _ = struct.unpack_from('>7I', bd, 4)
+        mdl = struct.unpack_from('>7I', bd, 0x28)[5]
+
+        def first(o):                                           # the first pair of each id, as the engine's search
+            got = {}
+            while bd[o] != 0xFF:
+                got.setdefault(bd[o], bd[o + 1]); o += 2
+            return got
+        own = dict(alias=first(ao), sound=first(mo), model=first(mdl))
     banks, shown = {}, []
     for bid, ps in sorted(battles.items()):
         if not 0 <= bid < monsters.BANK_BATTLES: sys.exit(f'{SCEN} battle {bid}: past the bank file\'s {monsters.BANK_BATTLES} slots')
@@ -949,6 +967,11 @@ def mbank_file(ids, j, rep):
         for p in ps:
             row = monsters.bank_rows([by_disc[p]], master, SCEN, kraken_slow_on())[0]
             row.update(type_id=p, legacy_id=p)                  # the battle file's own id (its placement) as the key
+            if own:
+                lk = {k: v for k, v in row.get('look', {}).items() if k not in ('miss_kind', 'scale')}
+                a = own['alias'].get(p, p)                      # (x005_monster_alias: the id itself without a pair)
+                lk.update(sprite_sheet=a, hud_figure=a, model=own['model'].get(p, p), sound=own['sound'].get(p, 5))
+                row['look'] = lk
             rows.append(row)
         banks[bid] = monsters.bank_bytes(rows)
         shown.append(f'{bid}:{len(rows)}')
@@ -1050,7 +1073,8 @@ def battle_builds(bd, img, rep):
     s3x19 = open(os.path.join(WORK, 'S3', 'X019.BIN'), 'rb').read()
     at19 = 0x060A0EB0 - 0x060A0000
     s3recs = s3x19[at19:at19 + 76 * 212]
-    if kraken_slow_on(): s3recs = kraken_slow(s3recs, 'S3')     # the relinked X019 with the option (x019.c DATA_AT)
+    if kraken_slow_on() and not wide_on():      # the relinked X019 with the option (x019.c DATA_AT; with WIDE_MONSTER_IDS
+        s3recs = kraken_slow(s3recs, 'S3')      # the fix is in the monster bank's rows instead, and x019.c leaves it out)
     if struct.unpack_from('>I', x19, 0)[0] != 0x060A0EB0 or x19[at19:at19 + 76 * 212] != s3recs or nmon > 212:
         sys.exit('X019\'s build has no stats table of 212 records at 0x060A0EB0 (as S3\'s, with the build\'s options)')
     recs = bd[so:so + 76 * nmon]                    # the port's bank data: the scenario disc's records as they are
