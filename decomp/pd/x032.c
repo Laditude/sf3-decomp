@@ -26,8 +26,14 @@
  * The PD's own module on S3's engine (pd.h): 1ST's functions and data by S3's addresses (PFN1ST, PD_1ST), the file id
  * by PDV (FACE32D: PD 0xA9, S3 0xCC), the shared messages from 0x20B on by PDV (the scenes' names, spells' and items'
  * text; the ids below are the same on both). Built for the original PD's places with HYBRID_EXTRA_CFLAGS=
- * -DPD_DISC_LAYOUT (tools/decomp/hybrid.py on Work/PD/X032.BIN, --ovl 025A1000) and tested against it on states of the
- * original PD (emu/funcdiff.py, Work/tmp/pdphase2/x032); without the flag the same C builds for the PD Standalone. */
+ * -DPD_DISC_LAYOUT (tools/decomp/hybrid.py on Work/PD/X032.BIN, --ovl 025A1000: 19 functions, 2,452 bytes) and tested
+ * against it on states of the original PD (scratch Work/tmp/pdphase2/x032): the twins compiled against decomp/s3's
+ * under the address map and each twin's whole extent byte-compared (which found the two jump tables); emu/funcdiff.py
+ * (BUP_Init stubbed) on captures from the hub with S3's COMPLETE save, the hub with SF3_PREM files on a backup
+ * cartridge (mapped in, SAVE_MODE 1 set again after the module write) and the battle's save menu, and on pad paths of
+ * the file menu (command 8 pick and back; the PD's files loaded, copied, deleted), exports 3 and 5; 12 mutations
+ * caught; lockstep (monkey) from the hub: X032's variables, the list and the force identical or apart from speed.
+ * Without the flag the same C builds for the PD Standalone. */
 #include "sf3.h"
 #include "pd.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
