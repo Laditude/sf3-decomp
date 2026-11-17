@@ -237,15 +237,20 @@ ORIG(0x0605E7B0) void f_0605E7B0(void)
   return;
 }
 
+/* the victory cutscene's frame task (priority 0x100, added by 0x0605E9D0 and removed by 0x0605E35C, both with X022 in): the
+ * six lights drawn around Medion at his height. 17 Nov 2026: the port read its slot-26 call as X012's (retarget.py had
+ * no state for a task); it is S2's X022 slot 26, the actor getter, S3's slot 28. S3's X022 slot 26 is say_at, which
+ * loads the portrait and waits frames from inside the frame's task pass: the task ran again in every wait, the
+ * draw-job queue overflowed and Definitive S2 crashed after winning battle 77 (docs/ENGINE_NOTES.md) */
 ORIG(0x0605EA2C) void f_0605EA2C(void)
 {
   int iVar1;
   short sVar2;
   int *piVar3;
   int iVar4;
-  
+
   (*(volatile u32 *)0x06065AD4) = 0x1100000;
-  iVar1 = x012_region_triggers_round(0x14);
+  iVar1 = x022_actor_get(0x14);
   (*(volatile u32 *)0x06065AD8) = *(int *)(iVar1 + 0x10);
   sVar2 = 0;
   (*(volatile u32 *)0x06065ADC) = 0x2100000;

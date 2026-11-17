@@ -327,6 +327,7 @@ ORIG(0x0605EDC4) void f_0605EDC4(void)
   return;
 }
 
+/* 17 Nov 2026: a cutscene task (added and removed with X022 in); the port read its 0x0607xxxx calls as X012's slots (retarget.py had no state for a task): they are S2's X022 slots, here S3's fade_color (slot 71; S2 56): the coloured flashes, where S3's slot 56 turned the camera (docs/ENGINE_NOTES.md, the battle-77 draw-job queue overflow) */
 ORIG(0x0605EE6C) void f_0605EE6C(void)
 {
   int iVar1;
@@ -347,12 +348,12 @@ ORIG(0x0605EE6C) void f_0605EE6C(void)
     iVar2 = s1st_rand16();
     sVar4 = iVar2;
     iVar2 = (s32)(iVar2) / 0x40;
-    x012_occ_get((s16)((int)(short)(sVar4 + (short)iVar2 * -0x40 + 0x40)),
+    x022_fade_color((s16)((int)(short)(sVar4 + (short)iVar2 * -0x40 + 0x40)),
                  (s16)((int)(short)(sVar3 + (short)iVar1 * -0x40 + 0x40)),
                  (s16)sVar5);
   }
   if (((*(volatile s8 *)0x06064BFD) == '\x01') && ((*(volatile u8 *)0x06064BFC) == '\0')) {
-    x012_occ_get(0,0, 0x0);
+    x022_fade_color(0,0, 0x0);
   }
   (*(volatile u8 *)0x06064BFC) = (*(volatile u8 *)0x06064BFC) + 1;
   if (0x1e < (*(volatile u8 *)0x06064BFC)) {

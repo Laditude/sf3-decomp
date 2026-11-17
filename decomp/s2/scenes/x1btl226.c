@@ -781,6 +781,7 @@ ORIG(0x0605F184) void f_0605F184(void)
   return;
 }
 
+/* 17 Nov 2026: a cutscene function called through a pointer with X022 in; the port read its 0x0607xxxx calls as X012's slots (retarget.py had no state for a task): they are S2's X022 slots, here S3's fade_color (slot 71; S2 56): the tint and its end (this one is called through a pointer, inside the bracket) (docs/ENGINE_NOTES.md, the battle-77 draw-job queue overflow) */
 ORIG(0x0605F410) void f_0605F410(int param_1,int param_2,int param_3,int param_4)
 {
   /* funcdiff: --stub 06070000=0 --nargs 06070000=1 */  /* cutscene waits (the cost_fill wait export) answered at once so the whole sequence runs; the wait reads r4 only */
@@ -796,7 +797,7 @@ ORIG(0x0605F410) void f_0605F410(int param_1,int param_2,int param_3,int param_4
 
   
   a2 = 0;
-  x012_occ_get(0x40,0x10, 0x0, param_4);
+  x022_fade_color(0x40,0x10, 0x0, param_4);
   s1st_sound_cmd(0x21f);
   iVar4 = 8;
   x005_camera_shake(0x20000,8);
@@ -881,7 +882,7 @@ ORIG(0x0605F410) void f_0605F410(int param_1,int param_2,int param_3,int param_4
   s1st_sound_cmd(0x220);
   x012_cost_fill(0x10,iVar4);
   iVar5 = 0;
-  x012_occ_get(0,0, 0x0);
+  x022_fade_color(0,0, 0x0);
   iVar4 = 8;
   x005_camera_shake(0x10000,8);
   x012_cost_fill(0x10,iVar4);

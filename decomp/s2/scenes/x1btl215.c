@@ -1248,9 +1248,10 @@ ORIG(0x0606334C) void sc_card_end_draw(void)
 void f_0605F808(void);
 void f_0605FAC8(void);
 
+/* 17 Nov 2026: a cutscene task (added and removed with X022 in); the port read its 0x0607xxxx calls as X012's slots (retarget.py had no state for a task): they are S2's X022 slots, here S3's actor_get (28; S2 26), actor_set_pos (35; S2 33) and actor_run_script (30; S2 28), where S3's 26 is say_at, which loads a portrait and waits frames inside the task pass (docs/ENGINE_NOTES.md, the battle-77 draw-job queue overflow) */
 ORIG(0x0605F808) void f_0605F808(void)
 {
-  /* funcdiff: --set 06066A00=00000020,06064570=00000000,060E0000=060E01000000,060E0100=00000010 --stub 06070138=0x060E0000,0607018C=0,06070150=0 --nargs 06070138=1,0607018C=3,06070150=2 */
+  /* funcdiff: --set 06066A00=00000020,06064570=00000000,060E0000=060E01000000,060E0100=00000010 --stub 06070150=0x060E0000,060701A4=0,06070168=0 --nargs 06070150=1,060701A4=3,06070168=2 (the draft passed with 06070138, 0607018C, 06070150: the port's old readings) */
   /* the grid's zero in the divisor word sends both versions into the library's divide-by-zero wait (the game sets it to 32, 64 or 16); the region-trigger lookup answers a valid record (table pointer, index 0, entry 0x10) so the body runs instead of the callee's search loop (apart at the step limit); AI and path_to stubbed, their arguments compared */
   int iVar1;
   int iVar2;
@@ -1278,10 +1279,10 @@ ORIG(0x0605F808) void f_0605F808(void)
     (*(volatile s32 *)0x06064570) = ((int)(iVar1 + iVar2 + (uint)((iVar1 + iVar2 & 0x80000000U) != 0)) >> 1) + 8;
     iVar4 = 0;
     do {
-      piVar5 = (int *)x012_region_triggers_round((int)*(short *)(iVar4 * 2 + 0x6064560));
+      piVar5 = (int *)x022_actor_get((int)*(short *)(iVar4 * 2 + 0x6064560));
       if (*(int *)(*piVar5 + *(short *)(piVar5 + 1) * 4) == 0x10) {
         a2 = (int)(*(volatile s16 *)0x06066A04) << 0x10;
-        x012_AI((int)*(short *)(iVar4 * 2 + 0x6064560),(int)(*(volatile s16 *)0x060669FC) << 0x10,a2);
+        x022_actor_set_pos((int)*(short *)(iVar4 * 2 + 0x6064560),(int)(*(volatile s16 *)0x060669FC) << 0x10,a2);
         iVar2 = s1st_rand16();
         iVar3 = s1st_rand16();
         iVar2 = iVar2 >> 4;
@@ -1347,7 +1348,7 @@ ORIG(0x0605F808) void f_0605F808(void)
         iVar1 = (iVar2 >> 3) + 0x4ccc;
         piVar5[7] = iVar1;
         piVar5[8] = iVar1;
-        x012_unit_path_to((int)*(short *)(iVar4 * 2 + 0x6064560),0x60644dc);
+        x022_actor_run_script((int)*(short *)(iVar4 * 2 + 0x6064560),0x60644dc);
         return;
       }
       iVar4 = iVar4 + 1;

@@ -1526,20 +1526,21 @@ ORIG(0x0605EA20) void f_0605EA20(void)
   return;
 }
 
+/* 17 Nov 2026: a cutscene task (added and removed with X022 in); the port read its 0x0607xxxx calls as X012's slots (retarget.py had no state for a task): they are S2's X022 slots, here S3's actor_get (slot 28; S2 26), where S3's slot 26 is say_at, which loads a portrait and waits frames inside the task pass (docs/ENGINE_NOTES.md, the battle-77 draw-job queue overflow) */
 ORIG(0x06060730) void f_06060730(void)
 {
-  /* funcdiff: --stub 06070138=0x060E0000 --nargs 06070138=1 */
-  /* the lookup at 06070138 (actor by id) answers a scratch address, so the grid runs the whole draw; the state has X012 there, which hangs on the grid's ids */
+  /* funcdiff: --stub 06070150=0x060E0000 --nargs 06070150=1 (the draft passed with 06070138, the port's old reading) */
+  /* the lookup at 06070150 (actor by id) answers a scratch address, so the grid runs the whole draw; the state has X012 there, which hangs on the grid's ids */
   short sVar1;
   int iVar2;
   dword a1;
   int uVar4;
 
-  iVar2 = x012_region_triggers_round((*(volatile u32 *)0x06067590));
+  iVar2 = x022_actor_get((*(volatile u32 *)0x06067590));
   (*(volatile u32 *)0x06064BD0) = *(int *)(iVar2 + 0xc);
-  iVar2 = x012_region_triggers_round(0x3e);
+  iVar2 = x022_actor_get(0x3e);
   (*(volatile u32 *)0x06064BD4) = *(int *)(iVar2 + 0x10);
-  iVar2 = x012_region_triggers_round((*(volatile u32 *)0x06067590));
+  iVar2 = x022_actor_get((*(volatile u32 *)0x06067590));
   (*(volatile u32 *)0x06064BD8) = *(int *)(iVar2 + 0x14);
   (*(volatile s16 *)0x06064BCC) = 0;
   (*(volatile s16 *)0x06064BC8) = 0;
