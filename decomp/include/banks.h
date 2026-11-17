@@ -480,6 +480,11 @@ typedef struct {
 #define BANK_BATTLE_S1      (BANK_BATTLE_READY && (BANK_BATTLE->flags & BANK_BT_S1_RULES))
 #define BANK_BATTLE_S2      (BANK_BATTLE_READY && (BANK_BATTLE->flags & BANK_BT_S2_RULES))
 #define BANK_BATTLE_SLOTS_40 (BANK_BATTLE_READY && (BANK_BATTLE->flags & BANK_BT_SLOTS_40))
+/* (17 Nov 2026) an S1 or S2 battle: S3's rules keyed by a monster id that are no rule of S1's or S2's own engine stay
+ * off there, as those ids are other monsters in their numbering (docs/BUGS_AND_FIXES.md section 2): no X019 ally pass
+ * (X012 x012_battle_deploy: S2's Dessheren is 0xB7), no class-119 stage pick and no action shown on another unit (X007
+ * x007_pick_class119, x007_action_subject: S1/S2's Masked Mage is 119, S2's Hedva 0xA3) */
+#define BANK_BATTLE_S1S2    (BANK_BATTLE_READY && (BANK_BATTLE->flags & (BANK_BT_S1_RULES | BANK_BT_S2_RULES)))
 
 /* ---- the layer ------------------------------------------------------------------------------------------------- */
 

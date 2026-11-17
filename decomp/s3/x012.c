@@ -38,6 +38,7 @@
 #define x002_class_tier_stub CALLF(0x0602A1BC, s32, (s32))       /* export 37: 2 above class 71, 1 above 31 */
 #define x002_nibble_stub    CALLF(0x0602A0FC, u32, (u32))        /* export 21: a 4-bit field (a character's force) */
 #define x002_reserve_enter_stub CALLF(0x0602A12C, s32, (u32))    /* export 25: a character into the reserve */
+#define x002_flag_byte_stub CALLF(0x0602A0C0, u32, (u32))        /* export 16: the flag byte holding flag f */
 #define x019_deploy_a       CALLF(0x060A000C, s32, (s32, s16 *)) /* the monster data module's exports 1 and 2 */
 #define x019_deploy_b       CALLF(0x060A0018, s32, (s32, s16 *))
 #define scene_hook26 CALLF(0x0605E138, s32, (void))   /* before deployment: 0 skips it */
@@ -3138,7 +3139,10 @@ ORIG(0x06079C34) void x012_bank_load(s32 battle)
 /* export 8: the battle's deployment, unless the scene's hook 26 returns 0: the next monster id (0x0607FF30) = 0x80,
  * characters 0-59 off the field (+0x98, +0x99 0, +0xAF 0xFF), then each table 1-4 that exists: its force members
  * (0x06074CD0), its monsters (0x06074EC0), the monster data module's two passes (0x060A000C, 0x060A0018); then hook
- * 27, whose result is returned */
+ * 27, whose result is returned. OPT_SCENARIO_BANKS: no X019 pass in an S1 or S2 battle (BANK_BATTLE_S1S2): their X019
+ * is the monster rows alone and their X012 calls none, so their monsters 0xB7 and 0xBC are their own (S2's Dessheren
+ * is 0xB7: S3's "Ally Dragon" pass took him off the field and won battle 62 at its first action; S2's "Monster" spots
+ * 0xBC are its X012's own rule, in x012_deploy_monsters) */
 ORIG(0x06074BF8) s32 x012_battle_deploy(void)
 {
     s32 r, bit;
@@ -3161,6 +3165,9 @@ ORIG(0x06074BF8) s32 x012_battle_deploy(void)
         if (!(mask & bit)) continue;
         x012_deploy_members(g + 1);
         x012_deploy_monsters(g + 1);
+#if OPT_SCENARIO_BANKS
+        if (BANK_BATTLE_S1S2) continue;
+#endif
         x019_deploy_a(g + 1, (s16 *)0x0607FF30);
         x019_deploy_b(g + 1, (s16 *)0x0607FF30);
     }
@@ -4088,6 +4095,9 @@ ORIG(0x06074EC0) void x012_deploy_monsters(s16 k)
     u8 *t = x012_table(k), *sl, *r, *row;
     s16 i, j, u, d, v;
     s32 kind;
+#if OPT_SCENARIO_BANKS
+    s16 mid, mon_n = 0, mon_m = 0;
+#endif
     if (!t) return;
     if (x002_flag_stub(0x11E)) {
         s1st_print_hex(k, s1st_text_cell(10, 11));
@@ -4109,7 +4119,19 @@ ORIG(0x06074EC0) void x012_deploy_monsters(s16 k)
             r = x002_record_stub(u);
         } else {
             u = *(s16 *)0x0607FF30;
+#if OPT_SCENARIO_BANKS
+            /* OPT_SCENARIO_BANKS: S2's "Monster" spots (monster 0xBC; battle 68's table 4), S2's X012's own rule (S2 X012
+             * 0x06074EE0-0x06074F10, 0x0607504E-0x06075090, 0x060752A6-0x060752EE; S3 moved its own form into X019
+             * export 2, which an S2 battle doesn't run, x012_battle_deploy): the table's n-th spot takes the stored
+             * monster in flag byte 0x180 + 8 n (S2's scene library stores them), none a plain 0xBC; a stored one with
+             * attack + 15 and defence x 7 / 10; at the end of the spot it joins the force, a plain one stays off the
+             * field */
+            mid = *(s16 *)sl;
+            if (BANK_BATTLE_S2 && mid == 0xBC && !(mid = (u8)x002_flag_byte_stub(0x180 + 8 * mon_n))) mid = 0xBC;
+            x012_monster_init(u, mid);
+#else
             x012_monster_init(u, *(s16 *)sl);
+#endif
             r = x002_record_stub(u);
             for (j = 0; j <= 1; j++) {
                 row = x002_item_row_stub(*(s16 *)(r + 44 + j * 2));
@@ -4132,6 +4154,12 @@ ORIG(0x06074EC0) void x012_deploy_monsters(s16 k)
             }
             for (j = 0; j <= 3; j++)
                 if (*(s16 *)(r + 48 + j * 2)) *(s16 *)(r + 48 + j * 2) |= 0x2000;
+#if OPT_SCENARIO_BANKS
+            if (BANK_BATTLE_S2 && *(s16 *)sl == 0xBC && mid != 0xBC) {
+                r[20] += 15;
+                r[21] = r[21] * 7 / 10;
+            }
+#endif
             if (*(s16 *)(sl + 6)) {
                 x002_give_item_stub(u, *(s16 *)(sl + 6));
                 *(s16 *)(r + 74) = *(s16 *)(sl + 6);
@@ -4166,6 +4194,21 @@ ORIG(0x06074EC0) void x012_deploy_monsters(s16 k)
             r[0x99] = 0;
             *(s16 *)(r + 0x82) = 0;
         }
+#if OPT_SCENARIO_BANKS
+        if (BANK_BATTLE_S2 && *(s16 *)sl == 0xBC) {     /* S2's "Monster" spot (above): a stored one joins the force (side */
+            if (mid == 0xBC) {                          /* 0, the player's to command, +15 the order from 0x80), a plain */
+                r[0x98] = 0;                            /* 0xBC stays off the field */
+                r[0x99] = 0;
+                *(s16 *)(r + 0x82) = 0;
+            } else {
+                r[0x97] = 0;
+                r[0x96] = 0;
+                r[15] = mon_m - 128;
+                mon_m++;
+            }
+            mon_n++;
+        }
+#endif
         if (++*(s16 *)0x0607FF30 > 0xBB) return;
     }
 }
