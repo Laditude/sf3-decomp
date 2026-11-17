@@ -54,4 +54,28 @@ assert named == tweak[:2], named
 for i in qol[:2] + ease[:1]:
     assert set(catalog.item_switches(cat.items[i])) <= set(fixed), i
 assert fixed == sorted({o for i in qol[:2] + ease[:1] for o in catalog.item_switches(cat.items[i])}), fixed
+
+# (17 Nov 2026) scene files: a unit DISC/NAME. S3's is judged as any unit; S1's and S2's have SCENARIO_BANKS as their base
+# (the scenario builds always have it on): the spare is what it leaves, and it alone touches nothing
+def scene(name, base, room, changes):
+    return {name: dict(unit(name, base, room, changes)[name], kind='scene')}
+d = {**scene('S3/X1T', 80, 100, {'HQ_BESTIARY': 6}), **scene('S2/X1T', 80, 100, {'SCENARIO_BANKS': 4, 'HQ_BESTIARY': 6})}
+est = codespace.estimate([], {'units': d})
+assert not est['S3/X1T']['touched'] and not est['S2/X1T']['touched'] and est['S2/X1T']['spare'] == 16, est
+est = codespace.estimate(['HQ_BESTIARY'], {'units': d})
+assert est['S3/X1T']['taken'] == 6 and est['S3/X1T']['spare'] == 20 and est['S3/X1T']['switches'] == ['HQ_BESTIARY'], est['S3/X1T']
+assert est['S2/X1T']['taken'] == 6 and est['S2/X1T']['spare'] == 16 and est['S2/X1T']['switches'] == ['HQ_BESTIARY'], est['S2/X1T']
+d = scene('S2/X1U', 90, 100, {'SCENARIO_BANKS': 4, 'FIX': 8})               # 4 + 8 > the 10 free: no room
+assert codespace.estimate(['FIX'], {'units': d})['S2/X1U']['fits'] is False
+assert codespace.fits('S2/X1U', ['FIX'], {'units': d}) is False and codespace.fits('S2/X1U', [], {'units': d}) is True
+
+# (17 Nov 2026) Core's unlocked items whose requirement isn't chosen are off by themselves (unmet_optional), with no
+# problem: Bestiary Trackers without the HQ Bestiary in every template's default plan
+for tid in [i for i, m in cat.items.items() if m['kind'] == 'template']:
+    on = catalog.default_on(cat, cat.items[tid])
+    for i in on:
+        assert all(r in on for r in cat.items[i]['requires'] if r in cat.items), (tid, i)
+if 'bestiary-trackers' in cat.items and 'hq-bestiary' in cat.items:
+    assert catalog.unmet_optional(cat, ['bestiary-trackers'], ['bestiary-trackers']) == {'bestiary-trackers': ['hq-bestiary']}
+    assert catalog.unmet_optional(cat, ['bestiary-trackers', 'hq-bestiary'], ['bestiary-trackers']) == {}
 print('OK')

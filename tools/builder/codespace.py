@@ -12,7 +12,10 @@ builds): every verdict the same, the free bytes exact but for three 4 bytes off.
 plan names what to turn off, never turns anything off itself, and the build's own refusal is reported the same way
 (recipes.py). Without the repo (no hybrid.py to place with) the verdict is the sum against the room.
 
-    estimate(switches)            {unit: result} for every unit (see unit_result)
+    estimate(switches)            {unit: result} for every unit (see unit_result); (17 Nov 2026) the scene files whose C
+                                  tests a switch the player chooses are units too, DISC/NAME (S3/X1ASPI_H): S3's packed as
+                                  any unit, S1's and S2's with SCENARIO_BANKS as their base (they exist only in the
+                                  scenario layer's builds, which pack them first: scene_unit)
     relinked_estimate(switches)   the same for the Definitive S1 / S2 builds' relinked layout (below; 16 Nov 2026)
     advise(unit, fixed, optional) what to turn off when a unit is over-full: the optional sections' items, never Core's
                                   (its quality of life included: "QoL takes priority", the user, 16 Nov 2026)
@@ -152,20 +155,28 @@ def simulate(rec, keys):
             'stuck': sorted(stuck), 'need': need, 'kept': sorted(kept), 'errors': errors, 'placed': True}
 
 
-def unit_result(unit, rec, switches):
+def _simulated(unit, rec, keys):
+    ck = (unit, tuple(keys))
+    r = _cache['results'].get(ck)
+    if r is None:
+        r = _cache['results'][ck] = simulate(rec, keys)
+    return r
+
+
+def unit_result(unit, rec, switches, base=()):
     """{unit, kind, touched, switches (the keys on that touch it), unknown, room, spare (the free bytes with no switch on),
     free, largest, taken (what the switches take of the spare), fits, stuck, need, fill (taken / spare; over 1 when it won't
-    fit)}"""
+    fit)}. BASE (17 Nov 2026, the scene files of S1 and S2): switches every build of the unit has on, so the spare is what
+    they leave and only the others touch it"""
     keys, unknown = keys_for(rec, switches)
-    out = {'unit': unit, 'kind': rec.get('kind'), 'touched': bool(keys or unknown), 'switches': keys, 'unknown': unknown}
+    base_keys = keys_for(rec, list(base))[0] if base else []
+    out = {'unit': unit, 'kind': rec.get('kind'), 'touched': bool(set(keys) - set(base_keys) or unknown),
+           'switches': [k for k in keys if k not in base_keys], 'unknown': unknown}
     if 'error' in rec:
         return dict(out, fits=None, room=0, spare=0, free=0, largest=0, taken=0, stuck=[], need=0, fill=0, error=rec['error'])
-    spare = rec['free']
+    spare = rec['free'] if not base_keys else _simulated(unit, rec, sorted(base_keys))['free']
     if keys:
-        ck = (unit, tuple(keys))
-        r = _cache['results'].get(ck)
-        if r is None:
-            r = _cache['results'][ck] = simulate(rec, keys)
+        r = _simulated(unit, rec, sorted(keys))
     else:
         r = {'fits': True, 'room': rec['room'], 'free': spare, 'largest': rec['largest'], 'stuck': [], 'need': 0, 'errors': []}
     taken = max(0, spare - r['free']) + r['need']
@@ -178,7 +189,19 @@ def unit_result(unit, rec, switches):
 def estimate(switches, d=None):
     """{unit: unit_result} for every measured unit, with the plan's switches SWITCHES (NAME or NAME=N) on"""
     d = d if d is not None else data()
-    return {u: unit_result(u, rec, list(switches)) for u, rec in (d.get('units') or {}).items()}
+    return {u: scene_unit(u, rec, switches) if rec.get('kind') == 'scene' else unit_result(u, rec, list(switches))
+            for u, rec in (d.get('units') or {}).items()}
+
+
+BANKS_ONLY = ('S1', 'S2', 'PD')     # the discs whose scene files only the scenario layer's builds carry (SCENARIO_BANKS on)
+
+
+def scene_unit(u, rec, switches):
+    """a scene file's result (17 Nov 2026): packed, as scenes.py builds it (the S3 recipes, and the scenario layer's builds
+    before their relink); S1's, S2's and the PD's with SCENARIO_BANKS as the base every such build has"""
+    if u.split('/')[0] in BANKS_ONLY:
+        return unit_result(u, rec, sorted(set(switches) | {BANKS_SWITCH}), base=[BANKS_SWITCH])
+    return unit_result(u, rec, list(switches))
 
 
 # ---- the relinked layout (16 Nov 2026): the Definitive Standalone S1 / S2 builds (tools/decomp/banks_build.py, the
@@ -256,6 +279,7 @@ def relinked_unit(u, switches, d, rd):
     if u in rd.get('units', {}) and 'error' not in rec: return relinked_result(u, rd['units'][u], rec, switches)
     if u == '1ST': return unit_result(u, rec, sorted(set(switches) | {BANKS_SWITCH}))
     if rec.get('kind') == 'effect': return unit_result(u, rec, list(switches))
+    if rec.get('kind') == 'scene': return scene_unit(u, rec, switches)       # (packed, then relinked where relink.py can)
     return None
 
 
@@ -268,6 +292,7 @@ def fits(unit, switches, d=None, layout=None):
         rd = relinked_data()
         r = relinked_unit(unit, switches, d, rd) if rd.get('units') else None
         return True if r is None else r['fits']
+    if rec.get('kind') == 'scene': return scene_unit(unit, rec, switches)['fits']
     return unit_result(unit, rec, list(switches))['fits']
 
 
@@ -313,6 +338,7 @@ def _repo_sig():
     root = app_paths.REPO
     files = (glob.glob(os.path.join(root, 'decomp', 'include', '*.h')) + glob.glob(os.path.join(root, 'decomp', 's3', '*.c'))
              + glob.glob(os.path.join(root, 'decomp', 's3', 'effect', '*.[ch]'))
+             + glob.glob(os.path.join(root, 'decomp', '*', 'scenes', '*.c'))           # (the scene files' units, 17 Nov 2026)
              + [os.path.join(root, 'tools', 'decomp', f) for f in ('hybrid.py', 'codespace.py', 'build_modules.py', 'effects.py', 'scenes.py')]
              + [os.path.join(root, 'tools', 'sh2', 'disasm.py'), DATA])
     return tuple((f, os.path.getmtime(f)) for f in sorted(files) if os.path.isfile(f))

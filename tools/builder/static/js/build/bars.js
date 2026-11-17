@@ -107,28 +107,30 @@ export function mountBars(root) {
 // code_space, estimated from data/codespace.json) gives every part (1ST, the X modules, the libraries, an EFFECT.BIN
 // block a switch touches): what the choices' code takes of the room the project's own C leaves free. The fullest four that
 // the choices change are shown; "Show all" opens every part. A part with no room is red and its tip names what to turn off
-// (the plan's warning for it); nothing is turned off for the player.
+// (the plan's warning for it); nothing is turned off for the player. (17 Nov 2026) Below them, in the same cells, the scene
+// files the choices add code to (the plan lists only those: none for most choices), the fullest four unless "Show all".
 const CODE_FEW = 4;
 
 function codeCell(u, plan) {
   const level = u.fits === false ? 'over' : u.fill >= AMBER ? 'near' : 'fine';
+  const uid = u.code || u.id;                 // (a scene file's unit is DISC/NAME: its name shown)
   const issue = (plan.issues || []).find(x => x.codespace === u.id);
   const val = u.fits === false ? t('ui.codespace.no_room') : ratio(u.taken, u.spare, true);
   const by = (u.by || []).map(i => (store.item(i) || {}).name || i);
-  const plain = u.fits === false ? (issue ? issue.text : t('ui.codespace.no_room_tip', { unit: u.id, name: u.name }))
-    : u.touched ? t('ui.codespace.cell_tip', { unit: u.id, name: u.name, taken: fmtBytes(u.taken), spare: fmtBytes(u.spare),
+  const plain = u.fits === false ? (issue ? issue.text : t('ui.codespace.no_room_tip', { unit: uid, name: u.name }))
+    : u.touched ? t('ui.codespace.cell_tip', { unit: uid, name: u.name, taken: fmtBytes(u.taken), spare: fmtBytes(u.spare),
         room: fmtBytes(u.room), largest: fmtBytes(u.largest ?? 0), by: by.join(', ') || t('ui.common.none') })
-    : t('ui.codespace.cell_tip_untouched', { unit: u.id, name: u.name, spare: fmtBytes(u.spare), room: fmtBytes(u.room) });
+    : t('ui.codespace.cell_tip_untouched', { unit: uid, name: u.name, spare: fmtBytes(u.spare), room: fmtBytes(u.room) });
   const tech = `code_space.${u.id}${u.layout === 'relinked' ? ' (relinked)' : ''}: takes ${u.taken} of ${u.spare} spare bytes (room ${u.room}, free ${u.free}, largest ${u.largest ?? '?'})`
     + (u.switches.length ? `; switches ${u.switches.join(', ')}` : '') + (u.stuck.length ? `; no place for ${u.stuck.join(', ')}` : '')
     + (u.unknown && u.unknown.length ? `; not measured: ${u.unknown.join(', ')}` : '')
     + ((plan.code_space.stale || []).includes(u.id) ? '; measurement out of date (python -I tools/decomp/codespace.py)' : '')
     + ' (estimate)';
   const el = h('div', { class: 'tcell ' + level + (u.touched ? '' : ' untouched'), tabindex: '0', dataset: { unit: u.id } },
-    h('div', { class: 'tcell-title' }, h('span', { class: 'tcode-id' }, u.id), ' ', h('span', { class: 'tcode-name' }, u.name)),
+    h('div', { class: 'tcell-title' }, h('span', { class: 'tcode-id' }, uid), ' ', h('span', { class: 'tcode-name' }, u.name)),
     h('div', { class: 'tcell-row' },
       h('div', { class: 'tcell-top' }, h('span', { class: 'tcell-cap' }, t('ui.codespace.spare_used')), h('span', { class: 'tcell-val' }, val)),
-      bar(u.fits === false ? Math.max(u.taken, u.spare + 1) : u.taken, u.spare || 1, t('ui.codespace.the_spare_room_of_unit', { unit: u.id }))));
+      bar(u.fits === false ? Math.max(u.taken, u.spare + 1) : u.taken, u.spare || 1, t('ui.codespace.the_spare_room_of_unit', { unit: uid }))));
   return withTip(el, plain, tech);
 }
 
@@ -147,9 +149,10 @@ export function mountCodeBars(root) {
         "plan.code_space.layout 'relinked' (recipes.layouts): tools/decomp/relink_modules.py's ROOM check at build time")));
     if (!cs.measured) return clear(root, h('div', { class: 'tcode-head' }, h('span', { class: 'tcell-title' }, t('ui.codespace.code_space')),
       h('span', { class: 'small muted' }, t('ui.codespace.not_measured'))));
-    const units = cs.units;
+    const units = cs.units.filter(u => u.kind !== 'scene'), scenes = cs.units.filter(u => u.kind === 'scene');
     const touched = units.filter(u => u.touched), over = units.filter(u => u.fits === false);
     const shown = all ? units : touched.slice(0, CODE_FEW);
+    const sShown = all ? scenes : scenes.slice(0, CODE_FEW), sOver = scenes.filter(u => u.fits === false);
     const note = over.length ? t(over.length === 1 ? 'ui.codespace.n_parts_full_one' : 'ui.codespace.n_parts_full', { count: over.length })
       : touched.length ? t(touched.length === 1 ? 'ui.codespace.n_parts_changed_one' : 'ui.codespace.n_parts_changed', { count: touched.length })
       : t('ui.codespace.nothing_changed');
@@ -163,10 +166,17 @@ export function mountCodeBars(root) {
             : `data/codespace.json, measured ${cs.made || '?'} (tools/decomp/codespace.py); the plan's code_space`),
         stale ? withTip(h('span', { class: 'badge warn small', tabindex: '0' }, t('ui.codespace.out_of_date')),
           t('ui.codespace.out_of_date_tip', { count: stale }), `stale: ${cs.stale.join(', ')}; python -I tools/decomp/codespace.py`) : null,
-        units.length > shown.length || all ? h('button', { class: 'linkbtn small', type: 'button', 'aria-expanded': String(all),
+        units.length > shown.length || scenes.length > sShown.length || all ? h('button', { class: 'linkbtn small', type: 'button', 'aria-expanded': String(all),
           onclick: () => { all = !all; pref.set('codeAll', all); render(); } },
-          all ? t('ui.codespace.show_fewer') : t('ui.codespace.show_all', { count: units.length })) : null),
-      shown.length ? h('div', { class: 'tbars tcode-cells' }, shown.map(u => codeCell(u, plan))) : null);
+          all ? t('ui.codespace.show_fewer') : t('ui.codespace.show_all', { count: units.length + scenes.length })) : null),
+      shown.length ? h('div', { class: 'tbars tcode-cells' }, shown.map(u => codeCell(u, plan))) : null,
+      scenes.length ? h('div', { class: 'tcode-head tcode-sub' },
+        h('span', { class: 'tcell-title' }, t('ui.codespace.scene_files')),
+        withTip(h('span', { class: 'small tcode-note ' + (sOver.length ? 'tcode-bad' : 'muted'), tabindex: '0' },
+          sOver.length ? t(sOver.length === 1 ? 'ui.codespace.n_scenes_full_one' : 'ui.codespace.n_scenes_full', { count: sOver.length })
+            : t(scenes.length === 1 ? 'ui.codespace.n_scenes_changed_one' : 'ui.codespace.n_scenes_changed', { count: scenes.length })),
+          t('ui.codespace.scene_files_tip'), `the plan's code_space units of kind 'scene' (touched only; data/codespace.json, tools/decomp/codespace.py DISC/NAME)`)) : null,
+      sShown.length ? h('div', { class: 'tbars tcode-cells' }, sShown.map(u => codeCell(u, plan))) : null);
   }
   ['plan', 'catalog'].forEach(ev => store.on(ev, render));
   render();

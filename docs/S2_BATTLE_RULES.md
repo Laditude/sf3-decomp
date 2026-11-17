@@ -3,8 +3,9 @@
 **Status in Definitive S2 (16 Nov 2026; S2 on S3's engine through the scenario layer):** A is done, at port time
 (section 5, verified in game); B, C, D and E's mode 2 (battles 68 and 77) are done in the engine (section 7, checked
 against the S2 disc in game); battle 69 follows the user's decision of 16 Nov 2026 (section 8: E's mode 7, H, I and S2's
-losing rule done; F, G, J and K not needed on S3's engine; the second force's choice by the user's answer of the same
-day: force 1's reserve, lowest level first, eight places, S2's stand-ins for the rest). Before that
+losing rule done; F, G, J and K not needed on S3's engine; the second force's choice by the user's answers of the same
+day and of 17 Nov: force 1's reserve, Fynnding then Eldar as S2, the rest lowest level first with a promotion counted
+as 11 levels, eight places, S2's stand-ins for the rest). Before that
 (below, kept as written): B-J were not done; K is not needed (the column "Definitive S2" in section 2; the sizes in
 section 6). SF3X's `cart/rules.c` (the build-43 notes below, PORT_S2.md's build 26) is SF3X's own code and is in no
 SF3Sync build. What the layer has that comes near: S1's front-mode-2 rules (`BANK_BT_S1_RULES`, banks.h: X012
@@ -409,3 +410,39 @@ field once (case G above); stable with eight guests on it: the long run below go
    starts with Fynnding (his entry fields him anyway), so the seven stand-in places go to the reserve, lowest level
    first, and his weapon is swapped and given back like the others'; (c) Fynnding fielded only when he is in the reserve
    (hook 27 taking him off the field otherwise), his place then empty.
+
+**The user's answers (17 Nov 2026, verbatim):** "1. Keep priority for Eldar." "2. Count promotion as a +11." "3. Keep
+that behaviour, it's important."
+
+**Built (17 Nov 2026,** x1btl229.c `f_06061850`, still behind `OPT_SCENARIO_BANKS` only): 19 first as before; Eldar (9)
+next whenever he is in force 1's reserve, as S2 takes him (his key sorts before every other); the rest lowest level
+first, a promoted character (class +0x78 above 31, X002 export 37's rule for tier 1) counted as its shown level + 11; a
+tie by id, as S2's order. Made once a battle as before. Fynnding outside the reserve stays as S2 has it (question 3,
+answer 3: the list's first entry is listed and sits out; BUGS_AND_FIXES / bugs.csv `s2-battle69-first-guest` now
+"left"). A twice-promoted character (class above 71, which S2's order of play can't give a guest of battle 69) counts
++11 too, as built (a question below). Switch off: X1BTL229 byte-identical with HEAD (unpacked with its overflow area,
+packed, the Definitive preset and every switch but SCENARIO_BANKS, packed); on: `f_06061850` 372 bytes in its 448-byte
+slot (packed and unpacked).
+
+**Checked (17 Nov 2026;** `choice_test.py`, `b69.py --lv`, `summ.py` in Work/tmp/s2round3; runs there):
+- *The choice as a function* (tools/sh2emu on S3's X002, SYNTHETIC planted records), 11 cases, all as expected, packed,
+  unpacked and the image's relinked file (`f_06061850` at 0x06061774): the user's state 125 as it holds them (S1's
+  characters level 15 and promoted, classes 32-44; Julian level 4 class 0, Penn level 1 class 9) with 2-19 in the reserve:
+  19, 9, 14, 7, 2, 3, 4, 5 (16 Nov's rule: 19, 14, 7, 9, ...; S2's: 19, 9, 2, 3, 4, 5, 6, 7); promoted 4 (level 2) and 5
+  (level 1) against unpromoted 3 (12) and 6 (13): 19, 14, 7, 3, 5, 4, 6, 2 (by the shown level alone 5 would come before
+  7); a twice-promoted guest counted +11 as a once-promoted one; Eldar second at level 25 and at 30; all at one level
+  give S2's own list; only nibble 9 counts; with 19 active and Eldar benched the list starts with Eldar (the entry that
+  sits out, answer 3); a second call after level changes keeps the list; none benched: empty.
+- *Definitive S2* (image s2r3: HEAD b3205bb with this change and s2x007's 57 switches, `--cart 4mb`; its own state after
+  battle 201, won AI-led from power-on; the S2 state 125's flags and records written in, S1's 2-6 and 8-18 put in force
+  1's reserve and S1's promoted 2 and 3 given levels 1 and 3, as right after a promotion, all **SYNTHETIC**): the list
+  19, 9, 14, 2, 3, 4, 5, 6 (Eldar second; Penn, unpromoted level 1, before 2 and 3, promoted levels 1 and 3, counted 12
+  and 14; then the level 15s, 26, by id; 16 Nov's rule would give 19, 2, 14, 3, 9, 4, 5, 6), each on its stand-in's
+  cell (0x84-0x8A), side 1, 25 sprite sets. Played on (the force x4 at the deployment and AI-led, the guests' EXP 99,
+  **SYNTHETIC**): 19, 2, 3, 4 and 5 level up in rounds 2-3, the list stays as made; lost in round 9 (frame 44,030, back
+  in a church: scene 181), every S1 character with the weapon and accessory he held at the request; no fault.
+- *S2 disc* (JP Rev A, the user's state 125, the same reserve and levels, **SYNTHETIC**): S2's list 19, 9, 2, 3, 4, 5,
+  6, 8 (its order; levels play no part), each on its stand-in's cell.
+
+**Questions from the 17 Nov build:** a twice-promoted guest (class above 71) counts + 11 as built; S2's order of play
+gives battle 69 no such guest, but a campaign that reached S3's second promotion first could (+ 11 or + 22?).

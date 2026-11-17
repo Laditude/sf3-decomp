@@ -557,13 +557,14 @@ h4.gold { font-size: 14.5px; margin: 18px 0 6px; }
 .tbar.near > span { background: var(--warn); }
 .tbar.over > span { background: repeating-linear-gradient(135deg, var(--bad) 0 5px, color-mix(in srgb, var(--bad) 55%, var(--surface)) 5px 9px); }
 /* the code space bars (16 Nov 2026): a head line, then cells like the bars above */
-.tcode { display: grid; gap: 6px; }
+.tcode { display: grid; gap: 6px; max-height: 42vh; overflow-y: auto; align-content: start; }   /* (17 Nov 2026: "Show all" with the scene files scrolls here, the table keeps its place) */
 .tcode:empty { display: none; }
 .tcode-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .tcode-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .tcode-head > .badge, .tcode-head > .linkbtn { flex: none; white-space: nowrap; }
 .tcode-head .linkbtn { margin-left: auto; }
 .tcode-bad { color: var(--bad); font-weight: 600; }
+.tcode-sub { margin-top: 4px; }                /* (17 Nov 2026) the scene files' head line under the parts */
 .tcode-cells .tcell.untouched { opacity: .62; }
 .tcode-cells .tcell-title { text-transform: none; letter-spacing: 0; display: flex; gap: 5px; min-width: 0; }
 .tcode-id { text-transform: uppercase; letter-spacing: .06em; flex: none; }

@@ -90,11 +90,13 @@ export const store = {
   currentPlan() { return this.plan && this.plan.template === this.template ? this.plan : null; },
   // why an Extension is on ("on because ..."), or ''
   autoReason(id) { const p = this.currentPlan(); return (p && p.auto && p.auto[id]) || ''; },
+  // why a Core quality-of-life item is off by itself (17 Nov 2026: its requirement isn't chosen), or ''
+  autoOff(id) { const p = this.currentPlan(); return (p && p.auto_off && p.auto_off[id]) || ''; },
   // a Core entry for a disc or the translation patch folder that isn't linked (the tree leaves it out)
   notLinked(id) { const p = this.currentPlan(); return !!(p && (p.not_linked || []).includes(id)); },
   isOn(id) {
     const p = this.templateItem();
-    if (this.isOptionalCore(id)) return !!p && p.accepts !== 'none' && !this.why(id) && !this.notLinked(id) && !this.disabled().includes(id);
+    if (this.isOptionalCore(id)) return !!p && p.accepts !== 'none' && !this.why(id) && !this.notLinked(id) && !this.autoOff(id) && !this.disabled().includes(id);
     if (this.isCore(id) && !this.isBuiltIn(id)) { const pl = this.currentPlan(); return !!(pl && pl.on.includes(id)); }
     return this.isBuiltIn(id) || (!!p && ((p.includes || []).includes(id) || (p.accepts !== 'none' && this.enabled().includes(id) && !this.why(id))));
   },

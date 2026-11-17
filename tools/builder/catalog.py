@@ -831,6 +831,7 @@ def auto_extensions(cat, on, unavailable):
 def unit_name(u):
     """a code space unit's name in plain words: msg.codespace.unit.<UNIT> (an EFFECT.BIN block: msg.codespace.effect_block)"""
     if u.startswith('E') and u[1:].isdigit(): return wording.t('msg.codespace.effect_block', block=int(u[1:]))
+    if '/' in u: return wording.t('msg.codespace.scene_file', disc=SLOT_NAMES[u.split('/')[0]])   # a scene file: DISC/NAME
     return wording.t('msg.codespace.unit.' + u)
 
 
@@ -862,12 +863,14 @@ def space_advice(cat, unit, on, locked, settings, real=False, layout=None):
     return kind, ids
 
 
-def code_space(cat, on, locked, settings, switches, layout=None):
+def code_space(cat, on, locked, settings, switches, layout=None, discs=None):
     """the plan's code space: {measured, estimate, layout, stale: [units], units: [{id, name, touched, fits, taken, spare,
     room, free, largest, fill, switches, by: [item ids that add code to it], advice}], issues}. LAYOUT 'relinked' (the
     template's recipe lays the engine out afresh: Definitive Standalone S1 / S2, recipes.layouts; 16 Nov 2026): the X
     modules estimated as the relink lays them out (codespace.relinked_estimate, from data/codespace_relinked.json), 1ST
-    and the spell effect blocks packed; without that measurement no units and no warnings (the build checks the room)"""
+    and the spell effect blocks packed; without that measurement no units and no warnings (the build checks the room).
+    (17 Nov 2026) A scene file (unit DISC/NAME, kind 'scene', its file name in `code`) is listed only when the choices add
+    code to it and its disc is one of DISCS (the template's scenarios): none for most choices"""
     import codespace
     d = codespace.data()
     relinked = layout == 'relinked'
@@ -880,9 +883,12 @@ def code_space(cat, on, locked, settings, switches, layout=None):
     rec = d['units']
     sw_of = {i: item_switches(cat.items[i], (settings or {}).get(i)) for i in on}
     for u, r in est.items():
+        if r['kind'] == 'scene' and (not r['touched'] or (discs is not None and u.split('/')[0] not in discs)): continue
         row = {k: r[k] for k in ('touched', 'fits', 'taken', 'spare', 'room', 'free', 'largest', 'fill', 'switches', 'unknown', 'need')}
         row.update(id=u, name=unit_name(u), kind=r['kind'], stuck=[f'{a:08X}' for a in r['stuck']],
-                   by=[i for i in on if codespace.keys_for(rec[u], sw_of[i])[0]])
+                   by=[i for i in on if codespace.keys_for(rec[u], sw_of[i])[0] and
+                       (r['kind'] != 'scene' or set(codespace.keys_for(rec[u], sw_of[i])[0]) & set(r['switches']))],
+                   code=u.split('/')[-1])
         row['layout'] = r.get('layout', 'packed')
         if r['fits'] is False:
             kind, ids = space_advice(cat, u, on, locked, settings, layout=layout)
@@ -1000,6 +1006,13 @@ def plan(cat, sel, env):
             issues.append({'level': 'info', 'text': wording.t('msg.plan.name_keeps_the_original_game_so', name=template["name"], ignored_note=wording.t('msg.plan.the_mod_you_ticked_isn_t') if len(ignored) == 1 else
                                                        wording.t('msg.plan.the_count_mods_you_ticked_aren', count=len(ignored)))})
     on = locked + optional_on + [i for i in asked if i not in locked]
+    # (17 Nov 2026) Core's unlocked items are on by default; one whose requirement isn't chosen is off by itself, with the
+    # reason (Bestiary Trackers without the HQ Bestiary, a Tweak off by default), instead of a problem that blocks every
+    # default plan. It is back on as soon as the requirement is chosen (unless the player switched it off)
+    unmet = unmet_optional(cat, on, optional_on)
+    auto_off = {i: wording.t('msg.plan.off_because_needs', needed=_names([cat.items[r] for r in rs])) for i, rs in unmet.items()}
+    on = [i for i in on if i not in unmet]
+    optional_on = [i for i in optional_on if i not in unmet]
     # Extensions: on automatically, exactly the ones the chosen mods need, each with its reason
     auto = {}
     got, blocked = auto_extensions(cat, on, unavailable)
@@ -1210,7 +1223,8 @@ def plan(cat, sel, env):
         'disc_mib': mib, 'disc_estimate': mib_est, 'regions': regions, 'emulator_target': target == 'emulator',
         'over': [wording.t('msg.plan.label_is_over_its_limit', label=x["label"].lower()) for x in lout if x.get('over') and x['id'] not in ('ram', 'save', 'disc')]})
     opts_on = sorted({o for i in on for o in item_switches(cat.items[i], settings.get(i))})
-    space = code_space(cat, on, locked, settings, opts_on, (env.get('layouts') or {}).get(template.get('recipe')))
+    space = code_space(cat, on, locked, settings, opts_on, (env.get('layouts') or {}).get(template.get('recipe')),
+                       template['scenarios'])
     issues += space.pop('issues')
     known = {'original': original_bugs_present(content, opts_on),
              'mods': [{'mod': i, 'name': cat.items[i]['name'], 'text': t} for i in on for t in cat.items[i]['known_issues']]}
@@ -1233,7 +1247,7 @@ def plan(cat, sel, env):
     files = [dict(f, mod=i) for i in on for f in cat.items[i]['files']]
     result = {'template': template['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
               'core': [i for i in on if cat.items[i]['core'] and not cat.items[i]['extension']], 'auto': auto,
-              'optional_core': optional_on, 'optional_off': [i for i in optional if i not in optional_on],
+              'optional_core': optional_on, 'optional_off': [i for i in optional if i not in optional_on], 'auto_off': auto_off,
               'not_linked': not_linked, 'load_order': {i: cat.load_order(cat.items[i]) for i in on},
               'sections': [n for n, _ in cat.sections()],
               'built_in': built_in, 'unavailable': unavailable, 'target': target, 'targets': template['targets'],
@@ -1256,9 +1270,24 @@ def default_on(cat, template):
     linked: its own items and defaults, Core's (its quality of life too: on by default), and the Extensions those need
     (16 Nov 2026: a standalone's campaign brings its Extensions, as on the Definitive)"""
     un, links = unavailable_for(cat, template), set(LINKS)
-    core = core_for(cat, template, un, links) + core_for(cat, template, un, links, optional=True)
+    optional = core_for(cat, template, un, links, optional=True)
+    core = core_for(cat, template, un, links) + optional
     on = list(dict.fromkeys(i for i in list(template['includes']) + list(template['defaults']) + core if i in cat.items))
+    unmet = unmet_optional(cat, on, optional)                    # (17 Nov 2026: as plan(): off by themselves)
+    on = [i for i in on if i not in unmet]
     return on + [x for x, _ in auto_extensions(cat, on, un)[0]]
+
+
+def unmet_optional(cat, on, optional):
+    """(17 Nov 2026) the items of OPTIONAL (Core's unlocked items: on by default) in ON whose requirement isn't in ON, the
+    others left out again until none is: {id: [the requirements not chosen]}. plan() and default_on() leave them off"""
+    off = {}
+    while True:
+        onset = set(on) - set(off)
+        drop = {i: [r for r in cat.items[i]['requires'] if r in cat.items and r not in onset] for i in optional if i in onset}
+        drop = {i: rs for i, rs in drop.items() if rs}
+        if not drop: return off
+        off.update(drop)
 
 
 def template_switches(cat, template_id):

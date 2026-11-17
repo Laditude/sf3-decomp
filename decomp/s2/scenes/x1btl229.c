@@ -440,14 +440,17 @@ ORIG(0x06061668) void f_06061668(void)
  * rule, A, up to the maximum placement of 8, lowest level first, with fallback generic units as per S2 to fill any
  * gaps"): S2's test (force 1's benched characters 0-19 but 1) and S2's eight places. 19 is first, as in S2: table 2's
  * guest entry is his and fields him, and hook 27 (f_06061668) puts the list on the stand-ins from its second entry on.
- * The others are taken lowest level (+0x13) first; a tie goes in S2's order (9, then by id). A stand-in no one takes
- * fights as the monster it is (S2's). The list is made once a battle: S3's engine gives any character EXP, so a guest's
- * level can change during the battle, and the end slots' weapon restore (f_0605E7CC) calls this again to find whose
- * weapon each saved one is. Flag byte 0x280 is cleared when the battle's scene starts (X002's area flags; kept for a
+ * Eldar (9) comes next when he is in the reserve, as in S2 (the user, 17 Nov 2026: "Keep priority for Eldar"). The
+ * others are taken lowest level first, a promoted character's (class +0x78 above 31, X002 export 37's rule) counted
+ * as its level (+0x13) + 11 (the user, 17 Nov 2026: "Count promotion as a +11"); a tie goes by id, as S2's order. A
+ * stand-in no one takes fights as the monster it is (S2's). The list is made once a battle: S3's engine gives any
+ * character EXP, so a guest's level can change during the battle, and the end slots' weapon restore (f_0605E7CC)
+ * calls this again to find whose weapon each saved one is. Flag byte 0x280 is cleared when the battle's scene starts (X002's area flags; kept for a
  * resumed battle, as is the list), so a count there is this battle's list. S2_BATTLE_RULES.md section 8 */
 ORIG(0x06061850) void f_06061850(void)
 {
   short key[20];
+  u8 *rec;
   int n;
   int i;
   int j;
@@ -459,7 +462,9 @@ ORIG(0x06061850) void f_06061850(void)
   for (i = 0; i < 0x13; i++) {                       /* 0-18; 19 below */
     k = x002_force_nibble_get(i << 2);
     if (((k & 8) == 0) || ((k & 7) != 1) || (i == 1)) continue;
-    k = (*(u8 *)(x002_get_unit_record(i) + 0x13) << 6) + ((i == 9) ? 0 : i + 1);
+    rec = (u8 *)x002_get_unit_record(i);
+    /* key: the level (+ 11 promoted) << 6, + id + 1; Eldar's 0, first */
+    k = (i == 9) ? 0 : ((rec[0x13] + ((rec[0x78] > 31) ? 11 : 0)) << 6) + i + 1;
     for (j = n; (j > 0) && (key[j - 1] > k); j--) key[j] = key[j - 1];
     key[j] = (short)k;
     n++;
