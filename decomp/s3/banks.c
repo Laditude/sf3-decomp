@@ -152,7 +152,7 @@ static void bank_swaps(u32 on)
     bank_nswapped = 0;
     n = p ? bank_block->swaps : 0;
     for (k = 0; k < n && k < BANK_SWAPS_MAX; k++, p += 2) {
-        if (p[0] >= BANK_DIR_ENTRIES || p[1] >= BANK_DIR_ENTRIES) continue;
+        if (p[0] >= BANK_DIR_COUNT || p[1] >= BANK_DIR_COUNT) continue;   /* (the table's size: 1ST's, banks.h) */
         for (j = 0; j < 12; j++) {
             bank_swap_saved[bank_nswapped][j] = dir[p[0] * 12 + j];
             dir[p[0] * 12 + j] = dir[p[1] * 12 + j];
@@ -173,7 +173,7 @@ static void bank_directory(u32 dir)
     busy = LOAD_BUSY;                                      /* GFS with the loader busy (slots_forget) */
     LOAD_BUSY = 1;
     desc[0] = 0;
-    desc[1] = BANK_DIR_ENTRIES;
+    desc[1] = BANK_DIR_COUNT;
     desc[2] = BANK_DIR_NOW;
     if (bank_dir_now) fs_dir_change(1, desc);
     if (dir) fs_dir_change(dir, desc);

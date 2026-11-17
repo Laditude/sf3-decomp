@@ -201,19 +201,23 @@ engine parts with the changes and their layout, 5 minutes, then the image). The 
 kept.
 
 **The 4 MB cartridge.** The disc's file table goes in main memory after the largest text bank when there is room:
-Definitive S1 from the English translation's images has it (16 Nov 2026). The original Japanese Scenario 3 disc's text
-banks are longer, and so is one of Scenario 2's own (the translation's `_2T02D2`), so those builds put the table on the
-4 MB RAM cartridge: the build makes the main program for that and says so in its log ("play it with the cartridge
-in"). The plan doesn't know this yet: it still says no cartridge (a known gap). The image's build record says whether
+Definitive S1 and (17 Nov 2026) Definitive S2 from the English translation's images have it, so neither needs the
+cartridge. Scenario 2's longest text bank (the translation's `_2T02D2`, the Juggernaut chapter's) is laid out tighter on
+the disc for that (its table of letter codes ends at the last one its lines use: 1,072 bytes smaller, every line the
+same), and the table then starts right after it; the build log says so ("laid out tighter ... no RAM cartridge is
+needed") and makes the main program for that place. The original Japanese Scenario 3 disc's text banks are longer, so
+a build on it puts the table on the 4 MB RAM cartridge: the build makes the main program for that and says so in its
+log ("play it with the cartridge in"). The plan doesn't know this yet: it still says no cartridge (a known gap). The image's build record says whether
 it needs the cartridge (`needs_cart`), and **Check it boots** runs with the cartridge in only then (`boot_check.py
 --cart none|4mb` sets it by hand).
 
 *Scenario Two without the cartridge* (the user, 16 Nov 2026: "the standalones should ideally be playable without a RAM
-cart, so if there are stable ways to get around this then that would be ideal"): not done yet. The one bank that is
-too long (`_2T02D2`, Scenario 2's text for the Juggernaut chapter: battles 227-229 and five scenes around them) can't
-be cut down safely by guesswork, and the ways that would work change how the disc's files are numbered or laid out;
-the options and what each costs are in `SCENARIO_BANKS.md` 14 ("Definitive S2 without the cartridge") and are the
-user's to choose. Scenario One's standalone runs without the cartridge.
+cart, so if there are stable ways to get around this then that would be ideal"): done (17 Nov 2026, option C of
+`SCENARIO_BANKS.md` 14). Besides the tighter text bank, Scenario 2's files also take the places of 101 Scenario 3
+sprite sheets that only Scenario 3's own scenes load, so the disc has 1,508 files and the table (room for 1,536) fits
+after the bank. Checked in an emulator without the cartridge: the image reaches the title, plays from power-on through
+Scenario 2's opening to its first battle and wins it, and the Juggernaut chapter's scenes show their text; Scenario
+One's standalone still runs without the cartridge. The figures and the checks are in `SCENARIO_BANKS.md` 14.
 
 **When an engine part has no room**, the build stops with the layout's own figures and the items to turn off, for
 example "X013 (Battle results): its code needs 25,190 bytes where 25,072 are free. X013 (Battle results) has no room for

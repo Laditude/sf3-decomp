@@ -836,13 +836,14 @@ msg.build.banks.banks	Writing {scenario}'s bank file and its own builds of the b
 msg.build.banks.base_modules	Compiling the engine with no changes on: the plan the new layout follows. A few minutes.
 msg.build.banks.base_modules_cached	The engine with no changes on was compiled before from this same code: reused.
 msg.build.banks.building	Building {output_name} from {game} and {scenario_game}.
-msg.build.banks.cart1st	One of this build's text banks is long (Scenario 2's own, or the original Japanese Scenario 3 disc's), so the disc's file table goes on the 4 MB RAM cartridge: building the main program for that.
+msg.build.banks.cart1st	One of this build's text banks is too long for the disc's file table to stay in work RAM (the original Japanese Scenario 3 disc's), so the table goes on the 4 MB RAM cartridge: building the main program for that.
 msg.build.banks.copy	Taking a copy of the project's code for this build, so changes made meanwhile don't mix in.
 msg.build.banks.disc_missing	This build reads your {disc} disc, and none is linked. Link it on the Discs tab.
 msg.build.banks.doing.banks	writing {scenario}'s bank files
 msg.build.banks.doing.base	compiling the engine with no changes
 msg.build.banks.doing.cart1st	building the main program for the RAM cartridge
 msg.build.banks.doing.copy	taking a copy of the project's code
+msg.build.banks.doing.high1st	building the main program for the file table's place in work RAM
 msg.build.banks.doing.image	writing the image
 msg.build.banks.doing.layer	building the scenario layer
 msg.build.banks.doing.modules	compiling the engine parts with your changes
@@ -850,6 +851,7 @@ msg.build.banks.doing.relink	laying out the engine parts
 msg.build.banks.doing.s3_scenes	compiling Scenario 3's scene files
 msg.build.banks.doing.scenes	compiling {scenario}'s scene files
 msg.build.banks.done	Done in {minutes} minutes: {name}.cue
+msg.build.banks.high1st	Scenario 2's longest text bank is laid out tighter (every line the same), and the disc's file table goes right after it in work RAM, so no RAM cartridge is needed: building the main program for that place.
 msg.build.banks.how	This compiles the game's code with your choices, lays the engine out afresh, and adds {scenario}'s files to a copy of your Scenario 3 disc. The first build takes half an hour or more.
 msg.build.banks.image	Writing the image: a copy of your Scenario 3 disc with {scenario}'s files added.
 msg.build.banks.image_written	Image written: {replaced} of the disc's files replaced, {added} of {scenario}'s added.

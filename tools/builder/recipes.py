@@ -735,13 +735,17 @@ def banks_run(job, plan, ctx):
     info_ = {}
 
     def image_line(ln):
-        if 'run `cart1st` first' in ln: info_['cart1st'] = True
+        # (17 Nov 2026) the 1ST for the directory table's place: cart1st (the RAM cartridge) or high1st (work RAM-L after
+        # a text bank laid out tight: Scenario 2 from the translation)
+        m = re.search(r'run `(cart1st|high1st)` first', ln)
+        if m: info_['first'] = m.group(1)
         if 'the RAM CARTRIDGE' in ln: info_['cart'] = True
         m = re.match(r'image: .*\((\d+) S3 files replaced, (\d+) added\)', ln)
         if m: info_['counts'] = (int(m.group(1)), int(m.group(2)))
     rc, _ = step(['image', '--out', prefix], wording.t('msg.build.banks.image', scenario=sname), image_line)
-    if rc and info_.get('cart1st'):
-        if step(['cart1st'], wording.t('msg.build.banks.cart1st'))[0]: fail('cart1st')
+    if rc and info_.get('first'):
+        first = info_.pop('first')
+        if step([first], wording.t('msg.build.banks.' + first))[0]: fail(first)
         rc, _ = step(['image', '--out', prefix], None, image_line)
     if rc: fail('image')
     if not os.path.isfile(prefix + '.cue'): raise Failed(wording.t('msg.build.the_build_ended_but_no_image'))
