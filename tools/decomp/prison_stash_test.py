@@ -9,7 +9,10 @@ Python stand-ins.  SYNTHETIC state: planted records, not a play state.
                                                           when there is one, is loaded at its address too)
 
 --fix runs X002's own item code as well: give-item (export 43) and the depot (exports 73, the count table, its rare
-index built by 0x0602C0B4), so a full depot refuses as the game's does.
+index built by 0x0602C0B4), so a full depot refuses as the game's does. X003's message window (export 14, 0x060368A8)
+is a stand-in that notes its calls: with the option, Egress, a defeat and the victory show the line PRISON_HQ_MSG
+(0x9B0, data/text/added_lines.csv prison_hq) once when HQ took anything (the user, 17 Nov 2026: "a message to clarify"),
+and nothing when it took nothing; off, never.
 """
 import os, sys, struct
 ROOT = 'P:/Projects/Modding - SF3 Project/SF3Sync/sf3sync'
@@ -53,7 +56,9 @@ class World:
         self.nib = {}
         self.depot = []
         self.log = []
+        self.msgs = []                                       # X003 export 14's calls: (message, x, y, flags)
         s = cpu.stubs = {}
+        s[0x060368A8] = lambda c: (self.msgs.append(tuple(c.r[k] for k in (4, 5, 6, 7))), self.ret(c, 0))
         s[0x0602A090] = lambda c: self.ret(c, int(c.r[4] in self.flags))          # flag_test
         s[0x0602A09C] = lambda c: (self.flags.add(c.r[4]), self.ret(c, 1))        # flag_set
         s[0x0602A0FC] = lambda c: self.ret(c, self.nib.get(c.r[4] >> 2, 0))       # force_nibble_get(id << 2)
@@ -166,7 +171,7 @@ FULL = (167, 168, orig_of(26)[2])             # SYNTHETIC: the depot full for tw
 FOUND = list(range(160, 180)) + [KEY]
 
 
-def prison_run(scene_path, path):
+def prison_run(scene_path, path, key_to=34, plant=True):
     """FIX_PRISON_GLITCH test, SYNTHETIC planted state (not a play state), X002's own give-item and depot. The 13 with
     their things (orig_of), force nibble 2 (24 and 35: 0), the depot full for FULL; the init (slot 4); then in the prison
     (found things are kinds 160-179 and the key):
@@ -182,12 +187,14 @@ def prison_run(scene_path, path):
       29: holding the key, things back: 3 come back, item 3 goes to the stash; then the key is handed to 34
       30: not given back; found weapon 173, accessory 174 worn and 175-178 found (6 found, none fit)
       33: not given back; a found booster used (max HP +5), nothing else
-      34: not given back; holds the key (from 29)
+      34: not given back; holds the key (from 29; KEY_TO: another prisoner holds it instead, SYNTHETIC)
       35 (never stripped, nibble 0): nothing done
     path 'egress' (slot 11, 0x0605EB3C), 'defeat' (slot 10, 0x0605EB14) or 'victory' (slot 9, 0x0605EA7C).
+    PLANT False: nothing done in the prison (the init, then the slot).
     Returns ({character: (weapon, accessory, 4 items, max HP)}, {character: its backup's stash words},
-    {kind: depot count}, {character: force nibble}) after the slot, the records just before it, and
-    {character: (its backup's six things, its backup's stash words, flag 0x2A0+index set)} just before it."""
+    {kind: depot count}, {character: force nibble}) after the slot, the records just before it,
+    {character: (its backup's six things, its backup's stash words, flag 0x2A0+index set)} just before it, and the
+    message windows the slot opened [(message, x, y, flags)]."""
     cpu = build(scene_path)
     w = World(cpu, real_items=True)
     for i in A:
@@ -197,6 +204,8 @@ def prison_run(scene_path, path):
     for k in FULL:
         cpu.call(X002_COUNT_SET, DEPOT, k, 99, sp=SP)                      # clamped to the kind's maximum (9 or 99)
     cpu.call(0x0605E8D4, 0, sp=SP)                                           # slot 4: the init
+    if not plant:
+        return slot_and_after(cpu, w, path)
 
     def reclaim(i):
         cpu.call(0x0605E50C, i, sp=SP)
@@ -210,9 +219,14 @@ def prison_run(scene_path, path):
     setw(cpu, 28, 0x2C, [172, 0, 170, 171, 0, 0]); reclaim(28)
     setw(cpu, 29, 0x30, [KEY, 0, 0, 0]); reclaim(29)
     p = rec(cpu, 29, 0x30, 4); p.remove(KEY); setw(cpu, 29, 0x30, p + [0])  # the key handed on (the bag closes up)
-    cpu.call(0x0602A204, 34, KEY, sp=SP)                                     # X002 export 43: into 34's first free slot
+    cpu.call(0x0602A204, key_to, KEY, sp=SP)                                 # X002 export 43: into its first free slot
     setw(cpu, 30, 0x2C, [173, 174, 175, 176, 177, 178])
     cpu.ww(REC(33) + 0x10, 50 + 33 + 5)
+    return slot_and_after(cpu, w, path)
+
+
+def slot_and_after(cpu, w, path):
+    """prison_run's end: the records and backups before the slot, the slot, what it left (prison_run's returns)"""
     before = {i: tuple(rec(cpu, i, 0x2C, 6)) + (cpu.rw(REC(i) + 0x10),) for i in A}
     backups = {i: (tuple(rec(cpu, b, 0x2C, 6)), tuple(rec(cpu, b, 0x38, 6)), (0x2A0 + n) in w.flags)
                for n, (i, b) in enumerate(zip(A, B))}
@@ -224,7 +238,7 @@ def prison_run(scene_path, path):
     stash = {i: tuple(rec(cpu, b, 0x38, 6)) for i, b in zip(A, B)}
     kinds = sorted({k for i in A for k in orig_of(i) if k} | set(FOUND))
     depot = {k: struct.unpack('>i', struct.pack('>I', cpu.call(X002_COUNT, DEPOT, k, sp=SP)))[0] for k in kinds}
-    return recs, stash, depot, dict(w.nib), before, backups
+    return recs, stash, depot, dict(w.nib), before, backups, list(w.msgs)
 
 
 def victory_check(chk, off, soff, doff, on, son, don, nib, before, backups, full):
@@ -276,14 +290,19 @@ def fix_check(off_path, on_path):
     o = lambda i: tuple(orig_of(i))
     maxhp = lambda i: 50 + i + (5 if i in (20, 21, 33) else 0)
     full = {k: (99 if k in range(84, 102) else 9) for k in FULL}
-    sent = {162, 163, 164, 165, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, KEY}     # on: to HQ, one each
+    # on: to HQ, one each; 34 keeps the key in its bag, its last own item goes in its place (the user, 17 Nov 2026:
+    # "held key should stay in bag")
+    sent = {162, 163, 164, 165, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, orig_of(34)[5]}
+    say = [(0x9B0, 0xA0, 0x58, 1)]                  # PRISON_HQ_MSG at (160, 88), typed, closed by a button
     res = {}
     for path in ('egress', 'defeat', 'victory'):
-        off, soff, doff, noff, boff, kbo = prison_run(off_path, path)
-        on, son, don, non, bon, kbn = prison_run(on_path, path)
-        res[path] = (on, son, don, non)
+        off, soff, doff, noff, boff, kbo, moff = prison_run(off_path, path)
+        on, son, don, non, bon, kbn, mon = prison_run(on_path, path)
+        res[path] = (on, son, don, non, mon)
         chk(f'{path}: the planted state before the slot is the same, on and off', bon == boff and kbn == kbo)
         chk(f'{path}: force nibbles the same, on and off (prisoners in the force parked: 3)', non == noff)
+        chk(f'{path}: the message: on, once, line 0x9B0 at (0xA0, 0x58), flags 1 (HQ took things); off, none: '
+            f'on {[tuple(hex(v) for v in m) for m in mon]}, off {moff}', mon == say and moff == [])
         if path == 'victory':
             victory_check(chk, off, soff, doff, on, son, don, non, bon, kbn, full)
             continue
@@ -306,15 +325,32 @@ def fix_check(off_path, on_path):
             on[29][:6] == o(29) and bon[29][5] == 0 and son[29] == (0,) * 6)
         chk(f'{path}: on, 30 (6 found, none fit): its own six back, all six found to HQ', on[30][:6] == o(30))
         chk(f'{path}: on, 33 (a found booster used): its own back, max HP {on[33][6]} stays', on[33] == o(33) + (maxhp(33),))
-        chk(f'{path}: on, 34 (holds the key): its own back, the key to HQ', on[34][:6] == o(34))
+        chk(f'{path}: on, 34 (holds the key, its own four fill the bag): its own weapon, accessory and first three '
+            f'items back, the key in the last slot, its last own item ({o(34)[5]}) to HQ (off: the key lost)',
+            on[34][:6] == o(34)[:5] + (KEY,) and don[o(34)[5]] == 1 and KEY not in off[34][:6])
         chk(f'{path}: on, 24 (force nibble 0, not in the battle): restored as off', on[24] == off[24] and on[24][:6] == o(24))
         exp = dict(base)
         for k in sent: exp[k] += 1
-        chk(f'{path}: on, HQ gets exactly the {len(sent)} expected items, one each; no own item of anyone goes there',
-            don == exp)
+        chk(f'{path}: on, HQ gets exactly the {len(sent)} expected items, one each; no own item of anyone goes there '
+            'but 34\'s in the key\'s place', don == exp and don.get(KEY, 0) == 0)
         chk(f'{path}: on, the reclaimed prisoners\' stashes cleared; off they stay',
             all(son[i] == (0,) * 6 for i in A) and soff[28] != (0,) * 6)
     chk('defeat: the same result as Egress (on)', res['defeat'] == res['egress'])
+    # the key with a free slot (SYNTHETIC: 25 holds it, not 34): 25's three own items back, the key in the fourth slot,
+    # what it found (164, 165 worn, 166) to HQ; 34's own four back, nothing of 34's to HQ
+    on, son, don, non, bon, kbn, mon = prison_run(on_path, 'egress', key_to=25)
+    chk('egress, the key held by 25 (3 own items, SYNTHETIC): its own back, the key in the free slot, 164, 165 and 166 '
+        f'to HQ; 34\'s own four back; the message once: {on[25][:6]}',
+        on[25][:6] == o(25)[:5] + (KEY,) and all(don[k] == 1 for k in (164, 165, 166)) and on[34][:6] == o(34)
+        and don[o(34)[5]] == 0 and mon == say)
+    # nothing found and nothing given back in the prison (the init, then the slot): nothing to HQ, no message (the
+    # victory gives back only to those in the force, as the original: 24, force nibble 0, keeps nothing either way)
+    for path in ('egress', 'victory'):
+        on, son, don, non, bon, kbn, mon = prison_run(on_path, path, plant=False)
+        off, soff, doff, noff, boff, kbo, moff = prison_run(off_path, path, plant=False)
+        back = [i for i in A if path == 'egress' or i != 24]
+        chk(f'{path}, nothing found: on, the own things back ({len(back)} of the 13), HQ as before, no message; off the '
+            'same records', all(on[i][:6] == o(i) for i in back) and don == doff and mon == [] and moff == [] and on == off)
     return ok
 
 

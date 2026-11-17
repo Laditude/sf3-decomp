@@ -505,6 +505,40 @@ ORIG(0x0605E9FC) undefined4 f_0605E9FC(undefined4 param_1,undefined4 param_2,int
   return 0;
 }
 
+#if OPT_FIX_PRISON_GLITCH
+/* option FIX_PRISON_GLITCH: the Saraband Key (found on a guard), and the message shown when items go to HQ (the user,
+ * 17 Nov 2026: "a message to clarify"): its text is the project's line "prison_hq" (data/text/added_lines.csv, a
+ * draft), which tools/text/added_lines.py appends to the battle's text bank (S2's X5BTL211, the port's _2T02CA) at
+ * this id in a build with the switch. A system window as X007's defeat message, typed, closed by a button (code 2) */
+#define PRISON_KEY      0xe5
+#define PRISON_HQ_MSG   0x9b0
+#define prison_hq_say() x003_msg_window(PRISON_HQ_MSG, 0xa0, 0x58, 1)
+
+/* victory (slot 9): as the original, the things given back to every prisoner still in the force (f_0605F1CC), then
+ * the stash of the prisoners whose flag 0x2A0+index is set sent to HQ; the message when HQ took any of it */
+ORIG(0x0605EA7C) __attribute__((optimize("no-bit-tests"))) undefined4 f_0605EA7C(void)
+{
+  short id;
+  short *st;
+  int i;
+  int k;
+  int hq;
+
+  f_0605F1CC();
+  hq = 0;
+  for (i = 0; i < 0xd; i++) {
+    id = ((short *)0x6061944)[i];
+    if (id == -1) break;
+    if ((id == 0x14) || (id == 0x16) || (id == 0x23) || (x002_flag_test(i + 0x2a0) == 0)) continue;
+    st = (short *)(x002_get_unit_record(((short *)0x6061960)[i]) + 0x38);
+    for (k = 0; k < 6; k++) {
+      if ((st[k] != 0) && (x002_depot_add(st[k]) == 0)) hq++;
+    }
+  }
+  if (hq != 0) prison_hq_say();
+  return 0;
+}
+#else
 ORIG(0x0605EA7C) undefined4 f_0605EA7C(void)
 {
   short sVar1;
@@ -537,6 +571,7 @@ ORIG(0x0605EA7C) undefined4 f_0605EA7C(void)
   } while ((int)uVar5 < 0xd);
   return 0;
 }
+#endif
 
 ORIG(0x0605EB14) undefined4 f_0605EB14(void)
 {
@@ -588,7 +623,13 @@ ORIG(0x0605EBAC) undefined4 f_0605EBAC(void)
  * - What is set aside goes into his free item slots. Beyond what they hold, HQ (the depot, where the victory slot
  *   sends the stash) takes the rest; an item HQ refuses (its count full) takes a free slot first, else it is left
  *   out. The backup's own things never make way for a found one (one corner: the reclaim stashes one of the backup's
- *   items when the Saraband Key holds a slot; key still held, bag full and HQ refusing it, that item is left out). */
+ *   items when the Saraband Key holds a slot; key still held, bag full and HQ refusing it, that item is left out;
+ *   the user, 17 Nov 2026: "leave it").
+ * - Set aside in the order weapon, accessory, then the bag's (the user, 17 Nov 2026: "keep that order").
+ * - The Saraband Key held by a prisoner whose things were not given back stays in his bag (the user, 17 Nov 2026:
+ *   "held key should stay in bag"): his things come back around it, and when his own four fill the bag the last of
+ *   them is set aside in its place (to HQ), as the reclaim (f_0605E50C) stashes it.
+ * - When HQ took anything, the message (prison_hq_say; the user, 17 Nov 2026: "a message to clarify"). */
 ORIG(0x0605F0E8) __attribute__((optimize("no-bit-tests"))) void f_0605F0E8(void)
 {
   short id;
@@ -599,6 +640,8 @@ ORIG(0x0605F0E8) __attribute__((optimize("no-bit-tests"))) void f_0605F0E8(void)
   int k;
   int n;
   int nfree;
+  int keys;
+  int hq;
 
   for (i = 0; i < 10; i++) {
     id = ((short *)0x606197c)[i];
@@ -608,20 +651,27 @@ ORIG(0x0605F0E8) __attribute__((optimize("no-bit-tests"))) void f_0605F0E8(void)
       x002_force_nibble_set(id << 2,3);
     }
   }
+  hq = 0;
   for (i = 0; i < 0xd; i++) {
     id = ((short *)0x6061944)[i];
-    if (id == -1) {
-      return;
-    }
+    if (id == -1) break;
     if ((id == 0x14) || (id == 0x16) || (id == 0x23)) continue;
     live = (short *)(x002_get_unit_record(id) + 0x2c);                         /* +0x2C, +0x2E worn; +0x30.. items */
     bk = (short *)(x002_get_unit_record(((short *)0x6061960)[i]) + 0x2c);      /* the backup; +0x38.. the stash */
     n = 0;
     if ((x002_flag_test(i + 0x2a0) == 0) || (x002_force_nibble_get(id << 2) == 0)) {
+      keys = 0;
       for (k = 0; k < 6; k++) {
         if ((k >= 2) || (bk[k] != 0)) {
-          if (live[k] != 0) found[n++] = live[k];
+          if (live[k] == PRISON_KEY) keys++;
+          else if (live[k] != 0) found[n++] = live[k];
           live[k] = bk[k];
+        }
+      }
+      for (; keys > 0; keys--) {                                               /* the key back in the bag */
+        if (x002_give_item(id, PRISON_KEY) < 0) {                              /* full: his last own item set aside */
+          found[n++] = live[5];
+          live[5] = PRISON_KEY;
         }
       }
     }
@@ -636,11 +686,15 @@ ORIG(0x0605F0E8) __attribute__((optimize("no-bit-tests"))) void f_0605F0E8(void)
       if (live[k] == 0) nfree++;
     }
     for (k = 0; k < n; k++) {
-      if ((n - k > nfree) && (x002_depot_add(found[k]) == 0)) continue;       /* more than the free slots: HQ */
+      if ((n - k > nfree) && (x002_depot_add(found[k]) == 0)) {               /* more than the free slots: HQ */
+        hq++;
+        continue;
+      }
       if (x002_give_item(id, found[k]) >= 0) nfree--;                         /* a free slot; else left out */
     }
     x002_unit_recalc(id);
   }
+  if (hq != 0) prison_hq_say();
 }
 #else
 ORIG(0x0605F0E8) void f_0605F0E8(void)

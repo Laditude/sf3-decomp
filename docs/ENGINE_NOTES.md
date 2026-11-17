@@ -4682,6 +4682,16 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
     as the field's reclaim (0x0605E830, flag 0x2A0 + the merge's returned index) does, so the victory slot's depot loop
     sends his stash too. The stash is non-empty only when his bag was full, so an item HQ refuses (its count at 9, or 99
     for a rare item) is left out at victory, in the original as with the option.
+  - (code + planted test + Beetle, 17 Nov 2026) **A message from the battle's end slots.** X003 export 14
+    (`x003_msg_window`, 0x060368A8) works in the defeat slot (10), as X007's own defeat message after it: called with
+    (id, 0xA0, 0x58, flags 1) it opens a window sized to the text, types it, and returns when a button has closed it
+    (the text's end code 2). FIX_PRISON_GLITCH shows the project's line 0x9B0 there (and in slots 9 and 11) when HQ took
+    anything: the battle's bank (S2 X5BTL211, shared by battles 211, 212, 221 and 226) ends at 0x9AF in the port, so the
+    line is its next id (`tools/text/added_lines.py`). Seen on Definitive S2 (the image's own state after battle 201, the
+    S2 state's progress, battle 221 asked for, things put in two prisoners' bags and the leader at 0 HP: SYNTHETIC): the
+    line in X003's text buffer 53 frames after the loss began, typed in two lines, closed by the auto input's button.
+    With the key in a bag the prisoner's own four fill, X002 export 43 (`x002_item_add`) refuses it (-1) and the option
+    puts it in the last slot, the own item there going to HQ (as the reclaim's stash would).
 - (code, 16 Nov 2026, the Extension's phases 2 and 6) **`x013_specials` takes units above 59 for monsters** (`unit > 59`:
   base 0, the first four slots), not units from 0x80: a character past 59 (the Extra characters' ids) would list its
   slots 0-3 as a monster's four, whatever its weapon and skill levels. Its candidates are the current weapon type's
