@@ -488,7 +488,35 @@ so built) and `wide_ids_name_test.py` (its item marks on the relinked X003 of a 
 expected, as before. **Room:** with the switch and `EXTENDED_SPECIALS` together (alone or with the Definitive set) X003
 does not relink in the S1/S2 images: `x003_window_colours` (0x06036B40, 500 bytes) finds no free part before 0x0603A684,
 where the scenarios' item text is kept (`banks_build.py` relink's ROOM), so `image` refuses those switches; with this switch
-alone X003's code ends at 0x0603A474 and all 34 modules relink. **In an image** (Definitive S2 with this switch alone, on
+alone X003's code ends at 0x0603A474 and all 34 modules relink. **Made to fit (17 Nov 2026, late):** X003's two message
+openings (`x003_open`, `x003_open2`) each held the three mark look-ups inline (a wide id's name `mon_name_open`, a
+special's `spec_name_open`, an item's `BANK_ITEM_OPEN`: 296 and 276 bytes of C for slots of 108 and 96); in the
+scenarios' images with this switch (`X003_MARKS_SHARED`: `OPT_SCENARIO_BANKS && OPT_WIDE_MONSTER_IDS`) both ask one
+helper, `x003_mark_at` (HELPER 0x06037160, the dead tail of `x003_window_open`'s slot: its C is 348 of 804 bytes), which
+returns the text's address or 0 and hands back the message an S3 item mark turns into. Any other build is unchanged
+(the three files preprocessed from HEAD and from the change: the same tokens with no switch, the Definitive preset and
+every switch but SCENARIO_BANKS). The relink's room checks stay as they were. With the Definitive Standalone S2's 53
+switches and this one X003's code ends at 0x0603A59C, 232 bytes before the items' text (S1's the same), and all 34
+modules relink in both; `wide_ids_name_test.py` with X003 built with this switch and, for the marks, with
+SCENARIO_BANKS, this switch and EXTENDED_SPECIALS (the shared path): all as expected. (`banks_build.py new modules --opt` now also lets through a module whose
+HELPER's host the packed build keeps original, X012 with the scenario layer's rules and the Definitive set: the relink
+builds it, as it does the modules whose switch code doesn't fit their packed places. And `banks` stopped Definitive S2
+with this switch and `FIX_KRAKEN_SLOW` (the standalone's): its check of the relinked X019 expected S3's rows with the
+Kraken patch, which x019.c leaves out with this switch (the bank's rows carry it); the check now expects them without.)
+**The S1 / S2 looks (17 Nov 2026, late).** The first images with the pair then faulted at the first monster's turn
+(Definitive S2's battle 201, S1's battle 1; X005's sheet registration of 0x002E8000 from `x007_unit_sprite_reload`,
+an address error): the bank's look rows took their sprite, HUD and model columns from the master table, which has
+none for an S1/S2-only type (0xFFFF: S2's Masked Monk 0x50, base 0x11F), so `x007_unit_sheet_load` fell back on
+`x005_monster_sheet(MON_ID)`, the bank's alias pairs searched by the base id (0x11F, no pair: the id itself), and read
+the HUD figure from row 0x11F of a 192-row table. The bank's own tables are keyed by the scenario's ids (the legacy
+byte); for a shared type the master's columns are S3's numbering, not the scenario's tables'. `mbank_file` now gives
+every S1 / S2 row the look the bank's battle block gives without the switch, by the row's own id: sprite sheet and HUD
+figure the alias pairs' value (the id without a pair, as `x005_monster_alias`), model the model pairs', sound the sound
+pairs' (5 without), the miss kind and scale unset (X014 works them out from the model). The S3 builder's banks are
+not touched (they don't go through `banks_build.py`). With that, both images: `boot_check --cart none` passes, and
+a battle is won AI-led, Definitive S2's battle 41 (201) from its own power-on (left at frame 7,394, flag 0x3A9) and
+Definitive S1's battle 1 (row 6 asked for from its own field after the opening, SYNTHETIC, S1's 21 characters in force
+1 as `banks_s1test.py --roster`: left at frame 7,747 to scene 51, flag 0x381). **In an image** (Definitive S2 with this switch alone, on
 the translated S3 image, no cartridge, `_MBANK.BIN` at 1201, 1,508 entries): its own power-on, new game and battle 201
 (scene 47 at frame 5,922, the battle at 16,051, as without the switch; the deployment doesn't hang): the look block
 holds 'MLOK' with battle 41's five types (0x25, 0x5F, 0x11F, 0x124, 0x153) and the 13 monsters' records +0x72 the bank

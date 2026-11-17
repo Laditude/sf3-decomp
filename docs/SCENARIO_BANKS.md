@@ -1753,4 +1753,23 @@ sprite-sheet places, as C proposed; the 16 Nov images (and every Definitive S2 b
   Definitive S1 / S2's English text"). On the translated S3 image they are English.
 - *Battle 62 on Definitive S2* is won at its first action: S3's "Ally Dragon" rule (X019 export 1, monster 0xB7) takes
   S2's Dessheren (0xB7) off the field, and X1BTL222's hook 8 ends the battle when he has no HP (`ENGINE_NOTES.md`,
-  `BUGS_AND_FIXES.md` section 2; open: no ally pass in S2's bank would fix it).
+  `BUGS_AND_FIXES.md` section 2; open: no ally pass in S2's bank would fix it). Fixed later the same day (below).
+
+**17 Nov 2026 (late): S3's monster-id rules in S1's and S2's battles; both Extensions in the S1/S2 images.**
+- *No X019 pass in an S1 or S2 battle* (`x012_battle_deploy`, banks.h `BANK_BATTLE_S1S2`: the S1 or S2 rules flag of the
+  bank's battle block): S1's and S2's X019 are the monster rows alone and their X012 calls neither export, so their 0xB7
+  and 0xBC are monsters of their own (S2's Dessheren, battle 62). S2's own "Monster" rule (0xBC, battle 68's table 4: the
+  stored monsters in flag bytes 0x180 + 8 n) is S2's X012's, now in `x012_deploy_monsters` behind `BANK_BATTLE_S2`. X007's
+  class-119 stage pick and its action subject (0xB5, 0xA3 -> 0x9E, 0xBB -> 87) are no rules of S1's or S2's X007 and give
+  their defaults in those battles. The audit of the other id rules (X013's, X045's voices: open, a choice) and the
+  Beetle checks against the S2 disc: `ENGINE_NOTES.md`, "S3's monster-id rules in S1's, S2's and the PD's battles";
+  `BUGS_AND_FIXES.md` section 2. The PD keeps the passes (its engine has them, its 0xB7 / 0xBC are S3's tokens).
+- *WIDE_MONSTER_IDS with EXTENDED_SPECIALS* now builds in both images (`WIDE_MONSTER_IDS.md`, "Room", "The S1 / S2
+  looks"): X003's two message openings share one mark look-up (X003's code ends 232 bytes before the items' text, the
+  relink's room checks as they were); `banks` checks X019's rows without the Kraken patch under that switch; the monster
+  bank's look rows of an S1/S2 battle take the bank's own alias, model and sound pairs by the row's id (the first images
+  faulted at the first monster turn); `new modules --opt` lets X012 through when the packed build keeps its HELPER's host
+  original (the scenario layer's rules with the Definitive set: the relink builds it).
+- *Checked* (Definitive S1 / S2 with the standalones' switches and WIDE_MONSTER_IDS, on the translated S3 image, no
+  cartridge): `boot_check --cart none` passes on both; S2's own power-on wins battle 41 (201) AI-led; S1's battle 1 asked
+  for from its own field (SYNTHETIC, S1's roster) is won AI-led; all 34 modules relink on both.
