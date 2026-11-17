@@ -57,7 +57,8 @@ function dependencyRows(m) {
     rows.push({ type: t('ui.modinfo.needed_by'), ok: null, what: [link(x.id), store.isOn(x.id) ? (' ' + t('ui.modinfo.on')) : (' ' + t('ui.modinfo.off'))],
       plain: t('ui.modinfo.name_needs_needed_note', { name: x.name, needed: m.name, note: store.isOn(x.id) && !store.isOn(m.id) ? (' ' + t('ui.modinfo.it_is_on_so_this_one')) : '' }), tech: `requires: ${x.id} -> ${m.id}` });
   }
-  const auto = store.autoReason(m.id);
+  const auto = store.autoReason(m.id), off = store.autoOff(m.id);
+  if (off) rows.push({ type: t('ui.modinfo.automatic'), ok: null, what: off, plain: t('ui.modinfo.off_by_itself', { name: m.name }), tech: `plan.auto_off[${m.id}]` });
   if (m.extension) {
     rows.push({ type: t('ui.modinfo.automatic'), ok: auto ? true : null, what: auto || t('ui.modinfo.off_nothing_needs_it_right_now'),
       plain: t('ui.modinfo.an_extension_you_don_t_switch', { when: m.auto && m.auto.when }), tech: auto || `auto.when: ${m.auto && m.auto.when}` });

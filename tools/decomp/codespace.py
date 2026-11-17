@@ -18,8 +18,10 @@ placement, pack_slots with --pack-keep's rule, run on them). The real build stay
     python -I tools/decomp/codespace.py --relinked-check FOLDER [--preset FILE] [SWITCH ...]   that estimate against
                                           another relink output, built with the switches given: the free bytes per module
 
-UNIT: an engine module as build_modules.py names it (X013, 1ST, the libraries X009 X039 X049) or an EFFECT.BIN block a
-switch touches (E34: effects.py builds it). SWITCH: NAME or NAME=N (a valued switch); 'all' is every switch options.h
+UNIT: an engine module as build_modules.py names it (X013, 1ST, the libraries X009 X039 X049), an EFFECT.BIN block a
+switch touches (E34: effects.py builds it) or (17 Nov 2026) a scene file whose C tests a switch the player chooses, as
+DISC/NAME (S3/X1ASPI_H: scenes.py's packed build, SCENES_PACK=1; SCENARIO_BANKS alone makes no unit, it is the scenario
+templates' own and not a choice; a scene file of S1 or S2 that tests it too is measured with it as one of its switches). SWITCH: NAME or NAME=N (a valued switch); 'all' is every switch options.h
 defines, each valued one at its highest value. SCENARIO_BANKS builds read the layer's banks_map.h from Work/banks/layer
 (CPATH).
 
@@ -59,15 +61,28 @@ SCRATCH = os.path.join(build_modules.WORK, 'tmp', 'codespace')
 LINE = re.compile(r'([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+\S+(?:\s+-> (moved|kept))?')
 
 
+SCENE_BASE = 0x0605E000                           # a scene file's load address
+NOT_A_CHOICE = ('SCENARIO_BANKS',)                # a scene file that only these test makes no unit (see UNIT above)
+
+
 def c_path(unit):
+    if '/' in unit:                               # a scene file: DISC/NAME
+        disc, name = unit.split('/')
+        return os.path.join(ROOT, 'decomp', disc.lower(), 'scenes', name.lower() + '.c')
     return os.path.join(ROOT, 'decomp', 's3', unit.lower() + '.c')
 
 
 def units(idx):
-    """{unit: 'module' | 'effect'}: the engine modules with C, and the EFFECT.BIN blocks a switch touches"""
+    """{unit: 'module' | 'effect' | 'scene'}: the engine modules with C, the EFFECT.BIN blocks a switch touches, and the
+    scene files whose C tests a switch the player chooses (17 Nov 2026)"""
     out = {m: 'module' for m in sorted(build_modules.MODULES) if os.path.isfile(c_path(m))}
     for r in idx.values():
         for e in r['effects']: out[e] = 'effect'
+    for o, r in sorted(idx.items()):
+        if o in NOT_A_CHOICE: continue
+        for disc, names in sorted((r.get('scenes') or {}).items()):
+            for n in names:
+                if os.path.isfile(c_path(f'{disc}/{n}')): out[f'{disc}/{n}'] = 'scene'
     return out
 
 
@@ -97,6 +112,9 @@ def keys_of(name, vals):
 
 def unit_switches(idx, unit, kind):
     """the switches whose C the unit's C tests"""
+    if kind == 'scene':
+        disc, name = unit.split('/')
+        return sorted(o for o, r in idx.items() if name in (r.get('scenes') or {}).get(disc, []))
     return sorted(o for o, r in idx.items() if unit in (r['modules'] if kind == 'module' else r['effects']))
 
 
@@ -134,6 +152,11 @@ def input_files(unit, kind):
     if kind == 'module':
         c = c_path(unit)
         return common + [c] + sorted(include_closure(c))
+    if kind == 'scene':                           # its C, the headers and the scene libraries scenes.py builds it with
+        c, disc = c_path(unit), unit.split('/')[0]
+        libs = glob.glob(os.path.join(ROOT, 'decomp', 's3', 'scenes', 'lib*.c'))
+        if disc != 'S3': libs += glob.glob(os.path.join(ROOT, 'decomp', disc.lower(), 'scenes', 'lib*.c'))
+        return common + [c, os.path.join(HERE, 'scenes.py')] + sorted(include_closure(c)) + sorted(libs)
     d = os.path.join(ROOT, 'decomp', 's3', 'effect')
     own = glob.glob(os.path.join(d, '*.c')) + glob.glob(os.path.join(d, '*.h'))
     inc = set()
@@ -163,8 +186,43 @@ def flags(keys):
     return ' '.join(f'-DOPT_{k}' if '=' in k else f'-DOPT_{k}=1' for k in sorted(keys))
 
 
+def scene_original(unit):
+    """the original scene file a scene unit's build packs into (scenes.py's folder of the disc's originals)"""
+    import scenes
+    disc, name = unit.split('/')
+    return os.path.join(scenes.folders(disc)[0], name + '.BIN')
+
+
+def build_scenes(disc, names, keys, work):
+    """the packed builds of the scene files NAMES of DISC with the switches KEYS on, in one scenes.py run in WORK ->
+    {name: parse_report()'s result with its generated source, or {ok: False, error}}"""
+    if os.path.isdir(work): shutil.rmtree(work)
+    os.makedirs(work)
+    env = dict(os.environ, CPATH=os.pathsep.join(x for x in (LAYER, os.environ.get('CPATH')) if x), HYBRID_REFUSAL_REPORT='1',
+               SCENES_OUT=work, SCENES_PACK='1', HYBRID_EXTRA_CFLAGS=flags(keys))
+    cmd = [sys.executable, '-I', os.path.join(HERE, 'scenes.py'), 'build', '--disc', disc] + [n + '.BIN' for n in names]
+    r = subprocess.run(cmd, capture_output=True, text=True, env=env, encoding='utf-8', errors='replace')
+    msg = [ln for ln in (r.stdout + r.stderr).strip().splitlines() if ln.strip()]
+    out = {}
+    for n in names:
+        rep = os.path.join(work, n + '.BIN.txt')
+        res = parse_report(open(rep, encoding='utf-8').read()) if os.path.isfile(rep) else None
+        if res is None or not res['ok']:
+            o = {'ok': False, 'error': ((res or {}).get('error') or (msg[-1] if msg else 'exit %d' % r.returncode))[:400]}
+            if res is not None: o['funcs'] = res['funcs']
+            out[n] = o
+            continue
+        src = os.path.join(work, 'src', n + '.c')
+        res['src'] = open(src, encoding='utf-8').read() if os.path.isfile(src) else ''
+        out[n] = res
+    return out
+
+
 def build(unit, kind, keys, work):
     """the packed build of UNIT with the switches KEYS on, in WORK -> parse_report()'s result, or {ok: False, error}"""
+    if kind == 'scene':
+        disc, name = unit.split('/')
+        return build_scenes(disc, [name], keys, work)[name]
     if os.path.isdir(work): shutil.rmtree(work)
     os.makedirs(work)
     env = dict(os.environ, CPATH=os.pathsep.join(x for x in (LAYER, os.environ.get('CPATH')) if x), HYBRID_REFUSAL_REPORT='1')
@@ -200,14 +258,24 @@ def marks(text, name):
 
 def run_builds(tasks, jobs):
     """{unit: {key: build()}} for TASKS [(unit, kind, key)]: key '' the base build, 'A' a switch alone, 'A|B' two
-    together; every build in one pool"""
+    together; every build in one pool. The scene files of one disc with the same key are built in one scenes.py run"""
     def one(t):
         u, kind, k = t
         return t, build(u, kind, k.split('|') if k else [], os.path.join(SCRATCH, 'measure', u, k.replace('=', '_').replace('|', '+') or 'base'))
+
+    def scene_group(g):
+        (disc, k), names = g
+        work = os.path.join(SCRATCH, 'measure', 'scenes_' + disc, k.replace('=', '_').replace('|', '+') or 'base')
+        return disc, k, build_scenes(disc, names, k.split('|') if k else [], work)
+    groups = {}
+    for u, kind, k in tasks:
+        if kind == 'scene': groups.setdefault((u.split('/')[0], k), []).append(u.split('/')[1])
     out = {}
     with ThreadPoolExecutor(max_workers=jobs) as ex:
-        for (u, kind, k), r in ex.map(one, tasks):
+        for (u, kind, k), r in ex.map(one, [t for t in tasks if t[1] != 'scene']):
             out.setdefault(u, {})[k] = r
+        for disc, k, res in ex.map(scene_group, sorted(groups.items())):
+            for n, r in res.items(): out.setdefault(f'{disc}/{n}', {})[k] = r
     return out
 
 
@@ -247,6 +315,9 @@ def record(unit, kind, keys, runs):
         allmarks = src + hybrid.local_includes(c_path(unit), src)
         size = os.path.getsize(os.path.join(build_modules.originals(), unit + '.BIN'))
         addr = build_modules.MODULES[unit][0]
+    elif kind == 'scene':                         # the source scenes.py built (its own C with the library's copies)
+        src = allmarks = base.get('src') or open(c_path(unit), encoding='utf-8').read()
+        size, addr = os.path.getsize(scene_original(unit)), SCENE_BASE
     else:
         src = allmarks = base.get('src', '')
         size, addr = 0x8000, 0x06048D00
@@ -430,6 +501,7 @@ def main():
         sys.exit(1 if bad else 0)
     us = units(idx)
     want = [u.upper() for u in a.switches] or list(us)
+    want = [{k.upper(): k for k in us}.get(u, u) for u in want]
     stale = {u for u, _ in out_of_date(data, idx)}
     vals = valued()
     todo = [u for u in want if u in us and (a.all or a.switches or u in stale)]

@@ -127,6 +127,7 @@ export function mountMods(page) {
     if (m.built_in) return [t('ui.common.built_in'), 'locked'];
     if (store.isExtension(m.id)) return [store.isOn(m.id) ? 'auto: on' : 'auto: off', 'auto'];
     if (store.isCore(m.id)) return ['locked', 'locked'];
+    if (store.autoOff(m.id)) return [t('ui.mods.auto_off'), 'auto'];
     if (store.why(m.id)) return ['n/a', 'off'];
     if (store.isLocked(m.id)) return ['locked', 'locked'];
     return store.isOn(m.id) ? [t('ui.mods.on'), 'on'] : [t('ui.common.off'), 'off'];
@@ -159,8 +160,8 @@ export function mountMods(page) {
     const m = r.m, isOn = store.isOn(m.id), locked = store.isLocked(m.id) || m.built_in;
     const dim = !store.accepts() || !!store.why(m.id) || m.built_in;
     const [txt, tone] = selText(r), st = statusOf(m.id);
-    const auto = store.isExtension(m.id) ? store.autoReason(m.id) : '';
-    const input = h('input', { type: 'checkbox', checked: isOn, disabled: locked || dim, tabindex: '-1',
+    const auto = store.isExtension(m.id) ? store.autoReason(m.id) : store.autoOff(m.id);
+    const input = h('input', { type: 'checkbox', checked: isOn, disabled: locked || dim || !!store.autoOff(m.id), tabindex: '-1',
       'aria-label': t('ui.mods.turn_on_name', { name: m.name }), onclick: e => e.stopPropagation(), onchange: e => store.toggle(m.id, e.target.checked) });
     const lockTip = m.built_in ? t('ui.mods.built_in_notes', { notes: m.notes || '' }) : store.isCore(m.id) ? (store.isExtension(m.id) ? (auto ? t('ui.mods.automatic_auto', { auto }) : t('ui.mods.automatic_it_turns_on_when_a')) : t('ui.mods.core_always_on_it_can_t')) : t('ui.mods.part_of_name', { name: store.templateItem().name });
     const row = h('div', Object.assign(base, {
