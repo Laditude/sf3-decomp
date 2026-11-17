@@ -138,6 +138,28 @@ The tool decides per reference:
   The rule changes exactly 10 literals in X1BTL204, 215, 220, 222, 226 and 237, and nothing in S1's
   or the PD's files; the six functions are C (`decomp/s2/scenes`), fixed there too
   (`BUGS_AND_FIXES.md` section 3).
+  **The port's files regenerated with the rule (17 Nov 2026, evening).** `retarget.py` and `port_scenes.py` run again
+  as `build_unified.py` runs them (every scene file of S2's table, `--fallback-row 62`, `--base-count` 1186) into a
+  copy, compared with `Work/port/S2` and `Work/port/S2bank`, then the differing files copied over in one step (the old
+  ones kept in `Work/port/_backup_2026-11-17_s2follow`):
+  - `S2bank/mod`: 6 of 638 files, 10 words, each the literal above: `_2S019D` (X1BTL204) 0x0605F044 and 0x0605F0E0
+    0x060702A0 -> 0x06070354; `_2S01A8` (X1BTL215) 0x0605F9D4 0x06070138 -> 0x06070150, 0x0605F9E0 0x0607018C ->
+    0x060701A4, 0x0605FAC4 0x06070150 -> 0x06070168; `_2S01AD` (X1BTL220) 0x0605EF50 0x060702A0 -> 0x06070354;
+    `_2S01AF` (X1BTL222) 0x060608DC 0x06070138 -> 0x06070150; `_2S01B3` (X1BTL226) 0x0605F580 and 0x0605F624
+    0x060702A0 -> 0x06070354; `_2S01B8` (X1BTL237) 0x0605EBC8 0x06070138 -> 0x06070150. `scenes.json` and
+    `report.txt` byte-identical.
+  - `S2`: the same six `.BIN` (the same words); their `.json` / `.txt` with those references; report-only changes in
+    15 more files, no word changed (every reference's value checked equal): functions newly given the X022 state by the
+    rule whose references read the same in both overlays (X1BTL202, 203, 206, 207, 209, 214, 217, 219, 221, 224, 228;
+    X1BTL218 two slot-18/19 calls now "X022/slot", the same address), and in X1BTL227, 229 and X1SAR_E5 the match method of 1ST 0x0600A6F0 and 0x0602141C
+    ("same bytes found once", the same values; the three were extracted again on 12 Nov). `coverage.json/.txt` written
+    again (their copies were from 12 Oct and an older finder): 45,136 literals, 173 left on the "assumed X012" reading
+    (183 before the rule, counted over the files' reports).
+  - The scene build and its relink from the new originals equal those from the old (`scenes.py --disc S2 build` packed,
+    option off, and `relink.py`, for the six files, each over a work folder of its own: the six hybrids, their generated
+    C and the six relinked files with their maps byte-identical): the C replaces those functions in every build, so
+    the regenerated words only bring the originals in line with it (the funcdiff notes' "the port's old readings" now
+    describe the originals before 17 Nov).
 
 ### 2.3 Module summary
 
