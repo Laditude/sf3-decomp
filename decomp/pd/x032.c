@@ -3177,7 +3177,7 @@ ORIG(0x0608D900) s32 x032_enabled(u8 *m, s32 k)
     return 0;
 }
 
-/* an image shown in a window: a handle laid out (rec w, h; 2, src, 64) and a sprite command (x, y, scale (0: 0xFFFF),
+/* an image shown in a window: a handle laid out (rec w, h; 2, src, 64) and a sprite command (x, y, scale (0: 0x10000),
  * 2, 0xA0, 0x2000 | flags, size, colour, +46 flag 0x4000: X003's renderer redraws it every pass) linked in. -1 when
  * X003 has no command free, else 0 */
 ORIG(0x0608D96C) s32 x032_image_out2(u32 win, s32 *rec, u32 src, s32 flags, s32 scale)
@@ -3190,7 +3190,7 @@ ORIG(0x0608D96C) s32 x032_image_out2(u32 win, s32 *rec, u32 src, s32 flags, s32 
     c = (u8 *)rec[0];
     *(s16 *)(c + 8) = rec[3];
     *(s16 *)(c + 10) = rec[4];
-    *(s32 *)(c + 12) = scale ? scale : 0xFFFF;
+    *(s32 *)(c + 12) = scale ? scale : 0x10000;  /* (0x060898D0's: 0xFFFF) */
     *(s16 *)(c + 16) = 2;
     *(s16 *)(c + 20) = 0xA0;
     *(s16 *)(c + 22) = 0x2000 | flags;
