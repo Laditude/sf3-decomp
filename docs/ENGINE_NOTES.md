@@ -1121,8 +1121,68 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   battle, the row asked for: SYNTHETIC), places him and the battle plays; Definitive S2 from this tree and the image of
   13:12 both lose him. No other S1 or S2 battle places 0xB7 (the PD's X1BTLP05 places it as S3's token; S2's X1BTL228
   places 0xBC, which S2's disc names "Monster" too and X019 export 2 handles as Medion's force's spots: not checked here).
-  Not fixed (17 Nov 2026): S2's engine has no ally spots, so the fix would be no ally pass in S2's bank
-  (`BANK_BATTLE_S2`), `BUGS_AND_FIXES.md` section 2.
+  **Fixed** (17 Nov 2026, late): no X019 pass in an S1 or S2 battle, the next entry.
+- (code + Beetle, 17 Nov 2026, late) **S3's monster-id rules in S1's, S2's and the PD's battles** (the audit after
+  battle 62). Every rule of X007, X012, X013 and X019 keyed by a monster id (record +0x78, a placement row's +10), every
+  S1, S2 and PD battle file's placements holding such an id (`Work/data/<disc>/battle_units.csv`), and whether that
+  disc's own engine has the rule (the S3 function's counterpart there by `moddiff.compare`, and its constants; scripts in
+  `Work/tmp/s2b62`: xref.py, rules_xdisc.py, pair_dis.py):
+  - **X019's two passes** (export 1, 0xB7 "Ally Dragon"; export 2, 0xBC "Monster"): S1's and S2's X019 are the monster
+    rows alone (the file's first word is the rows' address, 0x060A000C; no code, no exports), and their X012 names no
+    export of it (no 0x060A000C / 0x060A0018 word, only 0x060A0000, the rows). S2 places 0xB7 once (Dessheren, above) and
+    0xBC seven times (X1BTL228, battle 68, table 4 slots 26-32 on the second front's force cells 1-7, side 1); S1
+    neither, and S1/S2 have no battle 98 or 108 (export 1's other rules). **Fixed:** `x012_battle_deploy` runs no X019
+    pass in an S1 or S2 battle (`BANK_BATTLE_S1S2`, banks.h: the S1 or S2 rules flag of the bank's battle block).
+  - **S2's own "Monster" rule**, in S2's X012 (`deploy_monsters` 0x06074E24, inline; S3 moved its form into X019
+    export 2): a slot of monster 0xBC takes the stored monster in flag byte 0x180 + 8 n (n counting the table's 0xBC
+    slots; 0: a plain 0xBC) before the unit is made (0x06074EE0-0x06074F10); a stored one gets attack (+20) + 15 and
+    defence (+21) x 7 / 10 after the carried items are marked (0x0607504E-0x06075090); at the slot's end a plain one is
+    taken off the field (+0x98, +0x99, HP 0), a stored one joins the force: side +0x97 0, +0x96 0 (the player's to
+    command), +15 the order from 0x80 (0x060752A6-0x060752EE). No room limit, no cell check, no kind-4 rule (export 2:
+    room = 12 - the characters 20-39 in force 2, 0 with a full S2 force, so no stored monster would ever deploy; a taken
+    cell and battle 108's kind-4 spots plain). S2's scene library keeps the eight bytes (X1BTL230, X1BTL237, X1STJI:
+    add at the first free byte, 0x06062490 in X1BTL237; take out and close the gap, 0x060624FC / 0x0606241C; a unit's
+    +0x78 added, 0x06062574), and X1BTL228's hook sets flag 0x27F, with which S2's X007 preloads their sprite sets. None
+    of the user's 536 S2 states (T24 401, JP 135) holds one (flag bytes 0x30-0x37 all zero, flag 0x27F clear).
+    **Fixed:** S2's rule in `x012_deploy_monsters` behind `BANK_BATTLE_S2`.
+  - **X007**: `x007_pick_class119` (a monster 119 attacking: its own terrain on both sides of the combat scene, S3's
+    Bulzome Golem) and `x007_action_subject` (spell 66 shown on an adjacent 0xB5; a 0xA3's action on the first record
+    0x80-0xBB holding 0x9E, a 0xBB's on the first holding 87, neither with an on-field test). S1's and S2's X007 have
+    none of these (no 119, 163, 181 or 87 compare; no call of X014's export 38 at all). Their 119 is the Masked Mage
+    (S1 X1BTL123, 124, 127; S2 X1BTL225, 226, 227), S2's 0xA3 Hedva (X1BTL212) and 0x9E the Destonia Soldier (X1BTL207:
+    `x012_deploy_monsters` clears +0x98, +0x99, HP and +0xAF of the records it doesn't fill, not +0x78, so a record left
+    from battle 47 could be found), 87 the Masked Monk (S1 X1BTL101, S2 X1BTL201; no S1/S2 battle places 0xBB or 0xB5).
+    **Fixed:** in an S1 or S2 battle the pick gives the target's terrain and the action shows on the acting unit.
+  - **X013**, checked, nothing to change: 118 (`x013_target_down`, `x013_unit_down`: no KO message 0x8C5 for it) acts on
+    a record with +0x46 = 1 only, and S1's and S2's rows for 0x76 (their Masked Monk: S1 X1BTL120-124, S2 X1BTL218, 222,
+    225) hold 0 there; 86, 106, 164 (`x013_special_side` and the snapshot's scene flag): S1's X013 compares 86 and 106,
+    S2's 86, 106 and 164 at the same place (moddiff 0.98 / 0.99), so their 0x56 Elbesem Statue / Temple Core (S1
+    X1BTL114, S2 X1BTL217) gets the rule on their own engines too; the boss barrier (145, 162, 164, 166, 185, 187): off
+    in S2's battles already (`BANK_BT_S2_RULES`), and S1 places none of them; `x013_ko`'s 108 (Fiale, the same monster
+    on every disc, and S1's and S2's `x013_ko` compare 108 too) and 181 (battle 103 only); 70 (Kyon-shi, the same
+    monster; S1 X1BTL111).
+  - **X012**: the placement tokens 91 (guest) and 95 (barrel) mean the same on every disc (S2's deploy compares both).
+  - **The PD**: its X007 rules (`x007_action_subject`, `x007_pick_class119`: moddiff 1.00), X013's id compares and X019
+    (the same size and exports, called by its X012) are S3's, and its 0xB7 / 0xBC (X1BTLP05) are S3's tokens: no
+    clash. Its own boss-barrier list differs from S3's (`Work/analysis/x013_s3_vs_pd.md`; X1BTLP02's Yasha 0xB9, bugs.csv
+    `pd-yasha-boss-rule`).
+  - **X045** (the combat voices, the same kind outside those modules): `x045_voice_id` gives monsters 0x70, 0x80, 0x9C
+    and 0xA7 the voice models of S3's White Dragon, Edmund, Marky and Produn. S1 and S2 have no voice module; with Voice
+    on, S1/S2's Baby Dragon 0x70 (S1 X1BTL118, S2 X1BTL226), S1's Spiriel 0x80 (X1BTL127), S2's Crewart Leader 0x9C
+    (X1BTL202) and S2's Produn 0xA7 (X1BTL206, the same character) speak so. **Open:** a choice (`BUGS_AND_FIXES.md`
+    section 2).
+  - **Checks** (Beetle; scripts and runs in `Work/tmp/s2b62`): the S2 disc (the T24 image, `--cart bram`, the user's
+    state 348, battle 62's row 28 asked for, SYNTHETIC) deploys Dessheren as unit 0x8D (id 0xB7, table 4, 130 HP, on
+    the field) and plays rounds 1 and 2 in 6,000 frames, not won; Definitive S2 (the standalone's 53 switches and
+    WIDE_MONSTER_IDS, no cartridge; its own power-on, the field before battle 201 with state 348's progress written in,
+    SYNTHETIC) the same: unit 0x8D id 0xB7, table 4, 130 HP, on the field at the deployment, rounds 1 and 2, not won.
+    Battle 68 (row 34) with SYNTHETIC stored monsters 0x1E and 0x21 in flag bytes 0x180 / 0x188 (the S2 disc: the JP
+    image, the user's state 125; Definitive S2: state 125's progress): on both, units 0x92 and 0x93 hold 0x1E and 0x21
+    on side 0, +0x96 0, table 4, on the field at (17, 2) and (13, 2), +15 0x80 and 0x81, HP 110 / 170, attack (+20)
+    60 / 60 and defence (+21) 34 / 39, the current 81 / 34 and 81 / 39; the other five spots plain 0xBC off the
+    field; character 29 on table 4 at (15, 3): the same bytes. The switch-off builds: x003.c, x007.c and x012.c
+    preprocessed from HEAD and from the change give the same tokens with no switch, with the Definitive preset and with
+    every switch but SCENARIO_BANKS (the S3 builder's sets), so those builds are byte-identical.
 - (code, 17 Nov 2026) **A frame task must never wait frames.** A task of level 0x100 (and 0x10x) runs from
   `s1st_frame_wait`'s `s1st_jobs_run(0x100)`, before the frame's `sgl_frame_synch`. Anything in it that waits frames
   (`s1st_frame_wait`, `s1st_load_wait`, `s1st_load_file` / `s1st_load_at`, X022's waits, message and portrait calls)

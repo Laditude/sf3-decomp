@@ -479,9 +479,13 @@ ORIG(0x06059A48) s32 x007_ovl_73_0(s32 unit)
     return CALLF(OVL88(0), s32, (s32))(CALLF(OVL88(73), s32, (s32))(unit));
 }
 
-/* a for a monster (bit 7) of class 119 (record +0x78), else b */
+/* a for a monster (bit 7) of class 119 (record +0x78), else b. OPT_SCENARIO_BANKS: b in an S1 or S2 battle (their X007
+ * has no such pick; their 119 is the Masked Mage, not S3's Bulzome Golem: banks.h BANK_BATTLE_S1S2) */
 ORIG(0x06059A64) s32 x007_pick_class119(s32 unit, s32 a, s32 b)
 {
+#if OPT_SCENARIO_BANKS
+    if (BANK_BATTLE_S1S2) return b;
+#endif
     if ((unit & 0x80) && MON_LEGACY(x002_record_stub(unit)) == 119) return a;
     return b;
 }
@@ -1658,11 +1662,16 @@ ORIG(0x0605B87C) void x007_map_enter(u32 t)
 }
 
 /* export 25: the unit an action of unit's is shown on: the monster 0xB5 (+0x78) next to it when it casts spell 66;
- * for a monster 0xA3 the first monster 0x9E, for a monster 0xBB the first monster 87 (0x80-0xBB); else the unit */
+ * for a monster 0xA3 the first monster 0x9E, for a monster 0xBB the first monster 87 (0x80-0xBB); else the unit.
+ * OPT_SCENARIO_BANKS: the unit in an S1 or S2 battle (their X007 has none of the three rules; S2's Hedva is 0xA3, its
+ * Destonia Soldier 0x9E, S1/S2's Masked Monk 87: banks.h BANK_BATTLE_S1S2) */
 ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
 {
     u8 *r = x002_record_stub(unit), *m;
     s32 res = unit, id, dx, dy;
+#if OPT_SCENARIO_BANKS
+    if (BANK_BATTLE_S1S2) return unit;
+#endif
     if (cmd[0] == 1 && cmd[1] == 66)
         for (id = 0x80; id <= 0xBB; id++) {
             m = x002_record_stub(id);
