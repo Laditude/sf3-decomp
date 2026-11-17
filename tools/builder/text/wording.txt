@@ -527,6 +527,13 @@ item.pd-spell68-check.changes	One spell's status effect
 item.pd-spell68-check.description	The Premium Disc's fix: in the original it was applied without the check, so flyers and units already affected weren't spared.
 item.pd-spell68-check.name	Spell 68's immunity check
 item.pd-spell68-check.summary	That spell's effect goes through the same immunity check as the others.
+item.pd-text.description	Definitive Standalone: Premium Disc carries one text, and you pick it here.\n\nEnglish translation: needs the translated Premium Disc image, or the original disc with the translation's patch folder linked (Discs tab).\n\nOriginal Japanese: needs the original Japanese Premium Disc. Its text files are larger, so the disc's file table goes on the 4 MB RAM cartridge: this choice needs the cartridge.
+item.pd-text.name	Premium Disc text
+item.pd-text.setting.text.choice.japanese	Original Japanese (needs the 4 MB RAM cartridge)
+item.pd-text.setting.text.choice.translation	English translation
+item.pd-text.setting.text.help	The English translation, or the original Japanese (needs the original Japanese disc and the 4 MB RAM cartridge).
+item.pd-text.setting.text.label	Text
+item.pd-text.summary	The Premium Disc Standalone's text: the English translation or the original Japanese.
 item.pd-turn-list-overflow.changes	The turn list no longer overflows its buffer with a big force plus guests
 item.pd-turn-list-overflow.description	The battle's list of units (force, allied guests, end mark) lives in a 78-entry stack buffer and could run past it with a big force plus guests. The Premium Disc has 128 entries; the fix makes the same size.
 item.pd-turn-list-overflow.name	Turn list size
@@ -1096,6 +1103,8 @@ msg.plan.specials_past_255	Specials past 255
 msg.plan.specials_past_255_names	{names}
 msg.plan.specials_past_255_none	None: the specials block goes on the disc empty.
 msg.plan.specials_past_255_unknown	Shown once the data tables have been made from your discs.
+msg.plan.text_choice_needs_the_japanese_disc	The original Japanese text needs the original Japanese {slot} (Discs tab).
+msg.plan.text_choice_needs_the_translation	The English translation needs the translated {slot} image, or the original disc with the translation's patch folder linked (Discs tab).
 msg.plan.the_4_mb_ram_cartridge_the	The 4 MB RAM cartridge: the original Japanese text leaves no spare main memory for a build of several scenarios.
 msg.plan.the_4_mb_ram_cartridge_the_2	The 4 MB RAM cartridge: the build needs more spare memory than a Saturn without one has.
 msg.plan.the_biggest_save_save_bytes_bytes	The biggest save ({save_bytes} bytes) does not fit the internal memory ({internal_bytes}): it needs an external backup cartridge (about {external_bytes} bytes, an estimate).

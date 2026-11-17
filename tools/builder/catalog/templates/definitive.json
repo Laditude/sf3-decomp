@@ -11,6 +11,9 @@
     "PD"
   ],
   "accepts": "all",
+  "excludes": [
+    "pd-text"
+  ],
   "includes": [],
   "defaults": [],
   "targets": [

@@ -153,7 +153,17 @@ switches; Definitive Standalone: Scenario One 52 (the 58 less Scenario 2's and 3
 Kraken's Slow, the prison glitch, Scenario 1's stats in Scenario 2, the Syntesis key, Scenario 3's unpromoted music),
 Scenario Two 53 (less Scenario 1's and 3's: the Elbesem Orb, Healer XP, Julian's items, the Storich chicken, the
 unpromoted music); Scenario Three 50 and the Premium Disc 43 are unchanged (their campaigns need no Extension with a
-switch; the Premium Disc's still leaves out its campaign item and the extended item list, a question for the user).
+switch). Since 17 Nov 2026 the Premium Disc's standalone follows the same rule: it has its campaign item (Premium Disc
+content) and the extended item list, so its items are exactly its campaign's on the Definitive (the Premium Disc's own
+ids are already the unified ones, such as its Thunder Wand 0x12B).
+
+**The Premium Disc Standalone's text** (the user, 17 Nov 2026: "player picks in builder"). Its template has one more
+Core item, **Premium Disc text** (under Translation), with one Option: **English translation** (the default: it needs
+the translated Premium Disc image, or the original disc with the translation's patch folder linked) or **Original
+Japanese** (it needs the original Japanese Premium Disc; its text files are larger, so the disc's file table goes on
+the 4 MB RAM cartridge, and the plan says the cartridge is needed and offers the cartridge target). Only this template
+has the item: the Definitive and Enhanced Editions' text follows the translation's link as before. The template is
+still planned (its build is phase 6 of `docs/PD_STANDALONE.md`), so the choice is shown and checked, not yet built.
 
 ### How a Definitive Standalone S1 or S2 build works
 
