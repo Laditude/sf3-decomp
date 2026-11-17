@@ -457,7 +457,30 @@ owner. `registry_monsters.h` checks the new ranges at compile time (after the sp
 look block and the name block's first 512 B, both rewritten right after: it stays inside the two blocks. (Seen on the way:
 `MON_BANK_FILE` 1186 is the S3 builder's `_MBANK.BIN`, but the scenario layer's `_BANKL.BIN` in the Definitive S1 / S2
 images, where `banks_build.py` passes no other id: with this switch on there the magic would not match and both blocks
-would stay empty, the original tables answering.)
+would stay empty, the original tables answering. Fixed the same day: below.)
+
+**The bank's own file in the Definitive S1 / S2 images (17 Nov 2026).** `tools/decomp/banks_build.py` gives the monster bank
+its own id there, as the specials block got 1200: `MBANK_ID` = 1201 (`SPBK_ID` + 1, the same in both images, so S1's and
+S2's switch-on builds stay one set), `_MBANK.BIN`. With the switch on:
+- every stage is built with `-DMON_BANK_FILE=1201` (`set_opt_flags`: in the run's flags and every stage's stamp);
+- `plan` keeps 1201 for it (the port's files skip it, as they skip 1200; neither switch moves another file's id) and counts
+  it among the files the switches add (S1 then takes S3's text places too, `reuse_more`);
+- `banks` writes it (`mbank_file`): `tools/data/monsters.py`'s bank file, a slot per battle number, for the scenario's
+  battle rows (`scenes.json`: the row's third column the battle, its note the battle file); a battle's types are the
+  monster ids its file places (`battle_units.csv` of the merged tables; the guest and override marks 0xFFFE / 0xFFFD left
+  out), for S2's battles 71-76 also the two monsters S2's X012 swaps in by battle id (`port_scenes.py` monster_swaps, read
+  from the player's S2 disc); `FIX_KRAKEN_SLOW`'s 20 / 20 with that switch. **A row's key is the battle file's own id**
+  (its placement: S1 and S2's battle files keep their disc's numbering, and `x012_monster_init` looks the row up by the
+  placement's id), its legacy byte that id too, its base id the master table's type (which the look and name blocks and
+  record +0x72 use). A battle whose file the merged tables don't list gets no slot (zeros: no magic, so X019's own rows
+  and the original tables answer, as with the switch off): none today, S2's battle rows give 39 battles (41-79, 282
+  rows; their stats equal S2's own records but the known four: the two Kraken parts' Slow and Support with
+  `FIX_KRAKEN_SLOW`, 0x56's spells and Tybalt's specials in the project's numbering, phase 4's gaps), S1's 36;
+- `image` puts the file at 1201 (the report line names it).
+The PD Standalone has no such file yet: `set_opt_flags` stops a PD run with the switch on (its 1186 is the layer too).
+Directory entries (the plan, with the Definitive set): S2 1,507 with neither Extension, 1,508 with one, 1,509 with both, of
+the 1,536 `high1st` keeps (27 spare); S1 1,554 with one, 1,555 with both, of 1,621 (66 spare). Switch off: nothing changes
+(no flag, no file, the same ids).
 
 Notes:
 - Phases 1-2 can ship without anything else: they change nothing with the switch off and give the safe route its accessors
