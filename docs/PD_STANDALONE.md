@@ -411,19 +411,20 @@ Mode Select (item 5). The steps, in order:
    sf3sync_banks_pd`: `layer`, `new modules --opt`, `relink`, `new PD --opt`, `banks`, `image`; then `python -I
    tools/builder/boot_check.py "Work/banks/images/pd/SF3 Definitive Standalone PD.cue" --scene 27`.
 
-**Provisional choices of phase 1 (each the user's to make, section 8), so the image could be built and booted:**
-- *Provisional (8.2):* it boots straight into the PD's Mode Select as the PD does (the layer's `BANK_BOOT` 3, X002's
-  start scenes the PD's 27 and 14): no title, no file menu, no opening menu of Definitive's.
-- *Provisional (8.3):* the PD's ending rows as the port carries them (X1ENDING back to Mode Select, X1EPILOG's reset);
-  no portals: every PD scene stays in bank 3.
-- *Provisional (8.4):* a save read without a campaign block and without S1's or S2's version word goes to bank 3
-  (`bank_after_load`); the saves themselves (the PD's X032, "SF3_PREM" or S3's layout) are phase 2.
-- *Provisional (8.5, 8.6):* the engine is S3's C over the PD's data (the doc's plan): S3's X026/X044 code with the PD's
-  files' data, S3's music interrupt, menu flag and so on; only X002's two start scenes are the PD's (needed to boot).
-- *Provisional (8.7):* the PD's system area as it is (product 6106979, "Premium Disc").
-- *Provisional (build):* no switches (`--switches ""`); the template's fixes and options come with the builder
-  (phase 6). The bank's `first` entry (0, 3, 3, 0) is unused. The text is the translated PD's (as the S1/S2 ports read
-  theirs) on the original PDJP image.
+**Phase 1's choices (the user's answers of 17 Nov 2026, section 8a, replaced the provisional ones):**
+- *Decided (8.2):* it boots straight into the PD's Mode Select as the PD does (the layer's `BANK_BOOT` 3, X002's start
+  scenes the PD's 27 and 14): no title, no file menu, no opening menu of Definitive's.
+- *Decided (8.3):* the PD's ending rows as the port carries them (X1ENDING back to Mode Select, X1EPILOG's reset); no
+  portals: every PD scene stays in bank 3.
+- *Decided (8.4):* only Definitive saves (section 9). The layer's fallback stays: a save read without a campaign block
+  and without S1's or S2's version word goes to bank 3 (`bank_after_load`).
+- *Decided (8.5):* the PD's own X026 and X044 in C (phase 2, section 9). *Still provisional (8.6):* S3's music
+  interrupt, menu flag and the other non-fix differences until the user answers the list; only X002's two start scenes
+  are the PD's (needed to boot).
+- *Decided (8.7):* the PD's system area as it is (product 6106979, "Premium Disc").
+- *Decided (8.8):* the player picks the text in the builder (section 9). *Provisional (build):* no switches
+  (`--switches ""`) in the command-line builds; the template's fixes and options come with the builder (phase 6). The
+  bank's `first` entry (0, 3, 3, 0) is unused.
 
 **Still open in phase 1's scope (no design question):**
 - Three build inputs are still derived from S3 on the developer's machine (addresses, no bytes): the relink's pins
@@ -488,3 +489,56 @@ same without `BUILD_ORIGINALS` into another folder; then `python -I tools/decomp
    PD's (without them it can't boot to Mode Select: ENGINE_NOTES).*
 7. **The disc's identity.** The image keeps the PD's system area (product 6106979, "Premium Disc" in the header). Keep
    it, or a header of our own like the other Definitive builds? *Phase 1 (provisional): the PD's, as it is.*
+8. **(asked 16 Nov) Which text.** Which text should the PD Standalone carry: (a) the translation's (as built now), (b)
+   the original Japanese (ready, but its text banks are 47-60 KB, so the image would need the RAM cartridge), or (c)
+   the player picks in the builder?
+
+### 8a. The user's answers (17 Nov 2026)
+
+Verbatim (the open-questions sheet, answers round 14):
+
+> 1 - ok
+> 2 - standard PD mode select
+> 3 - nothing to add
+> 4 - only Definitive Saves
+> 5 - decompile the PDs own,
+> 6 - can you list all of these in the next round of questions
+> 7 - PDs
+> 8 - player picks in builder
+
+What each decides (also in the template's `x-decided`):
+1. **Decided:** `data/pd_standalone/s3_files.json` (S3's 1,184 file names in id order, no data) ships as project data.
+2. **Decided:** the PD Standalone boots straight into the PD's own Mode Select, as the PD does (the layer's
+   `BANK_BOOT` 3, X002's start scenes 27 and 14): no title, no file menu, no Definitive opening menu.
+3. **Decided:** its ending is the PD's own behaviour (X1ENDING back to Mode Select, X1EPILOG's voiced epilogue and
+   reset), nothing added.
+4. **Decided:** "only Definitive Saves". The Special Battle's party comes only from Definitive saves: not from original
+   S3 saves, not from the PD's "Scenario III backup data". The PD Standalone's own saves are Definitive saves too.
+   What was implemented and chosen (layout, name, how a Definitive save is told apart): section 9.
+5. **Decided:** the PD's own X026 (Battle Mode's member selection, 26 functions) and X044 (the polygon character
+   viewer, 27 functions) are decompiled, faithful to the PD (phase 2). The equip screen follows the PD (the PD's menus
+   show no 3D model; its X044 is the viewer).
+6. **Open (a list first):** every PD engine difference that isn't a bug fix, one line each, for the next round of
+   questions: `Work/analysis/pd_engine_differences_2026-11-17.md`. Until the user answers, the engine stays S3's there
+   (provisional, as in phase 1).
+7. **Decided:** the PD's system area as it is (product 6106979, "Premium Disc").
+8. **Decided:** the player picks the text in the builder: the translation or the original Japanese; the Japanese text
+   needs the RAM cartridge (its banks are 47-60 KB: GFS's directory table goes to the cartridge, section 5.3).
+
+Related (16 Nov 2026): the standalones are "the same exact experience as that specific campaign on the Definitive
+Edition Synchronology disc" with unified numbering. Since 17 Nov 2026 the PD template takes its campaign item
+(`pd-content`) and the Extended item list like S1 and S2 (`standalone_of`); its default items equal its campaign's on
+the Definitive (the catalog check: 0 problems; 43 switches, unchanged). The PD's own ids are already the unified ones
+(its Thunder Wand 0x12B, spells 74-76, class 0x6B: `REGISTRY.md`).
+
+## 9. Phase 2 (17 Nov 2026)
+
+### 9.1 The text choice (answer 8)
+
+The catalog item `pd-text` (Core > Translation, "Premium Disc text"), included by `definitive-pd` and excluded by
+`definitive` and `enhanced`: one Option, English translation (default) or Original Japanese (`text_choice`,
+`docs/BUILDER_MODS.md`). The plan checks the pick against the linked Premium Disc: Japanese needs the original Japanese
+disc and counts as Japanese text, so the plan says the 4 MB cartridge is needed and offers the cartridge target (the
+template's targets are now `none` and `cart`); the translation needs the translated image or the original disc with the
+patch folder. Words only in `wording.xlsx`. The template is planned, so the choice is shown and checked; the build
+that honours it is phase 6 (`port_scenes.py --standalone` reads the translated PD today).

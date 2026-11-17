@@ -57,7 +57,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked',
-          'multi_campaign', 'default', 'standalone_of'}
+          'multi_campaign', 'default', 'standalone_of', 'text_choice'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials')  # what a mod can say it adds (an Extension's auto rule names one)
 FOLDER_FILE = 'folder.json'
@@ -370,6 +370,11 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         if not isinstance(s, dict) or not s.get('id') or s.get('type') not in SETTING_TYPES:
             e.append(f'settings: each needs an id and a type ({", ".join(SETTING_TYPES)})'); continue
         if s['type'] == 'choice' and not s.get('choices'): e.append(f'settings: {s["id"]}: a choice needs choices')
+    if 'text_choice' in m:
+        st = next((s for s in m.get('settings', []) if isinstance(s, dict) and s.get('id') == m['text_choice']), None)
+        if not st or st.get('type') != 'choice' or {c.get('value') for c in st.get('choices', []) if isinstance(c, dict)} != {'translation', 'japanese'}:
+            e.append('text_choice: the id of a choice setting of this item whose choices are translation and japanese')
+        elif not m.get('applies_to'): e.append('text_choice: needs applies_to (the discs whose text it picks)')
     if is_template(m) and m.get('accepts', 'all') not in ('all', 'none'):
         e.append('accepts: all or none')
     for s in m.get('scenarios', []):
@@ -1071,6 +1076,23 @@ def plan(cat, sel, env):
         if not translation_linked:
             japanese_text.append(s_)
             issues.append({'level': 'info', 'text': wording.t('msg.plan.slot_is_the_original_japanese_disc', slot=SLOT_NAMES[s_])})
+    # the player's pick of the text (an item's `text_choice`: its choice setting, "translation" or "japanese", for the
+    # discs it applies to; the user, 17 Nov 2026, the Premium Disc Standalone: "player picks in builder"): the original
+    # Japanese needs the original Japanese disc, and its text counts as Japanese text below (the 4 MB cartridge); the
+    # translation needs the translated image or the patch folder
+    for i in on:
+        sid = cat.items[i].get('text_choice')
+        if not sid: continue
+        pick = setting_values(cat.items[i], (sel.get('settings') or {}).get(i), template['setting_ranges'].get(i)).get(sid)
+        for d in dl:
+            if d['slot'] not in cat.items[i]['applies_to'] or not d['ok']: continue
+            if pick == 'japanese':
+                if d['have'] == 'original' and d.get('region') == 'Japan':
+                    if d['slot'] not in japanese_text: japanese_text.append(d['slot'])
+                else:
+                    issues.append({'level': 'bad', 'item': i, 'text': wording.t('msg.plan.text_choice_needs_the_japanese_disc', slot=d['name'])})
+            elif d['slot'] in japanese_text:
+                issues.append({'level': 'bad', 'item': i, 'text': wording.t('msg.plan.text_choice_needs_the_translation', slot=d['name'])})
     # Japanese text in a build that changes the game leaves no spare main memory: it needs the 4 MB cartridge (Q49, 13 Nov 2026)
     japanese_multi = bool(japanese_text) and template['accepts'] != 'none'
     if japanese_multi and target == 'none':

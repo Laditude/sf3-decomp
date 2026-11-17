@@ -14,10 +14,8 @@
   "standalone_of": "definitive",
   "accepts": "all",
   "excludes": [
-    "pd-content",
     "chronological-cut",
     "sync-battles",
-    "extended-items",
     "new-opening-menu",
     "gaiden-prelude",
     "gaiden-aspia",
@@ -25,10 +23,13 @@
     "gaiden-bulzome"
   ],
   "targets": [
-    "none"
+    "none",
+    "cart"
   ],
   "target": "none",
-  "includes": [],
+  "includes": [
+    "pd-text"
+  ],
   "defaults": [],
   "recipe": "definitive-pd",
   "output_name": "SF3Sync Definitive Standalone (Premium Disc)",
@@ -56,5 +57,5 @@
     }
   ],
   "fixed_cast": true,
-  "x-decided": "14 Nov 2026 (the user, open questions 19-38): a single-scenario Definitive Edition is one scenario as a standalone disc. It boots to that scenario's own title (not S3's), plays start to finish, ends with the COMPLETE save and the closing lines, then goes back to its own title; returning to the title during play also goes to its own title. Definitive S2 ends there (S3 is not on the disc). Every single-scenario Definitive Edition uses S3's save layout and save version word, and the unified character table (all 60 recruitable characters in slots 0-59). New games use the scenario's own values (S1: 500 gold, Synbios alone; S2: 500 gold, Medion alone). What a COMPLETE save carries is what the original's carries. 16 Nov 2026 (the user, the builder questions): \"Use unified numbering, the idea is that the standalones are the same exact experience as that specific campaign on the Definitive Edition Synchronology disc, and that they're all stable. We aim to get everything compatible across all scenarios.\" So a standalone is its campaign as the Definitive has it (\"standalone_of\": the catalog derives it: the campaign, which applies to its own scenario, with the Extensions it needs, e.g. the Extended specials list with the unified numbers, and the fixes and quality of life that apply to the scenario). 16 Nov 2026 (the user): \"the standalones should ideally be playable without a RAM cart, so if there are stable ways to get around this then that would be ideal.\" 16 Nov 2026 (the user, code space): \"QoL takes priority\" (when an engine part has no room, Core's quality of life keeps its place like the bug fixes and the Extensions; only the optional sections' items are named). (16 Nov 2026, open: the Premium Disc standalone still leaves out its campaign item and the Extended item list (its build keeps the PD's own item numbers; no build switch differs from the Definitive's PD campaign): a question for the user.)"
+  "x-decided": "14 Nov 2026 (the user, open questions 19-38): a single-scenario Definitive Edition is one scenario as a standalone disc. It boots to that scenario's own title (not S3's), plays start to finish, ends with the COMPLETE save and the closing lines, then goes back to its own title; returning to the title during play also goes to its own title. Definitive S2 ends there (S3 is not on the disc). Every single-scenario Definitive Edition uses S3's save layout and save version word, and the unified character table (all 60 recruitable characters in slots 0-59). New games use the scenario's own values (S1: 500 gold, Synbios alone; S2: 500 gold, Medion alone). What a COMPLETE save carries is what the original's carries. 16 Nov 2026 (the user, the builder questions): \"Use unified numbering, the idea is that the standalones are the same exact experience as that specific campaign on the Definitive Edition Synchronology disc, and that they're all stable. We aim to get everything compatible across all scenarios.\" So a standalone is its campaign as the Definitive has it (\"standalone_of\": the catalog derives it: the campaign, which applies to its own scenario, with the Extensions it needs, e.g. the Extended specials list with the unified numbers, and the fixes and quality of life that apply to the scenario). 16 Nov 2026 (the user): \"the standalones should ideally be playable without a RAM cart, so if there are stable ways to get around this then that would be ideal.\" 16 Nov 2026 (the user, code space): \"QoL takes priority\" (when an engine part has no room, Core's quality of life keeps its place like the bug fixes and the Extensions; only the optional sections' items are named). 17 Nov 2026 (the user, the Premium Disc Standalone's questions, docs/PD_STANDALONE.md section 8, verbatim): \"1 - ok\n2 - standard PD mode select\n3 - nothing to add\n4 - only Definitive Saves\n5 - decompile the PDs own, \n6 - can you list all of these in the next round of questions\n7 - PDs\n8 - player picks in builder\". So: S3's file names in id order ship as project data (data/pd_standalone/s3_files.json); it boots straight into the PD's own Mode Select (no title, no file menu); its ending is the PD's own behaviour; the Special Battle's party comes only from Definitive saves (not original S3 saves, not the PD's Scenario III backup data), and its own saves are Definitive saves; the PD's own Battle Mode member selection (X026) and polygon character viewer (X044) are decompiled, faithful to the PD; the PD's disc header (product 6106979) is kept; the player picks the text in the builder (the translation or the original Japanese, which needs the RAM cartridge). The PD's engine differences that are not fixes are listed for the next round of questions (Work/analysis/pd_engine_differences_2026-11-17.md); until answered they stay S3's. 17 Nov 2026 (the 16 Nov rule applied to the Premium Disc too): the PD standalone takes its campaign item (pd-content) and the Extensions it needs (the Extended item list) like S1 and S2, with the unified numbering (the PD's own ids are already the unified ones: its Thunder Wand 0x12B, spells 74-76, class 0x6B)."
 }

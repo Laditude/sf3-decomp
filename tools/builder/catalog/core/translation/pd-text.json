@@ -1,0 +1,30 @@
+{
+  "format": 2,
+  "id": "pd-text",
+  "kind": "mod",
+  "status": "planned",
+  "order": 20,
+  "applies_to": [
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "settings": [
+    {
+      "id": "text",
+      "type": "choice",
+      "default": "translation",
+      "choices": [
+        {
+          "value": "translation"
+        },
+        {
+          "value": "japanese"
+        }
+      ]
+    }
+  ],
+  "text_choice": "text",
+  "x-decided": "17 Nov 2026 (the user, the Premium Disc Standalone's question 8: \"Which text should the PD Standalone carry: (a) the translation's (as built now), (b) the original Japanese (ready, but its text banks are 47-60 KB, so the image would need the RAM cartridge), or (c) the player picks in the builder?\"): \"player picks in builder\". So the Premium Disc Standalone's template includes this item: the player picks the translation (the translated Premium Disc image, or the original disc with the translation's patch folder) or the original Japanese (the original Japanese disc; its text banks put GFS's directory table on the 4 MB RAM cartridge, so the plan asks for the cartridge). Only the standalone has it: the Definitive and Enhanced templates exclude it (their text follows the translation's link, as before)."
+}

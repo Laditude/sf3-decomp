@@ -1595,7 +1595,9 @@ command line, `tools/builder/build.py definitive-s1 --force`, the templates bein
     `FIX_HEALER_CLASSES` (healer-xp applies to S1, S3, PD), `FIX_JULIAN_ITEMS`, `FIX_STORICH_CHICKEN`,
     `FIX_UNPROMOTED_MUSIC` (S3's only, correct). `FIX_STAFF_SPARKS` is in neither (efcabf8: the user left it out, no
     catalog item). S3 (50) and the PD (43) unchanged; the PD template still leaves out `pd-content` and the extended item
-    list (its build keeps the PD's own item numbers; no switch differs): a question for the user.
+    list (its build keeps the PD's own item numbers; no switch differs): a question for the user. (17 Nov 2026: the PD
+    template takes both now, its default items equal to its campaign's on the Definitive, still 43 switches; the PD's
+    own ids are the unified ones: Thunder Wand 0x12B, spells 74-76, class 0x6B.)
 - *`boot_check.py --cart none|4mb`.* The check always ran with the 4 MB cartridge in (libretro_host's default options),
   so a cartridge image passed too: the 16 Nov builder images, `--cart none`: S1 (51 switches) PASS (scene 43 after about
   1,050 frames), S2 FAIL (no title in 3,600 frames: its directory table is on the cartridge). Default now: the build
