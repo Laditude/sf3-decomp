@@ -365,6 +365,21 @@ Use S3's family start: 0x966 for field banks, 0x985 for battle banks. That is `x
 - If several ported scenes share one bank, as S3 does (X5BTL305 serves 4 battles), keep them
   together. The shift stays per bank.
 
+### The project's own lines (`data/text/added_lines.csv`, 17 Nov 2026)
+
+A line the project adds (a message our code shows; no disc has it) is a row of `data/text/added_lines.csv`: its key,
+the scenario and disc bank it goes into, its message id, the build switch whose code shows it, a status (`draft`:
+the words wait for the user's approval) and its text (`text_to_codes` syntax). `tools/text/added_lines.py` appends it
+to the port's bank (`<prefix>T<disc id>.BIN`) after the port's strings, as the port appends the shared-range strings
+a bank lacks, and encodes the bank again with its own fonts; the id must be the bank's next, so the C's id and the
+bank agree (the tool stops otherwise). `banks_build.py image` calls it with the switches that are on, so a build
+without the switch keeps the port's bank byte for byte; `added_lines.py build --scenario S2 --switches ...` makes the
+banks without an image. The text is English (the JP banks' base font draws ASCII too).
+
+| Key | Bank | Id | Switch | Status | Text |
+|---|---|---|---|---|---|
+| `prison_hq` | S2 X5BTL211 (the port's `_2T02CA`; battles 211, 212, 221, 226) | 0x9B0 | `FIX_PRISON_GLITCH` | **draft** (17 Nov 2026) | Items that couldn't be carried / were stored at headquarters (the game's term: S2 X52BALJI 0x9B0 "It shall be stored at headquarters") |
+
 ## 8. Open points
 
 - The scanner works on literals. Computed ids, the Arrow tables and any data-table ids need a

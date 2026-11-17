@@ -616,8 +616,13 @@
  * 0x2A0+index as the field's reclaim gives it, so the slot sends what didn't fit his bag (the stash) to HQ, where the
  * original lost it. The Saraband Key stays as the reclaim keeps it. The user, 16 Nov 2026 ("Merge with any overflow going
  * to HQ, and if that's not possible then their originally-held items take priority"; "1. Keep the key, it's required to
- * access the prison again if egressing. 2. Overflow to HQ also."). BUGS_AND_FIXES; catalog
- * bug-fixes/prison-glitch-fix.json. Scene C. Definitive, in the presets */
+ * access the prison again if egressing. 2. Overflow to HQ also."). The user, 17 Nov 2026: the corner stays ("1 - leave
+ * it"); the order weapon, accessory, the bag's ("3 - keep that order"); on Egress and defeat the key held by a prisoner
+ * who never got his things back stays in his bag, his last own item going to HQ when his own four fill it ("4 - held key
+ * should stay in bag"); and when HQ takes anything on Egress, defeat or victory, a message ("2 - a message to
+ * clarify"): the project's line prison_hq (data/text/added_lines.csv, a draft; tools/text/added_lines.py adds it to
+ * the battle's bank in a build with the switch). BUGS_AND_FIXES; catalog bug-fixes/prison-glitch-fix.json. Scene C.
+ * Definitive, in the presets */
 #ifndef OPT_FIX_PRISON_GLITCH
 #define OPT_FIX_PRISON_GLITCH 0
 #endif

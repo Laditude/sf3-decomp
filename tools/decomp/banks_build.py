@@ -1696,6 +1696,9 @@ def image(a):
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
+    import added_lines                                     # the project's lines of the switches on (data/text, 17 Nov 2026)
+    lines, lrep = added_lines.banks(SCEN, on_switches(), add, os.path.join(BANKS, 'text_' + SCEN.lower()))
+    add.update(lines); rep += lrep
     room, size, big = text_room(a.base, add)              # GFS's directory table: work RAM-L or the cartridge
     if not room:
         p = os.path.join(BANKS, OPT_OUT, 'modules_cart', '1ST.BIN')
