@@ -1056,8 +1056,39 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   block's masks and X006 called X012's helper into X022 (`RAM_SLACK.md`). Traced with the tracing core's write log from
   the run's states (`Work/tmp/magicfault/watch_from.py`, `frame_detail.py`, `qtrace.py`). The map's task (x006_frame,
   which draws the scenery) ran at two V-blanks with no `sgl_frame_synch` between (the read-tracing core's call edges).
-  Open: why that frame draws three times the jobs and never synchs; the space from X001 to the matrix stack is the
-  queue's in any case, and nothing a mod keeps may live there.
+  **Cause (17 Nov 2026): a port error in the battle file, which re-enters the frame's task pass.** The cutscene is battle
+  77's victory scene (header hook 9, X007 after a win; once, flag 0x3CD; Medion takes the Earth Wand, the translation's Thunder Wand, at the shrine), so it
+  plays in normal play every time the battle is won: Definitive S2 crashed there with every switch off too. Its frame task
+  (S2 0x0605EA2C, priority 0x100, added by 0x0605E9D0 and removed by 0x0605E35C, both inside the cutscene with X022 loaded)
+  draws six lights at Medion's height, which it reads through **S2's X022 slot 26, the actor getter (S3's slot 28)**. The
+  port (`tools/port/retarget.py`) left the call at slot 26: a task has no call sites, so its function had no overlay state
+  and its 0x0607xxxx references kept X012's reading ("overlay assumed X012"). **S3's X022 slot 26 is `say_at`**: it opens
+  Medion's portrait, whose load is synchronous (X022 -> 1ST `s1st_load_at` -> `s1st_load_wait` -> `s1st_frame_wait(1)`).
+  That frame wait runs inside `s1st_frame_wait`'s own task pass (`s1st_jobs_run(0x100)`), so it runs the pass again: X006's
+  map task draws the whole scenery once more, X005's and the other tasks run, and the same task calls `say_at` again before
+  any `sgl_frame_synch`. Each V-blank opens one more level (the master stack at f26044-26048: 1, 2, 3, 4 frame waits inside
+  each other, 3 `say_at` calls from the task's call site; `Work/tmp/drawq/nest.py`), the queue grows by a whole frame's
+  jobs each time and runs over the matrix stack and X005's pool. 1ST's debug mode stops on exactly this re-entry ("Caution!!
+  Re-Entry SyncJob!!", `s1st_jobs_run`); without it nothing does. Not X006, not X022 and not the engine's handling: the
+  same task on the S2 disc calls its X022's actor getter and the cutscene fills 22,624 bytes of queue at most (to 0x060F3A88, 1,627
+  frames; `Work/tmp/drawq/s2run.py` and `vic.py`, the S2 disc from the user's state 125, SYNTHETIC: the battle's row
+  asked for, the monsters put to 0 HP at the deployment). With the fix Definitive S2 plays it as the disc (the same
+  camera, lights, flashes and messages side by side, 1,708 frames with the English text's typing; the queue at most
+  0x060F3A88 to the byte, then scene 182, flag 0x3CD set); the image before faulted 657 frames into it.
+  **Fixed** in the port (`retarget.py`: a function whose address is taken, a task or a callback, takes the overlay state
+  where its address is taken) and in the six scene functions the rule changes (`decomp/s2/scenes`: X1BTL237 0x0605EA2C,
+  X1BTL222 0x06060730 and X1BTL215 0x0605F808 called `say_at` too, from a task, so the same re-entry: not run here, their
+  cutscenes are on a second front and in a battle event; X1BTL204 0x0605EEC4, X1BTL220 0x0605EE6C and X1BTL226
+  0x0605F410 called S3's slot 56, `camera_rotate`, where S2's slot 56 is its colour fade, S3's 71 `fade_color`: battle
+  44's victory cutscene, X1BTL204, flashes white three times on the S2 disc and not at all on the image before the fix). S1's and the PD's ports have no such function (the rule changes none of their 196
+  files). The space from X001 to the matrix stack stays the queue's: nothing a mod keeps may live there (`RAM_SLACK.md`).
+- (code, 17 Nov 2026) **A frame task must never wait frames.** A task of level 0x100 (and 0x10x) runs from
+  `s1st_frame_wait`'s `s1st_jobs_run(0x100)`, before the frame's `sgl_frame_synch`. Anything in it that waits frames
+  (`s1st_frame_wait`, `s1st_load_wait`, `s1st_load_file` / `s1st_load_at`, X022's waits, message and portrait calls)
+  re-enters the pass: every task runs again, the map is drawn again into the same frame's draw-job queue, and the task
+  itself again, with no synch until the wait ends; when the task starts the same wait again, it never ends (the battle-77
+  overflow above). A task may only start asynchronous work (`s1st_queue_load` and test the record later) and set state for
+  the scene's main code.
 
 ## Characters and portraits
 
@@ -4709,7 +4740,8 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   (`x031_skill`, the worn weapon's skill) and, when its result's third word (the special learnt) is not 0, shows message
   0x922 with it as argument type 7 (a special's name, X003 code 24: 0x71B + id). X033's twin runs in the field from X018's
   debug editor (case 3), which shows nothing.
-- (planted test + states, 16 Nov 2026) **The slack 0x060F7600-0x060F83FF in the user's states:** zero but for 1ST's stack
+- (planted test + states, 16 Nov 2026; **not slack**, 17 Nov: it is the draw-job queue's, above, and the specials block has
+  moved to 0x060FC740, `RAM_SLACK.md`) **The slack 0x060F7600-0x060F83FF in the user's states:** zero but for 1ST's stack
   marks in every clean S3 V25.1 state (battles 81 and 85, towns and HQ scenes 44, 56, 125-129, 164); SF3X's code and data
   in `GS-9203_V1.001.state`, `.state1`-`.state3` and every `b10` state (SF3X images); no write there in 40,000 frames of
   random input in five town and HQ states (write-logging core). The stack mark at 0x060F8300 (and every 0x100 from

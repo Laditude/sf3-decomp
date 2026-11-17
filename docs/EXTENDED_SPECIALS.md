@@ -243,7 +243,8 @@ W is the number of specials past 255 **that the build defines**, not the cap: th
 additions): 160 B with names. Ids are assigned densely from 0x100, so row = id - 0x100.
 
 **Built (16 Nov 2026, version 1; `registry_specials.h`, `tools/data/specials_block.py`):** the block is one file of
-0xE00 bytes (`SPEC_BLOCK_BYTES`), at 0x060F7600-0x060F83FF:
+0xE00 bytes (`SPEC_BLOCK_BYTES`), at **0x060FC740-0x060FD53F** (since 17 Nov 2026, above X005's object pool:
+`docs/RAM_SLACK.md`; 0x060F7600-0x060F83FF until then, which is SGL's draw-job queue's space: see "Its place" below):
 
 | Offset | Part |
 |---|---|
@@ -257,7 +258,7 @@ additions): 160 B with names. Ids are assigned densely from 0x100, so row = id -
 
 - **Loader:** `x002_main` (X002 export 0) at its start, each time it starts (X001 calls it at boot, after 1ST's stack marks,
   and for the debug new game): 1ST's part load (0x06012510) of the first 0xE00 bytes of file `SPEC_BLOCK_FILE` to
-  0x060F7600, then 1ST's word clear (0x0601706C) over the block unless its magic and version are this one. The default
+  `SPEC_BLOCK_ADDR` (0x060FC740), then 1ST's word clear (0x0601706C) over the block unless its magic and version are this one. The default
   `SPEC_BLOCK_FILE` is 0: no load, the block cleared (every special the byte); the disc builder that appends `_SPBK.BIN`
   names its id with `-DSPEC_BLOCK_FILE=N` (a part load, so a wrong id cannot write past the block).
 - **On the disc (phase 7, built 16 Nov 2026):** with the switch on, both disc builders write `_SPBK.BIN` with
@@ -283,15 +284,34 @@ additions): 160 B with names. Ids are assigned densely from 0x100, so row = id -
   WIDE_MONSTER_IDS.md phase 5 saw none in 0x060F6700-0x060F9DA8 over 24,000 battle frames. Not watched: the cutscenes
   and movies (the deepest draw queue known, X1DESU02's 0x060F6E40, ends 1,984 B below the block). 1ST's stack mark at
   0x060F8300 lies in the per-character part (units 42-43): written once at boot, before the loader.
+- **Moved, 17 Nov 2026 (`docs/RAM_SLACK.md`):** the measurement above was right about play that does not draw much, wrong
+  about the space: 0x060F6000-0x060F9DA7 is the draw-job queue's (SGL's queue from 0x060EE228, unbounded; the original
+  lets it grow to the matrix stack). In Definitive S2's battle 77 a port error in the victory cutscene's task (S3's say_at
+  called for S2's actor getter, so the task pass re-entered itself) drew the map four times without a synch and the queue
+  wrote over the whole block (`ENGINE_NOTES.md` "The draw-job queue overflows in a battle cutscene"). The block now lives
+  at **0x060FC740-0x060FD53F**, after the Magic Range Display's block (0x060FC500) and before the Extended monster list's
+  (0x060FD540-0x060FE207), in the area above X005's object pool that only the master stack grows towards (its deepest
+  word in 1,600 states of S3's engine, 0x060FEC60, is 2.6 KB above the last block). Nothing else changed: the same file,
+  the same loader, the same offsets; `registry_specials.h` checks the range at compile time. 1ST's stack marks at
+  0x060FC800-0x060FD500 are written over by the load (the debug stack check, debug mode only, shows a lower first mark).
+  The tests read the address from the header (`ext_specials_*_test.py`, `ext_specials_probe.py`); all pass at the new place (17 Nov 2026).
+  In Definitive S2 built with it (`Work/tmp/drawq`, the image's own power-on), the block at 0x060FC740 equals the
+  disc's `_SPBK.BIN` after the boot, after battle 201 (12,000 frames AI-led, write log: no write in it) and through
+  battle 77's victory cutscene (no write in it; `RAM_SLACK.md`).
 
-**Where it lives** *(unproven: phase 4 measures it)*: it must be resident in the field and in battle (X017's class
+**Where it lives** *(superseded 17 Nov 2026: the block is at 0x060FC740, above; this paragraph is the phase-1 plan)*: it must be resident in the field and in battle (X017's class
 page and the X013 functions run in both; a resumed battle does not reload anything). The candidate is the slack below
 the wide ids' blocks, 0x060F7600-0x060F9000, zero in every battle state of the four discs (WIDE_MONSTER_IDS phase 5's
 scan), not yet watched in the field (the highest draw queue seen in a field scene reached 0x060F6E40). It has other
 tenants: the monster look and name blocks (0x060F9000-0x060F9CC8, `OPT_WIDE_MONSTER_IDS`) above it, and the Magic Range
 Display's data at **0x060F8400-0x060F863B** (`magic_range.h`, 15 Nov 2026, being built). That leaves
 **0x060F7600-0x060F8400 (3,584 B)**: at 42 B a special with its name, 75 specials past 255 beside the 384 B of the
-characters' bits (built: `SPEC_ROWS_MAX_NAMED`; 8 B a special without names: 396). More need the names per battle (a phase 5 option) or the cartridge (Enhanced). The slack now has three users:
+characters' bits (built: `SPEC_ROWS_MAX_NAMED`; 8 B a special without names: 396). More need the names per battle (a phase 5 option) or the cartridge (Enhanced).
+**A larger block (about 45 more named rows, an optional Tweak, 17 Nov 2026):** 45 x 42 B = 1,890 B more would end the
+blocks at about 0x060FE96A, 760 B below the master stack's deepest word seen (0x060FEC60; the deepest path is the V-blank's
+CD load job inside nested interrupt frames, about 400 B a level): too thin a margin, so it does not fit in work RAM-H's
+safe area. It needs another home (a survey of work RAM-L, or the cartridge in the builds that have one) or names kept
+per battle (`docs/RAM_SLACK.md`). The slack now has three users:
 phase 4 starts with one RAM map of it (who uses which bytes, under which switch) beside `registry_monsters.h`'s note.
 
 ### 3.6 Names: a mark range (built, 16 Nov 2026)
@@ -363,8 +383,9 @@ class specials come from data. A save made with the Extension and loaded in a bu
    (`> 19`) gives every wide id the close view, as most specials.
 8. **Table E's key 0x103** (1.5 item 6): unreached; phase 4 keeps it so (`x013_special_fx` sends an id past 255 to the
    block first: `ext_specials_tables_test.py`).
-9. **The block's place** (3.5): measured in towns and battles (16 Nov 2026), not in cutscenes and movies; its tenants
-   are registered in `docs/RAM_SLACK.md` (the Magic Range Display from 0x060F8400, the wide monster ids from 0x060F9000).
+9. **The block's place** (3.5): moved on 17 Nov 2026 to 0x060FC740-0x060FD53F, out of the draw-job queue's space (a
+   battle cutscene's queue had run over the old place); its neighbours are registered in `docs/RAM_SLACK.md` (the Magic
+   Range Display from 0x060FC500, the wide monster ids from 0x060FD540).
 10. **The other agents' files.** Phases 2-5 touch X002, X003, X012, X013, X014, X017, X031, X033, X045, X046: rebase on
     their edits (X007, X012 are being edited for other options).
 11. **The X003 helpers** (3.5) sit in `x003_task`'s dead tail. The Definitive images relink X003 (SCENARIO_BANKS) and use

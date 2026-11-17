@@ -247,6 +247,11 @@ so it kills the returning units over many rounds:
   held other data: in the frames before, 0x060EB5E0-0x060F83FF is written over wholesale (seen by filling the RAM below
   the switch's area with a pattern) and the words at 0x060F8600-0x060F863F are another user's. No module or scene
   build names that area but the switch's; the cases above don't touch it. Reported separately (an open item).
+  **Cause and fix (17 Nov 2026):** round 7 is where that run won the battle; the fault is in battle 77's victory
+  cutscene, whose frame task called S3's X022 `say_at` for S2's actor getter (a port error, `retarget.py`), re-entering
+  the frame's task pass until the draw-job queue ran over everything up to 0x060FD894. Fixed in the port and the scene's
+  C (`ENGINE_NOTES.md` "The draw-job queue overflows in a battle cutscene", `BUGS_AND_FIXES.md` section 3); the
+  cases above are not involved.
 
 ## 8. Battle 69 (X1BTL229): the user's decision and its port (16 Nov 2026)
 
