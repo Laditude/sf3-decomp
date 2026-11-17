@@ -13,9 +13,9 @@
 /* OPT_MAGIC_RANGE_DISPLAY: the C display's spell ring (decomp/include/magic_range.h): while it is shown its masks are set, and a tile
  * the range map leaves 0xFF with its bit set is tile kind 3 (MR_KIND); the range map is never written. A 3 in the map itself (none
  * of the game's range writers makes one, but X022 loads faces at 0x060B9000 in the field) is taken as 0, out of range as the
- * original takes it */
+ * original takes it. X012's shading helper is called only through x006_ring_step, which checks first that X012's code is
+ * still the code that marked the ring (a key of it, MR_KEY) */
 #include "magic_range.h"
-#define MR_SHOWN()          MEM32(MR_MASKS)
 #define MR_MERGE(v, i)      ((v) == 0xFF ? ((MEM8(MR_BITS + ((i) >> 3)) & MEM8(MR_MASKS + ((i) & 7))) ? MR_KIND : 0xFF) \
                              : (v) == MR_KIND ? 0 : (v))
 #define MR_RANGE_KINDS      3              /* tile kinds 1-3 are in range */
@@ -244,6 +244,9 @@ ORIG(0x0604796C) void x006_view_attrs(void);
 ORIG(0x06047C5C) void x006_blocks_draw(void);
 #if OPT_FIRST_PERSON
 ORIG(0x06047330) s32 x006_fp_ceiling(u8 *gs);
+#endif
+#if OPT_MAGIC_RANGE_DISPLAY
+ORIG(0x06044DB4) void x006_ring_step(void);
 #endif
 ORIG(0x06047D38) void x006_quads_init(void);
 ORIG(0x06047EF8) void x006_quads_build(void);
@@ -780,6 +783,39 @@ ORIG(0x06044BE0) void x006_scenery_draw(void)
     }
     s1st_15650();
 }
+
+#if OPT_MAGIC_RANGE_DISPLAY
+/* OPT_MAGIC_RANGE_DISPLAY: the tile shading's step for x006_map_colours: X012's x012_ring_shade while the spell ring is shown (masks
+ * set) and X012's code is the code that marked it; else x006_shade_tiles, as with no ring. The check (magic_range.h, "X012 in
+ * memory"): the key, the first MR_SIG_WORDS words of x012_ring_shade and of x012_ring_counts (which it calls) rotated into one
+ * word, is taken by the first step after the C display's refresh (x006_request_refresh leaves MR_TAKE in the state word; X012 has
+ * just marked the ring and x007_map_look waits frames there) and compared at every step after. Another module over either helper
+ * (a battle cutscene's X022, X023-X044 at 0x06078000 inside one, a combat scene's data) gives another key, and so would a block
+ * someone else wrote (no take mark, another key word): the ring is dropped (the masks cleared, so x006_view_attrs stops drawing it
+ * too). In the dead tail of x006_scenery_draw's slot (its C 468 bytes of 596) */
+HELPER(0x06044DB4)
+ORIG(0x06044DB4) void x006_ring_step(void)
+{
+    u32 k = 0, i;
+    if (MEM32(MR_MASKS)) {
+        for (i = 0; i < MR_SIG_WORDS * 4; i += 4) {
+            k = ((k << 1) | (k >> 31)) ^ MEM32(MR_SHADE_AT + i);
+            k = ((k << 1) | (k >> 31)) ^ MEM32(MR_COUNTS_AT + i);
+        }
+        if (MEM32(MR_STATE) == MR_TAKE) {
+            MEM32(MR_STATE) = 0;
+            MEM32(MR_KEY) = k;
+        }
+        if (MEM32(MR_KEY) == k) {
+            x012_ring_shade();
+            return;
+        }
+        MEM32(MR_MASKS) = 0;
+        MEM32(MR_MASKS + 4) = 0;
+    }
+    x006_shade_tiles();
+}
+#endif
 
 /* nothing (0x06044E44's stand-in callback) */
 ORIG(0x06044E34) void x006_nothing(void)
@@ -1389,12 +1425,13 @@ ORIG(0x060463B8) void x006_request_refresh(s32 mode)
     s32 m = (s8)mode;
 #if OPT_MAGIC_RANGE_DISPLAY
     /* OPT_MAGIC_RANGE_DISPLAY: the spell ring shown by the refresh asked for just after it was marked (the C display's), dropped by
-     * any other (a range drawn anew) */
+     * any other (a range drawn anew); X012's key taken by the next shading step (x006_ring_step: MR_TAKE), in this display's frames */
     if (MEM32(MR_STATE) != MR_FRESH) {
         MEM32(MR_MASKS) = 0;
         MEM32(MR_MASKS + 4) = 0;
-    }
-    MEM32(MR_STATE) = 0;
+        MEM32(MR_STATE) = 0;
+    } else
+        MEM32(MR_STATE) = MR_TAKE;
 #endif
     MEM8(0x06048951) = 1;
     if (m != 2)
@@ -1623,13 +1660,12 @@ ORIG(0x06046920) void x006_map_colours(void)
     else
         MEM16(PULSE) = MEMS16(PULSE) - 1;
 #if OPT_MAGIC_RANGE_DISPLAY
-    /* OPT_MAGIC_RANGE_DISPLAY: while the spell ring is shown (only in X007's C display: X012 in memory) X012's x012_ring_shade takes
-     * the tile shading's step, x006_shade_tiles' with tile kind 3 (magic_range.h) */
-    if (MR_SHOWN())
-        x012_ring_shade();
-    else
-#endif
+    /* OPT_MAGIC_RANGE_DISPLAY: while the spell ring is shown and X012 is in memory, X012's x012_ring_shade takes the tile shading's
+     * step, x006_shade_tiles' with tile kind 3 (x006_ring_step, magic_range.h) */
+    x006_ring_step();
+#else
     x006_shade_tiles();
+#endif
     if ((s8)MEM8(SHADE_STEP) > 0) {
         MEM16(PULSE_LEVEL) = 0;
         MEM8(SHADE_STEP) = MEM8(SHADE_STEP) - 1;

@@ -3,34 +3,55 @@
  * X012's helper x012_spell_ring (decomp/s3/x012.c; x007_map_look calls it after x012_attack_overlay) marks the cells a
  * damage spell of the unit reaches beyond its move and attack range in a bitmap, sets the masks when it marked any (else
  * clears them) and writes MR_FRESH. X006's refresh request (x006_request_refresh, the call that shows any new range)
- * consumes MR_FRESH and clears the masks when it finds anything else, so the ring shows from the C display's own refresh
- * until the next range is drawn, as long as the move and attack range it belongs to; x006_stream_init (a map's start)
- * clears them too. While the masks are set (shown), X006's readers of the range map take a cell the map leaves 0xFF with
- * its bit set as tile kind 3: x006_view_attrs draws it as an attack reach tile, x006_map_colours hands the tile shading's
- * steps to X012's helper x012_ring_shade (x006_shade_tiles' steps with a third kind; X012 is in memory then: the masks are
- * only set inside x007_map_look, and every way out of it draws a range anew) and colours shades 20-29 from MR_RGB.
+ * turns MR_FRESH into MR_TAKE (X012's key, below) and clears the masks when it finds anything else, so the ring shows from
+ * the C display's own refresh until the next range is drawn, as long as the move and attack range it belongs to;
+ * x006_stream_init (a map's start) clears them too. While the masks are set (shown), X006's readers of the range map take a
+ * cell the map leaves 0xFF with its bit set as tile kind 3: x006_view_attrs draws it as an attack reach tile,
+ * x006_map_colours hands the tile shading's steps to X012's helper x012_ring_shade (x006_shade_tiles' steps with a third
+ * kind) and colours shades 20-29 from MR_RGB.
  *
- * WHERE (15 Nov 2026; the register of spare work RAM, docs/RAM_SLACK.md): 0x060F8400-0x060F863B, in the slack between 1ST's
- * boot module X001 (0x060F6000, boot only) and the Extended monster list's blocks (MON_LOOK_ADDR 0x060F9000,
- * registry_monsters.h): nothing is loaded there, 1ST's stack marks (one word every 256 bytes, checked only from 0x060FA000
- * up) are the only content, and the draw-job queue peaked at 0x060F6E40 (the highest cutscene) and 0x060F55F8 in battles
- * (ENGINE_NOTES, "The draw-job queue"). Every state scanned (S3 English story battles and field states, the user's states,
- * S3 JP, Definitive S1/S2 states) holds only zeros and marks there. The state and masks are written (zero) in the field
- * too, by X006 at a map's start and at each refresh request. */
+ * X012 IN MEMORY (17 Nov 2026): X006 calls x012_ring_shade only while X012's code is the code that marked the ring. The
+ * key (MR_KEY): the first MR_SIG_WORDS words of x012_ring_shade (MR_SHADE_AT) and of x012_ring_counts (MR_COUNTS_AT, which
+ * it calls) rotated into one word. x006_request_refresh turns MR_FRESH into MR_TAKE; X006's shading step (x006_ring_step,
+ * each frame of the map) takes the key when it finds MR_TAKE with the masks set, i.e. at the first step after the C
+ * display's refresh, which x007_map_look waits for right after X012 marked the ring; every step calls X012 only with the
+ * key equal, and otherwise drops the ring (masks 0) and shades with x006_shade_tiles. A block written by anything else
+ * can't make the call either (the take mark is a 32-bit token, the key a 32-bit word). A battle cutscene loads X022 over
+ * X012 (X002 export 68) and, inside one, X023-X044 at 0x06078000 over X012's end; a combat scene fills X012's space with
+ * its own data; Definitive S2's battle 77 called X022's bytes at 0x06075218 when the masks read non-zero (16 Nov 2026,
+ * below). Both addresses are named here by number, so the S1 / S2 relink pins both helpers (relink_modules.helper_pins).
+ *
+ * WHERE (17 Nov 2026; the register of spare work RAM, docs/RAM_SLACK.md): 0x060FC500-0x060FC73F, above X005's object pool
+ * (80 x 0x74 bytes from 0x060FA000, ends 0x060FC440; X005 clears and walks exactly those 80) and below the master stack
+ * (from 0x060FFC00 down; its deepest word in 1,600 saved states of S3's engine 0x060FEC60: stack memory keeps what was
+ * pushed and only 1ST's boot marks were there before, so a state shows the deepest point since power-on), 9.5 KB below
+ * that. Until 17 Nov the block was at 0x060F8400, inside the draw-job queue's reach: the queue (from 0x060EE228, up to
+ * SGL's matrix stack at 0x060F9DA8) reached 0x060F899C in Definitive S2's battle 77, round 7 (a battle cutscene, X022 in
+ * X012's place), wrote the masks non-zero and X006 called 0x06075218 inside X022. The state and masks are written in the
+ * field too, by X006 at a map's start and at each refresh request. */
 #ifndef MAGIC_RANGE_H
 #define MAGIC_RANGE_H
 
 #include "sf3.h"
 
-#define MR_BITS             0x060F8400     /* cell i = z * 64 + x: byte i >> 3, bit MR_MASKS[i & 7]; cells 4096-4223 (the
+#define MR_BITS             0x060FC500     /* cell i = z * 64 + x: byte i >> 3, bit MR_MASKS[i & 7]; cells 4096-4223 (the
                                               row X006's counts read past the map, and the cell after) stay 0 */
 #define MR_BITS_SIZE        528
-#define MR_STATE            (MR_BITS + MR_BITS_SIZE)      /* u32: MR_FRESH, or anything else */
+#define MR_STATE            (MR_BITS + MR_BITS_SIZE)      /* u32: MR_FRESH, MR_TAKE, or anything else */
 #define MR_MASKS            (MR_STATE + 4)                /* u8[8]: 1, 2, 4, ... 0x80 while the ring is shown (the SH-2 has no
                                                              variable shift), else 0 */
 #define MR_RGB              (MR_MASKS + 8)                /* u16[16]: the ring's glow colour at each pulse level 0-15 */
+#define MR_KEY              (MR_RGB + 32)                 /* u32: the key of X012's code (above; X006 writes it) */
+#define MR_END              (MR_KEY + 4)                  /* 0x060FC740 */
 #define MR_FRESH            0x4D524631u    /* 'MRF1': the bits just written, their refresh not yet asked for */
+#define MR_TAKE             0x4D524B31u    /* 'MRK1': the C display's refresh asked for, X012's key not yet taken */
 #define MR_KIND             3              /* the tile kind X006 gives a spell ring cell */
+
+/* the two X012 helpers X006's frame runs while the ring is shown (x012.c's HELPER() marks; named here by number, so the
+ * S1 / S2 relink keeps both at these addresses) and how many words of each the key reads */
+#define MR_SHADE_AT         0x06075218     /* x012_ring_shade (in x012_deploy_monsters' slot) */
+#define MR_COUNTS_AT        0x06079848     /* x012_ring_counts (in x012_ai_item's slot), which x012_ring_shade calls */
+#define MR_SIG_WORDS        8
 
 /* the ring's glow: its peak offsets from the Gouraud neutral 16 (of 31) at pulse level 15, as COLOUR_BLIND_PALETTE's attack
  * glow is drawn (16 + offset x level / 15; the mock-ups' final values, Work/analysis/mockups_2026-11-15h/magic_range.html):
@@ -48,7 +69,7 @@
 /* X012's helpers, for X007 and X006 (x012.c, which defines MAGIC_RANGE_X012, has them as functions) */
 #ifndef MAGIC_RANGE_X012
 #define x012_spell_ring     CALLF(0x06076CCC, void, (s32, u32, u32))   /* (unit, range map, attribute map) */
-#define x012_ring_shade     CALLF(0x06075218, s32, (void))             /* x006_shade_tiles' step (0x0604898C) with kind 3 */
+#define x012_ring_shade     CALLF(MR_SHADE_AT, s32, (void))            /* x006_shade_tiles' step (0x0604898C) with kind 3 */
 #endif
 
 #endif

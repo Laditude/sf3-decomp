@@ -4867,8 +4867,9 @@ ORIG(0x060776E8) void x012_ts_select(TS *t, s32 op, s32 id)
 #if OPT_MAGIC_RANGE_DISPLAY
 /* ---- OPT_MAGIC_RANGE_DISPLAY: the spell ring of X007's free-cursor C display (decomp/include/magic_range.h) ------------
  * Five helpers in the dead tails of X012 functions' slots (HELPER; X012 is in memory whenever the battle map runs, and the
- * ring is only shown inside x007_map_look): x012_spell_ring (x007_map_look) with x012_ring_mark and x012_ring_colours mark
- * the ring and its glow colours; x012_ring_shade (x006_map_colours, while it is shown) with x012_ring_counts shade it. */
+ * ring is only marked inside x007_map_look): x012_spell_ring (x007_map_look) with x012_ring_mark and x012_ring_colours mark
+ * the ring and its glow colours; x012_ring_shade (X006's x006_ring_step, while it is shown and X012's code is still the code
+ * that marked it: magic_range.h, "X012 in memory") with x012_ring_counts shade it. */
 #define MAGIC_RANGE_X012
 #include "magic_range.h"
 
