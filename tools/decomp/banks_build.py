@@ -13,11 +13,15 @@ private copy and outputs it leaves alone.
     python -I tools/decomp/banks_build.py banks         the bank files and the per-bank module builds for Complete S1
     python -I tools/decomp/banks_build.py cart1st       1ST with the option and BANK_DIR_ON_CART (GFS's directory
                                                         table on the RAM cartridge): Work/banks/new_opt/modules_cart
+    python -I tools/decomp/banks_build.py high1st       1ST with the option and BANK_DIR_HIGH (the table from
+                                                        0x0020B800, 1,536 entries): Work/banks/new_opt/modules_high
     python -I tools/decomp/banks_build.py image         the Complete S1 image: Work/banks/images/s1/SF3 Complete S1.cue
       --base original (the default since 12 Nov 2026): on the original S3 disc, S3JP; --base translated: on the fan
       translation's S3 image. The directory table's place follows the disc's text banks (text_room): work RAM-L when
-      every bank ends before 0x0020B400 (the translation's), else the RAM cartridge (the originals': the image then
-      needs the cartridge, and takes cart1st's 1ST)
+      every bank ends before 0x0020B400 (the translation's); else (17 Nov 2026) the port's long banks laid out tight
+      (text_tight, x5lib.compact) and the table from 0x0020B800 when every bank then ends by it and the disc's files fit
+      (Definitive S2 from the translation: high1st's 1ST); else the RAM cartridge (the originals': the image then needs
+      the cartridge, and takes cart1st's 1ST)
       --scenario S2 (layer, banks, image): Complete S2 (12 Nov 2026: S2's opening fields; its own battle builds not yet):
       Work/banks/layer/S2, Work/banks/bankfiles_S2, Work/banks/images/s2/SF3 Complete S2.cue
       --scenario PD (16 Nov 2026): the Definitive Standalone: Premium Disc, on the PD disc alone (docs/PD_STANDALONE.md):
@@ -104,8 +108,10 @@ SCENARIOS = {
     # X014, X017, X023; S2's own ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP, FACE64M.DAT, BTLENKEI.DAT by swaps). Its rules flag
     # (BANK_BT_S2_RULES): no S3 boss barrier by class id (X013), and S2's special cases of battles 68-77 (0fdae9a, battle
     # 69 in d569ac8; docs/S2_BATTLE_RULES.md)
+    # reuse 7 (17 Nov 2026): S3's own-row sprite sheets (the row's +14, X*.CHR: 101 places) too, so S2's 1,508 files fit
+    # the directory table after its tight text bank (image: DIR_HIGH, 1,536 entries; SCENARIO_BANKS.md 14)
     'S2': dict(port='S2bank', bd='_2B0000.BIN', bank=2, pre='_S2', ver_at=0x06078348, gold_at=0x060782EC,
-               first=(20, 2, 2, 0), reuse=(1, 3), out='bankfiles_S2',
+               first=(20, 2, 2, 0), reuse=(1, 3, 7), out='bankfiles_S2',
                new_files=['_BANKL.BIN', '_BANK0.BIN', '_BANK2.BIN', '_S2X033.BIN', '_S2X022.BIN',
                           '_S2X019.BIN', '_S2X007.BIN', '_S2X014.BIN', '_S2X017.BIN', '_S2F64M.DAT', '_S2X023.BIN'],
                battles=dict(x017=0x0608E8B0, own_code=False, rules=4 | 8)),
@@ -676,11 +682,43 @@ def base_bin(which):
 
 
 TEXT_AT, DIR_RAML, DIR_CART = 0x00200000, 0x0020B400, 0x22400000   # banks.h BANK_DIR_RAML, BANK_DIR_CART
+DIR_HIGH = 0x0020B800                                                 # banks.h BANK_DIR_RAML with BANK_DIR_HIGH (17 Nov 2026)
+DIR_END = 0x00210000                                                  # the sprite sheet's load (X002); the table ends there
 X5_HEADS = (TEXT_AT + 0x30, TEXT_AT + 0x24)                           # an X5 file's first word (x5lib.X5: S3's, S1's)
+# the 1ST builds for the table's other places (banks.h): the step, its folder under OPT_OUT, its flag
+DIR_1ST = {'cart1st': ('modules_cart', '-DBANK_DIR_ON_CART=1'), 'high1st': ('modules_high', '-DBANK_DIR_HIGH=1')}
 
 
-def text_room(which, add):
-    """whether GFS's directory table fits in work RAM-L after the disc's text banks: (True or False, the largest bank,
+def dir_entries(at):
+    """the directory table's entries from AT (banks.h BANK_DIR_ENTRIES: on the cartridge as from DIR_RAML)"""
+    return (DIR_END - (DIR_RAML if at == DIR_CART else at)) // 12
+
+
+def text_tight(add, rep):
+    """the port's text banks that end past DIR_RAML laid out tight (17 Nov 2026, x5lib.compact: the context table ends at
+    its last used context; every string decodes the same) into BANKS/text_tight_<scenario> (its own folder: text_<scenario>
+    holds the project's added lines, tools/text/added_lines.py, which may be the input here): {name: path}"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import x5lib
+    out = os.path.join(BANKS, 'text_tight_' + SCEN.lower())
+    if os.path.isdir(out): shutil.rmtree(out)
+    tight = {}
+    for n, p in sorted(add.items()):
+        if not (n[:1] == '_' and n[2:3] == 'T') or TEXT_AT + os.path.getsize(p) <= DIR_RAML: continue
+        d = open(p, 'rb').read()
+        if struct.unpack('>I', d[:4])[0] != TEXT_AT + 0x30: continue          # (layout S2 only)
+        c, kept = x5lib.compact(d, n)
+        os.makedirs(out, exist_ok=True)
+        tight[n] = os.path.join(out, n)
+        open(tight[n], 'wb').write(c)
+        rep.append(f'{n}: laid out tight (x5lib.compact: the context table to its last used context, {kept} of 256 '
+                   f'entries), {len(d):,} -> {len(c):,} bytes, ends at 0x{TEXT_AT + len(c):08X}; every string decodes the same')
+    return tight
+
+
+def text_room(which, add, limit=DIR_RAML):
+    """whether GFS's directory table fits in work RAM-L after the disc's text banks, every one ending by LIMIT (the
+    table's place: DIR_RAML, or DIR_HIGH): (True or False, the largest bank's size,
     its name). Text banks are the only files loaded into 0x00200000-0x0020FFFF (banks.h): S3's X5 files on the base
     disc (every one counted, also those whose places the scenario's files take) and the added text files (the port's
     banks: port_scenes.py KIND 'T', `_<scenario>T...`, with an X5 header; two of S2's CHP files start with the same
@@ -697,7 +735,7 @@ def text_room(which, add):
         if len(head) < 4 or struct.unpack('>I', head)[0] not in X5_HEADS: sys.exit(f'{n}: a text file without an X5 header')
         sizes.append((os.path.getsize(p), n))
     size, name = max(sizes)
-    return TEXT_AT + size <= DIR_RAML, size, name
+    return TEXT_AT + size <= limit, size, name
 
 
 def s3_rows():
@@ -718,7 +756,8 @@ def port():
 
 def plan():
     """{name: id} of every file of the Complete disc past S3's own and in the places of S3's files it reuses (S3's
-    own rows' scene files, for S2 also their text files: SC['reuse']; with files the switches add, SC['reuse_more'] too);
+    own rows' scene files, for S2 also their text files and sprite sheets: SC['reuse']; with files the switches add,
+    SC['reuse_more'] too);
     the reused S3 ids; the port's file names"""
     s3 = dict(s3_files())
     rows = s3_rows()
@@ -734,11 +773,12 @@ def plan():
     reuse = []
     never = {i for i, n in s3.items() if n in ('X5SAMPLE.BIN', 'X5SHOP_T.BIN')}   # (the sample and debug shop texts)
     never_more = never | {i for i, n in s3.items() if n in REUSE_MORE_NEVER}
-    for k in kinds:                                               # the row's X1 (1), X5 (3)
+    for k in kinds:                                               # the row's X1 (1), X5 (3), sprite sheet (7)
         reuse += sorted({r[k] for r in rows if 0 < r[k] < FIRST_NEW} - keep - s1_s3 - set(reuse)
                         - (never_more if k in more else never))
     for i in reuse:
-        if not s3[i].startswith(('X1', 'X5')): sys.exit(f'{i} {s3[i]}: not a scene or text file')
+        if not (s3[i].startswith(('X1', 'X5')) or (s3[i][:1] == 'X' and s3[i].endswith('.CHR'))):
+            sys.exit(f'{i} {s3[i]}: not a scene, text or sprite-sheet file')
     s1 = [n for i, n in sorted(names.items()) if n != SC['bd']]
     s1 = sorted(s1, key=lambda n: (not n.startswith('_SS'), n))   # the scene files into S3's scene files' places
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
@@ -1699,18 +1739,38 @@ def image(a):
     import added_lines                                     # the project's lines of the switches on (data/text, 17 Nov 2026)
     lines, lrep = added_lines.banks(SCEN, on_switches(), add, os.path.join(BANKS, 'text_' + SCEN.lower()))
     add.update(lines); rep += lrep
-    room, size, big = text_room(a.base, add)              # GFS's directory table: work RAM-L or the cartridge
+    # GFS's directory table (banks.h): work RAM-L from DIR_RAML when every text bank ends before it; else, the port's
+    # long banks laid out tight (17 Nov 2026), from DIR_HIGH when every bank then ends by it and the disc's files fit its
+    # entries (Definitive S2 from the translation); else the cartridge, the banks as they are
+    entries = max(ids.values()) + 1                       # the root's records: '.', '..' and ids 2 ... (order_root)
+    room, size, big = text_room(a.base, add)
+    at, step = DIR_RAML, None
     if not room:
-        p = os.path.join(BANKS, OPT_OUT, 'modules_cart', '1ST.BIN')
-        if not os.path.exists(p): sys.exit(f'{p}: the text banks leave no room in work RAM-L: run `cart1st` first')
+        trep = []
+        tight = text_tight(add, trep)
+        high, hsize, hbig = text_room(a.base, {**add, **tight}, DIR_HIGH)
+        if tight and high and entries <= dir_entries(DIR_HIGH):
+            add.update(tight)
+            rep += trep
+            at, step, size, big = DIR_HIGH, 'high1st', hsize, hbig
+        else:
+            at, step = DIR_CART, 'cart1st'
+            if tight: rep.append(f'the tight text banks leave the table no room in work RAM-L (the largest, {hbig}, ends at '
+                                 f'0x{TEXT_AT + hsize:08X}; {entries} entries, {dir_entries(DIR_HIGH)} after 0x{DIR_HIGH:08X})')
+    if step:
+        p = os.path.join(BANKS, OPT_OUT, DIR_1ST[step][0], '1ST.BIN')
+        if not os.path.exists(p): sys.exit(f'{p}: the text banks leave no room before 0x{DIR_RAML:08X}: run `{step}` first')
         # (16 Nov 2026: cart1st had no stamp, so S1's and S2's images took a 1ST of 14 Nov whatever the run's switches)
-        check_stamp(os.path.dirname(p), 'the cartridge 1ST (cart1st)', rep)
+        check_stamp(os.path.dirname(p), f'the 1ST for the table\'s place ({step})', rep)
         replace['1ST.BIN'] = p
-    rep.append(f'GFS\'s directory table: ' + (f'work RAM-L 0x{DIR_RAML:08X} (the largest text bank, {big}, ends at '
-                                              f'0x{TEXT_AT + size:08X})' if room else
-                                              f'the RAM CARTRIDGE 0x{DIR_CART:08X} (the largest text bank, {big}, ends at '
+    if entries > dir_entries(at): sys.exit(f'the disc has {entries} files counting the root\'s two, GFS\'s directory '
+                                           f'table at 0x{at:08X} holds {dir_entries(at)}')
+    rep.append(f'GFS\'s directory table: ' + (f'the RAM CARTRIDGE 0x{DIR_CART:08X} (the largest text bank, {big}, ends at '
                                               f'0x{TEXT_AT + size:08X}, past 0x{DIR_RAML:08X}): the image needs the '
-                                              f'cartridge (1ST built with BANK_DIR_ON_CART)'))
+                                              f'cartridge (1ST built with BANK_DIR_ON_CART)' if at == DIR_CART else
+                                              f'work RAM-L 0x{at:08X} (the largest text bank, {big}, ends at '
+                                              f'0x{TEXT_AT + size:08X}' + ('; 1ST built with BANK_DIR_HIGH)' if step else ')'))
+               + f', {entries} entries of {dir_entries(at)}')
     extra_files(a, replace, rep)
     cart = {n: cart_words(p) for n, p in scenes.items()}
     cart = {n: w for n, w in cart.items() if w}
@@ -1800,7 +1860,7 @@ def order_root(track1, ids, reuse, s3):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('step', choices=['ref', 'copy', 'new', 'compare', 'layer', 'relink', 'banks', 'image', 'cart1st'])
+    ap.add_argument('step', choices=['ref', 'copy', 'new', 'compare', 'layer', 'relink', 'banks', 'image'] + sorted(DIR_1ST))
     ap.add_argument('what', nargs='?')
     ap.add_argument('--opt', action='store_true', help='new: with OPT_SCENARIO_BANKS (and the layer\'s map)')
     ap.add_argument('--name', help='image: the folder under Work/banks/images (default s1)')
@@ -1838,14 +1898,16 @@ def main():
         sys.exit(build(NEW, a.what, os.path.join(BANKS, OPT_OUT if a.opt else NEWOUT, a.what), a.opt))
     if a.step == 'compare':
         sys.exit(compare(a.what))
-    if a.step == 'cart1st':                       # 1ST with the directory table on the RAM cartridge (text_room)
+    if a.step in DIR_1ST:                         # 1ST with the directory table on the RAM cartridge (cart1st) or from
+        # DIR_HIGH in work RAM-L (high1st, 17 Nov 2026): the place `image` chose (text_room, text_tight)
         if not os.path.exists(os.path.join(NEW, 'decomp', 'include', 'banks_map.h')): sys.exit('no new copy with the map')
-        out = os.path.join(BANKS, OPT_OUT, 'modules_cart')
+        folder, flag = DIR_1ST[a.step]
+        out = os.path.join(BANKS, OPT_OUT, folder)
         cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
                '--out', out, '1ST']
         clear_stamp(out)                          # (16 Nov 2026: stamped as the other stages; `image` checks it when it
         rc = run(cmd, os.path.join(out, 'build.log'),            # takes this 1ST)
-                 {'SCENES_CACHE': CACHE, 'HYBRID_EXTRA_CFLAGS': OPT_FLAGS + ' -DBANK_DIR_ON_CART=1',
+                 {'SCENES_CACHE': CACHE, 'HYBRID_EXTRA_CFLAGS': OPT_FLAGS + ' ' + flag,
                   **({'BUILD_ORIGINALS': SC['standalone']['base']} if 'standalone' in SC else {})})
         if not rc: stamp(out)
         sys.exit(rc)

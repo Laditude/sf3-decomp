@@ -554,7 +554,7 @@ keeps such a cast and names only the number.)
 | the layer's code and constants | 6,344 (12 Nov 2026, §13.9.1; of it the 45 entry stubs 540, S1's 5 engine functions and its actor numbering about 550, X007's battle reads and S1's COMPLETE save about 250, the map's look-up by runs about 90; the CD queue's stall watch, 216, retired) | 0x06024620, 1ST's old directory table |
 | its state | 9,116: the resident buffer 6,144 (3 sectors: S1's resident part is 4,384 with the map as runs, S2's 5,540; their new games 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 24 | the same |
 | **the layer, in all** | **15,456** of the old table's 15,600 (12 Nov 2026: the table's place read from GFS's descriptor, §13.11; 15,440 on 12 Nov evening: `bank_s1_complete_save` retired, §13.10; 15,460 before; 15,420 before the module reload after a save read, 13.9.1; 15,592 with the stall watch and one map id a file; 15,056 before X007's reads) | |
-| GFS's directory table | 19,452 (1,621 entries; Definitive S1 uses 1,619, Definitive S2 1,608 with its battle builds, §13.9; with the files switches add, the HQ Bestiary's and the specials block, S1 1,555 (its files then take S3's text places too) and S2 1,610, §14) | work RAM-L 0x0020B400-0x0020FFFF when every text bank ends before it (the translation's); on the original discs, whose Japanese banks reach 0x0020FFD0, the RAM cartridge (§13.11); Definitive S2 from the translation too, its own `_2T02D2` being 48,140 bytes (§14, "Definitive S2 without the cartridge": the options) |
+| GFS's directory table | 19,452 (1,621 entries; Definitive S1 uses 1,619, Definitive S2 1,608 with its battle builds, §13.9; with the files switches add, the HQ Bestiary's and the specials block, S1 1,555 (its files then take S3's text places too) and S2 1,610, §14; 17 Nov 2026: S2 1,508, its files in S3's sprite-sheet places too) | work RAM-L 0x0020B400-0x0020FFFF when every text bank ends before it (the translation's); Definitive S2 from the translation (17 Nov 2026): work RAM-L 0x0020B800-0x0020FFFF, 1,536 entries (18,432 bytes), after its `_2T02D2` laid out tight (47,068 bytes; §14, "Definitive S2 without the cartridge: done"); on the original discs, whose Japanese banks reach 0x0020FFD0, the RAM cartridge (§13.11) |
 | S1's battle block and battle functions | 0 more: in S1's X007 and X013 builds, the free ends of their code regions (§13.8) | |
 | X002's hooks | in X002's own region (relinked: 828 bytes still free) | |
 | 1ST's hook | 0 (the same code size) | |
@@ -1621,7 +1621,7 @@ command line, `tools/builder/build.py definitive-s1 --force`, the templates bein
   Flame Prison, 0x101 Demon Call): the unified numbers in both.
 
 **Definitive S2 without the cartridge (the user: "the standalones should ideally be playable without a RAM cart, so if
-there are stable ways to get around this then that would be ideal."): not done; the options.** Measured on the port
+there are stable ways to get around this then that would be ideal."): the options (16 Nov 2026; C done 17 Nov, below).** Measured on the port
 (Work/port/S2bank, the translation's text) and the 16 Nov S2 image (1,608 directory entries):
 - *What doesn't fit.* One bank: `_2T02D2` (S2's X5BTL227) is 48,140 bytes and ends at 0x0020BC0C, 2,060 bytes into the
   table's place (0x0020B400); the next largest S2 bank is 45,532 (`_2T0307`), every S1 bank and the translated S3 disc's
@@ -1655,4 +1655,82 @@ there are stable ways to get around this then that would be ideal."): not done; 
   the image boots without the cartridge, the Juggernaut chapter's scenes show their text, a battle won.
 - *Not possible:* a resident font for the banks (no RAM: 13.11), or text in the font's unused glyphs: the rebuilt
   engine's name entry (X032's grids at 0x0608FDF4 / 0x0608FE78) offers kana, codes 0x86-0xFD, so names draw glyphs
-  0x80-0xFF. *D. Keep the cartridge* (today).
+  0x80-0xFF. *D. Keep the cartridge* (until 17 Nov 2026).
+
+**Definitive S2 without the cartridge: done (17 Nov 2026, option C; the user's wish above).** The tight text bank and S3's
+sprite-sheet places, as C proposed; the 16 Nov images (and every Definitive S2 built before) needed the cartridge.
+- *The text bank* (`tools/text/x5lib.py`). The reader takes the context table as running to the first string: 256 entries
+  in all 824 banks of the discs (S1-S3 and the PD, original and translated) and the ports, so it reads every one of them as
+  before (checked: strings, offsets, fonts, contexts identical to HEAD's reader). `compact()` ends the table at the last
+  used context and moves the strings and the block table up (the header's block pointer and the block pointers follow; the
+  fonts and trees stay), and checks that every string decodes the same. X003's readers (`x003_huff`, `x003_huff2`) read
+  the entry of the byte decoded before, and every decoded byte but the end's 0 is followed by another, so every entry they
+  read is a used one, below the cut. `_2T02D2`: 123 of 256 entries (contexts 0-0x7A), 48,140 -> 47,068 bytes, ending at
+  0x0020B7DC (the 240 port banks all compact and decode the same; S1's largest would be 44,860).
+- *The table's place* (`banks.h`, `banks.c`, `banks_build.py`, `recipes.py`). `BANK_DIR_HIGH` puts GFS's directory table at
+  0x0020B800, a sector's boundary after the bank (1,536 entries, 18,432 bytes; the cartridge keeps 1,621). `image` lays out
+  tight the port's text banks that end past 0x0020B400 (`text_tight`, into BANKS/text_tight_s2; after the project's added lines, `tools/text/added_lines.py`, so a bank with one is laid out as built) only when the base disc's banks
+  leave no room there, and uses 0x0020B800 when every bank then ends by it and the disc's files fit; else the cartridge
+  with the banks as they are (the original S3 disc: unchanged). It asks for `high1st` (1ST built with `-DBANK_DIR_HIGH=1`
+  into `new_opt/modules_high`, stamped like `cart1st`), as it asks for `cart1st`, and stops if the files outnumber the
+  table. high1st's 1ST differs from the work RAM-L build in two words of `s1st_cd_init`'s pool: the entries 0x655 -> 0x600
+  (0x06011BE0) and the table 0x0020B400 -> 0x0020B800 (0x06011C08). The layer reads the table's size from GFS's descriptor
+  (`BANK_DIR_COUNT`, 0x06024614, which `s1st_cd_init` fills; it bounds the swaps), as it already read the table's address,
+  so one layer serves every place: 15,524 bytes (12 fewer), its stubs where they were (banks_map.h changes only in
+  `bank_campaign`, 0x06025F1C, which no build names). The builder's recipe runs `high1st` when `image` asks and records
+  `needs_cart` false; its log says the bank was laid out tighter (`msg.build.banks.high1st`).
+- *S2's files in S3's sprite-sheet places* (`SCENARIOS['S2']['reuse']` (1, 3, 7)): the row's +14 sheets of S3's own rows
+  (`X*.CHR`, ids 1062-1179 but the boot rows' 1126, 1141, 1161 and those no own row names: 101 places) go to S2's files
+  after the scene and text places; S2's map shares none. 1,508 entries (1,509 with the HQ Bestiary): 28 spare.
+- *No load names one of the 101 by number.*
+  - The C (`Work/tmp/builder3/load_scan.py`): every call of 1ST's six load entry points and GFS's open by id, by the
+    address each file's name for it resolves to (x006's `s1st_file_load` is 0x060124F4 ...), in the modules, 1ST, the
+    layer, the effect blocks, S3's scene C and libraries, S2's scene C and the headers: 340 sites. 253 constant ids: none
+    of the 101 but X1DLMA_J (0x464), X1GL_J (0x471) and X1HOW_J (0x478), S3's own HQ scenes loading their own sheets, whose
+    places S2's files take (they never run in bank 2). 15 scene-row fields (X002: the active bank's rows, S2's). 69
+    computed: 1ST's and GFS's own pass-through; the layer (the bank's map, its files); tables of S3's engine files: X002's
+    chapter files (X4BLUE, X4SF3WK; X018 and X032 read the same), X007's character table (CBP00.CHP-: the computed CBP
+    loads; S2's X007 build keeps it), X008's character sheets, X022's faces (KAO*.DAT), 1ST's sound groups and TON files,
+    the portrait files 0xCD-0xD2 (constants in X008, X017, X025); the combat model files (`x014_model_file`: below 0x2000
+    a pack's file from X014's pack table, from 0x2000 file 0x353 + k with k below `x014_monster_models()`, to which
+    `x014_model_of_unit` clamps every monster, the bank's own k 0xD2-0xD7 mapped to its files: at most 0x424, X8PC909);
+    X014's stage and scenery lists (S2's X014 build: its 41 scenery records come from the port's numbering through the
+    plan, so the new image's hold the same 41 maps by name at their new ids); X044 (the model viewer, debug only); S3's
+    scene libraries (`lib_town1`, X1DREAM, X1OPMOV: S3's rows). Read from the new image: none of those tables holds an id
+    of the 101.
+  - Code keyed on the battle map's file id (game state +0x1A): `x014_stage_of` / `x014_scenery_init` (S2's table, above),
+    x014.c's 0x1AC, snow_textures.h (0x20, 0x18B, 0x18F, 0x1A3, 0x1A7, 0x1B2, 0x7CF): none in 1062-1179, so S2's maps now
+    there (`_2M0019.MPD` at 1090 ...) can't take an S3 map's behaviour (option B's risk doesn't arise).
+  - Load logs (`Work/tmp/builder3/s2test.py`: 1ST's 8 load slots, its 16 read records and GFS's 9 open handles, every
+    frame). On the 16 Nov builder image (the 101 places still S3's sheets; the cartridge in): from power-on through S3's
+    title, Gabriel's room and the name entry to S2's 46, 47 and battle 201 (real play, 21,000 frames; then AI-led to the
+    win, 6,236 frames), the nine rows 33-35 and 184-189 (3,000 frames each), all 39 battle rows (2,500 each) and all 167
+    field rows (600 each) from the image's own base after battle 201 (SYNTHETIC: scene requests): 217 runs, 726 file ids,
+    of 1062-1179 only 1126 and 1161 (the boot rows' own sheets, kept), none of the 101. On the new image the same boot,
+    battle and nine rows load the same files by name (boot 87, battle 30, rows 12-40; two battle rows add monster models
+    and one map the course of play brings), and every load in the 101 places is one of S2's maps (`_2M*.MPD`).
+- *Built* (`build.py definitive-s2 --force`, the 53 switches, from a worktree of 8d48eb7 with this change, out
+  Work/tmp/builder3/out_s2): 52 minutes (other sessions' builds alongside), relink 34 of 34, `image` asked for `high1st`
+  and wrote the image: `_2T02D2.BIN` laid out tight, GFS's table at 0x0020B800, 1,508 entries of 1,536, record
+  `needs_cart` false.
+- *Tested* (Beetle, no cartridge; Work/banks/test/b3_new, b3_new3):
+  - `boot_check.py` (the record) and `--cart none`: PASS (the title after about 1,110 frames).
+  - Power-on, real play: S2's 46 and 47 at frames 5,360 and 5,923, battle 201 at 16,053 (as the 16 Nov image); AI-led from
+    there: won (flag 0x380 + 0x29) after 8,738 frames, back in 47.9. In RAM: GFS's descriptor 1,536 entries at
+    0x0020B800, the bank's swapped entries (X033, X022, X007, X014) equal to S2's builds'.
+  - The Juggernaut chapter, rows 33-35 and 184-189, from the image's base after battle 201 (SYNTHETIC: a scene request),
+    3,500 frames each: the tight bank in RAM equal to the file in the eight rows that use it; X003's two stream pointers
+    always inside its strings and the context byte always below 0x7B (the lines read, as x5lib decodes them from the image's file: rows 33-35 the battle's names and messages, 10-16 lines each: Swordsman, Barrel, Pegasus Knight, Spark, "Barrel takes 26 damage!" ...; row 184 the scene's own dialogue 0x9B4-0x9B7, "The Medion battalion will go to the front of the tank and distract Garvin ..."; rows 185-187 and 189, requested out of the story's order, run no event of their own there: the field menu's and a spell's lines, INSPECT, "0 MP are sucked out of ..."; row 188 has another bank); GFS's table in RAM unchanged through every
+    row (compared every 60 frames); 0xA5 written over 0x0020B7DC-0x0020B7FF before row 33 still there after the bank's
+    load (a load writes only the file's bytes, ENGINE_NOTES: the same on the 16 Nov image over the 1,012 bytes after the
+    untight bank). On screen (screenshots every 250 frames, Work/banks/test/b3_new3; the earlier run's in b3_new): the lines as decoded, in the battle windows, the combat scene's message and the dialogue windows; nothing garbled.
+- *Definitive S1 with this change* (the layer's count; `build.py definitive-s1 --force`, 52 switches, the same worktree,
+  out Work/tmp/builder3/out_s1): 25 minutes, 1,554 entries of 1,621 at 0x0020B400 (its banks fit, nothing tight, no
+  high1st), `needs_cart` false. `boot_check.py --cart none`: PASS; from power-on with no cartridge S1's scenes 38, 39, 40 at
+  frames 5,353, 5,882, 9,494 (as the 16 Nov image); GFS's descriptor 1,621 at 0x0020B400, the swaps applied.
+- *Unchanged:* the S3 builder's builds (banks.h's change compiles 1st.c to the same object with no switch, the
+  definitive-s3 set and that set plus HQ_BESTIARY, and the other 18 C files that include it preprocess the same); the
+  cartridge path (the original S3 disc).
+- *Left as it was:* a message id past the bank's strings (no valid id; in the original a garbage line) could now read a
+  context entry past the cut table (string bytes as pointers) where it read zeros; none of the eight files' lines was
+  outside the strings in the runs above.

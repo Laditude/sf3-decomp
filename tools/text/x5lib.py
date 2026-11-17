@@ -17,7 +17,8 @@ Format (all scenarios; see docs/TEXT_BANKS.md for the full description and evide
 
   Section order in the file: header, base font, kanji font, per-context Huffman data
   (leaves bytes then tree bytes, contexts in ascending order), pad to 16, context table,
-  strings, pad to 16, block table.
+  strings, pad to 16, block table. The context table runs to the first string: 256 entries in
+  every bank of the discs; compact() (17 Nov 2026) ends it at the last used context.
 
   Context = previous decoded *byte*; reset to 0 at the start of every string. Messages are
   sequences of big-endian 16-bit codes, so the high byte is coded in the context of the
@@ -184,9 +185,15 @@ class X5:
             self.font_off, self.kanji_off, self.ctx_off, self.blocks_off = (w[0] - RAM, w[3] - RAM, w[6] - RAM, w[9] - RAM)
         else:
             raise ValueError('%s: not an X5 file (hdr[0]=%08X)' % (name, w[0]))
+        nb = (len(d) - self.blocks_off) // 4
+        self.blocks = [v - RAM for v in struct.unpack_from('>%dI' % nb, d, self.blocks_off)]
+        # the context table runs to the first string: 256 entries in every bank of the discs and the ports (824 checked,
+        # 17 Nov 2026), fewer in a bank laid out tight (compact(): the entries after its last used context left out)
+        span = self.blocks[0] - self.ctx_off if self.blocks else 2048
+        self.ctx_count = span // 8 if 0 < span < 2048 else 256
         self.ctx_ptrs = []
         for c in range(256):
-            lp, tp = struct.unpack_from('>II', d, self.ctx_off + 8 * c)
+            lp, tp = struct.unpack_from('>II', d, self.ctx_off + 8 * c) if c < self.ctx_count else (0, 0)
             self.ctx_ptrs.append((lp - RAM, tp - RAM) if tp else None)
         used = [p for p in self.ctx_ptrs if p]
         self.huff_start = min(min(p) for p in used)
@@ -200,8 +207,6 @@ class X5:
             # + 14 rows, 224 glyphs; JP: 28-byte records, kana/kanji included). Not layout-S2 compatible.
             self.font_base = d[self.font_off:self.huff_start]
             self.font_kanji = b''; self.kanji_count = 0
-        nb = (len(d) - self.blocks_off) // 4
-        self.blocks = [v - RAM for v in struct.unpack_from('>%dI' % nb, d, self.blocks_off)]
         self._decode_all()
 
     # -- huffman data
@@ -471,6 +476,34 @@ def encode(strings, font_base, font_kanji=b'', check=True):
         print('warning: X5 is %d bytes, over the %d-byte area at 0x00200000' % (len(out), X5_RAM_LIMIT),
               file=sys.stderr)
     return bytes(out)
+
+
+def compact(data, name=''):
+    """A layout-S2 bank laid out tight (17 Nov 2026, docs/SCENARIO_BANKS.md 14, Definitive S2 without the cartridge): the
+    context table ends at its last used context, the strings and the block table moved up by the entries left out.
+    X003's readers (0x0603935C, 0x060394F4) read the entry of the byte decoded before, and every byte a string decodes
+    but the end's 0 is followed by another, so every context they read has an entry: a used one, below the cut. The
+    header's string block pointer (hdr[9]) and the block pointers follow; the fonts and the trees stay where they are.
+    -> (bytes, entries kept). Checked: every string decodes the same, else ValueError. A bank whose table is already
+    tight comes back as it is"""
+    x = X5(data, name)
+    if x.layout != 'S2': raise ValueError('%s: compact() takes layout-S2 banks' % name)
+    top = max(c for c in range(256) if x.ctx_ptrs[c]) + 1
+    end_table = x.ctx_off + 8 * x.ctx_count
+    if top == x.ctx_count: return bytes(data), top
+    if x.blocks[0] != end_table or any(x.d[x.text_end:x.blocks_off]):
+        raise ValueError('%s: the strings do not follow the context table, or bytes after them' % name)
+    cut = 8 * (x.ctx_count - top)
+    out = bytearray(x.d[:x.ctx_off + 8 * top]) + x.d[end_table:x.text_end]
+    _align(out)
+    blocks_off = len(out)
+    for b in x.blocks:
+        out += struct.pack('>I', b - cut + RAM)
+    struct.pack_into('>I', out, 36, blocks_off + RAM)
+    y = X5(bytes(out), name)
+    if y.ctx_count != top or y.strings != x.strings or y.ctx_ptrs != x.ctx_ptrs:
+        raise ValueError('%s: the tight layout does not decode the same' % name)
+    return bytes(out), top
 
 
 # ----------------------------------------------------------------------------- text codec
