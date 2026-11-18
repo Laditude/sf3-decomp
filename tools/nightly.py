@@ -29,7 +29,8 @@ Steps (slots: what the job gives the queue's CPU budget):
   img_s2    3  the same for definitive-s2
   img_s3    3  emu/alltest_build.py definitive (the Definitive preset's switches the builder's S3 recipe would apply; the
                recipe itself refuses while the template lists items it can't build yet), then boot_check
-  play_s1   1  emu/standalone_battle.py: S1's image from power-on to its first battle, AI-led to the end   (after img_s1)
+  play_s1   1  emu/standalone_battle.py: S1's image from power-on to its field, battle 1's row requested there (synthetic:
+               S1's new game starts in a field), AI-led to the end                                    (after img_s1)
   play_s2   1  the same for S2 (battle 201)                                                                (after img_s2)
   story_s3  1  emu/story_run.py on the S3 image, 60,000 frames                                             (after img_s3)
   all_build_on, all_build_off   3  emu/alltest_build.py all / base: the all-switches and the no-switch S3 images from HEAD
@@ -357,6 +358,10 @@ def step_all_drive(s, tag, k):
     res = os.path.join(NIGHTLY, s.date, 'all_runs')
     os.makedirs(res, exist_ok=True)
     if not os.path.isfile(START_STATE): return s.skip('alldrive', 'start state ' + START_STATE + ' is missing')
+    # a rerun of the step plays its rows again: alldrive skips a row whose JSON is there, so a queued rerun would only
+    # re-read the old rows (17 Nov 2026); this part's old results and pictures go first
+    old = [f for f in os.listdir(res) if any(f == f'{tag}_r{r}.json' or f.startswith(f'{tag}_r{r}_') for r in rows)]
+    for f in old: os.remove(os.path.join(res, f))
 
     def done(o):
         n = sum(os.path.isfile(os.path.join(res, f'{tag}_r{r}.json')) for r in rows)

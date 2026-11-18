@@ -92,7 +92,7 @@ wording checks, codespace --check); the planted and unit tests (prison_stash_tes
 wide ids tests, emu/fixbatch_test.py's cases poison snapshot guests queue hud); the switch-off identity of the 35 packed
 modules; the Definitive Standalone S1 and S2 builder builds (`tools/builder/build.py definitive-s1|s2 --force`) and the S3
 Definitive build (`emu/alltest_build.py definitive`) each with `boot_check.py`; one AI-led battle per standalone
-(`emu/standalone_battle.py`: S1's first battle, S2's battle 201); `emu/story_run.py` on the S3 image for 60,000 frames;
+(`emu/standalone_battle.py`: S1's battle 1, requested from its first field: a synthetic entry; S2's battle 201); `emu/story_run.py` on the S3 image for 60,000 frames;
 and the all-switches battle sweep (`emu/alltest_build.py all|base` images from the working tree, `emu/alldrive.py` over
 every S3 battle row in three parts on each, `emu/alltest_summary.py`). Every job writes only into
 `Work/nightly/<date>/` (TMP included); `tools/nightly.py`'s docstring lists the steps, their CPU slots and what is left out.

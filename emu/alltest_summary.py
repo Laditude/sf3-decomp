@@ -4,7 +4,10 @@ the off (baseline) runs, and the verdict.
     python -I emu/alltest_summary.py RUN_DIR [--tags on off]
 
 Rows of the on run that crashed, stalled for 900 frames or more, or failed in the driver are problems; one the off run has
-as well is the engine's own (listed, not counted). verdict(run_dir) -> (ok, one-line reason, table text).
+as well is the engine's own (listed, not counted). A stall alldrive recorded as `cd_queue_stall` (1ST's CD load queue
+paused for good while 1ST in memory is the start state's, not the image's: the original engine's deadlock, which
+FIX_CD_STALL in the image's 1ST would lift) is the engine's too: shown in the table, listed, not counted (17 Nov 2026).
+verdict(run_dir) -> (ok, one-line reason, table text).
 (16 Nov 2026 as Work/tmp/alltest/summarize.py; in emu/ 17 Nov 2026.)"""
 import json, glob, os, re, sys
 
@@ -23,13 +26,15 @@ def problems(d):
     out = []
     if d.get('error'): out.append('ERROR: ' + d['error'][:80])
     if d.get('crashed'): out.append('CRASH ' + ','.join(str(e.get('pc')) for e in d.get('crash_events', [])[:2]))
-    if d.get('max_no_progress', 0) >= 900: out.append(f'STALL {d["max_no_progress"]}f')
+    if d.get('max_no_progress', 0) >= 900 and not d.get('cd_queue_stall'): out.append(f'STALL {d["max_no_progress"]}f')
     return out
 
 
 def fmt(d):
     if d is None: return 'not run'
     bits = problems(d)
+    q = d.get('cd_queue_stall')
+    if q: bits.append(f'engine CD queue stall {d.get("max_no_progress")}f (1ST paused, {q.get("read_ahead_sectors")} sectors read ahead; the start state\'s 1ST)')
     if d.get('odd'): bits.append('odd: ' + ', '.join(f'{k} x{v[0]}' for k, v in d['odd'].items()))
     if d.get('slack_violation_count'): bits.append(f'slack writes {d["slack_violation_count"]}')
     return '; '.join(bits) if bits else 'clean'
@@ -58,6 +63,8 @@ def verdict(run_dir, tags=('on', 'off'), expect=None):
     ok = not new
     reason = f'{len(rows)} battles on, {len(off)} off: ' + (f'{len(new)} new problem rows {new[:8]}' if new else 'no new problem')
     if own: reason += f'; {len(own)} also in the baseline {own[:6]}'
+    eng = [r for r in rows if (on.get(r) or {}).get('cd_queue_stall')]
+    if eng: reason += f'; {len(eng)} engine CD queue stalls {eng[:6]} (not counted)'
     return ok, reason, table(on, off)
 
 

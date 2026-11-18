@@ -4495,6 +4495,11 @@ as it is.
   slots dropped as `s1st_load_drop` drops a file). The packed 1ST has no room for it in the job's slot (732 bytes,
   the C 696, the largest free part 308): it sits after `s1st_sound_pump` in that function's slot (272 bytes free),
   a static function in the same `.orig` section, kept second by `no_reorder`; the job only calls it.
+  (Beetle, 17 Nov 2026, the all-switches sweep: synthetic, both sides AI-led) **S3's own battles meet it too**: X1BTL327
+  (row 30) with the original 1ST, a combat at frame ~3,850: open files 0x333 (119 sectors read ahead: the model X014
+  waits for), 0x2AB (21), 0x32E (68), 0x1B6 (11), 219 in all; the read first in the queue is 0x1B6's (21,526 bytes,
+  callback 0x06012814), X014's header read of 0x333 (model step 2) behind it; the same from the same state with the
+  switch-free X014 and image. FIX_CD_STALL's rule would drop 0x2AB and 0x32E (read-ahead only).
 - **The file system entered from the frame interrupt** (13 Nov 2026, Definitive S1 battle 0x20, `Work/tmp/main/dirhome`
   replay.py with the write-watch core, below): 1ST's load job (0x06011CA0) runs from the frame interrupt (SGL's user
   function 0x0600433C) and calls GFS (the server, the read state, the next read). 1ST's own load calls hold
