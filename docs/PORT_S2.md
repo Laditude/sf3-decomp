@@ -164,6 +164,27 @@ The tool decides per reference:
     the queue at the disc's depth, no fault, the flashes and tints as on the disc; `ENGINE_NOTES.md`, after "The draw-job
     queue overflows in a battle cutscene"). Battle 62 itself needs a fix of its own on S3's engine (S2's Dessheren is S3's
     "Ally Dragon" token 0xB7: `BUGS_AND_FIXES.md` section 2).
+  **S2's title ported (18 Nov 2026).** `port_scenes.py` SOURCES S2 `text_blocks` lists rows 2 and 3 (X1OPMOV, the title,
+  whose text bank is X5JINMEI) beside 4-6; the title shows no message of the bank (the scan finds no id to renumber).
+  `retarget.py` and `port_scenes.py` run again as above into a copy (Work/tmp/s2title/pw), compared file by file with the
+  live folders, the differing files copied over in one step (the replaced ones in `Work/port/_backup_2026-11-18_s2title`):
+  - `S2`: 573 files byte-identical (X1OPMOV was retargeted already; the live folder's coverage files stay).
+  - `S2bank/mod`: one new file, `_2S01FC.BIN` (X1OPMOV, S2 id 0x1FC): the retargeted file with 11 words the port changes
+    as in every scene file (three loader calls' pool words to the port's thunks 0x02431210/20/28; eight module ids put
+    back to S2's own 0x162-0x173, which the bank's file map gives as S3's X003-X022); the other 638 byte-identical.
+  - `S2bank/scenes.json`: rows 2 and 3 X1OPMOV (x1 1666, x5 1781 the ported X5JINMEI as rows 4-6, mpd 1540
+    `_2M015F.MPD` and chr 1259 `_2C04CE.CHR` as row 6, location 3 / 4, music 0) in place of row 62's files; the file map's
+    S2 id 508 -> 1666; and every id from 1666 on one higher (158 ids, 1666-1823 -> 1667-1824), as the bank's files take
+    ids in name order and `_2S01FC` sorts before `_2S01FD`. Items, fronts and the data file's id unchanged.
+  - `S2bank/report.txt`: the two SKIPPED lines become X1OPMOV's two lines, 924 of 1280 ids mapped (923), 206 of 206 scenes
+    (204), and the file list with the new file and the shifted ids.
+  The Standalone builds map a bank's ids through its own report (`banks_build.unified_to_image`), so the shift changes
+  nothing there; in `build_unified.py`'s one numbering the PD's and S1's ports (from 1824, 2032) were made after the old
+  638 files and would need making again. The S2 scene build (the builder's Definitive S2, 18 Nov): 197 files built (196
+  before), X1OPMOV with 30 of its 33 functions C (library blocks, 4,172 of 4,474 code bytes); not relinked, as it is not
+  fully C (two 22-byte functions, 0x0605F2F8 and 0x0605F320, whose only C is S3's X1BARRIE own 0x06060CA4, and one
+  258-byte function of S2's own; no Ghidra export of S2's X1OPMOV for `scene_pipe.py`), so the image takes its packed
+  build. Rows 2 and 3 are still behind the portals to bank 0 (the own-title boot waits: `SCENARIO_BANKS.md` 13.3).
 
 ### 2.3 Module summary
 
