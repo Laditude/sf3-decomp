@@ -82,6 +82,12 @@
 #ifndef BANK_BOOT
 #define BANK_BOOT           BANK_S3
 #endif
+/* the bank a save with S3's version word (0xF33x) and no campaign block reads into: BANK_BOOT, but on the Definitive
+ * Standalones S1 and S2 their own bank (banks_build.py layer), whose games write S3's word since 18 Nov 2026 (the
+ * templates' x-decided: a single-scenario edition uses S3's save layout and version word) */
+#ifndef BANK_SAVES
+#define BANK_SAVES          BANK_BOOT
+#endif
 /* the resident buffer: the largest bank's resident part, whole sectors (S2's 4: section 8; the builder sets it to the
  * largest bank on the disc, Complete S1's 3) */
 #ifndef BANK_BUFFER_BYTES
@@ -726,7 +732,7 @@ void bank_before_save(void)
 }
 
 /* after a save is read: its campaign block (or, for a save without one, the bank its version word names: 0xF31x
- * S1, 0xF32x S2, else BANK_BOOT), the bank's block, swaps and directory, the live store. The same bank as before: nothing
+ * S1, 0xF32x S2, else BANK_SAVES), the bank's block, swaps and directory, the live store. The same bank as before: nothing
  * changes (an S3 save on an S3 game reads as the original's) */
 s32 bank_after_load(const BankCampaign *saved, u32 version)
 {
@@ -739,7 +745,7 @@ s32 bank_after_load(const BankCampaign *saved, u32 version)
         for (k = 0; k < sizeof bank_campaign; k++) d[k] = s[k];
     } else {
         campaign_clear(BANK_MODE_SINGLE);
-        bank_campaign.bank = v == 0xF310 ? BANK_S1 : v == 0xF320 ? BANK_S2 : BANK_BOOT;
+        bank_campaign.bank = v == 0xF310 ? BANK_S1 : v == 0xF320 ? BANK_S2 : BANK_SAVES;
         bank_campaign.entered = BIT8(bank_campaign.bank);
         bank_campaign.live = store_of(GS[BANK_GS_FORCE]);
     }

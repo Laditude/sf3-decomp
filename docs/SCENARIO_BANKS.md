@@ -533,9 +533,10 @@ they stay the same whatever the layer's code becomes.
 1. **How Definitive S1 starts:** S3's boot, title, Gabriel's room, file menu and name entry (all three heroes are
    named), then S1's own new game (scene 38 entry 1, X1OP101) through a portal on S3's opening (0x2B) in the S3 bank
    file. The original S1 boots into its own title and file menu (S1 scenes 2-4).
-2. **S1's game-state values at its new game** are S1's own (its X033 export 0 on the S1 disc): version word 0xF310,
-   500 gold, scenario and force 1, Synbios (0) the leader and the only member. SF3X keeps S3's 0xF331. With 0xF310 the
-   save takes S1's layout (21 characters, 34 monsters; X002 0x0602B1D4) and reads back as bank 1.
+2. **S1's game-state values at its new game** are S1's own (its X033 export 0 on the S1 disc): 500 gold, scenario and
+   force 1, Synbios (0) the leader and the only member; the version word was S1's 0xF310 too until 18 Nov 2026 (the
+   save then took S1's layout, 21 characters and 34 monsters, X002 0x0602B1D4, and read back as bank 1). Decided (the
+   templates' `x-decided`, 14 Nov 2026) and built (18 Nov 2026): S3's version word, below.
 3. **Characters 21-59** keep what S3's new game gave them (as SF3X); none is in S1's force.
 
 **Choice 1 decided (14 Nov 2026, the templates' `x-decided`): each standalone boots to its own title. What that needs
@@ -553,9 +554,54 @@ they stay the same whatever the layer's code becomes.
   S3's) and LOGO.SPR (each disc's LOGO.SPR is its own; all three 143,360 bytes). Options: (a) the scenario's own files
   under S3's ids on its image (no engine change; S3's films and logo are used nowhere else on these images); (b) S3's, as
   the engine plays them now; (c) no film.
-- *S2's title is not ported:* the port skipped S2's rows 2-3 (X1OPMOV), whose text bank is X5JINMEI
-  (`port_scenes.py` SKIPPED, "its own layout"); `text_blocks` ports that bank for rows 4-6 only. Rows 2 and 3 added
-  there, the port made again (Work/port/S2, S2bank) and S2's portals on 2 and 3 to bank 0 dropped.
+- *S2's title, ported 18 Nov 2026:* the port had skipped S2's rows 2-3 (X1OPMOV), whose text bank is X5JINMEI;
+  `text_blocks` now lists them beside 4-6 and the port was made again (Work/port/S2bank: the new file `_2S01FC.BIN`,
+  rows 2 and 3, the ids after it one higher; `PORT_S2.md` 2.2). S2's scene build compiles it (30 of 33 functions C, the
+  packed build; not relinked until all are C). Still to do with the boot: S2's portals on 2 and 3 to bank 0 dropped.
+
+**The save version word (decided 14 Nov 2026, the templates' `x-decided`: a single-scenario edition uses S3's save
+layout and version word; the user, 18 Nov: "the Definitive Edition save ideally needs to be unified across all
+scenarios"). Built 18 Nov 2026:**
+- *What changed:* the Standalones S1 and S2 write S3's 0xF331 (`banks_build.py new_game_values`, the bank's new game;
+  the disc's own word is still read and checked). The layer reads a save with S3's word into the image's own bank
+  (`banks.c` `BANK_SAVES`: `BANK_BOOT` by default, the scenario's bank on S1 and S2 from `banks_build.py layer`); before,
+  such a save went to `BANK_BOOT`, S3's. The PD Standalone keeps its 0xF332 and its layer is built as before.
+- *What follows from the word, with no other code changed:* X002's save and load (0x0602B1D4) take S3's layout (60
+  characters at +0x35D8, 60 monsters); X032's scenario digit (the word's bits 4-7) is 3, so the save is SFORCE33_nn,
+  24,344 bytes (the templates' save limit), where S1's were SFORCE31 (12,904 bytes) and S2's SFORCE32 (16,248, 40
+  characters); X032's list shows it as S3's (class, level, the place name message 0x20A + scene, i.e. S3's name for the
+  scenario's scene number, and "Scenario 3": question 7's place names are still open).
+- *Other readers checked:* X002's load is the only bank choice by the word (`bank_after_load(0, version)`); X002's
+  carry-over (export 32) treats the Standalones' saves as scenario 3's (all 60 characters, flag 0x162); X032's
+  complete-save count (export 26) counts them as before (it takes 0xF31x-0xF33x); S3's
+  own new-game import looks for scenario 2's complete saves as SFORCE32 (0x3F78 bytes), so a Standalone S2's COMPLETE
+  save is no longer one it finds (question below). The PD's rules (`decomp/pd/x032.c`, de95661) are unchanged: its
+  Special Battle games keep 0xF332 and their SF3_PREM files; among S3's files the PD Standalone's list refuses 0xF332 and
+  0xF33x at scene 0x2B (S3's opening backup), so a Standalone save now passes as an S3 save, except one made at its own
+  scene 0x2B (S1 X1SARA3, S2 X1BTL237); nothing tells a Standalone save from an original S3 save (`DEF_SAVE_MARK` is
+  not defined).
+- *Proof, Definitive Standalone S1* (`tools/builder/build.py definitive-s1`, 31 minutes, no cartridge needed; the bank's
+  new game "version 0xf331"; `emu/banks_s1test.py`, outputs Work/tmp/s2title/test/s1v): `boot --cart none` through S3's
+  title, file menu and name entry into S1's new game (38.1, 39.1, 40.1); `base` 1,360 frames later in X1OP103 with the
+  player in control (real play); `save`: S1's Saraband church (row 44) entered by a request from the base (a jump:
+  SYNTHETIC), the save made through the priest's menu: the save buffer's +8 0xF331, X032's digit 3 (SFORCE33_nn, 24,344
+  bytes); "No", the title return (S3's Gabriel's room after 52 frames), Continue: bank 1's church again after 3,832
+  frames, the player in control, the version word 0xF331, the character records as saved (game state +0x28 and flag
+  byte 0x06030FC1 as before 18 Nov). `save --reset` (new: a power cycle after the save): S3's title on the fresh boot
+  after 962 frames, Continue: the church after 2,752 frames, the same results.
+- *Proof, Definitive Standalone S2* (`build.py definitive-s2`, 38 minutes, no cartridge; "version 0xf331"; tag s2v):
+  `boot --cart none` into S2's new game (46.1, 47.1, battle 201 at 7.1); `emu/battle_cont.py` from the boot's end: battle
+  201 AI-led, left at frame 4,955 with no forced win, back to X1SNIOKI; `base` 2,040 frames later at 47.9 (real play
+  throughout); `save --church 54 --priest-dx 60`: S2's Saraband church (row 54) by a request (SYNTHETIC), saved: +8
+  0xF331, digit 3; the title return (185 frames) and Continue: bank 2's church after 3,958 frames, the player in control,
+  0xF331 after the load, the records as saved (game state +0x28, flag byte 0x06030FC1); `--reset`: the fresh boot's title
+  after 962 frames, the church after 2,758, the same.
+- *Question for the user (open):* with one word, a Standalone S1/S2 save and an original S3 save look alike to every
+  file menu (the same SFORCE33 name, size and word): an original S3 disc lists a Standalone save as its own and would
+  load it as an S3 game, a Standalone lists an original S3 save and would read it into its scenario's bank, and S3's
+  import doesn't find a Standalone S2 COMPLETE save. Options: (a) leave it (the Definitive saves are only for Definitive
+  discs); (b) a mark of Definitive saves (`DEF_SAVE_MARK`, the PD's hook) that every Definitive file menu checks; (c) a
+  name of their own, as the PD keeps SF3_PREM_nn apart (then also the PD Standalone's import list and S3's import).
 
 ### 13.4 Byte identity with the option off
 

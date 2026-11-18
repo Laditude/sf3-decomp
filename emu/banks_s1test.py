@@ -464,10 +464,13 @@ def save(a):
     flow (S3's Gabriel's room). There, Continue and the record: the bank comes back from the save's version word, and
     the game goes on in the church. Checked: the scene and table at each step, the game state's version word, the
     logic bytes (records, game state, flags) after the load against those saved (play time and the scene's own
-    bytes aside), the player's control in the church. OUT/TAG/save/*.png, save.txt"""
+    bytes aside), the player's control in the church. OUT/TAG/save/*.png, save.txt. Also printed (18 Nov 2026): the
+    version word the save wrote (X032's buffer +8) and X032's scenario digit (the file's name and size). --reset: a
+    power cycle right after the save in place of the quit, then the same title, file menu and Continue on the fresh
+    boot (OUT/TAG/save_reset)"""
     from libretro_host import PAD
     import lockstep
-    out = os.path.join(OUT, a.tag, 'save')
+    out = os.path.join(OUT, a.tag, 'save_reset' if a.reset else 'save')
     os.makedirs(out, exist_ok=True)
     meta = json.load(open(os.path.join(OUT, a.tag, 'meta.json')))
     h = host(meta['image'], meta['cart'])
@@ -521,14 +524,30 @@ def save(a):
         if any(npc_visit.text_state(h) or run(1) for f in range(150)): break   # comes up is lost)
     run(200); shot('saving')
     press('B', 200); shot('saved')                           # past "Saving...": "saved ... continue now?" Yes / No
-    press('RIGHT', 20); press('B', 30); shot('no')           # No: the church's quit
+    # (18 Nov 2026) what was written: X032's save buffer (SAVE_BUF 0x06097C54) +8, the save's version word, and the
+    # scenario digit X032 kept (0x0609F9F8: the file's name SFORCE3<digit>_nn and its size)
+    buf, scen = h.r32(0x06097C54), h.r32(0x0609F9F8)
+    sv = h.r32(buf + 8) if 0x06000000 <= buf < 0x06100000 else None
+    say(f'saved: the save\'s version word (buffer {buf:08X} +8) {sv:#x}, X032\'s scenario digit {scen} (the file '
+        f'SFORCE3{scen}_nn, {dict(((1, 0x3268), (2, 0x3F78), (3, 0x5F18))).get(scen, 0)} bytes)' if sv is not None else
+        f'saved: no save buffer at {buf:08X}')
     w0 = None
-    for f in range(3000):                                    # the quit: the warp 0x309, the portal to bank 0
-        run(1, ('B',) if f % 40 in range(20, 23) else ())
-        w = where(h)
-        if w and w[1] == 1 and w[0] == 0x0602F7D0:
-            w0 = f; break
-    state(f'after "No" ({w0} frames)'); shot('title')
+    if a.reset:                                              # (18 Nov 2026) a power cycle instead of the title return:
+        h.lib.retro_reset()                                  # the record read back on a fresh boot (internal memory kept)
+        for f in range(6000):
+            run(1)
+            w = where(h)
+            if w and w[0] == 0x0602F7D0 and w[1] == 0:       # X002 again, S3's boot rows: the intro and title
+                w0 = f; break
+        state(f'after the reset ({w0} frames)'); shot('title')
+    else:
+        press('RIGHT', 20); press('B', 30); shot('no')       # No: the church's quit
+        for f in range(3000):                                # the quit: the warp 0x309, the portal to bank 0
+            run(1, ('B',) if f % 40 in range(20, 23) else ())
+            w = where(h)
+            if w and w[1] == 1 and w[0] == 0x0602F7D0:
+                w0 = f; break
+        state(f'after "No" ({w0} frames)'); shot('title')
     open(os.path.join(out, 'title.state'), 'wb').write(h.state_bytes())
     ok_title = w0 is not None
     # S3's scene 1 entry 2 goes on to the title (X1OPMOV, scene 0 entry 1): Start there (every 120 frames, as boot()),
@@ -582,7 +601,7 @@ def save(a):
         if nm == 'event flags': d = [y for y in d if not 0x06030FE0 <= y < 0x06031000]   # flags 0x200-0x2FF: the scene's
         diff.append(f'{nm}: {len(d)} bytes differ' + (f' ({" ".join(f"{y:08X}" for y in d[:8])})' if d else ''))
     say(f'version word after the load {ver:#x}; the logic saved / after the load: ' + '; '.join(diff))
-    say(f'title return {"ok" if ok_title else "NOT REACHED"}; continue {"ok" if loaded is not None and control is not None else "NOT REACHED"}')
+    say(f'{"reset" if a.reset else "title return"} {"ok" if ok_title else "NOT REACHED"}; continue {"ok" if loaded is not None and control is not None else "NOT REACHED"}')
     open(os.path.join(out, 'save.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
 
 
@@ -641,6 +660,8 @@ def main():
     ap.add_argument('--priest', type=lambda x: int(x, 0), default=0x3D, help='save: the priest actor')
     ap.add_argument('--priest-dx', type=int, default=30, help='save: the leader put this far right of the priest '
                     '(S1 X1CHUR01 30; S2 X1SARCHR 60, across the counter)')
+    ap.add_argument('--reset', action='store_true', help='save: a power cycle after the save (the record read back on '
+                    'a fresh boot) instead of the church\'s quit and title return; OUT/TAG/save_reset/save.txt')
     ap.add_argument('--cap', type=int, default=60000, help='battles: frames before the forced win')
     ap.add_argument('--reverse', action='store_true', help='battles: the rows from the last')
     ap.add_argument('--ref-only', action='store_true', help='battles: only the reference\'s runs (kept for the rounds)')
