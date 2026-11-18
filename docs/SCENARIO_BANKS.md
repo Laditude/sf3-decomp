@@ -538,6 +538,25 @@ they stay the same whatever the layer's code becomes.
    save takes S1's layout (21 characters, 34 monsters; X002 0x0602B1D4) and reads back as bank 1.
 3. **Characters 21-59** keep what S3's new game gave them (as SF3X); none is in S1's force.
 
+**Choice 1 decided (14 Nov 2026, the templates' `x-decided`): each standalone boots to its own title. What that needs
+(18 Nov 2026, read from the S1 and S2 discs' X002; nothing built yet, one question open):**
+- *The engine numbers* (ENGINE_NOTES, "S1's and S2's boot, new game, title return and title routine"): S1's and S2's
+  X002 boot to scene 2 entry 1 (X1OPMOV, their title), S3's to 0.1; their new game goes to 0x26.1 / 0x2E.1 (S3's 0x2B.4);
+  their title return (warp 0x309) to 4.2 (X1DREAM's "quit" lines and logo, then 2.1), S3's to 1.2.
+- *What needs no choice:* the layer booting into the scenario's bank (`BANK_BOOT`, as the PD Standalone), X002's boot
+  scene 2 (`BANK_TITLE_SCENE`, as the PD's), and the bank's own portals: 0x2B (after a new game) -> its new game (S1
+  38.1, S2 46.1) and 1 -> 4.2, in place of the S3 bank file's portal and the portals to bank 0. S1's ending already goes
+  to S1's own title (2.1, no portal on 2).
+- *The open choice, the title's films and logo:* X1OPMOV calls X002 export 71, which on S3's engine plays S3's
+  F33OP.CPK (0xC8; after the first run SEGALOGO.CPK 0x1AD first) and loads S3's LOGO.SPR (0x191) with sound 39. S1's
+  own export 71 plays S1's F3.CPK and SEGALOGO.CPK and S1's LOGO.SPR, S2's its F32OP.CPK, SEGALOGO.CPK (the same bytes as
+  S3's) and LOGO.SPR (each disc's LOGO.SPR is its own; all three 143,360 bytes). Options: (a) the scenario's own files
+  under S3's ids on its image (no engine change; S3's films and logo are used nowhere else on these images); (b) S3's, as
+  the engine plays them now; (c) no film.
+- *S2's title is not ported:* the port skipped S2's rows 2-3 (X1OPMOV), whose text bank is X5JINMEI
+  (`port_scenes.py` SKIPPED, "its own layout"); `text_blocks` ports that bank for rows 4-6 only. Rows 2 and 3 added
+  there, the port made again (Work/port/S2, S2bank) and S2's portals on 2 and 3 to bank 0 dropped.
+
 ### 13.4 Byte identity with the option off
 
 `banks_build.py ref WHAT` (a `git archive` of HEAD: the reference and the frozen build tools) against `new WHAT` (the
