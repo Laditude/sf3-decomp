@@ -5048,3 +5048,19 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   builds keep both functions in place (their manifest lists each function's address).
 - **A bank's battle block is not in memory in the field**: X008 has 0x06054500 there (banks.h), so a field reader of the
   bank's alias pairs reads them from the bank's X007 file (its sectors 15-16: the block at file offset 0x7F00).
+
+## S1's and S2's boot, new game, title return and title routine (code, 18 Nov 2026; the discs' X002)
+
+Read from the S1 (MK-81383, X002 base 0x06028800) and S2 (GS-9188, base 0x0602A000) discs' X002, against S3's (x002.c):
+
+| | S3 | S1 | S2 |
+|---|---|---|---|
+| boot (export 0, new != 0) | scene 0 entry 1 (X1OPMOV) | 2.1 (pool 0x0602A848; X1OPMOV) | 2.1 (pool 0x0602C308) |
+| new game (export 10) | 0x2B.4 | 0x26.1 (pool 0x06029DA4), then 0x06028E70(0): Synbios joins | 0x2E.1 (pool 0x0602B7D8) |
+| warp 0x309 (export 2: the title) | 1.2 | 4.2 (0x0602A65A) | 4.2 (0x0602C0AC) |
+| export 71 (the title's films, X1OPMOV) | player 0x1CC; SEGALOGO.CPK 0x1AD (not the first run), F33OP.CPK 0xC8; LOGO.SPR 0x191 | player 0x151 to 0x06035000; SEGALOGO.CPK 0x127, F3.CPK 0x9B; LOGO.SPR 0xFE | player 0x168 to 0x06036000; SEGALOGO.CPK 0x130, F32OP.CPK 0x83; LOGO.SPR 0x113 |
+
+All three then load LOGO.SPR to 0x25C30000 and play sound 39. S1's X1DREAM at entry 2 (the warp's target) shows the
+leaving lines 0x97E-0x980 and the end logo, then goes to 2.1 (S2's not read). Each disc's LOGO.SPR is its own (143,360 bytes
+each); S2's SEGALOGO.CPK is byte-identical to S3's, S1's is another (1,424,496 bytes). What this means for the
+Definitive Standalones' own titles: `SCENARIO_BANKS.md` 13.3.
