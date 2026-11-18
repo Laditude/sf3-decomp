@@ -572,8 +572,9 @@ def layer(a):
         # the bank files' ids: S3's and the scenario's (1187, 1188); the PD Standalone: no S3 bank file, its own at 1187
         # (NEW_FILES' order), the layer booting into it (banks.c BANK_BOOT)
         own = FIRST_NEW + NEW_FILES.index('_BANK%d.BIN' % SC['bank'])
+        # S1 and S2 (18 Nov 2026): a save with S3's version word (theirs since new_game_values) reads into their bank
         ids = ([f'-DBANK_FILE_{SCEN}={own}', '-DBANK_BOOT=%d' % SC['bank']] if 'standalone' in SC else
-               [f'-DBANK_FILE_S3={BANK_S3_ID}', f'-DBANK_FILE_{SCEN}={BANK_S1_ID}'])
+               [f'-DBANK_FILE_S3={BANK_S3_ID}', f'-DBANK_FILE_{SCEN}={BANK_S1_ID}', '-DBANK_SAVES=%d' % SC['bank']])
         hybrid.run([hybrid.tool('gcc'), *flags, '-DOPT_SCENARIO_BANKS=1', *ids, f'-DBANK_BUFFER_BYTES={BUFFER_BYTES}',
                     '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', os.path.join(ROOT, 'decomp', 's3', 'banks.c'),
                     '-o', obj])
@@ -1272,15 +1273,23 @@ def battle_builds(bd, img, rep):
     return out, img(bgf), files
 
 
+S3_VERSION = 0xF331          # S3's game-state version word (its X033 export 0, x033.c): the save's layout and name
+
+
 def new_game_values():
     """the scenario's own new game (its X033 export 0, read from the player's disc): the version word and the gold
-    (S1: mov.l @(0x06078308),r1 at 0x060781CE, mov.w @(0x060782B0),r1 at 0x060781DA; S2: 0x060781F2, 0x060781FE)"""
+    (S1: mov.l @(0x06078308),r1 at 0x060781CE, mov.w @(0x060782B0),r1 at 0x060781DA; S2: 0x060781F2, 0x060781FE).
+    The Definitive Standalones S1 and S2 write S3's version word (18 Nov 2026; the templates' x-decided of 14 Nov: a
+    single-scenario edition uses S3's save layout and version word): the disc's own is still read and checked, the game
+    gets S3_VERSION, so X002 saves S3's layout (60 characters) as SFORCE33, and the layer reads such a save back into the
+    image's own bank (banks.c BANK_SAVES). The PD Standalone keeps its own (0xF332, a Special Battle game's word; no
+    portal leads to its bank's new game)"""
     x33 = open(os.path.join(WORK, SCEN, 'X033.BIN'), 'rb').read()
     ver = struct.unpack_from('>I', x33, SC['ver_at'] - 0x06078000)[0]
     gold = struct.unpack_from('>H', x33, SC['gold_at'] - 0x06078000)[0]
     if ver >> 4 != 0xF30 + SC['bank'] or not 0 < gold < 100000:
         sys.exit(f'{SCEN} X033: unexpected new-game values {ver:#x} {gold}')
-    return ver, gold
+    return (ver if 'standalone' in SC else S3_VERSION), gold
 
 
 def map_runs(m, img):
