@@ -6,12 +6,20 @@
 end) and TAG_log.txt; emu/alltest_summary.py tabulates an on and an off run. Exit status 1 when a row crashed or the
 driver failed on it.
 
-Each S3 scene-table row that is a battle is entered through the debug scene select from Work/runs/x018/dbg_0.state (the
-original disc's battle debug menu state) with the image's own module and sound-driver bytes written into the state's
-resident code first (in-place builds: only the bytes that differ from the original disc), so everything the state keeps
-resident (1ST, X002, X003, ...) is the image's; the battle modules load from the image at the scene load. Both sides
-play themselves (units of side 0 get the AI flag +0x96), confirm tapped every 20 frames, monsters' HP x4, spell and
-special loadouts, random statuses, level-ups. Synthetic states: not real play.
+Each S3 scene-table row that is a battle is entered through the debug scene select from the start state (one for every
+image: Work/runs/x018/dbg_0.state, the original disc's battle debug menu). The modules the battle loads come from the
+image (X007, X011-X015, the scene files ...); the ones the state keeps resident stay the start state's, i.e. the original
+disc's 1ST, X001, X002, X003, X005 and X006 (measured in a battle of the 17 Nov 2026 sweep): switches that live only there
+(FIX_CD_STALL in 1ST, X006's part of MAGIC_RANGE_DISPLAY, ...) are not exercised. Writing an image's own resident code into
+the running state (patch_start) does not work: with a rebuilt 1ST, or X002-X006, the debug scene select no longer starts.
+Both sides play themselves (units of side 0 get the AI flag +0x96), confirm tapped every 20 frames, monsters' HP x4, spell
+and special loadouts, random statuses, level-ups. Synthetic states: not real play.
+
+A row that ends in a stall with 1ST's CD load queue paused (LOAD_STOP set with a read pending, for the whole stall) while
+1ST in memory is not the image's is recorded as `cd_queue_stall`: the original engine's queue deadlock (docs/BUGS_AND_FIXES
+"The CD load queue deadlocks in a combat scene"), which the image's FIX_CD_STALL would lift; alltest_summary lists it as
+the engine's, not as a new problem (17 Nov 2026, row 30 X1BTL327: Work/analysis/switch_stalls_2026-11-16.md, its last
+update; docs/ENGINE_NOTES.md "The queue's stall inside a combat scene").
 """
 import sys, os, json, time, struct, ctypes as C, random, hashlib, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,8 +39,24 @@ GS_PTR, FIELD_PTR, GAME_FRAME = 0x0602A054, 0x0602A06C, 0x06029A18
 MAP_OBJ, UNIT_OBJ = 0x0605DC8C, 0x0605DCD0              # X007's map object (+108 the camera's target) and units' objects
 CHARS, MONS, REC = 0x06033BE0, 0x060312A0, 0xB0
 X014_BASE, X014_STATE = 0x06088000, 0x0609A524
-SLACK_LO, SLACK_HI = 0x060F7000, 0x060F9DA8
-MRD_LO, MRD_HI = 0x060F8400, 0x060F863C               # Magic Range Display's range: the one owner in the slack area
+
+
+def _mr_block():
+    """the Magic Range Display's block as decomp/include/magic_range.h places it: (bitmap, bitmap size, end). Read from the
+    header, not copied: the block moved on 17 Nov 2026 (0x060F8400 -> 0x060FC500) and the probe kept reading the old place"""
+    import re
+    t = open(os.path.join(REPO, 'decomp', 'include', 'magic_range.h'), encoding='utf-8').read()
+    bits = int(re.search(r'#define\s+MR_BITS\s+(0x[0-9A-Fa-f]+)', t).group(1), 16)
+    size = int(re.search(r'#define\s+MR_BITS_SIZE\s+(\d+)', t).group(1))
+    return bits, size, bits + size + 4 + 8 + 32 + 4          # + MR_STATE, MR_MASKS, MR_RGB, MR_KEY (= MR_END)
+
+
+MRD_LO, MRD_SIZE, MRD_HI = _mr_block()                  # the bitmap (MRD_SIZE bytes) and the rest of the block: its owner's
+# the write watch: the switches' resident blocks above X005's object pool (docs/RAM_SLACK.md's register: the free 192 bytes,
+# the Magic Range Display, the Extended specials and monster list blocks, to 0x060FE208); the Magic Range Display's writes
+# are its owner's, any other write there in an S3 battle is counted (the all-switches image has neither EXTENDED_SPECIALS
+# nor WIDE_MONSTER_IDS). Until 17 Nov 2026 this watched 0x060F7000-0x060F9DA8, now the draw-job queue's space
+SLACK_LO, SLACK_HI = 0x060FC440, 0x060FE208
 CLASSES, MONSTERS = 142, 212
 STATUS = [0x9E, 0x9F, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA6, 0xA8, 0xA9]
 CRASH_FIXED = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)]
@@ -40,15 +64,35 @@ FALSE_POS = (0x0600A6FC, 0x0600A72A)
 SPELL_SETS = ['1:4,2:4,68:3', '2:4,6:4,17:4', '3:4,28:3,13:2', '4:4,10:3,16:2', '5:3,19:3,22:2', '1:4,17:3,28:4']
 SPEC_SETS = [(25, 81, 27), (86, 23, 43), (3, 4, 5), (10, 11, 12), (30, 31, 32), (40, 41, 42), (50, 51, 52), (60, 61, 62), (70, 71, 72)]
 TRIGGER, TRIGGER_LEN = 0x060871DC, 16
+# 1ST's loader (decomp/s3/1st.c): LOAD_STOP, LOAD_INDEX, the read records (+0 file, +24 state) and the load slots (+0 file,
+# +4 sectors left, +8 GFS handle); its frame job s1st_load_job (where FIX_CD_STALL's watch is called)
+LOAD_STOP, LOAD_INDEX, LOAD_REC, LOAD_SLOTS, LOAD_JOB = 0x0602154C, 0x06028310, 0x06024400, 0x060237E4, 0x06011CA0
+IMAGE_1ST = None                                         # the image's 1ST.BIN (main)
+
+
+def loader_paused(h):
+    """1ST's load queue paused with a read pending: (True, the pending read's file, the open files' read-ahead sectors)"""
+    rec = LOAD_REC + 32 * (h.r32(LOAD_INDEX) & 15)
+    ahead = sum(h.r32(LOAD_SLOTS + 12 * i + 4) for i in range(8) if h.r32(LOAD_SLOTS + 12 * i + 8))
+    return bool(h.r32(LOAD_STOP) and h.r32(rec + 24)), h.r32(rec), ahead
+
+
+def image_1st_resident(h):
+    """1ST's load job in memory is the image's (None: the image's 1ST not known)"""
+    if not IMAGE_1ST: return None
+    o = LOAD_JOB - 0x06004000
+    return h.read(LOAD_JOB, 64) == IMAGE_1ST[o:o + 64]
 
 
 def sets_of(spec):
     return [tuple(tuple(int(x, 0) for x in p.split(':')) for p in s.split(',')) + ((0, 0),) * 3 for s in spec]
 
 
-def patch_start(image_bin, log):
-    """START with the image's module bytes written over the original ones where they are resident, and its sound driver"""
-    blob = SP.load_blob(START)
+def patch_start(image_bin, log, start=None):
+    """the start state (START by default) with the image's module bytes written over the original ones where they are
+    resident (1ST, X002, X003, X005, X006 ... in the debug menu's state) and GFS's directory pointed at the image. Not used by
+    the sweep: with the rebuilt modules written in, the debug scene select no longer starts (17 Nov 2026)"""
+    blob = SP.load_blob(start or START)
     oi, mi = Iso(ORIG_BIN), Iso(image_bin)
     of = {e['name']: e for e in oi.walk()}
     mf = {e['name']: e for e in mi.walk()}
@@ -139,6 +183,7 @@ class Run:
         self.left = None
         self.probing = False
         self.pc_hits = []
+        self.qpaused = 0                   # frames 1ST's load queue has stayed paused with a read pending (by 10)
 
     # ---- helpers
     def ev_add(self, kind, **kw):
@@ -295,6 +340,7 @@ class Run:
             self.last_game, self.last_pic = g, pic
             self.max_nop = max(self.max_nop, self.nop)
             self.max_static = max(self.max_static, self.static)
+            self.qpaused = self.qpaused + 10 if loader_paused(h)[0] else 0
             has14 = h.read(X014_BASE, 16) == self.head14
             st = h.r32(X014_STATE) if has14 else None
             c = st is not None and st != 0 and st < 0x01000000 and not st & 0xFFFF
@@ -303,8 +349,8 @@ class Run:
                 if self.first_combat is None: self.first_combat = f
                 if self.combats <= 3: self.shot(f'combat{self.combats}')
             self.in_c = c
-            bm = h.read(MRD_LO, 528)
-            if any(bm[i] for i in range(528) if (i & 0xFF) >= 4): self.mrd_active += 1     # not 1ST's stack marks (4 bytes every 256)
+            bm = h.read(MRD_LO, MRD_SIZE)
+            if any(bm[i] for i in range(MRD_SIZE) if (i & 0xFF) >= 4): self.mrd_active += 1     # not 1ST's stack marks (4 bytes every 256)
             gs = h.r32(GS_PTR)
             sc = (h.r16(gs + 0x10), h.r16(gs + 0x12)) if 0x06000000 <= gs < 0x06100000 else (None, None)
             if sc[0] != self.row and self.left is None and f > 400:
@@ -313,7 +359,7 @@ class Run:
         if f % 100 == 0 or (self.nop >= 300 and f % 10 == 0 and self.nop % 300 == 0):
             pc = self.master_pc()
             if self.nop >= 300 and self.nop % 300 == 0:
-                self.ev_add('no_progress', frames=self.nop, static_game_frame=self.static, pc=f'{pc:08X}')
+                self.ev_add('no_progress', frames=self.nop, static_game_frame=self.static, pc=f'{pc:08X}', cd_queue_paused=self.qpaused)
             hit = next((r for r in self.crash if r[0] <= pc <= r[1]), None)
             if hit:
                 self.ev_add('crash_pc', pc=f'{pc:08X}')
@@ -442,7 +488,8 @@ def run_row(h, blob, outdir, tag, row, name, fdata, frames, seed, crash, head14,
                 if ps['cur'] is not None:                              # a step just finished: measure it
                     nm = ps['cur']
                     gs = h.r32(GS_PTR)
-                    cells = sum(1 for i in range(528) if h.read(MRD_LO, 528)[i] and (i & 0xFF) >= 4)
+                    bm = h.read(MRD_LO, MRD_SIZE)
+                    cells = sum(1 for i in range(MRD_SIZE) if bm[i] and (i & 0xFF) >= 4)
                     ps['steps_log'].append(dict(step=nm, mrd_cells=cells, strip=strip_seen(h), camera_mode=h.read(gs + 0x11E, 1)[0],
                                                 mask_10A=h.read(gs + 0x10A, 1)[0]))
                     if len(ps['steps_log']) in (1, 2, 3, 6, 10, 11, 14): R.shot(f'probe{probes_done + 1}_s{len(ps["steps_log"])}_{nm}')
@@ -483,10 +530,17 @@ def run_row(h, blob, outdir, tag, row, name, fdata, frames, seed, crash, head14,
     L.retro_sf3trace_set(0)
     R.shot('end')
     if R.crashed: R.save('crash')
+    cdq = None
+    if end and end.startswith('no progress'):          # the engine's CD queue deadlock (docstring)
+        paused, fid, ahead = loader_paused(h)
+        mine = image_1st_resident(h)
+        if paused and R.qpaused >= R.nop - 10 and mine is False:
+            cdq = dict(frame=R.f, paused_frames=R.qpaused, pending_file=hex(fid), read_ahead_sectors=ahead, image_1st_resident=mine,
+                       state=R.save('cd_queue_stall'))
     res = dict(row=row, name=name, tag=tag, frames_run=R.f, load_frame=loaded, rounds_max=R.maxround, combats=R.combats,
                first_combat=R.first_combat, crashed=R.crashed, crash_events=[e for e in R.ev if e['kind'] in ('crash_pc', 'pc_outside_ram')],
                no_progress_events=[e for e in R.ev if e['kind'] == 'no_progress'][:6], max_no_progress=R.max_nop, max_static_game_frame=R.max_static,
-               max_logic_unchanged=R.max_same, left=R.left, end=end, odd={k: v for k, v in R.odd.items()},
+               max_logic_unchanged=R.max_same, left=R.left, end=end, cd_queue_stall=cdq, odd={k: v for k, v in R.odd.items()},
                slack_violations=R.agg['viol'], slack_violation_count=R.agg['nviol'], mrd_owner_writes=R.agg['mrd'],
                mrd_bitmap_samples=R.mrd_active, probe_successes=successes, probe_attempts=attempts, writelog_overflow=R.agg['overflow'], probes=R.probes, pc_false_positive_samples=R.pc_hits[:5],
                thaws_seen=R.thaws, freezes_seen=R.freezes, units_ai=len(R.given), seconds=round(time.time() - t0))
@@ -514,6 +568,8 @@ def main():
     else: rows = [int(x, 0) for x in a.rows.split(',')]
     blob = SP.load_blob(a.start); log('start state: ' + a.start)
     crash = None                                  # per row, from the vector table of the image running (crash_handlers)
+    global IMAGE_1ST
+    e1 = files['1ST.BIN']; IMAGE_1ST = iso.read(e1['lba'], e1['size'])
     e14 = files['X014.BIN']; head14 = iso.read(e14['lba'], 16)
     e13 = files['X013.BIN']; x13 = iso.read(e13['lba'], 16)
     h = Host(core=WRITES, options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
