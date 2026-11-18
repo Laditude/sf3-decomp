@@ -2,7 +2,14 @@
 does it break?
 
     python -I story_run.py IMAGE SCENARIO OUT_DIR [--frames 400000] [--work WORK] [--from N] [--vanilla]
-                           [--ai 6000] [--stuck 9000] [--states]
+                           [--standalone] [--cart none|4mb] [--ai 6000] [--stuck 9000] [--states]
+
+--standalone [--cart none|4mb] (18 Nov 2026): a Definitive Standalone image (S1, S2; tools/nightly.py's story_s1 and
+story_s2): no scenario question; the new game goes from the name entry straight into the scenario's own first scene
+(emu/standalone_battle.py's boot), which is when X002's scene table pointer (0x06030260) moves onto the bank's rows. The
+rows' battle numbers and text banks are then read from that table in RAM (the image numbers its files its own way), the
+file names stay the port's (Work/port/<S>bank/scenes.json). --cart: the emulated cartridge (the nightly: the image's
+build record, none when it doesn't need it).
 
 IMAGE: an image prefix (IMAGE.cue), build 54 or later. SCENARIO: s1, s2 or s3. The image is
 cold-booted, Begin taken in Gabriel's file menu (an empty backup RAM lists it first), the heroes'
@@ -47,6 +54,9 @@ from iso import Iso
 import crash_handlers
 
 MSG = 0x06023B04
+TABLE = 0x06030260             # the scene table X002 reads (16 bytes a row: +2 the X1 file, +4 the battle, +6 the X5 file)
+NOT_BANK = {0, 0x0602F7D0, 0x027E0000}   # S3's own table, SF3X's copy in the cartridge (banks_s1test.NOT_S1)
+CARTS = {'none': 'None', '4mb': 'Extended RAM (4MB)'}
 SELECT_Q = {'s1': 0x1203, 's2': 0x1204, 's3': 0x1205}   # Gabriel's question k (message 0x1202 + k) shows 0x1203 + k at its Yes/No
 BANK = {'s1': 1, 's2': 2, 's3': 0}
 CHARS, MONS = 0x06033BE0, 0x0602BAA0
@@ -113,6 +123,9 @@ def main():
     ap.add_argument('--msg-shots', type=int, default=6000, help='screenshots of new messages, at most')
     ap.add_argument('--vanilla', action='store_true', help='an original or translated disc (no SF3X): the new game '
                     'starts when the game leaves Gabriel\'s room, without a scenario question')
+    ap.add_argument('--standalone', action='store_true', help='a Definitive Standalone image (S1, S2): the new game goes '
+                    'straight into the scenario\'s own first scene, the bank\'s scene table in once it does')
+    ap.add_argument('--cart', choices=sorted(CARTS), help='the emulated cartridge (default the host\'s, the 4 MB one)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     bank = BANK[a.scenario]
@@ -124,7 +137,7 @@ def main():
     if os.path.isdir(bram):
         for n in os.listdir(bram): os.remove(os.path.join(bram, n))
     os.makedirs(bram, exist_ok=True)
-    h = Host(saves=bram); h.load_game(a.image + '.cue')
+    h = Host(saves=bram, options={'beetle_saturn_cart': CARTS[a.cart]} if a.cart else None); h.load_game(a.image + '.cue')
     log = open(os.path.join(a.out, f'story_{a.scenario}.log'), 'w', encoding='utf-8')
     def say(t):
         print(t, flush=True); log.write(t + '\n'); log.flush()
@@ -194,9 +207,22 @@ def main():
             h.buttons = {3} if f > 900 and f % 120 in range(60, 64) else set()
         h.buttons = gabriel_no(h.buttons)
         h.run(1); f += 1
-        if a.vanilla and dream and not chosen and sc not in (None, 1): chosen = f   # left Gabriel's room
-        if chosen and f - chosen > 600: break                         # Gabriel's room has faded out
-    if not chosen: say('scenario select not reached'); return
+        if a.vanilla and not a.standalone and dream and not chosen and sc not in (None, 1): chosen = f   # left Gabriel's room
+        if a.standalone and not chosen and h.r32(TABLE) not in NOT_BANK and 0x06000000 <= h.r32(TABLE) < 0x06100000:
+            chosen = f                                                # the scenario's own first scene: its bank's table
+        if chosen and f - chosen > (10 if a.standalone else 600): break   # Gabriel's room has faded out
+    if not chosen: say('new game not reached (the bank\'s scene table never came in)' if a.standalone else 'scenario select not reached'); return
+    if a.standalone:
+        # the image's own scene table, now in RAM: its battle numbers and text banks (a Standalone image numbers its files
+        # its own way: the port's X5 ids are the all-in-one's); the names stay the port's (the image's are _SS*/_2S*)
+        t = h.r32(TABLE); d = h.read(t, 16 * len(rows)); odd = []
+        for k in list(rows):
+            r = struct.unpack_from('>8H', d, 16 * k)
+            if r[2] != rows[k][1]: odd.append(k)
+            rows[k] = (rows[k][0], r[2], r[3])
+        rows0, in_bank[0] = rows, True
+        battles = story_battles(rows, a.scenario)
+        if odd: say(f'note: {len(odd)} rows of the image\'s table have another battle number than the port\'s: {odd[:12]}')
     say(f'# {a.scenario}: new game chosen at frame {f}; {len(battles)} story battles: ' + ', '.join(f'{fn} (row {k})' for k, fn, b in battles))
     steps, last, since, in_battle, b_start, forced_win, next_b = [], None, 0, False, 0, False, 0
     jump = a.start is not None                                        # --from N: to story battle N at once

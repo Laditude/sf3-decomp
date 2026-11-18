@@ -89,12 +89,21 @@ One entry point, `tools/nightly.py`, queues the long checks through `tools/jobq.
 SUMMARY.md opens with the verdict line, then one row a check (PASS / FAIL / SKIP / NOT RUN and a one-line reason), then
 the last log lines of each failure. It covers: the fast checks (build_tools_test, builder test_codespace, catalog and
 wording checks, codespace --check); the planted and unit tests (prison_stash_test both ways, the extended specials and
-wide ids tests, emu/fixbatch_test.py's cases poison snapshot guests queue hud); the switch-off identity of the 35 packed
-modules; the Definitive Standalone S1 and S2 builder builds (`tools/builder/build.py definitive-s1|s2 --force`) and the S3
-Definitive build (`emu/alltest_build.py definitive`) each with `boot_check.py`; one AI-led battle per standalone
-(`emu/standalone_battle.py`: S1's battle 1, requested from its first field: a synthetic entry; S2's battle 201); `emu/story_run.py` on the S3 image for 60,000 frames;
-and the all-switches battle sweep (`emu/alltest_build.py all|base` images from the working tree, `emu/alldrive.py` over
-every S3 battle row in three parts on each, `emu/alltest_summary.py`). Every job writes only into
+wide ids tests, emu/fixbatch_test.py's cases poison snapshot guests queue hud); the extended specials' and wide ids'
+lockstep battle tests (`ext_specials_battle_test` on the user's battle states 4, 6, 9; `wide_ids_battle_test` and
+`wide_ids_look_battle_test` on a monster-bank test disc the step makes in its own folder); the switch-off identity of the
+35 packed modules, and the Base build's equivalence lockstep against the original disc (`emu/base_lockstep.py`: those
+switch-off modules in the user's real-play states, battles 4, 6, 9, 15 and towns 11, 13, 22: the same logic, timing may
+differ); the Definitive Standalone S1 and S2 builder builds (`tools/builder/build.py definitive-s1|s2 --force`), the
+Premium Disc Standalone (`banks_build.py --scenario PD`, its steps as docs/PD_STANDALONE.md 9.4, then `boot_check.py
+--scene 27`) and the S3 Definitive build (`emu/alltest_build.py definitive`) each with `boot_check.py`; one AI-led battle
+per standalone (`emu/standalone_battle.py`: S1's battle 1, requested from its first field: a synthetic entry; S2's battle
+201); `emu/story_run.py` on the S3 image for 60,000 frames and `story_run.py --standalone` on the S1 and S2 Standalones
+for 300,000 frames each (story battles reached, faults, stalls); and the all-switches battle sweep (`emu/alltest_build.py
+all|base --own-start` images from the working tree, `emu/alldrive.py --request` over every S3 battle row in three parts
+on each, from the image's own start state (`emu/own_start.py`: a field of its new game after battle 301, so the resident
+1ST and X001-X006 are the image's and their switches run; the original disc's debug-menu state when it can't be made),
+`emu/alltest_summary.py`). Every job writes only into
 `Work/nightly/<date>/` (TMP included); `tools/nightly.py`'s docstring lists the steps, their CPU slots and what is left out.
 Tests that only print what differs between off and on (fixbatch_test) and the switch-off hashes are compared with a
 baseline (`Work/nightly/baseline/`, written by the first run): after an intended change of the switch-off build or of

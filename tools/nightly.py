@@ -17,33 +17,53 @@ Steps (slots: what the job gives the queue's CPU budget):
   fast      1  build_tools_test, builder test_codespace, catalog --check, wording check, codespace --check,
                check_templates --structure (Work/templates' columns against their target files, the example rows)
   ext       1  build_modules.py --pack --pack-keep X002 X003 X013 X017 X031 X033 off and with EXTENDED_SPECIALS; ext_specials_probe,
-               _class, _names, _recompute, _tables tests (docs/EXTENDED_SPECIALS.md section 6)
+               _class, _names, _recompute, _tables tests (docs/EXTENDED_SPECIALS.md section 6); ext_specials_battle_test
+               (lockstep, the switch-on modules against the originals on the user's battle states 4, 6, 9, 4,000 frames)
   wide      1  X012 / X019 / X003 / the look modules built off and with WIDE_MONSTER_IDS (and FIX_KRAKEN_SLOW,
-               EXTENDED_SPECIALS, SCENARIO_BANKS as each test's docstring names); wide_ids_writer, bank, look, name tests
+               EXTENDED_SPECIALS, SCENARIO_BANKS as each test's docstring names); wide_ids_writer, bank, look, name tests;
+               the battle tests on a test disc of the step's own (wide/bankdisc: the original S3 disc copied, battle 81's
+               monster bank in VOICEEG.DAT, file 448) with the seven look modules built with MON_BANK_FILE 448:
+               wide_ids_battle_test (X012) and wide_ids_look_battle_test (all seven), S3 battle 301 from its load, 600
+               frames; PASS when the logic is the original's and the monsters' +0x72 is set in the switch-on run
   prison    1  S2's X1BTL221 built off and with FIX_PRISON_GLITCH (scenes.py); prison_stash_test the original's way and --fix
   fixbatch  1  the 14 modules of emu/fixbatch_test.py built off and with the Definitive preset (+ the batch B switches);
                its cases poison snapshot guests queue hud
   ident     1  the 35 modules packed (--pack --pack-keep) with no switch on: each file's hash against the baseline
                (Work/nightly/baseline/ident.json, `nightly.py accept`); the first run writes it. Not the originals'
                bytes (the C is a rewrite, not a match): a change of the switch-off build shows as a differing module
+  lockstep  3  emu/base_lockstep.py: the Base build (ident's switch-off modules) against the original disc on the user's
+               real-play states (battles 4, 6, 9, 15, towns 11, 13, 22; 12,000 frames each, --auto, the seed frozen),
+               the logic compared frame by frame: "same logic and results, timing may differ" (after ident, waiting only)
   img_s1    3  tools/builder/build.py definitive-s1 --force into Work/nightly/<date>/img_s1, then boot_check --cart none
   img_s2    3  the same for definitive-s2
   img_s3    3  emu/alltest_build.py definitive (the Definitive preset's switches the builder's S3 recipe would apply; the
                recipe itself refuses while the template lists items it can't build yet), then boot_check
+  img_pd    3  the Definitive Standalone: Premium Disc through tools/decomp/banks_build.py (copy, layer, new modules,
+               new modules --opt, relink, new PD --opt, banks, image; --scenario PD --switches "": the builder has no
+               definitive-pd recipe yet), every folder the step's own; then boot_check --scene 27 --cart none
   play_s1   1  emu/standalone_battle.py: S1's image from power-on to its field, battle 1's row requested there (synthetic:
                S1's new game starts in a field), AI-led to the end                                    (after img_s1)
   play_s2   1  the same for S2 (battle 201)                                                                (after img_s2)
   story_s3  1  emu/story_run.py on the S3 image, 60,000 frames                                             (after img_s3)
-  all_build_on, all_build_off   3  emu/alltest_build.py all / base: the all-switches and the no-switch S3 images from HEAD
-  all_on_k, all_off_k (k 0-2)   1  emu/alldrive.py over a third of the S3 battle rows on each image (12,000 frames a row)
+  story_s1, story_s2  1  emu/story_run.py --standalone on the S1 / S2 Standalone image, 300,000 frames: power-on, the new
+               game straight into the scenario's first scene, its story battles followed (AI-led, forced wins, forced
+               moves); "story battles reached N of M, faults, stalls"; PASS without a fault        (after img_s1 / img_s2)
+  all_build_on, all_build_off   3  emu/alltest_build.py all / base --own-start: the all-switches and the no-switch S3 images
+               from HEAD, then each image's own start state (emu/own_start.py: power-on, new game, battle 301 AI-led,
+               the field after it where a scene request is taken; about 40,000 frames), check "own start state"
+  all_on_k, all_off_k (k 0-2)   1  emu/alldrive.py over a third of the S3 battle rows on each image (12,000 frames a row),
+               from the image's own start (--request: the resident 1ST, X001-X006 are the image's, so FIX_CD_STALL,
+               X006's MAGIC_RANGE_DISPLAY part and the X002/X003/X005 fixes run); when it couldn't be made, from the
+               original disc's debug-menu state Work/runs/x018/dbg_0.state as before (the result line says which)
   all_report 1  emu/alltest_summary.py: new problem rows (crash, stall >= 900 frames, driver error) in the all-on run
                that the no-switch run doesn't have
 
 A step's checks run one after another; a step whose image build fails drops its dependants (jobq --if-ok), which the summary
 lists as NOT RUN. Rerunning `queue` for the same date adds the steps again (a finished step's results are overwritten).
-Not included: wide_ids_look_battle_test (needs a test disc holding the monster bank: a scratch disc, Work/tmp/widemon5);
-the ext_specials_battle_test and wide_ids_battle_test lockstep runs; the scene-file identity of the scenario builds
-(banks_build.py compare, a frozen HEAD copy)."""
+Not included: the scene-file identity of the scenario builds (banks_build.py compare: the switch-off packed scene builds
+of S1, S2 and the PD, about an hour of builds, against a frozen reference copy that has to be refreshed by hand after
+every intended change; not cheap enough yet: an ident-style hash baseline of `banks_build.py new S1|S2|PD` would do it).
+Added 18 Nov 2026: story_s1, story_s2, lockstep, img_pd, the ext / wide battle tests, the sweep's own start states."""
 import os, sys, re, json, time, hashlib, argparse, subprocess, traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -61,13 +81,20 @@ FIX_CASES = ['poison', 'snapshot', 'guests', 'queue', 'hud']
 STATES = 'E:/RetroArch-Win64/states/Beetle Saturn/GS-9203_V1.001.state'
 START_STATE = os.path.join(WORK, 'runs', 'x018', 'dbg_0.state')       # alldrive's start: the original disc's battle debug menu
 DRIVE_PARTS, DRIVE_FRAMES, STORY_FRAMES = 3, 12000, 60000
+STANDALONE_STORY_FRAMES = 300000         # story_s1 / story_s2: about 50 minutes each at the emulator's ~100 frames a second
+LOCKSTEP_STATES, LOCKSTEP_FRAMES = '4,6,9,15,11,13,22', 12000      # the user's battle (4, 6, 9, 15) and town (11, 13, 22) states
+EXT_BATTLE_STATES = [STATES + n for n in ('4', '6', '9')]           # docs/EXTENDED_SPECIALS.md section 6's battle states
+WIDE_STATE = os.path.join(WORK, 'runs', 'scenes', 'sc4_load.state')  # S3 battle 301 (battle number 81) from its load
+WIDE_BANK_FILE, WIDE_BATTLE = 448, '81=X1BTL301.BIN'               # the bank in VOICEEG.DAT (file 448, unused in that battle)
+WIDE_BANK_MODULES = 'X005 X007 X008 X012 X013 X014 X017'.split()
 
 # step: (slots, after, in the quick run)
 STEPS = {
     'fast': (1, [], True), 'ext': (1, [], True), 'wide': (1, [], True), 'prison': (1, [], True), 'fixbatch': (1, [], True),
-    'ident': (1, [], False),
-    'img_s1': (3, [], False), 'img_s2': (3, [], False), 'img_s3': (3, [], False),
+    'ident': (1, [], False), 'lockstep': (3, [], False),
+    'img_s1': (3, [], False), 'img_s2': (3, [], False), 'img_s3': (3, [], False), 'img_pd': (3, [], False),
     'play_s1': (1, ['img_s1'], False), 'play_s2': (1, ['img_s2'], False), 'story_s3': (1, ['img_s3'], False),
+    'story_s1': (1, ['img_s1'], False), 'story_s2': (1, ['img_s2'], False),
     'all_build_on': (3, [], False), 'all_build_off': (3, [], False),
     'all_report': (1, [], False),
 }
@@ -78,9 +105,13 @@ STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off') for k in range(
 # builds that share a work folder run one after another (the first night, 17 Nov 2026: img_s1 and img_s2 raced on the
 # builder's banks_cache entry for S3, and all_build_on and img_s3 on decomp_build/S3/scenes/image); waiting only, so
 # one failing doesn't drop the next (no --if-ok)
-SERIAL = {'img_s2': ['img_s1'], 'all_build_off': ['img_s3'], 'all_build_on': ['all_build_off']}
-ORDER = ['img_s1', 'img_s2', 'img_s3', 'all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch', 'ident',
-         'play_s1', 'play_s2', 'story_s3'] + [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off')] + ['all_report']
+# img_pd waits for img_s2 (the scenario layer's builds share the builder's analysis cache); lockstep for ident, whose
+# switch-off modules it plays (waiting only: an ident FAIL is a baseline difference, the modules are still there)
+SERIAL = {'img_s2': ['img_s1'], 'img_pd': ['img_s2'], 'all_build_off': ['img_s3'], 'all_build_on': ['all_build_off'],
+          'lockstep': ['ident']}
+ORDER = ['img_s1', 'img_s2', 'img_s3', 'img_pd', 'all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch',
+         'ident', 'lockstep', 'play_s1', 'play_s2', 'story_s3', 'story_s1', 'story_s2'] + \
+        [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off')] + ['all_report']
 
 
 # ---------------------------------------------------------------- running a step
@@ -183,6 +214,19 @@ def step_ext(s):
         s.run('ext_specials_recompute_test', py(DEC + 'ext_specials_recompute_test.py', on, off))
     if need(s, 'ext_specials_tables_test', on):
         s.run('ext_specials_tables_test', py(DEC + 'ext_specials_tables_test.py', on))
+    # the lockstep in real play: the switch-on modules against the originals on the user's battle states 4, 6, 9
+    # (--auto --freeze-rng, 4,000 frames): no character has a special past 255, so the logic must be the original's
+    if need(s, 'ext_specials_battle_test', on):
+        s.run('ext_specials_battle_test', py(DEC + 'ext_specials_battle_test.py', on, *EXT_BATTLE_STATES, '--frames', 4000),
+              ok=lambda o: lockstep_ok(o))
+
+
+def lockstep_ok(o):
+    """emu/lockstep.py's last line "N states, K with different logic": PASS when K is 0"""
+    m = re.findall(r'(\d+) states?, (\d+) with different logic', o)
+    if not m: return False, 'no lockstep verdict line'
+    n, k = m[-1]
+    return k == '0', f'{n} states, {k} with different logic'
 
 
 def step_wide(s):
@@ -211,7 +255,51 @@ def step_wide(s):
         s.run('wide_ids_look_test', py(DEC + 'wide_ids_look_test.py', look))
     if need(s, 'wide_ids_name_test', name, items):
         s.run('wide_ids_name_test', py(DEC + 'wide_ids_name_test.py', name, items))
-    s.skip('wide_ids_look_battle_test', 'needs a test disc holding the monster bank (scratch Work/tmp/widemon5/bankdisc.cue): not part of the run')
+    # the battle tests (docs/WIDE_MONSTER_IDS.md section 5): S3 battle 301 from its load, the bank on a test disc of the
+    # step's own (the original S3 disc with VOICEEG.DAT, file 448, unused there, holding the bank file: as
+    # Work/tmp/widemon5/bankdisc.cue was made), the seven look modules built with MON_BANK_FILE 448 for it
+    cue = bank_disc(s)
+    bank = s.build('wide_bank', ['--opt', 'WIDE_MONSTER_IDS'] + WIDE_BANK_MODULES,
+                   env={'HYBRID_EXTRA_CFLAGS': f'-DMON_BANK_FILE={WIDE_BANK_FILE}'})
+    def marked(o):
+        m = re.search(r'table 060312A0: units with \+0x72 set, run 1 max (\d+), run 2 max (\d+)', o)
+        good, why = lockstep_ok(o)
+        if not m: return False, why + '; no +0x72 count'
+        return good and int(m.group(2)) > 0, why + f'; monsters with +0x72 set: off {m.group(1)}, on {m.group(2)}'
+    for test, args in (('wide_ids_battle_test', [os.path.join(WORK, 'S3', 'X012.BIN'), os.path.join(bank or '', 'X012.BIN')]),
+                       ('wide_ids_look_battle_test', [bank])):
+        if not cue: s.skip(test, 'the bank test disc was not made'); continue
+        if need(s, test, bank):
+            s.run(test, py(DEC + test + '.py', *args, WIDE_STATE, '--frames', 600), env={'SF3_CUE': cue}, ok=marked)
+
+
+def bank_disc(s):
+    """the step's test disc: a copy of the original S3 disc (paths.DISC, one .bin with both tracks) with the monster bank
+    of battle 81 (tools/data/monsters.py bank) in VOICEEG.DAT's sectors (tools/disc/quick_patch.py); its .cue or None"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+    from paths import DISC
+    from quick_patch import quick_patch
+    d = os.path.join(s.dir, 'bankdisc'); os.makedirs(d, exist_ok=True)
+    bank = os.path.join(d, 'bank.bin')
+    if not s.run('monster bank', py('tools/data/monsters.py', 'bank', bank, WIDE_BATTLE)): return None
+    data = open(bank, 'rb').read()
+    try:
+        src_cue = os.path.splitext(DISC)[0] + '.cue'
+        text = open(src_cue, encoding='utf-8', errors='replace').read()
+        if text.count('FILE "') != 1:
+            s.add('bank test disc', 'FAIL', f'{src_cue}: not one .bin'); return None
+        import shutil
+        shutil.copyfile(DISC, os.path.join(d, 'bankdisc.bin'))
+        cue = os.path.join(d, 'bankdisc.cue')
+        open(cue, 'w', encoding='utf-8', newline='\n').write(re.sub(r'FILE "[^"]+"', 'FILE "bankdisc.bin"', text))
+        room = 870400 // 0x2000 * 0x2000                   # VOICEEG.DAT's 425 sectors: whole slots only (106, battle 81's in)
+        lines = []
+        ok = quick_patch(cue, {'VOICEEG.DAT': data[:room]}, log=lines.append)
+    except Exception as ex:
+        s.add('bank test disc', 'FAIL', f'{type(ex).__name__}: {ex}'); return None
+    s.add('bank test disc', 'PASS' if ok else 'FAIL', f'{len(data[:room])} bytes of the bank in VOICEEG.DAT (file {WIDE_BANK_FILE}): '
+          + ('; '.join(lines)[:120] or 'written'))
+    return cue if ok else None
 
 
 def step_prison(s):
@@ -322,21 +410,73 @@ def step_play(s, scen, img):
           ok=lambda o: (last_line(o).startswith('PASS'), ''))
 
 
-def step_story(s):
-    cue = image_of(s.date, 'img_s3')
-    if not cue: return s.skip('story_run s3', 'no image from img_s3')
+def step_story(s, scen):
+    """emu/story_run.py on the scenario's image: S3 the all-in-one Definitive's (--vanilla: no scenario question), S1 / S2
+    the Definitive Standalones (--standalone: the new game straight into the scenario's first scene; the cartridge as
+    the build record says). PASS when no step faulted; stalls (a battle that didn't end, no exit moving the game on:
+    a forced move followed) are counted, not failed"""
+    cue = image_of(s.date, 'img_' + scen)
+    if not cue: return s.skip('story_run ' + scen, 'no image from img_' + scen)
     out = os.path.join(s.dir, 'run')
+    frames = STORY_FRAMES if scen == 's3' else STANDALONE_STORY_FRAMES
+    if scen == 's3': extra = ['--vanilla']
+    else:
+        rec = read_json(os.path.splitext(cue)[0] + '.sf3sync.json', {})
+        extra = ['--standalone', '--cart', 'none' if rec.get('needs_cart') is False else '4mb']
 
     def verdict(o):
-        md = os.path.join(out, 'story_s3.md')
-        if not os.path.isfile(md): return False, 'no story_s3.md written'
+        md = os.path.join(out, f'story_{scen}.md')
+        if not os.path.isfile(md): return False, f'no story_{scen}.md written: ' + last_line(o)[:160]
         t = open(md, encoding='utf-8').read()
         faults = len(re.findall(r'\|[^|\n]*fault[^|\n]*\|\s*$', t, re.I | re.M))
+        stalls = len(re.findall(r'\| (?:battle did not end|stuck, no exit moved the game on)[^|\n]*\|\s*$', t, re.M))
         m = re.search(r'Story battles reached: (\d+) of (\d+)', t)
         steps = len(re.findall(r'^\| \d+ \|', t, re.M))
-        return faults == 0, f'{STORY_FRAMES} frames, {steps} scenes, story battles reached {m.group(1) + " of " + m.group(2) if m else "?"}, {faults} faults'
-    s.run('story_run s3', py('emu/story_run.py', os.path.splitext(cue)[0], 's3', out, '--frames', STORY_FRAMES, '--vanilla', '--work', WORK),
+        return faults == 0, (f'{frames} frames, {steps} scenes, story battles reached {m.group(1) + " of " + m.group(2) if m else "?"}, '
+                             f'{faults} faults, {stalls} stalls')
+    s.run('story_run ' + scen, py('emu/story_run.py', os.path.splitext(cue)[0], scen, out, '--frames', frames, '--work', WORK, *extra),
           ok=verdict)
+
+
+def step_lockstep(s):
+    """emu/base_lockstep.py: the Base build (ident's switch-off packed modules) against the original disc on the user's
+    real-play states, the logic compared frame by frame (timing may differ)"""
+    mods = os.path.join(NIGHTLY, s.date, 'ident', 'modules')
+    if not os.path.isfile(os.path.join(mods, 'manifest.json')): return s.skip('base lockstep', 'no switch-off modules from ident')
+    def verdict(o):
+        n = re.findall(r'^(state\d+) \((\w+)\): \S+: logic (.*?) \(\d+/\d+ states', o, re.M)
+        bad = [x for x in n if x[2].startswith('DIFFERS')]
+        failed = re.findall(r'^(state\d+) FAILED', o, re.M)
+        timing = sum(1 for x in n if 'timing' in x[2] or 'speed' in x[2])
+        return not bad and not failed and len(n) == len(LOCKSTEP_STATES.split(',')), (
+            f'{len(n)} states, {len(bad)} with different logic' + (f' ({", ".join(x[0] for x in bad)})' if bad else '')
+            + (f', {len(failed)} failed ({", ".join(failed)})' if failed else '')
+            + f'; {len(n) - len(bad) - timing} identical, {timing} the same apart from timing or speed ({LOCKSTEP_FRAMES} frames each)')
+    s.run('base lockstep', py('emu/base_lockstep.py', mods, os.path.join(s.dir, 'logs'), '--states', LOCKSTEP_STATES,
+                              '--frames', LOCKSTEP_FRAMES, '--jobs', 3), ok=verdict)
+
+
+def step_pd(s):
+    """the Definitive Standalone: Premium Disc (docs/PD_STANDALONE.md 9.4's steps, no switch: the builder has no recipe
+    for definitive-pd yet), tools/decomp/banks_build.py with every folder the step's own (as the builder's runs: BANKS_DIR,
+    the code copy BANKS_NEW, BANKS_TMP; only the builder's content-keyed analysis cache shared), then boot_check
+    --scene 27 --cart none (the PD boots by itself to its Mode Select)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+    import app_paths
+    banks = os.path.join(s.dir, 'banks')
+    env = {'SF3_WORK': WORK, 'BANKS_DIR': banks, 'BANKS_NEW': os.path.join(s.dir, 'copy'), 'BANKS_REF': ROOT, 'BANKS_COPY_DIRS': 'tools,emu',
+           'BANKS_TMP': s.tmp, 'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis')}
+    tool = DEC + 'banks_build.py'
+    for args in (['copy'], ['layer', '--scenario', 'S1'], ['layer'], ['new', 'modules'], ['new', 'modules', '--opt'], ['relink'],
+                 ['new', 'PD', '--opt'], ['banks'], ['image']):
+        sc = [] if '--scenario' in args else ['--scenario', 'PD']
+        if not s.run('banks_build ' + ' '.join(args), py(tool, *args, *sc, '--switches', ''), env=env):
+            return s.skip('boot_check --scene 27', 'a build step failed')
+    cue = os.path.join(banks, 'images', 'pd', 'SF3 Definitive Standalone PD.cue')      # (image_pd takes no --out)
+    if not os.path.isfile(cue): return s.add('boot_check --scene 27', 'FAIL', 'no image was written')
+    json.dump({'cue': cue}, open(os.path.join(s.dir, 'image.json'), 'w'))
+    s.run('boot_check --scene 27 --cart none', py(BLD + 'boot_check.py', cue, '--scene', 27, '--cart', 'none'),
+          ok=lambda o: ('PASS' in o.splitlines()[-1] if o.strip() else False, ''))
 
 
 def battle_rows():
@@ -347,8 +487,24 @@ def battle_rows():
 
 
 def step_all_build(s, mode):
+    """the image, then its own start state for the sweep (alltest_build --own-start: emu/own_start.py, a field of the
+    image's new game after battle 301 taking a scene request), so the battles run on the image's resident code (1ST,
+    X001-X006); when it can't be made the sweep starts from the original disc's debug-menu state (START_STATE) as before"""
     out = s.dir
-    s.run('build ' + mode, py('emu/alltest_build.py', mode, out), ok=lambda o: (os.path.isfile(os.path.join(out, 'alltest_%s.cue' % ('on' if mode == 'all' else 'off'))), ''))
+    cue = os.path.join(out, 'alltest_%s.cue' % ('on' if mode == 'all' else 'off'))
+    ok = s.run('build ' + mode, py('emu/alltest_build.py', mode, out, '--own-start'),
+               ok=lambda o: (os.path.isfile(cue), 'image written: ' + os.path.basename(cue)))
+    if not ok: return s.skip('own start state', 'the build failed')
+    st = os.path.join(out, 'start', 'start.state')
+    line = next((l for l in reversed(open(s.log('build ' + mode), encoding='utf-8').read().splitlines()) if l.startswith('own start:')), '')
+    s.add('own start state', 'PASS' if os.path.isfile(st) else 'FAIL',
+          line[len('own start: '):] + ('' if os.path.isfile(st) else ' (the sweep starts from the original disc\'s debug-menu state)'))
+
+
+def start_of(date, tag):
+    """(start state, alldrive options): the image's own (all_build_<tag>/start/start.state, --request) or START_STATE"""
+    own = os.path.join(NIGHTLY, date, 'all_build_' + tag, 'start', 'start.state')
+    return (own, ['--request']) if os.path.isfile(own) else (START_STATE, [])
 
 
 def step_all_drive(s, tag, k):
@@ -359,7 +515,9 @@ def step_all_drive(s, tag, k):
     if not rows: return s.skip('alldrive', 'no battle rows in the plan')
     res = os.path.join(NIGHTLY, s.date, 'all_runs')
     os.makedirs(res, exist_ok=True)
-    if not os.path.isfile(START_STATE): return s.skip('alldrive', 'start state ' + START_STATE + ' is missing')
+    start, opts = start_of(s.date, tag)
+    if not os.path.isfile(start): return s.skip('alldrive', 'start state ' + start + ' is missing')
+    how = 'the image\'s own start, rows requested from its field' if opts else 'the original disc\'s debug-menu start'
     # a rerun of the step plays its rows again: alldrive skips a row whose JSON is there, so a queued rerun would only
     # re-read the old rows (17 Nov 2026); this part's old results and pictures go first
     old = [f for f in os.listdir(res) if any(f == f'{tag}_r{r}.json' or f.startswith(f'{tag}_r{r}_') for r in rows)]
@@ -367,9 +525,9 @@ def step_all_drive(s, tag, k):
 
     def done(o):
         n = sum(os.path.isfile(os.path.join(res, f'{tag}_r{r}.json')) for r in rows)
-        return n == len(rows), f'{n} of {len(rows)} rows have a result (rows {rows[0]}-{rows[-1]}, {DRIVE_FRAMES} frames each)'
+        return n == len(rows), f'{n} of {len(rows)} rows have a result (rows {rows[0]}-{rows[-1]}, {DRIVE_FRAMES} frames each; {how})'
     # alldrive exits 1 when a row crashed: that is a finding for all_report, not a failure of the run
-    r = s.run('alldrive ' + tag, py('emu/alldrive.py', cue, tag, res, ','.join(map(str, rows)), '--start', START_STATE, '--frames', DRIVE_FRAMES),
+    r = s.run('alldrive ' + tag, py('emu/alldrive.py', cue, tag, res, ','.join(map(str, rows)), '--start', start, *opts, '--frames', DRIVE_FRAMES),
               ok=None)
     s.checks[-1]['status'], s.checks[-1]['reason'] = ('PASS' if done('')[0] else 'FAIL'), done('')[1]
 
@@ -394,9 +552,11 @@ def run_step(date, name):
         elif name == 'prison': step_prison(s)
         elif name == 'fixbatch': step_fixbatch(s)
         elif name == 'ident': step_ident(s)
+        elif name == 'lockstep': step_lockstep(s)
         elif name in ('img_s1', 'img_s2', 'img_s3'): step_image(s, 'definitive-' + name[-2:])
+        elif name == 'img_pd': step_pd(s)
         elif name in ('play_s1', 'play_s2'): step_play(s, name[-2:].upper(), 'img_' + name[-2:])
-        elif name == 'story_s3': step_story(s)
+        elif name in ('story_s1', 'story_s2', 'story_s3'): step_story(s, name[-2:])
         elif name.startswith('all_build_'): step_all_build(s, 'all' if name.endswith('on') else 'base')
         elif name == 'all_report': step_all_report(s)
         elif name.startswith('all_on_') or name.startswith('all_off_'):

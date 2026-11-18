@@ -1,7 +1,7 @@
 """The S3 images of the all-switches battle sweep (emu/alldrive.py), built the way the builder builds an S3 image
 (recipes.build_with_switches, build_effects, tools/builder/run_decomp_image.py), from the repository as it is.
 
-    python -I emu/alltest_build.py all|base|definitive OUT_DIR
+    python -I emu/alltest_build.py all|base|definitive OUT_DIR [--own-start]
 
 all: every switch of the Definitive preset (COLOUR_BLIND_PALETTE=3) and FIX_BLAZE_THAW, SNOW_FREEZE, TURN_ORDER_STRIP,
 FIRST_PERSON, ENEMY_MOVE_SPEED=4 (the switches the preset leaves off): OUT_DIR/alltest_on.cue, the list in
@@ -9,6 +9,9 @@ switches_all.txt. base: no switch: OUT_DIR/alltest_off.cue. definitive: the Defi
 builder's Definitive S3 build, which its recipe refuses to start while the template lists items it can't build yet:
 tools/nightly.py uses this one for the S3 image check): OUT_DIR/alltest_definitive.cue. The work folders are build_<mode>
 in OUT_DIR; nothing outside it is written but the tools' own caches. Exit status 0 when the image was written.
+--own-start (18 Nov 2026): then emu/own_start.py makes the image's own start state for the sweep, OUT_DIR/start/start.state
+(a field of the image's new game after battle 301 taking a scene request: emu/alldrive.py --start it --request); its
+result is the line "own start: OK|FAILED ..." (not the exit status).
 (16 Nov 2026 as Work/tmp/alltest/build_all.py; in emu/ 17 Nov 2026.)"""
 import os, sys, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,8 +43,9 @@ class Job:
 
 
 def main():
-    if len(sys.argv) != 3 or sys.argv[1] not in ('all', 'base', 'definitive'): sys.exit(__doc__)
-    mode, out = sys.argv[1], os.path.abspath(sys.argv[2])
+    args = [x for x in sys.argv[1:] if x != '--own-start']
+    if len(args) != 2 or args[0] not in ('all', 'base', 'definitive'): sys.exit(__doc__)
+    mode, out = args[0], os.path.abspath(args[1])
     os.makedirs(out, exist_ok=True)
     sw = {'all': ALL, 'base': [], 'definitive': DEF}[mode]
     name = {'all': 'on', 'base': 'off', 'definitive': 'definitive'}[mode]
@@ -63,6 +67,12 @@ def main():
     rc = job.run(cmd, cwd=app_paths.REPO)
     ok = rc == 0 and os.path.isfile(prefix + '.cue')
     print('RC', rc, ok)
+    if ok and '--own-start' in sys.argv:          # the image's own start state for alldrive --request (emu/own_start.py)
+        st = os.path.join(out, 'start')
+        r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'own_start.py'), prefix + '.cue', st],
+                           capture_output=True, text=True, errors='replace')
+        last = ((r.stdout + r.stderr).strip().splitlines() or [''])[-1]
+        print('own start: ' + ('OK ' if r.returncode == 0 and os.path.isfile(os.path.join(st, 'start.state')) else 'FAILED ') + last, flush=True)
     sys.exit(0 if ok else 1)
 
 

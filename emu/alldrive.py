@@ -1,6 +1,6 @@
 """All-switches battle test driver (16 Nov 2026; in emu/ 17 Nov 2026, for tools/nightly.py). One emulator process per call.
 
-    python -I alldrive.py IMAGE.cue TAG OUTDIR ROW[,ROW...]|all --start STATE [--frames N] [--calibrate] [--seed S]
+    python -I alldrive.py IMAGE.cue TAG OUTDIR ROW[,ROW...]|all --start STATE [--request] [--frames N] [--calibrate] [--seed S]
 
 (--start: Work/runs/x018/dbg_0.state.) One JSON a row in OUTDIR (TAG_r<row>.json: crashed, stalls, odd values, the
 end) and TAG_log.txt; emu/alltest_summary.py tabulates an on and an off run. Exit status 1 when a row crashed or the
@@ -12,6 +12,10 @@ image (X007, X011-X015, the scene files ...); the ones the state keeps resident 
 disc's 1ST, X001, X002, X003, X005 and X006 (measured in a battle of the 17 Nov 2026 sweep): switches that live only there
 (FIX_CD_STALL in 1ST, X006's part of MAGIC_RANGE_DISPLAY, ...) are not exercised. Writing an image's own resident code into
 the running state (patch_start) does not work: with a rebuilt 1ST, or X002-X006, the debug scene select no longer starts.
+--request (18 Nov 2026): the start state is the image's own (emu/own_start.py: a field of its new game after battle 301,
+where the game takes a scene request; emu/alltest_build.py --own-start makes it), each row requested there (game state
++0x10 = row, the field state's +4 = 999) with no input until the row's file is in: the resident code is the image's, so
+those switches run too. A SYNTHETIC entry, as the debug select's; the force is the new game's, not dbg_0's.
 Both sides play themselves (units of side 0 get the AI flag +0x96), confirm tapped every 20 frames, monsters' HP x4, spell
 and special loadouts, random statuses, level-ups. Synthetic states: not real play.
 
@@ -408,14 +412,18 @@ def strip_seen(h):
     return any(x < w // 2 for x in sides) and any(x >= w // 2 for x in sides)
 
 
+REQUEST = False                                          # --request: the start state is a field taking a scene request
+
+
 def enter(h, blob, row, fdata):
     h.load_state(blob)
     gs = h.r32(GS_PTR)
     h.write(gs + 16, row.to_bytes(2, 'big')); h.write(gs + 18, b'\0\0')
+    if REQUEST: h.write(h.r32(FIELD_PTR) + 4, (999).to_bytes(4, 'big'))   # the field state's request (banks_s1test.request)
     for f in range(4000):
         tap = f in range(30, 36) or f in range(126, 132)
         hold = f >= 200
-        h.buttons = {PAD['B']} if tap else ({PAD['A']} if hold else set())
+        h.buttons = set() if REQUEST else {PAD['B']} if tap else ({PAD['A']} if hold else set())
         h.run(1)
         if f > 100 and h.read(0x0605E000, 0x6C) == fdata[:0x6C] and (
                 sum(x == y for x, y in zip(h.read(0x0605E000, len(fdata)), fdata)) > 0.9 * len(fdata)):
@@ -562,7 +570,11 @@ def main():
     ap.add_argument('--calibrate', action='store_true')
     ap.add_argument('--pads', default='R,L,Y')       # RetroPad ids for Saturn C, Z, X (confirmed by --calibrate)
     ap.add_argument('--seed', type=int, default=0); ap.add_argument('--start', required=True)
+    ap.add_argument('--request', action='store_true', help='the start state is a field of the image\'s own new game taking '
+                    'a scene request (emu/own_start.py): each row requested there, not through the debug scene select')
     a = ap.parse_args()
+    global REQUEST
+    REQUEST = a.request
     os.makedirs(a.out, exist_ok=True)
     logf = open(os.path.join(a.out, f'{a.tag}_log.txt'), 'a', encoding='utf-8')
     def log(s):
