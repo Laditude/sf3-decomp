@@ -69,8 +69,9 @@ SOURCES = {
                fronts=(0x0602F8BC - 0x0602A000, 11),  # X002's per-front maps (ruins fronts): offset, entries (build 79)
                stats=0x0C, prefix='_2', bank=2, thunk=0, places=0x1E5, fallback=62, music=0x0605D510,
                # build 64: S2's Gabriel (X1DREAM, rows 4 and 5) and ending (X1ENDING, row 6) use the names bank
-               # X5JINMEI as their text bank; Gabriel's lines are its block 0x44B-0x47B
-               text_blocks={'X5JINMEI.BIN': (0x44B, 0x47C, (4, 5, 6))},
+               # X5JINMEI as their text bank; Gabriel's lines are its block 0x44B-0x47B. 18 Nov 2026: the title
+               # (X1OPMOV, rows 2 and 3) too; it shows no message of the bank (no id to renumber)
+               text_blocks={'X5JINMEI.BIN': (0x44B, 0x47C, (2, 3, 4, 5, 6))},
                monster_swaps=(71, 76, ((23, 0x0607BA11), (19, 0x0607BA19))),
                charmap={0x1F: 7, 0x28: 0x1F},      # S2's Julian and Gracia -> S3's (charmap.py)
                # new game (bank data version 10, cart/banks.c bank_new_game): X033's initial-info table
