@@ -68,6 +68,7 @@ player's discs --extract.py--> Work/data/<disc>/*.csv --merge.py (+ data/overrid
 | `tools/data/battlerules.py`, `sceneobjects.py`, `bookcase.py` (§9d) | the battle files' terrain rules, AI lists, map objects and monster sets, the scene objects, the HQ bookcase |
 | `tools/data/textbanks.py` (§9e) | the original Japanese discs' text banks as CSV (one per bank) and their writer |
 | `tools/data/blacksmith.py` (§9h) | the blacksmith's material table: what a mithril forges, by weapon type, with weights and price |
+| `tools/data/check_templates.py` | the content templates for the planned mods (`Work/templates`, `MOD_IDEAS_2026-11-17.md`): `--make` writes them (openpyxl), a plain run checks filled ones against the id lists and the target files' columns, `--structure` the columns and example rows only (nightly) |
 | `tools/data/music.py` (§9f), `voices.py` (§9g) | the music and sound id tables; the tables that name voice clips (`voices.py` also extracts the clips, `DATA_FORMATS.md` §6h) |
 
 Discs: `tools/text/x5lib.py` `DISCS` (the translated images: S1 MK-81383, S2 GS-9188, S3 GS-9203, PD 6106979). Run
