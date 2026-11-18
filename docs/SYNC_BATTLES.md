@@ -137,3 +137,14 @@ battle's parts reuse their battle's id (one won flag, one round count), so the w
 mixed banks (the bank keeps its own 0x380-0x3FF and rounds table; a switch puts the shared ones aside, 16 + 128 bytes
 per bank, MONSTER_BANKS.md "Own battles"), so a new bank's battles take any id; or (b) ids 0x80-0xFF with a second won-flag
 range and 128 more round bytes in the save, X007's two writes and their readers changed in the C.
+
+## The user's answers on the switching point and the waterfall (18 Nov 2026, verbatim)
+
+From the open-questions sheet (round 15; also Work/incoming/open_questions_2026-11-14/answers_15.md). To apply in tools/text/screenplay_plan.py:
+
+- **Switching point: Medion's pre-battle scene after Syntesis's line** (row 3): Drop the last 3 lines but make a note as this is an actual cut.
+- **Switching point: The two battles one after the other** (row 4): Synbios battle is fought to the end, yes.
+- **Switching point: After Synbios's post-battle scene** (row 5): C, the entire post-battle scene until boarding the train in S1 plays out, and then on the normal fadeout, we go to Medion for his post battle scene omitting the duplicated dialogue.
+- **Waterfall: Synbios's ambush after "flanked"** (row 6): Option A - this can be dropped as it's played from Medion's perspective.
+- **Waterfall: Medion's first interlude (S2 part B)** (row 7): a, part B plays in full since Medion is remote and not actually talking to Synbios, so the overlap is ok. I just realised I forgot to mention what happens with the mid-battle scene (region 2?) which starts "-fuming- What a persistent lot… Our army is being pushed back!" - it should end after Grantack says "The Edmund army appears to be folding under our offensive!" and fadeout back to the Medion battle instead of playing the rest of the scene revealing Edmund revealing himself, which will play from S1 perspective.
+- **Waterfall: "Damned Empire... Set us up..." is not a scene's first dialogue** (row 8): Finish the S2 scene and fadeout after "We're facing annihilation. General, please, we need reinforcements…!", cut the rest of that scene as it will be viewed from S1 perspective, up until just before "Damned Empire". Cut then, and 
