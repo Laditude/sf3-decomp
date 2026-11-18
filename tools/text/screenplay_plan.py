@@ -23,7 +23,12 @@ FILLS = dict(S.FILLS, **{'Chapter end': 'A9D08E'})
 WHO = {'S1': 'Synbios', 'S2': 'Medion', 'S3': 'Julian'}
 REQ = 'the user, 16 Nov 2026'
 CHRONO = 'chrono cut 11 Nov'
+ANS = 'the user, 18 Nov 2026'
 STATE = re.compile(r'^(Flag 0x[0-9A-F]+ (set|cleared)|Music: |\(next scene set|.*\b(joins|leaves the force|receives the)\b)')
+
+
+def norm(t):
+    return re.sub(r'\s+', ' ', re.sub(r'\{[^}]*\}', '', t or '')).strip().lower()
 
 
 class Src:
@@ -166,6 +171,12 @@ QUOTES = [  # the user's quoted lines (16 Nov) -> the translated text's row id
                           'this.'),
     ('S2:X5B210EV:0x917', 'One problem down. ... (the same line in S2\'s scene)'),
     ('S2:X5B210EV:0x918', 'Damned Empire... You set us up...'),
+    ('S2:X5B210EV:0x8E3', '-fuming- What a persistent lot... Our army is being pushed back! (the user, 18 Nov: the scene '
+                          'starts here; "region 2?")'),
+    ('S2:X5B210EV:0x8E5', 'The Edmund army appears to be folding under our offensive! (the user, 18 Nov: the scene ends '
+                          'after this line)'),
+    ('S2:X5B210EV:0x90E', 'We\'re facing annihilation. General, please, we need reinforcements...! (the user, 18 Nov: '
+                          'fade out after it)'),
     ('S2:X5B210EV:0x933', 'Once the Synbios army crosses that suspension bridge, the capital Aspia is noth that much '
                           'farther, is it?'),
 ]
@@ -181,9 +192,15 @@ def switching_point(p):
     p.put('S2', 83, 'first', 'msg:0x8F8')
     p.go('cut', 'CUT after Syntesis\'s "We can barely hear them from here. Let\'s get a little closer.": fade out',
          'S2', target='S2:X5BTL205:0x8F8', args='fade out')
-    p.put('S2', 83, 'msg:0x8F8+', s83.block(pre), plays='skip',
+    p.put('S2', 83, 'msg:0x8F8+', 'msg:0x910', plays='skip',
           why='the rest of Medion\'s pre-battle scene: the confrontation seen from Medion\'s side (the duplicate of S1 '
-              'scene 70\'s), Medion meets Synbios, Uryudo and Syntesis\'s exchange at the end. ' + p.question(1))
+              'scene 70\'s), Medion meets Synbios (answered 18 Nov: dropped)')
+    p.note('ACTUAL CUT (the user, 18 Nov 2026): the next three lines are NOT duplicates, they exist only in S2, and the '
+           'plan drops them anyway: Uryudo "Syntesis... If you\'re afraid, you can hide behind me.", Syntesis "Afraid? '
+           'Me? Pleeease!...", Grantack "You are both plenty brave." (S2 0x911-0x913). Content is lost here, not only '
+           'repeated dialogue.', tag='S2')
+    p.put('S2', 83, 'msg:0x910+', s83.block(pre), plays='skip',
+          why='the last three S2-only lines before Medion\'s battle (an actual cut, not a duplicate)')
     p.note('S2 scene 83\'s other branch (entry 2: after the battle) comes after S1\'s post-battle scene below.', tag='S2')
     p.go('switch', 'SWITCH to Synbios\'s force (S2 is left here: its next part is its battle 5)', 'S1',
          args='S2 resumes at: battle 5 (S2 scene 11) when its turn comes below')
@@ -228,26 +245,40 @@ def switching_point(p):
     p.put('S1', 71, 'first', c1 - 1)
     p.note(f'(Scene 71\'s pre-battle branch ({s71.block(c1) - c1 + 1} rows, the same as scene 70\'s above) does not run: '
            'flag 0x454 is set.)', tag='S1')
-    p.put('S1', 71, c2, 'msg:0x88B')
-    p.note('From here on the 16 Nov request says nothing more. The chrono cut (11 Nov) hands over here: "Conversation '
-           'between Syn/Med outside train from S1 perspective", ">Benetram: All right. Let us all board this train.>", '
-           '"Pre-C1 End Scene as train leaves". ' + p.question(3), tag='S1', plays='?')
-    p.put('S1', 71, 'msg:0x88B+', 'last', plays='?',
-          why='the rest of S1\'s post-battle scene: the walk to the train and the fade; S1\'s own next scene, exit 2, the '
-              'train\'s 3rd car (S1 scene 110), where the chrono cut resumes S1 ("Train"). ' + p.question(3))
-    p.go('switch', 'SWITCH to Medion\'s force (chrono cut: hand-over at Benetram\'s "Alright. Let us all board this '
-         'train.")', 'S2', args='S1 resumes at: S1 110.1', src=CHRONO, plays='?')
-    p.go('go to', 'GO TO S2 scene 83, entry 2: Medion\'s post-battle scene', 'S2', target='S2:83.2', src=CHRONO, plays='?')
+    p.put('S1', 71, c2, 'last')
+    p.note('Answered 18 Nov: S1\'s post-battle scene plays out in full, up to the walk to the train; on its normal fade-out '
+           '(S1\'s exit 2, the train\'s 3rd car, S1 scene 110, waits as S1\'s resume point) the plan goes to Medion.',
+           tag='S1')
+    p.go('switch', 'SWITCH to Medion\'s force (on S1\'s normal fade-out at the train)', 'S2',
+         args='S1 resumes at: S1 110.1', src=ANS)
+    p.go('go to', 'GO TO S2 scene 83, entry 2: Medion\'s post-battle scene, duplicated dialogue omitted', 'S2',
+         target='S2:83.2', src=ANS)
     post = s83.at('text:If arriving by entry 2')
-    p.put('S2', 83, post, 'msg:0x940', plays='?',
-          why='Medion\'s post-battle scene up to Campbell\'s "Let\'s go, Prince Medion.": the conversation the chrono '
-              'cut shows from Synbios\'s side (S1 scene 71 above). ' + p.question(3))
+    last = s83.at('msg:0x940')
+    dup = {norm(r.get('text')) for r in s71.rows[c2:] if r.get('type') == 'Line'}
+    p.note('Rule applied (18 Nov: "omitting the duplicated dialogue"): a Line of S2\'s scene whose text is the same as a '
+           'line of S1 scene 71 above is skipped. S2-only lines up to 0x93A that are a variant of S1\'s or a silent beat '
+           'of Medion\'s ("...") are "?" (QUESTION 3); S2-only lines from 0x93B on play. Staging rows (camera, '
+           'walks, pauses) around a skipped line are kept as they are.', tag='S2')
+    st = []
+    for r in s83.rows[post:last + 1]:
+        v = ''
+        if r.get('type') == 'Line':
+            t = norm(r.get('text'))
+            if t in dup and re.search(r'\w', t): v = 'skip'
+            elif int(r['msg'], 16) <= 0x93A: v = '?'
+        st.append(v)
+    i = 0
+    while i < len(st):
+        j = i
+        while j + 1 < len(st) and st[j + 1] == st[i]: j += 1
+        p.put('S2', 83, None, None, plays=st[i], rows=s83.rows[post + i:post + j + 1])
+        i = j + 1
     ce = chapter_end_rows(s83, '0x941', '0x941')
-    p.put('S2', 83, 'msg:0x940+', ce[0] - 1, plays='?',
-          why='the train leaves (the chrono cut\'s "Pre-C1 End Scene as train leaves"). ' + p.question(3))
+    p.put('S2', 83, 'msg:0x940+', ce[0] - 1)
     p.row('Chapter end', 'CHAPTER END (S2\'s own, as in S2): the summary window, then the chapter-end screen (the force '
           'healed, saving offered: flag 0x119)', tag='S2', call='chapter end', args='summary 0x941; heal; save',
-          src='S2\'s own', plays='?')
+          src='S2\'s own', plays='?', notes='Kept as S2\'s own for now: ' + p.question(3))
     p.put('S2', 83, ce[0], ce[1], plays='?')
     p.put('S2', 83, ce[1] + 1, 'last', plays='?')
     p.note('After: S2 goes on at Anafect West Plains (S2 scene 96, its exit 2), as the chrono cut ("Anafect").', tag='S2')
@@ -268,10 +299,11 @@ def waterfall(p):
     cut1 = p.go('cut', 'CUT after Dantares\'s "The gods! We\'ve been flanked!": fade out. The battle ENDS here; its end '
                 'state is kept for its continuation (S1 +1 below)', 'S1', target='S1:X5BTL115:0x873',
                 args='fade out; keep state')
-    p.put('S1', 20, 'msg:0x873+', s20.block(ev_reinf), plays='?',
+    p.put('S1', 20, 'msg:0x873+', s20.block(ev_reinf), plays='skip',
           why='the rest of S1\'s ambush: Medion\'s arrival seen from Synbios\'s side, up to Benetram\'s "We appreciate '
-              'your help, Prince Medion... Seize this opportunity!" (S2\'s interlude below has the same from Medion\'s '
-              'side). Flag 0x280 (set when this ends) is what S1\'s bridge scene needs. ' + p.question(4))
+              'your help, Prince Medion... Seize this opportunity!" (answered 18 Nov: dropped, it is played from '
+              'Medion\'s perspective; but see QUESTION 14: part B now stops before Medion\'s arrival). Flag 0x280 (set '
+              'when this ends) is what S1\'s bridge scene needs: QUESTION 11.')
     p.go('switch', 'SWITCH to Medion\'s force', 'S2', args='S1 resumes at: S1 +1 (battle 15, part 2)')
     p.go('go to', 'GO TO S2 scene 102, Ambushing Edmund\'s Army, from its start: Medion\'s pre-battle-10 scene (his force '
          'sees the Synbios army and Edmund\'s trap; first dialogue Zero\'s "Th-They\'re in perfect position to ambush '
@@ -291,29 +323,45 @@ def waterfall(p):
            '0x10B, the next scene 102.1 and returns 61; scene 102 sets flag 0x109 and scene 16 entry 0): first when his '
            'force reaches region 3 (flag 0x213): part B below; then when it reaches region 7, the end of the map (flag '
            '0x217), a round later, or when Edmund is at 1 HP after an action: part C.)', tag='S2')
-    p.go('go to', 'S2\'s own: from the battle to scene 102, part B (region 3: flag 0x213); the battle waits in memory',
-         'S2', target='S2:102.1', args='on: S2 region 3; the battle waits (flag 0x10B, result 61)', src='S2\'s own',
-         plays='?')
-    p.put('S2', 102, other, b, plays='?')
+    p.go('go to', 'S2\'s own: from the battle to scene 102, part B (the user wrote "region 2?"; the code: region 3, flag '
+         '0x213; the battle waits in memory). ' + p.question(15), 'S2', target='S2:102.1',
+         args='on: S2 region 3; the battle waits (flag 0x10B, result 61)', src='S2\'s own')
+    p.put('S2', 102, other, b)
     bend = s102.block(b)
     i_trap = s102.at('msg:0x8E6'); i_arr = s102.at('msg:0x8FC'); i_end = s102.at('msg:0x90A')
-    p.put('S2', 102, b + 1, i_trap - 1, plays='?',
-          why='part B, Edmund\'s soldiers falter (only in S2). ' + p.question(5))
-    p.put('S2', 102, i_trap, i_arr - 1, plays='?',
-          why='part B, Garzel\'s trap and Edmund\'s demands seen from Medion\'s side: the same exchange S1 showed above up '
-              'to "flanked". ' + p.question(5))
-    p.put('S2', 102, i_arr, i_end - 1, plays='?',
-          why='part B, Medion\'s arrival from his side (S1\'s version is above, undecided). ' + p.question(5))
-    p.put('S2', 102, i_end, bend, plays='?', why='part B\'s end (only in S2); then flag 0x109 and back to the battle. '
-          + p.question(5))
+    p.put('S2', 102, b + 1, i_trap - 1)
+    cut_b = p.go('cut', 'CUT after Grantack\'s "The Edmund army appears to be folding under our offensive!": fade out, back '
+                 'to Medion\'s battle (the user, 18 Nov). Part B starts with the soldier\'s "-fuming- What a persistent '
+                 'lot... Our army is being pushed back!"', 'S2', target='S2:X5B210EV:0x8E5', args='fade out', src=ANS)
+    j = bend
+    while not (s102.rows[j].get('text') or '').startswith('Music fades out'): j -= 1
+    p.put('S2', 102, i_trap, j - 1, plays='skip',
+          why='the rest of part B: Garzel\'s trap and Edmund revealing himself (the same exchange S1 shows up to '
+              '"flanked": it plays from S1\'s perspective), then Medion\'s arrival and the two closing lines (only in S2). '
+              'Answered 18 Nov: the scene ends after Grantack\'s line. Medion\'s arrival now plays nowhere: ' + p.question(14))
+    p.put('S2', 102, j, bend)
     p.go('go to', 'S2\'s own: back to Medion\'s battle (scene 16 entry 0 under flag 0x109: no deployment, the turn order '
          'kept; nothing else used the battle in between, so S2\'s own way is enough here)', 'S2', target='S2:16.0',
-         args='fade in; flag 0x109 (the battle resumed)', src='S2\'s own', plays='?')
+         args='fade in; flag 0x109 (the battle resumed)', src='S2\'s own')
     cut2 = p.go('cut', 'CUT Medion\'s battle when his force reaches the end of the map (where S2 leaves it for part C: '
                 'region 7, flag 0x217, or Edmund at 1 HP). The battle ENDS here; its end state is kept for its '
-                'continuation (S2 +2 below). Instead of part C, Synbios\'s battle goes on', 'S2', target='S2:scene16',
+                'continuation (S2 +2 below). Part C\'s two soldier lines play first, then Synbios\'s battle goes on', 'S2', target='S2:scene16',
                 args='fade out; keep state; on: S2 region 7 (or Edmund at 1 HP)')
-    p.go('switch', 'SWITCH to Synbios\'s force', 'S1', args='S2 resumes at: scene 102 part C (S2\'s own next scene here)')
+    p.go('go to', 'GO TO S2 scene 102, part C (S2\'s own next scene at this trigger): the two soldiers', 'S2',
+         target='S2:102.1', args='fade in', src='S2\'s own')
+    p.put('S2', 102, c - 1, c)
+    i_damn = s102.at('msg:0x918')
+    i_shot = i_damn
+    while (s102.rows[i_shot - 1].get('text') or '')[:6] in ('Camera', 'Pause ', '(waits', 'NPC (s'): i_shot -= 1
+    i_ann = s102.at('msg:0x90E')
+    p.put('S2', 102, c + 1, i_ann + 1)
+    cut_c = p.go('cut', 'CUT after the soldier\'s "We\'re facing annihilation. General, please, we need reinforcements...!": '
+                 'fade out (the user, 18 Nov). The scene ENDS here; its end state is kept for its continuation (S2 +1 '
+                 'below)', 'S2', target='S2:X5B210EV:0x90E', args='fade out; keep state', src=ANS)
+    p.put('S2', 102, i_ann + 2, i_shot - 1, plays='skip',
+          why='the rest of part C up to just before "Damned Empire": General Edmund\'s lines and Garzel\'s and his fall '
+              'from the bridge, up to Garzel\'s "One problem down". Answered 18 Nov: cut, it is viewed from S1\'s perspective')
+    p.go('switch', 'SWITCH to Synbios\'s force', 'S1', args='S2 resumes at: S2 +1 (part C from "Damned Empire")')
     new_row(p, 'S1', 1, 'Battle', 'Suspension Bridge: battle 15, part 2', 20, cut1,
             'the battle file of scene 20 (same X1, text, map, sheet), battle id 0xF; it ends after Garzel\'s "One '
             'problem down"')
@@ -327,20 +375,15 @@ def waterfall(p):
                 target='S1:X5BTL115:0x88A', args='fade out; keep state')
     p.put('S1', 20, 'msg:0x88A+', s20.block(i_bridge))
     p.go('switch', 'SWITCH to Medion\'s force', 'S2', args='S1 resumes at: S1 +2 (battle 15, part 3)')
-    p.go('go to', 'GO TO S2 scene 102, part C (S2\'s own next scene at this trigger)', 'S2', target='S2:102.1',
-         args='fade in', src='S2\'s own')
-    p.put('S2', 102, c - 1, c)
-    i_damn = s102.at('msg:0x918')
-    i_shot = i_damn
-    while (s102.rows[i_shot - 1].get('text') or '')[:6] in ('Camera', 'Pause ', '(waits', 'NPC (s'): i_shot -= 1
-    p.put('S2', 102, c + 1, i_shot - 1, plays='?',
-          why='part C up to "Damned Empire": two Edmund soldiers, then Edmund\'s fall from the bridge and Garzel\'s "One '
-              'problem down" from Medion\'s side (the duplicate of S1\'s bridge scene above). ' + p.question(6))
     new_row(p, 'S2', 1, 'Scene', 'Ambushing Edmund\'s Army: part C from "Damned Empire... Set us up..." (the user\'s '
             'line, fading in at the camera move before it). It is not the first dialogue of part C: ' + p.question(6),
-            102, None, 'scene 102\'s file with part C started at that camera move: its set-up is the state the rows '
-            'above leave (Edmund gone, Garzel\'s place, music 0x19), shown without them', plays='?')
-    p.put('S2', 102, i_shot, s102.block(c))
+            102, cut_c, 'scene 102\'s file with part C started at that camera move: its set-up is the state the rows '
+            'before it leave (Edmund gone, Garzel\'s place, music 0x19)', plays='?')
+    p.note('OPEN: the user\'s answer of 18 Nov stops mid-sentence ("... up until just before \'Damned Empire\'. Cut then, '
+           'and"). Assumed: S2 comes back after S1\'s bridge scene and plays from the camera move before "Damned Empire" '
+           '(the 16 Nov request). The rows from here to the end of part C stay "?" until answered. ' + p.question(6),
+           tag='S2', plays='?')
+    p.put('S2', 102, i_shot, s102.block(c), plays='?')
     p.note('Part C ends as in S2: flag 0x856 set and back to battle 10 (flag 0x109, scene 16 entry 0). Synbios\'s battle '
            'used the battle memory in between, so Medion\'s battle comes back as a new row (S2 +2) that restores its '
            'kept state, not through S2\'s own hold.', tag='S2')
@@ -400,49 +443,23 @@ def waterfall(p):
 
 # ----------------------------------------------------------------------------------------------- questions
 QUESTIONS = [  # (section, item, scenario, known, assumption, questions)
-    ('Switching point', 'Medion\'s pre-battle scene after Syntesis\'s line', 'S2',
-     'S2 scene 83 goes on after "We can barely hear them..." with the confrontation from Medion\'s side (S2 0x8F9-0x910: '
-     'the duplicate of S1 scene 70\'s), then three lines only S2 has: Uryudo "Syntesis... If you\'re afraid, you can hide '
-     'behind me.", Syntesis "Afraid? Me? Pleeease!...", Grantack "You are both plenty brave." (0x911-0x913).',
-     'All of it dropped (shown struck through).',
-     '1. Drop it all, or keep the last three lines (Uryudo, Syntesis, Grantack) before Medion\'s battle starts?'),
-    ('Switching point', 'The two battles one after the other', 'S1, S2',
-     'Synbios\'s battle 8 ends when the border guard captain falls (with every boss down the battle is won); Medion\'s '
-     'battle 5 then starts fresh (deployment). No battle is held, so this sync battle needs no suspend.',
-     'The 11 Nov note "Perspective switches per turn" is replaced by this order.',
-     '2. Confirm: Synbios\'s battle is fought to its end first, then Medion\'s from its start?'),
-    ('Switching point', 'After Synbios\'s post-battle scene', 'S1, S2',
-     'The 16 Nov request ends at "go to Synbios\'s B8 post-battle scene". The chrono cut (11 Nov) hands over at '
-     'Benetram\'s "Alright. Let us all board this train." to S2: "Pre-C1 End Scene as train leaves". S2\'s post-battle '
-     'scene (83 entry 2) holds the conversation again from Medion\'s side (0x920-0x940), then the train leaves and S2\'s '
-     'chapter 1 end (summary 0x941); S1\'s scene goes on with the walk to the train and its exit to the train\'s 3rd car.',
-     'Shown as "?" rows: S1 cut after Benetram\'s line; S2\'s conversation dropped; S2 from Campbell\'s "Let\'s go, '
-     'Prince Medion." departure, the train leaving and S2\'s chapter end.',
-     '3. (a) As shown; (b) S2\'s whole post-battle scene plays; (c) S1\'s scene plays to its end too (the walk to the '
-     'train) before the hand-over. And is S2\'s chapter 1 end kept here?'),
-    ('Waterfall', 'Synbios\'s ambush after "flanked"', 'S1',
-     'S1\'s ambush goes on after Dantares\'s line with Medion\'s arrival from Synbios\'s side (S1 0x874-0x881: Garzel '
-     '"What\'s this, General Edmund?" ... Medion "Leave Edmund\'s main forces to me..." ... Benetram "We appreciate your '
-     'help, Prince Medion... Seize this opportunity!"). S2\'s first interlude has the same from Medion\'s side.',
-     'Not decided ("?").',
-     '4. (a) Drop it (Medion\'s arrival seen only from his side); (b) play it when Synbios\'s battle resumes, before he '
-     'reaches the bridge; (c) play it instead of S2\'s version.'),
-    ('Waterfall', 'Medion\'s first interlude (S2 part B)', 'S2',
-     'In S2 battle 10, when Medion\'s force reaches region 3 (before the end of the map), S2 leaves the battle for scene 102 '
-     'part B: Edmund\'s soldiers falter (0x8E3-0x8E5, only in S2), Garzel\'s trap and Edmund\'s demands (0x8E6-0x8FB: what '
-     'S1 just showed up to "flanked"), Medion\'s arrival (0x8FC-0x909), two closing lines (0x90A-0x90C, only in S2). '
-     'Your description goes from Medion\'s pre-battle scene to the end-of-map trigger.',
-     'Not decided ("?").',
-     '5. (a) Part B plays in full; (b) only what Synbios\'s side did not show (0x8E3-0x8E5 and 0x8FC-0x90C), picking up '
-     'where "flanked" cut; (c) dropped.'),
-    ('Waterfall', '"Damned Empire... Set us up..." is not a scene\'s first dialogue', 'S2',
-     'Part C of S2 scene 102 starts with two Edmund soldiers ("It\'s no use Edmund army...", "We\'re facing '
-     'annihilation...") and Edmund\'s bridge scene up to Garzel\'s "One problem down" (the duplicate of S1\'s), then the '
-     'camera moves to the soldier for "Damned Empire... Set us up...". There is no fade between them.',
-     'Shown: start at the camera move before the line; the rows before it "?".',
-     '6. (a) Start mid-scene at that camera move (the skipped rows\' staging applied unseen: Edmund gone, music 0x19); '
-     '(b) play part C from its start (the bridge again from Medion\'s side); (c) the soldiers\' two lines, then '
-     '"Damned Empire" (Edmund\'s bridge lines dropped).'),
+    ('Switching point', 'Medion\'s post-battle scene (S2 scene 83, entry 2) with the duplicates omitted', 'S2',
+     'Answered 18 Nov: S1\'s post-battle scene plays in full, then on its fade-out Medion\'s plays without the duplicated '
+     'dialogue. S2\'s version is not the same conversation line for line: Medion is silent ("...!") where S1\'s Medion '
+     'speaks, a few lines differ in wording (0x920, 0x92B, 0x92F), and 0x93B-0x940 exist only in S2 (Campbell\'s remark, '
+     'Grantack, Syntesis and Uryudo on the route to Anafect, Campbell "Let\'s go, Prince Medion.").',
+     'Exact duplicates skipped; S2-only lines from 0x93B play; the variants and Medion\'s silent beats before 0x93B are '
+     '"?"; S2\'s chapter 1 end stays as S2\'s own ("?").',
+     '3. (a) Which of the "?" lines (variants of S1\'s, Medion\'s silent "..." beats) stay, and does the staging around a '
+     'skipped line stay? (b) Is S2\'s chapter 1 end kept here, after the omitted conversation?'),
+    ('Waterfall', '"Damned Empire... Set us up..." after the cut', 'S2',
+     'Answered 18 Nov: part C plays its two soldier lines and fades out after "We\'re facing annihilation. General, '
+     'please, we need reinforcements...!"; the rest (Edmund\'s bridge scene, played from S1\'s perspective) is cut, up '
+     'to just before "Damned Empire". Your answer then reads "Cut then, and" and stops.',
+     'S2 comes back after S1\'s bridge scene (Garzel\'s "One problem down"), fading in at the camera move before '
+     '"Damned Empire", as on 16 Nov; its rows are "?".',
+     '6. How does the sentence go on after "Cut then, and ..."? (Where does Medion\'s part C pick up, and with what '
+     'transition?)'),
     ('Waterfall', 'A battle won before its switch point', 'S1, S2',
      'The plan waits for triggers: Medion\'s force reaching the end of its map, Synbios\'s reaching the bridge\'s middle. '
      'S2 already keeps Edmund alive for its trigger (part C plays when he is at 1 HP after an action). In S1, could '
@@ -491,6 +508,21 @@ QUESTIONS = [  # (section, item, scenario, known, assumption, questions)
      '0x85D), not in a scene.',
      'S1 scene 70 from its start (your convention: a named line is its scene\'s first dialogue).',
      '13. Confirm (only if you meant another scene).'),
+    ('Waterfall', 'Medion\'s arrival (S2 part B, after Grantack)', 'S1, S2',
+     'Answered 18 Nov: S1\'s scene after "flanked" is dropped ("played from Medion\'s perspective"), and Medion\'s '
+     'part B now ends after Grantack\'s "The Edmund army appears to be folding under our offensive!" ("the rest ... will '
+     'play from S1 perspective"). Medion\'s arrival (Garzel "What\'s this, General Edmund?", Edmund "Where are the '
+     'rest?", Medion, Benetram "Seize this opportunity!", then two closing lines of the soldier and Grantack: S2 '
+     '0x8FC-0x90C) is in both cuts, so it plays nowhere.',
+     'Dropped in both places, as the answers read.',
+     '14. Is that wanted, or does Medion\'s arrival (0x8FC-0x909, perhaps with the closing lines) play somewhere: as S1\'s '
+     'scene after "flanked", or as the end of S2\'s part B? (Flag 0x280 and the part B end state are kept either way.)'),
+    ('Waterfall', 'The scene that starts "-fuming- What a persistent lot..."', 'S2',
+     'You wrote "region 2?". In the code this is the start of S2 scene 102 part B, played when Medion\'s force reaches '
+     'region 3 (flag 0x213); region 2 triggers nothing in this battle that was found.',
+     'The same scene: part B, ended after Grantack\'s line.',
+     '15. Confirm it is this scene (the one that begins with the soldier\'s "-sweating- What a persistent lot... Our '
+     'army is being pushed back!" in the translated text).'),
 ]
 
 
