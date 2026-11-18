@@ -388,16 +388,24 @@ class Run:
 
 def strip_seen(h):
     """the Turn order strip's window frame at the bottom of the picture (calibrated on known frames: a column of pure black
-    at x 10-11 and the tan frame at x 312-323, each over >= 25 of the rows 176-213; a status page or a message window gives only one)"""
+    at x 10-11 and the tan frame at x 312-323, each over >= 25 of the rows 176-213; a status page or a message window gives only one).
+    17 Nov 2026: the window is as wide as the units it shows (x 35-297 with 11, 82-250 with 6), and a map's colour offset
+    tints it (row 11 X1BTL308: black (4, 6, 3), tan (174, 153, 119)); the fixed columns and exact colours missed the open strip
+    in 107 of the nightly's 174 probes. Now: each channel within 8, and a tan frame side in each half of the picture (a
+    column tan over >= 25 of the rows 176-213 and over at most 2 of the rows 150-171: no taller window), black beside it"""
     data, w, hh, pitch = h.frame
     if w < 324 or hh < 214: return False
+    if h.pixfmt != 1: return False
     def px(x, y):
         o = y * pitch + x * 4
-        return (data[o + 2], data[o + 1], data[o]) if h.pixfmt == 1 else None
-    if h.pixfmt != 1: return False
-    black = sum(1 for y in range(176, 214) if px(10, y) == (0, 0, 0) or px(11, y) == (0, 0, 0))
-    tan = sum(1 for y in range(176, 214) if any(px(x, y) == (176, 152, 120) for x in range(312, 324)))
-    return black >= 25 and tan >= 25
+        return (data[o + 2], data[o + 1], data[o])
+    def near(p, c): return all(abs(a - b) <= 8 for a, b in zip(p, c))
+    TAN, BLACK = (176, 152, 120), (0, 0, 0)
+    sides = []
+    for x in range(1, w - 1):
+        if sum(1 for y in range(176, 214) if near(px(x, y), TAN)) >= 25 and sum(1 for y in range(150, 172) if near(px(x, y), TAN)) <= 2:
+            if sum(1 for y in range(176, 214) if near(px(x - 1, y), BLACK) or near(px(x + 1, y), BLACK)) >= 25: sides.append(x)
+    return any(x < w // 2 for x in sides) and any(x >= w // 2 for x in sides)
 
 
 def enter(h, blob, row, fdata):
