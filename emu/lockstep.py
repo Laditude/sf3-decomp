@@ -109,11 +109,20 @@ def runs(offsets, gap=0):
     return out
 
 
+def cpu_live(h):
+    """the words of both CPUs' PC, PR and R0-R15 (relink_norm.cpu_words, the save state's SH-2 sections): a function
+    one points into was saved inside (a leaf callee keeps its return address in PR only, no stack word). 19 Nov 2026,
+    as system_lockstep.install_packed (e4a28c9). Empty for a host without the state (a test double)."""
+    if not hasattr(h, 'state_bytes'): return set()
+    import relink_norm
+    return relink_norm.cpu_words(h)
+
+
 def install(h, base, module, orig, plan=None):
     """write the module's replaced code (the ranges where it differs from the original, 64-byte gaps merged) where
     the state holds the original: a module partly overwritten in the state (X013's first 4 KB during combat in
     GS-9203_V1.001.state7, reloaded afterwards) keeps the bytes that aren't its own. A function that a word on the
-    master stack points into stays the original: the state was saved inside it (a message waiting for frames,
+    master stack, or either CPU's PC, PR or R0-R15, points into stays the original: the state was saved inside it (a message waiting for frames,
     GS-9203_V1.001.state6 inside X013 0x060810B8), and its return addresses only fit the original's code. Only that
     function (from the disassembler's start before the word to the next): a resident module such as X002, almost all
     replaced, is one merged range, and its main loop is on the stack in every state (27 Oct 2026). Returns the
@@ -123,6 +132,7 @@ def install(h, base, module, orig, plan=None):
     ranges = diff_ranges(module, orig)
     stack = h.read(STACK[0], STACK[1] - STACK[0])
     live = {int.from_bytes(stack[k:k + 4], 'big') for k in range(0, len(stack), 4)}
+    live |= cpu_live(h)
     hits = sorted(w - base for w in live if 0 <= w - base < len(orig))
     keep = []                                      # [start, end) of functions left original, module offsets
     if hits:
@@ -163,7 +173,7 @@ def slot_ranges(module, orig, base, funcs):
 def install_funcs(h, base, module, orig, funcs, plan=None):
     """install() for a packed hybrid (packed_funcs(); 8 Nov 2026, the scene files), a function's slot at a time: a
     moved function's code sits in another function's slot, so the slots left original are told as install()'s keep
-    (each [start, end) of a slot): the functions a master-stack word points into (the state saved inside: return
+    (each [start, end) of a slot): the functions a master-stack word or either CPU's PC, PR or register points into (the state saved inside: return
     addresses only fit the original's code), those whose slot RAM doesn't hold as the original, and then every
     function whose code is in a slot left original (its slot would jump to the original's code there), until none
     more. The ranges are the slots that differ, each whole (no gaps merged: a merged range could take in a kept
@@ -176,6 +186,7 @@ def install_funcs(h, base, module, orig, funcs, plan=None):
         return funcs[i][0] if i >= 0 and x < funcs[i][1] else None
     stack = h.read(STACK[0], STACK[1] - STACK[0])
     live = {int.from_bytes(stack[k:k + 4], 'big') for k in range(0, len(stack), 4)}
+    live |= cpu_live(h)
     ram = h.read(base, len(orig))
     saved = {holder(w) for w in live} - {None}
     ok = {a for a, end, at, n in funcs if a not in saved and ram[a - base:end - base] == orig[a - base:end - base]}
