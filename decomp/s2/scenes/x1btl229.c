@@ -442,7 +442,9 @@ ORIG(0x06061668) void f_06061668(void)
  * guest entry is his and fields him, and hook 27 (f_06061668) puts the list on the stand-ins from its second entry on.
  * Eldar (9) comes next when he is in the reserve, as in S2 (the user, 17 Nov 2026: "Keep priority for Eldar"). The
  * others are taken lowest level first, a promoted character's (class +0x78 above 31, X002 export 37's rule) counted
- * as its level (+0x13) + 11 (the user, 17 Nov 2026: "Count promotion as a +11"); a tie goes by id, as S2's order. A
+ * as its level (+0x13) + 11, a twice-promoted one's (class above 71, the Innovator tier) + 32 (the user, 17 Nov 2026:
+ * "Count promotion as a +11"; 19 Nov 2026: "It should be 32, Innovator requires level 20 to promote."); a tie goes by id,
+ * as S2's order. A
  * stand-in no one takes fights as the monster it is (S2's). The list is made once a battle: S3's engine gives any
  * character EXP, so a guest's level can change during the battle, and the end slots' weapon restore (f_0605E7CC)
  * calls this again to find whose weapon each saved one is. Flag byte 0x280 is cleared when the battle's scene starts (X002's area flags; kept for a
@@ -463,8 +465,8 @@ ORIG(0x06061850) void f_06061850(void)
     k = x002_force_nibble_get(i << 2);
     if (((k & 8) == 0) || ((k & 7) != 1) || (i == 1)) continue;
     rec = (u8 *)x002_get_unit_record(i);
-    /* key: the level (+ 11 promoted) << 6, + id + 1; Eldar's 0, first */
-    k = (i == 9) ? 0 : ((rec[0x13] + ((rec[0x78] > 31) ? 11 : 0)) << 6) + i + 1;
+    /* key: the level (+ 11 promoted, + 32 twice promoted) << 6, + id + 1; Eldar's 0, first */
+    k = (i == 9) ? 0 : ((rec[0x13] + ((rec[0x78] > 71) ? 32 : ((rec[0x78] > 31) ? 11 : 0))) << 6) + i + 1;
     for (j = n; (j > 0) && (key[j - 1] > k); j--) key[j] = key[j - 1];
     key[j] = (short)k;
     n++;
