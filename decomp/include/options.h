@@ -360,6 +360,13 @@
 #define OPT_FIX_DEAD_GUESTS_LIST 0
 #endif
 
+/* 1ST 0x060146C4 (s1st_debug_mark, called by X013, X014, X027, X044, X046 and X048): the debug text layer's clear (a
+ * fill of VDP2 0x25E58000 with the zero word at 0x06021974) covers 32 rows (0x1000 bytes), as the Premium Disc's 0x06014698
+ * does, not 28 (0xE00): the layer's last four rows are cleared too. Catalog pd-text-layer-rows */
+#ifndef OPT_FIX_TEXT_LAYER_ROWS
+#define OPT_FIX_TEXT_LAYER_ROWS 0
+#endif
+
 /* X013 0x0608030C (x013_snapshot): a party unit's record +0x9A (the barrier / status modifier byte) is cleared at
  * every snapshot and takes no boss rule, as the PD does (units with an id up to 127); the original never resets it.
  * Catalog pd-party-status-nibbles */

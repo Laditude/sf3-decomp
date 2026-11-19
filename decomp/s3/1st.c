@@ -2621,10 +2621,12 @@ ORIG(0x0601464C) void s1st_direction(s32 *a, s32 *b, s32 *out)
     out[2] = dz * q;
 }
 
-/* the debug text layer cleared (SGL's DMA from 0x06021974, 0xE00 bytes) */
+/* the debug text layer cleared: SGL's DMA (0x0600DEDC, the SH-2's own DMAC) with mode 10, a fixed source (the zero word
+ * at 0x06021974) written over 28 rows of 128 bytes, 0xE00 bytes; OPT_FIX_TEXT_LAYER_ROWS: 32 rows, 0x1000 bytes, as the
+ * Premium Disc's 0x06014698 does */
 ORIG(0x060146C4) void s1st_debug_mark(void)
 {
-    s1st_dma(0x06021974, s1st_text_cell(0, 0), 0xE00, 10);
+    s1st_dma(0x06021974, s1st_text_cell(0, 0), OPT_FIX_TEXT_LAYER_ROWS ? 0x1000 : 0xE00, 10);
 }
 
 /* the stack area 0x060F7000-0x060FF5FF marked every 256 bytes (0x19670704), for the stack check */
