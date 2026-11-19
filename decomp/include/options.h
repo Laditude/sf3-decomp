@@ -68,8 +68,9 @@
  * story flags, so a battle id need only be unique within its bank. The active bank's are the live ones (every reader and
  * writer unchanged: X007's battle end, the scene C's flag tests, the Bestiary, X002); the scenario layer (banks.c
  * slot_switch) swaps them at a bank switch with the story flags, in one slot per inactive bank (the active bank's
- * story slot dropped). 1: won flags per bank, the rounds table shared (a slot 400 bytes: the layer's state 333 bytes
- * smaller); 2: both per bank (a slot 528 bytes: 52 bytes larger). Only the layer's build reads it. An Extension: in no
+ * story slot dropped; the game-state bytes +0x100..+0x103 in the slot too). 1: won flags per bank, the rounds table
+ * shared (a slot 404 bytes: the layer's state 336 bytes smaller); 2: both per bank (a slot 532 bytes: 48 bytes larger;
+ * too large for the PD Standalone's layer). Only the layer's build reads it. An Extension: in no
  * preset */
 #ifndef OPT_BANK_BATTLES
 #define OPT_BANK_BATTLES 0
