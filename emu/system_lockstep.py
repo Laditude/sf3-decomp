@@ -21,7 +21,9 @@ Packed modules (build_modules.py --pack, whose manifest lists each function's sl
 installed function by function (install_packed): a moved function's code sits in another function's slot, so where
 a slot stays original (saved inside: a master-stack word or either CPU's PC, PR or register in it; or not the
 original in RAM) the functions whose code it holds stay original too ("left original with them"). A module the game loads during the run goes in once the whole load is in (Mod.loaded():
-RAM equal to the file, lockstep.py's rule; 9 Nov 2026: X014 streams in over 15 frames and went in half-loaded); one
+RAM equal to the file, lockstep.py's rule, and no read into its area left in 1ST's load queue; 9 Nov 2026: X014
+streams in over 15 frames and went in half-loaded; 19 Nov 2026: X012 equal to its file 3 frames before its read
+ended, the rest of the read wrote the original over part of the C, base_lockstep states 17, 18, 20, 21); one
 seen loading but never equal to the file is reported ("loaded but never installed").
 Relinked modules (tools/decomp/relink_modules.py, 11 Nov 2026: manifest entries with "relinked"; --modules
 Work/decomp_build/S3/modules_relinked) go in whole (emu/relink_norm.py install()): their functions sit at other
@@ -53,6 +55,23 @@ STATES = os.path.join(WORK, 'runs', 'scenes')
 MODULES = os.path.join(WORK, 'decomp_build', 'S3', 'modules')
 
 
+LOAD_QUEUE = 0x06024400                          # 1ST's load queue (ENGINE_NOTES "1ST's load queue"): 16 entries of
+                                                 # 32 bytes {file, address, sector offset, bytes, callback, argument,
+                                                 # status (2 queued, 1 reading, 0 done), ?}
+
+
+def loading(h, base, size):
+    """a read into [base, base + size) still queued or under way in 1ST's load queue (19 Nov 2026, Mod.loaded())"""
+    q = h.read(LOAD_QUEUE, 32 * 16)
+    for i in range(16):
+        e = q[32 * i:32 * i + 32]
+        addr = int.from_bytes(e[4:8], 'big') & 0x0FFFFFFF
+        n, st = int.from_bytes(e[12:16], 'big'), int.from_bytes(e[24:28], 'big')
+        if st and addr and addr < base + size and base < addr + max(n, 1):
+            return True
+    return False
+
+
 class Mod:
     def __init__(self, name, base, orig, hyb, funcs=None):
         self.name, self.base, self.orig, self.hyb = name, base, orig, hyb
@@ -65,12 +84,21 @@ class Mod:
         return bool(self.probes) and all(h.read(self.base + i, 1)[0] == b for i, b in self.probes)
 
     def loaded(self, h):
-        """a load from the disc finished: the whole module equal to the file (lockstep.py's reload rule). The game
-        streams a module in over several frames (9 Nov 2026: X014 from frame 110 to 124 on X1BTL301's load state,
-        ~2 KB a frame); the six probes matched at frame 114, and even every byte the install changes matched at 115
-        (the area held an older copy of X014), so the C went in and the rest of the load wrote original code over it:
-        the combat scene hung at its start (frame ~818). Written at 124, the run follows the original."""
-        return h.read(self.base, len(self.orig)) == self.orig
+        """a load from the disc finished: the whole module equal to the file (lockstep.py's reload rule) and no read
+        into its area left in 1ST's load queue (loading()). The game streams a module in over several frames (9 Nov
+        2026: X014 from frame 110 to 124 on X1BTL301's load state, ~2 KB a frame); the six probes matched at frame
+        114, and even every byte the install changes matched at 115 (the area held an older copy of X014), so the C
+        went in and the rest of the load wrote original code over it: the combat scene hung at its start (frame
+        ~818). Written at 124, the run follows the original.
+        19 Nov 2026: equal to the file is not enough either: the read may still be running. The user's state 20 (a
+        battle, X022 resident at 0x06070000) loads X012 there twice (file 0x1CE, 0xBAD8 bytes; its queue entry
+        reading until frames 1220 and 1423). Both times RAM equalled the file 3-4 frames before the read ended (the
+        part still to come already held X012's original), the C went in (frames 1217 and 1421), and the rest of the
+        read wrote the original over 8,000-10,000 of its bytes: X012 ran half C, half original, and at frame 1477
+        the master CPU went to 0x060BA000 (PC and PR: X007's cost map, x012_ai_turn's argument) and stopped in 1ST's
+        illegal-instruction screen (0x06010610): base_lockstep's "falls behind and stays behind". Put in once the
+        queue has no read into the area (frames 1221 and 1424), X012 alone runs as the original does."""
+        return h.read(self.base, len(self.orig)) == self.orig and not loading(h, self.base, len(self.orig))
 
     def note_installed(self, h):
         """probes for a reload: bytes the install wrote (RAM now the hybrid's, not the original's). 9 Nov 2026: the
@@ -173,7 +201,7 @@ def play(h, blob, frames, freeze, mods, scene, shots=None):
         for m in mods:                           # resident as the state loads (its data no longer the file's)
             m.inst_probes = []
             m.rl_retry, m.rl_ever, m.rl_loaded = None, False, False
-            if m.original_there(h):
+            if m.original_there(h) and not loading(h, m.base, len(m.orig)):   # saved mid-load: in once it ends
                 if getattr(m, 'rl', None) is not None: m.rl_loaded = m.loaded(h)
                 put(m, m.base)
             if getattr(m, 'rl', None) is not None: m.rl_res = m.rl.resident(h)

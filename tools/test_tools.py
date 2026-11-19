@@ -227,6 +227,29 @@ def _():
     assert h.read(0x06001000, 0x40) == hyb[:0x40] and h.read(0x06001040, 0x40) == orig[0x40:]
 
 
+@case('system_lockstep: a module equal to its file is not loaded while 1ST\'s load queue still reads into its area')
+def _():
+    # 19 Nov 2026: the user's state 20 reloads X012 (file 0x1CE, 0xBAD8 bytes to 0x06070000); RAM equalled the file
+    # 3 frames before the read ended, the C went in and the rest of the read wrote the original over part of it
+    import system_lockstep as sy
+    class Host:
+        def __init__(self): self.m = {}
+        def read(self, a, n): return bytes(self.m.get(a + i, 0) for i in range(n))
+        def write(self, a, d): self.m.update((a + i, b) for i, b in enumerate(d))
+    orig = bytes(range(0x80))
+    m = sy.Mod('T', 0x06070000, orig, bytes(0xFF - b for b in orig), [])
+    h = Host(); h.write(0x06070000, orig)
+    entry = lambda addr, n, st: b''.join(x.to_bytes(4, 'big') for x in (0x1CE, addr, 0, n, 0, 0, st, 0))
+    h.write(sy.LOAD_QUEUE + 32 * 3, entry(0x06070000, 0xBAD8, 1))          # reading
+    assert not m.loaded(h) and sy.loading(h, 0x06070000, 0x80)
+    h.write(sy.LOAD_QUEUE + 32 * 3, entry(0x06070000, 0xBAD8, 0))          # done
+    assert m.loaded(h)
+    h.write(sy.LOAD_QUEUE + 32 * 3, entry(0x002E8000, 0xF510, 1))          # a read elsewhere (low RAM)
+    assert m.loaded(h)
+    h.write(sy.LOAD_QUEUE + 32 * 3, entry(0x0606FF00, 0x200, 2))           # queued, ending inside the module
+    assert not m.loaded(h)
+
+
 @case('lockstep: install_funcs keeps a function only a CPU register points into (PR, the state saved in a leaf callee) original')
 def _():
     # 19 Nov 2026: as system_lockstep.install_packed (e4a28c9); install / install_funcs checked only master-stack words
