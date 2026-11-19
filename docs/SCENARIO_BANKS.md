@@ -1936,7 +1936,10 @@ for the same block. Its sizes are registered in `SAVE_FORMAT.md` §3.3 and in th
   the logic after the load equals the saved but game state +0x28 and flag byte 0x06030FC1, the same two bytes as the runs
   of 18 Nov without the switch (13.3): the won flag and the rounds byte survive the save and load.
 - **Nightly:** `tools/nightly.py` step `bank_battles` (after img_s2) repeats the layer builds and their identity, the S2
-  image with the layer at 2, its battle 201 and the win's record, and the sh2emu test at off, 1 and 2.
+  image with the layer at 2, its battle 201 and the win's record (the battle's id read in the boot's end state: back in
+  the field +0x18 is 0 again), and the sh2emu test at off, 1 and 2. Run by hand on the 2026-11-19 images (Work/nightly/2026-11-19/bank_battles): the layers, both identities, the image,
+  battle 201 (won at frame 8,015) and the sh2emu test at off, 1 and 2 PASS; the win's check first read the id after the
+  battle (0) and failed, fixed as above (that run's states: battle 41, won flag set, rounds 4).
 
 ### 15.6 Open (the user's choices)
 

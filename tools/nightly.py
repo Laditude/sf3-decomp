@@ -571,13 +571,14 @@ def step_bank_battles(s):
     shutil.rmtree(run, ignore_errors=True)
     s.run('standalone_battle S2 (BANK_BATTLES=2)', py('emu/standalone_battle.py', prefix + '.cue', 'S2', run, '--cart', 'none'),
           ok=lambda o: (last_line(o).startswith('PASS'), ''))
-    end = os.path.join(run, 'battle_end.state')
-    if not os.path.isfile(end): return s.skip('the win recorded', 'no battle_end.state')
+    end, start = os.path.join(run, 'battle_end.state'), os.path.join(run, 'boot', 'boot_end.state')
+    if not os.path.isfile(end) or not os.path.isfile(start): return s.skip('the win recorded', 'no boot_end / battle_end state')
     sys.path.insert(0, os.path.join(ROOT, 'emu'))
     import state_patch as SP
+    b = SP.load_blob(start)                    # in the battle: its id (+0x18; 0 again once back in the field)
+    bid = int.from_bytes(SP.read(b, int.from_bytes(SP.read(b, 0x0602A054, 4), 'big') + 0x18, 2), 'big') & 0x7F
     b = SP.load_blob(end)
     gs = int.from_bytes(SP.read(b, 0x0602A054, 4), 'big')
-    bid = int.from_bytes(SP.read(b, gs + 0x18, 2), 'big') & 0x7F
     won = SP.read(b, 0x06030FA0 + ((0x380 + bid) >> 3), 1)[0] >> (bid & 7) & 1
     rounds = SP.read(b, gs + 0x120 + bid, 1)[0]
     s.add('the win recorded', 'PASS' if won and rounds else 'FAIL',
