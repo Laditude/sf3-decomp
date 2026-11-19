@@ -527,6 +527,10 @@ item.pd-spell68-check.changes	One spell's status effect
 item.pd-spell68-check.description	The Premium Disc's fix: in the original it was applied without the check, so flyers and units already affected weren't spared.
 item.pd-spell68-check.name	Spell 68's immunity check
 item.pd-spell68-check.summary	That spell's effect goes through the same immunity check as the others.
+item.pd-text-layer-rows.changes	The debug text layer is cleared over all 32 of its rows, as on the Premium Disc
+item.pd-text-layer-rows.description	1ST's clear of the debug text layer (VDP2 0x25E58000, called by the battle, combat and debug screens) covers 28 rows of the layer's 32. The Premium Disc clears all 32 (0x1000 bytes); the fix does the same. The extra rows held zeros in every state checked, so nothing changes on screen.
+item.pd-text-layer-rows.name	Text layer rows
+item.pd-text-layer-rows.summary	The debug text layer is cleared over all 32 of its rows, as on the Premium Disc.
 item.pd-text.description	Definitive Standalone: Premium Disc carries one text, and you pick it here.\n\nEnglish translation: needs the translated Premium Disc image, or the original disc with the translation's patch folder linked (Discs tab).\n\nOriginal Japanese: needs the original Japanese Premium Disc. Its text files are larger, so the disc's file table goes on the 4 MB RAM cartridge: this choice needs the cartridge.
 item.pd-text.name	Premium Disc text
 item.pd-text.setting.text.choice.japanese	Original Japanese (needs the 4 MB RAM cartridge)
