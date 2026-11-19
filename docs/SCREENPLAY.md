@@ -178,7 +178,7 @@ the script (`switching_point`, `waterfall`), so the rows are regenerated with th
 
 **One new column, Plays** (readable, after Type): blank, the row plays; `skip`, the plan drops it (it stays, struck
 through, so the writer sees what is dropped); `?`, not decided. A skipped Scene, Battle, Event or Condition row drops
-its block. What a skip does to state is open (the sample's question 11); proposed: a skip drops the dialogue and the
+its block. What a skip does to state is settled (the user, 19 Nov 2026: "it only drops dialogue and staging, not anything else"): a skip drops the dialogue and the
 staging, while the flags, joins, items and scene changes in the skipped rows still happen unless a written row undoes
 them. The sample's Note above each dropped stretch lists the state its rows hold.
 
