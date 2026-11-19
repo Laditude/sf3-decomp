@@ -1183,3 +1183,223 @@ between the runs (frames): keep `--random-words` for unit variables to the state
 Functions with a random roll (1ST 0x060137BC) need the seed randomised too, or every run rolls the same number:
 1ST's seed is at GBR + 0x33C = 0x060FFF3C (`--random 060FFF3C-060FFF3F`; X013 0x06081360's off-by-one at 5 % vs
 3 % was caught only that way).
+
+## Testing notes per module (moved from ENGINE_NOTES, 19 Nov 2026)
+
+How each module's C was tested, as `docs/ENGINE_NOTES.md` recorded it until 19 Nov 2026 (the engine facts stay
+there). "The test saves" are the user's save states of the original and translated discs.
+
+### X012
+
+- **Testing X012.** funcdiff on frames of battle id 81 (the user's plain `GS-9203_V1.001.state4`-`9`) and battle id 83
+  (`state15`): the grid, 2-600 random runs a function, and the capture folders' calls (`x012p_s3_4`-`9`, `15`; every
+  X012 function start watched). X022 shares X012's base, so a captured call whose function bytes weren't in memory is
+  skipped; so is one of a function with more than four parameters (captures hold r4-r7, and the test stack's
+  leftover words sent pointers into X012's own code, which the hybrid changes). the user's state 15 starts outside a
+  battle (its scene has no hook stubs): fdmod.sh takes a folder's last frame with BATTLE=1. In S3's battles the
+  scene hooks read at most: 31, 35 and 41 r4-r6; 37, 39, 40 and 43 r4-r5; 44 r4 (funcdiff ARGS_READ; scratch
+  hookregs.py and hkdis.py). Where the original reads stack slots it never set, `funcdiff --stack-fill 0607` fills
+  the test stack with the C's stand-in: then all 73 captured calls of the AI points (0x06070688) and the strategies'
+  grid runs are identical, and the AI turn for a force member differs only in the plan record's unset act bytes.
+  Left as artifacts: a default-grid argument that sends a table read into X012 itself (table 0x4400), a random
+  movement type 0x7F (the flood fill never ends; both stop at the step limit at different points), a random class
+  at +0x44 (the score table calls a garbage pointer), a random spell level above 4 (the magic level loop indexes a
+  list outside the frame). Battle 83's spawn tables reached unit_move_to_group's placement loop for the first time:
+  the original reads the side twice there, and the C now does too. 29 mutations caught, each with its unmutated
+  control the same, several only with targeted state (a healer with spell 17 beside a monster at 3 HP, path targets
+  on every side of battle 83's cost map, type-2 spells, spawn groups 3 and 4, live monsters for the AI turn); five
+  others were equivalent (the triangle test's v & 1, deployment's clear of +0xAF that monster_init sets again, the
+  AI points' ctx that wandering in mode 0 never writes, the AI turn's reset of the cost-map kind that the maps set
+  again, the cost fill's diagonal flag on these maps). Lockstep with all 206 in C on the 7 states,
+  4,000 frames AI vs AI with `--freeze-rng`: logic identical apart from timing (states 5, 7, 8) or the same values
+  apart from speed (4, 6, 9, 15), as with 186 in C.
+
+### X007
+
+- **Testing X007.** funcdiff on the plain states' captures (`x007p_s3_4`-`9`, `15`; battle 81 mid-battle and battle
+  83), grids on a mid-battle frame (P7 = `x013p_s3_7`'s third: units 7, 31, 32, 40, 42 and monsters 131-133 have
+  objects) with X003's say, X011's menus, the load-queue flush (it waits on the CD hardware), X014's exports and the
+  battle file's slots stubbed (`--set ADDR=000B0009` or `E0kk000B0009`). funcdiff now also compares calls to the
+  functions it stubs (frame waits, loads, sounds), answers menus in turn (`--stub ADDR=V/V/...`) and changes the pad
+  at each frame wait (`--per-frame`; 28 Oct). Each grid run was checked to reach its path's end (scratch fdend.py);
+  that found the statics list, the map's entry and a character's object stopping at their first X005 object create
+  (a character's sheet isn't loaded: it never returns in the harness), now tested with the create answering a zeroed
+  object, and the player's turn looping on a fixed menu answer. The battle: 18 stubbed paths (a fresh start lost, won
+  and ended by slot 5; an AI turn; a resumed battle's sleeping unit, sit-out, cancel to the map (0x309), search,
+  talk, Egress (62), the four key characters, reinforcements walking or appearing, the marker glide, an attack and an
+  attack ended by slot 7), every one identical (the AI turn to its end at 20M steps: all 709 calls and all memory but
+  the stale act bytes); the attack path found the C passing the heap word to X014 export 33 where the original passes
+  the attacker's stage (its slot 0x9C read after a push: @(0xA0, r15)). The player's turn: 23 paths (attack with and
+  without a target in reach, magic with no spells, short of MP, a cast and Egress, use from each slot, give with and
+  without a neighbour, equip putting on, taking off, using the worn item, backing out, drop and not, cancelling the
+  menu back to moving), the free-look map: 13 (cancel, itself, its page, the next unit, the debug key both ways, the
+  map menu's members' pages, slot 14, file 0x1D2, quit yes, no and cancelled), items received: 4, all identical and
+  each run to its end (X005's wait-move answered: the harness runs no frames). The battle file's slots 4-11, 14, 17
+  and 18 read r4 only (scratch hookregs.py, hkdis.py). 17 of 18 mutations caught, each control the same, five only
+  with targeted state (flag 0x10B so the end's force restore doesn't clear +0xA5 again, X014 export 77 answering r6
+  + 5 so the two stages differ, the create answered, equal agilities with a random seed for the turn order's jitter);
+  the marker glide's speed acts only through X005's frames. Lockstep with all 107 in C on the 7 plain states x 4,000
+  frames AI vs AI, `--freeze-rng`: logic identical (states 4 and 5 apart from timing; state 15 the same values apart
+  from speed). The battle states were saved inside the main loop (and 4, 5, 9 inside the player's turn, 5 inside a
+  target pick), which stay original there; state 15 starts outside battle 83 and loads X007 at frame 682, so the
+  battle runs in C from its start (scratch lsprobe.py shows the C in RAM to the end; also 15,000 frames, the same
+  values apart from speed; the battle was still going). `--auto` gives every character to the AI, so the player's
+  turn, the free-look map and the menus are tested by funcdiff only. Left as artifacts: the AI turn's stale act bytes;
+  a texture copy's hardware-write order and the debug sheet register's crash on the default grid's garbage arguments;
+  export 17 and the map's return exceed the step limit (lockstep runs them).
+
+### X011
+
+- **Testing X011.** Captures from the user's plain states 4-9 and 15 with random input (`emu/capture.py --monkey`, 8
+  folders): the 41 functions that don't wait on the pad, 7,765 captured calls and the grid (11,701 runs), identical;
+  35 of them were called (the others take stack arguments, which captures don't hold, or aren't used). The menus and
+  the question on a battle frame with the pad changing per frame (`funcdiff --per-frame`, the GS button masks set; 27
+  paths: each command, cancel, right and down, the description key, a spell with its level confirmed and cancelled,
+  items with and without a first item, the map and item menus, export 10, yes, no, back and cancel, exports 12 and
+  13, the test loop), identical, each run to its end (scratch fdend.py); X003 exports 29 and 34 read r4 only. 13
+  mutations caught, each control the same (three only with targeted state: the status list's output cleared, a
+  fourth item with no first). Lockstep, all 53 in C, the 7 states x 4,000 frames with `--freeze-rng`: AI vs AI
+  logic identical on all 7 (state 5 was saved inside the command menu, which stays original there); with random
+  input on the player's side (`--monkey 1` and `2`, the input following the game's frame counter) logic identical on
+  13 of 14, the 14th apart from the play time a save took (GS +4, the V-blank count, one apart). Random input tied to
+  V-blanks instead parted on state 4 with both seeds: there one game frame took 3 V-blanks in the original and 2 in
+  the C (game frame 1368; the C runs 96-100 % of the original's instructions), the C's game frames then started a
+  V-blank earlier, and a cancel tapped in that stretch undid a move in one run and not the other (scratch lsiter.py,
+  lsmon2.py). A build with only the icon pulse in C plus a delay stayed identical there, so the parting needs a frame
+  boundary crossed at the right moment, not any change in speed.
+
+### X017
+
+- **Testing X017.** Captures from the user's plain states 11-14 (towns, X017 resident), 15, 4 and 5 with random
+  input (`emu/capture.py --monkey`, 7 folders with calls): the 43 functions that don't wait on the pad, 2,023 captured
+  calls and the grids (5,371 runs), identical apart from grid runs with junk window pointers (X003 then writes through
+  them until the step limit) and with the status page's variables as most states hold them (PAGE_MODE 0x99 and junk
+  cursors: indexes far outside the four-entry arrays read stack slots the C lays out differently; the status page
+  zeroes them first). The same calls with real windows and cursors in range: identical. The screens with the pad
+  changing per frame (`funcdiff --per-frame`, on a town frame and a battle frame): 32 paths, the list's rows on every
+  page and mode (24), identical, each run to its end; they caught the one bug (the page cursor: rows of b for parts 0
+  and 1, 13 for the friendship list; the C had them swapped). 1ST's DMA copy, X003 exports 25 and 28 and X013 export 6
+  read fewer registers than they are given (funcdiff `ARGS_READ`). 13 mutations caught. Lockstep, all 48 in C, the 7
+  states x 5,000 frames x 2 random seeds with `--freeze-rng`: logic identical on all 14. Random input in a town did
+  nothing until lockstep's input stopped waiting on 1ST's game-frame counter there (a town's menus don't advance it);
+  then random play reaches 30-31 of the functions (the trace core's coverage while X017 is loaded).
+
+### X021
+
+- **Testing X021.** Captures from the user's town states 11-14 and 15 with random input (8 folders, 18,380 calls; 28 of
+  the 34 functions called): the 23 that don't wait on the pad identical. The menus with the pad per frame (29 paths:
+  each spell and item pick path with a first spell or item missing, the main, item and command menus, the question
+  and its three callers), identical, each run to its end; they caught the one generator slip (`FREE_ICONS` cut to an
+  empty macro, so the menus freed no icons; the captures can't see it, as those functions wait on the pad). Mutations
+  caught. Lockstep: see decomp/README.
+
+### X026
+
+- **Testing X026.** No vanilla state has X026 loaded (the user's state 2 is SF3X build 8: its reserve holds the extension
+  characters 61-69, and the vanilla screen stops at its "ID is over" loop for ids above 63). funcdiff loads the module
+  itself, so the tests run on state 15 (scene 125: X008, X017, X021, X022 resident; party 7, 31, 32, 40, 42, 44, 50,
+  reserve 51-56, 58) with FACE32C at 0x06090000 and ITEM_CG.DAT (file 0xE5, the item and spell icons) at 0x002D0000
+  (`funcdiff --load`, new: the CD loads are stubbed, and state 15 holds other data there: an icon then decompressed
+  past the 576-byte stack buffer of 0x0607C5F0 and both versions looped), the button masks set, X003's say and X017's
+  portrait (export 7: it waits on a CD load) stubbed, the depot filled with --set (9 kinds, two pages). X003's 12
+  windows are never freed under funcdiff (a window closed with its sound is freed by X003's frame task, which doesn't
+  run), so a path keeps to one round of windows: the depot's paths answer X026's question with `--stub`, and the
+  question has its own paths. The grid on the 56 functions that don't wait on the pad: identical but for two junk
+  argument sets (an unbounded icon list and a sort range the game never passes, both running past their frames), and
+  identical on real arguments. The pad paths (`--per-frame`; the depot's as pulses on the three pad words, each picker
+  reading its own) through exports 0-3 and the question, each run to its end: identical (decomp/README lists them, with
+  the coverage and the mutations). A DMA
+  from 0x0607C5F0's stack buffer made funcdiff count stack addresses in hardware writes as equal, as in calls.
+
+### X023
+
+- **Testing X023** (`decomp/README.md`): the user's states 11 and 12 sit inside the offer on leaving; states made from 12
+  (the field after the shop, and inside the shop's menu after B at the counter) gave lockstep runs with buying,
+  selling, repairs and the deals in C, and funcdiff pad paths through exports 1 and 2. In the shop menus the
+  game-frame counter stands still, so lockstep's random input follows V-blanks there: one seed diverged by speed alone
+  (C redraws the member list about 2 V-blanks sooner and took a short press the original missed).
+
+### X025
+
+- **Testing**: no state has X025 loaded (the HQ scenes load it for the bookcase only); funcdiff writes the module into
+  a town state (`decomp/README.md`).
+
+### X027
+
+- **Testing**: no state has X027 loaded; funcdiff writes the module into the town state after X023's shop
+  (`decomp/README.md`).
+
+### X019
+
+- **Testing** (`decomp/README.md`): the state from before battle 6 runs the set-up (both exports twice, seven units
+  placed); battle 81's tables have no such spots, so funcdiff edits them.
+
+### X035
+
+- **Testing** (`decomp/README.md`): the user's states 22 and 23 stand on the field menu's EQUIP icon; confirming loads
+  X035.
+
+### X001
+
+- **Testing** (`decomp/README.md`): funcdiff on a town state with X002's main loop and the entries the starts call
+  stubbed, the button held per frame; the loops never end, so each run is compared up to a step limit.
+
+### X016
+
+- **Testing** (`decomp/README.md`): the user's state 5 (battle 81 under way) and state 20 (battle 85).
+
+### X048
+
+- **Testing** (`decomp/README.md`): funcdiff on the user's state 5 (battle 81, X013 resident) with the action record set
+  per path and the pad per frame.
+
+### X045
+
+- **Testing** (`decomp/README.md`): funcdiff on the user's state 5 over every id and action in both tables.
+
+### X044 (reaching the viewer headless; testing)
+
+- **Reaching it headless**: Work/runs/x018/dbg_0.state (battle 81, debug menu) with X002 0x0602CD14 = A007 (the main
+  loop's exit test made unconditional), Scn and go in the debug menu, Saturn B held: X002's main loop returns to X001,
+  whose B start runs X046's combat test, which runs the viewer for unit 20 (Work/runs/x044/x044_f340.state).
+- **Testing** (`decomp/README.md`): funcdiff on captured viewer sessions (the monkey's and a scripted one through
+  every key and two picks, `emu/capture.py --script`), explicit arguments for the functions play doesn't reach, and a
+  compile check: each copy's code is X014's (funcdiff-tested there) but for the mapped constants.
+
+### X046
+
+- **Testing** (`decomp/README.md`): funcdiff on the debug viewer's state (Work/runs/x046/p1_f500) with the pad per
+  frame through the three windows, captured calls from a scripted session, explicit arguments for the helpers, the
+  pad-2 exports under each pad value.
+
+### 1ST's game code
+
+- **Testing** (`decomp/README.md`): captured calls of a town and a battle, planted scenarios for the loader, the sound pump, the DSP jobs, textures and fades, lockstep on four states; a damage roll a point apart in a fifth is the frozen seed's frame timing (the same C with a delay matches).
+
+### 1ST's sound library
+
+- **Testing** (`decomp/README.md`): funcdiff on all 46 (the low 4 KB of sound RAM from a state loaded into each run);
+  in the emulator from four saves (towns 11 and 13, battles 4, 8 and 15) and from power-on, the library's C sends
+  the same commands in the same order as the original (the queue's parameter bytes recorded every frame), with
+  identical game logic. The audio is not bit-identical: the C reaches a command's word in fewer cycles, so the driver
+  takes it a tick earlier (two driver bytes apart, its tick count); 1ST's game code in C (the sound library original)
+  moves the audio as much, so any change of the SH-2's timing does.
+
+### X018
+
+- **Testing** (`decomp/README.md`): no state has X018 loaded outside debug mode. Setting region word 4 in a town
+  state opens the debug menu with X018 loaded (the debug byte can't be patched in a state: the SH-2's data cache
+  keeps the old value), and from there lockstep runs the tools with the hybrid installed.
+
+### The test saves: which are battles (15 Nov 2026)
+
+- (Beetle) **The user's English S3 state 22 is a field scene** (scene 56; X008, X021 and X022 resident): game state
+  +44 still holds the last battle's round, which the mock-ups read as a battle. The user's English states 4-9 and 15
+  are battle 81 (the Flagship Deck, 9-11 units a round), 20 battle 85.
+
+### The translated S3 image's own X003 (16 Nov 2026)
+
+- (Beetle, 16 Nov 2026) **The fan translation's S3 image (GS-9203_V1.001, the user's states) has its own X003** (it
+  differs from S3JP's in `x003_expand`, among others; X013 is the same): a test that installs a switch-on X003 into those
+  states by writing where RAM holds "the original" must take the image's X003 as the original, else those functions are
+  left out (the image's `x003_expand` ran, naming a special past 255 by message 0x71B + id).

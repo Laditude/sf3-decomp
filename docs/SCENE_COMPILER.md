@@ -100,3 +100,75 @@ NPC by script was not automated.
   existing bank may need a second one.
 - New maps (MPD) and sprite sheets are out of scope for now: new scenes reuse existing maps and
   sprites (S1/S2/S3/PD), which covers recruitment scenes, events and most new battles.
+
+## 5. The compiler's side of the 17-19 Oct engine checks (moved from ENGINE_NOTES, 19 Nov 2026)
+
+The scene compiler's and the screenplay's side of the engine checks of 17-19 Oct 2026 (test scenes, screenplay
+behaviour, build_scenes); the engine facts stay in `ENGINE_NOTES.md` ("Work RAM and other October findings").
+
+### Characters standing in a field room (17 Oct 2026)
+
+- The scene builder loads its character actors' sets after the room's sheet at scene start and adds them (`build_scenes.char_sprites`, `scene_chars`).
+
+### Sprite modes (X022 41)
+
+- Checked with a temporary test in test_rig.
+
+- Not in the screenplay: `[A tints X]` covers recolouring.
+
+- The half-transparency test: test_colour, the veteran.
+
+- Half-transparent sprites are not offered by the screenplay.
+
+### The camera rig; camera timing
+
+- So the screenplay passes half (pans, rig moves, turns, faces, tilts now take N frames). Test scene: `scenes/test_rig`.
+
+### Idle scripts for room people
+
+- With field 30 = 1, scene actors with a still / wander / look / pace script (build_scenes idle_script) moved as S3's do, during a cutscene and after (scenes/test_moves). The screenplay keeps an actor's first script each event and sets it back at the event's end (X005 slot 5): the wanderer walked a path in the event and wandered again afterwards.
+
+### Arcs and exact landings
+
+- The screenplay's sp_leap and sp_lift do this; checked in scenes/test_moves.
+
+### A monster on the force's side
+
+- scene.json's "ally" sets slot +17 to side 0.
+
+### Reinforcements in compiled battles
+
+- The screenplay line was `[Spare arrives]` in `when Lead falls:`.
+
+### Object scripts for paths, gestures and height
+
+- Test scene: `scenes/test_moves`.
+
+### A battle's field around its combat scenes
+
+- `scenes/test_colour`, `scenes/test_story`.
+
+### Captions, message values, portraits
+
+- Test scene: `scenes/test_text`.
+
+### Emote balloons
+
+- Captured from
+  `scenes/test_emotes` by `tools/editor/emote_icons.py` (the editor's emote icons; game pictures, kept in
+  WORK/editor_cache/emotes).
+
+### The field camera
+
+- Test scene: `scenes/test_camera`.
+
+### A scene number without a warp section keeps the player in the room
+
+- Compiled scenes at new numbers (170+) had no section of their own: since
+  17 Oct 2026 build_scenes copies the base room's section under the new number (play_demo, scene 190:
+  exit 5 -> scene 74 entry 5, checked in Beetle).
+
+### Facing angles
+
+- The screenplay's north / east / south / west are +z / +x / -z / -x (`tools/scenes/screenplay.py`;
+  the editor's map draws +z up).

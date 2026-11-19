@@ -459,3 +459,54 @@ packed and unpacked. Checked (`choice_test.py` in Work/tmp/small19, tools/sh2emu
 and unpacked): the 11 cases of 17 Nov unchanged, case 3 now twice promoted level 10 (class 80) counted 42, after a once
 promoted level 10 (21) and the unpromoted 10s; a new case: twice promoted level 1 (33) against once promoted level 21
 (32), unpromoted 32 and 33 (a tie by id): 6, 3, 4, 2, 5.
+
+## 9. Check runs (moved from ENGINE_NOTES, 19 Nov 2026)
+
+Run details of the 17 Nov 2026 checks; the findings stay in `ENGINE_NOTES.md` ("The draw-job queue overflows in a
+battle cutscene" and "S3's monster-id rules in S1's, S2's and the PD's battles").
+
+### The other cutscenes the overlay-state rule changed, run (17 Nov 2026, evening)
+
+- **The other cutscenes the rule changed, run (17 Nov 2026, evening;** `Work/tmp/s2follow/cut.py`: the write log on; per
+V-blank the queue's highest write, the master's stack pointer, and how many frame waits are open inside each other, i.e.
+how often the frame wait's return address from its `jobs_run(0x100)` call (0x06011278 in Definitive S2's 1ST, 0x060112BA in
+S2's) is on the stack above SP; the overlay at 0x06070000; faults). The S2 disc: the translation's T24 image
+(`Discs/Backup/SF3 - Scenario 2 (Rev A) (T24).cue`: GS-9188 V2.000 differs from it, and the user's T24 states stall in
+their first combat scene there) from the user's T24 states. Definitive S2: built from this tree (the Definitive set and
+EXTENDED_SPECIALS, on the translated S3 image, no cartridge), its own power-on, new game and battle 201, then each battle
+asked for with a T24 state's progress written in (flags, records; the records' names the image's). SYNTHETIC as named;
+the force AI-led. **No nested frame wait anywhere (at most one open, on both), no fault, the queue at the disc's depth:**
+- battle 55 (X1BTL215, the Kraken rising; its task 0x0605F808 moves the bubbles with X022's actor calls): SYNTHETIC flag
+  0x217 (region 7's trigger, which brings units 0x80-0x83 in: hook 17 with group 4), from state 220 / its progress: the
+  disc 1,693 frames, the image 1,820 (the English lines type longer), the same sequence side by side (bubbles, the head
+  rising, the white flash, "That! That must be the gigantic thing Zero saw!"); queue 0x060EF268 on both, to the byte;
+- battle 60 (X1BTL220, the task 0x0605EE6C's flashes and tints): SYNTHETIC unit 0x81 to 0 HP (its hook 8 then plays the
+  scene), from state 299: the disc 1,151 frames, the image 1,453; on both the white flashes and then a tint every 31
+  frames, its colour random (each channel 64-127 from `s1st_rand16`: pink on the disc's run, cyan on the image's);
+  queue 0x060F0F08 / 0x060EFAB0;
+- battle 66 (X1BTL226, round 3's tint 0x0605F410, called through a pointer): SYNTHETIC row 32 asked for from state 389's
+  field, AI-led: round 3's scene 650 / 685 frames, the red tint brightening, then darkening and back, the same frame for
+  frame; queue 0x060F4068 / 0x060F3140 (round 2's scene 0x060F4518 / 0x060F41E8);
+- battle 77 (X1BTL237) again on this image: 1,618 frames, queue 0x060F3A88 (the T24 disc's 1,577 and 0x060F3A88);
+- battle 62 (X1BTL222, front 4's throne room; the task 0x06060730 lights unit 0x8D): SYNTHETIC flag 0x22D (set by its hook
+  8 when a member steps through the teleporter: the second front opens), from state 349 on the disc: 11,004 frames,
+  queue 0x060F16C8 (the same from state 353). Definitive S2 can't play the battle as it is (the next entry): asked for
+  with state 348's progress (the field before it), SYNTHETIC Dessheren put back after the deployment as the disc places
+  him (unit 0x8D: table 4, his 130 HP, on the field) and flag 0x22D at round 1: the same throne-room scene and lines
+  side by side, 12,354 frames, queue 0x060F16F8 (48 bytes past the disc's), at most one frame wait open, no fault,
+  flag 0x8FA set after it as on the disc.
+
+### Checks of S3's monster-id rules in S1's and S2's battles (17 Nov 2026)
+
+- **Checks** (Beetle; scripts and runs in `Work/tmp/s2b62`): the S2 disc (the T24 image, `--cart bram`, the user's
+  state 348, battle 62's row 28 asked for, SYNTHETIC) deploys Dessheren as unit 0x8D (id 0xB7, table 4, 130 HP, on
+  the field) and plays rounds 1 and 2 in 6,000 frames, not won; Definitive S2 (the standalone's 53 switches and
+  WIDE_MONSTER_IDS, no cartridge; its own power-on, the field before battle 201 with state 348's progress written in,
+  SYNTHETIC) the same: unit 0x8D id 0xB7, table 4, 130 HP, on the field at the deployment, rounds 1 and 2, not won.
+  Battle 68 (row 34) with SYNTHETIC stored monsters 0x1E and 0x21 in flag bytes 0x180 / 0x188 (the S2 disc: the JP
+  image, the user's state 125; Definitive S2: state 125's progress): on both, units 0x92 and 0x93 hold 0x1E and 0x21
+  on side 0, +0x96 0, table 4, on the field at (17, 2) and (13, 2), +15 0x80 and 0x81, HP 110 / 170, attack (+20)
+  60 / 60 and defence (+21) 34 / 39, the current 81 / 34 and 81 / 39; the other five spots plain 0xBC off the
+  field; character 29 on table 4 at (15, 3): the same bytes. The switch-off builds: x003.c, x007.c and x012.c
+  preprocessed from HEAD and from the change give the same tokens with no switch, with the Definitive preset and with
+  every switch but SCENARIO_BANKS (the S3 builder's sets), so those builds are byte-identical.

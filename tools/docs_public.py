@@ -5,9 +5,11 @@ The repo copy stays as it is; the copy written here is for publishing. Replaced:
   - absolute local paths (P:/..., C:\\...) -> <local path>
   - the private working folder's paths (Work/..., WORK/...) -> <private notes>
   - disc image paths (Discs/...) -> <disc image>
+  - test file names: test images (unifiedNN, b10, s2a) -> <test image>, save-state files (GS-9203_V1.001.stateN,
+    .stateN, stateNN) -> <save state>, scratch script names -> "a scratch script"
 
-Nothing else is changed: other flagged content (SF3X notes, quoted game text, test-harness notes) is a decision for
-the doc's owner, made in the doc itself.
+Nothing else is changed: what the doc says is decided in the doc itself (since 19 Nov 2026 ENGINE_NOTES keeps engine
+facts only; the SF3X notes are in the internal SF3X_REFERENCE.md, which is not for publishing).
 
   python tools/docs_public.py docs/ENGINE_NOTES.md -o public/ENGINE_NOTES.md --name SOMEONE
 """
@@ -40,8 +42,17 @@ def scrub(text, names):
         text = re.sub(r"\b%s\b" % esc, lambda m: person(m, ""), text)
         count["name " + name] = n_pos
     text = sub(r"(?<![\w/])[A-Za-z]:[/\\][^\s`)\"'<>,;]*", "<local path>", text, "local paths")
-    text = sub(r"(?<![\w/.])(?:Work|WORK)/[^\s`)\"'<>,;]*", "<private notes>", text, "Work paths")
+    text = sub(r"(?<![\w/.])(?:Work|WORK)/[^\s`)\"',;]*", "<private notes>", text, "Work paths")
     text = sub(r"(?<![\w/])Discs/[^`\"\n]*?\.(?:cue|bin|iso|chd|img)", "<disc image>", text, "disc paths")
+    text = sub(r"\bscratch\s+`?[\w-]+\.py`?(?:(?:,|\s+and)\s+`?[\w-]+\.py`?)*",
+               lambda m: "scratch scripts" if re.search(r",|\sand\s", m.group(0)) else "a scratch script",
+               text, "scratch scripts")
+    text = sub(r"`?GS-9203_V1\.001\.state\d*`?", "<save state>", text, "save-state files")
+    text = sub(r"`?\.state\d+`?(?:-`?\.state\d+`?)?", "<save state>", text, "save-state files")
+    text = sub(r"\bstate\d+\b", "<save state>", text, "save-state files")
+    text = sub(r"\bunified\d+(?:-\d+)?\b", "<test image>", text, "test images")
+    text = sub(r"`?\bb10\b`?", "<test image>", text, "test images")
+    text = sub(r"\bimage s2a\b", "a test image", text, "test images")
     return text, count
 
 

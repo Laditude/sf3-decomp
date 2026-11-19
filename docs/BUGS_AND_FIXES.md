@@ -216,3 +216,174 @@ SOUND.ENV. Note-off's release flag and pitch-bend entry 14 stay as the original 
 | Note-on writes a 33rd layer before the overflow check | 0x3086 | the extra layer lands at 0x8A00, the start of the MIDI queue | **Fixed: option `FIX_SND_33RD_LAYER`** (14 Nov 2026; Definitive): the 33rd layer is refused before the store. Not reachable on the discs (5 layers at most on a key) |
 | Mixer load leaves A0 for its caller | 0x1802 / 0x1F40 | the caller reads its next command byte through 0x1802's left-over A0 | **Fixed with command 10: option `FIX_SND_COMMAND_10`** (14 Nov 2026; Definitive) |
 | Pending-event add leaves interrupts masked | 0x5014 | it saves SR after raising it to 0x2700, so it returns with interrupts masked | **Fixed: option `FIX_SND_EVENT_IRQ`** (14 Nov 2026; Definitive): the status register is saved and restored on both returns |
+
+## 9. Option designs and checks (moved from ENGINE_NOTES, 19 Nov 2026)
+
+Option designs, measurements and build details that `ENGINE_NOTES.md` carried until 19 Nov 2026 beside the engine
+facts they rest on (the facts stay there). Grouped by option.
+
+### FIX_BLAZE_THAW and the removed FIX_FREEZE_FEET (12-13 Nov 2026)
+
+- Option FIX_BLAZE_THAW puts the Blaze
+    case back (spell 1, +0xA9 non-zero -> 0, message 0x904).
+    **Removed 13 Nov 2026 at the user's decision** ("we don't associate freeze and terrain 10 any more, that was a
+    mistake"): the option FIX_FREEZE_FEET, built 12 Nov to restore Freeze's case, is gone from code, catalog and
+    presets; the planned tweak Snow Freeze (catalog tweaks/snow-freeze.json) replaces it. The research stays. What the
+    option did (the user had said on 12 Nov "Restore it anyway - terrain 10 is fine for this purpose"), in the same order (after the damage command, after the Blaze case): the cell (map 0x060B6000, record
+    +124, **+125**) through X012 0x06070084 = 10, then +0xA9 = 1, command 36 (the target), message 0x8F3 (S3's text
+    is the same 19 characters as S1's 0x7C6: "'s feet are frozen in place!"; Keppyoudo already shows it). Checked
+    instruction by instruction against S1 0x060846D4-0x06084722 and S2 0x0608489A-0x060848EC. **+125 is the unit's
+    height byte, not its row**: every other terrain read in the three engines (the attack's land effect, S1's
+    0x06085B04 and S3's 0x06085D00 status function) takes the column from +124 and the row from +126, and the
+    distance test at S3 0x06085DC8 (|dx|, |height difference|, |dz|) reads +124, +125 and +126 as column, height,
+    row. S1's and S2's Freeze looks the terrain up at (column, height) (a cell of the map's first rows, nowhere
+    near the unit); the option keeps that, as the originals did. Terrain 10 is the "can't stay" ground: on the
+    original discs S1's Railway Switching Point has 378 such cells, S2's Elbesem Temple 2, S3's Great Cavern (X1BTL305)
+    30, the PD none (`Work/tmp/main/fz/terrain_counts.json`), so S3 and the PD never meet it in play (the option built from this is removed, above).
+
+### FIX_CD_STALL: history
+
+- The decomp's scenario layer did the same as SF3X's watchdog (`bank_cd_stall`, called by `s1st_load_job` under `OPT_SCENARIO_BANKS`; SCENARIO_BANKS.md 13.8; retired 12 Nov 2026, its stub a bare return).
+
+- Since 12 Nov 2026 the engine's own bug fix `OPT_FIX_CD_STALL` does it in 1ST, with or without the layer (`s1st_load_unstall`:
+  the paused frames counted in the high half of the read's frame count 0x06021554, which only the load job uses; the
+  slots dropped as `s1st_load_drop` drops a file).
+
+### FIX_JULIAN_ITEMS (S1 battle 14, 13 Nov 2026)
+
+- Option FIX_JULIAN_ITEMS stores 0 in the slot after each add (empty slots are skipped as before; a cracked item, flag 0x4000, goes to the depot as its kind, as it did).
+
+### FIX_ELBESEM_ORB (S1's Orb hand-over, 13 Nov 2026)
+
+- Option FIX_ELBESEM_ORB: on -1 the unit-10 record's slot at +0x36 (the fourth bag slot) is put in the depot (kind & 0x1FF) and emptied, and the hand-over is called again, so Kahn gets the Orb as with a free slot; the Duke's lines and the bound Orb are skipped.
+
+### FIX_STORICH_CHICKEN (13 Nov 2026)
+
+- Option FIX_STORICH_CHICKEN starts the cast first.
+
+### FIX_S1_STATS_IN_S2 (13 Nov 2026)
+
+- Option FIX_S1_STATS_IN_S2 recomputes each after 0x060617A8.
+
+### FIX_SYNTESIS_KEY (13 Nov 2026)
+
+- Option FIX_SYNTESIS_KEY sets his nibble 10 to 2 first.
+
+### FIX_BATTLE27_BARRELS (13 Nov 2026)
+
+- Option FIX_BATTLE27_BARRELS writes 0x0927 and 0x0918 into table 4's two slots (DATA_AT).
+
+### Snow Freeze (SNOW_FREEZE, 14 Nov 2026)
+
+- **Snow Freeze** (tweak, option SNOW_FREEZE, 14 Nov 2026; research `Work/analysis/weather_and_snow.md`). The rule: a living, not yet frozen non-flier (record +0x51 not 5 or 6) on a snow cell is frozen (commands 64, 36 and message 0x8F3 through X013 0x06085D00, the state Keppyoudo and the freezing specials give; +0xA9 = 1 when X014 replays the command) when an ice damage spell (spell row byte 2 == 2: Freeze, Blizzard, Blizzard Breath, Wendigo, Proserpina, both Bubble Breaths; Keppyoudo already freezes everything and is left as it is) or an ice special (a fixed-damage row of 0x06086D18, byte 1 == 100, byte 2 == 2) hits it. No roll. Where: x013_spell_hit (after the Blaze case) and x013_special_status (after the chain: the specials of list 0x06087150, which already freeze on any ground, are skipped; the special must have done damage, 0x06087EB0 > 0). **How the engine knows a snow cell: at run time, not by a bit in the cell word.** The tile word is `*(u16 *)(*0x060489AC + 2 * (((z >> 2) * 16 + (x >> 2)) * 16 + (z & 3) * 4 + (x & 3)))`, its low byte the texture (the block grid X006 keeps for the whole battle map), looked up for the map file id in game state +0x1A (the scene row's map, set at scene load, as X007 and X014 read it) in `decomp/include/snow_textures.h`, generated by `tools/decomp/gen_snow.py` from `data/snow_textures.csv` (PARIN 0x1A3, SNRK00 0x1B2, LEMON 0x18F, KUNIEI 0x18B, BTLA8 0x20 and 0x7CF, REMOTE 0x1A7). A cell-word bit (0x10) would have needed a map-patching step for original battle maps (only a custom scene's `map` edits are built today, `tools/mpd/mpd_edit.py`), the trap of the diagonal step test `!(u8)a` (X012 0x06070A44) and X1BTL326's overwrite of a cell's low byte; the lookup needs none of that and leaves every map file as it is. The hybrid linker has no data sections, so the list is comparisons in an always-inline function. Movement types 5 and 6 both fly (the damage table keyed by them, the PD's PD_FLYERS_STATUS40); the original freezing code (0x06085D00) skips only type 6, and x013_status_64's own test is unchanged for the other callers. Not counted: the Frozen Sea's grey-green shore fringe (textures 66-79), cells with no surface texture (255).
+
+### Fire Thaw (FIRE_THAW, 15 Nov 2026)
+
+- **Fire Thaw** (option FIRE_THAW, 15 Nov 2026). Fire is element byte 1: spell rows (X002 0x0602F16C + 20 x id, byte 2): Blaze 1, Inferno 6, Fire Breath 30, Acid Breath 36 (fire in the data), Phoenix 38, Hell Dragon 55, Penn 65; fixed-damage special rows (0x06086D18 + 4 x id, byte 1 == 100, byte 2 == 1): 29 Heat Wave, 39 After Burner, 50 Dragon Breath, 60 Lord Rush, 67 Giga Wheel, 71 Vortex, 87 Sky Dance, 88 Heavenly Fire, 118 Dragon Snipe. A hit clears record +0xA9 and queues message 0x904 (x013_spell_hit after the status chain; x013_special_status before its early returns, when the special did damage, 0x06087EB0 > 0). With FIX_BLAZE_THAW also on, whichever block runs first clears the byte and the second finds it clear: one message.
+
+### Enemy walk speed, the automatic cursor, Acid Breath (ENEMY_MOVE_SPEED, FAST_AUTO_CURSOR, FIX_ACID_BREATH_ELEMENT, 15 Nov 2026)
+
+- **Enemy walk speed, the automatic cursor, Acid Breath** (options ENEMY_MOVE_SPEED, FAST_AUTO_CURSOR, FIX_ACID_BREATH_ELEMENT, 15 Nov 2026; research `Work/analysis/movement_cursor_shout_2026-11-15.md`). An enemy's walk is the unit object's speed +52 / acceleration +56 (x007_ai_turn stores 0x80000 / 0x40000; the path walk settles at 0x100000 / 0x80000). Measured on battle 301 (plain disc, decomp X007 loaded, the player's units made AI-controlled): 0xC0000 gives 12 per tick, 0x100000 gives 16, 0x180000 gives 24 (3x), each arriving on the cell centre; 3x does not orbit (the distance travelled equals the displacement; the target is dropped when passed on its axis and the last cell is put on, +96) so no extra steps are needed there (the 128 / 64 orbit in the research is far beyond it); a corner turn can step up to 27 units in a tick at 3x. Instant (the walk skipped, the object written on the last cell, velocity and target cleared, +8 set from the last step) lands in one frame with the cell centre exact. A unit made side 3 in the record (+0x97) walks at 8 as before. The marker of the turn-start flight (x007_battle) and of the AI's target cursor is the ground object (o[93] = 0, the 3-D branch of x005_vm_task), put on its target (+96) so 2x is safe; the flight's marker life falls by about 4 ticks (the rest is frame_wait(2) and the sprite sheet's load wait). Acid Breath is spell 0x24 on all four discs, row +2 = 1 (fire); the option writes 6 (Dark) with DATA_AT at 0x0602F43E in X002.
+
+### Elbesem's Light (FIX_ELBESEMS_LIGHT, 15 Nov 2026)
+
+- The option scales that peak by ELBESEMS_LIGHT_PERCENT (20: 0x19). Planted (the beam on, variants 1-4) on the captured states of Work/runs/effect/cap/E34: 0x80 -> 0x19, same frames lit. The beam's two flickering textures (fx_dsp_flicker4) are not touched.
+
+### Range glow colours (COLOUR_BLIND_PALETTE, 15 Nov 2026)
+
+- The switch replaces both formulas by 16 + peak offset x level / peak per channel (palette offsets in the C), flag 0x158 ignored. Nothing else changes: the Gouraud add (texel + (value - 16)) does the rest, so darkening (white / dark) needs no extra code. Renders: `Work/analysis/colour_blind_build_2026-11-15/`.
+
+### Remove Slowdown: what the cheaper code is (FIX_SLOWDOWN, 15 Nov 2026)
+
+- **Remove Slowdown: what the cheaper code is and what the profile showed** (option FIX_SLOWDOWN, 15 Nov 2026; `emu/slowdown_probe.py run --install DIR`). (1) `x012_cost_fill` (0x06070AD8) loops `for c < mp` over the bucket heads (cost x 2 & 0xFFF, 2,048 buckets), and the AI's wide calls pass mp 0x4000: the loop went on for up to 16,384 empty buckets after the fill ended (about a third of such a call). The C counts the cells queued (one more at each push, one less at each removal and each cell taken) and stops at 0: the remaining iterations only read empty heads. (2) The tile shading's counts (x006_shade_tiles step 2): a grid point's count is the tiles of kind 1 or 2 about it (the kind read flat, so x = 63's right neighbour is the next row's first tile and z = 63's row below is the 64 bytes after the table), 10 more with a 2 among them; the C makes them from each row's pair sums (a tile's class worked out once a row). The count table's byte 0..65 and the byte after each row are written zero by the original's clear and by no count. (3) What a cycle costs in Beetle's SH-2 model (profile core, cache emulation `data`): a store takes 7 to 16 cycles whatever its size, in the low work RAM (0x002xxxxx: the shades, the counts) and on the stack alike, and the next bus read waits for it; so a stack spill in a loop (a register-hungry fast path) costs more than the instructions it saves: the shading's step 1 as words with a slow-path branch and spills ran 35 % slower than the original, and the same lanes in registers only (a SWAR compare by a carry out of the low seven bits plus 127 or 117, the sign bit tested apart, so any count is exact) 19 % faster. Read the loop's disassembly before believing a speed-up. (4) `unified131`'s X002 and X012 are not the decomp's: x002_members has a mode 6 (a call to itself with 2, a flag at 0x060367F0) and x012_side_units differs in 3 literal bytes, so the C's version of those two is installed on the S3 disc only; the S1 and S2 places in that image keep their own code there.
+
+### Remove Slowdown, second pass (FIX_SLOWDOWN, 15 Nov 2026)
+
+- **Remove Slowdown, second pass: S1's waterfall battle with Garzel, and four more cheaper routines** (option FIX_SLOWDOWN, 15 Nov 2026; Work/analysis/slowdown_measure_2026-11-15.md, "Second pass"). *The place:* S1 battle 15 (X1BTL115, scene row 20; General Garzel's battle (his lines are in X5BTL115), on a waterfall map with a rope bridge over the falls; the S2 waterfall is battle 8). Measured from the scene-row state autoplayed 4,500 / 6,000 / 9,000 V-blanks, the camera on its far mode (Y twice: the camera mode GS +0x11E 2, distance -768 against -512 and -384; the pad's Y is mask 0x40 = GS +0x10A), then the spin: 0 of 299 slow frames at 4,500 (the opening dialogue), 41 of 273 at 6,000 and 74 of 243 at 9,000 with the original code (15 and 30 %), all master-bound (master 45 to 55 ms in the slow frames, the VDP1 draw 12 to 17 ms, 300 to 400 sprites, no polygons): x006_shade_tiles in 19 to 22 slow frames, x002_members in 12 to 24, then s1st_tex_alloc, s1st_decompress2, x012_cost_fill, x003_huff2. **In `unified131` x002_members, x002_record / nibble and x012_side_units are the image's own code (the C's are left original there), so the unit-scan share of this battle (a third of its slow frames) is not reached by the switch in that image**; the C's scan is measured on the S3 disc only. *The changes* (same writes and results, proven by funcdiff and lockstep): `x012_unblock_all` the 4,096 attribute halfwords as words (86,500 cycles a call with the 4,096 calls of x012_cell_unblock, 14,400 now), `x006_block_places` the heights written and their range and sum taken in one pass (127,000 original, 99,000 pass 1, 73,700), `x002_members` the mode tested outside the loop (2,848 original, 2,310; a mode 0, 1, 2 or 6 up call reads a byte for two characters), `s1st_tex_alloc` the first-fit search by pointer (23,000, 17,600). *Left alone:* x006_shade_tiles step 1 (every tile waits about 15 cycles on its shade word, the read after the previous store; the same lanes in registers already; no store can be dropped), x012_cost_fill (ten variants tried in pass 1), s1st_decompress2 (its speed moves the new game's random draws: KEEP_ORIGINAL history in build_modules.py), x003_huff / huff2 (a bit walk of the tree already in registers; a table-driven decode would not fit the slots), x003_outline and x011_gauge (one frame each, under 1 ms). funcdiff (`emu/funcdiff.py`, the S3JP modules) unblock_all 804 runs, tex_alloc 3,780, members 6,342, block_places 3,636; mutations caught; lockstep with the seed frozen on S3 battle 1 (3,000 frames, auto and monkey): logic identical or the same values apart from speed in X002, X006, X012 and 1ST. The same measure, slow frames of 600 V-blanks (original / off / pass 1 / pass 2): Garzel 6,000 41 / 35 / 26 / 26, 9,000 74 / 72 / 68 / 67; S2 waterfall 43 / 42 / 38 / 37 and 46 / 42 / 44 / 42; S1 train 66 / 61 / 55 / 48 and 31 / 29 / 20 / 18; train roof 59 / 53 / 49 / 44; Saraband Docks 19 / 18 / 16 / 13; Anafect Docks 66 / 67 / 67 / 66; S3 ship 35 / 29 / 18 / 13 and 19 / 16 / 11 / 12.
+
+### First-person camera (FIRST_PERSON, 15 Nov 2026)
+
+- The first-person option keeps a battle-id list of indoor maps, `data/first_person_indoor.csv`, since the MPD header does not tell indoor from outdoor.
+
+### Turn order strip (TURN_ORDER_STRIP, 15 Nov 2026)
+
+- The strip's window is opened with kind 2 (its frame, no shading) and its body drawn as two VDP1
+  half-transparent polygons in CRAM 0x70D's colour (the window palette's body blue, so the hue option follows): a
+  quarter of the map and three quarters of the colour, against the layer's 9/32 and 23/32.
+
+- The strip holds the camera-mode button off by zeroing its mask
+  (game state +0x10A) while a unit is selected, as FIRST_PERSON does for first person.
+
+### Magic Range Display (MAGIC_RANGE_DISPLAY, 15-17 Nov 2026)
+
+- The Magic Range Display keeps its 30-entry SHADE_RGB table on x006_map_colours' stack.
+
+- (code) **The switch's data** (decomp/include/magic_range.h): the bitmap, a state word, the masks, the 16 glow colours
+  and X012's key at 0x060FC500-0x060FC73F, just above X005's object pool, below the master stack's deepest point
+  (`RAM_SLACK.md`). Until 17 Nov 2026 the block was at 0x060F8400, which the draw-job queue reaches (above, "The draw-job
+  queue overflows in a battle cutscene"): zero in every state scanned there, but not free.
+
+- (code + Beetle, 17 Nov 2026) **X012 in memory**: X006's frame calls X012's shading helper only through x006_ring_step
+  (a helper in x006_scenery_draw's dead tail), which compares a key of X012's code (the first 8 words of x012_ring_shade
+  0x06075218 and of x012_ring_counts 0x06079848, rotated into one word) with the one taken at the first step after the C
+  display's refresh (x006_request_refresh turns X012's MR_FRESH into a take mark), and drops the ring (masks 0) on any
+  difference. Before it the only test was the masks being non-zero, and nothing about which module sat at 0x06070000: a
+  battle cutscene loads X022 there (X002 export 68), inside one X023-X044 at 0x06078000 over X012's end, and a combat
+  scene fills X012's space with its own data (pointers from 0x06070000; X012 is loaded again after it). With the old
+  build and a ring's masks set in the user's S3 state 20 (battle 85, X022 loaded for a cutscene; synthetic masks) X006
+  called 0x06075218 inside X022 (the read-tracing core's call edges: from 0x0604415C); with the fix nothing calls it and
+  the masks are cleared on the first step. The key differs from X012's with S3's X022, Definitive S2's relinked X022 and
+  X023-X044 over it; the C display still draws the ring (story state sc7_end: 15 ring cells, 21 VDP1 Gouraud commands in
+  its colours).
+
+- (Beetle) **Speed**: while the ring is shown the two shading steps are X012's (the original's rules with a third kind,
+  the counts from per-row classes, step 1 skipping tiles of kind 0xFF with no count); the C display's refresh takes the
+  V-blanks the original's shading takes (FIX_SLOWDOWN off: 6 game frames in 12 V-blanks with the ring and without), up to
+  one more than FIX_SLOWDOWN's lane code (5 for 6 in 2 of 4 runs, the Definitive build).
+
+### FIX_PRISON_GLITCH (16-17 Nov 2026)
+
+- Option FIX_PRISON_GLITCH makes Egress and defeat merge as well,
+    and (16 Nov 2026, the user: "Overflow to HQ also") has 0x0605F1CC set the flag of each prisoner it gives back to,
+    as the field's reclaim (0x0605E830, flag 0x2A0 + the merge's returned index) does, so the victory slot's depot loop
+    sends his stash too. The stash is non-empty only when his bag was full, so an item HQ refuses (its count at 9, or 99
+    for a rare item) is left out at victory, in the original as with the option.
+
+- FIX_PRISON_GLITCH shows the project's line 0x9B0 there (and in slots 9 and 11) when HQ took
+    anything: the battle's bank (S2 X5BTL211, shared by battles 211, 212, 221 and 226) ends at 0x9AF in the port, so the
+    line is its next id (`tools/text/added_lines.py`). Seen on Definitive S2 (the image's own state after battle 201, the
+    S2 state's progress, battle 221 asked for, things put in two prisoners' bags and the leader at 0 HP: SYNTHETIC): the
+    line in X003's text buffer 53 frames after the loss began, typed in two lines, closed by the auto input's button.
+    With the key in a bag the prisoner's own four fill, X002 export 43 (`x002_item_add`) refuses it (-1) and the option
+    puts it in the last slot, the own item there going to HQ (as the reclaim's stash would).
+
+### Coloured Friendships (COLOURED_FRIENDSHIPS, 16 Nov 2026)
+
+- **CPU writes to VDP1 memory are slow**: building the border as a 5 x 5 paint round each drawn texel straight into the
+  slot (about 5,000 writes a marker, 3 markers) made the frame the markers are made late (the pictures of frames 57-60
+  a frame behind the switch-off run's); from row bit masks (675 writes a marker) the pictures stayed equal. The build
+  makes the 24 x 20 frame in work RAM (X005's scratch, after the 16 x 16 one) and copies it with 1ST's texture set
+  (the SCU's DMA), as X005 uploads a frame.
+- **The work at a turn's start shows in lockstep**: a marker's frame is decompressed and bordered when the marker is
+  made (X005 would have decompressed it at the first draw, three frames later). On story state sc7_end with every pair
+  of its five members given friendship points by hand (up to four bordered markers a turn) `lockstep --auto
+  --freeze-rng` gives "the same values apart from speed" (equal on 3,782 of 4,000 frames: from the first turn's start,
+  frame 155, the flags 0x06030FE8/9 and a unit's record step a frame or two later), the same with the frame written by
+  the CPU or by DMA, packed or not. Diagnostic builds that make the 24 x 20 markers without building their frames, or
+  that also decompress the frames but build no border, are logic identical there, as the switch-off build is: it is
+  the border loops' CPU time (rows, slot, placing: about 9,000 instructions a marker) in a busy turn-start frame. State
+  9 with the same friendships: logic identical.
+- The option keeps nothing resident (no RAM_SLACK.md range): X005's frame scratch 0x060B0000 inside the call, as X005
+  and the turn order strip use it, and 96 bytes of stack.
+
+### HQ Bestiary (HQ_BESTIARY, 16 Nov 2026)
+
+- The Bestiary's windows on the pictures' lines are kind 2 with
+  the body as two half-transparent VDP1 polygons in the window palette's body colour (CRAM 0x70D, the turn strip's).
+
+- The Bestiary's main screen leaves about 40 of X003's 256 field elements.
+
+- **X004.BIN carries the Bestiary**: the dead X004 (above) keeps its place and size on the disc; with the switch the
+  builder writes the overlay there (12,464 bytes, padded), so the disc's layout and every file's sectors stay.
+
+- Type 12 is the HQ Bestiary's bookcase without a talk entry (hq_bestiary.h HQB_CELL_TYPE; S1's map, OPT_SCENARIO_BANKS).
