@@ -150,3 +150,19 @@ From the open-questions sheet (round 15; also Work/incoming/open_questions_2026-
 - **Waterfall: "Damned Empire... Set us up..." is not a scene's first dialogue** (row 8): Finish the S2 scene and fadeout after "We're facing annihilation. General, please, we need reinforcements…!", cut the rest of that scene as it will be viewed from S1 perspective, up until just before "Damned Empire". Cut then, and 
 
 Applied in tools/text/screenplay_plan.py on 18 Nov 2026 (flow: Work/script/screenplay/transitions_flow_2026-11-18.md). Open: the row-8 answer stops at "Cut then, and"; Medion's arrival (S2 0x8FC-0x90C) now plays nowhere; the "region 2?" scene is part B (region 3 in the code).
+
+## The user's answers of 19 Nov 2026 (verbatim)
+
+To the questions of the 18 Nov plan (flow: Work/script/screenplay/transitions_flow_2026-11-19.md). Applied in tools/text/screenplay_plan.py.
+
+- **"Damned Empire" (6):** "I meant to say, cut from that s1 perspective once the S1 perspective dialogue scene goes back into battle, then cut to S2 and the unit saying "Damned Empire" etc"
+- **A battle won before its switch point (7):** "7 - a"
+- **Medion's meeting at the bridge (S2 scene 103, 8):** "Zero moving to Synbios' force will be part of a Zero/Eldar character patch and not part of the synchronology."
+- **The new chapter end (9):** "I think for now, just play S1 chapter end and then S2 chapter end text afterwards, then offer a save option for Medion who then continues to Stump. All Chapter Ends flags should retain their original function."
+- **Who goes on after it (10):** "Once the Synbios post-battle scene plays out in full, it would go to the rest of Medion's pre-Stump scene after his force leaves the bridge, starting with Uryudo "Once the Synbios army crosses that suspension bridge, the captial Aspia is not much farther is it?", the continuing into Stump>B11>B12."
+- **What a dropped row's state does (11):** "11 - a, yes, it only drops dialogue and staging, not anything else."
+- **Saving while a battle waits (12):** "I think we might have to concede and do a separate cut for the waterfall, but is there any way we could strip some save requirements from this specific battle? For example, we know how many enemies there are and what save data is unused within the battle."
+- **Masqurin (13):** "These are border guards...stationed at the switching point" sounds right; "Go with that for now."
+- **Medion's post-battle scene after S1's train scene (3):** "1 - skip these" (Medion's "..." beats and the differently worded lines before 0x93B); "2 - go without it, but you won't be able to tell whose line the stage direction relates to so this may need to be approached case by case with me"; "3 - keep here for now" (S2's chapter 1 end).
+
+Applied 19 Nov: the split battles stay as planned; a compact continuation record for each waiting battle (the monster records of a known battle, only the used character, game-state and flag fields) is marked "compact continuation (to build)" and fits in the save; no engine code changed. A skipped line's staging rows (the rows leading into it, bar flags, music, sound, pauses and scene changes) are skipped with it and marked "review: stage direction tied to a skipped line". Open: the order of the two chapter ends and the number of save screens; Medion's arrival (S2 0x8FC-0x909) plays nowhere; "region 2" is region 3 in the code; saving while a battle waits.
