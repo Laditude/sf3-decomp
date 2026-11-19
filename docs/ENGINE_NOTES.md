@@ -4,15 +4,16 @@ A running log of how Shining Force III's engine works (Sega Saturn; Scenario 1, 
 anyone hacking or translating the games. It was written over a month as things were found, so entries are grouped by
 topic but dated, and a later entry can correct an earlier one: corrections are marked "(corrected <date>: ...)".
 Topic documents (named in backticks, in `docs/`) hold the detail; this log collects the facts and points to them.
-Added 12 Oct 2026 unless dated otherwise.
+Added 12 Oct 2026 unless dated otherwise. The log holds engine facts only: how each module of the decomp was
+tested is in `decomp/README.md`, the project's options built on these findings are in `BUGS_AND_FIXES.md`, and its
+tools are in `tools/README.md`.
 
 **Discs and addresses.** Addresses are **Scenario 3, GS-9203 V1.001** (the base of the fan translation) unless a
 disc is named: S1 (Scenario 1, US V1.001, MK-81383), S2 (Scenario 2, GS-9188), the PD (Premium Disc). Numbers are hex
 with `0x`, decimal without. Addresses are the SH-2's: 0x06000000-0x060FFFFF work RAM-H (1ST, the modules, the scene
 file, the stacks), 0x00200000-0x002FFFFF work RAM-L (text banks, sprite sheets, map files, icons), 0x25A00000 sound
-RAM, 0x25C00000 VDP1 VRAM, 0x25E00000 VDP2 VRAM, 0x25F00000 VDP2 colour RAM (CRAM), 0x02xxxxxx a cartridge (only the
-SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a file id in the disc's directory
-(S3's numbering unless named); "file +0x1234" or "file offset 0x1234" an offset inside a file.
+RAM, 0x25C00000 VDP1 VRAM, 0x25E00000 VDP2 VRAM, 0x25F00000 VDP2 colour RAM (CRAM). "File 0x1CA" is a file id in the
+disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0x1234" an offset inside a file.
 
 **Terms.**
 - **1ST**: the main program (file 2, at 0x06004000): Sega's libraries (SGL graphics, CD and file system (GFS), sound,
@@ -38,8 +39,8 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   both); **SYNTHETIC** marks a test state the game could not reach in play.
 - **This project's words**: "option FOO", "switch" and `OPT_FOO` are build options of this project's builder (not
   part of the original game); "Definitive S1 / S2", "the scenario layer" and "banks" are its builds that run S1 and
-  S2 on S3's engine. **SF3X**, "build NN" and `cart/...` are notes from an earlier cartridge-based patch (another
-  project; nothing of it ships), kept where they explain the engine.
+  S2 on S3's engine. "The translated discs" are the fan translation's images; where their engine changes matter,
+  they are named as such. "The test saves" are the save states the tests started from.
 
 ## Contents
 
@@ -59,12 +60,11 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
 - [Characters and portraits](#characters-and-portraits)
 - [Scene table and scripts](#scene-table-and-scripts)
 - [Scenario 1's engine](#scenario-1s-engine-us-v1001-port_s1md)
-- [SF3X hook table](#sf3x-hook-table-build-42)
-- [Party, boss rules and hit sparks](#party-boss-rules-and-hit-sparks-sf3x-build-42)
+- [Party, boss rules and hit sparks](#party-boss-rules-and-hit-sparks)
 - [Items, sound banks, EFFECT.BIN and other data](#items-sound-banks-effectbin-and-other-data-s3-data-the-item-layout-in-weapon_types_auditmd-21)
-- [Tools](#tools)
-- [Scene loop rows, battle headers, sprite sets](#scene-loop-rows-battle-headers-sprite-sets-17-oct-2026-sf3x-build-78)
-- [Chests, barrels and map painting](#chests-barrels-and-map-painting-17-18-oct-2026-sf3x-build-79)
+- [Compiler patterns and other tools' tables](#compiler-patterns-and-other-tools-tables)
+- [Scene loop rows, battle headers, sprite sets](#scene-loop-rows-battle-headers-sprite-sets-17-oct-2026)
+- [Chests, barrels and map painting](#chests-barrels-and-map-painting-17-18-oct-2026)
 
 **The modules, from the decomp (27 Oct - 9 Nov 2026)**
 
@@ -112,69 +112,35 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
 - [The game-data tables on the four discs](#the-game-data-tables-on-the-four-discs-code--data-11-nov-2026-data_tablesmd-toolsdata)
 - [Scene files: the code Sega linked into every scene](#scene-files-the-code-sega-linked-into-every-scene-code-from-the-decomp-2-nov-2026-decomps3scenes)
 - [X004, a dead model system](#x004-a-dead-model-system-code-31-oct-2026)
-- [Combat scenes, X014](#combat-scenes-x014-code--beetle-traces-27-oct-2026-sf3x-build-85-cartskipc)
+- [Combat scenes, X014](#combat-scenes-x014-code--beetle-traces-27-oct-2026)
 - [The options menu](#the-options-menu-x018-and-the-config-bytes-code-27-oct-2026)
   - [X018 from the decomp](#x018-from-the-decomp-30-oct-2026-decomps3x018c)
-- [Builder-item checks](#builder-item-checks-code--data-11-nov-2026-workanalysismd)
-- [A first-person battle camera: the camera, the map window, the back screen](#a-first-person-battle-camera-the-camera-the-map-window-the-back-screen-code--beetle-15-nov-2026-option-first_person)
+- [Engine checks for the bug-fix catalog](#engine-checks-for-the-bug-fix-catalog-code--data-11-15-nov-2026)
+- [The battle camera, the map window, the back screen](#the-battle-camera-the-map-window-the-back-screen-code--beetle-15-nov-2026)
 - [The Premium Disc's 1ST, modules and boot against S3's](#the-premium-discs-1st-modules-and-boot-against-s3s-code--beetle-15-nov-2026-pd_standalonemd-5)
 - [Each disc's file directory in RAM](#each-discs-file-directory-in-ram-states-15-nov-2026-the-battle-map-painters-added-maps)
-- [The turn order strip](#the-turn-order-strip-code--beetle-15-nov-2026-option-turn_order_strip)
-- [The Magic Range Display](#the-magic-range-display-code--beetle-15-nov-2026-option-magic_range_display)
+- [Window shading, the turn unit's tile and its sheet](#window-shading-the-turn-units-tile-and-its-sheet-code--beetle-15-nov-2026)
+- [Ranges on the battle map: the overlay, diamonds, tile shading](#ranges-on-the-battle-map-the-overlay-diamonds-tile-shading-code--beetle-15-nov-2026)
 - [Special ids: where they are stored and carried](#special-ids-where-they-are-stored-and-carried-code--binary-scan-16-nov-2026-extended_specialsmd)
-- [Coloured Friendships: the support markers](#coloured-friendships-the-support-markers-code--beetle-16-nov-2026-option-coloured_friendships)
-- [The HQ Bestiary: the HQ's bookcase, X003's windows outside battle, partial reads](#the-hq-bestiary-the-hqs-bookcase-x003s-windows-outside-battle-partial-reads-code--beetle-16-nov-2026-option-hq_bestiary)
-  - [The other scenarios' HQs](#the-other-scenarios-hqs-16-nov-2026-the-bestiary-for-all-games)
+- [The support markers](#the-support-markers-code--beetle-16-nov-2026)
+- [The HQ's bookcase, X003's windows outside battle, partial reads](#the-hqs-bookcase-x003s-windows-outside-battle-partial-reads-code--beetle-16-nov-2026)
+  - [The other scenarios' HQs](#the-other-scenarios-hqs-16-nov-2026)
 - [S1's and S2's boot, new game, title return and title routine](#s1s-and-s2s-boot-new-game-title-return-and-title-routine-code-18-nov-2026-the-discs-x002)
-
 
 ## Memory map and modules
 
 - (verified, 26 Oct 2026) **Load addresses of every module in S1, S2, S3 and the PD**, measured two ways
   (export targets on prologues; the whole file found in 1,630 save states): `MODULES.md` "Load addresses in
   every scenario". S1 scenes load at 0x0605F000 (S2/S3/PD 0x0605E000), S1's X024 at 0x0607B000 (others
-  0x0028C000), X5 banks at 0x00200000 everywhere; S1/S2's X031 is X033's code relinked; the translated S3
-  disc rewrites X011/X021 export slot 5 to 0x060F8CC0 after loading. Tools: `emu/residency.py`,
+  0x0028C000), X5 banks at 0x00200000 everywhere; S1/S2's X031 is X033's code relinked. Tools: `emu/residency.py`,
   `tools/sh2/loadmap.py`.
 - Module load addresses and roles: `MODULES.md`. Scene files (X1*.BIN) load at 0x0605E000 (S1 0x0605F000); X012
   and X022 share 0x06070000 (battle library vs. cutscene library: only one is loaded at a time);
   X033 (0x06078000) overlaps X012, so scenes can use it in battle only inside a cutscene.
-- **SF3X's cartridge (4 MB, build 63)**, cached addresses (0x22xxxxxx is the cache-through mirror):
-  0x02400000 control; 0x02401000 persistent block (saved with the game, 32 KB: ext characters, force
-  nibbles, item counters, bank state 0x6000-0x6930 incl. HP-per-level bonuses at 0x6040, force stores
-  from 0x6910); 0x02409000 staged block of the last save read; 0x02411000 / 0x02421000 save scratch
-  A / B (64 KB each); **0x02431000 the data file** (header, cart code linked at 0x02431200, tables;
-  the room ends at 0x02450000: 124 KB, `src/sf3x.h STATIC_MAX`; up to 64 KB the boot reads it whole
-  into work RAM 0x060A0000, larger in 64 KB pieces with 1ST's partial load 0x06012510, each only
-  after GFS has finished with the file's handle: two reads of one file back to back hang the boot,
-  as build 63's header-then-file read did on unified68, `cart/cdload.c`); 0x02450000 runtime area
-  (Reserves lists and face work, 0x02462200 vars, 0x02464000 rows, 0x02465000 colour LUT);
-  0x02470000 recolour cache (64 KB); 0x02480000 halved NPC portraits; 0x024A0000-0x02560000 face
-  blobs; 0x02560000-0x02564000 small scratch (0x02560D00 last scene, 0x02560D04 new game pending,
-  0x02560D10 carry-on answer, 0x02560D20/24 slot 67's caller PR and r15 (cart.h FACE_CTX), 0x02560D28 a fifth weapon type's
-  weapon-level entry (cart.h WEAPON_SPARE, build 69), 0x02563C00
-  save-slot banks); 0x02570000 item rows (512 x 24);
-  0x02574000 music tables; **0x02580000 X033's copy** (character set-up and level-ups; build 63,
-  before at 0x02442000 inside the data file's room); 0x02600000 battle sheet tail (512 KB);
-  0x02710000-0x0273FFFF scenario banks 1-3's data files (64 KB each); 0x02766000 portrait load
-  buffer; 0x02779000 decoded frame; 0x027E0000 scene table; 0x027F0000 the big GFS directory.
-  0x02586000-0x0258AFFF the S1 bank's actor lists (5 x 0x1000, build 68; 0x800 in build 66,
-  `cart/objects.c s1_list`). 0x0258B000-0x0258CD03 spells (build 70-73, `cart/spells.c`: rows, effect
-  slots, icons, behaviour, presentation and after-hit ids), 0x0258CE00-0x0258CE03 its two variables. 0x025A0000-0x025A053F
-  Battle Scenes off (build 85, `cart/skip.c`): the messages waiting for the map (16 + 32 x 10 words).
-  Free: 0x0258CF00-0x0259FFFF and 0x025A0540-0x025FFFFF (X033's copy ends at 0x02585C90). 0x02680000-0x02689FFF banks 1-5's scene
-  table copies (8 KB each, `cart/banks.c` BANK_TABLES), 0x0268A000-0x0268C93F the Gaiden carry-over's
-  copy of the force (CARRY_SAVE, 60 x 0xB0), 0x0268D000-0x026F47FF the portrait maker's cache
-  (`cart/facegen.c`: figure table, magic +0x300, directory +0x400, next +0x500; 40 slots of 0x2800 from
-  0x0268E000, then MON_SLOT, a monster's made portrait); 0x0268CA00-0x0268CBB7 the bank's per-front maps
-  (build 79, banks.c FRONTS). Build 78 moved that cache from 0x02700000,
-  where slots 6 on overwrote the banks' data files (0x02710000 on, loaded only at boot). Free:
-  0x026F4800-0x0270FFFF.
 - **Unit records** (code, verified): X002 export 11 (stub 0x0602A084 -> `x002_record` 0x0602A3F8) returns the
   0xB0-byte record of a unit id: characters
   0–59 at 0x06033BE0 + 0xB0 × id, monsters 0x80–0xBB at 0x0602BAA0 + 0xB0 × id (id 0x80 →
-  0x060312A0), 0x7F at 0x06030EF0. SF3X keeps characters 60–126 on the cartridge
-  (`patches/sf3x/ROSTER.md`). Record fields:
+  0x060312A0), 0x7F at 0x06030EF0. Record fields:
 
   | Offset | Field |
   |---|---|
@@ -183,7 +149,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   | +0x13 | level |
   | +0x14 / +0x15 / +0x16 / +0x17 / +0x18 | attack / defence / agility (cap 250) / move / luck |
   | +0x24..+0x29 | 3 spells {id, level} |
-  | +0x72 | class shown (SF3X, `CLASSES.md`) |
+  | +0x72..+0x76 | unused by the game (`CLASSES.md`) |
   | +0x78 | class (the game's; every rule reads it); monsters: monster id |
   | +0x7C / +0x7E | map position |
   | +0x82 (u16) / +0x84 (u8) | current HP / MP |
@@ -228,7 +194,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   characters 0–59 (X002 0x0602A0FC reads, taking 4·id). 1–3 = Synbios's, Medion's, Julian's force
   (4 = a fourth group), 0 = none. Late S3 saves hold all three forces at once (force 1: ids 0–3, 5,
   8–10, 18, 19; force 2: 20–23, 27, 29, 37; force 3: 7, 31, 32, 40, 42); a battle deploys into table
-  f the characters whose nibble is f. SF3X keeps the nibbles of ids 60–126 on the cart.
+  f the characters whose nibble is f.
   X002 0x0602A0F0(mode, out) lists the force (mode 1: active), 0x0602A114 joins, 0x0602A12C benches.
 
 ## Scenario number, active force and leader (game state +0x100..+0x103)
@@ -243,7 +209,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   force the player picks, then re-lists the force, probably the leader-switch scene).
 - (code) **+0x100 = the force leader's character id** (S3 7 Julian, S2 0x14 Medion, PD battles 0
   Synbios: its pre-battle scene X1BTLPRE sets 0, 1, 1; X1F3BKUP sets 3/3 and joins 7, 31, 32, 40, 42).
-- (verified, Chris's saves; `tools/sf3save.py` decodes them, game state = save +0x0C)
+- (verified, the test saves; `tools/sf3save.py` decodes them, game state = save +0x0C)
   | Save | +0x100 | +0x101/+0x102 | +0x103 | battle |
   |---|---|---|---|---|
   | Remotest, Synbios chosen | 0 | 1 / 1 | 0 | – |
@@ -255,7 +221,6 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
 
   So S3's leader switch makes the engine run as Scenario 1 with Synbios as leader, and the
   three-force battle (+0x103 = 3) rotates all three bytes with the active force.
-- SF3X build 24 keeps these bytes per scenario bank (`BANKS.md`).
 
 ## Battles
 
@@ -417,20 +382,18 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   camera (0x06045BDE, per-line table at VRAM 0x59000). Every S2 and S3 battle map sets the bit; S1's
   never do (S1's own combat code drew its backdrop), and 27 of S1's 33 battle maps are shared with
   field scenes. From S1's fields NBG0 stays in tile mode (CHCTLA 0x1010, MPOFN 4, palette 0), so the
-  loaded backdrop showed as the sky colour with black blocks and stray tiles (Chris, S1 battle 1);
-  after an S3 scene it looked right by luck. SF3X build 59 sets the bit in RAM for S1 battles
-  (`x006_map_view`). A combat's casting pose ripples the backdrop with the same per-line table.
+  loaded backdrop showed as the sky colour with black blocks and stray tiles (a test save, S1 battle 1);
+  after an S3 scene it looked right by luck. A combat's casting pose ripples the backdrop with the same per-line table.
 - (verified 14 Oct 2026) **Map header flags across discs** (Synival's converted MPDs, SF3Sync/Converted
   MPDs, compared with the originals): his S1 conversions clear byte 0 bit 0x20 and set 0x08 on the 51
   maps that had 0x20 (S1's "outdoor/backdrop" maps), clear 0x08 on the four S1 maps that had it
   (NASU00, TNKA00, TORI00, SHIP2: an S1 meaning), turn HNSN00/Z_AS's 0xA7 83 into 0xCF 01, and clear
   byte 1 bit 0x02 on every S1 and S2 map; he also moves streaming maps' models (chunk 1) to chunk 20.
-  Checked against native S1 (Chris's states): S1 keeps NBG0 in bitmap mode but **off** in every field
-  and battle-map view (only combat shows a backdrop), so setting 0x08 on S1 field maps is not needed;
-  SF3X sets it for S1 battles only (`x006_map_view`). Byte 1 bit 0x02 is tested by S3's X006 only
+  Checked against native S1 (the test saves): S1 keeps NBG0 in bitmap mode but **off** in every field
+  and battle-map view (only combat shows a backdrop), so setting 0x08 on S1 field maps is not needed. Byte 1 bit 0x02 is tested by S3's X006 only
   (light cache 0x0604739E/0x0604746C/0x060474FE/0x06047612, 0x06046930, 0x06047C26) and never by S1's
   or S2's; toggling it on S1 maps changed neither the light cache nor a rendered S1 field (identical
-  frame), so SF3X leaves it.
+  frame).
 - (verified) **S1's combat scenery**: X014 0x0609216C(map, terrain): map 0xA7 (GDI.MPD) by terrain
   from 0x06097B70; Z_AS.MPD on terrain 1/12 -> 0x10C; else the pairs {u32 map file, u32 scenery} at
   0x06097A8C (28, -1 end); not listed -> 0x200 | terrain. Scenery n: 0x2nn -> X2ST(900 + nn) (table
@@ -465,8 +428,8 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   at 0x0609A528 (-1 end, first match), else the monster's own number; then 0x2000 | m as S3. S2's
   X8PC files have S3's layout (extra on-demand chunks, -1 after the directory). With S2's mapping 133
   S2 monsters use a model file identical to one of S3's, 17 S3's newer version of the same monster,
-  6 an S2-only file (Garosh, Kraken Arm, Kraken Leg, Garvin, "Monster", "Water"). S3's pairs, which
-  the S2 bank used before build 35, gave S2 monsters numbered past S3's (0x76-0xBD) unrelated models.
+  6 an S2-only file (Garosh, Kraken Arm, Kraken Leg, Garvin, "Monster", "Water"). S3's pairs give S2
+  monsters numbered past S3's (0x76-0xBD) unrelated models.
 - (verified) **The PD's monster -> model**: S3's code (lookup 0x06099FF0) with its own byte pairs at
   0x0609CF78 (13 pairs: 0x4C/0x4D -> 0x4B, 0x7D -> 0x7C, 0x87-0x8B dragons ...; S3's Thief pairs
   0x7B-0x7F -> 0x47 are not there). Its bonus-battle bosses have PD-only model files at S3's numbers:
@@ -523,7 +486,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
 - (code) Deployment is X019's (0x060A0034, 0x060A06E8: base 0xE80; 0x060A0A30: base 0x180, all fixed,
   not by scenario): a placement-table entry for monster 0xBC ("Monster") or 0xB7 ("Ally Dragon")
   becomes the next stored ally (special case: battle 108) while room = 12 - force size: Medion's
-  (X019 0x060A0E68: ids 20-39 in force 2, benched too; SF3X build 46 counts every member) or Julian's
+  (X019 0x060A0E68: ids 20-39 in force 2, benched too) or Julian's
   active members (force 3). With a full force none join (no 13th place). S3 tables: Julian's table 3
   has 7 "Ally Dragon" spots in almost every battle; Medion's table 2 has 4-5 "Monster" spots only in
   328 and 330-339 (PD: 5). S1/S2 battle tables have no such entries.
@@ -535,8 +498,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
 
 - **Who earns EXP in battle:** S3: any character id 0–59 (X013 0x06081474), whatever its side or
   control; monsters never. S1/S2: a character on the player side (+0x97 = 0), which is how S1's
-  characters earn EXP as AI allies in S2's final battle. SF3X widens S3's id check for its
-  extension characters.
+  characters earn EXP as AI allies in S2's final battle.
 - Flow: X013 adds EXP (0x06087E80, support bonus 0x060807C6) and queues combat-script command 9;
   X014 0x0608D2A0 shows "Gains N experience points", adds to +0x95 and calls 0x0608D4F4, which levels
   up through X031 (0x0604D4F0) and then shows the level-up screen only if the character has a force
@@ -546,33 +508,26 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   apply pending EXP (0x06078D2C). X008 export 19 applies EXP with the field level-up screen.
 - **Silent promotion exists:** S3's X1BTLAHL raises Julian and Gracia to level 10/20 and promotes them
   with set class. Set class writes +0x78, resets level and EXP, copies the class row (specials,
-  weapon types), runs the 0 → 1 level-up (promotion bonuses, spells), refills HP/MP; SF3X's hook
-  also writes +0x72. The church (X024 0x0028D628) only decides; the second-promotion table is X024
+  weapon types), runs the 0 → 1 level-up (promotion bonuses, spells), refills HP/MP. The church (X024 0x0028D628) only decides, keying the second promotion by (character,
+  class) only; the second-promotion table is X024
   0x0028E1F4.
-- (verified in sh2emu, 20 Oct 2026) **The church's decision for every character** matches the roster
-  check's model (`tools_roster.py` promotion_path): `emu/church_check.py` puts the built X024 in a
-  saved state and calls SF3X hook 9 for each of the 121 characters with a starting class (59 from
-  S3's starting kit rows, 62 extension characters) at level 20 with flag 0x15F set, 276 calls. X024's
-  own code keys the second promotion by (character, class) only; the cart's adds "any row with the
-  class" for extension characters. Every class reached has its own stats row.
 - (code) **Stats rows.** S3's X033 has rows for characters 0-58 only (142 rows); Jane (59) has none, and
   no starting kit row. The PD's X033 has 143 (file 0x1204): the extra one is (59, class 0x6B). S3's
   promotion table still has a row 59: 0x42 → 0x6B. With no row, X033's search (0x06078594) finds
-  nothing; SF3X's `sf3x_stats_find` gives an extension character its base's row of the same tier.
+  nothing.
   S3 keeps room for exactly one more row in each table: 0x7B zero bytes after the stats rows' 0xFF
   (X033 file 0x546A, X031 0x542E, X046's copy) and 32 after the starting rows' (X033 0x5C46, then the
-  file ends); the PD fills them with Jane's and keeps the same room after. Build 81 copies the PD's
-  in (`tools/fixes` pd_jane). The PD's item table differs from S3's in one row, 0x12B (S3: empty,
+  file ends); the PD fills them with Jane's and keeps the same room after. The PD's item table differs from S3's in one row, 0x12B (S3: empty,
   "???"; the PD: the Thunder Wand, Jane's starting weapon).
 - (verified in Beetle, 20 Oct 2026) **Text parameters** (X003): 0x060397F8(value, kind), reached through
   the export stub 0x06036914 (literal 0x0603691C), puts the pair in the first free of 8 slots (values
   0x0603C620, kinds 0x0603C658, 0 = free); 0x06039824(kind) returns the first value of that kind and
   frees its slot. Text codes read them: kind 1 a character or unit (code at 0x06039A26: a name, or for an
   id above 126 the monster name 0x648 + its +0x78), kind 3 a class (code 0x13 at 0x06039A88: message
-  0x19F + class; SF3X 0xB00). Order varies: X022's join message queues the class, then the character;
+  0x19F + class). Order varies: X022's join message queues the class, then the character;
   the church scenes the character, then the old class (+0x78) and the new one (the decision's).
 - (verified in Beetle, 20 Oct 2026) **The church's promotion flow** (S3 X1ASPI_C, the other X1*_C files
-  alike): X024 export 7 (0x0028C054 -> 0x0028D628, SF3X hook 9) decides; export 5 (0x0028C03C) draws the
+  alike): X024 export 7 (0x0028C054 -> 0x0028D628) decides; export 5 (0x0028C03C) draws the
   preview window 0x0028D748, which asks the decision again and X033 export 5 (0x0607803C) for the gains;
   the Promote list's class panel is 0x0028CB88 (also asking the decision). On Yes: whether the class is above
   0x48 (`cmp/gt 72`) picks the message, then X033 export 1 set class with the decision's class. The list
@@ -602,8 +557,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
 - (verified) The party's sprite sets are allocated **downward from 0x00290000** (pointer
   0x0605DBB4): 10 S2 characters reached 0x00266E90. S3's largest battle sheet ends at 0x0025BE44,
   so the two never meet in S3; five S2 sheets (and three S1 sheets) are bigger, and their last
-  sets were overwritten. SF3X build 25 moves those frames to the cart (`cart/banks.c`
-  chr_register).
+  sets were overwritten.
 - (code and Beetle, 10 Nov 2026; the original-disc battle editor's "What fits",
   BATTLE_EDITOR_ORIGINAL.md) **Monster sets beside the sheet.** X007 0x06054A30 also loads monster
   sets from ENEMYS.CHP (its table 0x0605CFE0: sector, size / 16 by sprite index) below the party's:
@@ -657,29 +611,21 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
 
 ## Work RAM and other October findings (S3, observed in Beetle states)
 
-- (verified) **Items, build 37:** getItem (X002 0x0602BC48) jumps to a stub in the X001 block
-  (0x060F8000 since SF3X build 82; 0x060F6700 before); the stub reads 512 rows of 24 bytes on the
-  cartridge (0x02570000) once sf3x_boot has filled them (rows word at stub + 0x28), X002's own 300 rows
-  before that (the game-state reset looks items up before X001's entry) or without a cartridge. Icon
-  offsets: 512 x 4 at stub + 0x40 (0x060F8040; 0x060F6740 before). Item 0 is
-  the empty slot (inventory words 0), so 511 items. The extended-item index builder (0x0602C0B4)
-  scans rows 0..299 only. The depot and "deals" counters (X002 0x0602C140 get / 0x0602C1A0 set:
-  4-bit packed per id, byte counters for flagged items from index 0x96, 256-byte arrays) reject ids
-  above 0x12B. Build 38: X002's six wrappers (deals add/get/remove 0x0602C220/0x0602C270/0x0602C2C4,
-  storage add/get/remove 0x0602C2F8/0x0602C32C/0x0602C38C) are the only callers; their literals now
-  go to cart/force.c item_count_get/_set, which keep 4-bit counters for items 300+ per store.
+- (verified) **Items:** getItem (X002 0x0602BC48) reads X002's own 300 rows of 24 bytes (the game-state reset
+  already looks items up, before X001's entry). Item 0 is the empty slot (inventory words 0). The extended-item
+  index builder (0x0602C0B4) scans rows 0..299 only. The depot and "deals" counters (X002 0x0602C140 get /
+  0x0602C1A0 set: 4-bit packed per id, byte counters for flagged items from index 0x96, 256-byte arrays) reject ids
+  above 0x12B; X002's six wrappers (deals add/get/remove 0x0602C220/0x0602C270/0x0602C2C4, storage add/get/remove
+  0x0602C2F8/0x0602C32C/0x0602C38C) are their only callers.
 - (verified, research) **Titan** (S1 battle 28): S1's barrier is record +0x9A = 3 (invulnerable), raised
   after the left arm breaks (S1 X013 0x0608256C after each hit: right arm when HP passes 5000, left at
-  4000; X014 0x0608B894 sets +0x9A); the US Orb code skips Titan (the patch wizard's "Titan defeatable
-  with Orb" removes that). S3's X013 has no Titan code: it calls an empty function (0x06082584) from
+  4000; X014 0x0608B894 sets +0x9A); the US Orb code skips Titan. S3's X013 has no Titan code: it calls an empty function (0x06082584) from
   the same three places (literals 0x06083448, 0x060847EC, 0x06085450); its generic barrier is +0x9A's
-  low nibble (7 = no damage) and its Orb (spell 0x2C, 0x0608423C) clears it on any target. Build 40
-  hooks the empty call (cart/rules.c x013_after_hit). The thresholds in detail: "S1's battle engine against S3's".
+  low nibble (7 = no damage) and its Orb (spell 0x2C, 0x0608423C) clears it on any target. The thresholds in detail: "S1's battle engine against S3's".
 - (verified) **Shops** (X023): the shop table is 41 pointers to 0-ended u32 item lists (index = shop
   id % 100, + 20 above 99), read through one literal (S3 0x0607AF70 -> 0x0607D718; S1 0x0607AC5C ->
   0x0607DA2C; S2 0x0607ADC0 -> 0x0607D4C4). Ported scenes call X023 with their scenario's shop ids,
-  whose S3 lists differ (24 of S1's 25 used ids, all of S2's). Build 39 points the literal at a cart
-  copy filled per bank (cart/banks.c shops_sync). (Beetle, 19 Oct 2026) A compiled scene runs a shop
+  whose S3 lists differ (24 of S1's 25 used ids, all of S2's). (Beetle, 19 Oct 2026) A compiled scene runs a shop
   as S3's rooms do (SCENE_API.md, X023): after X023 loads, pointing 0x0607AF70 at a copy of the 41
   pointers with one entry replaced gave an item shop of the scene's own four items; the 45 lines from the
   greeting and the 9 labels can be copies in the scene's own bank (Beerin's, X5BEERIN), with its own greeting.
@@ -719,7 +665,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   floor, Bottom floor and two unnamed (X1BTL230 ids 0x46-0x4C as battles 70-76 with S2's monster swaps,
   X1BTL237 ids 0x4D-0x4F; bank rows 36-45; X1LVD_A/B are their fields), and S1's Ancient Shrine 1-4
   (X1BTL130-133, ids 0x1E-0x21, rows 152-155; X1SHIEF1-4 rows 156-159 are their fields). Only S3's
-  floors give per-stage rewards to a receiver (0x0605E404/5A0/73C, SF3X build 47 fix); S2's Bottom
+  floors give per-stage rewards to a receiver (0x0605E404/5A0/73C); S2's Bottom
   floor deposits item 0xF5 in storage when nobody carries it; S1's shrine gives none.
 - (verified 16 Nov 2026, both engines in Beetle) **S2's Ruins floors 70-76 (X1BTL230):** S2's X012 0x06075354 (a
   monster record's init, unit > 127) takes, while the battle id is 71-76 (`id - 71 <= 5`, unsigned), monster 23 from
@@ -784,29 +730,25 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   starts unless flag 0x109 (a resumed battle). On S3's engine S1's characters earn EXP as enemies (`x013_is_character`:
   any id 0-59; seen in Definitive S2's battle 69, S1's 3 ending it with 18 EXP), on S2's not (the player's side only;
   the S2 disc's eight guests end its battle 69 with 0), so a guest's level can change during the battle.
-- (verified) **GFS root re-read race:** cart/boot.c big_directory's GFS_LOAD_ROOT (1ST 0x0601A8C8 ->
-  0x0601AF20) returns -1 without a GFS error when called right after the data file read on some
-  timings (build 37's WRAM code layout hit it on every cold boot; build 36 never): every file past
-  1300 then waits forever (the bank data load at boot hung). Retrying after a short pause works.
-  **(verified 14 Oct 2026) It can also hang inside GFS for good:** 1ST's CD queue processor
+- (verified) **GFS root re-read race:** GFS_LOAD_ROOT (1ST 0x0601A8C8 -> 0x0601AF20) can return -1 without a GFS error
+  when called right after another file's read, on some timings: every file past 1300 then waits forever. Retrying
+  after a short pause works. **(verified 14 Oct 2026) It can also hang inside GFS for good:** 1ST's CD queue processor
   (0x06011CA0) runs from the VBlank handler and sends CD commands of its own on every pass (buffer
   status through 0x0601A51C / 0x0601B2D0, Get Buffer Size 0x50), unless the queue's lock word
   0x06021548 is set (it returns at once; 1ST's enqueue 0x06012238 sets it over its own GFS open and
   close). One of those commands landing inside the main thread's directory read breaks its command
   handshake: the read stops part way (one PVD sector, or 14-36 of the root's 62 sectors, left in a
-  partition) and GFS polls the status (0x0601B9E8) forever. Timing decides: Chris's unified54 boot
-  after a console reset; headless, 4 of 240 reset timings on unified54 (two of Chris's mid-game
-  states, reset 0-119 frames later; scratch `resetrepro.py`). Closing the queue's open files before
-  the read made it worse (6 of 22: they aren't the cause). Build 56 holds the lock over the read:
-  0 of the same 240. Rule: **main-thread GFS calls from SF3X code must hold 0x06021548.**
+  partition) and GFS polls the status (0x0601B9E8) forever. Timing decides (headless, 4 of 240 reset timings);
+  closing the queue's open files before the read made it worse (6 of 22: they aren't the cause), holding the lock
+  over the read cured it (0 of the same 240). Rule: **main-thread GFS calls outside 1ST's own loader must hold
+  0x06021548** ("The file system entered from the frame interrupt" below).
 
 - (verified) Stacks: master main stack just below 0x06100000 (frame waits at about 0x060FFAE0);
   slave stack top about 0x06002000 (idle at 0x06001DE8). SGL work area at 0x060FFC00 (GBR): matrix
   stack pointer +0x1C, depth +0x20, draw-job queue write pointer +0x48 (each frame from
   *(0x0602149C) = 0x060EE228). Matrix stack base 0x060F9DA8 (1ST variable 0x060214A8; S3 allows 40
-  levels, S1 20). X005 object pool from 0x060FA000. SF3X's work-RAM code sat just below the matrix
-  stack at 0x060F9300-0x060F9D6A (before its build 82, below); none of that space is free: the draw-job queue grows
-  into it (corrected 17 Nov 2026, "The draw-job queue overflows in a battle cutscene").
+  levels, S1 20). X005 object pool from 0x060FA000. The space just below the matrix stack is not free: the
+  draw-job queue grows into it (corrected 17 Nov 2026, "The draw-job queue overflows in a battle cutscene").
 - (verified) SGL's buffer table in 1ST (0x06021480): 0x060FFC00 work area (GBR), 0x06001E00 slave
   stack, 0x060CC000, 0x060D0698 z-sort bucket heads (0x800 bytes; current pointer GBR+0x38),
   0x060D0E98 polygon records (36 bytes each, linked to the previous record of the same bucket; the
@@ -822,7 +764,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   the S1 runaway was traced.
 - (verified) Interrupt vectors at 0x06000000 (VBR); the V-blank handler entries point at SGL stubs
   around 0x06000840.
-- (code, build 47) **Portrait files.** Dialogue: X022's face table (file 0x65B0, 300 x {file id, offset,
+- (code) **Portrait files.** Dialogue: X022's face table (file 0x65B0, 300 x {file id, offset,
   size}; face c + 60 x tier for characters). 64x64 status / HQ / encyclopedia portraits: FACE64A/B/C
   (characters 0-19 / 20-39 / 40-59, 0x2000-byte slots; FACE64D = A, B and C back to back; FACE64M = NPC
   portraits, parameter 0x80|n), file by `c / 20` (X017 0x0608D60C), slot from a table [file][character]
@@ -830,7 +772,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   FACE64C slot 2 (another character's); the PD adds slots 62 / 182 for it. FACE32A-D (menu faces) and
   KAO files: FACE32 files carry their own offset table at the top. The PD's portrait files drop into S3
   (`tools/fixes`).
-- (code, build 48) **Story outcomes across scenarios**: S1, S2, S3 and the PD use one id space for the
+- (code) **Story outcomes across scenarios**: S1, S2, S3 and the PD use one id space for the
   outcomes they pass on (S2 reads S1's flags 0x405-0x52D under the same ids, S3 S1's and S2's, the PD
   S3's 0xCF0/0xCF1). S3's new game (X1DREAM, rows 1, 2, 163) imports them from a save or asks yes/no
   questions (X5DREAM 0x970-0x98F) that set them and join characters (X002 0x0602A114). List and owners:
@@ -843,7 +785,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   "Secret File" (SFORCE39_01, version 0xF390, "OVER MILLION" at +0x1AC); X032 export 12 writes that file, called
   from X003's debug menu (entry 3). The same flag makes the
   battle load play effect 0x200 once per unit placed and the CD queue print its state (1ST
-  0x06011D24), so builds with the Enable Debug Mode patch beep while battles load. Just before the
+  0x06011D24), so a disc with debug mode forced on beeps while battles load. Just before the
   question X1DREAM calls **X033 slot 6** (0x06078048 -> 0x06078354): unless flag 0x160 is set, it
   joins the S1 starters (and, unless 0x161, the S2 ones) and sets the no-import defaults: S1's
   outcomes (set 0x412, 0x420, 0x423-0x427, 0x42A, 0x45E, 0x463, 0x46F, 0x489, 0x52D; clear 0x405,
@@ -856,14 +798,14 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   (the CD is streaming; 1ST's CD queue stands aside meanwhile) is set. S1 scenes X1MARO_H, X1OBHONJ,
   X1RINJIN, X1STRI_H and X1S_RM02 (the egg in a Saraband house: one of 9 clips at random, sectors
   0x57B-0x5FD) play S1's VOICE.DAT (S1 file 0x145, 4.8 MB, same header layout as S3's). S3 X1DORA
-  plays S3's VOICE.DAT (0x1BF); S2 none. A ported scene passing S1's id streamed S3's file 0x145
-  (KAO088.DAT, 6 KB) and waited for good (Chris, unified56); build 57 maps the id (port thunk 7).
+  plays S3's VOICE.DAT (0x1BF); S2 none. A ported S1 scene passing S1's id streams S3's file 0x145
+  (KAO088.DAT, 6 KB) and waits for good: a port must map the id.
 - (code) S3 battle 12 (X1BTL312) keeps its own flags: 0xC47/0xC48 Edmund (unit 0x8E) fled / fell, 0xC49
   the escape (after-action: a unit at the exit with item 0xEB, the Mountain Map, in the active force),
   0xC4A the escape shown; before-turn (0x0605E294) plays "The army escapes the ruins" (0x9BB).
 - (code) 0x060214D1: set by X032 when it finds a cleared save; X018 (options) offers the difficulty
   options and the sound test only while it is set. 0x060214D0: X001's debug boot sets it.
-- (code, build 61) **X032's save slots.** The list (0x06088544) reads every save through the BUP read
+- (code) **X032's save slots.** The list (0x06088544) reads every save through the BUP read
   wrapper (0x06088E6C -> 0x0608E00C, buffer *0x06097C54) and keeps up to 80 records of 76 bytes from
   0x06099CE0: +0 the file name (11 bytes, copied from the BUP directory entry, 0x06096BBC + n),
   +28..+32 the date, +34 COMPLETE, +35 broken, +70 class, +71 level, +72 scene (u16), +74 save type.
@@ -875,11 +817,9 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   window, r6 x, r7 y), 0x060368C0 ASCII string, 0x060368E4 number. The place base and the "3" are
   literals (0x0608BB88, 0x0608BB90) read at the call. Each disc keeps its place names in the shared
   part of every text bank at its own base: S1 0x593, S2 0x1E5, S3 0x20A, PD 0x20B (+ scene). The
-  engine writes every save with S3's type, so SF3Sync's bank saves showed S3 places and "Scenario 3";
-  `cart/save.c sf3x_slot_draw` (hook 71) points the two literals at the bank's place names (virtual
-  messages 0x1300 + 0x100 (bank - 1) + scene from the bank data file, `src/sf3x.c bank_place`) and
-  "1" / "2" / "PD" for the call.
-- (code + data, 15 Oct 2026, agent read; build 65) **Doors, exits and arrival points.** A map's event
+  engine writes every save with S3's type, so saves of S1 or S2 played on S3's engine show S3 places and
+  "Scenario 3" unless the two literals are pointed at the scenario's place names and "1" / "2" / "PD".
+- (code + data, 15 Oct 2026, agent read) **Doors, exits and arrival points.** A map's event
   grid is MPD chunk 5 (word-LZSS), unpacked by X006 0x060442E0 to 0x060B2000; its 64 x 64 byte grid at
   0x060B8000 (cell = position / 32, index z * 64 + x, byte = type << 4 | id, ids 1-15). X008
   0x060552F0 reads the player's cell: type 1 -> field state +4 (an exit), 2 -> +0 (a step-on event),
@@ -915,9 +855,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   (1ST 0x060120D8) and adds them with X022 slot 9 actors_add. A character in a scene's header actor
   table without its set loaded **stalls the scene load** (black screen, CPU idling in the frame loop;
   checked with Synbios in X1A_RM01). Rooms whose header tables list characters (X1BEERIN 58, X1RYUTA
-  40/56, X1DLMANT 57/52, X1LEMIN1 39) carry their sprites in the room's own sheet. The scene builder
-  now loads its character actors' sets after the room's sheet at scene start and adds them
-  (`build_scenes.char_sprites`, `scene_chars`).
+  40/56, X1DLMANT 57/52, X1LEMIN1 39) carry their sprites in the room's own sheet.
 - (data, 17 Oct 2026) **Status portraits** (FACE64A/B/C, 0x2000-byte slots of 64 x 64 RGB555): three
   "not yet" placeholder slots, then three tiers a character for the file's 20 characters (X017's table
   0x0608D8C8 lists file A's offsets: 4 x u32 a character, the fourth -1); FACE64C has one slot fewer
@@ -937,13 +875,12 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
 - (Beetle, 19 Oct 2026) **Sprite modes (X022 41).** Modes 1 and 2 drew the veteran visibly lighter and mode 0 put
-  him back (a temporary test in test_rig). The call rewrites the sprite's draw word +4 to 0x428 / 0x42C / 0x42A,
+  him back. The call rewrites the sprite's draw word +4 to 0x428 / 0x42C / 0x42A,
   which as VDP1 colour-calculation bits reads replace / gouraud / half-luminance (+28: -1 / 0x1798, likely the
-  gouraud table). S3 sets mode 1 on actors around white flashes (X1BORO) and 0 after. Not in the screenplay:
-  `[A tints X]` covers recolouring.
-  (Beetle, 19 Oct 2026) Writing 0x42B (VDP1 half-transparency) to the same word in a room (test_colour, the
-  veteran) drew him as before: the room's floor is a VDP2 picture, and VDP1 half-transparency blends only with what
-  VDP1 drew there, so a see-through sprite would need VDP2's sprite colour calculation instead. Not offered.
+  gouraud table). S3 sets mode 1 on actors around white flashes (X1BORO) and 0 after.
+  (Beetle, 19 Oct 2026) Writing 0x42B (VDP1 half-transparency) to the same word in a room drew the actor as
+  before: the room's floor is a VDP2 picture, and VDP1 half-transparency blends only with what
+  VDP1 drew there, so a see-through sprite would need VDP2's sprite colour calculation instead.
 - (Beetle, 19 Oct 2026) **Faces by number need loading.** X022 101 (portrait_open_face) opened face 0x118 (Beerin's
   smith) without X022 100 (face_load) first, then X027 started and RAM from the game state up was overwritten (gold,
   scene number, records: one 8-byte pattern); with face_load first the forge ran. Force members' faces open without it.
@@ -953,8 +890,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   target (the eye's y read 20 units above what was set: the rig adds 0x140000), binding an actor's object as the
   target followed it. After camrig_stop the view block (pitch, yaw, distance) kept the rig's last values until put
   back. obj_move_frames, camera_rotate and camera_yaw_to count object / task ticks, 30 a second: "over 60" took 120
-  frames, so the screenplay passes half (pans, rig moves, turns, faces, tilts now take N frames).
-  `scenes/test_rig`. camrig_start **clears** the two object pointers (0x060776B0 eye, 0x06077694 target) before
+  frames. camrig_start **clears** the two object pointers (0x060776B0 eye, 0x06077694 target) before
   starting its task, so bind must come after start (X1BTL301's order); bind then start leaves the rig idle until
   the next bind. With start then bind the rig worked in a battle event too (test_aibattle: markers from
   obj_create, 12-16 of the 80 objects in use in battle); X1BTL301's own intro, run first, flies its camera before.
@@ -963,15 +899,12 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   16.0 16.0 96.0, WAIT_MOVE, LOOP forever). Without field 30 a script placed in the actor table ran about a
   hundred times slower (a look-around turned 0x400 in 200 frames). WANDER's operands are fixed point (base step,
   random step, radius in map units). With field 30 = 1, scene actors with a still / wander / look / pace script
-  (build_scenes idle_script) moved as S3's do, during a cutscene and after (scenes/test_moves). A script run on
-  an actor replaces its own; the screenplay keeps the first one each event and sets it back at the event's end
-  (X005 slot 5): the wanderer walked a path in the event and wandered again afterwards.
+  moved as S3's do, during a cutscene and after. A script run on an actor replaces its own (X005 slot 5 sets one).
 - (Beetle, 19 Oct 2026) **Arcs and exact landings.** Adding to y while x and z change (op 22 on fields 5, 6, 7 in
   one step) doesn't hold: the veteran sank 53 units under the floor. Straight MOVETOs through points of a
   parabola with field 26 = 0 (height counted) and field 29 = 1 (+0x60: no easing) make a leap, but the last
   unsmoothed move and a fast vertical move overshoot by about one step (8 units); a SETPOS (op 2) to the exact
-  point after the last WAIT_MOVE fixes it (sp_leap, sp_lift). scenes/test_moves: two leaps of 2 cells rose
-  about 1.4 cells and landed at y 0.
+  point after the last WAIT_MOVE fixes it: two leaps of 2 cells rose about 1.4 cells and landed at y 0.
 - (Beetle, 19 Oct 2026) **Enemy patrols.** Orders [path, 1A, 1] / [reverse path, 0A, 1] (two table paths): 0x82 walked
   a path point a turn (30,32 -> 33,30 -> 35,28), switched to orders 1 at the end and started back; unit +0x75 (the AI
   word's third byte) is the path step. A region trigger to a mode without an order set it to 15 (attack) when a hero
@@ -980,7 +913,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   battle start: the monster (0x85, agility 99) didn't move or lose HP through frame 8000, where without sleep it
   moved to attack by frame ~5900; the sleep count stayed 3 (poison and the countdowns tick after a unit's own turn,
   which sleep skips). Cure clears +0x9B..+0xA4 and +0xA6..+0xA9 as X012 export 71.
-- (Beetle, 19 Oct 2026) **A monster on the force's side.** Slot +17 side 0 on a monster (scene.json "ally"):
+- (Beetle, 19 Oct 2026) **A monster on the force's side.** Slot +17 side 0 on a monster:
   it deployed with +0x96 = 1 (AI-controlled) and +0x97 = 0, stepped beside an enemy and brought it from 2 HP to
   -19 (test_aibattle 0x83 against 0x84).
 - (Beetle, 19 Oct 2026) **Rounds and HP from battle events.** Game state +0x11F reads 0 while the force deploys,
@@ -988,8 +921,8 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   record +0x82 from `on battle start` (38 -> 7) and from `after each action` (5 -> 38, max HP at record +0x10)
   held: the AI and the next hits used the new values.
 - (Beetle, 19 Oct 2026) **Reinforcements in compiled battles.** A reserve slot (group 2) deploys with +0x98 = 0x83
-  (table 3 | 0x80) and +0x99 = 1. `[Spare arrives]` in `when Lead falls:` set +0x98 to 3 (and +0xA5 = 1) after
-  0x85 fell; the unit then took turns from its slot cell (25,34), moved and fought until it fell (scenes/test_aibattle,
+  (table 3 | 0x80) and +0x99 = 1. An event that set +0x98 to 3 (and +0xA5 = 1) after
+  0x85 fell brought it in: the unit then took turns from its slot cell (25,34), moved and fought until it fell (scenes/test_aibattle,
   AI vs AI). X012 export 25 (S3's way, X1BTL303) needs the table's spawn points (+0x08 count, +0xEFA), and 301 has
   none. Whether X007 export 16's grow-in shows on a unit that had no map object yet wasn't checked frame by frame.
 - (code + Beetle, 19 Oct 2026) **Enemy AI orders.** Decoded from X012 (Ghidra export of all 710 functions to
@@ -1010,7 +943,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   he sank 240 units under the floor. Turning (ADD field 3, the u16 angle), scale (ADD fields 9-11) and SET 26 work
   as S3's scripts use them. A script run on the leader (looks around) takes the player's control script away, and
   cutscene_end gives it back (the player walked afterwards). The field's actor table: 0x0605C5B0 + 4 x id (X008
-  slot 5). `scenes/test_moves`.
+  slot 5).
 - (Beetle, 19 Oct 2026) **Screen colour, sprite tints, items to a person, camera speed.** Fades go through 1ST
   0x060140D0 (fade_start: target r, g, b; 999 in a channel = the base colour at 0x0602194C). Fade in
   (0x06014260) fades to (999, 999, 999), so a room set to a base colour fades in to it; X022 72 sets the base,
@@ -1050,14 +983,13 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   0x06014210, fade in 0x06014234) and its variables at 0x06023xxx 0x30 lower; its X003, X005, X007 and X022 are S3's
   slot for slot. S2's X022 has 92 export slots: S3's 0-25, then 28-37 at 26-35, 39-45 at 36-42, 49-60 at 43-54 and
   70-106 at 55-91 (the port's address table read the other way); S3's 26, 27, 38, 46-48 and 61-69 have none.
-  `scenes/test_colour`, `scenes/test_story`.
 - (Beetle, 19 Oct 2026) **Captions, message values, portraits.** X003 14 msg_window(msg, x, y, flags) with
   flag bit 7 clear puts the window's centre at (x, y): (160, 36) top, (160, 188) bottom, (160, 112) centre; bit 0
   waits until the text is typed; the window stays until X003 39 (windows_close_all). X003 22 / 23
   (msg_args_clear / msg_arg_set(value, type)) give a following X022 say its values: a line with codes
   0x10 (leader), 0x11 P (character P - 1), 0x14 (item: type 2) and 0x16 (number: type 5) showed "Julian, take
   this Medical Herb. It cost 50 gold." X022 101 portrait_open_face(char_face(c), 278, 52, 1, 0x80) shows a
-  character's portrait at the top right without a message; 102 closes it. `scenes/test_text`.
+  character's portrait at the top right without a message; 102 closes it.
 - (Beetle, 19 Oct 2026) **Battle events from compiled scenes.** Header slot 6 (before a unit's turn, r4 = the
   unit) may run a whole cutscene (cutscene begin, camera, messages, end): S3's X1BTL303 does its intro there,
   guarded by flag 0x303. Slot 8 (after every action) runs after each action, including the AI's; a
@@ -1076,9 +1008,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   step event on id 0 never ran (unified editor image), on id 1 it does. Higher key bits are other kinds of the
   same types (0x0302: 211 step entries with a facing in bits 30-31; 0x0013 chests; 0x0033, 0x0053, 0x00D3
   item spots...). Doorways are full of type-5 cells (exit prefetch); a step cell may replace one.
-- (Beetle, 18 Oct 2026) **Emote balloons** (X022 95, sprite 0x187, animation = icon & 15): 0 "!" (surprise), 1 a sword, 2 a shield, 3 a flag, 4 a heart, 5 "..." (silence), 6 a light bulb (an idea), 7 "?", 8 a sweat drop, 9 an anger mark, 10 an angry face, 11 a blushing face; 12-15 repeat 0. Captured from
-  `scenes/test_emotes` by `tools/editor/emote_icons.py` (the editor's emote icons; game pictures, kept in
-  WORK/editor_cache/emotes).
+- (Beetle, 18 Oct 2026) **Emote balloons** (X022 95, sprite 0x187, animation = icon & 15): 0 "!" (surprise), 1 a sword, 2 a shield, 3 a flag, 4 a heart, 5 "..." (silence), 6 a light bulb (an idea), 7 "?", 8 a sweat drop, 9 an anger mark, 10 an angry face, 11 a blushing face; 12-15 repeat 0.
 - (Beetle, 18 Oct 2026) **The field camera.** Its eye and target are at 0x06023AE0 / 0x06023AD0 (16.16 x, y, z;
   y grows downwards). On the pier of scene 50 (b10 field state): eye 512 units from the target, raised 28.125°
   (the view block's pitch 0xEC00) and looking along (sin yaw, cos yaw) in map x, z: yaw 0 looks north (+z,
@@ -1088,7 +1018,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   feet) is the screen's centre and the feet's shadow 16.75 px below it on a 330 x 224 frame, so the focal length
   is about 495 px: about 37° across and 25.5° high (some 11 cells wide at the target). X022 58 (yaw to), 56
   (pitch), 55 + 69 (a timed move of the camera object after 53 stops the follow script), the view block's
-  distance (+4) eased each frame, and X005 36 (shake) all work from compiled scenes (`scenes/test_camera`).
+  distance (+4) eased each frame, and X005 36 (shake) all work from compiled scenes.
 - (data, 18 Oct 2026) **Status portraits and dialogue faces are the same pictures.** A 64 x 64 status
   portrait matches its character's dialogue face exactly (S3's characters 0-59: 20 of 20; FACE64M
   entry n = dialogue face 180 + n, e.g. Garvin M40 = face 220, Kudan M39 = 219). The NPC face table's
@@ -1100,26 +1030,21 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
 - (code + Beetle, 17 Oct 2026, agent read) **A scene number without a warp section keeps the player in
   the room.** X002's exit resolver (0x0602C6F8) looks up the current scene's section of the scene file's
   warp table (header slot 2); with none, r0 stays 0x3E7 and game state +0x10/+0x12 are unchanged, so a
-  door reloads the same scene. Compiled scenes at new numbers (170+) had no section of their own: since
-  17 Oct 2026 build_scenes copies the base room's section under the new number (play_demo, scene 190:
-  exit 5 -> scene 74 entry 5, checked in Beetle). Message ids from 0xB00 are SF3X virtual names
-  (`src/sf3x.c virtual_name`): a scene's messages must stay below (S3's banks leave a few hundred; build
-  check).
+  door reloads the same scene. A scene at a new number needs a section of its own.
 - (data, 17 Oct 2026) **Facing angles.** Actor and arrival angles (u16, 0x10000 = 360 degrees): 0 faces +z,
   0x4000 +x, 0x8000 -z, 0xC000 -x. Checked on S3's field rooms: of 125 arrival points (X1 header slot 4)
   next to an exit cell of the map's event grid, 95 face straight away from it (0x8000 with the door at
   +z 28, 0xC000 door +x 25, 0 door -z 21, 0x4000 door -x 21; the other 30 are 0x8000 beside a door at
-  +-x). The screenplay's north / east / south / west are +z / +x / -z / -x (`tools/scenes/screenplay.py`;
-  the editor's map draws +z up).
-- (code, build 63) **Item stat pairs and placement.** X002's stat recompute (0x0602AB00) walks an item's
+  +-x).
+- (code) **Item stat pairs and placement.** X002's stat recompute (0x0602AB00) walks an item's
   four (stat type, value) pairs through a jump table for types 0-21 (0x0602AC1E; 1-3 add to attack,
   defence, agility; 0x11 weapon spell, 0x12 weapon special) and skips higher types. No S3 item raises
   HP. Max HP (+0x10) is a u16: 999 is only the characters' growth cap (X002 export 53); bosses such as
   Taros hold thousands. X012's placement (0x06075040-0x06075146) applies the difficulty's attack/defence boosts,
   then gives a unit its held item (placement record +16) with X002 0x0602A204 (0x060750F6) and sets
   unit +0x4A to it (+18 -> +0x4C); a unit already holding one gets it again (0x0607511C); both calls
-  read pool word 0x06075130. SF3X's stat type 0x20 (HP per level) hooks there (`cart/battle.c`).
-- (code, 14 Oct 2026, agent read; build 62) **End of game and completed records.** Each disc's
+  read pool word 0x06075130.
+- (code, 14 Oct 2026, agent read) **End of game and completed records.** Each disc's
   X1DREAM has an "entry > 2" path after the ending: Gabriel's lines, +0xFF = 1, scene = the COMPLETE
   scene entry 10, X032 slot 9 (the save menu, 0x0608806C), +0xFF = 0, more lines, then the title.
   S1: X1ENDING ends at 0x06060448 (exit 1, flags 0x113/0x10F cleared, 0x11A set) -> X1AS_OKU 125.1
@@ -1144,38 +1069,31 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   0x06060584 (items by +0x102, gold parked, 500), +0x102 = 3, X033 slot 6, 0x9AA-0x9B2, the opening.
   SF3Sync: `NEW_GAME.md` Finished scenarios.
 - (code) CBPnn.CHP (battle-map sprite sets of character nn): each 0x800-aligned set starts with the
-  character id (CBP41 has 0x36 in S3: the Rogan sprite fix).
-- (verified, build 44) **SGL polygon limit**: the word at GBR+136 (0x060FFC88, high half of the long
+  character id (CBP41's sets carry 0x36 in S3).
+- (verified) **SGL polygon limit**: the word at GBR+136 (0x060FFC88, high half of the long
   there) against the frame's count at GBR+116 (0x060FFC74; 1ST 0x06009964 for sprites, 0x06016F76 for
   models). The count goes up by a whole model's polygons after the check, so a frame can pass the
   limit (1368 at 1000 in S1 battle row 6) and only models that start past it are dropped. Combat
-  scenes set GBR+136 again from 1ST's constant (word 0x06010152; S3 1500, SF3X 1000), so a test has to
+  scenes set GBR+136 again from 1ST's constant (word 0x06010152; S3 1500), so a test has to
   patch the constant, not only GBR+136. The polygon records (0x060D0E98) are two halves of 1506 x 36
   bytes: sized for 1500. The draw-job queue from 0x060EE228 grows with the number of jobs, not with
   the limit: busiest battles measured (portals 0x1C2 rows 7, 21; 0x1C8 rows 6, 13; 6000 frames AI vs
-  AI) peak at 0x060F2174 (16 KB below X001 at 0x060F6000) at either limit, and the SF3X block was
-  never written. Same frames at 1000 and 1500: pixel-identical. Build 44 keeps S3's 1500.
+  AI) peak at 0x060F2174 (16 KB below X001 at 0x060F6000) at either limit. Same frames at 1000 and 1500: pixel-identical.
 - (verified, 26 Oct 2026) **The draw-job queue reaches 0x060F6E40 in S3's own X1DESU02** (scene 127,
   Destonia's tower top, entry 4; 35,864 bytes, peak at one camera view about 75 frames in), past X001
-  (boot only) into what was SF3X's block: the getItem stub (0x060F6700) and icon offsets were
-  overwritten every frame there, and the next item lookup (X012 deployment 0x06074FB8 ->
-  X002 0x0602A1EC -> stub) ran into data: undefined instruction at 0x060F6700, 1ST's handler loop
-  0x06010632 (Chris's unified127 hang entering S3 battle 3, state40). In the original game the space
-  from X001 to SGL's matrix stack (0x060F6000-0x060F9DA8: X001 is boot-only, 0x060F7000+ holds only
-  1ST's stack-depth markers 0x19670704 every 0x100) is room the queue can grow into: about 48 KB
-  from 0x060EE228. SF3X build 82 moves its block to the top of that space (stub 0x060F8000, code
-  0x060F8840-0x060F9CF4), 4.5 KB above the measured peak; in state39's 1200 frames nothing writes
-  there. Queue peaks of Chris's other 38 unified127 states: at most 20 KB. Robust fix still open: SF3X's
-  runtime on the cartridge, the X001 block boot-only (`BUGS_AND_FIXES.md`). (Corrected 17 Nov 2026: the queue does
-  reach the top of this space, so none of 0x060F6000-0x060F9DA7 is free for other data: "The draw-job queue
-  overflows in a battle cutscene" below, `RAM_SLACK.md`.)
+  (boot only) at 0x060F6000. In the original game the space from X001 to SGL's matrix stack (0x060F6000-0x060F9DA8:
+  X001 is boot-only, 0x060F7000+ holds only 1ST's stack-depth markers 0x19670704 every 0x100) is room the queue can
+  grow into: about 48 KB from 0x060EE228. (Corrected 17 Nov 2026: the queue does reach the top of this space, so none
+  of 0x060F6000-0x060F9DA7 is free for other data: "The draw-job queue overflows in a battle cutscene" below,
+  `RAM_SLACK.md`.) Code or data kept there is overwritten every frame of such a scene: an item lookup through a stub
+  placed at 0x060F6700 ran into data (undefined instruction at 0x060F6700, 1ST's handler loop 0x06010632).
   **Every battle (unified128, 26 Oct 2026):** 151 battle rows (S1 48, S2 53, PD 11, S3 39), each 15,000
   frames AI against AI from the b10 state (combat_test.py's method; scratch qsurvey.py, results
   `Work/runs/qsurvey2/battles128.jsonl`): highest S3 battle 3 (row 7) 29,648 bytes (0x060F55F8, late in
   the run), S2 X1BTL226 28,000, S2 X1BTL237 23,376, PD 22-23 KB, S1 X1BTL128/130/131 about 22 KB. None
-  reaches 0x060F6700, so battles stay clear even of the old block; the cutscene X1DESU02 (35,864) is
+  reaches 0x060F6700; the cutscene X1DESU02 (35,864) is
   the highest seen. AI play doesn't reach every scripted moment (boss cutscenes inside battles), and
-  field scenes were only measured where Chris's states were. PD rows 6 (P03), 9 (P06) and 23 faulted
+  field scenes were only measured where the test saves were. PD rows 6 (P03), 9 (P06) and 23 faulted
   (PC 0xE0000224 / 0xFA / 0xF3): the known PD battle faults (`PORT_S2.md` §10), not the queue.
 - (Beetle, 16-17 Nov 2026) **The draw-job queue overflows in a battle cutscene** (Definitive S2, battle 77, X1BTL237,
   round 7; X022 in X012's place; the force AI-led and boosted x10, synthetic, which only gets the battle that far). The
@@ -1217,34 +1135,9 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   0x0605F410 called S3's slot 56, `camera_rotate`, where S2's slot 56 is its colour fade, S3's 71 `fade_color`: battle
   44's victory cutscene, X1BTL204, flashes white three times on the S2 disc and not at all on the image before the fix). S1's and the PD's ports have no such function (the rule changes none of their 196
   files). The space from X001 to the matrix stack stays the queue's: nothing a mod keeps may live there (`RAM_SLACK.md`).
-  **The other cutscenes the rule changed, run (17 Nov 2026, evening;** `Work/tmp/s2follow/cut.py`: the write log on; per
-  V-blank the queue's highest write, the master's stack pointer, and how many frame waits are open inside each other, i.e.
-  how often the frame wait's return address from its `jobs_run(0x100)` call (0x06011278 in Definitive S2's 1ST, 0x060112BA in
-  S2's) is on the stack above SP; the overlay at 0x06070000; faults). The S2 disc: the translation's T24 image
-  (`Discs/Backup/SF3 - Scenario 2 (Rev A) (T24).cue`: GS-9188 V2.000 differs from it, and the user's T24 states stall in
-  their first combat scene there) from the user's T24 states. Definitive S2: built from this tree (the Definitive set and
-  EXTENDED_SPECIALS, on the translated S3 image, no cartridge), its own power-on, new game and battle 201, then each battle
-  asked for with a T24 state's progress written in (flags, records; the records' names the image's). SYNTHETIC as named;
-  the force AI-led. **No nested frame wait anywhere (at most one open, on both), no fault, the queue at the disc's depth:**
-  - battle 55 (X1BTL215, the Kraken rising; its task 0x0605F808 moves the bubbles with X022's actor calls): SYNTHETIC flag
-    0x217 (region 7's trigger, which brings units 0x80-0x83 in: hook 17 with group 4), from state 220 / its progress: the
-    disc 1,693 frames, the image 1,820 (the English lines type longer), the same sequence side by side (bubbles, the head
-    rising, the white flash, "That! That must be the gigantic thing Zero saw!"); queue 0x060EF268 on both, to the byte;
-  - battle 60 (X1BTL220, the task 0x0605EE6C's flashes and tints): SYNTHETIC unit 0x81 to 0 HP (its hook 8 then plays the
-    scene), from state 299: the disc 1,151 frames, the image 1,453; on both the white flashes and then a tint every 31
-    frames, its colour random (each channel 64-127 from `s1st_rand16`: pink on the disc's run, cyan on the image's);
-    queue 0x060F0F08 / 0x060EFAB0;
-  - battle 66 (X1BTL226, round 3's tint 0x0605F410, called through a pointer): SYNTHETIC row 32 asked for from state 389's
-    field, AI-led: round 3's scene 650 / 685 frames, the red tint brightening, then darkening and back, the same frame for
-    frame; queue 0x060F4068 / 0x060F3140 (round 2's scene 0x060F4518 / 0x060F41E8);
-  - battle 77 (X1BTL237) again on this image: 1,618 frames, queue 0x060F3A88 (the T24 disc's 1,577 and 0x060F3A88);
-  - battle 62 (X1BTL222, front 4's throne room; the task 0x06060730 lights unit 0x8D): SYNTHETIC flag 0x22D (set by its hook
-    8 when a member steps through the teleporter: the second front opens), from state 349 on the disc: 11,004 frames,
-    queue 0x060F16C8 (the same from state 353). Definitive S2 can't play the battle as it is (the next entry): asked for
-    with state 348's progress (the field before it), SYNTHETIC Dessheren put back after the deployment as the disc places
-    him (unit 0x8D: table 4, his 130 HP, on the field) and flag 0x22D at round 1: the same throne-room scene and lines
-    side by side, 12,354 frames, queue 0x060F16F8 (48 bytes past the disc's), at most one frame wait open, no fault,
-    flag 0x8FA set after it as on the disc.
+  **The other cutscenes the rule changed** (battles 55, 60, 62, 66 and 77; 17 Nov 2026) ran on Definitive S2 as on the
+  S2 disc: the same scenes side by side, no nested frame wait (at most one open, on both), no fault, the queue at the
+  disc's depth (the runs: `S2_BATTLE_RULES.md`, "Check runs").
 - (Beetle, 17 Nov 2026) **Definitive S2's battle 62 is won at its first action: S3's "Ally Dragon" rule takes S2's
   Dessheren off the field.** S2's monster 0xB7 is Dessheren, the second front's boss (X1BTL222 table 4 slot 25, unit
   0x8D, group 0, placed at once); on S3's engine 0xB7 is a token, the "Ally Dragon" spot: X019 export 1 (`x019_allies`,
@@ -1306,18 +1199,10 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
     on, S1/S2's Baby Dragon 0x70 (S1 X1BTL118, S2 X1BTL226), S1's Spiriel 0x80 (X1BTL127), S2's Crewart Leader 0x9C
     (X1BTL202) and S2's Produn 0xA7 (X1BTL206, the same character) speak so. **Open:** a choice (`BUGS_AND_FIXES.md`
     section 2).
-  - **Checks** (Beetle; scripts and runs in `Work/tmp/s2b62`): the S2 disc (the T24 image, `--cart bram`, the user's
-    state 348, battle 62's row 28 asked for, SYNTHETIC) deploys Dessheren as unit 0x8D (id 0xB7, table 4, 130 HP, on
-    the field) and plays rounds 1 and 2 in 6,000 frames, not won; Definitive S2 (the standalone's 53 switches and
-    WIDE_MONSTER_IDS, no cartridge; its own power-on, the field before battle 201 with state 348's progress written in,
-    SYNTHETIC) the same: unit 0x8D id 0xB7, table 4, 130 HP, on the field at the deployment, rounds 1 and 2, not won.
-    Battle 68 (row 34) with SYNTHETIC stored monsters 0x1E and 0x21 in flag bytes 0x180 / 0x188 (the S2 disc: the JP
-    image, the user's state 125; Definitive S2: state 125's progress): on both, units 0x92 and 0x93 hold 0x1E and 0x21
-    on side 0, +0x96 0, table 4, on the field at (17, 2) and (13, 2), +15 0x80 and 0x81, HP 110 / 170, attack (+20)
-    60 / 60 and defence (+21) 34 / 39, the current 81 / 34 and 81 / 39; the other five spots plain 0xBC off the
-    field; character 29 on table 4 at (15, 3): the same bytes. The switch-off builds: x003.c, x007.c and x012.c
-    preprocessed from HEAD and from the change give the same tokens with no switch, with the Definitive preset and with
-    every switch but SCENARIO_BANKS (the S3 builder's sets), so those builds are byte-identical.
+  - **Checks** (Beetle, SYNTHETIC states): the S2 disc and Definitive S2 both deploy Dessheren as unit 0x8D (id 0xB7,
+    table 4, 130 HP, on the field) and play battle 62's rounds 1 and 2, not won; in battle 68 both deploy two stored
+    monsters alike (units 0x92 and 0x93: side 0, table 4, the same stats) and leave the other five spots plain 0xBC off
+    the field; the switch-off builds are byte-identical (the runs: `S2_BATTLE_RULES.md`, "Check runs").
 - (code, 17 Nov 2026) **A frame task must never wait frames.** A task of level 0x100 (and 0x10x) runs from
   `s1st_frame_wait`'s `s1st_jobs_run(0x100)`, before the frame's `sgl_frame_synch`. Anything in it that waits frames
   (`s1st_frame_wait`, `s1st_load_wait`, `s1st_load_file` / `s1st_load_at`, X022's waits, message and portrait calls)
@@ -1421,8 +1306,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
 - (data, 27 Oct 2026) **Character sprite sets.** X007's party rows (0x0605C650) give per tier
   {map sprite set, HUD figure set} as {sector, size / 16} in CBPnn.CHP; X022's field rows
   (0x06075EE0) give per tier {variant 0, variant 1} in CBFnn.CHP. Each set starts with entries whose
-  first u16 is the sprite id it registers under (the character), as the wizard's Rogan Sprite Fix
-  rewrites in CBP41. CBW00/07/20.CHP (Synbios, Julian, Medion) begin with the same sets as their
+  first u16 is the sprite id it registers under (the character; CBP41's sets carry 0x36). CBW00/07/20.CHP (Synbios, Julian, Medion) begin with the same sets as their
   CBF files. X008 0x0605B0F4 (file 0x6BF4): its first row is a sprite row for character 0 with
   file 0xA4 (CBW00), but the rows at 28 c for 7, 30 and 33 are not sprite rows: the leaders'
   table needs mapping before leaders can be swapped.
@@ -1537,13 +1421,12 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   Julian invisible on battle 301's map (the set loaded at 0x0028D310 with its file offsets unrelocated,
   no VDP1 command for the unit).
 
-- (verified) **Dialogue faces beyond 300** (SF3X build 31, `cart/faces.c`): X022 reads its face table
+- (verified) **Dialogue faces beyond 300**: X022 reads its face table
   (0x060765B0, 300 x 12 bytes) through four literals (0x06073D60, 0x06074C30, 0x06074CB4,
   0x06074D3C) and refuses faces above 299 in four functions (limit words 0x0607391A, 0x06074C2A,
   0x06074CB0, 0x06074D36: the dialogue face routine 0x0607388C, the loads 0x06074BB4 / 0x06074CC0 and
-  slot 98 0x06074C44, which returns -3 out of range, -1 no file). With the cartridge they point at a
-  512-entry table on the cart after every X022 load; extension character c's face at tier t is
-  300 + 66 t + (c - 61) (`characters_ext.json` 'dialogue_faces').
+  slot 98 0x06074C44, which returns -3 out of range, -1 no file), so more faces need the four literals pointed at a
+  bigger table and the four limits raised after every X022 load.
 - (verified) Character records: "Unit records" under "Memory map and modules" (+0x98: 0 = not in this battle, the
   table, | 0x80 placed but hidden until a script brings the unit in). Names: X5JINMEI string 0x13A + id.
 - (verified) **S2 has two Julians**: id 7 (S3's, unused by S2's scenes) and id 0x1F (the one S2's
@@ -1556,7 +1439,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   characters ("... and ... join the force!") and on S3 (where nothing calls it) only one; S1's opening
   joins Masqurin and Grace with it. **X014's combat scenery** table (literal 0x060904A0) and model
   tables can only be redirected while X014 is in memory: at a battle's start it often is not (cold
-  boot), so SF3X sets them from X014's scenery lookup (0x06090468) instead.
+  boot), so a change must be made through X014's scenery lookup (0x06090468) instead.
 - (verified) **Actor → portrait** (X002 slot 67, S3 0x0602B918): 0x800 | n → face n; actor 60 (the
   group's adviser, corrected 16 Nov 2026: "The data library, X002") → by +0x102: 1 → 0xF6, 2 → 0xF0, 3 → 0xB4 while
   game state +0x18 (the battle id) is above 93, else 0xD9; character c ≤ 59 →
@@ -1565,26 +1448,17 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   sprite data +0x22, ended by -1; slot 67 steps 6 at 0x0602B9CA and reads the u16 at +2 + 2 x r11,
   corrected 14 Oct 2026). S2 (0x0602B614): the same with one promotion tier (c or c + 60) and its own
   NPC table 0x0602CD14 in **4-byte entries {s16 key, u8 face, u8 face}** (steps 4 at 0x0602B686), as S1's
-  (0x0602B20C); a ported bank's table must be widened (build 54).
-- (code + Beetle, 15 Oct 2026; build 67) **NPC portraits in battle cutscenes.** X002 slot 67 looks an
+  (0x0602B20C); a ported bank's table must be widened.
+- (code + Beetle, 15 Oct 2026) **NPC portraits in battle cutscenes.** X002 slot 67 looks an
   actor 61+ up itself (0x0602B998 -> the X007/X008 export 0x0605450C) and keys the face on the object's
-  sprite data (+0x58 -> +0x22) when its +0x5C low nibble is 1. In battle SF3X keeps cutscene actors in
-  its own table (`cart/objects.c`, build 7) and hands them out only to requests it traces back to a
-  scene through X022's frames (objroute.json); slot 67's call came from X002 and got the unit table's
-  empty entry, so **every NPC speaker in a battle cutscene had no portrait** (S2 X1BTL202's opening,
-  S3's battles alike). Build 67 walks out of slot 67's frame (PR at sp + 0, 20 bytes) and SF3X's own
-  slot-67 hook (its entry in `cart/hooks.s` notes the caller's PR and r15), and objroute.json lists
-  X022's portrait functions (slots 16, 20, 21, 22, 23: `tools/survey/x022graph.py` treats slot 67 as a
-  lookup). Checked with S2 battle 2: Spiriel, the masked monk and Grantack now speak with portraits;
-  generic soldiers (no face key) without, as before.
+  sprite data (+0x58 -> +0x22) when its +0x5C low nibble is 1; generic soldiers (no face key) speak without one.
 - (verified) **Face → file**: X022 table 0x060765B0 (S2 0x06075754), 12 bytes per face {u32 file id,
   0, size}; face ids above 299 are refused (X022 slot 98). S3: faces 0-179 are three tiers over
   KAO000-KAO059 (the file holds every tier), NPC faces from 180 (KAO060 on); 21 slots have no file
   (263-279, 293-296; entries all 0xFF). S2 (256 entries): characters 0-40 (+60 promoted) over
   KAO000-KAO040, NPC faces at 120-167, 180-198, 220-225, 250 and 255 (KAO041-KAO112); 16 of those
   files have no identical S3 file. The S2 and S3 NPC tables share no key → face pair: with S3's
-  tables a ported S2 scene shows promoted characters or nothing for its NPCs. SF3X build 29 gives a
-  ported bank its own face numbering (`PORT_S2.md` §13, `cart/faces.c`).
+  tables a ported S2 scene shows promoted characters or nothing for its NPCs (`PORT_S2.md` §13).
 - (verified) X022 is loaded with the field scene's modules (X002 0x0602CC98, just before
   `scene_load(1)`) and, in battle, by X002 slot 68 (cutscene begin; ported battle scenes that load it
   themselves call slot 68 right after). Its face table is the file's last 3,600 bytes.
@@ -1620,7 +1494,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   loader (slot 1) is then called from X002 0x0602C904 / 0x0602CB30 (phase 0) and 0x0602CC9E (phase 1).
   X002 70 (prefetch_exit, 0x0602D15C) resolves an exit, calls the loader with phase 0 for the
   destination and restores +0x10/+0x12, so anything keyed on "the scene being loaded" must skip that
-  caller (SF3X hooks it separately: `scene_prefetch`).
+  caller.
 - (verified, 13 Oct 2026) **Movies** (Sega FILM 1.09, Cinepak, raw PCM audio; `DISC_BUDGET.md` for
   the placeholders). S3 X002 0x0602D1D0 (boot and attract loop) loads X009 (0x1CC) at 0x06037000 and
   calls it with (file, skippable): SEGALOGO (0x1AD, 0) from the second pass on, F33OP (0xC8, −1) every
@@ -1648,7 +1522,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   0x01000000 | item), HQ members (0x0101xxxx). (14 Oct 2026, all four discs' field scenes) message
   actions occur only under actor keys and are 0x100-0xFFFF; 0x0101xxxx keys carry small indices, and
   S1's HQ-type scenes (X1FURAIN, X1HNSN00) put 0x34-0x43 under actor keys. A port that shifts a
-  bank's dialogue ids has to shift these too (build 54). X008 copies the pointer to 0x06023AA0 + 16 at scene
+  bank's dialogue ids has to shift these too. X008 copies the pointer to 0x06023AA0 + 16 at scene
   start. **Actor placement**: 24-byte records {s16 code (≤ 59 = that character, else a sprite id),
   u16 flag, u32 object script, fixed x, y, z, u16 angle, u16 0}, ended by −1; others get actor ids 61,
   62… in order (S3, S2 and the PD: every NPC record takes an id, placed or not; S1: only the actors
@@ -1663,24 +1537,13 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   row's condition: -1 always, 0x1000 | f while flag f is set, f while it is clear; the first row that holds is
   used. The current table is switched by story stage through X022 slot 10 ("Talk tables switched by story
   stage", below).
-- (code, 27 Oct 2026) Ported scenes load modules through the cart's thunks at 0x02431200 + 8 x (8 x source +
-  loader) with the source disc's file ids: S1 X023 0x15D, X026 0x15F, X033 0x162; S2 X023 0x174, X025 0x176,
-  X026 0x177, X033 0x17A; PD X023 0x19B, X025 0x19D, X026 0x19E, X027 0x19F, X033 0x1A2.
-- (code, 11 Nov 2026; `tools/decomp/unthunk.py`, `SCENARIO_BANKS.md` §9) Two port bugs in those thunk calls:
-  - `port_scenes.py`'s `redirect_loads` turns every literal 0x060C0100 into the voice thunk (X039's export 0 is at
-    its base). That includes three load destinations: PD X1ENDING 0x0605F8E8 and X1SEWIN 0x0605E32C/0x0605E944,
-    where the PD's disc has 0x060C0100. So the ported scenes load file 0x1A4 to cartridge 0x024312B8, over SF3X's
-    scene API (X1SEWIN's recorded fault from cart code 0x0243677C fits).
-  - Eight calls pass X002 export 6's chapter file, an S3-numbered id (0x2CA/0x2CB), through the source disc's map:
-    S1 X1DREAM, X1OPMOV; PD X1DREAM (2), X1F3BKUP, X1BTLPRE, X1OPMOV, X1OPPREM. S1's map makes 0x2CB 0xA04, the
-    PD's 0x3CD, so their 0x800-byte window palettes come from other files.
 
 ## Scenario 1's engine (US V1.001; `PORT_S1.md`)
 
 - (verified) Module addresses: X002 0x06028800 (S3 0x0602A000), X003 0x06034B00 (0x06036800), X005
   0x0603DC00 (0x0603C900), X007/X008 0x06056000 (0x06054500), X022/X012 0x06070000 (same). S1's
   X022 numbers 66 of its 90 slots differently from S3's. Current-message global 0x06022144.
-- (code, 15 Oct 2026; build 66) **Actor numbering differs from S3's.** S1's placement (X008
+- (code, 15 Oct 2026) **Actor numbering differs from S3's.** S1's placement (X008
   0x0605767C, X007 0x0605C29E; S3 X008 slot 2 0x06055FE8, X007 0x0605B67C) tests a record's condition
   first (-1 always, 0x1000 | f flag f set, f flag f clear) and only then gives an NPC record (code >
   59) the next id; S3's, S2's and the PD's take the id first and then skip the record, so an actor
@@ -1690,10 +1553,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   actor_get (slot 28) gave its dummy object 0x060773C0 and the cutscene faulted reading through it
   (X1BALSA 0x0605EC5C, the S1 story run on unified70). The faults blamed on "blank story flags" in
   the smoke tests (`PORT_S1.md`) were this. S3's look-ups by actor id over the remembered lists
-  (0x06023AA0[0..3]; X008 0x0605637C) count records the same sparse way. SF3X (build 66) hands
-  the game, in the S1 bank only, a copy of each list without the NPC records whose condition fails
-  (`cart/objects.c s1_list`, hooks `x008_place` and `x007_place`): S3 then numbers it as S1 did, and
-  the copy lasts as long as the game keeps the list.
+  (0x06023AA0[0..3]; X008 0x0605637C) count records the same sparse way.
 - (verified) Scene files load at **0x0605F000**. Field header: 7 slots (0 init, 1 talk, 2 actors,
   3 entry points, 4 start event, 5/6 object lookup): S3's 9 without warps (slot 2) and place names
   (slot 8). Battle header: 31 slots, battle tables through +0x18, up to 72 units per table.
@@ -1767,7 +1627,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   header's first byte set (S3 X006 0x060466AC), vertices facing away from the light get lower
   indices. S1's light function has no such step and S1's X006 never tests the bit (it tests byte 0
   bits 0x01/0x02/0x08/0x10/0x14 and byte 1 bits 0x04/0x80), but 51 of S1's 109 maps set it: on S3's
-  engine S1 battle 1 (BTL01, header 0x27) came out dark (Chris: like S3B1's dusk), every cache entry 0.
+  engine S1 battle 1 (BTL01, header 0x27) came out dark (like S3B1's dusk), every cache entry 0.
   Cleared, S3's cache equals S1's own (both builders run in sh2emu on their own states; S1 natively:
   shading mean 16.2-16.6 out of 32 in battle 1, ours 13.9 before). The port clears it for S1 maps
   (`mpd.clear_backlight`). Byte 1 bit 0x02 (S3: per-vertex light per polygon, 0x0604739E) is set on
@@ -1788,11 +1648,8 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   flags 0x300-0x37F (location-local: S1's room flags 0x300-0x303); every scene change clears
   0x200-0x2FF. X003 prints
   variable 6 as message base + value, the base a literal at X003 0x06039BE4 (0x20A, S3's places).
-  In the S1 bank this showed S3's place for the same scene number ("Destonia Factory" in Saraband,
-  Chris). SF3X build 67 sets the literal to 0x1600 and `src/sf3x.c virtual_name` gives 0x1600 +
-  scene the current bank's place name (`bank_place`, the same table the save slots use), or S3's
-  own 0x20A + scene in bank 0 and for scene numbers past 0xFF (build 68; test_states 45). Checked
-  on unified83 (flag set by hand, Saraband -> scene 48): "Saraband Indoors 1".
+  So an S1 scene on S3's engine shows S3's place for the same scene number ("Destonia Factory" in
+  Saraband) unless the literal is pointed at S1's place names.
 - (data, verified 15 Oct 2026) **Stats rows** (X033 0x06079030 and the X031 copy, 123 bytes per
   character x class; SF3Tools `Stats.cs` names):
   * +0x02, +0x0A, +0x12, +0x1A, +0x22 per stat (HP, MP, AT, DF, AG): a promotion bonus, then 7 curve
@@ -1818,7 +1675,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
     They correlate with promoted defence growth (+0.82 / -0.83) and agility growth (-0.72 / +0.68).
   * **+0x69: an index into X013's per-element spell-bonus table 0x06086A40**, 8 bytes per row
     (Earth, Fire, Ice, Spark, Wind, Light, Dark, 0); S3 uses indices 0..48 (Masqurin 3/4/43, Noon
-    13/48). Matched against Chris's roster sheet's element bonuses. (data, 27 Oct 2026) The table has
+    13/48). Matched against the project's roster sheet's element bonuses. (data, 27 Oct 2026) The table has
     75 rows (0..74): the 60 characters' rows use 64 of indices 0..67, rows 68..74 are uniform (3, 6, 9,
     12, 20, 30, 15 for every element); from row 75 on is other data. Several rows repeat values.
   * +0x6A: movement type. +0x73..+0x76: weapon types, +0x77..+0x7A: accessory types.
@@ -1836,7 +1693,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   (data, 27 Oct 2026) A level is defined when its range, MP or power is non-zero; an unused level
   reads {0, 1, 0, 0} (Sleep's 2-4, Egress's 2-4). That rule gives every one of the 74 spells its
   level count in Work/roster/spells_s3.csv (tools/randomizer/roster.py Game.spell_levels).
-- (code, read 16 Oct 2026) **Spell levels 3-4 for spells that only had 2** (Chris's level-4 plan):
+- (code, read 16 Oct 2026) **Spell levels 3-4 for spells that only had 2** (the project's level-4 plan):
   * Header byte 3 (Rika's 'IconHidden') selects the damage formula in X013 0x06081AD8: 0 magic
     (0x06081B50: power = record[7 + 4 x level], element byte 2, magic bonus, resistance), 1 breath
     (0x06081C20), 2 fixed (0x06081CB4). Byte 1 picks damage (0) or heal (2) in 0x06081DA8. So damage,
@@ -1845,7 +1702,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
     0x06085A18 by spell id: Support 0x06084D1C, Resist 0x06084ED8, Attack 0x06084F74 (+4 at level 1,
     +3 from level 2, added to the target's counter and clamped to +-5); Slow 0x06084E00, Dispel
     0x0608576C, Sleep 0x060855D0, Charm 0x060856A0 (no level test); Antidote, *Cure, Berserk
-    0x060851B8 (level 1 vs higher); Confuse 0x06085458 (fixed in build 52). So levels 3-4 of these act
+    0x060851B8 (level 1 vs higher); Confuse 0x06085458 (tests level == 1 on S3, > 0 on the PD: "X013 status 0x40" below). So levels 3-4 of these act
     as level 2 except for range, area and MP.
   * **Drain (0x10)**: level 1 drains HP (message 0x8D8), level 2 MP (0x8DA); levels 3-4 skip the
     drain (0x0608443C, 0x06084650). Needs code before Drain gets more levels.
@@ -1872,14 +1729,14 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   (0x06072450..) indexes a shape table at 0x0607B9D8 (8-byte entries {pointer, count}; squares are
   3 bytes {dx, dy, w}, w 0 / 18 / 38-47 by ring, meaning unverified): 1 = one square, 2 = plus (5),
   3 = diamond radius 2 (13), 4 = everyone (count 0, handled in code); above 4 gets no targets. New
-  shapes need a cart table and a hook there; the AI's area search uses a second table, 0x0607B97C
+  shapes need a new table and a hook there; the AI's area search uses a second table, 0x0607B97C
   (1/5/13/29 squares). How to add shapes: `AREA_SHAPES.md`.
-- (data, 16 Oct 2026) Rika's spell editor export Chris has is **Scenario 1's** table (X002 file
+- (data, 16 Oct 2026) The export of Rika's spell editor used here is **Scenario 1's** table (X002 file
   0x4328, 52 spells, all equal); S2's differs in 1 record and S3's in 12 (Inferno, Shining, Resist,
   Charm, Drain, Chant, Negative Flash, Demon Breath, Chaos, *Meat, Tremor, Rockfall). Shining (S1
   an ally buff, S3 an attack), Drain (S1 status, S3 attack) and *Meat (S1 an enemy attack, S3 an item
   heal) changed meaning: S1/S2 content run on S3's table needs checking for them.
-- (code, 16 Oct 2026; build 70) **Spell ids past 0x49**: an id is one byte everywhere (record
+- (code, 16 Oct 2026) **Spell ids past 0x49**: an id is one byte everywhere (record
   +0x24..+0x29, X033 learn entries, item +0x16, monster slots); text code 0x15 masks it with 0x7F, so
   0x4A..0x7F are usable. Per-spell tables that stop at 0x49:
   * records: only `spell_data` (X002 0x0602C3C0, pool word 0x0602C3DC) reads 0x0602F16C; it accepts
@@ -1896,28 +1753,24 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
     (magic menu name and MP), X013 0x06083D00, X017 0x06089A90, X021 0x06068EC4, X032 0x0608D29C. Each
     adds the base to an id in a register for a text call. **Not** X012 0x06079504 / 0x06079954: those
     mov.w 0x04D2 words are stack-frame offsets in the AI's spell code (sp+0x4D2: 0x0607946C the chosen
-    square, 0x0607986C the min range). Builds 70-71 patched them to 0x1900, so every AI spell
-    decision wrote 16 bits ~5 KB above its frame; build 72 restores them (test_states 49 checks).
+    square, 0x0607986C the min range); patched as name bases, they make every AI spell decision write 16
+    bits about 5 KB above its frame.
   * descriptions 0x35C + id (the magic menus' upper line; item descriptions follow at 0x3A6, so a new id
     showed an item's): X011 0x060694B4, X017 0x0608C998, X021 0x06069454, X032 0x0608D7E8.
   * the usable-spell lister (X012 0x0607792C) and the AI read record fields through spell_data, and X012
     keys on two id sets (agent read, 16 Oct): Soul Steal (5) joins the attack lists (0x060779B6,
     0x06077BD6; 50% pick 0x06079244), and ids 33, 38-41, 43, 45, 52-55, 62-65 have their power divided by
-    the units hit when scored (0x06077142-82). These see the real id, not build 71's behaviour id. The
+    the units hit when scored (0x06077142-82). The
     battle code also decides by id, below.
-  SF3X build 70 (`cart/spells.c`, `spells_ext.json`) moves the first three to the cartridge (0x0258B000)
-  and the names and descriptions to virtual 0x1900 / 0x1A00 + id. Verified in Beetle (16 Oct 2026): new
-  ids cast by the AI and through the menu at levels 3-4 (summons, shared-slot animations, amalgams of one
-  spell's record with another's animation), with the right MP, damage, names, icons and descriptions.
-  Sweep of every code module (1ST, X001-X049, 44 scene modules; 16 Oct 2026, after build 71): no code
-  or data still points at the old records, X014's effect table, the four icon tables, or the 0x4D2 /
+  Sweep of every code module (1ST, X001-X049, 44 scene modules; 16 Oct 2026): nothing else points at the
+  records, X014's effect table, the four icon tables, or the 0x4D2 /
   0x35C bases (1ST's 0x35C hits are a structure offset). X044 0x0607CF78 is a second copy of X014's
   effect lookup (`id % 74`, its own table 0x0607E9D4) with no callers: dead library code in the
   equip-screen model module. The other `mov #74` immediates are coordinates, a 74% roll and X014's
   0x06098F94 count.
   Magic menu names: the font is proportional and about 10 characters fit before the 'MP' label
   ('Underworld' fits, 'Thunder God' and 'Dark Serpent' run into it).
-- (code, 16 Oct 2026; build 71) **Spell effects keyed by id** (X013). Casts (0x06083D7C) and item / weapon
+- (code, 16 Oct 2026) **Spell effects keyed by id** (X013). Casts (0x06083D7C) and item / weapon
   spells (0x06083F64) pick a handler by record byte 1 & 0xF: 0 attack 0x06084650, 1 status 0x06085A18,
   2 heal 0x06084A38, else 0x0608687C (pool words 0x06083F2C/30/58/5C, 0x0608410C/10/14/18). Inside them
   the current spell 0x06087E8A is compared with fixed ids:
@@ -1942,33 +1795,22 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
     same shape). No other S1/S2 spell or fire attack clears +0xA9: the other X013 words 0x00A9 are the snapshot copy
     (S1 0x06080684, S2 0x060806A6, S3 0x06080650) and the turn-end tick (S1 0x06080FDA, S2/S3 0x0608108C). S3's text
     banks still carry the message at the same relative id, 0x904 (S1 0x7D7 + 0x12D; 0x8F3 "frozen in place" - 0x7C6
-    = 0x12D), unused by S3's code; 0x915 is the turn-end version with a pause. Option FIX_BLAZE_THAW puts the Blaze
-    case back (spell 1, +0xA9 non-zero -> 0, message 0x904).
-    **Removed 13 Nov 2026 at the user's decision** ("we don't associate freeze and terrain 10 any more, that was a
-    mistake"): the option FIX_FREEZE_FEET, built 12 Nov to restore Freeze's case, is gone from code, catalog and
-    presets; the planned tweak Snow Freeze (catalog tweaks/snow-freeze.json) replaces it. The research stays. What the
-    option did (the user had said on 12 Nov "Restore it anyway - terrain 10 is fine for this purpose"), in the same order (after the damage command, after the Blaze case): the cell (map 0x060B6000, record
-    +124, **+125**) through X012 0x06070084 = 10, then +0xA9 = 1, command 36 (the target), message 0x8F3 (S3's text
-    is the same 19 characters as S1's 0x7C6: "'s feet are frozen in place!"; Keppyoudo already shows it). Checked
-    instruction by instruction against S1 0x060846D4-0x06084722 and S2 0x0608489A-0x060848EC. **+125 is the unit's
-    height byte, not its row**: every other terrain read in the three engines (the attack's land effect, S1's
-    0x06085B04 and S3's 0x06085D00 status function) takes the column from +124 and the row from +126, and the
-    distance test at S3 0x06085DC8 (|dx|, |height difference|, |dz|) reads +124, +125 and +126 as column, height,
-    row. S1's and S2's Freeze looks the terrain up at (column, height) (a cell of the map's first rows, nowhere
-    near the unit); the option keeps that, as the originals did. Terrain 10 is the "can't stay" ground: on the
-    original discs S1's Railway Switching Point has 378 such cells, S2's Elbesem Temple 2, S3's Great Cavern (X1BTL305)
-    30, the PD none (`Work/tmp/main/fz/terrain_counts.json`), so S3 and the PD never meet it in play (the option built from this is removed, above).
+    = 0x12D), unused by S3's code; 0x915 is the turn-end version with a pause.
+    S1's and S2's Freeze case finds the target's cell as (map 0x060B6000, record +124, **+125**) through X012
+    0x06070084 (checked instruction by instruction: S1 0x060846D4-0x06084722, S2 0x0608489A-0x060848EC). **+125
+    is the unit's height byte, not its row**: every other terrain read in the three engines (the attack's land
+    effect, S1's 0x06085B04 and S3's 0x06085D00 status function) takes the column from +124 and the row from +126,
+    and the distance test at S3 0x06085DC8 (|dx|, |height difference|, |dz|) reads +124, +125 and +126 as column,
+    height, row. So S1's and S2's Freeze looks the terrain up at (column, height): a cell of the map's first rows,
+    nowhere near the unit. S3's message 0x8F3 is the same 19 characters as S1's 0x7C6 ("'s feet are frozen in
+    place!"; Keppyoudo shows it). Terrain 10 is the "can't stay" ground: on the original discs S1's Railway
+    Switching Point has 378 such cells, S2's Elbesem Temple 2, S3's Great Cavern (X1BTL305) 30, the PD none
+    (`Work/tmp/main/fz/terrain_counts.json`), so S3 and the PD never meet it in play. The options built on these
+    cases: `BUGS_AND_FIXES.md`.
   * before the handler, in the cast set-up 0x06083D7C: Fake Charm (59) picks another spell, Blessing (70)
-    on a target of a side other than 0 and 8 becomes 73 (corrected 27 Oct from the decomp), Shining (9) costs all the caster's MP (0x06087E88 = unit +0x84). These
-    are not reached by behaviour ids (below).
+    on a target of a side other than 0 and 8 becomes 73 (corrected 27 Oct from the decomp), Shining (9) costs all the caster's MP (0x06087E88 = unit +0x84).
   * the combat snapshot copies 0x06087E8A for X014 after the handler returns (0x06080C3C / 0x06080C5C);
     nothing outside X013 reads it.
-  SF3X build 71 (`cart/spells.c` as_behaviour): every spell has a behaviour id (cart 0x0258CB04, u8 x 256;
-  a game spell's own id; a new spell's clone's, or spells_ext.json "behaviour"). The four handlers are
-  hooked: for a new spell, 0x06087E8A holds the behaviour id and that id's record slot holds the new
-  spell's record while the handler runs, then both are put back. Verified in Beetle (unified90): Mend
-  (Heal's behaviour) and Sanctuary (Aura's) heal 17 HP at L1 and ~286 at L4 (power 0xFF), Heal / Aura
-  unchanged (13 / 12, 285 / 286).
 - (data, 16 Oct 2026) **Weapon spells** (item stat type 0x11, X002 0x0602AB00): the value is a row of
   X002 0x0602F734, 5 bytes {spell, the spell level at each of the wielder's 4 levels in that weapon
   type}; row 0 is empty. Checked against the item descriptions: Bronze Rod row 4 = Dispel 1/1/1/1
@@ -1981,10 +1823,8 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   52-55, 62-65), Negative Flash (33) and X-Laser (45). Fake Charm (0x06083D64) casts a random one of the
   first 12. Then *Orb (44) on monster class 0x46 = the target's HP; Shining + the caster's MP; the
   target's barrier nibble (+0x9A & 0xF, 0x06082588): 2 half damage, 6 damage 1, 3 can't die (HP-1),
-  7 none. No record byte flags summons: their headers equal Blaze's. Build 75: 0x06083D44 (one caller,
-  pool word 0x06084334) is hooked to read a per-spell flag (cart SPELL_AFTER bit 7; the game's list
-  by default, a new spell its behaviour's), so any spell can split (Beetle, unified96: Mass Drain
-  L3, power 40, 17 + 14 on two 200-HP monks, 30 HP drained).
+  7 none. No record byte flags summons: their headers equal Blaze's. 0x06083D44 has one caller (pool word
+  0x06084334).
 - (code, agent read 16 Oct 2026) **Statuses** (unit record; X013 handlers queue commands with
   0x06081538(cmd, unit, value) in the script at *0x06087E74, which X014 replays, interpreter
   0x0609143E, table 0x0609A254, cmd <= 64; cmds 51-64 write +0x9B..+0xA9, each followed by the stat
@@ -2043,18 +1883,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   0x060700F0 (u, x, y, max, [min, &cx, &cy, mm, attr])) and not already affected (Slow +0x9D < 0, Dispel
   +0xA1 or MP 0, Confuse +0x9F, Sleep +0x9E, Charm +0xA4); act = {1, spell, level, count from
   list_spell_targets export 0x060700D8 (centre, spell, level, out, [attr])}, path export 0x06070150 (u, cx,
-  cy, ctx, [mm, attr]). PD P10's Darksol casts Confuse L3 from its own stub 19. SF3X build 76
-  (cart/ai_status.c): stub 34 by default runs the same rule (by behaviour id; plus a silenced caster
-  doesn't try, immune and empty-level skips, no zero-target casts), and each monster that knows such a
-  spell and has no kind-5 slot gets its last slot made kind 5 at load (X012 0x0607534C, pool words
-  0x0607501C and export 0x06070350). Option: spells_ext.json "status_ai" (spell block +0x1D04 bit 0).
-  Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slow / Confuse and a kind-5
-  slot: Sleep, then Slow, then Confuse landed on Synbios (+0x9E 2, +0x9D -3, +0x9F 2), each caster passing
-  over what the target already had; no fault in 50000 frames. Real data, AI vs AI, no fault in 40000 frames
-  each: S1 battle 113 (its Master Mages got the slot: 01 01 01 01 01 05), S2 battle 218 (Masked Mages got
-  it; they are reserves that never entered), S3 battle 320 (the Chimeras' own slot; counters at cart
-  0x0258CE04: 4 calls in 24000 frames, each with no cast square in reach, so no cast). Test counters
-  (cart/ai_status.c AI_COUNT): calls, scene stub, off/silenced, no spell, no hostile, no square, casts.
+  cy, ctx, [mm, attr]). PD P10's Darksol casts Confuse L3 from its own stub 19.
 - (code, agent read 16 Oct 2026) **Turn order** (X007): builder 0x06056B18 at round rollover
   (0x0605A334): units with HP > 0, key = AG (+0x87) +100 / +200 for +0x19 bits 0x10 / 0x20, +0x8A
   entries each (key halved per extra; +0x8A from +0x19 & 0xF + items, 0..3), random bonus, sorted; GS
@@ -2069,7 +1898,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   X1BTL331 stub 19 0x06060ACC (spell 49, targets 0x06060E60 within 1-3 of the caster, every side) and
   stub 29 0x06060CBC (max range 9); X1BTL309 stubs 29/30 for units 0x84-0x86. S1's Lookover Wall
   scene supplies the same hooks (below); its port broke one call.
-- (code, 16 Oct 2026; build 73) **Spell presentation, after-hit statuses, Drain levels 3-4**:
+- (code, 16 Oct 2026) **Spell presentation, after-hit statuses, Drain levels 3-4**:
   * Cast and item set-up (0x06083D7C / 0x06083F64) compute an **effect code** with 0x06083D14 ->
     0x06086978({spell, level}): the 45-row table X013 0x06087A58 {spell, level, u16 code}, else level << 8
     | spell; 0x06083E7A stores a non-zero code in X014's variable *0x06088588. X014 picks the animation's
@@ -2079,8 +1908,6 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
     The combat snapshot copy (X013 0x06080C3C, *0x060885C4 = X014 0x0609D160) feeds X014's other id checks:
     0x060892F8 (40/55: camera distance 0x600000 instead of 0x300000 for the two dragons), 0x0608BA24
     (Fire Breath timing), 0x0608BA8E (50 Rockfall, 66 Bombardment ...), 0x0608BB3E (72), 0x0608B99C (33+).
-    Build 73 looks both up as the spell's presentation id (spells_ext.json "animation"), and levels 3-4
-    of a spell the table lists only to L2 take L2's code (cart/spells.c spell_fxcode, snap).
   * EFFECT.BIN (directory 0xBF) is loaded per slot at offset slot x 0x8000 (32 KB) to 0x06048D00 by
     1ST 0x060124DC (X014 0x060896C6); the blocks are SH-2 code linked against X014 (~150 address words
     each). S3 has 69 blocks (slots to 67 used), the PD 72 (68-70 its own; every block differs from S3's,
@@ -2111,8 +1938,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
     5; Luck roll table *0x06087264, skips a unit already as poisoned), paralysis 0x06085BEC (roll,
     +table turns, max 5, message 0x8EC), frozen feet 0x06085D00(r4: 0 only on terrain 11, 1 any; skips
     movement type 6; message 0x8F3). The PD's Poison Blow (76) calls its copy of the poison one with
-    strength 5 after each hit (PD X013 0x06084560). Build 73 offers these as after-hit statuses
-    (spells_ext.json "after"; cart/spells.c spell_hit wraps the per-target hit 0x0608443C).
+    strength 5 after each hit (PD X013 0x06084560).
   * **How Ice Prison (Keppyoudo, spell 68) freezes feet in S3** (12 Nov 2026, read from the original S3 X013 and X014,
     research only): the freeze is forced, the terrain-11 test never runs. Two things in X013 queue command 64
     (X014 0x0608CCE8: `record[+0xA9] = value`, no tests; the only emitters, X013 0x06084520 and 0x06085D46):
@@ -2131,18 +1957,16 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
     movement type other than 6; command 64 (target, 1), 36, message 0x8F3. The terrain-11 path (r4 = 0) has no
     caller: S1's one call (X013 0x06083990) also passes 1, and S2 has no such function. Terrain 11 occurs on no map of
     any disc, so it would not fire anyway. S1 and S2 have no Keppyoudo (their spell tables stop short of spell 68;
-    Freeze (2) is their freezing spell, on terrain 10 only, above). The user's belief that "the function is forced
-    somewhere" is right: both ways in pass the status unconditionally.
+    Freeze (2) is their freezing spell, on terrain 10 only, above). Both ways in pass the status unconditionally.
   * 0x0608443C (per target, after the damage roll): *Orb class 0x46; Drain L1 (level 0) caps the damage
     at the target's HP, cmd 23 + message 0x8D8, cmd 40 heals the caster; L2 caps at its MP, cmd 28 +
     0x8DA, cmd 41 gives the caster MP; other levels plain damage (cmd 23, 0x8BE); then Keppyoudo,
-    Acid Breath, Panic (sets the level to 1) and Black Breath (level 0). Build 73: Drain L3 = the L1 path
-    at L3's power, L4 = L1 then L2 (skipped for a target without MP, as the game's L2 says 'no effect').
+    Acid Breath, Panic (sets the level to 1) and Black Breath (level 0).
   * The player's magic menu lists a breath-formula (1) spell as id 0 ('???', no icon) and can't cast it;
     MP 0 is fine (Beetle, unified92: the PD's Poison Blow with formula 0 casts and poisons).
   * **S3 bug: *Meat (0x2B) heals nothing.** Delicious Meat ('Restores 5 HP, Ogres love it!') casts it;
     0x06084804 computes the amount but 0x0608495C's apply list has no 0x2B, so only EXP is given
-    (Beetle, unified92: HP unchanged; Heal +13). Build 74 makes it behave as *Heal (0x16): +5.
+    (Beetle, unified92: HP unchanged; Heal +13).
   * **S1's Lookover Wall Golem** (S1 battle X1BTL123, scene 28 of the S1 bank; monster 0x1F at 19,55,
     unit 0x80) is driven by its scene (agent read 17 Oct 2026; addresses in the ported layout, S1's own
     run + 0xF1C): stub 19 (0x0605F4F4) calls golem_act 0x06060CB4 for unit 0x80, stubs 29 / 30
@@ -2188,8 +2012,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   into 0x060B0000, which is X014's model-item pool in this build, so it cannot run in a battle; its frame task waits for a
   word, 0x0604C5A0, nothing sets);
   model values 0x20C5 / 0x20CA (dummy files). Levels 3-4 reach variants vanilla never used (Tiamat 3/4,
-  brightness curves in Thanatos/Thor/Zephyrus/Golem, Proserpina 4, Penn/Penko 5 colours): build 70's L3/L4
-  casts of their copies played without faults (unified89). To check in game: Tiamat's block shows Hell
+  brightness curves in Thanatos/Thor/Zephyrus/Golem, Proserpina 4, Penn/Penko 5 colours). To check in game: Tiamat's block shows Hell
   Dragon's model only for variant 5 (Hell Dragon L1); L2 (0x537, variant 6) may show Tiamat's model.
   Per-block model pool words: 19 0x0604C4DE / 0x0604CBCE; 21 0x0604D3FC / 0x0604D3FE; 22 0x0604CAD8 /
   0x0604CC92; 23 0x0604D9CE; 24 0x0604CA52; 30 0x0604C59C; 57 0x0604CD9E / 0x0604CF5C; 58 0x0604C8AE.
@@ -2200,8 +2023,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   0x7C/0x7D: 74), Zeon (0x7E: 76, Chaos L2). The PD also adds Confuse L3 (range 3, area 3, MP 12; Darksol
   0x7F) and Chaos L2 (power 40; Zeon, Darksol). PD X014's spell effect table (0x0609B1B0, 77 entries) gives
   74-76 slots 70, 65, 33 and Thanatos slot 69; S3's highest slot is 67, so slots 68-70 are PD-only
-  EFFECT.BIN overlays. On the S3 engine these PD casts read past S3's table (before build 70) or spell
-  0's row / the test spells (build 70+). Monster spells (X019 record +0x14, 3 pairs): no S1/S2 monster
+  EFFECT.BIN overlays. On the S3 engine these PD casts read past S3's table. Monster spells (X019 record +0x14, 3 pairs): no S1/S2 monster
   casts Shining, Drain or *Meat. Records that differ from S3's and are cast by S1/S2 monsters: Chant (19;
   S1/S2 range 1/2, power 15/30; S3 range 2/3, power 30/30: Blue, Blue Priest) and Tremor / Rockfall
   (49/50; S1/S2 range byte 0x00, S3 0x99 / 0x88: Golem).
@@ -2213,7 +2035,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
 - (data, 16 Oct 2026) **Monster spells** (X019): monster records are 0x4C bytes apart; a {spell,
   level} pair sits at file offset 0xEC4 + 0x4C x monster id (record start not pinned down).
   Goriate (0x92, 0x98) has Wind Storm 2 / 1, Yasha 0x9D Keppyoudo 1, Yasha 0xB8 Spark 3. So
-  Chris's "Divine Wind" is Wind Storm (0x43) and "Ice Prison" is Keppyoudo (0x44); monster
+  the user's "Divine Wind" is Wind Storm (0x43) and "Ice Prison" is Keppyoudo (0x44); monster
   names are S3 bank 0x648 + id.
 - (code + data, 15 Oct 2026, agent read) **Support (friendship) bonuses**:
   * A giving character's types: X013 0x06087278, 2 signed bytes per id 0..59, at most 2 types each.
@@ -2257,8 +2079,8 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   the same on all four discs) sets the current talk table (0x06023AB0) to r4. HQs, inns and bars
   keep one table per stage in the scene file and pick one at scene start; the header's slot 1 table
   is only the default (S1's Saraband HQ X1JIN01: empty, then 0x0605F6FC / F738 / F780 by stage, keys
-  1-4 = Dantares, Masqurin, Grace, Hayward). 16 S1 and 22 S2 field scenes do this, PD none. The port
-  renumbered only slot 1's table until unified84, so the others showed "?" (`port_scenes.talk_tables`).
+  1-4 = Dantares, Masqurin, Grace, Hayward). 16 S1 and 22 S2 field scenes do this, PD none. A port has to renumber every
+  stage's table, not only slot 1's (`port_scenes.talk_tables`).
 - (code + verified, 15 Oct 2026) **Multi-room maps draw one room** (S1 S_RM01 and others): X006
   slot 22 (S3 0x0604538C = S1 slot 18 0x06047584, byte-identical; r4 on, r5 x1, r6 z1, r7 x2, stack
   z2, world units) sets a window, and X006's model loop (0x06044BE0) skips models whose position
@@ -2297,36 +2119,26 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   0x06044368) or, with 0x80 set, read the table in place while its pointers aim at whatever the
   previous map left at 0x060A0000: garbage models, and in 16 scenes a polygon job whose data makes the
   slave's polygon loop run for ever, writing polygon records upward from the buffer over all of work
-  RAM-H in about 10 frames (SF3X's code, the vectors, the stacks), then a runaway. The port points
+  RAM-H in about 10 frames (the vectors, the stacks), then a runaway. The port points
   chunk 20's directory entry at the chunk S1 copies (`mpd.model_chunk`: chunk 1 without 0x80, which
   keeps its address with size 0 as S3's own maps; chunk 19 with 0x80); no data moves.
 
-## SF3X hook table (build 42)
-
-- Up to 128 hooks (`src/hooklist.py` MAX_HOOKS; a thunk is `bra hook_common; mov #k,r0`, k <= 127).
-  `hook_common` (src/wrap.s) takes hooks 0-63 from the data file's table at +0x100 (it ends where the
-  cart code starts, +0x200, a fixed address scenes link against) and hooks 64+ from a second table
-  whose address - 0x100 is at data file +0xEC, so r0 stays 4 x k on both paths (`cart_event` reads
-  it). Each hook costs 8 bytes of WRAM (thunk + fallback); the WRAM region has ~8 KB free.
-
-## Party, boss rules and hit sparks (SF3X build 42)
+## Party, boss rules and hit sparks
 
 - (verified) X002 join (slot 23, 0x0602A6D0) puts a new member in reserve when 12 are active, else in
   the active party; unbench (slot 24, 0x0602A730) first benches the weakest when 12 are active (slot 26
   with 11). Only resize (slot 26, 0x0602A840) refilled, from the party screen's start (X026 export 0 at 0x0607A588, before the screen opens; the HQ scene
   calls it too) and an
-  X003 menu case (0x0603AEF4); SF3X makes it trim only (branch at 0x0602A872 to the end).
+  X003 menu case (0x0603AEF4).
 - (verified) X026 refuses A on the cells in 0x0607ECD0 (col,row of the hero 0/0x14/7 and of Gracia,
-  set by its grid builder 0x06078554 from the hard-coded ids) with sound 0x202. SF3X refuses A on the
-  actual leader's cell (game state +0x100) the same way, and `leader_active` (force.c) puts a benched
-  leader back through slot 24 when the Reserves screen opens and before a force deploys.
+  set by its grid builder 0x06078554 from the hard-coded ids) with sound 0x202.
 - (verified) The boss rule in the combat snapshot (X013 0x06080432) and in 0x06083AAC (0x06083B9A)
   compares record +0x78 of the current unit (*0x06087E98) with 0x56, 0x6A and 0xA4, then flag 0x135:
   the snapshot then forces X014's flag byte (pointer 0x06088510) to 1, 0x06083AAC stores 0x60 instead
   of 0x30. A non-match runs the normal test (the snapshot: *r11, or X012 0x060700FC > 1). The PD
-  routes party units past the snapshot's whole block; SF3X adds the id test in place in both.
+  routes party units past the snapshot's whole block.
 - (verified) Hit sparks (X014 0x060907B0): class 2 (blunt) for no weapon and types 0x20, 0x21, 0x32-0x34,
-  0x3C-0x3F (since build 42 by `type >> 2 == 15`), 0x46, 0x47, 0x50, 0x5A; 3 for 0x48 (shell); 1 for
+  0x3C-0x3F, 0x46, 0x47, 0x50, 0x5A; 3 for 0x48 (shell); 1 for
   everything else.
 
 ## Items, sound banks, EFFECT.BIN and other data (S3 data; the item layout in `WEAPON_TYPES_AUDIT.md` 2.1)
@@ -2376,7 +2188,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   set-up: names, the initial-info rows (0x0607D4E6, 32 bytes each, ended by 0xFF), then gold 500,
   scenario 3, config bytes, the stereo setting, joins 7/31/32/40/42 and leader 7. S1's X033 joins
   nobody (its reset joins Synbios), S2's joins Medion (leader 0x14), the PD's 12 members. 1ST resets
-  the state at boot (0x06010260, before SF3X loads). **Corrected 14 Oct 2026 (cold boot, build 54):**
+  the state at boot (0x06010260). **Corrected 14 Oct 2026 (cold boot):**
   the boot shows scene 0.0 then 0x2B.4 (X1HNSNOP as the attract), both loaded outside X002's scene
   loader; Start loads 0.1, **X1OPMOV, which is the title** (its start event loops the title picture
   and the attract until Start, then exit 2 -> scene 1); Start again loads 1.1, **X1DREAM, Gabriel's
@@ -2390,7 +2202,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   (Thanatos) are the same 18,098 bytes except 143 aligned words: 61 distinct work-RAM addresses
   (1ST functions and data, which moved between the discs) and MGCIRCLE.BIN's file id (S3 0x19C, PD
   0x160) at +0x77C/+0x79C. The PD's slot 69 (its Thanatos) uses only addresses its slot 22 uses, so
-  that map relinks it for S3 (build 52). X014's spell table (S3 0x0609B0D0, 74 x s16): spell 0x29 ->
+  that map relinks it for S3. X014's spell table (S3 0x0609B0D0, 74 x s16): spell 0x29 ->
   slot 22; no other spell or effect type (0x0609B164) uses slot 22.
 - (code, 13 Oct 2026) **X013 status 0x40** (0x06085D00, r4 != 0 skips a terrain test through X022
   0x06070084): skipped for movement type (record +0x51) 6 on S3, 5 and 6 on the PD; sets the status
@@ -2408,34 +2220,22 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
   context table. Item n (210): name 0x48D + n, type/effect line 0x3BB + n; its icon is entry n of X07's
   table A (palette X09 +0x64).
 
-## Tools
+## Compiler patterns and other tools' tables
 
-- `emu/` (Beetle Saturn via libretro, save-state upgrade, smoke tests), `tools/sh2/` (disassembler),
-  sh2emu (SH-2 interpreter fed from save states; frame waits, CD loads and DMA stubbed).
-- `emu/residency.py OUT.json DISC.bin STATES...` finds every disc file in the work RAM of save states
-  (8 spread 16-byte anchors vote on a base, then a 32-byte block compare; about 0.15 s per state with 12
-  workers); `tools/sh2/loadmap.py` turns the results into a per-disc load map with the static base
-  beside it. Hits that don't include the file's start are shared code (library copies), not loads.
-- (verified) Beetle's SH-2 state: `PC` is the fetch address; the decode stage (`Pipe_ID`, low 16
-  bits = the opcode at PC - 4) holds the instruction about to run, so a replay starts at PC - 4.
-  `CtrlRegs` = SR, GBR, VBR; `SysRegs` = MACH, MACL, PR (`emu/beetle.py` loads them). A replay has
-  no interrupts and no slave: besides the frame wait (1ST 0x060111C0) and the V-blank flag stub
-  (0x0600443C, sets GBR+19), X006's frame function polls GBR+19 directly (0x06045BB0 loop, calling
-  the empty 0x06045B24): stub that to clear the flag.
 - (verified) GCC's switch in SF3 code: `mov #n,rA` ... `cmp/hi rA,rB` (bound, with a `bra` to the
   default), `mova @(T),r0; mov.w @(r0,rB),rB; add rB,r0; jmp @r0`, then n + 1 s16 offsets from T.
   `tools/sh2/disasm.py` follows these (12 Oct 2026); before, case bodies reached only through a table
   were missed and their literals were never translated by the ports (S1 battle 114's AI call).
 - SF3Tools by Rika (C# source, table layouts per scenario) agrees with most table layouts above.
 
-## Scene loop rows, battle headers, sprite sets (17 Oct 2026, SF3X build 78)
+## Scene loop rows, battle headers, sprite sets (17 Oct 2026)
 
 - **X002's scene loop reads the row first** (0x0602CB2C-0x0602CB4A): r10 = *(0x06030260) + 16 x scene,
   then slot 1 (0x0602CE78, phase 0) in the delay slot, then from r10: +12 -> game state +0x103, +4 (battle
   id) -> +0x18, +10 (map) -> +0x1A, and battle id != 0 picks the battle branch (0x0602CCBC: X007 0x1CA,
   0x1CD, 0x1CE, X013 0x1CF, X014 0x1D0, 0x1D1 to 0x0609D800) over the room branch (0x1CB X008, 0x1D3,
-  0x1D6, 0x1D7). Anything that changes the scene number inside slot 1 (SF3X's portals) has to leave a
-  matching row at the old number: cart/banks.c portal_rows (BANKS.md).
+  0x1D6, 0x1D7). Anything that changes the scene number inside slot 1 has to leave a
+  matching row at the old number.
 - **Battle scene headers** use the field header's first slots the same way: words at +0x0C (talk), +0x18 (warp
   table), +0x24 (P, placement tables: P+0 points at five table pointers), +0x30 (init data), then stubs 5-8 (battle
   start, before a turn, ...). (Corrected 19 Nov 2026: this note said battle headers were short, with code from
@@ -2450,7 +2250,7 @@ SF3X notes use one; 0x22xxxxxx is its cache-through mirror). "File 0x1CA" is a f
 - **The PD's X007 tables** sit 0x40 below S3's: HUD figures 0x0605CCA0, sprite sets 0x0605CFA0 (literals
   0x06054D70 / 0x06054C74 as S3's); its ENEMY.CHP / ENEMYS.CHP differ from S3's.
 
-## Chests, barrels and map painting (17-18 Oct 2026, SF3X build 79)
+## Chests, barrels and map painting (17-18 Oct 2026)
 
 Research reports (code read, data checked on all four discs) were checked in Beetle where marked.
 - **A chest** (code; Beetle unified117) is three things, the same in battles and rooms: an event-grid cell
@@ -2497,41 +2297,29 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   tile-id map (0x002CE200, built at load) and on screen (PD Yasha map); an edited map whose chunk 5 grew
   (chunks after it moved) loads and plays. On ship maps (HNSNOP) the deck is a model: the surface tiles
   under it don't show.
-- **Per-front maps** (code; Beetle unified125; fixed in build 79): X002 0x0602CDC0 gives a battle row (one
+- **Per-front maps** (code; Beetle unified125): X002 0x0602CDC0 gives a battle row (one
   with a battle id) its map, music and sprite sheet by the active force (game state +0x101, 1-4) from a
   table of 40-byte entries {u32 scene, u8 music[4], u32 map[4], u32 sheet[4]} (0 = keep; force f's value,
   else force 1's): S3's at 0x06030264, 9 entries (literal 0x0602CE74, loop bound 0x0602CDF6 `mov #8,r5`):
   rows 6-26 force 3 their own map, force 4 the ruins map; row 31 forces 1-3 BTLA8/KUNIEI with
   XBTL3281-3283.CHR. S1's (X002 base 0x06028800, 0x0602DA78, 8: rows 10, 11, 12, 19, 22, 27, 32, 33, force 1
   / 4: SHIEF1-5, HRNAKA, ZOKU00, DAM) and S2's (0x0602F8BC, 11: rows 9-34, force 2 / 4: ZOKU01, TMAP01,
-  BTL51B, AMIDA, ...) have the same layout; the PD has none. Before build 79 S3's table served every bank:
-  S1's and S2's row 31 battles (scenario bytes 1 and 2) loaded BTLA8 with S3's sheet and music, S1 114/117
-  and S2 203/209/214's ruins fronts S3's ruins maps, and the other ruins fronts kept their main map.
-  Now `cart/banks.c fronts_load` (bank boot, apply, switch) copies the bank's table (data file +0xD4,
-  `build_sf3x.py fronts_block`, from port_scenes.py "fronts" with the maps added to the bank's files) to
-  0x0268CA00 (11 entries; unused ones never match) and points X002 at it (bound 10); a bank not in the
-  block (bank 0) gets S3's back. Checked: S1/S2 row 31 their own maps; S2 row 9 force 4 ZOKU01 (S2's);
-  S1 row 19 force 4 SHIEF3; back in bank 0 S3's table.
+  BTL51B, AMIDA, ...) have the same layout; the PD has none. S3's table alone, on S3's engine, would give S1's and S2's row 31 battles
+  BTLA8 with S3's sheet and music, S1 114/117 and S2 203/209/214's ruins fronts S3's ruins maps, and leave the
+  other ruins fronts on their main map.
 
-- (Beetle, 26 Oct 2026) **The file-load wait, and a slowdown report that wasn't in the game.** 1ST 0x060120D8
+- (Beetle, 26 Oct 2026) **The file-load wait.** 1ST 0x060120D8
   (SCENE_API "wait" after 0x060124BC loads) counts the 16 32-byte load-queue slots at 0x06024400 ({file id, dest,
   offset, size, callback, arg, +24 pending, ...}) whose +24 word is set and, while any is, waits a frame (1ST
   0x060111C0, skipped while byte 0x06021971 is 0xFF) and counts again; it never gives up (after 0x257 frames by the
   vblank counter 0x060214CC it only re-arms its reference). The 1ST decompressor 0x06012FF8 (source r4,
-  destination r5) reads no other argument. Chris reported the game dropping to about 1 fps after half an hour at
-  2x and saved unified128 state100 when it began: it was at a door (X002 0x0602CC3A's scene change: X1FUTTIN,
-  its CHR and its MPD load in frames 37-139, 79 % of frame ends inside the wait). After the load the field runs
-  at its normal 30 game frames a second (SGL slSynch's call to 0x0600E820 counted) and the core takes 5-6 ms a
-  frame, flat over 108,000 frames walking in one core session and over 100 reloads of the state (each loading the
-  three files from CD) in another, with the process's memory constant (scratch slowcheck.py, framepc.py,
-  gamefps.py, longrun.py, doorloop.py; Work/runs/slow100). Every emulated byte is in a save state, so a slowdown that this state doesn't reproduce
-  came from the emulator session, not the game.
+  destination r5) reads no other argument.
 - (Beetle, 26 Oct 2026) **Scene force lists and stack buffers.** S3's scenes call X002 export 20 (force list,
   0x0602A0F0) 140 times, ported scenes and modules 31 more (scratch enumscan.py: the `jsr` through a literal
   0x0602A0F0, r5 = r15 + k, the frame from `add #-N,r15` or `sub Rm,r15`). A full list (60 ids + the -1 end mark)
   needs 122 bytes; every scene buffer is 124-176 bytes except X1BTL310 0x0605F0E4 and X1LECHA2 0x060607CC (120). A
   corrupted return address whose high half is 0xFFFF is the sign of an end mark on a saved PR: find the buffer by
-  dumping the stack below the slot (Chris's unified129 state 14 held the list 0x07, 0x1F ... 0x6C, then FFFF over
+  dumping the stack below the slot (one of the test saves, unified129 state 14, held the list 0x07, 0x1F ... 0x6C, then FFFF over
   0x0605E482). The overflow can happen frames before the crash: the function that owns the frame may wait
   (X1BTL310's runs through Jane's scene), so replay from an earlier state when the slot is already bad.
 
@@ -2616,10 +2404,10 @@ All 88 functions of S3's X002 (0x0602A000; the 82 the disassembler finds and 6 r
 
   0x06085E68 (a unit's partners in reach) is referenced nowhere: dead code. Data sits among the code at 0x06080090 (12 bytes X048 reads) and 0x060813CC (a debug string). The tables start at 0x06086A0C.
 - **During a combat scene** X013's first 4 KB (0x06080000-0x06080FFF) and 0x06083F00-0x06083F3F hold
-  combat data (a linked structure from 0x06080000: 0x06080008, 0x0608028C, ...; Chris's plain S3 states
+  combat data (a linked structure from 0x06080000: 0x06080008, 0x0608028C, ...; plain S3 test saves
   mid-combat, 27 Oct 2026). The game reloads X013 afterwards: its functions there run again later in
   the battle.
-- **The action variables** (SF3X's cart code names the first ones):
+- **The action variables**:
 
   | Address | Meaning |
   |---|---|
@@ -2904,28 +2692,8 @@ All 206 of S3's X012 functions (0x06070000; 181 the disassembler finds, 25 reach
 - **Placement** (export 25): a monster's AI word is reset to its slot's mode. Spawn flag bytes (P+8's tables): low
   nibble a spawn group for the caller's selector, bit 5 any group, bit 6 side 0, bit 7 other sides. More than 60
   live monsters refuses.
-- **Testing X012.** funcdiff on frames of battle id 81 (Chris's plain `GS-9203_V1.001.state4`-`9`) and battle id 83
-  (`state15`): the grid, 2-600 random runs a function, and the capture folders' calls (`x012p_s3_4`-`9`, `15`; every
-  X012 function start watched). X022 shares X012's base, so a captured call whose function bytes weren't in memory is
-  skipped; so is one of a function with more than four parameters (captures hold r4-r7, and the test stack's
-  leftover words sent pointers into X012's own code, which the hybrid changes). Chris's state 15 starts outside a
-  battle (its scene has no hook stubs): fdmod.sh takes a folder's last frame with BATTLE=1. In S3's battles the
-  scene hooks read at most: 31, 35 and 41 r4-r6; 37, 39, 40 and 43 r4-r5; 44 r4 (funcdiff ARGS_READ; scratch
-  hookregs.py and hkdis.py). Where the original reads stack slots it never set, `funcdiff --stack-fill 0607` fills
-  the test stack with the C's stand-in: then all 73 captured calls of the AI points (0x06070688) and the strategies'
-  grid runs are identical, and the AI turn for a force member differs only in the plan record's unset act bytes.
-  Left as artifacts: a default-grid argument that sends a table read into X012 itself (table 0x4400), a random
-  movement type 0x7F (the flood fill never ends; both stop at the step limit at different points), a random class
-  at +0x44 (the score table calls a garbage pointer), a random spell level above 4 (the magic level loop indexes a
-  list outside the frame). Battle 83's spawn tables reached unit_move_to_group's placement loop for the first time:
-  the original reads the side twice there, and the C now does too. 29 mutations caught, each with its unmutated
-  control the same, several only with targeted state (a healer with spell 17 beside a monster at 3 HP, path targets
-  on every side of battle 83's cost map, type-2 spells, spawn groups 3 and 4, live monsters for the AI turn); five
-  others were equivalent (the triangle test's v & 1, deployment's clear of +0xAF that monster_init sets again, the
-  AI points' ctx that wandering in mode 0 never writes, the AI turn's reset of the cost-map kind that the maps set
-  again, the cost fill's diagonal flag on these maps). Lockstep with all 206 in C on the 7 states,
-  4,000 frames AI vs AI with `--freeze-rng`: logic identical apart from timing (states 5, 7, 8) or the same values
-  apart from speed (4, 6, 9, 15), as with 186 in C.
+- In S3's battles the battle file's hooks read at most these registers: 31, 35 and 41 r4-r6; 37, 39, 40 and 43
+  r4-r5; 44 r4.
 
 ## The battle module, X007 (code, from the decomp, 28 Oct 2026; `decomp/s3/x007.c`)
 
@@ -3028,37 +2796,7 @@ All 107 of S3's X007 functions (0x06054500, file 0x1CA; loaded for the whole bat
   return 4 k (the r0 they leave). X012's AI copies stale stack words into the action's unset fields (X012 0x060788A4),
   so with C frames of other sizes those bytes differ (act +2..+4, +0x12..+0x1A, +0x65..+0x86 in an attack); the
   battle's own choice never reads them.
-- **Testing X007.** funcdiff on the plain states' captures (`x007p_s3_4`-`9`, `15`; battle 81 mid-battle and battle
-  83), grids on a mid-battle frame (P7 = `x013p_s3_7`'s third: units 7, 31, 32, 40, 42 and monsters 131-133 have
-  objects) with X003's say, X011's menus, the load-queue flush (it waits on the CD hardware), X014's exports and the
-  battle file's slots stubbed (`--set ADDR=000B0009` or `E0kk000B0009`). funcdiff now also compares calls to the
-  functions it stubs (frame waits, loads, sounds), answers menus in turn (`--stub ADDR=V/V/...`) and changes the pad
-  at each frame wait (`--per-frame`; 28 Oct). Each grid run was checked to reach its path's end (scratch fdend.py);
-  that found the statics list, the map's entry and a character's object stopping at their first X005 object create
-  (a character's sheet isn't loaded: it never returns in the harness), now tested with the create answering a zeroed
-  object, and the player's turn looping on a fixed menu answer. The battle: 18 stubbed paths (a fresh start lost, won
-  and ended by slot 5; an AI turn; a resumed battle's sleeping unit, sit-out, cancel to the map (0x309), search,
-  talk, Egress (62), the four key characters, reinforcements walking or appearing, the marker glide, an attack and an
-  attack ended by slot 7), every one identical (the AI turn to its end at 20M steps: all 709 calls and all memory but
-  the stale act bytes); the attack path found the C passing the heap word to X014 export 33 where the original passes
-  the attacker's stage (its slot 0x9C read after a push: @(0xA0, r15)). The player's turn: 23 paths (attack with and
-  without a target in reach, magic with no spells, short of MP, a cast and Egress, use from each slot, give with and
-  without a neighbour, equip putting on, taking off, using the worn item, backing out, drop and not, cancelling the
-  menu back to moving), the free-look map: 13 (cancel, itself, its page, the next unit, the debug key both ways, the
-  map menu's members' pages, slot 14, file 0x1D2, quit yes, no and cancelled), items received: 4, all identical and
-  each run to its end (X005's wait-move answered: the harness runs no frames). The battle file's slots 4-11, 14, 17
-  and 18 read r4 only (scratch hookregs.py, hkdis.py). 17 of 18 mutations caught, each control the same, five only
-  with targeted state (flag 0x10B so the end's force restore doesn't clear +0xA5 again, X014 export 77 answering r6
-  + 5 so the two stages differ, the create answered, equal agilities with a random seed for the turn order's jitter);
-  the marker glide's speed acts only through X005's frames. Lockstep with all 107 in C on the 7 plain states x 4,000
-  frames AI vs AI, `--freeze-rng`: logic identical (states 4 and 5 apart from timing; state 15 the same values apart
-  from speed). The battle states were saved inside the main loop (and 4, 5, 9 inside the player's turn, 5 inside a
-  target pick), which stay original there; state 15 starts outside battle 83 and loads X007 at frame 682, so the
-  battle runs in C from its start (scratch lsprobe.py shows the C in RAM to the end; also 15,000 frames, the same
-  values apart from speed; the battle was still going). `--auto` gives every character to the AI, so the player's
-  turn, the free-look map and the menus are tested by funcdiff only. Left as artifacts: the AI turn's stale act bytes;
-  a texture copy's hardware-write order and the debug sheet register's crash on the default grid's garbage arguments;
-  export 17 and the map's return exceed the step limit (lockstep runs them).
+- The battle file's slots 4-11, 14, 17 and 18 read r4 only.
 - **Timing (9 Nov 2026).** The map objects (0x06055178, run by the map's return after a combat scene) in C are faster
   than the original, so the map's return ends a frame sooner (battle 301 from frame 339). Everything after shifts a
   frame, which matters only for input: the combat scene's level-up text reads the pad less often than every 3 frames,
@@ -3081,8 +2819,7 @@ slot: `SCENE_API.md` 4.3. What the C showed:
   (0x0606E2A0), 2 the status icons (0x0606E6D0), 3 the broken mark (0x0606EC18), 4 and 5 the spell and item icon
   offset tables (0x0606B980, 0x0606BAAC: an icon is `0x002D0000 (+ 0x12A48 for spells) + table[id]`), 6 the status
   icons' offsets (0x0606B954), 7 the icon buffer (0x0606F1B0), 24 the name plate image (0x0606EBD0). X015 reads 2, 6
-  and 24. The original's code reads the two icon tables through its own literal words (+0x1108, +0x111C), which the
-  translated disc rewrites with word 5 after loading (`MODULES.md`); the C reads words 4 and 5, so a build that moves a
+  and 24. The original's code reads the two icon tables through its own literal words (+0x1108, +0x111C); the C reads words 4 and 5, so a build that moves a
   table changes the data word only (the literal's address is inside the C's code).
 - **The icon menu** (export 16 on a menu record that export 17 makes): two windows (a label above, the icons'), four
   icons (up, left, right, down) sliding out from the middle (up and down 6 pixels a frame, left and right 16), the
@@ -3128,23 +2865,6 @@ slot: `SCENE_API.md` 4.3. What the C showed:
 - **Not used in S3:** export 23 (a test of the status windows on characters 0 and 1, which never returns; a debug
   print), export 10 (above), 0x06068E78 (a pad word's edges: X021 has a function at the same address, which is what
   the captures caught there) and 0x0606B78C (an image laid out again).
-- **Testing X011.** Captures from Chris's plain states 4-9 and 15 with random input (`emu/capture.py --monkey`, 8
-  folders): the 41 functions that don't wait on the pad, 7,765 captured calls and the grid (11,701 runs), identical;
-  35 of them were called (the others take stack arguments, which captures don't hold, or aren't used). The menus and
-  the question on a battle frame with the pad changing per frame (`funcdiff --per-frame`, the GS button masks set; 27
-  paths: each command, cancel, right and down, the description key, a spell with its level confirmed and cancelled,
-  items with and without a first item, the map and item menus, export 10, yes, no, back and cancel, exports 12 and
-  13, the test loop), identical, each run to its end (scratch fdend.py); X003 exports 29 and 34 read r4 only. 13
-  mutations caught, each control the same (three only with targeted state: the status list's output cleared, a
-  fourth item with no first). Lockstep, all 53 in C, the 7 states x 4,000 frames with `--freeze-rng`: AI vs AI
-  logic identical on all 7 (state 5 was saved inside the command menu, which stays original there); with random
-  input on the player's side (`--monkey 1` and `2`, the input following the game's frame counter) logic identical on
-  13 of 14, the 14th apart from the play time a save took (GS +4, the V-blank count, one apart). Random input tied to
-  V-blanks instead parted on state 4 with both seeds: there one game frame took 3 V-blanks in the original and 2 in
-  the C (game frame 1368; the C runs 96-100 % of the original's instructions), the C's game frames then started a
-  V-blank earlier, and a cancel tapped in that stretch undid a move in one run and not the other (scratch lsiter.py,
-  lsmon2.py). A build with only the icon pulse in C plus a delay stayed identical there, so the parting needs a frame
-  boundary crossed at the right moment, not any change in speed.
 - **1ST's game-frame counter** 0x06029A18: +1 each game frame (every 2 V-blanks in battle, more when a frame runs
   long); the V-blank count is 0x060214CC (the play time a save stores, GS +4). The pad words 0x060214B0 and
   0x060214B4 were seen changing only where a game frame starts (scratch lsmon2.py, state 4).
@@ -3202,19 +2922,8 @@ and X035 also use) are in `decomp/s3/x017.c`: 41 the disassembler finds and 7 it
   ("TrustArw_Num_Check": the friendship list's arrows with debug prints; the list never shows them).
 - **Debug prints** name the sprite arrays ("nsTeamItem[ct1].TexNo", nsTeamMagic, nsTeamEqItem, nsTeamMLevel,
   nsTeamStatus): printed when freeing a handle fails, in debug mode only.
-- **Testing X017.** Captures from Chris's plain states 11-14 (towns, X017 resident), 15, 4 and 5 with random
-  input (`emu/capture.py --monkey`, 7 folders with calls): the 43 functions that don't wait on the pad, 2,023 captured
-  calls and the grids (5,371 runs), identical apart from grid runs with junk window pointers (X003 then writes through
-  them until the step limit) and with the status page's variables as most states hold them (PAGE_MODE 0x99 and junk
-  cursors: indexes far outside the four-entry arrays read stack slots the C lays out differently; the status page
-  zeroes them first). The same calls with real windows and cursors in range: identical. The screens with the pad
-  changing per frame (`funcdiff --per-frame`, on a town frame and a battle frame): 32 paths, the list's rows on every
-  page and mode (24), identical, each run to its end; they caught the one bug (the page cursor: rows of b for parts 0
-  and 1, 13 for the friendship list; the C had them swapped). 1ST's DMA copy, X003 exports 25 and 28 and X013 export 6
-  read fewer registers than they are given (funcdiff `ARGS_READ`). 13 mutations caught. Lockstep, all 48 in C, the 7
-  states x 5,000 frames x 2 random seeds with `--freeze-rng`: logic identical on all 14. Random input in a town did
-  nothing until lockstep's input stopped waiting on 1ST's game-frame counter there (a town's menus don't advance it);
-  then random play reaches 30-31 of the functions (the trace core's coverage while X017 is loaded).
+- 1ST's DMA copy, X003 exports 25 and 28 and X013 export 6 read fewer registers than they are given; a town's menus
+  don't advance 1ST's game-frame counter.
 
 ## The field menus, X021 (code, from the decomp, 28 Oct 2026; `decomp/s3/x021.c`)
 
@@ -3238,12 +2947,6 @@ function against its twin's text. What differs:
 - **A dead copy** of export 12 (the question at its usual place) sits after export 9 (0x0606996C); X011 has the same
   copy at the end of export 11's slot (0x0606B120), which the first X011 C had overwritten (harmless: nothing refers
   to either; now in `x011.c` too, 54 functions).
-- **Testing X021.** Captures from Chris's town states 11-14 and 15 with random input (8 folders, 18,380 calls; 28 of
-  the 34 functions called): the 23 that don't wait on the pad identical. The menus with the pad per frame (29 paths:
-  each spell and item pick path with a first spell or item missing, the main, item and command menus, the question
-  and its three callers), identical, each run to its end; they caught the one generator slip (`FREE_ICONS` cut to an
-  empty macro, so the menus freed no icons; the captures can't see it, as those functions wait on the pad). Mutations
-  caught. Lockstep: see decomp/README.
 
 ## The HQ: its menu, the party screen and the depot, X026 (code, from the decomp, 28 Oct 2026; `decomp/s3/x026.c`)
 
@@ -3284,21 +2987,7 @@ share) are in `decomp/s3/x026.c`: the 54 the disassembler finds and 11 it doesn'
   with 0x0607C8D0: X023's promotion panel, copied in; it calls X033 export 5 at 0x0607803C, which in X026 is the middle
   of 0x06078038 (the hybrid's bytes there differ, so the panel is tested with that call stubbed). The class panel
   (0x0607B7F4) is the dispatcher's mode 6, which no caller passes.
-- **Testing X026.** No vanilla state has X026 loaded (Chris's state 2 is SF3X build 8: its reserve holds the extension
-  characters 61-69, and the vanilla screen stops at its "ID is over" loop for ids above 63). funcdiff loads the module
-  itself, so the tests run on state 15 (scene 125: X008, X017, X021, X022 resident; party 7, 31, 32, 40, 42, 44, 50,
-  reserve 51-56, 58) with FACE32C at 0x06090000 and ITEM_CG.DAT (file 0xE5, the item and spell icons) at 0x002D0000
-  (`funcdiff --load`, new: the CD loads are stubbed, and state 15 holds other data there: an icon then decompressed
-  past the 576-byte stack buffer of 0x0607C5F0 and both versions looped), the button masks set, X003's say and X017's
-  portrait (export 7: it waits on a CD load) stubbed, the depot filled with --set (9 kinds, two pages). X003's 12
-  windows are never freed under funcdiff (a window closed with its sound is freed by X003's frame task, which doesn't
-  run), so a path keeps to one round of windows: the depot's paths answer X026's question with `--stub`, and the
-  question has its own paths. The grid on the 56 functions that don't wait on the pad: identical but for two junk
-  argument sets (an unbounded icon list and a sort range the game never passes, both running past their frames), and
-  identical on real arguments. The pad paths (`--per-frame`; the depot's as pulses on the three pad words, each picker
-  reading its own) through exports 0-3 and the question, each run to its end: identical (decomp/README lists them, with
-  the coverage and the mutations). A DMA
-  from 0x0607C5F0's stack buffer made funcdiff count stack addresses in hardware writes as equal, as in calls.
+- The vanilla reserve screen stops at its "ID is over" loop for character ids above 63.
 
 ## Text and windows, X003 (code, from the decomp, 29 Oct 2026; `decomp/s3/x003.c`)
 
@@ -3708,8 +3397,8 @@ panel (X026's copy of it is X023's, with other places on screen).
   (0x0607D7F8; town 14 uses list 7, town 15 list 10): the first item whose flag (0x620..) isn't set and that this shop
   sells, its flag set (so each is offered once). Offered at full price; refused, no member taking it or gold short, it
   goes into the deals.
-- **The lists.** 41 shop lists through the literal 0x0607AF70 (list id = shop id % 100, + 20 above 99): scenes and
-  SF3X point it at copies (SDK `X023_SHOP_LISTS`), so the C reads the pointer there and the hybrid keeps that word in
+- **The lists.** 41 shop lists through the literal 0x0607AF70 (list id = shop id % 100, + 20 above 99): scenes
+  point it at copies (SDK `X023_SHOP_LISTS`), so the C reads the pointer there and the hybrid keeps that word in
   place (`KEEP(0x0607AF70)`, sf3.h and hybrid.py, new). The list function's mode 2 (a table at 0x0607E620) and other
   modes nothing passes (they read address 0).
 - **Unused**: X008's icon cursor, its icons' release and the four-icon list (0x0607892C, 0x06078AB0, 0x06078B80),
@@ -3718,11 +3407,7 @@ panel (X026's copy of it is X023's, with other places on screen).
   (0x0607CA7C, calling X033 export 5 at 0x0607803C with (id, class + 32), which in X023 is the middle of the menu's
   image), the class panel (mode 6) and two table lookups only modes 4, 5 and 7 reach (0x0607CDD8: a table at
   0x0607D968; 0x0607CE30: an empty one at 0x0607E2A0).
-- **Testing X023** (`decomp/README.md`): Chris's states 11 and 12 sit inside the offer on leaving; states made from 12
-  (the field after the shop, and inside the shop's menu after B at the counter) gave lockstep runs with buying,
-  selling, repairs and the deals in C, and funcdiff pad paths through exports 1 and 2. In the shop menus the
-  game-frame counter stands still, so lockstep's random input follows V-blanks there: one seed diverged by speed alone
-  (C redraws the member list about 2 V-blanks sooner and took a short press the original missed).
+- In the shop menus 1ST's game-frame counter stands still.
 
 ## The churches' library, X024 (code, from the decomp, 30 Oct 2026; `decomp/s3/x024.c`)
 
@@ -3739,7 +3424,7 @@ messages 0x66-0x69, rows from 40), the member list (export 2) and its items pane
   list's usable test returns 0, so the church's item lists grey every item and draw no marks. X024's next-class
   (0x0028D6DC, unreferenced) and export 7 match the second-promotion table (0x0028E1F4, 60 rows {character, class,
   next, 0}) on character and class; X023's copy matches the class alone.
-- **Export 7, can a member be promoted** (0x0028D628; SF3X hooks it through its slot 0x0028C054): *new = the class;
+- **Export 7, can a member be promoted** (0x0028D628, through slot 0x0028C054): *new = the class;
   above class 71 -1; up to 31: level 10 (else -2) gives class + 32; 32-71: story flag 0x15F (else -3), the table's row
   for the character and class (none -1), level 20 (else -2) gives the row's next class.
 - **Export 5, the promotion screen** (0x0028D748): export 7's new class (its answer not checked) to X033 export 5 for
@@ -3770,8 +3455,7 @@ force. The code is 0x0607800C-0x06078C24 (the first function sits between the sl
   and place fitted to the text, X003 export 30). Up and down move the cursor (the list scrolls), right or R jumps to
   the next section with entries, left or L to the previous one (from the first section, to the top), cancel (pad
   0x0700) closes.
-- **Testing**: no state has X025 loaded (the HQ scenes load it for the bookcase only); funcdiff writes the module into
-  a town state (`decomp/README.md`).
+- The HQ scenes load X025 for the bookcase only.
 
 ## The blacksmith, X027 (code, from the decomp, 30 Oct 2026; `decomp/s3/x027.c`)
 
@@ -3829,8 +3513,6 @@ The 13 after them (0x0607B548-0x0607C454) are X027's own.
   panel (mode 6, which no call passes). One of them, X008's four-icon cursor (0x0605A1F0; X023 0x06078AB0, X024
   0x0028C32C, X027 0x06078A98), after a move sets the icon under the cursor back to rest three times instead of the
   other three: its loop indexes the records by the cursor, not the counter (`BUGS_AND_FIXES.md`).
-- **Testing**: no state has X027 loaded; funcdiff writes the module into the town state after X023's shop
-  (`decomp/README.md`).
 
 ## The extra deployment, X019 (code, from the decomp, 31 Oct 2026; `decomp/s3/x019.c`)
 
@@ -3861,8 +3543,6 @@ table 1-4, calls export 1 and export 2 after its own deployment (X012 0x06074BF8
   lasts, then hidden plain 0xB7 units up to six in all (units at most 0xBB).
 - **Debug** (story flag 0x11E): the room, "D01"-"D04" (no ally, no room, its cell taken, no record), "ERR HAICHI"
   (no table) and "ERR CHRNO" (no record), the monster's id and the hidden unit, on 1ST's text layer.
-- **Testing** (`decomp/README.md`): the state from before battle 6 runs the set-up (both exports twice, seven units
-  placed); battle 81's tables have no such spots, so funcdiff edits them.
 
 ## The equip screen, X035 (code, from the decomp, 31 Oct 2026; `decomp/s3/x035.c`)
 
@@ -3885,8 +3565,6 @@ loads it over X017 for "equip" and calls its four exports.
   piece can come off (X008 calls it "unequip"), so the picker offers taking the piece off; export 2 clears it.
 - **Unused**: X008's two icon helpers (0x06088030, 0x06088118) and an older item icon menu (0x06088294: the worn
   items for slots 0 and 2, the carried ones for 1 and 3, debug lines "aaaaa" to "fffff").
-- **Testing** (`decomp/README.md`): Chris's states 22 and 23 stand on the field menu's EQUIP icon; confirming loads
-  X035.
 
 ## The boot module, X001 (code, from the decomp, 31 Oct 2026; `decomp/s3/x001.c`)
 
@@ -3912,8 +3590,6 @@ which never comes back in play. The rest is for the developers: when the main lo
   main loop with 0. **Start (0x800)** prints 0xCB, 0xFF, 0x17D and " BLOCKS" on the debug layer first, then the same.
 - Then, **B (0x100)** held or *(*0x06004F10 + 16) & 15 == 1: X046's combat-scene test (export 0) with the text bank
   0x2E3 (at 0x00200000), the text graphics, X039, X011, X014, X046 (0x06040000) and X015 loaded.
-- **Testing** (`decomp/README.md`): funcdiff on a town state with X002's main loop and the entries the starts call
-  stubbed, the button held per frame; the loops never end, so each run is compared up to a step limit.
 
 ## The battle map's overview, X016 (code, from the decomp, 31 Oct 2026; `decomp/s3/x016.c`)
 
@@ -3946,7 +3622,6 @@ save state holds it.
   frame is shown.
 - **The arrow**: a 32 x 32 window with X003's arrow (export 32) turned to the camera's heading (slAtan of where it
   looks from where it is) and placed where it looks. 0x06088604 is an empty function.
-- **Testing** (`decomp/README.md`): Chris's state 5 (battle 81 under way) and state 20 (battle 85).
 
 ## The debug action editor, X048 (code, from the decomp, 31 Oct 2026; `decomp/s3/x048.c`)
 
@@ -3967,8 +3642,6 @@ All 5 of S3's X048 functions (0x06048D00, file 0x1E5, 1,772 bytes) are in `decom
   0x06080090 (0x06087EA0) plus 0xA0-0xA8.
 - The number formatter (0x06048D0C) handles 1-12 digits; with 0 digits it would return from one place past the first
   non-space (no caller asks for that).
-- **Testing** (`decomp/README.md`): funcdiff on Chris's state 5 (battle 81, X013 resident) with the action record set
-  per path and the pad per frame.
 
 ## The combat voices, X045 (code, from the decomp, 31 Oct 2026; `decomp/s3/x045.c`)
 
@@ -3989,7 +3662,6 @@ MODULES.md had it as a "model helper" until 31 Oct 2026.
   clip} (0x060A1068); kind 99 any special, 0xC1 specials 38-41, 52-55 and 62-65, 0xBE, 0xBF, 0xC0 a spell whose
   row +1 is 0, 1 or 2 (0xC0 also special 20), else that special.
 - Models 0x208D and 0x208F outside poses 7, 0 and 20 get the second number from the next clip's row (BUGS_AND_FIXES).
-- **Testing** (`decomp/README.md`): funcdiff on Chris's state 5 over every id and action in both tables.
 
 ## The combat-scene model viewer, X044 (code, from the decomp, 1 Nov 2026; `decomp/s3/x044.c`)
 
@@ -4023,12 +3695,6 @@ at the same address.
   monster model. Up and Down step through all the entries, Left / L and Right / R move a page; A or C held shows the
   entry: a monster model as unit 0x80 (the shown unit's record +0x78 gets the entry's number), a character with its
   model and weapon pose. B or Start closes it.
-- **Reaching it headless**: Work/runs/x018/dbg_0.state (battle 81, debug menu) with X002 0x0602CD14 = A007 (the main
-  loop's exit test made unconditional), Scn and go in the debug menu, Saturn B held: X002's main loop returns to X001,
-  whose B start runs X046's combat test, which runs the viewer for unit 20 (Work/runs/x044/x044_f340.state).
-- **Testing** (`decomp/README.md`): funcdiff on captured viewer sessions (the monkey's and a scripted one through
-  every key and two picks, `emu/capture.py --script`), explicit arguments for the functions play doesn't reach, and a
-  compile check: each copy's code is X014's (funcdiff-tested there) but for the mapped constants.
 
 ## The combat-scene test, X046 (code, from the decomp, 1 Nov 2026; `decomp/s3/x046.c`)
 
@@ -4064,9 +3730,6 @@ export 0 with B held at boot, and X014's debug viewer calls the others.
   terrain (X014's debug level), the stage (map, backdrop, scenery and floors loaded) and floors A and B; A or C on the
   first two rows fires the effect (X014's effect id number | level << 8, the voice clip, the command list {1, 22,
   -1}) and leaves; a running effect is ended (flag 0x123 cleared) when the window opens again.
-- **Testing** (`decomp/README.md`): funcdiff on the debug viewer's state (Work/runs/x046/p1_f500) with the pad per
-  frame through the three windows, captured calls from a scripted session, explicit arguments for the helpers, the
-  pad-2 exports under each pad value.
 
 ## The program, 1ST: its game code (code, from the decomp, 2 Nov 2026; `decomp/s3/1st.c`)
 
@@ -4116,7 +3779,6 @@ a few hand-written pieces stay the original's bytes, each named at its `KEEP`.)
   periodic jobs (a frame task), a watchdog ("Lost DSP Int.") and the end interrupt, which needs every register kept
   (its C saves them around the body; `KEEPR0` keeps r0 through the overflow jump).
 - **Glue**: "Unsupported Feature / Please report to Kodera" (SGL's hook), ZSYS's interrupt set.
-- **Testing** (`decomp/README.md`): captured calls of a town and a battle, planted scenarios for the loader, the sound pump, the DSP jobs, textures and fades, lockstep on four states; a damage roll a point apart in a fifth is the frozen seed's frame timing (the same C with a delay matches).
 
 ## The program, 1ST: the sound library (code, from the decomp, 9 Nov 2026; `decomp/s3/1st_sound.c`)
 
@@ -4165,12 +3827,6 @@ sound RAM (0x25A00000), which it shares with the 68000 driver (SOUND.ENV, `MUSIC
   bytes of sound RAM cleared, the driver program copied to its start, the header's addresses taken, the map copied
   into the area the area table's third word names (n * 2 + 4 - (n * 2) % 4 bytes), SGL command 3 and a synch, 1,000
   reads of work RAM-L as a delay, busy cleared.
-- **Testing** (`decomp/README.md`): funcdiff on all 46 (the low 4 KB of sound RAM from a state loaded into each run);
-  in the emulator from four saves (towns 11 and 13, battles 4, 8 and 15) and from power-on, the library's C sends
-  the same commands in the same order as the original (the queue's parameter bytes recorded every frame), with
-  identical game logic. The audio is not bit-identical: the C reaches a command's word in fewer cycles, so the driver
-  takes it a tick earlier (two driver bytes apart, its tick count); 1ST's game code in C (the sound library original)
-  moves the audio as much, so any change of the SH-2's timing does.
 
 ## X003's message expander writes long names past its buffer (code + whole-system lockstep, 10 Nov 2026)
 
@@ -4190,7 +3846,7 @@ past the name buffer, in the original too.
 - **Versions.** SOUND.ENV's first 0x7E00 bytes are byte-identical on S2, S3 and the PD, US and Japanese
   (`Ver-2.2.0 … Tue Jul 8 1997`); S1 (US and JP) has `Ver- 2.08`. Shining the Holy Ark ships its own file,
   SHASOUND.DRV (33,024 bytes, `Ver-2.10`). All are Sega's standard driver, so StHA's songs and tone banks play
-  on SF3's driver (build 51 does).
+  on SF3's driver.
 - **Layout** (sound RAM 0 = the image's 0). 0x000-0x3FF: the 68000's vector table, with the initial stack 0xA000,
   reset 0x1000, bus and address errors 0x1A02 and 0x1A0C, every unused vector 0x1A26, and interrupt handlers at
   0x16DC, 0x16E0 and 0x1A1E (corrected the same day, next section: 0x100-0x3FF are vectors 64-255, not the host
@@ -4335,7 +3991,7 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   monster id 0x6A, if its record's HP *before* the hit is above 5,000 and the snapshot's HP after it at most 4,999:
   flag 0x2F0, cut-in commands (26, 1) and (36, target), message 0x820; else if the HP before is above 4,000 and after
   at most 3,999: flag 0x2F1, the same cut-in, message 0x821. So one hit from above 5,000 to below 4,000 breaks only
-  the right arm, and the left one never breaks after it (SF3X's port checks the flags and both thresholds).
+  the right arm, and the left one never breaks after it.
 - **The title warp** (X002 export 2, warp 0x309): S1's X002 (0x0602A65A) goes to scene 4 entry 2 (S1's X1DREAM),
   S3's to scene 1 entry 2 (S3's X1DREAM).
 - **S1's battle sheets** reach further than S3's: XBTL102's and XBTL198's last frames start at 0x5194C and 0x511AA
@@ -4508,7 +4164,7 @@ shared ones is written once (`lib*.c`, `decomp/README.md` "Scene files").
 - **Pad**: the SF3 pad words (0x060214AC held, 0x060214AE pressed, 0x060214B0 the edge the menus confirm with) use
   0x1000 up, 0x2000 down, 0x4000 left, 0x8000 right, 0x0800 Start, 0x0400 A, 0x0100 B, 0x0200 C, 0x0040 X, 0x0020 Y,
   0x0010 Z, 0x0008 L, 0x0080 R; pad 2's held word is 0x060214BA. With debug mode on, R skips all conversation
-  text and L turns that off again; in battles it can crash while animations are processed (the user, 3 Nov 2026;
+  text and L turns that off again; in battles it was seen to crash while animations are processed (3 Nov 2026;
   not yet traced in the code).
 - Open: the fairy's visit (sc_fairy_visit) keeps r12 from its caller for scenarios other than 1-3 (not reached in
   any state yet); X1KANSHO's light fetch calls 0x0604415C without setting r4 (whatever the caller left there).
@@ -4544,7 +4200,7 @@ animation of position, rotation and scale per part, texture and palette slots, a
 model file's pointers. Ten functions are near-copies of X014's or X044's. Not decompiled: the build carries the file
 as it is.
 
-## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
+## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it
   as a command script: 16-bit words from 0x060C8000, write pointer 0x06087E74, writers 0x06081508-0x060815C4. Then
@@ -4556,7 +4212,7 @@ as it is.
   (commands 0-64, others skipped, -1 ends), then X002's stat recompute (0x0602A1B0) for both sides' units. The two
   sides are model structs at *0x06099E3C (left, side 0: the acting unit) and *0x06099E40 (right, side 1: the
   target; commands 10 and 11 move it to an area spell's next target), unit id at +0x44. Animations, sounds and messages are all commands; the game's state changes only
-  in the handlers below. Measured on Chris's plain battle-1 state (a spell, an attack, an enemy's attack, two EXP
+  in the handlers below. Measured on a plain battle-1 test save (a spell, an attack, an enemy's attack, two EXP
   gains): HP, MP and EXP and nothing else changed during the scenes.
 - **The commands** (words after the id; "game" marks a change to the game's state):
 
@@ -4585,7 +4241,7 @@ as it is.
   | 51-60, 62-64 | 2 | game: unit, value: statuses, record +0x9B..+0xA4, +0xA7..+0xA9; all but 62 and 64 recompute the unit's stats when it is on screen |
   | 5-8, 13-21, 29, 44-47, 50, 61 | 0 | nothing (bare rts) |
 
-- **EXP and gold** (cmd 9, 0x0608D2A0): nothing when the left side is a character (SF3X: id up to 126) that a
+- **EXP and gold** (cmd 9, 0x0608D2A0): nothing when the left side is a character that a
   counter hit (0x0609D166) and whose HP is 0. Else X031 is loaded (file 0x1DD to 0x0604C800), gold > 0 is
   added to game state +0x0C (at most 999,999; message 0x91D), EXP > 0 to record +0x95 (message 0x91C) of the left
   side, or of the right side when the left is a monster and a counter hit. That unit then levels up if it can
@@ -4610,8 +4266,8 @@ as it is.
   models and stage ahead (X014 exports 73, 74, 38: 1ST's queue, 0x060124BC). X007 then resets the queue (1ST
   0x06010BA8) before the scene; the scene reads the same files again and they finish. A read left half done that
   way holds up every later queued read: GFS's open-file entry (0x060237E4, 8 x {file, sectors pending, handle})
-  keeps its pending sectors and status 2, and the next whole-file load waits for ever (Beetle, Chris's plain
-  battle-1 state 9 with the scene skipped: X007's map file 0xE4 after the change-over, black screen).
+  keeps its pending sectors and status 2, and the next whole-file load waits for ever (Beetle, a plain
+  battle-1 test save, state 9, with the scene skipped: X007's map file 0xE4 after the change-over, black screen).
 - **1ST's load queue** (code + Beetle, 27 Oct 2026): 16 entries of 32 bytes at 0x06024400 {file, address, byte
   offset (corrected 19 Nov 2026 from 1ST's C, not a sector offset), bytes, callback, its argument, status (2 queued,
   1 reading, 0 done), ?}, worked in order from index
@@ -4622,8 +4278,7 @@ as it is.
   the flush (0x0608A2D4) and then X002 0x0602A030 (= 0x0602D02C: queue the scene's map file, scene table +10, and
   file 0xE5). Reads in flight when X007 changes over (the turn's own, e.g. files 0x33F and 0x3FB in battle 1) are
   left half done; the scene's flush is what drops them. Without it their sectors fill the CD buffer and the map's
-  file never arrives (state 9 with the scene skipped, 4th action: black screen; build 85's `x014_scene` flushes
-  and queues the map's files as the scene does).
+  file never arrives (state 9 with the scene skipped, 4th action: black screen).
 - **The queue's stall inside a combat scene** (12 Nov 2026, Definitive S1 battles 107-109 on the decomp engine; the
   same on unified131): X014 queues its model and stage files with no address before reading their parts
   (`x014_preload`, export 0, and `x014_stage_queue`: 1ST seeks the file and sets its whole length reading, so its
@@ -4631,21 +4286,14 @@ as it is.
   (a combat of X1BTL109 at about frame 14,400 of the test run: X8PC739 52, X8PC01X 142, S1's stage 33) and another file's read comes first in the queue
   (the combat's sound bank F_HONE.TON to sound RAM, callback 0x060128B4), that read gets no sectors: GFS has
   nothing it can serve, the processor sets 0x0602154C on the read and X014's steps only poll its state (1ST
-  0x060121B8): black picture for good. Nothing in S3's engine lifts it; SF3X's watchdog (build 55, `cart/boot.c
-  cd_queue_tick`) closes the read-ahead-only files after 30 paused frames, and the decomp's scenario layer did the
-  same (`bank_cd_stall`, called by `s1st_load_job` under `OPT_SCENARIO_BANKS`; SCENARIO_BANKS.md 13.8; retired 12
-  Nov 2026, its stub a bare return). Since 12 Nov 2026 the engine's own bug fix `OPT_FIX_CD_STALL` does it in 1ST, with or without the layer (`s1st_load_unstall`:
-  the paused frames counted in the high half of the read's frame count 0x06021554, which only the load job uses; the
-  slots dropped as `s1st_load_drop` drops a file). The packed 1ST has no room for it in the job's slot (732 bytes,
-  the C 696, the largest free part 308): it sits after `s1st_sound_pump` in that function's slot (272 bytes free),
-  a static function in the same `.orig` section, kept second by `no_reorder`; the job only calls it.
+  0x060121B8): black picture for good. Nothing in S3's engine lifts it; closing the files only read ahead after 30 paused frames does (`OPT_FIX_CD_STALL`, `BUGS_AND_FIXES.md` §1).
   (Beetle, 17 Nov 2026, the all-switches sweep: synthetic, both sides AI-led) **S3's own battles meet it too**: X1BTL327
   (row 30) with the original 1ST, a combat at frame ~3,850: open files 0x333 (119 sectors read ahead: the model X014
   waits for), 0x2AB (21), 0x32E (68), 0x1B6 (11), 219 in all; the read first in the queue is 0x1B6's (21,526 bytes,
   callback 0x06012814), X014's header read of 0x333 (model step 2) behind it; the same from the same state with the
   switch-free X014 and image. FIX_CD_STALL's rule would drop 0x2AB and 0x32E (read-ahead only).
-- **The file system entered from the frame interrupt** (13 Nov 2026, Definitive S1 battle 0x20, `Work/tmp/main/dirhome`
-  replay.py with the write-watch core, below): 1ST's load job (0x06011CA0) runs from the frame interrupt (SGL's user
+- **The file system entered from the frame interrupt** (13 Nov 2026, Definitive S1 battle 0x20, traced with the
+  write-watch core, `tools/README.md`): 1ST's load job (0x06011CA0) runs from the frame interrupt (SGL's user
   function 0x0600433C) and calls GFS (the server, the read state, the next read). 1ST's own load calls hold
   0x06021548 (busy) over their GFS calls, so the job skips the frame; X014's file-size check (0x06094660: open, size,
   close) and X044's twin don't. GFS's CD command queue has one slot per kind (+0x338 the drop-sectors slot: state,
@@ -4659,20 +4307,8 @@ as it is.
   ERROR!" every 300 frames. GFS handle (0xA8 bytes from 0x060231EC): +0 in use, +0xC the file id, +0x2C the
   partition, +0x34 the filter; the CD server's block (*0x06029DA4 = 0x06022658): bytes 0-23 the partitions in use,
   24-47 the filters, +0x3C the time-out count. Option `FIX_CD_STALL` (BUGS_AND_FIXES §1) has the two checks hold busy.
-- **Write watch** (13 Nov 2026): `P:/sf3-toolchain/beetle-saturn-writes/mednafen_saturn_writes_libretro.dll` (the
-  reads core's tree + `retro_sf3trace_writelog_window(lo, hi)`, `retro_sf3trace_writelog(out, max, clear)`, flags bit
-  64): every write into a bus-address window, by either SH-2 (pc, pr), an SH-2 DMA channel, the SCU's DMA or its DSP;
-  the captures (bit 2) work alongside. Emulation unchanged (the same states replay to the same frames).
-- **Battle Scenes off** (SF3X build 85, `cart/skip.c`): with game state +0xFD = 0 the hook `x007_scene_prep`
-  leaves the read-ahead out, and `x014_scene` takes X007's scene call: it goes through the script itself and does
-  each command's game changes as above, level-ups through SF3X's cartridge copy of X033 (0x02580D2C, 0x02580DD8,
-  so no disc read), and ends as the scene does (the load queue flushed, the map's files queued). X007's
-  change-over still runs, so an action is about 2 seconds of black instead of about 10 of
-  scene. Messages can't show in the dark (X003's message window waits for ever there), so they wait in a list until
-  `x007_scene_back` (X007's call of 0x060568B0 at 0x0605AB28) has the map back, and show then in the map's window
-  (X003 export 14, as X013's turn-start messages). `emu/skip_test.py` checks that each action's game state is the
-  same as with the scene (a level-up's random stat gains can differ: the scene draws random numbers for its
-  effects first) and that whole battles go on with the scenes off.
+- X003's message window waits for ever while the screen is faded out for a combat scene (X007's change-over), so a
+  message from that stretch can only show once the map is back (X007's call of 0x060568B0 at 0x0605AB28).
 
 - **From the decomp** (`decomp/s3/x014.c`, all 406 functions, 28 Oct 2026; its slots in SCENE_API 4.6):
   - *Record pools*, each a fixed array with a free mark and a debug-screen line when full: sprite effects (170 x
@@ -4722,7 +4358,6 @@ as it is.
 - The sound output follows +0xFD in four places: X018 0x06089CC8 (the item changed), X032 0x0608A288 (a save
   loaded), X033 0x0607828A (new game) and X002 0x0602C8E2: sound command 0xF4 (stereo) when 1, 0xF5 (mono) when
   0. A new game sets +0xFD from the Saturn's own setting (bit 0x200 of *(*0x06004F10 + 0x10): mono -> 0).
-  SF3X build 85 makes the four always stereo and uses +0xFD for Battle Scenes (new games: 1, On).
 
 ### X018 from the decomp (30 Oct 2026; `decomp/s3/x018.c`)
 
@@ -4748,9 +4383,6 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   100 EXP (ten times with Start held), the skill to its next step (70, 150, 250); characters 31, 47 and 46 get items
   0x12A, 0x104, 0x102 in hand when promoted. Itm gives an item (1-0x12B) to the force, the gold 999,999 or every item to the depot. Scn picks a
   scene and entry (game state +16, +18) and leaves the field (exit word 999); B puts the old scene back.
-- **Testing** (`decomp/README.md`): no state has X018 loaded outside debug mode. Setting region word 4 in a town
-  state opens the debug menu with X018 loaded (the debug byte can't be patched in a state: the SH-2's data cache
-  keeps the old value), and from there lockstep runs the tools with the hybrid installed.
 - (data, 11 Nov 2026) **SF3's word-LZSS encoder and the portrait files** (`DATA_FORMATS.md` §5, §6): the map tool's
   rule (greedy, nearest of equal length, distance <= 2015, no source in the input's last 32 words) gives 1,203 of the
   1,547 portrait streams of the four discs exactly; the others differ only in the last 66 words (SF3's tool took a
@@ -4779,7 +4411,9 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   X8PC59X) gives its length there. The texture directory's offsets run on and its last word is VDP1's CMDSIZE of the
   size; chunk 1 is one LZSS stream for all textures. S1's X8PC700 stops inside its last chunk's room.
 
-## Builder-item checks (code + data, 11 Nov 2026; `Work/analysis/*.md`)
+## Engine checks for the bug-fix catalog (code + data, 11-15 Nov 2026)
+
+The research reports named below (`*.md`) are in `Work/analysis/`.
 
 - **Counter kills drop nothing.** `x013_ko` (0x0608009C) rolls a drop only when the acting unit (ACT_ATTACKER) is a
   character not under AI (+0x96 != 1; or class 181 in battle 103), and X007 hands the drop list to the acting unit
@@ -4803,36 +4437,54 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
 - **Battle id scan** (`battle_id_clashes.py`, four discs): the only shared barrel flag is S2 27's (0x92D / 0x92E);
   no barrel flag equals a chest or wake flag. S2 X1BTL228 table 4 has seven side-1 0xBC entries, which X019 on the
   S3 engine treats as stored-ally spots. -3 slots for monsters carry character byte 0 (Synbios's id).
-- **S1 battle 14: Julian's items are depot-copied, not moved** (13 Nov 2026, read from X1BTL114 0x0605F554 on S1's port). When Julian leaves (after the force is resized to 12 and his AI placed) two loops call `x002_depot_add` with the low byte of each s16 slot of his record: the 4 bag slots at +0x30, then the worn weapon and accessory at +0x2C and +0x2E. Nothing clears the slots, so the items are in the depot and still on him. Option FIX_JULIAN_ITEMS stores 0 in the slot after each add (empty slots are skipped as before; a cracked item, flag 0x4000, goes to the depot as its kind, as it did).
-- **S1's Orb hand-over** (X1RINJIN 0x0605E274 and its helpers 0x0605EC74/0x0605EBE8, 13 Nov 2026). The Duke returns the Elbesem Orb: `0x0605EC74(item 0xEF, message, 0x0A, list {5, 8, 9}, 3)` gives the item to character 10 (Kahn), else the first listed character who is in the force and has a free slot (`x002_item_add`; message "X handed the Elbesem Orb to Y", the jingle, and "Y was carrying too many items, so the Orb was left with Z" when it went to another), and answers -1 when every bag is full. S1's own item 0xEF is the plain Elbesem Orb; the "bound" one is S1 record 0xE5 (`ITEM_S1_ELBESEM_ORB_BOUND`, S3's Orb row with flag 0x08, "cannot unequip"; battles 111, 112 and 122 look for it in a unit's worn slots). On -1 the original says the Duke's two lines ("You have too much to carry... I'll keep this with all your other deposits") and `x002_depot_add`s the **bound** Orb, not the one it tried to hand over. Option FIX_ELBESEM_ORB: on -1 the unit-10 record's slot at +0x36 (the fourth bag slot) is put in the depot (kind & 0x1FF) and emptied, and the hand-over is called again, so Kahn gets the Orb as with a free slot; the Duke's lines and the bound Orb are skipped.
-- **The Storich HQ's entry order** (X1STRI_H 0x0605E224, 13 Nov 2026). The HQ's header cast (Work/data/S1/actors.csv): actor 61 sprite 0x4C (Benetram) at (1264, 752), 62 sprite 0x59 (the Chicken) at (880, 1040), 63 sprite 0xC8 off the map. Flag 0x390 (X002's warp table uses it as the guard of an exit to battle 16) makes the entry call `x022_cutscene_start(0x0605F9F4)`, whose cast (0x0605F9F4: 61 is sprite 0x7F, 62 and 63 as the header's) replaces the room's people: X022 0x06070814 frees every sprite object, loads, and runs `x008_actors_init(table)`. The entry tests flag 0x45E (the Chicken follows: set by the chicken-feed item 0xDF at X1GDI4 and the questionnaire) and sends actor 62 off the map while it is clear, **before** the cast, so a 0x390 visit puts the Chicken back. X1JIN01 and X1OBAJIN call the cast first. X1ASPI_H has the Chicken test but no cast. Option FIX_STORICH_CHICKEN starts the cast first. Benetram (actor 61) is sprite 0x7F in the cast of all three HQs while 0x390 is set; the order does not touch him.
+- **S1 battle 14: Julian's items are depot-copied, not moved** (13 Nov 2026, read from X1BTL114 0x0605F554 on S1's port). When Julian leaves (after the force is resized to 12 and his AI placed) two loops call `x002_depot_add` with the low byte of each s16 slot of his record: the 4 bag slots at +0x30, then the worn weapon and accessory at +0x2C and +0x2E. Nothing clears the slots, so the items are in the depot and still on him.
+- **S1's Orb hand-over** (X1RINJIN 0x0605E274 and its helpers 0x0605EC74/0x0605EBE8, 13 Nov 2026). The Duke returns the Elbesem Orb: `0x0605EC74(item 0xEF, message, 0x0A, list {5, 8, 9}, 3)` gives the item to character 10 (Kahn), else the first listed character who is in the force and has a free slot (`x002_item_add`; message "X handed the Elbesem Orb to Y", the jingle, and "Y was carrying too many items, so the Orb was left with Z" when it went to another), and answers -1 when every bag is full. S1's own item 0xEF is the plain Elbesem Orb; the "bound" one is S1 record 0xE5 (`ITEM_S1_ELBESEM_ORB_BOUND`, S3's Orb row with flag 0x08, "cannot unequip"; battles 111, 112 and 122 look for it in a unit's worn slots). On -1 the original says the Duke's two lines ("You have too much to carry... I'll keep this with all your other deposits") and `x002_depot_add`s the **bound** Orb, not the one it tried to hand over.
+- **The Storich HQ's entry order** (X1STRI_H 0x0605E224, 13 Nov 2026). The HQ's header cast (Work/data/S1/actors.csv): actor 61 sprite 0x4C (Benetram) at (1264, 752), 62 sprite 0x59 (the Chicken) at (880, 1040), 63 sprite 0xC8 off the map. Flag 0x390 (X002's warp table uses it as the guard of an exit to battle 16) makes the entry call `x022_cutscene_start(0x0605F9F4)`, whose cast (0x0605F9F4: 61 is sprite 0x7F, 62 and 63 as the header's) replaces the room's people: X022 0x06070814 frees every sprite object, loads, and runs `x008_actors_init(table)`. The entry tests flag 0x45E (the Chicken follows: set by the chicken-feed item 0xDF at X1GDI4 and the questionnaire) and sends actor 62 off the map while it is clear, **before** the cast, so a 0x390 visit puts the Chicken back. X1JIN01 and X1OBAJIN call the cast first. X1ASPI_H has the Chicken test but no cast. Benetram (actor 61) is sprite 0x7F in the cast of all three HQs while 0x390 is set; the order does not touch him.
 - **S1's advisor seat, HQ by HQ** (13 Nov 2026; Work/analysis/s1_advisor_seat.md). Actor 61 is the seat (0x4C early, 0x7F Palsis later); Dantares never sits there: where he is the advisor the scene parks 61 and runs the menu with actor 1 (X1ASPI_H, X1STRI_H entry 5 = Storich, X1RINJIN, X1OBHONJ while flag 0x396 is clear, whose entry parks 61 until then). Palsis-joined = 0x396 (B22 won); Benetram-left = 0x468 (X1ASCASL). Only miss against the story windows: X1ASPI_H after B22 (revisit after the catacombs) still has Dantares. The 0x390 casts of X1JIN01 / X1OBAJIN are not reachable in S1's route.
-- **S2 battle 69's guests' stats** (X1BTL229, 13 Nov 2026). Stub 18 (0x0605E6A4, called by X007 at battle start while flag 0x109 is clear) runs 0x0605E714: the S1 guests' weapons swapped for the fixed ones, each unit recomputed (X002 export 36 writes the current stats +0x85..+0x94 from base + equipment). Stub 27, after deployment (0x06061628 -> 0x06061668), then copies each guest's field state from its stand-in monster (0x84 on) and calls 0x060617A8, which sets +0x82 (HP) and +0x84..+0x94 from the base fields +0x10..+0x23 with no equipment: the recompute is undone for entries 1 and up of the list (flag bytes 0x280 count, 0x288 + 8 i ids; entry 0 isn't in that loop), until the unit's turn recomputes them. Option FIX_S1_STATS_IN_S2 recomputes each after 0x060617A8.
-- **S2's Saraband arrest and Syntesis** (X1SAR_E5, 13 Nov 2026). The cutscene 0x0605F028 first makes sure Medion or Syntesis carries item 0xF2 (the Secret Key, "Key that Crewart Dropped"; the real Saraband Key is 0xE5: 0x0605F9BC moves it from the other group members' bags, 0x0605FA54, or the depot, 0x0605FB38, into Syntesis's), and ends with 0x0605FBCC: the members of the current group (X002 export 20 mode 0: active and reserve) other than 0x14, 0x16 and 0x23 whose force nibble is 2 (active) or 10 (reserve) are set to 3 (parked). Syntesis is left as he is, so a reserve one (10) isn't in the party afterwards. Option FIX_SYNTESIS_KEY sets his nibble 10 to 2 first.
-- **S2 battle 27's barrels** (X1BTL227, 13 Nov 2026). Table 2 (0x06061F48) and table 4 (the ruins front, 0x06062F6A) each hold two barrels (slots 33 and 34, monster 0x5F, cells (48,20) and (52,20) for table 4) and the discs give both pairs the broken flags 0x92D and 0x92E (the s16 at slot +50: table 2 0x06062638 and 0x0606266C, table 4 0x0606365A and 0x0606368E). X012 0x06074EC0 deploys a 0x5F slot whose flag is set off the field with HP 0; the battle's hook sets the flag of every dead barrel; so a barrel broken in one table is gone in the other after a load (measured with `emu/battle27_barrels_deploy.py`). The barrel flags of S2 are 0x848/0x849 (battle 11), 0x910-0x931 with 0x918 and 0x927 unused; 0x924-0x926 and 0x928 (battle 21) are also the visibility conditions of the four barrel actors of X1S_ROYA (the battle's map as a field scene), and 0x925 is tested by two scene handlers (X1S_ROYA 0x0605E06C, X1SO_B1A 0x0605E470). Option FIX_BATTLE27_BARRELS writes 0x0927 and 0x0918 into table 4's two slots (DATA_AT).
+- **S2 battle 69's guests' stats** (X1BTL229, 13 Nov 2026). Stub 18 (0x0605E6A4, called by X007 at battle start while flag 0x109 is clear) runs 0x0605E714: the S1 guests' weapons swapped for the fixed ones, each unit recomputed (X002 export 36 writes the current stats +0x85..+0x94 from base + equipment). Stub 27, after deployment (0x06061628 -> 0x06061668), then copies each guest's field state from its stand-in monster (0x84 on) and calls 0x060617A8, which sets +0x82 (HP) and +0x84..+0x94 from the base fields +0x10..+0x23 with no equipment: the recompute is undone for entries 1 and up of the list (flag bytes 0x280 count, 0x288 + 8 i ids; entry 0 isn't in that loop), until the unit's turn recomputes them.
+- **S2's Saraband arrest and Syntesis** (X1SAR_E5, 13 Nov 2026). The cutscene 0x0605F028 first makes sure Medion or Syntesis carries item 0xF2 (the Secret Key, "Key that Crewart Dropped"; the real Saraband Key is 0xE5: 0x0605F9BC moves it from the other group members' bags, 0x0605FA54, or the depot, 0x0605FB38, into Syntesis's), and ends with 0x0605FBCC: the members of the current group (X002 export 20 mode 0: active and reserve) other than 0x14, 0x16 and 0x23 whose force nibble is 2 (active) or 10 (reserve) are set to 3 (parked). Syntesis is left as he is, so a reserve one (10) isn't in the party afterwards.
+- **S2 battle 27's barrels** (X1BTL227, 13 Nov 2026). Table 2 (0x06061F48) and table 4 (the ruins front, 0x06062F6A) each hold two barrels (slots 33 and 34, monster 0x5F, cells (48,20) and (52,20) for table 4) and the discs give both pairs the broken flags 0x92D and 0x92E (the s16 at slot +50: table 2 0x06062638 and 0x0606266C, table 4 0x0606365A and 0x0606368E). X012 0x06074EC0 deploys a 0x5F slot whose flag is set off the field with HP 0; the battle's hook sets the flag of every dead barrel; so a barrel broken in one table is gone in the other after a load (measured with `emu/battle27_barrels_deploy.py`). The barrel flags of S2 are 0x848/0x849 (battle 11), 0x910-0x931 with 0x918 and 0x927 unused; 0x924-0x926 and 0x928 (battle 21) are also the visibility conditions of the four barrel actors of X1S_ROYA (the battle's map as a field scene), and 0x925 is tested by two scene handlers (X1S_ROYA 0x0605E06C, X1SO_B1A 0x0605E470).
 
-- **Snow Freeze** (tweak, option SNOW_FREEZE, 14 Nov 2026; research `Work/analysis/weather_and_snow.md`). The rule: a living, not yet frozen non-flier (record +0x51 not 5 or 6) on a snow cell is frozen (commands 64, 36 and message 0x8F3 through X013 0x06085D00, the state Keppyoudo and the freezing specials give; +0xA9 = 1 when X014 replays the command) when an ice damage spell (spell row byte 2 == 2: Freeze, Blizzard, Blizzard Breath, Wendigo, Proserpina, both Bubble Breaths; Keppyoudo already freezes everything and is left as it is) or an ice special (a fixed-damage row of 0x06086D18, byte 1 == 100, byte 2 == 2) hits it. No roll. Where: x013_spell_hit (after the Blaze case) and x013_special_status (after the chain: the specials of list 0x06087150, which already freeze on any ground, are skipped; the special must have done damage, 0x06087EB0 > 0). **How the engine knows a snow cell: at run time, not by a bit in the cell word.** The tile word is `*(u16 *)(*0x060489AC + 2 * (((z >> 2) * 16 + (x >> 2)) * 16 + (z & 3) * 4 + (x & 3)))`, its low byte the texture (the block grid X006 keeps for the whole battle map), looked up for the map file id in game state +0x1A (the scene row's map, set at scene load, as X007 and X014 read it) in `decomp/include/snow_textures.h`, generated by `tools/decomp/gen_snow.py` from `data/snow_textures.csv` (PARIN 0x1A3, SNRK00 0x1B2, LEMON 0x18F, KUNIEI 0x18B, BTLA8 0x20 and 0x7CF, REMOTE 0x1A7). A cell-word bit (0x10) would have needed a map-patching step for original battle maps (only a custom scene's `map` edits are built today, `tools/mpd/mpd_edit.py`), the trap of the diagonal step test `!(u8)a` (X012 0x06070A44) and X1BTL326's overwrite of a cell's low byte; the lookup needs none of that and leaves every map file as it is. The hybrid linker has no data sections, so the list is comparisons in an always-inline function. Movement types 5 and 6 both fly (the damage table keyed by them, the PD's PD_FLYERS_STATUS40); the original freezing code (0x06085D00) skips only type 6, and x013_status_64's own test is unchanged for the other callers. Not counted: the Frozen Sea's grey-green shore fringe (textures 66-79), cells with no surface texture (255).
-- **Fire Thaw** (option FIRE_THAW, 15 Nov 2026). Fire is element byte 1: spell rows (X002 0x0602F16C + 20 x id, byte 2): Blaze 1, Inferno 6, Fire Breath 30, Acid Breath 36 (fire in the data), Phoenix 38, Hell Dragon 55, Penn 65; fixed-damage special rows (0x06086D18 + 4 x id, byte 1 == 100, byte 2 == 1): 29 Heat Wave, 39 After Burner, 50 Dragon Breath, 60 Lord Rush, 67 Giga Wheel, 71 Vortex, 87 Sky Dance, 88 Heavenly Fire, 118 Dragon Snipe. A hit clears record +0xA9 and queues message 0x904 (x013_spell_hit after the status chain; x013_special_status before its early returns, when the special did damage, 0x06087EB0 > 0). With FIX_BLAZE_THAW also on, whichever block runs first clears the byte and the second finds it clear: one message.
-- **Enemy walk speed, the automatic cursor, Acid Breath** (options ENEMY_MOVE_SPEED, FAST_AUTO_CURSOR, FIX_ACID_BREATH_ELEMENT, 15 Nov 2026; research `Work/analysis/movement_cursor_shout_2026-11-15.md`). An enemy's walk is the unit object's speed +52 / acceleration +56 (x007_ai_turn stores 0x80000 / 0x40000; the path walk settles at 0x100000 / 0x80000). Measured on battle 301 (plain disc, decomp X007 loaded, the player's units made AI-controlled): 0xC0000 gives 12 per tick, 0x100000 gives 16, 0x180000 gives 24 (3x), each arriving on the cell centre; 3x does not orbit (the distance travelled equals the displacement; the target is dropped when passed on its axis and the last cell is put on, +96) so no extra steps are needed there (the 128 / 64 orbit in the research is far beyond it); a corner turn can step up to 27 units in a tick at 3x. Instant (the walk skipped, the object written on the last cell, velocity and target cleared, +8 set from the last step) lands in one frame with the cell centre exact. A unit made side 3 in the record (+0x97) walks at 8 as before. The marker of the turn-start flight (x007_battle) and of the AI's target cursor is the ground object (o[93] = 0, the 3-D branch of x005_vm_task), put on its target (+96) so 2x is safe; the flight's marker life falls by about 4 ticks (the rest is frame_wait(2) and the sprite sheet's load wait). Acid Breath is spell 0x24 on all four discs, row +2 = 1 (fire); the option writes 6 (Dark) with DATA_AT at 0x0602F43E in X002.
-- **Elbesem's Light** (option FIX_ELBESEMS_LIGHT, 15 Nov 2026). The Elbesem Orb casts spell 44 (*Orb), whose X014 effect slot (0x0609B0D0 + 2 x 44) is 34, used by no other spell. Block 34's frame task (e34_main_task 0x0604C1A0) ends with `s1st_fade(95, 1, rgb)`: rgb is 0 except on frames the beam is drawn, then 0x80 in the variant's channels (1 red + blue, 2 green, 3 red, 4 blue + green). The option scales that peak by ELBESEMS_LIGHT_PERCENT (20: 0x19). Planted (the beam on, variants 1-4) on the captured states of Work/runs/effect/cap/E34: 0x80 -> 0x19, same frames lit. The beam's two flickering textures (fx_dsp_flicker4) are not touched.
-- **Range glow colours** (option COLOUR_BLIND_PALETTE, valued 0-3, 15 Nov 2026). `x006_map_colours` (0x06046920) writes the 20 `SHADE_RGB` colours (0x060486A8) each frame from the pulse level: move glow 0-9 = grey 16 + lv on all three channels (lv from the table 0x06048674, peak 12; with story flag 0x158 green and blue are halved, a red glow), attack glow 10-19 = red lv - 8, green and blue from the second table (0x0604868C, cap 16 at shade 14, so +13 / +15 after the 31 clamp). The switch replaces both formulas by 16 + peak offset x level / peak per channel (palette offsets in the C), flag 0x158 ignored. Nothing else changes: the Gouraud add (texel + (value - 16)) does the rest, so darkening (white / dark) needs no extra code. Renders: `Work/analysis/colour_blind_build_2026-11-15/`.
+- **A battle map's tile texture by cell** (14 Nov 2026): the tile word of cell (x, z) is `*(u16 *)(*0x060489AC + 2 *
+  (((z >> 2) * 16 + (x >> 2)) * 16 + (z & 3) * 4 + (x & 3)))`, its low byte the texture (the block grid X006 keeps for
+  the whole battle map); game state +0x1A holds the map's file id (the scene row's map, set at scene load, as X007 and
+  X014 read it). Movement types 5 and 6 both fly (the damage table is keyed by them); the original freezing code
+  (0x06085D00) skips only type 6. The diagonal step test is `!(u8)a` (X012 0x06070A44), and X1BTL326 overwrites a
+  cell's low byte.
+- **Fire attacks** (15 Nov 2026): fire is element byte 1. Spell rows (X002 0x0602F16C + 20 x id, byte 2): Blaze 1,
+  Inferno 6, Fire Breath 30, Acid Breath 36 (fire in the data), Phoenix 38, Hell Dragon 55, Penn 65; fixed-damage
+  special rows (0x06086D18 + 4 x id, byte 1 == 100, byte 2 == 1): 29 Heat Wave, 39 After Burner, 50 Dragon Breath,
+  60 Lord Rush, 67 Giga Wheel, 71 Vortex, 87 Sky Dance, 88 Heavenly Fire, 118 Dragon Snipe.
+- **An enemy's walk** (15 Nov 2026): the unit object's speed +52 / acceleration +56 (x007_ai_turn stores 0x80000 /
+  0x40000; the path walk settles at 0x100000 / 0x80000): 16 units a tick. Faster values (0xC0000: 12 a tick, 0x180000:
+  24) still arrive on the cell centre (the target is dropped when passed on its axis and the last cell is put on,
+  +96). A unit made side 3 in the record (+0x97) walks at 8. The marker of the turn-start flight (x007_battle) and of
+  the AI's target cursor is the ground object (o[93] = 0, the 3-D branch of x005_vm_task). Acid Breath is spell 0x24
+  on all four discs, its row's element byte (+2) 1 (fire).
+- **Elbesem's Light** (15 Nov 2026). The Elbesem Orb casts spell 44 (*Orb), whose X014 effect slot (0x0609B0D0 + 2 x 44) is 34, used by no other spell. Block 34's frame task (e34_main_task 0x0604C1A0) ends with `s1st_fade(95, 1, rgb)`: rgb is 0 except on frames the beam is drawn, then 0x80 in the variant's channels (1 red + blue, 2 green, 3 red, 4 blue + green).
+- **Range glow colours** (15 Nov 2026). `x006_map_colours` (0x06046920) writes the 20 `SHADE_RGB` colours (0x060486A8) each frame from the pulse level: move glow 0-9 = grey 16 + lv on all three channels (lv from the table 0x06048674, peak 12; with story flag 0x158 green and blue are halved, a red glow), attack glow 10-19 = red lv - 8, green and blue from the second table (0x0604868C, cap 16 at shade 14, so +13 / +15 after the 31 clamp). The Gouraud add (texel + (value - 16)) applies the colour to the tile.
 
-- **Frame times and slowdown (Beetle profile core, 15 Nov 2026; `Work/analysis/slowdown_measure_2026-11-15.md`, `emu/slowdown_probe.py`).** In the places of "Remove Slowdown" that could be reached (S2 waterfall B8, S1 train B9/B10, S2 dock and ship maps, S3 battle 1 ship; scene-row states autoplayed, unified image for S1/S2) every frame over 2 V-blanks is master SH-2 bound: 40-80 ms of master work against a 33.4 ms budget, the slave at most 16 ms, the VDP1 draw at most 25 ms (22 ms typical peak), no draw cut by a frame change. The bursts: `x006_shade_tiles` 0x06046F44 (the map block rebuild when the camera crosses a block, +12 ms, 43 % of slow frames; camera spin raises the slow-frame rate 2-4x at the waterfall), `x002_members` / `x002_record` scans from X012 (+9 ms, 20 %), `x012_cost_fill` 0x06070AD8 (the move-range fill, +21 ms, 9 %), then texture allocation, decompression and X003 text decode. The master waits in 1ST `sgl_frame_synch` at 0x0600E74E (the slave at 0x06015828). S1 battle 28 with the Titan risen was not reached.
+- **Frame times and slowdown (Beetle profile core, 15 Nov 2026; `Work/analysis/slowdown_measure_2026-11-15.md`, `emu/slowdown_probe.py`).** In the slow places that could be reached (S2 waterfall B8, S1 train B9/B10, S2 dock and ship maps, S3 battle 1 ship; scene-row states autoplayed, unified image for S1/S2) every frame over 2 V-blanks is master SH-2 bound: 40-80 ms of master work against a 33.4 ms budget, the slave at most 16 ms, the VDP1 draw at most 25 ms (22 ms typical peak), no draw cut by a frame change. The bursts: `x006_shade_tiles` 0x06046F44 (the map block rebuild when the camera crosses a block, +12 ms, 43 % of slow frames; camera spin raises the slow-frame rate 2-4x at the waterfall), `x002_members` / `x002_record` scans from X012 (+9 ms, 20 %), `x012_cost_fill` 0x06070AD8 (the move-range fill, +21 ms, 9 %), then texture allocation, decompression and X003 text decode. The master waits in 1ST `sgl_frame_synch` at 0x0600E74E (the slave at 0x06015828). S1 battle 28 with the Titan risen was not reached.
 
-- **Remove Slowdown: what the cheaper code is and what the profile showed** (option FIX_SLOWDOWN, 15 Nov 2026; `emu/slowdown_probe.py run --install DIR`). (1) `x012_cost_fill` (0x06070AD8) loops `for c < mp` over the bucket heads (cost x 2 & 0xFFF, 2,048 buckets), and the AI's wide calls pass mp 0x4000: the loop went on for up to 16,384 empty buckets after the fill ended (about a third of such a call). The C counts the cells queued (one more at each push, one less at each removal and each cell taken) and stops at 0: the remaining iterations only read empty heads. (2) The tile shading's counts (x006_shade_tiles step 2): a grid point's count is the tiles of kind 1 or 2 about it (the kind read flat, so x = 63's right neighbour is the next row's first tile and z = 63's row below is the 64 bytes after the table), 10 more with a 2 among them; the C makes them from each row's pair sums (a tile's class worked out once a row). The count table's byte 0..65 and the byte after each row are written zero by the original's clear and by no count. (3) What a cycle costs in Beetle's SH-2 model (profile core, cache emulation `data`): a store takes 7 to 16 cycles whatever its size, in the low work RAM (0x002xxxxx: the shades, the counts) and on the stack alike, and the next bus read waits for it; so a stack spill in a loop (a register-hungry fast path) costs more than the instructions it saves: the shading's step 1 as words with a slow-path branch and spills ran 35 % slower than the original, and the same lanes in registers only (a SWAR compare by a carry out of the low seven bits plus 127 or 117, the sign bit tested apart, so any count is exact) 19 % faster. Read the loop's disassembly before believing a speed-up. (4) `unified131`'s X002 and X012 are not the decomp's: x002_members has a mode 6 (a call to itself with 2, a flag at 0x060367F0) and x012_side_units differs in 3 literal bytes, so the C's version of those two is installed on the S3 disc only; the S1 and S2 places in that image keep their own code there.
-- **Remove Slowdown, second pass: S1's waterfall battle with Garzel, and four more cheaper routines** (option FIX_SLOWDOWN, 15 Nov 2026; Work/analysis/slowdown_measure_2026-11-15.md, "Second pass"). *The place:* S1 battle 15 (X1BTL115, scene row 20; General Garzel's battle (his lines are in X5BTL115), on a waterfall map with a rope bridge over the falls; the S2 waterfall is battle 8). Measured from the scene-row state autoplayed 4,500 / 6,000 / 9,000 V-blanks, the camera on its far mode (Y twice: the camera mode GS +0x11E 2, distance -768 against -512 and -384; the pad's Y is mask 0x40 = GS +0x10A), then the spin: 0 of 299 slow frames at 4,500 (the opening dialogue), 41 of 273 at 6,000 and 74 of 243 at 9,000 with the original code (15 and 30 %), all master-bound (master 45 to 55 ms in the slow frames, the VDP1 draw 12 to 17 ms, 300 to 400 sprites, no polygons): x006_shade_tiles in 19 to 22 slow frames, x002_members in 12 to 24, then s1st_tex_alloc, s1st_decompress2, x012_cost_fill, x003_huff2. **In `unified131` x002_members, x002_record / nibble and x012_side_units are the image's own code (the C's are left original there), so the unit-scan share of this battle (a third of its slow frames) is not reached by the switch in that image**; the C's scan is measured on the S3 disc only. *The changes* (same writes and results, proven by funcdiff and lockstep): `x012_unblock_all` the 4,096 attribute halfwords as words (86,500 cycles a call with the 4,096 calls of x012_cell_unblock, 14,400 now), `x006_block_places` the heights written and their range and sum taken in one pass (127,000 original, 99,000 pass 1, 73,700), `x002_members` the mode tested outside the loop (2,848 original, 2,310; a mode 0, 1, 2 or 6 up call reads a byte for two characters), `s1st_tex_alloc` the first-fit search by pointer (23,000, 17,600). 1ST's C of tex_alloc (280 bytes) is longer than its slot (228) and the packed build's largest free part is 60 bytes, so it stays the original's code with the switch off; the 264-byte search is placed (0x0601DB9C) with it on, as the code is a macro that `hybrid.py --pack-keep`'s check for option code in a kept function does not see. In a live state only 1ST's tex_alloc can be installed (`slowdown_probe.py run --install-default 1ST:06004000:HYBRID.BIN`, a default build with the cartridge overflow, every other function `HYBRID_KEEP`): a whole packed 1ST written into a running state freezes it. *Left alone:* x006_shade_tiles step 1 (every tile waits about 15 cycles on its shade word, the read after the previous store; the same lanes in registers already; no store can be dropped), x012_cost_fill (ten variants tried in pass 1), s1st_decompress2 (its speed moves the new game's random draws: KEEP_ORIGINAL history in build_modules.py), x003_huff / huff2 (a bit walk of the tree already in registers; a table-driven decode would not fit the slots), x003_outline and x011_gauge (one frame each, under 1 ms). funcdiff (`emu/funcdiff.py`, the S3JP modules) unblock_all 804 runs, tex_alloc 3,780, members 6,342, block_places 3,636; mutations caught; lockstep with the seed frozen on S3 battle 1 (3,000 frames, auto and monkey): logic identical or the same values apart from speed in X002, X006, X012 and 1ST. The same measure, slow frames of 600 V-blanks (original / off / pass 1 / pass 2): Garzel 6,000 41 / 35 / 26 / 26, 9,000 74 / 72 / 68 / 67; S2 waterfall 43 / 42 / 38 / 37 and 46 / 42 / 44 / 42; S1 train 66 / 61 / 55 / 48 and 31 / 29 / 20 / 18; train roof 59 / 53 / 49 / 44; Saraband Docks 19 / 18 / 16 / 13; Anafect Docks 66 / 67 / 67 / 66; S3 ship 35 / 29 / 18 / 13 and 19 / 16 / 11 / 12.
+- **x012_cost_fill runs on past its fill** (15 Nov 2026): it (0x06070AD8) loops `for c < mp` over the bucket heads
+  (cost x 2 & 0xFFF, 2,048 buckets), and the AI's wide calls pass mp 0x4000, so the loop goes on for up to 16,384
+  empty buckets after the fill has ended (about a third of such a call).
+- **S1's waterfall battle with Garzel** (15 Nov 2026): S1 battle 15 (X1BTL115, scene row 20, on a waterfall map with a
+  rope bridge over the falls) is the slowest place measured: with the camera on its far mode (Y twice: GS +0x11E 2,
+  distance -768 against -512 and -384; the pad's Y is mask 0x40 = GS +0x10A) and spun, 15 to 30 % of frames run over 2
+  V-blanks, all master-bound (master 45 to 55 ms, the VDP1 draw 12 to 17 ms, 300 to 400 sprites, no polygons):
+  x006_shade_tiles, x002_members, then s1st_tex_alloc, s1st_decompress2, x012_cost_fill, x003_huff2.
 
-## A first-person battle camera: the camera, the map window, the back screen (code + Beetle, 15 Nov 2026; option `FIRST_PERSON`)
+## The battle camera, the map window, the back screen (code + Beetle, 15 Nov 2026)
 
 - **Pad and button configuration.** The pad's raw bits (1ST, 0x060214AC held; also "Pad" under "Scene files"): R 0x80, X 0x40, Y 0x20, Z 0x10, L 0x08, B 0x100, C 0x200, A 0x400, Start 0x800. The game state holds the button configuration as masks: +0x104 confirm 0x600, +0x106 cancel 0x100, +0x108 menu 0x400, +0x10A zoom 0x40 (X: steps the camera mode GS +0x11E through 0-2, once the camera's count 0x06041820 is above 10), +0x10C view reset 0x20 (Y: the yaw back to 0), +0x10E description key 0x10, +0x110 options 0x800. In Beetle the RetroPad's Y is the Saturn's X, X is Y, L is Z, R2 is the R trigger.
 - **X + Y + Z is 1ST's developer pause in debug mode** (debug byte 0x06023A1E; paused 0x06023B15, Start goes on): with debug mode on, the three together freeze the picture whatever the modules do.
 - **The camera** (X005): x005_camera_update 0x06040BFC is called from the script VM task x005_vm_task 0x0603E2C8; it writes the eye CAMERA_POS 0x06023AE0 and the point looked at CAMERA_AT 0x06023AD0 (16.16 x, y, z; y negative up) from the followed object *0x06041880 (its position at +12) and the angles 0x060418C0 (yaw +2). X006 builds the view from those (1ST 0x06009BF8). Flags: 0x103 in battle, 0x116 a story cutscene, 0x10C / 0x10D a scripted camera.
 - **The drawn window** (X006): 8 x 8 blocks centred 704 units along the camera's unit direction LOOK_DIR 0x06048740 from the eye (x006_view_window 0x0604775C); at eye height that leaves the ground at the unit's feet undrawn. The block places BLOCK_PLACES (*0x06048960, 10 bytes: block, x mid, y mean, z mid, range) and models BLOCK_MODELS (*0x060489B8, 20-byte SGL PDATA); their polygon attributes are already two-sided (flag 1), so a block flattened upside down shows from below. SGL's object queue takes 1,500 polygons a frame (GBR+136 = 0x060FFC88; the running count at 0x060FFC74): a model past it is dropped, not slowed.
-- **Header byte 0** (the MPD header *0x06048700): bit 1 the polygon map (x006_frame 0x06044E44 draws its blocks, or the map's own hook 1: S3's Flagship Deck has one); bit 3 a rotation-screen ground (RBG0 at 0x25E60000, set up far below: the sea, S1 Garzel's mist in unified131), not a sky; flags & 0x1400 a ground plane (S1's outdoor maps have 0x0400). S1's indoor maps carry 0x2303, S2/S3's 0x0B03, but the header does not tell indoor from outdoor (S2's Railway Switching Point and Stump Skywalk, S1's Dwarf Valley), hence the battle-id list `data/first_person_indoor.csv`.
+- **Header byte 0** (the MPD header *0x06048700): bit 1 the polygon map (x006_frame 0x06044E44 draws its blocks, or the map's own hook 1: S3's Flagship Deck has one); bit 3 a rotation-screen ground (RBG0 at 0x25E60000, set up far below: the sea, S1 Garzel's mist in unified131), not a sky; flags & 0x1400 a ground plane (S1's outdoor maps have 0x0400). S1's indoor maps carry 0x2303, S2/S3's 0x0B03, but the header does not tell indoor from outdoor (S2's Railway Switching Point and Stump Skywalk, S1's Dwarf Valley).
 - **The back screen**: 1ST sets one black colour at 0x25E59E00 (0x0600DED0); SGL's copy of VDP2 register 0xAC (back-screen table address and its per-line bit) is at 0x060FFD6C (GBR+364): 0x12F2CF00 as left, 0x92F2CF00 with one colour a line (240 words from 0x25E59E00; the slot holds 256). Writing the copy and the register together switches it in the same frame. Colour offset is enabled for the back screen too (CLOFEN 0x73 in battle), with offsets 0 outside the map's flashes.
 - **The battle's info windows** (X011, X003's window system): the unit status windows of sides 0 (top right) and 1 (bottom left) keep their X003 window at 0x0606F9D0 + side x 0x108 (width at +0xE4, 34 high), the land effect window at *0x0606F18C (26 x 34); the pointers stay after a close, and the slot may then hold another window. X003's 12 windows (0x0603BEC0, 56 bytes: +4 in use, +8 / +10 size, +12 / +14 centre, +16 scale, +20 turn, +48..+52 opening and closing counts) are drawn by x003_task from +12 each frame, and their shading (x003_task2, spans a line, clamped to 0-640 half pixels) follows; story flag 0x10A hides them all, menus included. A new window opens from zero size, so moving it off screen within its first frame or two shows nothing. The action menu is another window and stays.
 - **Night in the battle maps** is in their textures and the story, not the header or VDP2's colour offset (0 outside flashes): a survey of the maps' top-down renders (Work/runs/fp/night: the editor cache's composite.png, lit pixels' mean) has S3's Flagship Deck darkest (17 of 255); in-game shots: Maya After Dark (S3 0x62) blue-dark, Ark Hill's second trial (0x64) over a black void, Dusty Mountain Trail (S2 0x2C) misty, Anafect Docks, Seagate and North of the Great Wall day. Bulzome Temple (S3 0x6D) is a dark hall. S2's Ruins have ten battles on two maps (0x46-0x4C LVD_A, 0x4D-0x4F LVD_B).
-- **Installing packed X005 into unified131's battle states**: unified131's X005 and X006 differ from S3's in one pointer each (X005 +0x74 -> 0x060F95E4, X006 +0x4E0 -> 0x060F9640: hooks of the S1 port); a stale master-stack word into x005_instance_draw keeps lockstep.install from writing that slot, and a half-written module stops the game; those two pointers copied into a packed X006 (code there) end in SGL's ADDRESS ERROR loop (1ST 0x0601058E; the faulting PC and SR in the exception frame on the master stack). Writing every byte the build changes at once works.
 
 ## The Premium Disc's 1ST, modules and boot against S3's (code + Beetle, 15 Nov 2026; `PD_STANDALONE.md` §5)
 
@@ -4899,7 +4551,7 @@ disc's Run in game state: S3 table 0x06024620 (capacity 1300; count 0x06022630 a
 full. Added files take the ids after the last (names sorting after every other: `_Z...`); a state made on the original
 image needs the new entries and the bigger count written (`emu/state_patch.py` `gfs_dir_writes`, `_other_dir_counts`).
 
-## The turn order strip (code + Beetle, 15 Nov 2026; option TURN_ORDER_STRIP)
+## Window shading, the turn unit's tile and its sheet (code + Beetle, 15 Nov 2026)
 
 - (Beetle, VDP2 registers in a battle state) **What a window's shading is, and why an RGB sprite in a window comes out
   dark.** X003's shade spans (0x0603B6F0, copied to 0x25E57C00) are line window 0 (LWTA0 = 0x25E57C00); NBG1 (256-colour
@@ -4907,9 +4559,7 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   calculated with ratio 8 (CCRNA): 23/32 of the layer, 9/32 of what is below. RGB sprite pixels take sprite priority
   register 0 (PRISA S0 = 2), so the map's polygons and any RGB sprite inside a window are darkened; X003's glyphs are
   palette words 0x2000 | v (sprite type 4: PR 1, PRISA S1 = 4) and X016's map image is 8-bit palette (COLR 0x2100), so
-  they sit above it. The strip's window is opened with kind 2 (its frame, no shading) and its body drawn as two VDP1
-  half-transparent polygons in CRAM 0x70D's colour (the window palette's body blue, so the hue option follows): a
-  quarter of the map and three quarters of the colour, against the layer's 9/32 and 23/32.
+  they sit above it.
 - (Beetle, VDP1 commands) **The corner arrows on the turn unit's tile** are the 32 x 32 RGB texture at VDP1 0x0C700
   (corners only, the middle 0x0000), drawn as a distorted sprite with mode 0x1428 (high-speed shrink, user clipping,
   RGB).
@@ -4917,14 +4567,8 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   unit's turn start): a character's CBP sheet for its class tier (its row of 0x0605C650: file 104 + id = CBP00-59), a
   monster's ENEMY.CHP figure (file 0xC3). So the turn unit's map sprite frames point there for its turn; for a monster
   that is its HUD figure's art.
-- (Beetle) **The user's English S3 state 22 is a field scene** (scene 56; X008, X021 and X022 resident): game state
-  +44 still holds the last battle's round, which the mock-ups read as a battle. The user's English states 4-9 and 15
-  are battle 81 (the Flagship Deck, 9-11 units a round), 20 battle 85.
-- (code) **x005_camera_update (0x06040BFC) stays the original's code in every packed build** (its C is 1,672 bytes, its
-  slot 1,668): a switch's code there can't ship packed. The strip holds the camera-mode button off by zeroing its mask
-  (game state +0x10A) while a unit is selected, as FIRST_PERSON does for first person.
 
-## The Magic Range Display (code + Beetle, 15 Nov 2026; option MAGIC_RANGE_DISPLAY)
+## Ranges on the battle map: the overlay, diamonds, tile shading (code + Beetle, 15 Nov 2026)
 
 - (code) **x012_attack_overlay (X012 export 7) has one caller**, x007_map_look's C display (`chosen:`, after
   x012_move_range); the player's own movement phase draws the move range only, the commands their reach through
@@ -4946,34 +4590,14 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   colour, the corner keeps the light's Gouraud). A shade colour replaces the corner's light Gouraud (it is not added to
   it), so a glow's brightness on screen is 16 + level against the light's value there.
 - (code) **SHADE_RGB (0x060486A8, 20 entries) is read only by x006_map_colours** and ends at export 3's hooks
-  (0x060486D0), so a 30-entry table can't grow in place; the switch keeps it on x006_map_colours' stack.
+  (0x060486D0), so a 30-entry table can't grow in place.
 - (Beetle) **Range tiles over untextured cells** are drawn in colour 0xBDEF with the glow's Gouraud (x006_view_attrs:
   kind 2, and the ring's kind 3, with draw mode 4 and attribute | 0xC0; kind 1 with mode 5 and | 0x1C0): the attack reach
   shows pale blue there, the ring pale orange (the Colossus's map, story state sc39_end).
-- (code) **The switch's data** (decomp/include/magic_range.h): the bitmap, a state word, the masks, the 16 glow colours
-  and X012's key at 0x060FC500-0x060FC73F, just above X005's object pool, below the master stack's deepest point
-  (`RAM_SLACK.md`). Until 17 Nov 2026 the block was at 0x060F8400, which the draw-job queue reaches (above, "The draw-job
-  queue overflows in a battle cutscene"): zero in every state scanned there, but not free.
-- (code + Beetle, 17 Nov 2026) **X012 in memory**: X006's frame calls X012's shading helper only through x006_ring_step
-  (a helper in x006_scenery_draw's dead tail), which compares a key of X012's code (the first 8 words of x012_ring_shade
-  0x06075218 and of x012_ring_counts 0x06079848, rotated into one word) with the one taken at the first step after the C
-  display's refresh (x006_request_refresh turns X012's MR_FRESH into a take mark), and drops the ring (masks 0) on any
-  difference. Before it the only test was the masks being non-zero, and nothing about which module sat at 0x06070000: a
-  battle cutscene loads X022 there (X002 export 68), inside one X023-X044 at 0x06078000 over X012's end, and a combat
-  scene fills X012's space with its own data (pointers from 0x06070000; X012 is loaded again after it). With the old
-  build and a ring's masks set in the user's S3 state 20 (battle 85, X022 loaded for a cutscene; synthetic masks) X006
-  called 0x06075218 inside X022 (the read-tracing core's call edges: from 0x0604415C); with the fix nothing calls it and
-  the masks are cleared on the first step. The key differs from X012's with S3's X022, Definitive S2's relinked X022 and
-  X023-X044 over it; the C display still draws the ring (story state sc7_end: 15 ring cells, 21 VDP1 Gouraud commands in
-  its colours).
-- (packing) **x006_map_init (0x06044040, C 1,136 bytes, slot 1,132) packs only by trading slots with x006_map_colours**,
-  which must then fit map_init's slot less the jump, 1,120 bytes: the Definitive build's map_colours with the switch was
-  exactly 1,120 (16 Nov), 1,096 since the shading step's choice moved into x006_ring_step (17 Nov). Anything more in
-  map_colours keeps map_init original (and map_init carries OPT_SCENARIO_BANKS code).
-- (Beetle) **Speed**: while the ring is shown the two shading steps are X012's (the original's rules with a third kind,
-  the counts from per-row classes, step 1 skipping tiles of kind 0xFF with no count); the C display's refresh takes the
-  V-blanks the original's shading takes (FIX_SLOWDOWN off: 6 game frames in 12 V-blanks with the ring and without), up to
-  one more than FIX_SLOWDOWN's lane code (5 for 6 in 2 of 4 runs, the Definitive build).
+- (code + Beetle, 17 Nov 2026) **What sits at X012's addresses in a battle**: a battle cutscene loads X022 at 0x06070000
+  (X002 export 68), inside it one of X023-X044 at 0x06078000 over X012's end, and a combat scene fills X012's space with
+  its own data (pointers from 0x06070000; X012 is loaded again after it), so code outside X012 that calls into it must
+  first check that X012 is there.
 
 ## Special ids: where they are stored and carried (code + binary scan, 16 Nov 2026; `EXTENDED_SPECIALS.md`)
 
@@ -5003,21 +4627,13 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   - (planted test, 16 Nov 2026) The victory slot's depot loop sends only the stash of prisoners whose flag 0x2A0+index is
     set. 0x0605F1CC runs the merge for the others too but sets no flag, so a prisoner given his things back only at victory
     loses what didn't fit. When the bag can't hold everything, the merge keeps the Saraband Key (0xE5) in the bag and
-    stashes one of the backup's own items in its place. Option FIX_PRISON_GLITCH makes Egress and defeat merge as well,
-    and (16 Nov 2026, the user: "Overflow to HQ also") has 0x0605F1CC set the flag of each prisoner it gives back to,
-    as the field's reclaim (0x0605E830, flag 0x2A0 + the merge's returned index) does, so the victory slot's depot loop
-    sends his stash too. The stash is non-empty only when his bag was full, so an item HQ refuses (its count at 9, or 99
-    for a rare item) is left out at victory, in the original as with the option.
+    stashes one of the backup's own items in its place. The stash is non-empty only when his bag was full,
+    and an item HQ refuses (its count at 9, or 99 for a rare item) is left out at victory.
   - (code + planted test + Beetle, 17 Nov 2026) **A message from the battle's end slots.** X003 export 14
     (`x003_msg_window`, 0x060368A8) works in the defeat slot (10), as X007's own defeat message after it: called with
     (id, 0xA0, 0x58, flags 1) it opens a window sized to the text, types it, and returns when a button has closed it
-    (the text's end code 2). FIX_PRISON_GLITCH shows the project's line 0x9B0 there (and in slots 9 and 11) when HQ took
-    anything: the battle's bank (S2 X5BTL211, shared by battles 211, 212, 221 and 226) ends at 0x9AF in the port, so the
-    line is its next id (`tools/text/added_lines.py`). Seen on Definitive S2 (the image's own state after battle 201, the
-    S2 state's progress, battle 221 asked for, things put in two prisoners' bags and the leader at 0 HP: SYNTHETIC): the
-    line in X003's text buffer 53 frames after the loss began, typed in two lines, closed by the auto input's button.
-    With the key in a bag the prisoner's own four fill, X002 export 43 (`x002_item_add`) refuses it (-1) and the option
-    puts it in the last slot, the own item there going to HQ (as the reclaim's stash would).
+    (the text's end code 2). With the key in a bag the prisoner's own four fill, X002 export 43
+    (`x002_item_add`) refuses it (-1).
 - (code, 16 Nov 2026, the Extension's phases 2 and 6) **`x013_specials` takes units above 59 for monsters** (`unit > 59`:
   base 0, the first four slots), not units from 0x80: a character past 59 (the Extra characters' ids) would list its
   slots 0-3 as a monster's four, whatever its weapon and skill levels. Its candidates are the current weapon type's
@@ -5030,8 +4646,7 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   debug editor (case 3), which shows nothing.
 - (planted test + states, 16 Nov 2026; corrected 17 Nov 2026: **not slack**, it is the draw-job queue's room, above, and
   the specials block has moved to 0x060FC740, `RAM_SLACK.md`) **0x060F7600-0x060F83FF in the user's states:** zero but for 1ST's stack
-  marks in every clean S3 V25.1 state (battles 81 and 85, towns and HQ scenes 44, 56, 125-129, 164); SF3X's code and data
-  in `GS-9203_V1.001.state`, `.state1`-`.state3` and every `b10` state (SF3X images); no write there in 40,000 frames of
+  marks in every clean S3 V25.1 state (battles 81 and 85, towns and HQ scenes 44, 56, 125-129, 164); no write there in 40,000 frames of
   random input in five town and HQ states (write-logging core). The stack mark at 0x060F8300 (and every 0x100 from
   0x060F7000) is written once by X001's boot (`s1st_stack_mark`) before X002's main loop starts.
 - (text + code, 16 Nov 2026, the Extension's phase 5) **The specials' names by disc:** the shared bank's message specials
@@ -5057,12 +4672,10 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   (0x06082608) is their only reader. **X014's attack animation table** (0x0609ACC4, 122 rows) names any unit (-1, 97 rows)
   or characters 9-58, never a monster: a monster's special plays 0x60 (else 0x30). X044's copy of `x014_attack_anim`
   (0x0607CDA0) has no caller in X044.
-- (Beetle, 16 Nov 2026) **The fan translation's S3 image (GS-9203_V1.001, the user's states) has its own X003** (it
-  differs from S3JP's in `x003_expand`, among others; X013 is the same): a test that installs a switch-on X003 into those
-  states by writing where RAM holds "the original" must take the image's X003 as the original, else those functions are
-  left out (the image's `x003_expand` ran, naming a special past 255 by message 0x71B + id).
+- (Beetle, 16 Nov 2026) **The translated discs' engine changes include their own S3 X003** (it differs from
+  S3JP's in `x003_expand`, among others; X013 is the same): there too a special past 255 is named by message 0x71B + id.
 
-## Coloured Friendships: the support markers (code + Beetle, 16 Nov 2026; option COLOURED_FRIENDSHIPS)
+## The support markers (code + Beetle, 16 Nov 2026)
 
 - **The markers**: at a turn's start X007 `x007_partners_mark` (0x06055E20) puts a balloon (`x007_marker_create`
   0x06055C74: an X005 object of code 0x1187, sprite 0x187, script 0x0605D578, +106 the animation word, +108 the unit's
@@ -5084,24 +4697,11 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   take the y offset (+66) from the entry's +7. So an entry set to 24 x 20 (y offset 2 lower) only while the object is
   made gives a 24 x 20 instance, slot and command with the balloon where it was, and nothing else changes; the maker
   must then fill the slot and set +61 to the frame, or X005 would lay the 16 x 16 frame out as 24 x 20.
-- **CPU writes to VDP1 memory are slow**: building the border as a 5 x 5 paint round each drawn texel straight into the
-  slot (about 5,000 writes a marker, 3 markers) made the frame the markers are made late (the pictures of frames 57-60
-  a frame behind the switch-off run's); from row bit masks (675 writes a marker) the pictures stayed equal. The build
-  makes the 24 x 20 frame in work RAM (X005's scratch, after the 16 x 16 one) and copies it with 1ST's texture set
-  (the SCU's DMA), as X005 uploads a frame.
-- **The work at a turn's start shows in lockstep**: a marker's frame is decompressed and bordered when the marker is
-  made (X005 would have decompressed it at the first draw, three frames later). On story state sc7_end with every pair
-  of its five members given friendship points by hand (up to four bordered markers a turn) `lockstep --auto
-  --freeze-rng` gives "the same values apart from speed" (equal on 3,782 of 4,000 frames: from the first turn's start,
-  frame 155, the flags 0x06030FE8/9 and a unit's record step a frame or two later), the same with the frame written by
-  the CPU or by DMA, packed or not. Diagnostic builds that make the 24 x 20 markers without building their frames, or
-  that also decompress the frames but build no border, are logic identical there, as the switch-off build is: it is
-  the border loops' CPU time (rows, slot, placing: about 9,000 instructions a marker) in a busy turn-start frame. State
-  9 with the same friendships: logic identical.
-- The option keeps nothing resident (no RAM_SLACK.md range): X005's frame scratch 0x060B0000 inside the call, as X005
-  and the turn order strip use it, and 96 bytes of stack.
+- **CPU writes to VDP1 memory are slow**: about 5,000 single writes a marker straight into its VDP1 slot (three markers)
+  made that frame late; a frame built in work RAM and copied with 1ST's texture set (the SCU's DMA, as X005 uploads a
+  frame) is in time.
 
-## The HQ Bestiary: the HQ's bookcase, X003's windows outside battle, partial reads (code + Beetle, 16 Nov 2026; option HQ_BESTIARY)
+## The HQ's bookcase, X003's windows outside battle, partial reads (code + Beetle, 16 Nov 2026)
 
 - **Examining a cell looks one cell ahead, not two**: `x008_search` (0x060558E4) moves the point (0, 0, 0x200000) by the
   leader's position and angle: 0x200000 is 32 units (16.16), so the event cell is the next one ahead. The HQ's bookcase
@@ -5124,11 +4724,10 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   0x25E57C00) that runs on each line from the leftmost kind-0 window's left edge to the rightmost's right edge, and it
   darkens the RGB sprites under it (palette sprites, X003's text and the item / spell icons, are unchanged). An RGB
   picture between two kind-0 windows on the same lines is darkened even inside a kind-2 window; X017's portrait sits
-  left of every other window on its lines, so it isn't. The Bestiary's windows on the pictures' lines are kind 2 with
-  the body as two half-transparent VDP1 polygons in the window palette's body colour (CRAM 0x70D, the turn strip's).
+  left of every other window on its lines, so it isn't.
 - **X003's limits**: 12 windows; a closed window keeps its slot until its closing animation ends (a few frames), so a
   screen that closes its windows and opens others must wait for the slots. 256 elements in the field (the full pool,
-  not the small one): every character is one, a window's frame takes 8; the Bestiary's main screen leaves about 40.
+  not the small one): every character is one, a window's frame takes 8.
   Elements of type 3 are queued as they stand (screen-placed commands, coordinates -160 / -120 from the centre in the
   240-line space: screen y + 8); export 8 (remove inside a rectangle) tests +8 / +10, which they leave 0, as the frame's
   parts do. VDP1 command codes in an element's +16: 2 a distorted sprite (X003's characters and images), 4 a polygon, 5
@@ -5147,10 +4746,8 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
 - **Spell icons without a picture**: monster spells 0x2D, 0x2E, 0x2F, 0x31, 0x32 and 0x3D show their own number, 0x38,
   0x42, 0x48 are blank and 0x39 a black tile; every one has 2 colours at most, every real icon 4 or more. Fire Breath
   (0x1E), 0x1F and 0x22 use other spells' pictures (0x11, 0x12, 0x14).
-- **X004.BIN carries the Bestiary**: the dead X004 (above) keeps its place and size on the disc; with the switch the
-  builder writes the overlay there (12,464 bytes, padded), so the disc's layout and every file's sectors stay.
 
-### The other scenarios' HQs (16 Nov 2026, the Bestiary for all games)
+### The other scenarios' HQs (16 Nov 2026)
 
 - **S2's HQ is S3's**: S2HONJ.MPD has the same bookcase model (5 polygons on textures 30, 31, 32, 31, 31; the back is
   polygon 1, vertices 4 5 6 7, facing -z) at the same event cells (28, 29) and (29, 29), type 3 id 15, plus (28, 28) and
@@ -5178,20 +4775,10 @@ image needs the new entries and the bigger count written (`emu/state_patch.py` `
   X1OBAJIN and X1RINJIN, the header's in the rest; back to back, none with a kind 3 entry.
 - **Event types 7, 9, 10 and 12-15 occur on no map** of the four discs (573 map files: the editor cache's and the ports';
   0-6, 8 and 11 do). X008's search takes types 3 and 8-11 (x008_search), its regions 1, 2 and 5 (x008_region_note).
-  Type 12 is the HQ Bestiary's bookcase without a talk entry (hq_bestiary.h HQB_CELL_TYPE; S1's map, OPT_SCENARIO_BANKS).
 - **X006 skips a map model whose first PDATA pointer is negative or below 0x10000** (x006_scenery_draw: the record's
   first halfword `<= 0`): a model is hidden by the top bit of that pointer without moving the instance table (S1's
   second crate under the bookcase).
 - **The PD has no HQ**: its scenes are the Mode Select's (the menus, the viewer, the Special Battles on PD_MAP.MPD).
-- **Relinked modules move internal functions**: the scenario builds' relinked modules (relink_modules.py, Definitive S1 /
-  S2) put every function at a new address and keep only the export stubs: a caller of a function no export reaches
-  must take its place from the build's map (X003's glyph maker 0x06038CA8 is at 0x060385E4 on the 14 Nov S2 image,
-  0x060385E0 in the 15 Nov relink; X017's icon 0x0608A28C at 0x0608A0F4). The original's place there is the middle of
-  another function: the Bestiary hit an illegal instruction (vector 4, 1ST's handler loop at 0x0601B3B2). Data past a
-  module's code region (X003's window slots 0x0603BEC0, X013's lists 0x06086C98, X017's 0x0608E8C8) stays. Packed
-  builds keep both functions in place (their manifest lists each function's address).
-- **A bank's battle block is not in memory in the field**: X008 has 0x06054500 there (banks.h), so a field reader of the
-  bank's alias pairs reads them from the bank's X007 file (its sectors 15-16: the block at file offset 0x7F00).
 
 ## S1's and S2's boot, new game, title return and title routine (code, 18 Nov 2026; the discs' X002)
 

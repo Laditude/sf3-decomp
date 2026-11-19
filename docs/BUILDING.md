@@ -140,3 +140,46 @@ results (files with logic differences, logs changed, states newly differing; exi
    data.
 4. **Versioning:** the image names its build (SF3X build number and the repository commit) in a
    file on the disc, and the title screen can show it.
+
+## Packing and install notes (moved from ENGINE_NOTES, 19 Nov 2026)
+
+How the packed builds place code that does not fit its slot, and how a packed module goes into a live state;
+moved from `ENGINE_NOTES.md` (engine facts only since 19 Nov 2026).
+
+### FIX_CD_STALL in the packed 1ST (12 Nov 2026)
+
+- The packed 1ST has no room for it in the job's slot (732 bytes,
+  the C 696, the largest free part 308): it sits after `s1st_sound_pump` in that function's slot (272 bytes free),
+  a static function in the same `.orig` section, kept second by `no_reorder`; the job only calls it.
+
+### tex_alloc in the packed 1ST (FIX_SLOWDOWN, 15 Nov 2026)
+
+- 1ST's C of tex_alloc (280 bytes) is longer than its slot (228) and the packed build's largest free part is 60 bytes, so it stays the original's code with the switch off; the 264-byte search is placed (0x0601DB9C) with it on, as the code is a macro that `hybrid.py --pack-keep`'s check for option code in a kept function does not see. In a live state only 1ST's tex_alloc can be installed (`slowdown_probe.py run --install-default 1ST:06004000:HYBRID.BIN`, a default build with the cartridge overflow, every other function `HYBRID_KEEP`): a whole packed 1ST written into a running state freezes it.
+
+### Installing packed X005 into unified131's battle states (15 Nov 2026)
+
+- **Installing packed X005 into unified131's battle states**: unified131's X005 and X006 differ from S3's in one pointer each (X005 +0x74 -> 0x060F95E4, X006 +0x4E0 -> 0x060F9640: hooks of the S1 port); a stale master-stack word into x005_instance_draw keeps lockstep.install from writing that slot, and a half-written module stops the game; those two pointers copied into a packed X006 (code there) end in SGL's ADDRESS ERROR loop (1ST 0x0601058E; the faulting PC and SR in the exception frame on the master stack). Writing every byte the build changes at once works.
+
+### x005_camera_update stays the original's in packed builds (15 Nov 2026)
+
+- (code) **x005_camera_update (0x06040BFC) stays the original's code in every packed build** (its C is 1,672 bytes, its
+  slot 1,668): a switch's code there can't ship packed.
+
+### x006_map_init packs only by trading slots (16-17 Nov 2026)
+
+- (packing) **x006_map_init (0x06044040, C 1,136 bytes, slot 1,132) packs only by trading slots with x006_map_colours**,
+  which must then fit map_init's slot less the jump, 1,120 bytes: the Definitive build's map_colours with the switch was
+  exactly 1,120 (16 Nov), 1,096 since the shading step's choice moved into x006_ring_step (17 Nov). Anything more in
+  map_colours keeps map_init original (and map_init carries OPT_SCENARIO_BANKS code).
+
+### Relinked modules and a bank's battle block (16 Nov 2026)
+
+- **Relinked modules move internal functions**: the scenario builds' relinked modules (relink_modules.py, Definitive S1 /
+  S2) put every function at a new address and keep only the export stubs: a caller of a function no export reaches
+  must take its place from the build's map (X003's glyph maker 0x06038CA8 is at 0x060385E4 on the 14 Nov S2 image,
+  0x060385E0 in the 15 Nov relink; X017's icon 0x0608A28C at 0x0608A0F4). The original's place there is the middle of
+  another function: the Bestiary hit an illegal instruction (vector 4, 1ST's handler loop at 0x0601B3B2). Data past a
+  module's code region (X003's window slots 0x0603BEC0, X013's lists 0x06086C98, X017's 0x0608E8C8) stays. Packed
+  builds keep both functions in place (their manifest lists each function's address).
+- **A bank's battle block is not in memory in the field**: X008 has 0x06054500 there (banks.h), so a field reader of the
+  bank's alias pairs reads them from the bank's X007 file (its sectors 15-16: the block at file offset 0x7F00).
