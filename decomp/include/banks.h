@@ -310,6 +310,20 @@ s32 bank_force_list();
 #define BANK_TRANSITIONS    128     /* the chronological cut's transitions, each fired once */
 #define BANK_FORCES         4       /* force values 1-4 (S3's 1-3 and a fourth group) */
 #define BANK_STORES         4
+#if OPT_BANK_BATTLES
+/* per-bank battle numbering (options.h OPT_BANK_BATTLES; docs/SCENARIO_BANKS.md section 15): the flags kept per bank
+ * start at the battle-won flags 0x380 (the bytes 0x70-0x1FF of the flags, one run with the story flags), and at 2 the
+ * rounds table (game state +0x120, by battle id & 0x7F) follows them in the slot; the game-state bytes +0x100..+0x103
+ * (BankGame) come first in it. One slot per inactive bank: the active bank's are the live ones. A bank file's shared
+ * list may name won flags then (0x380-0xFFF) */
+#define BANK_WON_FIRST      0x380
+#define BANK_SLOT_FLAGS     ((0x1000 - BANK_WON_FIRST) / 8)          /* 400 */
+#define BANK_GS_ROUNDS      0x120
+#define BANK_SLOT_ROUNDS    (OPT_BANK_BATTLES >= 2 ? 128 : 0)
+#define BANK_SLOT_GAME      4                                         /* the game-state bytes +0x100..+0x103 first */
+#define BANK_SLOT_BYTES     (BANK_SLOT_GAME + BANK_SLOT_FLAGS + BANK_SLOT_ROUNDS)
+#define BANK_SLOTS          (BANK_COUNT - 1)
+#endif
 
 /* the game-state bytes +0x100..+0x103 of an inactive bank */
 typedef struct {
@@ -333,17 +347,28 @@ typedef struct {
     u8 bank;                                /* the active bank */
     u8 mode;                                /* BANK_MODE_* */
     u8 entered;                             /* bit b: bank b entered at least once (its slots below hold its own) */
-    BankGame game[BANK_COUNT];              /* each bank's game-state bytes while inactive */
+#if !OPT_BANK_BATTLES
+    BankGame game[BANK_COUNT];              /* each bank's game-state bytes while inactive (in the slots with the switch) */
+#endif
     BankPlace resume[BANK_COUNT];           /* each bank's resume point */
     u8 done[BANK_TRANSITIONS / 8];          /* transition k fired: bit k */
     u8 bind[BANK_FORCES + 1];               /* force f's store (0-3); [0] unused */
     u8 live;                                /* the store the live gold and storage belong to */
+#if OPT_BANK_BATTLES
+    u8 owner[BANK_SLOTS];                   /* slot s holds bank owner[s] - 1's tables (0: free) */
+    u8 slot[BANK_SLOTS][BANK_SLOT_BYTES];   /* an inactive bank's game-state bytes, flags 0x380-0xFFF and rounds */
+#else
     u8 pad[2];
     u8 story[BANK_COUNT][BANK_STORY_BYTES]; /* each bank's flags 0x400-0xFFF while inactive */
+#endif
     BankStore store[BANK_STORES];
 } BankCampaign;
 
+#if OPT_BANK_BATTLES
+#define BANK_CAMPAIGN_VERSION   2       /* the slots' layout: a block of another layout is not read (bank_after_load) */
+#else
 #define BANK_CAMPAIGN_VERSION   1
+#endif
 #define BANK_MODE_SINGLE    0       /* one scenario: transitions to other banks are off (detours still run) */
 #define BANK_MODE_CUT       1       /* the chronological cut: transitions on */
 

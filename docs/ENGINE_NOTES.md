@@ -81,6 +81,12 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0x01-0x21 and 0x79-0x7B, PD
   0x23-0x28 (its battles 1-3 moved from 0x79-0x7B at port time) and 0x7C-0x7F, S2 0x29-0x4F, S3
   0x51-0x77. Free: 0x22, 0x50, 0x78 (BANKS.md, battle ids).
+  (19 Nov 2026, a search of every module's C, 1ST, the effect blocks and the four discs' scene C) Nothing reads the
+  rounds table but X002's carry-over (export 32, 0x0602B3D4: it copies the 128 bytes from an older scenario's save);
+  the won flags are read by 323 scene-C flag tests (S3 33, S1 210, S2 80, the PD none; no scene writes them), the HQ
+  Bestiary's "met", and two S3 rules by won flag: X023 0x3EB (battle 0x6B) and X027 0x3DF (battle 0x5F). Rules by the
+  battle id itself (+0x18): X012 90, 99, 100, 101 and above 109; X019 98 and 108. Per-bank numbering:
+  SCENARIO_BANKS.md section 15 (`OPT_BANK_BATTLES`).
 - Turn order (S1 and S2 alike, live Beetle 22 Oct 2026): the game state's +0x2C is the round's
   list of unit ids (characters < 0x80, monsters 0x80+, 0xFFFF ends it) and +0x2A the index of the
   unit whose turn it is. Its current entry is right from the first frame of a turn; 0x0605EA98
