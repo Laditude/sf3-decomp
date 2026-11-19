@@ -145,9 +145,14 @@ except S1 X003 (JP Rev A 0x06034C00, USA 0x06034B00).
   +0x30 on; only the export table and literal words differ (S2 and S3 JP the same, from the RAM matches).
   In S3 it is loaded by X014 (and the scene X1D_PORT; table above), so it is probably the level-up code for
   use during combat, where 0x06078000 is taken. Unconfirmed: no state has it loaded.
-- **The translated S3 disc rewrites X011 and X021 after loading:** export slot 5 (+0x3C) and one literal
-  word (X011 +0x111C, X021 +0x10BC) hold 0x060F8CC0 in RAM instead of the disc's target (0x0606BAAC /
-  0x0606A124). The JP S3 states match the disc exactly.
+- **X011's and X021's item icon table pointer at 0x060F8CC0 is SF3X's, not the translation's** (corrected
+  19 Nov 2026). Some of the user's S3 states hold export slot 5 (+0x3C) and the literal word (X011 +0x111C,
+  X021 +0x10BC) as 0x060F8CC0 instead of the disc's 0x0606BAAC / 0x0606A124: those are states of SF3X images
+  (same product code), whose patch `patches/sf3x/dfr/X011.BIN.DFR` / `X021.BIN.DFR` / `X026.BIN.DFR` re-aims
+  the pointer at its 400-entry table in its work-RAM block. All 11 such states have SF3X's block
+  (0x060F8840-0x060F9CF4) filled; all 19 clean V25.1 states hold the disc's own words with that block zero.
+  The translated discs' X011 / X021 equal the originals' at these words, and no translated file holds
+  0x060F8CC0 (`RAM_SLACK.md` "Not free").
 - **1ST's first 64 bytes differ from the file in RAM** (S2, S3, PD): changed at run time; the rest matches.
 - **Never seen in RAM** in any disc version: X004, X009, X016, X025, X027, X031, X046, X048, X049 (and S2's
   X019). States that would close the gaps: an HQ advisor or bookcase (X025), the blacksmith (X027), a

@@ -81,8 +81,9 @@
 #define ICON_Y              ((s32 *)0x0606BFAC)
 #define LAYOUT              ((s32 *)0x0606BFEC)     /* the windows' layout by kind (10 words each) */
 /* the icon offset tables (0x0606B980, 0x0606BAAC) through the data words 4 and 5, which hold them. The original reads
- * its own literal words (+0x1108, +0x111C), which the C's code covers; the translated disc rewrites word 5 and that
- * literal after loading (0x060F8CC0: docs/MODULES.md), so a build that moves a table changes the data word alone */
+ * its own literal words (+0x1108, +0x111C), which the C's code covers; SF3X's patch (not the translation's) re-aims
+ * word 5 and that literal at its own table (0x060F8CC0: docs/MODULES.md), so a build that moves a table changes the
+ * data word alone */
 #define SPELL_ICONS         ((u32 *)MEM32(0x06068030))   /* the spells' icons in 0x002D0000 + 0x12A48 */
 #define ITEM_ICONS          ((u32 *)MEM32(0x0606803C))   /* the items' icons in 0x002D0000 */
 
