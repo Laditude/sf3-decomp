@@ -70,6 +70,26 @@ overlap. Add a row before using a range; keep the rows sorted by address.
   look and name blocks (were 0x060F9000-0x060F9CC7) now live above X005's object pool (the rows below).
 - Known content: X001 (boot only, to 0x060F66E8); 1ST's stack-check marks every 256 bytes from 0x060F7000 (written once at
   boot, read only from 0x060FA000 up by the debug check). No mod's data may live from 0x060EE228 to 0x060FC43F.
+- **The translated discs' engine changes put nothing here (checked 19 Nov 2026).** Suspected: the translation moves
+  X011's / X021's item icon table to 0x060F8CC0 (MODULES.md said so until 19 Nov). It does not; that move is SF3X's
+  (`patches/sf3x/dfr/X011.BIN.DFR`, `X021.BIN.DFR`, `X026.BIN.DFR`: "item icon table pointer -> 0x060F8CC0 (400
+  entries)"), and SF3X is in no build. The table: u32 offsets by item id into the item icons that 0x002D0000 holds,
+  reached through the module's data word 5 (+0x3C, also the literal at X011 +0x111C / X021 +0x10BC);
+  `x011_icons_build` (0x06068F9C) reads it when the battle menu builds an item icon (`s1st_decompress(ITEM_ICONS[id] +
+  0x2D0000, 0x060BE480)`). In the original and every one of our builds it stays inside the module, loaded with it at
+  0x06068000: 0x0606BAAC (X011) / 0x0606A124 (X021) on the translated S3 and S3JP discs and in the Definitive S3 and
+  all-switches images, 0x0606BA64 / 0x0606A0DC in the Definitive S1 and S2 images (the other discs' own addresses
+  likewise inside their modules). Evidence (`Work/tmp/icontable`): (1) `discchk.py`:
+  slot 5 and the literal equal the original's on S1, S2, S3 and PD translated; no code file of any translated disc holds
+  the word 0x060F8CC0. (2) `transwords.py`: in the 17 code files the translation changes (S3 4, S2 4, PD 6, S1 3) no
+  changed word points into 0x060EE000-0x060FFFFF. (3) `imgchk.py`: no file of the nightly 2026-11-19b images (Definitive
+  S1, S2, S3, all-switches on and off) holds 0x060F8CC0. (4) `statechk.py`: of the user's 30 S3 states named for the
+  V25.1 image, the 11 with 0x060F8CC0 in slot 5 (`state`, `state1`-`3`, `state564`-`566`, the four `b10`) all have SF3X's
+  block 0x060F8840-0x060F9CF4 filled (2,263-2,317 non-zero bytes besides the stack marks; the table's first words
+  0, 0x26, 0x9C, 0x116): SF3X images under the same product code. The 19 clean ones hold the disc's word with that block
+  zero. No queue measurement was needed: no build has a table in the queue's room. (The queue's known peaks on the
+  translated S3 image are above: battles 0x060F0778 / 0x060F1578, towns 0x060EF7C0 / 0x060F0900; highest ever
+  0x060F6E40, X1DESU02.)
 
 ## Work RAM-L (0x00200000 - 0x002FFFFF): no stable range (17 Nov 2026)
 
