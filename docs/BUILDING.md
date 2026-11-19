@@ -109,6 +109,20 @@ Tests that only print what differs between off and on (fixbatch_test) and the sw
 baseline (`Work/nightly/baseline/`, written by the first run): after an intended change of the switch-off build or of
 those outputs, `python -I tools/nightly.py accept` takes the last run's as the new baseline.
 
+## Rerunning the whole scene lockstep (19 Nov 2026)
+
+`emu/lockstep.py` is in verify_cache's lockstep key, so a change to it makes every file's cached result stale and the
+next run plays all of them. The full rerun, one job a disc (jobq names `lockreg-S3`, `-S1`, `-S2`, `-PD`, 3 slots each):
+
+    python -I tools/jobq.py add lockreg-S3 --slots 3 -- python -I emu/verify_cache.py lockstep --disc S3 --jobs 3 -- --freeze-rng
+
+Results are where scene_lockstep writes them (`Work/decomp_build/<disc>/scenes/lockstep/<FILE>.txt`, the cache
+`verify_cache/lockstep.json`, the old log kept as `verify_cache/lockstep/<FILE>.prev.txt` when it changed); each job's log is
+`Work/jobq/lockreg-<disc>.log` (CHANGED / WORSE lines with `was:`). Summary of the verdicts against the previous cached
+results (files with logic differences, logs changed, states newly differing; exit 1 on a new difference):
+
+    python -I tools/lockstep_summary.py [--disc S3,S1,S2,PD]
+
 ## Making it standalone (proposed)
 
 1. **One entry point:** `sf3sync.py build --s1 S1.bin --s2 S2.bin --s3 S3.bin --pd PD.bin
