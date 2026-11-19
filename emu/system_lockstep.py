@@ -19,8 +19,8 @@ at 2-3 logic states); bootstep.py tests 1ST from power-on. --auto input (confirm
 Logs: <S3 build>/system_lockstep/<FILE>.txt, a summary line per file. S3 only (the modules are S3's).
 Packed modules (build_modules.py --pack, whose manifest lists each function's slot and code: no overflow area) are
 installed function by function (install_packed): a moved function's code sits in another function's slot, so where
-a slot stays original (saved inside, or not the original in RAM) the functions whose code it holds stay original too
-("left original with them"). A module the game loads during the run goes in once the whole load is in (Mod.loaded():
+a slot stays original (saved inside: a master-stack word or either CPU's PC, PR or register in it; or not the
+original in RAM) the functions whose code it holds stay original too ("left original with them"). A module the game loads during the run goes in once the whole load is in (Mod.loaded():
 RAM equal to the file, lockstep.py's rule; 9 Nov 2026: X014 streams in over 15 frames and went in half-loaded); one
 seen loading but never equal to the file is reported ("loaded but never installed").
 Relinked modules (tools/decomp/relink_modules.py, 11 Nov 2026: manifest entries with "relinked"; --modules
@@ -107,13 +107,20 @@ RETRY = 30                                       # frames between tries of a rel
 
 def install_packed(h, m):
     """lockstep.install for a packed module, a function's slot at a time: written where RAM holds the original over
-    the whole slot and no master-stack word points into it (saved inside: its return addresses only fit the
-    original's code); a moved function only when the slot holding its code is written too (else its slot keeps the
-    original's code, not the jump). Returns (starts saved inside, starts left original with them)."""
-    import lockstep, bisect
+    the whole slot and no master-stack word, nor either CPU's PC, PR or R0-R15 (relink_norm.cpu_words, the save
+    state's SH-2 sections), points into it (saved inside: its return addresses only fit the original's code); a moved
+    function only when the slot holding its code is written too (else its slot keeps the original's code, not the
+    jump). Returns (starts saved inside, starts left original with them).
+    19 Nov 2026: the registers too. The user's state 22 (a town) was saved inside 1ST's decompressor (0x060130F0, a
+    leaf: its return address only in PR, 0x0603CF1A) called from X005's x005_instance_draw (0x0603CCCC); the stack
+    words alone let the C go in under it, the decompressor returned into the C's slot at 0x0603CF1A, a `jsr @r8` there
+    (the C's r8 is 0x0600C9F4 from 0x0603CEEC; the original's r8 is the angle, 0x7908), and the master CPU jumped to
+    0x7908 and ended in 1ST's illegal-instruction handler at frame 0 (base_lockstep's state 22)."""
+    import lockstep, bisect, relink_norm
     base, orig, hyb = m.base, m.orig, m.hyb
     stack = h.read(lockstep.STACK[0], lockstep.STACK[1] - lockstep.STACK[0])
     live = {int.from_bytes(stack[k:k + 4], 'big') for k in range(0, len(stack), 4)}
+    if hasattr(h, 'state_bytes'): live |= relink_norm.cpu_words(h)
     ram = h.read(base, len(orig))
     funcs = sorted(m.funcs)
     starts = [f[0] for f in funcs]

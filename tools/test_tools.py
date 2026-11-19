@@ -205,6 +205,28 @@ def _():
     assert h.read(0x06001000, 0x60) == orig[:0x60] and h.read(0x06001060, 0x20) == hyb[0x60:]
 
 
+@case('system_lockstep: a packed slot only a CPU register points into (PR, the state saved in a leaf callee) stays original')
+def _():
+    # 19 Nov 2026: the user's state 22 saved inside 1ST's decompressor (a leaf) with PR 0x0603CF1A in X005's
+    # x005_instance_draw and no stack word there; the C went in and the return landed on its `jsr @r8`
+    import lockstep, relink_norm, system_lockstep as sy
+    class Host:
+        def __init__(self): self.m = {}
+        def read(self, a, n): return bytes(self.m.get(a + i, 0) for i in range(n))
+        def write(self, a, d): self.m.update((a + i, b) for i, b in enumerate(d))
+        def state_bytes(self): return b''
+    orig, hyb = bytes(range(0x80)), bytes(0xFF - b for b in range(0x80))
+    funcs = [[0x06001000, 0x06001040, 0x06001000, 0x30], [0x06001040, 0x06001080, 0x06001040, 0x30]]
+    h = Host(); h.write(0x06001000, orig)
+    keep = relink_norm.cpu_words
+    relink_norm.cpu_words = lambda h: {0x06001052, 0x060FF87C}            # PR in the second slot, r15
+    try:
+        assert sy.install_packed(h, sy.Mod('T', 0x06001000, orig, hyb, funcs)) == ([0x06001040], [])
+    finally:
+        relink_norm.cpu_words = keep
+    assert h.read(0x06001000, 0x40) == hyb[:0x40] and h.read(0x06001040, 0x40) == orig[0x40:]
+
+
 @case('verify_cache: a reused state\'s "(reused)" is left out when logs are compared')
 def _():
     import verify_cache
