@@ -449,5 +449,13 @@ slot (packed and unpacked).
 - *S2 disc* (JP Rev A, the user's state 125, the same reserve and levels, **SYNTHETIC**): S2's list 19, 9, 2, 3, 4, 5,
   6, 8 (its order; levels play no part), each on its stand-in's cell.
 
-**Questions from the 17 Nov build:** a twice-promoted guest (class above 71) counts + 11 as built; S2's order of play
-gives battle 69 no such guest, but a campaign that reached S3's second promotion first could (+ 11 or + 22?).
+**Answer to the 17 Nov question and the build (19 Nov 2026).** The user's answer, verbatim: "It should be 32, Innovator
+requires level 20 to promote." So a twice-promoted guest (class +0x78 above 71, the Innovator tier; X002 export 42's
+tier-2 test, `x002_eff_level`'s "20 more above 71") counts its shown level + 32; a once-promoted one stays + 11 (class
+32-71). `f_06061850`'s key is `(level + (class > 71 ? 32 : class > 31 ? 11 : 0)) << 6` + id + 1; still behind
+`OPT_SCENARIO_BANKS`, so every other build is unchanged (X1BTL229 byte-identical with HEAD, unpacked with its overflow
+area, packed, the Definitive preset and every switch but SCENARIO_BANKS, packed); on: 380 bytes in its 448-byte slot,
+packed and unpacked. Checked (`choice_test.py` in Work/tmp/small19, tools/sh2emu, **SYNTHETIC** planted records, packed
+and unpacked): the 11 cases of 17 Nov unchanged, case 3 now twice promoted level 10 (class 80) counted 42, after a once
+promoted level 10 (21) and the unpromoted 10s; a new case: twice promoted level 1 (33) against once promoted level 21
+(32), unpromoted 32 and 33 (a tie by id): 6, 3, 4, 2, 5.
