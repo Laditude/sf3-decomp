@@ -6,7 +6,9 @@ An **Extension** is a Core mod with an `auto` rule (`docs/BUILDER_MODS.md`): a c
 hand. The plan turns it on when something needs it, through `needs_extensions` or `auto.adds`, and says why
 ("on because Item Additions adds items"). Existing: Extended item list (`extended-items`), Extended characters
 (`extended-characters`). Planned: Extended monster list (`wide-monster-ids`, plan in `WIDE_MONSTER_IDS.md`), Extended specials list
-(`extended-specials`, plan in `EXTENDED_SPECIALS.md`, 16 Nov 2026).
+(`extended-specials`, plan in `EXTENDED_SPECIALS.md`, 16 Nov 2026). Built for testing (19 Nov 2026, no catalog item yet):
+per-bank battle numbering (`OPT_BANK_BATTLES`, `SCENARIO_BANKS.md` §15). Every table's limit, what extending it costs
+and its breakpoint variants: `EXTENSION_LIMITS.md` (19 Nov 2026).
 
 Marking: *(unproven)* means not read in the code or measured. Part 2 is survey depth: limits are quoted from the docs named,
 sizes are estimates.
