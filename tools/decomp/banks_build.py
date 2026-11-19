@@ -575,6 +575,8 @@ def layer(a):
         # S1 and S2 (18 Nov 2026): a save with S3's version word (theirs since new_game_values) reads into their bank
         ids = ([f'-DBANK_FILE_{SCEN}={own}', '-DBANK_BOOT=%d' % SC['bank']] if 'standalone' in SC else
                [f'-DBANK_FILE_S3={BANK_S3_ID}', f'-DBANK_FILE_{SCEN}={BANK_S1_ID}', '-DBANK_SAVES=%d' % SC['bank']])
+        # the switches the layer itself reads (19 Nov 2026: per-bank battle numbering, OPT_BANK_BATTLES); none else
+        ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_BANK_BATTLES=')]
         hybrid.run([hybrid.tool('gcc'), *flags, '-DOPT_SCENARIO_BANKS=1', *ids, f'-DBANK_BUFFER_BYTES={BUFFER_BYTES}',
                     '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', os.path.join(ROOT, 'decomp', 's3', 'banks.c'),
                     '-o', obj])
@@ -600,6 +602,8 @@ def layer(a):
         syms = {}
         nm = hybrid.run([hybrid.tool('nm'), '-n', elf])
         open(os.path.join(LAYER, 'layer.map'), 'w', encoding='utf-8').write(nm)
+        m = re.search(r'^[0-9a-f]+ ([0-9a-f]+) [bBdD] _bank_campaign$', hybrid.run([hybrid.tool('nm'), '-S', elf]), re.M)
+        campaign = int(m.group(1), 16) if m else 0
         for ln in nm.splitlines():
             p = ln.split()
             if len(p) == 3 and p[1] in 'TDBR' and p[2].startswith('_'): syms[p[2][1:]] = int(p[0], 16)
@@ -629,7 +633,7 @@ def layer(a):
     code = sum(v for k, v in sizes.items() if k != '.bss')
     rep = (f'layer: {len(data)} bytes at {LAYER_ADDR:08X}-{LAYER_ADDR + len(data):08X} (of {LAYER_BYTES}): '
            + ', '.join(f'{k} {v}' for k, v in sizes.items()) + f'; code and constants {code}, state {sizes.get(".bss", 0)}'
-           + f' (the buffer {BUFFER_BYTES}, the campaign block {syms and 2636})')
+           + f' (the buffer {BUFFER_BYTES}, the campaign block {campaign})')
     open(os.path.join(LAYER, 'layer.txt'), 'w', encoding='utf-8', newline='\n').write(rep + '\n')
     print(rep)
 

@@ -63,6 +63,18 @@
 #define OPT_SCENARIO_BANKS 0
 #endif
 
+/* Per-bank battle numbering (the Extension, docs/SCENARIO_BANKS.md section 15; with OPT_SCENARIO_BANKS): each bank keeps
+ * its own battle-won flags (0x380-0x3FF) and, at 2, its own rounds table (game state +0x120, 128 bytes), as it keeps its
+ * story flags, so a battle id need only be unique within its bank. The active bank's are the live ones (every reader and
+ * writer unchanged: X007's battle end, the scene C's flag tests, the Bestiary, X002); the scenario layer (banks.c
+ * slot_switch) swaps them at a bank switch with the story flags, in one slot per inactive bank (the active bank's
+ * story slot dropped). 1: won flags per bank, the rounds table shared (a slot 400 bytes: the layer's state 333 bytes
+ * smaller); 2: both per bank (a slot 528 bytes: 52 bytes larger). Only the layer's build reads it. An Extension: in no
+ * preset */
+#ifndef OPT_BANK_BATTLES
+#define OPT_BANK_BATTLES 0
+#endif
+
 /* X002 0x0602AB00 (x002_recompute): item trait 20 (counter bonus) adds its value to record +0xAB, as trait 19 does to
  * +0xAA (critical). The original has no case for trait 20, so every "Counter +N" item (44 in S3, S1's Spark Blade and
  * Pulsar Shot) does nothing; the counter roll (X013 0x06082DDC) reads +0xAB. No item value changes. BUGS_AND_FIXES §1

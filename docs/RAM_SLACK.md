@@ -93,6 +93,17 @@ overlap. Add a row before using a range; keep the rows sorted by address.
 - So a block past the 75 named specials has no resident place without the cartridge; the other ways are names loaded
   when needed or a smaller name form (`EXTENDED_SPECIALS.md` 3.5: the user's choice).
 
+## The scenario layer's own area: 0x06024620 - 0x0602830F (15,600 B; not spare)
+
+1ST's old directory table, given to the scenario layer (`SCENARIO_BANKS.md` 13.5): its code, the resident bank buffer
+and the campaign block. A switch that adds state to the layer registers its use here (19 Nov 2026):
+
+| Build | S1 / S2 layers | PD Standalone's layer |
+|---|---|---|
+| no switch | 15,520 B | 15,544 B |
+| OPT_BANK_BATTLES = 1 (campaign block 2,300 B) | 15,180 B | 15,204 B |
+| OPT_BANK_BATTLES = 2 (campaign block 2,684 B) | 15,580 B | 15,604 B: does not fit |
+
 ## Allocations
 
 | Range | Size | Owner (switch) | Lives | Commit / status |

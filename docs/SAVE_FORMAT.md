@@ -223,7 +223,7 @@ same character part.
 | File-menu summary | 48 | Leader's name, class, level, scenario bank, and up to 14 active members' {id, class}. X032 draws its list from the raw file (the leader's name, +0x78 and +0x13, members' +0x78), so this block lets it skip the compact records |
 | Game state | 416 | S3's 0x1A0 bytes as they are (scene, gold, play time, leader, 128 round counts, the turn list) |
 | Event flags | 512 | the running bank's 4,096 flags. Flags 0x000-0x0EF no longer hold the force nibbles |
-| Campaign | 1,600 (*estimate*) | The other three banks' flags (3 x 512), bank number, resume points, hand-over bits, per-force gold. Modelled on SF3X's persistent block (`BANKS.md`); the size depends on the campaign design |
+| Campaign | 1,600 (*estimate*); as built 2,636 (`BankCampaign`, 12 Nov 2026), 2,300 or 2,684 with per-bank battle numbering (19 Nov 2026, `SCENARIO_BANKS.md` §15) | The other three banks' flags (3 x 512), bank number, resume points, hand-over bits, per-force gold. Modelled on SF3X's persistent block (`BANKS.md`); the size depends on the campaign design. As built: 4 x 384 B of story flags 0x400-0xFFF, four stores of 260 B. With `OPT_BANK_BATTLES` one slot per inactive bank holds its game-state bytes, flags 0x380-0xFFF (the battle-won flags with the story flags) and, at 2, its 128 round counts: 3 x 404 or 3 x 532 B. Not yet written by any build (the Standalones run one bank) |
 | Force nibbles | 50 | 100 x 4 bits, by slot |
 | Depot | 3 x 192 = 576 | Per force until the forces join (SF3X's rule, `FORCE_CONTEXT.md`). One nibble per item id (318) and 32 byte counters for flagged items: `ITEM_COUNTS_BYTES_MERGED` (S3: 256 for 300 items) |
 | Deals | 192 | the same layout |

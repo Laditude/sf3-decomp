@@ -68,6 +68,9 @@ their code is carried over.
 | face numbers 120-299, shop ids, front tables | item ids (the merged registry, `REGISTRY.md` §1) |
 | message ids (per scene file: each X5 is in S3's layout) | deals (items sold to shops): one table, proposed (question 3) |
 
+(19 Nov 2026) With `OPT_BANK_BATTLES` (section 15) the battle-won flags and, at 2, the rounds table move to the per-bank
+column: battle ids then need to be unique only within a bank.
+
 Flags 0x200-0x2FF (scene-local) and 0x300-0x37F (area) aren't kept. X002 clears them on scene entry (0x0602D088), and
 the switch marks the area unknown (0x060303DC = -1).
 
@@ -1838,3 +1841,108 @@ sprite-sheet places, as C proposed; the 16 Nov images (and every Definitive S2 b
 - *Checked* (Definitive S1 / S2 with the standalones' switches and WIDE_MONSTER_IDS, on the translated S3 image, no
   cartridge): `boot_check --cart none` passes on both; S2's own power-on wins battle 41 (201) AI-led; S1's battle 1 asked
   for from its own field (SYNTHETIC, S1's roster) is won AI-led; all 34 modules relink on both.
+
+## 15. Per-bank battle numbering: `OPT_BANK_BATTLES` (19 Nov 2026)
+
+The user (19 Nov 2026): "Build now for testing. ... If possible, we should provide breakpoint variants for each extension,
+as with the recruits, so people can compromise." The need: battle ids are one 7-bit numbering for all banks (124 of 128
+used, §2), and the Gaidens (about 60 battles, the user's answer 7 in `MOD_IDEAS_2026-11-17.md` §4) don't fit it.
+
+### 15.1 What it does
+
+- **Each bank keeps its own battle-won flags (0x380-0x3FF) and, at 2, its own rounds table** (game state +0x120, a byte
+  per battle id), as it keeps its story flags. The active bank's are the live ones, where every reader and writer
+  already looks (15.2): nothing outside the layer changes.
+- **The switch** (`banks.c` `slot_switch`, in place of `story_switch`): at a bank switch the live game-state bytes
+  +0x100..+0x103, flags 0x380-0xFFF (the won flags and the story flags are one run, bytes 0x70-0x1FF of the flag array)
+  and, at 2, the rounds table are exchanged with the slot that holds the entered bank's; that slot then holds the bank
+  left. One slot per inactive bank (`BankCampaign.owner[3]`, `slot[3][]`): the active bank's story slot of the design is
+  dropped (§8's lever), which pays for the battle tables. A bank's first entry takes a free slot, which is all zero (a
+  slot is written only while it has an owner and keeps one until the campaign is cleared), so its tables start cleared;
+  its game-state bytes then come from its bank file as before (a bank without a file, bank 0 on a Standalone, which no
+  portal enters, would start them at 0 where the switch-off code kept the old bank's). The shared flags (the bank file's
+  list) keep their live value, and may now name won flags (0x380-0x3FF) too.
+- **Variants** (the switch's value):
+
+| Value | Per bank | The layer (S1 / S2 / Definitive; PD Standalone) of 15,600 B | `BankCampaign` (the save's campaign block) | A further bank costs |
+|---|---|---|---|---|
+| off | story flags; won flags and rounds shared by all banks (128 ids in all) | 15,520 B; 15,544 B | 2,636 B | 4 + 4 + 384 B |
+| 1 | won flags and story flags; one rounds table for all | 15,180 B; 15,204 B (code -4 B, state -336 B) | 2,300 B | 404 + 4 B |
+| 2 | won flags, rounds and story flags | 15,580 B (code +12 B, state +48 B); the PD Standalone's 15,604 B does not fit (it has one bank and no use for it) | 2,684 B | 532 + 4 B |
+
+  At 1 a battle id reused in two banks shares one rounds byte: harmless today, as nothing in S3's engine reads the rounds
+  table but X002's carry-over copy (15.2). A per-bank count past 128 is not built: `EXTENSION_LIMITS.md`, "Battles".
+- **Files:** `options.h` (`OPT_BANK_BATTLES`, default 0, in no preset); `banks.h` (`BANK_SLOT_*`, the campaign's layout,
+  `BANK_CAMPAIGN_VERSION` 2: a block of the other layout is not read back); `banks.c` (`slot_switch`, `bank_enter`);
+  `tools/decomp/banks_build.py layer` passes `-DOPT_BANK_BATTLES=N` from `--switches BANK_BATTLES=N` (only the layer
+  reads it) and reports the campaign block's real size.
+
+### 15.2 Every reader and writer of the won flags and the rounds table (all read the live tables)
+
+| Where | What | With the switch |
+|---|---|---|
+| X007 `x007_battle` (x007.c 4150-4151, 0x0605AF48) | on a win: game state +0x120 + (id & 127) = the round counter (+0x11F, at most 100); flag 0x380 + (id & 127) set | the active bank's |
+| X002 save and load (`x002_save_data` 0x0602B1D4, export 31) | the whole flag array and game state | the active bank's; the others are in the campaign block (15.4) |
+| X002 `x002_carry_over` (export 32, 0x0602B3D4) | an older scenario's complete save: the 128 round bytes copied; 0xF310: flag bytes 0x70-0xFF (0x380-0x7FF); 0xF330: flags 0x380 + 81-119 cleared | into the active bank (not used inside Definitive: one game) |
+| The HQ Bestiary (`bestiary.c` `data_load`) | "met": `x002_flag(0x380 + (id & 0x7F))` for each battle of the entry (the bank's own block, `BESTIARY.md`) | the active bank's battles, which its block lists |
+| The scene C | 323 flag tests (`x002_flag_test`), no writes: S3 33 in 16 files, S1 210 in 37, S2 80 in 31, the PD none | each scene tests its own bank's battles |
+| X023 (flag 0x3EB: S3's battle 0x6B), X027 (0x3DF: battle 0x5F) | S3 rules by a won flag (items 87 and 89 back in the deals; the forging line) | the active bank's flag of that id |
+| The scenario layer (`banks.c`) | `slot_switch`; `bank_after_load` copies the block | (new) |
+
+No other reader: a search of the C of every module, 1ST, the effect blocks and the four discs' scene C for game state
++0x120 (0x06030D70-0x06030DEF), flag 0x380 + an id and the flag bytes 0x70-0x7F. **What ties to a battle id besides the
+tables** (a reason not to reuse an id yet): X012's rules for S3's battles 90, 99, 100, 101 and above 109 and X019's for
+98 and 108 (`*(s16 *)(GS + 24)`; S2's 68, 69 and 77 are already gated by `BANK_BATTLE_S2`), X023's and X027's won flags
+above, and the Extended monster list's bank file (slot = battle id, `WIDE_MONSTER_IDS.md` phase 4: one file per image
+today, one per bank needed in an image of several banks).
+
+### 15.3 Reusing an id: what must hold first
+
+The port's ids are unchanged (S1 0x01-0x21 and 0x79-0x7B, the PD 0x23-0x28 and 0x7C-0x7F, S2 0x29-0x4F, S3 0x51-0x77):
+the switch only makes reuse possible. Before a bank (a Gaiden) uses one of S3's ids, S3's id rules above (X012, X019,
+X023, X027) need a bank-0 gate (as `BANK_BATTLE_S1S2` gates S3's monster-id rules), and the bank's monster bank file must
+be its own (a swap).
+
+### 15.4 Saves
+
+The save carries the live tables (the active bank's) as before. The other banks' are in `BankCampaign`, which no build
+writes into the save yet (§13.2, "The save's hook": a single scenario needs none); an inactive bank's story flags wait
+for the same block. Its sizes are registered in `SAVE_FORMAT.md` §3.3 and in the table above.
+
+### 15.5 Tests (19 Nov 2026; scripts and outputs in `Work/tmp/battlenum`)
+
+- **Switch off, byte-identical.** The layer built off (`banks_build.py layer` into a BANKS_DIR of its own) equals the
+  2026-11-19 nightly's Definitive Standalone S1 and S2 layers byte for byte (the PD Standalone's is 15,544 B as before).
+  All 663 C files of `decomp/` preprocess to the same text with HEAD's headers and with this change, with and without
+  SCENARIO_BANKS (`pp_two.py`). **Switch on (2, with SCENARIO_BANKS):** the 548 files that include `banks.h` differ only
+  in the `BankCampaign` typedef; the 450 of them that compile on their own give `.o` files byte-identical to HEAD's
+  (`obj_two.py`; the other 98 are scene files that compile only in `scenes.py`'s set-up). No file but `banks.c` uses the
+  campaign's layout, so every module, scene file and relink is the same with the switch: what packs or relinks without
+  it does with it.
+- **Two banks, one battle id** (`emu/bank_battles_test.py`, sh2emu, SYNTHETIC: test bank files for banks 0-3 answered by
+  1ST's part read, flags and rounds written as X007 writes them; on the real-play state below, its layer replaced): S1's
+  bank (1) entered, battles 5 (in 7 rounds) and 7 won there; S2's bank (2) entered: battle 5 not won, rounds 0, bank 1's
+  story flag clear, the shared won flag 0x386 kept; battle 5 won there in 3 rounds; back and forth: each bank reads its
+  own (5 won with 7 or 3 rounds; 7 won in bank 1 only), its own story flags and game-state bytes; the Bestiary's read
+  (X002 export 12 on 0x387) gives 1 in bank 1 and 0 in bank 2; the campaign block, flags and game state copied as a save
+  would carry them, the layer reset and the tables wiped, all put back with `bank_after_load`: bank 1's tables return.
+  **22 of 22 checks at 1 and at 2; off, the same 22 with the shared numbering's answers** (bank 2 sees bank 1's battle 7,
+  the rounds overwrite each other), so the test tells the variants apart.
+- **Real play, the Definitive Standalone S2** (the 2026-11-19 nightly image with its layer replaced by the one at 2,
+  `build_disc.py --replace _BANKL.BIN`, in place): power-on, S2's new game, battle 201 (id 41) AI-led
+  (`emu/standalone_battle.py`): won at frame 8,075, back to X1SNIOKI; won flag 0x3A9 set, rounds byte 41 = 4; the
+  state's layer code is the switch-on build's. Then `banks_s1test.py base` (2,080 frames on, 47.9) and `save --church 54
+  --priest-dx 60` (the church entered by a request: SYNTHETIC): saved (0xF331, SFORCE33), the title return, Continue:
+  the logic after the load equals the saved but game state +0x28 and flag byte 0x06030FC1, the same two bytes as the runs
+  of 18 Nov without the switch (13.3): the won flag and the rounds byte survive the save and load.
+- **Nightly:** `tools/nightly.py` step `bank_battles` (after img_s2) repeats the layer builds and their identity, the S2
+  image with the layer at 2, its battle 201 and the win's record, and the sh2emu test at off, 1 and 2.
+
+### 15.6 Open (the user's choices)
+
+1. **Gaidens: a bank each, or one bank for all?** (a) a bank each: 128 battles and 3,072 story flags each, 408 or 536 B
+   of layer RAM and save each (ten Gaidens: about 4-5 KB, more than the layer has: its §8 levers or the cartridge);
+   (b) one "Gaidens" bank: ids unique among the Gaidens (about 60 of 128), one slot; (c) a few banks, grouped.
+2. **Which value the Definitive takes:** off (the ported ids are unique already), 1 (frees 340 B of the layer), or 2
+   (per-bank rounds, 60 B more than off; nothing reads the rounds today).
+3. The catalog item (an auto Extension, `adds: battles`) waits for 1 and 2.

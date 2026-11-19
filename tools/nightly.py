@@ -44,6 +44,10 @@ Steps (slots: what the job gives the queue's CPU budget):
   play_s1   1  emu/standalone_battle.py: S1's image from power-on to its field, battle 1's row requested there (synthetic:
                S1's new game starts in a field), AI-led to the end                                    (after img_s1)
   play_s2   1  the same for S2 (battle 201)                                                                (after img_s2)
+  bank_battles  1  per-bank battle numbering (OPT_BANK_BATTLES): the scenario layer built off / 1 / 2 for S1 and S2, off
+               byte-identical to the night's images' layers; the S2 image with the layer at 2: battle 201 from power-on,
+               its win recorded (won flag, rounds); emu/bank_battles_test.py (sh2emu, SYNTHETIC banks S1 and S2 sharing a
+               battle id) on each layer                                                               (after img_s2)
   story_s3  1  emu/story_run.py on the S3 image, 60,000 frames                                             (after img_s3)
   story_s1, story_s2  1  emu/story_run.py --standalone on the S1 / S2 Standalone image, 300,000 frames: power-on, the new
                game straight into the scenario's first scene, its story battles followed (AI-led, forced wins, forced
@@ -94,6 +98,7 @@ STEPS = {
     'ident': (1, [], False), 'lockstep': (3, [], False),
     'img_s1': (3, [], False), 'img_s2': (3, [], False), 'img_s3': (3, [], False), 'img_pd': (3, [], False),
     'play_s1': (1, ['img_s1'], False), 'play_s2': (1, ['img_s2'], False), 'story_s3': (1, ['img_s3'], False),
+    'bank_battles': (1, ['img_s2'], False),
     'story_s1': (1, ['img_s1'], False), 'story_s2': (1, ['img_s2'], False),
     'all_build_on': (3, [], False), 'all_build_off': (3, [], False),
     'all_report': (1, [], False),
@@ -110,7 +115,7 @@ STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off') for k in range(
 SERIAL = {'img_s2': ['img_s1'], 'img_pd': ['img_s2'], 'all_build_off': ['img_s3'], 'all_build_on': ['all_build_off'],
           'lockstep': ['ident']}
 ORDER = ['img_s1', 'img_s2', 'img_s3', 'img_pd', 'all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch',
-         'ident', 'lockstep', 'play_s1', 'play_s2', 'story_s3', 'story_s1', 'story_s2'] + \
+         'ident', 'lockstep', 'play_s1', 'play_s2', 'bank_battles', 'story_s3', 'story_s1', 'story_s2'] + \
         [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off')] + ['all_report']
 
 
@@ -532,6 +537,56 @@ def step_all_drive(s, tag, k):
     s.checks[-1]['status'], s.checks[-1]['reason'] = ('PASS' if done('')[0] else 'FAIL'), done('')[1]
 
 
+def step_bank_battles(s):
+    """per-bank battle numbering (OPT_BANK_BATTLES, docs/SCENARIO_BANKS.md section 15): the scenario layer built with the
+    switch off, at 1 and at 2 for S1 and S2 (banks_build.py layer, the step's own BANKS_DIR); off byte-identical to the
+    night's Standalone images' layers; the night's S2 image with the layer at 2 (build_disc.py --replace _BANKL.BIN):
+    standalone_battle.py S2 from power-on (battle 201 AI-led, real play), its win recorded (won flag 0x380 + its id and
+    the rounds at game state +0x120 + id); bank_battles_test.py (sh2emu, SYNTHETIC banks S1 and S2 with one battle id)
+    on each S2 layer in that run's end state"""
+    img2 = image_of(s.date, 'img_s2')
+    if not img2: return s.skip('bank battles', 'no image from img_s2')
+    import glob, shutil
+    layers = {}
+    for v in ('off', '1', '2'):
+        env = {'BANKS_DIR': os.path.join(s.dir, 'banks_' + v), 'BANKS_REF': ROOT, 'BANKS_NEW': os.path.join(s.tmp, 'no_copy'),
+               'BANKS_TMP': s.tmp}
+        for scen in ('S1', 'S2'):
+            if not s.run(f'layer {scen} {v}', py(DEC + 'banks_build.py', 'layer', '--scenario', scen, '--switches',
+                                                 '' if v == 'off' else 'BANK_BATTLES=' + v), env=env): return False
+        layers[v] = os.path.join(s.dir, 'banks_' + v, 'layer')
+    for scen, sub in (('s1', ''), ('s2', 'S2')):
+        night = glob.glob(os.path.join(NIGHTLY, s.date, 'img_' + scen, 'build_work', '*', 'banks', 'layer', sub, '_BANKL.BIN'))
+        mine = os.path.join(layers['off'], sub, '_BANKL.BIN')
+        if not night: s.skip(f'layer {scen.upper()} off identity', 'no layer in the night\'s img_' + scen); continue
+        same = open(night[0], 'rb').read() == open(mine, 'rb').read()
+        s.add(f'layer {scen.upper()} off identity', 'PASS' if same else 'FAIL',
+              'byte-identical to the image\'s layer' if same else 'differs from the image\'s layer ' + night[0])
+    prefix = os.path.join(s.tmp, 'img_s2bb', 'S2 bank battles')
+    os.makedirs(os.path.dirname(prefix), exist_ok=True)
+    if not s.run('image S2 with BANK_BATTLES=2', py('tools/disc/build_disc.py', img2, prefix, '--replace',
+                                                    '_BANKL.BIN=' + os.path.join(layers['2'], 'S2', '_BANKL.BIN'), '--no-repack')):
+        return False
+    run = os.path.join(s.dir, 'run_s2')
+    shutil.rmtree(run, ignore_errors=True)
+    s.run('standalone_battle S2 (BANK_BATTLES=2)', py('emu/standalone_battle.py', prefix + '.cue', 'S2', run, '--cart', 'none'),
+          ok=lambda o: (last_line(o).startswith('PASS'), ''))
+    end = os.path.join(run, 'battle_end.state')
+    if not os.path.isfile(end): return s.skip('the win recorded', 'no battle_end.state')
+    sys.path.insert(0, os.path.join(ROOT, 'emu'))
+    import state_patch as SP
+    b = SP.load_blob(end)
+    gs = int.from_bytes(SP.read(b, 0x0602A054, 4), 'big')
+    bid = int.from_bytes(SP.read(b, gs + 0x18, 2), 'big') & 0x7F
+    won = SP.read(b, 0x06030FA0 + ((0x380 + bid) >> 3), 1)[0] >> (bid & 7) & 1
+    rounds = SP.read(b, gs + 0x120 + bid, 1)[0]
+    s.add('the win recorded', 'PASS' if won and rounds else 'FAIL',
+          f'battle {bid}: won flag 0x{0x380 + bid:X} {won}, rounds table {rounds} (real play from power-on)')
+    for v in ('off', '1', '2'):
+        s.run(f'bank_battles_test {v}', py('emu/bank_battles_test.py', os.path.join(layers[v], 'S2'), end, '--expect', v),
+              ok=lambda o: (last_line(o).startswith('PASS'), ''))
+
+
 def step_all_report(s):
     sys.path.insert(0, os.path.join(ROOT, 'emu'))
     import alltest_summary
@@ -556,6 +611,7 @@ def run_step(date, name):
         elif name in ('img_s1', 'img_s2', 'img_s3'): step_image(s, 'definitive-' + name[-2:])
         elif name == 'img_pd': step_pd(s)
         elif name in ('play_s1', 'play_s2'): step_play(s, name[-2:].upper(), 'img_' + name[-2:])
+        elif name == 'bank_battles': step_bank_battles(s)
         elif name in ('story_s1', 'story_s2', 'story_s3'): step_story(s, name[-2:])
         elif name.startswith('all_build_'): step_all_build(s, 'all' if name.endswith('on') else 'base')
         elif name == 'all_report': step_all_report(s)
