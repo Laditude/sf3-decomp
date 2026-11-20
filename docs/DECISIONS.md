@@ -1,27 +1,201 @@
 # Decisions log
 
-The user's decisions and reports, quoted where the project's notes recorded them, with what each changed. Started
-19 Nov 2026 with the quotes moved out of `ENGINE_NOTES.md`, which now keeps engine facts only. Other decision records:
-`S2_BATTLE_RULES.md` section 8 (battle 69), `BUGS_AND_FIXES.md` and the question sheets.
+The one log of the user's decisions (the stock-take's overlap 7, `Work/runs/status_2026-11-19.md`): each decision
+quoted verbatim with its date and the question it answers, and what it changed. Grouped by topic, newest first within a
+topic. Started 19 Nov 2026 with the quotes moved out of `ENGINE_NOTES.md`; reorganised 20 Nov 2026.
 
-## 2026
+Where else decisions are recorded (these point here from now on; older entries stay where they are):
+- every question sheet's answers, verbatim: `Work/incoming/open_questions_2026-11-14/answers_N.md` (rounds 15-17) and the
+  archived sheets beside them (`open_questions_answers_N_archive.xlsx`, rounds 1-17);
+- the builder catalog's `x-decided` fields (one per item, `tools/builder/catalog/`);
+- topic docs with an answers section: `SYNC_BATTLES.md` (the Synchronology's battles and transitions, 11-19 Nov),
+  `SAVE_FORMAT.md` §9 (11 Nov), `SCENARIO_BANKS.md` §13.3 and §15, `PD_STANDALONE.md` §8-10, `MOD_IDEAS_2026-11-17.md`
+  §4 (18 Nov), `EXTENDED_SPECIALS.md` §8, `S2_BATTLE_RULES.md` §8 (battle 69), `BUGS_AND_FIXES.md` §9, `STRUCTURE.md` §9.
 
-- **26 Oct 2026, report: the game dropping to about 1 fps** after half an hour at 2x. Traced to the emulator session,
-  not the game (`tools/README.md`, run notes).
-- **3 Nov 2026, report: debug mode's text skip.** With debug mode on, R skips all conversation text and L turns that
-  off again; in battles it can crash while animations are processed. Kept in `ENGINE_NOTES.md` (scene files, "Pad")
-  as an observation, not yet traced in the code.
-- **12 Nov 2026, Ice Prison's freeze.** The user's belief that "the function is forced somewhere" was right: both ways
-  into the frozen-feet status pass it unconditionally (`ENGINE_NOTES.md`, "How Ice Prison (Keppyoudo, spell 68)
-  freezes feet in S3").
+A decision marked *(follow-up on the sheet)* came with a question back; the sheet row holds the reply.
+
+## Synchronology (the chronological cut)
+
+Earlier answers: `SYNC_BATTLES.md` (11, 18 and 19 Nov 2026); the plan and script:
+`Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-19.md`.
+
+- **20 Nov 2026, saving while a battle waits for its continuation** (the waterfall; question: go ahead with the compact
+  continuation record in the save, to be confirmed by measuring it?): "I guess this needs to be optional if we can't get
+  it within space limits. The split battle mechanic is one I'd like to use elsewhere, so optimizing and testing it would
+  be great." So: the compact record is built and measured; if it doesn't fit a build's save, saving while a battle waits
+  becomes an option (off where it doesn't fit). Split battles are a general mechanic, to be optimised and tested for
+  reuse, not a waterfall special case.
+- **20 Nov 2026, Medion's arrival** (it played nowhere after the 18-19 Nov answers; question: intended, or play it from
+  one side?): "Medion's arrival should play from his side, but can you confirm the start and end lines of that arrival
+  from his side?" *(follow-up on the sheet: S2 X5B210EV 0x8FC-0x90C proposed.)*
+- **20 Nov 2026, the "What a persistent lot..." scene** (confirm it is part B at region 3, flag 0x213; the text says
+  "-sweating-"): "I thought I read -fuming-, it's extremely likely to be the same line considering that's the only
+  difference." Confirmed: part B.
+- **20 Nov 2026, the 107 stage directions tied to skipped lines** (Medion's post-battle scene; question: mark any that
+  should stay?): "Flag changes must be retained, as must anything else that changes a variable in save data." The rule
+  for every skipped row: a row that writes a flag or any other saved variable stays; pure staging (camera, walks,
+  gestures) goes with its line.
+- **20 Nov 2026, the two chapter ends' order and saves** (questions: should S1's chapter end follow S1's scene 97
+  directly; one heal/save screen or one after each text?): "Once Synbios' scene blacks out, then Medion's post-battle
+  scene plays, then Synbios chapter end plays, then Medion's, the heal affects both, the save appears from Medion's
+  perspective only, then we continue with Medion to Stump." So: S1 scene 97 (fade out), S2 part D (Medion's scene from
+  Uryudo's line), S1's chapter-end text and flags, S2's, one heal for both forces, one save offer as Medion, then Stump.
+  Matches the order applied on 19 Nov, plus the heal of Synbios's force.
+- **20 Nov 2026, the ending film in the Synchronology**: "Only S3 ending FMV would be played during Synchronology
+  campaign." (Part of the films answer under "Campaigns, titles and films".)
+
+## Saves
+
+Earlier: `SAVE_FORMAT.md` §9 (11 Nov: the compact layout is a proposal; items, ids); the 14 Nov `x-decided` (one
+scenario uses S3's layout and word, built 18 Nov, `SCENARIO_BANKS.md` §13.3); round 16 (19 Nov, `answers_16.md`, "The
+unified Definitive save"): a Standalone's save carries to another Standalone, original saves converted on load, the
+Challenge Battles' file shared by all Definitive builds and shown as part of the save size.
+
+- **20 Nov 2026, Definitive saves look like original S3 saves** (question: leave it, a mark every Definitive file menu
+  checks, or a file name of their own?): "I think I said that they should use the same word, but I didn't realise what
+  that actually meant - each scenario save should use the original word if that doesn't affect compatibility,
+  especially if doing otherwise would change how scenario progression is handled compared to original standalone."
+  Revises the 14 Nov decision (S3's word for every scenario) toward each scenario's own word (S1 0xF310, S2 0xF321, S3
+  0xF331, PD 0xF332) where compatibility allows. *(follow-up on the sheet: the trade-offs and a proposal.)*
+- **20 Nov 2026, the PD Standalone and original S3 saves** (question: a mark to refuse original S3 saves, or accept
+  them?): "If there's no downside to accepting the files, then they should be accepted - let me know if there are issues
+  with that approach. The more compatbility, the better, I just don't want players loading their files and having the
+  game break." *(follow-up on the sheet: the downsides.)*
+
+## Campaigns, titles and films
+
+Earlier: the build names and the Campaign select (11, 14 and 15 Nov; `BUILDER_GUIDE.md`, `STRUCTURE.md`, the catalog's
+templates); each Standalone boots to its own title (14 Nov, `SCENARIO_BANKS.md` §13.3).
+
+- **20 Nov 2026, the Standalones' opening films and logo** (options: (a) the scenario's own film and logo, (b) S3's, (c)
+  no film): "1a - we will need to have the FMVs as their own section underneath Bugfixes in the builder, all optional
+  (or invalid if a single disc is linked and the FMV doesn't belong to that disc), with the opening randomly choosing
+  from any opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played
+  during Synchronology campaign." So: each Standalone plays its own film and logo (placed under S3's file ids on its
+  image, no engine change); the builder gets a films section below Bug fixes: every opening and ending film an option,
+  greyed out when its disc isn't linked; at boot the opening is picked at random among the selected openings.
+- **20 Nov 2026, S1/S2 combat voices for monsters that share an id with an S3 character** (options: no voice, keep the
+  borrowed voices, or other voices per monster): "We can't have mixed up voices, all voices need to be tied their
+  relevant character. What issues are there with approaching it directly?" So: no S1/S2 monster keeps an S3 character's
+  voice unless it is that character. *(follow-up on the sheet: the direct approach and its issues.)*
+- **20 Nov 2026, report: S2's Anafect chapter** (the save asked for "the Storich ruins through Anafect"): "I don't have
+  one on me, will find one. The Storich Ruins through to Anafect isn't a route - there are ruins outside Anafect, but
+  Storich isn't until the final chapter for Medion. Unless I'm misunderstanding" Right: the X5BTL227 rows are all in
+  Medion's Anafect chapter; the scene table's place names for its three battles were wrong (sheet row).
+
+## Premium Disc engine differences
+
+The list and addresses: `Work/analysis/pd_engine_differences_2026-11-17.md`. The question for each: the PD's behaviour
+or S3's in the Premium Disc Standalone and the PD content of the Definitive. Earlier: 17 Nov answers (Mode Select,
+"only Definitive Saves", the PD's own screens; `PD_STANDALONE.md` §8-9); 19 Nov difference 2 "Add as bugfix unless it
+causes issues in PD" (`FIX_TEXT_LAYER_ROWS`, catalog `pd-text-layer-rows`).
+
+- **20 Nov 2026, a principle (with difference 29):** "This is important, the PD may have dropped many small things due
+  to its limited scope, despite being mostly a copy of s3." Where the PD dropped something S3 had, S3's stays.
+- **20 Nov 2026, difference 1, a jingle over the music** (S3 ducks and fades back; the PD pauses and resumes): "PD's
+  behaviour".
+- **20 Nov 2026, difference 7, importing an earlier scenario's save** (the PD's way: copy only, no story set-up, for
+  the PD Standalone?): "1 yes".
+- **20 Nov 2026, difference 11, shadows hidden on tile attribute 9:** "Are terrain types another thing that need to be
+  extended to take into account certain differences? If attribute 9 is something else in the other discs compred to
+  PD, this should be restricted to the PD content (unless it appears to be a bug, not sure how the tiles visually
+  compare or compare in data terms" *(follow-up on the sheet.)*
+- **20 Nov 2026, difference 14, battle music by whose turn it is:** "S3's, character music needs to remain distinct".
+- **20 Nov 2026, difference 16, small menu images redrawn every pass:** "Seems like it would just take up cpu to do
+  this? Being drawn once doesn't seem to cause issues in other scenarios. Unless you can conceive of an issue or
+  benefit, stick with the s3 behaviour". S3's.
+- **20 Nov 2026, difference 21, Chant (spell 19):** "It's an unused spell, though it will be fixed and refined in a
+  spell mod. For now it's not a concern." S3's as built; Chant goes to the spell mod.
+- **20 Nov 2026, difference 27, big bosses' spacing:** "S3/standard behaviour, not PD. I believe this is only because of
+  the way the PD battle map is structured."
+- **20 Nov 2026, difference 28, big bosses' fixed combat camera:** "S3's, we want all camera angles available as the
+  models look fine from all to my eyes".
+- **20 Nov 2026, difference 29, falling weather particles (PARIN, BTLA8, KUNIEI):** "Keep falling weather particles."
+- **20 Nov 2026, difference 30, SD_30's green tint:** "Keep the s3 behaviour".
+- **20 Nov 2026, difference 31, the PD's per-battle tint table:** "I want to have all tints available for use in all
+  scenarios, if the table is able to take them all. So the PD added tints per battle but they weren't read by the
+  game?" *(follow-up on the sheet.)*
+- **20 Nov 2026, difference 33, the colour gradients:** "Keep S3 gradient".
+- **20 Nov 2026, difference 35, four enemies with party models (White Dragon, Edmund, Marky, Produn):** "All these
+  appear as enemies and join the force at some point. Their party models should be used." S3's.
+- **20 Nov 2026, difference 36, Thanatos's combat animation:** "Use S3's Thanatos".
+- **20 Nov 2026, difference 41, talking portraits open at once:** "3 on S3 is better than the 2 allowed on PD, go with
+  S3".
+- **20 Nov 2026, difference 43, starting levels:** "Who are character 4 and 6? The levels on the PD should remain level
+  10 Innovator/P2 class for all" *(follow-up on the sheet: the PD's table as read.)*
+- Asked back, no decision yet: differences 13 (background effect script) and 34 (Jane's aura, the Fortress Gate).
+
+## Bug fixes
+
+Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXES.md` §9.
+
+- **20 Nov 2026, the Saraband Prison fix's message** (question: approve the draft "Items that couldn't be carried /
+  were stored at headquarters", use the game's own line, or give your wording?): "\"It has been stored in headquarters\"
+  would suffice". The message (`data/text/added_lines.csv`, row `prison_hq`) becomes that one line.
+- **16 Nov 2026, the Saraband Prison glitch (FIX_PRISON_GLITCH).** "Overflow to HQ also": the victory slot's merge
+  (0x0605F1CC) also sets the flag of each prisoner it gives things back to, so his stash goes to HQ
+  (`BUGS_AND_FIXES.md` section 9; catalog `prison-glitch-fix`).
 - **12-13 Nov 2026, Freeze on terrain 10 (FIX_FREEZE_FEET).** 12 Nov: "Restore it anyway - terrain 10 is fine for this
   purpose": the option restoring S1's and S2's Freeze case was built. 13 Nov: "we don't associate freeze and terrain
   10 any more, that was a mistake": the option was removed from code, catalog and presets, and the planned tweak Snow
   Freeze replaces it. The research stays in `ENGINE_NOTES.md` ("Spell effects keyed by id"); the option's history is
   in `BUGS_AND_FIXES.md` section 9.
-- **16 Nov 2026, the Saraband Prison glitch (FIX_PRISON_GLITCH).** "Overflow to HQ also": the victory slot's merge
-  (0x0605F1CC) also sets the flag of each prisoner it gives things back to, so his stash goes to HQ
-  (`BUGS_AND_FIXES.md` section 9).
+- **12 Nov 2026, Ice Prison's freeze.** The user's belief that "the function is forced somewhere" was right: both ways
+  into the frozen-feet status pass it unconditionally (`ENGINE_NOTES.md`, "How Ice Prison (Keppyoudo, spell 68)
+  freezes feet in S3").
+
+## Builder
+
+- **20 Nov 2026, scene-file code-space bars** (question: show bars for the 7 scene files the Definitive's own fixes
+  fill too, or only those your extra choices touch?): "Add it to part of an expanded display, along with other items
+  that are lower probability of being useful to a person selecting mods, but they should still flag if filled." So: an
+  expanded (collapsed by default) part of the limits display holds the scene-file bars and other rarely needed limits;
+  any of them that fills up is flagged in the main view.
+- **20 Nov 2026, a films section below Bug fixes:** see "Campaigns, titles and films".
+
+## Extensions and Tweaks
+
+- **20 Nov 2026, the larger extended-specials list** (options: (a) with the RAM cartridge only, (b) names loaded when
+  needed, (c) shorter name storage): "RAM only versions are fine, 75 is enough for the basic extension. 120, 300 and 512
+  (or closest too) would be roughly the goal, but stray from those if it's more efficient.." So: the basic Extension
+  stays at 75 named specials past 255 (no cartridge); larger steps of about 120, 300 and 512 come as cartridge-only
+  builds, sized to what packs efficiently. Earlier: catalog `extended-specials` (16 Nov: "512 should be fine but higher
+  is good").
+- **20 Nov 2026, Gaiden banks** (per-scenario battle numbering; question: a bank each, one "Gaidens" bank, or a few?):
+  "All Gaidens can be grouped into one bank, but 3 banks would be the maximum I'd feasibly need - what do we lose/miss
+  the opportunity for by increasing to 3, and what advantage is there per bank added? Can we come back to this once I
+  understand a bit more" One bank is acceptable, three the most; not settled. *(follow-up on the sheet.)* Earlier: 19 Nov
+  "Build now for testing" and the breakpoint rule (`SCENARIO_BANKS.md` §15, `EXTENSION_LIMITS.md`).
+
+## Mods (templates)
+
+- **20 Nov 2026, the templates' ten open points:** "Will get to these when we've sorted all the extensions and QoL
+  stuff, so keep on sheet at bottom." Deferred; the row stays last on the sheet. Earlier: `MOD_IDEAS_2026-11-17.md` §4.
+
+## Platforms (native PC)
+
+The plan: `PC_NATIVE.md`. Earlier: 12 Nov (faithful first, Enhanced later with Godot), 17 Nov (leave it until the mods
+and QoL are in).
+
+- **20 Nov 2026, the plan's six questions:**
+  1. Platforms: "Windows/Linux priority is fine, Mac would be nice if not there's a viable alterantive to making it
+     compatible."
+  2. Libraries (SDL3, OpenGL, clang/LLVM): "Yeah, can we consider the virtues of each in this project and possibly a
+     choice between all?" *(follow-up on the sheet.)*
+  3. Route (the C compiled for PC, Saturn memory kept as it is, one compiler pass; our recompiler as the fallback):
+     "Recommendation sounds fine, would this be avoided/anything be lost if we did this in C++?" Route A accepted, B the
+     fallback. *(C++: follow-up on the sheet.)*
+  4. The faithful build's picture: "faithful - own resolution scaled up first, options for upscaling in a Graphics
+     section of the mod builder (probably near the bottom)".
+  5. Sound: "ideally 5, but if we can convert the music to another more universal format, is that necessary?" The
+     faithful synthesiser preferred. *(follow-up on the sheet.)*
+  6. When: "do it after the budget has reset on Monday." The spike (P0) starts after the weekly reset (Monday 23 Nov).
+- **20 Nov 2026, the other Saturn recompilation projects** (question: keep our route, or recompile our built images?):
+  "1 - if we keep our route and make sure the C is as good as it can get? Can you give me more info on this/what
+  changes/what outcomes?" *(follow-up on the sheet.)*
+
+## Documents and publishing
+
 - **19 Nov 2026, publishing `ENGINE_NOTES.md`.** The answers to the review's seven questions:
   1. "call it test saves": the user's first name in "<name>'s saves / states" became "the test saves", in the repo copy
      too.
@@ -38,3 +212,11 @@ The user's decisions and reports, quoted where the project's notes recorded them
      `BUILDING.md`, option designs to `BUGS_AND_FIXES.md`, compiler notes to `SCENE_COMPILER.md`, run logs to
      `S2_BATTLE_RULES.md` and `tools/README.md`, decisions here).
   7. "yes": the credits to Synival, SF3Tools and SF3Lib stay.
+
+## Reports (observations, not decisions)
+
+- **3 Nov 2026, debug mode's text skip.** With debug mode on, R skips all conversation text and L turns that off again;
+  in battles it can crash while animations are processed. Kept in `ENGINE_NOTES.md` (scene files, "Pad") as an
+  observation, not yet traced in the code.
+- **26 Oct 2026, the game dropping to about 1 fps** after half an hour at 2x. Traced to the emulator session, not the
+  game (`tools/README.md`, run notes).

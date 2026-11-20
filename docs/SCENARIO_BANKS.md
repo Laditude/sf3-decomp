@@ -533,6 +533,9 @@ they stay the same whatever the layer's code becomes.
 
 ### 13.3 Provisional choices (the user's to make)
 
+The user, 20 Nov 2026: each scenario's save should keep its original version word where compatibility allows
+(`docs/DECISIONS.md`, "Saves"); the 14 Nov choice below is under review on the sheet.
+
 1. **How Definitive S1 starts:** S3's boot, title, Gabriel's room, file menu and name entry (all three heroes are
    named), then S1's own new game (scene 38 entry 1, X1OP101) through a portal on S3's opening (0x2B) in the S3 bank
    file. The original S1 boots into its own title and file menu (S1 scenes 2-4).
@@ -1942,6 +1945,9 @@ for the same block. Its sizes are registered in `SAVE_FORMAT.md` §3.3 and in th
   battle (0) and failed, fixed as above (that run's states: battle 41, won flag set, rounds 4).
 
 ### 15.6 Open (the user's choices)
+
+The user, 20 Nov 2026 (one Gaiden bank acceptable, three the most; costs asked): `docs/DECISIONS.md`, "Extensions and
+Tweaks".
 
 1. **Gaidens: a bank each, or one bank for all?** (a) a bank each: 128 battles and 3,072 story flags each, 408 or 536 B
    of layer RAM and save each (ten Gaidens: about 4-5 KB, more than the layer has: its §8 levers or the cartridge);

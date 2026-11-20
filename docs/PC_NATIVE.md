@@ -144,6 +144,8 @@ The renderer and the synthesiser are the two big blocks. The rest is mechanical,
 
 ## 7. Questions for the user
 
+Answered 20 Nov 2026 (1, 3, 4, 6; 2, 5 and the C++ question followed up on the sheet): `docs/DECISIONS.md`, "Platforms".
+
 1. **Platforms:** Windows first, then Linux? macOS too? macOS rules out route A's 32-bit build.
 2. **Libraries:** may the PC version use SDL3, OpenGL and clang/LLVM (standard platform libraries, not game code)?
 3. **Route:** A (the C compiled for PC, memory kept as the Saturn's, one compiler pass) as recommended, with B (our own
