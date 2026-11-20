@@ -106,9 +106,11 @@ export function mountBars(root) {
 // ---- code space (16 Nov 2026): each engine part's room for code, like the bars above. The plan's code_space (catalog.py
 // code_space, estimated from data/codespace.json) gives every part (1ST, the X modules, the libraries, an EFFECT.BIN
 // block a switch touches): what the choices' code takes of the room the project's own C leaves free. The fullest four that
-// the choices change are shown; "Show all" opens every part. A part with no room is red and its tip names what to turn off
-// (the plan's warning for it); nothing is turned off for the player. (17 Nov 2026) Below them, in the same cells, the scene
-// files the choices add code to (the plan lists only those: none for most choices), the fullest four unless "Show all".
+// the choices change are shown; a part with no room is red and its tip names what to turn off (the plan's warning for it);
+// nothing is turned off for the player. (20 Nov 2026, the user: "Add it to part of an expanded display, along with other
+// items that are lower probability of being useful to a person selecting mods, but they should still flag if filled.")
+// Everything else - the other engine parts and the scene files the choices add code to (17 Nov 2026) - is in "More",
+// collapsed by default; one of them that is full is named in a red line outside it, which opens it.
 const CODE_FEW = 4;
 
 function codeCell(u, plan) {
@@ -135,7 +137,7 @@ function codeCell(u, plan) {
 }
 
 export function mountCodeBars(root) {
-  let all = pref.get('codeAll', false);
+  let more = pref.get('codeMore', false);         // "More": collapsed by default (20 Nov 2026)
   function render() {
     const plan = store.currentPlan();
     const cs = plan && plan.code_space;
@@ -151,12 +153,16 @@ export function mountCodeBars(root) {
       h('span', { class: 'small muted' }, t('ui.codespace.not_measured'))));
     const units = cs.units.filter(u => u.kind !== 'scene'), scenes = cs.units.filter(u => u.kind === 'scene');
     const touched = units.filter(u => u.touched), over = units.filter(u => u.fits === false);
-    const shown = all ? units : touched.slice(0, CODE_FEW);
-    const sShown = all ? scenes : scenes.slice(0, CODE_FEW), sOver = scenes.filter(u => u.fits === false);
+    const shown = touched.slice(0, CODE_FEW), rest = units.filter(u => !shown.includes(u));
+    const full = u => u.fits === false || (typeof u.fill === 'number' && u.fill >= 1);
+    const hidden = [...rest, ...scenes].filter(full);        // full parts in "More": flagged outside it
+    const sOver = scenes.filter(u => u.fits === false);
     const note = over.length ? t(over.length === 1 ? 'ui.codespace.n_parts_full_one' : 'ui.codespace.n_parts_full', { count: over.length })
       : touched.length ? t(touched.length === 1 ? 'ui.codespace.n_parts_changed_one' : 'ui.codespace.n_parts_changed', { count: touched.length })
       : t('ui.codespace.nothing_changed');
     const stale = (cs.stale || []).length;
+    const toggle = () => { more = !more; pref.set('codeMore', more); render(); };
+    const names = hidden.map(u => u.code || u.id);
     clear(root,
       h('div', { class: 'tcode-head' },
         h('span', { class: 'tcell-title' }, t('ui.codespace.code_space')),
@@ -166,17 +172,24 @@ export function mountCodeBars(root) {
             : `data/codespace.json, measured ${cs.made || '?'} (tools/decomp/codespace.py); the plan's code_space`),
         stale ? withTip(h('span', { class: 'badge warn small', tabindex: '0' }, t('ui.codespace.out_of_date')),
           t('ui.codespace.out_of_date_tip', { count: stale }), `stale: ${cs.stale.join(', ')}; python -I tools/decomp/codespace.py`) : null,
-        units.length > shown.length || scenes.length > sShown.length || all ? h('button', { class: 'linkbtn small', type: 'button', 'aria-expanded': String(all),
-          onclick: () => { all = !all; pref.set('codeAll', all); render(); } },
-          all ? t('ui.codespace.show_fewer') : t('ui.codespace.show_all', { count: units.length + scenes.length })) : null),
+        rest.length + scenes.length ? withTip(h('button', { class: 'linkbtn small', type: 'button', 'aria-expanded': String(more), onclick: toggle },
+          more ? t('ui.codespace.more_close') : t('ui.codespace.more_open', { count: rest.length + scenes.length })),
+          t('ui.codespace.more_tip'), `code_space: ${rest.length} other parts, ${scenes.length} scene files (pref codeMore)`) : null),
+      // a full part inside "More" is named here, open or not (the user: "they should still flag if filled")
+      hidden.length ? withTip(h('button', { class: 'linkbtn small tcode-flag', type: 'button', onclick: () => { if (!more) toggle(); } },
+        hidden.length === 1 ? t('ui.codespace.more_full_one', { names: names[0] }) : t('ui.codespace.more_full', { count: hidden.length, names: names.join(', ') })),
+        t('ui.codespace.more_full_tip'), `code_space units in More with fits false or fill >= 1: ${names.join(', ')}`) : null,
       shown.length ? h('div', { class: 'tbars tcode-cells' }, shown.map(u => codeCell(u, plan))) : null,
-      scenes.length ? h('div', { class: 'tcode-head tcode-sub' },
-        h('span', { class: 'tcell-title' }, t('ui.codespace.scene_files')),
-        withTip(h('span', { class: 'small tcode-note ' + (sOver.length ? 'tcode-bad' : 'muted'), tabindex: '0' },
-          sOver.length ? t(sOver.length === 1 ? 'ui.codespace.n_scenes_full_one' : 'ui.codespace.n_scenes_full', { count: sOver.length })
-            : t(scenes.length === 1 ? 'ui.codespace.n_scenes_changed_one' : 'ui.codespace.n_scenes_changed', { count: scenes.length })),
-          t('ui.codespace.scene_files_tip'), `the plan's code_space units of kind 'scene' (touched only; data/codespace.json, tools/decomp/codespace.py DISC/NAME)`)) : null,
-      sShown.length ? h('div', { class: 'tbars tcode-cells' }, sShown.map(u => codeCell(u, plan))) : null);
+      more ? h('div', { class: 'tcode-more' },
+        rest.length ? h('div', { class: 'tcode-head tcode-sub' }, h('span', { class: 'tcell-title' }, t('ui.codespace.other_parts'))) : null,
+        rest.length ? h('div', { class: 'tbars tcode-cells' }, rest.map(u => codeCell(u, plan))) : null,
+        scenes.length ? h('div', { class: 'tcode-head tcode-sub' },
+          h('span', { class: 'tcell-title' }, t('ui.codespace.scene_files')),
+          withTip(h('span', { class: 'small tcode-note ' + (sOver.length ? 'tcode-bad' : 'muted'), tabindex: '0' },
+            sOver.length ? t(sOver.length === 1 ? 'ui.codespace.n_scenes_full_one' : 'ui.codespace.n_scenes_full', { count: sOver.length })
+              : t(scenes.length === 1 ? 'ui.codespace.n_scenes_changed_one' : 'ui.codespace.n_scenes_changed', { count: scenes.length })),
+            t('ui.codespace.scene_files_tip'), `the plan's code_space units of kind 'scene' (touched only; data/codespace.json, tools/decomp/codespace.py DISC/NAME)`)) : null,
+        scenes.length ? h('div', { class: 'tbars tcode-cells' }, scenes.map(u => codeCell(u, plan))) : null) : null);
   }
   ['plan', 'catalog'].forEach(ev => store.on(ev, render));
   render();

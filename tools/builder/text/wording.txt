@@ -29,6 +29,8 @@ folder.core.campaigns.name	Campaigns
 folder.core.description	What every build has. Core is on by default and locked: you can open it and read about every item, and change the Options of an item that has some, but you cannot switch anything in it off. The one exception is Quality of life: on by default, but each item can be switched off.
 folder.core.extensions.description	Capacity extensions (a bigger item list, a longer character list). Hidden in the builder: the build turns on exactly the ones your chosen mods need, and the mod that needs one says why.
 folder.core.extensions.name	Extensions
+folder.core.films.description	The games' films: each disc's opening film, its Sega logo film and its ending film. All are optional, and a film whose disc isn't linked is shown greyed out. The films are read from your own discs when the build runs.\n\nThe title plays one of the openings you ticked, picked at random each time, and the same for the Sega logos; with none ticked, none plays. In the Synchronology only Scenario 3's ending film plays.
+folder.core.films.name	Films
 folder.core.name	Core
 folder.core.quality-of-life.description	Small changes that make the games nicer to play. Part of Core, but not locked: each is on by default and you can switch any of them off.
 folder.core.quality-of-life.ease-of-use.description	Changes that make the game easier in various ways, at the expense of balance. Unlike the rest of Quality of life they start off: tick the ones you want.
@@ -332,6 +334,22 @@ item.extended-specials.summary	Special attacks past the original 256, for the sp
 item.faster-auto-cursor.description	When a turn ends, the cursor flies to the next unit faster, and the enemy's target cursor hops between its choices with shorter pauses.
 item.faster-auto-cursor.name	Faster automatic cursor
 item.faster-auto-cursor.summary	The cursor moves faster when the game moves it for you.
+item.film-ending-s1.name	Scenario 1 ending films
+item.film-ending-s1.summary	Scenario 1's ending clips from your Scenario 1 disc, shown in its ending. Not in the Synchronology, where only Scenario 3's ending film plays.
+item.film-ending-s3.name	Scenario 3 ending film
+item.film-ending-s3.summary	Scenario 3's ending film from your Scenario 3 disc. The one ending film the Synchronology plays.
+item.film-logo-s1.name	Scenario 1 Sega logo film
+item.film-logo-s1.summary	The Sega logo film from your Scenario 1 disc, played before the opening (not on the first start after power-on). With more than one ticked, one is picked at random each time.
+item.film-logo-s2.name	Scenario 2 Sega logo film
+item.film-logo-s2.summary	The Sega logo film from your Scenario 2 disc, played before the opening (not on the first start after power-on). With more than one ticked, one is picked at random each time.
+item.film-logo-s3.name	Scenario 3 Sega logo film
+item.film-logo-s3.summary	The Sega logo film from your Scenario 3 disc, played before the opening (not on the first start after power-on). With more than one ticked, one is picked at random each time.
+item.film-opening-s1.name	Scenario 1 opening film
+item.film-opening-s1.summary	The opening film from your Scenario 1 disc, played before the title. With more than one opening ticked, one is picked at random each time.
+item.film-opening-s2.name	Scenario 2 opening film
+item.film-opening-s2.summary	The opening film from your Scenario 2 disc, played before the title. With more than one opening ticked, one is picked at random each time.
+item.film-opening-s3.name	Scenario 3 opening film
+item.film-opening-s3.summary	The opening film from your Scenario 3 disc, played before the title. With more than one opening ticked, one is picked at random each time.
 item.fire-thaw.changes	Every fire spell and fire special that hits a unit clears its frozen feet and shows the thaw message
 item.fire-thaw.description	A unit with frozen feet is thawed when Blaze, Inferno, Phoenix or any fire special hits it, always, whether or not Snow Freeze is on. The frozen feet are cleared and "'s frozen feet thaw!" is shown. No chance roll.\n\nFire is the element the game's own tables give: the spells of the fire element are Blaze, Inferno, Fire Breath, Acid Breath, Phoenix, Hell Dragon and Penn (the last four are mostly enemy spells; Acid Breath is fire in the data). The fire specials (fixed-damage specials of the fire element) are Heat Wave, After Burner, Dragon Breath, Lord Rush, Giga Wheel, Vortex, Sky Dance, Heavenly Fire and Dragon Snipe. A special thaws when it did damage.\n\nIt does not depend on the bug fix Blaze thaws frozen feet (the Blaze-only rule of Scenarios 1 and 2): Blaze is fire, so with both on a Blaze thaws once and shows the message once, and with Fire Thaw alone Blaze and every other fire hit thaw.
 item.fire-thaw.name	Fire thaws frozen feet
@@ -899,6 +917,9 @@ msg.build.disc_scene_files_one	{count} {disc} scene file
 msg.build.done_in_seconds_seconds_name_cue	Done in {seconds} seconds: {name}.cue
 msg.build.engine_parts	{count} engine parts
 msg.build.engine_parts_one	{count} engine part
+msg.build.films.one_of_kind_logo	This edition can play exactly one Sega logo film for now: tick one under Films (a random choice among several is built on the Definitive Standalones).
+msg.build.films.one_of_kind_opening	This edition can play exactly one opening film for now: tick one under Films (a random choice among several is built on the Definitive Standalones).
+msg.build.films.s3_ending_kept	This edition keeps Scenario 3's ending film for now: tick it under Films.
 msg.build.image_written_replaced_of_its_files	Image written: {replaced} of its {files} files replaced by the rebuilt ones.
 msg.build.label_hasn_t_been_compiled_on	{label} hasn't been compiled on this computer yet.
 msg.build.making_the_bestiary	Making the HQ Bestiary from your disc (its chapters, the screen, the bookcase).
@@ -1277,6 +1298,12 @@ ui.codespace.cell_tip	{unit} ({name}): your choices take about {taken} of the {s
 ui.codespace.cell_tip_untouched	{unit} ({name}): your choices change nothing in it. {spare} of its {room} room for code is free.
 ui.codespace.code_space	Code space
 ui.codespace.estimate_note	An estimate from measurements of the engine parts: the build has the final word.
+ui.codespace.more_close	Less
+ui.codespace.more_full	{count} full: {names} (in More)
+ui.codespace.more_full_one	Full: {names} (in More)
+ui.codespace.more_full_tip	A part under More has no room left for your choices. Open More to see it; its tip names what to turn off.
+ui.codespace.more_open	More ({count})
+ui.codespace.more_tip	The limits you rarely need while choosing mods: the other engine parts and the scene files your choices add code to. Any of them that is full is named above, even while this is closed.
 ui.codespace.n_parts_changed	Your choices add code to {count} engine parts.
 ui.codespace.n_parts_changed_one	Your choices add code to {count} engine part.
 ui.codespace.n_parts_full	{count} engine parts have no room for your choices.
@@ -1289,6 +1316,7 @@ ui.codespace.no_room	no room
 ui.codespace.no_room_tip	{unit} ({name}) has no room for all the code your choices add.
 ui.codespace.not_measured	No measurements, so the engine's code space can't be shown here. The build still checks it.
 ui.codespace.nothing_changed	Your choices change no engine part.
+ui.codespace.other_parts	Other engine parts
 ui.codespace.out_of_date	out of date
 ui.codespace.out_of_date_tip	The measurements of {count} engine parts are older than their code, so their figures may be off. The build still checks for itself.
 ui.codespace.relinked	checked during the build
@@ -1296,8 +1324,6 @@ ui.codespace.relinked_estimate_note	An estimate for this template's own layout: 
 ui.codespace.relinked_tip	This template lays the engine out afresh, and this copy of the builder has no measurement of that layout, so there are no bars. The build checks each engine part's room itself and, if one is full, stops and names what to turn off. Nothing is turned off for you.
 ui.codespace.scene_files	Scene files
 ui.codespace.scene_files_tip	A scene file (one place or event of the story) has its own room for code, like an engine part. Only the scene files your choices add code to are shown: for most choices there are none. An estimate from measurements of each file: the build has the final word.
-ui.codespace.show_all	Show all {count}
-ui.codespace.show_fewer	Show the fullest only
 ui.codespace.spare_used	spare used
 ui.codespace.the_spare_room_of_unit	the spare code room of {unit}
 ui.common.about	about
