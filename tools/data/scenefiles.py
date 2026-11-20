@@ -635,6 +635,7 @@ def rows_of(d):
 
 
 PLACE_TEXT = dict(S1=0x593, S2=0x1E5, S3=0x20A, PD=0x20B)    # the place names (text + location - 1)
+from place_fix import PLACE_FIX                           # the places the text names wrong (20 Nov 2026)
 
 
 class Scenes(ArrayTable):
@@ -668,7 +669,8 @@ class Scenes(ArrayTable):
     def info(self, d, i, rec):
         loc, x1, b, x5, mu, mpd, mode, ch = struct.unpack('>8H', rec)
         nm = lambda v: d.by_index.get(v, '') if v else ''
-        return dict(place=d.text(PLACE_TEXT[d.tag] + loc - 1) if loc else '', x1_name=nm(x1), x5_name=nm(x5),
+        place = d.text(PLACE_TEXT[d.tag] + loc - 1) if loc else ''
+        return dict(place=PLACE_FIX.get((d.tag, nm(x1)), place), x1_name=nm(x1), x5_name=nm(x5),
                     mpd_name=nm(mpd), chr_name=nm(ch))
 
 

@@ -42,6 +42,9 @@ BASE = {'S1': 0x0605F000, 'S2': 0x0605E000, 'S3': 0x0605E000, 'PD': 0x0605E000}
 # others their first bank), monster names, item names
 NAMES_AT = {'S1': 0x137, 'S2': 0x13A, 'S3': 0x13A, 'PD': 0x13A}
 PLACES_AT = {'S1': 0x593, 'S2': 0x1E5, 'S3': 0x20A, 'PD': 0x20B}
+import importlib.util as _ilu                                         # noqa: E402
+_sp = _ilu.spec_from_file_location('place_fix', os.path.join(ROOT, 'tools', 'data', 'place_fix.py'))
+PLACE_FIX = _ilu.module_from_spec(_sp); _sp.loader.exec_module(PLACE_FIX); PLACE_FIX = PLACE_FIX.PLACE_FIX
 MONSTERS_AT = {'S1': 0x44A, 'S2': 0x5FB, 'S3': 0x648, 'PD': 0x539}
 ITEMS_AT = {'S1': 0x34A, 'S2': 0x4FB, 'S3': 0x51C, 'PD': 0x40D}
 NOTE_NO_C = "(this scene file's code is not read: the decomp has no C for it (the port did not carry it: a bank with its own layout); the scene's lines follow in text-bank order)"
@@ -268,6 +271,10 @@ class Disc:
         if r is None: return f'scene {row}'
         key = ('place', row)
         if key in self.cache: return self.cache[key]
+        fix = PLACE_FIX.get((self.tag, r.get('x1_name')))          # the user's names by the maps (20 Nov 2026)
+        if fix:
+            self.cache[key] = fix
+            return fix
         s = self.place_bank if self.place_bank is not None else self.x5(row)
         i = PLACES_AT[self.tag] + row
         out = None

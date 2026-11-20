@@ -378,7 +378,7 @@ cast at 0x06062110, has no rows: its end mark is all it has).
   of the scene led to. `exit`: the way out the field takes (its exits, the scene's exit requests; a battle's 1 won, 2
   lost, 62 egress); 63 any.
 - `x1`, `x5`, `mpd`, `chr`, `map1-4`, `chr1-4`: the disc's file ids (directory indexes; info columns name the files).
-- `music`: music ids (`MUSIC_AUDIT.md`). `location`: the place name, text `PLACE + location - 1` of every bank.
+- `music`: music ids (`MUSIC_AUDIT.md`). `location`: the place name, text `PLACE + location - 1` of every bank. S2's rows 33-35 (battles 227-229, whose text names Storich and Aspia Castle) are named by their maps instead (`tools/data/place_fix.py`, 20 Nov 2026): Ruins outside Anafect, Anafect West Plains, Edmund's Camp; the disc's text is unchanged.
 - `battle`: the battle id (won: flag 0x380 + id). `mode`: game state +0x103 (1-3 fronts, 4 extra monster sets).
 - Message ids (`talk.action` 0x100-0xFFFF, `place_names.message`, `shop_calls.first_line` / `first_label`): the
   row's dialogue bank (`scenes.x5`). Flags (`condition`, `flag`, `guard`, the battle `param` of flags 0x8 / 0x2000):
