@@ -26,8 +26,21 @@ CHRONO = 'chrono cut 11 Nov'
 ANS = 'the user, 18 Nov 2026'
 ANS2 = 'the user, 19 Nov 2026'
 REVIEW = 'review: stage direction tied to a skipped line'
+RETAINED = 'kept although its stretch is dropped: writes saved state (the user, 20 Nov 2026)'
+ANS3 = 'the user, 20 Nov 2026'
 COMPACT = 'compact continuation (to build)'
 STATE = re.compile(r'^(Flag 0x[0-9A-F]+ (set|cleared)|Music: |\(next scene set|.*\b(joins|leaves the force|receives the)\b)')
+
+
+# 20 Nov 2026 (the user): "Flag changes must be retained, as must anything else that changes a variable in save data."
+# A row that writes saved state (a flag, a join, a level-up, an item, gold, a record) is never dropped with a skipped
+# line; only pure staging goes with it. STAGING lists the staging a skipped line takes with it, by what the generated
+# text says; a row matching neither (an opaque call, an object script) is kept, as it may write something.
+SAVED = re.compile(r'^(Flag 0x[0-9A-F]+ (set|cleared)|.*\b(joins|leaves the force|receives the)\b|'
+                   r'.*_(flag_(set|clear)|join|field_levelup|levelup|unit_slot_param)\b.*)')
+STAGING = re.compile(r'^(\(waits for |.* (faces|nods|reacts|shakes head|turns to|hops|idles|walk animation|follows|'
+                     r'moves fast|moves at walking pace|stands at|performs move script|leaves the shot)\b|'
+                     r'.* face each other|.*: balloon |.* -> \()')
 
 
 def norm(t):
@@ -134,6 +147,9 @@ class Plan:
                 if r2.get('type') == 'Line' and f'{tag}:{(r2.get("bank") or "").replace(".BIN", "")}:{r2.get("msg")}' == q:
                     r2['notes'] = f'Quoted: "{text}"'
             if notes and not r2.get('notes'): r2['notes'] = notes
+            if plays == 'skip' and r2.get('type') == 'Direction' and SAVED.match(r2.get('text') or ''):
+                r2['plays'] = ''                                 # writes saved state: retained (the user, 20 Nov 2026)
+                r2['notes'] = (r2['notes'] + '; ' if r2.get('notes') else '') + RETAINED
             self.sh.add(r2, sc.place)
 
     def mark(self, rid, text):
@@ -263,8 +279,11 @@ def switching_point(p):
     p.note("Rules applied (18 and 19 Nov): a Line of S2's scene whose text is the same as a line of S1 scene 71 above is "
            "skipped (18 Nov), and so are Medion's silent \"...\" beats and the differently worded lines before 0x93B (19 Nov: "
            "\"skip these\"). S2-only lines from 0x93B on play. A skipped line's own camera and walk moves go with it (19 Nov: "
-           "\"go without it\"): the staging rows between the previous line and a skipped line (not flags, music, sound or "
-           "scene changes, which stay) are skipped too, each marked in Notes \"" + REVIEW + "\" for a case-by-case check. "
+           "\"go without it\"): the staging rows between the previous line and a skipped line (camera, walks, faces, gestures; "
+           "not music, sound or scene changes, which stay) are skipped too, each marked in Notes \"" + REVIEW + "\" for a case-by-case check. "
+           "20 Nov: \"Flag changes must be retained, as must anything else that changes a variable in save data\": a row that "
+           "writes a flag, a join, a level-up or any saved variable is never skipped, in a dropped stretch either, and a row "
+           "that is not plain staging (an opaque call, an object script) stays too. "
            "The scene's first line (0x920) keeps the scene set-up rows before it.", tag='S2', src=ANS2)
     KEEP = re.compile(r'^(Cast:|Music|Sound|Jingle|Flag |\(next scene|Fade|Screen tint|Pause \d+f$)')
     sk = []
@@ -284,8 +303,9 @@ def switching_point(p):
         k = i - 1
         while k >= 0 and s83.rows[post + k].get('type') != 'Line':
             q = s83.rows[post + k]
-            if q.get('type') == 'Direction' and int(q.get('depth') or 0) == int(r.get('depth') or 0) and not STATE.match(q.get('text') or '') \
-                    and not KEEP.match(q.get('text') or ''):
+            if q.get('type') == 'Direction' and int(q.get('depth') or 0) == int(r.get('depth') or 0) \
+                    and STAGING.match(q.get('text') or '') and not SAVED.match(q.get('text') or '') \
+                    and not STATE.match(q.get('text') or '') and not KEEP.match(q.get('text') or ''):
                 st[k] = 'skip'; tied.add(k)
             k -= 1
     n_tied = len(tied)
@@ -449,15 +469,16 @@ def waterfall(p):
     p.put('S2', 102, d_other, ce2[0] - 1)
     p.row('Chapter end', 'CHAPTER END, S1\'s own (chapter 3): its three summary windows and flags play here, after S2\'s '
           'scene (19 Nov: "play S1 chapter end and then S2 chapter end text afterwards"; all chapter-end flags keep their '
-          'function)', tag='S1', call='chapter end', args='summary 0x8AC-0x8AE; heal; save', src=ANS2)
+          'function)', tag='S1', call='chapter end', args='summary 0x8AC-0x8AE; heal and save once, below', src=ANS2)
     p.put('S1', 97, ce1[0], ce1[1])
     p.row('Chapter end', 'CHAPTER END, S2\'s own (after battle 10): its summary window and flags play next', tag='S2',
-          call='chapter end', args='summary 0x93E; heal; save', src=ANS2)
+          call='chapter end', args='summary 0x93E; heal and save once, below', src=ANS2)
     p.put('S2', 102, ce2[0], ce2[1])
-    p.row('Chapter end', 'SAVE OPTION for Medion: the chapter-end screen (the force healed, saving offered: flag 0x119) '
-          'is offered once here, to Medion\'s force, who then goes on to Stump (19 Nov)', tag='S2', who='Medion',
-          call='chapter end', args='heal; save', src=ANS2, notes='Both chapter ends above set flag 0x119 (as the '
-          'originals do): ' + p.question(2))
+    p.row('Chapter end', 'HEAL AND SAVE OPTION: once for both chapter ends (20 Nov: "the heal affects both, the save appears '
+          'from Medion\'s perspective only"): the chapter-end screen heals both forces (Synbios\'s and Medion\'s) and offers '
+          'the save as Medion (flag 0x119); Medion\'s force then goes on to Stump', tag='S2', who='Medion',
+          call='chapter end', args='heal: both forces; save: as Medion', src=ANS3, notes='Both chapter ends above set flag '
+          '0x119 (as the originals do): ' + p.question(2))
     p.put('S1', 97, ce1[1] + 1, 'last', plays='skip',
           why='S1\'s own exit 1 (Aspia HQ): not followed now; S1 resumes there later (its resume point above).')
     p.put('S2', 102, ce2[1] + 1, s102.block(d_other))
