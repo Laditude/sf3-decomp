@@ -43,6 +43,11 @@ STAGING = re.compile(r'^(\(waits for |.* (faces|nods|reacts|shakes head|turns to
                      r'.* face each other|.*: balloon |.* -> \()')
 
 
+# 20 Nov 2026 (the user): "Music and sound change should also be cut if they're after the specified line." Music, sound and
+# jingle rows go with a cut or skipped line just like staging (rows that write saved state still play, as above).
+AUDIO = re.compile(r'^(Music|Sound|Jingle)')
+
+
 def norm(t):
     return re.sub(r'\s+', ' ', re.sub(r'\{[^}]*\}', '', t or '')).strip().lower()
 
@@ -280,12 +285,13 @@ def switching_point(p):
            "skipped (18 Nov), and so are Medion's silent \"...\" beats and the differently worded lines before 0x93B (19 Nov: "
            "\"skip these\"). S2-only lines from 0x93B on play. A skipped line's own camera and walk moves go with it (19 Nov: "
            "\"go without it\"): the staging rows between the previous line and a skipped line (camera, walks, faces, gestures; "
-           "not music, sound or scene changes, which stay) are skipped too, each marked in Notes \"" + REVIEW + "\" for a case-by-case check. "
+           "and, 20 Nov, music and sound changes; not scene changes, which stay) are skipped too, each marked in Notes \"" + REVIEW + "\" for a case-by-case check. "
            "20 Nov: \"Flag changes must be retained, as must anything else that changes a variable in save data\": a row that "
            "writes a flag, a join, a level-up or any saved variable is never skipped, in a dropped stretch either, and a row "
-           "that is not plain staging (an opaque call, an object script) stays too. "
+           "that is not plain staging (an opaque call, an object script) stays too. Also 20 Nov: \"Music and sound change should "
+           "also be cut if they're after the specified line.\" So music, sound and jingle rows go with a cut line like staging. "
            "The scene's first line (0x920) keeps the scene set-up rows before it.", tag='S2', src=ANS2)
-    KEEP = re.compile(r'^(Cast:|Music|Sound|Jingle|Flag |\(next scene|Fade|Screen tint|Pause \d+f$)')
+    KEEP = re.compile(r'^(Cast:|Flag |\(next scene|Fade|Screen tint|Pause \d+f$)')
     sk = []
     for r in s83.rows[post:last + 1]:
         v = ''
@@ -304,8 +310,8 @@ def switching_point(p):
         while k >= 0 and s83.rows[post + k].get('type') != 'Line':
             q = s83.rows[post + k]
             if q.get('type') == 'Direction' and int(q.get('depth') or 0) == int(r.get('depth') or 0) \
-                    and STAGING.match(q.get('text') or '') and not SAVED.match(q.get('text') or '') \
-                    and not STATE.match(q.get('text') or '') and not KEEP.match(q.get('text') or ''):
+                    and (STAGING.match(q.get('text') or '') or AUDIO.match(q.get('text') or '')) \
+                    and not SAVED.match(q.get('text') or '') and not KEEP.match(q.get('text') or ''):
                 st[k] = 'skip'; tied.add(k)
             k -= 1
     n_tied = len(tied)
@@ -492,8 +498,8 @@ QUESTIONS = [  # (section, item, scenario, known, assumption, questions)
     ('Switching point', 'Stage directions tied to skipped lines (S2 scene 83, entry 2)', 'S2',
      'Answered 19 Nov: Medion\'s silent "..." beats and the differently worded lines before 0x93B are skipped; a skipped '
      'line\'s camera and walk moves go with it, but "you won\'t be able to tell whose line the stage direction relates '
-     'to". The plan takes the staging rows between the previous line and a skipped line as tied to it (flags, music, '
-     'sound, pauses and the scene change stay). Each is marked in Notes: "' + REVIEW + '".',
+     'to". The plan takes the staging rows between the previous line and a skipped line as tied to it (flags, '
+     'pauses and the scene change stay; music and sound go with the line, 20 Nov). Each is marked in Notes: "' + REVIEW + '".',
      'The preceding rows are tied to the line they lead into. The scene\'s first line (0x920) keeps the set-up rows '
      'before it.',
      '1. Go through the marked rows (filter the Notes column) and tell me which to keep. Rows of the same kind that you '
