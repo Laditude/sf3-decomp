@@ -16,6 +16,7 @@ export const store = {
   template: null,         // the chosen template's id
   disabledBy: {},         // template id -> [Core's unlocked mod ids switched off]
   enabledBy: {},          // template id -> [mod ids on]
+  seenBy: {},             // template id -> [its defaults this choice has taken in] (20 Nov 2026)
   targetBy: {},           // template id -> the target chosen (none, cart, emulator)
   saveTargetBy: {},       // template id -> where it saves (internal, external)
   modSettings: {},        // mod id -> {setting: value}
@@ -58,6 +59,7 @@ export const store = {
     const hidden = id => !!(this.item(id) && this.item(id).developer && !this.showDeveloper());
     this.template = this.item(saved) && this.item(saved).kind === 'template' && !hidden(saved) ? saved : first && first.id;
     this.enabledBy = renamed(sel.enabled_by_template || sel.enabled_by_edition || sel.enabled_by_preset);
+    this.seenBy = renamed(sel.defaults_seen_by_template);
     this.disabledBy = renamed(sel.disabled_by_template);
     this.targetBy = renamed(sel.target_by_template || sel.target_by_edition || sel.target_by_preset);
     this.saveTargetBy = renamed(sel.save_target_by_template || sel.save_target_by_edition || sel.save_target_by_preset);
@@ -73,6 +75,10 @@ export const store = {
     const p = this.templateItem();
     if (!p) return [];
     if (!this.enabledBy[p.id]) this.enabledBy[p.id] = [...(p.defaults || [])];
+    // (20 Nov 2026) a default the template gained after this choice was saved (the Films) comes on once; a default the
+    // player turned off stays off
+    const seen = this.seenBy[p.id] || (this.seenBy[p.id] = []);
+    for (const d of p.defaults || []) if (!seen.includes(d)) { seen.push(d); if (!this.enabledBy[p.id].includes(d)) this.enabledBy[p.id].push(d); }
     return this.enabledBy[p.id];
   },
   // Core's unlocked items (Quality of life): on by default, the player can switch each off; the ones switched off are kept per template
@@ -98,7 +104,7 @@ export const store = {
     const p = this.templateItem();
     if (this.isOptionalCore(id)) return !!p && p.accepts !== 'none' && !this.why(id) && !this.notLinked(id) && !this.autoOff(id) && !this.disabled().includes(id);
     if (this.isCore(id) && !this.isBuiltIn(id)) { const pl = this.currentPlan(); return !!(pl && pl.on.includes(id)); }
-    return this.isBuiltIn(id) || (!!p && ((p.includes || []).includes(id) || (p.accepts !== 'none' && this.enabled().includes(id) && !this.why(id))));
+    return this.isBuiltIn(id) || (!!p && ((p.includes || []).includes(id) || (p.accepts !== 'none' && this.enabled().includes(id) && !this.why(id) && !this.notLinked(id))));
   },
   isLocked(id) { const p = this.templateItem(); return this.isBuiltIn(id) || this.isCore(id) || (!!p && (p.includes || []).includes(id)); },
   // why the chosen template can't take this mod (from the plan), or ''
@@ -169,6 +175,7 @@ export const store = {
     const p = this.templateItem();
     if (!p) return;
     this.enabledBy[p.id] = [...(p.defaults || [])];
+    this.seenBy[p.id] = [...(p.defaults || [])];
     this.disabledBy[p.id] = [];
     this.changed();
   },
@@ -226,7 +233,7 @@ export const store = {
   },
 
   persist: debounce(function () {
-    store.settings.selection = { template: store.template, enabled_by_template: store.enabledBy, disabled_by_template: store.disabledBy, settings: store.modSettings,
+    store.settings.selection = { template: store.template, enabled_by_template: store.enabledBy, defaults_seen_by_template: store.seenBy, disabled_by_template: store.disabledBy, settings: store.modSettings,
                                  target_by_template: store.targetBy, save_target_by_template: store.saveTargetBy };
     api.saveSettings({ selection: store.settings.selection }).catch(() => {});
   }, 400),

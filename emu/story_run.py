@@ -201,15 +201,17 @@ def main():
             press = 0 if m == SELECT_Q[a.scenario] else 8             # B (Saturn A) = Yes, A (Saturn B) = No
             h.buttons = {press} if f % 40 in range(20, 24) else set()
             if press == 0 and f % 40 == 23: chosen = chosen or f
-        elif dream:                                                   # Start: the name entry's Done
+        elif dream or (a.standalone and sc is not None and 2 <= sc <= 4):   # Start: the name entry's Done (20 Nov 2026: a
+            # Standalone's own title, file menu and name entry, scenes 2-4 on its bank's table, take the same input)
             h.buttons = {0} if f % 40 in range(20, 24) else {3} if f % 120 in range(80, 84) else set()
         else:
             h.buttons = {3} if f > 900 and f % 120 in range(60, 64) else set()
         h.buttons = gabriel_no(h.buttons)
         h.run(1); f += 1
         if a.vanilla and not a.standalone and dream and not chosen and sc not in (None, 1): chosen = f   # left Gabriel's room
-        if a.standalone and not chosen and h.r32(TABLE) not in NOT_BANK and 0x06000000 <= h.r32(TABLE) < 0x06100000:
-            chosen = f                                                # the scenario's own first scene: its bank's table
+        if a.standalone and not chosen and h.r32(TABLE) not in NOT_BANK and 0x06000000 <= h.r32(TABLE) < 0x06100000                 and sc is not None and sc > 4:
+            chosen = f                                                # the scenario's own first scene: its bank's table,
+            # past its own title's scenes (20 Nov 2026: the layer boots into the bank, so the table is in from power-on)
         if chosen and f - chosen > (10 if a.standalone else 600): break   # Gabriel's room has faded out
     if not chosen: say('new game not reached (the bank\'s scene table never came in)' if a.standalone else 'scenario select not reached'); return
     if a.standalone:
