@@ -378,7 +378,7 @@ banks without an image. The text is English (the JP banks' base font draws ASCII
 
 | Key | Bank | Id | Switch | Status | Text |
 |---|---|---|---|---|---|
-| `prison_hq` | S2 X5BTL211 (the port's `_2T02CA`; battles 211, 212, 221, 226) | 0x9B0 | `FIX_PRISON_GLITCH` | **draft** (17 Nov 2026) | Items that couldn't be carried / were stored at headquarters (the game's term: S2 X52BALJI 0x9B0 "It shall be stored at headquarters") |
+| `prison_hq` | S2 X5BTL211 (the port's `_2T02CA`; battles 211, 212, 221, 226) | 0x9B0 | `FIX_PRISON_GLITCH` | final (the user's wording, 20 Nov 2026) | It has been stored in headquarters (the game's term: S2 X52BALJI 0x9B0 "It shall be stored at headquarters"); was a draft until 20 Nov |
 
 ## 8. Open points
 
