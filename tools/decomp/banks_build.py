@@ -134,7 +134,10 @@ SCENARIOS = {
                                # X002's start scenes (banks.h BANK_TITLE_SCENE, BANK_NEW_GAME_SCENE): the PD X002's
                                # pool words of x002_main's boot (0x0602C79C: 27, S3 0) and export 10 (0x0602BBB4: 14,
                                # S3 0x2B), read from the player's disc into the relinked X002
-                               scenes={'BANK_TITLE_SCENE': 0x0602C964, 'BANK_NEW_GAME_SCENE': 0x0602BBFC})),
+                               scenes={'BANK_TITLE_SCENE': 0x0602C964, 'BANK_NEW_GAME_SCENE': 0x0602BBFC}),
+               # the PD's behaviour the user chose for its content (20 Nov 2026, banks.h): differences 1 and 7; the
+               # place names from 0x20B as the PD's text has them (pd_base.TEXT_OWN)
+               defines=['-DBANK_PD_MUSIC_PAUSE=1', '-DBANK_PD_IMPORT=1', '-DBANK_PLACE_MSG=0x20B']),
 }
 SCEN, SC = 'S1', SCENARIOS['S1']
 # The specials block (OPT_EXTENDED_SPECIALS, docs/EXTENDED_SPECIALS.md 3.5, phase 7; 16 Nov 2026): tools/data/
@@ -365,6 +368,7 @@ def set_opt_flags(options, scenario):
             sys.exit('WIDE_MONSTER_IDS: the PD Standalone carries no monster bank file yet (S1 and S2 do: MBANK_ID); its '
                      'file 1186, the default MON_BANK_FILE, is the layer')
         OPT_FLAGS += f' -DMON_BANK_FILE={MBANK_ID}'
+    OPT_FLAGS = ' '.join([OPT_FLAGS] + [f for f in SCENARIOS[scenario].get('defines', []) if f not in OPT_FLAGS.split()])
 
 
 def spbk_on():

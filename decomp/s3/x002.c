@@ -1490,7 +1490,9 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
  *  - F330: flag bytes as F320, all 60 characters, S3's battle-won flags (0x3D1-0x3F7) cleared; flag 0x162
  *  - another: -1
  * then characters 7, 31 and 32 are in force 3 (32's AI flag cleared), 42 leaves with flag 0x81B, and characters 0-39
- * are healed to full HP on side 0 (flag 0xE00 + id set for each that was down). Returns 0 or -1 */
+ * are healed to full HP on side 0 (flag 0xE00 + id set for each that was down). Returns 0 or -1.
+ * With banks.h BANK_PD_IMPORT (the PD Standalone; the user, 20 Nov 2026, difference 7), the Premium Disc's: F330 copies
+ * flag bytes 0-0x1FF and characters 0-58, clears no battle-won flag, and nothing is put in force 3 or leaves */
 ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
 {
     u8 *g = buf + 12, *r;
@@ -1538,19 +1540,26 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
         for (i = 0; i < 60; i++) x002_friend_set(31, i, 0);
         x002_flag_set_stub(0x161);
     } else if (v == 0xF330) {
-        x002_copy(FLAGS, buf + 0x1AC, 20, 0);
-        x002_copy(FLAGS + 0x20, buf + 0x1CC, 0x160, 0);
-        x002_copy((u8 *)CHAR_REC(0), buf + 0x35D8, 60 * 0xB0, 0);
-        for (i = 81; i <= 119; i++) x002_flag_clear_stub(0x380 + i);
+        if (BANK_PD_IMPORT) {                   /* (banks.h) the PD's: copied, no set-up (PD 0x0602B668) */
+            x002_copy(FLAGS, buf + 0x1AC, 0x200, 0);
+            x002_copy((u8 *)CHAR_REC(0), buf + 0x35D8, 59 * 0xB0, 0);
+        } else {
+            x002_copy(FLAGS, buf + 0x1AC, 20, 0);
+            x002_copy(FLAGS + 0x20, buf + 0x1CC, 0x160, 0);
+            x002_copy((u8 *)CHAR_REC(0), buf + 0x35D8, 60 * 0xB0, 0);
+            for (i = 81; i <= 119; i++) x002_flag_clear_stub(0x380 + i);
+        }
         x002_flag_set_stub(0x162);
     } else {
         ret = -1;
     }
-    x002_nibble_set(7 * 4, 3);
-    x002_nibble_set(31 * 4, 3);
-    x002_nibble_set(32 * 4, 3);
+    if (!BANK_PD_IMPORT) {
+        x002_nibble_set(7 * 4, 3);
+        x002_nibble_set(31 * 4, 3);
+        x002_nibble_set(32 * 4, 3);
+    }
     x002_record(32)[0x96] = 0;
-    if (x002_flag_stub(0x81B)) x002_nibble_set(42 * 4, 0);
+    if (!BANK_PD_IMPORT && x002_flag_stub(0x81B)) x002_nibble_set(42 * 4, 0);
     for (i = 0; i < 40; i++) {
         r = x002_record(i);
         if (*(s16 *)(r + 0x82) <= 0) x002_flag_set_stub(0xE00 + i);
