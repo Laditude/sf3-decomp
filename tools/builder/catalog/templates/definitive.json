@@ -12,10 +12,15 @@
   ],
   "accepts": "all",
   "excludes": [
-    "pd-text"
+    "pd-text",
+    "film-ending-s1"
   ],
   "includes": [],
-  "defaults": [],
+  "defaults": [
+    "film-opening-s3",
+    "film-logo-s3",
+    "film-ending-s3"
+  ],
   "targets": [
     "none",
     "cart",

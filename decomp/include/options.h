@@ -647,4 +647,64 @@
 #define OPT_FIX_PRISON_GLITCH 0
 #endif
 
+/* The films (the builder's Films section, below Bug fixes; the user, 20 Nov 2026: "we will need to have the FMVs as
+ * their own section underneath Bugfixes in the builder, all optional ..., with the opening randomly choosing from any
+ * opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played during
+ * Synchronology campaign."). Each FILM_* switch is one film of one disc, read from the player's disc at build time;
+ * no C tests them: the image step places the files (tools/disc/films.py, tools/decomp/banks_build.py image). Catalog
+ * core/films/. OPT_FILM_PICK is set by the build itself (never a catalog item) when the openings or the logos chosen are
+ * not exactly one each: X002's opening (x002_opening) then picks one of FILM_OPEN_ID0.. / FILM_LOGO_ID0.. (FILM_OPEN_N,
+ * FILM_LOGO_N of them, up to 3; 0: none played) at random */
+#ifndef OPT_FILM_OPEN_S1
+#define OPT_FILM_OPEN_S1 0
+#endif
+#ifndef OPT_FILM_OPEN_S2
+#define OPT_FILM_OPEN_S2 0
+#endif
+#ifndef OPT_FILM_OPEN_S3
+#define OPT_FILM_OPEN_S3 0
+#endif
+#ifndef OPT_FILM_LOGO_S1
+#define OPT_FILM_LOGO_S1 0
+#endif
+#ifndef OPT_FILM_LOGO_S2
+#define OPT_FILM_LOGO_S2 0
+#endif
+#ifndef OPT_FILM_LOGO_S3
+#define OPT_FILM_LOGO_S3 0
+#endif
+#ifndef OPT_FILM_END_S1
+#define OPT_FILM_END_S1 0
+#endif
+#ifndef OPT_FILM_END_S3
+#define OPT_FILM_END_S3 0
+#endif
+#ifndef OPT_FILM_PICK
+#define OPT_FILM_PICK 0
+#endif
+#ifndef FILM_OPEN_N
+#define FILM_OPEN_N 1
+#endif
+#ifndef FILM_OPEN_ID0
+#define FILM_OPEN_ID0 0xC8
+#endif
+#ifndef FILM_OPEN_ID1
+#define FILM_OPEN_ID1 0xC8
+#endif
+#ifndef FILM_OPEN_ID2
+#define FILM_OPEN_ID2 0xC8
+#endif
+#ifndef FILM_LOGO_N
+#define FILM_LOGO_N 1
+#endif
+#ifndef FILM_LOGO_ID0
+#define FILM_LOGO_ID0 0x1AD
+#endif
+#ifndef FILM_LOGO_ID1
+#define FILM_LOGO_ID1 0x1AD
+#endif
+#ifndef FILM_LOGO_ID2
+#define FILM_LOGO_ID2 0x1AD
+#endif
+
 #endif

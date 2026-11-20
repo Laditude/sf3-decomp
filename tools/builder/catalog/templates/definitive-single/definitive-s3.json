@@ -27,7 +27,11 @@
   ],
   "target": "none",
   "includes": [],
-  "defaults": [],
+  "defaults": [
+    "film-opening-s3",
+    "film-logo-s3",
+    "film-ending-s3"
+  ],
   "recipe": "definitive-s3",
   "output_name": "SF3Sync Definitive Standalone (Scenario 3)",
   "limits": [

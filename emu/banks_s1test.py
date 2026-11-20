@@ -38,6 +38,7 @@ GS, FIELD, TABLE = 0x0602A054, 0x0602A06C, 0x06030260
 S3_TABLE = 0x0602F7D0
 NOT_S1 = {0, S3_TABLE, 0x027E0000}             # the scene tables of S3: X002's own; SF3X's copy in the cartridge
 STILL = 3000                                   # frames the picture may stay the same (a stop)
+TITLE_LAST = 4                                 # S1's and S2's title scenes: 2 X1OPMOV, 3 (S1 X1LOGO), 4 X1DREAM
 SEED = b'\x12\x34\x56\x78'
 CARTS = {'none': 'None', '4mb': 'Extended RAM (4MB)'}
 MASK = [(0x06030C50, 4),                       # the game state's version word (see above)
@@ -74,7 +75,9 @@ def boot(a):
     g, raw, stall, inbank, last, k, still, lastpic = 0, None, 0, None, None, 0, 0, None
     for f in range(a.frames):
         w = where(h)
-        if inbank is None and w and w[0] not in NOT_S1: inbank = f
+        # in the scenario's game: its bank's table and past its title scenes (20 Nov 2026: a Definitive Standalone boots into
+        # its bank, its title 2.1, file menu and X1DREAM 4 on the bank's table; before, S3's title on S3's table)
+        if inbank is None and w and w[0] not in NOT_S1 and w[1] > TITLE_LAST: inbank = f
         h.buttons = {PAD['B']} if g % 20 in range(10, 13) else set()
         if inbank is None and g > 900 and g % 120 in range(60, 64): h.buttons = h.buttons | {PAD['START']}
         if f < a.quiet: h.buttons = set()      # --quiet: the JP BIOS opens its CD player on a press in its intro
@@ -108,6 +111,11 @@ def boot(a):
     lines.append(f'end at frame {f}: {where(h)}; in a bank from frame {inbank}')
     open(os.path.join(out, 'boot.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
     print(lines[-1])
+
+
+def own_title(w):
+    """(20 Nov 2026) a Definitive Standalone's own title flow: its bank's table, scenes 2-4 (X1OPMOV, S1's X1LOGO, X1DREAM)"""
+    return bool(w) and w[0] not in NOT_S1 and 2 <= w[1] <= TITLE_LAST
 
 
 def request(h, scene, entry=0):
@@ -537,15 +545,15 @@ def save(a):
         for f in range(6000):
             run(1)
             w = where(h)
-            if w and w[0] == 0x0602F7D0 and w[1] == 0:       # X002 again, S3's boot rows: the intro and title
-                w0 = f; break
+            if w and ((w[0] == 0x0602F7D0 and w[1] == 0) or own_title(w)):   # S3's boot rows (the intro and title), or
+                w0 = f; break                                                # (20 Nov 2026) the scenario's own title
         state(f'after the reset ({w0} frames)'); shot('title')
     else:
         press('RIGHT', 20); press('B', 30); shot('no')       # No: the church's quit
         for f in range(3000):                                # the quit: the warp 0x309, the portal to bank 0
             run(1, ('B',) if f % 40 in range(20, 23) else ())
             w = where(h)
-            if w and w[1] == 1 and w[0] == 0x0602F7D0:
+            if w and ((w[1] == 1 and w[0] == 0x0602F7D0) or own_title(w)):
                 w0 = f; break
         state(f'after "No" ({w0} frames)'); shot('title')
     open(os.path.join(out, 'title.state'), 'wb').write(h.state_bytes())
@@ -562,6 +570,9 @@ def save(a):
         elif sc == (1, 1):                                   # his file menu: Continue, the record
             if menu is None: menu = f; shot('file_menu')
             b = ('B',) if (f - menu) % 150 in range(100, 103) else ()
+        elif w and own_title(w):                             # (20 Nov 2026) the scenario's own: X1DREAM's lines (4), the
+            if sc[0] == 3 and menu is None: menu = f; shot('file_menu')   # title (2: Start), its file menu (3: Continue,
+            b = ('START',) if sc[0] == 2 and f % 120 in range(60, 63) else ('B',) if f % 150 in range(100, 103) else ()
         else:
             b = ()
         run(1, b)

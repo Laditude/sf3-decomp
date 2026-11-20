@@ -57,7 +57,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked',
-          'multi_campaign', 'default', 'standalone_of', 'text_choice'}
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials')  # what a mod can say it adds (an Extension's auto rule names one)
 FOLDER_FILE = 'folder.json'
@@ -316,7 +316,8 @@ def load():
         idx = option_tests()
         for m in items.values():
             for o in m['switches'] + [v['switch'] for v in (m.get('setting_switches') or {}).values() if isinstance(v, dict)]:
-                if o in opts and idx is not None and not option_index.tested(idx, o):
+                # (the films' FILM_* switches: the image step places the files, tools/disc/films.py; no C tests them)
+                if o in opts and idx is not None and not option_index.tested(idx, o) and not o.startswith('FILM_'):
                     problems.append(f'{m["_file"]}: switch {o} is tested by no C, so it changes nothing')
     cat = Catalog(items, folders, problems)
     for m in items.values():
@@ -410,6 +411,10 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append(f'adds: the list of what it adds ({", ".join(ADDS)})')
     if 'needs_linked' in m and (not is_mod or m['needs_linked'] not in LINKS):
         e.append(f'needs_linked: one of {", ".join(LINKS)} (the mod shows only when that disc or the patch folder is linked)')
+    # (20 Nov 2026, the Films section: "invalid if ... the FMV doesn't belong to that disc") shown_unlinked: the mod is
+    # still shown when its needs_linked isn't linked, greyed out and not selectable, instead of left out
+    if 'shown_unlinked' in m and (not is_mod or not isinstance(m['shown_unlinked'], bool) or 'needs_linked' not in m):
+        e.append('shown_unlinked: true or false, on a mod with needs_linked')
     if 'multi_campaign' in m and (not is_mod or not isinstance(m['multi_campaign'], bool)):
         e.append('multi_campaign: true or false, on a mod')
     if 'default' in m and (not is_template(m) or not isinstance(m['default'], bool)):
@@ -491,7 +496,7 @@ def normalise(m, fpath, user=False):
               'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds'):
         m.setdefault(k, [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
-    m.setdefault('multi_campaign', False); m.setdefault('needs_linked', None)
+    m.setdefault('multi_campaign', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
     m.setdefault('target_notes', {})
     if m['kind'] == 'mod':
         m.setdefault('adds_characters', 0)
@@ -1361,8 +1366,11 @@ def standalone_problems(cat):
     out = []
     for m in cat.items.values():
         if m['kind'] != 'template' or not m.get('standalone_of') or m['standalone_of'] not in cat.items: continue
-        mine = set(template_switches(cat, m['id']))
-        theirs = {o for i in default_on(cat, campaign_of(cat, m)) for o in item_switches(cat.items[i])}
+        # (20 Nov 2026) the films are the disc's own, not the campaign's: a standalone plays its own scenario's, the
+        # all-in-one its (the user: "Only S3 ending FMV would be played during Synchronology campaign")
+        own = lambda sw: {o for o in sw if not o.startswith('FILM_')}
+        mine = own(template_switches(cat, m['id']))
+        theirs = own(o for i in default_on(cat, campaign_of(cat, m)) for o in item_switches(cat.items[i]))
         if mine != theirs:
             out.append(f'{m["_file"]}: its default switches are not {m["standalone_of"]}\'s {"/".join(m["scenarios"])} '
                        f'campaign\'s: only here {", ".join(sorted(mine - theirs)) or "-"}; only there '

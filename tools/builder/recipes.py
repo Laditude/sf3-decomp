@@ -402,6 +402,10 @@ def s3_base_run(job, plan, ctx):
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
         for name, path in build_bestiary(job, plan['switches'], work, cue, merged):
             extra += ['--file', f'{name}={path}']
+        # the films (20 Nov 2026): one opening and one logo in S3's places, from the linked disc they belong to
+        if any(o.split('=')[0] in films_mod().SWITCHES for o in plan['switches']):
+            f_rep, _, _ = films_mod().placement(plan['switches'], os.path.join(work, 'films'), linked_discs(ctx.get('discs')))
+            for name, path in f_rep.items(): extra += ['--file', f'{name}={path}']
         snd = sorted(o for o in plan['switches'] if o.startswith('FIX_SND_') and '=' not in o)
         if snd:
             job.say(wording.t('msg.build.building_the_sound_driver_with_count' if len(snd) != 1 else 'msg.build.building_the_sound_driver_with_count_one', count=len(snd)))
@@ -436,10 +440,31 @@ def switchless_mods(plan):
             if m and m['kind'] == 'mod' and not m['switches']]
 
 
+def films_mod():
+    """tools/disc/films.py (the films: which switch is which disc's film, where a build puts it)"""
+    d = app_paths.repo_path('tools', 'disc')
+    if d and d not in sys.path: sys.path.insert(0, d)
+    import films
+    return films
+
+
+def s3_films_check(plan):
+    """(20 Nov 2026) the films a Scenario 3 recipe can't place yet: it puts one opening and one logo in S3's places (any
+    linked disc's) but has no random pick (X002's OPT_FILM_PICK is built on the Definitive Standalones S1 / S2), no
+    'none', and keeps S3's ending film"""
+    sw = plan.get('switches') or []
+    if not any(s.split('=')[0] in films_mod().SWITCHES for s in sw): return []    # (a build with no Films section)
+    f, out = films_mod(), []
+    if len(f.chosen(sw, 'opening')) != 1: out.append(wording.t('msg.build.films.one_of_kind_opening'))
+    if len(f.chosen(sw, 'logo')) != 1: out.append(wording.t('msg.build.films.one_of_kind_logo'))
+    if 'FILM_END_S3' not in sw: out.append(wording.t('msg.build.films.s3_ending_kept'))
+    return out
+
+
 def definitive_s3_check(plan):
     out = s3_base_check(plan)
     if out: return out
-    return switchless_mods(plan)
+    return switchless_mods(plan) + s3_films_check(plan)
 
 
 # ---------------------------------------------------------------------------------------------------------------

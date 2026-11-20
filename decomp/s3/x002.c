@@ -1307,6 +1307,14 @@ ORIG(0x0602D1A8) s32 x002_opening_task(void)
 #define s1st_dma         CALLF(FN1ST(0x0600DEDC), void, (u32, u32, u32, s32))
 #define movie            CALLF(0x06037000, void, (s32, s32))     /* file 0x1CC's entry: a movie */
 
+#if OPT_FILM_PICK
+/* OPT_FILM_PICK (options.h; the builder's Films section, 20 Nov 2026): the opening films and the Sega logo films the
+ * build placed (tools/disc/films.py: the first in S3's place 0xC8 / 0x1AD, the others at their own file ids), one of
+ * each picked at random every time the title routine runs (1ST's random number, 0 .. n-1); none placed: none played.
+ * (In the code, no table: the packed build takes no data outside the functions) */
+#define film_pick(n, a, b, c) ({ s32 k_ = (n) > 1 ? CALLF(FN1ST(0x060137BC), s32, (s32))(n) : 0;                                  k_ == 0 ? (a) : k_ == 1 ? (b) : (c); })
+#endif
+
 /* export 71: the opening: the movie player (0x1CC) to 0x06037000; unless the debug byte 0x060214D0 is set, movies
  * 0x1AD (not on the first run: 0x06036654) and 0xC8 between fades; then file 0x191 to VDP2 RAM, the opening task,
  * sound 39, the scene file loaded; the 0x120 bytes at 0x060FFCC0 kept across it. Returns 0 */
@@ -1328,8 +1336,13 @@ ORIG(0x0602D1D0) s32 x002_opening(void)
         CALLF(FN1ST(0x0600C90C), void, (void))();
         s1st_load_wait();
         s1st_fade_in(115, 1);
+#if OPT_FILM_PICK
+        if (*(s32 *)0x06036654 && FILM_LOGO_N) movie(film_pick(FILM_LOGO_N, FILM_LOGO_ID0, FILM_LOGO_ID1, FILM_LOGO_ID2), 0);
+        if (FILM_OPEN_N) movie(film_pick(FILM_OPEN_N, FILM_OPEN_ID0, FILM_OPEN_ID1, FILM_OPEN_ID2), -1);
+#else
         if (*(s32 *)0x06036654) movie(0x1AD, 0);
         movie(0xC8, -1);
+#endif
         s1st_fade_white(115, 30);
     }
     *(s32 *)0x06036654 = 1;

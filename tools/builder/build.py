@@ -35,7 +35,10 @@ def main():
         if slot not in ('S1', 'S2', 'S3', 'PD') or not path: ap.error(f'--disc {d}: SLOT=IMAGE')
         s['discs'][slot] = os.path.abspath(path)
     if a.out: s['output_dir'] = os.path.abspath(a.out)
-    sel = {'template': a.template, 'enabled': a.enable, 'disabled': a.disable}
+    # the template's defaults (its "defaults": the Films, 20 Nov 2026), as the page starts a template with them
+    tm = server.get_catalog().items.get(a.template) or {}
+    enabled = [i for i in list(tm.get('defaults') or []) + a.enable if i not in a.disable]
+    sel = {'template': a.template, 'enabled': list(dict.fromkeys(enabled)), 'disabled': a.disable}
     plan = server.make_plan(sel, s)
     if plan.get('template') != a.template: sys.exit(f'{a.template}: no such template')
     print(f'template {plan["template"]} (recipe {plan.get("recipe")}), {len(plan["switches"])} switches: {",".join(plan["switches"])}')

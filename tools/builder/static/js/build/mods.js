@@ -44,7 +44,8 @@ export function mountMods(page) {
 
   const hiddenDev = m => m.developer && !store.showDeveloper();
   const hiddenAway = m => m.kind === 'mod' && !!store.why(m.id) && !showAway();
-  const hiddenUnlinked = m => m.kind === 'mod' && store.notLinked(m.id);
+  // (20 Nov 2026) a mod with shown_unlinked (the Films) stays in the tree when its disc isn't linked: greyed, not selectable
+  const hiddenUnlinked = m => m.kind === 'mod' && store.notLinked(m.id) && !m.shown_unlinked;
   const usable = m => m.kind === 'mod' && !store.isExtension(m.id) && !hiddenDev(m) && !hiddenAway(m) && !hiddenUnlinked(m);
 
   function sectionNode(name) { return store.catalog.tree.find(n => n.type === 'folder' && n.name === name); }
@@ -128,7 +129,7 @@ export function mountMods(page) {
     if (store.isExtension(m.id)) return [store.isOn(m.id) ? 'auto: on' : 'auto: off', 'auto'];
     if (store.isCore(m.id)) return ['locked', 'locked'];
     if (store.autoOff(m.id)) return [t('ui.mods.auto_off'), 'auto'];
-    if (store.why(m.id)) return ['n/a', 'off'];
+    if (store.why(m.id) || store.notLinked(m.id)) return ['n/a', 'off'];
     if (store.isLocked(m.id)) return ['locked', 'locked'];
     return store.isOn(m.id) ? [t('ui.mods.on'), 'on'] : [t('ui.common.off'), 'off'];
   };
@@ -158,7 +159,7 @@ export function mountMods(page) {
         h('div', { class: 'wt-c wt-st', role: 'gridcell' }, on ? icon('check', 'st st-ok') : null)), r.comp.what, r.comp.name);
     }
     const m = r.m, isOn = store.isOn(m.id), locked = store.isLocked(m.id) || m.built_in;
-    const dim = !store.accepts() || !!store.why(m.id) || m.built_in;
+    const dim = !store.accepts() || !!store.why(m.id) || m.built_in || store.notLinked(m.id);
     const [txt, tone] = selText(r), st = statusOf(m.id);
     const auto = store.isExtension(m.id) ? store.autoReason(m.id) : store.autoOff(m.id);
     const input = h('input', { type: 'checkbox', checked: isOn, disabled: locked || dim || !!store.autoOff(m.id), tabindex: '-1',

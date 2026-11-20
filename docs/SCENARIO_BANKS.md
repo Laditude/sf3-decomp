@@ -546,7 +546,7 @@ The user, 20 Nov 2026: each scenario's save should keep its original version wor
 3. **Characters 21-59** keep what S3's new game gave them (as SF3X); none is in S1's force.
 
 **Choice 1 decided (14 Nov 2026, the templates' `x-decided`): each standalone boots to its own title. What that needs
-(18 Nov 2026, read from the S1 and S2 discs' X002; nothing built yet, one question open):**
+(18 Nov 2026, read from the S1 and S2 discs' X002; built 20 Nov 2026 behind a switch, see below):**
 - *The engine numbers* (ENGINE_NOTES, "S1's and S2's boot, new game, title return and title routine"): S1's and S2's
   X002 boot to scene 2 entry 1 (X1OPMOV, their title), S3's to 0.1; their new game goes to 0x26.1 / 0x2E.1 (S3's 0x2B.4);
   their title return (warp 0x309) to 4.2 (X1DREAM's "quit" lines and logo, then 2.1), S3's to 1.2.
@@ -559,7 +559,47 @@ The user, 20 Nov 2026: each scenario's save should keep its original version wor
   own export 71 plays S1's F3.CPK and SEGALOGO.CPK and S1's LOGO.SPR, S2's its F32OP.CPK, SEGALOGO.CPK (the same bytes as
   S3's) and LOGO.SPR (each disc's LOGO.SPR is its own; all three 143,360 bytes). Options: (a) the scenario's own files
   under S3's ids on its image (no engine change; S3's films and logo are used nowhere else on these images); (b) S3's, as
-  the engine plays them now; (c) no film.
+  the engine plays them now; (c) no film. *Decided 20 Nov 2026 (`DECISIONS.md`, "Campaigns, titles and films"): (a), and the films a section
+  of the builder: below.*
+- *Built 20 Nov 2026, behind `BANKS_OWN_TITLE=1` (tools/decomp/banks_build.py `own_title_wanted`; in the run's flags as
+  `-DBANK_OWN_TITLE=1`, so every stage's stamp says which boot it was built for):* the layer boots into the scenario's
+  bank (`-DBANK_BOOT`), the relinked X002 boots to the scene its disc's X002 names (`BANK_TITLE_SCENE`, read from S1
+  0x0602A848 / S2 0x0602C308: 2), the bank file's portals are 0x2B (armed) -> its new game and 1 -> 4.2 (S2's 2 and 3 to
+  bank 0 dropped), and the image takes the scenario's LOGO.SPR. **Not the default yet**, because of what the builder
+  images showed (Work/analysis/standalone_titles_2026-11-20/; `boot_check --scene 2 --cart none` passes on both, about
+  1,050 frames):
+  - *S1:* its film, then its title (2.1); Start goes to 4.1 (X1DREAM entry 1, S1's file menu), which stops for good in a
+    CD read (1ST's load queue: S1's file 0xA5, FURIN2.MPD, read by its own id at byte 0x1C000 to address 0, so the
+    image's 0xA5, S3's CBW07.CHP; the master CPU in GFS at 0x0601B3B6, no game frame for 3,000 frames). X1DREAM's file
+    menu loads S1's X032 and X033 (S1 files 0x161, 0x162) to 0x06088000 / 0x06078000 and calls them by S1's export
+    addresses (0x06088120, 0x06088084, 0x06088078, 0x06088048, 0x060880CC): S3's X032 has other code there. Its port
+    to S3's X032 (as S3's Gabriel's room drives it) is the work left.
+  - *S2:* its film, its title ("PRESS START BUTTON"), its file menu (4.1, the old wizard's room), Begin, the name entry,
+    X002's new game (43.4) and the bank's portal to 46.1, then 47.1 (the ship) with the player in control: the flow
+    works, but the name entry's window is drawn as scattered wrong tiles over the lower half of the room (frame 5,000:
+    `s2/f5000.png`); not traced yet.
+  The default (no `BANKS_OWN_TITLE`) stays as before: S3's title, Gabriel's room, file menu and name entry, then the
+  bank's new game through the S3 bank file's portal; the films chosen still play there (below).
+- *The films (20 Nov 2026, the builder's Films section, catalog `core/films/`; tools/disc/films.py):* each film one item,
+  read from the player's disc at build time: the openings (S1 F3.CPK, S2 F32OP.CPK, S3 F33OP.CPK), the Sega logo films
+  (each disc's SEGALOGO.CPK) and the endings (S1 END01-END33.CPK: planned; S3 F33ED.CPK). The first opening chosen goes in
+  S3's place F33OP.CPK (0xC8), the first logo in SEGALOGO.CPK (0x1AD): with one of each the engine plays them as it is.
+  More than one (or none): X002 is built with `OPT_FILM_PICK` and the ids (`FILM_OPEN_ID0..2`, `FILM_LOGO_ID0..2`; the
+  further films at 1202 on, `banks_build.FILM_ID`, after the specials block's and the monster bank's ids), and its
+  opening (x002_opening) picks one of each with 1ST's random number (0x060137BC) every time it runs; none: none plays.
+  Proof on the builder images (`films` folders there): the Standalone S1 with its own opening only plays S1's F3.CPK from
+  0xC8 (fire, the burning figure at frame 3,000); the S1 image with S1's and S3's openings and logos picked the film at
+  1202 (S3's F33OP.CPK, as `_FOPEN2.CPK`) on its first power-on (other pictures at the same frames, the S3 logo scene at
+  3,000). In an emulator a power-on always takes the same pick (the random number's state starts the same); on a Saturn
+  the CD's timing varies it, and each later run of the title routine draws again. The Synchronology plays only S3's
+  ending film (the user, 20 Nov 2026): its template leaves `film-ending-s1` out.
+  The default builds with the films (`build.py definitive-s1` / `definitive-s2 --force`, 20 Nov 2026, the templates'
+  defaults: the scenario's own opening and logo; 48 and 57 minutes with three builds side by side; no cartridge): power-on
+  plays the scenario's opening from 0xC8 before S3's title (S1's burning figure at frame 3,000, `s1_default_films`),
+  `boot_check --cart none` PASS (the title after about 1,110 frames), and `banks_s1test boot` (real input) goes S3's title,
+  Gabriel's room, the new game (43.4) and the bank's portal into S1 38.1 (frame 5,353), 39.1, 40.1 / S2 46.1 (5,360),
+  47.1, as on 18 Nov.
+
 - *S2's title, ported 18 Nov 2026:* the port had skipped S2's rows 2-3 (X1OPMOV), whose text bank is X5JINMEI;
   `text_blocks` now lists them beside 4-6 and the port was made again (Work/port/S2bank: the new file `_2S01FC.BIN`,
   rows 2 and 3, the ids after it one higher; `PORT_S2.md` 2.2). S2's scene build compiles it (30 of 33 functions C, the

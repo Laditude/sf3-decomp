@@ -4806,3 +4806,11 @@ All three then load LOGO.SPR to 0x25C30000 and play sound 39. S1's X1DREAM at en
 leaving lines 0x97E-0x980 and the end logo, then goes to 2.1 (S2's not read). Each disc's LOGO.SPR is its own (143,360 bytes
 each); S2's SEGALOGO.CPK is byte-identical to S3's, S1's is another (1,424,496 bytes). What this means for the
 Definitive Standalones' own titles: `SCENARIO_BANKS.md` 13.3.
+
+The films on each disc (read 20 Nov 2026; tools/disc/films.py `list`; file id, bytes): S1 (MK-81383) F3.CPK 0x9B
+27,426,580, SEGALOGO.CPK 0x127 1,424,496, END01-END33.CPK 0x78-0x98 (X1ENDING's clips: a table of (file id, parameter)
+pairs ended by -1, 32 entries); S2 (GS-9188) F32OP.CPK 0x83 24,029,784, SEGALOGO.CPK 0x130 623,320, no ending film; S3
+(GS-9203) F33OP.CPK 0xC8 27,917,508, F33ED.CPK 0xC7 170,921,984 (the ending), SEGALOGO.CPK 0x1AD 623,320; the PD (6106979)
+F31OP.CPK, F32OP.CPK and F33OP.CPK (the three openings' sizes), TITLE.CPK, SF3F_A/B.CPK, TAKAHASI/2/3.CPK, CFA/B/C.CPK,
+VALK.CPK, SEGALOGO.CPK 623,320. Export 71 plays its two films by file id only, so another disc's film in S3's place (or a
+film at another id, X002's OPT_FILM_PICK) plays on S3's engine as it is.

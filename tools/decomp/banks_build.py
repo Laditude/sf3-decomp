@@ -104,9 +104,11 @@ NEW_FILES = ['_BANKL.BIN', '_BANK0.BIN', '_BANK1.BIN', '_S1X033.BIN', '_S1X022.B
 SCENARIOS = {
     # reuse_more (16 Nov 2026): the kinds of S3 places its files also take when the switches add files (added_files):
     # S1 the X5 text places, as S2 always does (the directory's room, SCENARIO_BANKS.md 13.9)
+    # title (20 Nov 2026, the own title: SCENARIO_BANKS.md 13.3): the disc's X002 base and the pool word of x002_main's
+    # boot scene (S1 0x0602A848, S2 0x0602C308: 2, X1OPMOV), read into the relinked X002 as BANK_TITLE_SCENE (as the PD's)
     'S1': dict(port='S1bank', bd='_SB0000.BIN', bank=1, pre='_S1', ver_at=0x06078308, gold_at=0x060782B0,
                first=(0, 1, 1, 0), reuse=(1,), reuse_more=(3,), out='bankfiles', new_files=NEW_FILES,
-               battles=dict(x017=0x0608E680, own_code=True, rules=1)),
+               battles=dict(x017=0x0608E680, own_code=True, rules=1), title=(0x06028800, 0x0602A848)),
     # 12 Nov 2026 (session 6): S2's battle builds (X019, X007 with its HUD and sprite-set tables and the battle block,
     # X014, X017, X023; S2's own ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP, FACE64M.DAT, BTLENKEI.DAT by swaps). Its rules flag
     # (BANK_BT_S2_RULES): no S3 boss barrier by class id (X013), and S2's special cases of battles 68-77 (0fdae9a, battle
@@ -117,7 +119,7 @@ SCENARIOS = {
                first=(20, 2, 2, 0), reuse=(1, 3, 7), out='bankfiles_S2',
                new_files=['_BANKL.BIN', '_BANK0.BIN', '_BANK2.BIN', '_S2X033.BIN', '_S2X022.BIN',
                           '_S2X019.BIN', '_S2X007.BIN', '_S2X014.BIN', '_S2X017.BIN', '_S2F64M.DAT', '_S2X023.BIN'],
-               battles=dict(x017=0x0608E8B0, own_code=False, rules=4 | 8)),
+               battles=dict(x017=0x0608E8B0, own_code=False, rules=4 | 8), title=(0x0602A000, 0x0602C308)),
     # 16 Nov 2026: the Definitive Standalone: Premium Disc (docs/PD_STANDALONE.md, phase 1), an image of the PD disc alone:
     # no S3 file. `standalone`: the S3-layout originals made from the PD (pd_base.py make; BUILD_ORIGINALS of the 1ST and
     # relink builds), the switch-on builds' own folder under Work/banks (they are built over other originals than S1's and
@@ -154,6 +156,13 @@ SPBK_ID = FIRST_NEW + max(len(SCENARIOS[s]['new_files']) for s in ('S1', 'S2')) 
 # flags and stamps). The PD Standalone doesn't carry it yet
 MBANK = '_MBANK.BIN'
 MBANK_ID = SPBK_ID + 1                                                               # 1201
+# The films (20 Nov 2026, the builder's Films section; tools/disc/films.py): the first opening and logo chosen go in S3's
+# places (F33OP.CPK, SEGALOGO.CPK), any further ones at the ids from FILM_ID (the same in both images), which X002's
+# random pick (OPT_FILM_PICK, its ids in the flags) names
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+import films
+FILM_ID = MBANK_ID + 1                                                               # 1202 (films.FIRST_ID)
+assert FILM_ID == films.FIRST_ID
 # S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
 # path) loads by number (x046.c), and the text banks the boot loads (`never` in plan)
 REUSE_MORE_NEVER = ('X5KANSHO.BIN',)
@@ -368,7 +377,28 @@ def set_opt_flags(options, scenario):
             sys.exit('WIDE_MONSTER_IDS: the PD Standalone carries no monster bank file yet (S1 and S2 do: MBANK_ID); its '
                      'file 1186, the default MON_BANK_FILE, is the layer')
         OPT_FLAGS += f' -DMON_BANK_FILE={MBANK_ID}'
+    # the films (20 Nov 2026): X002's random pick when the openings or logos chosen aren't exactly one each (films.py),
+    # its ids in the flags so every stage's stamp carries them. The PD Standalone places no films yet
     OPT_FLAGS = ' '.join([OPT_FLAGS] + [f for f in SCENARIOS[scenario].get('defines', []) if f not in OPT_FLAGS.split()])
+    if 'standalone' not in SCENARIOS[scenario] and '-DOPT_FILM_PICK=' not in OPT_FLAGS:
+        OPT_FLAGS = ' '.join([OPT_FLAGS] + films.pick_flags(on_switches(), FILM_ID))
+    # the own title (BANKS_OWN_TITLE=1, 20 Nov 2026; not the default yet: SCENARIO_BANKS.md 13.3): in the flags, so every
+    # stage's stamp says which boot it was built for
+    if own_title_wanted(scenario) and '-DBANK_OWN_TITLE=1' not in OPT_FLAGS:
+        OPT_FLAGS += ' -DBANK_OWN_TITLE=1'
+
+
+def own_title_wanted(scenario):
+    """BANKS_OWN_TITLE=1: S1 / S2 boot to their own title (2.1) on their bank (the layer's BANK_BOOT, X002's
+    BANK_TITLE_SCENE, the bank's own portals, the scenario's LOGO.SPR). 20 Nov 2026: their film and title run, but the
+    file menu after the title (X1DREAM entry 1) drives the scenario's own X032 by its export addresses (0x06088120,
+    0x06088084, 0x06088078, 0x06088048 ...), which S3's X032 there doesn't have: S1 stops in a CD read (its file 0xA5
+    read at byte 0x1C000 to address 0). So the default stays S3's title, Gabriel's room and file menu (13.3)"""
+    return os.environ.get('BANKS_OWN_TITLE') == '1' and bool(SCENARIOS[scenario].get('title'))
+
+
+def own_title():
+    return '-DBANK_OWN_TITLE=1' in OPT_FLAGS.split()
 
 
 def spbk_on():
@@ -382,8 +412,15 @@ def wide_on():
 
 
 def added_files():
-    """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block, the monster bank)"""
-    return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else []) + ([MBANK] if wide_on() else [])
+    """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block, the monster bank, the
+    films past the first opening and logo)"""
+    return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else []) + ([MBANK] if wide_on() else []) \
+        + [n for n, _, _ in film_extras()]
+
+
+def film_extras():
+    """[(image name, switch, kind)] of the openings and logos past the first of each (films.extras), S1 and S2 only"""
+    return [] if 'standalone' in SC else films.extras(on_switches())
 # OPT_FIX_KRAKEN_SLOW (decomp/include/options.h; the user's decision, 12 Nov 2026): the Kraken parts whose Slow and
 # Support (records +0x3E, +0x3F) are 0 and 0 on their disc take 20 and 20, by scenario: S3's by x019.c's DATA_AT (the
 # relinked X019 build), S2's and the PD's here, in their X019 builds (battle_builds); S1 has no Kraken
@@ -577,8 +614,11 @@ def layer(a):
         # (NEW_FILES' order), the layer booting into it (banks.c BANK_BOOT)
         own = FIRST_NEW + NEW_FILES.index('_BANK%d.BIN' % SC['bank'])
         # S1 and S2 (18 Nov 2026): a save with S3's version word (theirs since new_game_values) reads into their bank
+        # S1 and S2 with the own title (BANKS_OWN_TITLE, 20 Nov 2026: SCENARIO_BANKS.md 13.3): the layer boots into their
+        # bank too, so X002's boot scene (BANK_TITLE_SCENE, relink) is their own title
         ids = ([f'-DBANK_FILE_{SCEN}={own}', '-DBANK_BOOT=%d' % SC['bank']] if 'standalone' in SC else
-               [f'-DBANK_FILE_S3={BANK_S3_ID}', f'-DBANK_FILE_{SCEN}={BANK_S1_ID}', '-DBANK_SAVES=%d' % SC['bank']])
+               [f'-DBANK_FILE_S3={BANK_S3_ID}', f'-DBANK_FILE_{SCEN}={BANK_S1_ID}', '-DBANK_SAVES=%d' % SC['bank']]
+               + (['-DBANK_BOOT=%d' % SC['bank']] if own_title() else []))
         # the switches the layer itself reads (19 Nov 2026: per-bank battle numbering, OPT_BANK_BATTLES); none else
         ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_BANK_BATTLES=')]
         hybrid.run([hybrid.tool('gcc'), *flags, '-DOPT_SCENARIO_BANKS=1', *ids, f'-DBANK_BUFFER_BYTES={BUFFER_BYTES}',
@@ -655,6 +695,13 @@ def relink(a):
         if not all(0 < v < 64 for v in sv.values()): sys.exit(f'{SCEN} X002: unexpected start scenes {sv}')
         os.environ['HYBRID_EXTRA_CFLAGS'] += ''.join(f' -D{k}={v}' for k, v in sorted(sv.items()))
         print(f'{SCEN} X002 start scenes: {sv}')
+    elif SC.get('title') and own_title():            # S1, S2 (BANKS_OWN_TITLE): X002 boots to their own title, the boot
+        base, at = SC['title']                       # scene of their disc's X002 (2: X1OPMOV), the layer booting into
+        x2 = open(os.path.join(WORK, SCEN, 'X002.BIN'), 'rb').read()      # their bank (BANK_BOOT). Their new game
+        t = struct.unpack_from('>I', x2, at - base)[0]                    # stays X002's 0x2B entry 4, which the bank's
+        if not 0 < t < 64: sys.exit(f'{SCEN} X002: unexpected boot scene {t}')   # portal turns into theirs (`banks`)
+        os.environ['HYBRID_EXTRA_CFLAGS'] += f' -DBANK_TITLE_SCENE={t}'
+        print(f'{SCEN} X002 boot scene: {t}')
     sys.path.insert(0, os.path.join(NEW, 'tools', 'decomp'))
     import relink_modules, build_modules
     packed = os.path.join(BANKS, NEWOUT, 'modules')
@@ -824,6 +871,7 @@ def plan():
     nxt = FIRST_NEW + len(NEW_FILES)
     # the specials block and the monster bank at their one ids (SPBK_ID, MBANK_ID: the switch-on builds name them)
     fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on())) if on}
+    fixed.update({n: FILM_ID + k for k, (n, _, _) in enumerate(film_extras())})     # the films past the first (films.py)
     for n, i in fixed.items():
         if nxt > i: sys.exit(f'{SCEN}: {len(NEW_FILES)} files after S3\'s run past {n}\'s id {i}')
         ids[n] = i
@@ -1483,6 +1531,13 @@ def banks(a):
     # lead to S3's title flow as the title return does (provisional, SCENARIO_BANKS.md 13.9.2, 21; 12 Nov 2026)
     if SCEN == 'S2':
         ptl += struct.pack('>HBBHH', 2, 0, 0, 1, 2) + struct.pack('>HBBHH', 3, 0, 0, 1, 2)
+    # BANKS_OWN_TITLE (20 Nov 2026, SCENARIO_BANKS.md 13.3; not the default yet): the layer boots into this bank and
+    # X002 into its title (2.1), so the bank's own portals instead: X002's new game (0x2B entry 4, armed) -> the bank's
+    # new game (S1 38.1, S2 46.1), and the title return (warp 0x309: 1.2, the debug shop X1SHOP_T in S1 and S2, which no
+    # scene requests) -> 4.2, X1DREAM's leaving lines and end logo, then its title, as the scenario's own X002 does (S1
+    # 0x0602A65A, S2 0x0602C0AC); S2's scenes 2 and 3 (its title, ported 18 Nov) no longer lead to bank 0
+    if own_title():
+        ptl = struct.pack('>HBBHH', 0x2B, SC['bank'], 1, sc, en) + struct.pack('>HBBHH', 1, SC['bank'], 0, 4, 2)
     blocks = [('rows', rowsb), ('map', mapb), ('swaps', swaps), ('fronts', frb), ('npc', npc), ('lead', lead),
               ('act', act), ('portals', ptl)]
     o, at_ = HEAD, {}
@@ -1507,6 +1562,7 @@ def banks(a):
                + f'); new game: scene {sc} entry {en}, joins {joins}, gold {gold}, version {ver:#x}, X033 file '
                  f'{s3["X033.BIN"]}; swaps ' + ', '.join(f'{a} -> {b}' for a, b in sw))
     # the S3 bank file: no tables of its own; one portal, Complete S1's start: S3's opening (0x2B) after a new game
+    # (BANKS_OWN_TITLE: unused, the layer booting into the scenario's bank; kept, so the file ids stay)
     portal = struct.pack('>HBBHH', 0x2B, SC['bank'], 1, sc, en)  # BankPortal: number, the bank, BANK_PORTAL_NEW_GAME
     head = bank_head(0, 0, (0, 0, 0, 0), HEAD + len(portal), 0, 0, 1, 0, portals=HEAD)
     open(os.path.join(OUT_BANKS, '_BANK0.BIN'), 'wb').write(head + portal + bytes(pad_to(HEAD + len(portal)) - HEAD - len(portal)))
@@ -1876,6 +1932,18 @@ def image(a):
         rep.append(f'{MBANK}: the monster bank at file {ids[MBANK]} (x012_battle_deploy reads a battle\'s slot of it: '
                    f'-DMON_BANK_FILE={MBANK_ID})')
     add.update(pl.get('port_files', {}))
+    # the own title (BANKS_OWN_TITLE, 20 Nov 2026): the scenario's own LOGO.SPR in S3's place (its title code draws it); the films
+    # chosen (films.py: the first opening and logo in S3's places, the others at their ids, plan's `fixed`), all from
+    # the player's discs
+    fdir = os.path.join(BANKS, 'films_' + SCEN.lower())
+    if own_title():                                  # (S3's title code draws S3's own)
+        replace['LOGO.SPR'] = films.write(SCEN, films.TITLE_LOGO[0], fdir)
+        rep.append(f'the title\'s logo: {SCEN}\'s {films.TITLE_LOGO[0]} in S3\'s place (file {films.TITLE_LOGO[1]:#x})')
+    f_rep, f_add, f_lines = films.placement(on_switches(), fdir)
+    for n in f_add:
+        if ids.get(n) != FILM_ID + [x for x, _, _ in film_extras()].index(n):
+            sys.exit(f'films: {n} is file {ids.get(n)} in the plan, not the id X002 was built with (run `banks` again)')
+    replace.update(f_rep); add.update(f_add); rep += f_lines
     scenes, missing = scene_files()
     scenes.update(link_scenes(scenes, rep))
     for n in ids:
