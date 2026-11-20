@@ -17,7 +17,12 @@ A decision marked *(follow-up on the sheet)* came with a question back; the shee
 ## Synchronology (the chronological cut)
 
 Earlier answers: `SYNC_BATTLES.md` (11, 18 and 19 Nov 2026); the plan and script:
-`Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-19.md`.
+`Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-21.md`.
+
+- **20 Nov 2026, music and sound after a cut line**: "Music and sound change should also be cut if they're after the
+  specified line." So when a scene is cut after a named line, music and sound-change rows after that line are cut like
+  staging; rows that write saved state (flags, joins, level-ups) still play. Applied in `tools/text/screenplay_plan.py`
+  (`AUDIO`).
 
 - **20 Nov 2026, saving while a battle waits for its continuation** (the waterfall; question: go ahead with the compact
   continuation record in the save, to be confirmed by measuring it?): "I guess this needs to be optional if we can't get
