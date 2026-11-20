@@ -5,8 +5,8 @@ quoted verbatim with its date and the question it answers, and what it changed. 
 topic. Started 19 Nov 2026 with the quotes moved out of `ENGINE_NOTES.md`; reorganised 20 Nov 2026.
 
 Where else decisions are recorded (these point here from now on; older entries stay where they are):
-- every question sheet's answers, verbatim: `Work/incoming/open_questions_2026-11-14/answers_N.md` (rounds 15-17) and the
-  archived sheets beside them (`open_questions_answers_N_archive.xlsx`, rounds 1-17);
+- every question sheet's answers, verbatim: `Work/incoming/open_questions_2026-11-14/answers_N.md` (rounds 15-18) and the
+  archived sheets beside them (`open_questions_answers_N_archive.xlsx`, rounds 1-18);
 - the builder catalog's `x-decided` fields (one per item, `tools/builder/catalog/`);
 - topic docs with an answers section: `SYNC_BATTLES.md` (the Synchronology's battles and transitions, 11-19 Nov),
   `SAVE_FORMAT.md` §9 (11 Nov), `SCENARIO_BANKS.md` §13.3 and §15, `PD_STANDALONE.md` §8-10, `MOD_IDEAS_2026-11-17.md`
@@ -72,6 +72,22 @@ Challenge Battles' file shared by all Definitive builds and shown as part of the
 Earlier: the build names and the Campaign select (11, 14 and 15 Nov; `BUILDER_GUIDE.md`, `STRUCTURE.md`, the catalog's
 templates); each Standalone boots to its own title (14 Nov, `SCENARIO_BANKS.md` §13.3).
 
+- **20 Nov 2026, the Definitive's title** (round 18; question: S3's title until the title-art mod, or a new Definitive
+  title?): "1 - new definitive title, using the s3 title as a placeholder for the art." So: the Definitive gets its own
+  title, with S3's title art standing in until the art exists.
+- **20 Nov 2026, the Synchronology in the Campaign select** (its own entry after Scenario 3 or first, or a choice
+  inside Scenario 1?): "2 Its own entry, at the top."
+- **20 Nov 2026, the Campaign select's top window** (the chosen campaign's art and title, with the 2-line info window
+  describing it?): "3 yes, as it is currently".
+- **20 Nov 2026, the Synchronology's place** (round 18; (a) a campaign on the Definitive disc, (b) its own disc, (c)
+  both): "1 - a campaign on the Definitive disc. That's its purpose, let me know if you need me to cover the
+  scope/intention again. Since all assets and all scenes etc are on the same disc for the 1/2/3/PD all in one, and the
+  synchronology (to my knowledge) doesn't take up much more memory or space, it appears to be optimal to include." (a).
+- **20 Nov 2026, Enhanced** ((a) its own build, (b) Definitive options marked 'emulator only', (c) the PC version's
+  name only): "2 - don't overthink Enhanced, it's just going to be additional preselected mods that would incidetnally
+  likely require an emulator, but that's not known yet. It's just a preselection of mods otherwise." So: Enhanced is a
+  preset (a preselection of mods) on the Definitive, not a build type of its own; whether it needs an emulator follows
+  from the mods it selects. Revises the 11 Nov "Enhanced = an emulator build" (`STRUCTURE.md`).
 - **20 Nov 2026, the Standalones' opening films and logo** (options: (a) the scenario's own film and logo, (b) S3's, (c)
   no film): "1a - we will need to have the FMVs as their own section underneath Bugfixes in the builder, all optional
   (or invalid if a single disc is linked and the FMV doesn't belong to that disc), with the opening randomly choosing
@@ -160,6 +176,11 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Extensions and Tweaks
 
+- **20 Nov 2026, one rule for Extensions** (round 18; question: an Extension switches on at the smallest step the
+  chosen content needs, the player may pick a bigger one, every step shows its cost the same way, cartridge-only steps
+  say so, and the larger specials lists become steps of the specials Extension rather than a Tweak; agree?): "Agree, all
+  extensions should be in the Extensions section of Core where they automatically adjust based on the mods installed."
+  So: every Extension sits in Core's Extensions section and follows the mods chosen.
 - **20 Nov 2026, the larger extended-specials list** (options: (a) with the RAM cartridge only, (b) names loaded when
   needed, (c) shorter name storage): "RAM only versions are fine, 75 is enough for the basic extension. 120, 300 and 512
   (or closest too) would be roughly the goal, but stray from those if it's more efficient.." So: the basic Extension
@@ -171,6 +192,19 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   the opportunity for by increasing to 3, and what advantage is there per bank added? Can we come back to this once I
   understand a bit more" One bank is acceptable, three the most; not settled. *(follow-up on the sheet.)* Earlier: 19 Nov
   "Build now for testing" and the breakpoint rule (`SCENARIO_BANKS.md` §15, `EXTENSION_LIMITS.md`).
+
+## Mods (specials and shops)
+
+- **20 Nov 2026, specials as one design** (round 18; question: design the specials as one system, slots 1-6, weights,
+  storage, ids, names, merchants and trainers, in one document before building the personal or merchant special?):
+  "Yes, if this is going to cause no issues in builds that don't use either personal or merchant specials, then
+  proceed. We need to add special data to the save region if any of the mods requiring this function are enabled." So:
+  one specials design; builds without those mods unchanged (switch off, as every mod); the specials data goes into the
+  save only when a mod that needs it is on (part of the save design).
+- **20 Nov 2026, shops and merchants as one design** (round 18): "As in a unified schema for shops? That sounds good.
+  The basis of most of them is the same inventory selection, just the means of getting there and how it interacts are
+  different." So: one shop schema, the inventory selection shared, each kind differing in how it is reached and how it
+  interacts.
 
 ## Mods (templates)
 

@@ -251,6 +251,8 @@ replaces each piece.
   - **Definitive:** S1-S3 and the PD on one disc, for hardware too. Extra characters, battles and content are
     options; the builder warns when the choices need the 4 MB cartridge or exceed it.
   - **Enhanced:** for emulators, pushing the limits. The native PC version is Enhanced fully realised.
+    *20 Nov 2026 (`DECISIONS.md`, "Campaigns, titles and films"): Enhanced is a preset, a preselection of mods on the
+    Definitive, not a build of its own; it needs an emulator only if the mods it selects do.*
   - Definitive and Enhanced get a new opening menu, designed later.
   - Chronological cut (`Work/incoming/chrono_2026-11-11/chrono cut.xlsx`): the three campaigns interleaved, with
     some events seen from both sides. One scene is removed: Medion's view of the talk with Synbios before the
