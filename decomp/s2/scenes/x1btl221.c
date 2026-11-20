@@ -507,8 +507,8 @@ ORIG(0x0605E9FC) undefined4 f_0605E9FC(undefined4 param_1,undefined4 param_2,int
 
 #if OPT_FIX_PRISON_GLITCH
 /* option FIX_PRISON_GLITCH: the Saraband Key (found on a guard), and the message shown when items go to HQ (the user,
- * 17 Nov 2026: "a message to clarify"): its text is the project's line "prison_hq" (data/text/added_lines.csv, a
- * draft), which tools/text/added_lines.py appends to the battle's text bank (S2's X5BTL211, the port's _2T02CA) at
+ * 17 Nov 2026: "a message to clarify"): its text is the project's line "prison_hq" (data/text/added_lines.csv, the
+ * user's wording), which tools/text/added_lines.py appends to the battle's text bank (S2's X5BTL211, the port's _2T02CA) at
  * this id in a build with the switch. A system window as X007's defeat message, typed, closed by a button (code 2) */
 #define PRISON_KEY      0xe5
 #define PRISON_HQ_MSG   0x9b0
