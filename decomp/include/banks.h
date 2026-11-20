@@ -129,6 +129,31 @@
 #define BANK_NEW_GAME_SCENE 0x2B
 #endif
 
+/* The Premium Disc's own behaviour where the user chose it for the PD content (docs/DECISIONS.md, "Premium Disc engine
+ * differences", 20 Nov 2026; Work/analysis/pd_engine_differences_2026-11-17.md): 1 in the PD Standalone's builds
+ * (tools/decomp/banks_build.py SCENARIOS['PD'] `defines`), 0 in every other build (the original's code, byte for byte).
+ * - BANK_PD_MUSIC_PAUSE, difference 1 (1ST 0x0601293C, the sound pump): sound commands 0xF6 / 0xF7 pause and resume the
+ *   music (the PD's: the sound library's hold and release of slot 0) instead of S3's overlay (the music ducked to volume
+ *   1, songs on slot 1 over it, then faded back). The PD's own scenes send them only from its sound test (X1SEWIN).
+ * - BANK_PD_IMPORT, difference 7 (X002 0x0602B3D4, export 32, the carry-over of an earlier scenario's save): a
+ *   Scenario 3 save (0xF33x) copies its flag bytes 0-0x1FF whole and characters 0-58 (the PD's 59; character 59 stays
+ *   the new game's), with no story set-up: S3's battle-won flags are not cleared, characters 7, 31 and 32 are not put in
+ *   force 3, character 42 doesn't leave (PD X002 0x0602B3E0) */
+#ifndef BANK_PD_MUSIC_PAUSE
+#define BANK_PD_MUSIC_PAUSE 0
+#endif
+
+/* the first place name (scene k's: this + k; X003's text code 23, X018's debug scene select, X032's file details):
+ * S3's 0x20A. The PD Standalone's text holds the PD's own numbering from 0x20A to 0x228 (tools/decomp/pd_base.py
+ * TEXT_OWN): 0x20A is class 0x6B's name (Jane's, message 0x19F + class), its 30 scenes' names follow from 0x20B, as
+ * on the PD (its X003 0x06039BE6, its X032); so its build sets 0x20B (docs/PD_STANDALONE.md 9.5) */
+#ifndef BANK_PLACE_MSG
+#define BANK_PLACE_MSG      0x20A
+#endif
+#ifndef BANK_PD_IMPORT
+#define BANK_PD_IMPORT      0
+#endif
+
 /* SF3X's thunk source index of a scene set (patches/sf3x/src/cart/hooks.s): 0 S2, 1 S1, 2 PD */
 #define BANK_THUNK_S2       0
 #define BANK_THUNK_S1       1

@@ -56,11 +56,32 @@ RUN = 8                                      # ... in at least RUN window starts
 # addresses). 1ST 0x060217E4-0x060217EC: the sound id map (1st.c SND_IDMAP 0x06021680: per group {id, song} u16 pairs,
 # -1 ends): S3's group 0x18 has a fourth pair (0x38, 3) the PD's lacks; 0xFF ends the PD's group there as its own -1 does
 FILL_OVERRIDE = {'1ST.BIN': [(0x060217E4, 0x060217EC, 0xFF)]}
+# The PD Standalone's own choices in the PD-made data, applied after the recipe (S3 addresses; ids and offsets, no disc
+# bytes). The user's answers on the PD engine differences (docs/DECISIONS.md, 20 Nov 2026;
+# Work/analysis/pd_engine_differences_2026-11-17.md):
+#   ('move', s3_at, pd_at, n)   the PD's n bytes at pd_at (the PD's own address) to s3_at;
+#   ('fill', s3_at, n, byte)    n bytes of `byte`;
+#   ('set', s3_at, width, v)    a value we choose.
+# - X007, difference 14 (S3's music by whose turn it is, x007_unit_sound 0x06056698, the PD's monsters' pairs): the PD
+#   kept the pairs table of S3's turn music (monster id, sound) though it dropped the function; the alignment put its 9
+#   pairs 16 bytes into S3's table after 8 zero pairs (monster 0 would play sound 0, "stop"). Its own table goes to S3's
+#   place, terminator 0xFF included; the rest of S3's room zero.
+# - X014, difference 36 (S3's Thanatos): the effect slot of entry 41 of x014_effect_slot's table (0x0609B0D0) is S3's
+#   block 0x16, not the PD's own block 0x45 (EFFECT.BIN block 69, which the PD Standalone doesn't carry).
+CHOICES = {'X007.BIN': [('move', 0x0605D6D4, 0x0605D694, 20), ('fill', 0x0605D6E8, 0x0605D712 - 0x0605D6E8, 0)],
+           'X014.BIN': [('set', 0x0609B0D0 + 2 * 41, 2, 0x0016)]}
 
 
 def _x5lib():
+    """the repository's x5lib: a build copy's frozen tools/text (banks_build's relink puts the copy's folders first on
+    sys.path) may hold an older one without original() (20 Nov 2026)"""
     import x5lib
-    return x5lib
+    if hasattr(x5lib, 'original'): return x5lib
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('x5lib_repo', os.path.join(ROOT, 'tools', 'text', 'x5lib.py'))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
 
 
 def disc(tag):
@@ -265,6 +286,12 @@ def make_one(name, r, pd, s3id_of_name, pdname):
         struct.pack_into('>H', out, a, s3id_of_name[pdname[v]])
     for a, n in r.get('code', ()):
         out[a:a + n] = (b'\x00\x0b\x00\x09' * (n // 4 + 1))[:n]
+    base, pd_base = bases_of().get(name, 0x06004000), r.get('base', 0x06004000)
+    for op in CHOICES.get(name, ()):
+        a = op[1] - base
+        if op[0] == 'move': out[a:a + op[3]] = pd[op[2] - pd_base:op[2] - pd_base + op[3]]
+        elif op[0] == 'fill': out[a:a + op[2]] = bytes([op[3]]) * op[2]
+        else: out[a:a + op[2]] = op[3].to_bytes(op[2], 'big')
     return bytes(out)
 
 
@@ -394,9 +421,17 @@ def shared_strings(kind, pd_bank):
     x5lib.X5 of PDJP's X5SAMPLE.BIN / X5BTL399.BIN): [codes] per id, [0] where S3's id has no PD counterpart"""
     t = json.load(open(TEXT_MAP))[kind]
     out = [[0] for _ in range(t['end'])]
-    for i, n, j in t['runs']:
+    for i, n, j in t['runs'] + TEXT_OWN:
         for k in range(n): out[i + k] = list(pd_bank.strings[j + k])
     return out
+
+
+# ids the PD Standalone keeps in the PD's own numbering, over the alignment (S3 id, count, PD id; 20 Nov 2026): 0x20A-0x228,
+# class 0x6B's name (message 0x19F + class: Jane's "Innovandal", which S3 lacks: its 0x20A is scene 0's place name) and
+# the PD's 30 scenes' names from 0x20B (the alignment had put its scenes 0-13 at S3's 0x20A-0x217 and left 14-29 out:
+# S3's 0x218-0x234 are its own place names). The engine's C takes the PD's place-name base with it (banks.h
+# BANK_PLACE_MSG 0x20B, set by banks_build.py's PD defines), as the PD's own X003 (0x06039BE6) and X032 have it
+TEXT_OWN = [[0x20A, 0x229 - 0x20A, 0x20A]]
 
 
 # 1ST's parts (S3 addresses; decomp/README.md, ENGINE_NOTES "The program, 1ST", classify_check's kept ranges)

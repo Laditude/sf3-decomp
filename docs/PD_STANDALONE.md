@@ -1,5 +1,10 @@
 # Definitive Standalone: Premium Disc, without the Scenario 3 disc
 
+**Where we are (20 Nov 2026):** the user's answers on the PD engine differences are built (section 9.5: the PD's music
+pause and import, S3's turn music, menu images and Thanatos; seven "S3" answers needed no change); class 0x6B's name and
+the PD's 30 scene names are placed in the text (9.6); X044's X014 calls checked (pinned). Open: the viewer's background
+(9.6), phase 3, the PD's combat scenes (handover 9.7).
+
 **Where we are (17 Nov 2026):** the user's answers to section 8 are in 8a. Phase 2 started (section 9): the PD's own
 X026, X044 and X032 are C (faithful to the PD, tested against it) and on the image; the Special Battle reads only the
 saves the PD Standalone takes (9.3: the backup data and Special Battle games kept out of the import; original saves
@@ -632,6 +637,92 @@ Artefacts: `Work/pdstand/proof_2026-11-17` (README, screenshots, states, the scr
 - The same with only the Scenario III backup data in memory: "Sorry... There is no record to load.", back to Mode
   Select. (Before the count followed the list, the menu offered a stale entry and the hub went on with X033's new
   game party: fixed in decomp/pd/x032.c.)
+
+### 9.5 The PD engine differences the user decided (20 Nov 2026)
+
+The answers (`docs/DECISIONS.md`, "Premium Disc engine differences"; the list `Work/analysis/pd_engine_differences_
+2026-11-17.md`): the PD's behaviour for 1 and 7, S3's for 14, 16, 27, 28, 29, 30, 33, 35, 36 and 41. Our engine is S3's
+C over the PD-made data (section 6), so an "S3" answer needs work only where the PD's *data* at S3's place, or the PD's
+own C (X026, X044, X032), carries the PD's behaviour. Built as the PD Standalone's own build settings: banks.h
+`BANK_PD_*` (0 in every other build) set by `banks_build.py` SCENARIOS['PD'] `defines` (added to the run's flags, so
+every stage's stamp carries them), and `pd_base.py` CHOICES (values applied to the PD-made files after the recipe).
+
+| # | Choice | What was built |
+|---|---|---|
+| 1 | the PD's: sound commands 0xF6 / 0xF7 pause and resume the music | 1ST 0x0601293C (`s1st_sound_pump`), `BANK_PD_MUSIC_PAUSE`: 0xF6 calls the sound library's hold of slot 0 (`sl_seq_hold`, 0x06017D34), 0xF7 its release (0x06017DC0), as the PD's 0x06012DB6 / 0x06012DBC; S3's ducks slot 0 to volume 1 and sets the overlay mode (songs on slot 1), 0xF7 fades slot 1 and lets the music go after 30 frames. The PD's own scenes send them only from the sound test (X1SEWIN 0x0605E8D8). |
+| 7 | the PD's: the import copies only | X002 0x0602B3D4 (export 32, `x002_carry_over`), `BANK_PD_IMPORT`: a 0xF33x save copies flag bytes 0-0x1FF whole and characters 0-58 (character 59 stays the new game's: Jane), clears none of S3's battle-won flags 0x3D1-0x3F7, and puts nothing in force 3 (S3: characters 7, 31, 32) and doesn't send 42 away under flag 0x81B (PD 0x0602B668-0x0602B6CC). The heal of 0-39 and record 32's +0x96 stay, as on the PD. |
+| 14 | S3's: battle music by whose turn | no code change (`x007_unit_sound` 0x06056698 is our C; the force x tier table 0x0605D714 is the same on the PD). Data: the PD kept the monster pairs table (0x0605D694: 9 pairs, its bosses 0x49, 0x4A, 0xCB, 0xA4 -> 5, 0x6C ... 0x99 -> 6) though it dropped the function; the alignment had put it 16 bytes into S3's room after 8 zero pairs (a monster of id 0 would have sent sound 0, "stop all"). CHOICES moves it to S3's 0x0605D6D4. |
+| 16 | S3's: small menu images drawn once | the PD's X032 C (`x032_image_out2`, PD 0x0608D96C): the sprite command's +46 cleared as S3's 0x0608D874 does, in the standalone layout (`-DPD_DISC_LAYOUT` keeps the PD's `|= 0x4000` for the tests). The other copies of the routine are S3's C already; the PD's X026 copy (0x0607A168) is dead code. The X008/X017/X025 "window records' flag 0xC000 / 7" of the list read as words are 0x0007C000 where S3 has 0x00004000, after 0x00078000 and 0x0007A000: by their values VDP1 addresses, a third 8 KB buffer (X025 also 8 more, 0x000C0000-0x000CE000) *(unproven: their reader not traced)*; left the PD's |
+| 36 | S3's Thanatos | CHOICES: entry 41 of `x014_effect_slot`'s table (0x0609B0D0 + 82) 0x0016 (EFFECT.BIN block 22, S3's) for the PD's 0x0045 (block 69) |
+| 27, 28, 29, 30, 33, 35, 41 | S3's | **none needed**: all code, and the code is S3's C (27 `x014_place` 0x060892C8, 28 `x014_cam_choose` 0x0608DD08, 29 S3's particle functions 0x0608FEA4-0x0608FFD4 and their trigger in 0x060901BC, 30 the SD_30 tint in 0x060900F8, 33 `x014_floor_colours` 0x060930A4, 35 `x014_model_of_unit` 0x06098AC8, 41 X022's five `mov #2` where the PD has `movt`). 29 and 30 name S3's stages and map, which the PD's battles don't use; 33's gradient is the stage-less battles' floor, so the PD's own colours for its stages 4406-4409 (its PD-only 0x060930D4) don't apply |
+
+The PD content in the Definitive (the catalog's `pd-content`, planned): the same choices per bank. 14, 16, 36 and the
+"none needed" items hold as they are (the Definitive's X007, X014 and X032 are S3's C and data; the PD bank's battle
+block will carry the PD's pairs, `bank_sound_pairs`). 1 and 7 need a test of the active bank where the Standalone has a
+build constant: `bank_current() == BANK_PD` in 1ST's pump (with the layer loaded, `BANK_LAYER_READY`) and in X002's
+carry-over. Not built: nothing of the Definitive's PD content exists yet.
+
+**Proof (20 Nov 2026):** the switch-off builds are unchanged: 1ST (738 functions), X002 (89), X003 (84), X018 (13) and
+the PD's X032 in the PD's layout (121) compiled before and after, section by section: identical; S1/S2/S3 builds don't
+read the PD defines or CHOICES. On the image (`banks_build.py` every step `--scenario PD --switches ""`, copy
+`sf3sync_banks_pdc`; no cartridge but the boot check's), artefacts `Work/pdstand/proof_2026-11-20`:
+- `boot_check.py --scene 27`: PASS, scene 27 entry 1 after about 1,050 frames, as before.
+- Difference 1, a **synthetic step, labelled**: at Mode Select with its music playing, 0xF6 and 150 frames later 0xF7
+  put on 1ST's music queue directly (the game sends them only from the sound test). The original PD and the Standalone
+  alike: the music decays to silence within about 120 frames (RMS per 30 frames ~1,000 -> 553 / 358 -> ... -> 17 / 11),
+  the overlay word stays 0 (S3's code sets 1 and keeps the music at volume 1), and it is back at once after 0xF7.
+- Difference 7 (the test save **synthetic, labelled**, as in 9.4): Mode Select -> Special Battle -> the file list
+  ("Scen. 3 COMPLETE") -> the member selection. Flag bytes 0-0x1FF equal the save's but the force nibbles (bytes
+  0-0x1D, which the member selection rewrites) and flag 0x162 (the carry-over's); bytes 0x180-0x1FF the save's (73 set;
+  S3's import doesn't copy them); S3's battle-won flags 0x3D1-0x3F7: 39 set in the save, 39 still set (S3's clears all).
+- 14 and 36: the relinked X007 holds the PD's 9 pairs at 0x0605D6D4, the relinked X014 0x0016 at 0x0609B122 (no
+  combat scene runs yet: phase 3).
+
+### 9.6 Open PD items (20 Nov 2026)
+
+- **The text of class 0x6B and the PD's scene names: done.** S3's numbering has scene 0's place name at 0x20A, which is
+  where the class name of class 0x6B falls (message 0x19F + class); the PD inserted Jane's "Innovandal" there and moved
+  its place names to 0x20B + scene (its X003's text code 23 at 0x06039BE6 and its X032 read 0x20B). The alignment had
+  mapped the PD's names of scenes 0-13 to S3's 0x20A-0x217 and left scenes 14-29 out (S3's 0x218-0x234 are its own
+  place names). Now the PD Standalone's text keeps the PD's own numbering for 0x20A-0x228 (`pd_base.TEXT_OWN`, over
+  the alignment in `shared_strings`: both families) and the engine's C takes the PD's base with it: banks.h
+  `BANK_PLACE_MSG` (0x20A; the PD build 0x20B) in X003's text code 23 (`x003_expand` 0x060398B4), X018's debug scene
+  select and the PD's X032 (`SCENE_NAME_MSG`). Every class name (0x19F + class, about 15 sites) is then right with no
+  change. The nine ported banks grew 112 bytes (largest 39,740, under 46,080; the port rerun, `Work/pdstand/port`: only
+  the nine `_PT` files changed). Proof (`proof_2026-11-20/classname.png`, a **synthetic step, labelled**: the listed
+  members' class byte set to 0x6B at the member selection): the status panel shows "Innovandal" (before: "Opening
+  Movie"); the file list still shows "Scen. 3 COMPLETE". The Definitive's text is S3's numbering:
+  class 0x6B there needs a message of its own (a class name past S3's 107 classes; with the Extended lists).
+- **X044's X014 slots 134-144: no change needed.** The PD's X044 C calls S3's X014 functions of the same code at S3's
+  addresses (0x06094184 ... 0x0609860C) and two of S3's variables (0x0609D1CC, 0x0609D210). In the relinked X014 all
+  nine functions are pinned at their addresses (`Work/banks/new_opt_pd/relinked/X014.BIN.map`: "10 pinned"), because
+  S3's own X044 C (still relinked, though the image takes the PD's) names the same addresses; the variables lie in X014's
+  data after the code, which the relink keeps. If S3's X044 ever leaves the relink, these pins must come from the PD's
+  X044 instead.
+- **The viewer's black background (open).** The PD shows a green frame. What the code says: X044's frame task shows SGL
+  screen 5 by the background switch (`s1st_09D0C(5, OPT_BACK)`, OPT_BACK from flag 0x15B, which X044's options and
+  X1BTLPRE set or clear); X1KANSHO turns screen 5 on before X044 runs (`s1st_09D0C(5, 1)`) and calls X033's new game
+  first. Two leads, not checked: what screen 5 holds and who loads it (the PD's own file, a PD-only name outside the
+  image's directory, would come in as a placeholder: black), and X033's new game, where the PD sets the game-state bytes
+  +0x101/+0x102 to 1 and S3's C to 3 (PD 0x060781EA; our X033 is S3's C over the PD's data). Next step: the viewer on
+  both images, VDP2's screen registers and the VRAM the screen reads compared.
+
+### 9.7 Handover: phase 3 (the PD's combat scenes), not started
+
+Goal: a Special Battle from Mode Select to its first combat scene and a win, on the Standalone with no cartridge (the
+party from a Definitive S3 save; section 9.4 reaches Special Battle 1 on the map). What it needs, in order:
+1. **EFFECT.BIN in S3's layout from the PD's** (section 5.4): `pd_base` recipes per 32 KB block (the PD's 72 blocks:
+   S3's 69 and its 69-71), the effect C (`decomp/s3/effect`) built over them as for S3. Thanatos is S3's now (9.5:
+   block 22), so the PD's block 69 isn't needed; its blocks 70 and 71 (the PD's spells 74-76 and its specials: Poison
+   Blow, Iom Beam ...) need C or stay out with their spells.
+2. **X014's PD content** (the list's 32, 37, 38, 39): the stage choice (the PD's 11 stages, battle ids 401-410 read as
+   4401-4410: PD-only 0x06090434-0x06090480 and 0x0608FFC0's change), the casting waits for Darksol and spells
+   0x4A/0x4B, the effect table's 4 more entries (74 -> 78, `x014_effect_slot`'s `% 74`) and the model count
+   0x3B0 -> 0x3C0, the viewer's light (flag 0x14D) and the reaction list. Each a PD path in S3's X014 C (a banks.h
+   build constant for the Standalone; per bank in the Definitive), or the PD's data moved by CHOICES.
+3. **X013's PD content** (22, 23: the barrier-15 boss list, the PD's spell 76 and effect codes): the same way.
+4. Then the test: from 9.4's state (`Work/pdstand/proof_2026-11-17/battle_p01.state`), the first attack's combat
+   scene, a spell's, and a win (forced, as in the S1/S2 tests), back to the hub (row 23).
 
 ## 10. Questions for the user (17 Nov 2026)
 

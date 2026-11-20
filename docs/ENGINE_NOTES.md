@@ -4539,6 +4539,17 @@ The research reports named below (`*.md`) are in `Work/analysis/`.
 - (Beetle, 17 Nov 2026) With S3's COMPLETE save in internal memory and the 4 MB RAM cartridge in, the original PD
   can't add a save ("容量不足のため新規保存はできません": two 0x5F18 files need 842 of internal memory's 510 blocks); its
   own saves then need a backup cartridge.
+- (code + Beetle, 20 Nov 2026; `PD_STANDALONE.md` 9.5-9.6) **The PD's smaller differences, read for the user's
+  answers.** Its 1ST's 44 bytes less are sound commands 0xF6 / 0xF7: the PD holds and releases the music's slot 0
+  (`sl_seq_hold` / `sl_seq_release`, S3's 0x06017D34 / 0x06017DC0: a pause, the music decaying to silence within
+  about 120 frames, back at once) where S3 ducks it to volume 1 with songs on slot 1 over it; the PD's scenes send
+  them only from the sound test (X1SEWIN). Its X002 carry-over (export 32) copies a 0xF33x save's flag bytes 0-0x1FF and
+  characters 0-58 and sets nothing up (S3: flag bytes 0-0x13 and 0x20-0x17F, 60 characters, its battle-won flags
+  cleared, 7, 31, 32 to force 3, 42 away under flag 0x81B). Its X007 keeps the monster pairs of S3's turn music
+  (0x0605D694: 9 pairs) though the function reading them (S3's 0x06056698) is gone. Its text inserts class 0x6B's name
+  ("Innovandal", Jane's) at 0x20A, so its place names start at 0x20B (X003's text code 23 reads 0x20B at 0x06039BE6,
+  its X032 too; its 30 scenes 0x20B-0x228). Its X008/X017/X025 words 0x0007C000 (S3 0x00004000) after 0x00078000 and
+  0x0007A000 look like a third VDP1 buffer, not a redraw flag *(unproven)*.
 
 ## Each disc's file directory in RAM (states, 15 Nov 2026; the battle map painter's added maps)
 

@@ -6,6 +6,7 @@
  * "1", "0"; the code is 0x06088054-0x06089F00, data after it (the second promotions, the skill steps, the sound
  * test's limits, the voices, the options' limits, two compressed images). 12 functions, all in C. */
 #include "sf3.h"
+#include "banks.h"         /* BANK_PLACE_MSG: the scenes' names */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -600,7 +601,7 @@ ORIG(0x06088FE0) void x018_scenes(void)
             x003_export6(win);
             x003_style_reset();
             x003_text_at(scene + 0x2B3, win, 8, 2);
-            x003_text_at(scene + 0x20A, win, 88, 2);
+            x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);
             x003_number(sub, 2, win, 8, 18);
             x003_export33(cursor, 4, col * 16 + 2, 6);
             *(s16 *)(GS + 16) = scene;

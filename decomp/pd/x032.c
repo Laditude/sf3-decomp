@@ -78,7 +78,8 @@
 #define S3_COMPLETE(r)      ((*(u16 *)((r) + 74) >> 4) == 0xF33 && *(u16 *)((r) + 34) == 0x100)   /* a list record:
                                                       scenario 3's version, COMPLETE (+34) and not broken (+35) */
 #define FACE_FILE           PDV(0xCC, 0xA9)        /* FACE32D: every force's faces (uncompressed) */
-#define SCENE_NAME_MSG      PDV(0x20A, 0x20B)      /* the scenes' names (+ the scene) */
+#define SCENE_NAME_MSG      PDV(BANK_PLACE_MSG, 0x20B)   /* the scenes' names (+ the scene; banks.h: the PD
+                                                      Standalone's text has the PD's from 0x20B, 20 Nov 2026) */
 #define s1st_debug_clear    CALLF(PFN1ST(0x060146C4), void, (void))   /* the debug text layer cleared */
 #define S_MENU8             0x0608A808             /* "Menu 8" */
 #define ITEM_NAME_MSG       PDV(BANK_ITEM_NAME_MSG, 0x40D)   /* the items' names (+ the item; S3 0x51C) */
@@ -3233,7 +3234,7 @@ ORIG(0x0608D900) s32 x032_enabled(u8 *m, s32 k)
 
 /* an image shown in a window: a handle laid out (rec w, h; 2, src, 64) and a sprite command (x, y, scale (0: 0x10000),
  * 2, 0xA0, 0x2000 | flags, size, colour, +46 flag 0x4000: X003's renderer redraws it every pass) linked in. -1 when
- * X003 has no command free, else 0 */
+ * X003 has no command free, else 0. The PD Standalone's build clears +46 as S3 does (pd_engine_differences item 16) */
 ORIG(0x0608D96C) s32 x032_image_out2(u32 win, s32 *rec, u32 src, s32 flags, s32 scale)
 {
     u8 *c;
@@ -3251,7 +3252,12 @@ ORIG(0x0608D96C) s32 x032_image_out2(u32 win, s32 *rec, u32 src, s32 flags, s32 
     *(s16 *)(c + 26) = rec[5] / 8 << 8 | rec[6];
     *(s16 *)(c + 24) = rec[2] >> 3;
     *(s16 *)(c + 44) = 0;
+#ifdef PD_DISC_LAYOUT
     *(u16 *)(c + 46) |= 0x4000;                 /* drawn every pass (S3 cleared the flags: drawn once) */
+#else
+    *(s16 *)(c + 46) = 0;                       /* the standalone: S3's, drawn once (difference 16; the user, 20 Nov
+                                                 * 2026: "stick with the s3 behaviour") */
+#endif
     x003_cmd_link(win, c, 2);
     return 0;
 }

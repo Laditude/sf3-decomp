@@ -1599,7 +1599,8 @@ out:
  * (jingle: the music held, slot 1 at 105, 0x1C2 frames; effect: on its slot, priority 2 on slot 2, else 1), else one
  * music-queue entry: 0 stop slots 0-1, 0xF0 fade out, 0xF1 fade the next song in, 0xF2/0xF3 volume to 3/4 / back,
  * 0xF4/0xF5 the SMPC setting's bit 0x200 cleared/set (and 0x06029D84's flag byte), 0xF6 overlay on (the music at
- * volume 1), 0xF7 overlay off (slot 1 faded, the music back in 30 frames; not in overlay: as 0xF9), 0xF8 nothing,
+ * volume 1), 0xF7 overlay off (slot 1 faded, the music back in 30 frames; not in overlay: as 0xF9) (with banks.h
+ * BANK_PD_MUSIC_PAUSE, the Premium Disc's: 0xF6 holds slot 0, 0xF7 lets it go), 0xF8 nothing,
  * 0xF9 the saved id played, 0xFA the current id saved, 0xFB/0xFC/0xFD/0xFE slots 2/3/4-7/1 stopped, 0xFF reset; any
  * other id is music: its song found in group 0 or the loaded group, else any group, else resident song 0; in
  * overlay mode it plays on slot 1 when its group is resident or loaded (else overlay mode ends); otherwise on slot
@@ -1697,12 +1698,20 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
         SMPC_SETSMEM(| 0x200);
         break;
     case 0xF6:
+        if (BANK_PD_MUSIC_PAUSE) {              /* (banks.h) the PD's: the music paused (PD 0x06012DB6) */
+            snd_hold(0);
+            break;
+        }
         if (!SND_OVERLAY) {
             snd_slot_volume(0, 1, 0);
             SND_OVERLAY = 1;
         }
         break;
     case 0xF7:
+        if (BANK_PD_MUSIC_PAUSE) {              /* the PD's: the music resumed (PD 0x06012DBC) */
+            snd_release(0);
+            break;
+        }
         if (SND_OVERLAY == 1) {
             snd_slot_volume(1, 0, 1);
             SND_JINGLE = 30;

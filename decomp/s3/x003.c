@@ -1420,7 +1420,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
             }
             goto put;
         } else if (code == 23) {
-            x003_msg_to(x003_arg_take(6) + 0x20A, w);
+            x003_msg_to(x003_arg_take(6) + BANK_PLACE_MSG, w);   /* (banks.h: 0x20A; the PD Standalone 0x20B) */
             goto put;
         } else if (code == 24) {
             x003_msg_to(SPEC_NAME_MSG(x003_arg_take(7)), w);      /* 0x71B + id; past 255 a mark */
