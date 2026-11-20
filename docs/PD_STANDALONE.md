@@ -635,6 +635,9 @@ Artefacts: `Work/pdstand/proof_2026-11-17` (README, screenshots, states, the scr
 
 ## 10. Questions for the user (17 Nov 2026)
 
+Answers of 20 Nov 2026 (accept original S3 saves if no downside; the PD engine differences): `docs/DECISIONS.md`,
+"Saves" and "Premium Disc engine differences".
+
 1. **A mark for Definitive saves.** "Only Definitive Saves" can't be enforced against original saves yet: a Definitive S3
    save is byte for byte what the original S3 disc writes (S3's layout and version word, the 14 Nov decision, and S3's
    file name), and the PD Standalone's own saves are what the original PD writes. To keep original saves out, the

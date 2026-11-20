@@ -166,3 +166,10 @@ To the questions of the 18 Nov plan (flow: Work/script/screenplay/transitions_fl
 - **Medion's post-battle scene after S1's train scene (3):** "1 - skip these" (Medion's "..." beats and the differently worded lines before 0x93B); "2 - go without it, but you won't be able to tell whose line the stage direction relates to so this may need to be approached case by case with me"; "3 - keep here for now" (S2's chapter 1 end).
 
 Applied 19 Nov: the split battles stay as planned; a compact continuation record for each waiting battle (the monster records of a known battle, only the used character, game-state and flag fields) is marked "compact continuation (to build)" and fits in the save; no engine code changed. A skipped line's staging rows (the rows leading into it, bar flags, music, sound, pauses and scene changes) are skipped with it and marked "review: stage direction tied to a skipped line". Open: the order of the two chapter ends and the number of save screens; Medion's arrival (S2 0x8FC-0x909) plays nowhere; "region 2" is region 3 in the code; saving while a battle waits.
+
+## The user's answers of 20 Nov 2026
+
+Logged in `docs/DECISIONS.md` ("Synchronology"), the one decision log from 20 Nov 2026: saving while a battle waits
+(optional where it doesn't fit; split battles a general mechanic), Medion's arrival from his side (lines to confirm),
+part B confirmed, stage directions that write a flag or saved variable stay, the chapter-end order with one heal for
+both forces and one save as Medion.
