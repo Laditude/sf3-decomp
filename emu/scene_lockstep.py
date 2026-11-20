@@ -67,6 +67,21 @@ def states_of(file, rows, which):
     return out
 
 
+TIMEOUT = 40 * 60                                # seconds a lockstep.py run (one file's states) may take (--timeout, minutes)
+
+
+def sub(cmd):
+    """the run's output; a run over TIMEOUT seconds is killed and ends in a 'STUCK' line (20 Nov 2026: S2's lockreg hung
+    in one scene from 02:53 until it was killed by hand, the 195 files after it untested)"""
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT)
+        return r.stdout + r.stderr
+    except subprocess.TimeoutExpired as e:
+        o = [x if isinstance(x, str) else x.decode('utf-8', 'replace') for x in (e.stdout, e.stderr) if x]
+        return ''.join(o) + f'\nSTUCK: killed after {TIMEOUT // 60} minutes (' + ' '.join(
+            os.path.basename(c) for c in cmd[3:] if c.endswith('.state')) + ')'
+
+
 def options(a):
     """lockstep.py's options after the states"""
     return (['--frames', str(a.frames), '--auto', '--watch', WATCH, '--calls', CALLS]
@@ -86,11 +101,10 @@ def run_preload(file, rows, a):
     for n in ns:
         cmd = [sys.executable, '-I', LOCKSTEP, cue, orig, orig, '0605E000', a.base_state, '--request', str(n),
                '--hybrid-cue', a.preload + '.cue', *options(a)]
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        o = (r.stdout + r.stderr).strip().splitlines()
+        o = sub(cmd).strip().splitlines()
         res = [l for l in o if re.match(r'\d+ states, \d+ with different logic', l)]
         out += [f'row {n}: ' + l if l.startswith(os.path.basename(a.base_state)) else l for l in o if l not in res]
-        if not res or not res[-1].startswith('1 states, 0 with'): bad += 1; worst.append(f'row {n}')
+        if not res or not res[-1].startswith('1 states, 0 with'): bad += 1; worst.append(f'row {n}' + (' STUCK' if any(l.startswith('STUCK') for l in o) else ''))
     out.append(f'{len(ns)} states, {bad} with different logic' + (f' ({", ".join(worst)})' if worst else ''))
     logs = os.path.join(BUILD, 'lockstep_preload')
     os.makedirs(logs, exist_ok=True)
@@ -106,8 +120,7 @@ def run(file, rows, a):
     cue = CUE or os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue'
     cmd = [sys.executable, '-I', LOCKSTEP, cue, os.path.join(ORIGINALS, file),
            os.path.join(BUILD, file), '0605E000', *sts, *options(a)]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    out = r.stdout + r.stderr
+    out = sub(cmd)
     logs = os.path.join(BUILD, 'lockstep_visit' if a.visit else 'lockstep')
     os.makedirs(logs, exist_ok=True)
     open(os.path.join(logs, file + '.txt'), 'w', encoding='utf-8', newline='\n').write(out)
@@ -117,7 +130,8 @@ def run(file, rows, a):
 def result_line(out):
     last = [l for l in out.splitlines() if re.match(r'\d+ states, \d+ with different logic', l)]
     worst = [l.split(':')[0] for l in out.splitlines() if 'DIFFERS' in l]
-    return (last[-1] if last else 'FAILED: ' + (out.strip().splitlines() or ['?'])[-1]) + (
+    stuck = [l for l in out.splitlines() if l.startswith('STUCK')]
+    return (last[-1] if last else 'FAILED: ' + (stuck or out.strip().splitlines() or ['?'])[-1]) + (
         f' ({", ".join(worst)})' if worst else '')
 
 
@@ -244,8 +258,7 @@ def run_impact(file, sts, a):
         part = os.path.join(rdir, f'run.{tag}.json')
         if os.path.exists(part): os.remove(part)
         cmd = [sys.executable, '-I', LOCKSTEP, cue, orig_p, hyb_p, '0605E000', *todo, *opts, '--impact-out', part]
-        r = subprocess.run(cmd, capture_output=True, text=True)
-        out = r.stdout + r.stderr
+        out = sub(cmd)
         try: got = json.load(open(part))
         except (OSError, ValueError): got = {}
         if os.path.exists(part): os.remove(part)
@@ -287,6 +300,7 @@ def main():
     ap.add_argument('--disc', default=os.environ.get('SCENES_DISC') or 'S3',
                     help='S3 (default), or S1, S2, PD: the scene files the unified build ports (scenes.py --disc)')
     ap.add_argument('--image', help='--disc: the unified image (IMAGE.cue; default Work/images/unified131)')
+    ap.add_argument('--timeout', type=int, default=40, help='minutes a file run may take before it is killed and reported STUCK')
     ap.add_argument('--visit', action='store_true', help='lockstep.py --visit: every talk target of a field room '
                     'talked to in turn (emu/npc_visit.py); logs in lockstep_visit/')
     ap.add_argument('--impact', action='store_true', help="only the states a change can affect played again, the "
@@ -297,6 +311,8 @@ def main():
                     "the town scene 56 after 2,400 frames, sc56_end.state, takes one in 7 frames; S1, S2, PD: the "
                     "states folder's base.state)")
     a = ap.parse_args()
+    global TIMEOUT
+    TIMEOUT = a.timeout * 60
     global BUILD, STATES, ORIGINALS, CUE
     if a.disc.upper() != 'S3':
         s = scene_states.disc_setup(a.disc, a.image)

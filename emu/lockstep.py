@@ -204,6 +204,24 @@ def install_funcs(h, base, module, orig, funcs, plan=None):
     return sorted(set(base + k for k in left))
 
 
+LOAD_QUEUE = 0x06024400                          # 1ST's load queue: 16 entries of 32 bytes {file, address, sector offset,
+                                                 # bytes, callback, argument, status (2 queued, 1 reading, 0 done), ?}
+
+
+def loading(h, base, size):
+    """a read into [base, base + size) still queued or under way in 1ST's load queue (19 Nov 2026, as
+    system_lockstep.loading(): RAM can equal the file while the read still has bytes to write; X012 went in 3 frames
+    early and the rest of the read wrote the original over part of the C)"""
+    q = h.read(LOAD_QUEUE, 32 * 16)
+    for i in range(16):
+        e = q[32 * i:32 * i + 32]
+        addr = int.from_bytes(e[4:8], 'big') & 0x0FFFFFFF
+        n, st = int.from_bytes(e[12:16], 'big'), int.from_bytes(e[24:28], 'big')
+        if st and addr and addr < base + size and base < addr + max(n, 1):
+            return True
+    return False
+
+
 def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, monkey=None, visit=None, cover=None,
          calls=None, got=None, funcs=None, request=None, scene=None, sgot=None):
     """visit: an npc_visit.Visit (a fresh one per run) that chooses the buttons each frame (--visit); cover (a dict,
@@ -226,7 +244,7 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
     if cover is not None:
         ram = h.read(base, len(orig))
         cover.update(ranges=[], keep=[], dirty=runs(i for i in range(len(orig)) if ram[i] != orig[i]))
-    left = ([] if module == orig else install(h, base, module, orig, cover) if funcs is None
+    left = ([] if module == orig or loading(h, base, len(orig)) else install(h, base, module, orig, cover) if funcs is None
             else install_funcs(h, base, module, orig, funcs, cover))     # funcs: packed_funcs() of a packed hybrid
     mode = 0
     if cover is not None:                         # instruction coverage only (flags bit 1): emulation unchanged
@@ -275,8 +293,8 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
                         continue
                     got.append((f, pc) + tuple(buf[14 * i + 1:14 * i + 1 + calls.get(pc, 0)]))
         if freeze: h.write(RNG_SEED, seed)
-        if module != orig and h.read(base, len(orig)) == orig:
-            h.write(base, module)                 # reloaded from the disc
+        if module != orig and h.read(base, len(orig)) == orig and not loading(h, base, len(orig)):
+            h.write(base, module)                 # reloaded from the disc, the whole read in (loading())
         mem = b''.join(h.read(a, n) for a, n in LOGIC)
         logic.append(hashlib.sha1(mem).digest())
         if keep is not None: keep.append(mem)
