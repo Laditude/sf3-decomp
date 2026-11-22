@@ -160,6 +160,25 @@
 #ifndef BANK_PD_COMBAT
 #define BANK_PD_COMBAT      0
 #endif
+/* (22 Nov 2026) a spell's name, message 0x4D2 + spell (X013's cast message, X003's text code 21). The PD has 77 spells
+ * and S3's text 74 names, with the items' names right behind them (0x51C + item), so for the PD's spells 74-76 (Demon
+ * Breath, Iom Beam, Poison Blow; the PD's own messages 0x3C0 + spell, 1034-1036) 0x4D2 + spell is an item's name. With
+ * BANK_PD_COMBAT their names are BANK_PD_SPELL_MSG + spell - 74, ids the PD bank's text gives them (tools/port/
+ * port_scenes.py, SOURCES['PD'] `spell_names`, from each bank's own copy of the PD's text): 0x2D1-0x2D3 are S3's debug
+ * names of its scenes 30-32 (X018's debug scene select, 0x2B3 + scene: the PD's scenes are 0-29), which have no PD
+ * counterpart (data/pd_standalone/shared_text.json: empty in the PD Standalone's text) and which no other code reads.
+ * Off: 0x4D2 + spell, the original's code. In the Definitive (the PD's content a bank) the test becomes the active
+ * bank's, as BANK_PD_COMBAT's (docs/PD_STANDALONE.md 9.7) */
+#ifndef BANK_PD_SPELL_MSG
+#define BANK_PD_SPELL_MSG   0x2D1
+#endif
+static inline __attribute__((always_inline)) s32 bank_spell_msg(s32 sp)
+{
+#if BANK_PD_COMBAT
+    if ((u32)(sp - 74) < 3) return sp + (BANK_PD_SPELL_MSG - 74);
+#endif
+    return sp + 0x4D2;
+}
 
 /* SF3X's thunk source index of a scene set (patches/sf3x/src/cart/hooks.s): 0 S2, 1 S1, 2 PD */
 #define BANK_THUNK_S2       0

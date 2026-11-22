@@ -182,6 +182,11 @@ SOURCES = {
                # build 81: the one item the PD adds, in a slot S3 leaves empty: 0x12B Thunder Wand (Jane's weapon;
                # its X002 rows at 0x0602D5FC, names and descriptions in X5SEWIN from 0x40D / 0x294)
                filled_items=dict(table=0x0602D5FC, n=300, bank='X5SEWIN.BIN', names=0x40D, descs=0x294),
+               # 22 Nov 2026: the PD's spells 74-76 (Demon Breath, Iom Beam, Poison Blow; S3 has 74), names 0x3C0 + spell
+               # in the PD's text: (first, count, S3 id) into every bank, at S3's 0x2D1-0x2D3 (its debug names of scenes
+               # 30-32, which the PD's 30 scenes never reach); X013's cast message and X003's text code 21 name them there
+               # (banks.h BANK_PD_SPELL_MSG, bank_spell_msg), where 0x4D2 + spell would be the first items' names
+               spell_names=(0x3C0 + 74, 3, 0x2D1),
                # battle ids: the PD's battles 1-3 (0x79-0x7B) are S1's too (its second visits); S1 keeps
                # them, the PD's move to free ids. Battle ids key the battle-won flags (0x380 + id, shared by
                # every bank: campaign.json), the rounds table (game state +0x120 + id & 0x7F), SF3X's battle
@@ -684,6 +689,11 @@ def main():
         if len(src.strings) > JOIN_TWO and not block:   # X022 12's two-character join: S3 never shows it, and S3's
             strings[JOIN_TWO] = list(src.strings[JOIN_TWO])   # 0x3A names one; S1/S2's names both (Masqurin and Grace)
             if SA: origin[JOIN_TWO] = src
+        if SRC.get('spell_names') and not block:        # (22 Nov 2026) the source's spells past S3's 74: their names at
+            first_, n_, to_ = SRC['spell_names']        # ids of their own (banks.h BANK_PD_SPELL_MSG, bank_spell_msg)
+            for k in range(n_):
+                strings[to_ + k] = list(src.strings[first_ + k])
+                if SA: origin[to_ + k] = src
         shift = fam_start - fstart
         m, extra = {}, 0
         if SA:                                          # the source's shared ids -> S3's by the id map itself
