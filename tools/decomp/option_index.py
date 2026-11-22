@@ -71,7 +71,7 @@ def _add(deps, uses, name, stack, body):
     uses.setdefault(name, set()).update(ID_RE.findall(body))
 
 
-FUNC_RE = re.compile(r'(?:static\s+)?(?:inline|MON_INL)\b[^;{(]*?\b(\w+)\s*\(')
+FUNC_RE = re.compile(r'(?:static\s+)?(?:inline|MON_INL|SPEC_INL)\b[^;{(]*?\b(\w+)\s*\(')
 
 
 def header_names(root=DECOMP):

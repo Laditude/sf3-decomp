@@ -56,7 +56,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'applies_to', 'patch_data', 'switches', 'setting_switches', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
-          'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles',
+          'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials',
           'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds')  # what a mod can say it adds (an Extension's auto rule names one)
@@ -411,10 +411,12 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         st = m['steps']
         if (not is_mod or 'auto' not in m or not isinstance(st, list) or not st or
                 any(not isinstance(x, dict) or not isinstance(x.get('id'), str) or not isinstance(x.get('fits', 0), int)
-                    or any(f not in ADDS for f in x.get('provides', [])) for x in st)):
-            e.append('steps: the list of the Extension steps, [{"id": text, "fits": a whole number, "provides": [what it covers]}], smallest first')
+                    or not isinstance(x.get('cartridge', False), bool) or any(f not in ADDS for f in x.get('provides', [])) for x in st)):
+            e.append('steps: the list of the Extension steps, [{"id": text, "fits": a whole number, "provides": [what it covers], "cartridge": true when it needs the 4 MB cartridge}], smallest first')
     if 'adds_battles' in m and (not is_mod or not isinstance(m['adds_battles'], int) or m['adds_battles'] < 1):
         e.append('adds_battles: a whole number from 1 (the new battles the mod adds to the numbering)')
+    if 'adds_specials' in m and (not is_mod or not isinstance(m['adds_specials'], int) or isinstance(m['adds_specials'], bool) or m['adds_specials'] < 1):
+        e.append('adds_specials: a whole number from 1 (the new special attacks past 255 the mod adds)')
     if 'adds' in m and (not is_mod or not isinstance(m['adds'], list) or any(x not in ADDS for x in m['adds'])):
         e.append(f'adds: the list of what it adds ({", ".join(ADDS)})')
     if 'needs_linked' in m and (not is_mod or m['needs_linked'] not in LINKS):
@@ -504,7 +506,7 @@ def normalise(m, fpath, user=False):
     for k in ('changes', 'discs', 'applies_to', 'switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
               'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps'):
         m.setdefault(k, [])
-    m.setdefault('adds_battles', 0)
+    m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0)
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
     m.setdefault('multi_campaign', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
     m.setdefault('target_notes', {})
@@ -821,15 +823,16 @@ def extension_step(x, mods):
     new battles, and says in `adds` which flags it needs. The last step when none is enough"""
     a, steps = x.get('auto') or {}, x.get('steps') or []
     others = [m for m in mods if m['id'] != x['id']]
-    total = sum(m['adds_battles'] for m in others)
+    count = 'adds_specials' if a.get('adds') == 'specials' else 'adds_battles'      # what the steps count: new specials past 255, or new battles
+    total = sum(m[count] for m in others)
     flags = {f for f in a.get('flags', []) if any(f in m['adds'] for m in others)}
     why = []
     for f in sorted(flags):
         who = [m for m in others if f in m['adds']]
         why.append(wording.t(STEP_FLAG_TEXT[f], names=_names(who)))
     if total > a.get('free', 0):
-        who = [m for m in others if m['adds_battles']]
-        why.append(wording.t('msg.plan.step_battles', names=_names(who), n=total, free=a.get('free', 0)))
+        who = [m for m in others if m[count]]
+        why.append(wording.t('msg.plan.step_specials' if count == 'adds_specials' else 'msg.plan.step_battles', names=_names(who), n=total, free=a.get('free', 0)))
     if not why: return None, []
     for st in steps:
         if total <= st.get('fits', 0) and flags <= set(st.get('provides', [])): return st, why
@@ -871,8 +874,11 @@ def extension_steps(cat, on, picks=None):
         pick = (picks or {}).get(x['id']) if (picks or {}).get(x['id']) in ids else 'auto'
         need = ids.index(st['id']) if st and why else -1
         eff = max(need, ids.index(pick) if pick != 'auto' else -1)
-        out[x['id']] = {'needed': ids[need] if need >= 0 else None, 'picked': pick, 'effective': ids[eff] if eff >= 0 else None,
-                        'why': _and().join(why), 'steps': [{'id': t['id'], 'label': wording.load().get(f'item.{x["id"]}.step.{t["id"]}.label', t['id']),
+        count = 'adds_specials' if (x.get('auto') or {}).get('adds') == 'specials' else 'adds_battles'
+        total = sum(m[count] for m in mods if m['id'] != x['id'])
+        out[x['id']] = {'count': total, 'over': total > max(t.get('fits', 0) for t in x['steps']), 'needed': ids[need] if need >= 0 else None, 'picked': pick, 'effective': ids[eff] if eff >= 0 else None,
+                        'why': _and().join(why), 'cartridge': bool(eff >= 0 and x['steps'][eff].get('cartridge')),
+                        'steps': [{'id': t['id'], 'cartridge': bool(t.get('cartridge')), 'fits': t.get('fits', 0), 'label': wording.load().get(f'item.{x["id"]}.step.{t["id"]}.label', t['id']),
                                                             'cost': wording.load().get(f'item.{x["id"]}.step.{t["id"]}.cost', '')} for t in x['steps']]}
     return out
 
@@ -1025,16 +1031,19 @@ def wide_specials():
     return [(i, rows.get(i, '')) for i in range(sb.FIRST_WIDE, max(rows) + 1)] if rows else []
 
 
-def specials_limit():
-    """the limits row of the specials past 255: {id, label, value: W, max: 75, note: their names}"""
+def specials_limit(extra=0, fits=None):
+    """the limits row of the specials past 255: {id, label, value: W, max: what the step holds (75 in work RAM-H; the cartridge steps'
+    124 / 319 / 514: FITS), note: their names}. EXTRA: the new specials the chosen mods add (their `adds_specials`) beside the merged
+    tables' own"""
     sb, w = specials_block_tool(), wide_specials()
     lim = {'id': 'specials', 'label': wording.t('msg.plan.specials_past_255')}
-    if sb: lim['max'] = sb.ROWS_MAX_NAMED
+    if fits: lim['max'] = fits
+    elif sb: lim['max'] = sb.ROWS_MAX_NAMED
     if w is None:
         lim['value'] = None
         lim['note'] = wording.t('msg.plan.specials_past_255_unknown')
         return lim
-    lim['value'] = len(w)
+    lim['value'] = len(w) + extra
     lim['note'] = wording.t('msg.plan.specials_past_255_names', names=', '.join(f'{n or "?"} ({i:#x})' for i, n in w)) if w \
         else wording.t('msg.plan.specials_past_255_none')
     return lim
@@ -1219,6 +1228,11 @@ def plan(cat, sel, env):
     settings = {i: setting_values(cat.items[i], (sel.get('settings') or {}).get(i), template['setting_ranges'].get(i))
                 for i in on}
     ext_steps = extension_steps(cat, on, picks)         # an Extension with steps is built at the larger of the step its content needs and the one picked
+    for x, info in ext_steps.items():
+        if info['over']:
+            issues.append({'level': 'bad', 'item': x, 'text': wording.t('msg.plan.step_over_the_largest', name=cat.items[x]['name'], n=info['count'],
+                                                                         fits=max(t['fits'] for t in info['steps']))})
+    step_cart = [cat.items[x]['name'] for x, info in ext_steps.items() if info['cartridge']]     # a cartridge-only step is built (the specials list's 120 / 300 / 512)
     player_settings = {i: dict(v) for i, v in settings.items()}
     for xid, info in ext_steps.items():
         settings[xid] = dict(settings.get(xid) or {}, step=info['effective'] or 'auto')
@@ -1235,7 +1249,9 @@ def plan(cat, sel, env):
     for i in on:
         apply(cat.items[i]['limits'], [cat.items[i]['name']])
     if 'extended-specials' in onset:                       # the specials block's rows (the Extension's own limit)
-        limits['specials'] = dict(specials_limit(), by=[cat.items['extended-specials']['name']])
+        sx = ext_steps.get('extended-specials') or {}
+        fits = next((t['fits'] for t in sx.get('steps', []) if t['id'] == (sx.get('effective') or sx['steps'][0]['id'])), None) if sx.get('steps') else None
+        limits['specials'] = dict(specials_limit(sum(cat.items[i]['adds_specials'] for i in on), fits), by=[cat.items['extended-specials']['name']])
         if 'specials' not in order: order.append('specials')
     opts_on = sorted({o for i in on for o in item_switches(cat.items[i], settings.get(i))})
     # the disc's files (Definitive Standalone S1 / S2: GFS's directory table, recipes.disc_room)
@@ -1276,7 +1292,11 @@ def plan(cat, sel, env):
             order.insert(order.index('save') + 1, 'save_where')
     ram_used = limits.get('ram', {}).get('value') or 0
     needs_cart = ram_used > TARGETS['none']['ram']
-    wants_cart = needs_cart or japanese_multi or files_cart      # (files_cart: the directory table goes on the cartridge)
+    wants_cart = needs_cart or japanese_multi or files_cart or bool(step_cart)      # (files_cart: the directory table goes on the cartridge; step_cart: an Extension's cartridge-only step)
+    if step_cart and target == 'none':
+        issues.append({'level': 'warn', 'fix': {'target': 'cart'} if 'cart' in template['targets'] else None,
+                       'tech': 'an Extension step that needs the 4 MB cartridge + target none',
+                       'text': wording.t('msg.plan.step_needs_the_cartridge', names=_and().join(step_cart))})
     cart_text = {'none': wording.t('msg.plan.not_used') if not wants_cart else wording.t('msg.plan.needed_and_this_target_has_none'),
                  'cart': wording.t('msg.plan.needed') if wants_cart else wording.t('msg.plan.not_needed'),
                  'emulator': wording.t('msg.plan.turn_the_emulator_s_on') if wants_cart else wording.t('msg.plan.not_needed')}[target]

@@ -346,8 +346,23 @@ item.extended-items.name	Extended item list
 item.extended-items.summary	Every item of Scenarios 1-3 and the Premium Disc gets its own place.
 item.extended-specials.auto_when	a mod adds special attacks (more than the original 256)
 item.extended-specials.changes	The special attacks past 255: their numbers, power, effects and names
-item.extended-specials.description	A capacity extension. The game numbers its special attacks 0-255, and Scenario 3 and the Premium Disc already use every number. This lets the game hold up to 1,024, so that Scenario 2's Flame Prison (Tybalt) and Scenario 1's Demon Call (the Dark Rapier) keep specials of their own, and mods can add new ones. It turns itself on when something needs it; you do not switch it.\n\nNot built yet: the plan is docs/EXTENDED_SPECIALS.md.
+item.extended-specials.description	A capacity extension. The game numbers its special attacks 0-255, and Scenario 3 and the Premium Disc already use every number. This lets the game hold up to 1,024, so that Scenario 2's Flame Prison (Tybalt) and Scenario 1's Demon Call (the Dark Rapier) keep specials of their own, and mods can add new ones. It turns itself on when something needs it, at the smallest step that holds the new specials the content adds: the basic step holds 75 named specials and needs no cartridge; the steps of about 120, 300 and 512 keep the list on the 4 MB RAM cartridge and say so. You may pick a larger step; the list shows each step's cost.
 item.extended-specials.name	Extended specials list
+item.extended-specials.setting.step.choice.120	About 120: 124 named specials (needs the 4 MB cartridge)
+item.extended-specials.setting.step.choice.300	About 300: 319 named specials (needs the 4 MB cartridge)
+item.extended-specials.setting.step.choice.512	About 512: 514 named specials (needs the 4 MB cartridge)
+item.extended-specials.setting.step.choice.auto	Automatic: the smallest step your content needs
+item.extended-specials.setting.step.choice.basic	Basic: 75 named specials past 255 (no cartridge)
+item.extended-specials.setting.step.help	Chosen from your content; pick a larger step only if a mod of your own needs it. The steps past the basic one need the 4 MB cartridge.
+item.extended-specials.setting.step.label	Step
+item.extended-specials.step.120.cost	Work RAM 0 bytes; the 4 MB cartridge 6,144 bytes; the save 0 bytes more; the disc one file of 6,144 bytes (3 sectors). Needs the 4 MB cartridge, so not the Standalones.
+item.extended-specials.step.120.label	About 120: 124 named specials (needs the 4 MB cartridge)
+item.extended-specials.step.300.cost	Work RAM 0 bytes; the 4 MB cartridge 14,336 bytes; the save 0 bytes more; the disc one file of 14,336 bytes (7 sectors). Needs the 4 MB cartridge, so not the Standalones.
+item.extended-specials.step.300.label	About 300: 319 named specials (needs the 4 MB cartridge)
+item.extended-specials.step.512.cost	Work RAM 0 bytes; the 4 MB cartridge 22,528 bytes; the save 0 bytes more; the disc one file of 22,528 bytes (11 sectors). Needs the 4 MB cartridge, so not the Standalones.
+item.extended-specials.step.512.label	About 512: 514 named specials (needs the 4 MB cartridge)
+item.extended-specials.step.basic.cost	Work RAM 3,584 bytes (the list at 0x060FC740); no cartridge; the save 0 bytes more; the disc one file of 3,584 bytes (2 sectors). Fits the Definitive Standalones.
+item.extended-specials.step.basic.label	Basic: 75 named specials past 255
 item.extended-specials.summary	Special attacks past the original 256, for the specials the scenarios and your mods add.
 item.faster-auto-cursor.description	When a turn ends, the cursor flies to the next unit faster, and the enemy's target cursor hops between its choices with shorter pauses.
 item.faster-auto-cursor.name	Faster automatic cursor
@@ -1190,7 +1205,10 @@ msg.plan.step_at	step {step}: {why}
 msg.plan.step_battles	{names} add {n} new battles (the numbering holds {free} without this step)
 msg.plan.step_flag_gaidens	{names} adds a Gaiden, which needs a bank of its own
 msg.plan.step_flag_rounds	{names} needs the rounds record kept per scenario
+msg.plan.step_needs_the_cartridge	{names} is built at a step that needs the 4 MB RAM cartridge, which this target does not have.
+msg.plan.step_over_the_largest	{name}: the content adds {n}, more than its largest step holds ({fits}).
 msg.plan.step_picked	you picked step {step}
+msg.plan.step_specials	{names} add {n} special attacks past 255
 msg.plan.text_choice_needs_the_japanese_disc	The original Japanese text needs the original Japanese {slot} (Discs tab).
 msg.plan.text_choice_needs_the_translation	The English translation needs the translated {slot} image, or the original disc with the translation's patch folder linked (Discs tab).
 msg.plan.the_4_mb_ram_cartridge_the	The 4 MB RAM cartridge: the original Japanese text leaves no spare main memory for a build of several scenarios.

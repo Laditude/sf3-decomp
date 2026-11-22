@@ -210,17 +210,22 @@ def linked_discs(discs):
             if d.get('state') in ('ok', 'other-version') and d.get('slot') == s and (d.get('cue') or d.get('track1'))}
 
 
-def build_specials_block(job, work, discs=None):
+def specials_step(switches):
+    """the Extended specials list's cartridge step in a plan's switches ('SPECIALS_CART=N'): 0 (the block in work RAM-H) to 3"""
+    return next((int(o.split('=')[1]) for o in switches if sw_name(o) == 'SPECIALS_CART' and '=' in o), 0)
+
+
+def build_specials_block(job, work, discs=None, switches=()):
     """_SPBK.BIN: the build's specials past 255 (the merged tables) with their names from the player's discs
     (tools/data/specials_block.py --names discs, given the linked discs DISCS as --disc: 16 Nov 2026, it read the
-    project's before); its path, for decomp_image.py --add"""
+    project's before); its path, for decomp_image.py --add. SWITCHES: the plan's (the cartridge step: --step)"""
     out = os.path.join(work, 'specials')
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)
     path = os.path.join(out, SPBK)
     job.say(wording.t('msg.build.making_the_specials_block'))
     given = [f'--disc={s}={p}' for s, p in sorted(linked_discs(discs).items())]
-    if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'specials_block.py'), path, '--names', 'discs'] + given,
+    if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'data', 'specials_block.py'), path, '--names', 'discs', '--step', str(specials_step(switches))] + given,
                cwd=app_paths.REPO) or not os.path.isfile(path):
         raise Failed(wording.t('msg.build.the_specials_block_could_not_be_made'))
     return path
@@ -394,7 +399,7 @@ def s3_base_run(job, plan, ctx):
         spbk = specials_block_id(plan['switches'], cue)          # the Extension on: X002 loads the block by this id
         merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',), plan, ctx.get('catalog'),
                                                                 cflags=f'-DSPEC_BLOCK_FILE={spbk}' if spbk else '')
-        if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work, ctx.get("discs"))}']
+        if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work, ctx.get("discs"), plan["switches"])}']
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names
