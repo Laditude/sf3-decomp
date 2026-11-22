@@ -1934,6 +1934,21 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
     (12 Nov 2026, block 44's blades whose two points lie within 32 of each other: the same arguments gave 0x2776 in one
     run and 0 in another with other code before it), so an effect drawing such a degenerate line gets an arbitrary
     roll; a lockstep shows it as matrix calls apart with every engine call's arguments the same.
+  * **Block 2's SGL Gouraud extension and block 27's soft float** (code + funcdiff, 22 Nov 2026; `decomp/s3/effect/e02.c`,
+    `emu/gouraud_test.py`, `emu/softfloat_test.py`). Block 2's 0x06048D24-0x06049043 is now C: the init (0x06048D24, never called),
+    the brightness pass (0x06048D68: each normal's dot product with the light as 16.16 x 16.16 by MAC.L, `xtrct` keeps bits 47-16,
+    negated; past +-1.0 clamped to 31 / 0, else `(v >> 12) + 16` & 31; then the four colours of each Gouraud polygon (attribute
+    byte +1 bit 7, record number at +8) through the 32-word ramp), the lit draw 0x06048E28, the VDP1 copy 0x06048E6E (records
+    lo..hi to 0x25C00000 + base * 8, the 256-byte table to 0x25C7FF00), the ramp setters and the 32 x 32 table builder (0x06048F68:
+    three planes of 0x400 bytes at *(GBR+100), `b - complement + a` kept to the floor and 31). Its variables lie inside the code
+    area from 0x0604904C (flag word) with the ramp at 0x06049088 and the VDP1 table at 0x060490C8. SR's S bit is 0 in the
+    game's states, so MAC.L never saturates. **1ST's gouraud library (0x06013224-0x060137BB) is a different, older version**
+    (MAC.W with a 32-entry table through `and #62`), not this code with other literals. Block 27's 47 routines after the effect's
+    code are GCC's dp-bit / fp-bit and the 64-bit helpers, dead since the Geyser's throw speed (-950257, the one use) became a
+    constant: the build zeroes them (effects.py DEAD). The toolchain's libgcc (14.2, SH-2) is **not** bit-identical to them: the
+    disc's -0 + +0 is -0 and 0 / -x is +0, products and conversions to float truncate denormals, its NaNs carry other payload
+    bits, __fixdfsi / __fixsfsi of +-inf give 0x80000000 / 0x7FFFFFFF the other way round; the comparisons, int to float,
+    negation, __lshrdi3, __muldi3 and __mulsi3 are identical.
   * Status functions the monster specials use (0x06083760..): poison 0x06085C74(r4: 0 weak 1 / 1 strong
     5; Luck roll table *0x06087264, skips a unit already as poisoned), paralysis 0x06085BEC (roll,
     +table turns, max 5, message 0x8EC), frozen feet 0x06085D00(r4: 0 only on terrain 11, 1 any; skips

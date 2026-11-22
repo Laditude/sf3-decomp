@@ -273,8 +273,9 @@ ORIG(0x0605F260) void f_0605F260(undefined4 param_1,int param_2)
 #define s1st_E6BC ((s32 (*)())FN1ST(0x0600E6BC))
 #define s1st_debug_mark ((s32 (*)())FN1ST(0x060146C4))
 #define FUN_0600e708 ((s32 (*)())FN1ST(0x0600E708))
-#define f_0605E08C ((s32 (*)())0x0605E08C)
-#define f_0605E152 ((s32 (*)())0x0605E152)
+s32 f_0605E084(u32 param_1);
+s32 f_0605E08C(u32 param_1);
+s32 f_0605E152(u32 param_1);
 #define f_0605F284 ((s32 (*)())FN(0x0605F284))
 #undef f_0605E06C
 #undef f_0605E9E0
@@ -653,3 +654,87 @@ LAB_0605ed14:
   } while( true );
 }
 
+/* ---- 22 Nov 2026: the last three functions of the file, from the disassembly (the original's SHC code, GBR = SGL's work
+ * area 0x060FFC00). 0x0605E152 and 0x0605E08C both take a display number (0-31: bit 4 the second screen, bit 3
+ * interlace) and return 1, or 0 when it does not match the screen mode in GBR+0xB0 (bit 2 apart); the table at 0x0600D550
+ * holds a word per number (the frame buffer size in its high half). The original is one run of code: 0x0605E084 (calls
+ * 0x0605E152, then falls into 0x0605E08C: the library's habit of a second entry 8 bytes in; nothing calls the first
+ * entry, 0x0605E08C is called by 0x0605E9E0), the two functions sharing a literal pool after 0x0605E152. ---- */
+#define GBR8(off)  (*(volatile u8 *)((u8 *)__builtin_thread_pointer() + (off)))
+#define GBR16(off) (*(volatile u16 *)((u8 *)__builtin_thread_pointer() + (off)))
+#define GBR32(off) (*(volatile u32 *)((u8 *)__builtin_thread_pointer() + (off)))
+
+/* the entry at +0: 0x0605E152 for the display, then 0x0605E08C's set-up for it (its mask and compare make the same r4) */
+ORIG(0x0605E084) s32 f_0605E084(u32 param_1)
+{
+  f_0605E152(param_1);
+  return f_0605E08C(param_1);
+}
+
+/* the display's VDP1 and frame set-up: VDP1's TVMR (bit 3 of the mode byte) and FBCR (bit 4 << 3 of the number), a command
+ * block at the pointer in GBR+0x48 (16, 0x3FFF, 0, then the frame size words from the table; the pointer moves 28 on), the
+ * size words into GBR+0x68, 0x78, 0x7C, 0x80, 0x84, 0x90, 0x98 and VDP1's command 5 word at 0x25C00014. The original then
+ * waits for VDP2's vertical blank (0x25F80004 bit 1) and steps the frame counters GBR+0x12 / 0x13 when the number's bit 3 is
+ * set and the byte 16 and 8 shared a bit: its test is made against r6 = 16 (set earlier), so that branch never runs (the
+ * C leaves it out) */
+ORIG(0x0605E08C) s32 f_0605E08C(u32 param_1)
+{
+  u32 mode, t, v, q, k;
+  u32 *cmd;
+  param_1 &= 31;
+  mode = (s32)(s8)GBR8(0xb0);
+  if (((param_1 ^ mode) & 4) != 0)
+    return 0;
+  k = -41;
+  __asm__ volatile("" : "+r"(k));                    /* (the mask as `mov #-41`, not a literal word) */
+  GBR16(0x1a0) = (u16)(((s32)(s16)GBR16(0x1a0) & k) | (param_1 & 8));
+  v = (GBR8(0xb0) & 0x80) | param_1;
+  if ((v & 0x10) != 0)
+    v &= 0x7f;
+  GBR8(0xb0) = (u8)v;
+  (*(volatile u16 *)0x25d00000) = (v >> 3) & 1;
+  (*(volatile u16 *)0x25d00002) = (param_1 >> 1) & 8;
+  cmd = (u32 *)GBR32(0x48);
+  cmd[0] = 0x10;
+  cmd[1] = 0x3fff;
+  t = ((volatile u32 *)0x0600d550)[param_1];
+  cmd[2] = 0;
+  GBR32(0x68) = t & 0xffff0000;
+  cmd[6] = t & 0xffff0000;
+  cmd[5] = 12;
+  k = 0x10001;
+  GBR32(0x78) = k - 1 - t;
+  cmd[4] = t;
+  GBR32(0x90) = t;
+  GBR32(0x80) = t + t;
+  GBR32(0x84) = t + t;
+  cmd[3] = t + t - k;
+  GBR32(0x7c) = t - k;
+  q = GBR32(0x304);
+  GBR32(0x98) = ((q << 16) | (q >> 16)) + t;
+  (*(volatile u32 *)0x25c00014) = t + t - k;
+  GBR32(0x48) = (u32)cmd + 28;
+  (*(volatile u16 *)0x21000000) = (u16)((u32)cmd + 28);
+  return 1;
+}
+
+/* the display's mode check and table: the number's bit 4 clears the mode byte's bit 7; GBR+0xC1 takes the byte at
+ * 0x0600D5D0 + the number; the first word of the display's table row (its high half) goes to the four halfwords 0x060FFE54,
+ * +8, +0x68 and +0x70 */
+ORIG(0x0605E152) s32 f_0605E152(u32 param_1)
+{
+  u32 mode, t;
+  param_1 &= 31;
+  mode = (s32)(s8)GBR8(0xb0);
+  if (((param_1 ^ mode) & 4) != 0)
+    return 0;
+  if ((param_1 & 0x10) != 0)
+    GBR8(0xb0) = (u8)(mode & 0x7f);
+  GBR8(0xc1) = *(volatile u8 *)(0x0600d5d0 + param_1);
+  t = ((volatile u32 *)0x0600d550)[param_1];
+  (*(volatile u16 *)0x060ffe54) = t >> 16;
+  (*(volatile u16 *)0x060ffe5c) = t >> 16;
+  (*(volatile u16 *)0x060ffebc) = t >> 16;
+  (*(volatile u16 *)0x060ffec4) = t >> 16;
+  return 1;
+}
