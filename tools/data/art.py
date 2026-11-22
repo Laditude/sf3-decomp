@@ -623,7 +623,41 @@ class MonsterModelFiles(ArtTable):
                 for m in range(n - 168)]
         return [Patch(f, o + 4 * 168, struct.pack(f'>{len(vals)}I', *vals))]
 
-    def merged(self, m): return m.plain(self.name, self.key)
+    CHAIN = (0x06091F4A, 0x06092022)                 # S1 X014's monster -> model chain, before Titan's test (0x06092024)
+
+    @classmethod
+    def chain(cls, d):
+        """{monster: model} of S1's compare chain, read from the disc's code (S1 X014, ENGINE_NOTES "S1's monster ->
+        model"): in order, each step `mov r8,r0; cmp/eq #n,r0` or `mov.w @lit,r1; cmp/eq r1,r8` (n = the value r8 holds
+        at that step: an earlier step's model counts), then `mov #m,r8` (or `movt r8`: 1). Only monsters whose model
+        differs are listed; monster 0x6A (Titan) takes 0x4003 / 0x4004 from its record, which the file table doesn't see"""
+        x, base = d.read('X014.BIN'), 0x06088000
+        lo, hi = cls.CHAIN; steps = []; cur = None
+        for a in range(lo, hi, 2):
+            w = struct.unpack_from('>H', x, a - base)[0]
+            if w >> 8 == 0x88: cur = w & 0xFF
+            elif w >> 12 == 9: cur = struct.unpack_from('>H', x, (a + 4 + 2 * (w & 0xFF)) - base)[0]
+            elif w >> 12 == 0xE and (w >> 8 & 15) == 8 and cur is not None: steps.append((cur, w & 0xFF)); cur = None
+            elif w == 0x0829 and cur is not None: steps.append((cur, 1)); cur = None
+        assert len(steps) == 27, f'S1 X014 model chain: {len(steps)} steps, not 27'
+        out = {}
+        for mon in range(0x100):
+            r8 = mon
+            for k, mdl in steps:
+                if r8 == k: r8 = mdl
+            if r8 != mon and mon != 0x6A: out[mon] = r8
+        return out
+
+    def merged(self, m):
+        """the file a *monster* is drawn with: the table is read by model (0x2000 | model reads entry 168 + model), and S1
+        reaches the model through the chain, so a chained monster's row (0x80 Spiriel -> model 0x54: X8PC784, not the
+        6-byte dummy X8PC828 of entry 0x80) takes the file of its model's entry (22 Nov 2026; S2, S3 and the PD have no
+        table here). The per-disc S1/monster_model_files.csv stays by model: it is what write() puts back"""
+        cols, rows = m.plain(self.name, self.key)
+        by = {number(r['model']): r for r in rows}
+        for mon, mdl in self.chain(disc('S1')).items():
+            if mon in by and mdl in by: by[mon]['file'] = by[mdl]['file']
+        return cols, rows
 
 
 class MonsterModelsS2(ListTable):
