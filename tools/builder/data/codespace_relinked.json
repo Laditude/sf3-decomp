@@ -1,12 +1,14 @@
 {
-"codespace_made": "2026-11-22T08:50:07",
+"codespace_made": "2026-11-22T22:25:58",
 "format": 1,
-"made": "2026-11-22T08:50:16",
+"made": "2026-11-22T22:27:28",
 "switches": [
+"BATTLE_TINTS",
 "COLOURED_FRIENDSHIPS",
 "COLOUR_BLIND_PALETTE=1",
 "EXTENDED_SPECIALS",
 "FAST_AUTO_CURSOR",
+"FILM_END_S1",
 "FILM_LOGO_S1",
 "FILM_OPEN_S1",
 "FIRE_THAW",
@@ -83,7 +85,7 @@
 ],
 "reserved": 432,
 "room": 11748,
-"used": 11584
+"used": 11588
 },
 "X003": {
 "c": 15176,
@@ -202,8 +204,9 @@
 "used": 24686
 },
 "X014": {
-"c": 65982,
+"c": 66152,
 "keys": [
+"BATTLE_TINTS",
 "FIX_BANK_VOICES",
 "FIX_CD_STALL",
 "FIX_HORIZON_SCROLL",
@@ -214,7 +217,7 @@
 ],
 "reserved": 0,
 "room": 71632,
-"used": 66510
+"used": 66692
 },
 "X015": {
 "c": 7420,
@@ -251,7 +254,9 @@
 },
 "X019": {
 "c": 2928,
-"keys": [],
+"keys": [
+"SCENARIO_BANKS"
+],
 "reserved": 0,
 "room": 3708,
 "used": 2952
@@ -345,7 +350,8 @@
 "c": 3424,
 "keys": [
 "EXTENDED_SPECIALS",
-"FIX_STAT_CAP"
+"FIX_STAT_CAP",
+"SCENARIO_BANKS"
 ],
 "reserved": 0,
 "room": 4044,
