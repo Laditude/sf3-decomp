@@ -4586,6 +4586,23 @@ disc's Run in game state: S3 table 0x06024620 (capacity 1300; count 0x06022630 a
 full. Added files take the ids after the last (names sorting after every other: `_Z...`); a state made on the original
 image needs the new entries and the bigger count written (`emu/state_patch.py` `gfs_dir_writes`, `_other_dir_counts`).
 
+- **Two directory records may share one extent** (Beetle, 22 Nov 2026; feasibility test for keeping identical files once,
+  `Work/analysis/model_dupes_2026-11-22.md`). Test image: a copy of the b10 S3 image with the records of X8PC904.BIN (the real
+  byte-identical twin of X8PC798.BIN, 108,544 bytes) and of X8PC859.BIN (a different file, given X8PC798's extent and size) set to
+  X8PC798's extent (`Work/tmp/research/share.py`; sectors rebuilt with EDC/ECC, nothing else touched). (1) *Cold boot:* GFS read the
+  directory at boot (1,186 entries, as before) and the table holds the same FAD (0x32E4D) and size for ids 0x3B5, 0x41F and 0x3F2;
+  the title (scene 0.1) comes up with a picture hash identical to the unmodified image's at frame 1,700. (2) *Real battle (Battle 2
+  state, the table re-pointed with `gfs_dir_writes`, confirm tapped 900 frames):* the battle loads ids 0x3B5 (X8PC798) at frame 329
+  and 0x3F2 (X8PC859) at frame 449 exactly as on the unmodified image, no stall, and the combat (Brute against the Masked Mage)
+  draws. The bytes: 13 of 26 64-byte samples of X8PC798 are in work RAM before and after; of X8PC859's 32 samples 16 are there on
+  the unmodified image and 2 after (its id now reads X8PC798's sectors). The scenario layer's own swaps (above) already rely on two ids
+  with one {FAD, size} in GFS's table. Nothing in GFS or 1ST's loader assumes unique or ordered extents: a file is opened by id from
+  {FAD, size}. The builder side: `build_disc.build` already adds files sharing sectors by content hash and `compact` moves records
+  that share an extent together; `quick_patch` and `build_disc --replace` write in place, so replacing one of two records that share
+  an extent changes the other too (a unified build that keeps identical files once must replace the shared extent for both, or
+  give the replaced file a new extent). *Untested:* a record pair where one file is shorter than the other (a prefix share),
+  and real hardware (only Beetle was run).
+
 ## Window shading, the turn unit's tile and its sheet (code + Beetle, 15 Nov 2026)
 
 - (Beetle, VDP2 registers in a battle state) **What a window's shading is, and why an RGB sprite in a window comes out
