@@ -730,6 +730,102 @@ party from a Definitive S3 save; section 9.4 reaches Special Battle 1 on the map
 4. Then the test: from 9.4's state (`Work/pdstand/proof_2026-11-17/battle_p01.state`), the first attack's combat
    scene, a spell's, and a win (forced, as in the S1/S2 tests), back to the hub (row 23).
 
+### 9.8 `PD_START_PROMOTED`: the new game at the second promotion (22 Nov 2026, round 20)
+
+The user (difference 43 follow-up): "Use the default promotion path / Jane level 10 also / As a switch". `OPT_PD_START_PROMOTED`
+(options.h; X033 `x033_new_game`, 0x0607807C): in the Premium Disc's scenario (`BANK_ACTIVE == BANK_PD`) each start row (the
+table at 0x0607D4E6 in S3's layout, 0x0607D734 in the PD's own file; 32 bytes: +0 id, +1 class, +2 level) is applied with the
+character's second-promotion class and level 10 instead of its own class and level. The class is the character's first class
+row (`CLASS_ROWS`, 123 bytes each, +0 character, +1 class) at 0x48 or more: the PD has exactly one a character (checked over
+the 142 rows), and it is the `promotions.csv` row of the character's `to_class` for all 60: this is the default path (no special
+item). The stats, spells and weapon skills come from the class's own rows through `x033_set_class` and `x033_set_level`, as for
+any start row (a Champion at level 10: HP 90, attack 43). The catalog item is one of Core's unlocked quality-of-life items (`pd-start-promoted`, applies to the Premium Disc), so it is on by
+default in the PD Standalone and in the Definitive's PD content (a standalone is its campaign's items, `catalog.py` standalone_problems); S3
+and the other banks run the old rows.
+
+The rows the switch gives (the Standalone's table has 59 rows; Jane's is not in it, below):
+
+| id | character | table now (class, level) | with the switch |
+|---|---|---|---|
+| 0 | Synbios | Hero (0x20) 15 | Champion (0x48) 10 |
+| 1 | Dantares | Cavalier (0x21) 15 | Paladin (0x49) 10 |
+| 2 | Masqurin | Wizard (0x24) 15 | High Wizard (0x4a) 10 |
+| 3 | Grace | Cleric (0x23) 15 | Bishop (0x4b) 10 |
+| 4 | Hayward | Archer (0x05) 10 | Bow Master (0x4c) 10 |
+| 5 | Obright | Gladiator (0x22) 15 | Baron (0x4d) 10 |
+| 6 | Irene | Monk (0x06) 10 | Fist Master (0x4e) 10 |
+| 7 | Julian | Hero (0x20) 5 | Champion (0x48) 10 |
+| 8 | Cybel | Cavalier (0x21) 15 | Paladin (0x49) 10 |
+| 9 | Eldar | Birdknight (0x27) 15 | Wing Lord (0x4f) 10 |
+| 10 | Kahn | Master Monk (0x26) 15 | Saint (0x50) 10 |
+| 11 | Noon | Wizard (0x24) 15 | High Wizard (0x4a) 10 |
+| 12 | Justin | Bow Knight (0x28) 15 | Buster Knight (0x51) 10 |
+| 13 | Horst | Gladiator (0x22) 15 | Baron (0x4d) 10 |
+| 14 | Penn | Penguin (0x09) 10 | Emperor (0x52) 10 |
+| 15 | Ratchet | Steam Knight (0x2a) 15 | Steam Baron (0x53) 10 |
+| 16 | Frank | Wolf Baron (0x2b) 15 | Berserker (0x54) 10 |
+| 17 | Hagane | Ninja (0x2c) 15 | Master Ninja (0x55) 10 |
+| 18 | Murasame | Ninja (0x2c) 15 | Master Ninja (0x55) 10 |
+| 19 | Fynnding | Birdknight (0x27) 15 | Wing Lord (0x4f) 10 |
+| 20 | Medion | Hero (0x20) 17 | Champion (0x48) 10 |
+| 21 | Campbell | Cavalier (0x21) 17 | Paladin (0x49) 10 |
+| 22 | Syntesis | Wizard (0x24) 17 | High Wizard (0x4a) 10 |
+| 23 | Uryudo | Cleric (0x23) 17 | Bishop (0x4b) 10 |
+| 24 | Waltz | Ranger (0x08) 10 | Buster Knight (0x51) 10 |
+| 25 | Rock | Warrior (0x02) 10 | Baron (0x4d) 10 |
+| 26 | Bernard | Archer (0x05) 10 | Bow Master (0x4c) 10 |
+| 27 | Zero | Birdknight (0x27) 17 | Wing Lord (0x4f) 10 |
+| 28 | Hazuki | Kunoichi (0x0d) 10 | Master Ninja (0x55) 10 |
+| 29 | David | Striker (0x2e) 17 | Commando (0x56) 10 |
+| 30 | Hedva | Shaman (0x0f) 10 | Sorceress (0x57) 10 |
+| 31 | Gracia | Godchild (0x34) 5 | Innovator (0x58) 10 |
+| 32 | Donhort | Cavalier (0x21) 5 | Paladin (0x49) 10 |
+| 33 | Hera | Master Monk (0x26) 17 | Saint (0x50) 10 |
+| 34 | Robby | Mecha Soldier (0x30) 17 | Mecha God (0x59) 10 |
+| 35 | Arthur | Cavalier (0x21) 17 | Magic Knight (0x5a) 10 |
+| 36 | Garosh | Sniper (0x25) 17 | Bow Master (0x4c) 10 |
+| 37 | Jade | Gunner (0x31) 17 | Buster (0x5b) 10 |
+| 38 | Penko | Penguin (0x12) 10 | Queen (0x5c) 10 |
+| 39 | Pappets | Beast Tamer (0x33) 17 | Beast Master (0x5d) 10 |
+| 40 | Kate | Sniper (0x25) 5 | Bow Master (0x4c) 10 |
+| 41 | Rogan | Commander (0x35) 1 | General (0x5e) 10 |
+| 42 | Edmund | Commander (0x35) 5 | General (0x5e) 10 |
+| 43 | Isabella | Princess (0x36) 7 | Light Princess (0x5f) 10 |
+| 44 | Brigit | Wizard (0x24) 7 | High Wizard (0x4a) 10 |
+| 45 | Cyclops | Dragonman (0x37) 8 | Dragon Master (0x60) 10 |
+| 46 | Rollie | Unicorn (0x38) 9 | Unicorn Queen (0x61) 10 |
+| 47 | Thousand | White Dragon (0x39) 9 | Sacred Dragon (0x62) 10 |
+| 48 | Leon | Lion Warrior (0x3a) 10 | Lion King (0x63) 10 |
+| 49 | Honesty | Pegasus Knight (0x3b) 11 | Pegasus Lord (0x64) 10 |
+| 50 | Produn | Commander (0x35) 13 | General (0x5e) 10 |
+| 51 | Harold | Gunner (0x31) 13 | Buster (0x5b) 10 |
+| 52 | Pendolf | Scholar (0x3c) 15 | Professor (0x65) 10 |
+| 53 | Spiriel | Commander (0x35) 16 | General (0x5e) 10 |
+| 54 | Jubei | Samurai (0x3d) 18 | Taisho (0x66) 10 |
+| 55 | Primula | Fairy (0x3e) 19 | Light Fairy (0x67) 10 |
+| 56 | Marky | Witch (0x3f) 21 | Enchantress (0x68) 10 |
+| 57 | Turk | Ogre Rider (0x40) 23 | Mad Rider (0x69) 10 |
+| 58 | Unoma | Master (0x41) 20 | Hermit (0x6a) 10 |
+| 59 | Jane | Innovandal (0x6b) 14 (the PD's own row; not in the standalone's X033, see below) | Innovandal (0x6b) 10 |
+
+**Do the start rows matter after the import?** Only a little. The Special Battles' party comes from a Definitive save
+(`x002_carry_over`, export 32, `BANK_PD_IMPORT`): it copies characters 0-58 whole (59 x 0xB0 bytes), so every row of 0-58
+is replaced by the save's record and the switch has no effect on a Special Battle's party. What stays the new game's is
+character 59, Jane, which the import does not copy, and any character the new game's other users take as it is: X1KANSHO
+(the polygon character viewer) and X1BTLPRE call X033's new game before they run. The PD's X033 has a second export, the
+372 bytes at 0x0607905C: it sets one character's name (message 0x13A + id) and applies that character's start row (the same
+loop body as the new game's). No file of the PD holds a pool word for its slot (searched in the 1ST and all `.BIN` files of
+`Work/PD`), so nothing calls it as far as the files say; our X033 does not carry it.
+
+**Finding: Jane has no start row and no class row in the Standalone's X033.** The PD's X033 has 60 start rows and 143 class
+rows (Jane's is a 123-byte row for class 0x6B at its end); `data/pd_standalone/bases.json` copies S3's 59 rows and 142 class rows
+only (S3's file has no place for more: the result blocks follow the start table at 0x0607DC68), and the base file made from the
+PD holds neither (`pd_base.py`). So in the Standalone character 59 gets no class and no row from the new game, and the
+switch (a row of the table) cannot give her level 10. Giving her one needs 123 + 32 bytes of data in X033: the result blocks
+(0x0607DC68-0x0607DC87, written by `x033_level_up`, `x033_weapon_skill`, `x033_promotion` and read by their callers through the
+returned pointers) would have to move, or the rows live elsewhere (the layer's resident bank file). That is for the user
+to choose before Jane's start is built; the switch handles her row (the same code) once it exists.
+
 ## 10. Questions for the user (17 Nov 2026)
 
 Answers of 20 Nov 2026 (accept original S3 saves if no downside; the PD engine differences): `docs/DECISIONS.md`,

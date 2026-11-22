@@ -549,6 +549,10 @@ item.pd-spell68-check.changes	One spell's status effect
 item.pd-spell68-check.description	The Premium Disc's fix: in the original it was applied without the check, so flyers and units already affected weren't spared.
 item.pd-spell68-check.name	Spell 68's immunity check
 item.pd-spell68-check.summary	That spell's effect goes through the same immunity check as the others.
+item.pd-start-promoted.changes	New game: second promotion, level 10
+item.pd-start-promoted.description	The Premium Disc's new game starts its characters in their first class at levels from 1 to 23. With this on, each starts in the class of their second promotion (the one reached without a special item) at level 10, so the Special Battles and the viewers begin with promoted characters at one level. On by default wherever the Premium Disc is; the Scenario 3 and the other scenarios' new games are not touched.
+item.pd-start-promoted.name	Start at the second promotion (Premium Disc)
+item.pd-start-promoted.summary	Every character of the Premium Disc starts at the second promotion, level 10.
 item.pd-text-layer-rows.changes	The debug text layer is cleared over all 32 of its rows, as on the Premium Disc
 item.pd-text-layer-rows.description	1ST's clear of the debug text layer (VDP2 0x25E58000, called by the battle, combat and debug screens) covers 28 rows of the layer's 32. The Premium Disc clears all 32 (0x1000 bytes); the fix does the same. The extra rows held zeros in every state checked, so nothing changes on screen.
 item.pd-text-layer-rows.name	Text layer rows

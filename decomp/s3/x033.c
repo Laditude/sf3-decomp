@@ -8,6 +8,7 @@
  * (0x0607D4E6); after the file, the result blocks (0x0607DC68, 0x0607DC78, 0x0607DC80). The class rows and the
  * rules: x031.c. */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: BANK_ACTIVE (PD_START_PROMOTED) */
 
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* X002 export 11: a character's record */
 #define x002_flag           CALLF(0x0602A090, s32, (u32))          /* export 12: a story flag */
@@ -65,6 +66,15 @@ ORIG(0x0607807C) void x033_new_game(void)
     u16 buf[16];
     u8 *r, *e;
     s32 i, k;
+#if OPT_PD_START_PROMOTED
+    u8 *p;
+    s32 cls, lv;
+#define START_CLASS cls
+#define START_LEVEL lv
+#else
+#define START_CLASS e[1]
+#define START_LEVEL e[2]
+#endif
     for (i = 0; i <= 59; i++) {
         r = x002_record(i);
         x003_decode(i + 0x13A, buf);
@@ -78,12 +88,26 @@ ORIG(0x0607807C) void x033_new_game(void)
     for (e = (u8 *)START_FORCE; (s8)e[0] != -1; e += 32) {
         r = x002_record((s8)e[0]);
         r[15] = e[3];
-        x033_set_class((s8)e[0], e[1]);
+#if OPT_PD_START_PROMOTED
+        lv = e[2];
+        cls = e[1];
+        if (OPT_SCENARIO_BANKS && BANK_ACTIVE == BANK_PD) {
+            /* the Premium Disc's new game: every row at the character's second promotion (the first class row of
+             * the character at class 0x48 or more: the PD has one each, the default path) at level 10 */
+            for (p = (u8 *)CLASS_ROWS; (s8)p[0] != -1; p += 123)
+                if ((s8)p[0] == (s8)e[0] && p[1] >= 0x48) {
+                    cls = p[1];
+                    lv = 10;
+                    break;
+                }
+        }
+#endif
+        x033_set_class((s8)e[0], START_CLASS);
         for (k = 0; k <= 1; k++)
             MEM16(r + 44 + k * 2) = MEM16(e + 4 + k * 2);
         for (k = 0; k <= 3; k++)
             MEM16(r + 48 + k * 2) = MEM16(e + 8 + k * 2);
-        x033_set_level((s8)e[0], e[2]);
+        x033_set_level((s8)e[0], START_LEVEL);
         for (k = 0; k <= 3; k++) {
             r[98 + k * 4] = e[16 + k * 4];
             MEM16(r + 100 + k * 4) = MEM16(e + 18 + k * 4);
