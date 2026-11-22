@@ -19,7 +19,11 @@ ORIG(0x0605E1A4) undefined4 f_0605E1A4(void)
     bank_s1_file_load(0x76,0x25e40000);
     bank_s1_file_load(0x14b,0x6036800);
     bank_s1_file_load(0x14d,0x603c900);
+#if OPT_SCENARIO_BANKS
+    bank_s1_file_load(0x14e,0x6043d00);      /* (22 Nov 2026) X006 where S3's engine has it; S1's own engine's was 0x6046000, so the */
+#else                                        /* title's loads put it over nothing and X008's call into 0x06043D00 ran into zeros */
     bank_s1_file_load(0x14e,0x6046000);
+#endif
     bank_s1_file_load(0x150,0x6054500);
     bank_s1_file_load(0x154,0x6080000);
     bank_s1_file_load(0x158,0x6088000);
