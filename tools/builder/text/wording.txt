@@ -91,6 +91,10 @@ item.base.limit.save.label	Save size
 item.base.limit.save.note	One save takes 421 of the internal memory's 510 blocks, as the original.
 item.base.name	Base
 item.base.summary	The original Scenario 3, rebuilt from the project's source code with nothing changed. The builder's default.
+item.battle-tint-list.changes	Battle colour tints from a list (Scenario 3's green is its first entry)
+item.battle-tint-list.description	The combat lighting can be tinted per battle from a list kept by scenario and battle. Scenario 3's own tint, the green of the Ruins of the Wise (red and blue halved), is the first entry, so every battle looks as before. Mods and Gaidens add entries; the Premium Disc's ten are the separate Tweak "Premium Disc battle tints".
+item.battle-tint-list.name	Battle tint list
+item.battle-tint-list.summary	Colour tints per battle from a list, with the Ruins of the Wise green as its first entry.
 item.bestiary-trackers.description	Adds to the Bestiary's status record: the damage the monster type has dealt and taken, how many you have defeated, and the names of your units it has killed. Needs the HQ Bestiary.
 item.bestiary-trackers.name	Bestiary Trackers
 item.bestiary-trackers.summary	The Bestiary keeps a record of each monster type's battles with your force.
@@ -502,6 +506,10 @@ item.pd-battle-start-queue.changes	A battle starts only after the sprite preload
 item.pd-battle-start-queue.description	The original starts a battle while the reads of the sprite preload are still queued. The Premium Disc waits for the read queue (1ST 0x060120D8) right after the stage is set up; the fix does the same call at the same place.
 item.pd-battle-start-queue.name	Battle start waits for its sprites
 item.pd-battle-start-queue.summary	A battle waits for the disc reads of its sprites to finish before it starts.
+item.pd-battle-tints.changes	The Premium Disc's ten battle colour tints applied
+item.pd-battle-tints.description	The Premium Disc has a colour tint for each of its ten Special Battles, but its own game never applied them. With this on, the Premium Disc's battles use them. Off, they look as they do on the disc. Scenario 3, 2 and 1 battles are not touched.
+item.pd-battle-tints.name	Premium Disc battle tints
+item.pd-battle-tints.summary	The Premium Disc's ten per-battle colour tints.
 item.pd-confuse-levels.changes	The Confuse family of spells at levels 3 and 4
 item.pd-confuse-levels.description	The Premium Disc's fix. No unit on the original discs casts these spells above level 2, so it matters for mods and new battles.
 item.pd-confuse-levels.name	Confuse levels

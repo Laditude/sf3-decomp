@@ -4006,13 +4006,63 @@ ORIG(0x060900F8) void x014_ramp(u16 *dst, s32 a, s32 b, s32 c, s32 n)
             v = a + s1st_div(i * (b - a), n);
         else
             v = b + s1st_div((i - n) * (c - b), 31 - n);
+#if !OPT_BATTLE_TINTS
         if (MEMS16(GS + 0x1A) == 0x1AC) {
             s32 h = v / 2;
             dst[i] = (h << 10) | (v << 5) | 0x8000 | h;
         } else
+#endif
             dst[i] = (v << 10) | (v << 5) | 0x8000 | v;
     }
 }
+
+#if OPT_BATTLE_TINTS
+/* (22 Nov 2026, PD difference 31, the user: "If we can retain all S3 visuals then build the tint list as described. Have tints
+ * as an option for PD.") The per-battle colour tint list. A row is 8 bytes: a key (bits 14-15 the scenario's bank, bit 13 the
+ * kind: 0 the battle's id (game state +0x18), 1 its map (+0x1A); bits 0-12 the id) and the red, green and blue factors of the
+ * lighting's colour ramps in 1.15 (0x8000 = 1). The list ends at 0xFFFF; the first row that fits the active bank and the
+ * battle applies. Row 1 is S3's SD_30 rule (the Ruins of the Wise's map 0x1AC: red and blue halved, which x014_ramp did on
+ * the map itself: the same colours, h = v / 2 being v * 0x4000 >> 15), so every S3 look is unchanged; with OPT_PD_BATTLE_TINTS
+ * the PD's ten (its X014 table {401-410, 16.16 factors}, which never matched on the PD: its lookup got the stage ids
+ * 4401-4410, the battles' maps 0x1131-0x1139 and 0x113A) come after it, for the PD's own battles. Rows are added here
+ * (a mod's or a Gaiden's: bank, kind, id, factors); 8 bytes each in X014's code region */
+#define TINT_ROW(bank, kind, id, r, g, b)  (((bank) << 14) | ((kind) << 13) | (id)), (r), (g), (b)
+HELPER(0x06096DCC)
+ORIG(0x06096DCC) const u16 x014_tint_rows[] = {
+    TINT_ROW(0, 1, 0x1AC, 0x4000, 0x8000, 0x4000),            /* S3's SD_30: red and blue halved */
+#if OPT_PD_BATTLE_TINTS
+    TINT_ROW(3, 1, 0x1131, 0x7333, 0x7333, 0x8000),           /* the PD's battles 401-410 (0x191-0x19A), by their maps */
+    TINT_ROW(3, 1, 0x1132, 0x7333, 0x6666, 0x6666),
+    TINT_ROW(3, 1, 0x1133, 0x7333, 0x7333, 0x7333),
+    TINT_ROW(3, 1, 0x1134, 0x8000, 0x8000, 0x8000),
+    TINT_ROW(3, 1, 0x1135, 0x8000, 0x8000, 0x8000),
+    TINT_ROW(3, 1, 0x1136, 0x7333, 0x8000, 0x7333),
+    TINT_ROW(3, 1, 0x1137, 0x8000, 0x4000, 0x4000),
+    TINT_ROW(3, 1, 0x1138, 0x8000, 0x7333, 0x8000),
+    TINT_ROW(3, 1, 0x1139, 0x8000, 0x7333, 0x8000),
+    TINT_ROW(3, 1, 0x113A, 0x7333, 0x7333, 0x7333),
+#endif
+    0xFFFF
+};
+
+/* a ramp's 32 colours (RGB555: red bits 0-4, green 5-9, blue 10-14) times the row of the list that fits this battle, if any */
+HELPER(0x06096004)
+ORIG(0x06096004) void x014_tint(u16 *ramp)
+{
+    const u16 *e;
+    s32 i, key;
+    for (e = x014_tint_rows; (key = e[0]) != 0xFFFF; e += 4) {
+        if ((key >> 14) != BANK_ACTIVE) continue;
+        if ((key & 0x1FFF) != ((key & 0x2000) ? MEMS16(GS + 0x1A) : MEMS16(GS + 0x18))) continue;
+        for (i = 0; i < 32; i++) {
+            u32 c = ramp[i];
+            ramp[i] = (c & 0x8000) | ((((c >> 10) & 31) * e[3] >> 15) << 10) | ((((c >> 5) & 31) * e[2] >> 15) << 5) |
+                      (((c & 31) * e[1]) >> 15);
+        }
+        return;
+    }
+}
+#endif
 
 /* ---- the scenery: a battle map's record (16 bytes at 0x06099EDC: {map, stage or stage table, sky, +8 BTLENKEI
  * entry, +10 flags (1 night, 2 light from the side), +12 the sky's gradient kind}) ------------------------------ */
@@ -4032,6 +4082,10 @@ ORIG(0x060901BC) void x014_scenery_init(s32 map)
         x014_ramp(x014_ramp_of(1), 17, 9, 31, 12);
         x014_ramp(x014_ramp_of(15), 8, 8, 23, 0);
     }
+#if OPT_BATTLE_TINTS
+    x014_tint(x014_ramp_of(1));
+    x014_tint(x014_ramp_of(15));
+#endif
     if (MEM16(sc + 10) & 2) {
         MEM32(0x0609D350) = 0xB504;
         MEM32(0x0609D354) = 0xB504;
