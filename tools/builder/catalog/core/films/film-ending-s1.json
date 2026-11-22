@@ -2,7 +2,7 @@
   "format": 2,
   "id": "film-ending-s1",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 30,
   "discs": [
     "S1"
@@ -19,5 +19,5 @@
     "type": "project"
   },
   "x-decided": "20 Nov 2026 (the user, round 17): \"1a - we will need to have the FMVs as their own section underneath Bugfixes in the builder, all optional (or invalid if a single disc is linked and the FMV doesn't belong to that disc), with the opening randomly choosing from any opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played during Synchronology campaign.\"",
-  "x-built": "Not built yet (20 Nov 2026): the Definitive Standalone S1 plays one generated black placeholder clip for each of S1's ending films (the port: tools/port/port_scenes.py, X1ENDING's 32 movies -> _SV0000.CPK). Putting S1's END01-END33.CPK on the image needs the bank file's map to name them (X1ENDING's movie table holds S1 file ids the map translates) and directory room (the reuse_more places). The Synchronology template leaves it out: only S3's ending film plays there (the user, 20 Nov 2026)."
+  "x-built": "23 Nov 2026: the Definitive Standalone S1 puts S1's END01-END33 clips (the 32 its X1ENDING plays: END23 is in no pair of its table) from the player's Scenario 1 disc on the image (tools/disc/films.py, tools/decomp/banks_build.py image, end_table_link) and X1ENDING's clip table names them; X1ENDING calls S3's movie player (X049) with the argument it takes that S1's did not (a start sector). Off, the table ends at its first pair and the ending goes straight on to its credits. About 58 MiB and 32 more directory entries. The Synchronology template leaves it out: only S3's ending film plays there (the user, 20 Nov 2026)."
 }

@@ -609,7 +609,7 @@ The user, 20 Nov 2026: each scenario's save should keep its original version wor
   bank's new game through the S3 bank file's portal; the films chosen still play there (below).
 - *The films (20 Nov 2026, the builder's Films section, catalog `core/films/`; tools/disc/films.py):* each film one item,
   read from the player's disc at build time: the openings (S1 F3.CPK, S2 F32OP.CPK, S3 F33OP.CPK), the Sega logo films
-  (each disc's SEGALOGO.CPK) and the endings (S1 END01-END33.CPK: planned; S3 F33ED.CPK). The first opening chosen goes in
+  (each disc's SEGALOGO.CPK) and the endings (S1 END01-END33.CPK, built 23 Nov 2026, below; S3 F33ED.CPK). The first opening chosen goes in
   S3's place F33OP.CPK (0xC8), the first logo in SEGALOGO.CPK (0x1AD): with one of each the engine plays them as it is.
   More than one (or none): X002 is built with `OPT_FILM_PICK` and the ids (`FILM_OPEN_ID0..2`, `FILM_LOGO_ID0..2`; the
   further films at 1202 on, `banks_build.FILM_ID`, after the specials block's and the monster bank's ids), and its
@@ -620,6 +620,41 @@ The user, 20 Nov 2026: each scenario's save should keep its original version wor
   3,000). In an emulator a power-on always takes the same pick (the random number's state starts the same); on a Saturn
   the CD's timing varies it, and each later run of the title routine draws again. The Synchronology plays only S3's
   ending film (the user, 20 Nov 2026): its template leaves `film-ending-s1` out.
+- *S1's ending films (`film-ending-s1`, 23 Nov 2026; the user, 20 Nov 2026: "Ending FMVs would also be optional. Only S3 ending
+  FMV would be played during Synchronology campaign."):* the ending is S1's scene 5, X1ENDING (S1 disc file 0x1B6), which
+  scrolls the credits (a task, 0x0605EFDC, text in a VDP2 bitmap drawn from a font decompressed to 0x060B0000) while its main
+  routine (0x0605F1C0) plays 32 clips one after the other: it loads the movie player (S1 file 0x166, X049) to 0x06048D00,
+  waits 300 frames, then for each pair of a table at 0x060610E4 (32 pairs (S1 file id, end mark) ended by -1; the ids
+  0x78-0x98 are END01-END33.CPK, in a shuffled order, END23 = 0x8E is in no pair) takes a texture owner id from 1ST (0x06013C38),
+  a random place (x = rand(160) - 75, y = rand(120) - 55) and calls the player, which returns when the clip ends. Each clip is a
+  160 x 112 Cinepak film of 0.9-4.2 MB, 250 to 1,200 frames (4 to 20 seconds); with the credits the scene runs about 26,400 frames, then goes on
+  to X1AS_OKU 125.1, as before (ENGINE_NOTES, "End of game").
+  *What the Standalone did before:* the port (`port_scenes.py`) had put one generated black placeholder clip in the 32 pairs,
+  all with its port-numbered file id (2610), which is not a file of the image (1,554 entries): each call returned in 2 frames
+  with no clip, and the 5-argument call went to S3's player, which takes 6 (file, start sector, texture owner, x, y, end mark),
+  so every argument after the file was one place off. Measured on the 22 Nov builder image: the 33 table reads 2 frames
+  apart from frame 798, no player start.
+  *What it does now:* (1) `decomp/s1/scenes/x1ending.c` (with OPT_SCENARIO_BANKS) calls the player with the start sector 0
+  in its second place; (2) the same scene moves the player's picture buffer (its data word at 0x0604F384, 0x060AA000,
+  160 x 112 x 2 bytes) to 0x060BC000: it lay over the credits' font (glyphs 0x20-0x4B, 44 of them, were overwritten when a
+  clip began: broken letters in the credits); (3) with `FILM_END_S1`, `banks_build.py image` puts the 32 clips played on the
+  image as `_FEND01.CPK` ... `_FEND33.CPK` (END23 left out: the table never names it) and `end_table_link` writes their image
+  file ids into the table of the built X1ENDING (the order and end marks of the disc's own table, compared word for word with
+  the port's); without it the table's first id is -1 and the loop plays nothing (the ending goes on to its credits and X1AS_OKU
+  as before). The bank file's map is not used: the player takes the file id straight to GFS, so the ids in the table are the
+  image's, and the layer (15,520 of its 15,600 bytes) needs no new entry point. The item is on in the Standalone S1 template
+  and off in the Synchronology's.
+  *Disc cost* (builder template defaults, S1 Standalone): +32 clips = 58.3 MiB (29,887 sectors: Track 1 506.1 -> 564.5 MiB of
+  data, under the 650 MiB of a 74-minute CD-R) and 32 directory entries: the template's 1,554 become 1,586 of the table's 1,621
+  in work RAM-L (the "disc files" limit counts the item's 32). A build with no other file added (no specials block) would go
+  from 1,619 to 1,585: the item makes it a build that adds files, which gives S1's files S3's text places too (`reuse_more`).
+  *Proof* (emulator, `emu/s1_ending_films.py`; S1 scene 5 requested from a state the game produced, S1's new game played
+  through its opening to the field, 29,999 frames: the jump to the ending is SYNTHETIC, what follows is the game's code): on the
+  image built with the item all 32 table pairs call the player and each plays to its end (the player's file handle holds the
+  pair's id and the clip's size; frames of the clip on screen), 17,400 frames for the 32 clips, the scene ends at frame 26,437
+  to scene 125.1. The credits' font stays intact (0 glyphs changed, against 44 before the buffer was moved). With the table's
+  first id -1 (the item-off data: written into the loaded table, the build's own file for the item off was not built), no clip
+  is called and the scene runs its credits to the same scene 125.1 (frame 27,056).
   The default builds with the films (`build.py definitive-s1` / `definitive-s2 --force`, 20 Nov 2026, the templates'
   defaults: the scenario's own opening and logo; 48 and 57 minutes with three builds side by side; no cartridge): power-on
   plays the scenario's opening from 0xC8 before S3's title (S1's burning figure at frame 3,000, `s1_default_films`),

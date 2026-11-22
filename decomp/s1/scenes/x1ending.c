@@ -269,15 +269,31 @@ ORIG(0x0605F1C0) undefined4 f_0605F1C0(void)
   s1st_task_add(FN(0x0605F120),0);
   s1st_task_add(FN(0x0605F184),0x100);
   bank_s1_file_load_wait(0x166,0x6048d00);
+#if OPT_SCENARIO_BANKS
+  /* (23 Nov 2026) S3's player decodes its pictures into a buffer at 0x060AA000 (its data word at 0x0604F384, 160 x 112 x 2
+   * bytes): over this scene's font (0x060B0000, decompressed at the start, glyphs 0x20-0x4B went), so the credits' text
+   * showed broken letters while a clip played. The buffer goes after the player's other (0x060B8000-0x060BA1CC) */
+  (*(volatile u32 *)0x0604F384) = 0x060BC000;
+#endif
   s1st_wait_frames(300);
   iVar4 = *(int *)((*(volatile u32 *)0x060610DC) * 8 + 0x60610e4);
   while (iVar4 != -1) {
     iVar4 = s1st_vdp1_slot_find_free();
     iVar1 = s1st_rand_n(0xa0);
     iVar2 = s1st_rand_n(0x78);
+#if OPT_SCENARIO_BANKS
+    /* (23 Nov 2026) S3's movie player (X049, which the port loads at 0x06048D00 in place of S1's own) takes the sector to
+     * start at as its second argument: S1's took (file, texture owner, x, y, end mark), so the call gave it a sector of
+     * the texture owner and every argument after it one place off. The clip table's ids are the image's (tools/decomp/
+     * banks_build.py end_table_link); with the film item off the table ends at its first pair */
+    (*(code *)0x6048d00)
+              (*(undefined4 *)((*(volatile u32 *)0x060610DC) * 8 + 0x60610e4),0,(int)(short)iVar4,iVar1 + -0x4b,
+               iVar2 + -0x37,*(undefined4 *)(((u8 *)0x060610E8) + (*(volatile u32 *)0x060610DC) * 8));
+#else
     (*(code *)0x6048d00)
               (*(undefined4 *)((*(volatile u32 *)0x060610DC) * 8 + 0x60610e4),(int)(short)iVar4,iVar1 + -0x4b,
                iVar2 + -0x37,*(undefined4 *)(((u8 *)0x060610E8) + (*(volatile u32 *)0x060610DC) * 8));
+#endif
     (*(volatile u32 *)0x060610DC) = (*(volatile u32 *)0x060610DC) + 1;
     iVar4 = *(int *)((*(volatile u32 *)0x060610DC) * 8 + 0x60610e4);
   }
