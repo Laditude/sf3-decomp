@@ -568,16 +568,31 @@ The user, 20 Nov 2026: each scenario's save should keep its original version wor
   bank 0 dropped), and the image takes the scenario's LOGO.SPR. **Not the default yet**, because of what the builder
   images showed (Work/analysis/standalone_titles_2026-11-20/; `boot_check --scene 2 --cart none` passes on both, about
   1,050 frames):
-  - *S1:* its film, then its title (2.1); Start goes to 4.1 (X1DREAM entry 1, S1's file menu), which stops for good in a
-    CD read (1ST's load queue: S1's file 0xA5, FURIN2.MPD, read by its own id at byte 0x1C000 to address 0, so the
-    image's 0xA5, S3's CBW07.CHP; the master CPU in GFS at 0x0601B3B6, no game frame for 3,000 frames). X1DREAM's file
-    menu loads S1's X032 and X033 (S1 files 0x161, 0x162) to 0x06088000 / 0x06078000 and calls them by S1's export
-    addresses (0x06088120, 0x06088084, 0x06088078, 0x06088048, 0x060880CC): S3's X032 has other code there. Its port
-    to S3's X032 (as S3's Gabriel's room drives it) is the work left.
+  - *S1 (cause found 22 Nov 2026; the earlier reading below was wrong):* its film, then its title (2.1); Start goes to
+    4.1 (X1DREAM entry 1, S1's file menu), which stopped for good. The stop was not in the X032 exports: S3's X032
+    exports sit at S1's addresses (0x06088000 + 12 k, the same eight calls S3's Gabriel's room makes) and S1's X1DREAM
+    loads them fine. It was **X006** (the field map code, S3's file 0x1C9): S1's title scene X1OPMOV loads the engine
+    modules itself, and S1's list puts X006 at 0x06046000 (S1's engine's address; S2's list has S3's 0x06043D00). On
+    S3's engine X008's room set-up (0x06055190, the leader's sprite prefetch, then a call at 0x06043D00) ran into zeros:
+    "GENERAL UNDEFINED INSTRUCTION", 1ST's handler looping at 0x0601B3B2 (the "CD read" seen was the leader's sprite
+    prefetch, file 0xA5 at 0x1C000, queued just before). Fix: `decomp/s1/scenes/x1opmov.c` loads X006 at 0x06043D00
+    with the layer on (`OPT_SCENARIO_BANKS`). Proved in the emulator on the 20 Nov own-title image by copying X006 to
+    0x06043D00 at the start of 4.1 (Work/tmp/titles/fixtest.py): the file menu's dialogue (Gabriel's lines, the fairy),
+    Begin, X002's new game (43.4) and the name entry ("He shall be named Synbios") all run with real input. **Not
+    yet proven on a rebuilt image**: the builder run of 22 Nov stopped in Scenario 3's scene compile ("no file
+    X1BTL301.BIN" in scenes.py while the tree was shared). The save calls still go through S3's X032 (export 9, 6, 17), so
+    the 22 Nov save design (each scenario's own word and layout) only changes X032's side.
   - *S2:* its film, its title ("PRESS START BUTTON"), its file menu (4.1, the old wizard's room), Begin, the name entry,
     X002's new game (43.4) and the bank's portal to 46.1, then 47.1 (the ship) with the player in control: the flow
     works, but the name entry's window is drawn as scattered wrong tiles over the lower half of the room (frame 5,000:
-    `s2/f5000.png`); not traced yet.
+    `s2/f5000.png`). *Traced 22 Nov 2026 (not fixed):* it is not the name entry but S2's X1DREAM's first dialogue
+    window (from about 500 frames into 4.1, message 0x966, wizard's text; it persists to the end of the scene). The
+    modules at 0x06036800-0x06088000 are the bank's relinked builds, the text bank's header, font ('A' glyph) and strings
+    decode correctly, S1's identical window code draws right (8 x 8 frame pieces, `pmod 0x0080`), while S2's window is one
+    168 x 122 VDP1 sprite (`pmod 0x1504`, `colr 0x400D`, texture at VDP1 0x09808, 5,579 non-zero bytes) whose pixels come out as
+    checkered garbage, and the glyph sprites (16 x 14, `pmod 0x0808`) sit at VDP1 0x10080 on, where S1's are at 0x11C80.
+    The scene's own function (0x0605E5D0) is still the original machine code, the one thing S1's port has in C; the
+    likely cause is a window kind or size it passes. Next: put 0x0605E5D0 in C (S1's draft, with S3's window calls) and compare.
   The default (no `BANKS_OWN_TITLE`) stays as before: S3's title, Gabriel's room, file menu and name entry, then the
   bank's new game through the S3 bank file's portal; the films chosen still play there (below).
 - *The films (20 Nov 2026, the builder's Films section, catalog `core/films/`; tools/disc/films.py):* each film one item,
