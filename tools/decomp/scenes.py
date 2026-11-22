@@ -126,9 +126,13 @@ def _port_folders(disc):
 
 
 def folders(disc):
-    """(originals, analysis cache) of a disc's scene files"""
-    if disc == DISC: return ORIGINALS, CACHE
-    return (S3_ORIGINALS, S3_CACHE) if disc == 'S3' else _port_folders(disc)
+    """(originals, analysis cache) of a disc's scene files. A function of the disc alone (22 Nov 2026: it answered
+    ORIGINALS for DISC, so a DISC set without set_disc, or a stale ORIGINALS, sent a ported disc's files into S3's
+    folder and the prune below emptied it); the current disc's cache follows CACHE (SCENES_CACHE)"""
+    disc = disc.upper()
+    if disc == 'S3': return S3_ORIGINALS, S3_CACHE
+    o, c = _port_folders(disc)
+    return o, (CACHE if disc == DISC else c)
 
 
 def port_files(disc):
@@ -191,12 +195,16 @@ def originals(disc=None):
     folder = folders(disc)[0]
     if disc != 'S3':
         files = port_files(disc)
+        if os.path.normcase(os.path.abspath(folder)) == os.path.normcase(os.path.abspath(S3_ORIGINALS)):
+            sys.exit(f'{disc}: its originals folder is S3 ({folder}); refusing to write there')
         os.makedirs(folder, exist_ok=True)
+        q = os.path.join(folder, 'index.json')
+        mine = set(json.load(open(q, encoding='utf-8'))) if os.path.exists(q) else set()   # what an earlier run wrote
         for n, (p, _) in files.items():
             d, q = untranslate(disc, n, open(p, 'rb').read()), os.path.join(folder, n)
             if not os.path.exists(q) or open(q, 'rb').read() != d: open(q, 'wb').write(d)
-        for n in os.listdir(folder):                         # a scene the port no longer carries
-            if n.startswith('X1') and n.endswith('.BIN') and n not in files: os.remove(os.path.join(folder, n))
+        for n in mine - set(files):                          # a scene the port no longer carries (only a file of
+            if os.path.exists(os.path.join(folder, n)): os.remove(os.path.join(folder, n))   # this disc's own earlier list)
         index = {n: dict(file=os.path.relpath(p, WORK), rows=rows) for n, (p, rows) in sorted(files.items())}
         q = os.path.join(folder, 'index.json')
         if not os.path.exists(q) or json.load(open(q, encoding='utf-8')) != index:
