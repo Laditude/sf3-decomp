@@ -29,6 +29,20 @@ REVIEW = 'review: stage direction tied to a skipped line'
 RETAINED = 'kept although its stretch is dropped: writes saved state (the user, 20 Nov 2026)'
 ANS3 = 'the user, 20 Nov 2026'
 COMPACT = 'compact continuation (to build)'
+PLACING = "kept although its line is skipped: places Garzel or Edmund for Medion's arrival (the user, 22 Nov 2026)"
+# the trap's rows that put Garzel and Edmund (NPC sprite 0x12E) where the arrival finds them
+KEEP_PLACING = re.compile(r'^(Garzel|NPC \(sprite 0x12E\)) (moves fast|stands at|walk animation|->|idles|faces)|'
+                          r'^\(waits for (Garzel|NPC \(sprite 0x12E\)) to arrive\)')
+
+
+def _runs(rows, test):
+    """consecutive rows grouped by whether test matches a Direction's text: [(rows, matched)]"""
+    out = []
+    for r in rows:
+        m = r.get('type') == 'Direction' and bool(test.match(r.get('text') or ''))
+        if out and out[-1][1] == m: out[-1][0].append(r)
+        else: out.append(([r], m))
+    return out
 STATE = re.compile(r'^(Flag 0x[0-9A-F]+ (set|cleared)|Music: |\(next scene set|.*\b(joins|leaves the force|receives the)\b)')
 
 
@@ -198,8 +212,10 @@ QUOTES = [  # the user's quoted lines (16 Nov) -> the translated text's row id
     ('S2:X5B210EV:0x918', 'Damned Empire... You set us up...'),
     ('S2:X5B210EV:0x8E3', '-fuming- What a persistent lot... Our army is being pushed back! (the user, 18 Nov: the scene '
                           'starts here; "region 2?")'),
-    ('S2:X5B210EV:0x8E5', 'The Edmund army appears to be folding under our offensive! (the user, 18 Nov: the scene ends '
-                          'after this line)'),
+    ('S2:X5B210EV:0x8E5', 'The Edmund army appears to be folding under our offensive! (the user, 18 Nov)'),
+    ('S2:X5B210EV:0x8FC', "What? What's this, General Edmund? (the user, 22 Nov: Medion's arrival starts here)"),
+    ('S2:X5B210EV:0x90C', "It looks like we've managed to put a halt to their plans, but there are enemies remaining. "
+                          "(the user, 22 Nov: the scene ends after this line)"),
     ('S2:X5B210EV:0x90E', 'We\'re facing annihilation. General, please, we need reinforcements...! (the user, 18 Nov: '
                           'fade out after it)'),
     ('S2:X5B210EV:0x933', 'Once the Synbios army crosses that suspension bridge, the capital Aspia is noth that much '
@@ -350,7 +366,7 @@ def waterfall(p):
     p.put('S1', 20, 'msg:0x873+', s20.block(ev_reinf), plays='skip',
           why='the rest of S1\'s ambush: Medion\'s arrival seen from Synbios\'s side, up to Benetram\'s "We appreciate '
               'your help, Prince Medion... Seize this opportunity!" (answered 18 Nov: dropped, it is played from '
-              'Medion\'s perspective; but see ' + p.question(3) + ': part B now stops before Medion\'s arrival). Flag 0x280 '
+              'Medion\'s perspective: S2\'s part B plays it, 22 Nov). Flag 0x280 '
               '(set when this ends) is what S1\'s bridge scene needs: it still gets set (19 Nov: a drop removes dialogue '
               'and staging only).')
     p.go('switch', 'SWITCH to Medion\'s force', 'S2', args='S1 resumes at: S1 +1 (battle 15, part 2)')
@@ -377,17 +393,34 @@ def waterfall(p):
          args='on: S2 region 3; the battle waits (flag 0x10B, result 61)', src='S2\'s own')
     p.put('S2', 102, other, b)
     bend = s102.block(b)
-    i_trap = s102.at('msg:0x8E6'); i_arr = s102.at('msg:0x8FC'); i_end = s102.at('msg:0x90A')
+    i_trap = s102.at('msg:0x8E6'); i_arr = s102.at('msg:0x8FC'); i_end = s102.at('msg:0x90C')
     p.put('S2', 102, b + 1, i_trap - 1)
-    cut_b = p.go('cut', 'CUT after Grantack\'s "The Edmund army appears to be folding under our offensive!": fade out, back '
-                 'to Medion\'s battle (the user, 18 Nov). Part B starts with the soldier\'s "-fuming- What a persistent '
-                 'lot... Our army is being pushed back!"', 'S2', target='S2:X5B210EV:0x8E5', args='fade out', src=ANS)
     j = bend
     while not (s102.rows[j].get('text') or '').startswith('Music fades out'): j -= 1
-    p.put('S2', 102, i_trap, j - 1, plays='skip',
-          why='the rest of part B: Garzel\'s trap and Edmund revealing himself (the same exchange S1 shows up to '
-              '"flanked": it plays from S1\'s perspective), then Medion\'s arrival and the two closing lines (only in S2). '
-              'Answered 18 Nov: the scene ends after Grantack\'s line. Medion\'s arrival now plays nowhere: ' + p.question(3))
+    # 22 Nov 2026 (the user, round 19): "from X5B210EV 0x8FC, Garzel's 'What? What's this, General Edmund?', to 0x90C,
+    # Grantack's '...Let's launch an all out attack, Prince Medion!'": part B plays 0x8E3-0x8E5, skips the trap's dialogue
+    # 0x8E6-0x8FB (its rows that place Garzel's and Edmund's actors stay: the arrival starts from where they stand), plays
+    # Medion's arrival 0x8FC-0x90C and is cut after it
+    k = i_arr - 1                                   # the arrival's camera shot (glide, turn, wait, pause) before 0x8FC
+    while (s102.rows[k].get('text') or '').split(' ')[0] in ('Camera', '(waits', 'Pause') and k > i_trap: k -= 1
+    first = True
+    for grp, keep in _runs(s102.rows[i_trap:k + 1], KEEP_PLACING):
+        if keep:
+            p.put('S2', 102, None, None, rows=grp, notes=PLACING)
+        else:
+            p.put('S2', 102, None, None, plays='skip', rows=grp, why=(
+                "the trap's dialogue and reactions: Garzel's trap and Edmund revealing himself (the same exchange S1 "
+                'shows up to "flanked": it plays from S1\'s perspective). Answered 22 Nov: skipped, but the rows that place '
+                'Garzel and Edmund stay (marked in Notes)') if first else None)
+            first = False
+    p.put('S2', 102, k + 1, i_arr - 1, notes="the arrival's camera shot (22 Nov: plays with Medion's arrival)")
+    p.put('S2', 102, i_arr, i_end)
+    cut_b = p.go('cut', 'CUT after Grantack\'s "...Let\'s launch an all out attack, Prince Medion!": fade out, back to '
+                 'Medion\'s battle (the user, 22 Nov: Medion\'s arrival, 0x8FC-0x90C, plays in part B). Part B starts with the '
+                 'soldier\'s "-fuming- What a persistent lot... Our army is being pushed back!"; Garzel\'s "What? What\'s '
+                 'this, General Edmund?" follows the soldier\'s 0x8E5', 'S2', target='S2:X5B210EV:0x90C', args='fade out',
+                 src='the user, 22 Nov 2026')
+    p.put('S2', 102, i_end + 1, j - 1)
     p.put('S2', 102, j, bend)
     p.go('go to', 'S2\'s own: back to Medion\'s battle (scene 16 entry 0 under flag 0x109: no deployment, the turn order '
          'kept; nothing else used the battle in between, so S2\'s own way is enough here)', 'S2', target='S2:16.0',
@@ -512,15 +545,6 @@ QUESTIONS = [  # (section, item, scenario, known, assumption, questions)
      'offer for Medion\'s force, then Stump. S1\'s exit to Aspia HQ is its resume point; both texts and flags play.',
      '2. (a) Is that the order, or does S1\'s chapter end text play straight after S1\'s scene 97 (before Uryudo\'s '
      'scene)? (b) Should the two flag-0x119 rows show the heal/save screen once at the end (assumed) or after each text?'),
-    ('Waterfall', 'Medion\'s arrival (S2 part B, after Grantack)', 'S1, S2',
-     'Answered 18 Nov: S1\'s scene after "flanked" is dropped ("played from Medion\'s perspective"), and Medion\'s '
-     'part B ends after Grantack\'s "The Edmund army appears to be folding under our offensive!" ("the rest ... will '
-     'play from S1 perspective"). Medion\'s arrival (Garzel "What\'s this, General Edmund?", Edmund "Where are the '
-     'rest?", Medion, Benetram "Seize this opportunity!", then two closing lines of the soldier and Grantack: S2 '
-     '0x8FC-0x90C) is in both cuts, so it plays nowhere. (Not answered on 19 Nov.)',
-     'Dropped in both places, as the answers read.',
-     '3. Is that wanted, or does Medion\'s arrival (0x8FC-0x909, perhaps with the closing lines) play somewhere: as S1\'s '
-     'scene after "flanked", or as the end of S2\'s part B? (Flag 0x280 and the part B end state are kept either way.)'),
     ('Waterfall', 'The scene that starts "-fuming- What a persistent lot..."', 'S2',
      'You wrote "region 2?". In the code this is the start of S2 scene 102 part B, played when Medion\'s force reaches '
      'region 3 (flag 0x213); region 2 triggers nothing in this battle that was found. (Not answered on 19 Nov.)',
