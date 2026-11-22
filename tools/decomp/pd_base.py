@@ -77,7 +77,13 @@ FILL_OVERRIDE = {'1ST.BIN': [(0x060217E4, 0x060217EC, 0xFF)]}
 #   spells right behind it. The three rows go to 0x0602FF00, inside S3's scene rows (169 x 16 bytes from 0x0602F7D0), which the
 #   PD bank doesn't use (its rows come from the bank file) and the recipe filled with 0 there; x002_spell_row (BANK_PD_COMBAT)
 #   returns them for 74-76.
+# - X019, the monster rows (22 Nov 2026; a correction of the derived recipe, not a choice): the table (76 bytes a monster
+#   from 0x060A0EB0, to the file's end) has the same place and size on both discs, but the recipe's alignment took 11 of
+#   the PD's rows, its own monsters whose bytes are nothing like S3's (0x7B-0x7F: Iom, Zeon, Darksol ...; 0x8C-0x8F, 0x91,
+#   0x92), from other rows' look-alike bytes or filled them, so those monsters had S3's stats and no spells (Iom, record
+#   +0x24: none for its 74 and 75). Rows 0x7B-0x92 are the PD's own, at their own place; all 212 rows then equal the PD's.
 CHOICES = {'X002.BIN': [('move', 0x0602FF00, 0x0602F21C + 74 * 20, 60)],
+           'X019.BIN': [('move', 0x060A0EB0 + 76 * 0x7B, 0x060A0EB0 + 76 * 0x7B, 76 * (0x93 - 0x7B))],
            'X007.BIN': [('move', 0x0605D6D4, 0x0605D694, 20), ('fill', 0x0605D6E8, 0x0605D712 - 0x0605D6E8, 0)],
            'X014.BIN': [('set', 0x0609B0D0 + 2 * 41, 2, 0x0016)],
            'X033.BIN': [('move', 0x0607D46A, 0x0607D63E, 123), ('fill', 0x0607D46A + 123, 1, 0xFF),

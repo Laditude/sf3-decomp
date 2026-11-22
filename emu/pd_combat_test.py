@@ -100,7 +100,7 @@ def main():
         c, _ = beetle.load(os.path.join(a.out, '_pc.state'))
         return c.pc
 
-    combats, in_c, fault, starts, problems = 0, False, None, [], []
+    combats, in_c, fault, starts, problems, idle = 0, False, None, [], [], 0
     for f in range(a.frames):
         h.buttons = {PAD['A']} if f % 20 in range(10, 14) else set()
         h.run(1)
@@ -112,6 +112,8 @@ def main():
         x014 = h.read(X014_BASE, 16) == head
         st = h.r32(X014_STATE) if x014 else None
         c = st is not None and st != 0 and st < 0x01000000 and not st & 0xFFFF
+        idle = 0 if c else idle + 1             # a scene's state passes 0 between its loads: over after 60 frames
+        if in_c and not c and idle < 60: c = True
         if c and not in_c:
             combats += 1; starts.append(f)
             print(f'frame {f}: combat scene {combats} starts', flush=True)
