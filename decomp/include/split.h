@@ -11,7 +11,7 @@
 
 #define SPLIT_VERSION   1
 #define SPLIT_ARMED     0xFE
-#define SPLIT_REC_MAX   2048    /* the largest record built for: 60 monsters and 60 characters stay under it */
+#define SPLIT_REC_MAX   1600    /* the record block: the synthetic worst case of S1 battle 15 (every unit with every status) is 1,581 */
 
 /* a variable of the battle file that a continuation must keep (X1BTL210's round number 0x060610EC): its address in the
  * scene file's area and its size. The file's table is the caller's; capture and apply must be given the same one */

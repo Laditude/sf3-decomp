@@ -173,3 +173,99 @@ Logged in `docs/DECISIONS.md` ("Synchronology"), the one decision log from 20 No
 (optional where it doesn't fit; split battles a general mechanic), Medion's arrival from his side (lines to confirm),
 part B confirmed, stage directions that write a flag or saved variable stay, the chapter-end order with one heal for
 both forces and one save as Medion.
+
+## The continuation record (22 Nov 2026; built, measured and tested)
+
+The user, 20 Nov 2026: the split-battle mechanic is general ("one I'd like to use elsewhere"), so the record is a
+mechanism of X007's battle, not the waterfall's alone. Built behind `OPT_SPLIT_BATTLE` (`options.h`, in no preset; off, X007
+is the base build's code: the preprocessed C differs only by one unused typedef). Files: `decomp/include/split.h`,
+`decomp/s3/splitbtl.c` (`split_capture`, `split_apply`), two hooks in `x007_battle`, `emu/split_battle_test.py`.
+
+**How it runs.** A scene's cut (the `keep state` row) arms the record (`SPLIT_REC[0] = SPLIT_ARMED`) and ends the battle
+with result 61. At `done:` X007 sees result 61 and the armed byte and calls `split_capture` (before `x002_export65`
+clears the battle). The continuation is a scene row for the same battle file with no flag 0x109 set: X007 does the fresh
+set-up (slot 18, deployment, X012 export 8: the monsters from the file's placement with the difficulty boosts, the sheets,
+the map), then finds a record (byte 0 = `SPLIT_VERSION`), calls `split_apply` and sets flag 0x109, so slots 5 and 6 are
+skipped and the loop resumes as the engine's own resume does (S2 battle 10's cut and return, `x007_map_return` rebuilding
+the map objects from the records' cells). The record is cleared when applied.
+
+**What it keeps** (everything else comes from the set-up, or persists in tables the other battle does not touch):
+
+| Part | What | Bytes |
+|---|---|---|
+| header | version, variable count, size | 4 |
+| game state | round +0x11F, leader and fronts +0x100-+0x103, camera +0x114-+0x117, turn index +0x2B | 10 |
+| turn order | the list's length and its ids (a byte each; +0x2C on, 60 = the round's end) | 1 + n |
+| flags | a bitmap of the bytes 0x40-0x5F (flags 0x200-0x2FF, the scene-local ones) and the set ones; one byte for the system flags 0x10B and 0x114 | 5 + set |
+| joining list | 0x060C8000: its length and its s16 entries | 1 + 2 n |
+| file variables | the bytes of a table the caller gives (X1BTL210's round number 0x060610EC) | their size |
+| characters, monsters | a 60-bit map of the units present (a character: +0x98 or +0x99 set; a monster: maximum HP), then per unit a 6-byte bitmap over 41 record bytes and the non-zero ones; a 42nd bit adds the 16 current-stat bytes +0x85-+0x94 when a status is on | 8 + units x (6 + about 11) |
+
+The 41 bytes: +0x01 (the monster's state), +0x45, +0x47, the AI word +0x74-+0x77, cell +0x7C-+0x7E, facing +0x80-+0x81, HP and
+MP +0x82-+0x84, +0x96-+0x9A (AI-controlled, side, group, on the field, barrier), the statuses and counters +0x9B-+0xAF.
+Absent means zero, so a byte at zero costs a bit. Chosen from what changed over the real battles (measured by playing
+S3 battle 1, S2 battle 10 and S1 battle 15 from their set-up for 4,000-6,000 frames and comparing the tables): a monster's
++0x01, +0x74/+0x76/+0x77 (the AI word; +0x76 bit 7 flips when it engages), +0x7C, +0x7E, +0x80, +0x81, +0x82-+0x83, +0x99,
++0xAF; a character's +0x74, +0x77, +0x7C-+0x7E, +0x80-+0x81, +0x83-+0x84, +0x96, +0x98-+0x99, +0xAF, and, in the tables
+that persist, EXP +0x95, weapon-skill points +0x65 and +0x6D, level-up stats (+0x11-+0x16, +0x85-+0x87); the game state's
++0x2B, the turn list, +0x116, +0x11F (gold +0x0C moves too, and is not kept: it belongs to the force's store); event-flag
+bytes 0x22 (0x114 and neighbours), 0x45, 0x48, 0x49, 0x50. Not kept: the random seed (1ST 0x060FFF3C advances with time and
+nothing reads its value), the map objects, the sprite, camera-rig and sound state (rebuilt by the resume), the per-bank flags
+and rounds (the layer's).
+
+**Measured sizes** (22 Nov 2026, a state in the middle of each battle, real play by the emulator's auto input; the sizes
+come from the C run in sh2emu on the state, and an independent reader in the test parses the record to the byte):
+
+| Battle (state) | Units | Record | The same units kept verbatim | Of which |
+|---|---|---|---|---|
+| S3 battle 1 (round 2, 3,500 frames after set-up) | 6 monsters, 5 characters | 273 bytes (230-236 at earlier points) | 1,936 | characters 80, monsters 103, turn order 13, joining list 41 (20 stale entries) |
+| S3 battle 2 (Beetle state of the user's play, round 7) | 12 monsters, 2 characters | 286 | 2,464 | |
+| S2 battle 10 (round 2, 3,500 frames after set-up) | 27 monsters, 2 characters | 556 | 5,104 | monsters 456, characters 36, turn order 24, the variable 1 |
+| S1 battle 15 (round 2, 4,000 frames after set-up) | 30 monsters, 2 characters | 621 (692 a little earlier) | 5,632 | monsters 511, characters 37, turn order 34 |
+| *synthetic:* S1 battle 15, every unit with every status | 30 + 2 | **1,581** | | the largest the record can take |
+| *synthetic:* S2 battle 10, the same | 27 + 2 | 1,425 | | |
+
+So a unit costs 16-18 bytes, 11% of its verbatim 176; the fixed part is about 60. **The worst case** is every present unit
+carrying all 14 battle statuses at once (63 bytes a unit: 1,581 bytes for the larger waterfall battle), which no play reaches;
+the block is sized 1,600 (`SPLIT_REC_MAX`) and the capture refuses when fewer than 63 bytes remain for a unit. A battle of
+60 monsters and 12 characters would take about 1,300 typically, and does not fit the worst case (a build with such a battle
+sizes the block up: 63 x units + 80). The old estimate (1,660-1,900 for S1 battle 15) was about three times too high.
+
+**Tests** (`emu/split_battle_test.py NAME CUE S0.state SA.state`; S0 the battle just after its set-up, SA part-way; the
+record code is compiled with the build's flags and run in sh2emu on the state; `--counter-rng`'s generator in the core runs):
+1. *In-place cut and return.* The battle's memory is put back to the fresh set-up's (the whole monster table, every present
+   character's battle bytes, the turn order, round, fronts, camera, scene-local and system flags, joining list and the file
+   variable, all from S0), then `split_apply` runs. Every byte of the monster and character tables, the game state's
+   recorded fields, the flags and the joining list must equal SA's. S3 battle 1: 23 monster, 16 character, 10 game-state, 1
+   flag and 21 joining-list bytes differed after the cut and 0 after the return; S2 battle 10: 32, 5, 19, 2, 2 and the variable;
+   S1 battle 15: 40, 8, 7, 3, 0. **All three: PASS.**
+2. *The battle goes on.* From SA, 450 (S3 battle 1) and 900 (S2 battle 10, S1 battle 15) frames, both forces AI-led as
+   `lockstep.auto_buttons` plays, SGL's random a counter generator: the logic memory (unit tables, game state, flags; the
+   hash of every frame) of the original continuing and of the restored memory written into the same state are **equal in
+   every frame** (18, 59 and 28 distinct logic states). The control, the same memory left at the set-up's values and no
+   record applied, differs from frame 0 (the test sees what the record repairs).
+3. *The test is sensitive.* A record with one bit flipped (bytes 60, 150, 230 of S3 battle 1's) fails the return (1, 117 and
+   1 bytes differ).
+
+**What is not proven.** (a) The X007 hooks compile with the switch on (`gcc -fsyntax-only` over all of x007.c) but were
+never run: the emulator tests call `split_capture` and `split_apply` directly. A run of the hooks needs a build with the
+code placed (below) and a scene row that arms and a second that continues. (b) The "other battle" is modelled by S0's memory,
+not a real other battle's deployment and play; the restore is in place, so the map objects, sprites and camera were not
+rebuilt: that is the engine's resume path, proven only for S2 battle 10's own cut and return, not with this record. (c) The
+characters' kept fields (EXP, level-ups, items) are assumed to persist in the table while the other battle runs, true if the
+other battle's units are other characters (the waterfall). (d) S3 battle 1 also changes flags 0x130-0x13F (their own,
+not scene-local); the record has no place for them except the variable table: `SplitVar` names any address, so the flag bytes
+0x06030FC6-0x06030FC7 go in a battle's table. The table is the scene's to give (`SPLIT_VARS` is empty in the hook). (e) Not
+tested on a battle with reinforcements walking in, or a mid-battle front change (+0x101 is kept; the camera is not
+rebuilt). (f) S3 battle 2's size is from a state with no set-up state of its own (the test restored the state onto itself:
+size only).
+
+**Where the code goes** (not decided: the layer has 80 of 15,600 bytes left, and the instruction was to say, not force it).
+`split_capture` + `split_apply` + their tables are **1,436 bytes** with the build's flags (1,368 code, 68 data; `-Os`).
+Places, in the order I would take them: (1) the cartridge's overflow area beside X007's (0x026FA000-0x026FC000, 8 KB,
+hybrid.py `OVL_AREAS`), linked as a block and called by absolute address (`SPLIT_CAPTURE_ADDR`, `SPLIT_APPLY_ADDR`: the macros
+in `split.h`): free in the builds that have the cartridge, which the waterfall needs anyway while the record waits in its
+RAM; (2) a second small file loaded with the cut's scene (X1 scene code, 1.4 KB), so builds without the mechanism pay
+nothing; (3) shrinking: the two functions walk the same layout, one walker with a mode flag would be about two thirds of the
+size *(estimate, not built)*, which would still not fit the layer's 80 bytes. The record's own place: the campaign block
+(`SAVE_FORMAT.md` §11.1 block 2: 1,604 bytes) or the cartridge RAM (`SPLIT_REC_ADDR`).

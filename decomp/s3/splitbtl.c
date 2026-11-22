@@ -107,7 +107,7 @@ SPLIT_FN s32 split_capture(u8 *rec, const SplitVar *vars, s32 nvars)
         for (i = 0; i < NUNIT; i++) {
             u8 *r = units(mon) + REC * i;
             if (!present(mon, r)) continue;
-            if (p - rec > SPLIT_REC_MAX - 64) {         /* a unit takes 63 bytes at most: no room, no record */
+            if (p - rec > SPLIT_REC_MAX - 63) {         /* a unit takes 63 bytes at most: no room, no record */
                 rec[0] = 0;
                 return -1;
             }
