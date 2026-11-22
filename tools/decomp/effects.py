@@ -648,7 +648,7 @@ def audit(blocks, data=False):
 
 # the compiler's runtime linked into every block, left as it is (as 1ST's helpers are): SHC's logical shift right
 # (r4 >> r5, a computed jump into a chain of shifts), lib_effect.c's ef_lshr. cover counts its copies apart ('rt')
-RUNTIME = [('E06', 0x0604CC68)]
+RUNTIME = []                        # (22 Nov 2026: ef_lshr is C now, lib_effect.c)
 # Sega's library code left binary the same way (no Sega library code in C): block 2's SGL Gouraud extension
 # (hand-written SH-2 with its data inside the code, 0x06048D68-0x06049033; e02.c calls 0x06048E28 by address)
 RUNTIME += []

@@ -62,9 +62,7 @@ LIBSYM(E06, 0x0605079C) extern s16 ef_cam_pitch;                /* the camera's 
 LIBSYM(E06, 0x060507AC) extern s16 ef_cam_yaw;
 LIBSYM(E06, 0x0604CDD4) extern s16 ef_scene48;                  /* the scene's +48 counter last seen */
 LIBSYM(E06, 0x0604CDD6) extern s8 ef_model_away;                /* a model's data moved to 0x060A0000 */
-/* SHC's logical shift right (r4 >> r5, 0 past 31: a computed jump into a chain of shifts) linked into every block
- * after its code: the compiler's runtime, left as it is (as 1ST's helpers are) */
-LIBSYM(E06, 0x0604CC68) extern u32 ef_lshr(u32 v, s32 n);
+u32 ef_lshr(u32 v, s32 n);                               /* SHC's logical shift right (below) */
 
 void ef_light_rgb(s32 r, s32 g, s32 b);
 void ef_light_set(s32 r, s32 g, s32 b);
@@ -1133,6 +1131,22 @@ LIB(E06, 0x0604B0A0) void ef_model_away_reset(void)
 LIB(E06, 0x0604CBF4) s32 ef_stub1(void)
 {
     return 0;
+}
+
+/* SHC's logical shift right, linked into every block after its code (r4 >> r5, 0 for a count over 31 taken as unsigned,
+ * so also for a negative one): the original is a computed jump (mova, a byte table, jmp) into a chain of shlr / shlr2 /
+ * shlr8 / shlr16 ending in rts, the count's bits 16, 8, 4, 2, 1 in turn. The C does the same steps in the same
+ * order (the SH-2 has no variable shift: a shift by a variable would call this very helper). */
+LIB(E06, 0x0604CC68) u32 ef_lshr(u32 v, s32 n)
+{
+    if ((u32)n > 31)
+        return 0;
+    if (n & 16) v >>= 16;
+    if (n & 8) v >>= 8;
+    if (n & 4) v >>= 4;
+    if (n & 2) v >>= 2;
+    if (n & 1) v >>= 1;
+    return v;
 }
 
 LIB(E06, 0x0604CCF4) void ef_nop(void)
