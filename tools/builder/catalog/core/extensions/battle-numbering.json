@@ -1,0 +1,69 @@
+{
+  "format": 2,
+  "id": "battle-numbering",
+  "kind": "mod",
+  "status": "available",
+  "order": 60,
+  "discs": [
+    "S3"
+  ],
+  "auto": {
+    "adds": "battles",
+    "free": 4,
+    "flags": [
+      "gaidens",
+      "rounds"
+    ]
+  },
+  "steps": [
+    {
+      "id": "1",
+      "fits": 128,
+      "provides": [
+        "gaidens"
+      ]
+    },
+    {
+      "id": "2",
+      "fits": 128,
+      "provides": [
+        "gaidens",
+        "rounds"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "step",
+      "type": "choice",
+      "default": "auto",
+      "choices": [
+        {
+          "value": "auto"
+        },
+        {
+          "value": "1"
+        },
+        {
+          "value": "2"
+        }
+      ]
+    }
+  ],
+  "setting_switches": {
+    "step": {
+      "switch": "BANK_BATTLES",
+      "values": {
+        "auto": 0,
+        "1": 1,
+        "2": 2
+      }
+    }
+  },
+  "source": {
+    "type": "decomp-option",
+    "item": "BANK_BATTLES"
+  },
+  "x-decided": "20 Nov 2026 (the user, round 18): \"Agree, all extensions should be in the Extensions section of Core where they automatically adjust based on the mods installed.\" 22 Nov 2026 (round 20): \"Yes, this behaviour should be characteristic of any module of the Extension type.\" (off while the chosen content fits one numbering, per-scenario won flags switched on automatically when it doesn't, value 2 only if a mod needs it). 22 Nov 2026 (round 19): \"1 - Yes, as extension - no use their being included unless Gaidens are selected so they'd be an automatic extension.\"",
+  "x-built": "22 Nov 2026: the engine switch BANK_BATTLES (SCENARIO_BANKS.md 15; the layer's slot_switch), the catalog's steps (catalog.extension_step): off while the chosen content adds at most 4 battles (S1-S3 and the PD use 124 of the 128 ids) and no Gaiden; step 1 when a Gaiden or more than 4 new battles; step 2 only when a mod says it needs rounds per scenario (adds: rounds). The player may pick a larger step (the Options setting; auto by default). S3's battle-id rules are gated by scenario with it (15.7)."
+}

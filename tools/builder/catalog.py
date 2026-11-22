@@ -56,10 +56,10 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'applies_to', 'patch_data', 'switches', 'setting_switches', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
-          'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked',
+          'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles',
           'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
-ADDS = ('items', 'characters', 'specials')  # what a mod can say it adds (an Extension's auto rule names one)
+ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds')  # what a mod can say it adds (an Extension's auto rule names one)
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
 
@@ -407,6 +407,14 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
     is_mod = m.get('kind', 'mod') == 'mod'
     if 'needs_extensions' in m and (not is_mod or not isinstance(m['needs_extensions'], list)):
         e.append('needs_extensions: the list of Extension ids it needs')
+    if 'steps' in m:
+        st = m['steps']
+        if (not is_mod or 'auto' not in m or not isinstance(st, list) or not st or
+                any(not isinstance(x, dict) or not isinstance(x.get('id'), str) or not isinstance(x.get('fits', 0), int)
+                    or any(f not in ADDS for f in x.get('provides', [])) for x in st)):
+            e.append('steps: the list of the Extension steps, [{"id": text, "fits": a whole number, "provides": [what it covers]}], smallest first')
+    if 'adds_battles' in m and (not is_mod or not isinstance(m['adds_battles'], int) or m['adds_battles'] < 1):
+        e.append('adds_battles: a whole number from 1 (the new battles the mod adds to the numbering)')
     if 'adds' in m and (not is_mod or not isinstance(m['adds'], list) or any(x not in ADDS for x in m['adds'])):
         e.append(f'adds: the list of what it adds ({", ".join(ADDS)})')
     if 'needs_linked' in m and (not is_mod or m['needs_linked'] not in LINKS):
@@ -423,9 +431,10 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append('standalone_of: on a single-scenario template, the id of the all-in-one template it is the standalone of')
     if 'auto' in m:
         a = m['auto']
-        if (not is_mod or not isinstance(a, dict) or set(a) - {'when', 'adds'} or not isinstance(a.get('when'), str)
-                or a.get('adds', ADDS[0]) not in ADDS):
-            e.append(f'auto: the Extension rule {{"when": plain words, "adds": optional, one of {", ".join(ADDS)}}}')
+        if (not is_mod or not isinstance(a, dict) or set(a) - {'when', 'adds', 'free', 'flags'} or not isinstance(a.get('when'), str)
+                or a.get('adds', ADDS[0]) not in ADDS or not isinstance(a.get('free', 0), int)
+                or any(f not in ADDS for f in a.get('flags', []))):
+            e.append(f'auto: the Extension rule {{"when": plain words, "adds": optional, one of {", ".join(ADDS)}; "free": what the numbering holds without a step, "flags": what steps provide}}')
     ki = m.get('known_issues')
     if ki is not None and (not isinstance(ki, list) or any(not isinstance(x, str) or not x.strip() for x in ki)):
         e.append('known_issues: a list of plain-words texts')
@@ -493,8 +502,9 @@ def normalise(m, fpath, user=False):
     m.setdefault('description', '')
     m.setdefault('setting_switches', {})
     for k in ('changes', 'discs', 'applies_to', 'switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
-              'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds'):
+              'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps'):
         m.setdefault(k, [])
+    m.setdefault('adds_battles', 0)
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
     m.setdefault('multi_campaign', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
     m.setdefault('target_notes', {})
@@ -799,26 +809,81 @@ def _names(ms):
     return n[0] if len(n) == 1 else ', '.join(n[:-1]) + _and() + n[-1] if len(n) <= 3 else wording.t('msg.plan.names_and_count_more', names=', '.join(n[:2]), count=len(n) - 2)
 
 
-def extension_reason(cat, x, mods):
+STEP_FLAG_TEXT = {'gaidens': wording.key('msg.plan.step_flag_gaidens'), 'rounds': wording.key('msg.plan.step_flag_rounds')}
+
+
+def extension_step(x, mods):
+    """(the step of the Extension X that MODS (manifests) need, the reasons), by its steps (the user, 20 and 22 Nov 2026: "all
+    extensions should be in the Extensions section of Core where they automatically adjust based on the mods installed"; "Yes,
+    this behaviour should be characteristic of any module of the Extension type"): the smallest step whose "fits" (how many new
+    battles it holds) and "provides" (what it covers: the auto rule's flags, e.g. Gaidens, rounds per scenario) cover what the
+    mods add; None when the numbering as it is (auto "free" new battles, no flag) holds it. A mod adds `adds_battles`
+    new battles, and says in `adds` which flags it needs. The last step when none is enough"""
+    a, steps = x.get('auto') or {}, x.get('steps') or []
+    others = [m for m in mods if m['id'] != x['id']]
+    total = sum(m['adds_battles'] for m in others)
+    flags = {f for f in a.get('flags', []) if any(f in m['adds'] for m in others)}
+    why = []
+    for f in sorted(flags):
+        who = [m for m in others if f in m['adds']]
+        why.append(wording.t(STEP_FLAG_TEXT[f], names=_names(who)))
+    if total > a.get('free', 0):
+        who = [m for m in others if m['adds_battles']]
+        why.append(wording.t('msg.plan.step_battles', names=_names(who), n=total, free=a.get('free', 0)))
+    if not why: return None, []
+    for st in steps:
+        if total <= st.get('fits', 0) and flags <= set(st.get('provides', [])): return st, why
+    return (steps[-1] if steps else None), why
+
+
+def extension_reason(cat, x, mods, picked=None):
     """why the Extension X is needed by MODS (manifests): None, or (a sentence start, the reason): mods that name it in
-    needs_extensions, and mods that add what its auto rule watches (items, characters)"""
+    needs_extensions, and mods that add what its auto rule watches (items, characters); an Extension with steps by the step
+    its mods need (extension_step), or the step the player picked (PICKED: its id)"""
     wants = [m for m in mods if x['id'] in m['needs_extensions']]
     what = (x.get('auto') or {}).get('adds')
-    adders = [m for m in mods if what and m['id'] != x['id'] and (what in m['adds'] or (what == 'characters' and m['adds_characters']))]
     parts = []
-    if adders:
-        parts.append(f'{_names(adders)} {"adds" if len(adders) == 1 else "add"} {what}')
+    if x.get('steps'):
+        st, why = extension_step(x, mods)
+        if why: parts.append(wording.t('msg.plan.step_at', step=st['id'], why=_and().join(why)))
+        elif picked and picked != 'auto' and any(t['id'] == picked for t in x['steps']):
+            parts.append(wording.t('msg.plan.step_picked', step=picked))
+    else:
+        adders = [m for m in mods if what and m['id'] != x['id'] and (what in m['adds'] or (what == 'characters' and m['adds_characters']))]
+        if adders:
+            parts.append(f'{_names(adders)} {"adds" if len(adders) == 1 else "add"} {what}')
     if wants:
         parts.append(wording.t('msg.plan.names_needs_it_one' if len(wants) == 1 else 'msg.plan.names_need_it', names=_names(wants)))
     return None if not parts else (wording.t('msg.plan.name_is_needed_reason', name=x["name"], reason=_and().join(parts)), _and().join(parts))
 
 
-def auto_extensions(cat, on, unavailable):
+def extension_steps(cat, on, picks=None):
+    """{Extension id: {needed, picked, effective, why, steps: [{id, label, cost}]}} for the Extensions with steps among the items
+    ON (manifests via cat.items): the step the content needs, the player's pick ('auto' or a step id, PICKS {id: pick}), and the
+    one built: the larger of the two (steps are listed smallest first). Each step's label and cost are in wording.xlsx
+    (item.<id>.step.<step>.label / .cost)"""
+    out = {}
+    mods = [cat.items[i] for i in on]
+    for x in extensions_of(cat):
+        if not x['steps'] or x['id'] not in on: continue
+        ids = [t['id'] for t in x['steps']]
+        st, why = extension_step(x, mods)
+        pick = (picks or {}).get(x['id']) if (picks or {}).get(x['id']) in ids else 'auto'
+        need = ids.index(st['id']) if st and why else -1
+        eff = max(need, ids.index(pick) if pick != 'auto' else -1)
+        out[x['id']] = {'needed': ids[need] if need >= 0 else None, 'picked': pick, 'effective': ids[eff] if eff >= 0 else None,
+                        'why': _and().join(why), 'steps': [{'id': t['id'], 'label': wording.load().get(f'item.{x["id"]}.step.{t["id"]}.label', t['id']),
+                                                            'cost': wording.load().get(f'item.{x["id"]}.step.{t["id"]}.cost', '')} for t in x['steps']]}
+    return out
+
+
+def auto_extensions(cat, on, unavailable, picks=None):
     """the Extensions the items ON need, in load order (each one on counts for the next): ([(id, why)] of those turned on,
-    [(id, why)] of those the template can't take); WHY as extension_reason gives it"""
+    [(id, why)] of those the template can't take); WHY as extension_reason gives it. PICKS {Extension id: step id}: the step the
+    player chose for an Extension with steps (it is on at that step even when nothing needs it)"""
     on, got, blocked = list(on), [], []
     for x in extensions_of(cat):
-        why = extension_reason(cat, x, [cat.items[i] for i in on])
+        why = extension_reason(cat, x, [cat.items[i] for i in on], (picks or {}).get(x['id']))
         if not why: continue
         if x['id'] in unavailable:
             blocked.append((x['id'], why)); continue
@@ -1049,7 +1114,8 @@ def plan(cat, sel, env):
     optional_on = [i for i in optional_on if i not in unmet]
     # Extensions: on automatically, exactly the ones the chosen mods need, each with its reason
     auto = {}
-    got, blocked = auto_extensions(cat, on, unavailable)
+    picks = {x: ((sel.get('settings') or {}).get(x) or {}).get('step') for x, m in cat.items.items() if m['steps']}     # the step the player picked
+    got, blocked = auto_extensions(cat, on, unavailable, picks)
     for xid, why in blocked:
         x = cat.items[xid]
         issues.append({'level': 'bad', 'item': xid,
@@ -1152,6 +1218,10 @@ def plan(cat, sel, env):
         limits[lim['id']] = dict(lim); order.append(lim['id'])
     settings = {i: setting_values(cat.items[i], (sel.get('settings') or {}).get(i), template['setting_ranges'].get(i))
                 for i in on}
+    ext_steps = extension_steps(cat, on, picks)         # an Extension with steps is built at the larger of the step its content needs and the one picked
+    player_settings = {i: dict(v) for i, v in settings.items()}
+    for xid, info in ext_steps.items():
+        settings[xid] = dict(settings.get(xid) or {}, step=info['effective'] or 'auto')
     def apply(changes, by):
         for ch in changes:
             cur = limits.get(ch['id'])
@@ -1306,7 +1376,7 @@ def plan(cat, sel, env):
               'setting_ranges': template['setting_ranges'], 'characters': characters,
               'issues': issues, 'discs': dl, 'patch': patch, 'limits': lout, 'files': files,
               'switches': opts_on, 'code_space': space,
-              'settings': settings, 'hardware': hw, 'known_issues': known,
+              'settings': player_settings, 'extension_steps': ext_steps, 'hardware': hw, 'known_issues': known,
               'recipe': recipe, 'output_dir': env.get('output_dir'), 'output_name': template.get('output_name') or template['name']}
     if not reasons and recipe in recipes:
         reasons += recipes[recipe](result)

@@ -4,6 +4,9 @@
   "kind": "mod",
   "status": "planned",
   "order": 12,
+  "adds": [
+    "gaidens"
+  ],
   "discs": [
     "S1",
     "S2",
