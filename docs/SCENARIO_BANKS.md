@@ -2009,7 +2009,10 @@ Tweaks".
    (b) one "Gaidens" bank: ids unique among the Gaidens (about 60 of 128), one slot; (c) a few banks, grouped.
 2. **Which value the Definitive takes:** off (the ported ids are unique already), 1 (frees 340 B of the layer), or 2
    (per-bank rounds, 60 B more than off; nothing reads the rounds today).
-3. The catalog item (an auto Extension, `adds: battles`) waits for 1 and 2.
+3. The catalog item (an auto Extension, `adds: battles`) waits for 1 and 2. *Built 22 Nov 2026 (round 20): the user's answers (one Gaiden
+   bank, "if everything can be fit on a single bank"; the Definitive off while its content fits one numbering) became the Extension
+   `battle-numbering` with steps (off / 1 / 2 by the chosen content, `docs/BUILDER_GUIDE.md`, "Extensions and their steps") and `gaiden-bank`
+   (planned: the bank itself is not built).*
 
 ### 15.7 S3's battle-id rules by scenario (22 Nov 2026, round 20)
 

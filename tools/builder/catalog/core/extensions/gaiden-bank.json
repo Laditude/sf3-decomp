@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "gaiden-bank",
+  "kind": "mod",
+  "status": "planned",
+  "order": 65,
+  "discs": [
+    "S3"
+  ],
+  "auto": {
+    "adds": "gaidens"
+  },
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-decided": "22 Nov 2026 (the user, round 19): \"1 - Yes, as extension - no use their being included unless Gaidens are selected so they'd be an automatic extension. We'd only need 1 bank to cover all Gaidens.\" So one bank for all Gaidens, on automatically only when a Gaiden is chosen; it needs battle-numbering at step 1 or 2 (the Gaiden items say adds: gaidens).",
+  "x-open": "The bank itself (a fifth bank of the layer, its bank file, its slot) is not built: docs/SCENARIO_BANKS.md 15.6 item 1 (b)."
+}

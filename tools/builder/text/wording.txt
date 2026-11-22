@@ -91,6 +91,20 @@ item.base.limit.save.label	Save size
 item.base.limit.save.note	One save takes 421 of the internal memory's 510 blocks, as the original.
 item.base.name	Base
 item.base.summary	The original Scenario 3, rebuilt from the project's source code with nothing changed. The builder's default.
+item.battle-numbering.auto_when	a Gaiden is chosen, or mods add more than four battles; step 2 when a mod needs rounds per scenario
+item.battle-numbering.changes	Won battles kept per scenario
+item.battle-numbering.description	The game numbers its battles 0-127 and the four discs use 124 of them, so the build keeps one numbering while your content adds at most four battles. When it needs more (any Gaiden, or mods adding more than four battles), the game keeps each scenario's won battles apart, so a battle number can be used again in another scenario. It turns itself on at the smallest step your content needs; you may pick a larger step in Options. Step 1 keeps the won-battle flags per scenario; step 2 also keeps the rounds record per scenario, which only a mod that reads it needs.
+item.battle-numbering.name	Battle numbering
+item.battle-numbering.setting.step.choice.1	Step 1: won flags per scenario (layer memory 340 bytes less than the original numbering; the save holds 2,300 bytes of them)
+item.battle-numbering.setting.step.choice.2	Step 2: won flags and rounds per scenario (layer memory 60 bytes more than the original numbering; the save holds 2,684 bytes of them)
+item.battle-numbering.setting.step.choice.auto	Automatic: the smallest step your content needs
+item.battle-numbering.setting.step.help	Chosen from your content; pick a larger step only if a mod of your own needs it.
+item.battle-numbering.setting.step.label	Step
+item.battle-numbering.step.1.cost	Layer memory 15,180 bytes (the original numbering 15,520); the save's campaign block 2,300 bytes (2,636); each further scenario 404 + 4 bytes. Fits the Definitive Standalones.
+item.battle-numbering.step.1.label	Step 1: won flags per scenario
+item.battle-numbering.step.2.cost	Layer memory 15,580 bytes (60 more than the original numbering); the save's campaign block 2,684 bytes; each further scenario 532 + 4 bytes. Does not fit the Premium Disc Standalone's layer.
+item.battle-numbering.step.2.label	Step 2: won flags and rounds per scenario
+item.battle-numbering.summary	Room for more battles than the four spare numbers: won battles kept per scenario.
 item.battle-tint-list.changes	Battle colour tints from a list (Scenario 3's green is its first entry)
 item.battle-tint-list.description	The combat lighting can be tinted per battle from a list kept by scenario and battle. Scenario 3's own tint, the green of the Ruins of the Wise (red and blue halved), is the first entry, so every battle looks as before. Mods and Gaidens add entries; the Premium Disc's ten are the separate Tweak "Premium Disc battle tints".
 item.battle-tint-list.name	Battle tint list
@@ -400,6 +414,11 @@ item.gaiden-aspia.changes	Adds a side story\nWhich chapters are played\nWhich ba
 item.gaiden-aspia.description	One of the four new side stories. It needs the Scenario 1, 2 and 3 discs. English only.\n\nWhen it is ready you will choose which chapters to play, and can leave out individual battles.
 item.gaiden-aspia.name	Gaiden: Aspia
 item.gaiden-aspia.summary	A new side story: Aspia.
+item.gaiden-bank.auto_when	a Gaiden is chosen
+item.gaiden-bank.changes	A bank for the Gaidens
+item.gaiden-bank.description	The Gaidens (side stories) share one bank of their own: their battle numbers, story flags and monsters, apart from the four scenarios'. It turns itself on only when you choose a Gaiden, and brings the battle numbering with it. Not built yet: no Gaiden exists.
+item.gaiden-bank.name	Gaiden bank
+item.gaiden-bank.summary	One bank of its own for all the Gaidens.
 item.gaiden-bulzome.changes	Adds a side story\nWhich chapters are played\nWhich battles are played
 item.gaiden-bulzome.description	One of the four new side stories. It needs the Scenario 1, 2 and 3 discs. English only.\n\nWhen it is ready you will choose which chapters to play, and can leave out individual battles.
 item.gaiden-bulzome.name	Gaiden: Bulzome
@@ -1167,6 +1186,11 @@ msg.plan.specials_past_255	Specials past 255
 msg.plan.specials_past_255_names	{names}
 msg.plan.specials_past_255_none	None: the specials block goes on the disc empty.
 msg.plan.specials_past_255_unknown	Shown once the data tables have been made from your discs.
+msg.plan.step_at	step {step}: {why}
+msg.plan.step_battles	{names} add {n} new battles (the numbering holds {free} without this step)
+msg.plan.step_flag_gaidens	{names} adds a Gaiden, which needs a bank of its own
+msg.plan.step_flag_rounds	{names} needs the rounds record kept per scenario
+msg.plan.step_picked	you picked step {step}
 msg.plan.text_choice_needs_the_japanese_disc	The original Japanese text needs the original Japanese {slot} (Discs tab).
 msg.plan.text_choice_needs_the_translation	The English translation needs the translated {slot} image, or the original disc with the translation's patch folder linked (Discs tab).
 msg.plan.the_4_mb_ram_cartridge_the	The 4 MB RAM cartridge: the original Japanese text leaves no spare main memory for a build of several scenarios.
