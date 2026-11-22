@@ -344,7 +344,14 @@ class Xlate:
         self.pages = {h(p) for p in tbl.get('scene_pages', [])}
 
     @classmethod
-    def load(cls, path): return cls(json.load(open(path, encoding='utf-8')))
+    def load(cls, path):
+        """the table; its modules are read from the work folder the file sits in (WORK/port/xlate_*.json), not the folder
+        it was written for: the builder makes a Work folder under a temporary name and renames it (22 Nov 2026: the
+        recorded path was gone, the byte matches found nothing, and 224 bytes of S1's battle functions came in as copies)"""
+        tbl = json.load(open(path, encoding='utf-8'))
+        here = os.path.dirname(os.path.dirname(os.path.abspath(path)))
+        if os.path.basename(os.path.dirname(os.path.abspath(path))) == 'port' and os.path.isdir(here): tbl['work'] = here
+        return cls(tbl)
 
     # ---- building -------------------------------------------------------------------------
     @classmethod
