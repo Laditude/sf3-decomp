@@ -3574,3 +3574,9 @@ ORIG(0x06017308) s32 s1st_17308(s32 n)
 #undef SH_CCR
 #undef SMPC_IREG
 #undef sgl_per_reset
+/* SGL part 6 (22 Nov 2026): the real-time Gouraud library 0x06013224-0x060137BB */
+#include "1st_sgl6.c"
+#undef SGLG
+#undef SGLG_VDP1_TABLE
+#undef SGL_PUSH_MATRIX
+#undef SGL_POP_MATRIX
