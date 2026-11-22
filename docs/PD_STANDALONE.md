@@ -743,7 +743,7 @@ any start row (a Champion at level 10: HP 90, attack 43). The catalog item is on
 default in the PD Standalone and in the Definitive's PD content (a standalone is its campaign's items, `catalog.py` standalone_problems); S3
 and the other banks run the old rows.
 
-The rows the switch gives (the Standalone's table has 59 rows; Jane's is not in it, below):
+The rows the switch gives (the Standalone's table has 60 rows since 22 Nov 2026; Jane's was not in it, below):
 
 | id | character | table now (class, level) | with the switch |
 |---|---|---|---|
@@ -806,7 +806,7 @@ The rows the switch gives (the Standalone's table has 59 rows; Jane's is not in 
 | 56 | Marky | Witch (0x3f) 21 | Enchantress (0x68) 10 |
 | 57 | Turk | Ogre Rider (0x40) 23 | Mad Rider (0x69) 10 |
 | 58 | Unoma | Master (0x41) 20 | Hermit (0x6a) 10 |
-| 59 | Jane | Innovandal (0x6b) 14 (the PD's own row; not in the standalone's X033, see below) | Innovandal (0x6b) 10 |
+| 59 | Jane | Innovandal (0x6b) 14 (the PD's own row; in the Standalone's X033 since 22 Nov 2026, see below) | Innovandal (0x6b) 10 |
 
 **Do the start rows matter after the import?** Only a little. The Special Battles' party comes from a Definitive save
 (`x002_carry_over`, export 32, `BANK_PD_IMPORT`): it copies characters 0-58 whole (59 x 0xB0 bytes), so every row of 0-58
@@ -817,14 +817,25 @@ character 59, Jane, which the import does not copy, and any character the new ga
 loop body as the new game's). No file of the PD holds a pool word for its slot (searched in the 1ST and all `.BIN` files of
 `Work/PD`), so nothing calls it as far as the files say; our X033 does not carry it.
 
-**Finding: Jane has no start row and no class row in the Standalone's X033.** The PD's X033 has 60 start rows and 143 class
-rows (Jane's is a 123-byte row for class 0x6B at its end); `data/pd_standalone/bases.json` copies S3's 59 rows and 142 class rows
-only (S3's file has no place for more: the result blocks follow the start table at 0x0607DC68), and the base file made from the
-PD holds neither (`pd_base.py`). So in the Standalone character 59 gets no class and no row from the new game, and the
-switch (a row of the table) cannot give her level 10. Giving her one needs 123 + 32 bytes of data in X033: the result blocks
-(0x0607DC68-0x0607DC87, written by `x033_level_up`, `x033_weapon_skill`, `x033_promotion` and read by their callers through the
-returned pointers) would have to move, or the rows live elsewhere (the layer's resident bank file). That is for the user
-to choose before Jane's start is built; the switch handles her row (the same code) once it exists.
+**Finding (22 Nov 2026), and the fix: Jane had no start row and no class row in the Standalone's X033, X031 or X046.** The PD's
+X033 has 60 start rows and 143 class rows (Jane's is the last of each: a 123-byte row for class 0x6B, a 32-byte start row), and
+`bases.json` copied S3's 59 and 142 only, so the base files made from the PD (`pd_base.py`) held neither. *In play:* Jane
+joins in the PD's X1BTLPRE (the Special Battles' preparation, `x1btlpre.c` 0x0605E9E2): X002's new game (export 10, which runs
+X033 export 0 over the 60 records), then, when story flag 0xCF0 is set and 0xCF1 clear (the imported save's flags, bytes 0-0x1FF,
+are copied whole), `x002_force_join(59)`. The import copies characters 0-58 only, so her record is the new game's. With no
+row the new game wrote her name and nothing else: `emu/pd_start_test.py`'s control case (the table without her rows) leaves record 59
+at class 0, level 0, HP 0 in both switch states, and `x033_set_class` answers -1 for a class with no row, `x033_level_up` and
+`x033_promotion` do nothing when the row is missing (`if (!w) goto done`): a unit with no class, level or HP in the party. So
+this is a bug of the Standalone as built, independent of the switch (a PD new game gives her class 0x6B, level 14, the Thunder Wand
+0x12B and 0x69, spell 0x3D). Her rows were not in the way of anything else: S3's layout has the room for exactly one more of each
+table (ENGINE_NOTES "Stats rows": 123 zero bytes after the class rows' -1, 32 after the start rows' -1 with the file's end 2 bytes
+further), so **the result blocks do not move and the layer's bank file is not touched**: `pd_base.py` CHOICES copy the PD's two rows
+into that room and write the -1 after them, in all three copies of the class rows (X033 0x0607D46A and the start row at 0x0607DC46,
+X031 0x06051C2E, X046 0x0604790A; the files stay S3's size). The other scenarios' builds start from S3's own files and are unchanged.
+With the rows, the switch needs no code: her class row is her only one (0x6B, at 0x48 or more), so the new game gives her class 0x6B
+at level 10 instead of 14 (HP 86 -> 78 in the test). Her tiers before 0x6B have no rows on either disc (CLASSES.md), so "her second
+promotion" is the class she has. *Not covered:* the Definitive's PD content (bank 3 on S3's engine, S3's X033/X031 without her rows
+and the bank's 59 start rows): the same hole, left for a decision on where her rows go there (the layer's bank file).
 
 ## 10. Questions for the user (17 Nov 2026)
 
