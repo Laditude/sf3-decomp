@@ -400,8 +400,8 @@ def step_image(s, template):
         rec = read_json(os.path.splitext(cue)[0] + '.sf3sync.json', {})
         if rec.get('needs_cart') is False: cart = ['--cart', 'none']; label = 'boot_check --cart none'
         else: cart = ['--cart', '4mb']; label = 'boot_check --cart 4mb (the image needs the cartridge)'
-    if template in ('definitive-s1', 'definitive-s2') and os.environ.get('BANKS_OWN_TITLE') == '1':
-        cart += ['--scene', 2]; label += ' --scene 2'    # the own title (2.1) only with the switch on (20 Nov 2026); else S3's title, scene 0
+    if template in ('definitive-s1', 'definitive-s2') and os.environ.get('BANKS_OWN_TITLE', '1') != '0':
+        cart += ['--scene', 2]; label += ' --scene 2'    # the own title (2.1), the default since 22 Nov 2026; BANKS_OWN_TITLE=0: S3's title, scene 0
     s.run(label, py(BLD + 'boot_check.py', cue, *cart), ok=lambda o: ('PASS' in o.splitlines()[-1] if o.strip() else False, ''))
 
 
