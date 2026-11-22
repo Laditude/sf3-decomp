@@ -57,11 +57,16 @@ def mirror_cols(table, kinds, req=(), drop=(), extra=()):
 
 
 NOTE = C('note', 'text', 'free text, ignored by the builder; a note starting with EXAMPLE marks the example row (skipped)')
+# 22 Nov 2026 (open point 2): whether an entry is on sale from the start depends on the item; some unlock with a small scene
+UNLOCK = [C('unlock', 'enum:start|reward', 'start = on sale from the start; reward = hidden until a challenge reward names it '
+            '(Rewards sheet of challenge_battles.xlsx); blank = start'),
+          C('unlock_scene', 'text', 'a small scene when it unlocks: say what happens in a few words (the scene itself is scene '
+            'work, later); blank = no scene')]
 BATTLE = C('battle', 'battle', 'the battle: scenario/battle id as in the Battles sheet (S3/0x51), or a Gaiden bank/id', True)
 MERCHANTS = dict(name='Merchants', target='merchants.csv (new file, shared by the three merchant kinds)', keys=['merchant'],
                  help='Where each merchant stands. The scene work (an NPC, its talk) is separate.',
                  cols=[C('merchant', 'text', 'a short key you choose (magic1, smith_aspia ...)', True),
-                       C('town', 'town', 'the town scene: scenario/file as in ids_towns (S3/X1BEERIN.BIN)'), NOTE])
+                       C('town', 'town', 'the town scene: scenario/file as in ids_towns (S3/X1BEERIN.BIN)')] + UNLOCK + [NOTE])
 
 
 def schema():
@@ -73,7 +78,9 @@ def schema():
                      **{'spell%d' % i: 'ref:spells' for i in (1, 2, 3)}, **{'item%d' % i: 'ref:items' for i in (1, 2, 3, 4)},
                      **{'special%d' % i: 'ref:specials' for i in range(1, 13)})
     spec_kinds = {'sf3sync_id': 'new:specials', 'based_on': 'ref:specials', 'name': 'text'}
-    force = [BATTLE, C('levels', 'levels', 'the levels this force plays: any of 1 2 3 4 5 I, space-separated; blank = all'),
+    force = [BATTLE, C('mode', 'enum:challenge|innovator', 'challenge (blank) = the preset force of the battle for levels 1-5 '
+                       '(levels and promotions are set per battle, not per difficulty); innovator = Innovator\'s own set force: '
+                       'no transferring units, no equipment or loadout changes'),
              C('place', 'int:1:30', "the battle's n-th force place (the placement table's force slots in order)", True),
              C('character', 'ref:characters', 'character id', True), C('class', 'ref:classes', 'class id', True),
              C('level', 'int:1:99', 'level', True), C('max_hp', 'int:1:999', 'base max HP (record +0x10)', True),
@@ -87,7 +94,14 @@ def schema():
     for i in (1, 2, 3, 4):
         force += [C('skill%d_type' % i, 'ref:weapon_types', 'weapon skill %d: weapon type (as characters.csv)' % i),
                   C('skill%d_points' % i, 'int:0:65535', 'its points (70 / 150 / 250 per level, as characters.csv)')]
-    vandal = [BATTLE, C('table', 'int:1:5', 'the placement table (1-4 the fronts, 5 the alternate layout), as battle_units', True),
+    force += [C('friendship_weight', 'int:1:100', 'friendships are set in both modes, at random, weighted by the time this '
+                'character would have been in the party by this battle; blank = the builder works the weight out from the '
+                'story, a number overrides it')]
+    vandal = [BATTLE,
+              C('role', 'enum:change|add|boss', 'change = a listed slot of the story\'s placement (its monster, stats or place); '
+                'add = a new slot past the story\'s last (more enemies); boss = a new boss: a new slot whose unit_type is a '
+                'new Vandal type', True),
+              C('table', 'int:1:5', 'the placement table (1-4 the fronts, 5 the alternate layout), as battle_units', True),
               C('slot', 'int:0:255', "the slot: the story's slot it replaces, or a new one past the last", True),
               C('unit_type', 'unittype', 'the enemy type (monster_types id, or a new one of Vandal types); none = remove '
                 'the story\'s monster from this slot', True)]
@@ -102,6 +116,15 @@ def schema():
                    'limit, a requirement, a set force). Progress per battle is the best level won (0-5) plus an Innovator '
                    'flag (option B); rewards are cumulative (winning level k gives every reward of levels 1 to k), '
                    'Innovator rewards are per battle.',
+             rules=['Forces are preset per battle (levels and promotions), not per difficulty. Innovator has a set force: no '
+                    'transferring units, no equipment or loadout changes. Friendships are set in both modes, at random, weighted '
+                    'by the time the character would have been in the party.',
+                    'Innovator limits: turn limits only for now, set per battle.',
+                    'Difficulty is global and uses the engine\'s presets (difficulty mods that change the presets are separate).',
+                    'Vandal sets are a mix: changed slots (higher stats), new specials and magic, more enemies, new bosses. The '
+                    'Vandal units sheet changes listed slots and adds units; Vandal types holds the new enemy types.'],
+             waiting=['Your mod brief and the full challenge battle reward list: the forces, turn limits, Vandal sets and rewards '
+                      'per battle, and which merchant entries each reward unlocks (with the small unlock scenes), are filled from them.'],
              sheets=[
                  dict(name='Battles', target='challenge_battles.csv (new file)', keys=['battle'], prefill='battles',
                       help='One row per battle, prefilled with the 124 story battles. Add Gaiden battles as bank/id rows.',
@@ -112,28 +135,30 @@ def schema():
                             C('force_places', 'info', 'force places in its placement table (info)'),
                             C('menu_name', 'text', 'the name the Challenge menu shows (blank: the place name)'), NOTE]),
                  dict(name='Difficulty', target='challenge_difficulty.csv (new file)', keys=['level'], prefill='difficulty',
-                      help='The 4 difficulty presets, prefilled with the engine\'s 4 difficulties (X012\'s placement boosts).',
+                      help='Global, one for every battle, using the engine\'s own presets (22 Nov 2026): level k plays at the '
+                           'engine difficulty named here. Difficulty mods that change the presets are separate; the unlocks are '
+                           'meant to be fun. Only the name is yours.',
                       cols=[C('level', 'int:1:4', 'challenge level', True), C('name', 'text', 'its name in the menu'),
-                            C('engine_difficulty', 'int:0:3', 'the game\'s difficulty setting it plays at (flags 0x11C/0x11D)'),
-                            C('attack_boost', 'frac', 'monsters\' attack + this fraction (0, 1/4, 1/2 ...)'),
-                            C('defence_boost', 'frac', 'monsters\' defence + this fraction'), NOTE]),
-                 dict(name='Force', target='challenge_force.csv (new file)', keys=['battle', 'levels', 'place'],
-                      help='The set force each challenge plays with: specific stats and inventory, one row per member.',
+                            C('engine_difficulty', 'info', 'the game\'s difficulty setting it plays at (flags 0x11C/0x11D)'),
+                            C('attack_boost', 'info', 'monsters\' attack + this fraction: the engine\'s own preset (X012)'),
+                            C('defence_boost', 'info', 'monsters\' defence + this fraction: the engine\'s own preset (X012)'), NOTE]),
+                 dict(name='Force', target='challenge_force.csv (new file)', keys=['battle', 'mode', 'place'],
+                      help='The set force of a battle: levels, promotions, stats and inventory, one row per member, preset per '
+                           'battle (not per difficulty). mode innovator rows are Innovator\'s own force (no transfers, no '
+                           'equipment changes); a battle with none uses its challenge force locked the same way.',
                       cols=force + [NOTE]),
                  dict(name='Innovator', target='challenge_limits.csv (new file)', keys=['battle'],
-                      help='Innovator limits per battle. The requirement kinds are yours: each kind is its own code.',
-                      cols=[BATTLE, C('turn_limit', 'int:1:100', 'rounds allowed (the round counter stops at 100)'),
-                            C('requirement', 'text', 'the requirement in a few words or a kind name (nobody_falls, '
-                              'last_hit ...); blank = the turn limit only'),
-                            C('requirement_unit', 'ref:characters', 'the character the requirement names, if any'),
-                            C('requirement_target', 'text', 'the enemy it names, as table/slot of the placements, if any'),
-                            C('requirement_value', 'num', 'a number the requirement needs (at most N fallen ...)'), NOTE]),
+                      help='Innovator\'s limit, per battle: a turn limit only for now (22 Nov 2026). Other requirements may '
+                           'come later, each its own code.',
+                      cols=[BATTLE, C('turn_limit', 'int:1:100', 'rounds allowed (the round counter stops at 100)', True), NOTE]),
                  dict(name='Vandal units', target='challenge_vandal_units.csv (new file; battle_units.csv\'s columns)',
                       keys=['battle', 'table', 'slot'],
-                      help='Vandal\'s hand-made enemy set: the battle\'s monster placements, changed or added. Slots not '
-                           'listed keep the story\'s placement.', cols=vandal),
+                      help='Vandal\'s set is a mix (22 Nov 2026): mostly the story\'s enemies with higher stats (a changed slot '
+                           'names a Vandal type), new specials and magic (in that type), more enemies (added slots) and new boss '
+                           'monsters. Slots not listed keep the story\'s placement.', cols=vandal),
                  dict(name='Vandal types', target='monster_types.csv (new rows appended)', keys=['sf3sync_id'], mirror='monster_types',
-                      help='New enemy types for Vandal sets: a based_on type plus the cells that change.',
+                      help='New enemy types for Vandal sets: a based_on type plus the cells that change (stats; new specials '
+                           'and spells in the special and spell columns; a boss is a type with its own sprite_index and model).',
                       cols=mirror_cols('monster_types', mon_kinds, req=('sf3sync_id', 'based_on'))),
                  dict(name='Rewards', target='challenge_rewards.csv (new file)', keys=[],
                       help='What winning gives, per battle and level. Level k\'s row is given at level k and above.',
@@ -145,67 +170,107 @@ def schema():
         dict(file='magic_merchant.xlsx', title='Magic merchant', refs=['spells', 'classes', 'towns'],
              intro='Spells learned from the shop directly: the bought spell replaces one of the member\'s 3 spell slots, at '
                    'that slot\'s level, and only for a slot whose spell has the same number of levels (its pool). The '
-                   'level-up then raises the slot\'s own spell.',
+                   'level-up then raises the slot\'s own spell. Prices are set per spell and spell level.',
+             waiting=['Your mod brief and the reward list: which merchants and spells exist, and which unlock by reward.'],
+             rules=['Price: each spell and spell level has its own price (Spell prices sheet); the price paid is the one for the '
+                    'level of the slot the spell replaces (your 22 Nov answer).',
+                    'Unlocking: per entry and per merchant, start or reward, with an optional small scene.'],
              sheets=[MERCHANTS,
                      dict(name='Magic merchant', target='magic_merchant.csv (new file)', keys=['entry'],
-                          help='One row per spell a merchant sells.',
+                          help='One row per spell a merchant sells. The price is not here: each spell and spell level has its '
+                               'own price on the Spell prices sheet (22 Nov 2026), the one for the level of the slot it replaces.',
                           cols=[C('entry', 'int:1:9999', 'a number you choose, unique (rewards name it)', True),
                                 C('merchant', 'merchant', 'the merchant (Merchants sheet)', True),
                                 C('spell', 'ref:spells', 'the spell sold (ids_spells: levels = its pool)', True),
-                                C('price', 'int:0:9999999', 'gold'),
-                                C('classes', 'refs:classes', 'only these classes may buy it (space-separated); blank = any'),
-                                NOTE])]),
-        dict(file='specials_merchant.xlsx', title='Specials merchant', refs=['specials', 'classes', 'towns', 'anims'],
+                                C('classes', 'refs:classes', 'only these classes may buy it (space-separated); blank = any')]
+                               + UNLOCK + [NOTE]),
+                     dict(name='Spell prices', target='magic_merchant_prices.csv (new file)', keys=['spell', 'level'],
+                          prefill='spellprices',
+                          help='Prefilled with every spell and each of its levels (the rows are for reading); give the price of '
+                               'the ones a merchant sells. A bought spell costs the price of the spell at the level of the slot it '
+                               'replaces; every level of a sold spell needs one.',
+                          cols=[C('spell', 'info', 'the spell (info)'), C('spell_name', 'info', 'name (info)'),
+                                C('level', 'info', 'the spell level (info)'),
+                                C('price', 'int:0:9999999', 'gold for this spell at this level'), NOTE])]),
+        dict(file='specials_merchant.xlsx', title='Specials merchant', refs=['specials', 'classes', 'towns', 'anims', 'monster_types'],
              intro='A 6th special slot: the catalogue holds up to 63 specials (record +0x7F bits 2-7 index it; 0 = none), '
                    'about 10-20 per merchant. A bought special applies with any weapon. New specials: new_specials.xlsx.',
+             waiting=['Your mod brief and the reward list: the catalogue, its prices, and which entries unlock by reward.'],
+             rules=['No refund: replacing a special gives no gold back; the price already includes it (your 22 Nov answer).',
+                    'Icons: each catalogue entry\'s icon is the scaled-down sprite of an enemy that can use the special '
+                    '(icon_monster). That enemy also indicates the classes that may replace it.',
+                    'Unlocking: per entry and per merchant, start or reward, with an optional small scene.'],
              sheets=[MERCHANTS,
                      dict(name='Catalogue', target='specials_merchant.csv (new file)', keys=['index'],
                           help='One row per catalogue entry.',
                           cols=[C('index', 'int:1:63', 'the catalogue index (1-63), unique', True),
                                 C('merchant', 'merchant', 'the merchant selling it (Merchants sheet)', True),
                                 C('special', 'ref:specials', 'the special (specials, or new_specials.xlsx)', True),
-                                C('classes', 'refs:classes', 'the classes that may learn it; blank = any'),
-                                C('price', 'int:0:9999999', 'gold'),
-                                C('anim', 'anim', 'its combat animation code (ids_anims); blank = Special2 0x90'), NOTE])]),
-        dict(file='new_specials.xlsx', title='New specials', refs=['specials'],
+                                C('classes', 'refs:classes', 'the classes that may learn it; blank = any (the icon\'s enemy indicates '
+                                  'them)'),
+                                C('price', 'int:0:9999999', 'gold: the whole cost; no refund is given for a replaced special, so '
+                                  'it is rolled into this'),
+                                C('icon_monster', 'ref:monster_types', 'an enemy type that can use the special (it holds the '
+                                  'special, or for a new special the one it is based on): its sprite, scaled down, is the icon'),
+                                C('anim', 'anim', 'its combat animation code (ids_anims); blank = Special2 0x90')]
+                               + UNLOCK + [NOTE])]),
+        dict(file='new_specials.xlsx', title='New specials', refs=['specials', 'effects'],
              intro='New specials for the personal specials and the specials merchant: a based_on special plus the cells '
-                   'that change. The effect overlay is the based_on special\'s.',
-             sheets=[dict(name='New specials', target='specials.csv (new rows appended)', keys=['sf3sync_id'], mirror='specials',
+                   'that change. The effect overlay has its own column (22 Nov 2026): blank plays the based_on special\'s.',
+             rules=['Effect: a new special uses its own effect column, not the based_on special\'s overlay (your 22 Nov answer).'],
+             sheets=[dict(name='New specials', target='specials.csv (new rows appended; effect: a new special_effects row)',
+                          keys=['sf3sync_id'], mirror='specials',
                           help='One row per new special.',
                           cols=mirror_cols('specials', spec_kinds, req=('sf3sync_id', 'based_on'), extra=[
+                              C('effect', 'ref:effects', 'the effect it plays: a special_effects key (ids_effects: its effect '
+                                'type and variant); blank = the based_on special\'s effect. Becomes the new special\'s own '
+                                'special_effects row'),
                               C('weapon_damage', 'enum:1', 'planned: 1 = the damage is the weapon\'s flat attack (item '
                                 '+6, no weapon-skill bonus) instead of power1-3; never a counter')]))]),
         dict(file='personal_specials.xlsx', title='Personal specials', refs=['specials', 'anims'],
              intro='A 5th special per character, derived (no save bytes): ready when the character\'s stat reaches the '
-                   'value. +10 to the critical chance, any weapon, never a counter. Four new columns of characters.csv.',
-             sheets=[dict(name='Personal', target='characters.csv (4 new columns, rows keyed by sf3sync_id)',
+                   'value. +10 to the critical chance, any weapon, never a counter. Five new columns of characters.csv.',
+             rules=['The condition is stated per special: each row gives its own stat, value and promotion rule (your 22 Nov '
+                    'answer); the rule says whether the stat counts at any tier or only once promoted.'],
+             sheets=[dict(name='Personal', target='characters.csv (5 new columns, rows keyed by sf3sync_id)',
                           keys=['sf3sync_id'], prefill='characters',
                           help='Prefilled with every character; fill the rows that get one. New characters: add their id.',
                           cols=[C('sf3sync_id', 'ref:characters', 'the character', True),
                                 C('character_name', 'info', 'name (info)'),
                                 C('personal_stat', 'enum:' + '|'.join(STATS), 'the base stat the rule reads'),
                                 C('personal_value', 'int:0:999', 'ready when the stat is at least this'),
+                                C('personal_rule', 'enum:any_tier|promoted_or_stat', 'after a promotion (the level resets to 1): '
+                                  'any_tier = the stat counts in any tier; promoted_or_stat = ready once promoted, or when the '
+                                  'stat reaches the value. Stated per special'),
                                 C('personal_special', 'ref:specials', 'the special (specials, or new_specials.xlsx)'),
                                 C('personal_anim', 'anim', 'its combat animation code; blank = Special2 0x90'), NOTE])]),
         dict(file='weapon_trainers.xlsx', title='Weapon-type trainers', refs=['character_classes', 'weapon_types',
              'specials', 'combat_models', 'towns'],
-             intro='A trainer swaps one of a character\'s 4 weapon types for another, only for characters with models '
-                   'that hold the new type (new or recycled animations). One row per class row (each tier).',
+             intro='A trainer gives a character a new weapon type in an empty weapon slot, with animations built for it. One row '
+                   'per class row (each tier).',
+             waiting=['Your mod brief and the reward list: the trainers, the new types and which unlock by reward.'],
+             rules=['Only empty slots are filled, no slot is swapped (your 22 Nov answer): the slot named must be empty in the class '
+                    'row (weapon_typeN = 0).',
+                    'The Hero characters (the hero list: the Heroes who use the hero weapons) get no new weapon type; every other '
+                    'character gets exactly one new type.',
+                    'Unlocking: per entry and per merchant, start or reward, with an optional small scene.'],
              sheets=[MERCHANTS,
                      dict(name='Trainers', target='weapon_trainers.csv (new file; applied as character_classes '
-                          'weapon_typeN and slotN_special1-3)', keys=['entry'], help='One row per swap and class row.',
+                          'weapon_typeN of an empty slot and slotN_special1-3)', keys=['entry'], help='One row per new weapon type and class row.',
                           cols=[C('entry', 'int:1:9999', 'a number you choose (rows of one swap may share it)', True),
                                 C('merchant', 'merchant', 'the trainer (Merchants sheet)', True),
                                 C('character', 'ref:characters', 'the character', True),
                                 C('class', 'ref:classes', 'the class row (ids_character_classes)', True),
-                                C('slot', 'int:1:4', 'the weapon slot swapped (weapon_type1-4)', True),
-                                C('new_type', 'ref:weapon_types', 'the weapon type it becomes', True)]
+                                C('slot', 'int:1:4', 'the EMPTY weapon slot filled (weapon_type1-4 = 0 in the class row)', True),
+                                C('new_type', 'ref:weapon_types', 'the weapon type it gains', True)]
                                + [C('special%d' % i, 'ref:specials', 'the special learned at skill level %d' % i) for i in (1, 2, 3)]
                                + [C('model', 'text', 'the combat model holding the type\'s animations (as combat_models.csv: '
-                                    'S3/X8PC01X.BIN:3, or a new file)', True), C('price', 'int:0:9999999', 'gold'), NOTE])]),
+                                    'S3/X8PC01X.BIN:3, or a new file)', True), C('price', 'int:0:9999999', 'gold')] + UNLOCK + [NOTE])]),
         dict(file='craftable_weapons.xlsx', title='Craftable weapons', refs=['items', 'weapon_types', 'blacksmith'],
              intro='New weapons the blacksmith can forge: new items rows plus the craft columns; the builder adds each '
                    'to its material\'s row for its weapon type (blacksmith_materials).',
+             waiting=['Your mod brief and the reward list: the new weapons and which unlock by reward.'],
+             rules=['Unlocking: per weapon, start or reward, with an optional small scene (your 22 Nov answer: it depends on the item).'],
              sheets=[dict(name='Weapons', target='items.csv (new rows appended) + blacksmith_materials (the craft columns)',
                           keys=['sf3sync_id'], mirror='items', help='One row per new weapon.',
                           cols=mirror_cols('items', item_kinds, req=('sf3sync_id', 'based_on'), extra=[
@@ -213,16 +278,19 @@ def schema():
                                 '0x067 0x11E)'),
                               C('craft_weight', 'int:1:65535', 'its weight in the row (chance = weight / the row\'s sum)'),
                               C('craft_price', 'int:0:9999999', 'the smith\'s price; blank = the row\'s'),
-                              C('icon_of', 'ref:items', 'the item whose icon it shows; blank = based_on\'s')]))]),
+                              C('icon_of', 'ref:items', 'the item whose icon it shows; blank = based_on\'s')] + UNLOCK))]),
         dict(file='counter_shops.xlsx', title='Behind-the-counter shops', refs=['items'],
              intro='A second inventory per shop, sold when the player talks to the keeper from behind the counter.',
+             waiting=['Your mod brief and the reward list: the back lists and which unlock by reward.'],
+             rules=['Unlocking: per shop list, start or reward, with an optional small scene (your 22 Nov answer).'],
              sheets=[dict(name='Back counter', target='shop_lists.csv (a new list each) + shop_back_counter.csv (new file: '
                           'shop_call -> list)', keys=['shop_call'], prefill='shops',
                           help='Prefilled with every shop call (81). Fill items for the shops that get one; blank = none.',
                           cols=[C('shop_call', 'shopcall', 'the shop call (shop_calls.csv sf3sync_id)', True),
                                 C('town', 'info', 'the scene\'s place (info)'), C('kind', 'info', 'weapon or item (info)'),
                                 C('front_items', 'info', 'what the front sells (info)'),
-                                C('items', 'refs:items', 'the back inventory: item ids in order, space-separated'), NOTE])]),
+                                C('items', 'refs:items', 'the back inventory: item ids in order, space-separated')]
+                               + UNLOCK + [NOTE])]),
     ]
 
 
@@ -249,9 +317,16 @@ class Tables:
     def __init__(self):
         self.t = {n: table(n) for n in ('items', 'spells', 'specials', 'classes', 'characters', 'weapon_types',
                                         'monster_types', 'character_classes', 'scenes', 'battle_units', 'shop_calls',
-                                        'shop_lists', 'combat_models')}
+                                        'shop_lists', 'combat_models', 'special_effects', 'hero_list')}
         self.ids = {n: {num(r['sf3sync_id']): r for r in self.t[n]} for n in
                     ('items', 'spells', 'specials', 'classes', 'characters', 'weapon_types', 'monster_types')}
+        self.ids['effects'] = {num(r['key']): r for r in self.t['special_effects']}
+        self.heroes = {num(r['who']) for r in self.t['hero_list']}          # the Hero characters (X002 hero list, S3's ids)
+        self.mon_specials = {k: {num(r['special%d' % i]) for i in range(1, 13) if num(r['special%d' % i] or '0')}
+                             for k, r in self.ids['monster_types'].items()}
+        self.slots = {}                                                      # the story's placement slots: (scenario, file, table)
+        for r in self.t['battle_units']:
+            self.slots.setdefault((r['scenario'], r['file'], r['table']), set()).add(num(r['slot']))
         self.cc = {tuple(num(x) for x in r['sf3sync_id'].split('/')): r for r in self.t['character_classes']}
         self.smith = read_csv(os.path.join(S3DATA, 'blacksmith_materials.csv'))
         self.battles, places = {}, {}
@@ -324,6 +399,10 @@ class Check:
         self.new = {'items': set(), 'specials': set(), 'monster_types': set()}
         self.keys = {'merchant': set(), 'magic': set(), 'special': set(), 'trainer': set(), 'shop_back': set(),
                      'battle': set(tb.battles)}
+        self.rewards, self.rewards_n = set(), 0            # (kind, ref) the Rewards sheet names; how many real rows it has
+        self.prices = set()                                # (spell, level) with a price
+        self.new_base = {}                                 # a new special's based_on
+        self.trainer_types = {}                            # character -> the new types its Trainers rows give
 
     def bad(self, where, msg): self.problems.append('%s: %s' % (where, msg))
 
@@ -367,6 +446,14 @@ class Check:
                 if s['name'] == 'Trainers': self.keys['trainer'].add(num(r['entry']))
                 if s['name'] == 'Back counter' and r['items']: self.keys['shop_back'].add(r['shop_call'])
                 if s['name'] == 'Battles' and r['battle']: self.keys['battle'].add(r['battle'])
+                if s['name'] == 'Rewards' and not r['note'].upper().startswith('EXAMPLE'):
+                    self.rewards_n += 1
+                    self.rewards.add((r['kind'], r['ref'] if r['kind'] in ('merchant', 'shop_back') else num(r['ref'])))
+                if s['name'] == 'Spell prices' and r['price'] != '' and num(r['spell']) is not None:
+                    self.prices.add((num(r['spell']), num(r['level'])))
+                if s['name'] == 'New specials' and num(r['sf3sync_id']) is not None: self.new_base[num(r['sf3sync_id'])] = num(r['based_on'])
+                if s['name'] == 'Trainers' and num(r['character']) is not None and num(r['new_type']) is not None:
+                    self.trainer_types.setdefault(num(r['character']), set()).add(num(r['new_type']))
         for w, s, head, recs in got:
             if s.get('mirror'): self.mirror(w, s)
             seen = {}
@@ -378,6 +465,10 @@ class Check:
                     if k in seen: self.bad(where, 'the same %s as row %d' % ('/'.join(s['keys']), seen[k]))
                     seen[k] = i
                 self.rules(where, s['name'], r)
+            if s['name'] == 'Trainers':
+                for ch, ts in self.trainer_types.items():
+                    if len(ts) > 1:
+                        self.bad('%s [Trainers]' % w['file'], 'character %s gets %d new types (one new type each)' % (h(ch), len(ts)))
             if s['name'] == 'Catalogue':
                 per = {}
                 for i, r in recs: per[r['merchant']] = per.get(r['merchant'], 0) + 1
@@ -390,7 +481,7 @@ class Check:
         with open(os.path.join(OVERRIDES, s['mirror'] + '.csv'), encoding='utf-8', newline='') as f:
             head = set(next(csv.reader(f)))
         extra = {c['name'] for c in s['cols']} - head
-        allowed = {'weapon_damage', 'craft_material', 'craft_weight', 'craft_price', 'icon_of'}
+        allowed = {'weapon_damage', 'craft_material', 'craft_weight', 'craft_price', 'icon_of', 'effect', 'unlock', 'unlock_scene'}
         if extra - allowed:
             self.bad('%s [%s]' % (w['file'], s['name']), 'columns no longer in %s.csv: %s' % (s['mirror'], ', '.join(sorted(extra - allowed))))
 
@@ -446,9 +537,20 @@ class Check:
         elif k == 'shopcall':
             if v not in self.tb.calls: self.bad(where, '%s: %r is not a shop call' % (name, v))
 
+    UNLOCKED = {'Merchants': lambda r: ('merchant', r['merchant']), 'Magic merchant': lambda r: ('magic', num(r['entry'])),
+                'Catalogue': lambda r: ('special', num(r['index'])), 'Trainers': lambda r: ('trainer', num(r['entry'])),
+                'Weapons': lambda r: ('craft', num(r['sf3sync_id'])), 'Back counter': lambda r: ('shop_back', r['shop_call'])}
+
     def rules(self, where, sheet, r):
         """the few rules across columns"""
         tb = self.tb
+        if sheet in self.UNLOCKED and not r.get('note', '').upper().startswith('EXAMPLE'):
+            unlock = r.get('unlock') or 'start'
+            if r.get('unlock_scene') and unlock != 'reward': self.bad(where, 'unlock_scene needs unlock = reward')
+            if self.rewards_n:
+                named = self.UNLOCKED[sheet](r) in self.rewards
+                if unlock == 'reward' and not named: self.bad(where, 'unlock is reward but no Rewards row names this entry')
+                if named and unlock != 'reward': self.bad(where, 'a Rewards row names this entry: set unlock to reward')
         if sheet == 'Force':
             ch, cl = num(r['character']), num(r['class'])
             if ch in tb.ids['characters'] and cl in tb.ids['classes'] and (ch, cl) not in tb.cc:
@@ -461,6 +563,34 @@ class Check:
             b = tb.battles.get(r['battle'])
             if b and num(r['place']) and num(r['place']) > b['force_places']:
                 self.bad(where, 'place %s: the battle has %d force places' % (r['place'], b['force_places']))
+        elif sheet == 'Vandal units':
+            b = tb.battles.get(r['battle'])
+            have = tb.slots.get((b['scenario'], b['x1_name'], r['table']), set()) if b else None
+            slot = num(r['slot'])
+            if have is not None and slot is not None:
+                if r['role'] == 'change' and slot not in have:
+                    self.bad(where, 'role change: slot %s is not in the story\'s table %s (it has %s-%s): use add' % (
+                        r['slot'], r['table'], min(have or {0}), max(have or {0})))
+                if r['role'] in ('add', 'boss') and slot in have:
+                    self.bad(where, 'role %s: slot %s is in the story\'s table %s already: use change, or a slot past %d' % (
+                        r['role'], r['slot'], r['table'], max(have)))
+            if r['role'] in ('add', 'boss') and r['unit_type'].lower() == 'none': self.bad(where, 'role %s needs an enemy type' % r['role'])
+            if r['role'] == 'boss' and num(r['unit_type']) not in self.new['monster_types']:
+                self.bad(where, 'role boss: unit_type %s must be a new type of the Vandal types sheet' % r['unit_type'])
+        elif sheet == 'Magic merchant':
+            sp = tb.ids['spells'].get(num(r['spell']))
+            if sp and not r['note'].upper().startswith('EXAMPLE') and not self.structure_only:
+                for lv in range(1, (num(sp['levels'] or '0') or 1) + 1):
+                    if (num(r['spell']), lv) not in self.prices:
+                        self.bad(where, 'spell %s level %d has no price (Spell prices sheet)' % (r['spell'], lv))
+        elif sheet == 'Catalogue':
+            if r['icon_monster']:
+                spc = num(r['special'])
+                base = spc if spc in tb.ids['specials'] else self.new_base.get(spc)
+                held = tb.mon_specials.get(num(r['icon_monster']), set())
+                if base is not None and spc not in held and base not in held:
+                    self.bad(where, 'icon_monster %s cannot use special %s (it holds %s)' % (
+                        r['icon_monster'], r['special'], ' '.join(h(x, 3) for x in sorted(held)) or 'none'))
         elif sheet == 'Rewards':
             k, ref = r['kind'], r['ref']
             if k == 'item' and not self.ref('items', ref): self.bad(where, 'ref %r is not an item id' % ref)
@@ -469,14 +599,23 @@ class Check:
             elif k in ('merchant', 'shop_back') and ref not in self.keys[k]: self.bad(where, 'ref %r is not a %s key' % (ref, k))
             if k in ('item', 'gold') and not r['amount']: self.bad(where, 'amount is required for %s' % k)
         elif sheet == 'Personal':
-            filled = [r[c] for c in ('personal_stat', 'personal_value', 'personal_special')]
-            if any(filled) and not all(filled): self.bad(where, 'personal_stat, personal_value and personal_special go together')
+            filled = [r[c] for c in ('personal_stat', 'personal_value', 'personal_special', 'personal_rule')]
+            if any(filled) and not all(filled):
+                self.bad(where, 'personal_stat, personal_value, personal_special and personal_rule go together (the condition is stated per special)')
         elif sheet == 'Trainers':
             ch, cl = num(r['character']), num(r['class'])
             if ch in tb.ids['characters'] and cl in tb.ids['classes'] and (ch, cl) not in tb.cc:
                 self.bad(where, 'character %s has no class row %s' % (r['character'], r['class']))
             t = tb.ids['weapon_types'].get(num(r['new_type']))
             if t and t['kind'] != 'weapon': self.bad(where, 'new_type %s is not a weapon type' % r['new_type'])
+            if ch in tb.heroes: self.bad(where, 'character %s is a Hero: Heroes get no new weapon type' % r['character'])
+            row = tb.cc.get((ch, cl))
+            if row and num(r['slot']):
+                held = [num(row['weapon_type%d' % i] or '0') for i in (1, 2, 3, 4)]
+                if held[num(r['slot']) - 1]:
+                    self.bad(where, 'slot %s of this class row holds type %s: only empty slots are filled (empty: %s)' % (
+                        r['slot'], h(held[num(r['slot']) - 1]), ' '.join(str(i + 1) for i, x in enumerate(held) if not x) or 'none'))
+                if num(r['new_type']) in held: self.bad(where, 'new_type %s is one of the class row\'s types already' % r['new_type'])
         elif sheet == 'Weapons':
             t = tb.ids['weapon_types'].get(num(r['type']))
             if r['type'] and (not t or t['kind'] != 'weapon'): self.bad(where, 'type %s is not a weapon type' % r['type'])
@@ -518,6 +657,8 @@ def ref_tabs(tb):
         'spells': (['sf3sync_id', 'name', 'levels (its pool)'], [[r['sf3sync_id'], r['name'], r['levels']] for r in tb.t['spells']]),
         'specials': (['sf3sync_id', 'name', 'mode', 'trigger', 'power1', 'power2', 'power3'],
                      [[r['sf3sync_id'], r['name'], r['mode'], r['trigger'], r['power1'], r['power2'], r['power3']] for r in tb.t['specials']]),
+        'effects': (['key (a special id)', 'name', 'effect_type', 'variant'],
+                    [[r['key'], r['name'], r['effect_type'], r['variant']] for r in tb.t['special_effects']]),
         'weapon_types': (['sf3sync_id', 'name', 'kind'], [[r['sf3sync_id'], r['name'], r['kind']] for r in tb.t['weapon_types']]),
         'monster_types': (['sf3sync_id', 'name', 'level', 'max_hp', 'attack', 'defence', 'agility'],
                           [[r['sf3sync_id'], r['name'], r['level'], r['max_hp'], r['attack'], r['defence'], r['agility']] for r in tb.t['monster_types']]),
@@ -539,6 +680,9 @@ def prefill(tb, kind):
         boosts = [('0', '0'), ('1/4', '0'), ('1/2', '1/4'), ('1/2', '1/2')]
         return [dict(level=str(i + 1), engine_difficulty=str(i), attack_boost=a, defence_boost=d,
                      note="the engine's own boosts for difficulty %d (X012 placement)" % i) for i, (a, d) in enumerate(boosts)]
+    if kind == 'spellprices':
+        return [dict(spell=r['sf3sync_id'], spell_name=r['name'], level=str(lv)) for r in tb.t['spells']
+                for lv in range(1, (num(r['levels'] or '0') or 1) + 1)]
     if kind == 'characters':
         return [dict(sf3sync_id=r['sf3sync_id'], character_name=r['name']) for r in tb.t['characters']]
     if kind == 'shops':
@@ -581,7 +725,7 @@ def examples(tb):
     out[('challenge_battles.xlsx', 'Vandal units')] = (dict(
         {k: unit[k] for k in ('table', 'slot', 'x', 'y', 'item', 'drop', 'group', 'character', 'arrival', 'arrival_mode',
                               'ai_mode', 'facing', 'side', 'returns', 'flags', 'param')},
-        battle=battle, unit_type=mt['sf3sync_id'], note=EX + "the battle's first monster placement, unchanged"), None)
+        battle=battle, role='change', unit_type=mt['sf3sync_id'], note=EX + "the battle's first monster placement, unchanged"), None)
     new_m = h(first_free(tb, 'monster_types'), 3)
     vt = {k: mt[k] for k in mt if k not in ('sf3sync_id', 'name', 'based_on')}
     vt.update(sf3sync_id=new_m, based_on=mt['sf3sync_id'], note=EX + 'a copy of that enemy type (change the cells you want; '
@@ -595,27 +739,30 @@ def examples(tb):
         out[(wb, 'Merchants')] = (dict(merchant='example', town=town, note=EX + 'a town with a shop call'), None)
     spell = next(r for r in tb.t['spells'] if num(r['levels']) == 4)
     out[('magic_merchant.xlsx', 'Magic merchant')] = (dict(entry='1', merchant='example', spell=spell['sf3sync_id'],
-                                                           note=EX + 'a 4-level spell; price left to you'), None)
+                                                           note=EX + 'a 4-level spell; its prices go on Spell prices'), None)
     sp = row['slot1_special1']
+    icon = next((m['sf3sync_id'] for m in tb.t['monster_types'] if num(sp) in tb.mon_specials.get(num(m['sf3sync_id']), ())), '')
     out[('specials_merchant.xlsx', 'Catalogue')] = (dict(index='1', merchant='example', special=sp, classes=syn['start_class'],
-                                                         note=EX + "the first special of the class row's weapon slot 1"), None)
+                                                         icon_monster=icon, note=EX + "the first special of the class row's weapon "
+                                                         'slot 1; its icon is the first enemy type that holds it'), None)
     srow = tb.ids['specials'][num(sp)]
     ns = {k: srow[k] for k in srow if k not in ('sf3sync_id', 'name', 'based_on')}
     ns.update(sf3sync_id=h(first_free(tb, 'specials'), 3), based_on=sp, note=EX + 'a copy of that special (name blank keeps its name)')
     out[('new_specials.xlsx', 'New specials')] = (ns, None)
     out[('personal_specials.xlsx', 'Personal')] = (dict(personal_stat='level', personal_value='20', personal_special=sp,
-                                                        personal_anim='0x90', note=EX + "ids from the game: the class's first "
+                                                        personal_rule='any_tier', personal_anim='0x90', note=EX + "ids from the game: the class's first "
                                                         'slot-1 special; the stat and value are a sample'), syn['sf3sync_id'])
-    # a trainer: a character with an empty 4th weapon slot takes a type another class row has, with that row's specials
+    # a trainer: a character (not a Hero) with an empty weapon slot gains a type another class row has, with that row's specials
     src = next(r for r in tb.t['character_classes'] if num(r['weapon_type1']) and tb.ids['weapon_types'][num(r['weapon_type1'])]['kind'] == 'weapon'
                and num(r['weapon_type1']) >= 0x46)
-    dst = next(r for r in tb.t['character_classes'] if num(r['weapon_type1']) != num(src['weapon_type1'])
-               and num(r['tier']) == 0 and num(r['character']) != num(src['character']))
+    dst = next(r for r in tb.t['character_classes'] if num(r['tier']) == 0 and num(r['character']) not in tb.heroes
+               and num(r['character']) != num(src['character']) and not num(r['weapon_type4'] or '0')
+               and num(src['weapon_type1']) not in [num(r['weapon_type%d' % i] or '0') for i in (1, 2, 3, 4)])
     model = next((m['model'] for m in tb.t['combat_models'] if m['sf3sync_id'] == '%s/0/0' % src['character']), '')
     out[('weapon_trainers.xlsx', 'Trainers')] = (dict(entry='1', merchant='example', character=dst['character'], **{'class': dst['class']},
-        slot='1', new_type=src['weapon_type1'], special1=src['slot1_special1'], special2=src['slot1_special2'],
-        special3=src['slot1_special3'], model=model, note=EX + "slot 1's type becomes another class row's slot-1 type, with that "
-        "row's specials; the model is that row's character's (a recycled model, to show the format)"), None)
+        slot='4', new_type=src['weapon_type1'], special1=src['slot1_special1'], special2=src['slot1_special2'],
+        special3=src['slot1_special3'], model=model, note=EX + "the empty 4th weapon slot gains another class row's slot-1 type, with "
+        "that row's specials; the model is that row's character's (a recycled model, to show the format)"), None)
     smith = tb.smith[0]
     wid = smith['weapons'].split()[0]
     it = tb.ids['items'][num(wid)]
@@ -634,8 +781,12 @@ def examples(tb):
 
 def how_to(ws, w, styles, tb):
     bold, wrap = styles
-    lines = [(w['title'], True), (w['intro'], False), ('', False),
-             ('How the rows are used', True),
+    lines = [(w['title'], True), (w['intro'], False), ('', False)]
+    if w.get('rules'):
+        lines += [('Rules from your 22 Nov 2026 answers', True)] + [('- ' + x, False) for x in w['rules']] + [('', False)]
+    if w.get('waiting'):
+        lines += [('WAITING (still open, not decided)', True)] + [('- ' + x, False) for x in w['waiting']] + [('', False)]
+    lines += [('How the rows are used', True),
              ('Each sheet below is one target file. Its rows are appended to that file by the builder (support still to '
               'build: Work/templates/README.md). Rows keyed by an existing id change that entry; the sheets that add new '
               'entries (new ids) only append.', False),
