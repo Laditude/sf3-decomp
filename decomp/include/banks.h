@@ -153,6 +153,13 @@
 #ifndef BANK_PD_IMPORT
 #define BANK_PD_IMPORT      0
 #endif
+/* BANK_PD_COMBAT, the PD's combat content (PD_STANDALONE.md 9.7, differences 32, 37, 38): X014's stage choice for the
+ * Special Battles (map 0x16A: the PD's pairs {battle number, map} behind its stage records at 0x06099F9C), the effect
+ * table of 78 spells (the PD's spells 74-77 at 0x06099F... see x014_effect_slot) and the model count 0x3C0; 1 in the PD
+ * Standalone's build only (the Definitive's PD content will test the active bank instead) */
+#ifndef BANK_PD_COMBAT
+#define BANK_PD_COMBAT      0
+#endif
 
 /* SF3X's thunk source index of a scene set (patches/sf3x/src/cart/hooks.s): 0 S2, 1 S1, 2 PD */
 #define BANK_THUNK_S2       0

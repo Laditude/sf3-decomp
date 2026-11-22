@@ -713,22 +713,49 @@ Both are in the Definitive preset and are catalog bug fixes (`pd-water-shadow`, 
   +0x101/+0x102 to 1 and S3's C to 3 (PD 0x060781EA; our X033 is S3's C over the PD's data). Next step: the viewer on
   both images, VDP2's screen registers and the VRAM the screen reads compared.
 
-### 9.7 Handover: phase 3 (the PD's combat scenes), not started
+### 9.7 Phase 3: the PD's combat scenes (22 Nov 2026)
 
-Goal: a Special Battle from Mode Select to its first combat scene and a win, on the Standalone with no cartridge (the
-party from a Definitive S3 save; section 9.4 reaches Special Battle 1 on the map). What it needs, in order:
-1. **EFFECT.BIN in S3's layout from the PD's** (section 5.4): `pd_base` recipes per 32 KB block (the PD's 72 blocks:
-   S3's 69 and its 69-71), the effect C (`decomp/s3/effect`) built over them as for S3. Thanatos is S3's now (9.5:
-   block 22), so the PD's block 69 isn't needed; its blocks 70 and 71 (the PD's spells 74-76 and its specials: Poison
-   Blow, Iom Beam ...) need C or stay out with their spells.
-2. **X014's PD content** (the list's 32, 37, 38, 39): the stage choice (the PD's 11 stages, battle ids 401-410 read as
-   4401-4410: PD-only 0x06090434-0x06090480 and 0x0608FFC0's change), the casting waits for Darksol and spells
-   0x4A/0x4B, the effect table's 4 more entries (74 -> 78, `x014_effect_slot`'s `% 74`) and the model count
-   0x3B0 -> 0x3C0, the viewer's light (flag 0x14D) and the reaction list. Each a PD path in S3's X014 C (a banks.h
-   build constant for the Standalone; per bank in the Definitive), or the PD's data moved by CHOICES.
-3. **X013's PD content** (22, 23: the barrier-15 boss list, the PD's spell 76 and effect codes): the same way.
-4. Then the test: from 9.4's state (`Work/pdstand/proof_2026-11-17/battle_p01.state`), the first attack's combat
-   scene, a spell's, and a win (forced, as in the S1/S2 tests), back to the hub (row 23).
+Goal: a Special Battle from Mode Select to its combat scenes and back, on the Standalone with no cartridge (the party from
+a Definitive S3 save; section 9.4 reaches Special Battle 1 on the map).
+
+**Built (22 Nov 2026, round 20):**
+1. **EFFECT.BIN** (`tools/decomp/pd_effects.py`, called by `banks_build.py image_pd`): the PD's 72 blocks, byte for byte, in
+   our engine's addresses. They are the same 32 KB blocks as S3's (loaded to 0x06048D00 by X014 `x014_effect_load`, slot x
+   0x8000 of file 0xBF): 60 of the first 69 are S3's code but for the effect's own variables (the PD's link put them 16
+   bytes lower, behind the file) and two words of the library's error path, 9 (2, 10, 27, 33, 44, 56, 60, 63, 65) have
+   changed code, 69-71 are PD-only. The blocks name the engine at fixed addresses, and only two kinds of word differ from
+   what our engine needs: every pool word or pointer in 1ST's range (0x06004000-0x0602A000; the PD's 1ST is S3's code
+   shifted by 44 and 48 bytes from two places on, the 1ST recipe's segments in `data/pd_standalone/bases.json` give the
+   map; 11,773 words in 72 blocks, 108 function targets compared with S3's 1ST at the mapped address: 104 same bytes, the
+   other four are PD-changed 1ST code or data) and the library's two loads of MGCIRCLE.BIN by file id (PD 0x160, our
+   directory order 0x19C; 144 words). X014's exports (0x06088000 + 12 k) and X013's are at the same place on both discs, so
+   they need nothing. The blocks keep the PD's own layout, so the effect C (`decomp/s3/effect`, S3's code at S3's block
+   layouts) is not built over them: no switch rebuilds an effect block in the PD Standalone (none of the PD's items asks).
+2. **X014, the PD's combat content as `BANK_PD_COMBAT`** (banks.h, 1 in the PD Standalone's build only, every other build
+   byte-identical by construction: the S1/S2/S3 code compiles to the same): difference 32 the stage choice: the PD's 11
+   stage records and its pairs {battle number (game state +0x18), map} (PD 0x0609A110 and 0x0609A0A8) are written into the
+   PD-made X014 at S3's table (0x06099EDC; `pd_base.pd_stage_table`), and `x014_stage_of` turns map 0x16A (the Special
+   Battles') into the PD's map 0x1131-0x113A (battle 4401-4410) by the pairs behind the records (0x06099F9C), as the PD's
+   0x0608FFC0 does; the 10 stage files X2ST401-410 are PD-only names, so they take the last 10 S3-only places the port
+   doesn't use (`pd_base.stage_places`, ids 0x30B-0x313 and 0x316; `banks_build.stage_files` adds them to the image as
+   `_PG01F0`-`_PG01F9`, out of the PD disc); difference 37: the casting waits (Darksol's up to 90 frames, spells 0x4A and
+   0x4B none); difference 38: the effect table of 78 (spells 74-77 take blocks 70, 65, 33 and 71; in C, the table's room
+   is S3's special table), `x014_const_74` 78, the model count 0x3C0, the staging row of spell 0x4C (240).
+3. `emu/pd_combat_test.py`: a battle state played AI against AI (the party's units get +0x96), combat scenes counted by
+   X014's model-load state machine, the image's own exception handlers (`crash_handlers.py`) watched, VDP1's command list
+   of each combat scene checked in a saved state (commands, textured ones, a source outside VRAM or a zero size).
+
+**Left (phase 3):**
+- X013's PD content (differences 22 and 23): the barrier-15 boss list, the PD's spell 76 (Poison Blow) and its effect codes
+  (49 entries: Confuse level 3, Iom Beam, Poison Blow, Demon Breath level 3). The PD's spell data of 74-77 (names, costs,
+  ranges: X013's tables and the text) are not in the PD-made X013 (the alignment fills S3's 74 entries); a monster casting
+  74-77 (Darksol's battle 10) reads past the table. The effect blocks for them (70, 71) are on the image.
+- The viewer's light (flag 0x14D) and the reaction list (difference 39).
+- The PD's own colours for its stages 4406-4409 (difference 33: S3's, decided).
+- A switch that rebuilds an effect block (S3's code at S3's layout) is not built for the PD (the 9 changed blocks' code is
+  the PD's; building C over the other 60 needs the 16-byte variable shift re-pointed, `effects.py` over PD-made originals).
+- In the Definitive (PD content as a bank): the PD's stage records, pairs and effect blocks need a place in the bank file
+  (they are in X014's data and EFFECT.BIN here); `BANK_PD_COMBAT` becomes a test of the active bank.
 
 ### 9.8 `PD_START_PROMOTED`: the new game at the second promotion (22 Nov 2026, round 20)
 
