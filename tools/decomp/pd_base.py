@@ -519,9 +519,24 @@ def compare(a_dir, b_dir):
               + (': ' + ' '.join(f'{base + x:08X}+{y - x}' for x, y in runs[:8]) + (' ...' if len(runs) > 8 else '') if runs else ''))
 
 
+# The Definitive's PD content (bank 3 on S3's engine, 22 Nov 2026): S3's own X033 and X031 stay as they are (bank 0 must not
+# change), the PD bank reads the PD's character tables through its swap list (SCENARIO_BANKS 3.2, as S1's and S2's X033):
+# S3's module with the PD's tables written in. The tables start at the class rows (X033 file offset 0x1030 = 0x06079030,
+# X031's copy 0x3C earlier) and run to the file's end (class rows, -1, the start rows, -1, result blocks); everything before is
+# S3's code and the other data, so the module is S3's file with the base file's bytes from there on. `base` is the file
+# `make` made (CHOICES gives Jane's rows into S3's room; the file stays S3's size).
+BANK_TABLES = {'X033.BIN': 0x1030, 'X031.BIN': 0x1030 - 0x3C}
+
+
+def bank_tables(name, s3, base):
+    at = BANK_TABLES[name]
+    if len(s3) != len(base): raise ValueError(f'{name}: {len(s3)} bytes against {len(base)}')
+    return s3[:at] + base[at:]
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('step', choices=['make', 'derive', 'verify', 'addrs', 'textmap', 'compare', 'own'])
+    ap.add_argument('step', choices=['make', 'derive', 'verify', 'addrs', 'textmap', 'compare', 'own', 'banktables'])
     ap.add_argument('files', nargs='*')
     ap.add_argument('--out', default=OUT)
     a = ap.parse_args()
@@ -535,6 +550,12 @@ def main():
     elif a.step == 'addrs': addrs(os.path.join(ROOT, 'docs', 'pd_standalone_1st_addrs.csv'))
     elif a.step == 'textmap': textmap()
     elif a.step == 'make': make(names, a.out)
+    elif a.step == 'banktables':             # --out: the folder `make` wrote; writes <name>.pdbank beside it
+        for n in (a.files and names or list(BANK_TABLES)):
+            s3 = open(os.path.join(WORK, 'S3', n), 'rb').read()
+            r = bank_tables(n, s3, open(os.path.join(a.out, n), 'rb').read())
+            open(os.path.join(a.out, n + '.pdbank'), 'wb').write(r)
+            print(f'{n}.pdbank: {len(r)} bytes, {sum(x != y for x, y in zip(r, s3))} differ from S3\'s')
     else: verify(names, a.out)
 
 
