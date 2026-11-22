@@ -2028,8 +2028,11 @@ model directly (0x203F, 0x2055-0x20B8). The banks' monster-to-model pairs (X014 
 send some S1/S2 monsters to S3 models that have such rows, so those monsters speak with S3's boss clips; the switch
 leaves them alone (they were not on the user's list):
 S1 monster 0x6D (model 0x6C: key 0x206C) and monster 0x82 (model 0x75: key 0x2075); S2 monster 0x73 (model 0x59:
-0x2059), 0xB7 (model 0x99: 0x2099, Dessheren) and 0xB9 (model 0xB2: 0x20B2). **Open for the user:** are those the right
-clips for them, or silent?
+0x2059), 0xB7 (model 0x99: 0x2099, Dessheren) and 0xB9 (model 0xB2: 0x20B2). Checked against the monster tables
+(Work/data/S1, S2, S3 monsters.csv, 22 Nov): each is the same character as the S3 model it borrows (S1 0x6D Fiale and
+0x82 Basanda; S2 0x73 Domaric, 0xB7 Dessheren, 0xB9 Rogan; S3's models 0x6C Fiale, 0x75 Basanda, 0x59 Domaric, 0x99
+Dessheren, 0xB2 Rogan), so the clips are their own voices and stay, as the user's rule asks (voices tied to their
+character, DECISIONS.md 22 Nov).
 
 ### 16.2 `PD_WATER_SHADOW`: difference 11
 
