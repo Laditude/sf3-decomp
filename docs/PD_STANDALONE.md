@@ -745,6 +745,14 @@ a Definitive S3 save; section 9.4 reaches Special Battle 1 on the map).
    X014's model-load state machine, the image's own exception handlers (`crash_handlers.py`) watched, VDP1's command list
    of each combat scene checked in a saved state (commands, textured ones, a source outside VRAM or a zero size).
 
+**Not yet tested on an image (22 Nov 2026):** the image build is the jobq job `pdc_img` (`Work/tmp/pdcombat/build_pd.sh`: `pd_base.py make`
+was rerun, then banks_build copy, layer, new modules, relink, new PD, banks, image, each `--scenario PD --switches ""`;
+`tools/builder/build.py definitive-pd` has no recipe yet, so it can't be used), queued behind six 13-slot jobs. When it is
+done: reach Special Battle 1 as in 9.4 (`Work/pdstand/proof_2026-11-20/import_proof.sh` to the member selection, then
+cancel and Yes), save the battle's state, then `python -I emu/pd_combat_test.py "Work/banks/images/pd/SF3 Definitive
+Standalone PD.cue" STATE OUT` for two Special Battles (states of battle 1 and e.g. 4: the stage records differ), and read
+the result: combat scenes, faults, VDP1 lines, the end screenshot.
+
 **Left (phase 3):**
 - X013's PD content (differences 22 and 23): the barrier-15 boss list, the PD's spell 76 (Poison Blow) and its effect codes
   (49 entries: Confuse level 3, Iom Beam, Poison Blow, Demon Breath level 3). The PD's spell data of 74-77 (names, costs,
