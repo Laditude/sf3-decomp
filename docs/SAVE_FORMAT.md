@@ -756,15 +756,45 @@ needs a new word-to-size case; the library takes the size from the directory ent
 *What a Synchronology save needs:* 29,506 bytes at most (the table above), i.e. **5,162 more than the buffer**; the file
 limit is 29,548.
 
-*Room inside X032's own BSS (nothing moved).* The 1,024 bytes above plus the list's variables behind them (`ORDER`, `DIR`,
-`NEW_NAME`, `FM_RECS`, the chapter sector, `FM_FORCE`, `FACES`) are **one contiguous 5,584 bytes, 0x06096674-0x06097C43,
-right behind the buffer**. With them the buffer would reach 29,928 bytes, 380 more than the largest file (29,548). Because
-the buffer is addressed through one word and X032 is our C, the change would be `x032_save_write`'s size case and the
-list's addresses. *Unproven (to trace):* which of those variables are live while a save is written. The field's and the
-church's save (export 13, `x032_save_now`) builds no list; the file menu's save redraws its list afterwards, so its list
-would be rebuilt or its variables moved. Candidate for moved variables: 0x0609FCD8-0x0609FFFF (808 bytes, *unproven free*;
-too small for the 5,584). The library (16 KB) and its work area (8 KB) are the largest blocks, but their addresses are
-`x032_bup_lib_init`'s parameters, so they could move too (*unproven*, a BIOS library may expect work RAM-H).
+*Room inside X032's own BSS: the verdict (traced 22 Nov 2026, `decomp/s3/x032.c` and write logs of `sc163_end`; no code changed).*
+**No: the buffer can't simply grow into the 5,584 bytes.** The bytes are 0x06096674-0x06097C43, right behind the buffer, but
+only 3,072 of them are dead while files are read and written; the other 2,512 are live. What each holds:
+
+| Bytes | Variable | Live? |
+|---|---|---|
+| 0x06096674-0x06096A73 (1,024) | the gap | **Dead.** Its 990 non-zero bytes are X014's file (85,744 bytes, the combat module, loaded at 0x06088000 before X032 overlays it): X014 offsets 0xE674-0xEA73 equal them byte for byte in both X032 states. Nothing writes the gap while X032 runs; the module loader (1ST `s1st_load_file`) wrote it when X014 was loaded. X032 never reads it. |
+| 0x06096A74 (328) | `ORDER` | **Live in the file menu.** `x032_list` returns it and `FM_LIST` points at it for the whole menu; `x032_fm_do` reads `list[FILES[4]]` after the selected file was read into the buffer (the copy and the load: `x032_fm_write` mode 0 takes the date from it, `x032_load` takes the name). |
+| 0x06096BBC (720 as named) | `DIR` | **Live during every list build.** `x032_list` (0x06088544) calls `x032_bup_dir(dev, name, 99, DIR)`, then reads *each* file into the buffer (`x032_read`) while it still walks `DIR + j * 36`. A buffer over `DIR` is overwritten by the first file read. (Side finding: BUP_Dir's third argument is the table's size in entries, 99 x 36 = 3,564 bytes, but the next variable is 720 bytes on: with more than 20 files `DIR` already runs through `NEW_NAME`, `FM_RECS` and the chapter sector (all rebuilt later), and with 90 or more through `FM_FORCE`. `x032_file_menu` sets `FM_FORCE` to -1 before the list.) |
+| 0x06096E8C (12) | `NEW_NAME` | **Live in the file menu's save.** `x032_free_name` writes the new name here *after* `x002_save` filled the buffer, and `x032_save_write` hands the pointer on (`x032_bup_write`, then `x032_bup_verify(dev, name, ...)` at its end): over the buffer it corrupts 12 bytes of the file being saved. The church's and the field's save don't use it (`x032_save_now` passes the system bytes). |
+| 0x06096E98 (420) | `FM_RECS` | **Live while the file menu's windows are open** (15 image records, +4 each one's sprite handle): `x032_fm_members` / `x032_face_out` write them at each cursor move (write log: x032_image_redo 0x0608D978/0x0608D98C, x032_face_out 0x0608DAF2-FA, x032_fm_device 0x0608BE5E-6A), and `x032_fm_close` frees the 15 handles from them. The selection's `x032_read` into the buffer comes *before* the close. |
+| 0x06097040 (2,048) | the chapter's first sector | **Dead** except at the end of `x032_load_menu` (`s1st_load_at(..., 0x06097040, 0, 0x800)`, then `x003_palette`), after `x002_load` has taken the buffer. |
+| 0x06097840 (4 + 1,024) | `FM_FORCE`, `FACES` | **Live while the file menu is open** (the faces' offsets, read by every `x032_face_out`; set by `x032_force_load`); dead once the menu is closed (`FM_FORCE` is set to -1 again at the next `x032_file_menu`). |
+
+*By save path.* (1) **The church's and the field's save** (`x032_save_menu` -> `x032_save_now`, export 13): `x032_bup_init`, `x002_save`
+into the buffer, `x032_save_write` with the system bytes as the name, one frame wait, `x032_bup_verify`. It touches nothing in the
+5,584 bytes, and no list is live (the menu isn't open), so a bigger buffer is safe *for the write itself*. (2) **The file menu's
+save** (`x032_save_menu` after "No", or the debug `Sav`; `x032_fm_do` mode 1): the file picked is read into the buffer first
+(`x032_read`, windows open), the windows are closed (`x032_fm_close`, which reads `FM_RECS`), then `x002_save` fills the buffer and
+`x032_free_name` writes `NEW_NAME`, then `x032_save_write`. The list build before it already read every file into the buffer over
+`DIR`. Every read of a Synchronology file (up to 29,506 bytes) goes into live variables: not safe. (3) **The chapter-end COMPLETE save** has no writer of its own: `x032_save_write` (0x06088B30) is called only by
+`x032_save_now`, `x032_fm_write` and the secret file (`x032_secret_file`, 0x1BC bytes, no list), so a COMPLETE save is path (1) or
+path (2) (the COMPLETE byte, +34, comes from X002's `x002_save`). *Not traced: which X002 scene call opens the save menu at the chapter's end.*
+The load menu (`x032_load_menu`, `x032_complete_any`, `x032_complete_tally`) reads files over `DIR` and `FM_RECS` too.
+*Not run as a real-play save:* no state of the three save screens is saved in `Work/runs` (`sc163_end` and `sc163_complete_end` are
+the load menu at Gabriel's room, scene 163), and driving the church to its Save entry headless wasn't done; the verdict comes from the
+code (`x032.c` is the decompiled original, matching) and from the write log of the load menu (the variables above written at the
+named instructions).
+
+*What it would take.* Moving the live variables out of the way: `NEW_NAME` (12 bytes, trivial: any 12 dead bytes), `ORDER` (328),
+`DIR` (the real 3,564 for 99 entries, or read entries two at a time with a smaller table), `FM_RECS` (420), `FM_FORCE` and
+`FACES` (1,028): 2,508 bytes at least (5,300 with `DIR` at its real size) to a place that nothing else writes while X032 runs.
+Then the buffer gets the 1,024-byte gap and the chapter sector (3,072 bytes: **27,416 bytes**), plus whatever the variables
+leave: it needs all 5,584 for 29,928. No free run of that size has been found: the 808 bytes at 0x0609FCD8 and 192 at
+0x060FC440 (below) are too small. The candidates that are big enough are the library (`BUP_LIB`, 16 KB) and its work area
+(`BUP_WORK`, 8 KB), which can only move with a BIOS-side check *(unproven)*, or `RECS` (6,080 bytes, the list's 80 records, needed
+whenever the list is). What needs saving and restoring if the variables stay: only reads and the file menu's save conflict, so
+the buffer could be *saved and restored* around them only by reading each file into a temporary area, which is what is missing
+(none free). A save that doesn't read (the quick save) could use the larger buffer alone.
 
 *Free RAM outside X032, work RAM-H, without the cartridge* (`RAM_SLACK.md`):
 - Past the overlay, 0x060A0000-0x060EE227 holds the scene's map, model, sprite and battle data; 0x060EE228-0x060F9DA7 is
