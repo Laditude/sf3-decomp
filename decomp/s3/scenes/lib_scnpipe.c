@@ -5658,4 +5658,99 @@ LIB(X1BORO, 0x06061DF4) void sc_boro_06061DF4(short *param_1)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-22: X1BORO ---- */
+extern int sc_boro_0606045C(void);
+/* X1BORO 0x0606045C: PAIR with X1BTL313.BIN */
+LIBSYM(X1BORO, ((u32)((u32)&scs_boro_0606027C))) extern u8 scs_boro_0606027C[];
+LIBSYM(X1BORO, ((u32)((u32)&sc_map_header))) extern u8 *sc_map_header;
+LIB(X1BORO, 0x0606045C) int sc_boro_0606045C(void)
+{
+  u32 pipe_frame[8];    /* the stack locals: the original's add #-32 */
+  gh_byte bVar1;
+  int iVar2;
+  gh_word wVar3;
+  gh_word *pwVar4;
+  short *psVar5;
+  int iVar6;
+  gh_dword dVar7;
+  short *psVar8;
+  gh_dword dVar9;
+  int iVar10;
+  
+  bVar1 = *(gh_byte *)((*(volatile u32 *)((u32)((u32)&sc_map_header))) + 1);
+  iVar2 = ((s32 (*)())0x06043DA8)();
+  if (iVar2 != 0) {
+    (*(volatile s8 *)((u32)((u32)&scs_boro_06063EA0[0x18]))) = '\x01';
+  }
+  iVar10 = 0;
+  iVar2 = ((s32 (*)())0x06043E8C)();
+  ((gh_dword *)((u8 *)pipe_frame + 0xC))[0] = 0x10000;
+  ((gh_dword *)((u8 *)pipe_frame + 0xC))[1] = 0x10000;
+  ((gh_dword *)((u8 *)pipe_frame + 0xC))[2] = 0x10000;
+  (*(gh_undefined2 *)((u8 *)pipe_frame + 0x18)) = 0;
+  (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1A)) = 0;
+  (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1C)) = 0;
+  dVar9 = 0x2beee0;
+  dVar7 = 0x2be7d8;
+  psVar8 = (short *)0x2bfa98;
+  do {
+    if (-1 < *psVar8) {
+      (*(int *)((u8 *)pipe_frame + 0x0)) = (int)psVar8[1];
+      if (((*(int *)((u8 *)pipe_frame + 0x0)) < 0x461) && (psVar5 = psVar8 + 3, *psVar5 < 0x461)) {
+        (*(int *)((u8 *)pipe_frame + 0x0)) = (*(int *)((u8 *)pipe_frame + 0x0)) << 0x10;
+        (*(int *)((u8 *)pipe_frame + 0x4)) = (int)psVar8[2] << 0x10;
+        (*(int *)((u8 *)pipe_frame + 0x8)) = (int)*psVar5 << 0x10;
+        if ((*(volatile s8 *)((u32)((u32)&scs_boro_06063EA0[0x18]))) == '\0') goto LAB_060605c6;
+        iVar2 = (int)*psVar5;
+        if (iVar2 < 0) {
+          iVar2 = iVar2 + 0x1f;
+        }
+        iVar6 = (int)psVar8[1];
+        if (iVar6 < 0) {
+          iVar6 = iVar6 + 0x1f;
+        }
+        iVar2 = ((s32 (*)())0x06043D90)((s16)((int)(short)(iVar6 >> 5)),(int)(short)(iVar2 >> 5));
+        if (iVar2 != 0) {
+          *(gh_undefined2 *)(dVar7 + 8) = *(gh_undefined2 *)(iVar2 + 8);
+          *(gh_undefined2 *)(dVar7 + 4) = *(gh_undefined2 *)(iVar2 + 4);
+          *(gh_undefined2 *)(dVar7 + 10) = *(gh_undefined2 *)(iVar2 + 10);
+          if (*(gh_word *)(iVar2 + 2) == 0xff) {
+            if (*(short *)(iVar2 + 6) == 0x7fff) {
+              *(gh_undefined1 *)(dVar7 + 1) = 0x7f;
+            }
+            else if ((bVar1 & 8) != 0) {
+              *(gh_undefined1 *)(dVar7 + 1) = 0x42;
+              wVar3 = 0xbdef;
+              pwVar4 = (gh_word *)(dVar7 + 6);
+              goto LAB_060605c4;
+            }
+          }
+          else {
+            *(gh_undefined1 *)(dVar7 + 1) = 0x46;
+            wVar3 = *(gh_word *)(iVar2 + 2);
+            pwVar4 = (gh_word *)(dVar7 + 2);
+LAB_060605c4:
+            *pwVar4 = wVar3;
+          }
+LAB_060605c6:
+          iVar2 = ((s32 (*)())0x0600C91C)((int)&(*(int *)((u8 *)pipe_frame + 0x0)),0x500000);
+          if ((-1 < iVar2) && (*(short *)(dVar7 + 2) != 0xff)) {
+            iVar2 = ((s32 (*)())((u32)&scs_boro_0606027C))(dVar9,&(*(int *)((u8 *)pipe_frame + 0x0)),((gh_dword *)((u8 *)pipe_frame + 0xC)),&(*(gh_undefined2 *)((u8 *)pipe_frame + 0x18)));
+          }
+        }
+      }
+    }
+    dVar9 = dVar9 + 0x14;
+    dVar7 = dVar7 + 0xc;
+    iVar10 = iVar10 + 1;
+    psVar8 = psVar8 + 4;
+    if (0x95 < iVar10) {
+      if ('\0' < (*(volatile s8 *)((u32)((u32)&scs_boro_06063EA0[0x18])))) {
+        (*(volatile s8 *)((u32)((u32)&scs_boro_06063EA0[0x18]))) = (*(volatile s8 *)((u32)((u32)&scs_boro_06063EA0[0x18]))) + -1;
+      }
+      return iVar2;
+    }
+  } while( 1 );
+}
+
 #pragma GCC diagnostic pop   /* scene_pipe.py adds its blocks above this line */
