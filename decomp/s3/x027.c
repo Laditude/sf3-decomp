@@ -1907,7 +1907,7 @@ ORIG(0x0607C1C0) s32 x027_forge(s32 id, s32 slot, s32 item)
     x003_close_all();
     x027_face_close(1);
     x027_windows3_close();
-    if (x002_flag(0x3DF) && (u32)(item - 101) <= 1) {
+    if (BANK_S3_RULES && x002_flag(0x3DF) && (u32)(item - 101) <= 1) {
         x003_msg_arg_set(item, 2);
         SAY2(25);
     } else

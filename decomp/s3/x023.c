@@ -492,7 +492,7 @@ ORIG(0x06078ED8) s32 x023_held_by_any(s32 item)
 /* after story flag 0x3EB, items 87 and 89 back into the deals when nobody has them (deals, depot, carried) */
 ORIG(0x06078F2C) void x023_uniques(void)
 {
-    if (!x002_flag(0x3EB)) return;
+    if (!BANK_S3_RULES || !x002_flag(0x3EB)) return;
     if (!(x002_deal_count(87, 0) + x002_depot_count(87, 0) + x023_held_by_any(87))) {
         x002_deal_add(87);
         s1st_debug_print(S_ADD_AME, 15, 10);
