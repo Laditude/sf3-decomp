@@ -4,9 +4,11 @@
 #include "ghidra.h"
 #define f_0605E078 sc_opmov_0605E078   /* lib_xdisc.c */
 #define f_0605E144 sc_opmov_0605E144   /* lib_xdisc.c */
-/* the port's thunks for 1ST's file load (0x02431210) and load wait (0x02431220): S2's file ids are mapped there */
-#define op_file_load      ((s32 (*)())0x02431210)
-#define op_file_load_wait ((s32 (*)())0x02431220)
+/* S2's file loads by the scenario layer's names (banks.h: the port's thunks 0x02431210 and 0x02431220 with the layer off);
+ * the chapter file's id comes from X002, so it is S3's id (bank_s2_s3_*, 22 Nov 2026: through the S2 mapping it loaded another
+ * file over the text graphics at 0x002E0000 and X003's window tables came out as garbage in S2's own-title Standalone) */
+#define op_file_load      bank_s2_file_load
+#define op_file_load_wait bank_s2_file_load_wait
 #define s1st_05544 ((s32 (*)())FN1ST(0x06005544))
 #define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
 #define s1st_sound_pump ((s32 (*)())FN1ST(0x0601293C))
@@ -33,7 +35,7 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
     s1st_dma_copy(0x25c20000,0x60a0000,0x3000);
     f_0605E078((undefined2 *)0x605fea8,0,0x38,0xc0,0x20,0x25c20000,0);
     iVar2 = x002_chapter_file_id();
-    op_file_load_wait(iVar2,0x2e0000);
+    bank_s2_s3_file_load_wait(iVar2,0x2e0000);
     iVar2 = 0;
     x003_text_graphics_load();
     s1st_task_add(FN(0x0605E144),0x100);
