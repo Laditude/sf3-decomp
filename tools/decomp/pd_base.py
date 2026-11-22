@@ -68,8 +68,17 @@ FILL_OVERRIDE = {'1ST.BIN': [(0x060217E4, 0x060217EC, 0xFF)]}
 #   place, terminator 0xFF included; the rest of S3's room zero.
 # - X014, difference 36 (S3's Thanatos): the effect slot of entry 41 of x014_effect_slot's table (0x0609B0D0) is S3's
 #   block 0x16, not the PD's own block 0x45 (EFFECT.BIN block 69, which the PD Standalone doesn't carry).
+# - X033, X031 and X046, Jane (character 59, class 0x6B; 22 Nov 2026): the PD's tables hold her last row (123 bytes in
+#   each copy of the class rows, 32 in X033's start rows), S3's layout has the room for exactly one more of each
+#   (123 zero bytes after the class rows' -1, 32 after the start rows': ENGINE_NOTES "Stats rows") and the recipe
+#   leaves her out. Her rows go into that room, the -1 after them; nothing else moves (the result blocks stay at
+#   0x0607DC68), the other scenarios' files are S3's own.
 CHOICES = {'X007.BIN': [('move', 0x0605D6D4, 0x0605D694, 20), ('fill', 0x0605D6E8, 0x0605D712 - 0x0605D6E8, 0)],
-           'X014.BIN': [('set', 0x0609B0D0 + 2 * 41, 2, 0x0016)]}
+           'X014.BIN': [('set', 0x0609B0D0 + 2 * 41, 2, 0x0016)],
+           'X033.BIN': [('move', 0x0607D46A, 0x0607D63E, 123), ('fill', 0x0607D46A + 123, 1, 0xFF),
+                        ('move', 0x0607DC46, 0x0607DE94, 32), ('fill', 0x0607DC46 + 32, 1, 0xFF)],
+           'X031.BIN': [('move', 0x06051C2E, 0x06051DF6, 123), ('fill', 0x06051C2E + 123, 1, 0xFF)],
+           'X046.BIN': [('move', 0x0604790A, 0x06047902, 123), ('fill', 0x0604790A + 123, 1, 0xFF)]}
 
 
 def _x5lib():
