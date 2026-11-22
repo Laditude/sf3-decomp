@@ -726,11 +726,97 @@ the import check about 350, the carry-over lists about 200, the Challenge file a
 2,050, and about 500 more for option (b) or (c) of question 2. X002: the layout constant and the block hooks, a few
 dozen of its 236 bytes.
 
-**RAM.** A Standalone's save goes through X032's buffer (0x5F18 bytes at 0x0609075C); the 32-byte trailer needs the
-bytes after it, before the directory at 0x06096BBC (1,352 bytes, *unproven free*). The backup library writes a file from
-one buffer, so a Synchronology save (up to 29,548 bytes) needs a buffer that size while X032 runs. Whether the overlay at
-0x06088000 (X014's 85,744 bytes; X032 34,652 and its data up to about 0x0609FCD0) has the 5 KB more is to measure; with
-the 4 MB cartridge, its RAM (§11.7, step 1).
+**RAM: where a save larger than 24,344 bytes can be built (measured 22 Nov 2026; no code changed).** *Measured* = read in
+`decomp/s3/x032.c` or in saved states (`Work/runs/scenes` sc163_end and sc163_complete_end, the only two of 1,294 scene
+states that have X032 loaded; scan `Work/tmp/janedef/scan32.py`); *unproven* = not traced.
+
+*X032's buffer.* One word, `SAVE_BUF` (0x06097C54), holds the buffer's address; `x032_bup_init` (0x0608815C) sets it to
+**0x0609075C** and every user (`x002_save` / `x002_load` through exports 30 / 31, `x032_save_write` 0x06088B30,
+`x032_read`, `x032_bup_verify`) reads the word. The buffer is **0x5F18 = 24,344 bytes, 0x0609075C-0x06096673**: X032's
+file (34,652 bytes from 0x06088000) ends exactly at 0x0609075C, and the buffer is the first of its BSS. The write size is
+chosen by the version word (`x032_save_write`: 0x3268, 0x3F78, 0x5F18, 0x1BC; any other word returns 7), so a larger file
+needs a new word-to-size case; the library takes the size from the directory entry (+28). X032's BSS,
+0x0609075C-0x0609FCD7 (62,884 bytes), in address order (from the C's references):
+
+| Range | Bytes | Holds |
+|---|---|---|
+| 0x0609075C-0x06096673 | 24,344 | the save buffer |
+| 0x06096674-0x06096A73 | 1,024 | **no reference in x032.c**; in the two states 990 bytes are non-zero (stale from the overlay's earlier module, or live: *unproven free*) |
+| 0x06096A74-0x06096BBB | 328 | `ORDER`, the list's order table (80 pointers + end) |
+| 0x06096BBC-0x06096E8B | 720 | `DIR`, the library's directory read (36-byte entries) |
+| 0x06096E8C-0x0609703F | 12 + 420 | `NEW_NAME`; `FM_RECS`, 15 image records of 28 bytes |
+| 0x06097040-0x0609783F | 2,048 | a chapter file's first sector (`s1st_load_at(..., 0x06097040, 0, 0x800)`, the window palette) |
+| 0x06097840-0x06097C43 | 4 + 1,024 | `FM_FORCE`; `FACES`, the faces' offsets |
+| 0x06097C44-0x06097C5F | 28 | `BUP_NEST`, `BROKEN`, `SAVE_BUF` |
+| 0x06097C60-0x06099CDF | 8,320 | `BUP_WORK`, the library's work area |
+| 0x06099CE0-0x0609B4A0 | 6,080 | `RECS`, the list: 80 records of 76 bytes |
+| 0x0609B4F0-0x0609F4EF | 16,384 *(to the next reference; the library's size is a BIOS figure, unproven)* | `BUP_LIB`, where `x032_bup_lib_init` puts the library |
+| 0x0609F4F0-0x0609FCD7 | about 2,000 | the menus' windows, entries, icons, saved BIOS vectors (0x0609FCCC / 0x0609FCD0) |
+
+*What a Synchronology save needs:* 29,506 bytes at most (the table above), i.e. **5,162 more than the buffer**; the file
+limit is 29,548.
+
+*Room inside X032's own BSS (nothing moved).* The 1,024 bytes above plus the list's variables behind them (`ORDER`, `DIR`,
+`NEW_NAME`, `FM_RECS`, the chapter sector, `FM_FORCE`, `FACES`) are **one contiguous 5,584 bytes, 0x06096674-0x06097C43,
+right behind the buffer**. With them the buffer would reach 29,928 bytes, 380 more than the largest file (29,548). Because
+the buffer is addressed through one word and X032 is our C, the change would be `x032_save_write`'s size case and the
+list's addresses. *Unproven (to trace):* which of those variables are live while a save is written. The field's and the
+church's save (export 13, `x032_save_now`) builds no list; the file menu's save redraws its list afterwards, so its list
+would be rebuilt or its variables moved. Candidate for moved variables: 0x0609FCD8-0x0609FFFF (808 bytes, *unproven free*;
+too small for the 5,584). The library (16 KB) and its work area (8 KB) are the largest blocks, but their addresses are
+`x032_bup_lib_init`'s parameters, so they could move too (*unproven*, a BIOS library may expect work RAM-H).
+
+*Free RAM outside X032, work RAM-H, without the cartridge* (`RAM_SLACK.md`):
+- Past the overlay, 0x060A0000-0x060EE227 holds the scene's map, model, sprite and battle data; 0x060EE228-0x060F9DA7 is
+  **SGL's draw-job queue, not free** (the queue reached 0x060F6E40 in play and has no bound); from 0x060F9DA8 SGL's matrix
+  stack and X005's object pool (to 0x060FC43F). 0x060FC440-0x060FC4FF (192 bytes) is the only unowned run;
+  0x060FC500-0x060FE207 belongs to the Magic Range display, the specials block and the monster blocks;
+  0x060FE208-0x060FEC5F is the stack's margin.
+- Zero in the two X032 states (one scene, the ending's, so not a guarantee): 0x060B2000 28,704 bytes, 0x060BA800 15,488,
+  0x060D8E80 14,336, 0x060E6240 14,336; and the queue's 0x060F0E40 20,928 and 0x060F6700 2,304. A field or battle scene
+  fills the first four (`SAVES_AND_CAPACITY.md` section 6: over 411 and 1,458 states no 1 KB of work RAM-H is zero in
+  all, nothing over 3.3 KB). **No work RAM-H range of 5 KB is guaranteed free, so a buffer outside X032's own BSS would
+  overwrite live scene data**: the save menu runs over a live field or battle.
+
+*Work RAM-L (0x00200000-0x002FFFFF), without the cartridge.* No stable free range (`RAM_SLACK.md`, 1,708 states). Zero in
+every state of S3's own play only: **0x0020B400-0x0020FFFF (19,456 bytes)**, but every build with the scenario layer puts
+GFS's directory table there (S1 from 0x0020B400, S2 from 0x0020B800, the PD Standalone; 12 bytes an entry, up to 1,536
+entries, to 0x0020FC00), leaving about 1,000 bytes at the end *(computed from the table size, not read in a state)*; the
+Japanese text banks fill the range too. `x032_bup_write(dev, dir, data, flag)` takes any data address (*unproven for low
+work RAM*), but no free run is there.
+
+*With the 4 MB RAM cartridge* (0x02400000-0x027FFFFF): none of our builds uses it (SF3X's map in `SF3X_REFERENCE.md` is
+research only), so it is wholly free and a 29,548-byte buffer fits (`SAVE_BUF` set to a 0x024xxxxx address; the library
+reading from it is *unproven*). But it has no backup memory and the slot is single: a player saving to a Power Memory
+cartridge cannot have it in (`SAVES_AND_CAPACITY.md` section 1), and the cartridge-less builds (every Standalone) cannot
+use it. So it is an option only for a build that already needs it.
+
+*Written in parts, through the existing buffer.* The library writes one file from one pointer, whole: `BUP_Write` takes the
+device, the entry (name, size at +28), the data address and a flag (`x032_bup_write` 0x0608DF90); there is no append, no
+seek and no second pointer, and `x032_bup_verify` compares the whole file against the buffer. So one file cannot be streamed
+through a smaller buffer. With the 24,344-byte buffer unchanged, two ways:
+1. **Two files, one pass each.** Part 1 as today (the S3 body); part 2 (the campaign block 2,640, the continuation record
+   about 1,800, the content mark) packed into the same buffer afterwards and written under a second name. The campaign block
+   is resident in the layer already (`bank_campaign`, contiguous), so it could be written from its own address without the
+   buffer (the continuation record has no resident copy yet). Costs: a second 32-byte header (about one block more in
+   467-510), a second directory entry per save, **no atomicity** (a power cut between the files: write part 2 first and
+   part 1 last, a pair checksum in both), and the file menu, copy and delete handling pairs (about 300-400 bytes of X032,
+   *estimate*; X032 has 3,218 relinked and the other items already take about 2,050).
+2. **Compress the S3 body in place, then append the extras to the same buffer.** On the user's own late-game S3 save
+   (`Work/saves/mednafen_SFORCE33_01.bkr`, 24,344 bytes) a zero-run coding (the SF3X format, `tools/sf3save.py`; runs of 3
+   zeros or more as one byte, literals with a header byte) gives **11,914 bytes (49%)**; the S2 save (16,248) 7,451 and the S1
+   save (12,904) 5,738. With the extras (up to 5,162) the Synchronology's file would be about 17,100 bytes: inside the buffer,
+   and about 300 blocks instead of 467-510. Costs: a coder and a decoder (the coder reads ahead of where it writes, so it can
+   run in place; the decoder needs the file at the buffer's end and expands forward, which works only where the
+   compression is better than about 2:1). The worst case is not guaranteed, so a save checks its size before writing; one
+   save per scenario measured. Such files are unreadable by an original disc, which the Definitive's own names already
+   exclude.
+
+*Result.* The contiguous 5,584 bytes behind the buffer (once shown not live during a save) are the cheapest place: no extra
+RAM, no cartridge, a new size case and moved variables. Failing that, in-place compression keeps the buffer at 24,344
+bytes with room to spare. Two files is the fallback for any size, at a cost in atomicity and menu code. Outside X032's
+BSS there is **no** work RAM-H or work RAM-L run of 5 KB that the game leaves unused, in a build without the cartridge;
+the cartridge's RAM is free but not for every player.
 
 ### 11.6 Trade-offs
 
@@ -770,8 +856,8 @@ block on S2) and 4 (two entries after continuing an original save).
 
 ### 11.7 Build order
 
-1. **Measure first:** X032's room for a buffer of the largest save while it runs (the Synchronology's) and the 1,352
-   bytes after today's buffer (the trailer); the list record's spare bytes; X032's and X002's room in the relink with
+1. **Measure first (done 22 Nov 2026, 11.5):** X032's room for a buffer of the largest save while it runs (the Synchronology's):
+   the 5,584 contiguous bytes behind today's buffer, which are the list's variables (to trace: live during a save?); the list record's spare bytes; X032's and X002's room in the relink with
    today's switches. Unblocks: the choice, for the Synchronology without the cartridge, between that buffer and
    question 6's options.
 2. **Names, words, layouts and the trailer:** X032's names from a template per build, the lists' prefixes and sizes by
