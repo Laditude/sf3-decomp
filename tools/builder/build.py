@@ -25,6 +25,7 @@ def main():
     ap.add_argument('--out')
     ap.add_argument('--enable', action='append', default=[])
     ap.add_argument('--disable', action='append', default=[])
+    ap.add_argument('--setting', action='append', default=[], metavar='ITEM.SETTING=VALUE', help='a setting of an item (22 Nov 2026; e.g. battle-numbering.step=1)')
     ap.add_argument('--replace', action='store_true', help='write over an image of the same name')
     ap.add_argument('--force', action='store_true', help='build although the plan lists problems (development)')
     a = ap.parse_args()
@@ -39,6 +40,11 @@ def main():
     tm = server.get_catalog().items.get(a.template) or {}
     enabled = [i for i in list(tm.get('defaults') or []) + a.enable if i not in a.disable]
     sel = {'template': a.template, 'enabled': list(dict.fromkeys(enabled)), 'disabled': a.disable}
+    for st in a.setting:
+        k, _, v = st.partition('=')
+        item, _, sid = k.partition('.')
+        if not sid or not v: ap.error(f'--setting {st}: ITEM.SETTING=VALUE')
+        sel.setdefault('settings', {}).setdefault(item, {})[sid] = v
     plan = server.make_plan(sel, s)
     if plan.get('template') != a.template: sys.exit(f'{a.template}: no such template')
     print(f'template {plan["template"]} (recipe {plan.get("recipe")}), {len(plan["switches"])} switches: {",".join(plan["switches"])}')
