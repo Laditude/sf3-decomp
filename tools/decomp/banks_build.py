@@ -415,7 +415,13 @@ def added_files():
     """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block, the monster bank, the
     films past the first opening and logo)"""
     return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else []) + ([MBANK] if wide_on() else []) \
-        + [n for n, _, _ in film_extras()]
+        + [n for n, _, _ in film_extras()] + end_files()
+
+
+def end_files():
+    """the image names of S1's ending clips (films.end_names) when FILM_END_S1 is on, S1 only: files the build adds, after the
+    port's own (X1ENDING's clip table names them by their ids on the image: end_table_link)"""
+    return [n for _, n in films.end_names()] if SCEN == 'S1' and 'FILM_END_S1' in on_switches() else []
 
 
 def film_extras():
@@ -867,6 +873,7 @@ def plan():
             sys.exit(f'{i} {s3[i]}: not a scene, text or sprite-sheet file')
     s1 = [n for i, n in sorted(names.items()) if n != SC['bd']]
     s1 = sorted(s1, key=lambda n: (not n.startswith('_SS'), n))   # the scene files into S3's scene files' places
+    s1 += end_files()                                             # S1's ending clips (FILM_END_S1) after the port's files
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
     nxt = FIRST_NEW + len(NEW_FILES)
     # the specials block and the monster bank at their one ids (SPBK_ID, MBANK_ID: the switch-on builds name them)
@@ -1820,6 +1827,32 @@ def cart_words(path):
             for v in [struct.unpack_from('>I', d, o)[0]] if 0x02431200 <= v < 0x024313C0 or 0x02718000 <= v < 0x027191E0]
 
 
+def end_table_link(scenes, ids, rep):
+    """S1's X1ENDING clip table (23 Nov 2026): the port's file has one placeholder id in every pair (the ending's clip of
+    the old unified disc); with FILM_END_S1 each pair names its clip's file on this image (the disc's order: S1's file n
+    is END<n - 0x77>.CPK, put at ids[films.END_AT]), else the first pair ends the table (-1): the loop plays nothing and
+    the ending goes on to its credits. SCENES gets a copy (Work/banks/s1link) of the file"""
+    idx = json.load(open(os.path.join(WORK, 'decomp_build', SCEN, 'originals', 'index.json')))
+    n = next((os.path.basename(v['file']) for x, v in idx.items() if x == 'X1ENDING.BIN'), None)
+    if n not in scenes: sys.exit('S1 X1ENDING.BIN is not among the scene files')
+    d = bytearray(open(scenes[n], 'rb').read())
+    got, orig = films.end_table(bytes(d)), films.end_table(films.disc_file('S1', 'X1ENDING.BIN'))
+    if not got or not orig:
+        sys.exit(f'S1 X1ENDING: the clip table was not found as expected (port file {got and hex(got[0])}, disc {orig and hex(orig[0])})')
+    if [p for _, p in got[1]] != [p for _, p in orig[1]]: sys.exit("S1 X1ENDING: the port's clip table differs from the disc's")
+    on = 'FILM_END_S1' in on_switches()
+    for k, (i, _) in enumerate(orig[1]):
+        struct.pack_into('>I', d, got[0] + 8 * k, ids[films.END_AT % (i - films.END_ID0 + 1)] if on else
+                         0xFFFFFFFF if k == 0 else got[1][k][0])
+    d_out = os.path.join(BANKS, SCEN.lower() + 'link')
+    os.makedirs(d_out, exist_ok=True)
+    scenes[n] = os.path.join(d_out, n)
+    open(scenes[n], 'wb').write(d)
+    rep.append(f"S1 X1ENDING: the clip table at {0x0605E000 + got[0]:08X} " +
+               (f"names the clips' files on this image ({ids[films.END_AT % 1]}-{ids[films.END_AT % 33]})" if on else
+                "has its first pair -1: no clip plays (FILM_END_S1 off)"))
+
+
 def link_scenes(scenes, rep):
     """the words naming SF3X's cartridge code in the built S1 scene files, linked to what replaces it (12 Nov 2026):
     the battle headers' terrain slots 37-40 and the three S1 battle functions the scenes call to S1's own code in S1's
@@ -1944,8 +1977,15 @@ def image(a):
         if ids.get(n) != FILM_ID + [x for x, _, _ in film_extras()].index(n):
             sys.exit(f'films: {n} is file {ids.get(n)} in the plan, not the id X002 was built with (run `banks` again)')
     replace.update(f_rep); add.update(f_add); rep += f_lines
+    for src, n in films.end_names() if end_files() else ():      # S1's ending clips (FILM_END_S1): each at its own id
+        if n not in ids: sys.exit(f'films: {n} is not in the plan (run `banks` again)')
+        add[n] = films.write('S1', src, fdir, n)
+    if end_files():
+        rep.append(f"films: S1's ending: {len(end_files())} clips ({sum(os.path.getsize(add[n]) for n in end_files()) / 2**20:,.1f} MiB) "
+                   f"as {end_files()[0]}-{end_files()[-1]}, files {ids[end_files()[0]]}-{ids[end_files()[-1]]}")
     scenes, missing = scene_files()
     scenes.update(link_scenes(scenes, rep))
+    if SCEN == 'S1': end_table_link(scenes, ids, rep)
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)

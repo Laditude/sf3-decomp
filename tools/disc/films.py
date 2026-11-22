@@ -78,6 +78,32 @@ def pick_flags(switches, first_id=FIRST_ID):
     return out
 
 
+# S1's ending (23 Nov 2026): X1ENDING plays the clips END01-END33.CPK (S1 file ids 0x78-0x98) in a table of 32 (file id,
+# parameter) pairs ended by -1 (END23, 0x8E, is in no pair: S1 never plays it). The Standalone puts the 32 played on the
+# image under their own names (END_AT) and its bank file's map names them by S1's ids (END_ID0 + n - 1)
+END_ID0 = 0x78
+END_PLAYED = tuple(n for n in range(1, 34) if n != 23)
+END_AT = '_FEND%02d.CPK'
+
+
+def end_names():
+    """[(S1 file name, image name)] of the ending clips a Standalone S1 carries with FILM_END_S1"""
+    return [(f'END{n:02d}.CPK', END_AT % n) for n in END_PLAYED]
+
+
+def end_table(data):
+    """(offset, [(file id, parameter)]) of the clip table in X1ENDING's data: 32 pairs ended by an id of -1, the ids all
+    S1's (0x78-0x98: the disc's file) or all one word (the port's file, which has one placeholder id in every pair)"""
+    import struct
+    n = len(END_PLAYED)
+    for o in range(0, len(data) - 8 * n - 4, 4):
+        if struct.unpack_from('>i', data, o + 8 * n)[0] != -1: continue
+        ids = [struct.unpack_from('>I', data, o + 8 * k)[0] for k in range(n)]
+        if (all(END_ID0 <= v < END_ID0 + 33 for v in ids) and len(set(ids)) == n) or (len(set(ids)) == 1 and ids[0] > 0x100):
+            return o, [struct.unpack_from('>II', data, o + 8 * k) for k in range(n)]
+    return None
+
+
 def disc_file(tag, name, discs=None):
     """the bytes of NAME on the player's disc TAG (DISCS {tag: image path}, else x5lib's: SF3_DISCS when the builder
     runs it)"""

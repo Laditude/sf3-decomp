@@ -1508,6 +1508,15 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   X1ENDING plays a table of (file id, parameter) pairs (END01–33, END23 unused), S2's a table of (sector
   offset, parameter) into EDCPK.DAT. X039 is a PCM voice-stream player (X1EPILOG, VOICEEG.DAT), not a
   movie player.
+- (code + Beetle, 23 Nov 2026; `decomp/s3/x049_own.c`, `decomp/s1/scenes/x1ending.c`) **The two players' calls differ.** S3's X049
+  export 0 (0x06048D00 -> mvp_play 0x06048EFC) takes (file, start sector, texture owner, x, y, end mark); S1's own X049 (S1 file
+  0x166, 27,748 bytes, loaded at 0x060A0000, play routine 0x060A028C) takes (file, texture owner, x, y, end mark), no sector, and
+  S1's X1ENDING calls it 32 times from its table at 0x060610BC (S1 disc; 0x060610E4 in the port's file). S3's player decodes a
+  small picture (<= 0x5000 pixels) into a buffer whose address is a data word of the module itself, 0x0604F384 (0x060AA000), with
+  its stream buffers at 0x0604F388 (0x060B8000, 0x21CC bytes) and 0x0604F38C (0x06078000, 0x32000 bytes): S3's X1ENDING has
+  nothing else there, S1's has its credits font (0x060B0000-0x060B5F00), so the first 44 glyphs (0x20-0x4B) were overwritten.
+  The player's file handle (0x0604F3A4 -> a GFS handle) holds the opened file's id in its fourth word, its start (sector + 150) and its size in the fifth and sixth.
+  END01-END33 are 160 x 112 films (S1 file ids 0x78-0x98, END23 not in the table); SCENARIO_BANKS 13.3.
 - (verified) **New game:** each disc's X002 game reset (slot 10) clears the state and starts at a
   fixed scene: S3 0x2B entry 4 and S2 0x2E (X1OP201) entry 1, both after calling the character set-up
   overlay at 0x06078000; S1 0x26 (X1OP101) entry 1, then S1 X002 0x06028E70(0) and leader byte 0.
