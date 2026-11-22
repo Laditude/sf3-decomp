@@ -4,7 +4,7 @@ with the rest of the game original; this tests them together: values one C modul
 areas (all in cartridge RAM at once), the C's speed everywhere (5 Nov 2026: the first build of all modules together
 found three overflow areas shared).
 
-    python -I emu/system_lockstep.py [FILE...] [--jobs 3] [--frames 3000] [--states load|all] [--freeze-rng]
+    python -I emu/system_lockstep.py [FILE...] [--jobs 3] [--frames 3000] [--states load|all] [--freeze-rng | --counter-rng]
                                      [--modules DIR] [--no-scene]
 
 Per state: both runs start from the same state with every overflow written into cartridge RAM. The original run
@@ -175,6 +175,7 @@ def play(h, blob, frames, freeze, mods, scene, shots=None):
     from libretro_host import PAD
     import relink_norm
     h.load_state(blob)
+    if lockstep.COUNTER_RNG: lockstep.counter_rng(h)
     seed = h.read(lockstep.RNG_SEED, 4)
     left, dragged = [], []
     rl_log, fno = {}, [0]                        # relinked modules: name -> what happened (installed, refused)
@@ -364,6 +365,8 @@ def main():
     ap.add_argument('files', nargs='*')
     ap.add_argument('--jobs', type=int, default=3); ap.add_argument('--frames', type=int, default=3000)
     ap.add_argument('--states', default='all', choices=['load', 'all']); ap.add_argument('--freeze-rng', action='store_true')
+    ap.add_argument('--counter-rng', action='store_true', help="lockstep.py --counter-rng: SGL's random a counter "
+                    'generator in both runs')
     ap.add_argument('--modules', default=MODULES); ap.add_argument('--no-scene', action='store_true')
     ap.add_argument('--leave', default='1ST', help='modules not installed (default 1ST: see load_mods)')
     ap.add_argument('--watch', default='060FA000-060FC43F,06023B04-06023B05')
@@ -377,6 +380,8 @@ def main():
                     'game loads them itself), a second core beside the first')
     ap.add_argument('--log-dir', default=os.path.join(BUILD, 'system_lockstep'), help="the logs' folder")
     a = ap.parse_args()
+    import lockstep
+    lockstep.COUNTER_RNG = a.counter_rng
     files = [f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files] or sorted(
         f[:-2].upper() + '.BIN' for f in os.listdir(os.path.join(BUILD, 'src')) if f.endswith('.c'))
     if a.worker:
