@@ -76,6 +76,16 @@
 #define OPT_BANK_BATTLES 0
 #endif
 
+/* Split battles (the user, 20 Nov 2026: a general mechanic, not the waterfall's alone; docs/SYNC_BATTLES.md "The
+ * continuation record"): a battle that stops partway keeps its state in a compact record (decomp/s3/splitbtl.c, about
+ * 1 KB for a 30-monster battle) and, entered again from its set-up, takes it back. X007's battle: at the cut (result
+ * 61, the record armed) the record is written; after a fresh set-up (no flag 0x109) a record present is applied and
+ * flag 0x109 set, so the loop resumes as the engine's own resume does. Off: no code, X007 as the base build's. In no
+ * preset (22 Nov 2026) */
+#ifndef OPT_SPLIT_BATTLE
+#define OPT_SPLIT_BATTLE 0
+#endif
+
 /* X005 0x0603E2C8 (x005_vm_task, the object's shadow): on the Premium Disc's own map (its scenario bank, PD_MAP.MPD) a
  * map tile of terrain 9 (water) also hides the object's shadow (+92 bit 6), as the PD's own X005 does; S3 hides it on
  * terrain 1 and 14 only and keeps that everywhere else. Needs OPT_SCENARIO_BANKS to tell the bank. PD difference 11, the
@@ -680,6 +690,14 @@
 #define OPT_HQ_BESTIARY 0
 #endif
 
+/* The Campaign select (22 Nov 2026; user, 14-20 Nov: "Start game leads to a StHA-style campaign list ... then Gabriel's
+ * room", "Its own entry, at the top", "yes, as it is currently"; decomp/include/campsel.h, decomp/s3/campsel.c): the
+ * Definitive's title opens the list of campaigns when Start is pressed. The title scene (X1OPMOV) loads the overlay from
+ * the disc file CAMPSEL_FILE and calls it. Catalog core/campaigns/new-opening-menu (planned) */
+#ifndef OPT_CAMPAIGN_SELECT
+#define OPT_CAMPAIGN_SELECT 0
+#endif
+
 /* S2 X1BTL221 (battle 21, the Saraband Prison) 0x0605F0E8 (Egress and defeat): the battle's init copies the 13 force
  * members' records to the monster-pool records 149-161 and strips the 10 prisoners; Egress and defeat copy each backup's
  * weapon, accessory and four pack words back over the live record. A prisoner who had his things returned in the prison
@@ -690,14 +708,6 @@
  * four items back in their places, and what he found and held there is set aside (a found weapon or accessory where
  * the backup has one, as the reclaim moves it), as is the stash of one who got his back (+0x38-+0x43 of the backup:
  * what didn't fit at the reclaim). What is set aside goes into free item slots, the rest to HQ (x002_depot_add, as the
-/* The Campaign select (22 Nov 2026; user, 14-20 Nov: "Start game leads to a StHA-style campaign list ... then Gabriel's
- * room", "Its own entry, at the top", "yes, as it is currently"; decomp/include/campsel.h, decomp/s3/campsel.c): the
- * Definitive's title opens the list of campaigns when Start is pressed. The title scene (X1OPMOV) loads the overlay from
- * the disc file CAMPSEL_FILE and calls it. Catalog core/campaigns/new-opening-menu (planned) */
-#ifndef OPT_CAMPAIGN_SELECT
-#define OPT_CAMPAIGN_SELECT 0
-#endif
-
  * victory slot sends the stash); an item HQ refuses (its count full) takes a free slot first, else it is left out: the
  * backup's own things never make way for a found one. One corner is left: the reclaim keeps the Saraband Key (0xE5) in
  * the bag and stashes one of the backup's items instead; held key, full bag and HQ refusing that item, it is left out.
