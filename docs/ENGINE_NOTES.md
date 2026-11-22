@@ -4856,3 +4856,35 @@ F31OP.CPK, F32OP.CPK and F33OP.CPK (the three openings' sizes), TITLE.CPK, SF3F_
 VALK.CPK, SEGALOGO.CPK 623,320. Export 71 plays its two films by file id only, so another disc's film in S3's place (or a
 film at another id, X002's OPT_FILM_PICK) plays on S3's engine as it is.
 - (code + Beetle, 22 Nov 2026; PD X1F3BKUP, `decomp/pd/scenes/x1f3bkup.c`) **The PD's Scenario III backup scene is C now** (0x0605F1BC start-up, 0x0605F3E4 the questionnaire and new game). The game record at `*0x0602A054` starts with the save version word (0xF331, a long) and holds the scene/entry pairs at +0x10 (scene, entry) and +0x14, the force's leader/force bytes at +0x100 / +0x101 / +0x102. x002_new_game (0x0602A078) rolls its units' stats over about 13 frames from the call (frame 924 of the scene's load state) with 1ST's random (SGL 0x0600E820, a 32-bit LCG; the sequence of one frame starts from the seed the frame began with), so under lockstep's per-frame frozen seed another phase to the frame boundary gives stats a point apart; the same code with a seed that does not depend on the frame gives the same values. SHC's `>>` helper (ef_lshr, the computed jump into shlr chains in every EFFECT.BIN block) is C: 0 for an unsigned count over 31.
+
+## The boot to its first frame (PC spike, 22 Nov 2026; `PC_NATIVE.md` §8)
+
+Measured on the original S3 disc with the tracing core (every C function of 1ST watched from power-on;
+`pc/tools/boot_trace.py`, `beetle_point.py`) and the PC build's same run:
+
+- **Timeline.** 1ST's entry runs in frame 670 from power-on (the JP BIOS); main's two clears (X002's area and low RAM's
+  first MB, cache-through) take to frame 679; the hardware set-up starts in frame 680; the boot's first frame synch
+  (SGL 0x0600E722) is in frame 686, 88 C calls after main; the display set-up comes in frame 694 and the CD set-up
+  in frame 703. The first wait of all is inside SGL's system set-up (0x06020B18), not 1ST's frame wait (0x060111C0).
+- **The entry** (0x06004000, hand-written): SR 0xF0, r15 from the word at 0x06021480, the cache control register
+  0xFFFFFE92 = 0x11, the byte at 0x0600402C cleared, GBR 0x060FFC00, then a jump (not a call) to main 0x0601019C.
+- **The slave CPU's start** (0x0600FFC0, hand-written; SGL points the BIOS's slave vector 0x06000250 at it): SR 0xF0,
+  its stack from the word at 0x06021484, IPRA and IPRB 0, the free-running timer's input-capture interrupt enable
+  (0xFFFFFE10 = 1), a call of 0x06016F42 (only CCR = 0x11: cache purge and on), then the idle loop: on the
+  input-capture flag (0xFFFFFE11 bit 7: the master's write to 0x21000000) it clears the flag and runs the function in
+  the mailbox at 0x06010010 once, clearing the mailbox first. SGL's system set-up puts the command dispatcher
+  0x060157E4 there; the screen set-up then signals the slave with a command list (command 8). Before the first frame
+  synch the slave writes 17,310 bytes of work RAM-H: 0x060CC000-0x060D0E97 and 0x060ED628-0x060EE227 (its tables),
+  words at 0x0601583C and 0x06015BB8 in the code area, SGL's area 0x060FFC28-0x060FFCAD, 0x060FFEFC-0x060FFF3B and
+  0x060FFF7C-0x060FFF8F, and the mailbox (the tracing core's write log, writer 1).
+- **1ST's own copy of the BIOS's SCU-mask routine** at 0x0602137C (hand-written, beside the interrupt stubs): with
+  the level at 15, mask = (word 0x06000348 & r4) | r5, stored at 0x06000348 and in the SCU's mask register
+  0x25FE00A0; when the halfword r4 | r5 is not negative, the A-bus interrupt acknowledge (0x25FE00A8) = 1.
+- **The BIOS routine at 0x06000280**, called once by SGL's system set-up with 0x060224E8: the emulator's BIOS work area
+  changes at 0x06000A80-0x06000A9B by the first frame synch (32 words: likely the interrupt priority table).
+- **Interrupts at the first unmask.** The boot runs with the level at 15 from the entry to the end of SGL's system set-up
+  (16 frames). When it lowers the level (0x0600FF80 with 0), the V-blank-in handler runs at once (pending), but no
+  V-blank-out: that comes at the next frame's start. Why V-blank-out isn't pending then is open (`PC_NATIVE.md` §8.10).
+- **The V-blank-in handler** (0x0600407E) lowers the level to 0 itself before its work, so lower interrupts nest in it;
+  the V-blank-out handler (0x060041D4) waits, on its path that starts a frame's transfer, for the SCU level-1 DMA's
+  end flag (SGL area +188 bit 2, set by the level-1 end handler 0x06004042) from the previous frame's transfer.

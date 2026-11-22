@@ -1,7 +1,8 @@
 # Native PC version: plan
 
-**Status (17 Nov 2026):** plan only, nothing built. It follows the user's PC route of 12 Nov 2026
-(`STRUCTURE.md` §9):
+**Status (22 Nov 2026):** phase P0 (the spike) done, section 8: the boot runs on PC to its first frame with its RAM
+equal to the emulator's apart from the slave CPU's work (SGL's hand-written command dispatcher, no C yet); route A
+holds. It follows the user's PC route of 12 Nov 2026 (`STRUCTURE.md` §9):
 
 - **The faithful native version comes first.**
   - The decomp's C is compiled for PC. The Saturn's memory is modelled as it is, and a thin platform layer of our own
@@ -159,3 +160,229 @@ synthesiser staged (slots, then the effect DSP); the spike after the 23 Nov budg
    first?
 6. **When:** start P0 now alongside the Saturn work, or after the Synchronology / Standalone work settles? This also
    depends on the weekly budget.
+
+---
+
+## 8. P0: the spike (22 Nov 2026)
+
+1ST, X001 and X002's C compiled for a 32-bit Windows program, on the Saturn's memory map, from the player's disc.
+Code in `pc/` (the platform layer in C++, `pc/src`; the build and the tools in Python, `pc/build.py`, `pc/tools`);
+build output in `Work/pc_build` (`sf3pc.exe`), test output in `Work/pc_p0`.
+
+### 8.1 Where P0 stands
+
+| Item | State |
+|---|---|
+| 32-bit build, address map | Done: `pc/src/memmap.cpp` (8.2) |
+| Byte order | Done by (a), as a rewrite of clang's textual IR (`pc/tools/ir_be.py`); (b) measured (8.3) |
+| Calls by address | Done: dispatch tables from the `ORIG()` marks, the modules' export entries followed (8.4) |
+| CD file layer | Done for P0: GFS replaced at 1ST's calls (8.5) |
+| Frame loop, VDP2 view | Done: the clock and interrupts (`pc/src/sched.cpp`); a VRAM / colour RAM picture and dump per frame (8.6) |
+| Boot to the first frame, RAM against the emulator | Done: the same calls in the same order; RAM equal apart from the slave CPU's work and 11 bytes the BIOS left (8.7) |
+| Inventory (what isn't C) | Done (8.8) |
+| Route A or B | A (8.9) |
+| Beyond the first frame | The boot runs on to frame 6-7 and stops in SGL's V-blank-out handler, waiting for an SCU DMA the slave's work sets up (8.10: next steps) |
+
+Commands (from the repository; S3.cue is the original Scenario 3 disc's `.cue`):
+
+```
+python -I pc/build.py                                                  # Work/pc_build/sf3pc.exe
+python -I pc/tools/boot_trace.py S3.cue Work/pc_p0/boot_trace_jp.json --frames 3000 --after 60
+python -I pc/tools/beetle_point.py S3.cue Work/pc_p0/jp_entry --entry
+python -I pc/tools/beetle_point.py S3.cue Work/pc_p0/jp_synch1 --at 0x0600E722 --nth 1 --who
+Work/pc_build/sf3pc.exe S3.cue --stop 0600E722:1 --dump Work/pc_p0/pc_synch1 --trace Work/pc_p0/pc_trace.bin
+python -I pc/tools/tracecmp.py Work/pc_p0/boot_trace_jp.json Work/pc_p0/pc_trace.bin
+python -I pc/tools/ramcmp.py Work/pc_p0/jp_synch1 Work/pc_p0/pc_synch1 --who --entry Work/pc_p0/jp_entry
+Work/pc_build/sf3pc.exe S3.cue --frames 6 --vdp2 Work/pc_p0/vdp2       # frame_NNNN.bmp / .vdp2 per frame
+python -I pc/tools/be_rewrite.py Work/pc_p0/be_rewrite decomp/s3/1st.c decomp/s3/1st_*.c decomp/s3/x001.c decomp/s3/x002.c --check
+```
+
+### 8.2 The address map on Windows
+
+- **The program.** i686 (clang 23 / lld from llvm-mingw), large-address-aware, its image at 0x10000000 with no
+  relocation (`--image-base`, `--disable-dynamicbase`): outside every Saturn range. Stack and first-heap reserves are
+  64 KB in the header (`--stack`, `--heap`), so the loader's early allocations stay low.
+- **The RAMs.** Each is one page-file section (`CreateFileMappingW`) mapped twice with `MapViewOfFileEx` at fixed
+  addresses: the cached address and the cache-through mirror (0x2xxxxxxx) are two views of the same pages. Work
+  RAM-H 0x06000000 / 0x26000000, sound RAM 0x05A00000 / 0x25A00000, VDP1 VRAM and frame buffer 0x05C00000 /
+  0x25C00000, VDP2 VRAM 0x05E00000 / 0x25E00000, 1 MB each.
+- **Work RAM-L's cached address is the system's.** Under WOW64 the kernel reserves 1-2 MB from 0x00200000 when it
+  makes the process (the size varies run to run), before any of the program's code runs. Measured: it is there in a
+  process created suspended, and it can't be released from outside, so starting the program again with the range
+  reserved first doesn't help. RAM-L is therefore mapped at 0x20200000 only and `pc_memmap` (below) sends 0x002xxxxx
+  there: every access of the game's C goes through the accessors, which add the MB's offset, so the game sees one RAM
+  at both addresses.
+- **The registers.** CD block, SCSP, VDP1, VDP2 with colour RAM and the SCU, and the SMPC / backup RAM (0x20100000)
+  get a section too: their values live there in the Saturn's byte order (the VDP2 view reads them), but their MBs
+  are marked in `pc_memmap`, so accesses go to `pc/src/io.cpp`. The signal areas (0x21000000 MINIT / SINIT), the
+  cartridge (0x22000000-0x24FFFFFF) and the cache purge areas (0x40200000, 0x46000000, 0x60000000) are reserved only
+  (nothing of the host can land there) and marked. The on-chip registers (0xFFFFFE00-) can't be mapped in a Windows
+  process: marked, kept by io.cpp. `sf3pc --layout` prints the process's layout.
+- **`pc_memmap`**: one word per MB of address: the offset to the host address (0 for everything at its own address),
+  bit 0 set for registers. The accessors' check is a table load, an add and a branch.
+
+### 8.3 Byte order: the two ways, measured
+
+**(a) The byte-swapping pass, without the LLVM development libraries.** clang writes each module's unoptimised IR as
+text (`-O2 -Xclang -disable-llvm-passes`, `-fno-strict-aliasing -fwrapv` as the Saturn build); `pc/tools/ir_be.py`
+rewrites it; clang optimises and compiles the result (`clang -O2 -c FILE.ll`: clang takes IR directly). So no C++ pass
+plugin and no download: **the LLVM development libraries are not needed.** The rewrite turns every i8/i16/i32/i64/ptr
+load and store of the game's C into an inline helper (`pc_ld.T` / `pc_st.T`): the address's MB looked up in
+`pc_memmap`, then a byte-swapped access (llvm.bswap: x86 `bswap`), or a call into io.cpp for a register. A stack slot
+the function never lets out (used only as the address of its own loads and stores) stays native. The optimiser
+folds the swaps of values that only pass through.
+
+| Module | Accesses rewritten: loads / stores (of which volatile) | Native stack slots | Calls by address | Probes | Loop ticks |
+|---|---|---|---|---|---|
+| 1ST (with SGL, GFS, CDC, the sound and system libraries) | 2,888 / 2,788 (1,168 / 1,556): 5,676 | 2,937 | 813 | 748 | 313 |
+| X001 | 20 / 13: 33 | 5 | 99 | 2 | 7 |
+| X002 | 372 / 181: 553 | 368 | 183 | 88 | 45 |
+
+Nothing in the game's C needed changing: one text change in the build's copy (the SH register name "pr" in the
+clobber list of 1ST's DSP-interrupt wrapper, which clang refuses), and the platform's prelude (`pc/src/prelude.h`)
+gives GBR (`__builtin_thread_pointer`) a platform variable. The rewrite also turns `stc sr` / `ldc sr` into the
+platform's status register and the wrapper's `.long _name` call into the call (36 sites). These modules have no global
+variables (their data is the disc file's, at its address), so no initialiser needed swapping.
+
+**(b) Our own source rewrite** (`pc/tools/be_rewrite.py`, a pattern tool: MEM8/16/32, `*(T *)X`, `((T *)X)[i]` and
+every macro whose body is one of them get accessor macros, `LD(T, a)` / `ST(T, a, v)`, which compile to the same C on
+the Saturn), on 1ST (all 15 files), X001 and X002:
+- **Converted:** 3,172 sites (1,673 loads, 1,493 stores, 6 updates), through 235 macros given an address form.
+- **Not converted by rule:** 52 (34 stores inside a larger expression, 10 updates whose address has side effects,
+  3 increments, 5 address-of left as they are).
+- **Not seen at all:** every access through a typed pointer variable (`u16 *p; *p`, `p[i]`, `q->f`): about 3,000 of
+  the 6,262 the IR counts, half. A source tool needs the C's types for those (clang's AST, `-ast-dump=json`, is there
+  without a download), and would then rewrite the same set the IR pass does, but in the C itself: some 6,000 lines.
+- **Saturn identity** (each file compiled for the Saturn with hybrid.py's flags, before and after, `objdump -d -r`
+  compared): X001 byte-identical (once the MEM macros' `volatile` is kept in the accessor's type); 1ST and X002 don't
+  compile after the rewrite: two constructs the pattern tool mis-parses (a cast with `->` in 1st_fs3.c, an indexed
+  cast of a computed address in x002.c). A clang-AST tool would fix the parsing, not the typed-pointer gap.
+
+**Recommendation: (a), as the IR rewrite.** It sees every access (the compiler's own types), changes no game C, keeps
+the Saturn build untouched by construction (nothing in `decomp/` changes), needs no LLVM libraries, and is the one
+that ran the boot. Its cost: a tool of about 250 lines that depends on clang's textual IR, which changes slowly between
+LLVM versions (keep the toolchain pinned; the tool stops on anything it doesn't know: unknown inline assembly, other
+load or store types). (b) would touch half the C's lines and still need a type-aware tool.
+
+### 8.4 Calls by address
+
+`ir_be.py` writes each module's table into its IR (`@pc_disp_1st`: 748 entries, X001 2, X002 88, from the `ORIG()`
+sections) and turns every call through a pointer (CALLF, FN1ST, function words in tables, the BIOS's routine pointers:
+1,095 sites) into `pc_fn(address)` and a call of what it returns. `pc/src/dispatch.cpp`: platform functions registered
+by address come first (the BIOS, GFS, 1ST's hand-written helpers), then the modules whose file is resident at the
+address (1ST always; X001 at 0x060F6000 and X002 at 0x0602A000 while the first 32 bytes there equal the disc file's,
+the residency rule of the emulator tools), then a module's export entry (`mov.l @(4,pc),r0; jmp @r0; nop; nop;
+.long target`) is followed. An unknown address stops the run with the calls that led there. FN() numbers stay Saturn
+addresses in data, as on the Saturn.
+
+### 8.5 The CD file layer
+
+`pc/src/cdfile.cpp` reads the player's image as it is (a `.cue`'s first track, MODE1/2352 or /2048, or a `.bin` /
+`.iso`); ISO 9660's root directory gives the files and their ids (the directory order with "." and ".." as 0 and 1:
+1ST.BIN 2, X001.BIN 0x1C4, as GFS numbers them). The program does the BIOS's part (IP.BIN to 0x06002000, 1ST.BIN to
+0x06004000) and 1ST's entry (SR 0xF0, GBR 0x060FFC00, the cache byte, 0x0600402C), then calls main 0x0601019C.
+
+For P0, GFS is replaced at the 13 calls 1ST's loader makes (open, close, seek, sizes, read length, the read, its
+state, stop, settings, the server calls): a read copies the bytes straight to their address. So GFS's and CDC's own C
+don't run on PC, and their work areas differ from the emulator's after `s1st_cd_init` (frame 703 in the emulator,
+after the first frame). The faithful alternative, if lockstep wants GFS's areas equal: an emulated CD block under
+CDC's command words (`cd_command`: four command words, four response words, HIRQ; the data port), GFS's C running.
+
+### 8.6 The frame loop and the VDP2 view
+
+The game's C runs on the main thread; time is counted, not measured (`pc/src/sched.cpp`): each function entry 24
+cycles, each memory access 4, each register access 8, each loop back edge 4 (`ir_be.py` puts a tick on every back
+edge). The display's lines (263, V-blank from line 224), the SCU's V-blank-in/out, H-blank and timer bits, the
+free-running timer and the DMA end interrupts follow from the count. An interrupt is delivered at the next function
+entry, loop tick, register access or status-register write that the SCU mask and the CPU level allow, as a nested
+call of the handler the vector table holds (1ST's hand-written interrupt stubs: the handler registered for the
+vector, at level 15). So a loop waiting for an interrupt's work ends, and a run is deterministic.
+
+`--vdp2 DIR` writes, at each V-blank-in, `frame_NNNN.bmp` (colour RAM's 2,048 entries as swatches, then VDP2 VRAM's
+first 256 KB as 4-bit cells in palette 0) and `frame_NNNN.vdp2` (VRAM 512 KB, colour RAM 4 KB, the registers). An SDL
+window was optional for P0 and isn't made.
+
+### 8.7 The first frame against the emulator
+
+**The point:** the boot's first frame synch (SGL 0x0600E722), the first time the boot waits for a frame. In the
+emulator (`beetle_point.py`): from power-on, once 1ST's entry has run (frame 670), a trap is written over the synch's
+first instructions (`stc sr,r0; or #0xF0,r0; ldc r0,sr; bra .; nop`): the master CPU masks its interrupts and stops
+on entry (frame 686); work RAM is then still (checked over the next frame: 0 bytes moved). On PC, `--stop
+0600E722:1` dumps work RAM at the probe of the same function's first entry.
+
+**The calls** (`tracecmp.py`; the emulator's trace has every C function of 1ST watched with the tracing core's
+capture): from main to the synch the emulator makes 88 calls and the PC the same 88, in the same order (main, the
+clears, the hardware set-up, SGL's system set-up with its SMPC commands, the slave's start, VDP2's set-up and DMA,
+fonts, colour RAM, sgl_init, the screen set-up, the level lowered, the V-blank-in handler and its port poll, the
+V-blank synch, the frame synch). On PC the V-blank-out handler also comes before the synch (6 more calls): in the
+emulator it doesn't, though the boot ran masked for 16 frames; what clears or holds it there isn't known yet. (Latching
+it only with the display on matched this point but stopped every later frame synch, so it is latched always.) Its
+work is in SGL's area, which the rule leaves out.
+
+**The RAM** (`ramcmp.py`, lockstep's rule: the logic ranges identical; whole RAM apart from the stacks and SGL's area
+above the master stack):
+
+| | Bytes |
+|---|---|
+| Game-logic ranges (unit records, game state, event flags) | 0 differ |
+| Outside the excluded areas, unexplained | **0** |
+| Written by the emulator's slave CPU (the tracing core's write log, `--who`) | 9,963: 0x060CC000-0x060D0E97 and 0x060ED628-0x060EE227 (SGL's slave tables), the slave's mailbox 0x06010010 and words at 0x0601583C, 0x06015BB8 |
+| The BIOS's and IP.BIN's leftovers (unchanged in the emulator since 1ST's entry) | 11 (0x06002D7C-0x06002D86) |
+| Excluded by the rule | 2,336: the BIOS's work area and vector table (the platform's on PC), the master stack (the host's stack on PC), SGL's area (one free-running-timer stamp, +0xB6: timing) |
+
+**Verdict: equal apart from the slave CPU's work and 11 bytes the BIOS left.** The slave's writes are SGL's command
+dispatcher (8.8), which runs on the slave from the first screen set-up on and has no C yet.
+
+### 8.8 Inventory: what isn't C (P0's first job, §5)
+
+From `tools/decomp/classify_check.py`'s notes, 1ST's C and the boot's own calls:
+
+| Range | What | For PC |
+|---|---|---|
+| 0x060157E4-0x06016E03 | SGL's command dispatcher and its handlers, hand-written (the argument in r0, the stream in r4): the slave's per-frame work (transforms, the polygon and sprite command lists) and the screen set-up's slave command 8 | **The main gap.** It writes 17,310 bytes before the first frame alone. P1: C for it, or a small SH-2 interpreter for kept code as a stopgap (sh2emu.py has the semantics) |
+| 0x060153D8-0x060157E3, 0x06016E04-0x06016F6B | The rest of that block: the cache-on routine 0x06015B80, 0x06016F42 (the slave's start call: CCR 0x11, nothing else) and others | 0x06016F42 trivial; the rest with the dispatcher |
+| 0x060170F0-0x06017277 | SGL's other assembly block | Not reached by the boot to frame 7 |
+| 0x0600E984-0x0600EAC3 | The polygon-command handler, left original | P1 (VDP1) |
+| 0x0600F5F4-0x0600FAB3 | The polygon clipper (runs, from 0x060057C0) | P1 |
+| 0x0600FFC0-0x0600FFFF | The slave CPU's start: SR 0xF0, its stack from 0x06021484, IPRA/IPRB 0, FRT input capture on, calls 0x06016F42, then idles on the input-capture flag and runs the mailbox at 0x06010010 once | P1: the slave's jobs run on the main thread when the master signals (0x21000000) |
+| 0x06004000-0x0600402F | 1ST's entry | Done by the platform (8.5) |
+| 0x06020C6C-0x06020E0F, 0x06021024-0x060210AF | The compiler's helpers (shifts, divisions) | 0x06020D3C, 0x06020E14, 0x06021024 done; others when called |
+| 0x0602137C-0x0602147F | 1ST's copy of the BIOS's SCU-mask routine (0x0602137C) and the interrupt entry stubs | Done (`pc/src/bios.cpp`) |
+| 0x0600A738-0x0600A7A3 | sgl_atan2's octant routines | Their work is in C (sgl_atan2); tables only |
+| EFFECT.BIN | 123 functions: GCC's soft float, a copy of SGL's Gouraud extension | Later phases (host float; SGL's C) |
+
+**The BIOS the boot uses** (routine pointers in work RAM): 0x06000300 set an interrupt vector (SETSINT), 0x06000304
+read one, 0x06000310 set a handler through the BIOS (SETUINT: the exception screens), 0x06000320 change the system
+clock (the mode word at 0x06000324), 0x06000344 change the SCU mask (its copy at 0x06000348), 0x06000280 with
+0x060224E8 (likely the interrupt priority table: the emulator's BIOS area changes at 0x06000A80-0x06000A9B then; P0
+leaves it undone), 0x0600026C back to the system menu (GFS's error -23, A+B+C+Start), 0x06000250 the slave's start
+address (SGL writes 0x0600FFC0). Data the game reads there: 0x06000CCC-0x06000CCF (GFS's directory load; not 1 in the
+emulator, so not used) and the vector table. Later phases: the backup library (0x06000354 / 0x06000358, saves), the
+semaphores (0x06000330 / 0x06000334). `pc/src/bios.cpp` has the platform's versions.
+
+### 8.9 Route A or B: A
+
+Route A holds on the evidence: the Saturn's memory at its own addresses works in a 32-bit Windows program (one range,
+RAM-L's cached alias, through the accessors' offset); the byte-order pass is a small tool with no library to install
+and no change to the game's C; the dispatch tables come straight from the marks; and the boot's first 88 calls and its
+RAM at the first frame match the emulator's, apart from code that isn't C yet (the slave's dispatcher), which route B
+wouldn't make faster to write. macOS stays route B's, later (DECISIONS "Platforms"). An option the IR rewrite opens,
+not needed now: every access already goes through `pc_memmap`'s offset, so a 64-bit build could keep the Saturn's
+32-bit address space at a base offset (host pointers stored in the game's data would then need care).
+
+### 8.10 Next (P1's start)
+
+1. **The slave CPU's work:** C for SGL's command dispatcher and handlers (0x060157E4-0x06016E03), run on the main
+   thread when the master writes 0x21000000. Until then the boot stops at frame 6-7 in SGL's V-blank-out handler,
+   which waits for the SCU level-1 DMA's end (+188 bit 2); the PC never starts that transfer (no SCU DMA runs: its
+   start depends on state the slave's work sets up). `SF3PC_DEBUG=1` prints the DMA transfers.
+2. **The V-blank-out question** (8.7): why the emulator has none pending at the first unmask.
+3. **Past the boot:** the frame interrupt (0x06010EDC), the loader (X001, X002 and the resident modules through the
+   GFS layer), the sound set-up's handshake with the 68000 driver (no 68000 on PC: the driver's C, `decomp/drv68k`),
+   the SCU DSP programs (P0 sets their end flag at once), VDP1 drawing (P0 marks every frame drawn), the SMPC's pad
+   data (P0 returns a pad with nothing pressed).
+4. **Lockstep on PC:** per-frame RAM against the emulator's (beetle_point.py's trap at the frame synch's n-th entry
+   gives the emulator's side for any frame of the boot).
+5. **The C itself,** when the Saturn side allows (others share decomp/ tonight; P0 changed nothing there): the
+   `stc sr` / `ldc sr` asm as two macros in sf3.h (the same code on the Saturn, checked with the identity checks), so
+   the IR rewrite has less to know.
