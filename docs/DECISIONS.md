@@ -5,8 +5,8 @@ quoted verbatim with its date and the question it answers, and what it changed. 
 topic. Started 19 Nov 2026 with the quotes moved out of `ENGINE_NOTES.md`; reorganised 20 Nov 2026.
 
 Where else decisions are recorded (these point here from now on; older entries stay where they are):
-- every question sheet's answers, verbatim: `Work/incoming/open_questions_2026-11-14/answers_N.md` (rounds 15-19) and the
-  archived sheets beside them (`open_questions_answers_N_archive.xlsx`, rounds 1-19);
+- every question sheet's answers, verbatim: `Work/incoming/open_questions_2026-11-14/answers_N.md` (rounds 15-20) and the
+  archived sheets beside them (`open_questions_answers_N_archive.xlsx`, rounds 1-20);
 - the builder catalog's `x-decided` fields (one per item, `tools/builder/catalog/`);
 - topic docs with an answers section: `SYNC_BATTLES.md` (the Synchronology's battles and transitions, 11-19 Nov),
   `SAVE_FORMAT.md` §9 (11 Nov), `SCENARIO_BANKS.md` §13.3 and §15, `PD_STANDALONE.md` §8-10, `MOD_IDEAS_2026-11-17.md`
@@ -91,6 +91,10 @@ Challenge Battles' file shared by all Definitive builds and shown as part of the
 Earlier: the build names and the Campaign select (11, 14 and 15 Nov; `BUILDER_GUIDE.md`, `STRUCTURE.md`, the catalog's
 templates); each Standalone boots to its own title (14 Nov, `SCENARIO_BANKS.md` §13.3).
 
+- **22 Nov 2026, S1's Spiriel in combat** (round 20; her S1 model or character 0x35's party model): "S1 model seems
+  identical to S3 model to my eyes but I haven't compared directly, I assumed as part of the Unification we would be
+  reconciling duplicate models/animations across scenarios too for some space." So: compare the two; where models or
+  animations are duplicated across scenarios, the Unification keeps one copy.
 - **22 Nov 2026, S1 Standalone's file menu** (round 19; (a) port it: S1's own room and look on S3's save module, (b)
   S3's file menu after S1's title): "1-a". (The interim question, S1/S2's own film before S3's title, got no answer;
   it only concerns test builds until the own titles are the default.)
@@ -141,6 +145,9 @@ or S3's in the Premium Disc Standalone and the PD content of the Definitive. Ear
 "only Definitive Saves", the PD's own screens; `PD_STANDALONE.md` §8-9); 19 Nov difference 2 "Add as bugfix unless it
 causes issues in PD" (`FIX_TEXT_LAYER_ROWS`, catalog `pd-text-layer-rows`).
 
+- **22 Nov 2026, difference 43 follow-up** (round 20; the class when a second promotion has a choice; Jane; a switch or
+  always): "Use the default promotion path / Jane level 10 also / As a switch". So: a switch (on in the PD templates)
+  sets every start row to the character's second promotion on the default path, level 10, Jane included.
 - **22 Nov 2026, difference 11, shadows on water (terrain 9)** (round 19; (a) S3's everywhere, the PD's only on the
   PD's own map): "1a - agreed. I don't need to see a comparison, it's fine".
 - **22 Nov 2026, difference 13, the map's backdrop sequence** (round 19; keep S3's, the map editor setting bit 4):
@@ -223,6 +230,10 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Extensions and Tweaks
 
+- **22 Nov 2026, the Definitive's battle numbering** (round 20; off while the chosen content fits one numbering,
+  per-scenario won flags switched on automatically when it doesn't, value 2 only if a mod needs it): "Yes, this
+  behaviour should be characteristic of any module of the Extension type." So: every Extension switches itself on (at
+  the smallest step) only when the chosen content needs it.
 - **22 Nov 2026, Gaiden banks** (round 19; questions: an Extension with steps 1-3; the Definitive's battle-numbering
   setting; the gate on S3's battle-id rules now or later): "1 - Yes, as extension - no use their being included unless
   Gaidens are selected so they'd be an automatic extension. We'd only need 1 bank to cover all Gaidens. 2 - If we only
@@ -264,6 +275,18 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (templates)
 
+- **22 Nov 2026, the templates' open points** (round 20): "Some of these questions/possible followups be answered when
+  I've sent the mod brief and full challenge battle reward list. 1 - no refund, just rolled into cost 2 - depends on the
+  item, some come with small scenes. 3 - the forces would be preset levels/promotions per battle (not per difficulty).
+  Innovator would have a set force with no ability to transfer units or change equipment/loadout. Friendships would be
+  set in both modes (randomised with weight based on time a character would have been in the party) 4 - just turn
+  limits for now, will be set per battle 5 - global, using the engine presets. while difficulty mods will be available
+  which change presets, that's okay, the unlocks are meant to be fun 6 - a mix, it will be mostly the same enemies with
+  higher stats, new specials and magic, more of them, alongside new boss monsters 7 - will be stated per special 8 -
+  this would only be for filling empty slots, for now we wouldn't be swapping slots, so the Hero characters wouldn't get
+  a new weapon type, but everyone else gets 1 new weapon type for which animations will be built. 9 - special icons
+  will be based on the sprites of enemies who can use them, which indicates the eligible classes who can replace it.
+  10 - new would use own effect column". The mod brief and the reward list are to come (sheet row).
 - **22 Nov 2026, the magic merchant's prices** (round 19; flat, or by the slot's spell level?): "Prices by the slots'
   spell level, each spell/spell level has a price." The other points stay open on the sheet.
 - **20 Nov 2026, the templates' ten open points:** "Will get to these when we've sorted all the extensions and QoL
