@@ -42,7 +42,7 @@ import os, sys, re, csv, glob, json, struct, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
 PROJECT = os.path.normpath(os.path.join(REPO, '..', '..'))
-WORK = os.path.join(PROJECT, 'Work')
+WORK = os.environ.get('SF3_WORK') or os.path.join(PROJECT, 'Work')       # (SF3_WORK: the builder's runs, 22 Nov 2026)
 DATA = os.path.join(WORK, 'data')
 
 MAGIC = 0x42535459                      # 'BSTY'

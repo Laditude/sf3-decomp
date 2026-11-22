@@ -187,9 +187,33 @@ planned items); what the recipe itself needs (below) still stops it.
 disc: the shared list of the scenarios' own items (Scenario 1's twelve, Scenario 2's six) is on both images, and each
 item's name and icon come from its own disc. So a Definitive S1 build needs Scenario 1, 2 and 3 linked (the plan lists
 all three), and so does a Definitive S2 build. The translated image or the original disc, as you linked them: every disc
-the build reads is yours, never the project's. From the project it reads, as the Base build reads its compiled engine,
-the scenario's port (its scenes, text and maps in Scenario 3's layout, `Work/port/S1bank` or `S2bank`, made by
-`tools/port/port_scenes.py`) and the original engine files the C is built over (`Work/S3`, `Work/S1`, `Work/S2`).
+the build reads is yours, never the project's.
+
+**What it makes from your discs (22 Nov 2026).** Until then the build took the scenario's converted content from the
+developer's own `Work` folder: the scenario's port (its scenes, text, maps and models in Scenario 3's layout,
+`Work/port/S1bank` or `S2bank`), the engine files and scene files of each disc (`Work/S1`, `S2`, `S3`), the analysis of
+the original scene files (`Work/decomp_build/<S>/originals`) and the game's data tables (`Work/data`). Now the builder
+makes all of it from the discs you linked, at the first build with them, into `<data folder>/from_disc/<key>` (the key is
+the SHA-1 of each linked image's first track and what the tools are made from, so other discs or a changed tool make a
+new folder; the last two are kept), and runs the build with that folder as its work folder: no tool of the build opens the
+developer's `Work`. The steps, each a project tool run on your images (`tools/builder/workdisc.py`):
+
+| Step | Tool | Makes |
+|---|---|---|
+| Engine and scene files | `tools/port/extract.py` for Scenarios 3, 1 and 2 | each disc's modules, scene files (X1), text banks (X5) and file list; S3's `ITEM_CG.DAT` |
+| Engine address map | `tools/port/xlate.py --src <S>` | where each engine function and variable of the scenario sits in Scenario 3's engine |
+| Scene layout (S1 only) | `tools/port/s1layout.py` | Scenario 1's scene files in Scenario 3's layout |
+| Converted scene files | `tools/port/retarget.py --src <S>` | each scene file with its engine references pointed at Scenario 3's |
+| The port | `tools/port/port_scenes.py --src <S>` | the bank's files (maps, models, text, scene files) and its tables |
+| Scene originals | `scenes.originals` (`tools/decomp/scenes.py`) | the original scene files the scene builds start from |
+| Data tables | `tools/data/extract.py` | every table of each linked disc and the merged tables (with the project's `data/overrides`) |
+
+(`tools/port/port_for_banks.py` runs the first six with the arguments `tools/build_unified.py` gave the project's own
+ports.) What stays the project's own, and holds no game data: the C of the engine and the scenes (`decomp/`), the tools,
+the hand-made tables inside the port tools (the engine address map's manual entries, `port_scenes.py`'s per-scenario
+source tables, the translation tables of `retarget.py`), `data/registry`, `data/overrides` and the Premium Disc's recipes
+(`data/pd_standalone`). The first build with a pair of discs takes longer by the time of these steps (see **Time**);
+later builds reuse the folder. A developer can still build on the project's `Work` folder: set `SF3_WORK_COPIES=1`.
 
 **What it does**, in the order the log shows: a copy of the project's code for this build (so changes made meanwhile
 don't mix in), the scenario layer, the engine compiled with no change (the plan the new layout follows), the engine

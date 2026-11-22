@@ -1,0 +1,152 @@
+"""The work folder of a Definitive Standalone S1 / S2 build, made from the player's discs (22 Nov 2026).
+
+The scenario builds (tools/decomp/banks_build.py) read what the project's tools made from the discs: the engine files and
+scene files of each disc, the port of the scenario to Scenario 3's layout (converted maps, models, scene files, tables),
+the analysis of the original scene files, the game-data tables. Until 22 Nov those came from the developer's own Work
+folder. Now the builder makes them from the discs the player linked, into a folder of its own in the builder's data folder
+(<data folder>/from_disc/<key>), and runs the build with SF3_WORK set to it, so no tool finds the developer's Work.
+
+    key = the discs' identities (SHA-1 of each image's first track: S3, S1, S2, and the PD when it is linked), the
+          scenario, and what the steps are made from (tools/port, tools/data, tools/text, tools/disc, tools/sh2, the
+          data tables the merge reads: data/overrides, data/registry, data/pd_standalone)
+
+The steps (each a tool of the project, run with SF3_DISCS naming the player's images and SF3_WORK this folder):
+    tools/port/port_for_banks.py   extract (S3, S1, S2), xlate, s1layout (S1), retarget, port_scenes, the scene
+                                   files' originals: WORK/S1, S2, S3, port/<S>, port/<S>bank, decomp_build/<S>/originals
+    tools/data/extract.py          the tables of every linked disc and the merged tables (with data/overrides): WORK/data
+What stays the project's own (shipped, no game data): the C of the engine and the scenes (decomp/), the tools, the hand-made
+tables of the port inside the tools (xlate.py MANUAL, port_scenes.py SOURCES, retarget.py), the registries
+(data/registry), the project's overrides (data/overrides) and the Premium Disc's recipes (data/pd_standalone).
+A folder is kept by its key; the newest KEEP are kept.
+
+Developer's switch: SF3_WORK_COPIES=1 runs the scenario builds on the project's own Work folder as before (no folder is
+made; the Work folder must hold the port).
+"""
+import os, sys, json, hashlib, shutil, time
+import app_paths
+from jobs import Failed
+import wording
+
+KEEP = 2
+FOLDER = 'from_disc'
+DATA_TOOLS = ('tools/port', 'tools/data', 'tools/text', 'tools/disc', 'tools/sh2', 'tools/build_unified.py',
+              'data/overrides', 'data/registry', 'data/pd_standalone')
+# the discs a folder is made from: S3's engine, the scenario, the other scenario (its items), the PD (merged tables, optional)
+SLOTS = ('S3', 'S1', 'S2', 'PD')
+
+
+def use_work_copies():
+    """the developer's switch: build on the project's Work folder (the port made there)"""
+    return os.environ.get('SF3_WORK_COPIES') == '1'
+
+
+def _sig_file():
+    return os.path.join(app_paths.DATA_DIR, FOLDER, 'disc_sha1.json')
+
+
+def disc_sha1(path):
+    """SHA-1 of an image's first track (the .bin of a .cue's first FILE), kept by size and modified time"""
+    sys.path.insert(0, os.path.join(app_paths.REPO, 'tools', 'text'))
+    import x5lib
+    t = os.path.abspath(x5lib.track1(path))
+    st = os.stat(t)
+    try: store = json.load(open(_sig_file(), encoding='utf-8'))
+    except (OSError, ValueError): store = {}
+    k = os.path.normcase(t)
+    e = store.get(k)
+    if e and e['size'] == st.st_size and e['mtime'] == int(st.st_mtime): return e['sha1']
+    h = hashlib.sha1()
+    with open(t, 'rb') as f:
+        for blk in iter(lambda: f.read(1 << 24), b''): h.update(blk)
+    store[k] = dict(size=st.st_size, mtime=int(st.st_mtime), sha1=h.hexdigest())
+    try:
+        os.makedirs(os.path.dirname(_sig_file()), exist_ok=True)
+        json.dump(store, open(_sig_file(), 'w', encoding='utf-8'), indent=0)
+    except OSError:
+        pass
+    return h.hexdigest()
+
+
+def _cached_sha1(path):
+    """an image's SHA-1 when disc_sha1 has it (the image unchanged since), else None: no hashing"""
+    sys.path.insert(0, os.path.join(app_paths.REPO, 'tools', 'text'))
+    import x5lib
+    try:
+        t = os.path.abspath(x5lib.track1(path)); st = os.stat(t)
+        e = json.load(open(_sig_file(), encoding='utf-8')).get(os.path.normcase(t))
+    except (OSError, ValueError):
+        return None
+    return e['sha1'] if e and e['size'] == st.st_size and e['mtime'] == int(st.st_mtime) else None
+
+
+_TOOLS = {}
+
+
+def _tools_sig():
+    """what the steps are made from (DATA_TOOLS' contents), worked out again when a file's size or time changed"""
+    import recipes
+    quick = recipes._tree_sig(app_paths.REPO, DATA_TOOLS, contents=False)
+    if _TOOLS.get('quick') != quick:
+        _TOOLS.update(quick=quick, full=recipes._tree_sig(app_paths.REPO, DATA_TOOLS))
+    return _TOOLS['full']
+
+
+def key(scen, given, hash_discs=True):
+    """the folder's key (see the module's text): {slot: image} of the linked discs. HASH_DISCS false: None when an image
+    isn't hashed yet (the plan's look, which never reads a whole image)"""
+    h = hashlib.sha1(('from_disc 1 ' + scen).encode())
+    for s in SLOTS:
+        sha = '-'
+        if given.get(s):
+            sha = disc_sha1(given[s]) if hash_discs else _cached_sha1(given[s])
+            if sha is None: return None
+        h.update((s + ':' + sha + '\n').encode())
+    h.update(_tools_sig().encode())
+    return h.hexdigest()[:24]
+
+
+def existing(scen, given):
+    """the folder an earlier build made for these discs, or None"""
+    k = key(scen, given, hash_discs=False)
+    d = folder_of(k) if k else None
+    return d if d and os.path.isfile(os.path.join(d, '.done')) else None
+
+
+def folder_of(k):
+    return os.path.join(app_paths.DATA_DIR, FOLDER, k)
+
+
+def prepare(job, scen, given, tmp):
+    """the work folder for SCEN ('S1' or 'S2') from the linked discs GIVEN ({slot: .cue}); made when it isn't there. TMP:
+    the run's temporary folder. Returns (folder, key)"""
+    import recipes
+    for s in ('S3', 'S1', 'S2'):
+        if s not in given: raise Failed(wording.t('msg.build.banks.disc_missing', disc=wording.t('slot.' + s)))
+    job.say(wording.t('msg.build.fromdisc.checking'))
+    k = key(scen, given)
+    d = folder_of(k)
+    if os.path.isfile(os.path.join(d, '.done')):
+        os.utime(os.path.join(d, '.done'))
+        job.say(wording.t('msg.build.fromdisc.cached'))
+        return d, k
+    root = os.path.dirname(d)
+    work = '%s.tmp%d' % (d, os.getpid())
+    if os.path.isdir(work): shutil.rmtree(work)
+    os.makedirs(work)
+    env = {'SF3_WORK': work, 'SF3_DISCS': json.dumps(given), 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp}
+    job.say(wording.t('msg.build.fromdisc.port', scenario=wording.t('slot.' + scen)))
+    py = [sys.executable, '-I']
+    if job.run(py + [app_paths.repo_path('tools', 'port', 'port_for_banks.py'), work, scen], cwd=app_paths.REPO, env=env):
+        raise Failed(wording.t('msg.build.fromdisc.port_failed', scenario=wording.t('slot.' + scen)))
+    job.say(wording.t('msg.build.fromdisc.tables'))
+    discs = ','.join(s for s in SLOTS if given.get(s))
+    if job.run(py + [app_paths.repo_path('tools', 'data', 'extract.py'), '--discs', discs, '--out', os.path.join(work, 'data')],
+               cwd=app_paths.REPO, env=env):
+        raise Failed(wording.t('msg.build.fromdisc.tables_failed'))
+    open(os.path.join(work, '.done'), 'w').close()
+    if os.path.isdir(d): shutil.rmtree(d)
+    os.rename(work, d)
+    old = sorted((os.path.getmtime(os.path.join(root, n, '.done')), n) for n in os.listdir(root)
+                 if os.path.isfile(os.path.join(root, n, '.done')))
+    for _, n in old[:-KEEP]: shutil.rmtree(os.path.join(root, n), ignore_errors=True)
+    return d, k

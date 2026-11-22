@@ -131,7 +131,7 @@ def scene_units(disc):
     """[Unit] of a disc's scene files: scenes.py's starts from its cache (stale entries analysed here, not written)"""
     import scenes
     od, build = originals_dir(disc), build_dir(disc)
-    cache = os.path.join(WORK, 'decomp_build', disc, 'scenes', 'cache')
+    cache = scenes.folders(disc)[1]            # (22 Nov 2026: scenes.py's rule, SCENES_CACHE when set, as the builder's runs set it)
     out = []
     for n in sorted(os.listdir(od)):
         if not (n.startswith('X1') and n.endswith('.BIN')): continue
