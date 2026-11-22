@@ -141,6 +141,12 @@ def cpu_live(h):
     return relink_norm.cpu_words(h)
 
 
+def keep_original():
+    """LOCKSTEP_KEEP_ORIG=ADDR,ADDR (hex): functions that stay the original's code in the hybrid run (22 Nov 2026,
+    scene bisection by function: which C function makes a lockstep differ)"""
+    return {int(x, 16) & 0x1FFFFFFF for x in os.environ.get('LOCKSTEP_KEEP_ORIG', '').replace(';', ',').split(',') if x.strip()}
+
+
 def install(h, base, module, orig, plan=None):
     """write the module's replaced code (the ranges where it differs from the original, 64-byte gaps merged) where
     the state holds the original: a module partly overwritten in the state (X013's first 4 KB during combat in
@@ -156,6 +162,7 @@ def install(h, base, module, orig, plan=None):
     stack = h.read(STACK[0], STACK[1] - STACK[0])
     live = {int.from_bytes(stack[k:k + 4], 'big') for k in range(0, len(stack), 4)}
     live |= cpu_live(h)
+    live |= keep_original()
     hits = sorted(w - base for w in live if 0 <= w - base < len(orig))
     keep = []                                      # [start, end) of functions left original, module offsets
     if hits:
@@ -212,6 +219,7 @@ def install_funcs(h, base, module, orig, funcs, plan=None):
     live |= cpu_live(h)
     ram = h.read(base, len(orig))
     saved = {holder(w) for w in live} - {None}
+    saved |= {holder(w) for w in keep_original()} - {None}
     ok = {a for a, end, at, n in funcs if a not in saved and ram[a - base:end - base] == orig[a - base:end - base]}
     host = {a: holder(at) for a, end, at, n in funcs if at != a}
     while True:
