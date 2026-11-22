@@ -645,6 +645,14 @@
 #define OPT_EXTENDED_SPECIALS 0
 #endif
 
+/* The Extended specials list's cartridge steps (docs/EXTENDED_SPECIALS.md 3.8; the Extension's step setting, 22 Nov 2026): with
+ * OPT_EXTENDED_SPECIALS, 0 keeps the block in work RAM-H (0x060FC740, 75 named specials past 255, no cartridge); 1, 2, 3 put the
+ * block on the 4 MB RAM cartridge (0x22410000, registry_specials.h) with room for 124 / 319 / 514 named specials (6, 14 and 22 KB:
+ * 3, 7 and 11 sectors), the same layout and the same readers. Those builds need the cartridge. Off byte-identical */
+#ifndef OPT_SPECIALS_CART
+#define OPT_SPECIALS_CART 0
+#endif
+
 /* X007 0x06055E20 (x007_partners_mark), which calls a HELPER in the dead tail of x007_target_pick's slot (x007_cf_marker,
  * 0x06058CE8), and X013 0x06086470 (x013_band_6_13): Coloured Friendships. The support markers the battle map puts on a turn
  * unit's partners keep their icon (the sword for support types 1-6, the shield for 7-13, the heart at level 4); at friendship

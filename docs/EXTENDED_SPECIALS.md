@@ -14,7 +14,8 @@ kind 22 (a row of the block's weapon table), which `x002_recompute` reads; HQ_BE
 specials by `SPEC_NAME_MSG` (its rows are the disc's X019 rows, whose byte is the whole id: 1.2). **Phase 4's status lists
 and table E** are done as well: a special past 255 is on the lists its block row's status flags name and has its row's
 effect descriptor; in a battle where monsters were given Tybalt's specials (planted, SYNTHETIC) their criticals pick Flame
-Prison, its banner and an effect show and the battle goes on. **Open:** the attack animations past 255 (question 4, section 8: their data), and phase 7 (the builder writes `_SPBK.BIN`; the disc builder appends it and builds with
+Prison, its banner and an effect show and the battle goes on. **Cartridge steps built (22 Nov 2026, 3.8):** 124 / 319 / 514 named specials on the 4 MB cartridge, as steps of the Extension in the builder.
+**Open:** the attack animations past 255 (question 4, section 8: their data), and phase 7 (the builder writes `_SPBK.BIN`; the disc builder appends it and builds with
 `-DSPEC_BLOCK_FILE=<its id>`: `tools/decomp/banks_build.py`'s part is open).
 
 **The user's direction (16 Nov 2026):** "We'll need extended specials regardless so start working on it, 512 should be
@@ -373,6 +374,55 @@ the text banks' ids are below 0xA85, the item marks are 0x6000-0x63FF and the mo
 0 for every save type: monsters and the weapon special ride in +0x7F of records that are saved verbatim or rebuilt;
 class specials come from data. A save made with the Extension and loaded in a build without it reads the low bytes
 (0x101 would act as 0x01, Critical Hit): the save header's build flag (WIDE_MONSTER_IDS.md 4.7) covers both Extensions.
+
+### 3.8 The cartridge steps (22 Nov 2026, `OPT_SPECIALS_CART` 1-3)
+
+The user (20 Nov): "RAM only versions are fine, 75 is enough for the basic extension. 120, 300 and 512 (or closest too) would be
+roughly the goal, but stray from those if it's more efficient.." (round 18: the larger lists are steps of this Extension, cartridge-only
+steps say so, every step shows its cost). The basic step is the block of 3.5, unchanged (a 75 build is byte-identical to before: X002, X003,
+X013, X017, X031, X033, X012 and X046 packed with the Extension on equal HEAD's). The three larger steps are **the same block with the
+same layout and the same readers**, put on the 4 MB RAM cartridge instead of work RAM-H:
+
+| Step (builder id) | `OPT_SPECIALS_CART` | File | Sectors | Named specials past 255 | Cartridge | Work RAM-H |
+|---|---|---|---|---|---|---|
+| basic | 0 | 3,584 B | 2 | 75 | no | 3,584 B (0x060FC740) |
+| about 120 (`120`) | 1 | 6,144 B | 3 | **124** | 6,144 B | 0 |
+| about 300 (`300`) | 2 | 14,336 B | 7 | **319** | 14,336 B | 0 |
+| about 512 (`512`) | 3 | 22,528 B | 11 | **514** | 22,528 B | 0 |
+
+*Why these sizes.* A named special is 42 B (an 8 B row and a 34 B name); the file also holds a 32 B header, the characters' bits (384 B)
+and the weapon table (2 B a row, at most 256 rows, reserved in full): 928 B beside the specials. The file is read in whole sectors of
+2,048 B, so each step is the sector count that holds its target and the cap is what that last sector then holds: 120 asks 5,968 B (2.9
+sectors: 3 give 124), 300 asks 13,528 B (6.6: 7 give 319), 512 asks 22,432 B (10.95: 11 give 514). No step wastes more than a sector; 514
+reaches past 512 and stays below the ids the voice codes reserve (0x3DD, row 733). With fewer weapon rows a block holds a few more (the
+writer's own check: 136 / 331 / 526 with none). Ids stay u16 and 1,024 is still the ceiling; the names' marks reach 0x6BFF, enough for 514.
+The personal-rule and merchant parts of `SPECIALS_DESIGN.md` 4.1 would take their rows out of these caps.
+
+*Where.* The cartridge's A-bus range at **0x22410000** (cache-through, A-bus CS0): the 64 KB after GFS's directory table (`BANK_DIR_CART`
+0x22400000, `banks.h`: 1,621 entries end at 0x22404BFC) and below SF3X's old 0x227F0000; `registry_specials.h` checks the block stays in
+0x22410000-0x2241FFFF. Only `SPEC_BLOCK_ADDR` and `SPEC_BLOCK_BYTES` change (and with them `SPB_CHAR_HI`: the characters' bits stay the file's
+last 384 B). The readers (X003's `x003_spec_full`, `x003_spec_row`, `x003_spec_fx`, `x003_spec_in_list`, the name marks, X002's weapon row
+and loader, X031 / X033's `SPEC_CLASS`) are the same code with other literals and the same size (the packed builds' free room is equal to the
+RAM step's: X003 2,712 B, X002 1,092, X031 and X033 620), so the relinked S1/S2 Standalone builds, which never take a cartridge step, are
+untouched. The loader (`x002_main`: 1ST's part load of the whole file, then the word clear unless the magic and version match) is unchanged
+in form. `option_index.py` reads `SPEC_INL` functions now, so the builder knows `SPECIALS_CART` changes X002, X003, X031 and X033.
+
+*What it costs.* The cartridge: the file's size; work RAM-H: none (the 3,584 B stay free); the save: 0 B; the disc: one file of the same
+size; no new code. Those builds need the 4 MB cartridge (the Standalones are no-cartridge builds, so they stay at the basic step), and on real
+hardware the A-bus must be set up before the first load (`SCENARIO_BANKS.md` 13.11, open as for the directory table).
+
+*The builder* (`catalog.py` `steps`, `adds_specials`): a mod says how many specials past 255 it adds (`adds_specials`); the Extension is
+off until content needs it (or a campaign names it in `needs_extensions`: the basic step), then the smallest step whose `fits` (75, 124,
+319, 514) holds the sum is built; more than 514 is a bad issue. The player may pick a larger step in Options. The cartridge steps carry
+`cartridge: true`: the plan marks the build as needing the 4 MB cartridge and warns on a target without one. `recipes.py` writes the block
+with `specials_block.py --step N`.
+
+*Tests.* `tools/decomp/ext_specials_cart_test.py DIR_C1 DIR_C2 DIR_C3 --ram DIR_RAM` (sh2emu; SYNTHETIC: `specials_block.py --dummy W`, W dummy
+specials filling each step): the loader for each step (the whole file to 0x22410000, a block kept, any other cleared, nothing written outside);
+X003's names (the first, 0x14A, the first past the RAM step 0x14B, the last, the id after it: empty) and every row, effect descriptor and
+status flag of the step equal the block's; on a real battle state a dummy special past the RAM step, given to Synbios, is listed, picked as the
+critical's, deals what the RAM step's same row deals over 50 seeds, and the banner prints its name; on a real field state X017's class page
+prints it. `emu/specials_cart_boot.py` boots an image built with the step and compares the cartridge with the file.
 
 ---
 

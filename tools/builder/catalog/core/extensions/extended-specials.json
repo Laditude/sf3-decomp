@@ -5,7 +5,8 @@
   "status": "planned",
   "order": 70,
   "auto": {
-    "adds": "specials"
+    "adds": "specials",
+    "free": 0
   },
   "switches": [
     "EXTENDED_SPECIALS"
@@ -13,5 +14,63 @@
   "source": {
     "type": "sf3sync"
   },
-  "x-decided": "16 Nov 2026 (the user): \"We'll need extended specials regardless so start working on it, 512 should be fine but higher is good.\" The plan is docs/EXTENDED_SPECIALS.md (phase 1 done: the header behind OPT_EXTENDED_SPECIALS, in no preset). Open (the plan's section 8): the size (1024 proposed), and whether the Definitive turns it on through campaign-s1 / campaign-s2 (Tybalt's Flame Prison 0x100, the Dark Rapier's Demon Call 0x101: section 7). 16 Nov 2026 (the user): size 1024 (same code cost as 512); option A: switched on automatically (Core) when the S1/S2 campaigns or a mod need a special past 255. 16 Nov 2026 (the user, question 3: characters learning specials past 255): \"Build now as part of the Specials Extension\" (phase 6 built with phase 2 and the specials block: docs/EXTENDED_SPECIALS.md 3.4, 3.5)."
+  "x-decided": "16 Nov 2026 (the user): \"We'll need extended specials regardless so start working on it, 512 should be fine but higher is good.\" The plan is docs/EXTENDED_SPECIALS.md (phase 1 done: the header behind OPT_EXTENDED_SPECIALS, in no preset). Open (the plan's section 8): the size (1024 proposed), and whether the Definitive turns it on through campaign-s1 / campaign-s2 (Tybalt's Flame Prison 0x100, the Dark Rapier's Demon Call 0x101: section 7). 16 Nov 2026 (the user): size 1024 (same code cost as 512); option A: switched on automatically (Core) when the S1/S2 campaigns or a mod need a special past 255. 16 Nov 2026 (the user, question 3: characters learning specials past 255): \"Build now as part of the Specials Extension\" (phase 6 built with phase 2 and the specials block: docs/EXTENDED_SPECIALS.md 3.4, 3.5). 20 Nov 2026 (the user): \"RAM only versions are fine, 75 is enough for the basic extension. 120, 300 and 512 (or closest too) would be roughly the goal, but stray from those if it's more efficient..\" 20 Nov, round 18: the larger lists are steps of this Extension, not a Tweak; cartridge-only steps say so; every step shows its cost. 22 Nov, round 20: every Extension switches itself on, at the smallest step the chosen content needs.",
+  "steps": [
+    {
+      "id": "basic",
+      "fits": 75
+    },
+    {
+      "id": "120",
+      "fits": 124,
+      "cartridge": true
+    },
+    {
+      "id": "300",
+      "fits": 319,
+      "cartridge": true
+    },
+    {
+      "id": "512",
+      "fits": 514,
+      "cartridge": true
+    }
+  ],
+  "settings": [
+    {
+      "id": "step",
+      "type": "choice",
+      "default": "auto",
+      "choices": [
+        {
+          "value": "auto"
+        },
+        {
+          "value": "basic"
+        },
+        {
+          "value": "120"
+        },
+        {
+          "value": "300"
+        },
+        {
+          "value": "512"
+        }
+      ]
+    }
+  ],
+  "setting_switches": {
+    "step": {
+      "switch": "SPECIALS_CART",
+      "values": {
+        "auto": 0,
+        "basic": 0,
+        "120": 1,
+        "300": 2,
+        "512": 3
+      }
+    }
+  },
+  "x-built": "22 Nov 2026: the cartridge steps (docs/EXTENDED_SPECIALS.md 3.8): the engine switch SPECIALS_CART 1-3 puts the block on the 4 MB RAM cartridge (0x22410000) at 124 / 319 / 514 named specials (3, 7, 11 sectors); the catalog's steps: basic (75, no cartridge), 120, 300, 512 (the sizes the sectors pack to), each mod's `adds_specials` counted, the smallest step that holds them built, the player may pick a larger one."
 }

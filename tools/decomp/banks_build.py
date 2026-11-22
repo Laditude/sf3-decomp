@@ -951,12 +951,15 @@ def spbk_file(ids, rep):
     # the names from the player's discs: the builder's (SF3_DISCS) passed on as --disc, so the tool reads only those
     given = json.loads(os.environ.get('SF3_DISCS') or '{}')
     discs = [f'--disc={t}={p}' for t, p in sorted(given.items()) if p]
-    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'data', 'specials_block.py'), out, '--names', 'discs'] + discs,
+    step = on_switches().get('SPECIALS_CART', '0')         # the cartridge steps (OPT_SPECIALS_CART 1-3): a larger block
+    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'data', 'specials_block.py'), out, '--names', 'discs', '--step', step] + discs,
            log, cwd=ROOT) or not os.path.isfile(out):
         sys.exit(f'the specials block was not written: {log}')
     shown = [ln.strip() for ln in open(log, encoding='utf-8').read().splitlines()
              if ln.startswith(('version', '  0x', '  character'))]
     rep.append(f'EXTENDED_SPECIALS: {SPBK} at file {SPBK_ID} (-DSPEC_BLOCK_FILE), {os.path.getsize(out)} bytes: ' + '; '.join(shown))
+    if step != '0':
+        rep.append(f'EXTENDED_SPECIALS step {step}: the specials block is loaded to the RAM CARTRIDGE (0x22410000): the image needs it')
 
 
 def mbank_file(ids, j, rep):

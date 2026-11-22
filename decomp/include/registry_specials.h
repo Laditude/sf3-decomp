@@ -105,6 +105,18 @@
 /* the register's range (RAM_SLACK.md): above the Magic Range Display's block, below the monster look block */
 _Static_assert(SPEC_BLOCK_ADDR >= 0x060FC740 && SPEC_BLOCK_ADDR + SPEC_BLOCK_BYTES <= 0x060FD540,
                "the specials block left its range in docs/RAM_SLACK.md");
+#if OPT_SPECIALS_CART
+/* The cartridge steps (EXTENDED_SPECIALS.md 3.8; OPT_SPECIALS_CART 1-3): the same block, the same layout, on the 4 MB RAM
+ * cartridge in the 64 KB after GFS's directory table (BANK_DIR_CART 0x22400000, banks.h), A-bus CS0 cache-through. The file is
+ * 3, 7 or 11 sectors; the characters' bits stay its last 384 bytes. The 3,584 bytes of work RAM-H stay free. */
+#undef SPEC_BLOCK_ADDR
+#undef SPEC_BLOCK_BYTES
+#define SPEC_CART_ADDR          0x22410000
+#define SPEC_BLOCK_ADDR         SPEC_CART_ADDR
+#define SPEC_BLOCK_BYTES        (OPT_SPECIALS_CART == 1 ? 0x1800 : OPT_SPECIALS_CART == 2 ? 0x3800 : 0x5800)
+_Static_assert(OPT_SPECIALS_CART >= 1 && OPT_SPECIALS_CART <= 3, "OPT_SPECIALS_CART is 0 (RAM) or the steps 1-3");
+_Static_assert(SPEC_BLOCK_ADDR + SPEC_BLOCK_BYTES <= 0x22420000, "the cartridge block left its 64 KB");
+#endif
 #define SPEC_BLOCK_MAGIC        0x5350424Bu            /* 'SPBK' */
 #define SPEC_BLOCK_VERSION      1
 #ifndef SPEC_BLOCK_FILE
@@ -126,6 +138,10 @@ _Static_assert(SPEC_BLOCK_ADDR >= 0x060FC740 && SPEC_BLOCK_ADDR + SPEC_BLOCK_BYT
 #define SPEC_NAME_CODES         17                     /* 16 characters and the 0 */
 #define SPEC_NAME_BYTES         (2 * SPEC_NAME_CODES)
 #define SPEC_ROWS_MAX_NAMED     ((SPB_CHAR_HI - SPB_ROWS) / (SPEC_ROW_BYTES + SPEC_NAME_BYTES))   /* 75, with names */
+#define SPEC_WEAPON_ROWS_MAX    256                    /* an item modifier's value is a byte */
+/* what a step holds with a full weapon table (the step's size): 75 in work RAM-H (no weapon reserve counted there: the Definitive
+ * has one weapon row), 124 / 319 / 514 on the cartridge */
+#define SPEC_ROWS_FIT           ((SPB_CHAR_HI - SPB_ROWS - 2 * SPEC_WEAPON_ROWS_MAX) / (SPEC_ROW_BYTES + SPEC_NAME_BYTES))
 #define SPEC_TABLE_A            0x06086D18             /* X013's table A: 4 bytes a special below 256 */
 #define SPEC_BLOCK              ((const u8 *)SPEC_BLOCK_ADDR)
 #define SPEC_K_WEAPON           SPEC_REC_COUNT         /* spec_full's k for the weapon's special (+0xAE) */

@@ -43,10 +43,20 @@ from common import WORK_DATA, TEXT
 from specials import LISTS
 
 MAGIC, VERSION, BYTES = b'SPBK', 1, 0x0E00            # registry_specials.h SPEC_BLOCK_MAGIC, _VERSION, _BYTES
+# the cartridge steps (OPT_SPECIALS_CART 1-3, EXTENDED_SPECIALS.md 3.8): the file's size by step (0 the RAM block above); the
+# readers' SPEC_BLOCK_BYTES. 3, 7 and 11 sectors
+STEP_BYTES = {0: BYTES, 1: 0x1800, 2: 0x3800, 3: 0x5800}
 NO_ROW, ROWS, ROW_BYTES = 24, 32, 8                     # SPB_NO_ROW, SPB_ROWS, SPEC_ROW_BYTES
 CHARS = 0x80                                            # SPEC_CHAR_UNITS
 CHAR_HI = BYTES - 3 * CHARS                             # SPB_CHAR_HI = 0xC80
 ROWS_MAX = (CHAR_HI - ROWS) // ROW_BYTES                # SPEC_ROWS_MAX = 396
+
+
+def geometry(step=0):
+    """(file bytes, the characters' part's offset, most rows without names, most rows with names) of a step"""
+    b = STEP_BYTES[step]
+    ch = b - 3 * CHARS
+    return b, ch, (ch - ROWS) // ROW_BYTES, (ch - ROWS) // (ROW_BYTES + 2 * 17)
 FIRST_WIDE, LAST = 0x100, 0x3FF                         # SPEC_FIRST_WIDE, SPEC_COUNT_WIDE - 1
 VOICE_CODES = range(0x3DD, 0x3E6)                       # SPEC_VOICE_CODE_FIRST .. _LAST: never a special
 SLOT_COLS = [f'slot{j}_special{i}' for j in range(1, 5) for i in range(1, 4)]   # k = 0-11
@@ -56,6 +66,8 @@ NAME_BYTES = 2 * NAME_CODES                             # SPEC_NAME_BYTES
 ROWS_MAX_NAMED = (CHAR_HI - ROWS) // (ROW_BYTES + NAME_BYTES)   # SPEC_ROWS_MAX_NAMED = 75
 WEAPONS_AT, WEAPONS_N_AT = 14, 16                       # SPB_WEAPONS, SPB_WEAPONS_N: the weapon specials' offset, count
 WEAPONS_MAX = 256                                       # an item modifier's value is a byte
+ROWS_FIT = {s: (geometry(s)[1] - ROWS - 2 * WEAPONS_MAX) // (ROW_BYTES + NAME_BYTES) for s in STEP_BYTES}   # SPEC_ROWS_FIT: 75, 124, 319, 514
+ROWS_FIT[0] = ROWS_MAX_NAMED                            # the RAM block's cap is the rows' room alone (SPEC_ROWS_MAX_NAMED)
 KIND_WEAPON, KIND_WIDE = 18, 22                         # item modifier kinds: the weapon's special, past 255 (SPEC_ITEM_KIND_WIDE)
 SOURCES = ('S1', 'S2', 'S3', 'PD')                      # specials.csv's <tag>_id columns: the disc a row comes from
 
@@ -74,10 +86,12 @@ def name_codes(name):
     return codes[:codes.index(0)] if 0 in codes else codes
 
 
-def block_bytes(rows, char_specials, names=None, weapons=None):
+def block_bytes(rows, char_specials, names=None, weapons=None, step=0):
     """rows {id: (kinds, power1, power2, power3, flags, descriptor)} for ids 0x100 and up; char_specials {character id:
     [12 ids]}; names {id: text or codes} of ids 0x100 and up (None or empty: no names part); weapons [special ids past
-    255], row k = item modifier kind 22's value k (weapon_specials; None or empty: no part) -> (the block, [problems])"""
+    255], row k = item modifier kind 22's value k (weapon_specials; None or empty: no part); STEP 0-3 the block's step
+    (OPT_SPECIALS_CART: 0 the RAM block, 1-3 the cartridge's three sizes) -> (the block, [problems])"""
+    BYTES, CHAR_HI, ROWS_MAX, ROWS_MAX_NAMED = geometry(step)
     out, bad = bytearray(BYTES), []
     wide = sorted(i for i in rows if i >= FIRST_WIDE)
     w = wide[-1] - FIRST_WIDE + 1 if wide else 0
@@ -215,7 +229,23 @@ def item_modifier(kind, value, weapons):
     return kind, value
 
 
+def dummy_content(w):
+    """W dummy specials 0x100 .. (the test blocks of emu / tools/decomp/ext_specials_cart_test.py; SYNTHETIC): ids skip X045's voice codes
+    never (W stays below 0x2DD), a name 'Dummy <hex id>', kinds 1 (critical) on even ids, 2 (counter) on the others, power from
+    the id, a status flag on every third, an effect descriptor 0x0100 + w on every fifth. Characters: none"""
+    rows, names = {}, {}
+    for k in range(w):
+        i = FIRST_WIDE + k
+        rows[i] = (1 if k % 2 == 0 else 2, k % 100, (k * 3) % 100, (k * 7) % 100, 1 << (k % 16) if k % 3 == 0 else 0,
+                   (0x0100 + k) if k % 5 == 0 else 0xFFFF)
+        names[i] = 'Dummy %X' % i
+    return rows, {}, names
+
+
 def show(data):
+    global BYTES, CHAR_HI
+    for b in STEP_BYTES.values():                      # a block of any step: the size says
+        if len(data) == b: BYTES = b; CHAR_HI = b - 3 * CHARS
     if data[:4] != MAGIC: return f'not a specials block (magic {data[:4]!r})'
     ver, w = struct.unpack_from('>HH', data, 4)
     lines = [f'version {ver}, {w} rows (0x100-{0x100 + w - 1:#x})' if w else f'version {ver}, no rows']
@@ -246,6 +276,10 @@ def main():
                     help='--names discs: the disc of scenario TAG (S1, S2, S3, PD) to read, its .cue or first track; '
                     'given once or more, only these are read (the builder passes the player\'s linked discs)')
     ap.add_argument('--show')
+    ap.add_argument('--step', type=int, default=0, choices=sorted(STEP_BYTES),
+                    help='the cartridge step (OPT_SPECIALS_CART): 0 the RAM block (75 named), 1 / 2 / 3 the cartridge steps (124 / 319 / 514)')
+    ap.add_argument('--dummy', type=int, default=0, metavar='W',
+                    help='a test block: W dummy specials (names "Dummy 100" ..., power from the id) in place of the merged tables')
     a = ap.parse_args()
     for d in a.disc:
         tag, _, path = d.partition('=')
@@ -257,12 +291,20 @@ def main():
     if not a.out: ap.error('OUT.BIN or --show FILE')
     rows, chars, bad = from_merged(a.merged)
     names = {}
+    if a.dummy:
+        rows, chars, names = dummy_content(a.dummy)
+        data, bad2 = block_bytes(rows, chars, names, None, a.step)
+        for b in bad2: print('problem:', b)
+        if bad2: sys.exit(1)
+        open(a.out, 'wb').write(data)
+        print(f'{a.out}: {len(data)} bytes, {a.dummy} dummy specials')
+        return
     if a.names == 'discs':
         names, b = disc_names(a.merged)
         bad += b
     elif a.names != 'none':
         names = csv_names(a.names)
-    data, bad2 = block_bytes(rows, chars, names, weapon_specials(a.merged))
+    data, bad2 = block_bytes(rows, chars, names, weapon_specials(a.merged), a.step)
     for b in bad + bad2: print('problem:', b)
     if bad + bad2: sys.exit(1)
     open(a.out, 'wb').write(data)
