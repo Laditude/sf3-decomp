@@ -703,12 +703,13 @@ ORIG(0x06083198) s32 x013_roll_quarter(void)
     return s1st_random(4) == 0;
 }
 
-/* the cast message: command 39 with message 0x4D2 + spell when the spell row's byte 3 is set, else commands 37
- * (spell, 34, *(ACT_F4C + 4)) and 39 (message 0x89E) */
+/* the cast message: command 39 with message 0x4D2 + spell (the spell's name; banks.h bank_spell_msg: the PD's spells
+ * 74-76 their own) when the spell row's byte 3 is set, else commands 37 (spell, 34, *(ACT_F4C + 4)) and 39 (message
+ * 0x89E, which names the spell by X003's text code 21) */
 ORIG(0x06083CAC) void x013_cast_message(void)
 {
     if (x002_spell(ACT_SPELL)[3]) {
-        x013_cmd2(39, ACT_SPELL + 0x4D2);
+        x013_cmd2(39, bank_spell_msg(ACT_SPELL));
         return;
     }
     x013_cmd4(37, ACT_SPELL, 34, *(s16 *)(ACT_F4C + 4));

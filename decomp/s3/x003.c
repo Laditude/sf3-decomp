@@ -1409,7 +1409,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
             x003_msg_to((x003_arg_take(2) & 0x1FF) + BANK_ITEM_NAME_MSG, w);
             goto put;
         } else if (code == 21) {
-            x003_msg_to((x003_arg_take(4) & 127) + 0x4D2, w);
+            x003_msg_to(bank_spell_msg(x003_arg_take(4) & 127), w);   /* 0x4D2 + spell (banks.h) */
             goto put;
         } else if (code == 22) {
             s = x003_number_str(x003_arg_take(5), 0);
