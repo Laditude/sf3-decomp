@@ -1614,6 +1614,7 @@ def stage_files(which):
     no S3 name, so they take S3-only places (pd_base.stage_places, which the PD-made X014's stage table names) under the
     name _PG<PD id>.BIN"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    sys.path.insert(0, HERE)                          # pd_base (python -I: the script's folder isn't on the path)
     import x5lib, pd_base
     t = json.load(open(S3_NAMES, encoding='utf-8'))
     s3 = {t['first_id'] + k: n for k, n in enumerate(t['names'])}
@@ -1731,6 +1732,7 @@ def image_pd(a):
         n = os.path.basename(p); replace[n] = p; src[n] = 'our build (' + os.path.relpath(p, WORK) + ')'
     # EFFECT.BIN: the PD's 72 blocks with 1ST's addresses and a file id re-pointed (tools/decomp/pd_effects.py; the effect
     # C is S3's code at S3's block layouts, so no switch rebuilds a block here: 9 of the blocks have changed code)
+    sys.path.insert(0, HERE)
     import pd_effects
     eff = os.path.join(BANKS, 'effect_pd')
     os.makedirs(eff, exist_ok=True)

@@ -994,9 +994,15 @@ ORIG(0x0602C38C) s32 x002_depot_take(s32 kind)
 
 /* ---- spells and stats ------------------------------------------------------------------------------------------ */
 
-/* export 39: a spell's 20-byte row (0x0602F16C + 20 x spell; ids past 255 read spell 0) */
+/* export 39: a spell's 20-byte row (0x0602F16C + 20 x spell; ids past 255 read spell 0). BANK_PD_COMBAT (PD_STANDALONE.md 9.7,
+ * difference 38): the PD has 77 spells, S3's table 74 (the weapon spells follow it): rows 74-76 (the PD's boss spells, Demon
+ * Breath, Iom Beam, Poison Blow) are at 0x0602FF00, in the file's data S3's scene rows had (the PD bank's own come from its
+ * bank file, so those 2,704 bytes are unused: pd_base.py CHOICES moves the PD's three rows there) */
 ORIG(0x0602C3C0) u8 *x002_spell_row(s16 sp)
 {
+#if BANK_PD_COMBAT
+    if ((u16)(sp - 74) < 3) return (u8 *)0x0602FF00 + (sp - 74) * 20;
+#endif
     if ((u16)sp > 255) sp = 0;
     return (u8 *)0x0602F16C + sp * 20;
 }
