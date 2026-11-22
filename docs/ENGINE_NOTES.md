@@ -517,7 +517,7 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   nothing.
   S3 keeps room for exactly one more row in each table: 0x7B zero bytes after the stats rows' 0xFF
   (X033 file 0x546A, X031 0x542E, X046's copy) and 32 after the starting rows' (X033 0x5C46, then the
-  file ends); the PD fills them with Jane's and keeps the same room after. The PD's item table differs from S3's in one row, 0x12B (S3: empty,
+  file ends); the PD fills them with Jane's and keeps the same room after. (22 Nov 2026: the PD Standalone's base files had left her rows out, so her new-game record stayed blank; `pd_base.py` CHOICES now copy the PD's rows into this room in X033, X031 and X046, PD_STANDALONE 9.8.) The PD's item table differs from S3's in one row, 0x12B (S3: empty,
   "???"; the PD: the Thunder Wand, Jane's starting weapon).
 - (verified in Beetle, 20 Oct 2026) **Text parameters** (X003): 0x060397F8(value, kind), reached through
   the export stub 0x06036914 (literal 0x0603691C), puts the pair in the first free of 8 slots (values
