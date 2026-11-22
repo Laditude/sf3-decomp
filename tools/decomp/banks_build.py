@@ -383,19 +383,19 @@ def set_opt_flags(options, scenario):
     OPT_FLAGS = ' '.join([OPT_FLAGS] + [f for f in SCENARIOS[scenario].get('defines', []) if f not in OPT_FLAGS.split()])
     if 'standalone' not in SCENARIOS[scenario] and '-DOPT_FILM_PICK=' not in OPT_FLAGS:
         OPT_FLAGS = ' '.join([OPT_FLAGS] + films.pick_flags(on_switches(), FILM_ID))
-    # the own title (BANKS_OWN_TITLE=1, 20 Nov 2026; not the default yet: SCENARIO_BANKS.md 13.3): in the flags, so every
-    # stage's stamp says which boot it was built for
+    # the own title (the default since 22 Nov 2026, BANKS_OWN_TITLE=0 turns it off: SCENARIO_BANKS.md 13.3): in the
+    # flags, so every stage's stamp says which boot it was built for
     if own_title_wanted(scenario) and '-DBANK_OWN_TITLE=1' not in OPT_FLAGS:
         OPT_FLAGS += ' -DBANK_OWN_TITLE=1'
 
 
 def own_title_wanted(scenario):
-    """BANKS_OWN_TITLE=1: S1 / S2 boot to their own title (2.1) on their bank (the layer's BANK_BOOT, X002's
-    BANK_TITLE_SCENE, the bank's own portals, the scenario's LOGO.SPR). 20 Nov 2026: their film and title run, but the
-    file menu after the title (X1DREAM entry 1) drives the scenario's own X032 by its export addresses (0x06088120,
-    0x06088084, 0x06088078, 0x06088048 ...), which S3's X032 there doesn't have: S1 stops in a CD read (its file 0xA5
-    read at byte 0x1C000 to address 0). So the default stays S3's title, Gabriel's room and file menu (13.3)"""
-    return os.environ.get('BANKS_OWN_TITLE') == '1' and bool(SCENARIOS[scenario].get('title'))
+    """S1 / S2 boot to their own title (2.1) on their bank (the layer's BANK_BOOT, X002's BANK_TITLE_SCENE, the bank's
+    own portals, the scenario's LOGO.SPR): the user's 14 Nov 2026 decision, the default since 22 Nov 2026 once both
+    flows passed on rebuilt images (S1: 2b6528b loads X006 at S3's 0x06043D00 in X1OPMOV; S2: 032c69c loads the chapter
+    file through the bank's loader, so X003's window tables are valid; checks: title 2.1, file menu 4.1, new game 43.4,
+    then S1 38.1 / S2 46.1). BANKS_OWN_TITLE=0 goes back to S3's title, Gabriel's room and file menu (13.3)"""
+    return os.environ.get('BANKS_OWN_TITLE', '1') != '0' and bool(SCENARIOS[scenario].get('title'))
 
 
 def own_title():

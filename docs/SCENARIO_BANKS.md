@@ -565,7 +565,10 @@ The user, 20 Nov 2026: each scenario's save should keep its original version wor
   `-DBANK_OWN_TITLE=1`, so every stage's stamp says which boot it was built for):* the layer boots into the scenario's
   bank (`-DBANK_BOOT`), the relinked X002 boots to the scene its disc's X002 names (`BANK_TITLE_SCENE`, read from S1
   0x0602A848 / S2 0x0602C308: 2), the bank file's portals are 0x2B (armed) -> its new game and 1 -> 4.2 (S2's 2 and 3 to
-  bank 0 dropped), and the image takes the scenario's LOGO.SPR. **Not the default yet**, because of what the builder
+  bank 0 dropped), and the image takes the scenario's LOGO.SPR. **The default since 22 Nov 2026** (`BANKS_OWN_TITLE=0` turns it off): both flows passed on rebuilt images that day
+  (S1: title 2.1, file menu 4.1, new game 43.4, 38.1, 39.1, with 2b6528b's X006 load at 0x06043D00 and b053692's xlate
+  fix; S2: 2.1, 4.1, 43.4, 46.1, 47.1, with 032c69c's chapter-file load, X003's window tables at 0x0603C1D0 equal to
+  S1's and the text-graphics file's pointer list at 0x002E0000). It was not the default on 20 Nov because of what the builder
   images showed (Work/analysis/standalone_titles_2026-11-20/; `boot_check --scene 2 --cart none` passes on both, about
   1,050 frames):
   - *S1 (cause found 22 Nov 2026; the earlier reading below was wrong):* its film, then its title (2.1); Start goes to
