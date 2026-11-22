@@ -832,7 +832,8 @@ def extension_step(x, mods):
         why.append(wording.t(STEP_FLAG_TEXT[f], names=_names(who)))
     if total > a.get('free', 0):
         who = [m for m in others if m[count]]
-        why.append(wording.t('msg.plan.step_specials' if count == 'adds_specials' else 'msg.plan.step_battles', names=_names(who), n=total, free=a.get('free', 0)))
+        if count == 'adds_specials': why.append(wording.t('msg.plan.step_specials', names=_names(who), n=total))
+        else: why.append(wording.t('msg.plan.step_battles', names=_names(who), n=total, free=a.get('free', 0)))
     if not why: return None, []
     for st in steps:
         if total <= st.get('fits', 0) and flags <= set(st.get('provides', [])): return st, why
