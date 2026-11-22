@@ -475,6 +475,12 @@ class SH2:
             n = n_(op); m = m_(op)
             a = s16(S.rw(R[n])); R[n] = (R[n] + 2) & M32
             b = s16(S.rw(R[m])); R[m] = (R[m] + 2) & M32
+            if S.sr & 2:      # S = 1 (22 Nov 2026): a 32-bit add into MACL kept within the signed range; MACH's bit 0 set on overflow
+                v = s32(S.macl) + a * b
+                if v > 0x7FFFFFFF: v = 0x7FFFFFFF; S.mach |= 1
+                elif v < -0x80000000: v = -0x80000000; S.mach |= 1
+                S.macl = v & M32
+                return
             acc = (S.mach << 32) | S.macl
             if acc & (1 << 63): acc -= 1 << 64
             acc += a * b
