@@ -103,6 +103,21 @@
 #define OPT_PD_START_PROMOTED 0
 #endif
 
+/* X014 0x060900F8 (x014_ramp) and 0x060901BC (x014_scenery_init), PD difference 31 (the user, 22 Nov 2026, round 20: "If we can
+ * retain all S3 visuals then build the tint list as described. Have tints as an option for PD."): a colour-tint list
+ * keyed by scenario and battle (X014 x014_tint_rows: bank, kind battle id or map, id, red / green / blue factors) applied to
+ * the combat lighting's two colour ramps; S3's SD_30 rule (map 0x1AC, red and blue halved), which x014_ramp did, is its first
+ * row, so S3 looks the same with the list on. Needs OPT_SCENARIO_BANKS to tell the scenario (S3 alone without it). Definitive */
+#ifndef OPT_BATTLE_TINTS
+#define OPT_BATTLE_TINTS 0
+#endif
+/* with OPT_BATTLE_TINTS: the Premium Disc's ten per-battle tints (its X014 table 0x0609A258, keys 401-410) as rows for the PD's
+ * own battles (their maps 0x1131-0x113A); the PD's own game never applied them (its lookup got 4401-4410). An option for the
+ * PD; the user: "Have tints as an option for PD" */
+#ifndef OPT_PD_BATTLE_TINTS
+#define OPT_PD_BATTLE_TINTS 0
+#endif
+
 /* Combat voices and party-model swaps by scenario (with OPT_SCENARIO_BANKS; docs/SCENARIO_BANKS.md section 16.1): X045
  * 0x060A024C (x045_voice_id) maps the monster ids 0x70, 0x80, 0x9C and 0xA7 to the voice table ids 0x2070, 0x2080, 0x209C
  * and 0x20A7 (S3's White Dragon, Edmund, Marky and Produn), and X014 0x06098AC8 (x014_model_of_unit) draws their models as
