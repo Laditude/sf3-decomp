@@ -678,6 +678,12 @@ read the PD defines or CHOICES. On the image (`banks_build.py` every step `--sce
 - 14 and 36: the relinked X007 holds the PD's 9 pairs at 0x0605D6D4, the relinked X014 0x0016 at 0x0609B122 (no
   combat scene runs yet: phase 3).
 
+**22 Nov 2026 (round 19), differences 11 and 34 built** as switches on the scenario layer (`SCENARIO_BANKS.md` 16.2, 16.3):
+`PD_WATER_SHADOW` (X005: the PD's map hides shadows on water too) and `PD_MODEL_CASES` (X014: the Fortress Gate's cases
+S3's only, so Yasha keeps a shadow and falls; the PD's Dark Kraken, Kraken Leg and Arm raised by size). Both read the
+active bank (`BANK_ACTIVE`), so the PD Standalone, which boots into bank 3, has them and S3 and S2 are unchanged.
+Both are in the Definitive preset and are catalog bug fixes (`pd-water-shadow`, `pd-model-cases`).
+
 ### 9.6 Open PD items (20 Nov 2026)
 
 - **The text of class 0x6B and the PD's scene names: done.** S3's numbering has scene 0's place name at 0x20A, which is

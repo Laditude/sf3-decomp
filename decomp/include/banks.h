@@ -293,6 +293,13 @@ s32 bank_force_list();
  * section 10 places them in the S1 scene library: a resident copy costs about 400 bytes). Off, each name is SF3X's
  * address (tools/decomp/unthunk.py rewrites only the callee). The battle ones (S1 X007 0x060566C4, X012 0x0607230C,
  * 0x0607997C, the battle headers' terrain rules) are not done yet */
+/* (22 Nov 2026) the active bank from another module: the layer's state byte (bank_campaign.bank, offset 1: the layer
+ * exports the variable, banks_map.h), as a plain read; 0 (S3) with the layer off */
+#if OPT_SCENARIO_BANKS && !defined(BANKS_SELF)
+#define BANK_ACTIVE         (*(volatile u8 *)(BANKSYM_bank_campaign + 1))
+#else
+#define BANK_ACTIVE         0
+#endif
 #if OPT_SCENARIO_BANKS && !defined(BANKS_SELF)
 #define bank_s1_x008_stat_pair          BANK_FN(bank_s1_x008_stat_pair)
 #define bank_s1_x008_tex_free           BANK_FN(bank_s1_x008_tex_free)
@@ -535,6 +542,13 @@ typedef struct {
  * (X012 x012_battle_deploy: S2's Dessheren is 0xB7), no class-119 stage pick and no action shown on another unit (X007
  * x007_pick_class119, x007_action_subject: S1/S2's Masked Mage is 119, S2's Hedva 0xA3) */
 #define BANK_BATTLE_S1S2    (BANK_BATTLE_READY && (BANK_BATTLE->flags & (BANK_BT_S1_RULES | BANK_BT_S2_RULES)))
+
+/* (22 Nov 2026, OPT_FIX_BANK_VOICES) the monsters of S1's and S2's battles that are a character in the combat scenes,
+ * of the four ids S3 gives X045's voice table and X014's party-model swap (0x70 White Dragon, 0x80 Edmund, 0x9C Marky,
+ * 0xA7 Produn): the character the monster id is, or -1 for no voice and no swap. S2: Produn (0xA7) only; S1: Spiriel
+ * (0x80) as character 0x35, her voice only (her model is S1's own). S3 and the Premium Disc (no battle block): all four.
+ * id: MON_ID of the unit (the 16-bit id with OPT_WIDE_MONSTER_IDS) */
+#define BANK_VOICE_CHR(id)  (BANK_BATTLE_S1 ? ((id) == 0x80 ? 0x35 : -1) : ((id) == 0xA7 ? 0x32 : -1))
 
 /* ---- the layer ------------------------------------------------------------------------------------------------- */
 

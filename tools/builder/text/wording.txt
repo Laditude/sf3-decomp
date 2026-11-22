@@ -529,6 +529,10 @@ item.pd-hud-face-cursor.summary	After the map cursor, the battle HUD shows the r
 item.pd-mode-select.description	Replaces the campaign list with a menu laid out like the Premium Disc's Mode Select: the three heroes' art for Scenarios 1 to 3, boxes for Gaiden Chapters, Synchronology and Challenge Battles below, and Options and Extras buttons. Placeholder: the artwork comes later.
 item.pd-mode-select.name	Premium Disc style menu
 item.pd-mode-select.summary	The campaign select in the style of the Premium Disc's Mode Select.
+item.pd-model-cases.changes	Fortress Gate cases by scenario, Premium Disc Kraken spacing
+item.pd-model-cases.description	The Fortress Gate's combat cases (no shadow, no fall) apply to Scenario 3's gate only, so the Premium Disc's Yasha, which uses the same slot, keeps its shadow and falls. On the Premium Disc the Dark Kraken and the Kraken's arm and leg are placed raised by their size, as there; Scenario 2's Kraken is unchanged. Jane's aura stays as in Scenario 3.
+item.pd-model-cases.name	Combat model cases by scenario
+item.pd-model-cases.summary	The Fortress Gate's special cases are Scenario 3's only; the Premium Disc's Kraken parts are raised by size.
 item.pd-party-status-nibbles.changes	Party units' status modifiers are reset between combats
 item.pd-party-status-nibbles.description	A party unit's record byte +0x9A (barrier and status modifiers) was never reset, so a modifier could last past the combat. The Premium Disc clears it for every party unit in the combat snapshot; the fix does the same (and, as the PD, applies no boss rule to party units).
 item.pd-party-status-nibbles.name	Status reset between combats
@@ -560,6 +564,10 @@ item.pd-turn-list-overflow.changes	The turn list no longer overflows its buffer 
 item.pd-turn-list-overflow.description	The battle's list of units (force, allied guests, end mark) lives in a 78-entry stack buffer and could run past it with a big force plus guests. The Premium Disc has 128 entries; the fix makes the same size.
 item.pd-turn-list-overflow.name	Turn list size
 item.pd-turn-list-overflow.summary	The turn list's buffer holds 128 entries instead of 78.
+item.pd-water-shadow.changes	No shadow on water on the Premium Disc's map
+item.pd-water-shadow.description	In Scenario 3 a character's shadow is hidden on map tiles of two kinds (1 and 14). The Premium Disc also hides it on water (kind 9). With this on, that applies on the Premium Disc's own map only; Scenario 3 and the others keep their own rule.
+item.pd-water-shadow.name	Shadows on water (Premium Disc)
+item.pd-water-shadow.summary	On the Premium Disc's map characters have no shadow on water.
 item.pd-yasha-boss-rule-fix.description	In the Premium Disc's Special Battle 2, one Yasha shares an id with Scenario 3's Fortress Gate, so it gets the boss rule (no knockback, fewer critical hits). With this fix it fights like the other Yasha.
 item.pd-yasha-boss-rule-fix.name	Premium Disc Yasha
 item.pd-yasha-boss-rule-fix.summary	A Yasha in Special Battle 2 no longer gets a boss's protection by mistake.
@@ -593,6 +601,10 @@ item.restored-friendships.summary	Adds friendships for specific elemental resist
 item.revised-soundtrack.description	The music allocation is changed.
 item.revised-soundtrack.name	Revised Soundtrack
 item.revised-soundtrack.summary	The music allocation is changed.
+item.s1s2-combat-voices.changes	The monster numbers of Scenario 3 stop speaking in Scenario 1 and 2
+item.s1s2-combat-voices.description	In Scenario 3 four monsters (the White Dragon, Edmund, Marky and Produn) speak with a party member's voice and are drawn with that member's model. In Scenario 1 and 2 those monster numbers are other monsters. The scenario's own list applies: Scenario 2 only Produn; Scenario 1 only Spiriel, with her own voice; the other monsters of those numbers are silent. Scenario 3 and the Premium Disc are unchanged.
+item.s1s2-combat-voices.name	Combat voices of S1 and S2
+item.s1s2-combat-voices.summary	Only the right monsters speak in S1 and S2 battles.
 item.save-list-faces-fix.changes	The save list's fifth column shows the right class tier of face for the 13th and 14th members
 item.save-list-faces-fix.description	The save list's fifth column takes the class tier from the 5th and 9th members for the 13th and 14th (X032 0x0608ACDC), so a promoted member can show an unpromoted face or the reverse. The fix uses their own.
 item.save-list-faces-fix.name	Save list faces
