@@ -1465,6 +1465,39 @@ from SF3Sync/sf3sync_banks_new18; `Work/banks/test/<tag>`; SYNTHETIC where a bas
   13's first run hung in its worker after frame 60,000 (the process busy, the game state sound: a replay from 60,500 and
   a rerun of the row both won at 61,319): a harness hiccup, not the image.
 
+### 13.13 The Definitive's title and Campaign select (22 Nov 2026: first version)
+
+The user's decisions: "new definitive title, using the s3 title as a placeholder for the art" (20 Nov, round 18); the
+Synchronology "its own entry, at the top" and the top window with the info window "yes, as it is currently" (20 Nov); Start
+game opens a StHA-style list, then Gabriel's room (14-15 Nov, `DECISIONS.md` "Campaigns, titles and films"; the layout is the
+15 Nov round 7 mockup, `campaign_select.html`).
+
+- **What exists**: the Standalones' own titles (13.3, `BANKS_OWN_TITLE`, `BANK_TITLE_SCENE`) boot a bank's own title scene;
+  the Definitive has no recipe yet (`recipes.py` has `definitive-s1`/`-s2`/`-s3` only), so no image carries more than S3
+  and one bank. The title of the all-in-one is S3's (scene 0, entry 1, X1OPMOV: film, "PRESS START BUTTON"), as the
+  placeholder, and Start leads on to scene 1 (X1DREAM, Gabriel's room).
+- **Where the list sits**: between the title's Start and Gabriel's room, inside the title scene, so no scene row, no
+  warp table and no change to the layer (15,520 of 15,600 bytes). `OPT_CAMPAIGN_SELECT` (`options.h`) makes X1OPMOV
+  (`decomp/s3/scenes/x1opmov.c`, the Start branch of `f_0605E194`) load the overlay from the disc file `CAMPSEL_FILE`
+  (`campsel.h`: the builder gives the id, as the specials block's, `-DCAMPSEL_FILE=id`) to 0x06078000 and call it; the
+  title goes on to Gabriel when it returns 1, and stays on the title when the player backs out (cancel).
+- **The overlay** (`decomp/s3/campsel.c`, built by `tools/decomp/campsel_build.py` as the Bestiary's is: linked at 0x06078000,
+  entry first, data block after the code, no state, 2,048 bytes): X003's windows, text and selection box. Three windows from
+  the mockup's geometry: the top (73, 1, 174 x 64; the chosen entry's name stands in for its art), the list (eight rows of 13
+  px, the engine's box cursor) and the info window (4, y, 312 x 40, two lines wrapped at the font's widths). Up and down move
+  (held: repeat; wraps), the confirm buttons and Start choose, cancel backs out. An entry that is not open is grey, its info
+  line says so, and choosing it sounds 0x202 and does nothing.
+- **The data block** (`campsel.h`): entries in the user's order (Synchronology, Scenario 1, 2, 3, Gaiden Chapters, Challenge
+  Battles, Options, Extras), each with open/closed, an action and three strings from `wording.xlsx` (`game.campaign.<entry>.name`,
+  `.info`, `.info_off`; `tools/builder/campsel_text.py`). `campsel_build.py --open scenario3,...` says what a disc can start.
+  The info texts are the user's own placeholders (15 Nov, `new-opening-menu`); the `.info_off` lines are drafts.
+- **The choice** is one byte, `CAMPSEL_CHOICE` 0x060FC440 (the first of the free run in `RAM_SLACK.md`): 0x10 + the bank whose
+  new game follows. Not wired yet beyond Scenario 3 (which needs nothing: Gabriel's room, the name entry and S3's
+  opening as always): for S1, S2 and the PD the new game must start the chosen bank, which needs (a) X002's new game
+  (export 10) to set a scene number per choice (0x1F1.. beyond the table) in place of 0x2B, (b) bank 0's file to hold a
+  `BANK_PORTAL_NEW_GAME` portal for each of those numbers (today `_BANK0.BIN` holds the one image's, 0x2B), and (c) the
+  Definitive's image, which does not exist yet. Open: nothing of this changes with the switch off.
+
 ## 14. Switches in the scenario builds (15 Nov 2026)
 
 `tools/decomp/switch_reach.py` prints the table below from `option_index.py` (which C tests each switch). The 54 switches of

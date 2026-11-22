@@ -1,6 +1,7 @@
 /* X1OPMOV.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "campsel.h"       /* OPT_CAMPAIGN_SELECT: Start opens the campaign list (decomp/s3/campsel.c) */
 #define f_0605E078 sc_opmov_0605E078   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 #define f_0605E144 sc_opmov_0605E144   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
@@ -53,6 +54,14 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
     do {
       bVar1 = ((*(volatile u16 *)0x060214AC) & 0x800) == 0;
       if (!bVar1) {
+        if (OPT_CAMPAIGN_SELECT && CAMPSEL_FILE) {   /* Start: the list of campaigns; backing out stays on the title */
+          s1st_file_load_wait(CAMPSEL_FILE,CAMPSEL_BASE);
+          if (!CALLF(CAMPSEL_BASE,s32,(void))()) {
+            s1st_wait_frames(1);
+            iVar2 = 0;
+            continue;
+          }
+        }
         *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 2;
         (*(volatile u32 *)0x0605FEA8) = 9999;
         return 0;

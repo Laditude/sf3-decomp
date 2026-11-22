@@ -690,6 +690,14 @@
  * four items back in their places, and what he found and held there is set aside (a found weapon or accessory where
  * the backup has one, as the reclaim moves it), as is the stash of one who got his back (+0x38-+0x43 of the backup:
  * what didn't fit at the reclaim). What is set aside goes into free item slots, the rest to HQ (x002_depot_add, as the
+/* The Campaign select (22 Nov 2026; user, 14-20 Nov: "Start game leads to a StHA-style campaign list ... then Gabriel's
+ * room", "Its own entry, at the top", "yes, as it is currently"; decomp/include/campsel.h, decomp/s3/campsel.c): the
+ * Definitive's title opens the list of campaigns when Start is pressed. The title scene (X1OPMOV) loads the overlay from
+ * the disc file CAMPSEL_FILE and calls it. Catalog core/campaigns/new-opening-menu (planned) */
+#ifndef OPT_CAMPAIGN_SELECT
+#define OPT_CAMPAIGN_SELECT 0
+#endif
+
  * victory slot sends the stash); an item HQ refuses (its count full) takes a free slot first, else it is left out: the
  * backup's own things never make way for a found one. One corner is left: the reclaim keeps the Saraband Key (0xE5) in
  * the bag and stashes one of the backup's items instead; held key, full bag and HQ refusing that item, it is left out.
