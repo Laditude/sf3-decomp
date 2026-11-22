@@ -1825,12 +1825,19 @@ ORIG(0x0608B984) void x014_cast(void)
     else {
         w = x014_event_first(m, MEMS16(0x0609D148), 6);
         lim = MEMS16(0x0609D160) == 30 ? 90 : 45;
+#if BANK_PD_COMBAT
+        if (MEMS16(m + 70) == 0x207F)   /* difference 37: Darksol's casts wait up to 90 frames (PD 0x0608BAD6) */
+            lim = 90;
+#endif
         if (w > lim)
             w = lim;
     }
     if (MEM16(MEM32(0x0609D144) + 12) && w <= 19)
         w = 20;
     s = MEMS16(0x0609D160);
+#if BANK_PD_COMBAT
+    if (s == 74 || s == 75) w = 0;      /* the PD's spells 0x4A and 0x4B wait none (PD 0x0608BB6A) */
+#endif
     if (s == 50) w = 0;
     if (s == 66) w = 0;
     if (s == 33) w = 0;
@@ -4159,6 +4166,17 @@ ORIG(0x06090468) u8 *x014_stage_of(s32 map)
     s32 *p = (s32 *)0x06099EDC;
     if (map == 0x20 && GS[0x102] == 2)
         map = 0x7CF;
+#if BANK_PD_COMBAT
+    if (map == 0x16A) {                 /* the Special Battles' map: by the battle number (game state +0x18) the PD's own */
+        u16 *t = (u16 *)0x06099F9C;    /* map 0x1131-0x113A (the pairs behind the stage records, pd_base.pd_stage_table) */
+        s32 i, bn = MEMS16(MEM32(0x0602A054) + 0x18);
+        for (i = 0; i < 10; i++)
+            if (t[2 * i] == bn) {
+                map = t[2 * i + 1];
+                break;
+            }
+    }
+#endif
     for (; p[0] != -1; p += 4)
         if (p[0] == map)
             return (u8 *)p;
@@ -8861,7 +8879,7 @@ ORIG(0x06098CC4) s32 x014_model_file(s32 id)
 /* export 75 */
 ORIG(0x06098D34) s32 x014_const_3B0(void)
 {
-    return 0x3B0;
+    return BANK_PD_COMBAT ? 0x3C0 : 0x3B0;
 }
 
 /* export 76: the monster models (files 0x353-0x424) */
@@ -8899,6 +8917,10 @@ ORIG(0x06098DBC) s32 x014_model_param(u8 *m, s32 a, s32 b)
     for (i = 0, e = (u8 *)0x0609AEAC; i <= 4; i++, e += 6)
         if ((MEMS16(e) == -1 || MEMS16(e) == key) && e[2] == (u32)a && (e[3] == 99 || e[3] == (u32)b))
             return MEMS16(e + 4);
+#if BANK_PD_COMBAT
+    if (a == 76)                        /* difference 38: the PD's sixth row {any, 76, any, 240}: spell 0x4C's staging */
+        return 240;
+#endif
     return 64;
 }
 
@@ -9001,15 +9023,24 @@ ORIG(0x06098EE0) s32 x014_model_scale_of(u8 *m)
 ORIG(0x06098F28) s32 x014_effect_slot(s32 k)
 {
     u32 b = (u8)k;
+#if BANK_PD_COMBAT
+    /* the PD's 78 (difference 38): its spells 74-77 take blocks 70, 65, 33 and 71 (the PD's EFFECT.BIN, pd_effects.py);
+     * the table's last four entries don't fit before S3's special table, so they are here */
+    if (!(k & 0x8000)) {
+        b %= 78;
+        return b < 74 ? ((s16 *)0x0609B0D0)[b] : (b == 74 ? 70 : b == 75 ? 65 : b == 76 ? 33 : 71);
+    }
+#else
     if (!(k & 0x8000))
         return ((s16 *)0x0609B0D0)[b % 74];
+#endif
     return ((s16 *)0x0609B164)[b % 37];
 }
 
 /* export 79 */
 ORIG(0x06098F94) s32 x014_const_74(void)
 {
-    return 74;
+    return BANK_PD_COMBAT ? 78 : 74;
 }
 
 /* export 85: a spell's or special's EFFECT.BIN slot is 38 */

@@ -139,7 +139,8 @@ SCENARIOS = {
                                scenes={'BANK_TITLE_SCENE': 0x0602C964, 'BANK_NEW_GAME_SCENE': 0x0602BBFC}),
                # the PD's behaviour the user chose for its content (20 Nov 2026, banks.h): differences 1 and 7; the
                # place names from 0x20B as the PD's text has them (pd_base.TEXT_OWN)
-               defines=['-DBANK_PD_MUSIC_PAUSE=1', '-DBANK_PD_IMPORT=1', '-DBANK_PLACE_MSG=0x20B']),
+               defines=['-DBANK_PD_MUSIC_PAUSE=1', '-DBANK_PD_IMPORT=1', '-DBANK_PD_COMBAT=1',
+                         '-DBANK_PLACE_MSG=0x20B']),
 }
 SCEN, SC = 'S1', SCENARIOS['S1']
 # The specials block (OPT_EXTENDED_SPECIALS, docs/EXTENDED_SPECIALS.md 3.5, phase 7; 16 Nov 2026): tools/data/
@@ -1608,6 +1609,19 @@ def pd_cue(which):
     return x5lib.cue(pd_disc(which)) if which != 'translated' else os.path.splitext(x5lib.DISCS['PD'])[0] + '.cue'
 
 
+def stage_files(which):
+    """{directory name: (id, the PD disc's file record)} of the PD's combat stage files X2ST401-410 (phase 3): they have
+    no S3 name, so they take S3-only places (pd_base.stage_places, which the PD-made X014's stage table names) under the
+    name _PG<PD id>.BIN"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import x5lib, pd_base
+    t = json.load(open(S3_NAMES, encoding='utf-8'))
+    s3 = {t['first_id'] + k: n for k, n in enumerate(t['names'])}
+    fl = {f['name']: f for f in x5lib.disc_files(pd_disc(which))[1]}
+    places = pd_base.stage_places(s3, set(fl))
+    return {f'_PG{fl[n]["dirindex"]:04X}.BIN': (i, fl[n]) for n, i in zip(pd_base.STAGE_FILES, places)}
+
+
 def standalone_plan(which):
     """({name: id} of every file the image holds that isn't the PD's own under one of S3's names: the port's files (but
     its bank data) in S3-only places, the layer and the bank file after them; [the S3-only ids reused]; {S3-only id:
@@ -1622,9 +1636,14 @@ def standalone_plan(which):
     files = sorted((n for n in names.values() if n != SC['bd']), key=lambda n: (not n.startswith('_PS'), n))
     places = [i for i in only if s3[i].startswith('X1')] + \
              [i for i in only if s3[i].startswith('X5') and s3[i] not in PD_KEEP_PLACEHOLDER]
+    stage = stage_files(which)                       # the PD's combat stages: the last 10 places (pd_base.stage_places)
+    places = [i for i in places if i not in {v[0] for v in stage.values()}]
     if len(files) > len(places): sys.exit(f'{len(files)} port files, {len(places)} S3-only scene and text places')
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
     ids.update(zip(files, places))
+    files = files + sorted(stage)
+    places = places[:len(files) - len(stage)] + [stage[n][0] for n in sorted(stage)]
+    ids.update({n: stage[n][0] for n in stage})
     reuse = places[:len(files)]
     holes = {i: s3[i] for i in only if i not in reuse}
     return ids, reuse, holes, s3, pd, FIRST_NEW + len(NEW_FILES)
@@ -1710,6 +1729,14 @@ def image_pd(a):
         if n in pdf: replace[n] = module_of(n); src[n] = 'our build (' + os.path.relpath(replace[n], WORK) + ')'
     for p in sorted(glob.glob(os.path.join(BANKS, OPT_OUT, 'pd_own', 'X*.BIN'))):   # the PD's own (relink, 17 Nov 2026)
         n = os.path.basename(p); replace[n] = p; src[n] = 'our build (' + os.path.relpath(p, WORK) + ')'
+    # EFFECT.BIN: the PD's 72 blocks with 1ST's addresses and a file id re-pointed (tools/decomp/pd_effects.py; the effect
+    # C is S3's code at S3's block layouts, so no switch rebuilds a block here: 9 of the blocks have changed code)
+    import pd_effects
+    eff = os.path.join(BANKS, 'effect_pd')
+    os.makedirs(eff, exist_ok=True)
+    data = pd_effects.make(os.path.join(eff, 'EFFECT.BIN'))
+    replace['EFFECT.BIN'] = os.path.join(eff, 'EFFECT.BIN')
+    src['EFFECT.BIN'] = 'our build (the PD blocks, ' + str(len(data) // pd_effects.BLOCK) + ', re-pointed: tools/decomp/pd_effects.py)'
     # the text banks under S3's names: the port's (S3's numbering; the PD's own are in the PD's), by the PD file id in
     # the port file's name (_PT<id>); 1ST loads X5SAMPLE at boot, X001's combat test X5BTL99
     by_id = {f['dirindex']: n for n, f in pdf.items()}
@@ -1725,10 +1752,18 @@ def image_pd(a):
     for n in NEW_FILES[1:]: add[n] = os.path.join(OUT_BANKS, n)
     scenes, missing = scene_files()
     scenes.update(link_scenes(scenes, rep))
+    stage = stage_files(a.base)
+    iso_pd = x5lib.disc_files(pd_disc(a.base))[0]
+    os.makedirs(os.path.join(BANKS, 'pd_stage'), exist_ok=True)
+    for n, (i, f) in stage.items():                  # the PD's combat stages (PD_STANDALONE.md 9.7), out of the PD disc
+        p = os.path.join(BANKS, 'pd_stage', n)
+        open(p, 'wb').write(iso_pd.read(f['lba'], f['size']))
+        add[n] = p; src[n] = 'the PD disc (' + f['name'] + ')'
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
     for n, p in add.items():
+        if n in stage: continue
         src[n] = ('our build (' + os.path.relpath(p, WORK) + ')' if n in scenes or n in NEW_FILES else
                   'generated (the port\'s)' if p.startswith(PORT) else 'our build (placeholder)')
     big = max((os.path.getsize(p), n) for n, p in list(replace.items()) + list(add.items())

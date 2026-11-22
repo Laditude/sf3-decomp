@@ -296,12 +296,60 @@ def make_one(name, r, pd, s3id_of_name, pdname):
     for a, n in r.get('code', ()):
         out[a:a + n] = (b'\x00\x0b\x00\x09' * (n // 4 + 1))[:n]
     base, pd_base = bases_of().get(name, 0x06004000), r.get('base', 0x06004000)
+    if name == 'X014.BIN': pd_stage_table(out, pd, base, pd_base, pdname, s3id_of_name)
     for op in CHOICES.get(name, ()):
         a = op[1] - base
         if op[0] == 'move': out[a:a + op[3]] = pd[op[2] - pd_base:op[2] - pd_base + op[3]]
         elif op[0] == 'fill': out[a:a + op[2]] = bytes([op[3]]) * op[2]
         else: out[a:a + op[2]] = op[3].to_bytes(op[2], 'big')
     return bytes(out)
+
+
+# ---- the PD's combat stages (phase 3, 22 Nov 2026; PD_STANDALONE.md 9.7) ------------------------------------------------
+# X014's stage table (S3: 45 records of 16 bytes {map, file id or pointer, +8 BTLENKEI entry, ...} at 0x06099EDC, ended
+# by a -1 word) is the PD's own 11 records: the default stage for map 0x16A (the Special Battles' map) and one per
+# battle 4401-4410 (map ids 0x1131-0x113A), with the PD's pairs {battle number, map} (10 halfword pairs, PD 0x0609A0A8)
+# that x014_stage_of turns the map 0x16A into. The 10 stage files X2ST401-410 are PD-only names: they take the last 10
+# of the S3-only places the port doesn't use (banks_build.standalone_plan reads the same list), so the records name
+# them by those ids. The pairs go behind the records. Both lie in the data after X014's code, which the relink keeps.
+STAGE_TABLE, STAGE_TABLE_END = 0x06099EDC, 0x06099EDC + 45 * 16 + 16
+STAGE_PD_TABLE, STAGE_PD_PAIRS = 0x0609A110, 0x0609A0A8
+STAGE_FILES = [f'X2ST{401 + k}.BIN' for k in range(10)]
+
+
+def stage_places(s3_names, pd_names):
+    """the S3-only places (ids) of the PD's stage files: the last 10 of the places banks_build.standalone_plan hands to the
+    port's files (S3-only X1 scene names, then X5 text names but X5JINMEI); {id: S3 name} and the PD's names given"""
+    only = [i for i, n in sorted(s3_names.items()) if n not in pd_names]
+    places = [i for i in only if s3_names[i].startswith('X1')] +              [i for i in only if s3_names[i].startswith('X5') and s3_names[i] != 'X5JINMEI.BIN']
+    return places[-len(STAGE_FILES):]
+
+
+def pd_stage_table(out, pd, base, pd_base, pdname, s3id_of_name):
+    t = json.load(open(S3_FILES))
+    s3_names = {t['first_id'] + k: n for k, n in enumerate(t['names'])}
+    new_id = {}
+    for n, i in zip(STAGE_FILES, stage_places(s3_names, set(pdname.values()))):
+        new_id[n] = i
+    def conv(v):                                 # a record's file id (PD's) -> ours; larger values are pointers
+        n = pdname.get(v)
+        if n in new_id: return new_id[n]
+        if n in s3id_of_name: return s3id_of_name[n]
+        sys.exit(f'X014 stage table: PD file id {v:#x} ({n}) has no place')
+    a = STAGE_TABLE - base
+    out[a:STAGE_TABLE_END - base] = bytes(STAGE_TABLE_END - STAGE_TABLE)
+    k = STAGE_PD_TABLE - pd_base
+    recs = []
+    while struct.unpack_from('>i', pd, k)[0] != -1:
+        w = list(struct.unpack_from('>4I', pd, k))
+        w[1] = conv(w[1]) if w[1] < 0x1000 else sys.exit('X014 stage table: a record names a pointer')
+        recs.append(w); k += 16
+    recs.append([0xFFFFFFFF, 0, 0, 0])
+    for j, w in enumerate(recs): struct.pack_into('>4I', out, a + 16 * j, *w)
+    pairs = STAGE_TABLE + 16 * len(recs)
+    out[pairs - base:pairs - base + 40] = pd[STAGE_PD_PAIRS - pd_base:STAGE_PD_PAIRS - pd_base + 40]
+    assert 16 * len(recs) + 40 <= STAGE_TABLE_END - STAGE_TABLE
+    return pairs
 
 
 def make(names, out):
