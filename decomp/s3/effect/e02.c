@@ -22,12 +22,205 @@
  * with its own variables at 0x06049050-0x060491EB inside the code area: an init at 0x06048D24, a shading pass
  * 0x06048D68, the lit-polygon draw 0x06048E28, a table copy to VDP1 0x06048E6E, setters 0x06048EC6, 0x06048ECC,
  * 0x06048F44, a table builder 0x06048F68), then "EFC-ERR" and the library 0x4C8 further on than in the other blocks.
- * Sega's library stays binary (as 1ST's): only 0x06048E28 is called (e02_trail_draw); the init is never called, so
- * its shading pass (when an object has normals at +20) writes into address 0 up (the BIOS ROM: ignored). */
+ * Only 0x06048E28 is called (e02_trail_draw); the init is never called, so its shading pass (when an object has
+ * normals at +20) writes into address 0 up (the BIOS ROM: ignored). All nine routines are C below (22 Nov 2026). */
 #include "effect.h"
 
-#define e02_sgl_put_lit     CALLF(0x06048E28, void, (u32, s32 *))  /* (SGL's library in the block, no C) an object drawn
-                                                                    * and, with normals at +20, Gouraud-lit */
+#define sgl_matrix_transpose CALLF(FN1ST(0x0600E8F0), void, (void))   /* (1ST's C: the matrix's rotation transposed) */
+
+/* ---- SGL's Gouraud extension in the block (0x06048D24-0x06049043): the hand-written SH-2's C, from the disassembly ----
+ * Written once for this block: 1ST's own real-time Gouraud library (0x06013224-0x060137BB) is another version of it
+ * (16-bit MAC, a 32-entry table through a mask; not the same code), so the two don't share a source. The variables lie
+ * inside the code area at 0x06049050 (the struct below; initial values zero, as the original's bytes); the original's
+ * `mova` makes their address. A normal's brightness is the dot product with the light (MAC.L, 64 bits; the C adds the
+ * same 64-bit products: the S bit's 48-bit saturation is not modelled, SR's S is 0 in the game). The light comes from
+ * the caller's matrix (e02_sgl_put_lit), the brightness 0-31 goes per normal to a byte table (the init's r7) and the
+ * 16-bit colours of each polygon's four points, looked up through the ramp, to the table at the init's r4 (copied to
+ * VDP1 later: e02_gour_flush; every call of it but the draw is dead code here). */
+typedef struct {
+    u32 dirty;                      /* 0x0604904C: the table at +124 changed (e02_gour_table; copied by e02_gour_flush) */
+    u32 base;                       /* +4: the table's first record's number (the init's r6) */
+    u8 *verts;                      /* +8: the colour table (8 bytes a point; the init's r4) */
+    u32 end;                        /* +12: base + the count */
+    u16 *ramp;                      /* +16: the brightness -> colour ramp in use (32 words) */
+    s8 *shade;                      /* +20: the brightness per normal (the init's r7) */
+    u32 hi;                         /* +24: the highest point's record seen since the last copy */
+    u32 lo;                         /* +28: the lowest (-1: none) */
+    s32 off[3];                     /* +32: the colour's lowest r, g, b of the ramps (e02_gour_floor) */
+    s32 light[3];                   /* +44: the light through the matrix (16.16) */
+    s32 pad;                        /* +56: unused */
+    u16 ramp0[32];                  /* +60 (0x06049088): the ramp the init makes (0x0421 a step) */
+    u16 table[128];                 /* +124 (0x060490C8): the 32 x 4 colours e02_gour_table makes (to VDP1 0x25C7FF00) */
+} E02Gour;
+#define E02G            ((E02Gour *)0x0604904C)      /* (the original's variables start at 0x06049050, its flag word just before) */
+
+ORIG(0x06048D24) void e02_gour_init(u32 verts, u32 count, u32 base, u32 shade)
+{
+    E02Gour *g = E02G;
+    u32 i;
+    u16 v;
+    if (MEM8(0x0600402C) != 1)
+        __asm__ volatile("trapa #9");
+    g->verts = (u8 *)verts;
+    g->base = base;
+    g->end = count + base;
+    g->shade = (s8 *)shade;
+    g->off[0] = g->off[1] = g->off[2] = 0;
+    g->hi = 0;
+    g->lo = (u32)-1;
+    g->ramp = g->ramp0;
+    for (i = 0, v = 0; i < 32; i++, v += 0x421)
+        g->ramp0[i] = v;
+}
+
+/* each normal's brightness (dot product with the light, 16.16 x 16.16 >> 16, negated: past +-1.0 clamped, else the
+ * 5 bits (value >> 12) + 16) to the byte table, then each lit polygon's four points' colours through the ramp */
+ORIG(0x06048D68) void e02_gour_shade(u8 *obj)
+{
+    E02Gour *g = E02G;
+    u32 n = F32(obj, 4);
+    const s32 *nr = (const s32 *)F32(obj, 20);
+    s8 *out = g->shade;
+    s32 d;
+    u32 acc, k;
+    u8 *face, *pt;
+    u16 *dst;
+    u32 lo, hi, i;
+    do {
+        acc = (u32)((unsigned long long)((long long)g->light[0] * nr[0] + (long long)g->light[1] * nr[1] + (long long)g->light[2] * nr[2]) >> 16);
+        d = -(s32)acc;
+        nr += 3;
+        if (d >= 0x10000)
+            *out = 31;
+        else if (d <= -0x10000)
+            *out = 0;
+        else
+            *out = (s8)(((u32)d >> 12) + 16) & 31;
+        out++;
+    } while (--n);
+    n = F32(obj, 12);
+    face = (u8 *)F32(obj, 8);
+    pt = (u8 *)F32(obj, 16);
+    lo = g->lo;
+    hi = g->hi;
+    do {
+        if (pt[1] & 0x80) {
+            i = FU16(pt, 8) - g->base;
+            if (i < lo)
+                lo = i;
+            if (i > hi)
+                hi = i;
+            dst = (u16 *)(g->verts + i * 8);
+            for (k = 0; k < 4; k++)
+                dst[k] = g->ramp[g->shade[F16(face, 12 + 2 * k)]];
+        }
+        face += 20;
+        pt += 12;
+    } while (--n);
+    g->hi = hi;
+    g->lo = lo;
+}
+
+/* an object drawn (SGL's queue) and, with normals (+20), lit: the light is the vector m through the matrix's
+ * transpose, the brightness and colours made (e02_gour_shade) */
+ORIG(0x06048E28) void e02_sgl_put_lit(u32 obj, s32 *m)
+{
+    sgl_cmd_queue_obj(obj);
+    if (F32(obj, 20)) {
+        s1st_15620();
+        sgl_matrix_transpose();
+        sgl_matrix_apply(m, E02G->light);
+        e02_gour_shade((u8 *)obj);
+        s1st_15650();
+    }
+}
+
+/* the colour records changed since the last copy (lo..hi) to VDP1's table (SCU DMA), then the 32 x 4 table to
+ * VDP1 0x25C7FF00 if it was made (e02_gour_table) */
+ORIG(0x06048E6E) void e02_gour_flush(void)
+{
+    E02Gour *g = E02G;
+    u32 lo = g->lo, bytes = (g->hi - lo + 1) << 3;
+    if (lo != (u32)-1) {
+        g->hi = 0;
+        g->lo = (u32)-1;
+        lo <<= 3;
+        sgl_scu_copy((g->base << 3) + lo + 0x25C00000, (u32)g->verts + lo, bytes);
+    }
+    if (g->dirty & 1) {
+        sgl_scu_copy(0x25C7FF00, (u32)g->table, 0x100);
+        g->dirty = 0;
+    }
+}
+
+ORIG(0x06048EC6) void e02_gour_set_ramp(u16 *ramp)
+{
+    E02G->ramp = ramp;
+}
+
+/* the ramp in use (the init's ramp0) made for a colour: 32 steps of (i - the colour's r, g, b complement), each kept
+ * to the floors e02_gour_floor set, as a 15-bit colour */
+ORIG(0x06048ECC) void e02_gour_ramp_make(u32 c)
+{
+    E02Gour *g = E02G;
+    s32 r = 31 - (c & 31), gg = 31 - ((c >> 5) & 31), b = 31 - ((c >> 10) & 31);
+    s32 o0 = g->off[0], o1 = g->off[1], o2 = g->off[2];
+    s32 i, x, y, z;
+    g->ramp = g->ramp0;
+    for (i = 0; i < 32; i++) {
+        x = i - r;
+        if (x < o0)
+            x = o0;
+        y = i - gg;
+        if (y < o1)
+            y = o1;
+        z = i - b;
+        if (z < o2)
+            z = o2;
+        g->ramp0[i] = (u16)((u32)x | (u32)y << 5 | (u32)z << 10);
+    }
+}
+
+/* the floors of the ramps: a colour's r, g, b */
+ORIG(0x06048F44) void e02_gour_floor(u32 c)
+{
+    E02Gour *g = E02G;
+    g->off[0] = c & 31;
+    g->off[1] = (c >> 5) & 31;
+    g->off[2] = (c >> 10) & 31;
+}
+
+/* the 32 x 32 tables of the Gouraud colour (SGL's table at GBR+100, three planes of 0x400 bytes, rows a = -16..15 of
+ * 32 steps b): each channel b - (the colour's complement) + a within its floor and 31; then the row a = 0's 32
+ * colours, four times each, in g->table (VDP1's gouraud table). (The original makes the three channels together; the
+ * planes one after the other make the same bytes and fit its slot.) */
+ORIG(0x06048F68) void e02_gour_table(u32 c)
+{
+    E02Gour *g = E02G;
+    u8 *t = (u8 *)MEM32(0x060FFC64);
+    u16 *tab = g->table;
+    s32 ch, i, x;
+    u16 p;
+    for (ch = 0; ch < 3; ch++, c >>= 5) {
+        s32 comp = 31 - (c & 31), fl = g->off[ch];
+        for (i = 0; i < 0x400; i++) {
+            x = (i & 31) + (i >> 5) - 16 - comp;
+            if (x < fl)
+                x = fl;
+            if (x > 31)
+                x = 31;
+            t[ch * 0x400 + i] = x;
+        }
+    }
+    for (i = 0; i < 32; i++) {
+        p = (u16)(t[512 + i] | t[0x400 + 512 + i] << 5 | t[0x800 + 512 + i] << 10);
+        *tab++ = p;
+        *tab++ = p;
+        *tab++ = p;
+        *tab++ = p;
+    }
+    g->dirty = 1;
+}
 
 typedef struct {
     s32 skin_every;                 /* 0x0604C168: every n-th quad textured (1) */

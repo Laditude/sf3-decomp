@@ -495,6 +495,12 @@ def build(blocks, report=True):
         held += [f'{block} {r.split()[0]} C {r.split()[4]} slot {r.split()[2]}' for r in rep[1:] if '-> kept original' in r]
         moved += sum('-> moved' in r for r in rep[1:])
         print(rep[0])
+        if block in DEAD:                                          # the dead range zeroed (DEAD above)
+            lo, hi = DEAD[block]
+            pth = os.path.join(OUT, block + '.BIN')
+            data = bytearray(open(pth, 'rb').read())
+            data[lo - BASE:hi - BASE] = bytes(hi - lo)
+            open(pth, 'wb').write(data)
     print(f'{n} blocks built, {done} functions in C, {moved} moved within their block, {len(held)} kept original'
           + (':' if held else ''))
     for o in held[:40]: print('  ' + o)
@@ -645,17 +651,15 @@ def audit(blocks, data=False):
 RUNTIME = [('E06', 0x0604CC68)]
 # Sega's library code left binary the same way (no Sega library code in C): block 2's SGL Gouraud extension
 # (hand-written SH-2 with its data inside the code, 0x06048D68-0x06049033; e02.c calls 0x06048E28 by address)
-RUNTIME += [('E02', a) for a in (0x06048D68, 0x06048E28, 0x06048E6E, 0x06048EC6, 0x06048ECC, 0x06048F44, 0x06048F68)]
-# and block 27's software floating point (GCC's fp-bit: pack_d, unpack_d, _fpadd_parts, __adddf3, __muldf3,
-# __floatsidf, __fixdfsi, ...: 47 functions calling only each other, ef_lshr and 1ST's shift helper; e27.c's one use,
-# the Geyser's throw speed on constants, is its constant)
-RUNTIME += [('E27', a) for a in (
-    0x0604C6B8, 0x0604C830, 0x0604C91C, 0x0604CAF8, 0x0604CB58, 0x0604CBDC, 0x0604CF80, 0x0604CFE8, 0x0604D140,
-    0x0604D1A0, 0x0604D290, 0x0604D2D8, 0x0604D338, 0x0604D398, 0x0604D3FC, 0x0604D460, 0x0604D4C0, 0x0604D528,
-    0x0604D5B4, 0x0604D644, 0x0604D67C, 0x0604D6AC, 0x0604D6FC, 0x0604D778, 0x0604D844, 0x0604D914, 0x0604D9B8,
-    0x0604DB04, 0x0604DB58, 0x0604DBB0, 0x0604DCFC, 0x0604DD50, 0x0604DE14, 0x0604DE68, 0x0604DF40, 0x0604DF84,
-    0x0604DFE0, 0x0604E03C, 0x0604E09C, 0x0604E0FC, 0x0604E158, 0x0604E1B8, 0x0604E228, 0x0604E2B0, 0x0604E2E4,
-    0x0604E308, 0x0604E35C)]
+RUNTIME += []
+# Block 27's software floating point (GCC's fp-bit and dp-bit with the 64-bit and multiply helpers: pack_d, unpack_d,
+# _fpadd_parts, __adddf3, __muldf3, __floatsidf, __fixdfsi, ..., 47 functions, 0x0604C6B8-0x0604E37E) is DEAD in the C build:
+# the Geyser's throw (0x0604BB80, in C) was the only caller, with constants whose result the C writes as one number
+# (e27.c E27_FLY_V); no other word of the block points into the range (22 Nov 2026: every 4-aligned word of the used area
+# searched). The toolchain's libgcc is not a drop-in (emu/softfloat_test.py: other zero signs, NaN bits, denormal rounding,
+# infinity to int), so the range is left out of the built block (zeros) instead of being kept as the disc's machine code or
+# rewritten for no caller. cover counts it as 'dead'.
+DEAD = {'E27': (0x0604C6B8, 0x0604E380)}
 
 
 def block_sigs(bl, lib):
@@ -667,7 +671,7 @@ def cover(blocks):
     """per block and in all: functions and code bytes linked to the library, the block's own C, library copies left
     original, the rest -> OUT/cover.txt"""
     bl, lib = Blocks(), Library()
-    kinds = ('lib', 'own', 'rt', 'kept', 'none')
+    kinds = ('lib', 'own', 'rt', 'dead', 'kept', 'none')
     total = {k: [0, 0] for k in kinds}
     rows = []
     sigs = block_sigs(bl, lib)
@@ -678,8 +682,9 @@ def cover(blocks):
         own = own_addresses(block)
         per = {k: [0, 0] for k in kinds}
         for a, f in bl.funcs[block].items():
-            k = ('lib' if a in linked else 'own' if a in own or a - 2 in own else 'rt' if f['sig'] in rt else 'kept' if f['sig'] in sigs
-                 else 'none')
+            dead = DEAD.get(block)
+            k = ('lib' if a in linked else 'own' if a in own or a - 2 in own else 'dead' if dead and dead[0] <= a < dead[1]
+                 else 'rt' if f['sig'] in rt else 'kept' if f['sig'] in sigs else 'none')
             per[k][0] += 1; per[k][1] += f['size']
         for k in kinds:
             total[k][0] += per[k][0]; total[k][1] += per[k][1]
@@ -690,8 +695,8 @@ def cover(blocks):
     done = [b for b, per, p in rows if not per['kept'][0] and not per['none'][0]]
     summary = (f'EFFECT.BIN: {len(rows)} blocks, {nf} functions ({nb} code bytes); in C {total["lib"][0] + total["own"][0]} '
                f'({inc} bytes, {100 * inc / max(nb, 1):.1f}%): library {total["lib"][0]}, own {total["own"][0]}; the '
-               f'compiler runtime (+ block 27\'s soft float) and block 2\'s SGL code {total["rt"][0]} '
-               f'({total["rt"][1]} bytes); left original: '
+               f'compiler runtime (the shift helper) {total["rt"][0]} ({total["rt"][1]} bytes); dead code left out (block '
+               f'27\'s soft float) {total["dead"][0]} ({total["dead"][1]} bytes); left original: '
                f'library copies {total["kept"][0]}, the rest {total["none"][0]} ({total["none"][1]} bytes); '
                f'blocks wholly in C (but those): {len(done)} ({" ".join(done)})')
     out = [summary, ''] + [f'{b}  {fmt(per)}' + (f'  ({p} problems)' if p else '') for b, per, p in rows]
