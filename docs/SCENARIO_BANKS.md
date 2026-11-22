@@ -1995,3 +1995,54 @@ Tweaks".
 2. **Which value the Definitive takes:** off (the ported ids are unique already), 1 (frees 340 B of the layer), or 2
    (per-bank rounds, 60 B more than off; nothing reads the rounds today).
 3. The catalog item (an auto Extension, `adds: battles`) waits for 1 and 2.
+
+## 16. Engine cases by scenario (22 Nov 2026, round 19)
+
+The user's answers on the voices list and the PD differences 11 and 34 (`DECISIONS.md`, round 19) are three switches that
+read the active bank. The tests are `BANK_BATTLE_S1`, `BANK_BATTLE_S2` (the battle block's flags in X007's build,
+section 13.8: present in a battle of S1 or S2 only, so S3 and the Premium Disc have none) and `BANK_ACTIVE` (banks.h: the
+layer's byte `bank_campaign.bank`, read from another module through `banks_map.h`; 0 with the layer off). Each is off in the
+Base build, which is byte-identical (X005, X014, X045 built with the base preset, code and overflow, equal to HEAD's).
+
+### 16.1 `FIX_BANK_VOICES`: the combat voices and the party-model swap by scenario
+
+X045 `x045_voice_id` (0x060A024C) turns a monster's id (record +0x78; the 16-bit id with `WIDE_MONSTER_IDS`) 0x70, 0x80,
+0x9C or 0xA7 into the voice table key 0x2070, 0x2080, 0x209C or 0x20A7 (S3's White Dragon, Edmund, Marky, Produn);
+X014 `x014_model_of_unit` (0x06098AC8) draws the models 0x2070, 0x2080, 0x209C and 0x20A7 as the party models of characters
+0x2F, 0x2A, 0x38 and 0x32 (0x2F4, 0x2A4, 0x384, 0x324). The list per scenario (banks.h `BANK_VOICE_CHR`):
+
+| Scenario | Voice | Party model |
+|---|---|---|
+| S3, the Premium Disc | the four, as now | the four, as now |
+| S2 | Produn (0xA7) | Produn |
+| S1 | Spiriel (0x80) as character 0x35 (the voice id 0x10035: a key past 0xFFFF is a character's, and `x045_action` / `x045_special` take it as the row key 0x35, S3's tables have her clips) | none (her model is S1's own) |
+| S1 and S2, the others of the four (Baby Dragon 0x70, Crewart Leader 0x9C) | none (-1) | none |
+
+The Premium Disc's battle bank has no battle block yet (PD_STANDALONE.md phase 4), so it takes the S3 branch: the four.
+Tested (`emu/bank_voices_test.py`, funcdiff's runner, off build against on): S3 and PD the four; S2 0xA7 only;
+S1 0x80 as 0x10035; every other monster id returns its model, in all four. Not run on a captured S1 or S2 battle: the
+models are checked only as the switch-on build of X014 (248 bytes, a slot of 200: it moves in a packed build).
+
+**Boss voice keys against S1/S2 combat models** (the recheck the user asked for). S3's tables key 37 ids of 0x2000 + a
+model directly (0x203F, 0x2055-0x20B8). The banks' monster-to-model pairs (X014 table, `_SB0000.BIN` and `_2B0000.BIN`)
+send some S1/S2 monsters to S3 models that have such rows, so those monsters speak with S3's boss clips; the switch
+leaves them alone (they were not on the user's list):
+S1 monster 0x6D (model 0x6C: key 0x206C) and monster 0x82 (model 0x75: key 0x2075); S2 monster 0x73 (model 0x59:
+0x2059), 0xB7 (model 0x99: 0x2099, Dessheren) and 0xB9 (model 0xB2: 0x20B2). **Open for the user:** are those the right
+clips for them, or silent?
+
+### 16.2 `PD_WATER_SHADOW`: difference 11
+
+X005 `x005_vm_task` (0x0603E2C8) hides an object's shadow (+92 bit 6) on map terrain 1 and 14 (S3). With the switch,
+terrain 9 (water) does too when `BANK_ACTIVE == BANK_PD` (the Premium Disc's own map, PD_MAP.MPD, is its bank's; S3
+and the others are unchanged). The PD Standalone boots into bank 3, so it has the rule; the Definitive's PD campaign too.
+
+### 16.3 `PD_MODEL_CASES`: difference 34
+
+X014 `x014_model_step` (0x06094A10) and `x014_fall_start` (0x06097DBC): the Fortress Gate's cases (model 0x20B9: shadow flag
++0x103 cleared, no fall) apply only to S3's bank (`!OPT_SCENARIO_BANKS || BANK_ACTIVE == BANK_S3`), so the PD's slot
+0xB9, Yasha, keeps a shadow and falls (the PD's own X014 dropped both cases; in S1 and S2 the id is another model too).
+In the PD's bank the models 0x20A4 (Dark Kraken), 0x2049 and 0x204A (the Kraken Leg and Arm) get `+0x10D = 1` (raised by
+size), as the PD's X014 does (read from the PD's `Work/PD/X014.BIN` at 0x06095544: three more compares beside S3's
+0x2034, 0x2035, 0x2066 and classes 37 and 51). S2's Kraken keeps S3's behaviour. Jane's aura (0x2090 with flag 0x285
+clear) is unchanged, S3's.

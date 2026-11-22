@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "pd-water-shadow",
+  "kind": "mod",
+  "status": "available",
+  "order": 82,
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "PD_WATER_SHADOW"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "PD_WATER_SHADOW",
+    "badge": "Premium Disc"
+  },
+  "x-decided": "22 Nov 2026 (the user, round 19, difference 11): \"1a - agreed. I don't need to see a comparison, it's fine\". Scenario 3 keeps its rule everywhere; the Premium Disc's own map also hides the shadow on water.",
+  "x-built": "22 Nov 2026: X005 x005_vm_task, terrain 9 hides the shadow when the active scenario is the Premium Disc."
+}

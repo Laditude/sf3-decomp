@@ -4,6 +4,7 @@
  * the code (0x060A0018-0x060A05C8), small tables for a few characters and models, then the action table (0x060A0660,
  * 321 rows) and the special table (0x060A1068, 206 rows). 8 functions, all in C. */
 #include "sf3.h"
+#include "banks.h"         /* OPT_FIX_BANK_VOICES: the active bank's monster list (bank_monster_chr) */
 
 #define NO_BIT_TESTS        __attribute__((optimize("no-bit-tests")))   /* a set of values tested as such (GCC's bit
                                                        test needs libgcc's __lshrsi3_r0, not linked; as x005.c) */
@@ -118,6 +119,22 @@ ORIG(0x060A024C) s32 x045_voice_id(s32 unit, s32 model)
     return model;
 }
 
+#if OPT_FIX_BANK_VOICES
+/* (22 Nov 2026) S1's and S2's battles (banks.h BANK_VOICE_CHR): of the monsters x045_voice_id keys, the bank's list only; the
+ * others have no voice (-1), S1's Spiriel speaks as character 0x35 (a key past 0xFFFF marks a character's, not a model's).
+ * Beside x045_voice_id, not in it: that function (92 bytes, a slot of 84) stays the original's code in a packed build, which
+ * a function carrying an option can't. unit, v: the call's, and x045_voice_id's answer */
+static inline __attribute__((always_inline)) s32 x045_bank_key(s32 unit, s32 v)
+{
+    s32 m;
+    if (!BANK_BATTLE_S1S2 || !(unit & 0x80)) return v;
+    m = MON_ID(x002_record(unit));
+    if (m != 0x70 && m != 0x80 && m != 0x9C && m != 0xA7) return v;
+    m = BANK_VOICE_CHR(m);
+    return m < 0 ? -1 : m == 0x35 ? 0x10035 : v;
+}
+#endif
+
 /* export 0: an action's clip (action 0 an attack, else the spell or item; anim the side's animation) into *a and *b
  * (-1 and 0: none): characters 14, 38 and 58 and models 0x203F, 0x2090 and 0x208D-0x208F first, then the action
  * table by the unit's id (a model below 0x2000 and no monster override: the unit itself). Action rows 0x3DD-0x3E5 are
@@ -136,7 +153,14 @@ ORIG(0x060A02A0) void x045_action(s32 unit, s32 action, s32 anim, s32 *a, s32 *b
     x045_model_208D(unit, a, b, *(s16 *)(MEM32(X014_SIDE_PTR) + 68));
     if (*a != -1) return;
     v = x045_voice_id(unit, x014_model(unit));
+#if OPT_FIX_BANK_VOICES
+    v = x045_bank_key(unit, v);
+#endif
     if (v == -1) return;
+#if OPT_FIX_BANK_VOICES
+    if (v & 0x10000) v &= 0xFFFF;                        /* a character's key (S1's Spiriel) */
+    else
+#endif
     if (v <= 0x1FFF) v = unit;
     for (i = 0, row = ACTIONS; i <= 0x140; i++, row += 4) {
         if (row[0] != v) continue;
@@ -181,7 +205,14 @@ NO_BIT_TESTS ORIG(0x060A0468) void x045_special(s32 unit, s32 sp, s32 n, s32 *a,
     x045_random_voice(unit, a, b);
     if (*a != -1) return;
     v = x045_voice_id(unit, x014_model(unit));
+#if OPT_FIX_BANK_VOICES
+    v = x045_bank_key(unit, v);
+#endif
     if (v == -1) return;
+#if OPT_FIX_BANK_VOICES
+    if (v & 0x10000) v &= 0xFFFF;                        /* a character's key (S1's Spiriel) */
+    else
+#endif
     if (v <= 0x1FFF) v = unit;
     for (i = 0, row = SPECIALS; i <= 0xCD; i++, row += 8) {
         if (*(s16 *)row != v) continue;

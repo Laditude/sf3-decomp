@@ -6618,8 +6618,18 @@ ORIG(0x06094A10) void x014_model_step(void)
             m[0x103] = 0;
         if (MEMS16(m + 70) == 0x20A2)
             m[0x103] = 0;
+#if OPT_PD_MODEL_CASES
+        /* difference 34: the Fortress Gate's case (model 0x20B9) is S3's only (the PD's slot 0xB9 is Yasha, whose shadow
+         * stays); Dark Kraken (0x20A4) and the Kraken Leg and Arm (0x2049, 0x204A) are raised (+0x10D) on the PD's own */
+        if (MEMS16(m + 70) == 0x20B9 && (!OPT_SCENARIO_BANKS || BANK_ACTIVE == BANK_S3))
+            m[0x103] = 0;
+        if (OPT_SCENARIO_BANKS && BANK_ACTIVE == BANK_PD &&
+            (MEMS16(m + 70) == 0x20A4 || MEMS16(m + 70) == 0x2049 || MEMS16(m + 70) == 0x204A))
+            m[0x10D] = 1;
+#else
         if (MEMS16(m + 70) == 0x20B9)
             m[0x103] = 0;
+#endif
         if (MEMS16(m + 68) == 37)
             m[0x10D] = 1;
         if (MEMS16(m + 68) == 51)
@@ -8021,8 +8031,14 @@ ORIG(0x06097DBC) u8 *x014_fall_start(u8 *m)
     u8 *fx;
     if (!m || m[0x1A5])
         return 0;
+#if OPT_PD_MODEL_CASES
+    if (MEMS16(m + 70) == 0x203F || MEMS16(m + 70) == 0x2091 ||
+        (MEMS16(m + 70) == 0x20B9 && (!OPT_SCENARIO_BANKS || BANK_ACTIVE == BANK_S3)))    /* S3's gate only */
+        return 0;
+#else
     if (MEMS16(m + 70) == 0x203F || MEMS16(m + 70) == 0x2091 || MEMS16(m + 70) == 0x20B9)
         return 0;
+#endif
     fx = x014_fx_attach(m, 0x06097C44);
     if (fx) {
         m[0x100] = 0;
@@ -8694,6 +8710,11 @@ ORIG(0x06098AC8) s32 x014_model_of_unit(s32 unit)
     if (id >= x014_monster_models())
         id = 0;
     id |= 0x2000;
+#if OPT_FIX_BANK_VOICES
+    /* S1's and S2's battles: only the bank's list is drawn as a party model (banks.h BANK_VOICE_CHR: S2's Produn) */
+    if (BANK_BATTLE_S1S2 && (BANK_BATTLE_S1 || MON_ID(s3_unit_record(unit)) != 0xA7))
+        return id;
+#endif
     if (id == 0x2070)
         id = 0x2F4;
     if (id == 0x2080)

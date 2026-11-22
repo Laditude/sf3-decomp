@@ -1290,7 +1290,12 @@ ORIG(0x0603E2C8) void x005_vm_task(void)
         MEM32(o + 20) = pz;
         if (!(o[98] & 2)) {
             k = MEMS16(MAP_ATTR + (((pz / 0x200000) & 63) * 64 + ((px / 0x200000) & 63)) * 2) & 15;
+#if OPT_PD_WATER_SHADOW
+            /* the Premium Disc's own map (its bank): terrain 9 (water) hides the shadow too (difference 11) */
+            if (k == 1 || k == 14 || (k == 9 && OPT_SCENARIO_BANKS && BANK_ACTIVE == BANK_PD))
+#else
             if (k == 1 || k == 14)
+#endif
                 o[92] = o[92] | 0x40;
             else
                 o[92] = o[92] & 0xBF;

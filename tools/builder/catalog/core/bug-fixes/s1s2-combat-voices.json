@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "s1s2-combat-voices",
+  "kind": "mod",
+  "status": "available",
+  "order": 81,
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_BANK_VOICES"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_BANK_VOICES"
+  },
+  "x-decided": "22 Nov 2026 (the user, round 19, the voices list): S3 and the Premium Disc keep the four (White Dragon, Edmund, Marky, Produn); S2: Produn only; S1: Spiriel speaks as Spiriel (character 0x35); S1/S2 Baby Dragon and S2 Crewart Leader no voice; the party-model swap by the same list.",
+  "x-built": "22 Nov 2026: X045 x045_voice_id and X014 x014_model_of_unit read the active bank list (banks.h BANK_VOICE_CHR)."
+}

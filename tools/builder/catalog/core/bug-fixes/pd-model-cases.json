@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "pd-model-cases",
+  "kind": "mod",
+  "status": "available",
+  "order": 83,
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "PD_MODEL_CASES"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "PD_MODEL_CASES",
+    "badge": "Premium Disc"
+  },
+  "x-decided": "22 Nov 2026 (the user, round 19, difference 34): Jane's aura stays as S3; the Fortress Gate cases only for S3's gate (the PD's slot 0xB9 is Yasha: keeps a shadow and falls); the Kraken spacing in the PD's content, S2's Kraken keeps its S2/S3 behaviour.",
+  "x-built": "22 Nov 2026: X014 x014_model_step and x014_fall_start, by the active scenario."
+}

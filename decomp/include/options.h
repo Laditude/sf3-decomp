@@ -76,6 +76,34 @@
 #define OPT_BANK_BATTLES 0
 #endif
 
+/* X005 0x0603E2C8 (x005_vm_task, the object's shadow): on the Premium Disc's own map (its scenario bank, PD_MAP.MPD) a
+ * map tile of terrain 9 (water) also hides the object's shadow (+92 bit 6), as the PD's own X005 does; S3 hides it on
+ * terrain 1 and 14 only and keeps that everywhere else. Needs OPT_SCENARIO_BANKS to tell the bank. PD difference 11, the
+ * user, 22 Nov 2026 (round 19): "1a - agreed". Definitive */
+#ifndef OPT_PD_WATER_SHADOW
+#define OPT_PD_WATER_SHADOW 0
+#endif
+
+/* X014 0x06094A10 (x014_model_step) and 0x06097DBC (x014_fall_start), PD difference 34 (the user, 22 Nov 2026, round 19):
+ * the Fortress Gate's cases (model 0x20B9: no shadow flag +0x103, no fall) apply to S3's own scenario only, as the PD's
+ * slot 0xB9 is Yasha, who keeps a shadow and falls; on the PD's own scenario the models 0x20A4 (Dark Kraken), 0x2049
+ * and 0x204A (the Kraken Leg and Arm) are raised by size (+0x10D = 1), as the PD's X014 does; S2's Kraken is unchanged.
+ * Jane's aura stays S3's. Needs OPT_SCENARIO_BANKS to tell the scenario. Definitive */
+#ifndef OPT_PD_MODEL_CASES
+#define OPT_PD_MODEL_CASES 0
+#endif
+
+/* Combat voices and party-model swaps by scenario (with OPT_SCENARIO_BANKS; docs/SCENARIO_BANKS.md section 16.1): X045
+ * 0x060A024C (x045_voice_id) maps the monster ids 0x70, 0x80, 0x9C and 0xA7 to the voice table ids 0x2070, 0x2080, 0x209C
+ * and 0x20A7 (S3's White Dragon, Edmund, Marky and Produn), and X014 0x06098AC8 (x014_model_of_unit) draws their models as
+ * characters 0x2F, 0x2A, 0x38 and 0x32's party models. In S1's and S2's battles those ids are other monsters, so the list
+ * is the bank's (banks.h bank_monster_chr): S3 and the Premium Disc the four; S2 Produn (0xA7) only; S1 Spiriel (0x80)
+ * speaking as character 0x35; S1's and S2's other three: no voice, no swap. With WIDE_MONSTER_IDS the list keys on the
+ * 16-bit id. The user, 22 Nov 2026 (round 19). Definitive, on by default (a bug fix) */
+#ifndef OPT_FIX_BANK_VOICES
+#define OPT_FIX_BANK_VOICES 0
+#endif
+
 /* X002 0x0602AB00 (x002_recompute): item trait 20 (counter bonus) adds its value to record +0xAB, as trait 19 does to
  * +0xAA (critical). The original has no case for trait 20, so every "Counter +N" item (44 in S3, S1's Spark Blade and
  * Pulsar Shot) does nothing; the counter roll (X013 0x06082DDC) reads +0xAB. No item value changes. BUGS_AND_FIXES §1
