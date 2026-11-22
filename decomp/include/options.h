@@ -93,6 +93,16 @@
 #define OPT_PD_MODEL_CASES 0
 #endif
 
+/* X033 0x0607807C (x033_new_game), PD difference 43 follow-up (the user, 22 Nov 2026, round 20: "Use the default
+ * promotion path / Jane level 10 also / As a switch"): in the Premium Disc's own scenario (the active bank is the PD's)
+ * every start row of the new game's force is set to the character's second promotion at level 10 instead of the
+ * row's class and level: the default path is the character's class row at class 0x48 or more (the PD has one a
+ * character), Jane (row 59, class 0x6B, level 14) included. Needs OPT_SCENARIO_BANKS to tell the scenario. On by
+ * default where the Premium Disc is (catalog item pd-start-promoted; docs/PD_STANDALONE.md section 9.8) */
+#ifndef OPT_PD_START_PROMOTED
+#define OPT_PD_START_PROMOTED 0
+#endif
+
 /* Combat voices and party-model swaps by scenario (with OPT_SCENARIO_BANKS; docs/SCENARIO_BANKS.md section 16.1): X045
  * 0x060A024C (x045_voice_id) maps the monster ids 0x70, 0x80, 0x9C and 0xA7 to the voice table ids 0x2070, 0x2080, 0x209C
  * and 0x20A7 (S3's White Dragon, Edmund, Marky and Produn), and X014 0x06098AC8 (x014_model_of_unit) draws their models as

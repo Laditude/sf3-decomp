@@ -1,0 +1,23 @@
+{
+  "format": 2,
+  "id": "pd-start-promoted",
+  "kind": "mod",
+  "status": "available",
+  "order": 41,
+  "discs": [
+    "S3"
+  ],
+  "applies_to": [
+    "PD"
+  ],
+  "switches": [
+    "PD_START_PROMOTED"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "PD_START_PROMOTED",
+    "badge": "Premium Disc"
+  },
+  "x-decided": "22 Nov 2026 (the user, round 20, difference 43 follow-up): \"Use the default promotion path / Jane level 10 also / As a switch\". On by default wherever the Premium Disc is (Core's unlocked quality of life: the Premium Disc Standalone and the Definitive's PD content; the player may switch it off; a standalone has the campaign's items, so it is not a template item).",
+  "x-built": "22 Nov 2026: X033 x033_new_game, the row's class and level replaced by the character's class row of 0x48 or more at level 10 when the active scenario is the Premium Disc. docs/PD_STANDALONE.md 9.8: Jane's row is not in the Standalone's X033 yet."
+}
