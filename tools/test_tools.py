@@ -467,7 +467,7 @@ def _():
     import lockstep as L
     assert L.stalled(1410, 5, 470, 5) == '1410/5 logic states, 470/5 calls'       # a relinked run that stopped
     assert L.stalled(48, 5)                                                         # S2's temples
-    assert L.stalled(198, 498) is None and L.ahead(198, 498) == '198/498 logic states'   # the original waits: reported
+    assert L.stalled(198, 498) is None and L.ahead_words([b'x'], [b'x'], 198, 498) == '198/498 calls'   # the original waits: reported
     assert L.stalled(1447, 1458, 2257, 2267) is None and L.stalled(84, 87, 475, 504) is None   # speed
     assert L.stalled(5, 4, 21, 5) == '21/5 calls' and L.stalled(5, 4) is None
     la = [b'x'] * 3000
