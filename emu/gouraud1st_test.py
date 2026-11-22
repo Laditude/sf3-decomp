@@ -157,7 +157,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--runs', type=int, default=300)
     ap.add_argument('--state', default=os.path.join(WORK, 'runs', 'capture', 'x014a_s3_4', 'f56.state'))
-    ap.add_argument('--hyb', default=os.path.join(WORK, 'tmp', 'gourjane', 'bp', '1ST.BIN'))
+    ap.add_argument('--hyb', default=os.path.join(WORK, 'decomp_build', 'S3', 'modules_packed', '1ST.BIN'),
+                    help='the packed 1ST: python -I tools/decomp/build_modules.py --pack --pack-keep 1ST')
     ap.add_argument('--only'); ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--sbit', action='store_true')
     ap.add_argument('--verbose', action='store_true')
