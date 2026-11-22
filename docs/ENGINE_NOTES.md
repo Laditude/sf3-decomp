@@ -3221,6 +3221,17 @@ Exports in SCENE_API "3. X006".
   30); the backdrop sequence (17-byte records, header +32); the scrolling backdrop placed each frame from the
   camera's direction (0x06045B28, which also puts the light unless hook 6). The block drawing runs on the slave SH-2
   (1ST 0x0600E86C queues 0x06044E38, which clears the busy byte 0x06048892 the frame waits on).
+- **The backdrop chunks and their limits** (22 Nov 2026, S3 scene row 77, X1AS_OKU on S1's leftover AS_OKU.MPD, hung; checked by
+  `tools/data/map_check.py`): MAP_CHUNK(n) is the u32 address of directory entry n / 8 (directory at file 0x2000, 8 bytes {address,
+  size}, the file loaded at 0x00290000). Byte 0 bit 4 (x006_backdrop_ab 0x06045970) reads palette +60 and chunks 14, 15, 16, 19 (0x70,
+  0x78, 0x80, 0x98); halfword 0 & 0x0440 (backdrop_a 0x06045828) palette +60 and chunks 14, 15; byte 1 bit 4 (backdrop_b 0x060458C8)
+  palette +64 and chunks 17, 18, 19; byte 0 bit 3 (backdrop_load 0x06045A64, when chunk 17 has a size) palette +64 and chunks 17, 18.
+  Every chunk goes through s1st_decompress (0x06012FF8) into 0x060B0000, which trusts its input: it checks no source address and no
+  length, so a chunk address outside the file reads other RAM, and a stream that decodes to more than 64 KB (0x10000, what each DMA
+  takes; X039 lies behind) overwrites code, which hangs the game. AS_OKU.MPD on the S3 disc (the leftover; its chunks 16 and 19 decode to
+  more than 64 KB under S3's reading of the header) is the one such map on the four discs; S1's own copy, as ported, passes (S1's
+  scene 125 loads it), as do the 106 / 115 / 10 maps of the S1, S2 and PD banks and S3's other 97 maps. S1's unused SHIP2.MPD has a
+  palette pointer 0x60 at +64 (an S1-layout header that S3's reading would trip on); no scene of any bank uses it.
 - Found: raised tiles' flips go to the wrong attribute (BUGS_AND_FIXES candidate). The block placing's height range
   starts its lowest at 0 and tests a point for the highest only when it isn't a new lowest (a wider radius than the
   blocks need for rising slopes; culling only).

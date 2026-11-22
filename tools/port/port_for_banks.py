@@ -60,6 +60,9 @@ def main():
     out = os.path.join(W, 'port', f'{tag}bank')
     run([os.path.join(port, 'port_scenes.py'), W, '--src', tag, '--rows', ','.join(map(str, rows)),
          '--fallback-row', FALLBACK[tag], '--base-count', str(base), '--out', out])
+    # every map the bank holds must load on S3's engine without leaving its backdrop buffer (tools/data/map_check.py:
+    # x006's backdrop chunks inside the file, each decoding to at most 64 KB); a map that doesn't stops the port here
+    run([os.path.join(TOOLS, 'data', 'map_check.py'), os.path.join(out, 'mod')])
     # the scene files' originals as scenes.py reads them (S3's from the disc to WORK/S3/scenes; the scenario's from the
     # port, with the translation's changes undone, to WORK/decomp_build/<S>/originals): the bank step reads their index
     # even when a build's scene files come from the builder's cache
