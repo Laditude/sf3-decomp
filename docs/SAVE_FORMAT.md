@@ -510,7 +510,7 @@ the same set in every save (the user's rule: every save of one build is one size
 | Block | Size | In which saves |
 |---|---|---|
 | 1 campaign (`BankCampaign`, `banks.h`) | 2,636 bytes (battle numbering off), 2,300 (1), 2,684 (2), as built (`SCENARIO_BANKS.md` §15.1); a Gaiden bank adds 408 (1) or 536 (2) *(computed from banks.h, not built)* | games of more than one bank: the Synchronology. Not the Standalones (one bank, `BANK_MODE_SINGLE`; their templates exclude the cut and the Gaidens), nor the Definitive's single campaigns |
-| 2 continuation record (below) | about 1,700-1,900 *(estimate)* | the Synchronology, with saving while a battle waits on |
+| 2 continuation record (below) | 1,604 with its head (the worst case, 1,600); the real battles 230-700 *(measured, 22 Nov)* | the Synchronology, with saving while a battle waits on |
 | 3 specials | the trainer bits: 1 bit per character, 8 bytes at 60 *(assumption: question 7)* | builds with the weapon-type trainer |
 | 4 items | 32 bytes for each of the depot and the deals past 448 item ids, and 32 for each of the four stores of the campaign block *(estimate: the Extended items layout isn't designed)* | builds whose Extended items step passes 448 ids |
 
@@ -543,6 +543,24 @@ user's suggestion of 19 Nov):
 That is about 1,660-1,900 bytes for S1 battle 15 and 1,570-1,780 for S2 battle 10 *(estimate)*; the block is sized for
 the largest split battle of the build. Kept verbatim it doesn't fit beside S3's layout and the campaign block (33,002
 bytes, §11.5). It is built and measured before its option is set for any build (§11.7, step 7).
+
+**Built and measured (22 Nov 2026; `SYNC_BATTLES.md` "The continuation record", `decomp/s3/splitbtl.c`, `emu/split_battle_test.py`).**
+The record is smaller than estimated above: a unit costs a 6-byte bitmap and its non-zero bytes among 41 named fields
+(about 11-17 bytes), 60 bytes are fixed. Measured at three real battles' mid-points (a state of each, by the emulator
+playing the battle as the AI plays it): S3 battle 1 (6 monsters, 5 characters, round 2) 273 bytes, S2 battle 10 (27 monsters,
+2 characters, round 2) 556, S1 battle 15 (30 monsters, 2 characters, round 2) 621-692; S3 battle 2 (12 monsters, round 7) 286.
+That is 11% of the same units kept verbatim (5,104 and 5,632 bytes for the two waterfall battles). A **synthetic** worst case
+(every present unit with every status set, which no battle reaches) takes 1,581 bytes (S1 battle 15) and 1,425 (S2 battle
+10); the capture refuses (returns -1, the record cleared) when fewer than 63 bytes, a unit's most, are left in the block. The block is therefore 1,600 + its 4-byte head;
+a build whose largest split battle has few units may take a smaller one (about 15 bytes a unit + 90 plus statuses).
+- **Fits without compression**: yes, in every build of the table (§11.5): the Synchronology with numbering 2 and a Gaiden
+  bank, the tightest, leaves 344 bytes in the one internal-memory file with the 1,604-byte block (505 of 510 blocks; with
+  the Challenge file's 3 blocks, 508); the smallest builds leave 928.
+- **With compression**: not needed. The record is already a zero-run coding (a bit for a zero byte); coding it again
+  gains nothing. The in-place coding of the whole save (§11.5, option 2: 24,344 -> about 11,900) is independent of it and
+  would leave about 17,000 of 29,548 bytes for the Synchronology with the record, so it makes the record's room a
+  non-issue; it is not wanted for the record's sake.
+- **Where it waits** is unchanged (the 4 MB cartridge's RAM, or this block in the save).
 - **Where it waits.** With the 4 MB cartridge, in its RAM. Without it no RAM is known for it (`SYNC_BATTLES.md`: none
   guaranteed; the scenario layer is 80 bytes from full), so it is written to backup memory at the cut, or the waterfall
   needs the cartridge (question 6).
@@ -688,9 +706,9 @@ measured)*. The 4 MB RAM cartridge keeps nothing at power-off, so a build that n
 | Definitive, the Synchronology, battle numbering off | 24,344 | 2,640 | 32 | 27,016 | 467 | 2,532 |
 | the same, numbering 1 and a Gaiden bank | 24,344 | 2,712 | 32 | 27,088 | 468 | 2,460 |
 | the same, numbering 2 and a Gaiden bank | 24,344 | 3,224 | 32 | 27,600 | 477 | 1,948 |
-| the Synchronology, numbering off, with the continuation record | 24,344 | 4,546 | 32 | 28,922 *(estimate)* | 500 | 626 |
-| the same, numbering 1 and a Gaiden bank, with the record | 24,344 | 4,618 | 32 | 28,994 *(estimate)* | 501 | 554 |
-| the same, numbering 2 and a Gaiden bank, with the record | 24,344 | 5,130 | 32 | 29,506 *(estimate)* | 510: all of internal memory | 42 |
+| the Synchronology, numbering off, with the continuation record | 24,344 | 4,244 | 32 | 28,620 | 494 | 928 |
+| the same, numbering 1 and a Gaiden bank, with the record | 24,344 | 4,316 | 32 | 28,692 | 496 | 856 |
+| the same, numbering 2 and a Gaiden bank, with the record | 24,344 | 4,828 | 32 | 29,204 | 505 | 344 |
 | *for comparison:* the Synchronology with the record kept verbatim | 24,344 | 8,626 | 32 | 33,002 *(estimate)* | 570: doesn't fit | -3,454 |
 | *for comparison:* the Synchronology in the compact layout at 60 characters (not decided, §8 question 0) | 21,336 | 2,640 | 32 | 24,008 | 415 | 5,540 |
 | The Challenge file | | | | 76; 140 with a Gaiden bank *(estimate)* | 2; 3 | |
@@ -703,7 +721,7 @@ decided on 19 Nov):
 | A Standalone S1 or S2 in S3's layout (its content needs it) | +11,440 (S1), +8,096 (S2) | 224 -> 421 or 282 -> 421 blocks |
 | The campaign block (the Synchronology) | 2,640 / 2,304 / 2,688 by the battle numbering (the head included) | as built |
 | A Gaiden bank in the campaign block | +408 (numbering 1) / +536 (2) | *(computed, not built)*; a Gaiden bank needs numbering 1 at least |
-| The continuation record | about 1,700-1,900, + 4 | *(estimate)*; the Synchronology only (or another split battle's build) |
+| The continuation record | 1,600 + 4 (the worst case; 230-700 in the real battles) | *(measured 22 Nov 2026, §11.1)*; the Synchronology only (or another split battle's build) |
 | Extended items past 448 ids | +64 in a single game, +192 in the Synchronology (the four stores), + 4 | *(estimate)* |
 | The weapon-type trainer | 8 at 60 characters, + 4 | *(assumption: question 7)* |
 | The merchant special | 0 (original layouts) / 1 a character (compact) | |
