@@ -476,9 +476,9 @@ def spiriel(tags, uses):
     L.append('Which model file S1 plays for monster 0x80: S1 X014 maps a monster to a model with a chain of compares '
              '(docs/ENGINE_NOTES.md, S1 monster -> model), and the chain holds `0x80 -> mov #84` (0x06091FD2: the literal 0x80 '
              'compared, 0x06091FD8: `mov #84,r8`, checked by this tool): monster 0x80 plays **model 0x54 = X8PC784.BIN**, the '
-             'same file as the level 18 Spiriel (monster 0x54). `Work/data/merged/monster_model_files.csv` and S1/monster_model_files.csv '
-             'list 0x80 as X8PC828.BIN (6 bytes, "dummy"): they follow the table at 168 + id and do not apply the chain; '
-             '(a defect of those tables for the 27 chained monsters, not of the disc).\n')
+             'same file as the level 18 Spiriel (monster 0x54). `S1/monster_model_files.csv` is by model (entry 168 + model: 0x80 is '
+             'the 6-byte dummy X8PC828.BIN) and the merged `Work/data/merged/monster_model_files.csv` is by monster: since 22 Nov 2026 '
+             'its 27 chained monsters take their model\'s file (art.py MonsterModelFiles.merged reads the chain from the disc).\n')
     b1 = d1.read('X8PC784.BIN'); s3 = 'X8PC53X.BIN'; b3 = d3.read(s3); n3 = len(models.containers(b3))
     L.append(f'- S1 X8PC784.BIN: {len(b1)} bytes, 1 container, 4 chunks (no on-demand animations).')
     L.append(f'- S3 {s3}: {len(b3)} bytes, {n3} sub-models: tiers 1 and 2, slots 0-2 (`combat_models.csv`: Spiriel\'s S1 columns are `none`).')
