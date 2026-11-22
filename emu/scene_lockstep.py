@@ -5,7 +5,7 @@ battles played by the AI (--auto), the records, game state, flags, X005's object
 compared frame by frame.
 
     python -I emu/scene_lockstep.py [FILE...] [--disc S1|S2|PD [--image IMAGE]] [--jobs 3] [--frames 3000]
-                                    [--states load|all] [--freeze-rng] [--visit] [--impact]
+                                    [--states load|all] [--freeze-rng | --counter-rng] [--visit] [--impact]
 
 FILE: X1*.BIN names (default: every file with a built hybrid). One log per file in
 Work/decomp_build/S3/scenes/lockstep/<FILE>.txt, a summary line per file here. The function tests (scene_test.py)
@@ -15,6 +15,8 @@ they really see (4 Nov 2026: most scene functions had only grid tests).
 Work/images/unified131): originals, hybrids, rows and states as scene_test.py --disc takes them (the load states of
 emu/scene_states.py --disc, sc<N>_load and with --states all the story ones sc<N>_st<NNN>_load), logs in the build's
 lockstep/.
+--counter-rng (22 Nov 2026): lockstep.py --counter-rng: SGL's random a counter generator in both runs, the same number at
+the same call whatever the frame (logs in lockstep_counter/); for the files where --freeze-rng leaves differences that follow the C's timing.
 --visit: lockstep.py --visit: in field rooms every talk target (people, shopkeepers, priests, examined cells) talked
 to in turn (emu/npc_visit.py), the menus backed out of; logs in lockstep_visit/ (5 Nov 2026).
 --preload IMAGE [--base-state STATE] (9 Nov 2026): the build on a disc of its own (IMAGE.cue: tools/decomp/
@@ -85,7 +87,7 @@ def sub(cmd):
 def options(a):
     """lockstep.py's options after the states"""
     return (['--frames', str(a.frames), '--auto', '--watch', WATCH, '--calls', CALLS]
-            + (['--freeze-rng'] if a.freeze_rng else [])
+            + (['--freeze-rng'] if a.freeze_rng else []) + (['--counter-rng'] if a.counter_rng else [])
             + (['--visit'] if a.visit else []))
 
 
@@ -121,7 +123,7 @@ def run(file, rows, a):
     cmd = [sys.executable, '-I', LOCKSTEP, cue, os.path.join(ORIGINALS, file),
            os.path.join(BUILD, file), '0605E000', *sts, *options(a)]
     out = sub(cmd)
-    logs = os.path.join(BUILD, 'lockstep_visit' if a.visit else 'lockstep')
+    logs = os.path.join(BUILD, 'lockstep_visit' if a.visit else 'lockstep_counter' if a.counter_rng else 'lockstep')
     os.makedirs(logs, exist_ok=True)
     open(os.path.join(logs, file + '.txt'), 'w', encoding='utf-8', newline='\n').write(out)
     return file, result_line(out)
@@ -221,7 +223,7 @@ def layout_of(funcs):
 
 
 def run_impact(file, sts, a):
-    logs = os.path.join(BUILD, 'lockstep_visit' if a.visit else 'lockstep')
+    logs = os.path.join(BUILD, 'lockstep_visit' if a.visit else 'lockstep_counter' if a.counter_rng else 'lockstep')
     rdir = os.path.join(logs, file + '.states')
     os.makedirs(rdir, exist_ok=True)
     import verify_cache as vc
@@ -297,6 +299,9 @@ def main():
     ap.add_argument('--frames', type=int, default=3000); ap.add_argument('--states', default='all', choices=['load', 'all'])
     ap.add_argument('--freeze-rng', action='store_true', help="1ST's random seed held (lockstep.py): battles where the C's "
                     "other timing draws random numbers on other frames")
+    ap.add_argument('--counter-rng', action='store_true', help="lockstep.py --counter-rng: SGL's random (0x0600E820) a "
+                    'counter generator in both runs, the same number at the same call whatever the frame (seed '
+                    'artefacts of --freeze-rng go; what stays differs in the logic)')
     ap.add_argument('--disc', default=os.environ.get('SCENES_DISC') or 'S3',
                     help='S3 (default), or S1, S2, PD: the scene files the unified build ports (scenes.py --disc)')
     ap.add_argument('--image', help='--disc: the unified image (IMAGE.cue; default Work/images/unified131)')

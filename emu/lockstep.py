@@ -24,6 +24,10 @@ where the counter stops for 8 V-blanks, as in a town's menus, one game frame eve
 not the emulator's frames: code that takes another number of cycles can end a game frame on another V-blank (one of
 X011's took 3 V-blanks in the original and 2 in the C), and input tied to V-blanks then meets the game at another
 point. Whether the decompiled functions ran at all: emu/capture.py.
+--counter-rng (22 Nov 2026): SGL's random (1ST 0x0600E820) is replaced, in both runs, by a counter generator (x = 5x + 1,
+the counter in the function's own bytes, from 0 at the state): the nth call of a run gets the same number whatever frame
+it falls in. --freeze-rng holds the seed per frame, so a build that runs a frame faster draws another number at the
+same call (stats a point apart, an AI choice swapped); what still differs under --counter-rng is not the seed.
 --visit (5 Nov 2026): in a field room the player is put beside each talk target in turn (people, shopkeepers,
 priests, examined cells such as bookcases and chests) and talks to it, menus backed out of (emu/npc_visit.py); until
 the room idles, and in battles, --auto's confirm taps. With --auto too, the AI flag stays; the buttons are the
@@ -73,6 +77,25 @@ SKIP = [(0x060FE000, 0x06100000), (0x06001000, 0x06002000)]   # master and slave
 STACK = (0x060FE000, 0x060FFC00)          # the master stack, below 1ST's GBR area
 RNG_SEED = 0x060FFF3C                     # 1ST's random seed (GBR + 0x33C)
 GAME_FRAME = 0x06029A18                   # 1ST's game-frame counter: +1 a game frame (30 a second in battle)
+SGL_RAND = 0x0600E820                     # SGL's random (1ST): r0 = a 16-bit number from the seed at RNG_SEED
+COUNTER_RNG = False                       # --counter-rng: counter_rng() in both runs (set by main())
+# rand16 replaced by a counter generator: x = 5x + 1 on a counter word, r0 = the low 16 bits (the roll then depends on
+# the number of calls made before, not on the frame they are made in). Code in the function's own 0x20 bytes, its
+# pointer literal at +0x14; the counter in the function's constant pool, 12345 at +0x44 (nothing else reads it; a
+# counter inside the code's own cache line gave another result than one outside it)
+COUNTER_AT = SGL_RAND + 0x44
+COUNTER_STUB = (bytes.fromhex('D104 6012 6203 4008 302C 7001 2102 600D 000B 0009'.replace(' ', ''))
+                + COUNTER_AT.to_bytes(4, 'big'))
+
+
+def counter_rng(h):
+    """(--counter-rng, 22 Nov 2026) SGL's random replaced by COUNTER_STUB. --freeze-rng holds the seed per frame, so a
+    build that runs a frame faster still draws a different number at a given call (the roll follows the frame, not the
+    call): PD X1F3BKUP sc24, S2 X1BTL230_R38, S3 X1BTL313 sc16_complete_load. Both runs get the same sequence per call"""
+    h.write(SGL_RAND, COUNTER_STUB)
+    h.write(COUNTER_AT, bytes(4))
+
+
 
 
 def diff_ranges(module, orig):
@@ -235,6 +258,7 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
     if visit is not None: import npc_visit
     if scene: calls = {**(calls or {}), **scene[2]}
     h.load_state(blob)
+    if COUNTER_RNG: counter_rng(h)
     if request is not None:
         h.write(h.r32(0x0602A054) + 0x10, request.to_bytes(2, 'big') + b'\0\0')
         h.write(h.r32(0x0602A06C) + 4, (999).to_bytes(4, 'big'))
@@ -704,6 +728,8 @@ def main():
     ap.add_argument('--visit', action='store_true', help="field rooms: every talk target talked to in turn "
                     "(emu/npc_visit.py); else --auto's confirm taps")
     ap.add_argument('--freeze-rng', action='store_true')
+    ap.add_argument('--counter-rng', action='store_true', help="SGL's random (0x0600E820) a counter generator in both "
+                    'runs: the same number at the same call, whatever frame it is made in (counter_rng())')
     ap.add_argument('--impact-out', help="each state's result, the hybrid run's coverage and install plan as JSON "
                     '(emu/scene_lockstep.py --impact)')
     ap.add_argument('--watch', default='', help='LO-HI[,...] (hex, inclusive): more memory compared as logic (scene '
@@ -718,6 +744,8 @@ def main():
                     'code in [LO, HI) compared as --calls are, where the logic is the same (the scene\'s own matrix '
                     'calls: 0605E000-06068000:06009A64=1,06009ADC=1,06009B54=1,060055BC=3,060156F0=3)')
     a = ap.parse_args()
+    global COUNTER_RNG
+    COUNTER_RNG = a.counter_rng
     global INPUT
     INPUT = a.input
     scene = None
