@@ -13,6 +13,10 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 
+/* the battle's id (game state +24) for S3's rules keyed by it (battles 90, 99, 100, 101, above 109): -1 outside S3's bank with
+ * per-bank battle numbering (banks.h BANK_S3_RULES, 1 without it: the plain read) */
+#define S3_BATTLE           (BANK_S3_RULES ? *(s16 *)(GS + 24) : -1)
+
 /* X002 exports through their stubs (as the original calls them) */
 #define x002_record_stub    CALLF(0x0602A084, u8 *, (s32))      /* export 11: a unit's record */
 #define x002_spell_row_stub CALLF(0x0602A1D4, u8 *, (s32))      /* export 39: a spell's 20-byte row */
@@ -1344,7 +1348,7 @@ ORIG(0x06072FF8) s32 x012_occ_build(s16 unit, s16 mode)
     x012_occ_add_side(side);
     for (s = 0; s <= 9; s++) {
         r = s;
-        if (*(s16 *)(GS + 24) == 101 && unit == 0x80 && s == 9) continue;
+        if (S3_BATTLE == 101 && unit == 0x80 && s == 9) continue;
         r = s1st_shr(m16, s) & 1;
         if (r) r = x012_occ_add_side(s);
     }
@@ -1716,7 +1720,7 @@ ORIG(0x06073560) s32 x012_move_range_from(s16 unit, s16 x, s16 y, u16 *cost, u16
         else if ((x012_slot_flags(unit) & 8) && !x002_flag_stub((s16)x012_slot_param(unit))) mp = 0;
     }
     if (x012_field_s8(unit, 41)) mp = 0;
-    if (*(s16 *)(GS + 24) == 100 && unit == 31) mp = 0;
+    if (S3_BATTLE == 100 && unit == 31) mp = 0;
     r = x012_on_map(x, y);
     if (!(s16)r) {
         x012_map_fill(cost);
@@ -2324,7 +2328,7 @@ ORIG(0x06076D90) s32 x012_region_triggers_round(void)
 {
     u8 *t;
     s16 k;
-    if (*(s16 *)(GS + 24) == 90 && (GS[0x11F] & 1)) return 1;
+    if (S3_BATTLE == 90 && (GS[0x11F] & 1)) return 1;
     t = x012_table(GS[0x101]);
     if (!t) return 0;
     for (k = 0; k < *(s16 *)(t + 2); k++)
@@ -3166,7 +3170,7 @@ ORIG(0x06074BF8) s32 x012_battle_deploy(void)
         x012_deploy_members(g + 1);
         x012_deploy_monsters(g + 1);
 #if OPT_SCENARIO_BANKS
-        if (BANK_BATTLE_S1S2) continue;
+        if (BANK_BATTLE_S1S2 || !BANK_S3_PD_RULES) continue;
 #endif
         x019_deploy_a(g + 1, (s16 *)0x0607FF30);
         x019_deploy_b(g + 1, (s16 *)0x0607FF30);
@@ -3763,7 +3767,7 @@ ORIG(0x060755A0) s32 x012_place_unit(s16 unit, u16 *cost, u16 *attr, s16 size)
     if (!sl) return 0;
     if (sl[13] & 0x80) {
         x012_ai_target(unit, (s16)x012_slot_b35(unit, sl[14] >> 5), &xy[0], &xy[1]);
-        if (*(s16 *)(GS + 24) == 99) {
+        if (S3_BATTLE == 99) {
             xy[0] = *(s16 *)(sl + 2);
             xy[1] = *(s16 *)(sl + 4);
         }
@@ -3778,7 +3782,7 @@ ORIG(0x060755A0) s32 x012_place_unit(s16 unit, u16 *cost, u16 *attr, s16 size)
         if (x002_flag_stub(0x13A)) {
             if (!(s16)x012_random_place(unit, &xy[0], &xy[1], size, cost)) xy[0] = -1;
         } else {
-            if (*(s16 *)(GS + 24) == 90) size = 0;
+            if (S3_BATTLE == 90) size = 0;
             x012_best_ring_cell(unit, xy[0], xy[1], 25, size, &xy[0], &xy[1], cost, attr);
             if (!scene_hook25(unit, xy[0], xy[1])) xy[0] = -1;
         }
@@ -3968,7 +3972,7 @@ ORIG(0x06076968) s32 x012_reinforcements(s16 *list, u16 *cost, u16 *attr)
                 goto s2_back;
             }
 #endif
-            if (*(s16 *)(GS + 24) > 109 && x012_field(u, -128)[5]) continue;
+            if (S3_BATTLE > 109 && x012_field(u, -128)[5]) continue;
             if (--rec[0]) continue;
             if ((p27[2] & 3) >= sl[18]) continue;
             counted = 1;
@@ -4020,7 +4024,7 @@ s2_back:
         if (*(s16 *)(sl + 10) && r == -1) r = *(s16 *)(sl + 10);
         list[k++] = u;
     }
-    if (*(s16 *)(GS + 24) == 101) x002_flag_clear_stub(0x2F0);
+    if (S3_BATTLE == 101) x002_flag_clear_stub(0x2F0);
     x002_flag_clear_stub(0x247);
     list[k] = -1;
     return k ? r : 0;

@@ -543,6 +543,20 @@ typedef struct {
  * x007_pick_class119, x007_action_subject: S1/S2's Masked Mage is 119, S2's Hedva 0xA3) */
 #define BANK_BATTLE_S1S2    (BANK_BATTLE_READY && (BANK_BATTLE->flags & (BANK_BT_S1_RULES | BANK_BT_S2_RULES)))
 
+/* (22 Nov 2026, the user, round 19: "if we know the gaiden will need it, worth resolving now") With per-bank battle numbering
+ * (OPT_BANK_BATTLES, docs/SCENARIO_BANKS.md section 15) a Gaiden's or S1's / S2's battle may take an id S3's engine keys a rule
+ * on (X012's battles 90, 99, 100, 101 and above 109, X019's 98 and 108, the won flags of S3's battles 95 and 107 in X027 and
+ * X023): those rules (BANK_S3_RULES) then apply in S3's bank only. BANK_S3_PD_RULES: the rule on a monster id the Premium
+ * Disc's own engine has too (X019's "Ally Dragon" pass, 0xB7), kept in the PD's bank as BANK_BATTLE_S1S2 keeps it (17 Nov).
+ * Both are 1 without the option, so every build without it compiles to what it did */
+#if OPT_BANK_BATTLES
+#define BANK_S3_RULES       (BANK_ACTIVE == BANK_S3)
+#define BANK_S3_PD_RULES    (BANK_ACTIVE == BANK_S3 || BANK_ACTIVE == BANK_PD)
+#else
+#define BANK_S3_RULES       1
+#define BANK_S3_PD_RULES    1
+#endif
+
 /* (22 Nov 2026, OPT_FIX_BANK_VOICES) the monsters of S1's and S2's battles that are a character in the combat scenes,
  * of the four ids S3 gives X045's voice table and X014's party-model swap (0x70 White Dragon, 0x80 Edmund, 0x9C Marky,
  * 0xA7 Produn): the character the monster id is, or -1 for no voice and no swap. S2: Produn (0xA7) only; S1: Spiriel

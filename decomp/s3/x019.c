@@ -5,6 +5,7 @@
  * "D01"-"D04". The code is 0x060A0034-0x060A0EB0, the records after it. Debug lines (1ST's text layer) only with story
  * flag 0x11E. 9 functions, all in C. */
 #include "sf3.h"
+#include "banks.h"         /* BANK_S3_RULES: S3's battle-id rules with per-bank battle numbering */
 
 /* 1ST */
 #define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
@@ -28,7 +29,7 @@
 #define x012_tile_is_free   CALLF(0x0607036C, s32, (s32, s32))     /* export 73: no live unit of the front on (x, y) */
 
 #define GS                  ((u8 *)MEM32(0x0602A054))              /* the game state: +24 the battle */
-#define BATTLE              (*(s16 *)(GS + 24))
+#define BATTLE              (BANK_S3_RULES ? *(s16 *)(GS + 24) : -1)   /* S3's rules by battle id (98, 108): -1 in another bank with OPT_BANK_BATTLES */
 #define TABLES              (*(u8 ***)MEM32(0x0605E024))   /* the battle file's placement tables (1-5) */
 #define S_D01               0x060A0024              /* "D01": no stored ally for the spot */
 #define S_D02               0x060A0028              /* "D02": no room left */

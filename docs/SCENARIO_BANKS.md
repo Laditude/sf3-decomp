@@ -1934,7 +1934,7 @@ used, §2), and the Gaidens (about 60 battles, the user's answer 7 in `MOD_IDEAS
 
 No other reader: a search of the C of every module, 1ST, the effect blocks and the four discs' scene C for game state
 +0x120 (0x06030D70-0x06030DEF), flag 0x380 + an id and the flag bytes 0x70-0x7F. **What ties to a battle id besides the
-tables** (a reason not to reuse an id yet): X012's rules for S3's battles 90, 99, 100, 101 and above 109 and X019's for
+tables** (a reason not to reuse an id yet; gated by scenario since 22 Nov 2026, 15.7): X012's rules for S3's battles 90, 99, 100, 101 and above 109 and X019's for
 98 and 108 (`*(s16 *)(GS + 24)`; S2's 68, 69 and 77 are already gated by `BANK_BATTLE_S2`), X023's and X027's won flags
 above, and the Extended monster list's bank file (slot = battle id, `WIDE_MONSTER_IDS.md` phase 4: one file per image
 today, one per bank needed in an image of several banks).
@@ -1995,6 +1995,35 @@ Tweaks".
 2. **Which value the Definitive takes:** off (the ported ids are unique already), 1 (frees 340 B of the layer), or 2
    (per-bank rounds, 60 B more than off; nothing reads the rounds today).
 3. The catalog item (an auto Extension, `adds: battles`) waits for 1 and 2.
+
+### 15.7 S3's battle-id rules by scenario (22 Nov 2026, round 20)
+
+The user (round 19, question 3): "if we know the gaiden will need it, worth resolving now". With `OPT_BANK_BATTLES` (1 or 2) a
+Gaiden's, S1's or S2's battle may take an id S3's engine keys a rule on. banks.h `BANK_S3_RULES` (`BANK_ACTIVE == BANK_S3` with
+the option, 1 without it: every build without it compiles to the same code, checked by the packed X012, X019, X023, X027
+equal to the nightly baseline's hashes) gates every such rule. Every one found (a search of the C of all modules and 1ST for
+game state +24, the battle id, and for the won flags 0x380 + id; S2's 68, 69 and 77 are already `BANK_BATTLE_S2`'s):
+
+| Module | Function (address) | Rule | Gate |
+|---|---|---|---|
+| X012 | `x012_occ_build` (0x06072FF8) | battle 101: unit 0x80 with the cell's s == 9 skipped (the occupancy build) | `S3_BATTLE == 101` |
+| X012 | `x012_move_range_from` (0x06073560) | battle 100: unit 31 (Gracia's) has 0 movement | `S3_BATTLE == 100` |
+| X012 | `x012_region_triggers_round` (0x06076D90) | battle 90 with game state +0x11F bit 0: the function returns 1 at once | `S3_BATTLE == 90` |
+| X012 | `x012_place_unit` (0x060755A0) | battle 99 (its own block of the placement), battle 90 (the size forced to 0) | `S3_BATTLE == 99`, `== 90` |
+| X012 | `x012_reinforcements` (0x06076968) | battles above 109: a unit with field byte +5 skipped; battle 101: flag 0x2F0 cleared | `S3_BATTLE > 109`, `== 101` |
+| X019 | `x019_allies` (0x060A0034), `x019_monsters` (0x060A0A30) | battle 98: the extra allies; battle 108: the placement rooms (1 and 3) | `BATTLE` (= `S3_BATTLE`) |
+| X023 | `x023_uniques` (0x06078F2C) | S3's won flag 0x3EB (battle 107): items 87 and 89 back in the deals | `BANK_S3_RULES &&` |
+| X027 | `x027_forge` (0x0607C1C0) | S3's won flag 0x3DF (battle 95): the forging line for items 101-102 | `BANK_S3_RULES &&` |
+
+`S3_BATTLE` (x012.c) and `BATTLE` (x019.c) read the battle id, or -1 outside S3's bank, so every test of them is false there
+(`> 109` too). Not gated, by decision of the code: X019 export 1's "Ally Dragon" pass (monster 0xB7, `x019_deploy_a`/`_b`, called
+in `x012_battle_deploy`) is keyed by a monster id: it stays in the S3 and PD banks (`BANK_S3_PD_RULES`, the PD's own engine has
+it, as `BANK_BATTLE_S1S2` already skips it in S1 and S2) and is off in any other bank, which a Gaiden bank will be. X002's carry-over
+clears S3's won flags 0x3D1-0x3F7 for a F330 save: an import of S3's save, not a rule of a battle, so not gated.
+Not found elsewhere: no module reads the battle id otherwise but X007's win record (`x007_battle`, 15.2: it writes the active
+bank's tables) and X002's table row copy. Tested (`emu/bank_rules_test.py`): X012 `x012_region_triggers_round` (battle 90,
++0x11F bit 0) and X023 `x023_uniques` (flag 0x3EB) with the switch on (`BANK_BATTLES=1`, SCENARIO_BANKS): bank 0 the same as the
+switch-off build, bank 2 not (the rule off: 844 calls where the rule returned at once, 0 calls where the function ran 129).
 
 ## 16. Engine cases by scenario (22 Nov 2026, round 19)
 
