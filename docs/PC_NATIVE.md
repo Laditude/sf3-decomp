@@ -144,7 +144,10 @@ The renderer and the synthesiser are the two big blocks. The rest is mechanical,
 
 ## 7. Questions for the user
 
-Answered 20 Nov 2026 (1, 3, 4, 6; 2, 5 and the C++ question followed up on the sheet): `docs/DECISIONS.md`, "Platforms".
+All answered (20 and 22 Nov 2026): `docs/DECISIONS.md`, "Platforms". In short: Windows first, macOS later by route B;
+SDL3, a software renderer for the faithful build then SDL3's GPU API for the Graphics section's upscaling, clang/LLVM;
+route A; the PC-only parts (platform layer, renderer, synthesiser, dispatch) in C++, the game's C stays C; the SCSP
+synthesiser staged (slots, then the effect DSP); the spike after the 23 Nov budget reset.
 
 1. **Platforms:** Windows first, then Linux? macOS too? macOS rules out route A's 32-bit build.
 2. **Libraries:** may the PC version use SDL3, OpenGL and clang/LLVM (standard platform libraries, not game code)?

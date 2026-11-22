@@ -5,8 +5,8 @@ quoted verbatim with its date and the question it answers, and what it changed. 
 topic. Started 19 Nov 2026 with the quotes moved out of `ENGINE_NOTES.md`; reorganised 20 Nov 2026.
 
 Where else decisions are recorded (these point here from now on; older entries stay where they are):
-- every question sheet's answers, verbatim: `Work/incoming/open_questions_2026-11-14/answers_N.md` (rounds 15-18) and the
-  archived sheets beside them (`open_questions_answers_N_archive.xlsx`, rounds 1-18);
+- every question sheet's answers, verbatim: `Work/incoming/open_questions_2026-11-14/answers_N.md` (rounds 15-19) and the
+  archived sheets beside them (`open_questions_answers_N_archive.xlsx`, rounds 1-19);
 - the builder catalog's `x-decided` fields (one per item, `tools/builder/catalog/`);
 - topic docs with an answers section: `SYNC_BATTLES.md` (the Synchronology's battles and transitions, 11-19 Nov),
   `SAVE_FORMAT.md` §9 (11 Nov), `SCENARIO_BANKS.md` §13.3 and §15, `PD_STANDALONE.md` §8-10, `MOD_IDEAS_2026-11-17.md`
@@ -19,6 +19,10 @@ A decision marked *(follow-up on the sheet)* came with a question back; the shee
 Earlier answers: `SYNC_BATTLES.md` (11, 18 and 19 Nov 2026); the plan and script:
 `Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-21.md`.
 
+- **22 Nov 2026, Medion's arrival** (round 19; questions: from S2 X5B210EV 0x8FC, Garzel's "What? What's this, General
+  Edmund?", to 0x90C, Grantack's "...Let's launch an all out attack, Prince Medion!"; placed in part B straight after
+  0x8E5, the trap's dialogue 0x8E6-0x8FB skipped but its actor-placing staging kept, the cut moved after 0x90C): "1 -
+  agreed, 2 - sounds good for now."
 - **20 Nov 2026, music and sound after a cut line**: "Music and sound change should also be cut if they're after the
   specified line." So when a scene is cut after a named line, music and sound-change rows after that line are cut like
   staging; rows that write saved state (flags, joins, level-ups) still play. Applied in `tools/text/screenplay_plan.py`
@@ -56,6 +60,21 @@ scenario uses S3's layout and word, built 18 Nov, `SCENARIO_BANKS.md` §13.3); r
 unified Definitive save"): a Standalone's save carries to another Standalone, original saves converted on load, the
 Challenge Battles' file shared by all Definitive builds and shown as part of the save size.
 
+- **22 Nov 2026, one save design** (round 19; question: one design in `SAVE_FORMAT.md` covering every build's names,
+  words and layouts, conversions, the content mark, the campaign block, the continuation record and the Challenge file,
+  with a byte budget per build, for one round of questions, then built): "Sounds good".
+- **22 Nov 2026, each scenario's word and layout, Definitive file names** (round 19; proposal: each scenario keeps its
+  original word and layout, Definitive saves get names of their own such as SF3DEF1_nn so original discs never see
+  them; a Standalone whose mods need more room uses S3's layout under its Definitive name; the file menu's place
+  names): "If there's no downside to the proposal for standalone integration/experience, thatat's fine. Agreed on 2.
+  For 3, each scenarios own place names must show correctly". One trade-off to put in the save design: with names of
+  their own, an original disc can't carry a Definitive Standalone's COMPLETE save over (the Definitive builds read both).
+- **22 Nov 2026, the PD Standalone and original S3 saves** (round 19; questions: accept original S3 saves with (a) a
+  check on import of each record against the build's tables and (b) a content mark in Definitive saves; keep the
+  Special Battle's name SF3_PREM_nn): "Yeah, accept original saves. The check in A sounds fine, as does B. Keep the PD's
+  name."
+- **22 Nov 2026, report: a save in S2's Anafect chapter**: "All saves are in /work, let me know if you need any more
+  info." (`Work/saves`.)
 - **20 Nov 2026, Definitive saves look like original S3 saves** (question: leave it, a mark every Definitive file menu
   checks, or a file name of their own?): "I think I said that they should use the same word, but I didn't realise what
   that actually meant - each scenario save should use the original word if that doesn't affect compatibility,
@@ -72,6 +91,17 @@ Challenge Battles' file shared by all Definitive builds and shown as part of the
 Earlier: the build names and the Campaign select (11, 14 and 15 Nov; `BUILDER_GUIDE.md`, `STRUCTURE.md`, the catalog's
 templates); each Standalone boots to its own title (14 Nov, `SCENARIO_BANKS.md` §13.3).
 
+- **22 Nov 2026, S1 Standalone's file menu** (round 19; (a) port it: S1's own room and look on S3's save module, (b)
+  S3's file menu after S1's title): "1-a". (The interim question, S1/S2's own film before S3's title, got no answer;
+  it only concerns test builds until the own titles are the default.)
+- **22 Nov 2026, the Synchronology template's films** (round 19; openings: S3's only or all three; the Sega logos the
+  same?): "1-b is fine 2 no, use 3's default". So: all three discs' openings selected (one picked at random each boot,
+  greyed when a disc isn't linked); S3's Sega logo only.
+- **22 Nov 2026, S1/S2 combat voices** (round 19; questions: a per-scenario list of the monster ids that are
+  characters, the party-model swap gated the same way; S1/S2's Baby Dragon; S2's Crewart Leader): "1 Built the list,
+  party model swap similarly gated 2 different dragons 3 no voice for crewart leader". So: S1's Spiriel speaks as
+  Spiriel, S2's Produn as Produn, S3 and the PD as now; S1/S2's Baby Dragon is not the White Dragon (no voice, no swap);
+  S2's Crewart Leader has no voice.
 - **20 Nov 2026, the Definitive's title** (round 18; question: S3's title until the title-art mod, or a new Definitive
   title?): "1 - new definitive title, using the s3 title as a placeholder for the art." So: the Definitive gets its own
   title, with S3's title art standing in until the art exists.
@@ -111,6 +141,23 @@ or S3's in the Premium Disc Standalone and the PD content of the Definitive. Ear
 "only Definitive Saves", the PD's own screens; `PD_STANDALONE.md` §8-9); 19 Nov difference 2 "Add as bugfix unless it
 causes issues in PD" (`FIX_TEXT_LAYER_ROWS`, catalog `pd-text-layer-rows`).
 
+- **22 Nov 2026, difference 11, shadows on water (terrain 9)** (round 19; (a) S3's everywhere, the PD's only on the
+  PD's own map): "1a - agreed. I don't need to see a comparison, it's fine".
+- **22 Nov 2026, difference 13, the map's backdrop sequence** (round 19; keep S3's, the map editor setting bit 4):
+  "Keep S3's".
+- **22 Nov 2026, difference 31, per-battle tints** (round 19; a tint list keyed by scenario and battle, S3's SD_30
+  green its first entry, the PD's ten available to any battle; the PD's ten on its own battles off or applied): "If we
+  can retain all S3 visuals then build the tint list as described. Have tints as an option for PD." So: the list is
+  built with every S3 look kept; the PD's ten on the PD's battles are an option.
+- **22 Nov 2026, difference 34, per-combatant cases** (round 19): "Since these are all things that affect a single
+  battle, and Jane needs her S3 aura, Yasha needs to be able to fall/have a shadow, and the Kraken/tentacles need to be
+  retain their PD traits in the PD while S2's retains its S2 traits." So: Jane's aura as S3; the Fortress Gate's case
+  only for S3's gate (Yasha keeps a shadow and falls); the Kraken spacing by scenario (the PD's in PD content, S2's in
+  S2's).
+- **22 Nov 2026, difference 43, starting levels** (round 19): "The PD levels should be rebalanced, so if we can change
+  the table to have all at P2/level 10 then that would reflect what people usually finish the main game at. 3 - yes, if
+  I use that term relating to classes I'm usually referring to second promotion" ("Innovator" = second promotion).
+  *(follow-up on the sheet: the class choice, Jane, a switch.)*
 - **20 Nov 2026, a principle (with difference 29):** "This is important, the PD may have dropped many small things due
   to its limited scope, despite being mostly a copy of s3." Where the PD dropped something S3 had, S3's stays.
 - **20 Nov 2026, difference 1, a jingle over the music** (S3 ducks and fades back; the PD pauses and resumes): "PD's
@@ -176,6 +223,15 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Extensions and Tweaks
 
+- **22 Nov 2026, Gaiden banks** (round 19; questions: an Extension with steps 1-3; the Definitive's battle-numbering
+  setting; the gate on S3's battle-id rules now or later): "1 - Yes, as extension - no use their being included unless
+  Gaidens are selected so they'd be an automatic extension. We'd only need 1 bank to cover all Gaidens. 2 - If we only
+  need 1 bank for the Definitive, that would be useful in saving space I assume? If everything can be fit on a single
+  bank, then sure, otherwise split them per scenario (unless I've misunderstood) 3 - if we know the gaiden will need it,
+  worth resolving now". So: one Gaiden bank, automatic when Gaidens are chosen; the gate on S3's battle-id rules built
+  now (a Gaiden bank needs it). *(2: follow-up on the sheet.)*
+- **22 Nov 2026, battles, Gaidens and challenges as one design** (round 19; key everything on (bank, battle id); one
+  design document before building any of them): "Yes to both".
 - **20 Nov 2026, one rule for Extensions** (round 18; question: an Extension switches on at the smallest step the
   chosen content needs, the player may pick a bigger one, every step shows its cost the same way, cartridge-only steps
   say so, and the larger specials lists become steps of the specials Extension rather than a Tweak; agree?): "Agree, all
@@ -208,6 +264,8 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (templates)
 
+- **22 Nov 2026, the magic merchant's prices** (round 19; flat, or by the slot's spell level?): "Prices by the slots'
+  spell level, each spell/spell level has a price." The other points stay open on the sheet.
 - **20 Nov 2026, the templates' ten open points:** "Will get to these when we've sorted all the extensions and QoL
   stuff, so keep on sheet at bottom." Deferred; the row stays last on the sheet. Earlier: `MOD_IDEAS_2026-11-17.md` §4.
 
@@ -215,6 +273,16 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 The plan: `PC_NATIVE.md`. Earlier: 12 Nov (faithful first, Enhanced later with Godot), 17 Nov (leave it until the mods
 and QoL are in).
+
+- **22 Nov 2026, the follow-ups** (round 19; picks proposed: SDL3, a software renderer for the faithful build and SDL3's
+  GPU API for the upscaling options, clang/LLVM; the PC-only parts in C or C++; the sound synthesiser staged; macOS by
+  route B later or not at all): "Agreed on libraries. 3 - doing the PC only parts in C++ seems like a better idea even
+  if it takes longer. 5 - sounds good. covering MacOS is important but it can come later, windows is priority". So:
+  SDL3, the software renderer then SDL3 GPU, clang/LLVM; the platform layer, renderer, synthesiser and dispatch in C++
+  (the game's C stays C); the SCSP synthesiser slots first, the effect DSP later, replacement songs as a later builder
+  option; Windows first, macOS later through route B.
+- **22 Nov 2026, our route and the C's quality** (round 19; question: our C compiled for PC, made complete and
+  well-behaved as the spike requires, readability improved module by module): "Yeah, continue with our route".
 
 - **20 Nov 2026, the plan's six questions:**
   1. Platforms: "Windows/Linux priority is fine, Mac would be nice if not there's a viable alterantive to making it
@@ -232,6 +300,13 @@ and QoL are in).
 - **20 Nov 2026, the other Saturn recompilation projects** (question: keep our route, or recompile our built images?):
   "1 - if we keep our route and make sure the C is as good as it can get? Can you give me more info on this/what
   changes/what outcomes?" *(follow-up on the sheet.)*
+
+## Planning
+
+- **22 Nov 2026, the order of work** (round 19; the 19 Nov stock-take's order: correctness, the save design, finish the
+  Standalones, the PD's combat scenes, the all-in-one, the mods once their designs are settled, PC native; the PC spike
+  after Monday alongside): "Sounds good".
+- **22 Nov 2026, where decisions live:** "Decisions.md can remain a log of all decisions taken."
 
 ## Documents and publishing
 
