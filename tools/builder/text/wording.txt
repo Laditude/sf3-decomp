@@ -72,6 +72,30 @@ folder.tweaks.headquarters.name	Headquarters
 folder.tweaks.name	Tweaks
 folder.tweaks.sound.description	Music and voices.
 folder.tweaks.sound.name	Sound
+game.campaign.challenge.info	Premium Disc battles...
+game.campaign.challenge.info_off	Challenge Battles aren't built yet.
+game.campaign.challenge.name	Challenge Battles
+game.campaign.extras.info	Gallery, Sound Test, Model, Sprite and Map Viewers, Item Catalogue
+game.campaign.extras.info_off	Extras aren't built yet.
+game.campaign.extras.name	Extras
+game.campaign.gaiden.info	Select from installed Gaiden campaigns.
+game.campaign.gaiden.info_off	Gaiden Chapters aren't built yet.
+game.campaign.gaiden.name	Gaiden Chapters
+game.campaign.options.info	Opens configuration menu...
+game.campaign.options.info_off	Options aren't built into this list yet.
+game.campaign.options.name	Options
+game.campaign.scenario1.info	Plays as normal, scenario 2 starts immediately afterwards.
+game.campaign.scenario1.info_off	Scenario 1 isn't on this disc.
+game.campaign.scenario1.name	Scenario 1
+game.campaign.scenario2.info	Plays as normal, scenario 3 starts immediately afterwards.
+game.campaign.scenario2.info_off	Scenario 2 isn't on this disc.
+game.campaign.scenario2.name	Scenario 2
+game.campaign.scenario3.info	Plays as normal, return to Remotest for bonus battles afterwards.
+game.campaign.scenario3.info_off	Scenario 3 isn't on this disc.
+game.campaign.scenario3.name	Scenario 3
+game.campaign.synchronology.info	Play through all scenarios in chronological order, switching perspectives as events unfold.
+game.campaign.synchronology.info_off	Synchronology isn't built yet.
+game.campaign.synchronology.name	Synchronology
 item.acid-breath-element-fix.description	The game's data gives Acid Breath the fire element. With this fix it is Dark, so fire resistance no longer applies to it and it doesn't thaw frozen feet.
 item.acid-breath-element-fix.name	Acid Breath's element
 item.acid-breath-element-fix.summary	Acid Breath counts as Dark, not Fire.
@@ -978,6 +1002,14 @@ msg.build.engine_parts_one	{count} engine part
 msg.build.films.one_of_kind_logo	This edition can play exactly one Sega logo film for now: tick one under Films (a random choice among several is built on the Definitive Standalones).
 msg.build.films.one_of_kind_opening	This edition can play exactly one opening film for now: tick one under Films (a random choice among several is built on the Definitive Standalones).
 msg.build.films.s3_ending_kept	This edition keeps Scenario 3's ending film for now: tick it under Films.
+msg.build.fromdisc.cached	The scenario's files made from your discs are ready from an earlier build.
+msg.build.fromdisc.checking	Checking your discs, and what was made from them in an earlier build.
+msg.build.fromdisc.info	Made from your discs at the first build with them, then kept
+msg.build.fromdisc.part_port_tool	The tool that converts a scenario from your discs
+msg.build.fromdisc.port	Reading Scenario 3 and {scenario} from your discs and converting {scenario} to Scenario 3's layout: its scene files, maps, models and tables. This is done once for these discs, and takes a while; later builds reuse it.
+msg.build.fromdisc.port_failed	{scenario} could not be converted from your disc. The lines above say where the tool stopped.
+msg.build.fromdisc.tables	Reading the game's data tables from your discs.
+msg.build.fromdisc.tables_failed	The game's data tables could not be read from your discs. The lines above say where the tool stopped.
 msg.build.image_written_replaced_of_its_files	Image written: {replaced} of its {files} files replaced by the rebuilt ones.
 msg.build.label_hasn_t_been_compiled_on	{label} hasn't been compiled on this computer yet.
 msg.build.making_the_bestiary	Making the HQ Bestiary from your disc (its chapters, the screen, the bookcase).
