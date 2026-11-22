@@ -8,6 +8,7 @@
  * note). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
+#include "split.h"         /* OPT_SPLIT_BATTLE: the continuation record of a battle that stops partway */
 
 /* X005 (objects, base 0x0603C900) through its stubs */
 #define x005_obj_create     CALLF(0x0603C918, u8 *, (s32, s32, s32, s32))   /* export 2: (code, x, y, z) */
@@ -3859,6 +3860,12 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
         x002_flag_clear_stub(0x114);
         x002_flag_clear_stub(0x22A);
     }
+#if OPT_SPLIT_BATTLE
+    /* a battle entered again after a cut that kept a record (decomp/s3/splitbtl.c): the fresh set-up above is done, the
+     * record laid over it, and the battle resumed as the engine's own resume does (flag 0x109: no slots 5 and 6 first) */
+    if (!x002_flag_stub(0x109) && SPLIT_REC[0] == SPLIT_VERSION && split_apply(SPLIT_REC, SPLIT_VARS, SPLIT_NVARS) >= 0)
+        x002_flag_set_stub(0x109);
+#endif
     u = TURN_CUR;
     if (u == -1) u = GS[0x100];
     x007_map_return(u);
@@ -4151,6 +4158,9 @@ done:
         x002_flag_set_stub((*(s16 *)(GS + 24) & 127) + 0x380);
     }
     if (res == 62) CALLF(SCENE_HOOK(11), void, (s32))(0);
+#if OPT_SPLIT_BATTLE
+    if (res == 61 && SPLIT_REC[0] == SPLIT_ARMED) split_capture(SPLIT_REC, SPLIT_VARS, SPLIT_NVARS);   /* the cut keeps a record */
+#endif
     if (res == 61) x002_flag_set_stub(0x109);
     if (!x002_flag_stub(0x10B)) x002_export65(-1);
     x002_flag_clear_stub(0x10B);
