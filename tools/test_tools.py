@@ -475,6 +475,21 @@ def _():
     assert L.calls_differ([(10, 1, 2), (2000, 3, 4)], [(40, 1, 2)], True, la, la)              # not at the end
 
 
+@case("scenes.originals: each disc's folder from the disc alone; a stale DISC never writes or prunes S3's folder (22 Nov)")
+def _():
+    import scenes, hashlib
+    snap = lambda f: {n: hashlib.md5(open(os.path.join(f, n), 'rb').read()).hexdigest() for n in sorted(os.listdir(f))}
+    disc, s3 = scenes.DISC, snap(scenes.S3_ORIGINALS)
+    try:
+        scenes.set_disc('S3')
+        scenes.DISC = 'PD'                        # set without set_disc: ORIGINALS still S3's
+        assert scenes.folders('PD')[0] != scenes.S3_ORIGINALS and scenes.folders('S3')[0] == scenes.S3_ORIGINALS
+        scenes.originals('PD')
+        assert snap(scenes.S3_ORIGINALS) == s3
+    finally:
+        scenes.DISC = disc
+
+
 @case('TAIL: X1AHIRU\'s block-move copy is one while sc_movmem is linked; sources, test keys and relink (9 Nov)')
 def _():
     import scenes, relink, verify_cache, tempfile
