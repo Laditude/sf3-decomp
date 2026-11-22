@@ -592,7 +592,19 @@ The user, 20 Nov 2026: each scenario's save should keep its original version wor
     168 x 122 VDP1 sprite (`pmod 0x1504`, `colr 0x400D`, texture at VDP1 0x09808, 5,579 non-zero bytes) whose pixels come out as
     checkered garbage, and the glyph sprites (16 x 14, `pmod 0x0808`) sit at VDP1 0x10080 on, where S1's are at 0x11C80.
     The scene's own function (0x0605E5D0) is still the original machine code, the one thing S1's port has in C; the
-    likely cause is a window kind or size it passes. Next: put 0x0605E5D0 in C (S1's draft, with S3's window calls) and compare.
+    *Cause found 22 Nov 2026 (second pass; the window code and its arguments are the same as S1's):* it is X1OPMOV, not
+    X1DREAM. S2's title (`decomp/s2/scenes/x1opmov.c`, hand-converted that morning with the port's raw thunks) loads the chapter
+    file, whose id X002 returns (`x002_chapter_file_id`, S3's numbering), through S2's file mapping (0x02431220 = `bank_file(S2, id)`),
+    so another S2 file lands at 0x002E0000, X003's `x003_text_graphics_load` (export 1) copies its "window part tables" from it
+    to 0x0603C1D0 / 0x0603C250 and they come out as garbage (measured in the S2 own-title image at the start of 4.1: the tables hold
+    random bytes and 0x80008000 fills where S1's hold six-word part records, and 0x002E0000 does not start with the graphics file's
+    pointer list): `x003_window_open` then builds a window out of those. S1's title calls `bank_s1_s3_file_load_wait` for the same
+    id (banks.h: S3's id, 1ST's loader). Fixed: S2's X1OPMOV uses `bank_s2_*` names and `bank_s2_s3_file_load_wait` for the chapter
+    file, and S2's X1DREAM (0x0605E5D0, 3,532 bytes, now C: `scene_pipe --disc S2`, funcdiff grid and captured calls 0 differ) has
+    the same for its window palette (`bank_s2_s3_file_load_part_wait`, the end of the scene; before, the palette came from another
+    file too). With the layer off the code is the same bytes as before. X1DREAM's complete-save branch still calls SF3X's scene
+    API 0x0243132C (the port's patch; S1's was taken out on 12 Nov): not in a no-cartridge Standalone, so S2's closing save needs
+    its own code before that branch is reachable there (open).
   The default (no `BANKS_OWN_TITLE`) stays as before: S3's title, Gabriel's room, file menu and name entry, then the
   bank's new game through the S3 bank file's portal; the films chosen still play there (below).
 - *The films (20 Nov 2026, the builder's Films section, catalog `core/films/`; tools/disc/films.py):* each film one item,
