@@ -745,20 +745,54 @@ a Definitive S3 save; section 9.4 reaches Special Battle 1 on the map).
    X014's model-load state machine, the image's own exception handlers (`crash_handlers.py`) watched, VDP1's command list
    of each combat scene checked in a saved state (commands, textured ones, a source outside VRAM or a zero size).
 
-**Not yet tested on an image (22 Nov 2026):** the image build is the jobq job `pdc_img` (`Work/tmp/pdcombat/build_pd.sh`: `pd_base.py make`
-was rerun, then banks_build copy, layer, new modules, relink, new PD, banks, image, each `--scenario PD --switches ""`;
-`tools/builder/build.py definitive-pd` has no recipe yet, so it can't be used), queued behind six 13-slot jobs. When it is
-done: reach Special Battle 1 as in 9.4 (`Work/pdstand/proof_2026-11-20/import_proof.sh` to the member selection, then
-cancel and Yes), save the battle's state, then `python -I emu/pd_combat_test.py "Work/banks/images/pd/SF3 Definitive
-Standalone PD.cue" STATE OUT` for two Special Battles (states of battle 1 and e.g. 4: the stage records differ), and read
-the result: combat scenes, faults, VDP1 lines, the end screenshot.
+**X013, X002 and X014: the rest of the PD's combat content (22 Nov 2026, `BANK_PD_COMBAT`, differences 22, 23, 38, 39):**
+- *Spell rows.* The spell data is X002's (0x0602F16C, 20 bytes a spell), not X013's: the PD has 77 spells, S3's table 74 rows
+  with the weapon spells right behind it, so the PD-made X002 had no rows 74-76 (a cast read the weapon rows). `pd_base.py`
+  CHOICES moves the PD's three rows (Demon Breath, Iom Beam, Poison Blow: PD 0x0602F7E4, 60 bytes) to 0x0602FF00, inside S3's
+  169 scene rows (0x0602F7D0-0x06030260), which the PD bank doesn't use (its rows come from the bank file; the recipe filled them
+  with 0), and `x002_spell_row` (export 39) returns them for 74-76 (S3's table by address for the rest, the PD's own rows 0-73
+  are the made file's). There is no row 77: the PD's 78th effect-table entry (block 71) is only Demon Breath level 3's look.
+- *Effect codes (difference 23).* The PD's table has 49 rows, S3's 45 (0x06087A58, packed against the descriptors behind it: no room).
+  The four more are in `x013_fx_code` (X013's C): Confuse level 3 (0x0D, 2) 0x020E, Iom Beam (75) 0x034B, Poison Blow (76)
+  0x0604, Demon Breath level 3 (74, 2) 0x024D; the PD's debug print of the code is left out.
+- *Spell 76 (difference 23).* `x013_spell_hit` (PD 0x06084560) and `x013_spell_status` (PD 0x06085980) call the poison routine
+  `x013_status_59(1)`: strong poison, 5 turns' worth, message 0x8ED, after each hit.
+- *Barrier 15 (difference 22).* `x013_snapshot`: the PD's list for monsters (unit above 127): monster ids 0x49-0x4D, 0x7B-0x7F
+  (the PD's Kraken and Dark Dragon, Iom, Zeon, Darksol), 0x91 and 0xA4 (0xA4 whatever flag 0 is). S3's 0xA2, 0xA6, 0xB9 and
+  0xBB, which the PD's list dropped, are not in it here: with them Yasha (the PD's 0xB9) would be invulnerable at the barrier.
+  *For the Definitive's PD content (a bank, S3's engine for the other scenarios) this is the user's to decide: see the report.*
+- *The viewer's light (difference 39).* `x014_model_render`: while flag 0x14D is set (the PD's X044 sets it) the light vector is the
+  fixed (0, 0xFFFF6667, 0xCCCC) instead of the caller's (PD 0x06095F38). The Fortress Gate out of the reaction list is
+  `OPT_PD_MODEL_CASES` (`x014_fall_start`, the catalog item `pd-model-cases`, difference 34), a switch: the build in 9.7 uses
+  `--switches ""`, so for that gate the Standalone's own template switches are what count.
+- *Test* (`emu/pd_x013_test.py`, sh2emu from the Standalone's real state `proof_2026-11-20/sel.state`, the C built over S3's
+  originals as the image's modules are, the PD-made X002's data overlaid): spell rows 0-76 (74-76 the PD's bytes), `x013_fx_code`
+  over spells 0-79 x levels 0-3 against the PD's 49 rows (0 differ; the control build without the define against S3's 45),
+  `x013_snapshot` over monster ids 0-255 (SYNTHETIC records: the PD's list exactly; the control build S3's), `x013_spell_hit`
+  for 76 (poison commands 59 and message 0x8ED after the damage; none for 75 or in the control build), and the spells of the PD's
+  bosses (Dark Dragon 0x4A L3, Iom 0x4A L2 and 0x4B, Zeon 0x25 L2 and 0x4C, Darksol 0x25 L2, 0x03 L4 and 0x0D L3: every one has a
+  row with data at its level and an effect code inside the 78): all PASS. Darksol's own spells in the PD's monster table are
+  Freeze-class 0x25, 0x03 and Confuse level 3, not 74-77: Dark Dragon, Iom and Zeon cast those. The S3 builds are byte for byte
+  the earlier ones (both modules rebuilt from HEAD's C against the new C with the define off: identical). The light (39) is
+  built but not run.
+
+**Not yet tested on an image (22 Nov 2026):** `pdc_img` (the first image job) failed in the `banks` step: `import pd_base` and
+`import pd_effects` in banks_build.py ran under `python -I`, which doesn't put the script's folder on the path (fixed:
+`sys.path.insert(0, HERE)` in `stage_files` and before `pd_effects`). The job `pdx13_img` (`Work/tmp/pdx013/build_pdx13.sh`:
+`pd_base.py make` rerun, then banks_build copy, layer, new modules, relink, new PD, banks, image, each `--scenario PD --switches
+""`; `tools/builder/build.py definitive-pd` has no recipe yet, so it can't be used) is queued. When it is done: reach Special
+Battle 1 as in 9.4 (`Work/pdstand/proof_2026-11-20/import_proof.sh` to the member selection, then cancel and Yes), save the
+battle's state, then `python -I emu/pd_combat_test.py "Work/banks/images/pd/SF3 Definitive Standalone PD.cue" STATE OUT` for two
+Special Battles (states of battle 1 and e.g. 4: the stage records differ), and read the result: combat scenes, faults, VDP1 lines,
+the end screenshot.
 
 **Left (phase 3):**
-- X013's PD content (differences 22 and 23): the barrier-15 boss list, the PD's spell 76 (Poison Blow) and its effect codes
-  (49 entries: Confuse level 3, Iom Beam, Poison Blow, Demon Breath level 3). The PD's spell data of 74-77 (names, costs,
-  ranges: X013's tables and the text) are not in the PD-made X013 (the alignment fills S3's 74 entries); a monster casting
-  74-77 (Darksol's battle 10) reads past the table. The effect blocks for them (70, 71) are on the image.
-- The viewer's light (flag 0x14D) and the reaction list (difference 39).
+- The names of spells 74-76: the text is by id 0x4D2 + spell (X013's cast message, X003's text code 0x15, the menus), and S3's ids
+  0x51C-0x51E are the first items' names; the PD's names (PD ids 1034-1036) are not in the merged bank (`shared_text.json` ends
+  the spell run at S3's 0x51B). A monster's cast shows an item's name until the bank has them at ids of their own and the
+  name lookups for spells above 73 use those.
+- The Definitive's PD content: spell rows 74-76 and the PD's barrier list (S3's 162, 166, 185, 187 against the PD's own
+  0xB9 = Yasha) by the active bank, as `BANK_PD_COMBAT` becomes a test of it.
 - The PD's own colours for its stages 4406-4409 (difference 33: S3's, decided).
 - A switch that rebuilds an effect block (S3's code at S3's layout) is not built for the PD (the 9 changed blocks' code is
   the PD's; building C over the other 60 needs the 16-byte variable shift re-pointed, `effects.py` over PD-made originals).

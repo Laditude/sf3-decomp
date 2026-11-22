@@ -73,7 +73,12 @@ FILL_OVERRIDE = {'1ST.BIN': [(0x060217E4, 0x060217EC, 0xFF)]}
 #   (123 zero bytes after the class rows' -1, 32 after the start rows': ENGINE_NOTES "Stats rows") and the recipe
 #   leaves her out. Her rows go into that room, the -1 after them; nothing else moves (the result blocks stay at
 #   0x0607DC68), the other scenarios' files are S3's own.
-CHOICES = {'X007.BIN': [('move', 0x0605D6D4, 0x0605D694, 20), ('fill', 0x0605D6E8, 0x0605D712 - 0x0605D6E8, 0)],
+# - X002, the PD's spells 74-76 (difference 38; PD_STANDALONE.md 9.7): the PD has 77 spells, S3's table 74 rows with the weapon
+#   spells right behind it. The three rows go to 0x0602FF00, inside S3's scene rows (169 x 16 bytes from 0x0602F7D0), which the
+#   PD bank doesn't use (its rows come from the bank file) and the recipe filled with 0 there; x002_spell_row (BANK_PD_COMBAT)
+#   returns them for 74-76.
+CHOICES = {'X002.BIN': [('move', 0x0602FF00, 0x0602F21C + 74 * 20, 60)],
+           'X007.BIN': [('move', 0x0605D6D4, 0x0605D694, 20), ('fill', 0x0605D6E8, 0x0605D712 - 0x0605D6E8, 0)],
            'X014.BIN': [('set', 0x0609B0D0 + 2 * 41, 2, 0x0016)],
            'X033.BIN': [('move', 0x0607D46A, 0x0607D63E, 123), ('fill', 0x0607D46A + 123, 1, 0xFF),
                         ('move', 0x0607DC46, 0x0607DE94, 32), ('fill', 0x0607DC46 + 32, 1, 0xFF)],

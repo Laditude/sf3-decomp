@@ -7031,9 +7031,21 @@ ORIG(0x06095C40) void x014_model_render(u8 *m, s32 *light)
     MEM32(0x0609CFB0) = s1st_divfx(MEM32(m + 44), lv[0]);
     MEM32(0x0609CFB0 + 4) = s1st_divfx(MEM32(m + 48), lv[1]);
     MEM32(0x0609CFB0 + 8) = s1st_divfx(MEM32(m + 52), lv[2]);
+#if BANK_PD_COMBAT
+    if (x002_flag(0x14D)) {             /* difference 39: the PD's viewer (X044 sets flag 0x14D while it runs) lights the model */
+        MEM32(0x0609CFC0) = 0;         /* from a fixed direction (PD 0x06095F38) */
+        MEM32(0x0609CFC0 + 4) = 0xFFFF6667;
+        MEM32(0x0609CFC0 + 8) = 0xCCCC;
+    } else {
+        MEM32(0x0609CFC0) = light[0];
+        MEM32(0x0609CFC0 + 4) = light[1];
+        MEM32(0x0609CFC0 + 8) = light[2];
+    }
+#else
     MEM32(0x0609CFC0) = light[0];
     MEM32(0x0609CFC0 + 4) = light[1];
     MEM32(0x0609CFC0 + 8) = light[2];
+#endif
     if (MEMS16(m + 68) == 38) {
         light[0] = 0;
         light[1] = 0;

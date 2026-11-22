@@ -463,7 +463,17 @@ ORIG(0x06086978) u32 x013_fx_code(const u8 *pair)
     s32 i;
     for (i = 0; i <= 44; i++, t += 4)
         if (t[0] == pair[0] && t[1] == pair[1]) { code = *(const u16 *)(t + 2); break; }
-    if (i == 45) code = pair[0] | pair[1] << 8;
+    if (i == 45) {
+        code = pair[0] | pair[1] << 8;
+#if BANK_PD_COMBAT
+        /* the PD's four more rows of its 49 (difference 23, PD 0x06087934): Confuse level 3 (0x0D, 2) 0x020E, Iom Beam (75)
+         * 0x034B, Poison Blow (76) 0x0604, Demon Breath level 3 (74, 2) 0x024D; its debug print of the code is left out */
+        if (code == (13 | 2 << 8)) code = 0x020E;
+        else if (code == 75) code = 0x034B;
+        else if (code == 76) code = 0x0604;
+        else if (code == (74 | 2 << 8)) code = 0x024D;
+#endif
+    }
     return code;
 }
 
@@ -1904,6 +1914,9 @@ ORIG(0x06085A18) void x013_spell_status(void)
         else if (sp == 20 || sp == 24) x013_cure();
         else if (sp == 42) x013_say_8F2();
         else if (sp == 58) x013_spell58_fx();
+#if BANK_PD_COMBAT
+        else if (sp == 76) x013_status_59(1);           /* the PD's case for Poison Blow (PD 0x06085980) */
+#endif
         if (ACT_EA2) {
             x013_cmd2(36, ACT_TARGET);
             x013_cmd31(0x8D1);
@@ -2497,6 +2510,9 @@ ORIG(0x0608443C) void x013_spell_hit(void)
     if (ACT_SPELL == 36) x013_status_53();
     if (ACT_SPELL == 48) { ACT_LEVEL = 1; x013_confuse(0); }
     if (ACT_SPELL == 57) { ACT_LEVEL = 0; x013_confuse(0); }
+#if BANK_PD_COMBAT
+    if (ACT_SPELL == 76) x013_status_59(1);             /* the PD's Poison Blow: strong poison after each hit (PD 0x06084560) */
+#endif
     /* option FIX_BLAZE_THAW: S1's (0x06084644) and S2's (0x06084808) Blaze (1) thaws frozen feet: a target with +0xA9 set
      * has it cleared (record, at once, no command) and message 0x904 shown (S1's 0x7D7, S2's 0x86B; S3's text bank
      * still has it, "'s frozen feet thaw!", unused). Every level, whatever the damage, a living target or one going down */
@@ -3045,8 +3061,16 @@ ORIG(0x0608030C) void x013_snapshot(void)
         }
 #endif
         if (BANK_BATTLE_S2) continue;                   /* OPT_SCENARIO_BANKS: S2's battles, S2's rule (banks.h) */
+#if BANK_PD_COMBAT
+        /* the PD's list (difference 22, PD 0x060805E6): the PD's bosses, monsters 0x49-0x4D, 0x7B-0x7F, 0x91 and 0xA4, whatever
+         * flag 0 is; S3's 162, 166, 185 and 187 (Ice Pillar, Bulzome, the Fortress Gate, Dark Staff) the PD's list dropped: with
+         * them Yasha (the PD's 185) would get barrier 15 (PD_STANDALONE.md 9.7: the Definitive's PD content decides) */
+        if ((u32)(c - 73) < 5 || (u32)(c - 123) < 5 || c == 145 || c == 164)
+            U_BARRIER(r) |= 0xF0;
+#else
         if (c == 145 || c == 166 || c == 162 || c == 185 || c == 187 || (c == 164 && !x002_flag(0)))
             U_BARRIER(r) |= 0xF0;
+#endif
     }
 }
 
