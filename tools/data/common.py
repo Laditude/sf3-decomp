@@ -21,7 +21,8 @@ from iso import Iso                                  # noqa: E402
 
 TAGS = ('S1', 'S2', 'S3', 'PD')
 PROJECT = x5lib.PROJECT
-WORK_DATA = os.path.join(PROJECT, 'Work', 'data')
+# (22 Nov 2026: SF3_WORK as emu/paths.py's rule: the builder's runs read the tables made from the player's discs)
+WORK_DATA = os.path.join(os.environ.get('SF3_WORK') or os.path.join(PROJECT, 'Work'), 'data')
 OVERRIDES = os.path.join(REPO, 'data', 'overrides')
 
 # where each module loads (docs/MODULES.md, "Load addresses"); only the modules the tables read
