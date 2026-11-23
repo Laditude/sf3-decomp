@@ -20,7 +20,8 @@ Logs: <S3 build>/system_lockstep/<FILE>.txt, a summary line per file. S3 only (t
 Packed modules (build_modules.py --pack, whose manifest lists each function's slot and code: no overflow area) are
 installed function by function (install_packed): a moved function's code sits in another function's slot, so where
 a slot stays original (saved inside: a master-stack word or either CPU's PC, PR or register in it; or not the
-original in RAM) the functions whose code it holds stay original too ("left original with them"). A module the game loads during the run goes in once the whole load is in (Mod.loaded():
+original in RAM; or named in LOCKSTEP_KEEP_ORIG, lockstep.keep_original(), 23 Nov 2026: a function bisect over the
+modules) the functions whose code it holds stay original too ("left original with them"). A module the game loads during the run goes in once the whole load is in (Mod.loaded():
 RAM equal to the file, lockstep.py's rule, and no read into its area left in 1ST's load queue; 9 Nov 2026: X014
 streams in over 15 frames and went in half-loaded; 19 Nov 2026: X012 equal to its file 3 frames before its read
 ended, the rest of the read wrote the original over part of the C, base_lockstep states 17, 18, 20, 21); one
@@ -160,6 +161,7 @@ def install_packed(h, m):
         i = bisect.bisect_right(starts, x) - 1
         return funcs[i][0] if i >= 0 and x < funcs[i][1] else None
     saved = {holder(w) for w in live} - {None}
+    saved |= {holder(w) for w in lockstep.keep_original()} - {None}     # LOCKSTEP_KEEP_ORIG (23 Nov 2026), as lockstep's
     ok = {a for a, end, at, n in funcs if a not in saved and ram[a - base:end - base] == orig[a - base:end - base]}
     host = {a: holder(at) for a, end, at, n in funcs if at != a}
     first = set(ok)
