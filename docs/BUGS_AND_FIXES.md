@@ -295,6 +295,7 @@ facts they rest on (the facts stay there). Grouped by option.
 ### Range glow colours (COLOUR_BLIND_PALETTE, 15 Nov 2026)
 
 - The switch replaces both formulas by 16 + peak offset x level / peak per channel (palette offsets in the C), flag 0x158 ignored. Nothing else changes: the Gouraud add (texel + (value - 16)) does the rest, so darkening (white / dark) needs no extra code. Renders: `Work/analysis/colour_blind_build_2026-11-15/`.
+- **Scope (23 Nov 2026, the user, playtest P5):** only the range of a unit picked with the free cursor (x007_map_look's C display, or a unit stepped to on the turn order strip) takes the palette; the turn unit's own move and attack ranges, its spell targets and an enemy's turn keep the original glow (flag 0x158's red included). x007_map_look makes the palette's 33 colours (CB_RGB) with a mark (CB_STATE) that x006_request_refresh keeps only for the refresh right after it; x006_map_colours reads the table while the mark is set (`decomp/include/magic_range.h`). Check: `emu/colour_blind_scope_test.py`.
 
 ### Remove Slowdown: what the cheaper code is (FIX_SLOWDOWN, 15 Nov 2026)
 
