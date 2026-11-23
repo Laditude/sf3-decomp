@@ -1,0 +1,42 @@
+"""The Campaign select (decomp/s3/campsel.c, OPT_CAMPAIGN_SELECT) for the emulator harnesses (23 Nov 2026, the all-in-one
+Definitive): while the list is up, the harness's own buttons are held back and the cursor is moved to an entry and chosen.
+
+    nav = CampselNav(downs)          downs: DOWN presses from the first open bank entry (Scenario 1 on the Definitive:
+                                     0 Scenario 1, 1 Scenario 2, 2 Scenario 3)
+    h.buttons = nav.buttons(h, h.buttons)    each frame, before h.run(1)
+
+The list is up when the title scene runs (game state scene 0, entry 1), the overlay is at 0x06078000 (its entry stub's
+first words, mov.l / jmp: 0xD001402B) and X003's window table (0x0603BEC0, 12 x 56 bytes) has three windows open. After
+40 frames of the list: DOWN taps (4 frames pressed, 12 released), then B (RetroPad B = Saturn A, confirm). `chosen` is the
+frame count when the choice was pressed; `choice` the choice byte read after it (campsel.h CAMPSEL_CHOICE 0x060FC440)."""
+GSP, OVERLAY, WINDOWS, CHOICE = 0x0602A054, 0x06078000, 0x0603BEC0, 0x060FC440
+B, DOWN = 0, 5                                     # libretro_host.PAD
+
+
+def list_open(h):
+    gs = h.r32(GSP)
+    if not 0x06000000 <= gs < 0x06100000 or (h.r16(gs + 0x10), h.r16(gs + 0x12)) != (0, 1): return False
+    if h.r32(OVERLAY) != 0xD001402B: return False
+    return sum(1 for k in range(12) if h.r32(WINDOWS + 56 * k + 4)) >= 3
+
+
+class CampselNav:
+    def __init__(self, downs):
+        self.downs, self.t, self.chosen, self.choice, self.frames = downs, 0, None, None, 0
+
+    def buttons(self, h, want):
+        self.frames += 1
+        if self.chosen is not None:
+            if self.choice is None and self.frames - self.chosen > 6: self.choice = h.read(CHOICE, 1)[0]
+            return want
+        if not list_open(h):
+            self.t = 0
+            return want
+        self.t += 1
+        if self.t < 40: return set()
+        k, r = divmod(self.t - 40, 16)
+        if k < self.downs: return {DOWN} if r < 4 else set()
+        if k == self.downs:
+            if r < 4: return {B}
+            self.chosen = self.frames
+        return set()
