@@ -689,6 +689,12 @@ s32 bank_scene_request(void)
     const BankPortal *p;
     BankPortal pt;
     u32 to = (u16)GS_SCENE, k, moved = 0, was = bank_campaign.bank;
+#if BANK_ALL
+    /* (the all-in-one) a save read into another bank (bank_after_load) has its block, directory and swaps read here,
+     * between scenes, as a new game's portal has: read in the file menu, the directory changed under the scene still
+     * running (Gabriel's room loads S3's files by S3's ids) and under reads in flight (1ST's "CD READ ERROR!") */
+    if ((bank_block ? bank_block->bank : BANK_S3) != bank_campaign.bank) bank_load_block(bank_campaign.bank);
+#endif
     if (bank_last >> 16 == bank_campaign.bank && (bank_last & 0xFFFF) != to)
         moved = bank_transition(bank_last & 0xFFFF, to);
     to = (u16)GS_SCENE;
@@ -823,7 +829,11 @@ s32 bank_after_load(const BankCampaign *saved, u32 version)
     }
     if (bank_campaign.bank == was && (bank_block || was == BANK_S3)) return 0;
     LAST_AREA = -1;
+#if BANK_ALL
+    return 0;                                                /* (the block at the next scene request) */
+#else
     return bank_load_block(bank_campaign.bank);
+#endif
 }
 
 #endif

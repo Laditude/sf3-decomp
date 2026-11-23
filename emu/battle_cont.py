@@ -19,6 +19,8 @@ import crash_handlers, lockstep
 ap = argparse.ArgumentParser()
 ap.add_argument('cue'); ap.add_argument('state'); ap.add_argument('out'); ap.add_argument('--cap', type=int, default=60000); ap.add_argument('--cart', default='none')
 ap.add_argument('--request', type=int, help='the battle row requested from the field first (synthetic)')
+ap.add_argument('--force-after', type=int, help='(23 Nov 2026) from this frame, every 600 frames, every enemy on the field at '
+                '0 HP: a forced win (SYNTHETIC, labelled so), as banks_s1test.battle_play after its cap')
 a = ap.parse_args()
 h = T.host(a.cue, a.cart)
 h.load_state(open(a.state, 'rb').read())
@@ -37,7 +39,7 @@ LV = 19
 def force():
     return {c: h.read(T.CHARS + 0xB0 * c + LV, 1)[0] for c in range(60)}
 before = force()
-left, still, last, stop, scenes = None, 0, None, None, [row]
+left, still, last, stop, scenes, forced = None, 0, None, None, [row], None
 for f in range(a.cap):
     h.buttons = lockstep.auto_buttons(h, f)
     if f % 30 == 0:
@@ -45,6 +47,11 @@ for f in range(a.cap):
             r = T.CHARS + 0xB0 * cid
             if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
                 h.write(r + 0x96, b'\x01')
+    if a.force_after is not None and f >= a.force_after and left is None and (f - a.force_after) % 600 == 0:
+        forced = forced or f
+        for mid in range(0x80, 0xBC):
+            r = T.MONS + 0xB0 * mid
+            if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] and h.r16(r + 0x82): h.write(r + 0x82, bytes(2))
     h.run(1)
     w = T.where(h)
     if w and w[1] != scenes[-1]: scenes.append(w[1])
@@ -72,7 +79,8 @@ except Exception:
 ups = {c: (before[c], after[c]) for c in after if after[c] != before[c]}
 line = (f'{os.path.basename(a.state)} in scene {row}: {stop or ("left the battle at frame %d" % left if left is not None else "NOT ended by frame %d" % f)}; '
         f'scenes {scenes[:8]}; battle-won flags 0x380+ set: {won}; levels gained {ups or "none"}'
-        + (f'; SYNTHETIC entry: row {a.request} requested from the field' if a.request is not None else ''))
+        + (f'; SYNTHETIC entry: row {a.request} requested from the field' if a.request is not None else '')
+        + (f'; SYNTHETIC forced win: the enemies on the field at 0 HP from frame {forced}' if forced is not None else ''))
 print(line)
 open(a.out + '.txt', 'w', encoding='utf-8', newline='\n').write(line + '\n')
 h.save_state(a.out + '_end.state')

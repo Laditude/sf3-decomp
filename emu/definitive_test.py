@@ -154,12 +154,14 @@ def s3_save(a):
         select's Scenario 3; until the scene is the save's"""
         nav = CampselNav(DOWNS['S3'])
         g, raw, stall, loaded, last = 0, None, 0, None, None
-        for f in range(15000):
+        # (as game_lockstep.boot: 9,000 frames from power-on, confirm every 20 game frames, so the game is past Gabriel's
+        # lines and back in the priest's menu, where the save was made)
+        for f in range(9000):
             w = where(h)
             sc = w[1] if w else 0
-            if g > 900 and sc == want and nav.chosen is not None: loaded = f; break
+            if loaded is None and g > 900 and sc == want and nav.chosen is not None: loaded = f
             b = {PAD['B']} if g % 20 in range(10, 13) else set()
-            if g > 900 and sc in (0, 0x2B) and g % 120 in range(60, 64): b = b | {PAD['START']}
+            if loaded is None and g > 900 and sc in (0, 0x2B) and g % 120 in range(60, 64): b = b | {PAD['START']}
             h.buttons = nav.buttons(h, b)
             h.run(1)
             if w and w[1:3] != (last or (None, None, None))[1:3]:
