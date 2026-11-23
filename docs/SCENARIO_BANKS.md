@@ -265,6 +265,7 @@ the port's bank data and scene tables.
 | Item | Bytes | Note |
 |---|---|---|
 | the layer's code | 4,152 | .text 4,128 + .rodata 20 + .data 4; the 21 scene-facing wrappers are about 900 of it (3 unused could go) |
+| (23 Nov 2026) relaxation | -352 | the layer is linked with `-mrelax`/`ld --relax` (BUILDING.md): .text 5,840 -> 5,488, whole layer 15,536 -> 15,184 of 15,600 (room 64 -> 416); `BANKS_LAYER_RELAX=0` turns it off |
 | `BankCampaign` (saved) | 2,636 | 4 x 4 game-state bytes, 4 resume points, 128 transition bits, 4 x 384 story slots, 4 stores x 260 |
 | other state | 16 | |
 | the resident buffer | 8,192 | the largest resident part, S2's: head 72, rows 3,296, map 2,564, fronts 444, NPC faces 576, leader faces 24, transitions, portals and shared list about 500, swaps about 40 (about 7,500), padded to 4 sectors. S1 about 6,550, the PD about 2,450, S3 about 620 |
