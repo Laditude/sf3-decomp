@@ -274,7 +274,10 @@ the **Campaign select**: Synchronology (grey), Scenario 1, 2 and 3, Gaiden Chapt
 Extras (grey). Choose a scenario, and Gabriel's room follows (Continue lists that scenario's saves; Begin and the name
 entry start a new game), then that scenario's own opening: Scenario 1's in Synbios's homeland, Scenario 2's on Medion's
 ship, Scenario 3's on Julian's flagship. Saves are each scenario's own (the unified save's SF3DEF1, 2 and 3 files). The
-top window shows the chosen entry's name where its banner will go.
+top window shows the chosen entry's banner, as in the mockups of 15 Nov 2026: each scenario's title screen, the Premium
+Disc's title for Challenge Battles and its Mode Select picture for Extras (made from your discs when the build runs; the
+Premium Disc's two only when it is linked), and the Synchronology's picture (made from the user's own art, which the
+builder doesn't ship: without it the entry shows its name); Gaiden Chapters and Options show their names.
 
 **How the disc is laid out.** Scenario 3's files stay where they are; Scenario 1's and Scenario 2's each sit in a folder
 of their own on the disc (`S1`, `S2`), laid out as their Standalone discs are, so the game's file table never holds more

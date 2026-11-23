@@ -3,6 +3,16 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **23 Nov 2026, the Campaign select's banners** (playtest P3, branch campsel-mockup): composed at build time by
+  `tools/decomp/campsel_art.py` from the player's discs, a plain-Python port of the 15 Nov mockup scripts (the builder
+  runs its tools with `python -I`: no numpy or Pillow), checked against the mockup's own output (Extras and
+  Synchronology pixel for pixel; the title screens' 8-bit averages taken to the nearest 15-bit colour). Kept in
+  `_CAMPSEL.BIN` after its code part, padded to 32 KB (`CAMPSEL_CODE`), not in a file of their own, so the all-in-one's
+  root ids stay as they are; read when the list opens into the top of 1ST's texture map, whose blocks the overlay marks
+  itself (the allocator's first fit would give out the memory of the title's own pictures, which the map does not
+  record). The scene side is one macro, `CAMPSEL_OPEN()`, so the list can move to another scene (P2). The Synchronology
+  banner is the user's reference art, read from `Work/reference/user_art/campsel_synchronology.png` on the developer's
+  machine only (a player's build shows the name). `emu/campsel_shots.py` replaces `emu/campsel_test.py` (O6).
 - **23 Nov 2026, free-space evidence must cover reads, not only writes:** X039's "14,292 free bytes" held four
   read-only tables (464 B) that write watches and "untouched in every state" checks cannot see, because nothing writes
   read-only data. Any room claimed as free from now on needs a static read of the owning code (every address it reads,

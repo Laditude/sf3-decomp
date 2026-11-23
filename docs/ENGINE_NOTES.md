@@ -5312,3 +5312,30 @@ within the original's own timing spread. The tool, its rule and the per-file res
   class, level and five stats against the range one run gives (curve[1] plus, per level, (d + r1 + r2) / 256 with r1, r2
   in 0..127, as `x033_growth` / `x033_growth_promoted` compute d). On the translated S3 disc's own new game (scene state
   sc43) 58 of 59 rows are inside (the 59th, Gracia, has gained a level in play).
+
+## The Campaign select's banners: VDP1 memory, colour, reads and the box cursor at the title (code + Beetle, 23 Nov 2026; `SCENARIO_BANKS.md` 13.13)
+
+- **The title's pictures are drawn from outside 1ST's texture map.** With the title waiting for Start (S3's title on the
+  all-in-one image, the Campaign select open; the VDP1 list walked): the 320 x 224 RGB picture is a distorted sprite from
+  0x25C30000 (to 0x25C52FFF) and "PRESS START BUTTON" a 192 x 32 RGB one from 0x25C20000 (to 0x25C22FFF), both put there
+  by the scene, while the map (0x06028320: a handle per 256 bytes from 0x25C0C300, 0x70D blocks) shows its handles only up
+  to 0x25C1E2FF (X003's cells: handles 628 and 629 from `x003_cells_init`, kind 64) and every block after free. The
+  allocator's first fit (0x060138C4) would hand out 0x25C1E300 and up, over both pictures; kind 17 starts there too. The
+  map's top end (to 0x25C7D000) is unused there: the Campaign select marks its banners' blocks there itself.
+- **At the title every RGB sprite shows at 31/32 of its colour.** VDP2 there: CCCTL 0x0442 (sprite colour calculation
+  on, extended), CCRSA 0x1800 (sprite ratio 0 for priority register 0, which RGB pixels take: PRISA 0x0402), and the
+  sprite pixels mix with black: a 5-bit level v shows as (v << 3) * 31 >> 5 (0, 7, 15, ... 240) in Beetle's frame, the
+  title's own picture and the banners alike (every banner pixel checked). A window frame's light line (22, 19, 15) shows
+  as (170, 147, 116). The mockups' colours were v << 3 | v >> 2 (up to 255).
+- **1ST's loader left a part read of a file it had just read whole hanging** (Beetle): the title loads the overlay's
+  first 32 KB (`s1st_load_at`, 0x06012510), and the overlay's next read of the same file at 0x8000 stayed at "reading"
+  (record +24 = 1, its load slot holding the 14 sectors it asked for, nothing arriving) with the title frozen; the same with the read aimed at VDP1 memory or at work RAM. With the loader flushed (0x06011F7C) and
+  a frame waited first, as the Bestiary's part reads do (above: "a sector late" there), the reads complete.
+- **X003's box cursor on the screen** (`x003_box` 0x0603A5AC): a half-transparent light grey polygon (colour 0xF39C,
+  mode 0xEB) over (x0, y0)-(x1, y1), then two outlines one pixel wider and one taller in the cursor's colour: a 2-px
+  frame covering x0 - 1 .. x1 + 1. With the pulse (0x0603B5D8: 9, 9, 9, 9, 10, 10, 11, 11, 10, 9, 8, one step a game
+  frame; d = value - 9) a cursor of a x b at (x, y) covers x - d - 1 .. x + a + d and y - d - 1 .. y + b + d: a + 2d + 2
+  wide, a to a + 6 over the cycle (d -1 to 2).
+- **X003's 255 elements** (`x003_elems_init`, 48 bytes each): every character of a string is one; a window's frame takes
+  8. The first Campaign select wrote its eight names (about 85 characters) again at every move without removing them and
+  ran out after two moves: what it drew next (the info lines, the top window's name) was left out without a sign.

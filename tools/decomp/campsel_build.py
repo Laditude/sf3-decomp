@@ -1,15 +1,19 @@
 """The Campaign select's overlay (docs/BUILDER_GUIDE.md "Campaign select"; switch OPT_CAMPAIGN_SELECT; decomp/s3/campsel.c,
 decomp/include/campsel.h): campsel.c compiled as the modules are (hybrid.py's flags), linked at 0x06078000 with its entry
-first and the data block after the code. The block holds the entries' names and info lines, written here from
-tools/builder/text/wording.xlsx (keys game.campaign.<entry>.name / .info / .info_off) and which entries are open on this
-disc (`--open`). The file goes on the disc as an added file (decomp_image.py --add _CAMPSEL.BIN=...; the builder takes its
-id, as the specials block's, and builds the title scene with -DCAMPSEL_FILE=id).
+first and the data block after the code, padded to CAMPSEL_CODE (32 KB: the part a scene loads), then the entries'
+banners (tools/decomp/campsel_art.py: the user's 15 Nov 2026 mockup banners composed from the player's discs, the
+Synchronology's from the user's art). The block holds the entries' names and info lines, written here from
+tools/builder/text/wording.xlsx (keys game.campaign.<entry>.name / .info / .info_off), which entries are open on this
+disc (`--open`) and which banner each shows. The file goes on the disc as an added file (decomp_image.py --add
+_CAMPSEL.BIN=...; the builder takes its id, as the specials block's, and builds the title scene with -DCAMPSEL_FILE=id).
 
-    python -I tools/decomp/campsel_build.py [--open scenario3,scenario1,...] [--out DIR]
+    python -I tools/decomp/campsel_build.py [--open scenario3,scenario1,...] [--out DIR] [--sync-art PNG|none] [--no-art]
 
 --open names the entries a player can choose on the image being built: scenario1, scenario2, scenario3 (their banks'
 new games), later synchronology, gaiden, challenge, options, extras; default scenario3 (the Scenario 3 image: one bank).
-DIR defaults to Work/decomp_build/S3/campsel: _CAMPSEL.BIN, campsel.map, campsel.txt."""
+--sync-art: the Synchronology's 160 x 52 banner (default campsel_art.SYNC_ART, the developer's copy of the user's art;
+none: its name). --no-art: no banners (every entry's name, as the first version).
+DIR defaults to Work/decomp_build/S3/campsel: _CAMPSEL.BIN, campsel.map, campsel.txt, banners/<entry>.png (to look at)."""
 import os, re, sys, shutil, struct, argparse, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,9 +22,14 @@ sys.path[:0] = [HERE, os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools', 'bu
 import hybrid                                              # noqa: E402
 from paths import WORK                                     # noqa: E402
 import campsel_text                                        # noqa: E402
+import campsel_art                                         # noqa: E402
 
 BASE = 0x06078000
 END = 0x06080000                                           # X013's start: the overlay and its block end below it
+CODE = END - BASE                                          # campsel.h CAMPSEL_CODE: the code part, then the banners
+BUF = 0x06079000                                           # campsel.c CS_BUF: the banners' read buffer, to END
+MAGIC = 0x43534C32                                         # 'CSL2'
+NO_BANNER = 0xFF
 OUT = os.path.join(WORK, 'decomp_build', 'S3', 'campsel')
 SRC = os.path.join(ROOT, 'decomp', 's3', 'campsel.c')
 INC = os.path.join(ROOT, 'decomp', 'include')
@@ -38,10 +47,12 @@ def text(entry, part):
     return t
 
 
-def block(open_):
-    """the data block: magic, count, 8-byte rows (open, action, name, info, off), then the strings"""
+def block(open_, banner_of=None, art_bytes=0):
+    """the data block (campsel.h): magic, count, the art's offset and size, 12-byte rows (open, action, banner, 0, name,
+    info, off, 0), then the strings. BANNER_OF: {entry: its banner's number in the art}"""
+    banner_of = banner_of or {}
     strs, at = bytearray(), {}
-    head = 8 + 8 * len(ENTRIES)
+    head = 16 + 12 * len(ENTRIES)
     def put(s):
         if s not in at:
             at[s] = head + len(strs)
@@ -49,13 +60,31 @@ def block(open_):
         return at[s]
     rows = []
     for name, act in ENTRIES:
-        rows.append((1 if name in open_ else 0, act, put(text(name, 'name')), put(text(name, 'info')), put(text(name, 'info_off'))))
-    out = struct.pack('>II', 0x43534C31, len(ENTRIES)) + b''.join(struct.pack('>BBHHH', *r) for r in rows) + bytes(strs)
+        rows.append((1 if name in open_ else 0, act, banner_of.get(name, NO_BANNER), 0, put(text(name, 'name')),
+                     put(text(name, 'info')), put(text(name, 'info_off')), 0))
+    out = (struct.pack('>IIII', MAGIC, len(ENTRIES), CODE if art_bytes else 0, art_bytes)
+           + b''.join(struct.pack('>BBBBHHHH', *r) for r in rows) + bytes(strs))
     return out + bytes(-len(out) % 4)
 
 
-def build(open_, out):
+def art(sync_art, out):
+    """the banners (campsel_art.py) in the list's order: ({entry: number}, the art's bytes padded to whole sectors, report
+    lines); each banner also written to OUT/banners/<entry>.png"""
+    import pngio
+    rep = []
+    made = campsel_art.banners(sync_art, rep)
+    order = [n for n, _ in ENTRIES if n in made]
+    data = b''.join(campsel_art.words(made[n]) for n in order)
+    os.makedirs(os.path.join(out, 'banners'), exist_ok=True)
+    for n in order:
+        pngio.write(os.path.join(out, 'banners', n + '.png'), campsel_art.W, campsel_art.H,
+                    [tuple(campsel_art.E[v] for v in p) for row in made[n] for p in row])
+    return {n: k for k, n in enumerate(order)}, data + bytes(-len(data) % 2048), rep
+
+
+def build(open_, out, sync_art=campsel_art.SYNC_ART, with_art=True):
     os.makedirs(out, exist_ok=True)
+    banner_of, art_data, art_rep = art(sync_art, out) if with_art else ({}, b'', ['no banners (--no-art)'])
     tmp = os.path.join(WORK, 'tmp')
     os.makedirs(tmp, exist_ok=True)
     work = tempfile.mkdtemp(prefix='campsel_', dir=tmp)
@@ -65,7 +94,7 @@ def build(open_, out):
         flags = list(hybrid.CFLAGS)
         if '-DOPT_CAMPAIGN_SELECT=1' not in flags: flags.append('-DOPT_CAMPAIGN_SELECT=1')
         hybrid.run([hybrid.tool('gcc'), *flags, '-I', INC, '-c', SRC, '-o', obj])
-        open(os.path.join(work, 'block.bin'), 'wb').write(block(open_))
+        open(os.path.join(work, 'block.bin'), 'wb').write(block(open_, banner_of, len(art_data)))
         open(s, 'w', encoding='utf-8', newline='\n').write('\n'.join([
             '\t.section .head,"ax"', '\t.align 2', '\t.global _cs_entry', '_cs_entry:',
             '\tmov.l\t1f,r0', '\tjmp\t@r0', '\tnop', '\t.align 2', '1:\t.long\t_cs_main',
@@ -96,12 +125,17 @@ def build(open_, out):
     if syms.get('_cs_entry') != BASE: sys.exit('the entry is not at the overlay\'s start')
     if len(data) != syms['_cs_file_end'] - BASE: sys.exit('the file is not the sections laid out')
     if syms['_cs_bss_end'] > END or syms['_cs_file_end'] > END: sys.exit('the Campaign select does not fit below X013')
+    if syms['_cs_file_end'] > BUF: sys.exit(f'the Campaign select\'s code and block reach its read buffer ({BUF:08X}, campsel.c CS_BUF)')
     if syms['_cs_bss_end'] != syms['_cs_bss']: sys.exit('the Campaign select has state: it keeps none')
-    data += bytes(-len(data) % 2048)                       # whole sectors
+    code = len(data)
+    data += bytes(CODE - len(data))                        # the code part: CAMPSEL_CODE bytes, whole sectors
+    data += art_data
     open(os.path.join(out, '_CAMPSEL.BIN'), 'wb').write(data)
-    rep = (f'campsel: {len(data)} bytes at {BASE:08X} (entry {syms["_cs_entry"]:08X}, main {syms["_cs_main"]:08X}); '
-           f'open: {", ".join(sorted(open_)) or "none"}')
-    open(os.path.join(out, 'campsel.txt'), 'w', encoding='utf-8', newline='\n').write(rep + '\n')
+    rep = (f'campsel: {len(data)} bytes, code {code} at {BASE:08X} (entry {syms["_cs_entry"]:08X}, main '
+           f'{syms["_cs_main"]:08X}) in its {CODE}-byte part, then {len(banner_of)} banners ({len(art_data)} bytes: '
+           f'{", ".join(n for n, _ in ENTRIES if n in banner_of) or "none"}); open: {", ".join(sorted(open_)) or "none"}')
+    open(os.path.join(out, 'campsel.txt'), 'w', encoding='utf-8', newline='\n').write(
+        rep + '\n' + ''.join('  ' + ln + '\n' for ln in art_rep))
     print(rep)
     return os.path.join(out, '_CAMPSEL.BIN')
 
@@ -110,11 +144,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--open', default='scenario3', help='NAME,NAME: the entries a player can choose')
     ap.add_argument('--out', default=OUT)
+    ap.add_argument('--sync-art', default=campsel_art.SYNC_ART, help='the Synchronology\'s 160 x 52 banner (PNG; none: '
+                                                                     'its name)')
+    ap.add_argument('--no-art', action='store_true', help='no banners: every entry\'s name')
     o = ap.parse_args()
     names = {n for n, _ in ENTRIES}
     open_ = {x for x in o.open.split(',') if x}
     if open_ - names: sys.exit(f'--open: unknown {sorted(open_ - names)}; entries: {sorted(names)}')
-    build(open_, o.out)
+    build(open_, o.out, None if o.sync_art == 'none' else o.sync_art, not o.no_art)
 
 
 if __name__ == '__main__':

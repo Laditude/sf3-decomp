@@ -55,8 +55,7 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
       bVar1 = ((*(volatile u16 *)0x060214AC) & 0x800) == 0;
       if (!bVar1) {
         if (OPT_CAMPAIGN_SELECT && CAMPSEL_FILE) {   /* Start: the list of campaigns; backing out stays on the title */
-          s1st_file_load_wait(CAMPSEL_FILE,CAMPSEL_BASE);
-          if (!CALLF(CAMPSEL_BASE,s32,(void))()) {
+          if (!CAMPSEL_OPEN()) {
             s1st_wait_frames(1);
             iVar2 = 0;
             continue;

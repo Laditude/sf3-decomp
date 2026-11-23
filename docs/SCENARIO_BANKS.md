@@ -1500,15 +1500,46 @@ game opens a StHA-style list, then Gabriel's room (14-15 Nov, `DECISIONS.md` "Ca
   (`campsel.h`: the builder gives the id, as the specials block's, `-DCAMPSEL_FILE=id`) to 0x06078000 and call it; the
   title goes on to Gabriel when it returns 1, and stays on the title when the player backs out (cancel).
 - **The overlay** (`decomp/s3/campsel.c`, built by `tools/decomp/campsel_build.py` as the Bestiary's is: linked at 0x06078000,
-  entry first, data block after the code, no state, 2,048 bytes): X003's windows, text and selection box. Three windows from
-  the mockup's geometry: the top (73, 1, 174 x 64; the chosen entry's name stands in for its art), the list (eight rows of 13
-  px, the engine's box cursor) and the info window (4, y, 312 x 40, two lines wrapped at the font's widths). Up and down move
-  (held: repeat; wraps), the confirm buttons and Start choose, cancel backs out. An entry that is not open is grey, its info
-  line says so, and choosing it sounds 0x202 and does nothing.
+  entry first, data block after the code, no state; about 2.5 KB of code): X003's windows, text and selection box. Three
+  windows from the mockup's geometry: the top (73, 1, 174 x 64) with the chosen entry's banner, the list (73, 64, 174 x 120:
+  eight rows of 13 px, the engine's box cursor) and the info window (4, 183, 312 x 40, two lines wrapped at the font's
+  widths, each centred). Up and down move (held: repeat; wraps), the confirm buttons and Start choose, cancel backs out. An
+  entry that is not open is grey, its info line says so, and choosing it sounds 0x202 and does nothing.
+- **The mockup's refinements** (23 Nov 2026, playtest P3: "missing all the refinements we made with images and wording";
+  the user's final round, `Work/analysis/mockups_2026-11-15g`, its geometry round 5's, its banners rounds 5-7's):
+  - *Banners* (160 x 52 at (80, 7), 3 px of the frame's blue at the sides, 2 above and below): Synchronology round 4's crop
+    B of the user's World Book Cover; Scenario 1, 2 and 3 their discs' title screens (LOGO.SPR) halved, rows 7-58, 9-60,
+    9-60; Challenge Battles the Premium Disc's title, rows 3-54; Extras the PD's Mode Select picture with its plate and
+    top boxes 8 rows up, the boxes rebuilt shorter in the PD's tint (3 banner rows of clouds under them); Gaiden Chapters
+    and Options their names. `tools/decomp/campsel_art.py` composes them at build time from the player's discs
+    (`common.Disc`, SF3_DISCS in the builder), a plain-Python port of the mockup scripts (`make_campaign4-7.py`,
+    `make_pd_menu.py`): the Extras and Synchronology banners come out the same as the mockup's pixel for pixel; the title
+    screens, which the mockup kept as 8-bit averages, are each pixel's nearest 15-bit colour. The Synchronology banner is
+    read from `Work/reference/user_art/campsel_synchronology.png` (made from the user's own art with the mockup's code; not
+    game art, not in the repository); without it (a player's machine) the entry shows its name. An entry whose disc is not
+    linked (the PD's two) shows its name too.
+  - *The file* (`campsel.h`): code and block padded to 32 KB (`CAMPSEL_CODE`, the part a scene loads: `CAMPSEL_OPEN()`,
+    which any scene can call, so the list can move from the title's Start without other changes, P2), then the banners
+    (6 x 16,640 bytes, 49 sectors). The overlay reads them through its own slot's free part (0x06079000-0x0607FFFF, the
+    loader flushed and a frame given before each part, as the Bestiary's part_load) into the top of 1ST's texture map
+    (0x25C64800-0x25C7CFFF, marked as one handle's, freed when the list closes). At the title the map's lower part is
+    not free although the map says so: the title's picture (0x25C30000-0x25C52FFF) and "PRESS START BUTTON"
+    (0x25C20000-0x25C22FFF) are drawn from outside the map (measured, `ENGINE_NOTES.md` "The Campaign select's banners").
+  - *The top window* is unshaded (X003 kind 2) while a banner shows (X003's shading would darken it), shaded (kind 0, as
+    the list) with a name; the span rebuild flag (0x0603C860) set when it changes.
+  - *Geometry*: the list and info windows 1 and 2 px lower than the first version (each starts on the last row of the one
+    above, round 5); the box cursor 156 x 12, 162 x 18 at the pulse's widest (the mockup's). Measured on an image: every
+    frame line and the cursor box where the mockup has them (`emu/campsel_shots.py`, `Work/analysis/campsel_vs_mockup_2026-11-24.md`).
+  - *A fault of the first version*: it wrote the list's names again at every move; X003's 255 elements ran out after two
+    moves, and the info lines and the top window's name were left out. The names are now written once.
+  - *Left as decided*: a grey entry's info window shows its "isn't built yet" line (the user, 23 Nov 2026: "ok, use
+    placeholder for now"), where the mockup showed every entry's description; grey names (23 Nov). The background is the
+    title's (the mockup's was Gabriel's room; where the list opens is P2).
 - **The data block** (`campsel.h`): entries in the user's order (Synchronology, Scenario 1, 2, 3, Gaiden Chapters, Challenge
-  Battles, Options, Extras), each with open/closed, an action and three strings from `wording.xlsx` (`game.campaign.<entry>.name`,
-  `.info`, `.info_off`; `tools/builder/campsel_text.py`). `campsel_build.py --open scenario3,...` says what a disc can start.
-  The info texts are the user's own placeholders (15 Nov, `new-opening-menu`); the `.info_off` lines are drafts.
+  Battles, Options, Extras), each with open/closed, an action, its banner (or none) and three strings from
+  `wording.xlsx` (`game.campaign.<entry>.name`, `.info`, `.info_off`; `tools/builder/campsel_text.py`).
+  `campsel_build.py --open scenario3,...` says what a disc can start. The info texts are the user's own placeholders
+  (15 Nov, `new-opening-menu`); the `.info_off` lines are drafts the user kept as placeholders (23 Nov).
 - **The choice** is one byte, `CAMPSEL_CHOICE` 0x060FC440 (the first of the free run in `RAM_SLACK.md`): 0x10 + the bank whose
   new game follows. Not wired yet beyond Scenario 3 (which needs nothing: Gabriel's room, the name entry and S3's
   opening as always): for S1, S2 and the PD the new game must start the chosen bank, which needs (a) X002's new game
