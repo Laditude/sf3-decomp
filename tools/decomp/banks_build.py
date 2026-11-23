@@ -510,6 +510,25 @@ def run(cmd, log, extra=None, cwd=None):
     return r.returncode
 
 
+def stubs_match(a, b):
+    """two layer maps name the same entry points (their stubs); the campaign block's place is the layer's own"""
+    if not (os.path.exists(a) and os.path.exists(b)): return False
+    f = lambda p: [ln for ln in open(p).read().splitlines() if 'BANKSYM_bank_campaign ' not in ln]
+    return f(a) == f(b)
+
+
+def sync_map(copy):
+    """the copy's banks_map.h is the scenario's own layer map (23 Nov 2026): BANK_ACTIVE reads bank_campaign + 1, and the
+    PD Standalone's layer (BANK_BOOT's code) has the campaign block 44 bytes after the S1 layer's; the other scenarios'
+    maps are the S1 one. A build before any `layer` run of the scenario keeps the copy's map"""
+    own = os.path.join(LAYER, 'banks_map.h')
+    dst = os.path.join(copy, 'decomp', 'include', 'banks_map.h')
+    if os.path.exists(own) and os.path.exists(dst) and open(own).read() != open(dst).read():
+        if not stubs_match(os.path.join(BANKS, 'layer', 'banks_map.h'), own):
+            sys.exit(f"{SCEN}'s layer map names entry points elsewhere than the S1 layer's: build the layers again")
+        shutil.copy2(own, dst)
+
+
 def fresh_new():
     """the new copy: the frozen tools, the repository's decomp/ now (and the layer's map, when there is one)"""
     for d in COPY_DIRS:
@@ -528,12 +547,16 @@ def fresh_new():
     if os.path.exists(dst): shutil.rmtree(dst)
     shutil.copytree(os.path.join(ROOT, 'decomp'), dst, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     main_map = os.path.join(BANKS, 'layer', 'banks_map.h')    # (every layer's stubs are where it says: `layer`)
-    if os.path.exists(main_map):
+    own_map = os.path.join(LAYER, 'banks_map.h')              # the scenario's own (23 Nov 2026: the PD's layer has the
+    if os.path.exists(own_map) and stubs_match(main_map, own_map):    # campaign block 44 bytes later: BANK_ACTIVE)
+        shutil.copy2(own_map, os.path.join(dst, 'include', 'banks_map.h'))
+    elif os.path.exists(main_map):
         shutil.copy2(main_map, os.path.join(dst, 'include', 'banks_map.h'))
 
 
 def build(copy, what, out, opt=False):
     clear_stamp(out)
+    if opt and os.path.exists(os.path.join(copy, 'decomp', 'include', 'banks_map.h')): sync_map(copy)
     extra = {'SCENES_CACHE': CACHE}
     if opt:
         if not os.path.exists(os.path.join(copy, 'decomp', 'include', 'banks_map.h')):
@@ -688,8 +711,7 @@ def layer(a):
                                                stubs_of(main_map) != stubs_of(os.path.join(LAYER, 'banks_map.h'))):
         sys.exit(f'{SCEN}\'s layer names its entry points elsewhere than {main_map}: build the S1 layer first (the '
                  'other builds name them by one map)')
-    if os.path.exists(os.path.join(NEW, 'decomp', 'include')) and (
-            LAYER == os.path.dirname(main_map) or open(main_map).read() == open(os.path.join(LAYER, 'banks_map.h')).read()):
+    if os.path.exists(os.path.join(NEW, 'decomp', 'include')):      # (the scenario's own map, whatever its campaign block's place)
         shutil.copy2(os.path.join(LAYER, 'banks_map.h'), os.path.join(NEW, 'decomp', 'include', 'banks_map.h'))
     code = sum(v for k, v in sizes.items() if k != '.bss')
     rep = (f'layer: {len(data)} bytes at {LAYER_ADDR:08X}-{LAYER_ADDR + len(data):08X} (of {LAYER_BYTES}): '
@@ -740,6 +762,7 @@ def relink(a):
         if not 0 < t < 64: sys.exit(f'{SCEN} X002: unexpected boot scene {t}')   # portal turns into theirs (`banks`)
         os.environ['HYBRID_EXTRA_CFLAGS'] += f' -DBANK_TITLE_SCENE={t}'
         print(f'{SCEN} X002 boot scene: {t}')
+    sync_map(NEW)
     sys.path.insert(0, os.path.join(NEW, 'tools', 'decomp'))
     import relink_modules, build_modules
     packed = os.path.join(BANKS, NEWOUT, 'modules')
@@ -2234,6 +2257,7 @@ def main():
         # DIR_HIGH in work RAM-L (high1st, 17 Nov 2026): the place `image` chose (text_room, text_tight)
         if not os.path.exists(os.path.join(NEW, 'decomp', 'include', 'banks_map.h')): sys.exit('no new copy with the map')
         folder, flag = DIR_1ST[a.step]
+        sync_map(NEW)
         out = os.path.join(BANKS, OPT_OUT, folder)
         cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
                '--out', out, '1ST']
