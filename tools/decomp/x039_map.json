@@ -1,0 +1,54 @@
+{
+ "about": "X039's allocation table (23 Nov 2026; Work/analysis/x039_scrutiny_2026-11-23.md). X039 (file 0x1E1, the PCM voice library, base 0x060C0100) is resident from x002_main's first load to the ending's movie, so its dead code bytes host other code. Every placement there is listed here; tools/decomp/x039_map.py check holds the table against the C (HELPER/KEEP marks of decomp/s3/x039*.c, the address macros of save_unified.h and turn_strip.h) and against itself; relink_modules.py keeps the reservations out of the relinked layout; coresident.py reads the free parts from here. Addresses hex, ranges [start, end).",
+ "module": "X039",
+ "file_id": "1E1",
+ "base": "060C0100",
+ "file_end": "060C73DC",
+ "code_region": ["060C0140", "060C7390"],
+ "live": [
+  {"range": ["060C0100", "060C0130"], "what": "the four export stubs (open, close, wait_end, status), called by X007, X014, X018, the effect blocks, X1DORA, X1EPILOG, the PD's X044 and the scenario layer (banks.c)"},
+  {"range": ["060C0130", "060C0140"], "what": "the string 'PCM Create Error' (pcm_open's error text)"},
+  {"range": ["060C7390", "060C73DC"], "what": "data words in the file: PCM1_OBJ 7390, PCM1_FILE 7394, PCM1_STOPREQ 7398, the callback sets 739C (5 words), 73B0 (5), 73C4 (3), 73D0 (3)"},
+  {"range": ["060C73DC", "060C7EF4"], "what": "BSS above the file: the player object 73DC-75F0 (0x214 cleared by pcm_channel_open), the 2,048-byte header sector buffer 75F4-7DF4 (the first sector of each clip, pcm_feed_a), the creation block 7DF4, callbacks 7E08, channel ids 7E1C-7E9C, work words 7E9C-7EF4"}
+ ],
+ "islands": [
+  {"range": ["060C2568", "060C2588"], "what": "'PCM Version 1.27 1997-10-18' (pcm_copy_five's slot)", "readers": "none seen"},
+  {"range": ["060C3B00", "060C3B08"], "what": "the word 'FORM'", "readers": "pcm_header_ready"},
+  {"range": ["060C4AB8", "060C4AC0"], "what": "the word 'NONE'", "readers": "pcm_header_parse (every clip)"},
+  {"range": ["060C54F8", "060C5538"], "what": "chunk tags FORM AIFF COMM SSND APCM AIFC NONE IMA4", "readers": "pcm_chunks_parse (AIFF/AIFC headers)"},
+  {"range": ["060C5954", "060C59DC"], "what": "the 32 channel bit words and the 8 bytes 1 << n", "readers": "pcm_channel_open, pcm_run_pending, pcm_is_open, pcm_channel_close, pcm_slot_addr (every clip); 1 << n by pcm_snd_notify and pcm_snd_poll"},
+  {"range": ["060C5CEC", "060C5DEC"], "what": "the 256-byte bit-count table", "readers": "pcm_cd_send_full"}
+ ],
+ "pins": [
+  {"name": "su_save",        "at": "060C141C", "room": 276, "option": "SAVE_UNIFIED",     "macro": "SU_AT_SAVE",    "caller": "X032"},
+  {"name": "su_prefix",      "at": "060C1650", "room": 80,  "option": "SAVE_UNIFIED",     "macro": "SU_AT_PREFIX",  "caller": "X032"},
+  {"name": "su_sum_add",     "at": "060C16A0", "room": 64,  "option": "SAVE_UNIFIED",     "macro": "SU_AT_SUM_ADD", "caller": "X032"},
+  {"name": "su_import",      "at": "060C1BF0", "room": 192, "option": "SAVE_UNIFIED",     "macro": "SU_AT_IMPORT",  "caller": "X032"},
+  {"name": "su_refused",     "at": "060C1CB0", "room": 132, "option": "SAVE_UNIFIED",     "macro": "SU_AT_REFUSED", "caller": "X032"},
+  {"name": "x039_ts_select", "at": "060C2230", "room": 268, "option": "TURN_ORDER_STRIP", "macro": "TS_AT_SELECT",  "caller": "X007"},
+  {"name": "x039_ts_step",   "at": "060C2A08", "room": 244, "option": "TURN_ORDER_STRIP", "macro": "TS_AT_STEP",    "caller": "X007"},
+  {"name": "su_load",        "at": "060C2DB0", "room": 96,  "option": "SAVE_UNIFIED",     "macro": "SU_AT_LOAD",    "caller": "X032"},
+  {"name": "su_carry",       "at": "060C37C8", "room": 452, "option": "SAVE_UNIFIED",     "macro": "SU_AT_CARRY",   "caller": "X032"},
+  {"name": "x039_ts_show",   "at": "060C4C20", "room": 284, "option": "TURN_ORDER_STRIP", "macro": "TS_AT_SHOW",    "caller": "X007"}
+ ],
+ "helpers": [
+  {"name": "su_runs",       "at": "060C1530", "room": 120, "option": "SAVE_UNIFIED"},
+  {"name": "su_fix",        "at": "060C15A8", "room": 168, "option": "SAVE_UNIFIED"},
+  {"name": "su_store",      "at": "060C18F8", "room": 228, "option": "SAVE_UNIFIED"},
+  {"name": "su_rebuild",    "at": "060C2E10", "room": 160, "option": "SAVE_UNIFIED"},
+  {"name": "su_fix_row",    "at": "060C2EB0", "room": 176, "option": "SAVE_UNIFIED"},
+  {"name": "su_prepare",    "at": "060C2F60", "room": 200, "option": "SAVE_UNIFIED"},
+  {"name": "su_widen",      "at": "060C5700", "room": 596, "option": "SAVE_UNIFIED"},
+  {"name": "su_keep",       "at": "060C6104", "room": 252, "option": "SAVE_UNIFIED"},
+  {"name": "x039_ts_marks", "at": "060C6320", "room": 300, "option": "TURN_ORDER_STRIP"},
+  {"name": "su_bytes",      "at": "060C6DD8", "room": 324, "option": "SAVE_UNIFIED"}
+ ],
+ "reservations": [
+  {"name": "the waiting battle's continuation record (SAVE_FORMAT.md 11.1.2, stage g)", "range": ["060C6D4C", "060C7390"], "bytes": 1604,
+   "layouts": ["relinked"], "state": "reserved, not built: relink_modules.py ends X039's code before it; the packed layout has X039's own code there and no waiting battle"}
+ ],
+ "not_resident": [
+  {"when": "power-on until x002_main's first load (frames 868-1028)", "what": "the BIOS clears 0x060C0000-0x060C7FFF (frame 11), its boot logo computes into 0x060C0000-0x060C2AFF and DMAs the 32 KB to VDP1 (frames 104-105), the BIOS clears it again (402-556); no game code touches it; X039's load then writes the whole file (Work/analysis/x039_scrutiny_2026-11-23.md section 6)"},
+  {"when": "X1ENDING", "what": "the credits' font decompressed to 0x060C0000 (0x0605EC0E: s1st_decompress(0x06061958, 0x060C0000)) and the movie (X049); X1ENDING loads X039 again afterwards"}
+ ]
+}

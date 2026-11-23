@@ -5205,3 +5205,52 @@ within the original's own timing spread. The tool, its rule and the per-file res
   X022 80). base_lockstep (the user's states 4, 6, 9, 15, 11, 13, 22, 12,000 frames each, the seed frozen): the relaxed
   relink, the relaxed and stripped relink and the packed modules with the strip each 7 states, 0 with different logic
   (state 13 identical, the others the same values apart from speed).
+
+
+## X039, the PCM voice library: its memory and its "free tail" (code + Beetle, 23 Nov 2026; `Work/analysis/x039_scrutiny_2026-11-23.md`)
+
+- **What it is.** Sega's PCM streaming library ("PCM Version 1.27 1997-10-18", 0x060C2568) with SF3's voice player on
+  top, not a movie player (X009 plays the opening's films, X049 the ending's). Exports: 0 `pcm_open(file, sector)`
+  0x060C0140, 1 `pcm_close` 0x060C02D8, 2 `pcm_wait_end` 0x060C0350, 3 `pcm_status` 0x060C03AC. Callers: X014
+  `x014_voice` 0x0608B274 (combat voices, VOICE.DAT 0x1BF; the clip from X045), X007 (a key character's defeat), X018
+  (the sound test), the effect blocks (export 2), X1DORA (VOICE.DAT), X1EPILOG (VOICEEG.DAT 0x1C0), the PD's X044, the
+  scenario layer (S1's voice scenes).
+- **A clip.** `pcm_open` opens the file (1ST 0x06011AA8), seeks to the clip's sector, sets 0x06024600 (1ST's load queue
+  stands aside), resets the library and builds the creation block at 0x060C7DF4: the stream object 0x060C73DC (0x214
+  bytes, cleared at each clip), a 2,048-byte header buffer 0x060C75F4, the PCM ring **in sound RAM, 0x25A7C000-0x25A7DFFF**;
+  `pcm_frame` (0x060C0274) becomes the frame callback (0x0600433C). The clip's first sector goes to the header buffer and
+  its AIFF/AIFC header is parsed; the following sectors go **from the CD block straight into the sound-RAM ring** (1ST's
+  GFS copy 0x0601D7F0, longwords: measured on the user's state 24, X1EPILOG, 36,864 writes to 0x25A7C000-0x25A7DFFC in
+  700 frames, no other writer); the 68K driver is told through 1ST's sound-command senders (0x06018424, 0x06018270,
+  0x060184E8) and its slot bytes are read back from sound RAM (pointer 0x25A00404, +0xA0: `pcm_snd_poll` 0x060C5F38).
+  X039 programs no DMA (no SCU DMA, SH-2 DMAC or SCSP register); its only other hardware is the FRT (`pcm_timer_*`).
+- **Never set:** the library's work area (`pcm_set_area` 0x060C2730, words 0x060C7EA4/A8): its one caller `pcm_w_0C08`
+  0x060C0C08 has none, so `pcm_service` (0x060C35CC) always takes its "no work area" exit (FIX_PCM_RETURN's case) and
+  `pcm_ring_move` (0x060C6598), the only routine that writes through that area, never runs.
+- **Its memory:** data words 0x060C7390-0x060C73DB (PCM1_OBJ, PCM1_FILE, PCM1_STOPREQ, three callback sets), BSS
+  0x060C73DC-0x060C7EF3, and six **data islands inside the code** that the C reads at the original's addresses (KEEP):
+  0x060C2568 the version string, 0x060C3B00 'FORM', 0x060C4AB8 'NONE', 0x060C54F8 the chunk tags, 0x060C5954 the 32
+  channel bits and `1 << n` bytes, 0x060C5CEC a 256-byte bit-count table. Nothing addresses the end of the code; no
+  buffer lies after it.
+- **The relinked "tail" is in pieces.** 0x060C3BBC-0x060C7390 (the Standalones' code end to the region's end, 14,292
+  bytes) holds four of those islands (464 bytes) and, with TURN_ORDER_STRIP, the pin `x039_ts_show` 0x060C4C20; the
+  relinker lays X039's own code around them, but a placement by address must not. X039's allocation table
+  `tools/decomp/x039_map.json` (`x039_map.py check`, in `build_tools_test.py`) lists islands, pins, helpers and the
+  continuation record's reservation (0x060C6D4C-0x060C7390, relinked builds; `relink_modules.py` ends X039's code before
+  it). Free with the switches off 11,940 bytes in 6 pieces (largest 3,936); with SAVE_UNIFIED, TURN_ORDER_STRIP,
+  FIX_PCM_RETURN and SCENARIO_BANKS (code end 0x060C5084, unrelaxed) 6,912 in 4.
+- **Measured** (Beetle's writes core, `Work/tmp/x039check/x039watch.py`; 19 runs, 264,000 frames after X039's load): the
+  user's S3 states 3, 11, 15, 17, 18, 20, 21, 22, 24 (combat voices in battles 1 and 5, X1DORA's clip, the epilogue's six,
+  town walks), the PD's Special Battle state, power-on of the translated S3 and of the Definitive S1 image, and our X039
+  builds (relinked, packed with every helper, relinked with every switch) installed into states 15 and 21: no write into
+  0x060C0000-0x060C738F after the load but the loader's; the only writers in the window are X039's code and the two 1ST
+  routines it calls (memset 0x06020EEA on the object, the GFS copy 0x0601D7F0 for the header sector); no slave or DMA
+  access; our builds read only the islands 0x060C4AB8, 0x060C5954-0x060C59D5 and 0x060C5CED in the span (the original
+  also reads its own switch tables at 0x060C479E and 0x060C49B6). Town walks, the PD battle and the non-voice states:
+  no access at all (sound effects do not use X039).
+- **Before X039 exists (power-on).** The BIOS clears 0x060C0000-0x060C7FFF (frame 11, PC 0x000002B0); its boot logo's
+  program, running in work RAM before 1ST is loaded, computes into 0x060C0000-0x060C2AFF (frames 104-105, PC 0x060136DA:
+  `(a*x + b*y) >> 8` stores) and the SCU DMA copies 0x060C0000-0x060C7FFF to VDP1 VRAM 0x25C60000 (frame 105); the BIOS
+  clears the range again (frame 402-556); `x002_main`'s queue loads X039 at frames 868-1028 (all 29,404 bytes, equal to
+  the file). No game code (1ST, X001, X002, the opening film's X009) touches the range before that, nothing written
+  before the load is read after it, and no code runs in the range before it.

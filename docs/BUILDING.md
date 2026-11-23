@@ -181,6 +181,12 @@ moved from `ENGINE_NOTES.md` (engine facts only since 19 Nov 2026).
   another function: the Bestiary hit an illegal instruction (vector 4, 1ST's handler loop at 0x0601B3B2). Data past a
   module's code region (X003's window slots 0x0603BEC0, X013's lists 0x06086C98, X017's 0x0608E8C8) stays. Packed
   builds keep both functions in place (their manifest lists each function's address).
+- **X039's code region keeps its islands, its pins and a reservation** (23 Nov 2026): the relinked X039's "free space
+  after the code" (the map's head line) still holds four of X039's data islands (the PCM player's tables at
+  0x060C4AB8, 0x060C54F8, 0x060C5954, 0x060C5CEC) and TURN_ORDER_STRIP's pin `x039_ts_show` 0x060C4C20, and its last
+  1,604 bytes (0x060C6D4C-0x060C7390) are reserved for the continuation record: `relink_modules.py` ends X039's code
+  below them. Anything placed there goes into `tools/decomp/x039_map.json` first (`x039_map.py check`, run by
+  `build_tools_test.py`; `x039_map.py free CODE_END` lists the free pieces; `Work/analysis/x039_scrutiny_2026-11-23.md`).
 - **A bank's battle block is not in memory in the field**: X008 has 0x06054500 there (banks.h), so a field reader of the
   bank's alias pairs reads them from the bank's X007 file (its sectors 15-16: the block at file offset 0x7F00).
 

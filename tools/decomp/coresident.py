@@ -23,10 +23,10 @@ import os, re, sys, json, glob, collections, multiprocessing as mp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
-WORK = os.path.normpath(os.path.join(ROOT, '..', '..', 'Work'))
-sys.path[:0] = [os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools', 'disc')]
+WORK = os.environ.get('SF3_WORK', os.path.normpath(os.path.join(ROOT, '..', '..', 'Work')))     # (a worktree: SF3_WORK)
+sys.path[:0] = [HERE, os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools', 'disc')]
 
-DISC = os.path.normpath(os.path.join(ROOT, '..', 'GS-9203_V1.001.bin'))     # the translated S3: the original engine's modules
+DISC = os.environ.get('SF3_DISC', os.path.normpath(os.path.join(ROOT, '..', 'GS-9203_V1.001.bin')))   # the translated S3: the original engine's modules
 RELINK_LOG = os.path.join(WORK, 'jobq', 'r20_s2_rerun.log')
 CODESPACE = os.path.join(ROOT, 'tools', 'builder', 'data', 'codespace_relinked.json')
 BLOCK = 32
@@ -67,8 +67,11 @@ def relink_regions(log=RELINK_LOG):
 
 
 def host_blocks():
-    """{module: dict(lo, hi, code_end, reserved, tail=(a, b) the contiguous usable tail [a, b) or None, tail_bytes,
-    free_json: room - used with every switch on, free_all)}"""
+    """{module: dict(lo, hi, code_end, reserved, tail=(a, b) the span from the code's end to the region's end less the
+    reserved part, or None; parts: [(a, b)] the free pieces of that span, tail_bytes: their sum, largest: the biggest
+    piece; free_json: room - used with every switch on, free_all)}. X039's span is not one block (23 Nov 2026,
+    Work/analysis/x039_scrutiny_2026-11-23.md): its data islands, the pin x039_ts_show and the continuation record's
+    reservation lie in it, so its pieces come from tools/decomp/x039_map.json; the other hosts' span is one piece"""
     reg, cs = relink_regions(), json.load(open(CODESPACE, encoding='utf-8'))['units']
     out = {}
     for m, r in reg.items():
@@ -76,7 +79,12 @@ def host_blocks():
         res = u['reserved'] if u else 0
         end = r['hi'] - res                               # the reserved part (item rows, text, battle data) is the region's end
         tail = (r['code_end'], end) if end > r['code_end'] else None
-        out[m] = dict(r, reserved=res, tail=tail, tail_bytes=(end - r['code_end']) if tail else 0,
+        parts = [tail] if tail else []
+        if m == 'X039' and tail:
+            import x039_map
+            parts = [(a, b) for a, b in x039_map.free_parts(r['code_end']) if b <= end]
+        out[m] = dict(r, reserved=res, tail=tail, parts=parts, tail_bytes=sum(b - a for a, b in parts),
+                      largest=max((b - a for a, b in parts), default=0),
                       free_json=(u['room'] - u['used']) if u else None)
     return out
 
@@ -332,7 +340,8 @@ def cmd_report(path, md=None):
         t = h['tail']
         ov = ', '.join(overlays_over(t, B)) if t else ''
         cells = ['self' if A.split()[0] == B else verdict(A, B) for A in RUNS]
-        rng = f'{t[0]:08X}-{t[1]:08X} ({h["tail_bytes"]} B)' if t else f'none ({h["reserved"]} B reserved at the end)'
+        rng = f'{t[0]:08X}-{t[1]:08X} ({h["tail_bytes"]} B' + (f' in {len(h["parts"])} pieces, the largest {h["largest"]}'
+               if len(h['parts']) > 1 else '') + ')' if t else f'none ({h["reserved"]} B reserved at the end)'
         L.append(f'| {B} | {rng} | {h["free_json"]} | {ov or "-"} | ' + ' | '.join(cells) + ' |')
     L += ['', "X001's tail (0x060F65FC) is inside SGL's draw-job queue room: valid only while the boot code runs.", '',
           '## Measured co-residency (states with the needing module resident)', '']
@@ -366,7 +375,10 @@ def main():
         for m, h in sorted(host_blocks().items()):
             t = h['tail']
             print(f'{m} region {h["lo"]:08X}-{h["hi"]:08X} code ends {h["code_end"]:08X} reserved {h["reserved"]} '
-                  f'tail {"%08X-%08X" % t if t else "none"} ({h["tail_bytes"]}) free_json {h["free_json"]} free_all {h["free_all"]}')
+                  f'tail {"%08X-%08X" % t if t else "none"} ({h["tail_bytes"]} free in {len(h["parts"])} pieces, the largest '
+                  f'{h["largest"]}) free_json {h["free_json"]} free_all {h["free_all"]}')
+            if len(h['parts']) > 1:
+                print('    pieces: ' + ' '.join(f'{a:08X}-{b:08X}' for a, b in h['parts']))
     else: print(__doc__)
 
 
