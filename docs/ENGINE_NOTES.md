@@ -126,6 +126,7 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
 - [The HQ's bookcase, X003's windows outside battle, partial reads](#the-hqs-bookcase-x003s-windows-outside-battle-partial-reads-code--beetle-16-nov-2026)
   - [The other scenarios' HQs](#the-other-scenarios-hqs-16-nov-2026)
 - [S1's and S2's boot, new game, title return and title routine](#s1s-and-s2s-boot-new-game-title-return-and-title-routine-code-18-nov-2026-the-discs-x002)
+- [Lockstep and the original's timing spread](#lockstep-and-the-originals-timing-spread-code--beetle-23-nov-2026-emulocksteppy---spread)
 
 ## Memory map and modules
 
@@ -4899,3 +4900,59 @@ Measured on the original S3 disc with the tracing core (every C function of 1ST 
 - **The V-blank-in handler** (0x0600407E) lowers the level to 0 itself before its work, so lower interrupts nest in it;
   the V-blank-out handler (0x060041D4) waits, on its path that starts a frame's transfer, for the SCU level-1 DMA's
   end flag (SGL area +188 bit 2, set by the level-1 end handler 0x06004042) from the previous frame's transfer.
+
+## Lockstep and the original's timing spread (code + Beetle, 23 Nov 2026; `emu/lockstep.py --spread`)
+
+The user's parity rule (23 Nov 2026, `DECISIONS.md` "Correctness (parity)"): a difference is acceptable when it is
+within the original's own timing spread. The tool, its rule and the per-file results:
+`Work/analysis/parity_spread_2026-11-23.md`.
+
+- (code, 22 Nov 2026) **How battle outcomes can follow timing.** 1ST's `sgl_frame_synch` (0x0600E722) draws one SGL
+  random number (`bsr 0x0600E820` at 0x0600E74A) every game frame, however long the frame took, posts two slave jobs
+  ({0x30, fn, 0} and {4, 0x2C}) and waits until GBR+19 goes negative. X012's move picker (0x06078368-0x06078780)
+  calls `frame_wait(1)` (0x060111C0) every 4th candidate (0x060785D0).
+- (tool, 23 Nov 2026) **The rule** (`lockstep.spread_verdict`, `--spread 8` in the nightly's lockstep step; scene_lockstep,
+  system_lockstep and base_lockstep pass it). A state that differs is played again, a pair per perturbation (the
+  original, the hybrid), in order: a delay of 500 cycles a frame, 500 a V-blank, a start phase of 1/2 V-blank, 2,000 at
+  the slave's frame end, 2,000 a frame, 2,000 a V-blank, a start phase of a whole V-blank, 8,000 at the slave's frame
+  end, until one puts it within. Within when (a) the original with the delay plays as the hybrid did (as lockstep
+  counts it), (b) the hybrid with the delay plays as the original did (a delay only slows a run, so a faster C is
+  matched by delaying it), or (c) a perturbed original departs from its own course in every way the hybrid does, no
+  more than 60 frames (LATE_MAX) after the hybrid does (for outcomes that change with every small timing change: PD
+  X1DREAM's stat rolls). Outside otherwise, and then checked once more with the master stack below r15 filled in both
+  runs (`--poison-stack`). (a) and (b) can't pass a wrong value; (c) can't see a fault whose first effect falls where
+  the original itself departs (a planted change of X1BTL311's do-not-attack mask first shows at frame 2,355, the AI turn
+  the original's own timing moves, and passes). A state within is not counted; its line says "within the original's
+  timing spread" instead of DIFFERS.
+- (code, 23 Nov 2026) **The perturbation hooks** (`lockstep.delay_hook`): a dt/bf stub (about 4 cycles an iteration) at
+  0x06000040, which is vectors 16-23 (reserved by the SH-2; each holds the default handler 0x0600094A in S3's states).
+  (1) A frame callback: 1ST's 20 entries of {function, s16 -1 active, u16 mode} at 0x06024340; the frame wait's pass at
+  0x0601129C calls the active entries whose mode & 0xFF00 is 0x100 through 0x06010E00 (X1BTL311 sc14 after 600 frames:
+  entries 1-8 of mode 0x1xx, sc_sky_ramp 0x0605FF88 is entry 8; entries 9-11 of mode 0 run from the V-blank handler);
+  the game's add (0x06010C64) fills the first entry whose function is 0, so the delay takes the last; K iterations
+  every game frame, or K once and then zeroed (the start phase). (2) In front of the V-blank-in interrupt: vector 0x40
+  at 0x06000100 holds SGL's stub 0x06000840 (`mov.l r0,@-r15; bra; mov #0x40,r0`; the dispatcher calls 1ST's handler
+  0x0600407E); the stub saves r0, r1 and SR, loops, restores them and jumps on through r0 popped in the jump's delay
+  slot (Beetle's `jmp` takes the register before the slot). (3) In front of the slave's job 4: the slave runs the
+  master's draw jobs from its loop at 0x060157F2 through 32 handlers by job word & 0x7C at 0x06015854 (job 0x30 =
+  0x060158A0 calls a function; job 4 = 0x0600E984 sorts the frame's polygon lists into VDP1's commands).
+- (code + Beetle, 23 Nov 2026) **X012's move picker reads scores it never wrote.** Its first candidate loop
+  (0x060783B0-0x06078454) keeps a s16 score per candidate at sp + 2i and a flag at sp + 2i + 0x128; when the
+  candidate's path cost (0x06071908) is 0xFFFF it sets only the flag to 0 and skips the score store (0x060783EE `bra
+  0x0607844C` over 0x0607844A `mov.w r1,@r10`). The next loops read every score: 0x06078462 (`mov.w @(r0,r15),r1`, any
+  score non-zero? else the second scoring 0x06078484) and 0x060784F4 (score + 59 - x, stored back). An unreachable
+  candidate's score is whatever was left on the stack there.
+- (Beetle, 23 Nov 2026) **Why X1BTL311 sc14 differs** (sc_sky_ramp 0x0605FF88 the only C function needed). The C
+  takes 13,673 cycles a call against the original's 14,202 (296/300 bytes; 12,029/11,805 instructions; profile core,
+  238 calls in 900 frames) but the rest of each frame then takes about 1,380 cycles more (frame-synch wait 853 cycles
+  shorter on average over frames 420-625), and from frame 627 the hybrid's frames run one V-blank behind the
+  original's. At the AI turn (X012 from frame 774) one unreachable candidate's score slot, 0x060FF710 (508 bytes below
+  the r15 of the frame wait, 0x060FF90C), holds 0x060FF7A8 in the original and 0 in the hybrid: the last writes there
+  are the V-blank handler's CD queue pass (1ST's GFS status calls; frame 772 in the original by 0x0601BE32, 0x0601BE6A
+  and 0x0601970A, frame 773 in the hybrid by 0x0601B9FC and 0x0601BA54, another path through the CD block's status).
+  Filling that one word in both runs after frame 773 (or the whole stack below r15 after every frame, 0x5A or 0x00)
+  makes the two runs agree. No delay of the original (per game frame up to 32,000 cycles, after every V-blank up to
+  16,000, at the slave's frame end up to 64,000, start phases of 1/4 to 2 V-blanks, one late frame anywhere in 620-626)
+  moves that AI turn. So the difference is timing (one V-blank, then the CD pass's path) reaching the AI through the
+  original's uninitialized read, but not timing the perturbations reproduce: `--spread` reports it outside, with the
+  poison check's "values left below the stack pointer".
