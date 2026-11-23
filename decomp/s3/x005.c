@@ -2726,7 +2726,11 @@ ORIG(0x06040B90) void x005_camera_mode(void)
  * the yaw is turned at it; flag 0x133 banks the roll (4 x the yaw's step); the point looked at is the object's, 20
  * up; the pitch is the block's (flag 0x108) or the mode's angle raised over the ground (unless flag 0x125: 26 points
  * of the height map along the way, 8 above it), eased (by +8); unless flag 0x10D the camera put behind the point at
- * the distance; the roll to 1ST (0x06023A1C); a shake (export 36) jitters both points at random, fading */
+ * the distance; the roll to 1ST (0x06023A1C); a shake (export 36) jitters both points at random, fading.
+ * no-ivopts (23 Nov 2026): the height-map walk's step (-512.0 * k / 32) computed each pass, as the original does,
+ * instead of GCC's stepped copy: 1,656 bytes for the 1,668-byte slot (1,672 with it, so every packed build kept the
+ * original's code here) */
+__attribute__((optimize("no-ivopts")))
 ORIG(0x06040BFC) void x005_camera_update(void)
 {
     s32 v[3], n, d, q, lim, spd, cur, dd, a, t, bank, pitch, k, gx, gz, fx, fz, h0, h1, dx, dy, dz, amp;
