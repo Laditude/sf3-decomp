@@ -33,7 +33,9 @@ Steps (slots: what the job gives the queue's CPU budget):
                bytes (the C is a rewrite, not a match): a change of the switch-off build shows as a differing module
   lockstep  3  emu/base_lockstep.py: the Base build (ident's switch-off modules) against the original disc on the user's
                real-play states (battles 4, 6, 9, 15, towns 11, 13, 22; 12,000 frames each, --auto, the seed frozen),
-               the logic compared frame by frame: "same logic and results, timing may differ" (after ident, waiting only)
+               the logic compared frame by frame: "same logic and results, timing may differ" (after ident, waiting only);
+               a state that differs is played 8 times more by both runs with small delays (--spread 8, 23 Nov 2026:
+               parity is the original's own timing spread) and fails only when no delay removes the difference
   img_s1    3  tools/builder/build.py definitive-s1 --force into Work/nightly/<date>/img_s1, then boot_check --cart none
   img_s2    3  the same for definitive-s2
   img_s3    3  emu/alltest_build.py definitive (the Definitive preset's switches the builder's S3 recipe would apply; the
@@ -87,6 +89,7 @@ START_STATE = os.path.join(WORK, 'runs', 'x018', 'dbg_0.state')       # alldrive
 DRIVE_PARTS, DRIVE_FRAMES, STORY_FRAMES = 3, 12000, 60000
 STANDALONE_STORY_FRAMES = 300000         # story_s1 / story_s2: about 50 minutes each at the emulator's ~100 frames a second
 LOCKSTEP_STATES, LOCKSTEP_FRAMES = '4,6,9,15,11,13,22', 12000      # the user's battle (4, 6, 9, 15) and town (11, 13, 22) states
+LOCKSTEP_SPREAD = 8                      # base_lockstep --spread: runs of the perturbed original for a state that differs
 EXT_BATTLE_STATES = [STATES + n for n in ('4', '6', '9')]           # docs/EXTENDED_SPECIALS.md section 6's battle states
 WIDE_STATE = os.path.join(WORK, 'runs', 'scenes', 'sc4_load.state')  # S3 battle 301 (battle number 81) from its load
 WIDE_BANK_FILE, WIDE_BATTLE = 448, '81=X1BTL301.BIN'               # the bank in VOICEEG.DAT (file 448, unused in that battle)
@@ -456,13 +459,16 @@ def step_lockstep(s):
         n = re.findall(r'^(state\d+) \((\w+)\): \S+: logic (.*?) \(\d+/\d+ states', o, re.M)
         bad = [x for x in n if x[2].startswith('DIFFERS')]
         failed = re.findall(r'^(state\d+) FAILED', o, re.M)
-        timing = sum(1 for x in n if 'timing' in x[2] or 'speed' in x[2])
+        spread = [x for x in n if x[2].startswith('within the original')]
+        timing = sum(1 for x in n if x not in spread and ('timing' in x[2] or 'speed' in x[2]))
         return not bad and not failed and len(n) == len(LOCKSTEP_STATES.split(',')), (
             f'{len(n)} states, {len(bad)} with different logic' + (f' ({", ".join(x[0] for x in bad)})' if bad else '')
             + (f', {len(failed)} failed ({", ".join(failed)})' if failed else '')
-            + f'; {len(n) - len(bad) - timing} identical, {timing} the same apart from timing or speed ({LOCKSTEP_FRAMES} frames each)')
+            + f'; {len(n) - len(bad) - timing - len(spread)} identical, {timing} the same apart from timing or speed'
+            + (f', {len(spread)} within the original\'s timing spread ({", ".join(x[0] for x in spread)})' if spread else '')
+            + f' ({LOCKSTEP_FRAMES} frames each)')
     s.run('base lockstep', py('emu/base_lockstep.py', mods, os.path.join(s.dir, 'logs'), '--states', LOCKSTEP_STATES,
-                              '--frames', LOCKSTEP_FRAMES, '--jobs', 3), ok=verdict)
+                              '--frames', LOCKSTEP_FRAMES, '--jobs', 3, '--spread', LOCKSTEP_SPREAD), ok=verdict)
 
 
 def step_pd(s):

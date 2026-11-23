@@ -24,6 +24,11 @@ decomp_image.py), each of the file's rows asked for from one field state in both
 from each disc and runs it from its start, set-up included (lockstep.py --request, --hybrid-cue). Nothing is
 installed, so no state is "saved inside" the file (S2's load states are; their whole-file results needed this), and a
 relinked file is tested as the game would load it. Logs in lockstep_preload/.
+--spread N (23 Nov 2026): lockstep.py --spread N: a state that differs is played N times more by the original and by
+the hybrid, each run with a small delay (once a game frame or after every V-blank), and counts as different only when
+no delay to either run removes the difference: outside the original's own timing spread (lockstep.spread_verdict; the
+user's parity rule of 23 Nov 2026). Logs in lockstep_spread/
+(lockstep_counter_spread/, lockstep_visit_spread/), so the plain logs and their verify_cache records stay apart.
 
 --impact (5 Nov 2026): only the states a change of the hybrid can affect are played again; the others keep their
 stored result. Each state's result is kept in <logs>/<FILE>.states/<state>.<options>.json with what it was played
@@ -88,7 +93,14 @@ def options(a):
     """lockstep.py's options after the states"""
     return (['--frames', str(a.frames), '--auto', '--watch', WATCH, '--calls', CALLS]
             + (['--freeze-rng'] if a.freeze_rng else []) + (['--counter-rng'] if a.counter_rng else [])
-            + (['--visit'] if a.visit else []))
+            + (['--visit'] if a.visit else []) + (['--spread', str(a.spread)] if a.spread else []))
+
+
+def log_dir(a):
+    """the logs' folder: lockstep/, lockstep_counter/ or lockstep_visit/, with --spread lockstep_spread/ and so on (a
+    spread result is another verdict: the plain logs stay as they were)"""
+    return os.path.join(BUILD, ('lockstep_visit' if a.visit else 'lockstep_counter' if a.counter_rng else 'lockstep')
+                        + ('_spread' if a.spread else ''))
 
 
 def run_preload(file, rows, a):
@@ -123,7 +135,7 @@ def run(file, rows, a):
     cmd = [sys.executable, '-I', LOCKSTEP, cue, os.path.join(ORIGINALS, file),
            os.path.join(BUILD, file), '0605E000', *sts, *options(a)]
     out = sub(cmd)
-    logs = os.path.join(BUILD, 'lockstep_visit' if a.visit else 'lockstep_counter' if a.counter_rng else 'lockstep')
+    logs = log_dir(a)
     os.makedirs(logs, exist_ok=True)
     open(os.path.join(logs, file + '.txt'), 'w', encoding='utf-8', newline='\n').write(out)
     return file, result_line(out)
@@ -131,7 +143,7 @@ def run(file, rows, a):
 
 def result_line(out):
     last = [l for l in out.splitlines() if re.match(r'\d+ states, \d+ with different logic', l)]
-    worst = [l.split(':')[0] for l in out.splitlines() if 'DIFFERS' in l]
+    worst = [l.split(':')[0] for l in out.splitlines() if 'DIFFERS' in l]       # (--spread: one within has no DIFFERS)
     stuck = [l for l in out.splitlines() if l.startswith('STUCK')]
     return (last[-1] if last else 'FAILED: ' + (stuck or out.strip().splitlines() or ['?'])[-1]) + (
         f' ({", ".join(worst)})' if worst else '')
@@ -223,7 +235,7 @@ def layout_of(funcs):
 
 
 def run_impact(file, sts, a):
-    logs = os.path.join(BUILD, 'lockstep_visit' if a.visit else 'lockstep_counter' if a.counter_rng else 'lockstep')
+    logs = log_dir(a)
     rdir = os.path.join(logs, file + '.states')
     os.makedirs(rdir, exist_ok=True)
     import verify_cache as vc
@@ -310,6 +322,9 @@ def main():
                     'talked to in turn (emu/npc_visit.py); logs in lockstep_visit/')
     ap.add_argument('--impact', action='store_true', help="only the states a change can affect played again, the "
                     "others' stored results reused (<logs>/<FILE>.states/)")
+    ap.add_argument('--spread', type=int, default=0, metavar='N', help="lockstep.py --spread N: a state that differs "
+                    "is played N times more by the original and by the hybrid with small delays, and counted only when "
+                    "no delay to either run removes it (logs in <logs>_spread/)")
     ap.add_argument('--preload', help='IMAGE (the prefix of IMAGE.cue): the build on its own disc, each row asked for '
                     'from --base-state so the game reads the file itself (logs in lockstep_preload/)')
     ap.add_argument('--base-state', help="--preload: a field state whose field loop takes a scene request at once (S3: "

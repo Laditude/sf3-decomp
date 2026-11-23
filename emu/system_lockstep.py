@@ -40,6 +40,10 @@ system run plays a disc of its own (a second core, lockstep.second_core()), the 
 loads during the run is the build as the game reads it; needed for the relinked modules that run in the frame
 their load ends (X019 at a battle's start, X022 for a battle's cutscene), which an install after the load can't
 reach (11 Nov 2026). The modules resident as the state loads are installed as without it.
+--spread N (23 Nov 2026): as lockstep.py --spread: a state that differs is played N times more by the original and
+by the system run, each run with a small delay (once a game frame or after every V-blank), and counts only when no
+delay to either run removes the difference (lockstep.spread_verdict); its line then says "within the original's
+timing spread" instead of DIFFERS.
 """
 import os, re, sys, json, hashlib, argparse, subprocess, concurrent.futures
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -168,14 +172,16 @@ def install_packed(h, m):
     return sorted(saved), sorted(first - ok)
 
 
-def play(h, blob, frames, freeze, mods, scene, shots=None):
+def play(h, blob, frames, freeze, mods, scene, shots=None, delay=None, tframes=None):
     """lockstep.play's loop with every module: (logic, full, left, traj, dragged); mods None: the original.
-    shots: {frame: png path}, a screenshot after that frame (10 Nov 2026, --shots)"""
+    shots: {frame: png path}, a screenshot after that frame (10 Nov 2026, --shots). delay, tframes (--spread): (where,
+    cycles) for lockstep.delay_hook, each logic byte's frames of change (as lockstep.play)"""
     import lockstep
     from libretro_host import PAD
     import relink_norm
     h.load_state(blob)
     if lockstep.COUNTER_RNG: lockstep.counter_rng(h)
+    if delay: lockstep.delay_hook(h, delay[1], delay[0])
     seed = h.read(lockstep.RNG_SEED, 4)
     left, dragged = [], []
     rl_log, fno = {}, [0]                        # relinked modules: name -> what happened (installed, refused)
@@ -218,6 +224,7 @@ def play(h, blob, frames, freeze, mods, scene, shots=None):
                 if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
                     h.write(r + 0x96, b'\x01')
         h.run(1)
+        if delay: lockstep.delay_hook(h, delay[1], delay[0])
         if shots and f in shots: h.screenshot(shots[f])
         if freeze: h.write(lockstep.RNG_SEED, seed)
         fno[0] = f + 1
@@ -251,10 +258,14 @@ def play(h, blob, frames, freeze, mods, scene, shots=None):
                 if res: rls.append(m.rl)
             if rls: mem = relink_norm.normalize(mem, rls, lockstep.LOGIC)
         logic.append(hashlib.sha1(mem).digest())
-        if traj is None: traj = [[v] for v in mem]
+        if traj is None:
+            traj = [[v] for v in mem]
+            if tframes is not None: tframes[:] = [[f] for _ in mem]
         elif mem != prev:
             for i in range(len(mem)):
-                if mem[i] != prev[i]: traj[i].append(mem[i])
+                if mem[i] != prev[i]:
+                    traj[i].append(mem[i])
+                    if tframes is not None: tframes[i].append(f)
         prev = mem
         full.append(hashlib.sha1(h.read(0x06000000, 0x100000)).digest() if f % 8 == 0 else full[-1])
     play.waiting = waiting                       # loads never installed (their data changed before the load ended)
@@ -289,13 +300,14 @@ def one(file, a):
     if a.image:
         hs = Host(core=lockstep.second_core(POKE_CORE), options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
         hs.load_game(a.image)
-    out, bad = [], 0
+    out, bad, nwithin = [], 0, 0
     for st in sts:
         blob = blob_of(st)
         if blob[:7] == b'RASTATE': blob = state_patch.load_blob(st)
         blob = state_patch.patch(blob, ovl)
-        la, fa, _, ta, _ = play(h, blob, a.frames, a.freeze_rng, None, None)
-        lb, fb, left, tb, dragged = play(hs, blob, a.frames, a.freeze_rng, mods, scene)
+        fra, frb = ([], []) if getattr(a, 'spread', 0) else (None, None)   # each logic byte's frames of change (--spread)
+        la, fa, _, ta, _ = play(h, blob, a.frames, a.freeze_rng, None, None, tframes=fra)
+        lb, fb, left, tb, dragged = play(hs, blob, a.frames, a.freeze_rng, mods, scene, tframes=frb)
         waiting = dict(play.waiting)
         rl_log = dict(play.relinked)
         ca, cb = lockstep.changes(la), lockstep.changes(lb)
@@ -317,7 +329,21 @@ def one(file, a):
                                       lambda n: play(hs, blob, n, a.freeze_rng, mods, scene), a.frames)
             if d6 is not None: phase, stop, late = (f'{late[0]} frames later' if late else 'behind', d6), None, None
         far = None if ok or lag is not None else lockstep.ahead_words(la, lb)
-        bad += not ok and lag is None and (bool(odd) or bool(stop))
+        differs = not ok and lag is None and (bool(odd) or bool(stop))
+        within = None
+        if differs and getattr(a, 'spread', 0):   # the original's own timing spread (lockstep.spread_verdict)
+            oruns, hruns = [], []
+            for p in lockstep.spread_perturbations(a.spread):     # until a delay removes the difference
+                for host, ms, sc, out in ((h, None, None, oruns), (hs, mods, scene, hruns)):
+                    f2 = []
+                    r = play(host, blob, a.frames, a.freeze_rng, ms, sc, delay=p, tframes=f2)
+                    out.append((p, (r[0], r[3], f2, [], [])))
+                within, why, spread_lines = lockstep.spread_verdict((la, ta, fra, [], []), (lb, tb, frb, [], []),
+                                                                    lockstep.hybrid_kinds(odd, stop, None), odd or [],
+                                                                    oruns, hruns)
+                if within: break
+            if within: differs, nwithin = False, nwithin + 1
+        bad += differs
         addrs = [x for lo, n in lockstep.LOGIC for x in range(lo, lo + n)]
         drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)
         first = next((f for f, (x, y) in enumerate(zip(la, lb)) if x != y), None)
@@ -341,6 +367,10 @@ def one(file, a):
                    + (f' (the system run {shifted} frames later)' if shifted else '')
                    + (f' (input phase: the system run {phase[0]} with B held {lockstep.PRESS} frames in 20, '
                       f'{phase[1]} frames later with {lockstep.PRESS_LONG})' if phase else ''))
+        if within:
+            verdict = (f'within the original\'s timing spread ({why}; against the reference alone: '.replace(
+                'hybrid', 'system run') + verdict.replace('DIFFERS', 'differs', 1) + ')')
+        elif within is not None: verdict += f'; outside the original\'s timing spread ({why})'.replace('hybrid', 'system run')
         resident = [m.name for m in mods if m.original_there(h) is False]
         out.append(f'{os.path.basename(st)}: logic {verdict} ({len(ca)}/{len(cb)} states; equal on '
                    f'{sum(x == y for x, y in zip(la, lb))}/{a.frames} frames); all RAM '
@@ -354,7 +384,11 @@ def one(file, a):
                    + (f'; relinked: ' + '; '.join(f'{k} {v[0]}' + (f' ... {v[-1]}' if len(v) > 1 else '')
                                                   + (f' ({len(v)} tries)' if len(v) > 2 else '')
                                                   for k, v in sorted(rl_log.items())) if rl_log else ''))
-    out.append(f'{len(sts)} states, {bad} with different logic')
+        if within is not None:
+            out.append(f'    spread (of {a.spread} perturbations, those played by the original and the system run until one removes the difference): '
+                       + '; '.join(spread_lines).replace('hybrid', 'system run'))
+    out.append(f'{len(sts)} states, {bad} with different logic'
+               + (f' ({nwithin} more within the original\'s timing spread)' if nwithin else ''))
     os.makedirs(a.log_dir, exist_ok=True)
     open(os.path.join(a.log_dir, file + '.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
     return f'{file:14s} {out[-1]}'
@@ -379,6 +413,8 @@ def main():
     ap.add_argument('--image', help='the system run plays this disc image (IMAGE.cue: the modules on its disc, so the '
                     'game loads them itself), a second core beside the first')
     ap.add_argument('--log-dir', default=os.path.join(BUILD, 'system_lockstep'), help="the logs' folder")
+    ap.add_argument('--spread', type=int, default=0, metavar='N', help="lockstep.py --spread N: a state that differs "
+                    "is played N times more by both runs with small delays; counted only when no delay removes it")
     a = ap.parse_args()
     import lockstep
     lockstep.COUNTER_RNG = a.counter_rng

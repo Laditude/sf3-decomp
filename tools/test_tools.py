@@ -475,6 +475,64 @@ def _():
     assert L.calls_differ([(10, 1, 2), (2000, 3, 4)], [(40, 1, 2)], True, la, la)              # not at the end
 
 
+@case('lockstep --spread: the delay stubs go in (a frame callback, or in front of vector 0x40) and come back if the game clears them (23 Nov)')
+def _():
+    import lockstep as L
+    class Host:                                  # work RAM as a dict, as the 1ST tables and vectors of a real state
+        def __init__(self): self.m = {}
+        def read(self, a, n): return bytes(self.m.get(a + i, 0) for i in range(n))
+        def write(self, a, d): self.m.update((a + i, b) for i, b in enumerate(d))
+        def r32(self, a): return int.from_bytes(self.read(a, 4), 'big')
+    def fresh():
+        h = Host()
+        h.write(0x06000000, (0x0600094A).to_bytes(4, 'big') * 64)               # reserved vectors: the default
+        h.write(L.VBLANK_IN, (0x06000840).to_bytes(4, 'big'))
+        h.write(L.FRAME_TASKS + 8, (0x0605FF88).to_bytes(4, 'big') + b'\xff\xff\x01\x00')   # sc14: sc_sky_ramp
+        return h
+    h = fresh(); L.delay_hook(h, 630, 'frame')
+    assert h.read(L.DELAY_AT, 16) == L.DELAY_FRAME_CODE + (157).to_bytes(4, 'big')
+    assert h.read(L.FRAME_TASKS + 8 * 19, 8) == (L.DELAY_AT).to_bytes(4, 'big') + b'\xff\xff\x01\x00'
+    assert h.read(L.FRAME_TASKS + 8, 4) == (0x0605FF88).to_bytes(4, 'big')        # the game's entries untouched
+    h.write(L.FRAME_TASKS + 8 * 19, bytes(8)); L.delay_hook(h, 630, 'frame')        # cleared by the game: back
+    assert h.r32(L.FRAME_TASKS + 8 * 19) == L.DELAY_AT
+    h = fresh(); L.delay_hook(h, 477000, 'once')                                   # the start phase: armed once
+    assert h.r32(L.DELAY_AT + 0x14) == L.DELAY_AT + 0x18 and h.r32(L.DELAY_AT + 0x18) == 119250
+    h.write(L.DELAY_AT + 0x18, bytes(4)); L.delay_hook(h, 477000, 'once')          # spent by the stub: not re-armed
+    assert h.r32(L.DELAY_AT + 0x18) == 0 and h.r32(L.FRAME_TASKS + 8 * 19) == L.DELAY_AT
+    h = fresh(); L.delay_hook(h, 4000, 'vblank')
+    assert h.r32(L.VBLANK_IN) == L.DELAY_AT and h.r32(L.DELAY_AT + 0x18) == 1000 and h.r32(L.DELAY_AT + 0x1C) == 0x06000840
+    h.write(L.VBLANK_IN, (0x06000846).to_bytes(4, 'big')); L.delay_hook(h, 4000, 'vblank')   # the game sets it again
+    assert h.r32(L.VBLANK_IN) == L.DELAY_AT and h.r32(L.DELAY_AT + 0x1C) == 0x06000846
+    h = fresh(); h.write(L.SLAVE_JOB4, L.SLAVE_JOB4_FN.to_bytes(4, 'big')); L.delay_hook(h, 2000, 'slave')
+    assert h.r32(L.SLAVE_JOB4) == L.DELAY_AT and h.r32(L.DELAY_AT + 0x1C) == L.SLAVE_JOB4_FN    # the slave's job 4
+    h = fresh(); h.write(L.DELAY_AT + 8, b'\x12\x34\x56\x78')                       # vectors 16-23 in use: refused
+    try: L.delay_hook(h, 250, 'frame'); assert False
+    except RuntimeError: pass
+    assert L.spread_perturbations(8) == L.SPREAD_ORDER[:8] and {w for w, _ in L.SPREAD_ORDER[:8]} == {'frame', 'vblank', 'once', 'slave'}
+
+
+@case('lockstep --spread: within when a delay to either run removes the difference, outside when none does (23 Nov)')
+def _():
+    import lockstep as L
+    n = sum(k for _, k in L.LOGIC)
+    def run(states, byte=None):                  # logic hashes per frame; byte 0 of the logic takes the given values,
+        tr, fr = [[0] for _ in range(n)], [[0] for _ in range(n)]          # the second at frame 10
+        if byte: tr[0], fr[0] = list(byte), [0, 10]
+        return ([bytes([s]) for s in states], tr, fr, [], [])
+    ref, hyb = run([1] * 10 + [2] * 10, [0, 5]), run([1] * 10 + [3] * 10, [0, 6])
+    odd = L.compare_runs(ref, hyb)[1]
+    assert L.compare_runs(ref, hyb)[0] == {'values'} and odd
+    same = lambda: run([1] * 10 + [2] * 10, [0, 5])
+    p = ('frame', 630)
+    w, why, lines = L.spread_verdict(ref, hyb, {'values'}, odd, [(p, run([1] * 10 + [3] * 10, [0, 6]))], [(p, same())])
+    assert w and why.startswith('the original with +630 cycles a frame plays as the hybrid')    # rule (a)
+    w, why, lines = L.spread_verdict(ref, hyb, {'values'}, odd, [(p, same())], [(p, same())])
+    assert w and why.startswith('the hybrid with +630 cycles a frame plays as the original')     # rule (b)
+    w, why, lines = L.spread_verdict(ref, hyb, {'values'}, odd, [(p, same())], [(p, run([1] * 10 + [4] * 10, [0, 7]))])
+    assert not w and len(lines) == 2                                                             # neither
+    assert L.first_unplaced([1, 2, 3, 4], [1, 3, 2]) == 2 and L.first_unplaced([1, 2, 3], [1, 3]) is None
+
+
 @case("scenes.originals: each disc's folder from the disc alone; a stale DISC never writes or prunes S3's folder (22 Nov)")
 def _():
     import scenes, hashlib

@@ -61,6 +61,31 @@ decomp_image.py), installed by nothing: the game reads it as it reads the origin
 runs it, second_core()). With --request ROW both runs ask for that scene row as each state loads, so from a state
 before the file is read (any field state where the field loop takes requests: emu/scene_states.py base.state) the
 whole scene runs from its start, set-up included, which a state saved with the file in RAM may have run already.
+--spread N (23 Nov 2026; docs/DECISIONS.md "Correctness (parity)": a difference is acceptable when it is within the
+original's own timing spread): a state that DIFFERS is played N times more by the original and N times more by the
+hybrid, each run with one small timing change (spread_perturbations(), delay_hook(): 250 to 8,000 cycles once a
+game frame as a frame callback of 1ST's frame wait, where the scenes' display functions run; after every V-blank in
+front of the V-blank-in interrupt; in front of the slave's frame-end job; or once as the run starts, half or a whole
+V-blank: the start phase; a V-blank has about 477,000 cycles). The battle AI's choices can follow where the V-blanks
+fall in its long computation (1ST's frame synch draws a random number every game frame, X012's move picker waits a
+frame every 4th candidate), so the original itself can reach other outcomes with other timing (X1BTL311 sc14 with
+--counter-rng: an AI turn at frame 2355 moves with 4,000 cycles a frame). The rule (spread_verdict()):
+the difference is within the spread when a delay to one of the two runs removes it, as lockstep counts it: (a) the
+original with a delay plays as the hybrid did (the hybrid's outcome is one of the original's), or (b) the hybrid with a
+delay plays as the original did (a delay only slows a run, so a C that is faster is matched by delaying it). Outside
+otherwise: no perturbation of SPREAD_ORDER's, to either run, makes them agree; a candidate C bug. A wrong value can't pass: the
+run that has it can't equal one that hasn't, whatever its timing, unless the fault itself only shows at some timings.
+A state within is not counted as different; its line says "within the original's timing spread" (no DIFFERS), followed
+by a line per perturbed run (how it differs from its own unperturbed run, from which frame: onset()). The extra runs
+are made only for states that differ, a pair per perturbation (smallest delays first) until one removes the
+difference: 2 to 2N runs. A state outside gets one more pair, both runs with the master stack poisoned
+(--poison-stack); the line says whether the difference then goes away.
+--poison-stack (23 Nov 2026): both runs with the master stack below r15 filled with 0x5A after every frame
+(poison_stack(); SYNTHETIC). A difference that goes away is not timing: the C leaves other values below the stack
+pointer than the original's code (another frame size, other saved registers) and code reads them as if they were its
+own. X1BTL311 sc14 (sc_sky_ramp 0x0605FF88 in C, 12 bytes more frame) agrees with it in both RNG modes, and no delay
+of the original (up to 64,000 cycles a frame, a V-blank or the slave's frame end, start phases to 2 V-blanks) changes
+the AI turn the C changes (Work/analysis/parity_spread_2026-11-23.md).
 """
 import os, re, sys, json, time, hashlib, argparse, collections, ctypes as C
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -94,6 +119,227 @@ def counter_rng(h):
     call): PD X1F3BKUP sc24, S2 X1BTL230_R38, S3 X1BTL313 sc16_complete_load. Both runs get the same sequence per call"""
     h.write(SGL_RAND, COUNTER_STUB)
     h.write(COUNTER_AT, bytes(4))
+
+
+# --spread (23 Nov 2026): the original's own timing spread. A delay stub makes a run's work happen a set number of cycles
+# later, as a C function that takes other cycles moves a frame's work against the V-blank
+# (Work/analysis/display_timing_parity_2026-11-22.md, parity_spread_2026-11-23.md)
+DELAY_AT = 0x06000040      # the stubs' 0x20 bytes: vectors 16-23, which the SH-2 reserves (each the default 0x0600094A)
+# 'frame': a frame callback of 1ST's (20 entries of {function, s16 -1 active, u16 mode} at 0x06024340; the frame wait
+# 0x060111C0 calls those of mode 0x1xx at 0x0601129C through 0x06010E00, as it calls the scene's display functions such
+# as X1BTL311's sc_sky_ramp): the game frame's work takes K x 4 cycles more, as if a display function did.
+# r0 = K; loop: dt r0; bf loop; rts (r0 and T are the caller's to lose); K at +0x0C
+FRAME_TASKS = 0x06024340   # the game's add (0x06010C64) fills the first entry with no function; the delay takes the last
+DELAY_FRAME_CODE = bytes.fromhex('D002 4010 8BFD 000B 0009 0009'.replace(' ', ''))
+# 'once': the same callback, its delay made once (the first frame wait after the state loads) and then zeroed: the start
+# phase. A delay near a V-blank (477,000 cycles) starts the run a V-blank later, so every 2-V-blank game frame after it
+# falls on the other V-blank (X1BTL311 sc14: the hybrid's run is the original's one V-blank late from frame 627 on).
+# r1 = &K; r0 = K; if r0: K = 0, loop: dt r0; bf loop; rts. The pointer at +0x14, K at +0x18
+DELAY_ONCE_CODE = bytes.fromhex('D104 6012 2008 8903 E200 2122 4010 8BFD 000B 0009'.replace(' ', ''))
+# 'vblank': a stub in front of the master's V-blank-in interrupt (vector 0x40 at 0x06000100, VBR 0x06000000; SGL's stub
+# 0x06000840, then 1ST's handler 0x0600407E, which runs the mode-0 callbacks): everything after each V-blank K x 4 cycles
+# later. push r0, r1; r1 = sr; r0 = K; loop: dt r0; bf loop; sr = r1 (T as it was); pop r1; r0 = the vector's old
+# target; jmp @r0 with r0 popped in the delay slot (the jump takes r0 as it was before the slot). Every register, SR
+# and the stack as the interrupt left them. K at +0x18, the target at +0x1C
+VBLANK_IN = 0x06000100
+DELAY_VBLANK_CODE = bytes.fromhex('2F06 2F16 0102 D004 4010 8BFD 410E 61F6 D002 402B 60F6 0009'.replace(' ', ''))
+# 'slave': the same stub in front of the slave CPU's frame-end job: the slave runs the master's draw jobs through a table
+# of 32 handlers by job word & 0x7C (0x06015854, its loop at 0x060157F2); sgl_frame_synch posts job 4 (0x0600E984: the
+# frame's sorted polygon lists into VDP1's command table) at each game frame's end. Delayed, the frame's drawing ends
+# K x 4 cycles later, which decides whether it is shown at the next V-blank or the one after
+SLAVE_JOB4, SLAVE_JOB4_FN = 0x06015858, 0x0600E984
+VBLANK_CYCLES = 477000                # about one V-blank of the master's cycles (28.6 MHz / 60): the start phases' unit
+# --spread N plays the first N of these, a pair (the original, the hybrid) each, in this order until one removes the
+# difference: the four kinds in turn, the smaller delays first
+SPREAD_ORDER = [('frame', 500), ('vblank', 500), ('once', VBLANK_CYCLES // 2), ('slave', 2000),
+                ('frame', 2000), ('vblank', 2000), ('once', VBLANK_CYCLES), ('slave', 8000),
+                ('frame', 250), ('vblank', 250), ('frame', 1000), ('vblank', 1000),
+                ('frame', 4000), ('vblank', 4000), ('once', VBLANK_CYCLES // 4), ('slave', 500)]
+
+
+def delay_hook(h, cycles, where='frame'):
+    """(--spread) a delay of about CYCLES cycles (K = cycles / 4 iterations of dt/bf): once per game frame in the frame
+    wait's callbacks (where 'frame'), once only, in the first frame wait (where 'once': the run's start phase), or after
+    every V-blank (where 'vblank'): the stub at DELAY_AT and its callback entry (the last of the table that has no
+    function) or vector 0x40 pointing at it (the stub then jumps on to what the vector held). Called as the state loads
+    and after every frame: an entry the game clears is put back, a vector it sets again gets the stub in front of the new
+    target ('once' arms only at the load: put back, it finds K spent). Raises when vectors 16-23 hold neither the
+    reserved vectors' default nor the stub (no room for it: no spread rather than a damaged vector table)"""
+    k = max(1, cycles // 4).to_bytes(4, 'big')
+    cur = h.read(DELAY_AT, 0x20)
+    code = {'frame': DELAY_FRAME_CODE + k, 'vblank': DELAY_VBLANK_CODE + k, 'slave': DELAY_VBLANK_CODE + k,
+            'once': DELAY_ONCE_CODE + (DELAY_AT + 0x18).to_bytes(4, 'big')}[where]
+    fresh = cur[:len(code)] != code
+    if fresh:
+        if len({cur[i:i + 4] for i in range(0, 0x20, 4)}) != 1:
+            raise RuntimeError(f'vectors 16-23 ({cur.hex()}) are neither the reserved default nor the delay stub')
+        h.write(DELAY_AT, code + (k if where == 'once' else b''))
+    if where in ('frame', 'once'):
+        t = h.read(FRAME_TASKS, 160)
+        fn = [int.from_bytes(t[8 * i:8 * i + 4], 'big') for i in range(20)]
+        if DELAY_AT in fn and t[8 * fn.index(DELAY_AT) + 4:8 * fn.index(DELAY_AT) + 8] == b'\xff\xff\x01\x00': return
+        i = fn.index(DELAY_AT) if DELAY_AT in fn else max((i for i in range(20) if fn[i] == 0), default=None)
+        if i is None: raise RuntimeError('no free frame callback entry for the delay')
+        h.write(FRAME_TASKS + 8 * i, DELAY_AT.to_bytes(4, 'big') + b'\xff\xff\x01\x00')
+        return
+    if where == 'slave':
+        fn = h.r32(SLAVE_JOB4)
+        if fn == DELAY_AT: return
+        if fn != SLAVE_JOB4_FN: raise RuntimeError(f'the slave\'s job 4 is {fn:08X}, not {SLAVE_JOB4_FN:08X}')
+        h.write(DELAY_AT + 0x1C, fn.to_bytes(4, 'big'))
+        h.write(SLAVE_JOB4, DELAY_AT.to_bytes(4, 'big'))
+        return
+    vec = h.r32(VBLANK_IN)
+    if vec == DELAY_AT:
+        if fresh: raise RuntimeError(f'the delay stub at {DELAY_AT:08X} was overwritten: {cur.hex()}')
+        return
+    h.write(DELAY_AT + 0x1C, vec.to_bytes(4, 'big'))
+    h.write(VBLANK_IN, DELAY_AT.to_bytes(4, 'big'))
+
+
+POISON = b'\x5a'                      # --poison-stack's fill byte
+POISON_RUNS = False                   # --poison-stack: every run of main() poisoned (set by main())
+
+
+def master_sp(h):
+    """the master SH-2's r15 from the core's save state (its SH2-M section)"""
+    import state_patch, struct
+    b = h.state_bytes()
+    p, _ = state_patch.offsets(b)[('SH2-M', 'R')]
+    return struct.unpack_from('<16I', b, p)[15]
+
+
+def poison_stack(h, fill=POISON):
+    """(--poison-stack, 23 Nov 2026) the master stack below its r15, down to STACK[0], filled with FILL: called after
+    every frame in both runs, it erases whatever earlier calls left below the stack pointer. A difference that goes
+    away with it is not timing: the C leaves other values below the stack pointer than the original's code, and code
+    read them as if they were its own (X1BTL311 sc14: sc_sky_ramp 0x0605FF88, a frame 12 bytes deeper than the
+    original's). SYNTHETIC: both runs then read the fill where the game read leftovers"""
+    s = master_sp(h) & 0x1FFFFFFC
+    if STACK[0] < s <= STACK[1]: h.write(STACK[0], fill * (s - STACK[0]))
+
+
+def spread_perturbations(n):
+    """the N perturbations of --spread N: (where, cycles) for delay_hook(), the first N of SPREAD_ORDER (a delay once a
+    game frame, after every V-blank, once as the run starts, and in front of the slave's frame-end job; 250 to 8,000
+    cycles, start phases of half and a whole V-blank)"""
+    return SPREAD_ORDER[:max(n, 0)]
+
+
+def compare_runs(a, b, calls=False, scene=False):
+    """(kinds, odd): the kinds of difference lockstep counts between two runs, b judged against a, each a run as
+    spread_verdict() takes it, without playing either on (main()'s later looks, lag_resolve and input_phase, only ever
+    take a difference away). Kinds: 'values' (speed_only(): logic bytes whose sequences of values are neither part of
+    the other's), 'stops' (frozen(): b stops changing), 'behind' (behind(), not frozen), 'calls' (calls_differ(), with
+    calls), 'scene' (the scene matrix calls where the logic agrees, with scene). odd: speed_only()'s bytes. No kinds:
+    the same as lockstep counts it"""
+    la, ta, _, ga, sa = a
+    lb, tb, _, gb, sb = b
+    ca, cb = changes(la), changes(lb)
+    kinds, odd, lag = set(), [], None if ca == cb else timing_lag(la, lb)
+    if ca != cb and lag is None:
+        odd = speed_only(ta, tb, len(ca), len(cb))
+        if odd: kinds.add('values')
+        if frozen(la, lb): kinds.add('stops')
+        elif behind(la, lb): kinds.add('behind')
+    if calls and calls_differ(ga, gb, ca == cb, la, lb): kinds.add('calls')
+    if scene and (ca == cb or lag is not None) and calls_differ(sa, sb, True, la, lb): kinds.add('scene')
+    return kinds, odd
+
+
+def first_unplaced(x, y):
+    """the index in y of the first value that the greedy match of y as a subsequence of x can't place; None: y is one"""
+    p = 0
+    for j, v in enumerate(y):
+        try: p = x.index(v, p) + 1
+        except ValueError: return j
+    return None
+
+
+def value_onset(a, b, odd):
+    """the frame from which the two runs' logic values differ as speed_only() counts it: for each byte it found (odd),
+    the frame by which both of the byte's sequences have failed to be part of the other's (the later of the two frames
+    at which a run's byte takes the first value the other's sequence can't place, first_unplaced(); a value one run
+    passes in between and the other doesn't fails one direction only, early, so the later one); a byte found by
+    speed_only()'s bit or ever-set rules only: the first change to a value the other run never takes. The earliest
+    over the bytes; None without the runs' frames of change (play()'s tframes)"""
+    ta, fa, tb, fb = a[1], a[2], b[1], b[2]
+    if not fa or not fb: return None
+    out = None
+    for i, _, _ in odd:
+        x, y, fs = ta[i], tb[i], []
+        j = first_unplaced(x, y)
+        if j is not None: fs.append(fb[i][j])
+        j = first_unplaced(y, x)
+        if j is not None: fs.append(fa[i][j])
+        if len(fs) < 2:
+            sx, sy = set(x), set(y)
+            fs = ([fb[i][j] for j, v in enumerate(y) if v not in sx][:1] + [fa[i][j] for j, v in enumerate(x) if v not in sy][:1]
+                  or fs)
+        if fs: out = max(fs) if out is None else min(out, max(fs))
+    return out
+
+
+def onset(a, b, kinds, odd=()):
+    """the frame from which run b differs from run a in the kinds given (compare_runs()): 'values' value_onset(),
+    'stops' the frame b last changes, 'calls' and 'scene' the frame the calls part (part_frame()); the earliest of
+    them. None when none can be placed ('behind' alone: no frame of its own)"""
+    fs = []
+    if 'values' in kinds: fs.append(value_onset(a, b, odd))
+    if 'stops' in kinds: fs.append(max((i for i in range(1, len(b[0])) if b[0][i] != b[0][i - 1]), default=0))
+    if 'calls' in kinds: fs.append(part_frame(a[3], b[3]))
+    if 'scene' in kinds: fs.append(part_frame(a[4], b[4]))
+    fs = [f for f in fs if f is not None]
+    return min(fs) if fs else None
+
+
+def perturbation_words(p):
+    """('frame', 500) -> '+500 cycles a frame'"""
+    return '+%d cycles %s' % (p[1], {'frame': 'a frame', 'vblank': 'a V-blank', 'once': 'once at the start',
+                                     'slave': "at the slave's frame end"}[p[0]])
+
+
+def spread_verdict(ref, hyb, hkinds, hodd, oruns, hruns, calls=False, scene=False):
+    """(--spread) is the hybrid's difference from the original within the original's own timing spread?
+    ref, hyb: the original's and the hybrid's runs, each (logic per frame, traj, tframes, watched calls, scene calls)
+    from play(); hkinds, hodd: the hybrid's difference as main() found it (hybrid_kinds(), speed_only()'s bytes);
+    oruns, hruns: [(perturbation, run)], the original and the hybrid played again with each perturbation
+    (spread_perturbations(), delay_hook()).
+    Within when a small timing change to one of the two runs removes the difference, as lockstep counts it
+    (compare_runs() finds nothing):
+      (a) the original with a delay plays as the hybrid did: the hybrid's outcome is one the original itself reaches
+          with that timing (the C slower than the original, or as slow elsewhere), or
+      (b) the hybrid with a delay plays as the original did: the hybrid reaches the original's own outcome once its
+          timing is moved (the C faster than the original: a delay can only slow a run down, so the faster run is
+          the one delayed).
+    Outside otherwise: no perturbation of SPREAD_ORDER's, to either run, makes them agree. Each
+    run's line gives how the perturbed run differs from its unperturbed self and where (onset(); for information).
+    Returns (within, words, the lines)"""
+    lines, hit = [], None
+    for side, runs, base in (('original', oruns, ref), ('hybrid', hruns, hyb)):
+        for p, r in runs:
+            k, odd = compare_runs(base, r, calls, scene)
+            m = not (compare_runs(r, hyb, calls, scene) if side == 'original' else compare_runs(ref, r, calls, scene))[0]
+            if m and hit is None: hit = (side, p)
+            lines.append(f'{side} {perturbation_words(p)}: '
+                         + (f'{"/".join(sorted(k))} from frame {onset(base, r, k, odd)}' if k else f'as the {side} unperturbed')
+                         + ('; MATCHES the ' + ('hybrid' if side == 'original' else 'original') if m else ''))
+    kind = '/'.join(sorted(hkinds))
+    ho = onset(ref, hyb, hkinds, hodd)
+    if hit and hit[0] == 'original':
+        return True, (f'the original with {perturbation_words(hit[1])} plays as the hybrid does (the hybrid: {kind} '
+                      f'from frame {ho})'), lines
+    if hit:
+        return True, (f'the hybrid with {perturbation_words(hit[1])} plays as the original does (the hybrid: {kind} '
+                      f'from frame {ho})'), lines
+    return False, (f'the hybrid ({kind} from frame {ho}) matches no perturbed original, and no perturbed hybrid '
+                   f'matches the original'), lines
+
+
+def hybrid_kinds(odd, stop, call_note, scene_note=None):
+    """the kinds (compare_runs()'s words) of main()'s DIFFERS verdict"""
+    return (({'values'} if odd else set()) | ({'stops'} if stop and 'stops changing' in stop else {'behind'} if stop else set())
+            | ({'calls'} if call_note else set()) | ({'scene'} if scene_note else set()))
 
 
 
@@ -254,8 +500,12 @@ def loading(h, base, size):
 
 
 def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, monkey=None, visit=None, cover=None,
-         calls=None, got=None, funcs=None, request=None, scene=None, sgot=None):
-    """visit: an npc_visit.Visit (a fresh one per run) that chooses the buttons each frame (--visit); cover (a dict,
+         calls=None, got=None, funcs=None, request=None, scene=None, sgot=None, delay=None, tframes=None,
+         poison=False):
+    """delay (--spread): (where, cycles), a delay_hook() in the run (None: none); poison (--poison-stack): the master
+    stack below r15 filled after every frame (poison_stack()); tframes (a list,
+    --spread): filled with each logic byte's frames of change, in step with traj (value_onset());
+    visit: an npc_visit.Visit (a fresh one per run) that chooses the buttons each frame (--visit); cover (a dict,
     --impact-out): gets dirty (module offsets where RAM isn't the original as the state loaded), install()'s plan,
     and ran, the module offsets executed in this run (None where the tracing core doesn't cover the module's area);
     calls ({entry: argument registers}, --calls): each call of those entries appended to got as (frame, entry, r4..);
@@ -267,6 +517,7 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
     if scene: calls = {**(calls or {}), **scene[2]}
     h.load_state(blob)
     if COUNTER_RNG: counter_rng(h)
+    if delay: delay_hook(h, delay[1], delay[0])
     if request is not None:
         h.write(h.r32(0x0602A054) + 0x10, request.to_bytes(2, 'big') + b'\0\0')
         h.write(h.r32(0x0602A06C) + 4, (999).to_bytes(4, 'big'))
@@ -313,6 +564,8 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
                 if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
                     h.write(r + 0x96, b'\x01')
         h.run(1)
+        if delay: delay_hook(h, delay[1], delay[0])
+        if poison or POISON_RUNS: poison_stack(h)
         if calls:
             n = h.lib.retro_sf3trace_captures_ex(None, 0, 0)
             if n:
@@ -330,10 +583,14 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
         mem = b''.join(h.read(a, n) for a, n in LOGIC)
         logic.append(hashlib.sha1(mem).digest())
         if keep is not None: keep.append(mem)
-        if traj is None: traj = [[v] for v in mem]
+        if traj is None:
+            traj = [[v] for v in mem]
+            if tframes is not None: tframes[:] = [[f] for _ in mem]
         elif mem != prev:
             for i in range(len(mem)):
-                if mem[i] != prev[i]: traj[i].append(mem[i])
+                if mem[i] != prev[i]:
+                    traj[i].append(mem[i])
+                    if tframes is not None: tframes[i].append(f)
         prev = mem
         ram = h.read(0x06000000, 0x100000); parts, p = [], 0x06000000
         for lo, hi in sorted(SKIP + [(base, base + len(orig))]):
@@ -751,9 +1008,17 @@ def main():
     ap.add_argument('--scene-calls', default='', help='LO-HI:ADDR=N[,...] (hex): calls of those entries made from '
                     'code in [LO, HI) compared as --calls are, where the logic is the same (the scene\'s own matrix '
                     'calls: 0605E000-06068000:06009A64=1,06009ADC=1,06009B54=1,060055BC=3,060156F0=3)')
+    ap.add_argument('--spread', type=int, default=0, metavar='N', help="a state that differs: the original and the "
+                    "hybrid each played up to N times more with a small timing change (spread_perturbations(): delays "
+                    "once a game frame, after every V-blank, at the slave's frame end, or once at the start), and the "
+                    "difference counted only when no such change to either run removes it (spread_verdict())")
+    ap.add_argument('--poison-stack', action='store_true', help="both runs with the master stack below r15 filled after "
+                    "every frame (poison_stack(): SYNTHETIC; a difference that goes away comes from values the C leaves "
+                    "below the stack pointer, which code reads)")
     a = ap.parse_args()
-    global COUNTER_RNG
+    global COUNTER_RNG, POISON_RUNS
     COUNTER_RNG = a.counter_rng
+    POISON_RUNS = a.poison_stack
     global INPUT
     INPUT = a.input
     scene = None
@@ -779,7 +1044,7 @@ def main():
         hb = Host(core=second_core(core), options={'beetle_saturn_cart': a.cart})
         hb.load_game(a.hybrid_cue)
         hyb, ovl, funcs = orig, None, None
-    bad, rec, said = 0, {}, []
+    bad, rec, said, nwithin = 0, {}, [], 0
     def say(s):
         print(s, flush=True); said.append(s)
     for st in a.states:
@@ -791,11 +1056,12 @@ def main():
         ka, kb = ([], []) if a.show else (None, None)
         va, vb = (npc_visit.Visit(), npc_visit.Visit()) if a.visit else (None, None)
         ga, gb, sa, sb = [], [], [], []
+        fra, frb = ([], []) if a.spread else (None, None)      # each logic byte's frames of change (--spread)
         la, fa, _, ta = play(h, blob, orig, orig, a.base, a.frames, a.auto, ka, a.freeze_rng, a.monkey, va,
-                             None, calls, ga, request=a.request, scene=scene, sgot=sa)
+                             None, calls, ga, request=a.request, scene=scene, sgot=sa, tframes=fra)
         cv = {} if a.impact_out else None
         lb, fb, left, tb = play(hb, blob, hyb, orig, a.base, a.frames, a.auto, kb, a.freeze_rng, a.monkey, vb, cv,
-                                calls, gb, funcs, request=a.request, scene=scene, sgot=sb)
+                                calls, gb, funcs, request=a.request, scene=scene, sgot=sb, tframes=frb)
         ca, cb = changes(la), changes(lb)
         same_frames = sum(x == y for x, y in zip(la, lb))
         drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)
@@ -832,6 +1098,36 @@ def main():
         # 2026: X1D_SAN's ship rolled over and over with identical logic); where the logic went apart, only reported
         scene_note = calls_differ(sa, sb, True, la, lb) if scene and (ok or lag is not None) else None
         differs = (not ok and lag is None and (bool(odd) or bool(stop))) or bool(call_note) or bool(scene_note)
+        within = None
+        if differs and a.spread:                    # the original's own timing spread: spread_verdict()
+            oruns, hruns = [], []
+            for p in spread_perturbations(a.spread):     # until a delay removes the difference
+                for host, module, out in ((h, orig, oruns), (hb, hyb, hruns)):
+                    g2, s2, f2 = [], [], []
+                    r = play(host, blob, module, orig, a.base, a.frames, a.auto, None, a.freeze_rng, a.monkey,
+                             npc_visit.Visit() if a.visit else None, None, calls, g2,
+                             funcs if module is hyb and hyb is not orig else None, request=a.request, scene=scene,
+                             sgot=s2, delay=p, tframes=f2)
+                    out.append((p, (r[0], r[3], f2, g2, s2)))
+                within, why, spread_lines = spread_verdict((la, ta, fra, ga, sa), (lb, tb, frb, gb, sb),
+                                                           hybrid_kinds(odd, stop, call_note, scene_note), odd or [],
+                                                           oruns, hruns, bool(calls), bool(scene))
+                if within: break
+            if not within and not POISON_RUNS:      # outside: is it what the C leaves below the stack pointer?
+                pr = []
+                for host, module in ((h, orig), (hb, hyb)):
+                    g2, s2 = [], []
+                    r = play(host, blob, module, orig, a.base, a.frames, a.auto, None, a.freeze_rng, a.monkey,
+                             npc_visit.Visit() if a.visit else None, None, calls, g2,
+                             funcs if module is hyb and hyb is not orig else None, request=a.request, scene=scene,
+                             sgot=s2, poison=True)
+                    pr.append((r[0], r[3], None, g2, s2))
+                k = compare_runs(pr[0], pr[1], bool(calls), bool(scene))[0]
+                why += ('; with the master stack below r15 poisoned after every frame in both runs they agree: the C '
+                        'leaves other values below the stack pointer than the original, and code reads them (a '
+                        'stack-leftover difference, not timing; --poison-stack)' if not k else
+                        f'; with the master stack poisoned in both runs they still differ ({"/".join(sorted(k))})')
+            if within: differs, nwithin = False, nwithin + 1
         bad += differs
         k = next((i for i, (x, y) in enumerate(zip(ca, cb)) if x != y), min(len(ca), len(cb)))
         addrs = [x for lo, n in LOGIC for x in range(lo, lo + n)]
@@ -852,6 +1148,10 @@ def main():
                    + (f'; input phase: the hybrid {phase[0]} with B held {PRESS} frames in 20, {phase[1]} frames later '
                       f'with {PRESS_LONG} (a screen reading the pad less often misses short presses by the frame\'s '
                       f'phase)' if phase else '') + ')')
+        if within:
+            verdict = f'within the original\'s timing spread ({why}; against the reference alone: ' + verdict.replace(
+                'DIFFERS', 'differs', 1) + ')'
+        elif within is not None: verdict += f'; outside the original\'s timing spread ({why})'
         say(f'{os.path.basename(st)}: logic {verdict} ({len(ca)} states in order'
               + ('' if ok else f'; first difference at change {k} of {len(ca)}/{len(cb)}') + f'; equal on '
               f'{same_frames}/{a.frames} frames); all RAM ' + ('identical' if drift is None else f'drifts from frame {drift}')
@@ -859,6 +1159,8 @@ def main():
               + (f'; calls ' + call_words(ga, gb, call_note, len(la)) if calls else '')
               + (f'; scene matrix calls ' + call_words(sa, sb, scene_note, len(la))
                  + ('' if ok or lag is not None else ' (logic apart: not counted)') if scene else ''))
+        if within is not None:
+            say(f'    spread (of {a.spread} perturbations, those played by the original and the hybrid until one removes the difference): ' + '; '.join(spread_lines))
         if a.visit:
             same = [x[1:3] for x in va.log] == [x[1:3] for x in vb.log]      # the same targets, spots and outcomes
             say(f'    visit: original {va.summary()}; hybrid ' + ('the same' if same else vb.summary()))
@@ -873,7 +1175,8 @@ def main():
                                              left=[x - a.base for x in left], **cv)
             json.dump(rec, open(a.impact_out + '.tmp', 'w'))
             os.replace(a.impact_out + '.tmp', a.impact_out)
-    print(f'{len(a.states)} states, {bad} with different logic')
+    print(f'{len(a.states)} states, {bad} with different logic'
+          + (f' ({nwithin} more within the original\'s timing spread)' if nwithin else ''))
     sys.exit(1 if bad else 0)
 
 
