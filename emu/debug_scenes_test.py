@@ -11,7 +11,9 @@ game the pad 2 code B + X + Z in Gabriel's room sets it), Start (the options but
 mode: X008 x008_field), the menu's first row Scn chosen (RetroPad B = Saturn A); in the scene select DOWN twice (the
 scenario row), RIGHT until the target's scenario, DOWN (the scene row), R / L (5) and RIGHT / LEFT (1) to the row, the
 entry row and RIGHT to the entry, then B: the warp. Then 1,800 frames: the game state's scene and entry, the active bank,
-the scene table X002 reads (0x06030260), the battle id (+0x18) and any fault (1ST's error loops, crash_handlers).
+the scene table X002 reads (0x06030260), the battle id (+0x18: set when X002 reads the row, so the warp happened; a battle
+row's must not be 0) and any fault (1ST's error loops, crash_handlers). The menu is closed (RetroPad A, Saturn B) after the
+choice: the field takes the exit word only then.
 Default targets: S1 field 44.0, S1 battle (its battle 1's row).0, S2 field 54.0, S2 battle 7.0, S3 field 48.0, S3 battle 4.0.
 Writes OUT_DIR/debug_scenes.txt and a screenshot a target. Exit status 0 when every target is reached."""
 import os, sys, struct, argparse, tempfile
@@ -79,7 +81,8 @@ def main():
         shot = os.path.join(a.out, f'select_b{bank}_r{row}.png')
         try: h.screenshot(shot)
         except Exception: pass
-        tap('B', 1, 4, 4)                                    # go
+        tap('B', 1, 4, 30)                                   # go (the scene and the exit word set)
+        tap('A', 2, 4, 30)                                   # the debug menu closed (Saturn B): the field takes the exit
         fault, seen = None, []
         for f in range(1800):
             h.run(1)
@@ -93,7 +96,8 @@ def main():
         import banks_s1test
         pcs = banks_s1test.master_pc(h)
         in_handler = pcs is not None and any(lo <= pcs < hi for lo, hi in list(banks_s1test.CRASH) + handlers)
-        ok = (sc, en, act) == (row, entry, bank) and (table == S3_TABLE) == (bank == 0) and not in_handler
+        battle = (bank, row) in ((1, a.s1_battle_row), (2, 7), (0, 4))
+        ok = (sc, en, act) == (row, entry, bank) and (table == S3_TABLE) == (bank == 0) and not in_handler and bool(bid) == battle
         bad += not ok
         say(f'{"OK " if ok else "BAD"} target bank {bank} row {row} entry {entry} (from bank {b0} scene {sc0}.{en0}; debug '
             f'menu windows {w1}, scene select {w2}): scene {sc}.{en}, battle id {bid:#x}, active bank {act}, table {table:08X}'
