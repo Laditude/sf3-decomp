@@ -617,6 +617,11 @@ The user, 20 Nov 2026: each scenario's save should keep its original version wor
     thunks (0x02431210, 0x02431220, 0x02431228). Other scenes' C taken from those drafts, found by a grep for
     0x0243xxxx calls: none in S1, S2 or S3; the PD's X1DREAM names the port's loader thunks 0x024312A8 and 0x024312A0
     (not touched here).
+    Proof (23 Nov 2026): funcdiff of X1DREAM 0x0605E5D0 on a captured call (X032 slot 9 and the dialogue waits stubbed,
+    SYNTHETIC entry 4.9 requested from the field after battle 201 of a Standalone's own new game): new C 0 differ against the
+    Japanese file, the old C differed (its call into 0x0243132C ran zero memory). Same for S1 (0x0605E5D8, entry 4.3): 0 differ.
+    Whole image (Definitive Standalone S2 rebuilt, no cartridge, emu/ same request): +0xFF 1, continue 5.10, X032 resident, +0xFF 0,
+    scene 2.1 (frame 2,775), no PC in 0x02400000+ in 6,000 frames.
   The default (no `BANKS_OWN_TITLE`) stays as before: S3's title, Gabriel's room, file menu and name entry, then the
   bank's new game through the S3 bank file's portal; the films chosen still play there (below).
 - *The films (20 Nov 2026, the builder's Films section, catalog `core/films/`; tools/disc/films.py):* each film one item,
