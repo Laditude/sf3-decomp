@@ -3685,7 +3685,8 @@ ORIG(0x06077EB4) s32 x012_ai_action_slots(s16 unit, u16 *cost, u16 *attr, s16 *a
  * The records are on the stack and copied whole: the fields a plan leaves unset (a weapon plan's act[1], act[2] and
  * those past its targets) carry the stack's stale bytes. So the C keeps them where the original does (23 Nov 2026):
  * the original's frame is 0x1CC below the caller's r15 (r8-r14, pr and 0x1AC of locals), the three records at its
- * bottom; STACK_AT puts r15 there (GCC's own frame, 0x34 at most, lies above the records) and every call runs at the
+ * bottom; STACK_AT puts r15 there (GCC's own frame, 0x38 by the object code, lies above the records but for the third
+ * record's last word, which nothing writes or reads: that record is never planned) and every call runs at the
  * original's depth: the weapon with ctx pushed (0x1D0), the first wait with that ctx still there (0x1D0), magic with
  * 0 and ctx pushed under it (0x1D8), the wait after it there too (0x1D8), random and the copy at 0x1CC, the move with
  * ctx pushed (0x1D0). Before, the C's frame was 0x1D8 and the records elsewhere, so their stale bytes differed */
@@ -4722,7 +4723,8 @@ ORIG(0x0607A284) s32 x012_ai_move_and_act(s16 unit, u16 *cost, u16 *attr, s16 *a
  * draws it (x003_box's three commands) in the free cursor's green 0xAE44. The strip keeps the selected unit (else the
  * turn unit) in the fourth cell, never scrolling past the round's end; a round shorter than 13 makes the window shorter,
  * centred. While a unit is selected the camera-mode button (GS +0x10A's mask, X) steps back instead: the mask is 0 for
- * X005's camera (x005_camera_update, which stays the original's code in every packed build) until the selection ends.
+ * X005's camera (x005_camera_update, which stayed the original's code in every packed build until 23 Nov 2026) until
+ * the selection ends.
  * The head's place in the frame: round 6's rule, or the offsets table (data/turn_order_offsets.csv ->
  * turn_strip_offsets.h). X007 calls X039's helpers (x039_ts_show, x039_ts_select, x039_ts_step: decomp/s3/x039.c; here
  * until 23 Nov 2026, moved to give x012_ai_magic and x012_ai_wander their slots for the original's frames); these three

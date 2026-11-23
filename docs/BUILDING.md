@@ -160,10 +160,11 @@ moved from `ENGINE_NOTES.md` (engine facts only since 19 Nov 2026).
 
 - **Installing packed X005 into unified131's battle states**: unified131's X005 and X006 differ from S3's in one pointer each (X005 +0x74 -> 0x060F95E4, X006 +0x4E0 -> 0x060F9640: hooks of the S1 port); a stale master-stack word into x005_instance_draw keeps lockstep.install from writing that slot, and a half-written module stops the game; those two pointers copied into a packed X006 (code there) end in SGL's ADDRESS ERROR loop (1ST 0x0601058E; the faulting PC and SR in the exception frame on the master stack). Writing every byte the build changes at once works.
 
-### x005_camera_update stays the original's in packed builds (15 Nov 2026)
+### x005_camera_update stayed the original's in packed builds (15-23 Nov 2026)
 
-- (code) **x005_camera_update (0x06040BFC) stays the original's code in every packed build** (its C is 1,672 bytes, its
-  slot 1,668): a switch's code there can't ship packed.
+- (code) **x005_camera_update (0x06040BFC) stayed the original's code in every packed build** (its C was 1,672 bytes, its
+  slot 1,668): a switch's code there couldn't ship packed. Since 23 Nov 2026 (room-dividend pass) its C is 1,660 bytes
+  (`optimize("no-ivopts")`: the height-map walk's step computed each pass, as the original does) and it packs as C.
 
 ### x006_map_init packs only by trading slots (16-17 Nov 2026)
 
