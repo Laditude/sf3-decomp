@@ -901,13 +901,35 @@ the cartridge's RAM is free but not for every player.
 | Stage | What | State |
 |---|---|---|
 | a | The file list's directory overrun (`FIX_SAVE_DIR_ROOM`, X032 `x032_list`, S3's and the PD's) | **built, on main** (77678d3): off byte-identical; `emu/fixbatch_test.py save_dir save_dir_pd` PASS; catalog `save-dir-room-fix`, in the Definitive preset |
-| b | The unified layout's writer and reader (`OPT_SAVE_UNIFIED`): X002's layout constant, the helpers in X039, X032's save, load, list, write and sizes; original S3 files load as before, original S1/S2 files refused | **built for S3's X032** (in no preset; catalog `unified-save`, planned): census and sh2emu tests above; real-play test on a Standalone S1 image: §11.7.1. The PD's X032: not yet |
+| b | The unified layout's writer and reader (`OPT_SAVE_UNIFIED`): X002's layout constant, the helpers in X039, X032's save, load, list, write and sizes (S3's and the PD's X032); original S3 files load as before, original S1/S2 files refused | **built** (in no preset; catalog `unified-save`, planned): census and sh2emu tests (§11.1); real play on an S3 image: §11.7.1. The relinked Standalone S1: its image test is queued (§11.7.1) |
 | c | Names by game (SF3DEF1/2/3_nn, SF3DEFS_nn) and the per-build listing (Continue: the game's own name plus the original's, converted; S1/S2 originals widened) | next |
 | d | The carry-over of the whole force (unity) and S3's single-file import | |
 | e | The COMPLETE file as a save slot | |
 | f | The PD's sum for SF3_PREM saves (`SU_SUM_ADD`, under `OPT_SAVE_UNIFIED`, S3's and the PD's X032) | **built** with stage b: sh2emu `sum` step PASS (written sum + "SF3D"; the switch-on read takes the unified and the original file; the original's rule refuses the unified one) |
 | g | The continuation record's home in X039's tail and its block in the save | |
 | - | The campaign block in the Synchronology's save (§11.1, block 1), the place names (round 19, 3), the import check, the Challenge file | after g |
+
+#### 11.7.1 Real play (23 Nov 2026)
+
+On a copy of tonight's S3 Standalone image (nightly 2026-11-23 `img_s3`, the Definitive preset, packed) with X002, X032
+and X039 rebuilt with the same preset plus `SAVE_UNIFIED` (`tools/disc/build_disc.py --replace`, the three files in
+place; the three equal tonight's when built without the switch), `emu/save_unified_play.py ... --points early --cycle
+early` (Beetle, no input but the title taps; outputs `Work/tmp/savebuild/play_s3p`):
+1. **An original real save loads as before.** The user's Ch1 save (`ExternalBackupRAM-Sc3-Ch1.bin`, SFORCE33_02, made
+   at the flagship church's priest, scene 44) in internal memory, the game booted and Continue taken in Gabriel's room:
+   the game state, flags, depot, deals, friendship and all 60 character records equal the save's bytes.
+2. **Saved in the unified layout.** At the priest: Save, "make a record?" Yes, New, the Saturn's memory: X032's buffer
+   holds word 0xF331, 19,512 bytes, the mark "SF3D"; the file is SFORCE33_01 (names by game come with stage c).
+3. **Loaded after a power cycle.** Continue (the newest record first) loads SFORCE33_01 into scene 44: the game state and
+   flags equal those at the save; the character records too, but +0xAB of the S1-imported characters (expected, §11.1)
+   and the names of 22 characters (30, 31, 40-59: the user's game spelled them otherwise, e.g. "Hedoba", this image's
+   text "Hedva"; the heroes' names kept).
+4. **Again, a save of this image's own game:** saved at the priest, power cycle, Continue: **0 bytes of the 60
+   character records and the game state differ**; one flag byte (0x06030FC0, flags 0x100-0x107, the scene loop's).
+
+Queued (Work/jobq `sb_img_s1u`, then `sb_s1test`: `Work/tmp/savebuild/run_s1test.sh`, logs `s1test_*.log`): the
+Standalone S1 (relinked, the S1 bank's X033 swap) built with `--enable unified-save`, then `emu/banks_s1test.py` boot,
+base, a church save and Continue after the title return and after a power cycle.
 
 The no-cartridge verdict (decision 9): **no blocker found.** Every build's save fits X032's buffer and internal memory
 uncompressed; the code is in X039's tail and X032's own room; nothing needs the cartridge.
