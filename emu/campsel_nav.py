@@ -14,10 +14,14 @@ B, DOWN = 0, 5                                     # libretro_host.PAD
 
 
 def list_open(h):
+    """(the window table at the title holds the movie player's code until the overlay resets X003, campsel.c: a slot
+    counts as an open window only when its +4, the tail of its element list, is the slot itself or in X003's pool)"""
     gs = h.r32(GSP)
     if not 0x06000000 <= gs < 0x06100000 or (h.r16(gs + 0x10), h.r16(gs + 0x12)) != (0, 1): return False
     if h.r32(OVERLAY) != 0xD001402B: return False
-    return sum(1 for k in range(12) if h.r32(WINDOWS + 56 * k + 4)) >= 3
+    pool = h.r32(0x0603AF7C)
+    ok = lambda w, v: v == w or pool <= v < pool + 255 * 48
+    return sum(1 for k in range(12) if ok(WINDOWS + 56 * k, h.r32(WINDOWS + 56 * k + 4))) >= 3
 
 
 class CampselNav:
