@@ -520,8 +520,10 @@ user's rule: every save of one build is one size), listed for the save bar in `t
 
 **Sums.** X032 writes +0 = size - 8 and +4 = the byte sum from +8, as the original does, for every Definitive save but
 the PD's Special Battle games (SF3_PREM_nn), which get the Definitive's own sum (round 22: the original PD refuses
-them). *Proposed* (stage f): the sum from +8 plus 0x5F3D ("SF3D" folded), so an original PD's `x032_read` finds it
-wrong and shows the broken entry; the Definitive's reader checks the same rule.
+them). Built (stage f, `SU_SUM_ADD`): a unified file of word 0xF332 gets the byte sum from +8 plus "SF3D"
+(0x53463344); an original SF3_PREM file (no mark) keeps the original's sum, so the Definitive still reads it; the
+original's rule (`x032_read`) finds the unified file's sum wrong and lists it broken (`emu/save_unified_test.py sum`,
+S3's and the PD's X032).
 
 #### 11.1.1 File names by game *(changed 23 Nov: the layout column is gone)*
 
@@ -707,7 +709,7 @@ double count it is 22,092 (above).
   decision 6 (the COMPLETE file as a save slot) are what make the chain work in internal memory alone. A Standalone
   save and the Challenge file: 338. The Synchronology: 382-420, with the Challenge file 384-423.
 - **Code room**: the helpers (pack, unpack, rebuild: about 940 bytes) are in X039, not X032 (§11.5.2); X032 grew by about
-  120 bytes (the list and the write), leaving 3,092 bytes packed with the Definitive preset (pieces of 104 at most).
+  120 bytes (the list and the write) the sum checks about 150, leaving 2,940 bytes packed with the Definitive preset (pieces of 100 at most).
 
 #### 11.5.1 X039 and the title's load menu (measured 23 Nov 2026)
 
@@ -901,7 +903,7 @@ the cartridge's RAM is free but not for every player.
 | c | Names by game (SF3DEF1/2/3_nn, SF3DEFS_nn) and the per-build listing (Continue: the game's own name plus the original's, converted; S1/S2 originals widened) | next |
 | d | The carry-over of the whole force (unity) and S3's single-file import | |
 | e | The COMPLETE file as a save slot | |
-| f | The PD's sum for SF3_PREM saves | |
+| f | The PD's sum for SF3_PREM saves (`SU_SUM_ADD`, under `OPT_SAVE_UNIFIED`, S3's and the PD's X032) | **built** with stage b: sh2emu `sum` step PASS (written sum + "SF3D"; the switch-on read takes the unified and the original file; the original's rule refuses the unified one) |
 | g | The continuation record's home in X039's tail and its block in the save | |
 | - | The campaign block in the Synchronology's save (§11.1, block 1), the place names (round 19, 3), the import check, the Challenge file | after g |
 

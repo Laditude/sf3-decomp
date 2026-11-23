@@ -91,6 +91,12 @@ static inline __attribute__((always_inline)) s32 su_is_unified(const u8 *s)
 /* an original S1 or S2 file (their own layouts), which the unified build's X002 would read as S3's: refused for now */
 #define SU_REFUSED(s)   ((MEM32((s) + 8) >> 4) - 0xF31 <= 1 && !su_is_unified(s))
 
+/* the Definitive's own sum for the PD's Special Battle saves (SF3_PREM_nn, word 0xF332; round 22: the original PD
+ * refuses them): the byte sum from +8 plus "SF3D", for a unified file of that word only; an original SF3_PREM file
+ * (no mark) keeps the original's sum, so the Definitive still reads it, and the original PD finds a unified one's sum
+ * wrong (its broken entry) */
+#define SU_SUM_ADD(s)   (MEM32((s) + 8) == 0xF332 && su_is_unified(s) ? SU_MARK : 0)
+
 #ifdef SU_HELPERS                                       /* the helpers' bodies (X039) */
 /* su_runs: one record's kept and battle bytes (SAVE_FORMAT.md section 2: the bits of the six words below, byte o of the
  * record bit o) between the record and its 93 bytes: PACK 1 into cmp, 0 out of it. The words go through the stack, a
