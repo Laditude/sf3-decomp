@@ -530,6 +530,9 @@ def _():
     assert w and why.startswith('the hybrid with +630 cycles a frame plays as the original')     # rule (b)
     w, why, lines = L.spread_verdict(ref, hyb, {'values'}, odd, [(p, same())], [(p, run([1] * 10 + [4] * 10, [0, 7]))])
     assert not w and len(lines) == 2                                                             # neither
+    w, why, lines = L.spread_verdict(ref, hyb, {'values'}, odd, [(p, run([1] * 10 + [4] * 10, [0, 7]))],
+                                     [(p, run([1] * 10 + [5] * 10, [0, 8]))])
+    assert w and 'departs from its own course' in why          # rule (c): the original departs where the hybrid does
     assert L.first_unplaced([1, 2, 3, 4], [1, 3, 2]) == 2 and L.first_unplaced([1, 2, 3], [1, 3]) is None
 
 

@@ -172,10 +172,11 @@ def install_packed(h, m):
     return sorted(saved), sorted(first - ok)
 
 
-def play(h, blob, frames, freeze, mods, scene, shots=None, delay=None, tframes=None):
+def play(h, blob, frames, freeze, mods, scene, shots=None, delay=None, tframes=None, poison=False):
     """lockstep.play's loop with every module: (logic, full, left, traj, dragged); mods None: the original.
     shots: {frame: png path}, a screenshot after that frame (10 Nov 2026, --shots). delay, tframes (--spread): (where,
-    cycles) for lockstep.delay_hook, each logic byte's frames of change (as lockstep.play)"""
+    cycles) for lockstep.delay_hook, each logic byte's frames of change (as lockstep.play); poison: the master stack
+    below r15 filled after every frame (lockstep.poison_stack)"""
     import lockstep
     from libretro_host import PAD
     import relink_norm
@@ -225,6 +226,7 @@ def play(h, blob, frames, freeze, mods, scene, shots=None, delay=None, tframes=N
                     h.write(r + 0x96, b'\x01')
         h.run(1)
         if delay: lockstep.delay_hook(h, delay[1], delay[0])
+        if poison: lockstep.poison_stack(h)
         if shots and f in shots: h.screenshot(shots[f])
         if freeze: h.write(lockstep.RNG_SEED, seed)
         fno[0] = f + 1
@@ -342,6 +344,14 @@ def one(file, a):
                                                                     lockstep.hybrid_kinds(odd, stop, None), odd or [],
                                                                     oruns, hruns)
                 if within: break
+            if not within:                        # outside: through values left below the stack pointer?
+                pr = [play(host, blob, a.frames, a.freeze_rng, ms, sc, poison=True)
+                      for host, ms, sc in ((h, None, None), (hs, mods, scene))]
+                k = lockstep.compare_runs((pr[0][0], pr[0][3], None, [], []), (pr[1][0], pr[1][3], None, [], []))[0]
+                why += ('; with the master stack below r15 poisoned after every frame in both runs they agree: the '
+                        'difference travels through values left below the stack pointer, which code reads without '
+                        'having written them (lockstep.py --poison-stack)' if not k else
+                        f'; with the master stack poisoned in both runs they still differ ({"/".join(sorted(k))})')
             if within: differs, nwithin = False, nwithin + 1
         bad += differs
         addrs = [x for lo, n in lockstep.LOGIC for x in range(lo, lo + n)]
