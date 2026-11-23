@@ -12,7 +12,8 @@
  *            8 Extension steps and 16 bytes of content bits (all 0 until those are built)
  *   +0x496C  the leader's name (14: the file menu's row and the directory comment), then the heroes' names (0, 7, 20:
  *            14 each; the only names a player gives)
- *   +0x49A4  the build's blocks (none yet: SU_BLOCK_BYTES): 18,852 bytes, 326 internal-memory blocks (S3's 421)
+ *   +0x49A4  the build's blocks (SU_BLOCK_BYTES): 18,852 bytes without, 326 internal-memory blocks (S3's 421). Built: the
+ *            storage block (stage h, the Storage Extension: SU_KEEP)
  *
  * Left out of each record (93 bytes) and rebuilt on load (su_load): +0x19-+0x23 (the class row's), the name (the text's, message 0x13A + id, as X033's new
  * game writes it; a hero's from the save), the specials +0x38-+0x43 (the class row's, for
@@ -41,9 +42,40 @@
 #define SU_LEADER_AT    (SU_MARK_AT + 32)
 #define SU_HERO_AT      (SU_LEADER_AT + SU_NAME)        /* characters 0, 7, 20 */
 #define SU_BLOCKS_AT    (SU_HERO_AT + 3 * SU_NAME)      /* 0x49A4 */
-#ifndef SU_BLOCK_BYTES
-#define SU_BLOCK_BYTES  0                               /* the build's blocks (campaign, continuation): not yet */
-#endif
+/* the Storage Extension (stage h; options.h OPT_SAVE_KEEP_*, the user's decisions of 23 Nov 2026): the field groups
+ * left out of the record that the build keeps instead of rebuilding, a bit each (record offset, bytes a character):
+ *     1 the non-heroes' names +0x00 15 (characters but 0, 7, 20: the file holds theirs at SU_HERO_AT)
+ *     2 the specials +0x38 12                       4 turns, HP and MP regeneration +0x19 3
+ *     8 the resistances +0x1C 8                    16 the element row (the elemental damage bonus) +0x50 1
+ *    32 the weapon types +0x5A 4                   64 the accessory types +0x5E 4
+ *   128 the rest of the class row's block: slow and boost % +0x4E 2, movement type, AI class, weight, slots +0x51 9
+ * (groups 4 and 8 the class row's +0x5C-+0x66, 16-128 its +0x67-+0x7A: su_fix_row's). In the file: the storage block,
+ * the first of the build's blocks, {SU_BLK_STORAGE, version 1, u16 its data's bytes} then each group's bytes for every
+ * character in turn (the groups in bit order), and the groups in the mark's first Extension step byte (+8): a build
+ * without one of them refuses the file (su_refused); a file with fewer groups than the build is read, the others
+ * rebuilt */
+#define SU_KEEP         ((OPT_SAVE_KEEP_NAMES ? 1 : 0) | (OPT_SAVE_KEEP_SPECIALS ? 2 : 0) | \
+                         (OPT_SAVE_KEEP_TURNS_REGEN ? 4 : 0) | (OPT_SAVE_KEEP_RESISTANCES ? 8 : 0) | \
+                         (OPT_SAVE_KEEP_ELEMENT ? 16 : 0) | (OPT_SAVE_KEEP_WEAPON_TYPES ? 32 : 0) | \
+                         (OPT_SAVE_KEEP_ACCESSORY_TYPES ? 64 : 0) | (OPT_SAVE_KEEP_CLASS_REST ? 128 : 0))
+#define SU_KEEP_BYTES(g) (((g) & 1 ? 57 * 15 : 0) + ((g) & 2 ? 60 * 12 : 0) + ((g) & 4 ? 60 * 3 : 0) + \
+                          ((g) & 8 ? 60 * 8 : 0) + ((g) & 16 ? 60 : 0) + ((g) & 32 ? 60 * 4 : 0) + \
+                          ((g) & 64 ? 60 * 4 : 0) + ((g) & 128 ? 60 * 11 : 0))
+/* the groups' runs in the record, as words {offset << 16 | bytes << 8 | group}, through the stack (stores, not a
+ * .rodata block: the modules link none), in the file's order */
+#define SU_KEEP_RUNS(t) do { \
+    t[0] = 0x000F01; __asm__("" ::: "memory"); t[1] = 0x380C02; __asm__("" ::: "memory"); \
+    t[2] = 0x190304; __asm__("" ::: "memory"); t[3] = 0x1C0808; __asm__("" ::: "memory"); \
+    t[4] = 0x500110; __asm__("" ::: "memory"); t[5] = 0x5A0420; __asm__("" ::: "memory"); \
+    t[6] = 0x5E0440; __asm__("" ::: "memory"); t[7] = 0x4E0280; __asm__("" ::: "memory"); \
+    t[8] = 0x510980; __asm__("" ::: "memory"); } while (0)
+#define SU_KEEP_N       9
+#define SU_BLK_STORAGE  1                               /* a block's id (the campaign block, the continuation record: later) */
+#define SU_MARK_KEEP    8                               /* the mark's byte of the stored groups */
+#define SU_SCRATCH      0x060312A0                      /* the monster records in RAM: the storage block's data waits there
+                                                           while the records unpack over it (X002's load rewrites them; a
+                                                           new game's are 0 until a battle: su_carry clears them after) */
+#define SU_BLOCK_BYTES  (SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0)
 #define SU_BYTES        (SU_BLOCKS_AT + SU_BLOCK_BYTES) /* the file: 18,852 bytes */
 #define SU_BLOCKS       ((SU_BYTES + 30 + 57) / 58)     /* internal memory's blocks for it: a 30-byte entry, 2 bytes a
                                                            block in its list, 58 of each 64 (S3's 24,344: 421) */
@@ -83,14 +115,16 @@
 #define SU_AT_LOAD      0x060C2DB0
 #define SU_AT_PREFIX    0x060C1650
 #define SU_AT_SUM_ADD   0x060C16A0
-#define SU_AT_REFUSED   0x060C2E60                      /* (su_load's slot, after su_rebuild) */
 #define SU_AT_IMPORT    0x060C1BF0                      /* (pcm_make's dead tail: its C 332 of 664 bytes) */
+#define SU_AT_REFUSED   0x060C1CB0                      /* (the same tail, after su_import's 192) */
 #define SU_AT_CARRY     0x060C37C8                      /* (pcm_service's dead tail: its C 492 of 960 bytes, with
                                                            FIX_PCM_RETURN 500; 452 bytes) */
 #ifdef SU_HELPERS                                       /* X039: the helpers' own C */
 void su_runs(u8 *rec, u8 *cmp, s32 pack);
 void su_fix(s32 c, u8 *buf, u8 *names);
-void su_fix_row(s32 c, u8 *r, u8 *buf);
+void su_fix_row(s32 c, u8 *r, u8 *buf, u32 keep);
+void su_keep(u8 *blk, u32 groups, u8 *recs);
+void su_store(u8 *buf);
 void su_prefix(u8 *name, s32 n, s32 orig);
 u32 su_sum_add(const u8 *s);
 void su_widen(u8 *buf, s32 counts);
@@ -120,7 +154,7 @@ static inline __attribute__((always_inline)) s32 su_is_unified(const u8 *s)
 static inline __attribute__((always_inline)) s32 su_refused_body(const u8 *s)
 {
     u32 d = s[11] & 0xF0, n;
-    if (su_is_unified(s)) return 0;
+    if (su_is_unified(s)) return (s[SU_MARK_AT + SU_MARK_KEEP] & ~SU_KEEP) != 0;   /* stored groups the build lacks */
     n = d == 0x10 ? 0x3268 : d == 0x20 ? 0x3F78 : d == 0x30 ? SU_S3_BYTES : 0;
     return n && MEM32(s) + 8 != n;
 }
@@ -193,7 +227,42 @@ static inline __attribute__((always_inline)) s32 su_save_body(u8 *buf)
     d[6] = (MEM32(buf + 8) >> 4) & 15;                  /* the scenario */
     d[7] = SU_FLAG(0x103) ? 1 : 0;                      /* a battle save */
     SU_MEMCPY(d + 32, names, 4 * SU_NAME);
+    if (SU_KEEP) su_store(buf);                         /* the storage block (stage h) */
     return 0;
+}
+
+/* su_store: the storage block (stage h) after the names, from the game's records, and its groups in the mark */
+static inline __attribute__((always_inline)) void su_store_body(u8 *buf)
+{
+    u8 *d = buf + SU_BLOCKS_AT;
+    buf[SU_MARK_AT + SU_MARK_KEEP] = SU_KEEP;
+    d[0] = SU_BLK_STORAGE;
+    d[1] = 1;
+    MEM16(d + 2) = SU_KEEP_BYTES(SU_KEEP);
+    su_keep(d + 4, SU_KEEP, 0);
+}
+
+/* su_keep: the storage block's GROUPS between BLK and the records: RECS 0 the game's (a save: the records into BLK), else
+ * the unpacked records at RECS (a load: BLK into them). The groups in bit order, each character's bytes in turn (the
+ * names but the heroes', which the file holds at SU_HERO_AT) */
+static inline __attribute__((always_inline)) void su_keep_body(u8 *blk, u32 groups, u8 *recs)
+{
+    u32 t[SU_KEEP_N], k, c, o, n;
+    u8 *r;
+    SU_KEEP_RUNS(t);
+    for (k = 0; k < SU_KEEP_N; k++) {
+        if (!(groups & t[k] & 0xFF)) continue;
+        o = t[k] >> 16;
+        n = (t[k] >> 8) & 0xFF;
+        for (c = 0; c < 60; c++) {
+            if (!o && !(c * (c - 7) * (c - 20))) continue;   /* (a hero: 0, 7, 20; a product, not a bit test GCC
+                                                                 * would make a variable shift of) */
+            r = (recs ? recs + SU_REC * c : SU_RECORD(c)) + o;
+            if (recs) SU_MEMCPY(r, blk, n);
+            else SU_MEMCPY(blk, r, n);
+            blk += n;
+        }
+    }
 }
 
 /* the build's id of an original S1 (s2 0) or S2 file's item k (0-0x1FF): the scenario's own items to their merged ids
@@ -275,16 +344,25 @@ static inline __attribute__((always_inline)) s32 su_prepare_body(u8 *buf, u8 *na
 {
     u8 tmp[SU_CREC], *r;
     s32 c;
+    u32 keep;
+    names[4 * SU_NAME] = 0;
     if (!su_is_unified(buf)) {
         su_widen(buf, !mode);
         return 0;
     }
+    names[4 * SU_NAME] = keep = buf[SU_MARK_AT + SU_MARK_KEEP] & SU_KEEP;   /* the stored groups (stage h) */
+    if (keep) SU_MEMCPY((u8 *)SU_SCRATCH, buf + SU_BLOCKS_AT + 4, MEM16(buf + SU_BLOCKS_AT + 2));
     SU_MEMCPY(names, buf + SU_LEADER_AT, 4 * SU_NAME);
     for (c = 59; c >= 0; c--) {
         SU_MEMCPY(tmp, buf + SU_CHARS_AT + SU_CREC * c, SU_CREC);
         r = buf + SU_CHARS_AT + SU_REC * c;
         SU_MEMSET(r, 0, SU_REC);
         su_runs(r, tmp, 0);
+    }
+    if (keep) {                                         /* into the records; the scratch 0 again (X002's load rewrites
+                                                         * it anyway; a carry-over's new game has it 0) */
+        su_keep((u8 *)SU_SCRATCH, keep, buf + SU_CHARS_AT);
+        SU_MEMSET((u8 *)SU_SCRATCH, 0, SU_KEEP_BYTES(SU_KEEP));
     }
     if (mode && (u32)(buf[11] & 0xF0) - 0x10 <= 0x10) su_bytes(buf);
     return 1;
@@ -303,7 +381,7 @@ static inline __attribute__((always_inline)) void su_rebuild_body(u8 *buf, u8 *n
  * su_rebuild around it). X002's result */
 static inline __attribute__((always_inline)) s32 su_load_body(u8 *buf)
 {
-    u8 names[4 * SU_NAME];
+    u8 names[4 * SU_NAME + 4];                          /* (+56: the stored groups, su_prepare's) */
     s32 uni = su_prepare(buf, names, 0), res = SU_X002_LOAD(buf);
     if (uni) su_rebuild(buf, names);
     return res;
@@ -320,7 +398,7 @@ static inline __attribute__((always_inline)) s32 su_load_body(u8 *buf)
  * had in a force comes over */
 static inline __attribute__((always_inline)) s32 su_import_body(u8 *buf)
 {
-    u8 names[4 * SU_NAME];
+    u8 names[4 * SU_NAME + 4];
     s32 uni = su_prepare(buf, names, 1), res, c, d = buf[11] & 0xF0;
     for (c = d == 0x10 ? 21 : d == 0x20 ? 40 : 60; c < 60; c++)
         if (!SU_NIBBLE(buf, c)) SU_MEMCPY(buf + SU_CHARS_AT + SU_REC * c, SU_RECORD(c), SU_REC);
@@ -337,7 +415,7 @@ static inline __attribute__((always_inline)) s32 su_import_body(u8 *buf)
  * file's characters rebuilt after. X002's result */
 static inline __attribute__((always_inline)) s32 su_carry_body(u8 *buf)
 {
-    u8 names[4 * SU_NAME], *f;
+    u8 names[4 * SU_NAME + 4], *f;
     s32 uni, res, c, d = buf[11] & 0xF0;
     u32 n, lo = d == 0x20 && !(buf[0x1AC + (0x160 >> 3)] & 1) ? 20 : 0, hi = d == 0x10 ? 20 : d == 0x20 ? 39 : 59;
     if (!su_is_unified(buf)) return SU_X002_CARRY(buf);  /* an original file: as the original carries it */
@@ -365,21 +443,21 @@ static inline __attribute__((always_inline)) void su_fix_body(s32 c, u8 *buf, u8
     s32 k = c == 0 ? 1 : c == 7 ? 2 : c == 20 ? 3 : 0, o;
     if (k) {
         SU_MEMCPY(r, names + k * SU_NAME, SU_NAME);
-    } else {
+    } else if (!(names[4 * SU_NAME] & 1)) {             /* (a stored name stays: stage h) */
         SU_DECODE(c + 0x13A, txt);
         for (o = 0; o <= 13; o++) {
             r[o] = txt[o];
             if (!txt[o]) break;
         }
     }
-    su_fix_row(c, r, buf);
+    su_fix_row(c, r, buf, names[4 * SU_NAME]);
     SU_RECOMPUTE(c);
 }
 
 /* su_fix_row: the character's class row (none: nothing): +0x19-+0x23 from the row's +0x5C-+0x66, +0x4E-+0x61 from the
  * row's +0x67-+0x7A, the specials of each weapon skill up to its level (x033_weapon_skill's rule: the row's slot j of the
  * skill's type, +0x38 + 3 j + level - 1 from the row's +0x4E + 3 j + level - 1) */
-static inline __attribute__((always_inline)) void su_fix_row_body(s32 c, u8 *r, u8 *buf)
+static inline __attribute__((always_inline)) void su_fix_row_body(s32 c, u8 *r, u8 *buf, u32 keep)
 {
     u8 *w;
     s32 k, j, l, t;
@@ -387,9 +465,14 @@ static inline __attribute__((always_inline)) void su_fix_row_body(s32 c, u8 *r, 
         c = 7;                                          /* an S2 game's Julian (31) is S3's 7: his class rows */
     for (w = buf + SU_X033_ROWS; w[0] != c || w[1] != r[0x78]; w += 123)
         if (w[0] == 0xFF) return;
-    SU_MEMCPY(r + 0x19, w + 0x5C, 11);                 /* turns, HP and MP regeneration, the 8 resistances (set-class's) */
-    SU_MEMCPY(r + 0x4E, w + 0x67, 20);
-    for (k = 0; k < 4; k++) {
+    u32 x[SU_KEEP_N], o;
+    SU_KEEP_RUNS(x);
+    for (k = 2; k < SU_KEEP_N; k++) {                   /* the class row's runs, but the groups the file stored (KEEP) */
+        if (keep & x[k] & 0xFF) continue;
+        o = x[k] >> 16;
+        SU_MEMCPY(r + o, w + o + (o < 0x30 ? 0x5C - 0x19 : 0x67 - 0x4E), (x[k] >> 8) & 0xFF);
+    }
+    for (k = 0; k < 4 && !(keep & 2); k++) {
         t = r[0x62 + 4 * k];
         for (j = 0; j < 4 && w[0x73 + j] != t; j++);
         if (j == 4) continue;

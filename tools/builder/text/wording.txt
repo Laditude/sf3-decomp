@@ -742,6 +742,43 @@ item.stha-music.description	Adds the music from Shining the Holy Ark to the musi
 item.stha-music.name	StHA Music
 item.stha-music.notes	Needs a Shining the Holy Ark (USA) disc as an optional input. The builder's disc list is a fixed set (the four Shining Force III discs), so that optional disc is not wired in yet; it is recorded here until the disc list can take it.
 item.stha-music.summary	Adds the music from Shining the Holy Ark to the music library.
+item.storage-extension.auto_when	a chosen mod changes character data the save otherwise rebuilds
+item.storage-extension.changes	The save keeps the character data your mods change
+item.storage-extension.description	The unified save keeps only what play changes for each character; names, class data and the like come from the discs and are rebuilt when a save is loaded. A mod that changes them (a story event that renames someone, gives a character other resistances, weapon types or special attacks) needs them kept in the save instead. This turns itself on, group by group, for the mods you choose that say they change one; each group adds its bytes to the save, shown on the save bar. A save that keeps a group can only be loaded by a build that keeps it too.
+item.storage-extension.name	Save storage
+item.storage-extension.setting.accessory_types.choice.auto	Automatic: kept when a chosen mod changes it
+item.storage-extension.setting.accessory_types.choice.on	Always kept
+item.storage-extension.setting.accessory_types.help	The 4 accessory types each character can equip: 240 bytes.
+item.storage-extension.setting.accessory_types.label	Accessory types
+item.storage-extension.setting.class_rest.choice.auto	Automatic: kept when a chosen mod changes it
+item.storage-extension.setting.class_rest.choice.on	Always kept
+item.storage-extension.setting.class_rest.help	Slow and boost chances, movement type and the AI's class data: 660 bytes.
+item.storage-extension.setting.class_rest.label	Other class data
+item.storage-extension.setting.element.choice.auto	Automatic: kept when a chosen mod changes it
+item.storage-extension.setting.element.choice.on	Always kept
+item.storage-extension.setting.element.help	The element row each character's attacks use: 60 bytes.
+item.storage-extension.setting.element.label	Elemental damage bonus
+item.storage-extension.setting.names.choice.auto	Automatic: kept when a chosen mod changes it
+item.storage-extension.setting.names.choice.on	Always kept
+item.storage-extension.setting.names.help	The names of the 57 characters a player doesn't name (the three heroes' names are always kept): 855 bytes.
+item.storage-extension.setting.names.label	Names
+item.storage-extension.setting.resistances.choice.auto	Automatic: kept when a chosen mod changes it
+item.storage-extension.setting.resistances.choice.on	Always kept
+item.storage-extension.setting.resistances.help	The 8 resistances: 480 bytes.
+item.storage-extension.setting.resistances.label	Resistances
+item.storage-extension.setting.specials.choice.auto	Automatic: kept when a chosen mod changes it
+item.storage-extension.setting.specials.choice.on	Always kept
+item.storage-extension.setting.specials.help	Each character's 12 special attack slots: 720 bytes.
+item.storage-extension.setting.specials.label	Special attacks
+item.storage-extension.setting.turns_regen.choice.auto	Automatic: kept when a chosen mod changes it
+item.storage-extension.setting.turns_regen.choice.on	Always kept
+item.storage-extension.setting.turns_regen.help	Turns a round and HP and MP regeneration: 180 bytes.
+item.storage-extension.setting.turns_regen.label	Turns and regeneration
+item.storage-extension.setting.weapon_types.choice.auto	Automatic: kept when a chosen mod changes it
+item.storage-extension.setting.weapon_types.choice.on	Always kept
+item.storage-extension.setting.weapon_types.help	The 4 weapon types each character can equip: 240 bytes.
+item.storage-extension.setting.weapon_types.label	Weapon types
+item.storage-extension.summary	Keeps character data in the save that mods change, which the compact save otherwise rebuilds from the discs.
 item.sync-battles.changes	How the three shared battles are played
 item.sync-battles.description	In Synchronology, three battles happen to two heroes at once: Scenario 1's battles 8 and 15, and the final battle. With this on, each of them is played from both sides, switching between the two at set moments.\n\nOptional, and off by default.
 item.sync-battles.name	Sync battles
@@ -1235,6 +1272,7 @@ msg.plan.on_because_why	on because {why}
 msg.plan.parked_waiting_on_something_else	parked: waiting on something else
 msg.plan.region	Region
 msg.plan.runs_on_a_saturn_with_using	Runs on a Saturn with: {using}.
+msg.plan.save_unified	The unified save: {blocks} of the internal memory's 510 blocks.
 msg.plan.saves	Saves
 msg.plan.saves_to	Saves to
 msg.plan.slot_is_the_original_japanese_disc	{slot} is the original Japanese disc and the English translation isn't linked (Discs tab), so it builds in Japanese.
@@ -1253,6 +1291,10 @@ msg.plan.step_needs_the_cartridge	{names} is built at a step that needs the 4 MB
 msg.plan.step_over_the_largest	{name}: the content adds {n}, more than its largest step holds ({fits}).
 msg.plan.step_picked	you picked step {step}
 msg.plan.step_specials	{names} add {n} special attacks past 255
+msg.plan.storage_buffer	The save is {bytes} bytes; the file menu has room for {room}. A larger save needs the file menu moved to other memory (not built yet) or the 4 MB RAM cartridge.
+msg.plan.storage_group	{group} ({bytes} bytes, for {mods})
+msg.plan.storage_groups	Save storage keeps {groups}: {bytes} bytes in all.
+msg.plan.storage_picked	your choice
 msg.plan.text_choice_needs_the_japanese_disc	The original Japanese text needs the original Japanese {slot} (Discs tab).
 msg.plan.text_choice_needs_the_translation	The English translation needs the translated {slot} image, or the original disc with the translation's patch folder linked (Discs tab).
 msg.plan.the_4_mb_ram_cartridge_the	The 4 MB RAM cartridge: the original Japanese text leaves no spare main memory for a build of several scenarios.

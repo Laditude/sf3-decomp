@@ -1,0 +1,42 @@
+{
+  "format": 2,
+  "id": "storage-extension",
+  "kind": "mod",
+  "status": "planned",
+  "order": 70,
+  "discs": [
+    "S3"
+  ],
+  "requires": [
+    "unified-save"
+  ],
+  "auto": {
+    "adds": "fields"
+  },
+  "settings": [
+    {"id": "names", "type": "choice", "default": "auto", "choices": [{"value": "auto"}, {"value": "on"}]},
+    {"id": "specials", "type": "choice", "default": "auto", "choices": [{"value": "auto"}, {"value": "on"}]},
+    {"id": "turns_regen", "type": "choice", "default": "auto", "choices": [{"value": "auto"}, {"value": "on"}]},
+    {"id": "resistances", "type": "choice", "default": "auto", "choices": [{"value": "auto"}, {"value": "on"}]},
+    {"id": "element", "type": "choice", "default": "auto", "choices": [{"value": "auto"}, {"value": "on"}]},
+    {"id": "weapon_types", "type": "choice", "default": "auto", "choices": [{"value": "auto"}, {"value": "on"}]},
+    {"id": "accessory_types", "type": "choice", "default": "auto", "choices": [{"value": "auto"}, {"value": "on"}]},
+    {"id": "class_rest", "type": "choice", "default": "auto", "choices": [{"value": "auto"}, {"value": "on"}]}
+  ],
+  "setting_switches": {
+    "names": {"switch": "SAVE_KEEP_NAMES", "values": {"auto": 0, "on": 1}},
+    "specials": {"switch": "SAVE_KEEP_SPECIALS", "values": {"auto": 0, "on": 1}},
+    "turns_regen": {"switch": "SAVE_KEEP_TURNS_REGEN", "values": {"auto": 0, "on": 1}},
+    "resistances": {"switch": "SAVE_KEEP_RESISTANCES", "values": {"auto": 0, "on": 1}},
+    "element": {"switch": "SAVE_KEEP_ELEMENT", "values": {"auto": 0, "on": 1}},
+    "weapon_types": {"switch": "SAVE_KEEP_WEAPON_TYPES", "values": {"auto": 0, "on": 1}},
+    "accessory_types": {"switch": "SAVE_KEEP_ACCESSORY_TYPES", "values": {"auto": 0, "on": 1}},
+    "class_rest": {"switch": "SAVE_KEEP_CLASS_REST", "values": {"auto": 0, "on": 1}}
+  },
+  "source": {
+    "type": "decomp-option",
+    "item": "SAVE_KEEP_NAMES"
+  },
+  "x-decided": "23 Nov 2026 (the user, in chat): \"Okay, so leave them out - but we might as well add an Extension for Storage, since we're operating on the floor of removing this data, but if any of it was affected by story events etc within a mod, that mod would need to 'Extend' the save file space. ... Certain mods which affect those 'removed' areas of character storage would necessitate bringing them back.\" Then: \"We need to spit out resistances, and elemental damage bonuses, and weapon type also\". So: the unified save is the floor; this Extension keeps the field groups a chosen mod says it changes (its keeps_fields), each for every character, its bytes on the save bar and in the save's content mark. docs/SAVE_FORMAT.md section 11, stage h.",
+  "x-built": "23 Nov 2026, stage h of SAVE_FORMAT 11.7: the engine switches SAVE_KEEP_NAMES, _SPECIALS, _TURNS_REGEN, _RESISTANCES, _ELEMENT, _WEAPON_TYPES, _ACCESSORY_TYPES, _CLASS_REST (decomp/include/options.h; save_unified.h SU_KEEP: the storage block, X039's su_store and su_keep), the catalog's keeps_fields (catalog.storage_groups): each group on when a chosen mod names it, or the player sets it on. Proven in sh2emu with SYNTHETIC changes (emu/save_unified_test.py storage) and on dummy manifests (tools/builder/test_storage_extension.py). Planned while unified-save is: no mod uses it yet (mods are parked)."
+}

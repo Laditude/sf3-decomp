@@ -302,18 +302,28 @@ ORIG(0x060C2E10) void su_rebuild(u8 *buf, u8 *names)
     su_rebuild_body(buf, names);
 }
 
-HELPER(0x060C2E60)
-__attribute__((noinline, noclone))
-ORIG(0x060C2E60) s32 su_refused(const u8 *s)
-{
-    return su_refused_body(s);
-}
 
 HELPER(0x060C2EB0)
 __attribute__((noinline, noclone))
-ORIG(0x060C2EB0) void su_fix_row(s32 c, u8 *r, u8 *buf)
+ORIG(0x060C2EB0) void su_fix_row(s32 c, u8 *r, u8 *buf, u32 keep)
 {
-    su_fix_row_body(c, r, buf);
+    su_fix_row_body(c, r, buf, keep);
+}
+
+/* (stage h, the Storage Extension) in pcm_skip_a's dead tail (0x060C179C: its C 344 of 576 bytes) */
+HELPER(0x060C18F8)
+__attribute__((noinline, noclone))
+ORIG(0x060C18F8) void su_store(u8 *buf)
+{
+    su_store_body(buf);
+}
+
+/* (stage h) in pcm_cd_send_pos's dead tail (0x060C600C: its C 244 of 500 bytes) */
+HELPER(0x060C6104)
+__attribute__((noinline, noclone))
+ORIG(0x060C6104) void su_keep(u8 *blk, u32 groups, u8 *recs)
+{
+    su_keep_body(blk, groups, recs);
 }
 
 /* (stage d) in su_fix_row's slot after its C (176 bytes) */
@@ -330,6 +340,13 @@ __attribute__((noinline, noclone))
 ORIG(0x060C1BF0) s32 su_import(u8 *buf)
 {
     return su_import_body(buf);
+}
+
+HELPER(0x060C1CB0)
+__attribute__((noinline, noclone))
+ORIG(0x060C1CB0) s32 su_refused(const u8 *s)
+{
+    return su_refused_body(s);
 }
 
 /* (stage d) in pcm_service's dead tail (0x060C35CC: its C 492 of 960 bytes; FIX_PCM_RETURN's a few more) */

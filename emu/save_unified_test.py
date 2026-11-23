@@ -354,7 +354,7 @@ def step_widen(env, cases):
     of the same file (the records moved, monsters 34-59 0, the own items' ids, the depot and deals into the build's
     counts), then the list record of the file (x032_list, S3's switch-on X032: the leader, class, level, members as the
     switch-off X032 lists the original). Two SYNTHETIC files more: an S1 and an S2 save with one of every item id 1-255 in
-    the depot and deals, and an S1 save of another size (refused: su_refused 0x060C2E60)"""
+    the depot and deals, and an S1 save of another size (refused: su_refused 0x060C1CB0)"""
     bad = 0
     x002 = open(env.widen_x002, 'rb').read()
     x039 = open(os.path.join(env.widen_on, 'X039.BIN'), 'rb').read()
@@ -421,7 +421,7 @@ def step_widen(env, cases):
         d = bytearray(d); struct.pack_into('>I', d, 0, len(d) - 8)
         R = F.Runner(STATE, 0x060C0100, len(x039), [])
         R.loads.append((BUF, bytes(d)))
-        r = R.run(x039, 0x060C2E60, (BUF,), steps=1_000_000)
+        r = R.run(x039, 0x060C1CB0, (BUF,), steps=1_000_000)
         ok = r[0] == ('ret', want)
         bad += not ok
         print(f'  widen refused {label}: {r[0]} ({"OK" if ok else "want " + str(want)})')
@@ -623,6 +623,93 @@ def step_carry(env, cases):
     return bad
 
 
+def step_storage(env, cases):
+    """stage h, the Storage Extension (save_unified.h SU_KEEP; the builds of --storage DIR: DIR/w_h0 the floor, DIR/w_hall
+    every group, DIR/w_hk_<GROUP> one group each, X002/X032/X039 built with SAVE_UNIFIED and SAVE_KEEP_<GROUP>). An S3
+    save's state with every left-out field changed by hand (SYNTHETIC, as a mod's story event would: names, specials,
+    turns and regeneration, resistances, element row, weapon and accessory types, the rest of the class row's block, each
+    to values the class row doesn't give), saved by su_save: its storage block against tools/save_unified.py's, the mark's
+    groups; loaded by su_load into cleared records: the stored groups as changed, the others the class row's (the floor);
+    su_refused: a file with groups the build lacks refused, one with fewer accepted"""
+    bad = 0
+    name, d = cases[0]
+    x033 = env.x033
+    def load_at(cpu):
+        to, off, n = cpu.r[5], cpu.r[6], cpu.r[7]
+        cpu.write_bytes(to, x033[off:off + n]); cpu.r[0] = 16
+    mods = {}
+    def build(tag):
+        if tag not in mods:
+            mods[tag] = {m: open(os.path.join(env.storage, tag, m + '.BIN'), 'rb').read() for m in ('X002', 'X032', 'X039')}
+        return mods[tag]
+    def runner(tag):
+        ms = build(tag)
+        R = F.Runner(STATE, 0x060C0100, len(ms['X039']), [])
+        R.loads.append((0x0602A000, ms['X002'])); R.loads.append((0x06088000, ms['X032']))
+        R.c.stubs[0x06012510] = load_at
+        return R, ms['X039']
+    # the changed state (SYNTHETIC): every character's left-out fields to values no class row gives
+    s3 = bytearray(d)
+    for c in range(60):
+        b = U.CHARS_AT + U.REC * c
+        if c not in U.HEROES: s3[b:b + 15] = (b'Mod%02d' % c).ljust(14, b'\0') + b'\0'
+        for o in range(0x38, 0x44): s3[b + o] = 0x90 + (o - 0x38)            # specials (ids past the classes' own)
+        for o in range(0x19, 0x1C): s3[b + o] = (s3[b + o] + 3) & 0xFF        # turns, regeneration
+        for o in range(0x1C, 0x24): s3[b + o] = (s3[b + o] + 25) & 0xFF       # resistances
+        s3[b + 0x50] ^= 0x07                                                  # the element row
+        s3[b + 0x5A:b + 0x5E] = bytes([0x1E, 0x28, 0x32, 0x3C])              # weapon types
+        s3[b + 0x5E:b + 0x62] = bytes([0x64, 0x6E, 0x78, 0x82])              # accessory types
+        for o in (0x4E, 0x4F, 0x51, 0x53, 0x54, 0x55): s3[b + o] = (s3[b + o] + 11) & 0xFF   # slow, boost, move, AI
+    s3 = bytes(s3)
+    planted = lambda R: [R.loads.append((ram, s3[off:off + n])) for ram, off, n in REGIONS]
+    files = {}
+    for tag, bits in [('w_hall', 0xFF), ('w_h0', 0)] + [('w_hk_' + g.upper(), b) for g, b, _, _ in U.KEEP_GROUPS]:
+        R, m = runner(tag); planted(R)
+        r = R.run(m, HELPER_SAVE, (BUF,), steps=30_000_000)
+        n = U.BLOCKS_AT + (U.STORAGE_HEAD + U.keep_bytes(bits) if bits else 0)
+        f = final(r[1][0], {}, BUF, n)
+        files[tag] = (bits, f)
+        want = U.storage_block(s3, bits) if bits else b''
+        ok = r[0] == ('ret', 0) and f[U.MARK_AT + 8] == bits and f[U.BLOCKS_AT:] == want
+        bad += not ok
+        print(f'  storage save {tag}: {"OK" if ok else "DIFFERENT"}: {n} bytes, the mark\'s groups {f[U.MARK_AT + 8]:#04x}'
+              + ('' if f[U.BLOCKS_AT:] == want else ' (the block differs from the model)'))
+    # loads: each file in its own build, and in the builds of more groups; refusals
+    def load(tag, f):
+        R, m = runner(tag)
+        R.loads.append((BUF, f)); R.loads.append((CHARS, bytes(0x2940)))
+        r = R.run(m, HELPER_LOAD, (BUF,), steps=60_000_000)
+        return r, final(r[1][0], {CHARS + i: 0 for i in range(0x2940)}, CHARS, 0x2940)
+    floor_tag = 'w_h0'
+    _, floor = load(floor_tag, files[floor_tag][1])             # the floor: every field the class row's
+    for tag, (bits, f) in files.items():
+        for into in (tag, 'w_hall'):
+            r, got = load(into, f)
+            exp_changed = [(o, n) for g, b, runs, who in U.KEEP_GROUPS if bits & b for o, n in runs]
+            bad_runs = []
+            for g, b, runs, who in U.KEEP_GROUPS:
+                for o, n in runs:
+                    for c in U.keep_chars(who):
+                        gv = got[U.REC * c + o:U.REC * c + o + n]
+                        want = s3[U.CHARS_AT + U.REC * c + o:][:n] if bits & b else floor[U.REC * c + o:U.REC * c + o + n]
+                        if gv != want: bad_runs.append((g, c))
+            ok = r[0][0] == 'ret' and not bad_runs
+            bad += not ok
+            print(f'  storage load {tag} file into {into}: {"OK" if ok else "DIFFERENT"}: '
+                  + (f'the stored groups ({bits:#04x}) as changed, the others the class row\'s' if not bad_runs else
+                     f'{len(bad_runs)} runs differ, first {bad_runs[:4]}'))
+    for tag, fb, want in (('w_h0', 'w_hall', 1), ('w_hk_RESISTANCES', 'w_hall', 1), ('w_hk_RESISTANCES', 'w_hk_ELEMENT', 1),
+                          ('w_hall', 'w_hk_RESISTANCES', 0), ('w_hall', 'w_h0', 0), ('w_hk_RESISTANCES', 'w_hk_RESISTANCES', 0)):
+        R, m = runner(tag)
+        f = bytearray(files[fb][1]); struct.pack_into('>I', f, 0, len(f) - 8)
+        R.loads.append((BUF, bytes(f)))
+        r = R.run(m, 0x060C1CB0, (BUF,), steps=1_000_000)
+        ok = r[0] == ('ret', want)
+        bad += not ok
+        print(f'  storage refused: {fb}\'s file in {tag}: {r[0]} ({"OK" if ok else "want " + str(want)})')
+    return bad
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('on'); ap.add_argument('off'); ap.add_argument('steps', nargs='*', default=['save', 'load', 'list', 'write'])
@@ -631,9 +718,10 @@ def main():
     ap.add_argument('--widen-on', help='widen: the switch-on build with the scenario banks (X039: --opt SAVE_UNIFIED,SCENARIO_BANKS)')
     ap.add_argument('--widen-x002', help='widen: a relinked X002 of a unified S1 / S2 Standalone image (banks/new_opt/relinked)')
     ap.add_argument('--originals', type=int, default=6, help='widen: real S1 and S2 saves, this many of each')
+    ap.add_argument('--storage', help='storage: the folder of the Storage Extension builds (w_h0, w_hall, w_hk_<GROUP>)')
     a = ap.parse_args()
     env = Env(a.on, a.off)
-    env.widen_on, env.widen_x002, env.n_orig = a.widen_on, a.widen_x002, a.originals
+    env.widen_on, env.widen_x002, env.n_orig, env.storage = a.widen_on, a.widen_x002, a.originals, a.storage
     env.addrs = [A3]
     if a.pd:
         env.pd = {'on': open(a.pd[0], 'rb').read(), 'off': open(a.pd[1], 'rb').read()}
@@ -644,7 +732,7 @@ def main():
     for s in a.steps:
         print(f'[{s}]')
         bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write, 'sum': step_sum, 'names': step_names,
-                'widen': step_widen, 'carry': step_carry}[s](env, cases)
+                'widen': step_widen, 'carry': step_carry, 'storage': step_storage}[s](env, cases)
     print('PASS' if not bad else f'FAIL ({bad})')
     return 1 if bad else 0
 
