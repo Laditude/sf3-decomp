@@ -88,6 +88,10 @@ SOURCES = {
                             stage_convert=True),
                # combat models: S2's X014 maps monsters through {s16 monster, s16 model} pairs (0x06097E7C)
                models=dict(pairs=0x0609A528),
+               # (23 Nov 2026) S2's monsters that are S3 party characters (as S1's, party_model): Spiriel (0x54, S1's
+               # X8PC784 in S3) and Garosh (0x5A, S2's X8PC790); no S2 battle fields either. Produn (0xA7) is the
+               # engine's party-model swap already (FIX_BANK_VOICES)
+               party_models={0x54: (0x35, 1, 1), 0x5A: (0x24, 1, 0)},
                # (12 Nov 2026: SF3X's code patches - X1BTL229's guest choice, X1DREAM's "go on to Scenario 3?" - and
                # the community Kraken fix in records 0xA4/0xA5 taken out: the port carries S2's own code and records)
                # items (tools/port/items.py): S2's table, names, descriptions, shops; its six ruin maps
@@ -130,6 +134,12 @@ SOURCES = {
                                  ('X1BTL127.BIN', 0x0605FC8A, 0xEE)]),
                # combat models: S1's monster -> model compare chain (X014 0x06091ED4) and its X8PC files
                models=dict(chain=(0x06091F4A, 0x06092022)),
+               # (23 Nov 2026, DECISIONS.md round 22) S1's monsters that are S3 party characters: S3's party model
+               # (character, tier, slot) in place of S1's own (party_model): Spiriel (0x54, 0x80; S1 X8PC784) as
+               # character 0x35 tier 1 with the halberd (slot 1: her weapon types 0x0C, 0x16, 0x20), Garosh (0x5A; S1
+               # X8PC790) as character 0x24 tier 1 with the bow (slot 0: 0x46, 0x47, 0x48). Tier 1: the tier S3's
+               # party has them at when they join
+               party_models={0x54: (0x35, 1, 1), 0x80: (0x35, 1, 1), 0x5A: (0x24, 1, 0)},
                # battle header slots 37-40 (terrain rules) -> S1's X012 functions with their tables (PORT_S1.md §6)
                terrain=dict(module='X012', slots={37: 0x06070F4C, 38: 0x06070FF4, 39: 0x06071048, 40: 0x060710A8},
                             data=(0x0607B65C, 0x0607B91C)),
@@ -445,6 +455,75 @@ def s1_model(d):
         if d[r] & 0x10 and base is not None:
             idn = d[r + 4:r + 6]; d[r:r + 12] = d[base:base + 12]; d[r + 4:r + 6] = idn; k += 1
     return bytes(d), k
+
+
+PACKS = 0x0609AA00                  # S3 X014: party-model pack rows {u32 file, u32 entry size, u32 entries' mask}, row c
+
+
+def container_at(d, o):
+    """the model container at offset o of a file (a 0x800-byte directory of {offset, size, room, 0} chunks, ended by
+    -1 or 0): (its bytes up to its last chunk's room, [(offset, size)] of the chunks)"""
+    ents = []
+    for k in range(127):
+        off, size, room, z = struct.unpack_from('>IIII', d, o + 16 * k)
+        if off in (0, 0xFFFFFFFF): break
+        ents.append((off, size, room))
+    if len(ents) < 4: raise ValueError(f'no model container at {o:#x}')
+    return d[o:o + max(e[0] + e[2] for e in ents)], [(e[0], e[1]) for e in ents]
+
+
+def anim_defs(c3):
+    """an animation chunk's definitions (from +0x1C, 12 bytes, 0xFFFF ended): [(record offset, start frame, frames, id,
+    distance, commands)] (docs/DATA_FORMATS.md 6d; the start's 0x1000, loaded on demand, left out)"""
+    out, p = [], 0x1C
+    while struct.unpack_from('>H', c3, p)[0] != 0xFFFF:
+        s, n, i, dist, co = struct.unpack_from('>HHHHI', c3, p)
+        cm, q = [], co
+        while struct.unpack_from('>H', c3, q)[0] != 0xFFFF: cm.append(struct.unpack_from('>HH', c3, q)); q += 4
+        out.append((p, s & 0xFFF, n, i, dist, tuple(cm)))
+        p += 12
+    return out
+
+
+def party_model(x14, s3read, c, t, v, src):
+    """(23 Nov 2026, DECISIONS.md round 22: S1/S2 characters take S3's models) S3's party sub-model of character c, tier
+    t, slot v (the weapon type's place in the character's list, X002 export 64) as a monster model file: X014's pack row
+    c (PACKS) names the file, its entry size and which of the 12 tier x slot sub-models it holds; the entry is the
+    container at entry x size, a container on its own as a monster's X8PCnnn file is (X014 loads a monster model's whole
+    file, an entry's chunks at the same offsets). x14: S3's X014.BIN (base 0x06088000); s3read(file id): an S3 file.
+    SRC: the source's own model file (X8PCnnn) for the animation ids. Where S3 keeps one of the source's clips under
+    another id (the same start frame, frames and commands: S3's file kept the source's timeline), that definition takes
+    the source's id and distance, so every action plays the clip it played on the source's model (S1's Spiriel: her
+    Counter 0x70 is S3's halberd Special 1 0x80, her Special 1 0x80 is S3's Special 3 0xA0); the other definitions stay
+    S3's. -> (bytes, S3's file id, entry, [(old id, new id)], [the source's ids S3 has neither under a window of the
+    same nor as its own: those actions fall back as x014_anim_pick does])"""
+    o = PACKS - 0x06088000 + 12 * c
+    fid, size, mask = struct.unpack_from('>III', x14, o)
+    k = 4 * t + v
+    if not mask & (1 << k): raise SystemExit(f'party model {c:#x} tier {t} slot {v}: not in S3\'s pack (mask {mask:#x})')
+    entry = bin(mask & ((1 << k) - 1)).count('1')
+    body, ents = container_at(s3read(fid), entry * size)
+    body = bytearray(body)
+    o3, n3 = ents[3]
+    tgt = anim_defs(bytes(body[o3:o3 + n3]))
+    sdefs = []
+    if src is not None:                                     # (None: the source has no model of its own)
+        _, sents = container_at(src, 0)
+        so3, sn3 = sents[3]
+        sdefs = anim_defs(src[so3:so3 + sn3])
+    ren, lost = {}, []
+    for _, s, n, i, dist, cm in sdefs:
+        same = [x for x in tgt if (x[1], x[2], x[5]) == (s, n, cm)]
+        if any(x[3] == i for x in same): continue           # S3 has the clip under the same id
+        x = next((x for x in same if x[0] not in ren), None)
+        if x is not None: ren[x[0]] = (x[3], i, dist)
+        elif not any(x[3] == i for x in tgt): lost.append(i)
+    ids = [ren[x[0]][1] if x[0] in ren else x[3] for x in tgt]
+    if len(set(ids)) != len(ids):
+        raise SystemExit(f'party model {c:#x}: renaming {[(a, b) for a, b, _ in ren.values()]} gives two clips one id')
+    for p, (old, new, dist) in ren.items():
+        struct.pack_into('>HH', body, o3 + p + 4, new, dist)
+    return bytes(body), fid, entry, sorted((a, b) for a, b, _ in ren.values()), lost
 
 
 def stage_texdir(c):
@@ -946,6 +1025,10 @@ def main():
                 while x14b[o_] != 0xFF: chain.append((x14b[o_], x14b[o_ + 1])); o_ += 2
             srcx8 = {e['name']: e['dirindex'] for e in s2f if e['name'].startswith('X8PC')}
         mp, mm = [], []
+        # the monsters that are S3 party characters (SRC['party_models'], 23 Nov 2026): (character, tier, slot) -> [the
+        # source's model file id, its monsters]; their models are made after the loop (party_model)
+        party = SRC.get('party_models') if sm and not SA else None
+        party_src = {}
         for m in range(1, min(SRC['monsters'], 0xFF)):
             k = None
             if sm and src_n[m] not in la:
@@ -955,6 +1038,9 @@ def main():
                         md = v_
                         if not sm.get('chain'): break
                 i = srcx8.get(f'X8PC{700 + md:03d}.BIN')
+                if party and m in party:
+                    party_src.setdefault(party[m], [i, []])[1].append(m)
+                    continue
                 d_ = read(i) if i is not None else None
                 body_ = model_body(d_)
                 if body_ is not None:
@@ -974,17 +1060,39 @@ def main():
                     if src_n[m] and src_n[m] not in ('?', '???'): mm.append(src_n[m])
                     continue
             if k != m: mp.append((m, k))
-        if len(own) > 0xFF - S3_MODELS_N: raise SystemExit(f'{len(own)} {tag} combat models: room for {0xFF - S3_MODELS_N}')
+        if len(own) + len(party_src) > 0xFF - S3_MODELS_N:
+            raise SystemExit(f'{len(own) + len(party_src)} {tag} combat models: room for {0xFF - S3_MODELS_N}')
         g_own = []; ondemand = []
         for md, (n_, i, nm) in sorted(own.items(), key=lambda x: x[1][0]):
             name = SRC['prefix'] + f'M{md:04X}.BIN'; g_own.append(name)
             if sm.get('chain'): files[name], k_ = s1_model(read(i))       # S1's layout -> S3's
             else: files[name], k_ = read(i), 0                           # S2's files have S3's layout
             if k_: ondemand.append(f'{nm} {k_}')
+        # S3's party models after the carried files: model S3_MODELS_N + len(own) + n, file <prefix>M1<party id>.BIN (the
+        # party model id c x 16 + t x 4 + v, X014 x014_model_of_unit), made from the player's S3 disc
+        party_rep = []
+        if party_src:
+            s3by = {e['dirindex']: e for e in s3iso_.walk()}
+            s3read = lambda f_: s3iso_.read(s3by[f_]['lba'], s3by[f_]['size'])
+            for n_, ((c, t, v), (i, ms)) in enumerate(sorted(party_src.items())):
+                src_ = read(i) if i is not None else None
+                if model_body(src_) is None: src_ = None      # a dummy file: no clips to keep
+                body_, f3, ent, ren, lost = party_model(x14m, s3read, c, t, v, src_)
+                name = SRC['prefix'] + f'M{0x1000 | (c * 16 + t * 4 + v):04X}.BIN'; g_own.append(name)
+                files[name] = body_
+                k = S3_MODELS_N + len(own) + n_
+                for m in ms: mp.append((m, k))
+                how['S3 party model'] += len(ms)
+                party_rep.append(f'{src_n[ms[0]]} ({", ".join(f"{m:#x}" for m in ms)}; {tag} '
+                                 f'{by[i]["name"] if i in by else "no file"}) as character {c:#x} tier {t} slot {v}: '
+                                 f'{s3by[f3]["name"]} entry {ent} ({len(body_)} bytes) as model {k:#x} {name}'
+                                 + (', ids ' + ' '.join(f'{a_:#x}->{b_:#x}' for a_, b_ in ren) if ren else '')
+                                 + (f', {tag} clips without an S3 equal: {" ".join(hex(x) for x in lost)}' if lost else ''))
         g_models = b''.join(bytes(x) for x in mp) + bytes([0xFF, 0])
         rep.append(f'combat models: {len(mp)} pairs' + (f' ({", ".join(f"{v} {k}" for k, v in how.items())})' if how else '')
                    + (f'; {tag} model files carried: ' + ', '.join(f'X8PC{700 + md:03d} ({nm}) as model {S3_MODELS_N + n_:#x}' for md, (n_, i, nm) in sorted(own.items(), key=lambda x: x[1][0])) if own else '')
                    + (f' (on-demand animations, which S1 files lack, play the first animation: {", ".join(ondemand)})' if ondemand else '')
+                   + (f'; S3 party models: {"; ".join(party_rep)}' if party_rep else '')
                    + (f'; own number (no model found): {", ".join(sorted(set(mm)))}' if mm else ''))
     if gfx:                                         # graphics tables (docs/MONSTER_GRAPHICS_S2.md 4.1)
         x007 = os.path.join(a.work, tag, 'X007.BIN')

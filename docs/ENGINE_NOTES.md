@@ -1385,6 +1385,34 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
     - The on-demand animations' packing (X014 0x06099D24's decoder, read the other way) is deterministic: literals from
       +8, the bit stream on the next 4-byte boundary, zero bits after the last code; an encoder doing that writes all
       6,521 on-demand chunks of the four discs byte for byte.
+- (data and code, 23 Nov 2026; `Work/tmp/unitymodels/spiriel_*.py`, keys decoded with `tools/data/x8model.py`) **S1's
+  Spiriel is in S3's halberd sub-models.** A party sub-model's slot is the weapon type's place in the character's list
+  (X014 `x014_model_of_unit` 0x06098AC8: character x 16 + tier x 4 + X002 export 64; Spiriel's types 0x0C Rapier, 0x16
+  Halberd, 0x20 Mace, so slot 1 is the halberd: X8PC53X.BIN entries 1 (tier 1) and 4 (tier 2)). Against S1's X8PC784
+  (monster 0x54 and, by S1's compare chain, 0x80; its on-demand keys read from S3's own X8PC784, whose first four chunks
+  are S1's byte for byte and which adds the two on-demand chunks S1's file lacks), bones mapped S1 k -> S3 k (k < 2) and
+  k + 2 (S3 inserts two hip bones), sampled per frame:
+  - S1's **Counter** 0x70 (frames 295-335, hit 308, dust 310, distance 0) is S3's halberd **Special 1** 0x80 (the same
+    window and commands, distance 62): every one of the 22 bones' rotations and positions the same (0.0 degrees, 0.00
+    units; only the scale channel has one key less).
+  - S1's **Special 1** 0x80 (frames 140-295, distance 87, 14 hits from 215 to 240, the special her critical shows) is S3's
+    halberd **Special 3** 0xA0 (the same window and commands, distance 0) re-keyed: other frame lists, rotations apart by
+    up to 41-53 degrees on most bones (160 on bone 15).
+  - Attack close (50-140, distance 68), Idle, Hurt, Block: the same windows and commands; Attack close's keys equal but for
+    bones 17-18 (15 and 32 degrees). The rapier and mace sub-models (entries 0, 2, 3, 5) match none of S1's clips.
+  So S3 keeps a halberd counter for her, under another id: S3's file has no 0x70, and `x014_anim_pick` (0x06089908)
+  falls a missing 0x70 back to 0x30, so S3's party Spiriel counters with her attack. X013 `x013_special_side` (0x06083AAC)
+  gives a monster's scene the id by where its special sits: S1's Spiriel (records 0x54 Tornado, 0x80 Death Drive in
+  slots 0-2, Counter 0x02 in slot 3) plays 0x80 on a critical and, with no special shown, 0x70 on a counter. On S3's file
+  unchanged those would be the counter clip and the attack. (S1's Garosh, X8PC790: the windows of S3's X8PC36X entry 0,
+  tier 1 with the bow, which adds Counter and Specials 1-3; on Definitive S1 his three on-demand clips had played his
+  first animation, the port's `s1_model` having no chunks for them.)
+- (data and code, 23 Nov 2026; not yet run in Beetle) **A party sub-model can serve as a monster's model file.** One container of an X8PCnnX pack
+  (X014's pack row c at 0x0609AA00 {file, entry size, entries' mask}; the entry = the mask's bits below tier x 4 + slot, at
+  entry x size) is a monster X8PCnnn file as it stands: X014 loads a monster model's whole file (`x014_preload`
+  0x06094854, `s1st_queue_load_r`) and an on-demand clip at its offset in the file (`x014_anim_load` 0x06095424: a pack's
+  entry x size + the offset, a file of its own the offset alone), so the chunks' offsets hold. The weapon part list (list 1) is drawn with
+  pose 1 (`x014_weapon_pose`: 1 for every model from 0x2000). The battle tests are queued (SCENARIO_BANKS.md 16.4).
 - (data, 27 Oct 2026; all of S3's party sets, revised the same day) **Map sprite frame order.** A
   set's frames run pose after pose, each pose a frame per direction (SSE, ESE, ENE, NNE, then S and
   N in 6-direction sets; the entry's byte +6 is the count); the scripts' frame numbers are pose x
