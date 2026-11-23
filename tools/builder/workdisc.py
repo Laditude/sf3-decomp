@@ -17,7 +17,7 @@ The steps (each a tool of the project, run with SF3_DISCS naming the player's im
 What stays the project's own (shipped, no game data): the C of the engine and the scenes (decomp/), the tools, the hand-made
 tables of the port inside the tools (xlate.py MANUAL, port_scenes.py SOURCES, retarget.py), the registries
 (data/registry), the project's overrides (data/overrides) and the Premium Disc's recipes (data/pd_standalone).
-A folder is kept by its key; the newest KEEP are kept.
+A folder is kept by its key; the newest KEEP are kept, and none used in the last BUSY_HOURS (a build may still read it).
 
 Developer's switch: SF3_WORK_COPIES=1 runs the scenario builds on the project's own Work folder as before (no folder is
 made; the Work folder must hold the port).
@@ -27,7 +27,9 @@ import app_paths
 from jobs import Failed
 import wording
 
-KEEP = 2
+KEEP = 3                # (23 Nov 2026) one each for S1, S2 and the all-in-one (ALL): with 2 a Standalone's build removed
+                        # the all-in-one's folder under its running build (campselui_all: X1S_RM52.BIN not found)
+BUSY_HOURS = 6          # a folder whose .done was touched this recently (each build touches it at its start) is not removed
 FOLDER = 'from_disc'
 DATA_TOOLS = ('tools/port', 'tools/data', 'tools/text', 'tools/disc', 'tools/sh2', 'tools/build_unified.py',
               'data/overrides', 'data/registry', 'data/pd_standalone')
@@ -150,5 +152,6 @@ def prepare(job, scen, given, tmp):
     os.rename(work, d)
     old = sorted((os.path.getmtime(os.path.join(root, n, '.done')), n) for n in os.listdir(root)
                  if os.path.isfile(os.path.join(root, n, '.done')))
-    for _, n in old[:-KEEP]: shutil.rmtree(os.path.join(root, n), ignore_errors=True)
+    for t, n in old[:-KEEP]:
+        if time.time() - t >= BUSY_HOURS * 3600: shutil.rmtree(os.path.join(root, n), ignore_errors=True)
     return d, k
