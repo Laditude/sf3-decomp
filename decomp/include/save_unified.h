@@ -7,19 +7,21 @@
  *   +0x0000  S3's layout as it is: the head (size - 8, the byte sum from +8, the word), the game state (0x1A0), the
  *            flags (0x200), the depot and deals (0x100 each), the friendship (0x6EA), 2 spare, the 60 monster records
  *            (0x2940, verbatim: a battle save's enemies)
- *   +0x35D8  60 character records of 93 bytes: each record's kept and battle bytes in record order (SU_KEPT)
- *   +0x4BA4  the mark, 32 bytes: "SF3D", format 1, layout 1, the scenario (the word's digit), bits (0 a battle save),
+ *   +0x35D8  60 character records of 94 bytes: each record's kept and battle bytes and its sex, in record order (su_runs)
+ *   +0x4BE0  the mark, 32 bytes: "SF3D", format 1, layout 1, the scenario (the word's digit), bits (0 a battle save),
  *            8 Extension steps and 16 bytes of content bits (all 0 until those are built)
- *   +0x4BC4  the leader's name (14: the file menu's row and the directory comment), then the heroes' names (0, 7, 20:
+ *   +0x4C00  the leader's name (14: the file menu's row and the directory comment), then the heroes' names (0, 7, 20:
  *            14 each; the only names a player gives)
- *   +0x4BFC  the build's blocks (none yet: SU_BLOCK_BYTES): 19,452 bytes, 336 internal-memory blocks (S3's 421)
+ *   +0x4C38  the build's blocks (none yet: SU_BLOCK_BYTES): 19,512 bytes, 337 internal-memory blocks (S3's 421)
  *
- * Left out of each record (83 bytes) and rebuilt on load (su_load): the name (the text's, message 0x13A + id, as X033's new
- * game writes it; a hero's from the save), sex (X033's start force +3), the specials +0x38-+0x43 (the class row's, for
+ * Left out of each record (82 bytes) and rebuilt on load (su_load): the name (the text's, message 0x13A + id, as X033's new
+ * game writes it; a hero's from the save), the specials +0x38-+0x43 (the class row's, for
  * each weapon skill's levels: x033_weapon_skill's rule), the class row's block +0x4E-+0x61, the zero fields (+0x44,
  * +0x46, +0x48-+0x4D, +0x72, +0x73, +0x7F, +0x9A, +0xAD) and, by X002's recompute, +0x2A, +0x2B, +0x85-+0x94, +0xA6,
- * +0xAA, +0xAB, +0xAE. The class rows and start force come from X033's file (id 0x1DF, the active bank's build after
- * X002's load has switched the bank), read into the save buffer once its records are in RAM.
+ * +0xAA, +0xAB, +0xAE. The class rows come from X033's file (id 0x1DF, the active bank's build after X002's load has
+ * switched the bank), read into the save buffer once its records are in RAM. Sex (+0x0F) is static too but kept: a
+ * bank's X033 build holds only its own scenario's start rows (S1's 21: banks_build.py), so in the S1 and S2 banks
+ * characters 21-59 have no start row to rebuild it from (their sex comes from S3's new game, run first).
  * An original S3 file (24,344 bytes, no mark) still loads as it is; an original S1 or S2 file (its own layout) is refused
  * in the list until the conversions are built (SAVE_FORMAT.md 11.3). */
 #ifndef SAVE_UNIFIED_H
@@ -28,28 +30,27 @@
 #define SU_S3_BYTES     0x5F18                          /* the original S3 layout */
 #define SU_CHARS_AT     0x35D8                          /* the character records (S3's place) */
 #define SU_REC          0xB0
-#define SU_CREC         93                              /* a record's kept and battle bytes */
-#define SU_C_LEVEL      3                               /* +0x13 in the 93 bytes (the file menu's reads) */
-#define SU_C_CLASS      60                              /* +0x78 */
-#define SU_MARK_AT      (SU_CHARS_AT + 60 * SU_CREC)    /* 0x4BA4 */
+#define SU_CREC         94                              /* a record's kept and battle bytes, and its sex */
+#define SU_C_LEVEL      4                               /* +0x13 in the 94 bytes (the file menu's reads) */
+#define SU_C_CLASS      61                              /* +0x78 */
+#define SU_MARK_AT      (SU_CHARS_AT + 60 * SU_CREC)    /* 0x4BE0 */
 #define SU_MARK         0x53463344                      /* "SF3D" */
 #define SU_FORMAT       1
 #define SU_LAYOUT       1                               /* the unified layout, 60 characters */
 #define SU_NAME         14                              /* a name's bytes (+14 is always 0) */
 #define SU_LEADER_AT    (SU_MARK_AT + 32)
 #define SU_HERO_AT      (SU_LEADER_AT + SU_NAME)        /* characters 0, 7, 20 */
-#define SU_BLOCKS_AT    (SU_HERO_AT + 3 * SU_NAME)      /* 0x4BFC */
+#define SU_BLOCKS_AT    (SU_HERO_AT + 3 * SU_NAME)      /* 0x4C38 */
 #ifndef SU_BLOCK_BYTES
 #define SU_BLOCK_BYTES  0                               /* the build's blocks (campaign, continuation): not yet */
 #endif
-#define SU_BYTES        (SU_BLOCKS_AT + SU_BLOCK_BYTES) /* the file: 19,452 bytes */
+#define SU_BYTES        (SU_BLOCKS_AT + SU_BLOCK_BYTES) /* the file: 19,512 bytes */
 #define SU_BLOCKS       ((SU_BYTES + 30 + 57) / 58)     /* internal memory's blocks for it: a 30-byte entry, 2 bytes a
                                                            block in its list, 58 of each 64 (S3's 24,344: 421) */
 #define SU_X033         0x1DF                           /* X033's file (the bank's build through its swap) */
 #define SU_X033_FROM    0x1000                          /* read from here (a sector): the class rows at +0x30 */
 #define SU_X033_ROWS    (0x06079030 - 0x06078000 - SU_X033_FROM)   /* X033's CLASS_ROWS: 123-byte rows, 0xFF ends */
-#define SU_X033_START   (0x0607D4E6 - 0x06078000 - SU_X033_FROM)   /* START_FORCE: 32-byte entries, 0xFF ends */
-#define SU_X033_BYTES   (0x0607DC68 - 0x06078000 - SU_X033_FROM)   /* to the file's end */
+#define SU_X033_BYTES   (0x0607D4E6 - 0x06078000 - SU_X033_FROM)   /* to START_FORCE (not needed: sex is kept) */
 
 #define SU_X002_SAVE    CALLF(0x0602A168, s32, (u8 *))  /* X002 export 30: the game into the buffer, S3's layout */
 #define SU_X002_LOAD    CALLF(0x0602A174, s32, (u8 *))  /* export 31: the buffer (S3's layout) into the game */
@@ -82,7 +83,7 @@ void su_fix_row(s32 c, u8 *r, u8 *buf);
 #define su_load         CALLF(SU_AT_LOAD, s32, (u8 *))
 #endif
 
-/* a file in the save buffer in the unified layout (an original S3 file there has record 32's name bytes 12-15) */
+/* a file in the save buffer in the unified layout (an original S3 file has character 32's name bytes 8-11 there) */
 static inline __attribute__((always_inline)) s32 su_is_unified(const u8 *s)
 {
     return MEM32(s + SU_MARK_AT) == SU_MARK;
@@ -98,14 +99,14 @@ static inline __attribute__((always_inline)) s32 su_is_unified(const u8 *s)
 #define SU_SUM_ADD(s)   (MEM32((s) + 8) == 0xF332 && su_is_unified(s) ? SU_MARK : 0)
 
 #ifdef SU_HELPERS                                       /* the helpers' bodies (X039) */
-/* su_runs: one record's kept and battle bytes (SAVE_FORMAT.md section 2: the bits of the six words below, byte o of the
- * record bit o) between the record and its 93 bytes: PACK 1 into cmp, 0 out of it. The words go through the stack, a
+/* su_runs: one record's kept and battle bytes and its sex (SAVE_FORMAT.md section 2 and 11.1: the bits of the six words
+ * below, byte o of the record bit o) between the record and its 94 bytes: PACK 1 into cmp, 0 out of it. The words go through the stack, a
  * bit at a time (no variable shift: the SH-2's needs a libgcc helper the modules don't link) */
 static inline __attribute__((always_inline)) void su_runs_body(u8 *rec, u8 *cmp, s32 pack)
 {
     u32 bm[6], w = 0;
     s32 o;
-    bm[0] = 0xFFFF0000; __asm__("" ::: "memory");       /* (stores, not a .rodata block) */
+    bm[0] = 0xFFFF8000; __asm__("" ::: "memory");       /* (stores, not a .rodata block) */
     bm[1] = 0x00FFF3FF; __asm__("" ::: "memory");
     bm[2] = 0x000000A0; __asm__("" ::: "memory");
     bm[3] = 0x7FF3FFFC; __asm__("" ::: "memory");
@@ -187,18 +188,13 @@ static inline __attribute__((always_inline)) void su_fix_body(s32 c, u8 *buf, u8
     SU_RECOMPUTE(c);
 }
 
-/* su_fix_row: sex from X033's start force (+3), and the character's class row (none: nothing more): +0x4E-+0x61 from the
+/* su_fix_row: the character's class row (none: nothing): +0x4E-+0x61 from the
  * row's +0x67-+0x7A, the specials of each weapon skill up to its level (x033_weapon_skill's rule: the row's slot j of the
  * skill's type, +0x38 + 3 j + level - 1 from the row's +0x4E + 3 j + level - 1) */
 static inline __attribute__((always_inline)) void su_fix_row_body(s32 c, u8 *r, u8 *buf)
 {
     u8 *w;
     s32 k, j, l, t;
-    for (w = buf + SU_X033_START; w[0] != 0xFF; w += 32)
-        if (w[0] == c) {
-            r[15] = w[3];
-            break;
-        }
     for (w = buf + SU_X033_ROWS; w[0] != c || w[1] != r[0x78]; w += 123)
         if (w[0] == 0xFF) return;
     SU_MEMCPY(r + 0x4E, w + 0x67, 20);

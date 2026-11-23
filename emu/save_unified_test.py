@@ -246,7 +246,7 @@ def step_sum(env, cases):
             R.loads.append((ad['buf'], data))
             R.stub(0x0608E00C if ad is A3 else 0x0608E0B8, [0])     # x032_bup_read: the buffer as planted
             r = R.run(mod, ad['read'], (0, 0x060E0000), steps=20_000_000)
-            got[(which, data is not None and data[0x4BA4:0x4BA8] == b'SF3D')] = r[0][1] if r[0][0] == 'ret' else r[0]
+            got[(which, data is not None and data[U.MARK_AT:U.MARK_AT + 4] == b'SF3D')] = r[0][1] if r[0][0] == 'ret' else r[0]
         ok = struct.unpack('>I', written[4:8])[0] == want and got[('on', True)] == 0 and got[('on', False)] == 0 and got[('off', True)] == 8
         bad += not ok
         print(f'  sum {ad["name"]}: {"OK" if ok else "DIFFERENT"}: written {struct.unpack(">I", written[4:8])[0]:#x} (want {want:#x}); '
