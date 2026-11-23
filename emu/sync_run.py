@@ -122,6 +122,8 @@ def main():
     sws = table['switches']
     shared = shared_mask(table['shared_flags'])
     camp = campaign_addr(a.layer_map)
+    lmap = open(os.path.join(os.path.dirname(a.layer_map), 'layer.map'), encoding='utf-8').read()
+    last_sym = int(re.search(r'^([0-9a-f]{8}) b _bank_last$', lmap, re.M).group(1), 16)   # the layer's last scene
     log = open(os.path.join(a.out, 'sync_run.log'), 'a' if a.start else 'w', encoding='utf-8')
 
     def say(t):
@@ -322,7 +324,13 @@ def main():
             sw = sws[k] if k < len(sws) else None
             if sw is None:
                 stop = f'a done bit past the table ({snap.done})'; break
-            for _ in range(2): step(set())                   # (the scene request's frame over)
+            # the scene request goes on after the done bit is set (a first entry loads the bank's X033: 1ST's load-now
+            # waits frames for the CD): until the layer's last scene is the entered bank's, then a few frames
+            for _ in range(1800):
+                step(set())
+                v = h.r32(last_sym)
+                if v >> 16 == sw['bank_into'] and (v & 0xFFFF) == (scene()[0] or 0): break
+            for _ in range(5): step(set())
             after = Snap(h, camp)
             left[sw['bank_out']] = prev.members(FORCE[sw['bank_out']])
             checks = check_switch(sw, prev, after)
