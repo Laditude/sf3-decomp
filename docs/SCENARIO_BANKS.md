@@ -1516,7 +1516,9 @@ game opens a StHA-style list, then Gabriel's room (14-15 Nov, `DECISIONS.md` "Ca
   `BANK_PORTAL_NEW_GAME` portal for each of those numbers (today `_BANK0.BIN` holds the one image's, 0x2B), and (c) the
   Definitive's image, which does not exist yet. Open: nothing of this changes with the switch off.
   *Built 23 Nov 2026 as planned here (section 17): X002's new game goes to 0x1F0 + bank, the all-in-one's `_BANK0`
-  holds the portals 0x1F1 and 0x1F2, and the image is the builder's `definitive`.*
+  holds the portals 0x1F1 and 0x1F2, and the image is the builder's `definitive`. First run on an image the same day:
+  the overlay faulted at its first window (X002's opening leaves the movie player in X003's window table:
+  ENGINE_NOTES "The all-in-one's directories, the title's X003 ..."); it now resets the text system first (X003 export 0).*
 
 ## 14. Switches in the scenario builds (15 Nov 2026)
 
@@ -2288,7 +2290,7 @@ From the 23 Nov nightly's Standalone images (S1 and S2, the translation's discs)
 | S1's own (not S3's bytes; S1's 32 ending clips left out: the Definitive's template excludes them) | 642 | 58,785 | 114.8 |
 | S2's own | 693 | 59,949 | 117.1 |
 | of these, the same in S1's and S2's | 67 | 3,208 | 6.3 (the relinked modules, EFFECT.BIN, SOUND.ENV, ITEM_CG.DAT ...) |
-| **the all-in-one** | | **about 330,900** | **about 646** |
+| **the all-in-one** (estimate; built: 326,701 sectors, 638.1 MiB, with `--dedupe`) | | **about 330,900** | **about 646** |
 
 A 74-minute CD holds 333,000 sectors (650 MiB), an 80-minute one 360,000 (703 MiB: the template's limit). The PD's
 content, later, needs the 80-minute disc.
@@ -2300,8 +2302,8 @@ needs: 14). **A directory a bank** (section 4.1's design) fits:
 | Directory | Entries | Holds |
 |---|---|---|
 | the root (bank 0) | 1,204 | '.', '..', S3's 1,184 files (ids 2-1185) with S3's own scene files, then 1186 `_BANKL`, 1187 `_BANK0`, 1188 `_BANK1`, 1189 `_BANK2`, 1190 `_CAMPSEL`, 1191 the directory `S1`, 1192 the directory `S2`, the padding records `_PADnn` (the S3 bank file's extent) to the fixed ids: the specials block 1200 (`SPBK_ID`), the films past the first 1202, 1203 (`FILM_ID`) |
-| `S1` (bank 1) | 1,455 | S1's Standalone root as `plan()` lays it out: S3's records, S1's files in the places of S3's own-row scene, text **and sprite-sheet** files (`reuse_all`: 326 places; the Standalone takes scene and text places only), then S1's files from 1186 (the same NEW_FILES order, the specials block and films at their fixed ids) |
-| `S2` (bank 2) | 1,511 | S2's Standalone root (scene, text and sprite-sheet places: 327) |
+| `S1` (bank 1) | 1,456 | S1's Standalone root as `plan()` lays it out: S3's records, S1's files in the places of S3's own-row scene, text **and sprite-sheet** files (`reuse_all`: 326 places; the Standalone takes scene and text places only), then S1's files from 1186 (the same NEW_FILES order, the specials block and films at their fixed ids) |
+| `S2` (bank 2) | 1,512 | S2's Standalone root (scene, text and sprite-sheet places: 327) |
 
 Every record of a file names one extent: S3's records in the subdirectories are the root's records, the layer and bank
 files the root's, and identical files are kept once (`build_disc --dedupe`, 16.5).
@@ -2334,6 +2336,12 @@ files the root's, and identical files are kept once (`build_disc --dedupe`, 16.5
   scenario's files in one menu (`SAVE_FORMAT.md` 11.2), X032's work. Without `OPT_SAVE_UNIFIED` every game writes S3's
   word, and the layer reads such a save into the bank its scenario byte names (+0x101: S1 1, S2 2; `BANK_ALL &&
   !OPT_SAVE_UNIFIED`, 68 bytes the layer then lacks room for: the build stops at the layer step).
+- **A save read into another bank switches at the next scene request.** `bank_after_load` (from X002's load, inside
+  X032's file menu in Gabriel's room) sets the campaign's bank only; `bank_scene_request` then reads the bank's block,
+  directory and swaps when the block is not the active bank's, between scenes, as a new game's portal does. Switched in
+  the file menu (the first image), the directory changed under Gabriel's room, which still loads S3's files by S3's ids,
+  and under its reads in flight: 1ST's "CD READ ERROR!" after Continue (S1 and S2 alike). The debug scene select's
+  bank change (17.4) goes the same way.
 - **The title return** (warp 0x309, a quit after a save) in bank 1 or 2 is the bank file's portal 1 -> bank 0 scene 1
   entry 2, as on the Standalones before their own titles (13.3): S3's Gabriel's room, its title, the Campaign select.
 - **Nothing else changes:** the boot is S3's (X002's boot scene 0, the layer `BANK_BOOT` S3), the layer is loaded from
