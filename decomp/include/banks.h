@@ -586,7 +586,9 @@ typedef struct {
 /* (22 Nov 2026, OPT_FIX_BANK_VOICES) the monsters of S1's and S2's battles that are a character in the combat scenes,
  * of the four ids S3 gives X045's voice table and X014's party-model swap (0x70 White Dragon, 0x80 Edmund, 0x9C Marky,
  * 0xA7 Produn): the character the monster id is, or -1 for no voice and no swap. S2: Produn (0xA7) only; S1: Spiriel
- * (0x80) as character 0x35, her voice only (her model is S1's own). S3 and the Premium Disc (no battle block): all four.
+ * (0x80) as character 0x35, her voice only (her model, since 23 Nov 2026 S3's party model, is the bank's data: the port
+ * gives her character 0x35's halberd sub-model as a model of the bank's own, tools/port/port_scenes.py party_model,
+ * SCENARIO_BANKS.md 16.4; no swap here). S3 and the Premium Disc (no battle block): all four.
  * id: MON_ID of the unit (the 16-bit id with OPT_WIDE_MONSTER_IDS) */
 #define BANK_VOICE_CHR(id)  (BANK_BATTLE_S1 ? ((id) == 0x80 ? 0x35 : -1) : ((id) == 0xA7 ? 0x32 : -1))
 

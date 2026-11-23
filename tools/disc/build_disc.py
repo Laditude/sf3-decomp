@@ -1,7 +1,7 @@
 """Build a Saturn disc image from a base disc plus replaced and added files.
 
     python build_disc.py BASE.cue OUT_PREFIX [--replace NAME=path ...] [--add NAME=path ...] [--manifest m.json]
-                         [--no-repack]
+                         [--no-repack] [--dedupe]
 
 BASE.cue: Redump layout (Track 1 and Track 2 in separate .bin files) or one .bin holding both tracks
 (SF3Translation's output). Track 1 is MODE1/2352.
@@ -15,6 +15,12 @@ Rules that keep every existing file id (the game names files by root-directory p
 - repack (default): space that replaced files give up (a smaller file in place, or the old extent of
   one that moved) is filled with files from the end of Track 1, lowest hole first, and the track is
   cut after the last file. Files are found through the directory, so only extents change.
+- --dedupe (23 Nov 2026, DECISIONS.md round 22: exact duplicates kept once): every group of files that are the same
+  byte for byte, base files included, ends up as one extent that all their records name (dedupe()); with repack the
+  freed sectors are filled. With no --replace / --add it dedupes an image as it is (a built Standalone, the all-in-one
+  Definitive when it is built). Records' order and so every file id stay as they were.
+- a replaced file whose extent other records share (a base kept with duplicates once) is replaced for every record that
+  points at it (the same rule as tools/disc/quick_patch.py).
 The root directory is rewritten (moved to the end of the track when it outgrows its sectors), the
 CDDA2 entry is re-pointed at the audio track, and EDC/ECC are generated for every sector written.
 Unchanged sectors are copied byte for byte.
@@ -113,6 +119,46 @@ def iso_name(name):
     return n + ';1'
 
 
+def is_file(r):
+    """a record of a file with data (not CDDA2, the audio track's entry, nor an empty file)"""
+    return rec_size(r) > 0 and rec_name(r).split(b';')[0] != b'CDDA2'
+
+
+def sharing(files, i):
+    """the other records whose extent is record i's (identical files kept once: dedupe)"""
+    e = rec_extent(files[i])
+    return [j for j, r in enumerate(files) if j != i and is_file(r) and rec_extent(r) == e]
+
+
+def dedupe(t1, files):
+    """(23 Nov 2026, DECISIONS.md round 22: exact duplicates kept once) every group of records whose files are the same
+    byte for byte points at one extent, the lowest; the others' sectors are then no record's (compact() fills them).
+    The game finds a file by its record ({FAD, size} in GFS's table, by id): two records with one extent read the same
+    sectors (Beetle, 22 Nov 2026: ENGINE_NOTES "Two directory records may share one extent"). A file replaced later
+    (build()'s replacements, quick_patch) is replaced for every record that points at it.
+    -> (records re-pointed, sectors no record uses now, [(kept name, [names re-pointed])])"""
+    import hashlib
+    nm = lambda i: rec_name(files[i]).split(b';')[0].decode('latin1')
+    groups, room = {}, {}
+    for i, r in enumerate(files):
+        if not is_file(r): continue
+        e, s = rec_extent(r), rec_size(r)
+        room[e] = max(room.get(e, 0), (s + DATA - 1) // DATA)
+        groups.setdefault((s, hashlib.sha1(t1.read_file(e, s)).hexdigest()), []).append(i)
+    moved, out = 0, []
+    for (s, _), ix in sorted(groups.items(), key=lambda g: min(rec_extent(files[i]) for i in g[1])):
+        keep = min(rec_extent(files[i]) for i in ix)
+        if all(rec_extent(files[i]) == keep for i in ix): continue
+        kept = [nm(i) for i in ix if rec_extent(files[i]) == keep]
+        names = []
+        for i in ix:
+            if rec_extent(files[i]) != keep:
+                files[i] = set_extent_size(files[i], keep, s); moved += 1; names.append(nm(i))
+        out.append((kept[0], names))
+    used = {rec_extent(r) for r in files if is_file(r)}
+    return moved, sum(n for e, n in room.items() if e not in used), out
+
+
 def compact(t1, files, keep_below, root_lba, root_secs):
     """Moves files from the end of Track 1 into holes below them (lowest first; records sharing an
     extent move together) and cuts the track after the last file. -> (files moved, sectors saved)"""
@@ -165,7 +211,7 @@ def added_ids(base_cue, names):
     return out
 
 
-def build(base_cue, out_prefix, replace, add, repack=True):
+def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False):
     tracks = parse_cue(base_cue)
     t1i, t2i = tracks[0], tracks[1] if len(tracks) > 1 else None
     if t2i and t2i['file'] == t1i['file']:
@@ -192,17 +238,22 @@ def build(base_cue, out_prefix, replace, add, repack=True):
         if e + (s + DATA - 1) // DATA <= orig_len:
             by_name[plain[i]] = i
 
-    # replacements
+    # replacements (23 Nov 2026: a file whose extent other records share, a base image kept with duplicates once, is
+    # replaced for every record that points at it: they are one file)
     for name, path in replace.items():
         n = name.upper()
         if n not in by_name: raise SystemExit(f'{n}: not on the base disc')
         i = by_name[n]; r = files[i]; data = open(path, 'rb').read()
         e, s = rec_extent(r), rec_size(r)
-        have, need = (s + DATA - 1) // DATA, (len(data) + DATA - 1) // DATA
+        tw = sharing(files, i)
+        have = max((rec_size(files[j]) + DATA - 1) // DATA for j in [i] + tw)
+        need = (len(data) + DATA - 1) // DATA
         ne = e if need <= have else t1.nsect()
         for k in range(need): t1.write(ne + k, data[k * DATA:(k + 1) * DATA])
-        files[i] = set_extent_size(r, ne, len(data))
-        print(f'replace {n}: {s} -> {len(data)} bytes ' + ('in place' if ne == e else f'moved to {ne}'))
+        for j in [i] + tw: files[j] = set_extent_size(files[j], ne, len(data))
+        print(f'replace {n}: {s} -> {len(data)} bytes ' + ('in place' if ne == e else f'moved to {ne}')
+              + (f' (also for {", ".join(rec_name(files[j]).split(b";")[0].decode("latin1") for j in tw)}, '
+                 'which shared its sectors)' if tw else ''))
 
     # index existing content for sharing (after replacements)
     for n, i in by_name.items():
@@ -227,10 +278,16 @@ def build(base_cue, out_prefix, replace, add, repack=True):
             content[h] = (e, len(data))
         files.append(make_record(template, iname, e, len(data))); last = iname
 
+    dd = None
+    if dedupe_files:                                       # identical files kept once (compact() then fills the gaps)
+        dd = dedupe(t1, files)
     moved = None
+    # (23 Nov 2026) a root directory after every file (a built image's, moved there when it outgrew its sectors) is
+    # written after the files again: compact() may use its sectors, and the track is cut after the last file
+    root_last = repack and root_lba >= max(rec_extent(r) + (rec_size(r) + DATA - 1) // DATA for r in files if is_file(r))
     if repack:
         first = min(rec_extent(r) for r in files if rec_size(r) and rec_name(r).split(b';')[0] != b'CDDA2')
-        moved = compact(t1, files, first, root_lba, (root_size + DATA - 1) // DATA)
+        moved = compact(t1, files, first, *((0, 0) if root_last else (root_lba, (root_size + DATA - 1) // DATA)))
     # Track 2 (audio, with its 150-sector pregap) as it will be written
     audio = b''
     if t2i:
@@ -241,7 +298,7 @@ def build(base_cue, out_prefix, replace, add, repack=True):
     data_end = t1.nsect()
     n_secs = len(pack_dir([dot, dotdot] + files))          # record sizes don't depend on extents
     have = (root_size + DATA - 1) // DATA
-    new_root = root_lba if n_secs <= have else data_end
+    new_root = root_lba if n_secs <= have and not root_last else data_end
     track1_sectors = max(data_end, new_root + n_secs)
     for i, r in enumerate(files):                          # CDDA2 -> Track 2's first audio sector
         if rec_name(r).split(b';')[0] == b'CDDA2':
@@ -271,6 +328,11 @@ def build(base_cue, out_prefix, replace, add, repack=True):
     if len(files) + 2 > GFS_LIMIT:
         print(f'warning: {len(files) + 2} directory entries; the unpatched game reads only {GFS_LIMIT} '
               f'(1ST.BIN 0x06011BA4, see docs/DISC_BUDGET.md)')
+    if dd is not None:
+        print(f'dedupe: {dd[0]} records now share the extent of an identical file ({len(dd[2])} groups), '
+              f'{dd[1]} sectors ({dd[1] * DATA / 1048576:.1f} MB) no record uses'
+              + (' (repack off: they stay in the track)' if not repack else ''))
+        for k, ns in dd[2]: print(f'  {k}: ' + ' '.join(ns))
     if moved: print(f'repack: {moved[0]} files moved into freed space, Track 1 {moved[1]} sectors shorter')
     print(f'{len(files)} files ({len(add)} added, {shared} sharing existing sectors, {len(replace)} replaced); '
           f'root directory {n_secs} sectors at {new_root}; Track 1 {t1.nsect()} sectors '
@@ -282,13 +344,14 @@ def main():
     ap.add_argument('base'); ap.add_argument('out')
     ap.add_argument('--replace', action='append', default=[]); ap.add_argument('--add', action='append', default=[])
     ap.add_argument('--manifest'); ap.add_argument('--no-repack', action='store_true')
+    ap.add_argument('--dedupe', action='store_true', help='identical files kept once (records sharing one extent)')
     o = ap.parse_args()
     rep = dict(x.split('=', 1) for x in o.replace); add = dict(x.split('=', 1) for x in o.add)
     if o.manifest:
         m = json.load(open(o.manifest)); d = os.path.dirname(os.path.abspath(o.manifest))
         rep.update({k: os.path.join(d, v) for k, v in m.get('replace', {}).items()})
         add.update({k: os.path.join(d, v) for k, v in m.get('add', {}).items()})
-    build(o.base, o.out, rep, add, not o.no_repack)
+    build(o.base, o.out, rep, add, not o.no_repack, o.dedupe)
 
 
 if __name__ == '__main__':

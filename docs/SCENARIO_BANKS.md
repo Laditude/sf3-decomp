@@ -2159,7 +2159,7 @@ X014 `x014_model_of_unit` (0x06098AC8) draws the models 0x2070, 0x2080, 0x209C a
 |---|---|---|
 | S3, the Premium Disc | the four, as now | the four, as now |
 | S2 | Produn (0xA7) | Produn |
-| S1 | Spiriel (0x80) as character 0x35 (the voice id 0x10035: a key past 0xFFFF is a character's, and `x045_action` / `x045_special` take it as the row key 0x35, S3's tables have her clips) | none (her model is S1's own) |
+| S1 | Spiriel (0x80) as character 0x35 (the voice id 0x10035: a key past 0xFFFF is a character's, and `x045_action` / `x045_special` take it as the row key 0x35, S3's tables have her clips) | none in X014 (her model, since 23 Nov 2026 S3's party model, is the bank's data: 16.4) |
 | S1 and S2, the others of the four (Baby Dragon 0x70, Crewart Leader 0x9C) | none (-1) | none |
 
 The Premium Disc's battle bank has no battle block yet (PD_STANDALONE.md phase 4), so it takes the S3 branch: the four.
@@ -2193,3 +2193,69 @@ In the PD's bank the models 0x20A4 (Dark Kraken), 0x2049 and 0x204A (the Kraken 
 size), as the PD's X014 does (read from the PD's `Work/PD/X014.BIN` at 0x06095544: three more compares beside S3's
 0x2034, 0x2035, 0x2066 and classes 37 and 51). S2's Kraken keeps S3's behaviour. Jane's aura (0x2090 with flag 0x285
 clear) is unchanged, S3's.
+
+### 16.4 S1's and S2's characters on S3's party models (23 Nov 2026, round 22)
+
+The user's answers (DECISIONS.md, "Campaigns, titles and films", round 22): S1's Spiriel "Use her S3 party model", and
+the S1/S2 character models that differ from S3's: "use S3 models/sprites/animations". Done in the port's data, no C:
+`port_scenes.py` `SOURCES[...]['party_models']` names the source's monsters that are S3 party characters with the
+character, tier and slot of S3's sub-model to draw, and `party_model` makes that sub-model a model of the bank's own
+(after the carried source files: model 0xD2 + carried + n, file `<prefix>M1<party id>.BIN`, from the player's S3 disc).
+
+| Scenario | Monsters | S3 party model | File (S3) | Model, file | Clip ids |
+|---|---|---|---|---|---|
+| S1 | Spiriel 0x54 (battle 14), 0x80 (battle 27) | character 0x35, tier 1, slot 1 (halberd): 0x355 | X8PC53X.BIN entry 1, 157,696 bytes | 0xDA, `_SM1355.BIN` | 0x80 -> 0x70 (distance 0), 0xA0 -> 0x80 (distance 87) |
+| S1 | Garosh 0x5A (battle 2) | character 0x24, tier 1, slot 0 (bow): 0x244 | X8PC36X.BIN entry 0, 153,600 bytes | 0xD9, `_SM1244.BIN` | none (S1's ids are S3's) |
+| S2 | Spiriel 0x54, Garosh 0x5A (no S2 battle fields either) | the same | the same | the next own models | as S1's |
+
+- **The clips.** `party_model` keeps each of the source model's actions on the clip it played: where S3's sub-model holds
+  one of the source's clips under another id (the same start frame, frames and commands; S3's files kept S1's timeline),
+  that definition takes the source's id and distance (four bytes of chunk 3's definitions; every other byte is S3's).
+  Spiriel's halberd sub-model holds S1's Counter as its Special 1 (the same keys) and S1's Special 1 (the special her
+  critical shows: Tornado / Death Drive) as its Special 3 (the same timing and hits, re-keyed motion): ENGINE_NOTES.md,
+  "S1's Spiriel is in S3's halberd sub-models". So the user's recollection holds for the counter; her S1 special is there
+  in its S3 form. Nothing of S1's is lost but that special's S1 motion (S3's version plays) and her S1 mesh and textures.
+  S3's other clips stay under S3's ids (Magic, Item, Special 2: S1's Spiriel has no spell, item or second-place special,
+  so S1 never asks for them).
+- **Provisional (the user's to confirm):** tier 1 (the tier S3's party has them at when they join; tier 2 is entries 4 and
+  3) and the weapon slot of their S1 weapon (halberd, bow); the renamed clips take S1's distances (placement as in S1).
+- **Party characters** were S3's already: X014 draws a force unit by its unified id from S3's pack table (no bank replaces
+  it), so S1's and S2's members whose own models differ (model_dupes: S1's Masqurin, Hayward, Noon, Penn, Ratchet, Frank;
+  S2's Synbios, Masqurin, Penn, Syntesis, Hera ...) show S3's X8PCnnX sub-models, and their map sprites S3's CBPnn sets
+  (X007's character table). Seen in a short run of battle 27 on the nightly's image: force units drawn with pack ids
+  (Cybel 0x82, Dantares 0x10, Synbios 0x0).
+- **Not changed:** the monsters' map sprites and HUD figures (Spiriel's and Garosh's battle sprites are S1's monster
+  sprites from each battle's own sheet; S3's party sets are another format and frame layout), S1's field sprites of
+  characters 0-20 (S1's X008 slot 10 parts, its scenes' frame numbers), the voices (16.1: S1's 0x80 speaks as 0x35; 0x54
+  has no voice, as before). S2's Produn (0xA7) stays the engine's swap (16.1).
+- **Tests: queued, not yet run (23 Nov 2026).** `emu/combat_models_test.py` (a battle row requested from a boot's base,
+  SYNTHETIC: S1's roster, the force AI-led with 999 HP and attack 250, the watched monster's critical / counter bonuses
+  stepped so its attack 0x30, special 0x80 and counter 0x70 each play; per scene the units, models, clips and a VDP1
+  check). Queue: `um_inc_s1` / `um_inc_s2` (the nightly's 23 Nov build with this port, `Work/tmp/unitymodels/run_inc.py`),
+  `um_dd_*` (--dedupe), `um_sb_*` (emu/standalone_battle.py), `um_cm27` (0x80, model 0x20DA), `um_cm14` (0x54),
+  `um_cm02` (Garosh, 0x20D9), `um_cm201` (S2, --in-battle --party-packs); outputs `Work/tmp/unitymodels/test/`.
+
+### 16.5 Exact duplicates kept once: `build_disc.py --dedupe` (23 Nov 2026, round 22)
+
+The user's answer on the unified disc, "1 - agree" (exact duplicates kept once, no visible change). The all-in-one
+Definitive has no recipe yet (tools/builder/recipes.py: s3-base, definitive-s3, definitive-s1, definitive-s2), so the step
+is a pass of the disc writer every image can take:
+
+- `tools/disc/build_disc.py BASE.cue OUT --dedupe` (or `build(..., dedupe_files=True)`): after the replacements and
+  additions, every group of records whose files are the same byte for byte (base files included) points at one extent, the
+  lowest (`dedupe()`); repack then fills the freed sectors from the end of the track, and a root directory that lay after
+  every file (a built image's) is written after the files again, so the track is cut. Records keep their order: every
+  file id stays. With no --replace / --add it dedupes an image as it stands (how the all-in-one's recipe can call it last).
+- What was already kept once: an added file identical to one on the disc shares its sectors (`build()`, since the
+  start), and the ports map a source file identical to an S3 file to S3's id (port_scenes.py's file map), so the
+  Standalones already hold S1/S2 = S3 duplicates once. What --dedupe adds: the duplicates among the base's own files and
+  any left by replacements.
+- **Replacing a shared file** (the user's condition): `build()`'s replacements and `quick_patch.py` replace a file whose
+  extent other records share for every record that points at it (their sizes rewritten too; the log names them). They
+  are one file: a later change to one is a change to all (unity), and no record is left reading a part of a new file.
+- **Tested on Definitive S1** (the nightly's image of 23 Nov 2026): 41 records in 11 groups re-pointed, 1,921 sectors
+  (3.8 MB) freed: S3's ENEMYS.CHP = ENEMYS2.CHP, KAO094 = KAO155, KAO102 = KAO156, C_MELLO.TON = MELO.TON, 10 X2ST
+  stages in two groups, 26 two-byte dummy X8PC files and 4 X8PC pairs (S3's own duplicates; the port had left none). With the repack Track 1 is 5,238
+  sectors (10.2 MB) shorter: the S3 scene files whose places S1's files took were no record's either. Every one of the
+  1,584 records reads the same bytes at the same place in the directory (`Work/tmp/unitymodels/cmp_images.py`). Not yet
+  booted: the deduped Standalone images' boot and battles are queued with 16.4's tests.

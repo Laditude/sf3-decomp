@@ -5,7 +5,8 @@
 Each FILE replaces the root-directory file of the same name when it fits in the sectors that file
 already has (its size rounded up to whole 2048-byte sectors): its sectors are rewritten (EDC/ECC by
 patches/sf3x/iso_patch.build_sector, as tools/disc/build_disc.py writes them) and its directory record
-gets the new size. Files that are identical are skipped. Exit status 2 (or quick_patch() -> False) when
+gets the new size (and so does every other record that shares its sectors: identical files kept once by build_disc.py
+--dedupe are one file, replaced for every record that points at it). Files that are identical are skipped. Exit status 2 (or quick_patch() -> False) when
 a file is missing or doesn't fit: rebuild the image instead (tools/build_unified.py --steps image).
 """
 import os, sys, struct
@@ -49,10 +50,15 @@ def quick_patch(cue, files, log=print):
             for i in range((len(data) + DATA - 1) // DATA):
                 f.seek(base + (lba + i) * SECTOR)
                 f.write(build_sector(lba + i, data[i * DATA:(i + 1) * DATA]))
-            sec = bytearray(user(dsec))
-            sec[off + 10:off + 18] = struct.pack('<I', len(data)) + struct.pack('>I', len(data))
-            f.seek(base + dsec * SECTOR); f.write(build_sector(dsec, bytes(sec)))
-            log(f'{name}: {len(data)} bytes written at sector {lba}')
+            # (23 Nov 2026) the records that share this file's sectors (identical files kept once, build_disc.py
+            # --dedupe) are the same file: each gets the new size too, so every record that points at it reads it whole
+            tw = [(n, d_, o_) for n, (d_, o_, l_, s_) in recs.items() if n != name and l_ == lba and s_ and n != 'CDDA2']
+            for n, d_, o_ in [(name, dsec, off)] + tw:
+                sec = bytearray(user(d_))
+                sec[o_ + 10:o_ + 18] = struct.pack('<I', len(data)) + struct.pack('>I', len(data))
+                f.seek(base + d_ * SECTOR); f.write(build_sector(d_, bytes(sec)))
+            log(f'{name}: {len(data)} bytes written at sector {lba}' + (f' (also for {", ".join(n for n, _, _ in tw)}, '
+                                                                          'which share its sectors)' if tw else ''))
         if not plan: log('the image already has these files')
     return True
 
