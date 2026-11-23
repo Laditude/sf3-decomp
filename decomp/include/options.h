@@ -655,7 +655,11 @@
  * move range's glow (the 10 shade colours 0-9, grey; red with story flag 0x158, which this replaces too) and the attack reach's glow
  * (10-19, blue-green) in the palette's colours, each channel's peak offset from the Gouraud neutral scaled by the pulse level (values
  * from the mock-ups, Work/analysis/mockups_2026-11-15). Only the colour data changes: x006_shade_tiles (and its FIX_SLOWDOWN lane
- * version) and x006_view_attrs are untouched. Catalog colour-blind-colours (setting palette; on by default, blue / orange) */
+ * version) and x006_view_attrs are untouched. Scope (23 Nov 2026, the user, playtest P5): only the range of a unit picked with the
+ * free cursor (X007 0x06058EB8 x007_map_look's C display) takes the palette; the turn unit's own ranges keep the original colours
+ * (X007 makes the palette's colours, CB_RGB, with the mark CB_STATE; X006 0x060463B8 x006_request_refresh and 0x06046E84
+ * x006_stream_init keep the mark, x006_map_colours reads the colours only while it is set; decomp/include/magic_range.h).
+ * Catalog colour-blind-colours (setting palette; on by default, blue / orange) */
 #ifndef OPT_COLOUR_BLIND_PALETTE
 #define OPT_COLOUR_BLIND_PALETTE 0
 #endif

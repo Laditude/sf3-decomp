@@ -195,14 +195,14 @@ item.chronological-cut.summary	The heroes' stories in the order they happen, swi
 item.class-randomizer.description	Randomizes character classes.
 item.class-randomizer.name	Class Randomizer
 item.class-randomizer.summary	Randomizes character classes.
-item.colour-blind-colours.description	Alternative colours for the move and attack ranges and the friendship markers, easier to tell apart with colour blindness.
+item.colour-blind-colours.description	Alternative colours, easier to tell apart with colour blindness, for the move and attack range of a unit you select with the cursor. The range of the unit whose turn it is keeps the game's own colours.
 item.colour-blind-colours.name	Colour-blind colours
 item.colour-blind-colours.setting.palette.choice.blue_orange	Blue and orange
 item.colour-blind-colours.setting.palette.choice.white_dark	White and dark
 item.colour-blind-colours.setting.palette.choice.white_red	White and red
 item.colour-blind-colours.setting.palette.help	Blue and orange is the default.
 item.colour-blind-colours.setting.palette.label	Palette
-item.colour-blind-colours.summary	Colours that are easier to tell apart for the battle map's ranges and markers.
+item.colour-blind-colours.summary	Colours that are easier to tell apart for the ranges of units you select on the battle map.
 item.coloured-friendships.description	The friendship icon backgrounds change colour to show the level of friendship.
 item.coloured-friendships.name	Coloured Friendships
 item.coloured-friendships.summary	The friendship icon backgrounds change colour to show the level of friendship.
