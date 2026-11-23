@@ -675,6 +675,10 @@ item.s1s2-combat-voices.changes	The monster numbers of Scenario 3 stop speaking 
 item.s1s2-combat-voices.description	In Scenario 3 four monsters (the White Dragon, Edmund, Marky and Produn) speak with a party member's voice and are drawn with that member's model. In Scenario 1 and 2 those monster numbers are other monsters. The scenario's own list applies: Scenario 2 only Produn; Scenario 1 only Spiriel, with her own voice; the other monsters of those numbers are silent. Scenario 3 and the Premium Disc are unchanged.
 item.s1s2-combat-voices.name	Combat voices of S1 and S2
 item.s1s2-combat-voices.summary	Only the right monsters speak in S1 and S2 battles.
+item.save-dir-room-fix.changes	A memory with more than 20 saves lists 20 of them, without overwriting other menu data
+item.save-dir-room-fix.description	The file menu asks the backup library for 99 directory entries but has room for 20 (X032 0x06088544), so with more than 20 matching files on one memory it writes over other menu data. The fix asks for 20 and lists 20 at most per memory.
+item.save-dir-room-fix.name	Save list room
+item.save-dir-room-fix.summary	The save list no longer writes past its directory table when a memory holds more than 20 saves.
 item.save-list-faces-fix.changes	The save list's fifth column shows the right class tier of face for the 13th and 14th members
 item.save-list-faces-fix.description	The save list's fifth column takes the class tier from the 5th and 9th members for the 13th and 14th (X032 0x0608ACDC), so a promoted member can show an unpromoted face or the reverse. The fix uses their own.
 item.save-list-faces-fix.name	Save list faces

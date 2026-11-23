@@ -35,6 +35,7 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define RECS                ((u8 *)0x06099CE0)     /* the list: 80 records of 76 bytes (+0 the file name, 0 the end) */
 #define ORDER               ((u8 **)0x06096A74)    /* the records newest first, ended by the empty one */
 #define DIR                 0x06096BBC             /* the BUP directory read: entries of 36 bytes */
+#define DIR_ROOM            20                     /* entries DIR has room for: 720 bytes to NEW_NAME (FIX_SAVE_DIR_ROOM) */
 #define BROKEN              ((u16 *)0x06097C50)    /* broken files, per device */
 #define s1st_debug_value    CALLF(FN1ST(0x0601431C), void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
 #define s1st_bcd            CALLF(FN1ST(0x0600D12C), s32, (u32))          /* a BCD number's value */
@@ -454,9 +455,17 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
         name[7] = 0;
     for (;;) {
         BROKEN[dev] = 0;
+#if OPT_FIX_SAVE_DIR_ROOM
+        cnt = x032_bup_dir(dev, name, DIR_ROOM, (u8 *)DIR);   /* the room DIR has (options.h) */
+        if (cnt < 0)
+            cnt = -cnt;
+        if (cnt > DIR_ROOM)
+            cnt = DIR_ROOM;
+#else
         cnt = x032_bup_dir(dev, name, 99, (u8 *)DIR);
         if (cnt < 0)
             cnt = -cnt;
+#endif
         for (j = 0; j < cnt; j++) {
             v = x032_read(dev, (u8 *)DIR + j * 36);
             r = RECS + k * 76;

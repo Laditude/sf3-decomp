@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "save-dir-room-fix",
+  "kind": "mod",
+  "status": "available",
+  "order": 60,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_SAVE_DIR_ROOM"
+  },
+  "x-decided": "23 Nov 2026 (round 22, bug fixes): \"1 go with recommendation\": cap the file list at the room there is (20 entries per device), as a bug fix, part of the save design's build.",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_SAVE_DIR_ROOM"
+  ],
+  "x-built": "23 Nov 2026: engine switch FIX_SAVE_DIR_ROOM (decomp/include/options.h), X032 x032_list (0x06088544; the PD's own X032 0x060885A0): the backup library's directory read asks for 20 entries (DIR's 720 bytes) instead of 99 and the list takes 20 at most per device. Scenarios 1, 2 and 3 run on Scenario 3's X032, the PD Standalone on its own (decomp/pd/x032.c), both fixed. In the Definitive preset."
+}
