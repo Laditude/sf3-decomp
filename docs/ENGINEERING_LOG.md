@@ -3,6 +3,11 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **23 Nov 2026, free-space evidence must cover reads, not only writes:** X039's "14,292 free bytes" held four
+  read-only tables (464 B) that write watches and "untouched in every state" checks cannot see, because nothing writes
+  read-only data. Any room claimed as free from now on needs a static read of the owning code (every address it reads,
+  literal pools and tables included) and a read watch, besides the write watch and the state census (the user, 23 Nov:
+  "be wary as we wrote off the larger section before").
 - **23 Nov 2026, a bank's new game (playtest P4):** `bank_new_game` (banks.c) runs the bank's X033 build again only when
   X002's new game ran another bank's X033 (`other`: the bank was not the active one when the new-game portal was taken:
   the all-in-one's Scenario 1 or 2, Complete S1 / S2 on S3's title), and then clears the 60 records first, as X002's

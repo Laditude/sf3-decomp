@@ -460,6 +460,14 @@ and QoL are in).
 
 ## Planning
 
+- **23 Nov 2026, the further improvements go last** (the list of 23 Nov: a checking build with random-input runs, an
+  unwritten-memory audit, a second test target, save robustness, disc layout by use, hot functions for speed, a slack
+  census of RAM / VRAM / sound RAM, chunk dedupe for disc room, text capacity, a coverage map, a code review): "Can these
+  items all go at the end of the current priority list, after the sychronology and reconstructed modules, and also the
+  QoL etc updates and any other in-progress or established items?" Other emulators are in
+  `P:\Projects\Modding - SF3 Project\Emulators` (SSF R18-R28, Mednafen 1.29, Yabause 0.9.15, RetroArch) for the
+  second test target; the user runs the hardware tests and reports. On the slack census: "be wary as we wrote off the
+  larger section before but this obviously turned out to include those 4 tables" (X039's read-only tables, found 23 Nov).
 - **23 Nov 2026, lay out every file from scratch** (OPEN_ISSUES O17; the side session's proposal: no function kept as the
   original's code for lack of a slot, every module and scene file relinked with only what is addressed from outside
   pinned): "If it's more stable and gives us more flexibility, that's great. Let's do that before planned QoL items, I'm
