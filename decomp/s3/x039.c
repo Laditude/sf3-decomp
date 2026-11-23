@@ -357,3 +357,143 @@ ORIG(0x060C6DD8) void su_bytes(u8 *buf)
     su_bytes_body(buf);
 }
 #endif
+
+#if OPT_TURN_ORDER_STRIP
+/* The Turn order strip's entries for X007's free-look cursor (x007_map_look; decomp/include/turn_strip.h, the strip
+ * described in decomp/s3/x012.c, which keeps x012_ts_open, x012_ts_head and x012_ts_table): HELPERs in dead tails of
+ * X039's slots (X039 is in memory whenever the battle map runs: coresident.py; its relinked layout pins them, X007 naming
+ * them by address). In X012's AI functions' tails until 23 Nov 2026: moved for x012_ai_magic's and x012_ai_wander's
+ * frames (the original's, so that their unset stack slots read what the original's do). x012_ts_show is two here
+ * (x039_ts_show, x039_ts_marks): with SAVE_UNIFIED's helpers no X039 part holds its 476 bytes. Hosts keep 8 bytes or
+ * more over their C (0x060C4AC0 336 of 636, 0x060C6200 280 of 588, 0x060C29A4 84 of 344, 0x060C20C0 332 of 636), the
+ * parts clear of SAVE_UNIFIED's helpers (as of main 89f3322) */
+#define TURN_STRIP_X039
+#include "turn_strip.h"
+
+#define TS_GS               ((u8 *)MEM32(0x0602A054))   /* X002's game state */
+#define x003_window_close   CALLF(0x0603683C, void, (u32))         /* export 5: a window closed (no sound) */
+#define x005_obj_move_to    CALLF(0x0603C930, s32, (u8 *, s32, s32, s32))   /* export 4: non-blocking */
+#define x005_obj_wait_move  CALLF(0x0603C9F0, s32, (u8 *))         /* export 20: until it is there */
+#define s1st_text_free      CALLF(FN1ST(0x060139F8), s32, (u32))          /* a texture slot freed */
+#define TS_UNIT_OBJ         ((u8 **)0x0605DCD0)    /* X007's units' objects by id */
+#define TS_MAP_OBJ          (*(u8 **)0x0605DC8C)   /* X007's map object (the camera's rig) */
+
+/* the marks of the strip shown from place f: the corner arrows on the turn unit's cell, the box on the selected one's
+ * (not the turn unit's), else below the screen. In the dead tail of 0x060C6200's slot (x012_ts_show's second half) */
+HELPER(0x060C6320)
+ORIG(0x060C6320) void x039_ts_marks(TS *t, s32 f)
+{
+    s32 k, x, y;
+    x = (307 - 23 * t->n) / 2 + 9 - 23 * f;        /* the screen column of place 0's cell */
+    y = (u32)(t->cur - f) < (u32)t->n ? TS_TOP : TS_HIDE;
+    ts_quad(t->el[TS_ARROWS], x + 23 * t->cur - 4, y - 4, x + 23 * t->cur + 21, y + 20);
+    y = t->sel != t->cur && (u32)(t->sel - f) < (u32)t->n ? TS_TOP : TS_HIDE;
+    x += 23 * t->sel;
+    for (k = 0; k < 3; k++)                        /* x003_box (x - 1, y - 1, x + 18, y + 17): the shade, then the lines */
+        ts_quad(t->el[k ? TS_LINES - 1 + k : TS_SHADE], x - 1 - (k == 1), y - 1 - (k == 2), x + 18 + (k == 1),
+                y + 17 + (k == 2));
+}
+
+/* the strip shown (opened when it isn't) and scrolled to keep the selected place, else the turn unit's, in the fourth
+ * cell (never past the round's end): the cells' heads made again when that moved, the acted ones at half luminance;
+ * then its marks (x039_ts_marks). In the dead tail of 0x060C4AC0's slot (in x012_ai_magic's until 23 Nov 2026) */
+HELPER(0x060C4C20)
+ORIG(0x060C4C20) void x039_ts_show(TS *t)
+{
+    s32 k, f;
+    if (!t->win)
+        x012_ts_open(t);
+    if (!t->win)
+        return;
+    f = (t->sel >= 0 ? t->sel : t->cur) - 3;
+    if (f > t->len - t->n)
+        f = t->len - t->n;
+    if (f < 0)
+        f = 0;
+    if (f != t->first && t->vram)
+        for (k = 0; k < t->n; k++) {
+            x012_ts_head((u16 *)(t->vram + TS_BYTES * k), t->id[f + k]);
+            if (t->el[TS_HEAD + k])
+                *(s16 *)(t->el[TS_HEAD + k] + 20) = f + k < t->cur ? 0x2A : 0x28;
+        }
+    t->first = f;
+    x039_ts_marks(t, f);
+}
+
+/* a step (Z dir 1, X -1) from the stepping place round the round's ends, the cursor's marker glided to its unit
+ * (x007_map_look's own glide for Z); the unit (-1: an empty round). In the dead tail of 0x060C29A4's slot (in
+ * x012_ai_wander's until 23 Nov 2026) */
+HELPER(0x060C2A08)
+ORIG(0x060C2A08) s32 x039_ts_step(TS *t, s32 dir)
+{
+    s32 k, id;
+    u8 *g = t->g, *m, *so;
+    if (!t->len)
+        return -1;
+    k = t->ref + dir;
+    if (k >= t->len)
+        k = 0;
+    if (k < 0)
+        k = t->len - 1;
+    t->ref = k;
+    id = t->id[k];
+    m = TS_MAP_OBJ;
+    *(s32 *)(m + 52) = 0x1E0000;
+    *(s32 *)(m + 56) = 0xC0000;
+    *(s32 *)(g + 52) = 0x200000;
+    *(s32 *)(g + 56) = 0x80000;
+    so = TS_UNIT_OBJ[id];
+    g[96] = 1;
+    g[93] = 0;
+    x005_obj_move_to(g, *(s32 *)(so + 12), *(s32 *)(g + 16), *(s32 *)(so + 20));
+    x005_obj_wait_move(g);
+    g[93] = 17;
+    *(s32 *)(g + 80) = *(s32 *)(so + 80);
+    m = TS_MAP_OBJ;
+    *(s32 *)(m + 52) = 0x100000;
+    *(s32 *)(m + 56) = 0x80000;
+    *(s32 *)(g + 52) = 0x80000;
+    *(s32 *)(g + 56) = 0x40000;
+    g[96] = 0;
+    return id;
+}
+
+/* the strip's selection: op 0 none (the strip back on the turn unit), 1 the unit id (the place of its next turn, else
+ * its last: C), 2 the place Z / X stepped to, 3 the strip closed (for a menu, or with the cursor: the window, its
+ * elements and the texture slot freed); while a place is selected the camera-mode button's mask (GS +0x10A) is 0. In
+ * the dead tail of 0x060C20C0's slot (in x012_ai_attack_from's until 23 Nov 2026) */
+HELPER(0x060C2230)
+ORIG(0x060C2230) void x039_ts_select(TS *t, s32 op, s32 id)
+{
+    s32 k;
+    if (t->sel >= 0)
+        *(u16 *)(TS_GS + 0x10A) = t->xmask;
+    t->sel = -1;
+    t->xmask = 0;
+    if (op == 3) {
+        if (t->win) {
+            x003_window_close(t->win);
+            if (t->vram)
+                s1st_text_free(t->tex);
+        }
+        t->win = 0;
+        return;
+    }
+    if (op == 1) {
+        for (k = 0; k < t->len; k++)
+            if (t->id[k] == id) {
+                t->sel = k;
+                if (k >= t->cur)
+                    break;
+            }
+    } else if (op == 2)
+        t->sel = t->ref;
+    if (t->sel >= 0) {
+        t->ref = t->sel;
+        t->xmask = *(u16 *)(TS_GS + 0x10A);
+        *(u16 *)(TS_GS + 0x10A) = 0;
+    }
+    if (t->win)
+        x039_ts_show(t);
+}
+#endif

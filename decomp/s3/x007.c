@@ -3235,7 +3235,7 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
 
 #if OPT_TURN_ORDER_STRIP
 /* OPT_TURN_ORDER_STRIP: the free-look cursor's turn order strip; its state (TS) on x007_map_look's stack, drawn and
- * stepped by X012's helpers (decomp/s3/x012.c, turn_strip.h) */
+ * stepped by helpers in X039 and X012 (decomp/s3/x039.c, decomp/s3/x012.c, turn_strip.h) */
 #include "turn_strip.h"
 #endif
 #if OPT_MAGIC_RANGE_DISPLAY
@@ -3284,7 +3284,7 @@ ORIG(0x06058EB8) s32 x007_map_look(s32 u)
 #endif
 top:
 #if OPT_TURN_ORDER_STRIP
-    x012_ts_show(&ts);                              /* the strip shown (opened after a menu closed it) */
+    x039_ts_show(&ts);                              /* the strip shown (opened after a menu closed it) */
 #endif
     x005_obj_set_script(g, 0x0605D758);
 wait:
@@ -3295,7 +3295,7 @@ wait:
         dir = 1;                                    /* Z: the next unit in the turn order (X back, from a selection) */
 step:
         x005_export22(g);
-        u = x012_ts_step(&ts, dir);                 /* the next place in the turn order; the marker glided there */
+        u = x039_ts_step(&ts, dir);                 /* the next place in the turn order; the marker glided there */
         if (u < 0) goto top;
         so = x007_unit_obj(u);
         id = u;
@@ -3333,7 +3333,7 @@ step:
     if (*(s16 *)0x060214B0 & *(s16 *)(GS + 0x110)) {
         x005_export22(g);
 #if OPT_TURN_ORDER_STRIP
-        x012_ts_select(&ts, 3, 0);                  /* the strip closed for the menu */
+        x039_ts_select(&ts, 3, 0);                  /* the strip closed for the menu */
 #endif
         s1st_load_file(0x1D4, 0x06088000);
         if (DEBUG_MODE) {
@@ -3368,7 +3368,7 @@ step:
     x006_export6(0);
     s1st_frame_wait(1);
 #if OPT_TURN_ORDER_STRIP
-    x012_ts_select(&ts, 3, 0);                      /* the strip closed for the map menu */
+    x039_ts_select(&ts, 3, 0);                      /* the strip closed for the map menu */
 #endif
     res = x007_map_menu();
     ovl = 2;
@@ -3378,7 +3378,7 @@ chosen:
     s1st_debug_value(id, 0, 23);
     if (mode || (x002_record_stub(id)[0x45] & 8)) {
 #if OPT_TURN_ORDER_STRIP
-        x012_ts_select(&ts, mode == 2 ? 2 : 1, id); /* the unit selected on the strip (a stepped place, or its next turn) */
+        x039_ts_select(&ts, mode == 2 ? 2 : 1, id); /* the unit selected on the strip (a stepped place, or its next turn) */
 #endif
         x011_export19(id, 0);
         s1st_frame_wait(1);
@@ -3398,7 +3398,7 @@ chosen:
         dir = pad & *(s16 *)(GS + 0x10E) ? 1 : pad & ts.xmask ? -1 : 0;
         x011_export20(0);
         if (dir) goto step;
-        x012_ts_select(&ts, 0, 0);                  /* the strip back on the turn unit */
+        x039_ts_select(&ts, 0, 0);                  /* the strip back on the turn unit */
 #else
         while (!(*(s16 *)0x060214B0 & (*(s16 *)(GS + 0x104) | *(s16 *)(GS + 0x106) | *(s16 *)(GS + 0x10E)
                                        | (s16)0xF000)))
@@ -3407,7 +3407,7 @@ chosen:
 #endif
     } else {
 #if OPT_TURN_ORDER_STRIP
-        x012_ts_select(&ts, 3, 0);                  /* the strip closed for the status page */
+        x039_ts_select(&ts, 3, 0);                  /* the strip closed for the status page */
 #endif
         if (ovl != 1) {
             s1st_load_file(0x1D3, 0x06088000);
@@ -3419,7 +3419,7 @@ chosen:
     if (mode > 1 || id != u) goto top;
 leave:
 #if OPT_TURN_ORDER_STRIP
-    x012_ts_select(&ts, 3, 0);                      /* the strip closed with the cursor */
+    x039_ts_select(&ts, 3, 0);                      /* the strip closed with the cursor */
 #endif
     if (ovl) {
         s1st_queue_load(0x1D0, 0x06088000);

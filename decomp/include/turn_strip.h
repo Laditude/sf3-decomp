@@ -1,7 +1,10 @@
 /* turn_strip.h: the Turn order strip (option TURN_ORDER_STRIP): the state X007's free-look cursor (x007_map_look) keeps
- * on its stack, and the helpers in X012 that draw and step it (decomp/s3/x012.c, in the dead tails of X012's AI
- * functions: X012 is in memory whenever the battle map runs; their addresses here and in x012.c's HELPER() marks are the
- * same). The heads' offsets are in turn_strip_offsets.h (generated from data/turn_order_offsets.csv). */
+ * on its stack, and the helpers that draw and step it, HELPER() functions in dead slot tails of modules in memory
+ * whenever the battle map runs: X012 (decomp/s3/x012.c: x012_ts_head, x012_ts_table, x012_ts_open, in the tails of its AI
+ * functions) and X039 (decomp/s3/x039.c: x039_ts_show with x039_ts_marks, x039_ts_select, x039_ts_step, X007's entries; in X012's AI
+ * functions' tails until 23 Nov 2026, moved so that x012_ai_magic and x012_ai_wander have their slots for the original's
+ * frames). Their addresses here and in the HELPER() marks are the same. The heads' offsets are in turn_strip_offsets.h
+ * (generated from data/turn_order_offsets.csv). */
 #ifndef TURN_STRIP_H
 #define TURN_STRIP_H
 
@@ -35,12 +38,48 @@ typedef struct {
     u8 id[100];                                    /* the round's units in turn order */
 } TS;
 
-/* X012's helpers, for X007 (x012.c, which defines TURN_STRIP_X012, has them as functions) */
+/* the helpers' addresses (HELPER() marks: X012's in the tails of x012_ai_move_and_act and x012_ai_heal; X039's in the
+ * tails of 0x060C4AC0, 0x060C20C0 and 0x060C29A4, x039_ts_marks in 0x060C6200's: x039.c) */
+#define TS_AT_HEAD          0x0607A7D4
+#define TS_AT_OPEN          0x0607B2D0
+#define TS_AT_SHOW          0x060C4C20
+#define TS_AT_SELECT        0x060C2230
+#define TS_AT_STEP          0x060C2A08
+
+/* X012's helpers, for X039's (x012.c, which defines TURN_STRIP_X012, has them as functions) */
 #ifndef TURN_STRIP_X012
-#define x012_ts_show        CALLF(0x06079340, void, (TS *))        /* shown: opened when it isn't, scrolled, marked */
-#define x012_ts_select      CALLF(0x060776E8, void, (TS *, s32, s32))  /* op 0 none, 1 a unit, 2 the stepped place,
+#define x012_ts_head        CALLF(TS_AT_HEAD, void, (u16 *, s32))  /* a cell's head into its texture */
+#define x012_ts_open        CALLF(TS_AT_OPEN, void, (TS *))        /* the round's list, the window, its elements */
+#endif
+
+/* X039's helpers, for X007 (x039.c, which defines TURN_STRIP_X039, has them as functions) */
+#ifndef TURN_STRIP_X039
+#define x039_ts_show        CALLF(TS_AT_SHOW, void, (TS *))        /* shown: opened when it isn't, scrolled, marked */
+#define x039_ts_select      CALLF(TS_AT_SELECT, void, (TS *, s32, s32))  /* op 0 none, 1 a unit, 2 the stepped place,
                                                                       3 closed */
-#define x012_ts_step        CALLF(0x06078648, s32, (TS *, s32))    /* a step (Z 1, X -1), the marker glided; the unit */
+#define x039_ts_step        CALLF(TS_AT_STEP, s32, (TS *, s32))    /* a step (Z 1, X -1), the marker glided; the unit */
+#endif
+
+#if defined(TURN_STRIP_X012) || defined(TURN_STRIP_X039)
+/* a mark's four corners (screen pixels x0..x1, y0..y1) into its command (X003 queues type 3 as it stands) */
+static inline __attribute__((always_inline)) void ts_quad(u8 *e, s32 x0, s32 y0, s32 x1, s32 y1)
+{
+    s16 *c = (s16 *)(e + 28);
+    if (!e)
+        return;
+    x0 -= 160;
+    x1 -= 160;
+    y0 -= 120;
+    y1 -= 120;
+    c[0] = x0;
+    c[1] = y0;
+    c[2] = x1;
+    c[3] = y0;
+    c[4] = x1;
+    c[5] = y1;
+    c[6] = x0;
+    c[7] = y1;
+}
 #endif
 
 #endif
