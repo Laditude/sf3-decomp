@@ -178,6 +178,7 @@ STEP_PAIRS = {
         q='as S1\'s: S2\'s ending film (scene 6) plays in phase 1; S2\'s "B30" of the chrono (battle 36, the Ruins) is not on '
           'the story\'s way and is not played'),
 }
+OFF_WAY = {('S1', 35), ('S2', 36)}                   # the chrono's S1 and S2 "B30" (NOT_PLAYED): no stretch's battle
 NOT_PLAYED = ('the chrono\'s three-front final battle (S1 BX, S2 BX, S3 B30 as one sync battle): the BX battles are new '
               'battles not built; phase 1 plays S3\'s B30 and B31 as S3 does', 'S1\'s "B30" of the chrono (battle 35, unused '
               'battles of S1\'s disc) and S2\'s (battle 36): not on the story\'s way')
@@ -287,11 +288,20 @@ def build(rows):
         entry, ev = check(a, blocks)
         sw = dict(seq=len(out), out=a['out'], frm=a['move'][0], to=a['move'][1], entry=entry, key=a['key'], why=a['why'],
                   evidence=ev, phase2=a.get('phase2'), phase3=a.get('phase3'), q=a.get('q'), handover=why_from,
-                  steps=list(steps_since), notes=list(pending_notes))
+                  steps=list(steps_since), notes=list(pending_notes),
+                  battles=[b for d, b in battles_since if d == a['out'] and (d, b) not in OFF_WAY])
         out.append(sw)
-        steps_since.clear(); pending_notes.clear()
+        steps_since.clear(); pending_notes.clear(); battles_since.clear()
 
-    steps_since = []
+    # a battle step's battle: the first Battle row of its scenario after the step (the sheet puts it right after)
+    step_battle, last_step = {}, None
+    for x in rows:
+        if x['type'] == 'Step': last_step = x
+        elif x['type'] in ('Hand-over', 'Section'): last_step = None
+        elif x['type'] == 'Battle' and last_step is not None and re.search(r': B\d+', last_step['text']) \
+                and x['disc'] == 'S' + re.match(r'Scenario (\d)', last_step['text']).group(1):
+            step_battle.setdefault(last_step['r'], x['scene']); last_step = None
+    steps_since, battles_since = [], []
     for x in order:
         if x['type'] == 'Note':
             pending_notes.append(x['text']); continue
@@ -303,6 +313,7 @@ def build(rows):
                 if pair in STEP_PAIRS: add(STEP_PAIRS[pair], why_from=f'(steps: {cur} {prev_step} then {disc} {name})')
             cur, prev_step = disc, name
             steps_since.append(f'{disc} {name}' + (' [sync battle]' if m.group(4) else ''))
+            if x['r'] in step_battle: battles_since.append((disc, step_battle[x['r']]))
             continue
         body = re.sub(r'^HAND-OVER to [^:]*: ', '', x['text']).strip('<> ')
         a = next((a for a in ANCHORS if body.startswith(a['key'])), None)
@@ -345,10 +356,11 @@ def write_json(t, path):
     sws = []
     for s in t['switches']:
         sws.append(dict(seq=s['seq'], out=s['out'], bank_out=BANK[s['out']], **{'from': s['frm']},
-                        to=s['to'] if s['to'] != ANY else 'any', into=s['into'], bank_into=BANK[s['into']],
+                        to=s['to'] if s['to'] != ANY else 'any', entry=s['entry'], into=s['into'], bank_into=BANK[s['into']],
                         target=s['target'], at=list(s['at']) if s['at'] and s['at'][1] is not None else
                         ([s['at'][0], None] if s['at'] else None),
-                        after=s['seq'] if s['seq'] else 0, **{k: True for k in ('phase2', 'phase3') if s.get(k)}))
+                        after=s['seq'] if s['seq'] else 0, battles=s['battles'],
+                        **{k: True for k in ('phase2', 'phase3') if s.get(k)}))
     j = dict(format=1, about='The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 '
                              'and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono '
                              'screenplay; docs/SYNC_BATTLES.md "Phase 1"). Each switch: the move in bank_out (from -> to, '

@@ -68,6 +68,7 @@
    "bank_out": 2,
    "from": 47,
    "to": 48,
+   "entry": 14,
    "into": "S1",
    "bank_into": 1,
    "target": "new game",
@@ -75,7 +76,10 @@
     38,
     1
    ],
-   "after": 0
+   "after": 0,
+   "battles": [
+    7
+   ]
   },
   {
    "seq": 1,
@@ -83,6 +87,7 @@
    "bank_out": 1,
    "from": 41,
    "to": 43,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -90,7 +95,8 @@
     48,
     14
    ],
-   "after": 1
+   "after": 1,
+   "battles": []
   },
   {
    "seq": 2,
@@ -98,6 +104,7 @@
    "bank_out": 2,
    "from": 48,
    "to": 49,
+   "entry": 16,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -106,6 +113,7 @@
     1
    ],
    "after": 2,
+   "battles": [],
    "phase2": true
   },
   {
@@ -114,6 +122,7 @@
    "bank_out": 1,
    "from": 54,
    "to": 8,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -121,7 +130,10 @@
     49,
     16
    ],
-   "after": 3
+   "after": 3,
+   "battles": [
+    7
+   ]
   },
   {
    "seq": 4,
@@ -129,6 +141,7 @@
    "bank_out": 2,
    "from": 51,
    "to": 49,
+   "entry": 13,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -136,7 +149,8 @@
     8,
     1
    ],
-   "after": 4
+   "after": 4,
+   "battles": []
   },
   {
    "seq": 5,
@@ -144,6 +158,7 @@
    "bank_out": 1,
    "from": 58,
    "to": 9,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -151,7 +166,10 @@
     49,
     13
    ],
-   "after": 5
+   "after": 5,
+   "battles": [
+    8
+   ]
   },
   {
    "seq": 6,
@@ -159,6 +177,7 @@
    "bank_out": 2,
    "from": 9,
    "to": 77,
+   "entry": 1,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -166,7 +185,11 @@
     9,
     1
    ],
-   "after": 6
+   "after": 6,
+   "battles": [
+    8,
+    9
+   ]
   },
   {
    "seq": 7,
@@ -174,6 +197,7 @@
    "bank_out": 1,
    "from": 102,
    "to": 12,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -181,7 +205,12 @@
     77,
     1
    ],
-   "after": 7
+   "after": 7,
+   "battles": [
+    9,
+    10,
+    11
+   ]
   },
   {
    "seq": 8,
@@ -189,6 +218,7 @@
    "bank_out": 2,
    "from": 10,
    "to": 83,
+   "entry": 1,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -197,6 +227,9 @@
     1
    ],
    "after": 8,
+   "battles": [
+    10
+   ],
    "phase2": true
   },
   {
@@ -205,6 +238,7 @@
    "bank_out": 1,
    "from": 12,
    "to": 70,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -212,7 +246,8 @@
     83,
     1
    ],
-   "after": 9
+   "after": 9,
+   "battles": []
   },
   {
    "seq": 10,
@@ -220,6 +255,7 @@
    "bank_out": 2,
    "from": 83,
    "to": 11,
+   "entry": 1,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -228,6 +264,7 @@
     1
    ],
    "after": 10,
+   "battles": [],
    "phase2": true
   },
   {
@@ -236,6 +273,7 @@
    "bank_out": 1,
    "from": 13,
    "to": 71,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -243,7 +281,8 @@
     11,
     1
    ],
-   "after": 11
+   "after": 11,
+   "battles": []
   },
   {
    "seq": 12,
@@ -251,6 +290,7 @@
    "bank_out": 2,
    "from": 11,
    "to": 83,
+   "entry": 2,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -258,7 +298,8 @@
     71,
     1
    ],
-   "after": 12
+   "after": 12,
+   "battles": []
   },
   {
    "seq": 13,
@@ -266,6 +307,7 @@
    "bank_out": 1,
    "from": 71,
    "to": 110,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -273,7 +315,11 @@
     83,
     2
    ],
-   "after": 13
+   "after": 13,
+   "battles": [
+    12,
+    13
+   ]
   },
   {
    "seq": 14,
@@ -281,6 +327,7 @@
    "bank_out": 2,
    "from": 97,
    "to": 13,
+   "entry": 1,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -288,7 +335,10 @@
     110,
     1
    ],
-   "after": 14
+   "after": 14,
+   "battles": [
+    12
+   ]
   },
   {
    "seq": 15,
@@ -296,6 +346,7 @@
    "bank_out": 1,
    "from": 72,
    "to": 89,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -303,7 +354,10 @@
     13,
     1
    ],
-   "after": 15
+   "after": 15,
+   "battles": [
+    15
+   ]
   },
   {
    "seq": 16,
@@ -311,6 +365,7 @@
    "bank_out": 2,
    "from": 90,
    "to": 92,
+   "entry": 0,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -318,7 +373,11 @@
     89,
     1
    ],
-   "after": 16
+   "after": 16,
+   "battles": [
+    13,
+    14
+   ]
   },
   {
    "seq": 17,
@@ -326,6 +385,7 @@
    "bank_out": 1,
    "from": 17,
    "to": 92,
+   "entry": 4,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -333,7 +393,11 @@
     92,
     0
    ],
-   "after": 17
+   "after": 17,
+   "battles": [
+    16,
+    17
+   ]
   },
   {
    "seq": 18,
@@ -341,6 +405,7 @@
    "bank_out": 2,
    "from": 15,
    "to": 102,
+   "entry": 1,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -348,7 +413,10 @@
     92,
     4
    ],
-   "after": 18
+   "after": 18,
+   "battles": [
+    15
+   ]
   },
   {
    "seq": 19,
@@ -356,6 +424,7 @@
    "bank_out": 1,
    "from": 97,
    "to": 128,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -364,6 +433,11 @@
     1
    ],
    "after": 19,
+   "battles": [
+    18,
+    19,
+    20
+   ],
    "phase2": true,
    "phase3": true
   },
@@ -373,6 +447,7 @@
    "bank_out": 2,
    "from": 113,
    "to": 114,
+   "entry": 0,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -380,7 +455,12 @@
     128,
     1
    ],
-   "after": 20
+   "after": 20,
+   "battles": [
+    16,
+    17,
+    18
+   ]
   },
   {
    "seq": 21,
@@ -388,6 +468,7 @@
    "bank_out": 1,
    "from": 21,
    "to": 130,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -395,7 +476,10 @@
     114,
     0
    ],
-   "after": 21
+   "after": 21,
+   "battles": [
+    21
+   ]
   },
   {
    "seq": 22,
@@ -403,6 +487,7 @@
    "bank_out": 2,
    "from": 21,
    "to": 129,
+   "entry": 1,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -410,7 +495,12 @@
     130,
     1
    ],
-   "after": 22
+   "after": 22,
+   "battles": [
+    19,
+    20,
+    21
+   ]
   },
   {
    "seq": 23,
@@ -418,6 +508,7 @@
    "bank_out": 1,
    "from": 24,
    "to": 113,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -425,7 +516,12 @@
     129,
     1
    ],
-   "after": 23
+   "after": 23,
+   "battles": [
+    22,
+    23,
+    24
+   ]
   },
   {
    "seq": 24,
@@ -433,6 +529,7 @@
    "bank_out": 2,
    "from": 134,
    "to": 136,
+   "entry": 1,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -440,7 +537,12 @@
     113,
     1
    ],
-   "after": 24
+   "after": 24,
+   "battles": [
+    22,
+    23,
+    24
+   ]
   },
   {
    "seq": 25,
@@ -448,6 +550,7 @@
    "bank_out": 1,
    "from": 26,
    "to": 136,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -455,7 +558,11 @@
     136,
     1
    ],
-   "after": 25
+   "after": 25,
+   "battles": [
+    25,
+    26
+   ]
   },
   {
    "seq": 26,
@@ -463,6 +570,7 @@
    "bank_out": 2,
    "from": 162,
    "to": 161,
+   "entry": 4,
    "into": "S3",
    "bank_into": 0,
    "target": "new game",
@@ -470,7 +578,10 @@
     43,
     4
    ],
-   "after": 26
+   "after": 26,
+   "battles": [
+    26
+   ]
   },
   {
    "seq": 27,
@@ -478,6 +589,7 @@
    "bank_out": 0,
    "from": 47,
    "to": 55,
+   "entry": 4,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -485,7 +597,10 @@
     136,
     1
    ],
-   "after": 27
+   "after": 27,
+   "battles": [
+    4
+   ]
   },
   {
    "seq": 28,
@@ -493,6 +608,7 @@
    "bank_out": 1,
    "from": 134,
    "to": 28,
+   "entry": 1,
    "into": "S3",
    "bank_into": 0,
    "target": "resume",
@@ -501,6 +617,9 @@
     4
    ],
    "after": 28,
+   "battles": [
+    27
+   ],
    "phase2": true
   },
   {
@@ -509,6 +628,7 @@
    "bank_out": 0,
    "from": 126,
    "to": 53,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -516,7 +636,12 @@
     161,
     4
    ],
-   "after": 29
+   "after": 29,
+   "battles": [
+    5,
+    6,
+    7
+   ]
   },
   {
    "seq": 30,
@@ -524,6 +649,7 @@
    "bank_out": 2,
    "from": 156,
    "to": 160,
+   "entry": 5,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -531,7 +657,10 @@
     28,
     1
    ],
-   "after": 30
+   "after": 30,
+   "battles": [
+    28
+   ]
   },
   {
    "seq": 31,
@@ -539,6 +668,7 @@
    "bank_out": 1,
    "from": 29,
    "to": 148,
+   "entry": 1,
    "into": "S3",
    "bank_into": 0,
    "target": "resume",
@@ -546,7 +676,11 @@
     53,
     1
    ],
-   "after": 31
+   "after": 31,
+   "battles": [
+    28,
+    29
+   ]
   },
   {
    "seq": 32,
@@ -554,6 +688,7 @@
    "bank_out": 0,
    "from": 129,
    "to": 56,
+   "entry": 4,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -561,7 +696,11 @@
     160,
     5
    ],
-   "after": 32
+   "after": 32,
+   "battles": [
+    8,
+    9
+   ]
   },
   {
    "seq": 33,
@@ -569,6 +708,7 @@
    "bank_out": 2,
    "from": 167,
    "to": 172,
+   "entry": 3,
    "into": "S3",
    "bank_into": 0,
    "target": "resume",
@@ -576,7 +716,11 @@
     56,
     4
    ],
-   "after": 33
+   "after": 33,
+   "battles": [
+    29,
+    30
+   ]
   },
   {
    "seq": 34,
@@ -584,6 +728,7 @@
    "bank_out": 0,
    "from": 131,
    "to": 70,
+   "entry": 1,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -591,7 +736,11 @@
     148,
     1
    ],
-   "after": 34
+   "after": 34,
+   "battles": [
+    10,
+    11
+   ]
   },
   {
    "seq": 35,
@@ -599,6 +748,7 @@
    "bank_out": 1,
    "from": 121,
    "to": 150,
+   "entry": 3,
    "into": "S3",
    "bank_into": 0,
    "target": "resume",
@@ -606,7 +756,11 @@
     70,
     1
    ],
-   "after": 35
+   "after": 35,
+   "battles": [
+    30,
+    31
+   ]
   },
   {
    "seq": 36,
@@ -614,6 +768,7 @@
    "bank_out": 0,
    "from": 135,
    "to": 65,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -621,7 +776,11 @@
     172,
     3
    ],
-   "after": 36
+   "after": 36,
+   "battles": [
+    13,
+    14
+   ]
   },
   {
    "seq": 37,
@@ -629,6 +788,7 @@
    "bank_out": 2,
    "from": 175,
    "to": "any",
+   "entry": null,
    "into": "S3",
    "bank_into": 0,
    "target": "resume",
@@ -636,7 +796,11 @@
     65,
     1
    ],
-   "after": 37
+   "after": 37,
+   "battles": [
+    31,
+    32
+   ]
   },
   {
    "seq": 38,
@@ -644,6 +808,7 @@
    "bank_out": 0,
    "from": 137,
    "to": 71,
+   "entry": 4,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -651,7 +816,11 @@
     150,
     3
    ],
-   "after": 38
+   "after": 38,
+   "battles": [
+    15,
+    16
+   ]
   },
   {
    "seq": 39,
@@ -659,6 +828,7 @@
    "bank_out": 1,
    "from": 150,
    "to": 122,
+   "entry": 1,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -666,7 +836,10 @@
     "any",
     null
    ],
-   "after": 39
+   "after": 39,
+   "battles": [
+    32
+   ]
   },
   {
    "seq": 40,
@@ -674,6 +847,7 @@
    "bank_out": 2,
    "from": 179,
    "to": 184,
+   "entry": 1,
    "into": "S1",
    "bank_into": 1,
    "target": "resume",
@@ -681,7 +855,8 @@
     122,
     1
    ],
-   "after": 40
+   "after": 40,
+   "battles": []
   },
   {
    "seq": 41,
@@ -689,6 +864,7 @@
    "bank_out": 1,
    "from": 122,
    "to": 4,
+   "entry": 3,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -696,7 +872,11 @@
     184,
     1
    ],
-   "after": 41
+   "after": 41,
+   "battles": [
+    33,
+    34
+   ]
   },
   {
    "seq": 42,
@@ -704,6 +884,7 @@
    "bank_out": 2,
    "from": 194,
    "to": 4,
+   "entry": 9,
    "into": "S3",
    "bank_into": 0,
    "target": "resume",
@@ -711,7 +892,11 @@
     71,
     4
    ],
-   "after": 42
+   "after": 42,
+   "battles": [
+    34,
+    35
+   ]
   }
  ]
 }

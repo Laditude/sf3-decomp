@@ -1,0 +1,395 @@
+"""The Synchronology's scripted chronological run (docs/SYNC_BATTLES.md "Phase 1"): an AI-led run of the all-in-one
+Definitive built with the Synchronology (banks_build.py BANKS_SYNC=1) through the switch table, checking every switch.
+
+    python -I emu/sync_run.py IMAGE OUT_DIR --layer-map BANKS_MAP_H [--table JSON] [--frames 2000000] [--ai 5000]
+                              [--control 300] [--stuck 6000] [--states] [--from STATE --done N]
+
+IMAGE: the image prefix (IMAGE.cue); --layer-map: the image's layer map (its build's banks/layer/ALL/banks_map.h: the
+campaign block's address, BANKSYM_bank_campaign). Power-on, Start at the title, the Campaign select's Synchronology (the
+top entry), Gabriel's room (B taps, Start for the name entry's Done, No to the debug-mode questions), the cut's new game.
+Then, as emu/story_run.py plays a scenario:
+- cutscenes and dialogue: confirm tapped every 40 frames;
+- battles (the scene row's battle id, game state +0x18): the player's units on AI (record +0x96); after --ai frames
+  without the battle ending, every enemy on the field drops to 0 HP (a forced win);
+- when the player has control (the field menu opened on a confirm tap, no new message for --control frames) or nothing
+  moves for --stuck frames, the next switch of the table guides the run (debug aids, as story_run's forced moves, each
+  logged): its stretch's battles not played yet first (a forced move to the battle's row), then its scene (`from`),
+  then its move (`to`, through one of the scene's own warps rewritten, else X002's mode 999), so the layer sees the move.
+At every switch (a done bit of the campaign block set) it checks, against the table and the campaign block as the
+frame before the switch left it: which switch fired (the order), the bank entered, its scene and entry (its resume
+point, or its new game's start), the leaving bank's resume point (the move's target), the controlled force, leader and
+scenario bytes, the gold (the entering force's own store, or its new game's), the leaving force's gold saved, the story
+flags (the entering bank's own slot, the shared flags carried), the leaving bank's flags saved, the entering force's
+members (as it left them; a first entry: its new game's members joined). Writes OUT_DIR/sync_run.md (each switch: frame,
+how it was reached, the checks) and a log; --states: a state after every switch (OUT_DIR/states), --from STATE --done N
+goes on from one (N switches done). The run stops at a fault, at a failed check, or when no switch comes for --give-up
+frames; the report says how far it got and the first failure."""
+import os, sys, re, json, struct, hashlib, argparse, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+from campsel_nav import CampselNav, CHOICE                 # noqa: E402
+import crash_handlers                                       # noqa: E402
+
+GSP, TABLE, FLAGS, MSG = 0x0602A054, 0x06030260, 0x06030FA0, 0x06023B04
+CHARS, MONS, FIELD_MENU, FIELD = 0x06033BE0, 0x0602BAA0, 0x060304BB, 0x0602A06C
+CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)]
+CAMPSEL_ACT_SYNC = 0x14
+FORCE = {0: 3, 1: 1, 2: 2}                                   # each bank's force (its file's first entry)
+FIRST = {0: (7, 3, 3), 1: (0, 1, 1), 2: (20, 2, 2)}          # its first leader, scenario, force
+NEW_GAME_JOINS = {0: (7, 31, 32, 40, 42), 1: (0,), 2: (20,)}
+NG_GOLD = 500
+DREAM_Q = (0x96F, 0x99F)                                     # Gabriel's debug-mode questions: answer No (story_run)
+# the campaign block (banks.h BankCampaign without OPT_BANK_BATTLES, 2,636 bytes)
+C_BANK, C_MODE, C_GAME, C_RESUME, C_DONE, C_BIND, C_STORY, C_STORE = 1, 2, 4, 20, 36, 52, 60, 1596
+
+
+def campaign_addr(path):
+    m = re.search(r'BANKSYM_bank_campaign\s+0x([0-9A-Fa-f]+)', open(path, encoding='utf-8').read())
+    if not m: sys.exit(f'{path}: no BANKSYM_bank_campaign')
+    return int(m.group(1), 16)
+
+
+def bits(bs):
+    return [8 * i + k for i, b in enumerate(bs) for k in range(8) if b >> k & 1]
+
+
+class Snap:
+    """what the checks need of one frame"""
+    def __init__(self, h, camp):
+        self.cb = h.read(camp, 2636)
+        g = h.r32(GSP)
+        self.ok = 0x06000000 <= g < 0x06100000
+        self.gs = h.read(g, 0x120) if self.ok else bytes(0x120)
+        self.flags = h.read(FLAGS, 0x200)
+        self.bank = self.cb[C_BANK]
+        self.done = bits(self.cb[C_DONE:C_DONE + 16])
+        self.scene = struct.unpack_from('>HH', self.gs, 0x10)
+        self.gold = struct.unpack_from('>I', self.gs, 0x0C)[0]
+
+    def story(self):                                         # flags 0x400-0xFFF: bytes 0x80-0x1FF
+        return self.flags[0x80:0x200]
+
+    def slot(self, b):
+        return self.cb[C_STORY + 384 * b:C_STORY + 384 * (b + 1)]
+
+    def store(self, s):
+        return struct.unpack_from('>I', self.cb, C_STORE + 260 * s)[0]
+
+    def resume(self, b):
+        s1, e = struct.unpack_from('>HH', self.cb, C_RESUME + 4 * b)
+        return (s1 - 1, e) if s1 else None
+
+    def game(self, b):
+        return tuple(self.cb[C_GAME + 4 * b:C_GAME + 4 * b + 3])
+
+    def members(self, force):
+        return sorted(k for k in range(60) if ((self.flags[k // 2] >> (4 if k & 1 else 0)) & 7) == force)
+
+
+def shared_mask(flags):
+    m = bytearray(384)
+    for f in flags:
+        f = int(f, 16) - 0x400
+        m[f >> 3] |= 1 << (f & 7)
+    return bytes(m)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('image'); ap.add_argument('out')
+    ap.add_argument('--layer-map', required=True)
+    ap.add_argument('--table', default=os.path.join(ROOT, 'data', 'sync', 'phase1_switches.json'))
+    ap.add_argument('--frames', type=int, default=2000000)
+    ap.add_argument('--ai', type=int, default=5000, help='frames of a battle before a forced win')
+    ap.add_argument('--control', type=int, default=300, help='frames of player control before the guide moves on')
+    ap.add_argument('--stuck', type=int, default=6000, help='frames with nothing new before the guide moves on')
+    ap.add_argument('--give-up', type=int, default=150000, help='frames without a switch before the run stops')
+    ap.add_argument('--states', action='store_true')
+    ap.add_argument('--from', dest='start', help='a state to go on from (--done: the switches done in it)')
+    ap.add_argument('--done', type=int, default=0)
+    ap.add_argument('--cart', choices=('none', '4mb'), default='none')
+    ap.add_argument('--bypass-select', action='store_true', help='SYNTHETIC: the Campaign select\'s list skipped (the title\'s '
+                    'call of it made to return "chosen", the choice byte written): the 23 Nov all-in-one images\' list takes '
+                    'no choice')
+    ap.add_argument('--mechanics', type=int, metavar='DOWNS', help='a check of the run itself on an all-in-one image without '
+                    'the Synchronology: that many DOWN on the Campaign select (1: Scenario 2), the scenario\'s own game, no '
+                    'switch expected (the guide still moves toward the first switch)')
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    from libretro_host import Host, PAD, POKE_CORE
+    table = json.load(open(a.table, encoding='utf-8'))
+    sws = table['switches']
+    shared = shared_mask(table['shared_flags'])
+    camp = campaign_addr(a.layer_map)
+    log = open(os.path.join(a.out, 'sync_run.log'), 'a' if a.start else 'w', encoding='utf-8')
+
+    def say(t):
+        print(t, flush=True); log.write(t + '\n'); log.flush()
+    bram = tempfile.mkdtemp(prefix='bram_', dir=os.environ.get('TMP'))
+    h = Host(core=POKE_CORE, saves=bram, options={'beetle_saturn_cart': {'none': 'None', '4mb': 'Extended RAM (4MB)'}[a.cart]})
+    h.load_game(a.image + '.cue')
+    f = 0
+
+    def gs(): return h.r32(GSP)
+
+    def scene():
+        g = gs()
+        return (h.r16(g + 0x10), h.r16(g + 0x12)) if 0x06000000 <= g < 0x06100000 else (None, None)
+
+    def battle_id():
+        """the battle id of the scene's row in the active bank's table (X002 reads its rows through 0x06030260: +4)"""
+        t, sc = h.r32(TABLE), scene()[0]
+        return h.r16(t + 16 * sc + 4) if sc is not None and sc < 0x1C0 and 0x06000000 <= t < 0x06100000 else 0
+
+    def pc():
+        from state_patch import offsets
+        st = h.state_bytes()
+        if st[:7] == b'RASTATE':
+            p = 8
+            while p + 8 <= len(st):
+                t_, ln = st[p:p + 4], struct.unpack('<I', st[p + 4:p + 8])[0]
+                if t_ == b'MEM ': st = st[p + 8:p + 8 + ln]; break
+                p += 8 + ((ln + 7) & ~7)
+        o = offsets(st); ad, n = o[('SH2-M', 'PC')]
+        return struct.unpack_from('<I', st, ad)[0]
+
+    def step(buttons):
+        nonlocal f
+        m = h.r32(MSG)
+        if buttons == {PAD['B']} and m in DREAM_Q: buttons = {PAD['A']}      # No (Saturn B) at Gabriel's debug questions
+        h.buttons = buttons; h.run(1); f += 1
+
+    def bypass(choice):
+        """--bypass-select (SYNTHETIC): the title scene's call of the Campaign select's overlay (X1OPMOV: the pool word
+        0x06078000 loaded into rN, the overlay's load, then `jsr @rN`) replaced by `mov #1,r0` (the list's "chosen"), and
+        the choice byte written as the list writes it; the title's Start then goes to Gabriel's room with that choice"""
+        base = 0x0605E000
+        d = h.read(base, 0xA000)
+        pools = [base + o for o in range(0, len(d) - 3, 2) if struct.unpack_from('>I', d, o)[0] == 0x06078000]
+        for o in range(0, len(d) - 1, 2):
+            w = struct.unpack_from('>H', d, o)[0]
+            if w >> 12 != 0xD or ((base + o) & ~3) + 4 + (w & 0xFF) * 4 not in pools: continue
+            rn = (w >> 8) & 15
+            for k in range(o + 2, min(o + 24, len(d) - 1), 2):
+                if struct.unpack_from('>H', d, k)[0] == 0x400B | rn << 8:
+                    h.write(base + k, b'\xE0\x01')
+                    h.write(CHOICE, bytes([choice]))
+                    return f'jsr @r{rn} at {base + k:08X} -> mov #1,r0; choice byte {choice:#x}', base + k, rn
+        return None
+
+    report = []                                              # (switch, frame, how, [(check, ok, got, want)])
+    first_fail = [None]
+    # ---- boot: the title, the Campaign select's Synchronology, Gabriel's room, the cut's new game ----------------------
+    if a.start:
+        h.load_state(open(a.start, 'rb').read()); h.run(1)
+        say(f'# from {a.start}: {a.done} switches done')
+    else:
+        nav = CampselNav(a.mechanics or 0)                   # the cursor starts on the first open bank entry: the top
+        want_mode, want_bank = (0, {0: 1, 1: 2, 2: 0}[a.mechanics]) if a.mechanics is not None else (1, table["start"]["bank"])
+        choice = 0x10 + want_bank if a.mechanics is not None else CAMPSEL_ACT_SYNC
+        started, bypassed = None, None
+        while f < 40000:
+            sc, en = scene()
+            b = set()
+            if a.bypass_select and (sc, en) == (0, 1) and (bypassed is None or h.r16(bypassed[1]) == 0x400B | bypassed[2] << 8):
+                got = bypass(choice)                         # (again whenever the title's code is loaded afresh)
+                if got:
+                    if bypassed is None: say(f'# frame {f}: the list bypassed (SYNTHETIC): {got[0]}')
+                    bypassed, nav.chosen = got, nav.chosen or f
+            if sc not in (None, 1) and f > 900 and f % 120 in range(60, 64) and nav.chosen is None: b = {PAD['START']}
+            if nav.chosen is not None and sc is not None:
+                b = {PAD['B']} if f % 20 in range(10, 13) else set()
+                if sc == 1 and f % 120 in range(80, 84): b = {PAD['START']}      # the name entry's Done
+                if bypassed and sc == 0: b = {PAD['START']} if f % 120 in range(60, 64) else set()   # the title's Start
+            h.buttons = nav.buttons(h, b)
+            if h.buttons == {PAD['B']} and h.r32(MSG) in DREAM_Q: h.buttons = {PAD['A']}
+            h.run(1); f += 1
+            snap_bank = h.read(camp + C_BANK, 2)
+            if nav.chosen is not None and snap_bank[1] == want_mode and snap_bank[0] == want_bank and scene()[0] not in (None, 1):
+                started = f; break
+        say(f'# Synchronology: the choice byte {nav.choice if nav.choice is not None else h.read(CHOICE, 1)[0]:#x} (want '
+            f'{CAMPSEL_ACT_SYNC:#x}); the cut\'s new game at frame {started}: bank {h.read(camp + C_BANK, 1)[0]}, scene {scene()}')
+        if started is None:
+            say('FAIL: the cut\'s new game not reached'); report.append((None, f, 'boot', [('the cut\'s new game', False, scene(), 'start')]))
+            first_fail[0] = 'the cut\'s new game not reached'
+        else:
+            st = table['start']
+            for _ in range(3): step(set())
+            ok = (h.read(camp + C_BANK, 1)[0], scene()) == (st['bank'], (st['scene'], st['entry']))
+            report.append((None, started, 'the Campaign select', [('bank, scene, entry', ok, (h.read(camp + C_BANK, 1)[0], scene()),
+                                                                (st['bank'], (st['scene'], st['entry'])))]))
+            if not ok: first_fail[0] = 'the start'
+    # ---- the run -------------------------------------------------------------------------------------------------------
+    played = {0: set(), 1: set(), 2: set()}                  # battle rows played, by bank
+    left = {}                                                # bank -> its force's members when it was left
+    last, since, menu_at, msgs, in_battle, b_start, forced_win = None, 0, None, set(), False, 0, False
+    prev = Snap(h, camp)
+    last_switch_f, how, how_sw = f, 'by the game', 'by the game'
+    done = len(prev.done) if not a.start else a.done
+    if a.start and len(prev.done) != a.done: say(f'note: the state has {len(prev.done)} done bits, --done says {a.done}')
+    states = os.path.join(a.out, 'states')
+    if a.states: os.makedirs(states, exist_ok=True)
+
+    def goto(s, e):
+        """move to scene s entry e (story_run's goto: one of the field scene's own warps rewritten, else mode 999)"""
+        g = gs(); cur = h.r16(g + 0x10)
+        p = h.r32(0x0605E018)
+        if 0x0605E000 <= p < 0x06068000 and not h.r16(g + 0x18):
+            sec = None
+            for k in range(1000):
+                w = h.r32(p + 4 * k)
+                if w in (0x1FF, 0xFFFFFFFF): break
+                if (w >> 9) & 0x3F == 0: sec = w & 0x1FF; continue
+                if sec == cur:
+                    ex = (w >> 9) & 0x3F
+                    h.write(p + 4 * k, struct.pack('>I', e << 27 | 0xFFF << 15 | ex << 9 | s))
+                    h.write(h.r32(FIELD) + 4, struct.pack('>I', ex))
+                    return 'warp'
+        h.write(g + 0x10, struct.pack('>HH', s, e)); h.write(h.r32(FIELD) + 4, struct.pack('>I', 999))
+        return '999'
+
+    def enemies():
+        out = []
+        for i in range(0x80, 0xBC):
+            r = MONS + 0xB0 * i
+            if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] != 0 and h.r16(r + 0x82): out.append(r)
+        return out
+
+    def check_switch(sw, before, after):
+        out = []
+        def c(name, got, want): out.append((name, got == want, got, want))
+        into, frm = sw['bank_into'], sw['bank_out']
+        new = sw['target'] == 'new game'
+        c('the switch that fired (the order)', [d for d in after.done if d not in before.done], [sw['seq']])
+        c('the bank entered', after.bank, into)
+        want_at = tuple(sw['at']) if new else before.resume(into)
+        c('its scene and entry (' + ('its new game\'s start' if new else 'its resume point') + ')', after.scene, want_at)
+        r = after.resume(frm)
+        c('the leaving bank\'s resume point (the move\'s target)', r[0] if r else None,
+          r[0] if sw['to'] == 'any' and r else sw['to'])
+        c('force, leader, scenario', (after.gs[0x102], after.gs[0x100], after.gs[0x101]),
+          (FIRST[into][2], FIRST[into][0], FIRST[into][1]) if new else
+          (before.game(into)[2], before.game(into)[0], before.game(into)[1]))
+        c('the entering force\'s gold', after.gold, NG_GOLD if new else before.store(FORCE[into] - 1))
+        c('the leaving force\'s gold saved in its store', after.store(FORCE[frm] - 1), before.gold)
+        sh = lambda bs, m: bytes(x & y for x, y in zip(bs, m))
+        nsh = bytes(~x & 0xFF for x in shared)
+        want_story = bytes(384) if new else before.slot(into)
+        c('the entering bank\'s story flags (its slot; 0 on a first entry)', sh(after.story(), nsh), sh(want_story, nsh))
+        c('the shared flags carried', sh(after.story(), shared), sh(before.story(), shared))
+        c('the leaving bank\'s story flags saved (its slot)', sh(after.slot(frm), nsh), sh(before.story(), nsh))
+        mem = after.members(FORCE[into])
+        if new: c('its new game\'s members in its force', [k for k in NEW_GAME_JOINS[into] if k in mem], list(NEW_GAME_JOINS[into]))
+        else: c('the entering force\'s members (as it left them)', mem, left.get(into))
+        return out
+
+    def fmt(v):
+        if isinstance(v, (bytes, bytearray)):
+            return f'{len(bits(v))} flags set' if len(v) == 384 else v.hex()[:24]
+        return str(v)
+    stop = None
+    while f < a.frames and stop is None:
+        sc, en = scene()
+        cur = (sc, en)
+        if cur != last and sc is not None:
+            bid = battle_id()
+            say(f'frame {f}: bank {prev.bank} scene {sc} entry {en}' + (f' BATTLE {bid:#x}' if bid else '') + f' ({how})')
+            how = 'by the game'
+            last, since, menu_at, msgs = cur, 0, None, {h.r32(MSG)}
+            in_battle, b_start, forced_win = bool(bid), f, False
+            if bid: played[prev.bank].add(sc)
+        step({PAD['B']} if f % 40 in range(20, 24) else set())
+        snap = Snap(h, camp)
+        m = h.r32(MSG)
+        moved = m not in msgs or scene() != last
+        msgs.add(m)
+        since = 0 if moved else since + 1
+        if moved: menu_at = None
+        elif not in_battle and menu_at is None and h.read(FIELD_MENU, 1)[0]: menu_at = f
+        # a switch: a new done bit
+        if len(snap.done) != len(prev.done):
+            k = done
+            sw = sws[k] if k < len(sws) else None
+            if sw is None:
+                stop = f'a done bit past the table ({snap.done})'; break
+            for _ in range(2): step(set())                   # (the scene request's frame over)
+            after = Snap(h, camp)
+            left[sw['bank_out']] = prev.members(FORCE[sw['bank_out']])
+            checks = check_switch(sw, prev, after)
+            report.append((sw, f, how_sw, checks))
+            bad = [x for x in checks if not x[1]]
+            say(f'== switch {k + 1}/{len(sws)} ({sw["out"]} {sw["from"]} -> {sw["to"]}, into {sw["into"]}) at frame {f}, '
+                f'{how_sw}: ' + ('all checks ok' if not bad else 'FAIL: ' + '; '.join(f'{n}: {fmt(g)} (want {fmt(w)})' for n, _, g, w in bad)))
+            if bad and first_fail[0] is None: first_fail[0] = f'switch {k + 1}: ' + bad[0][0]
+            done += 1
+            last_switch_f = f
+            if a.states: h.save_state(os.path.join(states, f'switch_{k + 1:02d}.state'))
+            try: h.screenshot(os.path.join(a.out, f'switch_{k + 1:02d}.png'))
+            except Exception: pass
+            prev, how_sw = after, 'by the game'
+            if bad: stop = f'a failed check at switch {k + 1}'; break
+            continue
+        if snap.bank != prev.bank:
+            stop = f'the bank changed without a switch ({prev.bank} -> {snap.bank})'; break
+        prev = snap
+        if in_battle and f % 30 == 0:
+            for i in range(60):
+                r = CHARS + 0xB0 * i
+                if h.read(r, 1)[0] and h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0: h.write(r + 0x96, b'\x01')
+        if in_battle and not forced_win and f - b_start > a.ai and f % 300 == 0:
+            en_ = enemies()
+            if en_:
+                for r in en_: h.write(r + 0x82, b'\x00\x00')
+                forced_win = True; since = 0
+                say(f'  frame {f}: forced win ({len(en_)} enemies to 0 HP)')
+        if f % 600 == 0:
+            p = pc()
+            if any(lo <= p <= hi for lo, hi in CRASH + crash_handlers.handler_ranges(h.read)) or not (
+                    0x06000000 <= p < 0x06100000 or 0x02000000 <= p < 0x02800000 or 0x00200000 <= p < 0x00300000):
+                stop = f'a fault, PC {p:08X}'; h.screenshot(os.path.join(a.out, 'fault.png')); break
+        if f - last_switch_f > a.give_up:
+            stop = f'no switch for {a.give_up} frames'; break
+        control = menu_at is not None and f - menu_at > a.control
+        if not control and since <= a.stuck: continue
+        # the guide: the next switch's stretch, scene and move
+        due = sws[done] if done < len(sws) else None
+        if due is None: continue                             # past the last switch: S3 plays on
+        if due['bank_out'] != snap.bank:
+            stop = f'switch {done + 1} is due in bank {due["bank_out"]}, but bank {snap.bank} plays'; break
+        if in_battle and (since <= a.stuck or f - b_start < a.ai + a.stuck): continue   # (a battle: its forced win first)
+        for _ in range(90): step({PAD['A']} if _ % 30 in range(10, 14) else set())   # cancel: the field menu closed
+        for _ in range(60): step(set())
+        todo = [b for b in due.get('battles', []) if b not in played[snap.bank]]
+        if todo and scene()[0] != todo[0]:
+            how = f'forced move to battle row {todo[0]} (the stretch\'s)'; goto(todo[0], 0)
+        elif scene()[0] == due['from'] and due['to'] != 'any':
+            how = f'forced move {due["from"]} -> {due["to"]} (switch {done + 1}\'s move)'; how_sw = how
+            goto(due['to'], due.get('entry') if due.get('entry') is not None else 1)
+        elif scene()[0] == due['from']:
+            how = f'forced move {due["from"]} -> {due["from"] + 1 if due["from"] + 1 != scene()[0] else due["from"] - 1} (switch {done + 1}: any move)'
+            how_sw = how
+            goto(due['from'] + 1, 1)
+        else:
+            how = f'forced move to scene {due["from"]} (switch {done + 1}\'s scene)'; goto(due['from'], 1)
+        say(f'  frame {f}: {"control" if control else "stuck"} in scene {scene()}: {how}')
+        since, menu_at = 0, None
+    say(f'# the run ended at frame {f}: {done} of {len(sws)} switches; ' + (stop or 'the frame budget'))
+    with open(os.path.join(a.out, 'sync_run.md'), 'w', encoding='utf-8', newline='\n') as md:
+        md.write(f'# The Synchronology\'s scripted run ({os.path.basename(a.image)})\n\n')
+        md.write(f'{done} of {len(sws)} switches in {f} frames; ' + (f'stopped: {stop}' if stop else 'the frame budget ran out')
+                 + '; first failure: ' + (first_fail[0] or 'none') + '.\n\n')
+        md.write('| # | Switch | Frame | How | Checks |\n|---|---|---|---|---|\n')
+        for sw, fr, hw, checks in report:
+            name = f'{sw["seq"] + 1}: {sw["out"]} {sw["from"]} -> {sw["to"]} into {sw["into"]}' if sw else 'start'
+            bad = [x for x in checks if not x[1]]
+            md.write(f'| {sw["seq"] + 1 if sw else ""} | {name} | {fr} | {hw} | ' +
+                     (f'{len(checks)} ok' if not bad else 'FAIL: ' + '; '.join(f'{n}: {fmt(g)} (want {fmt(w)})' for n, _, g, w in bad))
+                     + ' |\n')
+    h.save_state(os.path.join(a.out, 'end.state'))
+    print('wrote', os.path.join(a.out, 'sync_run.md'))
+    sys.exit(0 if first_fail[0] is None and stop is None else 1)
+
+
+if __name__ == '__main__':
+    main()
