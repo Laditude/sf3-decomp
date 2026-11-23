@@ -71,7 +71,10 @@ def _add(deps, uses, name, stack, body):
     uses.setdefault(name, set()).update(ID_RE.findall(body))
 
 
-FUNC_RE = re.compile(r'(?:static\s+)?(?:inline|MON_INL|SPEC_INL)\b[^;{(]*?\b(\w+)\s*\(')
+# (23 Nov 2026) an attribute group right after `inline` (`static inline __attribute__((always_inline)) u32 f(...)`,
+# save_unified.h) is skipped: it was read as a function named __attribute__, so a switch tested in one such function's
+# body reached every C that writes __attribute__ (--pack-keep's option check then failed kept functions everywhere)
+FUNC_RE = re.compile(r'(?:static\s+)?(?:inline|MON_INL|SPEC_INL)\b(?:\s*__attribute__\s*\(\(.*?\)\))?[^;{(]*?\b(\w+)\s*\(')
 
 
 def header_names(root=DECOMP):
