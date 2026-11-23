@@ -128,6 +128,17 @@ def s3_save(a):
     from libretro_host import Host, PAD, POKE_CORE
     lines = []
     def say(t): lines.append(t); print(t, flush=True)
+    import ctypes as C
+    def bram(host):
+        L = host.lib
+        L.retro_get_memory_data.restype = C.c_void_p; L.retro_get_memory_size.restype = C.c_size_t
+        return L.retro_get_memory_data(0), L.retro_get_memory_size(0)
+    # a fresh power-on's formatted empty internal memory (for the cycle below), from a host of its own first
+    e = Host(core=POKE_CORE, options={'beetle_saturn_cart': CARTS[a.cart]}, saves=tempfile.mkdtemp(prefix='bram_', dir=os.environ.get('TMP')))
+    e.load_game(a.cue); e.run(30)
+    ep, epn = bram(e)
+    empty = C.string_at(ep, epn)
+    del e
     fname, rec = G.POINTS['early']
     stored, save = G.raw_records(os.path.join(G.WORK, 'incoming', 'saves_2026-11-02', fname))[rec]
     d = tempfile.mkdtemp(prefix='bram_', dir=os.environ.get('TMP'))
@@ -196,6 +207,13 @@ def s3_save(a):
     say(f'the real save ({fname} {rec}, scene {want}) continued: word {word:#x}, bank table {h.r32(TABLE):08X}')
     compare(lambda nm, ram, off, n: save[off:off + n], 'after Continue, RAM against the save')
     ok &= loaded is not None
+    # the internal memory emptied (SYNTHETIC: the template's one 24,344-byte original save leaves no room for a second file,
+    # and the unified build writes a new file, never over an original one): the core's backup RAM (libretro memory 0,
+    # 32 KB) given the formatted empty memory of a fresh power-on, while the loaded game stays in work RAM
+    hp, hn = bram(h)
+    en = len(empty)
+    if hn == en and hp: C.memmove(hp, empty, en)
+    say(f'SYNTHETIC: the internal memory emptied after the load ({en} bytes, a fresh power-on\'s)')
     # the cycle: save at the priest (the game resumes in his menu), power cycle, Continue
     settle(); shot('menu')
     press('DOWN', 20); press('B', 10)

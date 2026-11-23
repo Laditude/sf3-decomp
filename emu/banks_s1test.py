@@ -588,7 +588,9 @@ def save(a):
         if nav: h.buttons = nav.buttons(h, {PAD[x] for x in b}); h.run(1)
         else: run(1, b)
         w = where(h)
-        if w and w[0] not in NOT_S1 and w[1] == a.church:
+        # (--campsel, the all-in-one: a save read into another bank switches at the next scene, after Gabriel's lines, so
+        # the scene word is the church's while S3's table is still in)
+        if w and (w[0] not in NOT_S1 or nav is not None) and w[1] == a.church:
             loaded = f; break
     state(f'after Continue ({loaded} frames)'); shot('continued')
     gs = h.r32(GS)

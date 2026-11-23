@@ -96,6 +96,7 @@
 #ifndef BANK_ALL
 #define BANK_ALL            0
 #endif
+#define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))  /* until 1ST's load queue is empty */
 
 /* the resident buffer: the largest bank's resident part, whole sectors (S2's 4: section 8; the builder sets it to the
  * largest bank on the disc, Complete S1's 3) */
@@ -191,6 +192,9 @@ static void bank_directory(u32 dir)
     static u32 desc[3];                                    /* GFS keeps the descriptor's address */
     u32 busy;
     if (dir == bank_dir_now) return;
+#if BANK_ALL
+    s1st_load_wait();                                      /* (the reads queued before, a field's prefetch, done first) */
+#endif
     busy = LOAD_BUSY;                                      /* GFS with the loader busy (slots_forget) */
     LOAD_BUSY = 1;
     desc[0] = 0;
@@ -693,7 +697,10 @@ s32 bank_scene_request(void)
     /* (the all-in-one) a save read into another bank (bank_after_load) has its block, directory and swaps read here,
      * between scenes, as a new game's portal has: read in the file menu, the directory changed under the scene still
      * running (Gabriel's room loads S3's files by S3's ids) and under reads in flight (1ST's "CD READ ERROR!") */
-    if ((bank_block ? bank_block->bank : BANK_S3) != bank_campaign.bank) bank_load_block(bank_campaign.bank);
+    if ((bank_block ? bank_block->bank : BANK_S3) != bank_campaign.bank) {
+        bank_load_block(bank_campaign.bank);
+        PREFETCHED = -1;                                     /* X002's prefetch named the old bank's files */
+    }
 #endif
     if (bank_last >> 16 == bank_campaign.bank && (bank_last & 0xFFFF) != to)
         moved = bank_transition(bank_last & 0xFFFF, to);

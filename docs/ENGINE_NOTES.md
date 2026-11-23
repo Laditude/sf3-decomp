@@ -5262,3 +5262,24 @@ within the original's own timing spread. The tool, its rule and the per-file res
   clears the range again (frame 402-556); `x002_main`'s queue loads X039 at frames 868-1028 (all 29,404 bytes, equal to
   the file). No game code (1ST, X001, X002, the opening film's X009) touches the range before that, nothing written
   before the load is read after it, and no code runs in the range before it.
+## The all-in-one's directories, the title's X003 and the debug scene select (code + Beetle, 23 Nov 2026; `SCENARIO_BANKS.md` 17)
+
+- **GFS reads a subdirectory by its id and goes back through '..'.** 1ST `fs_dir_change` (0x06019914) opens the file of
+  that id in the registered table, checks the handle's directory flag (`fs_dir_table_read` 0x0601C7A8: -6 without 0x80)
+  and reads its records into the descriptor's table (`fs_dir_read_short` 0x0601C97C: 12-byte entries, at most the
+  descriptor's count, the last one's attribute bit 0 set); the table is registered again with 0x060199BC. The root at
+  boot comes from the CD block's own directory read; a subdirectory and the root read again through '..' (id 1 of a
+  subdirectory) are GFS's software parse of the ISO records: the same ids (every record counts, '.' and '..' are ids 0
+  and 1, CDDA2 too). The path tables are not read. The all-in-one's layer switches the table between the root (S3, 1,204
+  entries) and `S1` (1,456) / `S2` (1,512) in the 1,536 entries of BANK_DIR_HIGH (0x0020B800); its load slots are closed
+  after each change (a slot keeps a file open by id).
+- **At S3's title X003's window table holds the movie player's code.** X002's opening (export 71, `x002_opening`
+  0x0602D1D0) loads X009, the movie player, to 0x06037000 (file 0x1CC, 25,548 bytes, to 0x0603D3CC) over X003's upper
+  code and its variables; the title (X1OPMOV) reloads X003 (file 0x1C6, 20,012 bytes, to 0x0603B62C) but not the
+  variables past the file: the window table (0x0603BEC0, 12 x 56 bytes) and the pool showed X009's code (measured on the
+  all-in-one's image: X009's bytes from its offset 0x4EC0 at 0x0603BEC0), and the opening's task reset removed X003's
+  two drawing tasks. The title draws no X003 window, so the original never meets it; Gabriel's room resets the text
+  system first. A window opened at the title (the Campaign select) found every slot "in use" (x003_window 0), and its
+  first X003 call on that window (export 8, `x003_remove_rect`) followed garbage links: 1ST's address error report.
+  (The packed 1ST of these builds moves that report, 0x0601056C, to 0x060194A8: a PC there is a fault, not a CD read.)
+  The overlay now calls X003 export 0 (`x003_init`, 0x06036A70: the table, pool, cells and tasks reset) first.
