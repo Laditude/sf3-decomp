@@ -786,13 +786,44 @@ battle's state, then `python -I emu/pd_combat_test.py "Work/banks/images/pd/SF3 
 Special Battles (states of battle 1 and e.g. 4: the stage records differ), and read the result: combat scenes, faults, VDP1 lines,
 the end screenshot.
 
+**The names of the PD's spells 74-76 (22 Nov 2026, `BANK_PD_COMBAT`).** A spell's name is message 0x4D2 + spell, and S3's
+0x51C-0x51E there are the first items' names (the PD's own text has 77 names from 0x3C0, its items from 0x40D), so a cast of
+Demon Breath, Iom Beam or Poison Blow showed an item's name. Now:
+- *The text.* `port_scenes.py` (SOURCES['PD'] `spell_names`) puts the PD's three names (its messages 0x40A-0x40C, ids
+  1034-1036, from each bank's own copy: the player's disc, translated or not) into every PD bank at S3's **0x2D1-0x2D3**:
+  S3's debug labels of its scenes 30-32 (X018's debug scene select, 0x2B3 + scene), which have no PD counterpart (empty in
+  the Standalone's text: `shared_text.json`), which the PD's 30 scenes never reach and no other code reads. The same in the
+  port without `--standalone` (S3's labels BTL327-BTL329 there), so the Definitive's PD bank can carry them at the same ids.
+  The nine `_PT` banks grow 16-32 bytes (largest 39,772); nothing else in the port's output changes.
+- *The lookups.* banks.h `bank_spell_msg(sp)`: with `BANK_PD_COMBAT`, spells 74-76 are `BANK_PD_SPELL_MSG` (0x2D1) + spell - 74,
+  else 0x4D2 + spell; inline, used by X013's `x013_cast_message` (0x06083CAC: the banner, command 39, which is how all three
+  are cast: their rows' byte 3 is 1) and X003's text code 21 (`x003_expand` 0x060398B4: the spell in a message, the cast of a
+  byte-3-0 spell and level-up lines). The other sites (X008's panel, X011/X021's magic menus, X017's lists, X032) show
+  members' spells or only byte-3-0 ones, and no PD class or item has 74-76 (ENGINE_NOTES, the PD section); the same holds
+  for the descriptions (0x35C + spell, the items' 0x3A6 + item behind them), left as they are. Switch off: the
+  35 packed modules equal HEAD's (the night's `ident` build, by SHA-1); with the define `x013_cast_message` is 108 bytes
+  (84) and `x003_expand` 612 (592), room the PD build's relink has (X013 2,470 bytes free, X003 3,112). In the Definitive
+  the test becomes the active bank's, as `BANK_PD_COMBAT`'s.
+- *Found on the way: X019's monster rows.* The PD-made X019 had 11 rows wrong (0x7B-0x7F, 0x8C-0x8F, 0x91, 0x92: Iom,
+  Zeon, Darksol and others): the derived recipe's alignment took them from look-alike bytes of other rows, so those monsters
+  had S3's stats and no spells (Special Battle 8's Iom: none at record +0x24). The table has the same place and size on both
+  discs; `pd_base.py` CHOICES now moves rows 0x7B-0x92 from the PD's own place (all 212 rows the PD's).
+- *Proof* (23 Nov 2026, `Work/pdstand/proof_2026-11-23`, README): the image built by 9.7's steps (`Work/tmp/pdnames/
+  build_pdnames.sh`, every banks_build folder its own), no cartridge, from power-on to the member selection with the
+  labelled synthetic save of 9.4, then the hub's Yes. **SYNTHETIC step, labelled:** the hub's scene 4 replaced by 11 or 12
+  the frame it is written, so Special Battle 8 (Iom 0x7B, 0x7C, 0x7D) or 9 (Zeon 0x7E) loads instead of the first.
+  `emu/pd_combat_test.py --spells` (AI against AI) reads, per combat scene, X013's script (its banner command and message)
+  and the banner's text from X003's code buffer (0x0603C660) the frame X014's banner flag (0x06099E60) rises: 0x7C casts
+  Demon Breath seven times in 30,000 frames, message **0x2D1**, drawn "Demon Breath"; the party's Spark (row byte 3 = 0)
+  goes through text code 21: message 0x89E, drawn "Spark L4". Iom and Zeon never leave their cells (slot flag 0x0002) and
+  the AI party never reached them, so a **second SYNTHETIC step, labelled:** the two party units' cells (record +0x7C /
+  +0x7E) put within their range 1-3 at the battles' start: Iom casts Iom Beam, message **0x2D2**, drawn "Iom Beam"; Zeon
+  casts Poison Blow, message **0x2D3**, drawn "Poison Blow". No fault in any run. (The first image job showed none of this:
+  with X019's wrong rows Iom and 0x7C/0x7D had no spells.)
+
 **Left (phase 3):**
-- The names of spells 74-76: the text is by id 0x4D2 + spell (X013's cast message, X003's text code 0x15, the menus), and S3's ids
-  0x51C-0x51E are the first items' names; the PD's names (PD ids 1034-1036) are not in the merged bank (`shared_text.json` ends
-  the spell run at S3's 0x51B). A monster's cast shows an item's name until the bank has them at ids of their own and the
-  name lookups for spells above 73 use those.
-- The Definitive's PD content: spell rows 74-76 and the PD's barrier list (S3's 162, 166, 185, 187 against the PD's own
-  0xB9 = Yasha) by the active bank, as `BANK_PD_COMBAT` becomes a test of it.
+- The Definitive's PD content: spell rows 74-76, their names (`bank_spell_msg`) and the PD's barrier list (S3's 162, 166, 185,
+  187 against the PD's own 0xB9 = Yasha) by the active bank, as `BANK_PD_COMBAT` becomes a test of it.
 - The PD's own colours for its stages 4406-4409 (difference 33: S3's, decided).
 - A switch that rebuilds an effect block (S3's code at S3's layout) is not built for the PD (the 9 changed blocks' code is
   the PD's; building C over the other 60 needs the 16-byte variable shift re-pointed, `effects.py` over PD-made originals).

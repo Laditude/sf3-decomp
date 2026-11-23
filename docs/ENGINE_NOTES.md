@@ -4586,6 +4586,26 @@ The research reports named below (`*.md`) are in `Work/analysis/`.
   ("Innovandal", Jane's) at 0x20A, so its place names start at 0x20B (X003's text code 23 reads 0x20B at 0x06039BE6,
   its X032 too; its 30 scenes 0x20B-0x228). Its X008/X017/X025 words 0x0007C000 (S3 0x00004000) after 0x00078000 and
   0x0007A000 look like a third VDP1 buffer, not a redraw flag *(unproven)*.
+- (code + data, 22 Nov 2026; `PD_STANDALONE.md` 9.7) **The PD's spells 74-76 and their names.** On both discs a spell's
+  name is a message at a base + spell, with the items' names right behind the last spell (S3 0x4D2 + 74 = 0x51C, the
+  PD 0x3C0 + 77 = 0x40D): a spell id past the table names an item. The PD's three (Demon Breath, Iom Beam, Poison Blow;
+  its messages 0x40A-0x40C) have spell row byte 3 = 1, so their cast is a banner with the name alone: X013's
+  `x013_cast_message` (0x06083CAC) puts command 39 with the name's message in the script for X014 (0x060C8000, write
+  pointer 0x06087E74), and X014's `x014_banner` (0x0608A7C4, flag 0x06099E60 while it shows) prints it through X003's
+  `x003_print_msg`, which leaves the expanded codes in 0x0603C660. A byte-3 spell is never listed by X017
+  (`x017_spells_view`, `x017_page_magic` keep byte 3 = 0); X017's description line (`x017_page_desc`, part 1) takes the
+  k-th of all four spells instead (a mismatch when a byte-3 spell comes first), but its status pages are opened only
+  from X008's menu (members); the magic menus (X011, X021), X008's panel and X032 list members' spells. Who has them
+  (the PD's X019 rows +0x14: spell, level): 0x4C (74 L3; Special Battle 7, X1BTLP07 with 0x4B, 0x4D), 0x7B (74 L2,
+  75 L1), 0x7C and 0x7D (74 L1; Special Battle 8, X1BTLP08), 0x7E (37 L2, 76 L1; Special Battle 9, X1BTLP09, alone);
+  no class row (X033's 143, +42: 12 x {level, spell, level}) and no item row (+0x16, the weapon spells) names 74-76.
+  The Special Battles' placement tables: `*(*(0x0605E024))` (BATTLE_TABLES.md's P, its +0 a pointer to Q). The hub
+  (X1BTLPRE) starts scene 4 (Special Battle 1: game state +0x10 = 4, +0x14 = 0x17, the field's exit word 2) on both
+  of its paths; how the later battles are reached was not traced. Its 4 replaced by 11 in RAM (a test step) loads
+  Special Battle 8 whole: game state +0x18 = 0x23 (its row's battle), monsters 0x7B-0x7D, its stage. Iom (slot 12 of
+  X1BTLP08, at 9,15) and Zeon (slot 12 of X1BTLP09, 9,15) have slot flag 0x0002 (BATTLE_TABLES.md: they never leave
+  their cell and act from it), 0x7C walks in and breathes. (Beetle, 23 Nov 2026) The three banners as drawn, read from
+  X003's code buffer: "Demon Breath", "Iom Beam", "Poison Blow" (messages 0x2D1-0x2D3 in the Standalone's text).
 
 ## Each disc's file directory in RAM (states, 15 Nov 2026; the battle map painter's added maps)
 
