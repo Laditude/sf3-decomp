@@ -424,7 +424,7 @@ The user agreed on 22 Nov 2026 (round 19: "Sounds good") to one design for every
    characters: each character's fixed record of kept and battle bytes, everything static from the discs rebuilt on load.
    Uncompressed by default (round 22).
 3. **The carry-over is unity:** the whole force, every character, with the unified ids (round 21).
-4. **File names by game:** SF3DEF1/2/3_nn, SF3DEFS_nn (the Synchronology), SF3_PREM_nn, SF3CHAL.
+4. **File names by game:** SF3DEF1/2/3_nn, SF3DEFS_nn (the Synchronology), SF3_PREM_nn, SF3GLOBAL (was SF3CHAL; 23 Nov).
 5. **S3's new game** takes S1's characters from the S2 COMPLETE save when that S2 game imported an S1 save, and reads
    an S1 COMPLETE save only when it didn't (round 22, 1: two 421-block files don't fit together in internal memory).
 6. **The COMPLETE file as a save slot:** the next scenario's save menu offers it; saving there replaces it, nothing is
@@ -542,7 +542,7 @@ X032 opens files by name prefix only (`x032_list` 0x06088544 asks the backup lib
 | an S3 game | SF3DEF3_nn | 0xF331 | the Standalone S3; the Definitive's Scenario 3 |
 | the Synchronology | SF3DEFS_nn | 0xF331, the campaign block | the Definitive |
 | a Special Battle game | SF3_PREM_nn | 0xF332, the Definitive's sum | the PD Standalone; the Definitive's PD content |
-| Challenge Battles progress | SF3CHAL (one file) | its own | every Definitive build |
+| Options defaults and Challenge Battles progress | SF3GLOBAL (one file; was SF3CHAL) | its own | every Definitive build |
 | a Gaiden game | SF3DEFG_nn (kept for it) | with the Gaiden design | |
 
 No original disc lists a SF3DEF, SF3DEFS or SF3CHAL file. The original PD lists SF3_PREM files; the Definitive's sum
@@ -571,7 +571,23 @@ a build whose largest split battle has few units may take a smaller one (about 1
   coding (a bit for a zero byte).
 - **Where it waits** *(changed 23 Nov)*: in X039's free tail at run time, the cartridge's RAM not needed (§11.1.2, §11.5).
 
-#### 11.1.3 The Challenge file (SF3CHAL; unchanged)
+#### 11.1.3 The global file SF3GLOBAL (was the Challenge file SF3CHAL; changed 23 Nov 2026)
+
+The user, 23 Nov 2026: "since we have the small file for challenge battles planned, can we have another small save (or
+roll it into challenge battles) that reflects the options selected in the main menu Options section, which then serve
+as the defaults for any campaign started?"; on the proposal of one global file under a neutral name: "SF3GLOBAL would
+be sufficient". So one global file, **SF3GLOBAL**, shared by every Definitive build:
+- **The options block, always:** the values of the original options menu (X018 export 0, 0x060895C8; ENGINE_NOTES
+  "The options menu (X018) and the config bytes"): Message Speed (game state +0xFC), Message Shadow +0xF8, Window
+  Colour +0xF5, Brightness +0xF6, Transparence +0xF9, Sound +0xFD, Voice +0xFA, Auto Camera +0x11B, Battle Guide
+  +0x11D, Battle Message +0xFB, Battle Difficulty (flags 0x11C / 0x11D). The main menu's Options (the Campaign
+  select's Options entry) writes them; a new campaign's game state takes them in place of the hard-wired new-game
+  values. A campaign's own changes stay in its save (the open sheet rows: whether they also update the defaults, and
+  the Sound default against the Saturn's own setting).
+- **The challenge block, once Challenge Battles is built** (below, unchanged).
+Not built (stage i, 11.7).
+
+The challenge block (as designed for SF3CHAL):
 
 One file in backup memory, read and written through X032 (the backup library is set
 up only while X032 is loaded, its export 11); its resident copy (64-128 bytes) in the 192 free bytes at 0x060FC440
@@ -940,6 +956,8 @@ the cartridge's RAM is free but not for every player.
 | f | The PD's sum for SF3_PREM saves (`SU_SUM_ADD`, under `OPT_SAVE_UNIFIED`, S3's and the PD's X032) | **built** with stage b: sh2emu `sum` step PASS (written sum + "SF3D"; the switch-on read takes the unified and the original file; the original's rule refuses the unified one) |
 | g | The continuation record's home in X039's tail and its block in the save | |
 | h | **The Storage Extension** (the user, 23 Nov 2026: "we might as well add an Extension for Storage ... Certain mods which affect those 'removed' areas of character storage would necessitate bringing them back"; then "We need to spit out resistances, and elemental damage bonuses, and weapon type also"). The unified record is the floor; each field group it leaves out and rebuilds can be kept instead, for every character, written and read whole: the groups below. A mod's manifest names the groups it changes (`keeps_fields`); the Extension (Core's Extensions, `storage-extension`) turns on just those (or the player sets one on), each its own switch (`OPT_SAVE_KEEP_<GROUP>`); their bytes show on the save bar; the content mark's first Extension step byte (+8) holds the groups, so a build without one of them refuses the save (a save with fewer groups loads, the rest rebuilt). In the file: the storage block, the first block after the names, {id 1, version 1, u16 bytes} then each group's runs in bit order, each run every character's bytes in turn. On a load the block waits in the monster records' RAM (0x060312A0) while the records unpack over its place, goes into the records, and that RAM is cleared again. With every group the Synchronology's file passes X032's buffer and the 1,024 bytes behind it (24,931 bytes at numbering off fits by 437; 27,119 with numbering 2, a Gaiden bank and the continuation record does not): the builder warns (the file menu's variables moved, not built, or the 4 MB cartridge). | **built** (no mod uses it yet: mods are parked): X039 `su_store` 0x060C18F8, `su_keep` 0x060C6104, `su_prepare`, `su_fix` / `su_fix_row` leave a stored group as the file has it; `su_refused` moved to 0x060C1CB0 (the mark). sh2emu `storage` step: a state with every left-out field changed by hand (SYNTHETIC) saved and loaded by a build of each single group, of every group and of none: each stored group as changed, the others the class row's; the block equals `tools/save_unified.py storage_block`; refusals (a group the build lacks) and acceptances (fewer groups) as above. `tools/builder/test_storage_extension.py`: SYNTHETIC manifests (one a group, one of three) turn on exactly their groups' switches and add their bytes to the save bar; the all-in-one template adds the campaign block and warns past the buffer |
+
+| i | **SF3GLOBAL** (the user, 23 Nov 2026; 11.1.3): the options block written by the main menu's Options, read as a new campaign's defaults; the challenge block added when Challenge Battles is built | not built |
 
 The groups (record offset, bytes a character; the class row's source):
 
