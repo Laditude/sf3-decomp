@@ -339,6 +339,96 @@ def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False):
           f'({t1.nsect() - orig_len:+d}); wrote {out1}')
 
 
+def built_records(prefix):
+    """{name (no ';1'): record} of a built image's root directory (build()'s output: every file of the image)"""
+    t1 = Track1.__new__(Track1)
+    with open(f'{prefix} (Track 1).bin', 'rb') as f:
+        head = f.read(17 * SECTOR)
+        t1.raw = bytearray(head)
+        pvd = t1.user(16)
+        root = pvd[156:190]
+        lba, size = rec_extent(root), rec_size(root)
+        f.seek(lba * SECTOR)
+        t1.raw = bytearray(lba * SECTOR) + bytearray(f.read(((size + DATA - 1) // DATA) * SECTOR))
+    return {rec_name(r).split(b';')[0].decode('latin1'): r for r in records(t1, lba, size)[2:]}
+
+
+def rename_record(r, name):
+    """record R under another file NAME (8.3, its extent and size kept)"""
+    return make_record(r, iso_name(name), rec_extent(r), rec_size(r))
+
+
+def write_dirs(prefix, root, subdirs):
+    """(23 Nov 2026, the all-in-one Definitive: docs/SCENARIO_BANKS.md section 17) the image's directories written anew:
+    ROOT the root's records for ids 2 on, in id order, a subdirectory's place holding its name (a str); SUBDIRS {name:
+    records for ids 2 on} (GFS reads a subdirectory by its file id in the root, 1ST 0x06019914, and goes back through
+    its '..', id 1). The records name the files build() wrote (their extents); records may share extents. The
+    directories go after the last file (over the root build() wrote there), the root first; the track is cut after
+    them; every CDDA2 record is re-pointed at the audio track, the PVD's volume size, root record and path tables (the
+    root and each subdirectory) written. -> {name or None: (lba, sectors)}"""
+    out1 = f'{prefix} (Track 1).bin'
+    t1 = Track1.__new__(Track1)
+    t1.raw = bytearray(open(out1, 'rb').read())
+    t1.dirty = set()
+    pvd = bytearray(t1.user(16)); assert pvd[1:6] == b'CD001'
+    rootrec = pvd[156:190]
+    old_lba, old_size = rec_extent(rootrec), rec_size(rootrec)
+    old = records(t1, old_lba, old_size)
+    dot, dotdot = old[0], old[1]
+    every = [r for lst in [root] + list(subdirs.values()) for r in lst if not isinstance(r, str)]
+    files_end = max(rec_extent(r) + (rec_size(r) + DATA - 1) // DATA for r in every
+                    if is_file(r) and rec_name(r).split(b';')[0] != b'CDDA2')
+    start = old_lba if old_lba >= files_end else t1.nsect()
+    if start < files_end: raise SystemExit(f'write_dirs: the files end at {files_end}, after {start}')
+
+    def dirrec(name, lba, size, like=dot):
+        r = bytearray(make_record(like, name, lba, size)) if name else bytearray(set_extent_size(like, lba, size))
+        r[25] = 2
+        return bytes(r)
+    probe = lambda lst: len(pack_dir([dot, dotdot] + [dirrec(x, 0, 0) if isinstance(x, str) else x for x in lst]))
+    secs = {None: probe(root)}
+    secs.update({k: probe(v) for k, v in subdirs.items()})
+    at, place = start, {}
+    for k in [None] + list(subdirs):
+        place[k] = (at, secs[k]); at += secs[k]
+    end = at
+    with open(f'{prefix} (Track 2).bin', 'rb') as f:
+        f.seek(0, 2); audio = f.tell() // SECTOR
+    cdda = end + PREGAP
+    fix = lambda r: set_extent_size(r, cdda, rec_size(r)) if rec_name(r).split(b';')[0] == b'CDDA2' else r
+    rl, rs = place[None]
+    dirs = {None: [dirrec(None, rl, rs * DATA, dot), dirrec(None, rl, rs * DATA, dotdot)]
+            + [dirrec(x, *place[x][:1], place[x][1] * DATA) if isinstance(x, str) else fix(x) for x in root]}
+    for k, lst in subdirs.items():
+        sl, ss = place[k]
+        dirs[k] = [dirrec(None, sl, ss * DATA, dot), dirrec(None, rl, rs * DATA, dotdot)] + [fix(x) for x in lst]
+    del t1.raw[start * SECTOR:]
+    for k, lst in dirs.items():
+        s = pack_dir(lst)
+        assert len(s) == place[k][1]
+        for j, sec in enumerate(s): t1.write(place[k][0] + j, sec)
+    assert t1.nsect() == end
+    # the PVD: the volume (both tracks), the root, the path tables (the root, then each subdirectory: parent 1)
+    vol = end + audio                                       # (Track 2's file holds its pregap)
+    pvd[80:88] = struct.pack('<I', vol) + struct.pack('>I', vol)
+    pvd[156:190] = set_extent_size(rootrec, rl, rs * DATA)
+    ents = [(b'\0', rl)] + [(k.encode('ascii'), place[k][0]) for k in sorted(subdirs)]
+    def ptab(le):
+        out = b''
+        for name, lba in ents:
+            out += bytes([len(name), 0]) + struct.pack('<IH' if le else '>IH', lba, 1) + name + (b'\0' if len(name) & 1 else b'')
+        return out
+    lpt, mpt = ptab(True), ptab(False)
+    if len(lpt) > DATA: raise SystemExit('write_dirs: the path table outgrows its sector')
+    pvd[132:140] = struct.pack('<I', len(lpt)) + struct.pack('>I', len(lpt))
+    for off, tab in ((140, lpt), (144, lpt), (148, mpt), (152, mpt)):
+        lba = struct.unpack('<I' if off < 148 else '>I', pvd[off:off + 4])[0]
+        if lba: t1.write(lba, tab)
+    t1.write(16, bytes(pvd))
+    open(out1, 'wb').write(t1.raw)
+    return place
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('base'); ap.add_argument('out')

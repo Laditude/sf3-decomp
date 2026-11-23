@@ -88,6 +88,20 @@
 #ifndef BANK_SAVES
 #define BANK_SAVES          BANK_BOOT
 #endif
+/* (23 Nov 2026) the all-in-one Definitive (banks_build.py with BANKS_ALL; docs/SCENARIO_BANKS.md section 17): S1's
+ * and S2's banks in directories of their own beside S3's root (each bank file's `dir`), a new game's portal picked by
+ * the Campaign select's choice (BANK_PORTAL_CHOICE), and a save with S3's version word read into the bank its
+ * scenario byte names. 0 in every other build (their layer's code as before) */
+#ifndef BANK_ALL
+#define BANK_ALL            0
+#endif
+#define CAMPSEL_CHOICE_BYTE MEM8(0x060FC440)                    /* campsel.h CAMPSEL_CHOICE: 0x10 + the bank chosen */
+/* a portal's flag (BankPortal.flags, beside BANK_PORTAL_NEW_GAME): it opens only when the Campaign select's choice names
+ * its bank. S3's bank file holds one new-game portal on 0x2B for each scenario the disc carries, and the choice picks
+ * one (Scenario 3: none, S3's own opening). tools/decomp/banks_build.py all_s3_bank writes them */
+#define BANK_PORTAL_CHOICE  2
+#define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))  /* until 1ST's load queue is empty */
+
 /* the resident buffer: the largest bank's resident part, whole sectors (S2's 4: section 8; the builder sets it to the
  * largest bank on the disc, Complete S1's 3) */
 #ifndef BANK_BUFFER_BYTES
@@ -134,8 +148,14 @@ static void slots_forget(const u16 *ids, u32 n)
     for (k = 0; k < 8; k++) {
         s = LOAD_SLOT(k);
         if (MEM32(s + 4)) continue;
+#if BANK_ALL
+        if (ids) {                                          /* (no list: every idle slot, a directory change) */
+#endif
         for (i = 0; i < n && ids[i] != MEM32(s); i++) ;
         if (i == n) continue;
+#if BANK_ALL
+        }
+#endif
         h = MEM32(s + 8);
         if (h) { gfs_stop(h); gfs_close(h); }
         MEM32(s + 8) = 0;
@@ -176,6 +196,11 @@ static void bank_directory(u32 dir)
     static u32 desc[3];                                    /* GFS keeps the descriptor's address */
     u32 busy;
     if (dir == bank_dir_now) return;
+#if BANK_ALL
+    /* (the all-in-one) no read under way when the table changes: a load slot keeps its file open by its id, and after
+     * the change the same id is another file, so the idle slots are closed too (as the swaps close theirs) */
+    s1st_load_wait();
+#endif
     busy = LOAD_BUSY;                                      /* GFS with the loader busy (slots_forget) */
     LOAD_BUSY = 1;
     desc[0] = 0;
@@ -186,6 +211,9 @@ static void bank_directory(u32 dir)
     fs_dirtab_set(desc);
     bank_dir_now = dir;
     LOAD_BUSY = busy;
+#if BANK_ALL
+    slots_forget(0, 0);
+#endif
 }
 
 /* the bank's resident part into the buffer, its swaps, X002's scene table pointer, the directory; -1 for a bank whose
@@ -676,6 +704,9 @@ s32 bank_scene_request(void)
     for (k = 0; p && k < bank_block->portals; k++, p++) {
         if (p->number != to) continue;
         if ((p->flags & BANK_PORTAL_NEW_GAME) && !bank_armed) continue;
+#if BANK_ALL
+        if ((p->flags & BANK_PORTAL_CHOICE) && CAMPSEL_CHOICE_BYTE != 0x10 + p->bank) continue;
+#endif
         pt = *p;                                             /* the switch replaces the buffer p points into */
         if (bank_enter(pt.bank, pt.scene, pt.entry) == 0) {
             if (pt.flags & BANK_PORTAL_NEW_GAME) bank_new_game(pt.bank, bank_campaign.mode);
@@ -792,6 +823,12 @@ s32 bank_after_load(const BankCampaign *saved, u32 version)
     } else {
         campaign_clear(BANK_MODE_SINGLE);
         bank_campaign.bank = v == 0xF310 ? BANK_S1 : v == 0xF320 ? BANK_S2 : BANK_SAVES;
+#if BANK_ALL
+        /* (the all-in-one) a save with S3's word (every scenario's game writes it without OPT_SAVE_UNIFIED) goes to the
+         * bank its scenario byte names, +0x101: each bank's new game sets its own (S1 1, S2 2; S3's and the PD's 3) */
+        if (bank_campaign.bank == BANK_SAVES && (u32)(GS[BANK_GS_SCENARIO] - 1) < 2 && bank_file_ids[GS[BANK_GS_SCENARIO]])
+            bank_campaign.bank = GS[BANK_GS_SCENARIO];
+#endif
         bank_campaign.entered = BIT8(bank_campaign.bank);
         bank_campaign.live = store_of(GS[BANK_GS_FORCE]);
     }

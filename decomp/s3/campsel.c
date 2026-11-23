@@ -51,6 +51,9 @@ typedef struct { u32 magic, count; Entry e[CAMPSEL_ENTRIES]; } Block;
 typedef struct { u32 h; s32 ox, oy; } Win;
 
 extern const Block cs_block;            /* the data block (campsel_build.py) */
+#if OPT_SAVE_UNIFIED
+static const u32 cs_word[3] = { 0xF331, 0xF310, 0xF321 };   /* banks 0-2's words (SAVE_FORMAT.md 11.1.1) */
+#endif
 
 static s32 width(const char *s)
 {
@@ -159,6 +162,13 @@ s32 cs_main(void)
             }
             s1st_sound(0x201);
             MEM8(CAMPSEL_CHOICE) = e->action;
+#if OPT_SAVE_UNIFIED
+            /* (23 Nov 2026, the all-in-one Definitive) the game state's version word the chosen scenario's own, as each
+             * bank's new game writes it: X032's file menu in Gabriel's room lists that scenario's files by the word's
+             * digit (SF3DEF<n>, SFORCE3<n>), and a file read goes to its bank by the word (banks.c bank_after_load), as
+             * the Standalones' power-on word does (BANK_BOOT_WORD) */
+            if ((u32)(e->action - CAMPSEL_ACT_BANK) < 3) MEM32(GS) = cs_word[e->action - CAMPSEL_ACT_BANK];
+#endif
             res = 1;
             break;
         }
