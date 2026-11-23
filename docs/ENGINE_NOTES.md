@@ -5262,6 +5262,7 @@ within the original's own timing spread. The tool, its rule and the per-file res
   clears the range again (frame 402-556); `x002_main`'s queue loads X039 at frames 868-1028 (all 29,404 bytes, equal to
   the file). No game code (1ST, X001, X002, the opening film's X009) touches the range before that, nothing written
   before the load is read after it, and no code runs in the range before it.
+
 ## The all-in-one's directories, the title's X003 and the debug scene select (code + Beetle, 23 Nov 2026; `SCENARIO_BANKS.md` 17)
 
 - **GFS reads a subdirectory by its id and goes back through '..'.** 1ST `fs_dir_change` (0x06019914) opens the file of
