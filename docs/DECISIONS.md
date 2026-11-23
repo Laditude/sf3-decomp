@@ -83,6 +83,20 @@ scenario uses S3's layout and word, built 18 Nov, `SCENARIO_BANKS.md` §13.3); r
 unified Definitive save"): a Standalone's save carries to another Standalone, original saves converted on load, the
 Challenge Battles' file shared by all Definitive builds and shown as part of the save size.
 
+- **23 Nov 2026, round 25** (verbatim in `answers_25.md`):
+  - +0x19-+0x23 left out: "Agreed, we only need these for the mods that utilize them."
+  - Battle saves' monsters rebuilt from the placement: "Agreed, thanks for explaining. Have we considered savings from
+    applying the save-compacting logic to enemies whose traits won't change over battle, eg magic resistance?"
+    (answered in chat: that is what the rebuild does; only what a battle changes is saved).
+  - The carry-over: "Ah I understand, we don't want overwriting - 1a" (originals' ranges plus every character the
+    earlier game had in a force).
+  - S3 and an S1 COMPLETE save: "If S3 is reading a S1 save, it won't be reading an S2 save right? So the S2 flags are
+    irrelevant? ... A S1 COMPLETE imported into S3 would only hold S1 data, while S2 would hold S1 and S2 data". So, as
+    the original S3 does (X032 slot 26 lists the completed SFORCE31/32/33 saves, the player picks one, X002 slot 32
+    imports that one): S3's new game imports one COMPLETE file, the player's pick; an S1 file brings S1's data only,
+    an S2 file S1's and S2's. No combining of two files (the round-22 "second read" is dropped).
+  - SF3GLOBAL: "1 - a, no, global is only set from the main menu, never in game. Actions during any campaign shouldn't
+    be writing anything to global for now. 2 - a" (Sound follows the Saturn's setting until set in the main menu).
 - **23 Nov 2026, the global file: options as campaign defaults** (in chat): "since we have the small file for challenge
   battles planned, can we have another small save (or roll it into challenge battles) that reflects the options
   selected in the main menu Options section, which then serve as the defaults for any campaign started?"; on one global
