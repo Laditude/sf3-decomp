@@ -326,13 +326,119 @@ def step_names(env, cases):
     return bad
 
 
+def originals(digits, n):
+    """distinct real original S1 / S2 saves (SFORCE31 / SFORCE32 of the user's, Work/saves and the 2 Nov set): n of each
+    digit spread over the set"""
+    paths = sorted(glob.glob(os.path.join(WORK, 'incoming', 'saves_2026-11-02', '*')) + glob.glob(os.path.join(WORK, 'saves', '*')))
+    out = []
+    for dg in digits:
+        got, seen = [], set()
+        for p in paths:
+            try: fs = U.bram_files(open(p, 'rb').read())
+            except Exception: continue
+            for f in fs:
+                d = f['data']
+                if not f['name'].startswith('SFORCE3%d' % dg) or len(d) != U.ORIG_SIZE[dg]: continue
+                h = hashlib.sha1(d).digest()
+                if h in seen: continue
+                seen.add(h); got.append((os.path.basename(p) + ':' + f['name'], d))
+        if n and n < len(got): got = [got[round(k * (len(got) - 1) / (n - 1))] for k in range(n)]
+        out += got
+    return out
+
+
+def step_widen(env, cases):
+    """stage c: an original S1 or S2 file loaded (su_load 0x060C2DB0 -> su_widen, then X002's load): the switch-on X039
+    with the scenario banks and the S1 Standalone image's relinked X002 (--widen-x002); the records past the file's
+    planted in RAM (an S3 save's: the game's as they are). Every region in RAM against tools/save_unified.py's widen()
+    of the same file (the records moved, monsters 34-59 0, the own items' ids, the depot and deals into the build's
+    counts), then the list record of the file (x032_list, S3's switch-on X032: the leader, class, level, members as the
+    switch-off X032 lists the original). Two SYNTHETIC files more: an S1 and an S2 save with one of every item id 1-255 in
+    the depot and deals, and an S1 save of another size (refused: su_refused 0x060C5880)"""
+    bad = 0
+    x002 = open(env.widen_x002, 'rb').read()
+    x039 = open(os.path.join(env.widen_on, 'X039.BIN'), 'rb').read()
+    rare = U.rare_index(open(os.path.join(WORK, 'S3', 'X002.BIN'), 'rb').read())
+    own = U.own_items()
+    chars = cases[0][1][U.CHARS_AT:U.CHARS_AT + 60 * U.REC]          # an S3 save's records: the game's as they are
+    origs = originals((1, 2), env.n_orig)
+    syn = []
+    for name, d in (origs[0], origs[-1]):
+        d = bytearray(d)
+        d[0x3AC:0x4AC] = bytes([0] + [1] * 255); d[0x4AC:0x5AC] = bytes([0] + [2] * 255)
+        syn.append(('SYNTHETIC every id ' + name, bytes(d)))
+    for name, d in origs + syn:
+        R = F.Runner(STATE, 0x060C0100, len(x039), [])
+        R.extra = list(F.overflow(os.path.join(env.widen_on, 'X039.BIN')))
+        R.loads.append((0x0602A000, x002))
+        R.loads.append((BUF, d))
+        R.loads.append((CHARS, chars))
+        r = R.run(x039, HELPER_LOAD, (BUF,), steps=40_000_000)
+        mem = r[1][0]
+        want = U.widen(d, chars, rare, own)
+        out = []
+        for ram, off, n in REGIONS:
+            got = final(mem, {CHARS + i: chars[i] for i in range(len(chars))} if ram == CHARS else {}, ram, n)
+            w = want[off:off + n]
+            if ram == GS: got, w = got[:0xFD] + got[0xFE:], w[:0xFD] + w[0xFE:]   # +0xFD: the sound setting
+            if got != w:
+                dif = [i for i in range(n) if got[i] != w[i]]
+                out.append(f'{hex(ram)}: {len(dif)} bytes differ (first +{dif[0]:#x}: {got[dif[0]]:#x}, want {w[dif[0]]:#x})')
+        dg = d[11] >> 4
+        own_n = sum(1 for c in range(40 if dg == 2 else 21) for o in range(0x2C, 0x38, 2)
+                    if (k := struct.unpack_from('>H', d, U.ORIG_CHARS + U.REC * c + o)[0]) and (dg, k & 0x1FF) in own)
+        ok = r[0][0] == 'ret' and not out
+        bad += not ok
+        print(f'  widen {name}: {"OK" if ok else "DIFFERENT"} ({r[0]}; {own_n} own-item words in its records) ' + '; '.join(out))
+    # the list: an original S1 / S2 file listed as the switch-off X032 lists it (S1's, S2's records at +0x23F8)
+    for name, d in (origs[0], origs[-1]):
+        dg = d[11] >> 4
+        recs = []
+        for which in ('off', 'on'):
+            R, mod = env.runner('X032', 0x06088000, which)
+            R.loads.append((A3['buf'], d))
+            def bup_dir(cpu, dg=dg):
+                buf = cpu.r[7]
+                nm = bytes(cpu.rb(cpu.r[5] + i) for i in range(12)).split(bytes(1))[0]
+                if cpu.r[4] == 0 and nm == b'SFORCE3%d' % dg:
+                    for i, b in enumerate(b'SFORCE3%d_01' % dg + bytes(13) + struct.pack('>I', 0x0B000000) + bytes(8)): cpu.wb(buf + i, b)
+                    cpu.r[0] = 1
+                else:
+                    cpu.r[0] = 0
+            R.c.stubs[A3['dir']] = bup_dir
+            R.stub(A3['read'], [0])
+            bios_stubs(R)
+            rr = R.run(mod, A3['list'], (dg,), steps=20_000_000)
+            recs.append(final(rr[1][0], {}, A3['recs'], 76))
+        a, b = recs
+        ok = a == b and a[12] != 0 and not a[35]
+        bad += not ok
+        print(f'  widen list {name}: {"OK" if ok else "DIFFERENT"}: leader {a[12:26].split(bytes(1))[0]!r} / {b[12:26].split(bytes(1))[0]!r}, '
+              f'class {a[70]:#x}/{b[70]:#x}, level {a[71]}/{b[71]}, members {a[68]}/{b[68]}, broken {a[35]}/{b[35]}')
+    # su_refused: an original file of its word's size taken, of another size refused, a unified one taken
+    for label, d, want in (('S1 original', origs[0][1], 0), ('S1, SYNTHETIC 4 bytes short', origs[0][1][:-4], 1),
+                           ('S3 original', cases[0][1], 0), ('S3 unified', U.pack(cases[0][1]), 0)):
+        d = bytearray(d); struct.pack_into('>I', d, 0, len(d) - 8)
+        R = F.Runner(STATE, 0x060C0100, len(x039), [])
+        R.loads.append((BUF, bytes(d)))
+        r = R.run(x039, 0x060C5880, (BUF,), steps=1_000_000)
+        ok = r[0] == ('ret', want)
+        bad += not ok
+        print(f'  widen refused {label}: {r[0]} ({"OK" if ok else "want " + str(want)})')
+    return bad
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('on'); ap.add_argument('off'); ap.add_argument('steps', nargs='*', default=['save', 'load', 'list', 'write'])
     ap.add_argument('--saves', type=int, default=8)
     ap.add_argument('--pd', nargs=2, metavar=('ON_X032', 'OFF_X032'), help="the PD's own X032 builds (pd_base.own): list and write too")
+    ap.add_argument('--widen-on', help='widen: the switch-on build with the scenario banks (X039: --opt SAVE_UNIFIED,SCENARIO_BANKS)')
+    ap.add_argument('--widen-x002', help='widen: a relinked X002 of a unified S1 / S2 Standalone image (banks/new_opt/relinked)')
+    ap.add_argument('--originals', type=int, default=6, help='widen: real S1 and S2 saves, this many of each')
     a = ap.parse_args()
     env = Env(a.on, a.off)
+    env.widen_on, env.widen_x002, env.n_orig = a.widen_on, a.widen_x002, a.originals
     env.addrs = [A3]
     if a.pd:
         env.pd = {'on': open(a.pd[0], 'rb').read(), 'off': open(a.pd[1], 'rb').read()}
@@ -342,7 +448,8 @@ def main():
     bad = 0
     for s in a.steps:
         print(f'[{s}]')
-        bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write, 'sum': step_sum, 'names': step_names}[s](env, cases)
+        bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write, 'sum': step_sum, 'names': step_names,
+                'widen': step_widen}[s](env, cases)
     print('PASS' if not bad else f'FAIL ({bad})')
     return 1 if bad else 0
 

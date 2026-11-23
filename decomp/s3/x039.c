@@ -300,4 +300,20 @@ ORIG(0x060C2EB0) void su_fix_row(s32 c, u8 *r, u8 *buf)
 {
     su_fix_row_body(c, r, buf);
 }
+
+/* (stage c, 23 Nov 2026) in pcm_chunks_parse's dead tail (0x060C5538: its C 456 of 1,052 bytes, up to its kept table
+ * at 0x060C5954) */
+HELPER(0x060C5700)
+__attribute__((noinline, noclone))
+ORIG(0x060C5700) void su_widen(u8 *buf)
+{
+    su_widen_body(buf);
+}
+
+HELPER(0x060C5880)
+__attribute__((noinline, noclone))
+ORIG(0x060C5880) s32 su_refused(const u8 *s)
+{
+    return su_refused_body(s);
+}
 #endif
