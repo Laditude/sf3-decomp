@@ -630,6 +630,25 @@ def save_mac_asm(x, obj, work):
 
 ROOM = {}                                            # module -> bytes of its region's end the code must leave free (relink())
 SOFT_PINS = set()                                  # relink(): pins only for a fall-through
+# Linker relaxation (23 Nov 2026; the user, round 22: "minor timing differences are acceptable and fall within parity";
+# Work/analysis/shrink_levers_2026-11-22.md lever 1): the C compiled with -mrelax and linked with --relax, so a call
+# `mov.l @(d,pc),rN; jsr @rN` to a function within bsr's reach (+-4 KB) becomes `bsr`, its pool word dropped when nothing
+# else loads it: 2 to 6 bytes a call. ld's other SH relaxation, swapping neighbouring instructions to align loads, is
+# turned off, and a function with a switch table keeps its calls (the table's distances are numbers the assembler
+# fixed, which a deletion between the table and a case would break): tools/decomp/sh_noalign.py, found by base_lockstep
+# (X005 and X012 relaxed ran into an illegal instruction). The instructions keep the compiler's order. Only the relinked (switch-on) builds turn it on (banks_build.py relink: BANKS_RELAX,
+# default on; `build --relax` here); every packed and slotted build, the switch-off identity build too, is unchanged.
+# A section's relaxed size depends on where it and its callees land, so relink() lays the module out with the unrelaxed
+# sizes, links, lays it out again with the sizes that link measured and links again, until no section of the link is
+# bigger than the place the layout gave it (RELAX_TRIES)
+RELAX = False
+RELAX_TRIES = 12
+SECTION_RE = re.compile(r'^\s*\d+\s+(\.orig\.\S+)\s+([0-9a-f]+)\s', re.M)
+
+
+def section_sizes(elf):
+    """{section: size} of the .orig.* sections of a linked ELF"""
+    return {n: int(sz, 16) for n, sz in SECTION_RE.findall(hybrid.run([hybrid.tool('objdump'), '-h', elf]))}
 
 
 def pin_grows(x, a, sz, hi, islands, lab):
@@ -843,9 +862,12 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         open(fn_h, 'w').write(''.join(f'extern char _fn_0x{t}[];\n' for t in fns))
         obj = os.path.join(work, 'c.o')
         gflags = ['-DGAME_LINKED'] if game and name != '1ST' else []
-        hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-DFN_LINKED', *gflags, '-include', fn_h,
+        hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, *(['-mrelax'] if RELAX else []), '-DFN_LINKED', *gflags, '-include', fn_h,
                     '-I', os.path.join(ROOT, 'decomp', 'include'), '-I', work, '-I', os.path.dirname(x.c_file),
                     *(['-I', game['map_dir']] if gflags else []), '-c', main_c, '-o', obj])
+        if RELAX:                                      # the call relaxation only: not ld's load alignment, not in a
+            import sh_noalign                          # function with a switch table (sh_noalign.py)
+            sh_noalign.relax_safe(obj)
         heads = hybrid.run([hybrid.tool('objdump'), '-h', obj])
         secs = {n: (int(sz, 16), 1 << int(al)) for n, sz, al in
                 re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s+[0-9a-f]+\s+[0-9a-f]+\s+[0-9a-f]+\s+2\*\*(\d+)', heads, re.M)}
@@ -880,36 +902,66 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         # region ends there; the original's order, which leaves a gap before an island (a part skipped for a big function),
         # then fails and layout_fit fills the gaps. What still doesn't fit is reported with its sizes, never dropped
         hi_lay = hi - ROOM.get(name, 0)
-        try:
-            place, how = layout(x, secs, pins, lo, hi_lay, islands), "in the original's order"
-        except RelinkError:                            # the order wastes the gaps before the islands: fill them
-            first_err = None
+
+        def arrange(secs):
             try:
-                place, how = layout_fit(x, secs, pins, lo, hi_lay, islands), 'biggest first into the free parts (layout_fit)'
-            except RelinkError as ex:
-                if hi_lay == hi: raise
-                first_err = str(ex)
-            if first_err is not None:                  # (only under ROOM: the other builds' layouts don't change)
+                return layout(x, secs, pins, lo, hi_lay, islands), "in the original's order"
+            except RelinkError:                        # the order wastes the gaps before the islands: fill them
+                first_err = None
                 try:
+                    return layout_fit(x, secs, pins, lo, hi_lay, islands), 'biggest first into the free parts (layout_fit)'
+                except RelinkError as ex:
+                    if hi_lay == hi: raise
+                    first_err = str(ex)
+                try:                                   # (only under ROOM: the other builds' layouts don't change)
                     try:
-                        place = layout_backfill(x, secs, pins, lo, hi_lay, islands)
-                        how = "in the original's order, later functions into the parts it skipped (layout_backfill)"
+                        return (layout_backfill(x, secs, pins, lo, hi_lay, islands),
+                                "in the original's order, later functions into the parts it skipped (layout_backfill)")
                     except RelinkError:                # biggest first, the smaller ones into what it skips
-                        place = layout_backfill(x, secs, pins, lo, hi_lay, islands, by_size=True)
-                        how = 'biggest first from the start, smaller ones into the parts it skipped (layout_backfill)'
+                        return (layout_backfill(x, secs, pins, lo, hi_lay, islands, by_size=True),
+                                'biggest first from the start, smaller ones into the parts it skipped (layout_backfill)')
                 except RelinkError:
                     raise RelinkError(f'{first_err}; the code must end before {hi_lay:08X} (ROOM: {hi - hi_lay} of the '
                                       f'region holds {hi - lo} bytes, the rest is another file\'s) but its functions need '
                                       f'{sum(v[0] for v in secs.values())} bytes plus {sum(e - s for s, e, _ in islands)} '
                                       f'of islands in the {hi_lay - lo} left')
-        new = {int(n.split('.')[2], 16): a for n, a in place.items()}
-        lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in hybrid.LIBGCC.items()]
-        lds += [f'PROVIDE(__fn_0x{t} = 0x{new.get(a, a):08X});' for t, a in fns.items()]
-        lds += ['SECTIONS {'] + [f'  {n} 0x{a:08X} : {{ *({n}) }}' for n, a in sorted(place.items(), key=lambda kv: kv[1])]
-        lds += [f'  /DISCARD/ : {{ *(.comment) *(.note*) *(.eh_frame*) {hybrid.DATA_AT_DISCARD} }}', '}']
-        ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
+
         elf = os.path.join(work, 'c.elf')
-        hybrid.run([hybrid.tool('ld'), '-EB', '-T', ld, '-o', elf, *([wrap] if wrap else []), obj])
+
+        def link(place):
+            new = {int(n.split('.')[2], 16): a for n, a in place.items()}
+            lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in hybrid.LIBGCC.items()]
+            lds += [f'PROVIDE(__fn_0x{t} = 0x{new.get(a, a):08X});' for t, a in fns.items()]
+            lds += ['SECTIONS {'] + [f'  {n} 0x{a:08X} : {{ *({n}) }}' for n, a in sorted(place.items(), key=lambda kv: kv[1])]
+            lds += [f'  /DISCARD/ : {{ *(.comment) *(.note*) *(.eh_frame*) {hybrid.DATA_AT_DISCARD} }}', '}']
+            ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
+            # (relaxed: a section that came out bigger than its place would overlap the next one; the sizes are checked
+            # below instead, so ld's own overlap check is off for these links)
+            hybrid.run([hybrid.tool('ld'), '-EB', *(['--relax', '--no-check-sections'] if RELAX else []), '-T', ld, '-o', elf,
+                        *([wrap] if wrap else []), obj])
+            return new
+
+        place, how = arrange(secs)
+        new = link(place)
+        relaxed = None
+        if RELAX:                                      # the sizes the relaxed link measures, until they hold
+            unrelaxed = sum(v[0] for v in secs.values())
+            res = dict(secs)
+            for it in range(RELAX_TRIES):
+                sz = section_sizes(elf)
+                if it == 0:                            # (each no bigger than unrelaxed: the first layout holds them)
+                    res = {n: (sz[n], al) for n, (s, al) in res.items()}
+                else:
+                    over = [n for n in res if sz[n] > res[n][0]]
+                    if not over: break
+                    for n in over: res[n] = (sz[n], res[n][1])
+                place, how = arrange(res)
+                new = link(place)
+            else:
+                raise RelinkError(f'relaxation: the sections\' sizes did not settle in {RELAX_TRIES} layouts')
+            sz = section_sizes(elf)
+            secs = {n: (sz[n], al) for n, (s, al) in secs.items()}
+            relaxed = (unrelaxed, sum(v[0] for v in secs.values()), it)
         img = os.path.join(work, 'c.bin')
         hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '--wildcard', '-j', '.orig.*', elf, img])
         code = open(img, 'rb').read()
@@ -982,7 +1034,9 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 + (f'; {len(first_fixed)} words naming 1ST updated' if game and name != '1ST' else '')
                 + (f'; {len(first_left)} words in the new code still name a moved 1ST function (numbers left?)'
                    if first_left else '')
-                + (f'; {len(data_at)} DATA_AT runs over its data' if data_at else ''))
+                + (f'; {len(data_at)} DATA_AT runs over its data' if data_at else '')
+                + (f'; relaxed: {relaxed[0] - relaxed[1]} bytes smaller than unrelaxed ({relaxed[0]} -> {relaxed[1]}, '
+                   f'{relaxed[2] + 1} layouts)' if relaxed else ''))
         with open(out + '.map', 'w', encoding='utf-8', newline='\n') as m:
             m.write(head + '\n')
             m.write('islands: ' + ', '.join(f'{s:08X}-{e:08X} {w}' for s, e, w in islands) + '\n')
@@ -1002,7 +1056,8 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
             for a, v in middle: print(f'  names the middle of a C function: word at {a:08X} = {v:08X}')
         return dict(module=name, base=x.base, size=len(x.data), ovl=None, relinked=True, lo=lo, hi=hi, end=end,
                     free=free, pinned=sorted({p_ for p_ in pins if new.get(p_) == p_}), map=[[o, a, secs[f'.orig.0x{o:08X}'][0]] for o, a in sorted(new.items())],
-                    islands=[[s, e] for s, e, _ in islands], odd=odd, middle=middle)
+                    islands=[[s, e] for s, e, _ in islands], odd=odd, middle=middle,
+                    **({'relaxed': True, 'unrelaxed': relaxed[0]} if relaxed else {}))
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -1035,8 +1090,11 @@ def main():
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--packed', default=PACKED)
     ap.add_argument('-v', '--verbose', action='store_true')
+    ap.add_argument('--relax', action='store_true', help='linker relaxation (-mrelax, --relax): RELAX')
     a = ap.parse_args()
     PACKED = a.packed
+    global RELAX
+    RELAX = a.relax
     if a.cmd == 'scan':
         mods(a.packed); scan(a.out)
     else:

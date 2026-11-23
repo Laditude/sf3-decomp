@@ -149,6 +149,7 @@ function makerInfo(m) {
       h('dt', null, t('ui.modinfo.id')), h('dd', null, h('code', null, m.id)),
       h('dt', null, t('ui.common.file')), h('dd', null, h('code', null, m._file)),
       (m.switches || []).length ? [h('dt', null, t('ui.modinfo.build_switches')), h('dd', null, m.switches.map((o, i) => [i ? ', ' : '', h('code', null, o)]))] : null,
+      (m.off_switches || []).length ? [h('dt', null, t('ui.modinfo.build_switches_while_off')), h('dd', null, m.off_switches.map((o, i) => [i ? ', ' : '', h('code', null, o)]))] : null,
       (m.files || []).length ? [h('dt', null, t('ui.modinfo.data_files')), h('dd', null, m.files.map((f, i) => [i ? ', ' : '', h('code', null, f.path)]))] : null,
       src.type ? [h('dt', null, t('ui.modinfo.source')), h('dd', null, src.type === 'decomp-option' ? t('ui.modinfo.the_rebuilt_engine_s_source_code') :
         src.type === 'translation-patcher' ? t('ui.modinfo.the_translation_patcher') : src.type)] : null,

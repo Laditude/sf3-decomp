@@ -58,7 +58,7 @@
 #define s1st_debug_value CALLF(FN1ST(0x0601431C), void, (s32, s32, s32))  /* (value, x, y); only in debug mode */
 #define s1st_debug_number CALLF(FN1ST(0x06014354), void, (s32, s32, s32)) /* (signed value, x, y) in decimal; debug mode */
 #define s1st_wait_frames CALLF(FN1ST(0x060111C0), void, (s32))
-#define DEBUG_MODE       MEM8(0x06023A1E)
+#define DEBUG_MODE       DEBUG_ONLY(MEM8(0x06023A1E))
 
 /* X013's own functions defined further down */
 s32 x013_power_attack(s32 spell, s32 level, s32 caster, s32 target);
@@ -1656,7 +1656,7 @@ ORIG(0x06082624) s32 x013_drop_specials(s32 *list, s32 n)
 ORIG(0x06082710) void x013_pick_special(s32 mode)
 {
     s32 t[14], n = x013_specials(ACT_ATTACKER, mode, t), roll, v;
-    if (VAR8(0x06087F40)) {
+    if (DEBUG_ONLY(VAR8(0x06087F40))) {
         if (mode == 1 && ACT_CRIT) { VAR16S(0x06087EB4) = VAR16S(0x06087F44); return; }
         if (mode == 2 && ACT_COUNTER) { VAR16S(0x06087EB6) = VAR16S(0x06087F46); return; }
     }
@@ -1942,7 +1942,7 @@ ORIG(0x06085A18) void x013_spell_status(void)
 ORIG(0x06082DDC) void x013_counter_roll(void)
 {
     s32 t[16], team, n, c;
-    if (VAR8(0x06087F40) && (u8)(VAR8(0x06087F41) - 3) <= 1) {
+    if (DEBUG_ONLY(VAR8(0x06087F40)) && (u8)(VAR8(0x06087F41) - 3) <= 1) {
         ACT_COUNTER = 1;
         s1st_wait_frames(1);
         return;
@@ -1964,7 +1964,7 @@ ORIG(0x06082DDC) void x013_counter_roll(void)
     if (x013_support_bonus(ACT_TARGET, 10)) c += 20;
     if (c > 100) c = 100;
     if (s1st_random(100) < c) ACT_COUNTER = 1;
-    if (VAR16S(0x06087F46)) ACT_COUNTER = 1;
+    if (DEBUG_ONLY(VAR16S(0x06087F46))) ACT_COUNTER = 1;
 }
 
 /* 1 in n from a level (1..4) by the table 16, 8, 6, 4 read from the end: 0 for none */
@@ -1981,7 +1981,7 @@ ORIG(0x06082F64) void x013_hit_roll(s32 x)
 {
     u8 *ra, *rd;
     s32 att, def, n;
-    if (VAR8(0x06087F41) == 2 || VAR8(0x06087F41) == 4) {
+    if (DEBUG_ONLY(VAR8(0x06087F41) == 2 || VAR8(0x06087F41) == 4)) {
         ACT_EA2 = 1;
         VAR8(0x06087F41) = 0;
         return;
@@ -2351,7 +2351,7 @@ ORIG(0x06083AAC) s32 x013_special_side(s32 unused, s32 sp, s32 side)
     u8 *ra = s3_unit_record(ACT_ATTACKER), *rt = s3_unit_record(ACT_TARGET);
     s16 *dst;
     s32 k = -1, i, c;
-    if (VAR8(0x06087F40)) {
+    if (DEBUG_ONLY(VAR8(0x06087F40))) {
         if (x002_flag(0x128) && ACT_COUNTER) VAR16S(0x06087EB6) = sp = VAR16S(0x06087F46);
         if (x002_flag(0x128) && ACT_CRIT) VAR16S(0x06087EB4) = sp = VAR16S(0x06087F44);
     }
@@ -2374,7 +2374,7 @@ ORIG(0x06083AAC) s32 x013_special_side(s32 unused, s32 sp, s32 side)
         c = U_CLASS(rt);
         if ((!OPT_FIX_BOSS_RULES || (ACT_TARGET & 0x80)) && (c == 86 || c == 106 || c == 164))
             *dst = x002_flag(0x135) ? 96 : 48;
-        else if (VAR16S(0x06087F48)) *dst = 96;
+        else if (DEBUG_ONLY(VAR16S(0x06087F48))) *dst = 96;
         else if ((s16)x012_reach((s16)ACT_ATTACKER, (s16)ACT_TARGET) > 1) *dst = 96;
         else *dst = sp == 2 ? 112 : 48;
     }
@@ -2900,7 +2900,7 @@ ORIG(0x06083D7C) void x013_cast(s32 unit)
     VAR16S(0x06087E88) = x002_spell(ACT_SPELL)[ACT_LEVEL * 4 + 6];
     if (ACT_SPELL == 9) VAR16S(0x06087E88) = U_MP(s3_unit_record(ACT_ATTACKER));
     s1st_wait_frames(1);
-    if (!VAR8(0x06087F40)) {
+    if (!DEBUG_ONLY(VAR8(0x06087F40))) {
         if (U_MP(s3_unit_record(ACT_ATTACKER)) < VAR16S(0x06087E88)) {
             x013_cmd31(0x8D2);
             return;
@@ -2933,7 +2933,7 @@ ORIG(0x06083F64) void x013_use_item(s32 unit)
 {
     s32 slot = *(s16 *)(ACT_F4C + 2), fx;
     u8 *r = s3_unit_record(unit), *row;
-    if (VAR8(0x06087F40) == 1) NO_BONUS = *(s16 *)(ACT_F4C + 2);
+    if (DEBUG_ONLY(VAR8(0x06087F40) == 1)) NO_BONUS = *(s16 *)(ACT_F4C + 2);
     else if (*(s16 *)(ACT_F4C + 2) == -1) NO_BONUS = 0;
     else if (*(s16 *)ACT_F4C == 2) NO_BONUS = *(s16 *)(r + 0x30 + slot * 2);
     else if (*(s16 *)ACT_F4C == 3) NO_BONUS = *(s16 *)(r + 0x2C + slot * 2) & 0x1FF;
@@ -3024,7 +3024,7 @@ ORIG(0x0608030C) void x013_snapshot(void)
         c = U_CLASS(r);
         if ((!OPT_FIX_BOSS_RULES || (ACT_TARGET & 0x80)) && (c == 86 || c == 106 || c == 164)) {
             if (x002_flag(0x135)) *(u8 *)MEM32(0x06088510) = 1;
-        } else if (VAR16S(0x06087F48) || x012_reach(ACT_ATTACKER, ACT_TARGET) > 1) {
+        } else if (DEBUG_ONLY(VAR16S(0x06087F48)) || x012_reach(ACT_ATTACKER, ACT_TARGET) > 1) {
             *(u8 *)MEM32(0x06088510) = 1;
         }
     }
@@ -3176,7 +3176,7 @@ ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
     ACT_TARGET = *(s16 *)(act + 8);
     X014_FX_WORD = -1;
     x013_snapshot();
-    if (x002_flag(0x128)) {
+    if (DEBUG_ONLY(x002_flag(0x128))) {                /* the action editor (X048): debug only */
         s1st_load_flush();
         s1st_queue_load(0x1E5, 0x06048D00);
         s1st_load_wait();

@@ -85,6 +85,7 @@ export function mountMods(page) {
   }
   const components = m => [
     ...(m.switches || []).map(s => ({ name: s, kind: t('ui.mods.engine_switch'), what: t('ui.mods.a_compile_time_switch_the_rebuilt') })),
+    ...(m.off_switches || []).map(s => ({ name: s, kind: t('ui.mods.engine_switch'), what: t('ui.mods.a_switch_the_build_turns_on_while_off') })),
     ...(m.files || []).map(f => ({ name: f.path, kind: (store.catalog.file_categories || {})[f.category] || f.category, what: `${f.action === 'adds' ? t('ui.mods.adds') : t('ui.mods.replaces')}: ${f.what}` })),
   ];
 

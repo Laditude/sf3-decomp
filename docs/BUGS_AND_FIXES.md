@@ -127,6 +127,7 @@ Build 49 to 12 Nov 2026 the port extracted S1/S2 scene files with the wizard's s
 | Walcuray silent in Battles 4 and 28 | X1BTL304, 328 | S3 |
 | Centaur movement in sand/desert eased | every X1BTL / S1 X012 | all |
 | Haggle 75%, or haggle items become deals | X023 | all |
+| The retail debug mode (B + X + Z on pad 2 in Gabriel's room, the debug menu, the button functions) left out of every changed build; the Tweak Retail debug mode keeps it (the user, 23 Nov 2026). **Built 23 Nov 2026: switch `STRIP_DEBUG`** (section 9) | 1ST, X003, X005, X007, X008, X013, X014, X022, X044, EFFECT.BIN, X1DREAM and the scene files that test the byte | all |
 
 ## 5. Quality of life
 
@@ -409,3 +410,29 @@ facts they rest on (the facts stay there). Grouped by option.
   BUP_Dir stubbed as the BIOS behaves, 25 files per device; the file reads stubbed unreadable so each record takes its
   entry's name): off asks for 99, makes 50 records and writes 180 bytes past `DIR` + 720 (0x06096E8C-0x06096F3F, the PD's
   0x06096F3C-0x06096FEF); on asks for 20, makes 40 records and writes nothing past the table.
+
+### Retail debug mode (STRIP_DEBUG, 23 Nov 2026)
+
+- **The decision** (the user, round 22): "strip debug by default, but it would be a Tweak the user can enable if
+  desired." Engine switch `STRIP_DEBUG` (decomp/include/options.h), set by the catalog in every template that takes mods
+  while the Tweak **Retail debug mode** (`tweaks/retail-debug-mode.json`, its `off_switches`) is off; in the Definitive
+  preset (decomp/presets/definitive.txt). Base never has it.
+- **What it leaves out**: every read of the debug byte 0x06023A1E is 0 (sf3.h `DEBUG_ONLY`: 1ST, X005, X007, X008, X013,
+  X014, X022, X044, the effect library's `ef_fatal`, the scene C of the four discs), so the compiler drops the debug
+  prints and beeps, the button functions, the field's and the battle map's way into the debug menu, 1ST's load display,
+  frame-step pause and CD error lines; X003's debug menu (`x003_debug_menu` 0x0603ACC8, export 40) is an empty function;
+  X013's action editor (X048's load in `x013_action` and the override words 0x06087F40-0x06087F48) is not compiled; and the
+  pad 2 code B + X + Z in Gabriel's room (lib_xdisc.c `sc_dream_0605E3D8`): its task is not registered (the own C of S3, S1, S2 and the PD X1DREAM, PD X1BTLPRE and X1F3BKUP, where each copy of lib_xdisc.c `sc_dream_0605E3D8` is added as a task), so nothing sets the byte.
+  Play is the original's play with the byte at 0 (ENGINE_NOTES, "The debug code's reach in play").
+- **Freed** (the 34 modules relinked from the switch-off C, relaxed, without and with the switch; 23 Nov 2026): 2,774 bytes: X014 952, X003 628, X013 464, X007 308, X005 134, X044 128, X008 80, X022 80 (the others none).
+- **Checks**: the switch-off builds byte-identical (the 35 packed modules, the 69 EFFECT.BIN blocks and the 60 scene files
+  whose C changed, S3, S1, S2 and the PD, against HEAD; every changed C file the same after the preprocessor); the
+  strip's builds build; base_lockstep (the user's states 4, 6, 9, 15, 11, 13, 22, 12,000 frames each, the seed frozen) with
+  the 35 modules packed with STRIP_DEBUG alone installed in the running original: 7 states, 0 with different logic (13
+  identical, the others the same values apart from speed); with the 34 relinked modules relaxed and stripped the same (7 states, 0 with different logic, 13 identical).
+- **Not stripped**: X014 `x014_hit_step` and the PD's X1DREAM `f_060603D4` (the packed builds keep them the original's,
+  and a kept function may carry no switch code), X014's debug viewer behind story flag 0x120, X027's flag-0x128 prints,
+  X001's developer boot path (unreachable; X001's range is SGL's draw queue after boot, so no room is won there) and the
+  unconditional calls of 1ST's debug prints (each tests the byte itself).
+- The Test Play tab's test copy (testplay.py) needs the debug code: for an image whose build record has `STRIP_DEBUG` it
+  says to turn the Tweak on and makes no copy.

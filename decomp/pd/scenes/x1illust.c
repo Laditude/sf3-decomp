@@ -453,7 +453,7 @@ ORIG(0x0605E9E0) void f_0605E9E0(undefined4 param_1,int param_2,int param_3)
   (*(volatile u32 *)0x060670F4) = 0;
   f_0605E078(0x25e7fe00);
   s1st_DED0(0x25e7fe00,0x8000);
-  bVar1 = (*(volatile s8 *)0x06023A1E) != '\0';
+  bVar1 = DEBUG_ONLY((*(volatile s8 *)0x06023A1E)) != '\0';
   if (bVar1) {
     (*(volatile s8 *)0x06023A1E) = '\0';
     (*(volatile u8 *)0x06023AC2) = 0;

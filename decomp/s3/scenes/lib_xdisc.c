@@ -497,7 +497,8 @@ LIB(X1DREAM, 0x0605E2B8) void sc_dream_0605E2B8(void)
   return;
 }
 
-/* X1DREAM 0x0605E3D8 (PD 3, S1 1, S2 1 copies; x1dream.c f_0605E3D8) */
+/* X1DREAM 0x0605E3D8 (PD 3, S1 1, S2 1 copies; x1dream.c f_0605E3D8). OPT_STRIP_DEBUG: each copy's file does not register
+ * its task (the scene C beside the s1st_task_add; a library can't be rebuilt for a switch by the S3 recipe) */
 LIB(X1DREAM, 0x0605E3D8) void sc_dream_0605E3D8(void)
 {
   if (((*(volatile u8 *)0x06023A1E) == '\0') && ((*(volatile u16 *)0x060214BA) == 0x150)) {

@@ -164,10 +164,19 @@ def _build_disc():
     return build_disc, iso
 
 
+def stripped_debug(cue):
+    """(23 Nov 2026) the image CUE was built with STRIP_DEBUG (its build record's switches): the debug code the test copy's
+    Debug menu is was left out (the Tweak "Retail debug mode" keeps it)"""
+    try: rec = json.load(open(os.path.splitext(cue)[0] + '.sf3sync.json', encoding='utf-8'))
+    except (OSError, ValueError): return False
+    return any(str(s).split('=')[0] == 'STRIP_DEBUG' for s in rec.get('switches') or [])
+
+
 def make_test_copy(cue):
     """a copy of the image CUE with the Debug menu on, in the temporary test folder; returns {ok, image, record, how}.
     The original's files are only read."""
     if not (cue.lower().endswith('.cue') and os.path.isfile(cue)): return {'ok': False, 'message': wording.t('msg.testplay.that_image_s_cue_file_isn_2')}
+    if stripped_debug(cue): return {'ok': False, 'message': wording.t('msg.testplay.built_without_debug_mode')}
     try: bd, iso = _build_disc()
     except RuntimeError as e: return {'ok': False, 'message': str(e)}
     clear_test_dir()

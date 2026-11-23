@@ -21,7 +21,7 @@
 #define JOB_FN(i)           MEM32(JOBS + (i) * 8)
 #define JOB_STATE(i)        MEMS16(JOBS + (i) * 8 + 4)
 #define JOB_LEVEL(i)        MEMS16(JOBS + (i) * 8 + 6)
-#define DEBUG_ON            MEM8(0x06023A1E)
+#define DEBUG_ON            DEBUG_ONLY(MEM8(0x06023A1E))   /* the debug byte (reads; OPT_STRIP_DEBUG: 0) */
 #define FRAMES              MEM32(0x060214CC)
 #define PAD_HOLD            MEM16(0x060214AC)
 
@@ -289,7 +289,7 @@ ORIG(0x0601019C) void s1st_main(void)
     s1st_20D14();
     for (p = (u8 *)0x06022570; p < (u8 *)0x06029E30; p++)
         *p = 0;
-    DEBUG_ON = 0;
+    MEM8(0x06023A1E) = 0;                               /* the debug byte */
     MEM8(0x06023B15) = 0;
     MEM8(0x06023AC2) = 0;
     MEM8(0x06021525) = 1;

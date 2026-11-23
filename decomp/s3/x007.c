@@ -187,7 +187,7 @@ s32 x007_mon_sheet(s32 id);
 #define TEX_TABLE           (*(u16 **)0x06021924)  /* 1ST's texture entries: 4 words each */
 #define TEX_POS             (*(s16 **)0x06021920)  /* a word per texture */
 #define TEX_KIND            (*(u8 **)0x0602191C)   /* a byte per texture */
-#define DEBUG_MODE          MEM8(0x06023A1E)
+#define DEBUG_MODE          DEBUG_ONLY(MEM8(0x06023A1E))
 #define PAD                 (*(volatile s16 *)0x060214AC)  /* the buttons held */
 #define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
 #define s1st_13814          CALLF(FN1ST(0x06013814), s32, (s32))

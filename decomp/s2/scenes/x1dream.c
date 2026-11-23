@@ -85,7 +85,7 @@ ORIG(0x0605F84C) void f_0605F84C(void)
     s1st_debug_print(0x605f844, 10, 0xc);
     s1st_debug_print_dec(gold, 10, 0xd);
     pb = pb + 1;
-    if ((*(volatile s8 *)0x06023A1E) != 0) {
+    if (DEBUG_ONLY((*(volatile s8 *)0x06023A1E)) != 0) {
       s1st_wait_frames(10);
     }
     id = id + 1;
@@ -176,7 +176,8 @@ ORIG(0x0605E5D0) undefined4 f_0605E5D0(void)
     dVar11 = dVar11 + 0x40000;
   } while (iVar9 < 3);
   s1st_task_add(FN(0x0605E2B8),0x100);
-  if ((*(volatile s8 *)0x06023A10) != '\0') {
+  /* the pad 2 code B + X + Z (lib_xdisc.c sc_dream_0605E3D8, debug mode on): its task only with the debug code (OPT_STRIP_DEBUG) */
+  if (DEBUG_ONLY((*(volatile s8 *)0x06023A10) != '\0')) {
     s1st_task_add(FN(0x0605E3D8),0x100);
   }
   s1st_load_wait();

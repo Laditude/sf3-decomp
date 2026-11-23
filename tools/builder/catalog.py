@@ -53,7 +53,7 @@ CODE_EXT = {'.exe', '.dll', '.com', '.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.v
 FILE_MAX_MIB = 64
 BADGES = ('SF3Sync', 'Premium Disc', 'Translation patcher')
 FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 'changes', 'discs', 'disc_forms',
-          'applies_to', 'patch_data', 'switches', 'setting_switches', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
+          'applies_to', 'patch_data', 'switches', 'off_switches', 'setting_switches', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials',
@@ -315,7 +315,7 @@ def load():
     if opts is not None:                    # a switch no C tests changes nothing
         idx = option_tests()
         for m in items.values():
-            for o in m['switches'] + [v['switch'] for v in (m.get('setting_switches') or {}).values() if isinstance(v, dict)]:
+            for o in m['switches'] + m['off_switches'] + [v['switch'] for v in (m.get('setting_switches') or {}).values() if isinstance(v, dict)]:
                 # (the films' FILM_* switches: the image step places the files, tools/disc/films.py; no C tests them)
                 if o in opts and idx is not None and not option_index.tested(idx, o) and not o.startswith('FILM_'):
                     problems.append(f'{m["_file"]}: switch {o} is tested by no C, so it changes nothing')
@@ -358,6 +358,9 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
     if opts is not None:
         for o in m.get('switches', []) + m.get('options', []):       # "options" is the old name of "switches"
             if o not in opts: e.append(f'switches: {o} isn\'t in decomp/include/options.h')
+        for o in m.get('off_switches', []):
+            if o not in opts: e.append(f'off_switches: {o} isn\'t in decomp/include/options.h')
+    if m.get('off_switches') and m.get('kind', 'mod') != 'mod': e.append('off_switches: only a mod has them')
     for sid, v in (m.get('setting_switches') or {}).items():
         st = next((s for s in m.get('settings', []) if isinstance(s, dict) and s.get('id') == sid), None)
         if not st or st.get('type') != 'choice': e.append(f'setting_switches: {sid} is not a choice setting of this item'); continue
@@ -503,7 +506,7 @@ def normalise(m, fpath, user=False):
     if isinstance(m.get('description'), list): m['description'] = '\n\n'.join(m['description'])
     m.setdefault('description', '')
     m.setdefault('setting_switches', {})
-    for k in ('changes', 'discs', 'applies_to', 'switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
+    for k in ('changes', 'discs', 'applies_to', 'switches', 'off_switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
               'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps'):
         m.setdefault(k, [])
     m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0)
@@ -553,6 +556,23 @@ def item_switches(m, values=None):
         n = v['values'].get(val, v['values'].get(st.get('default'), 0))
         if n: out.append(f'{v["switch"]}={n}')
     return out
+
+
+def off_switches(cat, template, on):
+    """(23 Nov 2026) the switches the build has on because an item is NOT on: an item's "off_switches" (a Tweak that keeps
+    original code which every changed build otherwise leaves out: the retail debug mode, STRIP_DEBUG; the user, round 22:
+    "strip debug by default, but it would be a Tweak the user can enable if desired"), for every template that takes mods
+    and every such item it could take (not unavailable_for it). The template that accepts nothing (Base) gets none: it is
+    the original"""
+    if template['accepts'] == 'none': return []
+    un, onset = unavailable_for(cat, template), set(on)
+    return sorted({o for i, m in cat.items.items() if m['kind'] == 'mod' and m['off_switches'] and i not in onset
+                   and i not in un for o in m['off_switches']})
+
+
+def build_switches(cat, template, on, settings=None):
+    """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs and off_switches()"""
+    return sorted({o for i in on for o in item_switches(cat.items[i], (settings or {}).get(i))} | set(off_switches(cat, template, on)))
 
 
 def setting_values(m, given, ranges=None):
@@ -920,7 +940,10 @@ def space_groups(cat, on, locked, settings):
     core = (cat.sections() or [('', 0)])[0][0]
     keeps = lambda i: i in locked or cat.items[i]['section'] == core
     sw = lambda i: item_switches(cat.items[i], (settings or {}).get(i))
-    fixed = sorted({o for i in on if keeps(i) for o in sw(i)})
+    # (23 Nov 2026) and the off switches of the items not on (off_switches(): every template with code space takes mods);
+    # an item on with off switches (the retail debug mode) is not named for turning off: its cost is a switch it removes
+    fixed = sorted({o for i in on if keeps(i) for o in sw(i)} |
+                   {o for i, m in cat.items.items() if m['kind'] == 'mod' and i not in set(on) for o in m['off_switches']})
     optional = [(i, sw(i)) for i in on if not keeps(i) and cat.items[i]['kind'] == 'mod']
     return fixed, optional
 
@@ -1254,7 +1277,7 @@ def plan(cat, sel, env):
         fits = next((t['fits'] for t in sx.get('steps', []) if t['id'] == (sx.get('effective') or sx['steps'][0]['id'])), None) if sx.get('steps') else None
         limits['specials'] = dict(specials_limit(sum(cat.items[i]['adds_specials'] for i in on), fits), by=[cat.items['extended-specials']['name']])
         if 'specials' not in order: order.append('specials')
-    opts_on = sorted({o for i in on for o in item_switches(cat.items[i], settings.get(i))})
+    opts_on = build_switches(cat, template, on, settings)
     # the disc's files (Definitive Standalone S1 / S2: GFS's directory table, recipes.disc_room)
     room = env['disc_room'](template.get('recipe'), opts_on, env.get('discs')) if env.get('disc_room') else None
     room_names, files_cart = [], False
@@ -1433,8 +1456,9 @@ def unmet_optional(cat, on, optional):
 
 def template_switches(cat, template_id):
     """the build switches a template has on before the player changes anything: those of default_on (its locked mods,
-    its defaults, Core's quality of life and the Extensions they need)"""
-    return sorted({o for i in default_on(cat, cat.items[template_id]) for o in item_switches(cat.items[i])})
+    its defaults, Core's quality of life and the Extensions they need), and the off switches of the items it leaves off"""
+    t = cat.items[template_id]
+    return build_switches(cat, t, default_on(cat, t))
 
 
 # ---- the standalones (the user, 16 Nov 2026: "Use unified numbering, the idea is that the standalones are the same exact
@@ -1461,7 +1485,8 @@ def standalone_problems(cat):
         # all-in-one its (the user: "Only S3 ending FMV would be played during Synchronology campaign")
         own = lambda sw: {o for o in sw if not o.startswith('FILM_')}
         mine = own(template_switches(cat, m['id']))
-        theirs = own(o for i in default_on(cat, campaign_of(cat, m)) for o in item_switches(cat.items[i]))
+        c = campaign_of(cat, m)
+        theirs = own(build_switches(cat, c, default_on(cat, c)))
         if mine != theirs:
             out.append(f'{m["_file"]}: its default switches are not {m["standalone_of"]}\'s {"/".join(m["scenarios"])} '
                        f'campaign\'s: only here {", ".join(sorted(mine - theirs)) or "-"}; only there '

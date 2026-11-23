@@ -4986,3 +4986,44 @@ within the original's own timing spread. The tool, its rule and the per-file res
   no timing change of either run removes it, the stack poison (both runs) does, and with x012_ai_wander alone kept
   original (`LOCKSTEP_KEEP_ORIG=060782DC`, system_lockstep) both are the same values apart from speed. Not changed
   here: parity needs the C to read what the original would have read.
+
+
+## The debug code's reach in play; linker relaxation (code + builds, 23 Nov 2026; `DEBUG_FUNCTIONS.md`, `BUILDING.md`)
+
+- **What sets the debug byte 0x06023A1E.** 1ST's `s1st_main` (0x0601019C) clears it at boot, after clearing the work RAM
+  0x06022570-0x06029E2F. The one setter a retail player reaches is the pad 2 code in Gabriel's room (lib_xdisc.c
+  `sc_dream_0605E3D8`: byte 0 and pad 2 held exactly 0x150 (B + X + Z) give byte 1, the load display 0x06023AC2 = 1, SGL
+  0x06009D0C(3, 6) and sound 0x246), whose copies are S3 X1DREAM 0x0605E3D8, S1 X1DREAM 0x0605E3E0, S2 X1DREAM
+  0x0605E3D8 and the PD's X1DREAM 0x0605E3D8, X1BTLPRE 0x0605E280 and X1F3BKUP 0x0605E3B0. The others are X001's
+  developer boot path (after `x002_main` returns, which play never does), X046's combat-scene test (loaded only from that
+  path) and the PD's X1ILLUST (it saves the byte, clears it, and sets it back only when it was set). So without the pad 2
+  code the byte is 0 for the whole game, and a build that reads it as 0 everywhere (`OPT_STRIP_DEBUG`, sf3.h `DEBUG_ONLY`)
+  plays as the original plays with the byte at 0.
+- **The action editor's words are X048's alone.** X013's 0x06087F40-0x06087F48 (overrides on, the forced roll, the
+  critical's and the counter's special, the far-attack flag) are cleared by `x013_snapshot` (0x0608030C) at every action
+  and written only by X048's apply, through X013's literal 0x06080090 (= 0x06087EA0, the action block, + 0xA0..0xA8;
+  the block is X013's action variables, not a unit record). X048 is loaded only by `x013_action` (0x06080B5C) with story
+  flag 0x128, which only the debug menu's Flg tool sets. With that load under `DEBUG_ONLY` the words' readers
+  (`x013_pick_special` 0x06082710, `x013_counter_roll` 0x06082DDC, `x013_hit_roll` 0x06082F64, `x013_special_side`
+  0x06083AAC, `x013_cast` 0x06083D7C, `x013_use_item` 0x06083F64, the snapshot's far-attack test) read 0.
+- **A function the packed build keeps original carries no switch code** (`hybrid.py` `kept_with_options`: `OPT_` names
+  and header macros such as `DEBUG_ONLY` in its C fail the build): X014 `x014_hit_step` (0x06090F5C, C 1,276 bytes in a
+  1,232-byte slot; the R-held animation cut) and the PD's X1DREAM `f_060603D4` (C 3,192, slot 144; the hero rename on
+  Continue and the earlier-adventure questions) read the byte as the original does. A local macro hides the read from
+  that check (1ST's `DEBUG_ON`: `s1st_dsp_job_new` 0x06015174 stays the original's in the switch-off packed 1ST; X007's,
+  X008's and X013's `DEBUG_MODE`): such a function, kept, reads the byte, which stays 0.
+- **Linker relaxation and the SH toolchain** (`-mrelax`, `ld --relax`; relink_modules.py `RELAX`, sh_noalign.py,
+  BUILDING.md). GCC 14's code is the same with and without `-mrelax` (only the assembler's marks are added); ld then does
+  two things on SH-2 objects. Its call relaxation (`jsr` to `bsr`, the `mov.l` and the pool word deleted) is sound. Its
+  load alignment (`sh_elf_align_loads`) swaps neighbouring instructions (X005 `x005_field_60`: `tst r0,r0; mov.l @r1,r1`
+  became `mov.l @r1,r1; tst r0,r0`), and GCC's switch tables (`mova`, `mov.w @(r0,rN)`, `braf`; X012 0x0607134C,
+  X045 `x045_action`) hold case distances the assembler fixed (no R_SH_SWITCH relocations), so a deletion between table
+  and case sends the jump 2 bytes off: with both, relaxed X005 and X012 installed into state 4 ran into 1ST's illegal
+  instruction screen (`s1st_exc_general` 0x06010610; the exception frame's PC 0x0000002A) within 16-55 frames. With the
+  load alignment's marks removed and no relaxation in a function with a `braf`, both run as unrelaxed. On the switch-off
+  C the 34 relinked modules then settle in 2 or 3 layouts and come out 11,808 bytes smaller (X014 1,588, X012 1,108, X039
+  1,004, X049 1,004, X009 992, X013 668, X008 640, X032 544; the tight ones X002 340, X007 324, X003 256, X001 8, X045 0);
+  the strip (`OPT_STRIP_DEBUG`) frees 2,774 more (X014 952, X003 628, X013 464, X007 308, X005 134, X044 128, X008 80,
+  X022 80). base_lockstep (the user's states 4, 6, 9, 15, 11, 13, 22, 12,000 frames each, the seed frozen): the relaxed
+  relink, the relaxed and stripped relink and the packed modules with the strip each 7 states, 0 with different logic
+  (state 13 identical, the others the same values apart from speed).

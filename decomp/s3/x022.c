@@ -370,7 +370,7 @@ ORIG(0x06075130) void x022_face_test(void);
  * skipped) */
 ORIG(0x06070504) void x022_task(void)
 {
-    if (!MEM8(DEBUG_ON))
+    if (!DEBUG_ONLY(MEM8(DEBUG_ON)))
         return;
     if (MEM16(PAD_HELD) & 8)
         FADE[2] = 0;
@@ -1224,7 +1224,7 @@ ORIG(0x06071CA8) void x022_actor_gouraud(s32 a, s32 on, s32 table)
 ORIG(0x06071D14) void x022_sheet_register(u32 sheet)
 {
     x005_sheet_register(sheet);
-    if (MEM8(DEBUG_ON))
+    if (DEBUG_ONLY(MEM8(DEBUG_ON)))
         s1st_sound(0x201);
 }
 

@@ -105,6 +105,18 @@ typedef signed int s32;
 #define MEMS16(a) (*(volatile s16 *)(a))
 #define MEMS32(a) (*(volatile s32 *)(a))
 
+/* the retail debug code (OPT_STRIP_DEBUG; docs/DEBUG_FUNCTIONS.md): written around every read of the debug byte
+ * 0x06023A1E as the C has it, DEBUG_ONLY(MEM8(0x06023A1E)) (1ST clears the byte at boot; the retail pad 2 code B + X + Z
+ * in Gabriel's room and the developers' boot path set it), and around the test that registers that code's task. With
+ * OPT_STRIP_DEBUG each is 0, so the compiler drops what the tests guard (the debug prints, beeps, button functions and
+ * the debug menu's entries) and keeps what runs with the byte at 0; with it off it is the C's own, token for token.
+ * Writes of the byte are never wrapped */
+#if OPT_STRIP_DEBUG
+#define DEBUG_ONLY(x) 0
+#else
+#define DEBUG_ONLY(x) x
+#endif
+
 /* a function at a fixed address: CALLF(0x0602A084, u8 *, (s32))(id) */
 #define CALLF(addr, ret, args) ((ret (*) args)(addr))
 

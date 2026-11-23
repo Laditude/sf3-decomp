@@ -1,7 +1,7 @@
 {
-"codespace_made": "2026-11-22T22:25:58",
+"codespace_made": "2026-11-23T05:49:19",
 "format": 1,
-"made": "2026-11-22T22:27:28",
+"made": "2026-11-23T06:39:27",
 "switches": [
 "BATTLE_TINTS",
 "COLOURED_FRIENDSHIPS",
@@ -40,6 +40,7 @@
 "FIX_PCM_RETURN",
 "FIX_POISON_FLOOR",
 "FIX_RAISED_TILE_FLIPS",
+"FIX_SAVE_DIR_ROOM",
 "FIX_SAVE_LIST_FACES",
 "FIX_SLOWDOWN",
 "FIX_SND_33RD_LAYER",
@@ -63,7 +64,9 @@
 "PD_MODEL_CASES",
 "PD_SPELL68_CHECK",
 "PD_WATER_SHADOW",
-"SCENARIO_BANKS"
+"SAVE_UNIFIED",
+"SCENARIO_BANKS",
+"STRIP_DEBUG"
 ],
 "units": {
 "X001": {
@@ -71,45 +74,48 @@
 "keys": [],
 "reserved": 0,
 "room": 1620,
-"used": 1440
+"used": 1432
 },
 "X002": {
-"c": 11424,
+"c": 11380,
 "keys": [
 "EXTENDED_SPECIALS",
 "FIX_ACID_BREATH_ELEMENT",
 "FIX_DEAD_GUESTS_LIST",
 "FIX_ITEM_COUNTER",
 "FIX_SLOWDOWN",
+"SAVE_UNIFIED",
 "SCENARIO_BANKS"
 ],
 "reserved": 432,
 "room": 11748,
-"used": 11588
+"used": 11196
 },
 "X003": {
-"c": 15176,
+"c": 14548,
 "keys": [
 "EXTENDED_SPECIALS",
 "FIX_GLYPH_OUTLINE",
 "FIX_TEXT_CODE_14",
 "FIX_TEXT_STREAMS_WAIT",
-"SCENARIO_BANKS"
+"SCENARIO_BANKS",
+"STRIP_DEBUG"
 ],
 "reserved": 2296,
 "room": 15488,
-"used": 15228
+"used": 14356
 },
 "X005": {
-"c": 16844,
+"c": 16710,
 "keys": [
 "FIX_SPRITE_UNLOAD_SLOT",
 "PD_WATER_SHADOW",
-"SCENARIO_BANKS"
+"SCENARIO_BANKS",
+"STRIP_DEBUG"
 ],
 "reserved": 0,
 "room": 18752,
-"used": 16972
+"used": 16610
 },
 "X006": {
 "c": 16526,
@@ -122,10 +128,10 @@
 ],
 "reserved": 0,
 "room": 18372,
-"used": 16534
+"used": 16262
 },
 "X007": {
-"c": 29326,
+"c": 29010,
 "keys": [
 "COLOURED_FRIENDSHIPS",
 "FAST_AUTO_CURSOR",
@@ -134,30 +140,32 @@
 "FIX_HUD_FACE_CURSOR",
 "FIX_TURN_LIST_SIZE",
 "MAGIC_RANGE_DISPLAY",
-"SCENARIO_BANKS"
+"SCENARIO_BANKS",
+"STRIP_DEBUG"
 ],
 "reserved": 2696,
 "room": 30000,
-"used": 29334
+"used": 28798
 },
 "X008": {
-"c": 24820,
+"c": 24736,
 "keys": [
 "FIX_EQUIP_USE_ITEM",
 "FIX_EQUIP_USE_SPEED",
 "FIX_FOUR_ICON_CURSOR",
-"SCENARIO_BANKS"
+"SCENARIO_BANKS",
+"STRIP_DEBUG"
 ],
 "reserved": 0,
 "room": 27284,
-"used": 24856
+"used": 24136
 },
 "X009": {
 "c": 20248,
 "keys": [],
 "reserved": 0,
 "room": 25528,
-"used": 22772
+"used": 21780
 },
 "X011": {
 "c": 12416,
@@ -166,7 +174,7 @@
 ],
 "reserved": 0,
 "room": 14352,
-"used": 12448
+"used": 12152
 },
 "X012": {
 "c": 39694,
@@ -179,10 +187,10 @@
 ],
 "reserved": 0,
 "room": 46436,
-"used": 39758
+"used": 38782
 },
 "X013": {
-"c": 24662,
+"c": 24202,
 "keys": [
 "COLOURED_FRIENDSHIPS",
 "EXTENDED_SPECIALS",
@@ -197,14 +205,15 @@
 "PD_CONFUSE_LEVELS",
 "PD_FLYERS_STATUS40",
 "PD_SPELL68_CHECK",
-"SCENARIO_BANKS"
+"SCENARIO_BANKS",
+"STRIP_DEBUG"
 ],
 "reserved": 1920,
 "room": 25072,
-"used": 24686
+"used": 23534
 },
 "X014": {
-"c": 66152,
+"c": 65180,
 "keys": [
 "BATTLE_TINTS",
 "FIX_BANK_VOICES",
@@ -213,25 +222,26 @@
 "FIX_MODEL_TEXTURE_COPY",
 "FIX_PARTS_POOL",
 "PD_MODEL_CASES",
-"SCENARIO_BANKS"
+"SCENARIO_BANKS",
+"STRIP_DEBUG"
 ],
 "reserved": 0,
 "room": 71632,
-"used": 66692
+"used": 64168
 },
 "X015": {
 "c": 7420,
 "keys": [],
 "reserved": 0,
 "room": 9104,
-"used": 7432
+"used": 7348
 },
 "X016": {
 "c": 3156,
 "keys": [],
 "reserved": 0,
 "room": 3436,
-"used": 3156
+"used": 3096
 },
 "X017": {
 "c": 19364,
@@ -241,7 +251,7 @@
 ],
 "reserved": 0,
 "room": 22404,
-"used": 19600
+"used": 19376
 },
 "X018": {
 "c": 6166,
@@ -250,7 +260,7 @@
 ],
 "reserved": 0,
 "room": 7852,
-"used": 6254
+"used": 6222
 },
 "X019": {
 "c": 2928,
@@ -259,7 +269,7 @@
 ],
 "reserved": 0,
 "room": 3708,
-"used": 2952
+"used": 2884
 },
 "X021": {
 "c": 7014,
@@ -268,18 +278,19 @@
 ],
 "reserved": 0,
 "room": 7912,
-"used": 7018
+"used": 6818
 },
 "X022": {
-"c": 19328,
+"c": 19248,
 "keys": [
 "FIX_ACTOR_TINT",
 "FIX_COUNTER_ITEMS",
-"FIX_TELEPORT_MOVE_TARGET"
+"FIX_TELEPORT_MOVE_TARGET",
+"STRIP_DEBUG"
 ],
 "reserved": 0,
 "room": 22296,
-"used": 19848
+"used": 19636
 },
 "X023": {
 "c": 16722,
@@ -289,7 +300,7 @@
 ],
 "reserved": 0,
 "room": 18072,
-"used": 16786
+"used": 16506
 },
 "X024": {
 "c": 5942,
@@ -298,14 +309,14 @@
 ],
 "reserved": 0,
 "room": 6716,
-"used": 5958
+"used": 5886
 },
 "X025": {
 "c": 2756,
 "keys": [],
 "reserved": 0,
 "room": 3096,
-"used": 2756
+"used": 2728
 },
 "X026": {
 "c": 19242,
@@ -314,7 +325,7 @@
 ],
 "reserved": 0,
 "room": 21932,
-"used": 19618
+"used": 19238
 },
 "X027": {
 "c": 14042,
@@ -324,7 +335,7 @@
 ],
 "reserved": 0,
 "room": 15496,
-"used": 14158
+"used": 13942
 },
 "X031": {
 "c": 3424,
@@ -334,17 +345,19 @@
 ],
 "reserved": 0,
 "room": 4044,
-"used": 3424
+"used": 3348
 },
 "X032": {
-"c": 21190,
+"c": 21358,
 "keys": [
+"FIX_SAVE_DIR_ROOM",
 "FIX_SAVE_LIST_FACES",
+"SAVE_UNIFIED",
 "SCENARIO_BANKS"
 ],
 "reserved": 0,
 "room": 24980,
-"used": 21762
+"used": 21386
 },
 "X033": {
 "c": 3424,
@@ -355,7 +368,7 @@
 ],
 "reserved": 0,
 "room": 4044,
-"used": 3424
+"used": 3348
 },
 "X035": {
 "c": 2528,
@@ -364,26 +377,28 @@
 ],
 "reserved": 0,
 "room": 2840,
-"used": 2572
+"used": 2552
 },
 "X039": {
-"c": 14852,
+"c": 15896,
 "keys": [
-"FIX_PCM_RETURN"
+"FIX_PCM_RETURN",
+"SAVE_UNIFIED"
 ],
 "reserved": 0,
 "room": 29264,
-"used": 15344
+"used": 15460
 },
 "X044": {
-"c": 20872,
+"c": 20744,
 "keys": [
 "FIX_CD_STALL",
-"FIX_PARTS_POOL"
+"FIX_PARTS_POOL",
+"STRIP_DEBUG"
 ],
 "reserved": 0,
 "room": 23996,
-"used": 21036
+"used": 20384
 },
 "X045": {
 "c": 1320,
@@ -394,7 +409,7 @@
 ],
 "reserved": 0,
 "room": 1456,
-"used": 1444
+"used": 1436
 },
 "X046": {
 "c": 11196,
@@ -403,21 +418,21 @@
 ],
 "reserved": 0,
 "room": 12872,
-"used": 11772
+"used": 11752
 },
 "X048": {
 "c": 1280,
 "keys": [],
 "reserved": 0,
 "room": 1760,
-"used": 1436
+"used": 1396
 },
 "X049": {
 "c": 20768,
 "keys": [],
 "reserved": 0,
 "room": 26220,
-"used": 23588
+"used": 22584
 }
 }
 }

@@ -6,6 +6,20 @@ four discs), `ENGINE_NOTES.md`, and the translation patcher's "Enable Debug Mode
 disassembly only; nothing was run for this list. The C is Scenario 3's. S1, S2 and the PD carry the same modules
 and the same debug byte, but the per-disc copies were not re-read except where a scene is named.
 
+**Left out of every changed build (23 Nov 2026).** The user, round 22: "strip debug by default, but it would be a
+Tweak the user can enable if desired". The engine switch `STRIP_DEBUG` (decomp/include/options.h) reads every test
+of the debug byte as 0 (sf3.h `DEBUG_ONLY`), so what this list describes is not compiled: #3-#11 and #14 (the tests
+in X007, X008, X014, X022), #15 and #38 (1ST), #13 and #42 (X1DREAM), #12 (S2 X1BTL215), #25-#26 (X013: the action
+editor's load and its override words 0x06087F40-0x06087F48, written only by X048), #31's S2 case, #32-#36 and #39's
+byte tests; X003's debug menu (#16-#24, export 40) is an empty function; and #2, the pad 2 code that sets the byte in
+Gabriel's room (lib_xdisc.c `sc_dream_0605E3D8`), is gone: its task is not registered (the own C of S3, S1, S2 and the PD X1DREAM, PD X1BTLPRE and X1F3BKUP, where each copy of lib_xdisc.c `sc_dream_0605E3D8` is added as a task), so nothing in play turns debug mode
+on. Not covered: X014 `x014_hit_step` (#11; the packed build keeps that function the original's, and a kept function
+may carry no switch code), X014's debug viewer behind flag 0x120 (#27), X027's flag-0x128 prints (#31), the
+developers' boot path (#44-#50: unreachable, X001's range is SGL's draw queue after boot), and the unconditional calls
+of 1ST's debug prints (they test the byte themselves). The builder sets the switch in every template that takes mods
+unless the Tweak **Retail debug mode** (`tools/builder/catalog/tweaks/retail-debug-mode.json`, its `off_switches`) is
+on; the planned Debug items below need that Tweak. Base keeps all of it.
+
 **Shorthand.** "Debug mode" is the byte at 0x06023A1E. 1ST clears it at boot (`s1st_main` 0x0601019C). "Held" is the
 pad word 0x060214AC, "pad 2" the second controller (0x060214BA, 0x060214BE). Buttons: A 0x400, B 0x100, C 0x200,
 X 0x40, Y 0x20, Z 0x10, L 0x08, R 0x80, Start 0x800. "Flag" means a story flag in the save.

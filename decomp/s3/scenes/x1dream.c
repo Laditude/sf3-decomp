@@ -270,7 +270,8 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     ((volatile s32 *)0x06063A84)[i] = 0x280000 + i * 0x40000;
   }
   s1st_task_add(FN(0x0605E2B8), 0x100);
-  if ((*(volatile s8 *)0x06023A10) != 0) s1st_task_add(FN(0x0605E3D8), 0x100);
+  /* the pad 2 code B + X + Z (lib_xdisc.c sc_dream_0605E3D8, debug mode on): its task only with the debug code (OPT_STRIP_DEBUG) */
+  if (DEBUG_ONLY((*(volatile s8 *)0x06023A10) != 0)) s1st_task_add(FN(0x0605E3D8), 0x100);
   s1st_load_wait();
   x002_cutscene_begin();
   s1st_task_add(FN(0x0605E138), 0x178);
@@ -674,7 +675,7 @@ menu:                                           /* 0x0605EEF0 */
     if (DM_1CFC == (u32)-1) goto menu;
     DM_LOAD_AT(x002_chapter_file_id(), 0x0606325C, 0, 0x800);
     x003_window_palette(0x0606325C);
-    if ((*(volatile s8 *)0x06023A1E) != 0 && (*(volatile u16 *)0x060214BA) != 0) {
+    if (DEBUG_ONLY((*(volatile s8 *)0x06023A1E)) != 0 && (*(volatile u16 *)0x060214BA) != 0) {
       DM_NAME_ENTRY(0);
       DM_NAME_ENTRY(0x14);
       DM_NAME_ENTRY(7);
@@ -816,7 +817,7 @@ name7:                                          /* 0x0605F320 */
 named:                                          /* 0x0605F37C */
   r = -1;
   x033_earlier_force();
-  if ((*(volatile s8 *)0x06023A1E) != 0) {
+  if (DEBUG_ONLY((*(volatile s8 *)0x06023A1E)) != 0) {
     DM_TALK = 0;
     DM_WIN(0x96e);
     r = DM_YESNO();

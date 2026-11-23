@@ -12,7 +12,7 @@
                                                            +0x101 the active force */
 #define S01_SAY_ID          MEM32(0x06023B04)       /* the message X022 19 says (the fade block's +20) */
 #define S01_HDR_PTR         MEM32(0x00290000)       /* -> the map header (MPD) */
-#define S01_SND_ON          MEM8(0x06023A1E)        /* sounds on */
+#define S01_SND_ON          MEM8(0x06023A1E)        /* the debug byte: the debug beeps on (a library: not stripped, the byte stays 0 with OPT_STRIP_DEBUG) */
 #define s01_vdp1_slot_alloc CALLF(FN1ST(0x06013A80), u32, (s32, s32, s32, s32, u32, s32))   /* (i, w, h, shift, src, kind) */
 #define s01_vdp1_slot_free  CALLF(FN1ST(0x06013C38), s32, (void))      /* the first free texture slot */
 #define s01_tex_addr        CALLF(FN1ST(0x06013BEC), u32, (s32))       /* texture slot i's VRAM address */

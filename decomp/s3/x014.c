@@ -503,7 +503,7 @@ static inline __attribute__((always_inline)) void debug_history(u8 *m, u32 h, s3
 ORIG(0x0608895C) void x014_debug_display(void)
 {
     u8 *m;
-    if (!MEM8(0x06023A1E) || !DEBUG_ON)
+    if (!DEBUG_ONLY(MEM8(0x06023A1E)) || !DEBUG_ON)
         return;
     x014_debug_flags(SIDE0);
     x014_debug_values();
@@ -981,7 +981,7 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
     s1st_15018();
     s1st_13814(-1);
     x014_tex_init();
-    DEBUG_ON = MEM8(0x06023A1E);
+    DEBUG_ON = DEBUG_ONLY(MEM8(0x06023A1E));
     MEM8(0x0609D0B5) = 0;
     MEM8(0x0609D0B4) = 0;
     MEM8(0x0609D167) = 0;
@@ -1458,7 +1458,7 @@ ORIG(0x0608AC48) void x014_scene_task(void)
     x014_fade_step();
     x014_fade_back_step();
     x014_particles_draw();
-    if (MEM8(0x06023A1E) && (PAD2_EDGE & 0x800)) {
+    if (DEBUG_ONLY(MEM8(0x06023A1E)) && (PAD2_EDGE & 0x800)) {
         u16 *cell;
         u32 txt;
         if (!x002_flag(0x12E)) {
@@ -4618,7 +4618,7 @@ ORIG(0x06090F5C) s32 x014_hit_step(void)
 end:
     if (MEM8(0x0609D106) != 2)
         MEM16(0x0609D368) = MEM16(0x0609D368) + 1;
-    if (MEM8(0x06023A1E) && (PAD_HELD & 0x80))
+    if (MEM8(0x06023A1E) && (PAD_HELD & 0x80))          /* (not stripped: the packed build keeps this function the original's) */
         return 0;
     if (MEMS16(0x0609D368) > 400)
         return 0;
