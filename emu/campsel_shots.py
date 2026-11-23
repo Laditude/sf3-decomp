@@ -2,7 +2,7 @@
 on a built image, its screenshot at the mockup's scale beside the mockup's picture, and the VDP state that a screenshot
 could hide checked.
 
-    python -I emu/campsel_shots.py IMAGE.cue OUT_DIR --block _CAMPSEL.BIN [--mockup DIR] [--cart None]
+    python -I emu/campsel_shots.py IMAGE.cue OUT_DIR [--block _CAMPSEL.BIN] [--mockup DIR] [--cart None]
 
 From power-on: Start every 120 frames (after 900) until the list is up (campsel_nav.list_open), the cursor up to the
 first entry, then each entry in turn (down), shown when X003's box cursor is at its widest (the mockup's pulse inset 0:
@@ -159,11 +159,20 @@ def main():
     from libretro_host import Host, PAD, POKE_CORE
     ap = argparse.ArgumentParser()
     ap.add_argument('cue'); ap.add_argument('out')
-    ap.add_argument('--block', required=True, help='the overlay file on the image (_CAMPSEL.BIN)')
+    ap.add_argument('--block', help='the overlay file on the image (_CAMPSEL.BIN; default: read from the image)')
     ap.add_argument('--mockup', default=MOCKUP)
     ap.add_argument('--cart', default='None')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
+    if not a.block:                             # the image's own file (its root directory)
+        sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'disc'))
+        sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'text'))
+        import x5lib
+        from iso import Iso
+        iso = Iso(x5lib.track1(a.cue))
+        e = next(e for e in iso.walk() if e['name'] == '_CAMPSEL.BIN')
+        a.block = os.path.join(a.out, '_CAMPSEL.BIN')
+        open(a.block, 'wb').write(iso.read(e['lba'], e['size']))
     entries, art_off, art_bytes, fdata = block(a.block)
     lines, bad = [], []
     def check(ok, what):
