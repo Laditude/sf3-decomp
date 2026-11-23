@@ -235,7 +235,13 @@ def main():
         """move to scene s entry e (story_run's goto: one of the field scene's own warps rewritten, else mode 999)"""
         g = gs(); cur = h.r16(g + 0x10)
         p = h.r32(0x0605E018)
-        if 0x0605E000 <= p < 0x06068000 and not h.r16(g + 0x18):
+        nd = len(Snap(h, camp).done)
+        def taken():                                         # a scene change or a switch within 600 frames
+            for _ in range(600):
+                if scene()[0] != cur or len(bits(h.read(camp + C_DONE, 16))) != nd: return True
+                step(set())
+            return False
+        if 0x0605E000 <= p < 0x06068000 and not battle_id():   # (the row's battle id: +0x18 stays after a battle)
             sec = None
             for k in range(1000):
                 w = h.r32(p + 4 * k)
@@ -245,7 +251,10 @@ def main():
                     ex = (w >> 9) & 0x3F
                     h.write(p + 4 * k, struct.pack('>I', e << 27 | 0xFFF << 15 | ex << 9 | s))
                     h.write(h.r32(FIELD) + 4, struct.pack('>I', ex))
-                    return 'warp'
+                    if taken(): return 'warp'
+                    h.write(h.r32(FIELD) + 4, bytes(4))      # not taken: the request withdrawn, mode 999 instead
+                    break
+        g = gs()
         h.write(g + 0x10, struct.pack('>HH', s, e)); h.write(h.r32(FIELD) + 4, struct.pack('>I', 999))
         return '999'
 
