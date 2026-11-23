@@ -1099,9 +1099,17 @@ declares with more than four parameters with its fifth argument on from them (X0
 box: 7,038 captured calls). Older capture folders hold r4-r7 only: there such calls are skipped (their stack
 arguments would be the test stack's leftover words; in X012 those pointed into the module's own code, which the
 hybrid changes), so capture again or test with `--args` (a fifth value on goes on the stack). Some original functions read stack slots they never set (X012's
-wandering weights, magic's empty score lists, a force member's plan record): the C uses a fixed stand-in (X012:
+wandering weights, magic's empty score lists, a force member's plan record): the C used a fixed stand-in (X012:
 0x0607, the word the captured calls found there most often), and `funcdiff --stack-fill WORD` fills the test stack
 with that word so both versions read the same; without it such runs differ by the stale words alone.
+Since 23 Nov 2026 x012_ai_wander reads what the original reads instead: its C keeps the original's frame (the
+weights 0x1F8 below the caller's r15: `__builtin_dwarf_cfa()` and a local array GCC places right under the saved
+registers; the object code checked) and writes no slot the original leaves unset, and its callers call it at the
+original's depth below the frame wait before it, whose V-blank handler leaves the words read there (x012.c's
+STACK_DOWN, STACK_DOWN_IN, STACK_AT: GCC stores stack arguments in its frame, where the original pushes them, so a
+call runs that much higher than the original's). Its captured calls then agree with the original's on any stack
+contents (`funcdiff --load 060FB400=PATTERN --load-captured`, a pattern a halfword its own address); magic keeps the
+stand-in (ENGINE_NOTES, "Lockstep and the original's timing spread").
 
 **The SH-2's own divider and DMA.** funcdiff's emulator (tools/sh2emu.py) had neither until 29 Oct 2026: SGL's
 slDivFX (1ST 0x06005530) read its dividend back as the quotient, the same wrong value in both versions, and 1ST's
