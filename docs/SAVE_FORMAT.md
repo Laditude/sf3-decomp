@@ -408,10 +408,17 @@ S3 6,396; PD has no saves):
 The user agreed on 22 Nov 2026 (round 19: "Sounds good") to one design for every build's saves, answered in one round
 of questions and then built. The decisions it follows (`DECISIONS.md`, "Saves", "Extensions and Tweaks",
 "Synchronology", "Campaigns, titles and films"; rounds 16-20):
-- Each scenario keeps its original version word and layout. Definitive saves get file names of their own, so original
+- **Superseded 23 Nov 2026 (round 21): one unified layout.** Every Definitive save uses the unified layout (S3's, 60
+  characters, 24,344 bytes), with each scenario's original word (S1 0xF310, S2 0xF321, S3 0xF331). The carry-over
+  takes the whole force, every character, with the unified ids ("We want a default base of unity between the 3
+  scenarios, all characters interchangeable"). A COMPLETE save goes into the next scenario, and, where viable, the
+  next scenario's saves may overwrite it. Open on the sheet: S3 reading S1's characters from the S2 COMPLETE save (two
+  421-block files don't fit together in internal memory), the COMPLETE file as a save slot, compression. The sections
+  below that assume each scenario's own layout (11.1's table, 11.6) are to be revised to this.
+- (Round 19, replaced above:) each scenario keeps its original version word and layout. Definitive saves get file names of their own, so original
   discs never see them. Definitive builds list their own saves and the originals, converting the originals on load
   (round 19).
-- A Standalone whose mods need more room uses S3's layout under its Definitive name; the builder shows it up front
+- (Round 19, replaced above:) a Standalone whose mods need more room uses S3's layout under its Definitive name; the builder shows it up front
   (round 19, 2).
 - Each scenario's own place names show in the file menu (round 19, 3).
 - The PD accepts original S3 saves, with (a) an import check of each copied record against the build's tables and (b) a
