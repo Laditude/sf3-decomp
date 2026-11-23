@@ -1111,3 +1111,19 @@ ORIG(0x0605E06C) void sc_list_draw_0605E06C(void)
 {
     s1st_05544(0x0606180C, MEM32(0x06023A18) + 0xA0000);
 }
+
+/* The pad code B + X + Z (lib_xdisc.c sc_dream_0605E3D8's copy at 0x0605E3B0) read on pad 1 as well as pad 2 (OPT_DEBUG_PAD1, the
+ * Tweak Retail debug mode; the user, 23 Nov 2026: "Have the controller combination work for controller 1 since it's an enabled
+ * option so the controller 2 barrier is unneccessary"): pad 1's held word 0x060214AC has the buttons as pad 2's 0x060214BA does.
+ * The rest is the original's: debug mode off, then the byte, 0x06023AC2, SGL 0x06009D0C(3, 6) and sound 0x246 */
+#if OPT_DEBUG_PAD1
+ORIG(0x0605E3B0) void dream_debug_code(void)
+{
+  if (((*(volatile u8 *)0x06023A1E) == ' ') && ((*(volatile u16 *)0x060214BA) == 0x150 || (*(volatile u16 *)0x060214AC) == 0x150)) {
+    (*(volatile u8 *)0x06023A1E) = 1;
+    (*(volatile u8 *)0x06023AC2) = 1;
+    ((s32 (*)())FN1ST(0x06009D0C))(3, 6);
+    s1st_sound_cmd(0x246);
+  }
+}
+#endif

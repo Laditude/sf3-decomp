@@ -10,5 +10,47 @@
   "source": {
     "type": "sf3sync"
   },
-  "x-decided": "14-15 Nov 2026 (the user, bug sheet): fixed list tiers 60, 80, 104, 126 (each list sized N+1, which fixes the 60-member overrun by construction); the save holds only the slots in use (the build's own cast: 60 plus the characters its mods add, fixed for that build), not the tier's length; no refusal for 126 (the RAM/storage bars show what it needs); a confirmation pop-up before every build sums up its system requirements and the mods in use."
+  "x-decided": "14-15 Nov 2026 (the user, bug sheet): fixed list tiers 60, 80, 104, 126 (each list sized N+1, which fixes the 60-member overrun by construction); the save holds only the slots in use (the build's own cast: 60 plus the characters its mods add, fixed for that build), not the tier's length; no refusal for 126 (the RAM/storage bars show what it needs); a confirmation pop-up before every build sums up its system requirements and the mods in use. 23 Nov 2026 (the user, the mods sheet): steps 80, 100, 120 as the other stepped Extensions have them (the 126 step is the engine maximum the 14-15 Nov decision kept; fits = characters added to the original 60).",
+  "steps": [
+    {
+      "id": "80",
+      "fits": 20
+    },
+    {
+      "id": "100",
+      "fits": 40
+    },
+    {
+      "id": "120",
+      "fits": 60
+    },
+    {
+      "id": "126",
+      "fits": 66
+    }
+  ],
+  "settings": [
+    {
+      "id": "step",
+      "type": "choice",
+      "default": "auto",
+      "choices": [
+        {
+          "value": "auto"
+        },
+        {
+          "value": "80"
+        },
+        {
+          "value": "100"
+        },
+        {
+          "value": "120"
+        },
+        {
+          "value": "126"
+        }
+      ]
+    }
+  ]
 }

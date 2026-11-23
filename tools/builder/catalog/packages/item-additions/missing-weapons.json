@@ -1,0 +1,17 @@
+{
+  "format": 2,
+  "id": "missing-weapons",
+  "kind": "mod",
+  "status": "planned",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Items",
+  "x-decided": "13 Nov 2026 (the user, item sheet): a distinct mod for later, a Tweak, with an expanded full mod for the new StHA items and other new items. The user's list of unused items (Work/reference/Unused SF3 Items) is reference only, not to be built. 23 Nov 2026 (the user, the mods sheet): renamed Unused Weapons, in Packages > Item Additions; the Cheat-only weapons (tp-gameshark-weapons) are rolled into it."
+}

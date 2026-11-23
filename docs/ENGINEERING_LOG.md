@@ -22,6 +22,21 @@ commit. Newest first. Agents add an entry for any choice another developer would
   record). The scene side is one macro, `CAMPSEL_OPEN()`, so the list can move to another scene (P2). The Synchronology
   banner is the user's reference art, read from `Work/reference/user_art/campsel_synchronology.png` on the developer's
   machine only (a player's build shows the name). `emu/campsel_shots.py` replaces `emu/campsel_test.py` (O6).
+- **23 Nov 2026, the catalog restructure** (the user's mods sheet; `catalog-restructure`): (1) a *Framework* item is one in a
+  folder marked `"framework": true` (Core > Framework: unlocked, `default_off`, no `auto`); `catalog.auto_frameworks` turns on, before
+  the Extensions, every Framework item that an item on names in `requires` (or `needs_extensions`), repeating for what those
+  need, and blocks the build with the reason when the template excludes it; the planner and `default_on` both use it, and it runs
+  before `unmet_optional` so an item that needs one is not dropped as unmet. (2) `default_off` (an item field) makes an item of
+  Core's quality of life an ordinary off-by-default choice (Revised Soundtrack; HQ Bestiary, which the sheet left at "no"). (3)
+  `component_of` names the item another is a part of (Bestiary Trackers under the HQ Bestiary, Continues through battle under
+  Unbroken Music); today the CSV lists it beneath, the builder page still shows it as an item. (4) The step counter of an
+  Extension counts what its `auto.adds` names (`STEP_COUNT`: specials, characters, else battles), so Extended characters has steps
+  80 / 100 / 120 and the engine's 126 (fits = characters added to the original 60; the 126 step keeps the 14-15 Nov "no refusal
+  for 126"). (5) The example shop mod is the player's own folder (`Work/builder/mods/cheaper-shops`, not in the repo): its
+  name, summary, category and default 25 (range lowered to 25-150 so the default is in it) were edited there, id kept.
+  (6) Retail debug mode's pad 1 code is `OPT_DEBUG_PAD1`: the six scene files that register the task get an own function at the
+  library copy's address (a library can't be rebuilt per switch, so the scene C carries the switch, as STRIP_DEBUG does for the
+  registration). Options.h changed, so `codespace.py` re-measures every unit (the inputs hash includes decomp/include).
 - **23 Nov 2026, free-space evidence must cover reads, not only writes:** X039's "14,292 free bytes" held four
   read-only tables (464 B) that write watches and "untouched in every state" checks cannot see, because nothing writes
   read-only data. Any room claimed as free from now on needs a static read of the owning code (every address it reads,

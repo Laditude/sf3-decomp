@@ -64,7 +64,14 @@ def item_rows():
             rows.append({'category': cat1, 'subcategory': sub, 'id': f'{i}.{sid}', 'name': f'  setting: {label}', 'row': 'setting',
                          'tags': '', 'status': '', 'default': s.get('default', ''), 'scenarios': '', 'switches': '',
                          'description': (extra + sdesc).strip('; '), 'item': it, 'setting': s})
-    items = [r for r in rows if r['row'] == 'item']
+    for r in rows:      # (23 Nov 2026) a component of another item: listed beneath it, named "  component: ..."
+        if r['row'] == 'item' and r['item'].get('component_of') in cat.items:
+            r['name'] = f'  component: {r["name"]}'
+    comp = {}
+    for r in rows:
+        if r['row'] == 'item' and r['item'].get('component_of') in cat.items:
+            comp.setdefault(r['item']['component_of'], []).append(r)
+    items = [r for r in rows if r['row'] == 'item' and r['id'] not in {c['id'] for cs in comp.values() for c in cs}]
     items.sort(key=lambda r: (ORDER.get(r['category'], 9), r['category'], r['subcategory'], r['name'].lower()))
     by = {}
     for r in rows:
@@ -74,6 +81,10 @@ def item_rows():
     for r in items:
         final.append(r)
         final.extend(by.get(r['id'], []))
+        for c in sorted(comp.get(r['id'], []), key=lambda c: c['name'].lower()):
+            c['category'], c['subcategory'] = r['category'], r['subcategory']
+            final.append(c)
+            final.extend(by.get(c['id'], []))
     return cat, W, final
 
 

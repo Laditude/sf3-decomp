@@ -1,0 +1,17 @@
+{
+  "format": 2,
+  "id": "scenario-1-hq-bookcase",
+  "kind": "mod",
+  "status": "planned",
+  "applies_to": [
+    "S1"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Headquarters",
+  "x-decided": "23 Nov 2026 (the user, the mods sheet): planned, Core > Quality of life, Scenario 1 only.",
+  "x-reference": {
+    "note": "S1's HQ has two crates where S2 and S3 have the bookcase (docs/BESTIARY.md; hq-bestiary's S1 build already places S3's bookcase there under HQ_BESTIARY)."
+  }
+}
