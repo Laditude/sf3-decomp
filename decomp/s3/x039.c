@@ -244,3 +244,46 @@
 #undef pcm4_u
 #undef pcm4_wrap16
 #undef pcm4_wrap8
+
+#if OPT_SAVE_UNIFIED
+/* The unified Definitive save's helpers (decomp/include/save_unified.h; OPT_SAVE_UNIFIED, SAVE_FORMAT.md 11): X032 calls
+ * su_save and su_load by address (X039 is resident wherever X032 runs). HELPERs in the dead tails of pcm_feed_a's slot
+ * (0x060C113C, 1,444 bytes, its C about 736) and pcm_channel_open's (0x060C2B9C, 1,164, its C about 532) */
+#define SU_HELPERS
+#include "save_unified.h"
+
+HELPER(0x060C141C)
+__attribute__((noinline, noclone))
+ORIG(0x060C141C) s32 su_save(u8 *buf)
+{
+    return su_save_body(buf);
+}
+
+HELPER(0x060C1530)
+__attribute__((noinline, noclone))
+ORIG(0x060C1530) void su_runs(u8 *rec, u8 *cmp, s32 pack)
+{
+    su_runs_body(rec, cmp, pack);
+}
+
+HELPER(0x060C15A8)
+__attribute__((noinline, noclone))
+ORIG(0x060C15A8) void su_fix(s32 c, u8 *buf, u8 *names)
+{
+    su_fix_body(c, buf, names);
+}
+
+HELPER(0x060C2DB0)
+__attribute__((noinline, noclone))
+ORIG(0x060C2DB0) s32 su_load(u8 *buf)
+{
+    return su_load_body(buf);
+}
+
+HELPER(0x060C2EB0)
+__attribute__((noinline, noclone))
+ORIG(0x060C2EB0) void su_fix_row(s32 c, u8 *r, u8 *buf)
+{
+    su_fix_row_body(c, r, buf);
+}
+#endif

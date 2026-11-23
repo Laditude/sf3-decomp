@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "unified-save",
+  "kind": "mod",
+  "status": "planned",
+  "order": 50,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "SAVE_UNIFIED"
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "SAVE_UNIFIED"
+  ],
+  "x-decided": "23 Nov 2026 (rounds 21-23): one unified layout for every Definitive save, each scenario keeping its original word (S1 0xF310, S2 0xF321, S3 0xF331); compacted, not compressed (\"anything that's static data based on disc data\" left out and rebuilt on load); content mods add bytes, counted in the builder. docs/SAVE_FORMAT.md section 11.",
+  "x-built": "23 Nov 2026, stage b of SAVE_FORMAT 11.7: engine switch SAVE_UNIFIED (decomp/include/options.h, save_unified.h): X002 x002_save_data takes S3's layout for every word; X039 holds the pack, unpack and rebuild helpers (HELPERs, resident wherever X032 runs); X032 saves and loads through them, lists and writes the 19,452-byte file. Planned: not in any template until the names by game and the conversions (stages c-d) are built."
+}

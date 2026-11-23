@@ -6,6 +6,7 @@
  * functions; SHC's block copy (0x0608DC3C) stays as it is. BSS from 0x0609075C (the save buffer, *0x06097C54). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "save_unified.h" /* OPT_SAVE_UNIFIED: the unified Definitive save */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -282,6 +283,19 @@ ORIG(0x0608E240) s32 x032_imask_get(void);
 ORIG(0x0608E278) void x032_imask_set(s32 m);
 ORIG(0x0608E2C4) void x032_sr_set(u32 v);
 ORIG(0x0608E2D4) u32 x032_sr_get(void);
+#if OPT_SAVE_UNIFIED
+/* every save made through su_save (packed after X002's), every load through su_load (save_unified.h: helpers in X039,
+ * resident wherever X032 runs); a new save's size and blocks are the unified file's for every scenario */
+#undef x002_save
+#undef x002_load
+#define x002_save(b)        su_save(b)
+#define x002_load(b)        su_load(b)
+#define SZ(n)               SU_BYTES
+#define BLK(n)              SU_BLOCKS
+#else
+#define SZ(n)               (n)
+#define BLK(n)              (n)
+#endif
 
 /* export 11: the BUP library set up (1ST's tasks held, the system call 12 / 11 around it, 0x06021525 0 meanwhile) and
  * the save buffer pointed at 0x0609075C */
@@ -337,11 +351,11 @@ ORIG(0x060882AC) void x032_devices_check(s32 kind)
     MEM32(st + 20) = 0;
     MEM32(st + 44) = 0;
     if (kind == 1)
-        size = 0x3268;
+        size = SZ(0x3268);
     else if (kind == 2)
-        size = 0x3F78;
+        size = SZ(0x3F78);
     else if (kind == 3)
-        size = 0x5F18;
+        size = SZ(0x5F18);
     else
         size = 0x1BC;
     if (x032_stat(0, size, st) == 2) {
@@ -367,14 +381,14 @@ ORIG(0x06088374) void x032_room_check(s32 kind)
     MEM32(st + 20) = 0;
     MEM32(st + 44) = 0;
     if (kind == 1) {
-        size = 0x3268;
-        blocks = 0xCB;
+        size = SZ(0x3268);
+        blocks = BLK(0xCB);
     } else if (kind == 2) {
-        size = 0x3F78;
-        blocks = 0xFF;
+        size = SZ(0x3F78);
+        blocks = BLK(0xFF);
     } else if (kind == 3) {
-        size = 0x5F18;
-        blocks = 0x17D;
+        size = SZ(0x5F18);
+        blocks = BLK(0x17D);
     } else {
         size = 0x1BC;
         blocks = 0;
@@ -445,6 +459,9 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
 {
     u8 date[8], name[12], *r, *s, *d, *lead, *base, *p, *w;
     s32 dev = 0, code = 10, cnt, j, k = 0, c, m, v, i, best, o;
+#if OPT_SAVE_UNIFIED
+    s32 st, at;
+#endif
     for (i = 0; i <= 79; i++)
         RECS[i * 76] = 0;
     x032_strcpy(name, 0x06088150);
@@ -475,7 +492,11 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
                 MEM8(0x06023A10) = 1;
             }
             d = (u8 *)DIR + j * 36;
+#if OPT_SAVE_UNIFIED
+            if (v || (n && (MEM32((u8 *)MEM32(SAVE_BUF) + 8) & ~15) != 0xF300 + (n << 4)) || SU_REFUSED((u8 *)MEM32(SAVE_BUF))) {
+#else
             if (v || (n && (MEM32((u8 *)MEM32(SAVE_BUF) + 8) & ~15) != 0xF300 + (n << 4))) {
+#endif
                 BROKEN[dev] = BROKEN[dev] + 1;
                 r[35] = 1;
                 MEM32(r) = MEM32(d);
@@ -519,6 +540,17 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
                 r[35] = 0;
                 s = (u8 *)MEM32(SAVE_BUF);
                 v = MEMS32(s + 8) / 16;
+#if OPT_SAVE_UNIFIED
+                /* a unified file: its 93-byte records, the leader's name from its own field (176-byte ones: an
+                 * original S3 file) */
+                st = su_is_unified(s) ? SU_CREC : 0xB0;
+                at = st == 0xB0 ? 120 : SU_C_CLASS;
+                if (v == 0xF33 || (st != 0xB0 && (u32)(v - 0xF31) <= 1)) {
+                    base = s + 0x35D8;
+                    lead = base + s[0x10C] * st;
+                } else
+                    lead = base = 0;
+#else
                 if (v == 0xF32 || v == 0xF31) {
                     base = s + 0x23F8;
                     lead = base + s[0x10C] * 0xB0;
@@ -527,6 +559,7 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
                     lead = base + s[0x10C] * 0xB0;
                 } else
                     lead = base = 0;
+#endif
                 if (!lead) {
                     s1st_strncpy(r + 12, 0x0608853C, 14);
                     MEM32(r + 36) = 0;
@@ -536,25 +569,42 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
                     MEM16(r + 40) = -1;
                     r[69] = 0;
                 } else {
+#if OPT_SAVE_UNIFIED
+                    s1st_strncpy(r + 12, st == 0xB0 ? (u32)lead : (u32)s + SU_LEADER_AT, 14);
+#else
                     s1st_strncpy(r + 12, (u32)lead, 14);
+#endif
                     s = (u8 *)MEM32(SAVE_BUF);
                     MEM32(r + 36) = MEM32(s + 16);
                     r[27] = code;
                     r[34] = s[0x10B];
+#if OPT_SAVE_UNIFIED
+                    r[70] = lead[at];
+                    r[71] = lead[st == 0xB0 ? 19 : SU_C_LEVEL];
+#else
                     r[70] = lead[120];
                     r[71] = lead[19];
+#endif
                     MEM16(r + 72) = MEM16(s + 28);
                     MEM16(r + 74) = MEM32(s + 12);
                     w = r + 40;
                     m = 0;
+#if OPT_SAVE_UNIFIED
+                    for (c = 0, p = base; c <= 59; c++, p += st) {
+#else
                     for (c = 0, p = base; c <= 59; c++, p += 0xB0) {
+#endif
                         if (c & 1)
                             v = s[0x1AC + c / 2] >> 4;
                         else
                             v = s[0x1AC + c / 2] & 15;
                         if (v == s[0x10E]) {
                             m++;
+#if OPT_SAVE_UNIFIED
+                            MEM16(w) = p[at] << 8 | c;
+#else
                             MEM16(w) = p[120] << 8 | c;
+#endif
                             w += 2;
                         }
                     }
@@ -623,6 +673,12 @@ ORIG(0x06088B30) s32 x032_save_write(s32 dev, u32 name, u8 *date)
     SYS_BYTES[12] = dev;
     s1st_strncpy(SYS_BYTES, name, 11);
     s = (u8 *)MEM32(SAVE_BUF);
+#if OPT_SAVE_UNIFIED
+    if (s[11] < 0x40 && su_is_unified(s)) {   /* a unified file (a save, or one copied; the secret file's word is 0xF390) */
+        size = SU_BYTES;
+        lead = s + SU_LEADER_AT;
+    } else
+#endif
     switch (MEMS32(s + 8) / 16 - 0xF31) {
     case 0:
         size = 0x3268;
@@ -1490,8 +1546,8 @@ ORIG(0x0608A474) s32 x032_complete_any(void)
     FILES[0] = 0;
     FILES[1] = 0;
     FILES[2] = 0;
-    a = x032_stat(0, 0x5F18, st);
-    b = x032_stat(1, 0x5F18, st + 24);
+    a = x032_stat(0, SZ(0x5F18), st);
+    b = x032_stat(1, SZ(0x5F18), st + 24);
     if (!a)
         FILES[0] = x032_count_files(0, 0);
     if (!b)
@@ -1523,32 +1579,32 @@ ORIG(0x0608A55C) s32 x032_files_count(s32 which, s32 scen)
     if (scen)
         MEM32(SCENARIO) = scen;
     if (!which) {
-        x032_files_tally(0x3268, 1);
-        x032_files_tally(0x3F78, 2);
-        x032_files_tally(0x5F18, 3);
+        x032_files_tally(SZ(0x3268), 1);
+        x032_files_tally(SZ(0x3F78), 2);
+        x032_files_tally(SZ(0x5F18), 3);
         return (s8)x032_files_tally(0x1BC, 9);
     }
     s = MEM32(SCENARIO);
     if (s == 1) {
         if (which == 1) {
-            size = 0x3268;
+            size = SZ(0x3268);
             n = 1;
         } else if (which == 2)
             return 0;
     } else if (s == 2) {
         if (which == 1) {
-            size = 0x3F78;
+            size = SZ(0x3F78);
             n = 2;
         } else if (which == 2) {
-            size = 0x3268;
+            size = SZ(0x3268);
             n = 1;
         }
     } else if (s == 3) {
         if (which == 1) {
-            size = 0x5F18;
+            size = SZ(0x5F18);
             n = 3;
         } else if (which == 2) {
-            size = 0x3F78;
+            size = SZ(0x3F78);
             n = 2;
         }
     }
@@ -2028,12 +2084,12 @@ ORIG(0x0608B498) s32 x032_dev_problem(s32 dev, s32 kind)
     if (!kind) {
         s = MEM32(SCENARIO);
         if (s == 2)
-            size = 0x3F78;
+            size = SZ(0x3F78);
         else if (s > 2) {
             if (s == 3)
-                size = 0x5F18;
+                size = SZ(0x5F18);
         } else if (!s)
-            size = 0x3268;
+            size = SZ(0x3268);
         a = x032_stat(0, size, st);
         b = x032_stat(1, size, st + 24);
         if (a == 2 && b == 2)
@@ -2048,12 +2104,12 @@ ORIG(0x0608B498) s32 x032_dev_problem(s32 dev, s32 kind)
         return 0;
     s = MEM32(SCENARIO);
     if (s == 2)
-        size = 0x3F78;
+        size = SZ(0x3F78);
     else if (s > 2) {
         if (s == 3)
-            size = 0x5F18;
+            size = SZ(0x5F18);
     } else if (s == 1)
-        size = 0x3268;
+        size = SZ(0x3268);
     a = x032_stat(dev, size, st);
     if (a == 1)
         return 1;
@@ -2106,11 +2162,11 @@ ORIG(0x0608B5C0) s32 x032_fm_message(s32 n, u32 a, u32 b, s32 flag)
         m = 12;
         s = MEM32(SCENARIO);
         if (s == 1)
-            x003_msg_arg_set(0xCB, 5);
+            x003_msg_arg_set(BLK(0xCB), 5);
         else if (s == 2)
-            x003_msg_arg_set(0xFF, 5);
+            x003_msg_arg_set(BLK(0xFF), 5);
         else if (s == 3)
-            x003_msg_arg_set(0x17D, 5);
+            x003_msg_arg_set(BLK(0x17D), 5);
         break;
     case 10:
         m = 40;

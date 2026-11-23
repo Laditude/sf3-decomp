@@ -457,7 +457,8 @@ ORIG(0x0602B1D4) s32 x002_save_data(u8 *buf, s32 dir)
     x002_copy((u8 *)0x06030DF0, buf + 0x4AC, 0x100, dir);
     x002_copy((u8 *)0x060304E0, buf + 0x5AC, 0x6EA, dir);
     v = *(u32 *)(buf + 8) & 0xFFF0;
-    if (v == 0xF330) {
+    if (v == 0xF330 || (OPT_SAVE_UNIFIED && (v == 0xF310 || v == 0xF320))) {   /* (the unified save: S3's layout for
+                                                                                   every scenario, save_unified.h) */
         x002_copy((u8 *)0x06033BE0, buf + 0x35D8, 0x2940, dir);
         x002_copy((u8 *)0x060312A0, buf + 0xC98, 0x2940, dir);
         return 0;
