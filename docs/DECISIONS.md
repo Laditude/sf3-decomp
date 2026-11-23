@@ -83,6 +83,11 @@ scenario uses S3's layout and word, built 18 Nov, `SCENARIO_BANKS.md` §13.3); r
 unified Definitive save"): a Standalone's save carries to another Standalone, original saves converted on load, the
 Challenge Battles' file shared by all Definitive builds and shown as part of the save size.
 
+- **23 Nov 2026, the global file: options as campaign defaults** (in chat): "since we have the small file for challenge
+  battles planned, can we have another small save (or roll it into challenge battles) that reflects the options
+  selected in the main menu Options section, which then serve as the defaults for any campaign started?"; on one global
+  file with a neutral name: "SF3GLOBAL would be sufficient". So: SF3CHAL becomes SF3GLOBAL (options block always, the
+  challenge block when built); SAVE_FORMAT 11.1.3, stage i.
 - **23 Nov 2026, a Storage Extension for the left-out fields** (in chat, on +0x19-+0x23): "Okay, so leave them out -
   but we might as well add an Extension for Storage, since we're operating on the floor of removing this data, but if
   any of it was affected by story events etc within a mod, that mod would need to 'Extend' the save file space. Does
