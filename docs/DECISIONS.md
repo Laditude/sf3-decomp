@@ -460,6 +460,10 @@ and QoL are in).
 
 ## Planning
 
+- **23 Nov 2026, lay out every file from scratch** (OPEN_ISSUES O17; the side session's proposal: no function kept as the
+  original's code for lack of a slot, every module and scene file relinked with only what is addressed from outside
+  pinned): "If it's more stable and gives us more flexibility, that's great. Let's do that before planned QoL items, I'm
+  going over those now." So: after the room-dividend pass (O1-O3), before the planned QoL items.
 - **22 Nov 2026, the order of work** (round 19; the 19 Nov stock-take's order: correctness, the save design, finish the
   Standalones, the PD's combat scenes, the all-in-one, the mods once their designs are settled, PC native; the PC spike
   after Monday alongside): "Sounds good".
