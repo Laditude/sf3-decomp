@@ -986,6 +986,9 @@ early` (Beetle, no input but the title taps; outputs `Work/tmp/savebuild/play_s3
    Continue as before; **the power cycle (970 frames to the title) and Continue: the church after 3,112 frames, the player
    in control, word 0xF310, all 60 character records equal to those at the save**, the game state but one byte (+0x28,
    as before 18 Nov) and the flags but one byte (0x06030FC1, as before).
+7. *With stages c and d (main 7f4ddb3: the widening, `su_import` / `su_carry`, the helpers moved; tag s1x, image
+   `Work/tmp/savebuild/img_s1x`):* the relinked build lays the new X039 helpers out and the same two runs give the same
+   results (the title return and the power cycle: the church, word 0xF310, all 60 character records equal).
 
 The no-cartridge verdict (decision 9): **no blocker found.** Every build's save fits X032's buffer and internal memory
 uncompressed; the code is in X039's tail and X032's own room; nothing needs the cartridge.
