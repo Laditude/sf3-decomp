@@ -1,24 +1,38 @@
-/* The Campaign select (switch OPT_CAMPAIGN_SELECT; decomp/include/campsel.h): an overlay at 0x06078000 that the
- * Definitive's title scene loads and calls when Start is pressed. Three windows after the user's mockups (15 Nov 2026,
- * Work/analysis/mockups_2026-11-15g/campaign_select.html, the 320 x 224 picture): a wide top window with the chosen
- * campaign's title (its art waits for the title-art mod: the name stands in, as the mockup does for entries with no art),
- * the list of the entries with the engine's selection box, and a two-line info window under it. The engine's own
- * windows, text and cursor (X003), as the Bestiary draws them; nothing stays resident.
+/* The Campaign select (switch OPT_CAMPAIGN_SELECT; decomp/include/campsel.h): an overlay at 0x06078000 that a scene opens
+ * with CAMPSEL_OPEN (today the Definitive's title, when Start is pressed). The user's final mockup round (15 Nov 2026,
+ * Work/analysis/mockups_2026-11-15g/campaign_select.html, round 7; its geometry is round 5's, the banners rounds 5-7's)
+ * on the 320 x 224 screen: a top window (73, 1, 174 x 64) with the chosen entry's banner (160 x 52 at (80, 7): the
+ * scenario's title screen, the Premium Disc's title or its Mode Select picture, the Synchronology's art) or, for an entry
+ * with none, its name; the list window under it (73, 64, 174 x 120: eight rows of 13 px, the engine's box cursor, 162 x 18
+ * at its widest); the two-line info window (4, 183, 312 x 40). The windows slot together: each starts on the last row of
+ * the one above (round 5). The engine's own windows, text and cursor (X003), as the Bestiary draws them; nothing stays
+ * resident.
+ *
+ * The banners are read from the overlay's own file (after its code part, campsel.h) into the top of 1ST's VDP1 texture
+ * map when the list opens, and freed when it closes. Measured on the all-in-one's title (23 Nov 2026): the title's own
+ * pictures sit outside the map (its 320 x 224 picture at 0x25C30000-0x25C52FFF, "PRESS START BUTTON" at 0x25C20000-
+ * 0x25C22FFF, both drawn while the list is up), X003's cells and the map's handles end at 0x25C1E2FF, and the top of the
+ * map up to 0x25C7D000 is free: the six banners take 0x25C64800-0x25C7CFFF.
  *
  * Returns 1 when an open entry was chosen (its choice byte, campsel.h CAMPSEL_CHOICE, is set for the new game), 0 when
- * the player backed out (the title goes on). Up and down move (held: repeat), the confirm buttons choose, cancel backs
+ * the player backed out (the scene goes on). Up and down move (held: repeat), the confirm buttons choose, cancel backs
  * out; an entry that isn't open is shown in grey, its info line says so, and choosing it only sounds the refusal. */
 #include "sf3.h"
 #include "campsel.h"
 
 #define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
-#define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))        /* until the load queue is empty */
-#define s1st_file_load_wait CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded now (id, to) */
+#define s1st_load_flush     CALLF(FN1ST(0x06011F7C), void, (void))        /* the loader emptied, its open files closed */
+#define s1st_load_at        CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file loaded now (id, to,
+                                                                      byte offset (a sector's), bytes) */
 #define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
+#define s1st_tex_free       CALLF(FN1ST(0x060139F8), s32, (s32))          /* a texture handle freed (its map blocks too) */
+#define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* the first free texture handle (640: none) */
 #define x003_reset          CALLF(0x06036800, void, (s32))         /* export 0: the text system reset (0: full size) */
 #define x003_window         CALLF(0x06036818, u32, (s32, s32, s32, s32, s32))   /* export 2: (centre x, y, w, h, kind) */
 #define x003_window_close   CALLF(0x06036830, void, (u32))         /* export 4: with its sound */
 #define x003_clear_rect     CALLF(0x06036860, void, (u32, s32, s32, s32, s32))  /* export 8: the elements inside removed */
+#define x003_cmd_new        CALLF(0x06036878, u8 *, (void))        /* export 10: an element (0: none free) */
+#define x003_cmd_link       CALLF(0x06036884, void, (u32, u8 *, s32))   /* export 11: added to a window as type */
 #define x003_string         CALLF(0x060368C0, s32, (const char *, u32, s32, s32))   /* export 16: ASCII at (x, y) */
 #define x003_colour         CALLF(0x0603692C, void, (s32))         /* export 25: the text colour */
 #define x003_cursor_new     CALLF(0x06036980, u32, (u32, s32, s32, s32, s32))   /* export 32: (window, 0 a box, w, h) */
@@ -31,23 +45,43 @@
 #define COL_YELLOW          6
 #define COL_WHITE           7
 #define COL_GREY            15
+/* 1ST's texture records (1st.c): the map (a handle per 256 bytes of VDP1 memory from 0x25C0C300, 0x70D of them, -1
+ * free) and each handle's CG address / 8 (0: the handle is free) */
+#define TEX_MAP(i)          MEMS16(0x06028320 + (i) * 2)
+#define TEX_BLOCKS          0x70D
+#define TEX_CG(h)           MEM16(MEM32(0x06021920) + (h) * 2)
+/* X003's windows: +54 the kind (0: shaded by the VDP2 window X003 builds from the shaded windows' spans, which
+ * darkens the RGB sprites inside, as the Bestiary found; 2: a frame without shading), and the flag that has the spans
+ * rebuilt at the next frame (x003.c x003_task2) */
+#define WIN_KIND(w)         MEM8((w) + 54)
+#define X003_SPANS_DIRTY    MEM32(0x0603C860)
+/* the overlay slot past the code and block (campsel_build.py checks they end below it): the banners' read buffer */
+#define CS_BUF              0x06079000
+#define CS_BUF_BYTES        (0x06080000 - CS_BUF)       /* 14 sectors */
 
 /* the layout (screen pixels, the mockup's): outer rectangles x, y, w, h */
 #define TOP_X   73
 #define TOP_Y   1
 #define TOP_W   174
 #define TOP_H   64
-#define GAP     2                       /* the windows overlap by their frames */
-#define LIST_Y  (TOP_Y + TOP_H - GAP)
+#define OVER    1                       /* a window starts on the last row of the one above (its frame's top row is clear) */
+#define LIST_Y  (TOP_Y + TOP_H - OVER)
 #define ROW     13
 #define LIST_H  (CAMPSEL_ENTRIES * ROW + 16)
 #define INFO_X  4
 #define INFO_W  312
 #define INFO_H  40
-#define INFO_Y  (LIST_Y + LIST_H - GAP)
+#define INFO_Y  (LIST_Y + LIST_H - OVER)
+#define BAN_X   (TOP_X + 7)             /* the banner: 3 px of the frame's blue at the sides, 2 above and below */
+#define BAN_Y   (TOP_Y + 6)
+/* the box cursor: X003's pulse (0x0603B5D8) grows it by d = -1 .. 2 a side; on the screen (Beetle) a box of w x h at
+ * (x, y) covers x - d - 1 .. x + w + d and y - d - 1 .. y + h + d, so at its widest the mockup's 162 x 18 from (79, row + 5)
+ * (measured 23 Nov 2026: a 158 x 14 box at (81, row + 7) came out 158 to 164 wide) */
+#define CUR_W   (TOP_W - 18)
+#define CUR_H   12
 
-typedef struct { u8 open, action; u16 name, info, off; } Entry;
-typedef struct { u32 magic, count; Entry e[CAMPSEL_ENTRIES]; } Block;
+typedef struct { u8 open, action, banner, pad; u16 name, info, off, pad2; } Entry;
+typedef struct { u32 magic, count, art_off, art_bytes; Entry e[CAMPSEL_ENTRIES]; } Block;
 
 typedef struct { u32 h; s32 ox, oy; } Win;
 
@@ -88,8 +122,58 @@ static const char *str(u32 at)
     return (const char *)&cs_block + at;
 }
 
+/* an RGB picture element of w x h at the VDP1 address vram, its top left at screen (x, y) (the Bestiary's image()) */
+static void image(Win *w, u32 vram, s32 iw, s32 ih, s32 x, s32 y)
+{
+    u8 *c;
+    if (!w->h || !(c = x003_cmd_new())) return;
+    MEM16(c + 8) = x - w->ox + iw / 2;
+    MEM16(c + 10) = y - w->oy + ih / 2;
+    MEM32(c + 12) = 0x10000;
+    MEM16(c + 16) = 2;
+    MEM16(c + 20) = 0x28;
+    MEM16(c + 22) = 0;
+    MEM16(c + 24) = (vram - 0x25C00000) >> 3;
+    MEM16(c + 26) = iw / 8 << 8 | ih;
+    x003_cmd_link(w->h, c, 2);
+}
+
+/* the banners read from the file into VDP1 memory at art: through the overlay slot's free part (CS_BUF, whole sectors a
+ * read) and copied by the CPU. Each part read as the Bestiary's part_load does: the loader flushed and given a frame
+ * first (ENGINE_NOTES "partial reads": 1ST keeps the file open in a load slot after the scene's read of the code part;
+ * without the flush the next read of it, at 0x8000, never ended on the title (Beetle, 23 Nov 2026: its record stayed at
+ * "reading", nothing arrived) */
+static void art_read(s32 file, u32 art)
+{
+    u32 done, n, k;
+    for (done = 0; done < cs_block.art_bytes; done += n) {
+        n = cs_block.art_bytes - done;
+        if (n > CS_BUF_BYTES) n = CS_BUF_BYTES;
+        s1st_load_flush();
+        s1st_frame_wait(1);
+        s1st_load_at(file, CS_BUF, cs_block.art_off + done, n);
+        for (k = 0; k < n; k += 4)
+            MEM32(art + done + k) = MEM32(CS_BUF + k);
+    }
+}
+
+/* VDP1 memory for the banners at the top of 1ST's texture map, marked there as handle h's (the allocator's own record,
+ * so nothing is given it while the list is up; s1st_tex_free gives it back): its address, 0 when those blocks aren't
+ * free. Not the allocator's first fit: the scene's pictures outside the map lie in its lower part (see above) */
+static u32 art_alloc(s32 h, u32 bytes)
+{
+    s32 n = (bytes + 0xFF) >> 8, i;
+    if (h >= 0x280 || n > TEX_BLOCKS) return 0;
+    for (i = TEX_BLOCKS - n; i < TEX_BLOCKS; i++)
+        if (TEX_MAP(i) != -1) return 0;
+    for (i = TEX_BLOCKS - n; i < TEX_BLOCKS; i++)
+        TEX_MAP(i) = h;
+    TEX_CG(h) = (0xC300 + ((TEX_BLOCKS - n) << 8)) >> 3;
+    return 0x25C0C300 + ((TEX_BLOCKS - n) << 8);
+}
+
 /* a description over two lines of the info window: the first line takes the words that fit (296 px), the rest is the
- * second */
+ * second; each line centred (round 3) */
 static void info_draw(Win *w, const char *s, s32 col)
 {
     char a[96], b[96];
@@ -116,24 +200,43 @@ static void info_draw(Win *w, const char *s, s32 col)
     text_c(w, b, INFO_X, INFO_W, INFO_Y + 8 + 12, col);
 }
 
-static void draw(Win *top, Win *list, Win *info, u32 cursor, s32 sel)
+/* the top window: the entry's banner over the whole body (the window unshaded, so the picture keeps its colours), or
+ * its name centred over the shaded body as the list's (an entry with no banner, or no banners read) */
+static void top_draw(Win *top, const Entry *e, u32 art)
+{
+    s32 kind = 0;
+    x003_clear_rect(top->h, -1, -1, 400, 400);
+    if (art && e->banner != CAMPSEL_NO_BANNER) {
+        image(top, art + e->banner * CAMPSEL_BANNER_BYTES, CAMPSEL_BANNER_W, CAMPSEL_BANNER_H, BAN_X, BAN_Y);
+        kind = 2;
+    } else
+        text_c(top, str(e->name), TOP_X, TOP_W, TOP_Y + (TOP_H - 12) / 2, e->open ? COL_YELLOW : COL_GREY);
+    if (top->h && WIN_KIND(top->h) != kind) {
+        WIN_KIND(top->h) = kind;
+        X003_SPANS_DIRTY = 1;
+    }
+}
+
+/* the list's names once (names: the first draw), the top and info windows for the entry, the cursor moved to it. (23 Nov 2026: the
+ * first version wrote the names again at every move without removing the old ones; X003's 255 elements ran out after
+ * two moves, and the info window's lines and the top window's name were left out) */
+static void draw(Win *top, Win *list, Win *info, u32 cursor, s32 sel, u32 art, s32 names)
 {
     const Entry *e = &cs_block.e[sel];
     s32 k;
-    x003_clear_rect(top->h, -1, -1, 400, 400);
+    top_draw(top, e, art);
     x003_clear_rect(info->h, -1, -1, 400, 400);
-    text_c(top, str(e->name), TOP_X, TOP_W, TOP_Y + (TOP_H - 12) / 2, e->open ? COL_YELLOW : COL_GREY);
-    for (k = 0; k < CAMPSEL_ENTRIES; k++)
+    for (k = 0; names && k < CAMPSEL_ENTRIES; k++)
         text_c(list, str(cs_block.e[k].name), TOP_X, TOP_W, LIST_Y + 8 + k * ROW, cs_block.e[k].open ? COL_WHITE : COL_GREY);
     info_draw(info, str(e->open ? e->info : e->off), e->open ? COL_WHITE : COL_GREY);
-    x003_cursor_move(cursor, TOP_X + 6 - list->ox + 2, LIST_Y + 8 + sel * ROW - list->oy - 1, 6);   /* the box's border from (6, row - 3) */
+    x003_cursor_move(cursor, TOP_X + 9 - list->ox, LIST_Y + 8 + sel * ROW - list->oy, 6);   /* its corner (82, row + 8) */
 }
 
-s32 cs_main(void)
+s32 cs_main(s32 file)
 {
     Win top, list, info;
-    u32 cursor;
-    s32 sel = 0, res = 0, k, redraw = 1, wait;
+    u32 cursor, art = 0;
+    s32 sel = 0, res = 0, k, redraw = 2, wait, hart = 0x280;
     u16 pad;
     if (cs_block.magic != CAMPSEL_MAGIC) return 0;
     /* (23 Nov 2026, found on the all-in-one's image) the text system reset first (X003 export 0, x003_init: the window
@@ -144,17 +247,21 @@ s32 cs_main(void)
      * returned 0, and the first call on that window (export 8) followed garbage links (1ST's address error report).
      * The title draws no X003 window of its own; Gabriel's room after it resets the text system as before */
     x003_reset(0);
+    /* the banners: the file's art part (49 sectors for six) into VDP1 memory */
+    if (cs_block.art_bytes && file > 0 && (hart = s1st_handle_alloc()) < 0x280
+        && (art = art_alloc(hart, cs_block.art_bytes)) != 0)
+        art_read(file, art);
     win_open(&top, TOP_X, TOP_Y, TOP_W, TOP_H);
     win_open(&list, TOP_X, LIST_Y, TOP_W, LIST_H);
     win_open(&info, INFO_X, INFO_Y, INFO_W, INFO_H);
-    cursor = x003_cursor_new(list.h, 0, TOP_W - 12 - 3, 14, 0);
+    cursor = x003_cursor_new(list.h, 0, CUR_W, CUR_H, 0);
     for (k = CAMPSEL_ENTRIES - 1; k >= 0; k--)      /* the cursor starts on the first open entry */
         if (cs_block.e[k].open && cs_block.e[k].action >= CAMPSEL_ACT_BANK && cs_block.e[k].action < CAMPSEL_ACT_OPTIONS) sel = k;
     MEM8(CAMPSEL_CHOICE) = 0;
     s1st_frame_wait(2);                             /* (the Start that opened the list is over) */
     for (;;) {
         if (redraw) {
-            draw(&top, &list, &info, cursor, sel);
+            draw(&top, &list, &info, cursor, sel, art, redraw == 2);
             redraw = 0;
         }
         s1st_frame_wait(1);
@@ -200,5 +307,6 @@ s32 cs_main(void)
             if (MEM32(0x0603BEC0 + 56 * k + 4)) break;
         if (k == 12) break;
     }
+    if (art) s1st_tex_free(hart);                   /* (the windows gone: no command reads the banners) */
     return res;
 }

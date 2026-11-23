@@ -2251,7 +2251,8 @@ def all_campsel(rep):
            os.path.join(BANKS, 'campsel.log'), {'HYBRID_EXTRA_CFLAGS': flags}, cwd=ROOT) \
             or not os.path.isfile(os.path.join(out, '_CAMPSEL.BIN')):
         sys.exit(f'the Campaign select was not built: {os.path.join(BANKS, "campsel.log")}')
-    rep.append(open(os.path.join(out, 'campsel.txt'), encoding='utf-8').read().strip() + f'; file {CAMPSEL_ID}')
+    # (campsel.txt's first line: the banners' sources follow it)
+    rep.append(open(os.path.join(out, 'campsel.txt'), encoding='utf-8').readline().strip() + f'; file {CAMPSEL_ID}')
     return os.path.join(out, '_CAMPSEL.BIN')
 
 
