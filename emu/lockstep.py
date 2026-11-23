@@ -1121,13 +1121,13 @@ def main():
         if differs and a.spread:                    # the original's own timing spread: spread_verdict()
             oruns, hruns = [], []
             for p in spread_perturbations(a.spread):     # until a delay removes the difference
-                for host, module, out in ((h, orig, oruns), (hb, hyb, hruns)):
+                for host, module, dst in ((h, orig, oruns), (hb, hyb, hruns)):
                     g2, s2, f2 = [], [], []
                     r = play(host, blob, module, orig, a.base, a.frames, a.auto, None, a.freeze_rng, a.monkey,
                              npc_visit.Visit() if a.visit else None, None, calls, g2,
                              funcs if module is hyb and hyb is not orig else None, request=a.request, scene=scene,
                              sgot=s2, delay=p, tframes=f2)
-                    out.append((p, (r[0], r[3], f2, g2, s2)))
+                    dst.append((p, (r[0], r[3], f2, g2, s2)))
                 within, why, spread_lines = spread_verdict((la, ta, fra, ga, sa), (lb, tb, frb, gb, sb),
                                                            hybrid_kinds(odd, stop, call_note, scene_note), odd or [],
                                                            oruns, hruns, bool(calls), bool(scene))
