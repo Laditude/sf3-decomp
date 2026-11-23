@@ -1515,6 +1515,8 @@ game opens a StHA-style list, then Gabriel's room (14-15 Nov, `DECISIONS.md` "Ca
   (export 10) to set a scene number per choice (0x1F1.. beyond the table) in place of 0x2B, (b) bank 0's file to hold a
   `BANK_PORTAL_NEW_GAME` portal for each of those numbers (today `_BANK0.BIN` holds the one image's, 0x2B), and (c) the
   Definitive's image, which does not exist yet. Open: nothing of this changes with the switch off.
+  *Built 23 Nov 2026 as planned here (section 17): X002's new game goes to 0x1F0 + bank, the all-in-one's `_BANK0`
+  holds the portals 0x1F1 and 0x1F2, and the image is the builder's `definitive`.*
 
 ## 14. Switches in the scenario builds (15 Nov 2026)
 
@@ -2266,3 +2268,94 @@ is a pass of the disc writer every image can take:
   sectors (10.2 MB) shorter: the S3 scene files whose places S1's files took were no record's either. Every one of the
   1,584 records reads the same bytes at the same place in the directory (`Work/tmp/unitymodels/cmp_images.py`). Booted 23 Nov
   2026: the deduped S1 and S2 Standalone images boot and win their first battle (16.4).
+
+## 17. The all-in-one Definitive: S1, S2 and S3 on one disc (23 Nov 2026)
+
+The builder's template `definitive` (recipe `definitive`, `tools/builder/recipes.py` `definitive_run`): one image on S3's
+engine with S3's own game and S1's and S2's banks; S3's title opens the Campaign select (13.13), and Scenario 1, 2 or 3
+starts that scenario's new game. The PD, the Synchronology flow, Challenge Battles and the Gaidens are not on it yet (the
+list shows them grey). The layout keeps every directory the engine reads within GFS's table, and lets the Synchronology
+switch banks later without another disc layout: all three banks are on the disc, and the campaign block is in the layer.
+
+### 17.1 What one disc needs (measured 23 Nov 2026)
+
+From the 23 Nov nightly's Standalone images (S1 and S2, the translation's discs) and the S3 disc, by content
+(`Work/tmp/allinone/scratch/measure.py`):
+
+| | Files | Sectors | MiB |
+|---|---|---|---|
+| S3's disc (its 1,184 files) | 1,184 | 215,389 | 420.7 |
+| S1's own (not S3's bytes; S1's 32 ending clips left out: the Definitive's template excludes them) | 642 | 58,785 | 114.8 |
+| S2's own | 693 | 59,949 | 117.1 |
+| of these, the same in S1's and S2's | 67 | 3,208 | 6.3 (the relinked modules, EFFECT.BIN, SOUND.ENV, ITEM_CG.DAT ...) |
+| **the all-in-one** | | **about 330,900** | **about 646** |
+
+A 74-minute CD holds 333,000 sectors (650 MiB), an 80-minute one 360,000 (703 MiB: the template's limit). The PD's
+content, later, needs the 80-minute disc.
+
+Directory entries: one directory with everything would be about 2,400 entries (S3 1,184, S1 579, S2 638 and the
+added files); GFS's table holds 1,621 from 0x0020B400, 1,536 from 0x0020B800 (BANK_DIR_HIGH, which S2's tight text bank
+needs: 14). **A directory a bank** (section 4.1's design) fits:
+
+| Directory | Entries | Holds |
+|---|---|---|
+| the root (bank 0) | 1,204 | '.', '..', S3's 1,184 files (ids 2-1185) with S3's own scene files, then 1186 `_BANKL`, 1187 `_BANK0`, 1188 `_BANK1`, 1189 `_BANK2`, 1190 `_CAMPSEL`, 1191 the directory `S1`, 1192 the directory `S2`, the padding records `_PADnn` (the S3 bank file's extent) to the fixed ids: the specials block 1200 (`SPBK_ID`), the films past the first 1202, 1203 (`FILM_ID`) |
+| `S1` (bank 1) | 1,455 | S1's Standalone root as `plan()` lays it out: S3's records, S1's files in the places of S3's own-row scene, text **and sprite-sheet** files (`reuse_all`: 326 places; the Standalone takes scene and text places only), then S1's files from 1186 (the same NEW_FILES order, the specials block and films at their fixed ids) |
+| `S2` (bank 2) | 1,511 | S2's Standalone root (scene, text and sprite-sheet places: 327) |
+
+Every record of a file names one extent: S3's records in the subdirectories are the root's records, the layer and bank
+files the root's, and identical files are kept once (`build_disc --dedupe`, 16.5).
+
+### 17.2 What the layer and the engine do
+
+- **The bank's directory.** Each bank file's head names its directory (`BankFile.dir`, unused until now): `_BANK1`'s is
+  1191, `_BANK2`'s 1192, `_BANK0`'s 0 (the root). `bank_load_block` reads the bank file in the root, then
+  `bank_directory(dir)`: GFS's directory change (1ST 0x06019914, `fs_dir_change`: the file opened by its id in the table,
+  its records read into the same table, `fs_dir_table_read` 0x0601C7A8 refusing a record without the directory flag) and
+  the table registered again (0x060199BC); back to the root through the subdirectory's '..' (id 1). With `BANK_ALL` the
+  layer then closes every idle load slot of 1ST (0x060237E4, 8 x 12 bytes; `slots_forget(0, 0)`): a slot keeps its file
+  open by id, and in the other directory the same id is another file. The swaps (13.2) are applied in the bank's own
+  directory, as on its Standalone.
+- **The choice.** The Campaign select's choice byte (`CAMPSEL_CHOICE` 0x060FC440, 0x10 + bank) reaches the layer through
+  X002's new game (`x002_new_game` 0x0602BBB4, export 10, with `OPT_CAMPAIGN_SELECT`): Scenario 1 or 2 chosen, the new
+  game's scene is `BANK_CHOICE_SCENE` + bank (0x1F1, 0x1F2: numbers past every scene table), else 0x2B as before. S3's
+  bank file `_BANK0` holds a new-game portal for each (`banks_build.py all_s3_bank`: 0x1F1 -> bank 1 scene 38 entry 1,
+  0x1F2 -> bank 2 scene 46 entry 1, `BANK_PORTAL_NEW_GAME`), which `bank_scene_request` takes before the row is read
+  (the new game armed by export 10), so the bank's new game runs (`bank_new_game`: its X033 build, version word, gold,
+  members) and its opening follows. Scenario 3 chosen: 0x2B, S3's opening, no portal.
+  - *Why X002 and not the layer:* the layer's first version of this (a portal flag tested against the choice byte in
+    `bank_scene_request`) made the layer 15,668 bytes, past its 15,600 (main's layer, unrelaxed, is 15,552). With the
+    choice in X002 (20 bytes in its relinked region, which has 828 free) the all-in-one's layer is 15,560.
+- **The save word.** With `OPT_SAVE_UNIFIED` (the Definitive's switches) each scenario's game keeps its word (S1 0xF310,
+  S2 0xF321, S3 0xF331, `banks_build.new_game_values`) and `bank_after_load` reads a save into the bank its word names
+  (0xF31x S1, 0xF32x S2, else S3). X032's file menu lists the files of the game state's word (SF3DEF<n>, SFORCE3<n>), so
+  the Campaign select writes the chosen scenario's word into the game state (`campsel.c`, with `OPT_SAVE_UNIFIED`):
+  Gabriel's Continue lists that scenario's files. *Provisional:* the save design's listing for the all-in-one is every
+  scenario's files in one menu (`SAVE_FORMAT.md` 11.2), X032's work. Without `OPT_SAVE_UNIFIED` every game writes S3's
+  word, and the layer reads such a save into the bank its scenario byte names (+0x101: S1 1, S2 2; `BANK_ALL &&
+  !OPT_SAVE_UNIFIED`, 68 bytes the layer then lacks room for: the build stops at the layer step).
+- **The title return** (warp 0x309, a quit after a save) in bank 1 or 2 is the bank file's portal 1 -> bank 0 scene 1
+  entry 2, as on the Standalones before their own titles (13.3): S3's Gabriel's room, its title, the Campaign select.
+- **Nothing else changes:** the boot is S3's (X002's boot scene 0, the layer `BANK_BOOT` S3), the layer is loaded from
+  1186 in the root at power-on, the specials block from 1200, the films from S3's places and 1202-1203 (X002's random
+  pick: all three openings, the user's decision). Every switch-on module, S1's and S2's scene files and bank files are
+  the Standalones' (the same steps, `--scenario S1` / `S2` with `BANKS_ALL=1`); one layer for the disc
+  (`Work/banks/layer/ALL`: `BANK_ALL`, `BANK_FILE_S3/S1/S2` 1187-1189), whose map every build names (its campaign block
+  is 8 bytes later than the S1 layer's: `BANK_ACTIVE` reads it).
+
+### 17.3 How it is built
+
+`banks_build.py` with `BANKS_ALL=1` (the recipe runs it): `copy`; `layer` (S1's, the map the stubs are checked against)
+and `layer` with the option (the disc's); `new modules`, `new modules --opt`, `new S3`, `relink` (one engine, its flags
+with `-DOPT_CAMPAIGN_SELECT=1 -DCAMPSEL_FILE=1190`: X002 and X1OPMOV test them); for S1 and for S2 `new <S> --opt` and
+`banks` (each bank file's `dir` set, S1's `plan()` with `reuse_all`); `image` (`image_all`): each directory's files
+gathered as a Standalone's `image` gathers them (the scene files linked, the port's, the bank step's, the project's added
+lines, S2's tight text bank), the directory table's place from every text bank of the disc (S2's: `high1st`, 0x0020B800),
+S3's scene files that test a switch rebuilt with them (X1OPMOV with the Campaign select, X1DREAM with `STRIP_DEBUG`;
+the other S3 scene files are the option-off build, as on the Standalones), the Campaign select's overlay
+(`campsel_build.py --open scenario1,scenario2,scenario3`), EFFECT.BIN and SOUND.ENV with the switches, then
+`build_disc.build(..., dedupe_files=True)` with every file of the three directories added to the root under one name each
+(a name two directories hold with other bytes gets `_DUPnnnn`), and `build_disc.write_dirs`: the root and the two
+subdirectories written after the last file, each record re-pointed or renamed, CDDA2 re-pointed at the audio track,
+the PVD's volume size, root record and path tables (the root and both subdirectories) written.
+The builder's work folder made from the player's discs holds both scenarios' ports (`workdisc.prepare(..., 'ALL')`).

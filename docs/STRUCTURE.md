@@ -303,6 +303,12 @@ replaces each piece.
   QoL, mod packages and character patches are tagged on; the single-scenario Definitive, Definitive and Enhanced are presets the player
   alters, seeing the RAM/memory impact and whether the build suits hardware. Nothing from SF3X (the earlier patch
   builds) ships either: no code, fixes, patches or data; its images are test references only.
+- 23 Nov 2026 (built): **the all-in-one Definitive's first image**, S1, S2 and S3 on one disc on S3's decompiled
+  engine, no cartridge: the builder's template `definitive` (recipe `definitive`). S3's title opens the Campaign
+  select; Scenario 1, 2 and 3 start their banks' new games; the Synchronology, Challenge Battles and the Gaidens are
+  grey, the PD's content waits. Each scenario's files are a directory of their own (S3's the root), so GFS's table
+  never holds more than one scenario's: `SCENARIO_BANKS.md` section 17 (layout, measurements, the layer's directory
+  change, the choice through X002's new game).
 - 3-4 Nov 2026 (the user, under review): native PC is the ultimate goal and the decomp keeps that path open; the
   Saturn without a cartridge and PC are the most valuable platforms; saves stay readable by the original discs where
   possible and are compressed only when needed; friendship for every recruitable character; the PD's content behind

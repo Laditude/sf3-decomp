@@ -581,6 +581,24 @@ ORIG(0x06088D90) void x018_items(void)
     s1st_frame_wait(1);
 }
 
+/* (23 Nov 2026, the all-in-one Definitive: banks_build.py BANKS_ALL builds the engine with -DBANK_ALL=1) the scene
+ * select reaches every scenario on the disc: a third row, the bank (Scenario 3, 1, 2: the layer's banks 0, 1, 2), and the
+ * scene's range that bank's rows (S3's 169, S1's 173, S2's 206: SCENARIO_BANKS.md section 1). S3's rows are named as
+ * before (messages 0x2B3 + n and the place 0x20A + n of the scene's text); the other banks' as "S1 row" / "S2 row" and the
+ * number (their discs' own scene names are not in the text the engine has loaded). A or C in another bank than the
+ * active one: the game state's version word that bank's (S1 0xF310, S2 0xF321, S3 0xF331: SAVE_FORMAT.md 11.1.1) and the
+ * bank read in as a save of it would be (the layer's bank_after_load: its block, directory and swaps; the campaign
+ * cleared, one scenario), then the warp as before. Compiled only into the all-in-one with the layer, and out with
+ * STRIP_DEBUG (nothing reaches the debug menu then) */
+#ifndef BANK_ALL
+#define BANK_ALL            0
+#endif
+#define DBG_BANKS           (OPT_SCENARIO_BANKS && BANK_ALL && !OPT_STRIP_DEBUG)
+static const u16 dbg_rows[3] = { 169, 173, 206 };
+static const u32 dbg_word[3] = { 0xF331, 0xF310, 0xF321 };
+static const char *const dbg_bank[3] = { "Scenario 3", "Scenario 1", "Scenario 2" };
+static const char *const dbg_row[3] = { "S3 row", "S1 row", "S2 row" };
+
 /* export 5, the scene select (debug "Scn"): the scene (game state +16: right and left by 1 up to 0xA8, R and L by 5;
  * its names, messages 0x2B3 + n and 0x20A + n) and an entry (+18, unbounded); up or down switches the row. A or C
  * goes there (the field's exit word 999), B puts the scene back and leaves */
@@ -588,8 +606,14 @@ ORIG(0x06088FE0) void x018_scenes(void)
 {
     u32 win, cursor;
     s32 old = *(s16 *)(GS + 16), scene = old, sub = 0, col = 0, flags = 1, k;
+    s32 bank = 0, cur = 0, last = 0xA8, banks = DBG_BANKS && BANK_LAYER_READY;
 
-    win = x003_export2(0xA0, 120, 0xF0, 32, 0);
+    if (banks) {
+        bank = cur = BANK_ACTIVE;
+        if ((u32)bank > 2) bank = cur = 0;
+        last = dbg_rows[bank] - 1;
+    }
+    win = x003_export2(0xA0, 120, 0xF0, banks ? 48 : 32, 0);
     if (!win) return;
     cursor = x003_export32(win, 0, 0xE8, 16, 0);
     s1st_11560();
@@ -600,9 +624,15 @@ ORIG(0x06088FE0) void x018_scenes(void)
         if (k) {
             x003_export6(win);
             x003_style_reset();
-            x003_text_at(scene + 0x2B3, win, 8, 2);
-            x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);
+            if (banks && bank) {
+                x003_string((u32)dbg_row[bank], win, 8, 2);
+                x003_number(scene, 3, win, 64, 2);
+            } else {
+                x003_text_at(scene + 0x2B3, win, 8, 2);
+                x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);
+            }
             x003_number(sub, 2, win, 8, 18);
+            if (banks) x003_string((u32)dbg_bank[bank], win, 8, 34);
             x003_export33(cursor, 4, col * 16 + 2, 6);
             *(s16 *)(GS + 16) = scene;
         }
@@ -614,22 +644,36 @@ ORIG(0x06088FE0) void x018_scenes(void)
             break;
         }
         if (k & 0x0600) {
+            if (banks && bank != cur) {            /* into the other bank (its directory, tables and builds) */
+                MEM32(GS) = dbg_word[bank];
+                bank_after_load(0, dbg_word[bank]);
+            }
             *(s16 *)(GS + 16) = scene;
             *(s16 *)(GS + 18) = sub;
             MEM32(REGIONS + 4) = 999;
             break;
         }
         if (k & 0x8000) {
-            if (col) {
+            if (banks && col == 2) {
+                bank = bank == 2 ? 0 : bank + 1;
+                last = dbg_rows[bank] - 1;
+                if (scene > last) scene = last;
+                flags = 2;
+            } else if (col) {
                 sub++;
                 flags = 2;
-            } else if (scene <= 0xA7) {
+            } else if (DBG_BANKS ? scene < last : scene <= 0xA7) {
                 scene++;
                 flags = 2;
             }
         }
         if (PAD_PRESS & 0x4000) {
-            if (col) {
+            if (banks && col == 2) {
+                bank = bank == 0 ? 2 : bank - 1;
+                last = dbg_rows[bank] - 1;
+                if (scene > last) scene = last;
+                flags += 2;
+            } else if (col) {
                 sub--;
                 flags += 2;
             } else if (scene > 0) {
@@ -638,16 +682,18 @@ ORIG(0x06088FE0) void x018_scenes(void)
             }
         }
         if (PAD_PRESS & 0x80) {
-            if (col) {
+            if (banks && col == 2) {
+            } else if (col) {
                 sub += 5;
                 flags += 2;
-            } else if (scene <= 0xA2) {
+            } else if (DBG_BANKS ? scene <= last - 5 : scene <= 0xA2) {
                 scene += 5;
                 flags += 2;
             }
         }
         if (PAD_PRESS & 0x08) {
-            if (col) {
+            if (banks && col == 2) {
+            } else if (col) {
                 sub -= 5;
                 flags += 2;
             } else if (scene > 5) {
@@ -656,7 +702,8 @@ ORIG(0x06088FE0) void x018_scenes(void)
             }
         }
         if (PAD_PRESS & 0x3000) {
-            col ^= 1;
+            if (banks) col = col == 2 ? 0 : col + 1;
+            else col ^= 1;
             flags += 2;
         }
     }

@@ -410,9 +410,10 @@ def set_opt_flags(options, scenario):
     if own_title_wanted(scenario) and '-DBANK_OWN_TITLE=1' not in OPT_FLAGS:
         OPT_FLAGS += ' -DBANK_OWN_TITLE=1'
     # the all-in-one (BANKS_ALL): the Campaign select, S3's title opening it (X1OPMOV, the overlay's file id) and X002's
-    # new game following its choice (x002.c BANK_CHOICE_SCENE), in every stage's flags and stamps
+    # new game following its choice (x002.c BANK_CHOICE_SCENE); BANK_ALL: the debug scene select's scenario row (x018.c,
+    # with the retail debug code), in every stage's flags and stamps
     if ALL and '-DOPT_CAMPAIGN_SELECT=1' not in OPT_FLAGS.split():
-        OPT_FLAGS += f' -DOPT_CAMPAIGN_SELECT=1 -DCAMPSEL_FILE={CAMPSEL_ID}'
+        OPT_FLAGS += f' -DOPT_CAMPAIGN_SELECT=1 -DCAMPSEL_FILE={CAMPSEL_ID} -DBANK_ALL=1'
 
 
 def own_title_wanted(scenario):
