@@ -60,6 +60,24 @@ scenario uses S3's layout and word, built 18 Nov, `SCENARIO_BANKS.md` §13.3); r
 unified Definitive save"): a Standalone's save carries to another Standalone, original saves converted on load, the
 Challenge Battles' file shared by all Definitive builds and shown as part of the save size.
 
+- **23 Nov 2026, one unified save layout** (round 21; question: names by game or by build, each scenario's original
+  layout as proposed in round 19): "The original word should be kept, but the original layout should be superceded by
+  a unified layout, shouldn't it? Scn1 save space might as well be as big as scn3, since the two aren't able to exist
+  on the same internal ram simultaneously. Using the original layout seems like an unneccessary step backwards if we
+  have the infrastructure and everything else is built on the basic unified layout. What would be ideal is for a
+  COMPLETE save to be loaded into the next scenario, and also be capable of being overwritten by the save function of
+  the next scenario. That's not essential, as the COMPLETE save can be deleted from the next scenario and a new save
+  made in its place, just a convenience feature that should be wrapped in if viable." So: every Definitive save in the
+  unified layout (S3's, 60 characters) with each scenario's original word; this replaces round 19's "own layout" part.
+  Names by game follow. Follow-ups on the sheet (S3 reading one COMPLETE file, the COMPLETE file as a save slot).
+- **23 Nov 2026, the carry-over: unity** (round 21; question: the originals' fixed ranges, the whole force, or per
+  mod): "We want a default base of unity between the 3 scenarios, all characters interchangeable, to provide the
+  framework for any cross-scenario appearances in subsequent mods." So: the whole force carried, every character, with
+  the unified ids.
+- **23 Nov 2026, the COMPLETE saves and the original discs:** the user asked how the unified layout conflicts with
+  the round-19 proposal ("I thought the save layout was still original"); answered on the sheet (with the unified
+  layout an original disc can't read a Definitive save; option (c) is gone, (a) or a converted copy (b) remain).
+
 - **22 Nov 2026, one save design** (round 19; question: one design in `SAVE_FORMAT.md` covering every build's names,
   words and layouts, conversions, the content mark, the campaign block, the continuation record and the Challenge file,
   with a byte budget per build, for one round of questions, then built): "Sounds good".
@@ -272,6 +290,21 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   The basis of most of them is the same inventory selection, just the means of getting there and how it interacts are
   different." So: one shop schema, the inventory selection shared, each kind differing in how it is reached and how it
   interacts.
+- **23 Nov 2026, specials and shops answers** (round 21):
+  - The pick weights with fewer than four ready beside an extra special: "Let's go with 1: 85/15 or 70/15/15 2:
+    35/50/15 or 25/45/15/15 3: 20/30/35/15 or 15/25/30/15/15 Does that fill out the chances? Commit if so." Every row
+    sums to 100 (`SPECIALS_DESIGN.md` 2.2).
+  - The critical and counter chance: "The personal special adds 10% up to a maximum of 50%, same wth counter. The
+    merchant special is the same." (2.3)
+  - A merchant special after a promotion off its class list: "1a" (kept and usable).
+  - Merchants and trainers: "No new actors, existing only."
+  - Unlock scenes: "1a, but it wouldn't necessarily be the merchant who unlocks it. An existing NPC would be coopted
+    for these scenes."
+  - The magic merchant and an empty slot: "1a" (replacement only).
+  - The trainer's new weapon type: "1 - fixed, until we have more animations." A challenge in progress: "would it be
+    possible to have a custom save format that only accounts for the characters in the battle? If not, then the player
+    should be able to save even if it means creating a min-421 block." (parked follow-up)
+  - "Rare inventories": the user asked for more context (parked with it).
 
 ## Mods (templates)
 
@@ -287,6 +320,10 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   a new weapon type, but everyone else gets 1 new weapon type for which animations will be built. 9 - special icons
   will be based on the sprites of enemies who can use them, which indicates the eligible classes who can replace it.
   10 - new would use own effect column". The mod brief and the reward list are to come (sheet row).
+- **23 Nov 2026, challenge forces** (round 21): "Force members aren't set, only levels and equipment. Any members from
+  any force, and any new characters unlocked, can be chosen for transfer. Players have the option of going straight
+  into the battle, or going to HQ." ... "It's literally only Innovator that has absolutely everything set, force,
+  equipment, friendships, etc." (the answer ends "Challenge battles ]", possibly cut off).
 - **22 Nov 2026, the magic merchant's prices** (round 19; flat, or by the slot's spell level?): "Prices by the slots'
   spell level, each spell/spell level has a price." The other points stay open on the sheet.
 - **20 Nov 2026, the templates' ten open points:** "Will get to these when we've sorted all the extensions and QoL
@@ -330,6 +367,15 @@ and QoL are in).
   Standalones, the PD's combat scenes, the all-in-one, the mods once their designs are settled, PC native; the PC spike
   after Monday alongside): "Sounds good".
 - **22 Nov 2026, where decisions live:** "Decisions.md can remain a log of all decisions taken."
+- **23 Nov 2026, no mod questions until the foundations are done** (round 21): "please can you not bloat the
+  questions with mod-related stuff while we're working on structural/sync things. Please can you store any questions
+  you have that would be precluded by this and revise the open questions based on that? I don't want to get
+  distracted by the finer points of mods/expanded features until the decompilation is complete, synchronology is
+  complete, and all the fundamental things are sorted." And in chat: "I think we might be moving off course with the
+  minutiae about mods for the moment. These may be useful questions but until the engine/sync/unity stuff is
+  finished, they're a distraction." So: 16 mod rows parked in
+  `Work/incoming/open_questions_2026-11-14/parked_mod_questions.xlsx`; the sheet holds engine, sync, unity and
+  save-structure rows only; no mod design or build work until then.
 
 ## Documents and publishing
 

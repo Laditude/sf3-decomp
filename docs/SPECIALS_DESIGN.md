@@ -153,25 +153,27 @@ The user's weights for 5 and 6 ready (18 Nov), with today's for 1-4:
 
 As code: one table of thresholds (21 bytes) and a loop in place of the chain of `if`s, with the roll read from the
 last candidate down as today, so that with 1-4 ready the same roll picks the same special (a lockstep check, section
-9). **Fewer than four from slots 1-4 with an extra one ready** is not settled by the 18 Nov answer (question S-1). The
-assumption until it is answered: each extra special keeps its 15 %, and slots 1-4 share the rest in today's
-proportions for their count, rounded to whole percents:
+9). **Fewer than four from slots 1-4 with an extra one ready:** the user's table (23 Nov 2026, question S-1: "Let's go
+with 1: 85/15 or 70/15/15 2: 35/50/15 or 25/45/15/15 3: 20/30/35/15 or 15/25/30/15/15 Does that fill out the
+chances? Commit if so."). Every row sums to 100; each extra special keeps its 15 %:
 
 | Slots 1-4 ready | + one extra | + both extras |
 |---|---|---|
-| 0 | 100 | 50 / 50 |
+| 0 | 100 | 50 / 50 (not in the answer: the two extras alike) |
 | 1 | 85 / 15 | 70 / 15 / 15 |
-| 2 | 34 / 51 / 15 | 28 / 42 / 15 / 15 |
-| 3 | 25 / 26 / 34 / 15 | 21 / 21 / 28 / 15 / 15 |
+| 2 | 35 / 50 / 15 | 25 / 45 / 15 / 15 |
+| 3 | 20 / 30 / 35 / 15 | 15 / 25 / 30 / 15 / 15 |
 | 4 | the user's row above | the user's row above |
 
 ### 2.3 The critical chance
 
-- **Personal:** +10, added in `x013_crit_roll` after the table and before the cap at 100, while the personal special
-  is ready; it is not counted in the table's n (18 Nov, answer 1).
-- **Merchant:** open (question S-2). The assumption: +10 as the personal (both ready: +20), not counted in n.
-- The counter's chance is unchanged by the personal special (never a counter); a merchant special with the counter
-  kind counts as question S-2 decides.
+- **Personal:** +10, added in `x013_crit_roll` after the table, while the personal special is ready; it is not counted
+  in the table's n (18 Nov, answer 1); capped at 50 % (23 Nov, below).
+- **Merchant:** the same as the personal (23 Nov 2026, question S-2: "The personal special adds 10% up to a maximum of
+  50%, same wth counter. The merchant special is the same."). So: +10 each while ready (both: +20), not counted in n,
+  and the result capped at 50 % (the table's top value) where either is ready.
+- **The counter chance** follows the same rule: the personal and the merchant special each add +10 to it, capped at
+  50 %.
 
 ### 2.4 Animation, damage, effect
 
@@ -340,7 +342,7 @@ spark and sound class in X014's fixed list (`EXTENSION_LIMITS.md`, "Weapon types
   special, the classes that may learn it, the price, the animation.
 - **Buying:** the member list filtered by class; a member who has one is asked to replace it; **no refund** (22 Nov,
   answer 1: rolled into the cost). The shop side is `SHOPS_DESIGN.md` §3.4. After a promotion to a class not on the
-  entry's list: question S-3.
+  entry's list: kept and usable, the list checked only when buying (23 Nov 2026, S-3: "1a").
 - **Icons (22 Nov, answer 9):** still, scaled-down map sprites of an enemy that uses the special. The builder finds the
   monster types whose specials 1-4 hold it (`monster_types.csv`) and renders the first one's sprite (its
   `sprite_index` set) into the merchant's icon set; an `icon_monster` column picks another; a special no enemy uses
@@ -421,9 +423,9 @@ Each step one commit; each switch off byte-identical at every step.
 
 As rows S-1 to S-6 in `Work/incoming/open_questions_2026-11-14/new_rows_designs.md`:
 
-- **S-1** The pick weights when fewer than four of slots 1-4 are ready beside an extra special (2.2).
-- **S-2** The merchant special and the critical chance (2.3).
-- **S-3** A merchant special after a promotion to a class not on its list (6.4).
-- **S-4** The skill level a trainer's new type starts at (6.3).
-- **S-5** The kinds of personal-special condition the format holds (2.5).
-- **S-6** Fewer named specials past 255 in the basic step when the personal and merchant parts share the block (4.1).
+- **S-1** The pick weights when fewer than four of slots 1-4 are ready beside an extra special (2.2). *Answered 23 Nov 2026 (the table in 2.2).*
+- **S-2** The merchant special and the critical chance (2.3). *Answered 23 Nov 2026: +10 each, cap 50 %, the counter the same.*
+- **S-3** A merchant special after a promotion to a class not on its list (6.4). *Answered 23 Nov 2026: kept and usable.*
+- **S-4** The skill level a trainer's new type starts at (6.3). *Parked 23 Nov 2026 (mod questions wait for the user's notes: `Work/incoming/open_questions_2026-11-14/parked_mod_questions.xlsx`).*
+- **S-5** The kinds of personal-special condition the format holds (2.5). *Parked 23 Nov 2026.*
+- **S-6** Fewer named specials past 255 in the basic step when the personal and merchant parts share the block (4.1). *Parked 23 Nov 2026.*
