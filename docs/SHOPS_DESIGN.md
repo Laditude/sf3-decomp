@@ -190,7 +190,9 @@ fits the game)*.
   handler: dialogue and staging before the shop opens), played once per save; its "seen" flag is a story flag of the
   bank, chosen by the builder from flags no scene uses *(unproven: the free story flags of each bank are not counted)*.
   A scene that needs its own map or actors becomes a scene row of the bank (16 B of the layer's resident buffer; S2 has
-  room for about 37 more rows). When it plays: question H-2.
+  room for about 37 more rows). When it plays: once per save, on talking to the NPC after the unlock, and that NPC is not
+  necessarily the merchant: an existing NPC is co-opted for the scene (23 Nov 2026, H-2: "1a, but it wouldn't necessarily be
+  the merchant who unlocks it. An existing NPC would be coopted for these scenes.").
 
 ---
 
@@ -229,7 +231,7 @@ question H-4; the assumption here is this system.
 - **Entry:** a spell, a price for each of its levels (22 Nov), the classes that may buy it.
 - **Buying:** a member, then one of its three spell slots (record +0x24-+0x29, {id, level}) whose spell has as many
   levels as the bought one (its pool); the price of that slot's level; the slot's id becomes the bought spell, the
-  level kept. Whether an empty slot may take one: question H-3.
+  level kept. An empty slot can't take one: replacement only (23 Nov 2026, H-3: "1a").
 - **The level-up** (`x033_level_up` 0x060789BC and `x031_level_up`, the `spells:` loop; `MOD_IDEAS_2026-11-17.md`,
   "Traded spells and the level-up"): with `OPT_MAGIC_MERCHANT`, a slot whose spell is in none of the class row's 12
   learn entries is a traded slot, and when an entry for the traded-away spell fires, the slot's level rises instead of
@@ -265,7 +267,7 @@ existing HQ NPC's handler or an entry of the HQ menu *(unproven: not designed)*.
 | Who | Today | With the mods |
 |---|---|---|
 | Keepers | 81 shop calls (`shop_calls.csv`): the keeper actor, shop id, lines | the same calls; the back branch in the handler (3.2) |
-| Merchants (specials, magic) | none | an NPC per merchant (`merchants.csv`: key and town); new or an existing townsperson: question H-1 |
+| Merchants (specials, magic) | none | an NPC per merchant (`merchants.csv`: key and town); existing townspeople only, no new actors (23 Nov 2026, H-1) |
 | Trainers | none | the same as merchants |
 | The smith | X027's rooms (X1BEERIN: message 0x983) | unchanged |
 
@@ -350,7 +352,7 @@ Each step one commit; each switch off byte-identical at every step.
 
 As rows H-1 to H-4 in `Work/incoming/open_questions_2026-11-14/new_rows_designs.md`:
 
-- **H-1** Merchants and trainers: new NPCs, or existing townspeople (section 4).
-- **H-2** When an unlock scene plays (2.5).
-- **H-3** The magic merchant and an empty spell slot (3.5).
-- **H-4** What "rare inventories" are (3.3).
+- **H-1** Merchants and trainers: new NPCs, or existing townspeople (section 4). *Answered 23 Nov 2026: "No new actors, existing only."*
+- **H-2** When an unlock scene plays (2.5). *Answered 23 Nov 2026 (2.5).*
+- **H-3** The magic merchant and an empty spell slot (3.5). *Answered 23 Nov 2026: replacement only.*
+- **H-4** What "rare inventories" are (3.3). *Parked 23 Nov 2026 with fuller context (`parked_mod_questions.xlsx`).*
