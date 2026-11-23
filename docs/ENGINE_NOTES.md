@@ -1407,12 +1407,12 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   unchanged those would be the counter clip and the attack. (S1's Garosh, X8PC790: the windows of S3's X8PC36X entry 0,
   tier 1 with the bow, which adds Counter and Specials 1-3; on Definitive S1 his three on-demand clips had played his
   first animation, the port's `s1_model` having no chunks for them.)
-- (data and code, 23 Nov 2026; not yet run in Beetle) **A party sub-model can serve as a monster's model file.** One container of an X8PCnnX pack
+- (data and code, 23 Nov 2026; run in Beetle: SCENARIO_BANKS.md 16.4) **A party sub-model can serve as a monster's model file.** One container of an X8PCnnX pack
   (X014's pack row c at 0x0609AA00 {file, entry size, entries' mask}; the entry = the mask's bits below tier x 4 + slot, at
   entry x size) is a monster X8PCnnn file as it stands: X014 loads a monster model's whole file (`x014_preload`
   0x06094854, `s1st_queue_load_r`) and an on-demand clip at its offset in the file (`x014_anim_load` 0x06095424: a pack's
   entry x size + the offset, a file of its own the offset alone), so the chunks' offsets hold. The weapon part list (list 1) is drawn with
-  pose 1 (`x014_weapon_pose`: 1 for every model from 0x2000). The battle tests are queued (SCENARIO_BANKS.md 16.4).
+  pose 1 (`x014_weapon_pose`: 1 for every model from 0x2000). The battle tests passed (SCENARIO_BANKS.md 16.4).
 - (data, 27 Oct 2026; all of S3's party sets, revised the same day) **Map sprite frame order.** A
   set's frames run pose after pose, each pose a frame per direction (SSE, ESE, ENE, NNE, then S and
   N in 6-direction sets; the entry's byte +6 is the count); the scripts' frame numbers are pose x
