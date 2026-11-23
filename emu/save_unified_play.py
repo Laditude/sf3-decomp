@@ -11,6 +11,8 @@ import os, sys, struct, argparse, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import game_lockstep as G
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
+import save_unified as U
 
 REGIONS = [('game state', 0x06030C50, 12, 0x1A0), ('flags', 0x06030FA0, 0x1AC, 0x200), ('depot', 0x060311A0, 0x3AC, 0x100),
            ('deals', 0x06030DF0, 0x4AC, 0x100), ('friendship', 0x060304E0, 0x5AC, 0x6EA), ('characters', 0x06033BE0, 0x35D8, 0x2940)]
@@ -54,14 +56,15 @@ def cycle(a, pt):
         press('DOWN', 20); press('B', 10)                       # Save: "make a record?"
         settle(); shot(f'r{rnd}_records')
         saved = [h.read(x, n) for x, n in lockstep.LOGIC]
-        for t in range(4):                                      # New, then the memory: B until a text opens
-            run(3, ('B',))
-            if any(npc_visit.text_state(h) or run(1) for f in range(150)): break
+        bufw = h.r32(0x06097C54)
+        for t in range(40):                                     # New, then the memory: B until the buffer holds the
+            press('B', 90)                                      # mark (the save made; each menu takes its time to open)
+            if 0x06000000 <= bufw < 0x06100000 and h.read(bufw + U.MARK_AT, 4) == b'SF3D' and h.r32(bufw + 4): break
         run(200); shot(f'r{rnd}_saving')
-        press('B', 200); shot(f'r{rnd}_saved')
+        settle(); shot(f'r{rnd}_saved')
         buf = h.r32(0x06097C54)
         head = h.read(buf, 12) if 0x06000000 <= buf < 0x06100000 else bytes(12)
-        mark = h.read(buf + 0x4BE0, 4) if 0x06000000 <= buf < 0x06100000 else b''
+        mark = h.read(buf + U.MARK_AT, 4) if 0x06000000 <= buf < 0x06100000 else b''
         size = struct.unpack('>I', head[:4])[0] + 8
         print(f'  {pt}: saved: buffer {buf:#x}, word {struct.unpack(">I", head[8:12])[0]:#x}, size {size}, mark {mark!r}', flush=True)
         want = h.r16(h.r32(scene_states.GS) + 0x10)          # the scene the game was saved in
@@ -97,11 +100,11 @@ def cycle(a, pt):
                 out.append(f'{nm}: {len(dif)} bytes differ' + (f' (record offsets {[hex(o) for o in by[:10]]})' if dif else ''))
             else:
                 out.append(f'{nm}: {len(dif)} bytes differ' + (f' ({[hex(y) for y in dif[:6]]})' if dif else ''))
-        ok = loaded is not None and mark == b'SF3D' and size == 19512 and not any('characters: 0' not in o and o.startswith('characters') for o in out)
+        ok = loaded is not None and mark == b'SF3D' and size == U.size() and not any('characters: 0' not in o and o.startswith('characters') for o in out)
         print(f'  {pt} round {rnd}: after the power cycle the game loaded at frame {loaded} from {name!r}; ' + '; '.join(out), flush=True)
         names = sorted({(y - lockstep.LOGIC[0][0]) // 0xB0 for y in [lockstep.LOGIC[0][0] + i for i in range(60 * 0xB0) if saved[0][i] != now[0][i] and i % 0xB0 < 15]})
         print(f'    round {rnd}: names differ for characters {names}' + (f'; e.g. {names[0]}: {saved[0][names[0] * 0xB0:names[0] * 0xB0 + 14]!r} -> {now[0][names[0] * 0xB0:names[0] * 0xB0 + 14]!r}' if names else ''), flush=True)
-        ok_all &= ok if rnd == 2 else (loaded is not None and mark == b'SF3D' and size == 19512 and not set(names) & {0, 7, 20})
+        ok_all &= ok if rnd == 2 else (loaded is not None and mark == b'SF3D' and size == U.size() and not set(names) & {0, 7, 20})
     return ok_all
 
 

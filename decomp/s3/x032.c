@@ -422,6 +422,18 @@ ORIG(0x0608849C) s32 x032_count_files(s32 dev, s32 n)
 {
     u8 dir[36], name[12];
     s32 r;
+#if OPT_SAVE_UNIFIED
+    s32 c;
+    su_prefix(name, n, 0);                      /* the Definitive's SF3DEF<n> and the originals' SFORCE3<n> (stage c) */
+    r = x032_bup_dir(dev, name, 1, dir);
+    if (r < 0)
+        r = -r;
+    su_prefix(name, n, 1);
+    c = x032_bup_dir(dev, name, 1, dir);
+    if (c < 0)
+        c = -c;
+    return r + c;
+#else
     x032_strcpy(name, 0x06088150);
     if (n) {
         name[7] = n + '0';
@@ -432,6 +444,7 @@ ORIG(0x0608849C) s32 x032_count_files(s32 dev, s32 n)
     if (r < 0)
         r = -r;
     return r;
+#endif
 }
 
 /* two dates (5 bytes) compared: 1 a later, -1 earlier, 0 the same */
@@ -460,7 +473,7 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
     u8 date[8], name[12], *r, *s, *d, *lead, *base, *p, *w;
     s32 dev = 0, code = 10, cnt, j, k = 0, c, m, v, i, best, o;
 #if OPT_SAVE_UNIFIED
-    s32 st, at;
+    s32 st, at, pass;
 #endif
     for (i = 0; i <= 79; i++)
         RECS[i * 76] = 0;
@@ -472,6 +485,10 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
         name[7] = 0;
     for (;;) {
         BROKEN[dev] = 0;
+#if OPT_SAVE_UNIFIED
+      for (pass = 0; pass <= 1; pass++) {         /* the Definitive's SF3DEF<n>, then the originals' SFORCE3<n> */
+        su_prefix(name, n, pass);
+#endif
 #if OPT_FIX_SAVE_DIR_ROOM
         cnt = x032_bup_dir(dev, name, DIR_ROOM, (u8 *)DIR);   /* the room DIR has (options.h) */
         if (cnt < 0)
@@ -617,6 +634,9 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
             if (k > 79)
                 goto sort;
         }
+#if OPT_SAVE_UNIFIED
+      }
+#endif
         code++;
         if (++dev > 1)
             break;
@@ -781,7 +801,16 @@ ORIG(0x06088EC4) s32 x032_load(s32 dev, u8 *name)
 {
     SYS_BYTES[12] = dev;
     s1st_strncpy(SYS_BYTES, (u32)name, 11);
+#if OPT_SAVE_UNIFIED
+    {
+        s32 r = x032_read(dev, name);
+        if (!su_is_unified((u8 *)MEM32(SAVE_BUF)))
+            SYS_BYTES[12] = 99;                 /* an original file: no slot, so it is never written over (stage c) */
+        return r;
+    }
+#else
     return x032_read(dev, name);
+#endif
 }
 
 /* export 25: a file read and, when it reads, loaded into the game (X002 export 31) */
@@ -826,10 +855,16 @@ ORIG(0x06088FC0) u8 *x032_free_name(s32 dev, s32 n)
 {
     u8 dir[36];
     s32 len, a, b;
+#if OPT_SAVE_UNIFIED
+    su_prefix(NEW_NAME, n, 0);                  /* SF3DEF<n>_nn (stage c, names by game) */
+    NEW_NAME[7] = '_';
+    NEW_NAME[8] = 0;
+#else
     x032_strcpy(NEW_NAME, 0x06088150);
     NEW_NAME[7] = n + '0';
     NEW_NAME[8] = '_';
     NEW_NAME[9] = 0;
+#endif
     len = x032_strlen(NEW_NAME);
     NEW_NAME[len + 2] = 0;
     for (a = 0; a <= 9; a++)

@@ -273,6 +273,20 @@ ORIG(0x060C15A8) void su_fix(s32 c, u8 *buf, u8 *names)
     su_fix_body(c, buf, names);
 }
 
+HELPER(0x060C1650)
+__attribute__((noinline, noclone))
+ORIG(0x060C1650) void su_prefix(u8 *name, s32 n, s32 orig)
+{
+    su_prefix_body(name, n, orig);
+}
+
+HELPER(0x060C16A0)
+__attribute__((noinline, noclone))
+ORIG(0x060C16A0) u32 su_sum_add(const u8 *s)
+{
+    return SU_SUM_ADD_BODY(s);
+}
+
 HELPER(0x060C2DB0)
 __attribute__((noinline, noclone))
 ORIG(0x060C2DB0) s32 su_load(u8 *buf)

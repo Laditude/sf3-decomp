@@ -25,8 +25,8 @@ CHARS_AT = 0x35D8           # the character records (S3's place); everything bef
 CHAR_N = 60
 REC = 0xB0
 # the record's kept and battle bytes, in record order (SAVE_FORMAT.md section 2: kept 66 + battle 27)
-RUNS = ((0x0F, 27),          # sex (kept: a bank's X033 holds only its scenario's start rows), max HP .. luck, turns, HP and
-                             # MP regen, 8 resistances (kept: 11 Nov 2026), 3 spells
+RUNS = ((0x0F, 10),          # sex (kept: a bank's X033 holds only its scenario's start rows), max HP .. luck
+        (0x24, 6),           # 3 spells (+0x19-+0x23, set-class's, are rebuilt from the row: round 23's rule)
         (0x2C, 12),          # weapon, accessory, 4 items
         (0x45, 1),           # AI and movement flags (battle)
         (0x47, 1),           # escort / reinforcement byte (S2's guest)
@@ -39,16 +39,16 @@ RUNS = ((0x0F, 27),          # sex (kept: a bank's X033 holds only its scenario'
         (0xA7, 3),           # regen turns, berserk, +0xA9
         (0xAC, 1),           # regen HP
         (0xAF, 1))           # the last to hit it
-CREC = sum(n for _, n in RUNS)                  # 94
-C_LEVEL, C_CLASS = 0x13 - 0x0F, 27 + 12 + 1 + 1 + 16 + 4   # the file menu's reads: level 4, class 61
-MARK_AT = CHARS_AT + CHAR_N * CREC              # 0x4BE0
+CREC = sum(n for _, n in RUNS)                  # 83
+C_LEVEL, C_CLASS = 0x13 - 0x0F, 16 + 12 + 1 + 1 + 16 + 4   # the file menu's reads: level 4, class 50
+MARK_AT = CHARS_AT + CHAR_N * CREC              # 0x494C
 MARK = b'SF3D'
 MARK_BYTES = 32                                 # "SF3D", format, layout, bank, bits, 8 steps, 16 content bytes
 NAME = 14                                       # a name's bytes (X033's new game writes 14 at most, +14 always 0)
 HEROES = (0, 7, 20)                             # the renameable characters (x032_names_new_game)
 LEADER_AT = MARK_AT + MARK_BYTES                # the leader's name (the file menu's row and the directory comment)
 HERO_AT = LEADER_AT + NAME
-BLOCKS_AT = HERO_AT + NAME * len(HEROES)        # 0x4C38: the build's blocks, each {id, version, u16 size} + data
+BLOCKS_AT = HERO_AT + NAME * len(HEROES)        # 0x49A4: the build's blocks, each {id, version, u16 size} + data
 FORMAT, LAYOUT = 1, 1                           # the mark's format and layout (1: the unified layout, 60 characters)
 # X033 (S3's layout, also the banks' and the PD Standalone's builds): the class rows
 X033_ROWS, ROW = 0x1030, 123
@@ -113,7 +113,7 @@ def class_row(x033, c, cls):
     return None
 
 
-def rebuild(s3, x033, heroes, names=None, keep_class_stats=True):
+def rebuild(s3, x033, heroes, names=None, keep_class_stats=False):
     """the left-out bytes of each character but the recompute's (+0x2A, +0x2B, +0x85-+0x94, +0xA6, +0xAA, +0xAB, +0xAE):
     the name (a hero's saved one; else NAMES[c], the text's, when given), the class row's
     block +0x4E-+0x61 (and +0x19-+0x23 unless kept), the specials from the row and the weapon skills' levels"""
