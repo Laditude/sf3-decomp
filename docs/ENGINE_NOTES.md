@@ -2721,7 +2721,9 @@ All 206 of S3's X012 functions (0x06070000; 181 the disassembler finds, 25 reach
   from a stack record, so a weapon plan carries stale bytes in act[1], act[2] and past its targets (unused for
   cmd 0). Magic compares an empty list's unset first score with the best and, after lowering a level, records the
   score of the list with that level's number (the variable is reused; it can be an empty list or one past its
-  spells): the C uses the stand-in 0x0607 for those unset scores. The lowering keeps the highest level when even level 1
+  spells), which a force member's turn then weighs (0x0607BAFA above 14): since 23 Nov 2026 the C keeps the original's
+  frame and its callers' depth there too and reads the same words (the stand-in 0x0607 before; "Lockstep and the
+  original's timing spread" below). The lowering keeps the highest level when even level 1
   finishes the target. The lowest-HP-share vote keeps 12 shares (a longer list
   would overrun its frame); the reinforcements run an empty loop as long as game state +42 says.
 - **Placement** (export 25): a monster's AI word is reset to its slot's mode. Spawn flag bytes (P+8's tables): low
@@ -5095,6 +5097,45 @@ within the original's own timing spread. The tool, its rule and the per-file res
   V-blank handler's CD pass. So the first such read in all three is wander's unset weights, which the C now
   reads at the original's slots; the words come from 1ST code (the V-blank handler, the decompressor from a frame
   callback of the frame wait), whose depth follows where the interrupt or the callback ran.
+- (code + Beetle, 23 Nov 2026, later) **x012_ai_magic's unset scores: the C reads the original's words.** The
+  original (0x06078F10) pushes r8-r14 and pr and takes 0x4E8 more: its frame starts 0x508 below the caller's r15, with
+  the candidate lists at +0x000 (4 x 74 s16), the counts +0x250, the score lists +0x258, the spells +0x4A8, those with
+  the best score +0x4B0, the keys +0x4B8, the indexes +0x4C0, the spell chosen +0x4C8, its reach and cell +0x4CC, and
+  unit, cost, attr, act (+0x4D4-0x4E0, written at entry) and &sel (+0x4E4, with two or more best). An empty list's
+  first score is never written (0x060790B2 stores its key only), nor are the lists past its spells; the choice
+  (0x060790FE: a list whose first score equals the best) and the score kept after a lowering (0x060794E0:
+  scores[ix][0], ix the level's number) read whatever word the stack holds there, and 0x0607BAFA, so read, is what a
+  force member's turn (0x060788A4) weighs against 14 to take magic or the weapon. Callers: x012_ai_action_slots
+  (0x06077EB4: frame 0x30, ctx and mode pushed, so magic's frame is 0x38 below its entry, 0x3C below the frame wait of
+  x012_ai_choose or x012_ai_random_strategy, which push ctx after it), x012_ai_member_turn (0x060788A4: the weapon's
+  ctx left pushed, a frame wait, then magic's two pushed: 8 below that wait, and the next wait at the same depth), and
+  X1BTL329's AI hook (export 49, the scene's own depth). The C now: MagicFrame at `__builtin_dwarf_cfa()` - 0x508
+  inside a 0x508-byte local right under the saved registers (GCC's frame 0x564, the local at r15 + 0x3C, the frame at
+  r15 + 0x5C; checked in the object code), no score written for an empty list or a list past the spells, the original's
+  entry words and &sel written; action_slots calls it 0x38 below its entry (STACK_AT; its C frame 0x34, so its other
+  calls run 0x38 deep where the original pushes one argument, 0x34: 4 deeper, 0x10 before), member_turn and the wait
+  after it 8 below member_turn's first wait (STACK_DOWN_IN), random_strategy its strategy 4 below its wait. Sizes
+  (packed Base): magic 1,072 -> 1,140 of 1,552, action_slots 444 -> 408, member_turn 400 -> 432, random_strategy 232
+  -> 236; X012 8,828 -> 8,760 free. To give magic and wander their slots in every build, TURN_ORDER_STRIP's three
+  entry helpers moved to dead tails of X039 (in memory whenever the battle map runs): x039_ts_show 0x060C4C20 (in two:
+  x039_ts_marks 0x060C6320, as SAVE_UNIFIED's helpers leave no X039 part of 476 bytes), x039_ts_step 0x060C2A08,
+  x039_ts_select 0x060C2230 (X012 0x06079340, 0x06078648, 0x060776E8 before; turn_strip.h),
+  and MAGIC_RANGE_DISPLAY's x012_ring_colours 0x06078A38 -> 0x06078A70 (member_turn's slot). funcdiff (60 captured
+  calls of magic from the user's states 4, 6, 9, 15, 17 and 21, `--auto`): 0 differ on the states' own stacks, on
+  stacks filled 0x0607 and 0x5A5A, and with a halfword its own address or small values (0, 1-3, 0x060F, 0xFFFF)
+  under the test frame; main's C differs on two of them on the states' own stacks (state 15 frame 4254, state 21
+  frame 5626: a force member's lowered spell, 0x0607BAFA below 0x100 and 0x060F in the original, 0x0607 in the C) and on
+  the patterns run there. The callers' captured calls (states 9, 17, 21: 27 and 19) differ only in a force member's plan record (act[1], act[6..7] at
+  0x0605DC02-0x0605DC0F: the bytes x012_ai_member_turn's copy carries from its stack record, its C frame other than
+  the original's), as with main's C.
+  Base lockstep (base_lockstep.py, the nightly's ident modules with this X012, 12,000 frames, `--spread 8`): all 22 of
+  the user's states (4, 6, 9, 11, 13, 15, 17, 21, 22 and 1, 2, 3, 5, 7, 8, 12, 14, 18, 19, 20, 23, 24) identical,
+  identical apart from timing or the same values apart from speed; none needed the spread. Every X012 switch combination
+  packs as main's does (96 of 128; the 32 with MAGIC_RANGE_DISPLAY and SCENARIO_BANKS fail on x012_spell_ring's host
+  x012_reinforcements, and WIDE_MONSTER_IDS + EXTENDED_SPECIALS + SCENARIO_BANKS keep x012_ai_choose original, in
+  main as here), the Definitive preset 7,496 -> 7,428 free, nothing kept; X039 every combination of SAVE_UNIFIED,
+  FIX_PCM_RETURN, TURN_ORDER_STRIP and SCENARIO_BANKS (the four strip helpers 954 bytes: with SAVE_UNIFIED 11,608 ->
+  10,652 free). Switch-off X007 and X039 byte-identical; X012 changes.
 
 
 ## The debug code's reach in play; linker relaxation (code + builds, 23 Nov 2026; `DEBUG_FUNCTIONS.md`, `BUILDING.md`)
