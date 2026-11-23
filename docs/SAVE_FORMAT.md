@@ -11,6 +11,10 @@ the decomp's C (11 Nov 2026). Nothing is implemented yet.
 **22 Nov 2026:** §11 is the one save design for every build (names, words, layouts, conversions, the content mark, the
 extra blocks, the byte budget, the build order). It replaces §6-§7 where they differ.
 
+**23 Nov 2026 (rounds 21-23):** every Definitive save uses one unified layout, the compact layout of §3 at 60 characters
+(each scenario keeping its word); §11 is revised to it and stage a-b are built (§11.7). §0's "60 characters: the
+original layout" rows and §3.3's file table are superseded by §11.1 for the 60-character builds.
+
 **Three editions, later the same day** (the user, 11 Nov 2026):
 - **Definitive Standalone:** S1 or S2 alone on the S3 engine, without the 4 MB cartridge.
 - **Definitive:** S1-S3 and the PD on one disc, for hardware too. Extra characters, battles and content are options,
@@ -170,6 +174,9 @@ battle bytes: 66 + 27 = **93 bytes** (the name is saved only for the heroes, §3
 The tables below are sized for the maximum; a build with fewer characters scales by §0's formulas.
 
 ### 3.1 Character record: 93 bytes, one per slot, fixed
+
+*(23 Nov 2026: built in the unified layout, §11.1, with the same 93 bytes in record order rather than the order of the
+table below.)*
 
 The slot is dense: `CHAR_SLOT(id)` = id below 60, id - 1 above (`registry_chars.h`, `REGISTRY.md` §2.1). Every slot
 has the whole record, always (11 Nov 2026, the user): nothing is "saved only when set", so the size never depends on
@@ -403,153 +410,143 @@ S3 6,396; PD has no saves):
    Enhanced edition's range) need the external backup cartridge for the worst battle save.
 6. **Decided:** a battle save always writes all 60 enemy slots, so every save of one build is exactly one size (the user's rule: no variable-size saves, 11 Nov 2026).
 
-## 11. One save design (22 Nov 2026)
+## 11. One save design (22 Nov 2026; revised 23 Nov 2026 for rounds 21-23)
 
-The user agreed on 22 Nov 2026 (round 19: "Sounds good") to one design for every build's saves, answered in one round
-of questions and then built. The decisions it follows (`DECISIONS.md`, "Saves", "Extensions and Tweaks",
-"Synchronology", "Campaigns, titles and films"; rounds 16-20):
-- **Superseded 23 Nov 2026 (round 21): one unified layout.** Every Definitive save uses the unified layout (S3's, 60
-  characters, 24,344 bytes), with each scenario's original word (S1 0xF310, S2 0xF321, S3 0xF331). The carry-over
-  takes the whole force, every character, with the unified ids ("We want a default base of unity between the 3
-  scenarios, all characters interchangeable"). A COMPLETE save goes into the next scenario, and, where viable, the
-  next scenario's saves may overwrite it. Open on the sheet: S3 reading S1's characters from the S2 COMPLETE save (two
-  421-block files don't fit together in internal memory), the COMPLETE file as a save slot, compression. The sections
-  below that assume each scenario's own layout (11.1's table, 11.6) are to be revised to this.
-- (Round 19, replaced above:) each scenario keeps its original version word and layout. Definitive saves get file names of their own, so original
-  discs never see them. Definitive builds list their own saves and the originals, converting the originals on load
-  (round 19).
-- (Round 19, replaced above:) a Standalone whose mods need more room uses S3's layout under its Definitive name; the builder shows it up front
-  (round 19, 2).
-- Each scenario's own place names show in the file menu (round 19, 3).
-- The PD accepts original S3 saves, with (a) an import check of each copied record against the build's tables and (b) a
-  content mark in Definitive saves. The Special Battle's saves keep SF3_PREM_nn (round 19).
-- A Standalone's save carries over to another Standalone. The Challenge Battles' progress is a file of its own (2
-  blocks), shared by all Definitive builds and shown in the builder as part of the save size (round 16; 18 Nov).
-- Saving while a battle waits for its continuation is optional where the record doesn't fit (20 Nov).
-- Specials data goes into the save only when a mod that needs it is on (20 Nov).
-- Every Extension switches on at the smallest step the chosen content needs (20 and 22 Nov).
+The user agreed on 22 Nov 2026 (round 19: "Sounds good") to one design for every build's saves. **Rounds 21-23 (23 Nov
+2026) changed it; this section is revised to them.** What changed is marked *(changed 23 Nov)*. The decisions
+(`DECISIONS.md`, "Saves", "Synchronology", "Bug fixes", "Planning"):
+1. **One unified layout** for every Definitive save, each scenario keeping its original word: S1 0xF310, S2 0xF321,
+   S3 0xF331 (the PD's Special Battle games 0xF332). It replaces round 19's "each scenario's own layout".
+2. **Compacted, not compressed** (round 22: "ideally no cartridge, compacted (not compressed) saves"; round 23:
+   "Compacted would be the unified layout with the names for non hero characters removed, elemental damage bonus
+   removed, etc - anything that's static data based on disc data. Content mods would add to the space required as
+   should be counted and displayed on the builder"). So the unified layout is the compact layout of §3 at 60
+   characters: each character's fixed record of kept and battle bytes, everything static from the discs rebuilt on load.
+   Uncompressed by default (round 22).
+3. **The carry-over is unity:** the whole force, every character, with the unified ids (round 21).
+4. **File names by game:** SF3DEF1/2/3_nn, SF3DEFS_nn (the Synchronology), SF3_PREM_nn, SF3CHAL.
+5. **S3's new game** takes S1's characters from the S2 COMPLETE save when that S2 game imported an S1 save, and reads
+   an S1 COMPLETE save only when it didn't (round 22, 1: two 421-block files don't fit together in internal memory).
+6. **The COMPLETE file as a save slot:** the next scenario's save menu offers it; saving there replaces it, nothing is
+   replaced unless the player picks it (round 22, 2).
+7. **Original discs:** no copy for them (round 22: "1a"); the PD's Special Battle saves get a byte sum of the
+   Definitive's own, so the original PD refuses them (round 22).
+8. **The file list's directory overrun** fixed by capping the list at the room there is (round 22; built:
+   `FIX_SAVE_DIR_ROOM`, §11.7 a).
+9. **No cartridge** for any Definitive (Standalone or Synchronology), with the bug fixes and room for QoL (round 22).
+10. **The waiting battle** (Synchronology split battles): its record lives in X039's free tail at run time; every save
+    copies it into the file; saving is always available (round 22, 3; round 23: "No objection").
+11. Each scenario's own place names show in the file menu (round 19, 3).
 
-Nothing here is built. It replaces the build of 18 Nov 2026 in `SCENARIO_BANKS.md` §13.3 (the S1 and S2 Standalones
-writing S3's word 0xF331 as SFORCE33_nn) and §6-§7 above where they differ. *(estimate)* marks a figure not measured;
-*(unproven)* a statement not read in the code or tested. The questions: §11.8.
+Built so far: §11.7. *(estimate)* marks a figure not measured; *(unproven)* a statement not read in the code or tested.
+The questions: §11.8.
 
-### 11.1 What every build shares
+### 11.1 The unified layout *(changed 23 Nov: replaces each scenario's own layout and the trailer)*
 
-**The words and the original layouts.** `x002_save_data` (0x0602B1D4) copies the same first 0xC98 bytes for every word
-(the 12-byte header: +0 the size - 8, +4 the byte sum from +8, +8 the word; then the game state, 0x1A0 bytes; the flags,
-512; the depot and the deals, 256 each; the friendship, 0x6EA), then picks the records by the word at +8 (& 0xFFF0):
-
-| Scenario | Word | Characters | Monsters | Size | Internal blocks |
-|---|---|---|---|---|---|
-| S1 | 0xF310 | 21 at +0x23F8 | 34 at +0xC98 | 12,904 (0x3268) | 224 |
-| S2 | 0xF321 | 40 at +0x23F8 | 34 at +0xC98 | 16,248 (0x3F78) | 281 |
-| S3 | 0xF331 | 60 at +0x35D8 | 60 at +0xC98 | 24,344 (0x5F18) | 421 |
-| PD, a Special Battle game | 0xF332 | as S3 | as S3 | 24,344 | 421 |
-
-`x002_load` (0x0602B374) clears the 60 monster records and then copies, so the layouts differ only in how many
-character and monster records they hold. The word also decides X002's carry-over (export 32, 0x0602B3D4), X032's file
-name (the digit from bits 4-7, `x032_free_name` 0x06088FC0), X032's write size (`x032_save_write` 0x06088B30), X032's
-slot drawing (`x032_fm_detail` 0x0608B948, by the exact word: a place name only for 0xF331) and the bank a save without
-a campaign block reads into (`bank_after_load`: 0xF31x S1, 0xF32x S2, else `BANK_SAVES`).
-
-**The file names.** X032 opens files by name prefix only: the list (`x032_list` 0x06088544) asks the backup library for
-"SFORCE3<n>" (the template at 0x06088150); a name is at most 11 characters. Definitive names follow the game, not the
-build (question 1):
-
-| Game | File | Word | Layout | Written by |
-|---|---|---|---|---|
-| an S1 game | SF3DEF1_nn | 0xF310 | S1's, or S3's when the build's content needs it | the Standalone S1; the Definitive's Scenario 1 |
-| an S2 game | SF3DEF2_nn | 0xF321 | S2's, or S3's | the Standalone S2; the Definitive's Scenario 2 |
-| an S3 game | SF3DEF3_nn | 0xF331 | S3's | the Standalone S3; the Definitive's Scenario 3 |
-| the Synchronology | SF3DEFS_nn | 0xF331 | S3's, with the campaign block | the Definitive |
-| a Special Battle game | SF3_PREM_nn (decided) | 0xF332 | S3's | the PD Standalone; the Definitive's PD content |
-| Challenge Battles progress | SF3CHAL (one file) | its own | its own (below) | every Definitive build |
-| a Gaiden game | SF3DEFG_nn (kept for it) | with the Gaiden design | | |
-
-- No original disc lists a SF3DEF, SF3DEFS or SF3CHAL file: S1, S2 and S3 ask for SFORCE3 names, the PD for SFORCE3 and
-  SF3_PREM. The PD's name is the exception: the original PD lists SF3_PREM files, and its reader checks no size
-  (`x032_read` 0x06088E6C reads the whole file and sums as many bytes as its +0 word says), so it would load a
-  Definitive Special Battle save, trailer and all, unless the Definitive's sum differs from the original's (question 4).
-- The Synchronology takes S3's word: it ends in S3, its layout is S3's, and the PD's import takes it as an S3 game. Its
-  name tells it apart; its campaign block names the active bank.
-- With names by game, an S1 game saved by the Standalone S1 can be continued in the Definitive's Scenario 1, and the
-  reverse, when the content mark allows it.
-
-**The layout of each scenario's game: the smallest that holds the build's content.** The scenario's own layout,
-unless the chosen content needs:
-- (a) a character in a force past the layout's records (above 20 in S1, above 39 in S2: the randomizer, the roster's
-  recruits);
-- (b) more than 34 monsters in one of the scenario's battles (a mod's larger battles; Vandal sets with more enemies);
-- (c) Extra characters (61 and up: the compact layout, §3, not changed here).
-
-Then S3's layout (the compact one for (c)). The builder works it out per scenario from the chosen mods and shows it
-with the reason (decided, round 19). X002 takes the layout from a build constant per word family (S1's or S3's for
-0xF31x, S2's or S3's for 0xF32x), not from the word alone: a few bytes in `x002_save_data` (X002 has 236 bytes left
-relinked). So X002 only ever reads and writes the build's own layout, and X032 converts any other on reading (§11.3).
-
-**The trailer: the content mark.** Every Definitive file in an original layout ends with 32 bytes. In the compact layout
-the same fields go in its header (§3.3).
+Built (stage b, `OPT_SAVE_UNIFIED`, `decomp/include/save_unified.h`; the model and the sizes: `tools/save_unified.py`):
 
 | Offset | Size | Field |
 |---|---|---|
-| +0 | 4 | "SF3D" |
-| +4 | 1 | the trailer's format (1); a reader refuses a higher one (§11.4) |
-| +5 | 1 | the layout: 1 S1's, 2 S2's, 3 S3's |
-| +6 | 1 | the active bank: the scenario's for a single-scenario game, the Synchronology's at the save |
-| +7 | 1 | bit 0 a battle save; the rest 0 |
-| +8 | 8 | the Extension steps the save needs, a byte each: characters in use (60-126), items step, specials step, wide monster ids, battle numbering (0-2), Gaiden banks (0-3), two spare |
-| +16 | 16 | the content bits: one per save-affecting catalog item (128), each item's bit fixed by the builder for good |
+| +0x0000 | 4 | the size - 8 (X032 writes it) |
+| +0x0004 | 4 | the byte sum from +8 (X032; the Special Battle saves: the Definitive's own sum, below) |
+| +0x0008 | 4 | the word: S1 0xF310, S2 0xF321, S3 0xF331, the PD's Special Battle game 0xF332 |
+| +0x000C | 0x1A0 | the game state |
+| +0x01AC | 0x200 | the event flags (bytes 0-0x1D: the force nibbles of characters 0-59) |
+| +0x03AC | 0x100 | the depot (0x060311A0) |
+| +0x04AC | 0x100 | the deals (0x06030DF0) |
+| +0x05AC | 0x6EA | the friendship (1,770 pairs) |
+| +0x0C96 | 2 | spare (not written) |
+| +0x0C98 | 0x2940 | the 60 monster records, verbatim (a battle save's enemies; a monster's record isn't rebuildable: scenes boost them) |
+| +0x35D8 | 60 x 93 | the character records: each record's kept and battle bytes (§2), in record order |
+| +0x4BA4 | 32 | the mark: "SF3D", format 1, layout 1 (unified, 60 characters), the scenario (the word's digit; the Synchronology: the active bank, stage campaign), bits (0 a battle save: flag 0x103), 8 Extension steps, 16 bytes of content bits (all 0 until built) |
+| +0x4BC4 | 14 | the leader's name (the file menu's row, the directory comment; Ch7 saves have Synbios as leader) |
+| +0x4BD2 | 3 x 14 | the heroes' names (characters 0, 7, 20: the only names a player gives, `x032_names_new_game`) |
+| +0x4BFC | | the build's blocks, each {id, version, u16 size} + data: the campaign block (the Synchronology), the continuation record (§11.1.2), a content mod's block |
 
-- **Why 32 bytes.** S1's and S3's Definitive saves keep the originals' block counts (224 and 421; up to 56 and 42 bytes
-  would); S2's takes one block more (282 for 281; only 18 bytes would keep it).
-- **Which catalog items get a bit** (question 3): those whose saves a build without them can't read: new ids
-  (characters, classes, items, spells, specials, monsters), scene rows, battles, a block in the save. A mod that only
-  changes values in tables (stats, prices, rates) gets none.
-- **No place-name text.** The file menu takes every save's place name from its scenario's own table (§11.2), the same
-  way for originals and Definitive saves, so the trailer needs no text (the earlier proposal, `SCENARIO_BANKS.md` §12
-  question 7, put about 24 bytes of text in the save).
-- The sum stays the original's: X032 writes +0 = size - 8 and +4 the byte sum from +8, so it covers the blocks and the
-  trailer (on the Special Battle saves, possibly a sum the original PD rejects: question 4).
+**19,452 bytes, 336 internal-memory blocks** (S3's original 24,344, 421). The first 0x35D8 bytes are S3's layout as it
+is, so X002 still writes and reads them verbatim and the list reads the game state where it always did.
 
-**The extra blocks.** Between the body and the trailer, each with a 4-byte head {id, version, u16 size}. A build writes
-the same set in every save (the user's rule: every save of one build is one size, §10.2).
+**The record's 93 bytes** (record order, in the C one 176-bit mask, `su_runs`): +0x10-+0x29 (26: max HP .. luck, turns,
+regeneration, 8 resistances, 3 spells), +0x2C-+0x37 (12: weapon, accessory, items), +0x45, +0x47, +0x62-+0x71 (16:
+weapon skills), +0x74-+0x7E (11: AI word, class, times defeated, kills, cell), +0x80-+0x84 (facing, HP, MP),
++0x95-+0x99 (EXP, AI-controlled, side, battle group, on the field), +0x9B-+0xA5 (11: statuses, poison, charm, turn
+skipped), +0xA7-+0xA9, +0xAC, +0xAF. §3.1's per-field offsets are superseded by this order (same bytes, 93).
 
-| Block | Size | In which saves |
+**Left out, rebuilt on load (83 bytes a record):**
+
+| Bytes | Rebuilt from |
+|---|---|
+| +0x00-+0x0E name | heroes 0, 7, 20: the save; the others: the text (message 0x13A + id, X003 export 31, as X033's new game writes it) |
+| +0x0F sex | X033's start force (+3) |
+| +0x38-+0x43 specials | the character's class row, for each weapon skill up to its level (`x033_weapon_skill`'s rule, §9) |
+| +0x4E-+0x61 | the class row's +0x67-+0x7A (slow %, boost %, the element row = the "elemental damage bonus", movement type, AI class, AI weight and slots, weapon and accessory types) |
+| +0x44, +0x46, +0x48-+0x4D, +0x72, +0x73, +0x7F, +0x9A, +0xAD | zero for characters (§2) |
+| +0x2A, +0x2B, +0x85-+0x94, +0xA6, +0xAA, +0xAB, +0xAE | X002's recompute (export 36), run for each character after the rest |
+
+The class rows and the start force come from X033's file (0x1DF; after X002's load has switched the bank, the active
+bank's build through its swap), read into X032's save buffer once the records are in RAM (bytes 0x1000-0x5C68 of the
+file: 19,560 bytes, inside the buffer).
+
+**What the census and the tests show** (`tools/save_unified.py census`; `emu/save_unified_test.py`):
+- 109 distinct real S3 saves of the user's (6,540 character records) packed, unpacked and rebuilt with S3's X033: every
+  byte but the recompute's equal, except +0x52 (the AI class) in 63 records saved after a battle (every battle zeroes
+  it, the rebuild takes the row's; its one reader, `x012_ai_choose`, forces class 0 for unit ids up to 127, so it
+  changes nothing) and the 3 debug-edited class saves (73 records with classes the character has no row for).
+- In sh2emu on 12 of them with the switch-on X002, X032, X039: `su_save` equals the model byte for byte; `su_load`
+  leaves the game state, flags, depot, deals, friendship, monsters and all 60 records as the original's verbatim load,
+  except +0x52 as above and +0xAB of characters 0-19 imported from S1 (S1's counter bonus, kept until their first
+  recompute in S3; the load's recompute is that first one: the S3 rule decided 11 Nov, §9) and the names, which the
+  test state's text spells otherwise than the saves' game (the real-play test checks them, §11.7 b).
+
+**The content mark replaces the trailer** *(changed 23 Nov)*: a fixed place (+0x4BA4) right after the records, so any
+reader finds it whatever blocks follow. An original S3 file has record 32's name bytes 12-15 there (always 0), so the
+mark never matches it. The 16 content bytes (one bit per save-affecting catalog item) and the 8 Extension steps are as
+§11.1 had them for the trailer; they are written 0 until those items exist.
+
+**Content mods add bytes, counted in the builder** (round 23). Each addition is a block of a fixed size per build (the
+user's rule: every save of one build is one size), listed for the save bar in `tools/save_unified.py` (`BLOCKS`,
+`size()`):
+
+| Addition | Bytes | Note |
 |---|---|---|
-| 1 campaign (`BankCampaign`, `banks.h`) | 2,636 bytes (battle numbering off), 2,300 (1), 2,684 (2), as built (`SCENARIO_BANKS.md` §15.1); a Gaiden bank adds 408 (1) or 536 (2) *(computed from banks.h, not built)* | games of more than one bank: the Synchronology. Not the Standalones (one bank, `BANK_MODE_SINGLE`; their templates exclude the cut and the Gaidens), nor the Definitive's single campaigns |
-| 2 continuation record (below) | 1,604 with its head (the worst case, 1,600); the real battles 230-700 *(measured, 22 Nov)* | the Synchronology, with saving while a battle waits on |
-| 3 specials | the trainer bits: 1 bit per character, 8 bytes at 60 *(assumption: question 7)* | builds with the weapon-type trainer |
-| 4 items | 32 bytes for each of the depot and the deals past 448 item ids, and 32 for each of the four stores of the campaign block *(estimate: the Extended items layout isn't designed)* | builds whose Extended items step passes 448 ids |
+| the campaign block (the Synchronology) | 2,640 / 2,304 / 2,688 by battle numbering off / 1 / 2 | as built (`BankCampaign` + 4) |
+| a Gaiden bank in it | +408 (numbering 1) / +536 (2) | *(computed)* |
+| the continuation record | 1,604 | the worst case of the waterfall battles (§11.1.2) |
+| the weapon-type trainer | 8 + 4 at 60 characters | *(assumption)* |
+| Extended items past 448 ids | +64 single / +192 the Synchronology, + 4 | *(estimate)* |
+| the merchant special | 60 + 4 (1 a character) | |
+| Extra characters (61-126) | 93 a character + its friendship pairs + a name block | layout 2 (not built) |
+| Extended specials, wide monster ids, the personal special, traded spells | 0 | a character's weapon special's high bits (+0x7F) are the recompute's; wide monster ids and monsters' special bits (+0x72, +0x73, +0x7F) are in the monster records, saved whole; the rest is data or the spell slots *(to re-check when each is built: +0x72, +0x73, +0x7F of characters are left out)* |
 
-**What needs no block** (0 bytes in the original layouts, which save the 176-byte records whole):
-- Extended specials: monsters' and the weapon special's high bits ride in record +0x7F; class specials come from data
-  (`EXTENDED_SPECIALS.md` §3.7). The trailer's specials step marks the save, so a build without the Extension refuses it
-  (it would read 0x101 as 0x01).
-- Wide monster ids: in record +0x72-+0x73, saved with the record (`WIDE_MONSTER_IDS.md` §3; its §4.7 "header capability
-  byte" is the trailer's step).
-- The merchant special: record +0x7F bits 2-7 (`MOD_IDEAS_2026-11-17.md` §2); in the compact layout +1 byte per
-  character.
-- The personal special: derived from data (the same).
-- Traded spells: the record's spell slots; the level-up tells a traded slot by comparing it with the class's learn
-  list (`MOD_IDEAS_2026-11-17.md` §4, answer 9).
-- Battle numbering in a game of one bank: the live won flags and rounds table are in the body (flags 0x380-0x3FF, game
-  state +0x120); only the other banks' need the campaign block.
+**Sums.** X032 writes +0 = size - 8 and +4 = the byte sum from +8, as the original does, for every Definitive save but
+the PD's Special Battle games (SF3_PREM_nn), which get the Definitive's own sum (round 22: the original PD refuses
+them). *Proposed* (stage f): the sum from +8 plus 0x5F3D ("SF3D" folded), so an original PD's `x032_read` finds it
+wrong and shows the broken entry; the Definitive's reader checks the same rule.
 
-**The continuation record** (a battle waiting for its continuation, `SYNC_BATTLES.md` "Split battles"). What a
-continuation restores, kept verbatim, is about 6 KB for each waterfall battle: the monster records (S1 battle 15, 30
-monsters, 5,280 bytes; S2 battle 10, 27, 4,752), plus about 700 bytes (the held force's battle bytes, about 31 x 12;
-the battle's game-state fields, about 230; flags 0x200-0x2FF and the battle's system flags, 32; the joining list, 60;
-the battle file's own variables). The compact record keeps, for each known battle, only what that battle changes (the
-user's suggestion of 19 Nov):
-- the waiting battle's monsters are rebuilt at the continuation from its placement (X012's monster set-up: the monster
-  table, the difficulty boosts) and the battle file's own boosts; the fields a battle changes are laid over them: HP,
-  MP, cell, facing, statuses and counters, the AI word and flags, the reinforcement bytes (+0x47, +0x98), the last to
-  hit: about 32-40 bytes a monster *(estimate; unproven that the placement rebuilds a battle's monsters exactly)*;
-- the rest as above.
+#### 11.1.1 File names by game *(changed 23 Nov: the layout column is gone)*
 
-That is about 1,660-1,900 bytes for S1 battle 15 and 1,570-1,780 for S2 battle 10 *(estimate)*; the block is sized for
-the largest split battle of the build. Kept verbatim it doesn't fit beside S3's layout and the campaign block (33,002
-bytes, §11.5). It is built and measured before its option is set for any build (§11.7, step 7).
+X032 opens files by name prefix only (`x032_list` 0x06088544 asks the backup library for "SFORCE3<n>", the template at
+0x06088150; a name is at most 11 characters).
+
+| Game | File | Word | Written by |
+|---|---|---|---|
+| an S1 game | SF3DEF1_nn | 0xF310 | the Standalone S1; the Definitive's Scenario 1 |
+| an S2 game | SF3DEF2_nn | 0xF321 | the Standalone S2; the Definitive's Scenario 2 |
+| an S3 game | SF3DEF3_nn | 0xF331 | the Standalone S3; the Definitive's Scenario 3 |
+| the Synchronology | SF3DEFS_nn | 0xF331, the campaign block | the Definitive |
+| a Special Battle game | SF3_PREM_nn | 0xF332, the Definitive's sum | the PD Standalone; the Definitive's PD content |
+| Challenge Battles progress | SF3CHAL (one file) | its own | every Definitive build |
+| a Gaiden game | SF3DEFG_nn (kept for it) | with the Gaiden design | |
+
+No original disc lists a SF3DEF, SF3DEFS or SF3CHAL file. The original PD lists SF3_PREM files; the Definitive's sum
+makes it show them broken (above).
+
+#### 11.1.2 The waiting battle's record *(changed 23 Nov: its home)*
+
+At run time the record lives in **X039's free tail** (decision 10; §11.5 measures it): X039 is loaded by `x002_main`
+before the first scene and nothing writes its range afterwards in play, except during the ending's movie, where no
+battle waits. Every save copies it into the file as a block (1,600 + its 4-byte head, the worst case); every load puts
+it back. Saving is always available. Not built yet (stage g).
 
 **Built and measured (22 Nov 2026; `SYNC_BATTLES.md` "The continuation record", `decomp/s3/splitbtl.c`, `emu/split_battle_test.py`).**
 The record is smaller than estimated above: a unit costs a 6-byte bitmap and its non-zero bytes among 41 named fields
@@ -560,19 +557,16 @@ That is 11% of the same units kept verbatim (5,104 and 5,632 bytes for the two w
 (every present unit with every status set, which no battle reaches) takes 1,581 bytes (S1 battle 15) and 1,425 (S2 battle
 10); the capture refuses (returns -1, the record cleared) when fewer than 63 bytes, a unit's most, are left in the block. The block is therefore 1,600 + its 4-byte head;
 a build whose largest split battle has few units may take a smaller one (about 15 bytes a unit + 90 plus statuses).
-- **Fits without compression**: yes, in every build of the table (§11.5): the Synchronology with numbering 2 and a Gaiden
-  bank, the tightest, leaves 344 bytes in the one internal-memory file with the 1,604-byte block (505 of 510 blocks; with
-  the Challenge file's 3 blocks, 508); the smallest builds leave 928.
-- **With compression**: not needed. The record is already a zero-run coding (a bit for a zero byte); coding it again
-  gains nothing. The in-place coding of the whole save (§11.5, option 2: 24,344 -> about 11,900) is independent of it and
-  would leave about 17,000 of 29,548 bytes for the Synchronology with the record, so it makes the record's room a
-  non-issue; it is not wanted for the record's sake.
-- **Where it waits** is unchanged (the 4 MB cartridge's RAM, or this block in the save).
-- **Where it waits.** With the 4 MB cartridge, in its RAM. Without it no RAM is known for it (`SYNC_BATTLES.md`: none
-  guaranteed; the scenario layer is 80 bytes from full), so it is written to backup memory at the cut, or the waterfall
-  needs the cartridge (question 6).
+- **Fits without compression** *(changed 23 Nov)*: yes, in every build, with room to spare: in the unified layout the
+  tightest Synchronology (numbering 2, a Gaiden bank, the record) is 24,280 bytes, 420 of internal memory's 510 blocks,
+  inside X032's buffer as it is (§11.5).
+- **With compression**: not needed (and not wanted: uncompressed by default, round 22). The record is already a zero-run
+  coding (a bit for a zero byte).
+- **Where it waits** *(changed 23 Nov)*: in X039's free tail at run time, the cartridge's RAM not needed (§11.1.2, §11.5).
 
-**The Challenge file** (SF3CHAL). One file in backup memory, read and written through X032 (the backup library is set
+#### 11.1.3 The Challenge file (SF3CHAL; unchanged)
+
+One file in backup memory, read and written through X032 (the backup library is set
 up only while X032 is loaded, its export 11); its resident copy (64-128 bytes) in the 192 free bytes at 0x060FC440
 (`RAM_SLACK.md`; `MOD_IDEAS_2026-11-17.md` §1).
 
@@ -594,164 +588,169 @@ up only while X032 is loaded, its export 11); its resident copy (64-128 bytes) i
 - It lives on the device it is found on, else in internal memory; the Challenge Battles menu says so when neither has
   room (`MOD_IDEAS_2026-11-17.md` §4, answer 1).
 
-### 11.2 Build by build
+### 11.2 Build by build *(changed 23 Nov)*
 
-| Build | Writes | Continue lists | A new game's carry-over lists | Also |
-|---|---|---|---|---|
-| Standalone S1 | SF3DEF1_nn | SF3DEF1, SFORCE31 | none (S1 starts the series) | SF3CHAL |
-| Standalone S2 | SF3DEF2_nn | SF3DEF2, SFORCE32 | COMPLETE S1 games: SF3DEF1, SFORCE31 (X032 export 10 (2, 0) and the file menu's command 9, then X002's carry-over for 0xF310) | SF3CHAL |
-| Standalone S3 | SF3DEF3_nn | SF3DEF3, SFORCE33 | COMPLETE S1, S2 and S3 games (S3's New Game+): SF3DEF1/2/3, SFORCE31/32/33 (X032 export 26, X002 export 32) | SF3CHAL |
-| PD Standalone | SF3_PREM_nn (its Special Battle games). X1F3BKUP's "Scenario III backup data" stays an original S3 save, SFORCE33_01, meant for the original S3 disc (the PD's own feature) | its own SF3_PREM files (0xF332) | the party: SF3DEF3 and SFORCE33 of any progress, less a Special Battle game and the backup data (`PD_STANDALONE.md` §9.3); S1 and S2 games as well (question 4); each through the import check | SF3CHAL |
-| Definitive (all-in-one) | SF3DEF1/2/3_nn (single campaigns), SF3DEFS_nn (the Synchronology), SF3_PREM_nn (the PD content) | SF3DEF1/2/3, SF3DEFS, SFORCE31/32/33 | as the Standalones; SF3DEFS too for the PD content. Gabriel's "Will you continue?" after S1 and S2 carries the game in RAM, with no file | SF3CHAL |
-| Enhanced (a preset of the Definitive) | as the Definitive; its mods decide the layout (Extra characters: the compact layout; 107 characters and up need the external backup cartridge for battle saves, §0) | as the Definitive | as the Definitive | SF3CHAL |
-| Reference; Base (Scenario 3) | unchanged: SFORCE33, the original | | | |
+| Build | Writes | Continue lists | A new game's carry-over lists | Its save slots also offer | Also |
+|---|---|---|---|---|---|
+| Standalone S1 | SF3DEF1_nn | SF3DEF1; SFORCE31 (converted) | none (S1 starts the series) | | SF3CHAL |
+| Standalone S2 | SF3DEF2_nn | SF3DEF2; SFORCE32 (converted) | COMPLETE S1 games: SF3DEF1, SFORCE31 | the COMPLETE file the new game took (decision 6) | SF3CHAL |
+| Standalone S3 | SF3DEF3_nn | SF3DEF3; SFORCE33 | COMPLETE S2 games, else COMPLETE S1 games (decision 5); COMPLETE S3 games (New Game+) | the COMPLETE file the new game took | SF3CHAL |
+| PD Standalone | SF3_PREM_nn (its Special Battle games, the Definitive's sum). X1F3BKUP's "Scenario III backup data" stays an original S3 save, SFORCE33_01, for the original S3 disc | its own SF3_PREM files | the party: SF3DEF3 and SFORCE33 of any progress (`PD_STANDALONE.md` §9.3), each through the import check | | SF3CHAL |
+| Definitive (all-in-one) | SF3DEF1/2/3_nn (single campaigns), SF3DEFS_nn (the Synchronology), SF3_PREM_nn | SF3DEF1/2/3, SF3DEFS; SFORCE31/32/33 | as the Standalones; SF3DEFS for the PD content. Gabriel's "Will you continue?" after S1 and S2 carries the game in RAM, with no file | as the Standalones | SF3CHAL |
+| Enhanced (a preset of the Definitive) | as the Definitive; Extra characters a layout of their own (layout 2: 61-126 records, not built) | as the Definitive | as the Definitive | | SF3CHAL |
+| Reference; Base (Scenario 3) | unchanged: SFORCE33, the original | | | | |
 
-**What the file menu shows** for an entry (the row: the leader's name and play time; the details, `x032_fm_detail`):
-- the class and level, "Scenario 1", "2", "3", "Synchronology" or "PREMIUM"; for a COMPLETE save, COMPLETE in the
-  place name's spot (S3's original draws the place there, S1's and S2's draw COMPLETE and no place);
-- **the place name from the save's own scenario:** S3's at 0x20A + scene in S3's text (resident, as now); S1's, S2's
-  and the PD's from their bank file's place-name table (`SCENARIO_BANKS.md` §3.1: a count, an offset per scene, the
-  strings; S1 5,644 bytes, S2 7,208, the PD 864). They are read into X032's save buffer once the list is built: the
-  buffer is free until a file is picked, and loading reads the picked file again (export 20). *(Unproven: the Copy
-  command reuses the buffer, so the names are read again after a copy; `x003_string`, which draws the leader's name from
-  the record, draws the bank file's strings too.)* The bank comes from the word for a single-scenario save and from the
-  trailer's byte for the Synchronology, kept in a spare byte of the list's 76-byte record (+26 and +33 are not written
-  by `x032_list`: *unproven* free elsewhere). A Standalone needs only its own bank's names: its Continue list holds its
-  own scenario only, and its carry-over list shows COMPLETE saves, which the originals show without a place. The PD
-  Standalone keeps the PD's names (`BANK_PLACE_MSG` 0x20B). The Definitive has every bank's file.
-- a refused file: listed, greyed, with its reason when picked (§11.4; question 3).
+**The carry-over is unity** (decision 3): the whole force, every character (0-59) with its unified id, the depot,
+deals, friendship, gold and settings, and the earlier scenario's flags as the originals take them. Not the originals'
+fixed ranges (S1 0-19 into S2; S1 0-19 and S2 20-39 into S3). For S3's new game (decision 5): an S2 COMPLETE save
+whose game imported an S1 save (its flag 0x160) already holds S1's characters, so S3 reads only it; an S1 COMPLETE save
+is read only when the S2 game had none. *Open details, for the build of stage d:* which flags of the source each
+scenario takes (the originals' byte ranges stay unless a question changes them), S2's character 31 becoming S3's 7
+(the original's swap, §6), and what the Synchronology does (no file: the game carries on in RAM).
 
-### 11.3 Conversions
+**What the file menu shows** for an entry: the class and level, "Scenario 1", "2", "3", "Synchronology" or "PREMIUM";
+COMPLETE where S1's and S2's originals draw it; the place name from the save's own scenario (round 19, 3: S3's at
+0x20A + scene in S3's text; S1's, S2's and the PD's from their bank file's place-name table, `SCENARIO_BANKS.md` §3.1,
+read into X032's save buffer after the list is built); a refused file greyed, with its reason when picked.
 
-**An original save into a Definitive game** (Continue, or a carry-over). The original file is never written: the next
-save goes to a SF3DEF file, so the original and the new save both stay listed (question 1).
-1. Its size must be the one its word names (12,904, 16,248 or 24,344 bytes); its sum is checked as now (`x032_read`
-   0x06088E6C: "Can't use this record").
-2. Into the build's layout for that scenario: as it is when the build uses the scenario's own layout; widened to S3's
-   when it doesn't (characters 21-59 or 40-59 from the build's new game, X033's start rows; monsters 34-59 cleared).
-3. Item ids: S1's and S2's own items to their registry ids (0x12C and up, `Work/registry/items_remap.csv`) in the
-   records' item words (+0x2C-+0x37), the depot and the deals (decided 11 Nov: items carry over, §9).
-4. The import check (below).
-5. The game state, the flags and the friendship as they are (the same id spaces). A battle save keeps its monster
-   records *(unproven on the Definitive engine: to test with the user's mid-battle saves in `Work/saves`)*.
+### 11.3 Conversions *(changed 23 Nov)*
 
-**The import check** (decided for the PD, round 19 (a); run on every file a build lists, at list time, since the list
-reads every file anyway). For each record the build would copy:
-- the class has a row for that character in the build's class table;
-- each item word's id is below the build's item count and its row isn't empty;
-- each spell id and level is in the build's spell table;
-- each special (+0x38-+0x43) is 0 or below the build's special count;
-- and the depot and the deals hold nothing past the build's last item.
+**A unified file into the game** (built, stage b): the first 0x35D8 bytes as they are; the records expanded in place
+(the last first, each record's 93 bytes to the stack before its 176 are cleared and filled); X002's load (export 31);
+then each character's left-out bytes rebuilt (§11.1) and its stats recomputed. The blocks (campaign, the record) are
+taken out of the buffer before X033's file is read into it (stages campaign and g).
 
-A failure refuses the file. About 300-400 bytes of X032 *(estimate)*; the PD Standalone's X032 is the PD's own C
-(`decomp/pd/x032.c`), with its own room *(not measured)*.
+**An original save into a Definitive game** (stage c). The original file is never written: the next save goes to a
+SF3DEF file, so both stay listed.
+1. Its size must be the one its word names (12,904, 16,248 or 24,344 bytes); its sum is checked as now.
+2. An original S3 file (24,344 bytes, no mark): loaded as it is (S3's layout is the unified layout's first part and
+   its records are whole). Built (stage b).
+3. An original S1 or S2 file: widened to S3's layout (S1's 21 records at +0x23F8, S2's 40; 34 monsters at +0xC98; the
+   records past them from the build's new game, X033's start force) and its items mapped to their registry ids
+   (`Work/registry/items_remap.csv`, records +0x2C-+0x37, the depot and the deals). Until stage c, a unified build
+   lists such a file greyed (refused).
+4. The import check (round 19 (a), every listed file): each record's class has a row, each item, spell and special id
+   is in the build's tables, the depot and deals hold nothing past the last item. A failure refuses the file.
 
-**Between Definitive layouts.** S1's or S2's layout into S3's: widened, as above. S3's into S1's or S2's: never needed;
-a save in S3's layout under an S1 or S2 word was made by a build whose content needed it, and that content's bits
-refuse it in a build without it. Original layouts into the compact one: §7; the compact one into an original layout:
-refused (the trailer's characters step).
+**Carry-over at a new game** (stage d): the source (any listed COMPLETE file, unified or original) put into the unified
+form in the buffer, then the whole force taken (§11.2), replacing X002's export 32 for unified builds.
 
-**Carry-over at a new game.** The source (any listed COMPLETE file) is first put into its scenario's original layout in
-the buffer; then X002's own import runs as on the originals (S2: S1's characters 0-19; S3: export 32, S1's 0-19 and
-character 20's name, S2's 20-39 and 0-19; the PD: export 32 with `BANK_PD_IMPORT`). A source in S3's layout under an S1
-or S2 word is narrowed for the import only, which takes characters 0-20 (S1) or 0-39 (S2) at most anyway. A character
-a mod put in the force outside those ranges stays behind, as the originals' rule has it (question 5).
+**The campaign block between battle-numbering values:** as before (off into 1 or 2: the inactive banks' won flags and
+rounds from the shared tables; 1 or 2 into off only without a Gaiden bank and with no id reused).
 
-**The campaign block between battle-numbering values.** Off into 1 or 2: each inactive bank's won flags and rounds come
-from the shared tables, by the bank that owns each id (the port's ids are unique per scenario, `SCENARIO_BANKS.md`
-§15.3). 1 or 2 into off: only without a Gaiden bank and with no id reused. Between 1 and 2: the per-bank rounds added
-(from the shared table) or dropped. Today a block of another layout is not read back (`BANK_CAMPAIGN_VERSION`); this
-replaces that.
-
-**A Definitive save into an original disc:** not by name (§11.6, 1), except a COMPLETE save under option (c) of
-question 2.
+**A Definitive save into an original disc:** never (decision 7: "it's not expected for players to try and continue a
+Definitive save on an original disc"). Original discs don't list SF3DEF files; the original PD lists SF3_PREM files and
+finds their sum wrong.
 
 **What can't convert, and what the player sees:**
 
 | Save | Why | The file menu |
 |---|---|---|
-| A modified disc's save of another size (SF3X's: the save and a 32 KB block compressed together, `SAVES_AND_CAPACITY.md` §1) | the size isn't the word's | greyed: "can't be used" |
-| A modified disc's save of the right size with ids past the build's tables | the import check | greyed: "content this game doesn't have" |
+| A modified disc's save of another size (SF3X's: compressed with a 32 KB block, `SAVES_AND_CAPACITY.md` §1) | the size isn't the word's | greyed: "can't be used" |
+| A save with ids past the build's tables | the import check | greyed: "content this game doesn't have" |
 | The secret file (0xF390, SFORCE39_01) | not a game | as on the original (debug) |
-| A compact save in a build without Extra characters | the characters step | greyed, as the second row |
+| A unified file with a content bit or step the build lacks | the mark | greyed, as the second row |
+| A unified file of a newer format | the mark's format | greyed: "made by a newer version" |
 
-### 11.4 Compatibility cases and failure modes
+### 11.4 Compatibility cases and failure modes *(changed 23 Nov)*
 
 | Case | What the build does | What the player sees |
 |---|---|---|
 | An original save of the build's own scenario | listed, checked, converted on load (§11.3) | the save as on the original disc, with the scenario's own place name |
-| A save with a content bit the build lacks (made with a mod the build doesn't have) | refused | greyed; "made with content this game doesn't have" |
-| A save needing a bigger Extension step than the build's (more characters, items or specials) | refused | the same |
-| A save needing a smaller step, or fewer mods, than the build has | accepted; the build's extra state starts at its defaults (nobody trained, no merchant special, a mod's recruit not joined) | the save as made |
-| A save from a newer build: a trailer format the build doesn't know | refused | greyed; "made by a newer version" |
-| A save from an older build: an older trailer format or campaign block | converted by that format's reader (each kept) | the save as made |
+| A save with a content bit the build lacks | refused | greyed; "made with content this game doesn't have" |
+| A save needing a bigger Extension step than the build's | refused | the same |
+| A save needing a smaller step, or fewer mods | accepted; the build's extra state starts at its defaults | the save as made |
+| A save from a newer build (a mark format the build doesn't know) | refused | greyed; "made by a newer version" |
 | A save with a wrong sum | as now | the original's broken entry ("Can't use this record") |
 | A Definitive save on an original disc | never listed (names) | nothing |
-| A Definitive Special Battle save (SF3_PREM) on the original PD | listed (the same name); loaded as its own, unless the Definitive writes a sum the original rejects | question 4: loaded, or the original's broken entry |
-| An S1 or S2 game in S3's layout, read by a build that uses the scenario's own layout | that build lacks the content that needed S3's layout: refused by its bits | greyed, as the second row |
+| A Definitive Special Battle save (SF3_PREM) on the original PD | listed (the same name), its sum wrong (decision 7) | the original's broken entry |
 | A Standalone's game in the Definitive, or the reverse | listed when the bits and steps allow | the save as made |
 | A game of another scenario in a Standalone | not listed for Continue; COMPLETE games of earlier scenarios listed for the carry-over | |
-| Internal memory too full to save | the original's device check (X032 export 27) with the Definitive sizes; the builder shows the block counts beforehand (§11.5) | the original's message |
+| Internal memory too full to save | the original's device check (X032 export 27) with the unified size; the message's block count the unified file's (336 blocks, the BIOS's count: the original's 203/255/381 were short of its 224/281/421) | the original's message |
+| More than 20 files on one device | `FIX_SAVE_DIR_ROOM`: 20 listed (the library's order) | 20 entries per device |
 
 Refusing rather than loading follows the user's rule ("I just don't want players loading their files and having the game
-break", 20 Nov). The new lines are drafts (question 3).
+break", 20 Nov).
 
-### 11.5 Byte budget per build
+### 11.5 Byte budget per build *(changed 23 Nov: recomputed for the unified layout)*
 
-**The limits.** Internal memory: 510 blocks of 64 bytes, 58 usable each, a 32-byte header per file; blocks = (bytes + 32)
-/ 58 rounded up; one file at most 29,548 bytes (`SAVES_AND_CAPACITY.md` §1). Every other game's saves share it. A Power
-Memory cartridge has 1,024 blocks of 512 bytes: a 29,548-byte file takes about 58 *(estimate: its per-file overhead isn't
-measured)*. The 4 MB RAM cartridge keeps nothing at power-off, so a build that needs it saves only to internal memory
-(§5).
+**The limits.** Internal memory: 510 blocks of 64 bytes, a file taking (bytes + 30) / 58 rounded up (the BIOS's count:
+a 30-byte entry, a 2-byte block number per block, 60 bytes a block; S3's 24,344: 421); one file at most 29,548 bytes.
+X032's save buffer: **24,344 bytes** (0x0609075C-0x06096673), and 1,024 bytes behind it that nothing uses while X032
+runs (measured 22 Nov, below), so a file up to **25,368 bytes** needs no variable moved. A Power Memory cartridge has
+1,024 blocks of 512 bytes. The 4 MB RAM cartridge keeps nothing at power-off.
 
-| Build, save | Body | Blocks inside | Trailer | Bytes | Internal blocks (original) | Room left in one file |
-|---|---|---|---|---|---|---|
-| Standalone S1, own layout | 12,904 | 0 | 32 | 12,936 | 224 (224) | 16,612 |
-| Standalone S2, own layout | 16,248 | 0 | 32 | 16,280 | 282 (281) | 13,268 |
-| Standalone S1 or S2 in S3's layout; Standalone S3; the Definitive's Scenario 3 (its Scenarios 1 and 2 as the rows above, by the same rule) | 24,344 | 0 | 32 | 24,376 | 421 (421) | 5,172 |
-| PD Standalone, a Special Battle game | 24,344 | 0 | 32 | 24,376 | 421 (421) | 5,172 |
-| Definitive, the Synchronology, battle numbering off | 24,344 | 2,640 | 32 | 27,016 | 467 | 2,532 |
-| the same, numbering 1 and a Gaiden bank | 24,344 | 2,712 | 32 | 27,088 | 468 | 2,460 |
-| the same, numbering 2 and a Gaiden bank | 24,344 | 3,224 | 32 | 27,600 | 477 | 1,948 |
-| the Synchronology, numbering off, with the continuation record | 24,344 | 4,244 | 32 | 28,620 | 494 | 928 |
-| the same, numbering 1 and a Gaiden bank, with the record | 24,344 | 4,316 | 32 | 28,692 | 496 | 856 |
-| the same, numbering 2 and a Gaiden bank, with the record | 24,344 | 4,828 | 32 | 29,204 | 505 | 344 |
-| *for comparison:* the Synchronology with the record kept verbatim | 24,344 | 8,626 | 32 | 33,002 *(estimate)* | 570: doesn't fit | -3,454 |
-| *for comparison:* the Synchronology in the compact layout at 60 characters (not decided, §8 question 0) | 21,336 | 2,640 | 32 | 24,008 | 415 | 5,540 |
-| The Challenge file | | | | 76; 140 with a Gaiden bank *(estimate)* | 2; 3 | |
+| Build, save | Body | Blocks inside | Bytes | Internal blocks | Room in X032's buffer (24,344) |
+|---|---|---|---|---|---|
+| any Standalone (S1, S2, S3), the Definitive's single campaigns, the PD's Special Battle games | 19,452 | 0 | **19,452** | **336** (the originals: S1 224, S2 281, S3 421) | 4,892 |
+| the Synchronology, battle numbering off | 19,452 | 2,640 | 22,092 | 382 | 2,252 |
+| the same, with the continuation record | 19,452 | 4,244 | 23,696 | 410 | 648 |
+| the Synchronology, numbering 1 and a Gaiden bank | 19,452 | 2,712 | 22,164 | 383 | 2,180 |
+| the same, with the record | 19,452 | 4,316 | 23,768 | 411 | 576 |
+| the Synchronology, numbering 2 and a Gaiden bank | 19,452 | 3,224 | 22,676 | 392 | 1,668 |
+| the same, with the record | 19,452 | 4,828 | **24,280** | **420** | 64 (1,088 with the dead 1,024) |
+| *for comparison:* the earlier design, S3's layout, the Synchronology numbering 2, a Gaiden bank, the record | 24,344 | 4,828 + 32 | 29,204 | 505 | -4,860 |
+| The Challenge file | | | 76; 140 with a Gaiden bank *(estimate)* | 2; 3 | |
 
-**What each option costs** (the builder's save bar adds these and the Challenge file's blocks to the largest save, as
-decided on 19 Nov):
+*Correction:* the table of 22 Nov gave "the Synchronology in the compact layout at 60 characters" as 24,008 bytes (415
+blocks). That added the campaign block (2,640) to §0's compact field-save formula, whose 3,396-byte constant already held
+the campaign block's earlier estimate (1,600) and two depots per force (now in the campaign block's stores). Without the
+double count it is 22,092 (above).
 
-| Option | Save bytes | Note |
+**The result for the no-cartridge target (decision 9):**
+- **The Synchronology fits X032's buffer as it is**, in every variant, with the continuation record. The file menu's
+  variables need not move (the plan of 22 Nov, "What it would take" below, is not needed). Content mods' blocks (§11.1)
+  have 64-4,892 bytes in the buffer by build, and 1,024 more behind it at no cost; past 25,368 bytes a build would need
+  the variables moved (to X039's tail: §11.5.2) or the cartridge, which the builder shows.
+- **Internal memory**: a Standalone's save takes 336 blocks, so one Standalone save plus a COMPLETE save of another
+  doesn't fit (672 of 510), as two S3 saves didn't on the originals; decision 5 (S3 reads one COMPLETE file) and
+  decision 6 (the COMPLETE file as a save slot) are what make the chain work in internal memory alone. A Standalone
+  save and the Challenge file: 338. The Synchronology: 382-420, with the Challenge file 384-423.
+- **Code room**: the helpers (pack, unpack, rebuild: about 940 bytes) are in X039, not X032 (§11.5.2); X032 grew by about
+  120 bytes (the list and the write), leaving 3,092 bytes packed with the Definitive preset (pieces of 104 at most).
+
+#### 11.5.1 X039 and the title's load menu (measured 23 Nov 2026)
+
+The question: does the title's load menu (S3: Gabriel's room's file menu, scene 1 and the load menu at scene 163; the
+Standalones: their own title flow, scene 2 the title and 4 X1DREAM's file menu) run before X039 is loaded? **No.**
+- *Code:* `x002_main` (0x0602C7E4) queues X032 (0x1DE, 0x06088000) and X039 (0x1E1, 0x060C0100) and waits for them
+  (`s1st_load_file(chapter)`) before X032's export 11 and before the first scene; every title, file menu and load runs
+  inside its loop (`decomp/s3/x002.c` 1637-1647).
+- *S3's states* (`Work/runs/scenes`; `Work/tmp/savebuild/x039_resident.py`): `sc1_end` (Gabriel's room, the file menu),
+  `sc163_end` and `sc163_complete_end` (the load menu): X032 loaded, X039's 29,404 bytes equal its file but 4 bytes of
+  its variables, its relinked tail range (0x060C3BBC-0x060C7390, 14,292 bytes) equal in all three. `sc0_end` (the title)
+  the same, X032 not loaded.
+- *Write watch on the Standalone S1* (tonight's nightly image, 2026-11-23, power-on to frame 7,000, the writes core over
+  0x060C0100-0x060C73DC; `Work/tmp/savebuild/x039_watch.py`, `x039watch_s1.json`): the BIOS writes the range at frames
+  11-472 and 1ST (0x060136DA) 0x060C0100-0x060C2AFE at frames 104-105 (the boot, before any X039); the loader (1ST
+  0x0601D7F2) writes X039 whole at frames 1079-1085 in the title scene (2.1); X032's export 11 runs at 1108; X1DREAM's
+  file menu (4.1) from 1866 to the new game at 4611, then scenes 43.4, 38.1, 39.1: **no write to X039's range from frame
+  1086 to 7000.**
+So X039's tail is available for the file menu's variables and the waiting battle's record wherever X032 runs; the
+exceptions stay those of `Work/analysis/coresident_2026-11-22.md` (before `x002_main`'s first load; X1ENDING's movie).
+
+#### 11.5.2 X039's free tail: the budget (round 23)
+
+The relinked layout (the Standalones S1 and S2 and the Definitive) has 14,292 contiguous bytes after X039's code
+(`coresident_2026-11-22.md`). Its uses:
+
+| Use | Bytes | State |
 |---|---|---|
-| A Standalone S1 or S2 in S3's layout (its content needs it) | +11,440 (S1), +8,096 (S2) | 224 -> 421 or 282 -> 421 blocks |
-| The campaign block (the Synchronology) | 2,640 / 2,304 / 2,688 by the battle numbering (the head included) | as built |
-| A Gaiden bank in the campaign block | +408 (numbering 1) / +536 (2) | *(computed, not built)*; a Gaiden bank needs numbering 1 at least |
-| The continuation record | 1,600 + 4 (the worst case; 230-700 in the real battles) | *(measured 22 Nov 2026, §11.1)*; the Synchronology only (or another split battle's build) |
-| Extended items past 448 ids | +64 in a single game, +192 in the Synchronology (the four stores), + 4 | *(estimate)* |
-| The weapon-type trainer | 8 at 60 characters, + 4 | *(assumption: question 7)* |
-| The merchant special | 0 (original layouts) / 1 a character (compact) | |
-| Extended specials, wide monster ids, the personal special, traded spells | 0 | the trailer's steps and bits |
-| Extra characters (61-126) | the compact layout, §0 | not changed here |
-| The Challenge Battles mod | the Challenge file: 2 blocks (3 with a Gaiden bank) | a file of its own |
+| the unified save's helpers (`su_save`, `su_runs`, `su_fix`, `su_load`, `su_fix_row`) | about 940 (packed X039: 13,844 free before, 12,904 after) | built (stage b) |
+| the waiting battle's record (data; fixed address, reserved by the relink as X003's text block is) | 1,604 | stage g |
+| the file menu's variables (`NEW_NAME`, `ORDER`, `DIR`, `FM_RECS`, `FM_FORCE` / `FACES`) | 0 (2,508 if ever needed: not, the unified save fits the buffer) | not needed |
+| left for code placement (other modules' overflow, `coresident_2026-11-22.md` §6) | **about 11,750** | |
 
-**What fits together in internal memory** (510 blocks):
-- A Standalone S1's COMPLETE save, a Standalone S2 game and the Challenge file: 224 + 282 + 2 = 508 (the originals' S1
-  and S2: 224 + 281 = 505). This holds only while S1's save stays at 224 blocks: a trailer above 56 bytes breaks it.
-- Two Standalone S1 games and the Challenge file: 450.
-- One save in S3's layout and the Challenge file: 423. Two such saves don't fit (842), as on the originals: the PD's
-  Special Battle saves need a backup cartridge while an S3 save is in internal memory (`PD_STANDALONE.md` §9.3).
-- One Synchronology save: 467-510 blocks. The Challenge file fits beside every variant but numbering 2 with a Gaiden
-  bank and the continuation record; the builder flags that one.
+The packed layout (the Standalone S3, the PD Standalone) has no one tail: X039's dead slot ends (708, 632, 596, 468 ...)
+hold the helpers (as HELPERs at 0x060C141C and 0x060C2DB0); the waiting battle exists only in the Synchronology (the
+relinked Definitive).
 
-**Code room** *(estimates)*. X032 has 3,218 bytes left relinked (`MOD_IDEAS_2026-11-17.md` §0): names and sizes by
-layout about 150, the trailer and the content check about 250, the place names about 300, the conversions about 300,
-the import check about 350, the carry-over lists about 200, the Challenge file about 250, the blocks about 250: about
-2,050, and about 500 more for option (b) or (c) of question 2. X002: the layout constant and the block hooks, a few
-dozen of its 236 bytes.
+#### 11.5.3 RAM where a save larger than 24,344 bytes could be built (measured 22 Nov 2026; kept for reference)
 
-**RAM: where a save larger than 24,344 bytes can be built (measured 22 Nov 2026; no code changed).** *Measured* = read in
+With the unified layout no build needs more than the buffer and the dead 1,024 bytes behind it; the measurement stays
+for a content-heavy build.
+
+*Measured* = read in
 `decomp/s3/x032.c` or in saved states (`Work/runs/scenes` sc163_end and sc163_complete_end, the only two of 1,294 scene
 states that have X032 loaded; scan `Work/tmp/janedef/scan32.py`); *unproven* = not traced.
 
@@ -867,78 +866,62 @@ through a smaller buffer. With the 24,344-byte buffer unchanged, two ways:
    save per scenario measured. Such files are unreadable by an original disc, which the Definitive's own names already
    exclude.
 
-*Result.* The contiguous 5,584 bytes behind the buffer (once shown not live during a save) are the cheapest place: no extra
+*Result (22 Nov, superseded 23 Nov by the unified layout, which fits the buffer: §11.5).* The contiguous 5,584 bytes behind the buffer (once shown not live during a save) are the cheapest place: no extra
 RAM, no cartridge, a new size case and moved variables. Failing that, in-place compression keeps the buffer at 24,344
 bytes with room to spare. Two files is the fallback for any size, at a cost in atomicity and menu code. Outside X032's
 BSS there is **no** work RAM-H or work RAM-L run of 5 KB that the game leaves unused, in a build without the cartridge;
 the cartridge's RAM is free but not for every player.
 
-### 11.6 Trade-offs
+### 11.6 Trade-offs *(changed 23 Nov)*
 
-1. **An original disc can't carry a Definitive Standalone's COMPLETE save over.** The original S2 looks for SFORCE31
-   files (X032 export 10 (2, 0)), S3 for SFORCE31/32/33 (export 26), the PD for SFORCE3 files; a Definitive COMPLETE save
-   is SF3DEF1/2/3. So a player who plays S1 on a Definitive Standalone and S2 on the original disc (or S3 on the
-   Standalone and then the original PD) starts without the carry-over. The other way works: every Definitive build reads
-   original saves. Options (question 2):
-   - (a) Leave it: a Definitive chain and an original chain; Definitive builds read both.
-   - (b) An original-format copy at the COMPLETE save: the Standalone also writes SFORCE3<n>_nn when every value fits
-     the original disc (item ids back to S1's or S2's own; no character, class, spell or special past the original's
-     tables). A second file: S1 224 + 224 blocks; S2 282 + 281 = 563, more than internal memory holds, so only with a
-     backup cartridge or after deleting one. About 500 bytes of X032.
-   - (c) The COMPLETE save itself in the original format and under the original name when every value fits (as in
-     (b)), otherwise under the Definitive name, and the builder says up front which content keeps a build's COMPLETE
-     saves Definitive-only. One file. A COMPLETE game can't be played on (S1 and S2 say it is finished, S3 shows
-     0x9CA), so an original disc listing it does no harm. About 500 bytes of X032. *Unproven:* that the original discs
-     read every game-state byte a Definitive game writes the same way (to test: the original S2, S3 and PD importing
-     such a save).
-2. **The S2 save is one block bigger than the original's** (282 for 281); S1's and S3's keep theirs.
-3. **The Synchronology's save takes most of internal memory** (467-510 of 510 blocks, against S3's 421), which every
-   other game shares: a player may have to free memory or use a backup cartridge.
-4. **Original saves stay as they are:** a converted game saves to a new SF3DEF file, so the original and the
-   Definitive save both show until the player deletes one.
-5. **Refusing protects, and also blocks:** a save with a content bit the build lacks can't be loaded at all, even where
-   it would mostly have worked (question 3: which mods give a bit).
-6. **Names follow the game,** so one file shows in the Standalone and in the Definitive. A save that needed more than
-   the Standalone allows (S3's layout for a mod's recruits, the compact layout) is refused there by its bits, which is
-   the intent.
-7. **The Special Battle's name is the original PD's** (decided), so the original PD sees those saves and, with the
-   original's sum, loads them, whatever Definitive content their party holds (question 4).
+1. **Original discs can't continue a Definitive chain** (decision 7, accepted: "1a"). Every Definitive build reads
+   original saves.
+2. **One Definitive save per internal memory.** A unified save takes 336 of 510 blocks, so internal memory holds one
+   (two would take 672). The originals held two S1 saves (448) or an S1 COMPLETE save and an S2 game (505), but one S3
+   save. The chain S1 -> S2 -> S3 works in internal memory alone through decisions 5 and 6 (one COMPLETE file read; the
+   COMPLETE file offered as the slot to save over); a second save needs a backup cartridge or a deletion. The user's
+   reasoning in round 21 ("the two aren't able to exist on the same internal ram simultaneously") holds for the unified
+   layout. Question 11.8 (2) names the one lever that would give two saves.
+3. **The Synchronology's save** takes 382-420 blocks (the earlier design: 467-510).
+4. **Original saves stay as they are:** a converted game saves to a new SF3DEF file, so both show until the player
+   deletes one.
+5. **Refusing protects, and also blocks:** a save with a content bit the build lacks can't be loaded at all.
+6. **A load reads X033's file** (10 sectors) to rebuild the left-out bytes: about 70 ms at 2x *(estimate)*, inside the
+   load's fade.
+7. **+0x52 and +0xAB after a load** (§11.1): the AI class takes the row's value (no effect: its reader forces class 0
+   for characters) and S1-imported characters lose S1's counter bonus at the load instead of at their first recompute
+   in S3 (the S3 rule, decided 11 Nov).
 
-On the user's question ("If there's no downside to the proposal for standalone integration/experience"): inside the
-Definitive builds none was found. Each Standalone keeps its scenario's word, layout, progression and carry-over, and
-reads the originals. The downsides are 1 (a chain that goes from a Definitive Standalone into an original disc), 2 (one
-block on S2) and 4 (two entries after continuing an original save).
+### 11.7 Build order *(changed 23 Nov: the stages of the brief, with their state)*
 
-### 11.7 Build order
+| Stage | What | State |
+|---|---|---|
+| a | The file list's directory overrun (`FIX_SAVE_DIR_ROOM`, X032 `x032_list`, S3's and the PD's) | **built, on main** (77678d3): off byte-identical; `emu/fixbatch_test.py save_dir save_dir_pd` PASS; catalog `save-dir-room-fix`, in the Definitive preset |
+| b | The unified layout's writer and reader (`OPT_SAVE_UNIFIED`): X002's layout constant, the helpers in X039, X032's save, load, list, write and sizes; original S3 files load as before, original S1/S2 files refused | **built for S3's X032** (in no preset; catalog `unified-save`, planned): census and sh2emu tests above; real-play test on a Standalone S1 image: §11.7.1. The PD's X032: not yet |
+| c | Names by game (SF3DEF1/2/3_nn, SF3DEFS_nn) and the per-build listing (Continue: the game's own name plus the original's, converted; S1/S2 originals widened) | next |
+| d | The carry-over of the whole force (unity) and S3's single-file import | |
+| e | The COMPLETE file as a save slot | |
+| f | The PD's sum for SF3_PREM saves | |
+| g | The continuation record's home in X039's tail and its block in the save | |
+| - | The campaign block in the Synchronology's save (§11.1, block 1), the place names (round 19, 3), the import check, the Challenge file | after g |
 
-1. **Measure first (done 22 Nov 2026, 11.5):** X032's room for a buffer of the largest save while it runs (the Synchronology's):
-   the 5,584 contiguous bytes behind today's buffer, which are the list's variables (to trace: live during a save?); the list record's spare bytes; X032's and X002's room in the relink with
-   today's switches. Unblocks: the choice, for the Synchronology without the cartridge, between that buffer and
-   question 6's options.
-2. **Names, words, layouts and the trailer:** X032's names from a template per build, the lists' prefixes and sizes by
-   layout; the Standalones S1 and S2 back to their own words (0xF310, 0xF321) through `banks_build.py new_game_values`;
-   X002's layout constant; the trailer with the content bits (a `save_bit` per save-affecting catalog item); the
-   builder's save bar from the real sizes (the templates' save limits: 12,936 for S1, 16,280 for S2). Unblocks: the
-   Standalone S1's own file menu (round 19, 1-a), which draws by S1's word; the PD Standalone telling Definitive saves
-   from originals (`DEF_SAVE_MARK` in `decomp/pd/x032.c` becomes the trailer's test).
-3. **The place names:** the bank files' place-name tables (in the bank file's layout already, `SCENARIO_BANKS.md` §3.1)
-   and X032's slot drawing for every word. Unblocks: round 19's answer 3.
-4. **The conversions and the import check,** one piece of code for Continue, the carry-over and the PD's party.
-   Unblocks: the PD accepting original saves (round 19); Continue with original saves.
-5. **The carry-over lists** of S2, S3 and the PD (SF3DEF and SFORCE together), and question 2's option. Tests: the
-   user's real-play saves (`Work/saves`: S1 COMPLETE, S2 by chapter, S3) through each chain: original S1 -> Definitive
-   S2 -> Definitive S3 -> PD; Definitive S1 -> S2 -> S3 -> PD; and the chosen option against the original discs.
-6. **The campaign block in the Synchronology's save** (`bank_before_save` / `bank_after_load` with the block; the
-   Definitive's file menu over every scenario; the block's conversion between numbering values). Unblocks: saving in
-   the Synchronology at all (no build writes the block yet, `SCENARIO_BANKS.md` §15.4).
-7. **The continuation record:** built compact, measured on S1 battle 15 and S2 battle 10, the option set per build where
-   it fits; split battles elsewhere use the same record. Unblocks: saving while a battle waits.
-8. **The Challenge file,** with the Challenge Battles mod (the format above, the read and write through X032, the
-   resident copy).
-9. **The mods' and Extensions' blocks** (items past 448 ids, the trainer bits) as those are built.
+The no-cartridge verdict (decision 9): **no blocker found.** Every build's save fits X032's buffer and internal memory
+uncompressed; the code is in X039's tail and X032's own room; nothing needs the cartridge.
 
-### 11.8 Questions
+### 11.8 Questions *(changed 23 Nov)*
 
-`Work/incoming/open_questions_2026-11-14/new_rows_save_design.md`: 7 rows, 14 questions (the names; COMPLETE saves and
-the original discs; the content mark and refused saves; the PD's saves; the carry-over of a mod's characters; the
-continuation record; the mods' save data).
+The round-19 rows (`Work/incoming/open_questions_2026-11-14/new_rows_save_design.md`) were answered in rounds 21-23.
+New, from building stage b:
+1. **+0x19-+0x23 (turns, HP and MP regeneration, the 8 resistances: 11 bytes a character, 660 in all)** were kept on
+   11 Nov "for design freedom". They are static class-row data (only set-class writes them, from the row's +0x5C-+0x66;
+   the census finds them equal to the row in every save), which round 23's rule ("anything that's static data based on
+   disc data") would leave out. Leave them out (an 82-byte record, rebuilt from the row on load; a mod that gives a
+   character other values adds them back as its block, counted in the builder), or keep them? *Recommended: leave them
+   out* (round 23's rule; one mask and one copy in the code).
+2. **Two saves per internal memory.** The 60 monster records are 10,560 of the 19,452 bytes; they are kept whole
+   because a scene boosts its monsters and rebuilding them from the battle's placement is unproven. Rebuilt from the
+   placement with only what the battle changed laid over (the continuation record's coding, measured at 11 % of the
+   records whole; a fixed block for the worst case, about 3,200 bytes for 60 monsters *(estimate)*), a save would be
+   about 12,100 bytes, 209 blocks: two saves (and the Challenge file) fit internal memory. Do that, or keep one save per
+   internal memory? *Recommended: do it after stage g* (it reuses the record's coder), once a test shows the placement
+   rebuilds each battle's monsters exactly; until then whole.
