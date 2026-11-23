@@ -70,22 +70,28 @@ V-blank: the start phase; a V-blank has about 477,000 cycles). The battle AI's c
 fall in its long computation (1ST's frame synch draws a random number every game frame, X012's move picker waits a
 frame every 4th candidate), so the original itself can reach other outcomes with other timing (X1BTL311 sc14 with
 --counter-rng: an AI turn at frame 2355 moves with 4,000 cycles a frame). The rule (spread_verdict()):
-the difference is within the spread when a delay to one of the two runs removes it, as lockstep counts it: (a) the
-original with a delay plays as the hybrid did (the hybrid's outcome is one of the original's), or (b) the hybrid with a
-delay plays as the original did (a delay only slows a run, so a C that is faster is matched by delaying it). Outside
-otherwise: no perturbation of SPREAD_ORDER's, to either run, makes them agree; a candidate C bug. A wrong value can't pass: the
-run that has it can't equal one that hasn't, whatever its timing, unless the fault itself only shows at some timings.
+the difference is within the spread when (a) the original with a delay plays as the hybrid did, as lockstep counts it
+(the hybrid's outcome is one of the original's), or (b) the hybrid with a delay plays as the original did (a delay only
+slows a run, so a C that is faster is matched by delaying it), or (c) a perturbed original departs from its own
+unperturbed course in every way the hybrid does, no more than LATE_MAX frames after the hybrid does (where every small
+timing change gives the original another outcome, as stats rolled from the frames' random numbers, no exact match is to
+be had, but the hybrid departs where the original itself does). Outside otherwise: no perturbation of SPREAD_ORDER's,
+to either run, makes them agree and the original holds its course past the hybrid's departure; a candidate C bug.
+Under (a) and (b) a wrong value can't pass (a run that has it can't equal one that hasn't, whatever its timing, unless
+the fault only shows at some timings); under (c) a fault that starts after the original's own departure passes.
 A state within is not counted as different; its line says "within the original's timing spread" (no DIFFERS), followed
 by a line per perturbed run (how it differs from its own unperturbed run, from which frame: onset()). The extra runs
 are made only for states that differ, a pair per perturbation (smallest delays first) until one removes the
 difference: 2 to 2N runs. A state outside gets one more pair, both runs with the master stack poisoned
 (--poison-stack); the line says whether the difference then goes away.
 --poison-stack (23 Nov 2026): both runs with the master stack below r15 filled with 0x5A after every frame
-(poison_stack(); SYNTHETIC). A difference that goes away is not timing: the C leaves other values below the stack
-pointer than the original's code (another frame size, other saved registers) and code reads them as if they were its
-own. X1BTL311 sc14 (sc_sky_ramp 0x0605FF88 in C, 12 bytes more frame) agrees with it in both RNG modes, and no delay
-of the original (up to 64,000 cycles a frame, a V-blank or the slave's frame end, start phases to 2 V-blanks) changes
-the AI turn the C changes (Work/analysis/parity_spread_2026-11-23.md).
+(poison_stack(); SYNTHETIC). A difference that goes away travels through values left below the stack pointer: code
+reads stack it never wrote, and the C run left other values there (its own frames, or another run of interrupt-time
+code). X1BTL311 sc14: X012's move picker reads the score slots of unreachable candidates it never wrote (0x06078462,
+0x060784F4); at the AI turn they hold what the V-blank handler's CD queue pass (1ST 0x0601B9xx-0x0601BExx) last left
+there, which takes another path in the hybrid, a V-blank behind the original from frame 627; poisoned, both agree in
+both RNG modes, while no delay of the original (up to 64,000 cycles a frame, a V-blank or the slave's frame end, start
+phases to 2 V-blanks) moves that AI turn (Work/analysis/parity_spread_2026-11-23.md).
 """
 import os, re, sys, json, time, hashlib, argparse, collections, ctypes as C
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -211,10 +217,10 @@ def master_sp(h):
 
 def poison_stack(h, fill=POISON):
     """(--poison-stack, 23 Nov 2026) the master stack below its r15, down to STACK[0], filled with FILL: called after
-    every frame in both runs, it erases whatever earlier calls left below the stack pointer. A difference that goes
-    away with it is not timing: the C leaves other values below the stack pointer than the original's code, and code
-    read them as if they were its own (X1BTL311 sc14: sc_sky_ramp 0x0605FF88, a frame 12 bytes deeper than the
-    original's). SYNTHETIC: both runs then read the fill where the game read leftovers"""
+    every frame in both runs, it erases whatever earlier calls (and interrupts) left below the stack pointer. A
+    difference that goes away with it travels through such leftovers: code reads stack it never wrote (X1BTL311 sc14:
+    X012's move picker, the scores of unreachable candidates). SYNTHETIC: both runs then read the fill where the game
+    read leftovers"""
     s = master_sp(h) & 0x1FFFFFFC
     if STACK[0] < s <= STACK[1]: h.write(STACK[0], fill * (s - STACK[0]))
 
@@ -311,29 +317,42 @@ def spread_verdict(ref, hyb, hkinds, hodd, oruns, hruns, calls=False, scene=Fals
           with that timing (the C slower than the original, or as slow elsewhere), or
       (b) the hybrid with a delay plays as the original did: the hybrid reaches the original's own outcome once its
           timing is moved (the C faster than the original: a delay can only slow a run down, so the faster run is
-          the one delayed).
-    Outside otherwise: no perturbation of SPREAD_ORDER's, to either run, makes them agree. Each
-    run's line gives how the perturbed run differs from its unperturbed self and where (onset(); for information).
-    Returns (within, words, the lines)"""
-    lines, hit = [], None
+          the one delayed), or
+      (c) a perturbed original differs from the unperturbed one in every way the hybrid does (compare_runs()'s kinds)
+          and starts to (onset()) no more than LATE_MAX frames after the hybrid does: where the original's outcome
+          changes with every small timing change (stats rolled from the random numbers of the frames they fall in:
+          PD X1DREAM sc2, every perturbation from frames 354-357, the hybrid from 355) no run lands on another's exact
+          outcome, but the hybrid departs where the original itself does.
+    Outside otherwise: no perturbation of SPREAD_ORDER's, to either run, makes them agree, and the original holds its
+    course past the point where the hybrid departs. Each run's line gives how the perturbed run differs from its
+    unperturbed self and from which frame (onset()). Returns (within, words, the lines)"""
+    lines, hit, early = [], None, []
+    ho = onset(ref, hyb, hkinds, hodd)
     for side, runs, base in (('original', oruns, ref), ('hybrid', hruns, hyb)):
         for p, r in runs:
             k, odd = compare_runs(base, r, calls, scene)
+            o = onset(base, r, k, odd) if k else None
             m = not (compare_runs(r, hyb, calls, scene) if side == 'original' else compare_runs(ref, r, calls, scene))[0]
             if m and hit is None: hit = (side, p)
+            if (side == 'original' and k and hkinds <= k and o is not None and ho is not None
+                    and o <= ho + LATE_MAX): early.append((o, p, sorted(k)))
             lines.append(f'{side} {perturbation_words(p)}: '
-                         + (f'{"/".join(sorted(k))} from frame {onset(base, r, k, odd)}' if k else f'as the {side} unperturbed')
+                         + (f'{"/".join(sorted(k))} from frame {o}' if k else f'as the {side} unperturbed')
                          + ('; MATCHES the ' + ('hybrid' if side == 'original' else 'original') if m else ''))
     kind = '/'.join(sorted(hkinds))
-    ho = onset(ref, hyb, hkinds, hodd)
     if hit and hit[0] == 'original':
         return True, (f'the original with {perturbation_words(hit[1])} plays as the hybrid does (the hybrid: {kind} '
                       f'from frame {ho})'), lines
     if hit:
         return True, (f'the hybrid with {perturbation_words(hit[1])} plays as the original does (the hybrid: {kind} '
                       f'from frame {ho})'), lines
-    return False, (f'the hybrid ({kind} from frame {ho}) matches no perturbed original, and no perturbed hybrid '
-                   f'matches the original'), lines
+    if early:
+        o, p, k = min(early)
+        return True, (f'the original with {perturbation_words(p)} departs from its own course ({"/".join(k)}) from '
+                      f'frame {o}, the hybrid ({kind}) from frame {ho}'), lines
+    return False, (f'the hybrid ({kind} from frame {ho}) matches no perturbed original, no perturbed hybrid matches '
+                   f'the original, and no perturbed original departs as the hybrid does by frame '
+                   f'{"?" if ho is None else ho + LATE_MAX}'), lines
 
 
 def hybrid_kinds(odd, stop, call_note, scene_note=None):
@@ -1123,9 +1142,9 @@ def main():
                              sgot=s2, poison=True)
                     pr.append((r[0], r[3], None, g2, s2))
                 k = compare_runs(pr[0], pr[1], bool(calls), bool(scene))[0]
-                why += ('; with the master stack below r15 poisoned after every frame in both runs they agree: the C '
-                        'leaves other values below the stack pointer than the original, and code reads them (a '
-                        'stack-leftover difference, not timing; --poison-stack)' if not k else
+                why += ('; with the master stack below r15 poisoned after every frame in both runs they agree: the '
+                        'difference travels through values left below the stack pointer, which code reads without '
+                        'having written them (--poison-stack)' if not k else
                         f'; with the master stack poisoned in both runs they still differ ({"/".join(sorted(k))})')
             if within: differs, nwithin = False, nwithin + 1
         bad += differs
