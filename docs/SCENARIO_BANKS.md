@@ -605,9 +605,18 @@ The user, 20 Nov 2026: each scenario's save should keep its original version wor
     id (banks.h: S3's id, 1ST's loader). Fixed: S2's X1OPMOV uses `bank_s2_*` names and `bank_s2_s3_file_load_wait` for the chapter
     file, and S2's X1DREAM (0x0605E5D0, 3,532 bytes, now C: `scene_pipe --disc S2`, funcdiff grid and captured calls 0 differ) has
     the same for its window palette (`bank_s2_s3_file_load_part_wait`, the end of the scene; before, the palette came from another
-    file too). With the layer off the code is the same bytes as before. X1DREAM's complete-save branch still calls SF3X's scene
-    API 0x0243132C (the port's patch; S1's was taken out on 12 Nov): not in a no-cartridge Standalone, so S2's closing save needs
-    its own code before that branch is reachable there (open).
+    file too). With the layer off the code is the same bytes as before. X1DREAM's complete-save branch (entry 9, the ending) called SF3X's scene
+    API 0x0243132C in the C of 14 Nov (032c69c), which was not there in a no-cartridge Standalone; S1's had been right since 12 Nov.
+    Cause (23 Nov 2026): the Ghidra drafts of Work/decomp/full/S2SC2 are from 5 Nov, made from the unified image of those days
+    with SF3X's three code patches in X1DREAM (the port has made none since 12 Nov). The Japanese disc's own code, read in
+    the original (Work/decomp_build/S2/originals, the Japanese file retargeted; the translated S2 disc's X1DREAM is
+    byte-identical to the Japanese one): +0xFF 1, game state +0x10 = 5 (scene), +0x12 = 10 (entry), `jsr 0x0608806C` (X032
+    slot 9, the COMPLETE save, no argument, no result used), +0xFF 0, then the closing lines, unconditionally. The C does that
+    now (`decomp/s2/scenes/x1dream.c`, as S1's): no "go on to Scenario 3?" question, `+0x12` a plain 10 (the draft stored
+    `+0x10` as a pointer into the halfword). X1DREAM's built file has no 0x024xxxxx call but the three layer-off file-load
+    thunks (0x02431210, 0x02431220, 0x02431228). Other scenes' C taken from those drafts, found by a grep for
+    0x0243xxxx calls: none in S1, S2 or S3; the PD's X1DREAM names the port's loader thunks 0x024312A8 and 0x024312A0
+    (not touched here).
   The default (no `BANKS_OWN_TITLE`) stays as before: S3's title, Gabriel's room, file menu and name entry, then the
   bank's new game through the S3 bank file's portal; the films chosen still play there (below).
 - *The films (20 Nov 2026, the builder's Films section, catalog `core/films/`; tools/disc/films.py):* each film one item,
