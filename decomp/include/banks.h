@@ -679,8 +679,9 @@ s32 bank_enter(u32 b, u32 scene, u32 entry);
  * ran last to game state +0x10. 2 when the bank changed, or its swapped files did since the last request (a save read
  * into a bank: X002 loads its module set again, the bank's builds), 1 when the move went elsewhere in the bank, else 0 */
 s32 bank_scene_request(void);
-/* a new game in bank b (after X002's own new-game clear and X033's set-up): the bank's start, joins, gold */
-void bank_new_game(u32 b, u32 mode);
+/* a new game in bank b (after X002's own new-game clear and X033's set-up): the bank's start, joins, gold; `other`: X002's
+ * new game ran another bank's X033 (the records cleared and the bank's X033 run; else it is not run again) */
+void bank_new_game(u32 b, u32 mode, u32 other);
 /* the save's campaign block: before a save is written (the live store written back), after one is read */
 void bank_before_save(void);
 s32 bank_after_load(const BankCampaign *saved, u32 version);

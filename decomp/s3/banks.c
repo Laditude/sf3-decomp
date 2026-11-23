@@ -25,6 +25,7 @@
 #define PREFETCHED          MEMS32(0x0603665C)                  /* X002: the scene whose files export 1 prefetched */
 #define FORCE_NIBBLE_BYTES  30                                  /* flags 0x000-0x0EF: characters 0-59 */
 #define NAME_BYTES          15                                  /* a record's name: +0..+14 (X033 export 0) */
+#define REC_BYTES           0xB0                                /* a character's record (X002 export 11) */
 #define GOLD_MAX            999999                              /* X023's limit */
 #define ITEM_KINDS          (BANK_ITEM_LAST + 1)                /* X002's counts: items 0-299 and the scenarios' own 300-317 */
 #define X033_BASE           0x06078000                          /* X033's export 0 is its first slot */
@@ -711,7 +712,7 @@ s32 bank_scene_request(void)
         if ((p->flags & BANK_PORTAL_NEW_GAME) && !bank_armed) continue;
         pt = *p;                                             /* the switch replaces the buffer p points into */
         if (bank_enter(pt.bank, pt.scene, pt.entry) == 0) {
-            if (pt.flags & BANK_PORTAL_NEW_GAME) bank_new_game(pt.bank, bank_campaign.mode);
+            if (pt.flags & BANK_PORTAL_NEW_GAME) bank_new_game(pt.bank, bank_campaign.mode, pt.bank != was);
             moved = 1;
         }
         break;
@@ -769,8 +770,17 @@ void bank_new_game_arm(void)
  * leader, scenario and force bytes, the bank's members alone in the force, its first scene. The new-game part comes
  * with the buffer's read (the builder places it within BANK_BUFFER_BYTES, after the resident part). Nothing goes into
  * the scene file's area: the scene before is still in it, its tasks and callbacks running until X002 turns them off
- * after the row is read (12 Nov 2026: the names copied there ran as the old scene's code, 1ST's exception screen) */
-void bank_new_game(u32 b, u32 mode)
+ * after the row is read (12 Nov 2026: the names copied there ran as the old scene's code, 1ST's exception screen).
+ * `other` (23 Nov 2026, playtest P4): X002's new game ran another bank's X033 (b was not the active bank when the portal
+ * was taken: the all-in-one's Scenario 1 or 2 after S3's Gabriel's room, Complete S1 / S2 on S3's title). Then the 60
+ * records are cleared first, as X002's export 10 clears them before its X033 (x002_new_game 0x0602BBB4, 0x06033BE0,
+ * 0xA50 words): X033's set-class (x033_set_class 0x060785CC) treats a record that already has HP as a promotion (level
+ * 1 adds the class's bonus, curve[0], to the stats it has), so on S3's start records Medion's force kept S3's level-15
+ * promoted stats at level 1 of an unpromoted class, and every row above level 1 gained its levels twice. Not `other`
+ * (a Standalone booting into its own bank): X002's new game already ran this bank's X033 build (the swap), and the
+ * scenario's own X1DREAM may have imported a finished game's characters since (S2's Begin on a completed S1 record),
+ * so X033 is not run again: before, the Standalones' start rows above level 1 had their gains twice too */
+void bank_new_game(u32 b, u32 mode, u32 other)
 {
     const BankNewGame *ng;
     u8 *gs = GS, names[60 * NAME_BYTES], *r;
@@ -783,9 +793,12 @@ void bank_new_game(u32 b, u32 mode)
     if (ofs + sizeof(BankNewGame) > BANK_BUFFER_BYTES) return;        /* (the builder keeps it inside the buffer) */
     ng = (const BankNewGame *)((const u8 *)bank_block + ofs);
     if (ofs + sizeof(BankNewGame) + ng->joins > BANK_BUFFER_BYTES + 1) return;
-    if (ng->x033) {
-        for (k = 0; k < 60; k++)
-            for (r = x002_record(k), j = 0; j < NAME_BYTES; j++) names[k * NAME_BYTES + j] = r[j];
+    if (ng->x033 && other) {
+        for (k = 0; k < 60; k++)                             /* the names kept, the records cleared (export 10's clear) */
+            for (r = x002_record(k), j = 0; j < REC_BYTES; j++) {
+                if (j < NAME_BYTES) names[k * NAME_BYTES + j] = r[j];
+                r[j] = 0;
+            }
         s1st_load_file(ng->x033, X033_BASE);
         CALLF(X033_BASE, void, (void))();
         for (k = 0; k < 60; k++)

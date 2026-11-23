@@ -5284,3 +5284,25 @@ within the original's own timing spread. The tool, its rule and the per-file res
   first X003 call on that window (export 8, `x003_remove_rect`) followed garbage links: 1ST's address error report.
   (The packed 1ST of these builds moves that report, 0x0601056C, to 0x060194A8: a PC there is a fault, not a CD read.)
   The overlay now calls X003 export 0 (`x003_init`, 0x06036A70: the table, pool, cells and tasks reset) first.
+
+## A new game run twice: X033's set-class on a record that has HP (code + Beetle, 23 Nov 2026; playtest P4)
+
+- **X033 export 0 (`x033_new_game` 0x0607807C) expects cleared records.** For each start row it calls `x033_set_class`
+  (0x060785CC), which resets the level to 0 and gains level 1 (`x033_level_up` 0x060789BC): a record with max HP 0 takes
+  the class row's first values (curve[1]); a record that already has HP is taken as a promotion: level 1 adds the
+  class's bonus (curve[0]) to the stats it has. Then `x033_set_level` gains the levels up to the row's, each adding its
+  random gain. X002's new game (export 10, `x002_new_game` 0x0602BBB4) clears 0x06033BE0 (60 x 0xB0 bytes) first, so the
+  original never meets a record with HP there.
+- **The scenario layer ran it twice.** `bank_new_game` (banks.c) ran the bank's X033 build again after X002's new game,
+  keeping only the names. In the all-in-one (Scenario 1 or 2 chosen on the Campaign select) X002's new game had run
+  S3's X033, so every record held S3's start values (S1's force at level 15, promoted): Medion (20) came out at class 0,
+  level 1 with max HP 60, MP 33, attack 38, defence 45, agility 25 (his row's level-1 values are 12 / 8 / 6 / 6 / 5), and
+  each start row above level 1 had its gains on top of S3's stats. In the Standalones S1 and S2 (booting into their own
+  bank) X002's new game had already run the bank's own X033, so the second run gave every row above level 1 its gains
+  twice (S2: 33 of 39 rows outside what one run can give, e.g. Papetts (39, level 14) max HP 70 against 48-52; S1:
+  Fynding (19, level 15) 78 against about 50). Level-1 rows came out right in the Standalones (an unpromoted class's
+  bonus is 0).
+- **Checked against the class rows** (`emu/newgame_check.py STATE X033.BIN`): each start row's
+  class, level and five stats against the range one run gives (curve[1] plus, per level, (d + r1 + r2) / 256 with r1, r2
+  in 0..127, as `x033_growth` / `x033_growth_promoted` compute d). On the translated S3 disc's own new game (scene state
+  sc43) 58 of 59 rows are inside (the 59th, Gracia, has gained a level in play).
