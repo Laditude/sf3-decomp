@@ -57,9 +57,23 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials',
+          'keeps_fields',
           'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
-ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds')  # what a mod can say it adds (an Extension's auto rule names one)
+ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
+# (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
+# storage would necessitate bringing them back", then "We need to spit out resistances, and elemental damage bonuses, and
+# weapon type also") the field groups the unified save leaves out and rebuilds, which a mod that changes them names in
+# its "keeps_fields": {group: (the switch, bytes in the save)}. Keep equal to save_unified.h SU_KEEP and
+# tools/save_unified.py KEEP_GROUPS (57 non-heroes' names, 60 characters for the others)
+KEEP_FIELDS = {'names': ('SAVE_KEEP_NAMES', 57 * 15), 'specials': ('SAVE_KEEP_SPECIALS', 60 * 12),
+               'turns_regen': ('SAVE_KEEP_TURNS_REGEN', 60 * 3), 'resistances': ('SAVE_KEEP_RESISTANCES', 60 * 8),
+               'element': ('SAVE_KEEP_ELEMENT', 60 * 1), 'weapon_types': ('SAVE_KEEP_WEAPON_TYPES', 60 * 4),
+               'accessory_types': ('SAVE_KEEP_ACCESSORY_TYPES', 60 * 4), 'class_rest': ('SAVE_KEEP_CLASS_REST', 60 * 11)}
+STORAGE_HEAD = 4                # the storage block's head in the save
+SAVE_UNIFIED_BYTES = 18852      # the unified save without blocks (save_unified.h SU_BLOCKS_AT)
+CAMPAIGN_BLOCK = 2640           # the campaign block, the all-in-one templates (the Synchronology; battle numbering off)
+X032_BUFFER = 24344 + 1024      # X032's save buffer and the 1,024 bytes behind it nothing uses (SAVE_FORMAT.md 11.5)
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
 
@@ -422,6 +436,9 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append('adds_specials: a whole number from 1 (the new special attacks past 255 the mod adds)')
     if 'adds' in m and (not is_mod or not isinstance(m['adds'], list) or any(x not in ADDS for x in m['adds'])):
         e.append(f'adds: the list of what it adds ({", ".join(ADDS)})')
+    if 'keeps_fields' in m and (not is_mod or not isinstance(m['keeps_fields'], list) or not m['keeps_fields']
+                                or any(x not in KEEP_FIELDS for x in m['keeps_fields'])):
+        e.append(f'keeps_fields: the list of the left-out save fields the mod changes ({", ".join(KEEP_FIELDS)})')
     if 'needs_linked' in m and (not is_mod or m['needs_linked'] not in LINKS):
         e.append(f'needs_linked: one of {", ".join(LINKS)} (the mod shows only when that disc or the patch folder is linked)')
     # (20 Nov 2026, the Films section: "invalid if ... the FMV doesn't belong to that disc") shown_unlinked: the mod is
@@ -509,7 +526,7 @@ def normalise(m, fpath, user=False):
     for k in ('changes', 'discs', 'applies_to', 'switches', 'off_switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
               'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps'):
         m.setdefault(k, [])
-    m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0)
+    m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0); m.setdefault('keeps_fields', [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
     m.setdefault('multi_campaign', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
     m.setdefault('target_notes', {})
@@ -873,7 +890,8 @@ def extension_reason(cat, x, mods, picked=None):
         elif picked and picked != 'auto' and any(t['id'] == picked for t in x['steps']):
             parts.append(wording.t('msg.plan.step_picked', step=picked))
     else:
-        adders = [m for m in mods if what and m['id'] != x['id'] and (what in m['adds'] or (what == 'characters' and m['adds_characters']))]
+        adders = [m for m in mods if what and m['id'] != x['id'] and (what in m['adds'] or (what == 'characters' and m['adds_characters'])
+                                                                     or (what == 'fields' and m['keeps_fields']))]
         if adders:
             parts.append(f'{_names(adders)} {"adds" if len(adders) == 1 else "add"} {what}')
     if wants:
@@ -902,6 +920,22 @@ def extension_steps(cat, on, picks=None):
                         'steps': [{'id': t['id'], 'cartridge': bool(t.get('cartridge')), 'fits': t.get('fits', 0), 'label': wording.load().get(f'item.{x["id"]}.step.{t["id"]}.label', t['id']),
                                                             'cost': wording.load().get(f'item.{x["id"]}.step.{t["id"]}.cost', '')} for t in x['steps']]}
     return out
+
+
+def storage_groups(cat, on, picked=None):
+    """(23 Nov 2026, the Storage Extension) {group: [names of the mods that change it]} of the field groups the save keeps:
+    those the chosen mods (ON) name in keeps_fields, and those the player set 'on' (PICKED: the item's settings)"""
+    out = {}
+    for i in on:
+        for g in cat.items[i].get('keeps_fields') or []: out.setdefault(g, []).append(cat.items[i]['name'])
+    for g, v in (picked or {}).items():
+        if g in KEEP_FIELDS and v == 'on': out.setdefault(g, [])
+    return {g: out[g] for g in KEEP_FIELDS if g in out}
+
+
+def storage_bytes(groups):
+    """the storage block's bytes in the save for GROUPS (0 without one)"""
+    return STORAGE_HEAD + sum(KEEP_FIELDS[g][1] for g in groups) if groups else 0
 
 
 def auto_extensions(cat, on, unavailable, picks=None):
@@ -1260,6 +1294,9 @@ def plan(cat, sel, env):
     player_settings = {i: dict(v) for i, v in settings.items()}
     for xid, info in ext_steps.items():
         settings[xid] = dict(settings.get(xid) or {}, step=info['effective'] or 'auto')
+    kept = storage_groups(cat, on, settings.get('storage-extension')) if 'storage-extension' in onset else {}
+    if 'storage-extension' in onset:                    # each group on by the mods that change it (or the player's pick)
+        settings['storage-extension'] = {g: 'on' if g in kept else 'auto' for g in KEEP_FIELDS}
     def apply(changes, by):
         for ch in changes:
             cur = limits.get(ch['id'])
@@ -1277,6 +1314,22 @@ def plan(cat, sel, env):
         fits = next((t['fits'] for t in sx.get('steps', []) if t['id'] == (sx.get('effective') or sx['steps'][0]['id'])), None) if sx.get('steps') else None
         limits['specials'] = dict(specials_limit(sum(cat.items[i]['adds_specials'] for i in on), fits), by=[cat.items['extended-specials']['name']])
         if 'specials' not in order: order.append('specials')
+    if 'unified-save' in onset and 'save' in limits:   # (stage h) the unified save, its blocks, the storage groups' bytes
+        sv = limits['save']
+        campaign = CAMPAIGN_BLOCK if template.get('multi_campaign') or template['id'] in ('definitive', 'enhanced') else 0
+        sv['value'] = SAVE_UNIFIED_BYTES + campaign + storage_bytes(kept)
+        sv['estimate'] = False
+        sv['note'] = wording.t('msg.plan.save_unified', blocks=save_blocks(sv['value']))
+        if kept:
+            sv.setdefault('by', []).append(cat.items['storage-extension']['name'])
+            sv['note'] = wording.t('msg.plan.storage_groups', groups='; '.join(
+                wording.t('msg.plan.storage_group', group=wording.t(f'item.storage-extension.setting.{g}.label'),
+                          bytes=format(KEEP_FIELDS[g][1], ','), mods=_names([{'name': n} for n in who]) if who else wording.t('msg.plan.storage_picked'))
+                for g, who in kept.items()), bytes=format(storage_bytes(kept), ',')) + ' ' + sv['note']
+        if sv['value'] > X032_BUFFER:
+            issues.append({'level': 'warn', 'item': 'storage-extension' if kept else 'unified-save',
+                           'tech': f'unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
+                           'text': wording.t('msg.plan.storage_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})
     opts_on = build_switches(cat, template, on, settings)
     # the disc's files (Definitive Standalone S1 / S2: GFS's directory table, recipes.disc_room)
     room = env['disc_room'](template.get('recipe'), opts_on, env.get('discs')) if env.get('disc_room') else None

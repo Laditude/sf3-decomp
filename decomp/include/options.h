@@ -411,6 +411,37 @@
 #define OPT_SAVE_UNIFIED 0
 #endif
 
+/* The Storage Extension (the user, 23 Nov 2026: "we might as well add an Extension for Storage ... Certain mods which
+ * affect those 'removed' areas of character storage would necessitate bringing them back"; then "We need to spit out
+ * resistances, and elemental damage bonuses, and weapon type also"; SAVE_FORMAT.md 11, stage h): with OPT_SAVE_UNIFIED,
+ * a field group the unified save leaves out and rebuilds, kept in the save for every character instead (save_unified.h
+ * SU_KEEP, the storage block), one switch a group. Catalog storage-extension: on by content, each group by the chosen
+ * mods that change it (their "keeps_fields") */
+#ifndef OPT_SAVE_KEEP_NAMES          /* 1: the non-heroes' names +0x00-+0x0E (15 bytes a character, 57 characters) */
+#define OPT_SAVE_KEEP_NAMES 0
+#endif
+#ifndef OPT_SAVE_KEEP_SPECIALS          /* 2: the specials +0x38-+0x43 (12) */
+#define OPT_SAVE_KEEP_SPECIALS 0
+#endif
+#ifndef OPT_SAVE_KEEP_TURNS_REGEN          /* 4: turns, HP and MP regeneration +0x19-+0x1B (3) */
+#define OPT_SAVE_KEEP_TURNS_REGEN 0
+#endif
+#ifndef OPT_SAVE_KEEP_RESISTANCES          /* 8: the 8 resistances +0x1C-+0x23 (8) */
+#define OPT_SAVE_KEEP_RESISTANCES 0
+#endif
+#ifndef OPT_SAVE_KEEP_ELEMENT          /* 16: the elemental damage bonus, the element row +0x50 (1) */
+#define OPT_SAVE_KEEP_ELEMENT 0
+#endif
+#ifndef OPT_SAVE_KEEP_WEAPON_TYPES          /* 32: the weapon types +0x5A-+0x5D (4) */
+#define OPT_SAVE_KEEP_WEAPON_TYPES 0
+#endif
+#ifndef OPT_SAVE_KEEP_ACCESSORY_TYPES          /* 64: the accessory types +0x5E-+0x61 (4) */
+#define OPT_SAVE_KEEP_ACCESSORY_TYPES 0
+#endif
+#ifndef OPT_SAVE_KEEP_CLASS_REST          /* 128: the rest of the class row's block: slow % and boost % +0x4E-+0x4F, movement type, AI class, weight and slots +0x51-+0x59 (11) */
+#define OPT_SAVE_KEEP_CLASS_REST 0
+#endif
+
 /* X008 0x0605A1F0 (x008_list_cursor) and its copies X023 0x06078AB0, X024 0x0028C32C, X027 0x06078A98: the four-icon
  * cursor reset the icon records by the cursor's k, not the loop's i (the icon under the cursor three times, the others
  * never); with the option each other icon. No caller on the discs. Catalog four-icon-cursor-fix */

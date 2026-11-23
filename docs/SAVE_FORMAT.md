@@ -519,6 +519,7 @@ user's rule: every save of one build is one size), listed for the save bar in `t
 | the weapon-type trainer | 8 + 4 at 60 characters | *(assumption)* |
 | Extended items past 448 ids | +64 single / +192 the Synchronology, + 4 | *(estimate)* |
 | the merchant special | 60 + 4 (1 a character) | |
+| the Storage Extension (stage h): a left-out field group kept, each for every character | names 855 (57 non-heroes x 15), specials 720, turns and regeneration 180, resistances 480, element row 60, weapon types 240, accessory types 240, the rest of the class block 660; one 4-byte head for all | built (§11.7 h); every group: 3,439 |
 | Extra characters (61-126) | 93 a character + its friendship pairs + a name block | layout 2 (not built) |
 | Extended specials, wide monster ids, the personal special, traded spells | 0 | a character's weapon special's high bits (+0x7F) are the recompute's; wide monster ids and monsters' special bits (+0x72, +0x73, +0x7F) are in the monster records, saved whole; the rest is data or the spell slots *(to re-check when each is built: +0x72, +0x73, +0x7F of characters are left out)* |
 
@@ -938,6 +939,20 @@ the cartridge's RAM is free but not for every player.
 | e | The COMPLETE file as a save slot | |
 | f | The PD's sum for SF3_PREM saves (`SU_SUM_ADD`, under `OPT_SAVE_UNIFIED`, S3's and the PD's X032) | **built** with stage b: sh2emu `sum` step PASS (written sum + "SF3D"; the switch-on read takes the unified and the original file; the original's rule refuses the unified one) |
 | g | The continuation record's home in X039's tail and its block in the save | |
+| h | **The Storage Extension** (the user, 23 Nov 2026: "we might as well add an Extension for Storage ... Certain mods which affect those 'removed' areas of character storage would necessitate bringing them back"; then "We need to spit out resistances, and elemental damage bonuses, and weapon type also"). The unified record is the floor; each field group it leaves out and rebuilds can be kept instead, for every character, written and read whole: the groups below. A mod's manifest names the groups it changes (`keeps_fields`); the Extension (Core's Extensions, `storage-extension`) turns on just those (or the player sets one on), each its own switch (`OPT_SAVE_KEEP_<GROUP>`); their bytes show on the save bar; the content mark's first Extension step byte (+8) holds the groups, so a build without one of them refuses the save (a save with fewer groups loads, the rest rebuilt). In the file: the storage block, the first block after the names, {id 1, version 1, u16 bytes} then each group's runs in bit order, each run every character's bytes in turn. On a load the block waits in the monster records' RAM (0x060312A0) while the records unpack over its place, goes into the records, and that RAM is cleared again. With every group the Synchronology's file passes X032's buffer and the 1,024 bytes behind it (24,931 bytes at numbering off fits by 437; 27,119 with numbering 2, a Gaiden bank and the continuation record does not): the builder warns (the file menu's variables moved, not built, or the 4 MB cartridge). | **built** (no mod uses it yet: mods are parked): X039 `su_store` 0x060C18F8, `su_keep` 0x060C6104, `su_prepare`, `su_fix` / `su_fix_row` leave a stored group as the file has it; `su_refused` moved to 0x060C1CB0 (the mark). sh2emu `storage` step: a state with every left-out field changed by hand (SYNTHETIC) saved and loaded by a build of each single group, of every group and of none: each stored group as changed, the others the class row's; the block equals `tools/save_unified.py storage_block`; refusals (a group the build lacks) and acceptances (fewer groups) as above. `tools/builder/test_storage_extension.py`: SYNTHETIC manifests (one a group, one of three) turn on exactly their groups' switches and add their bytes to the save bar; the all-in-one template adds the campaign block and warns past the buffer |
+
+The groups (record offset, bytes a character; the class row's source):
+
+| Group (`keeps_fields`) | Bit | Record | Bytes | Characters | Rebuilt from (when not kept) |
+|---|---|---|---|---|---|
+| `names` | 1 | +0x00-+0x0E | 15 | the 57 non-heroes (0, 7, 20 are always in the file) | the text, message 0x13A + id |
+| `specials` | 2 | +0x38-+0x43 | 12 | 60 | class row +0x4E + 3j + l for each weapon skill's level |
+| `turns_regen` | 4 | +0x19-+0x1B (turns, HP and MP regeneration) | 3 | 60 | class row +0x5C-+0x5E |
+| `resistances` | 8 | +0x1C-+0x23 (8 x s8) | 8 | 60 | class row +0x5F-+0x66 |
+| `element` | 16 | +0x50 (the element row: the elemental damage bonus) | 1 | 60 | class row +0x69 |
+| `weapon_types` | 32 | +0x5A-+0x5D | 4 | 60 | class row +0x73-+0x76 |
+| `accessory_types` | 64 | +0x5E-+0x61 | 4 | 60 | class row +0x77-+0x7A |
+| `class_rest` | 128 | +0x4E-+0x4F (slow %, boost %), +0x51-+0x59 (movement type, AI class, AI weight, 6 AI slots) | 11 | 60 | class row +0x67-+0x68, +0x6A-+0x72 |
 | - | The campaign block in the Synchronology's save (§11.1, block 1), the place names (round 19, 3), the import check, the Challenge file | after g |
 
 #### 11.7.1 Real play (23 Nov 2026)

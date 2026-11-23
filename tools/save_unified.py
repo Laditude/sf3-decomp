@@ -55,7 +55,7 @@ X033_ROWS, ROW = 0x1030, 123
 
 # the blocks a build may write (SAVE_FORMAT.md 11.1), with their 4-byte head: the builder's save bar adds them
 BLOCKS = {'campaign': 2636 + 4, 'campaign_n1': 2300 + 4, 'campaign_n2': 2684 + 4, 'gaiden_n1': 408, 'gaiden_n2': 536,
-          'continuation': 1600 + 4}
+          'continuation': 1600 + 4, 'storage_all': 4 + 3435}    # (storage_all: the Storage Extension's every group, stage h)
 
 
 def size(blocks=()):
@@ -141,6 +141,38 @@ def rebuild(s3, x033, heroes, names=None, keep_class_stats=False):
 
 
 RECOMPUTE = set([0x2A, 0x2B, 0xA6, 0xAA, 0xAB, 0xAE]) | set(range(0x85, 0x95))
+
+
+# ---- the Storage Extension (stage h; save_unified.h SU_KEEP, the user's decisions of 23 Nov 2026) --------------------
+# the field groups the floor leaves out that a build may keep instead: (id, bit, [(record offset, bytes)], characters).
+# Keep equal to save_unified.h SU_KEEP_RUNS and the catalog's storage-extension (tools/builder/catalog.py KEEP_FIELDS)
+KEEP_GROUPS = [('names', 1, [(0x00, 15)], 'non-heroes'), ('specials', 2, [(0x38, 12)], 'all'),
+               ('turns_regen', 4, [(0x19, 3)], 'all'), ('resistances', 8, [(0x1C, 8)], 'all'),
+               ('element', 16, [(0x50, 1)], 'all'), ('weapon_types', 32, [(0x5A, 4)], 'all'),
+               ('accessory_types', 64, [(0x5E, 4)], 'all'), ('class_rest', 128, [(0x4E, 2), (0x51, 9)], 'all')]
+STORAGE_HEAD = 4                                # the block's {id 1, version 1, u16 its data's bytes}
+
+
+def keep_chars(who):
+    return [c for c in range(CHAR_N) if who == 'all' or c not in HEROES]
+
+
+def keep_bytes(groups):
+    """the storage block's data bytes for GROUPS (a bit mask or ids)"""
+    bits = groups if isinstance(groups, int) else sum(b for i, b, _, _ in KEEP_GROUPS if i in groups)
+    return sum(sum(n for _, n in runs) * len(keep_chars(who)) for _, b, runs, who in KEEP_GROUPS if bits & b)
+
+
+def storage_block(s3, bits):
+    """the storage block of an S3-layout save's records (save_unified.h su_store, su_keep): head, then each group's runs
+    in bit order, each run every character's bytes in turn"""
+    out = bytearray([1, 1]) + struct.pack('>H', keep_bytes(bits))
+    for _, b, runs, who in KEEP_GROUPS:
+        if not bits & b: continue
+        for o, n in runs:
+            for c in keep_chars(who):
+                out += s3[CHARS_AT + REC * c + o:CHARS_AT + REC * c + o + n]
+    return bytes(out)
 
 
 # ---- original S1 and S2 files widened into S3's layout (stage c; save_unified.h su_widen, SAVE_FORMAT.md 11.3, 3) ----
@@ -273,11 +305,14 @@ def sizes():
             ('the Synchronology, numbering 1 and a Gaiden bank', ('campaign_n1', 'gaiden_n1')),
             ('  with the continuation record', ('campaign_n1', 'gaiden_n1', 'continuation')),
             ('the Synchronology, numbering 2 and a Gaiden bank', ('campaign_n2', 'gaiden_n2')),
-            ('  with the continuation record', ('campaign_n2', 'gaiden_n2', 'continuation'))]
+            ('  with the continuation record', ('campaign_n2', 'gaiden_n2', 'continuation')),
+            ('a Standalone, every storage group (stage h)', ('storage_all',)),
+            ('the Synchronology, numbering off, every storage group', ('campaign', 'storage_all')),
+            ('the Synchronology, numbering 2, Gaiden, record, every group', ('campaign_n2', 'gaiden_n2', 'continuation', 'storage_all'))]
     print(f'X032\'s buffer: {S3_BYTES} bytes. The unified layout: {BLOCKS_AT} bytes before any block.')
     for t, b in rows:
         n = size(b)
-        print(f'{t:55s} {n:6,d} bytes {internal_blocks(n):4d} blocks; buffer {S3_BYTES - n:+6,d}')
+        print(f'{t:62s} {n:6,d} bytes {internal_blocks(n):4d} blocks; buffer {S3_BYTES - n:+6,d} (with the 1,024 behind it {S3_BYTES + 1024 - n:+6,d})')
 
 
 if __name__ == '__main__':
