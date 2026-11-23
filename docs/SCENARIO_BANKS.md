@@ -2475,7 +2475,7 @@ file had transitions). Phase 1 adds, compiled only with `BANK_SYNC` (banks.h; ev
   bank file holds a portal for: bank 2 scene 46 entry 1, `BANK_PORTAL_NEW_GAME | BANK_PORTAL_CUT`. A portal's new game
   now takes its mode from the portal (cut or one scenario), not from the last game's campaign (with `BANK_SYNC`: a title
   return from the cut followed by Scenario 2's new game would have kept the cut's mode, and its switches).
-- **Cost:** 272 bytes (the all-in-one's layer 15,220 -> 15,492 of 15,600 with relaxation; 108 left). The new game's keep
+- **Cost:** 296 bytes (the all-in-one's layer on main, relaxed: 15,228 -> 15,524 of 15,600; 76 left). The new game's keep
   path holds 318 bytes more on the stack (the game state and nibbles) beside the names' 900.
 
 What a switch saves and restores is section 7.2's: each bank's story flags 0x400-0xFFF in its slot (the 35 shared flags

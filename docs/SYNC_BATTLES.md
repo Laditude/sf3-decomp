@@ -309,7 +309,8 @@ order, a bank's first entry with its new game's start keeping the campaign, the 
 starting the cut (X002's new game to 0x1F4, S3's bank file's portal). A switch saves the leaving bank's story flags,
 game-state bytes and resume point and its force's gold and storage into the campaign block, and enters the other bank
 at its resume point as a Continue of it would: its file, directory and swapped modules, its flags, its force (the
-controlled force +0x102) with its own gold and storage. 272 bytes of the layer's 416; X039 not used.
+controlled force +0x102) with its own gold and storage. 296 bytes (the all-in-one's relaxed layer 15,228 -> 15,524 of
+15,600); X039 not used.
 
 ### Tests
 
