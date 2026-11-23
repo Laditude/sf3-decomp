@@ -409,6 +409,10 @@ def set_opt_flags(options, scenario):
     # flags, so every stage's stamp says which boot it was built for
     if own_title_wanted(scenario) and '-DBANK_OWN_TITLE=1' not in OPT_FLAGS:
         OPT_FLAGS += ' -DBANK_OWN_TITLE=1'
+    # the all-in-one (BANKS_ALL): the Campaign select, S3's title opening it (X1OPMOV, the overlay's file id) and X002's
+    # new game following its choice (x002.c BANK_CHOICE_SCENE), in every stage's flags and stamps
+    if ALL and '-DOPT_CAMPAIGN_SELECT=1' not in OPT_FLAGS.split():
+        OPT_FLAGS += f' -DOPT_CAMPAIGN_SELECT=1 -DCAMPSEL_FILE={CAMPSEL_ID}'
 
 
 def own_title_wanted(scenario):
@@ -671,8 +675,9 @@ def layer(a):
         ids = ([f'-DBANK_FILE_{SCEN}={own}', '-DBANK_BOOT=%d' % SC['bank']] if 'standalone' in SC else
                [f'-DBANK_FILE_S3={BANK_S3_ID}', f'-DBANK_FILE_{SCEN}={BANK_S1_ID}', '-DBANK_SAVES=%d' % SC['bank']]
                + (['-DBANK_BOOT=%d' % SC['bank']] if own_title() else []))
-        if ALL:                                     # (the all-in-one: the root's bank files, S3's boot and saves)
+        if ALL:                                     # (the all-in-one: the root's bank files, S3's boot and saves; a save's
             ids = [f'-DBANK_FILE_{s}={ALL_BANK_FILE[b]}' for s, b in (('S3', 0), ('S1', 1), ('S2', 2))] + ['-DBANK_ALL=1']
+            ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_SAVE_UNIFIED=')]   # bank by its word or scenario)
         # the switches the layer itself reads (19 Nov 2026: per-bank battle numbering, OPT_BANK_BATTLES); none else
         ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_BANK_BATTLES=')]
         # (23 Nov 2026, SAVE_UNIFIED) S1 and S2 booting into their bank: the boot's game state gets the bank's own version
@@ -2216,16 +2221,21 @@ def all_dirs(rep):
     return out
 
 
+ALL_CHOICE_SCENE = 0x1F0                             # x002.c BANK_CHOICE_SCENE: a chosen bank b's new game goes to 0x1F0 + b
+
+
 def all_s3_bank(dirs):
-    """the all-in-one's S3 bank file (OUT_BANKS/_BANK0_ALL.BIN): S3's own tables (no rows, no map), its new-game portals
-    on 0x2B, one a scenario, each opened by the Campaign select's choice of that bank (banks.h BANK_PORTAL_CHOICE)"""
-    ptl = b''.join(struct.pack('>HBBHH', 0x2B, SCENARIOS[s]['bank'], 1 | 2, *dirs[s]['new_game']) for s in ALL_SCENARIOS)
+    """the all-in-one's S3 bank file (BANKS/bankfiles_all/_BANK0.BIN): S3's own tables (no rows, no map) and a new-game
+    portal a scenario: X002's new game goes to ALL_CHOICE_SCENE + bank when the Campaign select chose that bank (x002.c),
+    and the portal there runs the bank's new game (Scenario 3 chosen: 0x2B, S3's own opening, no portal)"""
+    ptl = b''.join(struct.pack('>HBBHH', ALL_CHOICE_SCENE + SCENARIOS[s]['bank'], SCENARIOS[s]['bank'], 1, *dirs[s]['new_game'])
+                   for s in ALL_SCENARIOS)
     head = bank_head(0, 0, (0, 0, 0, 0), HEAD + len(ptl), 0, 0, len(ptl) // 8, 0, portals=HEAD)
     p = os.path.join(BANKS, 'bankfiles_all', '_BANK0.BIN')
     os.makedirs(os.path.dirname(p), exist_ok=True)
     open(p, 'wb').write(head + ptl + bytes(pad_to(HEAD + len(ptl)) - HEAD - len(ptl)))
-    return p, ', '.join(f'0x2B with {s}\'s choice -> bank {SCENARIOS[s]["bank"]} scene {dirs[s]["new_game"][0]} entry '
-                        f'{dirs[s]["new_game"][1]} (its new game)' for s in ALL_SCENARIOS)
+    return p, ', '.join(f'{ALL_CHOICE_SCENE + SCENARIOS[s]["bank"]:#x} ({s} chosen) -> bank {SCENARIOS[s]["bank"]} scene '
+                        f'{dirs[s]["new_game"][0]} entry {dirs[s]["new_game"][1]} (its new game)' for s in ALL_SCENARIOS)
 
 
 def all_campsel(rep):
@@ -2254,7 +2264,7 @@ def all_s3_scenes(rep):
     out = os.path.join(BANKS, OPT_OUT, 'S3sw')
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)
-    flags = f'{OPT_FLAGS} -DOPT_CAMPAIGN_SELECT=1 -DCAMPSEL_FILE={CAMPSEL_ID}'
+    flags = OPT_FLAGS                                # (with the Campaign select's switch and file id: set_opt_flags)
     log = os.path.join(out, 'build.log')
     if run([sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'scenes.py'), 'build', '--disc', 'S3']
            + [n + '.BIN' for n in names], log, {'SCENES_OUT': out, 'SCENES_PACK': '1', 'SCENES_CACHE': CACHE,

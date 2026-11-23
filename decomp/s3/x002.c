@@ -9,6 +9,11 @@
  * campaign block: a single scenario's save needs none (the bank is its version word). */
 #include "sf3.h"
 #include "banks.h"
+#include "campsel.h"     /* OPT_CAMPAIGN_SELECT: the choice the new game follows (x002_new_game) */
+/* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
+ * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
+ * (tools/decomp/banks_build.py all_s3_bank) */
+#define BANK_CHOICE_SCENE   0x1F0
 
 /* 1ST */
 #define s1st_shl         CALLF(0x06020C6C, s32, (s32, s32))     /* r4 << r5 (the original compiler's shift helper) */
@@ -679,6 +684,12 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     x002_rare_init();
     r = CALLF(0x06078000, s32, (void))();
     *(s16 *)(GS + 16) = BANK_NEW_GAME_SCENE;        /* (banks.h: 0x2B, the PD Standalone's 14) */
+    /* (23 Nov 2026, the all-in-one Definitive: OPT_CAMPAIGN_SELECT with the layer) Scenario 1 or 2 chosen on the
+     * Campaign select (campsel.h CAMPSEL_CHOICE, 0x10 + the bank): the scene number BANK_CHOICE_SCENE + bank, past S3's
+     * rows, which S3's bank file holds a new-game portal for (that bank's new game); Scenario 3, or no choice: 0x2B */
+    if (OPT_CAMPAIGN_SELECT && OPT_SCENARIO_BANKS
+        && (u32)(MEM8(CAMPSEL_CHOICE) - (CAMPSEL_ACT_BANK + 1)) < BANK_COUNT - 1)
+        *(s16 *)(GS + 16) = BANK_CHOICE_SCENE + (MEM8(CAMPSEL_CHOICE) - CAMPSEL_ACT_BANK);
     *(s16 *)(GS + 18) = 4;
     if (OPT_SCENARIO_BANKS && BANK_LAYER_READY) bank_new_game_arm();   /* a bank's new-game portal may open */
     return r;

@@ -565,6 +565,12 @@ def save(a):
     # S3's scene 1 entry 2 goes on to the title (X1OPMOV, scene 0 entry 1): Start there (every 120 frames, as boot()),
     # then Gabriel's room, his lines, the file menu (Continue first with a record), the record
     loaded, menu, w = None, None, where(h)
+    # (23 Nov 2026) --campsel N: the all-in-one Definitive's title opens the Campaign select on Start; the cursor is moved
+    # N entries down from Scenario 1 and that scenario chosen (emu/campsel_nav.py), so Gabriel's file menu lists its files
+    nav = None
+    if a.campsel is not None:
+        from campsel_nav import CampselNav
+        nav = CampselNav(a.campsel)
     for f in range(20000):
         sc = (w[1], w[2]) if w else None
         if sc == (1, 2):                                     # Gabriel's goodnight lines: B
@@ -579,7 +585,8 @@ def save(a):
             b = ('START',) if sc[0] == 2 and f % 120 in range(60, 63) else ('B',) if f % 150 in range(100, 103) else ()
         else:
             b = ()
-        run(1, b)
+        if nav: h.buttons = nav.buttons(h, {PAD[x] for x in b}); h.run(1)
+        else: run(1, b)
         w = where(h)
         if w and w[0] not in NOT_S1 and w[1] == a.church:
             loaded = f; break
@@ -682,6 +689,8 @@ def main():
     ap.add_argument('--ref-only', action='store_true', help='battles: only the reference\'s runs (kept for the rounds)')
     ap.add_argument('--roster', action='store_true', help='battles: the 21 characters of S1 in force 1 (both sides)')
     ap.add_argument('--scenario', default='S1', choices=('S1', 'S2'), help='battles, summary: the bank\'s rows (S1, S2)')
+    ap.add_argument('--campsel', type=int, help='save: the all-in-one Definitive\'s Campaign select at the title, the cursor '
+                    'moved this many entries down from Scenario 1 before the choice (emu/campsel_nav.py)')
     a = ap.parse_args()
     if a.step == 'boot':
         a.image = a.args[0]; a.frames = a.frames or 30000
