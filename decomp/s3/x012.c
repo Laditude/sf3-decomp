@@ -3,7 +3,8 @@
  * the occupancy map, placement tables and deployment, the AI. 75 export slots (0x06070000 + 12 k; slot 5 is a data
  * word, the move-cost table 0x0607FF10). Exports by slot: docs/SCENE_API.md "X012". All 206 functions are here
  * (tools/decomp/hybrid.py builds them in place; 26 in the overflow area). Where the original reads stack slots it
- * never set, the C uses the stand-in 0x0607 (decomp/README.md, "Stack arguments and unset stack slots").
+ * never set, x012_ai_wander keeps the original's frame and reads the same words (STACK_DOWN below); magic still uses
+ * the stand-in 0x0607 (decomp/README.md, "Stack arguments and unset stack slots").
  *
  * Exports return what the original leaves in r0 (battle scenes and X007/X013 call them; see X002's note). */
 /* OPT_WIDE_MONSTER_IDS: three of the bank loader's steps are this module's HELPER functions (registry_monsters.h; x012_bank_load) */
@@ -80,6 +81,21 @@
 /* the range map: 64 x 64 bytes, 0xFF unreachable; the attribute map: 64 x 64 u16 (low nibble terrain, 0x80 blocked,
  * high byte height); the cost map: 64 x 64 u16 (0xFFFF unreachable) */
 #define CELL(x, y) ((s16)(y) * 64 + (s16)(x))
+
+/* Where the original reads stack it never wrote (x012_ai_wander's weights), what it reads is what 1ST's frame wait
+ * left there just before (the V-blank handler's CD pass), so the C must call at the original's depth relative to that
+ * wait (23 Nov 2026). The original pushes a call's stack arguments right before it, where GCC stores them in an area
+ * of its frame that every call shares (-maccumulate-outgoing-args, SH's default): these lower r15 by the original's
+ * pushes for the calls that follow. Each is a dynamic allocation (the size is hidden from GCC, which would otherwise
+ * fold it into the frame); STACK_DOWN's lasts until the function returns, STACK_DOWN_IN's until its block ends.
+ * STACK_AT(d): r15 at d below the r15 this function was called with (the original's frame and pushes there), by the
+ * frame pointer the allocation makes GCC keep (the static frame's bottom; nothing when that is lower already). */
+#define STACK_DOWN(n) do { u32 n_ = (n); __asm__("" : "+r"(n_)); \
+                           __asm__ volatile("" : : "r"(__builtin_alloca(n_)) : "memory"); } while (0)
+#define STACK_DOWN_IN(n, pad) u32 pad##_n = (n); __asm__("" : "+r"(pad##_n)); u8 pad[pad##_n]; \
+                              __asm__ volatile("" : : "r"(pad) : "memory")
+#define STACK_AT(d) do { s32 n_ = (u8 *)__builtin_frame_address(0) - ((u8 *)__builtin_dwarf_cfa() - (d)); \
+                         if (n_ > 0) __asm__ volatile("" : : "r"(__builtin_alloca(n_)) : "memory"); } while (0)
 
 u8 *x012_slot(s16 unit);
 u32 x012_field_u32(s32 unit, s32 off);
@@ -3219,6 +3235,8 @@ ORIG(0x060781CC) s32 x012_ai_follow_order(s16 unit, u16 *cost, u16 *attr, s16 *a
             }
         }
     }
+    STACK_AT(0x30);                             /* the original's frame (0x24) and wander's 3 pushed arguments: wander's
+                                                   weights 0x22C below x012_ai_choose's frame wait, as there */
     if ((s16)x012_ai_wander(unit, cost, attr, ctx, &xy[0], &xy[1], 1) != 1) return 0;
     x012_reset_pair(act, ctx);
     x012_path_to(unit, xy[0], xy[1], ctx, cost, attr);
@@ -3489,8 +3507,15 @@ ORIG(0x06077DA8) s32 x012_ai_choose(s16 unit, u16 *cost, u16 *attr, s16 *act, s1
     fn = *(s32 (***)(s32, u16 *, u16 *, s16 *, s16 *))(AI_CLASSES + cls * 8);
     n = *(s16 *)(AI_CLASSES + cls * 8 + 4);
     for (i = 0; i < n; i++) {
+        s32 r;
         s1st_frame_wait(1);
-        if ((s16)fn[i](unit, cost, attr, act, ctx) == 1) return 1;
+        {
+            STACK_DOWN_IN(4, pad);              /* the original pushes ctx: the strategy runs 4 below the frame wait's
+                                                   r15, as there (x012_ai_follow_order then calls wander at the
+                                                   original's depth below its own entry: STACK_AT) */
+            r = fn[i](unit, cost, attr, act, ctx);
+        }
+        if ((s16)r == 1) return 1;
     }
     return 0;
 }
@@ -3511,6 +3536,8 @@ ORIG(0x06070688) void x012_ai_set_points(s16 unit, u16 *cost, u16 *attr, s16 *ct
     } else if (x012_slot_flags(unit) & 0x10)
         t = x012_slot_param(unit);
     else if (!(x012_slot_flags(unit) & 4) || (s16)x012_ai_bit5(unit) || (t = x012_field_u8(unit, 47)) == 0xFF) {
+        STACK_DOWN(12);                         /* the original pushes wander's 3 stack arguments: its weights then lie
+                                                   0x204 below the frame wait's r15 above, as there */
         if ((s16)x012_ai_wander(unit, cost, attr, ctx, &xy[0], &xy[1], 0) == 1) {
             AI_POINT1[0] = xy[0];
             AI_POINT1[1] = xy[1];
@@ -4219,19 +4246,43 @@ ORIG(0x06074EC0) void x012_deploy_monsters(s16 k)
 
 /* a cell to wander to: none (0) for a unit with slot flag 1 or berserk (+0xA8), or without candidates (export 69 mode
  * 2). The candidates weighted by closeness in the unit's path costs (0x06073868): (0x240 - 4 cost) / 32, at least 0,
- * unreachable ones 0x0607; when no weight is above 0, 256 - cost / 64 for all. Each weight + 59 - the scene's hook
+ * unreachable ones unset (below); when no weight is above 0, 256 - cost / 64 for all. Each weight + 59 - the scene's hook
  * 39 rank (+32 for a side-7 candidate in mode 0), largest first (0x06077858). Mode 0: the first reachable one's cell.
  * Else each reachable one in turn (a frame's wait every 4th): a cell 1 to 3 from it (export 20), the partial path
  * there (export 29 into ctx) to its end, the unit's move range (export 52), the best cell there (export 20, no reach),
  * which must pass the mode's test (0x06079D34 with the mode param) or have slot flag 0x800 (else 0). The cell into
- * *xo, *yo: 1. The original leaves the weights of unreachable candidates unset and its weight test and sort read
- * the stack's stale words: in the captured calls 0x0607, the high half of an X012 address (so no recompute, and they
- * sort first and are passed over). The C uses 0x0607 */
+ * *xo, *yo: 1.
+ * The original leaves the weight of an unreachable candidate unset (0x060783EE branches over the store 0x0607844A)
+ * and its any-weight test (0x06078462), the adjustment (0x060784F4) and the sort read whatever word the stack holds
+ * there: the leftovers of what ran deeper before (in the user's battles mostly 1ST's CD pass from the V-blank handler
+ * during the frame wait before the call, ENGINE_NOTES "X012's move picker reads scores it never wrote"). A 0 there
+ * lets the any-weight test fall to the reachable ones, other values sort among them. The C keeps the original's frame
+ * (WanderFrame: its locals 0x1F8 below the caller's r15, the weights at the bottom) and writes no weight the original
+ * doesn't, so it reads the same stack words (23 Nov 2026; it wrote 0x0607 there before, which took the Base build's
+ * AI elsewhere on the user's states 17 and 21); its callers call it at the original's depth below the frame wait
+ * before (STACK_DOWN above). The C is 868 bytes: x012_ts_step (TURN_ORDER_STRIP) sits after 876 of the slot */
+typedef struct {                                     /* the original's frame: r8-r14 and pr pushed, then these */
+    s16 w[74];                                       /* +0x000 the weights */
+    s16 cands[74];                                   /* +0x094 */
+    s16 ok[74];                                      /* +0x128 reachable */
+    s16 c[2];                                        /* +0x1BC a cell */
+    u16 *cost, *attr;                                /* +0x1C0, +0x1C4: the original keeps its arguments and kind */
+    s16 *ctx;                                        /* +0x1C8  here; the C keeps them in registers and its own */
+    s32 mode, kind, unit;                            /* +0x1CC, +0x1D0, +0x1D4  spills (the code stays in 876) */
+} WanderFrame;
+#define WANDER_FRAME 0x1F8                           /* its locals' start below the caller's r15 */
 ORIG(0x060782DC) s32 x012_ai_wander(s16 unit, u16 *cost, u16 *attr, s16 *ctx, s16 *xo, s16 *yo, s16 mode)
 {
-    s16 w[74], cands[74], ok[74], c[2], n, i, j, any, y, v;
+    /* GCC places room right under the registers it saves (its own spills below it): the original's frame lies in
+     * it, and the calls below run under it. F is that frame, at the original's address whatever GCC's layout (the
+     * build's object code checked: room at r15 + 0x38, F at r15 + 0x58 of a 0x250-byte frame) */
+    u8 room[WANDER_FRAME];
+    WanderFrame *F = (WanderFrame *)((u8 *)__builtin_dwarf_cfa() - WANDER_FRAME);
+    s16 n, i, y, v, *p;
     s32 kind;
+    s16 *w = F->w, *cands = F->cands, *ok = F->ok, *c = F->c;
     u32 d;
+    __asm__ volatile("" : : "r"(room) : "memory");
     if (x012_slot_flags(unit) & 1) return 0;
     if (x012_field_s8(unit, 40)) return 0;
     n = x012_list_candidates(unit, cands, 2);
@@ -4240,19 +4291,17 @@ ORIG(0x060782DC) s32 x012_ai_wander(s16 unit, u16 *cost, u16 *attr, s16 *ctx, s1
     for (i = 0; i < n; i++) {
         y = x012_field_u8(cands[i], -2);
         d = (u16)x012_cost_at(x012_field_u8(cands[i], -4), y, cost);
-        if (d == 0xFFFF) {
-            ok[i] = 0;
-            w[i] = 0x0607;
-        } else {
+        if (d == 0xFFFF)
+            ok[i] = 0;                            /* its weight: whatever the stack holds there */
+        else {
             ok[i] = 1;
             v = 0x240 - d * 4;
             if (v < 0) v = 0;
             w[i] = v / 32;
         }
     }
-    for (i = any = 0; i < n; i++)
-        if (w[i]) any = 1;
-    if (!any)
+    for (i = 0; i < n && !w[i]; i++);              /* any weight not 0? (the original reads them all) */
+    if (i == n)
         for (i = 0; i < n; i++) {
             y = x012_field_u8(cands[i], -2);
             d = (u16)x012_cost_at(x012_field_u8(cands[i], -4), y, cost);
@@ -4278,9 +4327,9 @@ ORIG(0x060782DC) s32 x012_ai_wander(s16 unit, u16 *cost, u16 *attr, s16 *ctx, s1
         if (c[0] == -1) continue;
         x012_path_to_partial(unit, c[0], c[1], ctx, cost, attr);
         if (ctx[0] == -1) continue;
-        for (j = 0; ctx[j] != -1; j += 2) {
-            c[0] = ctx[j];
-            c[1] = ctx[j + 1];
+        for (p = ctx; *p != -1; p += 2) {
+            c[0] = p[0];
+            c[1] = p[1];
         }
         x012_unit_move_range(unit, cost, attr);
         x012_best_attack_cell(unit, c[0], c[1], 0, 0, &c[0], &c[1], cost, attr);
