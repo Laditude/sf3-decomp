@@ -31,10 +31,10 @@ folder.core.extensions.description	Capacity extensions (a bigger item list, a lo
 folder.core.extensions.name	Extensions
 folder.core.films.description	The games' films: each disc's opening film, its Sega logo film and its ending film. All are optional, and a film whose disc isn't linked is shown greyed out. The films are read from your own discs when the build runs.\n\nThe title plays one of the openings you ticked, picked at random each time, and the same for the Sega logos; with none ticked, none plays. In the Synchronology only Scenario 3's ending film plays.
 folder.core.films.name	Films
+folder.core.framework.description	What other mods are built on. A Framework item switches itself on when a chosen item needs it (as the Extensions do), and you can also tick it yourself, for the editors and the asset library. Off unless needed or ticked.
+folder.core.framework.name	Framework
 folder.core.name	Core
 folder.core.quality-of-life.description	Small changes that make the games nicer to play. Part of Core, but not locked: each is on by default and you can switch any of them off.
-folder.core.quality-of-life.ease-of-use.description	Changes that make the game easier in various ways, at the expense of balance. Unlike the rest of Quality of life they start off: tick the ones you want.
-folder.core.quality-of-life.ease-of-use.name	Ease of use
 folder.core.quality-of-life.name	Quality of life
 folder.core.translation.description	The English text and the engine changes it needs. Appears only when the translation patch folder is linked on the Discs tab. It is not a mod and has no mods of its own.
 folder.core.translation.name	Translation
@@ -45,10 +45,12 @@ folder.gaiden.name	Gaiden
 folder.mods.description	Mods of your own, and mods that fit no package. Empty for now.
 folder.mods.name	Mods
 folder.packages.description	Groups of mods that belong together.
-folder.packages.difficulty.description	Ways to make the games harder. All off unless you tick them.
-folder.packages.difficulty.name	Difficulty
+folder.packages.enemy-upgrades.description	Ways to make the enemies stronger: critical hits, special attacks and variants. All off unless you tick them.
+folder.packages.enemy-upgrades.name	Enemy Upgrades
 folder.packages.expanded-blacksmith.description	Everything about the blacksmith: what he does, the Silver Beak in Scenario 1, and the blacksmith at headquarters.
 folder.packages.expanded-blacksmith.name	Expanded Blacksmith
+folder.packages.headquarters.description	Services added to the headquarters (HQ).
+folder.packages.headquarters.name	Headquarters
 folder.packages.item-additions.description	Items added to the games, such as weapons that could only be had with cheat codes. A mod here that adds items makes the Extended item list (Core) switch itself on.
 folder.packages.item-additions.name	Item Additions
 folder.packages.name	Packages
@@ -64,14 +66,16 @@ folder.templates.description	Templates: starting points made by the project, eac
 folder.templates.name	Templates
 folder.tweaks.debug.description	The old debug buttons and the debug menu: testing tools, not for playing. Shown when "Show developer items" is on.
 folder.tweaks.debug.name	Debug
-folder.tweaks.description	Changes to how the game plays, rather than fixes or conveniences: weather, friendships, equipment, sound, graphics and the old debug buttons. All off unless you tick them.
+folder.tweaks.description	Changes to how the game plays, rather than fixes or conveniences: ease of use, difficulty, immersion, weather and graphics, and the old debug buttons. All off unless you tick them.
+folder.tweaks.difficulty.description	Ways to make the games harder. All off unless you tick them.
+folder.tweaks.difficulty.name	Difficulty
+folder.tweaks.ease-of-use.description	Changes that make the game easier to play, or let you play parts of it differently. All off unless you tick them.
+folder.tweaks.ease-of-use.name	Ease of Use
 folder.tweaks.graphics.description	How the game looks and starts on your screen.
 folder.tweaks.graphics.name	Graphics
-folder.tweaks.headquarters.description	Services added to the headquarters (HQ).
-folder.tweaks.headquarters.name	Headquarters
+folder.tweaks.immersion.description	Changes that make the games feel more consistent and alive. All off unless you tick them.
+folder.tweaks.immersion.name	Immersion
 folder.tweaks.name	Tweaks
-folder.tweaks.sound.description	Music and voices.
-folder.tweaks.sound.name	Sound
 game.campaign.challenge.info	Premium Disc battles...
 game.campaign.challenge.info_off	Challenge Battles aren't built yet.
 game.campaign.challenge.name	Challenge Battles
@@ -365,6 +369,21 @@ item.extended-characters.auto_when	a mod adds characters (more than the original
 item.extended-characters.changes	The character list, the friendship table and the save, past 60 characters
 item.extended-characters.description	A placeholder for the capacity extension that lets the force hold more than the original 60 characters, up to the 126 the engine allows. It turns itself on when a mod adds characters (a mod's adds_characters); you do not switch it.\n\nWhat it costs (memory, save size) is already shown in Your build, from the figures in docs/SAVE_FORMAT.md. The extension itself is not built yet.
 item.extended-characters.name	Extended character list
+item.extended-characters.setting.step.choice.100	Up to 100 characters
+item.extended-characters.setting.step.choice.120	Up to 120 characters
+item.extended-characters.setting.step.choice.126	Up to 126 characters (the engine maximum)
+item.extended-characters.setting.step.choice.80	Up to 80 characters
+item.extended-characters.setting.step.choice.auto	Automatic: the smallest step your content needs
+item.extended-characters.setting.step.help	Chosen from your content; pick a larger step only if a mod of your own needs it.
+item.extended-characters.setting.step.label	Step
+item.extended-characters.step.100.cost	Work RAM 17,600 bytes for the records (176 bytes a character; 10,560 at 60) and 4,950 for the friendship table; the save holds only the slots in use (93 bytes a slot); no new file. Unproven (planned).
+item.extended-characters.step.100.label	Up to 100 characters
+item.extended-characters.step.120.cost	Work RAM 21,120 bytes for the records (176 bytes a character; 10,560 at 60) and 7,140 for the friendship table; the save holds only the slots in use (93 bytes a slot); no new file. Unproven (planned).
+item.extended-characters.step.120.label	Up to 120 characters
+item.extended-characters.step.126.cost	Work RAM 22,176 bytes for the records (176 bytes a character; 10,560 at 60) and 7,875 for the friendship table; the save holds only the slots in use (93 bytes a slot); no new file. Unproven (planned).
+item.extended-characters.step.126.label	Up to 126 characters (the engine maximum)
+item.extended-characters.step.80.cost	Work RAM 14,080 bytes for the records (176 bytes a character; 10,560 at 60) and 3,160 for the friendship table; the save holds only the slots in use (93 bytes a slot); no new file. Unproven (planned).
+item.extended-characters.step.80.label	Up to 80 characters
 item.extended-characters.summary	The character list grows past the original 60, to fit the characters your mods add (placeholder).
 item.extended-items.auto_when	a campaign needs more than the 300 items Scenario 3 has, or a mod adds items
 item.extended-items.changes	The item list, shops and storage
@@ -399,10 +418,6 @@ item.film-ending-s1.name	Scenario 1 ending films
 item.film-ending-s1.summary	Scenario 1's ending clips from your Scenario 1 disc, shown in its ending. Not in the Synchronology, where only Scenario 3's ending film plays.
 item.film-ending-s3.name	Scenario 3 ending film
 item.film-ending-s3.summary	Scenario 3's ending film from your Scenario 3 disc. The one ending film the Synchronology plays.
-item.film-logo-s1.name	Scenario 1 Sega logo film
-item.film-logo-s1.summary	The Sega logo film from your Scenario 1 disc, played before the opening (not on the first start after power-on). With more than one ticked, one is picked at random each time.
-item.film-logo-s2.name	Scenario 2 Sega logo film
-item.film-logo-s2.summary	The Sega logo film from your Scenario 2 disc, played before the opening (not on the first start after power-on). With more than one ticked, one is picked at random each time.
 item.film-logo-s3.name	Scenario 3 Sega logo film
 item.film-logo-s3.summary	The Sega logo film from your Scenario 3 disc, played before the opening (not on the first start after power-on). With more than one ticked, one is picked at random each time.
 item.film-opening-s1.name	Scenario 1 opening film
@@ -538,18 +553,15 @@ item.leader-always-active-fix.description	S3's own force resize never benches th
 item.leader-always-active-fix.name	Leader always in the force
 item.leader-always-active-fix.notes	The rebuilt engine already works this way (Scenario 3's): its force resize never benches the leader or character 31, and the Reserves screen refuses the heroes (0, 0x14, 7) and Gracia, so Scenarios 1 and 2 built on it can't bench the leader. Nothing to turn on (checked 15 Nov 2026).
 item.leader-always-active-fix.summary	The force's leader can't be put in reserve in Scenarios 1 and 2.
-item.looping-music.description	The music continues from where it left off before a combat scene.
-item.looping-music.name	Looping Music
-item.looping-music.summary	The music continues from where it left off before a combat scene.
 item.magic-randomizer.description	Randomizes the magic that characters learn.
 item.magic-randomizer.name	Magic Randomizer
 item.magic-randomizer.summary	Randomizes the magic that characters learn.
 item.magic-range-display.description	On the battle map, the range of a caster's spells is shown in its own colour (a dark, muted red), next to the move and attack ranges.
 item.magic-range-display.name	Magic Range Display
 item.magic-range-display.summary	Shows how far a caster's spells reach, in a colour of its own.
-item.missing-weapons.description	Adds items that were removed from SF3 back in appropriate places.
-item.missing-weapons.name	Missing Weapons
-item.missing-weapons.summary	Adds items that were removed from SF3 back in appropriate places.
+item.missing-weapons.description	Adds items that were removed from SF3 back in appropriate places. Includes the weapons that were only reachable with cheat codes in Scenario 1 (such as the Moogie Arrow), which the former Cheat-only weapons item covered.
+item.missing-weapons.name	Unused Weapons
+item.missing-weapons.summary	Adds items that were removed from SF3 back in appropriate places. Includes the weapons that were only reachable with cheat codes in Scenario 1 (such as the Moogie Arrow), which the former Cheat-only weapons item covered.
 item.model-parts-pool-fix.description	When the 146-record pool of model parts is full, X014's x014_item_add (0x06098A24, with its X044 copy 0x0607CA74 and the same missing test in x014_parts_parse 0x060946D4) stores through a null record and clears the part's list. The fix stops adding parts when the pool is full. Not reached by the discs' own models; it matters for mods with bigger models.
 item.model-parts-pool-fix.name	Model parts pool full
 item.model-parts-pool-fix.summary	A combat model with more parts than the part pool holds no longer writes through an empty pointer.
@@ -557,6 +569,9 @@ item.model-texture-copy-fix.changes	A combat model whose textures pass 0x1C000 b
 item.model-texture-copy-fix.description	A combat model's unpacked textures over 0x1C000 bytes are copied in two parts, and the second part is copied from the start of the buffer instead of from 0x1C000 on (X014 0x06094A10). No model on the four discs is that big (the largest is exactly 0x1C000), so it never shows there; a mod with bigger models would need it.
 item.model-texture-copy-fix.name	Big combat model textures
 item.model-texture-copy-fix.summary	A combat model whose textures pass 0x1C000 bytes has its second part copied from the right place.
+item.new-attack-targetting.description	Adds new attack areas of effect - a 'Cleave' zone of 3x1, a 'Pierce' zone of 1x2, an improved 'Pierce' zone of 1x3, extended ranges for Artillery being to 4 and 5, with all permutations of maximums and minimums. Keep a chequered pattern as per the 2 range logic, not the 3 range logic which allows units to target and extra tile diagonally.
+item.new-attack-targetting.name	New Attack Targetting
+item.new-attack-targetting.summary	Adds new attack areas of effect - a 'Cleave' zone of 3x1, a 'Pierce' zone of 1x2, an improved 'Pierce' zone of 1x3, extended ranges for Artillery being to 4 and 5, with all permutations of maximums and minimums. Keep a chequered pattern as per the 2 range logic, not the 3 range logic which allows units to target and extra tile diagonally.
 item.new-opening-menu.changes	The menu after Start game on the opening menu
 item.new-opening-menu.description	Start game (Definitive and Enhanced) opens a list with a wide window at the top and a two-line window at the bottom that explains the highlighted choice:\n\nSynchronology: play through all scenarios in chronological order, switching perspectives as events unfold.\n\nScenario 1: plays as normal; Scenario 2 starts straight afterwards. Scenario 2: plays as normal; Scenario 3 starts straight afterwards. Scenario 3: plays as normal; afterwards you return to Remotest for bonus battles.\n\nGaiden Chapters: choose from the installed Gaiden campaigns (shown only when at least one Gaiden is installed).\n\nChallenge Battles: the Premium Disc's battles. You go to Remotest after the final battle; entering the Ruins of the Wise starts a Premium Disc battle, and when it is won you are taken back to the entrance, where entering again starts the next battle.\n\nOptions: a configuration menu whose settings are kept (in memory, or a small hidden save) for the choice you then make.\n\nExtras: the Premium Disc's bonus content: Gallery, Sound Test, Model Viewer, Sprite Viewer, Map Viewer, Item Catalogue.\n\nS1's intro stays the standard opening. The single-scenario Definitive Editions don't have this list: each boots to its own scenario's title.
 item.new-opening-menu.name	Campaign select
@@ -672,13 +687,13 @@ item.restored-friendships.changes	Friendships for elemental resistance\nFriendsh
 item.restored-friendships.description	Adds friendships for specific elemental resistance, HP regeneration, gold drop and XP bonus (more to come).
 item.restored-friendships.name	Restored Friendships
 item.restored-friendships.summary	Adds friendships for specific elemental resistance, HP regeneration, gold drop and XP bonus (more to come).
-item.retail-debug-mode.changes	The original's debug code stays in the build (it is left out otherwise)\nB, X and Z held on controller 2 in Gabriel's room switch debug mode on, as on the original disc\nNeeded for the Test Play tab's test copy
-item.retail-debug-mode.description	The original game has a hidden debug mode, left in by its developers. On the original disc, holding B, X and Z together on controller 2 in Gabriel's room switches it on, and it lasts until the console is reset.\n\nEvery build that changes the game (every template but Base) leaves that debug code out: it is never seen in normal play, and removing it makes room in the game engine for the bug fixes and quality-of-life changes. This Tweak keeps it, exactly as the original has it.\n\nWith the Tweak on and debug mode switched on, the game shows the developers' numbers and messages on screen, beeps while a battle loads, opens the developers' debug menu instead of the options window (warp to any scene, story flags, items, promotions, sound test), asks about the earlier scenarios at a new game, and gives the developers' button functions: in a battle, holding Z wins it, holding Y loses it; on the field, holding Z walks through walls. Holding X, Y and Z together pauses the game.\n\nThe Test Play tab's test copy (Jump to a battle or scene) uses this debug mode, so it needs this Tweak on.\n\nA tweak: off by default.
+item.retail-debug-mode.changes	The original's debug code stays in the build (it is left out otherwise)\nB, X and Z held on controller 1 or 2 in Gabriel's room switch debug mode on (the original disc reads controller 2 only)\nNeeded for the Test Play tab's test copy
+item.retail-debug-mode.description	The original game has a hidden debug mode, left in by its developers. On the original disc, holding B, X and Z together on controller 2 in Gabriel's room switches it on, and it lasts until the console is reset.\n\nEvery build that changes the game (every template but Base) leaves that debug code out: it is never seen in normal play, and removing it makes room in the game engine for the bug fixes and quality-of-life changes. This Tweak keeps it as the original has it, except that the B, X and Z combination also works on controller 1, so a single controller is enough.\n\nWith the Tweak on and debug mode switched on, the game shows the developers' numbers and messages on screen, beeps while a battle loads, opens the developers' debug menu instead of the options window (warp to any scene, story flags, items, promotions, sound test), asks about the earlier scenarios at a new game, and gives the developers' button functions: in a battle, holding Z wins it, holding Y loses it; on the field, holding Z walks through walls. Holding X, Y and Z together pauses the game.\n\nThe Test Play tab's test copy (Jump to a battle or scene) uses this debug mode, so it needs this Tweak on.\n\nA tweak: off by default.
 item.retail-debug-mode.name	Retail debug mode
-item.retail-debug-mode.summary	Keeps the original game's hidden debug mode in the build: hold B, X and Z on controller 2 in Gabriel's room to turn it on. For testers, not for playing.
-item.revised-soundtrack.description	The music allocation is changed.
+item.retail-debug-mode.summary	Keeps the original game's hidden debug mode in the build: hold B, X and Z on controller 1 or 2 in Gabriel's room to turn it on. For testers, not for playing.
+item.revised-soundtrack.description	The music allocation is changed. OFF by default.
 item.revised-soundtrack.name	Revised Soundtrack
-item.revised-soundtrack.summary	The music allocation is changed.
+item.revised-soundtrack.summary	The music allocation is changed. OFF by default.
 item.s1s2-combat-voices.changes	The monster numbers of Scenario 3 stop speaking in Scenario 1 and 2
 item.s1s2-combat-voices.description	In Scenario 3 four monsters (the White Dragon, Edmund, Marky and Produn) speak with a party member's voice and are drawn with that member's model. In Scenario 1 and 2 those monster numbers are other monsters. The scenario's own list applies: Scenario 2 only Produn; Scenario 1 only Spiriel, with her own voice; the other monsters of those numbers are silent. Scenario 3 and the Premium Disc are unchanged.
 item.s1s2-combat-voices.name	Combat voices of S1 and S2
@@ -691,6 +706,9 @@ item.save-list-faces-fix.changes	The save list's fifth column shows the right cl
 item.save-list-faces-fix.description	The save list's fifth column takes the class tier from the 5th and 9th members for the 13th and 14th (X032 0x0608ACDC), so a promoted member can show an unpromoted face or the reverse. The fix uses their own.
 item.save-list-faces-fix.name	Save list faces
 item.save-list-faces-fix.summary	The save list's fifth column shows the right class tier of face for the 13th and 14th members.
+item.scenario-1-hq-bookcase.description	Adds a bookcase to Synbios' HQ in the same place as later scenarios.
+item.scenario-1-hq-bookcase.name	Scenario 1 HQ bookcase added
+item.scenario-1-hq-bookcase.summary	Adds a bookcase to Synbios' HQ in the same place as later scenarios.
 item.single-weapon.description	Each character can only use one of their own weapon types, drawn at random when the build is made (the build's seed). The other types are blocked by a new check in the engine (equip menus, shops, the starting kit); nothing is added to the save.\n\nA character whose starting weapon is of another type starts with the cheapest weapon (by price) of the drawn type instead.\n\nThe drawn type is not shown in the game.\n\nOnly the character's own types for now (their combat models exist); any type in the game becomes an option once animations exist for every character and weapon.
 item.single-weapon.name	Single Weapon
 item.single-weapon.summary	Each character can only use one randomly chosen weapon type.
@@ -742,10 +760,10 @@ item.stat-cap-fix.changes	An unpromoted class's level-up gain that would pass a 
 item.stat-cap-fix.description	When a level-up gain would take an unpromoted character's stat past its cap (HP 999, others 250), the game adds only the excess (current + gain - cap) instead of what is left to the cap (cap - current), as the promoted rule does. So the stat lands short of the cap (245 + 8 gives 248, not 250) or, from closer in, above it (248 + 8 gives 254). X031 0x0604D038 and X033 0x06078874; BUGS_AND_FIXES section 1.\n\nNo character gets that close before promotion in the original, so it never shows there; mods that raise growth (Growth Randomizer, Class Randomizer) would hit it. This fix stops the stat at its cap.
 item.stat-cap-fix.name	Stat cap on level-up
 item.stat-cap-fix.summary	A level-up that would take a stat past its cap stops at the cap.
-item.stha-music.description	Adds the music from Shining the Holy Ark to the music library.
+item.stha-music.description	Adds the music from Shining the Holy Ark to the music library. Required by Revised Soundtrack.
 item.stha-music.name	StHA Music
 item.stha-music.notes	Needs a Shining the Holy Ark (USA) disc as an optional input. The builder's disc list is a fixed set (the four Shining Force III discs), so that optional disc is not wired in yet; it is recorded here until the disc list can take it.
-item.stha-music.summary	Adds the music from Shining the Holy Ark to the music library.
+item.stha-music.summary	Adds the music from Shining the Holy Ark to the music library. Required by Revised Soundtrack.
 item.storage-extension.auto_when	a chosen mod changes character data the save otherwise rebuilds
 item.storage-extension.changes	The save keeps the character data your mods change
 item.storage-extension.description	The unified save keeps only what play changes for each character; names, class data and the like come from the discs and are rebuilt when a save is loaded. A mod that changes them (a story event that renames someone, gives a character other resistances, weapon types or special attacks) needs them kept in the save instead. This turns itself on, group by group, for the mods you choose that say they change one; each group adds its bytes to the save, shown on the save bar. A save that keeps a group can only be loaded by a build that keeps it too.
@@ -834,8 +852,6 @@ item.tp-elbesem-orb-fix.changes	When no bag in the hand-over's list has room, Ka
 item.tp-elbesem-orb-fix.description	When the Elbesem Orb comes back and Kahn's bag is full, S1 puts the bound Orb (the one meant to stay in his hands) into storage, where it doesn't work (S1 X1RINJIN 0x0605E274).\n\nThis fix moves one of Kahn's items to storage instead and gives him the bound Orb as with a free slot, so the story goes on as it would have.\n\nIn the translation patcher a similar item is "Elbesem Orb Fix" (it puts a working Orb in storage instead); nothing is taken from it.
 item.tp-elbesem-orb-fix.name	Duplicate Orb
 item.tp-elbesem-orb-fix.summary	Kahn keeps the bound Elbesem Orb even when his bag is full.
-item.tp-gameshark-weapons.name	Cheat-only weapons obtainable
-item.tp-gameshark-weapons.summary	Weapons that were only reachable with cheat codes in Scenario 1 (such as the Moogie Arrow) can be found.
 item.tp-garosh-leveling-fix.description	Garosh's HP reduction is fixed and Hagane's MP curve is adjusted.\n\nGarosh (Scenario 3 and Premium Disc): the P2 HP growth entry 12 becomes 121. Hagane (Scenario 1 only): the P1 MP growth entry 26 becomes 36. The Hagane part is now moot, because every campaign uses Scenario 3's growth rows; it is kept here as a note.\n\nIn the translation patcher these are two items. "Garosh Leveling Fix": Garosh no longer loses stats at levels 20-29 after his final promotion (Scenarios 3 and Premium Disc). "Hagane MP Curve Fix": Hagane gains the MP he should at levels 21-30 (Scenario 1).
 item.tp-garosh-leveling-fix.name	Growth Curves
 item.tp-garosh-leveling-fix.summary	Garosh's HP reduction is fixed and Hagane's MP curve is adjusted.
@@ -957,6 +973,21 @@ item.tweak-walk-through-walls.changes	Z on the field: the leader ignores walls a
 item.tweak-walk-through-walls.description	The original game's debug function. While you hold Z on a town or dungeon map, the leader no longer stops at walls or objects.\n\nButton: Z, held, on the field (controller 1).
 item.tweak-walk-through-walls.name	Walk through walls (hold Z)
 item.tweak-walk-through-walls.summary	Hold Z on the field and the leader walks through walls and objects.
+item.unbroken-music-battle.description	The map music doesn't stop when a battle scene is initiated, and continues unbroken while the battle audio doesn't play.
+item.unbroken-music-battle.name	Continues through battle
+item.unbroken-music-battle.summary	The map music doesn't stop when a battle scene is initiated, and continues unbroken while the battle audio doesn't play.
+item.unbroken-music.description	The music continues from where it left off before a combat scene.
+item.unbroken-music.name	Unbroken Music
+item.unbroken-music.setting.continue_towns.help	The map music doesn't stop when entering a town zone or interior with different standard music (e.g. Blacksmith, Church, HQ). Bunched here: one config setting for each.
+item.unbroken-music.setting.continue_towns.label	Continues in towns (HQ/Blacksmith/Pub/Church)
+item.unbroken-music.setting.volume.choice.0	0 %
+item.unbroken-music.setting.volume.choice.100	100 %
+item.unbroken-music.setting.volume.choice.25	25 %
+item.unbroken-music.setting.volume.choice.50	50 %
+item.unbroken-music.setting.volume.choice.75	75 %
+item.unbroken-music.setting.volume.help	Offers 0/25/50/75/100.
+item.unbroken-music.setting.volume.label	Volume adjustment
+item.unbroken-music.summary	The music continues from where it left off before a combat scene.
 item.unification-decisions.description	A placeholder that points to docs/UNIFICATION.md, where the unified tables and the points still to decide are written down. It changes nothing in the build. Decisions made there will become items in this group.
 item.unification-decisions.name	Unification decisions
 item.unification-decisions.summary	The open decisions about bringing the four discs onto one engine: see docs/UNIFICATION.md (placeholder).
@@ -972,9 +1003,9 @@ item.voice-timing-fix.changes	The Dark Priest's combat voice lines hold the scen
 item.voice-timing-fix.description	A combat voice's second number (the scene hold) is read from the next clip's row for models 0x208D and 0x208F, the Dark Priest's (X045 0x060A01B0): the scene pauses 5 and 17 frames longer after those lines in battles 327 and 328 (and the PD's P06). The fix reads the clip's own row; timing only, nothing audible.
 item.voice-timing-fix.name	Voice lines move on on time
 item.voice-timing-fix.summary	The Dark Priest's combat voice lines hold the scene for their own length.
-item.weapon-rank.description	Shows the Weapon Rank of the equipped weapon type in its description, as Name (Attack Rank/Magic Rank).
+item.weapon-rank.description	Shows the ranks of the equipped weapon type in its description, as Name (Attack Rank/Magic Rank).
 item.weapon-rank.name	Weapon Rank
-item.weapon-rank.summary	Shows the rank of the equipped weapon type in its description.
+item.weapon-rank.summary	Shows the ranks of the equipped weapon type in its description.
 item.weapon-xp.description	Shows the Weapon XP of the equipped weapon type on the status screen.
 item.weapon-xp.name	Weapon XP
 item.weapon-xp.summary	Shows the Weapon XP of the equipped weapon type on the status screen.
@@ -1293,6 +1324,7 @@ msg.plan.specials_past_255_none	None: the specials block goes on the disc empty.
 msg.plan.specials_past_255_unknown	Shown once the data tables have been made from your discs.
 msg.plan.step_at	step {step}: {why}
 msg.plan.step_battles	{names} add {n} new battles (the numbering holds {free} without this step)
+msg.plan.step_characters	{names} add {n} characters to the original 60
 msg.plan.step_flag_gaidens	{names} adds a Gaiden, which needs a bank of its own
 msg.plan.step_flag_rounds	{names} needs the rounds record kept per scenario
 msg.plan.step_needs_the_cartridge	{names} is built at a step that needs the 4 MB RAM cartridge, which this target does not have.

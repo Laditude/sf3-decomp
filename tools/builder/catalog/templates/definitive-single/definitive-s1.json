@@ -29,7 +29,6 @@
   "includes": [],
   "defaults": [
     "film-opening-s1",
-    "film-logo-s1",
     "film-ending-s1"
   ],
   "recipe": "definitive-s1",

@@ -76,7 +76,7 @@ class Host:
         self.options = dict(DEFAULT_OPTIONS, **(options or {}))
         self._opt_bufs = {}
         self._system = C.c_char_p(system.encode()); self._saves = C.c_char_p(saves.encode())
-        self.pixfmt = 0; self.frame = None; self.size = (0, 0); self.buttons = set(); self.verbose = verbose
+        self.pixfmt = 0; self.frame = None; self.size = (0, 0); self.buttons = set(); self.buttons2 = set(); self.verbose = verbose
         if audio: a1, ab = AUDIO(self._sample), AUDIO_BATCH(self._batch)
         else: a1, ab = AUDIO(lambda l, r: None), AUDIO_BATCH(lambda p, n: n)
         self._cbs = [ENV(self._env), VIDEO(self._video), a1, ab, POLL(lambda: None), INPUT(self._input), LOG(self._log)]
@@ -143,6 +143,8 @@ class Host:
     def _input(self, port, device, index, id_):
         if port == 0 and device == 1:     # RETRO_DEVICE_JOYPAD
             return 1 if id_ in self.buttons else 0
+        if port == 1 and device == 1:     # the second controller (buttons2; 23 Nov 2026, the pad 2 code of Gabriel's room)
+            return 1 if id_ in self.buttons2 else 0
         return 0
 
     # ---- control --------------------------------------------------------------------------

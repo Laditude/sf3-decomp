@@ -1,0 +1,8 @@
+{
+  "format": 2,
+  "id": "rename-characters",
+  "kind": "mod",
+  "status": "planned",
+  "order": 20,
+  "x-open": "Planned behaviour (the user, 23 Nov 2026): more of a builder option than a tweak: it opens a window in the builder with a list of the characters and lets the player rename them there. Not built yet; the item stays in Core > Framework."
+}

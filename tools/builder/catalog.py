@@ -57,7 +57,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials',
-          'keeps_fields',
+          'keeps_fields', 'component_of', 'default_off',
           'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
@@ -166,7 +166,7 @@ class Catalog:
                                                              'developer': bool(meta.get('developer')),
                                                              'collapsed': bool(meta.get('collapsed')),
                                                              'locked': lock_state(self.folders, ch['path'])[0], 'optional_core': lock_state(self.folders, ch['path'])[1],
-                                                             'section': bool(meta.get('section')), 'package': bool(meta.get('package')),
+                                                             'framework': bool(meta.get('framework')), 'section': bool(meta.get('section')), 'package': bool(meta.get('package')),
                                                              'load_order': load.get(name, 0) if top else 0,
                                                              'children': out(ch)}))
             items = sorted(node['items'], key=lambda m: (m['kind'] != 'template', m.get('order', 50), m['name'].lower()))
@@ -315,10 +315,14 @@ def load():
             m['category'] = ['Mods'] + m['category']
     for m in items.values():                # Core: in a locked folder (always on; the player can't switch it off)
         m['core'], m['optional_core'] = lock_state(folders, m['category'])
+        if m.get('default_off'): m['core'], m['optional_core'] = False, False       # an ordinary choice, off until ticked
+        m['framework'] = any(folders.get(tuple(m['category'][:i + 1]), {}).get('framework') for i in range(len(m['category'])))
         m['extension'] = bool(m.get('auto'))
         m['section'] = m['category'][0] if m['category'] else ''
         m['_sort'] = tuple(folders.get(tuple(m['category'][:i + 1]), {}).get('order', 50) for i in range(len(m['category']))) + (m.get('order', 50),)
     for m in items.values():                # references between items
+        if m.get('component_of') and m['component_of'] not in items:
+            problems.append(f'{m["_file"]}: component_of names {m["component_of"]}, which is not in the catalog')
         for key in ('requires', 'conflicts', 'includes', 'defaults', 'excludes', 'needs_extensions'):
             for x in m.get(key, []):
                 if x not in items: problems.append(f'{m["_file"]}: {key} names {x}, which isn\'t in the catalog')
@@ -341,6 +345,8 @@ def load():
             problems.append(f'{m["_file"]}: its top folder {top[0]} is not a section (folder.json "section": true)')
         if m['extension'] and not m['core']:
             problems.append(f'{m["_file"]}: an Extension (it has "auto") belongs in Core')
+        if m['framework'] and (m['category'][0] != 'Core' or m['extension'] or m['core']):
+            problems.append(f'{m["_file"]}: a Framework item belongs in the Framework folder (unlocked, no "auto")')
     for m in items.values():
         for x in (m.get('setting_ranges') or {}):
             if x not in items: problems.append(f'{m["_file"]}: setting_ranges names {x}, which is not in the catalog')
@@ -445,6 +451,12 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
     # still shown when its needs_linked isn't linked, greyed out and not selectable, instead of left out
     if 'shown_unlinked' in m and (not is_mod or not isinstance(m['shown_unlinked'], bool) or 'needs_linked' not in m):
         e.append('shown_unlinked: true or false, on a mod with needs_linked')
+    # (23 Nov 2026, the user's catalog restructure) component_of: the id of the item this one is a part of (shown beneath it);
+    # default_off: an item of Core's quality of life that is off until the player ticks it (revised-soundtrack, hq-bestiary)
+    if 'component_of' in m and (not is_mod or not isinstance(m['component_of'], str) or not ID_RE.fullmatch(m['component_of'])):
+        e.append('component_of: the id of the item this one is a component of')
+    if 'default_off' in m and (not is_mod or not isinstance(m['default_off'], bool)):
+        e.append('default_off: true or false, on a mod')
     if 'multi_campaign' in m and (not is_mod or not isinstance(m['multi_campaign'], bool)):
         e.append('multi_campaign: true or false, on a mod')
     if 'default' in m and (not is_template(m) or not isinstance(m['default'], bool)):
@@ -831,7 +843,7 @@ def core_for(cat, template, unavailable, linked, optional=False):
     life): on by default, the player can switch each off"""
     if template['accepts'] == 'none': return []
     return [m['id'] for m in sorted(cat.items.values(), key=lambda m: m['_sort'])
-            if m['kind'] == 'mod' and m['optional_core' if optional else 'core'] and not m['extension'] and not m['built_in'] and m['id'] not in unavailable
+            if m['kind'] == 'mod' and m['optional_core' if optional else 'core'] and not m['extension'] and not m.get('framework') and not m['built_in'] and m['id'] not in unavailable
             and m['id'] not in template['includes'] and (not m.get('needs_linked') or m['needs_linked'] in linked)]
 
 
@@ -848,6 +860,7 @@ def _names(ms):
     return n[0] if len(n) == 1 else ', '.join(n[:-1]) + _and() + n[-1] if len(n) <= 3 else wording.t('msg.plan.names_and_count_more', names=', '.join(n[:2]), count=len(n) - 2)
 
 
+STEP_COUNT = {'specials': 'adds_specials', 'characters': 'adds_characters'}      # what an Extension's steps count (else adds_battles)
 STEP_FLAG_TEXT = {'gaidens': wording.key('msg.plan.step_flag_gaidens'), 'rounds': wording.key('msg.plan.step_flag_rounds')}
 
 
@@ -860,7 +873,7 @@ def extension_step(x, mods):
     new battles, and says in `adds` which flags it needs. The last step when none is enough"""
     a, steps = x.get('auto') or {}, x.get('steps') or []
     others = [m for m in mods if m['id'] != x['id']]
-    count = 'adds_specials' if a.get('adds') == 'specials' else 'adds_battles'      # what the steps count: new specials past 255, or new battles
+    count = STEP_COUNT.get(a.get('adds'), 'adds_battles')      # what the steps count: new specials past 255, characters past the original 60, or new battles
     total = sum(m[count] for m in others)
     flags = {f for f in a.get('flags', []) if any(f in m['adds'] for m in others)}
     why = []
@@ -870,6 +883,7 @@ def extension_step(x, mods):
     if total > a.get('free', 0):
         who = [m for m in others if m[count]]
         if count == 'adds_specials': why.append(wording.t('msg.plan.step_specials', names=_names(who), n=total))
+        elif count == 'adds_characters': why.append(wording.t('msg.plan.step_characters', names=_names(who), n=total))
         else: why.append(wording.t('msg.plan.step_battles', names=_names(who), n=total, free=a.get('free', 0)))
     if not why: return None, []
     for st in steps:
@@ -913,7 +927,7 @@ def extension_steps(cat, on, picks=None):
         pick = (picks or {}).get(x['id']) if (picks or {}).get(x['id']) in ids else 'auto'
         need = ids.index(st['id']) if st and why else -1
         eff = max(need, ids.index(pick) if pick != 'auto' else -1)
-        count = 'adds_specials' if (x.get('auto') or {}).get('adds') == 'specials' else 'adds_battles'
+        count = STEP_COUNT.get((x.get('auto') or {}).get('adds'), 'adds_battles')
         total = sum(m[count] for m in mods if m['id'] != x['id'])
         out[x['id']] = {'count': total, 'over': total > max(t.get('fits', 0) for t in x['steps']), 'needed': ids[need] if need >= 0 else None, 'picked': pick, 'effective': ids[eff] if eff >= 0 else None,
                         'why': _and().join(why), 'cartridge': bool(eff >= 0 and x['steps'][eff].get('cartridge')),
@@ -950,6 +964,33 @@ def auto_extensions(cat, on, unavailable, picks=None):
             blocked.append((x['id'], why)); continue
         on.append(x['id']); got.append((x['id'], why))
     return got, blocked
+
+
+def frameworks_of(cat):
+    return sorted((m for m in cat.items.values() if m.get('framework')), key=lambda m: m['_sort'])
+
+
+def auto_frameworks(cat, on, unavailable):
+    """(23 Nov 2026, the user: "'Framework' types should follow Extensions behaviour and automatically enable if required by
+    a mod, but also be available for people who are using the editors as part of the asset library") the Framework items
+    (Core > Framework) the items ON need: a Framework item that an item on names in `requires` (or `needs_extensions`) is
+    turned on, and what it requires in turn, until nothing new is needed. Any Framework item can also be ticked by hand
+    (nothing needs it then). Returns ([(id, why)] turned on, [(id, why)] the template can't take); WHY as extension_reason
+    gives it: (a sentence, the reason)"""
+    on, got, blocked = list(on), [], []
+    fw = frameworks_of(cat)
+    while True:
+        new = False
+        for x in fw:
+            if x['id'] in on or any(b == x['id'] for b, _ in blocked): continue
+            wants = [cat.items[i] for i in on if x['id'] in cat.items[i]['requires'] or x['id'] in cat.items[i]['needs_extensions']]
+            if not wants: continue
+            reason = wording.t('msg.plan.names_needs_it_one' if len(wants) == 1 else 'msg.plan.names_need_it', names=_names(wants))
+            why = (wording.t('msg.plan.name_is_needed_reason', name=x['name'], reason=reason), reason)
+            new = True
+            if x['id'] in unavailable: blocked.append((x['id'], why))
+            else: on.append(x['id']); got.append((x['id'], why))
+        if not new: return got, blocked
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1172,6 +1213,15 @@ def plan(cat, sel, env):
             issues.append({'level': 'info', 'text': wording.t('msg.plan.name_keeps_the_original_game_so', name=template["name"], ignored_note=wording.t('msg.plan.the_mod_you_ticked_isn_t') if len(ignored) == 1 else
                                                        wording.t('msg.plan.the_count_mods_you_ticked_aren', count=len(ignored)))})
     on = locked + optional_on + [i for i in asked if i not in locked]
+    auto = {}
+    # Framework items (Core > Framework): on automatically when a chosen item requires one, as the Extensions are
+    fw_got, fw_blocked = auto_frameworks(cat, on, unavailable)
+    for xid, why in fw_blocked:
+        x = cat.items[xid]
+        issues.append({'level': 'bad', 'item': xid,
+                       'text': wording.t('msg.plan.name_is_needed_why_but_name', name=x['name'], why=why[1], template=template['name'])})
+    for xid, why in fw_got:
+        on.append(xid); locked.append(xid); auto[xid] = wording.t('msg.plan.on_because_why', why=why[1])
     # (17 Nov 2026) Core's unlocked items are on by default; one whose requirement isn't chosen is off by itself, with the
     # reason (Bestiary Trackers without the HQ Bestiary, a Tweak off by default), instead of a problem that blocks every
     # default plan. It is back on as soon as the requirement is chosen (unless the player switched it off)
@@ -1180,7 +1230,6 @@ def plan(cat, sel, env):
     on = [i for i in on if i not in unmet]
     optional_on = [i for i in optional_on if i not in unmet]
     # Extensions: on automatically, exactly the ones the chosen mods need, each with its reason
-    auto = {}
     picks = {x: ((sel.get('settings') or {}).get(x) or {}).get('step') for x, m in cat.items.items() if m['steps']}     # the step the player picked
     got, blocked = auto_extensions(cat, on, unavailable, picks)
     for xid, why in blocked:
@@ -1490,6 +1539,7 @@ def default_on(cat, template):
     optional = core_for(cat, template, un, links, optional=True)
     core = core_for(cat, template, un, links) + optional
     on = list(dict.fromkeys(i for i in list(template['includes']) + list(template['defaults']) + core if i in cat.items))
+    on += [x for x, _ in auto_frameworks(cat, on, un)[0]]       # (23 Nov 2026) the Framework items the items on require
     unmet = unmet_optional(cat, on, optional)                    # (17 Nov 2026: as plan(): off by themselves)
     on = [i for i in on if i not in unmet]
     return on + [x for x, _ in auto_extensions(cat, on, un)[0]]

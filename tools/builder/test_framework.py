@@ -1,0 +1,41 @@
+"""Tests for the Framework group (Core > Framework: switches on when a chosen item requires it, as the Extensions do, and
+can be ticked by hand) and the extended-characters steps. python -I tools/builder/test_framework.py (prints OK)
+The user, 23 Nov 2026: "'Framework' types should follow Extensions behaviour and automatically enable if required by a mod,
+but also be available for people who are using the editors as part of the asset library."; characters steps 80 / 100 / 120."""
+import os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import catalog
+
+cat = catalog.load()
+assert not cat.problems, cat.problems
+fw = {i for i, m in cat.items.items() if m.get('framework')}
+assert fw == {'rename-characters', 'restored-friendships', 'stha-music', 'new-attack-targetting'}, fw
+for i in fw:
+    m = cat.items[i]
+    assert m['category'][:2] == ['Core', 'Framework'] and not m['core'] and not m['optional_core'] and not m['extension'], i
+env = {'discs': {}, 'patch': {}, 'recipes': {}, 'layouts': {}}
+rs = cat.items['revised-soundtrack']
+assert rs['requires'] == ['stha-music'] and rs['default_off'] and not rs['optional_core'], 'off by default, needs StHA Music'
+
+on = catalog.default_on(cat, cat.items['definitive'])
+assert not fw & set(on) and 'revised-soundtrack' not in on and 'hq-bestiary' not in on, 'Framework and the default-off items start off'
+
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
+assert not fw & set(p['on']), 'nothing needs a Framework item: all off'
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['revised-soundtrack']}, env)
+assert 'stha-music' in p['on'] and 'stha-music' in p['auto'] and 'revised-soundtrack' in p['on'], 'a chosen item brings the Framework item it requires'
+assert not [i for i in p['issues'] if i['level'] == 'bad' and i.get('item') in ('revised-soundtrack', 'stha-music')], p['issues']
+assert 'Revised Soundtrack' in p['auto']['stha-music'], p['auto']['stha-music']
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['stha-music']}, env)
+assert 'stha-music' in p['on'] and 'stha-music' not in p['auto'] and 'revised-soundtrack' not in p['on'], 'ticked by hand: on, nothing else follows'
+
+# the characters steps
+ec = cat.items['extended-characters']
+assert [s['id'] for s in ec['steps']] == ['80', '100', '120', '126'] and [s['fits'] for s in ec['steps']] == [20, 40, 60, 66]
+ex = cat.items['example-extra-character']
+assert catalog.extension_step(ec, [])[0] is None and catalog.extension_step(ec, [ex])[0]['id'] == '80'
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['example-extra-character']}, env)
+assert 'extended-characters' in p['on'] and p['extension_steps']['extended-characters']['effective'] == '80', p.get('extension_steps')
+print('OK')

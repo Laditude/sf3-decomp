@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "tp-haggle-items-become-deals",
+  "kind": "mod",
+  "status": "planned",
+  "order": 50,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-reference": {
+    "translation_patcher_item": "Haggle Items Become Deals",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  },
+  "x-open": "REDUNDANT (23 Nov 2026, the user: \"This is automatic behaviour in the default game as far as I'm aware\"; checked in the code): in the original S3 X023, x023_offer (0x0607A004, decomp/s3/x023.c) calls x002_deal_add(item) on every refusal (the question answered no, no member taking it, gold short), so a refused haggled item already goes into the deals (docs/SHOPS_DESIGN.md 1.3, ENGINE_NOTES 'The offer on leaving'). The Definitive S1 / S2 run S3's X023, so they do it too; the original S1 / S2 X023 were not traced. Kept, not deleted, until the user decides."
+}

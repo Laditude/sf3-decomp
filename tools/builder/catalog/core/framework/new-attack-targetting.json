@@ -1,0 +1,17 @@
+{
+  "format": 2,
+  "id": "new-attack-targetting",
+  "kind": "mod",
+  "status": "planned",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Combat",
+  "x-decided": "23 Nov 2026 (the user, the mods sheet): a Framework item (Core > Framework), planned: the Cleave 3x1, Pierce 1x2 / 1x3 areas and Artillery ranges 4 and 5 with all permutations of maximums and minimums, on the chequered 2-range pattern (not the 3-range logic that lets units target an extra diagonal tile)."
+}

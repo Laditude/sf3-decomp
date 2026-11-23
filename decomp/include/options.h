@@ -808,6 +808,17 @@
 #define OPT_STRIP_DEBUG 0
 #endif
 
+/* The retail debug code's pad 2 code B + X + Z in Gabriel's room also read on pad 1 (the user, 23 Nov 2026, the mods sheet,
+ * Retail debug mode: "Have the controller combination work for controller 1 since it's an enabled option so the controller 2
+ * barrier is unneccessary"). The builder sets it with the Tweak (catalog tweaks/ease-of-use/retail-debug-mode.json "switches"),
+ * which also leaves STRIP_DEBUG off. The task (lib_xdisc.c sc_dream_0605E3D8's copy: X1DREAM of S3 0x0605E3D8, S1 0x0605E3E0,
+ * S2 0x0605E3D8, PD 0x0605E3D8; PD X1BTLPRE 0x0605E280, X1F3BKUP 0x0605E3B0) is replaced by the scene C's function that tests
+ * pad 1's held word 0x060214AC for 0x150 as well. The task is still only registered while 0x06023A10 is set (X032's file list
+ * finds the "Secret File"), as in the original. Off: the library's function, token for token */
+#ifndef OPT_DEBUG_PAD1
+#define OPT_DEBUG_PAD1 0
+#endif
+
 /* The films (the builder's Films section, below Bug fixes; the user, 20 Nov 2026: "we will need to have the FMVs as
  * their own section underneath Bugfixes in the builder, all optional ..., with the opening randomly choosing from any
  * opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played during

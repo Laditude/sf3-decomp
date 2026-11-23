@@ -1,0 +1,46 @@
+{
+  "format": 2,
+  "id": "unbroken-music",
+  "kind": "mod",
+  "status": "planned",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Sound",
+  "settings": [
+    {
+      "id": "continue_towns",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "id": "volume",
+      "type": "choice",
+      "default": "50",
+      "choices": [
+        {
+          "value": "0"
+        },
+        {
+          "value": "25"
+        },
+        {
+          "value": "50"
+        },
+        {
+          "value": "75"
+        },
+        {
+          "value": "100"
+        }
+      ]
+    }
+  ],
+  "x-decided": "23 Nov 2026 (the user, the mods sheet): renamed from Looping Music; a component 'Continues through battle' (unbroken-music-battle) and the settings 'Continues in towns (HQ/Blacksmith/Pub/Church)' (one config setting for each place, bunched in one entry here) and 'Volume adjustment' (0/25/50/75/100, default 50)."
+}
