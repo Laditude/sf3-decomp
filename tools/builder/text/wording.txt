@@ -915,6 +915,10 @@ item.tweak-walk-through-walls.summary	Hold Z on the field and the leader walks t
 item.unification-decisions.description	A placeholder that points to docs/UNIFICATION.md, where the unified tables and the points still to decide are written down. It changes nothing in the build. Decisions made there will become items in this group.
 item.unification-decisions.name	Unification decisions
 item.unification-decisions.summary	The open decisions about bringing the four discs onto one engine: see docs/UNIFICATION.md (placeholder).
+item.unified-save.changes	Saves take 336 blocks of internal memory instead of 421
+item.unified-save.description	One save layout for every Definitive build: the game data as Scenario 3 keeps it, and for each of the 60 characters only what play changes (93 of 176 bytes); names, class data and stats that come from the discs are rebuilt when the save is loaded. 19,452 bytes (336 blocks) instead of 24,344 (421). Under construction: not yet in any build.
+item.unified-save.name	Unified save
+item.unified-save.summary	Every Definitive save in one compact layout, each scenario keeping its own save word.
 item.unpromoted-classes.changes	Unpromoted stats, art and other data for characters who join already promoted
 item.unpromoted-classes.description	Adds the unpromoted stats, art and other data for characters who join already promoted, or a place to add that data.
 item.unpromoted-classes.name	Unpromoted Classes

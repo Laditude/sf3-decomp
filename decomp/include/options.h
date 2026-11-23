@@ -400,6 +400,17 @@
 #define OPT_FIX_SAVE_DIR_ROOM 0
 #endif
 
+/* The unified Definitive save (docs/SAVE_FORMAT.md section 11; decomp/include/save_unified.h; the user, 23 Nov 2026, rounds
+ * 21-23): every Definitive save in one layout, each scenario keeping its word, compacted: S3's first 0x35D8 bytes, each
+ * character's kept and battle bytes (93 of 176), a mark and the heroes' names; 19,452 bytes. X002 0x0602B1D4
+ * (x002_save_data) takes S3's layout for 0xF31x and 0xF32x too; X032 (S3's and the PD's) packs after X002's save
+ * (su_save, a HELPER), unpacks and rebuilds the left-out bytes on load (su_load), lists the file's leader and members
+ * from it, writes it at its size, and refuses original S1 and S2 files until the conversions are built. In no preset yet
+ * (stage b of SAVE_FORMAT 11.7) */
+#ifndef OPT_SAVE_UNIFIED
+#define OPT_SAVE_UNIFIED 0
+#endif
+
 /* X008 0x0605A1F0 (x008_list_cursor) and its copies X023 0x06078AB0, X024 0x0028C32C, X027 0x06078A98: the four-icon
  * cursor reset the icon records by the cursor's k, not the loop's i (the icon under the cursor three times, the others
  * never); with the option each other icon. No caller on the discs. Catalog four-icon-cursor-fix */

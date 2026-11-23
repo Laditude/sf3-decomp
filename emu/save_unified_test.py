@@ -1,0 +1,232 @@
+"""The unified Definitive save (OPT_SAVE_UNIFIED, decomp/include/save_unified.h) on the user's real S3 saves, in sh2emu
+(funcdiff's Runner) on the battle state b10.state5 with the switch-on builds of X002, X032 and X039 put over it:
+  save  each save's regions planted in RAM as X002's load leaves them (the original's verbatim load), su_save (X039)
+        run into X032's buffer: the buffer against tools/save_unified.py's pack of the same save (the records' 93 bytes,
+        the mark, the names) and against RAM (S3's first 0x35D8 bytes, as X002's save copies them);
+  load  the unified file in the buffer, the character records cleared, su_load run (X033's file read by a stub that
+        writes S3's X033 from the offset asked; the text's names by X003's decoder in the state): the 60 records in RAM
+        against the save's own (what the original's load leaves), every other region too;
+  list  x032_list (X032 0x06088544) over one file: the switch-off build on the original S3 file against the switch-on
+        build on its unified file (the library's directory read and the file read stubbed): the list records;
+  write x032_save_write (0x06088B30) of the switch-on build on the unified file: the size and the directory comment.
+Needs the builds (python -I tools/decomp/build_modules.py --opt SAVE_UNIFIED --out DIR X002 X032 X039, and the same
+without --opt into OFF). PyPy is faster.
+    pypy3 -I emu/save_unified_test.py ON_DIR OFF_DIR [--saves N] [STEP ...]"""
+import os, sys, struct, glob, hashlib, argparse
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(ROOT, 'tools', 'sh2')); sys.path.insert(0, os.path.join(ROOT, 'tools'))
+import funcdiff as F
+import save_unified as U
+from paths import WORK
+
+STATE = os.path.join(WORK, 'states', 'GS-9203_V1.001 b10.state5')
+BUF = 0x0609075C                       # X032's save buffer (SAVE_BUF's word, set by x032_bup_init)
+CHARS, MONS, GS = 0x06033BE0, 0x060312A0, 0x06030C50
+REGIONS = [(GS, 12, 0x1A0), (0x06030FA0, 0x1AC, 0x200), (0x060311A0, 0x3AC, 0x100), (0x06030DF0, 0x4AC, 0x100),
+           (0x060304E0, 0x5AC, 0x6EA), (MONS, 0xC98, 0x2940), (CHARS, 0x35D8, 0x2940)]   # (RAM, save offset, bytes)
+HELPER_SAVE, HELPER_LOAD = 0x060C141C, 0x060C2DB0
+X032_LIST, X032_WRITE = 0x06088544, 0x06088B30
+for _k, _v in F.decomp_nargs(True).items(): F.arg_note(_k, _v)
+
+
+def saves(n):
+    """distinct real S3 saves (the census's): n of them spread over the set, the debug-edited class saves left out"""
+    paths = sorted(glob.glob(os.path.join(WORK, 'incoming', 'saves_2026-11-02', '*')) + glob.glob(os.path.join(WORK, 'saves', '*')))
+    out, seen = [], set()
+    for p in paths:
+        if 'class' in os.path.basename(p): continue
+        try: fs = U.bram_files(open(p, 'rb').read())
+        except Exception: continue
+        for f in fs:
+            d = f['data']
+            if not f['name'].startswith('SFORCE33') or len(d) != U.S3_BYTES or struct.unpack_from('>I', d, 8)[0] & 0xFFF0 != 0xF330: continue
+            h = hashlib.sha1(d).digest()
+            if h in seen: continue
+            seen.add(h); out.append((os.path.basename(p) + ':' + f['name'], d))
+    if n and n < len(out): out = [out[round(k * (len(out) - 1) / (n - 1))] for k in range(n)]
+    return out
+
+
+class Env:
+    def __init__(self, on, off):
+        self.on = {m: open(os.path.join(on, m + '.BIN'), 'rb').read() for m in ('X002', 'X032', 'X039')}
+        self.off = {m: open(os.path.join(off, m + '.BIN'), 'rb').read() for m in ('X002', 'X032', 'X039')}
+        self.ovl_on = [x for m in ('X002', 'X032', 'X039') for x in F.overflow(os.path.join(on, m + '.BIN'))]
+        self.ovl_off = [x for m in ('X002', 'X032', 'X039') for x in F.overflow(os.path.join(off, m + '.BIN'))]
+        self.x033 = open(os.path.join(WORK, 'S3', 'X033.BIN'), 'rb').read()
+
+    def runner(self, mod, base, which='on'):
+        mods = self.on if which == 'on' else self.off
+        R = F.Runner(STATE, base, len(mods[mod]), [])
+        R.extra = self.ovl_on if which == 'on' else self.ovl_off
+        for m, b in (('X002', 0x0602A000), ('X032', 0x06088000), ('X039', 0x060C0100)):
+            if m != mod: R.loads.append((b, mods[m]))
+        R.loads.append((0x06097C54, struct.pack('>I', BUF)))      # SAVE_BUF
+        return R, mods[mod]
+
+
+def final(mem, planted, a, n):
+    return bytes(mem.get(a + i, planted.get(a + i, 0)) for i in range(n))
+
+
+def step_save(env, cases):
+    bad = 0
+    for name, d in cases:
+        R, mod = env.runner('X039', 0x060C0100)
+        planted = {}
+        for ram, off, n in REGIONS:
+            R.loads.append((ram, d[off:off + n]))
+            planted.update({ram + i: d[off + i] for i in range(n)})
+        r = R.run(mod, HELPER_SAVE, (BUF,), steps=20_000_000)
+        mem = r[1][0]
+        buf = final(mem, {}, BUF, U.BLOCKS_AT)
+        ram_gs = final(mem, planted, GS, 0x1A0)       # x002_save writes the play time and the leader's place first
+        model = U.pack(d[:12] + ram_gs + d[12 + 0x1A0:])
+        want = model[8:]
+        got = buf[8:]
+        diffs = [i + 8 for i in range(len(want)) if got[i] != want[i] and i + 8 not in (0xC96, 0xC97)]   # (2 spare bytes
+                                                                                    # X002's save doesn't write)
+        ok = r[0][0] == 'ret' and r[0][1] == 0 and not diffs
+        bad += not ok
+        print(f'  save {name}: {"OK" if ok else "DIFFERENT"} ({r[0]}, {len(diffs)} bytes differ from the model'
+              + (f': {[hex(x) for x in diffs[:8]]}' if diffs else '') + f'; battle bit {buf[U.MARK_AT + 7]})')
+    return bad
+
+
+def step_load(env, cases):
+    bad = 0
+    for name, d in cases:
+        u = U.pack(d)
+        R, mod = env.runner('X039', 0x060C0100)
+        R.loads.append((BUF, u))
+        R.loads.append((CHARS, bytes(0x2940)))          # the records cleared: the load must make every byte
+        x033 = env.x033
+        def load_at(cpu):
+            to, off, n = cpu.r[5], cpu.r[6], cpu.r[7]
+            cpu.write_bytes(to, x033[off:off + n])
+            cpu.r[0] = 16
+        R.c.stubs[0x06012510] = load_at
+        r = R.run(mod, HELPER_LOAD, (BUF,), steps=40_000_000)
+        mem = r[1][0]
+        planted = {CHARS + i: 0 for i in range(0x2940)}
+        out = []
+        for ram, off, n in REGIONS:
+            got = final(mem, planted if ram == CHARS else {}, ram, n)
+            if ram != CHARS:
+                miss = [i for i in range(n) if ram + i not in mem]
+                if miss: out.append(f'{hex(ram)}: {len(miss)} bytes not written'); continue
+            want = d[off:off + n]
+            if ram == GS: got, want = got[:0xFD] + got[0xFE:], want[:0xFD] + want[0xFE:]   # +0xFD: the sound setting
+            if ram == CHARS:
+                dif = {}
+                for c in range(60):
+                    for o in range(0xB0):
+                        if got[c * 0xB0 + o] != want[c * 0xB0 + o]: dif.setdefault(o, []).append(c)
+                # expected: +0x52, the AI class (every battle zeroes it, the rebuild takes the row's; its one reader
+                # forces class 0 for characters); +0xAB, the counter bonus of characters 0-19 imported from S1 (S1's
+                # value until their first recompute in S3, which the load's recompute is: SAVE_FORMAT.md section 2)
+                exp = {o: v for o, v in dif.items() if o == 0x52 or (o == 0xAB and max(v) < 20)}
+                names = {o: v for o, v in dif.items() if o < 15}
+                other = {o: v for o, v in dif.items() if o not in exp and o not in names}
+                if other: out.append('records: ' + ', '.join(f'+{o:#x} chars {v[:6]}' for o, v in sorted(other.items())))
+                if names: out.append('names (the state\'s text, not the save\'s game\'s): ' + ', '.join(f'+{o:#x} chars {v[:6]}' for o, v in sorted(names.items())))
+                if exp: out.append('(expected: ' + ', '.join(f'+{o:#x} {len(v)} characters' for o, v in sorted(exp.items())) + ')')
+            elif got != want:
+                out.append(f'{hex(ram)}: {sum(1 for a, b in zip(got, want) if a != b)} bytes differ')
+        fails = [x for x in out if not x.startswith('(') and not x.startswith('names')]
+        ok = r[0][0] == 'ret' and not fails
+        bad += not ok
+        print(f'  load {name}: {"OK" if ok else "DIFFERENT"} ({r[0]}) ' + '; '.join(out))
+    return bad
+
+
+def bios_stubs(R):
+    """the BIOS's backup library calls the test state can't make (its vector table isn't set up in a battle): the date
+    unpacked (zeros) and packed (0), the system call around the library"""
+    def unpack(cpu):
+        for i in range(5): cpu.wb(cpu.r[5] + i, 0)
+        cpu.r[0] = 0
+    R.c.stubs[0x0608E198] = unpack
+    R.stub(0x0608E20C, [0])
+    R.stub(0x06004EA0, [0])
+
+
+def list_record(env, which, data):
+    R, mod = env.runner('X032', 0x06088000, which)
+    R.loads.append((BUF, data))
+    def bup_dir(cpu):
+        n, buf = cpu.r[6] & 0xFFFF, cpu.r[7]
+        if cpu.r[4] == 0:
+            for i, b in enumerate(b'SFORCE33_01' + bytes(13) + struct.pack('>I', 0x0B000000) + bytes(8)): cpu.wb(buf + i, b)
+            cpu.r[0] = 1
+        else:
+            cpu.r[0] = 0
+    R.c.stubs[0x0608E0C0] = bup_dir
+    R.stub(0x06088E6C, [0])                              # the file read: the buffer as planted, sum good
+    bios_stubs(R)
+    r = R.run(mod, X032_LIST, (3,), steps=20_000_000)
+    return r, final(r[1][0], {}, 0x06099CE0, 76)
+
+
+def step_list(env, cases):
+    bad = 0
+    for name, d in cases:
+        ro, a = list_record(env, 'off', d)
+        rn, b = list_record(env, 'on', U.pack(d))
+        ok = a == b and a[12] != 0
+        bad += not ok
+        print(f'  list {name}: {"OK" if ok else "DIFFERENT"}: leader {a[12:26].split(bytes(1))[0]!r} / {b[12:26].split(bytes(1))[0]!r}, '
+              f'class {a[70]:#x}/{b[70]:#x}, level {a[71]}/{b[71]}, members {a[68]}/{b[68]}'
+              + ('' if a == b else f'; differ at {[i for i in range(76) if a[i] != b[i]]}'))
+    return bad
+
+
+def step_write(env, cases):
+    bad = 0
+    for name, d in cases[:3]:
+        u = U.pack(d)
+        R, mod = env.runner('X032', 0x06088000, 'on')
+        R.loads.append((BUF, u))
+        seen = {}
+        def bup_write(cpu):
+            dr = cpu.r[5]
+            seen['name'] = bytes(cpu.rb(dr + i) for i in range(11)).split(bytes(1))[0]
+            seen['comment'] = bytes(cpu.rb(dr + 12 + i) for i in range(10)).split(bytes(1))[0]
+            seen['size'] = struct.unpack('>I', bytes(cpu.rb(dr + 28 + i) for i in range(4)))[0]
+            cpu.r[0] = 0
+        R.c.stubs[0x0608DF90] = bup_write
+        R.stub(0x0608E13C, [0])                          # verify
+        bios_stubs(R)
+        nm, date = 0x060E0000, 0x060E0040
+        R.loads.append((nm, b'SF3DEF3_01' + bytes(1)))
+        R.loads.append((date, bytes([26, 11, 23, 12, 0])))
+        r = R.run(mod, X032_WRITE, (0, nm, date), steps=20_000_000)
+        head = final(r[1][0], {}, BUF, 8)
+        size_word, total = struct.unpack('>II', head)
+        lead = d[0x35D8 + 0xB0 * d[12 + 0x100]:][:10].split(bytes(1))[0]
+        ok = seen.get('size') == U.size() and size_word == U.size() - 8 and total == sum(u[8:]) and seen.get('comment', b'').rstrip(b' ').lower() == lead.lower()
+        bad += not ok
+        print(f'  write {name}: {"OK" if ok else "DIFFERENT"}: size {seen.get("size")} (+0 {size_word}), sum {"right" if total == sum(u[8:]) else "wrong"}, '
+              f'comment {seen.get("comment")!r} (leader {lead!r})')
+    return bad
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('on'); ap.add_argument('off'); ap.add_argument('steps', nargs='*', default=['save', 'load', 'list', 'write'])
+    ap.add_argument('--saves', type=int, default=8)
+    a = ap.parse_args()
+    env = Env(a.on, a.off)
+    cases = saves(a.saves)
+    print(f'{len(cases)} real S3 saves')
+    bad = 0
+    for s in a.steps:
+        print(f'[{s}]')
+        bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write}[s](env, cases)
+    print('PASS' if not bad else f'FAIL ({bad})')
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
