@@ -1069,6 +1069,14 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   0x160 (0x161); S3 everything, battle-won flags 0x3D1-0x3F7 cleared (0x162, New Game+); then
   0x06060584 (items by +0x102, gold parked, 500), +0x102 = 3, X033 slot 6, 0x9AA-0x9B2, the opening.
   SF3Sync: `NEW_GAME.md` Finished scenarios.
+- (code, 23 Nov 2026) **S2 X1DREAM's COMPLETE branch in C.** The Japanese S2 disc's X1DREAM (the translated S2 disc's file is
+  byte-identical) at entry 9: `+0xFF` = 1, `+0x10` (halfword) = 5, `+0x12` = 10, `jsr 0x0608806C` (X032 slot 9, no argument,
+  the result unused), `+0xFF` = 0, then the closing lines (0x46E on, 0x989 on in the port's ids), unconditionally. An
+  earlier S2 C (032c69c) called SF3X's scene API 0x0243132C there with a `+0x12` that was a pointer, because its Ghidra
+  draft (Work/decomp/full/S2SC2, 5 Nov) was made from an image with SF3X's patch; S1's C (12 Nov) had it right. Now the same
+  as S1's, no 0x024xxxxx call. A Ghidra draft of a scene file made before 12 Nov may carry SF3X's patches: check
+  such a function against Work/decomp_build/<disc>/originals before trusting it (this was the only one found: a grep of
+  the S1, S2 and S3 scene C for 0x0243xxxx calls).
 - (code) CBPnn.CHP (battle-map sprite sets of character nn): each 0x800-aligned set starts with the
   character id (CBP41's sets carry 0x36 in S3).
 - (verified) **SGL polygon limit**: the word at GBR+136 (0x060FFC88, high half of the long

@@ -584,11 +584,16 @@ LAB_0605f190:
     x022_wait(0x14);
     x003_msg_window(0x989,0x88,0x28,0x81);
     x003_msg_window(0x98a,0x88,0x28,0x81);
-    (*(u8 **)0x0602A054)[0xff] = 1;
-    *(s16 *)((*(u8 **)0x0602A054) + 0x10) = 5;
-    *(s16 *)((*(u8 **)0x0602A054) + 0x12) = (s16)(int)((*(u8 **)0x0602A054) + 0x10);
-    iVar9 = (*(code *)0x243132c)(0x6060eb0);
-    if (iVar9 == 0) {
+    /* S2's COMPLETE save, as the Japanese disc has it (23 Nov 2026; the earlier draft came from an image with SF3X's patch:
+     * its scene API 0x0243132C "go on to Scenario 3?" and a +0x12 that was a pointer): game state +0xFF 1, the continue
+     * point +0x10 = 5 (the scene), +0x12 = 10 (the entry), X032 slot 9 (the save menu, 0x0608806C), +0xFF 0, then the
+     * closing lines */
+    *(undefined1 *)((int)(*(u8 *volatile *)0x0602A054) + 0xff) = 1;
+    *(undefined2 *)((*(u8 *volatile *)0x0602A054) + 0x10) = 5;
+    *(undefined2 *)((*(u8 *volatile *)0x0602A054) + 0x12) = 10;
+    (*(code *)0x608806c)();
+    *(undefined1 *)((int)(*(u8 *volatile *)0x0602A054) + 0xff) = 0;
+    {
       (*(volatile u32 *)0x06060EAC) = 0;
       x022_wait(0xf);
       (*(volatile u32 *)0x06060EAC) = 1;
