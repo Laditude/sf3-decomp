@@ -15,6 +15,7 @@
 #define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))        /* until the load queue is empty */
 #define s1st_file_load_wait CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded now (id, to) */
 #define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
+#define x003_reset          CALLF(0x06036800, void, (s32))         /* export 0: the text system reset (0: full size) */
 #define x003_window         CALLF(0x06036818, u32, (s32, s32, s32, s32, s32))   /* export 2: (centre x, y, w, h, kind) */
 #define x003_window_close   CALLF(0x06036830, void, (u32))         /* export 4: with its sound */
 #define x003_clear_rect     CALLF(0x06036860, void, (u32, s32, s32, s32, s32))  /* export 8: the elements inside removed */
@@ -135,6 +136,14 @@ s32 cs_main(void)
     s32 sel = 0, res = 0, k, redraw = 1, wait;
     u16 pad;
     if (cs_block.magic != CAMPSEL_MAGIC) return 0;
+    /* (23 Nov 2026, found on the all-in-one's image) the text system reset first (X003 export 0, x003_init: the window
+     * table, the element pool, the cells and X003's two drawing tasks): at the title X003's state is not usable. X002's
+     * opening (export 71) loads the movie player X009 to 0x06037000, over X003's upper code and its variables (the
+     * window table 0x0603BEC0 and the pool are past X003's file, so the title's reload of X003 (file 0x1C6) leaves the
+     * player's code there), and its task reset removed X003's tasks: every window slot read as taken, x003_window
+     * returned 0, and the first call on that window (export 8) followed garbage links (1ST's address error report).
+     * The title draws no X003 window of its own; Gabriel's room after it resets the text system as before */
+    x003_reset(0);
     win_open(&top, TOP_X, TOP_Y, TOP_W, TOP_H);
     win_open(&list, TOP_X, LIST_Y, TOP_W, LIST_H);
     win_open(&info, INFO_X, INFO_Y, INFO_W, INFO_H);
