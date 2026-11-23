@@ -83,6 +83,11 @@ scenario uses S3's layout and word, built 18 Nov, `SCENARIO_BANKS.md` §13.3); r
 unified Definitive save"): a Standalone's save carries to another Standalone, original saves converted on load, the
 Challenge Battles' file shared by all Definitive builds and shown as part of the save size.
 
+- **23 Nov 2026, battle saves' monster records** (round 24; (a) rebuilt from the battle's placement plus what changed,
+  about 12 KB a battle save, or (b) whole as the original): "If A can be proved, that's optimal. Do we know why the
+  devs wouldn't have done it like this?" So: (a) after stage g, once a test proves every monster rebuilds exactly
+  (the why answered on the sheet). Class-row bytes +0x19-+0x23: the user asked what they are (answered on the sheet;
+  left out unless they object).
 - **23 Nov 2026, what "compacted" means** (round 23; the compact layout as the unified layout?): "Compacted would be the
   unified layout with the names for non hero characters removed, elemental damage bonus removed, etc - anything that's
   static data based on disc data. Content mods would add to the space required as should be counted and displayed on
