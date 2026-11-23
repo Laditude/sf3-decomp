@@ -550,7 +550,7 @@ makes it show them broken (above).
 
 #### 11.1.2 The waiting battle's record *(changed 23 Nov: its home)*
 
-At run time the record lives in **X039's free tail** (decision 10; §11.5 measures it): X039 is loaded by `x002_main`
+At run time the record lives in **X039's free tail**, at 0x060C6D4C-0x060C7390 (reserved 23 Nov 2026 in `tools/decomp/x039_map.json`, above X039's data islands; decision 10; §11.5 measures it): X039 is loaded by `x002_main`
 before the first scene and nothing writes its range afterwards in play, except during the ending's movie, where no
 battle waits. Every save copies it into the file as a block (1,600 + its 4-byte head, the worst case); every load puts
 it back. Saving is always available. Not built yet (stage g).
@@ -569,7 +569,7 @@ a build whose largest split battle has few units may take a smaller one (about 1
   inside X032's buffer as it is (§11.5).
 - **With compression**: not needed (and not wanted: uncompressed by default, round 22). The record is already a zero-run
   coding (a bit for a zero byte).
-- **Where it waits** *(changed 23 Nov)*: in X039's free tail at run time, the cartridge's RAM not needed (§11.1.2, §11.5).
+- **Where it waits** *(changed 23 Nov)*: in X039's free tail at run time (0x060C6D4C-0x060C7390), the cartridge's RAM not needed (§11.1.2, §11.5).
 
 #### 11.1.3 The global file SF3GLOBAL (was the Challenge file SF3CHAL; changed 23 Nov 2026)
 
@@ -781,21 +781,25 @@ Standalones: their own title flow, scene 2 the title and 4 X1DREAM's file menu) 
 So X039's tail is available for the file menu's variables and the waiting battle's record wherever X032 runs; the
 exceptions stay those of `Work/analysis/coresident_2026-11-22.md` (before `x002_main`'s first load; X1ENDING's movie).
 
-#### 11.5.2 X039's free tail: the budget (round 23)
+#### 11.5.2 X039's free tail: the budget (round 23; corrected 23 Nov 2026)
 
-The relinked layout (the Standalones S1 and S2 and the Definitive) has 14,292 contiguous bytes after X039's code
-(`coresident_2026-11-22.md`). Its uses:
+*(changed 23 Nov 2026: `Work/analysis/x039_scrutiny_2026-11-23.md`)* The relinked layout (the Standalones S1 and S2 and the
+Definitive) has **not** one 14,292-byte block after X039's code: four of X039's data islands (464 bytes the PCM player
+reads on every voice clip: 'NONE' 0x060C4AB8, the chunk tags 0x060C54F8, the channel bits 0x060C5954, the bit-count table
+0x060C5CEC) and TURN_ORDER_STRIP's pin `x039_ts_show` (0x060C4C20) lie in it. Every use is now in X039's allocation table,
+`tools/decomp/x039_map.json` (`x039_map.py check` holds it against the C; `x039_map.py free CODE_END` lists the pieces). Its uses:
 
 | Use | Bytes | State |
 |---|---|---|
-| the unified save's helpers (`su_save`, `su_runs`, `su_fix`, `su_load`, `su_fix_row`) | about 940 (packed X039: 13,844 free before, 12,904 after) | built (stage b) |
-| the waiting battle's record (data; fixed address, reserved by the relink as X003's text block is) | 1,604 | stage g |
+| X039's own islands inside the span | 464 (never placed over: the relinker keeps them) | live |
+| the unified save's and the strip's helpers | part of X039's relinked code: with SAVE_UNIFIED, TURN_ORDER_STRIP, FIX_PCM_RETURN and SCENARIO_BANKS the code ends at 0x060C5084 (unrelaxed; 10 pins), with the switches off at 0x060C3BBC | built (stages b-h) |
+| the waiting battle's record (data) | 1,604 at **0x060C6D4C-0x060C7390** (the region's end: `relink_modules.py` ends X039's code below it; relinked builds only) | reserved; stage g |
 | the file menu's variables (`NEW_NAME`, `ORDER`, `DIR`, `FM_RECS`, `FM_FORCE` / `FACES`) | 0 (2,508 if ever needed: not, the unified save fits the buffer) | not needed |
-| left for code placement (other modules' overflow, `coresident_2026-11-22.md` §6) | **about 11,750** | |
+| left for code placement (other modules' overflow, `coresident_2026-11-22.md` §6) | **6,912 in 4 pieces with every switch on** (the largest 3,936, 0x060C5DEC-0x060C6D4C); 11,940 in 6 pieces with the switches off | |
 
 The packed layout (the Standalone S3, the PD Standalone) has no one tail: X039's dead slot ends (708, 632, 596, 468 ...)
-hold the helpers (as HELPERs at 0x060C141C and 0x060C2DB0); the waiting battle exists only in the Synchronology (the
-relinked Definitive).
+hold the helpers (HELPERs, each in an original function's dead tail: the scrutiny's §7 lists every one); the waiting
+battle exists only in the Synchronology (the relinked Definitive).
 
 #### 11.5.3 RAM where a save larger than 24,344 bytes could be built (measured 22 Nov 2026; kept for reference)
 

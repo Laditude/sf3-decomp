@@ -124,6 +124,16 @@ and the campaign block. A switch that adds state to the layer registers its use 
 | OPT_BANK_BATTLES = 1 (campaign block 2,300 B) | 15,180 B | 15,204 B |
 | OPT_BANK_BATTLES = 2 (campaign block 2,684 B) | 15,580 B | 15,604 B: does not fit |
 
+## X039's file: 0x060C0100 - 0x060C7EF3 (the PCM voice library; its own register, 23 Nov 2026)
+
+X039 is resident from `x002_main`'s first load to the ending (X1ENDING decompresses its font over it and loads it again),
+so its dead code bytes host our code (the HELPERs of SAVE_UNIFIED and TURN_ORDER_STRIP) and, in the relinked builds, one
+data block: the waiting battle's continuation record, 1,604 B at 0x060C6D4C - 0x060C738F (SAVE_FORMAT.md 11.1.2, stage
+g). Its own register is `tools/decomp/x039_map.json` (`x039_map.py check`): the islands inside the code region that the PCM
+player reads (0x060C4AB8, 0x060C54F8, 0x060C5954, 0x060C5CEC ...), its data words 0x060C7390 - 0x060C73DB and BSS
+0x060C73DC - 0x060C7EF3 (the stream object, the 2 KB header buffer 0x060C75F4) are not free.
+`Work/analysis/x039_scrutiny_2026-11-23.md` has the evidence.
+
 ## Allocations
 
 | Range | Size | Owner (switch) | Lives | Commit / status |

@@ -902,6 +902,9 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         # region ends there; the original's order, which leaves a gap before an island (a part skipped for a big function),
         # then fails and layout_fit fills the gaps. What still doesn't fit is reported with its sizes, never dropped
         hi_lay = hi - ROOM.get(name, 0)
+        if name == 'X039':                             # X039's reservations (the continuation record) end its code:
+            import x039_map                            # tools/decomp/x039_map.json (23 Nov 2026)
+            hi_lay = min(hi_lay, x039_map.code_limit())
 
         def arrange(secs):
             try:

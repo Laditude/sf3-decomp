@@ -30,7 +30,8 @@ touches. Modules sharing a base are overlays: only one of them is in memory at a
 | X031, X033 | Character stats rows, level-up growth (Garosh, Hagane, Penn patches) | known |
 | X032 | Save / load (Backup RAM) | known |
 | X035 | The field's equip screen: X008's item menu loads it for "equip" (ENGINE_NOTES "The equip screen, X035", 31 Oct 2026) | known |
-| X039, X049 | Identical across S2/S3/PD; loaded by the ending and opening scenes. Likely the movie player | likely |
+| X039 | Sega's PCM streaming library ("PCM Version 1.27 1997-10-18") with SF3's voice player: export 0 plays a clip (file, sector) from VOICE.DAT / VOICEEG.DAT through a 2 KB header buffer (0x060C75F4) and an 8 KB ring in sound RAM (0x25A7C000); combat voices (X014), defeat voices (X007), X1DORA, X1EPILOG, the sound test. Loaded by `x002_main` once a session, resident to the ending (Work/analysis/x039_scrutiny_2026-11-23.md; its dead bytes host our code: `tools/decomp/x039_map.json`) | known |
+| X049 | The ending's movie player (X009 plays the opening's) | known |
 | X044 | The combat-scene model viewer, a debug tool: only X046's combat test loads it; mostly copies of X014's model code (ENGINE_NOTES "The combat-scene model viewer, X044", 1 Nov 2026; until then listed as the equip screen's 3D model) | known |
 | X045 | The combat scenes' voices: X014 loads it with Voice on and asks it for an action's or a special's clip (ENGINE_NOTES "The combat voices, X045", 31 Oct 2026) | known |
 | X046 | The combat-scene test (debug): X001's B start runs export 0, X014's debug viewer the rest (the model, action and effect tests, the pad-2 camera and view, the target marker); its data holds character records for the weapons, the test's names and a copy of X002's scene table (16-byte rows from 0x060479A0) (ENGINE_NOTES "The combat-scene test, X046", 1 Nov 2026); the Garosh fix also touches it | known |

@@ -66,6 +66,11 @@ def main():
     assert hybrid.option_code('void f(void){ bank_s2_file_load(1); }', {'bank_s2_file_load': frozenset({'SCENARIO_BANKS'})}) == []
     assert hybrid.option_code('void f(void){ bank_pd_file_load(1); BANK_ITEM_S2(1); }', {'bank_pd_file_load': frozenset({'SCENARIO_BANKS'}), 'BANK_ITEM_S2': frozenset({'SCENARIO_BANKS'})}) == ['SCENARIO_BANKS']
     assert hybrid.kept_with_options(src, set(), names) == []
+    # (23 Nov 2026) X039's allocation table against the C: islands = KEEP marks, pins and helpers = HELPER marks and the
+    # address macros, nothing overlapping (tools/decomp/x039_map.py)
+    import x039_map
+    bad = x039_map.check()
+    assert not bad, bad
     print('ok')
 
 
