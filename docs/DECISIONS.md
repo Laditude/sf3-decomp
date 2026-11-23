@@ -32,6 +32,8 @@ A decision marked *(follow-up on the sheet)* came with a question back; the shee
 Earlier answers: `SYNC_BATTLES.md` (11, 18 and 19 Nov 2026); the plan and script:
 `Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-21.md`.
 
+- **23 Nov 2026, the waiting battle in X039's free tail** (round 23): "No objection, sounds good unless there's anything
+  else we need to prioritise that space for".
 - **23 Nov 2026, Medion's arrival: the camera lead-in** (round 22; keep the glide, turn, wait and pause before 0x8FC, or
   cut them with the trap's staging?): "Keep it."
 - **23 Nov 2026, the continuation record** (round 22; (a) the compact record on S3's layout or (b) the compact save
@@ -81,6 +83,11 @@ scenario uses S3's layout and word, built 18 Nov, `SCENARIO_BANKS.md` §13.3); r
 unified Definitive save"): a Standalone's save carries to another Standalone, original saves converted on load, the
 Challenge Battles' file shared by all Definitive builds and shown as part of the save size.
 
+- **23 Nov 2026, what "compacted" means** (round 23; the compact layout as the unified layout?): "Compacted would be the
+  unified layout with the names for non hero characters removed, elemental damage bonus removed, etc - anything that's
+  static data based on disc data. Content mods would add to the space required as should be counted and displayed on
+  the builder." So: the compact layout (SAVE_FORMAT.md §3) is the unified layout: every field that is static data from
+  the discs is left out and rebuilt on load; content mods add bytes, counted and shown in the builder.
 - **23 Nov 2026, the unified layout's follow-ups** (round 22): S3's new game takes S1's characters from the S2
   COMPLETE save when that game imported one, and reads an S1 COMPLETE save only when it didn't: "1 - yes"; the COMPLETE
   file offered as a save slot by the next scenario: "2 - yes".
@@ -415,6 +422,8 @@ and QoL are in).
 - **22 Nov 2026, where decisions live:** "Decisions.md can remain a log of all decisions taken."
 - **23 Nov 2026, repos** (round 22): "1 a is fine" (one source repo, the builder a packaged release); "2 fresh repo from
   a cleaned snapshot". 3-5 (when public, licence, content repo) still on the sheet.
+- **23 Nov 2026, repos, the rest** (round 23): when to go public: "3 - as soon as the decomp tool is stable and a code
+  review has been conducted."; licence: "4 - b" (GPL-3.0); a separate content repo for non-programmers: "5 - yes".
 - **23 Nov 2026, where to draw the no-cartridge line** (round 22): "1 - we're only optimizing for the sync/unity +
   bugfixes + qol, not any of the content expansion mods, that's just a nice-to-have if we can get them. 2 - ideally no
   cartridge, compacted (not compressed) saves. as above, all the definitives - standalone or sync with bugfixes and
