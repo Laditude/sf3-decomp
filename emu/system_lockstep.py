@@ -336,10 +336,10 @@ def one(file, a):
         if differs and getattr(a, 'spread', 0):   # the original's own timing spread (lockstep.spread_verdict)
             oruns, hruns = [], []
             for p in lockstep.spread_perturbations(a.spread):     # until a delay removes the difference
-                for host, ms, sc, out in ((h, None, None, oruns), (hs, mods, scene, hruns)):
+                for host, ms, sc, dst in ((h, None, None, oruns), (hs, mods, scene, hruns)):
                     f2 = []
                     r = play(host, blob, a.frames, a.freeze_rng, ms, sc, delay=p, tframes=f2)
-                    out.append((p, (r[0], r[3], f2, [], [])))
+                    dst.append((p, (r[0], r[3], f2, [], [])))
                 within, why, spread_lines = lockstep.spread_verdict((la, ta, fra, [], []), (lb, tb, frb, [], []),
                                                                     lockstep.hybrid_kinds(odd, stop, None), odd or [],
                                                                     oruns, hruns)
