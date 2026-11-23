@@ -221,6 +221,39 @@ def step_write(env, cases):
     return bad
 
 
+def step_sum(env, cases):
+    """stage f: a Special Battle game's unified file (word 0xF332) written by the switch-on X032 gets the byte sum plus
+    "SF3D"; the switch-on X032's read takes it (0) and an original-sum file of the same word in S3's layout too; the
+    switch-off X032 (the original's rule) finds the unified file's sum wrong (8: its broken entry)"""
+    bad = 0
+    name, d = cases[0]
+    d = bytearray(d); struct.pack_into('>I', d, 8, 0xF332)
+    struct.pack_into('>I', d, 4, sum(d[8:]))                              # an original SF3_PREM file: the original's sum
+    for ad in env.addrs:
+        u = bytearray(U.pack(bytes(d)))
+        R, mod = env.runner('X032', 0x06088000, 'on', ad)
+        R.loads.append((ad['buf'], bytes(u)))
+        R.stub(ad['bwrite'], [0]); R.stub(ad['verify'], [0]); bios_stubs(R, ad)
+        nm, date = 0x060E0000, 0x060E0040
+        R.loads.append((nm, b'SF3_PREM_01' + bytes(1))); R.loads.append((date, bytes(5)))
+        r = R.run(mod, ad['write'], (0, nm, date), steps=20_000_000)
+        written = final(r[1][0], {}, ad['buf'], 8)
+        want = (sum(u[8:]) + 0x53463344) & 0xFFFFFFFF
+        struct.pack_into('>I', u, 0, len(u) - 8); struct.pack_into('>I', u, 4, want)
+        got = {}
+        for which, data in (('on', bytes(u)), ('on', bytes(d)), ('off', bytes(u))):
+            R, mod = env.runner('X032', 0x06088000, which, ad)
+            R.loads.append((ad['buf'], data))
+            R.stub(0x0608E00C if ad is A3 else 0x0608E0B8, [0])     # x032_bup_read: the buffer as planted
+            r = R.run(mod, ad['read'], (0, 0x060E0000), steps=20_000_000)
+            got[(which, data is not None and data[0x4BA4:0x4BA8] == b'SF3D')] = r[0][1] if r[0][0] == 'ret' else r[0]
+        ok = struct.unpack('>I', written[4:8])[0] == want and got[('on', True)] == 0 and got[('on', False)] == 0 and got[('off', True)] == 8
+        bad += not ok
+        print(f'  sum {ad["name"]}: {"OK" if ok else "DIFFERENT"}: written {struct.unpack(">I", written[4:8])[0]:#x} (want {want:#x}); '
+              f'read on unified {got[("on", True)]}, on original {got[("on", False)]}, off on unified {got[("off", True)]}')
+    return bad
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('on'); ap.add_argument('off'); ap.add_argument('steps', nargs='*', default=['save', 'load', 'list', 'write'])
@@ -237,7 +270,7 @@ def main():
     bad = 0
     for s in a.steps:
         print(f'[{s}]')
-        bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write}[s](env, cases)
+        bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write, 'sum': step_sum}[s](env, cases)
     print('PASS' if not bad else f'FAIL ({bad})')
     return 1 if bad else 0
 

@@ -739,7 +739,11 @@ ORIG(0x06088B30) s32 x032_save_write(s32 dev, u32 name, u8 *date)
         dir[40] = date[4];
     }
     MEM32(dir + 24) = x032_date_pack(dir + 36);
+#if OPT_SAVE_UNIFIED
+    MEM32(MEM32(SAVE_BUF) + 4) = x032_checksum((u8 *)MEM32(SAVE_BUF)) + SU_SUM_ADD((u8 *)MEM32(SAVE_BUF));
+#else
     MEM32(MEM32(SAVE_BUF) + 4) = x032_checksum((u8 *)MEM32(SAVE_BUF));
+#endif
     s1st_task_pause(0);
     MEM8(0x06021525) = 0;
     s1st_04EA0(12, 0);
@@ -760,7 +764,11 @@ ORIG(0x06088E6C) s32 x032_read(s32 dev, u8 *name)
 {
     s32 r = x032_bup_read(dev, (u32)name, MEM32(SAVE_BUF));
     u8 *s = (u8 *)MEM32(SAVE_BUF);
+#if OPT_SAVE_UNIFIED
+    if (MEM32(s + 4) != x032_checksum(s) + SU_SUM_ADD(s)) {
+#else
     if (MEM32(s + 4) != x032_checksum(s)) {
+#endif
         s1st_debug_print(0x06088E60, 10, 12);
         s1st_debug_print((u32)name, 10, 13);
         r = 8;
@@ -804,7 +812,11 @@ ORIG(0x06088F88) s32 x032_verify(s32 dev, u32 name)
 {
     s32 r = x032_bup_verify(dev, name, MEM32(SAVE_BUF));
     u8 *s = (u8 *)MEM32(SAVE_BUF);
+#if OPT_SAVE_UNIFIED
+    if (MEM32(s + 4) != x032_checksum(s) + SU_SUM_ADD(s))
+#else
     if (MEM32(s + 4) != x032_checksum(s))
+#endif
         r = 8;
     return r;
 }
