@@ -2228,7 +2228,13 @@ character, tier and slot of S3's sub-model to draw, and `party_model` makes that
   sprites from each battle's own sheet; S3's party sets are another format and frame layout), S1's field sprites of
   characters 0-20 (S1's X008 slot 10 parts, its scenes' frame numbers), the voices (16.1: S1's 0x80 and, since 23 Nov 2026,
   0x54 speak as character 0x35; `x045_bank_key` lets 0x54 through, S2's 0x54 gets none). S2's Produn (0xA7) stays the engine's swap (16.1).
-- **Tests: queued, not yet run (23 Nov 2026).** `emu/combat_models_test.py` (a battle row requested from a boot's base,
+- **Tests: run 23 Nov 2026, on a full from-disc S1 image with this port, deduped.** Battle 14 (S1's 0x54, model 0x20DA):
+  attack 0x30 (scene 5), special 0x80 (scenes 45, 58), counter 0x70 (scene 60), no fault, VDP1 0 problems in 6 of her 7
+  scenes (scene 18, a defence of 119 frames, ended before the +120 check). Battle 2: Garosh 0x20D9 plays 0x60, VDP1 0
+  problems. S2 battle 201: every force unit on an S3 pack model, no fault. The deduped S1 and S2 images boot and win
+  their first battle. Battle 27 (0x80) reached her in one scene only in 150,000 frames (coverage, not a fault; same
+  model as battle 14). Logs: `Work/jobq/um_c14c.log`, `um_c27c.log`, `um_c02b.log`, `um_c201b.log`.
+  The test: `emu/combat_models_test.py` (a battle row requested from a boot's base,
   SYNTHETIC: S1's roster, the force AI-led with 999 HP and attack 250, the watched monster's critical / counter bonuses
   stepped so its attack 0x30, special 0x80 and counter 0x70 each play; per scene the units, models, clips and a VDP1
   check). Queue: `um_inc_s1` / `um_inc_s2` (the nightly's 23 Nov build with this port, `Work/tmp/unitymodels/run_inc.py`),
@@ -2257,5 +2263,5 @@ is a pass of the disc writer every image can take:
   (3.8 MB) freed: S3's ENEMYS.CHP = ENEMYS2.CHP, KAO094 = KAO155, KAO102 = KAO156, C_MELLO.TON = MELO.TON, 10 X2ST
   stages in two groups, 26 two-byte dummy X8PC files and 4 X8PC pairs (S3's own duplicates; the port had left none). With the repack Track 1 is 5,238
   sectors (10.2 MB) shorter: the S3 scene files whose places S1's files took were no record's either. Every one of the
-  1,584 records reads the same bytes at the same place in the directory (`Work/tmp/unitymodels/cmp_images.py`). Not yet
-  booted: the deduped Standalone images' boot and battles are queued with 16.4's tests.
+  1,584 records reads the same bytes at the same place in the directory (`Work/tmp/unitymodels/cmp_images.py`). Booted 23 Nov
+  2026: the deduped S1 and S2 Standalone images boot and win their first battle (16.4).
