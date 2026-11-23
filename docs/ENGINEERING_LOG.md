@@ -3,6 +3,24 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **23 Nov 2026, a bank's new game (playtest P4):** `bank_new_game` (banks.c) runs the bank's X033 build again only when
+  X002's new game ran another bank's X033 (`other`: the bank was not the active one when the new-game portal was taken:
+  the all-in-one's Scenario 1 or 2, Complete S1 / S2 on S3's title), and then clears the 60 records first, as X002's
+  export 10 does (the player's names kept). A Standalone booting into its own bank no longer runs X033 a second time, so
+  its X1DREAM's import of a finished game (S2's Begin on a completed S1 record, after X002's new game) is kept. The layer
+  is 24 bytes longer. Proof: `emu/newgame_check.py` (each start row inside what one X033 run can give).
+- **23 Nov 2026, colour-blind palette's scope (playtest P5):** the same pattern as the Magic Range Display's ring: a 32-bit
+  token word (CB_STATE 0x060FC4B8, registered in `RAM_SLACK.md`), CB_FRESH written by `x007_map_look` before its refresh,
+  turned into CB_SHOW by `x006_request_refresh` and cleared by any other refresh and at a map's start. X006 has no packed
+  room for the palette's arithmetic beside the original glow (x006_map_colours must stay under 1,132 bytes to swap with
+  x006_map_init, as the packed builds place them), so `x007_map_look` makes the palette's 33 colours (CB_RGB 0x060FC4BC)
+  with the mark and `x006_map_colours` only indexes them (1,120 bytes with MAGIC_RANGE_DISPLAY). Packed X006 / X007 build
+  with the palette alone, the Definitive preset (+ TURN_ORDER_STRIP) and the all-switches set; switch-off byte-identical.
+  `emu/alldrive.py`'s slack write watch counts the block's writes as its owner's.
+- **23 Nov 2026, test images' contents:** `tools/builder/build_contents.py IMAGE` writes CONTENTS.txt beside a test image
+  from its build record and the catalog (every item IN or OFF, with the reason); it shares `mods_csv.item_rows()`. The
+  24 Nov test images were built with every available Quality of life item enabled, default-off folders included
+  (`--enable` per item), every available bug fix, Retail debug mode and no other Tweak (the user's request after P1/P7).
 - **23 Nov 2026, job queue slots:** image builds take 9 of the runner's 13 slots instead of 13: at 13 they blocked every
   test while using about 22% of the 16 CPUs; one build at a time still (they share folders), tests beside it, the 80% CPU
   target still governs. Rules: `Work/runs/agent_rules_2026-11-23.md`.
