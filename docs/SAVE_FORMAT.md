@@ -709,7 +709,7 @@ double count it is 22,092 (above).
   decision 6 (the COMPLETE file as a save slot) are what make the chain work in internal memory alone. A Standalone
   save and the Challenge file: 338. The Synchronology: 382-420, with the Challenge file 384-423.
 - **Code room**: the helpers (pack, unpack, rebuild: about 940 bytes) are in X039, not X032 (§11.5.2); X032 grew by about
-  120 bytes (the list and the write) the sum checks about 150, leaving 2,940 bytes packed with the Definitive preset (pieces of 100 at most).
+  120 bytes (the list and the write) and the sum checks about 150, leaving 2,940 bytes packed with the Definitive preset (pieces of 100 at most).
 
 #### 11.5.1 X039 and the title's load menu (measured 23 Nov 2026)
 
