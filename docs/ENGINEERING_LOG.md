@@ -21,6 +21,16 @@ commit. Newest first. Agents add an entry for any choice another developer would
   from its build record and the catalog (every item IN or OFF, with the reason); it shares `mods_csv.item_rows()`. The
   24 Nov test images were built with every available Quality of life item enabled, default-off folders included
   (`--enable` per item), every available bug fix, Retail debug mode and no other Tweak (the user's request after P1/P7).
+- **23 Nov 2026, room-dividend pass (branch room-dividend):** (1) a function that doesn't fit its slot is made to fit
+  first by a per-function `optimize()` attribute found by measuring each flag (scratch `try_attr.py`: x005_camera_update
+  `no-ivopts`, x014_miss_puff `no-tree-forwprop`, x012_ai_choose `no-tree-dominator-opts`), then by reading a global
+  once where nothing called can write it (x014_hit_step's two side pointers: only x014_side_new / x014_side_free, script
+  commands, write them); (2) calls with stack arguments that must run at the original's depth use x012.c's
+  CALL5_PUSHED / CALL6_PUSHED (asm push, jsr, pop) instead of STACK_DOWN_IN: smaller and the original's exact pattern;
+  (3) MAGIC_RANGE_DISPLAY's X012 helpers moved out of the room below 0x06078000 (the only room X012's functions there
+  can move into) into AI tails above it that TURN_ORDER_STRIP's X039 move freed; (4) PD X1DREAM 0x060603D4 is a TAIL
+  (far blocks), as S3's. Each changes the switch-off X005, X012 and X014 builds (functions from original to C, or C
+  re-encoded); the ident baseline must be accepted.
 - **23 Nov 2026, job queue slots:** image builds take 9 of the runner's 13 slots instead of 13: at 13 they blocked every
   test while using about 22% of the 16 CPUs; one build at a time still (they share folders), tests beside it, the 80% CPU
   target still governs. Rules: `Work/runs/agent_rules_2026-11-23.md`.
