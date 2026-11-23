@@ -632,7 +632,9 @@ def layer(a):
         # word (banks.c bank_reset), which X032's file menus take the scenario digit from (S3's X033 ran the boot's new game)
         if own_title() and 'standalone' not in SC and 'SAVE_UNIFIED' in on_switches():
             ids.append('-DBANK_BOOT_WORD=0x%X' % new_game_values()[0])
-        hybrid.run([hybrid.tool('gcc'), *flags, '-DOPT_SCENARIO_BANKS=1', *ids, f'-DBANK_BUFFER_BYTES={BUFFER_BYTES}',
+        relax = layer_relax_on()
+        hybrid.run([hybrid.tool('gcc'), *flags, *(['-mrelax'] if relax else []), '-DOPT_SCENARIO_BANKS=1', *ids,
+                    f'-DBANK_BUFFER_BYTES={BUFFER_BYTES}',
                     '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', os.path.join(ROOT, 'decomp', 's3', 'banks.c'),
                     '-o', obj])
         asm = ['\t.section .stubs,"ax"', '\t.align 2']
@@ -647,7 +649,11 @@ def layer(a):
                 '  .text : { *(.text*) }', '  .rodata : { *(.rodata*) }', '  .data : { *(.data*) }',
                 '  .bss : { *(.bss*) *(COMMON) }', '  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
         open(ld, 'w').write('\n'.join(lds) + '\n')
-        hybrid.run([hybrid.tool('ld'), '-EB', '-T', ld, '-o', elf, so, obj])
+        if relax:                                   # the relinked modules' guards (sh_noalign): no load alignment, no
+            sys.path.insert(0, os.path.join(ROOT, 'tools', 'decomp'))        # relaxing in a function with a switch table
+            import sh_noalign
+            sh_noalign.relax_safe(obj)
+        hybrid.run([hybrid.tool('ld'), '-EB', *(['--relax'] if relax else []), '-T', ld, '-o', elf, so, obj])
         und = re.findall(r'^\s+U\s+(\S+)$', hybrid.run([hybrid.tool('nm'), elf]), re.M)
         if und: sys.exit(f'the layer names undefined symbols: {und}')
         out = os.path.join(LAYER, '_BANKL.BIN')
@@ -697,6 +703,12 @@ def layer(a):
 def relax_on():
     """the relink relaxes (relink_modules.RELAX): unless BANKS_RELAX=0"""
     return os.environ.get('BANKS_RELAX', '1') != '0'
+
+
+def layer_relax_on():
+    """the layer relaxes too (23 Nov 2026): BANKS_RELAX=0 links it unrelaxed (as the relinked modules); BANKS_LAYER_RELAX=0
+    for the layer alone"""
+    return relax_on() and os.environ.get('BANKS_LAYER_RELAX', '1') != '0'
 
 
 def relax_line():

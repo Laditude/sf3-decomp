@@ -210,6 +210,18 @@ moved from `ENGINE_NOTES.md` (engine facts only since 19 Nov 2026).
 - **Where**: `banks_build.py relink` (the Definitive Standalones S1, S2 and PD, the builder's recipes), on by default;
   `BANKS_RELAX=0` links unrelaxed (for a bisect). Nothing else: the packed and slotted builds, the switch-off identity
   build (the nightly's `ident`), the scene relinks (`relink.py`) and the whole-game link are unchanged.
+- **The scenario layer too** (23 Nov 2026; `banks_build.py layer`, `layer_relax_on`): `banks.c` compiled with `-mrelax`, `sh_noalign.relax_safe` on
+  the object, `ld --relax`; the 12-byte stubs are assembled apart and not relaxed (their addresses are the other builds'
+  map). Controls: `BANKS_RELAX=0` (as the modules) or `BANKS_LAYER_RELAX=0` (the layer alone). Measured, .text before ->
+  after: S1, S2 Standalones and the Definitive-style S1 (default switches) 5,840 -> 5,488 (Definitive-style 5,856 -> 5,504),
+  PD Standalone 5,848 -> 5,496: **352 bytes freed** in each (layer 15,536 -> 15,184 of 15,600; room 64 -> 416). The
+  stubs stay 540, .rodata 20, .bss 9,128. The campaign block moves down 0x160 (banks_map.h names it).
+  Proved (nightly steps run from the worktree as date 2026-11-23lr): img_s1 and img_s2 built with the relaxed layer (S1 15,200
+  bytes with the image's switches), boot_check --scene 2 --cart none PASS on both; play_s1 / play_s2 (battle from power-on,
+  AI-led) PASS; emu/banks_s1test.py boot (scenes 2-5 reached, in a bank from frame 3,542); img_pd PASS; bank_battles: off / 1 / 2
+  layers (S1, S2) each `bank_battles_test` 22 checks PASS, S2 with BANK_BATTLES=2 battle won from power-on. The step's "off
+  identity" checks differ by 16 bytes from the images' layers with or without relaxation (the image's switches add
+  BANK_BOOT_WORD since the SAVE_UNIFIED boot-word change; the step builds with `--switches ''`): not from this.
 - **Measured** on the switch-off C relinked without ROOM (`Work/tmp/roomlevers/lock`, 23 Nov 2026): 11,808 bytes over the
   34 modules: X014 1,588, X012 1,108, X039 1,004, X049 1,004, X009 992, X013 668, X008 640, X032 544, X044 524, X026 380,
   X002 340, X007 324, X011 296, X023 280, X006 276, X003 256, X005 228, X017 224, X027 216, X021 200, X022 132, X015 84,
