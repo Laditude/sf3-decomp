@@ -166,7 +166,7 @@ def main():
             pc = master_pc(h, os.path.join(a.out, '_pc.state'))
             if any(lo <= pc <= hi for lo, hi in handlers) or not (0x06000000 <= pc < 0x06100000 or 0x02000000 <= pc < 0x02800000):
                 fault = (f, pc); break
-        if all(k in seen for k in want) and not c and idle > 120: break
+        if want and all(k in seen for k in want) and not c and idle > 120: break
     h.screenshot(os.path.join(a.out, 'end.png')); h.save_state(os.path.join(a.out, 'end.state'))
     ok = not fault and all(k in seen for k in want) and not problems
     line = (f'{"PASS" if ok else "FAIL"} ' + (f'battle {a.battle} (SYNTHETIC entry and phases)' if not a.in_battle else
