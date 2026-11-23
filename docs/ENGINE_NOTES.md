@@ -4273,6 +4273,12 @@ shared ones is written once (`lib*.c`, `decomp/README.md` "Scene files").
   (count at 0x00292108) when the header streams without bit 7, else the copy at 0x060A000C (count 0x060A0008).
 - Not every scene that carries this code runs it: X1RYUTA's scene (row 168) never starts the lists (no call in 900
   frames from its load).
+- (code, 23 Nov 2026) **SHC's long jump to a far block**: a function too long for a `bra` reaches part of its own code
+  with `mov.l r13,@-r15; mov.l @(d,pc),r13; jmp @r13; mov.l @r15+,r13`, the block running in the function's frame. X1DREAM's
+  0x0605E714 does so on S3 and the PD alike: 0x060603D4 (dream kind 2) and 0x06060412 (kind 4, S3's row 163), literals at
+  0x0605E8A0 / 0x0605E8B4 (PD), both jumping back to the menu at 0x0605EEF0 or to the shared epilogue 0x06060464. Nothing
+  else names them, so they are no functions (decomp: TAIL); a disassembler that starts a function at every literal code
+  address takes them for one, and its C reads the frame's locals unset.
 - **The whole library** (2 Nov 2026: `lib_objects.c`, `lib_field1/2.c`, `lib_battle1/2.c`, `lib_town1/2/3.c`, 259
   functions, about 10,500 copies): besides the objects, the field's water and sky (wave tables scrolled into the
   line-scroll table, RBG0 palette and colour-offset edits), battle props lit by the map light (X006 export 29

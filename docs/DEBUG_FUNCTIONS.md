@@ -13,8 +13,8 @@ in X007, X008, X014, X022), #15 and #38 (1ST), #13 and #42 (X1DREAM), #12 (S2 X1
 editor's load and its override words 0x06087F40-0x06087F48, written only by X048), #31's S2 case, #32-#36 and #39's
 byte tests; X003's debug menu (#16-#24, export 40) is an empty function; and #2, the pad 2 code that sets the byte in
 Gabriel's room (lib_xdisc.c `sc_dream_0605E3D8`), is gone: its task is not registered (the own C of S3, S1, S2 and the PD X1DREAM, PD X1BTLPRE and X1F3BKUP, where each copy of lib_xdisc.c `sc_dream_0605E3D8` is added as a task), so nothing in play turns debug mode
-on. Not covered: X014 `x014_hit_step` (#11; the packed build keeps that function the original's, and a kept function
-may carry no switch code), X014's debug viewer behind flag 0x120 (#27), X027's flag-0x128 prints (#31), the
+on. X014 `x014_hit_step`'s R button (#11) is stripped too since 23 Nov 2026 (its C fits its slot; the packed builds
+kept the original's code there before). Not covered: X014's debug viewer behind flag 0x120 (#27), X027's flag-0x128 prints (#31), the
 developers' boot path (#44-#50: unreachable, X001's range is SGL's draw queue after boot), and the unconditional calls
 of 1ST's debug prints (they test the byte themselves). The builder sets the switch in every template that takes mods
 unless the Tweak **Retail debug mode** (`tools/builder/catalog/tweaks/retail-debug-mode.json`, its `off_switches`) is
