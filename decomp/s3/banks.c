@@ -193,7 +193,12 @@ static void bank_directory(u32 dir)
     u32 busy;
     if (dir == bank_dir_now) return;
 #if BANK_ALL
-    s1st_load_wait();                                      /* (the reads queued before, a field's prefetch, done first) */
+    /* (the all-in-one) the reads queued before (a field's prefetch) done, then every idle load slot closed: a slot keeps
+     * its file open by its id, which in the other directory is another file, and its GFS handle (GFS has 9, 1ST's 8
+     * slots can hold 8): with the slots full after a field's loads the directory's own open failed and the table stayed
+     * the root's (the debug warp from S1's field into S2's battle: the swaps written into the root's table) */
+    s1st_load_wait();
+    slots_forget(0, 0);
 #endif
     busy = LOAD_BUSY;                                      /* GFS with the loader busy (slots_forget) */
     LOAD_BUSY = 1;
@@ -205,11 +210,6 @@ static void bank_directory(u32 dir)
     fs_dirtab_set(desc);
     bank_dir_now = dir;
     LOAD_BUSY = busy;
-#if BANK_ALL
-    /* (the all-in-one) a load slot keeps its file open by its id, and in the other directory the id is another file:
-     * every idle slot closed (as the swaps close theirs) */
-    slots_forget(0, 0);
-#endif
 }
 
 /* the bank's resident part into the buffer, its swaps, X002's scene table pointer, the directory; -1 for a bank whose
