@@ -4433,7 +4433,9 @@ ORIG(0x06090990) void x014_hit_sparks(u8 *m)
     }
 }
 
-/* a miss's dust on a model: two puffs at its point 9 (its body's middle for a raised one) */
+/* a miss's dust on a model: two puffs at its point 9 (its body's middle for a raised one). no-tree-forwprop (23 Nov
+ * 2026): 268 bytes, its slot's size (272 without it: every packed build kept the original's code) */
+__attribute__((optimize("no-tree-forwprop")))
 ORIG(0x06090C54) void x014_miss_puff(u8 *m)
 {
     s32 v[3], w[3];
@@ -4515,110 +4517,109 @@ ORIG(0x06090EC8) void x014_hp_step(u8 *m, s32 total, s32 done)
 
 /* the hit's frame (cmd 27's loop): the hits landing this frame (x014_hits_now) counted in *0x0609D114 against
  * *0x0609D116; a miss's dust or spray, the side hit's recoil, sparks, sound and HP, a counter's, the flashes; 0 when
- * done (all hits, 400 frames, or the debug button) */
+ * done (all hits, 400 frames, or the debug button).
+ * The two sides' models read once (s0, s1; 23 Nov 2026): the original reads *0x06099E3C / *0x06099E40 at each use, and
+ * only x014_side_new / x014_side_free (script commands, never reached from here) write them. 1,232 bytes, its slot's
+ * size: every packed build had kept the original's code (1,276 bytes of C), with the debug button (not stripped) */
 ORIG(0x06090F5C) s32 x014_hit_step(void)
 {
-    u8 *m;
+    u8 *s0 = SIDE0, *s1 = SIDE1;
     s32 n;
-    if (!SIDE0 || !SIDE1)
+    if (!s0 || !s1)
         return 0;
-    if (!MEM16(SIDE1 + 0x1A0) && !MEM16(SIDE0 + 0x1A0)) {
-        m = SIDE0;
-        if (MEMS16(m + 0x66) != MEMS16(m + 0x194) || (n = x014_hits_now(m)) == 0)
+    if (!MEM16(s1 + 0x1A0) && !MEM16(s0 + 0x1A0)) {
+        if (MEMS16(s0 + 0x66) != MEMS16(s0 + 0x194) || (n = x014_hits_now(s0)) == 0)
             goto end;
-        if (x014_miss_kind(MEMS16(SIDE1 + 0x44)) == 2) {
+        if (x014_miss_kind(MEMS16(s1 + 0x44)) == 2) {
             s1st_sound(0x219);
-            x014_miss_spray(SIDE1);
-        } else if (MEMS16(SIDE0 + 0x194) != 0x60) {
-            if (x014_miss_kind(MEMS16(SIDE1 + 0x44)) == 0) {
+            x014_miss_spray(s1);
+        } else if (MEMS16(s0 + 0x194) != 0x60) {
+            if (x014_miss_kind(MEMS16(s1 + 0x44)) == 0) {
                 s1st_sound(0x219);
-                x014_miss_puff(SIDE1);
+                x014_miss_puff(s1);
             } else
                 s1st_sound(0x203);
         }
         if (MEM16(0x0609D114) == 0) {
-            if (!x014_event_count(SIDE1, MEMS16(SIDE1 + 0x194), 0))
-                x014_anim_speed(SIDE1, 0);
+            if (!x014_event_count(s1, MEMS16(s1 + 0x194), 0))
+                x014_anim_speed(s1, 0);
             else
-                SIDE1[0x100] = 1;
+                s1[0x100] = 1;
         }
         if (MEMS16(0x0609D114) >= MEMS16(0x0609D116) - n) {
-            if (!x014_event_count(SIDE1, MEMS16(SIDE1 + 0x194), 0))
-                x014_anim_speed(SIDE1, 0x10000);
+            if (!x014_event_count(s1, MEMS16(s1 + 0x194), 0))
+                x014_anim_speed(s1, 0x10000);
             else
-                SIDE1[0x100] = 0;
+                s1[0x100] = 0;
         }
         MEM16(0x0609D114) = MEM16(0x0609D114) + n;
         goto end;
     }
-    if (MEM16(SIDE1 + 0x1A0) && !MEM16(SIDE0 + 0x1A0)) {
-        if ((n = x014_hits_now(SIDE0)) != 0) {
+    if (MEM16(s1 + 0x1A0) && !MEM16(s0 + 0x1A0)) {
+        if ((n = x014_hits_now(s0)) != 0) {
             if (MEM16(0x0609D114) == 0)
-                SIDE1[0x102] = 1;
+                s1[0x102] = 1;
             MEM16(0x0609D114) = MEM16(0x0609D114) + n;
-            x014_anim_seek(SIDE1, 16, x014_event_first(SIDE1, 16, 6));
+            x014_anim_seek(s1, 16, x014_event_first(s1, 16, 6));
             s1st_sound(MEMS16(0x0609D36A));
-            x014_hit_sparks(SIDE1);
-            x014_flash_light(SIDE1);
-            x014_hp_step(SIDE1, MEMS16(0x0609D116), MEMS16(0x0609D114));
-            if (SIDE0[0xF1])
+            x014_hit_sparks(s1);
+            x014_flash_light(s1);
+            x014_hp_step(s1, MEMS16(0x0609D116), MEMS16(0x0609D114));
+            if (s0[0xF1])
                 MEM32(0x0609D1B0 + 8) = 0x40000;
             if (MEMS16(0x0609D114) >= MEMS16(0x0609D116))
-                x014_hit_end(SIDE1, 0xA0000);
+                x014_hit_end(s1, 0xA0000);
         }
-        m = SIDE0;
-        if (!MEM16(m + 0x196))
+        if (!MEM16(s0 + 0x196))
             goto end;
-        if (m[0xEA] && m[0xEB]) {
+        if (s0[0xEA] && s0[0xEB]) {
             x014_hit_flash(0, 48, 0xF28C, 10);
-            x014_flash_end(MEMS16(SIDE0 + 0x198), 1);
-        } else if (SIDE0[0xEA])
+            x014_flash_end(MEMS16(s0 + 0x198), 1);
+        } else if (s0[0xEA])
             x014_hit_flash(0, 48, 0xF28C, 10);
-        else if (SIDE0[0xEB])
+        else if (s0[0xEB])
             x014_flash_end(0, 0);
         goto end;
     }
-    if (!MEM16(SIDE0 + 0x1A0))
+    if (!MEM16(s0 + 0x1A0))
         goto end;
-    m = SIDE1;
-    if (MEMS16(m + 0x66) != MEMS16(m + 0x194))
+    if (MEMS16(s1 + 0x66) != MEMS16(s1 + 0x194))
         goto end;
-    if ((n = x014_hits_now(m)) != 0) {
+    if ((n = x014_hits_now(s1)) != 0) {
         if (MEM16(0x0609D114) == 0) {
             s32 v[3];
-            SIDE0[0x102] = 1;
-            x014_model_mid(SIDE0, (u8 *)v);
-            x014_model_pos(SIDE0, v[0], MEMS32(SIDE0 + 0x24), v[2]);
+            s0[0x102] = 1;
+            x014_model_mid(s0, (u8 *)v);
+            x014_model_pos(s0, v[0], MEMS32(s0 + 0x24), v[2]);
         }
         MEM16(0x0609D114) = MEM16(0x0609D114) + n;
-        x014_anim_seek(SIDE0, 16, x014_event_first(SIDE0, 16, 6));
+        x014_anim_seek(s0, 16, x014_event_first(s0, 16, 6));
         s1st_sound(MEMS16(0x0609D36A));
-        x014_hit_sparks(SIDE0);
-        x014_flash_light(SIDE0);
-        x014_hp_step(SIDE0, MEMS16(0x0609D116), MEMS16(0x0609D114));
-        if (SIDE1[0xF1])
+        x014_hit_sparks(s0);
+        x014_flash_light(s0);
+        x014_hp_step(s0, MEMS16(0x0609D116), MEMS16(0x0609D114));
+        if (s1[0xF1])
             MEM32(0x0609D1B0 + 8) = 0x40000;
         if (MEMS16(0x0609D114) >= MEMS16(0x0609D116)) {
-            x014_hit_end(SIDE0, 0xF0000);
-            x014_hp_step(SIDE1, 1, 1);
-            if (MEMS16(s3_unit_record(MEMS16(SIDE1 + 0x44)) + 0x82) <= 0)
-                x014_fall_start(SIDE1);
+            x014_hit_end(s0, 0xF0000);
+            x014_hp_step(s1, 1, 1);
+            if (MEMS16(s3_unit_record(MEMS16(s1 + 0x44)) + 0x82) <= 0)
+                x014_fall_start(s1);
         }
     }
-    m = SIDE1;
-    if (m[0xEA] && m[0xEB]) {
-        x003_msg_arg_set(MEMS16(m + 0x196), 7);
+    if (s1[0xEA] && s1[0xEB]) {
+        x003_msg_arg_set(MEMS16(s1 + 0x196), 7);
         x014_banner(0x89D, 28);
         x014_hit_flash(1, 48, 0xB39C, 11);
-        x014_flash_end(MEMS16(SIDE1 + 0x198), 1);
-    } else if (SIDE1[0xEA])
+        x014_flash_end(MEMS16(s1 + 0x198), 1);
+    } else if (s1[0xEA])
         x014_hit_flash(1, 48, 0xB39C, 11);
-    else if (SIDE1[0xEB])
+    else if (s1[0xEB])
         x014_flash_end(0, 0);
 end:
     if (MEM8(0x0609D106) != 2)
         MEM16(0x0609D368) = MEM16(0x0609D368) + 1;
-    if (MEM8(0x06023A1E) && (PAD_HELD & 0x80))          /* (not stripped: the packed build keeps this function the original's) */
+    if (DEBUG_ONLY(MEM8(0x06023A1E) && (PAD_HELD & 0x80)))
         return 0;
     if (MEMS16(0x0609D368) > 400)
         return 0;
