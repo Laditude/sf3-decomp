@@ -2704,14 +2704,16 @@ All 206 of S3's X012 functions (0x06070000; 181 the disassembler finds, 25 reach
   (slot +10) arrives that round. Export 10 places each: near its mode's target (slot byte 13 bit 7: within the
   size at random under flag 0x13A, else the best cell up to 25 away that the scene's hook 25 allows), else its
   slot's cell when free. Battle 101 clears flag 0x2F0 each round.
-- **The original's quirks** (kept in the C; where it reads stack slots it never set, the C uses a fixed value):
-  wandering leaves the weights of unreachable candidates unset and its any-weight test and sort read the stack's
-  stale words, in every captured call 0x0607 (the high half of an X012 address): no recompute, and they sort
-  first and are passed over; the C uses 0x0607. A force member's plan (0x060788A4) is copied whole (0x88 bytes)
+- **The original's quirks** (kept in the C): wandering leaves the weights of unreachable candidates unset and its
+  any-weight test and sort read the stack's stale words there: in the user's battles the leftovers of 1ST's CD pass
+  (the V-blank handler) from the frame wait before the call, sometimes 0 (then the any-weight test falls to the
+  reachable ones). Since 23 Nov 2026 the C keeps the original's frame and its callers' depth below that frame wait,
+  so it reads the same words ("Lockstep and the original's timing spread" below; it used 0x0607 before, the word the
+  captured calls' frame-start states held there). A force member's plan (0x060788A4) is copied whole (0x88 bytes)
   from a stack record, so a weapon plan carries stale bytes in act[1], act[2] and past its targets (unused for
   cmd 0). Magic compares an empty list's unset first score with the best and, after lowering a level, records the
   score of the list with that level's number (the variable is reused; it can be an empty list or one past its
-  spells): the C uses 0x0607 for those unset scores too. The lowering keeps the highest level when even level 1
+  spells): the C uses the stand-in 0x0607 for those unset scores. The lowering keeps the highest level when even level 1
   finishes the target. The lowest-HP-share vote keeps 12 shares (a longer list
   would overrun its frame); the reinforcements run an empty loop as long as game state +42 says.
 - **Placement** (export 25): a monster's AI word is reset to its slot's mode. Spawn flag bytes (P+8's tables): low
@@ -4984,8 +4986,72 @@ within the original's own timing spread. The tool, its rule and the per-file res
   0x0607 sorts first. The Base build (the nightly's switch-off
   modules) differs from the original on the user's states 17 (from frame 5823) and 21 (from frame 9110) this way:
   no timing change of either run removes it, the stack poison (both runs) does, and with x012_ai_wander alone kept
-  original (`LOCKSTEP_KEEP_ORIG=060782DC`, system_lockstep) both are the same values apart from speed. Not changed
-  here: parity needs the C to read what the original would have read.
+  original (`LOCKSTEP_KEEP_ORIG=060782DC`, system_lockstep) both are the same values apart from speed. Fixed the same
+  day (next items).
+- (Beetle, 23 Nov 2026) **What the unset weights hold** (the writes core's log of every master write into the stack,
+  replayed to the wander entry; the user's states 17, frames 0-5900, and 21, 0-9200: 23 and 33 entries, 17 and 18 of
+  them with unreachable candidates). Wander has two callers: x012_ai_set_points (0x06070688, mode 0; entry r15
+  0x060FF920 in the original) calls 1ST's frame wait and then wander, and x012_ai_choose (0x06077DA8) calls the frame
+  wait before each strategy, x012_ai_follow_order (0x060781CC, mode 1, entry r15 0x060FF904) among them. On the first
+  path every unset weight was written in the entry's own frame by 1ST's CD pass from the V-blank handler (0x0601BE6C,
+  0x0601BE90, 0x0601BEB4, 0x0601BECC; or 0x0601FD80-0x0601FDCC), i.e. while the frame wait before the call spun: words
+  such as 0xF730 (a stack pointer's low half), 0x0000, 0x060F, 0x0601. On the second, in the frame before: the CD pass
+  (0x0601B9F2, 0x0601BA14, 0x0601BE68, 0x0601FBB2-B8, 0x060194EE) or 1ST's decompressor (0x06013150, its dictionary on
+  the stack) called from X005's object drawing (return 0x0603CF1A), a frame callback of the same frame wait (chain:
+  0x06077E56 in ai_choose, 1ST's frame wait 0x060112A4, its callback dispatcher 0x06010E88, X005 0x0603E012,
+  0x0603DE9C, x005_instance_draw): pixel words, 0x8xxx-0xDxxx. So the words come from 1ST code run below the frame
+  wait's caller (the V-blank handler, a frame callback), at depths and times set by where the V-blank lands.
+- (code + Beetle, 23 Nov 2026) **The fix: the C reads the same words.** (1) x012_ai_wander keeps the original's frame:
+  its weights, candidates, flags and cell at the original's offsets 0x1F8 below the caller's r15 (`__builtin_dwarf_cfa()`
+  - 0x1F8, inside a 0x1F8-byte local that GCC places right under its 8 saved registers: GCC's frame 0x250, the local
+  at r15 + 0x38, the weights at r15 + 0x58, checked in the object code), and no store for an unreachable candidate.
+  (2) Its callers call at the original's depth below that frame wait: GCC stores a call's stack arguments in an area of
+  its frame all calls share (SH's -maccumulate-outgoing-args), where the original pushes them, so in the C a call runs
+  as high as the frame wait did: x012_ai_set_points lowers r15 by 12 (wander's 3 arguments) before calling it (its
+  weights 0x204 below the frame wait's r15, as in the original), x012_ai_choose by 4 (ctx) around each strategy, and
+  x012_ai_follow_order calls it 0x30 below its own entry r15 (the original's 0x24 frame and 12): 0x22C below
+  ai_choose's frame wait (x012.c STACK_DOWN, STACK_DOWN_IN, STACK_AT: dynamic allocations whose size GCC can't fold).
+  Measured: with (1) alone the C read the CD pass's words 12 bytes (first path) or 8 bytes (second) away from the
+  original's; with both, the same words, apart from stack pointers among them, which differ by the two runs' r15 at
+  that depth (0x1C: 0xF730 / 0xF714; the AI turn 0x06070384 and X007 above it have C frames of other sizes). Those lie
+  apart from the other values there (0, 0x00F0, 0x060F, return addresses' low halves 0xBA3A, 0xBE68, 0xFC16 ...), so
+  the any-weight test and the sort compare them alike. Sizes (packed Base): wander 868 bytes (876 before;
+  x012_ts_step, TURN_ORDER_STRIP's helper, sits at 0x06078648 right after 876), set_points 336 -> 352, ai_choose
+  280 -> 292, follow_order 232 -> 260; X012 8,876 -> 8,828 bytes free, no other placement changed. The user's states
+  17 and 21 (Base build, 12,000 frames): the same values apart from speed; the nightly's 4, 6, 9, 15, 11, 22 too, 13
+  identical.
+- (Beetle, 23 Nov 2026) **What the C still can't read alike: where the V-blank lands.** The CD pass writes below the
+  r15 the V-blank interrupt found, so its words lie as deep as the code it interrupted: in the frame wait's spin, in a
+  frame callback the wait runs (X005's drawing), or before the wait. X1BTL311 sc14 under `--counter-rng`, the whole
+  system (system_lockstep, the Base modules with the fix): at the follow path's call of frame 1634 (the original) the
+  CD pass of frame 1633 had written down to 0x060FF6FC, 0x10 below wander's weights (0x060FF70C, entry r15
+  0x060FF904); in the system run's call of frame 1603 (entry r15 0x060FF8DC, the same depth below ai_choose's frame
+  wait) the CD pass of 1602 stopped at 0x060FF70C, 0x28 above its weights, which still held the dictionary of a
+  decompression in frame 1588. The original's words (0x060F, 0x0601, 0xBE68, 0x060F, 0xF748) put three unreachable
+  candidates before the reachable ones, the C's (pixel words) none, so its first reachable candidate sits at index 0,
+  where the original's is at 3: one frame wait more (`!(i & 3)`), one SGL random number more under the counter
+  generator, and the run departs at frame 2235, 120 frames before the original's own timing moves it (2355). The
+  system run with the old 0x0607 (all unreachable first, the first reachable at 5: no wait, as the original) passed
+  as within (c). A timing difference (where the interrupt lands), through an uninitialized read; X005's draw chain at
+  the original's depth (x005_draw_task, x005_obj_draw, x005_instance_draw lowered to 0x64, 0x68, 0x34 below their
+  entry r15, an experiment) changes nothing there. Where the dictionary does lie under the weights in both, X005's C
+  frames (0x4C, 0x60, 0x18 against 0x64, 0x68, 0x34) put the C's dictionary 0x50 higher than the original's. The other
+  timing-class states (system_lockstep, both RNG modes: X1BTL311 freeze, 325 and 326 in both) are where they were with
+  the old X012 (Work/analysis/parity_spread_2026-11-23.md, "The fix").
+- (Beetle, 23 Nov 2026) **The original's own reads of unwritten stack in X1BTL311, 325 and 326** (where filling the
+  stack changes the original's run; Work/tmp/aistack/opb.py: the original alone, the stack below r15 filled after
+  frames 1..B, B and then the words at that boundary bisected, the writes core's logs of the word found). X1BTL325
+  sc28_complete_load (`--counter-rng`): boundary 1069, word 0x060FF720 (r15 - 492), read in frame 1073 by wander's
+  any-weight test (0x06078462), adjustment (0x060784F4) and sort (x012_sort 0x0607787E, 0x06077884, 0x060778EE); last
+  written in 1069 by 1ST's decompressor (0x06013150) from x005_instance_draw (return 0x0603CF1A). X1BTL326 sc29_load
+  (counter): boundary 1423, word 0x060FF710 (r15 - 508), read in 1426 the same way, written in 1423 by the same
+  decompressor call. X1BTL311 sc14_load (freeze, fill 0): the first change is no leftover but 1ST's stack check
+  (0x06014720, a debug display of the depth reached: it scans 0x060FA000 on for the marker 0x19670704 that 1ST writes
+  every 256 bytes of 0x060F7000-0x060FF5FF), whose markers the fill overwrites (lockstep's --poison-stack too, in both
+  runs alike); its AI read is the word 0x060FF710 the 22-23 Nov bisect found (above), wander again, written by the
+  V-blank handler's CD pass. So the first such read in all three is wander's unset weights, which the C now
+  reads at the original's slots; the words come from 1ST code (the V-blank handler, the decompressor from a frame
+  callback of the frame wait), whose depth follows where the interrupt or the callback ran.
 
 
 ## The debug code's reach in play; linker relaxation (code + builds, 23 Nov 2026; `DEBUG_FUNCTIONS.md`, `BUILDING.md`)
