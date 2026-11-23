@@ -113,6 +113,15 @@
 
 /* ---- banks --------------------------------------------------------------------------------------------------- */
 
+/* (23 Nov 2026) the Synchronology's phase 1 (docs/SYNC_BATTLES.md "Phase 1"): the all-in-one built with its switch
+ * table (banks_build.py BANKS_SYNC=1, in every stage's flags): the layer's switches at scene and battle ends in the
+ * chronological order (BankTransition's `after`, BANK_TR_ANY), a bank's first entry with its new game's start
+ * (BANK_TR_NEW_GAME), the new-game portal that starts the cut (BANK_PORTAL_CUT); the Campaign select's Synchronology
+ * entry (campsel.h CAMPSEL_ACT_SYNC) and X002's new game following it (x002.c). 0 in every other build */
+#ifndef BANK_SYNC
+#define BANK_SYNC           0
+#endif
+
 #define BANK_S3             0       /* Scenario 3: the engine's own scene table and data */
 #define BANK_S1             1       /* Scenario 1 (MK-81383) */
 #define BANK_S2             2       /* Scenario 2 (GS-9188) */
@@ -475,19 +484,27 @@ typedef struct {
 /* a transition of the chronological cut: the first time the game moves in this bank from scene `from` to `to` (a
  * warp or a scripted change), it goes to `bank`'s scene and entry instead, or (BANK_TR_RESUME) where `bank` was
  * left; the move it replaced becomes this bank's resume point. Same bank: a detour. With flag + 1 not 0, only while
- * that flag is set. A store action can come with it (the forces joining or parting at that point of the story) */
+ * that flag is set. A store action can come with it (the forces joining or parting at that point of the story).
+ * (23 Nov 2026, the Synchronology's phase 1, BANK_SYNC: docs/SYNC_BATTLES.md "Phase 1") every switch is a scene's or
+ * battle's end in the chronological order: `after` chains each to the one before it (its done index + 1), so only the
+ * next switch is armed; `to` BANK_TR_ANY takes any move out of `from` (the end of a scripted scene); BANK_TR_NEW_GAME
+ * in `bank` is the target bank's first entry, with its new game's start (bank_new_game, the campaign kept). Phase 2's
+ * line cuts and phase 3's split battles are data of their own (a scene's cut list, the battle's continuation record);
+ * the bank byte's bits 0x04-0x20 stay free for them */
 typedef struct {
     u16 from, to;
     u16 scene, entry;
     u16 flag1;              /* flag + 1, 0 = no condition */
-    u8 bank;                /* target bank | BANK_TR_RESUME */
+    u8 bank;                /* target bank | BANK_TR_RESUME | BANK_TR_NEW_GAME */
     u8 done;                /* its bit in BankCampaign.done */
     u8 store_action;        /* BANK_STORE_* or 0 */
     u8 store_a, store_b;    /* the forces it acts on */
-    u8 pad;
+    u8 after;               /* (BANK_SYNC) the transition that fires first: its done + 1; 0 none (was a pad byte, 0) */
 } BankTransition;
 
 #define BANK_TR_RESUME      0x80
+#define BANK_TR_NEW_GAME    0x40    /* (BANK_SYNC) the target bank's first entry: its new game's start, the campaign kept */
+#define BANK_TR_ANY         0xFFFF  /* (BANK_SYNC) `to`: any move out of `from` */
 #define BANK_STORE_MERGE    1       /* force b's store joins force a's */
 #define BANK_STORE_SPLIT    2       /* force a gets a store of its own again */
 
@@ -501,6 +518,7 @@ typedef struct {
 } BankPortal;
 
 #define BANK_PORTAL_NEW_GAME    1
+#define BANK_PORTAL_CUT         2   /* (BANK_SYNC) with NEW_GAME: the new game is the chronological cut's (the Synchronology) */
 
 /* a bank's new game: where it starts, who joins, the starting gold, the game state's version word (+0: the save's
  * layout, X002 0x0602B1D4); X033's start rows (32 bytes each, 0xFF ends them) are in the bank's own X033 build (a

@@ -158,6 +158,14 @@ SCEN, SC = 'S1', SCENARIOS['S1']
 #   that test a switch (X1OPMOV with OPT_CAMPAIGN_SELECT and -DCAMPSEL_FILE, X1DREAM ...) rebuilt with them, every file of
 #   the three directories written once (build_disc --dedupe), then the directories (build_disc.write_dirs)
 ALL = os.environ.get('BANKS_ALL') == '1'
+# The Synchronology's phase 1 (23 Nov 2026, BANKS_SYNC=1 with BANKS_ALL; docs/SYNC_BATTLES.md "Phase 1"): the switch table
+# data/sync/phase1_switches.json (tools/sync/switch_table.py, from the chronological screenplay) as each bank file's
+# transitions, the story flags the scenarios share as each bank file's shared list, S3's bank file with S3's first entry
+# (its game-state bytes and new game) and the portal that starts the cut; -DBANK_SYNC=1 in every stage's flags (the
+# layer's switch code, X002's new game following the Campaign select's Synchronology entry, which the overlay opens).
+# Until the builder's catalog item (chronological-cut) is built, the environment turns it on
+SYNC = ALL and os.environ.get('BANKS_SYNC') == '1'
+SYNC_TABLE = os.path.join(ROOT, 'data', 'sync', 'phase1_switches.json')
 ALL_SCENARIOS = ('S1', 'S2')
 ALL_ROOT = ['_BANKL.BIN', '_BANK0.BIN', '_BANK1.BIN', '_BANK2.BIN', '_CAMPSEL.BIN', 'S1', 'S2']   # from 1186 (FIRST_NEW)
 ALL_DIR = {s: 1186 + ALL_ROOT.index(s) for s in ALL_SCENARIOS}        # the subdirectories' ids in the root
@@ -414,6 +422,8 @@ def set_opt_flags(options, scenario):
     # with the retail debug code), in every stage's flags and stamps
     if ALL and '-DOPT_CAMPAIGN_SELECT=1' not in OPT_FLAGS.split():
         OPT_FLAGS += f' -DOPT_CAMPAIGN_SELECT=1 -DCAMPSEL_FILE={CAMPSEL_ID} -DBANK_ALL=1'
+    if SYNC and '-DBANK_SYNC=1' not in OPT_FLAGS.split():       # (the Synchronology's phase 1: SYNC above)
+        OPT_FLAGS += ' -DBANK_SYNC=1'
 
 
 def own_title_wanted(scenario):
@@ -680,6 +690,7 @@ def layer(a):
         if ALL:                                     # (the all-in-one: the root's bank files, S3's boot and saves; a save's
             ids = [f'-DBANK_FILE_{s}={ALL_BANK_FILE[b]}' for s, b in (('S3', 0), ('S1', 1), ('S2', 2))] + ['-DBANK_ALL=1']
             ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_SAVE_UNIFIED=')]   # bank by its word or scenario)
+            ids += [f for f in OPT_FLAGS.split() if f == '-DBANK_SYNC=1']      # (the Synchronology's switches: SYNC)
         # the switches the layer itself reads (19 Nov 2026: per-bank battle numbering, OPT_BANK_BATTLES); none else
         ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_BANK_BATTLES=')]
         # (23 Nov 2026, SAVE_UNIFIED) S1 and S2 booting into their bank: the boot's game state gets the bank's own version
@@ -1722,6 +1733,9 @@ def banks(a):
                + struct.pack('>HBBHH', ALL_CHOICE_SCENE + b, b, 1, sc, en))
     blocks = [('rows', rowsb), ('map', mapb), ('swaps', swaps), ('fronts', frb), ('npc', npc), ('lead', lead),
               ('act', act), ('portals', ptl)]
+    # (the Synchronology, SYNC) the bank's switches of the cut and the shared story flags, resident with the rest
+    trb, ntr, shb, nsh = sync_blocks(SC['bank']) if SYNC else (b'', 0, b'', 0)
+    if SYNC: blocks += [('transitions', trb), ('shared', shb)]
     o, at_ = HEAD, {}
     for n, b in blocks:
         at_[n] = o; o += len(b) + (-len(b) % 4)
@@ -1731,10 +1745,11 @@ def banks(a):
     if o + len(newg) > BUFFER_BYTES: sys.exit(f'{SCEN}\'s new game ends past the buffer ({o + len(newg)})')
     at_['ng'] = o
     # first entry: S1 leader 0 (Synbios), scenario 1, force 1; S2 leader 20 (Medion), scenario 2, force 2; front mode 0
-    head = bank_head(SC['bank'], SC['bank'], SC['first'], resident, len(bank['rows']), 0, len(ptl) // 8, len(sw),
-                     dir=ALL_DIR[SCEN] if ALL else 0, rows=at_['rows'], map=at_['map'],
+    head = bank_head(SC['bank'], SC['bank'], SC['first'], resident, len(bank['rows']), ntr, len(ptl) // 8, len(sw),
+                     nsh, dir=ALL_DIR[SCEN] if ALL else 0, rows=at_['rows'], map=at_['map'],
                      swaps=at_['swaps'], fronts=at_['fronts'], npc=at_['npc'], lead=at_['lead'], ng=at_['ng'],
-                     act=at_['act'], portals=at_['portals'])
+                     act=at_['act'], portals=at_['portals'],
+                     **(dict(transitions=at_['transitions'], shared=at_['shared']) if SYNC else {}))
     f = bytearray(head)
     for n, b in blocks:
         f += bytes(at_[n] - len(f)) + b
@@ -2305,25 +2320,84 @@ ALL_ROOM_SCENE = 0x1E0                               # campsel.h CAMPSEL_ROOM_SC
 ALL_ROOM = (4, 1)                                    # S1's and S2's X1DREAM, their file menu (their title's Start goes there)
 
 
+def sync_table():
+    """the Synchronology's phase-1 switch table (data/sync/phase1_switches.json, tools/sync/switch_table.py)"""
+    j = json.load(open(SYNC_TABLE, encoding='utf-8'))
+    if j.get('format') != 1: sys.exit(f'{SYNC_TABLE}: not format 1')
+    if len(j['switches']) > 128: sys.exit(f'{SYNC_TABLE}: {len(j["switches"])} switches, more than the layer\'s 128 done bits')
+    return j
+
+
+TR_RESUME, TR_NEW_GAME, TR_ANY = 0x80, 0x40, 0xFFFF     # banks.h BANK_TR_RESUME, BANK_TR_NEW_GAME, BANK_TR_ANY
+
+
+def sync_blocks(bank):
+    """bank's switches as BankTransition records (banks.h: from, to, scene, entry, flag + 1, target bank | RESUME |
+    NEW_GAME, done (the switch's place in the order), store action and forces (none: each force keeps its own store),
+    after (the switch before it + 1)) and the shared story flags (u16 ids): (transitions, count, shared, count)"""
+    j = sync_table()
+    tr = b''
+    for s in j['switches']:
+        if s['bank_out'] != bank: continue
+        new = s['target'] == 'new game'
+        sc, en = (s['at'] if new else (0, 0))
+        tr += struct.pack('>HHHHHBBBBBB', s['from'], TR_ANY if s['to'] == 'any' else s['to'], sc, en, 0,
+                          s['bank_into'] | (TR_NEW_GAME if new else TR_RESUME), s['seq'], 0, 0, 0, s['after'])
+    sh = b''.join(struct.pack('>H', int(f, 16)) for f in j['shared_flags'])
+    return tr, len(tr) // 16, sh + bytes(-len(sh) % 4), len(j['shared_flags'])
+
+
+# S3's first entry in the cut (BANK_TR_NEW_GAME into bank 0; its X033 export 0, x033.c x033_new_game): leader 7 (Julian),
+# scenario 3, force 3; characters 7, 31, 32, 40 and 42 join; gold 500; the version word 0xF331. No X033 run (x033 0): S3's
+# start rows were written by X002's new game at the cut's start (S3's own X033, bank 0 active), and every character a
+# start row of S1's or S2's names has that scenario's record since (theirs ran after it)
+S3_FIRST = (7, 3, 3, 0)
+S3_NEW_GAME = dict(scene=43, entry=4, gold=500, version=0xF331, joins=(7, 31, 32, 40, 42))
+
+
 def all_s3_bank(dirs):
     """the all-in-one's S3 bank file (BANKS/bankfiles_all/_BANK0.BIN): S3's own tables (no rows, no map) and its portals:
     ALL_ROOM_SCENE + bank -> that bank's own Gabriel scene (ALL_ROOM; the Campaign select in S3's Gabriel's room leaves
     there when Scenario 1 or 2 is chosen: the user's flow of 23 Nov 2026), and the new-game portals of the first
     all-in-one (X002's new game goes to ALL_CHOICE_SCENE + bank with the list's choice, x002.c: since the new game runs in
     the bank's own room, the bank's own file has that portal; these stay for a new game begun in S3's room with such a
-    choice, which the list no longer leaves). Scenario 3 chosen: S3's room goes on, 0x2B, S3's own opening, no portal"""
+    choice, which the list no longer leaves). Scenario 3 chosen: S3's room goes on, 0x2B, S3's own opening, no portal.
+    With the Synchronology (SYNC): the portal ALL_CHOICE_SCENE + 4 (X002's new game in S3's room, where the list's
+    Synchronology entry leaves, campsel.h CAMPSEL_ACT_SYNC) into the cut's first bank's new game in the cut's mode
+    (BANK_PORTAL_CUT), S3's first entry's game-state bytes and new game (S3_FIRST, S3_NEW_GAME), S3's switches and the
+    shared flags"""
     ptl = b''.join(struct.pack('>HBBHH', ALL_ROOM_SCENE + SCENARIOS[s]['bank'], SCENARIOS[s]['bank'], 0, *ALL_ROOM)
                    for s in ALL_SCENARIOS)
     ptl += b''.join(struct.pack('>HBBHH', ALL_CHOICE_SCENE + SCENARIOS[s]['bank'], SCENARIOS[s]['bank'], 1, *dirs[s]['new_game'])
                     for s in ALL_SCENARIOS)
-    head = bank_head(0, 0, (0, 0, 0, 0), HEAD + len(ptl), 0, 0, len(ptl) // 8, 0, portals=HEAD)
+    first, extra, rep = (0, 0, 0, 0), {}, ''
+    trb = shb = b''
+    ntr = nsh = 0
+    body = ptl
+    if SYNC:
+        j = sync_table()
+        st = j['start']
+        ptl += struct.pack('>HBBHH', ALL_CHOICE_SCENE + 4, st['bank'], 1 | 2, st['scene'], st['entry'])
+        trb, ntr, shb, nsh = sync_blocks(0)
+        g = S3_NEW_GAME
+        newg = struct.pack('>HHIIHB', g['scene'], g['entry'], g['gold'], g['version'], 0, len(g['joins'])) + bytes(g['joins'])
+        newg += bytes(-len(newg) % 4)
+        o = HEAD + len(ptl)
+        extra = dict(transitions=o, shared=o + len(trb), ng=o + len(trb) + len(shb))
+        body = ptl + trb + shb + newg
+        first = S3_FIRST
+        rep = (f'; the Synchronology: portal {ALL_CHOICE_SCENE + 4:#x} -> bank {st["bank"]} scene {st["scene"]} entry '
+               f'{st["entry"]} (the cut's new game), {ntr} switches out of S3, {nsh} shared flags, S3's first entry '
+               f'{first} with its new game (scene {g["scene"]} entry {g["entry"]}, joins {list(g["joins"])}, gold {g["gold"]})')
+    head = bank_head(0, 0, first, HEAD + len(ptl) + len(trb) + len(shb), 0, ntr, len(ptl) // 8, 0, nsh, portals=HEAD,
+                     **extra)
     p = os.path.join(BANKS, 'bankfiles_all', '_BANK0.BIN')
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    open(p, 'wb').write(head + ptl + bytes(pad_to(HEAD + len(ptl)) - HEAD - len(ptl)))
+    open(p, 'wb').write(head + body + bytes(pad_to(HEAD + len(body)) - HEAD - len(body)))
     return p, ', '.join([f'{ALL_ROOM_SCENE + SCENARIOS[s]["bank"]:#x} ({s} chosen) -> bank {SCENARIOS[s]["bank"]} scene '
                          f'{ALL_ROOM[0]} entry {ALL_ROOM[1]} (its Gabriel scene)' for s in ALL_SCENARIOS]
                         + [f'{ALL_CHOICE_SCENE + SCENARIOS[s]["bank"]:#x} -> bank {SCENARIOS[s]["bank"]} scene '
-                           f'{dirs[s]["new_game"][0]} entry {dirs[s]["new_game"][1]} (its new game)' for s in ALL_SCENARIOS])
+                           f'{dirs[s]["new_game"][0]} entry {dirs[s]["new_game"][1]} (its new game)' for s in ALL_SCENARIOS]) + rep
 
 
 def all_campsel(rep):
@@ -2334,7 +2408,8 @@ def all_campsel(rep):
     flags = ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)
     if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'campsel_build.py'), '--open',
             ','.join(['scenario' + s[1:] for s in ALL_SCENARIOS + ('S3',)]
-                     + (['options'] if '-DOPT_SAVE_UNIFIED=1' in flags.split() else [])), '--out', out],   # (O25: Options with SF3GLOBAL)
+                     + (['options'] if '-DOPT_SAVE_UNIFIED=1' in flags.split() else [])     # (O25: Options with SF3GLOBAL)
+                     + (['synchronology'] if SYNC else [])), '--out', out],
            os.path.join(BANKS, 'campsel.log'), {'HYBRID_EXTRA_CFLAGS': flags}, cwd=ROOT) \
             or not os.path.isfile(os.path.join(out, '_CAMPSEL.BIN')):
         sys.exit(f'the Campaign select was not built: {os.path.join(BANKS, "campsel.log")}')

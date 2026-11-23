@@ -1,0 +1,238 @@
+"""The Synchronology's phase-1 switches (docs/SYNC_BATTLES.md "Phase 1"): the scenario layer built with BANK_SYNC run in
+sh2emu on a state of S3's engine, over the whole switch table (data/sync/phase1_switches.json), as the cut would run it.
+
+    python -I emu/sync_switch_test.py LAYER_DIR STATE [--table JSON]
+
+LAYER_DIR: the all-in-one's layer with the Synchronology (banks_build.py layer with BANKS_ALL=1 BANKS_SYNC=1: its
+_BANKL.BIN, layer.map); STATE: any state where X002 is resident (the layer is written over 0x06024620).
+
+SYNTHETIC throughout, labelled so: the three bank files are the test's (1ST's part read, 0x06012510, answers each with
+a BankFile head, its transitions and shared flags written by banks_build.sync_blocks from the table, the first game-state
+bytes and the new games: S1 38.1 joins 0, S2 46.1 joins 20, S3 43.4 joins 7, 31, 32, 40, 42 with no X033 run); X033 is
+the test's too (1ST's file load, 0x060124F4, answers with its start rows, S1's characters 0-20 or S2's 0-39; its export
+0, 0x06078000, is a stand-in that does what x033.c's does to what the layer keeps: each row's character marked in its
+record, every name, the version word, gold 500, the options, +0x101/+0x102 3, the play time 0, characters 7, 31, 32,
+40 and 42 joined to force 3). Then:
+  the Campaign select's Synchronology (X002's new game armed, scene 0x1F4): the cut's new game in S2's bank;
+  every switch of the table in order: the bank plays its stretch (its gold, a depot byte and a story flag 0x700 + the
+  switch's number written; S1's stretches set the shared flag 0x412), a later switch's move is tried first and must not
+  fire (the chain), then the switch's own move (its scene, then its target, through bank_scene_request as X002's scene
+  loop calls it): the bank, scene and entry must be the next stretch's (its resume point, or its new game's start), the
+  controlled force, leader and scenario bytes the bank's, the gold, depot byte and story flags the bank's own, the shared
+  flag kept; a first entry's new game: its members in its force, the others' kept, X033's rows only for characters in no
+  force, the game state (version word, options, play time) and the names kept;
+  then a Scenario 2 game from its own new-game portal (after the cut's game): the cut's first switch's move stays a move
+  (one scenario: the mode is the portal's, not the last game's).
+Prints PASS or FAIL lines; exit 1 on a failure."""
+import os, re, sys, json, struct, argparse
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(ROOT, 'tools', 'decomp'))
+from beetle import load                                     # noqa: E402
+from harness import COMMON_STUBS                            # noqa: E402
+
+LAYER_ADDR = 0x06024620
+GSP, FLAGS, DEPOT, CHARS = 0x0602A054, 0x06030FA0, 0x060311A0, 0x06033BE0
+LOAD_AT, LOAD_FILE, X033, X033_START, FRAMES = 0x06012510, 0x060124F4, 0x06078000, 0x0607D4E6, 0x060214CC
+BANK_FILE = {b: 0x0F70 + b for b in range(4)}               # the test's bank files' ids
+X033_FILE = 0x0F7A
+FIRST = {0: (7, 3, 3, 0), 1: (0, 1, 1, 0), 2: (20, 2, 2, 0)}
+NEW_GAME = {1: (38, 1, 500, 0xF310, X033_FILE, [0]), 2: (46, 1, 500, 0xF321, X033_FILE, [20]),
+            0: (43, 4, 500, 0xF331, 0, [7, 31, 32, 40, 42])}
+ROWS = {1: list(range(21)), 2: list(range(31)) + [7] + list(range(32, 40))}   # X033's start rows by bank (S2's: 31 -> 7)
+CHOICE_SYNC = 0x1F4                                          # x002.c BANK_CHOICE_SCENE + 4
+SHARED_TEST = 0x412                                          # S1 sets it, S2 reads it (the table's shared list)
+DUMMY = 0x1E0                                                # a scene number no table has: no switch leaves it
+
+
+def syms(path):
+    out = {}
+    for ln in open(path, encoding='utf-8'):
+        p = ln.split()
+        if len(p) == 3 and p[2].startswith('_'): out[p[2][1:]] = int(p[0], 16)
+    return out
+
+
+def bank_files(table):
+    """{bank: the test's bank file} with the table's transitions and shared flags (banks_build.sync_blocks)"""
+    os.environ['BANKS_ALL'] = '1'; os.environ['BANKS_SYNC'] = '1'
+    import banks_build as bb
+    bb.SYNC_TABLE = table
+    j = json.load(open(table, encoding='utf-8'))
+    out = {}
+    for b in (0, 1, 2):
+        trb, ntr, shb, nsh = bb.sync_blocks(b)
+        sc, en, gold, ver, x33, joins = NEW_GAME[b]
+        ng = struct.pack('>HHIIHB', sc, en, gold, ver, x33, len(joins)) + bytes(joins)
+        ptl = struct.pack('>HBBHH', CHOICE_SYNC, j['start']['bank'], 1 | 2, j['start']['scene'], j['start']['entry']) \
+            + struct.pack('>HBBHH', 0x1F2, 2, 1, *NEW_GAME[2][:2]) if b == 0 else b''
+        o, at = bb.HEAD, {}
+        for n, blk in (('portals', ptl), ('transitions', trb), ('shared', shb), ('ng', ng)):
+            at[n] = o if blk else 0
+            o += len(blk) + (-len(blk) % 4)
+        head = bb.bank_head(b, b, FIRST[b], at['ng'], 0, ntr, len(ptl) // 8, 0, nsh, **{k: v for k, v in at.items() if v})
+        f = bytearray(head)
+        for n, blk in (('portals', ptl), ('transitions', trb), ('shared', shb), ('ng', ng)):
+            if blk: f += bytes(at[n] - len(f)) + blk
+        out[b] = bytes(f) + bytes(-len(f) % 2048)
+    return out, j
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('layer'); ap.add_argument('state')
+    ap.add_argument('--table', default=os.path.join(ROOT, 'data', 'sync', 'phase1_switches.json'))
+    a = ap.parse_args()
+    S = syms(os.path.join(a.layer, 'layer.map'))
+    files, table = bank_files(a.table)
+    c, _ = load(a.state)
+    c.stubs.update(COMMON_STUBS)
+    c.write_bytes(LAYER_ADDR, open(os.path.join(a.layer, '_BANKL.BIN'), 'rb').read())
+    for b in range(4): c.ww(S['bank_file_ids'] + 2 * b, BANK_FILE[b])
+    by_id = {BANK_FILE[b]: b for b in files}
+    seen = {}                                                # the start rows X033's stand-in got, by bank
+
+    def load_at(cpu):                                       # a bank file's part, as 1ST would read it
+        b = by_id.get(cpu.r[4] & 0xFFFF)
+        if b is not None: cpu.write_bytes(cpu.r[5], files[b])
+        cpu.r[0] = 0
+    loading = {}
+
+    def load_file(cpu):                                     # X033's file: its start rows (the bank's own, by the active bank)
+        if cpu.r[4] & 0xFFFF == X033_FILE and cpu.r[5] == X033:
+            bank = c.rb(S['bank_campaign'] + 1)
+            rows = b''.join(bytes([k]) + bytes(31) for k in ROWS[bank]) + b'\xff'
+            cpu.write_bytes(X033_START, rows)
+            loading['bank'] = bank
+        cpu.r[0] = 0
+
+    def x033(cpu):                                          # the stand-in for X033's export 0 (SYNTHETIC)
+        g = cpu.rl(GSP)
+        ids, p = [], X033_START
+        while cpu.rb(p) != 0xFF:
+            ids.append(cpu.rb(p)); p += 32
+        seen[loading.get('bank')] = ids
+        for k in ids: cpu.wb(CHARS + 0xB0 * k + 0x13, 0x10 * loading.get('bank', 0) + 1)   # the row's level, marked
+        for k in range(60): cpu.write_bytes(CHARS + 0xB0 * k, b'XXXXXXXXXXXXXX\0')        # every name
+        cpu.wl(g, 0xF331); cpu.wl(g + 12, 500); cpu.wl(g + 4, 0); cpu.wl(g + 8, 0)
+        cpu.wb(g + 0x101, 3); cpu.wb(g + 0x102, 3); cpu.wb(g + 0x100, 7); cpu.wb(g + 0xFC, 2); cpu.wb(g + 0xF5, 12)
+        cpu.wl(FRAMES, 0)
+        for k in (7, 31, 32, 40, 42):
+            v = cpu.rb(FLAGS + k // 2)
+            cpu.wb(FLAGS + k // 2, (v & 0x0F) | 0x30 if k & 1 else (v & 0xF0) | 3)
+        cpu.r[0] = 0
+    c.stubs[LOAD_AT] = load_at
+    c.stubs[LOAD_FILE] = load_file
+    c.stubs[X033] = x033
+    call = lambda name, *args: c.call(S[name], *args, sp=0x060FF400)
+    gs = c.rl(GSP)
+    flag = lambda f: (c.rb(FLAGS + (f >> 3)) >> (f & 7)) & 1
+    def set_flag(f, on=1):
+        v = c.rb(FLAGS + (f >> 3))
+        c.wb(FLAGS + (f >> 3), v | 1 << (f & 7) if on else v & ~(1 << (f & 7)))
+    nib = lambda k: (c.rb(FLAGS + k // 2) >> (4 if k & 1 else 0)) & 15
+    bank = lambda: c.rb(S['bank_campaign'] + 1)
+    scene = lambda: (c.rw(gs + 0x10), c.rw(gs + 0x12))
+    game = lambda: tuple(c.read_bytes(gs + 0x100, 3))
+    fails, lines = [], []
+
+    def check(what, got, want):
+        ok = got == want
+        if not ok or len(lines) < 400: lines.append(f'{"ok  " if ok else "FAIL"} {what}: {got}' + ('' if ok else f' (expected {want})'))
+        if not ok: fails.append(what)
+
+    def request(sc, en):                                    # X002's scene loop: the next scene asked, then the layer
+        c.ww(gs + 0x10, sc); c.ww(gs + 0x12, en)
+        return call('bank_scene_request')
+
+    # power-on, then the Campaign select's Synchronology: X002's new game (S3's X033 has run: a clean slate here)
+    call('bank_reset')
+    c.write_bytes(FLAGS, bytes(0x200)); c.write_bytes(DEPOT, bytes(256))
+    for k in range(60): c.write_bytes(CHARS + 0xB0 * k, b'Name%02d\0' % k + bytes(8)); c.wb(CHARS + 0xB0 * k + 0x13, 0)
+    c.wb(gs + 0xFC, 5); c.wl(FRAMES, 123456)
+    call('bank_new_game_arm')
+    request(CHOICE_SYNC, 4)
+    start = table['start']
+    check('the Synchronology\'s new game: bank, scene', (bank(), scene()), (start['bank'], (start['scene'], start['entry'])))
+    check('the cut\'s mode (BANK_MODE_CUT)', c.rb(S['bank_campaign'] + 2), 1)
+    check('S2\'s force: Medion (20) alone', [k for k in range(60) if nib(k)], [20])
+    check('S2\'s game-state bytes', game(), FIRST[2][:3])
+    check('S2\'s X033 rows (all, a new game)', seen.get(2), ROWS[2])
+    names_ok = all(c.read_bytes(CHARS + 0xB0 * k, 7) == b'Name%02d\0' % k for k in range(60))
+    check('the names kept through X033', names_ok, True)
+    check('the cut\'s new game: X033\'s game state (its options, play time 0)', (c.rb(gs + 0xFC), c.rl(FRAMES)), (2, 0))
+    c.wb(gs + 0xFC, 5); c.wl(FRAMES, 123456)              # the player's option and the play time from here on
+    # the stretches and their switches
+    want = {2: dict(gold=500, depot=0, flags=set(), at=None)}    # the model: each bank's own as it was left
+    left = {}
+    played = {2}
+    sws = table['switches']
+    for k, sw in enumerate(sws):
+        b = sw['bank_out']
+        check(f'#{k + 1} before: the bank playing', bank(), b)
+        # the stretch: its gold, depot byte and a story flag of its own; S1 sets the shared flag
+        c.wl(gs + 0x0C, 1000 * (k + 1) + b); c.wb(DEPOT, k + 1)
+        set_flag(0x700 + k)
+        if b == 1: set_flag(SHARED_TEST)
+        want[b].update(gold=1000 * (k + 1) + b, depot=k + 1)
+        want[b]['flags'].add(0x700 + k)
+        # the chain: a later switch of this bank tried first must stay a move
+        later = next((s for s in sws[k + 1:] if s['bank_out'] == b and s['from'] != sw['from']), None)
+        if later and later['to'] != 'any':
+            request(DUMMY, 1)                               # (from a scene no switch leaves)
+            request(later['from'], 1)
+            request(later['to'], 1)
+            check(f'#{k + 1}: switch #{later["seq"] + 1}\'s move ({later["from"]} -> {later["to"]}) before its turn: no switch',
+                  bank(), b)
+        # the switch's own move: its scene, then its target
+        to = sw['to'] if sw['to'] != 'any' else sw['from'] + 1
+        request(DUMMY, 1)
+        request(sw['from'], 1)
+        en = 3
+        request(to, en)
+        into = sw['bank_into']
+        left[b] = (to, en)
+        new = into not in played
+        if new:
+            exp_at = tuple(sw['at'])
+            played.add(into)
+            want[into] = dict(gold=NEW_GAME[into][2], depot=0, flags=set())
+        else:
+            exp_at = left[into]
+        what = f'#{k + 1} {sw["out"]} {sw["from"]} -> {sw["to"]}: into {sw["into"]}'
+        check(what + ': bank, scene, entry', (bank(), scene()), (into, exp_at))
+        check(what + ': force, leader, scenario', (c.rb(gs + 0x102), c.rb(gs + 0x100), c.rb(gs + 0x101)),
+              (FIRST[into][2], FIRST[into][0], FIRST[into][1]))
+        check(what + ': its gold and depot', (c.rl(gs + 0x0C), c.rb(DEPOT)), (want[into]['gold'], want[into]['depot']))
+        check(what + ': its story flags 0x700-0x77F', {f for f in range(0x700, 0x780) if flag(f)}, want[into]['flags'])
+        if any(s['bank_out'] == 1 for s in sws[:k + 1]) and want.get(1, {}).get('flags'):
+            check(what + ': the shared flag 0x412 (S1\'s) kept', flag(SHARED_TEST), 1)
+        if new:
+            sc_, en_, gold, ver, x33, joins = NEW_GAME[into]
+            check(what + ': its members in its force', [nib(j) & 7 for j in joins], [FIRST[into][2]] * len(joins))
+            check(what + ': Medion still in his force', nib(20) & 7, 2)
+            check(what + ': the version word kept (the cut\'s)', c.rl(gs), NEW_GAME[2][3])
+            check(what + ': the options and play time kept', (c.rb(gs + 0xFC), c.rl(FRAMES)), (5, 123456))
+            check(what + ': the names kept', all(c.read_bytes(CHARS + 0xB0 * j, 7) == b'Name%02d\0' % j for j in range(60)), True)
+            if x33:
+                rows = [r for r in ROWS[into] if r not in (20,)]            # Medion (in force 2) left out
+                check(what + ': X033\'s rows only for characters in no force', seen.get(into), rows)
+                check(what + ': Medion\'s record kept (S2\'s row)', c.rb(CHARS + 0xB0 * 20 + 0x13), 0x21)
+            else:
+                check(what + ': no X033 run', into in seen, False)
+    # a Scenario 2 game from the Campaign select (its own portal, after the cut's game): one scenario, no switch
+    call('bank_new_game_arm')
+    request(0x1F2, 4)
+    check('Scenario 2\'s own new game after the cut: bank, mode (one scenario)', (bank(), c.rb(S['bank_campaign'] + 2)), (2, 0))
+    s0 = sws[0]
+    request(DUMMY, 1); request(s0['from'], 1); request(s0['to'], 1)
+    check(f'one scenario: S2\'s move {s0["from"]} -> {s0["to"]} (the cut\'s first switch) stays a move', (bank(), scene()[0]),
+          (2, s0['to']))
+    print(f'SYNTHETIC (test bank files and X033): layer {a.layer}, table {len(sws)} switches, state {os.path.basename(a.state)}')
+    for ln in lines: print('  ' + ln)
+    print(('FAIL: ' + '; '.join(fails[:20])) if fails else f'PASS: {len(lines)} checks')
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == '__main__':
+    main()

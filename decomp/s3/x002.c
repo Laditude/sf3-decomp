@@ -691,6 +691,10 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     if (OPT_CAMPAIGN_SELECT && OPT_SCENARIO_BANKS
         && (u32)(MEM8(CAMPSEL_CHOICE) - (CAMPSEL_ACT_BANK + 1)) < BANK_COUNT - 1)
         *(s16 *)(GS + 16) = BANK_CHOICE_SCENE + (MEM8(CAMPSEL_CHOICE) - CAMPSEL_ACT_BANK);
+    /* (BANK_SYNC, the Synchronology: S3's room, where the list's CAMPSEL_ACT_SYNC leaves; BANK_CHOICE_SCENE + 4, whose
+     * portal starts the cut) */
+    if (BANK_SYNC && OPT_CAMPAIGN_SELECT && OPT_SCENARIO_BANKS && MEM8(CAMPSEL_CHOICE) == CAMPSEL_ACT_SYNC)
+        *(s16 *)(GS + 16) = BANK_CHOICE_SCENE + 4;
     *(s16 *)(GS + 18) = 4;
     if (OPT_SCENARIO_BANKS && BANK_LAYER_READY) bank_new_game_arm();   /* a bank's new-game portal may open */
     return r;

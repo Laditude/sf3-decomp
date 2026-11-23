@@ -1,0 +1,427 @@
+"""The Synchronology's phase-1 switch table (docs/SYNC_BATTLES.md "Phase 1"; the user, 23 Nov 2026: "the chronological
+order switching only at scene and battle ends (fade-outs, each switch like a Continue of that scenario; whole scenes and
+battles, duplicates play twice, the waterfall's two battles each fought whole) ... with a scripted chronological run
+checking every switch").
+
+    python tools/sync/switch_table.py [--book XLSX] [--json data/sync/phase1_switches.json] [--md LISTING]
+
+Reads the chronological screenplay (Work/script/screenplay/chrono_screenplay.xlsx, tools/text/screenplay_sheet.py chrono:
+the chrono cut's steps and hand-overs, each scenario's scenes with their scene changes, exits and lines, from the player's
+own discs) and writes:
+- the table (--json, default data/sync/phase1_switches.json): the switches in the chronological order, each a move in
+  one bank (from scene -> to scene, or any move out of it) that the layer replaces by the next stretch of another bank:
+  its resume point, or its first entry with its new game's start. tools/decomp/banks_build.py (BANKS_SYNC=1) writes
+  each bank's own as its bank file's transitions (banks.h BankTransition), chained in this order (`after`); the shared
+  story flags (set by one scenario, read by another) as every bank file's shared list; the start (the Campaign select's
+  Synchronology entry: the first stretch's bank and scene). Numbers only: no text from the discs;
+- the listing (--md, default Work/script/screenplay/sync_phase1_order.md): the order stretch by stretch for the user,
+  with each switch's evidence (the line or exit the workbook shows) and what phases 2 and 3 refine.
+
+Each hand-over of the chrono cut is resolved here (ANCHORS: by the hand-over's text) to the scene end nearest to it: a
+line's hand-over to the end of the scene (or battle) the line is spoken in, a place's to the exit that leaves or enters
+it. The plan's switches that are no hand-over of the chrono sheet (the switching point, transitions_flow_2026-11-22.md)
+come after the hand-over they follow (EXTRA). A mid-scene or mid-battle cut becomes the end of that scene or battle;
+its `phase2` / `phase3` mark says what the later phases cut instead. Every move is checked against the workbook: the
+scene must have a scene change or exit to the target (or, for a line, the line in that scene's rows); a check that
+fails stops the tool. The resume points follow from the order (each switch leaves its bank at the move's target)."""
+import os, re, sys, json, argparse, collections
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(ROOT, 'emu'))
+from paths import WORK                                                   # noqa: E402
+
+BOOK = os.path.join(WORK, 'script', 'screenplay', 'chrono_screenplay.xlsx')
+JSON = os.path.join(ROOT, 'data', 'sync', 'phase1_switches.json')
+LISTING = os.path.join(WORK, 'script', 'screenplay', 'sync_phase1_order.md')
+BANK = {'S3': 0, 'S1': 1, 'S2': 2}
+LEADER = {'S1': 'Synbios', 'S2': 'Medion', 'S3': 'Julian'}
+# each bank's first entry: its new game's first scene (S1, S2: the bank file's new game, 38.1 and 46.1; S3: X002's new
+# game, 0x2B entry 4). The Synchronology starts with the chrono cut's first step's bank (S2's intro)
+FIRST = {'S1': (38, 1), 'S2': (46, 1), 'S3': (43, 4)}
+ANY = 'any'
+
+# The chrono cut's hand-overs (the workbook's Hand-over rows, by the start of their text after the arrow) resolved to a
+# move in the outgoing bank: (out, from scene, to scene or ANY); `line`: a message id the workbook shows in the from
+# scene's rows (a line's hand-over); `why`: the evidence; `phase2` / `phase3`: what the later phases cut instead;
+# `q`: a choice the plan doesn't settle (the report's questions). Researched 23 Nov 2026 in the workbook (scene changes,
+# exits and their flags); A-G as docs/CAMPAIGN.md "Hand-overs" (11 Oct 2026) had them.
+ANCHORS = [
+    dict(key='Medion leaves Saraband Docks', out='S2', move=(47, 48),
+         why='the docks\' exit 2 to Saraband West District, 48.14 while flag 0x800 is clear (the first time); CAMPAIGN.md A'),
+    dict(key='Synbios enters Imperial district', out='S1', move=(41, 43),
+         why='Central Saraband\'s exit 2 to West Saraband, the Imperial district (43.1); CAMPAIGN.md B'),
+    dict(key='Medion approaches soldiers', out='S2', move=(48, 49), unchecked='its scene change is computed (exit 16)', entry=16,
+         why='X1SAR_W sets flag 0x800 and changes to 49.16 after Medion is turned away at the command centre; CAMPAIGN.md C',
+         phase2='the hand-over is after Grantack\'s "We should return to the Imperial headquarters" (the scene plays whole)'),
+    dict(key='Synbios leaves Saraband Bridge', out='S1', move=(54, 8),
+         why='the Docking Pier\'s exit 2 to Balsamo East Plains, battle B3 (row 8); CAMPAIGN.md D'),
+    dict(key='Medion leaves Saraband Imperial District', out='S2', move=(51, 49),
+         why='the West HQ\'s exit 1 to Saraband West District (49.13), after the generals\' conversation; CAMPAIGN.md E'),
+    dict(key='Synbios leaves Balsamo through the well', out='S1', move=(58, 9),
+         why='Balsamo\'s exit 6 (the well, examining spot 4) to Dwarf Valley, battle B4 (row 9) while flag 0x384 is clear; '
+             'CAMPAIGN.md F'),
+    dict(key='Medion enters Dusty', out='S2', move=(9, 77),
+         why='battle B3 (row 9) won: Dusty Village (77.1); CAMPAIGN.md G'),
+    dict(key='Synbios leaves Railhead', out='S1', move=(102, 12),
+         why='Railhead\'s exit 1 to Railhead North Plain, battle B7 (row 12), while flag 0x387 is clear'),
+    dict(key='Medion exits mountain pass', out='S2', move=(10, 83),
+         why='battle B4 (row 10, Dusty Mountain Trail) won: the Switching Point (83.1)',
+         phase2='the switching point (transitions_flow_2026-11-22): the plan starts with S2 scene 83 up to Syntesis\'s '
+                '"We can barely hear them..."; phase 1 plays 83 whole after S1\'s battle B7 (below)'),
+    dict(key='Benetram: All right. Let us all board this train', out='S1', move=(71, 110), line=0x88B,
+         why='scene 71 (S1\'s post-battle scene) ends after Benetram\'s line: the train\'s 3rd car (110.1)'),
+    dict(key='Medion leaves Anafect', out='S2', move=(97, 13),
+         why='Anafect Village\'s exit 1 to North of Anafect, battle B7 (row 13), while flag 0x3AF is clear'),
+    dict(key='Synbios chapter 2 ends', out='S1', move=(72, 89), line=0x84A,
+         why='scene 72 (Segale Valley Train) holds the chapter summary (0x84A-0x84C) and goes on to Quonus HQ (89.1)'),
+    dict(key='Grantack: Agreed', out='S2', move=(90, 92), line=0x90A,
+         why='Rhineside Plain (90): Grantack\'s "Agreed. Let\'s see what kind of accommodations we can find there", then '
+             'Rhineside HQ (92.0)'),
+    dict(key='Benetram: It is almost dawn', out='S1', move=(17, 92), line=0x87F,
+         why='battle B12 (row 17, Quonus Mansion) won (the line is its victory\'s): Quonus Mansion (92.4)'),
+    dict(key='Grantack: Well, there is little time', out='S2', move=(15, 102), line=0x907,
+         why='battle B9 (row 15, Rhineside North Plain) won (the line is its victory\'s): scene 102, Medion\'s '
+             'pre-battle-10 scene (102.1)'),
+    dict(key='Dantares: The gods', out='S1', move=(97, 128), also=('Campbell: I believe we can surprise them',
+                                                                  'Benetram: I appreciate your help'),
+         why='the waterfall as one switch: S1\'s battle B15 (row 20) fought whole (its bridge scene with it), its '
+             'victory\'s scene 97 "Over the border" with S1\'s chapter end, then Aspia HQ (128.1); S2 then plays scene 102 '
+             'and battle B10 (row 16) whole, with its own cut to scene 102 and back',
+         phase2='scene 97 cut before S1\'s chapter end; S2\'s scene 102 part B from the soldier\'s line to 0x8E5, then '
+                '0x8FC-0x90C, part C to "We\'re facing annihilation", part D from Uryudo\'s line; S2\'s scene 103 dropped; '
+                'the two chapter ends in the user\'s order with one heal and one save as Medion',
+         phase3='S1 battle B15 cut at Dantares\'s "flanked" and at the bridge scene\'s return; S2 battle B10 cut at the end '
+                'of the map: the waterfall\'s six switches (transitions_flow_2026-11-22 steps 1-15)'),
+    dict(key='Campbell: We can\'t allow that sect', out='S2', move=(113, 114), line=0x980,
+         why='scene 113 (Elven Forest Skywalk, after battle B12) ends after Campbell\'s line: Barrand Marshland (114.0)'),
+    dict(key='Dantares: If', out='S1', move=(21, 130), line=0x85E,
+         why='battle B16 (row 21, Aspia West Plain) won (the line is its text bank\'s): Storich (130.1)'),
+    dict(key='Donhort: The path leads right', out='S2', move=(21, 129), line=0x91C,
+         why='battle B15 (row 21, Elbesem Road) won (the line is its victory\'s): Elbesem Village (129.1)'),
+    dict(key='Dantares: I understand your determination', out='S1', move=(24, 113), line=0x87D,
+         why='battle B19 (row 24, Aspia East Plain) won (the line is its text bank\'s): Flagard (113.1)'),
+    dict(key='Medion leaves Seagate', out='S2', move=(134, 136),
+         why='aboard the Seagate (134): exit 13 to the "Halt Seagate!" scene (136.1) while flag 0x8C6 is clear, once 0x8E1 '
+             'is set: the ship under way, before battle B19 (row 25)',
+         q='"leaves Seagate": the chrono puts S2\'s B19 (battle 25, on the Seagate) after the hand-over; phase 1 switches when '
+           'the ship sails (134 -> 136), before that battle'),
+    dict(key='Synbios: ', out='S1', move=(26, 136), line=0x857,
+         why='battle B21 (row 26, Flagard North Ridge) won (Dantares\'s "Perhaps Fiale was absent ..." is its text bank\'s): '
+             'Lookover Village (136.1)'),
+    dict(key='Campbell: That\'s right, Prince Medion', out='S2', move=(162, 161), line=0x925,
+         why='Headland (162) ends after the line: Saraband at Headland (161.4); S3\'s first entry, its new game\'s start '
+             '(scene 43 entry 4)'),
+    dict(key='Donhort: ...I\'m aware of that, Bresby', out='S3', move=(47, 55), line=0x970,
+         why='the Flagship Event (47) ends after Donhort\'s line: Destonia Plains (55.4)'),
+    dict(key='Palsis: They must be setting more traps', out='S1', move=(134, 28),
+         why='Lookover Tower (134)\'s exit 3 into the Great Wall, battle B23 (row 28), while flag 0x397 is clear',
+         q='Palsis\'s line (0x86A) is spoken after battle 28 (B23), but the chrono puts S1\'s B23 after the hand-over: phase 1 '
+           'switches before B23 (on the way into it); after it (28 -> 83) would follow the line instead',
+         phase2='if the line is the cut: battle 28 then its victory scene to 0x86A'),
+    dict(key='Bresby: You', out='S3', move=(126, 53), line=0x9F9,
+         why='Destonia Castle (126): Bresby\'s line and S3\'s chapter summary (0xA09), then Destonia HQ (53.1)'),
+    dict(key='Medion leaves Saraband Pier', out='S2', move=(156, 160),
+         why='Saraband Pier\'s exit 2 to the Headland field (160.5) while flag 0x900 is clear (160 sets it, then battle B23, '
+             'row 29)'),
+    dict(key='Palsis: No matter what happens', out='S1', move=(29, 148), line=0x869,
+         why='battle B24 (row 29, Malorie North Marsh) won (the line is its text bank\'s): Malorie HQ (148.1)'),
+    dict(key='Bresby: Then we must head to this village', out='S3', move=(129, 56), line=0xA10,
+         why='the Dragon Graveyard (129) ends after Bresby\'s line: Foothill Village (56.4)'),
+    dict(key='Grantack: Now, we can pass through this cavern', out='S2', move=(167, 172), line=0x905,
+         why='Swampland Cave (167, after battle B24, row 30) ends after the line and S2\'s chapter summary: Swampland '
+             'Castle (172.3)'),
+    dict(key='Bresby: We have finally cross', out='S3', move=(131, 70), line=0x981,
+         why='the Barrier Fortress (131, after battle B8) ends after Bresby\'s line: Aspia Ramparts (70.1)'),
+    dict(key='Synbios found the Statue Gem', out='S1', move=(121, 150),
+         why='Aspia Castle Wall (121)\'s exits 4 and 5 into the Catacombs (150), which the Statue Gem opens: the scene end '
+             'after the gem is found, before battle B27 (row 32)',
+         q='where Synbios finds the gem the workbook does not show (no line or item row names it): phase 1 switches when the '
+           'gem opens the Catacombs'),
+    dict(key='Bresby: Now then, Aspira', out='S3', move=(135, 65), line=0x9DE,
+         why='the Baersol Plains (135, after battle B11) end after Bresby\'s line: Baersol (65.1)'),
+    dict(key='Domaric: Medion, we must head to Storich', out='S2', move=(175, ANY), line=0x907,
+         why='the volcano\'s aftermath: battle B26 (row 32) won goes to 174.11, then the Swampland Swamp (175.6), whose '
+             'scene (the code and text of 173) holds Domaric\'s line; its end, wherever it goes', lines_scene=173),
+    dict(key='Julian leaves Baersol Ruins', out='S3', move=(137, 71),
+         why='the Baersol Ruins (137, after battle B13) end with exit 5 to West Aspia Plains (71.4)'),
+    dict(key='Synbios leaves Catacombs for Aspia Castle Bridge', out='S1', move=(150, 122),
+         why='the Catacombs\' exit 6 to Aspia Castle Moat (122.1) while flag 0x584 is clear (122 sets it)'),
+    dict(key='Medion leaves Storich', out='S2', move=(179, 184),
+         why='Storich Village\'s exit 2 to the Tank Pursuit (184.1) while flag 0x960 is clear'),
+]
+# the plan's switches that are no hand-over row of the chrono sheet: (after the anchor whose key ..., the switch)
+EXTRA = {
+    'Medion exits mountain pass': [
+        dict(key='(the switching point: S1 before its pre-battle scene)', out='S1', move=(12, 70),
+             why='battle B7 (row 12, Railhead North Plain) won: Railway Switching Point (70.1), S1\'s pre-battle scene; the '
+                 'plan plays Medion\'s pre-battle scene before it (transitions_flow_2026-11-22, switching point 1-3)'),
+        dict(key='(the switching point: S2 into battle B5)', out='S2', move=(83, 11),
+             why='scene 83, Medion\'s pre-battle scene, played whole, goes to battle B5 (row 11)',
+             phase2='cut after Syntesis\'s "We can barely hear them from over here. Let\'s get a little closer"; the '
+                    'confrontation duplicated from S1 and 0x911-0x913 dropped'),
+        dict(key='(the switching point: S1 battle B8 won)', out='S1', move=(13, 71),
+             why='battle B8 (row 13) won: S1\'s post-battle scene 71 (switching point 4-5)'),
+        dict(key='(the switching point: S2 battle B5 won)', out='S2', move=(11, 83),
+             why='battle B5 (row 11) won: Medion\'s post-battle scene 83 entry 2 (switching point 6-7)'),
+    ],
+}
+# a scenario change between two steps with no hand-over row (the endings): the move that ends the outgoing stretch
+STEP_PAIRS = {
+    ('S1', 'Ending', 'S2', 'B28'): dict(key='(S1\'s ending, then S2)', out='S1', move=(122, 4),
+        why='S1\'s ending: Aspia Castle Moat (122) -> the ending film (5) -> Aspia Roof (125) -> 122, then exit 6 to the '
+            'room after the ending (4.3, X1DREAM: the COMPLETE save and "Will you continue?", which the switch skips)',
+        q='the decision "only S3\'s ending film in the Synchronology": S1\'s ending scene 5 still plays its film in phase 1'),
+    ('S2', 'Ending', 'S3', 'Aspia'): dict(key='(S2\'s ending, then S3)', out='S2', move=(194, 4),
+        why='S2\'s ending: battle B29 (row 35) won -> 191 -> 192 -> 193 -> the ending film (6) -> the Epilogue (194), then the '
+            'room after the ending (4.9, X1DREAM), which the switch skips',
+        q='as S1\'s: S2\'s ending film (scene 6) plays in phase 1; S2\'s "B30" of the chrono (battle 36, the Ruins) is not on '
+          'the story\'s way and is not played'),
+}
+NOT_PLAYED = ('the chrono\'s three-front final battle (S1 BX, S2 BX, S3 B30 as one sync battle): the BX battles are new '
+              'battles not built; phase 1 plays S3\'s B30 and B31 as S3 does', 'S1\'s "B30" of the chrono (battle 35, unused '
+              'battles of S1\'s disc) and S2\'s (battle 36): not on the story\'s way')
+
+
+def norm(t):
+    return re.sub(r'\s+', ' ', str(t or '').replace('…', '...')).strip()
+
+
+def read_book(path):
+    """the workbook's rows that matter, in order: steps, hand-overs, notes, scenes and battles, their scene changes, exits,
+    lines and flag rows: [dict]"""
+    from openpyxl import load_workbook
+    ws = load_workbook(path, read_only=True)['Chrono screenplay']
+    keep = {'Step', 'Hand-over', 'Note', 'Scene', 'Battle', 'Transition', 'Line', 'Section'}
+    out = []
+    for i, r in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+        t = r[1]
+        if t in keep or r[16]:
+            out.append(dict(r=i, type=t, place=r[0], who=r[2], text=norm(r[3]), id=r[6], disc=r[7], scene=r[8],
+                            event=r[9], call=r[10], msg=r[13], flags=r[16], target=r[17], src=r[22]))
+    return out
+
+
+def blocks_of(rows):
+    """{(disc, scene): [rows]}: each scene's or battle's rows (a scene shows once, at its first visit)"""
+    out, cur = collections.defaultdict(list), None
+    for x in rows:
+        if x['type'] in ('Scene', 'Battle'):
+            cur = (x['disc'], x['scene'])
+        elif x['type'] in ('Step', 'Hand-over', 'Section', 'Note'):
+            cur = None
+            continue
+        if cur: out[cur].append(x)
+    return out
+
+
+def targets(x):
+    """a scene change's or exit's targets [(scene, entry)]"""
+    return [(int(a), int(b)) for a, b in re.findall(r'(\d+)\.(\d+)', str(x['target'] or ''))]
+
+
+def check(a, blocks):
+    """the anchor's move against the workbook: (the entry the move asks for, the evidence rows); exits on a failure"""
+    out, frm, to = a['out'], a['move'][0], a['move'][1]
+    rows = blocks.get((out, frm))
+    if not rows: sys.exit(f'switch_table: {a["key"]}: no scene {out} {frm} in the workbook')
+    head = rows[0]
+    ev = [f'{out} {"battle" if head["type"] == "Battle" else "scene"} {frm}: {head["place"]}']
+    if a.get('line') is not None:
+        lb = blocks.get((out, a.get('lines_scene', frm)), [])
+        hit = [x for x in lb if x['type'] == 'Line' and x['msg'] and int(str(x['msg']), 16) == a['line']]
+        if not hit: sys.exit(f'switch_table: {a["key"]}: message {a["line"]:#x} is not in {out} {a.get("lines_scene", frm)}\'s rows')
+        ev.append(f'line {a["line"]:#x} ({hit[0]["event"]}): {hit[0]["who"] or "(no one)"}')
+    entry = None
+    if to == ANY:
+        ev.append('any move out of it: ' + ', '.join(sorted({f'{s}.{e}' for x in rows if x['type'] == 'Transition'
+                                                            for s, e in targets(x)})))
+    elif a.get('unchecked'):
+        ev.append(f'not in the workbook ({a["unchecked"]})')
+        entry = a.get('entry')
+    else:
+        hits = [(x, e) for x in rows if x['type'] == 'Transition' for s, e in targets(x) if s == to]
+        if not hits: sys.exit(f'switch_table: {a["key"]}: {out} {frm} has no scene change or exit to {to}')
+        entry = hits[0][1]
+        ev.append(f'workbook row {hits[0][0]["r"]}: {hits[0][0]["text"][:110]}')
+    return entry, ev
+
+
+# docs/CAMPAIGN.md "Shared story outcomes" (from every flag call of the four discs' scene files): flag -> the scenario that
+# sets it. The workbook misses some writers (code it shows as raw memory writes or in battle slots), so these are added
+CAMPAIGN_SHARED = {0x405: 'S1', 0x412: 'S1', 0x413: 'S1', 0x420: 'S1', 0x421: 'S1', 0x422: 'S1', 0x423: 'S1', 0x424: 'S1',
+                   0x425: 'S1', 0x426: 'S1', 0x427: 'S1', 0x42A: 'S1', 0x42E: 'S1', 0x45E: None, 0x461: None, 0x462: None,
+                   0x463: 'S1', 0x46D: 'S1', 0x46F: 'S1', 0x489: 'S1', 0x518: None, 0x52D: 'S1', 0x81B: 'S2',
+                   0x831: 'S2', 0x859: 'S2', 0x88A: 'S2', 0x88B: 'S2', 0x88C: 'S2', 0x88D: 'S2', 0x88E: 'S2', 0x8F2: 'S2',
+                   0x8F3: 'S2', 0x944: 'S2'}
+ORDER = {'S1': 1, 'S2': 2, 'S3': 3}
+
+
+def shared_flags(rows):
+    """the story flags (0x400-0xFFF) one scenario sets or clears and a later one reads (docs/CAMPAIGN.md "Shared story
+    outcomes": each has one owner; the originals pass them on by their imports): the workbook's (the questionnaires and
+    imports, X1DREAM, left out) and CAMPAIGN.md's, less any flag two scenarios write (its meaning may differ: 0x46F, set by
+    S1 and by S2's HQ talk). -> (the list, {flag: (writers, readers)})"""
+    wr, rd = collections.defaultdict(set), collections.defaultdict(set)
+    for x in rows:
+        if not x['flags'] or x['disc'] not in BANK or ':X1DREAM:' in str(x['id']): continue
+        ids = [int(f, 16) for f in re.findall(r'0x[0-9A-Fa-f]+', str(x['flags']))]
+        write = x['type'] == 'Direction' or str(x['call']) in ('x002_flag_set', 'x002_flag_clear')
+        for f in ids:
+            if 0x400 <= f <= 0xFFF: (wr if write else rd)[f].add(x['disc'])
+    for f, s in CAMPAIGN_SHARED.items():
+        if s: wr[f].add(s)
+    out = set(f for f in wr if len(wr[f]) == 1 and any(ORDER[r] > ORDER[min(wr[f])] for r in rd[f]))
+    out |= set(f for f in CAMPAIGN_SHARED if len(wr[f]) <= 1)
+    return sorted(out), {f: (sorted(wr[f]), sorted(rd[f])) for f in out | set(CAMPAIGN_SHARED)}
+
+
+def build(rows):
+    blocks = blocks_of(rows)
+    order = [x for x in rows if x['type'] in ('Step', 'Hand-over', 'Note')]
+    used, out, notes = set(), [], []
+    cur, prev_step = None, None
+    pending_notes = []
+
+    def add(a, why_from=None):
+        entry, ev = check(a, blocks)
+        sw = dict(seq=len(out), out=a['out'], frm=a['move'][0], to=a['move'][1], entry=entry, key=a['key'], why=a['why'],
+                  evidence=ev, phase2=a.get('phase2'), phase3=a.get('phase3'), q=a.get('q'), handover=why_from,
+                  steps=list(steps_since), notes=list(pending_notes))
+        out.append(sw)
+        steps_since.clear(); pending_notes.clear()
+
+    steps_since = []
+    for x in order:
+        if x['type'] == 'Note':
+            pending_notes.append(x['text']); continue
+        if x['type'] == 'Step':
+            m = re.match(r'Scenario (\d) \((\w+)\): (.*?)(\s+\[sync battle\])?$', x['text'])
+            disc, name = f'S{m.group(1)}', m.group(3)
+            if cur and disc != cur and prev_step is not None:
+                pair = (cur, prev_step, disc, name)
+                if pair in STEP_PAIRS: add(STEP_PAIRS[pair], why_from=f'(steps: {cur} {prev_step} then {disc} {name})')
+            cur, prev_step = disc, name
+            steps_since.append(f'{disc} {name}' + (' [sync battle]' if m.group(4) else ''))
+            continue
+        body = re.sub(r'^HAND-OVER to [^:]*: ', '', x['text']).strip('<> ')
+        a = next((a for a in ANCHORS if body.startswith(a['key'])), None)
+        if a is None:
+            hit = [b for b in ANCHORS if any(body.startswith(k) for k in b.get('also', ()))]
+            if hit: notes.append((x['r'], body, hit[0]['key'])); continue
+            sys.exit(f'switch_table: the hand-over at row {x["r"]} has no anchor: {body[:80]}')
+        if a['key'] in used: sys.exit(f'switch_table: two hand-overs for {a["key"]}')
+        used.add(a['key'])
+        add(a, why_from=body)
+        for e in EXTRA.get(a['key'], []): add(e, why_from='(the plan)')
+    missing = [a['key'] for a in ANCHORS if a['key'] not in used]
+    if missing: sys.exit(f'switch_table: anchors no hand-over used: {missing}')
+    tail = list(steps_since)
+    # the targets: each bank's first entry its new game's start, else where the bank was left (the move's target)
+    start = order and next(x for x in order if x['type'] == 'Step')
+    first_bank = 'S' + re.match(r'Scenario (\d)', start['text']).group(1)
+    resume, entered = {}, {first_bank}
+    live = first_bank
+    for sw in out:
+        if sw['out'] != live: sys.exit(f'switch_table: switch {sw["seq"]} ({sw["key"]}) leaves {sw["out"]} while {live} plays')
+        resume[sw['out']] = (sw['to'], sw['entry'])
+        nxt = next((s['out'] for s in out[sw['seq'] + 1:]), None)
+        if nxt is None:                                    # the last switch: the bank its stretch's steps name
+            nxt = next(t.split()[0] for t in tail if not t.startswith(sw['out']))
+        sw['into'] = nxt
+        if nxt in entered:
+            sw['target'] = 'resume'
+            sw['at'] = resume.get(nxt)
+        else:
+            sw['target'] = 'new game'
+            sw['at'] = FIRST[nxt]
+            entered.add(nxt)
+        live = nxt
+    shared, why = shared_flags(rows)
+    return dict(switches=out, collapsed=notes, tail=tail, start=first_bank, shared=shared, shared_why=why)
+
+
+def write_json(t, path):
+    sws = []
+    for s in t['switches']:
+        sws.append(dict(seq=s['seq'], out=s['out'], bank_out=BANK[s['out']], **{'from': s['frm']},
+                        to=s['to'] if s['to'] != ANY else 'any', into=s['into'], bank_into=BANK[s['into']],
+                        target=s['target'], at=list(s['at']) if s['at'] and s['at'][1] is not None else
+                        ([s['at'][0], None] if s['at'] else None),
+                        after=s['seq'] if s['seq'] else 0, **{k: True for k in ('phase2', 'phase3') if s.get(k)}))
+    j = dict(format=1, about='The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 '
+                             'and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono '
+                             'screenplay; docs/SYNC_BATTLES.md "Phase 1"). Each switch: the move in bank_out (from -> to, '
+                             '"any": any move out of from) that goes to bank_into instead, at its resume point or its first '
+                             'entry (target "new game", at its new game\'s scene and entry); after: the switch (seq + 1) '
+                             'that must have fired first; phase2 / phase3: a cut the later phases make inside that scene or '
+                             'battle',
+             start=dict(bank=BANK[t['start']], scenario=t['start'], scene=FIRST[t['start']][0], entry=FIRST[t['start']][1]),
+             first=dict((s, dict(bank=BANK[s], scene=v[0], entry=v[1])) for s, v in FIRST.items()),
+             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(j, f, indent=1)
+        f.write('\n')
+
+
+def write_md(t, path):
+    L = ['# The Synchronology, phase 1: the chronological order (generated)', '',
+         'Generated by `tools/sync/switch_table.py` from `chrono_screenplay.xlsx` (the chrono cut\'s steps and hand-overs) and '
+         'the switching-point plan (`transitions_flow_2026-11-22.md`). Phase 1 (the user, 23 Nov 2026): every switch at a '
+         'scene\'s or battle\'s end, whole scenes and battles, duplicates play twice. A hand-over in the middle of a scene '
+         'or battle switches at its end here; **phase 2** marks the line cuts the plan makes there, **phase 3** the split '
+         'battles. Each switch is a move in the outgoing scenario\'s scene table (scene -> scene); the scenario it goes to '
+         'resumes where it was left, or starts (its first entry: its new game\'s members, gold and first scene).', '',
+         f'Start: the Campaign select\'s Synchronology entry runs {t["start"]}\'s new game ({LEADER[t["start"]]}, scene '
+         f'{FIRST[t["start"]][0]} entry {FIRST[t["start"]][1]}).', '']
+    for s in t['switches']:
+        to = 'any scene' if s['to'] == ANY else f'{s["to"]}' + (f'.{s["entry"]}' if s['entry'] is not None else '')
+        at = s['at']
+        if s['target'] == 'new game':
+            tgt = f'its first entry: {s["into"]}\'s new game, scene {at[0]} entry {at[1]}'
+        elif at[0] == ANY:
+            left = [x for x in t['switches'] if x['seq'] < s['seq'] and x['out'] == s['into']][-1]
+            tgt = f'{s["into"]} resumes where its move out of scene {left["frm"]} went'
+        else:
+            tgt = f'{s["into"]} resumes at scene {at[0]}' + (f' entry {at[1]}' if at[1] is not None else '')
+        L.append(f'## {s["seq"] + 1}. {s["out"]} -> {s["into"]}: {s["key"] if s["key"].startswith("(") else s["handover"]}')
+        L.append('')
+        if s['steps']: L.append(f'- The stretch before it (the chrono\'s steps): {", ".join(s["steps"])}.')
+        for n in s['notes']: L.append(f'- Chrono note: {n}')
+        L.append(f'- **Switch:** {s["out"]} {s["frm"]} -> {to}; then {tgt}.')
+        L.append(f'- Why here: {s["why"]}.')
+        L.append(f'- Workbook: {"; ".join(s["evidence"])}.')
+        if s.get('phase2'): L.append(f'- Phase 2: {s["phase2"]}.')
+        if s.get('phase3'): L.append(f'- Phase 3: {s["phase3"]}.')
+        if s.get('q'): L.append(f'- Question: {s["q"]}.')
+        L.append('')
+    L += [f'## After the last switch', '', f'- {", ".join(t["tail"])}: S3 plays to its own end.', '']
+    if t['collapsed']:
+        L += ['## Hand-overs phase 1 folds into another switch', '']
+        L += [f'- row {r}: "{b[:90]}": inside the switch "{k}" (the waterfall: phase 3)' for r, b, k in t['collapsed']]
+        L.append('')
+    L += ['## Not played in phase 1', ''] + [f'- {n}' for n in NOT_PLAYED] + ['']
+    L += ['## The story flags the scenarios share', '',
+          f'{len(t["shared"])} flags of 0x400-0xFFF that one scenario sets or clears and another reads (the questionnaires '
+          'and imports left out): every bank file lists them, so a switch keeps their live value. ' +
+          ', '.join(f'0x{f:03X}' for f in t['shared']) + '.', '',
+          'Each flag\'s writers and readers (the workbook\'s rows, and docs/CAMPAIGN.md\'s writers): ' +
+          '; '.join(f'0x{f:03X} {",".join(w) or "?"} -> {",".join(r) or "?"}' + ('' if f in t['shared'] else ' (not shared: two writers)')
+                    for f, (w, r) in sorted(t['shared_why'].items())) + '.', '']
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, 'w', encoding='utf-8', newline='\n').write('\n'.join(L))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--book', default=BOOK); ap.add_argument('--json', default=JSON); ap.add_argument('--md', default=LISTING)
+    a = ap.parse_args()
+    t = build(read_book(a.book))
+    write_json(t, a.json)
+    write_md(t, a.md)
+    print(f'{len(t["switches"])} switches, {len(t["shared"])} shared flags; first bank {t["start"]}; {a.json}; {a.md}')
+
+
+if __name__ == '__main__':
+    main()
