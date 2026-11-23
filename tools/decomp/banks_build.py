@@ -1356,7 +1356,9 @@ def new_game_values():
     gold = struct.unpack_from('>H', x33, SC['gold_at'] - 0x06078000)[0]
     if ver >> 4 != 0xF30 + SC['bank'] or not 0 < gold < 100000:
         sys.exit(f'{SCEN} X033: unexpected new-game values {ver:#x} {gold}')
-    return (ver if 'standalone' in SC else S3_VERSION), gold
+    # (23 Nov 2026, SAVE_UNIFIED: every Definitive save in the unified layout keeps its scenario's own word, rounds 21-22;
+    # X002 then saves S3's layout for 0xF31x and 0xF32x too, and X032 names the file by the word, SF3DEF1/2_nn)
+    return (ver if 'standalone' in SC or 'SAVE_UNIFIED' in on_switches() else S3_VERSION), gold
 
 
 def map_runs(m, img):

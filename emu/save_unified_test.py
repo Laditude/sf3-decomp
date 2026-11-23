@@ -254,6 +254,78 @@ def step_sum(env, cases):
     return bad
 
 
+def step_names(env, cases):
+    """stage c, names by game (S3's X032): a new file's name (x032_free_name 0x06088FC0) SF3DEF<n>_nn, the first free;
+    the count (x032_count_files 0x0608849C) the Definitive's SF3DEF<n> files and the originals' SFORCE3<n>; the list
+    (x032_list) both on a device: a unified SF3DEF3_01 and an original SFORCE33_01, each read into the buffer by a stub of
+    the library's read, both valid, their leaders' names"""
+    bad = 0
+    name, d = cases[0]
+    files = {b'SF3DEF3_01': U.pack(d), b'SFORCE33_01': d}
+    def asked_name(cpu, a):
+        return bytes(cpu.rb(a + i) for i in range(12)).split(bytes(1))[0]
+    # a new file's name: SF3DEF1_01 when none exists, SF3DEF1_02 when _01 does
+    for exist, want in ((set(), b'SF3DEF1_01'), ({b'SF3DEF1_01'}, b'SF3DEF1_02')):
+        R, mod = env.runner('X032', 0x06088000, 'on')
+        def bdir(cpu, exist=exist):
+            cpu.r[0] = 1 if asked_name(cpu, cpu.r[5]) in exist else 0
+        R.c.stubs[0x0608E0C0] = bdir
+        r = R.run(mod, 0x06088FC0, (0, 1), steps=2_000_000)
+        got = final(r[1][0], {}, 0x06096E8C, 12).split(bytes(1))[0]
+        ok = got == want
+        bad += not ok
+        print(f'  names: free name with {sorted(exist)} existing: {got!r} ({"OK" if ok else "want " + repr(want)})')
+    # the count: 3 SF3DEF3 files and 2 SFORCE33 files on the device
+    R, mod = env.runner('X032', 0x06088000, 'on')
+    seen = []
+    def bdir(cpu):
+        nm = asked_name(cpu, cpu.r[5]); seen.append(nm)
+        cpu.r[0] = {b'SF3DEF3': -3, b'SFORCE33': -2}.get(nm, 0) & 0xFFFFFFFF
+    R.c.stubs[0x0608E0C0] = bdir
+    r = R.run(mod, 0x0608849C, (0, 3), steps=2_000_000)
+    ok = r[0] == ('ret', 5) and seen == [b'SF3DEF3', b'SFORCE33']
+    bad += not ok
+    print(f'  names: count asks for {seen}, returns {r[0]} ({"OK" if ok else "want 5"})')
+    # the list: one file of each kind on the Saturn's memory
+    R, mod = env.runner('X032', 0x06088000, 'on')
+    def bdir2(cpu):
+        nm, buf = asked_name(cpu, cpu.r[5]), cpu.r[7]
+        fn = {b'SF3DEF3': b'SF3DEF3_01', b'SFORCE33': b'SFORCE33_01'}.get(nm) if cpu.r[4] == 0 else None
+        if fn:
+            for i, b in enumerate(fn + bytes(24 - len(fn)) + struct.pack('>I', 0x0B000000) + bytes(8)): cpu.wb(buf + i, b)
+        cpu.r[0] = 1 if fn else 0
+    def read(cpu):
+        cpu.write_bytes(BUF, files[asked_name(cpu, cpu.r[5])])
+        cpu.r[0] = 0
+    R.c.stubs[0x0608E0C0] = bdir2
+    R.c.stubs[0x06088E6C] = read
+    bios_stubs(R)
+    r = R.run(mod, X032_LIST, (3,), steps=20_000_000)
+    recs = [final(r[1][0], {}, 0x06099CE0 + 76 * k, 76) for k in range(3)]
+    got = sorted((x[:11].split(bytes(1))[0], x[12:26].split(bytes(1))[0], x[35], x[71]) for x in recs if x[0])
+    lead = d[0x35D8 + 0xB0 * d[12 + 0x100]:][:14].split(bytes(1))[0]
+    lvl = d[0x35D8 + 0xB0 * d[12 + 0x100] + 0x13]
+    ok = got == [(b'SF3DEF3_01', lead, 0, lvl), (b'SFORCE33_01', lead, 0, lvl)]
+    bad += not ok
+    print(f'  names: list records {got} ({"OK" if ok else "DIFFERENT"})')
+    # the slot (x032_load 0x06088EC4, export 20): a unified file's device kept, an original file's none (99), so the
+    # save menu goes to the file menu and the original is never written over
+    for fname in (b'SF3DEF3_01', b'SFORCE33_01'):
+        R, mod = env.runner('X032', 0x06088000, 'on')
+        R.c.stubs[0x06088E6C] = read
+        nm = 0x060E0000
+        R.loads.append((nm, fname + bytes(1)))
+        r = R.run(mod, 0x06088EC4, (1, nm), steps=2_000_000)
+        mem = r[1][0]
+        sb = struct.unpack('>I', bytes(R.c.rb(0x0602A060 + i) for i in range(4)))[0]
+        got_slot = mem.get(sb + 12)
+        want = 1 if fname.startswith(b'SF3DEF') else 99
+        ok = got_slot == want
+        bad += not ok
+        print(f'  names: slot after loading {fname!r}: {got_slot} ({"OK" if ok else "want " + str(want)})')
+    return bad
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('on'); ap.add_argument('off'); ap.add_argument('steps', nargs='*', default=['save', 'load', 'list', 'write'])
@@ -270,7 +342,7 @@ def main():
     bad = 0
     for s in a.steps:
         print(f'[{s}]')
-        bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write, 'sum': step_sum}[s](env, cases)
+        bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write, 'sum': step_sum, 'names': step_names}[s](env, cases)
     print('PASS' if not bad else f'FAIL ({bad})')
     return 1 if bad else 0
 

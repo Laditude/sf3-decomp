@@ -402,7 +402,7 @@
 
 /* The unified Definitive save (docs/SAVE_FORMAT.md section 11; decomp/include/save_unified.h; the user, 23 Nov 2026, rounds
  * 21-23): every Definitive save in one layout, each scenario keeping its word, compacted: S3's first 0x35D8 bytes, each
- * character's kept and battle bytes and sex (94 of 176), a mark and the heroes' names; 19,512 bytes. X002 0x0602B1D4
+ * character's kept and battle bytes and sex but +0x19-+0x23 (83 of 176), a mark and the heroes' names; 18,852 bytes; names by game (SF3DEF<n>_nn) and the scenarios' own words in the Standalones (stage c). X002 0x0602B1D4
  * (x002_save_data) takes S3's layout for 0xF31x and 0xF32x too; X032 (S3's and the PD's) packs after X002's save
  * (su_save, a HELPER), unpacks and rebuilds the left-out bytes on load (su_load), lists the file's leader and members
  * from it, writes it at its size, and refuses original S1 and S2 files until the conversions are built. In no preset yet
