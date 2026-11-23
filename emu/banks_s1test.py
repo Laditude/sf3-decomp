@@ -536,9 +536,13 @@ def save(a):
     # scenario digit X032 kept (0x0609F9F8: the file's name SFORCE3<digit>_nn and its size)
     buf, scen = h.r32(0x06097C54), h.r32(0x0609F9F8)
     sv = h.r32(buf + 8) if 0x06000000 <= buf < 0x06100000 else None
+    # (23 Nov 2026) a unified save (SAVE_UNIFIED, docs/SAVE_FORMAT.md 11.1): the mark "SF3D" at +0x494C, the file
+    # SF3DEF<digit>_nn, its size the buffer's +0 + 8
+    uni = sv is not None and h.read(buf + 0x494C, 4) == b'SF3D'
     say(f'saved: the save\'s version word (buffer {buf:08X} +8) {sv:#x}, X032\'s scenario digit {scen} (the file '
-        f'SFORCE3{scen}_nn, {dict(((1, 0x3268), (2, 0x3F78), (3, 0x5F18))).get(scen, 0)} bytes)' if sv is not None else
-        f'saved: no save buffer at {buf:08X}')
+        + (f'SF3DEF{scen}_nn, {h.r32(buf) + 8} bytes, the unified layout\'s mark' if uni else
+           f'SFORCE3{scen}_nn, {dict(((1, 0x3268), (2, 0x3F78), (3, 0x5F18))).get(scen, 0)} bytes') + ')'
+        if sv is not None else f'saved: no save buffer at {buf:08X}')
     w0 = None
     if a.reset:                                              # (18 Nov 2026) a power cycle instead of the title return:
         h.lib.retro_reset()                                  # the record read back on a fresh boot (internal memory kept)
