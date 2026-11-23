@@ -8,7 +8,7 @@ then (TMP the folder holding them; PyPy is faster):
 Each case plants the memory a function needs, runs the switch-off build (with its own overflow code) and the switch-on
 build the same way, and prints what differs."""
 import sys, os
-ROOT = 'P:/Projects/Modding - SF3 Project/SF3Sync/sf3sync'
+ROOT = os.environ.get('SF3SYNC_ROOT', 'P:/Projects/Modding - SF3 Project/SF3Sync/sf3sync')
 sys.path.insert(0, ROOT + '/emu'); sys.path.insert(0, ROOT + '/tools/sh2')
 import funcdiff as F
 os.chdir(ROOT)
@@ -154,6 +154,45 @@ def save_list():
     print('[save list faces] ' + ('SAME' if cmp_ else 'DIFFERENT: ' + F.detail(ro, rh)), ro[0], rh[0], len(ro[2]), len(rh[2]))
     tier = lambda r: [(hex(x[0]), 'ch', x[1][2], 'x', x[1][3], 'tier', x[1][8:]) for x in r[2]][-3:]
     print('    last calls off', tier(ro)); print('    last calls on ', tier(rh))
+
+
+def save_dir(pd=False):
+    """FIX_SAVE_DIR_ROOM (x032_list): 25 matching files on each device. The backup library's directory read (stubbed
+    here as the BIOS's BUP_Dir: at most N entries written, minus the count returned when there are more) and the file
+    reads (stubbed unreadable: the record takes the directory entry's name) of the switch-off build against the
+    switch-on build: how many entries the library was asked for, how many records the list made, and whether anything
+    past DIR's 720 bytes (NEW_NAME, FM_RECS, the chapter sector) was written. FIX_OFF / FIX_ON name the builds under TMP;
+    pd: the PD's own X032 (decomp/pd/x032.c, its addresses)"""
+    if pd:
+        c = Case('X032', 0x06088000)
+        fn, bdir, read, dir_, recs, mode = 0x060885A0, 0x0608E16C, 0x06088EF0, 0x06096C6C, 0x06099D90, 0x0608E39C
+        c.plant(mode, bytes([0]))                                # SAVE_MODE 0: S3's files
+    else:
+        c = Case('X032', 0x06088000)
+        fn, bdir, read, dir_, recs = 0x06088544, 0x0608E0C0, 0x06088E6C, 0x06096BBC, 0x06099CE0
+    files, asked = 25, []
+    def bup_dir(cpu):
+        n, buf = cpu.r[6] & 0xFFFF, cpu.r[7]
+        asked.append(n)
+        for j in range(min(n, files)):
+            for i, b in enumerate(b'SFORCE33_%02d' % (j + 1) + bytes(25)):
+                cpu.wb(buf + j * 36 + i, b)
+        cpu.r[0] = (-files if files > n else files) & 0xFFFFFFFF
+    c.R.c.stubs[bdir] = bup_dir
+    c.R.resets.append(lambda: asked.clear())
+    c.stub(read, [1])                                            # every file unreadable: listed from its entry
+    out = {}
+    for lab, mod, ovl in (('off', c.off, c.ovl_off), ('on', c.on, c.ovl_on)):
+        c.R.extra = ovl
+        r = c.R.run(mod, fn, (3,))
+        mem = r[1][0]
+        n = sum(1 for k in range(80) if mem.get(recs + 76 * k, 0))
+        past = sorted(a for a in mem if dir_ + 720 <= a < dir_ + 99 * 36)
+        out[lab] = (list(asked), n, past)
+        print(f'    {lab}: asked for {asked} entries; {n} records; {len(past)} bytes written past DIR + 720'
+              + (f' ({past[0]:08X}-{past[-1]:08X})' if past else ''))
+    ok = out['on'][0] == [20, 20] and out['on'][1] == 40 and not out['on'][2] and out['off'][0] == [99, 99] and out['off'][2]
+    print(f'[save dir room{" PD" if pd else ""}] {"PASS" if ok else "FAIL"}')
 
 
 def texture():
@@ -702,6 +741,7 @@ CASES = {
     'poison': poison, 'snapshot': snapshot, 'guests': dead_guests,
     'queue': battle_start_queue, 'hud': hud_face,
     'outline': outline, 'sprite': sprite_unload, 'sprite1': sprite_one, 'tint': tint, 'voice': voice, 'teleport': teleports, 'save': save_list,
+    'save_dir': save_dir, 'save_dir_pd': lambda: save_dir(True),
 }
 if __name__ == '__main__':
     for k in (sys.argv[1:] or CASES):

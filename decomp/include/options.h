@@ -391,6 +391,15 @@
 #define OPT_FIX_SAVE_LIST_FACES 0
 #endif
 
+/* X032 0x06088544 (x032_list; the PD's x032.c the same): the file list asked the backup library's directory read for 99
+ * entries of 36 bytes, but only 720 bytes follow DIR (0x06096BBC; the PD's 0x06096C6C) before NEW_NAME, FM_RECS and the
+ * chapter sector, so a device with more than 20 matching files wrote over them (and over FM_FORCE / FACES from about 90);
+ * the library returns minus the count when the table is short, and the loop then read every counted entry, past the
+ * table. With the option the read asks for 20 (the room there is) and the loop takes 20 at most. Catalog save-dir-room-fix */
+#ifndef OPT_FIX_SAVE_DIR_ROOM
+#define OPT_FIX_SAVE_DIR_ROOM 0
+#endif
+
 /* X008 0x0605A1F0 (x008_list_cursor) and its copies X023 0x06078AB0, X024 0x0028C32C, X027 0x06078A98: the four-icon
  * cursor reset the icon records by the cursor's k, not the loop's i (the icon under the cursor three times, the others
  * never); with the option each other icon. No caller on the discs. Catalog four-icon-cursor-fix */
