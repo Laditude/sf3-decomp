@@ -3,8 +3,8 @@
  * the occupancy map, placement tables and deployment, the AI. 75 export slots (0x06070000 + 12 k; slot 5 is a data
  * word, the move-cost table 0x0607FF10). Exports by slot: docs/SCENE_API.md "X012". All 206 functions are here
  * (tools/decomp/hybrid.py builds them in place; 26 in the overflow area). Where the original reads stack slots it
- * never set, x012_ai_wander keeps the original's frame and reads the same words (STACK_DOWN below); magic still uses
- * the stand-in 0x0607 (decomp/README.md, "Stack arguments and unset stack slots").
+ * never set, x012_ai_wander and x012_ai_magic keep the original's frames and read the same words, their callers calling
+ * them at the original's depth (STACK_DOWN below; decomp/README.md, "Stack arguments and unset stack slots").
  *
  * Exports return what the original leaves in r0 (battle scenes and X007/X013 call them; see X002's note). */
 /* OPT_WIDE_MONSTER_IDS: three of the bank loader's steps are this module's HELPER functions (registry_monsters.h; x012_bank_load) */
@@ -3327,8 +3327,12 @@ ORIG(0x06078C50) s32 x012_ai_random_strategy(s16 unit, u16 *cost, u16 *attr, s16
     for (k = 0; k <= 2; k++) {
         r = s1st_random(100);
         s1st_frame_wait(1);
-        if (r <= 69) r = x012_ai_action_slots(unit, cost, attr, act, ctx);
-        else r = x012_ai_heal(unit, cost, attr, act, ctx);
+        {
+            STACK_DOWN_IN(4, pad);              /* the original pushes ctx: the strategy runs 4 below the frame wait's
+                                                   r15, as in x012_ai_choose (magic's depth there: x012_ai_action_slots) */
+            if (r <= 69) r = x012_ai_action_slots(unit, cost, attr, act, ctx);
+            else r = x012_ai_heal(unit, cost, attr, act, ctx);
+        }
         if (r != 1) continue;
         hit = 0;
         for (i = 0; i < act[3]; i++) {
@@ -3614,49 +3618,50 @@ ORIG(0x0607B840) void x012_vote_low_hp_pct(const s16 *ids, s16 n, s16 *votes)
 /* the monsters' action-slot strategy (third in every class list): a berserk unit (+0xA8) the weapon (export 61, 1 or
  * 0); a force member 0x060788A4; a monster up to 6 picks (0x060787B8 with its weights row +0x53; -1: 0) of an action
  * slot (+0x54..+0x59) whose kind is 0 the weapon, 1 magic (export 49 mode 0), 2 breath (mode 1), 3 scene hook 20, 4 an
- * item (export 35), 5 scene hook 34; a kind other than the weapon that found nothing isn't tried again. 1 when one
- * acted, else 0 */
+ * item (export 35), 5 scene hook 34; a kind other than the weapon that found nothing isn't tried again (the original's
+ * flags tried[0..5], the weapon's never set: here a bit per kind). 1 when one acted, else 0.
+ * Magic runs at the original's depth (23 Nov 2026): 0x38 below this function's entry r15 (the original's frame 0x30,
+ * ctx and mode pushed), 0x3C below the frame wait of x012_ai_choose or x012_ai_random_strategy before it, so its unset
+ * scores lie where the original's do (STACK_AT above; the C's frame is 0x34, its calls all run at 0x38: those the
+ * original makes with ctx pushed, 0x34, run 4 deeper; 0x10 before) */
 __attribute__((optimize("no-jump-tables", "no-tree-switch-conversion", "no-bit-tests")))
 ORIG(0x06077EB4) s32 x012_ai_action_slots(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
 {
-    u8 tried[6];
-    s16 i, k, w;
+    u32 st = 0, c;                              /* bits 1-5 the kinds tried (kind 1 bit 2, 2 bit 4, 3 bit 0x20, 4 bit
+                                                   8, 5 bit 0x10), from bit 8 the picks made (one register: the
+                                                   frame stays small enough for STACK_AT) */
+    s16 k, w;
+    STACK_AT(0x38);
     if (x012_field_s8(unit, 40)) return (s16)x012_ai_strategy_weapon2(unit, cost, attr, act, ctx) == 1;
     if (unit <= 127) return (s16)x012_ai_member_turn(unit, cost, attr, act, ctx);
-    for (i = 0; i <= 5; i++) tried[i] = 0;
     w = x012_field_u8(unit, -45);
-    for (i = 0; i <= 5; i++) {
+    for (; st < 0x600; st += 0x100) {
         k = x012_ai_pick(unit, w);
         if (k == -1) return 0;
-        switch (x012_field(unit, -44)[k]) {
+        switch (c = x012_field(unit, -44)[k]) {
         case 0:
-            if (tried[0]) break;
             if ((s16)x012_ai_strategy_weapon2(unit, cost, attr, act, ctx) == 1) return 1;
             break;
-        case 1:
-            if (tried[1]) break;
-            if ((s16)x012_ai_magic(unit, cost, attr, act, ctx, 0) == 1) return 1;
-            tried[1] = 1;
-            break;
+        case 1:                                    /* magic, mode 0; 2: mode 1 (breath) */
         case 2:
-            if (tried[2]) break;
-            if ((s16)x012_ai_magic(unit, cost, attr, act, ctx, 1) == 1) return 1;
-            tried[2] = 1;
+            if (st & c << 1) break;
+            if ((s16)x012_ai_magic(unit, cost, attr, act, ctx, c - 1) == 1) return 1;
+            st |= c << 1;
             break;
         case 3:
-            if (tried[5]) break;
+            if (st & 0x20) break;
             if (scene_hook20(unit, cost, attr, act, ctx) == 1) return 1;
-            tried[5] = 1;
+            st |= 0x20;
             break;
         case 4:
-            if (tried[3]) break;
+            if (st & 8) break;
             if ((s16)x012_ai_item(unit, cost, attr, act, ctx) == 1) return 1;
-            tried[3] = 1;
+            st |= 8;
             break;
         case 5:
-            if (tried[4]) break;
+            if (st & 0x10) break;
             if (scene_hook34(unit, cost, attr, act, ctx) == 1) return 1;
-            tried[4] = 1;
+            st |= 0x10;
             break;
         }
     }
@@ -3675,8 +3680,13 @@ ORIG(0x060788A4) s32 x012_ai_member_turn(s16 unit, u16 *cost, u16 *attr, s16 *ac
     s16 res[3], i, n = 0, last = 0, ng = 0;
     res[0] = x012_ai_strategy_weapon2(unit, cost, attr, (s16 *)rec[0], ctx);
     s1st_frame_wait(1);
-    res[1] = x012_ai_magic(unit, cost, attr, (s16 *)rec[1], ctx, 0);
-    s1st_frame_wait(1);
+    {
+        STACK_DOWN_IN(8, pad);                  /* the original leaves the weapon's ctx pushed and pushes magic's two
+                                                   arguments: magic and the wait after it run 8 below the wait before,
+                                                   so magic's unset scores lie as there (STACK_DOWN above) */
+        res[1] = x012_ai_magic(unit, cost, attr, (s16 *)rec[1], ctx, 0);
+        s1st_frame_wait(1);
+    }
     res[2] = 0;
     if (!res[0] && !res[1] && !res[2]) return 0;
     for (i = 0; i <= 2; i++) {
@@ -4260,7 +4270,8 @@ ORIG(0x06074EC0) void x012_deploy_monsters(s16 k)
  * (WanderFrame: its locals 0x1F8 below the caller's r15, the weights at the bottom) and writes no weight the original
  * doesn't, so it reads the same stack words (23 Nov 2026; it wrote 0x0607 there before, which took the Base build's
  * AI elsewhere on the user's states 17 and 21); its callers call it at the original's depth below the frame wait
- * before (STACK_DOWN above). The C is 868 bytes: x012_ts_step (TURN_ORDER_STRIP) sits after 876 of the slot */
+ * before (STACK_DOWN above). The C is 868 bytes of the slot's 1,220 (TURN_ORDER_STRIP's x012_ts_step sat after 876
+ * until 23 Nov 2026: now in X039) */
 typedef struct {                                     /* the original's frame: r8-r14 and pr pushed, then these */
     s16 w[74];                                       /* +0x000 the weights */
     s16 cands[74];                                   /* +0x094 */
@@ -4268,7 +4279,7 @@ typedef struct {                                     /* the original's frame: r8
     s16 c[2];                                        /* +0x1BC a cell */
     u16 *cost, *attr;                                /* +0x1C0, +0x1C4: the original keeps its arguments and kind */
     s16 *ctx;                                        /* +0x1C8  here; the C keeps them in registers and its own */
-    s32 mode, kind, unit;                            /* +0x1CC, +0x1D0, +0x1D4  spills (the code stays in 876) */
+    s32 mode, kind, unit;                            /* +0x1CC, +0x1D0, +0x1D4  spills */
 } WanderFrame;
 #define WANDER_FRAME 0x1F8                           /* its locals' start below the caller's r15 */
 ORIG(0x060782DC) s32 x012_ai_wander(s16 unit, u16 *cost, u16 *attr, s16 *ctx, s16 *xo, s16 *yo, s16 mode)
@@ -4352,12 +4363,41 @@ ORIG(0x060782DC) s32 x012_ai_wander(s16 unit, u16 *cost, u16 *attr, s16 *ctx, s1
  * highest that doesn't (unchanged when even level 1 does). act = {1, id, level, n, its targets (export 26)} (flag
  * 0x246 set meanwhile), the attack position (export 20) and the path there (export 28 into ctx), AI byte 3 the
  * target, 0x0607BAFA the spell's top score (after a lowering, the original takes the list of that level's number:
- * the variable is reused). 1, or 0 without a position. The original leaves an empty list's first score unset (and
- * the lists past its spells) and reads the stack's stale words there; the C uses 0x0607, as wander does */
+ * the variable is reused). 1, or 0 without a position.
+ * The original leaves an empty list's first score unset (0x060790B2 stores only its key) and the lists past its
+ * spells, and the choice (0x060790FE) and the score kept (0x060794E0) read whatever word the stack holds there: what
+ * ran deeper before (the frame wait's V-blank handler, as for wander; or a strategy before). The C keeps the
+ * original's frame (MagicFrame: its locals 0x508 below the caller's r15) and writes no score the original doesn't, so
+ * it reads the same words (23 Nov 2026; it wrote the stand-in 0x0607 there before); its callers call it at the
+ * original's depth (STACK_DOWN above) */
+typedef struct {                                     /* the original's frame: r8-r14 and pr pushed, then these */
+    s16 cands[4][74];                                /* +0x000 */
+    s16 cnt[4];                                      /* +0x250 */
+    s16 scores[4][74];                               /* +0x258 */
+    u8 sp[4][2];                                     /* +0x4A8 the spells (id, level) */
+    u8 sel[4][2];                                    /* +0x4B0 those with the best score */
+    s16 key[4];                                      /* +0x4B8 */
+    s16 idx[4];                                      /* +0x4C0 */
+    u8 ch[2], pad[2];                                /* +0x4C8 the spell chosen */
+    s16 r[4];                                        /* +0x4CC its reach, the attack cell */
+    s32 keep[5];                                     /* +0x4D4 the original's unit, cost, attr and act, and &sel (k > 1):
+                                                        the C writes them too, the frame then holding the original's
+                                                        words for whatever reads it later */
+} MagicFrame;
+#define MAGIC_FRAME 0x508                            /* its locals' start below the caller's r15 */
 ORIG(0x06078F10) s32 x012_ai_magic(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx, s16 mode)
 {
-    s16 cands[4][74], scores[4][74], cnt[4], key[4], idx[4], r[4], i, j, k, n, any, best, tgt, ix;
-    u8 sp[4][2], sel[4][2], ch[2], *row;
+    /* as wander's: room right under the registers GCC saves, the original's frame F in it at its own address */
+    u8 room[MAGIC_FRAME];
+    MagicFrame *F = (MagicFrame *)((u8 *)__builtin_dwarf_cfa() - MAGIC_FRAME);
+    s16 (*cands)[74] = F->cands, (*scores)[74] = F->scores, *cnt = F->cnt, *key = F->key, *idx = F->idx, *r = F->r;
+    s16 i, j, k, n, any, best, tgt, ix;
+    u8 (*sp)[2] = F->sp, (*sel)[2] = F->sel, *ch = F->ch, *row;
+    __asm__ volatile("" : : "r"(room) : "memory");
+    F->keep[0] = unit;
+    F->keep[1] = (s32)cost;
+    F->keep[2] = (s32)attr;
+    F->keep[3] = (s32)act;
     if (*(s16 *)0x0607BAE0 != 2) x012_unit_move_range(unit, cost, attr);
     if (!mode) n = x012_castable(unit, 0, sp[0], 1);
     else if (mode == 1) n = x012_unit_spells_t1(unit, sp[0]);
@@ -4372,11 +4412,8 @@ ORIG(0x06078F10) s32 x012_ai_magic(s16 unit, u16 *cost, u16 *attr, s16 *act, s16
         if (cnt[i]) {
             x012_sort(cnt[i], cands[i], 0, scores[i], 0);
             key[i] = scores[i][0];
-        } else {
-            key[i] = 0;
-            scores[i][0] = 0x0607;
-        }
-    for (i = n; i < 4; i++) scores[i][0] = 0x0607;
+        } else
+            key[i] = 0;                               /* its first score: whatever the stack holds there */
     x012_sort(n, 0, 0, key, 0);
     best = key[0];
     for (i = k = 0; i < n; i++)
@@ -4386,6 +4423,7 @@ ORIG(0x06078F10) s32 x012_ai_magic(s16 unit, u16 *cost, u16 *attr, s16 *act, s16
             k++;
         }
     if (k > 1) {
+        F->keep[4] = (s32)sel;
         for (j = 0; j < k; j++) {
             row = x002_spell_row_stub(sel[j][0]);
             key[j] = row[(sel[j][1] - 1) * 4 + (best > 14 ? 6 : 7)];
@@ -4647,7 +4685,7 @@ ORIG(0x0607A284) s32 x012_ai_move_and_act(s16 unit, u16 *cost, u16 *attr, s16 *a
 }
 
 #if OPT_TURN_ORDER_STRIP
-/* ---- OPT_TURN_ORDER_STRIP: the turn order strip of X007's free-look cursor (x007_map_look calls these) ----------------
+/* ---- OPT_TURN_ORDER_STRIP: the turn order strip of X007's free-look cursor (x007_map_look) ----------------------------
  * A window at the bottom of the screen (X003 export 3, kind 2: the battle windows' frame; its body two half-transparent
  * polygons instead of X003's shading, which darkens RGB sprites: turn_strip.h) with a
  * head-and-shoulders picture of each unit in this round's turn order (GS +44 from its start, the entries the battle loop
@@ -4663,45 +4701,22 @@ ORIG(0x0607A284) s32 x012_ai_move_and_act(s16 unit, u16 *cost, u16 *attr, s16 *a
  * centred. While a unit is selected the camera-mode button (GS +0x10A's mask, X) steps back instead: the mask is 0 for
  * X005's camera (x005_camera_update, which stays the original's code in every packed build) until the selection ends.
  * The head's place in the frame: round 6's rule, or the offsets table (data/turn_order_offsets.csv ->
- * turn_strip_offsets.h). The helpers sit in the dead tails of the AI functions' slots (HELPER; X012 is in memory
- * whenever the battle map runs, its end too: the AI's code is there) */
+ * turn_strip_offsets.h). X007 calls X039's helpers (x039_ts_show, x039_ts_select, x039_ts_step: decomp/s3/x039.c; here
+ * until 23 Nov 2026, moved to give x012_ai_magic and x012_ai_wander their slots for the original's frames); these three
+ * sit in the dead tails of X012's AI functions' slots (HELPER; X012 is in memory whenever the battle map runs, its end
+ * too: the AI's code is there) */
 #define TURN_STRIP_X012
 #include "turn_strip.h"
 #include "turn_strip_offsets.h"
 
 #define x003_window_new     CALLF(0x06036824, u32, (s32, s32, s32, s32, s32))   /* export 3: a window (x, y, w, h, kind) */
-#define x003_window_close   CALLF(0x0603683C, void, (u32))         /* export 5: a window closed (no sound) */
 #define x003_cmd_new        CALLF(0x06036878, u8 *, (void))        /* export 10: an element (0: none free) */
 #define x003_cmd_link       CALLF(0x06036884, void, (u32, u8 *, s32))   /* export 11: (window, element, type) */
-#define x005_obj_move_to    CALLF(0x0603C930, s32, (u8 *, s32, s32, s32))   /* export 4: non-blocking */
-#define x005_obj_wait_move  CALLF(0x0603C9F0, s32, (u8 *))         /* export 20: until it is there */
 #define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* a texture slot (0x280: none) */
 #define s1st_handle_layout  CALLF(FN1ST(0x06013A80), u32, (s32, s32, s32, s32, u32, s32))   /* (slot, w, h, shift, source,
                                                                       kind): its VDP1 address, 0 no room */
-#define s1st_text_free      CALLF(FN1ST(0x060139F8), s32, (u32))          /* a texture slot freed */
 #define s1st_decompress2    CALLF(FN1ST(0x060130F0), s32, (u32, u32))     /* (source, destination): a sprite frame */
 #define TS_UNIT_OBJ         ((u8 **)0x0605DCD0)    /* X007's units' objects by id */
-#define TS_MAP_OBJ          (*(u8 **)0x0605DC8C)   /* X007's map object (the camera's rig) */
-
-/* a mark's four corners (screen pixels x0..x1, y0..y1) into its command (X003 queues type 3 as it stands) */
-static inline __attribute__((always_inline)) void ts_quad(u8 *e, s32 x0, s32 y0, s32 x1, s32 y1)
-{
-    s16 *c = (s16 *)(e + 28);
-    if (!e)
-        return;
-    x0 -= 160;
-    x1 -= 160;
-    y0 -= 120;
-    y1 -= 120;
-    c[0] = x0;
-    c[1] = y0;
-    c[2] = x1;
-    c[3] = y0;
-    c[4] = x1;
-    c[5] = y1;
-    c[6] = x0;
-    c[7] = y1;
-}
 
 /* turn_strip_offsets.h's exceptions (TS_EXCEPTIONS keys, then their values) as this function's own bytes, its result
  * their address: the hybrid linker has no data sections. In the dead tail of x012_ai_move_and_act's slot, after
@@ -4849,115 +4864,7 @@ ORIG(0x0607B2D0) void x012_ts_open(TS *t)
     }
 }
 
-/* the strip shown (opened when it isn't) and scrolled to keep the selected place, else the turn unit's, in the fourth
- * cell (never past the round's end): the cells' heads made again when that moved, the acted ones at half luminance; the
- * corner arrows on the turn unit's cell, the box on the selected one's (not the turn unit's), else below the screen. In
- * the dead tail of x012_ai_magic's slot */
-HELPER(0x06079340)
-ORIG(0x06079340) void x012_ts_show(TS *t)
-{
-    s32 k, f, x, y;
-    if (!t->win)
-        x012_ts_open(t);
-    if (!t->win)
-        return;
-    f = (t->sel >= 0 ? t->sel : t->cur) - 3;
-    if (f > t->len - t->n)
-        f = t->len - t->n;
-    if (f < 0)
-        f = 0;
-    if (f != t->first && t->vram)
-        for (k = 0; k < t->n; k++) {
-            x012_ts_head((u16 *)(t->vram + TS_BYTES * k), t->id[f + k]);
-            if (t->el[TS_HEAD + k])
-                *(s16 *)(t->el[TS_HEAD + k] + 20) = f + k < t->cur ? 0x2A : 0x28;
-        }
-    t->first = f;
-    x = (307 - 23 * t->n) / 2 + 9 - 23 * f;        /* the screen column of place 0's cell */
-    y = (u32)(t->cur - f) < (u32)t->n ? TS_TOP : TS_HIDE;
-    ts_quad(t->el[TS_ARROWS], x + 23 * t->cur - 4, y - 4, x + 23 * t->cur + 21, y + 20);
-    y = t->sel != t->cur && (u32)(t->sel - f) < (u32)t->n ? TS_TOP : TS_HIDE;
-    x += 23 * t->sel;
-    for (k = 0; k < 3; k++)                        /* x003_box (x - 1, y - 1, x + 18, y + 17): the shade, then the lines */
-        ts_quad(t->el[k ? TS_LINES - 1 + k : TS_SHADE], x - 1 - (k == 1), y - 1 - (k == 2), x + 18 + (k == 1),
-                y + 17 + (k == 2));
-}
 
-/* a step (Z dir 1, X -1) from the stepping place round the round's ends, the cursor's marker glided to its unit
- * (x007_map_look's own glide for Z); the unit (-1: an empty round). In the dead tail of x012_ai_wander's slot */
-HELPER(0x06078648)
-ORIG(0x06078648) s32 x012_ts_step(TS *t, s32 dir)
-{
-    s32 k, id;
-    u8 *g = t->g, *m, *so;
-    if (!t->len)
-        return -1;
-    k = t->ref + dir;
-    if (k >= t->len)
-        k = 0;
-    if (k < 0)
-        k = t->len - 1;
-    t->ref = k;
-    id = t->id[k];
-    m = TS_MAP_OBJ;
-    *(s32 *)(m + 52) = 0x1E0000;
-    *(s32 *)(m + 56) = 0xC0000;
-    *(s32 *)(g + 52) = 0x200000;
-    *(s32 *)(g + 56) = 0x80000;
-    so = TS_UNIT_OBJ[id];
-    g[96] = 1;
-    g[93] = 0;
-    x005_obj_move_to(g, *(s32 *)(so + 12), *(s32 *)(g + 16), *(s32 *)(so + 20));
-    x005_obj_wait_move(g);
-    g[93] = 17;
-    *(s32 *)(g + 80) = *(s32 *)(so + 80);
-    m = TS_MAP_OBJ;
-    *(s32 *)(m + 52) = 0x100000;
-    *(s32 *)(m + 56) = 0x80000;
-    *(s32 *)(g + 52) = 0x80000;
-    *(s32 *)(g + 56) = 0x40000;
-    g[96] = 0;
-    return id;
-}
-
-/* the strip's selection: op 0 none (the strip back on the turn unit), 1 the unit id (the place of its next turn, else
- * its last: C), 2 the place Z / X stepped to, 3 the strip closed (for a menu, or with the cursor: the window, its
- * elements and the texture slot freed); while a place is selected the camera-mode button's mask (GS +0x10A) is 0. In
- * the dead tail of x012_ai_attack_from's slot */
-HELPER(0x060776E8)
-ORIG(0x060776E8) void x012_ts_select(TS *t, s32 op, s32 id)
-{
-    s32 k;
-    if (t->sel >= 0)
-        *(u16 *)(GS + 0x10A) = t->xmask;
-    t->sel = -1;
-    t->xmask = 0;
-    if (op == 3) {
-        if (t->win) {
-            x003_window_close(t->win);
-            if (t->vram)
-                s1st_text_free(t->tex);
-        }
-        t->win = 0;
-        return;
-    }
-    if (op == 1) {
-        for (k = 0; k < t->len; k++)
-            if (t->id[k] == id) {
-                t->sel = k;
-                if (k >= t->cur)
-                    break;
-            }
-    } else if (op == 2)
-        t->sel = t->ref;
-    if (t->sel >= 0) {
-        t->ref = t->sel;
-        t->xmask = *(u16 *)(GS + 0x10A);
-        *(u16 *)(GS + 0x10A) = 0;
-    }
-    if (t->win)
-        x012_ts_show(t);
-}
 #endif
 
 #if OPT_MAGIC_RANGE_DISPLAY
@@ -5129,12 +5036,13 @@ ORIG(0x06079848) s32 x012_ring_counts(void)
 
 /* the ring's glow colours (MR_RGB) at each pulse level w 0-15: each channel 16 + its peak offset (magic_range.h) x w / 15,
  * rounded, as COLOUR_BLIND_PALETTE's attack glow (x006_map_colours' CB_LEVEL; an offset of at most 15 needs no clamp). In
- * the dead tail of x012_ai_member_turn's slot (its C 400 bytes of 636) */
+ * the dead tail of x012_ai_member_turn's slot (its C 432 bytes of 636; 0x06078A38 until 23 Nov 2026, when the member's magic
+ * call at the original's depth made it longer) */
 _Static_assert(MR_SPELL_R >= -15 && MR_SPELL_R <= 15 && MR_SPELL_G >= -15 && MR_SPELL_G <= 15 && MR_SPELL_B >= -15
                && MR_SPELL_B <= 15, "a ring glow offset beyond 15 would need a clamp");
 #define MR_CHANNEL(P, W)    (16 + (((P) * (W) * 4369 + 32768) >> 16))
-HELPER(0x06078A38)
-ORIG(0x06078A38) void x012_ring_colours(void)
+HELPER(0x06078A70)
+ORIG(0x06078A70) void x012_ring_colours(void)
 {
     s32 w;
     for (w = 0; w <= 15; w++)
