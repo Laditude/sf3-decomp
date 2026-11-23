@@ -35,6 +35,13 @@ ORIG(0x0605F84C) void f_0605F84C(void)
   gold = *(int *)((*(volatile u32 *)0x0602A054) + 0xc);
   pa = (u8 *)(*(volatile u32 *)0x0602A390);
   pb = (u8 *)(*(volatile u32 *)0x0602A39C);
+#if OPT_FIX_CARRY_ITEM_SHIFT
+  /* item k's count is byte k (the original reads byte k - 1); byte 0 is cleared as it was */
+  *pa = 0;
+  *pb = 0;
+  pa = pa + 1;
+  pb = pb + 1;
+#endif
   id = 1;
   do {
     found = 0;

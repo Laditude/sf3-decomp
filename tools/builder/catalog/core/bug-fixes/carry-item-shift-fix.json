@@ -1,0 +1,24 @@
+{
+  "format": 2,
+  "id": "carry-item-shift-fix",
+  "kind": "mod",
+  "status": "available",
+  "order": 61,
+  "applies_to": [
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_CARRY_ITEM_SHIFT"
+  },
+  "x-decided": "23 Nov 2026 (chat): \"Carried item counts - That should be a named bugfix if it's germane to the original.\"",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FIX_CARRY_ITEM_SHIFT"
+  ],
+  "x-built": "23 Nov 2026: engine switch FIX_CARRY_ITEM_SHIFT (decomp/include/options.h), the import of a finished game's carried items: S3's and the PD's X1DREAM 0x06060584 (the PD's copy is the same code), S2's X1DREAM 0x0605F84C. The two count tables (X002's words 0x0602A390, 0x0602A39C) start at byte 1, so item k reads byte k (the original's byte k - 1); ids 1-254 as before. Scenarios 2 and 3 and the PD Standalone carry it in their X1DREAM. In the Definitive preset."
+}

@@ -3456,7 +3456,10 @@ and completed records" above.
   item 1, `x002_item_data(1)` for its price) and advance both pointers by one per item to id 254 (the loop ends at
   id 0xFF): item k's count is byte k - 1, our C (`sc_dream_06060584`, `f_0605F84C`) reads exactly so (funcdiff-verified),
   so it is not a parity bug. Item 0's byte (four late S1 saves hold 10 there) is never read, and byte 254 (item 255) is
-  read by no item. See BUGS_AND_FIXES.md, "Carried item counts shifted by one"; not fixed (the user's decision).
+  read by no item. Fixed behind the option `FIX_CARRY_ITEM_SHIFT` (23 Nov 2026, the user: a named bug fix; BUGS_AND_FIXES.md section 9): the
+  tables start at byte 1. S3's routine is a library function (lib_scnpipe.c, shared with X1LEMON), so X1DREAM's C carries an own
+  copy under the option (decomp/s3/scenes/x1dream.c, the PD's the same code; tools/decomp/scenes.py `active_text` makes an own
+  ORIG in an option's `#if` displace the library copy only when the option is on); S1 has no import.
 - **The class rows and S2's numbering (23 Nov 2026).** S3's X033 has class rows (character, class) for S3's
   numbering; S2 numbers Julian 31 (S3: 7) and S3's rows have none for 31 with his class 0x20 (S3's 31 is another
   character), so a record of S2's Julian can't be rebuilt from row (31, 0x20): row (7, 0x20) gives his bytes exactly
