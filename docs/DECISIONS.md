@@ -90,6 +90,9 @@ Challenge Battles' file shared by all Definitive builds and shown as part of the
   them back." So: the unified save is the floor; a Storage Extension (Core's Extensions, switched on by content like
   the others) brings back the left-out field groups a chosen mod declares it changes, each group for every character,
   its bytes on the save bar and in the content mark. Save build stage h.
+  Follow-up (23 Nov, in chat): "We need to spit out resistances, and elemental damage bonuses, and weapon type also"
+  (split out): resistances, the element row (elemental damage bonus) and weapon types are groups of their own, not
+  part of the larger class-row groups.
 - **23 Nov 2026, battle saves' monster records** (round 24; (a) rebuilt from the battle's placement plus what changed,
   about 12 KB a battle save, or (b) whole as the original): "If A can be proved, that's optimal. Do we know why the
   devs wouldn't have done it like this?" So: (a) after stage g, once a test proves every monster rebuilds exactly
