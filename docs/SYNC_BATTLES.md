@@ -269,3 +269,78 @@ RAM; (2) a second small file loaded with the cut's scene (X1 scene code, 1.4 KB)
 nothing; (3) shrinking: the two functions walk the same layout, one walker with a mode flag would be about two thirds of the
 size *(estimate, not built)*, which would still not fit the layer's 80 bytes. The record's own place: the campaign block
 (`SAVE_FORMAT.md` §11.1 block 2: 1,604 bytes) or the cartridge RAM (`SPLIT_REC_ADDR`).
+
+## Phase 1: the chronological order at scene and battle ends (23 Nov 2026; built)
+
+The user, 23 Nov 2026 (`DECISIONS.md`, "Synchronology"): build (1) the chronological order switching only at scene and
+battle ends, each switch like a Continue of that scenario, whole scenes and battles, duplicates played twice, the
+waterfall's two battles each fought whole; then (2) the line cuts from the workbook and (3) the split battles; with a
+scripted chronological run checking every switch ("Sounds good, go for it"). Phase 1 is built; phases 2 and 3 are not.
+
+### The switch table (`tools/sync/switch_table.py`, `data/sync/phase1_switches.json`)
+
+Generated from `Work/script/screenplay/chrono_screenplay.xlsx`: the chrono cut's steps and its 39 hand-overs, each
+scenario's scenes with their scene changes, exits and lines. The readable listing for the user, switch by switch with
+the workbook's evidence and the phase-2/3 marks: `Work/script/screenplay/sync_phase1_order.md`.
+- **A hand-over becomes the scene end nearest it**, a move in the outgoing scenario's scene table: a line's hand-over the
+  end of the scene or battle the line is spoken in (Benetram's "Let us all board this train": S1 scene 71 -> 110); a
+  place's the exit that leaves or enters it (Medion leaves Saraband Docks: S2 47 -> 48). Every move is checked against the
+  workbook (a scene change or exit of that scene to that target; the line's message in that scene's rows); one the
+  workbook cannot show (S2 48 -> 49.16, a computed scene change) is marked. The resume points follow from the order.
+- **43 switches**: S1 18, S2 19, S3 6. The chrono's 39 hand-overs give 37 (the waterfall's three are one switch); the
+  switching point adds four from the 22 Nov plan (S1 battle B7 won -> S2's pre-battle scene 83 -> S1's scene 70 -> battle
+  B8 won -> S2 battle B5 -> won -> S1's scene 71); the two endings add two (S1's after its ending, 122 -> 4; S2's after its
+  epilogue, 194 -> 4). The cut starts with S2's intro (the chrono's first step); S1's first entry is switch 1 (its new
+  game, 38.1), S3's switch 27 (its new game, 43.4). After switch 43, S3 plays to its end.
+- **Phase 1's simplifications, marked for the later phases**: the waterfall is one switch (S1 battle B15 whole, its
+  victory's scene 97 with S1's chapter end, then S2's scene 102 and battle B10 whole with its own cut and return; phase 3:
+  the six switches of the plan, phase 2: the cuts of 97 and 102, scene 103 dropped, one heal and one save); S2's scene
+  83 plays whole (phase 2: cut after Syntesis's line). Duplicated scenes play from both sides.
+- **The shared story flags** (35, every bank file's list): the flags of 0x400-0xFFF one scenario writes and a later one
+  reads, from the workbook's flag rows and `CAMPAIGN.md`'s list, less those two scenarios write (0x46F).
+- **Room for phases 2 and 3.** A switch is a `BankTransition` (16 bytes: from, to, the target, its order); the line cuts and
+  the split battles are data of their own (a scene's cut list; the continuation record above), the transition's bank
+  byte keeps bits 0x04-0x20 free, and the table's `phase2` / `phase3` marks name the switches they refine.
+
+### The mechanism
+
+The scenario layer's cut transitions (`SCENARIO_BANKS.md` 7, 18), with `BANK_SYNC`: the switches chained in the table's
+order, a bank's first entry with its new game's start keeping the campaign, the Campaign select's Synchronology entry
+starting the cut (X002's new game to 0x1F4, S3's bank file's portal). A switch saves the leaving bank's story flags,
+game-state bytes and resume point and its force's gold and storage into the campaign block, and enters the other bank
+at its resume point as a Continue of it would: its file, directory and swapped modules, its flags, its force (the
+controlled force +0x102) with its own gold and storage. 272 bytes of the layer's 416; X039 not used.
+
+### Tests
+
+- sh2emu: `emu/sync_switch_test.py` (SYNTHETIC banks and X033): the whole table in order, 318 checks PASS
+  (`SCENARIO_BANKS.md` 18.3).
+
+### Choices the plan doesn't settle (for the user; phase 1 runs as recommended until answered)
+
+1. **Where the Synchronology starts**: the chrono sheet's first step, S2's intro and battle B1 at the docks, then S1's
+   opening. *Recommended:* as the sheet has it.
+2. **Gold and storage**: each force its own store, as the layer's cut binds them (the user, 11 Nov: per force, merging as
+   a scene event); so S3's late chapters that control Synbios's or Medion's force use that force's own gold, where S3
+   has one purse. Which store a shared HQ or a joint chapter uses needs a merge point. *Recommended:* per force until the
+   user places merges (for example S3's Remotest, or the final battle).
+3. **Start records of characters several scenarios have**: a first entry gives start rows only to characters in no
+   force, so S1's characters 0-19 get S1's rows at S1's first entry (S2's new game had given them S2's), Medion keeps
+   S2's; S3's first entry runs no X033, so Julian (7) carries his S1/S2 record into S3 and S3's own characters keep the
+   rows S3's new game wrote at the start. *Recommended:* keep (the carry-over is unity, round 21).
+4. **S3's first entry joins 7, 31, 32, 40 and 42 to Julian's force** (S3's new game's members): one of them in
+   Synbios's or Medion's force at that point (switch 27) moves to Julian's. *Recommended:* as S3's start; confirm.
+5. **Story flags per scenario or one set**: phase 1 keeps each scenario's 0x400-0xFFF apart (a slot per bank) and shares
+   the 35 outcome flags; the scenarios write disjoint ranges (S1 0x400-0x6FF, S2 0x800-0x9FF, S3 0xC00-0xCFF and
+   0xF00-0xFFF; three ids written by two: 0x406, 0x46F, 0x82F), so one set would also nearly work and would show every
+   outcome. *Recommended:* per scenario with the shared list (no collision; the outcomes the originals pass on shared).
+6. **Palsis's "more traps" (switch 29)**: his line is spoken after battle 28 (S1's B23), the chrono puts B23 after the
+   hand-over; phase 1 switches before B23. *Recommended:* after B23 (28 -> 83), following the line.
+7. **"Medion leaves Seagate" (switch 25)**: phase 1 switches when the Seagate sails (134 -> 136), before battle B19 on
+   the ship, as the chrono's step order has it. **"Synbios found the Statue Gem" (switch 36)**: the workbook does not show
+   where the gem is found; phase 1 switches when it opens the Catacombs (121 -> 150). *Recommended:* as built.
+8. **The endings**: S1's and S2's ending scenes play their ending films in phase 1 (the decision of 20 Nov: only S3's in
+   the Synchronology), and the switch skips their after-ending room (X1DREAM's COMPLETE save, "Will you continue?").
+   *Recommended:* the films cut with phase 2's cuts.
+9. **Saving**: the Synchronology's file (SF3DEFS_nn with the campaign block, `SAVE_FORMAT.md` 11) is not built, so a save
+   made in the cut reloads as one scenario (its version word, S2's). *Recommended:* the save stage next.
