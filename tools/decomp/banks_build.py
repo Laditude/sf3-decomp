@@ -599,7 +599,8 @@ def build(copy, what, out, opt=False):
         if opt and rc:                    # a module whose switch code outgrows its packed place fails here (x002, x013 with
             log = open(os.path.join(out, 'build.log'), encoding='utf-8', errors='replace').read()   # their switches): the
             # (17 Nov 2026) or whose HELPER's host the packing kept original (X012 with SCENARIO_BANKS and the Definitive
-            # set: x012_reinforcements, host of 0x06076CCC, carries the S2 rules; hybrid.py names the helper first)
+            # set until 23 Nov 2026: x012_reinforcements, host of x012_spell_ring then, carries the S2 rules; hybrid.py
+            # names the helper first)
             fails = re.findall(r'^(\S+): FAILED .*(?:carries build option code|HELPER\(0x\w+\): (?:its host \w+|it) stays '
                                r'original \(kept\))', log, re.M)                                        # relink step takes
             if fails and len(fails) == len(re.findall(r'^\S+: FAILED', log, re.M)):                 # those, the packed ones

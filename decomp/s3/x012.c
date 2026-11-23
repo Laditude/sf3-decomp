@@ -96,6 +96,26 @@
                               __asm__ volatile("" : : "r"(pad) : "memory")
 #define STACK_AT(d) do { s32 n_ = (u8 *)__builtin_frame_address(0) - ((u8 *)__builtin_dwarf_cfa() - (d)); \
                          if (n_ > 0) __asm__ volatile("" : : "r"(__builtin_alloca(n_)) : "memory"); } while (0)
+/* f(a, b, c, d, e) with e pushed right before the call and popped after it, as SHC's code does: the callee runs 4 below
+ * r15 here (23 Nov 2026). The same depth as STACK_DOWN_IN(4) around a call whose fifth argument GCC stores in its frame,
+ * without the dynamic allocation (r14 kept as a frame pointer, r15 saved and put back each time: x012_ai_choose was
+ * 292 bytes for its 268-byte slot and found no free part below 0x06078000 with WIDE_MONSTER_IDS, EXTENDED_SPECIALS and
+ * SCENARIO_BANKS). The callee keeps r8-r14 (SH's convention); r0-r7, PR, MACH, MACL and T are lost */
+#define CALL5_PUSHED(f, a, b, c, d, e) ({ \
+    register s32 r4_ __asm__("r4") = (s32)(a); register s32 r5_ __asm__("r5") = (s32)(b); \
+    register s32 r6_ __asm__("r6") = (s32)(c); register s32 r7_ __asm__("r7") = (s32)(d); register s32 r0_ __asm__("r0"); \
+    __asm__ volatile("mov.l %6,@-r15\n\tjsr @%5\n\tnop\n\tadd #4,r15" \
+                     : "=r"(r0_), "+r"(r4_), "+r"(r5_), "+r"(r6_), "+r"(r7_) : "r"(f), "r"((s32)(e)) \
+                     : "r1", "r2", "r3", "pr", "mach", "macl", "t", "memory"); \
+    r0_; })
+/* f(a, b, c, d, e, g) with g, then e pushed right before the call and both popped after it: the callee 8 below r15 here */
+#define CALL6_PUSHED(f, a, b, c, d, e, g) ({ \
+    register s32 r4_ __asm__("r4") = (s32)(a); register s32 r5_ __asm__("r5") = (s32)(b); \
+    register s32 r6_ __asm__("r6") = (s32)(c); register s32 r7_ __asm__("r7") = (s32)(d); register s32 r0_ __asm__("r0"); \
+    __asm__ volatile("mov.l %7,@-r15\n\tmov.l %6,@-r15\n\tjsr @%5\n\tnop\n\tadd #8,r15" \
+                     : "=r"(r0_), "+r"(r4_), "+r"(r5_), "+r"(r6_), "+r"(r7_) : "r"(f), "r"((s32)(e)), "r"((s32)(g)) \
+                     : "r1", "r2", "r3", "pr", "mach", "macl", "t", "memory"); \
+    r0_; })
 
 u8 *x012_slot(s16 unit);
 u32 x012_field_u32(s32 unit, s32 off);
@@ -3497,29 +3517,29 @@ ORIG(0x06076740) s32 x012_update_region_triggers(s16 unit)
 /* the AI's turn plan: act and ctx reset (0x06074348); a confused (+0x9F) or charmed (+0xA4) unit by chance
  * (0x06078C50); side 3 following its mode's target (0x06078104); others the strategies of its class (+0x52; 3 with
  * slot flags exactly 0x200; 0 for force members) in turn, a frame's wait before each, until one acts (1); 0 */
+__attribute__((optimize("no-tree-dominator-opts")))
 ORIG(0x06077DA8) s32 x012_ai_choose(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
 {
     s32 (**fn)(s32, u16 *, u16 *, s16 *, s16 *);
-    s16 cls, n, i;
+    s32 cls, n;
     x012_reset_pair(act, ctx);
+    /* every call with five arguments pushes ctx as the original does (CALL5_PUSHED: no frame of GCC's own beyond the
+     * saved registers, as the original's; the strategies run 4 below the frame wait's r15, as there; x012_ai_follow_order
+     * then calls wander at the original's depth below its own entry: STACK_AT). The strategies through a moving
+     * pointer and a count down (the original's index and count): seven values for r8-r14, as there; with
+     * no-tree-dominator-opts GCC doesn't keep field_s8's 0 as the return value in an eighth (256 bytes for the 268-byte
+     * slot, 23 Nov 2026; before, 292 bytes moved to a free part, which WIDE_MONSTER_IDS + EXTENDED_SPECIALS +
+     * SCENARIO_BANKS left none of below 0x06078000, so the original's code was kept) */
     if (x012_field_s8(unit, 31) || x012_field_s8(unit, 36))
-        return (s16)x012_ai_random_strategy(unit, cost, attr, act, ctx);
-    if (x012_field_u8(unit, 23) == 3) return (s16)x012_ai_follow_mode_target(unit, cost, attr, act, ctx);
-    cls = x012_field_u8(unit, -46);
+        return (s16)CALL5_PUSHED(x012_ai_random_strategy, unit, cost, attr, act, ctx);
+    if (x012_field_u8(unit, 23) == 3) return (s16)CALL5_PUSHED(x012_ai_follow_mode_target, unit, cost, attr, act, ctx);
+    cls = (s16)x012_field_u8(unit, -46);
     if ((s16)x012_slot_flags(unit) == 0x200) cls = 3;
     if (unit <= 127) cls = 0;
     fn = *(s32 (***)(s32, u16 *, u16 *, s16 *, s16 *))(AI_CLASSES + cls * 8);
-    n = *(s16 *)(AI_CLASSES + cls * 8 + 4);
-    for (i = 0; i < n; i++) {
-        s32 r;
+    for (n = *(s16 *)(AI_CLASSES + cls * 8 + 4); n > 0; n--) {
         s1st_frame_wait(1);
-        {
-            STACK_DOWN_IN(4, pad);              /* the original pushes ctx: the strategy runs 4 below the frame wait's
-                                                   r15, as there (x012_ai_follow_order then calls wander at the
-                                                   original's depth below its own entry: STACK_AT) */
-            r = fn[i](unit, cost, attr, act, ctx);
-        }
-        if ((s16)r == 1) return 1;
+        if ((s16)CALL5_PUSHED(*fn++, unit, cost, attr, act, ctx) == 1) return 1;
     }
     return 0;
 }
@@ -3619,11 +3639,13 @@ ORIG(0x0607B840) void x012_vote_low_hp_pct(const s16 *ids, s16 n, s16 *votes)
  * 0); a force member 0x060788A4; a monster up to 6 picks (0x060787B8 with its weights row +0x53; -1: 0) of an action
  * slot (+0x54..+0x59) whose kind is 0 the weapon, 1 magic (export 49 mode 0), 2 breath (mode 1), 3 scene hook 20, 4 an
  * item (export 35), 5 scene hook 34; a kind other than the weapon that found nothing isn't tried again (the original's
- * flags tried[0..5], the weapon's never set: here a bit per kind). 1 when one acted, else 0.
- * Magic runs at the original's depth (23 Nov 2026): 0x38 below this function's entry r15 (the original's frame 0x30,
- * ctx and mode pushed), 0x3C below the frame wait of x012_ai_choose or x012_ai_random_strategy before it, so its unset
- * scores lie where the original's do (STACK_AT above; the C's frame is 0x34, its calls all run at 0x38: those the
- * original makes with ctx pushed, 0x34, run 4 deeper; 0x10 before) */
+ * flags tried[0..5], the weapon's never set: here a bit per kind, set before the try, which returns at once when it
+ * acts). 1 when one acted, else 0.
+ * Every call runs at the original's depth (23 Nov 2026): its frame 0x30 below this function's entry r15 (STACK_AT
+ * above: the C's own frame is smaller), the two-argument calls there, those with ctx pushed 0x34 (CALL5_PUSHED) and
+ * magic with ctx and mode pushed 0x38 (CALL6_PUSHED), 0x3C below the frame wait of x012_ai_choose or
+ * x012_ai_random_strategy before it, so the unset words the callees read lie where the original's do (magic's empty
+ * score list, a member's plan records). Until then all ran at 0x38: those with ctx pushed 4 deeper, the others 8 */
 __attribute__((optimize("no-jump-tables", "no-tree-switch-conversion", "no-bit-tests")))
 ORIG(0x06077EB4) s32 x012_ai_action_slots(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
 {
@@ -3631,39 +3653,27 @@ ORIG(0x06077EB4) s32 x012_ai_action_slots(s16 unit, u16 *cost, u16 *attr, s16 *a
                                                    8, 5 bit 0x10), from bit 8 the picks made (one register: the
                                                    frame stays small enough for STACK_AT) */
     s16 k, w;
-    STACK_AT(0x38);
-    if (x012_field_s8(unit, 40)) return (s16)x012_ai_strategy_weapon2(unit, cost, attr, act, ctx) == 1;
-    if (unit <= 127) return (s16)x012_ai_member_turn(unit, cost, attr, act, ctx);
+    s32 r;
+    STACK_AT(0x30);
+    if (x012_field_s8(unit, 40)) return (s16)CALL5_PUSHED(x012_ai_strategy_weapon2, unit, cost, attr, act, ctx) == 1;
+    if (unit <= 127) return (s16)CALL5_PUSHED(x012_ai_member_turn, unit, cost, attr, act, ctx);
     w = x012_field_u8(unit, -45);
     for (; st < 0x600; st += 0x100) {
         k = x012_ai_pick(unit, w);
         if (k == -1) return 0;
-        switch (c = x012_field(unit, -44)[k]) {
-        case 0:
-            if ((s16)x012_ai_strategy_weapon2(unit, cost, attr, act, ctx) == 1) return 1;
-            break;
-        case 1:                                    /* magic, mode 0; 2: mode 1 (breath) */
-        case 2:
-            if (st & c << 1) break;
-            if ((s16)x012_ai_magic(unit, cost, attr, act, ctx, c - 1) == 1) return 1;
-            st |= c << 1;
-            break;
-        case 3:
-            if (st & 0x20) break;
-            if (scene_hook20(unit, cost, attr, act, ctx) == 1) return 1;
-            st |= 0x20;
-            break;
-        case 4:
-            if (st & 8) break;
-            if ((s16)x012_ai_item(unit, cost, attr, act, ctx) == 1) return 1;
-            st |= 8;
-            break;
-        case 5:
-            if (st & 0x10) break;
-            if (scene_hook34(unit, cost, attr, act, ctx) == 1) return 1;
-            st |= 0x10;
-            break;
+        c = x012_field(unit, -44)[k];
+        if (c == 0) {
+            if ((s16)CALL5_PUSHED(x012_ai_strategy_weapon2, unit, cost, attr, act, ctx) == 1) return 1;
+            continue;
         }
+        if (c > 5) continue;
+        k = c == 1 ? 2 : c == 2 ? 4 : c == 3 ? 0x20 : c == 4 ? 8 : 0x10;   /* the kind's bit */
+        if (st & k) continue;
+        st |= k;
+        if (c <= 2) r = CALL6_PUSHED(x012_ai_magic, unit, cost, attr, act, ctx, c - 1);   /* magic, mode 0; 2: mode 1 (breath) */
+        else r = CALL5_PUSHED(c == 3 ? (void *)scene_hook20 : c == 4 ? (void *)x012_ai_item : (void *)scene_hook34,
+                              unit, cost, attr, act, ctx);
+        if ((c == 3 || c == 5 ? r : (s16)r) == 1) return 1;
     }
     return 0;
 }
@@ -3673,20 +3683,33 @@ ORIG(0x06077EB4) s32 x012_ai_action_slots(s16 unit, u16 *cost, u16 *attr, s16 *a
  * did is taken; of two, those scoring above 14 (0x0607BAF8): one alone is taken, both the weapon; neither the weapon
  * by chance (random(8) up to 4), else magic. The record into act, then the move into reach (export 48), its result.
  * The records are on the stack and copied whole: the fields a plan leaves unset (a weapon plan's act[1], act[2] and
- * those past its targets) carry the stack's stale bytes in the original and in the C alike */
+ * those past its targets) carry the stack's stale bytes. So the C keeps them where the original does (23 Nov 2026):
+ * the original's frame is 0x1CC below the caller's r15 (r8-r14, pr and 0x1AC of locals), the three records at its
+ * bottom; STACK_AT puts r15 there (GCC's own frame, 0x34 at most, lies above the records) and every call runs at the
+ * original's depth: the weapon with ctx pushed (0x1D0), the first wait with that ctx still there (0x1D0), magic with
+ * 0 and ctx pushed under it (0x1D8), the wait after it there too (0x1D8), random and the copy at 0x1CC, the move with
+ * ctx pushed (0x1D0). Before, the C's frame was 0x1D8 and the records elsewhere, so their stale bytes differed */
+#define MEMBER_FRAME 0x1CC                           /* the original's frame below the caller's r15 */
+#define MEMBER_WAIT_DOWN(n) do { register s32 r4_ __asm__("r4") = 1; \
+    __asm__ volatile("add #-" #n ",r15\n\tjsr @%1\n\tnop\n\tadd #" #n ",r15" : "+r"(r4_) : "r"(s1st_frame_wait) \
+                     : "r0", "r1", "r2", "r3", "r5", "r6", "r7", "pr", "mach", "macl", "t", "memory"); } while (0)
 ORIG(0x060788A4) s32 x012_ai_member_turn(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
 {
-    u8 rec[3][0x88], good[3];
+    u8 (*rec)[0x88], good[3];
     s16 res[3], i, n = 0, last = 0, ng = 0;
-    res[0] = x012_ai_strategy_weapon2(unit, cost, attr, (s16 *)rec[0], ctx);
-    s1st_frame_wait(1);
+    STACK_AT(MEMBER_FRAME);
+    rec = (u8 (*)[0x88])((u8 *)__builtin_dwarf_cfa() - MEMBER_FRAME);
+    res[0] = CALL5_PUSHED(x012_ai_strategy_weapon2, unit, cost, attr, rec[0], ctx);
+    MEMBER_WAIT_DOWN(4);
     {
-        STACK_DOWN_IN(8, pad);                  /* the original leaves the weapon's ctx pushed and pushes magic's two
-                                                   arguments: magic and the wait after it run 8 below the wait before,
-                                                   so magic's unset scores lie as there (STACK_DOWN above) */
-        res[1] = x012_ai_magic(unit, cost, attr, (s16 *)rec[1], ctx, 0);
-        s1st_frame_wait(1);
+        register s32 r4_ __asm__("r4") = unit, r5_ __asm__("r5") = (s32)cost, r6_ __asm__("r6") = (s32)attr;
+        register s32 r7_ __asm__("r7") = (s32)rec[1], r0_ __asm__("r0");
+        __asm__ volatile("add #-4,r15\n\tmov #0,r1\n\tmov.l r1,@-r15\n\tmov.l %6,@-r15\n\tjsr @%5\n\tnop\n\tadd #12,r15"
+                         : "=r"(r0_), "+r"(r4_), "+r"(r5_), "+r"(r6_), "+r"(r7_) : "r"(x012_ai_magic), "r"(ctx)
+                         : "r1", "r2", "r3", "pr", "mach", "macl", "t", "memory");
+        res[1] = r0_;
     }
+    MEMBER_WAIT_DOWN(12);
     res[2] = 0;
     if (!res[0] && !res[1] && !res[2]) return 0;
     for (i = 0; i <= 2; i++) {
@@ -3719,7 +3742,7 @@ ORIG(0x060788A4) s32 x012_ai_member_turn(s16 unit, u16 *cost, u16 *attr, s16 *ac
         x012_copy_bytes(rec[2], (u8 *)act, 0x88);
     else
         return 0;
-    return (s16)x012_ai_move_to_attack(unit, cost, attr, act, ctx);
+    return (s16)CALL5_PUSHED(x012_ai_move_to_attack, unit, cost, attr, act, ctx);
 }
 
 /* export 22: a unit's AI turn (X007: the cost map 0x060BA000, the attribute map 0x060B6000, act, ctx). Flag 0x13B
@@ -4887,9 +4910,11 @@ void x012_ring_colours(void);
  * x012_ring_mark. A unit with no weapon has x012_weapon_range's reach of 1, so its attack range shows and the ring goes
  * round it as for any unit; one with no damage spell (or silenced) gets no ring. The masks are set when a cell was marked
  * (else cleared: no ring), and MR_FRESH waits for map_look's refresh request (X006 export 6). In the dead tail of
- * x012_reinforcements' slot (its C 864 bytes of 1,064) */
-HELPER(0x06076CCC)
-ORIG(0x06076CCC) void x012_spell_ring(s16 unit, const u8 *range, const u16 *attr)
+ * x012_ai_attack_from's slot (its C 460 bytes of 828; free since TURN_ORDER_STRIP's x012_ts_select moved to X039), the
+ * helper 200 bytes from 0x06077790, the host 628 (23 Nov 2026; before, x012_reinforcements' tail at 0x06076CCC, which
+ * SCENARIO_BANKS' S2 round rules filled: 1,012 bytes of C there, so the host was kept original and the build refused) */
+HELPER(0x06077790)
+ORIG(0x06077790) void x012_spell_ring(s16 unit, const u8 *range, const u16 *attr)
 {
     u8 sp[24];
     s16 far, near;
@@ -4913,9 +4938,12 @@ ORIG(0x06076CCC) void x012_spell_ring(s16 unit, const u8 *range, const u16 *attr
  * cells of the radius r diamond that x012_mark_shape would mark (on the map, with terrain: the attribute's low nibble, the
  * height, its high byte, within the square's difference) and that the range map leaves 0xFF (the attack reach wins where
  * both reach). The range map itself is not written (x012_collect, which x012_spell_mark uses, would clear it). Returns 1
- * when it marked a cell. In the dead tail of x012_list_spell_targets' slot (its C 508 bytes of 836) */
-HELPER(0x06072638)
-ORIG(0x06072638) s32 x012_ring_mark(s32 r, const u8 *range, const u16 *attr)
+ * when it marked a cell. In the dead tail of x012_ai_wander's slot (its C 868 bytes of 1,220; free since TURN_ORDER_STRIP's
+ * x012_ts_step moved to X039), the helper 320 bytes from 0x06078660, wander 900 (23 Nov 2026; before, x012_list_spell_targets'
+ * tail at 0x06072638: the helpers below 0x06078000, where X012's moved functions must go, left SCENARIO_BANKS with
+ * WIDE_MONSTER_IDS or FIX_SLOWDOWN no room there. X012 is whole whenever the free cursor runs, which alone calls it) */
+HELPER(0x06078660)
+ORIG(0x06078660) s32 x012_ring_mark(s32 r, const u8 *range, const u16 *attr)
 {
     u8 *bits = (u8 *)MR_BITS, *mask = (u8 *)MR_MASKS;
     s32 i, j, k, nx, ny, d, any = 0;
@@ -4962,9 +4990,12 @@ ORIG(0x06072638) s32 x012_ring_mark(s32 r, const u8 *range, const u16 *attr)
  * 0xFF 5 + the count where above 0 (the fade, in the shades the point's flag picks: 6-9, 16-19 or 26-29), kind 3 20 + the
  * count (its tens dropped), kind 2 10 + the count (less 10 above 20), any other the count (less 20 above 20, 10 above 10).
  * Without a 3 about a tile, the original's result. A tile of kind 0xFF with no count at its corners is left alone (adding 0).
- * Returns 1. In the dead tail of x012_deploy_monsters' slot (its C 852 bytes of 1,164) */
-HELPER(0x06075218)
-ORIG(0x06075218) s32 x012_ring_shade(void)
+ * Returns 1. In the dead tail of x012_ai_magic's slot (its C 1,140 bytes of 1,552; free since TURN_ORDER_STRIP's x012_ts_show
+ * moved to X039), the helper 368 bytes from 0x060793B0, magic 1,184 (23 Nov 2026; before, x012_deploy_monsters' tail at
+ * 0x06075218, below 0x06078000 as x012_ring_mark's. X006 calls it only with MR_KEY equal, its first words and
+ * x012_ring_counts' read where they are: an overlay at 0x06078000 or X022 there makes the key differ) */
+HELPER(0x060793B0)
+ORIG(0x060793B0) s32 x012_ring_shade(void)
 {
     const u8 *k0 = *(const u8 **)0x060489E4, *bits = (const u8 *)MR_BITS, *mask = (const u8 *)MR_MASKS;
     s8 *c = *(s8 **)0x060489D8, *d = *(s8 **)0x06048970;
