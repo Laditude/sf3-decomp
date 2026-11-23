@@ -1643,6 +1643,17 @@ def banks(a):
     # 0x0602A65A, S2 0x0602C0AC); S2's scenes 2 and 3 (its title, ported 18 Nov) no longer lead to bank 0
     if own_title():
         ptl = struct.pack('>HBBHH', 0x2B, SC['bank'], 1, sc, en) + struct.pack('>HBBHH', 1, SC['bank'], 0, 4, 2)
+    # the all-in-one (the user, 23 Nov 2026: each scenario's own Gabriel scene after the Campaign select, quitting back to
+    # the title): the bank is entered at its own X1DREAM (ALL_ROOM, the S3 bank file's portal), whose Begin runs X002's
+    # new game, which goes to ALL_CHOICE_SCENE + bank with the list's choice (x002.c) -> the bank's new game here (armed;
+    # the bank's own X033 build already ran: no clearing); the title return (warp 0x309: 1.2) -> its own X1DREAM's
+    # leaving lines (4.2), which go on to its title (2.1: also the end of its ending and of its file menu) -> the
+    # Definitive's title (bank 0, S3's 0.1); S2's scene 3 (its title's second row) the same
+    if ALL:
+        b = SC['bank']
+        ptl = (struct.pack('>HBBHH', 1, b, 0, ALL_ROOM[0], 2) + struct.pack('>HBBHH', 2, 0, 0, 0, 1)
+               + (struct.pack('>HBBHH', 3, 0, 0, 0, 1) if SCEN == 'S2' else b'')
+               + struct.pack('>HBBHH', ALL_CHOICE_SCENE + b, b, 1, sc, en))
     blocks = [('rows', rowsb), ('map', mapb), ('swaps', swaps), ('fronts', frb), ('npc', npc), ('lead', lead),
               ('act', act), ('portals', ptl)]
     o, at_ = HEAD, {}
@@ -2224,20 +2235,29 @@ def all_dirs(rep):
 
 
 ALL_CHOICE_SCENE = 0x1F0                             # x002.c BANK_CHOICE_SCENE: a chosen bank b's new game goes to 0x1F0 + b
+ALL_ROOM_SCENE = 0x1E0                               # campsel.h CAMPSEL_ROOM_SCENE: the list's way into bank b's own room
+ALL_ROOM = (4, 1)                                    # S1's and S2's X1DREAM, their file menu (their title's Start goes there)
 
 
 def all_s3_bank(dirs):
-    """the all-in-one's S3 bank file (BANKS/bankfiles_all/_BANK0.BIN): S3's own tables (no rows, no map) and a new-game
-    portal a scenario: X002's new game goes to ALL_CHOICE_SCENE + bank when the Campaign select chose that bank (x002.c),
-    and the portal there runs the bank's new game (Scenario 3 chosen: 0x2B, S3's own opening, no portal)"""
-    ptl = b''.join(struct.pack('>HBBHH', ALL_CHOICE_SCENE + SCENARIOS[s]['bank'], SCENARIOS[s]['bank'], 1, *dirs[s]['new_game'])
+    """the all-in-one's S3 bank file (BANKS/bankfiles_all/_BANK0.BIN): S3's own tables (no rows, no map) and its portals:
+    ALL_ROOM_SCENE + bank -> that bank's own Gabriel scene (ALL_ROOM; the Campaign select in S3's Gabriel's room leaves
+    there when Scenario 1 or 2 is chosen: the user's flow of 23 Nov 2026), and the new-game portals of the first
+    all-in-one (X002's new game goes to ALL_CHOICE_SCENE + bank with the list's choice, x002.c: since the new game runs in
+    the bank's own room, the bank's own file has that portal; these stay for a new game begun in S3's room with such a
+    choice, which the list no longer leaves). Scenario 3 chosen: S3's room goes on, 0x2B, S3's own opening, no portal"""
+    ptl = b''.join(struct.pack('>HBBHH', ALL_ROOM_SCENE + SCENARIOS[s]['bank'], SCENARIOS[s]['bank'], 0, *ALL_ROOM)
                    for s in ALL_SCENARIOS)
+    ptl += b''.join(struct.pack('>HBBHH', ALL_CHOICE_SCENE + SCENARIOS[s]['bank'], SCENARIOS[s]['bank'], 1, *dirs[s]['new_game'])
+                    for s in ALL_SCENARIOS)
     head = bank_head(0, 0, (0, 0, 0, 0), HEAD + len(ptl), 0, 0, len(ptl) // 8, 0, portals=HEAD)
     p = os.path.join(BANKS, 'bankfiles_all', '_BANK0.BIN')
     os.makedirs(os.path.dirname(p), exist_ok=True)
     open(p, 'wb').write(head + ptl + bytes(pad_to(HEAD + len(ptl)) - HEAD - len(ptl)))
-    return p, ', '.join(f'{ALL_CHOICE_SCENE + SCENARIOS[s]["bank"]:#x} ({s} chosen) -> bank {SCENARIOS[s]["bank"]} scene '
-                        f'{dirs[s]["new_game"][0]} entry {dirs[s]["new_game"][1]} (its new game)' for s in ALL_SCENARIOS)
+    return p, ', '.join([f'{ALL_ROOM_SCENE + SCENARIOS[s]["bank"]:#x} ({s} chosen) -> bank {SCENARIOS[s]["bank"]} scene '
+                         f'{ALL_ROOM[0]} entry {ALL_ROOM[1]} (its Gabriel scene)' for s in ALL_SCENARIOS]
+                        + [f'{ALL_CHOICE_SCENE + SCENARIOS[s]["bank"]:#x} -> bank {SCENARIOS[s]["bank"]} scene '
+                           f'{dirs[s]["new_game"][0]} entry {dirs[s]["new_game"][1]} (its new game)' for s in ALL_SCENARIOS])
 
 
 def all_campsel(rep):
