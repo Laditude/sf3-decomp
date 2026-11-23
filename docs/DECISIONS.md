@@ -83,6 +83,13 @@ scenario uses S3's layout and word, built 18 Nov, `SCENARIO_BANKS.md` §13.3); r
 unified Definitive save"): a Standalone's save carries to another Standalone, original saves converted on load, the
 Challenge Battles' file shared by all Definitive builds and shown as part of the save size.
 
+- **23 Nov 2026, a Storage Extension for the left-out fields** (in chat, on +0x19-+0x23): "Okay, so leave them out -
+  but we might as well add an Extension for Storage, since we're operating on the floor of removing this data, but if
+  any of it was affected by story events etc within a mod, that mod would need to 'Extend' the save file space. Does
+  this make sense? Certain mods which affect those 'removed' areas of character storage would necessitate bringing
+  them back." So: the unified save is the floor; a Storage Extension (Core's Extensions, switched on by content like
+  the others) brings back the left-out field groups a chosen mod declares it changes, each group for every character,
+  its bytes on the save bar and in the content mark. Save build stage h.
 - **23 Nov 2026, battle saves' monster records** (round 24; (a) rebuilt from the battle's placement plus what changed,
   about 12 KB a battle save, or (b) whole as the original): "If A can be proved, that's optimal. Do we know why the
   devs wouldn't have done it like this?" So: (a) after stage g, once a test proves every monster rebuilds exactly
