@@ -227,6 +227,9 @@ def main():
     left = {}                                                # bank -> its force's members when it was left
     last, since, menu_at, msgs, in_battle, b_start, forced_win = None, 0, None, set(), False, 0, False
     prev = Snap(h, camp)
+    pre = prev                                               # a switch's "before": the last frame the layer was idle (its
+    # last scene the running one). X002 writes the next scene's number, then the layer's request reads files for frames
+    # before it swaps anything, and a frame can end between the swap and the done bit: the frame before the bit is not it
     last_switch_f, how, how_sw = f, 'by the game', 'by the game'
     done = len(prev.done) if not a.start else a.done
     if a.start and len(prev.done) != a.done: say(f'note: the state has {len(prev.done)} done bits, --done says {a.done}')
@@ -292,12 +295,13 @@ def main():
         c('the leaving bank\'s story flags saved (its slot)', sh(after.slot(frm), nsh), sh(before.story(), nsh))
         mem = after.members(FORCE[into])
         if new: c('its new game\'s members in its force', [k for k in NEW_GAME_JOINS[into] if k in mem], list(NEW_GAME_JOINS[into]))
-        else: c('the entering force\'s members (as it left them)', mem, left.get(into))
+        elif into in left: c('the entering force\'s members (as it left them)', mem, left[into])   # (known when left in this run)
         return out
 
     def fmt(v):
         if isinstance(v, (bytes, bytearray)):
-            return f'{len(bits(v))} flags set' if len(v) == 384 else v.hex()[:24]
+            if len(v) != 384: return v.hex()[:24]
+            return f'{len(bits(v))} flags set (' + ' '.join(f'{0x400 + x:#x}' for x in bits(v)[:16]) + ')'
         return str(v)
     stop = None
     while f < a.frames and stop is None:
@@ -332,8 +336,8 @@ def main():
                 if v >> 16 == sw['bank_into'] and (v & 0xFFFF) == (scene()[0] or 0): break
             for _ in range(5): step(set())
             after = Snap(h, camp)
-            left[sw['bank_out']] = prev.members(FORCE[sw['bank_out']])
-            checks = check_switch(sw, prev, after)
+            left[sw['bank_out']] = pre.members(FORCE[sw['bank_out']])
+            checks = check_switch(sw, pre, after)
             report.append((sw, f, how_sw, checks))
             bad = [x for x in checks if not x[1]]
             say(f'== switch {k + 1}/{len(sws)} ({sw["out"]} {sw["from"]} -> {sw["to"]}, into {sw["into"]}) at frame {f}, '
@@ -344,12 +348,14 @@ def main():
             if a.states: h.save_state(os.path.join(states, f'switch_{k + 1:02d}.state'))
             try: h.screenshot(os.path.join(a.out, f'switch_{k + 1:02d}.png'))
             except Exception: pass
-            prev, how_sw = after, 'by the game'
+            prev, pre, how_sw = after, after, 'by the game'
             if bad: stop = f'a failed check at switch {k + 1}'; break
             continue
         if snap.bank != prev.bank:
             stop = f'the bank changed without a switch ({prev.bank} -> {snap.bank})'; break
         prev = snap
+        lv = h.r32(last_sym)                                 # the layer idle: its last scene is the running one
+        if lv >> 16 == snap.bank and (lv & 0xFFFF) == snap.scene[0]: pre = snap
         if in_battle and f % 30 == 0:
             for i in range(60):
                 r = CHARS + 0xB0 * i
