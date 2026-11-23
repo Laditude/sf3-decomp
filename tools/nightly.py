@@ -460,7 +460,7 @@ def step_lockstep(s):
         bad = [x for x in n if x[2].startswith('DIFFERS')]
         failed = re.findall(r'^(state\d+) FAILED', o, re.M)
         spread = [x for x in n if x[2].startswith('within the original')]
-        timing = sum(1 for x in n if x not in spread and ('timing' in x[2] or 'speed' in x[2]))
+        timing = sum(1 for x in n if x not in spread and x not in bad and ('timing' in x[2] or 'speed' in x[2]))
         return not bad and not failed and len(n) == len(LOCKSTEP_STATES.split(',')), (
             f'{len(n)} states, {len(bad)} with different logic' + (f' ({", ".join(x[0] for x in bad)})' if bad else '')
             + (f', {len(failed)} failed ({", ".join(failed)})' if failed else '')
