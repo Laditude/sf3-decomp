@@ -5423,3 +5423,32 @@ within the original's own timing spread. The tool, its rule and the per-file res
   A pair's points (X002 export 28) are a signed byte of the triangle at 0x060304E0, kept within -100..100 by X002's add and
   set; in play they stay 0-100 (X013 takes points off only down to the middle of the level below, or 10 at a missed
   Soulmate roll at 45 or more). The S3 names are at most 62 px wide (Murasame) in the translation's font.
+
+
+## The scenarios' story flags and a new game's start, for the Synchronology (code + the chrono screenplay, 23 Nov 2026; `SYNC_BATTLES.md` "Phase 1")
+
+- **Each scenario writes its own range of the story flags.** Over the chronological screenplay's flag rows (every
+  `x002_flag_set` / `x002_flag_clear` the scene C shows, the questionnaires X1DREAM left out): S1 writes 0x400-0x6FF
+  (152 flags), S2 0x800-0x9FF (136, and two in 0x4xx), S3 0xC00-0xCFF and 0xF00-0xFFF (160, one in 0x7xx and one in
+  0x8xx). Ids two scenarios write: 0x406 (S1, S2), 0x46F (S1's X1ASPI_H / X1STRI_H and S2's HQ talk, X1S_WJI, X1DUSJI,
+  X1ANAJI), 0x82F (S2, S3). Reads cross over: S2 reads 15 of S1's range, S3 some of S1's and S2's. The workbook misses
+  writers the scene C makes through raw memory or battle slots (0x405, 0x45E, 0x81B, 0x831 show readers only), so the
+  Synchronology's shared list adds `CAMPAIGN.md`'s (all four discs' flag calls).
+- **What S3's carry-over takes** (`x002_carry_over` 0x0602B3D4, export 32): from an S1 save the flag bytes 0-9 and
+  0x70-0xFF (flags 0x000-0x04F and 0x380-0x7FF); from an S2 save bytes 0-0x13 and 0x20-0x17F (0x000-0x09F, 0x100-0xBFF).
+  So S3 sees all of S1's and S2's story ranges as their games ended; the Synchronology's per-bank slots show it only
+  the shared outcomes, as the other scenario's game stands at that point of the order.
+- **X033's export 0 does more than the start rows** (`x033_new_game` 0x0607807C): every name from the text, then for
+  each start row the class, items, level, weapon skills, the recompute and full HP / MP; then the game state's version
+  word 0xF331, gold 500, +4 and +8 zero, the button map +0x104-+0x111, the options (+0xF5, +0xF6, +0xF8, +0xF9, +0xFA,
+  +0xFB, +0xFC, +0x119, +0x11B, +0x11D, +0x11E), +0x101 and +0x102 3, the sound mode from the Saturn's setting, 1ST's frame
+  count (the play time, 0x060214CC) zero, and characters 7, 31, 32, 40 and 42 joined (force 3, the group +0x102 gives),
+  7 the leader. The scenario banks' X033 builds are S3's code with the bank's rows (`banks_build.py`), so they do all of
+  this too: a bank's new game in the middle of a campaign must put the rest back (`banks.c` `new_game_start`).
+- **The start rows overlap.** S1's X033 rows are characters 0-20 (20 is Medion), S2's 39 rows are 0-30, 7 (S2's own 31,
+  Julian, renumbered), 32-39: S2 gives S1's characters records of its own. Rows for a character another scenario already
+  has in its force would replace its record.
+- **S2's battle 10 leaves itself and comes back through X002's scene loop**: row 16 -> scene 102 entry 1 (the soldier's
+  report, flag 0x10B) -> row 16 entry 0 (flag 0x109: the resume), several times, then its victory to 103. A transition
+  keyed on 16 -> 102 would fire mid-battle; the Synchronology's switch into S2's waterfall is keyed on battle 15's end
+  (15 -> 102) instead.
