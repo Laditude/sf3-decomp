@@ -431,8 +431,10 @@ facts they rest on (the facts stay there). Grouped by option.
   strip's builds build; base_lockstep (the user's states 4, 6, 9, 15, 11, 13, 22, 12,000 frames each, the seed frozen) with
   the 35 modules packed with STRIP_DEBUG alone installed in the running original: 7 states, 0 with different logic (13
   identical, the others the same values apart from speed); with the 34 relinked modules relaxed and stripped the same (7 states, 0 with different logic, 13 identical).
-- **Not stripped**: X014 `x014_hit_step` and the PD's X1DREAM `f_060603D4` (the packed builds keep them the original's,
-  and a kept function may carry no switch code), X014's debug viewer behind story flag 0x120, X027's flag-0x128 prints,
+- **Stripped since 23 Nov 2026** (the room-dividend pass): X014 `x014_hit_step`'s debug button (its C fits its slot now,
+  so the packed builds no longer keep the original's code there); the PD's X1DREAM 0x060603D4 is no function (far blocks
+  of 0x0605E714, a TAIL: its C does their work).
+- **Not stripped**: X014's debug viewer behind story flag 0x120, X027's flag-0x128 prints,
   X001's developer boot path (unreachable; X001's range is SGL's draw queue after boot, so no room is won there) and the
   unconditional calls of 1ST's debug prints (each tests the byte itself).
 - The Test Play tab's test copy (testplay.py) needs the debug code: for an image whose build record has `STRIP_DEBUG` it
