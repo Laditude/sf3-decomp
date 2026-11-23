@@ -4956,3 +4956,13 @@ within the original's own timing spread. The tool, its rule and the per-file res
   moves that AI turn. So the difference is timing (one V-blank, then the CD pass's path) reaching the AI through the
   original's uninitialized read, but not timing the perturbations reproduce: `--spread` reports it outside, with the
   poison check's "values left below the stack pointer".
+- (Beetle, 23 Nov 2026) **The C's x012_ai_wander (0x060782DC) writes 0x0607 where the original reads the stale word.**
+  decomp/s3/x012.c sets the unreachable candidates' weights to 0x0607 (what the captured calls showed); the original
+  reads whatever the stack holds there (0x060F and 0 in X1BTL311 sc14's two runs): a 0 lets the "any weight" test
+  (0x06078462) fall to the reachable ones alone, so with all of them 0 the original takes the second scoring (256 -
+  cost / 64 for all) where the C doesn't, and a small value sorts among the reachable candidates (0x06077858) where
+  0x0607 sorts first. The Base build (the nightly's switch-off
+  modules) differs from the original on the user's states 17 (from frame 5823) and 21 (from frame 9110) this way:
+  no timing change of either run removes it, the stack poison (both runs) does, and with x012_ai_wander alone kept
+  original (`LOCKSTEP_KEEP_ORIG=060782DC`, system_lockstep) both are the same values apart from speed. Not changed
+  here: parity needs the C to read what the original would have read.
