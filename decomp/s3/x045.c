@@ -121,7 +121,8 @@ ORIG(0x060A024C) s32 x045_voice_id(s32 unit, s32 model)
 
 #if OPT_FIX_BANK_VOICES
 /* (22 Nov 2026) S1's and S2's battles (banks.h BANK_VOICE_CHR): of the monsters x045_voice_id keys, the bank's list only; the
- * others have no voice (-1), S1's Spiriel speaks as character 0x35 (a key past 0xFFFF marks a character's, not a model's).
+ * others have no voice (-1), S1's Spiriel speaks as character 0x35 (a key past 0xFFFF marks a character's, not a model's):
+ * monster 0x80 and (23 Nov 2026, the user's list names Spiriel) her level-18 entry 0x54; S2's 0x54 (never fielded) gets -1.
  * A helper function in the dead tail of x045_special's slot (HELPER), beside x045_voice_id, not in it: that function (92 bytes, a slot of 84) stays the original's code in a packed build, which
  * a function carrying an option can't. One copy, not inlined (x045_action and x045_special call it; as two inline copies the
  * layer's battle-block tests made X045 outgrow its room in the relinked layout, 22 Nov 2026). unit: the call's; returns
@@ -133,7 +134,7 @@ ORIG(0x060A0598) s32 x045_bank_key(s32 unit)
     v = x045_voice_id(unit, x014_model(unit));
     if (!BANK_BATTLE_S1S2 || !(unit & 0x80)) return v;
     m = MON_ID(x002_record(unit));
-    if (m != 0x70 && m != 0x80 && m != 0x9C && m != 0xA7) return v;
+    if (m != 0x70 && m != 0x80 && m != 0x9C && m != 0xA7 && m != 0x54) return v;   /* (0x54: 23 Nov 2026) */
     m = BANK_VOICE_CHR(m);
     return m < 0 ? -1 : m == 0x35 ? 0x10035 : v;
 }

@@ -2159,7 +2159,7 @@ X014 `x014_model_of_unit` (0x06098AC8) draws the models 0x2070, 0x2080, 0x209C a
 |---|---|---|
 | S3, the Premium Disc | the four, as now | the four, as now |
 | S2 | Produn (0xA7) | Produn |
-| S1 | Spiriel (0x80) as character 0x35 (the voice id 0x10035: a key past 0xFFFF is a character's, and `x045_action` / `x045_special` take it as the row key 0x35, S3's tables have her clips) | none in X014 (her model, since 23 Nov 2026 S3's party model, is the bank's data: 16.4) |
+| S1 | Spiriel (0x80; since 23 Nov 2026 also 0x54, her level-18 entry, battle 14) as character 0x35 (the voice id 0x10035: a key past 0xFFFF is a character's, and `x045_action` / `x045_special` take it as the row key 0x35, S3's tables have her clips) | none in X014 (her model, since 23 Nov 2026 S3's party model, is the bank's data: 16.4) |
 | S1 and S2, the others of the four (Baby Dragon 0x70, Crewart Leader 0x9C) | none (-1) | none |
 
 The Premium Disc's battle bank has no battle block yet (PD_STANDALONE.md phase 4), so it takes the S3 branch: the four.
@@ -2226,8 +2226,8 @@ character, tier and slot of S3's sub-model to draw, and `party_model` makes that
   (Cybel 0x82, Dantares 0x10, Synbios 0x0).
 - **Not changed:** the monsters' map sprites and HUD figures (Spiriel's and Garosh's battle sprites are S1's monster
   sprites from each battle's own sheet; S3's party sets are another format and frame layout), S1's field sprites of
-  characters 0-20 (S1's X008 slot 10 parts, its scenes' frame numbers), the voices (16.1: S1's 0x80 speaks as 0x35; 0x54
-  has no voice, as before). S2's Produn (0xA7) stays the engine's swap (16.1).
+  characters 0-20 (S1's X008 slot 10 parts, its scenes' frame numbers), the voices (16.1: S1's 0x80 and, since 23 Nov 2026,
+  0x54 speak as character 0x35; `x045_bank_key` lets 0x54 through, S2's 0x54 gets none). S2's Produn (0xA7) stays the engine's swap (16.1).
 - **Tests: queued, not yet run (23 Nov 2026).** `emu/combat_models_test.py` (a battle row requested from a boot's base,
   SYNTHETIC: S1's roster, the force AI-led with 999 HP and attack 250, the watched monster's critical / counter bonuses
   stepped so its attack 0x30, special 0x80 and counter 0x70 each play; per scene the units, models, clips and a VDP1

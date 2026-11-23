@@ -132,8 +132,8 @@
  * 0x060A024C (x045_voice_id) maps the monster ids 0x70, 0x80, 0x9C and 0xA7 to the voice table ids 0x2070, 0x2080, 0x209C
  * and 0x20A7 (S3's White Dragon, Edmund, Marky and Produn), and X014 0x06098AC8 (x014_model_of_unit) draws their models as
  * characters 0x2F, 0x2A, 0x38 and 0x32's party models. In S1's and S2's battles those ids are other monsters, so the list
- * is the bank's (banks.h bank_monster_chr): S3 and the Premium Disc the four; S2 Produn (0xA7) only; S1 Spiriel (0x80)
- * speaking as character 0x35; S1's and S2's other three: no voice, no swap. With WIDE_MONSTER_IDS the list keys on the
+ * is the bank's (banks.h bank_monster_chr): S3 and the Premium Disc the four; S2 Produn (0xA7) only; S1 Spiriel (0x80; 0x54 too
+ * since 23 Nov 2026) speaking as character 0x35; S1's and S2's other three: no voice, no swap. With WIDE_MONSTER_IDS the list keys on the
  * 16-bit id. The user, 22 Nov 2026 (round 19). Definitive, on by default (a bug fix) */
 #ifndef OPT_FIX_BANK_VOICES
 #define OPT_FIX_BANK_VOICES 0
