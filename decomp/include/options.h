@@ -400,6 +400,16 @@
 #define OPT_FIX_SAVE_DIR_ROOM 0
 #endif
 
+/* The carried item counts of an imported game (the original's, found 23 Nov 2026; S2's X1DREAM 0x0605F84C, S3's and the
+ * PD's X1DREAM 0x06060584): the routine takes the two tables (X002's words 0x0602A390 and 0x0602A39C: the depot and
+ * the deals, a byte per item id in an S1 or S2 save) at byte 0 for item 1 and advances both one byte per item to id
+ * 254, so item k took byte k - 1: every carried count landed on the next item id (flags of the carry table's items
+ * and the sale's gold from the wrong items). With the option the tables start at byte 1, so item k reads byte k (ids
+ * 1-254, as the original's loop); byte 0 (item 0, unused) is still cleared. Catalog carry-item-shift-fix */
+#ifndef OPT_FIX_CARRY_ITEM_SHIFT
+#define OPT_FIX_CARRY_ITEM_SHIFT 0
+#endif
+
 /* The unified Definitive save (docs/SAVE_FORMAT.md section 11; decomp/include/save_unified.h; the user, 23 Nov 2026, rounds
  * 21-23): every Definitive save in one layout, each scenario keeping its word, compacted: S3's first 0x35D8 bytes, each
  * character's kept and battle bytes and sex but +0x19-+0x23 (83 of 176), a mark and the heroes' names; 18,852 bytes; names by game (SF3DEF<n>_nn) and the scenarios' own words in the Standalones (stage c). X002 0x0602B1D4

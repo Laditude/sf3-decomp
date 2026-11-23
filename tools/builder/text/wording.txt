@@ -165,6 +165,10 @@ item.campaign-s3.changes	Scenario 3's story
 item.campaign-s3.description	Every town, battle and scene of Scenario 3, read from your Scenario 3 disc. The rebuilt engine is Scenario 3's, so this is the game the other campaigns are added to.
 item.campaign-s3.name	Scenario 3 campaign
 item.campaign-s3.summary	Julian's story from Scenario 3: the rebuilt engine's own game, the base of every build.
+item.carry-item-shift-fix.changes	Carried item counts follow their own item when a finished game is imported
+item.carry-item-shift-fix.description	When a new game starts from a finished save, the game turns the items you carried into the new game's items. It reads each count one item too early, so every carried count lands on the next item (20 Large Mithril become Small Mithril, the carry list's items get the wrong flags, and the rest are sold at the wrong item's price). The fix reads each item's own count.
+item.carry-item-shift-fix.name	Carried item counts
+item.carry-item-shift-fix.summary	Items carried over from a finished game arrive as the right items.
 item.changing-weather.description	The weather changes every time the player completes a battle or leaves a settlement.\n\nWhat weather the engine can show, and where, is being researched; the details come to the item sheet.
 item.changing-weather.name	Changing Weather
 item.changing-weather.summary	The weather changes each time you finish a battle or leave a settlement.

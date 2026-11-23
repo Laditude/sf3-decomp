@@ -1002,3 +1002,96 @@ ORIG(0x0605E094) void sc_list_draw_0605E094(void)
 {
     s1st_05544(0x06061B70, MEM32(0x06023A18) + 0xA0000);
 }
+
+#if OPT_FIX_CARRY_ITEM_SHIFT
+/* FIX_CARRY_ITEM_SHIFT: the import of a finished game's carried items (the library's sc_dream_06060584 with the
+ * tables starting at byte 1, so item k reads byte k; this file only, the library copy is the original's) */
+ORIG(0x06060584) int f_06060584_carry(int kind)
+{
+    u8 *pa = (u8 *)MEM32(0x0602A390);               /* the depot, a byte per item id (S1 and S2 saves) */
+    u8 *pb = (u8 *)MEM32(0x0602A39C);               /* the deals */
+    s16 *list = 0, *p;
+    int gold = *(int *)(MEM32(0x0602A054) + 0xc);
+    int id, n, found, total, use;
+    u16 *item;
+    s32 (*fn)();
+
+    if (kind == 1) {
+        s1st_debug_print(0x0606055C, 0x14, 10);
+        list = (s16 *)(0x06061D94 + 0x26);          /* the carry table: {item, flag, limit} until -1 */
+    }
+    if (kind == 2) {
+        s1st_debug_print(0x06060564, 0x14, 10);
+        list = (s16 *)0x06061F28;
+    }
+    if (list == 0) return 0;
+    *pa = 0;                                        /* item 0's byte, cleared as the original did */
+    *pb = 0;
+    pa = pa + 1;
+    pb = pb + 1;
+    id = 1;
+    do {
+        found = 0;
+        n = 0;
+        p = list;
+        do {
+            if (*p == -1) break;
+            n = n + 1;
+            if (*p == id) { found = 1; break; }
+            p = p + 3;
+        } while (n < 0x100);
+        total = *pa + *pb;
+        s1st_debug_print_dec(*pa, 10, 8);
+        s1st_debug_print_dec(*pb, 10, 9);
+        item = (u16 *)x002_item_data(id);
+        s1st_debug_print_dec(id, 10, 10);
+        s1st_debug_print(0x0606056C, 10, 10);
+        if (found) {
+            use = total;
+            if (p[2] < total) use = p[2];
+            if (p[2] < 0x10) {
+                s1st_debug_print_dec(use, 10, 0xb);
+                s1st_debug_print(0x06060574, 10, 0xb);
+                fn = (s32 (*)())0x0602A108;
+            } else {
+                s1st_debug_print_dec(use, 10, 0xb);
+                s1st_debug_print(0x0606057C, 10, 0xb);
+                fn = (s32 (*)())0x0602A0CC;
+            }
+            total = total - use;
+            fn(p[1], use);
+        } else {
+            s1st_debug_print_dec(total, 10, 0xb);
+        }
+        if (!found || total > 0) gold = gold + (int)((u32)(total * *item * 4)) / 3;
+        id = id + 1;
+        *pa = 0;
+        pa = pa + 1;
+        *pb = 0;
+        pb = pb + 1;
+    } while (id < 0xff);
+    if (kind == 1) {
+        x002_flagbyte_set(0x6c0, gold & 0xff);
+        x002_flagbyte_set(0x6c8, (gold >> 8) & 0xff);
+        x002_flagbyte_set(0x6d0, (gold >> 16) & 0xff);
+        x002_flagbyte_set(0x6d8, (gold >> 24) & 0xff);
+    }
+    if (kind == 2) {
+        x002_flagbyte_set(0x9e0, gold & 0xff);
+        x002_flagbyte_set(0x9e8, (gold >> 8) & 0xff);
+        x002_flagbyte_set(0x9f0, (gold >> 16) & 0xff);
+        x002_flagbyte_set(0x9f8, (gold >> 24) & 0xff);
+    }
+    *(int *)(MEM32(0x0602A054) + 0xc) = 500;
+    for (id = 0x600; id < 0x67f; id++) x002_flag_clear(id);
+    x002_flagbyte_set(0x180, 0);
+    x002_flagbyte_set(0x188, 0);
+    x002_flagbyte_set(400, 0);
+    x002_flagbyte_set(0x198, 0);
+    x002_flagbyte_set(0x1a0, 0);
+    x002_flagbyte_set(0x1a8, 0);
+    x002_flagbyte_set(0x1b0, 0);
+    x002_flagbyte_set(0x1b8, 0);
+    return 0;
+}
+#endif

@@ -767,10 +767,47 @@ def guard_hand_blocks(path, force=False, text=None):
                  'would lose. Merge them by hand, or pass --force to overwrite anyway.')
 
 
+COND_RE = re.compile(r'\s*#\s*(ifdef|ifndef|if|else|endif)\b[ \t]*(!?)[ \t]*(?:defined[ \t]*\(?[ \t]*)?(OPT_[A-Z0-9_]+)?[ \t]*\)?[ \t]*(?:/\*.*)?$')
+
+
+def active_text(text):
+    """TEXT without the lines of the '#if OPT_X' / '#if !OPT_X' / '#ifdef OPT_X' blocks that the build's switches leave
+    out (-DOPT_X[=N] in HYBRID_EXTRA_CFLAGS, else 0 as options.h defaults), so that an own function an option adds
+    (FIX_CARRY_ITEM_SHIFT's X1DREAM copy of a library function) takes the library copy's place only with the option on
+    (23 Nov 2026). Any other condition counts as true."""
+    on = {m.group(1): m.group(2) or '1'
+          for m in re.finditer(r'-DOPT_([A-Z0-9_]+)(?:=(\w+))?', os.environ.get('HYBRID_EXTRA_CFLAGS', ''))}
+    out, stack = [], []                          # per open block: [this branch is active, the condition is an option's]
+    for ln in text.split('\n'):
+        d = re.match(r'\s*#\s*(ifdef|ifndef|if|elif|else|endif)\b', ln)
+        if d:
+            kw = d.group(1)
+            if kw in ('if', 'ifdef', 'ifndef'):
+                m = COND_RE.match(ln)
+                name = m.group(3) if m else None
+                if name:
+                    val = on.get(name[4:], '0') not in ('0', '')
+                    if (m.group(2) == '!') != (kw == 'ifndef'): val = not val
+                    stack.append([val, True])
+                else:
+                    stack.append([True, False])
+            elif kw == 'elif' and stack:
+                stack[-1][1] = False                 # (not evaluated: the branch counts as active)
+                stack[-1][0] = True
+            elif kw == 'else' and stack and stack[-1][1]:
+                stack[-1][0] = not stack[-1][0]
+            elif kw == 'endif' and stack:
+                stack.pop()
+            out.append(ln)
+            continue
+        out.append(ln if all(x[0] for x in stack) else '')
+    return '\n'.join(out)
+
+
 def own_addresses(file, disc=None):
-    """the addresses a file's own C defines (its ORIG() lines)"""
+    """the addresses a file's own C defines (its ORIG() lines; those inside an option's block only with the option on)"""
     p = own_source(file, disc)
-    return {int(x, 16) for x in ORIG_RE.findall(open(p, encoding='utf-8').read())} if p else set()
+    return {int(x, 16) for x in ORIG_RE.findall(active_text(open(p, encoding='utf-8').read()))} if p else set()
 
 
 def alias_decl(lib, name):
@@ -813,7 +850,7 @@ def source(sc, lib, file, present):
         out.append(f'#line 1 "{own}"'.replace('\\', '/'))
         out += open(own, encoding='utf-8').read().split('\n')
     text = '\n'.join(out)
-    orig = {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)', text)}
+    orig = {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)', active_text(text))}
     mine = sc.funcs[file]
     out.append('/* the file\'s other functions, so that slots end where they start */')
     out += [f'ENTRY(0x{e:08X})' for e in sorted(mine) if e not in orig]
