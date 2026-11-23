@@ -919,8 +919,170 @@ def banks_run(job, plan, ctx):
     job.say(wording.t('msg.build.banks.done', minutes=round((time.time() - t) / 60), name=os.path.basename(prefix)), 'ok')
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# definitive (23 Nov 2026): the all-in-one Definitive, S1, S2 and S3 on one disc on S3's engine (docs/SCENARIO_BANKS.md
+# section 17). banks_build.py's steps with BANKS_ALL=1: the Standalones' steps for S1 and for S2 (one switch-on engine,
+# each scenario's scene files, bank files and per-bank builds, its directory as its Standalone's root), one layer for the
+# disc, and the image step that composes S3's root (its own scene files, the Campaign select) with a directory a scenario.
+# The work folder made from the player's discs holds both scenarios' ports (workdisc 'ALL').
+
+ALL_SCENARIOS = ('S1', 'S2')
+
+
+def definitive_ready(plan):
+    """what the all-in-one needs before it can start: the project's files, the three discs"""
+    if not app_paths.REPO or (workdisc.use_work_copies() and not app_paths.WORK):
+        return [wording.t('msg.build.this_copy_of_the_builder_can')]
+    out = []
+    for s in ALL_SCENARIOS:
+        out += [wording.t('msg.build.banks.part_missing', label=label) for label, p, ok in banks_parts(s)
+                if not (ok if workdisc.use_work_copies() else os.path.isfile(p))]
+    for s in ('S3',) + ALL_SCENARIOS:
+        if not any(d['slot'] == s and d['ok'] for d in plan.get('discs') or []):
+            out.append(wording.t('msg.build.banks.disc_missing', disc=wording.t('slot.' + s)))
+    return list(dict.fromkeys(out))
+
+
+def definitive_check(plan):
+    return definitive_ready(plan) or switchless_mods(plan)
+
+
+def definitive_info():
+    out = [{'label': wording.t('msg.build.banks.part_port', scenario=wording.t('slot.S1')), 'ok': True,
+            'text': wording.t('msg.build.fromdisc.info')}]
+    out.append({'label': wording.t('msg.build.banks.info_time'), 'ok': True,
+                'text': wording.t('msg.build.banks.info_time_text',
+                                  minutes=SCENE_MINUTES['S1'] + SCENE_MINUTES['S2'] + SCENE_MINUTES['S3'] + 20,
+                                  later=SCENE_MINUTES['S1'] + SCENE_MINUTES['S2'] + 10)})
+    out.append({'label': wording.t('ui.codespace.code_space'), 'ok': True, 'text': wording.t('msg.build.banks.info_room')})
+    return out
+
+
+def definitive_run(job, plan, ctx):
+    given = linked_discs(ctx['discs'])
+    for s in ('S3',) + ALL_SCENARIOS:
+        if s not in given: raise Failed(wording.t('msg.build.banks.disc_missing', disc=wording.t('slot.' + s)))
+    out_dir, prefix = ctx['output_dir'], ctx['prefix']
+    os.makedirs(out_dir, exist_ok=True)
+    work = os.path.join(out_dir, 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(prefix)).strip('_'))
+    if os.path.isdir(work): shutil.rmtree(work)
+    banks, copy, tmp = (os.path.join(work, n) for n in ('banks', 'copy', 'tmp'))
+    os.makedirs(tmp)
+    if workdisc.use_work_copies(): fw = None
+    else: fw, _ = workdisc.prepare(job, 'ALL', given, tmp)
+    env = {'SF3_WORK': fw or app_paths.WORK, 'SF3_DISCS': json.dumps(given), 'SF3_DISC': ctx['discs']['S3'].get('track1') or '',
+           'BANKS_DIR': banks, 'BANKS_NEW': copy, 'BANKS_REF': app_paths.REPO, 'BANKS_COPY_DIRS': 'tools,emu',
+           'BANKS_TMP': tmp, 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp,
+           'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis')}
+    switches = list(plan.get('switches') or [])
+    tool = [sys.executable, '-I', app_paths.repo_path(*BANKS_TOOL)]
+    d = ctx['discs']
+    job.say(wording.t('msg.build.all.building', output_name=plan['output_name'], s3=d['S3'].get('game'),
+                      s1=d['S1'].get('game'), s2=d['S2'].get('game')))
+    job.say(wording.t('msg.build.all.how'))
+    t = time.time()
+
+    def step(args, scen='S1', say=None, on_line=None, extra=None, every=True):
+        """a banks_build step for SCEN (EVERY: with BANKS_ALL, the all-in-one's) -> (exit code, its lines)"""
+        if say: job.say(say)
+        seen = []
+        def ol(ln):
+            seen.append(ln)
+            if on_line: on_line(ln)
+        e = dict(env, **(extra or {}))
+        if every: e['BANKS_ALL'] = '1'
+        rc = job.run(tool + args + ['--scenario', scen, '--switches', ','.join(switches)], cwd=app_paths.REPO, env=e, on_line=ol)
+        return rc, seen
+
+    def fail(doing, scen='S1'):
+        raise Failed(wording.t('msg.build.banks.step_failed', step=wording.t('msg.build.banks.doing.' + doing,
+                                                                             scenario=wording.t('slot.' + scen))))
+
+    if step(['copy'], say=wording.t('msg.build.banks.copy'), every=False)[0]: fail('copy')
+    # the S1 layer first (the map every layer's entry points are checked against), then the disc's own
+    job.say(wording.t('msg.build.all.layer'))
+    if step(['layer'], every=False)[0] or step(['layer'])[0]: fail('layer')
+    keys = {s: _banks_keys(copy, s, banks, switches, fw) for s in ALL_SCENARIOS}
+    lmap = os.path.join(banks, 'layer', 'ALL', 'banks_map.h')       # (each scenario's scene files name the disc's layer)
+    for s in ALL_SCENARIOS:
+        keys[s][s] = _sha(keys[s][s], 'all-in-one', open(lmap, 'rb').read())
+    rc = _cached(job, 'modules', keys['S1']['modules'], os.path.join(banks, 'new', 'modules'),
+                 lambda: step(['new', 'modules'], say=wording.t('msg.build.banks.base_modules'))[0],
+                 wording.t('msg.build.banks.base_modules_cached'))
+    if rc: fail('base')
+    nopt = len(switches)
+    changes = wording.t('msg.build.change_count' if nopt != 1 else 'msg.build.change_count_one', count=nopt)
+    rc, _ = step(['new', 'modules', '--opt'], say=wording.t('msg.build.banks.modules', changes=changes))
+    if rc:
+        log = os.path.join(banks, 'new_opt', 'modules', 'build.log')
+        lines = open(log, encoding='utf-8', errors='replace').read().splitlines() if os.path.isfile(log) else []
+        failed = [(m.group(1), m.group(2)) for m in (re.match(r'(X\w+|1ST): FAILED (.*)', ln) for ln in lines) if m]
+        full = [(u, why) for u, why in failed if NO_ROOM_RE.search(why)]
+        raise Failed((full and no_room(full, plan, ctx.get('catalog'))) or wording.t('msg.build.banks.step_failed',
+                     step=wording.t('msg.build.banks.doing.modules')))
+    rc = _cached(job, 'S3', keys['S1']['S3'], os.path.join(banks, 'new', 'S3'),
+                 lambda: step(['new', 'S3'], say=wording.t('msg.build.banks.s3_scenes', minutes=SCENE_MINUTES['S3']))[0],
+                 wording.t('msg.build.banks.s3_scenes_cached'))
+    if rc: fail('s3_scenes')
+    not_relinked, laid = [], []
+
+    def relink_line(ln):
+        m = re.match(r'(X\w+|1ST): NOT RELINKED: (.*)', ln)
+        if m: not_relinked.append((m.group(1), m.group(2)))
+        m = re.match(r'(\d+) relinked, (\d+) not', ln)
+        if m: laid.append(int(m.group(1)))
+    rc, _ = step(['relink'], say=wording.t('msg.build.banks.relink'), on_line=relink_line,
+                 extra={'SCENES_OUT': os.path.join(banks, 'new', 'S3'), 'SCENES_CACHE': env['BANKS_CACHE']})
+    if not_relinked:
+        room = [(u, why) for u, why in not_relinked if room_figures(u, why) or NO_ROOM_RE.search(why)]
+        if room: raise Failed(room_failed(room, plan, ctx.get('catalog')))
+        raise Failed(wording.t('msg.build.banks.not_laid_out', parts=', '.join(f'{u} ({catalog_unit_name(u)})' for u, _ in not_relinked)))
+    if rc or not laid: fail('relink')
+    job.say(wording.t('msg.build.banks.relinked', count=laid[-1]))
+    room = []
+
+    def banks_line(ln):
+        m = PUT_RE.search(ln)
+        if m:
+            u = re.search(r'\b(X\d{3})\b', m.group(1))
+            if u: room.append((u.group(1), ln))
+    for s in ALL_SCENARIOS:
+        sname = wording.t('slot.' + s)
+        rc = _cached(job, s, keys[s][s], os.path.join(banks, 'new_opt', s),
+                     lambda: step(['new', s, '--opt'], s, wording.t('msg.build.banks.scenes', scenario=sname,
+                                                                    minutes=SCENE_MINUTES[s], changes=changes))[0],
+                     wording.t('msg.build.banks.scenes_cached', scenario=sname))
+        if rc: fail('scenes', s)
+        rc, _ = step(['banks'], s, wording.t('msg.build.banks.banks', scenario=sname), banks_line)
+        if rc:
+            if room: raise Failed(room_failed(room, plan, ctx.get('catalog')))
+            fail('banks', s)
+    info_ = {}
+
+    def image_line(ln):
+        m = re.search(r'run `(cart1st|high1st)` first', ln)
+        if m: info_['first'] = m.group(1)
+        if 'the RAM CARTRIDGE' in ln: info_['cart'] = True
+    rc, _ = step(['image', '--out', prefix], say=wording.t('msg.build.all.image'), on_line=image_line)
+    if rc and info_.get('first'):
+        first = info_.pop('first')
+        if step([first], say=wording.t('msg.build.banks.' + first))[0]: fail(first)
+        rc, _ = step(['image', '--out', prefix], on_line=image_line)
+    if rc: fail('image')
+    if not os.path.isfile(prefix + '.cue'): raise Failed(wording.t('msg.build.the_build_ended_but_no_image'))
+    if info_.get('cart'): job.say(wording.t('msg.build.banks.needs_cart'))
+    plan['rebuilt_scenes'] = {s: sorted(f[:-4] for f in os.listdir(os.path.join(banks, 'new_opt', s))
+                                        if f.startswith('X1') and f.endswith('.BIN')) for s in ALL_SCENARIOS}
+    write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')))
+    job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t), 'needs_cart': bool(info_.get('cart'))}
+    job.say(wording.t('msg.build.banks.done', minutes=round((time.time() - t) / 60), name=os.path.basename(prefix)), 'ok')
+
+
 RECIPES = {
     's3-base': {'check': s3_base_check, 'run': s3_base_run, 'info': s3_base_info},
+    # the all-in-one Definitive (23 Nov 2026): S1, S2 and S3 on one disc, each scenario's directory its own
+    'definitive': {'check': definitive_check, 'ready': definitive_ready, 'run': definitive_run, 'info': definitive_info,
+                   'layout': 'relinked'},
     # Definitive Edition: Scenario Three (its manifest is "planned" until the other changes can be built): the engine switches only
     'definitive-s3': {'check': definitive_s3_check, 'run': s3_base_run, 'info': s3_base_info},
     # Definitive Standalone: Scenario One / Two (16 Nov 2026; their manifests are "planned" too): the scenario layer's

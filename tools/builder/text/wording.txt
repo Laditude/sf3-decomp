@@ -988,6 +988,10 @@ item.widescreen.setting.shape.choice.16:9	16:9 (most TVs and monitors)
 item.widescreen.setting.shape.label	Screen shape
 item.widescreen.summary	A wider picture for 16:9 screens.
 msg.build.a_spell_effect_could_not_be	A spell effect could not be rebuilt fully in C, so it would stay as the original. Turn that change off, or tell the developer.
+msg.build.all.building	Building {output_name} from {s3}, {s1} and {s2}.
+msg.build.all.how	This compiles the game's code with your choices, lays the engine out afresh, and puts Scenario 1's and Scenario 2's files beside your Scenario 3 disc's, each scenario in a folder of its own on the disc. The first build takes an hour or more.
+msg.build.all.image	Writing the image: your Scenario 3 disc with the Campaign select, and Scenario 1's and Scenario 2's files in their folders.
+msg.build.all.layer	Building the scenario layer: the code that switches between Scenario 3's scenes, Scenario 1's and Scenario 2's.
 msg.build.already_built	({count} already built with these choices).
 msg.build.banks.banks	Writing {scenario}'s bank file and its own builds of the battle engine parts (its monsters, shops, scenery and new game).
 msg.build.banks.base_modules	Compiling the engine with no changes on: the plan the new layout follows. A few minutes.

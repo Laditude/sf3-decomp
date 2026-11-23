@@ -107,7 +107,7 @@ SCENARIOS = {
     # title (20 Nov 2026, the own title: SCENARIO_BANKS.md 13.3): the disc's X002 base and the pool word of x002_main's
     # boot scene (S1 0x0602A848, S2 0x0602C308: 2, X1OPMOV), read into the relinked X002 as BANK_TITLE_SCENE (as the PD's)
     'S1': dict(port='S1bank', bd='_SB0000.BIN', bank=1, pre='_S1', ver_at=0x06078308, gold_at=0x060782B0,
-               first=(0, 1, 1, 0), reuse=(1,), reuse_more=(3,), out='bankfiles', new_files=NEW_FILES,
+               first=(0, 1, 1, 0), reuse=(1,), reuse_more=(3,), reuse_all=(3, 7), out='bankfiles', new_files=NEW_FILES,
                battles=dict(x017=0x0608E680, own_code=True, rules=1), title=(0x06028800, 0x0602A848)),
     # 12 Nov 2026 (session 6): S2's battle builds (X019, X007 with its HUD and sprite-set tables and the battle block,
     # X014, X017, X023; S2's own ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP, FACE64M.DAT, BTLENKEI.DAT by swaps). Its rules flag
@@ -143,6 +143,27 @@ SCENARIOS = {
                          '-DBANK_PLACE_MSG=0x20B']),
 }
 SCEN, SC = 'S1', SCENARIOS['S1']
+# The all-in-one Definitive (23 Nov 2026, BANKS_ALL=1; docs/SCENARIO_BANKS.md section 17): S1's and S2's banks on one disc
+# with S3's own game. Every step runs as for a Standalone of S1 or S2 (--scenario S1 / S2: the same switch-on engine, each
+# scenario's scene files, bank files and per-bank builds), with these differences:
+# - no own title (S3's title, the Campaign select, Gabriel's room: the S3 bank file's portals start the chosen bank);
+# - one layer for the disc (Work/banks/layer/ALL: BANK_ALL, the three bank files' ids), whose map every build names;
+# - each scenario's directory is its own: a subdirectory of the root (ALL_ROOT's 'S1', 'S2'), laid out as the
+#   scenario's Standalone root (S3's records, the scenario's files in the places of S3's own-row files, then its own),
+#   its bank file's `dir` naming it; S1's files take S3's sprite-sheet places too (`reuse_all`), so both directories fit
+#   the directory table after S2's tight text bank (DIR_HIGH, 1,536 entries);
+# - the root is S3's: its 1,184 files with S3's own scene files (the build's), then ALL_ROOT, then the fixed ids (the
+#   specials block 1200, the films from 1202), the gaps padded with records of the S3 bank file (ALL_PAD);
+# - `image` (image_all) composes it: the Campaign select's overlay (campsel_build.py) at CAMPSEL_ID, S3's scene files
+#   that test a switch (X1OPMOV with OPT_CAMPAIGN_SELECT and -DCAMPSEL_FILE, X1DREAM ...) rebuilt with them, every file of
+#   the three directories written once (build_disc --dedupe), then the directories (build_disc.write_dirs)
+ALL = os.environ.get('BANKS_ALL') == '1'
+ALL_SCENARIOS = ('S1', 'S2')
+ALL_ROOT = ['_BANKL.BIN', '_BANK0.BIN', '_BANK1.BIN', '_BANK2.BIN', '_CAMPSEL.BIN', 'S1', 'S2']   # from 1186 (FIRST_NEW)
+ALL_DIR = {s: 1186 + ALL_ROOT.index(s) for s in ALL_SCENARIOS}        # the subdirectories' ids in the root
+ALL_BANK_FILE = {b: 1186 + ALL_ROOT.index(f'_BANK{b}.BIN') for b in (0, 1, 2)}   # the layer's BANK_FILE_S3, _S1, _S2
+CAMPSEL_ID = 1186 + ALL_ROOT.index('_CAMPSEL.BIN')                   # X1OPMOV's -DCAMPSEL_FILE
+ALL_PAD = '_PAD%02d.BIN'                                              # the root's padding records (the S3 bank file's)
 # The specials block (OPT_EXTENDED_SPECIALS, docs/EXTENDED_SPECIALS.md 3.5, phase 7; 16 Nov 2026): tools/data/
 # specials_block.py's _SPBK.BIN on the disc, which x002_main loads at each start by its file id (-DSPEC_BLOCK_FILE, added
 # to the run's flags with the switch). One id in S1's and S2's images, right after S1's NEW_FILES (S2's 1197-1199 stay
@@ -179,6 +200,7 @@ def use_scenario(name):
     OUT_BANKS = os.environ.get('BANKS_FILES') or os.path.join(BANKS, SC['out'])   # (BANKS_FILES: a test's own folder)
     NEW_FILES = SC['new_files']
     LAYER = os.path.join(BANKS, 'layer', *([] if name == 'S1' else [name]))   # its bank file's id (BANK_FILE_<S>)
+    if ALL: LAYER = os.path.join(BANKS, 'layer', 'ALL')       # (the all-in-one: one layer for every scenario's steps)
     OPT_OUT = SC['standalone']['opt'] if 'standalone' in SC else os.environ.get('BANKS_OPT_OUT') or 'new_opt'
 BATTLE_ADDR, BATTLE_END = 0x0605C400, 0x0605C608     # banks.h BANK_BATTLE_ADDR; X007's code region ends there
 # The room the relinked battle modules must leave for S1's code (16 Nov 2026): S1's battle functions (2,168 bytes at 16 Nov)
@@ -395,7 +417,7 @@ def own_title_wanted(scenario):
     flows passed on rebuilt images (S1: 2b6528b loads X006 at S3's 0x06043D00 in X1OPMOV; S2: 032c69c loads the chapter
     file through the bank's loader, so X003's window tables are valid; checks: title 2.1, file menu 4.1, new game 43.4,
     then S1 38.1 / S2 46.1). BANKS_OWN_TITLE=0 goes back to S3's title, Gabriel's room and file menu (13.3)"""
-    return os.environ.get('BANKS_OWN_TITLE', '1') != '0' and bool(SCENARIOS[scenario].get('title'))
+    return os.environ.get('BANKS_OWN_TITLE', '1') != '0' and bool(SCENARIOS[scenario].get('title')) and not ALL
 
 
 def own_title():
@@ -649,6 +671,8 @@ def layer(a):
         ids = ([f'-DBANK_FILE_{SCEN}={own}', '-DBANK_BOOT=%d' % SC['bank']] if 'standalone' in SC else
                [f'-DBANK_FILE_S3={BANK_S3_ID}', f'-DBANK_FILE_{SCEN}={BANK_S1_ID}', '-DBANK_SAVES=%d' % SC['bank']]
                + (['-DBANK_BOOT=%d' % SC['bank']] if own_title() else []))
+        if ALL:                                     # (the all-in-one: the root's bank files, S3's boot and saves)
+            ids = [f'-DBANK_FILE_{s}={ALL_BANK_FILE[b]}' for s, b in (('S3', 0), ('S1', 1), ('S2', 2))] + ['-DBANK_ALL=1']
         # the switches the layer itself reads (19 Nov 2026: per-bank battle numbering, OPT_BANK_BATTLES); none else
         ids += [f for f in OPT_FLAGS.split() if f.startswith('-DOPT_BANK_BATTLES=')]
         # (23 Nov 2026, SAVE_UNIFIED) S1 and S2 booting into their bank: the boot's game state gets the bank's own version
@@ -917,6 +941,9 @@ def plan():
     # places of reuse_more's kinds too, after the others, so the directory keeps room: S1 the X5 text places (66 of S3's
     # 67 own-row text banks; X5KANSHO kept, REUSE_MORE_NEVER). A build whose switches add no file keeps its layout
     more = [k for k in SC.get('reuse_more', ()) if k not in SC['reuse']] if added_files() else []
+    # (the all-in-one, BANKS_ALL) the scenario's directory fits the table after S2's tight text bank (DIR_HIGH): S1's files
+    # take S3's text and sprite-sheet places too, as S2's always do
+    more += [k for k in SC.get('reuse_all', ()) if ALL and k not in SC['reuse'] and k not in more]
     kinds = list(SC['reuse']) + more
     keep = {rows[r][1] for r in BOOT_ROWS}                    # the boot's scene files
     for r in BOOT_ROWS: keep |= {rows[r][k] for k in kinds}
@@ -1620,7 +1647,8 @@ def banks(a):
     if o + len(newg) > BUFFER_BYTES: sys.exit(f'{SCEN}\'s new game ends past the buffer ({o + len(newg)})')
     at_['ng'] = o
     # first entry: S1 leader 0 (Synbios), scenario 1, force 1; S2 leader 20 (Medion), scenario 2, force 2; front mode 0
-    head = bank_head(SC['bank'], SC['bank'], SC['first'], resident, len(bank['rows']), 0, len(ptl) // 8, len(sw), rows=at_['rows'], map=at_['map'],
+    head = bank_head(SC['bank'], SC['bank'], SC['first'], resident, len(bank['rows']), 0, len(ptl) // 8, len(sw),
+                     dir=ALL_DIR[SCEN] if ALL else 0, rows=at_['rows'], map=at_['map'],
                      swaps=at_['swaps'], fronts=at_['fronts'], npc=at_['npc'], lead=at_['lead'], ng=at_['ng'],
                      act=at_['act'], portals=at_['portals'])
     f = bytearray(head)
@@ -1639,7 +1667,10 @@ def banks(a):
     open(os.path.join(OUT_BANKS, '_BANK0.BIN'), 'wb').write(head + portal + bytes(pad_to(HEAD + len(portal)) - HEAD - len(portal)))
     rep.append(f'S3 bank file: {HEAD + len(portal)} bytes: S3\'s own tables; portal 0x2B (after a new game) -> bank '
                f'{SC["bank"]} scene {sc} entry {en} with its new game (provisional: Complete {SCEN} has no opening menu)')
-    json.dump(dict(ids=ids, reuse=reuse, entries=nxt, **({'port_files': port_files} if port_files else {})),
+    if ALL:                                          # (the all-in-one: image_all writes the S3 bank file of the disc)
+        rep.append(f"{SCEN}'s directory: the root's file {ALL_DIR[SCEN]} (the bank file's dir); the all-in-one's S3 bank "
+                   f"file is written by `image`")
+    json.dump(dict(ids=ids, reuse=reuse, entries=nxt, new_game=[sc, en], **({'port_files': port_files} if port_files else {})),
               open(os.path.join(OUT_BANKS, 'plan.json'), 'w'), indent=0)
     open(os.path.join(OUT_BANKS, 'banks.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     stamp(OUT_BANKS)
@@ -2023,6 +2054,7 @@ def link_scenes(scenes, rep):
 
 def image(a):
     if 'standalone' in SC: return image_pd(a)
+    if ALL: return image_all(a)
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import x5lib, build_disc
     pl = json.load(open(os.path.join(OUT_BANKS, 'plan.json')))
@@ -2141,6 +2173,224 @@ def image(a):
     rep.append(f'base: {base_cue(a.base)}')
     order_root(tmp + ' (Track 1).bin', ids, reuse, s3)
     rep.append(f'image: {tmp}.cue ({len(replace)} S3 files replaced, {len(add)} added)')
+    open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
+    print('\n'.join(rep))
+
+
+# ---- the all-in-one Definitive's image (BANKS_ALL, 23 Nov 2026; docs/SCENARIO_BANKS.md section 17) ----------------------
+def all_dirs(rep):
+    """each scenario's directory: {scen: dict(ids {name: id}, reuse {S3 ids}, new_game (scene, entry), files {name: path}
+    of every name past S3's own records)}, as `image` gathers a Standalone's files (the scene files linked, the port's,
+    the bank step's, the project's added lines)"""
+    import added_lines
+    out = {}
+    for scen in ALL_SCENARIOS:
+        use_scenario(scen)
+        pl = json.load(open(os.path.join(OUT_BANKS, 'plan.json')))
+        if 'new_game' not in pl: sys.exit(f'{OUT_BANKS}: a plan of before the all-in-one (run `banks` again)')
+        for what, folder in ((f'the {scen} scene files', os.path.join(BANKS, OPT_OUT, scen)), (f'the {scen} bank files', OUT_BANKS)):
+            check_stamp(folder, what, rep)
+        ids = pl['ids']
+        files = {'_BANKL.BIN': os.path.join(LAYER, '_BANKL.BIN')}
+        for n in NEW_FILES[1:]: files[n] = os.path.join(OUT_BANKS, n)
+        if SCEN in BESTIARY_FILE and BESTIARY_FILE[SCEN] in ids:
+            files[BESTIARY_FILE[SCEN]] = os.path.join(OUT_BANKS, BESTIARY_FILE[SCEN])
+        if SPBK in ids: files[SPBK] = os.path.join(OUT_BANKS, SPBK)
+        if MBANK in ids: sys.exit('WIDE_MONSTER_IDS: the all-in-one carries no monster bank files yet (one per directory)')
+        files.update(pl.get('port_files', {}))
+        fdir = os.path.join(BANKS, 'films_all')
+        files.update(films.placement(on_switches(), fdir)[1])          # (the root's film files, by the same names)
+        for src, n in films.end_names() if end_files() else ():
+            files[n] = films.write('S1', src, fdir, n)
+        scenes, missing = scene_files()
+        scenes.update(link_scenes(scenes, rep))
+        if SCEN == 'S1': end_table_link(scenes, ids, rep)
+        for n in ids:
+            if n not in files: files[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
+        lines, lrep = added_lines.banks(SCEN, on_switches(), files, os.path.join(BANKS, 'text_' + SCEN.lower()))
+        files.update(lines); rep += lrep
+        rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
+                   f'relinked), not built: {missing or "none"}')
+        out[scen] = dict(ids=ids, reuse=set(pl['reuse']), new_game=pl['new_game'], files=files)
+    use_scenario(ALL_SCENARIOS[0])
+    return out
+
+
+def all_s3_bank(dirs):
+    """the all-in-one's S3 bank file (OUT_BANKS/_BANK0_ALL.BIN): S3's own tables (no rows, no map), its new-game portals
+    on 0x2B, one a scenario, each opened by the Campaign select's choice of that bank (banks.h BANK_PORTAL_CHOICE)"""
+    ptl = b''.join(struct.pack('>HBBHH', 0x2B, SCENARIOS[s]['bank'], 1 | 2, *dirs[s]['new_game']) for s in ALL_SCENARIOS)
+    head = bank_head(0, 0, (0, 0, 0, 0), HEAD + len(ptl), 0, 0, len(ptl) // 8, 0, portals=HEAD)
+    p = os.path.join(BANKS, 'bankfiles_all', '_BANK0.BIN')
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    open(p, 'wb').write(head + ptl + bytes(pad_to(HEAD + len(ptl)) - HEAD - len(ptl)))
+    return p, ', '.join(f'0x2B with {s}\'s choice -> bank {SCENARIOS[s]["bank"]} scene {dirs[s]["new_game"][0]} entry '
+                        f'{dirs[s]["new_game"][1]} (its new game)' for s in ALL_SCENARIOS)
+
+
+def all_campsel(rep):
+    """the Campaign select's overlay (tools/decomp/campsel_build.py) with Scenario 1, 2 and 3 open; the build's switches in
+    its flags (OPT_SAVE_UNIFIED: the chosen scenario's save word, campsel.c)"""
+    out = os.path.join(BANKS, 'campsel')
+    if os.path.isdir(out): shutil.rmtree(out)
+    flags = ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)
+    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'campsel_build.py'), '--open',
+            ','.join('scenario' + s[1:] for s in ALL_SCENARIOS + ('S3',)), '--out', out],
+           os.path.join(BANKS, 'campsel.log'), {'HYBRID_EXTRA_CFLAGS': flags}, cwd=ROOT) \
+            or not os.path.isfile(os.path.join(out, '_CAMPSEL.BIN')):
+        sys.exit(f'the Campaign select was not built: {os.path.join(BANKS, "campsel.log")}')
+    rep.append(open(os.path.join(out, 'campsel.txt'), encoding='utf-8').read().strip() + f'; file {CAMPSEL_ID}')
+    return os.path.join(out, '_CAMPSEL.BIN')
+
+
+def all_s3_scenes(rep):
+    """S3's scene files whose C tests a switch that is on, or the Campaign select (X1OPMOV), rebuilt with them (the S3
+    recipe's packed build; the others are the option-off build, as each Standalone's title flow): {name: path}"""
+    sys.path.insert(0, HERE)
+    import option_index
+    idx = option_index.index()
+    sw = list(on_switches()) + ['CAMPAIGN_SELECT']
+    names = sorted({n for o in sw for n in (idx.get(o) or {}).get('scenes', {}).get('S3', [])})
+    out = os.path.join(BANKS, OPT_OUT, 'S3sw')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    flags = f'{OPT_FLAGS} -DOPT_CAMPAIGN_SELECT=1 -DCAMPSEL_FILE={CAMPSEL_ID}'
+    log = os.path.join(out, 'build.log')
+    if run([sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'scenes.py'), 'build', '--disc', 'S3']
+           + [n + '.BIN' for n in names], log, {'SCENES_OUT': out, 'SCENES_PACK': '1', 'SCENES_CACHE': CACHE,
+                                                'HYBRID_EXTRA_CFLAGS': flags}):
+        sys.exit(f'S3\'s scene files with the switches did not build: {log}')
+    text = open(log, encoding='utf-8', errors='replace').read()
+    done = re.findall(r'^(\d+) files built, \d+ functions in C, \d+ moved within their file, (\d+) kept original', text, re.M)
+    if not done or int(done[-1][1]): sys.exit(f'S3\'s scene files with the switches keep original code (no room): {log}')
+    got = {n + '.BIN': os.path.join(out, n + '.BIN') for n in names}
+    lack = [n for n, p in got.items() if not os.path.isfile(p)]
+    if lack: sys.exit(f'S3\'s scene files not built: {lack} ({log})')
+    rep.append(f'S3 scene files with the switches: {", ".join(names)} ({", ".join(sorted({o for o in sw for n in names if n in (idx.get(o) or {}).get("scenes", {}).get("S3", [])}))}; '
+               f'X1OPMOV opens the Campaign select, file {CAMPSEL_ID})')
+    return got
+
+
+def image_all(a):
+    """the all-in-one Definitive's image: S3's root with ALL_ROOT, a directory a scenario (section 17's layout)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import build_disc, hashlib
+    s3 = dict(s3_files())
+    rep = ['the all-in-one Definitive: S3, ' + ', '.join(ALL_SCENARIOS) + ' (BANKS_ALL)']
+    for what, folder in (('the packed modules', os.path.join(BANKS, OPT_OUT, 'modules')),
+                         ('the relinked modules', os.path.join(BANKS, OPT_OUT, 'relinked'))):
+        check_stamp(folder, what, rep)
+    rep.append(relax_line())
+    sys.path.insert(0, HERE)
+    import option_index
+    done = {m['module'] for m in json.load(open(os.path.join(BANKS, OPT_OUT, 'relinked', 'manifest.json')))} | {'1ST'}
+    idx_ = option_index.index()
+    lack = {n: sorted(set(idx_.get(n, {}).get('modules', [])) - done) for n in on_switches()}
+    lack = {n: m for n, m in lack.items() if m}
+    if lack: sys.exit('modules not relinked with their switches (the image would lack them): ' +
+                      '; '.join(f'{n}: {" ".join(m)}' for n, m in sorted(lack.items())))
+    dirs = all_dirs(rep)
+    # the root: S3's files, the engine's builds (every directory's: the subdirectories name them by S3's ids)
+    replace = {}
+    for p in sorted(glob.glob(os.path.join(BANKS, OPT_OUT, 'relinked', '*.BIN'))) + ['1ST.BIN']:
+        n = os.path.basename(p)
+        if n in s3.values(): replace[n] = module_of(n)
+    for n in ('X002.BIN', 'X003.BIN', 'X011.BIN', 'X021.BIN', 'X026.BIN', 'ITEM_CG.DAT'):     # the scenarios' own items
+        got = {s: os.path.join(BANKS, SCENARIOS[s]['out'], n) for s in ALL_SCENARIOS}
+        have = [p for p in got.values() if os.path.exists(p)]
+        if not have: continue
+        if len({open(p, 'rb').read() for p in have}) != 1: sys.exit(f'{n}: the scenarios\' bank steps wrote other bytes ({have})')
+        replace[n] = have[0]
+    s3sc = os.path.join(BANKS, NEWOUT, 'S3')
+    for i, n in s3.items():
+        if n.startswith('X1') and os.path.exists(os.path.join(s3sc, n)): replace[n] = os.path.join(s3sc, n)
+    f_rep, f_add, f_lines = films.placement(on_switches(), os.path.join(BANKS, 'films_all'))
+    replace.update(f_rep); rep += f_lines
+    bank0, bank0_txt = all_s3_bank(dirs)
+    rep.append('S3 bank file: portals ' + bank0_txt)
+    root_files = {'_BANKL.BIN': os.path.join(LAYER, '_BANKL.BIN'), '_BANK0.BIN': bank0,
+                  '_BANK1.BIN': dirs['S1']['files']['_BANK1.BIN'], '_BANK2.BIN': dirs['S2']['files']['_BANK2.BIN']}
+    fixed = {}                                       # the ids the switch-on builds name: the same in every directory
+    if spbk_on(): fixed[SPBK_ID] = SPBK; root_files[SPBK] = dirs['S1']['files'][SPBK]
+    for k, (n, _, _) in enumerate(film_extras()): fixed[FILM_ID + k] = n; root_files[n] = f_add[n]
+    for s in ALL_SCENARIOS:                          # the subdirectories' copies of the root's files are the root's
+        for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK) + tuple(f_add):
+            if n in dirs[s]['files']: dirs[s]['files'][n] = root_files.get(n, dirs[s]['files'][n])
+    # the directory table's place: every text bank of the disc (S3's X5 files, both scenarios' banks) ends before
+    # DIR_RAML; else the long ones laid out tight and DIR_HIGH; else the cartridge
+    texts = {n: p for s in ALL_SCENARIOS for n, p in dirs[s]['files'].items()}
+    room, size, big = text_room(a.base, texts)
+    at, step = DIR_RAML, None
+    root_n = 1186 + len(ALL_ROOT)
+    root_n = max([root_n] + [i + 1 for i in fixed])
+    entries = {None: root_n, **{s: max(dirs[s]['ids'].values()) + 1 for s in ALL_SCENARIOS}}
+    if not room:
+        trep, tight = [], {}
+        for s in ALL_SCENARIOS:
+            use_scenario(s)
+            t = text_tight(dirs[s]['files'], trep)
+            dirs[s]['files'].update(t); tight.update(t)
+        use_scenario(ALL_SCENARIOS[0])
+        high, hsize, hbig = text_room(a.base, {**texts, **tight}, DIR_HIGH)
+        if tight and high and max(entries.values()) <= dir_entries(DIR_HIGH):
+            rep += trep
+            at, step, size, big = DIR_HIGH, 'high1st', hsize, hbig
+        else:
+            at, step = DIR_CART, 'cart1st'
+    if step:
+        p = os.path.join(BANKS, OPT_OUT, DIR_1ST[step][0], '1ST.BIN')
+        if not os.path.exists(p): sys.exit(f'{p}: the text banks leave no room before 0x{DIR_RAML:08X}: run `{step}` first')
+        check_stamp(os.path.dirname(p), f'the 1ST for the table\'s place ({step})', rep)
+        replace['1ST.BIN'] = p
+    over = {k or 'the root': n for k, n in entries.items() if n > dir_entries(at)}
+    if over: sys.exit(f'directories with more entries than GFS\'s table at 0x{at:08X} holds ({dir_entries(at)}): {over}')
+    rep.append('GFS\'s directory table: ' + (f'the RAM CARTRIDGE 0x{DIR_CART:08X} (the largest text bank, {big}, ends at '
+                                             f'0x{TEXT_AT + size:08X}): the image needs the cartridge' if at == DIR_CART else
+                                             f'work RAM-L 0x{at:08X} (the largest text bank, {big}, ends at 0x{TEXT_AT + size:08X}'
+                                             + ('; 1ST built with BANK_DIR_HIGH)' if step else ')'))
+               + f'; entries: the root {entries[None]}, ' + ', '.join(f'{s} {entries[s]}' for s in ALL_SCENARIOS)
+               + f' of {dir_entries(at)}')
+    replace.update(all_s3_scenes(rep))               # (after the 1ST check: `image` runs again after high1st)
+    root_files['_CAMPSEL.BIN'] = all_campsel(rep)
+    extra_files(a, replace, rep)
+    # every file once on the disc: the root's added files and each directory's own under one name each (a name two
+    # directories hold with other bytes gets a disc name of its own, its records the directory's name)
+    disc, by_hash, rename = dict(root_files), {}, {}
+    sha = lambda p: hashlib.sha1(open(p, 'rb').read()).hexdigest()
+    for n, p in disc.items(): by_hash[(n, sha(p))] = n
+    k = 0
+    for s in ALL_SCENARIOS:
+        for n, p in sorted(dirs[s]['files'].items()):
+            h = sha(p)
+            if (n, h) in by_hash: rename[(s, n)] = by_hash[(n, h)]; continue
+            dn = n
+            if n in disc or n in s3.values():
+                k += 1; dn = f'_DUP{k:04d}.BIN'
+            disc[dn] = p; by_hash[(n, h)] = dn; rename[(s, n)] = dn
+    out_dir = os.path.join(IMAGES, a.name or 'all')
+    os.makedirs(out_dir, exist_ok=True)
+    tmp = a.out or os.path.join(out_dir, 'SF3 Definitive')
+    build_disc.build(base_cue(a.base), tmp, replace, disc, repack=True, dedupe_files=True)
+    rep.append(f'base: {base_cue(a.base)}; {len(replace)} S3 files replaced, {len(disc)} files added (every directory\'s), '
+               f'identical files kept once (--dedupe)')
+    recs = build_disc.built_records(tmp)
+    rec = lambda dn, n=None: recs[dn] if n is None or n == dn else build_disc.rename_record(recs[dn], n)
+    root = [rec(s3[i]) for i in range(2, FIRST_NEW)] + [x if x in ALL_SCENARIOS else rec(x) for x in ALL_ROOT]
+    for i in range(FIRST_NEW + len(ALL_ROOT), root_n):
+        root.append(rec(fixed[i]) if i in fixed else rec('_BANK0.BIN', ALL_PAD % (i - FIRST_NEW - len(ALL_ROOT))))
+    subs = {}
+    for s in ALL_SCENARIOS:
+        at_id = {i: n for n, i in dirs[s]['ids'].items()}
+        lst = []
+        for i in range(2, entries[s]):
+            if i < FIRST_NEW and (i not in dirs[s]['reuse'] or i not in at_id): lst.append(rec(s3[i]))
+            else: lst.append(rec(rename[(s, at_id[i])], at_id[i]))
+        subs[s] = lst
+    place = build_disc.write_dirs(tmp, root, subs)
+    sz = os.path.getsize(tmp + ' (Track 1).bin') // 2352
+    rep.append('directories: ' + ', '.join(f'{k or "root"} at {l} ({n} sectors)' for k, (l, n) in place.items())
+               + f'; Track 1 {sz} sectors ({sz * 2048 / 2**20:,.1f} MiB of data; a 74-minute CD holds 333,000)')
+    rep.append(f'image: {tmp}.cue')
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 

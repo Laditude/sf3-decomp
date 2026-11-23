@@ -117,7 +117,7 @@ def folder_of(k):
 
 
 def prepare(job, scen, given, tmp):
-    """the work folder for SCEN ('S1' or 'S2') from the linked discs GIVEN ({slot: .cue}); made when it isn't there. TMP:
+    """the work folder for SCEN ('S1' or 'S2'; 'ALL': both, the all-in-one Definitive) from the linked discs GIVEN ({slot: .cue}); made when it isn't there. TMP:
     the run's temporary folder. Returns (folder, key)"""
     import recipes
     for s in ('S3', 'S1', 'S2'):
@@ -134,10 +134,12 @@ def prepare(job, scen, given, tmp):
     if os.path.isdir(work): shutil.rmtree(work)
     os.makedirs(work)
     env = {'SF3_WORK': work, 'SF3_DISCS': json.dumps(given), 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp}
-    job.say(wording.t('msg.build.fromdisc.port', scenario=wording.t('slot.' + scen)))
     py = [sys.executable, '-I']
-    if job.run(py + [app_paths.repo_path('tools', 'port', 'port_for_banks.py'), work, scen], cwd=app_paths.REPO, env=env):
-        raise Failed(wording.t('msg.build.fromdisc.port_failed', scenario=wording.t('slot.' + scen)))
+    # (23 Nov 2026) 'ALL', the all-in-one Definitive: both scenarios' ports in one folder (each its own port/<S>bank)
+    for s in (('S1', 'S2') if scen == 'ALL' else (scen,)):
+        job.say(wording.t('msg.build.fromdisc.port', scenario=wording.t('slot.' + s)))
+        if job.run(py + [app_paths.repo_path('tools', 'port', 'port_for_banks.py'), work, s], cwd=app_paths.REPO, env=env):
+            raise Failed(wording.t('msg.build.fromdisc.port_failed', scenario=wording.t('slot.' + s)))
     job.say(wording.t('msg.build.fromdisc.tables'))
     discs = ','.join(s for s in SLOTS if given.get(s))
     if job.run(py + [app_paths.repo_path('tools', 'data', 'extract.py'), '--discs', discs, '--out', os.path.join(work, 'data')],

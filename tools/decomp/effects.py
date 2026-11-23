@@ -50,9 +50,15 @@ import scenes as _sc                              # the scene files' finder and 
 BASE, SLOT, NBLOCKS = 0x06048D00, 0x8000, 69
 AREA_END = BASE + SLOT
 _sc.BASE, _sc.AREA_END = BASE, AREA_END           # (module globals the finder and signature read when called)
-WORK = os.path.normpath(os.path.join(ROOT, '..', '..', 'Work'))
+# (23 Nov 2026) the Work folder is SF3_WORK when it is set (emu/paths.py's rule): a builder run's own folder, made from the
+# player's discs, never the developer's (the from-disc build read Work/tmp/Work/S3/EFFECT.BIN, a path made from the
+# repository's place). A run with its own output (EFFECT_OUT, the builders) keeps the original blocks there too, so
+# nothing is written into the work folder; EFFECT.BIN itself comes from it when it is there, else from the player's
+# Scenario 3 disc (SF3_DISCS, tools/text/x5lib.py)
+WORK = os.environ.get('SF3_WORK') or os.path.normpath(os.path.join(ROOT, '..', '..', 'Work'))
 ORIGINAL = os.path.join(WORK, 'S3', 'EFFECT.BIN')
-ORIGINALS = os.path.join(WORK, 'S3', 'effect')
+ORIGINALS = (os.path.join(os.environ['EFFECT_OUT'], 'originals') if os.environ.get('EFFECT_OUT')
+             else os.path.join(WORK, 'S3', 'effect'))
 OUT = os.environ.get('EFFECT_OUT') or os.path.join(WORK, 'decomp_build', 'S3', 'effect')
 CACHE = os.path.join(OUT, 'cache')
 SRC = os.path.join(ROOT, 'decomp', 's3', 'effect')
@@ -91,14 +97,27 @@ def bname(x):
     return 'E%02d' % int(x[1:] if x.startswith('E') else x)
 
 
-def originals():
-    """{'E00': 32 KB, ...}: the blocks of the player's disc's EFFECT.BIN (Work/S3/EFFECT.BIN, else the disc)"""
-    if not os.path.exists(ORIGINAL):
-        import x5lib, iso
-        d = iso.Iso(x5lib.DISCS['S3'])
+def original_bytes():
+    """the player's disc's EFFECT.BIN: Work/S3/EFFECT.BIN (SF3_WORK's), else read from the Scenario 3 disc (kept as
+    Work/S3/EFFECT.BIN only in the developer's Work folder, SF3_WORK unset)"""
+    if os.path.exists(ORIGINAL): return open(ORIGINAL, 'rb').read()
+    import x5lib, iso
+    d = iso.Iso(x5lib.DISCS['S3'])
+    try:
         f = next(x for x in d.walk() if x['name'] == 'EFFECT.BIN')
-        open(ORIGINAL, 'wb').write(d.read(f['lba'], f['size']))
-    data = open(ORIGINAL, 'rb').read()
+        data = d.read(f['lba'], f['size'])
+    finally:
+        d.f.close()
+    if not os.environ.get('SF3_WORK'):
+        os.makedirs(os.path.dirname(ORIGINAL), exist_ok=True)
+        open(ORIGINAL, 'wb').write(data)
+    return data
+
+
+def originals():
+    """{'E00': 32 KB, ...}: the blocks of the player's disc's EFFECT.BIN (original_bytes), each also as ORIGINALS/E<nn>.BIN
+    (the builds' base)"""
+    data = original_bytes()
     os.makedirs(ORIGINALS, exist_ok=True)
     out = {}
     for s in range(len(data) // SLOT):
@@ -708,8 +727,7 @@ def cover(blocks):
 def image(out=None, only=None):
     """EFFECT.BIN with every built block (OUT/E<nn>.BIN) at its slot and the original's bytes elsewhere; the blocks
     not built must come out byte-identical (checked). only: the blocks to take (default every one built)"""
-    data = open(ORIGINAL, 'rb').read() if os.path.exists(ORIGINAL) else None
-    if data is None: originals(); data = open(ORIGINAL, 'rb').read()
+    data = original_bytes()
     res = bytearray(data)
     took = []
     for s in range(len(data) // SLOT):
