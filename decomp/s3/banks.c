@@ -712,6 +712,13 @@ void bank_reset(void)
     bank_campaign.bank = BANK_BOOT;
     bank_campaign.entered = BIT8(BANK_BOOT);
 #endif
+#ifdef BANK_BOOT_WORD
+    /* (23 Nov 2026, OPT_SAVE_UNIFIED: the Standalones S1 and S2, banks_build.py layer) the game state's version word
+     * the boot bank's own, as on the scenario's disc: X001's new game at power-on is S3's X033 (0xF331: the layer and
+     * its X033 swap come after it), and X032's file menus take the scenario digit from the word, so after a power
+     * cycle the S1 Standalone's Continue listed S3's files (none) and began a new game */
+    MEM32((u32)GS) = BANK_BOOT_WORD;
+#endif
     bank_last = 0xFFFFFFFF;
     bank_dir_now = 0;
     bank_armed = 0;
