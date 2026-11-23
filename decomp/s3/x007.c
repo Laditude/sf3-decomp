@@ -3238,8 +3238,9 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
  * stepped by helpers in X039 and X012 (decomp/s3/x039.c, decomp/s3/x012.c, turn_strip.h) */
 #include "turn_strip.h"
 #endif
-#if OPT_MAGIC_RANGE_DISPLAY
-/* OPT_MAGIC_RANGE_DISPLAY: the C display's spell ring (X012's helper x012_spell_ring, magic_range.h) */
+#if OPT_MAGIC_RANGE_DISPLAY || OPT_COLOUR_BLIND_PALETTE
+/* OPT_MAGIC_RANGE_DISPLAY: the C display's spell ring (X012's helper x012_spell_ring, magic_range.h); OPT_COLOUR_BLIND_PALETTE:
+ * the palette for the C display's range only (CB_STATE) */
 #include "magic_range.h"
 #endif
 
@@ -3386,6 +3387,28 @@ chosen:
         x012_attack_overlay((s16)id, 0x060B9000, 0x060B6000);
 #if OPT_MAGIC_RANGE_DISPLAY
         x012_spell_ring((s16)id, 0x060B9000, 0x060B6000);   /* the damage spells' reach beyond them (shown by the refresh) */
+#endif
+#if OPT_COLOUR_BLIND_PALETTE
+        {
+            /* OPT_COLOUR_BLIND_PALETTE (23 Nov 2026, playtest P5): the refresh below shows a picked unit's range: the palette's
+             * colours (magic_range.h CB_RGB: the move glow at levels 0-15 over its peak 12, the attack glow at 0-16 over 15, held
+             * to 15; each channel 16 + the peak offset x the level / the peak, held to 0-31), then the mark x006_request_refresh
+             * takes */
+            s32 l, w, f, ch, v, c;
+            u32 pk;
+            u16 *t = (u16 *)CB_RGB;
+            for (l = 0; l < CB_COLOURS; l++) {
+                w = l, f = 5461, pk = CB_PEAKS(CB_MOVE_R, CB_MOVE_G, CB_MOVE_B);
+                if (l >= 16)
+                    w = l > 31 ? 15 : l - 16, f = 4369, pk = CB_PEAKS(CB_REACH_R, CB_REACH_G, CB_REACH_B);
+                for (c = 0, ch = 3; ch; ch--, pk >>= 8) {
+                    v = 16 + (((s8)pk * w * f + 32768) >> 16);
+                    c = c << 5 | (v < 0 ? 0 : v > 31 ? 31 : v);
+                }
+                *t++ = c;
+            }
+            MEM32(CB_STATE) = CB_FRESH;
+        }
 #endif
         x006_export6(0);
         s1st_frame_wait(1);

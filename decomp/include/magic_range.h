@@ -67,6 +67,56 @@
 #define MR_SPELL_B          7
 #endif
 
+/* COLOUR_BLIND_PALETTE's scope (23 Nov 2026, the user, playtest P5: "The colour blind mode should only affect when you
+ * select someone with the cursor, the default move distance colour for a unit whose turn it is should remain default"):
+ * the palette colours only a range of the free cursor's C display (x007_map_look's unit picked with the cursor, or stepped
+ * to on the turn order strip), the same way the spell ring above is scoped. x007_map_look makes the palette's colours
+ * (CB_RGB) and writes CB_FRESH just before the refresh that shows the picked unit's range; X006's refresh request
+ * (x006_request_refresh) turns CB_FRESH into CB_SHOW and anything else into 0, so the palette shows from the C display's
+ * refresh until the next range is drawn (the turn unit's move range, its attack or spell targets, an enemy's turn: the
+ * original colours, the red glow of flag 0x158 included); x006_stream_init clears it at a map's start; x006_map_colours
+ * takes CB_RGB's colours only while it reads CB_SHOW. X006 only reads the table (its packed room has none for the
+ * palette's arithmetic beside the original glow). 70 bytes in the free run above X005's object pool (docs/RAM_SLACK.md),
+ * a 32-bit token as MR_STATE */
+#define CB_STATE            0x060FC4B8     /* u32: CB_FRESH, CB_SHOW, or anything else (the original colours) */
+#define CB_RGB              0x060FC4BC     /* u16[33]: the palette's move glow at pulse levels 0-15, then its attack glow at
+                                              0-16 (each channel 16 + the peak offset x the level / the peak, held to 0-31;
+                                              the peak 12 for the move glow, the highest level its shades hold, 15 for the
+                                              attack glow, whose second level is held to 15: level 16 has 15's colour) */
+#define CB_COLOURS          33
+#define CB_END              (CB_RGB + 2 * CB_COLOURS)   /* 0x060FC4FE: the Magic Range Display's block from 0x060FC500 */
+#define CB_FRESH            0x43424631u    /* 'CBF1': a picked unit's range marked, its refresh not yet asked for */
+#define CB_SHOW             0x43425331u    /* 'CBS1': the shown range is the picked unit's: the palette's colours */
+
+#if OPT_COLOUR_BLIND_PALETTE
+/* the palettes' peak offsets of a shade colour's channels from the Gouraud neutral 16 (of 31): the move glow and the attack glow (the
+ * mock-ups' values, Work/analysis/mockups_2026-11-15/scripts/make_colours.py); 1 blue / orange, 2 white / red, 3 white / dark */
+#if OPT_COLOUR_BLIND_PALETTE == 1
+#define CB_MOVE_R 1
+#define CB_MOVE_G 6
+#define CB_MOVE_B 15
+#define CB_REACH_R 15
+#define CB_REACH_G 7
+#define CB_REACH_B (-5)
+#elif OPT_COLOUR_BLIND_PALETTE == 2
+#define CB_MOVE_R 12
+#define CB_MOVE_G 12
+#define CB_MOVE_B 12
+#define CB_REACH_R 15
+#define CB_REACH_G (-3)
+#define CB_REACH_B (-3)
+#else
+#define CB_MOVE_R 12
+#define CB_MOVE_G 12
+#define CB_MOVE_B 12
+#define CB_REACH_R (-7)
+#define CB_REACH_G (-7)
+#define CB_REACH_B (-4)
+#endif
+/* the three channels' peak offsets in the bytes of a word, B in the low byte (taken B, G, R: no variable shift) */
+#define CB_PEAKS(R, G, B)   ((u32)((B) & 0xFF) | (u32)((G) & 0xFF) << 8 | (u32)((R) & 0xFF) << 16)
+#endif
+
 /* X012's helpers, for X007 and X006 (x012.c, which defines MAGIC_RANGE_X012, has them as functions) */
 #ifndef MAGIC_RANGE_X012
 #define x012_spell_ring     CALLF(0x06076CCC, void, (s32, u32, u32))   /* (unit, range map, attribute map) */

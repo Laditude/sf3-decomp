@@ -24,6 +24,9 @@
 #define MR_RANGE_KINDS      2
 #define MR_SHADE_LAST       19
 #endif
+#if OPT_COLOUR_BLIND_PALETTE && !OPT_MAGIC_RANGE_DISPLAY
+#include "magic_range.h"   /* OPT_COLOUR_BLIND_PALETTE: the palette for the C display's range only (CB_STATE, CB_RGB) */
+#endif
 
 #define s1st_task_add       CALLF(FN1ST(0x06010C64), s32, (u32, s32))     /* a task (function, priority) */
 #define s1st_file_load      CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded (id, destination) */
@@ -1433,6 +1436,11 @@ ORIG(0x060463B8) void x006_request_refresh(s32 mode)
     } else
         MEM32(MR_STATE) = MR_TAKE;
 #endif
+#if OPT_COLOUR_BLIND_PALETTE
+    /* OPT_COLOUR_BLIND_PALETTE: the palette for the range of the refresh asked for just after x007_map_look marked it (the C
+     * display's picked unit), the original colours for any other (magic_range.h CB_STATE) */
+    MEM32(CB_STATE) = MEM32(CB_STATE) == CB_FRESH ? CB_SHOW : 0;
+#endif
     MEM8(0x06048951) = 1;
     if (m != 2)
         s1st_frame_wait(1);
@@ -1592,35 +1600,6 @@ ORIG(0x06046908) s32 x006_copy(u8 *s, u8 *d, s32 n)
  * (0x06048674/0x0604868C over 0x06048680; a negative one none): 0-9 grey (red-tinted with flag 0x158; 4 also to
  * 0x060489E8), 10-19 blue-green from both, and each placed block's cells' corners coloured from their shades
  * (turned with the tile's bits 8-9 under header byte 1's bit 1) */
-#if OPT_COLOUR_BLIND_PALETTE
-/* the palettes' peak offsets of a shade colour's channels from the Gouraud neutral 16 (of 31): the move glow and the attack glow (the
- * mock-ups' values, Work/analysis/mockups_2026-11-15/scripts/make_colours.py); 1 blue / orange, 2 white / red, 3 white / dark */
-#if OPT_COLOUR_BLIND_PALETTE == 1
-#define CB_MOVE_R 1
-#define CB_MOVE_G 6
-#define CB_MOVE_B 15
-#define CB_REACH_R 15
-#define CB_REACH_G 7
-#define CB_REACH_B (-5)
-#elif OPT_COLOUR_BLIND_PALETTE == 2
-#define CB_MOVE_R 12
-#define CB_MOVE_G 12
-#define CB_MOVE_B 12
-#define CB_REACH_R 15
-#define CB_REACH_G (-3)
-#define CB_REACH_B (-3)
-#else
-#define CB_MOVE_R 12
-#define CB_MOVE_G 12
-#define CB_MOVE_B 12
-#define CB_REACH_R (-7)
-#define CB_REACH_G (-7)
-#define CB_REACH_B (-4)
-#endif
-/* one channel: 16 + the peak offset P scaled by LV over its peak (RECIP = 65536 / peak, rounded), held to 0-31 */
-#define CB_RAW(P, LV, RECIP) (16 + (((P) * (s32)(LV) * (RECIP) + 32768) >> 16))
-#define CB_LEVEL(P, LV, RECIP) (CB_RAW(P, LV, RECIP) < 0 ? 0 : CB_RAW(P, LV, RECIP) > 31 ? 31 : CB_RAW(P, LV, RECIP))
-#endif
 
 ORIG(0x06046920) void x006_map_colours(void)
 {
@@ -1630,6 +1609,9 @@ ORIG(0x06046920) void x006_map_colours(void)
     u16 *d;
 #if OPT_MAGIC_RANGE_DISPLAY
     u16 shade_rgb[30];                             /* SHADE_RGB: 0-9 move, 10-19 attack, 20-29 the spell ring */
+#endif
+#if OPT_COLOUR_BLIND_PALETTE
+    const u16 *cb;
 #endif
     st = (s8)MEM8(0x060489DC);
     if (st != 0 || MEM8(0x060489A9) == 1) {
@@ -1691,6 +1673,9 @@ ORIG(0x06046920) void x006_map_colours(void)
             lv2[k] = MEM8(0x06048680 + k);
     }
     MEM16(PULSE_LEVEL) = ((s8 *)WAVE)[MEMS16(PULSE)];
+#if OPT_COLOUR_BLIND_PALETTE
+    cb = MEM32(CB_STATE) == CB_SHOW ? (const u16 *)CB_RGB : 0;   /* a picked unit's range: CB_RGB's colours (magic_range.h) */
+#endif
     for (k = 0; k <= MR_SHADE_LAST; k++) {
         if (k <= 9) {
             if (lv[k] < 0) {
@@ -1698,23 +1683,24 @@ ORIG(0x06046920) void x006_map_colours(void)
                 continue;
             }
 #if OPT_COLOUR_BLIND_PALETTE
-            /* OPT_COLOUR_BLIND_PALETTE: the move glow in the palette's colour (flag 0x158's red one replaced too): its peak offsets scaled by
-             * the level over 12 (the highest level any shade holds) */
-            r = CB_LEVEL(CB_MOVE_R, lv[k], 5461);
-            g = CB_LEVEL(CB_MOVE_G, lv[k], 5461);
-            b = CB_LEVEL(CB_MOVE_B, lv[k], 5461);
-            SHADE_RGB[k] = (b << 10) | (g << 5) | r;
-#else
-            c = (s16)(lv[k] + 16);
-            if (c > 31)
-                c = 31;
-            else if (c < 0)
-                c = 0;
-            if (x002_flag(0x158))
-                SHADE_RGB[k] = (((c >> 1) & 31) << 10) | (((c >> 1) & 31) << 5) | (c & 31);
+            /* OPT_COLOUR_BLIND_PALETTE (23 Nov 2026, the user, playtest P5): a picked unit's range (CB_SHOW) has the move glow in the
+             * palette's colour for the level (CB_RGB 0-15, which X007 made: the level is 12 at most here), flag 0x158's red one
+             * replaced too; any other range (the turn unit's) the original glow */
+            if (cb)
+                SHADE_RGB[k] = cb[lv[k]];
             else
-                SHADE_RGB[k] = ((c & 31) << 10) | ((c & 31) << 5) | (c & 31);
 #endif
+            {
+                c = (s16)(lv[k] + 16);
+                if (c > 31)
+                    c = 31;
+                else if (c < 0)
+                    c = 0;
+                if (x002_flag(0x158))
+                    SHADE_RGB[k] = (((c >> 1) & 31) << 10) | (((c >> 1) & 31) << 5) | (c & 31);
+                else
+                    SHADE_RGB[k] = ((c & 31) << 10) | ((c & 31) << 5) | (c & 31);
+            }
             if (k == 4)
                 MEM16(0x060489E8) = SHADE_RGB[4];
 #if OPT_MAGIC_RANGE_DISPLAY
@@ -1730,13 +1716,13 @@ ORIG(0x06046920) void x006_map_colours(void)
                 continue;
             }
 #if OPT_COLOUR_BLIND_PALETTE
-            /* OPT_COLOUR_BLIND_PALETTE: the attack glow in the palette's colour, its peak offsets scaled by the second level (held to 15) over 15 */
-            w = lv2[k - 10] > 15 ? 15 : lv2[k - 10];
-            r = CB_LEVEL(CB_REACH_R, w, 4369);
-            g = CB_LEVEL(CB_REACH_G, w, 4369);
-            b = CB_LEVEL(CB_REACH_B, w, 4369);
-            SHADE_RGB[k] = (b << 10) | (g << 5) | r;
-#else
+            /* OPT_COLOUR_BLIND_PALETTE: a picked unit's range (CB_SHOW) has the attack glow in the palette's colour for the second level
+             * (CB_RGB 16-32: 0-16, the level 16 at most here, its colour level 15's); any other range the original glow */
+            if (cb) {
+                SHADE_RGB[k] = cb[16 + lv2[k - 10]];
+                continue;
+            }
+#endif
             r = (s16)(lv[k - 10] + 16);
             if (r > 31)
                 r = 31;
@@ -1750,7 +1736,6 @@ ORIG(0x06046920) void x006_map_colours(void)
                 b = 0;
             g = b - 2;
             SHADE_RGB[k] = ((b & 31) << 10) | ((g & 31) << 5) | (r & 31);
-#endif
         }
     }
     for (i = 0; i <= 63; i++) {
@@ -1818,6 +1803,9 @@ ORIG(0x06046E84) void x006_stream_init(void)
     MEM32(MR_STATE) = 0;                           /* OPT_MAGIC_RANGE_DISPLAY: no spell ring on a new map */
     MEM32(MR_MASKS) = 0;
     MEM32(MR_MASKS + 4) = 0;
+#endif
+#if OPT_COLOUR_BLIND_PALETTE
+    MEM32(CB_STATE) = 0;                           /* OPT_COLOUR_BLIND_PALETTE: no picked unit's range on a new map */
 #endif
     MEM32(0x06048998) = 0x002C0000;
     MEM32(0x060489A0) = 0x002C8000;

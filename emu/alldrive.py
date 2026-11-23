@@ -56,6 +56,17 @@ def _mr_block():
 
 
 MRD_LO, MRD_SIZE, MRD_HI = _mr_block()                  # the bitmap (MRD_SIZE bytes) and the rest of the block: its owner's
+
+
+def _cb_block():
+    """COLOUR_BLIND_PALETTE's scope block (magic_range.h CB_STATE, then CB_RGB, 23 Nov 2026): its owner's writes (X006, X007)"""
+    import re
+    t = open(os.path.join(REPO, 'decomp', 'include', 'magic_range.h'), encoding='utf-8').read()
+    num = lambda n: int(re.search(r'#define\s+' + n + r'\s+(0x[0-9A-Fa-f]+|\d+)', t).group(1), 0)
+    return num('CB_STATE'), num('CB_RGB') + 2 * num('CB_COLOURS')
+
+
+CB_LO, CB_HI = _cb_block()
 # the write watch: the switches' resident blocks above X005's object pool (docs/RAM_SLACK.md's register: the free 192 bytes,
 # the Magic Range Display, the Extended specials and monster list blocks, to 0x060FE208); the Magic Range Display's writes
 # are its owner's, any other write there in an S3 battle is counted (the all-switches image has neither EXTENDED_SPECIALS
@@ -235,6 +246,9 @@ class Run:
                 if MRD_LO <= addr and addr + size <= MRD_HI:
                     self.agg['mrd'] += 1
                     key = f'MRD owner {who}:{pc:08X}'
+                    self.agg['w'][key] = self.agg['w'].get(key, 0) + 1
+                elif CB_LO <= addr and addr + size <= CB_HI:    # the colour-blind scope word: its owner's
+                    key = f'CB owner {who}:{pc:08X}'
                     self.agg['w'][key] = self.agg['w'].get(key, 0) + 1
                 else:
                     self.agg['nviol'] += 1
