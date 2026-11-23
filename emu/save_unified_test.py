@@ -354,7 +354,7 @@ def step_widen(env, cases):
     of the same file (the records moved, monsters 34-59 0, the own items' ids, the depot and deals into the build's
     counts), then the list record of the file (x032_list, S3's switch-on X032: the leader, class, level, members as the
     switch-off X032 lists the original). Two SYNTHETIC files more: an S1 and an S2 save with one of every item id 1-255 in
-    the depot and deals, and an S1 save of another size (refused: su_refused 0x060C5880)"""
+    the depot and deals, and an S1 save of another size (refused: su_refused 0x060C2E60)"""
     bad = 0
     x002 = open(env.widen_x002, 'rb').read()
     x039 = open(os.path.join(env.widen_on, 'X039.BIN'), 'rb').read()
@@ -421,10 +421,205 @@ def step_widen(env, cases):
         d = bytearray(d); struct.pack_into('>I', d, 0, len(d) - 8)
         R = F.Runner(STATE, 0x060C0100, len(x039), [])
         R.loads.append((BUF, bytes(d)))
-        r = R.run(x039, 0x060C5880, (BUF,), steps=1_000_000)
+        r = R.run(x039, 0x060C2E60, (BUF,), steps=1_000_000)
         ok = r[0] == ('ret', want)
         bad += not ok
         print(f'  widen refused {label}: {r[0]} ({"OK" if ok else "want " + str(want)})')
+    return bad
+
+
+def completes():
+    """the user's real COMPLETE saves (+0x10B set), one per scenario digit (the first found): {digit: (name, data)}"""
+    paths = sorted(glob.glob(os.path.join(WORK, 'saves', '*')) + glob.glob(os.path.join(WORK, 'incoming', 'saves_2026-11-02', '*')))
+    out = {}
+    for p in paths:
+        try: fs = U.bram_files(open(p, 'rb').read())
+        except Exception: continue
+        for f in fs:
+            d = f['data']
+            if not f['name'].startswith('SFORCE3') or not d[0x10B]: continue
+            dg = d[11] >> 4
+            if dg in U.ORIG_SIZE and len(d) == U.ORIG_SIZE[dg] and dg not in out: out[dg] = (os.path.basename(p) + ':' + f['name'], d)
+    return out
+
+
+def nibble_set(d, c, v):
+    d = bytearray(d); o = 0x1AC + (c >> 1)
+    d[o] = (d[o] & 0x0F) | (v << 4) if c & 1 else (d[o] & 0xF0) | v
+    return bytes(d)
+
+
+def char_diffs(got, want, cs=range(60)):
+    """{offset: [characters]} of the records' differing bytes"""
+    dif = {}
+    for c in cs:
+        for o in range(0xB0):
+            if got[c * 0xB0 + o] != want[c * 0xB0 + o]: dif.setdefault(o, []).append(c)
+    return dif
+
+
+def step_carry(env, cases):
+    """stage d, the carry-over as unity (SAVE_FORMAT.md 11.2, 11.3; save_unified.h su_carry, su_import), in sh2emu with
+    the switch-on X002, X032, X039 (no scenario banks: no item ids change) and the user's real COMPLETE saves:
+      carry  (X032's fm_do k 9: S3's X1DREAM, the PD) each real COMPLETE save (S1, S2 with its S1 import, S3), as the
+             original file and as the unified file a Standalone writes for that game (the S1/S2 file widened, packed),
+             through su_carry (0x060C37C8): RAM against the switch-off X002's export 32 on the original file;
+      import (fm_do k 0: S2's new game taking S1's) the real S1 COMPLETE save, original and unified, through su_import
+             (0x060C1BF0): records 0-20 the file's, 21-59 the new game's, the rest the file's;
+      unity  (SYNTHETIC: the unified S1 file with character 45 in force 1) su_carry and su_import take 45's record (and
+             su_carry its force nibble), which the originals' ranges leave out.
+    The new game's state before each: an S3 save's regions planted (SYNTHETIC: the state the new game leaves stands in).
+    Expected differences in the records, as in the load step: the names of all but the heroes (the state's text) and
+    the recompute's bytes of the carried characters (the original copies them as saved; su_rebuild recomputes, the
+    S3 rule of 11 Nov 2026)"""
+    bad = 0
+    base = cases[0][1]
+    other = cases[-1][1][U.CHARS_AT:U.CHARS_AT + 60 * U.REC]   # the S1 game's records of S3's characters (another save's)
+    comp = completes()
+    def planted_runner(mod, which):
+        R, m = env.runner(mod, 0x060C0100 if mod == 'X039' else 0x0602A000, which)
+        for ram, off, n in REGIONS:
+            R.loads.append((ram, base[off:off + n]))
+        return R, m
+    def ram_regions(r):
+        mem = r[1][0]
+        return {ram: final(mem, {ram + i: base[off + i] for i in range(n)}, ram, n) for ram, off, n in REGIONS}
+    def compare(label, got, want, carried, s1_medion=False, s1_item0=False):
+        out = []
+        for ram, off, n in REGIONS:
+            g, w = got[ram], want[ram]
+            if ram == CHARS:
+                dif = char_diffs(g, w)
+                names = {o: v for o, v in dif.items() if o < 15 and not set(v) & {0, 7, 20}}
+                rec = {o: v for o, v in dif.items() if o in U.RECOMPUTE and set(v) <= set(carried)}
+                # S1_MEDION: an original S1 file's character 20 (Medion's record on the S1 disc, never in S1's force) has
+                # class-row bytes of S1's own; the unified file rebuilds them from the build's row for him (which the
+                # Standalone S1's own games have: its X033 keeps S3's rows)
+                med = {o: v for o, v in dif.items() if s1_medion and v == [20] and (0x19 <= o < 0x24 or 0x4E <= o < 0x62)}
+                if med: out.append(f'(S1 character 20\'s class-row bytes: {len(med)})')
+                other_ = {o: v for o, v in dif.items() if o not in names and o not in rec and o not in med}
+                if other_: out.append('records: ' + ', '.join(f'+{o:#x} chars {v[:6]}' for o, v in sorted(other_.items())))
+                if rec: out.append('(recompute: ' + ', '.join(f'+{o:#x} {len(v)}' for o, v in sorted(rec.items())) + ')')
+                if names: out.append(f'(names of {len(set(c for v in names.values() for c in v))} non-heroes: the text)')
+            elif g != w:
+                dif = [i for i in range(n) if g[i] != w[i]]
+                if s1_item0 and ram in (0x060311A0, 0x06030DF0) and dif == [0] and g[0] == 0:
+                    # an S1 file's byte 0 (the count of item 0, "no item": 10 in four of the user's late S1 saves) has no
+                    # place in the build's counts, so a unified file's carries 0
+                    out.append(f'({hex(ram)}: item 0\'s byte, {w[0]} in the S1 file)')
+                else:
+                    out.append(f'{hex(ram)}: {len(dif)} bytes differ (first +{dif[0]:#x})')
+        fails = [x for x in out if not x.startswith('(')]
+        print(f'  {label}: {"OK" if not fails else "DIFFERENT"} ' + '; '.join(out))
+        return 1 if fails else 0
+    rare = U.rare_index(open(os.path.join(WORK, 'S3', 'X002.BIN'), 'rb').read())
+    def unified_of(d):
+        """the unified file a Standalone writes for the game of an original file: an S1 / S2 file widened (its depot and
+        deals into the build's counts, no item ids changed: no scenario banks here), packed"""
+        dg = d[11] >> 4
+        return U.pack(U.widen(d, other, rare, {}) if dg < 3 else d)
+    for dg in sorted(comp):
+        name, d = comp[dg]
+        R, m = planted_runner('X002', 'off')
+        R.loads.append((BUF, d))
+        ref = R.run(m, 0x0602A180, (BUF,), steps=20_000_000)
+        want = ram_regions(ref)
+        carried = range(60) if dg == 3 else range(21) if dg == 1 else range(40)
+        for form, data in (('original', d), ('unified', unified_of(d))):
+            R, m = planted_runner('X039', 'on')
+            R.loads.append((BUF, data))
+            x033 = env.x033
+            def load_at(cpu):
+                to, off, n = cpu.r[5], cpu.r[6], cpu.r[7]
+                cpu.write_bytes(to, x033[off:off + n]); cpu.r[0] = 16
+            R.c.stubs[0x06012510] = load_at
+            r = R.run(m, 0x060C37C8, (BUF,), steps=60_000_000)
+            got = ram_regions(r)
+            if r[0][0] != 'ret' or r[0][1] != ref[0][1]:
+                print(f'  carry S{dg} {form} {name}: DIFFERENT result {r[0]} (export 32: {ref[0]})'); bad += 1; continue
+            bad += compare(f'carry S{dg} {form} {name}', got, want, carried, s1_item0=form == 'unified' and dg == 1)
+    # import (k 0): the S1 COMPLETE save into a new game
+    if 1 in comp:
+        name, d = comp[1]
+        want_s3 = bytearray(U.widen(d, base[U.CHARS_AT:U.CHARS_AT + 60 * U.REC], rare, {}))
+        want_s3[0x3AC:0x5AC] = d[0x3AC:0x5AC]       # (a carry-over: the depot and deals a byte per id, as the file has)
+        want = {ram: bytes(want_s3[off:off + n]) for ram, off, n in REGIONS}
+        for form, data in (('original', d), ('unified', unified_of(d))):
+            R, m = planted_runner('X039', 'on')
+            R.loads.append((BUF, data))
+            R.c.stubs[0x06012510] = load_at
+            r = R.run(m, 0x060C1BF0, (BUF,), steps=60_000_000)
+            got = ram_regions(r)
+            got[GS] = got[GS][:0xFD] + bytes(1) + got[GS][0xFE:]
+            w = dict(want); w[GS] = w[GS][:0xFD] + bytes(1) + w[GS][0xFE:]
+            bad += compare(f'import S1 {form} {name}', got, w, range(21), s1_medion=form == 'unified', s1_item0=form == 'unified') if r[0][0] == 'ret' else 1
+    # Continue of a unified S1 / S2 file (su_load): every record as the original file's game has it (widened with the
+    # build's counts), S2's Julian (31) rebuilt from S3's 7's class rows (S3's X033 has no row for 31 with his class)
+    for dg in (1, 2):
+        if dg not in comp: continue
+        name, d = comp[dg]
+        want_s3 = U.widen(d, other, rare, {})
+        want = {ram: want_s3[off:off + n] for ram, off, n in REGIONS}
+        R, m = planted_runner('X039', 'on')
+        R.loads.append((BUF, U.pack(want_s3)))
+        R.c.stubs[0x06012510] = load_at
+        r = R.run(m, HELPER_LOAD, (BUF,), steps=60_000_000)
+        got = ram_regions(r)
+        got[GS] = got[GS][:0xFD] + bytes(1) + got[GS][0xFE:]
+        w = dict(want); w[GS] = w[GS][:0xFD] + bytes(1) + w[GS][0xFE:]
+        bad += compare(f'continue S{dg} unified {name}', got, w, range(21 if dg == 1 else 40), s1_medion=dg == 1) if r[0][0] == 'ret' else 1
+    # the chain, unified throughout: the real S1 COMPLETE save (its unified file) into an S2 new game (su_import), that
+    # game saved as S2 COMPLETE (su_save; SYNTHETIC: word 0xF321, COMPLETE and flag 0x160, the S1 import's mark, set by
+    # hand, as the S2 game was not played to its end), then into an S3 new game (su_carry): S1's characters 0-19 (7 aside,
+    # which S2's Julian 31 replaces) arrive as the S1 COMPLETE file has them
+    if 1 in comp:
+        name, d = comp[1]
+        R, m = planted_runner('X039', 'on')
+        R.loads.append((BUF, unified_of(d)))
+        R.c.stubs[0x06012510] = load_at
+        r1 = R.run(m, 0x060C1BF0, (BUF,), steps=60_000_000)
+        s2 = ram_regions(r1)
+        gs = bytearray(s2[GS]); struct.pack_into('>I', gs, 0, 0xF321); gs[0xFF] = 1
+        fl = bytearray(s2[0x06030FA0]); fl[0x160 >> 3] |= 1
+        s2[GS], s2[0x06030FA0] = bytes(gs), bytes(fl)
+        R, m = env.runner('X039', 0x060C0100, 'on')
+        for ram, off, n in REGIONS: R.loads.append((ram, s2[ram]))
+        r2 = R.run(m, HELPER_SAVE, (BUF,), steps=20_000_000)
+        s2file = final(r2[1][0], {}, BUF, U.BLOCKS_AT)
+        R, m = planted_runner('X039', 'on')
+        R.loads.append((BUF, s2file))
+        R.c.stubs[0x06012510] = load_at
+        r3 = R.run(m, 0x060C37C8, (BUF,), steps=60_000_000)
+        s3 = ram_regions(r3)[CHARS]
+        src = U.widen(d, other, rare, {})[U.CHARS_AT:U.CHARS_AT + 20 * U.REC]
+        cs = [c for c in range(20) if c != 7]
+        dif = {o: v for o, v in char_diffs(s3, src + bytes(40 * U.REC), cs).items()
+               if not (o < 15 and not set(v) & {0, 20}) and o not in U.RECOMPUTE}
+        ok = r1[0][0] == 'ret' and r2[0] == ('ret', 0) and r3[0][0] == 'ret' and s2file[U.MARK_AT:U.MARK_AT + 4] == b'SF3D' and not dif
+        bad += not ok
+        print(f'  chain S1 COMPLETE {name} -> S2 new game -> S2 COMPLETE (SYNTHETIC) -> S3 new game: {"OK" if ok else "DIFFERENT"}: '
+              f'S2 file word {struct.unpack_from(">I", s2file, 8)[0]:#x}, {len(s2file)} bytes; S3 records 0-19 but 7 '
+              + ('as the S1 file has them (names of non-heroes from the text, the recompute\'s bytes aside)' if not dif else
+                 'differ: ' + ', '.join(f'+{o:#x} {v[:6]}' for o, v in sorted(dif.items())[:8])))
+    # unity (SYNTHETIC): character 45 in force 1 in the S1 game
+    if 1 in comp:
+        name, d = comp[1]
+        s3 = nibble_set(U.widen(d, other, rare, {}), 45, 1)
+        u = U.pack(s3)
+        for label, entry in (('carry', 0x060C37C8), ('import', 0x060C1BF0)):
+            R, m = planted_runner('X039', 'on')
+            R.loads.append((BUF, u))
+            R.c.stubs[0x06012510] = load_at
+            r = R.run(m, entry, (BUF,), steps=60_000_000)
+            got = ram_regions(r)
+            rec = got[CHARS][45 * 0xB0:46 * 0xB0]
+            src = s3[U.CHARS_AT + 45 * 0xB0:U.CHARS_AT + 46 * 0xB0]
+            dif = [o for o in range(0xB0) if rec[o] != src[o] and o >= 15 and o not in U.RECOMPUTE]
+            nib = got[0x06030FA0][22] >> 4
+            ok = r[0][0] == 'ret' and not dif and nib == 1
+            bad += not ok
+            print(f'  unity {label} (SYNTHETIC: character 45 in force 1 in the S1 game): {"OK" if ok else "DIFFERENT"}: '
+                  f'record 45 {"the file's" if not dif else "differs at " + str([hex(o) for o in dif[:6]])}, its nibble {nib}')
     return bad
 
 
@@ -449,7 +644,7 @@ def main():
     for s in a.steps:
         print(f'[{s}]')
         bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write, 'sum': step_sum, 'names': step_names,
-                'widen': step_widen}[s](env, cases)
+                'widen': step_widen, 'carry': step_carry}[s](env, cases)
     print('PASS' if not bad else f'FAIL ({bad})')
     return 1 if bad else 0
 

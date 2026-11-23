@@ -3407,6 +3407,26 @@ and completed records" above.
 - **Record +0x52 (the AI class) of a character changes nothing (23 Nov 2026).** Its one reader, `x012_ai_choose`
   (0x06077DA8), forces class 0 for unit ids up to 127; set-class writes the row's value and every battle's deployment
   (`x012_deploy_members`, 0x06074CD0) zeroes it, so saves hold either.
+- **The game state's word at power-on (23 Nov 2026).** X001 runs a new game (X002 export 10, X033 export 0) before
+  `x002_main`, so at the title the game state's +0 is the X033 of the disc's own: S3's 0xF331 even on an image whose
+  scenario layer then boots into the S1 or S2 bank (the layer and its X033 swap load inside `x002_main`). X032 takes the
+  scenario digit from that word (`x032_load_menu` 0x0608A1F0, `x032_save_menu`, export 24; and `x002_main` passes it to
+  export 14, the boot's room check), so a Standalone S1 listed S3's files after a power cycle and began a new game (traced
+  on the unified S1 image: digit 3, files 0; with +0 written 0xF310 at the bank's title the record loads). With
+  `SAVE_UNIFIED` the layer's `bank_reset` writes the boot bank's own word (`BANK_BOOT_WORD`, `banks_build.py layer`).
+- **The item counts of S1 and S2 (23 Nov 2026).** The depot (+0x3AC of a save) and the deals (+0x4AC) of S1 and S2
+  hold a byte per item id 0-255 (counts up to 99; their item rows have no rare flag 0x80); S3's hold a nibble per id
+  (items 0-299 in bytes 0-149) and a byte from 150 for its 22 rare items (0x54-0x67, 0xF3, 0x11E: `x002_rare_init`). The
+  user's saves show it: S1 bytes 101-103 (Large Mithril, Small Mithril, Dark Matter) 20, 11, 4; S2's 21, 9, 3. S3's
+  export 32 copies an S1 or S2 save's tables as they are, and S3's X1DREAM 0x06060584 (and S2's 0x0605F84C, after its
+  own whole load of the S1 file) reads them a byte per item and clears them: the carry table's items to flags, the rest
+  sold. *To check:* both read item k's count from byte k - 1 (the pointers start at the table and item 1 is the first),
+  which would shift every carried count onto the next item id; and four late S1 saves hold 10 at byte 0 (item 0).
+- **The class rows and S2's numbering (23 Nov 2026).** S3's X033 has class rows (character, class) for S3's
+  numbering; S2 numbers Julian 31 (S3: 7) and S3's rows have none for 31 with his class 0x20 (S3's 31 is another
+  character), so a record of S2's Julian can't be rebuilt from row (31, 0x20): row (7, 0x20) gives his bytes exactly
+  (+0x19-+0x23, +0x4E-+0x61, all 124 of the user's S2 saves). S1's character 20 (Medion's record on the S1 disc) has
+  class-row bytes of S1's own, not those of S3's row (20, 0) (all 108 S1 saves).
 
 ## The shops, X023 (code, from the decomp, 30 Oct 2026; `decomp/s3/x023.c`)
 
