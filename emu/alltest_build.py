@@ -48,6 +48,7 @@ def main():
     mode, out = args[0], os.path.abspath(args[1])
     os.makedirs(out, exist_ok=True)
     sw = {'all': ALL, 'base': [], 'definitive': DEF}[mode]
+    sw = sw + [x for x in os.environ.get('ALLTEST_EXTRA', '').split(',') if x and x not in sw]   # (23 Nov 2026: a switch under test)
     name = {'all': 'on', 'base': 'off', 'definitive': 'definitive'}[mode]
     work, prefix = os.path.join(out, 'build_' + mode), os.path.join(out, 'alltest_' + name)
     open(os.path.join(out, f'switches_{mode}.txt'), 'w').write('\n'.join(sw) + '\n')
