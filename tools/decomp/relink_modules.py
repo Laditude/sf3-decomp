@@ -230,7 +230,7 @@ def c_numbers():
 
 def helper_pins(x):
     """the module's HELPER() functions that C outside the module's own sources names by address: magic_range.h's
-    x012_spell_ring 0x06076CCC (X007) and x012_ring_shade 0x06075218 (X006), turn_strip.h's x039_ts_show, x039_ts_select
+    x012_spell_ring 0x06077790 (X007) and x012_ring_shade 0x060793B0 (X006), turn_strip.h's x039_ts_show, x039_ts_select
     and x039_ts_step (X007; X012's until 23 Nov 2026) and x012_ts_open, x012_ts_head (X039), FIRST_PERSON's x003_fp_sky and x003_fp_kind (X006) and x006_fp_ceiling (X003). The callers
     are other builds, which this relink doesn't rewrite, so such a helper keeps its address (its C fits there: the
     packed build put it in its host's dead tail). The reference scan can't list them (the option-off packed build has

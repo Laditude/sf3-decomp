@@ -697,8 +697,8 @@
 #endif
 
 /* X007 0x06058EB8 (x007_map_look), X006 0x060463B8 (x006_request_refresh), 0x06046E84 (x006_stream_init), 0x06046920
- * (x006_map_colours), 0x0604796C (x006_view_attrs), and five HELPERs in dead tails of X012's slots (x012_spell_ring 0x06076CCC,
- * x012_ring_mark 0x06072638, x012_ring_colours 0x06078A38, x012_ring_shade 0x06075218, x012_ring_counts 0x06079848;
+ * (x006_map_colours), 0x0604796C (x006_view_attrs), and five HELPERs in dead tails of X012's slots (x012_spell_ring 0x06077790,
+ * x012_ring_mark 0x06078660, x012_ring_colours 0x06078A70, x012_ring_shade 0x060793B0, x012_ring_counts 0x06079848;
  * decomp/include/magic_range.h): the Magic Range Display. In the free cursor's C display (the move range and attack reach of a
  * unit), the reach of the unit's damage spells (spell kind 0, the levels its MP pays for, the farthest of them, at most 3 as
  * weapons) round every move cell, on the cells the move and attack range leave free, in a third colour: orange (peak +14 / +10 / +7

@@ -50,7 +50,7 @@
 
 /* the two X012 helpers X006's frame runs while the ring is shown (x012.c's HELPER() marks; named here by number, so the
  * S1 / S2 relink keeps both at these addresses) and how many words of each the key reads */
-#define MR_SHADE_AT         0x06075218     /* x012_ring_shade (in x012_deploy_monsters' slot) */
+#define MR_SHADE_AT         0x060793B0     /* x012_ring_shade (in x012_ai_magic's slot; x012_deploy_monsters' 0x06075218 until 23 Nov 2026) */
 #define MR_COUNTS_AT        0x06079848     /* x012_ring_counts (in x012_ai_item's slot), which x012_ring_shade calls */
 #define MR_SIG_WORDS        8
 
@@ -119,7 +119,7 @@
 
 /* X012's helpers, for X007 and X006 (x012.c, which defines MAGIC_RANGE_X012, has them as functions) */
 #ifndef MAGIC_RANGE_X012
-#define x012_spell_ring     CALLF(0x06076CCC, void, (s32, u32, u32))   /* (unit, range map, attribute map) */
+#define x012_spell_ring     CALLF(0x06077790, void, (s32, u32, u32))   /* (unit, range map, attribute map) */
 #define x012_ring_shade     CALLF(MR_SHADE_AT, s32, (void))            /* x006_shade_tiles' step (0x0604898C) with kind 3 */
 #endif
 
