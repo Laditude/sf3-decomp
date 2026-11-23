@@ -311,6 +311,10 @@ causes issues in PD" (`FIX_TEXT_LAYER_ROWS`, catalog `pd-text-layer-rows`).
 
 Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXES.md` §9.
 
+- **23 Nov 2026, carried items shifted by one** (in chat; the original's X1DREAM reads item k's carried count from
+  byte k-1 when S2 or S3 imports a finished game): "Carried item counts - That should be a named bugfix if it's germane
+  to the original." So: a named bug fix in the catalog (off in Base, on in the Definitive builds).
+
 - **23 Nov 2026, the file menu's list with more than 20 files** (round 22; cap the list at the room there is): "1 go
   with recommendation". A bug fix, part of the save design's build.
 - **20 Nov 2026, the Saraband Prison fix's message** (question: approve the draft "Items that couldn't be carried /
