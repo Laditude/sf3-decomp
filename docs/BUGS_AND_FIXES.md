@@ -436,3 +436,7 @@ facts they rest on (the facts stay there). Grouped by option.
   unconditional calls of 1ST's debug prints (each tests the byte itself).
 - The Test Play tab's test copy (testplay.py) needs the debug code: for an image whose build record has `STRIP_DEBUG` it
   says to turn the Tweak on and makes no copy.
+
+### Carried item counts shifted by one (original bug, found 23 Nov 2026; not fixed)
+
+S3's X1DREAM 0x06060584 (and S2's 0x0605F84C) turn an imported save's depot and deals counts into carry-table flags or gold. The original starts its item id at 1 but its two table pointers (X002 words 0x0602A390, 0x0602A39C: the depot and the deals) at byte 0, one byte per item and both advanced by one per item, so item k takes byte k - 1. Our C reads the same (funcdiff-verified), so this is the original's. An S1 or S2 save keeps a byte per item id (S3's own tables are nibbles), so a player who imports one sees every carried count land on the next item id: the 20 Large Mithril (id 101) become Small Mithril's (102), the carry table's items get the wrong flags, the rest are sold at the wrong item's price (the gold in flag bytes 0x6C0-0x6D8 is wrong too). Byte 0 (item 0, 10 in four late S1 saves) goes to item 1, and item 255 is never read. An S3 save's nibble tables are read as bytes by the same code. Fixing it (pointers at table + 1, or the id from 0) changes the new game's gold and flags: the user's decision. ENGINE_NOTES.md, "The item counts of S1 and S2".

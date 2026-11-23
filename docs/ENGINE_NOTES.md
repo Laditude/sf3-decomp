@@ -3450,8 +3450,13 @@ and completed records" above.
   user's saves show it: S1 bytes 101-103 (Large Mithril, Small Mithril, Dark Matter) 20, 11, 4; S2's 21, 9, 3. S3's
   export 32 copies an S1 or S2 save's tables as they are, and S3's X1DREAM 0x06060584 (and S2's 0x0605F84C, after its
   own whole load of the S1 file) reads them a byte per item and clears them: the carry table's items to flags, the rest
-  sold. *To check:* both read item k's count from byte k - 1 (the pointers start at the table and item 1 is the first),
-  which would shift every carried count onto the next item id; and four late S1 saves hold 10 at byte 0 (item 0).
+  sold. **Checked, 23 Nov 2026, in the original bytes (S3JP X1DREAM 0x06060584, S2 0x0605F84C): the original does it.**
+  Both set r11 / the id to 1 and take the two table pointers straight from X002's words 0x0602A390 and 0x0602A39C (S3:
+  depot 0x060311A0 and deals 0x06030DF0; S2: 0x06030870 and 0x060304C0 - the tables' first bytes), read `mov.b @rN` (byte 0 for
+  item 1, `x002_item_data(1)` for its price) and advance both pointers by one per item to id 254 (the loop ends at
+  id 0xFF): item k's count is byte k - 1, our C (`sc_dream_06060584`, `f_0605F84C`) reads exactly so (funcdiff-verified),
+  so it is not a parity bug. Item 0's byte (four late S1 saves hold 10 there) is never read, and byte 254 (item 255) is
+  read by no item. See BUGS_AND_FIXES.md, "Carried item counts shifted by one"; not fixed (the user's decision).
 - **The class rows and S2's numbering (23 Nov 2026).** S3's X033 has class rows (character, class) for S3's
   numbering; S2 numbers Julian 31 (S3: 7) and S3's rows have none for 31 with his class 0x20 (S3's 31 is another
   character), so a record of S2's Julian can't be rebuilt from row (31, 0x20): row (7, 0x20) gives his bytes exactly
