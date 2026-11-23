@@ -152,9 +152,9 @@ def main():
                         if clips[s_] not in seen: seen[clips[s_]] = len(scenes)
                 if phase == 0 and 0x30 in seen: phase = 1
                 if phase == 1 and 0x80 in seen: phase = 2
-        if c and cur is not None and cur.get('watched') and f - start in (60, 240):
+        if cur is not None and cur.get('watched') and f - start in (60, 240):
             h.screenshot(os.path.join(a.out, f'scene{len(scenes)}_{f - start}.png'))
-        if c and cur is not None and cur.get('watched') and f - start == 120:
+        if cur is not None and cur.get('watched') and f - start == 120:
             p = os.path.join(a.out, f'scene{len(scenes)}_120.state')
             h.save_state(p)
             n, tex, pr = check_vdp1(vdp1_commands(p))
@@ -168,6 +168,9 @@ def main():
                 fault = (f, pc); break
         if want and all(k in seen for k in want) and not c and idle > 120: break
     h.screenshot(os.path.join(a.out, 'end.png')); h.save_state(os.path.join(a.out, 'end.state'))
+    # (23 Nov 2026) a watched scene must have had its VDP1 check (the first runs took it while X014's load state machine
+    # was busy only: a quick load skipped it)
+    problems += [f'scene {k + 1}: no VDP1 check' for k, s in enumerate(scenes) if s.get('watched') and 'vdp1' not in s]
     ok = not fault and all(k in seen for k in want) and not problems
     line = (f'{"PASS" if ok else "FAIL"} ' + (f'battle {a.battle} (SYNTHETIC entry and phases)' if not a.in_battle else
                                                'the battle of the base state (SYNTHETIC phases)')
