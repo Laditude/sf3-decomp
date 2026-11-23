@@ -3384,6 +3384,21 @@ and completed records" above.
   the column with the grid's row-major formula, so a member whose tier differs from that one's shows the wrong face
   stage (BUGS_AND_FIXES, candidate). The device check for a new game (0x0608B498 kind 0) sizes scenario 0's save
   instead of scenario 1's, so scenario 1 gets size 0; harmless in S3.
+- **The directory read and its table (23 Nov 2026; `FIX_SAVE_DIR_ROOM`).** BUP_Dir (+28) takes the table's size in
+  36-byte entries; with more matching files than that it fills the table and returns minus the count. `x032_list`
+  asks for 99 into `DIR` (0x06096BBC), which has 720 bytes (20 entries) before `NEW_NAME`, and negates the count, so its
+  loop reads every counted entry, past the table too.
+- **Blocks (23 Nov 2026).** The internal memory's count for a file of n bytes is (n + 30) / 58 rounded up (a 30-byte
+  entry in the first block, a 2-byte block number per block, 60 bytes a block after its 4-byte head; `tools/bram.py`):
+  S1's save 224 blocks, S2's 281, S3's 421. The blocks message (0x0608B5C0 number 9) says 203, 255 and 381: short.
+- **What's resident with X032 (23 Nov 2026).** X039 (the PCM library, 0x060C0100) is loaded by `x002_main` in the same
+  queue as X032, before X032's export 11 and before any scene, and nothing writes it afterwards through the title, the
+  file menu (S3's Gabriel's room, the Standalones' X1DREAM) and a new game (states `sc1_end`, `sc163_end`; a write watch
+  on the Standalone S1 from power-on: `SAVE_FORMAT.md` §11.5.1). So code or data in X039's free tail is there whenever
+  X032 runs (the unified save's helpers are, `save_unified.h`).
+- **Record +0x52 (the AI class) of a character changes nothing (23 Nov 2026).** Its one reader, `x012_ai_choose`
+  (0x06077DA8), forces class 0 for unit ids up to 127; set-class writes the row's value and every battle's deployment
+  (`x012_deploy_members`, 0x06074CD0) zeroes it, so saves hold either.
 
 ## The shops, X023 (code, from the decomp, 30 Oct 2026; `decomp/s3/x023.c`)
 
