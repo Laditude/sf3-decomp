@@ -594,10 +594,21 @@ ORIG(0x06088D90) void x018_items(void)
 #define BANK_ALL            0
 #endif
 #define DBG_BANKS           (OPT_SCENARIO_BANKS && BANK_ALL && !OPT_STRIP_DEBUG)
-static const u16 dbg_rows[3] = { 169, 173, 206 };
-static const u32 dbg_word[3] = { 0xF331, 0xF310, 0xF321 };
-static const char *const dbg_bank[3] = { "Scenario 3", "Scenario 1", "Scenario 2" };
-static const char *const dbg_row[3] = { "S3 row", "S1 row", "S2 row" };
+#define DBG_ROWS(b)         ((b) == 0 ? 169 : (b) == 1 ? 173 : 206)
+#define DBG_WORD(b)         ((b) == 0 ? 0xF331 : (b) == 1 ? 0xF310 : 0xF321)
+/* the labels as words in the code (a hybrid module has no data of its own outside its functions): "S1 row", and
+ * "Scenario 1" for the scenario row, written into a buffer on the stack */
+static inline __attribute__((always_inline)) void dbg_label(u32 *t, s32 bank, s32 which)
+{
+    if (which) {
+        t[0] = 0x5363656E;                                  /* "Scen" */
+        t[1] = 0x6172696F;                                  /* "ario" */
+        t[2] = 0x20300000 + ((bank ? bank : 3) << 16);      /* " n" */
+    } else {
+        t[0] = 0x53302072 + (bank << 16);                   /* "Sn r" */
+        t[1] = 0x6F770000;                                  /* "ow" */
+    }
+}
 
 /* export 5, the scene select (debug "Scn"): the scene (game state +16: right and left by 1 up to 0xA8, R and L by 5;
  * its names, messages 0x2B3 + n and 0x20A + n) and an entry (+18, unbounded); up or down switches the row. A or C
@@ -607,11 +618,12 @@ ORIG(0x06088FE0) void x018_scenes(void)
     u32 win, cursor;
     s32 old = *(s16 *)(GS + 16), scene = old, sub = 0, col = 0, flags = 1, k;
     s32 bank = 0, cur = 0, last = 0xA8, banks = DBG_BANKS && BANK_LAYER_READY;
+    u32 label[3];
 
     if (banks) {
         bank = cur = BANK_ACTIVE;
         if ((u32)bank > 2) bank = cur = 0;
-        last = dbg_rows[bank] - 1;
+        last = DBG_ROWS(bank) - 1;
     }
     win = x003_export2(0xA0, 120, 0xF0, banks ? 48 : 32, 0);
     if (!win) return;
@@ -625,14 +637,18 @@ ORIG(0x06088FE0) void x018_scenes(void)
             x003_export6(win);
             x003_style_reset();
             if (banks && bank) {
-                x003_string((u32)dbg_row[bank], win, 8, 2);
+                dbg_label(label, bank, 0);
+                x003_string((u32)label, win, 8, 2);
                 x003_number(scene, 3, win, 64, 2);
             } else {
                 x003_text_at(scene + 0x2B3, win, 8, 2);
                 x003_text_at(scene + BANK_PLACE_MSG, win, 88, 2);
             }
             x003_number(sub, 2, win, 8, 18);
-            if (banks) x003_string((u32)dbg_bank[bank], win, 8, 34);
+            if (banks) {
+                dbg_label(label, bank, 1);
+                x003_string((u32)label, win, 8, 34);
+            }
             x003_export33(cursor, 4, col * 16 + 2, 6);
             *(s16 *)(GS + 16) = scene;
         }
@@ -645,8 +661,8 @@ ORIG(0x06088FE0) void x018_scenes(void)
         }
         if (k & 0x0600) {
             if (banks && bank != cur) {            /* into the other bank (its directory, tables and builds) */
-                MEM32(GS) = dbg_word[bank];
-                bank_after_load(0, dbg_word[bank]);
+                MEM32(GS) = DBG_WORD(bank);
+                bank_after_load(0, DBG_WORD(bank));
             }
             *(s16 *)(GS + 16) = scene;
             *(s16 *)(GS + 18) = sub;
@@ -656,7 +672,7 @@ ORIG(0x06088FE0) void x018_scenes(void)
         if (k & 0x8000) {
             if (banks && col == 2) {
                 bank = bank == 2 ? 0 : bank + 1;
-                last = dbg_rows[bank] - 1;
+                last = DBG_ROWS(bank) - 1;
                 if (scene > last) scene = last;
                 flags = 2;
             } else if (col) {
@@ -670,7 +686,7 @@ ORIG(0x06088FE0) void x018_scenes(void)
         if (PAD_PRESS & 0x4000) {
             if (banks && col == 2) {
                 bank = bank == 0 ? 2 : bank - 1;
-                last = dbg_rows[bank] - 1;
+                last = DBG_ROWS(bank) - 1;
                 if (scene > last) scene = last;
                 flags += 2;
             } else if (col) {
