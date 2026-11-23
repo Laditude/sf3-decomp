@@ -45,6 +45,8 @@
 #define CAMPSEL_ACT_OPTIONS 0x20        /* the engine's configuration menu, then back to the list */
 #define CAMPSEL_ACT_SYNC    0x30        /* the Synchronology: its Gabriel's room (S3's as the placeholder), then S3's flow */
 #define CAMPSEL_ACT_NONE    0x00        /* not built: the entry is shown and refuses */
+/* (the Synchronology's phase 1, banks.h BANK_SYNC) S3's room's new game with CAMPSEL_ACT_SYNC chosen goes to
+ * BANK_CHOICE_SCENE + 4 (0x1F4, x002.c), whose portal in S3's bank file starts the cut (banks_build.py all_s3_bank) */
 
 #define CAMPSEL_MAGIC       0x43534C32  /* 'CSL2' (23 Nov 2026: banners; 'CSL1' had none) */
 #define CAMPSEL_ENTRIES     8

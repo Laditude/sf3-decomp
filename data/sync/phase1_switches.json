@@ -1,0 +1,717 @@
+{
+ "format": 1,
+ "about": "The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono screenplay; docs/SYNC_BATTLES.md \"Phase 1\"). Each switch: the move in bank_out (from -> to, \"any\": any move out of from) that goes to bank_into instead, at its resume point or its first entry (target \"new game\", at its new game's scene and entry); after: the switch (seq + 1) that must have fired first; phase2 / phase3: a cut the later phases make inside that scene or battle",
+ "start": {
+  "bank": 2,
+  "scenario": "S2",
+  "scene": 46,
+  "entry": 1
+ },
+ "first": {
+  "S1": {
+   "bank": 1,
+   "scene": 38,
+   "entry": 1
+  },
+  "S2": {
+   "bank": 2,
+   "scene": 46,
+   "entry": 1
+  },
+  "S3": {
+   "bank": 0,
+   "scene": 43,
+   "entry": 4
+  }
+ },
+ "shared_flags": [
+  "0x405",
+  "0x412",
+  "0x413",
+  "0x420",
+  "0x421",
+  "0x422",
+  "0x423",
+  "0x424",
+  "0x425",
+  "0x426",
+  "0x427",
+  "0x42A",
+  "0x42E",
+  "0x45E",
+  "0x461",
+  "0x462",
+  "0x463",
+  "0x46D",
+  "0x489",
+  "0x518",
+  "0x52D",
+  "0x81B",
+  "0x831",
+  "0x842",
+  "0x859",
+  "0x889",
+  "0x88A",
+  "0x88B",
+  "0x88C",
+  "0x88D",
+  "0x88E",
+  "0x8DA",
+  "0x8F2",
+  "0x8F3",
+  "0x944"
+ ],
+ "switches": [
+  {
+   "seq": 0,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 47,
+   "to": 48,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "new game",
+   "at": [
+    38,
+    1
+   ],
+   "after": 0
+  },
+  {
+   "seq": 1,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 41,
+   "to": 43,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    48,
+    14
+   ],
+   "after": 1
+  },
+  {
+   "seq": 2,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 48,
+   "to": 49,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    43,
+    1
+   ],
+   "after": 2,
+   "phase2": true
+  },
+  {
+   "seq": 3,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 54,
+   "to": 8,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    49,
+    16
+   ],
+   "after": 3
+  },
+  {
+   "seq": 4,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 51,
+   "to": 49,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    8,
+    1
+   ],
+   "after": 4
+  },
+  {
+   "seq": 5,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 58,
+   "to": 9,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    49,
+    13
+   ],
+   "after": 5
+  },
+  {
+   "seq": 6,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 9,
+   "to": 77,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    9,
+    1
+   ],
+   "after": 6
+  },
+  {
+   "seq": 7,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 102,
+   "to": 12,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    77,
+    1
+   ],
+   "after": 7
+  },
+  {
+   "seq": 8,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 10,
+   "to": 83,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    12,
+    1
+   ],
+   "after": 8,
+   "phase2": true
+  },
+  {
+   "seq": 9,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 12,
+   "to": 70,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    83,
+    1
+   ],
+   "after": 9
+  },
+  {
+   "seq": 10,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 83,
+   "to": 11,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    70,
+    1
+   ],
+   "after": 10,
+   "phase2": true
+  },
+  {
+   "seq": 11,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 13,
+   "to": 71,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    11,
+    1
+   ],
+   "after": 11
+  },
+  {
+   "seq": 12,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 11,
+   "to": 83,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    71,
+    1
+   ],
+   "after": 12
+  },
+  {
+   "seq": 13,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 71,
+   "to": 110,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    83,
+    2
+   ],
+   "after": 13
+  },
+  {
+   "seq": 14,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 97,
+   "to": 13,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    110,
+    1
+   ],
+   "after": 14
+  },
+  {
+   "seq": 15,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 72,
+   "to": 89,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    13,
+    1
+   ],
+   "after": 15
+  },
+  {
+   "seq": 16,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 90,
+   "to": 92,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    89,
+    1
+   ],
+   "after": 16
+  },
+  {
+   "seq": 17,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 17,
+   "to": 92,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    92,
+    0
+   ],
+   "after": 17
+  },
+  {
+   "seq": 18,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 15,
+   "to": 102,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    92,
+    4
+   ],
+   "after": 18
+  },
+  {
+   "seq": 19,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 97,
+   "to": 128,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    102,
+    1
+   ],
+   "after": 19,
+   "phase2": true,
+   "phase3": true
+  },
+  {
+   "seq": 20,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 113,
+   "to": 114,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    128,
+    1
+   ],
+   "after": 20
+  },
+  {
+   "seq": 21,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 21,
+   "to": 130,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    114,
+    0
+   ],
+   "after": 21
+  },
+  {
+   "seq": 22,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 21,
+   "to": 129,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    130,
+    1
+   ],
+   "after": 22
+  },
+  {
+   "seq": 23,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 24,
+   "to": 113,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    129,
+    1
+   ],
+   "after": 23
+  },
+  {
+   "seq": 24,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 134,
+   "to": 136,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    113,
+    1
+   ],
+   "after": 24
+  },
+  {
+   "seq": 25,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 26,
+   "to": 136,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    136,
+    1
+   ],
+   "after": 25
+  },
+  {
+   "seq": 26,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 162,
+   "to": 161,
+   "into": "S3",
+   "bank_into": 0,
+   "target": "new game",
+   "at": [
+    43,
+    4
+   ],
+   "after": 26
+  },
+  {
+   "seq": 27,
+   "out": "S3",
+   "bank_out": 0,
+   "from": 47,
+   "to": 55,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    136,
+    1
+   ],
+   "after": 27
+  },
+  {
+   "seq": 28,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 134,
+   "to": 28,
+   "into": "S3",
+   "bank_into": 0,
+   "target": "resume",
+   "at": [
+    55,
+    4
+   ],
+   "after": 28,
+   "phase2": true
+  },
+  {
+   "seq": 29,
+   "out": "S3",
+   "bank_out": 0,
+   "from": 126,
+   "to": 53,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    161,
+    4
+   ],
+   "after": 29
+  },
+  {
+   "seq": 30,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 156,
+   "to": 160,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    28,
+    1
+   ],
+   "after": 30
+  },
+  {
+   "seq": 31,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 29,
+   "to": 148,
+   "into": "S3",
+   "bank_into": 0,
+   "target": "resume",
+   "at": [
+    53,
+    1
+   ],
+   "after": 31
+  },
+  {
+   "seq": 32,
+   "out": "S3",
+   "bank_out": 0,
+   "from": 129,
+   "to": 56,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    160,
+    5
+   ],
+   "after": 32
+  },
+  {
+   "seq": 33,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 167,
+   "to": 172,
+   "into": "S3",
+   "bank_into": 0,
+   "target": "resume",
+   "at": [
+    56,
+    4
+   ],
+   "after": 33
+  },
+  {
+   "seq": 34,
+   "out": "S3",
+   "bank_out": 0,
+   "from": 131,
+   "to": 70,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    148,
+    1
+   ],
+   "after": 34
+  },
+  {
+   "seq": 35,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 121,
+   "to": 150,
+   "into": "S3",
+   "bank_into": 0,
+   "target": "resume",
+   "at": [
+    70,
+    1
+   ],
+   "after": 35
+  },
+  {
+   "seq": 36,
+   "out": "S3",
+   "bank_out": 0,
+   "from": 135,
+   "to": 65,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    172,
+    3
+   ],
+   "after": 36
+  },
+  {
+   "seq": 37,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 175,
+   "to": "any",
+   "into": "S3",
+   "bank_into": 0,
+   "target": "resume",
+   "at": [
+    65,
+    1
+   ],
+   "after": 37
+  },
+  {
+   "seq": 38,
+   "out": "S3",
+   "bank_out": 0,
+   "from": 137,
+   "to": 71,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    150,
+    3
+   ],
+   "after": 38
+  },
+  {
+   "seq": 39,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 150,
+   "to": 122,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    "any",
+    null
+   ],
+   "after": 39
+  },
+  {
+   "seq": 40,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 179,
+   "to": 184,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    122,
+    1
+   ],
+   "after": 40
+  },
+  {
+   "seq": 41,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 122,
+   "to": 4,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    184,
+    1
+   ],
+   "after": 41
+  },
+  {
+   "seq": 42,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 194,
+   "to": 4,
+   "into": "S3",
+   "bank_into": 0,
+   "target": "resume",
+   "at": [
+    71,
+    4
+   ],
+   "after": 42
+  }
+ ]
+}

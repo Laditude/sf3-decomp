@@ -650,6 +650,13 @@ s32 bank_enter(u32 b, u32 scene, u32 entry)
     return 0;
 }
 
+#if BANK_SYNC
+static void new_game_start(u32 other, u32 keep);
+#else
+/* (one call: bank_new_game's, compiled as one function, as before BANK_SYNC) */
+static inline __attribute__((always_inline)) void new_game_start(u32 other, u32 keep);
+#endif
+
 /* the cut's transitions out of the active bank for the move last -> to (BankTransition) */
 static s32 bank_transition(u32 from, u32 to)
 {
@@ -658,10 +665,20 @@ static s32 bank_transition(u32 from, u32 to)
     BankTransition tr;
     u32 k, b, cur = c->bank, sc, en, f;
     for (k = 0; t && k < bank_block->transitions; k++, t++) {
+#if BANK_SYNC
+        /* (the Synchronology) any move out of `from` for BANK_TR_ANY; only once the switch before it has fired */
+        if (t->from != from || (t->to != to && t->to != BANK_TR_ANY)) continue;
+        if ((f = t->after) && !(c->done[((f - 1) & (BANK_TRANSITIONS - 1)) >> 3] & BIT8(f - 1))) continue;
+#else
         if (t->from != from || t->to != to) continue;
+#endif
         if (c->done[t->done >> 3] & BIT8(t->done & 7)) continue;
         if ((f = t->flag1) && !(FLAGS[((f - 1) & 0xFFF) >> 3] & BIT8((f - 1) & 7))) continue;
+#if BANK_SYNC
+        b = t->bank & ~(BANK_TR_RESUME | BANK_TR_NEW_GAME);
+#else
         b = t->bank & ~BANK_TR_RESUME;
+#endif
         if (b == cur && !(t->bank & BANK_TR_RESUME)) {      /* a detour in the bank */
             c->done[t->done >> 3] |= BIT8(t->done & 7);
             GS_SCENE = t->scene;
@@ -682,6 +699,9 @@ static s32 bank_transition(u32 from, u32 to)
         c->resume[cur].entry = GS_ENTRY;
         if (bank_enter(b, sc, en) < 0) continue;             /* (the old block is back: t still valid) */
         c->done[tr.done >> 3] |= BIT8(tr.done & 7);
+#if BANK_SYNC
+        if (tr.bank & BANK_TR_NEW_GAME) new_game_start(1, 1);   /* the bank's first entry: its new game's start */
+#endif
         if (tr.store_action == BANK_STORE_MERGE) bank_store_merge(tr.store_a, tr.store_b);
         else if (tr.store_action == BANK_STORE_SPLIT) bank_store_split(tr.store_a, 0);
         return 1;
@@ -712,7 +732,14 @@ s32 bank_scene_request(void)
         if ((p->flags & BANK_PORTAL_NEW_GAME) && !bank_armed) continue;
         pt = *p;                                             /* the switch replaces the buffer p points into */
         if (bank_enter(pt.bank, pt.scene, pt.entry) == 0) {
+#if BANK_SYNC
+            /* (the Synchronology) the portal says which game: the cut's (BANK_PORTAL_CUT) or one scenario's (a campaign
+             * of the cut left by a title return must not carry its mode into the next new game) */
+            if (pt.flags & BANK_PORTAL_NEW_GAME) bank_new_game(pt.bank, pt.flags & BANK_PORTAL_CUT ? BANK_MODE_CUT
+                                                               : BANK_MODE_SINGLE, pt.bank != was);
+#else
             if (pt.flags & BANK_PORTAL_NEW_GAME) bank_new_game(pt.bank, bank_campaign.mode, pt.bank != was);
+#endif
             moved = 1;
         }
         break;
@@ -782,14 +809,43 @@ void bank_new_game_arm(void)
  * so X033 is not run again: before, the Standalones' start rows above level 1 had their gains twice too */
 void bank_new_game(u32 b, u32 mode, u32 other)
 {
-    const BankNewGame *ng;
-    u8 *gs = GS, names[60 * NAME_BYTES], *r;
-    u32 k, j, ofs;
     campaign_clear(mode);
     bank_campaign.bank = b;
     bank_campaign.entered = BIT8(b);
     bank_armed = 0;
-    if (bank_load_block(b) < 0 || !bank_block || !(ofs = bank_block->new_game_at)) return;
+    if (bank_load_block(b) < 0) return;
+    new_game_start(other, 0);
+}
+
+#if BANK_SYNC
+#define mem_copy            CALLF(0x06020F08, void, (void *, const void *, u32))   /* 1ST's library: memcpy */
+#define X033_START          0x0607D4E6                          /* X033's start rows (x033.c START_FORCE), 32 bytes */
+#define FRAMES              MEM32(0x060214CC)                   /* 1ST's frame count, the play time */
+#define KEPT_GS             0x120                               /* the game state before the rounds table */
+#endif
+
+/* the active bank's new game (bank_new_game). keep (BANK_SYNC: a switch with BANK_TR_NEW_GAME, the cut's first entry of
+ * a bank; bank_enter has set the bank's first game-state bytes and made its force's store live): the campaign, the game
+ * state (version word, options, play time) and every force kept; X033's start rows only for the characters in no force
+ * (a character another scenario has in its force keeps its record: S1's rows hold Medion, 20); then the bank's members
+ * join its force, its gold, its first scene. X033's export 0 writes the game state, the names and joins five characters
+ * to force 3 (S3's start): put back. The records cleared before X033 (bank_new_game's `other`) are only those of the
+ * characters in no force: the start bank's X033 has given every character a record with HP, which X033's set-class
+ * would take as a promotion */
+#if BANK_SYNC
+static void new_game_start(u32 other, u32 keep)
+#else
+static inline __attribute__((always_inline)) void new_game_start(u32 other, u32 keep)
+#endif
+{
+    const BankNewGame *ng;
+    u8 *gs = GS, names[60 * NAME_BYTES], *r;
+    u32 k, j, ofs;
+#if BANK_SYNC
+    u8 kept[KEPT_GS + FORCE_NIBBLE_BYTES], *e, *o;
+    u32 time = FRAMES;
+#endif
+    if (!bank_block || !(ofs = bank_block->new_game_at)) return;
     if (ofs + sizeof(BankNewGame) > BANK_BUFFER_BYTES) return;        /* (the builder keeps it inside the buffer) */
     ng = (const BankNewGame *)((const u8 *)bank_block + ofs);
     if (ofs + sizeof(BankNewGame) + ng->joins > BANK_BUFFER_BYTES + 1) return;
@@ -797,20 +853,47 @@ void bank_new_game(u32 b, u32 mode, u32 other)
         for (k = 0; k < 60; k++)                             /* the names kept, the records cleared (export 10's clear) */
             for (r = x002_record(k), j = 0; j < REC_BYTES; j++) {
                 if (j < NAME_BYTES) names[k * NAME_BYTES + j] = r[j];
+#if BANK_SYNC
+                else if (keep && (k & 1 ? FLAGS[k >> 1] >> 4 : FLAGS[k >> 1]) & 7) break;   /* a force's member */
+#endif
                 r[j] = 0;
             }
         s1st_load_file(ng->x033, X033_BASE);
+#if BANK_SYNC
+        if (keep) {
+            mem_copy(kept, gs, KEPT_GS);
+            mem_copy(kept + KEPT_GS, FLAGS, FORCE_NIBBLE_BYTES);
+            for (e = o = (u8 *)X033_START; *e != 0xFF; e += 32)   /* the rows of characters in no force, in order */
+                if (!((*e & 1 ? FLAGS[*e >> 1] >> 4 : FLAGS[*e >> 1]) & 7)) {
+                    mem_copy(o, e, 32);
+                    o += 32;
+                }
+            *o = 0xFF;
+        }
+#endif
         CALLF(X033_BASE, void, (void))();
+#if BANK_SYNC
+        if (keep) {
+            mem_copy(gs, kept, KEPT_GS);
+            mem_copy(FLAGS, kept + KEPT_GS, FORCE_NIBBLE_BYTES);
+            FRAMES = time;
+        }
+#endif
         for (k = 0; k < 60; k++)
             for (r = x002_record(k), j = 0; j < NAME_BYTES; j++) r[j] = names[k * NAME_BYTES + j];
     }
-    MEM32((u32)gs) = ng->version;
-    gs[BANK_GS_LEADER] = bank_block->first.leader;
-    gs[BANK_GS_SCENARIO] = bank_block->first.scenario;
-    gs[BANK_GS_FORCE] = bank_block->first.force;
-    bank_campaign.live = store_of(gs[BANK_GS_FORCE]);       /* the gold and storage below are that force's */
-    LAST_AREA = -1;
-    for (k = 0; k < FORCE_NIBBLE_BYTES; k++) FLAGS[k] = 0;   /* every character out of the forces */
+#if BANK_SYNC
+    if (!keep)
+#endif
+    {
+        MEM32((u32)gs) = ng->version;
+        gs[BANK_GS_LEADER] = bank_block->first.leader;
+        gs[BANK_GS_SCENARIO] = bank_block->first.scenario;
+        gs[BANK_GS_FORCE] = bank_block->first.force;
+        bank_campaign.live = store_of(gs[BANK_GS_FORCE]);   /* the gold and storage below are that force's */
+        LAST_AREA = -1;
+        for (k = 0; k < FORCE_NIBBLE_BYTES; k++) FLAGS[k] = 0;   /* every character out of the forces */
+    }
     for (k = 0; k < ng->joins; k++) x002_force_join(ng->ids[k]);
     MEM32((u32)gs + BANK_GS_GOLD) = ng->gold;
     GS_SCENE = ng->scene;
