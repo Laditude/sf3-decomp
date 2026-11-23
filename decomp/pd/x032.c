@@ -2608,10 +2608,20 @@ ORIG(0x0608BF44) s32 x032_fm_device(u32 w, s32 dev, s32 flag)
     rec[5] = 32;
     rec[6] = 24;
     s1st_decompress(0x0608FA50, 0x060BE480);
+#if OPT_SAVE_UNIFIED
+    /* the image's place chosen once: with SAVE_UNIFIED the module's other functions grow and this one's 164 bytes (slot
+     * 160) found no place in the packing (23 Nov 2026); the switch off keeps the original's two tests */
+    if (flag <= 1) {
+        u32 img = dev ? 0x060BEA80 : 0x060BE780;
+        if (!flag) x032_image_out2(w, rec, img, 0, 0x10000);
+        else x032_image_redo(rec, img, 0x10000);
+    }
+#else
     if (!flag)
         x032_image_out2(w, rec, dev ? 0x060BEA80 : 0x060BE780, 0, 0x10000);
     else if (flag == 1)
         x032_image_redo(rec, dev ? 0x060BEA80 : 0x060BE780, 0x10000);
+#endif
     return 0;
 }
 
