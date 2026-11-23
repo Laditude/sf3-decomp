@@ -958,9 +958,19 @@ early` (Beetle, no input but the title taps; outputs `Work/tmp/savebuild/play_s3
 4. **Again, a save of this image's own game:** saved at the priest, power cycle, Continue: **0 bytes of the 60
    character records and the game state differ**; one flag byte (0x06030FC0, flags 0x100-0x107, the scene loop's).
 
-Queued (Work/jobq `sb_img_s1u`, then `sb_s1test`: `Work/tmp/savebuild/run_s1test.sh`, logs `s1test_*.log`): the
-Standalone S1 (relinked, the S1 bank's X033 swap) built with `--enable unified-save`, then `emu/banks_s1test.py` boot,
-base, a church save and Continue after the title return and after a power cycle.
+**The Standalone S1** (relinked, the S1 bank's X033 swap; `tools/builder/build.py definitive-s1 --enable unified-save`,
+`emu/banks_s1test.py` boot, base, `save`, `save --reset`; outputs `Work/tmp/savebuild/bt/<tag>`, logs
+`Work/tmp/savebuild/<tag>_*.log`):
+5. *Image of 23 Nov morning (tag su1):* a save at S1's Saraband church (row 44; the church reached by a request from the
+   base: SYNTHETIC) writes word 0xF310; Continue after the title return loads it (the records equal). **After a power
+   cycle Continue began a new game (scene 43.4):** X001's boot new game is S3's X033, so the game state's word at the
+   title was 0xF331 and X032 listed scenario 3's files (traced: X032's digit 3, files 0; ENGINE_NOTES "The game state's
+   word at power-on").
+6. *With the fix (bc28318: the layer's `bank_reset` writes `BANK_BOOT_WORD`, the boot bank's word; tag s1v, image
+   `Work/tmp/savebuild/img_s1v`):* the save is SF3DEF1_nn, 18,852 bytes, word 0xF310, the mark; the title return and
+   Continue as before; **the power cycle (970 frames to the title) and Continue: the church after 3,112 frames, the player
+   in control, word 0xF310, all 60 character records equal to those at the save**, the game state but one byte (+0x28,
+   as before 18 Nov) and the flags but one byte (0x06030FC1, as before).
 
 The no-cartridge verdict (decision 9): **no blocker found.** Every build's save fits X032's buffer and internal memory
 uncompressed; the code is in X039's tail and X032's own room; nothing needs the cartridge.
