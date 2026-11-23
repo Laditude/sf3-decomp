@@ -228,8 +228,13 @@ def main():
         return hashlib.sha1('\n'.join(parts).encode()).hexdigest()
 
     visit = a.kind == 'lockstep' and '--visit' in tool  # scene_lockstep --visit logs to lockstep_visit/: a cache
-    tag = a.kind + ('_visit' if visit else '')           # of its own, so the two kinds don't undo each other's
-    logdir = LOGDIR[a.kind] + ('_visit' if visit else '')
+    # of its own, so the two kinds don't undo each other's; likewise --counter-rng (lockstep_counter/) and --spread
+    # (23 Nov 2026: <logs>_spread/, scene_lockstep.log_dir)
+    counter = a.kind == 'lockstep' and '--counter-rng' in tool and not visit
+    spread = a.kind == 'lockstep' and '--spread' in tool
+    suffix = ('_visit' if visit else '_counter' if counter else '') + ('_spread' if spread else '')
+    tag = a.kind + suffix
+    logdir = LOGDIR[a.kind] + suffix
     cdir = os.path.join(build, 'verify_cache', tag)
     os.makedirs(cdir, exist_ok=True)
     cpath = os.path.join(build, 'verify_cache', tag + '.json')
