@@ -2359,3 +2359,20 @@ the other S3 scene files are the option-off build, as on the Standalones), the C
 subdirectories written after the last file, each record re-pointed or renamed, CDDA2 re-pointed at the audio track,
 the PVD's volume size, root record and path tables (the root and both subdirectories) written.
 The builder's work folder made from the player's discs holds both scenarios' ports (`workdisc.prepare(..., 'ALL')`).
+
+### 17.4 The debug scene select across the scenarios (the user, 23 Nov 2026)
+
+The user: "I'm guessing the debug scene selection will need updating for all the areas across all scenarios." The
+retail debug menu's Scn (X018 export 5, `x018_scenes` 0x06088FE0; `DEBUG_FUNCTIONS.md` #16) knew S3's rows only (0-0xA8,
+names from messages 0x2B3 + n and the place 0x20A + n). With `BANK_ALL` (the all-in-one's engine flags) and the layer:
+- a third row, the scenario (Scenario 3, 1, 2: banks 0, 1, 2; up and down go scene -> entry -> scenario), starting on the
+  active bank (`BANK_ACTIVE`);
+- the scene's range that bank's rows (169, 173, 206); S3's named as before, S1's and S2's "S1 row" / "S2 row" and the
+  number (their own scene names are not in the text the engine has loaded);
+- A or C into another bank: the game state's version word that bank's (0xF331, 0xF310, 0xF321) and the bank read in
+  as a save of it would be (`bank_after_load(0, word)`: its block, directory and swaps, the campaign cleared to one
+  scenario), then the warp as before (the field's exit word 999); X002's next scene request reloads the module set.
+- Compiled only into the all-in-one with the layer, and out with `STRIP_DEBUG` (`DBG_BANKS`); with the switches off
+  X018 is byte-identical (packed build, 23 Nov 2026). The test image is built with the Tweak Retail debug mode (the
+  user: "all bugfixes, and all QoL switches active at default values, with Debug tweaks enabled"), so the debug code
+  is in; debug mode itself is the retail one (pad 2 B + X + Z in Gabriel's room, then the options button in the field).
