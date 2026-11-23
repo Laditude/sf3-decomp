@@ -1,9 +1,10 @@
 """The unified Definitive save layout (docs/SAVE_FORMAT.md section 11, 23 Nov 2026, rounds 21-23): one layout for every
 Definitive save (S1 0xF310, S2 0xF321, S3 0xF331, the PD's Special Battle games 0xF332), compacted: S3's first 0x35D8
 bytes as they are (the head, game state, flags, depot, deals, friendship, the 60 monster records), then each of the 60
-characters' kept and battle bytes (93 of the 176-byte record), the mark, the heroes' names and the build's blocks. Every
-field that is static disc data (the names of all but the heroes, sex, specials, the class row's block, the zero fields)
-and every field the stat recompute writes are left out and rebuilt on load. The C is decomp/include/save_unified.h
+characters' kept and battle bytes and sex (94 of the 176-byte record), the mark, the heroes' names and the build's
+blocks. Every field that is static disc data (the names of all but the heroes, specials, the class row's block, the zero
+fields) and every field the stat recompute writes are left out and rebuilt on load; sex is kept (a bank's X033 build
+holds only its scenario's start rows). The C is decomp/include/save_unified.h
 (X032's save and load, OPT_SAVE_UNIFIED); this is its model, the census against the user's saves and the sizes the
 builder's save bar shows.
 
@@ -24,7 +25,8 @@ CHARS_AT = 0x35D8           # the character records (S3's place); everything bef
 CHAR_N = 60
 REC = 0xB0
 # the record's kept and battle bytes, in record order (SAVE_FORMAT.md section 2: kept 66 + battle 27)
-RUNS = ((0x10, 26),          # max HP .. luck, turns, HP and MP regen, 8 resistances (kept: 11 Nov 2026), 3 spells
+RUNS = ((0x0F, 27),          # sex (kept: a bank's X033 holds only its scenario's start rows), max HP .. luck, turns, HP and
+                             # MP regen, 8 resistances (kept: 11 Nov 2026), 3 spells
         (0x2C, 12),          # weapon, accessory, 4 items
         (0x45, 1),           # AI and movement flags (battle)
         (0x47, 1),           # escort / reinforcement byte (S2's guest)
@@ -37,19 +39,19 @@ RUNS = ((0x10, 26),          # max HP .. luck, turns, HP and MP regen, 8 resista
         (0xA7, 3),           # regen turns, berserk, +0xA9
         (0xAC, 1),           # regen HP
         (0xAF, 1))           # the last to hit it
-CREC = sum(n for _, n in RUNS)                  # 93
-C_LEVEL, C_CLASS = 0x13 - 0x10, 26 + 12 + 1 + 1 + 16 + 4   # the file menu's reads: level 3, class 60
-MARK_AT = CHARS_AT + CHAR_N * CREC              # 0x4BA4
+CREC = sum(n for _, n in RUNS)                  # 94
+C_LEVEL, C_CLASS = 0x13 - 0x0F, 27 + 12 + 1 + 1 + 16 + 4   # the file menu's reads: level 4, class 61
+MARK_AT = CHARS_AT + CHAR_N * CREC              # 0x4BE0
 MARK = b'SF3D'
 MARK_BYTES = 32                                 # "SF3D", format, layout, bank, bits, 8 steps, 16 content bytes
 NAME = 14                                       # a name's bytes (X033's new game writes 14 at most, +14 always 0)
 HEROES = (0, 7, 20)                             # the renameable characters (x032_names_new_game)
 LEADER_AT = MARK_AT + MARK_BYTES                # the leader's name (the file menu's row and the directory comment)
 HERO_AT = LEADER_AT + NAME
-BLOCKS_AT = HERO_AT + NAME * len(HEROES)        # 0x4BFC: the build's blocks, each {id, version, u16 size} + data
+BLOCKS_AT = HERO_AT + NAME * len(HEROES)        # 0x4C38: the build's blocks, each {id, version, u16 size} + data
 FORMAT, LAYOUT = 1, 1                           # the mark's format and layout (1: the unified layout, 60 characters)
-# X033 (S3's layout, also the banks' and the PD Standalone's builds): the class rows and the start force
-X033_ROWS, X033_START, ROW = 0x1030, 0x54E6, 123
+# X033 (S3's layout, also the banks' and the PD Standalone's builds): the class rows
+X033_ROWS, ROW = 0x1030, 123
 
 # the blocks a build may write (SAVE_FORMAT.md 11.1), with their 4-byte head: the builder's save bar adds them
 BLOCKS = {'campaign': 2636 + 4, 'campaign_n1': 2300 + 4, 'campaign_n2': 2684 + 4, 'gaiden_n1': 408, 'gaiden_n2': 536,
@@ -113,20 +115,15 @@ def class_row(x033, c, cls):
 
 def rebuild(s3, x033, heroes, names=None, keep_class_stats=True):
     """the left-out bytes of each character but the recompute's (+0x2A, +0x2B, +0x85-+0x94, +0xA6, +0xAA, +0xAB, +0xAE):
-    the name (a hero's saved one; else NAMES[c], the text's, when given), sex from the start force, the class row's
+    the name (a hero's saved one; else NAMES[c], the text's, when given), the class row's
     block +0x4E-+0x61 (and +0x19-+0x23 unless kept), the specials from the row and the weapon skills' levels"""
     s3 = bytearray(s3)
-    start = {}
-    p = X033_START
-    while x033[p] != 0xFF:
-        start[x033[p]] = x033[p:p + 32]; p += 32
     for c in range(CHAR_N):
         b = CHARS_AT + REC * c
         r = s3[b:b + REC]
         if c in heroes: r[0:NAME] = heroes[c]
         elif names is not None: r[0:NAME] = names[c]
         r[14] = 0
-        if c in start: r[0x0F] = start[c][3]
         w = class_row(x033, c, r[0x78])
         if w is not None:
             r[0x4E:0x62] = w[0x67:0x7B]
