@@ -27,6 +27,11 @@ REGIONS = [(GS, 12, 0x1A0), (0x06030FA0, 0x1AC, 0x200), (0x060311A0, 0x3AC, 0x10
            (0x060304E0, 0x5AC, 0x6EA), (MONS, 0xC98, 0x2940), (CHARS, 0x35D8, 0x2940)]   # (RAM, save offset, bytes)
 HELPER_SAVE, HELPER_LOAD = 0x060C141C, 0x060C2DB0
 X032_LIST, X032_WRITE = 0x06088544, 0x06088B30
+# X032's addresses: S3's, and the PD's own X032 (decomp/pd/x032.c, the PD Standalone's; its buffer 0xB0 later)
+A3 = dict(name='S3', list=0x06088544, write=0x06088B30, dir=0x0608E0C0, read=0x06088E6C, unpack=0x0608E198, pack=0x0608E20C,
+          bwrite=0x0608DF90, verify=0x0608E13C, recs=0x06099CE0, buf=0x0609075C, word=0x06097C54, mode=None)
+APD = dict(name='PD', list=0x060885A0, write=0x06088BB4, dir=0x0608E16C, read=0x06088EF0, unpack=0x0608E244, pack=0x0608E2B8,
+           bwrite=0x0608E03C, verify=0x0608E1E8, recs=0x06099D90, buf=0x0609080C, word=0x06097D04, mode=0x0608E39C)
 for _k, _v in F.decomp_nargs(True).items(): F.arg_note(_k, _v)
 
 
@@ -56,13 +61,15 @@ class Env:
         self.ovl_off = [x for m in ('X002', 'X032', 'X039') for x in F.overflow(os.path.join(off, m + '.BIN'))]
         self.x033 = open(os.path.join(WORK, 'S3', 'X033.BIN'), 'rb').read()
 
-    def runner(self, mod, base, which='on'):
-        mods = self.on if which == 'on' else self.off
+    def runner(self, mod, base, which='on', a=A3):
+        mods = dict(self.on if which == 'on' else self.off)
+        if a is APD: mods['X032'] = self.pd[which]
         R = F.Runner(STATE, base, len(mods[mod]), [])
         R.extra = self.ovl_on if which == 'on' else self.ovl_off
         for m, b in (('X002', 0x0602A000), ('X032', 0x06088000), ('X039', 0x060C0100)):
             if m != mod: R.loads.append((b, mods[m]))
-        R.loads.append((0x06097C54, struct.pack('>I', BUF)))      # SAVE_BUF
+        R.loads.append((a['word'], struct.pack('>I', a['buf'])))   # SAVE_BUF
+        if a['mode']: R.loads.append((a['mode'], bytes(1)))        # the PD's SAVE_MODE 0: by the game (S3's files here)
         return R, mods[mod]
 
 
@@ -141,20 +148,20 @@ def step_load(env, cases):
     return bad
 
 
-def bios_stubs(R):
+def bios_stubs(R, a=A3):
     """the BIOS's backup library calls the test state can't make (its vector table isn't set up in a battle): the date
     unpacked (zeros) and packed (0), the system call around the library"""
     def unpack(cpu):
         for i in range(5): cpu.wb(cpu.r[5] + i, 0)
         cpu.r[0] = 0
-    R.c.stubs[0x0608E198] = unpack
-    R.stub(0x0608E20C, [0])
+    R.c.stubs[a['unpack']] = unpack
+    R.stub(a['pack'], [0])
     R.stub(0x06004EA0, [0])
 
 
-def list_record(env, which, data):
-    R, mod = env.runner('X032', 0x06088000, which)
-    R.loads.append((BUF, data))
+def list_record(env, which, data, a=A3):
+    R, mod = env.runner('X032', 0x06088000, which, a)
+    R.loads.append((a['buf'], data))
     def bup_dir(cpu):
         n, buf = cpu.r[6] & 0xFFFF, cpu.r[7]
         if cpu.r[4] == 0:
@@ -162,21 +169,22 @@ def list_record(env, which, data):
             cpu.r[0] = 1
         else:
             cpu.r[0] = 0
-    R.c.stubs[0x0608E0C0] = bup_dir
-    R.stub(0x06088E6C, [0])                              # the file read: the buffer as planted, sum good
-    bios_stubs(R)
-    r = R.run(mod, X032_LIST, (3,), steps=20_000_000)
-    return r, final(r[1][0], {}, 0x06099CE0, 76)
+    R.c.stubs[a['dir']] = bup_dir
+    R.stub(a['read'], [0])                               # the file read: the buffer as planted, sum good
+    bios_stubs(R, a)
+    r = R.run(mod, a['list'], (3,), steps=20_000_000)
+    return r, final(r[1][0], {}, a['recs'], 76)
 
 
 def step_list(env, cases):
     bad = 0
-    for name, d in cases:
-        ro, a = list_record(env, 'off', d)
-        rn, b = list_record(env, 'on', U.pack(d))
+    for ad in env.addrs:
+      for name, d in cases:
+        ro, a = list_record(env, 'off', d, ad)
+        rn, b = list_record(env, 'on', U.pack(d), ad)
         ok = a == b and a[12] != 0
         bad += not ok
-        print(f'  list {name}: {"OK" if ok else "DIFFERENT"}: leader {a[12:26].split(bytes(1))[0]!r} / {b[12:26].split(bytes(1))[0]!r}, '
+        print(f'  list {ad["name"]} {name}: {"OK" if ok else "DIFFERENT"}: leader {a[12:26].split(bytes(1))[0]!r} / {b[12:26].split(bytes(1))[0]!r}, '
               f'class {a[70]:#x}/{b[70]:#x}, level {a[71]}/{b[71]}, members {a[68]}/{b[68]}'
               + ('' if a == b else f'; differ at {[i for i in range(76) if a[i] != b[i]]}'))
     return bad
@@ -184,10 +192,11 @@ def step_list(env, cases):
 
 def step_write(env, cases):
     bad = 0
-    for name, d in cases[:3]:
+    for ad in env.addrs:
+      for name, d in cases[:3]:
         u = U.pack(d)
-        R, mod = env.runner('X032', 0x06088000, 'on')
-        R.loads.append((BUF, u))
+        R, mod = env.runner('X032', 0x06088000, 'on', ad)
+        R.loads.append((ad['buf'], u))
         seen = {}
         def bup_write(cpu):
             dr = cpu.r[5]
@@ -195,19 +204,19 @@ def step_write(env, cases):
             seen['comment'] = bytes(cpu.rb(dr + 12 + i) for i in range(10)).split(bytes(1))[0]
             seen['size'] = struct.unpack('>I', bytes(cpu.rb(dr + 28 + i) for i in range(4)))[0]
             cpu.r[0] = 0
-        R.c.stubs[0x0608DF90] = bup_write
-        R.stub(0x0608E13C, [0])                          # verify
-        bios_stubs(R)
+        R.c.stubs[ad['bwrite']] = bup_write
+        R.stub(ad['verify'], [0])                        # verify
+        bios_stubs(R, ad)
         nm, date = 0x060E0000, 0x060E0040
         R.loads.append((nm, b'SF3DEF3_01' + bytes(1)))
         R.loads.append((date, bytes([26, 11, 23, 12, 0])))
-        r = R.run(mod, X032_WRITE, (0, nm, date), steps=20_000_000)
-        head = final(r[1][0], {}, BUF, 8)
+        r = R.run(mod, ad['write'], (0, nm, date), steps=20_000_000)
+        head = final(r[1][0], {}, ad['buf'], 8)
         size_word, total = struct.unpack('>II', head)
         lead = d[0x35D8 + 0xB0 * d[12 + 0x100]:][:10].split(bytes(1))[0]
         ok = seen.get('size') == U.size() and size_word == U.size() - 8 and total == sum(u[8:]) and seen.get('comment', b'').rstrip(b' ').lower() == lead.lower()
         bad += not ok
-        print(f'  write {name}: {"OK" if ok else "DIFFERENT"}: size {seen.get("size")} (+0 {size_word}), sum {"right" if total == sum(u[8:]) else "wrong"}, '
+        print(f'  write {ad["name"]} {name}: {"OK" if ok else "DIFFERENT"}: size {seen.get("size")} (+0 {size_word}), sum {"right" if total == sum(u[8:]) else "wrong"}, '
               f'comment {seen.get("comment")!r} (leader {lead!r})')
     return bad
 
@@ -216,8 +225,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('on'); ap.add_argument('off'); ap.add_argument('steps', nargs='*', default=['save', 'load', 'list', 'write'])
     ap.add_argument('--saves', type=int, default=8)
+    ap.add_argument('--pd', nargs=2, metavar=('ON_X032', 'OFF_X032'), help="the PD's own X032 builds (pd_base.own): list and write too")
     a = ap.parse_args()
     env = Env(a.on, a.off)
+    env.addrs = [A3]
+    if a.pd:
+        env.pd = {'on': open(a.pd[0], 'rb').read(), 'off': open(a.pd[1], 'rb').read()}
+        env.addrs.append(APD)
     cases = saves(a.saves)
     print(f'{len(cases)} real S3 saves')
     bad = 0
