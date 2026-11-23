@@ -562,11 +562,13 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
                  * original S3 file) */
                 st = su_is_unified(s) ? SU_CREC : 0xB0;
                 at = st == 0xB0 ? 120 : SU_C_CLASS;
-                if (v == 0xF33 || (st != 0xB0 && (u32)(v - 0xF31) <= 1)) {
+                if (v == 0xF33 || (st != 0xB0 && (u32)(v - 0xF31) <= 1))
                     base = s + 0x35D8;
-                    lead = base + s[0x10C] * st;
-                } else
-                    lead = base = 0;
+                else if ((u32)(v - 0xF31) <= 1)
+                    base = s + SU_ORIG_CHARS;       /* an original S1 or S2 file, as the original lists it (stage c) */
+                else
+                    base = 0;
+                lead = base ? base + s[0x10C] * st : 0;
 #else
                 if (v == 0xF32 || v == 0xF31) {
                     base = s + 0x23F8;

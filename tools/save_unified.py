@@ -143,6 +143,65 @@ def rebuild(s3, x033, heroes, names=None, keep_class_stats=False):
 RECOMPUTE = set([0x2A, 0x2B, 0xA6, 0xAA, 0xAB, 0xAE]) | set(range(0x85, 0x95))
 
 
+# ---- original S1 and S2 files widened into S3's layout (stage c; save_unified.h su_widen, SAVE_FORMAT.md 11.3, 3) ----
+ORIG_CHARS = 0x23F8                             # their 21 or 40 records, after 34 monster records at +0xC98
+ORIG_SIZE = {1: 0x3268, 2: 0x3F78, 3: S3_BYTES} # by the word's digit (su_refused: another size is refused)
+ITEM_FIRST, ITEM_ROWS_N = 300, 18               # banks.h BANK_ITEM_FIRST, BANK_ITEM_ROWS_N (own items' bytes from 255 down)
+REGISTRY = os.path.join(HERE, '..', 'data', 'registry', 'items.json')
+
+
+def own_items():
+    """{(digit, the disc's id): the merged id} of S1's and S2's own items (data/registry/items.json, "from" S1 / S2)"""
+    import json
+    reg = json.load(open(REGISTRY, encoding='utf-8'))
+    return {(int(it['from'][1]), int(it['record'], 16)): int(it['id'], 16) for it in reg['items'] if it['from'] in ('S1', 'S2')}
+
+
+def item_id(k, digit, own):
+    return own.get((digit, k), k)
+
+
+def rare_index(x002):
+    """X002's rare-item index (x002_rare_init, 0x0602C0B4): a byte from 150 for each of items 0-299 with row flag 0x80"""
+    out, nxt = [0] * 300, 150
+    for i in range(300):
+        if x002[0x0602D54C - 0x0602A000 + 24 * i + 3] & 0x80: out[i] = nxt; nxt += 1
+    return out
+
+
+def count_set(t, k, v, rare):
+    """X002's x002_count_set (0x0602C1A0) with the scenario banks: the build's counts table"""
+    k &= 0x1FF
+    if k > 299:
+        if k >= ITEM_FIRST + ITEM_ROWS_N: return
+        t[255 + ITEM_FIRST - k] = min(v, 9); return
+    if rare[k]: t[rare[k]] = min(v, 99); return
+    v = min(v, 9)
+    t[k // 2] = (t[k // 2] & 0xF0) | v if k & 1 else (t[k // 2] & 0x0F) | (v << 4)
+
+
+def widen(orig, chars, rare, own=None):
+    """an original S1 or S2 file -> S3's layout as su_widen leaves it (before X002's load): the records moved, monsters
+    34-59 cleared, characters past the file's from CHARS (the game's, 60 x 176 bytes), the own items' ids, the depot and
+    deals (a byte per id in S1 and S2) into the build's counts"""
+    own = own_items() if own is None else own
+    digit = (orig[11] >> 4) & 15
+    n = 40 if digit == 2 else 21
+    out = bytearray(orig[:0xC98 + 34 * REC]) + bytes(S3_BYTES - (0xC98 + 34 * REC))
+    out[CHARS_AT:CHARS_AT + n * REC] = orig[ORIG_CHARS:ORIG_CHARS + n * REC]
+    out[CHARS_AT + n * REC:CHARS_AT + CHAR_N * REC] = chars[n * REC:CHAR_N * REC]
+    for base in [CHARS_AT + REC * c for c in range(n)] + [0xC98 + REC * m for m in range(34)]:
+        for o in range(0x2C, 0x38, 2):
+            w = struct.unpack_from('>H', out, base + o)[0]
+            if w: struct.pack_into('>H', out, base + o, (w & ~0x1FF) | item_id(w & 0x1FF, digit, own))
+    for t in (0x3AC, 0x4AC):
+        src, tab = orig[t:t + 0x100], bytearray(0x100)
+        for k in range(1, 0x100):
+            if src[k]: count_set(tab, item_id(k, digit, own), src[k], rare)
+        out[t:t + 0x100] = tab
+    return bytes(out)
+
+
 def bram_files(img):
     """the files of a backup-RAM image: raw (Beetle .bkr, 64-byte blocks), byte-interleaved (the odd bytes hold the data:
     an internal 64 KB dump, 64-byte blocks; an external 1 MB one, 512-byte blocks), or a plain save file (none)"""
