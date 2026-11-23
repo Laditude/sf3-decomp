@@ -119,7 +119,7 @@
 #define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))        /* until the load queue is empty */
 #define s1st_queue_load     CALLF(FN1ST(0x060124BC), void, (s32, u32))    /* a file queued (id, address) */
 #define SCENE_HOOK(k)       CALLF(0x0605E000 + 12 * (k), s32, (void))   /* the scene file's slots */
-#define DEBUG_MODE          MEM8(0x06023A1E)
+#define DEBUG_MODE          DEBUG_ONLY(MEM8(0x06023A1E))
 #define x002_class_tier_stub CALLF(0x0602A1BC, s32, (s32))         /* export 37: 2 above class 71, 1 above 31 */
 #define s1st_load_part      CALLF(FN1ST(0x060124DC), s32, (s32, u32, u32, u32))   /* part of a file (id, address, byte
                                                                       offset, bytes) */
@@ -478,7 +478,7 @@ turned:
     s1st_09ADC(h);
     s1st_09BCC(0, 0, -0x80000, v);
     s1st_15650();
-    if (MEM8(0x06023A1E) && (PAD_HELD & 16))
+    if (DEBUG_ONLY(MEM8(0x06023A1E)) && (PAD_HELD & 16))
         goto end;
     if (!m)
         goto objects;

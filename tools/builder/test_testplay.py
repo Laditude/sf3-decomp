@@ -45,6 +45,16 @@ p, how = testplay.patch_1st(bytes(orig)); assert p[0xC1B1] == 1 and p[0xC1BD] ==
 try: testplay.patch_1st(bytes(0xC400)); raise SystemExit('should have raised')
 except ValueError: pass
 
+# (23 Nov 2026) a build without the debug code (STRIP_DEBUG, the Tweak "Retail debug mode" off) gets no test copy
+sc = os.path.join(d, 'stripped.cue'); open(sc, 'w').close()
+assert not testplay.stripped_debug(sc)
+json.dump({'switches': ['FIX_EXP_TIERS', 'STRIP_DEBUG']}, open(os.path.join(d, 'stripped.sf3sync.json'), 'w'))
+assert testplay.stripped_debug(sc)
+r = testplay.make_test_copy(sc)
+assert not r['ok'] and 'Retail debug mode' in r['message'], r
+json.dump({'switches': ['FIX_EXP_TIERS']}, open(os.path.join(d, 'stripped.sf3sync.json'), 'w'))
+assert not testplay.stripped_debug(sc)
+
 # the scene list
 if app_paths.WORK:
     s = testplay.scene_list(['S1'])

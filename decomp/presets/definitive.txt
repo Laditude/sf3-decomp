@@ -63,3 +63,5 @@ COLOUR_BLIND_PALETTE=1
 MAGIC_RANGE_DISPLAY
 COLOURED_FRIENDSHIPS
 FIX_PRISON_GLITCH
+# the retail debug code left out (the user, 23 Nov 2026, round 22: a Tweak, Retail debug mode, keeps it; catalog off_switches)
+STRIP_DEBUG

@@ -668,6 +668,10 @@ item.restored-friendships.changes	Friendships for elemental resistance\nFriendsh
 item.restored-friendships.description	Adds friendships for specific elemental resistance, HP regeneration, gold drop and XP bonus (more to come).
 item.restored-friendships.name	Restored Friendships
 item.restored-friendships.summary	Adds friendships for specific elemental resistance, HP regeneration, gold drop and XP bonus (more to come).
+item.retail-debug-mode.changes	The original's debug code stays in the build (it is left out otherwise)\nB, X and Z held on controller 2 in Gabriel's room switch debug mode on, as on the original disc\nNeeded for the Test Play tab's test copy
+item.retail-debug-mode.description	The original game has a hidden debug mode, left in by its developers. On the original disc, holding B, X and Z together on controller 2 in Gabriel's room switches it on, and it lasts until the console is reset.\n\nEvery build that changes the game (every template but Base) leaves that debug code out: it is never seen in normal play, and removing it makes room in the game engine for the bug fixes and quality-of-life changes. This Tweak keeps it, exactly as the original has it.\n\nWith the Tweak on and debug mode switched on, the game shows the developers' numbers and messages on screen, beeps while a battle loads, opens the developers' debug menu instead of the options window (warp to any scene, story flags, items, promotions, sound test), asks about the earlier scenarios at a new game, and gives the developers' button functions: in a battle, holding Z wins it, holding Y loses it; on the field, holding Z walks through walls. Holding X, Y and Z together pauses the game.\n\nThe Test Play tab's test copy (Jump to a battle or scene) uses this debug mode, so it needs this Tweak on.\n\nA tweak: off by default.
+item.retail-debug-mode.name	Retail debug mode
+item.retail-debug-mode.summary	Keeps the original game's hidden debug mode in the build: hold B, X and Z on controller 2 in Gabriel's room to turn it on. For testers, not for playing.
 item.revised-soundtrack.description	The music allocation is changed.
 item.revised-soundtrack.name	Revised Soundtrack
 item.revised-soundtrack.summary	The music allocation is changed.
@@ -1295,6 +1299,7 @@ msg.server.the_check_took_too_long_and	The check took too long and was stopped.
 msg.server.the_quick_check_needs_the_sf3sync	The quick check needs the SF3Sync project folder.
 msg.testplay.already_on	already on
 msg.testplay.battle_bat	battle {bat}
+msg.testplay.built_without_debug_mode	This image was built without the original's debug code, so its test copy would have no Debug menu. Turn on the Tweak "Retail debug mode" and build the image again.
 msg.testplay.choose_scn_left_and_right_change	Choose Scn. Left and Right change the scene number by 1, L and R by 5; Up and Down switch between scene and entry; A goes there.
 msg.testplay.choose_your_emulator_in_settings_first	Choose your emulator in Settings first.
 msg.testplay.press_start_the_debug_menu_opens	Press Start. The Debug menu opens in place of the options window (in a battle, press Cancel first to get the free cursor).
@@ -1614,6 +1619,7 @@ ui.modinfo.applies_to	Applies to
 ui.modinfo.authors	Authors
 ui.modinfo.automatic	Automatic
 ui.modinfo.build_switches	Build switches
+ui.modinfo.build_switches_while_off	Build switches while off
 ui.modinfo.can_t_be_used_with	Can't be used with
 ui.modinfo.conflict	Conflict
 ui.modinfo.conflicts_and_dependencies	Conflicts and dependencies
@@ -1681,6 +1687,7 @@ ui.modinfo.whatever_the_build_includes	Whatever the build includes.
 ui.modinfo.where_it_comes_from_badge	Where it comes from: {badge}
 ui.modinfo.your_mod	Your mod
 ui.mods.a_compile_time_switch_the_rebuilt	A compile-time switch the rebuilt engine turns on for this mod.
+ui.mods.a_switch_the_build_turns_on_while_off	A compile-time switch the rebuilt engine turns on while this mod is off.
 ui.mods.add_a_custom_mod	Add a custom mod
 ui.mods.add_custom_mod	Add Custom Mod
 ui.mods.adds	Adds

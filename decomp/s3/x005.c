@@ -831,7 +831,7 @@ ORIG(0x0603D964) NO_BIT_TESTS u8 *x005_obj_create(s32 code, s32 x, s32 y, s32 z)
             s1st_debug_print(0x0603D944, 10, 10);
             s1st_14354(id, 10, 11);
             s1st_sound(0x202);
-            if (MEM8(DEBUG_MODE) && !MEM8(0x06021521)) {
+            if (DEBUG_ONLY(MEM8(DEBUG_MODE)) && !MEM8(0x06021521)) {
                 while (MEM16(PAD_HELD))
                     s1st_frame_wait(1);
                 while (!MEM16(PAD_HELD))
@@ -866,7 +866,7 @@ ORIG(0x0603DBD4) void x005_obj_set_script(u8 *o, u32 script)
 {
     if (!o)
         return;
-    if (MEM8(DEBUG_MODE) && script > MEM32(0x060214A8))
+    if (DEBUG_ONLY(MEM8(DEBUG_MODE)) && script > MEM32(0x060214A8))
         s1st_D298(0x0603DBBC, 0x25E58282);
     MEM32(o) = script;
     MEM16(o + 4) = 0;

@@ -2394,9 +2394,12 @@ ORIG(0x0603AC64) void x003_undim(void)
 }
 
 /* export 40: a debug menu of nine tests (the names at 0x0603B608), the cursor moved by up / down, confirm runs the
- * test (an overlay's entry, some after loading files), cancel leaves */
+ * test (an overlay's entry, some after loading files), cancel leaves. Its callers (X008 x008_field, X007 x007_map_look)
+ * call it only in debug mode, so with OPT_STRIP_DEBUG (the byte read as 0) nothing calls it: an empty function then,
+ * its export stub kept */
 ORIG(0x0603ACC8) void x003_debug_menu(void)
 {
+#if !OPT_STRIP_DEBUG
     u8 *win, *cur;
     s32 sel = 0, i, y, moved, p;
     for (;;) {
@@ -2474,4 +2477,5 @@ ORIG(0x0603ACC8) void x003_debug_menu(void)
         else if (sel == 8)
             CALLF(0x06088000, void, (void))();
     }
+#endif
 }

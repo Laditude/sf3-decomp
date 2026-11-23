@@ -102,16 +102,19 @@ def sw_flags(switches):
     return ' '.join(f'-DOPT_{o}' if '=' in o else f'-DOPT_{o}=1' for o in sorted(switches))
 
 
-def switch_modules(switches):
+def switch_modules(switches, discs=None):
     """{module: [switches]} of the engine modules whose C (decomp/s3/<module>.c) tests one of SWITCHES; Failed for a
-    switch no C tests, or one only a scene library or the layer tests (this builder can't rebuild that)"""
+    switch no C tests, or one a scene library of DISCS (the discs whose scene files this build makes; None: every disc)
+    or the layer tests (this builder can't rebuild that). (23 Nov 2026: a library of a disc the build doesn't take, as
+    STRIP_DEBUG's S2/lib_scnpipe_s2.c for an S3 image, doesn't stop it)"""
     idx, out = option_index(), {}
     for o in switches:
         r = idx.get(sw_name(o))
         if not r or not (r['modules'] or r['scenes'] or r['libs'] or r['effects'] or r['other']):
             raise Failed(wording.t('msg.build.the_switch_o_changes_nothing_no', o=o))
-        if r['libs']:
-            raise Failed(wording.t('msg.build.the_switch_o_is_tested_by', o=o, library=r["libs"][0]))
+        libs = [x for x in r['libs'] if discs is None or x.split('/')[0] in discs]
+        if libs:
+            raise Failed(wording.t('msg.build.the_switch_o_is_tested_by', o=o, library=libs[0]))
         if r['other'] and all(p.startswith('drv68k/') for p in r['other']) and not (r['modules'] or r['scenes'] or r['effects']):
             continue                                # the sound driver's: built by decomp_image.py --sound-switches
         if r['effects'] and not r['modules'] and not r['scenes']:
@@ -343,7 +346,7 @@ def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None,
     decomp_image.py --scenes, and {disc: names}). PLAN and CAT (the build's plan and the catalog): a module with no room
     for the chosen code stops the build naming the optional items to turn off (no_room). CFLAGS: more compiler flags for
     the modules (the specials block's file id, -DSPEC_BLOCK_FILE=N)"""
-    mods = switch_modules(switches)
+    mods = switch_modules(switches, discs)
     scenes = build_scene_switches(job, switches, work, discs)
     if not mods: return None, scenes
     packed = _work('decomp_build', 'S3', 'modules_packed')
@@ -443,7 +446,7 @@ def switchless_mods(plan):
     import catalog
     cat = catalog.load()
     return [wording.t('msg.build.name_can_t_be_built_into', name=m['name']) for m in (cat.items.get(i) for i in plan.get('on', []))
-            if m and m['kind'] == 'mod' and not m['switches']]
+            if m and m['kind'] == 'mod' and not m['switches'] and not m['off_switches']]
 
 
 def films_mod():

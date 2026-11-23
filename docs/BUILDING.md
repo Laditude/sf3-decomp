@@ -183,3 +183,46 @@ moved from `ENGINE_NOTES.md` (engine facts only since 19 Nov 2026).
   builds keep both functions in place (their manifest lists each function's address).
 - **A bank's battle block is not in memory in the field**: X008 has 0x06054500 there (banks.h), so a field reader of the
   bank's alias pairs reads them from the bank's X007 file (its sectors 15-16: the block at file offset 0x7F00).
+
+### Linker relaxation in the relinked builds (23 Nov 2026)
+
+- **What it is**: the user, round 22: "minor timing differences are acceptable and fall within parity". The relinked
+  (switch-on) builds compile the modules' C with `-mrelax` and link with `ld --relax`: a call `mov.l @(d,pc),rN; jsr @rN`
+  to a function within `bsr`'s reach (+-4 KB) becomes `bsr`, and its pool word goes when nothing else loads it (2 to 6
+  bytes a call; a converted call skips an instruction and a literal read, so it runs a few cycles sooner). The compiled
+  instructions are the same with and without `-mrelax` (it only adds the assembler's marks); only ld changes them.
+- **Two of ld's SH relaxations are kept out** (`tools/decomp/sh_noalign.py`, run on the object before the links; both
+  found by base_lockstep's state 4, where X005 and X012 relaxed ran into an illegal instruction, 1ST's handler
+  `s1st_exc_general` 0x06010610, within 16-55 frames): ld's load alignment (`sh_elf_align_loads`), which swaps
+  neighbouring instructions it judges independent so that loads fall on 4-byte boundaries (it reordered the code in
+  hundreds of places; the object's R_SH_CODE, R_SH_DATA and R_SH_LABEL marks, which only that pass reads, become
+  R_SH_NONE), and relaxation inside a function with a switch table: GCC's tables (`mova`, `mov.b`/`mov.w @(r0,rN)`,
+  `braf`) hold the distances to the cases as numbers the assembler fixed (these objects have no R_SH_SWITCH
+  relocations), so a call relaxed between the table and a case moved the case and the jump landed off it (X012
+  0x0607134C's table unchanged while 2 bytes before its cases were deleted). A section with a `braf` keeps its calls
+  (its R_SH_USES become R_SH_NONE): 4 of X012's functions, X045's two with calls, and others (about 1.1 KB of the 12.9 KB
+  the unguarded relaxation took).
+- **The layout**: `tools/decomp/relink_modules.py` (`RELAX`; `build --relax`) lays a module out with the unrelaxed
+  section sizes, links, lays it out again with the sizes that link measured, and links again until no section of a
+  link is bigger than its place (2 or 3 layouts for each of the 34 modules; `RELAX_TRIES` 12, then a RelinkError). Those
+  links run with `--no-check-sections` (the sizes are checked instead). The `.map` head line and the manifest
+  (`relaxed`, `unrelaxed`) say what it saved; `banks_build.py image` reports it (`relax_line`).
+- **Where**: `banks_build.py relink` (the Definitive Standalones S1, S2 and PD, the builder's recipes), on by default;
+  `BANKS_RELAX=0` links unrelaxed (for a bisect). Nothing else: the packed and slotted builds, the switch-off identity
+  build (the nightly's `ident`), the scene relinks (`relink.py`) and the whole-game link are unchanged.
+- **Measured** on the switch-off C relinked without ROOM (`Work/tmp/roomlevers/lock`, 23 Nov 2026): 11,808 bytes over the
+  34 modules: X014 1,588, X012 1,108, X039 1,004, X049 1,004, X009 992, X013 668, X008 640, X032 544, X044 524, X026 380,
+  X002 340, X007 324, X011 296, X023 280, X006 276, X003 256, X005 228, X017 224, X027 216, X021 200, X022 132, X015 84,
+  X031 and X033 76, X024 72, X019 68, X016 60, X048 40, X018 32, X025 28, X035 20, X046 20, X001 8, X045 0 (its calls
+  are in its two functions with switch tables, `x045_action` 0x060A02A0 and 0x060A0468).
+  In the Definitive Standalone S1 build (the builder's definitive-s1, 63 switches with STRIP_DEBUG, banks_build's ROOM;
+  23 Nov 2026, on main 6abee12): 11,480 bytes of code (X014 1,556, X049 1,004, X009 992, X012 976, X039 928, X013 692,
+  X008 632, X032 544, X044 524 ...; X002 348, X003 244, X007 220, X001 8, X045 8). Free in the modules that were tight
+  (22 Nov: X045 12, X002 160, X001 180, X003 260, X013 386, X007 666), relaxed and stripped: X045 20, X002 552, X001 188,
+  X003 1,132, X013 1,538, X007 1,202 (`tools/builder/data/codespace_relinked.json`).
+- **Parity** (base_lockstep, the user's states, the 34 modules relinked from the switch-off C installed whole into the
+  running original, 12,000 frames a state, the seed frozen; 23 Nov 2026): relaxed, 7 states and 0 with different logic
+  (13 identical; 4, 6, 9, 15, 11, 22 the same values apart from speed), as the unrelaxed relink (the same verdicts on every state); relaxed
+  with STRIP_DEBUG the same (7 states, 0 with different logic, 13 identical). Before the two guards, relaxed X005 and X012 each stopped state 4 (in 55 and 16
+  frames); a section-by-section bisect (Work/tmp/roomlevers/usesbisect.py) found no single bad call, which led to the
+  switch tables.

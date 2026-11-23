@@ -521,8 +521,8 @@ def fresh_new():
     # (scenes.py) stays frozen. The three files' own sibling imports are refreshed with them (classify_check, which
     # relink_modules imports; disasm and paths come from other folders); a new import of any other tools/decomp file
     # must be added here (15 Nov 2026 review). option_index.py: hybrid.py loads it by path since 4ebea8d (16 Nov 2026: a
-    # copy without it stopped every scene and module build)
-    for f in ('hybrid.py', 'relink_modules.py', 'build_modules.py', 'classify_check.py', 'option_index.py'):
+    # copy without it stopped every scene and module build); sh_noalign.py: relink_modules imports it (23 Nov 2026)
+    for f in ('hybrid.py', 'relink_modules.py', 'build_modules.py', 'classify_check.py', 'option_index.py', 'sh_noalign.py'):
         shutil.copy2(os.path.join(ROOT, 'tools', 'decomp', f), os.path.join(NEW, 'tools', 'decomp', f))
     dst = os.path.join(NEW, 'decomp')
     if os.path.exists(dst): shutil.rmtree(dst)
@@ -690,6 +690,21 @@ def layer(a):
 
 
 # ---- the modules linked normally, with the option ------------------------------------------------------------------
+def relax_on():
+    """the relink relaxes (relink_modules.RELAX): unless BANKS_RELAX=0"""
+    return os.environ.get('BANKS_RELAX', '1') != '0'
+
+
+def relax_line():
+    """the image report's line on the relinked modules' relaxation (their manifest)"""
+    man = json.load(open(os.path.join(BANKS, OPT_OUT, 'relinked', 'manifest.json')))
+    rel = [m for m in man if m.get('relaxed')]
+    if not rel: return 'the relinked modules: linked unrelaxed'
+    return (f'the relinked modules: {len(rel)} of {len(man)} linked relaxed (-mrelax, --relax), '
+            f'{sum(m["unrelaxed"] for m in rel) - sum(m["hi"] - m["lo"] - m["free"] - sum(e - s for s, e in m["islands"]) for m in rel):,} '
+            'bytes of code fewer than unrelaxed')
+
+
 def relink(a):
     """the 34 modules linked normally (tools/decomp/relink_modules.py, as Work/decomp_build/S3/modules_relinked) from the
     new copy's C with the option, following the option-off packed build (Work/banks/new/modules: the same functions);
@@ -713,6 +728,10 @@ def relink(a):
     import relink_modules, build_modules
     packed = os.path.join(BANKS, NEWOUT, 'modules')
     relink_modules.PACKED = packed
+    # linker relaxation (23 Nov 2026, relink_modules.RELAX; the user, round 22: "minor timing differences are acceptable
+    # and fall within parity"): on in these switch-on builds; BANKS_RELAX=0 links them unrelaxed (a bisect)
+    relink_modules.RELAX = relax_on()
+    print(f'linker relaxation: {"on" if relink_modules.RELAX else "off (BANKS_RELAX=0)"}')
     ms = relink_modules.mods(packed)
     # X003: the items' text (`banks`, ITEM_TEXT_AT) follows its code, so the code ends before it (16 Nov 2026: with
     # FIRST_PERSON the original's order ended it at 0x0603A6E0, past 0x0603A684, and `banks` stopped)
@@ -1723,6 +1742,7 @@ def image_pd(a):
                          ('the relinked modules', os.path.join(BANKS, OPT_OUT, 'relinked')),
                          (f'the {SCEN} scene files', os.path.join(BANKS, OPT_OUT, SCEN)), ('the bank files', OUT_BANKS)):
         check_stamp(folder, what, rep)
+    rep.append(relax_line())
     cue = pd_cue(a.base)
     pdf = {f['name']: f for f in x5lib.disc_files(pd_disc(a.base))[1]}
     src = {}                                         # each record's source: image.txt
@@ -1976,6 +1996,7 @@ def image(a):
                          ('the relinked modules', os.path.join(BANKS, OPT_OUT, 'relinked')),
                          (f'the {SCEN} scene files', os.path.join(BANKS, OPT_OUT, SCEN)), ('the bank files', OUT_BANKS)):
         check_stamp(folder, what, rep)
+    rep.append(relax_line())
     # every engine module a switch that is on tests must be in the relinked set (1ST: the packed build): a module that
     # stays the disc's would silently lack the switch
     sys.path.insert(0, HERE)

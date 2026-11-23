@@ -473,7 +473,7 @@ ORIG(0x060781D0) void x044_viewer(s32 unit)
                 if (id == 64 || id == 80) m[0x100] = 1;
             }
         }
-        if (MEM8(0x06023A1E)) {
+        if (DEBUG_ONLY(MEM8(0x06023A1E))) {
             if (PAD_EDGE & 0x0800) {
                 x044_select();
                 if (m) {

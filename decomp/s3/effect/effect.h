@@ -17,7 +17,7 @@
 #define FS8(p, o)           (*(s8 *)((u8 *)(p) + (o)))
 
 /* ---- 1ST ------------------------------------------------------------------------------------------------------ */
-#define DEBUG_MODE          MEM8(0x06023A1E)        /* the debug mode flag (1ST) */
+#define DEBUG_MODE          DEBUG_ONLY(MEM8(0x06023A1E))        /* the debug mode flag (1ST) */
 #define CAM_ROLL            MEMS16(0x06023A1C)      /* the camera's roll (sgl_look_at's angle) */
 #define CAM_TARGET          0x06023AD0              /* the camera's target (16.16 x, y, z) */
 #define CAM_POS             0x06023AE0              /* the camera (16.16 x, y, z) */

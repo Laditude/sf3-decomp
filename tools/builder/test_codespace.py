@@ -53,7 +53,15 @@ named = [i for i, _ in optional]
 assert named == tweak[:2], named
 for i in qol[:2] + ease[:1]:
     assert set(catalog.item_switches(cat.items[i])) <= set(fixed), i
-assert fixed == sorted({o for i in qol[:2] + ease[:1] for o in catalog.item_switches(cat.items[i])}), fixed
+# (23 Nov 2026) and the off switches of the items not on (the retail debug mode's STRIP_DEBUG)
+offs = {o for i, m in cat.items.items() if m['kind'] == 'mod' and i not in on for o in m['off_switches']}
+assert 'STRIP_DEBUG' in offs, offs
+assert fixed == sorted({o for i in qol[:2] + ease[:1] for o in catalog.item_switches(cat.items[i])} | offs), fixed
+assert 'STRIP_DEBUG' not in catalog.space_groups(cat, on + ['retail-debug-mode'], [], {})[0]
+# the build's switches: the off switch while its item is off, in a template that takes mods; never in Base
+assert 'STRIP_DEBUG' in catalog.template_switches(cat, 'definitive-s1') and not catalog.template_switches(cat, 'base')
+t1 = cat.items['definitive-s1']
+assert 'STRIP_DEBUG' not in catalog.build_switches(cat, t1, catalog.default_on(cat, t1) + ['retail-debug-mode'])
 
 # (17 Nov 2026) scene files: a unit DISC/NAME. S3's is judged as any unit; S1's and S2's have SCENARIO_BANKS as their base
 # (the scenario builds always have it on): the spare is what it leaves, and it alone touches nothing

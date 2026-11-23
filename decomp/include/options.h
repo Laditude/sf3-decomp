@@ -746,6 +746,23 @@
 #define OPT_FIX_PRISON_GLITCH 0
 #endif
 
+/* The retail debug code left out (the user, 23 Nov 2026, round 22: "strip debug by default, but it would be a Tweak the
+ * user can enable if desired"; docs/DEBUG_FUNCTIONS.md). Every read of the debug byte 0x06023A1E (sf3.h DEBUG_ONLY) is 0,
+ * so what its tests guard is not compiled: 1ST's load display, debug prints, frame-step pause and CD error lines, the
+ * modules' debug prints and beeps, the button functions (X007 x007_debug_kills, X008's walk through walls, X014's
+ * "Sousa" toggle and animation cut, X022's cutscene skip), the field's and the battle's way into the debug menu (X008
+ * x008_field, X007 x007_map_look) with X018's tools, the debug camera (X044), the effects' debug line; X003's debug
+ * menu (x003_debug_menu 0x0603ACC8, export 40) is an empty function; X013's action editor (X048's load, the override
+ * words 0x06087F40-0x06087F48) is not compiled; and the task of the pad 2 code B + X + Z in Gabriel's room that sets the
+ * byte (lib_xdisc.c sc_dream_0605E3D8) is not registered (each copy's file: S3, S1, S2 and the PD X1DREAM, PD X1BTLPRE,
+ * X1F3BKUP; a scene library itself is not rebuilt for a switch by the S3 recipe), so nothing in play sets the byte and
+ * play is the byte-0 play it was. The debug modules X046 and X048 stay on the disc, loaded by nothing that
+ * remains. The builder sets it in every template that takes mods unless the Tweak "Retail debug mode" (catalog
+ * tweaks/retail-debug-mode.json, its "off_switches") is on. Off: the original's code, token for token */
+#ifndef OPT_STRIP_DEBUG
+#define OPT_STRIP_DEBUG 0
+#endif
+
 /* The films (the builder's Films section, below Bug fixes; the user, 20 Nov 2026: "we will need to have the FMVs as
  * their own section underneath Bugfixes in the builder, all optional ..., with the opening randomly choosing from any
  * opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played during

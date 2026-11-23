@@ -736,7 +736,7 @@ ORIG(0x0605E830) undefined4 f_0605E830(void)
   int iVar6;
   undefined4 uVar7;
   
-  if ((*(volatile s8 *)0x06023A1E) != '\0') {
+  if (DEBUG_ONLY((*(volatile s8 *)0x06023A1E)) != '\0') {
     if (((*(volatile s16 *)0x060214BA) & 0x40) != 0) {
       f_0605E66C(1);
       x002_flag_set(0x892);
