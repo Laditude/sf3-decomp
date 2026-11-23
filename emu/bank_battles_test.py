@@ -57,6 +57,8 @@ def bank_file(b):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('layer'); ap.add_argument('state'); ap.add_argument('--expect', choices=('off', '1', '2'))
+    ap.add_argument('--boot', type=int, help='the bank bank_reset leaves active (the layer BANK_BOOT); default: the '
+                    'scenario own bank for an S1/S2 layer (own titles, the default since 22 Nov 2026; BANKS_OWN_TITLE=0: 0)')
     a = ap.parse_args()
     S = syms(os.path.join(a.layer, 'layer.map'))
     expect = a.expect
@@ -87,7 +89,9 @@ def main():
 
     call('bank_reset')                                      # bank 0, the campaign cleared
     c.write_bytes(FLAGS + 0x70, bytes(0x190)); c.write_bytes(gs + 0x120, bytes(128))   # a clean start (synthetic)
-    check('bank 0 at the start', c.rb(S['bank_campaign'] + 1), 0)
+    boot = a.boot if a.boot is not None else (
+        {'S1': 1, 'S2': 2}.get(os.path.basename(os.path.normpath(a.layer)), 0) if os.environ.get('BANKS_OWN_TITLE', '1') != '0' else 0)
+    check(f'bank {boot} at the start (BANK_BOOT)', c.rb(S['bank_campaign'] + 1), boot)
     call('bank_enter', 1, 0, 0)                             # S1's bank, first entry
     check('bank 1 entered: its first game-state bytes', game(), FIRST[1])
     set_flag(0x385); c.wb(gs + 0x120 + 5, 7); set_flag(0x387); set_flag(0x500); set_flag(0x386)
