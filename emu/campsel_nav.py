@@ -5,8 +5,9 @@ Definitive): while the list is up, the harness's own buttons are held back and t
                                      0 Scenario 1, 1 Scenario 2, 2 Scenario 3)
     h.buttons = nav.buttons(h, h.buttons)    each frame, before h.run(1)
 
-The list is up when the title scene runs (game state scene 0, entry 1), the overlay is at 0x06078000 (its entry stub's
-first words, mov.l / jmp: 0xD001402B) and X003's window table (0x0603BEC0, 12 x 56 bytes) has three windows open. After
+The list is up when S3's Gabriel's room runs (game state scene 1, entry 1: the user's flow of 23 Nov 2026; scene 0 entry 1,
+the title, until then), the overlay is at 0x06078000 (its entry stub's first words, mov.l / jmp: 0xD001402B) and X003's
+window table (0x0603BEC0, 12 x 56 bytes) has three windows open. After
 40 frames of the list: DOWN taps (4 frames pressed, 12 released), then B (RetroPad B = Saturn A, confirm). `chosen` is the
 frame count when the choice was pressed; `choice` the choice byte read after it (campsel.h CAMPSEL_CHOICE 0x060FC440)."""
 GSP, OVERLAY, WINDOWS, CHOICE = 0x0602A054, 0x06078000, 0x0603BEC0, 0x060FC440
@@ -17,11 +18,16 @@ def list_open(h):
     """(the window table at the title holds the movie player's code until the overlay resets X003, campsel.c: a slot
     counts as an open window only when its +4, the tail of its element list, is the slot itself or in X003's pool)"""
     gs = h.r32(GSP)
-    if not 0x06000000 <= gs < 0x06100000 or (h.r16(gs + 0x10), h.r16(gs + 0x12)) != (0, 1): return False
+    if not 0x06000000 <= gs < 0x06100000 or (h.r16(gs + 0x10), h.r16(gs + 0x12)) not in ((1, 1), (0, 1)): return False
     if h.r32(OVERLAY) != 0xD001402B: return False
     pool = h.r32(0x0603AF7C)
     ok = lambda w, v: v == w or pool <= v < pool + 255 * 48
-    return sum(1 for k in range(12) if ok(WINDOWS + 56 * k, h.r32(WINDOWS + 56 * k + 4))) >= 3
+    # (23 Nov 2026) the list's own windows by their inside's size (X003 +8, +10: the top 158 x 48, the list 158 x 104, the
+    # info 296 x 24): in Gabriel's room X033 loads at 0x06078000 too, with the same entry stub, and the room's dialogue
+    # opens windows of its own
+    sizes = {(h.r16(WINDOWS + 56 * k + 8), h.r16(WINDOWS + 56 * k + 10)) for k in range(12)
+             if ok(WINDOWS + 56 * k, h.r32(WINDOWS + 56 * k + 4))}
+    return {(158, 48), (158, 104), (296, 24)} <= sizes
 
 
 class CampselNav:

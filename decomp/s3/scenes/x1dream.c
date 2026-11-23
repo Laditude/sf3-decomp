@@ -1,6 +1,7 @@
 /* X1DREAM.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "campsel.h"       /* OPT_CAMPAIGN_SELECT: the Campaign select opens in this room (decomp/s3/campsel.c) */
 #define f_0605E0BC sc_dream_0605E0BC   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 #define f_0605E138 sc_dream_0605E138   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 #define f_0605E2B8 sc_dream_0605E2B8   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
@@ -552,6 +553,24 @@ ORIG(0x0605E714) s32 f_0605E714(void)
   s1st_fade_in(DM_FADE_A, DM_FADE_B);
   s1st_fade_wait();
   s1st_load_wait();
+#if OPT_CAMPAIGN_SELECT
+  /* the Definitive's start (the user, 23 Nov 2026, playtest P2): after the title (which clears the choice byte) the
+   * Campaign select opens over this room, the generic Gabriel's room (campsel.h). Scenario 3 chosen: the room goes on,
+   * its introduction and file menu, with X033 loaded again into the overlay slot the list took; else the scene ends
+   * into the place the list wrote (the title; Scenario 1's or 2's own Gabriel scene through the S3 bank file's portal;
+   * the Synchronology's room, this one again with the choice byte set) */
+  if (CAMPSEL_FILE && !MEM8(CAMPSEL_CHOICE)) {
+    if (CAMPSEL_OPEN(0) == CAMPSEL_LEAVE) {
+      *(volatile s32 *)(DM_GS2 + 4) = 999;
+      s1st_sound_cmd(0xf0);
+      s1st_fade_to_black(DM_FADE_A, DM_FADE_B);
+      s1st_fade_wait();
+      x002_cutscene_end();
+      return 0;
+    }
+    DM_FILE_LOAD(DM_F_X033, 0x06078000);
+  }
+#endif
   if (DM_PAD & 0xf00) goto skip;
   x022_wait(0xf);
   if (DM_PAD & 0xf00) goto skip;

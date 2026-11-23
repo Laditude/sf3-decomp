@@ -55,7 +55,10 @@ def to_gabriel(a, lines):
         w = where(h)
         if w and w[1:3] != (last or (None, None, None))[1:3]:
             lines.append(f'frame {f}: table {w[0]:08X} scene {w[1]} entry {w[2]}'); last = w
-        if nav.chosen is not None and w and (w[1], w[2]) == (1, 1):
+        # (23 Nov 2026, the user's flow) the list opens in S3's Gabriel's room: Scenario 3 stays there, Scenario 1 or 2
+        # goes on to its own Gabriel scene, its X1DREAM (scene 4 entry 1) in its bank (the scene table not S3's)
+        if nav.chosen is not None and w and (w[1:3] == (1, 1) if a.scenario == 'S3' else
+                                             (w[1:3] == (4, 1) and w[0] != S3_TABLE)):
             h.run(120)
             break
     choice = h.read(CHOICE, 1)[0]
@@ -65,7 +68,8 @@ def to_gabriel(a, lines):
     h.save_state(st)
     try: h.screenshot(os.path.join(a.out, 'gabriel.png'))
     except Exception: pass
-    ok = seen_list is not None and nav.chosen is not None and choice == 0x10 + BANK[a.scenario] and where(h)[1] == 1
+    ok = (seen_list is not None and nav.chosen is not None and choice == 0x10 + BANK[a.scenario]
+          and where(h)[1] == (1 if a.scenario == 'S3' else 4))
     lines.append(f'the list chosen at frame {nav.chosen}: choice byte {choice:#x} (want {0x10 + BANK[a.scenario]:#x}), the game '
                  f'state\'s word {word:#x}; Gabriel\'s room: {where(h)[1:3] if where(h) else None}')
     return ok, st

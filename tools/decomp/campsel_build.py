@@ -33,10 +33,11 @@ NO_BANNER = 0xFF
 OUT = os.path.join(WORK, 'decomp_build', 'S3', 'campsel')
 SRC = os.path.join(ROOT, 'decomp', 's3', 'campsel.c')
 INC = os.path.join(ROOT, 'decomp', 'include')
-ACT_BANK, ACT_OPTIONS = 0x10, 0x20                         # campsel.h
+ACT_BANK, ACT_OPTIONS, ACT_SYNC = 0x10, 0x20, 0x30           # campsel.h
 # the list's order (the user, 20 Nov 2026: Synchronology at the top) and what each entry starts: the bank of a scenario's
-# new game (0 S3, 1 S1, 2 S2), or nothing built yet (0)
-ENTRIES = [('synchronology', 0), ('scenario1', ACT_BANK + 1), ('scenario2', ACT_BANK + 2), ('scenario3', ACT_BANK + 0),
+# new game (0 S3, 1 S1, 2 S2), the Synchronology's room (S3's as the placeholder, 23 Nov 2026: open once its campaign is
+# built), or nothing built yet (0)
+ENTRIES = [('synchronology', ACT_SYNC), ('scenario1', ACT_BANK + 1), ('scenario2', ACT_BANK + 2), ('scenario3', ACT_BANK + 0),
            ('gaiden', 0), ('challenge', 0), ('options', ACT_OPTIONS), ('extras', 0)]
 
 

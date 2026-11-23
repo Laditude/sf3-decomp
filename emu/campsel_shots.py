@@ -4,8 +4,8 @@ could hide checked.
 
     python -I emu/campsel_shots.py IMAGE.cue OUT_DIR [--block _CAMPSEL.BIN] [--mockup DIR] [--cart None]
 
-From power-on: Start every 120 frames (after 900) until the list is up (campsel_nav.list_open), the cursor up to the
-first entry, then each entry in turn (down), shown when X003's box cursor is at its widest (the mockup's pulse inset 0:
+From power-on: Start every 120 frames (after 900; not in Gabriel's room, where Start would choose) until the list is up
+in S3's Gabriel's room (campsel_nav.list_open; the user's flow of 23 Nov 2026), the cursor up to the first entry, then each entry in turn (down), shown when X003's box cursor is at its widest (the mockup's pulse inset 0:
 the frame of the 11-frame pulse whose box is largest). For each entry, in its saved state:
   - the top window: X003's window +54 kind 2 (unshaded) with a banner, 0 (shaded, as the list) without;
   - the banner: one VDP1 command in the walked list that draws an RGB (mode 5) 160 x 52 texture from the entry's
@@ -14,11 +14,12 @@ the frame of the 11-frame pulse whose box is largest). For each entry, in its sa
   - the texture map blocks of that handle cover the art and nothing the title draws (its other textures' ranges);
   - none of these for an entry without a banner (its name, yellow or grey, instead).
 Also the frame lines of the three windows (rows at x 150, columns at y 120 and 200) and the cursor box at its widest
-against the mockup's picture. Then confirm on the last entry when it is grey: refused, the list stays, no choice. Then
-cancel: the windows close, the art's blocks are free again, the title's own pictures in VDP1 memory (its 320 x 224
-picture and "PRESS START BUTTON", read before the list opened) are unchanged, no choice. Then Start again: the list opens
-again with its art, the first open scenario (where the cursor starts) is chosen: its choice byte, the art freed,
-Gabriel's room (chosen.png). (It replaces emu/campsel_test.py, 23 Nov 2026, which never ran.)
+against the mockup's picture (whose background is Gabriel's room too). Then confirm on the last entry when it is grey:
+refused, the list stays, no choice. Then cancel: the windows close, the art's blocks are free again, the title, no
+choice. Then Start again: the room, the list again with its art, the first open scenario (where the cursor starts)
+chosen: its choice byte, the art freed, and its Gabriel scene (Scenario 3: the room goes on, 1.1; 1 or 2: their own
+X1DREAM, 4.1, in their bank; chosen.png). emu/campsel_routes.py runs each route further. (It replaces
+emu/campsel_test.py, 23 Nov 2026, which never ran.)
 Pictures (OUT_DIR): shot_<n>.png (the game's 320 x 224, Beetle's 330-wide frame less 5 columns a side), shot_<n>_x3.png,
 sbs_<n>_x3.png (the mockup's s7_<n>_x1.png at 3x, left, the game's, right) and banner_<n>_x4.png (the banners alone,
 mockup left, game right); report.txt with the measures. Exit status 1 when a check fails."""
@@ -35,7 +36,6 @@ TEX_MAP, TEX_BLOCKS = 0x06028320, 0x70D
 MOCKUP = os.path.join(WORK, 'analysis', 'mockups_2026-11-15g', 'out', 'campaign')
 BAN = (80, 7, 160, 52)                        # the banner on the screen (x, y, w, h)
 BAN_BYTES = 160 * 52 * 2
-TITLE_PICS = ((0x25C30000, 0x23000), (0x25C20000, 0x3000))   # measured 23 Nov 2026 (campsel.c)
 BPP = {0: 4, 1: 4, 2: 8, 3: 8, 4: 8, 5: 16}
 
 
@@ -181,23 +181,20 @@ def main():
     h = Host(core=POKE_CORE, options={'beetle_saturn_cart': a.cart},
              saves=tempfile.mkdtemp(prefix='bram_', dir=os.environ.get('TMP')))
     h.load_game(a.cue)
-    title_pics = None
-    for f in range(15000):
-        gs = h.r32(GSP)
-        sc = (h.r16(gs + 16), h.r16(gs + 18)) if 0x06000000 <= gs < 0x06100000 else None
-        if title_pics is None and sc == (0, 1) and h.r32(0x0605FEA8) == 10:
-            h.run(30)
-            st = os.path.join(a.out, 'title.state'); h.save_state(st)
-            v = beetle.be16_words(beetle.sections(st)['VDP1']['VRAM'])
-            title_pics = [v[p - 0x25C00000:p - 0x25C00000 + n] for p, n in TITLE_PICS]
-        h.buttons = {PAD['START']} if f > 900 and f % 120 in range(60, 64) else set()
-        h.run(1)
-        if list_open(h): break
-    else:
-        sys.exit('the list never opened')
+    def to_list(start, n):
+        for f in range(start, start + n):
+            gs = h.r32(GSP)
+            sc = (h.r16(gs + 16), h.r16(gs + 18)) if 0x06000000 <= gs < 0x06100000 else None
+            h.buttons = {PAD['START']} if f > 900 and f % 120 in range(60, 64) and sc != (1, 1) else set()
+            h.run(1)
+            if list_open(h): return f
+        return None
+    f = to_list(0, 15000)
+    if f is None: sys.exit('the list never opened')
     h.buttons = set()
     h.run(40)
-    lines.append(f'the list is up at frame {f}; the title\'s pictures read before: {title_pics is not None}')
+    gs = h.r32(GSP)
+    check((h.r16(gs + 16), h.r16(gs + 18)) == (1, 1), f'the list is up in Gabriel\'s room (scene 1.1) at frame {f}')
     first = next(k for k, e in enumerate(entries) if e[0] and 0x10 <= e[1] < 0x20)
     for _ in range(first):
         h.hold('UP', 4, 12)
@@ -283,10 +280,13 @@ def main():
                     full += all(g[c] == (lv[c] << 3 | lv[c] >> 2) for c in range(3))
                     dim += all(g[c] == (lv[c] << 3) * 31 >> 5 for c in range(3))
             one = all(len(v) == 1 for v in shown.values())
+            # (in Gabriel's room the sprite layer's colour calculation adds 1/32 of the layer under it: at most 8 more)
+            near = all(0 <= g - ((lv << 3) * 31 >> 5) <= 8 for lv, vs in shown.items() for g in vs)
             lines.append(f'      the screen\'s banner against the file\'s colours: each level shown as one value: {one}; '
-                         f'pixels equal to v << 3 | v >> 2: {full}, to (v << 3) * 31 >> 5 (31/32): {dim} of 8320')
-            check(one and (full == 8320 or dim == 8320), 'the screen shows the file\'s banner pixel for pixel (one value '
-                                                         'a level)')
+                         f'pixels equal to v << 3 | v >> 2: {full}, to (v << 3) * 31 >> 5 (31/32): {dim} of 8320; every '
+                         f'level within 31/32 + 1/32 of 255: {near}')
+            check(full == 8320 or near, 'the screen shows the file\'s banner (the scene\'s 31/32 sprite colour '
+                                        'calculation aside)')
             if mrows:
                 md, mm, ex = 0, 0, 0
                 for y in range(52):
@@ -318,35 +318,36 @@ def main():
     m = texmap(h)
     check(handle is None or handle not in m, f'after cancel the art\'s blocks are free (handle {handle})')
     check(not windows(h), f'after cancel no window is open: {len(windows(h))}')
-    if title_pics:
-        v = beetle.be16_words(beetle.sections(st)['VDP1']['VRAM'])
-        for (p, nb), before in zip(TITLE_PICS, title_pics):
-            check(v[p - 0x25C00000:p - 0x25C00000 + nb] == before, f'the title\'s picture at {p:08X} ({nb} bytes) unchanged')
-    gs = h.r32(GSP)
+    for f in range(600):                        # (the room fades out, then the title)
+        gs = h.r32(GSP)
+        if (h.r16(gs + 16), h.r16(gs + 18)) == (0, 1): break
+        h.run(1)
     check((h.r16(gs + 16), h.r16(gs + 18)) == (0, 1) and h.read(CHOICE, 1) == b'\0', 'after cancel: the title, no choice')
     # Start again: the list opens again (its banners read again); the cursor starts on the first open scenario, chosen:
     # the choice byte that bank's, the art freed, Gabriel's room (scene 1 entry 1)
-    for f in range(1200):
-        h.buttons = {PAD['START']} if f % 120 in range(60, 64) else set()
-        h.run(1)
-        if list_open(h): break
+    to_list(901, 3000)
     h.buttons = set()
     h.run(40)
     m = texmap(h)
     check(handle is not None and sum(1 for x in m if x == handle) == art_bytes // 256 or not art_bytes,
           'opened again: the art marked again')
     h.hold('B', 4, 12)
+    bank = entries[first][1] - 0x10
+    want = (1, 1) if bank == 0 else (4, 1)
     for f in range(1500):
         h.run(1)
         gs = h.r32(GSP)
-        if 0x06000000 <= gs < 0x06100000 and (h.r16(gs + 16), h.r16(gs + 18)) == (1, 1): break
+        if 0x06000000 <= gs < 0x06100000 and (h.r16(gs + 16), h.r16(gs + 18)) == want \
+                and (bank == 0) == (h.r32(0x06030260) == 0x0602F7D0): break
     h.run(120)
     write_png(os.path.join(a.out, 'chosen.png'), frame_rgb(h))
     h.save_state(os.path.join(a.out, 'chosen.state'))
     gs = h.r32(GSP)
     check(h.read(CHOICE, 1)[0] == entries[first][1], f'{entries[first][3]!r} chosen: the choice byte '
                                                      f'{h.read(CHOICE, 1)[0]:#x} (want {entries[first][1]:#x})')
-    check((h.r16(gs + 16), h.r16(gs + 18)) == (1, 1), f'Gabriel\'s room follows: scene {(h.r16(gs + 16), h.r16(gs + 18))}')
+    check((h.r16(gs + 16), h.r16(gs + 18)) == want and (bank == 0) == (h.r32(0x06030260) == 0x0602F7D0),
+          f'its Gabriel scene follows: scene {(h.r16(gs + 16), h.r16(gs + 18))} (want {want}), the scene table '
+          f'{h.r32(0x06030260):08X} ({"S3" if bank == 0 else "the bank"}\'s)')
     check(handle is None or handle not in texmap(h), 'the art\'s blocks free again')
     lines.append('VERDICT: ' + ('PASS' if not bad else f'{len(bad)} FAIL'))
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')

@@ -1,22 +1,22 @@
 /* The Campaign select (switch OPT_CAMPAIGN_SELECT; decomp/include/campsel.h): an overlay at 0x06078000 that a scene opens
- * with CAMPSEL_OPEN (today the Definitive's title, when Start is pressed). The user's final mockup round (15 Nov 2026,
- * Work/analysis/mockups_2026-11-15g/campaign_select.html, round 7; its geometry is round 5's, the banners rounds 5-7's)
- * on the 320 x 224 screen: a top window (73, 1, 174 x 64) with the chosen entry's banner (160 x 52 at (80, 7): the
- * scenario's title screen, the Premium Disc's title or its Mode Select picture, the Synchronology's art) or, for an entry
- * with none, its name; the list window under it (73, 64, 174 x 120: eight rows of 13 px, the engine's box cursor, 162 x 18
- * at its widest); the two-line info window (4, 183, 312 x 40). The windows slot together: each starts on the last row of
- * the one above (round 5). The engine's own windows, text and cursor (X003), as the Bestiary draws them; nothing stays
- * resident.
+ * with CAMPSEL_OPEN: the generic Gabriel's room (S3's X1DREAM, scene 1 entry 1) after the title's Start, the user's flow of
+ * 23 Nov 2026 (playtest P2). The user's final mockup round (15 Nov 2026, Work/analysis/mockups_2026-11-15g/
+ * campaign_select.html, round 7; its geometry is round 5's, the banners rounds 5-7's, its background Gabriel's room) on
+ * the 320 x 224 screen: a top window (73, 1, 174 x 64) with the chosen entry's banner (160 x 52 at (80, 7): the scenario's
+ * title screen, the Premium Disc's title or its Mode Select picture, the Synchronology's art) or, for an entry with none,
+ * its name; the list window under it (73, 64, 174 x 120: eight rows of 13 px, the engine's box cursor, 162 x 18 at its
+ * widest); the two-line info window (4, 183, 312 x 40). The windows slot together: each starts on the last row of the one
+ * above (round 5). The engine's own windows, text and cursor (X003), as the Bestiary draws them; nothing stays resident.
  *
  * The banners are read from the overlay's own file (after its code part, campsel.h) into the top of 1ST's VDP1 texture
- * map when the list opens, and freed when it closes. Measured on the all-in-one's title (23 Nov 2026): the title's own
- * pictures sit outside the map (its 320 x 224 picture at 0x25C30000-0x25C52FFF, "PRESS START BUTTON" at 0x25C20000-
- * 0x25C22FFF, both drawn while the list is up), X003's cells and the map's handles end at 0x25C1E2FF, and the top of the
- * map up to 0x25C7D000 is free: the six banners take 0x25C64800-0x25C7CFFF.
+ * map when the list opens, and freed when it closes. Measured at S3's title (23 Nov 2026, the list's first place): the
+ * title's own pictures sit outside the map (its 320 x 224 picture at 0x25C30000-0x25C52FFF, "PRESS START BUTTON" at
+ * 0x25C20000-0x25C22FFF), X003's cells and the map's handles end at 0x25C1E2FF, and the top of the map up to 0x25C7D000
+ * is free: the six banners take 0x25C64800-0x25C7CFFF. Wherever the top blocks are not free the entries show their names.
  *
- * Returns 1 when an open entry was chosen (its choice byte, campsel.h CAMPSEL_CHOICE, is set for the new game), 0 when
- * the player backed out (the scene goes on). Up and down move (held: repeat), the confirm buttons choose, cancel backs
- * out; an entry that isn't open is shown in grey, its info line says so, and choosing it only sounds the refusal. */
+ * Up and down move (held: repeat), the confirm buttons choose, cancel backs out; an entry that isn't open is shown in
+ * grey, its info line says so, and choosing it only sounds the refusal. Returns CAMPSEL_STAY or CAMPSEL_LEAVE with the
+ * next scene written (campsel.h CAMPSEL_OPEN). */
 #include "sf3.h"
 #include "campsel.h"
 
@@ -232,21 +232,31 @@ static void draw(Win *top, Win *list, Win *info, u32 cursor, s32 sel, u32 art, s
     x003_cursor_move(cursor, TOP_X + 9 - list->ox, LIST_Y + 8 + sel * ROW - list->oy, 6);   /* its corner (82, row + 8) */
 }
 
-s32 cs_main(s32 file)
+/* where the list leaves to (campsel.h CAMPSEL_OPEN): the game state's scene and entry */
+static s32 leave(s32 scene, s32 entry)
+{
+    MEM16(GS + 0x10) = scene;
+    MEM16(GS + 0x12) = entry;
+    return CAMPSEL_LEAVE;
+}
+
+s32 cs_main(s32 file, s32 flags)
 {
     Win top, list, info;
     u32 cursor, art = 0;
-    s32 sel = 0, res = 0, k, redraw = 2, wait, hart = 0x280;
+    s32 sel = 0, res, k, redraw = 2, wait, hart = 0x280, act = -1;
     u16 pad;
-    if (cs_block.magic != CAMPSEL_MAGIC) return 0;
-    /* (23 Nov 2026, found on the all-in-one's image) the text system reset first (X003 export 0, x003_init: the window
+    if (cs_block.magic != CAMPSEL_MAGIC) return CAMPSEL_STAY;
+    /* (23 Nov 2026, found on the all-in-one's image, with the list on the title's Start) the text system reset first (X003 export 0, x003_init: the window
      * table, the element pool, the cells and X003's two drawing tasks): at the title X003's state is not usable. X002's
      * opening (export 71) loads the movie player X009 to 0x06037000, over X003's upper code and its variables (the
      * window table 0x0603BEC0 and the pool are past X003's file, so the title's reload of X003 (file 0x1C6) leaves the
      * player's code there), and its task reset removed X003's tasks: every window slot read as taken, x003_window
      * returned 0, and the first call on that window (export 8) followed garbage links (1ST's address error report).
-     * The title draws no X003 window of its own; Gabriel's room after it resets the text system as before */
-    x003_reset(0);
+     * The title draws no X003 window of its own; Gabriel's room after it resets the text system as before: there
+     * (S3's X1DREAM, the list's place since 23 Nov 2026) X003 is the room's own, and its reset would free the room's
+     * kind-64 textures (x003_init's s1st_tex_reset(64): X1DREAM's three 16 x 16 sprites), so no reset there */
+    if (flags & CAMPSEL_RESET_X003) x003_reset(0);
     /* the banners: the file's art part (49 sectors for six) into VDP1 memory */
     if (cs_block.art_bytes && file > 0 && (hart = s1st_handle_alloc()) < 0x280
         && (art = art_alloc(hart, cs_block.art_bytes)) != 0)
@@ -258,7 +268,7 @@ s32 cs_main(s32 file)
     for (k = CAMPSEL_ENTRIES - 1; k >= 0; k--)      /* the cursor starts on the first open entry */
         if (cs_block.e[k].open && cs_block.e[k].action >= CAMPSEL_ACT_BANK && cs_block.e[k].action < CAMPSEL_ACT_OPTIONS) sel = k;
     MEM8(CAMPSEL_CHOICE) = 0;
-    s1st_frame_wait(2);                             /* (the Start that opened the list is over) */
+    s1st_frame_wait(2);                             /* (a button that opened the list is over) */
     for (;;) {
         if (redraw) {
             draw(&top, &list, &info, cursor, sel, art, redraw == 2);
@@ -268,7 +278,7 @@ s32 cs_main(s32 file)
         pad = PAD_PRESSED;
         if (pad & MEM16(GS + 0x106)) {
             s1st_sound(0x201);
-            break;
+            break;                                  /* (act -1: back to the title) */
         }
         if (pad & (MEM16(GS + 0x104) | 0x800)) {
             const Entry *e = &cs_block.e[sel];
@@ -285,7 +295,7 @@ s32 cs_main(s32 file)
              * the Standalones' power-on word does (BANK_BOOT_WORD) */
             if ((u32)(e->action - CAMPSEL_ACT_BANK) < 3) MEM32(GS) = cs_word[e->action - CAMPSEL_ACT_BANK];
 #endif
-            res = 1;
+            act = e->action;
             break;
         }
         if (PAD_REPEAT & 0x3000) {
@@ -308,5 +318,12 @@ s32 cs_main(s32 file)
         if (k == 12) break;
     }
     if (art) s1st_tex_free(hart);                   /* (the windows gone: no command reads the banners) */
+    /* where it goes (the user, 23 Nov 2026): Scenario 3 goes on in S3's room (its file menu); Scenario 1 or 2 into its
+     * own Gabriel scene (the S3 bank file's portal CAMPSEL_ROOM_SCENE + bank); the Synchronology into its room, S3's as
+     * the placeholder (entered again, the choice byte set, so the list stays shut); backed out, the title */
+    if (act < 0) res = leave(0, 1);
+    else if (act == CAMPSEL_ACT_SYNC) res = leave(1, 1);
+    else if ((u32)(act - CAMPSEL_ACT_BANK - 1) < 2) res = leave(CAMPSEL_ROOM_SCENE + act - CAMPSEL_ACT_BANK, 1);
+    else res = CAMPSEL_STAY;
     return res;
 }

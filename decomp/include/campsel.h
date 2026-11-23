@@ -1,8 +1,12 @@
 /* The Campaign select (switch OPT_CAMPAIGN_SELECT; docs/BUILDER_GUIDE.md "Campaign select", docs/SCENARIO_BANKS.md 13.13):
- * the list the Definitive's title opens when the player presses Start, before Gabriel's room. An overlay of its own
- * (decomp/s3/campsel.c, built by tools/decomp/campsel_build.py), linked at 0x06078000 (the overlay slot the Bestiary
- * uses: nothing of the title holds it, X033 loads there later), opened by the title scene (X1OPMOV, x1opmov.c) with
- * CAMPSEL_OPEN from the disc file CAMPSEL_FILE (an added file: the builder gives the id, as the specials block's).
+ * the list of campaigns of the Definitive. The user's flow (23 Nov 2026, playtest P2, DECISIONS "the Definitive's start
+ * and each campaign's flow"): the title, Start, a generic Gabriel's room (S3's X1DREAM, scene 1 entry 1), where the list
+ * opens; Scenario 1, 2 or 3 chosen, that scenario's own Gabriel scene (its X1DREAM in its bank: S1 and S2 scene 4 entry
+ * 1, through the portals CAMPSEL_ROOM_SCENE + bank; Scenario 3: S3's room goes on), the Synchronology its own room (S3's
+ * as the placeholder). An overlay of its own (decomp/s3/campsel.c, built by tools/decomp/campsel_build.py), linked at
+ * 0x06078000 (the overlay slot: X1DREAM loads X033 there, and loads it again after the list), opened by S3's X1DREAM
+ * (x1dream.c) with CAMPSEL_OPEN from the disc file CAMPSEL_FILE (an added file: the builder gives the id, as the
+ * specials block's).
  *
  * The file: the overlay's code and its data block, padded to CAMPSEL_CODE bytes (the part a scene loads), then the
  * entries' banners (160 x 52 RGB pictures, the user's 15 Nov 2026 mockups; tools/decomp/campsel_art.py composes them from
@@ -19,18 +23,27 @@
 #define CAMPSEL_CODE        0x8000      /* the file's first part: code and block, to X013's start (0x06080000) */
 
 /* the list opened from a scene: the code part loaded to CAMPSEL_BASE (1ST's load of part of a file, waited for), then
- * called with the file's id (it reads its banners from the same file). 1: an open entry was chosen (CAMPSEL_CHOICE set
- * for the new game), 0: the player backed out. Any scene can open it this way (the title's Start today; where it opens
- * is the user's call, playtest P2): it needs the overlay slot 0x06078000-0x0607FFFF and the top of 1ST's texture map
- * (CAMPSEL_ART_BYTES, campsel.c) free, X003 resident */
-#define CAMPSEL_OPEN()      (CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))(CAMPSEL_FILE, CAMPSEL_BASE, 0, CAMPSEL_CODE), \
-                             CALLF(CAMPSEL_BASE, s32, (s32))(CAMPSEL_FILE))
+ * called with the file's id (it reads its banners from the same file) and flags (CAMPSEL_RESET_X003: X003's state
+ * reset first, where it is not usable, as at S3's title). It needs the overlay slot 0x06078000-0x0607FFFF and the top of
+ * 1ST's texture map free (campsel.c), X003 resident. Returns CAMPSEL_STAY (Scenario 3 chosen: the scene's own flow goes
+ * on) or CAMPSEL_LEAVE: the game state's scene and entry (+0x10, +0x12) are written, the scene ends into them (cancel:
+ * the title, 0.1; Scenario 1 or 2: CAMPSEL_ROOM_SCENE + its bank, entry 1; the Synchronology: S3's room, 1.1). The
+ * choice byte (CAMPSEL_CHOICE) holds the action; the title clears it, and S3's room opens the list only then */
+#define CAMPSEL_OPEN(flags) (CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))(CAMPSEL_FILE, CAMPSEL_BASE, 0, CAMPSEL_CODE), \
+                             CALLF(CAMPSEL_BASE, s32, (s32, s32))(CAMPSEL_FILE, flags))
+#define CAMPSEL_RESET_X003  1
+#define CAMPSEL_STAY        0
+#define CAMPSEL_LEAVE       1
+/* the portals into each scenario's own Gabriel scene (the all-in-one's S3 bank file, banks_build.py all_s3_bank): scene
+ * number CAMPSEL_ROOM_SCENE + bank -> that bank's X1DREAM, scene 4 entry 1 (numbers past every scene table) */
+#define CAMPSEL_ROOM_SCENE  0x1E0
 
 /* the choice made, handed on to the new game: one byte in the free run of work RAM-H at 0x060FC440 (docs/RAM_SLACK.md):
  * 0 none, else CAMPSEL_ACT_BANK + the bank (0 S3, 1 S1, 2 S2, 3 the PD) of the scenario whose new game follows */
 #define CAMPSEL_CHOICE      0x060FC440
 #define CAMPSEL_ACT_BANK    0x10        /* an entry's action: start that bank's new game (bank in the low bits) */
 #define CAMPSEL_ACT_OPTIONS 0x20        /* the engine's configuration menu, then back to the list */
+#define CAMPSEL_ACT_SYNC    0x30        /* the Synchronology: its Gabriel's room (S3's as the placeholder), then S3's flow */
 #define CAMPSEL_ACT_NONE    0x00        /* not built: the entry is shown and refuses */
 
 #define CAMPSEL_MAGIC       0x43534C32  /* 'CSL2' (23 Nov 2026: banners; 'CSL1' had none) */
