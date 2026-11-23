@@ -257,6 +257,34 @@ One's standalone still runs without the cartridge. The figures and the checks ar
 example "X013 (Battle results): its code needs 25,190 bytes where 25,072 are free. X013 (Battle results) has no room for
 all the code your choices add, so the build stopped. Turn off ... and build again. Nothing was turned off for you."
 
+### How the Definitive (all-in-one) build works
+
+The Definitive template has the builder's recipe since 23 Nov 2026: Scenarios 1, 2 and 3 on one disc, on the rebuilt
+Scenario 3 engine, without the 4 MB cartridge. The Premium Disc's content, the Synchronology, Challenge Battles and the
+Gaidens are not on it yet: the Campaign select shows them greyed out ("isn't built yet"). From the command line:
+
+    python -I tools/builder/build.py definitive [--disc S3=IMAGE.cue ...] [--out FOLDER] [--force]
+
+**What it reads.** Your Scenario 1, 2 and 3 discs (the image is a copy of your Scenario 3 disc with the other two
+scenarios' files added). The first build with your discs makes both scenarios' converted content from them into one
+work folder (the same steps as a Standalone's, for Scenario 1 and for Scenario 2).
+
+**What you get.** Power on: the films (one of the three openings, picked at random), Scenario 3's title. Start opens
+the **Campaign select**: Synchronology (grey), Scenario 1, 2 and 3, Gaiden Chapters, Challenge Battles, Options and
+Extras (grey). Choose a scenario, and Gabriel's room follows (Continue lists that scenario's saves; Begin and the name
+entry start a new game), then that scenario's own opening: Scenario 1's in Synbios's homeland, Scenario 2's on Medion's
+ship, Scenario 3's on Julian's flagship. Saves are each scenario's own (the unified save's SF3DEF1, 2 and 3 files). The
+top window shows the chosen entry's name where its banner will go.
+
+**How the disc is laid out.** Scenario 3's files stay where they are; Scenario 1's and Scenario 2's each sit in a folder
+of their own on the disc (`S1`, `S2`), laid out as their Standalone discs are, so the game's file table never holds more
+than one scenario's files (the table has room for 1,536; Scenario 2's folder has 1,511, Scenario 1's 1,455, Scenario 3's
+1,204). When you start Scenario 1 or 2, the game reads that folder's list in about a second. Files that are the same
+in two scenarios are on the disc once. The image is about 646 MiB: it fits a 74-minute CD-R, just.
+
+**Time.** About an hour and a half the first time (both scenarios' content made from your discs, both scenarios' scene
+files); about 25 minutes when only your choices changed.
+
 Planned targets: emulators first (Beetle Saturn / Mednafen, then SSF, Kronos, Yaba Sanshiro). A real Saturn with or
 without the 4 MB RAM cartridge comes next, and a native PC version is the long-term goal.
 
