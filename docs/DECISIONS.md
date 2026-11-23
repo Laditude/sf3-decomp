@@ -187,6 +187,12 @@ Challenge Battles' file shared by all Definitive builds and shown as part of the
 Earlier: the build names and the Campaign select (11, 14 and 15 Nov; `BUILDER_GUIDE.md`, `STRUCTURE.md`, the catalog's
 templates); each Standalone boots to its own title (14 Nov, `SCENARIO_BANKS.md` §13.3).
 
+- **23 Nov 2026, the Definitive's start and each campaign's flow** (round 27; playtest P2 and the all-in-one's file-menu
+  question): "Title>'Press Start'>Pressing start takes player to a generic Gabriel's room>Campaign select list
+  opens>if choosing 1/2/3 then continue into their scenarios' Gabriel scene. If choosing synchronology then load the
+  synchronology Gabriel room (which should be currently S3 as a placeholder)." Each scenario's own flow: "1 - Each
+  should have a unique room/name flow specific to that scenario. If each has their own as a basis, it will be easier
+  to adapt them individually. So B in that case, agreed." Quitting a campaign: "2 - back to the title screen."
 - **23 Nov 2026, S1's Spiriel and the unified disc's models** (round 22): Spiriel: "Use her S3 party model. She still
   has a halberd counter animation, and her S1 animation should be in the S3 animations as well (in her Halberd
   animations) but I'm not 100% confident." The unified disc: exact duplicates kept once, "1 - agree"; S1/S2 character
@@ -460,6 +466,16 @@ and QoL are in).
 
 ## Planning
 
+- **23 Nov 2026, the planned QoL items** (round 27; before, alongside or after the Synchronology's phases 2-3?): "If
+  some of the lighter ones can be built for now - I'll supply an updated list of mods along with them now,
+  restructuring a couple of things." The user's edited mods CSV (`Work/incoming/open_questions_2026-11-14/
+  mods_2026-11-23_user_edit.csv`): category moves (a new Core > Framework group that switches on like the Extensions
+  when a mod needs it and stays available to editor users; Tweaks > Ease of Use, Immersion, Graphics; HQ items to
+  Packages; difficulty items to Tweaks; Enemy Upgrades), renames (Looping Music -> Unbroken Music with a component and
+  settings; Missing Weapons -> Unused Weapons; the example shop mod -> Items retain value, default 25), new planned
+  items (New Attack Targetting, S1 HQ bookcase), Extension steps (characters 80/100/120; items up to about 1,024, 600
+  acceptable), only S3's SEGA logo film, rename-characters as a builder window, Retail debug mode's combination on
+  controller 1, GameShark weapons rolled into Unused Weapons.
 - **23 Nov 2026, the further improvements go last** (the list of 23 Nov: a checking build with random-input runs, an
   unwritten-memory audit, a second test target, save robustness, disc layout by use, hot functions for speed, a slack
   census of RAM / VRAM / sound RAM, chunk dedupe for disc room, text capacity, a coverage map, a code review): "Can these
