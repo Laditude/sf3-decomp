@@ -32,6 +32,12 @@ A decision marked *(follow-up on the sheet)* came with a question back; the shee
 Earlier answers: `SYNC_BATTLES.md` (11, 18 and 19 Nov 2026); the plan and script:
 `Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-21.md`.
 
+- **23 Nov 2026, built in three playable phases** (in chat; question: the time is in the plan's fine cuts, so build (1)
+  the chronological order switching only at scene and battle ends (fade-outs, each switch like a Continue of that
+  scenario; whole scenes and battles, duplicates play twice, the waterfall's two battles each fought whole), (2) the
+  line cuts generated from the chronological screenplay workbook as data, (3) the split battles; with a scripted
+  chronological run checking every switch; or everything as planned in one go?): "Sounds good, go for it". The plan's
+  cuts stay the target (phases 2-3).
 - **23 Nov 2026, the waiting battle in X039's free tail** (round 23): "No objection, sounds good unless there's anything
   else we need to prioritise that space for".
 - **23 Nov 2026, Medion's arrival: the camera lead-in** (round 22; keep the glide, turn, wait and pause before 0x8FC, or
