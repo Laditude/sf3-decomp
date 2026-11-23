@@ -614,6 +614,23 @@ is read only when the S2 game had none. *Open details, for the build of stage d:
 scenario takes (the originals' byte ranges stay unless a question changes them), S2's character 31 becoming S3's 7
 (the original's swap, §6), and what the Synchronology does (no file: the game carries on in RAM).
 
+**As built (stage d, 23 Nov 2026; the reading taken, for the user to confirm, §11.8 (3)):** the originals' two
+carry-overs stay as they run, and unity is added to them: *every character the source game had in a force* comes over
+with its record (and force nibble), besides the originals' ranges. A character outside the range that the source game
+never had keeps the new game's record: in an unmodded game, the S1 file's records 21-59 are S3's X033 records from
+power-on, never played, and taking them would replace S2's own start records (S2's Medion, Julian ...) with them.
+- *S2's new game* (S2's X1DREAM, X032 `fm_do` load k 0: the S1 COMPLETE file read whole, then the new game's word back):
+  `su_import` (X039 0x060C1BF0): records 0-20 and every character with a nibble in the file; the others the new game's.
+- *S3's new game and the PD's import* (X032 `fm_do` k 9, X002 export 32): `su_carry` (X039 0x060C37C8). An original
+  file goes to export 32 as it is (the original's carry, bit for bit). A unified file is unpacked, the characters
+  outside export 32's range that its game had in a force are taken (record and nibble), the records go back to the
+  word's own layout (S1 21 / S2 40 at +0x23F8) and the depot and deals back to S1's / S2's byte per id (`su_bytes`:
+  S3's X1DREAM 0x06060584 and S2's 0x0605F84C read them so), then export 32 runs as the original's (its flags, ranges,
+  S2's 31 into 7, the heals) and the characters are rebuilt (`su_rebuild`).
+- *Decision 5's second read* (an S1 COMPLETE save when the S2 COMPLETE save's game had none) is not built: it needs
+  S3's X1DREAM to offer a second file (only S1's) after an S2 import without flag 0x160, and which of the S1 file's
+  flags it takes (§11.8 (3)).
+
 **What the file menu shows** for an entry: the class and level, "Scenario 1", "2", "3", "Synchronology" or "PREMIUM";
 COMPLETE where S1's and S2's originals draw it; the place name from the save's own scenario (round 19, 3: S3's at
 0x20A + scene in S3's text; S1's, S2's and the PD's from their bank file's place-name table, `SCENARIO_BANKS.md` §3.1,
@@ -633,13 +650,25 @@ SF3DEF file, so both stay listed.
    its records are whole). Built (stage b).
 3. An original S1 or S2 file: widened to S3's layout (S1's 21 records at +0x23F8, S2's 40; 34 monsters at +0xC98; the
    records past them from the build's new game, X033's start force) and its items mapped to their registry ids
-   (`Work/registry/items_remap.csv`, records +0x2C-+0x37, the depot and the deals). Until stage c, a unified build
-   lists such a file greyed (refused).
+   (`Work/registry/items_remap.csv`, records +0x2C-+0x37, the depot and the deals). Built (stage c, `su_widen`, X039
+   0x060C5700): the depot and deals, which S1 and S2 keep a byte per item id (S3: a nibble, or a byte from 150 for its
+   22 rare items), go into the build's counts through X002's count set on a Continue, and stay a byte per id for a
+   carry-over (the X1DREAMs read them so); the list shows the file as the original lists it (+0x23F8). An original of
+   another size than its word's is refused (`su_refused`, X039 0x060C2E60: SF3X's compressed saves). Item 0's byte (10
+   in four of the user's late S1 saves, "no item") is left out.
 4. The import check (round 19 (a), every listed file): each record's class has a row, each item, spell and special id
    is in the build's tables, the depot and deals hold nothing past the last item. A failure refuses the file.
 
-**Carry-over at a new game** (stage d): the source (any listed COMPLETE file, unified or original) put into the unified
-form in the buffer, then the whole force taken (§11.2), replacing X002's export 32 for unified builds.
+**Carry-over at a new game** (stage d, built: §11.2 "As built"): `su_import` and `su_carry`; X002's export 32 stays
+the original's and runs inside `su_carry`.
+
+**The class rows and S2's Julian** (found 23 Nov 2026 by a census of the user's 232 S1 and S2 saves against X033's
+rows): S3's X033 (and the banks' builds, which keep its rows) has no row for character 31 with class 0x20, S2's Julian:
+S3 numbers him 7. `su_fix_row` takes 7's rows for 31 in an S2 game (game state word 0xF32x): his record rebuilds exactly
+(124 saves). S1's character 20 (Medion's record on the S1 disc, never in S1's force) has class-row bytes of S1's own
+(+0x19-+0x23, +0x4E-+0x5E differ from S3's row for him in all 108 S1 saves); a unified file rebuilds them from the build's
+row, which the Standalone S1's own games have anyway (its X033 keeps S3's rows), so only an original S1 save converted
+by a Definitive save changes them.
 
 **The campaign block between battle-numbering values:** as before (off into 1 or 2: the inactive banks' won flags and
 rounds from the shared tables; 1 or 2 into off only without a Gaiden bank and with no id reused).
@@ -904,8 +933,8 @@ the cartridge's RAM is free but not for every player.
 |---|---|---|
 | a | The file list's directory overrun (`FIX_SAVE_DIR_ROOM`, X032 `x032_list`, S3's and the PD's) | **built, on main** (77678d3): off byte-identical; `emu/fixbatch_test.py save_dir save_dir_pd` PASS; catalog `save-dir-room-fix`, in the Definitive preset |
 | b | The unified layout's writer and reader (`OPT_SAVE_UNIFIED`): X002's layout constant, the helpers in X039, X032's save, load, list, write and sizes (S3's and the PD's X032); original S3 files load as before, original S1/S2 files refused | **built** (in no preset; catalog `unified-save`, planned): census and sh2emu tests (§11.1); real play on an S3 image: §11.7.1. The relinked Standalone S1: its image test is queued (§11.7.1) |
-| c | Names by game (SF3DEF1/2/3_nn, SF3DEFS_nn) and the per-build listing (Continue: the game's own name plus the original's, converted; S1/S2 originals widened); each scenario's own word | **part built** (sh2emu `names` step PASS): new files SF3DEF<n>_nn (`x032_free_name`), the count and the list take SF3DEF<n> and SFORCE3<n> on each device (S3's and the PD's X032; the X039 helper `su_prefix` 0x060C1650), an original file loaded gives no save slot so it is never written over (`x032_load`), the Standalones S1 and S2 take their own words 0xF310 / 0xF321 with the switch (`banks_build.py new_game_values`). +0x19-+0x23 left out (the 83-byte record; census and sh2emu PASS). Not yet: S1/S2 originals widened (still refused), SF3DEFS for the Synchronology (needs the campaign block), the place names |
-| d | The carry-over of the whole force (unity) and S3's single-file import | |
+| c | Names by game (SF3DEF1/2/3_nn, SF3DEFS_nn) and the per-build listing (Continue: the game's own name plus the original's, converted; S1/S2 originals widened); each scenario's own word | **part built** (sh2emu `names` step PASS): new files SF3DEF<n>_nn (`x032_free_name`), the count and the list take SF3DEF<n> and SFORCE3<n> on each device (S3's and the PD's X032; the X039 helper `su_prefix` 0x060C1650), an original file loaded gives no save slot so it is never written over (`x032_load`), the Standalones S1 and S2 take their own words 0xF310 / 0xF321 with the switch (`banks_build.py new_game_values`), also at power-on (the layer's `bank_reset`, `BANK_BOOT_WORD`: X001's boot new game is S3's X033, 0xF331, so Continue after a power cycle listed S3's files: §11.7.1). +0x19-+0x23 left out (the 83-byte record; census and sh2emu PASS). **S1/S2 originals widened** (`su_widen`, `su_refused`; sh2emu `widen` step: the user's 108 S1 and 124 S2 saves and 2 SYNTHETIC equal the model after `su_load` with the S1 Standalone image's relinked X002; their list records equal the switch-off X032's). Not yet: SF3DEFS for the Synchronology (needs the campaign block), the place names |
+| d | The carry-over of the whole force (unity) and S3's single-file import | **built but decision 5's second read** (§11.2 "As built"; sh2emu `carry` step, the user's real COMPLETE saves: S1's, S2's (its S1 import, flag 0x160), S3's through `su_carry` as original and as unified files equal X002's export 32 on the original in every region (but +0xAB of the carried characters, recomputed, and the non-heroes' names, the text's); S1's into an S2 new game through `su_import` equal the original's whole load; a unified chain S1 COMPLETE -> S2 new game -> S2 COMPLETE (SYNTHETIC: word, COMPLETE and flag 0x160 set by hand) -> S3 new game brings S1's characters 0-19 (7 aside: S2's Julian) as the S1 file has them; unity, SYNTHETIC: character 45 in force 1 in the S1 game comes over in both). The blocker of the earlier note is gone: export 32 no longer meets a unified file. Not yet: decision 5's second read |
 | e | The COMPLETE file as a save slot | |
 | f | The PD's sum for SF3_PREM saves (`SU_SUM_ADD`, under `OPT_SAVE_UNIFIED`, S3's and the PD's X032) | **built** with stage b: sh2emu `sum` step PASS (written sum + "SF3D"; the switch-on read takes the unified and the original file; the original's rule refuses the unified one) |
 | g | The continuation record's home in X039's tail and its block in the save | |
@@ -954,3 +983,14 @@ lets them stand, so 1 is built, +0x19-+0x23 left out, and 2 waits for stage g's 
    about 12,150 bytes, 210 blocks: two saves (and the Challenge file) fit internal memory. Do that, or keep one save per
    internal memory? *Recommended: do it after stage g* (it reuses the record's coder), once a test shows the placement
    rebuilds each battle's monsters exactly; until then whole.
+3. **Unity's reading in the carry-over (stage d, built as below; new 23 Nov 2026).** "The whole force, every character"
+   is built as: the originals' carried ranges (S1 0-20 into S2; S1 0-19 + 20's name, S2 20-39 and its S1 import 0-19,
+   S3 all into S3) *plus every character the source game had in a force* (record and force nibble). A character the
+   source game never had keeps the new game's record: taking the S1 game's untouched records 21-59 (S3's X033 records
+   from power-on) would replace S2's and S3's own start records. Unmodded games carry exactly what the originals carry;
+   a mod's cross-scenario member comes along. The flags stay the originals' ranges. Keep this reading, or take every
+   record whatever the source game did with it? *Recommended: keep it.* Decision 5's second read (an S1 COMPLETE save
+   when the S2 COMPLETE save's game had none): S3's file menu would offer the S1 saves after such an S2 import; take
+   from the S1 file only characters 0-19 and their nibbles (the S2 file's flags, gold and depot kept), or also S1's flags
+   that the original S1 import takes (0x000-0x04F, 0x380-0x7FF; these would overwrite the S2 file's)? *Recommended:
+   characters only* (not built until answered).

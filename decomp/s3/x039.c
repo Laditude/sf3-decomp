@@ -294,6 +294,21 @@ ORIG(0x060C2DB0) s32 su_load(u8 *buf)
     return su_load_body(buf);
 }
 
+/* (stage d, 23 Nov 2026) in su_load's slot, which su_prepare and su_rebuild leave small */
+HELPER(0x060C2E10)
+__attribute__((noinline, noclone))
+ORIG(0x060C2E10) void su_rebuild(u8 *buf, u8 *names)
+{
+    su_rebuild_body(buf, names);
+}
+
+HELPER(0x060C2E60)
+__attribute__((noinline, noclone))
+ORIG(0x060C2E60) s32 su_refused(const u8 *s)
+{
+    return su_refused_body(s);
+}
+
 HELPER(0x060C2EB0)
 __attribute__((noinline, noclone))
 ORIG(0x060C2EB0) void su_fix_row(s32 c, u8 *r, u8 *buf)
@@ -301,19 +316,44 @@ ORIG(0x060C2EB0) void su_fix_row(s32 c, u8 *r, u8 *buf)
     su_fix_row_body(c, r, buf);
 }
 
-/* (stage c, 23 Nov 2026) in pcm_chunks_parse's dead tail (0x060C5538: its C 456 of 1,052 bytes, up to its kept table
- * at 0x060C5954) */
-HELPER(0x060C5700)
+/* (stage d) in su_fix_row's slot after its C (176 bytes) */
+HELPER(0x060C2F60)
 __attribute__((noinline, noclone))
-ORIG(0x060C5700) void su_widen(u8 *buf)
+ORIG(0x060C2F60) s32 su_prepare(u8 *buf, u8 *names, s32 mode)
 {
-    su_widen_body(buf);
+    return su_prepare_body(buf, names, mode);
 }
 
-HELPER(0x060C5880)
+/* (stage d) in pcm_make's dead tail (0x060C1A9C: its C 332 of 664 bytes) */
+HELPER(0x060C1BF0)
 __attribute__((noinline, noclone))
-ORIG(0x060C5880) s32 su_refused(const u8 *s)
+ORIG(0x060C1BF0) s32 su_import(u8 *buf)
 {
-    return su_refused_body(s);
+    return su_import_body(buf);
+}
+
+/* (stage d) in pcm_service's dead tail (0x060C35CC: its C 492 of 960 bytes; FIX_PCM_RETURN's a few more) */
+HELPER(0x060C37C8)
+__attribute__((noinline, noclone))
+ORIG(0x060C37C8) s32 su_carry(u8 *buf)
+{
+    return su_carry_body(buf);
+}
+
+/* (stage c, 23 Nov 2026) in pcm_chunks_parse's dead tail (0x060C5538: its C 456 of 1,052 bytes, up to its kept table
+ * at 0x060C5954): 596 bytes, su_widen's 532 with the scenario banks */
+HELPER(0x060C5700)
+__attribute__((noinline, noclone))
+ORIG(0x060C5700) void su_widen(u8 *buf, s32 counts)
+{
+    su_widen_body(buf, counts);
+}
+
+/* (stage d) in pcm_flush_blocks's dead tail (0x060C6D24: its C 180 of 504 bytes) */
+HELPER(0x060C6DD8)
+__attribute__((noinline, noclone))
+ORIG(0x060C6DD8) void su_bytes(u8 *buf)
+{
+    su_bytes_body(buf);
 }
 #endif

@@ -288,8 +288,10 @@ ORIG(0x0608E2D4) u32 x032_sr_get(void);
  * resident wherever X032 runs); a new save's size and blocks are the unified file's for every scenario */
 #undef x002_save
 #undef x002_load
+#undef x002_carry
 #define x002_save(b)        su_save(b)
 #define x002_load(b)        su_load(b)
+#define x002_carry(b)       su_carry(b)          /* (stage d: the file into S3's layout, unity, then export 32) */
 #define SZ(n)               SU_BYTES
 #define BLK(n)              SU_BLOCKS
 #else
@@ -2019,6 +2021,11 @@ ORIG(0x0608B124) s32 x032_fm_do(s32 mode, s32 k, u8 **list, s32 r)
         if (mode == 0) {
             rec = list[FILES[4]];
             x032_load((s8)rec[27], rec);
+#if OPT_SAVE_UNIFIED
+            if (k == 0)                         /* the scenario before's file into the new game (stage d) */
+                su_import((u8 *)MEM32(SAVE_BUF));
+            else
+#endif
             x002_load((u8 *)MEM32(SAVE_BUF));
             if (k == 0) {
                 MEM32(GS) = GS_KEPT;

@@ -22,8 +22,8 @@
  * switched the bank), read into the save buffer once its records are in RAM. Sex (+0x0F) is static too but kept: a
  * bank's X033 build holds only its own scenario's start rows (S1's 21: banks_build.py), so in the S1 and S2 banks
  * characters 21-59 have no start row to rebuild it from (their sex comes from S3's new game, run first).
- * An original S3 file (24,344 bytes, no mark) still loads as it is; an original S1 or S2 file (its own layout) is refused
- * in the list until the conversions are built (SAVE_FORMAT.md 11.3). */
+ * An original S3 file (24,344 bytes, no mark) still loads as it is; an original S1 or S2 file (its own layout) is widened
+ * into S3's (su_widen, stage c); a carry-over goes through su_import / su_carry (stage d: SAVE_FORMAT.md 11.2, 11.3). */
 #ifndef SAVE_UNIFIED_H
 #define SAVE_UNIFIED_H
 
@@ -54,6 +54,9 @@
 
 #define SU_X002_SAVE    CALLF(0x0602A168, s32, (u8 *))  /* X002 export 30: the game into the buffer, S3's layout */
 #define SU_X002_LOAD    CALLF(0x0602A174, s32, (u8 *))  /* export 31: the buffer (S3's layout) into the game */
+#define SU_X002_CARRY   CALLF(0x0602A180, s32, (u8 *))  /* export 32: an earlier scenario's save carried over (its word's
+                                                           layout) */
+#define SU_FLAGS        0x06030FA0                      /* the event flags (bytes 0-0x1D: the force nibbles) */
 #define SU_RECORD       CALLF(0x0602A084, u8 *, (s32))  /* export 11: a character's record */
 #define SU_RECOMPUTE    CALLF(0x0602A1B0, void, (s32))  /* export 36: the current stats recomputed */
 #define SU_FLAG         CALLF(0x0602A090, s32, (u32))   /* export 12 */
@@ -64,6 +67,7 @@
 #define SU_MEMSET       CALLF(0x06020EB4, void *, (void *, s32, u32))
 #define SU_COUNT_SET    CALLF(0x0602C1A0, s32, (u8 *, s32, s32))   /* X002: an item's count set in a counts table
                                                                      (the build's nibbles, rare bytes, own items) */
+#define SU_COUNT        CALLF(0x0602C140, s32, (u8 *, s32))        /* X002: an item's count in one */
 #define SU_ORIG_CHARS   0x23F8                          /* an original S1 or S2 file: its 21 or 40 character records,
                                                            after its 34 monster records at +0xC98 (X002 0x0602B1D4) */
 
@@ -71,30 +75,36 @@
 /* The helpers live in X039 (decomp/s3/x039.c, HELPER() in the dead tails of pcm_feed_a's and pcm_channel_open's slots):
  * X039 is loaded by x002_main before any scene and stays (measured 23 Nov 2026, SAVE_FORMAT.md 11.5: written by nothing
  * from its load through the title, the file menu and a new game), so it is there whenever X032 runs, the PD's X032 too;
- * X032 has no packed room for them (its free bytes are pieces of 84 at most once its own changes are in). Keep the
- * addresses equal to x039.c's HELPER marks */
+ * X032 has no packed room for them (its free bytes are pieces of 84 at most once its own changes are in). The ones X032
+ * calls are named here by address (the relink pins a HELPER another build names: relink_modules.helper_pins), so each
+ * must fit its slot in the packed build; the others (su_runs, su_fix, su_fix_row, su_widen, su_bytes, su_prepare,
+ * su_rebuild: x039.c) are called by name inside X039 and may move. Keep the addresses equal to x039.c's HELPER marks */
 #define SU_AT_SAVE      0x060C141C
-#define SU_AT_RUNS      0x060C1530
-#define SU_AT_FIX       0x060C15A8
 #define SU_AT_LOAD      0x060C2DB0
-#define SU_AT_FIX_ROW   0x060C2EB0
 #define SU_AT_PREFIX    0x060C1650
 #define SU_AT_SUM_ADD   0x060C16A0
-#define SU_AT_WIDEN     0x060C5700                      /* (pcm_chunks_parse's dead tail, 596 bytes to its kept table) */
-#define SU_AT_REFUSED   0x060C5880
+#define SU_AT_REFUSED   0x060C2E60                      /* (su_load's slot, after su_rebuild) */
+#define SU_AT_IMPORT    0x060C1BF0                      /* (pcm_make's dead tail: its C 332 of 664 bytes) */
+#define SU_AT_CARRY     0x060C37C8                      /* (pcm_service's dead tail: its C 492 of 960 bytes, with
+                                                           FIX_PCM_RETURN 500; 452 bytes) */
 #ifdef SU_HELPERS                                       /* X039: the helpers' own C */
 void su_runs(u8 *rec, u8 *cmp, s32 pack);
 void su_fix(s32 c, u8 *buf, u8 *names);
 void su_fix_row(s32 c, u8 *r, u8 *buf);
 void su_prefix(u8 *name, s32 n, s32 orig);
 u32 su_sum_add(const u8 *s);
-void su_widen(u8 *buf);
+void su_widen(u8 *buf, s32 counts);
+void su_bytes(u8 *buf);
+s32 su_prepare(u8 *buf, u8 *names, s32 mode);
+void su_rebuild(u8 *buf, u8 *names);
 #else                                                   /* X032: by address */
 #define su_save         CALLF(SU_AT_SAVE, s32, (u8 *))
 #define su_load         CALLF(SU_AT_LOAD, s32, (u8 *))
 #define su_prefix       CALLF(SU_AT_PREFIX, void, (u8 *, s32, s32))
 #define su_sum_add      CALLF(SU_AT_SUM_ADD, u32, (const u8 *))
 #define su_refused      CALLF(SU_AT_REFUSED, s32, (const u8 *))
+#define su_import       CALLF(SU_AT_IMPORT, s32, (u8 *))
+#define su_carry        CALLF(SU_AT_CARRY, s32, (u8 *))
 #endif
 
 /* a file in the save buffer in the unified layout (an original S3 file has character 28's item words 3 and 4 there) */
@@ -215,10 +225,12 @@ static inline __attribute__((always_inline)) u32 su_item_id(u32 k, s32 s2)
  * takes it for every word with the option (SAVE_FORMAT.md 11.3, 3): its 21 or 40 character records moved to +0x35D8 (the
  * last byte first: S2's overlap), monsters 34-59 cleared, the characters past the file's taken from the game as it is
  * (the build's new game's: the S1 and S2 banks keep S3's X033 records for them, run at power-on), and the scenario's own
- * items given the build's ids: the item words of the file's characters and monsters (+0x2C-+0x37) and the depot and
- * deals, which S1 and S2 keep a byte per item id (0-255), into the build's counts (X002's count set: S3's nibbles and
- * rare bytes, the own items' bytes) */
-static inline __attribute__((always_inline)) void su_widen_body(u8 *buf)
+ * items given the build's ids: the item words of the file's characters and monsters (+0x2C-+0x37) and, with COUNTS (a
+ * Continue), the depot and deals, which S1 and S2 keep a byte per item id (0-255), into the build's counts (X002's count
+ * set: S3's nibbles and rare bytes, the own items' bytes). Without (a carry-over) they stay a byte per id: the next
+ * scenario's X1DREAM reads them so (S3's 0x06060584, S2's 0x0605F84C: the carry table's items into flags, the rest
+ * sold, the tables cleared) */
+static inline __attribute__((always_inline)) void su_widen_body(u8 *buf, s32 counts)
 {
     u8 cnt[0x100], *d = buf + SU_CHARS_AT, *t, *p;
     s32 s2 = (buf[11] & 0xF0) == 0x20, n = s2 ? 40 : 21, k, c;
@@ -234,7 +246,7 @@ static inline __attribute__((always_inline)) void su_widen_body(u8 *buf)
             if (w) MEM16(p + k) = (w & ~0x1FF) | su_item_id(w & 0x1FF, s2);
         }
     }
-    for (t = buf + 0x3AC; t <= buf + 0x4AC; t += 0x100) {
+    for (t = buf + 0x3AC; counts && t <= buf + 0x4AC; t += 0x100) {
         SU_MEMCPY(cnt, t, 0x100);
         SU_MEMSET(t, 0, 0x100);
         for (k = 1; k < 0x100; k++)
@@ -242,17 +254,30 @@ static inline __attribute__((always_inline)) void su_widen_body(u8 *buf)
     }
 }
 
-/* su_load: a file in buf loaded into the game: an original S3 file as it is (X002 export 31); a unified one unpacked
- * into S3's layout in place, from the last record down (each record's 93 bytes to the stack first: the record's place
- * covers its own 93 and later ones only), loaded, then each character's left-out bytes rebuilt (su_fix) from X033's
- * class rows and start force, read into the buffer. X002's result */
-static inline __attribute__((always_inline)) s32 su_load_body(u8 *buf)
+/* su_bytes: a unified S1 or S2 file's depot and deals (the build's counts) back into a byte per S1 / S2 item id, as the
+ * original file holds them, for a carry-over (su_widen's COUNTS) */
+static inline __attribute__((always_inline)) void su_bytes_body(u8 *buf)
 {
-    u8 names[4 * SU_NAME], tmp[SU_CREC], *r;
-    s32 res, c;
+    u8 cnt[0x100], *t;
+    s32 s2 = (buf[11] & 0xF0) == 0x20, k;
+    for (t = buf + 0x3AC; t <= buf + 0x4AC; t += 0x100) {
+        SU_MEMCPY(cnt, t, 0x100);
+        for (k = 0; k < 0x100; k++) t[k] = k ? SU_COUNT(cnt, su_item_id(k, s2)) : 0;
+    }
+}
+
+/* su_prepare: a file in buf put into S3's layout in place: an original S1 or S2 file widened (su_widen), an original S3
+ * file as it is (0 returned); a unified one's names kept in NAMES and its records unpacked from the last down (each
+ * record's 83 bytes to the stack first: the record's place covers its own 83 and later ones only), their left-out bytes
+ * 0 until su_rebuild (1 returned). MODE 0 a Continue (the depot and deals in the build's counts), else a carry-over
+ * (S1's and S2's in their files' own byte per id: su_widen, su_bytes) */
+static inline __attribute__((always_inline)) s32 su_prepare_body(u8 *buf, u8 *names, s32 mode)
+{
+    u8 tmp[SU_CREC], *r;
+    s32 c;
     if (!su_is_unified(buf)) {
-        su_widen(buf);                                  /* an original S1 or S2 file into S3's layout (stage c) */
-        return SU_X002_LOAD(buf);
+        su_widen(buf, !mode);
+        return 0;
     }
     SU_MEMCPY(names, buf + SU_LEADER_AT, 4 * SU_NAME);
     for (c = 59; c >= 0; c--) {
@@ -261,9 +286,72 @@ static inline __attribute__((always_inline)) s32 su_load_body(u8 *buf)
         SU_MEMSET(r, 0, SU_REC);
         su_runs(r, tmp, 0);
     }
-    res = SU_X002_LOAD(buf);
+    if (mode && (u32)(buf[11] & 0xF0) - 0x10 <= 0x10) su_bytes(buf);
+    return 1;
+}
+
+/* su_rebuild: after a unified file's records are in the game, each character's left-out bytes rebuilt (su_fix) from
+ * X033's class rows, read into the buffer (over the file) */
+static inline __attribute__((always_inline)) void su_rebuild_body(u8 *buf, u8 *names)
+{
+    s32 c;
     SU_LOAD_AT(SU_X033, (u32)buf, SU_X033_FROM, SU_X033_BYTES);
     for (c = 0; c < 60; c++) su_fix(c, buf, names);
+}
+
+/* su_load: a file in buf loaded into the game (X032's Continue: X002 export 31 on S3's layout, su_prepare and
+ * su_rebuild around it). X002's result */
+static inline __attribute__((always_inline)) s32 su_load_body(u8 *buf)
+{
+    u8 names[4 * SU_NAME];
+    s32 uni = su_prepare(buf, names, 0), res = SU_X002_LOAD(buf);
+    if (uni) su_rebuild(buf, names);
+    return res;
+}
+
+/* character c's force nibble in a file's flags (+0x1AC; an odd c the high nibble, as x032_list reads them) */
+#define SU_NIBBLE(s, c)     ((c) & 1 ? (s)[0x1AC + ((c) >> 1)] >> 4 : (s)[0x1AC + ((c) >> 1)] & 15)
+
+/* su_import (stage d; X032's new game taking the scenario before's COMPLETE file whole, fm_do load k 0: S2's import of
+ * an S1 game, as S2's X1DREAM has it): the file loaded as su_load does, but the characters past the file's own
+ * records (S1 21, S2 40) that the source game never had in a force keep the new game's records (X033's, just made): an
+ * original file's leave them so (su_widen takes them from the game), and a unified file holds the source game's
+ * records of them, which it never played (S3's X033 at power-on). Unity (round 21): every character the source game
+ * had in a force comes over */
+static inline __attribute__((always_inline)) s32 su_import_body(u8 *buf)
+{
+    u8 names[4 * SU_NAME];
+    s32 uni = su_prepare(buf, names, 1), res, c, d = buf[11] & 0xF0;
+    for (c = d == 0x10 ? 21 : d == 0x20 ? 40 : 60; c < 60; c++)
+        if (!SU_NIBBLE(buf, c)) SU_MEMCPY(buf + SU_CHARS_AT + SU_REC * c, SU_RECORD(c), SU_REC);
+    res = SU_X002_LOAD(buf);
+    if (uni) su_rebuild(buf, names);
+    return res;
+}
+
+/* su_carry (stage d; X032's carry-over, fm_do k 9: S3's X1DREAM and the PD's import, X002 export 32): the file put
+ * into S3's layout (su_prepare), then unity (round 21): each character outside the original's carried range (S1 0-20;
+ * S2 20-39, and 0-19 with flag 0x160, its S1 import; S3 all) that the source game had in a force comes over, its record
+ * and force nibble; the records back into the word's own layout (S1 21, S2 40 at +0x23F8, the first byte first) and
+ * X002's export 32 as the original runs it (the flags, the original's ranges, S2's 31 into 7, the heals); a unified
+ * file's characters rebuilt after. X002's result */
+static inline __attribute__((always_inline)) s32 su_carry_body(u8 *buf)
+{
+    u8 names[4 * SU_NAME], *f;
+    s32 uni, res, c, d = buf[11] & 0xF0;
+    u32 n, lo = d == 0x20 && !(buf[0x1AC + (0x160 >> 3)] & 1) ? 20 : 0, hi = d == 0x10 ? 20 : d == 0x20 ? 39 : 59;
+    if (!su_is_unified(buf)) return SU_X002_CARRY(buf);  /* an original file: as the original carries it */
+    uni = su_prepare(buf, names, 2);
+    for (c = 0; c < 60; c++) {
+        if ((u32)c - lo <= hi - lo || !(n = SU_NIBBLE(buf, c))) continue;
+        SU_MEMCPY(SU_RECORD(c), buf + SU_CHARS_AT + SU_REC * c, SU_REC);
+        f = (u8 *)SU_FLAGS + (c >> 1);
+        *f = c & 1 ? (*f & 0x0F) | (n << 4) : (*f & 0xF0) | n;
+    }
+    if (d == 0x10 || d == 0x20)
+        for (c = 0; c < (d == 0x10 ? 21 : 40) * SU_REC; c++) buf[SU_ORIG_CHARS + c] = buf[SU_CHARS_AT + c];
+    res = SU_X002_CARRY(buf);
+    if (uni) su_rebuild(buf, names);
     return res;
 }
 
@@ -295,6 +383,8 @@ static inline __attribute__((always_inline)) void su_fix_row_body(s32 c, u8 *r, 
 {
     u8 *w;
     s32 k, j, l, t;
+    if (c == 31 && ((*(u8 **)0x0602A054)[3] & 0xF0) == 0x20)
+        c = 7;                                          /* an S2 game's Julian (31) is S3's 7: his class rows */
     for (w = buf + SU_X033_ROWS; w[0] != c || w[1] != r[0x78]; w += 123)
         if (w[0] == 0xFF) return;
     SU_MEMCPY(r + 0x19, w + 0x5C, 11);                 /* turns, HP and MP regeneration, the 8 resistances (set-class's) */
