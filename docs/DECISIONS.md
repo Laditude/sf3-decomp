@@ -14,11 +14,32 @@ Where else decisions are recorded (these point here from now on; older entries s
 
 A decision marked *(follow-up on the sheet)* came with a question back; the sheet row holds the reply.
 
+## Correctness (parity)
+
+- **23 Nov 2026, what parity means for timing** (round 22; question: display functions that run faster in C shift
+  when the AI's random draw happens (X012's move picker waits a frame every 4th candidate, 1ST's frame sync draws once
+  a frame), and the original itself changes AI turns with a delay of 1.7 % of a frame: (a) parity = within the
+  original's own timing spread, tested by running the original with small delays; (b) every C display function at the
+  original's time; (c) remove the dependence; (d) other): "Within the timing spread, I realise now I don't know whether
+  the display function differences you listed were due to timing differences also." Answered in chat: yes, every
+  listed one (`sc_sky_ramp`, `sc_objs_draw`, `sc_wave_scroll`, `sc_pulse_step`, `sc_matrix_place2`) gives bit-exact
+  output (funcdiff and captured calls 0 differ) and touches no unit or AI data; only when it finishes differs
+  (`Work/analysis/s3_battle_diffs_2026-11-22.md`). And on linker relaxation (round 22, room row 3): "minor timing
+  differences are acceptable and fall within parity". So: (a); the lockstep gets a timing-spread mode.
+
 ## Synchronology (the chronological cut)
 
 Earlier answers: `SYNC_BATTLES.md` (11, 18 and 19 Nov 2026); the plan and script:
 `Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-21.md`.
 
+- **23 Nov 2026, Medion's arrival: the camera lead-in** (round 22; keep the glide, turn, wait and pause before 0x8FC, or
+  cut them with the trap's staging?): "Keep it."
+- **23 Nov 2026, the continuation record** (round 22; (a) the compact record on S3's layout or (b) the compact save
+  layout; where the waiting battle waits without the cartridge; saving while a battle waits): "1 - a - the basic
+  synchronology compacted save should be small enough, and any extension required to it will be noted in the builder.
+  2 - will a/b safely achieve what we need? 3 - we need the save to always be availale, if the waterfall battle and
+  therefore the sync mode requires a cartridge then so be it, but I hope we can circumvent this." *(follow-up on the
+  sheet: (a) by X039's free tail, the record inside the save; saving always available.)*
 - **22 Nov 2026, Medion's arrival** (round 19; questions: from S2 X5B210EV 0x8FC, Garzel's "What? What's this, General
   Edmund?", to 0x90C, Grantack's "...Let's launch an all out attack, Prince Medion!"; placed in part B straight after
   0x8E5, the trap's dialogue 0x8E6-0x8FB skipped but its actor-placing staging kept, the cut moved after 0x90C): "1 -
@@ -60,6 +81,16 @@ scenario uses S3's layout and word, built 18 Nov, `SCENARIO_BANKS.md` §13.3); r
 unified Definitive save"): a Standalone's save carries to another Standalone, original saves converted on load, the
 Challenge Battles' file shared by all Definitive builds and shown as part of the save size.
 
+- **23 Nov 2026, the unified layout's follow-ups** (round 22): S3's new game takes S1's characters from the S2
+  COMPLETE save when that game imported one, and reads an S1 COMPLETE save only when it didn't: "1 - yes"; the COMPLETE
+  file offered as a save slot by the next scenario: "2 - yes".
+- **23 Nov 2026, original discs and Definitive saves** (round 22): the COMPLETE save, "1a, it's not expected for players
+  to try and continue a Definitive save on an original disc."; the PD's Special Battle saves on the original PD: "1 -
+  refused, there's no expectation of continuing Definitive builds on original discs." (a sum of the Definitive's own).
+- **23 Nov 2026, compression and the no-cartridge target** (round 22): "Uncompressed by default." and "ideally no
+  cartridge, compacted (not compressed) saves. as above, all the definitives - standalone or sync with bugfixes and
+  space for QoL- should be able to run without save or ram cartridges, If that can't happen we need to review."
+  *(follow-up on the sheet: the compact layout as the unified layout.)*
 - **23 Nov 2026, one unified save layout** (round 21; question: names by game or by build, each scenario's original
   layout as proposed in round 19): "The original word should be kept, but the original layout should be superceded by
   a unified layout, shouldn't it? Scn1 save space might as well be as big as scn3, since the two aren't able to exist
@@ -109,6 +140,16 @@ Challenge Battles' file shared by all Definitive builds and shown as part of the
 Earlier: the build names and the Campaign select (11, 14 and 15 Nov; `BUILDER_GUIDE.md`, `STRUCTURE.md`, the catalog's
 templates); each Standalone boots to its own title (14 Nov, `SCENARIO_BANKS.md` §13.3).
 
+- **23 Nov 2026, S1's Spiriel and the unified disc's models** (round 22): Spiriel: "Use her S3 party model. She still
+  has a halberd counter animation, and her S1 animation should be in the S3 animations as well (in her Halberd
+  animations) but I'm not 100% confident." The unified disc: exact duplicates kept once, "1 - agree"; S1/S2 character
+  models that differ from S3's: "2 - use S3 models/sprites/animations".
+- **23 Nov 2026, S2's file-menu COMPLETE branch** (round 22; an unpatched S2 disc?): "Discs here - P:\Projects\Modding
+  - SF3 Project\Discs" (the Japanese S2, Rev A, is there).
+- **23 Nov 2026, the Campaign select's first version** (round 22): "1 - We'll keep 'Gaiden Chapters' wording, they
+  refer to the same thing. 2 - ok, use placeholder for now 3 - banner art was already established, wasn't it? 4 - grey
+  the unavailable for now". 5-7 blank (as built). The banners: yes, the 15 Nov mockup rounds 4-7
+  (`Work/analysis/mockups_2026-11-15g`, 52-row banners); the first version used the entry's name in their place.
 - **22 Nov 2026, S1's Spiriel in combat** (round 20; her S1 model or character 0x35's party model): "S1 model seems
   identical to S3 model to my eyes but I haven't compared directly, I assumed as part of the Unification we would be
   reconciling duplicate models/animations across scenarios too for some space." So: compare the two; where models or
@@ -163,6 +204,7 @@ or S3's in the Premium Disc Standalone and the PD content of the Definitive. Ear
 "only Definitive Saves", the PD's own screens; `PD_STANDALONE.md` §8-9); 19 Nov difference 2 "Add as bugfix unless it
 causes issues in PD" (`FIX_TEXT_LAYER_ROWS`, catalog `pd-text-layer-rows`).
 
+- **23 Nov 2026, Jane at the PD start** (round 22): "Jane 0x6B at lvl 10" (as built).
 - **22 Nov 2026, difference 43 follow-up** (round 20; the class when a second promotion has a choice; Jane; a switch or
   always): "Use the default promotion path / Jane level 10 also / As a switch". So: a switch (on in the PD templates)
   sets every start row to the character's second promotion on the default path, level 10, Jane included.
@@ -222,6 +264,8 @@ causes issues in PD" (`FIX_TEXT_LAYER_ROWS`, catalog `pd-text-layer-rows`).
 
 Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXES.md` §9.
 
+- **23 Nov 2026, the file menu's list with more than 20 files** (round 22; cap the list at the room there is): "1 go
+  with recommendation". A bug fix, part of the save design's build.
 - **20 Nov 2026, the Saraband Prison fix's message** (question: approve the draft "Items that couldn't be carried /
   were stored at headquarters", use the game's own line, or give your wording?): "\"It has been stored in headquarters\"
   would suffice". The message (`data/text/added_lines.csv`, row `prison_hq`) becomes that one line.
@@ -248,6 +292,8 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Extensions and Tweaks
 
+- **23 Nov 2026, the retail debug menu** (round 22): "1 - strip debug by default, but it would be a Tweak the user can
+  enable if desired."
 - **22 Nov 2026, the Definitive's battle numbering** (round 20; off while the chosen content fits one numbering,
   per-scenario won flags switched on automatically when it doesn't, value 2 only if a mod needs it): "Yes, this
   behaviour should be characteristic of any module of the Extension type." So: every Extension switches itself on (at
@@ -367,6 +413,13 @@ and QoL are in).
   Standalones, the PD's combat scenes, the all-in-one, the mods once their designs are settled, PC native; the PC spike
   after Monday alongside): "Sounds good".
 - **22 Nov 2026, where decisions live:** "Decisions.md can remain a log of all decisions taken."
+- **23 Nov 2026, repos** (round 22): "1 a is fine" (one source repo, the builder a packaged release); "2 fresh repo from
+  a cleaned snapshot". 3-5 (when public, licence, content repo) still on the sheet.
+- **23 Nov 2026, where to draw the no-cartridge line** (round 22): "1 - we're only optimizing for the sync/unity +
+  bugfixes + qol, not any of the content expansion mods, that's just a nice-to-have if we can get them. 2 - ideally no
+  cartridge, compacted (not compressed) saves. as above, all the definitives - standalone or sync with bugfixes and
+  space for QoL- should be able to run without save or ram cartridges, If that can't happen we need to review. 3 -
+  minor timing differences are acceptable and fall within parity" (linker relaxation allowed).
 - **23 Nov 2026, no mod questions until the foundations are done** (round 21): "please can you not bloat the
   questions with mod-related stuff while we're working on structural/sync things. Please can you store any questions
   you have that would be precluded by this and revise the open questions based on that? I don't want to get
