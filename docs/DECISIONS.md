@@ -388,6 +388,23 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **24 Nov 2026, the options pages (in chat, verbatim):** "Are we able to organise the options like so? Many of these
+  options are native and some have been covered already. If they're toggle-able in game without causing issue, they
+  should be added to this list and extra option windows considered."
+  Page 1: Message Speed (Slow/Normal/Fast/Fastest/Instant, "Adjust message speed."), Message Shadow (On/Off, "Text
+  shadow on/off."), Window Colour (0-23, "Adjust window colour."), Window Brightness (0-15, "Adjust window
+  brightness."), Window Transparency (0-15, "Adjust window transparency."), Battle Guide (On/Off, "Battle auto
+  select."), Battle Message (On/Off, "Skips battle notifications."), Battle Skip (On/Off, "Skips battle scenes."),
+  Smart Target (On/Off, "Targets weakest unit.").
+  Page 2: Sky Tint (0-10, "Adjust screen tint."), Sound Channel (Mono/Stereo/Mute, "Selects or mutes sound channel."),
+  Battle Sounds (On/Off, "Mutes combat sounds."), Menu Sounds (On/Off, "Mutes menu/notification/selection sounds."),
+  Battle Voices (On/Off, "Mutes voices."), Auto Zoom (Close/Normal/Far, "Auto-zoom level."), Auto Camera Angle
+  (On/Off, "Auto-camera adjustment."), Auto Orientate Angle (On/Off, "Auto-orientates camera."), Difficulty
+  (Standard/Hard/Hardest/Insane).
+  So: this layout replaces the native page and today's second page; the remaining in-game settings go on a page 3.
+  Open on the sheet (Options menu rows): page 3's order, the user's labels on the native rows, Sky Tint's values, Smart
+  Target's "weakest", Battle Skip's scope, the sound split, Auto Orientate. Built in the QoL stage, after the relayout
+  (X018 relinked) and the qol4 page work merge.
 - **24 Nov 2026, round 32** (verbatim in `answers_32.md`): content mark "1a" (a bit only for content a build without
   that mod can't read); cursed weapons: the name in purple; weapon text: drop "Resist"/"res" (the icons say it), "#HP"
   without the space, "Special Attack"/"Sp Atk" -> "S.Atk", " if used" items prefixed "Use: ", " regen" -> "/turn",
