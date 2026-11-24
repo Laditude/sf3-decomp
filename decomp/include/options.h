@@ -837,10 +837,15 @@
 /* The Scenario 1 HQ bookcase (the user, 23 Nov 2026, the mods sheet: "Adds a bookcase to Synbios' HQ in the same place as later
  * scenarios"): S1's HQ map (the port's HONJIN.MPD) with S3's bookcase, read from the S3 disc's S3HONJ.MPD, in place of the two
  * crates at cells (28, 29) and (29, 29), where S2 and S3 have it (tools/data/bestiary.py mpd --plain, s1_hq_map with bestiary
- * False: S3's model and textures 30-32, its back as S3 has it, the cells without an event, so examining it finds nothing, as
- * at the crates). No C tests it: the S1 build's banks step puts the map on the image (tools/decomp/banks_build.py
- * hq_bookcase_files); with HQ_BESTIARY the Bestiary's map has the bookcase already. Catalog scenario-1-hq-bookcase (Quality of
- * life: on by default) */
+ * False: S3's model and textures 30-32, its back as S3 has it). The S1 build's banks step puts the map on the image
+ * (tools/decomp/banks_build.py hq_bookcase_files); with HQ_BESTIARY the Bestiary's map has the bookcase already. Since 24 Nov
+ * 2026 (the user, round 29: "Yes, for now open up S3's records as placeholder. They likely won't populate properly due to
+ * differing flags, but that's fine for now.") the two cells take the event type HQB_CELL_TYPE in both maps, and X008
+ * (x008_search, x008_examine; OPT_SCENARIO_BANKS builds) opens S3's records when the leader examines them from the front:
+ * S3's text of the records (X5JINMEI, file 0x300) at 0x00200000 and X025 (file 0x1DA) at 0x06078000, its export 0 run
+ * (sorted with BOOKCASE_ORDERED), then the scene's own files loaded again (X002 export 1), as S3's HQ scenes do after their
+ * question, which has no text in S1's banks; the back opens the Bestiary with HQ_BESTIARY, else finds nothing
+ * (hq_bestiary.h HQB_RECORDS). Catalog scenario-1-hq-bookcase (Quality of life: on by default) */
 #ifndef OPT_S1_HQ_BOOKCASE
 #define OPT_S1_HQ_BOOKCASE 0
 #endif
@@ -854,13 +859,21 @@
 #define OPT_RESERVES_IN_TOWN 0
 #endif
 
-/* X017 0x0608BED8 (x017_page_friends, parts 0 and 1): Friendship Counter. The status pages' Friendship page lists the
- * other members; beside each name, the pair's friendship points (X002 export 28, the triangle at 0x060304E0: 0-100 in
- * play, level thresholds 0/10/20/30/45) as three characters at the fixed advance 8, right-aligned at x 200-224 of the
- * page window (the list's names start at 0x87; the widest S3 name, Murasame, ends at 197). The number style goes back to
- * 0 after each, so the names and the page's other parts draw as before. The user, 24 Nov 2026 (round 28): "it just
- * shows the friendship number next to the name on the friendship list in status". Every bank's X017 build. Catalog
- * friendship-counter (Quality of life: on by default) */
+/* X017 0x0608BED8 (x017_page_friends, parts 0, 1 and 3): Friendship Counter, a VALUED switch: 0 off, else the mode the
+ * build gives by default, 1 the points beside every name, 2 the selected pair's beside the level name. The mode in effect
+ * is read at run time (qol_runtime.h: game state +0xF7 bits 0-1, the in-game config page's; 0 there is this default).
+ * Mode 1: the status pages' Friendship page lists the other members; beside each name, the pair's friendship points (X002
+ * export 28, the triangle at 0x060304E0: 0-100 in play, level thresholds 0/10/20/30/45) as three characters at the fixed
+ * advance 8, right-aligned at x 200-224 of the page window (the list's names start at 0x87; the widest S3 name, Murasame,
+ * ends at 197). Mode 2 (the 12 Nov mock-up): only the selected pair's points, right-aligned in the level name's window
+ * ("Ally   2"); a name and number that would meet (Soulmate, 52 px, beside two digits) put the name at x 0. Every mode:
+ * the level name in its level's colour, white (7), teal (text_icons.h TI_TEAL, 17), the default blue (5), hot pink (3)
+ * and Soulmate the colour the battle message gives it (23, the shade task's cycle): the level name's own colour codes
+ * replaced (export 29 expands it, export 15 prints it). The user, 24 Nov 2026 (round 28): "it just shows the friendship
+ * number next to the name on the friendship list in status"; round 29: "can we have both as mutually exclusive?",
+ * "order from lvl0 - white, teal, default blue, hot pink, multicolour scrolling for Soulmate (same effect as is used when
+ * the Soulmate status is attained in the battle message window)". Every bank's X017 build; X003's extra colours
+ * (text_icons.h TI_COLOURS). Catalog friendship-counter (Quality of life: on by default; setting place) */
 #ifndef OPT_FRIENDSHIP_COUNTER
 #define OPT_FRIENDSHIP_COUNTER 0
 #endif
@@ -891,6 +904,37 @@
  * 28): C / B / A confirmed, attack rank 0 a dash too. Catalog weapon-rank (Quality of life: on by default) */
 #ifndef OPT_WEAPON_RANK
 #define OPT_WEAPON_RANK 0
+#endif
+
+/* The item descriptions shortened (the weapon-rank item's setting descriptions; the user, 24 Nov 2026, round 29), a
+ * VALUED switch: 0 off; 1 shortened, a cursed item's curse as the curse icon after the description's "- "; 2 shortened,
+ * a cursed item's name in purple. A build step (tools/text/item_text.py, from decomp_image.py and banks_build.py image):
+ * every text bank's item descriptions (0x3A6 + item) with Critical -> Crit, Counter -> Cntr, Attack -> Atk (not the
+ * spell), Defense -> Def, Agility -> Agi, the element names of a resistance as their icons, "Cursed" taken out (2: the
+ * name 0x51C + item in colour 18), the bank's icon block added and its context table laid out tight (x5lib.compact: the
+ * bank grows 80 bytes at most, within its sectors and work RAM-L's 0x0020B400). In X003: the extra colours and the icon
+ * codes (text_icons.h). The user: "If we can substitue the names of Elements for Elemental icons, and reword all
+ * descriptions with Critical as Crit and Counter as Cntr, Attack/Defence/Agility as Atk, Def, and Agi, that would also
+ * help. For Cursed weapons, if we remove 'Cursed' from the description and instead 1) try the cursed status icon
+ * appearing after the "- " (dash and space) in the description, 2) try with the weapon name being coloured purple." The
+ * element icons are Scenario 1's (the user, 24 Nov 2026: "these are from the Scn1 status window - can we use these as
+ * default elemental icons for the purpose of unit resistance displays and item descriptions?"), read from the player's
+ * S1 disc. Catalog weapon-rank (setting descriptions) */
+#ifndef OPT_WEAPON_TEXT
+#define OPT_WEAPON_TEXT 0
+#endif
+
+/* X017 0x0608B9CC (x017_page_magic, part 0): Resistance Icons. The spells page's resistance rows ("MAGIC" and the six
+ * element names, "DEF" and their values) become a row of the element icons (text_icons.h: Fire, Ice, Spark, Wind, Earth,
+ * Light, Dark; Earth has no icon yet and shows "Erth") and the values below them, eight columns of 27 pixels from x 4
+ * (the eighth left free for a later element), the values from record +0x8E-+0x93 and Earth's +0x8D (the resistances
+ * the Bestiary shows, in its order). A bank without the icon block (the Japanese text, no S1 disc linked) keeps the
+ * original rows. The user, 24 Nov 2026: "replace the 'Magic Resistance' text line with an icon line, leaving more room
+ * for the values for all 7 elements on the lower line (and leaving room for the 8th which I think would be a Poison
+ * element as part of the spell pack mod, but that's down the line)". Every bank's X017 build; the text step adds the
+ * icon block (tools/text/item_text.py). Catalog resistance-icons (Quality of life) */
+#ifndef OPT_RESISTANCE_ICONS
+#define OPT_RESISTANCE_ICONS 0
 #endif
 
 /* X007 0x060568B0 (x007_map_return) and X022 0x060706A8 (x022_end): Battle camera memory. Before a combat scene x007_battle

@@ -25,8 +25,8 @@
 
 #include "sf3.h"
 
-#if OPT_HQ_BESTIARY
-#define HQB_FILE            0x1C7                   /* X004.BIN (dead: nothing loads it) carries the overlay */
+#if OPT_HQ_BESTIARY || OPT_S1_HQ_BOOKCASE
+#define HQB_FILE           0x1C7                   /* X004.BIN (dead: nothing loads it) carries the overlay */
 #define HQB_BASE            0x06078000              /* the HQ's overlay slot: its entry */
 #define HQB_WHO             0x000F                  /* the bookcase's talk entry, any facing (DATA_AT on +2) */
 #define HQB_LEADER_ANGLE    MEMS16((*(u8 **)(0x0605C5B0 + 4 * ((u8 *)MEM32(0x0602A054))[0x100])) + 8)
@@ -74,8 +74,31 @@
 #define HQB_WHO_BYTES       { 0x00, 0x0F }
 
 /* an event cell of this type (high nibble; unused on the four discs' maps) is a bookcase whose back and front open the
- * Bestiary with no talk entry (S1's HQ map, 0xCF: tools/data/bestiary.py HQB_CELL): X008 in the scenario builds */
+ * Bestiary with no talk entry (S1's HQ map, 0xCF: tools/data/bestiary.py HQB_CELL): X008 in the scenario builds. With
+ * OPT_S1_HQ_BOOKCASE (24 Nov 2026) its front opens S3's records instead (HQB_RECORDS), its back the Bestiary only with
+ * OPT_HQ_BESTIARY */
 #define HQB_CELL_TYPE       12
+#define HQB_FRONT_RECORDS   OPT_S1_HQ_BOOKCASE      /* the front: S3's records (else the Bestiary) */
+#define HQB_BACK_BESTIARY   OPT_HQ_BESTIARY         /* the back: the Bestiary (else nothing) */
+
+/* S3's records, as S3's HQ scenes open them after their question (X1ASPI_H asph_new_game, 0x0605E080; the question's
+ * text is S3's HQ bank's, which S1's banks lack): S3's text of the records (X5JINMEI.BIN) at the text bank's place and
+ * X025 at the HQ's overlay slot, its export 0 (the bookcase) run, then the scene's text bank loaded again (X002 export
+ * 1 mode 93). The files by S3's ids, which the scenario images keep (S2's HQ scenes open the same two) */
+#define HQB_REC_TEXT        0x300                   /* X5JINMEI.BIN */
+#define HQB_REC_X025        0x1DA                   /* X025.BIN */
+#define hqb_scene_files     CALLF(0x0602A00C, s32, (s32))   /* X002 export 1 */
+#define hqb_load_wait       CALLF(FN1ST(0x060120D8), void, (void))   /* 1ST: until the load queue is empty */
+#define HQB_RECORDS()                                                                                                \
+    do {                                                                                                            \
+        hqb_cutscene_begin();                                                                                       \
+        hqb_load_file(HQB_REC_TEXT, 0x00200000);                                                                    \
+        hqb_load_file(HQB_REC_X025, HQB_BASE);                                                                      \
+        CALLF(HQB_BASE, void, (void))();                                                                            \
+        hqb_scene_files(93);                                                                                        \
+        hqb_load_wait();                                                                                            \
+        hqb_cutscene_end();                                                                                         \
+    } while (0)
 #endif
 
 #endif

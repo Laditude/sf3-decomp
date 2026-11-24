@@ -881,10 +881,10 @@ ORIG(0x060558E4) s32 x008_search(void)
         t = c >> 4;
         if ((t == 3 || (u32)(t - 8) <= 1 || (u32)(t - 10) <= 1) && x008_event_find(t, c & 15))
             r = (s16)c;
-#if OPT_HQ_BESTIARY && OPT_SCENARIO_BANKS
-        else if (t == HQB_CELL_TYPE && (HQB_NEAR(0x8000, MEMS16(o + 8)) || HQB_NEAR(0, MEMS16(o + 8))))
+#if (OPT_HQ_BESTIARY || OPT_S1_HQ_BOOKCASE) && OPT_SCENARIO_BANKS
+        else if (t == HQB_CELL_TYPE && ((HQB_BACK_BESTIARY && HQB_NEAR(0x8000, MEMS16(o + 8))) || HQB_NEAR(0, MEMS16(o + 8))))
             r = (s16)c;                         /* the bookcase's back or front (S1's HQ): x008_examine opens the
-                                                   Bestiary; a side finds nothing (the field menu) */
+                                                   Bestiary or S3's records; a side finds nothing (the field menu) */
 #endif
     }
     return r;
@@ -1395,9 +1395,13 @@ ORIG(0x060568D4) NO_TABLES void x008_examine(u32 code)
     s16 *e;
     s32 cond, n, who;
     u8 *g;
-#if OPT_HQ_BESTIARY && OPT_SCENARIO_BANKS
-    if (t == HQB_CELL_TYPE) {                   /* the bookcase's back, as x008_search found it: the Bestiary */
-        HQB_OPEN();
+#if (OPT_HQ_BESTIARY || OPT_S1_HQ_BOOKCASE) && OPT_SCENARIO_BANKS
+    if (t == HQB_CELL_TYPE) {                   /* the bookcase, as x008_search found it: the back the Bestiary, the
+                                                   front S3's records with OPT_S1_HQ_BOOKCASE (hq_bestiary.h) */
+        if (HQB_FRONT_RECORDS && HQB_NEAR(0, HQB_LEADER_ANGLE))
+            HQB_RECORDS();
+        else if (HQB_BACK_BESTIARY || !HQB_FRONT_RECORDS)
+            HQB_OPEN();
         return;
     }
 #endif

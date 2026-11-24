@@ -5,6 +5,8 @@
  * file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "text_icons.h"    /* the level colours, the icon codes (OPT_FRIENDSHIP_COUNTER, OPT_RESISTANCE_ICONS) */
+#include "qol_runtime.h"   /* the Friendship Counter's mode at run time */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -63,6 +65,7 @@
 
 /* X003 */
 #define x003_msg_width      CALLF(0x0603695C, s32, (u32))          /* export 29: a message's width as laid out */
+#define x003_print_codes    CALLF(0x060368B4, void, (s16 *, u32, s32, s32))   /* export 15: codes at (x, y) */
 /* X012 (battle library, 0x06070000; X022 in the field) */
 #define x012_is_boss        CALLF(0x060702AC, s32, (s32))          /* export 57: a boss (s16) */
 
@@ -1542,6 +1545,36 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
     return 0;
 }
 
+#if OPT_RESISTANCE_ICONS
+/* OPT_RESISTANCE_ICONS (options.h): the resistances as a row of icons (text_icons.h codes, the bank's icon block) and
+ * their values below, eight columns of 27 from x 4: Fire, Ice, Spark, Wind (+0x8E-+0x91), Earth (+0x8D: no icon yet,
+ * "Erth"), Light, Dark (+0x92, +0x93), the eighth free; the icon and its value centred in the column. A
+ * HELPER in x017_status_page's dead tail (its C ends at 0x0608B40C; page_magic's slot has no room for it) */
+HELPER(0x0608B440)
+__attribute__((optimize("no-jump-tables", "no-tree-switch-conversion")))
+ORIG(0x0608B440) void x017_ri_rows(u32 win, u8 *r)
+{
+    s16 c[2];
+    u32 s[2];
+    s32 k, x, v, n;
+    for (k = 0, x = 4; k < 7; k++, x += 27) {
+        c[0] = k < 4 ? ICON_FIRE + k : k == 4 ? ICON_EARTH : ICON_LIGHT + k - 5;
+        c[1] = 0;
+        if (c[0] - ICON_CODE0 >= ICON_BLOCK[4]) {
+            s[0] = 0x45727468;              /* "Erth" (the Bestiary's word) */
+            s[1] = 0;
+            x003_string((u32)s, win, x + 1, 0x80);
+        } else
+            x003_print_codes(c, win, x + 5, 0x80);
+        v = (s8)r[k < 4 ? 0x8E + k : k == 4 ? 0x8D : 0x92 + k - 5];
+        n = (v < 0) + (v > 99 || v < -99 ? 3 : v > 9 || v < -9 ? 2 : 1);
+        x003_number(v, 0, win, x + 13 - 4 * n, 0x90);       /* centred under the icon (the page's style: the font's
+                                                               own widths, 8 a digit) */
+    }
+}
+#define RI_ROWS(win, r)     x017_ri_rows(win, r)
+#endif
+
 /* the spells page: part 0 the resistances (0xA8, 0x9E; 0xA9 + k over +0x8E..+0x93, signed), 1 its headings (LV, MP,
  * 0xBA), 2 the chosen spell's levels: MP (row +6 + 4 k) and power (+7 + 4 k, plus the element modifier and weapon
  * table for rows with +7 set and +1 0 or 2): "-----" at 0 or less, "MAX" above 254. Returns 0 */
@@ -1556,6 +1589,12 @@ ORIG(0x0608B9CC) s32 x017_page_magic(u32 win, s32 unit, u32 part)
         x017_page_clear(win, 0);
         x017_page_head(win, unit);
         x003_style_reset();
+#if OPT_RESISTANCE_ICONS
+        if (ICON_BANK_HAS()) {
+            RI_ROWS(win, r);
+            break;
+        }
+#endif
         x003_text_at(0xA8, win, 4, 0x80);
         x003_text_at(0x9E, win, 4, 0x90);
         for (k = 0, x = 64; k <= 5; k++, x += 28) x003_text_at(0xA9 + k, win, x, 0x80);
@@ -1673,10 +1712,33 @@ ORIG(0x0608BDA0) s32 x017_page_class(u32 win, s32 unit, u32 part)
 #if OPT_FRIENDSHIP_COUNTER
 #define FC_POINTS(win, unit, other, y)                                                                                \
     do {                                                                                                              \
-        x003_number_style(8);                                                                                         \
-        x003_number((s8)x002_friend_points(unit, other), 2, win, 200, y);                                             \
-        x003_number_style(0);                                                                                         \
+        if (fc_mode == QR_FC_NAMES) {                                                                                 \
+            x003_number_style(8);                                                                                     \
+            x003_number((s8)x002_friend_points(unit, other), 2, win, 200, y);                                         \
+            x003_number_style(0);                                                                                     \
+        }                                                                                                             \
     } while (0)
+/* the level's colour (options.h; the user, round 29): 0 white, 1 teal, 2 the default blue, 3 hot pink, 4 Soulmate's
+ * cycling colour (the battle message's) */
+#define FC_COLOUR(v)        ((v) <= 0 ? 7 : (v) == 1 ? TI_TEAL : (v) == 2 ? 5 : (v) == 3 ? 3 : TI_SOULMATE)
+/* part 3: the level name (0x185 + v) in its level's colour, kept over the name's own colour codes (text_icons.h
+ * TI_LOCK); mode 2 the name at x 0 and the pair's points right-aligned in the window at the fixed advance 7 (x 43-64:
+ * Soulmate, 52 px, beside two digits from x 50, the outlines meeting). A HELPER in x017_page_icons' dead tail (its C
+ * ends at 0x0608C710; page_friends' slot has no room) */
+HELPER(0x0608C720)
+__attribute__((optimize("no-jump-tables", "no-tree-switch-conversion")))
+ORIG(0x0608C720) void x017_fc_level(u32 win, s32 unit, s32 v, u32 mode)
+{
+    x003_colour(FC_COLOUR(v) | TI_LOCK);
+    x003_text_at(v + 0x185, win, mode == QR_FC_LEVEL ? 0 : 4, 0);
+    x003_style_reset();
+    if (mode == QR_FC_LEVEL) {
+        x003_number_style(7);
+        x003_number((s8)x002_friend_points(unit, LIST[FRIEND]), 2, win, 43, 0);
+        x003_number_style(0);
+    }
+}
+#define FC_LEVEL(win, unit, v)  x017_fc_level(win, unit, v, fc_mode)
 #else
 #define FC_POINTS(win, unit, other, y) do { } while (0)
 #endif
@@ -1690,6 +1752,9 @@ ORIG(0x0608BED8) s32 x017_page_friends(u32 win, s32 unit, u32 part)
 {
     s32 sp[4], last, i, n, y, k, t, v, m;
     u8 *rec = x002_record(unit);
+#if OPT_FRIENDSHIP_COUNTER
+    u32 fc_mode = QR_FC_MODE();     /* qol_runtime.h: 1 the list's points, 2 the level's, 3 none */
+#endif
     if (COUNT - FR_TOP > 9)
         last = FR_TOP + 10;
     else
@@ -1749,7 +1814,11 @@ ORIG(0x0608BED8) s32 x017_page_friends(u32 win, s32 unit, u32 part)
         x003_export6(win);
         x003_style_reset();
         v = x013_pair_support(unit, LIST[FRIEND], sp);
+#if OPT_FRIENDSHIP_COUNTER
+        if (COUNT > 0) FC_LEVEL(win, unit, v);
+#else
         if (COUNT > 0) x003_text_at(v + 0x185, win, 4, 0);       /* y -1 in the translation, as below */
+#endif
         break;
     case 4:
         if (COUNT == 1) break;
