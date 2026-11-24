@@ -578,7 +578,7 @@ def fresh_new():
     # relink_modules imports; disasm and paths come from other folders); a new import of any other tools/decomp file
     # must be added here (15 Nov 2026 review). option_index.py: hybrid.py loads it by path since 4ebea8d (16 Nov 2026: a
     # copy without it stopped every scene and module build); sh_noalign.py: relink_modules imports it (23 Nov 2026)
-    for f in ('hybrid.py', 'relink_modules.py', 'build_modules.py', 'classify_check.py', 'option_index.py', 'sh_noalign.py'):
+    for f in ('hybrid.py', 'relink_modules.py', 'build_modules.py', 'classify_check.py', 'option_index.py', 'sh_noalign.py', 'parjobs.py'):
         shutil.copy2(os.path.join(ROOT, 'tools', 'decomp', f), os.path.join(NEW, 'tools', 'decomp', f))
     dst = os.path.join(NEW, 'decomp')
     if os.path.exists(dst): shutil.rmtree(dst)
@@ -834,14 +834,8 @@ def relink(a):
     # the PINs from a scan of this copy's C over this packed build (its own, beside the relinked modules: S3's
     # Work/decomp_build/S3/modules_relinked/scan.json follows another packed build), scanned again when older (scan_pins)
     pins = relink_modules.scan_pins(out)
-    man, bad = [], {}
     for f in glob.glob(os.path.join(out, '*.BIN*')): os.remove(f)      # (a module that fails below keeps no older build)
-    for m in sorted(build_modules.MODULES):
-        if m == '1ST': continue
-        try:
-            man.append(relink_modules.relink(m, out, pins.get(m, ())))
-        except (relink_modules.RelinkError, SystemExit) as ex:
-            bad[m] = str(ex); print(f'{m}: NOT RELINKED: {ex}', flush=True)
+    man, bad = relink_modules.relink_all([m for m in sorted(build_modules.MODULES) if m != '1ST'], out, pins)
     json.dump(man, open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
     stamp(out)
     print(f'{len(man)} relinked, {len(bad)} not: {sorted(bad)}')

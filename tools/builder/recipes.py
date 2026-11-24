@@ -723,6 +723,8 @@ def _cached(job, kind, key, folder, build, say_cached):
     kept there. Returns the exit code (0 when reused)"""
     root = os.path.join(app_paths.DATA_DIR, 'banks_cache', kind)
     d = os.path.join(root, key)
+    if os.environ.get('SF3_BUILD_FRESH') == '1':        # (24 Nov 2026, timing and identity runs: build, neither read nor keep)
+        return build()
     if os.path.isfile(os.path.join(d, '.done')):
         if os.path.isdir(folder): shutil.rmtree(folder)
         shutil.copytree(d, folder, ignore=shutil.ignore_patterns('.done'))
