@@ -285,9 +285,14 @@ def main():
                     if taken(): return 'warp'
                     h.write(h.r32(FIELD) + 4, bytes(4))      # not taken: the request withdrawn, mode 999 instead
                     break
-        g = gs()
+        g = gs(); old = h.read(g + 0x10, 4)
         h.write(g + 0x10, struct.pack('>HH', s, e)); h.write(h.r32(FIELD) + 4, struct.pack('>I', 999))
-        return '999'
+        for _ in range(600):                                 # taken: the layer saw the request (its last scene), or a
+            if (h.r32(last_sym) & 0xFFFF) == s or len(bits(h.read(camp + C_DONE, 16))) != nd: return '999'   # switch
+            step(set())
+        if (h.r16(g + 0x10), h.r16(g + 0x12)) == (s, e):    # not taken (a battle's turn, a cutscene): withdrawn, so the
+            h.write(g + 0x10, old); h.write(h.r32(FIELD) + 4, bytes(4))   # next try is the same move (S2's B5 on img_b)
+        return 'not taken'
 
     def enemies():
         out = []
