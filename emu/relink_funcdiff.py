@@ -67,6 +67,10 @@ def main():
     import struct, relink_norm
     skip = list(relink_norm.FIXED_CODE) + [(m['lo'], m['hi']) for m in json.load(open(os.path.join(folder, 'manifest.json')))
                                            if m.get('relinked') and m['module'] != name]
+    # RELINK_FD_KEEP_STACK=1 (24 Nov 2026): the master stack's words stay as captured. A caller's local data can equal a
+    # moved function's start by chance: X014 0x0608D940's points share a depth word 0x06094108 (16-byte records at
+    # 0x060FF788..) and 0x0609155C's 0x06096C9C, a start of X014's each; moved, the divisor written to DIVU differed
+    if os.environ.get('RELINK_FD_KEEP_STACK') == '1': skip.append((0x060F0000, 0x06100000))
     fwd = {o: a for o, a, _ in entry['map'] if o != a}
     lo, end = entry['base'], entry['base'] + entry['size']
     restore = funcdiff.Runner.restore
@@ -94,6 +98,10 @@ def main():
             # relinked 1ST they are where the relink put those functions (a call recorded at the old address above)
             saved = self.c.stubs
             self.c.stubs = {fwd.get(k, k): v for k, v in saved.items()}
+            # (24 Nov 2026) an argument naming one of the module's moved functions (a callback the original caller passed,
+            # as the capture recorded it: X014 0x0608DEFC is handed 0x0608E950 and stores it) is that function's new
+            # start, as the relinked caller passes it (and as relocated() moves RAM words); at_old_layout maps it back
+            args = tuple(fwd.get(v, v) if isinstance(v, int) else v for v in args) if isinstance(args, (tuple, list)) else args
             try:
                 return at_old_layout(run(self, module, new.get(fn, fn), args, steps))
             finally:

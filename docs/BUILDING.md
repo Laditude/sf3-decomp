@@ -177,6 +177,37 @@ results (files with logic differences, logs changed, states newly differing; exi
 4. **Versioning:** the image names its build (SF3X build number and the repository commit) in a
    file on the disc, and the title screen can show it.
 
+## The engine laid out from scratch (24 Nov 2026, OPEN_ISSUES O17)
+
+Every image's engine (1ST and the 34 modules) is linked as normal code, not packed into the original's slots: no
+function stays as the original's code for want of room. The SGL and library routines that have no C stay where they
+are (islands).
+
+- **The layout** (`tools/decomp/relink_modules.py`, F2b since 11 Nov 2026): a module's C functions go one after another
+  (or biggest first into the free parts, `layout_fit`). These keep their addresses:
+  - what another file addresses: export stubs (rewritten), the PINs from the reference scan (`scan`: other files' C,
+    data and original code naming a function's start; Work/analysis/relayout_pins_2026-11-24.md counts them);
+  - data islands, X039's reservations (`x039_map.json`), the overlays' shared parts (`hybrid.pack_parts`).
+- **Jump pins** (new, 24 Nov 2026): a pin whose C can't stay at its address keeps only a jump there, and its code goes
+  wherever the layout puts the rest. That is when the C is larger than the room up to the next pin, island or
+  overwritten part, or needs an alignment the address lacks. The jump is `hybrid.pack_stub`: `bra; nop` within 4 KB,
+  else `mov.l/jmp` through r0, as in the packed builds. A pin with room for a bra only gets its code placed within the
+  bra's reach. Only pins that would otherwise stop the relink become jumps, so every module that relinked before is laid
+  out exactly as before.
+  - 1ST needs this: of its 228 pins, 139 stay in place and 88 go through a jump (7 of them a bra; 984 bytes in all).
+    It ends with 7,208 bytes free, switch-off and relaxed.
+  - The original EFFECT.BIN's 7,851 words naming 1ST all name pinned or jumped functions. A scan of every other S3
+    file found 5 words naming a moved one: the developer-test scene X1BTL99, which no row loads, and image bytes in
+    ITEM_CG.DAT.
+- **Where**: the builder's S3 recipes (`s3-base`, `definitive-s3`, `recipes.relink_engine`): the switch-off packed
+  build of the same C first (`build_engine/split`: Work/decomp_build/S3/modules_packed was 9 Nov 2026's), then
+  `relink_modules.py build --relax` with the switches. The same runs in `emu/alltest_build.py` (the nightly's S3 images)
+  and in `banks_build.py relink` (the Standalones and the all-in-one; 1ST too since 24 Nov 2026, and the
+  `cart1st` / `high1st` 1ST builds). S1's transplanted code names S3's 1ST through its map, as it names the modules
+  (`s1_transplant`). The nightly's `ident` hashes the relinked switch-off engine as `engine/`, and `lockstep` plays it.
+- **Not yet**: 7 scene files whose C is larger than their whole code region still ship packed with functions kept
+  original. They are S1 X1BTL02, 101, 103, 107 and 109, S2 X1BTL209 and S3 X1BTL91; O17 has the plan.
+
 ## Packing and install notes (moved from ENGINE_NOTES, 19 Nov 2026)
 
 How the packed builds place code that does not fit its slot, and how a packed module goes into a live state;
