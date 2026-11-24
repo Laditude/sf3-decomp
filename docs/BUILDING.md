@@ -200,7 +200,7 @@ are (islands).
     file found 5 words naming a moved one: the developer-test scene X1BTL99, which no row loads, and image bytes in
     ITEM_CG.DAT.
 - **Where**: the builder's S3 recipes (`s3-base`, `definitive-s3`, `recipes.relink_engine`): the switch-off packed
-  build of the same C first (`build_engine/split`: Work/decomp_build/S3/modules_packed was 9 Nov 2026's), then
+  build of the same C first (the build folder's `split`: Work/decomp_build/S3/modules_packed was 9 Nov 2026's), then
   `relink_modules.py build --relax` with the switches. The same runs in `emu/alltest_build.py` (the nightly's S3 images)
   and in `banks_build.py relink` (the Standalones and the all-in-one; 1ST too since 24 Nov 2026, and the
   `cart1st` / `high1st` 1ST builds). S1's transplanted code names S3's 1ST through its map, as it names the modules
