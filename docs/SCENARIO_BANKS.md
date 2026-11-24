@@ -1514,6 +1514,11 @@ game opens a StHA-style list, then Gabriel's room (14-15 Nov, `DECISIONS.md` "Ca
   The generic room is S3's own (ENGINEERING_LOG): it is the mockup's background, it is bank 0's (no bank switch before
   the choice), and the user named S3's as the Synchronology's placeholder. X003 is not reset there (`x003_init` frees
   the kind-64 textures, X1DREAM's three sprites among them); the title needed the reset (below).
+  *Proven 24 Nov 2026* (`emu/campsel_routes.py`, no cartridge, the all-in-one built by the recipe): Scenario 3 (the room
+  goes on, Begin, 0x2B), Scenario 1 (0x1E1 -> bank 1 4.1, Begin, 0x1F1 -> 0x26.1), Scenario 2 (-> bank 2 4.1, 0x1F2 ->
+  0x2E.1), cancel (0.1); the Synchronology on the S3 test image built with it open (1.1 again, the list shut); the
+  quit (below) in S1's field with a SYNTHETIC request (1.2 -> bank 1 4.2 -> 2.1 -> 0.1 on S3's table). S2's quit not
+  run (no S2 field loop took a request within 20,000 frames of its opening); its portals read back from the image.
 - **The overlay** (`decomp/s3/campsel.c`, built by `tools/decomp/campsel_build.py` as the Bestiary's is: linked at 0x06078000,
   entry first, data block after the code, no state; about 2.5 KB of code): X003's windows, text and selection box. Three
   windows from the mockup's geometry: the top (73, 1, 174 x 64) with the chosen entry's banner, the list (73, 64, 174 x 120:
