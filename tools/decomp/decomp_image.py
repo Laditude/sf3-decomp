@@ -156,7 +156,7 @@ def main():
         if os.path.getsize(p) != os.path.getsize(os.path.join(WORK, 'S3', n)): sys.exit(f'{n}: not the original\'s size')
         files[n] = p
     print(f'{disc} scene files: {len(rel)} relinked, {len(pk)} packed, {len(orig)} original ({" ".join(sorted(orig))}); '
-          f'modules: {len(man)} packed')
+          f'modules: {len(man)} ({sum(1 for m in man if m.get("relinked"))} relinked, the others packed)')
     import build_disc
     snd = [n.strip() for n in a.sound_switches.split(',') if n.strip()]
     if snd:
