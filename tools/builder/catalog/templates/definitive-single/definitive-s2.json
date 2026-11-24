@@ -28,7 +28,8 @@
   "target": "none",
   "includes": [],
   "defaults": [
-    "film-opening-s2"
+    "film-opening-s2",
+    "film-logo-s3"
   ],
   "recipe": "definitive-s2",
   "output_name": "SF3Sync Definitive Standalone (Scenario 2)",
