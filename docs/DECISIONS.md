@@ -388,6 +388,30 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **24 Nov 2026, round 33** (verbatim in `answers_33.md`):
+  - Options pages: "Just use whatever order is convenient for now. Once we're close to release, I'll settle on the items
+    to go in the menu, and their order. For now, these items should become Core/Menu mods instead of whatever they are
+    currently." Labels: "2 yes" (the user's labels and help lines on the native rows too). So: a catalog subcategory
+    Core > Menu holding every options row's item; page 3 in any convenient order.
+  - Sky Tint: "1 a seems perfect. And then if we have strength options, might as well add another line that allows us to
+    set tint strength from 0-10." So: Sky Tint 0 = each battle's own tint, 1-10 = one of the PD's ten on every battle;
+    a new row Tint Strength 0-10.
+  - Smart Target: "This option was basically envisioned as original S1 targeting behaviour vs intelligent S2/3 targeting
+    behaviour. If it's just 'weakest first' that's fine." (S1 picks by map orientation, "something like eastmost unit
+    first from north to south"; S2/S3 heals start on the weakest ally.) So: Off = S1's order, On = weakest first.
+  - Battle Skip: "A message window would need to show the battle info after combat is confirmed, instead of loading the
+    battle scene." The earlier method is in `SF3X_REFERENCE.md` "Battle Scenes off" (methods only, own code; its
+    note: a level-up's random gains can differ because the scene draws random numbers first).
+  - Sounds: "Battle sounds cover any sound effects that occur during a battle scene, Menu sounds cover any sounds from
+    menu navigation or selection, and Battle Map sounds should be a separate, new setting."
+  - Auto Orientate: "I was imagining that this would run the same function that happens when you press 'Y' every time
+    you go through a loading blackout, eg in towns and between combat scenes."
+  - In chat: weapon descriptions "How about 'Crit/Cntr+5', and for the Beak \"Use: ???\"?"; Earth icon: "how about taking
+    the Negate icon, making only the cloudly blue bits earth brown, then tilting it 45 degrees, aligning it inside the
+    brown coloured ice crystal, and then turning the crystal another 30 degrees the same way?"
+  - Measured for the sheet (`Work/runs/agents/2026-11-24_specials_weapon_measure.md`): specials past 255 cost 42 B each
+    on a 416 B fixed part (4 = 584 B ... 75 = 3,566 B); the weapon table's cap is 256 rows (512 B), costing 12 named
+    specials a step (75/63, 136/124, 331/319, 526/514). Follow-ups on the sheet.
 - **24 Nov 2026, the options pages (in chat, verbatim):** "Are we able to organise the options like so? Many of these
   options are native and some have been covered already. If they're toggle-able in game without causing issue, they
   should be added to this list and extra option windows considered."
