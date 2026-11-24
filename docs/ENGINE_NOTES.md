@@ -4533,6 +4533,45 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   100 EXP (ten times with Start held), the skill to its next step (70, 150, 250); characters 31, 47 and 46 get items
   0x12A, 0x104, 0x102 in hand when promoted. Itm gives an item (1-0x12B) to the force, the gold 999,999 or every item to the depot. Scn picks a
   scene and entry (game state +16, +18) and leaves the field (exit word 999); B puts the old scene back.
+
+### The options menu's second page (code + census, 24 Nov 2026; `OPT_CONFIG_PAGE`, `decomp/include/config_page.h`)
+
+- **Where the options menu runs.** Only from the field (X008's options button, GS +0x110) and from the battle map's free
+  cursor (`x007_map_look` 0x06058EB8, GS +0x110 held: X018 loaded over X014 at 0x06088000, then the combat files queued
+  back), and from the Campaign select's Options. So it never runs during a walk, an AI turn, a combat scene or a
+  cutscene: a value read where it acts can change between two of its uses.
+- **Spare game-state bytes** (`Work/tmp/config2/gs_census.py`: 6,319 saved states of S3's engine, the S3 scene states,
+  S3 JP, the Definitive S1 / S2 test states, captures, the user's Beetle states; 595 real saves of S1, S2, S3): zero in
+  all are +0x00-01, +0x08 (the version and counters' high bytes), the turn list's high bytes +0x9C, +0xC0, +0xC6, +0xE9
+  (zero by value), +0x107, +0x109 (masks' low bytes), +0x198, +0x19B, +0x19E (rounds of ids 0x78, 0x7B, 0x7E) and
+  **+0xF7, +0x112, +0x113, +0x118, +0x11A** (and, apart from one SF3X save with its own data there, +0xF0-F4 (the turn
+  list's tail; +0xF4 is the chapter, X002 export 6 `x002_chapter_file` 0x0602D068), +0x105, +0x10A, +0x10C, +0x10E, +0x111 (masks' bytes,
+  zero by value), +0x115 (the camera yaw's low byte) and +0x11C). Of the five: nothing in any module's C, 1ST or any disc's scene C names +0x112 /
+  +0x113; +0xF7, +0x118 and +0x11A appear only in X002's carry-over (`x002_carry_over` 0x0602B3D4 copies +0xF4-0xFC, +0xFE,
+  +0x118-0x11B, +0x11D, +0x11E from an older scenario's save: options bytes S3 doesn't use). +0x11C is not free: S1's and
+  S2's blacksmiths keep the item being forged there (X1MY_RM, X1MY_RM2, X1RINOIN, X1S_RM51, X1SHOP_T, X1STIN).
+  Event flags 0x1C0-0x1FF (bytes 0x38-0x3F, in the range all banks share) are zero in the same states and saves too
+  (`fl_census.py`); flags are also named by scene data tables, so they are not used.
+- **The page's storage**: +0x112 low nibble the automatic cursor, high nibble the tint list's added rows; +0x113 low the
+  enemies' speed, high the colour-blind palette; +0x11A Walcuray's driver level + 1; +0x118 and +0xF7 reserved (the
+  Friendship Counter's mode, Unbroken Music). A field is 0 for "the build's default" (the item's builder setting, its
+  valued switch), else the value + 1: x002_new_game clears the game state, every save layout saves it whole, and an
+  old save or a new game without SF3GLOBAL reads the defaults.
+- **X018** (`x018_options`, pinned at 0x060895C8): L or R (pad 0x0088) on either page breaks the loop as the sound test's
+  entry does (`test = 2`), the window closes with its sound and the other page opens in a new window, each page's cursor
+  kept. The second page's rows (byte, last value, default, place), Walcuray's 11 levels and its words are one block
+  `x018_cfg` (HELPER 0x06089D90 in the options' slot); `x018_cfg_open` (0x06088934, `x018_promote`'s dead tail) draws the
+  title (`x003_string`, ASCII in the engine's font), labels, values and sliders (X018's own track and knob), and
+  `x018_cfg_store` (0x06088340, `x018_flags`' tail) writes a changed value into its nibble or byte. The help line at the
+  top and the value names (x 0xF0) as the first page draws its messages; nothing is written until a value changes. With
+  the page the sound test (0x06088A88, 764 bytes of C for its 760) stays the original's code in packed builds.
+- **Readers**: X007 `x007_battle`'s turn-start flight (fast: the marker's +52 doubled, +56 = +52 / 4; normal: +56 =
+  +52 / 8, MAP_OBJ's likewise) and `x007_target_pick` through `x007_fac_pick` (HELPER 0x06058400 in `x007_player_turn`'s
+  dead tail: the AI marker's +52 0x200000 or 0x100000, the rest at each candidate 5 or 10 frames); `x007_ai_turn` and
+  `x007_unit_walk_path` (enemy speed and Instant); `x007_map_look` through `x007_cb_make` (HELPER 0x06058440: the
+  palette's 33 colours into CB_RGB at each pick); 1ST `s1st_sound_pump` through `s1st_wq_level` (HELPER 0x06017EB8 in
+  `sl_seq_volume`'s dead tail; the pump's slot had 48 bytes, the read in place cost 80 more); X014 `x014_tint` (the rows
+  after S3's own skipped while the tints are off; it runs at each combat scene's start).
 - (data, 11 Nov 2026) **SF3's word-LZSS encoder and the portrait files** (`DATA_FORMATS.md` §5, §6): the map tool's
   rule (greedy, nearest of equal length, distance <= 2015, no source in the input's last 32 words) gives 1,203 of the
   1,547 portrait streams of the four discs exactly; the others differ only in the last 66 words (SF3's tool took a

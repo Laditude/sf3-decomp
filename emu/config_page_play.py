@@ -1,0 +1,509 @@
+"""The options menu's second page (CONFIG_PAGE, decomp/include/config_page.h) in real play on an image built with it.
+
+    python -I emu/config_page_play.py IMAGE.cue OUT [--phase menu|battle|all] [--save NAME] [--frames N]
+
+menu (an image with SAVE_UNIFIED and the Campaign select, tools/builder/build.py definitive --enable unified-save): an empty
+   internal memory, power-on, the list in Gabriel's room, Options: X018's options; R (Saturn R) opens the second page, each
+   row changed (cursor Normal, enemies 3x, palette white / red, Walcuray 70 %, tints Off), L back to the first page, R
+   again, B leaves: SF3GLOBAL (48 bytes, format 2) holds the five game-state bytes; a power cycle (the memory out of the
+   core, a new core) and a new game in Scenario 3: the new game's game state holds them (SF3GLOBAL's defaults).
+battle: the internal memory holding the user's real Scenario 3 save --save (default Ch1 SFORCE33_13: battle 84, Walcuray's
+   battle, round 15); power-on, the title, Continue (the title input of emu/bootstep.py); the battle loads with the save's
+   own game state (its page bytes 0: the build's defaults): Walcuray's hum at the default level (player 2's driver level,
+   sound RAM 0x9A08); a force member's move phase, Saturn B (the free cursor), Start (the options), R (the second page):
+   the rows changed as above, B; Saturn C on the turn unit (x007_map_look's C display): CB_RGB holds the white / red
+   palette; then from the state before the options (defaults) and from the one after (the changes), each AI-led for N
+   frames (every force member given the AI flag, confirm tapped, as lockstep --auto): the turn-start flights (MAP_OBJ +52 /
+   +56 and their frames), the AI's target cursor (its marker's +52, the frames it rests at each candidate) and the
+   enemies' walks (their object's +52 and frames a cell). Then the game saved from the battle map's menu (Save), a power
+   cycle and Continue: the game state's page bytes as set, and Walcuray's hum at the new level.
+Writes OUT/report.txt and screenshots; exit 0 when every check passes. SYNTHETIC parts are labelled in the report."""
+import os, sys, struct, argparse, tempfile, json, shutil
+os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
+for _d in ('data', 'disc', 'text'): sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools', _d))
+from paths import WORK
+import save_unified as U
+import save_stages_play as P
+
+GSP, TABLE, S3_TABLE, SG_RAM = 0x0602A054, 0x06030260, 0x0602F7D0, 0x060FC444
+OPT = [0xFC, 0xF8, 0xF5, 0xF6, 0xF9, 0xFD, 0xFA, 0x11B, 0x11D, 0xFB]
+CFG = [0x112, 0x113, 0x11A, 0x118, 0xF7]                     # config_page.h CFG_B_A .. CFG_B_E
+X018_AT = 0x060895C8
+MAP_OBJ, UNIT_OBJ, SND_CUR2 = 0x0605DC8C, 0x0605DCD0, 0x06023858
+CB_STATE, CB_RGB, CB_SHOW = 0x060FC4B8, 0x060FC4BC, 0x43425331
+OPTIONS_DOWNS = 5
+# the page's changes: row -> (presses, button); expected nibbles / bytes after them
+CHANGES = [('cursor', 1, 'LEFT'), ('enemy', 3, 'RIGHT'), ('palette', 1, 'RIGHT'), ('walcuray', 4, 'RIGHT'), ('tints', 1, 'LEFT')]
+WQ_LEVELS = [0, 74, 90, 99, 106, 111, 115, 119, 122, 125, 127]
+checks, lines = [], []
+
+
+def say(t):
+    lines.append(t); print(t, flush=True)
+
+
+def check(ok, what):
+    say(('ok    ' if ok else 'FAIL  ') + what)
+    checks.append(bool(ok))
+
+
+def cb_palette(n):
+    """CB_RGB as x007_cb_make fills it for palette n (1 blue / orange, 2 white / red, 3 white / dark)"""
+    pk = lambda r, g, b: (b & 0xFF) | (g & 0xFF) << 8 | (r & 0xFF) << 16
+    pm = pk(1, 6, 15) if n == 1 else pk(12, 12, 12)
+    pr = pk(15, 7, -5) if n == 1 else pk(15, -3, -3) if n == 2 else pk(-7, -7, -4)
+    out = []
+    for l in range(33):
+        w, f, p = l, 5461, pm
+        if l >= 16: w, f, p = (15 if l > 31 else l - 16), 4369, pr
+        c = 0
+        for _ in range(3):
+            s8 = (p & 0xFF) - 256 if p & 0x80 else p & 0xFF
+            v = 16 + ((s8 * w * f + 32768) >> 16)
+            c = c << 5 | max(0, min(31, v)); p >>= 8
+        out.append(c)
+    return out
+
+
+class Run:
+    def __init__(self, cue, out, tag, files=(), raw=None):
+        from libretro_host import Host, POKE_CORE
+        self.cue, self.out, self.tag, self.k, self.frame = cue, out, tag, 0, 0
+        self.saves = tempfile.mkdtemp(prefix='bram_', dir=os.environ.get('TMP'))
+        self.bkr = os.path.join(self.saves, os.path.splitext(os.path.basename(cue))[0] + '.bkr')
+        open(self.bkr, 'wb').write(raw if raw else P.bram_image(list(files)))
+        self.h = Host(core=POKE_CORE, options={'beetle_saturn_cart': 'None'}, saves=self.saves)
+        self.h.load_game(cue)
+        self.files, self.raw = list(files), raw
+
+    def fresh(self, state, tag=None):
+        """a new core with the same memory image, STATE loaded, 60 frames run"""
+        self.h.close()
+        r = Run(self.cue, self.out, tag or self.tag, self.files, self.raw)
+        r.k = self.k
+        r.h.load_state(state)
+        r.run(60)
+        return r
+
+    def run(self, n, b=()):
+        from libretro_host import PAD
+        for _ in range(n):
+            self.h.buttons = {PAD[x] for x in b}
+            self.h.run(1); self.frame += 1
+
+    def tap(self, b, wait=12):
+        self.run(4, (b,)); self.run(wait)
+
+    def shot(self, name):
+        try: self.h.screenshot(os.path.join(self.out, f'{self.tag}_{self.k:02d}_{name}.png'))
+        except Exception: pass
+        self.k += 1
+
+    def gsb(self):
+        return self.h.r32(GSP)
+
+    def where(self):
+        gs = self.gsb()
+        if not 0x06000000 <= gs < 0x06100000: return None
+        return self.h.r32(TABLE), self.h.r16(gs + 0x10), self.h.r16(gs + 0x12)
+
+    def cfg(self):
+        g = self.gsb()
+        return [self.h.read(g + o, 1)[0] for o in CFG]
+
+    def opts(self):
+        g = self.gsb()
+        return [self.h.read(g + o, 1)[0] for o in OPT]
+
+    def bram_raw(self):
+        import ctypes as C
+        L = self.h.lib
+        L.retro_get_memory_data.restype = C.c_void_p; L.retro_get_memory_size.restype = C.c_size_t
+        return C.string_at(L.retro_get_memory_data(0), L.retro_get_memory_size(0))
+
+    def bram(self):
+        return {f['name']: f for f in U.bram_files(self.bram_raw())}
+
+    def close(self):
+        raw = self.bram_raw()
+        self.h.close()
+        return raw
+
+
+def module_bytes(cue, name):
+    import x5lib
+    from iso import Iso
+    iso = Iso(x5lib.track1(cue))
+    f = {e['name']: e for e in iso.walk()}[name]
+    return iso.read(f['lba'], f['size'])
+
+
+def x018_bytes(cue):
+    return module_bytes(cue, 'X018.BIN')
+
+
+def wait_x018(r, x018, limit=1500):
+    want = x018[X018_AT - 0x06088000:X018_AT - 0x06088000 + 64]
+    for i in range(limit):
+        r.run(1)
+        if r.h.read(X018_AT, 64) == want: return i
+    return None
+
+
+def page2(r, rows, label):
+    """R: the second page; each row of ROWS changed (CHANGES order, the rows the image has); L: the first page; R again;
+    the page bytes checked after each change. Returns the bytes after"""
+    o1 = r.opts()
+    r.tap('R2', 60); r.shot(f'{label}_page2')
+    c0 = r.cfg()
+    check(c0 == r.cfg(), f'{label}: R opens the second page; nothing written on opening (page bytes {[hex(x) for x in c0]})')
+    for i, (name, n, b) in enumerate(CHANGES[:rows]):
+        if i: r.tap('DOWN', 14)
+        for _ in range(n): r.tap(b, 14)
+        r.run(20)
+    r.shot(f'{label}_page2_changed')
+    c1 = r.cfg()
+    exp_a = (c0[0] & 0xF0) | 1                                  # cursor normal: 0 + 1
+    if rows >= 5: exp_a = (exp_a & 0x0F) | (1 << 4)             # tints off: 0 + 1
+    exp_b = (4) | (2 << 4)                                      # enemy 3x: 3 + 1; palette white / red: 1 + 1
+    exp_c = WQ_LEVELS[7] + 1                                    # 70 %: level 119 + 1
+    check(c1[0] == exp_a, f'{label}: cursor Normal{" and tints Off" if rows >= 5 else ""}: +0x112 = {c1[0]:#04x} (expected {exp_a:#04x})')
+    check(c1[1] == exp_b, f'{label}: enemies 3x and palette white / red: +0x113 = {c1[1]:#04x} (expected {exp_b:#04x})')
+    check(c1[2] == exp_c, f'{label}: Walcuray 70 %: +0x11A = {c1[2]} (level 119 + 1)')
+    check(c1[3:] == c0[3:], f'{label}: the reserved bytes +0x118, +0xF7 unchanged ({c1[3]}, {c1[4]})')
+    check(r.opts() == o1, f'{label}: the first page\'s options unchanged by the second page')
+    r.tap('L2', 60); r.shot(f'{label}_page1_again')
+    check(r.cfg() == c1, f'{label}: L back to the first page, the page bytes kept')
+    r.tap('R2', 60); r.shot(f'{label}_page2_again')
+    return c1
+
+
+def phase_menu(a, x018, rows):
+    say('--- menu: the Campaign select\'s Options, the second page, SF3GLOBAL, a new game')
+    from campsel_nav import list_open
+    r = Run(a.cue, a.out, 'm1')
+    for f in range(15000):
+        w = r.where()
+        r.run(1, ('START',) if f > 900 and f % 120 in range(60, 64) and not (w and w[1:3] == (1, 1)) else ())
+        if list_open(r.h): break
+    else:
+        check(False, 'the list is up'); return None
+    r.run(40); r.shot('list')
+    check(r.cfg() == [0] * 5, f'at the list the page bytes are 0 (no SF3GLOBAL: the build\'s defaults): {r.cfg()}')
+    for _ in range(OPTIONS_DOWNS): r.tap('DOWN')
+    r.tap('B', 4)
+    up = wait_x018(r, x018)
+    check(up is not None, f'Options: X018 at 0x06088000 ({up} frames)')
+    if up is None: return None
+    r.run(120); r.shot('page1')
+    c1 = page2(r, rows, 'menu')
+    r.tap('A', 4)
+    from campsel_nav import list_open as lo
+    for i in range(3000):
+        r.run(1)
+        if lo(r.h): break
+    r.run(30); r.shot('list_again')
+    sg = r.bram().get('SF3GLOBAL')
+    check(sg is not None, 'SF3GLOBAL written')
+    if sg is None: return None
+    d = sg['data']
+    say('SF3GLOBAL: ' + d.hex())
+    check(len(d) == 48 and d[24] == 2, f'48 bytes, format {d[24]}')
+    check(list(d[28 + 11:28 + 16]) == c1, f'its options block\'s +11..+15 = the page bytes {list(d[28 + 11:28 + 16])}')
+    check(r.h.read(SG_RAM, 4) == b'SG01' and r.h.read(SG_RAM + 4, 20) == d[28:48], 'the resident copy (28 bytes) the same')
+    raw = r.close()
+    say('--- power cycle; Scenario 3\'s new game')
+    r = Run(a.cue, a.out, 'm2', raw=raw)
+    for f in range(15000):
+        w = r.where()
+        r.run(1, ('START',) if f > 900 and f % 120 in range(60, 64) and not (w and w[1:3] == (1, 1)) else ())
+        if list_open(r.h): break
+    check(r.h.read(SG_RAM, 4) == b'SG01', 'SF3GLOBAL read at boot')
+    for _ in range(2): r.tap('DOWN')                              # Scenario 3 (the list: Synchronology, 1, 2, 3)
+    r.tap('B', 4)
+    got = None
+    for i in range(30000):
+        w = r.where()
+        b = ('B',) if i % 20 in range(10, 13) else ()
+        if w and w[1] in (1, 4) and i % 120 in range(80, 84): b = ('START',)
+        r.run(1, b)
+        w = r.where()
+        if w and w[1] == 0x2B and w[0] == S3_TABLE and i > 300:
+            r.run(60); got = i; break
+    check(got is not None, f'Scenario 3\'s new game reached scene 0x2B ({got})')
+    if got is not None:
+        r.shot('new_game')
+        check(r.cfg() == c1, f'the new game\'s game state holds SF3GLOBAL\'s page bytes: {r.cfg()} (file {c1})')
+    r.close()
+    return raw
+
+
+def turn_unit(r):
+    g = r.gsb()
+    i = r.h.r16(g + 0x2A)
+    return r.h.r16(g + 0x2C + 2 * i) if i < 64 else 0xFFFF
+
+
+def to_move_phase(r, limit=20000):
+    """confirm tapped until a force member's turn under the player's control (record +0x96 0, side 0 or 7) shows its move
+    range (colour_blind_scope_test's rule)"""
+    still = 0
+    for f in range(limit):
+        u = turn_unit(r)
+        mv = sum(1 for v in r.h.read(0x060B9000, 4096) if v == 1) if f % 10 == 0 else 0
+        if f % 10 == 0:
+            rec = 0x06033BE0 + 0xB0 * u if u < 60 else 0
+            win = any(r.h.r32(0x0603BEC0 + 56 * k + 4) for k in range(12))     # (an X003 window open: the unit's HUD;
+            #  the saved range and turn index are there before the battle shows)
+            if f >= 300 and win and u < 60 and mv and not r.h.read(rec + 0x96, 1)[0] and r.h.read(rec + 0x97, 1)[0] in (0, 7):
+                still += 10
+                if still >= 60: return f
+            else: still = 0
+        r.run(1, ('B',) if (f % 20 in range(10, 13) and not (u < 60 and still)) else ())
+    return None
+
+
+def walcuray_level(r, path):
+    import beetle
+    r.h.save_state(path)
+    ram = beetle.be16_words(beetle.sections(path)['SCSP']['RAM'])
+    return struct.unpack_from('>H', ram, 0x9900 + 2 * 96 + 0x48)[0]
+
+
+def wait_hum(r, limit=4000):
+    for f in range(limit):
+        r.run(1)
+        if r.h.r32(SND_CUR2) == 0x284: return f
+    return None
+
+
+def measure(r, frames, tag):
+    """AI-led play (lockstep --auto's input: confirm every 20 frames, every force member on the field given the AI flag every
+    30): the turn-start flights (MAP_OBJ's +52 / +56 while flying: +56 = +52 / 4 fast, / 8 normal), the AI's target cursor
+    (the marker at MAP_OBJ +108: its +52, and how many frames it rests between hops while +52 is the AI's) and the enemies'
+    walks (the walking enemy's object +52 while it moves, and its frames a cell)"""
+    flights, markers, rests, walks = [], {}, [], []
+    fl = None; prev_pos = None; still = 0; hopped = False
+    wk = {}
+    for f in range(frames):
+        if f % 30 == 0:
+            for cid in range(60):
+                rec = 0x06033BE0 + 0xB0 * cid
+                if r.h.read(rec + 0x99, 1)[0] and r.h.read(rec + 0x97, 1)[0] == 0 and r.h.r16(rec + 0x82):
+                    r.h.write(rec + 0x96, b'\x01')
+        r.run(1, ('B',) if f % 20 in range(10, 13) else ())
+        if f % 600 == 0: r.shot(f'{tag[:7]}_{f:05d}')
+        m = r.h.r32(MAP_OBJ)
+        if not 0x06000000 <= m < 0x06100000: continue
+        sp, ac = r.h.r32(m + 52), r.h.r32(m + 56)
+        kind = 'fast' if ac and sp == 4 * ac and sp >= 0x200000 else 'normal' if ac and sp == 8 * ac and sp >= 0x100000 else None
+        if kind and fl is None: fl = [f, sp, kind]
+        elif not kind and fl is not None:
+            flights.append((fl[2], fl[1], f - fl[0])); fl = None
+        g = r.h.r32(m + 108)
+        if 0x06000000 <= g < 0x06100000 and g != m and r.h.r32(g + 56) * 2 == r.h.r32(g + 52) and r.h.r32(g + 52) >= 0x100000:
+            gs = r.h.r32(g + 52)
+            markers[gs] = markers.get(gs, 0) + 1
+            pos = (r.h.r32(g + 12), r.h.r32(g + 20))
+            if pos == prev_pos: still += 1
+            else:
+                if hopped and 2 <= still <= 40: rests.append((gs, still))
+                hopped = True; still = 0
+            prev_pos = pos
+        else:
+            prev_pos = None; still = 0; hopped = False
+        gsb = r.gsb(); i = r.h.r16(gsb + 0x2A)
+        u = r.h.r16(gsb + 0x2C + 2 * i) if i < 64 else 0xFFFF
+        if 0x80 <= u < 0xC0:
+            o = r.h.r32(UNIT_OBJ + 4 * u)
+            if 0x06000000 <= o < 0x06100000:
+                rec = 0x060312A0 + 0xB0 * (u - 0x80)
+                cell = (r.h.read(rec + 0x7C, 1)[0], r.h.read(rec + 0x7E, 1)[0])
+                pos = (r.h.r32(o + 12), r.h.r32(o + 20))
+                w = wk.get(u)
+                if w is None or w['done']: w = wk[u] = dict(cells=0, last=cell, pos=pos, first=None, lastmove=None, speed=None, done=False,
+                                                            side=r.h.read(rec + 0x97, 1)[0])
+                if cell != w['last']: w['cells'] += 1; w['last'] = cell
+                if pos != w['pos']:
+                    if w['first'] is None: w['first'] = f; w['speed'] = r.h.r32(o + 52)
+                    w['lastmove'] = f; w['pos'] = pos
+        for v, w in wk.items():
+            if v != u and not w['done']:
+                w['done'] = True
+                if w['first'] is not None and w['cells']: walks.append((v, w['cells'], w['lastmove'] - w['first'] + 1, w['speed'], w['side']))
+    say(f'{tag}: {len(flights)} turn-start flights: ' + ', '.join(f'{k} +52 {sp:#x} {n} frames' for k, sp, n in flights[:10]))
+    say(f'{tag}: target markers (+52: frames seen) {", ".join(f"{k:#x}: {v}" for k, v in sorted(markers.items()))}; '
+        f'rests between hops (marker +52, frames) {rests[:12]}')
+    say(f'{tag}: {len(walks)} enemy walks: ' + ', '.join(f'unit {v:#x} side {sd} {c} cells in {n} frames (+52 {sp:#x})' for v, c, n, sp, sd in walks[:8]))
+    return flights, markers, rests, walks
+
+
+def boot_continue(r, scene, limit=20000):
+    """the title input (emu/bootstep.py --title --auto: confirm every 20 frames, Start every 120 from 900) until the save's
+    scene runs"""
+    for f in range(limit):
+        b = ('B',) if f % 20 in range(10, 13) else ()
+        if f > 900 and f % 120 in range(60, 64): b = ('START',)
+        r.run(1, b)
+        w = r.where()
+        if f > 1200 and w and w[1] == scene and r.h.read(0x06030FA0 + (0x103 >> 3), 1)[0] & (1 << (0x103 & 7)):
+            return f
+    return None
+
+
+def continue_battle(a, files, tag, scene, raw=None):
+    r = Run(a.cue, a.out, tag, files=files, raw=raw)
+    f = boot_continue(r, scene)
+    check(f is not None, f'{tag}: Continue: the battle (scene {scene}) runs at frame {f}')
+    if f is None: r.close(); return None
+    r.shot('battle')
+    return r
+
+
+def phase_battle(a, x018, x032, rows, raw_bram=None):
+    import game_lockstep as G
+    fname, rec = a.save.split(':')
+    stored, data = G.raw_records(os.path.join(WORK, 'incoming', 'saves_2026-11-02', fname))[rec]
+    save = [f for f in U.bram_files(G.bkr(stored)) if f['name'].startswith('SFORCE33')][0]
+    scene = struct.unpack_from('>H', save['data'], 0xC + 0x10)[0]
+    say(f'--- battle: the user\'s {fname} {rec} (scene {scene}, battle {struct.unpack_from(">H", save["data"], 0xC + 0x18)[0]}), '
+        f'its page bytes {[save["data"][0xC + o] for o in CFG]}')
+    files = [(save['name'].encode(), save['comment'], save['date'], save['data'])]
+    # core 1: the page in battle, the C display, the save, then AI-led with the changes
+    r = continue_battle(a, files, 'b1', scene, raw_bram)
+    if r is None: return
+    check(r.cfg() == [0] * 5, f'the save\'s page bytes in the game state: {r.cfg()} (0: the build\'s defaults)')
+    m = to_move_phase(r)
+    check(m is not None, f'a force member\'s move phase (unit {turn_unit(r)}, frame +{m})')
+    if m is None: return
+    r.shot('move')
+    r.tap('A', 30); r.shot('free_cursor')
+    r.tap('START', 4)
+    up = wait_x018(r, x018)
+    check(up is not None, f'Start on the free cursor opens X018\'s options ({up} frames)')
+    if up is None: return
+    r.run(120); r.shot('battle_page1')
+    c1 = page2(r, rows, 'battle')
+    r.tap('A', 4); r.run(120); r.shot('battle_back')
+    check(r.cfg() == c1, 'B leaves the options; the page bytes kept')
+    r.tap('R', 30); r.run(60); r.shot('c_display')
+    cb = [r.h.r16(CB_RGB + 2 * k) for k in range(33)]
+    check(r.h.r32(CB_STATE) == CB_SHOW and cb == cb_palette(2),
+          f'Saturn C: the C display\'s colours are the white / red palette (CB_STATE {r.h.r32(CB_STATE):#x}; CB_RGB move 12 '
+          f'{cb[12]:#06x}, attack 15 {cb[31]:#06x})')
+    r.tap('A', 30); r.run(60)
+    say('--- the game saved from the battle map\'s menu')
+    before = {n: f_['data'] for n, f_ in r.bram().items()}
+    saved = save_from_map_menu(r, before, x032)
+    check(saved, 'the battle map menu\'s Save wrote the save file')
+    raw_saved = r.bram_raw() if saved else None
+    r.close()
+    # core 2: the power cycle and Continue; then AI-led with the changes the save kept
+    chg = ([], {}, [], [])
+    if raw_saved:
+        say('--- a power cycle (the memory out of the core, a new core) and Continue')
+        r = continue_battle(a, [], 'b2', scene, raw_saved)
+        if r is not None:
+            check(r.cfg() == c1, f'the page bytes kept through the save: {r.cfg()} (set {c1})')
+            m = to_move_phase(r)
+            check(m is not None, f'b2: a force member\'s move phase (unit {turn_unit(r)})')
+            chg = measure(r, a.frames, 'changed (cursor normal, enemies 3x)')
+            r.close()
+    # core 3: the defaults
+    r = continue_battle(a, files, 'b3', scene, raw_bram)
+    if r is None: return
+    m = to_move_phase(r)
+    check(m is not None, f'b3: a force member\'s move phase (unit {turn_unit(r)})')
+    base = measure(r, a.frames, 'defaults (cursor fast, enemies 1x)')
+    r.close()
+    fb, fc = base[0], chg[0]
+    check(fb and all(k == 'fast' for k, *_ in fb), f'defaults: every turn-start flight fast ({len(fb)} flights)')
+    check(fc and all(k == 'normal' for k, *_ in fc), f'changed: every turn-start flight normal ({len(fc)} flights)')
+    check(0x200000 in base[1], f'defaults: the AI\'s target marker at 0x200000 (fast) seen ({base[1].get(0x200000, 0)} frames)')
+    check(chg[1] and 0x200000 not in chg[1], f'changed: no target marker at 0x200000 (normal cursor): {sorted(chg[1])}')
+    rb = sorted(n for sp, n in base[2] if sp == 0x200000 and n >= 10); rc = sorted(n for sp, n in chg[2] if sp == 0x100000 and n >= 10)
+    say(f'the AI marker\'s rests at a candidate (10 frames or more): defaults (fast) {rb}, changed (normal) {rc}')
+    med = lambda v: v[len(v) // 2] if v else None
+    check(rb and rc and med(rc) - med(rb) >= 4, f'the rest at each candidate {med(rc) - med(rb) if rb and rc else None} frames longer with the normal cursor (median {med(rb)} -> {med(rc)}; the pause 5 -> 10)')
+    # an enemy by the item's rule (X007_ENEMY_SIDE: side +0x97 none of 0, 3, 6, 7, 8, 9); the others walk at 1x in both
+    en = lambda sd: sd not in (0, 3, 6, 7, 8, 9)
+    wb, wc = base[3], chg[3]
+    say(f'enemy walks, frames a cell: defaults {[(hex(v), sd, round(n / c, 1)) for v, c, n, _, sd in wb]}, changed '
+        f'{[(hex(v), sd, round(n / c, 1)) for v, c, n, _, sd in wc]}')
+    check(wb and all(sp == 0x80000 for *_, sp, sd in wb), 'defaults: every monster walks at +52 0x80000 (1x)')
+    check([w for w in wc if en(w[4])] and all(sp == 0x180000 for *_, sp, sd in wc if en(sd)),
+          f'changed: the enemies (side not 0, 3, 6-9) walk at +52 0x180000 (3x): {[(hex(v), sd) for v, *_, sd in wc if en(sd)]}')
+    check(all(sp == 0x80000 for *_, sp, sd in wc if not en(sd)),
+          f'changed: the other monsters at 1x as the item\'s rule has it: {[(hex(v), sd) for v, *_, sd in wc if not en(sd)]}')
+
+
+def save_from_map_menu(r, before, x032, limit=6000):
+    """the free cursor (Saturn B), walked with the D-pad until its marker (MAP_OBJ +108, the cell x007_map_look picks)
+    stands on a cell no unit stands on; confirm: the battle map's menu (x007_map_menu); Down and confirm: Save (file
+    0x1DE, X032, export 9); then confirm tapped until a save file of the memory changes"""
+    from libretro_host import PAD
+    r.tap('A', 40)
+    used = set()
+    for base, n in ((0x06033BE0, 60), (0x060312A0, 60)):
+        for k in range(n):
+            rec = base + 0xB0 * k
+            if r.h.read(rec + 0x99, 1)[0]: used.add((r.h.read(rec + 0x7C, 1)[0], r.h.read(rec + 0x7E, 1)[0]))
+    def cell():
+        g = r.h.r32(r.h.r32(MAP_OBJ) + 108)
+        return r.h.r32(g + 12) >> 21, r.h.r32(g + 20) >> 21
+    c0 = cell(); got = None
+    for d in ('LEFT', 'RIGHT', 'UP', 'DOWN'):
+        for f in range(90):
+            r.h.buttons = {PAD[d]}; r.h.run(1)
+            if cell() not in used and cell() != c0: break
+        r.h.buttons = set(); r.run(30)
+        if cell() not in used: got = cell(); break
+        for f in range(90):                      # (back where it was before the next direction)
+            r.h.buttons = {PAD[{'LEFT': 'RIGHT', 'RIGHT': 'LEFT', 'UP': 'DOWN', 'DOWN': 'UP'}[d]]}; r.h.run(1)
+            if cell() == c0: break
+        r.h.buttons = set(); r.run(20)
+    say(f'the free cursor walked from cell {c0} to {got} (no unit there)')
+    r.shot('cursor_empty_cell')
+    r.tap('B', 90); r.shot('map_menu')
+    r.tap('DOWN', 30); r.shot('map_menu_down')
+    r.tap('B', 4)
+    up = None
+    want = x032[0x100:0x140]
+    for f in range(1500):
+        r.run(1)
+        if r.h.read(0x06088100, 64) == want: up = f; break
+    check(up is not None, f'Save on the battle map\'s menu: X032 at 0x06088000 ({up} frames)')
+    r.run(120); r.shot('save_screen')
+    for f in range(limit):
+        r.run(1, ('B',) if f % 60 in range(30, 34) else ())
+        if f % 60 == 0:
+            now = {n: x_['data'] for n, x_ in r.bram().items()}
+            if any(n.startswith(('SFORCE33', 'SF3DEF')) and now.get(n) != before.get(n) for n in now):
+                r.run(120); r.shot('saved'); return True
+            if f % 600 == 0: r.shot(f'saving_{f}')
+    r.shot('not_saved')
+    return False
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('cue'); ap.add_argument('out')
+    ap.add_argument('--phase', default='all')
+    ap.add_argument('--save', default='ExternalBackupRAM-Sc3-Ch1.bin:SFORCE33_07')
+    ap.add_argument('--frames', type=int, default=6000)
+    ap.add_argument('--rows', type=int, default=5, help='the page\'s rows on this image (5 with pd-battle-tints)')
+    a = ap.parse_args()
+    a.cue = os.path.abspath(a.cue); a.out = os.path.abspath(a.out)
+    os.makedirs(a.out, exist_ok=True)
+    x018 = x018_bytes(a.cue)
+    if a.phase in ('menu', 'all'): phase_menu(a, x018, a.rows)
+    if a.phase in ('battle', 'all'): phase_battle(a, x018, module_bytes(a.cue, 'X032.BIN'), a.rows)
+    say('PASS' if checks and all(checks) else 'FAIL')
+    open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
+    sys.exit(0 if checks and all(checks) else 1)
+
+
+if __name__ == '__main__':
+    main()

@@ -998,6 +998,7 @@ def step_bankplace(env, cases):
 
 SG_RAM = 0x060FC444                     # SF3GLOBAL's resident copy (decomp/include/save_global.h)
 SG_OPT = [0xFC, 0xF8, 0xF5, 0xF6, 0xF9, 0xFD, 0xFA, 0x11B, 0x11D, 0xFB]   # options 1-10's game-state offsets
+SG_CFG = [0x112, 0x113, 0x11A, 0x118, 0xF7]   # the second page's bytes (config_page.h CFG_B_A .. CFG_B_E): block +11..+15
 FLAGS = 0x06030FA0
 
 
@@ -1011,22 +1012,25 @@ def step_global(env, cases):
     bad = 0
     gsv = [3, 0, 17, 11, 5, 0, 0, 0, 0, 0]        # speed 3, shadow 0, colour 17, brightness 11, transparence 5, mono, no voice,
     diff = 0x20                                  # auto camera off, no guide, no battle message; difficulty: flag 0x11D
+    cfgv = [0x11, 0x24, 120, 0, 0]               # the second page (SYNTHETIC values as it writes them): cursor normal, tints off;
+                                                 # enemies 3x, palette white / red; Walcuray 70 % (level 119 + 1)
     def x032_runner():
         R, mod = env.runner('X032', 0x06088000, 'on')
         R.stub(0x0608DCA8, [0]); R.stub(0x0608E13C, [0]); bios_stubs(R)
         return R, mod
-    def plant_gs(R, vals, sound_shown=None, resident=None):
+    def plant_gs(R, vals, sound_shown=None, resident=None, cfg=None):
         gs = bytearray(R.c.rb(GS + i) for i in range(0x120))
         for o, v in zip(SG_OPT, vals): gs[o] = v
+        for o, v in zip(SG_CFG, cfg or [0] * 5): gs[o] = v
         R.loads.append((GS, bytes(gs)))
         fl = R.c.rb(FLAGS + 0x23)
         R.loads.append((FLAGS + 0x23, bytes([(fl & 0xCF) | diff])))
-        R.loads.append((SG_RAM, resident if resident is not None else bytes(4) + bytes(6) + bytes([sound_shown or 0]) + bytes(5) + bytes([0xFF])))
+        R.loads.append((SG_RAM, resident if resident is not None else bytes(4) + bytes(6) + bytes([sound_shown or 0]) + bytes(13) + bytes([0xFF])))
         R.loads.append((SYS, b'SF3DEF3_01' + bytes(2) + bytes([0])))
     written = {}
     for fail0 in (False, True):
         R, mod = x032_runner()
-        plant_gs(R, gsv, sound_shown=1)          # the menu showed stereo; the player set mono: the Sound is set
+        plant_gs(R, gsv, sound_shown=1, cfg=cfgv)   # the menu showed stereo; the player set mono: the Sound is set
         seen = []
         def bwrite(cpu, fail0=fail0):
             dr, data = cpu.r[5], cpu.r[6]
@@ -1038,17 +1042,17 @@ def step_global(env, cases):
         r = R.run(mod, 0x0608A144, (2,), steps=20_000_000)
         mem = r[1][0]
         dev, nm, comment, size, f = seen[-1] if seen else (None, None, None, 0, b'')
-        res = bytes(R.c.rb(SG_RAM + i) for i in range(20))   # (inside the runner's stack window: not recorded)
-        want_opt = bytes([3]) + bytes(gsv) + bytes([diff])
-        ok = (r[0] == ('ret', 0) and nm == b'SF3GLOBAL' and comment.rstrip(b' ') == b'SF3GLOBAL' and size == 40 and len(f) == 40
-              and struct.unpack('>I', f[:4])[0] == 32 and struct.unpack('>I', f[4:8])[0] == sum(f[8:])
-              and struct.unpack('>I', f[8:12])[0] == 0xF3A0 and f[12:24] == b'SF3GLOBAL' + bytes(3) and f[24:28] == bytes([1, 1, 0, 0])
-              and f[28:40] == want_opt and res[:4] == b'SG01' and res[4:16] == want_opt and mem.get(SYS + 12) == 99
+        res = bytes(R.c.rb(SG_RAM + i) for i in range(28))   # (inside the runner's stack window: not recorded)
+        want_opt = bytes([3]) + bytes(gsv) + bytes(cfgv) + bytes([diff]) + bytes(3)
+        ok = (r[0] == ('ret', 0) and nm == b'SF3GLOBAL' and comment.rstrip(b' ') == b'SF3GLOBAL' and size == 48 and len(f) == 48
+              and struct.unpack('>I', f[:4])[0] == 40 and struct.unpack('>I', f[4:8])[0] == sum(f[8:])
+              and struct.unpack('>I', f[8:12])[0] == 0xF3A0 and f[12:24] == b'SF3GLOBAL' + bytes(3) and f[24:28] == bytes([2, 1, 0, 0])
+              and f[28:48] == want_opt and res[:4] == b'SG01' and res[4:24] == want_opt and mem.get(SYS + 12) == 99
               and [s[0] for s in seen] == ([0, 1] if fail0 else [0]))
         bad += not ok
         written[fail0] = f
         print(f'  global write{" (the Saturn memory failing)" if fail0 else ""}: devices {[s[0] for s in seen]}, {nm}, {size} bytes, '
-              f'options {f[28:40].hex()} (want {want_opt.hex()}), slot {mem.get(SYS + 12)} ({"OK" if ok else "DIFFERENT"}; {r[0]})')
+              f'options {f[28:48].hex()} (want {want_opt.hex()}), slot {mem.get(SYS + 12)} ({"OK" if ok else "DIFFERENT"}; {r[0]})')
     f = written[False]
     # READ: the file on the cartridge (the Saturn's memory has none): the resident copy and the game state; none found
     for label, files in (('on the cartridge', {1: f}), ('none', {})):
@@ -1063,25 +1067,27 @@ def step_global(env, cases):
         r = R.run(mod, 0x0608A144, (0,), steps=20_000_000)
         mem = r[1][0]
         g = [mem.get(GS + o, R.c.rb(GS + o)) for o in SG_OPT]
-        res = bytes(R.c.rb(SG_RAM + i) for i in range(20))   # (inside the runner's stack window: not recorded)
+        gc = [mem.get(GS + o, R.c.rb(GS + o)) for o in SG_CFG]
+        res = bytes(R.c.rb(SG_RAM + i) for i in range(28))   # (inside the runner's stack window: not recorded)
         fl = mem.get(FLAGS + 0x23, 0)
         if files:
-            ok = res[:4] == b'SG01' and res[16] == 1 and g == gsv and fl & 0x30 == diff and mem.get(FLAGS + 0x24, 0) & 0x20
+            ok = (res[:4] == b'SG01' and res[24] == 1 and g == gsv and gc == cfgv and fl & 0x30 == diff
+                  and mem.get(FLAGS + 0x24, 0) & 0x20)
         else:
             ok = res[:4] != b'SG01' and g == [2, 1, 12, 8, 8, 1, 1, 1, 1, 1]
         bad += not ok
-        print(f'  global read ({label}): resident {res[:4]!r} device {res[16]}, game state options {g}, difficulty bits {fl & 0x30:#x} '
-              f'({"OK" if ok else "DIFFERENT"})')
+        print(f'  global read ({label}): resident {res[:4]!r} device {res[24]}, game state options {g}, page bytes {gc}, '
+              f'difficulty bits {fl & 0x30:#x} ({"OK" if ok else "DIFFERENT"})')
     # the Sound not set in the main menu: written with the Sound as shown (stereo shown, stereo kept) -> a READ leaves the
     # game state's (the Saturn's) Sound
     R, mod = x032_runner()
     plant_gs(R, gsv[:5] + [1] + gsv[6:], sound_shown=1)
     keep = {}
     def bwrite2(cpu):
-        keep['f'] = bytes(cpu.rb(cpu.r[6] + i) for i in range(40)); cpu.r[0] = 0
+        keep['f'] = bytes(cpu.rb(cpu.r[6] + i) for i in range(48)); cpu.r[0] = 0
     R.c.stubs[0x0608DF90] = bwrite2
     R.run(mod, 0x0608A144, (2,), steps=20_000_000)
-    f2 = keep.get('f', bytes(40))
+    f2 = keep.get('f', bytes(48))
     R, mod = x032_runner()
     plant_gs(R, [2, 1, 12, 8, 8, 0, 1, 1, 1, 1])  # the Saturn's setting mono at this boot
     R.c.stubs[0x06088E6C] = lambda cpu: (cpu.write_bytes(BUF, f2), cpu.r.__setitem__(0, 0))
@@ -1094,10 +1100,10 @@ def step_global(env, cases):
     # X033's new game (x033_new_game 0x0607807C): the stored options, none, X039 absent
     x033 = open(os.path.join(env.on_dir, 'X033.BIN'), 'rb').read()
     ovl = F.overflow(os.path.join(env.on_dir, 'X033.BIN'))
-    resident = b'SG01' + f[28:40] + bytes([0, 0, 0, 0])
+    resident = b'SG01' + f[28:48] + bytes([0, 0, 0, 0])
     hard = [2, 1, 12, 8, 8, None, 1, 1, 1, 1]
-    for label, res, x039_in, want in (('stored', resident, True, gsv), ('no file', bytes(20), True, hard),
-                                      ('X039 not in', resident, False, hard)):
+    for label, res, x039_in, want, wantc in (('stored', resident, True, gsv, cfgv), ('no file', bytes(28), True, hard, [0] * 5),
+                                             ('X039 not in', resident, False, hard, [0] * 5)):
         R = F.Runner(STATE, 0x06078000, len(x033), [])
         R.extra = env.ovl_on + ovl
         for m, b in (('X002', 0x0602A000), ('X032', 0x06088000), ('X039', 0x060C0100)):
@@ -1107,11 +1113,13 @@ def step_global(env, cases):
         r = R.run(x033, 0x0607807C, (), steps=60_000_000)
         mem = r[1][0]
         g = [mem.get(GS + o, R.c.rb(GS + o)) for o in SG_OPT]
+        gc = [mem.get(GS + o, R.c.rb(GS + o)) for o in SG_CFG]
         sat = 0 if R.c.rb((struct.unpack('>I', bytes(R.c.rb(0x06004F10 + i) for i in range(4)))[0]) + 18) & 2 else 1
         w = [sat if v is None else v for v in want]
-        ok = r[0][0] == 'ret' and g == w and (label != 'stored' or mem.get(FLAGS + 0x23, R.c.rb(FLAGS + 0x23)) & 0x30 == diff)
+        ok = (r[0][0] == 'ret' and g == w and gc == wantc
+              and (label != 'stored' or mem.get(FLAGS + 0x23, R.c.rb(FLAGS + 0x23)) & 0x30 == diff))
         bad += not ok
-        print(f'  X033 new game ({label}): options {g} (want {w}) ({"OK" if ok else "DIFFERENT"}; {r[0]})')
+        print(f'  X033 new game ({label}): options {g} (want {w}), page bytes {gc} (want {wantc}) ({"OK" if ok else "DIFFERENT"}; {r[0]})')
     return bad
 
 
