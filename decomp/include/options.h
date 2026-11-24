@@ -819,6 +819,21 @@
 #define OPT_DEBUG_PAD1 0
 #endif
 
+/* 1ST 0x0601293C (s1st_sound_pump, the effect branch): Quiet Walcuray. Walcuray's hum is sound effect 0x284 (song 0x84 of
+ * the effect bank on song player 2: SND_EFSLOT), which S3's X1BTL304 (battle 4), X1BTL328 (battle 28) and the cutscenes
+ * X1DESUTO and X1DESU02 start and nothing else plays. A valued switch, 0 off (the original's 100 %); otherwise 1 + the
+ * volume in tenths: 1 mute, 2 10 %, ..., 4 30 % (the default), ..., 11 100 %. Before an effect starts on player 2 its level
+ * (the 68000 driver's player word +0x48, sound RAM 0x9A08: 127 as s1st_sound_init sets players 2-7 at start-up, each step
+ * one total-level step of the chip, 0.375 dB) is set by command 0x05 (sl_seq_volume, no fade) when it differs: 127 less the
+ * volume's attenuation (20 log10(100 / volume) / 0.375 steps: 30 % is 28 steps, -10.5 dB) for 0x284 in S3's own scenes (the
+ * active bank S3), back to 127 for any other effect; mute stops player 2 instead of starting 0x284. Nothing else in the
+ * game changes the effect players' level after the start-up (only players 0 and 1, the music and jingles, take volume
+ * commands), so every other sound plays as before. The user, 11-13 Nov 2026 (the item sheet): "a volume setting with mute, 30 % by default". Catalog
+ * tp-walcuray-be-quiet (Quality of life: on by default) */
+#ifndef OPT_QUIET_WALCURAY
+#define OPT_QUIET_WALCURAY 0
+#endif
+
 /* The films (the builder's Films section, below Bug fixes; the user, 20 Nov 2026: "we will need to have the FMVs as
  * their own section underneath Bugfixes in the builder, all optional ..., with the opening randomly choosing from any
  * opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played during

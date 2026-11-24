@@ -1479,6 +1479,15 @@ ORIG(0x06012724) void s1st_sound_lock(void)
 #define SND_IDMAP           0x06021680             /* s16: per group (-1 ends) its {id, song} pairs (-1 ends) */
 #define SND_VOLS            0x0602182C             /* s8 per music id: its volume */
 #define SND_EFSLOT          0x06021674             /* s8 per effect id (0x200 up): its slot; 8 and up rotate 5-7 */
+/* Quiet Walcuray (OPT_QUIET_WALCURAY, options.h): his hum, the driver's song player 2 level (sound RAM 0x9900 + 2 x 96
+ * + 0x48; 127, WQ_NORMAL, as the start-up s1st_sound_init sets players 2-7), and that level for the switch's volume
+ * (1 + tenths; 1 mute: 0) */
+#define WQ_SE               0x284
+#define WQ_NORMAL           127
+#define WQ_LEVEL_NOW        MEM16(0x25A09A08)
+#define WQ_STEPS(v)         ((v) == 2 ? 53 : (v) == 3 ? 37 : (v) == 4 ? 28 : (v) == 5 ? 21 : (v) == 6 ? 16 :           \
+                             (v) == 7 ? 12 : (v) == 8 ? 8 : (v) == 9 ? 5 : (v) == 10 ? 2 : 0)
+#define WQ_LEVEL            (OPT_QUIET_WALCURAY == 1 ? 0 : WQ_NORMAL - WQ_STEPS(OPT_QUIET_WALCURAY))
 #define SMPC_IREG(i)        MEM8(0x20100001 + (i) * 2)
 #define SMPC_COMREG         MEM8(0x2010001F)
 #define SMPC_SF             MEM8(0x20100063)
@@ -1657,6 +1666,18 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
                     MEM32(0x06021918) = 5;
             }
             song = SND_EQ(SND_ER) - 0x200;
+#if OPT_QUIET_WALCURAY
+            /* Quiet Walcuray (options.h): player 2's level set for Walcuray's hum in S3's scenes, back to 127 for
+             * any other effect there; muted, player 2 stopped instead */
+            n = WQ_NORMAL;
+            if (slot == 2 && id == WQ_SE && BANK_ACTIVE == BANK_S3)
+                n = WQ_LEVEL;
+            if (slot == 2 && n && WQ_LEVEL_NOW != (u32)n)
+                snd_slot_volume(2, n, 0);
+            if (!n)
+                snd_stop(2);
+            else
+#endif
             if (slot == 2)
                 snd_start((u8)slot, 0, (u8)song, 2);
             else
