@@ -6,11 +6,10 @@ OPT_DEBUG_PAD1 (the Tweak Retail debug mode; the user, 23 Nov 2026).
 CUE: the original S3 disc (GS-9203_V1.001.cue); STATE: Work/runs/scenes/sc1_load.state (X1DREAM loaded, real play to the
 file load); FILE_OFF / FILE_ON: the scene file built without and with -DOPT_DEBUG_PAD1=1 (tools/decomp/scenes.py build,
 packed). Each case: the state loaded, the scene file written at 0x0605E000 (the hybrid, as funcdiff does), the "Secret File"
-flag 0x06023A10 set (SYNTHETIC: X032's file list sets it when the save list holds the Secret File; the task is registered
-only then, as in the original), then 120 frames with the code held on one pad, then the debug byte 0x06023A1E, the load
+flag 0x06023A10 left clear (the original registers the task only when it is set; with OPT_DEBUG_PAD1 it does not need it), then 120 frames with the code held on one pad, then the debug byte 0x06023A1E, the load
 display 0x06023AC2 and (by the sound command's trace) nothing else are read. Saturn B + X + Z is the RetroPad's A + Y + L
 (ENGINE_NOTES, the Beetle button map). Cases: pad 1 with the off file (must not set the byte: the original), pad 1 with the
-on file (must set it), pad 2 with the off file (the original's way: sets it) and with the on file (still sets it), no
+on file (must set it), pad 2 with the off file (flag clear: the task is not registered, must not set it) and with the on file (still sets it), no
 buttons with the on file (must not set it). Exit status 0 when all five are as said."""
 import os, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,7 +25,7 @@ def case(cue, state, blob, pad, out, name):
     h.load_game(cue)
     h.load_state(state)
     h.write(0x0605E000, blob)
-    h.write(SECRET, b'\x01')
+    assert h.read(SECRET, 1)[0] == 0, 'the Secret File flag is clear (not set by hand)'
     h.run(30)
     before = (h.read(DEBUG, 1)[0], h.read(LOAD_DISPLAY, 1)[0])
     if pad == 1: h.buttons = set(CODE)
@@ -42,7 +41,7 @@ def main():
     cue, state, off, on, out = sys.argv[1:6]
     os.makedirs(out, exist_ok=True)
     boff, bon = open(off, 'rb').read(), open(on, 'rb').read()
-    cases = [('pad1_off', boff, 1, 0), ('pad1_on', bon, 1, 1), ('pad2_off', boff, 2, 1), ('pad2_on', bon, 2, 1), ('none_on', bon, 0, 0)]
+    cases = [('pad1_off', boff, 1, 0), ('pad1_on', bon, 1, 1), ('pad2_off', boff, 2, 0), ('pad2_on', bon, 2, 1), ('none_on', bon, 0, 0)]
     bad, lines = 0, []
     for name, blob, pad, want in cases:
         before, after = case(cue, state, blob, pad, out, name)

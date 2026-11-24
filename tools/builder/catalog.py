@@ -56,7 +56,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'applies_to', 'patch_data', 'switches', 'off_switches', 'setting_switches', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
-          'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials',
+          'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
           'keeps_fields', 'component_of', 'default_off',
           'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
@@ -440,6 +440,8 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append('adds_battles: a whole number from 1 (the new battles the mod adds to the numbering)')
     if 'adds_specials' in m and (not is_mod or not isinstance(m['adds_specials'], int) or isinstance(m['adds_specials'], bool) or m['adds_specials'] < 1):
         e.append('adds_specials: a whole number from 1 (the new special attacks past 255 the mod adds)')
+    if 'adds_items' in m and (not is_mod or not isinstance(m['adds_items'], int) or isinstance(m['adds_items'], bool) or m['adds_items'] < 1):
+        e.append('adds_items: a whole number from 1 (the new items past the merged 318 the mod adds)')
     if 'adds' in m and (not is_mod or not isinstance(m['adds'], list) or any(x not in ADDS for x in m['adds'])):
         e.append(f'adds: the list of what it adds ({", ".join(ADDS)})')
     if 'keeps_fields' in m and (not is_mod or not isinstance(m['keeps_fields'], list) or not m['keeps_fields']
@@ -538,7 +540,7 @@ def normalise(m, fpath, user=False):
     for k in ('changes', 'discs', 'applies_to', 'switches', 'off_switches', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
               'limits', 'excludes', 'files', 'known_issues', 'needs_extensions', 'adds', 'steps'):
         m.setdefault(k, [])
-    m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0); m.setdefault('keeps_fields', [])
+    m.setdefault('adds_battles', 0); m.setdefault('adds_specials', 0); m.setdefault('adds_items', 0); m.setdefault('keeps_fields', [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
     m.setdefault('multi_campaign', False); m.setdefault('needs_linked', None); m.setdefault('shown_unlinked', False)
     m.setdefault('target_notes', {})
@@ -860,8 +862,8 @@ def _names(ms):
     return n[0] if len(n) == 1 else ', '.join(n[:-1]) + _and() + n[-1] if len(n) <= 3 else wording.t('msg.plan.names_and_count_more', names=', '.join(n[:2]), count=len(n) - 2)
 
 
-STEP_COUNT = {'specials': 'adds_specials', 'characters': 'adds_characters'}      # what an Extension's steps count (else adds_battles)
-STEP_FLAG_TEXT = {'gaidens': wording.key('msg.plan.step_flag_gaidens'), 'rounds': wording.key('msg.plan.step_flag_rounds')}
+STEP_COUNT = {'specials': 'adds_specials', 'characters': 'adds_characters', 'items': 'adds_items'}      # what an Extension's steps count (else adds_battles)
+STEP_FLAG_TEXT = {'items': wording.key('msg.plan.step_flag_items'), 'gaidens': wording.key('msg.plan.step_flag_gaidens'), 'rounds': wording.key('msg.plan.step_flag_rounds')}
 
 
 def extension_step(x, mods):
@@ -883,6 +885,7 @@ def extension_step(x, mods):
     if total > a.get('free', 0):
         who = [m for m in others if m[count]]
         if count == 'adds_specials': why.append(wording.t('msg.plan.step_specials', names=_names(who), n=total))
+        elif count == 'adds_items': why.append(wording.t('msg.plan.step_items', names=_names(who), n=total))
         elif count == 'adds_characters': why.append(wording.t('msg.plan.step_characters', names=_names(who), n=total))
         else: why.append(wording.t('msg.plan.step_battles', names=_names(who), n=total, free=a.get('free', 0)))
     if not why: return None, []

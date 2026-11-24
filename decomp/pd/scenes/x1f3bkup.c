@@ -992,7 +992,7 @@ undefined4 f_0605F1BC(void)
   } while (iVar4 < 3);
   s1st_task_add(0x605e290,0x100);
   /* the pad 2 code B + X + Z (lib_xdisc.c sc_dream_0605E3D8, debug mode on): its task only with the debug code (OPT_STRIP_DEBUG) */
-  if (DEBUG_ONLY((*(volatile s8 *)0x06023A10) != '\0')) {
+  if (OPT_DEBUG_PAD1 || DEBUG_ONLY((*(volatile s8 *)0x06023A10) != '\0')) {
     s1st_task_add(0x605e3b0,0x100);
   }
   s1st_load_wait();

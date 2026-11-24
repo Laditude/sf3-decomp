@@ -20,6 +20,6 @@
     "type": "decomp-option",
     "item": "BATTLE_TINTS"
   },
-  "x-decided": "22 Nov 2026 (the user, round 19, difference 31): \"If we can retain all S3 visuals then build the tint list as described. Have tints as an option for PD.\" The list is keyed by scenario and battle; S3's SD_30 green is its first row, so every look stays.",
+  "x-decided": "22 Nov 2026 (the user, round 19, difference 31): \"If we can retain all S3 visuals then build the tint list as described. Have tints as an option for PD.\" The list is keyed by scenario and battle; S3's SD_30 green is its first row, so every look stays. 24 Nov 2026 (the user, round 28): moved to Core > Framework (the list is chosen at build time, with no in-game setting).",
   "x-built": "22 Nov 2026: X014 x014_tint_rows / x014_tint, called by x014_scenery_init on the combat lighting's two colour ramps; x014_ramp's hard-coded map 0x1AC test is the first row (scenario 3 only, as the map is S3's). emu/battle_tints_test.py: SD_30's ramps equal the original's; the PD's ten rows come with pd-battle-tints."
 }

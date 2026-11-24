@@ -11,7 +11,7 @@ import catalog
 cat = catalog.load()
 assert not cat.problems, cat.problems
 fw = {i for i, m in cat.items.items() if m.get('framework')}
-assert fw == {'rename-characters', 'restored-friendships', 'stha-music', 'new-attack-targetting'}, fw
+assert fw == {'rename-characters', 'restored-friendships', 'stha-music', 'new-attack-targetting', 'battle-tint-list'}, fw
 for i in fw:
     m = cat.items[i]
     assert m['category'][:2] == ['Core', 'Framework'] and not m['core'] and not m['optional_core'] and not m['extension'], i
@@ -20,7 +20,7 @@ rs = cat.items['revised-soundtrack']
 assert rs['requires'] == ['stha-music'] and rs['default_off'] and not rs['optional_core'], 'off by default, needs StHA Music'
 
 on = catalog.default_on(cat, cat.items['definitive'])
-assert not fw & set(on) and 'revised-soundtrack' not in on and 'hq-bestiary' not in on, 'Framework and the default-off items start off'
+assert not fw & set(on) and 'revised-soundtrack' not in on and 'hq-bestiary' in on, 'Framework and the default-off items start off; the HQ Bestiary is on (round 28)'
 
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
 assert not fw & set(p['on']), 'nothing needs a Framework item: all off'
