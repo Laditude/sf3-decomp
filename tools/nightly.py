@@ -30,10 +30,11 @@ Steps (slots: what the job gives the queue's CPU budget):
                its cases poison snapshot guests queue hud
   branches  3  every unmerged branch with a worktree under Work/tmp/*/wt: commits behind main, merge conflicts y/n (git merge-tree), and
                on a clean merge that changes engine code, tools/decomp/fitcheck.py (S2, all-in-one) in a temporary worktree of the merge
-  ident     1  the 35 modules packed (--pack --pack-keep) with no switch on: each file's hash against the baseline
-               (Work/nightly/baseline/ident.json, `nightly.py accept`); the first run writes it. Not the originals'
+  ident     1  the 35 modules packed (--pack --pack-keep) with no switch on, and (24 Nov 2026) the engine laid out from
+               scratch over them as the images carry it (relink_modules.py build --relax: engine/): each file's hash against
+               the baseline (Work/nightly/baseline/ident.json, `nightly.py accept`); the first run writes it. Not the originals'
                bytes (the C is a rewrite, not a match): a change of the switch-off build shows as a differing module
-  lockstep  3  emu/base_lockstep.py: the Base build (ident's switch-off modules) against the original disc on the user's
+  lockstep  3  emu/base_lockstep.py: the Base build (ident's relinked switch-off engine) against the original disc on the user's
                real-play states (battles 4, 6, 9, 15, towns 11, 13, 22; 12,000 frames each, --auto, the seed frozen),
                the logic compared frame by frame: "same logic and results, timing may differ" (after ident, waiting only);
                a state that differs is played 8 times more by both runs with small delays (--spread 8, 23 Nov 2026:
@@ -432,6 +433,13 @@ def step_ident(s):
     out = s.build('modules', [], pack=True)
     if not out: return
     h = hashes(out)
+    # (24 Nov 2026) the switch-off engine as the images now carry it: 1ST and the 34 modules laid out from scratch over
+    # that packed build (relink_modules.py, relaxed: the builder's relink_engine), hashed as engine/<file>; the lockstep
+    # step plays these
+    eng = os.path.join(s.dir, 'engine')
+    if s.run('relink engine', py('tools/decomp/relink_modules.py', 'build', '--relax', '--packed', out, '--out', eng),
+             ok=lambda o: (os.path.isfile(os.path.join(eng, 'manifest.json')) and ' 0 not' in o, last_line(o)[:160])):
+        h.update({'engine/' + f: v for f, v in hashes(eng).items()})
     json.dump(h, open(os.path.join(s.dir, 'hashes.json'), 'w'), indent=1)
     base_p = os.path.join(NIGHTLY, 'baseline', 'ident.json')
     base = read_json(base_p)
@@ -532,7 +540,9 @@ def step_story(s, scen):
 def step_lockstep(s):
     """emu/base_lockstep.py: the Base build (ident's switch-off packed modules) against the original disc on the user's
     real-play states, the logic compared frame by frame (timing may differ)"""
-    mods = os.path.join(NIGHTLY, s.date, 'ident', 'modules')
+    mods = os.path.join(NIGHTLY, s.date, 'ident', 'engine')           # (24 Nov 2026: the relinked engine the images carry;
+    if not os.path.isfile(os.path.join(mods, 'manifest.json')):       # the packed build when ident made none)
+        mods = os.path.join(NIGHTLY, s.date, 'ident', 'modules')
     if not os.path.isfile(os.path.join(mods, 'manifest.json')): return s.skip('base lockstep', 'no switch-off modules from ident')
     def verdict(o):
         n = re.findall(r'^(state\d+) \((\w+)\): \S+: logic (.*?) \(\d+/\d+ states', o, re.M)
