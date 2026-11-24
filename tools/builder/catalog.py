@@ -71,7 +71,7 @@ KEEP_FIELDS = {'names': ('SAVE_KEEP_NAMES', 57 * 15), 'specials': ('SAVE_KEEP_SP
                'element': ('SAVE_KEEP_ELEMENT', 60 * 1), 'weapon_types': ('SAVE_KEEP_WEAPON_TYPES', 60 * 4),
                'accessory_types': ('SAVE_KEEP_ACCESSORY_TYPES', 60 * 4), 'class_rest': ('SAVE_KEEP_CLASS_REST', 60 * 11)}
 STORAGE_HEAD = 4                # the storage block's head in the save
-SAVE_UNIFIED_BYTES = 18852      # the unified save without blocks (save_unified.h SU_BLOCKS_AT)
+SAVE_UNIFIED_BYTES = 18876      # the unified save without blocks (save_unified.h SU_BLOCKS_AT; 24 Nov 2026: + the place's name)
 CAMPAIGN_BLOCK = 2640           # the campaign block, the all-in-one templates (the Synchronology; battle numbering off)
 X032_BUFFER = 24344 + 1024      # X032's save buffer and the 1,024 bytes behind it nothing uses (SAVE_FORMAT.md 11.5)
 FOLDER_FILE = 'folder.json'

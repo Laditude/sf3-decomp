@@ -299,6 +299,12 @@ ORIG(0x0608E2D4) u32 x032_sr_get(void);
 #define x002_carry(b)       su_carry(b)          /* (stage d: the file into S3's layout, unity, then export 32) */
 #define SZ(n)               SU_BYTES
 #define BLK(n)              SU_BLOCKS
+#if BANK_ALL
+#define SU_N(n)             ((n) & 3)            /* (the all-in-one: n 4, every scenario's games, has no digit) */
+#else
+#define SU_N(n)             (n)
+#endif
+
 #else
 #define SZ(n)               (n)
 #define BLK(n)              (n)
@@ -431,11 +437,12 @@ ORIG(0x0608849C) s32 x032_count_files(s32 dev, s32 n)
     s32 r;
 #if OPT_SAVE_UNIFIED
     s32 c;
-    su_prefix(name, n, 0);                      /* the Definitive's SF3DEF<n> and the originals' SFORCE3<n> (stage c) */
+    su_prefix(name, SU_N(n), 0);                /* the Definitive's SF3DEF<n> and the originals' SFORCE3<n> (stage c; n 4:
+                                                 * every scenario's, the all-in-one's Continue) */
     r = x032_bup_dir(dev, name, 1, dir);
     if (r < 0)
         r = -r;
-    su_prefix(name, n, 1);
+    su_prefix(name, SU_N(n), 1);
     c = x032_bup_dir(dev, name, 1, dir);
     if (c < 0)
         c = -c;
@@ -494,7 +501,7 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
         BROKEN[dev] = 0;
 #if OPT_SAVE_UNIFIED
       for (pass = 0; pass <= 1; pass++) {         /* the Definitive's SF3DEF<n>, then the originals' SFORCE3<n> */
-        su_prefix(name, n, pass);
+        su_prefix(name, SU_N(n), pass);
 #endif
 #if OPT_FIX_SAVE_DIR_ROOM
         cnt = x032_bup_dir(dev, name, DIR_ROOM, (u8 *)DIR);   /* the room DIR has (options.h) */
@@ -510,6 +517,9 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
         for (j = 0; j < cnt; j++) {
             v = x032_read(dev, (u8 *)DIR + j * 36);
             r = RECS + k * 76;
+#if OPT_SAVE_UNIFIED
+            r[26] = 0;                          /* (the place names) no stored place's name */
+#endif
             s = (u8 *)MEM32(SAVE_BUF);
             if (!v && MEM32(s + 8) == 0xF390 && !x032_strcmp(s + 0x1AC, 0x060881C8)) {
                 s1st_debug_print(0x06088528, 0, 5);
@@ -517,7 +527,14 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
             }
             d = (u8 *)DIR + j * 36;
 #if OPT_SAVE_UNIFIED
+            /* (n 4, the all-in-one's Continue: every scenario's games, S1's, S2's and S3's words; the secret file and
+             * any other word broken, as each scenario's own list has them) */
+#if BANK_ALL
+            if (v || (n && (n < 4 ? (MEM32((u8 *)MEM32(SAVE_BUF) + 8) & ~15) != 0xF300 + (n << 4)
+                                  : (MEM32((u8 *)MEM32(SAVE_BUF) + 8) >> 4) - 0xF31 > 2)) || SU_REFUSED((u8 *)MEM32(SAVE_BUF))) {
+#else
             if (v || (n && (MEM32((u8 *)MEM32(SAVE_BUF) + 8) & ~15) != 0xF300 + (n << 4)) || SU_REFUSED((u8 *)MEM32(SAVE_BUF))) {
+#endif
 #else
             if (v || (n && (MEM32((u8 *)MEM32(SAVE_BUF) + 8) & ~15) != 0xF300 + (n << 4))) {
 #endif
@@ -569,6 +586,10 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
                  * original S3 file) */
                 st = su_is_unified(s) ? SU_CREC : 0xB0;
                 at = st == 0xB0 ? 120 : SU_C_CLASS;
+                if (st != 0xB0 && k < SU_PLACES_N) {   /* its place's name kept for the details (x032_fm_detail) */
+                    r[26] = k + 1;
+                    s1st_strncpy((u8 *)SU_PLACES + SU_PLACE * k, (u32)s + SU_PLACE_AT, SU_PLACE);
+                }
                 if (v == 0xF33 || (st != 0xB0 && (u32)(v - 0xF31) <= 1))
                     base = s + 0x35D8;
                 else if ((u32)(v - 0xF31) <= 1)
@@ -1672,6 +1693,10 @@ ORIG(0x0608A55C) s32 x032_files_count(s32 which, s32 scen)
     FILES[2] = 0;
     if (scen)
         MEM32(SCENARIO) = scen;
+#if OPT_SAVE_UNIFIED && BANK_ALL
+    if (which == 4)                             /* every scenario's games (x032_fm_setup: the all-in-one's Continue) */
+        return (s8)x032_files_tally(SU_BYTES, 4);
+#endif
     if (!which) {
         x032_files_tally(SZ(0x3268), 1);
         x032_files_tally(SZ(0x3F78), 2);
@@ -2026,6 +2051,14 @@ ORIG(0x0608AF1C) s32 x032_fm_setup(s32 mode, s32 k, s32 a, s32 b)
     if (k == 1) {
         all = 1;
         FM_SCEN = MEM32(SCENARIO);
+#if OPT_SAVE_UNIFIED && BANK_ALL
+        /* (the all-in-one Definitive, SAVE_FORMAT.md 11.2) Continue lists every scenario's games, whichever scenario's
+         * Gabriel scene opened the file menu: S1's, S2's and S3's, unified and original (n 4 in x032_list); the save's
+         * word then takes the game into its own bank (banks.c bank_after_load). Saving over a file (save k 1) keeps
+         * the scenario's own */
+        if (!mode)
+            FM_SCEN = all = 4;
+#endif
     } else if (k == 2 || k == 3 || k == 9)
         FM_SCEN = 0;
     if ((s8)x032_files_count(all, 0) > 0) {
@@ -2407,12 +2440,21 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
             x003_string(0x0608B920, w, 72, -2);
             x003_text_at(r[70] + 0x19F, w, 12, -2);
             x003_number(r[71], 2, w, 88, -2);
+#if OPT_SAVE_UNIFIED
+            if (!r[26])                         /* (an original file: S3's text names its scene) */
+#endif
             x003_text_at(*(s16 *)(r + 72) + 0x20A, w,
                          0xC4 - (s16)x003_msg_width(*(s16 *)(r + 72) + 0x20A), 13);
             x003_text_at(0x2D, w, 0x8A, -2);
             x003_string(0x0608B938, w, 0xBA, -2);
         } else if (v == 0xF390)
             x003_string(0x0608B93C, w, 12, 13);
+#if OPT_SAVE_UNIFIED
+        /* (24 Nov 2026, the place names) a unified file: its own place's name (su_place), right-aligned at 0xC4 as S3's;
+         * an S1 or S2 COMPLETE save shows COMPLETE there, as their originals */
+        if (r[26] && (v == 0xF331 || !r[34]))
+            su_place_out(w, (u8 *)SU_PLACES + SU_PLACE * (r[26] - 1));
+#endif
     }
     if (!r[27])
         x032_fm_device(w, 0, 1);

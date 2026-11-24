@@ -93,12 +93,21 @@ def step_save(env, cases):
         model = U.pack(d[:12] + ram_gs + d[12 + 0x1A0:])
         want = model[8:]
         got = buf[8:]
-        diffs = [i + 8 for i in range(len(want)) if got[i] != want[i] and i + 8 not in (0xC96, 0xC97)]   # (2 spare bytes
-                                                                                    # X002's save doesn't write)
-        ok = r[0][0] == 'ret' and r[0][1] == 0 and not diffs
+        diffs = [i + 8 for i in range(len(want)) if got[i] != want[i] and i + 8 not in (0xC96, 0xC97)   # (2 spare bytes
+                 and not U.PLACE_AT <= i + 8 < U.BLOCKS_AT]                       # X002's save doesn't write; the place)
+        # the place's name (su_place): the state's text's message BANK_PLACE_MSG + scene (0x20A + game state +0x10, no
+        # scenario layer here), as X003's decoder (export 31) gives it in the same state
+        scene = struct.unpack_from('>h', buf, 12 + 0x10)[0]
+        R2, mod2 = env.runner('X039', 0x060C0100)
+        r2 = R2.run(mod2, 0x06036974, (0x20A + scene, 0x060E0000), steps=5_000_000)
+        codes = [struct.unpack('>H', bytes(r2[1][0].get(0x060E0000 + 2 * k + i, 0) for i in range(2)))[0] for k in range(23)]
+        want_place = bytes(c & 0xFF for c in codes[:codes.index(0)] if True) if 0 in codes else bytes(c & 0xFF for c in codes)
+        place = buf[U.PLACE_AT:U.BLOCKS_AT]
+        ok = r[0][0] == 'ret' and r[0][1] == 0 and not diffs and place.split(bytes(1))[0] == want_place and place[len(want_place):] == bytes(U.PLACE - len(want_place))
         bad += not ok
         print(f'  save {name}: {"OK" if ok else "DIFFERENT"} ({r[0]}, {len(diffs)} bytes differ from the model'
-              + (f': {[hex(x) for x in diffs[:8]]}' if diffs else '') + f'; battle bit {buf[U.MARK_AT + 7]})')
+              + (f': {[hex(x) for x in diffs[:8]]}' if diffs else '') + f'; battle bit {buf[U.MARK_AT + 7]}; place {place.split(bytes(1))[0]!r} '
+              f'(scene {scene}, the text\'s {want_place!r}))')
     return bad
 
 
@@ -160,7 +169,7 @@ def bios_stubs(R, a=A3):
     R.stub(0x06004EA0, [0])
 
 
-def list_record(env, which, data, a=A3):
+def list_record(env, which, data, a=A3, places=False):
     R, mod = env.runner('X032', 0x06088000, which, a)
     R.loads.append((a['buf'], data))
     def bup_dir(cpu):
@@ -174,6 +183,7 @@ def list_record(env, which, data, a=A3):
     R.stub(a['read'], [0])                               # the file read: the buffer as planted, sum good
     bios_stubs(R, a)
     r = R.run(mod, a['list'], (3,), steps=20_000_000)
+    if places: return r, final(r[1][0], {}, a['recs'], 76), final(r[1][0], {}, 0x06096674, 24)
     return r, final(r[1][0], {}, a['recs'], 76)
 
 
@@ -182,8 +192,12 @@ def step_list(env, cases):
     for ad in env.addrs:
       for name, d in cases:
         ro, a = list_record(env, 'off', d, ad)
-        rn, b = list_record(env, 'on', U.pack(d), ad)
-        ok = a == b and a[12] != 0
+        if ad is A3:                                     # (S3's X032: the place's name kept for the details, +26)
+            rn, b, pl = list_record(env, 'on', U.pack(d, b'Test Place'), ad, places=True)
+            ok = a[:26] + a[27:] == b[:26] + b[27:] and a[12] != 0 and b[26] == 1 and pl == b'Test Place' + bytes(14)
+        else:
+            rn, b = list_record(env, 'on', U.pack(d), ad)
+            ok = a == b and a[12] != 0
         bad += not ok
         print(f'  list {ad["name"]} {name}: {"OK" if ok else "DIFFERENT"}: leader {a[12:26].split(bytes(1))[0]!r} / {b[12:26].split(bytes(1))[0]!r}, '
               f'class {a[70]:#x}/{b[70]:#x}, level {a[71]}/{b[71]}, members {a[68]}/{b[68]}'
@@ -778,6 +792,110 @@ def step_slot(env, cases):
     return bad
 
 
+def step_places(env, cases):
+    """the place names (S3's X032): x032_fm_detail (0x0608B948) for a listed unified file draws its stored place's name
+    (SU_PLACES + 24 x (+26 - 1), x032_list's copy) right-aligned at x 0xC4, row 13 (su_place_out, X039: X003's string
+    export 16, its width from the loaded font), not S3's message 0x20A + scene; an S1 / S2 COMPLETE file shows COMPLETE
+    instead (as their originals); an original S3 file (+26 0) S3's message as before"""
+    bad = 0
+    font = None
+    for label, word, complete, slot26, want_place in (('unified S3', 0xF331, 0, 1, True), ('unified S1', 0xF310, 0, 1, True),
+                                                      ('unified S1 COMPLETE', 0xF310, 1, 1, False), ('original S3', 0xF331, 0, 0, False)):
+        R, mod = env.runner('X032', 0x06088000, 'on')
+        rec, lst = 0x060E0000, 0x060E0100
+        r = bytearray(76)
+        r[:10] = b'SF3DEF3_01'; r[12:20] = b'Synbios\0'; r[26] = slot26; r[27] = 0; r[34] = complete
+        r[70], r[71] = 2, 12; struct.pack_into('>H', r, 72, 54); struct.pack_into('>H', r, 74, word)
+        R.loads.append((rec, bytes(r))); R.loads.append((lst, struct.pack('>I', rec)))
+        R.loads.append((0x0609F9F4, bytes([0])))
+        R.loads.append((0x06096674, b'Destonia Church' + bytes(9)))
+        seen = {'str': [], 'msg': []}
+        def xstr(cpu):
+            seen['str'].append((bytes(cpu.rb(cpu.r[4] + i) for i in range(24)).split(bytes(1))[0], cpu.r[6] & 0xFFFFFFFF, cpu.r[7])); cpu.r[0] = 0
+        def xmsg(cpu):
+            seen['msg'].append((cpu.r[4], cpu.r[6] & 0xFFFFFFFF, cpu.r[7])); cpu.r[0] = 0
+        R.c.stubs[0x060368C0] = xstr; R.c.stubs[0x060368D8] = xmsg
+        for a in (0x060368E4, 0x06036848, 0x06036920, 0x0608BE4C): R.stub(a, [0])
+        R.stub(0x0603695C, [80])                         # x003_msg_width
+        res = R.run(mod, 0x0608B948, (lst, 0x060E0200), steps=5_000_000)
+        if font is None:
+            fb = struct.unpack('>I', bytes(R.c.rb(0x00200000 + i) for i in range(4)))[0]
+            font = lambda t: sum(struct.unpack('>H', bytes(R.c.rb(fb + (c - 32) * 26 + i) for i in range(2)))[0] for c in t)
+        placed = [x for x in seen['str'] if x[0] == b'Destonia Church']
+        s3msg = [m for m in seen['msg'] if m[0] == 0x20A + 54]
+        if want_place:
+            ok = len(placed) == 1 and placed[0][1] == 0xC4 - font(b'Destonia Church') and placed[0][2] == 13 and not s3msg
+        else:
+            ok = not placed and (bool(s3msg) == (label == 'original S3'))
+        ok = ok and res[0][0] == 'ret'
+        bad += not ok
+        print(f'  places {label}: strings {[(t, x, y) for t, x, y in seen["str"]]}, S3 place message {"yes" if s3msg else "no"} '
+              f'({"OK" if ok else "DIFFERENT"})')
+    return bad
+
+
+def step_continue(env, cases):
+    """the all-in-one's one Continue (S3's X032 built with BANK_ALL, --all): x032_fm_setup (0x0608AF1C) load k 1 lists
+    every scenario's games (FM_SCEN 4, the count x032_files_count which 4); x032_list(4) over a device holding SF3DEF1_01
+    and SF3DEF3_01 (unified; the S1 one's word set by hand: SYNTHETIC), SFORCE32_01 (an original S2 save of the user's)
+    and SFORCE39_01 (the secret file, 0xF390): the three games listed whole, the secret file broken; save k 1 keeps the
+    scenario's own (FM_SCEN 3)"""
+    if not env.all_dir:
+        print('  (needs --all: the switch-on X032 built with BANK_ALL)'); return 1
+    bad = 0
+    x032 = open(os.path.join(env.all_dir, 'X032.BIN'), 'rb').read()
+    ovl = F.overflow(os.path.join(env.all_dir, 'X032.BIN'))
+    def runner():
+        R = F.Runner(STATE, 0x06088000, len(x032), [])
+        R.extra = [x for x in env.ovl_on if not 0x025A1000 <= x[0] < 0x025B0000] + ovl
+        for m, b in (('X002', 0x0602A000), ('X039', 0x060C0100)): R.loads.append((b, env.on[m]))
+        R.loads.append((0x06097C54, struct.pack('>I', BUF)))
+        return R
+    name, d = cases[0]
+    u3 = U.pack(d, b'Destonia Church')
+    u1 = bytearray(u3); struct.pack_into('>I', u1, 8, 0xF310); struct.pack_into('>I', u1, 12, 0xF310); u1 = bytes(u1)
+    s2 = originals([2], 2)
+    s2 = s2[0][1] if s2 else None
+    sec = bytearray(0x1BC); struct.pack_into('>I', sec, 8, 0xF390)
+    files = {b'SF3DEF1_01': u1, b'SF3DEF3_01': u3, b'SFORCE39_01': bytes(sec)}
+    if s2: files[b'SFORCE32_01'] = s2
+    def asked(cpu, a): return bytes(cpu.rb(a + i) for i in range(12)).split(bytes(1))[0]
+    def bdir(cpu):
+        nm, buf = asked(cpu, cpu.r[5]), cpu.r[7]
+        got = sorted(f for f in files if f.startswith(nm)) if cpu.r[4] == 0 else []
+        for k, fn in enumerate(got[:cpu.r[6]]):
+            for i, b in enumerate(fn + bytes(24 - len(fn)) + struct.pack('>I', 0x0B000000 + k) + bytes(8)): cpu.wb(buf + 36 * k + i, b)
+        cpu.r[0] = len(got)
+    def read(cpu):
+        cpu.write_bytes(BUF, files[asked(cpu, cpu.r[5])]); cpu.r[0] = 0
+    R = runner()
+    R.c.stubs[0x0608E0C0] = bdir; R.c.stubs[0x06088E6C] = read
+    bios_stubs(R)
+    r = R.run(x032, X032_LIST, (4,), steps=40_000_000)
+    recs = [final(r[1][0], {}, 0x06099CE0 + 76 * k, 76) for k in range(6)]
+    got = sorted((x[:11].split(bytes(1))[0], x[35], struct.unpack('>H', x[74:76])[0]) for x in recs if x[0])
+    want = sorted([(b'SF3DEF1_01', 0, 0xF310), (b'SF3DEF3_01', 0, 0xF331), (b'SFORCE39_01', 1, 0)]
+                  + ([(b'SFORCE32_01', 0, struct.unpack('>I', s2[8:12])[0] & 0xFFFF)] if s2 else []))
+    ok = got == want and r[0][0] == 'ret'
+    bad += not ok
+    print(f'  continue: list(4) records {got} ({"OK" if ok else "want " + repr(want)})')
+    # x032_fm_setup: load k 1 -> FM_SCEN 4 (the count of every scenario's); save k 1 -> the scenario's own
+    for mode, want_scen in ((0, 4), (1, 3)):
+        R = runner()
+        seen = []
+        def bdir2(cpu):
+            seen.append(asked(cpu, cpu.r[5])); cpu.r[0] = 1
+        R.c.stubs[0x0608E0C0] = bdir2
+        R.stub(0x0608DF34, [0])                          # x032_bup_stat: room
+        R.loads.append((0x0609F9F8, struct.pack('>I', 3)))   # SCENARIO 3
+        r = R.run(x032, 0x0608AF1C, (mode, 1, 0, 0), steps=20_000_000)
+        scen = r[1][0].get(0x0609008C, R.c.rb(0x0609008C))
+        ok = scen == want_scen and r[0] == ('ret', 0) and all(n in (b'SF3DEF', b'SFORCE3') if mode == 0 else n in (b'SF3DEF3', b'SFORCE33') for n in seen)
+        bad += not ok
+        print(f'  continue: fm_setup {"load" if mode == 0 else "save"} k 1: FM_SCEN {scen}, names asked {sorted(set(seen))} ({"OK" if ok else "DIFFERENT"})')
+    return bad
+
+
 SG_RAM = 0x060FC444                     # SF3GLOBAL's resident copy (decomp/include/save_global.h)
 SG_OPT = [0xFC, 0xF8, 0xF5, 0xF6, 0xF9, 0xFD, 0xFA, 0x11B, 0x11D, 0xFB]   # options 1-10's game-state offsets
 FLAGS = 0x06030FA0
@@ -906,9 +1024,11 @@ def main():
     ap.add_argument('--widen-x002', help='widen: a relinked X002 of a unified S1 / S2 Standalone image (banks/new_opt/relinked)')
     ap.add_argument('--originals', type=int, default=6, help='widen: real S1 and S2 saves, this many of each')
     ap.add_argument('--storage', help='storage: the folder of the Storage Extension builds (w_h0, w_hall, w_hk_<GROUP>)')
+    ap.add_argument('--all', help='continue: the folder of the switch-on X032 built with BANK_ALL (the all-in-one)')
     a = ap.parse_args()
     env = Env(a.on, a.off)
     env.widen_on, env.widen_x002, env.n_orig, env.storage = a.widen_on, a.widen_x002, a.originals, a.storage
+    env.all_dir = a.all
     env.addrs = [A3]
     if a.pd:
         env.pd = {'on': open(a.pd[0], 'rb').read(), 'off': open(a.pd[1], 'rb').read()}
@@ -920,7 +1040,7 @@ def main():
         print(f'[{s}]')
         bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write, 'sum': step_sum, 'names': step_names,
                 'widen': step_widen, 'carry': step_carry, 'storage': step_storage, 'slot': step_slot,
-                'global': step_global}[s](env, cases)
+                'global': step_global, 'places': step_places, 'continue': step_continue}[s](env, cases)
     print('PASS' if not bad else f'FAIL ({bad})')
     return 1 if bad else 0
 
