@@ -85,6 +85,18 @@
 #define E_INFO3(e)          (e)[6]                  /* 0x6AD + */
 #define E_TEXT(e)           (e)[7]                  /* 0x42B + : the main text */
 
+#if OPT_BOOKCASE_ORDERED
+#include "bookcase_sort.h"   /* the sort, a HELPER in X039 (resident): X025's room can't hold it */
+/* Bookcase ordered (options.h): an entry copied keeps its section (SECTION, counted by the copy) in its condition word,
+ * which nothing reads after the copy; once all are copied X039's x039_bc_sort sorts them by their list names within each
+ * section, their names kept in the 8 KB portrait buffer (cleared by x025_fill_clear at the first page) */
+#define BOOKCASE_MARK(dst)  ((dst)[1] = SECTION)
+#define BOOKCASE_SORT()     x039_bookcase_sort(ENTRIES, COUNT, (u8 *)FILL_BUF)
+#else
+#define BOOKCASE_MARK(dst)  ((void)0)
+#define BOOKCASE_SORT()     ((void)0)
+#endif
+
 ORIG(0x0607800C) s32 x025_section(void);
 ORIG(0x060785E0) void x025_page_draw(void);
 ORIG(0x060788F4) void x025_close(void);
@@ -148,10 +160,12 @@ ORIG(0x06078058) NO_TABLES void x025_bookcase(void)
             }
         }
         for (c = 0; c <= 3; c++) ((u32 *)dst)[c] = ((u32 *)src)[c];
+        BOOKCASE_MARK(dst);
         dst += 8;
         last = E_ID(src);
         COUNT++;
     }
+    BOOKCASE_SORT();
     WIN_MAIN = 0;
     PORTRAIT[1] = -1;
     x025_section();

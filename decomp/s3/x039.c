@@ -581,3 +581,61 @@ ORIG(0x060C2230) void x039_ts_select(TS *t, s32 op, s32 id)
         x039_ts_show(t);
 }
 #endif
+
+#if OPT_BOOKCASE_ORDERED
+/* Bookcase ordered (options.h OPT_BOOKCASE_ORDERED; decomp/include/bookcase_sort.h): X025's shown entries sorted by their
+ * list names within each section, called by X025's x025_bookcase by address once it has copied them (with each one's
+ * section in its condition word, +2, which nothing reads after the copy). For each entry in turn: its sort key into
+ * keys (16 bytes): the section, then its list name as the list draws it (a character's: message 0x137 with its id as
+ * the argument, kind 1; a label's: 0x4E6 + the entry's +4), expanded by X003 export 30 into its code buffer
+ * (0x0603C660, from 0 to the end code; the argument it keeps cleared after, export 22), up to 15 characters, control
+ * codes left out, A-Z folded to a-z, then zeros; then the entry moved back past those before it with a greater key
+ * (an insertion sort: the keys compared as four big-endian words, i.e. byte order, so each entry stays in its section
+ * and equal names keep the table's order). In the dead tail of 0x060C6814's slot (636 bytes, its C 316) */
+#define bc_msg_arg_set      CALLF(0x06036914, s32, (s32, s32))     /* X003 export 23: a message argument (value, kind) */
+#define bc_args_clear       CALLF(0x06036908, void, (void))        /* X003 export 22: the message arguments cleared */
+#define bc_msg_size         CALLF(0x06036968, void, (s32, s32 *, s32 *))   /* X003 export 30: a message's size (it
+                                                                      expands it into the code buffer from 0) */
+#define BC_TEXT_BUF         ((u16 *)0x0603C660)    /* X003's code buffer */
+
+HELPER(0x060C6958)
+ORIG(0x060C6958) void x039_bc_sort(s16 *ent, s32 count, u8 *keys)
+{
+    s16 *e;
+    u8 *kp;
+    u16 *t;
+    u32 *p, *q, w;
+    s32 k, n, ch, j, sz[2];
+
+    for (k = 0; k < count; k++) {
+        e = ent + 8 * k;
+        kp = keys + 16 * k;
+        q = (u32 *)kp;
+        q[0] = q[1] = q[2] = q[3] = 0;
+        kp[0] = e[1];
+        ch = (e[2] + 0x4E6) & 0xFFF;
+        if (e[2] == 0x1000) {
+            bc_msg_arg_set(e[0] & 0xFFF, 1);
+            ch = 0x137;
+        }
+        bc_msg_size(ch, &sz[0], &sz[1]);
+        bc_args_clear();
+        for (n = 1, t = BC_TEXT_BUF; n < 16 && (ch = *t++) != 0;)
+            if (ch >= 32) {
+                if ((u32)(ch - 'A') <= 25) ch += 32;
+                kp[n++] = ch;
+            }
+        for (j = k; j > 0; j--) {
+            q = (u32 *)(keys + 16 * (j - 1));
+            for (n = 0; n < 3 && q[n] == q[n + 4]; n++)
+                ;
+            if (q[n] <= q[n + 4]) break;
+            p = (u32 *)(ent + 8 * (j - 1));
+            for (n = 0; n <= 3; n++) {
+                w = p[n]; p[n] = p[n + 4]; p[n + 4] = w;
+                w = q[n]; q[n] = q[n + 4]; q[n + 4] = w;
+            }
+        }
+    }
+}
+#endif
