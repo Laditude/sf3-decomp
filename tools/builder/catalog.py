@@ -185,7 +185,8 @@ class Catalog:
                 'file_categories': FILE_CATEGORIES.asdict()}
 
 
-BUILD_STEP_SWITCHES = {'S1_HQ_BOOKCASE'}     # switches a build step tests, not C (the check below)
+BUILD_STEP_SWITCHES = set()                  # switches a build step tests, not C (the check below; S1_HQ_BOOKCASE until
+                                             # X008 tested it, 24 Nov 2026)
 WORDING_FIELDS = ('summary', 'description', 'changes', 'notes', 'known_issues')     # item.<id>.<field> in wording.xlsx, besides name
 WORDING_LINES = ('changes', 'known_issues')                  # a list: one line per entry
 STRAY_FIELDS = ('name', 'summary', 'description', 'changes', 'notes', 'known_issues', 'target_notes')
