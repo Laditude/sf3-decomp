@@ -366,7 +366,9 @@ def main():
             for i in range(60):
                 r = CHARS + 0xB0 * i
                 if h.read(r, 1)[0] and h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0: h.write(r + 0x96, b'\x01')
-        if in_battle and not forced_win and f - b_start > a.ai and f % 300 == 0:
+        # the forced win, again every 3,000 frames while enemies stand (reinforcements, a battle whose end waits for a
+        # turn): a battle is left by its own end, the guide's moves don't work inside one
+        if in_battle and f - b_start > a.ai and f % (300 if not forced_win else 3000) == 0:
             en_ = enemies()
             if en_:
                 for r in en_: h.write(r + 0x82, b'\x00\x00')
@@ -386,7 +388,7 @@ def main():
         if due is None: continue                             # past the last switch: S3 plays on
         if due['bank_out'] != snap.bank:
             stop = f'switch {done + 1} is due in bank {due["bank_out"]}, but bank {snap.bank} plays'; break
-        if in_battle and (since <= a.stuck or f - b_start < a.ai + a.stuck): continue   # (a battle: its forced win first)
+        if in_battle and f - b_start < 30000: continue        # (a battle: its forced wins; a move only after 30,000)
         for _ in range(90): step({PAD['A']} if _ % 30 in range(10, 14) else set())   # cancel: the field menu closed
         for _ in range(60): step(set())
         todo = [b for b in due.get('battles', []) if b not in played[snap.bank]]
