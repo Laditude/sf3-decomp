@@ -3,6 +3,14 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **24 Nov 2026, round 32 (qol-4): the description rewording and the options page's Off.** (1) Weapon descriptions
+  (tools/text/item_text.py): the user's rules are two tables, `PRE` (before the abbreviations: the Whip's "(Attack,Support,-HP)
+  if used" -> "Use: Training L3", "Special / Sp Attack / Atk" -> "S.Atk", "# HP / MP" -> "#HP / MP", "regen #HP" -> "#HP/turn", a
+  clause with " if used" -> "Use: " + the clause) and `RESIST` (the lower-case words "res" / "resist", not the spell "Resist L2",
+  dropped with the spaces round them, only in a description that has element icons). The order matters: regen before "if used"
+  (item 70's "regen 10 MP if used" becomes "Use: 10MP/turn"). The purple name is the setting's default (weapon-rank.json).
+  (2) Options page: the colour-blind row got a fourth value, Off (`CFG_LAST_PALETTE` 3): `x007_cb_make` returns before the fill,
+  so x006_request_refresh never sees CB_FRESH and the C display keeps the original colours. Nothing else reads the value.
 - **24 Nov 2026, the options menu's second page** (round 29: run-time settings on a secondary config window, L / R on the
   options; branch config-page-2). (1) The values are game-state bytes, so every save keeps its own and a new game clears
   them: the five spare ones a census of 6,319 states and 595 saves found (+0x112, +0x113, +0x11A, +0x118, +0xF7; ENGINE_NOTES

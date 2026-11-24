@@ -8,7 +8,7 @@ icons come from the player's discs when an image is built.
                                                                          sizes, the descriptions still wider than 300 px
     python -I tools/text/item_text.py bank IN OUT --mode 1|2 [--s1 S1_X017] [--s3 DIR]
 
-**The descriptions** (messages 0x3A6 + item, items 0-299; the user, 24 Nov 2026): Critical -> Crit, Counter -> Cntr,
+**The descriptions** (round 32 rewording: PRE, RESIST below; messages 0x3A6 + item, items 0-299; the user, 24 Nov 2026): Critical -> Crit, Counter -> Cntr,
 Attack -> Atk (not the spell Attack: "Attack L1", "(Attack,"), Defense / Defence -> Def, Agility -> Agi; in a
 description that names a resistance ("res"), each element name (Fire, Ice, Spark / Spk, Wind, Light / Lght, Dark /
 Drk, not a spell's "Spark L2" nor "Wind's") becomes its icon code; "Cursed" goes, and the curse shows as (mode 1) the
@@ -95,6 +95,14 @@ def icon_block(icons):
 
 
 # ---- the descriptions ----------------------------------------------------------------------------------------------
+# the user's round 32 rewording (24 Nov 2026), before the abbreviations
+PRE = [(re.compile(r'\(Attack,Support,-HP\) if used'), 'Use: Training L3'),   # the Whip: no spell has this effect
+       (re.compile(r'\b(?:Special|Sp) (?:Attack|Atk)\b'), 'S.Atk'),
+       (re.compile(r'(\d) (HP|MP)\b'), r'\1\2'),
+       (re.compile(r'\bregen (\d+(?:HP|MP))'), r'\1/turn'),
+       (re.compile(r'(- |,\s*|^(?!.*- ))([^,]*?) if used'), r'\1Use: \2')]
+RESIST = re.compile(r'\s*\bres(?:ist)?\b(?!\s*L\d)(?:\s+(?=[+-]))?')     # the icons say it (not the spell "Resist L2")
+ICON_CODE = re.compile(r'\{01[0-6][0-9A-F]\}')
 ABBREV = [(re.compile(r'\bCritical\b'), 'Crit'), (re.compile(r'\bCounter\b'), 'Cntr'),
           (re.compile(r'(?<!\()\bAttack\b(?!\s*L\d)'), 'Atk'), (re.compile(r'\bDefen[cs]e\b'), 'Def'),
           (re.compile(r'\bAgility\b'), 'Agi')]
@@ -107,9 +115,11 @@ CURSED = re.compile(r',\s*Cursed\b|\bCursed\s*,\s*|\s*\bCursed\b')
 def describe(text, mode, icons=True):
     """one description in x5lib's text form -> (the new text, cursed)"""
     t = text
+    for rx, s in PRE: t = rx.sub(s, t)
     for rx, s in ABBREV: t = rx.sub(s, t)
     if icons and 'res' in t:
         t = ELEMENT.sub(lambda m: '{%04X}' % ICON[ELEMENT_ICON[m.group(1)]], t)
+        if ICON_CODE.search(t): t = RESIST.sub('', t)
     cursed = bool(re.search(r'\bCursed\b', t)) and (mode == 2 or icons)   # (mode 1 without the icons keeps the word)
     if cursed:
         t = CURSED.sub('', t, count=1)

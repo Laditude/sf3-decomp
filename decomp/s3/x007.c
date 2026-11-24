@@ -3332,6 +3332,7 @@ HELPER(0x06058440)
 ORIG(0x06058440) void x007_cb_make(void)
 {
     u32 n = CFG_GET(CFG_PALETTE, CFG_DEF_PALETTE, CFG_LAST_PALETTE);
+    if (n == 3) return;                             /* Off (round 32): no mark, so the refresh shows the original colours */
     X007_CB_FILL(n == 0 ? CB_PK_MOVE(1) : CB_PK_MOVE(2), n == 0 ? CB_PK_REACH(1) : n == 1 ? CB_PK_REACH(2) : CB_PK_REACH(3));
     MEM32(CB_STATE) = CB_FRESH;
 }
