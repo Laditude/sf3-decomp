@@ -874,6 +874,19 @@ def base_bin(which):
     return x5lib.DISCS['S3'] if which == 'translated' else x5lib.DISCS[x5lib.original('S3')]
 
 
+def item_text_banks(files, base):
+    """the text step (tools/text/item_text.py, 24 Nov 2026: WEAPON_TEXT's descriptions, the element icon block with it
+    or RESISTANCE_ICONS) on the image's port banks among FILES -> ({name: path}, [report lines]); nothing without the
+    switches. The banks come out laid out tight, so text_room's place follows them"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import item_text
+    spec = item_text.switch_spec([f'{k}={v}' for k, v in on_switches().items()])
+    if not spec: return {}, []
+    limit = item_text.place_limit(files, DIR_RAML - TEXT_AT, DIR_HIGH - TEXT_AT)   # (the table's place kept)
+    return item_text.banks_files(files, spec, base_cue(base), os.path.join(BANKS, 'itemtext_' + SCEN.lower()),
+                                 limit=limit)
+
+
 TEXT_AT, DIR_RAML, DIR_CART = 0x00200000, 0x0020B400, 0x22400000   # banks.h BANK_DIR_RAML, BANK_DIR_CART
 DIR_HIGH = 0x0020B800                                                 # banks.h BANK_DIR_RAML with BANK_DIR_HIGH (17 Nov 2026)
 DIR_END = 0x00210000                                                  # the sprite sheet's load (X002); the table ends there
@@ -2225,6 +2238,8 @@ def image(a):
     import added_lines                                     # the project's lines of the switches on (data/text, 17 Nov 2026)
     lines, lrep = added_lines.banks(SCEN, on_switches(), add, os.path.join(BANKS, 'text_' + SCEN.lower()))
     add.update(lines); rep += lrep
+    tb, trep = item_text_banks(add, a.base)
+    add.update(tb); rep += trep
     # GFS's directory table (banks.h): work RAM-L from DIR_RAML when every text bank ends before it; else, the port's
     # long banks laid out tight (17 Nov 2026), from DIR_HIGH when every bank then ends by it and the disc's files fit its
     # entries (Definitive S2 from the translation); else the cartridge, the banks as they are
@@ -2277,7 +2292,7 @@ def image(a):
 
 
 # ---- the all-in-one Definitive's image (BANKS_ALL, 23 Nov 2026; docs/SCENARIO_BANKS.md section 17) ----------------------
-def all_dirs(rep):
+def all_dirs(rep, base='original'):
     """each scenario's directory: {scen: dict(ids {name: id}, reuse {S3 ids}, new_game (scene, entry), files {name: path}
     of every name past S3's own records)}, as `image` gathers a Standalone's files (the scene files linked, the port's,
     the bank step's, the project's added lines)"""
@@ -2308,6 +2323,8 @@ def all_dirs(rep):
             if n not in files: files[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
         lines, lrep = added_lines.banks(SCEN, on_switches(), files, os.path.join(BANKS, 'text_' + SCEN.lower()))
         files.update(lines); rep += lrep
+        tb, trep = item_text_banks(files, base)
+        files.update(tb); rep += trep
         rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
                    f'relinked), not built: {missing or "none"}')
         out[scen] = dict(ids=ids, reuse=set(pl['reuse']), new_game=pl['new_game'], files=files)
@@ -2467,7 +2484,7 @@ def image_all(a):
     lack = {n: m for n, m in lack.items() if m}
     if lack: sys.exit('modules not relinked with their switches (the image would lack them): ' +
                       '; '.join(f'{n}: {" ".join(m)}' for n, m in sorted(lack.items())))
-    dirs = all_dirs(rep)
+    dirs = all_dirs(rep, a.base)
     # the root: S3's files, the engine's builds (every directory's: the subdirectories name them by S3's ids)
     replace = {}
     for p in sorted(glob.glob(os.path.join(BANKS, OPT_OUT, 'relinked', '*.BIN'))) + ['1ST.BIN']:

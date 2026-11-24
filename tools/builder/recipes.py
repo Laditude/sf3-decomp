@@ -395,6 +395,16 @@ def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None,
     return merged, scenes
 
 
+def item_text_spec(switches):
+    """the text step's spec (tools/text/item_text.py parse_spec) for the switches: WEAPON_TEXT=N its mode, else
+    RESISTANCE_ICONS the icon block alone, else '' (no step)"""
+    for o in switches or ():
+        n, _, v = o.partition('=')
+        if n == 'WEAPON_TEXT' and v not in ('', '0'): return v
+        if n == 'WEAPON_TEXT' and not v: return '1'
+    return 'icons' if 'RESISTANCE_ICONS' in (switches or ()) else ''
+
+
 def s3_base_run(job, plan, ctx):
     d = ctx['discs']['S3']
     cue = d.get('cue')
@@ -422,6 +432,11 @@ def s3_base_run(job, plan, ctx):
         if any(o.split('=')[0] in films_mod().SWITCHES for o in plan['switches']):
             f_rep, _, _ = films_mod().placement(plan['switches'], os.path.join(work, 'films'), linked_discs(ctx.get('discs')))
             for name, path in f_rep.items(): extra += ['--file', f'{name}={path}']
+        spec = item_text_spec(plan['switches'])
+        if spec:                                    # the text banks (tools/text/item_text.py, 24 Nov 2026)
+            extra += ['--item-text', spec]
+            s1 = (ctx.get('discs') or {}).get('S1') or {}
+            if s1.get('cue'): extra += ['--s1-disc', s1['cue']]
         snd = sorted(o for o in plan['switches'] if o.startswith('FIX_SND_') and '=' not in o)
         if snd:
             job.say(wording.t('msg.build.building_the_sound_driver_with_count' if len(snd) != 1 else 'msg.build.building_the_sound_driver_with_count_one', count=len(snd)))

@@ -2,7 +2,7 @@
   "format": 2,
   "id": "resistance-icons",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "applies_to": [
     "S1",
     "S2",
@@ -10,7 +10,18 @@
     "PD"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "RESISTANCE_ICONS"
   },
-  "x-type": "Interface"
+  "x-type": "Interface",
+  "switches": [
+    "RESISTANCE_ICONS"
+  ],
+  "discs": [
+    "S3",
+    "S1"
+  ],
+  "x-decided": "24 Nov 2026 (the user, chat): the element icons \"are from the Scn1 status window - can we use these as default elemental icons for the purpose of unit resistance displays and item descriptions? This is one of the few things from S1 that should determine the unification.\" Layout: \"replace the 'Magic Resistance' text line with an icon line, leaving more room for the values for all 7 elements on the lower line (and leaving room for the 8th which I think would be a Poison element as part of the spell pack mod, but that's down the line)\".",
+  "x-built": "24 Nov 2026 (qol-3): engine switch RESISTANCE_ICONS (decomp/include/options.h). X017 x017_page_magic (0x0608B9CC) part 0 calls x017_ri_rows (a HELPER at 0x0608B440, x017_status_page's dead tail): the spells page's \"MAGIC Fire Ice Spk Wnd Lght Drk\" and \"DEF\" rows become the element icons (text codes, decomp/include/text_icons.h) and the values below them, eight columns of 27 px from x 4: Fire, Ice, Spark, Wind, Earth (\"Erth\": no icon), Light, Dark (record +0x8E-+0x91, +0x8D, +0x92, +0x93, the Bestiary's order), the eighth free. The icons are Scenario 1's six status-window element icons (S1 X017.BIN, word-LZSS at 0x66E8: 16 x 16, CRAM bank 0's colours, the same in S3) in every text bank's icon block (tools/text/item_text.py, from the player's S1 disc at build time); a bank without it (no S1 disc, the Japanese text) keeps the original rows.",
+  "x-open": "Earth has no icon: none of S1's six, and S3 and the PD draw resistances as words (S3's Bestiary uses Golem's 24 x 24 spell icon): the user's question. Without the S1 disc linked no icons."
 }

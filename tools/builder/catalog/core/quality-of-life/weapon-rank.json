@@ -14,13 +14,41 @@
     "item": "WEAPON_RANK"
   },
   "x-type": "Weapons",
-  "x-decided": "12-13 Nov 2026 (the user, item sheet): the weapon's own attack and spell ranks, in its description text only, as letters \"(A/B)\"; rank 4 (S, unused) displayable in case it is ever used; nothing for accessories. A spell rank of 0 (no bonus) shows as a dash: \"(C/-)\" (13 Nov, chat). 24 Nov 2026 (round 28): ranks 1, 2, 3 as C, B, A confirmed; \"0 would be dash\" (the attack rank too).",
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): the weapon's own attack and spell ranks, in its description text only, as letters \"(A/B)\"; rank 4 (S, unused) displayable in case it is ever used; nothing for accessories. A spell rank of 0 (no bonus) shows as a dash: \"(C/-)\" (13 Nov, chat). 24 Nov 2026 (round 28): ranks 1, 2, 3 as C, B, A confirmed; \"0 would be dash\" (the attack rank too). 24 Nov 2026 (round 29): \"If we can substitue the names of Elements for Elemental icons, and reword all descriptions with Critical as Crit and Counter as Cntr, Attack/Defence/Agility as Atk, Def, and Agi, that would also help. For Cursed weapons, if we remove 'Cursed' from the description and instead 1) try the cursed status icon appearing after the \"- \" (dash and space) in the description, 2) try with the weapon name being coloured purple.\" The element icons are Scenario 1's status-window icons (the user, 24 Nov 2026).",
   "discs": [
     "S3"
   ],
   "switches": [
     "WEAPON_RANK"
   ],
-  "x-built": "24 Nov 2026: engine switch WEAPON_RANK (decomp/include/options.h). The description sites (banks.h BANK_ITEM_DESC_MSG: X011, X017, X021, X023, X026, X027, X032 and the PD's X032) name a description by its mark (0x6200 + id, as the scenario banks do) with the switch, banks or not. X003 x003_open (0x060392F0): a description mark of a weapon (its row, X002 export 41: type 10-99) resolves as before (S3's message 0x3A6 + id, or a bank's own text) and keeps 1 | 0x100 | attack rank (+8) << 16 | spell rank (+9) << 24 in the open flag 0x0603B6D8 (1 while a message is open; only X003 reads it, as zero or not); x003_expand (0x060398B4) puts \" (A/S)\" into the code buffer before the description's first space or its end code and takes 0x100 off: rank 1 C, 2 B, 3 A, 4 S, 0 \"-\". So the weapon type the description starts with carries the ranks (\"Staff (B/A) - Light & Dark resist +30, Shining L2\", \"Lance (C/-)\"), and the windows that measure a description (X003 exports 29, 30) size it with them. Accessories and other items as before. Off: X003, X011, X017, X021, X023, X026, X027, X032 byte-identical (packed, no switch and the Definitive preset). Packed with the Definitive preset + the switch (and with SCENARIO_BANKS, both Extensions, SAVE_UNIFIED): 0 problems; X003 3,096 bytes free without the preset. Beetle (Work/tmp/qol2/wrtest.py; outputs Work/tmp/qol2/out/wrtest): the user's states 11 and 22, the packed X003 (the translated image's own X003 taken as the original for the install) and X017 installed, the status pages' item page, each worn and carried item's description window read from RAM and VDP1 (its character elements, matched against the bank font, each at the x the font's widths give): Blade (C/-), Staff (B/A) - Light & Dark resist +30, Shining L2, Lance (C/-), Halberd (C/-), Arrow (C/-), Rapier (C/C) - Critical +5; the consumables' and rings' text unchanged (Effect of Freeze L2 - single use too); with the switch off each weapon's plain text.",
-  "x-open": "Room: the translated descriptions were cut to fit (the longest 304 px); with the ranks 46 of S3's 231 weapon descriptions are wider than 300 px (up to 344: Chaos Blade, Doppler Quarrel, Spark Glove), past the status page's description window (300) and near the screen's edge: a question for the user (shorten those texts in the translation input, put the ranks elsewhere, or accept). Seen in Beetle (state 11, Julian given Chaos Blade, Spark Glove and Doppler Quarrel: SYNTHETIC): the status page draws them to x 342-348 and the screen cuts the last letters (\"... Chaos Gate, C\")."
+  "x-built": "24 Nov 2026: engine switch WEAPON_RANK (decomp/include/options.h). The description sites (banks.h BANK_ITEM_DESC_MSG: X011, X017, X021, X023, X026, X027, X032 and the PD's X032) name a description by its mark (0x6200 + id, as the scenario banks do) with the switch, banks or not. X003 x003_open (0x060392F0): a description mark of a weapon (its row, X002 export 41: type 10-99) resolves as before (S3's message 0x3A6 + id, or a bank's own text) and keeps 1 | 0x100 | attack rank (+8) << 16 | spell rank (+9) << 24 in the open flag 0x0603B6D8 (1 while a message is open; only X003 reads it, as zero or not); x003_expand (0x060398B4) puts \" (A/S)\" into the code buffer before the description's first space or its end code and takes 0x100 off: rank 1 C, 2 B, 3 A, 4 S, 0 \"-\". So the weapon type the description starts with carries the ranks (\"Staff (B/A) - Light & Dark resist +30, Shining L2\", \"Lance (C/-)\"), and the windows that measure a description (X003 exports 29, 30) size it with them. Accessories and other items as before. Off: X003, X011, X017, X021, X023, X026, X027, X032 byte-identical (packed, no switch and the Definitive preset). Packed with the Definitive preset + the switch (and with SCENARIO_BANKS, both Extensions, SAVE_UNIFIED): 0 problems; X003 3,096 bytes free without the preset. Beetle (Work/tmp/qol2/wrtest.py; outputs Work/tmp/qol2/out/wrtest): the user's states 11 and 22, the packed X003 (the translated image's own X003 taken as the original for the install) and X017 installed, the status pages' item page, each worn and carried item's description window read from RAM and VDP1 (its character elements, matched against the bank font, each at the x the font's widths give): Blade (C/-), Staff (B/A) - Light & Dark resist +30, Shining L2, Lance (C/-), Halberd (C/-), Arrow (C/-), Rapier (C/C) - Critical +5; the consumables' and rings' text unchanged (Effect of Freeze L2 - single use too); with the switch off each weapon's plain text. 24 Nov 2026 evening (qol-3): setting descriptions, valued switch WEAPON_TEXT (1 curse_icon, 2 purple_name): a build step (tools/text/item_text.py; decomp_image.py --item-text, banks_build.py image) rewrites every text bank's item descriptions (0x3A6 + item): Critical -> Crit, Counter -> Cntr, Attack -> Atk (not the spells \"Attack L1\", \"(Attack,\"), Defense -> Def, Agility -> Agi, in a resistance's description the element names as icon codes 0x100-0x105, \"Cursed\" out and (1) the curse icon (0x106) after the first \"- \" or (2) the item's name (0x51C + item) in X003's new colour 18 (purple, (176, 96, 248)); the bank gets the icon block (its kanji table: the translated banks have none) and its context table laid out tight (x5lib.compact): S3's 75 banks grow 80 bytes at most, within their sectors. X003 x003_char draws an icon code from the block (text_icons.h). With the ranks 11 of S3's 231 weapon descriptions still pass 300 px (46 before).",
+  "x-open": "The user: which cursed variant (curse_icon or purple_name; the default is curse_icon until then); the 11 descriptions still over 300 px (spell names, \"if used\", \"regen\": a list for the user); Earth has no icon (none in S1, S3 or the PD at 16 x 16).",
+  "settings": [
+    {
+      "id": "descriptions",
+      "type": "choice",
+      "default": "curse_icon",
+      "choices": [
+        {
+          "value": "as_is"
+        },
+        {
+          "value": "curse_icon"
+        },
+        {
+          "value": "purple_name"
+        }
+      ]
+    }
+  ],
+  "setting_switches": {
+    "descriptions": {
+      "switch": "WEAPON_TEXT",
+      "values": {
+        "as_is": 0,
+        "curse_icon": 1,
+        "purple_name": 2
+      }
+    }
+  }
 }

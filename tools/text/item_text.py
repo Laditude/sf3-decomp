@@ -110,7 +110,7 @@ def describe(text, mode, icons=True):
     for rx, s in ABBREV: t = rx.sub(s, t)
     if icons and 'res' in t:
         t = ELEMENT.sub(lambda m: '{%04X}' % ICON[ELEMENT_ICON[m.group(1)]], t)
-    cursed = bool(re.search(r'\bCursed\b', t))
+    cursed = bool(re.search(r'\bCursed\b', t)) and (mode == 2 or icons)   # (mode 1 without the icons keeps the word)
     if cursed:
         t = CURSED.sub('', t, count=1)
         if mode == 1 and icons:
@@ -152,20 +152,140 @@ def bank(data, mode, block, name=''):
     return out, changed
 
 
+# ---- the image steps ------------------------------------------------------------------------------------------------
+def disc_files(tag_or_path):
+    """x5lib.disc_files of a tag, a track or a .cue (its first track)"""
+    return x5lib.disc_files(x5lib.track1(x5lib.DISCS.get(tag_or_path, tag_or_path)))
+
+
+def disc_file(tag_or_path, name):
+    """a file of a disc image (x5lib's tag or a .cue / track path), or None"""
+    try:
+        iso, ents = disc_files(tag_or_path)
+    except Exception:
+        return None
+    e = next((e for e in ents if e['name'].split(';')[0].upper() == name), None)
+    return iso.read(e['lba'], e['size']) if e else None
+
+
+def block_for(s3, s1=None):
+    """the icon block from the S3 disc S3 (its X021, X017: the Curse icon) and the S1 disc S1 (default the player's S1,
+    x5lib.DISCS['S1'], when given: its X017's element icons) -> (block or None, report line)"""
+    x017 = disc_file(s1 or 'S1', 'X017.BIN') if (s1 or 'S1' in x5lib.DISCS) else None
+    els = s1_element_icons(x017) if x017 else None
+    if not els: return None, 'element icons: none (no Scenario 1 disc with its status window\'s icons)'
+    curse = s3_curse_icon(disc_file(s3, 'X021.BIN'), disc_file(s3, 'X017.BIN'))
+    b = icon_block(els + [curse])
+    return b, f'element icons: Scenario 1\'s six (its X017.BIN at 0x{S1_STREAM:X}) and S3\'s Curse icon, {len(b)} bytes a bank'
+
+
+def switch_spec(switches):
+    """the spec for a build's switches (NAME or NAME=VALUE): WEAPON_TEXT's mode, else 'icons' with RESISTANCE_ICONS,
+    else '' (no step). (tools/builder/recipes.py item_text_spec is the same rule)"""
+    for o in switches or ():
+        n, _, v = str(o).partition('=')
+        if n == 'WEAPON_TEXT' and v != '0': return v or '1'
+    return 'icons' if any(str(o).partition('=')[0] == 'RESISTANCE_ICONS' for o in switches or ()) else ''
+
+
+def parse_spec(spec):
+    """'icons' (the block alone: RESISTANCE_ICONS), '1' / '2' (WEAPON_TEXT's mode, the block too) -> (mode, icons)"""
+    spec = str(spec or '').strip().lower()
+    if spec in ('', '0', 'none'): return 0, False
+    if spec == 'icons': return 0, True
+    return int(spec), True
+
+
+def add_block(data, block, name=''):
+    """the bank with the icon block and nothing else changed (its strings encoded again, the table laid out tight)"""
+    x = x5lib.X5(data, name)
+    if x.layout != 'S2' or x.kanji_count: return bytes(data)
+    out, _ = x5lib.compact(x5lib.encode(x.strings, x.font_base, block), name)
+    return out
+
+
+def is_bank(d):
+    return len(d) >= 48 and struct.unpack_from('>I', d, 0)[0] == x5lib.RAM + 0x30
+
+
+def place_limit(files, raml=0xB400, high=0xB800):
+    """the most a port's bank may take so that the step keeps the scenario's place for GFS's table (banks_build.py
+    text_room / text_tight): work RAM-L's when every bank, laid out tight, ends by 0x0020B400, else the high place's"""
+    big = 0
+    for name, path in files.items():
+        d = open(path, 'rb').read()
+        if is_bank(d): big = max(big, len(x5lib.compact(d, name)[0]))
+    return raml if big <= raml else high
+
+
+def banks_files(files, spec, s3, out, s1=None, room=None, limit=None):
+    """FILES {name: path} (an image's files); every X5-headed file among them (a bank: X5*.BIN, the ports' _?T*.BIN)
+    transformed (SPEC: parse_spec) into OUT -> ({name: new path}, [report lines]). ROOM {name: bytes} the most each may
+    take (the S3 image: its sectors), else unchecked. LIMIT (bytes): a bank that would end past it takes the step without
+    the icon block (the element names stay words, mode 1 keeps "Cursed"), or none if still too long"""
+    mode, icons = parse_spec(spec)
+    if not mode and not icons: return {}, []
+    block, line = block_for(s3, s1) if icons else (None, '')
+    rep = [line] if line else []
+    os.makedirs(out, exist_ok=True)
+    res, n, grow, plain = {}, 0, 0, []
+    for name, path in sorted(files.items()):
+        d = open(path, 'rb').read()
+        if not is_bank(d): continue
+        for b in (block, None) if block else (None,):
+            if mode: new, ch = bank(d, mode, b, name)
+            elif b: new = add_block(d, b, name)
+            else: new = d
+            if not limit or len(new) <= limit: break
+        if limit and len(new) > limit: new = d
+        if b is None and block and new != d: plain.append(name)
+        if new == d: continue
+        if room and len(new) > room.get(name, len(new)):
+            sys.exit(f'item text: {name} grows to {len(new)} bytes, past its {room[name]}')
+        if len(new) > x5lib.X5_RAM_LIMIT:
+            sys.exit(f'item text: {name} is {len(new)} bytes, past the text bank\'s {x5lib.X5_RAM_LIMIT}')
+        p = os.path.join(out, name)
+        open(p, 'wb').write(new)
+        res[name] = p
+        n += 1
+        grow = max(grow, len(new) - len(d))
+    rep.append(f'item text ({"descriptions shortened, mode %d" % mode if mode else "the icon block only"}): {n} banks, '
+               f'each laid out tight; the most one grew {grow} bytes' + (f'; within 0x{limit:X} bytes' if limit else '')
+               + (f'; without the icons (too long with them): {" ".join(plain)}' if plain else ''))
+    return res, rep
+
+
+def image_banks(cue, spec, out, s1=None):
+    """decomp_image.py's step: every X5 bank of the base image CUE transformed (SPEC) into OUT -> ({name: path}, [report
+    lines]). A bank that outgrows its file's sectors (mode 2: two of S3's 75, by up to 48 bytes) is moved to the image's
+    end by tools/disc/build_disc.py; the bank area (0x00200000-0x0020FFFF in S3's images) holds every one"""
+    iso, ents = disc_files(cue)
+    tmp = os.path.join(out, 'in')
+    os.makedirs(tmp, exist_ok=True)
+    files = {}
+    for e in ents:
+        n = e['name'].split(';')[0].upper()
+        if not n.startswith('X5'): continue
+        p = os.path.join(tmp, n)
+        open(p, 'wb').write(iso.read(e['lba'], e['size']))
+        files[n] = p
+    return banks_files(files, spec, cue, out, s1)
+
+
 # ---- widths (the check) ---------------------------------------------------------------------------------------------
 def widths(font):
     return {c: struct.unpack_from('>H', font, (c - 32) * 26)[0] for c in range(32, 256)}
 
 
 def text_width(codes, w):
-    """the width x003_measure gives (one line; codes above 255 14 wide)"""
+    """the width x003_measure gives (one line; an icon code 16 wide, other codes above 255 14)"""
     n, i = 0, 0
     while i < len(codes):
         c = codes[i]
         if c == 0: break
         if c in (8, 9, 10, 11, 12, 15, 17): i += 2; continue
         if c in (14, 28): i += 3; continue
-        if c > 31: n += 14 if c > 255 else w.get(c, 0)
+        if c > 31: n += 16 if ICON_CODE0 <= c < ICON_CODE0 + 8 else 14 if c > 255 else w.get(c, 0)
         i += 1
     return n
 

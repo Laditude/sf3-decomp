@@ -129,6 +129,11 @@ def main():
                     'SOUND.ENV) and replaces the disc\'s')
     ap.add_argument('--file', action='append', default=[], help='NAME=PATH: a disc file replaced by PATH (same size, e.g. '
                     'EFFECT.BIN rebuilt with switches on)')
+    ap.add_argument('--item-text', default='', help='the text step (24 Nov 2026, tools/text/item_text.py): "icons" (the '
+                    'element icon block in every text bank: RESISTANCE_ICONS) or 1 / 2 (WEAPON_TEXT: the item descriptions '
+                    'shortened, the block too); each bank within its sectors')
+    ap.add_argument('--s1-disc', help='the Scenario 1 disc (.cue) the element icons are read from (default the player\'s '
+                    'S1, tools/text/x5lib.py DISCS)')
     ap.add_argument('--add', action='append', default=[], help='NAME=PATH: a file added after the disc\'s own (a name '
                     'that sorts after them, e.g. _SPBK.BIN, the specials block); its file id is printed ("NAME: added as '
                     'file N", build_disc.added_ids)')
@@ -163,6 +168,11 @@ def main():
         check_file_size(build_disc.parse_cue(cue)[0]['file'], n, p)
         files[n.strip().upper()] = os.path.abspath(p)
         print(f'{n.strip().upper()}: replaced by {p}')
+    if a.item_text:
+        import item_text                            # the text banks: each may grow within its sectors (in place)
+        banks, rep = item_text.image_banks(cue, a.item_text, a.out + '.text', a.s1_disc)
+        files.update(banks)
+        print('\n'.join(rep))
     add = {}
     for x in a.add:
         n, _, p = x.partition('=')

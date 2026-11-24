@@ -471,8 +471,12 @@ item.four-icon-cursor-fix.changes	The four-icon cursor resets the other three ic
 item.four-icon-cursor-fix.description	The four-icon cursor resets the icon records by the cursor's index instead of the loop's, so the icon under the cursor is reset three times and the others never (X008 0x0605A1F0 and its copies in X023, X024 and X027). Nothing on the discs calls it; a mod using it would get the icons it expects.
 item.four-icon-cursor-fix.name	Four-icon cursor
 item.four-icon-cursor-fix.summary	The four-icon cursor resets the other three icons, not the one under it three times.
-item.friendship-counter.description	On the Friendship page of the status screen, each member in the list shows the friendship points they have with the character whose page it is, to the right of their name.
+item.friendship-counter.description	On the Friendship page of the status screen, shows friendship points: beside every member in the list (the points they have with the character whose page it is), or only for the selected pair, beside the friendship level (the Place option). The level's name takes its level's colour: white, teal, blue, hot pink, and Soulmate's cycling colours. The place can also be changed in the game's second options page.
 item.friendship-counter.name	Friendship Counter
+item.friendship-counter.setting.place.choice.level	Beside the level
+item.friendship-counter.setting.place.choice.names	Beside every name
+item.friendship-counter.setting.place.help	Beside every name in the list, or only the selected pair's points beside the friendship level.
+item.friendship-counter.setting.place.label	Place
 item.friendship-counter.summary	Shows the friendship points between pairs of characters on the Friendship status screen.
 item.friendship-randomizer.description	Two parts, each on its own: the support types and the friendship growth rates.\n\nTypes: each character gets 1 or 2 types at random (nobody 0), drawn evenly from the types that work; the restored types only when Restored Friendships is installed.\n\nGrowth rates: each pair gets a new random rate between today's lowest and highest (not a shuffle of the existing ones).
 item.friendship-randomizer.name	Friendship Randomizer
@@ -689,9 +693,9 @@ item.rename-characters.changes	Names of characters other than the heroes
 item.rename-characters.description	A table in the builder lists the characters other than the heroes; type the name you want for each. The builder writes the new names into the game's text when it builds, so this works in every template. The table is planned.
 item.rename-characters.name	Rename characters
 item.rename-characters.summary	Change the names of characters other than the heroes, in the builder.
-item.resistance-icons.description	Adds elemental icons to the resistance status screen.
+item.resistance-icons.description	On the status screen's Magic page, the resistances show as a row of element icons with their values below, for all seven elements (Earth as "Erth" until it has an icon), with room for an eighth. The icons are Scenario 1's, read from your Scenario 1 disc; without it the page is as before.
 item.resistance-icons.name	Resistance Icons
-item.resistance-icons.summary	Adds elemental icons to the resistance status screen.
+item.resistance-icons.summary	Shows the resistances on the status screen as element icons, with all seven elements.
 item.restored-friendships.changes	Friendships for elemental resistance\nFriendships for HP regeneration\nFriendships for gold drop\nFriendships for an XP bonus\nMore to come
 item.restored-friendships.description	Adds friendships for specific elemental resistance, HP regeneration, gold drop and XP bonus (more to come).
 item.restored-friendships.name	Restored Friendships
@@ -715,7 +719,7 @@ item.save-list-faces-fix.changes	The save list's fifth column shows the right cl
 item.save-list-faces-fix.description	The save list's fifth column takes the class tier from the 5th and 9th members for the 13th and 14th (X032 0x0608ACDC), so a promoted member can show an unpromoted face or the reverse. The fix uses their own.
 item.save-list-faces-fix.name	Save list faces
 item.save-list-faces-fix.summary	The save list's fifth column shows the right class tier of face for the 13th and 14th members.
-item.scenario-1-hq-bookcase.description	Adds Scenario 3's bookcase to Synbios' HQ, in the same place as in the later scenarios (where Scenario 1 has two crates). It is the bookcase alone: Scenario 1 has no records to read in it yet. With the HQ Bestiary on, it opens the Bestiary.
+item.scenario-1-hq-bookcase.description	Adds Scenario 3's bookcase to Synbios' HQ, in the same place as in the later scenarios (where Scenario 1 has two crates). For now its front opens Scenario 3's records, as a placeholder: they follow Scenario 3's story, so few entries show. With the HQ Bestiary its back opens the Bestiary.
 item.scenario-1-hq-bookcase.name	Scenario 1 HQ bookcase added
 item.scenario-1-hq-bookcase.summary	Adds a bookcase to Synbios' HQ in the same place as later scenarios.
 item.single-weapon.description	Each character can only use one of their own weapon types, drawn at random when the build is made (the build's seed). The other types are blocked by a new check in the engine (equip menus, shops, the starting kit); nothing is added to the save.\n\nA character whose starting weapon is of another type starts with the cheapest weapon (by price) of the drawn type instead.\n\nThe drawn type is not shown in the game.\n\nOnly the character's own types for now (their combat models exist); any type in the game becomes an option once animations exist for every character and weapon.
@@ -1026,8 +1030,13 @@ item.voice-timing-fix.changes	The Dark Priest's combat voice lines hold the scen
 item.voice-timing-fix.description	A combat voice's second number (the scene hold) is read from the next clip's row for models 0x208D and 0x208F, the Dark Priest's (X045 0x060A01B0): the scene pauses 5 and 17 frames longer after those lines in battles 327 and 328 (and the PD's P06). The fix reads the clip's own row; timing only, nothing audible.
 item.voice-timing-fix.name	Voice lines move on on time
 item.voice-timing-fix.summary	The Dark Priest's combat voice lines hold the scene for their own length.
-item.weapon-rank.description	A weapon's description shows its attack rank and magic rank as letters after the weapon type, for example "Rod (A/C) - Dispel L1": C, B and A (and S, which no weapon has yet), with "-" for no rank. Accessories and other items are unchanged.
+item.weapon-rank.description	A weapon's description shows its attack rank and magic rank as letters after the weapon type, for example "Rod (A/C) - Dispel L1": C, B and A (and S, which no weapon has yet), with "-" for no rank. Accessories and other items are unchanged.\n\nThe Descriptions option shortens every item description so the ranks fit: Crit, Cntr, Atk, Def and Agi for Critical, Counter, Attack, Defense and Agility, and the elements of a resistance as Scenario 1's element icons; a cursed item shows the curse icon in its description, or its name in purple.
 item.weapon-rank.name	Weapon Rank
+item.weapon-rank.setting.descriptions.choice.as_is	As translated
+item.weapon-rank.setting.descriptions.choice.curse_icon	Shortened, curse icon
+item.weapon-rank.setting.descriptions.choice.purple_name	Shortened, purple name
+item.weapon-rank.setting.descriptions.help	Shortened descriptions, with a cursed item shown by the curse icon or by its name in purple; or the translation's own text.
+item.weapon-rank.setting.descriptions.label	Descriptions
 item.weapon-rank.summary	Shows the ranks of the equipped weapon type in its description.
 item.weapon-xp.description	Shows the Weapon XP of the equipped weapon type on the status screen.
 item.weapon-xp.name	Weapon XP
