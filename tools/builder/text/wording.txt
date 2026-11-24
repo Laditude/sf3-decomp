@@ -390,6 +390,15 @@ item.extended-items.changes	The item list, shops and storage
 item.extended-items.description	The item list grows so that every item of the four discs fits, each with its own number, instead of the 300 places Scenario 3 has.
 item.extended-items.limit.items.text	Every item of all four discs
 item.extended-items.name	Extended item list
+item.extended-items.setting.step.choice.1024	Up to 1,024 items (not built yet)
+item.extended-items.setting.step.choice.512	Up to 512 items
+item.extended-items.setting.step.choice.auto	Automatic: the smallest step your content needs
+item.extended-items.setting.step.help	Chosen from your content; pick a larger step only if a mod of your own needs it.
+item.extended-items.setting.step.label	Step
+item.extended-items.step.1024.cost	Needs the item word's flag bits moved (it holds 9 bits of id today): not built. 706 ids past the 318 of the four discs: about 16,944 bytes of rows in X002 (its room is tight), names, descriptions and icons, larger depot and deals tables. Unproven (planned).
+item.extended-items.step.1024.label	Up to 1,024 items (not built yet)
+item.extended-items.step.512.cost	The item word as it is (ids 0-0x1FF): 194 ids past the 318 of the four discs. 24 bytes a row in X002 (about 4,656 bytes), a name and description in every bank's text and an icon each; the depot and deals tables grow by 1 byte per 2 ids. Unproven (planned).
+item.extended-items.step.512.label	Up to 512 items
 item.extended-items.summary	Every item of Scenarios 1-3 and the Premium Disc gets its own place.
 item.extended-specials.auto_when	a mod adds special attacks (more than the original 256)
 item.extended-specials.changes	The special attacks past 255: their numbers, power, effects and names
@@ -1326,7 +1335,9 @@ msg.plan.step_at	step {step}: {why}
 msg.plan.step_battles	{names} add {n} new battles (the numbering holds {free} without this step)
 msg.plan.step_characters	{names} add {n} characters to the original 60
 msg.plan.step_flag_gaidens	{names} adds a Gaiden, which needs a bank of its own
+msg.plan.step_flag_items	{names} adds items, which need the extended item list
 msg.plan.step_flag_rounds	{names} needs the rounds record kept per scenario
+msg.plan.step_items	{names} add {n} items past the 318 of the four discs
 msg.plan.step_needs_the_cartridge	{names} is built at a step that needs the 4 MB RAM cartridge, which this target does not have.
 msg.plan.step_over_the_largest	{name}: the content adds {n}, more than its largest step holds ({fits}).
 msg.plan.step_picked	you picked step {step}

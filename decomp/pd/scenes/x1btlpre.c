@@ -491,7 +491,7 @@ ORIG(0x0605E45C) undefined4 f_0605E45C(void)
   f_0605E1B0(0x6062430,8,0xffffffc6,0x20,0x10,iVar5,0);
   s1st_task_add(FN(0x0605E27C),0x100);
   /* the pad 2 code B + X + Z (lib_xdisc.c sc_dream_0605E3D8, debug mode on): its task only with the debug code (OPT_STRIP_DEBUG) */
-  if (DEBUG_ONLY((*(volatile s8 *)0x06023A10) != '\0')) {
+  if (OPT_DEBUG_PAD1 || DEBUG_ONLY((*(volatile s8 *)0x06023A10) != '\0')) {
     s1st_task_add(FN(0x0605E280),0x100);
   }
   s1st_load_wait();

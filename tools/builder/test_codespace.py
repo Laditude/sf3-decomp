@@ -45,7 +45,7 @@ core = cat.sections()[0][0]
 qol = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m['optional_core'] and m['switches']]
 ease = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m['section'] == core and not m['core']
         and not m['optional_core'] and m['switches']]
-tweak = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m['section'] != core and m['switches']]
+tweak = [i for i, m in cat.items.items() if m['kind'] == 'mod' and m['section'] != core and m['switches'] and i != 'retail-debug-mode']      # (it has DEBUG_PAD1 and STRIP_DEBUG's off switch: tested below)
 assert qol and tweak, (qol, tweak)
 on = qol[:2] + ease[:1] + tweak[:2]
 fixed, optional = catalog.space_groups(cat, on, [], {})

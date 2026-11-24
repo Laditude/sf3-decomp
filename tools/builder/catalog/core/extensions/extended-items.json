@@ -9,6 +9,44 @@
     }
   ],
   "auto": {
-    "adds": "items"
-  }
+    "adds": "items",
+    "flags": [
+      "items"
+    ]
+  },
+  "steps": [
+    {
+      "id": "512",
+      "fits": 194,
+      "provides": [
+        "items"
+      ]
+    },
+    {
+      "id": "1024",
+      "fits": 706,
+      "provides": [
+        "items"
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "step",
+      "type": "choice",
+      "default": "auto",
+      "choices": [
+        {
+          "value": "auto"
+        },
+        {
+          "value": "512"
+        },
+        {
+          "value": "1024"
+        }
+      ]
+    }
+  ],
+  "x-decided": "24 Nov 2026 (the user, round 28): \"Steps 512 and 1024 are fine, skip 600\". The 512 step is the item word as it is (0x000-0x1FF, 194 ids past the merged 318); the 1,024 step needs the item word's flag bits moved, which is not built."
 }
