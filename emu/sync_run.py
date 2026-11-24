@@ -111,6 +111,8 @@ def main():
     ap.add_argument('--states', action='store_true')
     ap.add_argument('--from', dest='start', help='a state to go on from (--done: the switches done in it)')
     ap.add_argument('--done', type=int, default=0)
+    ap.add_argument('--battles-fought', action='store_true', help='with --from: the due switch\'s battles taken as fought '
+                    '(a state past them; the guide goes to its move)')
     ap.add_argument('--ghost-slots', action='store_true', help='SYNTHETIC: after the start and every switch, a load slot '
                     'with no file but sectors left is freed (what the layer does since 0d88ee1, for images built before it)')
     ap.add_argument('--hotfix', action='append', default=[], metavar='ADDR=HEX', help='SYNTHETIC: bytes written over the '
@@ -242,6 +244,8 @@ def main():
             if not ok: first_fail[0] = 'the start'
     # ---- the run -------------------------------------------------------------------------------------------------------
     played = {0: set(), 1: set(), 2: set()}                  # battle rows played, by bank
+    if a.start and a.battles_fought and a.done < len(sws):
+        played[sws[a.done]['bank_out']].update(sws[a.done].get('battles', []))
     left = {}                                                # bank -> its force's members when it was left
     last, since, menu_at, msgs, in_battle, b_start, forced_win = None, 0, None, set(), False, 0, False
     prev = Snap(h, camp)
