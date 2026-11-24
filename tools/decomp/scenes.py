@@ -866,31 +866,67 @@ def source(sc, lib, file, present):
     return '\n'.join(out) + '\n'
 
 
-def build(files, report=True):
+def _build_one(sc, lib, file, report):
+    """one scene file's build (hybrid.build of its generated C) -> (file, messages to print, hybrid's report lines, bad,
+    built). Nothing is shared between files but the read-only analysis, so files build in any order or at once"""
     import hybrid
-    sc, lib = Scenes(), Library()
+    msgs = []
+    present, syms, problems, kept = resolve(sc, lib, file)
+    for k in kept: msgs.append(f'{file}: {k}')
+    own = own_source(file, sc.disc)
+    if problems:
+        msgs.append(f'{file}: not built:\n  ' + '\n  '.join(problems))
+        return file, msgs, [], True, False
+    if not present and not own:
+        return file, msgs, [], False, False
+    c = os.path.join(OUT, 'src', file[:-4] + '.c')
+    open(c, 'w', encoding='utf-8', newline='\n').write(aligned_syms(source(sc, lib, file, present), syms))
+    log = io.StringIO()
+    with contextlib.redirect_stdout(log):
+        hybrid.build(os.path.join(ORIGINALS, file), BASE, c, os.path.join(OUT, file),
+                     os.path.join(OUT, file + '.txt') if report else None, OVL, includes=[SRC],
+                     syms={'_' + k: v for k, v in syms.items()},      # sh-elf C names carry a leading _
+                     pack=PACK, pack_keep=PACK)
+    return file, msgs, log.getvalue().splitlines(), False, True
+
+
+STATE = ('DISC', 'ORIGINALS', 'OUT', 'CACHE', 'SRC', 'SRCS', 'PACK')     # the module's settings a worker takes over
+_W = {}                                                                  # a worker's own: its Scenes, Library, report
+
+
+def _worker_init(state, report):
+    """a pool worker (parjobs.py): the parent's settings, and the disc's analysis and library loaded once"""
+    globals().update(state)
+    _W.update(sc=Scenes(), lib=Library(), report=report)
+
+
+def _worker_build(file):
+    return _build_one(_W['sc'], _W['lib'], file, _W['report'])
+
+
+def build(files, report=True, parallel=False):
+    """PARALLEL (the command line's `build`, 24 Nov 2026): the files build in SF3_BUILD_JOBS worker processes (parjobs.py),
+    their messages and the summary printed in file order as one at a time would"""
+    sc = Scenes()
     os.makedirs(os.path.join(OUT, 'src'), exist_ok=True)
     bad = n = done = moved = 0
     over, held = [], []
-    for file in files or sorted(sc.data):
+    names = list(files or sorted(sc.data))
+    for file in names:
         if file not in sc.data: sys.exit(f'{file}: no such scene file on {sc.disc}')
-        present, syms, problems, kept = resolve(sc, lib, file)
-        for k in kept: print(f'{file}: {k}')
-        own = own_source(file, sc.disc)
-        if problems:
-            bad += 1
-            print(f'{file}: not built:\n  ' + '\n  '.join(problems)); continue
-        if not present and not own:
-            continue
-        c = os.path.join(OUT, 'src', file[:-4] + '.c')
-        open(c, 'w', encoding='utf-8', newline='\n').write(aligned_syms(source(sc, lib, file, present), syms))
-        log = io.StringIO()
-        with contextlib.redirect_stdout(log):
-            hybrid.build(os.path.join(ORIGINALS, file), BASE, c, os.path.join(OUT, file),
-                         os.path.join(OUT, file + '.txt') if report else None, OVL, includes=[SRC],
-                         syms={'_' + k: v for k, v in syms.items()},      # sh-elf C names carry a leading _
-                         pack=PACK, pack_keep=PACK)
-        rep = log.getvalue().splitlines()
+    import parjobs
+    if parallel and parjobs.jobs() > 1:
+        import importlib
+        me = importlib.import_module('scenes')          # (run as a script, this file is __main__: the workers import it by name)
+        results = parjobs.map_ordered(me._worker_build, names, me._worker_init, ({k: globals()[k] for k in STATE}, report),
+                                      what=f'{sc.disc} scene files', cost=lambda f: len(sc.data[f]))
+    else:
+        lib = Library()
+        results = (_build_one(sc, lib, file, report) for file in names)
+    for file, msgs, rep, is_bad, built in results:
+        for m in msgs: print(m)
+        bad += is_bad
+        if not built: continue
         n += 1; done += sum('-> kept original' not in r for r in rep[1:])
         over += [f'{file} {r.split()[0]} {r.split()[-3]}' for r in rep[1:] if 'overflow' in r]
         held += [f'{file} {r.split()[0]} C {r.split()[4]} slot {r.split()[2]}' for r in rep[1:] if '-> kept original' in r]
@@ -1161,7 +1197,7 @@ def main():
         PACK = True
     names = [x if x.endswith('.BIN') else x + '.BIN' for x in a.args]
     if a.cmd == 'scan': scan()
-    elif a.cmd == 'build': build(names)
+    elif a.cmd == 'build': build(names, parallel=True)
     elif a.cmd == 'links': sys.exit(1 if links(names) else 0)
     elif a.cmd == 'cover': cover(names)
     else: where(a.args[0])

@@ -91,6 +91,15 @@ def first_fit(funcs, lo, hi, islands):
     return place, end
 
 
+_AN = {}
+
+
+def analysis(disc):
+    """the disc's Scenes and Library, loaded once per process (--all relinks every file: 24 Nov 2026, read-only after the load)"""
+    if disc not in _AN or _AN[disc][2] is not scenes.OUT: _AN[disc] = (scenes.Scenes(), scenes.Library(), scenes.OUT)
+    return _AN[disc][:2]
+
+
 def relink(file, disc='S3', out=None):
     if disc != 'S3': scenes.set_disc(disc)
     build = scenes.OUT
@@ -106,7 +115,7 @@ def relink(file, disc='S3', out=None):
     slots = sorted((int(m.group(1), 16), int(m.group(2))) for m in re.finditer(r'^([0-9A-F]{8})\s+slot\s+(\d+)', rep, re.M))
     inslot = lambda x: any(a <= x < a + n for a, n in slots)
     # the symbols the C needs (the file's variables at their addresses), as scenes.build gives hybrid.py
-    sc, lib = scenes.Scenes(), scenes.Library()
+    sc, lib = analysis(disc)
     present, syms, problems, kept = scenes.resolve(sc, lib, file)
     if problems: sys.exit(f'{file}: {problems}')
     hidden = hidden_code(orig, re.finditer(r'^([0-9A-F]{8})\s+slot', rep, re.M), text, set(syms.values()))
@@ -234,6 +243,28 @@ def fully_c(disc):
     return out
 
 
+_RDISC = None
+
+
+def _worker_init(disc, state):
+    """a pool worker (parjobs.py; also run in this process with one worker): the disc and the parent's settings"""
+    global _RDISC
+    for k, v in state.items(): setattr(scenes, k, v)
+    _RDISC = disc
+
+
+def _worker_relink(f):
+    """one file's relink -> (None, or why it was not relinked: relink()'s exit message; the lines it printed)"""
+    import io, contextlib
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            relink(f, _RDISC)
+    except SystemExit as e:
+        return str(e), out.getvalue()
+    return None, out.getvalue()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('file', nargs='?'); ap.add_argument('--disc', default='S3'); ap.add_argument('--out')
@@ -244,16 +275,20 @@ def main():
         f = a.file.upper() if a.file.upper().endswith('.BIN') else a.file.upper() + '.BIN'
         relink(f, disc, a.out); return
     files, done, why = fully_c(disc), [], {}
-    for f in files:
-        try:
-            relink(f, disc); done.append(f)
-        except SystemExit as e:
-            why[f] = str(e)
-            # an earlier relink of it must not stay (decomp_image takes a relinked file whose pre-load log passed:
-            # X1SUWAN's and X1SWND's broken ones had, the block move not reached in the test)
-            stale = os.path.join(scenes.OUT, 'relink', f)
-            for p in (stale, stale + '.map', os.path.join(scenes.OUT, 'relink', 'lockstep_preload', f + '.txt')):
-                if os.path.exists(p): os.remove(p)
+    import parjobs
+    state = {k: getattr(scenes, k) for k in scenes.STATE}
+    import importlib
+    me = importlib.import_module('relink')               # (run as a script, this file is __main__: the workers import it by name)
+    results = parjobs.map_ordered(me._worker_relink, files, me._worker_init, (disc, state), what=f'{disc} relinks')
+    for f, (err, text) in zip(files, results):
+        print(text, end='', flush=True)
+        if err is None: done.append(f); continue
+        why[f] = err
+        # an earlier relink of it must not stay (decomp_image takes a relinked file whose pre-load log passed:
+        # X1SUWAN's and X1SWND's broken ones had, the block move not reached in the test)
+        stale = os.path.join(scenes.OUT, 'relink', f)
+        for p in (stale, stale + '.map', os.path.join(scenes.OUT, 'relink', 'lockstep_preload', f + '.txt')):
+            if os.path.exists(p): os.remove(p)
     print(f'{disc}: {len(files)} fully-C files, {len(done)} relinked: {" ".join(done)}')
     for f, w in why.items(): print(f'  not relinked: {w}')
 

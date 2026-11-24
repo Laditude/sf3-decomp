@@ -15,6 +15,7 @@ import os, re, sys, json, struct, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'emu'))
+sys.path.insert(0, HERE)
 from paths import WORK
 
 # base and overflow area (None: hybrid.py's default for the base) per module, as decomp/README.md's rows build them;
@@ -83,7 +84,9 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     want = [m.upper() for m in a.modules] or sorted(MODULES)
     man, bad = [], 0
-    for m in want:
+    # the modules compile in SF3_BUILD_JOBS threads (each a hybrid.py process of its own, with its own temporary folder
+    # and its own output files: parjobs.py, 24 Nov 2026); the results are handled in module order, as one at a time
+    def compile_one(m):
         base, ovl = MODULES[m]
         orig = os.path.join(originals(), m + '.BIN')
         out = os.path.join(a.out, m + '.BIN')
@@ -94,7 +97,12 @@ def main():
         for o in a.opt: cmd += ['--opt', o]
         if a.pack: cmd += ['--pack'] + (['--pack-keep'] if a.pack_keep else [])
         env = dict(os.environ, HYBRID_KEEP=','.join(f'{x:08X}' for x in KEEP_ORIGINAL.get(m, [])))
-        r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        return subprocess.run(cmd, capture_output=True, text=True, env=env)
+    import parjobs
+    results = parjobs.threads_map_ordered(compile_one, want, what='modules')
+    for m, r in zip(want, results):
+        base, ovl = MODULES[m]
+        out = os.path.join(a.out, m + '.BIN')
         if r.returncode:
             msg = (r.stdout + r.stderr).strip()
             bad += 1; print(f'{m}: FAILED {msg.split(": --pack: ", 1)[-1] if a.pack else msg[-300:]}'); continue

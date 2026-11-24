@@ -1065,6 +1065,44 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def _worker_init(packed, relax, room):
+    """a pool worker (parjobs.py; also run in this process with one worker): the settings the caller set on this module,
+    and the packed build's modules read once"""
+    global PACKED, RELAX
+    PACKED, RELAX = packed, relax
+    ROOM.clear(); ROOM.update(room)
+    mods(packed)
+
+
+def _worker_relink(item):
+    """relink(name, out_dir, pins) of ITEM (name, out_dir, pins) -> ('ok', the manifest entry, the lines it printed) or
+    ('bad', why it was not relinked, the lines)"""
+    import io, contextlib
+    name, out_dir, pins = item
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            return 'ok', relink(name, out_dir, pins), buf.getvalue()
+    except (RelinkError, SystemExit) as ex:
+        return 'bad', str(ex), buf.getvalue()
+
+
+def relink_all(names, out_dir, pins_js, what='modules'):
+    """the modules NAMES relinked in SF3_BUILD_JOBS worker processes (parjobs.py), as one at a time -> (manifest entries,
+    {name: why not}); the lines they printed come out in module order; a module not relinked is printed NOT RELINKED"""
+    import importlib, parjobs
+    me = importlib.import_module('relink_modules')     # (run as a script, this file is __main__: the workers import it by name)
+    res = parjobs.map_ordered(me._worker_relink, [(n, out_dir, tuple(pins_js.get(n, ()))) for n in names], me._worker_init,
+                              (PACKED, RELAX, dict(ROOM)), what=what)
+    man, bad = [], {}
+    for n, (kind, v, text) in zip(names, res):
+        print(text, end='', flush=True)
+        if kind == 'ok': man.append(v)
+        else:
+            bad[n] = v; print(f'{n}: NOT RELINKED: {v}', flush=True)
+    return man, bad
+
+
 def build(names, out_dir, verbose=False):
     # the PINs come from the scan: without one, or with one older than the C, a function another file calls by address
     # moves (S2 X1BTL221 calls X022 0x06072C3C directly): scan_pins scans again then
