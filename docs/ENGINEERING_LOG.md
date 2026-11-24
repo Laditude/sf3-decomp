@@ -25,6 +25,23 @@ commit. Newest first. Agents add an entry for any choice another developer would
   (item 70's "regen 10 MP if used" becomes "Use: 10MP/turn"). The purple name is the setting's default (weapon-rank.json).
   (2) Options page: the colour-blind row got a fourth value, Off (`CFG_LAST_PALETTE` 3): `x007_cb_make` returns before the fill,
   so x006_request_refresh never sees CB_FRESH and the C display keeps the original colours. Nothing else reads the value.
+- **24 Nov 2026, the engine laid out from scratch on every image** (relayout, O17): no image packs
+  the engine into the original's slots any more.
+  - *What changed:* the builder's S3 recipes and `alltest_build.py` relink 1ST and the 34 modules
+    (`recipes.relink_engine`), as `banks_build.py relink` already did for the Standalones. 1ST is relinked there too.
+  - *Pins:* a function another file names by address stays at its address, or keeps a jump there when its C doesn't
+    fit (`relink_modules.decide_jumps`: a bra within 4 KB, else `mov.l/jmp` through r0, as the packed builds' moved
+    functions). That was chosen over the whole-game link (`link_game.py`, 11 Nov), which rewrites every file naming
+    1ST: EFFECT.BIN alone holds 7,851 such words, and the port's files more. With pins every other file stays as it
+    is; a jump costs a bra or a long jump on calls from outside, which the packed builds already pay for 275 1ST
+    functions.
+  - *Exact where it was:* only pins that would otherwise stop the relink become jumps, so every module that relinked
+    before is laid out byte for byte as before.
+  - *The S3 path's split:* the function list comes from a fresh switch-off packed build in the build's own folder,
+    because the project's `Work/decomp_build/S3/modules_packed` was 9 Nov 2026's and the S3 path merged its switch
+    builds over it.
+  - *Kept for now:* the packed builds (`build_modules.py --pack --pack-keep`) remain the switch-off identity check
+    (`ident`) and the code space estimate's measure; `ident` now also hashes the relinked switch-off engine.
 - **24 Nov 2026, the options menu's second page** (round 29: run-time settings on a secondary config window, L / R on the
   options; branch config-page-2). (1) The values are game-state bytes, so every save keeps its own and a new game clears
   them: the five spare ones a census of 6,319 states and 595 saves found (+0x112, +0x113, +0x11A, +0x118, +0xF7; ENGINE_NOTES
