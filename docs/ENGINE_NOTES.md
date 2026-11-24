@@ -5452,3 +5452,12 @@ within the original's own timing spread. The tool, its rule and the per-file res
   report, flag 0x10B) -> row 16 entry 0 (flag 0x109: the resume), several times, then its victory to 103. A transition
   keyed on 16 -> 102 would fire mid-battle; the Synchronology's switch into S2's waterfall is keyed on battle 15's end
   (15 -> 102) instead.
+- **A directory change with reads in flight** (the all-in-one's layer, `bank_directory`; 24 Nov 2026, the Synchronology's
+  run on its image): at S2's exit 48 -> 49 (switch 3) three of 1ST's load slots (0x060237E4, 12 bytes each: +0 the file id,
+  +4 the sectors left, +8 the GFS handle) still had sectors to read (files 1472, 563 and 1373: the field's streams and
+  X002's prefetch of the next scene); `s1st_load_wait` (0x060120D8) waits only for the queue's 16 records (+24), not for
+  those. The layer's change back to the root ('..', `fs_dir_change` 0x06019914) then failed (no GFS handle free: GFS has
+  9), the table stayed S2's, `bank_dir_now` said root, and the bank files read by their root ids were S2's own files (in
+  S2's directory 1188 is _BANK2, 1189 _S2X033): the magic check failed, the block was left 0 and X033's code sat in the
+  resident buffer. The layer now also waits (up to 600 frames in all) until no slot has sectors left before it changes
+  directory.
