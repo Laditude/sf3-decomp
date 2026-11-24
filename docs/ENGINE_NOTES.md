@@ -127,6 +127,7 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   - [The other scenarios' HQs](#the-other-scenarios-hqs-16-nov-2026)
 - [S1's and S2's boot, new game, title return and title routine](#s1s-and-s2s-boot-new-game-title-return-and-title-routine-code-18-nov-2026-the-discs-x002)
 - [Lockstep and the original's timing spread](#lockstep-and-the-originals-timing-spread-code--beetle-23-nov-2026-emulocksteppy---spread)
+- [Walcuray's hum, the effect players' level, the field's member list, the battle camera after combat](#walcurays-hum-the-effect-players-level-the-fields-member-list-the-battle-camera-after-combat-code--beetle-24-nov-2026)
 
 ## Memory map and modules
 
@@ -5368,3 +5369,31 @@ within the original's own timing spread. The tool, its rule and the per-file res
 - **X003's 255 elements** (`x003_elems_init`, 48 bytes each): every character of a string is one; a window's frame takes
   8. The first Campaign select wrote its eight names (about 85 characters) again at every move without removing them and
   ran out after two moves: what it drew next (the info lines, the top window's name) was left out without a sign.
+## Walcuray's hum, the effect players' level, the field's member list, the battle camera after combat (code + Beetle, 24 Nov 2026)
+
+- **Walcuray's hum is sound effect 0x284** (song 0x84 of the effect bank, SEQ bank 0), which 1ST's effect slot table
+  (0x06021674, a byte per effect id from 0x200) puts on song player 2, the looping-sound player (0x21A, 0x21B, 0x220 and
+  some 30 more use it; 0xFB stops it). Only S3's X1BTL304 (battle 4, the init at 0x0605EB8C when flag 0x301 is clear, and
+  its cutscene), X1BTL328 (battle 28, the cannon's task, flag 0xC35 clear) and the cutscenes X1DESUTO and X1DESU02 start it.
+  X1BTL304's 0x06061DA4 next to it is the particle ring at Walcuray's place (64 records of 64 bytes), not a sound.
+- **A song player's level** is the 68000 driver's word +0x48 of its record (players at sound RAM 0x9900 + 96 n; player 2's
+  level at 0x9A08): added, as a signed offset from 0x80, to each sounding slot's level before it is inverted into the chip's
+  total level (register byte 0x0D: one step 0.375 dB), at every note-on and whenever command 0x05 (sl_seq_volume
+  0x06017E4C: player, target, rate; rate 0 jumps there, a target of 0 with rate 0 does nothing) changes it. A song start
+  (command 0x01) does not reset it. **s1st_sound_init sets players 2-7 to 127** at start-up (`snd_slot_volume(i, 127, 0)`);
+  nothing changes them afterwards: only players 0 and 1 (the music, the jingles at 105) take volume commands. In battle 4 the
+  hum's four slots sound at total level 12.
+- **The field menu's member list** (X021 export 10's icon 3, X017 export 0) lists X002 export 20's mode 1 (the active party)
+  out of battle and mode 0 (the party and its reserve) under flag 0x22E (the HQ); export 1 (the status pages: their paging
+  and the friendship tab's list) and export 2 choose the same way. With the COMPLETE save's force (1 active, 19 in reserve,
+  scene state sc100_complete_end) the town's list has Julian alone.
+- **The battle camera after a combat scene:** x007_battle keeps the yaw (CAMERA_ANGLES + 2, 0x060418C2) in game state
+  +0x116 less 0x800 before the scene, sets flag 0x137 and calls x007_map_return, which sets the yaw to +0x116 + 0x400 and
+  calls X005 export 31: so each combat scene leaves the view 0x400 (5.6 degrees) off the player's angle (the user's states
+  4, 6, 9: 0x1C00 -> 0x1800, 0x1000 -> 0x0C00, 0x1800 -> 0x1400, and again at the next combat). Flag 0x137 makes export 31
+  keep the camera mode (the zoom, GS +0x11E), so the zoom survives combat; a cutscene's end (x022_end, export 31 without
+  0x137) sets it to 0. The yaw eases toward the camera block's (*0x0603CA80 + 2) at up to the block's limit a frame; R / L
+  move the block's by 0x400 a frame, Y sets it to GS +0x114 (0 in battle).
+- **S1's HQ with S3's bookcase put in** (the map alone, tools/data/bestiary.py mpd --plain): the HQ scene uploads textures
+  30-32 to VDP1 memory at its load (0x29A00, 0x2BA00, 0x2C600 on the nightly's Definitive S1) and draws each as one
+  distorted sprite from the front; the leader stops at z 917 against it, as against the two crates the map had.

@@ -715,7 +715,7 @@ item.save-list-faces-fix.changes	The save list's fifth column shows the right cl
 item.save-list-faces-fix.description	The save list's fifth column takes the class tier from the 5th and 9th members for the 13th and 14th (X032 0x0608ACDC), so a promoted member can show an unpromoted face or the reverse. The fix uses their own.
 item.save-list-faces-fix.name	Save list faces
 item.save-list-faces-fix.summary	The save list's fifth column shows the right class tier of face for the 13th and 14th members.
-item.scenario-1-hq-bookcase.description	Adds a bookcase to Synbios' HQ in the same place as later scenarios.
+item.scenario-1-hq-bookcase.description	Adds Scenario 3's bookcase to Synbios' HQ, in the same place as in the later scenarios (where Scenario 1 has two crates). It is the bookcase alone: Scenario 1 has no records to read in it yet. With the HQ Bestiary on, it opens the Bestiary.
 item.scenario-1-hq-bookcase.name	Scenario 1 HQ bookcase added
 item.scenario-1-hq-bookcase.summary	Adds a bookcase to Synbios' HQ in the same place as later scenarios.
 item.single-weapon.description	Each character can only use one of their own weapon types, drawn at random when the build is made (the build's seed). The other types are blocked by a new check in the engine (equip menus, shops, the starting kit); nothing is added to the save.\n\nA character whose starting weapon is of another type starts with the cheapest weapon (by price) of the drawn type instead.\n\nThe drawn type is not shown in the game.\n\nOnly the character's own types for now (their combat models exist); any type in the game becomes an option once animations exist for every character and weapon.
@@ -892,6 +892,7 @@ item.tp-pd-portraits.name	PD Portraits
 item.tp-pd-portraits.summary	Scenario 3 uses the Premium Disc's portraits for Dantares, Irene and Edmund.
 item.tp-reserves-available-in-shops.name	Reserves in shops
 item.tp-reserves-available-in-shops.summary	Characters in reserve can use Scenario 1's shops and blacksmith.
+item.tp-reserves-available-in-town.description	Out of battle, the field menu's member list shows the whole force, the members in reserve too, as it does at HQ, so their status pages (and their friendships) can be opened in any town. In battle the list is as before.
 item.tp-reserves-available-in-town.name	Reserves in town
 item.tp-reserves-available-in-town.summary	The Reserves list can be opened from the town menu.
 item.tp-ruins-of-the-wise-reward-fix.changes	The gift of a boss that falls on its own turn goes to the character who countered, else the force leader (full bag: the leader, then HQ)
@@ -929,8 +930,21 @@ item.tp-silver-beak-in-sc1.summary	Scenario 1's blacksmith can craft mithril bea
 item.tp-storich-chicken-fix.changes	At the Storich HQ the Chicken is sent off the map after the visit's cutscene cast is placed, not before it, so it only stands there once earned (S1)
 item.tp-storich-chicken-fix.name	Storich HQ chicken
 item.tp-storich-chicken-fix.summary	The chicken at the Storich HQ no longer appears before it is earned.
-item.tp-walcuray-be-quiet.description	Walcuray's sound is reduced by half.
+item.tp-walcuray-be-quiet.description	Walcuray's hum (the ancient weapon in Scenario 3's battles 4 and 28 and its cutscenes) plays quieter: 30 % by default, about half as loud to the ear. The setting picks the volume, from mute to 100 %. Every other sound is unchanged.
 item.tp-walcuray-be-quiet.name	Quiet Walcuray
+item.tp-walcuray-be-quiet.setting.volume.choice.0	Mute
+item.tp-walcuray-be-quiet.setting.volume.choice.10	10 %
+item.tp-walcuray-be-quiet.setting.volume.choice.100	100 %
+item.tp-walcuray-be-quiet.setting.volume.choice.20	20 %
+item.tp-walcuray-be-quiet.setting.volume.choice.30	30 %
+item.tp-walcuray-be-quiet.setting.volume.choice.40	40 %
+item.tp-walcuray-be-quiet.setting.volume.choice.50	50 %
+item.tp-walcuray-be-quiet.setting.volume.choice.60	60 %
+item.tp-walcuray-be-quiet.setting.volume.choice.70	70 %
+item.tp-walcuray-be-quiet.setting.volume.choice.80	80 %
+item.tp-walcuray-be-quiet.setting.volume.choice.90	90 %
+item.tp-walcuray-be-quiet.setting.volume.help	Walcuray's hum, as a share of the game's own volume. 30 % is the default.
+item.tp-walcuray-be-quiet.setting.volume.label	Volume
 item.tp-walcuray-be-quiet.summary	Walcuray's sound is halved.
 item.tp-weapon-bonus-effects-fix.description	The secondary bonus of weapons is now registered properly.\n\nIn the translation patcher this is "Weapon Bonus Effects Fix": Weapons' second and third bonus effects (against holy or demon foes and so on) work in Scenario 1.
 item.tp-weapon-bonus-effects-fix.name	Second Bonus
