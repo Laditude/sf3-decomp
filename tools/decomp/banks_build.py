@@ -838,7 +838,8 @@ def relink(a):
     # Work/decomp_build/S3/modules_relinked/scan.json follows another packed build), scanned again when older (scan_pins)
     pins = relink_modules.scan_pins(out)
     for f in glob.glob(os.path.join(out, '*.BIN*')): os.remove(f)      # (a module that fails below keeps no older build)
-    man, bad = relink_modules.relink_all([m for m in sorted(build_modules.MODULES) if m != '1ST'], out, pins)
+    # (1ST too since 24 Nov 2026: its pins keep their addresses, a jump where its C doesn't fit there; OPEN_ISSUES O17)
+    man, bad = relink_modules.relink_all(sorted(build_modules.MODULES), out, pins)
     json.dump(man, open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
     stamp(out)
     print(f'{len(man)} relinked, {len(bad)} not: {sorted(bad)}')
@@ -1207,8 +1208,9 @@ def unified_to_image(ids, names):
 
 # ---- the bank files and the per-bank module builds -----------------------------------------------------------------
 def module_of(name):
-    """the image's build of an engine module: the relinked one with the option (`relink`), 1ST the option-on packed"""
-    p = os.path.join(BANKS, OPT_OUT, 'modules' if name == '1ST.BIN' else 'relinked', name)
+    """the image's build of an engine module: the relinked one with the option (`relink`; 1ST too since 24 Nov 2026, when
+    it was the option-on packed build)"""
+    p = os.path.join(BANKS, OPT_OUT, 'relinked', name)
     if not os.path.exists(p): sys.exit(f'{p}: run `new modules --opt` and `relink` first')
     return p
 
@@ -1228,17 +1230,27 @@ def relinked_maps(names=RELINKED_BATTLE):
     return out
 
 
+def relinked_islands(m):
+    """[(start, end)] of the islands a relinked module keeps at their addresses (its map's second line)"""
+    lines = open(module_of(m + '.BIN') + '.map', encoding='utf-8').read().splitlines()
+    isl = next((ln for ln in lines[1:3] if ln.startswith('islands: ')), 'islands: ')
+    return [(int(a, 16), int(b, 16)) for a, b in re.findall(r'([0-9A-F]{8})-([0-9A-F]{8})', isl)]
+
+
 def s1_transplant(wanted, at, data=()):
     """S1's functions (tools/port/transplant.py) linked at `at`: their S3 references through the relinked modules'
     maps (in a battle, X007 and X012 hold the addresses X008 and X022 share with them). -> (blob, {source: new})"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'port')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'sh2'))
     import transplant
-    maps = relinked_maps()
+    # (24 Nov 2026) 1ST is relinked too (its functions named from outside keep their addresses, the others move): S1's
+    # code names S3's 1ST through its map like the modules'; an address in an island (data, SGL's hand-written code) stays
+    maps = relinked_maps(RELINKED_BATTLE + ('1ST',))
+    isl = {m: relinked_islands(m) for m in maps}
     bad = []
     def remap(v):
         for m, (lo, hi, end, mv) in maps.items():
             if v in mv: return mv[v]
-            if lo <= v < hi: bad.append(f'{v:08X} ({m})')
+            if lo <= v < hi and not any(s <= v < e for s, e in isl[m]): bad.append(f'{v:08X} ({m})')
         return v
     blob, new, rep = transplant.build(WORK, 'S1', wanted, at, data=data, force=S1_FORCE_COPY, remap=remap)
     if bad: sys.exit(f'transplant at {at:08X}: S3 addresses inside a relinked module\'s code that are no function\'s '
@@ -2711,12 +2723,15 @@ def main():
         folder, flag = DIR_1ST[a.step]
         sync_map(NEW)
         out = os.path.join(BANKS, OPT_OUT, folder)
-        cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
-               '--out', out, '1ST']
+        # (24 Nov 2026) 1ST relinked as `relink` links it (relink_modules.py over the option-off packed build, relaxed
+        # unless BANKS_RELAX=0), not packed: no function kept as the original's code (OPEN_ISSUES O17)
+        cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'relink_modules.py'), 'build', '1ST',
+               '--packed', os.path.join(BANKS, NEWOUT, 'modules'), '--out', out] + (['--relax'] if relax_on() else [])
         clear_stamp(out)                          # (16 Nov 2026: stamped as the other stages; `image` checks it when it
         rc = run(cmd, os.path.join(out, 'build.log'),            # takes this 1ST)
                  {'SCENES_CACHE': CACHE, 'HYBRID_EXTRA_CFLAGS': OPT_FLAGS + ' ' + flag,
                   **({'BUILD_ORIGINALS': SC['standalone']['base']} if 'standalone' in SC else {})})
+        if not rc and not os.path.isfile(os.path.join(out, '1ST.BIN')): rc = 1      # (relink_modules: NOT RELINKED)
         if not rc: stamp(out)
         sys.exit(rc)
     dict(layer=layer, relink=relink, banks=banks, image=image)[a.step](a)

@@ -342,14 +342,54 @@ def no_room(units, plan, cat, layout=None):
     return (' '.join(out) + ' ' + wording.t('msg.build.nothing_turned_off')) if out else None
 
 
-def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None, cflags=''):
-    """rebuilds what the OPTIONS touch: the engine modules (merged over the project's packed ones; returns that folder,
-    decomp_image.py --modules, or None when no module is touched) and the scene files of DISCS ({disc: folder},
-    decomp_image.py --scenes, and {disc: names}). PLAN and CAT (the build's plan and the catalog): a module with no room
-    for the chosen code stops the build naming the optional items to turn off (no_room). CFLAGS: more compiler flags for
-    the modules (the specials block's file id, -DSPEC_BLOCK_FILE=N)"""
+def relink_engine(job, switches, work, cflags=''):
+    """the engine laid out from scratch (24 Nov 2026, OPEN_ISSUES O17): 1ST and the 34 modules linked by
+    tools/decomp/relink_modules.py, as banks_build.py relink links the Standalones' modules: every function where the
+    layout puts it, those another file names by address at their own (or a jump there), no function kept as the
+    original's code. The function list and slots come from the switch-off packed build of the same C (built first into
+    WORK/split: Work/decomp_build/S3/modules_packed is whatever the project last compiled), the code from the C with the
+    build's SWITCHES and CFLAGS, linker relaxation on (the user, round 22). Returns the folder (decomp_image.py --modules:
+    the 35 files and their manifest); a module the layout can't place stops the build"""
+    out, split = os.path.join(work, 'engine'), os.path.join(work, 'split')
+    for d in (out, split):
+        if os.path.isdir(d): shutil.rmtree(d)
+        os.makedirs(d)
+    if job.run([sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
+                '--out', split], cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': ''}):
+        raise Failed(wording.t('msg.build.rebuilding_the_engine_parts_stopped_with'))
+    failed = []
+
+    def on_line(ln):
+        f = re.match(r'(X\w+|1ST): NOT RELINKED: (.*)', ln)
+        if f: failed.append((f.group(1), f.group(2)))
+        elif re.match(r'(X\w+|1ST): \d+ functions linked', ln):
+            job.say(wording.t('msg.build.part_rebuilt', part=ln.split(":")[0]))
+    rc = job.run([sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'relink_modules.py'), 'build', '--relax',
+                  '--packed', split, '--out', out], cwd=app_paths.REPO, on_line=on_line,
+                 env={'HYBRID_EXTRA_CFLAGS': ' '.join(x for x in (sw_flags(switches), cflags) if x)})
+    man = os.path.join(out, 'manifest.json')
+    if rc or failed or not os.path.isfile(man) or len(json.load(open(man))) != len(build_modules_list()):
+        raise Failed(wording.t('msg.build.rebuilding_the_engine_parts_stopped_with'))
+    return out
+
+
+def build_modules_list():
+    """the engine files relink_engine makes (1ST and the modules: tools/decomp/build_modules.py MODULES)"""
+    sys.path.insert(0, app_paths.repo_path('tools', 'decomp'))
+    import build_modules
+    return sorted(build_modules.MODULES)
+
+
+def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None, cflags='', relink=True):
+    """rebuilds what the OPTIONS touch: the engine modules (relink: every one laid out from scratch with the switches,
+    relink_engine(); else (packed) merged over the project's packed ones, or None when no module is touched; the folder
+    is decomp_image.py's --modules) and the scene files of DISCS ({disc: folder}, decomp_image.py --scenes, and {disc:
+    names}). PLAN and CAT (the build's plan and the catalog): a packed module with no room for the chosen code stops the
+    build naming the optional items to turn off (no_room). CFLAGS: more compiler flags for the modules (the specials
+    block's file id, -DSPEC_BLOCK_FILE=N)"""
     mods = switch_modules(switches, discs)
     scenes = build_scene_switches(job, switches, work, discs)
+    if relink: return relink_engine(job, switches, work, cflags), scenes
     if not mods: return None, scenes
     packed = _work('decomp_build', 'S3', 'modules_packed')
     rebuilt, merged = os.path.join(work, 'modules'), os.path.join(work, 'merged')
@@ -441,6 +481,8 @@ def s3_base_run(job, plan, ctx):
         if snd:
             job.say(wording.t('msg.build.building_the_sound_driver_with_count' if len(snd) != 1 else 'msg.build.building_the_sound_driver_with_count_one', count=len(snd)))
             extra += ['--sound-switches', ','.join(snd)]
+    else:                                   # (24 Nov 2026) no switch: the engine laid out from scratch all the same
+        extra += ['--modules', relink_engine(job, [], os.path.join(out_dir, 'build_work', os.path.basename(prefix)))]
 
     added = {}
 
@@ -1122,12 +1164,13 @@ def definitive_run(job, plan, ctx):
 
 
 RECIPES = {
-    's3-base': {'check': s3_base_check, 'run': s3_base_run, 'info': s3_base_info},
+    # (24 Nov 2026: the S3 builds' engine is laid out from scratch too, relink_engine)
+    's3-base': {'check': s3_base_check, 'run': s3_base_run, 'info': s3_base_info, 'layout': 'relinked'},
     # the all-in-one Definitive (23 Nov 2026): S1, S2 and S3 on one disc, each scenario's directory its own
     'definitive': {'check': definitive_check, 'ready': definitive_ready, 'run': definitive_run, 'info': definitive_info,
                    'layout': 'relinked'},
     # Definitive Edition: Scenario Three (its manifest is "planned" until the other changes can be built): the engine switches only
-    'definitive-s3': {'check': definitive_s3_check, 'run': s3_base_run, 'info': s3_base_info},
+    'definitive-s3': {'check': definitive_s3_check, 'run': s3_base_run, 'info': s3_base_info, 'layout': 'relinked'},
     # Definitive Standalone: Scenario One / Two (16 Nov 2026; their manifests are "planned" too): the scenario layer's
     # pipeline, the engine relinked (layout 'relinked': the code space bars' packed estimate doesn't apply, the build
     # checks each part's room). 'ready': what the build needs besides the plan's own checks (the CLI's --force keeps it)

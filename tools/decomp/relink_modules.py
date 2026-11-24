@@ -672,6 +672,41 @@ def check_pins(fixed, pins, place):
         if s2 < e1: raise RelinkError(f'pinned functions or islands overlap: {s1:08X}-{e1:08X} and {s2:08X}-{e2:08X}')
 
 
+# Jump pins (24 Nov 2026, the relayout: OPEN_ISSUES O17). A pinned function whose C can't stay at its address (larger than
+# the bytes up to the next pinned function, island or overwritten part, or needing an alignment its address lacks) keeps
+# only a jump there, as the packed builds' moved functions do (hybrid.pack_stub: `bra; nop` within the bra's reach, else
+# `mov.l @(d,pc),r0; jmp @r0; nop` and the target word, r0 being free at a function's entry; KEEPR0's form pushes it);
+# its code goes wherever the layout puts the unpinned ones, and the module's own calls reach it directly. A jump
+# reserves the long form where those bytes are free, else only the bra's 4 bytes, and the code must then land within
+# the bra's reach. Callers outside the module, the original code that stays and data words still name the pin's
+# address. Only pins that would otherwise stop the relink (RelinkError) become jumps: a module that relinked before is
+# laid out exactly as before. 1ST (89 of its 228 pins on 24 Nov 2026) is what needs it.
+PIN_JUMPS = True
+
+
+def decide_jumps(x, secs, pins, hi, islands, lab):
+    """{section: (pin, bytes reserved for its jump, needs the bra's reach)} for the pins that can't keep their C at their
+    address (PIN_JUMPS); every other pin as layout() places it"""
+    if not PIN_JUMPS: return {}
+    at = sorted(int(n.split('.')[2], 16) for n in secs if int(n.split('.')[2], 16) in pins)
+    isl = sorted((s, e) for s, e, _ in islands)
+    out = {}
+    for i, a in enumerate(at):
+        n = f'.orig.0x{a:08X}'
+        sz, al = secs[n]
+        slot = x.c[a]['slot'] - a
+        nxt = at[i + 1] if i + 1 < len(at) else hi
+        if not a % al and (sz <= slot or (pin_grows(x, a, sz, hi, islands, lab) and a + sz <= nxt)): continue
+        if a % al == 0 and sz > slot and a in SOFT_PINS: continue          # (a fall-through pin: not pinned, layout() says so)
+        stop = min([nxt, hi] + [s for s, e in isl if s >= x.c[a]['slot']])
+        long_ = len(hybrid.stub(a, 0, a in x.marks['KEEPR0']))
+        fits = lambda r: (r <= slot or a + r <= stop) and lab(a, a + r) <= lab(a, x.c[a]['slot'])
+        if fits(long_): out[n] = (a, long_, False)
+        elif fits(4): out[n] = (a, 4, True)
+        else: raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) and has no room for a jump ({slot} bytes)')
+    return out
+
+
 def layout(x, secs, pins, lo, hi, islands):
     """{section: address}: the C functions one after another in the original's order from lo, each at its section's
     alignment, around the islands (fixed bytes) and the pinned functions (at their own addresses). A function goes
@@ -784,11 +819,13 @@ def layout_backfill(x, secs, pins, lo, hi, islands, by_size=False):
     return place
 
 
-def layout_fit(x, secs, pins, lo, hi, islands):
+def layout_fit(x, secs, pins, lo, hi, islands, near=None):
     """{section: address} as layout()'s, but the functions placed biggest first, each into the free part (between
     the islands and the pinned functions) it fits best: for a region cut into many parts by islands, where the
     original's order leaves a gap before each island that the functions after it can't use (1ST: 84 islands, SGL's
-    hand-written code among its C). The same alignment and overwrite rules"""
+    hand-written code among its C). The same alignment and overwrite rules. near ({section: pin}, jump pins with room
+    for a bra only): those go first, each within the bra's reach of its pin"""
+    near = near or {}
     parts = hybrid.pack_parts(x.base, len(x.data))
     lab = lambda a, b: frozenset(w for s, e, w in parts if s < b and a < e)
     fixed = sorted([(s, e) for s, e, _ in islands])
@@ -816,18 +853,22 @@ def layout_fit(x, secs, pins, lo, hi, islands):
                 a0, a1 = max(cur, c0), min(s, c1)
                 if a0 < a1: free.append([a0, a1])
         cur = max(cur, e)
-    for n, (sz, al) in sorted(secs.items(), key=lambda kv: (-kv[1][0], int(kv[0].split('.')[2], 16))):
+    for n, (sz, al) in sorted(secs.items(), key=lambda kv: (kv[0] not in near, -kv[1][0], int(kv[0].split('.')[2], 16))):
         if n in place: continue
         a = int(n.split('.')[2], 16)
         own = lab(a, x.c[a]['slot'])
         best = None
         for g in free:
             p = (g[0] + al - 1) // al * al
+            if n in near:                              # the first place in this part within the bra's reach
+                p = max(p, (near[n] + 4 - 4096 + al - 1) // al * al)
+                if not hybrid.near(near[n], p): continue
             if p + sz > g[1] or not lab(g[0], g[1]) <= own: continue
             k = (g[1] - p - sz, p)
             if best is None or k < best[0]: best = (k, g, p)
         if best is None:
-            raise RelinkError(f'{a:08X} ({sz} bytes) finds no free part: {sum(g[1] - g[0] for g in free)} bytes left in '
+            raise RelinkError(f'{a:08X} ({sz} bytes) finds no free part' + (f' within a bra of its pin' if n in near else '')
+                              + f': {sum(g[1] - g[0] for g in free)} bytes left in '
                               f'{len(free)} parts, the largest {max((g[1] - g[0] for g in free), default=0)}')
         _, g, p = best
         place[n] = p
@@ -918,7 +959,22 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
             import x039_map                            # tools/decomp/x039_map.json (23 Nov 2026)
             hi_lay = min(hi_lay, x039_map.code_limit())
 
+        parts = hybrid.pack_parts(x.base, len(x.data))
+        lab = lambda a, b: frozenset(w for s, e, w in parts if s < b and a < e)
+        jumped = {}                                    # {section: (pin, reserved, bra only)}: decide_jumps, per layout
+
         def arrange(secs):
+            jumped.clear(); jumped.update(decide_jumps(x, secs, pins, hi_lay, islands, lab))
+            if not jumped: return arrange2(secs, pins, islands)
+            pins_j = pins - {a for a, r, nb in jumped.values()}
+            isl_j = sorted(islands + [(a, a + r, 'jump') for a, r, nb in jumped.values()])
+            near = {n: a for n, (a, r, nb) in jumped.items() if nb}
+            place, how = arrange2(secs, pins_j, isl_j)
+            if any(not hybrid.near(a, place[n]) for n, a in near.items()):
+                place, how = layout_fit(x, secs, pins_j, lo, hi_lay, isl_j, near), 'biggest first into the free parts (layout_fit)'
+            return place, how
+
+        def arrange2(secs, pins, islands):
             try:
                 return layout(x, secs, pins, lo, hi_lay, islands), "in the original's order"
             except RelinkError:                        # the order wastes the gaps before the islands: fill them
@@ -1010,6 +1066,16 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 raise RelinkError(f'{n} at {a:08X} overlaps other code or an island')
             used[a - lo:a - lo + sz] = b'\1' * sz
             data[a - x.base:a - x.base + sz] = code[a - vlo:a - vlo + sz]
+        jumps = []                                     # the jump pins: a jump at the pin to where its code went
+        for n, (p, r, nb) in sorted(jumped.items(), key=lambda kv: kv[1][0]):
+            j = hybrid.pack_stub(p, place[n], p in x.marks['KEEPR0'])
+            if len(j) > r: raise RelinkError(f'the jump at {p:08X} needs {len(j)} bytes, {r} reserved')
+            if any(used[p - lo:p - lo + len(j)]) or any(isl_at(b) for b in range(p, p + len(j), 2)):
+                raise RelinkError(f'the jump at {p:08X} overlaps code or an island')
+            used[p - lo:p - lo + len(j)] = b'\1' * len(j)
+            data[p - x.base:p - x.base + len(j)] = j
+            jumps.append((p, place[n], len(j)))
+        jpins = {p for p, t, k in jumps}
         # words outside the new code naming a C function's start: the export stubs and every pointer in data or in
         # the original code that stays (4-aligned); one at 2 mod 4, or naming the middle of a C function, is listed
         fixed, odd, middle = [], [], []
@@ -1043,7 +1109,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         if hole and bytes(data[hole[0] - x.base:hole[0] - x.base + hole[1]]) != b'\x00\x09' * (hole[1] // 2):
             raise RelinkError(f'the hole {hole[0]:08X}+{hole[1]} is not all nops (the banks step writes there)')
         # the original code that stays: a branch of its into a C function (it can't be rewritten)
-        br = [(pc, mn, t) for pc, mn, t, (wh, f) in orig_branches(x) if (new.get(f, f) != f and not (mn == 'falls into' and f in SOFT_PINS)) or wh == 'inside']
+        br = [(pc, mn, t) for pc, mn, t, (wh, f) in orig_branches(x) if (new.get(f, f) != f and f not in jpins and not (mn == 'falls into' and f in SOFT_PINS)) or wh == 'inside']
         if br: raise RelinkError(f'original code that stays branches into C that moves: ' +
                                  ', '.join(f'{pc:08X} {mn} {t:08X}' for pc, mn, t in br[:4]))
         end = max(a + secs[n][0] for n, a in place.items())
@@ -1053,7 +1119,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         out = os.path.join(out_dir, name + '.BIN')
         if not (os.path.exists(out) and open(out, 'rb').read() == bytes(data)):
             open(out, 'wb').write(data)
-        free = (hi - lo) - sum(secs[n][0] for n in place) - sum(e - s for s, e, _ in islands)
+        free = (hi - lo) - sum(secs[n][0] for n in place) - sum(e - s for s, e, _ in islands) - sum(k for p, t, k in jumps)
         dead = sum(1 for s, e, w in islands if w.startswith('original code'))
         moved = sum(1 for o, a in new.items() if o != a)
         head = (f'{name}: {len(place)} functions linked {how} from {lo:08X} (the region {lo:08X}-{hi:08X}, {hi - lo} bytes; '
@@ -1062,6 +1128,8 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 f'{len(islands)} islands kept ({sum(e - s for s, e, _ in islands)} bytes, {dead} of them original code '
                 f'that stays); {sum(1 for f in fixed if f[3])} export stubs and {sum(1 for f in fixed if not f[3])} '
                 f'other words updated; {len(symbolised)} numbers in the C symbolised'
+                + (f'; {len(jumps)} pins reached through a jump at their address ({sum(1 for p, t, k in jumps if k == 4)} '
+                   f'a bra, {sum(k for p, t, k in jumps)} bytes)' if jumps else '')
                 + (f'; {len(first_fixed)} words naming 1ST updated' if game and name != '1ST' else '')
                 + (f'; {len(first_left)} words in the new code still name a moved 1ST function (numbers left?)'
                    if first_left else '')
@@ -1080,6 +1148,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
             for f, ln, v in symbolised: m.write(f'symbolised: {f}:{ln} 0x{v:08X}\n')
             for a, v, w in first_fixed: m.write(f'1ST word at {a:08X}: {v:08X} -> {w:08X}\n')
             for ln in data_at: m.write(ln + '\n')
+            for p, t, k in jumps: m.write(f'jump at {p:08X} ({k} bytes) -> {t:08X}\n')
             for a, v in first_left: m.write(f'in the new code, a word naming 1ST\'s moved {v:08X} at {a:08X}\n')
         print(head, flush=True)
         if verbose:
@@ -1089,6 +1158,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                     free=free, pinned=sorted({p_ for p_ in pins if new.get(p_) == p_}), map=[[o, a, secs[f'.orig.0x{o:08X}'][0]] for o, a in sorted(new.items())],
                     islands=[[s, e] for s, e, w in islands if not w.startswith('hole')], odd=odd, middle=middle,
                     **({'hole': list(hole)} if hole else {}),
+                    **({'jumps': [list(j) for j in jumps]} if jumps else {}),
                     **({'relaxed': True, 'unrelaxed': relaxed[0]} if relaxed else {}))
     finally:
         shutil.rmtree(work, ignore_errors=True)

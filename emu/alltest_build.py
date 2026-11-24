@@ -63,6 +63,8 @@ def main():
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
         snd = sorted(o for o in sw if o.startswith('FIX_SND_') and '=' not in o)
         if snd: extra += ['--sound-switches', ','.join(snd)]
+    else:                       # (24 Nov 2026) the engine laid out from scratch with no switch, as the builder's S3 path
+        extra += ['--modules', recipes.relink_engine(job, [], work)]
     cmd = [sys.executable, '-I', os.path.join(app_paths.REPO, 'tools/builder/run_decomp_image.py'), '--s3-cue', CUE, '--out', prefix] + extra
     print(cmd, flush=True)
     rc = job.run(cmd, cwd=app_paths.REPO)
