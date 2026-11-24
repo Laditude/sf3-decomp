@@ -2,7 +2,7 @@
   "format": 2,
   "id": "tp-reserves-available-in-town",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1",
@@ -10,10 +10,20 @@
     "S3"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "RESERVES_IN_TOWN"
   },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "RESERVES_IN_TOWN"
+  ],
+  "x-type": "Interface",
   "x-reference": {
     "translation_patcher_item": "Reserves Available in Town",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
-  }
+  },
+  "x-built": "24 Nov 2026: engine switch RESERVES_IN_TOWN (decomp/include/options.h). X017, the member list and status pages: out of battle (neither flag 0x22E, which the HQ sets, nor 0x103, battle) x017_member_list (0x06088248, export 0, the field menu's member list), x017_unit_view (0x06088850, export 2) and x017_status_page (0x0608AA88, export 1: its paging and the friendship list) list X002 export 20's mode 0 (the force: the party and its reserve), as at HQ, instead of mode 1 (the active party alone); in battle mode 3 as before. The three lists agree, so a reserve member's status pages turn through the same list the member list showed. Every bank's X017 build (S1's and S2's are this C with their tables). Off: X017 byte-identical, packed, with no switch and with the Definitive preset. Packed with the Definitive preset + the switch: 0 problems. Beetle (Work/tmp/qollight/out/rtest; the scene state sc100_complete_end of Work/runs/scenes, Foothill Indoors with the force of the user's COMPLETE save, entered by the debug scene select, SYNTHETIC entry: 1 member active, 19 in reserve; the packed X017 installed): the field menu's member list lists 1 member (Julian) with the switch off and 20 with it on (the party and the 19 in reserve).",
+  "x-open": "Only the member list (and the status pages it opens) shows the reserve; the field menu's item and magic member lists (X008's, kind 1 out of HQ) are unchanged, as the translation patcher's item had it. Whether those should list the reserve too is the user's call."
 }

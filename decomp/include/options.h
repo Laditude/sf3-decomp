@@ -845,6 +845,15 @@
 #define OPT_S1_HQ_BOOKCASE 0
 #endif
 
+/* X017 0x06088248 (x017_member_list, export 0), 0x06088850 (x017_unit_view, export 2) and 0x0608AA88 (x017_status_page,
+ * export 1): Reserves in town. Out of battle the field menu's member list, the status pages' paging and their friendship
+ * list take X002 export 20's mode 0 (the force: the party and its reserve), as the HQ does under flag 0x22E, instead of
+ * mode 1 (the active party alone); in battle (flag 0x103) mode 3 as before. Every bank's X017 build. Catalog
+ * tp-reserves-available-in-town (Quality of life: on by default) */
+#ifndef OPT_RESERVES_IN_TOWN
+#define OPT_RESERVES_IN_TOWN 0
+#endif
+
 /* The films (the builder's Films section, below Bug fixes; the user, 20 Nov 2026: "we will need to have the FMVs as
  * their own section underneath Bugfixes in the builder, all optional ..., with the opening randomly choosing from any
  * opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played during
