@@ -36,7 +36,7 @@ commit. Newest first. Agents add an entry for any choice another developer would
   can move into) into AI tails above it that TURN_ORDER_STRIP's X039 move freed; (4) PD X1DREAM 0x060603D4 is a TAIL
   (far blocks), as S3's. Each changes the switch-off X005, X012 and X014 builds (functions from original to C, or C
   re-encoded); the ident baseline must be accepted.
-- **23 Nov 2026, job queue slots:** image builds take 9 of the runner's 13 slots instead of 13: at 13 they blocked every
+- **23-24 Nov 2026, job queue slots:** image builds take 7 of the runner's 13 slots (24 Nov 02:00; 9 on 23 Nov, 13 before; the CPU ran at 40-65% with a build and tests at 9): at 13 they blocked every
   test while using about 22% of the 16 CPUs; one build at a time still (they share folders), tests beside it, the 80% CPU
   target still governs. Rules: `Work/runs/agent_rules_2026-11-23.md`.
 - **23 Nov 2026, X039 allocation table:** every placement in X039's free tail goes through `tools/decomp/x039_map.json`
