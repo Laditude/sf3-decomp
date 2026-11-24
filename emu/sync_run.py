@@ -242,7 +242,7 @@ def main():
     left = {}                                                # bank -> its force's members when it was left
     last, since, menu_at, msgs, in_battle, b_start, forced_win = None, 0, None, set(), False, 0, False
     prev = Snap(h, camp)
-    req = None
+    req, last_pic = None, None
     pre = prev                                               # a switch's "before": the last frame the layer was idle (its
     # last scene the running one). X002 writes the next scene's number, then the layer's request reads files for frames
     # before it swaps anything, and a frame can end between the swap and the done bit: the frame before the bit is not it
@@ -335,6 +335,10 @@ def main():
         m = h.r32(MSG)
         moved = m not in msgs or scene() != last
         msgs.add(m)
+        if f % 30 == 0 and getattr(h, 'frame', None):         # a picture that changes (a film, the ending) is not
+            pic = hashlib.sha1(bytes(h.frame[0])).digest()   # stuck: S1's ending film outlasted --stuck, and the
+            if pic != last_pic: moved = True                 # guide's moves during it sent S1 to its title
+            last_pic = pic
         since = 0 if moved else since + 1
         if moved: menu_at = None
         elif not in_battle and menu_at is None and h.read(FIELD_MENU, 1)[0]: menu_at = f
