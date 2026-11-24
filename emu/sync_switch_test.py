@@ -8,11 +8,12 @@ _BANKL.BIN, layer.map); STATE: any state where X002 is resident (the layer is wr
 
 SYNTHETIC throughout, labelled so: the three bank files are the test's (1ST's part read, 0x06012510, answers each with
 a BankFile head, its transitions and shared flags written by banks_build.sync_blocks from the table, the first game-state
-bytes and the new games: S1 38.1 joins 0, S2 46.1 joins 20, S3 43.4 joins 7, 31, 32, 40, 42 with no X033 run); X033 is
-the test's too (1ST's file load, 0x060124F4, answers with its start rows, S1's characters 0-20 or S2's 0-39; its export
-0, 0x06078000, is a stand-in that does what x033.c's does to what the layer keeps: each row's character marked in its
-record, every name, the version word, gold 500, the options, +0x101/+0x102 3, the play time 0, characters 7, 31, 32,
-40 and 42 joined to force 3). Then:
+bytes and the new games: S1 38.1 joins 0, S2 46.1 joins 20, S3 43.4 joins 7, 31, 32, 40, 42); X033 is the test's too
+(1ST's file load, 0x060124F4, answers with its start rows, S1's characters 0-20, S2's 0-39, S3's 0-59; its export 0,
+0x06078000, is a stand-in that does what x033.c's does to what the layer keeps: each row's character marked in its
+record, and noted when that record already had HP (x033_set_class would take it as a promotion: playtest P4), every
+name, the version word, gold 500, the options, +0x101/+0x102 3, the play time 0, characters 7, 31, 32, 40 and 42 joined
+to force 3). Then:
   the Campaign select's Synchronology (X002's new game armed, scene 0x1F4): the cut's new game in S2's bank;
   every switch of the table in order: the bank plays its stretch (its gold, a depot byte and a story flag 0x700 + the
   switch's number written; S1's stretches set the shared flag 0x412), a later switch's move is tried first and must not
@@ -20,7 +21,9 @@ record, every name, the version word, gold 500, the options, +0x101/+0x102 3, th
   loop calls it): the bank, scene and entry must be the next stretch's (its resume point, or its new game's start), the
   controlled force, leader and scenario bytes the bank's, the gold, depot byte and story flags the bank's own, the shared
   flag kept; a first entry's new game: its members in its force, the others' kept, X033's rows only for characters in no
-  force, the game state (version word, options, play time) and the names kept;
+  force, those rows' records cleared before it (no record with HP), every other record kept (a force's members', and a
+  character in no force whose row the bank's X033 has not: its own scenario's start record), the game state (version
+  word, options, play time) and the names kept;
   then a Scenario 2 game from its own new-game portal (after the cut's game): the cut's first switch's move stays a move
   (one scenario: the mode is the portal's, not the last game's).
 Prints PASS or FAIL lines; exit 1 on a failure."""
@@ -38,8 +41,9 @@ BANK_FILE = {b: 0x0F70 + b for b in range(4)}               # the test's bank fi
 X033_FILE = 0x0F7A
 FIRST = {0: (7, 3, 3, 0), 1: (0, 1, 1, 0), 2: (20, 2, 2, 0)}
 NEW_GAME = {1: (38, 1, 500, 0xF310, X033_FILE, [0]), 2: (46, 1, 500, 0xF321, X033_FILE, [20]),
-            0: (43, 4, 500, 0xF331, 0, [7, 31, 32, 40, 42])}
-ROWS = {1: list(range(21)), 2: list(range(31)) + [7] + list(range(32, 40))}   # X033's start rows by bank (S2's: 31 -> 7)
+            0: (43, 4, 500, 0xF331, X033_FILE, [7, 31, 32, 40, 42])}
+ROWS = {1: list(range(21)), 2: list(range(31)) + [7] + list(range(32, 40)), 0: list(range(60))}   # X033's start rows by
+REC_HP = 0x20                                                # bank (S2's: 31 -> 7); a record's HP (the test's marker)
 CHOICE_SYNC = 0x1F4                                          # x002.c BANK_CHOICE_SCENE + 4
 SHARED_TEST = 0x412                                          # S1 sets it, S2 reads it (the table's shared list)
 DUMMY = 0x1E0                                                # a scene number no table has: no switch leaves it
@@ -91,6 +95,7 @@ def main():
     for b in range(4): c.ww(S['bank_file_ids'] + 2 * b, BANK_FILE[b])
     by_id = {BANK_FILE[b]: b for b in files}
     seen = {}                                                # the start rows X033's stand-in got, by bank
+    twice = {}                                               # the rows whose record already had HP, by bank
 
     def load_at(cpu):                                       # a bank file's part, as 1ST would read it
         b = by_id.get(cpu.r[4] & 0xFFFF)
@@ -112,7 +117,10 @@ def main():
         while cpu.rb(p) != 0xFF:
             ids.append(cpu.rb(p)); p += 32
         seen[loading.get('bank')] = ids
-        for k in ids: cpu.wb(CHARS + 0xB0 * k + 0x13, 0x10 * loading.get('bank', 0) + 1)   # the row's level, marked
+        twice[loading.get('bank')] = [k for k in ids if cpu.rb(CHARS + 0xB0 * k + REC_HP)]
+        for k in ids:
+            cpu.wb(CHARS + 0xB0 * k + 0x13, 0x10 * loading.get('bank', 0) + 1)     # the row's level, marked
+            cpu.wb(CHARS + 0xB0 * k + REC_HP, 1)
         for k in range(60): cpu.write_bytes(CHARS + 0xB0 * k, b'XXXXXXXXXXXXXX\0')        # every name
         cpu.wl(g, 0xF331); cpu.wl(g + 12, 500); cpu.wl(g + 4, 0); cpu.wl(g + 8, 0)
         cpu.wb(g + 0x101, 3); cpu.wb(g + 0x102, 3); cpu.wb(g + 0x100, 7); cpu.wb(g + 0xFC, 2); cpu.wb(g + 0xF5, 12)
@@ -145,10 +153,13 @@ def main():
         c.ww(gs + 0x10, sc); c.ww(gs + 0x12, en)
         return call('bank_scene_request')
 
-    # power-on, then the Campaign select's Synchronology: X002's new game (S3's X033 has run: a clean slate here)
+    # power-on, then the Campaign select's Synchronology: X002's new game in S3's room (S3's X033 has run: every record
+    # has HP)
     call('bank_reset')
     c.write_bytes(FLAGS, bytes(0x200)); c.write_bytes(DEPOT, bytes(256))
-    for k in range(60): c.write_bytes(CHARS + 0xB0 * k, b'Name%02d\0' % k + bytes(8)); c.wb(CHARS + 0xB0 * k + 0x13, 0)
+    for k in range(60):
+        c.write_bytes(CHARS + 0xB0 * k, b'Name%02d\0' % k + bytes(8)); c.wb(CHARS + 0xB0 * k + 0x13, 0)
+        c.wb(CHARS + 0xB0 * k + REC_HP, 1)
     c.wb(gs + 0xFC, 5); c.wl(FRAMES, 123456)
     call('bank_new_game_arm')
     request(CHOICE_SYNC, 4)
@@ -158,6 +169,7 @@ def main():
     check('S2\'s force: Medion (20) alone', [k for k in range(60) if nib(k)], [20])
     check('S2\'s game-state bytes', game(), FIRST[2][:3])
     check('S2\'s X033 rows (all, a new game)', seen.get(2), ROWS[2])
+    check('S2\'s X033 on cleared records (none with HP)', twice.get(2), [])
     names_ok = all(c.read_bytes(CHARS + 0xB0 * k, 7) == b'Name%02d\0' % k for k in range(60))
     check('the names kept through X033', names_ok, True)
     check('the cut\'s new game: X033\'s game state (its options, play time 0)', (c.rb(gs + 0xFC), c.rl(FRAMES)), (2, 0))
@@ -186,6 +198,8 @@ def main():
                   bank(), b)
         # the switch's own move: its scene, then its target
         to = sw['to'] if sw['to'] != 'any' else sw['from'] + 1
+        in_force = {j for j in range(60) if nib(j) & 7}
+        marks = {j: c.rb(CHARS + 0xB0 * j + 0x13) for j in range(60)}
         request(DUMMY, 1)
         request(sw['from'], 1)
         en = 3
@@ -210,16 +224,16 @@ def main():
         if new:
             sc_, en_, gold, ver, x33, joins = NEW_GAME[into]
             check(what + ': its members in its force', [nib(j) & 7 for j in joins], [FIRST[into][2]] * len(joins))
-            check(what + ': Medion still in his force', nib(20) & 7, 2)
+            check(what + ': the forces\' members still in them', {j for j in in_force if nib(j) & 7} == in_force, True)
             check(what + ': the version word kept (the cut\'s)', c.rl(gs), NEW_GAME[2][3])
             check(what + ': the options and play time kept', (c.rb(gs + 0xFC), c.rl(FRAMES)), (5, 123456))
             check(what + ': the names kept', all(c.read_bytes(CHARS + 0xB0 * j, 7) == b'Name%02d\0' % j for j in range(60)), True)
-            if x33:
-                rows = [r for r in ROWS[into] if r not in (20,)]            # Medion (in force 2) left out
-                check(what + ': X033\'s rows only for characters in no force', seen.get(into), rows)
-                check(what + ': Medion\'s record kept (S2\'s row)', c.rb(CHARS + 0xB0 * 20 + 0x13), 0x21)
-            else:
-                check(what + ': no X033 run', into in seen, False)
+            rows = [r for r in ROWS[into] if r not in in_force]            # the forces' members left out
+            check(what + ': X033\'s rows only for characters in no force', seen.get(into), rows)
+            check(what + ': those rows\' records cleared first (none with HP)', twice.get(into), [])
+            kept = {j: c.rb(CHARS + 0xB0 * j + 0x13) for j in range(60) if j not in rows}
+            check(what + f': every other record kept ({len(kept)}: the forces\' and the rowless)', kept,
+                  {j: marks[j] for j in kept})
     # a Scenario 2 game from the Campaign select (its own portal, after the cut's game): one scenario, no switch
     call('bank_new_game_arm')
     request(0x1F2, 4)

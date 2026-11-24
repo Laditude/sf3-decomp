@@ -34,7 +34,8 @@ import crash_handlers                                       # noqa: E402
 GSP, TABLE, FLAGS, MSG = 0x0602A054, 0x06030260, 0x06030FA0, 0x06023B04
 CHARS, MONS, FIELD_MENU, FIELD = 0x06033BE0, 0x0602BAA0, 0x060304BB, 0x0602A06C
 CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)]
-CAMPSEL_ACT_SYNC = 0x14
+CAMPSEL_ACT_SYNC = 0x30                                      # campsel.h: the list's Synchronology (main's value)
+SYNC_DOWNS = 7                                               # the cursor starts on Scenario 1: seven DOWNs wrap to the top
 FORCE = {0: 3, 1: 1, 2: 2}                                   # each bank's force (its file's first entry)
 FIRST = {0: (7, 3, 3), 1: (0, 1, 1), 2: (20, 2, 2)}          # its first leader, scenario, force
 NEW_GAME_JOINS = {0: (7, 31, 32, 40, 42), 1: (0,), 2: (20,)}
@@ -202,7 +203,7 @@ def main():
             say(f'# hotfix (SYNTHETIC): {hx} written at {int(ad, 16):08X}')
         if a.ghost_slots: ghosts()
     else:
-        nav = CampselNav(a.mechanics or 0)                   # the cursor starts on the first open bank entry: the top
+        nav = CampselNav(a.mechanics if a.mechanics is not None else SYNC_DOWNS)   # (from the first open bank entry)
         want_mode, want_bank = (0, {0: 1, 1: 2, 2: 0}[a.mechanics]) if a.mechanics is not None else (1, table["start"]["bank"])
         choice = 0x10 + want_bank if a.mechanics is not None else CAMPSEL_ACT_SYNC
         started, bypassed = None, None
