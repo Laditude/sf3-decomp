@@ -338,8 +338,8 @@ def _texture_words(first, texs):
 def s1_hq_map(s1, s3, bestiary=True):
     """S1's HQ map (S1 the port's HONJIN.MPD, in S3's layout; S3 the S3 disc's S3HONJ.MPD) with S3's bookcase in place
     of the two crates (the block note above) -> (bytes, report lines). bestiary False (the Scenario 1 HQ bookcase alone,
-    switch S1_HQ_BOOKCASE, 24 Nov 2026): S3's bookcase as S3 has it (its back not showing the front's books) and the two
-    cells left as S1 has them (no event: X008 finds nothing there, as at the crates)"""
+    switch S1_HQ_BOOKCASE, 24 Nov 2026): S3's bookcase as S3 has it (its back not showing the front's books); the two
+    cells HQB_CELL in both (since 24 Nov 2026 evening: X008 opens S3's records from the front)"""
     sys.path.insert(0, os.path.join(REPO, 'tools', 'mpd')); sys.path.insert(0, os.path.join(REPO, 'tools', 'port'))
     import mpd_edit, wlzss
     B, u32 = MPD_BASE, lambda d, o: struct.unpack_from('>I', d, o)[0]
@@ -375,12 +375,10 @@ def s1_hq_map(s1, s3, bestiary=True):
     s5 = mpd_edit.read_chunk5(d)
     busy = [(cx, cz, s5[0x6000 + cz * 64 + cx]) for cx, cz in S1_HQ_CELLS if s5[0x6000 + cz * 64 + cx]]
     if busy: sys.exit(f'HONJIN.MPD: the bookcase\'s cells hold events already: {busy}')
-    # the cells (the Bestiary's way in; the bookcase alone leaves them as they are)
-    if bestiary:
-        d, notes = mpd_edit.apply(d, {'events': {f'{cx},{cz}': HQB_CELL for cx, cz in S1_HQ_CELLS}})
-        rep.append('cells %s: event 0x%02X' % (' '.join('(%d, %d)' % c for c in S1_HQ_CELLS), HQB_CELL))
-    else:
-        rep.append('cells %s: no event (the bookcase alone)' % ' '.join('(%d, %d)' % c for c in S1_HQ_CELLS))
+    # the cells: the Bestiary's and S3's records' way in (24 Nov 2026: the bookcase alone too, X008 opens the records
+    # from the front: hq_bestiary.h HQB_RECORDS)
+    d, notes = mpd_edit.apply(d, {'events': {f'{cx},{cz}': HQB_CELL for cx, cz in S1_HQ_CELLS}})
+    rep.append('cells %s: event 0x%02X' % (' '.join('(%d, %d)' % c for c in S1_HQ_CELLS), HQB_CELL))
     # the textures: S3's 30-32 after S1's in chunk 7
     def tex_chunk(m, k):
         o, s = mpd_edit.chunk(m, k)

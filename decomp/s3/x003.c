@@ -7,6 +7,7 @@
  * it doesn't); 14 don't fit their slots and are linked in the overflow area (0x02706800), a jump left in the slot. */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "text_icons.h"    /* TI_COLOURS (colours 17, 18), TI_ICONS (the icon codes) */
 #if OPT_FIRST_PERSON
 #include "first_person.h"  /* the indoor and night battles (x003_fp_kind) */
 #define x006_fp_ceiling CALLF(0x06047330, s32, (u8 *))   /* X006 HELPER: the kind, an indoor ceiling */
@@ -657,6 +658,50 @@ ORIG(0x06038970) s32 x003_char(u8 *win, s32 code, s32 x, s32 y)
     if (!e)
         return -1;
     slot = (u16)(((u32)e - POOL) / 48 * 16 + MEMS16(0x0603C60C));
+#if TI_COLOURS
+    /* colours 17 and 18 (text_icons.h) made as they are used: their LUT rows (RAM and VDP1) and CRAM entries, which
+     * the original leaves unset (x003_cells_init and x003_graphics_load stay the original's code in packed builds) */
+    w = colour & ~TI_LOCK;
+    if ((u32)(w - TI_TEAL) <= TI_PURPLE - TI_TEAL) {
+        src = (u16 *)(TI_LUT_TABLE + w * 32);
+        dst = (u16 *)TI_LUT_VRAM(w);
+        x003_cell5(src, w);
+        for (i = 0; i <= 4; i++)
+            dst[i] = src[i];
+        MEM16(0x25F00000 + w * 2) = w == TI_TEAL ? TI_TEAL_RGB : TI_PURPLE_RGB;
+    }
+#endif
+#if TI_ICONS
+    /* an icon code with the bank's icon block (text_icons.h): its LUT rows into the table and VDP1, its 16 x 16
+     * texture through the glyph buffer (the SCU's DMA does not read work RAM-L), drawn 2 higher than a glyph */
+    if (ICON_IS(code) && ICON_BANK_HAS()) {
+        u8 *b = ICON_BLOCK;
+        u32 k = code - ICON_CODE0, r = b[8 + k], n = b[5];
+        if (k >= b[4] || r >= n || n > ICON_ROWS) {
+            x003_elem_free(e);
+            return ICON_W;
+        }
+        for (i = 0; i < (s32)n * 16; i++) {
+            MEM16(TI_LUT_TABLE + ICON_ROW0 * 32 + i * 2) = MEM16(b + 16 + i * 2);
+            MEM16(TI_LUT_VRAM(ICON_ROW0) + i * 2) = MEM16(b + 16 + i * 2);
+        }
+        for (i = 0; i < 32; i++)
+            MEM32(0x0603B634 + i * 4) = MEM32(b + 16 + n * 32 + k * 128 + i * 4);
+        MEM16(e + 8) = x + size / 2 - 2;
+        MEM16(e + 10) = y + size / 2 - 2;
+        MEM32(e + 12) = size * 0x1000;
+        MEM16(e + 16) = 2;
+        MEM16(e + 20) = 0x808;
+        MEM16(e + 22) = MEM16(0x0603C640) + (ICON_ROW0 + r) * 4;
+        MEM16(e + 26) = 0x20E;
+        MEM16(e + 24) = slot;
+        MEM16(e + 44) = 0;
+        MEM16(e + 46) = st;
+        s1st_dma_copy(0x25C00000 + slot * 8, 0x0603B634, 0x80);
+        x003_elem_attach(win, e, 1);
+        return ICON_W;
+    }
+#endif
     if (code > 255) {
         src = (u16 *)(MEM32(0x0020000C) + (code - 0x100) * 24);
         w = 14;
@@ -886,8 +931,16 @@ ORIG(0x06038F88) NO_BIT_TESTS void x003_print_codes(s16 *codes, u8 *win, s32 x, 
             y += 16;
         } else if (c == 7)
             x003_style_reset();
+#if TI_COLOURS
+        else if (c == 8) {                      /* (text_icons.h TI_LOCK: a colour kept over the codes' own) */
+            if (!(MEM32(0x0603C614) & TI_LOCK))
+                MEM32(0x0603C614) = *codes;
+            codes++;
+        }
+#else
         else if (c == 8)
             MEM32(0x0603C614) = *codes++;
+#endif
         else if (c == 9)
             MEM32(0x0603C648) = *codes++;
         else if (c == 10)
@@ -1306,7 +1359,11 @@ ORIG(0x06039608) void x003_measure(s32 idx, s32 *w, s32 *h)
         if ((u16)(c - 0xDE) <= 1)
             line = (s16)(line + 1);
         else {
+#if TI_ICONS
+            k = ICON_IS(c) && ICON_BANK_HAS() ? ICON_W : c > 255 ? 14 : MEMS16(MEM32(0x00200000) + (c - 32) * 26);
+#else
             k = c > 255 ? 14 : MEMS16(MEM32(0x00200000) + (c - 32) * 26);
+#endif
             if (st & 1)
                 k++;
             if (!fixed)
