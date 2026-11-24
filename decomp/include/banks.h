@@ -615,7 +615,6 @@ typedef struct {
 #define BANKSYM_bank_extra_monster  0
 #define BANKSYM_bank_sheet_members 0
 #define BANKSYM_bank_key_record     0
-#define BANKSYM_bank_place          0
 #endif
 #if !defined(BANKS_SELF)
 /* the engine's calls (modules): the layer's functions at their link addresses, each called only once the layer is
@@ -638,8 +637,6 @@ typedef struct {
 #define bank_extra_monster  ((s32 (*)(s32))BANKSYM_bank_extra_monster)
 #define bank_sheet_members  ((s32 (*)(s32, s16 *))BANKSYM_bank_sheet_members)
 #define bank_key_record     ((u8 *(*)(s32))BANKSYM_bank_key_record)
-/* (24 Nov 2026, SAVE_UNIFIED's place names: save_unified.h su_place) */
-#define bank_place          ((s32 (*)(u32, u8 *, u8 *))BANKSYM_bank_place)
 #endif
 
 #if OPT_SCENARIO_BANKS && defined(BANKS_SELF)
@@ -669,13 +666,6 @@ const u8 *bank_sound_pairs(void);
 s32 bank_extra_monster(s32 k);
 s32 bank_sheet_members(s32 mode, s16 *list);
 u8 *bank_key_record(s32 id);
-/* the active bank's place name of scene ROW (24 Nov 2026; SAVE_UNIFIED's file menu, save_unified.h su_place): from its
- * bank file's place-name block (BankFile.places_at, not resident: {u16 count, u16 offset per row from the block, 0 none},
- * then 0-ended ASCII names; the block on a sector boundary, the file padded for a two-sector read anywhere in it), read
- * into SCRATCH (4 KB), the name into OUT (BANK_PLACE_BYTES with its 0); its length, 0 when the bank has none (the S3
- * bank: S3's text names its scenes) */
-#define BANK_PLACE_BYTES    24
-s32 bank_place(u32 row, u8 *out, u8 *scratch);
 /* the state (resident; banks.c) */
 extern BankCampaign bank_campaign;
 

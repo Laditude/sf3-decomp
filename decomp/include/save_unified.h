@@ -114,6 +114,9 @@
 #define SU_X033_FROM    0x1000                          /* read from here (a sector): the class rows at +0x30 */
 #define SU_X033_ROWS    (0x06079030 - 0x06078000 - SU_X033_FROM)   /* X033's CLASS_ROWS: 123-byte rows, 0xFF ends */
 #define SU_X033_BYTES   (0x0607D4E6 - 0x06078000 - SU_X033_FROM)   /* to START_FORCE (not needed: sex is kept) */
+#define SU_X033_PLACES  0x6000                          /* S1's and S2's X033 builds: their place-name block (on a sector,
+                                                           banks_build.py place_block: 'PLC1', u16 count, u16 offsets) */
+#define SU_PLACE_MAGIC  0x504C4331                      /* 'PLC1' */
 
 #define SU_X002_SAVE    CALLF(0x0602A168, s32, (u8 *))  /* X002 export 30: the game into the buffer, S3's layout */
 #define SU_X002_LOAD    CALLF(0x0602A174, s32, (u8 *))  /* export 31: the buffer (S3's layout) into the game */
@@ -310,9 +313,9 @@ static inline __attribute__((always_inline)) void su_place_out_body(u32 w, const
 }
 
 /* su_place: the save's scene's place name at SU_PLACE_AT (24 Nov 2026; round 19: "each scenarios own place names must
- * show correctly"): the active bank's own (the scenario layer's bank_place: S1's and S2's from their bank file's
- * place-name block, the translated discs' text S1 0x593 + row, S2 0x1E5 + row), else the text's (BANK_PLACE_MSG +
- * scene: S3's 0x20A, the PD Standalone's 0x20B; every text bank holds S3's), as ASCII */
+ * show correctly"): in S1's and S2's banks their own (the block their X033 build carries: the translated discs' text S1
+ * 0x593 + row, S2 0x1E5 + row), else the text's (BANK_PLACE_MSG + scene: S3's 0x20A, the PD Standalone's 0x20B; every
+ * text bank holds S3's), as ASCII */
 static inline __attribute__((always_inline)) void su_place_body(u8 *buf)
 {
     u8 *p = buf + SU_PLACE_AT;
@@ -320,8 +323,22 @@ static inline __attribute__((always_inline)) void su_place_body(u8 *buf)
     s32 k, row = MEMS16(buf + 12 + 0x10);
     SU_MEMSET(p, 0, SU_PLACE);
 #if OPT_SCENARIO_BANKS
-    if (BANK_LAYER_READY && bank_place(row, p, buf + SU_PLACE_SCRATCH))
+    u8 *t = buf + SU_PLACE_SCRATCH;
+    u32 off;
+    if (BANK_LAYER_READY && (u32)(BANK_ACTIVE - 1) <= 1) {
+        /* S1's or S2's bank: the place-name block its X033 build carries (file 0x1DF through the bank's swap;
+         * banks_build.py place_block): the table's sector, then the name's two */
+        SU_LOAD_AT(SU_X033, (u32)t, SU_X033_PLACES, 2048);
+        if (MEM32(t) == SU_PLACE_MAGIC && (u32)row < MEM16(t + 4) && (off = MEM16(t + 6 + 2 * row))) {
+            if (off + SU_PLACE > 2048) {
+                SU_LOAD_AT(SU_X033, (u32)t, SU_X033_PLACES + (off & ~2047), 4096);
+                off &= 2047;
+            }
+            for (k = 0; k < SU_PLACE - 1 && t[off + k]; k++)
+                p[k] = t[off + k];
+        }
         return;
+    }
 #endif
     SU_DECODE(BANK_PLACE_MSG + row, txt);
     for (k = 0; k < SU_PLACE - 1 && txt[k]; k++)

@@ -818,28 +818,6 @@ void bank_new_game(u32 b, u32 mode, u32 other)
     bank_last = 0xFFFFFFFF;
 }
 
-s32 bank_place(u32 row, u8 *out, u8 *scratch)
-{
-    const BankFile *f = bank_block;
-    u32 id = bank_file_ids[bank_campaign.bank], at, off, n = 0;
-    out[0] = 0;
-    if (!f || !id || !(at = f->places_at))
-        return 0;
-    bank_directory(0);                                       /* (bank files are in the root) */
-    s1st_load_at(id, (u32)scratch, at, 2048);
-    if (row < *(const u16 *)scratch && (off = ((const u16 *)scratch)[1 + row])) {
-        if (off + BANK_PLACE_BYTES > 2048) {                 /* the name past the first sector: its two sectors */
-            s1st_load_at(id, (u32)scratch, at + (off & ~2047), 4096);
-            off &= 2047;
-        }
-        for (; n < BANK_PLACE_BYTES - 1 && scratch[off + n]; n++)
-            out[n] = scratch[off + n];
-    }
-    out[n] = 0;
-    bank_directory(f->dir);
-    return n;
-}
-
 void bank_before_save(void)
 {
     store_out(bank_campaign.live);

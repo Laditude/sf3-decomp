@@ -650,8 +650,7 @@ STUBS = ['bank_reset', 'bank_scene_request', 'bank_new_game_arm', 'bank_before_s
          'bank_s1_numbering', 'bank_s1_leave_out', 'bank_s1_left_out',
          'bank_s1_complete_save',                     # 12 Nov 2026: S1's ending's COMPLETE save (link_s1)
          'bank_sound_pairs', 'bank_extra_monster', 'bank_sheet_members', 'bank_key_record',   # X007's battle reads
-         'bank_cd_stall',                             # 1ST's load job while its queue is paused (the stall watch)
-         'bank_place']                                # 24 Nov 2026: a scene's place name (SAVE_UNIFIED's file menu)
+         'bank_cd_stall']                             # 1ST's load job while its queue is paused (the stall watch)
 RETIRED = {'bank_cd_stall',                           # 12 Nov 2026: 1ST's FIX_CD_STALL does it (216 bytes freed)
            'bank_s1_complete_save'}                   # 12 Nov 2026 (evening): S1's X1DREAM calls X032 slot 9 itself again
                                                       # (the port's SF3X patch, scene API 9, which it replaced, is gone)
@@ -1482,10 +1481,14 @@ def pad_to(n):
     return max((n + 2047) & ~2047, BUFFER_BYTES)
 
 
+X033_PLACES = 0x6000                              # save_unified.h SU_X033_PLACES
+
+
 def place_block(bd, off):
-    """the bank file's place-name block (banks.h bank_place) from the port's bank data's (version 11: {u16 count, u16
-    offset per row from the block, 0 none}, then 0-ended big-endian code strings): the same table, the names as ASCII
-    (each code's low byte; the translated discs' place names are ASCII), BANK_PLACE_BYTES - 1 characters at most"""
+    """the place-name block of a bank's X033 build (save_unified.h su_place) from the port's bank data's (version 11:
+    {u16 count, u16 offset per row from the block, 0 none}, then 0-ended big-endian code strings): 'PLC1', the same table
+    (its offsets from the new block), the names as ASCII (each code's low byte; the translated discs' place names are
+    ASCII), 23 characters at most"""
     n = struct.unpack_from('>H', bd, off)[0]
     table, names = [], b''
     for k in range(n):
@@ -1497,9 +1500,9 @@ def place_block(bd, off):
             c = struct.unpack_from('>H', bd, off + o + 2 * len(s))[0]
             if not c: break
             s += bytes([c & 0xFF if 0x20 <= c & 0xFF < 0x7F else 0x3F])
-        table.append(2 + 2 * n + len(names))
+        table.append(6 + 2 * n + len(names))
         names += s + b'\0'
-    return struct.pack(f'>H{n}H', n, *table) + names
+    return b'PLC1' + struct.pack(f'>H{n}H', n, *table) + names
 
 
 def bank_head(bank, source, first, resident, n_rows, n_transitions, n_portals, n_swaps, n_shared=0, dir=0, **at):
@@ -1545,6 +1548,19 @@ def banks(a):
     room = next(k for k in range(0, 60 * 32 + 1, 32) if old[k] == 0xFF)
     if len(rows33) > room: sys.exit(f'S1\'s {len(rows33) // 32} start rows don\'t fit X033\'s {room // 32}')
     x33[at:at + len(rows33) + 1] = rows33 + b'\xFF'
+    # (24 Nov 2026, SAVE_UNIFIED's place names: save_unified.h su_place) the scenario's place-name block after X033's
+    # code and data, at X033_PLACES (on a sector): {'PLC1', u16 count, u16 offset per row from the block (0 none)}, then
+    # 0-ended ASCII names (the port's bank data's, message places + row of the translated disc: S1 0x593, S2 0x1E5); a
+    # save reads it through X033's swap (file 0x1DF is the bank's build); padded so a two-sector read of any name stays in
+    # the file. X033's load at a new game takes the block too: it stays inside the 0x06078000 overlay's 32 KB
+    if 'SAVE_UNIFIED' in on_switches():
+        plc = place_block(bd, offs['places'])
+        if len(x33) > X033_PLACES: sys.exit(f'X033\'s build is {len(x33)} bytes: past its place-name block at {X033_PLACES:#x}')
+        x33 += bytes(X033_PLACES - len(x33)) + plc
+        x33 += bytes(-len(x33) % 2048 + 2048)
+        if len(x33) > 0x8000: sys.exit(f'X033 with its place names is {len(x33)} bytes: past the overlay\'s 32 KB')
+        rep.append(f'{SCEN} place names in its X033: {sum(1 for k in range(struct.unpack_from(">H", plc, 4)[0]) if struct.unpack_from(">H", plc, 6 + 2 * k)[0])} '
+                   f'of {struct.unpack_from(">H", plc, 4)[0]} rows, {len(plc)} bytes at {X033_PLACES:#x}')
     open(os.path.join(OUT_BANKS, SC['pre'] + 'X033.BIN'), 'wb').write(x33)
     x22 = bytearray(open(module_of('X022.BIN'), 'rb').read())
     s3x22 = open(os.path.join(WORK, 'S3', 'X022.BIN'), 'rb').read()
@@ -1690,25 +1706,12 @@ def banks(a):
                      dir=ALL_DIR[SCEN] if ALL else 0, rows=at_['rows'], map=at_['map'],
                      swaps=at_['swaps'], fronts=at_['fronts'], npc=at_['npc'], lead=at_['lead'], ng=at_['ng'],
                      act=at_['act'], portals=at_['portals'])
-    # (24 Nov 2026, SAVE_UNIFIED's file menu: save_unified.h su_place, banks.c bank_place) the place names, not resident:
-    # on the sector after the new game, {u16 count, u16 offset per row from the block (0 none)}, then 0-ended ASCII names
-    # (the port's bank data's block, message places + row of the translated disc: S1 0x593, S2 0x1E5), the file padded
-    # so that bank_place's two-sector read of any name stays inside it
-    plc = place_block(bd, offs['places'])
-    at_['places'] = -(-(at_['ng'] + len(newg)) // 2048) * 2048
-    head = bank_head(SC['bank'], SC['bank'], SC['first'], resident, len(bank['rows']), 0, len(ptl) // 8, len(sw),
-                     dir=ALL_DIR[SCEN] if ALL else 0, rows=at_['rows'], map=at_['map'],
-                     swaps=at_['swaps'], fronts=at_['fronts'], npc=at_['npc'], lead=at_['lead'], ng=at_['ng'],
-                     act=at_['act'], portals=at_['portals'], places=at_['places'])
     f = bytearray(head)
     for n, b in blocks:
         f += bytes(at_[n] - len(f)) + b
     f += bytes(at_['ng'] - len(f)) + newg
-    f += bytes(at_['places'] - len(f)) + plc
-    f += bytes(max(pad_to(len(f)), at_['places'] + (-(-len(plc) // 2048) + 1) * 2048) - len(f))
+    f += bytes(pad_to(len(f)) - len(f))
     open(os.path.join(OUT_BANKS, f'_BANK{SC["bank"]}.BIN'), 'wb').write(f)
-    rep.append(f'{SCEN} place names: {sum(1 for k in range(struct.unpack_from(">H", plc)[0]) if struct.unpack_from(">H", plc, 2 + 2 * k)[0])} '
-               f'of {struct.unpack_from(">H", plc)[0]} rows, {len(plc)} bytes at {at_["places"]:#x}')
     rep.append(f'{SCEN} bank file: {len(f)} bytes, resident {resident} (head {HEAD}, ' + ', '.join(f'{n} {len(b)}' for n, b in blocks)
                + f'); new game: scene {sc} entry {en}, joins {joins}, gold {gold}, version {ver:#x}, X033 file '
                  f'{s3["X033.BIN"]}; swaps ' + ', '.join(f'{a} -> {b}' for a, b in sw))

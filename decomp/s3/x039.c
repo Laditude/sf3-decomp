@@ -250,7 +250,7 @@
  * su_save and su_load by address (X039 is resident wherever X032 runs). HELPERs in the dead tails of pcm_feed_a's slot
  * (0x060C113C, 1,444 bytes, its C about 736) and pcm_channel_open's (0x060C2B9C, 1,164, its C about 532) */
 #define SU_HELPERS
-#include "banks.h"         /* the scenario layer's bank_place, BANK_PLACE_MSG (su_place) */
+#include "banks.h"         /* BANK_ACTIVE, BANK_PLACE_MSG (su_place) */
 #include "save_unified.h"
 
 HELPER(0x060C141C)
