@@ -33,9 +33,8 @@ W, H = 160, 52                                  # a banner
 E = [(v << 3) | (v >> 2) for v in range(32)]    # a 5-bit level as 8 bits (the mockups' and the extractors' rule)
 # the halved title screens' first rows (make_campaign7 ROW0_7)
 LOGO_ROWS = {'scenario1': ('S1', 7), 'scenario2': ('S2', 9), 'scenario3': ('S3', 9), 'challenge': ('PD', 3)}
-# the developer's copy of the user's art (x5lib.PROJECT: the project folder, as the reference discs'); absent on a player's
-# machine, where the entry shows its name
-SYNC_ART = os.path.join(x5lib.PROJECT, 'Work', 'reference', 'user_art', 'campsel_synchronology.png')
+# (24 Nov 2026) the user's art, in the repository: assets/user_art/ (README there); every player's build shows it
+SYNC_ART = os.path.join(ROOT, 'assets', 'user_art', 'campsel_synchronology.png')
 
 # ---- the Premium Disc's Mode Select boxes (round 2, mockups_2026-11-15b/scripts/pd_backdrop.py measured them on the PD's
 # MODESEL.SPR: a 1-px outline round a tinted copy of the backdrop, inside = k x backdrop + a colour running across the
@@ -203,9 +202,17 @@ def from_png(path):
     return [[tuple(px[y * w + x][c] >> 3 for c in range(3)) for x in range(W)] for y in range(H)]
 
 
+# (the user, 24 Nov 2026, DECISIONS round 28 "2 compensate yes"; OPEN_ISSUES O23) the engine's VDP2 colour calculation shows
+# every RGB sprite at 31/32: a level v is on the screen as (v << 3) * 31 >> 5. The file's levels are raised so that the
+# screen shows the mockup's colour E[v] as nearly as 5 bits allow: the level whose dimmed value is nearest (the top levels
+# cannot reach: 31 shows 240, the mockup's 255)
+DIM = lambda v: (v << 3) * 31 >> 5
+COMP = [min(range(32), key=lambda u: abs(DIM(u) - E[v])) for v in range(32)]
+
+
 def words(rows):
-    """a banner as the Saturn's RGB words (bit 15 set, blue high), big-endian"""
-    return b''.join(struct.pack('>H', 0x8000 | b << 10 | g << 5 | r) for row in rows for r, g, b in row)
+    """a banner as the Saturn's RGB words (bit 15 set, blue high), big-endian, each level compensated for the 31/32"""
+    return b''.join(struct.pack('>H', 0x8000 | COMP[b] << 10 | COMP[g] << 5 | COMP[r]) for row in rows for r, g, b in row)
 
 
 def banners(sync_art=SYNC_ART, report=None):
