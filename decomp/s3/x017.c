@@ -1547,8 +1547,8 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
 
 #if OPT_RESISTANCE_ICONS
 /* OPT_RESISTANCE_ICONS (options.h): the resistances as a row of icons (text_icons.h codes, the bank's icon block) and
- * their values below, eight columns of 27 from x 4: Fire, Ice, Spark, Wind (+0x8E-+0x91), Earth (+0x8D: no icon yet,
- * "Erth"), Light, Dark (+0x92, +0x93), the eighth free; the icon and its value centred in the column. A
+ * their values below, eight columns of 27 from x 4: Fire, Ice, Spark, Wind (+0x8E-+0x91), Earth (+0x8D: its icon when the bank has
+ * one, else "Erth"), Light, Dark (+0x92, +0x93), the eighth free; the icon and its value centred in the column. A
  * HELPER in x017_status_page's dead tail (its C ends at 0x0608B40C; page_magic's slot has no room for it) */
 HELPER(0x0608B440)
 __attribute__((optimize("no-jump-tables", "no-tree-switch-conversion")))

@@ -14,7 +14,7 @@
  * text bank's icon block when the bank has one: its kanji table (*0x0020000C; the translated banks have no kanji)
  * starting with ICON_MAGIC, written by the build's text step (tools/text/item_text.py icon_block: Scenario 1's six
  * status-window element icons from the player's S1 disc, S3's Curse status icon). The block: +0 ICON_MAGIC, +4 the
- * icon count, +5 the LUT rows (at most ICON_ROWS), +8 each icon's row (8 bytes), +16 the rows (16 entries of 0x2000 |
+ * icon count, +5 the LUT rows (at most ICON_ROWS), +6 the added colours (ICON_EXTRA: pairs written to colour RAM when an icon is drawn), +8 each icon's row (8 bytes), +16 the rows (16 entries of 0x2000 |
  * CRAM index each), then each icon (128 bytes). The rows go to X003's table rows ICON_ROW0.. and to VDP1 with each icon
  * drawn. A bank without the block (the Japanese text, a build without the step) never holds the codes; X017's
  * resistance row (OPT_RESISTANCE_ICONS) keeps the original's words then. The set is meant to be shared: the item
@@ -47,6 +47,7 @@
 #define ICON_W              16                      /* the advance (x003_char, x003_measure) */
 #define ICON_BLOCK          ((u8 *)MEM32(0x0020000C))
 #define ICON_BANK_HAS()     (MEM32(MEM32(0x0020000C)) == ICON_MAGIC)
+#define ICON_EXTRA(b)       ((b) + 16 + (b)[5] * 32 + (b)[4] * 128)    /* the added colours: +6 of them, (u16 CRAM index, u16 word) */
 #define ICON_IS(c)          ((u32)((c) - ICON_CODE0) < ICON_N)
 
 /* the icons (the order of tools/text/item_text.py ICONS) */
@@ -57,6 +58,7 @@
 #define ICON_LIGHT          (ICON_CODE0 + 4)
 #define ICON_DARK           (ICON_CODE0 + 5)
 #define ICON_CURSE          (ICON_CODE0 + 6)
-#define ICON_EARTH          (ICON_CODE0 + 7)        /* (none yet: the user's question; the block's count stops at 7) */
+#define ICON_EARTH          (ICON_CODE0 + 7)        /* the Earth icon, made at build time from S1's Ice crystal and the user's Negate tile
+                                                       (tools/text/earth_icon.py); without the tile the count stops at 7 */
 
 #endif
