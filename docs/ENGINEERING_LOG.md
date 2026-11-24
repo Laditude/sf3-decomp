@@ -162,3 +162,24 @@ loses battle 41 at frame 14,695 (3 of 4 units up, 5 of 13 enemies left, no won f
   options are done (a base there gave word 0xF331 and a save named SF3DEF3). The checks that do not need a church (word, slot, options,
   records at the first field) are in `emu/s2_import_play.py`; the church save needs a driver that plays the opening.
   (3) On a carry-over import the S1 file's options win over SF3GLOBAL (X002's import runs after the new game): left as it is, O55.
+
+- **24 Nov 2026, qol-3: the run-time byte, the text colours and icons, the text step (branch qol-3; OPEN_ISSUES O50-O53,
+  O61-O64):** (1) **The in-game config page's values**: settings that can change in play are read at run time from game
+  state +0xF7 (`decomp/include/qol_runtime.h`: bits 0-1 the Friendship Counter's place, bits 2-7 free), 0 meaning the
+  build's default (the switch's value): S3's engine reads that byte nowhere, the save keeps it and the carry-over copies
+  it with the settings, so no new RAM or save field was needed. The config page agent lists it and owns the other bits.
+  (2) **New text colours** go in X003's unused LUT rows 17-22 and CRAM 17-22 (17 teal, 18 purple), made by `x003_char`
+  as it draws them, because `x003_cells_init` and `x003_graphics_load` stay the original's code in packed builds (their
+  slots have no room); `TI_LOCK` (colour bit 30) keeps a colour over a message's own codes without a copy of the text.
+  (3) **Icons in text**: a 16 x 16 4-bit icon per code (0x100 + k) from an icon block the build puts in every text bank
+  as its kanji table (empty in the translated banks), drawn by `x003_char` through its glyph buffer (the SCU DMA does not
+  read work RAM-L), LUT rows 19-22 packed at build time (at most 14 colours a row: entry 15 is VDP1's end code). Resident
+  elsewhere was not possible: no free RAM-H, X039's tails are the relinked layouts', and the block costs nothing once
+  the bank is laid out tight (x5lib.compact frees about 1 KB of context table). The art comes from the player's S1 disc
+  at build time (S1's X017 at 0x66E8), nothing in the repository. A port bank that would leave its scenario's place for
+  GFS's table (S2's _2T02D2) takes the step without the block. (4) **The text step** (`tools/text/item_text.py`) runs in
+  decomp_image.py (S3: every X5 bank, a grown one moved to the image's end by build_disc) and in banks_build.py image and
+  the all-in-one (the ports' banks, after added_lines). (5) X017's new code is in two HELPERs in dead tails
+  (0x0608C720 in x017_page_icons', 0x0608B440 in x017_status_page's): x017_list_draw's tail, the largest, has kept pool
+  words, and page_friends' / page_magic's own slots have no room. (6) S1's bookcase opens S3's records without S3's
+  question (its text is S3's HQ bank's, not in S1's).

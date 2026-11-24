@@ -129,6 +129,7 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
 - [Lockstep and the original's timing spread](#lockstep-and-the-originals-timing-spread-code--beetle-23-nov-2026-emulocksteppy---spread)
 - [Walcuray's hum, the effect players' level, the field's member list, the battle camera after combat](#walcurays-hum-the-effect-players-level-the-fields-member-list-the-battle-camera-after-combat-code--beetle-24-nov-2026)
 - [The bookcase's copy and its buffers, X003's open flag, the friendship page's list](#the-bookcases-copy-and-its-buffers-x003s-open-flag-the-friendship-pages-list-code--beetle-24-nov-2026)
+- [X003's text colours, the Soulmate colour, the icon codes; S1's element icons (code + Beetle, 24 Nov 2026)](#x003s-text-colours-the-soulmate-colour-the-icon-codes-s1s-element-icons-code--beetle-24-nov-2026)
 
 ## Memory map and modules
 
@@ -5479,3 +5480,45 @@ within the original's own timing spread. The tool, its rule and the per-file res
   itself (`*(x022_actor_get(0x3d) + 0x5c) = 1`), which makes it a drawn sprite, though it has no instance. Not looked
   into further (outside the Synchronology); the lead is how S3's X008 / X005 set up S2's NPCs for this scene (S1's bank
   swaps in its own X008, S2's does not).
+
+## X003's text colours, the Soulmate colour, the icon codes; S1's element icons (code + Beetle, 24 Nov 2026)
+
+- **Text colours** (X003): a character element's VDP1 colour is a look-up table, `MEM16(0x0603C640) + colour * 4`
+  (LUT mode 1, 4-bit pixels; `x003_char` 0x06038970), laid out from X003's table of 24 rows of 32 bytes at 0x0603C300
+  (`x003_cells_init` 0x06036EF0, VDP1 handle 0x274): rows 0-16 and 23 are {0, 0x2000 | c, 0x2400 | c, 0x2008, 0x2408}:
+  pixel 1 the fill, 2 the outline, 3 and 4 the shadow's (VDP2 sprite type 4, SPCTL 0x2024 mixed: bits 13-14 the priority
+  register, 10-12 the colour-calculation ratio, so the outline is the fill's colour at ratio 1; CRAM offset 0). Colour c
+  is CRAM index c, from X003's 224 colours at 0x0603AF80 (`x003_graphics_load` 0x06036DB0; the hue option turns only the
+  window palette, CRAM 0x700 / 0xE0). The colours: 0 dark blue, 1 blue (Ice), 2 red, 3 hot pink (240, 8, 136: Fire, a
+  name at 0 HP), 4 green (Wind), 5 light blue (0, 168, 232: the level names Partner to Trusted, the unshown tabs), 6
+  yellow (Spark, headings), 7 white (the default), 8 black, 9 orange, 10 purple (72, 0, 168), 11 dark green, 12 brown,
+  13 khaki, 14 light grey (Dark), 15 grey, 16 dark grey. **Rows 17-22 are never set** (X009, the film player, lies over
+  0x0603C520-0x0603C5DF while it runs) and CRAM 17-22 and 24-31 are black and unused: free for new colours.
+- **The Soulmate colour** is colour 23: the level name 0x189 is `{0008}{0018}Soulmate` (the battle message "Friendship
+  with ... becomes Soulmate!", 0x92C / 0x92D, inserts it by code 25), and X003's shade task (0x06039F7C, every frame,
+  field and battle) writes CRAM 23 (0x25F0002E) from its 32-colour cycle at 0x0603B484 at the end of each pass, so any
+  text in colour 23 cycles.
+- **Fixed advance and colour bits**: `x003_char`'s colour * 4 drops bits 30-31, so a colour word with bit 30 set draws as
+  its low bits; `x003_print_codes` (export 15) sets the colour from code 8's argument, the expander having stored it less
+  one (`{0008}{0006}` -> 5).
+- **Fonts and codes in the translation**: the translated banks (S1, S2, S3, PD) use no character code from 0x85 to 0xFF
+  (codes 0x80-0x84, star and arrows, only in the PD), but the name entry (X032's three pages 0x0608FDF4) offers the kana
+  0x86-0xFD in the translation too; their kanji tables are empty (`*0x0020000C` = the trees' start, 0x002016F0), and
+  header words 1, 2, 4, 5, 7, 8, 10, 11 are 0. Codes above 255 are 14 wide in `x003_measure`.
+- **Status icons** (the menus module's data word 2, 0x06068018 in X021 / X011; X017's offsets 0x0608D868, 11 words):
+  word-LZSS streams of 16 x 16 icons, a byte a pixel (CRAM indices); Curse is icon 8 (a ghost).
+- **Scenario 1's element icons** (S1's status window, "MAGIC RESISTANCE"): S1's X017.BIN, a word-LZSS stream at file
+  offset 0x66E8 (to 0x6AA0) decoding to 1,536 bytes: six 16 x 16 icons, a byte a pixel, fire, ice, lightning, wind,
+  light (sparkles), dark (a figure with red eyes), 25 CRAM indices (0x06-0xBD) whose colours in X003's table are the
+  same on S1 and S3 (checked: S1 NA state 10 against S3 state 11). No 16 x 16 icon for Earth exists on S1, S3 or the PD:
+  S3 and the PD write the resistances as words (0xA9-0xAE: Fire Ice Spk Wnd Lght Drk; the Japanese discs as the kanji
+  0x198-0x19D), S3's Bestiary uses the element spells' 24 x 24 icons (Golem's for Earth).
+- **The resistances**: record +0x8D + element (element 0 Earth, then Fire, Ice, Spark, Wind, Light, Dark); the status
+  page shows +0x8E-+0x93 (x017_page_magic part 0), not Earth.
+- **The friendship level** the page shows (`x013_pair_support`, X013 export 6) follows the pair's points: in Beetle
+  (state 11, points set) 12 Partner, 25 Friend, 35 Trusted, 50 Soulmate.
+- **Game state +0xF7** is read by nothing in S3's engine or any scene C (x002_carry_over copies it with the settings
+  +0xF4-+0xFC); 0 in 59 saved states. +0x11C is not free (S1 and S2 scenes keep the blacksmith's item there).
+- **X008's live words past a relinked code end** (scenario images): the nightly's Definitive S1 image's X008 in RAM
+  differs from its file in 738 bytes from 0x0605AC59, inside the code region the relink leaves free (its code ends at
+  0x0605A59C): something keeps data there at run time (found writing a relinked X008 into a running state; not traced).
