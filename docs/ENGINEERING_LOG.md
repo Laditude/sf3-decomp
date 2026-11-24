@@ -87,3 +87,11 @@ commit. Newest first. Agents add an entry for any choice another developer would
   place_block`; read through X033's swapped file id), not from the bank file: the scenario layer has 100 bytes left and
   a root file needs its directory switch, which only the layer can do. They are carried in the save, because no loaded
   text holds them (the Standalones' text banks have S3's shared part) and other scenarios' builds list the file too.
+
+## 24 Nov 2026: nightly bank_battles builds its layers with the image's switches
+The step's comparison layers took an empty switch list, but the Standalone images' layers are built with the template's
+(banks_build.layer reads SAVE_UNIFIED for BANK_BOOT_WORD, and the relaxation): 15,212 vs 15,232 bytes, so "layer S1 / S2
+off identity" failed. `tools/nightly.py image_switches` takes the list from the night's build log, BANK_BATTLES out, and
+the step builds off / 1 / 2 with it. Also: S2's AI-led force starts at level 1 since the P4 fix (X033 runs once), and
+loses battle 41 at frame 14,695 (3 of 4 units up, 5 of 13 enemies left, no won flag); the step passes
+`standalone_battle.py --force-after 8000` (battle_cont.py: enemies at 0 HP every 600 frames, SYNTHETIC in the line).

@@ -40,6 +40,8 @@ def main():
     ap.add_argument('cue'); ap.add_argument('scenario', choices=sorted(FRAMES)); ap.add_argument('out')
     ap.add_argument('--cap', type=int, default=40000); ap.add_argument('--frames', type=int)
     ap.add_argument('--cart', choices=('none', '4mb'))
+    ap.add_argument('--force-after', type=int, help='(24 Nov 2026) battle_cont.py --force-after: a forced win (SYNTHETIC, in the line) '
+                    'if the battle is still going at this frame')
     a = ap.parse_args()
     try: rec = json.load(open(os.path.splitext(a.cue)[0] + '.sf3sync.json', encoding='utf-8'))
     except (OSError, ValueError): rec = {}
@@ -70,7 +72,8 @@ def main():
                 state, req = base, ['--request', str(row)]
     if res is None:
         b = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'battle_cont.py'), a.cue, state, os.path.join(out, 'battle'),
-                            '--cap', str(a.cap), '--cart', cart] + req, capture_output=True, text=True, errors='replace')
+                            '--cap', str(a.cap), '--cart', cart] + req
+                           + (['--force-after', str(a.force_after)] if a.force_after is not None else []), capture_output=True, text=True, errors='replace')
         open(os.path.join(out, 'battle.out'), 'w', encoding='utf-8').write(b.stdout + b.stderr)
         line = (b.stdout.strip().splitlines() or [b.stderr.strip()[-200:]])[-1]
         line = re.sub(r'^\S+ in scene', 'in scene', line)
