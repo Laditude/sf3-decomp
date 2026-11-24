@@ -217,3 +217,33 @@ The end of a purple name had to restore "the colour before" without a free RAM w
 the colour word carries bit 30 for TI_LOCK). Chosen: the end is a marker {8, 0xFFFF} resolved by x003_expand where the
 message's own colour is known (a tracked local, no state), the two runtime consumers handling what is left. A raw 0
 value was tried first and fails: x5lib.encode ends a string at the first 0.
+
+## 24 Nov 2026: parallel compiles in an image build (branch parallel-build; SF3_BUILD_JOBS)
+The user allowed the CPU up to 80%; a build ran at 5.4% of the 16 logical CPUs (one core) while it compiled 35 modules twice,
+the S3 scene files and each scenario's 159-169 scene files one after another.
+- **Profile, sequential (SF3_BUILD_JOBS=1, banks cache off, Standalone S1, 2,137 s wall, 1,834 CPU-s):** discs converted once
+  212 s; engine with no changes (35 modules) 192 s; engine with the 70 switches 195 s; S3's scene files 580 s; the 34 modules
+  relinked 94 s (76 of them the relinks); S1's scene files and `relink.py --all` 730 s; bank files 3 s; image 108 s. The
+  all-in-one (3,515 s, 3,032 CPU-s): the same steps plus S2's scene files (about 1,300 s) and the image (about 220 s).
+- **What runs in parallel** (`tools/decomp/parjobs.py`, SF3_BUILD_JOBS, default 6, 1 = the old behaviour with no pool):
+  `build_modules.py` runs its `hybrid.py` processes in threads (a module's compile writes only its own `.BIN`, `.txt`, `.ovl`);
+  `relink_modules.relink_all` relinks the modules in worker processes (each reads the packed build once: `_worker_init`);
+  `scenes.py build` builds scene files in workers (each loads the disc's `Scenes()` and `Library()` once; `STATE` carries the
+  parent's disc, folders, SRC/SRCS, PACK); `relink.py --all` relinks files in workers (and keeps one `Scenes`/`Library` per
+  process in `analysis()`, where each call loaded them afresh). Results return in item order and are printed by the parent, so
+  summaries, manifests and `NOT RELINKED` lines are the sequential run's; only the `[parjobs]` timing lines are new. Costly
+  items start first (`cost`: the original file's size). The other callers of `scenes.build` (scene_pipe, scene_promote,
+  test_tools: they patch the module's globals) stay one at a time (`parallel=False`). Workers are spawned, not forked, with the
+  parent's environment (HYBRID_EXTRA_CFLAGS, BUILD_ORIGINALS, SF3_WORK ...); temp files are `tempfile.mkdtemp` folders per
+  compile. `parjobs.py` is in `banks_build.fresh_new`'s refreshed list.
+- **Not parallel:** the disc conversion (workdisc), the layer, the scan (`relink_modules.scan_pins`), `1ST` alone, the bank
+  files, and the image write (`build_disc`), now 15-25% of a build.
+- **Result (same machine, other jobs running):** Standalone S1 2,137 -> 548 s; all-in-one 3,515 -> 911 s (3.9 x each), the
+  builds' own CPU 23% of the 16 logical CPUs on average (about 6 cores while compiling). Images are byte-identical for 1 and 6
+  workers: the two tracks and the cue of both templates, every BIN/C/map/json of `build_work` except the record's build time
+  and the `.pyc` and sound-driver `.o` / `.map` / `.dis` intermediates (they hold build paths); SOUND.ENV is the same.
+- **Slots:** workers + 1 = 7, the slots image builds already had; 2 x 7 > the runner's budget of 13 keeps builds one at a time.
+- **SF3_BUILD_FRESH=1** (recipes._cached): a build neither reads nor keeps banks_cache, for timing and identity runs.
+- **Runner quirk found:** `jobq.run` takes a slot's CPU share as machine CPU / used slots; with only 1-slot emulator jobs running
+  (31-57% CPU, 1-3 slots) a 7-slot build is held back (`cpu + per * 7 > target`) until they end, though builds measured about
+  22% (7 slots) before and about 40% now. See OPEN_ISSUES O71.
