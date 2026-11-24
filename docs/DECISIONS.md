@@ -466,6 +466,18 @@ and QoL are in).
 
 ## Planning
 
+- **24 Nov 2026, round 28** (verbatim in `answers_28.md`):
+  - Extended items' steps: "Steps 512 and 1024 are fine, skip 600".
+  - Retail debug mode without the Secret File condition: "Yes, A." (B+X+Z always works with the Tweak on.)
+  - HQ Bestiary: "On by default."
+  - Unbroken Music, Continues in towns: "Default off for all 4".
+  - Battle tint list (adjustable in game?): "If it can't, then just have it as a Framework mod." (It is chosen at build
+    time, so: Core > Framework.)
+  - The Campaign select: the user's World Book Cover banner may ship: "1 - yes"; the 31/32 brightness compensated in the
+    banners: "2 compensate yes".
+  - The lighter QoL items: bookcase ordered "1 - build now, just use the standard bookcase for S3 in S1 for now."; weapon
+    rank C / B / A: "2 - yes, 0 would be dash."; friendship counter: "3 - this was mocked up a while ago, I believe it
+    just shows the friendship number nex to the name on the friendship list in status."
 - **23 Nov 2026, the planned QoL items** (round 27; before, alongside or after the Synchronology's phases 2-3?): "If
   some of the lighter ones can be built for now - I'll supply an updated list of mods along with them now,
   restructuring a couple of things." The user's edited mods CSV (`Work/incoming/open_questions_2026-11-14/
