@@ -29,11 +29,10 @@ def case(cue, state, blob, pad, out, name):
     h.write(SECRET, bytes(1))       # as on a save list without the Secret File (the state's own value is printed)
     print('  state flag 0x06023A10 was', was, flush=True)
     h.write(DEBUG, bytes(1)); h.write(LOAD_DISPLAY, bytes(1))      # the state is from a debug-on session: debug mode off, as on a retail start
-    h.run(30)
     before = (h.read(DEBUG, 1)[0], h.read(LOAD_DISPLAY, 1)[0])
     if pad == 1: h.buttons = set(CODE)
     elif pad == 2: h.buttons2 = set(CODE)
-    h.run(120)
+    h.run(400)
     after = (h.read(DEBUG, 1)[0], h.read(LOAD_DISPLAY, 1)[0])
     h.screenshot(os.path.join(out, name + '.png'))
     h.close()
