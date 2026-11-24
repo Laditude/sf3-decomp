@@ -69,3 +69,4 @@ STRIP_DEBUG
 # Quiet Walcuray at its default volume, 30 % (catalog tp-walcuray-be-quiet, Quality of life)
 QUIET_WALCURAY=4
 RESERVES_IN_TOWN
+CAMERA_MEMORY

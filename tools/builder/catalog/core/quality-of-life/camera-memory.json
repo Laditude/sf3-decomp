@@ -2,7 +2,7 @@
   "format": 2,
   "id": "camera-memory",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1",
@@ -11,7 +11,17 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "CAMERA_MEMORY"
   },
-  "x-decided": "15 Nov 2026 (the user, chat): a QoL item."
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "CAMERA_MEMORY"
+  ],
+  "x-type": "Battle",
+  "x-decided": "15 Nov 2026 (the user, chat): a QoL item.",
+  "x-built": "24 Nov 2026: engine switch CAMERA_MEMORY (decomp/include/options.h). What reset the camera: before a combat scene x007_battle keeps the battle map camera's yaw (X005 CAMERA_ANGLES + 2) in game state +0x116 less 0x800, and after it x007_map_return (X007 0x060568B0) set the yaw to +0x116 + 0x400, so every combat scene left the view 0x400 (5.6 degrees) off the player's angle, the offsets adding up combat after combat; the zoom (camera mode GS +0x11E, the X button's 0-2) survives a combat scene (flag 0x137 keeps it through X005 export 31), but a cutscene's end (X022 x022_end 0x060706A8, export 31 without flag 0x137) set it to 0. With the switch x007_map_return puts the yaw back exactly (+ 0x800; the same size, in its own slot) and x022_end keeps a zoom of 0-2 in a battle (flag 0x103). Off: X007 and X022 byte-identical, packed, with no switch and with the Definitive preset; packed with the preset + the switch: 0 problems (x022_end moved, 212 bytes; X022 2,260 bytes free). Beetle (Work/tmp/qollight/out/camtest; the user's battle states 4, 6 and 9, the camera turned with R and the zoom stepped with X, then the force AI-led; the unpacked X007 installed, its overflow in cartridge RAM; the first form of the change, the same yaw with the zoom also saved round export 31 there): after the first combat scene the yaw is the player's (0x1C00, 0x1000, 0x1800) where the switch-off build has it 0x400 less; the zoom 1 in both. funcdiff (sh2emu) of x022_end on state 4 with the zoom at 1: the original leaves GS +0x11E 0, the switch's C 1, every other written byte the same; switch off the same in all 12 runs.",
+  "x-open": "A cutscene still leaves the yaw where its script turned the camera (the switch keeps the zoom there, not the angle): restoring the player's angle after a cutscene too is the user's call. The first-person view (FIRST_PERSON's mode 3) ends at a cutscene as before."
 }

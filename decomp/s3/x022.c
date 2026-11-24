@@ -433,6 +433,9 @@ ORIG(0x0607055C) void x022_begin(void)
 ORIG(0x060706A8) void x022_end(void)
 {
     s32 i;
+#if OPT_CAMERA_MEMORY
+    u8 zoom = GS[0x11E];                    /* Camera memory (options.h): in a battle the zoom kept (export 31 sets 0) */
+#endif
     s1st_task_remove(0x06070504);
     x002_flag_clear(0x10D);
     x022_portraits_close_all();
@@ -440,6 +443,10 @@ ORIG(0x060706A8) void x022_end(void)
     MEM32(MEM32(CAMERA) + 108) = MEM32(CAMERA_FOLLOWS);
     x022_camera_reset_speed();
     x005_debug_cam_off();
+#if OPT_CAMERA_MEMORY
+    if (zoom < 3 && x002_flag(0x103))
+        GS[0x11E] = zoom;
+#endif
     x002_flag_clear(0x116);
     for (i = 0; i <= 0xFFF; i++)
         MEM8(0x060B9000 + i) = 0xFF;
