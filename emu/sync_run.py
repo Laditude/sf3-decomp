@@ -108,6 +108,8 @@ def main():
     ap.add_argument('--states', action='store_true')
     ap.add_argument('--from', dest='start', help='a state to go on from (--done: the switches done in it)')
     ap.add_argument('--done', type=int, default=0)
+    ap.add_argument('--ghost-slots', action='store_true', help='SYNTHETIC: after the start and every switch, a load slot '
+                    'with no file but sectors left is freed (what the layer does since 0d88ee1, for images built before it)')
     ap.add_argument('--hotfix', action='append', default=[], metavar='ADDR=HEX', help='SYNTHETIC: bytes written over the '
                     'image code after the --from state is loaded (a layer fix tried before the image is rebuilt with it)')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
@@ -182,6 +184,12 @@ def main():
                     return f'jsr @r{rn} at {base + k:08X} -> mov #1,r0; choice byte {choice:#x}', base + k, rn
         return None
 
+    def ghosts():
+        for k in range(8):
+            sl = 0x060237E4 + 12 * k
+            if not h.r32(sl) and h.r32(sl + 4):
+                h.write(sl + 4, bytes(4)); say(f'  frame {f}: load slot {k} with no file but sectors left freed (SYNTHETIC)')
+
     report = []                                              # (switch, frame, how, [(check, ok, got, want)])
     first_fail = [None]
     # ---- boot: the title, the Campaign select's Synchronology, Gabriel's room, the cut's new game ----------------------
@@ -192,6 +200,7 @@ def main():
             ad, hx = hf.split('=')
             h.write(int(ad, 16), bytes.fromhex(hx))
             say(f'# hotfix (SYNTHETIC): {hx} written at {int(ad, 16):08X}')
+        if a.ghost_slots: ghosts()
     else:
         nav = CampselNav(a.mechanics or 0)                   # the cursor starts on the first open bank entry: the top
         want_mode, want_bank = (0, {0: 1, 1: 2, 2: 0}[a.mechanics]) if a.mechanics is not None else (1, table["start"]["bank"])
@@ -341,6 +350,7 @@ def main():
                 v = h.r32(last_sym)
                 if v >> 16 == sw['bank_into'] and (v & 0xFFFF) == (scene()[0] or 0): break
             for _ in range(5): step(set())
+            if a.ghost_slots: ghosts()
             after = Snap(h, camp)
             left[sw['bank_out']] = pre.members(FORCE[sw['bank_out']])
             checks = check_switch(sw, pre, after)
