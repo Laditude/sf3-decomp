@@ -306,11 +306,12 @@ the workbook's evidence and the phase-2/3 marks: `Work/script/screenplay/sync_ph
 
 The scenario layer's cut transitions (`SCENARIO_BANKS.md` 7, 18), with `BANK_SYNC`: the switches chained in the table's
 order, a bank's first entry with its new game's start keeping the campaign, the Campaign select's Synchronology entry
-starting the cut (X002's new game to 0x1F4, S3's bank file's portal). A switch saves the leaving bank's story flags,
+starting the cut (S3's Gabriel's room, then X002's new game to 0x1F4, S3's bank file's portal). A switch saves the
+leaving bank's story flags,
 game-state bytes and resume point and its force's gold and storage into the campaign block, and enters the other bank
 at its resume point as a Continue of it would: its file, directory and swapped modules, its flags, its force (the
-controlled force +0x102) with its own gold and storage. 296 bytes (the all-in-one's relaxed layer 15,228 -> 15,524 of
-15,600); X039 not used.
+controlled force +0x102) with its own gold and storage. 292 bytes (the all-in-one's relaxed layer on main of 24 Nov:
+15,272 -> 15,564 of 15,600, 36 left); X039 not used.
 
 ### Tests
 
@@ -327,8 +328,9 @@ controlled force +0x102) with its own gold and storage. 296 bytes (the all-in-on
    user places merges (for example S3's Remotest, or the final battle).
 3. **Start records of characters several scenarios have**: a first entry gives start rows only to characters in no
    force, so S1's characters 0-19 get S1's rows at S1's first entry (S2's new game had given them S2's), Medion keeps
-   S2's; S3's first entry runs no X033, so Julian (7) carries his S1/S2 record into S3 and S3's own characters keep the
-   rows S3's new game wrote at the start. *Recommended:* keep (the carry-over is unity, round 21).
+   S2's; at S3's first entry S3's rows go to every character in no force (one in Synbios's or Medion's force then keeps
+   that record), and a character in no force whose row the entering scenario has not keeps its own scenario's start
+   record. *Recommended:* keep (the carry-over is unity, round 21).
 4. **S3's first entry joins 7, 31, 32, 40 and 42 to Julian's force** (S3's new game's members): one of them in
    Synbios's or Medion's force at that point (switch 27) moves to Julian's. *Recommended:* as S3's start; confirm.
 5. **Story flags per scenario or one set**: phase 1 keeps each scenario's 0x400-0xFFF apart (a slot per bank) and shares

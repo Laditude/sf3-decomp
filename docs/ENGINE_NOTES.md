@@ -5444,7 +5444,8 @@ within the original's own timing spread. The tool, its rule and the per-file res
   +0xFB, +0xFC, +0x119, +0x11B, +0x11D, +0x11E), +0x101 and +0x102 3, the sound mode from the Saturn's setting, 1ST's frame
   count (the play time, 0x060214CC) zero, and characters 7, 31, 32, 40 and 42 joined (force 3, the group +0x102 gives),
   7 the leader. The scenario banks' X033 builds are S3's code with the bank's rows (`banks_build.py`), so they do all of
-  this too: a bank's new game in the middle of a campaign must put the rest back (`banks.c` `new_game_start`).
+  this too: a bank's new game in the middle of a campaign must put the rest back (`banks.c` `bank_new_game`, its keep
+  path).
 - **The start rows overlap.** S1's X033 rows are characters 0-20 (20 is Medion), S2's 39 rows are 0-30, 7 (S2's own 31,
   Julian, renumbered), 32-39: S2 gives S1's characters records of its own. Rows for a character another scenario already
   has in its force would replace its record.
@@ -5462,3 +5463,19 @@ within the original's own timing spread. The tool, its rule and the per-file res
   was left 0 and X033's code sat in the resident buffer (a wait for the slots, tried first, waited its 600 frames for
   nothing). A directory change now closes those slots too (`slots_forget(0, 0)`: the old scene's files are of no use after
   a switch). Whether the move hit it depended on when it came: 300 frames after the same state every slot was idle.
+  A slot closed with sectors left must have its +4 zeroed too: 1ST counts a slot with +4 non-zero as busy whatever its
+  file id, so three closed slots that kept theirs left five of the eight, and S1's battle B4 stalled on its combat loads
+  (switch 7; `slots_forget` zeroes +4 since 0d88ee1).
+
+## S2's epilogue on the all-in-one: an NPC sprite with no instance, X005's address error (Beetle, 24 Nov 2026)
+
+- **S2's scene 194 (the Epilogue, X1HNEND) stops in 1ST's "ADDRESS ERROR" report** (packed 1ST 0x060194A8: it prints
+  its caller's PR and loops at 0x060194CE) about 4,300 frames in, on the all-in-one's image with or without the
+  Synchronology: in the scripted run (switches 1-42 done) and from a plain Scenario 2 game on main's image of 24 Nov,
+  warped there (SYNTHETIC, `Work/tmp/syncp1/lrb/warp_check.py`). PR 0x0603DDAE: the call of `x005_instance_draw`
+  (0x0603DDAA) in `x005_obj_draw` (0x0603DD30) from the draw task (0x0603DEFC). The object drawn is the pool's 36
+  (0x060FB050): kind 1 (+92 = 0x01) at (0x8C0000, 0x5F20000) with +88, the sprite's instance, 0. The epilogue's
+  `f_0605E134` puts actor 0x3D (the NPC with sprite 0x9E) there with `x022_actor_set_pos` and sets its +0x5C (+92) to 1
+  itself (`*(x022_actor_get(0x3d) + 0x5c) = 1`), which makes it a drawn sprite, though it has no instance. Not looked
+  into further (outside the Synchronology); the lead is how S3's X008 / X005 set up S2's NPCs for this scene (S1's bank
+  swaps in its own X008, S2's does not).
