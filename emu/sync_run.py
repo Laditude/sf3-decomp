@@ -242,6 +242,7 @@ def main():
     left = {}                                                # bank -> its force's members when it was left
     last, since, menu_at, msgs, in_battle, b_start, forced_win = None, 0, None, set(), False, 0, False
     prev = Snap(h, camp)
+    req = None
     pre = prev                                               # a switch's "before": the last frame the layer was idle (its
     # last scene the running one). X002 writes the next scene's number, then the layer's request reads files for frames
     # before it swaps anything, and a frame can end between the swap and the done bit: the frame before the bit is not it
@@ -352,8 +353,9 @@ def main():
             for _ in range(5): step(set())
             if a.ghost_slots: ghosts()
             after = Snap(h, camp)
-            left[sw['bank_out']] = pre.members(FORCE[sw['bank_out']])
-            checks = check_switch(sw, pre, after)
+            before = req or pre                              # the scene's end: its last flags written, nothing swapped
+            left[sw['bank_out']] = before.members(FORCE[sw['bank_out']])
+            checks = check_switch(sw, before, after)
             report.append((sw, f, how_sw, checks))
             bad = [x for x in checks if not x[1]]
             say(f'== switch {k + 1}/{len(sws)} ({sw["out"]} {sw["from"]} -> {sw["to"]}, into {sw["into"]}) at frame {f}, '
@@ -364,14 +366,16 @@ def main():
             if a.states: h.save_state(os.path.join(states, f'switch_{k + 1:02d}.state'))
             try: h.screenshot(os.path.join(a.out, f'switch_{k + 1:02d}.png'))
             except Exception: pass
-            prev, pre, how_sw = after, after, 'by the game'
+            prev, pre, req, how_sw = after, after, None, 'by the game'
             if bad: stop = f'a failed check at switch {k + 1}'; break
             continue
         if snap.bank != prev.bank:
             stop = f'the bank changed without a switch ({prev.bank} -> {snap.bank})'; break
         prev = snap
         lv = h.r32(last_sym)                                 # the layer idle: its last scene is the running one
-        if lv >> 16 == snap.bank and (lv & 0xFFFF) == snap.scene[0]: pre = snap
+        if lv >> 16 == snap.bank and (lv & 0xFFFF) == snap.scene[0]: pre, req = snap, None
+        elif req is None: req = snap                         # the first frame of a request: the scene's end is done (its
+        # flags and gold final), the layer's file reads are still ahead of any swap
         if in_battle and f % 30 == 0:
             for i in range(60):
                 r = CHARS + 0xB0 * i
