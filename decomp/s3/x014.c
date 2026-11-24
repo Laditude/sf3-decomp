@@ -8,6 +8,7 @@
  * SCENE_API 4.6, what it does in ENGINE_NOTES. */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
+#include "config_page.h"   /* OPT_CONFIG_PAGE: the tint list's added rows on or off (CFG_TINTS) */
 
 /* 1ST */
 #define s1st_0D198          CALLF(FN1ST(0x0600D198), void, (u32))
@@ -4058,8 +4059,15 @@ ORIG(0x06096004) void x014_tint(u16 *ramp)
 {
     const u16 *e;
     s32 i, key;
+#if CFG_HAS_TINTS
+    /* OPT_CONFIG_PAGE: the rows after S3's own (the PD's) only while the game state's CFG_TINTS is on (the default) */
+    u32 on = CFG_GET(CFG_TINTS, CFG_DEF_TINTS, CFG_LAST_TINTS);
+#endif
     for (e = x014_tint_rows; (key = e[0]) != 0xFFFF; e += 4) {
         if ((key >> 14) != BANK_ACTIVE) continue;
+#if CFG_HAS_TINTS
+        if (!on && e != x014_tint_rows) continue;
+#endif
         if ((key & 0x1FFF) != ((key & 0x2000) ? MEMS16(GS + 0x1A) : MEMS16(GS + 0x18))) continue;
         for (i = 0; i < 32; i++) {
             u32 c = ramp[i];

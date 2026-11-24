@@ -89,32 +89,13 @@
 #define CB_SHOW             0x43425331u    /* 'CBS1': the shown range is the picked unit's: the palette's colours */
 
 #if OPT_COLOUR_BLIND_PALETTE
-/* the palettes' peak offsets of a shade colour's channels from the Gouraud neutral 16 (of 31): the move glow and the attack glow (the
- * mock-ups' values, Work/analysis/mockups_2026-11-15/scripts/make_colours.py); 1 blue / orange, 2 white / red, 3 white / dark */
-#if OPT_COLOUR_BLIND_PALETTE == 1
-#define CB_MOVE_R 1
-#define CB_MOVE_G 6
-#define CB_MOVE_B 15
-#define CB_REACH_R 15
-#define CB_REACH_G 7
-#define CB_REACH_B (-5)
-#elif OPT_COLOUR_BLIND_PALETTE == 2
-#define CB_MOVE_R 12
-#define CB_MOVE_G 12
-#define CB_MOVE_B 12
-#define CB_REACH_R 15
-#define CB_REACH_G (-3)
-#define CB_REACH_B (-3)
-#else
-#define CB_MOVE_R 12
-#define CB_MOVE_G 12
-#define CB_MOVE_B 12
-#define CB_REACH_R (-7)
-#define CB_REACH_G (-7)
-#define CB_REACH_B (-4)
-#endif
-/* the three channels' peak offsets in the bytes of a word, B in the low byte (taken B, G, R: no variable shift) */
+/* the palettes' peak offsets of a shade colour's channels from the Gouraud neutral 16 (of 31), the move glow's and the attack
+ * glow's (the mock-ups' values, Work/analysis/mockups_2026-11-15/scripts/make_colours.py), palette N: 1 blue / orange, 2 white /
+ * red, 3 white / dark (the switch's value, or with OPT_CONFIG_PAGE the game state's CFG_PALETTE + 1); the three channels in the
+ * bytes of a word, B in the low byte (taken B, G, R: no variable shift) */
 #define CB_PEAKS(R, G, B)   ((u32)((B) & 0xFF) | (u32)((G) & 0xFF) << 8 | (u32)((R) & 0xFF) << 16)
+#define CB_PK_MOVE(n)       ((n) == 1 ? CB_PEAKS(1, 6, 15) : CB_PEAKS(12, 12, 12))
+#define CB_PK_REACH(n)      ((n) == 1 ? CB_PEAKS(15, 7, -5) : (n) == 2 ? CB_PEAKS(15, -3, -3) : CB_PEAKS(-7, -7, -4))
 #endif
 
 /* X012's helpers, for X007 and X006 (x012.c, which defines MAGIC_RANGE_X012, has them as functions) */

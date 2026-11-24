@@ -593,7 +593,7 @@ def _x007_unit(c, uid, side, cell=(5, 5), obj=None):
 
 def enemy_speed():
     """OPT_ENEMY_MOVE_SPEED (15 Nov 2026), X007: x007_ai_turn's speed and acceleration stores for the unit's side, then x007_unit_walk_path.
-    Builds under TMP: off, ems1 ... ems4 (build_modules.py --opt ENEMY_MOVE_SPEED=N X007). Each value against off, for a unit of side 1 (an enemy), 5
+    Builds under TMP: off, ems1 ... ems4 (build_modules.py --opt ENEMY_MOVE_SPEED=N X007; the values of 15 Nov 2026, 1 = 1.5x .. 4 = Instant: since 24 Nov 2026 those are 2 .. 5). Each value against off, for a unit of side 1 (an enemy), 5
     (an enemy), 3 (a guest) and 0 (the player's own); the walk: calls to the object move and wait, and the object after an Instant walk"""
     sides = ((1, 'enemy side 1'), (5, 'enemy side 5'), (3, 'guest, side 3'), (0, 'player'))
     for n in (1, 2, 3, 4):

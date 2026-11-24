@@ -8,6 +8,7 @@
  * 0x060137BB), CDC, GFS, the compiler's helpers and ZSYS. Functions too big for their slots go to the cartridge at 0x025B0000 (hybrid.py --ovl 025B0000). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the directory table's place (s1st_cd_init) */
+#include "config_page.h"   /* OPT_CONFIG_PAGE: Walcuray's level in the game state (CFG_WALCURAY) */
 
 #define s1st_print_str      CALLF(FN(0x0600D298), void, (u32, u32))    /* SGL: a string at a text cell */
 #define s1st_print_hex      CALLF(FN(0x0600D2B4), void, (u32, u32))    /* SGL: a number in hex there */
@@ -1488,6 +1489,9 @@ ORIG(0x06012724) void s1st_sound_lock(void)
 #define WQ_STEPS(v)         ((v) == 2 ? 53 : (v) == 3 ? 37 : (v) == 4 ? 28 : (v) == 5 ? 21 : (v) == 6 ? 16 :           \
                              (v) == 7 ? 12 : (v) == 8 ? 8 : (v) == 9 ? 5 : (v) == 10 ? 2 : 0)
 #define WQ_LEVEL            (OPT_QUIET_WALCURAY == 1 ? 0 : WQ_NORMAL - WQ_STEPS(OPT_QUIET_WALCURAY))
+#if CFG_HAS_WALCURAY
+ORIG(0x06017EB8) s32 s1st_wq_level(s32 id);
+#endif
 #define SMPC_IREG(i)        MEM8(0x20100001 + (i) * 2)
 #define SMPC_COMREG         MEM8(0x2010001F)
 #define SMPC_SF             MEM8(0x20100063)
@@ -1670,8 +1674,13 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
             /* Quiet Walcuray (options.h): player 2's level set for Walcuray's hum in S3's scenes, back to 127 for
              * any other effect there; muted, player 2 stopped instead */
             n = WQ_NORMAL;
+#if CFG_HAS_WALCURAY
+            if (slot == 2)
+                n = s1st_wq_level(id);              /* (OPT_CONFIG_PAGE: the game state's level; the helper below) */
+#else
             if (slot == 2 && id == WQ_SE && BANK_ACTIVE == BANK_S3)
                 n = WQ_LEVEL;
+#endif
             if (slot == 2 && n && WQ_LEVEL_NOW != (u32)n)
                 snd_slot_volume(2, n, 0);
             if (!n)
@@ -1876,6 +1885,21 @@ static void s1st_load_unstall(void)
     }
     LOAD_FRAMES = (u16)LOAD_FRAMES;
     LOAD_STOP = 0;
+}
+#endif
+
+#if CFG_HAS_WALCURAY
+/* (OPT_CONFIG_PAGE, 24 Nov 2026) Quiet Walcuray's level for an effect started on song player 2 (s1st_sound_pump): his hum
+ * (WQ_SE) in S3's scenes at the game state's level (config_page.h CFG_WALCURAY: the level + 1; 0 the switch's, WQ_LEVEL),
+ * any other effect at 127. In sl_seq_volume's dead tail: the pump's slot has no room for the read */
+HELPER(0x06017EB8)
+ORIG(0x06017EB8) s32 s1st_wq_level(s32 id)
+{
+    s32 n;
+    if (id != WQ_SE || BANK_ACTIVE != BANK_S3)
+        return WQ_NORMAL;
+    n = CFG_STATE[CFG_B_C] - 1;
+    return n < 0 ? WQ_LEVEL : n;
 }
 #endif
 

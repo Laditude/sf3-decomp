@@ -420,9 +420,11 @@ ORIG(0x060C6DD8) void su_bytes(u8 *buf)
 #define SG_HELPERS
 #include "save_global.h"
 
-HELPER(0x060C15A8)
+/* (24 Nov 2026, the second config page: its C, 176 bytes with the page's five bytes, outgrew the 156 at 0x060C15A8) in
+ * pcm_free_run's dead tail (0x060C4D3C: its C 120 of 340 bytes): 220 bytes */
+HELPER(0x060C4DB4)
 __attribute__((noinline, noclone))
-ORIG(0x060C15A8) void sg_apply(void)
+ORIG(0x060C4DB4) void sg_apply(void)
 {
     sg_apply_body();
 }

@@ -7,6 +7,7 @@
  * test's limits, the voices, the options' limits, two compressed images). 12 functions, all in C. */
 #include "sf3.h"
 #include "banks.h"         /* BANK_PLACE_MSG: the scenes' names */
+#include "config_page.h"   /* OPT_CONFIG_PAGE: the second page (L / R) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -849,6 +850,119 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define DIFF_BIT1 0x11D
 #endif
 
+#if CFG_ITEMS
+/* (OPT_CONFIG_PAGE, 24 Nov 2026) the second page (config_page.h): its rows, Walcuray's levels and its words, a block in
+ * x018_promote's dead tail. A row: {its game-state byte less 0xF0, its last value, its default, its place: 0 the low nibble,
+ * 4 the high one, 8 the byte; + 1 when a value is stored as Walcuray's level (levels[value]) rather than as itself}; the
+ * text: the title, then each row's label, help line and value names, 0-ended (config_page_text.h, from the wording) */
+#define CFG_ROW(k, last, def, lv)  { ((k) >> 8) - 0xF0, (last), (def), ((k) & 15) | (lv) }
+#include "config_page_text.h"
+#if CFG_HAS_CURSOR
+#define CFGR_CURSOR         CFG_ROW(CFG_CURSOR, CFG_LAST_CURSOR, CFG_DEF_CURSOR, 0),
+#define CFGX_CURSOR         CFGT_CURSOR
+#else
+#define CFGR_CURSOR
+#define CFGX_CURSOR
+#endif
+#if CFG_HAS_ENEMY
+#define CFGR_ENEMY          CFG_ROW(CFG_ENEMY, CFG_LAST_ENEMY, CFG_DEF_ENEMY, 0),
+#define CFGX_ENEMY          CFGT_ENEMY
+#else
+#define CFGR_ENEMY
+#define CFGX_ENEMY
+#endif
+#if CFG_HAS_PALETTE
+#define CFGR_PALETTE        CFG_ROW(CFG_PALETTE, CFG_LAST_PALETTE, CFG_DEF_PALETTE, 0),
+#define CFGX_PALETTE        CFGT_PALETTE
+#else
+#define CFGR_PALETTE
+#define CFGX_PALETTE
+#endif
+#if CFG_HAS_WALCURAY
+#define CFGR_WALCURAY       CFG_ROW(CFG_WALCURAY, CFG_LAST_WALCURAY, CFG_DEF_WALCURAY, 1),
+#define CFGX_WALCURAY       CFGT_WALCURAY
+#else
+#define CFGR_WALCURAY
+#define CFGX_WALCURAY
+#endif
+#if CFG_HAS_TINTS
+#define CFGR_TINTS          CFG_ROW(CFG_TINTS, CFG_LAST_TINTS, CFG_DEF_TINTS, 0),
+#define CFGX_TINTS          CFGT_TINTS
+#else
+#define CFGR_TINTS
+#define CFGX_TINTS
+#endif
+#define CFG_TEXT            CFGT_TITLE CFGX_CURSOR CFGX_ENEMY CFGX_PALETTE CFGX_WALCURAY CFGX_TINTS
+
+typedef struct {
+    u8 row[CFG_ITEMS][4];
+    u8 levels[12];
+    char text[sizeof(CFG_TEXT)];
+} CfgPage;
+
+HELPER(0x06089D90)
+ORIG(0x06089D90) const CfgPage x018_cfg = { { CFGR_CURSOR CFGR_ENEMY CFGR_PALETTE CFGR_WALCURAY CFGR_TINTS }, CFG_LEVELS,
+                                             CFG_TEXT };
+
+/* the string after the N strings from S */
+static inline __attribute__((always_inline)) const char *cfg_skip(const char *s, s32 n)
+{
+    while (n-- > 0)
+        while (*s++)
+            ;
+    return s;
+}
+
+/* the second page's window filled: the title, then each row's label (its place in S), value (V: the stored one, else the
+ * row's default) and slider (BARS). In x018_promote's dead tail (the options' slot has no room for it) */
+HELPER(0x06088934)
+ORIG(0x06088934) void x018_cfg_open(u32 win, u8 *v, Bar **bars, const char **s)
+{
+    const CfgPage *pg = &x018_cfg;
+    const char *t = pg->text;
+    const u8 *w;
+    u32 b;
+    s32 k, j;
+    x003_style_reset();
+    x003_string((u32)t, win, 8, 4);
+    for (k = 0; k < CFG_ITEMS; k++) {
+        w = pg->row[k];
+        s[k] = t = cfg_skip(t, 1);
+        x003_string((u32)t, win, 16, 20 + 16 * k);
+        b = CFG_STATE[0xF0 + w[0]];                 /* the stored value (0: the build's default) */
+        if (w[3] & 4)
+            b >>= 4;
+        else if (!(w[3] & 8))
+            b &= 15;
+        b--;
+        if (w[3] & 1) {                             /* Walcuray's level: its value */
+            for (j = 0; j <= w[1] && pg->levels[j] != b; j++)
+                ;
+            b = j;
+        }
+        v[k] = b <= w[1] ? b : w[2];
+        bars[k] = x018_bar_new(win, 0xA0, 20 + 16 * k, s1st_div(v[k] * 63, w[1]));
+        t = cfg_skip(t, 2 + w[1]);                  /* past the label, the help and all but the last value's name */
+    }
+}
+
+/* row K's value V into the game state: V + 1, or Walcuray's level + 1, in the row's nibble or byte. In x018_flags' dead tail */
+HELPER(0x06088340)
+ORIG(0x06088340) void x018_cfg_store(s32 k, s32 v)
+{
+    const CfgPage *pg = &x018_cfg;
+    const u8 *w = pg->row[k];
+    u8 *p = CFG_STATE + 0xF0 + w[0];
+    u32 x = (w[3] & 1 ? pg->levels[v] : v) + 1;
+    if (w[3] & 8)
+        *p = x;
+    else if (w[3] & 4)
+        *p = (*p & 15) | x << 4;
+    else
+        *p = (*p & 0xF0) | x;
+}
+#endif
+
 /* export 0, the options: the chapter file's palette part loaded, a window with the labels, a slider per option (the
  * difficulty's off the window unless 0x060214D1 is set) and the cursor; up and down move it (help message 0x106 +
  * item at the top), left and right change the value within OPTION_MAX, which goes to the game state at once: message
@@ -856,13 +970,24 @@ ORIG(0x060894F8) void x018_labels(u32 win)
  * transparence +0xF9 (1ST 0x0600E59C), sound +0xFD (0x117 + v; command 0xF4 stereo, 0xF5 mono), voice +0xFA, auto
  * camera +0x11B (flag 0x125 set when off), battle guide +0x11D, battle message +0xFB, and the difficulty in flags
  * 0x11C and 0x11D (0x119 + v); a shadow change redraws the labels. Down on the last item (0x060214D1 set) opens the
- * sound test and then the options again on that item. B leaves. 0 */
+ * sound test and then the options again on that item. B leaves. 0.
+ * (OPT_CONFIG_PAGE, 24 Nov 2026) L or R closes the window and opens the second page (page 1) in a new one, and back, each
+ * page's cursor kept: the same window, sliders and keys, its rows from x018_cfg (the title, each row's label, a slider, the
+ * value's name; the row's help line at the top); a change goes to the game state at once (the value + 1, or Walcuray's
+ * level + 1, in the row's nibble or byte: config_page.h), and nothing is written until a value changes (0 stays "the
+ * build's default"). No sound test from the second page */
 ORIG(0x060895C8) s32 x018_options(void)
 {
     u8 v[11], *pv;
     Bar *bars[11];
     u32 win, cursor;
     s32 item = 0, last, flags, test, dy, k, steps;
+#if CFG_ITEMS
+    const CfgPage *pg = &x018_cfg;
+    const char *s[CFG_ITEMS];
+    const u8 *w;
+    s32 page = 0, other = 0;
+#endif
 
     for (;;) {
         test = 0;
@@ -872,6 +997,13 @@ ORIG(0x060895C8) s32 x018_options(void)
         win = x003_export2(0xA0, 120, 300, 200, test);
         if (!win) return 0;
         x018_bars_init();
+#if CFG_ITEMS
+        if (page) {                                 /* the second page: the title, then each row's label, value and slider */
+            last = CFG_ITEMS - 1;
+            x018_cfg_open(win, v, bars, s);
+        } else
+#endif
+        {
         v[0] = GS[0xFC];
         v[1] = GS[0xF8];
         v[2] = GS[0xF5];
@@ -893,14 +1025,39 @@ ORIG(0x060895C8) s32 x018_options(void)
         }
         steps = s1st_div(v[10] * 63, OPTION_MAX[10]);
         bars[10] = x018_bar_new(win, 0xA0, dy * 10 + 0xB4, steps);
+        }
         cursor = x003_export32(win, 0, 0x90, 16, test);
         flags = 3;
+#if CFG_ITEMS
+        if (page) flags = 5;                        /* (the second page writes nothing until a value changes) */
+#endif
         while (PAD_HOLD)
             s1st_frame_wait(1);
         s1st_11560();
         s1st_frame_wait(1);
         pv = v + item;
         for (;;) {
+#if CFG_ITEMS
+            if (page) {
+                w = pg->row[item];
+                if (flags & 2) {                    /* a value changed: the knob moved, the game state written */
+                    x018_bar_move(bars[item], s1st_div(*pv * 63, w[1]), (u32)s1st_div(63, w[1]) >> 3);
+                    x018_cfg_store(item, *pv);
+                }
+                if (flags & 6) {                    /* every value's name */
+                    x003_export8(win, 0xF0, 16, 0x168, 0xC0);
+                    x003_style_reset();
+                    for (k = 0; k < CFG_ITEMS; k++)
+                        x003_string((u32)cfg_skip(s[k], 2 + v[k]), win, 0xF0, 20 + 16 * k);
+                }
+                if (flags & 1) {                    /* the row's help line and the cursor */
+                    x003_export8(win, 104, 0, 0x168, 16);
+                    x003_string((u32)cfg_skip(s[item], 1), win, 104, 4);
+                    x003_export33(cursor, 8, item * 16 + 20, 6);
+                }
+            } else
+#endif
+            {
             if (flags & 2) {
                 steps = (u32)s1st_div(63, OPTION_MAX[item]) >> 3;
                 k = s1st_div(*pv * 63, OPTION_MAX[item]);
@@ -952,11 +1109,18 @@ ORIG(0x060895C8) s32 x018_options(void)
                 x003_text_at(item + 0x106, win, 104, 4);
                 x003_export33(cursor, 8, item * 16 + 20, 6);
             }
+            }
             s1st_frame_wait(1);
             s1st_11560();
             flags = 0;
             k = PAD_PRESS;
             if (k & 0x0100) break;
+#if CFG_ITEMS
+            if (k & 0x0088) {                       /* L or R: the other page */
+                test = 2;
+                break;
+            }
+#endif
             if (k & 0x1000) {
                 s1st_sound(0x200);
                 if (item > 0) {
@@ -966,7 +1130,11 @@ ORIG(0x060895C8) s32 x018_options(void)
                 }
             }
             if (PAD_PRESS & 0x2000) {
-                if (OPTIONS_PLUS && item == last) {
+                if (OPTIONS_PLUS && item == last
+#if CFG_ITEMS
+                    && !page
+#endif
+                    ) {
                     s1st_sound(0x201);
                     test = 1;
                     break;
@@ -987,7 +1155,13 @@ ORIG(0x060895C8) s32 x018_options(void)
             }
             if (PAD_PRESS & 0x8000) {
                 s1st_sound(0x201);
-                if (*pv < OPTION_MAX[item]) {
+                if (*pv <
+#if CFG_ITEMS
+                    (page ? pg->row[item][1] : OPTION_MAX[item])
+#else
+                    OPTION_MAX[item]
+#endif
+                    ) {
                     (*pv)++;
                     flags |= 2;
                 }
@@ -996,6 +1170,15 @@ ORIG(0x060895C8) s32 x018_options(void)
         x018_bars_free();
         x003_window_close_se(win);
         if (!test) return 0;
+#if CFG_ITEMS
+        if (test == 2) {                            /* the other page, its cursor where it was */
+            page ^= 1;
+            k = item;
+            item = other;
+            other = k;
+            continue;
+        }
+#endif
         x018_sound_test();
     }
 }
