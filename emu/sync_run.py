@@ -111,6 +111,9 @@ def main():
     ap.add_argument('--states', action='store_true')
     ap.add_argument('--from', dest='start', help='a state to go on from (--done: the switches done in it)')
     ap.add_argument('--done', type=int, default=0)
+    ap.add_argument('--move-now', action='store_true', help='SYNTHETIC, with --from in a field: the due switch\'s move '
+                    'made at once (the layer\'s last scene set to its scene, the request to its target), for a switch whose '
+                    'scene cannot end on the image (S2\'s epilogue, 194)')
     ap.add_argument('--battles-fought', action='store_true', help='with --from: the due switch\'s battles taken as fought '
                     '(a state past them; the guide goes to its move)')
     ap.add_argument('--ghost-slots', action='store_true', help='SYNTHETIC: after the start and every switch, a load slot '
@@ -327,6 +330,14 @@ def main():
             return f'{len(bits(v))} flags set (' + ' '.join(f'{0x400 + x:#x}' for x in bits(v)[:16]) + ')'
         return str(v)
     stop = None
+    if a.start and a.move_now and done < len(sws):           # SYNTHETIC: the due switch's move made at once
+        sw = sws[done]
+        h.write(last_sym, struct.pack('>I', sw['bank_out'] << 16 | sw['from']))
+        to_ = sw['to'] if sw['to'] != 'any' else sw['from'] + 1
+        en_ = sw.get('entry') if sw.get('entry') is not None else 1
+        h.write(gs() + 0x10, struct.pack('>HH', to_, en_)); h.write(h.r32(FIELD) + 4, struct.pack('>I', 999))
+        how = how_sw = f'its move {sw["from"]} -> {to_}.{en_} made at once (SYNTHETIC: the layer\'s last scene set to {sw["from"]})'
+        say('# switch ' + str(done + 1) + ': ' + how)
     while f < a.frames and stop is None:
         sc, en = scene()
         cur = (sc, en)
