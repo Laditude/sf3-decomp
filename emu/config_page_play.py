@@ -496,7 +496,8 @@ def main():
     ap.add_argument('--phase', default='all')
     ap.add_argument('--save', default='ExternalBackupRAM-Sc3-Ch1.bin:SFORCE33_07')
     ap.add_argument('--frames', type=int, default=6000)
-    ap.add_argument('--rows', type=int, default=5, help='the page\'s rows on this image (5 with pd-battle-tints)')
+    ap.add_argument('--rows', type=int, default=6, help='the page\'s rows on this image (6 with pd-battle-tints and the '
+                                                         'Friendship Counter)')
     a = ap.parse_args()
     a.cue = os.path.abspath(a.cue); a.out = os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
