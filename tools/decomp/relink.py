@@ -36,6 +36,32 @@ def raw_refs(text, end):
     return [int(x, 16) for x in re.findall(r'\b0x0*(6[0-9a-fA-F]{6})\b', body) if BASE <= int(x, 16) < end]
 
 
+# GROW (relink(), 24 Nov 2026): a file whose C is larger than its whole region goes on after its end and its variables
+# move up by VAR_ALIGN steps. They and anything the file names from its end up to VAR_LIMIT (X011's and X021's base, the
+# battle modules after the scene area: the largest scene file, X1BTL328, ends at 0x06067894) count as its own; the last
+# one named must stay VAR_MARGIN below the limit once moved
+VAR_LIMIT, VAR_ALIGN, VAR_MARGIN = 0x06068000, 0x100, 0x400
+NUM_TOKEN_RE = re.compile(r'(?<![\w.])0[xX]([0-9A-Fa-f]+)([uUlL]*)(?![\w.])')
+
+
+def shift_numbers(text, lo, hi, d):
+    """(the text with every number in [lo, hi) outside comments and the markers written d higher, [the old values]):
+    the C's own numbers for the file's variables when GROW moves them"""
+    blank = re.sub(r'/\*.*?\*/|//[^\n]*', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text, flags=re.S)
+    blank = re.sub(r'^#line.*$', lambda m: ' ' * len(m.group(0)), blank, flags=re.M)
+    blank = re.sub(r'\b(ORIG|LIB|LIBSYM|LIBTAIL|ENTRY|TAIL|MIDDLE|KEEP|KEEPR0|ORIG_KEPT|FN)\s*\([^)]*\)',
+                   lambda m: ' ' * len(m.group(0)), blank)
+    out, last, old = [], 0, []
+    for m in NUM_TOKEN_RE.finditer(blank):
+        v = int(m.group(1), 16)
+        if not lo <= v < hi: continue
+        out.append(text[last:m.start()] + f'0x{v + d:08X}' + m.group(2))
+        last = m.end()
+        old.append(v)
+    out.append(text[last:])
+    return ''.join(out), old
+
+
 def hidden_code(orig, slot_lines, text, named=()):
     """original code the scene scan doesn't count as a function, which a relink would leave where it is while the C
     it branches into moves (10 Nov 2026: S2 X1S_DECK's SHC block move 0x06062064, called through a register and
@@ -167,15 +193,43 @@ def relink(file, disc='S3', out=None):
                 if at < e and s < at + sz: at = (e + 3) & ~3
             place[n] = at
             at += sz
-        how = ''
+        how, grow = '', None
         if at > hi:
             # the original's order leaves the gap before each island empty that the next function doesn't fit (11
             # Nov 2026: S1 X1BTL104 needs 8,612 bytes so, 7,592 placed largest first): only where that order fails,
             # so every file it fits keeps its layout
             fit = first_fit(funcs, lo, hi, islands)
-            if fit is None: sys.exit(f'{file}: the code needs {at - lo} bytes, the region has {hi - lo} (nor first-fit)')
-            place, at = fit
-            how = ' (first-fit)'
+            if fit is None:
+                # GROW (24 Nov 2026, OPEN_ISSUES O17): the C is larger than the whole region (7 battle files, each with
+                # one script function 25-45% bigger than the original's). What doesn't fit goes after the file's end;
+                # the file's own variables, which start right there, move up by as much (VAR_SHIFT): their symbols,
+                # the numbers the C names them by and the words of the file naming them. The data stays put
+                E = BASE + len(orig)
+                E_al = (E + 15) & ~15
+                fit = first_fit(funcs, lo, E_al + 0x4000, islands + [(hi, E_al)])
+                if fit is None: sys.exit(f'{file}: the code needs {at - lo} bytes, the region has {hi - lo} (nor first-fit)')
+                ext = max([E_al] + [a + sz for n, sz in funcs for a in [fit[0][n]] if a >= E_al]) - E_al
+                D = (E_al - E + ext + VAR_ALIGN - 1) // VAR_ALIGN * VAR_ALIGN
+                vmax = max([v for v in syms.values() if E <= v < VAR_LIMIT], default=E)
+                if vmax + D > VAR_LIMIT - VAR_MARGIN:
+                    sys.exit(f'{file}: growing by {D} bytes would move its variables (the last at {vmax:08X}) past '
+                             f'{VAR_LIMIT - VAR_MARGIN:08X}')
+                text2, nums = shift_numbers(text, E, VAR_LIMIT, D)
+                if nums:                               # the C's own numbers for its variables, moved: compiled again
+                    src2 = os.path.join(work, os.path.basename(src))
+                    open(src2, 'w', encoding='utf-8', newline='\n').write(text2)
+                    hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-DFN_LINKED', '-include', fn_h,
+                                '-I', os.path.join(ROOT, 'decomp', 'include'), '-I', os.path.dirname(src), '-I', scenes.SRC,
+                                '-c', src2, '-o', obj])
+                    secs2 = re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s', hybrid.run([hybrid.tool('objdump'), '-h', obj]), re.M)
+                    if sorted((n, int(sz, 16)) for n, sz in secs2 if n.startswith('.orig.')) != sorted(funcs):
+                        sys.exit(f'{file}: the sections\' sizes changed with the variables\' numbers moved')
+                place, at = fit
+                grow = dict(E=E, E_al=E_al, ext=ext, D=D, nums=nums, vmax=vmax)
+                how = f' (first-fit, {ext} bytes after the file\'s end, its variables {D} bytes up)'
+            else:
+                place, at = fit
+                how = ' (first-fit)'
         moved0 = {int(n.split('.')[2], 16): a for n, a in place.items()}
         # FN(0x...) (sf3.h): the function the original has at that address, where it now is (another file's or the
         # engine's: where it was)
@@ -183,7 +237,8 @@ def relink(file, disc='S3', out=None):
         if any(a in free for a in hybrid.fn_refs(text).values()): sys.exit(f'{file}: FN() names code that is dropped')
         # a variable at its address; a name for one of the file's functions (a LIBSYM the library calls, which the
         # file's C may define under another name) where that function now is
-        lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**hybrid.LIBGCC, **{'_' + k: moved0.get(v, v) for k, v in syms.items()},
+        shift = ((lambda v: v + grow['D'] if grow['E'] <= v < VAR_LIMIT else v) if grow else (lambda v: v))
+        lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**hybrid.LIBGCC, **{'_' + k: moved0.get(v, shift(v)) for k, v in syms.items()},
                                                           **fns}.items()]
         lds += ['SECTIONS {'] + [f'  {n} 0x{a:08X} : {{ *({n}) }}' for n, a in sorted(place.items(), key=lambda x: x[1])]
         lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
@@ -191,6 +246,8 @@ def relink(file, disc='S3', out=None):
         elf = os.path.join(work, 'c.elf')
         hybrid.run([hybrid.tool('ld'), '-EB', '-T', ld, '-o', elf, obj])
         data = bytearray(orig)
+        if grow:                                        # the file goes on after its end: padding, then the code there
+            data += bytes(grow['E_al'] - grow['E']) + b'\x00\x09' * (grow['ext'] // 2) + bytes(grow['ext'] % 2)
         for a in range(lo, hi, 2):                      # the code region: nop, but the islands keep their bytes
             if not any(s <= a < e for s, e in islands): data[a - BASE:a - BASE + 2] = b'\x00\x09'
         for n, a in place.items():
@@ -208,6 +265,8 @@ def relink(file, disc='S3', out=None):
                 if v in free: sys.exit(f'{file}: the word at {a:08X} names {v:08X}, code that is dropped')
                 if v in moved and moved[v] != v:
                     struct.pack_into('>I', data, a - BASE, moved[v]); fixed.append((a, v, moved[v]))
+                elif grow and shift(v) != v:            # (GROW) a word naming one of the file's variables
+                    struct.pack_into('>I', data, a - BASE, shift(v)); fixed.append((a, v, shift(v)))
         out = out or os.path.join(build, 'relink', file)
         os.makedirs(os.path.dirname(out), exist_ok=True)
         # written only when it changes: a lockstep log newer than the file is then a result for these bytes
@@ -219,6 +278,10 @@ def relink(file, disc='S3', out=None):
                     + ', '.join(f'{s:08X}-{e:08X}' for s, e in islands)
                     + (f'; dropped {2 * len(free)} bytes of original code (TAIL ' + ' '.join(f'{t:08X}' for t in sorted(dropped))
                        + ')' if free else '') + '\n')
+            if grow: m.write(f'grown: {grow["ext"]} bytes of code at {grow["E_al"]:08X} after the end {grow["E"]:08X}; the '
+                             f'variables {grow["E"]:08X}-{VAR_LIMIT:08X} {grow["D"]} bytes up (the last named at '
+                             f'{grow["vmax"]:08X}); {len(grow["nums"])} numbers in the C moved: '
+                             + ' '.join(f'{v:08X}' for v in sorted(set(grow['nums']))) + '\n')
             for o, a in sorted(moved.items()): m.write(f'{o:08X} -> {a:08X}\n')
             for a, v, w in fixed: m.write(f'pointer at {a:08X}: {v:08X} -> {w:08X}\n')
         print(f'{file}: {len(place)} functions linked{how} in {at - lo} of {hi - lo} bytes from {lo:08X} '

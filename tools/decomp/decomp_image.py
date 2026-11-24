@@ -60,6 +60,33 @@ def relink_passed(name):
     return f if last and re.fullmatch(r'\d+ states, 0 with different logic', last[0]) else None
 
 
+def kept_original(path):
+    """the packed build at PATH keeps functions as the original's code (its report says "kept original")"""
+    return os.path.exists(path + '.txt') and 'kept original (no place)' in open(path + '.txt', encoding='utf-8', errors='replace').read()
+
+
+def is_grown(path):
+    """a relinked file that goes on past the original's end (relink.py GROW: its map's "grown:" line)"""
+    return os.path.exists(path + '.map') and '\ngrown: ' in open(path + '.map', encoding='utf-8', errors='replace').read()
+
+
+def grown(name, img):
+    """NAME relinked by tools/decomp/relink.py from the same packed build (its source and report in SCENES) into
+    IMG/relink_kept/, or None where it can't be (24 Nov 2026: no function kept original on an image; the 7 battle files
+    whose C outgrew their region go on past their end, relink.py GROW)"""
+    import relink
+    out = os.path.join(img, 'relink_kept', name)
+    try:
+        relink.relink(name, DISC, out)
+    except (SystemExit, Exception) as e:
+        print(f'{name}: kept functions original, not relinked: {e}')
+        return None
+    return out
+
+
+DISC = 'S3'
+
+
 def stage(relinked=True, original=(), every=False, img=None):
     """{X1 name: path} of the scene files, staged in SCENES/image (or IMG); (relinked names, packed names).
     ORIGINAL: names left as the disc has them (a build under investigation); EVERY: every relinked file, tested or
@@ -77,7 +104,11 @@ def stage(relinked=True, original=(), every=False, img=None):
         if OVERLAY and os.path.exists(os.path.join(OVERLAY, n)): r, src = None, os.path.join(OVERLAY, n)
         else: src = r or os.path.join(SCENES, n)
         if not os.path.exists(src): sys.exit(f'{n}: no build')
-        if os.path.getsize(src) != os.path.getsize(o): sys.exit(f'{n}: {os.path.getsize(src)} bytes, the original {os.path.getsize(o)}')
+        if not r and relinked and not every and src == os.path.join(SCENES, n) and kept_original(src):    # (24 Nov 2026, O17) a packed build keeping functions original:
+            g = grown(n, img)                            # relinked instead, grown past its end where its C needs it
+            if g: r = src = g
+        if os.path.getsize(src) != os.path.getsize(o) and not (os.path.getsize(src) > os.path.getsize(o) and is_grown(src)):
+            sys.exit(f'{n}: {os.path.getsize(src)} bytes, the original {os.path.getsize(o)}')
         shutil.copy2(src, os.path.join(img, n))
         if not r and os.path.exists(src + '.txt'): shutil.copy2(src + '.txt', os.path.join(img, n + '.txt'))
         (rel if r else pk).append(n)
@@ -143,6 +174,8 @@ def main():
     if a.scenes: OVERLAY = os.path.abspath(a.scenes)
     disc = a.disc.upper()
     cue, names = set_disc(disc, a.test)
+    global DISC
+    DISC = disc
     orig = {x.strip().upper() + ('' if x.strip().upper().endswith('.BIN') else '.BIN') for x in a.original.split(',') if x.strip()}
     a.out = a.out or (os.path.join(WORK, 'build', f'decomp_{disc}_test', f'SF3 {disc} scenes test') if a.test
                       else os.path.join(WORK, 'build', f'decomp_{disc}', f'SF3 {disc} decomp'))
