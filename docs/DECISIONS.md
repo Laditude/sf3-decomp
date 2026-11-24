@@ -466,6 +466,13 @@ and QoL are in).
 
 ## Planning
 
+- **24 Nov 2026, the resistance display's layout** (in chat): "I believe the solution is to replace the 'Magic
+  Resistance' text line with an icon line, leaving more room for the values for all 7 elements on the lower line (and
+  leaving room for the 8th which I think would be a Poison element as part of the spell pack mod, but that's down the
+  line)." So (Resistance Icons): the heading line becomes the row of element icons, the values for all 7 elements on the
+  line below, with room for an 8th.
+- **24 Nov 2026, mod questions back on the sheet** (in chat): "Feel free to add the modding questions back into the open
+  questions sheet now the development questions are answered."
 - **24 Nov 2026, S1's element icons as the unified ones** (in chat, with a screenshot of S1's status window, "MAGIC
   RESISTANCE" with six element icons, saved as `Work/reference/user_art/s1_status_element_icons_ref.png`): "For the
   elemental icons, these are from the Scn1 status window - can we use these as default elemental icons for the purpose
