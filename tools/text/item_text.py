@@ -100,15 +100,18 @@ PRE = [(re.compile(r'\(Attack,Support,-HP\) if used'), 'Use: Training L3'),   # 
        (re.compile(r'\b(?:Special|Sp) (?:Attack|Atk)\b'), 'S.Atk'),
        (re.compile(r'(\d) (HP|MP)\b'), r'\1\2'),
        (re.compile(r'\bregen (\d+(?:HP|MP))'), r'\1/turn'),
+       (re.compile(r'\brandom Summon if used'), 'Use: ???'),                  # the Beak (item 253), the user's answer 24 Nov
        (re.compile(r'(- |,\s*|^(?!.*- ))([^,]*?) if used'), r'\1Use: \2')]
 RESIST = re.compile(r'\s*\bres(?:ist)?\b(?!\s*L\d)(?:\s+(?=[+-]))?')     # the icons say it (not the spell "Resist L2")
 ICON_CODE = re.compile(r'\{01[0-6][0-9A-F]\}')
-ABBREV = [(re.compile(r'\bCritical\b'), 'Crit'), (re.compile(r'\bCounter\b'), 'Cntr'),
+ABBREV = [(re.compile(r'\bCritical\b'), 'Crit'), (re.compile(r'\b(?:Counter|Ctr)\b'), 'Cntr'),
           (re.compile(r'(?<!\()\bAttack\b(?!\s*L\d)'), 'Atk'), (re.compile(r'\bDefen[cs]e\b'), 'Def'),
           (re.compile(r'\bAgility\b'), 'Agi')]
 ELEMENT = re.compile(r"\b(Fire|Ice|Spark|Spk|Wind|Light|Lght|Dark|Drk)\b(?!\s*L\d|')")
 ELEMENT_ICON = dict(Fire='fire', Ice='ice', Spark='spark', Spk='spark', Wind='wind', Light='light', Lght='light',
                     Dark='dark', Drk='dark')
+# Crit and Cntr together (after ABBREV; the user's answer, 24 Nov): the same value "Crit/Cntr+5", else "Crit+4, Cntr+5"
+CRIT_CNTR = re.compile(r'\bCrit\s*\+(\d+)\s*,\s*Cntr\s*\+(\d+)')
 CURSED = re.compile(r',\s*Cursed\b|\bCursed\s*,\s*|\s*\bCursed\b')
 
 
@@ -117,6 +120,8 @@ def describe(text, mode, icons=True):
     t = text
     for rx, s in PRE: t = rx.sub(s, t)
     for rx, s in ABBREV: t = rx.sub(s, t)
+    t = CRIT_CNTR.sub(lambda m: 'Crit/Cntr+' + m.group(1) if m.group(1) == m.group(2)
+                      else 'Crit+%s, Cntr+%s' % m.groups(), t)
     if icons and 'res' in t:
         t = ELEMENT.sub(lambda m: '{%04X}' % ICON[ELEMENT_ICON[m.group(1)]], t)
         if ICON_CODE.search(t): t = RESIST.sub('', t)
