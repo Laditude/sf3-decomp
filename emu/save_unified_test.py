@@ -710,6 +710,73 @@ def step_storage(env, cases):
     return bad
 
 
+SYS = 0x0602D38C                        # X002's system bytes (*0x0602A060): +0 the slot's file name, +12 its device (99 none)
+
+
+def step_slot(env, cases):
+    """stage e, the COMPLETE file as a save slot (S3's X032): x032_save_menu (0x0608A340) with a slot, "save here?"
+    answered (x032_answer0 stubbed): a slot SF3DEF<m>_nn of another scenario than the game's word (the COMPLETE file its
+    new game imported) is deleted and the game written under the game's own next free name, which becomes the slot; a
+    slot of the game's own scenario is written as it is; "No" deletes and writes nothing (the file menu, stubbed to back
+    out). Then x032_fm_do (0x0608B124) k 9, the carry-over, on a unified file keeps its slot and on an original file
+    leaves none (99)"""
+    bad = 0
+    name, d = cases[0]
+    u = U.pack(d)
+    for slot, word, ans, want_del, want_write in ((b'SF3DEF1_01', 0xF321, 0, b'SF3DEF1_01', b'SF3DEF2_01'),
+                                                  (b'SF3DEF2_03', 0xF331, 0, b'SF3DEF2_03', b'SF3DEF3_01'),
+                                                  (b'SF3DEF2_01', 0xF321, 0, None, b'SF3DEF2_01'),
+                                                  (b'SF3DEF3_02', 0xF331, 0, None, b'SF3DEF3_02'),
+                                                  (b'SF3DEF1_01', 0xF321, 1, None, None)):
+        R, mod = env.runner('X032', 0x06088000, 'on')
+        seen = {'del': [], 'write': []}
+        def bdel(cpu):
+            seen['del'].append((cpu.r[4], bytes(cpu.rb(cpu.r[5] + i) for i in range(12)).split(bytes(1))[0])); cpu.r[0] = 0
+        def bwrite(cpu):
+            seen['write'].append((cpu.r[4], bytes(cpu.rb(cpu.r[5] + i) for i in range(11)).split(bytes(1))[0])); cpu.r[0] = 0
+        R.c.stubs[0x0608E068] = bdel
+        R.c.stubs[0x0608DF90] = bwrite
+        R.stub(0x0608E0C0, [0])                          # x032_bup_dir: no file of the name (the free name _01)
+        R.stub(0x0608E13C, [0])                          # verify
+        R.stub(0x0608DCA8, [0])                          # the library's set-up
+        R.stub(0x0608B7AC, [0]); R.stub(0x0608BEEC, [ans])   # the label, the answer
+        R.stub(0x060368A8, [0]); R.stub(0x060369D4, [0])     # X003's message and close-all
+        R.stub(0x0608916C, [-1])                         # the save file menu (after "No"): backed out
+        bios_stubs(R)
+        R.loads.append((SYS, slot + bytes(12 - len(slot)) + bytes([0])))
+        R.loads.append((GS, struct.pack('>I', word)))
+        r = R.run(mod, 0x0608A340, (), steps=60_000_000)
+        mem = r[1][0]
+        got_slot = bytes(mem.get(SYS + i, R.c.rb(SYS + i)) for i in range(12)).split(bytes(1))[0]
+        got_dev = mem.get(SYS + 12, 0)
+        dels = [n for dv, n in seen['del']]
+        writes = [n for dv, n in seen['write']]
+        ok = (dels == ([want_del] if want_del else []) and writes == ([want_write] if want_write else [])
+              and (not want_write or (got_slot == want_write and got_dev == 0)) and r[0][0] == 'ret')
+        bad += not ok
+        print(f'  slot {slot.decode()} in a {word:#x} game, answer {"yes" if not ans else "no"}: deleted {dels}, written {writes}, '
+              f'slot after {got_slot.decode()} ({"OK" if ok else "want " + repr((want_del, want_write))}; {r[0]})')
+    # the carry-over's slot (fm_do k 9): list[FILES[4]] the record, its device +27 0
+    for label, f, want in (('unified', u, 0), ('original', d, 99)):
+        R, mod = env.runner('X032', 0x06088000, 'on')
+        rec, lst = 0x060E0000, 0x060E0100
+        R.loads.append((rec, b'SF3DEF2_01' + bytes(17) + bytes([0]) + bytes(48)))
+        R.loads.append((lst, struct.pack('>I', rec)))
+        R.loads.append((0x0609F9F4, bytes([0])))          # FILES[4]: the first record
+        R.loads.append((SYS, bytes(12) + bytes([99])))
+        def read(cpu, f=f):
+            cpu.write_bytes(BUF, f); cpu.r[0] = 0
+        R.c.stubs[0x06088E6C] = read
+        R.stub(0x060C37C8, [0])                          # su_carry: the carry itself is the carry step's
+        r = R.run(mod, 0x0608B124, (0, 9, lst, 0), steps=20_000_000)
+        mem = r[1][0]
+        got = mem.get(SYS + 12, R.c.rb(SYS + 12))
+        ok = got == want and r[0] == ('ret', 0)
+        bad += not ok
+        print(f'  carry-over of an {label} file (fm_do k 9): slot device {got} ({"OK" if ok else "want " + str(want)})')
+    return bad
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('on'); ap.add_argument('off'); ap.add_argument('steps', nargs='*', default=['save', 'load', 'list', 'write'])
@@ -732,7 +799,7 @@ def main():
     for s in a.steps:
         print(f'[{s}]')
         bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write, 'sum': step_sum, 'names': step_names,
-                'widen': step_widen, 'carry': step_carry, 'storage': step_storage}[s](env, cases)
+                'widen': step_widen, 'carry': step_carry, 'storage': step_storage, 'slot': step_slot}[s](env, cases)
     print('PASS' if not bad else f'FAIL ({bad})')
     return 1 if bad else 0
 
