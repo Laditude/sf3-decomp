@@ -1015,6 +1015,22 @@ ORIG(0x060392CC) s32 x003_code(void)
  * name, 0x6900 up a special's) */
 #define ITEM_MARK(m)    (OPT_WIDE_MONSTER_IDS || OPT_EXTENDED_SPECIALS ? (u32)((m) - BANK_ITEM_MARK) < 0x400 : (m) >= BANK_ITEM_MARK)
 
+/* Weapon rank (options.h OPT_WEAPON_RANK): the description sites name an item's description by its mark (0x6200 + id,
+ * banks.h BANK_ITEM_DESC_MSG) with the switch, banks or not. x003_open, opening a description mark of a weapon (its row,
+ * X002 export 41: type 10-99), keeps the open message's flag 0x0603B6D8 (1 while it is open; only X003 reads it, as zero
+ * or not) at 1 | WR_ARMED | the row's attack rank (+8) << 16 | its spell rank (+9) << 24; x003_expand then puts
+ * " (A/S)" into the code buffer before the description's first space or its end code, whichever comes first (the type
+ * name the description starts with: "Rod (A/C) - Dispel L1", "Knife (C/-)"), and takes WR_ARMED off: rank 1 C, 2 B,
+ * 3 A, 4 S, 0 "-" (the user: 12-13 Nov and 24 Nov 2026) */
+#if OPT_WEAPON_RANK
+#define x002_item_row       CALLF(0x0602A1EC, u8 *, (s32))         /* X002 export 41: an item's 24-byte row */
+#define WR_ARMED            0x100
+#define WR_LETTER(r)        ((r) == 0 ? '-' : (r) > 3 ? 'S' : 'D' - (r))
+#endif
+/* the mark resolved to S3's message without the banks' text table (no item past 299 then): the names 0x51C + id, the
+ * descriptions 0x3A6 + id */
+#define WR_PLAIN_OPEN(msg)  ((msg) = ((msg) & 0x1FF) + ((msg) & 0x200 ? 0x3A6 : 0x51C), 0u)
+
 /* (17 Nov 2026) in the scenarios' images with the Extended monster list, x003_open and x003_open2 ask one helper for a
  * mark's text (x003_mark_at) instead of each holding the three look-ups: X003's code then ends before the scenarios'
  * items' text with EXTENDED_SPECIALS on too (WIDE_MONSTER_IDS.md, "Room") */
@@ -1044,10 +1060,20 @@ ORIG(0x060392F0) void x003_open(s32 msg)
 {
     u8 *p;
     s32 i, n;
+#if OPT_WEAPON_RANK
+    u32 one = 1;                  /* the open flag: with a weapon's description mark its ranks to add (WR_ARMED) */
+    if (ITEM_MARK(msg) && (msg & 0x200)) {
+        p = x002_item_row(msg & 0x1FF);
+        if ((u32)(p[2] - 10) < 90) one = 1 | WR_ARMED | p[8] << 16 | p[9] << 24;
+    }
+#define ONE one
+#else
+#define ONE 1
+#endif
 #if X003_MARKS_SHARED
     u32 at = x003_mark_at(&msg);
     if (at) {
-        MEM32(0x0603B6D8) = 1;
+        MEM32(0x0603B6D8) = ONE;
         MEM32(0x0603B6E0) = at;
         return;
     }
@@ -1062,16 +1088,17 @@ ORIG(0x060392F0) void x003_open(s32 msg)
         MEM32(0x0603B6E0) = spec_name_open(msg);
         return;
     }
-    if (OPT_SCENARIO_BANKS && ITEM_MARK(msg)) {   /* an item's name or description (banks.h) */
-        u32 at = BANK_ITEM_OPEN(msg);
+    if ((OPT_SCENARIO_BANKS || OPT_WEAPON_RANK) && ITEM_MARK(msg)) {   /* an item's name or description (banks.h) */
+        u32 at = OPT_SCENARIO_BANKS ? BANK_ITEM_OPEN(msg) : WR_PLAIN_OPEN(msg);
         if (at) {
-            MEM32(0x0603B6D8) = 1;
+            MEM32(0x0603B6D8) = ONE;
             MEM32(0x0603B6E0) = at;
             return;
         }
     }
 #endif
-    MEM32(0x0603B6D8) = 1;
+    MEM32(0x0603B6D8) = ONE;
+#undef ONE
     MEM8(0x0603B6DC) = 0;
     MEM8(0x0603B6E4) = 0x80;
     p = (u8 *)MEM32(MEM32(0x00200024) + msg / 256 * 4);
@@ -1371,6 +1398,20 @@ ORIG(0x060398B4) s32 x003_expand(void)
     u8 *rec, *s;
     for (;;) {
         code = x003_code();
+#if OPT_WEAPON_RANK
+        a = MEM32(0x0603B6D8);    /* a weapon's description: " (A/S)" before its first space or its end (x003_open) */
+        if ((a & WR_ARMED) && (code == ' ' || code == 0 || code == 1 || code == 2 || code == 30)) {
+            MEM32(0x0603B6D8) = a & ~WR_ARMED;
+            w[0] = ' ';
+            w[1] = '(';
+            w[2] = WR_LETTER((u32)a >> 16 & 0xFF);
+            w[3] = '/';
+            w[4] = WR_LETTER((u32)a >> 24);
+            w[5] = ')';
+            w[6] = 0;
+            x003_put_codes((s16 *)w);
+        }
+#endif
         if (code == 0) {
             MEM32(0x0603B6D8) = 0;
             break;

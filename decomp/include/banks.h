@@ -82,7 +82,8 @@
  * its start of the names of ids 300-317, their descriptions, and an empty text (any later id); then the texts, each
  * 0-ended */
 #define BANK_ITEM_NAME_MSG  (OPT_SCENARIO_BANKS ? 0x6000 : 0x51C)
-#define BANK_ITEM_DESC_MSG  (OPT_SCENARIO_BANKS ? 0x6200 : 0x3A6)
+#define BANK_ITEM_DESC_MSG  (OPT_SCENARIO_BANKS || OPT_WEAPON_RANK ? 0x6200 : 0x3A6)   /* (with OPT_WEAPON_RANK the mark
+                                                       without the banks too: x003_open adds a weapon's ranks) */
 #define BANK_ITEM_MARK      0x6000                  /* msg >= this: an item's text mark */
 #define BANK_ITEM_TEXT_AT   (0x0603ACA4 - 0x620)    /* before X003's data island 0x0603ACA4 (its relinked region) */
 #define BANK_ITEM_TEXT_N    (2 * BANK_ITEM_ROWS_N + 1)

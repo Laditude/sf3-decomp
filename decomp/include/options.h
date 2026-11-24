@@ -878,6 +878,21 @@
 #define OPT_BOOKCASE_ORDERED 0
 #endif
 
+/* X003 0x060392F0 (x003_open) and 0x060398B4 (x003_expand), and the description sites (banks.h BANK_ITEM_DESC_MSG: X011,
+ * X017, X021, X023, X026, X027, X032 and the PD's X032): Weapon rank. A weapon's description (its item row, X002 export
+ * 41: type 10-99) shows the weapon's attack rank (+8) and spell rank (+9) as letters, "(A/B)": rank 1 C, 2 B, 3 A, 4 S
+ * (no item has it; shown if one ever does), 0 "-", put in before the description's first space or at its end, so
+ * after the weapon type it starts with ("Rod (A/C) - Dispel L1", "Knife (C/-)"); accessories and other items as before.
+ * The sites name a description by its mark (0x6200 + id, as the scenario banks do) with the switch; x003_open resolves
+ * it to S3's message (0x3A6 + id) or the bank's text and keeps the ranks in its open flag 0x0603B6D8; x003_expand puts
+ * the letters into the code buffer, so the windows that measure the descriptions (X003 exports 29 / 30) size them with
+ * the ranks. The user (12-13 Nov 2026, the item sheet): the weapon's own attack and spell ranks, in its description
+ * text only, as letters, S displayable, nothing for accessories; 13 Nov a spell rank of 0 as "-"; 24 Nov 2026 (round
+ * 28): C / B / A confirmed, attack rank 0 a dash too. Catalog weapon-rank (Quality of life: on by default) */
+#ifndef OPT_WEAPON_RANK
+#define OPT_WEAPON_RANK 0
+#endif
+
 /* X007 0x060568B0 (x007_map_return) and X022 0x060706A8 (x022_end): Battle camera memory. Before a combat scene x007_battle
  * keeps the battle map camera's yaw (X005's CAMERA_ANGLES + 2) in game state +0x116 less 0x800; after it x007_map_return set
  * the yaw to that + 0x400, so every combat scene turned the view 0x400 (5.6 degrees) off the player's; the zoom (camera mode
