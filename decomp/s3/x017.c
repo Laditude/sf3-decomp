@@ -14,6 +14,9 @@
 /* X002 */
 #define x002_flag           CALLF(0x0602A090, s32, (u32))          /* export 12: a story flag */
 #define x002_members        CALLF(0x0602A0F0, s32, (s32, s16 *))   /* export 20: the force listed (mode, out): count */
+/* the force listed out of battle (no flag 0x22E or 0x103): mode 1, the active party; with OPT_RESERVES_IN_TOWN mode 0,
+ * the party and its reserve, as at HQ (options.h) */
+#define TOWN_MODE           (OPT_RESERVES_IN_TOWN ? 0 : 1)
 #define x002_spell_row      CALLF(0x0602A1D4, u8 *, (s32))         /* export 39: a spell's row */
 
 /* X003 (text and windows, 0x06036800) */
@@ -507,7 +510,7 @@ ORIG(0x06088248) s32 x017_member_list(s32 unit)
     s1st_decompress(ICON_FRAME, 0x060BE180);
     s1st_decompress(MARKS_IMG, 0x060BE000);
     SHOWN_ST = 0;
-    COUNT = x002_members(x002_flag(0x22E) ? 0 : x002_flag(0x103) ? 3 : 1, LIST);
+    COUNT = x002_members(x002_flag(0x22E) ? 0 : x002_flag(0x103) ? 3 : TOWN_MODE, LIST);
     for (i = 0; i < COUNT; i++)
         if (LIST[i] == unit) {
             unit = i;
@@ -801,7 +804,7 @@ ORIG(0x06088850) s32 x017_unit_view(s32 unit)
     *(s16 *)(we + 22) = 4;
     *(s16 *)(wi + 22) = 5;
     *(s16 *)(wt + 22) = 2;
-    COUNT = x002_members(x002_flag(0x22E) ? 0 : x002_flag(0x103) ? 3 : 1, LIST);
+    COUNT = x002_members(x002_flag(0x22E) ? 0 : x002_flag(0x103) ? 3 : TOWN_MODE, LIST);
     for (i = 0; i < COUNT; i++)
         if (LIST[i] == unit) {
             at = i;
@@ -1217,7 +1220,7 @@ ORIG(0x0608AA88) s32 x017_status_page(s32 unit)
     else if (x002_flag(0x103) == 1)
         m = 3;
     else
-        m = 1;
+        m = TOWN_MODE;
     COUNT = x002_members(m, LIST);
     for (i = 0; i <= 4; i++) {
         PART_SEL[i] = 0;
