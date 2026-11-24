@@ -32,6 +32,9 @@ A decision marked *(follow-up on the sheet)* came with a question back; the shee
 Earlier answers: `SYNC_BATTLES.md` (11, 18 and 19 Nov 2026); the plan and script:
 `Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-21.md`.
 
+- **24 Nov 2026, phase 1's open choices** (round 31): the nine recommendations as built: "Agreed on all 4 points" and
+  "Yes to all - on point 9, can you call it SF3SYNC if that's not already used." So the Synchronology's save is named
+  SF3SYNC (not SF3DEFS), if free.
 - **23 Nov 2026, built in three playable phases** (in chat; question: the time is in the plan's fine cuts, so build (1)
   the chronological order switching only at scene and battle ends (fade-outs, each switch like a Continue of that
   scenario; whole scenes and battles, duplicates play twice, the waterfall's two battles each fought whole), (2) the
@@ -128,6 +131,8 @@ Challenge Battles' file shared by all Definitive builds and shown as part of the
   static data based on disc data. Content mods would add to the space required as should be counted and displayed on
   the builder." So: the compact layout (SAVE_FORMAT.md §3) is the unified layout: every field that is static data from
   the discs is left out and rebuilt on load; content mods add bytes, counted and shown in the builder.
+- **24 Nov 2026, options on an import** (round 31, O55; O67 follows): "Use the options from the saved game, they take
+  priority. Global options only apply to entirely new games." So every option on both pages comes from the imported save.
 - **23 Nov 2026, the unified layout's follow-ups** (round 22): S3's new game takes S1's characters from the S2
   COMPLETE save when that game imported one, and reads an S1 COMPLETE save only when it didn't: "1 - yes"; the COMPLETE
   file offered as a save slot by the next scenario: "2 - yes".
@@ -383,6 +388,26 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **24 Nov 2026, round 31** (verbatim in `answers_31.md`; summary):
+  - Challenge suspend save in a small format of its own: "Yeah, sounds good." (Saving inside a challenge: the same.)
+  - Trainer's new weapon type: starting weapon XP = the most recent completed battle number x 7 when the trainer is used
+    (trainers are one-offs; 5 battles completed -> 35 WXP).
+  - Personal special conditions: the two kinds for now ("'UP#' or 'P1#' etc if it's a level tier value"); a story flag
+    later, friendship maybe later; never tied to weapon XP level.
+  - Specials past 255 in the basic step: (a) for now; the smallest useful step to be measured (Flame Prison and Demon
+    Call passed 254).
+  - Challenge friendships: rolled on each attempt for non-Innovator battles ("all Innovator parameters are handcrafted");
+    2 points per pair x the difficulty preset x the battle number; past 12 deployed, an extra point per pair counted
+    backwards by character id (slots 12 and 11 +1, 11 and 10 +2, ...); Soulmates at the start still to consider.
+  - Innovator's turn limit: the battle goes on but the win does not count; at the last turn's end a textbox with the
+    "recruitment refused" sound (Pappets' rejected monsters): "The Spirits have lost interest in your struggle. They
+    seek a true Innovator!"; limits not shown in battle, shown in the Advice function.
+  - Vandal and Innovator difficulty: no raise by default; the four presets for Vandal too.
+  - Challenge menu: (b) a battle once won in a story save, plus an Ease of Use mod enabling all from the start (if (b) is
+    viable as the default).
+  - Merchant specials' eligible classes: the user adds them to the spreadsheet.
+  - Larger specials lists: the real caps as labels, and real caps for other items' steps too; the full weapon table
+    reserved (its size and 136 / 331 / 526 as steps to be measured).
 - **24 Nov 2026, round 30** (verbatim in `answers_30.md`; mod questions back on the sheet):
   - Rare inventories: "Ah, \"rare inventories\" refers to the inventory of rare items held by a merchant. Items flagged as
     Rare which are dropped or sold go to said inventory." (The engine's own deals system: SHOPS_DESIGN.md 3.3.)
