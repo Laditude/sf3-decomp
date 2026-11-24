@@ -192,6 +192,9 @@ static void bank_directory(u32 dir)
 {
     static u32 desc[3];                                    /* GFS keeps the descriptor's address */
     u32 busy;
+#if BANK_ALL
+    s32 dir_wait;
+#endif
     if (dir == bank_dir_now) return;
 #if BANK_ALL
     /* (the all-in-one) the reads queued before (a field's prefetch) done, then every idle load slot closed: a slot keeps
@@ -199,6 +202,12 @@ static void bank_directory(u32 dir)
      * slots can hold 8): with the slots full after a field's loads the directory's own open failed and the table stayed
      * the root's (the debug warp from S1's field into S2's battle: the swaps written into the root's table) */
     s1st_load_wait();
+    /* (24 Nov 2026, the Synchronology's switch at a field's exit) the reads a slot still has in flight done too (sectors
+     * left, +4: the field's streams and the next scene's prefetch, which the queue's wait doesn't see): with three slots
+     * busy at S2's exit 48 -> 49 the open of '..' failed, the table stayed S2's, and the bank files read by their root ids
+     * were S2's own (_BANK2, _S2X033). At most 600 frames in all */
+    for (busy = LOAD_SLOT(0), dir_wait = 600; busy < LOAD_SLOT(8); busy += 12)
+        while (MEM32(busy + 4) && dir_wait-- > 0) s1st_frame_wait(1);
     slots_forget(0, 0);
 #endif
     busy = LOAD_BUSY;                                      /* GFS with the loader busy (slots_forget) */
