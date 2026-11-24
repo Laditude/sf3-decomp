@@ -834,6 +834,17 @@
 #define OPT_QUIET_WALCURAY 0
 #endif
 
+/* The Scenario 1 HQ bookcase (the user, 23 Nov 2026, the mods sheet: "Adds a bookcase to Synbios' HQ in the same place as later
+ * scenarios"): S1's HQ map (the port's HONJIN.MPD) with S3's bookcase, read from the S3 disc's S3HONJ.MPD, in place of the two
+ * crates at cells (28, 29) and (29, 29), where S2 and S3 have it (tools/data/bestiary.py mpd --plain, s1_hq_map with bestiary
+ * False: S3's model and textures 30-32, its back as S3 has it, the cells without an event, so examining it finds nothing, as
+ * at the crates). No C tests it: the S1 build's banks step puts the map on the image (tools/decomp/banks_build.py
+ * hq_bookcase_files); with HQ_BESTIARY the Bestiary's map has the bookcase already. Catalog scenario-1-hq-bookcase (Quality of
+ * life: on by default) */
+#ifndef OPT_S1_HQ_BOOKCASE
+#define OPT_S1_HQ_BOOKCASE 0
+#endif
+
 /* The films (the builder's Films section, below Bug fixes; the user, 20 Nov 2026: "we will need to have the FMVs as
  * their own section underneath Bugfixes in the builder, all optional ..., with the opening randomly choosing from any
  * opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played during

@@ -1003,18 +1003,24 @@ def bestiary_on():
     return 'HQ_BESTIARY' in on_switches() and SCEN in BESTIARY_FILE
 
 
-def bestiary_files(j, names, rep):
-    """the scenario's Bestiary file (OUT_BANKS/<BESTIARY_FILE>) and its HQ map: {port file name: the patched map}"""
-    out = os.path.join(OUT_BANKS, 'bestiary')
-    if os.path.isdir(out): shutil.rmtree(out)
-    os.makedirs(out)
+def hq_port_map(j, names):
+    """the port's file name of the scenario's HQ map (BESTIARY_HQ: HONJIN.MPD, S2HONJ.MPD)"""
     hq = BESTIARY_HQ[SCEN]
     rows_ = list(csv.DictReader(open(os.path.join(WORK, 'data', SCEN, 'scenes.csv'), encoding='utf-8')))
     src = {int(r['mpd'], 16) for r in rows_ if r['mpd_name'] == hq}
     if len(src) != 1: sys.exit(f'{SCEN}: {hq} is not one file of its scene table ({src})')
     port_id = j['file_maps'][SCEN][src.pop()]
     if port_id < FIRST_NEW or port_id not in names: sys.exit(f'{SCEN}: {hq} is not a port file of its own ({port_id})')
-    mpd = names[port_id]
+    return names[port_id]
+
+
+def bestiary_files(j, names, rep):
+    """the scenario's Bestiary file (OUT_BANKS/<BESTIARY_FILE>) and its HQ map: {port file name: the patched map}"""
+    out = os.path.join(OUT_BANKS, 'bestiary')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    hq = BESTIARY_HQ[SCEN]
+    mpd = hq_port_map(j, names)
     data = os.path.join(ROOT, 'tools', 'data', 'bestiary.py')
     ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)}
     for cmd, log in (([data, '--scenario', SCEN, '--out', out], 'data.log'),
@@ -1027,6 +1033,27 @@ def bestiary_files(j, names, rep):
                f'swapped for X004.BIN; {mpd} ({hq}) with ' + ('S3\'s bookcase put in, its back showing books '
                '(bestiary/mpd.log)' if SCEN == 'S1' else 'the bookcase\'s back showing books'))
     return {mpd: os.path.join(out, hq)}
+
+
+# ---- the Scenario 1 HQ bookcase (switch S1_HQ_BOOKCASE; 24 Nov 2026) ---------------------------------------------------
+# S3's bookcase in S1's HQ where S2 and S3 have it (bestiary.py s1_hq_map with bestiary False: S3's model and textures in
+# place of the two crates, its back and the two cells as S3 and S1 have them). With HQ_BESTIARY the Bestiary's own map
+# (above) has the bookcase already. Catalog scenario-1-hq-bookcase
+def hq_bookcase_on():
+    return SCEN == 'S1' and 'S1_HQ_BOOKCASE' in on_switches() and not bestiary_on()
+
+
+def hq_bookcase_files(j, names, rep):
+    """S1's HQ map with S3's bookcase alone: {port file name: the map}"""
+    out = os.path.join(OUT_BANKS, 'hq_bookcase')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    mpd = hq_port_map(j, names)
+    cmd = [os.path.join(ROOT, 'tools', 'data', 'bestiary.py'), 'mpd', '--scenario', SCEN, '--plain', '--src',
+           os.path.join(PORT, 'mod', mpd), '--out', out]
+    if run([sys.executable, '-I'] + cmd, os.path.join(out, 'mpd.log'), cwd=ROOT): sys.exit(f'the HQ bookcase: {os.path.join(out, "mpd.log")}')
+    rep.append(f'S1_HQ_BOOKCASE: {mpd} ({BESTIARY_HQ[SCEN]}) with S3\'s bookcase put in (hq_bookcase/mpd.log)')
+    return {mpd: os.path.join(out, BESTIARY_HQ[SCEN])}
 
 
 def spbk_file(ids, rep):
@@ -1639,12 +1666,14 @@ def banks(a):
         sw += [(s3[n], ids[v] if isinstance(v, str) else v) for n, v in sorted(whole, key=lambda x: x[0] != 'FACE64M.DAT')]
     spbk_file(ids, rep)                              # the specials block (EXTENDED_SPECIALS)
     mbank_file(ids, j, rep)                          # the monster bank (WIDE_MONSTER_IDS)
-    port_files = {}                                  # port files the image takes from elsewhere (the Bestiary's map)
+    port_files = {}                                  # port files the image takes from elsewhere (the HQ map: the Bestiary's or the bookcase's)
     if bestiary_on():
         port_files = bestiary_files(j, names, rep)
         sw.append((s3['X004.BIN'], ids[BESTIARY_FILE[SCEN]]))
     elif 'HQ_BESTIARY' in on_switches():
         rep.append(f'HQ_BESTIARY: nothing for {SCEN} (no HQ: the user\'s design call, docs/BESTIARY.md)')
+    if hq_bookcase_on():
+        port_files = hq_bookcase_files(j, names, rep)
     if len(sw) > 16: sys.exit(f'{SCEN}: {len(sw)} swaps, more than the layer keeps (banks.h BANK_SWAPS_MAX 16)')
     swaps = b''.join(struct.pack('>HH', a, b) for a, b in sw)
     fr = bank['fronts']

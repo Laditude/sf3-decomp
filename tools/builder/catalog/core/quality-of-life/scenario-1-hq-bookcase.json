@@ -2,7 +2,7 @@
   "format": 2,
   "id": "scenario-1-hq-bookcase",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "applies_to": [
     "S1"
   ],
@@ -13,5 +13,13 @@
   "x-decided": "23 Nov 2026 (the user, the mods sheet): planned, Core > Quality of life, Scenario 1 only.",
   "x-reference": {
     "note": "S1's HQ has two crates where S2 and S3 have the bookcase (docs/BESTIARY.md; hq-bestiary's S1 build already places S3's bookcase there under HQ_BESTIARY)."
-  }
+  },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "S1_HQ_BOOKCASE"
+  ],
+  "x-built": "24 Nov 2026: build switch S1_HQ_BOOKCASE (decomp/include/options.h; no C tests it). The S1 build's banks step (tools/decomp/banks_build.py hq_bookcase_files) puts S1's HQ map on the image as tools/data/bestiary.py mpd --scenario S1 --plain makes it from the port's HONJIN.MPD: S3's bookcase read from the S3 disc's S3HONJ.MPD (its 8 PDATA records, 8 points, 5 polygons and 8 attribute sets, 836 bytes, after the file's last chunk; textures 30-32 after S1's 21-29 in chunk 7, chunks 8-10 from id 33) as model 38 (the first crate) at S3's place (928, 0, 944) between cells (28, 29) and (29, 29); the second crate (model 39) hidden by its first PDATA pointer's top bit; the bookcase's back as S3 has it (the Bestiary's back with the front's books is HQ_BESTIARY's) and the two cells without an event, so examining it finds nothing, as at the crates (X008 opens the field menu). 136,548 -> 142,648 bytes (to 0x002B2D38, below ITEM_CG.DAT). The walls already fit it (S1's outline is S2's and S3's). With HQ_BESTIARY the Bestiary's map (the same bookcase with its cells and back) is used instead; that map is byte-identical to before. Beetle (Work/tmp/qollight/out/s1hq; the nightly's Definitive S1 image of 24 Nov 2026 from its own play's field state, play_s1 boot/base.state, S1's HQ row 46 asked for, SYNTHETIC; the map written over the port's in RAM the frame its read ended, before X006 lays it out: an image with the switch differs by that file alone): the bookcase's textures 30-32 in VDP1 memory and, in front of it, one distorted sprite drawing each; walked into it from the front the leader stops at z 917 (its wall 926, as the crates' outline and the Bestiary's map); C there opens the field menu and loads nothing at 0x06078000. Without the map: none of the three textures, the same stop and menu.",
+  "x-open": "Scenario 1 has no bookcase records: the front reads nothing (the records are the user's bookcase redesign, tp-bookcase-ordered). The PD has no HQ."
 }
