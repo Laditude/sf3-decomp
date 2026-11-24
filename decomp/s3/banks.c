@@ -158,6 +158,12 @@ static void slots_forget(const u16 *ids, u32 n)
         if (h) { gfs_stop(h); gfs_close(h); }
         MEM32(s + 8) = 0;
         MEM32(s) = 0;
+#if BANK_ALL
+        /* (24 Nov 2026) a half-read file's slot (a directory change) is free again only with no sectors left: one closed
+         * with them left counted as busy for good, and three such slots left S1's battle B4 five for its combat loads,
+         * which stalled (sync_run, switch 7) */
+        MEM32(s + 4) = 0;
+#endif
     }
     LOAD_BUSY = busy;
 }
