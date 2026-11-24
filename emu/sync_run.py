@@ -336,11 +336,12 @@ def main():
         m = h.r32(MSG)
         moved = m not in msgs or scene() != last
         msgs.add(m)
+        shown = False
         if f % 30 == 0 and getattr(h, 'frame', None):         # a picture that changes (a film, the ending) is not
             pic = hashlib.sha1(bytes(h.frame[0])).digest()   # stuck: S1's ending film outlasted --stuck, and the
-            if pic != last_pic: moved = True                 # guide's moves during it sent S1 to its title
-            last_pic = pic
-        since = 0 if moved else since + 1
+            shown = pic != last_pic                          # guide's moves during it sent S1 to its title. Only
+            last_pic = pic                                   # `since`: a field's picture changes too (its water, its
+        since = 0 if moved or shown else since + 1          # walkers), and the player's control (the field menu) stands
         if moved: menu_at = None
         elif not in_battle and menu_at is None and h.read(FIELD_MENU, 1)[0]: menu_at = f
         # a switch: a new done bit
