@@ -415,6 +415,16 @@ def image_of(date, step):
     return j['cue'] if j and os.path.isfile(j['cue']) else None
 
 
+def image_switches(date, step):
+    """the switches a night's Standalone image was built with (its build log's 'N switches: A,B=1,...' line)"""
+    import glob
+    for f in glob.glob(os.path.join(NIGHTLY, date, step, 'build_*.log')):
+        for ln in open(f, encoding='utf-8', errors='replace'):
+            m = re.search(r'\d+ switches: (\S+)', ln)
+            if m: return m.group(1).split(',')
+    return []
+
+
 def step_play(s, scen, img):
     cue = image_of(s.date, img)
     if not cue: return s.skip('standalone_battle', f'no image from {img}')
@@ -547,11 +557,16 @@ def step_all_drive(s, tag, k):
     s.checks[-1]['status'], s.checks[-1]['reason'] = ('PASS' if done('')[0] else 'FAIL'), done('')[1]
 
 
+# (24 Nov 2026) S2's AI-led force starts at level 1 now (SAVE_UNIFIED's bank_new_game runs X033 once) and loses battle 41 at
+# frame ~14,700 (3 of 4 units up, 5 of 13 enemies left): the enemies are put at 0 HP from this frame (SYNTHETIC, in the line)
+BB_FORCE_AFTER = '8000'
+
+
 def step_bank_battles(s):
     """per-bank battle numbering (OPT_BANK_BATTLES, docs/SCENARIO_BANKS.md section 15): the scenario layer built with the
     switch off, at 1 and at 2 for S1 and S2 (banks_build.py layer, the step's own BANKS_DIR); off byte-identical to the
     night's Standalone images' layers; the night's S2 image with the layer at 2 (build_disc.py --replace _BANKL.BIN):
-    standalone_battle.py S2 from power-on (battle 201 AI-led, real play), its win recorded (won flag 0x380 + its id and
+    standalone_battle.py S2 from power-on (battle 41 AI-led, the win forced after frame 8000, SYNTHETIC), its win recorded (won flag 0x380 + its id and
     the rounds at game state +0x120 + id); bank_battles_test.py (sh2emu, SYNTHETIC banks S1 and S2 with one battle id)
     on each S2 layer in that run's end state"""
     img2 = image_of(s.date, 'img_s2')
@@ -562,8 +577,12 @@ def step_bank_battles(s):
         env = {'BANKS_DIR': os.path.join(s.dir, 'banks_' + v), 'BANKS_REF': ROOT, 'BANKS_NEW': os.path.join(s.tmp, 'no_copy'),
                'BANKS_TMP': s.tmp}
         for scen in ('S1', 'S2'):
+            # (24 Nov 2026) the night's image's own switches, BANK_BATTLES aside: the layer reads SAVE_UNIFIED (the boot
+            # word), the relaxation and more, so an empty list built a different layer from the image's
+            sw = [x for x in image_switches(s.date, 'img_' + scen.lower()) if x.split('=')[0] != 'BANK_BATTLES']
+            if v != 'off': sw.append('BANK_BATTLES=' + v)
             if not s.run(f'layer {scen} {v}', py(DEC + 'banks_build.py', 'layer', '--scenario', scen, '--switches',
-                                                 '' if v == 'off' else 'BANK_BATTLES=' + v), env=env): return False
+                                                 ','.join(sw)), env=env): return False
         layers[v] = os.path.join(s.dir, 'banks_' + v, 'layer')
     for scen, sub in (('s1', ''), ('s2', 'S2')):
         night = glob.glob(os.path.join(NIGHTLY, s.date, 'img_' + scen, 'build_work', '*', 'banks', 'layer', sub, '_BANKL.BIN'))
@@ -579,7 +598,7 @@ def step_bank_battles(s):
         return False
     run = os.path.join(s.dir, 'run_s2')
     shutil.rmtree(run, ignore_errors=True)
-    s.run('standalone_battle S2 (BANK_BATTLES=2)', py('emu/standalone_battle.py', prefix + '.cue', 'S2', run, '--cart', 'none'),
+    s.run('standalone_battle S2 (BANK_BATTLES=2)', py('emu/standalone_battle.py', prefix + '.cue', 'S2', run, '--cart', 'none', '--force-after', BB_FORCE_AFTER),
           ok=lambda o: (last_line(o).startswith('PASS'), ''))
     end, start = os.path.join(run, 'battle_end.state'), os.path.join(run, 'boot', 'boot_end.state')
     if not os.path.isfile(end) or not os.path.isfile(start): return s.skip('the win recorded', 'no boot_end / battle_end state')
@@ -592,7 +611,7 @@ def step_bank_battles(s):
     won = SP.read(b, 0x06030FA0 + ((0x380 + bid) >> 3), 1)[0] >> (bid & 7) & 1
     rounds = SP.read(b, gs + 0x120 + bid, 1)[0]
     s.add('the win recorded', 'PASS' if won and rounds else 'FAIL',
-          f'battle {bid}: won flag 0x{0x380 + bid:X} {won}, rounds table {rounds} (real play from power-on)')
+          f'battle {bid}: won flag 0x{0x380 + bid:X} {won}, rounds table {rounds} (from power-on; the enemies at 0 HP from frame ' + BB_FORCE_AFTER + ' of the battle: SYNTHETIC forced win)')
     for v in ('off', '1', '2'):
         s.run(f'bank_battles_test {v}', py('emu/bank_battles_test.py', os.path.join(layers[v], 'S2'), end, '--expect', v),
               ok=lambda o: (last_line(o).startswith('PASS'), ''))
