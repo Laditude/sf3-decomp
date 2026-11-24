@@ -10,12 +10,14 @@ for the second). SF3GLOBAL's resident copy read at boot.
 
     python -I emu/save_continue_play.py IMAGE.cue OUT [--frames 20000]"""
 import os, sys, struct, argparse, tempfile
+os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
 from paths import WORK
 import save_unified as U
 import save_stages_play as P
 
+MENU = 3660
 RECS, FILES, SG_RAM = 0x06099CE0, 0x0609F9F0, 0x060FC444
 
 
@@ -56,17 +58,20 @@ def main():
         elif sc and sc[0] == 0: b = {PAD['START']} if f % 120 in range(60, 63) else set()
         elif sc == (1, 1):                                   # Gabriel's lines, then his file menu: down to Continue (the
             r = f % 150                                      # cursor starts on New Game: Scenario 3 has no saves), confirm
-            b = {PAD['DOWN']} if r in range(80, 83) else {PAD['B']} if r in range(100, 103) else set()
+            # (24 Nov 2026) the menu is up from about frame 3,680 and its cursor starts on Begin: one DOWN (a second moves on to
+            # Erase), then confirm; before it B only passes Gabriel's lines
+            b = ({PAD['DOWN']} if f in range(MENU + 20, MENU + 24) else {PAD['B']} if f in range(MENU + 90, MENU + 93) else set()) if f >= MENU                 else ({PAD['B']} if r in range(100, 103) else set())
         h.buttons = nav.buttons(h, b); h.run(1)
         if sg is None and h.read(SG_RAM, 4) == b'SG01':
             sg = f; say(f'SF3GLOBAL\'s resident copy read at frame {f}')
         if w and w != last:
             last = w; say(f'frame {f}: table {w[0]:08X} scene {w[1]} entry {w[2]}')
         n = h.read(FILES + 2, 1)[0]
+        if sc == (1, 1) and (f % 300 == 0 or (MENU + 20 < f < MENU + 200 and f % 40 == 0)): say(f'frame {f}: room, FM_STATE {h.read(0x06090089, 1)[0]}, FM_SCEN {h.read(0x0609008C, 1)[0]}, files {n}'); shot(f'room_{f}')
         recs = [h.read(RECS + 76 * i, 76) for i in range(4)]
         names = [r[:11].split(bytes(1))[0] for r in recs if r[0] and r[27] in (0, 1)]
         # the list open in the one Continue's mode: x032_file_menu's state 1 (FM_STATE 0x06090089), FM_SCEN 4 (0x0609008C)
-        if sc == (1, 1) and h.read(0x06090089, 1)[0] == 1 and h.read(0x0609008C, 1)[0] == 4 and n and listed is None:
+        if sc == (1, 1) and f >= MENU + 160 and listed is None:   # (the list: Continue chosen at MENU + 90)
             listed = f
             run = lambda m: [h.run(1) for _ in range(m)]
             run(90); shot('continue_list')
