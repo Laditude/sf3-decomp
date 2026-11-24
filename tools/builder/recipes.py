@@ -378,7 +378,10 @@ def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None,
         raise Failed((full and no_room(full, plan, cat)) or wording.t('msg.build.rebuilding_the_engine_parts_stopped_with'))
     man = json.load(open(os.path.join(packed, 'manifest.json')))
     new = {m['module']: m for m in json.load(open(os.path.join(rebuilt, 'manifest.json')))}
-    for f in os.listdir(packed):
+    # (24 Nov 2026) the rebuilt modules the project's packed folder lacks too: its set (9 Nov) has no X039, so the switches'
+    # helpers in X039 (TURN_ORDER_STRIP's x039_ts_*, SAVE_UNIFIED's) never reached an S3 image, which ran the original X039's
+    # bytes there (the all-switches sweep's free cursor faulted, the S3 Standalone's title with SAVE_UNIFIED too)
+    for f in sorted(set(os.listdir(packed)) | set(os.listdir(rebuilt))):
         if f == 'manifest.json': continue
         mod = f.split('.')[0]                       # X013.BIN, X013.BIN.txt: the rebuilt module's own files
         src = os.path.join(rebuilt if mod in new else packed, f)
@@ -386,7 +389,9 @@ def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None,
         dst = os.path.join(merged, f)
         try: os.link(src, dst)
         except OSError: shutil.copy2(src, dst)
-    json.dump([new.get(m['module'], m) for m in man], open(os.path.join(merged, 'manifest.json'), 'w'), indent=1)
+    have = {m['module'] for m in man}
+    json.dump([new.get(m['module'], m) for m in man] + [m for k, m in sorted(new.items()) if k not in have],
+              open(os.path.join(merged, 'manifest.json'), 'w'), indent=1)
     return merged, scenes
 
 
