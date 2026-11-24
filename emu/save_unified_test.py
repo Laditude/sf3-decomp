@@ -946,6 +946,56 @@ def step_cont(env, cases):
     return bad
 
 
+def step_bankplace(env, cases):
+    """the place names in S1's and S2's banks (X039 built with SAVE_UNIFIED,SCENARIO_BANKS, --banks): su_place (0x060C1524)
+    with the layer's magic and the active bank (bank_campaign + 1, banks_map.h's 0x06025F04) planted (SYNTHETIC) reads the
+    block the bank's X033 build carries at 0x6000 (tools/decomp/banks_build.py place_block from the S1 / S2 ports' data;
+    1ST's part load stubbed to serve that X033): S1 row 44 "Saraband Church", row 6 "Central Saraband", S2 row 54
+    "Saraband Church", 46 "Opening Title"; in the S3 bank (0) the text's message 0x20A + scene"""
+    if not env.banks_dir:
+        print('  (needs --banks)'); return 1
+    import re
+    bad = 0
+    src = open(os.path.join(ROOT, 'tools', 'decomp', 'banks_build.py'), encoding='utf-8').read()
+    ns = {'struct': struct}
+    exec(re.search(r'def place_block\(bd, off\):.*?\n    return [^\n]+\n', src, re.S).group(0), ns)
+    x039 = open(os.path.join(env.banks_dir, 'X039.BIN'), 'rb').read()
+    ovl = F.overflow(os.path.join(env.banks_dir, 'X039.BIN'))
+    blocks = {}
+    for b, port in ((1, 'S1bank'), (2, 'S2bank')):
+        d = os.path.join(WORK, 'port', port, 'mod')
+        bd = [open(os.path.join(d, f), 'rb').read() for f in os.listdir(d) if open(os.path.join(d, f), 'rb').read(4) == b'SF3B'][0]
+        x = bytearray(env.x033) + bytes(0x6000 - len(env.x033))
+        x += ns['place_block'](bd, struct.unpack_from('>10I', bd, 40)[9]); x += bytes(-len(x) % 2048 + 2048)
+        blocks[b] = bytes(x)
+    name, d = cases[0]
+    for bank, row, want in ((1, 44, b'Saraband Church'), (1, 6, b'Central Saraband'), (2, 54, b'Saraband Church'),
+                            (2, 46, b'Opening Title'), (0, 54, None)):
+        R = F.Runner(STATE, 0x060C0100, len(x039), [])
+        R.extra = [x for x in env.ovl_on if not 0x025B8000 <= x[0] < 0x025C0000] + ovl
+        for m, base in (('X002', 0x0602A000), ('X032', 0x06088000)): R.loads.append((base, env.on[m]))
+        f = bytearray(U.pack(d)); struct.pack_into('>h', f, 12 + 0x10, row)
+        R.loads.append((BUF, bytes(f)))
+        R.loads.append((0x06024620, struct.pack('>I', 0x424E4B4C)))          # the layer's magic
+        R.loads.append((0x06025F05, bytes([bank])))                          # bank_campaign.bank
+        x = blocks.get(bank, env.x033)
+        def load_at(cpu, x=x):
+            to, off, n = cpu.r[5], cpu.r[6], cpu.r[7]
+            cpu.write_bytes(to, x[off:off + n]); cpu.r[0] = 16
+        R.c.stubs[0x06012510] = load_at
+        r = R.run(x039, 0x060C1524, (BUF,), steps=10_000_000)
+        got = bytes(R.c.rb(BUF + U.PLACE_AT + i) for i in range(U.PLACE)).split(bytes(1))[0]
+        if want is None:                                                    # the text's (X003's decoder in the state)
+            R2 = F.Runner(STATE, 0x060C0100, len(x039), []); R2.extra = R.extra
+            r2 = R2.run(x039, 0x06036974, (0x20A + row, 0x060E0000), steps=5_000_000)
+            codes = [struct.unpack('>H', bytes(r2[1][0].get(0x060E0000 + 2 * k + i, 0) for i in range(2)))[0] for k in range(23)]
+            want = bytes(c & 0xFF for c in codes[:codes.index(0)])
+        ok = r[0][0] == 'ret' and got == want
+        bad += not ok
+        print(f'  bank place: bank {bank} row {row}: {got!r} ({"OK" if ok else "want " + repr(want)})')
+    return bad
+
+
 SG_RAM = 0x060FC444                     # SF3GLOBAL's resident copy (decomp/include/save_global.h)
 SG_OPT = [0xFC, 0xF8, 0xF5, 0xF6, 0xF9, 0xFD, 0xFA, 0x11B, 0x11D, 0xFB]   # options 1-10's game-state offsets
 FLAGS = 0x06030FA0
@@ -1076,10 +1126,11 @@ def main():
     ap.add_argument('--storage', help='storage: the folder of the Storage Extension builds (w_h0, w_hall, w_hk_<GROUP>)')
     ap.add_argument('--all', help='continue: the folder of the switch-on X032 built with BANK_ALL (the all-in-one)')
     ap.add_argument('--cont', help='cont: the folder of X002, X032, X039 built with SAVE_UNIFIED,SPLIT_BATTLE')
+    ap.add_argument('--banks', help='bankplace: the folder of X039 built with SAVE_UNIFIED,SCENARIO_BANKS (the layer map in decomp/include)')
     a = ap.parse_args()
     env = Env(a.on, a.off)
     env.widen_on, env.widen_x002, env.n_orig, env.storage = a.widen_on, a.widen_x002, a.originals, a.storage
-    env.all_dir, env.cont_dir = a.all, a.cont
+    env.all_dir, env.cont_dir, env.banks_dir = a.all, a.cont, a.banks
     env.addrs = [A3]
     if a.pd:
         env.pd = {'on': open(a.pd[0], 'rb').read(), 'off': open(a.pd[1], 'rb').read()}
@@ -1092,7 +1143,7 @@ def main():
         bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write, 'sum': step_sum, 'names': step_names,
                 'widen': step_widen, 'carry': step_carry, 'storage': step_storage, 'slot': step_slot,
                 'global': step_global, 'places': step_places, 'continue': step_continue,
-                'cont': step_cont}[s](env, cases)
+                'cont': step_cont, 'bankplace': step_bankplace}[s](env, cases)
     print('PASS' if not bad else f'FAIL ({bad})')
     return 1 if bad else 0
 

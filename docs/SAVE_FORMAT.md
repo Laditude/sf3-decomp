@@ -700,11 +700,13 @@ text banks hold S3's shared part, and an S1 COMPLETE save is listed in S2's and 
   system scenes), S2 0x1E5 + row (0x21B row 54's "Saraband Church"), S3 0x20A + row, the PD 0x20B + row. The scene rows'
   "location" field (S1 0x593 + location - 1, the original S1 file menu's) names fewer places: `Work/data/S1/scenes.csv`'s
   place column shows rows 38-57 as "FSS Suspension Bridge" by it. The port's bank data (version 11) already holds the
-  per-row names; `banks_build.py place_block` writes them into each S1 / S2 bank file as ASCII (not resident, on a sector,
-  `BankFile.places_at`).
-- *At a save* (`su_save` -> `su_place`, X039): the scenario layer's new entry `bank_place(row, out, scratch)` reads the
-  active bank's name (its bank file's table sector, then the name's sectors, into X032's buffer from 0x4A00); the S3 bank
-  (none) and builds without the layer: X003's decoder on message `BANK_PLACE_MSG` + scene.
+  per-row names; `banks_build.py place_block` appends them to each S1 / S2 bank's X033 build at 0x6000 as ASCII ('PLC1',
+  u16 count, u16 offsets, the names; X033's whole load at a new game stays inside the 0x06078000 overlay's 32 KB). Not in the
+  bank file: the layer has about 100 bytes left (15,500 of 15,600) and reading a root file needs its directory switch.
+- *At a save* (`su_save` -> `su_place`, X039): in S1's or S2's bank (`BANK_ACTIVE` 1-2) the block through X033's file id
+  0x1DF, which the bank's swap maps to its build (the table's sector, then the name's two sectors, into X032's buffer from
+  0x4A00); the S3 and PD banks and builds without the layer: X003's decoder on message `BANK_PLACE_MSG` + scene. sh2emu
+  `bankplace` step PASS (S1 rows 44, 6; S2 rows 54, 46; the S3 bank's text).
 - *In the file menu:* `x032_list` copies each listed unified file's name into X032's 1,024 dead bytes behind its buffer
   (0x06096674, 24 bytes a record, 42 records; the record's +26 its entry + 1), and `x032_fm_detail` draws it right-aligned
   at x 0xC4 through `su_place_out` (X039 0x060C1998: X003's string export, the width from the loaded font). An S1 / S2

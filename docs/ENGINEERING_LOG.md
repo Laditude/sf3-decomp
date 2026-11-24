@@ -83,6 +83,7 @@ commit. Newest first. Agents add an entry for any choice another developer would
   game calls X039 only when X039's first export word is in memory: X001's power-on new game runs before `x002_main` loads
   X039, and a soft reset can leave the resident copy's magic in RAM. (6) The unified layout's format is 2 (the place
   name at +0x49A4, blocks from +0x49BC, 18,876 bytes, still 326 blocks); format-1 files (test images of 23 Nov only) are
-  refused. (7) The S1 / S2 place names come from a new non-resident block of each bank file (`banks_build.py place_block`,
-  the layer's new stub `bank_place`, appended to STUBS) and are carried in the save, because no loaded text holds them
-  (the Standalones' text banks have S3's shared part) and other scenarios' builds list the file too.
+  refused. (7) The S1 / S2 place names come from a block appended to each bank's X033 build at 0x6000 (`banks_build.py
+  place_block`; read through X033's swapped file id), not from the bank file: the scenario layer has 100 bytes left and
+  a root file needs its directory switch, which only the layer can do. They are carried in the save, because no loaded
+  text holds them (the Standalones' text banks have S3's shared part) and other scenarios' builds list the file too.
