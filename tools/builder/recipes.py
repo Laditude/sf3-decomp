@@ -109,6 +109,8 @@ def switch_modules(switches, discs=None):
     STRIP_DEBUG's S2/lib_scnpipe_s2.c for an S3 image, doesn't stop it)"""
     idx, out = option_index(), {}
     for o in switches:
+        if sw_name(o).startswith('FILM_'):         # (24 Nov 2026) the films: placed by the image step (tools/disc/films.py),
+            continue                                # tested by no C, as catalog.load() allows (the S3 recipe stopped here)
         r = idx.get(sw_name(o))
         if not r or not (r['modules'] or r['scenes'] or r['libs'] or r['effects'] or r['other']):
             raise Failed(wording.t('msg.build.the_switch_o_changes_nothing_no', o=o))
