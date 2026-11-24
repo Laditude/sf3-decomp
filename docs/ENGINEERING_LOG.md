@@ -211,3 +211,9 @@ loses battle 41 at frame 14,695 (3 of 4 units up, 5 of 13 enemies left, no won f
   source leaves unregistered too) are reported with --all as inherited, not failures. Battles are not modelled (X007
   registers the units' sets; the charmap fix also corrected battle 213's intro list, which the check doesn't see). On
   24 Nov: S1 0 port problems, S2 2 before the fix (X1HNEND, X1HNSN01), 0 after.
+
+## 24 Nov 2026: O64, the cursed name's colour end
+The end of a purple name had to restore "the colour before" without a free RAM word (the three stream records are full,
+the colour word carries bit 30 for TI_LOCK). Chosen: the end is a marker {8, 0xFFFF} resolved by x003_expand where the
+message's own colour is known (a tracked local, no state), the two runtime consumers handling what is left. A raw 0
+value was tried first and fails: x5lib.encode ends a string at the first 0.

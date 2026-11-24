@@ -5583,3 +5583,10 @@ within the original's own timing spread. The tool, its rule and the per-file res
 - **X008's live words past a relinked code end** (scenario images): the nightly's Definitive S1 image's X008 in RAM
   differs from its file in 738 bytes from 0x0605AC59, inside the code region the relink leaves free (its code ends at
   0x0605A59C): something keeps data there at run time (found writing a relinked X008 into a running state; not traced).
+
+- **A cursed name's colour end (O64, 24 Nov 2026).** WEAPON_TEXT mode 2 wraps the name in `{0008}{0013} ... {0008}{FFFF}`
+  (tools/text/item_text.py). Code 8's value is stored -1 in the code buffer, so the end is 0xFFFE there (the message encoder
+  cuts a string at a raw 0, so the end cannot be raw 0). `x003_expand` (0x060398B4) tracks the last colour its message set
+  (code 8 values; code 7 = 7) and, when an item name (code 20) brings the end, writes that colour in its place; with none
+  before it the end stays 0xFFFE and is resolved at run time: `x003_print_codes` (0x06038F88) returns to the colour it
+  started with (the list path), the typing task (0x060379D8) to 7 (a stream starts at 7).
