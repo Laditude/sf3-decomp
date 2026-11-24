@@ -205,8 +205,23 @@ are (islands).
   and in `banks_build.py relink` (the Standalones and the all-in-one; 1ST too since 24 Nov 2026, and the
   `cart1st` / `high1st` 1ST builds). S1's transplanted code names S3's 1ST through its map, as it names the modules
   (`s1_transplant`). The nightly's `ident` hashes the relinked switch-off engine as `engine/`, and `lockstep` plays it.
-- **Not yet**: 7 scene files whose C is larger than their whole code region still ship packed with functions kept
-  original. They are S1 X1BTL02, 101, 103, 107 and 109, S2 X1BTL209 and S3 X1BTL91; O17 has the plan.
+- **Scene files grown past their end** (`relink.py` GROW, 24 Nov 2026): 7 battle files have C larger than their whole
+  code region: S1 X1BTL02, 101, 103, 107 and 109, S2 X1BTL209 and S3 X1BTL91. Each has one script function 25-45%
+  bigger than the original's.
+  - What doesn't fit goes after the file's end (from the next 16-byte boundary).
+  - The file's own variables, which start right at its end, move up by as much (whole 0x100 steps). That covers their
+    symbols, the C's numbers for them and the file's words naming them. The data stays put.
+  - Anything the file names from its end up to 0x06068000 counts as its own: X011 and X021 load there, and the
+    largest scene file, X1BTL328, ends at 0x06067894.
+  - The file is bigger on the disc: build_disc moves it to the track's end when its sectors don't hold it.
+  - Growth: X1BTL02 5,888 bytes (variables +6,144), X1BTL101 380 (+512), 103 692 (+768), 107 316 (+512), 109 188 (+256),
+    X1BTL209 452 (+512), X1BTL91 1,052 (+1,280).
+  - `decomp_image.py` relinks any project packed file that keeps functions original (the S3 path). `banks_build.py new
+    S3` relinks S3's such files for the Standalones' and the all-in-one's S3 places (`s3_scene`).
+  - **Testing a grown file from a saved state:** the state's cached GFS directory holds the old size, so GFS loads only
+    that much. Point the hybrid run at its disc first (`state_patch.gfs_dir_writes`;
+    Work/tmp/relayout/scripts/lockstep_gfs.py wraps lockstep.py so). A run from power-on reads the disc's own
+    directory.
 
 ## Packing and install notes (moved from ENGINE_NOTES, 19 Nov 2026)
 

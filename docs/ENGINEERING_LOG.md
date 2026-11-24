@@ -40,6 +40,11 @@ commit. Newest first. Agents add an entry for any choice another developer would
   - *The S3 path's split:* the function list comes from a fresh switch-off packed build in the build's own folder,
     because the project's `Work/decomp_build/S3/modules_packed` was 9 Nov 2026's and the S3 path merged its switch
     builds over it.
+  - *Scene files that outgrew their region* (`relink.py` GROW): the code goes after the file's end and the file's
+    variables move up, rather than the data moving. The data after the code stays put, so its tables, the header's data
+    pointers and the C's numbers for data stay valid; only words and numbers naming the variables change. 4-46 numbers
+    a file would otherwise have needed symbols. A grown file's pre-load test needs the hybrid run's cached GFS
+    directory pointed at its disc (the state holds the old size).
   - *Kept for now:* the packed builds (`build_modules.py --pack --pack-keep`) remain the switch-off identity check
     (`ident`) and the code space estimate's measure; `ident` now also hashes the relinked switch-off engine.
 - **24 Nov 2026, the options menu's second page** (round 29: run-time settings on a secondary config window, L / R on the
