@@ -13,7 +13,7 @@ Attack -> Atk (not the spell Attack: "Attack L1", "(Attack,"), Defense / Defence
 description that names a resistance ("res"), each element name (Fire, Ice, Spark / Spk, Wind, Light / Lght, Dark /
 Drk, not a spell's "Spark L2" nor "Wind's") becomes its icon code; "Cursed" goes, and the curse shows as (mode 1) the
 curse icon after the description's first "- " or (mode 2) the item's name in colour 18 (purple, X003's extra colours:
-messages 0x51C + item wrapped in {0008}{0013} ... {0008}{0008}).
+messages 0x51C + item wrapped in {0008}{0013} ... {0008}{FFFF}: the end returns to the colour before the name, x003_expand / x003_print_codes).
 
 **The icon set** (ICON_CODE0 + k: 0 fire, 1 ice, 2 spark, 3 wind, 4 light, 5 dark, 6 curse; 7 earth has none yet): the
 first six are Scenario 1's status-window element icons (S1's X017.BIN, the word-LZSS stream at 0x66E8: six 16 x 16
@@ -133,7 +133,7 @@ def transform(strings, mode, icons=True):
             changed[item] = (old, new)
         if cursed and mode == 2 and NAME + item < len(out):
             name = x5lib.codes_to_text(out[NAME + item])
-            out[NAME + item] = x5lib.text_to_codes('{0008}{%04X}%s{0008}{0008}' % (COLOUR_PURPLE + 1, name))
+            out[NAME + item] = x5lib.text_to_codes('{0008}{%04X}%s{0008}{FFFF}' % (COLOUR_PURPLE + 1, name))
     return out, changed
 
 

@@ -913,6 +913,9 @@ ORIG(0x06038F48) void x003_digits(u8 *s, u8 *win, s32 x, s32 y)
 ORIG(0x06038F88) NO_BIT_TESTS void x003_print_codes(s16 *codes, u8 *win, s32 x, s32 y)
 {
     s32 x0 = x, c, k;
+#if OPT_WEAPON_TEXT
+    s32 c0 = MEM32(0x0603C614);     /* the colour at the start: where a cursed name's end returns to (x003_expand) */
+#endif
     if (!codes) {
         codes = (s16 *)TEXT_BUF;
         k = MEM32(0x0603C64C);
@@ -934,7 +937,11 @@ ORIG(0x06038F88) NO_BIT_TESTS void x003_print_codes(s16 *codes, u8 *win, s32 x, 
 #if TI_COLOURS
         else if (c == 8) {                      /* (text_icons.h TI_LOCK: a colour kept over the codes' own) */
             if (!(MEM32(0x0603C614) & TI_LOCK))
+#if OPT_WEAPON_TEXT
+                MEM32(0x0603C614) = *codes == (s16)0xFFFE ? c0 : *codes;
+#else
                 MEM32(0x0603C614) = *codes;
+#endif
             codes++;
         }
 #else
@@ -1453,6 +1460,9 @@ ORIG(0x060398B4) s32 x003_expand(void)
 #define name (fr.name)
     s32 start = MEM32(0x0603C64C), code, k, i, a, b;
     u8 *rec, *s;
+#if OPT_WEAPON_TEXT
+    s32 cur = -1;       /* the colour the message has set so far (-1: none: the window's own) */
+#endif
     for (;;) {
         code = x003_code();
 #if OPT_WEAPON_RANK
@@ -1479,8 +1489,16 @@ ORIG(0x060398B4) s32 x003_expand(void)
             PUT(code);
             a = x003_code() - 1;
             PUT(a);
+#if OPT_WEAPON_TEXT
+            if (code == 8)
+                cur = a;
+#endif
             continue;
         }
+#if OPT_WEAPON_TEXT
+        if (code == 7)
+            cur = 7;
+#endif
         if (!((code >= 16 && code <= 26) || code == 28)) {
             PUT(code);
             continue;
@@ -1505,6 +1523,17 @@ ORIG(0x060398B4) s32 x003_expand(void)
             goto put;
         } else if (code == 20) {
             x003_msg_to((x003_arg_take(2) & 0x1FF) + BANK_ITEM_NAME_MSG, w);
+#if OPT_WEAPON_TEXT
+            /* a cursed name's end {8, 0xFFFE} (tools/text/item_text.py mode 2) = the colour before its purple: the
+             * message's last colour code, else left for x003_print_codes (its entry colour) and the stream (7) */
+            for (i = 0; w[i]; i++)
+                if (w[i] == 8 && w[i + 1] == 0xFFFE && cur >= 0)
+                    w[++i] = cur;
+                else if (w[i] == 8 || w[i] == 9 || w[i] == 10 || w[i] == 11 || w[i] == 12 || w[i] == 15)
+                    i++;
+                else if (w[i] == 14)
+                    i += 2;
+#endif
             goto put;
         } else if (code == 21) {
             x003_msg_to(bank_spell_msg(x003_arg_take(4) & 127), w);   /* 0x4D2 + spell (banks.h) */
@@ -1657,6 +1686,10 @@ ORIG(0x060379D8) void x003_task(void)
             } else if (code == 8) {
                 rec[3] = (u8)(rec[3] + 1);
                 rec[5] = MEM16(TEXT_BUF + rec[3] * 2);
+#if OPT_WEAPON_TEXT
+                if (rec[5] == 0xFFFE)       /* a cursed name's end with no colour before it (x003_expand) */
+                    rec[5] = 7;
+#endif
                 x003_style_use((u8 *)rec);
             } else if (code == 9) {
                 rec[3] = (u8)(rec[3] + 1);
