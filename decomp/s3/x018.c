@@ -892,7 +892,14 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define CFGR_TINTS
 #define CFGX_TINTS
 #endif
-#define CFG_TEXT            CFGT_TITLE CFGX_CURSOR CFGX_ENEMY CFGX_PALETTE CFGX_WALCURAY CFGX_TINTS
+#if CFG_HAS_FRIEND
+#define CFGR_FRIEND         CFG_ROW(CFG_FRIEND, CFG_LAST_FRIEND, CFG_DEF_FRIEND, 0),
+#define CFGX_FRIEND         CFGT_FRIEND
+#else
+#define CFGR_FRIEND
+#define CFGX_FRIEND
+#endif
+#define CFG_TEXT            CFGT_TITLE CFGX_CURSOR CFGX_ENEMY CFGX_PALETTE CFGX_WALCURAY CFGX_TINTS CFGX_FRIEND
 
 typedef struct {
     u8 row[CFG_ITEMS][4];
@@ -900,8 +907,8 @@ typedef struct {
     char text[sizeof(CFG_TEXT)];
 } CfgPage;
 
-HELPER(0x06089D90)
-ORIG(0x06089D90) const CfgPage x018_cfg = { { CFGR_CURSOR CFGR_ENEMY CFGR_PALETTE CFGR_WALCURAY CFGR_TINTS }, CFG_LEVELS,
+HELPER(0x06089D50)
+ORIG(0x06089D50) const CfgPage x018_cfg = { { CFGR_CURSOR CFGR_ENEMY CFGR_PALETTE CFGR_WALCURAY CFGR_TINTS CFGR_FRIEND }, CFG_LEVELS,
                                              CFG_TEXT };
 
 /* the string after the N strings from S */

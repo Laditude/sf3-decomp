@@ -111,6 +111,11 @@ game.config2.enemy_speed.value.1	1.5x
 game.config2.enemy_speed.value.2	2x
 game.config2.enemy_speed.value.3	3x
 game.config2.enemy_speed.value.4	Instant
+game.config2.friend.help	Friendship Points Place
+game.config2.friend.label	Friend Points
+game.config2.friend.value.0	List
+game.config2.friend.value.1	Level
+game.config2.friend.value.2	Off
 game.config2.palette.help	Picked Unit Range Colours
 game.config2.palette.label	Colour-blind
 game.config2.palette.value.0	Blue/Orng
@@ -244,7 +249,7 @@ item.colour-blind-colours.summary	Colours that are easier to tell apart for the 
 item.coloured-friendships.description	The friendship icon backgrounds change colour to show the level of friendship.
 item.coloured-friendships.name	Coloured Friendships
 item.coloured-friendships.summary	The friendship icon backgrounds change colour to show the level of friendship.
-item.config-page.description	Pressing L or R in the options menu opens a second page with the settings of the items in this build that can safely change during play: the automatic cursor's speed, enemy movement speed, the colour-blind palette, Walcuray's volume and the Premium Disc's battle tints. Each item's setting in the builder is the starting value; the main menu's Options keeps the defaults for new games, and each save keeps its own. An item not in the build is not on the page. It turns on by itself when an item that uses it is on.
+item.config-page.description	Pressing L or R in the options menu opens a second page with the settings of the items in this build that can safely change during play: the automatic cursor's speed, enemy movement speed, the colour-blind palette, Walcuray's volume, the Premium Disc's battle tints and where the Friendship Counter shows its points. Each item's setting in the builder is the starting value; the main menu's Options keeps the defaults for new games, and each save keeps its own. An item not in the build is not on the page. It turns on by itself when an item that uses it is on.
 item.config-page.name	Options, second page
 item.config-page.summary	A second page in the options menu (L or R) for the settings that can change during play.
 item.control-domaric.description	Control Domaric when he deploys alongside your force.\n\nOnly the battles where he fights beside you as an ally change (Scenario 2's battles 22-26). If he falls, the battle is still lost, as in the original game.

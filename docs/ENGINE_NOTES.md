@@ -4553,14 +4553,15 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   Event flags 0x1C0-0x1FF (bytes 0x38-0x3F, in the range all banks share) are zero in the same states and saves too
   (`fl_census.py`); flags are also named by scene data tables, so they are not used.
 - **The page's storage**: +0x112 low nibble the automatic cursor, high nibble the tint list's added rows; +0x113 low the
-  enemies' speed, high the colour-blind palette; +0x11A Walcuray's driver level + 1; +0x118 and +0xF7 reserved (the
-  Friendship Counter's mode, Unbroken Music). A field is 0 for "the build's default" (the item's builder setting, its
+  enemies' speed, high the colour-blind palette; +0x11A Walcuray's driver level + 1; +0xF7 low nibble the Friendship
+  Counter's place (qol-3's `qol_runtime.h`, bits 0-1, read by `x017_page_friends`), its high nibble and +0x118 reserved
+  (Unbroken Music). A field is 0 for "the build's default" (the item's builder setting, its
   valued switch), else the value + 1: x002_new_game clears the game state, every save layout saves it whole, and an
   old save or a new game without SF3GLOBAL reads the defaults.
 - **X018** (`x018_options`, pinned at 0x060895C8): L or R (pad 0x0088) on either page breaks the loop as the sound test's
   entry does (`test = 2`), the window closes with its sound and the other page opens in a new window, each page's cursor
   kept. The second page's rows (byte, last value, default, place), Walcuray's 11 levels and its words are one block
-  `x018_cfg` (HELPER 0x06089D90 in the options' slot); `x018_cfg_open` (0x06088934, `x018_promote`'s dead tail) draws the
+  `x018_cfg` (HELPER 0x06089D50 in the options' slot); `x018_cfg_open` (0x06088934, `x018_promote`'s dead tail) draws the
   title (`x003_string`, ASCII in the engine's font), labels, values and sliders (X018's own track and knob), and
   `x018_cfg_store` (0x06088340, `x018_flags`' tail) writes a changed value into its nibble or byte. The help line at the
   top and the value names (x 0xF0) as the first page draws its messages; nothing is written until a value changes. With

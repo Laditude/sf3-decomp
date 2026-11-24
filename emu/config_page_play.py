@@ -35,7 +35,8 @@ MAP_OBJ, UNIT_OBJ, SND_CUR2 = 0x0605DC8C, 0x0605DCD0, 0x06023858
 CB_STATE, CB_RGB, CB_SHOW = 0x060FC4B8, 0x060FC4BC, 0x43425331
 OPTIONS_DOWNS = 5
 # the page's changes: row -> (presses, button); expected nibbles / bytes after them
-CHANGES = [('cursor', 1, 'LEFT'), ('enemy', 3, 'RIGHT'), ('palette', 1, 'RIGHT'), ('walcuray', 4, 'RIGHT'), ('tints', 1, 'LEFT')]
+CHANGES = [('cursor', 1, 'LEFT'), ('enemy', 3, 'RIGHT'), ('palette', 1, 'RIGHT'), ('walcuray', 4, 'RIGHT'), ('tints', 1, 'LEFT'),
+           ('friend', 1, 'RIGHT')]
 WQ_LEVELS = [0, 74, 90, 99, 106, 111, 115, 119, 122, 125, 127]
 checks, lines = [], []
 
@@ -172,7 +173,9 @@ def page2(r, rows, label):
     check(c1[0] == exp_a, f'{label}: cursor Normal{" and tints Off" if rows >= 5 else ""}: +0x112 = {c1[0]:#04x} (expected {exp_a:#04x})')
     check(c1[1] == exp_b, f'{label}: enemies 3x and palette white / red: +0x113 = {c1[1]:#04x} (expected {exp_b:#04x})')
     check(c1[2] == exp_c, f'{label}: Walcuray 70 %: +0x11A = {c1[2]} (level 119 + 1)')
-    check(c1[3:] == c0[3:], f'{label}: the reserved bytes +0x118, +0xF7 unchanged ({c1[3]}, {c1[4]})')
+    if rows >= 6:
+        check(c1[4] == (c0[4] & 0xF0) | 2, f'{label}: the Friendship Counter at Level: +0xF7 = {c1[4]:#04x} (bits 0-1: 2, qol_runtime.h)')
+    check(c1[3] == c0[3] and (rows >= 6 or c1[4] == c0[4]), f'{label}: the reserved bytes unchanged (+0x118 {c1[3]}, +0xF7 {c1[4]:#04x})')
     check(r.opts() == o1, f'{label}: the first page\'s options unchanged by the second page')
     r.tap('L2', 60); r.shot(f'{label}_page1_again')
     check(r.cfg() == c1, f'{label}: L back to the first page, the page bytes kept')

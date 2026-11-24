@@ -5,7 +5,7 @@ each value, from tools/builder/text/wording.xlsx (keys game.config2.title, game.
 import wording
 
 # the page's items in the page's order: (key, values); the order is the C's (x018.c x018_cfg_rows)
-ITEMS = (('cursor', 2), ('enemy_speed', 5), ('palette', 3), ('walcuray', 11), ('tints', 2))
+ITEMS = (('cursor', 2), ('enemy_speed', 5), ('palette', 3), ('walcuray', 11), ('tints', 2), ('friend', 3))
 
 
 def title():
