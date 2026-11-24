@@ -95,3 +95,12 @@ off identity" failed. `tools/nightly.py image_switches` takes the list from the 
 the step builds off / 1 / 2 with it. Also: S2's AI-led force starts at level 1 since the P4 fix (X033 runs once), and
 loses battle 41 at frame 14,695 (3 of 4 units up, 5 of 13 enemies left, no won flag); the step passes
 `standalone_battle.py --force-after 8000` (battle_cont.py: enemies at 0 HP every 600 frames, SYNTHETIC in the line).
+- **24 Nov 2026, the Campaign select's Options entry and the retail debug menu (branch options-wiring; OPEN_ISSUES O25, O30):**
+  (1) Options runs in the overlay with the list's windows closed (a second window set under X018's would overlap and use
+  X003's element pool): `cs_main` jumps back to `again:` after `options_run`, the art stays loaded, the cursor stays on
+  Options. Everything is under `OPT_SAVE_UNIFIED`, so a switch-off overlay is byte-identical to main's. The S3 file ids
+  (X018 0x1D4, X032 0x1DE) are used because the list opens in S3's room only. (2) O30 was a false alarm: the debug menu
+  (x003_debug_menu) runs with X018 resident, so its "Snd" entry (0x06088018) is X018's export 2; X032 export 2 (formerly the
+  retail debug loop) was never called from it. A first fix that skipped the entry was reverted (it removed the sound test).
+  (3) The 31/32 sprite dimming is compensated in the banners' pixels (`COMP`), not by changing the colour calculation, so
+  nothing else on the screen moves. (4) The Synchronology banner is in `assets/user_art/` (the owner's art, README).

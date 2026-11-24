@@ -294,6 +294,7 @@ def main():
                         p, q = mrows[BAN[1] + y][BAN[0] + x], rows[BAN[1] + y][BAN[0] + x]
                         dd = max(abs(p[c] - q[c]) for c in range(3))
                         mm = max(mm, dd); md += dd; ex += dd == 0
+                check(md / 8320 <= 5.0, f'the banner on the screen is within a mean 5 levels of the mockup ({md / 8320:.2f}; the 31/32 is compensated in the file, O23)')
                 lines.append(f'      the screen\'s banner against the mockup\'s: {ex} of 8320 pixels the same, mean '
                              f'channel difference {md / 8320:.2f}, at most {mm}')
                 write_png(os.path.join(a.out, f'banner_{n}_x4.png'),
