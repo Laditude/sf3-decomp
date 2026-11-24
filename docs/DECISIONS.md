@@ -466,6 +466,12 @@ and QoL are in).
 
 ## Planning
 
+- **24 Nov 2026, S1's element icons as the unified ones** (in chat, with a screenshot of S1's status window, "MAGIC
+  RESISTANCE" with six element icons, saved as `Work/reference/user_art/s1_status_element_icons_ref.png`): "For the
+  elemental icons, these are from the Scn1 status window - can we use these as default elemental icons for the purpose
+  of unit resistance displays and item descriptions? This is one of the few things from S1 that should determine the
+  unification." So: S1's status-window element icons, read from the player's S1 disc at build time, are the default
+  element icons everywhere (resistance displays, item descriptions).
 - **24 Nov 2026, round 29 and the in-game config window** (verbatim in `answers_29.md`):
   - In chat, on the tint list as a Framework mod: "this entirely depends on whether they can be safely adjusted in game.
     If so, they would go on a secondary config window accessible by pressing L or R on the standard config window. This
