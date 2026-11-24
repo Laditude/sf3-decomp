@@ -13,7 +13,8 @@
  * What the callers use: X014 and X044 call 0x06013224 (a point), 0x06013274 (init), 0x06013374 (draw), 0x060133CC
  * (the flush to VDP1), 0x06013424 and 0x0601342A (the ramp); EFFECT.BIN calls 0x06013224, 0x06013374 and 0x06013424.
  * The routines at 0x0601324C, 0x060132A8, 0x060134A2, 0x060134C6 and 0x060135A2 are reached from here only (or by
- * nothing: the two table builders have no caller in any disc file).
+ * nothing: the two table builders have no caller in any disc file). 0x060135AC, the row builder's second entry, is
+ * called by the battle scenes' libraries (sgl_gour_fill below).
  *
  * SR's S bit. Every sum below is what the instructions make with S = 0: MAC.W adds 16 x 16 products into the low
  * 32 bits of MACL (a wrapped sum; MACH is not read) and MAC.L adds 32 x 32 products into 64 bits, the result bits
@@ -53,6 +54,7 @@ ENTRY(0x0601342A)
 ENTRY(0x060134A2)
 ENTRY(0x060134C6)
 ENTRY(0x060135A2)
+ENTRY(0x060135AC)
 KEEP(0x06013628)
 
 #define SGL_PUSH_MATRIX     CALLF(0x06015620, void, (void))
@@ -265,17 +267,19 @@ ORIG(0x060134C6) void sgl_gour_table(u32 c)
     g->dirty = 1;
 }
 
-/* the same row (a = 0) alone, made as longs: the flag set first, then 32 entries of two longs, each the colour in both
- * halves (no upper limit on a channel here) */
-ORIG(0x060135A2) void sgl_gour_table_row(u32 c)
+/* the same row (a = 0) alone, made as longs into P: 32 entries of two longs, each the colour in both halves (no upper
+ * limit on a channel here). A second entry of the original's (24 Nov 2026): 0x060135A2 sets the flag and P = the table
+ * and falls into it at 0x060135AC; the battle scenes' libraries call 0x060135AC directly with a table of their own
+ * (s1st_gouraud_fill: S3 lib_battle2.c, lib_scn03.c, lib_scn04.c, S2 lib_scnpipe_s2.c). Before it had C, a build
+ * whose 1ST put other code there (packed: 0x0600DEDC moved into it; relinked: anything) stalled those battles with
+ * the PC at 0x060135AE-0x060135BA (the all-switches sweep's rows 9, 13, 21 among others, 24 Nov 2026) */
+ORIG(0x060135AC) void sgl_gour_fill(u32 c, u32 *p)
 {
     SglGour *g = SGLG;
     s32 r = 31 - (c & 31), gg = 31 - ((c >> 5) & 31), b = 31 - ((c >> 10) & 31);
     s32 o0, o1, o2;
-    u32 *p = (u32 *)g->table;
     s32 k, x, y, z;
     u32 v;
-    g->dirty = 1;
     o0 = g->off[0];
     o1 = g->off[1];
     o2 = g->off[2];
@@ -292,4 +296,11 @@ ORIG(0x060135A2) void sgl_gour_table_row(u32 c)
         p[1] = v;
         p += 2;
     }
+}
+
+/* the flag set first, then the row into the table (falls into 0x060135AC in the original) */
+ORIG(0x060135A2) void sgl_gour_table_row(u32 c)
+{
+    SGLG->dirty = 1;
+    sgl_gour_fill(c, (u32 *)SGLG->table);
 }
