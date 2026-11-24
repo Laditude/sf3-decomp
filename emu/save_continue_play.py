@@ -4,7 +4,7 @@ SAVE_UNIFIED: tools/builder/build.py definitive --enable unified-save), in real 
 The internal backup RAM is made before the boot (SYNTHETIC, labelled so in the output): the user's real S1 COMPLETE save
 SFORCE31_01 and S2 save SFORCE32_01 (Work/saves; 224 + 281 blocks, two unified saves would not fit together) and
 SF3GLOBAL (emu/save_stages_play.py's). The boot: the title, Start, the Campaign select (emu/campsel_nav.py: Scenario 3),
-Gabriel's room, its file menu's Continue (confirm). Checked: the list X032 built (its records at 0x06099CE0, the count
+Gabriel's room, its file menu's Continue (down, confirm). Checked: the list X032 built (its records at 0x06099CE0, the count
 FILES[2] 0x0609F9F2) holds both scenarios' files in the Scenario 3 room; the details of each (a screenshot, cursor down
 for the second). SF3GLOBAL's resident copy read at boot.
 
@@ -54,8 +54,9 @@ def main():
         b = set()
         if sc == (1, 2): b = {PAD['B']} if f % 120 in range(60, 63) else set()
         elif sc and sc[0] == 0: b = {PAD['START']} if f % 120 in range(60, 63) else set()
-        elif sc == (1, 1):                                   # Gabriel's lines, then his file menu: confirm (Continue)
-            b = {PAD['B']} if f % 150 in range(100, 103) else set()
+        elif sc == (1, 1):                                   # Gabriel's lines, then his file menu: down to Continue (the
+            r = f % 150                                      # cursor starts on New Game: Scenario 3 has no saves), confirm
+            b = {PAD['DOWN']} if r in range(80, 83) else {PAD['B']} if r in range(100, 103) else set()
         h.buttons = nav.buttons(h, b); h.run(1)
         if sg is None and h.read(SG_RAM, 4) == b'SG01':
             sg = f; say(f'SF3GLOBAL\'s resident copy read at frame {f}')
@@ -64,7 +65,8 @@ def main():
         n = h.read(FILES + 2, 1)[0]
         recs = [h.read(RECS + 76 * i, 76) for i in range(4)]
         names = [r[:11].split(bytes(1))[0] for r in recs if r[0] and r[27] in (0, 1)]
-        if sc == (1, 1) and n and len(names) >= 2 and listed is None:
+        # the list open in the one Continue's mode: x032_file_menu's state 1 (FM_STATE 0x06090089), FM_SCEN 4 (0x0609008C)
+        if sc == (1, 1) and h.read(0x06090089, 1)[0] == 1 and h.read(0x0609008C, 1)[0] == 4 and n and listed is None:
             listed = f
             run = lambda m: [h.run(1) for _ in range(m)]
             run(90); shot('continue_list')
