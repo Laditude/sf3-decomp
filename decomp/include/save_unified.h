@@ -8,11 +8,13 @@
  *            flags (0x200), the depot and deals (0x100 each), the friendship (0x6EA), 2 spare, the 60 monster records
  *            (0x2940, verbatim: a battle save's enemies)
  *   +0x35D8  60 character records of 83 bytes: each record's kept and battle bytes and its sex, in record order (su_runs)
- *   +0x494C  the mark, 32 bytes: "SF3D", format 1, layout 1, the scenario (the word's digit), bits (0 a battle save),
+ *   +0x494C  the mark, 32 bytes: "SF3D", format 2, layout 1, the scenario (the word's digit), bits (0 a battle save),
  *            8 Extension steps and 16 bytes of content bits (all 0 until those are built)
  *   +0x496C  the leader's name (14: the file menu's row and the directory comment), then the heroes' names (0, 7, 20:
  *            14 each; the only names a player gives)
- *   +0x49A4  the build's blocks (SU_BLOCK_BYTES): 18,852 bytes without, 326 internal-memory blocks (S3's 421). Built: the
+ *   +0x49A4  the place's name (24: ASCII, 0-ended; format 2, 24 Nov 2026), the save's scene in its own scenario's names
+ *            (round 19: "each scenarios own place names must show correctly"): the file menu shows it in any build
+ *   +0x49BC  the build's blocks (SU_BLOCK_BYTES): 18,876 bytes without, 326 internal-memory blocks (S3's 421). Built: the
  *            storage block (stage h, the Storage Extension: SU_KEEP)
  *
  * Left out of each record (93 bytes) and rebuilt on load (su_load): +0x19-+0x23 (the class row's), the name (the text's, message 0x13A + id, as X033's new
@@ -36,12 +38,20 @@
 #define SU_C_CLASS      50                              /* +0x78 */
 #define SU_MARK_AT      (SU_CHARS_AT + 60 * SU_CREC)    /* 0x494C */
 #define SU_MARK         0x53463344                      /* "SF3D" */
-#define SU_FORMAT       1
+#define SU_FORMAT       2                               /* (2: the place's name; 1, 23 Nov 2026, had none: refused) */
 #define SU_LAYOUT       1                               /* the unified layout, 60 characters */
 #define SU_NAME         14                              /* a name's bytes (+14 is always 0) */
 #define SU_LEADER_AT    (SU_MARK_AT + 32)
 #define SU_HERO_AT      (SU_LEADER_AT + SU_NAME)        /* characters 0, 7, 20 */
-#define SU_BLOCKS_AT    (SU_HERO_AT + 3 * SU_NAME)      /* 0x49A4 */
+#define SU_PLACE_AT     (SU_HERO_AT + 3 * SU_NAME)      /* 0x49A4: the place's name */
+#define SU_PLACE        24                              /* its bytes (23 characters and the 0) */
+#define SU_BLOCKS_AT    (SU_PLACE_AT + SU_PLACE)        /* 0x49BC */
+#define SU_PLACE_SCRATCH 0x4A00                         /* su_place: the bank file's sectors read into the buffer from here
+                                                           (4 KB, behind the file before its blocks are written) */
+#define SU_PLACES       0x06096674                      /* x032_list: each listed unified file's place name, SU_PLACE
+                                                           bytes a record, in X032's 1,024 dead bytes behind its buffer
+                                                           (SAVE_FORMAT.md 11.5.3: nothing reads or writes them) */
+#define SU_PLACES_N     42                              /* records with room there (the record's +26: its entry + 1) */
 /* the Storage Extension (stage h; options.h OPT_SAVE_KEEP_*, the user's decisions of 23 Nov 2026): the field groups
  * left out of the record that the build keeps instead of rebuilding, a bit each (record offset, bytes a character):
  *     1 the non-heroes' names +0x00 15 (characters but 0, 7, 20: the file holds theirs at SU_HERO_AT)
@@ -76,7 +86,7 @@
                                                            while the records unpack over it (X002's load rewrites them; a
                                                            new game's are 0 until a battle: su_carry clears them after) */
 #define SU_BLOCK_BYTES  (SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0)
-#define SU_BYTES        (SU_BLOCKS_AT + SU_BLOCK_BYTES) /* the file: 18,852 bytes */
+#define SU_BYTES        (SU_BLOCKS_AT + SU_BLOCK_BYTES) /* the file: 18,876 bytes */
 #define SU_BLOCKS       ((SU_BYTES + 30 + 57) / 58)     /* internal memory's blocks for it: a 30-byte entry, 2 bytes a
                                                            block in its list, 58 of each 64 (S3's 24,344: 421) */
 #define SU_X033         0x1DF                           /* X033's file (the bank's build through its swap) */
@@ -120,7 +130,8 @@
 #define SU_AT_REFUSED   0x060C1CB0                      /* (the same tail, after su_import's 192) */
 #define SU_AT_CARRY     0x060C37C8                      /* (pcm_service's dead tail: its C 492 of 960 bytes, with
                                                            FIX_PCM_RETURN 500; 452 bytes) */
-#define SU_AT_SLOT      0x060C1930                      /* (stage e; pcm_skip_a's dead tail after su_store: 144 bytes) */
+#define SU_AT_SLOT      0x060C1930                      /* (stage e; pcm_skip_a's dead tail after su_store: 104 bytes) */
+#define SU_AT_PLACE_OUT 0x060C1998                      /* (the place names; the same tail after su_slot: 68 bytes) */
 #ifdef SU_HELPERS                                       /* X039: the helpers' own C */
 void su_runs(u8 *rec, u8 *cmp, s32 pack);
 void su_fix(s32 c, u8 *buf, u8 *names);
@@ -134,6 +145,8 @@ void su_bytes(u8 *buf);
 s32 su_prepare(u8 *buf, u8 *names, s32 mode);
 void su_rebuild(u8 *buf, u8 *names);
 void su_slot(u8 *sys, s32 n);
+void su_place(u8 *buf);
+void su_place_out(u32 w, const u8 *t);
 #else                                                   /* X032: by address */
 #define su_save         CALLF(SU_AT_SAVE, s32, (u8 *))
 #define su_load         CALLF(SU_AT_LOAD, s32, (u8 *))
@@ -143,6 +156,7 @@ void su_slot(u8 *sys, s32 n);
 #define su_import       CALLF(SU_AT_IMPORT, s32, (u8 *))
 #define su_carry        CALLF(SU_AT_CARRY, s32, (u8 *))
 #define su_slot         CALLF(SU_AT_SLOT, void, (u8 *, s32))
+#define su_place_out    CALLF(SU_AT_PLACE_OUT, void, (u32, const u8 *))
 #endif
 
 /* a file in the save buffer in the unified layout (an original S3 file has character 28's item words 3 and 4 there) */
@@ -158,7 +172,9 @@ static inline __attribute__((always_inline)) s32 su_is_unified(const u8 *s)
 static inline __attribute__((always_inline)) s32 su_refused_body(const u8 *s)
 {
     u32 d = s[11] & 0xF0, n;
-    if (su_is_unified(s)) return (s[SU_MARK_AT + SU_MARK_KEEP] & ~SU_KEEP) != 0;   /* stored groups the build lacks */
+    if (su_is_unified(s))                               /* another format (1: no place's name; a newer one), or
+                                                         * stored groups the build lacks */
+        return s[SU_MARK_AT + 4] != SU_FORMAT || (s[SU_MARK_AT + SU_MARK_KEEP] & ~SU_KEEP) != 0;
     n = d == 0x10 ? 0x3268 : d == 0x20 ? 0x3F78 : d == 0x30 ? SU_S3_BYTES : 0;
     return n && MEM32(s) + 8 != n;
 }
@@ -231,8 +247,40 @@ static inline __attribute__((always_inline)) s32 su_save_body(u8 *buf)
     d[6] = (MEM32(buf + 8) >> 4) & 15;                  /* the scenario */
     d[7] = SU_FLAG(0x103) ? 1 : 0;                      /* a battle save */
     SU_MEMCPY(d + 32, names, 4 * SU_NAME);
+    su_place(buf);                                      /* the place's name (before any block: its scratch) */
     if (SU_KEEP) su_store(buf);                         /* the storage block (stage h) */
     return 0;
+}
+
+/* su_place_out: a stored place's name T (ASCII) right-aligned at x 0xC4, row 13, of the file menu's details window W
+ * (x032_fm_detail), as S3's original draws its message 0x20A + scene: its width the loaded text bank's font's (26 bytes a
+ * code from 32, the width first: X003's own table, as the Campaign select measures); X003 export 16, an ASCII string */
+static inline __attribute__((always_inline)) void su_place_out_body(u32 w, const u8 *t)
+{
+    s32 x = 0xC4;
+    const u8 *p;
+    for (p = t; *p; p++)
+        x -= MEM16(MEM32(0x00200000) + (*p - 32) * 26);
+    CALLF(0x060368C0, s32, (u32, u32, s32, s32))((u32)t, w, x, 13);
+}
+
+/* su_place: the save's scene's place name at SU_PLACE_AT (24 Nov 2026; round 19: "each scenarios own place names must
+ * show correctly"): the active bank's own (the scenario layer's bank_place: S1's and S2's from their bank file's
+ * place-name block, the translated discs' text S1 0x593 + row, S2 0x1E5 + row), else the text's (BANK_PLACE_MSG +
+ * scene: S3's 0x20A, the PD Standalone's 0x20B; every text bank holds S3's), as ASCII */
+static inline __attribute__((always_inline)) void su_place_body(u8 *buf)
+{
+    u8 *p = buf + SU_PLACE_AT;
+    u16 txt[40];
+    s32 k, row = MEMS16(buf + 12 + 0x10);
+    SU_MEMSET(p, 0, SU_PLACE);
+#if OPT_SCENARIO_BANKS
+    if (BANK_LAYER_READY && bank_place(row, p, buf + SU_PLACE_SCRATCH))
+        return;
+#endif
+    SU_DECODE(BANK_PLACE_MSG + row, txt);
+    for (k = 0; k < SU_PLACE - 1 && txt[k]; k++)
+        p[k] = txt[k];
 }
 
 /* su_store: the storage block (stage h) after the names, from the game's records, and its groups in the mark */

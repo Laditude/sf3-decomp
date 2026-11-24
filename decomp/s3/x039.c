@@ -250,6 +250,7 @@
  * su_save and su_load by address (X039 is resident wherever X032 runs). HELPERs in the dead tails of pcm_feed_a's slot
  * (0x060C113C, 1,444 bytes, its C about 736) and pcm_channel_open's (0x060C2B9C, 1,164, its C about 532) */
 #define SU_HELPERS
+#include "banks.h"         /* the scenario layer's bank_place, BANK_PLACE_MSG (su_place) */
 #include "save_unified.h"
 
 HELPER(0x060C141C)
@@ -305,10 +306,10 @@ ORIG(0x060C2E10) void su_rebuild(u8 *buf, u8 *names)
 
 
 /* (moved 24 Nov 2026 for stage i's pins: its C never fitted the 176 bytes at 0x060C2EB0; the packer places it; its
- * mark now in pcm_skip_a's dead tail, after su_store) */
-HELPER(0x060C19C0)
+ * mark now in pcm_feed_a's dead tail, after su_sum_add) */
+HELPER(0x060C16C8)
 __attribute__((noinline, noclone))
-ORIG(0x060C19C0) void su_fix_row(s32 c, u8 *r, u8 *buf, u32 keep)
+ORIG(0x060C16C8) void su_fix_row(s32 c, u8 *r, u8 *buf, u32 keep)
 {
     su_fix_row_body(c, r, buf, keep);
 }
@@ -329,6 +330,22 @@ ORIG(0x060C1930) void su_slot(u8 *sys, s32 n)
     su_slot_body(sys, n);
 }
 
+/* (the place names, 24 Nov 2026) X032's x032_fm_detail calls su_place_out by address: after su_slot's C in pcm_skip_a's
+ * dead tail; su_place's mark after su_save's C in pcm_feed_a's (it never fits there; the packer places it) */
+HELPER(0x060C1998)
+__attribute__((noinline, noclone))
+ORIG(0x060C1998) void su_place_out(u32 w, const u8 *t)
+{
+    su_place_out_body(w, t);
+}
+
+HELPER(0x060C1524)
+__attribute__((noinline, noclone))
+ORIG(0x060C1524) void su_place(u8 *buf)
+{
+    su_place_body(buf);
+}
+
 /* (stage h) in pcm_cd_send_pos's dead tail (0x060C600C: its C 244 of 500 bytes) */
 HELPER(0x060C6104)
 __attribute__((noinline, noclone))
@@ -338,10 +355,10 @@ ORIG(0x060C6104) void su_keep(u8 *blk, u32 groups, u8 *recs)
 }
 
 /* (stage d; moved 24 Nov 2026 for stage i's pins: its C never fitted the 200 bytes at 0x060C2F60; the packer places
- * it; its mark now in pcm_skip_a's dead tail) */
-HELPER(0x060C19CC)
+ * it; its mark now in pcm_feed_a's dead tail) */
+HELPER(0x060C16D4)
 __attribute__((noinline, noclone))
-ORIG(0x060C19CC) s32 su_prepare(u8 *buf, u8 *names, s32 mode)
+ORIG(0x060C16D4) s32 su_prepare(u8 *buf, u8 *names, s32 mode)
 {
     return su_prepare_body(buf, names, mode);
 }

@@ -60,29 +60,29 @@ def keep_switches(p):
 
 p = plan('d-plain')
 assert 'storage-extension' not in p['on'] and not keep_switches(p), keep_switches(p)
-assert save(p)['value'] == 18852, save(p)        # the floor
+assert save(p)['value'] == 18876, save(p)        # the floor
 for g, (sw, n) in catalog.KEEP_FIELDS.items():
     p = plan('d-' + g)
     assert 'storage-extension' in p['on'], (g, p['on'])
     assert keep_switches(p) == [sw + '=1'], (g, keep_switches(p))
-    assert save(p)['value'] == 18852 + 4 + n, (g, save(p))
+    assert save(p)['value'] == 18876 + 4 + n, (g, save(p))
     assert 'Save storage' in save(p).get('by', []), save(p)
 p = plan('d-story')
 assert keep_switches(p) == ['SAVE_KEEP_NAMES=1', 'SAVE_KEEP_RESISTANCES=1', 'SAVE_KEEP_WEAPON_TYPES=1'], keep_switches(p)
-assert save(p)['value'] == 18852 + 4 + 855 + 480 + 240
+assert save(p)['value'] == 18876 + 4 + 855 + 480 + 240
 # the player's pick keeps a group no mod names
 p = plan('d-story', picks={'element': 'on'})
-assert 'SAVE_KEEP_ELEMENT=1' in keep_switches(p) and save(p)['value'] == 18852 + 4 + 855 + 480 + 240 + 60
+assert 'SAVE_KEEP_ELEMENT=1' in keep_switches(p) and save(p)['value'] == 18876 + 4 + 855 + 480 + 240 + 60
 # every group, a Standalone: 22,291 bytes, inside X032's buffer; the all-in-one template (the campaign block) passes the
 # buffer and the 1,024 bytes behind it: the cost is shown
 allg = ['d-' + g for g in catalog.KEEP_FIELDS]
 p = plan(*allg)
-assert save(p)['value'] == 22291 and not any('file menu' in (x.get('text') or '') for x in p['issues']), save(p)
+assert save(p)['value'] == 22315 and not any('file menu' in (x.get('text') or '') for x in p['issues']), save(p)
 p = plan(*allg, template='definitive')
-assert save(p)['value'] == 22291 + 2640, save(p)
+assert save(p)['value'] == 22315 + 2640, save(p)
 p = plan(*allg, 'd-plain', template='definitive')
 assert save(p)['value'] <= catalog.X032_BUFFER or any('file menu' in (x.get('text') or '') for x in p['issues'])
 big = dummy('d-big', keeps_fields=list(catalog.KEEP_FIELDS))
-sv = 18852 + 2640 + 4 + 3435
+sv = 18876 + 2640 + 4 + 3435
 assert (sv > catalog.X032_BUFFER) == any('file menu' in (x.get('text') or '') for x in plan('d-big', template='definitive')['issues'])
 print('OK')

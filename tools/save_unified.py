@@ -48,8 +48,11 @@ NAME = 14                                       # a name's bytes (X033's new gam
 HEROES = (0, 7, 20)                             # the renameable characters (x032_names_new_game)
 LEADER_AT = MARK_AT + MARK_BYTES                # the leader's name (the file menu's row and the directory comment)
 HERO_AT = LEADER_AT + NAME
-BLOCKS_AT = HERO_AT + NAME * len(HEROES)        # 0x49A4: the build's blocks, each {id, version, u16 size} + data
-FORMAT, LAYOUT = 1, 1                           # the mark's format and layout (1: the unified layout, 60 characters)
+PLACE_AT = HERO_AT + NAME * len(HEROES)         # 0x49A4: the place's name (24 bytes, ASCII, 0-ended; format 2)
+PLACE = 24
+BLOCKS_AT = PLACE_AT + PLACE                    # 0x49BC: the build's blocks, each {id, version, u16 size} + data
+FORMAT, LAYOUT = 2, 1                           # the mark's format (2: the place's name) and layout (1: the unified
+                                                # layout, 60 characters)
 # X033 (S3's layout, also the banks' and the PD Standalone's builds): the class rows
 X033_ROWS, ROW = 0x1030, 123
 
@@ -68,9 +71,10 @@ def internal_blocks(n):
     return -(-(n + 30) // 58)
 
 
-def pack(s3):
+def pack(s3, place=b''):
     """an S3-layout save (24,344 bytes, as X002's x002_save makes it) -> the unified layout (no blocks). The mark: the
-    word's scenario digit, and bit 0 a battle save (flag 0x103 in the save's flags)"""
+    word's scenario digit, and bit 0 a battle save (flag 0x103 in the save's flags); PLACE the scene's place name (the
+    game writes its text's or its bank's, save_unified.h su_place; none here unless given)"""
     s3 = bytes(s3)
     scen = (struct.unpack_from('>I', s3, 8)[0] >> 4) & 15
     battle = s3[0x1AC + (0x103 >> 3)] >> (0x103 & 7) & 1
@@ -83,6 +87,7 @@ def pack(s3):
     lead = s3[12 + 0x100]
     out += MARK + bytes([FORMAT, LAYOUT, scen, battle]) + bytes(24)
     out += names.get(lead, bytes(NAME)) + b''.join(names[h] for h in HEROES)
+    out += bytes(place[:PLACE - 1]) + bytes(PLACE - len(place[:PLACE - 1]))
     assert len(out) == BLOCKS_AT
     struct.pack_into('>I', out, 0, len(out) - 8)
     struct.pack_into('>I', out, 4, sum(out[8:]))

@@ -20,11 +20,12 @@
   {"range": ["060C5CEC", "060C5DEC"], "what": "the 256-byte bit-count table", "readers": "pcm_cd_send_full"}
  ],
  "pins": [
-  {"name": "su_save",        "at": "060C141C", "room": 276, "option": "SAVE_UNIFIED",     "macro": "SU_AT_SAVE",    "caller": "X032"},
+  {"name": "su_save",        "at": "060C141C", "room": 264, "option": "SAVE_UNIFIED",     "macro": "SU_AT_SAVE",    "caller": "X032"},
   {"name": "su_prefix",      "at": "060C1650", "room": 80,  "option": "SAVE_UNIFIED",     "macro": "SU_AT_PREFIX",  "caller": "X032"},
   {"name": "sg_apply",       "at": "060C15A8", "room": 156, "option": "SAVE_UNIFIED",     "macro": "SG_AT_APPLY",   "caller": "X033"},
-  {"name": "su_sum_add",     "at": "060C16A0", "room": 64,  "option": "SAVE_UNIFIED",     "macro": "SU_AT_SUM_ADD", "caller": "X032"},
-  {"name": "su_slot",        "at": "060C1930", "room": 144, "option": "SAVE_UNIFIED",     "macro": "SU_AT_SLOT",    "caller": "X032"},
+  {"name": "su_sum_add",     "at": "060C16A0", "room": 40,  "option": "SAVE_UNIFIED",     "macro": "SU_AT_SUM_ADD", "caller": "X032"},
+  {"name": "su_slot",        "at": "060C1930", "room": 104, "option": "SAVE_UNIFIED",     "macro": "SU_AT_SLOT",    "caller": "X032"},
+  {"name": "su_place_out",   "at": "060C1998", "room": 68,  "option": "SAVE_UNIFIED",     "macro": "SU_AT_PLACE_OUT", "caller": "X032"},
   {"name": "su_import",      "at": "060C1BF0", "room": 192, "option": "SAVE_UNIFIED",     "macro": "SU_AT_IMPORT",  "caller": "X032"},
   {"name": "su_refused",     "at": "060C1CB0", "room": 132, "option": "SAVE_UNIFIED",     "macro": "SU_AT_REFUSED", "caller": "X032"},
   {"name": "x039_ts_select", "at": "060C2230", "room": 268, "option": "TURN_ORDER_STRIP", "macro": "TS_AT_SELECT",  "caller": "X007"},
@@ -36,11 +37,12 @@
   {"name": "x039_ts_show",   "at": "060C4C20", "room": 284, "option": "TURN_ORDER_STRIP", "macro": "TS_AT_SHOW",    "caller": "X007"}
  ],
  "helpers": [
+  {"name": "su_place",      "at": "060C1524", "room": 12,  "option": "SAVE_UNIFIED"},
   {"name": "su_runs",       "at": "060C1530", "room": 120, "option": "SAVE_UNIFIED"},
   {"name": "su_fix",        "at": "060C1644", "room": 12,  "option": "SAVE_UNIFIED"},
+  {"name": "su_fix_row",    "at": "060C16C8", "room": 12,  "option": "SAVE_UNIFIED"},
+  {"name": "su_prepare",    "at": "060C16D4", "room": 12,  "option": "SAVE_UNIFIED"},
   {"name": "su_store",      "at": "060C18F8", "room": 56,  "option": "SAVE_UNIFIED"},
-  {"name": "su_fix_row",    "at": "060C19C0", "room": 12,  "option": "SAVE_UNIFIED"},
-  {"name": "su_prepare",    "at": "060C19CC", "room": 16,  "option": "SAVE_UNIFIED"},
   {"name": "su_rebuild",    "at": "060C2E10", "room": 76,  "option": "SAVE_UNIFIED"},
   {"name": "su_widen",      "at": "060C5700", "room": 596, "option": "SAVE_UNIFIED"},
   {"name": "su_keep",       "at": "060C6104", "room": 252, "option": "SAVE_UNIFIED"},
