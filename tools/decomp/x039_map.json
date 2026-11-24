@@ -22,7 +22,7 @@
  "pins": [
   {"name": "su_save",        "at": "060C141C", "room": 264, "option": "SAVE_UNIFIED",     "macro": "SU_AT_SAVE",    "caller": "X032"},
   {"name": "su_prefix",      "at": "060C1650", "room": 80,  "option": "SAVE_UNIFIED",     "macro": "SU_AT_PREFIX",  "caller": "X032"},
-  {"name": "sg_apply",       "at": "060C15A8", "room": 156, "option": "SAVE_UNIFIED",     "macro": "SG_AT_APPLY",   "caller": "X033"},
+  {"name": "sg_apply",       "at": "060C4DB4", "room": 220, "option": "SAVE_UNIFIED",     "macro": "SG_AT_APPLY",   "caller": "X033"},
   {"name": "su_sum_add",     "at": "060C16A0", "room": 40,  "option": "SAVE_UNIFIED",     "macro": "SU_AT_SUM_ADD", "caller": "X032"},
   {"name": "su_slot",        "at": "060C1930", "room": 104, "option": "SAVE_UNIFIED",     "macro": "SU_AT_SLOT",    "caller": "X032"},
   {"name": "su_place_out",   "at": "060C1998", "room": 68,  "option": "SAVE_UNIFIED",     "macro": "SU_AT_PLACE_OUT", "caller": "X032"},

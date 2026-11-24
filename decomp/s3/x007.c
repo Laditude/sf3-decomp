@@ -9,6 +9,7 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "split.h"         /* OPT_SPLIT_BATTLE: the continuation record of a battle that stops partway */
+#include "config_page.h"   /* OPT_CONFIG_PAGE: the cursor's, the enemies' and the palette's settings in the game state */
 
 /* X005 (objects, base 0x0603C900) through its stubs */
 #define x005_obj_create     CALLF(0x0603C918, u8 *, (s32, s32, s32, s32))   /* export 2: (code, x, y, z) */
@@ -1702,12 +1703,33 @@ ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
 }
 
 /* OPT_ENEMY_MOVE_SPEED (options.h): an enemy is a unit whose record side (+0x97) is none of 0, 3, 6, 7, 8, 9 (the win check's
- * test, x007_bosses_down): guests (3) and the player's own sides are not. 1: 1.5x, speed and acceleration of the object
- * 0xC0000 / 0x60000 (the game's own are 0x80000 / 0x40000); 2: 2x, 0x100000 / 0x80000 (the game's walk-back values); 3: 3x,
- * 0x180000 / 0xC0000; 4: Instant (the walk skipped, the object put on the last cell) */
+ * test, x007_bosses_down): guests (3) and the player's own sides are not. The speed (the switch less 1, or with OPT_CONFIG_PAGE
+ * the game state's CFG_ENEMY): 0 1x; 1: 1.5x, speed and acceleration of the object 0xC0000 / 0x60000 (the game's own are
+ * 0x80000 / 0x40000); 2: 2x, 0x100000 / 0x80000 (the game's walk-back values); 3: 3x, 0x180000 / 0xC0000; 4: Instant (the walk
+ * skipped, the object put on the last cell) */
 #define X007_ENEMY_SIDE(r)  ((r)[0x97] && (r)[0x97] != 3 && (r)[0x97] != 6 && (r)[0x97] != 7 && (r)[0x97] != 8 && (r)[0x97] != 9)
-#define EMS_SPEED  (OPT_ENEMY_MOVE_SPEED == 1 ? 0xC0000 : OPT_ENEMY_MOVE_SPEED == 2 ? 0x100000 : 0x180000)
-#define EMS_ACCEL  (OPT_ENEMY_MOVE_SPEED == 1 ? 0x60000 : OPT_ENEMY_MOVE_SPEED == 2 ? 0x80000 : 0xC0000)
+#define EMS_SPEED_OF(s)     ((s) == 1 ? 0xC0000 : (s) == 2 ? 0x100000 : 0x180000)
+#if CFG_HAS_ENEMY
+#define EMS_LEVEL           CFG_GET(CFG_ENEMY, CFG_DEF_ENEMY, CFG_LAST_ENEMY)
+#define EMS_WALK            1                   /* the walk's code for every speed: the speed is the game state's */
+#define EMS_INSTANT         1
+#else
+#define EMS_LEVEL           (OPT_ENEMY_MOVE_SPEED - 1)
+#define EMS_WALK            (OPT_ENEMY_MOVE_SPEED >= 2 && OPT_ENEMY_MOVE_SPEED <= 4)
+#define EMS_INSTANT         (OPT_ENEMY_MOVE_SPEED == 5)
+#endif
+/* OPT_FAST_AUTO_CURSOR: the fast cursor, or with OPT_CONFIG_PAGE the game state's CFG_CURSOR (fast the default) */
+#if CFG_HAS_CURSOR
+#define FAC_FAST            CFG_FAST_CURSOR()
+#else
+#define FAC_FAST            1
+#endif
+#if CFG_HAS_CURSOR
+ORIG(0x06058400) s32 x007_fac_pick(u8 *g, s32 mode);
+#endif
+#if CFG_HAS_PALETTE
+ORIG(0x06058440) void x007_cb_make(void);
+#endif
 
 /* a unit walked along a path of up to 20 cells ({x, y} words, ended by x = -1): its record's cell (+0x7C, +0x7E) and
  * the cell's height (+0x7D, the attribute map 0x060B6000's high byte) set at each step, its object (when there is
@@ -1718,9 +1740,9 @@ ORIG(0x06059820) s32 x007_unit_walk_path(s32 unit, const s16 *path)
 {
     u8 *r = x002_record_stub(unit), *o = x007_unit_obj(unit);
     s32 i, x, y;
-#if OPT_ENEMY_MOVE_SPEED == 4
+#if EMS_INSTANT
     /* Instant: an enemy's object is put on the last cell (below), not walked; fx, fy the last step taken */
-    s32 jump = o && X007_ENEMY_SIDE(r), lx = r[0x7C], ly = r[0x7E], fx = 0, fy = 0;
+    s32 jump = o && X007_ENEMY_SIDE(r) && (!CFG_HAS_ENEMY || EMS_LEVEL == 4), lx = r[0x7C], ly = r[0x7E], fx = 0, fy = 0;
 #endif
     if (o) o[96] = 0;
     x007_step_task_start(unit);
@@ -1732,7 +1754,7 @@ ORIG(0x06059820) s32 x007_unit_walk_path(s32 unit, const s16 *path)
         r[0x7D] = *((const u8 *)0x060B6000 + y * 128 + x * 2);
         r[0x7E] = y;
         if (!o) continue;
-#if OPT_ENEMY_MOVE_SPEED == 4
+#if EMS_INSTANT
         if (jump) {
             if (x != lx || y != ly) { fx = x - lx; fy = y - ly; }
             lx = x;
@@ -1745,7 +1767,7 @@ ORIG(0x06059820) s32 x007_unit_walk_path(s32 unit, const s16 *path)
         x005_obj_wait_move(o);
     }
     if (o) {
-#if OPT_ENEMY_MOVE_SPEED == 4
+#if EMS_INSTANT
         if (jump) {                                 /* the object on the last cell's centre, still, facing the last step */
             *(s32 *)(o + 12) = r[0x7C] * 0x200000 + 0x100000;
             *(s32 *)(o + 20) = r[0x7E] * 0x200000 + 0x100000;
@@ -2744,10 +2766,13 @@ ORIG(0x06058528) s32 x007_ai_turn(s32 unit, s16 *act)
     o[96] = 0;
     *(s32 *)(o + 52) = 0x80000;
     *(s32 *)(o + 56) = 0x40000;
-#if OPT_ENEMY_MOVE_SPEED && OPT_ENEMY_MOVE_SPEED < 4
+#if EMS_WALK
     if (X007_ENEMY_SIDE(r)) {                       /* an enemy walks faster (the guests and the player's own units don't) */
-        *(s32 *)(o + 52) = EMS_SPEED;
-        *(s32 *)(o + 56) = EMS_ACCEL;
+        u32 s = EMS_LEVEL;
+        if (s - 1 <= 2) {                           /* 1.5x, 2x, 3x (the acceleration half the speed, as the game's) */
+            *(s32 *)(o + 52) = EMS_SPEED_OF(s);
+            *(s32 *)(o + 56) = EMS_SPEED_OF(s) / 2;
+        }
     }
 #endif
     o[92] |= 0x80;
@@ -3091,6 +3116,9 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
     u8 *o = x007_unit_obj(unit), *g, *row, *sp, *to;
     s32 tries = 0, mk = 0, shown = 0, n, size = 1, i, k, t = unit, res, pad;
     u32 saved = *(u32 *)(MAP_OBJ + 108);
+#if CFG_HAS_CURSOR
+    s32 pause;
+#endif
     n = x007_command_range(unit, act, cand);
     if (!n) {
         if (mode & 1)
@@ -3118,8 +3146,12 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
     if (size > 4) size = 1;
     /* the original passes the size twice; 0x06055558 reads the first two arguments */
     g = x007_ground_obj_create(o, size);
+#if CFG_HAS_CURSOR
+    pause = x007_fac_pick(g, mode);                 /* (OPT_CONFIG_PAGE) the marker's speed and the pause by the game state */
+#endif
     if (g) {
         *(s32 *)(g + 24) = *(s32 *)(o + 24);
+#if !CFG_HAS_CURSOR
         *(s32 *)(g + 52) = 0x100000;
         *(s32 *)(g + 56) = 0x80000;
 #if OPT_FAST_AUTO_CURSOR
@@ -3127,6 +3159,7 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
             *(s32 *)(g + 52) = 0x200000;
             *(s32 *)(g + 56) = 0x100000;
         }
+#endif
 #endif
         g[98] = 0;
         g[96] = 1;
@@ -3174,7 +3207,11 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
                 }
                 if (++i >= n) i = 0;
 #if OPT_FAST_AUTO_CURSOR
+#if CFG_HAS_CURSOR
+                s1st_frame_wait(pause);
+#else
                 s1st_frame_wait(5);
+#endif
 #else
                 s1st_frame_wait(10);
 #endif
@@ -3245,6 +3282,59 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
 /* OPT_MAGIC_RANGE_DISPLAY: the C display's spell ring (X012's helper x012_spell_ring, magic_range.h); OPT_COLOUR_BLIND_PALETTE:
  * the palette for the C display's range only (CB_STATE) */
 #include "magic_range.h"
+#endif
+
+#if OPT_COLOUR_BLIND_PALETTE
+/* the palette's colours into magic_range.h CB_RGB (23 Nov 2026, playtest P5): the move glow at levels 0-15 over its peak 12, the
+ * attack glow at 0-16 over 15, held to 15; each channel 16 + the peak offset x the level / the peak, held to 0-31; PM, PR the
+ * move and attack glows' peak offsets (CB_PEAKS) */
+#define X007_CB_FILL(PM, PR)                                                                                           \
+    do {                                                                                                               \
+        s32 l_, w_, f_, ch_, v_, c_;                                                                                   \
+        u32 pk_;                                                                                                       \
+        u16 *t_ = (u16 *)CB_RGB;                                                                                       \
+        for (l_ = 0; l_ < CB_COLOURS; l_++) {                                                                          \
+            w_ = l_, f_ = 5461, pk_ = (PM);                                                                            \
+            if (l_ >= 16)                                                                                              \
+                w_ = l_ > 31 ? 15 : l_ - 16, f_ = 4369, pk_ = (PR);                                                    \
+            for (c_ = 0, ch_ = 3; ch_; ch_--, pk_ >>= 8) {                                                             \
+                v_ = 16 + (((s8)pk_ * w_ * f_ + 32768) >> 16);                                                         \
+                c_ = c_ << 5 | (v_ < 0 ? 0 : v_ > 31 ? 31 : v_);                                                       \
+            }                                                                                                          \
+            *t_++ = c_;                                                                                                \
+        }                                                                                                              \
+    } while (0)
+#endif
+
+#if CFG_HAS_CURSOR
+/* (OPT_CONFIG_PAGE, 24 Nov 2026) x007_target_pick's marker G (none: 0) at the normal speed (0x100000, acceleration half), or
+ * twice it for the AI's own target cursor (MODE bit 0) while the game state's cursor is fast (config_page.h CFG_CURSOR);
+ * returns the pause at each of the AI's candidates: 5 frames fast, 10 normal. In x007_player_turn's dead tail: the pick
+ * has no room for the choice */
+HELPER(0x06058400)
+ORIG(0x06058400) s32 x007_fac_pick(u8 *g, s32 mode)
+{
+    s32 fast = CFG_FAST_CURSOR(), sp = 0x100000;
+    if (g) {
+        if (fast && (mode & 1)) sp = 0x200000;
+        *(s32 *)(g + 52) = sp;
+        *(s32 *)(g + 56) = sp >> 1;
+    }
+    return fast ? 5 : 10;
+}
+#endif
+
+#if CFG_HAS_PALETTE
+/* (OPT_CONFIG_PAGE, 24 Nov 2026) x007_map_look's palette colours for a picked unit's range, the palette the game state's
+ * (config_page.h CFG_PALETTE, the item's setting the default), then the mark x006_request_refresh takes. In
+ * x007_player_turn's dead tail: map_look has no room for the choice */
+HELPER(0x06058440)
+ORIG(0x06058440) void x007_cb_make(void)
+{
+    u32 n = CFG_GET(CFG_PALETTE, CFG_DEF_PALETTE, CFG_LAST_PALETTE);
+    X007_CB_FILL(n == 0 ? CB_PK_MOVE(1) : CB_PK_MOVE(2), n == 0 ? CB_PK_REACH(1) : n == 1 ? CB_PK_REACH(2) : CB_PK_REACH(3));
+    MEM32(CB_STATE) = CB_FRESH;
+}
 #endif
 
 /* the map's free-look cursor from unit u: a ground marker (export 14; +93 17, the map object following it) and the
@@ -3391,25 +3481,14 @@ chosen:
 #if OPT_MAGIC_RANGE_DISPLAY
         x012_spell_ring((s16)id, 0x060B9000, 0x060B6000);   /* the damage spells' reach beyond them (shown by the refresh) */
 #endif
-#if OPT_COLOUR_BLIND_PALETTE
+#if CFG_HAS_PALETTE
+        x007_cb_make();                             /* (OPT_CONFIG_PAGE: the game state's palette; the helper below) */
+#elif OPT_COLOUR_BLIND_PALETTE
         {
             /* OPT_COLOUR_BLIND_PALETTE (23 Nov 2026, playtest P5): the refresh below shows a picked unit's range: the palette's
-             * colours (magic_range.h CB_RGB: the move glow at levels 0-15 over its peak 12, the attack glow at 0-16 over 15, held
-             * to 15; each channel 16 + the peak offset x the level / the peak, held to 0-31), then the mark x006_request_refresh
-             * takes */
-            s32 l, w, f, ch, v, c;
-            u32 pk;
-            u16 *t = (u16 *)CB_RGB;
-            for (l = 0; l < CB_COLOURS; l++) {
-                w = l, f = 5461, pk = CB_PEAKS(CB_MOVE_R, CB_MOVE_G, CB_MOVE_B);
-                if (l >= 16)
-                    w = l > 31 ? 15 : l - 16, f = 4369, pk = CB_PEAKS(CB_REACH_R, CB_REACH_G, CB_REACH_B);
-                for (c = 0, ch = 3; ch; ch--, pk >>= 8) {
-                    v = 16 + (((s8)pk * w * f + 32768) >> 16);
-                    c = c << 5 | (v < 0 ? 0 : v > 31 ? 31 : v);
-                }
-                *t++ = c;
-            }
+             * colours (X007_CB_FILL), then the mark x006_request_refresh takes */
+            u32 pm = CB_PK_MOVE(OPT_COLOUR_BLIND_PALETTE), pr = CB_PK_REACH(OPT_COLOUR_BLIND_PALETTE);
+            X007_CB_FILL(pm, pr);
             MEM32(CB_STATE) = CB_FRESH;
         }
 #endif
@@ -3970,23 +4049,26 @@ loop:
         dz = (s16)((*(s32 *)(o + 20) - *(s32 *)(g + 20)) / 0x10000);
         sp = s1st_0A6B8(dx * dx + dz * dz) << 13;
 #if OPT_FAST_AUTO_CURSOR
-        sp <<= 1;                                   /* twice the speed, the clamps too, faster ramps; the camera rig with it */
-        if (sp > 0x800000) sp = 0x800000;
-        if (sp <= 0x1FFFFF) sp = 0x200000;
-        *(s32 *)(g + 52) = sp;
-        *(s32 *)(g + 56) = sp / 2;
-        m = MAP_OBJ;
-        *(s32 *)(m + 52) = sp;
-        *(s32 *)(m + 56) = sp / 4;
-#else
-        if (sp > 0x400000) sp = 0x400000;
-        if (sp <= 0xFFFFF) sp = 0x100000;
-        *(s32 *)(g + 52) = sp;
-        *(s32 *)(g + 56) = sp / 4;
-        m = MAP_OBJ;
-        *(s32 *)(m + 52) = sp;
-        *(s32 *)(m + 56) = sp / 8;
+        if (FAC_FAST) {
+            sp <<= 1;                               /* twice the speed, the clamps too, faster ramps; the camera rig with it */
+            if (sp > 0x800000) sp = 0x800000;
+            if (sp <= 0x1FFFFF) sp = 0x200000;
+            *(s32 *)(g + 52) = sp;
+            *(s32 *)(g + 56) = sp / 2;
+            m = MAP_OBJ;
+            *(s32 *)(m + 52) = sp;
+            *(s32 *)(m + 56) = sp / 4;
+        } else
 #endif
+        {
+            if (sp > 0x400000) sp = 0x400000;
+            if (sp <= 0xFFFFF) sp = 0x100000;
+            *(s32 *)(g + 52) = sp;
+            *(s32 *)(g + 56) = sp / 4;
+            m = MAP_OBJ;
+            *(s32 *)(m + 52) = sp;
+            *(s32 *)(m + 56) = sp / 8;
+        }
         g[98] = 0;
         g[96] = 1;
         x005_obj_move_to(g, *(s32 *)(o + 12), *(s32 *)(g + 16), *(s32 *)(o + 20));

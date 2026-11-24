@@ -100,6 +100,40 @@ game.campaign.scenario3.name	Scenario 3
 game.campaign.synchronology.info	Play through all scenarios in chronological order, switching perspectives as events unfold.
 game.campaign.synchronology.info_off	Synchronology isn't built yet.
 game.campaign.synchronology.name	Synchronology
+game.config2.cursor.help	Automatic Cursor Speed
+game.config2.cursor.label	Auto Cursor
+game.config2.cursor.value.0	Normal
+game.config2.cursor.value.1	Fast
+game.config2.enemy_speed.help	Enemy Walking Speed
+game.config2.enemy_speed.label	Enemy Movement
+game.config2.enemy_speed.value.0	1x
+game.config2.enemy_speed.value.1	1.5x
+game.config2.enemy_speed.value.2	2x
+game.config2.enemy_speed.value.3	3x
+game.config2.enemy_speed.value.4	Instant
+game.config2.palette.help	Picked Unit Range Colours
+game.config2.palette.label	Colour-blind
+game.config2.palette.value.0	Blue/Orng
+game.config2.palette.value.1	White/Red
+game.config2.palette.value.2	White/Drk
+game.config2.tints.help	Premium Disc Battle Tints
+game.config2.tints.label	Battle Tints
+game.config2.tints.value.0	Off
+game.config2.tints.value.1	On
+game.config2.title	More Options:
+game.config2.walcuray.help	Walcuray's Hum Volume
+game.config2.walcuray.label	Walcuray Volume
+game.config2.walcuray.value.0	Mute
+game.config2.walcuray.value.1	10%
+game.config2.walcuray.value.10	100%
+game.config2.walcuray.value.2	20%
+game.config2.walcuray.value.3	30%
+game.config2.walcuray.value.4	40%
+game.config2.walcuray.value.5	50%
+game.config2.walcuray.value.6	60%
+game.config2.walcuray.value.7	70%
+game.config2.walcuray.value.8	80%
+game.config2.walcuray.value.9	90%
 item.acid-breath-element-fix.description	The game's data gives Acid Breath the fire element. With this fix it is Dark, so fire resistance no longer applies to it and it doesn't thaw frozen feet.
 item.acid-breath-element-fix.name	Acid Breath's element
 item.acid-breath-element-fix.summary	Acid Breath counts as Dark, not Fire.
@@ -210,6 +244,9 @@ item.colour-blind-colours.summary	Colours that are easier to tell apart for the 
 item.coloured-friendships.description	The friendship icon backgrounds change colour to show the level of friendship.
 item.coloured-friendships.name	Coloured Friendships
 item.coloured-friendships.summary	The friendship icon backgrounds change colour to show the level of friendship.
+item.config-page.description	Pressing L or R in the options menu opens a second page with the settings of the items in this build that can safely change during play: the automatic cursor's speed, enemy movement speed, the colour-blind palette, Walcuray's volume and the Premium Disc's battle tints. Each item's setting in the builder is the starting value; the main menu's Options keeps the defaults for new games, and each save keeps its own. An item not in the build is not on the page. It turns on by itself when an item that uses it is on.
+item.config-page.name	Options, second page
+item.config-page.summary	A second page in the options menu (L or R) for the settings that can change during play.
 item.control-domaric.description	Control Domaric when he deploys alongside your force.\n\nOnly the battles where he fights beside you as an ally change (Scenario 2's battles 22-26). If he falls, the battle is still lost, as in the original game.
 item.control-domaric.name	Control Domaric
 item.control-domaric.summary	Control Domaric when he deploys alongside your force.

@@ -75,3 +75,7 @@ BOOKCASE_ORDERED
 WEAPON_RANK
 RESISTANCE_ICONS
 WEAPON_TEXT=1
+# Faster enemy movement on at 1x (catalog enemy-movement-speed, on by default; since 24 Nov 2026 the item on is 1 + its setting)
+ENEMY_MOVE_SPEED=1
+# the options menu's second page (catalog config-page, Core > Framework: on with the items above that use it; round 29)
+CONFIG_PAGE

@@ -583,6 +583,11 @@ def fresh_new():
     dst = os.path.join(NEW, 'decomp')
     if os.path.exists(dst): shutil.rmtree(dst)
     shutil.copytree(os.path.join(ROOT, 'decomp'), dst, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    # (24 Nov 2026) the options menu's second page's words (CONFIG_PAGE) from the wording in force, which the player may have
+    # edited since the committed header was made (tools/decomp/gen_config_page.py)
+    sys.path.insert(0, HERE)
+    import gen_config_page
+    gen_config_page.write(os.path.join(dst, 'include', 'config_page_text.h'))
     main_map = os.path.join(BANKS, 'layer', 'banks_map.h')    # (every layer's stubs are where it says: `layer`)
     own_map = os.path.join(LAYER, 'banks_map.h')              # the scenario's own (23 Nov 2026: the PD's layer has the
     if os.path.exists(own_map) and stubs_match(main_map, own_map):    # campaign block 44 bytes later: BANK_ACTIVE)
