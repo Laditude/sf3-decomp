@@ -630,8 +630,22 @@ def build(copy, what, out, opt=False):
     if opt and what != 'S3':                         # and the relinked files (relink.py --all), as the images take
         cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), '--all', '--disc', what]
         rc = run(cmd, os.path.join(out, 'relink.log'), extra) or rc
+    if what == 'S3' and not rc:                      # (24 Nov 2026, O17) S3's files whose packed build keeps functions
+        kept = [os.path.basename(t)[:-4] for t in glob.glob(os.path.join(out, 'X1*.BIN.txt'))   # original: relinked
+                if 'kept original (no place)' in open(t, encoding='utf-8', errors='replace').read()]   # (s3_scene())
+        for n in sorted(kept):
+            cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), n, '--out',
+                   os.path.join(out, 'relink', n)]
+            if run(cmd, os.path.join(out, 'relink_' + n + '.log'), extra): print(f'{n}: kept functions original, not relinked')
     if opt and not rc: stamp(out)
     return rc
+
+
+def s3_scene(n):
+    """S3's scene file N for an image: the option-off build (Work/banks/new/S3), relinked where its packed build kept
+    functions original (24 Nov 2026, O17: `new S3` relinks those, grown past their end where their C needs it)"""
+    r = os.path.join(BANKS, NEWOUT, 'S3', 'relink', n)
+    return r if os.path.exists(r) else os.path.join(BANKS, NEWOUT, 'S3', n)
 
 
 def compare(what):
@@ -2146,7 +2160,7 @@ def link_scenes(scenes, rep):
         if p and (not has[0] or any(has[1:]) != (not short) or len(set(has[1:])) != 1):
             sys.exit(f'{x1}: battle file slots 40-44 {has}, the battle block says ' + ('40 the last' if short else 'all'))
     for n, p in scenes.items():
-        kept = S1_KEPT_ITEM_SITES.get(x1_of.get(n), ()) if SCEN == 'S1' else ()
+        kept = S1_KEPT_ITEM_SITES.get(x1_of.get(n), ()) if SCEN == 'S1' and os.sep + 'relink' + os.sep not in p else ()
         if kept:                                   # S1 item ids in original code a packed file keeps (its C's
             d = bytearray(open(p, 'rb').read())    # BANK_ITEM_S1 isn't compiled there): the pool word, checked
             for at in kept:
@@ -2212,7 +2226,7 @@ def image(a):
         if os.path.exists(os.path.join(OUT_BANKS, n)): replace[n] = os.path.join(OUT_BANKS, n)  # items (`banks`)
     s3sc = os.path.join(BANKS, NEWOUT, 'S3')                    # S3's scene files (option off: the same as on)
     for i, n in s3.items():
-        if n.startswith('X1') and i not in reuse and os.path.exists(os.path.join(s3sc, n)): replace[n] = os.path.join(s3sc, n)
+        if n.startswith('X1') and i not in reuse and os.path.exists(os.path.join(s3sc, n)): replace[n] = s3_scene(n)
     add = {'_BANKL.BIN': os.path.join(LAYER, '_BANKL.BIN')}
     for n in NEW_FILES[1:]: add[n] = os.path.join(OUT_BANKS, n)
     if SCEN in BESTIARY_FILE and BESTIARY_FILE[SCEN] in ids:    # the HQ Bestiary (`banks` with the switch)
@@ -2512,7 +2526,7 @@ def image_all(a):
         replace[n] = have[0]
     s3sc = os.path.join(BANKS, NEWOUT, 'S3')
     for i, n in s3.items():
-        if n.startswith('X1') and os.path.exists(os.path.join(s3sc, n)): replace[n] = os.path.join(s3sc, n)
+        if n.startswith('X1') and os.path.exists(os.path.join(s3sc, n)): replace[n] = s3_scene(n)
     f_rep, f_add, f_lines = films.placement(on_switches(), os.path.join(BANKS, 'films_all'))
     replace.update(f_rep); rep += f_lines
     bank0, bank0_txt = all_s3_bank(dirs)
