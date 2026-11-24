@@ -383,6 +383,11 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **24 Nov 2026, round 30** (verbatim in `answers_30.md`; mod questions back on the sheet):
+  - Rare inventories: "Ah, \"rare inventories\" refers to the inventory of rare items held by a merchant. Items flagged as
+    Rare which are dropped or sold go to said inventory." (The engine's own deals system: SHOPS_DESIGN.md 3.3.)
+  - Challenge forces: "Ah, I meant \"Challenge battles for the 4 difficulty presets all allow the user to customise their
+    force based on the entire roster." (Only Innovator has a fixed force.)
 - **20 Nov 2026, specials as one design** (round 18; question: design the specials as one system, slots 1-6, weights,
   storage, ids, names, merchants and trainers, in one document before building the personal or merchant special?):
   "Yes, if this is going to cause no issues in builds that don't use either personal or merchant specials, then
