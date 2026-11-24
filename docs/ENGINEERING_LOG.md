@@ -22,6 +22,24 @@ commit. Newest first. Agents add an entry for any choice another developer would
   record). The scene side is one macro, `CAMPSEL_OPEN()`, so the list can move to another scene (P2). The Synchronology
   banner is the user's reference art, read from `Work/reference/user_art/campsel_synchronology.png` on the developer's
   machine only (a player's build shows the name). `emu/campsel_shots.py` replaces `emu/campsel_test.py` (O6).
+- **24 Nov 2026, quality of life: bookcase order, weapon rank, friendship counter** (`qol-2`): (1) The bookcase is sorted
+  at run time by the names as drawn (message 0x137 or the label, expanded by X003 export 30), so renamed characters and the
+  labels that name a unit ({0011}) sort by what the list shows; X025's room (336 free bytes in parts of at most 100) can't
+  hold a sort, so it is a HELPER in X039, pinned (`bookcase_sort.h`, `x039_map.json`; `x039_map.py` takes `BC_AT_` macros
+  from that header), called with (entries, count, keys); the section is kept in each entry's dead condition word during the
+  copy, so one insertion sort over the whole list keeps the tabs; the keys use X025's portrait buffer before its first
+  use, so no RAM is taken. (2) Weapon rank goes through the description marks the scenario banks already use (0x6200 +
+  id): with the switch the sites pass the mark without the banks too, and `x003_open` resolves it (S3's message, or the
+  bank's text) and knows the item; the ranks ride in the open flag's upper bits, and `x003_expand` writes the letters into
+  the code buffer, so every site, the windows' widths and the banks' own texts get them with no buffer and no change to the
+  readers; the letters go before the first space (the type name the S3 descriptions start with), else at the end. (3)
+  Friendship Counter follows the user's round-28 words (beside each name in the list) rather than the 12 Nov mock-up (the
+  selected pair beside the level name), as the coordinator's brief has it; the mock-up's place and colour are asked. (4)
+  Proof: the packed modules installed into the user's states as the lockstep tools do; X003 against the translated image's
+  own X003 (its `x003_expand` differs from S3JP's); X017 every slot written where nothing of it was on the stack (the
+  translation patched `x017_page_friends`); X025 quick-patched into an image copy (it loads from the disc at the bookcase).
+  The drawn text read from X003's window elements in RAM and their VDP1 textures matched against the bank font (scripts in
+  `Work/tmp/qol2`: fctest.py, fcdecode.py, bctest.py, wrtest.py).
 - **24 Nov 2026, the lighter quality-of-life items** (`qol-light`): (1) Quiet Walcuray's volume is an amplitude share:
   20 log10(100 / volume) dB in the chip's total-level steps (0.375 dB), from the effect players' start-up level 127 (30
   % = 28 steps, -10.5 dB, about half as loud to the ear, so the sheet's "halved" and the item's 30 % agree); the setting

@@ -471,7 +471,7 @@ item.four-icon-cursor-fix.changes	The four-icon cursor resets the other three ic
 item.four-icon-cursor-fix.description	The four-icon cursor resets the icon records by the cursor's index instead of the loop's, so the icon under the cursor is reset three times and the others never (X008 0x0605A1F0 and its copies in X023, X024 and X027). Nothing on the discs calls it; a mod using it would get the icons it expects.
 item.four-icon-cursor-fix.name	Four-icon cursor
 item.four-icon-cursor-fix.summary	The four-icon cursor resets the other three icons, not the one under it three times.
-item.friendship-counter.description	Shows the friendship points between pairs of characters on the Friendship status screen.
+item.friendship-counter.description	On the Friendship page of the status screen, each member in the list shows the friendship points they have with the character whose page it is, to the right of their name.
 item.friendship-counter.name	Friendship Counter
 item.friendship-counter.summary	Shows the friendship points between pairs of characters on the Friendship status screen.
 item.friendship-randomizer.description	Two parts, each on its own: the support types and the friendship growth rates.\n\nTypes: each character gets 1 or 2 types at random (nobody 0), drawn evenly from the types that work; the restored types only when Restored Friendships is installed.\n\nGrowth rates: each pair gets a new random rate between today's lowest and highest (not a shuffle of the existing ones).
@@ -837,7 +837,7 @@ item.titan-arms-fix.summary	Titan's arms can be destroyed when their HP is exact
 item.title-screen-art.description	New title screen art for builds with more than one campaign. The design comes later.
 item.title-screen-art.name	Title screen art
 item.title-screen-art.summary	New title screen art for the collection. Placeholder.
-item.tp-bookcase-ordered.description	Adds the bookcase to all scenarios, in alphabetical order.\n\nIn the translation patcher this is "Bookcase Ordered": The HQ bookcase (the Biographical Encyclopedia) lists characters alphabetically.
+item.tp-bookcase-ordered.description	The HQ bookcase (the Biographical Encyclopedia) lists its records in alphabetical order within each of its tabs, by the names as they are shown, so a renamed character sorts by the new name. The bookcases of the other scenarios (Scenario 1's records, the Premium Disc) are still to come.\n\nIn the translation patcher this is "Bookcase Ordered": The HQ bookcase (the Biographical Encyclopedia) lists characters alphabetically.
 item.tp-bookcase-ordered.name	Universal Bookcase
 item.tp-bookcase-ordered.summary	A bookcase in every scenario, in alphabetical order.
 item.tp-critical-and-counter-fix.description	The default 3% critical/counter chance on weapons is removed. Each character now has a 3% base critical/counter chance.\n\nIn the translation patcher this is "Critical and Counter Fix": Scenario 1 gives the 3% chance of critical hits and counters to characters instead of weapons, as the later scenarios do. Enemies need a special attack to use them.
@@ -1026,7 +1026,7 @@ item.voice-timing-fix.changes	The Dark Priest's combat voice lines hold the scen
 item.voice-timing-fix.description	A combat voice's second number (the scene hold) is read from the next clip's row for models 0x208D and 0x208F, the Dark Priest's (X045 0x060A01B0): the scene pauses 5 and 17 frames longer after those lines in battles 327 and 328 (and the PD's P06). The fix reads the clip's own row; timing only, nothing audible.
 item.voice-timing-fix.name	Voice lines move on on time
 item.voice-timing-fix.summary	The Dark Priest's combat voice lines hold the scene for their own length.
-item.weapon-rank.description	Shows the ranks of the equipped weapon type in its description, as Name (Attack Rank/Magic Rank).
+item.weapon-rank.description	A weapon's description shows its attack rank and magic rank as letters after the weapon type, for example "Rod (A/C) - Dispel L1": C, B and A (and S, which no weapon has yet), with "-" for no rank. Accessories and other items are unchanged.
 item.weapon-rank.name	Weapon Rank
 item.weapon-rank.summary	Shows the ranks of the equipped weapon type in its description.
 item.weapon-xp.description	Shows the Weapon XP of the equipped weapon type on the status screen.
