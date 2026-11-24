@@ -12,6 +12,7 @@ tools/build_unified.py ran for the project's own ports, with the same arguments:
     s1layout.py WORK                  (S1) the scene files in S3's layout                     WORK/S1/X1S3
     retarget.py WORK --src SCEN ...   every scene file of the scenario's scene table          WORK/port/<S>
     port_scenes.py WORK --src SCEN    the bank's files and rows                              WORK/port/<S>bank
+    map_check.py, sprite_check.py     the bank's maps load; its field scenes' actors find their sprites (else stop)
 
 Nothing here holds game data of its own: every file is read from the discs and written to WORK. The file ids the port
 files are numbered from (--base-count) follow the project's ports: S3's file count for Scenario 2, and for Scenario 1
@@ -63,6 +64,10 @@ def main():
     # every map the bank holds must load on S3's engine without leaving its backdrop buffer (tools/data/map_check.py:
     # x006's backdrop chunks inside the file, each decoding to at most 64 KB); a map that doesn't stops the port here
     run([os.path.join(TOOLS, 'data', 'map_check.py'), os.path.join(out, 'mod')])
+    # every actor a ported field scene places must find its sprite on S3's engine as it does on the source's
+    # (tools/data/sprite_check.py: the sheets and character sets the scene loads; O60, S2's epilogue): one that doesn't
+    # stops the port here
+    run([os.path.join(TOOLS, 'data', 'sprite_check.py'), out, '--src', tag, '--work', W])
     # the scene files' originals as scenes.py reads them (S3's from the disc to WORK/S3/scenes; the scenario's from the
     # port, with the translation's changes undone, to WORK/decomp_build/<S>/originals): the bank step reads their index
     # even when a build's scene files come from the builder's cache
