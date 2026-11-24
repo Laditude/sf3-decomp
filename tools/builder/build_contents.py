@@ -84,7 +84,8 @@ def reasons(cat, rec):
                     out[i] = (False, 'planned, not built (the plan had it on; the build passed it over)')
                 continue
             if switch_only and m['kind'] == 'mod' and not m['switches'] and not m['off_switches'] and not m.get('setting_switches'):
-                out[i] = (False, 'chosen, but this template\'s recipe applies engine switches only: nothing of it is built in')
+                out[i] = (False, 'chosen, but this template\'s recipe applies engine switches only: nothing of it is built in '
+                                 '(the disc\'s own content stays as it is)')
                 continue
             if m['extension']:
                 why = ext_why.get(i)
