@@ -14,7 +14,9 @@ then one route a run:
           not S3's 0x0602F7D0), then Begin and the name entry: the bank's new game (S1 38, S2 46)
   --quit  (s1, s2; SYNTHETIC) after the new game's first field scene, the title return requested as the engine's warp
           0x309 does (game state scene 1 entry 2, the exit word 999): the bank's own X1DREAM 4.2 (its leaving lines),
-          then the Definitive's title (S3's table, scene 0 entry 1)
+          then the Definitive's title (S3's table, scene 0 entry 1). The field loop that takes the request can be far
+          into the scenario: --quit-from STATE (no --route) starts from such a state instead (emu/banks_s1test.py base's
+          base.state, after its boot)
 Every scene change is logged with a state and a screenshot in OUT_DIR; result.txt ends PASS or FAIL. The cursor is moved to
 the route's entry by its place in the overlay's block (read from the image)."""
 import os, sys, struct, argparse, tempfile, hashlib
@@ -41,8 +43,9 @@ def main():
     from campsel_shots import block
     ap = argparse.ArgumentParser()
     ap.add_argument('cue'); ap.add_argument('out')
-    ap.add_argument('--route', required=True, choices=('cancel', 's3', 'sync', 's1', 's2'))
+    ap.add_argument('--route', default='quit', choices=('cancel', 's3', 'sync', 's1', 's2', 'quit'))
     ap.add_argument('--quit', action='store_true')
+    ap.add_argument('--quit-from', help='(SYNTHETIC) a bank field state taking requests: the title return from it')
     ap.add_argument('--cart', default='None')
     ap.add_argument('--frames', type=int, default=20000)
     a = ap.parse_args()
@@ -75,6 +78,30 @@ def main():
             k += 1
             last = w
         return w
+    if a.quit_from:
+        # SYNTHETIC: from a bank's field loop that takes a request (emu/banks_s1test.py base's base.state), the title
+        # return requested as the engine's warp 0x309 does (scene 1 entry 2, the field's exit word 999): the bank's own
+        # X1DREAM 4.2 (its leaving lines), its title's scene 2 -> the Definitive's title (S3's table, scene 0 entry 1)
+        h.load_state(open(a.quit_from, 'rb').read())
+        h.run(1)
+        w0 = log(0)
+        gs, gs2 = h.r32(GSP), h.r32(GS2P)
+        h.write(gs + 0x10, struct.pack('>HH', 1, 2))
+        h.write(gs2 + 4, struct.pack('>I', 999))
+        say(f'SYNTHETIC: from {a.quit_from} (table {w0[0]:08X}, scene {w0[1]:#x}), the title return requested')
+        seen42, w = None, w0
+        for f in range(1, 12000):
+            w = log(f)
+            h.buttons = {PAD['B']} if f % 40 in range(20, 24) else set()
+            h.run(1)
+            w = where(h)
+            if w and w[1:3] == (4, 2) and w[0] != S3_TABLE and seen42 is None: seen42 = f
+            if w and w[1:3] == (0, 1) and w[0] == S3_TABLE: break
+        log(f)
+        check(w0[0] != S3_TABLE, 'the start is in a bank\'s game (its scene table)')
+        check(seen42 is not None, f'the bank\'s own leaving lines (its X1DREAM 4.2) at frame {seen42}')
+        check(w[1:3] == (0, 1) and w[0] == S3_TABLE, f'then the Definitive\'s title (scene {w[1]}.{w[2]}, table {w[0]:08X})')
+        return finish(a, lines, bad)
     # 1. power-on, Start on the title until the list is up (in the room)
     for f in range(15000):
         w = log(f)
@@ -156,14 +183,26 @@ def main():
         rooms = [ln for ln in lines if f'scene 0x4 entry 1' in ln and not ln.split()[3].startswith('0602F7D0')]
         if bank: check(bool(rooms), f'the bank\'s own Gabriel scene (4.1 on its table) came first: {rooms[:1]}')
     if a.quit and a.route in ('s1', 's2') and not bad:
-        # SYNTHETIC: the title return requested in the bank's first field scene (as the engine's warp 0x309)
-        h.run(600)
-        gs, gs2 = h.r32(GSP), h.r32(GS2P)
-        h.write(gs + 0x10, struct.pack('>HH', 1, 2))
-        h.write(gs2 + 4, struct.pack('>I', 999))
-        say('SYNTHETIC: the title return requested (scene 1 entry 2, exit word 999)')
+        # SYNTHETIC: the title return requested as the engine's warp 0x309 does (scene 1 entry 2, the field's exit word
+        # 999), in the first field loop of the bank's game that takes a request (as banks_s1test.py base finds one: from
+        # the new game on, every 40 frames a request tried for 3 frames, else the dialogue moved on with a button)
+        taken_at = None
+        for t in range(0, 20000, 40):
+            cand = h.state_bytes()
+            gs, gs2 = h.r32(GSP), h.r32(GS2P)
+            h.write(gs + 0x10, struct.pack('>HH', 1, 2))
+            h.write(gs2 + 4, struct.pack('>I', 999))
+            h.buttons = set(); h.run(3)
+            if h.r32(h.r32(GS2P) + 4) != 999:
+                taken_at = f + t
+                break
+            h.load_state(cand)
+            h.buttons = {PAD['A']} if h.read(0x060304BB, 1)[0] else {PAD['B']}
+            h.run(3); h.buttons = set(); h.run(37)
+        check(taken_at is not None, f'SYNTHETIC: the title return requested (scene 1 entry 2, exit word 999) in a field '
+                                    f'loop, {taken_at - f if taken_at else None} frames after the new game\'s scene {w[1]:#x}')
         seen42 = None
-        for f in range(f, f + 6000):
+        for f in range(taken_at or f, (taken_at or f) + 8000):
             w = log(f)
             h.buttons = {PAD['B']} if f % 40 in range(20, 24) else set()
             h.run(1)
