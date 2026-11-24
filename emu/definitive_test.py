@@ -4,10 +4,12 @@ and its first battle played to its end (no cartridge unless --cart).
 
     python -I emu/definitive_test.py IMAGE.cue S1|S2|S3 OUT_DIR [--cart none|4mb] [--frames N] [--cap 40000]
 
-1. power-on, Start at the title (scene 0 entry 1, the title waiting for Start: X1OPMOV's state word 0x0605FEA8 = 10); the
-   list's checks (campsel_nav.list_open: the overlay at 0x06078000, three windows); the cursor moved to the scenario
-   (campsel_nav: 0, 1 or 2 DOWN from Scenario 1) and chosen; the choice byte (0x060FC440: 0x10 + the bank) and the game
-   state's version word read; Gabriel's room (scene 1 entry 1): OUT/gabriel.state;
+1. power-on, Start at the title (scene 0 entry 1, the title waiting for Start: X1OPMOV's state word 0x0605FEA8 = 10),
+   S3's Gabriel's room (scene 1 entry 1), where the list opens (the user's flow, 23 Nov 2026; campsel_nav.list_open: the
+   overlay at 0x06078000, its three windows); the cursor moved to the scenario (campsel_nav: 0, 1 or 2 DOWN from
+   Scenario 1) and chosen; the choice byte (0x060FC440: 0x10 + the bank) and the game state's version word read; the
+   scenario's own Gabriel scene (S3: the room goes on, 1.1; S1, S2: their X1DREAM 4.1 in their bank):
+   OUT/gabriel.state;
 2. S1, S2: emu/banks_s1test.py boot --start gabriel.state (its title input through Gabriel's lines, Begin, the name
    entry) to the bank's new game, the scene table X002 reads (0x06030260) the bank's, its opening scenes; then the first
    battle as emu/standalone_battle.py plays it (S2: battle 201 from the boot's end; S1: banks_s1test base and battle 1's

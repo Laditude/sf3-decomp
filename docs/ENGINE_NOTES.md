@@ -5336,6 +5336,13 @@ within the original's own timing spread. The tool, its rule and the per-file res
   frame covering x0 - 1 .. x1 + 1. With the pulse (0x0603B5D8: 9, 9, 9, 9, 10, 10, 11, 11, 10, 9, 8, one step a game
   frame; d = value - 9) a cursor of a x b at (x, y) covers x - d - 1 .. x + a + d and y - d - 1 .. y + b + d: a + 2d + 2
   wide, a to a + 6 over the cycle (d -1 to 2).
+- **In S3's Gabriel's room (X1DREAM 1.1) the sprite layer mixes 1/32 of the layer under it**: the banners' pixels
+  there are (v << 3) * 31 >> 5 plus 0 to 6 (the room behind them), where the title's black gave exactly 31/32. The texture
+  map's top (0x25C64800 up) is free in the room after its fade-in too (the banners' VDP1 memory compared equal to the
+  file, no texture the screen draws overlapping them).
+- **X003's reset frees every kind-64 texture** (`x003_init` 0x06036A70 calls 1ST's `s1st_tex_reset(64)`): X1DREAM's
+  three 16 x 16 sprites (`s1st_vdp1_slot_alloc(..., 0x40)` at its start) are kind 64, so a reset inside the room would
+  free them under the room's tasks; the Campaign select resets X003 only where it is unusable (the title, a flag).
 - **X003's 255 elements** (`x003_elems_init`, 48 bytes each): every character of a string is one; a window's frame takes
   8. The first Campaign select wrote its eight names (about 85 characters) again at every move without removing them and
   ran out after two moves: what it drew next (the info lines, the top window's name) was left out without a sign.
