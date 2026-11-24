@@ -687,6 +687,8 @@ ORIG(0x06038970) s32 x003_char(u8 *win, s32 code, s32 x, s32 y)
         }
         for (i = 0; i < 32; i++)
             MEM32(0x0603B634 + i * 4) = MEM32(b + 16 + n * 32 + k * 128 + i * 4);
+        for (i = 0; i < b[6]; i++)              /* the block's added colours (the Earth icon's) into colour RAM */
+            MEM16(0x25F00000 + MEM16(ICON_EXTRA(b) + i * 4) * 2) = MEM16(ICON_EXTRA(b) + i * 4 + 2);
         MEM16(e + 8) = x + size / 2 - 2;
         MEM16(e + 10) = y + size / 2 - 2;
         MEM32(e + 12) = size * 0x1000;

@@ -79,6 +79,7 @@ _lock = threading.Lock()
 DEFAULTS = {
     'discs': {},                 # slot -> path the player chose (empty: default_discs())
     'patch_folder': '',          # '' -> default_patch_folder()
+    'earth_tile': '',            # the Negate tile PNG for the Earth element icon ('' -> SF3_EARTH_TILE, else WORK/reference/user_art; tools/text/earth_icon.py)
     'output_dir': '',            # where builds go ('' -> WORK/builder/output from the repo)
     'scan_dir': '',              # the folder "Find discs" looked in last
     'selection': {},             # {template, enabled: [ids], settings: {id: {key: value}}}  (older: preset or edition for template)

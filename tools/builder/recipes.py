@@ -475,6 +475,8 @@ def s3_base_run(job, plan, ctx):
         spec = item_text_spec(plan['switches'])
         if spec:                                    # the text banks (tools/text/item_text.py, 24 Nov 2026)
             extra += ['--item-text', spec]
+            tile = app_paths.load_settings().get('earth_tile')      # the owner's Negate tile (tools/text/earth_icon.py): the
+            if tile: os.environ['SF3_EARTH_TILE'] = tile            # setting, else SF3_EARTH_TILE, else Work/reference/user_art
             s1 = (ctx.get('discs') or {}).get('S1') or {}
             if s1.get('cue'): extra += ['--s1-disc', s1['cue']]
         snd = sorted(o for o in plan['switches'] if o.startswith('FIX_SND_') and '=' not in o)

@@ -15,7 +15,8 @@ Drk, not a spell's "Spark L2" nor "Wind's") becomes its icon code; "Cursed" goes
 curse icon after the description's first "- " or (mode 2) the item's name in colour 18 (purple, X003's extra colours:
 messages 0x51C + item wrapped in {0008}{0013} ... {0008}{FFFF}: the end returns to the colour before the name, x003_expand / x003_print_codes).
 
-**The icon set** (ICON_CODE0 + k: 0 fire, 1 ice, 2 spark, 3 wind, 4 light, 5 dark, 6 curse; 7 earth has none yet): the
+**The icon set** (ICON_CODE0 + k: 0 fire, 1 ice, 2 spark, 3 wind, 4 light, 5 dark, 6 curse, 7 earth when the user's Negate tile is
+there: tools/text/earth_icon.py, whose added colours the block lists and X003 writes to colour RAM): the
 first six are Scenario 1's status-window element icons (S1's X017.BIN, the word-LZSS stream at 0x66E8: six 16 x 16
 icons, a byte a pixel, colours of CRAM bank 0, the same 25 colours in S3's X003 palette), the seventh S3's Curse status
 icon (the menus module's status icons, X021 data word 2, X017's offsets 0x0608D868 [8]). In each bank as its kanji
@@ -32,7 +33,7 @@ import x5lib                                    # noqa: E402
 
 ICON_MAGIC = b'ELIC'
 ICON_CODE0 = 0x100
-ICONS = ('fire', 'ice', 'spark', 'wind', 'light', 'dark', 'curse')
+ICONS = ('fire', 'ice', 'spark', 'wind', 'light', 'dark', 'curse', 'earth')
 ICON = {n: ICON_CODE0 + k for k, n in enumerate(ICONS)}
 S1_STREAM = 0x66E8                              # S1's X017.BIN: the element icons (S1 US and its translation)
 ST_ICONS_WORD = 0x18                            # X021's data word 2 (base 0x06068000): the status icons image
@@ -69,8 +70,10 @@ def s3_curse_icon(x021, x017):
     return b
 
 
-def icon_block(icons):
-    """the bank's icon block (a multiple of 24 bytes: the kanji table's glyph size) from 8-bit icons"""
+def icon_block(icons, extra=()):
+    """the bank's icon block (a multiple of 24 bytes: the kanji table's glyph size) from 8-bit icons. EXTRA: [(CRAM index,
+    15-bit colour word)] the draw writes to colour RAM first (the Earth icon's added colours): the count at +6, the pairs
+    (u16 index, u16 word) after the last icon"""
     cols = [sorted(set(i) - {0}) for i in icons]
     if any(len(c) > 14 for c in cols): raise ValueError('an icon of more than 14 colours')
     rows, row_of = [], []
@@ -82,7 +85,7 @@ def icon_block(icons):
             rows.append(set(c)); row_of.append(len(rows) - 1)
     if len(rows) > LUT_ROWS: raise ValueError(f'the icons need {len(rows)} LUT rows, {LUT_ROWS} are free')
     luts = [[0] + sorted(s) for s in rows]
-    out = bytearray(ICON_MAGIC + bytes([len(icons), len(rows), 0, 0]))
+    out = bytearray(ICON_MAGIC + bytes([len(icons), len(rows), len(extra), 0]))
     out += bytes(row_of + [0xFF] * (8 - len(row_of)))
     for l in luts:
         out += struct.pack('>16H', *([0x2000 | i for i in l] + [0] * (16 - len(l))))
@@ -90,6 +93,7 @@ def icon_block(icons):
         idx = {c: n for n, c in enumerate(luts[row_of[k]])}
         px = [idx[v] for v in i]
         out += bytes((px[p] << 4) | px[p + 1] for p in range(0, 256, 2))
+    for i, w in extra: out += struct.pack('>HH', i, w)
     while len(out) % x5lib.KANJI_GLYPH_SIZE: out.append(0)
     return bytes(out)
 
@@ -183,15 +187,20 @@ def disc_file(tag_or_path, name):
     return iso.read(e['lba'], e['size']) if e else None
 
 
-def block_for(s3, s1=None):
-    """the icon block from the S3 disc S3 (its X021, X017: the Curse icon) and the S1 disc S1 (default the player's S1,
-    x5lib.DISCS['S1'], when given: its X017's element icons) -> (block or None, report line)"""
+def block_for(s3, s1=None, earth=None):
+    """the icon block from the S3 disc S3 (its X021, X017: the Curse icon; its X003: the colour table) and the S1 disc S1
+    (default the player's S1, x5lib.DISCS['S1'], when given: its X017's element icons) and, when the user's Negate tile is
+    there (earth_icon.tile_path(EARTH)), the Earth icon -> (block or None, report line)"""
     x017 = disc_file(s1 or 'S1', 'X017.BIN') if (s1 or 'S1' in x5lib.DISCS) else None
     els = s1_element_icons(x017) if x017 else None
-    if not els: return None, 'element icons: none (no Scenario 1 disc with its status window\'s icons)'
+    if not els: return None, 'element icons: none (no Scenario 1 disc with its status window icons)'
     curse = s3_curse_icon(disc_file(s3, 'X021.BIN'), disc_file(s3, 'X017.BIN'))
-    b = icon_block(els + [curse])
-    return b, f'element icons: Scenario 1\'s six (its X017.BIN at 0x{S1_STREAM:X}) and S3\'s Curse icon, {len(b)} bytes a bank'
+    import earth_icon
+    e, extra = earth_icon.make(els[1], disc_file(s3, 'X003.BIN'), earth_icon.tile_path(earth))
+    if e is None: icons, extra, why = els + [curse], (), f'Earth keeps the word "Erth": {extra}'
+    else: icons, why = els + [curse, e], 'Earth from the S1 Ice crystal and the Negate tile (%s)' % earth_icon.tile_path(earth)
+    b = icon_block(icons, extra)
+    return b, f'element icons: the S1 six (its X017.BIN at 0x{S1_STREAM:X}) and the S3 Curse icon; {why}; {len(b)} bytes a bank'
 
 
 def switch_spec(switches):
@@ -341,7 +350,12 @@ def main():
         except Exception:
             s1 = None
     els = s1_element_icons(s1) if s1 else None
-    block = icon_block(els + [s3_curse_icon(rd('X021.BIN'), rd('X017.BIN'))]) if els else None
+    block = None
+    if els:
+        import earth_icon
+        e, extra = earth_icon.make(els[1], rd('X003.BIN'))
+        block = icon_block(els + [s3_curse_icon(rd('X021.BIN'), rd('X017.BIN'))] + ([e] if e else []), extra if e else ())
+        if not e: print('Earth icon: none,', extra)
     print('icon block:', len(block) if block else 'none (no S1 icons)')
     x002 = rd('X002.BIN')
     rows = [x002[0x0602D54C - 0x0602A000 + 24 * i:0x0602D54C - 0x0602A000 + 24 * (i + 1)] for i in range(ITEMS)]

@@ -5574,6 +5574,11 @@ within the original's own timing spread. The tool, its rule and the per-file res
   same on S1 and S3 (checked: S1 NA state 10 against S3 state 11). No 16 x 16 icon for Earth exists on S1, S3 or the PD:
   S3 and the PD write the resistances as words (0xA9-0xAE: Fire Ice Spk Wnd Lght Drk; the Japanese discs as the kanji
   0x198-0x19D), S3's Bestiary uses the element spells' 24 x 24 icons (Golem's for Earth).
+  The Earth icon (24 Nov, the user's choice E1 RotSprite) is therefore made at build time (tools/text/earth_icon.py: the S1 Ice
+  crystal in browns turned 30 degrees, the user-supplied Negate tile in browns at 45 degrees on it, RotSprite x8). It adds four
+  colours (CRAM 213-216, black and unused in X003's table, which has them at +0x4780 + 2 * index): the icon block lists them
+  (+6 their count, (u16 index, u16 word) pairs after the last icon) and `x003_char` writes them to colour RAM each time it draws an
+  icon code, like colours 17 and 18.
 - **The resistances**: record +0x8D + element (element 0 Earth, then Fire, Ice, Spark, Wind, Light, Dark); the status
   page shows +0x8E-+0x93 (x017_page_magic part 0), not Earth.
 - **The friendship level** the page shows (`x013_pair_support`, X013 export 6) follows the pair's points: in Beetle
