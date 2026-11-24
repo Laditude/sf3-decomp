@@ -346,6 +346,17 @@ ORIG(0x060C1524) void su_place(u8 *buf)
     su_place_body(buf);
 }
 
+#if OPT_SPLIT_BATTLE
+/* (stage g, 24 Nov 2026) the continuation record's block: only in the relinked Synchronology (the record's home is
+ * X039's reserved tail there), so laid out by the relink; its mark after su_load's C in pcm_channel_open's tail */
+HELPER(0x060C2DF4)
+__attribute__((noinline, noclone))
+ORIG(0x060C2DF4) void su_cont(u8 *buf, s32 op)
+{
+    su_cont_body(buf, op);
+}
+#endif
+
 /* (stage h) in pcm_cd_send_pos's dead tail (0x060C600C: its C 244 of 500 bytes) */
 HELPER(0x060C6104)
 __attribute__((noinline, noclone))
