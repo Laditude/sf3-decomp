@@ -416,9 +416,13 @@ def main():
                 forced_win = True; since = 0
                 say(f'  frame {f}: forced win ({len(en_)} enemies to 0 HP)')
         if f % 600 == 0:
+            bad = lambda p: any(lo <= p <= hi for lo, hi in CRASH + crash_handlers.handler_ranges(h.read)) or not (
+                0x06000000 <= p < 0x06100000 or 0x02000000 <= p < 0x02800000 or 0x00200000 <= p < 0x00300000)
             p = pc()
-            if any(lo <= p <= hi for lo, hi in CRASH + crash_handlers.handler_ranges(h.read)) or not (
-                    0x06000000 <= p < 0x06100000 or 0x02000000 <= p < 0x02800000 or 0x00200000 <= p < 0x00300000):
+            if bad(p) and p < 0x00080000:                    # the BIOS ROM: a BIOS call caught in the act (img_c, S1's
+                for _ in range(60): step(set())              # 102 at its load: 0x00001FC2) is a fault only if it stays
+                p = pc()
+            if bad(p):
                 stop = f'a fault, PC {p:08X}'; h.screenshot(os.path.join(a.out, 'fault.png')); break
         if f - last_switch_f > a.give_up:
             stop = f'no switch for {a.give_up} frames'; break
