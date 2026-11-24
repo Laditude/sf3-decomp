@@ -3,6 +3,22 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **24 Nov 2026, the options menu's second page** (round 29: run-time settings on a secondary config window, L / R on the
+  options; branch config-page-2). (1) The values are game-state bytes, so every save keeps its own and a new game clears
+  them: the five spare ones a census of 6,319 states and 595 saves found (+0x112, +0x113, +0x11A, +0x118, +0xF7; ENGINE_NOTES
+  "The options menu's second page"), values in nibbles where they fit, two kept for the Friendship Counter's mode and
+  Unbroken Music. A field of 0 is "the build's default", so old saves, a new game without SF3GLOBAL and a value past an
+  item's range need no conversion. (2) The default is each item's builder setting (its valued switch); ENEMY_MOVE_SPEED
+  became 1 + the setting (1x = 1) so the item on at 1x still builds the code, as QUIET_WALCURAY's 11 is 100 %. (3) The page
+  is a Framework item (config-page) the five items require, so it is on whenever one is; an item not built has no row.
+  (4) L / R closes the window and opens the other page, as X018's sound-test entry does, rather than redrawing in place
+  (each window owns its sliders' sprite commands and the sliders' frame task). (5) The page's words are ASCII through X003
+  export 16 from a block generated from wording.xlsx (`gen_config_page.py`; the builder's copy step regenerates it), not
+  new messages: the text banks are the translation's. (6) Room: the page's code shares `x018_options` (pinned at
+  0x060895C8) with helpers in X018's dead tails; X007's choices in `x007_player_turn`'s tail, Walcuray's in 1ST
+  `sl_seq_volume`'s (the pump's slot had 48 bytes); `sg_apply` moved to 0x060C4DB4; SF3GLOBAL's block put the page's bytes at
+  11-15 and the difficulty at 16 so one 4-word offset table covers them (sg_prep fits its 252 bytes exactly). X018's
+  sound test stays the original's code in packed builds with the page (4 bytes over its slot, no free part).
 - **23 Nov 2026, the generic Gabriel's room** (the user's flow, playtest P2, branch campsel-mockup): S3's own X1DREAM
   (scene 1 entry 1) is the generic room the Campaign select opens in, as the coordinator proposed: it is the mockups'
   background, it is bank 0's (nothing switches banks before the choice: S1's and S2's rooms would need their bank and

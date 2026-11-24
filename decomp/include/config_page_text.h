@@ -5,10 +5,10 @@
 #ifndef CONFIG_PAGE_TEXT_H
 #define CONFIG_PAGE_TEXT_H
 
-#define CFGT_TITLE "Configuration 2:\0"
+#define CFGT_TITLE "More Options:\0"
 #define CFGT_CURSOR "Auto Cursor\0" "Automatic Cursor Speed\0" "Normal\0" "Fast\0"
 #define CFGT_ENEMY "Enemy Movement\0" "Enemy Walking Speed\0" "1x\0" "1.5x\0" "2x\0" "3x\0" "Instant\0"
-#define CFGT_PALETTE "Colour-blind\0" "Picked Unit Range Colours\0" "Blue/Orange\0" "White/Red\0" "White/Dark\0"
+#define CFGT_PALETTE "Colour-blind\0" "Picked Unit Range Colours\0" "Blue/Orng\0" "White/Red\0" "White/Drk\0"
 #define CFGT_WALCURAY "Walcuray Volume\0" "Walcuray's Hum Volume\0" "Mute\0" "10%\0" "20%\0" "30%\0" "40%\0" "50%\0" "60%\0" "70%\0" "80%\0" "90%\0" "100%\0"
 #define CFGT_TINTS "Battle Tints\0" "Premium Disc Battle Tints\0" "Off\0" "On\0"
 

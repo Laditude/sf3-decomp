@@ -592,8 +592,8 @@ be sufficient". So one global file, **SF3GLOBAL**, shared by every Definitive bu
   values. A campaign's own changes stay in its save (the open sheet rows: whether they also update the defaults, and
   the Sound default against the Saturn's own setting).
 - **The challenge block, once Challenge Battles is built** (below, unchanged).
-**Built (stage i, 24 Nov 2026; `OPT_SAVE_UNIFIED`, `decomp/include/save_global.h`).** The file, 40 bytes, 2 internal-memory
-blocks:
+**Built (stage i, 24 Nov 2026; `OPT_SAVE_UNIFIED`, `decomp/include/save_global.h`).** The file, 48 bytes (40 in format 1,
+the same day's first builds), 2 internal-memory blocks:
 
 | Offset | Size | Field |
 |---|---|---|
@@ -601,13 +601,13 @@ blocks:
 | +4 | 4 | the byte sum from +8 |
 | +8 | 4 | the word 0xF3A0 (`x032_save_write`'s size case 9) |
 | +12 | 12 | "SF3GLOBAL" and zeros: the mark, and the directory comment |
-| +24 | 1 | format 1 |
+| +24 | 1 | format 2 (24 Nov 2026, the options menu's second page; a format-1 file reads as no file) |
 | +25 | 1 | the blocks present: 1 the options, 2 the challenge block (not built) |
-| +26 | 2 | the challenge block's offset (0: none; **its place reserved**: it follows the options block at +40 when built) |
-| +28 | 12 | the options block: +0 set (1 written by the main menu, 2 its Sound set there), then Message Speed (+0xFC), Message Shadow (+0xF8), Window Colour (+0xF5), Brightness (+0xF6), Transparence (+0xF9), Sound (+0xFD), Voice (+0xFA), Auto Camera (+0x11B; off sets flag 0x125, X018's rule), Battle Guide (+0x11D), Battle Message (+0xFB), Battle Difficulty (flags 0x11C / 0x11D as they are: flag byte 0x23 bits 4-5) |
+| +26 | 2 | the challenge block's offset (0: none; **its place reserved**: it follows the options block at +48 when built) |
+| +28 | 20 | the options block: +0 set (1 written by the main menu, 2 its Sound set there), then Message Speed (+0xFC), Message Shadow (+0xF8), Window Colour (+0xF5), Brightness (+0xF6), Transparence (+0xF9), Sound (+0xFD), Voice (+0xFA), Auto Camera (+0x11B; off sets flag 0x125, X018's rule), Battle Guide (+0x11D), Battle Message (+0xFB); +11-+15 the second page's game-state bytes as they are (`config_page.h`: +0x112, +0x113, +0x11A, +0x118, +0xF7; 0 the build's default), in every build with the file; +16 Battle Difficulty (flags 0x11C / 0x11D as they are: flag byte 0x23 bits 4-5; +11 in format 1); +17-+19 0 |
 
-- **The resident copy:** 20 bytes at 0x060FC444 (`RAM_SLACK.md`): 'SG01' once the file was read or written, the options
-  block, the device it was found on.
+- **The resident copy:** 28 bytes at 0x060FC444 (`RAM_SLACK.md`; 20 in format 1): 'SG01' once the file was read or
+  written, the options block, the device it was found on.
 - **Reading:** `x002_main` calls X032 export 2 with `SG_READ` right after X032's export 11, at every boot: the file from the
   Saturn's memory, else the cartridge, into the resident copy, then the copy into the game state (the title, Gabriel's room
   and the Campaign select run with the stored options). Not in the PD Standalone (its own X032 has no such export yet:
@@ -619,10 +619,11 @@ blocks:
   state's options into the resident copy and the file, on the device it was found on, else the other (the library's
   result; the save slot cleared). Nothing in a campaign calls it.
 - **A new campaign:** X033's new game (`x033_new_game`, every scenario's and bank's build: X002's export 10, the bank's new
-  game) takes the resident copy (`sg_apply`, X039 0x060C15A8) after its hard-wired values; the Sound only once the main
+  game) takes the resident copy (`sg_apply`, X039 0x060C4DB4) after its hard-wired values; the Sound only once the main
   menu set it (the user, round 25: it follows the Saturn's setting until then). X039 must be in memory (its first export
   word), so X001's power-on new game, before `x002_main`, keeps the hard-wired values.
-- X039 pins: `sg_prep` 0x060C2F2C, `sg_done` 0x060C2E5C (X032), `sg_apply` 0x060C15A8 (X033).
+- X039 pins: `sg_prep` 0x060C2F2C, `sg_done` 0x060C2E5C (X032), `sg_apply` 0x060C4DB4 (X033; 0x060C15A8 until the
+  second page's bytes made it 176 bytes for 156).
 - sh2emu `global` step PASS: the write (name, size, comment, sum, bytes, the other device on a failure, the slot cleared),
   the read (from the cartridge; none), the Sound not set in the menu following the Saturn's, X033's new game with the
   stored options, with none, and with X039 not in memory.
