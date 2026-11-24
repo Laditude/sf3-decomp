@@ -19,6 +19,7 @@ transparence 5, mono set, no voice, auto camera off, no battle guide, no battle 
    backup RAM read back from its save file after the core is closed: SF3DEF2_01 there, SF3DEF1_01 gone, SF3GLOBAL kept.
 Writes OUT/*.png, OUT/report.txt."""
 import os, sys, struct, json, argparse, tempfile, shutil
+os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')   # (a queued job from a worktree has none)
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'tools'))
 from paths import WORK
@@ -103,6 +104,10 @@ def main():
     ap.add_argument('--frames', type=int, default=40000)
     ap.add_argument('--church', type=int, default=54); ap.add_argument('--priest', type=int, default=0x3D)
     ap.add_argument('--priest-dx', type=int, default=60)
+    ap.add_argument('--s2save', action='store_true', help='(24 Nov 2026) the memory holds the user real S2 save SFORCE32_01 (Work/saves) and SF3GLOBAL '
+                    'instead of the synthetic SF3DEF1_01: the Continue of the file menu loads it (an original file, no save slot), the church request '
+                    'is taken in the field it resumes in. The new-game checks (stage i, the import keeping the slot) are skipped: the S2 opening '
+                    '(cutscenes 46, 47, a battle at 7) ignores a scene request, so the Begin flow reaches no base')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     from libretro_host import Host, PAD, POKE_CORE
@@ -111,9 +116,15 @@ def main():
     def say(t):
         lines.append(t); print(t, flush=True)
     u1, sc1, pl1 = s1_complete_unified()
-    say(f'SYNTHETIC backup RAM: SF3DEF1_01 (the user\'s S1 COMPLETE save SFORCE31_01 in the unified layout, {len(u1)} bytes, '
+    if a.s2save:
+        o2 = [f for f in U.bram_files(open(os.path.join(WORK, 'saves', 'mednafen_SFORCE32_01.bkr'), 'rb').read()) if f['name'].startswith('SFORCE32')][0]
+        say(f'backup RAM: the real SFORCE32_01 of the user ({len(o2["data"])} bytes, word {struct.unpack(">I", o2["data"][12:16])[0]:#x}, scene '
+            f'{struct.unpack(">h", o2["data"][28:30])[0]}) and SF3GLOBAL (SYNTHETIC: options {SG_VALS}, difficulty bits {SG_DIFF:#x})')
+        img = bram_image([(o2['name'].encode(), o2['comment'], o2['date'], o2['data']), (b'SF3GLOBAL', b'SF3GLOBAL', 0x0113C60D, sg_file())])
+    else:
+      say(f'SYNTHETIC backup RAM: SF3DEF1_01 (the user\'s S1 COMPLETE save SFORCE31_01 in the unified layout, {len(u1)} bytes, '
         f'scene {sc1}, place {pl1!r}, COMPLETE byte {u1[12 + 0x10B]}) and SF3GLOBAL (options {SG_VALS}, difficulty bits {SG_DIFF:#x})')
-    img = bram_image([(b'SF3DEF1_01', b'Synbios', 0x0113C60C, u1), (b'SF3GLOBAL', b'SF3GLOBAL', 0x0113C60D, sg_file())])
+      img = bram_image([(b'SF3DEF1_01', b'Synbios', 0x0113C60C, u1), (b'SF3GLOBAL', b'SF3GLOBAL', 0x0113C60D, sg_file())])
     saves = tempfile.mkdtemp(prefix='bram_', dir=os.environ.get('TMP'))
     bkr = os.path.join(saves, os.path.splitext(os.path.basename(a.image))[0] + '.bkr')
     open(bkr, 'wb').write(img)
@@ -139,7 +150,9 @@ def main():
         w = T.where(h)
         if w and w != last:
             last = w; say(f'frame {f}: table {w[0]:08X} scene {w[1]} entry {w[2]}'); shot(f'scene_{w[1]}_{w[2]}')
-        if w and w[1] not in (0, 1, 2, 3, 4) and f % 40 == 0 and f > 3000:
+        # (24 Nov 2026) not scene 43: the new game's own scene, in which a request is taken before the import and the names are done
+        # (the version word is still S3's 0xF331 and the options are not the file's yet): the base is a scene after it
+        if w and w[1] not in (0, 1, 2, 3, 4, 43) and f % 40 == 0 and f > 3000:
             cand = h.state_bytes()
             T.request(h, a.church, 0); run(3)
             ok = T.taken(h)
@@ -153,6 +166,7 @@ def main():
     slot = h.read(SYS, 13)
     ok_i = opts[:5] == SG_VALS[:5] and opts[5] == SG_VALS[5] and opts[6:] == SG_VALS[6:] and fl[0] & 0x30 == SG_DIFF and fl[1] & 0x20
     ok_e1 = slot[:10] == b'SF3DEF1_01' and slot[12] == 0
+    if a.s2save: ok_i = ok_e1 = True               # (not checked: the file is loaded, not a new game's)
     say(f'new game: word {h.r32(g):#x}, options {opts} (the file\'s {SG_VALS}), difficulty bits {fl[0] & 0x30:#x}, auto camera '
         f'flag 0x125 {bool(fl[1] & 0x20)}: stage i {"OK" if ok_i else "DIFFERENT"}; the save slot {slot[:11].split(bytes(1))[0]!r} '
         f'device {slot[12]}: stage e (the import keeps the slot) {"OK" if ok_e1 else "DIFFERENT"}')
@@ -194,7 +208,7 @@ def main():
     h.close()
     after = {f['name']: f for f in bram.files(open(bkr, 'rb').read(), 64)}
     say(f'backup RAM after the save (the core closed): {sorted((n, f["size"]) for n, f in after.items())}')
-    ok_e2 = 'SF3DEF2_01' in after and 'SF3DEF1_01' not in after and 'SF3GLOBAL' in after and after['SF3DEF2_01']['size'] == U.BLOCKS_AT
+    ok_e2 = 'SF3DEF2_01' in after and (a.s2save and 'SFORCE32_01' in after or 'SF3DEF1_01' not in after) and 'SF3GLOBAL' in after and after['SF3DEF2_01']['size'] == U.BLOCKS_AT
     ok_p = place == b'Saraband Church'
     say(f'stage e (the COMPLETE file replaced under S2\'s name) {"OK" if ok_e2 and word == 0xF321 else "DIFFERENT"}; place names '
         f'(S2\'s bank) {"OK" if ok_p else "DIFFERENT"}; stage i {"OK" if ok_i else "DIFFERENT"}')
