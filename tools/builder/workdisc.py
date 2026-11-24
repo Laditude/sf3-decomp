@@ -28,7 +28,7 @@ from jobs import Failed
 import wording
 
 KEEP = 3                # (23 Nov 2026) one each for S1, S2 and the all-in-one (ALL): with 2 a Standalone's build removed
-                        # the all-in-one's folder under its running build (campselui_all: X1S_RM52.BIN not found)
+                        # the all-in-one's folder under its running build (campselui_all: X1S_RM52.BIN not found; OPEN_ISSUES O20)
 BUSY_HOURS = 6          # a folder whose .done was touched this recently (each build touches it at its start) is not removed
 FOLDER = 'from_disc'
 DATA_TOOLS = ('tools/port', 'tools/data', 'tools/text', 'tools/disc', 'tools/sh2', 'tools/build_unified.py',
