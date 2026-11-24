@@ -97,6 +97,7 @@
 
 #define SU_MEMCPY       CALLF(0x06020F08, void, (void *, const void *, u32))   /* 1ST's library: memcpy, memset */
 #define SU_MEMSET       CALLF(0x06020EB4, void *, (void *, s32, u32))
+#define SU_STRNCPY      CALLF(0x060210F0, u8 *, (u8 *, u8 *, s32))   /* strncpy (the rest zeroed) */
 #define SU_COUNT_SET    CALLF(0x0602C1A0, s32, (u8 *, s32, s32))   /* X002: an item's count set in a counts table
                                                                      (the build's nibbles, rare bytes, own items) */
 #define SU_COUNT        CALLF(0x0602C140, s32, (u8 *, s32))        /* X002: an item's count in one */
@@ -119,6 +120,7 @@
 #define SU_AT_REFUSED   0x060C1CB0                      /* (the same tail, after su_import's 192) */
 #define SU_AT_CARRY     0x060C37C8                      /* (pcm_service's dead tail: its C 492 of 960 bytes, with
                                                            FIX_PCM_RETURN 500; 452 bytes) */
+#define SU_AT_SLOT      0x060C1930                      /* (stage e; pcm_skip_a's dead tail after su_store: 144 bytes) */
 #ifdef SU_HELPERS                                       /* X039: the helpers' own C */
 void su_runs(u8 *rec, u8 *cmp, s32 pack);
 void su_fix(s32 c, u8 *buf, u8 *names);
@@ -131,6 +133,7 @@ void su_widen(u8 *buf, s32 counts);
 void su_bytes(u8 *buf);
 s32 su_prepare(u8 *buf, u8 *names, s32 mode);
 void su_rebuild(u8 *buf, u8 *names);
+void su_slot(u8 *sys, s32 n);
 #else                                                   /* X032: by address */
 #define su_save         CALLF(SU_AT_SAVE, s32, (u8 *))
 #define su_load         CALLF(SU_AT_LOAD, s32, (u8 *))
@@ -139,6 +142,7 @@ void su_rebuild(u8 *buf, u8 *names);
 #define su_refused      CALLF(SU_AT_REFUSED, s32, (const u8 *))
 #define su_import       CALLF(SU_AT_IMPORT, s32, (u8 *))
 #define su_carry        CALLF(SU_AT_CARRY, s32, (u8 *))
+#define su_slot         CALLF(SU_AT_SLOT, void, (u8 *, s32))
 #endif
 
 /* a file in the save buffer in the unified layout (an original S3 file has character 28's item words 3 and 4 there) */
@@ -431,6 +435,20 @@ static inline __attribute__((always_inline)) s32 su_carry_body(u8 *buf)
     res = SU_X002_CARRY(buf);
     if (uni) su_rebuild(buf, names);
     return res;
+}
+
+/* su_slot (stage e, SAVE_FORMAT.md 11.7: the COMPLETE file as a save slot; x032_save_menu's "save here?" answered yes):
+ * the slot SYS (X002's system bytes: +0 the file's name, +12 its device) a Definitive file of another scenario than N
+ * (SF3DEF<m>_nn, m 1-3, not N: the COMPLETE file this game's new game imported) is deleted and the slot named this
+ * scenario's next free name (SF3DEF<n>_nn), which the save then writes: the file replaced under the next scenario's
+ * name. Through X032's export slots (fixed in every layout): 21 x032_delete, 23 x032_free_name */
+static inline __attribute__((always_inline)) void su_slot_body(u8 *sys, s32 n)
+{
+    s32 dev = (s8)sys[12];
+    if (sys[3] != 'D' || (u32)(sys[6] - '1') > 2 || sys[6] == n + '0')
+        return;
+    CALLF(0x060880FC, s32, (s32, u32))(dev, (u32)sys);
+    SU_STRNCPY(sys, CALLF(0x06088114, u8 *, (s32, s32))(dev, n), 11);
 }
 
 /* su_fix: character c's left-out bytes: its name (a hero's from the save, else the text's, message 0x13A + c, as X033's

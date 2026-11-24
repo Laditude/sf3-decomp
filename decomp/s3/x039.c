@@ -266,9 +266,10 @@ ORIG(0x060C1530) void su_runs(u8 *rec, u8 *cmp, s32 pack)
     su_runs_body(rec, cmp, pack);
 }
 
-HELPER(0x060C15A8)
+/* (moved 24 Nov 2026 for stage i's pins: its C never fitted the 168 bytes at 0x060C15A8; the packer places it) */
+HELPER(0x060C1644)
 __attribute__((noinline, noclone))
-ORIG(0x060C15A8) void su_fix(s32 c, u8 *buf, u8 *names)
+ORIG(0x060C1644) void su_fix(s32 c, u8 *buf, u8 *names)
 {
     su_fix_body(c, buf, names);
 }
@@ -303,9 +304,11 @@ ORIG(0x060C2E10) void su_rebuild(u8 *buf, u8 *names)
 }
 
 
-HELPER(0x060C2EB0)
+/* (moved 24 Nov 2026 for stage i's pins: its C never fitted the 176 bytes at 0x060C2EB0; the packer places it; its
+ * mark now in pcm_skip_a's dead tail, after su_store) */
+HELPER(0x060C19C0)
 __attribute__((noinline, noclone))
-ORIG(0x060C2EB0) void su_fix_row(s32 c, u8 *r, u8 *buf, u32 keep)
+ORIG(0x060C19C0) void su_fix_row(s32 c, u8 *r, u8 *buf, u32 keep)
 {
     su_fix_row_body(c, r, buf, keep);
 }
@@ -318,6 +321,14 @@ ORIG(0x060C18F8) void su_store(u8 *buf)
     su_store_body(buf);
 }
 
+/* (stage e, 24 Nov 2026) in pcm_skip_a's dead tail after su_store (its C 56 bytes) */
+HELPER(0x060C1930)
+__attribute__((noinline, noclone))
+ORIG(0x060C1930) void su_slot(u8 *sys, s32 n)
+{
+    su_slot_body(sys, n);
+}
+
 /* (stage h) in pcm_cd_send_pos's dead tail (0x060C600C: its C 244 of 500 bytes) */
 HELPER(0x060C6104)
 __attribute__((noinline, noclone))
@@ -326,10 +337,11 @@ ORIG(0x060C6104) void su_keep(u8 *blk, u32 groups, u8 *recs)
     su_keep_body(blk, groups, recs);
 }
 
-/* (stage d) in su_fix_row's slot after its C (176 bytes) */
-HELPER(0x060C2F60)
+/* (stage d; moved 24 Nov 2026 for stage i's pins: its C never fitted the 200 bytes at 0x060C2F60; the packer places
+ * it; its mark now in pcm_skip_a's dead tail) */
+HELPER(0x060C19CC)
 __attribute__((noinline, noclone))
-ORIG(0x060C2F60) s32 su_prepare(u8 *buf, u8 *names, s32 mode)
+ORIG(0x060C19CC) s32 su_prepare(u8 *buf, u8 *names, s32 mode)
 {
     return su_prepare_body(buf, names, mode);
 }
@@ -372,6 +384,33 @@ __attribute__((noinline, noclone))
 ORIG(0x060C6DD8) void su_bytes(u8 *buf)
 {
     su_bytes_body(buf);
+}
+
+/* SF3GLOBAL, the global file (stage i, decomp/include/save_global.h, SAVE_FORMAT.md 11.1.3): X032's export 2 calls
+ * sg_prep and sg_done, X033's new game sg_apply, by address: in pcm_channel_open's dead tail after su_rebuild (su_fix_row's
+ * and su_prepare's marks were there; neither fitted) and in su_fix's place in pcm_feed_a's (it didn't fit either) */
+#define SG_HELPERS
+#include "save_global.h"
+
+HELPER(0x060C15A8)
+__attribute__((noinline, noclone))
+ORIG(0x060C15A8) void sg_apply(void)
+{
+    sg_apply_body();
+}
+
+HELPER(0x060C2E5C)
+__attribute__((noinline, noclone))
+ORIG(0x060C2E5C) s32 sg_done(s32 op, u8 *buf, s32 r, s32 dev)
+{
+    return sg_done_body(op, buf, r, dev);
+}
+
+HELPER(0x060C2F2C)
+__attribute__((noinline, noclone))
+ORIG(0x060C2F2C) s32 sg_prep(s32 op, u8 *buf, u8 *name)
+{
+    return sg_prep_body(op, buf, name);
 }
 #endif
 

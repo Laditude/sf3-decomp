@@ -10,6 +10,7 @@
 #include "sf3.h"
 #include "banks.h"
 #include "campsel.h"     /* OPT_CAMPAIGN_SELECT: the choice the new game follows (x002_new_game) */
+#include "save_global.h" /* OPT_SAVE_UNIFIED: SF3GLOBAL read at boot (x002_main) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -1656,6 +1657,9 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     CALLF(X003(0), void, (s32))(0);
     s1st_wait_frames(1);
     CALLF(X032(11), void, (void))();
+    /* (OPT_SAVE_UNIFIED, stage i) SF3GLOBAL read into its resident copy and the game state (X032 export 2,
+     * save_global.h); the PD Standalone's own X032 has no such export yet */
+    if (OPT_SAVE_UNIFIED && !BANK_PD_IMPORT) SG_CALL(SG_READ);
     if ((*(u16 *)0x060214AC & 0x800) && *(u8 *)0x060214D0) {
         s1st_fade_in(115, 1);
         CALLF(X032(27), void, (u32))((*(u32 *)GS & 0xF0) >> 4);

@@ -9,6 +9,7 @@
  * rules: x031.c. */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: BANK_ACTIVE (PD_START_PROMOTED) */
+#include "save_global.h"   /* OPT_SAVE_UNIFIED: SF3GLOBAL's options for a new campaign (stage i) */
 
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* X002 export 11: a character's record */
 #define x002_flag           CALLF(0x0602A090, s32, (u32))          /* export 12: a story flag */
@@ -148,6 +149,12 @@ ORIG(0x0607807C) void x033_new_game(void)
         GS[0xFD] = 0;
     else
         GS[0xFD] = 1;
+#if OPT_SAVE_UNIFIED
+    if (MEM32(0x060C0100) == SG_X039_STUB)
+        sg_apply();                     /* (stage i) SF3GLOBAL's options (X039), once x002_main has read the file (the
+                                         * Sound only when the main menu set it); the hard-wired values above otherwise.
+                                         * X039 isn't in at a boot's first new game (X001's, before x002_main) */
+#endif
     s1st_sound(GS[0xFD] ? 0xF4 : 0xF5);
     x002_force_join(7);
     x002_force_join(31);
