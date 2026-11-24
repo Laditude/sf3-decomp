@@ -59,6 +59,25 @@ run `patches/sf3x/make_code.ps1` first: the build uses `bin/cart.bin` as it is.
 The result is `OUT.cue` with its tracks. In Beetle Saturn set Cartridge = Extended RAM (4MB). A
 real Saturn needs the 4 MB RAM cart too.
 
+## Parallel compiles in an image build (24 Nov 2026)
+
+An image build (`tools/builder/build.py`, the page's Build button) compiles its engine modules and scene files in a
+pool of worker processes. `SF3_BUILD_JOBS` sets the count (default 6; `1` is the old one-at-a-time behaviour, in the
+build's own process, no pool). `SF3_BUILD_FRESH=1` makes a build neither read nor keep the builder's `banks_cache`
+(for timing and identity runs). What runs in parallel (`tools/decomp/parjobs.py`):
+
+| Step | Tool | How |
+|---|---|---|
+| the engine modules, packed (`new modules`, `new modules --opt`) | `build_modules.py` | one `hybrid.py` process per module, in threads |
+| the modules linked normally (`relink`) | `relink_modules.relink_all` | one worker process per module, each reading the packed build once |
+| a disc's scene files (`new S3`, `new S1 --opt`, `new S2 --opt`) | `scenes.py build` | one worker process per file; each worker loads the disc's analysis and library once |
+| the scene files linked normally (`relink.py --all`) | `relink.py` | one worker process per file |
+
+Each compile makes its own temporary folder (`tempfile.mkdtemp`) and writes its own output files, so workers share
+nothing but the read-only analysis. The results are collected in item order: every printed line, manifest and the
+scene summary come out as the sequential run makes them, and the images are byte-identical for any worker count
+(ENGINEERING_LOG, 24 Nov 2026). The disc image write, the layer, the bank files and the scan stay single-threaded.
+
 ## Checking a build
 
 The sf3x step writes `Work\build\sf3x` (the patched modules, their `.DFR` edits and the data file);
