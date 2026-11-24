@@ -662,13 +662,6 @@ s32 bank_enter(u32 b, u32 scene, u32 entry)
     return 0;
 }
 
-#if BANK_SYNC
-static void new_game_start(u32 other, u32 keep);
-#else
-/* (one call: bank_new_game's, compiled as one function, as before BANK_SYNC) */
-static inline __attribute__((always_inline)) void new_game_start(u32 other, u32 keep);
-#endif
-
 /* the cut's transitions out of the active bank for the move last -> to (BankTransition) */
 static s32 bank_transition(u32 from, u32 to)
 {
@@ -712,7 +705,7 @@ static s32 bank_transition(u32 from, u32 to)
         if (bank_enter(b, sc, en) < 0) continue;             /* (the old block is back: t still valid) */
         c->done[tr.done >> 3] |= BIT8(tr.done & 7);
 #if BANK_SYNC
-        if (tr.bank & BANK_TR_NEW_GAME) new_game_start(1, 1);   /* the bank's first entry: its new game's start */
+        if (tr.bank & BANK_TR_NEW_GAME) bank_new_game(0, 0, 2);  /* the bank's first entry: its new game's start */
 #endif
         if (tr.store_action == BANK_STORE_MERGE) bank_store_merge(tr.store_a, tr.store_b);
         else if (tr.store_action == BANK_STORE_SPLIT) bank_store_split(tr.store_a, 0);
@@ -804,6 +797,13 @@ void bank_new_game_arm(void)
     bank_armed = 1;
 }
 
+#if BANK_SYNC
+#define mem_copy            CALLF(0x06020F08, void, (void *, const void *, u32))   /* 1ST's library: memcpy */
+#define X033_START          0x0607D4E6                          /* X033's start rows (x033.c START_FORCE), 32 bytes */
+#define FRAMES              MEM32(0x060214CC)                   /* 1ST's frame count, the play time */
+#define KEPT_GS             0x120                               /* the game state before the rounds table */
+#endif
+
 /* after the switch into bank b (its block and swaps in): the bank's new game. X033's export 0 again from the bank's
  * X033 build (the bank's start rows; the names the player gave kept), then the game state's version word, gold,
  * leader, scenario and force bytes, the bank's members alone in the force, its first scene. The new-game part comes
@@ -818,46 +818,37 @@ void bank_new_game_arm(void)
  * promoted stats at level 1 of an unpromoted class, and every row above level 1 gained its levels twice. Not `other`
  * (a Standalone booting into its own bank): X002's new game already ran this bank's X033 build (the swap), and the
  * scenario's own X1DREAM may have imported a finished game's characters since (S2's Begin on a completed S1 record),
- * so X033 is not run again: before, the Standalones' start rows above level 1 had their gains twice too */
-void bank_new_game(u32 b, u32 mode, u32 other)
-{
-    campaign_clear(mode);
-    bank_campaign.bank = b;
-    bank_campaign.entered = BIT8(b);
-    bank_armed = 0;
-    if (bank_load_block(b) < 0) return;
-    new_game_start(other, 0);
-}
-
-#if BANK_SYNC
-#define mem_copy            CALLF(0x06020F08, void, (void *, const void *, u32))   /* 1ST's library: memcpy */
-#define X033_START          0x0607D4E6                          /* X033's start rows (x033.c START_FORCE), 32 bytes */
-#define FRAMES              MEM32(0x060214CC)                   /* 1ST's frame count, the play time */
-#define KEPT_GS             0x120                               /* the game state before the rounds table */
-#endif
-
-/* the active bank's new game (bank_new_game). keep (BANK_SYNC: a switch with BANK_TR_NEW_GAME, the cut's first entry of
- * a bank; bank_enter has set the bank's first game-state bytes and made its force's store live): the campaign, the game
+ * so X033 is not run again: before, the Standalones' start rows above level 1 had their gains twice too.
+ * (BANK_SYNC) `other` 2, keep: a switch with BANK_TR_NEW_GAME, the cut's first entry of a bank (bank_enter has read its
+ * block, set its first game-state bytes and made its force's store live; b and mode unused): the campaign, the game
  * state (version word, options, play time) and every force kept; X033's start rows only for the characters in no force
- * (a character another scenario has in its force keeps its record: S1's rows hold Medion, 20); then the bank's members
- * join its force, its gold, its first scene. X033's export 0 writes the game state, the names and joins five characters
- * to force 3 (S3's start): put back. The records cleared before X033 (bank_new_game's `other`) are only those of the
- * characters in no force: the start bank's X033 has given every character a record with HP, which X033's set-class
- * would take as a promotion */
-#if BANK_SYNC
-static void new_game_start(u32 other, u32 keep)
-#else
-static inline __attribute__((always_inline)) void new_game_start(u32 other, u32 keep)
-#endif
+ * (a character another scenario has in its force keeps its record: S1's rows hold Medion, 20), and only those rows'
+ * records cleared (a character in no force whose row this X033 has not keeps the record its own scenario's X033 gave
+ * it, for its join there); then the bank's members join its force, its gold, its first scene. X033's export 0 writes
+ * the game state, the names and joins five characters to force 3 (S3's start): put back */
+void bank_new_game(u32 b, u32 mode, u32 other)
 {
     const BankNewGame *ng;
     u8 *gs = GS, names[60 * NAME_BYTES], *r;
     u32 k, j, ofs;
 #if BANK_SYNC
     u8 kept[KEPT_GS + FORCE_NIBBLE_BYTES], *e, *o;
-    u32 time = FRAMES;
-#endif
+    u32 time = FRAMES, keep = other > 1;
+    if (!keep) {
+        campaign_clear(mode);
+        bank_campaign.bank = b;
+        bank_campaign.entered = BIT8(b);
+        bank_armed = 0;
+        if (bank_load_block(b) < 0) return;
+    }
     if (!bank_block || !(ofs = bank_block->new_game_at)) return;
+#else
+    campaign_clear(mode);
+    bank_campaign.bank = b;
+    bank_campaign.entered = BIT8(b);
+    bank_armed = 0;
+    if (bank_load_block(b) < 0 || !bank_block || !(ofs = bank_block->new_game_at)) return;
+#endif
     if (ofs + sizeof(BankNewGame) > BANK_BUFFER_BYTES) return;        /* (the builder keeps it inside the buffer) */
     ng = (const BankNewGame *)((const u8 *)bank_block + ofs);
     if (ofs + sizeof(BankNewGame) + ng->joins > BANK_BUFFER_BYTES + 1) return;
@@ -866,7 +857,7 @@ static inline __attribute__((always_inline)) void new_game_start(u32 other, u32 
             for (r = x002_record(k), j = 0; j < REC_BYTES; j++) {
                 if (j < NAME_BYTES) names[k * NAME_BYTES + j] = r[j];
 #if BANK_SYNC
-                else if (keep && (k & 1 ? FLAGS[k >> 1] >> 4 : FLAGS[k >> 1]) & 7) break;   /* a force's member */
+                else if (keep) break;                        /* (keep: the rows' own records, below) */
 #endif
                 r[j] = 0;
             }
@@ -877,6 +868,7 @@ static inline __attribute__((always_inline)) void new_game_start(u32 other, u32 
             mem_copy(kept + KEPT_GS, FLAGS, FORCE_NIBBLE_BYTES);
             for (e = o = (u8 *)X033_START; *e != 0xFF; e += 32)   /* the rows of characters in no force, in order */
                 if (!((*e & 1 ? FLAGS[*e >> 1] >> 4 : FLAGS[*e >> 1]) & 7)) {
+                    for (r = x002_record(*e), j = 0; j < REC_BYTES; j++) r[j] = 0;
                     mem_copy(o, e, 32);
                     o += 32;
                 }

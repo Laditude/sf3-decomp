@@ -2348,9 +2348,10 @@ def sync_blocks(bank):
 
 
 # S3's first entry in the cut (BANK_TR_NEW_GAME into bank 0; its X033 export 0, x033.c x033_new_game): leader 7 (Julian),
-# scenario 3, force 3; characters 7, 31, 32, 40 and 42 join; gold 500; the version word 0xF331. No X033 run (x033 0): S3's
-# start rows were written by X002's new game at the cut's start (S3's own X033, bank 0 active), and every character a
-# start row of S1's or S2's names has that scenario's record since (theirs ran after it)
+# scenario 3, force 3; characters 7, 31, 32, 40 and 42 join; gold 500; the version word 0xF331. S3's own X033 runs again
+# (its file id, root directory) for the characters in no force: since main's playtest fix P4 (banks.c bank_new_game
+# `other`) the cut's first new game clears every record before the first bank's X033, so S3's start records from X002's
+# new game in S3's room are gone by then
 S3_FIRST = (7, 3, 3, 0)
 S3_NEW_GAME = dict(scene=43, entry=4, gold=500, version=0xF331, joins=(7, 31, 32, 40, 42))
 
@@ -2380,15 +2381,17 @@ def all_s3_bank(dirs):
         ptl += struct.pack('>HBBHH', ALL_CHOICE_SCENE + 4, st['bank'], 1 | 2, st['scene'], st['entry'])
         trb, ntr, shb, nsh = sync_blocks(0)
         g = S3_NEW_GAME
-        newg = struct.pack('>HHIIHB', g['scene'], g['entry'], g['gold'], g['version'], 0, len(g['joins'])) + bytes(g['joins'])
+        x33 = {n: i for i, n in s3_files()}['X033.BIN']
+        newg = struct.pack('>HHIIHB', g['scene'], g['entry'], g['gold'], g['version'], x33, len(g['joins'])) + bytes(g['joins'])
         newg += bytes(-len(newg) % 4)
         o = HEAD + len(ptl)
         extra = dict(transitions=o, shared=o + len(trb), ng=o + len(trb) + len(shb))
         body = ptl + trb + shb + newg
         first = S3_FIRST
         rep = (f'; the Synchronology: portal {ALL_CHOICE_SCENE + 4:#x} -> bank {st["bank"]} scene {st["scene"]} entry '
-               f'{st["entry"]} (the cut's new game), {ntr} switches out of S3, {nsh} shared flags, S3's first entry '
-               f'{first} with its new game (scene {g["scene"]} entry {g["entry"]}, joins {list(g["joins"])}, gold {g["gold"]})')
+               f'{st["entry"]} (the cut\'s new game), {ntr} switches out of S3, {nsh} shared flags, S3\'s first entry '
+               f'{first} with its new game (scene {g["scene"]} entry {g["entry"]}, joins {list(g["joins"])}, gold {g["gold"]}, '
+               f'X033 {x33})')
     head = bank_head(0, 0, first, HEAD + len(ptl) + len(trb) + len(shb), 0, ntr, len(ptl) // 8, 0, nsh, portals=HEAD,
                      **extra)
     p = os.path.join(BANKS, 'bankfiles_all', '_BANK0.BIN')
