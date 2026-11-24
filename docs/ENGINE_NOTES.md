@@ -128,6 +128,7 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
 - [S1's and S2's boot, new game, title return and title routine](#s1s-and-s2s-boot-new-game-title-return-and-title-routine-code-18-nov-2026-the-discs-x002)
 - [Lockstep and the original's timing spread](#lockstep-and-the-originals-timing-spread-code--beetle-23-nov-2026-emulocksteppy---spread)
 - [Walcuray's hum, the effect players' level, the field's member list, the battle camera after combat](#walcurays-hum-the-effect-players-level-the-fields-member-list-the-battle-camera-after-combat-code--beetle-24-nov-2026)
+- [The bookcase's copy and its buffers, X003's open flag, the friendship page's list](#the-bookcases-copy-and-its-buffers-x003s-open-flag-the-friendship-pages-list-code--beetle-24-nov-2026)
 
 ## Memory map and modules
 
@@ -5397,3 +5398,28 @@ within the original's own timing spread. The tool, its rule and the per-file res
 - **S1's HQ with S3's bookcase put in** (the map alone, tools/data/bestiary.py mpd --plain): the HQ scene uploads textures
   30-32 to VDP1 memory at its load (0x29A00, 0x2BA00, 0x2C600 on the nightly's Definitive S1) and draws each as one
   distorted sprite from the front; the leader stops at z 917 against it, as against the two crates the map had.
+
+## The bookcase's copy and its buffers, X003's open flag, the friendship page's list (code + Beetle, 24 Nov 2026)
+
+- **X025's bookcase list** is made afresh at each opening (`x025_bookcase`, 0x06078058): the 198 rows at 0x06078C24 are
+  copied, 16 bytes each, into ENTRIES (0x0607AA8C) when their condition holds, a row whose portrait repeats the last copied
+  one's left out (the versions); a 0x7FFF row records the count so far in SECTIONS (0x0607B6F4, 16 words, -1 ended).
+  After the copy nothing reads an entry's condition word (+2): the list draws +4 (E_LIST) and +0 (the portrait), the page
+  +0 and +6 to +14. The 8 KB buffer at 0x060BA000 (FILL_BUF, X025's data word 0x06079890) is first written by
+  `x025_fill_clear` when the first page is drawn and then holds the portrait's read; before that nothing in the bookcase
+  uses it. The translated S3's tabs are 0-9 and 0 (the translation's labels); the rows are in the Japanese kana order of the
+  original names (the user's state 22 with its chapter's HQ: 96 of the 187 records shown, 11 tabs).
+- **X003's open flag** 0x0603B6D8 (a word): `x003_open` sets it to 1 for every message, `x003_expand` clears it at the
+  message's end code 0 (codes 1, 2 and 30 end a part and leave it); `x003_msg_window` reads it as zero or not to know
+  whether parts remain. No other module names it (a scan of the S3 modules' aligned literals). With WEAPON_RANK its upper
+  bits carry a weapon description's ranks while the message is open.
+- **The item descriptions' message ids** are 0x3A6 + id in every S3 bank that has them; X5JINMEI (the HQ's text, loaded
+  for X025-X027) holds other text from 0x425 on (the bookcase's labels 0x425-0x42A, its records 0x42B + n) and empty
+  strings at 0x3A6 + id, so a description shown while the HQ text is loaded reads as nothing. The description sites
+  (banks.h `BANK_ITEM_DESC_MSG`) are X011, X017 (`x017_page_desc`, part 2), X021, X023, X026, X027 and X032; X003's second
+  reader (`x003_open2`, `x003_msg_to`) is only opened by `x003_expand` for arguments (names), never for a description.
+- **The friendship page's list** (X017 `x017_page_friends`, page window 0xE0 x 0xA8): the other members' names at x 0x87,
+  y 33 + 13 k, ten rows from FR_TOP (0x0608F1B1); part 1 (a scroll) clears x 0x82-0xE0, y 33-0xCE and draws them again.
+  A pair's points (X002 export 28) are a signed byte of the triangle at 0x060304E0, kept within -100..100 by X002's add and
+  set; in play they stay 0-100 (X013 takes points off only down to the middle of the level below, or 10 at a missed
+  Soulmate roll at 45 or more). The S3 names are at most 62 px wide (Murasame) in the translation's font.
