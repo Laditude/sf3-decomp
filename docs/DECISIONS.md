@@ -388,6 +388,17 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **24 Nov 2026, round 34** (verbatim in `answers_34.md`):
+  - Specials past 255, the basic step: "Basic step of 16 sounds good, use sensible steps up to a maximum anywhere around
+    500". Weapon-table reserve: "Can do 63 and 75? Offer whatever increments are safe and might be useful, if there's no
+    harm in offering extra incremenents and all the mods are measured for impact so it can autocalculate, that should be
+    fine right?" So: a RAM-only basic step of 16 named specials (1,088 B, or 1,600 B with the full weapon table), RAM
+    steps 63 / 75, the cartridge steps 124 / 136, 319 / 331, 514 / 526; each step with and without the full weapon table,
+    labelled with its real cap; the builder picks the smallest step that fits the chosen content (as today). Built after
+    the relayout (engine side: the block size per step).
+  - Earth icon (in chat): "I like the E1 rotsprite, use that for now." So: candidate E1 (RotSprite: the crystal alone
+    turned 30 degrees, the Negate at 45) is the Earth icon. The Negate tile is the user's supplied input (another game's
+    art: kept out of the repo like the translation's art; the repo holds the recipe, the build reads the tile).
 - **24 Nov 2026, round 33** (verbatim in `answers_33.md`):
   - Options pages: "Just use whatever order is convenient for now. Once we're close to release, I'll settle on the items
     to go in the menu, and their order. For now, these items should become Core/Menu mods instead of whatever they are
