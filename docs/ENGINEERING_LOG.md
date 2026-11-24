@@ -255,3 +255,4 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **Runner quirk found:** `jobq.run` takes a slot's CPU share as machine CPU / used slots; with only 1-slot emulator jobs running
   (31-57% CPU, 1-3 slots) a 7-slot build is held back (`cpu + per * 7 > target`) until they end, though builds measured about
   22% (7 slots) before and about 40% now. See OPEN_ISSUES O71.
+- **24 Nov (qol-5):** item_text.py: `Ctr` of the disc text -> `Cntr`; CRIT_CNTR merges `Crit +N, Cntr +N` into `Crit/Cntr+N` (different values `Crit+N, Cntr+M`); Beak `random Summon if used` -> `Use: ???`. check --mode 2: 0 of 231 weapon descriptions pass 300 px; banks grow at most 640 bytes, 13 pass their sectors. Text step only (no engine change), so switches-off images are unchanged.
