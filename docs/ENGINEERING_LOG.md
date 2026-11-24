@@ -22,6 +22,23 @@ commit. Newest first. Agents add an entry for any choice another developer would
   record). The scene side is one macro, `CAMPSEL_OPEN()`, so the list can move to another scene (P2). The Synchronology
   banner is the user's reference art, read from `Work/reference/user_art/campsel_synchronology.png` on the developer's
   machine only (a player's build shows the name). `emu/campsel_shots.py` replaces `emu/campsel_test.py` (O6).
+- **24 Nov 2026, the lighter quality-of-life items** (`qol-light`): (1) Quiet Walcuray's volume is an amplitude share:
+  20 log10(100 / volume) dB in the chip's total-level steps (0.375 dB), from the effect players' start-up level 127 (30
+  % = 28 steps, -10.5 dB, about half as loud to the ear, so the sheet's "halved" and the item's 30 % agree); the setting
+  offers mute and 10 % steps (the sheet named mute and 30 % only); mute stops player 2 instead of starting the hum (a
+  level command with target 0 does nothing in the driver); the level is set only for effect 0x284 in S3's bank (S1 / S2
+  scenes on the engine could use 0x284 for another sound) and put back for the next effect on that player, read from the
+  driver's own word, so no RAM is taken. (2) Reserves in town is the translation patcher item's scope (the member list)
+  plus the status pages' paging and friendship list, which must use the same list (with the patcher's one-word change
+  the pages of a reserve member turned through another list); the field's item and magic member lists (X008) are
+  unchanged. (3) The Scenario 1 HQ bookcase is S3's model as S3 has it (its back without the Bestiary's books) and the
+  cells without an event; a build-step switch with no C, which `catalog.BUILD_STEP_SWITCHES` lets the catalog check
+  accept (as FILM_*). (4) Camera memory restores the yaw after combat scenes (what changed it there) and keeps the zoom
+  after cutscenes in battle; a cutscene's own yaw is left to its script. (5) Proof without new images: a module's switch
+  build is installed into states as the lockstep tools do (1ST's pump slot alone, as a packed 1ST can't go in under a
+  running game; X007 unpacked with its overflow in cartridge RAM, since its packed `x007_map_return` lands in a slot the
+  battle loop holds), and S1's map is written over the port's in RAM the frame its read ends: an image with the switch
+  differs by that file alone. Scripts in `Work/tmp/qollight` (wq_test.py, rtest.py, s1hq_test.py, camtest.py).
 - **23 Nov 2026, the catalog restructure** (the user's mods sheet; `catalog-restructure`): (1) a *Framework* item is one in a
   folder marked `"framework": true` (Core > Framework: unlocked, `default_off`, no `auto`); `catalog.auto_frameworks` turns on, before
   the Extensions, every Framework item that an item on names in `requires` (or `needs_extensions`), repeating for what those
