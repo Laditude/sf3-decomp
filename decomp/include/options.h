@@ -854,6 +854,18 @@
 #define OPT_RESERVES_IN_TOWN 0
 #endif
 
+/* X007 0x060568B0 (x007_map_return) and X022 0x060706A8 (x022_end): Battle camera memory. Before a combat scene x007_battle
+ * keeps the battle map camera's yaw (X005's CAMERA_ANGLES + 2) in game state +0x116 less 0x800; after it x007_map_return set
+ * the yaw to that + 0x400, so every combat scene turned the view 0x400 (5.6 degrees) off the player's; the zoom (camera mode
+ * GS +0x11E, the X button's 0-2) is kept there (x007_battle sets flag 0x137, so X005 export 31 leaves it). With the switch the
+ * yaw is put back as it was (+ 0x800). A cutscene's end (x022_end) calls export 31 without flag 0x137, which set the zoom to
+ * 0: in a battle (flag 0x103) a zoom of 0-2 is kept. A cutscene still leaves the yaw where its script turned the camera;
+ * the first-person view (OPT_FIRST_PERSON, mode 3) ends at a cutscene as before. Catalog camera-memory (Quality of life: on
+ * by default) */
+#ifndef OPT_CAMERA_MEMORY
+#define OPT_CAMERA_MEMORY 0
+#endif
+
 /* The films (the builder's Films section, below Bug fixes; the user, 20 Nov 2026: "we will need to have the FMVs as
  * their own section underneath Bugfixes in the builder, all optional ..., with the opening randomly choosing from any
  * opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played during

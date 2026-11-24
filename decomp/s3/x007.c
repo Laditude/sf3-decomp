@@ -1836,7 +1836,10 @@ ORIG(0x060568B0) void x007_map_return(s32 u)
     m[93] = 16;
     x005_export23(MAP_OBJ);
     x005_export13(MAP_OBJ);
-    *(s16 *)(X005_CAMERA + 2) = *(s16 *)(GS + 0x116) + 0x400;
+    /* Camera memory (options.h): the yaw as it was before the combat scene (x007_battle kept it in GS +0x116 less
+     * 0x800); the original's + 0x400 turned the view 0x400 off it. The zoom is kept by flag 0x137 (x007_battle sets it
+     * before this call, X005 export 31 then leaves the camera mode) */
+    *(s16 *)(X005_CAMERA + 2) = *(s16 *)(GS + 0x116) + (OPT_CAMERA_MEMORY ? 0x800 : 0x400);
     x005_export31();
     s1st_frame_wait(2);
     s1st_fade_in(115, 20);
