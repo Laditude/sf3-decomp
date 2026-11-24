@@ -2462,21 +2462,31 @@ file had transitions). Phase 1 adds, compiled only with `BANK_SYNC` (banks.h; ev
 - **Any move.** `to` 0xFFFF (`BANK_TR_ANY`): any move out of `from` (a scene whose scripted end the table names by its
   line, not its target: S2's volcano aftermath, 175).
 - **A bank's first entry.** `bank` | `BANK_TR_NEW_GAME` (0x40): after `bank_enter` (story flags clear, the bank file's first
-  game-state bytes, its force's own store live), `new_game_start(1)`: the bank's new game with the campaign kept. X033's
-  export 0 from the bank's build runs (its swap) on start rows compacted in place to the characters in no force (S1's
-  rows 0-20 at S1's first entry: Medion, 20, is in S2's force and keeps S2's record); the game state's first 0x120 bytes,
-  the force nibbles and 1ST's play time (0x060214CC) are put back after it (X033 writes the version word, gold, options,
-  +0x100-+0x102, zeroes the play time and joins 7, 31, 32, 40 and 42 to force 3), as are the names (as before); then the
-  bank's members join its force and its new game's gold is the store's. S3's first entry has no X033 run (its file's new
-  game names none: S3's start rows were written by X002's new game at the cut's start, `x002_new_game` 0x0602BBB4 running
-  S3's X033, and every character a later scenario's rows name has that scenario's record).
-- **The start.** The Campaign select's Synchronology entry (campsel.h `CAMPSEL_ACT_SYNC` 0x14, open on this image) makes
-  X002's new game go to `BANK_CHOICE_SCENE` + 4 (0x1F4; x002.c: the choice range 0x11-0x14 with `BANK_SYNC`), which S3's
-  bank file holds a portal for: bank 2 scene 46 entry 1, `BANK_PORTAL_NEW_GAME | BANK_PORTAL_CUT`. A portal's new game
+  game-state bytes, its force's own store live), `bank_new_game(0, 0, 2)` (`other` 2: keep; the campaign, the block and
+  the bank as `bank_enter` left them): the bank's new game with the campaign kept. X033's export 0 from the bank's build
+  runs (its swap; S3's own X033 by its root id) on start rows compacted in place to the characters in no force (S1's
+  rows 0-20 at S1's first entry: Medion, 20, is in S2's force and keeps S2's record), and only those rows' records are
+  cleared before it (main's playtest fix P4, `bank_new_game`'s `other`: X033's set-class, 0x060785CC, takes a record
+  with HP as a promotion; a character in no force whose row this X033 has not keeps the record its own scenario's X033
+  gave it). The game state's first 0x120 bytes, the force nibbles and 1ST's play time (0x060214CC) are put back after it
+  (X033 writes the version word, gold, options, +0x100-+0x102, zeroes the play time and joins 7, 31, 32, 40 and 42 to
+  force 3), as are the names (as before); then the bank's members join its force and its new game's gold is the
+  store's. S3's first entry runs S3's X033 too: the cut's first new game (the portal into S2, `other` 1) clears every
+  record before S2's X033, so the start records X002's new game in S3's room wrote are gone by then.
+- **The start.** The Campaign select's Synchronology entry (campsel.h `CAMPSEL_ACT_SYNC` 0x30, open on this image) leaves
+  into S3's Gabriel's room (main's flow of 23 Nov 2026, the choice byte kept); its new game (X002 export 10) goes to
+  `BANK_CHOICE_SCENE` + 4 (0x1F4; x002.c: the choice `CAMPSEL_ACT_SYNC` with `BANK_SYNC`), which S3's bank file holds a
+  portal for: bank 2 scene 46 entry 1, `BANK_PORTAL_NEW_GAME | BANK_PORTAL_CUT`. A portal's new game
   now takes its mode from the portal (cut or one scenario), not from the last game's campaign (with `BANK_SYNC`: a title
   return from the cut followed by Scenario 2's new game would have kept the cut's mode, and its switches).
-- **Cost:** 296 bytes (the all-in-one's layer on main, relaxed: 15,228 -> 15,524 of 15,600; 76 left). The new game's keep
-  path holds 318 bytes more on the stack (the game state and nibbles) beside the names' 900.
+- **Cost:** 292 bytes (the all-in-one's layer on main of 24 Nov, relaxed: 15,272 -> 15,564 of 15,600; 36 left; the
+  keep path is a branch of `bank_new_game`, whose code without `BANK_SYNC` is main's instruction for instruction). The
+  new game's keep path holds 318 bytes more on the stack (the game state and nibbles) beside the names' 900.
+- **The directory change and half-read files** (`BANK_ALL`, every all-in-one; 24 Nov 2026, found by the scripted run):
+  `bank_directory` closes every load slot after 1ST's queue is empty, a slot whose file is half read too (+4 sectors
+  left: a field's part reads keep their file open), and zeroes its +4; with three such slots open the open of '..' at S2's
+  exit 48 -> 49 failed and the bank files read by their root ids were S2's own, and a closed slot that kept +4 counted as
+  busy for good (S1's battle B4 stalled for combat loads). `slots_forget` +12 bytes (main's layer 15,260 -> 15,272).
 
 What a switch saves and restores is section 7.2's: each bank's story flags 0x400-0xFFF in its slot (the 35 shared flags
 of the table keep their live value: every bank file lists them), its game-state bytes +0x100-+0x103, its resume point
@@ -2488,7 +2498,7 @@ store f - 1). The force nibbles, records, system flags 0x000-0x3FF, won flags an
 `banks_build.py` with `BANKS_ALL=1 BANKS_SYNC=1` (`SYNC`): `-DBANK_SYNC=1` in every stage's flags; `sync_blocks(bank)`
 writes each bank's own switches (16 bytes each) and the shared list into its resident part; `all_s3_bank` gives `_BANK0`
 S3's first-entry bytes (7, 3, 3, 0: Julian, scenario 3, force 3), its new game (43.4, gold 500, 0xF331, joins 7, 31, 32,
-40, 42, no X033), its switches, the shared list and the portal 0x1F4; `all_campsel` opens the Synchronology entry.
+40, 42, S3's X033), its switches, the shared list and the portal 0x1F4; `all_campsel` opens the Synchronology entry.
 Sizes (resident part, of the 6,144-byte buffer): S2's 5,584 + 19 switches (304) + the shared list (72); S1's 4,440 + 18
 (288) + 72; S3's 268 (portals, 6 switches, the shared list) + its new game.
 
@@ -2497,7 +2507,8 @@ Sizes (resident part, of the 6,144-byte buffer): S2's 5,584 + 19 switches (304) 
 - `emu/sync_switch_test.py LAYER_DIR STATE` (sh2emu, SYNTHETIC bank files and X033, on the 2026-11-23 nightly's S2
   real-play state `bank_battles/run_s2/battle_end.state`): the Synchronology's new game, then all 43 switches in order
   (a later switch's move tried first stays a move; each switch: bank, scene and entry, force, leader and scenario bytes,
-  gold, depot, story flags, the shared flag 0x412 set in S1 kept everywhere; first entries: members, Medion kept, X033's
-  rows for characters in no force, the version word, options, play time and names kept), then Scenario 2's own new game
-  after the cut: one scenario, the cut's first switch a move. **318 checks PASS.**
+  gold, depot, story flags, the shared flag 0x412 set in S1 kept everywhere; first entries: members, the forces' members
+  kept, X033's rows for characters in no force on cleared records (the stand-in notes a row whose record has HP), every
+  other record kept, the version word, options, play time and names kept; S3's X033 on S3's first entry), then Scenario
+  2's own new game after the cut: one scenario, the cut's first switch a move. **322 checks PASS** (on main of 24 Nov).
 - The image: `emu/sync_run.py` (`SYNC_BATTLES.md` "Phase 1").
