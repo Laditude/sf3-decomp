@@ -154,3 +154,11 @@ loses battle 41 at frame 14,695 (3 of 4 units up, 5 of 13 enemies left, no won f
   retail debug loop) was never called from it. A first fix that skipped the entry was reverted (it removed the sound test).
   (3) The 31/32 sprite dimming is compensated in the banners' pixels (`COMP`), not by changing the colour calculation, so
   nothing else on the screen moves. (4) The Synchronology banner is in `assets/user_art/` (the owner's art, README).
+- **24 Nov 2026, the save follow-ups (branch save-followups; OPEN_ISSUES O15, O28, O34, O55):** (1) O34's 0xF331 at an all-in-one
+  S1 / S2 new game was a sampling window, not a missing write: `bank_new_game` writes the bank's word after reading the bank's X033
+  build (about 100 frames after the scene number changes), so nothing was added to the layer (it has no free bytes). (2) Image tests
+  that jump to a church by a scene request (`T.request`) cannot start in S1's or S2's opening: in a cutscene or a battle the
+  request marker is cleared and the scene does not change, and the new game's own scene 43 takes a request before the import and the
+  options are done (a base there gave word 0xF331 and a save named SF3DEF3). The checks that do not need a church (word, slot, options,
+  records at the first field) are in `emu/s2_import_play.py`; the church save needs a driver that plays the opening.
+  (3) On a carry-over import the S1 file's options win over SF3GLOBAL (X002's import runs after the new game): left as it is, O55.
