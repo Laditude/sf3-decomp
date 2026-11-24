@@ -5576,7 +5576,7 @@ within the original's own timing spread. The tool, its rule and the per-file res
   0x198-0x19D), S3's Bestiary uses the element spells' 24 x 24 icons (Golem's for Earth).
   The Earth icon (24 Nov, the user's choice E1 RotSprite) is therefore made at build time (tools/text/earth_icon.py: the S1 Ice
   crystal in browns turned 30 degrees, the user-supplied Negate tile in browns at 45 degrees on it, RotSprite x8). It adds four
-  colours (CRAM 213-216, black and unused in X003's table, which has them at +0x4780 + 2 * index): the icon block lists them
+  colours (CRAM 213-216, black in X003's table, which has them at +0x4780 + 2 * index; free by evidence of reads, 24 Nov: no VDP1 sprite or displayed VDP2 screen reaches them in 3,413 saved states, no picture of the four discs' ITEM_CG.DAT uses a texel 213-216 while 208 (232-238 pictures a disc) and 209-212 are in use, and only X003's table copy writes entries below 256: `Work/runs/agents/2026-11-24_qol6.md`): the icon block lists them
   (+6 their count, (u16 index, u16 word) pairs after the last icon) and `x003_char` writes them to colour RAM each time it draws an
   icon code, like colours 17 and 18.
 - **The resistances**: record +0x8D + element (element 0 Earth, then Fire, Ice, Spark, Wind, Light, Dark); the status
