@@ -325,10 +325,13 @@ controlled force +0x102) with its own gold and storage. 292 bytes (the all-in-on
     switches 1-42 in play (26 by the game, the rest by the guide's moves, the waterfall's 20, S3's first entry 27, the
     "any" switch 38 and S1's ending 42 among them); switch 43 only with `--move-now` (SYNTHETIC: S2's epilogue cannot
     end, below), S3 then playing on (71 -> 72 -> 75).
-  - **img_b** (the same, built with the slot fix, no SYNTHETIC help): switches 1-41 in play.
+  - **img_b** (the same, built with the slot fix, no SYNTHETIC help): switches 1-42 in play (S1's ending 42 by the
+    game), then S2's epilogue (below).
   - **img_c** (the fresh all-in-one on main with phase 1, `sync-phase1-rb`): the Campaign select's Synchronology entry
-    (choice 0x30, S3's room, then the cut's new game at S2 46.1), switches 1-7 in play; the run's fault check then took a
-    BIOS call for a crash (fixed); continued from switch 7 (results added when it ends).
+    (choice 0x30, S3's room, then the cut's new game at S2 46.1), switches 1-14 in play (the switching point 9-14
+    whole). The run stopped twice on the harness, not the game: its fault check took a BIOS call for a crash (fixed),
+    and in S2's battle B5 (switch 13) the guide's move was not taken for 150,000 frames on one run and on the first
+    try on the next (forced wins from 2,000 frames instead of 3,000); not run past 14.
 - **Switch 43 is not reached in play: S2's epilogue (194) stops in 1ST's ADDRESS ERROR report** (X005 draws NPC 0x3D,
   sprite 0x9E, with no sprite instance), with or without the Synchronology (a plain Scenario 2 game on main's image,
   warped there, does the same): `OPEN_ISSUES.md` O60, `ENGINE_NOTES.md`.
