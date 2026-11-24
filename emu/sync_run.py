@@ -392,13 +392,14 @@ def main():
         if f - last_switch_f > a.give_up:
             stop = f'no switch for {a.give_up} frames'; break
         control = menu_at is not None and f - menu_at > a.control
-        if not control and since <= a.stuck: continue
+        long_battle = in_battle and f - b_start >= 30000 and (f - b_start) % 9000 < 1   # (one that its forced wins don't end)
+        if not control and since <= a.stuck and not long_battle: continue
         # the guide: the next switch's stretch, scene and move
         due = sws[done] if done < len(sws) else None
         if due is None: continue                             # past the last switch: S3 plays on
         if due['bank_out'] != snap.bank:
             stop = f'switch {done + 1} is due in bank {due["bank_out"]}, but bank {snap.bank} plays'; break
-        if in_battle and f - b_start < 30000: continue        # (a battle: its forced wins; a move only after 30,000)
+        if in_battle and not long_battle: continue           # (a battle: its forced wins; a move only after 30,000)
         for _ in range(90): step({PAD['A']} if _ % 30 in range(10, 14) else set())   # cancel: the field menu closed
         for _ in range(60): step(set())
         todo = [b for b in due.get('battles', []) if b not in played[snap.bank]]
