@@ -121,6 +121,7 @@ game.config2.palette.label	Colour-blind
 game.config2.palette.value.0	Blue/Orng
 game.config2.palette.value.1	White/Red
 game.config2.palette.value.2	White/Drk
+game.config2.palette.value.3	Off
 game.config2.tints.help	Premium Disc Battle Tints
 game.config2.tints.label	Battle Tints
 game.config2.tints.value.0	Off

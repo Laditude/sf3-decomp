@@ -33,7 +33,7 @@
 #define CFG_CURSOR          (CFG_B_A << 8 | 0)    /* Faster automatic cursor: 0 normal, 1 fast (FAST_AUTO_CURSOR's speeds) */
 #define CFG_TINTS           (CFG_B_A << 8 | 4)    /* the battle tint list's added rows (the PD's): 0 off, 1 on */
 #define CFG_ENEMY           (CFG_B_B << 8 | 0)    /* Faster enemy movement: 0 1x, 1 1.5x, 2 2x, 3 3x, 4 Instant */
-#define CFG_PALETTE         (CFG_B_B << 8 | 4)    /* Colour-blind colours: 0 blue / orange, 1 white / red, 2 white / dark */
+#define CFG_PALETTE         (CFG_B_B << 8 | 4)    /* Colour-blind colours: 0 blue / orange, 1 white / red, 2 white / dark, 3 off */
 #define CFG_WALCURAY        (CFG_B_C << 8 | 8)    /* Quiet Walcuray: player 2's driver level for his hum (0 mute, 127 full) */
 #define CFG_FRIEND          (CFG_B_E << 8 | 0)    /* the Friendship Counter's place: 0 beside every name, 1 the selected pair's beside
                                                      the level name, 2 none (stored + 1: qol_runtime.h's QR_FC_NAMES, _LEVEL,
@@ -59,7 +59,7 @@
 #define CFG_DEF_CURSOR      1               /* the item on: fast */
 #define CFG_LAST_ENEMY      4
 #define CFG_DEF_ENEMY       (OPT_ENEMY_MOVE_SPEED ? OPT_ENEMY_MOVE_SPEED - 1 : 0)
-#define CFG_LAST_PALETTE    2
+#define CFG_LAST_PALETTE    3               /* 3 Off (round 32, 24 Nov 2026: "need to be able to turn on/off"): the original colours */
 #define CFG_DEF_PALETTE     (OPT_COLOUR_BLIND_PALETTE ? OPT_COLOUR_BLIND_PALETTE - 1 : 0)
 #define CFG_LAST_WALCURAY   10              /* the page's values: mute, 10 % .. 100 % (the level of each: CFG_LEVELS) */
 #define CFG_DEF_WALCURAY    (OPT_QUIET_WALCURAY ? OPT_QUIET_WALCURAY - 1 : 10)

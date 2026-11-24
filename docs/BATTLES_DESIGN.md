@@ -224,6 +224,10 @@ counts, for each pair of the force, the story battles both had joined before thi
 to be read from the scene data and the screenplay workbooks)*. With 12 members, 66 pairs: 66 B a force. When the roll
 happens and the curve are question B-2.
 
+**Cap: 44 points** (the user, round 32, 24 Nov 2026: "Capped at 44"). A challenge's friendships are set at most 44, so no pair starts as a
+Soulmate (45 points and a roll, 1.4): a Soulmate has to be earned in the battle. The roll's curve is capped at 44 *(nothing is
+built for challenges yet; this only records the rule)*.
+
 ### 4.8 Innovator: the turn limit
 
 - **Turn limits only, per battle** (22 Nov, answer 4): `challenge_limits.csv`'s `turn_limit` (1-100: the round counter
