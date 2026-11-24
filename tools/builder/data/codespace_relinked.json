@@ -1,7 +1,7 @@
 {
-"codespace_made": "2026-11-23T05:49:19",
+"codespace_made": "2026-11-23T21:46:08",
 "format": 1,
-"made": "2026-11-23T06:39:27",
+"made": "2026-11-24T10:37:12",
 "switches": [
 "BATTLE_TINTS",
 "COLOURED_FRIENDSHIPS",
@@ -69,6 +69,19 @@
 "STRIP_DEBUG"
 ],
 "units": {
+"1ST": {
+"c": 67896,
+"keys": [
+"FIX_CD_STALL",
+"FIX_SLOWDOWN",
+"FIX_TEXT_LAYER_ROWS",
+"SCENARIO_BANKS",
+"STRIP_DEBUG"
+],
+"reserved": 0,
+"room": 119676,
+"used": 111180
+},
 "X001": {
 "c": 1440,
 "keys": [],
@@ -106,7 +119,7 @@
 "used": 14356
 },
 "X005": {
-"c": 16710,
+"c": 16698,
 "keys": [
 "FIX_SPRITE_UNLOAD_SLOT",
 "PD_WATER_SHADOW",
@@ -115,10 +128,10 @@
 ],
 "reserved": 0,
 "room": 18752,
-"used": 16610
+"used": 16598
 },
 "X006": {
-"c": 16526,
+"c": 16586,
 "keys": [
 "COLOUR_BLIND_PALETTE=1",
 "FIX_RAISED_TILE_FLIPS",
@@ -128,12 +141,13 @@
 ],
 "reserved": 0,
 "room": 18372,
-"used": 16262
+"used": 16326
 },
 "X007": {
-"c": 29010,
+"c": 29142,
 "keys": [
 "COLOURED_FRIENDSHIPS",
+"COLOUR_BLIND_PALETTE=1",
 "FAST_AUTO_CURSOR",
 "FIX_BATTLE_START_QUEUE",
 "FIX_COUNTER_ITEMS",
@@ -145,7 +159,7 @@
 ],
 "reserved": 2696,
 "room": 30000,
-"used": 28798
+"used": 28930
 },
 "X008": {
 "c": 24736,
@@ -177,7 +191,7 @@
 "used": 12152
 },
 "X012": {
-"c": 39694,
+"c": 39754,
 "keys": [
 "COLOUR_BLIND_PALETTE=1",
 "EXTENDED_SPECIALS",
@@ -187,7 +201,7 @@
 ],
 "reserved": 0,
 "room": 46436,
-"used": 38782
+"used": 38830
 },
 "X013": {
 "c": 24202,
@@ -213,7 +227,7 @@
 "used": 23534
 },
 "X014": {
-"c": 65180,
+"c": 64960,
 "keys": [
 "BATTLE_TINTS",
 "FIX_BANK_VOICES",
@@ -227,7 +241,7 @@
 ],
 "reserved": 0,
 "room": 71632,
-"used": 64168
+"used": 63952
 },
 "X015": {
 "c": 7420,
@@ -256,7 +270,9 @@
 "X018": {
 "c": 6166,
 "keys": [
-"FIX_DIFFICULTY_ORDER"
+"FIX_DIFFICULTY_ORDER",
+"SCENARIO_BANKS",
+"STRIP_DEBUG"
 ],
 "reserved": 0,
 "room": 7852,
@@ -348,7 +364,7 @@
 "used": 3348
 },
 "X032": {
-"c": 21358,
+"c": 21378,
 "keys": [
 "FIX_SAVE_DIR_ROOM",
 "FIX_SAVE_LIST_FACES",
@@ -357,7 +373,7 @@
 ],
 "reserved": 0,
 "room": 24980,
-"used": 21386
+"used": 21406
 },
 "X033": {
 "c": 3424,
@@ -380,14 +396,15 @@
 "used": 2552
 },
 "X039": {
-"c": 15896,
+"c": 17516,
 "keys": [
 "FIX_PCM_RETURN",
-"SAVE_UNIFIED"
+"SAVE_UNIFIED",
+"SCENARIO_BANKS"
 ],
 "reserved": 0,
 "room": 29264,
-"used": 15460
+"used": 17532
 },
 "X044": {
 "c": 20744,
@@ -409,7 +426,7 @@
 ],
 "reserved": 0,
 "room": 1456,
-"used": 1436
+"used": 1448
 },
 "X046": {
 "c": 11196,
