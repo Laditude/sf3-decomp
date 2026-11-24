@@ -2,7 +2,7 @@
   "format": 2,
   "id": "friendship-counter",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "applies_to": [
     "S1",
     "S2",
@@ -10,7 +10,17 @@
     "PD"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "FRIENDSHIP_COUNTER"
   },
-  "x-type": "Interface"
+  "x-type": "Interface",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "FRIENDSHIP_COUNTER"
+  ],
+  "x-decided": "11 Nov 2026 (the user, item sheet, item 44): \"Points only, indicate hidden soulmate growth rate by the colour of their relationship font (white as default, brighter green the higher it is), only on the selected pair. Mock this up also.\" 12 Nov 2026: the mock-up (Work/mockups/friendship_counter_mockup.png, _sheet.png): the selected pair's points right of the level name (\"Ally 2\"), the level name's colour by the pair's rate (thresholds left to the user). 24 Nov 2026 (round 28): \"this was mocked up a while ago, I believe it just shows the friendship number next to the name on the friendship list in status.\"",
+  "x-built": "24 Nov 2026: engine switch FRIENDSHIP_COUNTER (decomp/include/options.h), as the user's round-28 words have it: each member's friendship points with the unit beside the member's name in the Friendship page's list. X017 x017_page_friends (0x0608BED8) parts 0 (the page drawn) and 1 (the list redrawn after a scroll): after each name (message 0x137 at x 0x87), the pair's points (X002 export 28, the triangle at 0x060304E0, a signed byte: 0-100 in play) as three characters at the fixed advance 8 (X003 exports 28 and 19), right-aligned at x 200-224 of the page window (0xE0 wide), then the advance back to 0, so the names and the page's other parts draw as before; part 1's clear (x 0x82-0xE0) takes the old numbers with the old names. The widest S3 name, Murasame (62 px), ends at x 197. Every bank's X017 build. Off: X017 byte-identical (packed, no switch and the Definitive preset). Packed with the Definitive preset + the switch: 0 problems, 100 bytes of X017's 2,776 free. Beetle (Work/tmp/qol2/fctest.py, fcdecode.py; outputs Work/tmp/qol2/out/fctest): the packed X017 installed into the state, the field menu, Status, a member, Right to the Friendship page; the page window's character elements read from RAM (x, y, VDP1 slot) and their VDP1 textures matched against the bank font's digits. The user's town state 11 (Julian with Gracia 1, Donhort 2, Kate 0, Edmund 5: drawn 1, 2, 0, 5 ending at x 224) and state 22 (8 others, drawn as their points); with the switch off nothing right of the names. The scene state sc53_complete_end (HQ X1DST_J, the COMPLETE force: 19 others; SYNTHETIC entry) scrolled 12 rows (FR_TOP 4, part 1): 44 35 16 33 17 10 45 20 26 6, each the pair's points.",
+  "x-open": "Questions for the user: (1) the 12 Nov mock-up showed the selected pair's points only, beside the level name (\"Ally 2\"); round 28's words say beside the name in the list, which is what is built: keep it, the mock-up's place, or both? (2) The mock-up's colour of the level name by the pair's hidden rate (white to green; thresholds never chosen): wanted too, or just the number? (3) A name the builder makes wider than about 64 px (8 or 9 letters) runs into the number: narrow the column to two digits (100 is the cap) or leave it?"
 }

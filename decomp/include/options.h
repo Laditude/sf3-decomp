@@ -854,6 +854,17 @@
 #define OPT_RESERVES_IN_TOWN 0
 #endif
 
+/* X017 0x0608BED8 (x017_page_friends, parts 0 and 1): Friendship Counter. The status pages' Friendship page lists the
+ * other members; beside each name, the pair's friendship points (X002 export 28, the triangle at 0x060304E0: 0-100 in
+ * play, level thresholds 0/10/20/30/45) as three characters at the fixed advance 8, right-aligned at x 200-224 of the
+ * page window (the list's names start at 0x87; the widest S3 name, Murasame, ends at 197). The number style goes back to
+ * 0 after each, so the names and the page's other parts draw as before. The user, 24 Nov 2026 (round 28): "it just
+ * shows the friendship number next to the name on the friendship list in status". Every bank's X017 build. Catalog
+ * friendship-counter (Quality of life: on by default) */
+#ifndef OPT_FRIENDSHIP_COUNTER
+#define OPT_FRIENDSHIP_COUNTER 0
+#endif
+
 /* X007 0x060568B0 (x007_map_return) and X022 0x060706A8 (x022_end): Battle camera memory. Before a combat scene x007_battle
  * keeps the battle map camera's yaw (X005's CAMERA_ANGLES + 2) in game state +0x116 less 0x800; after it x007_map_return set
  * the yaw to that + 0x400, so every combat scene turned the view 0x400 (5.6 degrees) off the player's; the zoom (camera mode

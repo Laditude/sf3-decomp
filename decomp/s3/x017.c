@@ -18,6 +18,7 @@
  * the party and its reserve, as at HQ (options.h) */
 #define TOWN_MODE           (OPT_RESERVES_IN_TOWN ? 0 : 1)
 #define x002_spell_row      CALLF(0x0602A1D4, u8 *, (s32))         /* export 39: a spell's row */
+#define x002_friend_points  CALLF(0x0602A150, s32, (s32, s32))     /* export 28: a pair's friendship points (a byte) */
 
 /* X003 (text and windows, 0x06036800) */
 #define x003_export2        CALLF(0x06036818, u32, (s32, s32, s32, s32, s32))   /* a window (x, y, w, h, kind) */
@@ -1666,6 +1667,20 @@ ORIG(0x0608BDA0) s32 x017_page_class(u32 win, s32 unit, u32 part)
     return 0;
 }
 
+/* OPT_FRIENDSHIP_COUNTER (options.h): beside each member's name in the list, the pair's friendship points (X002 export
+ * 28, a signed byte) as three characters at the fixed advance 8, right-aligned to the window's edge (x 200-224; the
+ * widest name, Murasame, ends at 197), the advance back to the names' 0 after it */
+#if OPT_FRIENDSHIP_COUNTER
+#define FC_POINTS(win, unit, other, y)                                                                                \
+    do {                                                                                                              \
+        x003_number_style(8);                                                                                         \
+        x003_number((s8)x002_friend_points(unit, other), 2, win, 200, y);                                             \
+        x003_number_style(0);                                                                                         \
+    } while (0)
+#else
+#define FC_POINTS(win, unit, other, y) do { } while (0)
+#endif
+
 /* the friendship page: part 0 its head, the members (the unit left out, ten from FR_TOP) and the stats; 1 the members
  * redrawn; 2 the supports FRIEND gives (X013 export 6: "+" and the value at the type's row); 3 the friendship level
  * (0x185 + level), 4 its words (0x18A, or 0x18A + the first type, with pairs of types 14-18). Parts 1-4 need two
@@ -1692,6 +1707,7 @@ ORIG(0x0608BED8) s32 x017_page_friends(u32 win, s32 unit, u32 part)
                 else {
                     x017_name_arg(LIST[i], 0);
                     x003_text_at(0x137, win, 0x87, y);
+                    FC_POINTS(win, unit, LIST[i], y);
                     y += 13;
                 }
         STAT_LABELS(win);
@@ -1709,6 +1725,7 @@ ORIG(0x0608BED8) s32 x017_page_friends(u32 win, s32 unit, u32 part)
             else {
                 x017_name_arg(LIST[i], 0);
                 x003_text_at(0x137, win, 0x87, y);
+                FC_POINTS(win, unit, LIST[i], y);
                 y += 13;
             }
         break;
