@@ -7,6 +7,7 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "save_unified.h" /* OPT_SAVE_UNIFIED: the unified Definitive save */
+#include "save_global.h"  /* OPT_SAVE_UNIFIED: SF3GLOBAL (stage i) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -197,7 +198,11 @@ ORIG(0x06089D58) s32 x032_name_draw(void);
 ORIG(0x06089DFC) void x032_entry_delete(void);
 ORIG(0x06089E98) void x032_entry_blanks(void);
 ORIG(0x06089EE0) s32 x032_entry_input(void);
+#if OPT_SAVE_UNIFIED
+ORIG(0x0608A144) s32 x032_global(s32 op);
+#else
 ORIG(0x0608A144) void x032_debug_loop(void);
+#endif
 ORIG(0x0608A1C0) u32 x032_scenario(void);
 ORIG(0x0608A1F0) s32 x032_load_menu(void);
 ORIG(0x0608A2F8) void x032_msg_19E(void);
@@ -720,6 +725,12 @@ ORIG(0x06088B30) s32 x032_save_write(s32 dev, u32 name, u8 *date)
         size = 0x1BC;
         lead = (u8 *)0x0608E2F0;
         break;
+#if OPT_SAVE_UNIFIED
+    case 9:                                     /* SF3GLOBAL (SG_WORD, stage i): its comment its mark, "SF3GLOBAL" */
+        size = SG_BYTES;
+        lead = s + SG_NAME_AT;
+        break;
+#endif
     }
     if (!size)
         return 7;
@@ -1465,6 +1476,28 @@ ORIG(0x06089EE0) s32 x032_entry_input(void)
     return 0;
 }
 
+#if OPT_SAVE_UNIFIED
+/* export 2 with the unified save (stage i, SAVE_FORMAT.md 11.1.3): SF3GLOBAL, the global file (save_global.h), in place
+ * of the debug loop below (called only from the retail debug menu, X003's): op SG_READ (x002_main at boot) the file read
+ * from the Saturn's memory or else the cartridge into the resident copy (none: marked so), SG_SHOW (before the main
+ * menu's Options) its options into the game state, SG_WRITE (after it) the game state's options into the resident copy
+ * and the file, written on the device it was found on, else the other; the save slot cleared (x032_save_write keeps the
+ * name it wrote). READ and SHOW put the resident copy into the game state (sg_apply; nothing when there is none) and send
+ * the sound output (+0xFD: 0xF4 stereo, 0xF5 mono). The library's result */
+ORIG(0x0608A144) s32 x032_global(s32 op)
+{
+    u8 name[12], *s;
+    s32 r = 0, dev, k;
+    x032_bup_init();
+    s = (u8 *)MEM32(SAVE_BUF);
+    dev = sg_prep(op, s, name);                 /* (X039) the name, the device to try first; SG_WRITE: the file */
+    for (k = 0; op != SG_SHOW && k <= 1; k++, dev = !dev)
+        if (!(r = op ? x032_save_write(dev, (u32)name, 0) : x032_read(dev, name)))
+            break;
+    SYS_BYTES[12] = 99;                         /* (no game runs: no slot, and none named SF3GLOBAL) */
+    return sg_done(op, s, r, dev);              /* (X039) READ taken; READ and SHOW into the game state */
+}
+#else
 /* export 2: a debug loop that never returns: a new game (X002 export 10) as scenario 2's version, then each frame
  * pair A (0x400) saves (export 9) and B (0x200) loads (export 8), three frames apart */
 ORIG(0x0608A144) void x032_debug_loop(void)
@@ -1488,6 +1521,7 @@ ORIG(0x0608A144) void x032_debug_loop(void)
         s1st_frame_wait(3);
     }
 }
+#endif
 
 /* export 24: the version's scenario digit (game state +0's bits 4-7) kept at 0x0609F9F8; its bits returned (the clamp
  * to 1 past 3 only runs for 0: never) */
@@ -1562,12 +1596,9 @@ ORIG(0x0608A340) s32 x032_save_menu(void)
              * overwritten by the save function of the next scenario") the slot is a Definitive file of another
              * scenario (SF3DEF<m>_nn, m 1-3 not this game's digit): the COMPLETE file this game's new game imported
              * (fm_do load k 0 and k 9 keep a unified file's slot). Picked ("save here?" yes), it is replaced: deleted,
-             * and the game saved under this scenario's next free name (SF3DEF<n>_nn), which becomes the slot. An
-             * original file never gives a slot (x032_load), so it is never written over */
-            if (SYS_BYTES[3] == 'D' && (u32)(SYS_BYTES[6] - '1') <= 2 && SYS_BYTES[6] != (g >> 4) + '0') {
-                x032_delete(dev, (u32)SYS_BYTES);
-                s1st_strncpy(SYS_BYTES, (u32)x032_free_name(dev, g >> 4), 11);
-            }
+             * and the game saved under this scenario's next free name (SF3DEF<n>_nn), which becomes the slot
+             * (su_slot). An original file never gives a slot (x032_load), so it is never written over */
+            su_slot(SYS_BYTES, g >> 4);         /* (X039: X032's packed room is short) */
 #endif
             x032_save_now();
             if (!x002_flag(0x103))
