@@ -185,6 +185,7 @@ class Catalog:
                 'file_categories': FILE_CATEGORIES.asdict()}
 
 
+BUILD_STEP_SWITCHES = {'S1_HQ_BOOKCASE'}     # switches a build step tests, not C (the check below)
 WORDING_FIELDS = ('summary', 'description', 'changes', 'notes', 'known_issues')     # item.<id>.<field> in wording.xlsx, besides name
 WORDING_LINES = ('changes', 'known_issues')                  # a list: one line per entry
 STRAY_FIELDS = ('name', 'summary', 'description', 'changes', 'notes', 'known_issues', 'target_notes')
@@ -334,8 +335,10 @@ def load():
         idx = option_tests()
         for m in items.values():
             for o in m['switches'] + m['off_switches'] + [v['switch'] for v in (m.get('setting_switches') or {}).values() if isinstance(v, dict)]:
-                # (the films' FILM_* switches: the image step places the files, tools/disc/films.py; no C tests them)
-                if o in opts and idx is not None and not option_index.tested(idx, o) and not o.startswith('FILM_'):
+                # (the films' FILM_* switches: the image step places the files, tools/disc/films.py; no C tests them;
+                # BUILD_STEP_SWITCHES: a build step's own, as S1_HQ_BOOKCASE's map, tools/decomp/banks_build.py)
+                if o in opts and idx is not None and not option_index.tested(idx, o) and not o.startswith('FILM_') \
+                        and o not in BUILD_STEP_SWITCHES:
                     problems.append(f'{m["_file"]}: switch {o} is tested by no C, so it changes nothing')
     cat = Catalog(items, folders, problems)
     for m in items.values():

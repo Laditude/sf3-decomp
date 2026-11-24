@@ -5,7 +5,7 @@ player's disc data (Work/data, tools/data/extract.py): nothing of the disc's goe
     python -I tools/data/bestiary.py [--scenario S] [--out DIR] [--order level|name]
                                                                           the data block (bestiary_data.bin) and its
                                                                           listing
-    python -I tools/data/bestiary.py mpd [--scenario S] [--out DIR] [--image BIN | --src FILE] [--donor BIN]
+    python -I tools/data/bestiary.py mpd [--scenario S] [--out DIR] [--image BIN | --src FILE] [--donor BIN] [--plain]
                                                                           the HQ map (S3HONJ.MPD, S2's S2HONJ.MPD)
                                                                           with the bookcase's back showing the
                                                                           front's books (texture 30, vertex order
@@ -335,9 +335,11 @@ def _texture_words(first, texs):
     return list(struct.unpack('>%dH' % (len(t) // 2), t))
 
 
-def s1_hq_map(s1, s3):
+def s1_hq_map(s1, s3, bestiary=True):
     """S1's HQ map (S1 the port's HONJIN.MPD, in S3's layout; S3 the S3 disc's S3HONJ.MPD) with S3's bookcase in place
-    of the two crates (the block note above) -> (bytes, report lines)"""
+    of the two crates (the block note above) -> (bytes, report lines). bestiary False (the Scenario 1 HQ bookcase alone,
+    switch S1_HQ_BOOKCASE, 24 Nov 2026): S3's bookcase as S3 has it (its back not showing the front's books) and the two
+    cells left as S1 has them (no event: X008 finds nothing there, as at the crates)"""
     sys.path.insert(0, os.path.join(REPO, 'tools', 'mpd')); sys.path.insert(0, os.path.join(REPO, 'tools', 'port'))
     import mpd_edit, wlzss
     B, u32 = MPD_BASE, lambda d, o: struct.unpack_from('>I', d, o)[0]
@@ -345,7 +347,8 @@ def s1_hq_map(s1, s3):
     # S3's model (found before its back is patched: the patch changes a texture) and the instance that shows it
     qp, recs = bookcase_find(bytes(s3))
     s3 = bytearray(s3)
-    for o, v in bookcase_patch(bytes(s3), 'S3HONJ.MPD'): s3[o:o + len(v)] = v
+    if bestiary:
+        for o, v in bookcase_patch(bytes(s3), 'S3HONJ.MPD'): s3[o:o + len(v)] = v
     s3 = bytes(s3)
     c3, _ = mpd_edit.chunk(s3, 1)
     insts = lambda d, c: [c + 12 + 0x3C * k for k in range(struct.unpack_from('>H', d, c + 8)[0])]
@@ -372,9 +375,12 @@ def s1_hq_map(s1, s3):
     s5 = mpd_edit.read_chunk5(d)
     busy = [(cx, cz, s5[0x6000 + cz * 64 + cx]) for cx, cz in S1_HQ_CELLS if s5[0x6000 + cz * 64 + cx]]
     if busy: sys.exit(f'HONJIN.MPD: the bookcase\'s cells hold events already: {busy}')
-    # the cells
-    d, notes = mpd_edit.apply(d, {'events': {f'{cx},{cz}': HQB_CELL for cx, cz in S1_HQ_CELLS}})
-    rep.append('cells %s: event 0x%02X' % (' '.join('(%d, %d)' % c for c in S1_HQ_CELLS), HQB_CELL))
+    # the cells (the Bestiary's way in; the bookcase alone leaves them as they are)
+    if bestiary:
+        d, notes = mpd_edit.apply(d, {'events': {f'{cx},{cz}': HQB_CELL for cx, cz in S1_HQ_CELLS}})
+        rep.append('cells %s: event 0x%02X' % (' '.join('(%d, %d)' % c for c in S1_HQ_CELLS), HQB_CELL))
+    else:
+        rep.append('cells %s: no event (the bookcase alone)' % ' '.join('(%d, %d)' % c for c in S1_HQ_CELLS))
     # the textures: S3's 30-32 after S1's in chunk 7
     def tex_chunk(m, k):
         o, s = mpd_edit.chunk(m, k)
@@ -431,10 +437,11 @@ def s1_hq_map(s1, s3):
     return bytes(d), rep
 
 
-def mpd_main(scen, out, image=None, src=None, donor=None):
+def mpd_main(scen, out, image=None, src=None, donor=None, plain=False):
     """the scenario's HQ map read from the player's image (IMAGE: its Track 1 .bin; default the original disc the data
     tables read, tools/data/common.py) or from the file SRC (Definitive S2 and S1: the port's copy, banks_build.py),
-    patched (S1: s1_hq_map, S3's bookcase from DONOR or the S3 disc), written to OUT under the map's own name"""
+    patched (S1: s1_hq_map, S3's bookcase from DONOR or the S3 disc), written to OUT under the map's own name. plain
+    (S1 only): the bookcase alone, without the Bestiary's back and cells (switch S1_HQ_BOOKCASE)"""
     name = SCENARIOS[scen]['hq']
     if not name: sys.exit(f'{scen}: no HQ bookcase (docs/BESTIARY.md)')
     sys.path.insert(0, HERE)
@@ -443,10 +450,11 @@ def mpd_main(scen, out, image=None, src=None, donor=None):
     os.makedirs(out, exist_ok=True)
     p = os.path.join(out, name)
     if scen == 'S1':
-        m, rep = s1_hq_map(bytes(b), common.Disc('S3', donor).read(SCENARIOS['S3']['hq']))
+        m, rep = s1_hq_map(bytes(b), common.Disc('S3', donor).read(SCENARIOS['S3']['hq']), bestiary=not plain)
         open(p, 'wb').write(m)
-        print('%s: S3\'s bookcase put in: %s' % (p, '; '.join(rep)))
+        print('%s: S3\'s bookcase put in%s: %s' % (p, ' (alone)' if plain else '', '; '.join(rep)))
         return
+    if plain: sys.exit(f'{scen}: --plain is for S1 (the other HQs have their bookcase)')
     patch = bookcase_patch(bytes(b), name)
     for o, v in patch: b[o:o + len(v)] = v
     open(p, 'wb').write(bytes(b))
@@ -463,12 +471,14 @@ def main():
     ap.add_argument('--src', help='mpd: the map file to patch (in place of reading it from the image)')
     ap.add_argument('--donor', help='mpd --scenario S1: the S3 image (Track 1 .bin) S3\'s bookcase is read from '
                                     '(default the original S3 disc)')
+    ap.add_argument('--plain', action='store_true', help='mpd --scenario S1: S3\'s bookcase alone, as S3 has it (no '
+                                                         'Bestiary: its back and cells unchanged; switch S1_HQ_BOOKCASE)')
     ap.add_argument('--order', choices=ORDERS, help='a chapter\'s entries by level or by name (default: name, every '
                                                     'scenario)')
     o = ap.parse_args()
     out = o.out or out_dir(o.scenario)
     if o.what == 'mpd':
-        return mpd_main(o.scenario, out, o.image, o.src, o.donor)
+        return mpd_main(o.scenario, out, o.image, o.src, o.donor, o.plain)
     blob, report = build(o.scenario, o.order)
     os.makedirs(out, exist_ok=True)
     open(os.path.join(out, 'bestiary_data.bin'), 'wb').write(blob)
