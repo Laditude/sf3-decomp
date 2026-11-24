@@ -74,6 +74,7 @@ def grown(name, img):
     """NAME relinked by tools/decomp/relink.py from the same packed build (its source and report in SCENES) into
     IMG/relink_kept/, or None where it can't be (24 Nov 2026: no function kept original on an image; the 7 battle files
     whose C outgrew their region go on past their end, relink.py GROW)"""
+    if HERE not in sys.path: sys.path.insert(0, HERE)  # (run through tools/builder/run_decomp_image.py too)
     import relink
     out = os.path.join(img, 'relink_kept', name)
     try:
