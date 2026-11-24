@@ -1557,6 +1557,18 @@ ORIG(0x0608A340) s32 x032_save_menu(void)
             if (!x002_flag(0x103))
                 s1st_sound(0x105);
             x032_msg_19E();
+#if OPT_SAVE_UNIFIED
+            /* (stage e, SAVE_FORMAT.md 11.7: the COMPLETE file as a save slot; the user, round 21: "capable of being
+             * overwritten by the save function of the next scenario") the slot is a Definitive file of another
+             * scenario (SF3DEF<m>_nn, m 1-3 not this game's digit): the COMPLETE file this game's new game imported
+             * (fm_do load k 0 and k 9 keep a unified file's slot). Picked ("save here?" yes), it is replaced: deleted,
+             * and the game saved under this scenario's next free name (SF3DEF<n>_nn), which becomes the slot. An
+             * original file never gives a slot (x032_load), so it is never written over */
+            if (SYS_BYTES[3] == 'D' && (u32)(SYS_BYTES[6] - '1') <= 2 && SYS_BYTES[6] != (g >> 4) + '0') {
+                x032_delete(dev, (u32)SYS_BYTES);
+                s1st_strncpy(SYS_BYTES, (u32)x032_free_name(dev, g >> 4), 11);
+            }
+#endif
             x032_save_now();
             if (!x002_flag(0x103))
                 s1st_sound_wait();
@@ -2071,6 +2083,10 @@ ORIG(0x0608B124) s32 x032_fm_do(s32 mode, s32 k, u8 **list, s32 r)
         rec = list[FILES[4]];
         x032_load((s8)rec[27], rec);
         x002_carry((u8 *)MEM32(SAVE_BUF));
+#if OPT_SAVE_UNIFIED
+        return 0;                               /* (stage e) the carried file's slot kept: a unified COMPLETE file's
+                                                 * (x032_load; an original file's is none), for x032_save_menu to offer */
+#endif
     } else
         return 0;
     SYS_BYTES[12] = 99;
