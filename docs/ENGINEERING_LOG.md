@@ -6,8 +6,8 @@ commit. Newest first. Agents add an entry for any choice another developer would
 - **24 Nov 2026, the options menu's second page** (round 29: run-time settings on a secondary config window, L / R on the
   options; branch config-page-2). (1) The values are game-state bytes, so every save keeps its own and a new game clears
   them: the five spare ones a census of 6,319 states and 595 saves found (+0x112, +0x113, +0x11A, +0x118, +0xF7; ENGINE_NOTES
-  "The options menu's second page"), values in nibbles where they fit, two kept for the Friendship Counter's mode and
-  Unbroken Music. A field of 0 is "the build's default", so old saves, a new game without SF3GLOBAL and a value past an
+  "The options menu's second page"), values in nibbles where they fit; +0xF7's low nibble is the Friendship Counter's place, which
+  qol-3 put there on its own (`qol_runtime.h`), so the page took it as its sixth row; +0x118 and +0xF7's high nibble are kept for Unbroken Music. A field of 0 is "the build's default", so old saves, a new game without SF3GLOBAL and a value past an
   item's range need no conversion. (2) The default is each item's builder setting (its valued switch); ENEMY_MOVE_SPEED
   became 1 + the setting (1x = 1) so the item on at 1x still builds the code, as QUIET_WALCURAY's 11 is 100 %. (3) The page
   is a Framework item (config-page) the five items require, so it is on whenever one is; an item not built has no row.

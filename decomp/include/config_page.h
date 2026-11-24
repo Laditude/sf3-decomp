@@ -14,7 +14,8 @@
  * its valued switch), else the value + 1 (Walcuray's: the driver level + 1, CFG_LEVELS), so a save or SF3GLOBAL from
  * before the page, a new game with no SF3GLOBAL, or a value past the item's last all read as the build's default.
  *
- * Who reads them, each when it acts (nothing caches them): X007 x007_battle (the turn-start flight) and x007_target_pick
+ * Who reads them, each when it acts (nothing caches them): X017 x017_page_friends (the Friendship Counter's place, at each
+ * draw: qol_runtime.h QR_FC_MODE), X007 x007_battle (the turn-start flight) and x007_target_pick
  * (the AI's target cursor), x007_ai_turn and x007_unit_walk_path (an enemy's walk), x007_map_look (the colour-blind
  * palette, made at each pick), 1ST s1st_sound_pump (Walcuray's level, set before each start of his hum), X014 x014_tint
  * (at each combat scene's start) */
@@ -26,16 +27,19 @@
 #define CFG_B_A             0x112           /* the cursor (low), the tint rows (high) */
 #define CFG_B_B             0x113           /* the enemies' speed (low), the palette (high) */
 #define CFG_B_C             0x11A           /* Walcuray's level + 1 */
-#define CFG_B_D             0x118           /* (reserved) the Friendship Counter's mode (low), Unbroken Music's volume (high) */
-#define CFG_B_E             0xF7            /* (reserved) Unbroken Music: continues in towns (a place a 2-bit value) */
+#define CFG_B_D             0x118           /* (reserved) Unbroken Music: continues in towns (a place a 2-bit value) */
+#define CFG_B_E             0xF7            /* the Friendship Counter's mode (low: qol_runtime.h's bits 0-1, qol-3), (reserved)
+                                             * Unbroken Music's volume (high) */
 #define CFG_CURSOR          (CFG_B_A << 8 | 0)    /* Faster automatic cursor: 0 normal, 1 fast (FAST_AUTO_CURSOR's speeds) */
 #define CFG_TINTS           (CFG_B_A << 8 | 4)    /* the battle tint list's added rows (the PD's): 0 off, 1 on */
 #define CFG_ENEMY           (CFG_B_B << 8 | 0)    /* Faster enemy movement: 0 1x, 1 1.5x, 2 2x, 3 3x, 4 Instant */
 #define CFG_PALETTE         (CFG_B_B << 8 | 4)    /* Colour-blind colours: 0 blue / orange, 1 white / red, 2 white / dark */
 #define CFG_WALCURAY        (CFG_B_C << 8 | 8)    /* Quiet Walcuray: player 2's driver level for his hum (0 mute, 127 full) */
-#define CFG_FRIEND          (CFG_B_D << 8 | 0)    /* (reserved) the Friendship Counter's mode, once its two modes are built */
-#define CFG_MUSIC_VOLUME    (CFG_B_D << 8 | 4)    /* (reserved) Unbroken Music: the volume adjustment */
-#define CFG_MUSIC_TOWNS     (CFG_B_E << 8 | 8)    /* (reserved) Unbroken Music: continues in towns */
+#define CFG_FRIEND          (CFG_B_E << 8 | 0)    /* the Friendship Counter's place: 0 beside every name, 1 the selected pair's beside
+                                                     the level name, 2 none (stored + 1: qol_runtime.h's QR_FC_NAMES, _LEVEL,
+                                                     _NONE; X017 reads bits 0-1, the page keeps bits 2-3 0) */
+#define CFG_MUSIC_VOLUME    (CFG_B_E << 8 | 4)    /* (reserved) Unbroken Music: the volume adjustment */
+#define CFG_MUSIC_TOWNS     (CFG_B_D << 8 | 8)    /* (reserved) Unbroken Music: continues in towns */
 /* the five bytes from +0xF5 (SF3GLOBAL's copy: the bytes of a word and one more, no data block) */
 #define CFG_BYTES           5
 #define CFG_OFFS_F5         (u32)((CFG_B_A - 0xF5) << 24 | (CFG_B_B - 0xF5) << 16 | (CFG_B_C - 0xF5) << 8 | (CFG_B_D - 0xF5))
@@ -47,7 +51,8 @@
 #define CFG_HAS_PALETTE     (OPT_CONFIG_PAGE && OPT_COLOUR_BLIND_PALETTE)
 #define CFG_HAS_WALCURAY    (OPT_CONFIG_PAGE && OPT_QUIET_WALCURAY)
 #define CFG_HAS_TINTS       (OPT_CONFIG_PAGE && OPT_BATTLE_TINTS && OPT_PD_BATTLE_TINTS)
-#define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_ENEMY + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS)
+#define CFG_HAS_FRIEND      (OPT_CONFIG_PAGE && OPT_FRIENDSHIP_COUNTER)
+#define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_ENEMY + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND)
 
 /* each item's last value and its default, the builder's setting (the valued switch: 1 + the setting's index) */
 #define CFG_LAST_CURSOR     1
@@ -60,6 +65,8 @@
 #define CFG_DEF_WALCURAY    (OPT_QUIET_WALCURAY ? OPT_QUIET_WALCURAY - 1 : 10)
 #define CFG_LAST_TINTS      1
 #define CFG_DEF_TINTS       1               /* the item on: its rows apply */
+#define CFG_LAST_FRIEND     2
+#define CFG_DEF_FRIEND      (OPT_FRIENDSHIP_COUNTER ? OPT_FRIENDSHIP_COUNTER - 1 : 0)   /* the item's place: 1 names, 2 level */
 
 /* Walcuray's volumes as the driver levels his hum plays at (options.h QUIET_WALCURAY: 127 less 20 log10(100 / volume)
  * / 0.375 steps; mute 0), mute and 10 % .. 100 % */

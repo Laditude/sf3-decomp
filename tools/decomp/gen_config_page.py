@@ -15,7 +15,8 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
 import config_text                                         # noqa: E402
 
 OUT = os.path.join(ROOT, 'decomp', 'include', 'config_page_text.h')
-NAMES = {'cursor': 'CURSOR', 'enemy_speed': 'ENEMY', 'palette': 'PALETTE', 'walcuray': 'WALCURAY', 'tints': 'TINTS'}
+NAMES = {'cursor': 'CURSOR', 'enemy_speed': 'ENEMY', 'palette': 'PALETTE', 'walcuray': 'WALCURAY', 'tints': 'TINTS',
+         'friend': 'FRIEND'}
 
 
 def lit(s, key):
