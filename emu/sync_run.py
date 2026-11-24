@@ -105,6 +105,8 @@ def main():
     ap.add_argument('--ai', type=int, default=5000, help='frames of a battle before a forced win')
     ap.add_argument('--control', type=int, default=300, help='frames of player control before the guide moves on')
     ap.add_argument('--stuck', type=int, default=6000, help='frames with nothing new before the guide moves on')
+    ap.add_argument('--film', type=int, default=45000, help='frames a changing picture alone (a film, an ending) holds the '
+                    'guide back')
     ap.add_argument('--give-up', type=int, default=150000, help='frames without a switch before the run stops')
     ap.add_argument('--states', action='store_true')
     ap.add_argument('--from', dest='start', help='a state to go on from (--done: the switches done in it)')
@@ -243,7 +245,7 @@ def main():
     left = {}                                                # bank -> its force's members when it was left
     last, since, menu_at, msgs, in_battle, b_start, forced_win = None, 0, None, set(), False, 0, False
     prev = Snap(h, camp)
-    req, last_pic = None, None
+    req, last_pic, still = None, None, 0
     pre = prev                                               # a switch's "before": the last frame the layer was idle (its
     # last scene the running one). X002 writes the next scene's number, then the layer's request reads files for frames
     # before it swaps anything, and a frame can end between the swap and the done bit: the frame before the bit is not it
@@ -336,12 +338,11 @@ def main():
         m = h.r32(MSG)
         moved = m not in msgs or scene() != last
         msgs.add(m)
-        shown = False
-        if f % 30 == 0 and getattr(h, 'frame', None):         # a picture that changes (a film, the ending) is not
-            pic = hashlib.sha1(bytes(h.frame[0])).digest()   # stuck: S1's ending film outlasted --stuck, and the
-            shown = pic != last_pic                          # guide's moves during it sent S1 to its title. Only
-            last_pic = pic                                   # `since`: a field's picture changes too (its water, its
-        since = 0 if moved or shown else since + 1          # walkers), and the player's control (the field menu) stands
+        if f % 30 == 0 and getattr(h, 'frame', None):         # a picture that changes (a film, the ending) holds the
+            pic = hashlib.sha1(bytes(h.frame[0])).digest()   # guide back up to --film frames: S1's ending film outlasted
+            still = 0 if pic != last_pic else still + 30     # --stuck, and the guide's moves during it sent S1 to its
+            last_pic = pic                                   # title; a field's picture changes too (its water, its
+        since = 0 if moved else since + 1                   # walkers), so not for good
         if moved: menu_at = None
         elif not in_battle and menu_at is None and h.read(FIELD_MENU, 1)[0]: menu_at = f
         # a switch: a new done bit
@@ -403,13 +404,16 @@ def main():
             stop = f'no switch for {a.give_up} frames'; break
         control = menu_at is not None and f - menu_at > a.control
         long_battle = in_battle and f - b_start >= 30000 and (f - b_start) % 9000 < 1   # (one that its forced wins don't end)
-        if not control and since <= a.stuck and not long_battle: continue
+        stuck = since > a.stuck and (still > a.stuck or since > a.film)
+        if not control and not stuck and not long_battle: continue
         # the guide: the next switch's stretch, scene and move
         due = sws[done] if done < len(sws) else None
         if due is None: continue                             # past the last switch: S3 plays on
         if due['bank_out'] != snap.bank:
             stop = f'switch {done + 1} is due in bank {due["bank_out"]}, but bank {snap.bank} plays'; break
         if in_battle and not long_battle: continue           # (a battle: its forced wins; a move only after 30,000)
+        if a.states and not control:                         # (where the game sat, before the guide's move)
+            h.save_state(os.path.join(states, f'stuck_{f}.state'))
         for _ in range(90): step({PAD['A']} if _ % 30 in range(10, 14) else set())   # cancel: the field menu closed
         for _ in range(60): step(set())
         todo = [b for b in due.get('battles', []) if b not in played[snap.bank]]
@@ -425,7 +429,7 @@ def main():
         else:
             how = f'forced move to scene {due["from"]} (switch {done + 1}\'s scene)'; goto(due['from'], 1)
         say(f'  frame {f}: {"control" if control else "stuck"} in scene {scene()}: {how}')
-        since, menu_at = 0, None
+        since, still, menu_at = 0, 0, None
     say(f'# the run ended at frame {f}: {done} of {len(sws)} switches; ' + (stop or 'the frame budget'))
     with open(os.path.join(a.out, 'sync_run.md'), 'w', encoding='utf-8', newline='\n') as md:
         md.write(f'# The Synchronology\'s scripted run ({os.path.basename(a.image)})\n\n')
