@@ -2304,7 +2304,8 @@ def all_campsel(rep):
     if os.path.isdir(out): shutil.rmtree(out)
     flags = ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)
     if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'campsel_build.py'), '--open',
-            ','.join('scenario' + s[1:] for s in ALL_SCENARIOS + ('S3',)), '--out', out],
+            ','.join(['scenario' + s[1:] for s in ALL_SCENARIOS + ('S3',)]
+                     + (['options'] if '-DOPT_SAVE_UNIFIED=1' in flags.split() else [])), '--out', out],   # (O25: Options with SF3GLOBAL)
            os.path.join(BANKS, 'campsel.log'), {'HYBRID_EXTRA_CFLAGS': flags}, cwd=ROOT) \
             or not os.path.isfile(os.path.join(out, '_CAMPSEL.BIN')):
         sys.exit(f'the Campaign select was not built: {os.path.join(BANKS, "campsel.log")}')

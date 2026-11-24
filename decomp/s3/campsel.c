@@ -19,11 +19,15 @@
  * next scene written (campsel.h CAMPSEL_OPEN). */
 #include "sf3.h"
 #include "campsel.h"
+#if OPT_SAVE_UNIFIED
+#include "save_global.h"
+#endif
 
 #define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
 #define s1st_load_flush     CALLF(FN1ST(0x06011F7C), void, (void))        /* the loader emptied, its open files closed */
 #define s1st_load_at        CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file loaded now (id, to,
                                                                       byte offset (a sector's), bytes) */
+#define s1st_load_file      CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a whole file loaded now (id, to) */
 #define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
 #define s1st_tex_free       CALLF(FN1ST(0x060139F8), s32, (s32))          /* a texture handle freed (its map blocks too) */
 #define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* the first free texture handle (640: none) */
@@ -232,6 +236,26 @@ static void draw(Win *top, Win *list, Win *info, u32 cursor, s32 sel, u32 art, s
     x003_cursor_move(cursor, TOP_X + 9 - list->ox, LIST_Y + 8 + sel * ROW - list->oy, 6);   /* its corner (82, row + 8) */
 }
 
+#if OPT_SAVE_UNIFIED
+/* the Options entry (O25; the user's rules, 23 Nov 2026: SF3GLOBAL is written from the main menu only, and the Sound follows
+ * the Saturn's own setting until set there): the stored options into the game state (X032 export 2, SG_SHOW; X032 is
+ * resident at 0x06088000, Gabriel's room loaded it), X018 (file 0x1D4, which shares the address) loaded over it and its
+ * options menu (export 0, 0x060895C8) run on the game state (each change is written there at once; B leaves), X032
+ * (file 0x1DE) loaded again with its export 11 (the backup library, as the room's boot runs it), and SG_WRITE: the game
+ * state's options into the resident copy and the file. S3's file ids: the list opens in S3's room only */
+#define CS_F_X018   0x1D4
+#define CS_F_X032   0x1DE
+static void options_run(void)
+{
+    SG_CALL(SG_SHOW);
+    s1st_load_file(CS_F_X018, 0x06088000);
+    CALLF(0x060895C8, void, (void))();
+    s1st_load_file(CS_F_X032, 0x06088000);
+    CALLF(0x06088084, void, (void))();
+    SG_CALL(SG_WRITE);
+}
+#endif
+
 /* where the list leaves to (campsel.h CAMPSEL_OPEN): the game state's scene and entry */
 static s32 leave(s32 scene, s32 entry)
 {
@@ -246,6 +270,9 @@ s32 cs_main(s32 file, s32 flags)
     u32 cursor, art = 0;
     s32 sel = 0, res, k, redraw = 2, wait, hart = 0x280, act = -1;
     u16 pad;
+#if OPT_SAVE_UNIFIED
+    s32 opt_sel = -1;
+#endif
     if (cs_block.magic != CAMPSEL_MAGIC) return CAMPSEL_STAY;
     /* (23 Nov 2026, found on the all-in-one's image, with the list on the title's Start) the text system reset first (X003 export 0, x003_init: the window
      * table, the element pool, the cells and X003's two drawing tasks): at the title X003's state is not usable. X002's
@@ -261,12 +288,19 @@ s32 cs_main(s32 file, s32 flags)
     if (cs_block.art_bytes && file > 0 && (hart = s1st_handle_alloc()) < 0x280
         && (art = art_alloc(hart, cs_block.art_bytes)) != 0)
         art_read(file, art);
+#if OPT_SAVE_UNIFIED
+again:                                              /* (after the options menu: the list drawn anew) */
+#endif
     win_open(&top, TOP_X, TOP_Y, TOP_W, TOP_H);
     win_open(&list, TOP_X, LIST_Y, TOP_W, LIST_H);
     win_open(&info, INFO_X, INFO_Y, INFO_W, INFO_H);
     cursor = x003_cursor_new(list.h, 0, CUR_W, CUR_H, 0);
     for (k = CAMPSEL_ENTRIES - 1; k >= 0; k--)      /* the cursor starts on the first open entry */
         if (cs_block.e[k].open && cs_block.e[k].action >= CAMPSEL_ACT_BANK && cs_block.e[k].action < CAMPSEL_ACT_OPTIONS) sel = k;
+#if OPT_SAVE_UNIFIED
+    if (opt_sel >= 0) sel = opt_sel;                /* the cursor stays on the Options entry */
+    redraw = 2;
+#endif
     MEM8(CAMPSEL_CHOICE) = 0;
     s1st_frame_wait(2);                             /* (a button that opened the list is over) */
     for (;;) {
@@ -317,6 +351,14 @@ s32 cs_main(s32 file, s32 flags)
             if (MEM32(0x0603BEC0 + 56 * k + 4)) break;
         if (k == 12) break;
     }
+#if OPT_SAVE_UNIFIED
+    if (act == CAMPSEL_ACT_OPTIONS) {
+        options_run();
+        opt_sel = sel;
+        act = -1;
+        goto again;
+    }
+#endif
     if (art) s1st_tex_free(hart);                   /* (the windows gone: no command reads the banners) */
     /* where it goes (the user, 23 Nov 2026): Scenario 3 goes on in S3's room (its file menu); Scenario 1 or 2 into its
      * own Gabriel scene (the S3 bank file's portal CAMPSEL_ROOM_SCENE + bank); the Synchronology into its room, S3's as
