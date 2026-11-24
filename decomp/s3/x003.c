@@ -2470,9 +2470,11 @@ ORIG(0x0603ACC8) void x003_debug_menu(void)
             s1st_queue_load(0x1D4, 0x06088000);
             s1st_load_file(0xE5, 0x002D0000);
             MEM32(MEM32(0x0602A06C) + 4) = 999;
-        } else if (sel == 6)
+        } else if (sel == 6) {
+#if !OPT_SAVE_UNIFIED
             CALLF(0x06088018, void, (void))();
-        else if (sel == 7)
+#endif
+        } else if (sel == 7)
             x002_party_resize(12);
         else if (sel == 8)
             CALLF(0x06088000, void, (void))();
