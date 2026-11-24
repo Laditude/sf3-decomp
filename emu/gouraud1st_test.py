@@ -187,6 +187,8 @@ def main():
         (0x060134A2, lambda: (c32(), 0, 0, 0), None),
         (0x060134C6, lambda: (c32(), 0, 0, 0), None),
         (0x060135A2, lambda: (c32(), 0, 0, 0), None),
+        # the row builder's second entry (24 Nov 2026): a colour into a caller's table (the battle libraries' own)
+        (0x060135AC, lambda: (c32(), rnd.choice((CMDQ, VERTS, G + 124)), 0, 0), None),
     ]
     bad = 0
     for fn, mk, ovf in funcs:
