@@ -466,6 +466,21 @@ and QoL are in).
 
 ## Planning
 
+- **24 Nov 2026, round 29 and the in-game config window** (verbatim in `answers_29.md`):
+  - In chat, on the tint list as a Framework mod: "this entirely depends on whether they can be safely adjusted in game.
+    If so, they would go on a secondary config window accessible by pressing L or R on the standard config window. This
+    would also be the case for any other QoL items that can be adjusted in game and whose settings don't need to be
+    determined at a build level, such as the cursor speed and enemy movement speed." So: a second config page (L / R on
+    the options menu) for every QoL setting that can safely change in play; build-level only for the rest.
+  - Friendship Counter: "1 - can we have both as mutually exclusive? 2 - yes, order from lvl0 - white, teal, default
+    blue, hot pink, multicolour scrolling for Soulmate (same effect as is used when the Soulmate status is attained in
+    the battle message window)".
+  - Weapon Rank, long descriptions: "If we can substitue the names of Elements for Elemental icons, and reword all
+    descriptions with Critical as Crit and Counter as Cntr, Attack/Defence/Agility as Atk, Def, and Agi, that would also
+    help. For Cursed weapons, if we remove 'Cursed' from the description and instead 1) try the cursed status icon
+    appearing after the \"- \" (dash and space) in the description, 2) try with the weapon name being coloured purple."
+  - Scenario 1 bookcase: "Yes, for now open up S3's records as placeholder. They likely won't populate properly due to
+    differing flags, but that's fine for now."
 - **24 Nov 2026, round 28** (verbatim in `answers_28.md`):
   - Extended items' steps: "Steps 512 and 1024 are fine, skip 600".
   - Retail debug mode without the Secret File condition: "Yes, A." (B+X+Z always works with the Tweak on.)
