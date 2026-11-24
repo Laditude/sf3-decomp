@@ -71,3 +71,18 @@ commit. Newest first. Agents add an entry for any choice another developer would
   reproduces it (rules a-c in emu/lockstep.py); the nightly runs `--spread 8`.
 - **23 Nov 2026, worktrees for agents:** parallel agents work in `Work/tmp/<name>/wt` branches and fast-forward main when
   proven; set `SF3_WORK` to the real Work folder in a worktree (else tools use a stray `Work/tmp/Work`).
+- **24 Nov 2026, the save stages e, i, g, the place names and one Continue (branch save-stages-2; SAVE_FORMAT.md 11.7):**
+  (1) X032's packed room (the S3 Standalone) is a few hundred bytes in pieces of 100 at most, so new save logic goes into
+  X039 HELPERs that X032 / X033 call by address (pins: `su_slot`, `su_place_out`, `sg_prep`, `sg_done`, `sg_apply`;
+  `tools/decomp/x039_map.json`), and X039 reaches X032 only through X032's fixed export slots (21, 23), never its moved
+  functions. A pin that outgrows its packed slot still works there (the packer leaves a jump), but must not reach the next
+  pin in the relinked layout (`x039_map.py check` holds the rooms). (2) `su_fix`, `su_fix_row` and `su_prepare` never fitted
+  their marked slots (the packer always moved them); their marks moved to 12-byte leftovers so the pins could take the
+  space. (3) X032 export 2 (the retail debug loop) becomes SF3GLOBAL's entry with the switch: no new export, the
+  Campaign select calls the same slot. (4) SF3GLOBAL's resident copy is 20 bytes at 0x060FC444 (RAM_SLACK). (5) X033's new
+  game calls X039 only when X039's first export word is in memory: X001's power-on new game runs before `x002_main` loads
+  X039, and a soft reset can leave the resident copy's magic in RAM. (6) The unified layout's format is 2 (the place
+  name at +0x49A4, blocks from +0x49BC, 18,876 bytes, still 326 blocks); format-1 files (test images of 23 Nov only) are
+  refused. (7) The S1 / S2 place names come from a new non-resident block of each bank file (`banks_build.py place_block`,
+  the layer's new stub `bank_place`, appended to STUBS) and are carried in the save, because no loaded text holds them
+  (the Standalones' text banks have S3's shared part) and other scenarios' builds list the file too.
