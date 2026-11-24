@@ -108,6 +108,8 @@ def main():
     ap.add_argument('--states', action='store_true')
     ap.add_argument('--from', dest='start', help='a state to go on from (--done: the switches done in it)')
     ap.add_argument('--done', type=int, default=0)
+    ap.add_argument('--hotfix', action='append', default=[], metavar='ADDR=HEX', help='SYNTHETIC: bytes written over the '
+                    'image code after the --from state is loaded (a layer fix tried before the image is rebuilt with it)')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--bypass-select', action='store_true', help='SYNTHETIC: the Campaign select\'s list skipped (the title\'s '
                     'call of it made to return "chosen", the choice byte written): the 23 Nov all-in-one images\' list takes '
@@ -186,6 +188,10 @@ def main():
     if a.start:
         h.load_state(open(a.start, 'rb').read()); h.run(1)
         say(f'# from {a.start}: {a.done} switches done')
+        for hf in a.hotfix:
+            ad, hx = hf.split('=')
+            h.write(int(ad, 16), bytes.fromhex(hx))
+            say(f'# hotfix (SYNTHETIC): {hx} written at {int(ad, 16):08X}')
     else:
         nav = CampselNav(a.mechanics or 0)                   # the cursor starts on the first open bank entry: the top
         want_mode, want_bank = (0, {0: 1, 1: 2, 2: 0}[a.mechanics]) if a.mechanics is not None else (1, table["start"]["bank"])
