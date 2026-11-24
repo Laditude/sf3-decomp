@@ -865,6 +865,19 @@
 #define OPT_FRIENDSHIP_COUNTER 0
 #endif
 
+/* X025 0x06078058 (x025_bookcase, export 0): Bookcase ordered. Once the shown entries are copied (their conditions
+ * checked, versions left out), each section's entries are sorted by their list names as the list draws them: a
+ * character's name from its record (so a name the builder changes sorts by the new name), a label's message as X003
+ * expands it (export 30); A-Z folded to a-z, 15 characters, stable (equal names keep the table's order). The names are
+ * kept in the module's 8 KB portrait buffer (0x060BA000) until the first page clears it. The sections stay (the leaders
+ * first: Julian, Medion, Synbios; then the Japanese kana rows, 10 tabs). The user (12-13 Nov 2026, the item sheet):
+ * alphabetical by the translated names, sorted within each section, the current sections for now; 24 Nov 2026 (round
+ * 28): "build now". Every build of X025 (S3's; the scenario builds' HQs load the engine's X025). Catalog
+ * tp-bookcase-ordered (Quality of life: on by default) */
+#ifndef OPT_BOOKCASE_ORDERED
+#define OPT_BOOKCASE_ORDERED 0
+#endif
+
 /* X007 0x060568B0 (x007_map_return) and X022 0x060706A8 (x022_end): Battle camera memory. Before a combat scene x007_battle
  * keeps the battle map camera's yaw (X005's CAMERA_ANGLES + 2) in game state +0x116 less 0x800; after it x007_map_return set
  * the yaw to that + 0x400, so every combat scene turned the view 0x400 (5.6 degrees) off the player's; the zoom (camera mode

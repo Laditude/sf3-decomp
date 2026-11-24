@@ -2,7 +2,7 @@
   "format": 2,
   "id": "tp-bookcase-ordered",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S1",
@@ -11,12 +11,21 @@
     "PD"
   ],
   "source": {
-    "type": "sf3sync"
+    "type": "decomp-option",
+    "item": "BOOKCASE_ORDERED"
   },
   "x-type": "Bookcase",
   "x-reference": {
     "translation_patcher_item": "Bookcase Ordered",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-decided": "12-13 Nov 2026 (the user, item sheet): S1 lacks a bookcase (S2 has one): S1 and the PD (and any S2 HQ without one) get S3's bookcase model, in the same place in the HQ as in S2/S3; story flags decide who appears in S1's bookcase when; alphabetical by S3's translated (western canon) names, characters renamed in the builder re-sorted; Synbios, Medion and Julian always in the first section; sorted within each section; the current sections for now (an expanded bookcase mod with new sections is for later); the user writes the entries for new characters; a short CD read is fine."
+  "x-decided": "12-13 Nov 2026 (the user, item sheet): S1 lacks a bookcase (S2 has one): S1 and the PD (and any S2 HQ without one) get S3's bookcase model, in the same place in the HQ as in S2/S3; story flags decide who appears in S1's bookcase when; alphabetical by S3's translated (western canon) names, characters renamed in the builder re-sorted; Synbios, Medion and Julian always in the first section; sorted within each section; the current sections for now (an expanded bookcase mod with new sections is for later); the user writes the entries for new characters; a short CD read is fine. 24 Nov 2026 (round 28, \"build the S2/S3 sort alone now?\"): \"build now, just use the standard bookcase for S3 in S1 for now.\"",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "BOOKCASE_ORDERED"
+  ],
+  "x-built": "24 Nov 2026: engine switch BOOKCASE_ORDERED (decomp/include/options.h): the alphabetical order, at run time. X025 x025_bookcase (0x06078058, export 0): its copy loop (the conditions, the versions) keeps each copied entry's section in its condition word (+2, which nothing reads after the copy), then calls X039's x039_bc_sort (0x060C6958, a HELPER in the dead tail of 0x060C6814's slot, a pin in tools/decomp/x039_map.json: X025's own room, 336 free bytes in parts of 100 and less, can't hold its 292 bytes; X039 is resident wherever X025 runs). The sort: each shown entry's key, 16 bytes in X025's 8 KB portrait buffer (0x060BA000, cleared by x025_fill_clear at the first page): its section, then its list name as the list draws it (a character's: message 0x137 with the id as the argument; a label's: 0x4E6 + E_LIST, {0011}{NN} as that unit's name), expanded by X003 export 30 into the code buffer (0x0603C660), up to 15 characters, control codes left out, A-Z folded to a-z; each entry moved back past those with a greater key (an insertion sort, keys compared as big-endian words: each stays in its section, equal names keep the table's order). The names are read at run time, so a character renamed (in the builder or at the name entry) sorts by the new name. The leaders' tab: Julian, Medion, Synbios. Off: X025 and X039 byte-identical (packed, no switch and the Definitive preset). Packed with the Definitive preset + the switch (and with SCENARIO_BANKS, SAVE_UNIFIED, TURN_ORDER_STRIP and both Extensions too): 0 problems; X025 304 bytes free, the helper 292 of its 312. Beetle (Work/tmp/qol2/bctest.py, outputs Work/tmp/qol2/out/bctest): the user's state 22 (Futto), the chapter's HQ (row 59, X1FUTT_J) asked for and the leader placed before the bookcase (SYNTHETIC steps), C, yes; an image copy with the packed X025 quick-patched in and the packed X039 installed in RAM: 96 entries shown, the same 96 the copy rule gives on the table with the state's flags and force, each of the 11 sections in order (orig_sec01.png against bo_sec01.png); the original image: the same 96 in the table's order.",
+  "x-open": "Scenario 1: its HQ bookcase (scenario-1-hq-bookcase) is the model alone and opens nothing; \"just use the standard bookcase for S3 in S1 for now\" may mean its front should open S3's records (X025 with S3's HQ text) until S1 has its own, showing S3's characters and story records in S1: a question for the user, not built. Scenario 2's Definitive HQ loads the engine's X025 (no bank swap), so the sort applies there; not run in a Definitive S2 image. The Premium Disc has no HQ (its X025 build is this C over its data). The new sections and S1's and the PD's records (the rest of Universal Bookcase) wait for the user's redesign. A name past 15 characters sorts by its first 15; untranslated Japanese text sorts by the font's codes."
 }
