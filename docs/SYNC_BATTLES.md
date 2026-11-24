@@ -332,9 +332,12 @@ controlled force +0x102) with its own gold and storage. 292 bytes (the all-in-on
     whole). The run stopped twice on the harness, not the game: its fault check took a BIOS call for a crash (fixed),
     and in S2's battle B5 (switch 13) the guide's move was not taken for 150,000 frames on one run and on the first
     try on the next (forced wins from 2,000 frames instead of 3,000); not run past 14.
-- **Switch 43 is not reached in play: S2's epilogue (194) stops in 1ST's ADDRESS ERROR report** (X005 draws NPC 0x3D,
-  sprite 0x9E, with no sprite instance), with or without the Synchronology (a plain Scenario 2 game on main's image,
-  warped there, does the same): `OPEN_ISSUES.md` O60, `ENGINE_NOTES.md`.
+- **Switch 43 was not reached in play: S2's epilogue (194) stopped in 1ST's ADDRESS ERROR report** (X005 drew actor 7,
+  Julian, with no sprite instance), with or without the Synchronology: a port fault, fixed in `tools/port/charmap.py`
+  (`OPEN_ISSUES.md` O60, `ENGINE_NOTES.md`). With the fixed port's bytes in img_b's X1HNEND (SYNTHETIC: the image's
+  sprite list patched, {0x1F, 1} -> {7, 1}, as the fixed port writes it) and run_b3's state after switch 42, the run
+  played S2's last chapter by the game and **switch 43 passed, all checks ok** (frame 138,962 from the state: 194 at
+  133,278, 4.9 at 138,896, then S3's 71.4; Work/tmp/o60/sync_hf).
 
 ### Choices the plan doesn't settle (for the user; phase 1 runs as recommended until answered)
 

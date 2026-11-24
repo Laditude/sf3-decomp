@@ -183,3 +183,15 @@ loses battle 41 at frame 14,695 (3 of 4 units up, 5 of 13 enemies left, no won f
   (0x0608C720 in x017_page_icons', 0x0608B440 in x017_status_page's): x017_list_draw's tail, the largest, has kept pool
   words, and page_friends' / page_magic's own slots have no room. (6) S1's bookcase opens S3's records without S3's
   question (its text is S3's HQ bank's, not in S1's).
+
+- **24 Nov 2026, S2's epilogue and the port's sprite check (branch fix-s2-epilogue; OPEN_ISSUES O60):** (1) The fault was
+  the port's, not the engine's: `charmap.py` renumbered S2's Julian (0x1F -> 7) in actor lists but not in X022 4's
+  character sprite lists, so the fix is in the port (the scene's data), not a bank test in the engine; S3's switch-off
+  build does not use the port. (2) `tools/data/sprite_check.py` joins map_check in `port_for_banks.py` and stops the
+  port on a problem, as map_check does. It models each field scene twice, the retargeted source on its own engine and
+  the port on S3's (the sheets the row and the scene's literal loads register, the character sets X022 4 / X008 20
+  load, the leader; each X005's marker ids and variant rule), and fails only on problems the source scene doesn't have
+  at the same place: the discs' own gaps (51 in S2's field scenes, 15 in S1's: sets chosen at run time, sprites the
+  source leaves unregistered too) are reported with --all as inherited, not failures. Battles are not modelled (X007
+  registers the units' sets; the charmap fix also corrected battle 213's intro list, which the check doesn't see). On
+  24 Nov: S1 0 port problems, S2 2 before the fix (X1HNEND, X1HNSN01), 0 after.

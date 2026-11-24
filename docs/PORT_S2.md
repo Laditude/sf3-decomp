@@ -619,6 +619,7 @@ and puts Gracia at 0x28 (names: X5JINMEI 0x13A + id on both discs). S3 has Julia
 |---|---|
 | Call arguments | `mov #id,rN` that sets r4 (r5 for the second actor of X022 42/43, r6 for X022 24/25's face) for a call to an X022 export taking an actor or face id (16, 18-25, 26/27, 28-45, 47, 49, 83, 84, 93, 95, 96, 98-101), or an X002 export taking a character id (11, 23-25, 27, 64, 67, and the 22 exports that pass r4 to the record getter 0x0602A3F8: 34-37, 42, 43, 45-48, 53, 55-63, 78, 81); X002 21/22 take 4 × id (0x7C → 0x1C) |
 | Actor lists | 24-byte placement records passed to X022 8/9 and the field header's list (slot 3) |
+| Sprite lists | {s16 character, s16 variant} pairs passed to X022 4 (load_char_sprites): the set loaded must be the placed character's (24 Nov 2026, O60: X1HNEND, X1HNSN01 and X1BTL213 loaded 31, S3's Gracia, for the Julian they place as 7) |
 | Talk tables | keys < 0x10000 (actor ids) |
 | Battle tables | 0x5B guest and -3 override slots (character id at slot +12) |
 
@@ -637,6 +638,10 @@ byte-identical to S3 `KAO031.DAT`.
 Result: 210 sites in 10 ported scene files (X1BTL213 65 + its guest slot, X1HNSN01 55 + 1 actor,
 X1ELBEJI 25, X1BTL53 20 + 1, X1HNEND 16 + 1, X1ELINB 14, X1UMI 5, X1S_DECK 4, X1FNKA00 1, X1ATBTL2
 1 actor), plus 6 in X1DREAM, which the port skips (its bank has its own layout). Port report lines: `<file>: character ids: …`.
+24 Nov 2026: X1HNEND, X1HNSN01 and X1BTL213 (its intro's X022 4 at 0x0605E304) one sprite-list entry each
+(`sprites 1`). `tools/data/sprite_check.py`, run by
+`port_for_banks.py` after the port, checks that every actor a ported field scene places finds its sprite on S3's engine
+as it does on the source's.
 
 **Checked in Beetle** (build 28): S2 scene 133 (X1ELBEJI) shows Julian's portrait for his lines
 (face 0x43 = 7 + 60, promoted, not Gracia's 0x5B); S2 battle 53 (X1BTL213) places record 7

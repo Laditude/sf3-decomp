@@ -5468,18 +5468,39 @@ within the original's own timing spread. The tool, its rule and the per-file res
   file id, so three closed slots that kept theirs left five of the eight, and S1's battle B4 stalled on its combat loads
   (switch 7; `slots_forget` zeroes +4 since 0d88ee1).
 
-## S2's epilogue on the all-in-one: an NPC sprite with no instance, X005's address error (Beetle, 24 Nov 2026)
+## S2's epilogue on the all-in-one: an actor sprite with no instance, X005's address error (Beetle, 24 Nov 2026)
 
 - **S2's scene 194 (the Epilogue, X1HNEND) stops in 1ST's "ADDRESS ERROR" report** (packed 1ST 0x060194A8: it prints
   its caller's PR and loops at 0x060194CE) about 4,300 frames in, on the all-in-one's image with or without the
   Synchronology: in the scripted run (switches 1-42 done) and from a plain Scenario 2 game on main's image of 24 Nov,
   warped there (SYNTHETIC, `Work/tmp/syncp1/lrb/warp_check.py`). PR 0x0603DDAE: the call of `x005_instance_draw`
   (0x0603DDAA) in `x005_obj_draw` (0x0603DD30) from the draw task (0x0603DEFC). The object drawn is the pool's 36
-  (0x060FB050): kind 1 (+92 = 0x01) at (0x8C0000, 0x5F20000) with +88, the sprite's instance, 0. The epilogue's
-  `f_0605E134` puts actor 0x3D (the NPC with sprite 0x9E) there with `x022_actor_set_pos` and sets its +0x5C (+92) to 1
-  itself (`*(x022_actor_get(0x3d) + 0x5c) = 1`), which makes it a drawn sprite, though it has no instance. Not looked
-  into further (outside the Synchronology); the lead is how S3's X008 / X005 set up S2's NPCs for this scene (S1's bank
-  swaps in its own X008, S2's does not).
+  (0x060FB050): kind 1 (+92 = 0x01) at (0x8C0000, 0x5F20000) with +88, the sprite's instance, 0. (Corrected the same
+  day: the object is **actor 7, Julian**, not 0x3D: the actor table 0x0605C5B0 + 4 x 7 holds 0x060FB050, and 0x3D,
+  sprite 0x9E, is the pool's object 1 with its instance. Several actors are put at (0x8C0000, 0x5F20000) in turn.)
+- **The cause, a port fault** (`OPEN_ISSUES.md` O60). The epilogue's `f_0605E134` loads two characters' field sets with
+  X022 4 (`load_char_sprites(0x06061C48, 0x0025887C)`, after the row's sheet XHNEND.CHR, 0x210000-0x258880; the list is
+  {s16 character, s16 variant} pairs) and then adds them with X022 9 (`actors_add(0x06061C00)`), and later sets actor
+  7's +0x5C to 1 itself (`*(x022_actor_get(7) + 0x5c) = 1`) before X022 33 walks it in. On S2's disc both lists name
+  S2's Julian, 0x1F: {0x1F, 1}, {0x20, 1} and codes 0x1F, 0x20, so S2's X022 loads S2's set of 31 (Julian) and the
+  actor finds it. The port (`tools/port/charmap.py`) renumbered the actor list's 0x1F to 7 but not the sprite list, so
+  S3's X022 loaded its row 31, Gracia's set, registered as sprite id 0x1F (directory slot 8, entry 0x0025887C); id 7
+  was never registered, X005's `x005_obj_create` (0x0603D964) got 0 from `x005_instance_new` (0x0603CB08: no
+  directory entry for id 7), left +88 and +92 at 0 (its error path prints the id and plays sound 0x202; in debug mode
+  it also waits for a button),
+  and the scene's own +0x5C = 1 then made the draw task draw a null instance. S2's X1HNSN01 (scene 139, list
+  0x060628A4: {..., 31, 32}) has the same gap for the Julian its list places as 7, and battle 213's intro (X1BTL213
+  0x0605E304: X022 4 with {0x14, 1}, {0x1F, 1} at 0x06060D78 to 0x002D0000; the C names the call by X012's slot 4,
+  range_from_cost, as battle files' 0x06070030 usually is, but the overlay there is X022) loaded Gracia's set where S2
+  loads Julian's. The fix: `charmap.remap` renumbers X022 4's lists as it does X022 8/9's (`sprites 1` in the
+  three files' port report lines).
+- **Each engine's X005, for the port's check** (`tools/data/sprite_check.py`): S1's and S2's `obj_create` (S2 X005
+  0x0603D188, S1 0x0603EB9C) make sprite ids 0xC7 and 0x11E markers (kind 4, no sprite) and 0x127 kind 8; S3's
+  0xC7, 0x11F, 0x166, 0x17D, 0x181 and 0x127. S1's and S2's `dir_register` (S2 0x0603C9B0) take a sheet entry of a
+  character (id <= 59) with a variant byte v when v & (tier ^ 2) (tier from S2 X002 0x0602AF8C: 0 for class <= 31, 1
+  for <= 63, 2 above), S3's when the tier equals v: the same for v = 1, the only variant the discs' room sheets use.
+  The directory itself (64 slots, ids 0-1023) and the field start (X008 export 0: reset, sheet at 0x210000, the
+  leader's set, the header's list) are the same on S2 and S3.
 
 ## X003's text colours, the Soulmate colour, the icon codes; S1's element icons (code + Beetle, 24 Nov 2026)
 
