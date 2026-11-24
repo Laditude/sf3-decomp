@@ -458,12 +458,13 @@ Built (stage b, `OPT_SAVE_UNIFIED`, `decomp/include/save_unified.h`; the model a
 | +0x0C96 | 2 | spare (not written) |
 | +0x0C98 | 0x2940 | the 60 monster records, verbatim (a battle save's enemies; a monster's record isn't rebuildable: scenes boost them) |
 | +0x35D8 | 60 x 83 | the character records: each record's kept and battle bytes (§2) but +0x19-+0x23, and sex, in record order |
-| +0x494C | 32 | the mark: "SF3D", format 1, layout 1 (unified, 60 characters), the scenario (the word's digit; the Synchronology: the active bank, stage campaign), bits (0 a battle save: flag 0x103), 8 Extension steps, 16 bytes of content bits (all 0 until built) |
+| +0x494C | 32 | the mark: "SF3D", format 2 (1 until 24 Nov 2026: no place name; refused), layout 1 (unified, 60 characters), the scenario (the word's digit; the Synchronology: the active bank, stage campaign), bits (0 a battle save: flag 0x103), 8 Extension steps, 16 bytes of content bits (all 0 until built) |
 | +0x496C | 14 | the leader's name (the file menu's row, the directory comment; Ch7 saves have Synbios as leader) |
 | +0x497A | 3 x 14 | the heroes' names (characters 0, 7, 20: the only names a player gives, `x032_names_new_game`) |
-| +0x49A4 | | the build's blocks, each {id, version, u16 size} + data: the campaign block (the Synchronology), the continuation record (§11.1.2), a content mod's block |
+| +0x49A4 | 24 | the place's name (24 Nov 2026, format 2; round 19, 3): the save's scene in its own scenario's names, ASCII, 0-ended (`su_place`: the active bank's from its bank file, else the text's message `BANK_PLACE_MSG` + scene) |
+| +0x49BC | | the build's blocks, each {id, version, u16 size} + data: the storage block (stage h), the continuation record (§11.1.2, stage g), the campaign block (the Synchronology), a content mod's block |
 
-**18,852 bytes, 326 internal-memory blocks** (S3's original 24,344, 421). The first 0x35D8 bytes are S3's layout as it
+**18,876 bytes, 326 internal-memory blocks** (S3's original 24,344, 421; 18,852 before the place name). The first 0x35D8 bytes are S3's layout as it
 is, so X002 still writes and reads them verbatim and the list reads the game state where it always did.
 
 **The record's 83 bytes** (record order, in the C one 176-bit mask, `su_runs`): +0x0F-+0x18 (10: sex, max HP .. luck),
@@ -553,7 +554,13 @@ makes it show them broken (above).
 At run time the record lives in **X039's free tail**, at 0x060C6D4C-0x060C7390 (reserved 23 Nov 2026 in `tools/decomp/x039_map.json`, above X039's data islands; decision 10; §11.5 measures it): X039 is loaded by `x002_main`
 before the first scene and nothing writes its range afterwards in play, except during the ending's movie, where no
 battle waits. Every save copies it into the file as a block (1,600 + its 4-byte head, the worst case); every load puts
-it back. Saving is always available. Not built yet (stage g).
+it back. Saving is always available. **Built (stage g, 24 Nov 2026; `OPT_SAVE_UNIFIED` with `OPT_SPLIT_BATTLE`)**: `su_cont`
+(X039, laid out by the relink: only the relinked Synchronology has the home) copies the home's 1,600 bytes (split.h
+`SPLIT_REC_ADDR`, else 0x060C6D4C) into a block {3, 1, 1600} after the storage block on every save; `su_prepare` puts it
+back on a Continue (the block found among the file's blocks by the file's size) before the records unpack over the blocks,
+and clears the home's state byte on a carry-over (`su_import`, `su_carry`) and for a file without the block. 20,480 bytes
+without the storage block. sh2emu `cont` step PASS (SYNTHETIC record bytes). The switch flow (arming, capture at the cut,
+apply on re-entry) is the Synchronology phase 1's.
 
 **Built and measured (22 Nov 2026; `SYNC_BATTLES.md` "The continuation record", `decomp/s3/splitbtl.c`, `emu/split_battle_test.py`).**
 The record is smaller than estimated above: a unit costs a 6-byte bitmap and its non-zero bytes among 41 named fields
@@ -585,7 +592,40 @@ be sufficient". So one global file, **SF3GLOBAL**, shared by every Definitive bu
   values. A campaign's own changes stay in its save (the open sheet rows: whether they also update the defaults, and
   the Sound default against the Saturn's own setting).
 - **The challenge block, once Challenge Battles is built** (below, unchanged).
-Not built (stage i, 11.7).
+**Built (stage i, 24 Nov 2026; `OPT_SAVE_UNIFIED`, `decomp/include/save_global.h`).** The file, 40 bytes, 2 internal-memory
+blocks:
+
+| Offset | Size | Field |
+|---|---|---|
+| +0 | 4 | the size - 8 (`x032_save_write`) |
+| +4 | 4 | the byte sum from +8 |
+| +8 | 4 | the word 0xF3A0 (`x032_save_write`'s size case 9) |
+| +12 | 12 | "SF3GLOBAL" and zeros: the mark, and the directory comment |
+| +24 | 1 | format 1 |
+| +25 | 1 | the blocks present: 1 the options, 2 the challenge block (not built) |
+| +26 | 2 | the challenge block's offset (0: none; **its place reserved**: it follows the options block at +40 when built) |
+| +28 | 12 | the options block: +0 set (1 written by the main menu, 2 its Sound set there), then Message Speed (+0xFC), Message Shadow (+0xF8), Window Colour (+0xF5), Brightness (+0xF6), Transparence (+0xF9), Sound (+0xFD), Voice (+0xFA), Auto Camera (+0x11B; off sets flag 0x125, X018's rule), Battle Guide (+0x11D), Battle Message (+0xFB), Battle Difficulty (flags 0x11C / 0x11D as they are: flag byte 0x23 bits 4-5) |
+
+- **The resident copy:** 20 bytes at 0x060FC444 (`RAM_SLACK.md`): 'SG01' once the file was read or written, the options
+  block, the device it was found on.
+- **Reading:** `x002_main` calls X032 export 2 with `SG_READ` right after X032's export 11, at every boot: the file from the
+  Saturn's memory, else the cartridge, into the resident copy, then the copy into the game state (the title, Gabriel's room
+  and the Campaign select run with the stored options). Not in the PD Standalone (its own X032 has no such export yet:
+  OPEN_ISSUES).
+- **Writing, from the main menu only** (the user's rule, round 25): X032 export 2 = `x032_global` (the retail debug loop it
+  replaces ran only from X003's debug menu). The Campaign select's Options entry (the campsel-mockup agent's) calls, with X032
+  loaded at 0x06088000 and its export 11 run: `SG_CALL(SG_SHOW)` (the stored options into the game state, the Sound as
+  shown kept), then X018's options menu (export 0) on the game state, then X032 again and `SG_CALL(SG_WRITE)`: the game
+  state's options into the resident copy and the file, on the device it was found on, else the other (the library's
+  result; the save slot cleared). Nothing in a campaign calls it.
+- **A new campaign:** X033's new game (`x033_new_game`, every scenario's and bank's build: X002's export 10, the bank's new
+  game) takes the resident copy (`sg_apply`, X039 0x060C15A8) after its hard-wired values; the Sound only once the main
+  menu set it (the user, round 25: it follows the Saturn's setting until then). X039 must be in memory (its first export
+  word), so X001's power-on new game, before `x002_main`, keeps the hard-wired values.
+- X039 pins: `sg_prep` 0x060C2F2C, `sg_done` 0x060C2E5C (X032), `sg_apply` 0x060C15A8 (X033).
+- sh2emu `global` step PASS: the write (name, size, comment, sum, bytes, the other device on a failure, the slot cleared),
+  the read (from the cartridge; none), the Sound not set in the menu following the Saturn's, X033's new game with the
+  stored options, with none, and with X039 not in memory.
 
 The challenge block (as designed for SF3CHAL):
 
@@ -649,9 +689,37 @@ power-on, never played, and taking them would replace S2's own start records (S2
   flags it takes (§11.8 (3)).
 
 **What the file menu shows** for an entry: the class and level, "Scenario 1", "2", "3", "Synchronology" or "PREMIUM";
-COMPLETE where S1's and S2's originals draw it; the place name from the save's own scenario (round 19, 3: S3's at
-0x20A + scene in S3's text; S1's, S2's and the PD's from their bank file's place-name table, `SCENARIO_BANKS.md` §3.1,
-read into X032's save buffer after the list is built); a refused file greyed, with its reason when picked.
+COMPLETE where S1's and S2's originals draw it; the place name from the save's own scenario (round 19, 3); a refused file
+greyed, with its reason when picked.
+
+**The place names, as built (24 Nov 2026, `OPT_SAVE_UNIFIED`):** the save carries its scene's name (+0x49A4, format 2),
+so any build's file menu shows it whatever text is loaded (S1's and S2's names are in no loaded text: the Standalones'
+text banks hold S3's shared part, and an S1 COMPLETE save is listed in S2's and S3's games too).
+- *Where the names come from:* the translated discs' text holds one name per scene row, in row order: S1 0x593 + row
+  (0x5B9 is row 38's "Opening 1*", the first field scene; 0x5BF row 44's "Saraband Church"; rows 0-37 the battles and
+  system scenes), S2 0x1E5 + row (0x21B row 54's "Saraband Church"), S3 0x20A + row, the PD 0x20B + row. The scene rows'
+  "location" field (S1 0x593 + location - 1, the original S1 file menu's) names fewer places: `Work/data/S1/scenes.csv`'s
+  place column shows rows 38-57 as "FSS Suspension Bridge" by it. The port's bank data (version 11) already holds the
+  per-row names; `banks_build.py place_block` writes them into each S1 / S2 bank file as ASCII (not resident, on a sector,
+  `BankFile.places_at`).
+- *At a save* (`su_save` -> `su_place`, X039): the scenario layer's new entry `bank_place(row, out, scratch)` reads the
+  active bank's name (its bank file's table sector, then the name's sectors, into X032's buffer from 0x4A00); the S3 bank
+  (none) and builds without the layer: X003's decoder on message `BANK_PLACE_MSG` + scene.
+- *In the file menu:* `x032_list` copies each listed unified file's name into X032's 1,024 dead bytes behind its buffer
+  (0x06096674, 24 bytes a record, 42 records; the record's +26 its entry + 1), and `x032_fm_detail` draws it right-aligned
+  at x 0xC4 through `su_place_out` (X039 0x060C1998: X003's string export, the width from the loaded font). An S1 / S2
+  COMPLETE file shows COMPLETE there, as their originals; an original S3 file S3's message 0x20A + scene as before;
+  original S1 / S2 files no place (as S3's original lists them).
+- sh2emu: the `save` step (the place = the text's, e.g. scene 54 "Destonia Church"), `list` and `places` PASS; the bank
+  path in real play (§11.7.1).
+
+**One Continue in the all-in-one (24 Nov 2026, `OPT_SAVE_UNIFIED` with `BANK_ALL`):** the file menu's Continue (load k 1,
+`x032_fm_setup`) lists every scenario's games whichever scenario's Gabriel scene opened it (FM_SCEN 4: `x032_list(4)` asks
+SF3DEF and SFORCE3 and keeps words 0xF31x-0xF33x, the secret file and others broken; the count `x032_files_count` which
+4); the loaded save's word takes the game into its bank (`bank_after_load`). Saving over a file (save k 1) keeps the
+scenario's own. With the Campaign select's flow (title -> the generic Gabriel's room -> the list -> each scenario's own
+Gabriel scene), each scenario's own file menu shows the one Continue; a Continue entry on the Campaign select itself can
+open the same menu (X032 export 6, mode 0, command 1). sh2emu `continue` step PASS.
 
 ### 11.3 Conversions *(changed 23 Nov)*
 
@@ -734,7 +802,7 @@ runs (measured 22 Nov, below), so a file up to **25,368 bytes** needs no variabl
 
 | Build, save | Body | Blocks inside | Bytes | Internal blocks | Room in X032's buffer (24,344) |
 |---|---|---|---|---|---|
-| any Standalone (S1, S2, S3), the Definitive's single campaigns, the PD's Special Battle games | 18,852 | 0 | **18,852** | **326** (the originals: S1 224, S2 281, S3 421) | 5,492 |
+| any Standalone (S1, S2, S3), the Definitive's single campaigns, the PD's Special Battle games | 18,876 (18,852 before the place name, 24 Nov 2026; the rows below keep the old body) | 0 | **18,876** | **326** (the originals: S1 224, S2 281, S3 421) | 5,468 |
 | the Synchronology, battle numbering off | 18,852 | 2,640 | 21,492 | 372 | 2,852 |
 | the same, with the continuation record | 18,852 | 4,244 | 23,096 | 399 | 1,248 |
 | the Synchronology, numbering 1 and a Gaiden bank | 18,852 | 2,712 | 21,564 | 373 | 2,780 |
@@ -956,11 +1024,11 @@ the cartridge's RAM is free but not for every player.
 | b | The unified layout's writer and reader (`OPT_SAVE_UNIFIED`): X002's layout constant, the helpers in X039, X032's save, load, list, write and sizes (S3's and the PD's X032); original S3 files load as before, original S1/S2 files refused | **built** (in no preset; catalog `unified-save`, planned): census and sh2emu tests (§11.1); real play on an S3 image: §11.7.1. The relinked Standalone S1: its image test is queued (§11.7.1) |
 | c | Names by game (SF3DEF1/2/3_nn, SF3DEFS_nn) and the per-build listing (Continue: the game's own name plus the original's, converted; S1/S2 originals widened); each scenario's own word | **part built** (sh2emu `names` step PASS): new files SF3DEF<n>_nn (`x032_free_name`), the count and the list take SF3DEF<n> and SFORCE3<n> on each device (S3's and the PD's X032; the X039 helper `su_prefix` 0x060C1650), an original file loaded gives no save slot so it is never written over (`x032_load`), the Standalones S1 and S2 take their own words 0xF310 / 0xF321 with the switch (`banks_build.py new_game_values`), also at power-on (the layer's `bank_reset`, `BANK_BOOT_WORD`: X001's boot new game is S3's X033, 0xF331, so Continue after a power cycle listed S3's files: §11.7.1). +0x19-+0x23 left out (the 83-byte record; census and sh2emu PASS). **S1/S2 originals widened** (`su_widen`, `su_refused`; sh2emu `widen` step: the user's 108 S1 and 124 S2 saves and 2 SYNTHETIC equal the model after `su_load` with the S1 Standalone image's relinked X002; their list records equal the switch-off X032's). Not yet: SF3DEFS for the Synchronology (needs the campaign block), the place names |
 | d | The carry-over of the whole force (unity) and S3's single-file import | **built but decision 5's second read** (§11.2 "As built"; sh2emu `carry` step, the user's real COMPLETE saves: S1's, S2's (its S1 import, flag 0x160), S3's through `su_carry` as original and as unified files equal X002's export 32 on the original in every region (but +0xAB of the carried characters, recomputed, and the non-heroes' names, the text's); S1's into an S2 new game through `su_import` equal the original's whole load; a unified chain S1 COMPLETE -> S2 new game -> S2 COMPLETE (SYNTHETIC: word, COMPLETE and flag 0x160 set by hand) -> S3 new game brings S1's characters 0-19 (7 aside: S2's Julian) as the S1 file has them; unity, SYNTHETIC: character 45 in force 1 in the S1 game comes over in both). The blocker of the earlier note is gone: export 32 no longer meets a unified file. Not yet: decision 5's second read |
-| e | The COMPLETE file as a save slot | |
+| e | The COMPLETE file as a save slot | **built** (24 Nov 2026): the new game's import keeps a unified COMPLETE file's slot (`x032_load` for S2's k 0; `x032_fm_do` k 9 no longer clears it); `x032_save_menu`'s "save here?" answered yes on a slot SF3DEF<m>_nn of another scenario deletes it and saves under the scenario's next free name (`su_slot`, X039 0x060C1930, through X032's exports 21 and 23); "No" replaces nothing; an original file never gives a slot. sh2emu `slot` step PASS; real play: §11.7.1 |
 | f | The PD's sum for SF3_PREM saves (`SU_SUM_ADD`, under `OPT_SAVE_UNIFIED`, S3's and the PD's X032) | **built** with stage b: sh2emu `sum` step PASS (written sum + "SF3D"; the switch-on read takes the unified and the original file; the original's rule refuses the unified one) |
-| g | The continuation record's home in X039's tail and its block in the save | |
+| g | The continuation record's home in X039's tail and its block in the save | **built, the save side** (24 Nov 2026, with `OPT_SPLIT_BATTLE`; §11.1.2): sh2emu `cont` step PASS |
 | h | **The Storage Extension** (the user, 23 Nov 2026: "we might as well add an Extension for Storage ... Certain mods which affect those 'removed' areas of character storage would necessitate bringing them back"; then "We need to spit out resistances, and elemental damage bonuses, and weapon type also"). The unified record is the floor; each field group it leaves out and rebuilds can be kept instead, for every character, written and read whole: the groups below. A mod's manifest names the groups it changes (`keeps_fields`); the Extension (Core's Extensions, `storage-extension`) turns on just those (or the player sets one on), each its own switch (`OPT_SAVE_KEEP_<GROUP>`); their bytes show on the save bar; the content mark's first Extension step byte (+8) holds the groups, so a build without one of them refuses the save (a save with fewer groups loads, the rest rebuilt). In the file: the storage block, the first block after the names, {id 1, version 1, u16 bytes} then each group's runs in bit order, each run every character's bytes in turn. On a load the block waits in the monster records' RAM (0x060312A0) while the records unpack over its place, goes into the records, and that RAM is cleared again. With every group the Synchronology's file passes X032's buffer and the 1,024 bytes behind it (24,931 bytes at numbering off fits by 437; 27,119 with numbering 2, a Gaiden bank and the continuation record does not): the builder warns (the file menu's variables moved, not built, or the 4 MB cartridge). | **built** (no mod uses it yet: mods are parked): X039 `su_store` 0x060C18F8, `su_keep` 0x060C6104, `su_prepare`, `su_fix` / `su_fix_row` leave a stored group as the file has it; `su_refused` moved to 0x060C1CB0 (the mark). sh2emu `storage` step: a state with every left-out field changed by hand (SYNTHETIC) saved and loaded by a build of each single group, of every group and of none: each stored group as changed, the others the class row's; the block equals `tools/save_unified.py storage_block`; refusals (a group the build lacks) and acceptances (fewer groups) as above. `tools/builder/test_storage_extension.py`: SYNTHETIC manifests (one a group, one of three) turn on exactly their groups' switches and add their bytes to the save bar; the all-in-one template adds the campaign block and warns past the buffer |
-| i | **SF3GLOBAL** (the user, 23 Nov 2026; 11.1.3): the options block written by the main menu's Options, read as a new campaign's defaults; the challenge block added when Challenge Battles is built | not built |
+| i | **SF3GLOBAL** (the user, 23 Nov 2026; 11.1.3): the options block written by the main menu's Options, read as a new campaign's defaults; the challenge block added when Challenge Battles is built | **built** (24 Nov 2026; 11.1.3): read at boot, written by X032 export 2 for the main menu (the Campaign select's caller), taken by X033's new game; the challenge block's place reserved. sh2emu `global` step PASS |
 
 The groups (record offset, bytes a character; the class row's source):
 
@@ -974,7 +1042,9 @@ The groups (record offset, bytes a character; the class row's source):
 | `weapon_types` | 32 | +0x5A-+0x5D | 4 | 60 | class row +0x73-+0x76 |
 | `accessory_types` | 64 | +0x5E-+0x61 | 4 | 60 | class row +0x77-+0x7A |
 | `class_rest` | 128 | +0x4E-+0x4F (slow %, boost %), +0x51-+0x59 (movement type, AI class, AI weight, 6 AI slots) | 11 | 60 | class row +0x67-+0x68, +0x6A-+0x72 |
-| - | The campaign block in the Synchronology's save (§11.1, block 1), the place names (round 19, 3), the import check, the Challenge file | after g |
+| - | The place names (round 19, 3) | **built** (24 Nov 2026; §11.2 "The place names, as built") |
+| - | One Continue for every scenario's saves in the all-in-one | **built** (24 Nov 2026; §11.2) |
+| - | The campaign block in the Synchronology's save (§11.1, block 1), the import check | after g |
 
 #### 11.7.1 Real play (23 Nov 2026)
 

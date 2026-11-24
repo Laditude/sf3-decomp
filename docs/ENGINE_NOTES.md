@@ -3460,6 +3460,28 @@ and completed records" above.
   tables start at byte 1. S3's routine is a library function (lib_scnpipe.c, shared with X1LEMON), so X1DREAM's C carries an own
   copy under the option (decomp/s3/scenes/x1dream.c, the PD's the same code; tools/decomp/scenes.py `active_text` makes an own
   ORIG in an option's `#if` displace the library copy only when the option is on); S1 has no import.
+- **The save slot after a new game's import (24 Nov 2026).** X002's system bytes (`*0x0602A060` = 0x0602D38C, in X002's
+  data: +0 the slot's file name, 11 bytes, +12 its device, 99 none; `x002_main` sets 99 at every boot) are the save menu's
+  "save here?" slot. `x032_load` (export 20) sets them to the file it reads, so a new game's import of the scenario
+  before's file (`x032_fm_do` load k 0: S2's import of an S1 COMPLETE file, then the names) leaves the COMPLETE file as the
+  slot: the original S2's first save would write the S2 game under SFORCE31_xx with the S1 size. S3's carry-over (k 9,
+  X002 export 32) clears the slot (99). With `SAVE_UNIFIED` an original file never gives a slot (stage c), and since stage e
+  a unified COMPLETE file's slot is kept by both and replaced under the new scenario's name when picked
+  (`SAVE_FORMAT.md` 11.7 e).
+- **X032 export 2 (0x0608A144) is a debug loop** (a new game as scenario 2, A saves, B loads, never returns), reached only
+  from X003's debug menu (entry 6); with `SAVE_UNIFIED` it is SF3GLOBAL's entry (`x032_global`). X032's 28 export slots
+  are fixed in every layout (relinked builds rewrite only their targets), so other modules (X039's `su_slot`) call
+  exports 21 (`x032_delete`) and 23 (`x032_free_name`) by their slot addresses.
+- **The game state's options at a new game (24 Nov 2026).** `x033_new_game` writes Message Speed +0xFC 2, battle guide
+  +0x11D 1, battle message +0xFB 1, voice +0xFA 1, auto camera +0x11B 1, window colour +0xF5 12, brightness +0xF6 8, message
+  shadow +0xF8 1, transparence +0xF9 8 and the sound +0xFD from the Saturn's setting, then sends the sound output; the
+  difficulty flags 0x11C / 0x11D (flag byte 0x23, bits 4-5: flag n is bit n & 7 of byte n >> 3) are cleared by X002's
+  export 10 before it. X018's options menu sets flag 0x125 when the auto camera is turned off.
+- **Place names per scene row (24 Nov 2026).** The translated discs' text names every scene row, in row order: S1
+  0x593 + row (rows 0-37 the system scenes and battles, 0x5B9 row 38's "Opening 1*", 0x5BF row 44's "Saraband Church"),
+  S2 0x1E5 + row (0x21B row 54's "Saraband Church"), S3 0x20A + row (0x240 row 54's "Destonia Church"), the PD 0x20B + row.
+  The scene rows' +0 ("location", S1's original file menu: 0x593 + location - 1) is coarser: S1 rows 38-57 all have 38.
+  The Standalones' text banks hold S3's shared part (S3's names at 0x20A), not S1's or S2's.
 - **The class rows and S2's numbering (23 Nov 2026).** S3's X033 has class rows (character, class) for S3's
   numbering; S2 numbers Julian 31 (S3: 7) and S3's rows have none for 31 with his class 0x20 (S3's 31 is another
   character), so a record of S2's Julian can't be rebuilt from row (31, 0x20): row (7, 0x20) gives his bytes exactly
