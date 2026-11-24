@@ -8,6 +8,10 @@ Where a scene names a character (S3 engine, after retarget.py; slots from docs/S
     id (faces 0-59 are the characters' portraits: S2 KAO040.DAT is S3 KAO031.DAT, Gracia);
   - actor placement lists (24-byte records, s16 code <= 59 = that character) passed to X022 8/9 and,
     in field scenes, the header's list (slot 3);
+  - character sprite lists ({s16 character, s16 variant} pairs ended by -1) passed to X022 4
+    (load_char_sprites): the set loaded must be the one of the character the placement lists name (24 Nov
+    2026, docs/OPEN_ISSUES.md O60: S2's epilogue X1HNEND loaded character 31's set, S3's Gracia, for the
+    actor list's 0x1F that had become 7, Julian, who then had no sprite);
   - talk table keys (keys < 0x10000 are actor ids): header slot 1's table, or the tables the caller
     names (port_scenes.talk_tables: also those the scene switches in through X022 slot 10);
   - battle placement slots (0x5B guest and -3 override slots: character id at slot +12).
@@ -23,6 +27,7 @@ X022_FACE_R4 = {26, 27, 98, 99, 100, 101}           # face id (character c's por
 X022_R5 = {42, 43}                                  # second actor (turn toward, face each other)
 X022_R6 = {24, 25}                                  # face id (say_face)
 X022_TABLES = {8, 9}                               # r4 = actor placement list
+X022_SPRITES = {4}                                 # r4 = character sprite list (load_char_sprites)
 X002_R4 = {11, 23, 24, 25, 27, 64, 67,             # character id in r4: the record, force ops, and every
            34, 35, 36, 37, 42, 43, 45, 46, 47, 48,  # export that passes r4 to the record getter 0x0602A3F8
            53, 55, 56, 57, 58, 59, 60, 61, 62, 63, 78, 81}   # (items, equipment, class, stats)
@@ -105,6 +110,15 @@ def _pc_literal(d, j, reg):
     return struct.unpack_from('>I', d, a)[0] if a + 4 <= len(d) else None
 
 
+def r4_literal(d, i):
+    """the pointer a call at i takes in r4 when a `mov.l @(disp,PC),r4` sets it nearby (its delay slot first), or None"""
+    for j in [i + 2] + list(range(i - 2, max(-2, i - 40), -2)):
+        v = _pc_literal(d, j, 4)
+        if v is not None: return v
+        if _writes(_w(d, j), 4): return None
+    return None
+
+
 def face_map(cmap):
     """character faces at both of S2's tiers: c and c + 60"""
     return {**cmap, **{k + 60: v + 60 for k, v in cmap.items()}}
@@ -123,7 +137,7 @@ def talk_entries(d, t, base=B):
 
 
 def remap(data, kind, cmap, talk=None):
-    d = bytearray(data); cnt = {'args': 0, 'actors': 0, 'talk': 0, 'battle': 0}; sites = []; done = set()
+    d = bytearray(data); cnt = {'args': 0, 'actors': 0, 'sprites': 0, 'talk': 0, 'battle': 0}; sites = []; done = set()
     if not cmap: return bytes(d), cnt, sites
     x4 = {4 * k: 4 * v for k, v in cmap.items()}
     fmap = face_map(cmap)
@@ -137,7 +151,7 @@ def remap(data, kind, cmap, talk=None):
         if o in done or v not in cmap: return
         sites.append((o, what, v, cmap[v])); struct.pack_into('>h', d, o, cmap[v]); done.add(o); cnt[what.split()[0]] += 1
 
-    tables = set(); saved = _saved_reg_targets(d)
+    tables = set(); sprite_lists = set(); saved = _saved_reg_targets(d)
     for i in range(0, len(d) - 3, 2):
         if _w(d, i) & 0xF0FF not in CALLS: continue
         t = saved.get(i) or _call_target(d, i)
@@ -149,11 +163,9 @@ def remap(data, kind, cmap, talk=None):
             if s in X022_FACE_R4: regs.append((4, fmap))
             if s in X022_R5: regs.append((5, cmap))
             if s in X022_R6: regs.append((6, fmap))
-            if s in X022_TABLES:                    # the list pointer: a literal loaded into r4 nearby
-                for j in [i + 2] + list(range(i - 2, max(-2, i - 40), -2)):
-                    v = _pc_literal(d, j, 4)
-                    if v is not None: tables.add(v); break
-                    if _writes(_w(d, j), 4): break
+            if s in X022_TABLES | X022_SPRITES:     # the list pointer: a literal loaded into r4 nearby
+                v = r4_literal(d, i)
+                if v is not None: (tables if s in X022_TABLES else sprite_lists).add(v)
         elif X002 <= t < X002 + 12 * 90 and (t - X002) % 12 == 0:
             s, lib = (t - X002) // 12, 'X002'
             if s in X002_R4: regs.append((4, cmap))
@@ -173,6 +185,12 @@ def remap(data, kind, cmap, talk=None):
             if code == -1: break
             put16(o, f'actors list {t:08X}')
             o += 24
+    for t in sorted(sprite_lists):                  # {s16 character, s16 variant} pairs, -1 ends
+        o = t - B
+        while 0 <= o and o + 4 <= len(d):
+            if struct.unpack_from('>h', d, o)[0] == -1: break
+            put16(o, f'sprites list {t:08X}')
+            o += 4
     if kind == 'field' and header:                  # talk table keys
         for t in (talk if talk is not None else [struct.unpack_from('>I', d, 0x0C)[0]]):
             for o, key, act in talk_entries(d, t) or []:
