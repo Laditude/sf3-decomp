@@ -388,6 +388,16 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **24 Nov 2026, round 32** (verbatim in `answers_32.md`): content mark "1a" (a bit only for content a build without
+  that mod can't read); cursed weapons: the name in purple; weapon text: drop "Resist"/"res" (the icons say it), "#HP"
+  without the space, "Special Attack"/"Sp Atk" -> "S.Atk", " if used" items prefixed "Use: ", " regen" -> "/turn",
+  the Whip's (Attack/Support/-HP) -> "Use: Training L3" (a Training spell later in the spell pack); Earth icon:
+  composites from existing art proposed, or StHA's "Negate" icon recoloured brown (reference
+  `Work/reference/user_art/earth_icon_base_blue.png`, `icon_strip_ref.png`, 21st icon); S2's largest text bank: accept,
+  noted open; options page: "More Options" fine, row order later, L/R ok, colour-blind row gets Off, placeholder
+  names until the user's, cursor Normal/Fast ok; challenge friendships capped at 44 (no Soulmate at the start).
+  In chat: no more tokens on the build tooling itself until next week where it detracts from the actual work; CPU work
+  continues.
 - **24 Nov 2026, round 31** (verbatim in `answers_31.md`; summary):
   - Challenge suspend save in a small format of its own: "Yeah, sounds good." (Saving inside a challenge: the same.)
   - Trainer's new weapon type: starting weapon XP = the most recent completed battle number x 7 when the trainer is used
