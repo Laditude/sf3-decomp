@@ -15,7 +15,8 @@
  *   +0x49A4  the place's name (24: ASCII, 0-ended; format 2, 24 Nov 2026), the save's scene in its own scenario's names
  *            (round 19: "each scenarios own place names must show correctly"): the file menu shows it in any build
  *   +0x49BC  the build's blocks (SU_BLOCK_BYTES): 18,876 bytes without, 326 internal-memory blocks (S3's 421). Built: the
- *            storage block (stage h, the Storage Extension: SU_KEEP)
+ *            storage block (stage h, the Storage Extension: SU_KEEP), then the waiting battle's continuation record
+ *            (stage g, OPT_SPLIT_BATTLE: su_cont)
  *
  * Left out of each record (93 bytes) and rebuilt on load (su_load): +0x19-+0x23 (the class row's), the name (the text's, message 0x13A + id, as X033's new
  * game writes it; a hero's from the save), the specials +0x38-+0x43 (the class row's, for
@@ -85,7 +86,27 @@
 #define SU_SCRATCH      0x060312A0                      /* the monster records in RAM: the storage block's data waits there
                                                            while the records unpack over it (X002's load rewrites them; a
                                                            new game's are 0 until a battle: su_carry clears them after) */
-#define SU_BLOCK_BYTES  (SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0)
+/* the waiting battle's continuation record (stage g; SAVE_FORMAT.md 11.1.2; the user, round 22: "we need the save to
+ * always be availale"; decomp/include/split.h, decomp/s3/splitbtl.c, OPT_SPLIT_BATTLE, the Synchronology's split battles):
+ * at run time in X039's reserved home (tools/decomp/x039_map.json: relinked builds, X039's code ends below it), in the file
+ * as a block {SU_BLK_CONT, version 1, u16 SU_CONT_BYTES} after the storage block, copied whole on every save (byte 0 is
+ * its state: 0 none, split.h's SPLIT_ARMED or SPLIT_VERSION), put back on every Continue, cleared by a carry-over and by a
+ * file without one */
+#define SU_BLK_CONT     3
+#if OPT_SPLIT_BATTLE
+#define SU_CONT_BYTES   1600                            /* split.h SPLIT_REC_MAX */
+#ifdef SPLIT_REC_ADDR
+#define SU_CONT_REC     SPLIT_REC_ADDR
+#else
+#define SU_CONT_REC     0x060C6D4C                      /* X039's reserved home (x039_map.json "reservations") */
+#endif
+#define SU_CONT_BLOCK   (4 + SU_CONT_BYTES)
+#else
+#define SU_CONT_BYTES   0
+#define SU_CONT_REC     0
+#define SU_CONT_BLOCK   0
+#endif
+#define SU_BLOCK_BYTES  ((SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0) + SU_CONT_BLOCK)
 #define SU_BYTES        (SU_BLOCKS_AT + SU_BLOCK_BYTES) /* the file: 18,876 bytes */
 #define SU_BLOCKS       ((SU_BYTES + 30 + 57) / 58)     /* internal memory's blocks for it: a 30-byte entry, 2 bytes a
                                                            block in its list, 58 of each 64 (S3's 24,344: 421) */
@@ -147,6 +168,7 @@ void su_rebuild(u8 *buf, u8 *names);
 void su_slot(u8 *sys, s32 n);
 void su_place(u8 *buf);
 void su_place_out(u32 w, const u8 *t);
+void su_cont(u8 *buf, s32 op);
 #else                                                   /* X032: by address */
 #define su_save         CALLF(SU_AT_SAVE, s32, (u8 *))
 #define su_load         CALLF(SU_AT_LOAD, s32, (u8 *))
@@ -249,7 +271,30 @@ static inline __attribute__((always_inline)) s32 su_save_body(u8 *buf)
     SU_MEMCPY(d + 32, names, 4 * SU_NAME);
     su_place(buf);                                      /* the place's name (before any block: its scratch) */
     if (SU_KEEP) su_store(buf);                         /* the storage block (stage h) */
+    if (SU_CONT_BLOCK) su_cont(buf, 1);                 /* the continuation record (stage g) */
     return 0;
+}
+
+/* su_cont (stage g): OP 1 the continuation record from its home into the file's block, after the storage block (a save);
+ * 0 the file's block (found among its blocks, by the file's size) back into its home, or the home cleared when the file
+ * has none (a Continue); 2 the home cleared (a carry-over: the new game has no waiting battle) */
+static inline __attribute__((always_inline)) void su_cont_body(u8 *buf, s32 op)
+{
+    u8 *p = buf + SU_BLOCKS_AT, *end = buf + MEM32(buf) + 8;
+    if (op == 1) {
+        p += SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0;
+        p[0] = SU_BLK_CONT;
+        p[1] = 1;
+        MEM16(p + 2) = SU_CONT_BYTES;
+        SU_MEMCPY(p + 4, (u8 *)SU_CONT_REC, SU_CONT_BYTES);
+        return;
+    }
+    for (; !op && p + 4 <= end; p += 4 + MEM16(p + 2))
+        if (p[0] == SU_BLK_CONT && MEM16(p + 2) == SU_CONT_BYTES) {
+            SU_MEMCPY((u8 *)SU_CONT_REC, p + 4, SU_CONT_BYTES);
+            return;
+        }
+    *(u8 *)SU_CONT_REC = 0;
 }
 
 /* su_place_out: a stored place's name T (ASCII) right-aligned at x 0xC4, row 13, of the file menu's details window W
@@ -398,6 +443,8 @@ static inline __attribute__((always_inline)) s32 su_prepare_body(u8 *buf, u8 *na
     s32 c;
     u32 keep;
     names[4 * SU_NAME] = 0;
+    if (SU_CONT_BLOCK)                                  /* (stage g) before the records unpack over the blocks */
+        su_cont(buf, mode || !su_is_unified(buf) ? 2 : 0);
     if (!su_is_unified(buf)) {
         su_widen(buf, !mode);
         return 0;

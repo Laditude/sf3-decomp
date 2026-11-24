@@ -896,6 +896,56 @@ def step_continue(env, cases):
     return bad
 
 
+def step_cont(env, cases):
+    """stage g, the waiting battle's continuation record in the save (X039 built with SPLIT_BATTLE, --cont): a record
+    (SYNTHETIC bytes: a version byte and a pattern, 1,600) planted at its home 0x060C6D4C; su_save writes the block {3, 1,
+    1600} after the names (no storage block in this build) and the file is 18,876 + 1,604 bytes; the home cleared, su_load
+    of that file puts the record back; su_import (a carry-over) clears it; a file without the block (the build without
+    SPLIT_BATTLE's) clears it on a Continue"""
+    if not env.cont_dir:
+        print('  (needs --cont: the switch-on X002, X032, X039 built with SAVE_UNIFIED,SPLIT_BATTLE)'); return 1
+    bad = 0
+    HOME, N = 0x060C6D4C, 1600
+    mods = {m: open(os.path.join(env.cont_dir, m + '.BIN'), 'rb').read() for m in ('X002', 'X032', 'X039')}
+    ovl = [x for m in ('X002', 'X032', 'X039') for x in F.overflow(os.path.join(env.cont_dir, m + '.BIN'))]
+    rec = bytes([1, 0]) + struct.pack('>H', N) + bytes((k * 7 + 3) & 0xFF for k in range(N - 4))
+    def runner():
+        R = F.Runner(STATE, 0x060C0100, len(mods['X039']), [])
+        R.extra = ovl
+        for m, b in (('X002', 0x0602A000), ('X032', 0x06088000)): R.loads.append((b, mods[m]))
+        R.loads.append((0x06097C54, struct.pack('>I', BUF)))
+        return R
+    name, d = cases[0]
+    R = runner()
+    for ram, off, n in REGIONS: R.loads.append((ram, d[off:off + n]))
+    R.fixed += [(HOME + i, v) for i, v in enumerate(rec)]   # (inside X039's file: written after the module)
+    r = R.run(mods['X039'], HELPER_SAVE, (BUF,), steps=20_000_000)
+    f = bytes(R.c.rb(BUF + i) for i in range(U.BLOCKS_AT + 4 + N))
+    blk = f[U.BLOCKS_AT:]
+    ok = r[0] == ('ret', 0) and blk[:4] == bytes([3, 1]) + struct.pack('>H', N) and blk[4:] == rec
+    bad += not ok
+    print(f'  cont save: block head {blk[:4].hex()}, record {"copied" if blk[4:] == rec else "DIFFERENT"} ({"OK" if ok else "DIFFERENT"}; {r[0]})')
+    f = bytearray(f); struct.pack_into('>I', f, 0, len(f) - 8)
+    x033 = env.x033
+    def load_at(cpu):
+        to, off, n = cpu.r[5], cpu.r[6], cpu.r[7]
+        cpu.write_bytes(to, x033[off:off + n]); cpu.r[0] = 16
+    for label, fn, data, want in (('Continue', HELPER_LOAD, bytes(f), rec[:1]), ('carry-over (su_import)', 0x060C1BF0, bytes(f), b'\0'),
+                                  ('Continue of a file without the block', HELPER_LOAD, bytes(f[:U.BLOCKS_AT]), b'\0')):
+        R = runner()
+        data = bytearray(data); struct.pack_into('>I', data, 0, len(data) - 8)
+        R.loads.append((BUF, bytes(data)))
+        R.fixed += [(HOME + i, v) for i, v in enumerate(bytes([0xFE]) + bytes(N - 1) if label.startswith('Continue') else rec)]
+        R.c.stubs[0x06012510] = load_at
+        r = R.run(mods['X039'], fn, (BUF,), steps=60_000_000)
+        home = bytes(R.c.rb(HOME + i) for i in range(N))
+        ok = r[0][0] == 'ret' and (home == rec if want == rec[:1] else home[:1] == b'\0')
+        bad += not ok
+        print(f'  cont {label}: the home\'s state byte {home[0]:#x}, {"the record back whole" if home == rec else "not the record"} '
+              f'({"OK" if ok else "DIFFERENT"}; {r[0]})')
+    return bad
+
+
 SG_RAM = 0x060FC444                     # SF3GLOBAL's resident copy (decomp/include/save_global.h)
 SG_OPT = [0xFC, 0xF8, 0xF5, 0xF6, 0xF9, 0xFD, 0xFA, 0x11B, 0x11D, 0xFB]   # options 1-10's game-state offsets
 FLAGS = 0x06030FA0
@@ -1025,10 +1075,11 @@ def main():
     ap.add_argument('--originals', type=int, default=6, help='widen: real S1 and S2 saves, this many of each')
     ap.add_argument('--storage', help='storage: the folder of the Storage Extension builds (w_h0, w_hall, w_hk_<GROUP>)')
     ap.add_argument('--all', help='continue: the folder of the switch-on X032 built with BANK_ALL (the all-in-one)')
+    ap.add_argument('--cont', help='cont: the folder of X002, X032, X039 built with SAVE_UNIFIED,SPLIT_BATTLE')
     a = ap.parse_args()
     env = Env(a.on, a.off)
     env.widen_on, env.widen_x002, env.n_orig, env.storage = a.widen_on, a.widen_x002, a.originals, a.storage
-    env.all_dir = a.all
+    env.all_dir, env.cont_dir = a.all, a.cont
     env.addrs = [A3]
     if a.pd:
         env.pd = {'on': open(a.pd[0], 'rb').read(), 'off': open(a.pd[1], 'rb').read()}
@@ -1040,7 +1091,8 @@ def main():
         print(f'[{s}]')
         bad += {'save': step_save, 'load': step_load, 'list': step_list, 'write': step_write, 'sum': step_sum, 'names': step_names,
                 'widen': step_widen, 'carry': step_carry, 'storage': step_storage, 'slot': step_slot,
-                'global': step_global, 'places': step_places, 'continue': step_continue}[s](env, cases)
+                'global': step_global, 'places': step_places, 'continue': step_continue,
+                'cont': step_cont}[s](env, cases)
     print('PASS' if not bad else f'FAIL ({bad})')
     return 1 if bad else 0
 
