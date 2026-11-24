@@ -1494,11 +1494,26 @@ game opens a StHA-style list, then Gabriel's room (14-15 Nov, `DECISIONS.md` "Ca
   the Definitive has no recipe yet (`recipes.py` has `definitive-s1`/`-s2`/`-s3` only), so no image carries more than S3
   and one bank. The title of the all-in-one is S3's (scene 0, entry 1, X1OPMOV: film, "PRESS START BUTTON"), as the
   placeholder, and Start leads on to scene 1 (X1DREAM, Gabriel's room).
-- **Where the list sits**: between the title's Start and Gabriel's room, inside the title scene, so no scene row, no
-  warp table and no change to the layer (15,520 of 15,600 bytes). `OPT_CAMPAIGN_SELECT` (`options.h`) makes X1OPMOV
-  (`decomp/s3/scenes/x1opmov.c`, the Start branch of `f_0605E194`) load the overlay from the disc file `CAMPSEL_FILE`
-  (`campsel.h`: the builder gives the id, as the specials block's, `-DCAMPSEL_FILE=id`) to 0x06078000 and call it; the
-  title goes on to Gabriel when it returns 1, and stays on the title when the player backs out (cancel).
+- **Where the list sits** (the user, 23 Nov 2026, playtest P2: "Title>'Press Start'>Pressing start takes player to a
+  generic Gabriel's room>Campaign select list opens>if choosing 1/2/3 then continue into their scenarios' Gabriel scene.
+  If choosing synchronology then load the synchronology Gabriel room (which should be currently S3 as a placeholder)";
+  until then it opened on the title's Start): `OPT_CAMPAIGN_SELECT` (`options.h`) makes the title (X1OPMOV,
+  `decomp/s3/scenes/x1opmov.c`, the Start branch of `f_0605E194`) clear the choice byte and go on to S3's Gabriel's room
+  as always, and S3's X1DREAM (`decomp/s3/scenes/x1dream.c`, scene 1 entry 1, after the room's fade-in, before the
+  introduction) open the list while the choice byte is clear: `CAMPSEL_OPEN(0)` (`campsel.h`) loads the overlay's code
+  part from the disc file `CAMPSEL_FILE` (the builder gives the id, as the specials block's, `-DCAMPSEL_FILE=id`) to
+  0x06078000, where the room has just loaded X033, and calls it. The routes (`campsel.c`, the overlay writes the game
+  state's scene and entry and returns `CAMPSEL_LEAVE`; the room then ends as its own leaving does, the exit word 999):
+  - *Scenario 3*: `CAMPSEL_STAY`, the room goes on (its introduction, Gabriel, the file menu), X033 loaded again;
+  - *Scenario 1, 2*: scene `CAMPSEL_ROOM_SCENE` + bank (0x1E1, 0x1E2) entry 1, past every scene table: the S3 bank
+    file's portals (`all_s3_bank`) -> that bank's own X1DREAM, scene 4 entry 1 (its room, Gabriel's lines and file
+    menu, as its title's Start leads there on the scenario's disc and on its Standalone);
+  - *the Synchronology* (action 0x30; grey until its campaign is built): scene 1 entry 1 again, S3's room as the
+    placeholder, with the choice byte set so the list stays shut;
+  - *cancel*: the title, scene 0 entry 1.
+  The generic room is S3's own (ENGINEERING_LOG): it is the mockup's background, it is bank 0's (no bank switch before
+  the choice), and the user named S3's as the Synchronology's placeholder. X003 is not reset there (`x003_init` frees
+  the kind-64 textures, X1DREAM's three sprites among them); the title needed the reset (below).
 - **The overlay** (`decomp/s3/campsel.c`, built by `tools/decomp/campsel_build.py` as the Bestiary's is: linked at 0x06078000,
   entry first, data block after the code, no state; about 2.5 KB of code): X003's windows, text and selection box. Three
   windows from the mockup's geometry: the top (73, 1, 174 x 64) with the chosen entry's banner, the list (73, 64, 174 x 120:
@@ -1519,7 +1534,8 @@ game opens a StHA-style list, then Gabriel's room (14-15 Nov, `DECISIONS.md` "Ca
     game art, not in the repository); without it (a player's machine) the entry shows its name. An entry whose disc is not
     linked (the PD's two) shows its name too.
   - *The file* (`campsel.h`): code and block padded to 32 KB (`CAMPSEL_CODE`, the part a scene loads: `CAMPSEL_OPEN()`,
-    which any scene can call, so the list can move from the title's Start without other changes, P2), then the banners
+    which any scene can call: it moved from the title's Start to Gabriel's room with no change to the overlay's
+    drawing, P2), then the banners
     (6 x 16,640 bytes, 49 sectors). The overlay reads them through its own slot's free part (0x06079000-0x0607FFFF, the
     loader flushed and a frame given before each part, as the Bestiary's part_load) into the top of 1ST's texture map
     (0x25C64800-0x25C7CFFF, marked as one handle's, freed when the list closes). At the title the map's lower part is
@@ -1533,8 +1549,8 @@ game opens a StHA-style list, then Gabriel's room (14-15 Nov, `DECISIONS.md` "Ca
   - *A fault of the first version*: it wrote the list's names again at every move; X003's 255 elements ran out after two
     moves, and the info lines and the top window's name were left out. The names are now written once.
   - *Left as decided*: a grey entry's info window shows its "isn't built yet" line (the user, 23 Nov 2026: "ok, use
-    placeholder for now"), where the mockup showed every entry's description; grey names (23 Nov). The background is the
-    title's (the mockup's was Gabriel's room; where the list opens is P2).
+    placeholder for now"), where the mockup showed every entry's description; grey names (23 Nov). The background is
+    Gabriel's room since the user's flow of 23 Nov (P2), as the mockup's.
 - **The data block** (`campsel.h`): entries in the user's order (Synchronology, Scenario 1, 2, 3, Gaiden Chapters, Challenge
   Battles, Options, Extras), each with open/closed, an action, its banner (or none) and three strings from
   `wording.xlsx` (`game.campaign.<entry>.name`, `.info`, `.info_off`; `tools/builder/campsel_text.py`).
@@ -2373,8 +2389,16 @@ files the root's, and identical files are kept once (`build_disc --dedupe`, 16.5
   the file menu (the first image), the directory changed under Gabriel's room, which still loads S3's files by S3's ids,
   and under its reads in flight: 1ST's "CD READ ERROR!" after Continue (S1 and S2 alike). The debug scene select's
   bank change (17.4) goes the same way.
-- **The title return** (warp 0x309, a quit after a save) in bank 1 or 2 is the bank file's portal 1 -> bank 0 scene 1
-  entry 2, as on the Standalones before their own titles (13.3): S3's Gabriel's room, its title, the Campaign select.
+- **The title return** (warp 0x309, a quit after a save) in bank 1 or 2: the user, 23 Nov 2026, "back to the title
+  screen", each scenario with its own room flow: the bank file's portal 1 -> the bank's own X1DREAM 4.2 (its leaving
+  lines and logo, as on its disc), which ends in its title (2.1) -> portal 2 -> bank 0 scene 0 entry 1, the Definitive's
+  title (S2's scene 3 too). The same portal 2 takes the end of a scenario's ending (2.1) and a cancel in its file menu
+  to the title. (Until 23 Nov: portal 1 -> bank 0 1.2, S3's Gabriel's room and its leaving lines, then S3's title.)
+- **The new game in a bank's own room**: its Begin runs X002's new game with the list's choice (0x11 / 0x12), whose
+  scene is then `BANK_CHOICE_SCENE` + bank (x002.c): each bank file holds that new-game portal itself (0x1F1 -> bank 1
+  38.1, 0x1F2 -> bank 2 46.1, `BANK_PORTAL_NEW_GAME`), taken in the same bank, so `bank_new_game` runs with `other` 0:
+  X002's new game already ran the bank's own X033 build (the swap). The S3 bank file keeps its 0x1F1 / 0x1F2 portals
+  (a new game begun in S3's room with such a choice, which the list no longer leaves).
 - **Nothing else changes:** the boot is S3's (X002's boot scene 0, the layer `BANK_BOOT` S3), the layer is loaded from
   1186 in the root at power-on, the specials block from 1200, the films from S3's places and 1202-1203 (X002's random
   pick: all three openings, the user's decision). Every switch-on module, S1's and S2's scene files and bank files are

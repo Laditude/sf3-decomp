@@ -3,6 +3,15 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **23 Nov 2026, the generic Gabriel's room** (the user's flow, playtest P2, branch campsel-mockup): S3's own X1DREAM
+  (scene 1 entry 1) is the generic room the Campaign select opens in, as the coordinator proposed: it is the mockups'
+  background, it is bank 0's (nothing switches banks before the choice: S1's and S2's rooms would need their bank and
+  directory in first, and their own lines would greet a player who hasn't chosen them), and the user named S3's room as
+  the Synchronology's placeholder. The list opens after the room's fade-in, before its introduction; the routes are the
+  overlay's (`campsel.c` writes the next scene), the portals the builder's (`banks_build.py`: 0x1E0 + bank into a bank's
+  own X1DREAM 4.1; in banks 1 and 2 the new-game portal 0x1F0 + bank, the title return through their own 4.2 to the
+  Definitive's title). Provisional, reported: cancel on the list goes to the title; the Synchronology re-enters S3's
+  room (no portal of its own yet).
 - **23 Nov 2026, the Campaign select's banners** (playtest P3, branch campsel-mockup): composed at build time by
   `tools/decomp/campsel_art.py` from the player's discs, a plain-Python port of the 15 Nov mockup scripts (the builder
   runs its tools with `python -I`: no numpy or Pillow), checked against the mockup's own output (Extras and
