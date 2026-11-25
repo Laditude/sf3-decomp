@@ -222,6 +222,13 @@ are (islands).
     that much. Point the hybrid run at its disc first (`state_patch.gfs_dir_writes`;
     Work/tmp/relayout/scripts/lockstep_gfs.py wraps lockstep.py so). A run from power-on reads the disc's own
     directory.
+- **What relink.py and relink_modules.py need from the C:** a number naming a place in the file's own code (a call or a
+  table of function addresses) is written `FN(0x...)` (sf3.h: the number in a packed build, a symbol in a linked one).
+  A bare number stops the relink ("the C names N places in the code by number: symbols first") and the image keeps the
+  packed build, functions kept original included (25 Nov 2026: S3 X1BTL313 on the all-in-one).
+- **Holes:** X003's items' text (`relink_modules.HOLE`, O73) is fixed bytes to the from-scratch layout like an island, so
+  jump pins, layouts and the word pass go around it; merged 25 Nov 2026 with every image at 0 functions kept original
+  (Work/runs/agents/2026-11-25_relayout_merge.md).
 
 ## Packing and install notes (moved from ENGINE_NOTES, 19 Nov 2026)
 
