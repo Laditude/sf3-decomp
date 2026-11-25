@@ -68,6 +68,7 @@ Q = os.path.join(WORK, 'jobq')
 QF = os.path.join(Q, 'queue.json')
 TMPDIR = os.path.join(WORK, 'tmp', 'main')
 DEFAULT_IDLE = 20.0                      # minutes
+RESERVE_AFTER = float(os.environ.get('JOBQ_RESERVE_AFTER', 15 * 60))   # seconds a blocked job waits before its slots are kept for it
 BOOT_FRAMES = 3600
 
 
@@ -380,6 +381,7 @@ def _entry_of(jobs, byname, name, p):
 
 def run(a):
     procs, logs, watch = {}, {}, {}
+    blocked, reserved_said = {}, set()             # name -> when it first didn't fit (the reservation below)
     env = dict(os.environ, TMP=TMPDIR, TEMP=TMPDIR)
     ncpu = os.cpu_count() or 1
     while True:
@@ -451,15 +453,28 @@ def run(a):
             ready = [j for j in queued
                      if all(byname.get(x, {}).get('state') in ('done', 'failed', 'dropped') or x not in byname for x in j['after'])
                      and not any(alive(pid) for pid in j.get('after_pid', []))]
+            reserve, reserve_cpu = 0, 0.0
             for j in ready:
                 # a job that doesn't fit the slots left lets a smaller one behind it start (9 Nov 2026: a 7-slot test
-                # waiting for slots held back a 2-slot rebuild for half an hour); the load target still stops the queue
-                if used + j['slots'] > a.budget: continue
+                # waiting for slots held back a 2-slot rebuild for half an hour); the load target still stops the queue.
+                # But not for ever (26 Nov 2026: four 7-slot proofs waited 3.5 hours while small jobs kept refilling the
+                # slots): once the first blocked job has waited RESERVE_AFTER, its slots are kept free for it, so the
+                # jobs behind it start only in what's left beside it
+                if used + j['slots'] + reserve > a.budget:
+                    if not reserve:
+                        t = blocked.setdefault(j['name'], now)
+                        if now - t >= RESERVE_AFTER:
+                            reserve, reserve_cpu = j['slots'], 100.0 * weight_of(j) / ncpu      # its CPU share kept too
+                            if j['name'] not in reserved_said:
+                                reserved_said.add(j['name']); say(f'{j["name"]} has waited {int((now - t) / 60)} min: its {j["slots"]} slots are kept for it')
+                    continue
+                blocked.pop(j['name'], None)
                 # the load target: the job's own expected share (its weight in cores of this machine's), not a share
                 # derived from the running slots (24 Nov 2026, O71: three 1-core emulators at 57% made a 6-core build
                 # look like 7 x 19%)
                 est = 100.0 * weight_of(j) / ncpu
                 if running and cpu + est > a.target: break
+                if reserve and cpu + est + reserve_cpu > a.target: continue      # leave the waiting job its CPU share too
                 root = j.get('tools') or ROOT
                 commit, main, behind = tool_stamp(root)
                 lf = open(os.path.join(Q, j['name'] + '.log'), 'wb')
