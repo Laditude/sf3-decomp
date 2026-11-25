@@ -915,12 +915,18 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         open(fn_h, 'w').write(''.join(f'extern char _fn_0x{t}[];\n' for t in fns))
         obj = os.path.join(work, 'c.o')
         gflags = ['-DGAME_LINKED'] if game and name != '1ST' else []
-        hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, *(['-mrelax'] if RELAX else []), '-DFN_LINKED', *gflags, '-include', fn_h,
-                    '-I', os.path.join(ROOT, 'decomp', 'include'), '-I', work, '-I', os.path.dirname(x.c_file),
-                    *(['-I', game['map_dir']] if gflags else []), '-c', main_c, '-o', obj])
+        gcc = [hybrid.tool('gcc'), *hybrid.CFLAGS, *(['-mrelax'] if RELAX else []), '-DFN_LINKED', *gflags, '-include', fn_h,
+               '-I', os.path.join(ROOT, 'decomp', 'include'), '-I', work, '-I', os.path.dirname(x.c_file),
+               *(['-I', game['map_dir']] if gflags else [])]
+        post = None
         if RELAX:                                      # the call relaxation only: not ld's load alignment, not in a
             import sh_noalign                          # function with a switch table (sh_noalign.py)
-            sh_noalign.relax_safe(obj)
+            post = sh_noalign.relax_safe
+        bc = hybrid._bc()                              # the object is kept by what the compiler sees (buildcache.py)
+        if bc: bc.cc_obj(gcc, main_c, obj, post, ('sh_noalign.py',))
+        else:
+            hybrid.run([*gcc, '-c', main_c, '-o', obj])
+            if post: post(obj)
         heads = hybrid.run([hybrid.tool('objdump'), '-h', obj])
         secs = {n: (int(sz, 16), 1 << int(al)) for n, sz, al in
                 re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s+[0-9a-f]+\s+[0-9a-f]+\s+[0-9a-f]+\s+2\*\*(\d+)', heads, re.M)}
