@@ -335,6 +335,18 @@ def finish(j, state, note, rc=None):
     if state == 'failed': say(f'{j["name"]} failed: {note}')
 
 
+def _entry_of(jobs, byname, name, p):
+    """the queue entry of a job this runner started; another writer may have removed it (25 Nov: fdp_s1_copies dropped while
+    running crashed the runner with a KeyError), so put a stub back and keep watching the process"""
+    j = byname.get(name)
+    if j is None:
+        j = dict(name=name, cmd=[], slots=0, after=[], after_pid=[], if_ok=False, state='running', pid=p.pid,
+                 started=time.strftime('%H:%M:%S'), note='entry removed by another writer while running; re-added by the runner')
+        jobs.append(j); byname[name] = j
+        say(f'{name}: its queue entry was removed while running; re-added as a stub')
+    return j
+
+
 def run(a):
     procs, logs, watch = {}, {}, {}
     env = dict(os.environ, TMP=TMPDIR, TEMP=TMPDIR)
@@ -350,7 +362,7 @@ def run(a):
             for name, p in list(procs.items()):
                 rc = p.poll()
                 if rc is None: continue
-                j = byname[name]
+                j = _entry_of(jobs, byname, name, p)
                 finish(j, 'done' if rc == 0 else 'failed', '' if rc == 0 else f'exit {rc}: ' + last_log_line(name), rc)
                 if rc == 0: say(f'{name} done (0)')
                 logs.pop(name).close(); watch.pop(name, None); del procs[name]
@@ -362,7 +374,7 @@ def run(a):
 
             # 2. watchdog: a runner-started job whose tree is idle too long, or ran too long, is killed
             for name, p in list(procs.items()):
-                j = byname[name]
+                j = _entry_of(jobs, byname, name, p)
                 pids, cpu_s, io = tree_usage(p.pid)
                 w = watch.setdefault(name, dict(t=now, cpu=cpu_s, io=io, pids=set(pids), idle=now, acc=0.0, t0=now))
                 dt = max(0.001, now - w['t'])
