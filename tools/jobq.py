@@ -32,7 +32,38 @@ from ctypes import wintypes
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'emu'))
-from paths import WORK
+from paths import WORK as _PATHS_WORK
+
+
+def _git_out(*args):
+    try:
+        r = subprocess.run(['git', '-C', ROOT] + list(args), capture_output=True, text=True, timeout=30)
+        return r.stdout.strip() if r.returncode == 0 else ''
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+def resolve_work():
+    """(the Work folder holding the queue, the main checkout's path when this repository is a git worktree else None).
+    O79 (25 Nov 2026): emu/paths.py's WORK is REPO/../../Work, which in a worktree (Work/tmp/<x>/wt) is Work/tmp/Work: a queue
+    no runner reads, so a job added there waited for ever. SF3_WORK names the folder when set (it must exist); a worktree finds
+    the real one from the main checkout (the parent of git's common directory)."""
+    env = os.environ.get('SF3_WORK')
+    if env:
+        if not os.path.isdir(env): sys.exit(f'jobq: SF3_WORK={env} is not a folder')
+        return env, None
+    if os.path.isdir(os.path.join(ROOT, '.git')) or not os.path.exists(os.path.join(ROOT, '.git')):
+        return _PATHS_WORK, None                         # the main checkout (or a plain copy of the tools)
+    common = _git_out('rev-parse', '--path-format=absolute', '--git-common-dir')
+    main = os.path.dirname(os.path.normpath(common)) if common else ''
+    work = os.path.normpath(os.path.join(main, '..', '..', 'Work')) if main else ''
+    if not work or not os.path.isdir(os.path.join(work, 'jobq')):
+        sys.exit(f'jobq: {ROOT} is a git worktree and the real Work folder was not found from its main checkout ({main or "?"}); '
+                 f'set SF3_WORK to the Work folder, or run jobq.py from the main checkout')
+    return work, main
+
+
+WORK, MAIN_CHECKOUT = resolve_work()
 Q = os.path.join(WORK, 'jobq')
 QF = os.path.join(Q, 'queue.json')
 TMPDIR = os.path.join(WORK, 'tmp', 'main')
@@ -472,6 +503,14 @@ def main():
     p = sub.add_parser('run'); p.add_argument('--budget', type=int, default=13); p.add_argument('--target', type=float, default=80)
     sub.add_parser('status')
     a = ap.parse_args(argv)
+    if MAIN_CHECKOUT and a.op in ('add', 'run') and not (a.op == 'add' and a.tools):
+        # from a worktree the queue is the real one (above), but a job's command runs from the RUNNER's checkout unless --tools
+        # names another: refuse the two silent mistakes (a runner of a branch's tools; a job that runs main's tools by accident)
+        sys.exit(f'jobq: this repository ({ROOT}) is a git worktree, not the main checkout ({MAIN_CHECKOUT}). '
+                 + ('A job runs from the checkout of the runner, so queue yours with --tools ' + ROOT + ' (its tools), or run '
+                    'jobq.py add from the main checkout. ' if a.op == 'add' else
+                    'Start the runner from the main checkout: python -I tools/jobq.py run. ')
+                 + 'See docs/OPEN_ISSUES.md O79.')
     if a.op == 'add':
         if not cmd: sys.exit('add: the command after --')
         add(a, [sys.executable if cmd[0] == 'python' else cmd[0]] + cmd[1:])

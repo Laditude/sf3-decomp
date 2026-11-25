@@ -739,7 +739,7 @@ def _cached(job, kind, key, folder, build, say_cached):
     try:
         if os.path.isdir(tmp): shutil.rmtree(tmp)
         shutil.copytree(folder, tmp)
-        open(os.path.join(tmp, '.done'), 'w').close()
+        with open(os.path.join(tmp, '.done'), 'w') as f: f.write(time.strftime('%Y-%m-%d %H:%M:%S') + ' ' + key)   # (the stamp; the key holds the tools' contents)
         if os.path.isfile(os.path.join(d, '.done')):
             shutil.rmtree(tmp)                      # another build stored the same key meanwhile: keep theirs
         else:

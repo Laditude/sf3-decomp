@@ -2683,6 +2683,11 @@ def main():
     ap.add_argument('--scenario', default='S1', choices=sorted(SCENARIOS),
                     help='layer, banks, image: the scenario the Complete image carries (default S1)')
     a = ap.parse_args()
+    if a.step != 'ref' and a.scenario in ('S1', 'S2'):
+        sys.path.insert(0, os.path.join(ROOT, 'tools'))
+        import cachestamp                   # a build on the dev's Work folder: its port and tables must be as new as the tools
+        cachestamp.require(WORK, 'port', a.scenario)
+        cachestamp.require(WORK, 'data')
     use_scenario(a.scenario)
     set_opt_flags(None if a.options is None else a.options.split(','), a.scenario)
     global NEW, REF, CACHE, REFOUT, NEWOUT
