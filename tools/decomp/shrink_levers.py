@@ -68,7 +68,7 @@ def main():
         try: man.append(R['relink'](n, a.out, pins.get(n, ())))
         except (R['RelinkError'], SystemExit) as e: print(f'{n}: NOT RELINKED: {e}', flush=True)
     json.dump(man, open(os.path.join(a.out, 'manifest.json'), 'w'), indent=0)
-    json.dump({m['module']: {'unrelaxed': m['unrelaxed'], 'relaxed': m['hi'] - m['lo'] - m['free'] - sum(e - s for s, e in m['islands'])}
+    json.dump({m['module']: {'unrelaxed': m['unrelaxed'], 'relaxed': m['hi'] - m['lo'] + (m['ext'][1] - m['ext'][0] if m.get('ext') else 0) - m['free'] - sum(e - s for s, e in m['islands'])}
                for m in man if m.get('relaxed')}, open(os.path.join(a.out, 'sizes.json'), 'w'), indent=0)
 
 

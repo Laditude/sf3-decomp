@@ -279,15 +279,20 @@
 "used": 20056
 },
 "X018": {
-"c": 6166,
+"c": 3054,
 "keys": [
+"COLOUR_BLIND_PALETTE=1",
+"CONFIG_PAGE",
+"ENEMY_MOVE_SPEED=1",
+"FAST_AUTO_CURSOR",
 "FIX_DIFFICULTY_ORDER",
+"FRIENDSHIP_COUNTER=1",
 "SCENARIO_BANKS",
 "STRIP_DEBUG"
 ],
 "reserved": 0,
-"room": 7852,
-"used": 7251
+"room": 12268,
+"used": 4151
 },
 "X019": {
 "c": 2928,

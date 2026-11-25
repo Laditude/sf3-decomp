@@ -16,11 +16,16 @@ workers), in DIR/<target>/ (default Work/tmp/fitcheck); the S3 scene files, the 
            a parity break shows now, not the next night
   --parallel N   targets at a time (default 2; each compiles in SF3_BUILD_JOBS workers)
   --with A,B     switches added to the template's defaults (a switch off by default, e.g. a Tweak, checked for room)
+  --enable ITEM[,ITEM]   catalog items on beside the template's defaults (x018room, 25 Nov 2026: `--enable retail-debug-mode`,
+           the Tweak that keeps the debug code: DEBUG_PAD1 on, STRIP_DEBUG off; O83). Unlike --with, an item's plan can
+           also turn a default switch off
+A module with an extension (relink_modules.EXT: X018) shows its region's spare bytes and the extension's, used or not.
 """
 import os, sys, re, json, time, hashlib, argparse, subprocess, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
+if HERE not in sys.path: sys.path.insert(0, HERE)
 import app_paths
 
 TEMPLATES = {'S1': ('definitive-s1', 'S1'), 'S2': ('definitive-s2', 'S2'), 'ALL': ('definitive', 'S1')}
@@ -28,11 +33,15 @@ NEAR = 300                                           # a module with fewer bytes
 lock = threading.Lock()
 
 
-def plan_switches(template):
+def plan_switches(template, enable=()):
     import server
     s = app_paths.load_settings()
-    tm = server.get_catalog().items.get(template) or {}
-    plan = server.make_plan({'template': template, 'enabled': list(tm.get('defaults') or []), 'disabled': []}, s)
+    cat = server.get_catalog()
+    tm = cat.items.get(template) or {}
+    bad = [i for i in enable if i not in cat.items]
+    if bad: sys.exit(f'--enable: no such catalog item {bad}')
+    plan = server.make_plan({'template': template, 'enabled': list(dict.fromkeys(list(tm.get('defaults') or []) + list(enable))),
+                             'disabled': []}, s)
     if plan.get('template') != template: sys.exit(f'{template}: no such template')
     return list(plan['switches'])
 
@@ -60,7 +69,7 @@ def over_line(unit, why):
 
 def check_one(target, a, out, results):
     template, scen = TEMPLATES[target]
-    names = [('on', sorted(set(plan_switches(template)) | set(a.with_)))] + ([('off', [])] if a.off else [])
+    names = [('on', sorted(set(plan_switches(template, a.enable)) | set(a.with_)))] + ([('off', [])] if a.off else [])
     base = os.path.join(out, target)
     os.makedirs(base, exist_ok=True)
     for mode, sw in names:
@@ -116,11 +125,21 @@ def report(target, mode, banks, log, bad, secs):
     if bad and not over and ok:
         lines.append(f'step `{bad}` failed (see {log})'); ok = False
     if os.path.isfile(mf) and not bad:
+        import relink_modules
         man = json.load(open(mf))
-        for m in sorted(man, key=lambda m: m['free']):
-            if m['module'] == 'X003' or m['free'] < NEAR:
+        # (x018room) an extension the module didn't need is spare room too: the relink takes it when the region is full
+        exts = relink_modules.EXT
+        spare = lambda m: m['free'] + (0 if m.get('ext') or m['module'] not in exts else exts[m['module']][1] - exts[m['module']][0])
+        for m in sorted(man, key=spare):
+            if m['module'] in ('X003', 'X018') or spare(m) < NEAR:
                 hole = f', items\' text hole {m["hole"][0]:08X}+{m["hole"][1]}' if m.get('hole') else ''
-                lines.append(f'{m["module"]}: {m["free"]} bytes spare (region {m["lo"]:08X}-{m["hi"]:08X}, code ends {m["end"]:08X}{hole})')
+                ext = exts.get(m['module'])
+                if m.get('ext'):
+                    hole += (f'; with its extension {m["ext"][0]:08X}-{m["ext"][1]:08X} (EXT: {m["ext_code"]} bytes of code there, '
+                             f'the file {m["size"]} bytes)')
+                elif ext:
+                    hole += f'; {spare(m) - m["free"]} of them its extension {ext[0]:08X}-{ext[1]:08X} (EXT), unused'
+                lines.append(f'{m["module"]}: {spare(m)} bytes spare (region {m["lo"]:08X}-{m["hi"]:08X}, code ends {m["end"]:08X}{hole})')
     lines.append(f'{secs / 60:.1f} min')
     return ok, lines
 
@@ -133,7 +152,9 @@ def main(argv=None):
     ap.add_argument('--out', default=os.path.join(app_paths.WORK, 'tmp', 'fitcheck'))
     ap.add_argument('--parallel', type=int, default=2)
     ap.add_argument('--with', dest='with_', default='', help='switches added to the defaults (comma-separated)')
+    ap.add_argument('--enable', default='', help='ITEM[,ITEM]: catalog items on beside the defaults (retail-debug-mode)')
     a = ap.parse_args(argv)
+    a.enable = [i.strip() for i in a.enable.split(',') if i.strip()]
     a.targets = [t.upper() for t in a.targets] or ['S1', 'S2', 'ALL']
     a.with_ = [w.strip().upper() for w in a.with_.split(',') if w.strip()]
     for t in a.targets:
@@ -158,7 +179,8 @@ def main(argv=None):
         print(f'fitcheck {name}: {"FIT" if ok else "DOES NOT FIT"}')
         for ln in lines: print('   ' + ln)
         bad |= not ok
-    print(f'fitcheck {"FAILED" if bad else "passed"} in {(time.time() - t0) / 60:.1f} min ({" ".join(a.targets)}{" +off" if a.off else ""}{" +ident" if a.ident else ""}{" +" + ",".join(a.with_) if a.with_ else ""})')
+    print(f'fitcheck {"FAILED" if bad else "passed"} in {(time.time() - t0) / 60:.1f} min ({" ".join(a.targets)}{" +off" if a.off else ""}'
+          f'{" +ident" if a.ident else ""}{" +" + ",".join(a.enable) if a.enable else ""}{" +" + ",".join(a.with_) if a.with_ else ""})')
     return 1 if bad else 0
 
 

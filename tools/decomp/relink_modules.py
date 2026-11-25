@@ -634,6 +634,19 @@ ROOM = {}                                            # module -> bytes of its re
 # X003's code (ROOM: everything from there to the region's end, 2,296 bytes, 692 of them free after the island at
 # 0x0603ACA4); with a hole the code goes on after it (O73)
 HOLE = {}
+# module -> (start, end) of an extension of its code region past its file and BSS (x018room, 25 Nov 2026, OPEN_ISSUES O83),
+# used only when the module's code fits no layout of its own region (so every module that relinked before is laid out and
+# written exactly as before). The extension's functions are laid out with the others, the original's data and BSS between
+# the region's end and the extension's start kept like an island (zeros past the file's end), and the file goes on to the
+# end of the code placed there: a longer file, loaded whole by its loaders (GFS reads the size from the disc's directory;
+# build_disc moves a file that outgrew its sectors to the track's end). X018 (the options menu and the debug tools, 9,576
+# bytes; ENGINE_NOTES "The options menu (X018)"): its BSS is the sliders' handles and records 0x0608A568-0x0608A6C0 and the
+# windows' palette buffer 0x0608A6C0-0x0608AEC0; it is loaded only over X017 (the field: X008 x008_field loads X017
+# again right after), X014 (the battle map's free cursor: x007_map_look loads X017 there in the same loop and queues X014
+# back when it leaves) and X032 (the Campaign select's Options: campsel.c loads X032 again right after), each 27,032 bytes
+# or more from 0x06088000; and nothing reads, runs or DMAs 0x0608AEC0-0x0608C000 while X018 is loaded (Beetle's read core
+# on the original disc: Work/runs/agents/2026-11-25_x018room.md). 0x0608C000 ends the file at 16 KB (8 sectors)
+EXT = {'X018': (0x0608AEC0, 0x0608C000)}
 SOFT_PINS = set()                                  # relink(): pins only for a fall-through
 # Linker relaxation (23 Nov 2026; the user, round 22: "minor timing differences are acceptable and fall within parity";
 # Work/analysis/shrink_levers_2026-11-22.md lever 1): the C compiled with -mrelax and linked with --relax, so a call
@@ -988,7 +1001,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 try:
                     return layout_fit(x, secs, pins, lo, hi_lay, islands), 'biggest first into the free parts (layout_fit)'
                 except RelinkError as ex:
-                    if hi_lay == hi: raise
+                    if hi_lay >= hi: raise                 # (no ROOM; or the region with its EXT)
                     first_err = str(ex)
                 try:                                   # (only under ROOM: the other builds' layouts don't change)
                     try:
@@ -1018,10 +1031,11 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                         *([wrap] if wrap else []), obj])
             return new
 
-        try:
-            place, how = arrange(secs)
-        except RelinkError:
-            if not RELAX: raise
+        def first_layout():
+            try:
+                return arrange(secs)
+            except RelinkError:
+                if not RELAX: raise
             # (o73, 25 Nov 2026) the first layout uses the unrelaxed sizes, so a module whose unrelaxed code doesn't fit
             # (X003: 16,096 bytes in its room, 15,860 relaxed) failed although its relaxed code does. Link the sections one
             # after another once (no region, no islands) to measure the relaxed sizes and lay those out: the loop below
@@ -1032,7 +1046,24 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 scratch[n] = at; at += sz
             link(scratch)
             rs = section_sizes(elf)
-            place, how = arrange({n: (min(rs[n], sz), al) for n, (sz, al) in secs.items()})
+            return arrange({n: (min(rs[n], sz), al) for n, (sz, al) in secs.items()})
+
+        ext = None                                     # EXT's (start, end) once the region alone holds no layout
+        try:
+            place, how = first_layout()
+        except RelinkError as ex:
+            if name not in EXT: raise
+            ext = EXT[name]
+            if not (hi <= x.end <= ext[0] < ext[1]): raise RelinkError(f'EXT {ext[0]:08X}-{ext[1]:08X} is not past the file\'s end {x.end:08X}')
+            islands.append((hi, ext[0], 'ext-gap: the data and BSS before the extension'))
+            islands.sort()
+            hi_lay = ext[1]
+            try:
+                place, how = first_layout()
+            except RelinkError as ex2:
+                raise RelinkError(f'{ex2} (the region and its extension {ext[0]:08X}-{ext[1]:08X}, EXT)')
+            how += f' into the region and its extension {ext[0]:08X}-{ext[1]:08X} (EXT; the region alone: {str(ex)[:120]})'
+        top = ext[1] if ext else hi                    # the end of the code's room
         new = link(place)
         relaxed = None
         if RELAX:                                      # the sizes the relaxed link measures, until they hold
@@ -1061,13 +1092,14 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         und = re.findall(r'^\s+U\s+(\S+)$', hybrid.run([hybrid.tool('nm'), elf]), re.M)
         if und: raise RelinkError(f'undefined symbols: {und[:6]}')
         data = bytearray(x.data)
+        if ext: data += bytes(ext[1] - x.base - len(data))  # (EXT: the BSS before the extension zero; trimmed below)
         isl_at = lambda a: any(s <= a < e for s, e, _ in islands)
-        for a in range(lo, hi, 2):                     # the code region: nop, but the islands keep their bytes
-            if not isl_at(a) or (hole and hole[0] <= a < hole[0] + hole[1]): data[a - x.base:a - x.base + 2] = b'\x00\x09'
-        used = bytearray(hi - lo)
+        for a in list(range(lo, hi, 2)) + (list(range(ext[0], ext[1], 2)) if ext else []):   # the code region: nop, but the
+            if not isl_at(a) or (hole and hole[0] <= a < hole[0] + hole[1]): data[a - x.base:a - x.base + 2] = b'\x00\x09'   # islands keep their bytes
+        used = bytearray(top - lo)
         for n, a in place.items():
             sz = secs[n][0]
-            if a < lo or a + sz > hi: raise RelinkError(f'{n} placed outside the region')
+            if a < lo or a + sz > top: raise RelinkError(f'{n} placed outside the region')
             if any(used[a - lo:a - lo + sz]) or any(isl_at(b) for b in range(a, a + sz, 2)):
                 raise RelinkError(f'{n} at {a:08X} overlaps other code or an island')
             used[a - lo:a - lo + sz] = b'\1' * sz
@@ -1085,7 +1117,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         # words outside the new code naming a C function's start: the export stubs and every pointer in data or in
         # the original code that stays (4-aligned); one at 2 mod 4, or naming the middle of a C function, is listed
         fixed, odd, middle = [], [], []
-        outside = [(x.base, lo)] + [(s, e) for s, e, w in islands if not w.startswith('hole')] + [(hi, x.end)]   # (a hole holds nops)
+        outside = [(x.base, lo)] + [(s, e) for s, e, w in islands if not w.startswith(('hole', 'ext-gap'))] + [(hi, x.end)]   # (a hole holds nops)
         stub_words = {a + 8 for a, _ in x.stubs}
         for s, e in outside:
             for a in range(s, e - 3, 2):
@@ -1120,18 +1152,25 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                                  ', '.join(f'{pc:08X} {mn} {t:08X}' for pc, mn, t in br[:4]))
         end = max(a + secs[n][0] for n, a in place.items())
         # DATA_AT (a build option's data, hybrid.py): over the module's data, outside the code region
-        data_at = hybrid.put_data_at(data, x.base, obj, work, [(lo, hi)])
+        data_at = hybrid.put_data_at(data, x.base, obj, work, [(lo, hi)] + ([ext] if ext else []))
+        ext_code = 0
+        if ext:                                        # the file ends with the code placed in the extension
+            ext_code = sum(secs[n][0] for n, a in place.items() if a >= ext[0])
+            ext_end = max([a + secs[n][0] for n, a in place.items() if a >= ext[0]], default=x.end)
+            del data[max(len(x.data), (ext_end - x.base + 3) & ~3):]
         os.makedirs(out_dir, exist_ok=True)
         out = os.path.join(out_dir, name + '.BIN')
         if not (os.path.exists(out) and open(out, 'rb').read() == bytes(data)):
             open(out, 'wb').write(data)
-        free = (hi - lo) - sum(secs[n][0] for n in place) - sum(e - s for s, e, _ in islands) - sum(k for p, t, k in jumps)
+        free = ((hi - lo) + (ext[1] - ext[0] if ext else 0) - sum(secs[n][0] for n in place)
+                - sum(e - s for s, e, w in islands if not w.startswith('ext-gap')) - sum(k for p, t, k in jumps))
+        isl_kept = [i for i in islands if not i[2].startswith('ext-gap')]
         dead = sum(1 for s, e, w in islands if w.startswith('original code'))
         moved = sum(1 for o, a in new.items() if o != a)
         head = (f'{name}: {len(place)} functions linked {how} from {lo:08X} (the region {lo:08X}-{hi:08X}, {hi - lo} bytes; '
-                f'the code ends at {end:08X}, {hi - end} bytes free at the end, {free} free in all), {moved} at a new '
+                f'the code ends at {end:08X}, {top - end} bytes free at the end, {free} free in all), {moved} at a new '
                 f'address, {len({p_ for p_ in pins if new.get(p_) == p_})} pinned ({" ".join(f"{p:08X}" for p in sorted({p_ for p_ in pins if new.get(p_) == p_}))}); '
-                f'{len(islands)} islands kept ({sum(e - s for s, e, _ in islands)} bytes, {dead} of them original code '
+                f'{len(isl_kept)} islands kept ({sum(e - s for s, e, _ in isl_kept)} bytes, {dead} of them original code '
                 f'that stays); {sum(1 for f in fixed if f[3])} export stubs and {sum(1 for f in fixed if not f[3])} '
                 f'other words updated; {len(symbolised)} numbers in the C symbolised'
                 + (f'; {len(jumps)} pins reached through a jump at their address ({sum(1 for p, t, k in jumps if k == 4)} '
@@ -1141,7 +1180,9 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                    if first_left else '')
                 + (f'; {len(data_at)} DATA_AT runs over its data' if data_at else '')
                 + (f'; relaxed: {relaxed[0] - relaxed[1]} bytes smaller than unrelaxed ({relaxed[0]} -> {relaxed[1]}, '
-                   f'{relaxed[2] + 1} layouts)' if relaxed else ''))
+                   f'{relaxed[2] + 1} layouts)' if relaxed else '')
+                + (f'; EXT: the extension {ext[0]:08X}-{ext[1]:08X} holds {ext_code} bytes of code, the file {len(data)} bytes '
+                   f'(the original {len(x.data)})' if ext else ''))
         with open(out + '.map', 'w', encoding='utf-8', newline='\n') as m:
             m.write(head + '\n')
             m.write('islands: ' + ', '.join(f'{s:08X}-{e:08X} {w}' for s, e, w in islands) + '\n')
@@ -1160,10 +1201,11 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         if verbose:
             for a, v in odd: print(f'  2 mod 4: word at {a:08X} = {v:08X} (not updated)')
             for a, v in middle: print(f'  names the middle of a C function: word at {a:08X} = {v:08X}')
-        return dict(module=name, base=x.base, size=len(x.data), ovl=None, relinked=True, lo=lo, hi=hi, end=end,
+        return dict(module=name, base=x.base, size=len(data), ovl=None, relinked=True, lo=lo, hi=hi, end=end,
                     free=free, pinned=sorted({p_ for p_ in pins if new.get(p_) == p_}), map=[[o, a, secs[f'.orig.0x{o:08X}'][0]] for o, a in sorted(new.items())],
-                    islands=[[s, e] for s, e, w in islands if not w.startswith('hole')], odd=odd, middle=middle,
+                    islands=[[s, e] for s, e, w in islands if not w.startswith(('hole', 'ext-gap'))], odd=odd, middle=middle,
                     **({'hole': list(hole)} if hole else {}),
+                    **({'ext': list(ext), 'ext_code': ext_code, 'orig_size': len(x.data)} if ext else {}),
                     **({'jumps': [list(j) for j in jumps]} if jumps else {}),
                     **({'relaxed': True, 'unrelaxed': relaxed[0]} if relaxed else {}))
     finally:

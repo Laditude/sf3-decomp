@@ -4662,6 +4662,44 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   palette's 33 colours into CB_RGB at each pick); 1ST `s1st_sound_pump` through `s1st_wq_level` (HELPER 0x06017EB8 in
   `sl_seq_volume`'s dead tail; the pump's slot had 48 bytes, the read in place cost 80 more); X014 `x014_tint` (the rows
   after S3's own skipped while the tints are off; it runs at each combat scene's start).
+
+### X018's room: the debug tools out with STRIP_DEBUG, an extension past its BSS (code + Beetle, 25 Nov 2026; O83)
+
+- **The layout.** Code region 0x06088054-0x06089F00 (7,852 bytes; islands 88: the Prm labels 0x060883B4-0x060883DC, the
+  sound test's 0x06088A68-0x06088A88, "All Item Honjin" 0x06088D80-0x06088D90; `x018_options` pinned at 0x060895C8, which
+  campsel.c calls by address). Data 0x06089F00-0x0608A568 (1,640: the second promotions 244, the skill steps 8, the sound
+  test's limits 16, the voices' clip table 1,096, the two slider images 264, the options' limits 11 and a pad byte). BSS 0x0608A568-
+  0x0608AEC0: the sliders' handles and VRAM words, BARS (16 x 20 bytes) to 0x0608A6C0, the palette buffer (0x800).
+- **Code per function** (relinked, relaxed, Definitive switches): `x018_options` 1,824, `x018_labels` 128, the sliders 670
+  (task 124, init 180, free 56, new 280, move 30), the second page (`x018_cfg` 273 bytes with five rows in S1 / S2, 361 with
+  Walcuray's row in S3 and the all-in-one; `x018_cfg_open` 284, `x018_cfg_store` 92), the sound test 764; the debug tools
+  `x018_flags` 744, `x018_promote` 1,368, `x018_items` 544, `x018_scenes` 472 (928 in the all-in-one with the retail debug
+  mode: the scenario row and the bank switch) = 3,128 (3,584).
+- **Before (O83):** the tools were compiled in every build, STRIP_DEBUG or not: 601 bytes free in S1 / S2, 513 in S3 and the
+  all-in-one; the all-in-one with the retail debug mode did not lay out (`x018_bars_free`'s 56 bytes found no part: 143 left
+  in 6).
+- **Now, two changes.** (1) With STRIP_DEBUG `x018_flags`, `x018_promote`, `x018_items` and `x018_scenes` (exports 1, 3, 4,
+  5) are empty functions, their stubs kept, as `x003_debug_menu` (their only caller) is; the sound test stays (the options'
+  way to it with 0x060214D1). (2) **EXT** (tools/decomp/relink_modules.py): a module whose code fits no layout of its region
+  gets an extension past its file and BSS: X018's is **0x0608AEC0-0x0608C000** (4,416 bytes). The data and BSS between stay
+  as an island (zeros past the file's end), the file runs to the last code placed there (at most 16 KB, 8 sectors; GFS loads
+  it whole by its directory size; build_disc moves a file that outgrew its sectors). Used only when needed, so every build
+  that laid out before is byte for byte the same. Room (free bytes, measured by Work/tmp/x018room/measure.py and the fit
+  checks): Definitive (STRIP_DEBUG) S1 / S2 3,701, S3 / all-in-one 3,613, the file the original's 9,576 bytes, and the
+  unused extension's 4,416 besides; with the retail debug mode S1 / S2 601 + 4,416, S3 513 + 4,416, the all-in-one 4,437 in
+  all, its extension holding `x018_scenes`, the sliders, `x018_labels` and `x018_cfg` (a 14,060-byte file).
+- **Why the extension is free while X018 is loaded.** X018 is loaded only over X017 (the field: `x008_field` loads X017
+  again right after, X003's debug menu too), X014 (the battle map's free cursor: `x007_map_look` loads X017 over it in the
+  same loop for a unit's page and queues X014 and X015 back when it leaves) and X032 (the Campaign select's Options:
+  campsel.c loads X032 again and runs its export 11 right after); each covers 0x06088000-0x0608E998 at least. Beetle's
+  write-watch core on the S3 disc's own engine (`emu/x018_ext_watch.py`, the user's real-play states 12 and 22 (the field's
+  options), 4, 6 and 15 (the battle map's), 2, 12 and 4 with their own debug byte (the debug menu, Flg and Snd opened)): from
+  the frame X018 is at 0x06088000 to the frame its first sector is overwritten, nothing in 0x0608AEC0-0x0608E998 is run or
+  read by either SH-2, read by DMA or the block copier, or written, but for the overlay's own load back at the end (GFS's CPU
+  copy `fs_cpu_copy` 0x0601D7D0 writing X017's or X014's bytes).
+- **Saved states and a grown X018:** a state keeps GFS's directory in RAM, so a state made on another image loads only the
+  size it knew; point it at the image first (`state_patch.gfs_dir_writes`). The user's GS-9203 states were saved with an
+  older image: without that patch the field's load of X017 read X018's sectors.
 - (data, 11 Nov 2026) **SF3's word-LZSS encoder and the portrait files** (`DATA_FORMATS.md` §5, §6): the map tool's
   rule (greedy, nearest of equal length, distance <= 2015, no source in the input's last 32 words) gives 1,203 of the
   1,547 portrait streams of the four discs exactly; the others differ only in the last 66 words (SF3's tool took a

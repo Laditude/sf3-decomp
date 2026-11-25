@@ -11,7 +11,8 @@ Tweak the user can enable if desired". The engine switch `STRIP_DEBUG` (decomp/i
 of the debug byte as 0 (sf3.h `DEBUG_ONLY`), so what this list describes is not compiled: #3-#11 and #14 (the tests
 in X007, X008, X014, X022), #15 and #38 (1ST), #13 and #42 (X1DREAM), #12 (S2 X1BTL215), #25-#26 (X013: the action
 editor's load and its override words 0x06087F40-0x06087F48, written only by X048), #31's S2 case, #32-#36 and #39's
-byte tests; X003's debug menu (#16-#24, export 40) is an empty function; and #2, the pad 2 code that sets the byte in
+byte tests; X003's debug menu (#16-#24, export 40) is an empty function, and so are X018's tools #16-#19 (Scn, Flg, Prm,
+Itm: exports 5, 1, 3, 4; since 25 Nov 2026, room for the options pages; the sound test #22 stays, the options open it); and #2, the pad 2 code that sets the byte in
 Gabriel's room (lib_xdisc.c `sc_dream_0605E3D8`), is gone: its task is not registered (the own C of S3, S1, S2 and the PD X1DREAM, PD X1BTLPRE and X1F3BKUP, where each copy of lib_xdisc.c `sc_dream_0605E3D8` is added as a task), so nothing in play turns debug mode
 on. X014 `x014_hit_step`'s R button (#11) is stripped too since 23 Nov 2026 (its C fits its slot; the packed builds
 kept the original's code there before). Not covered: X014's debug viewer behind flag 0x120 (#27), X027's flag-0x128 prints (#31), the

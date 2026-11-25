@@ -1,7 +1,7 @@
 """The builder from the command line (16 Nov 2026): one build, the same plan and recipe the page's Build button runs
 (server.make_plan, recipes.RECIPES[...]['run']), its log printed as it comes.
 
-    python -I tools/builder/build.py fitcheck [S1 S2 ALL PD] [--off] [--ident]   the engine's room check, no image (tools/decomp/fitcheck.py)
+    python -I tools/builder/build.py fitcheck [S1 S2 ALL PD] [--off] [--ident] [--enable ITEM]   the engine's room check, no image (tools/decomp/fitcheck.py)
     python -I tools/builder/build.py TEMPLATE [--disc SLOT=IMAGE ...] [--out FOLDER] [--enable ID ...] [--disable ID ...]
                                      [--replace] [--force]
 

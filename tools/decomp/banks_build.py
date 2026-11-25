@@ -796,13 +796,18 @@ def layer_relax_on():
     return relax_on() and os.environ.get('BANKS_LAYER_RELAX', '1') != '0'
 
 
+def ext_room(m):
+    """a relink manifest entry's extension bytes (relink_modules.EXT, when its code needed it), 0 without"""
+    return m['ext'][1] - m['ext'][0] if m.get('ext') else 0
+
+
 def relax_line():
     """the image report's line on the relinked modules' relaxation (their manifest)"""
     man = json.load(open(os.path.join(BANKS, OPT_OUT, 'relinked', 'manifest.json')))
     rel = [m for m in man if m.get('relaxed')]
     if not rel: return 'the relinked modules: linked unrelaxed'
     return (f'the relinked modules: {len(rel)} of {len(man)} linked relaxed (-mrelax, --relax), '
-            f'{sum(m["unrelaxed"] for m in rel) - sum(m["hi"] - m["lo"] - m["free"] - sum(e - s for s, e in m["islands"]) for m in rel):,} '
+            f'{sum(m["unrelaxed"] for m in rel) - sum(m["hi"] - m["lo"] + ext_room(m) - m["free"] - sum(e - s for s, e in m["islands"]) for m in rel):,} '
             'bytes of code fewer than unrelaxed')
 
 
