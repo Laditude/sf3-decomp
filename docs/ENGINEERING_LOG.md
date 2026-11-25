@@ -3,6 +3,20 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **25 Nov 2026 (jobq-2): the queue reaps, watches and stamps.** tools/jobq.py rewritten around five failures: (1) a runner
+  checks every loop that each 'running' job's pid is alive (with its process creation time: a reused pid is not the job); a dead
+  one is failed ('process died'), its slots free, its `--if-ok` dependants dropped with the cause, down the chain. (2) The
+  watchdog samples the job's whole process tree (Toolhelp snapshot, GetProcessTimes, GetProcessIoCounters; no psutil): no CPU
+  (under 2% of a core) and under 64 KB of I/O for `--idle-timeout` minutes (default 20), or past `--max-time`, and
+  `taskkill /F /T` ends the tree; only trees this runner started (an adopted job from an earlier runner is reaped, not
+  killed). A job with a legitimately silent stretch longer than 20 min needs `--idle-timeout`. (3) Writers: `edit()` locks,
+  loads, saves atomically (temp file per pid, fsync, os.replace); `save()` raises outside the lock; the old merge-on-save is
+  gone. The lock directory holds the owner's pid; a dead owner's lock is broken. (4) CPU gate: a job starts if measured CPU +
+  100 x weight / logical CPUs <= target; weight = `--weight`, else the slots, else slots - 1 from 7 slots (workers = 6); the
+  measured average cores of each finished job go into queue.json (`cores`) to set better defaults. (5) The log's first line and
+  queue.json carry the commit of the tool copy the job ran in; `--tools DIR` runs a frozen copy (cwd = DIR). The nightly
+  summary compares that commit with HEAD. `--boot-check IMAGE.cue` makes the boot test a separate gating job. Not changed: a
+  job too big for the budget is skipped, not waited for; the load gate still stops the queue at the first job it refuses.
 - **24 Nov 2026, round 32 (qol-4): the description rewording and the options page's Off.** (1) Weapon descriptions
   (tools/text/item_text.py): the user's rules are two tables, `PRE` (before the abbreviations: the Whip's "(Attack,Support,-HP)
   if used" -> "Use: Training L3", "Special / Sp Attack / Atk" -> "S.Atk", "# HP / MP" -> "#HP / MP", "regen #HP" -> "#HP/turn", a

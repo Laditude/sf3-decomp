@@ -519,7 +519,7 @@ def step_all_build(s, mode):
     cue = os.path.join(out, 'alltest_%s.cue' % ('on' if mode == 'all' else 'off'))
     ok = s.run('build ' + mode, py('emu/alltest_build.py', mode, out, '--own-start'),
                ok=lambda o: (os.path.isfile(cue), 'image written: ' + os.path.basename(cue)))
-    if not ok: return s.skip('own start state', 'the build failed')
+    if not ok: return s.skip('own start state', 'the build failed: ' + last_line(open(s.log('build ' + mode), encoding='utf-8').read()))
     st = os.path.join(out, 'start', 'start.state')
     line = next((l for l in reversed(open(s.log('build ' + mode), encoding='utf-8').read().splitlines()) if l.startswith('own start:')), '')
     s.add('own start state', 'PASS' if os.path.isfile(st) else 'FAIL',
@@ -713,24 +713,31 @@ def summary(a):
     jq = jobq_states()
     rows, details, counts = [], [], dict(PASS=0, FAIL=0, SKIP=0, **{'NOT RUN': 0})
     total = 0
+    stale = {}                                      # step -> why: its job ran a copy of the tools older than HEAD (25 Nov 2026)
+    for k in plan.get('steps', []):
+        tc = jq.get('nt-' + k, {}).get('tool_commit')
+        if tc and tc != '?':
+            n = git('rev-list', '--count', tc.split('+')[0] + '..HEAD')
+            if n.isdigit() and int(n) > 0: stale[k] = f'ran tools at {tc}, {n} commits older than HEAD'
     for k in plan.get('steps', []):
         res = read_json(os.path.join(nd, k, 'result.json'))
         if not res:
             j = jq.get('nt-' + k, {})
-            why = {'dropped': 'dropped: a step it depends on failed', 'failed': 'the job failed before its result (Work/jobq/nt-%s.log)' % k,
+            why = {'dropped': j.get('note') or 'dropped: a step it depends on failed', 'failed': 'the job failed before its result (Work/jobq/nt-%s.log)' % k,
                    'running': 'still running', 'queued': 'still queued'}.get(j.get('state'), 'no result (job not queued or not finished)')
             if j.get('state') == 'done': why = 'the job ended without a result (Work/jobq/nt-%s.log)' % k
             rows.append((k, 'NOT RUN', why)); counts['NOT RUN'] += 1
             continue
         total += res['seconds']
         for c in res['checks']:
-            rows.append((f'{k}: {c["name"]}', c['status'], c['reason'])); counts[c['status']] += 1
+            rows.append((f'{k}: {c["name"]}', c['status'], c['reason'] + (f' [STALE TOOLS: {stale[k]}]' if k in stale else ''))); counts[c['status']] += 1
             if c['status'] == 'FAIL':
                 details.append(f'### {k}: {c["name"]}\n\nLog: `{k}/{c["log"]}`\n\n```\n' + '\n'.join(c.get('tail', [])) + '\n```\n')
     head = git('rev-parse', '--short', 'HEAD')
     dirty = [l for l in git('status', '--porcelain', '-uno').splitlines()]
     verdict = ('ALL PASS' if not counts['FAIL'] and not counts['NOT RUN'] else
                f'{counts["FAIL"]} FAIL' + (f', {counts["NOT RUN"]} NOT RUN' if counts['NOT RUN'] else ''))
+    if stale: verdict += f', {len(stale)} step(s) ran STALE TOOLS'
     out = [f'# Nightly {date}: {verdict}', '',
            f'{counts["PASS"]} PASS, {counts["FAIL"]} FAIL, {counts["SKIP"]} SKIP, {counts["NOT RUN"]} NOT RUN. '
            f'HEAD {head}, {len(dirty)} tracked files modified in the working tree (tested as they were). '
@@ -740,6 +747,10 @@ def summary(a):
         out.append(f'| {name} | **{st}** | {why.replace("|", "/")} |')
     if details:
         out += ['', '## Failures', ''] + details
+    if stale:
+        out += ['', '## Stale tool copies', '', 'A result below that ran a copy of the tools older than HEAD may be a result a later fix already changed '
+                '(24 Nov: bank_battles_test, fixed in 5d5799a, failed in the older copy the nightly ran); rerun those steps:', '']
+        out += [f'- {k}: {v}' for k, v in stale.items()]
     out += ['', '## Files', '', f'Work/nightly/{date}/<step>/result.json and <check>.log; the queue log of a job: Work/jobq/nt-<step>.log; '
             'the battle sweep\'s table: all_report/table.md.', '']
     text = '\n'.join(out)
