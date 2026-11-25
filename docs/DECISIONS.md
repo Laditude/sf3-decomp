@@ -397,6 +397,30 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **26 Nov 2026, round 37** (planned QoL items and tweaks; verbatim with the chosen options' text in `answers_37.md`; the
+  questions in `Work/runs/agents/2026-11-26_qol_questions.md`):
+  - Unbroken Music: "a) but the map music plays at the same volume during the battle scene as it does outside of it." (the
+    combat scene plays no music of its own; the Volume setting and the defaults: follow-up on the sheet).
+  - Weapon XP: "A)" (build as mocked up). Bestiary Trackers: "A)" (per save, four counters, once the Synchronology's save
+    size is final). Sprite Portraits: "A)" (everywhere a unit's portrait is drawn, dialogue included; townspeople excepted).
+  - Items retain value: "A)" (the setting is the part lost when selling: 25 % as the original down to 0 %, 5 % steps; buying
+    prices unchanged). Haggled items become deals: "A)" (removed from the catalog: the game already does it).
+  - Control Domaric, his Guards, Rogan and Melinda: "A), unless the character (Domaric/Melinda/Rogan) has been added by a
+    mod, in which case they're treated as a full party member for their temporary stint."
+  - Debug tweaks: "is it viable to add a debug menu window in the config covering all the hotkeys (first person camera mode
+    too) and allowing them to be turned on/off indivdually? Then if the debug menu is installed, that's on. There could also
+    be a single override in the main config menu which turns debug hotkeys on/off, when the mod is installed." (Viable: a
+    debug-hotkeys page on the options menu, shown when a debug item is installed; part of the options pages work.)
+  - Widescreen: "Can I see mockups of B? That would be ideal, but A is okay." (B: the Saturn's 3D views wider, 2D stretched.)
+  - Smart Target: "On - weakest first, Off - lowest ID first?" (to check: whether S3's own first candidate is already the
+    lowest id).
+  - Tint Strength: "For tint strength, can we do 0-15, each representing 10% to 150% max?" (reading on the sheet).
+  - Auto Orientate and camera memory: "A)" (one rule: On = after every blackout the view turns to its start angle; Off =
+    keeps your angle, camera memory's behaviour extended to cutscene ends). Battle Skip with Battle Message off: "A)"
+    (Battle Message keeps its meaning; level-ups, items and defeats still show).
+  - PC, a save whose mod is missing: "A)" (loads with a warning and an offer to turn the mods on; that mod's content hidden,
+    not deleted, back when the mod returns).
+  - Difficulty Config: not answered yet.
 - **26 Nov 2026, round 36** (verbatim in `answers_36.md`):
   - Join Lvl: "It's the level a force member joins at if they join at that point, so the gaps aren't noteworthy as the
     important thing is the first appearance of n+1". Force Limit: not answered (left as the user's to fill).
