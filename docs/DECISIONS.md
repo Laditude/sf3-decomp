@@ -388,6 +388,25 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **25 Nov 2026, the PC native version (in chat, verbatim):**
+  - "Repo will be called SF3PC, I've created it at - https://github.com/Laditude/SF3PC" (public; Apache-2.0 LICENSE and a
+    README; cloned to `P:\Projects\Modding - SF3 Project\SF3PC`; nothing pushed without the user's OK).
+  - "Windows first, Linux/Steamdeck compatibility ideal, MacOS last".
+  - "v1 scope, S1/2/3/PD running on S3 engine on PC, is that viable? The Definitive and Sync stuff can come later once
+    we've determined how best to integrate it".
+  - "Faithful graphics for default with standard enhancement options"; "a modern renderer is high priority. Optional
+    upscaling would also be useful."
+  - "There's no reason to limit PC, so let's not entertain that idea unless you have a compelling reason" (PC-only content
+    is the point: "It seemed evident to me that the advantage of PC is PC-only content.").
+  - "Agreed on the one source of truth, the C will still be undergoing work and most of the initial mods will be built for
+    it and need compatibility conversion I assume."
+  - Parity on PC: "AI outcomes can drift, that's acceptable. Any sort of unexpected behaviour would be out of parity, and
+    we've proved the C works so wouldn't this give us flexibility in our own PC development options?" (asked: the
+    definition of "timing artefacts").
+  - Distribution: "We'll handle distribution in the standard way in that case." and "Presumably no issue with a binary
+    release of the PC installer if it just loads the discs? Why do others usually distribute source?"
+  - The mod system: "We'll need to consider the mod system in a bit more detail, right? I don't know at what level these
+    mods will be implemented or how we're planning on doing it for PC."
 - **25 Nov 2026, in chat (playtest of 2026-11-25b; notes and the opening replan in `Work/incoming/playtest_2026-11-25/`):**
   - Garosh: "for Garosh, since his S1/S2 appearance differs, it's interpreted that his S1 appearance is unpromoted as his S2
     is his promoted appearance." So: his S1 look is his unpromoted appearance, his S2 look his promoted one.
