@@ -1012,8 +1012,7 @@ def banks_run(job, plan, ctx):
     if info_.get('cart'): job.say(wording.t('msg.build.banks.needs_cart'))
     sd = os.path.join(banks, 'new_opt', scen)                       # (as the S3 recipe's record: {disc: [names]})
     plan['rebuilt_scenes'] = {scen: sorted(f[:-4] for f in os.listdir(sd) if f.startswith('X1') and f.endswith('.BIN'))}
-    write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')),
-                 built={'campaign_select': True, 'synchronology': sync, 'scenarios': ['S3'] + list(ALL_SCENARIOS)})
+    write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')))
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t), 'needs_cart': bool(info_.get('cart'))}
     job.say(wording.t('msg.build.banks.done', minutes=round((time.time() - t) / 60), name=os.path.basename(prefix)), 'ok')
 
@@ -1164,7 +1163,8 @@ def definitive_run(job, plan, ctx):
     if info_.get('cart'): job.say(wording.t('msg.build.banks.needs_cart'))
     plan['rebuilt_scenes'] = {s: sorted(f[:-4] for f in os.listdir(os.path.join(banks, 'new_opt', s))
                                         if f.startswith('X1') and f.endswith('.BIN')) for s in ALL_SCENARIOS}
-    write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')))
+    write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')),
+                 built={'campaign_select': True, 'synchronology': sync, 'scenarios': ['S3'] + list(ALL_SCENARIOS)})
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t), 'needs_cart': bool(info_.get('cart'))}
     job.say(wording.t('msg.build.banks.done', minutes=round((time.time() - t) / 60), name=os.path.basename(prefix)), 'ok')
 
