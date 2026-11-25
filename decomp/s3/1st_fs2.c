@@ -882,9 +882,9 @@ ORIG(0x0601C8A4) u32 fs_ent12_flags(s32 i, u32 base)
     return FS2_B(base + i * 12, 11);
 }
 
-/* the attributes byte of 24-byte entry i. The function starts at 0x0601C8BC (its first two instructions, r1 = 24 and
- * the multiply, stay as they were, 4 bytes in front of this slot; they are harmless here) */
-ORIG(0x0601C8C0) u32 fs_ent24_flags(s32 i, u32 base)
+/* the attributes byte of 24-byte entry i (26 Nov 2026: from its real start, 0x0601C8BC, which fs1_attr_named calls;
+ * the C began 4 bytes in, behind the original's first two instructions, r1 = 24 and the multiply) */
+ORIG(0x0601C8BC) u32 fs_ent24_flags(s32 i, u32 base)
 {
     return FS2_B(base + i * 24, 11);
 }
