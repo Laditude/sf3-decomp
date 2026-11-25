@@ -2327,6 +2327,85 @@ is a pass of the disc writer every image can take:
   1,584 records reads the same bytes at the same place in the directory (`Work/tmp/unitymodels/cmp_images.py`). Booted 23 Nov
   2026: the deduped S1 and S2 Standalone images boot and win their first battle (16.4).
 
+### 16.6 The data-only space passes (26 Nov 2026, rounds 35-36)
+
+The user's answers: "Go with B" (the passes that need no engine change now, before the PD joins the all-in-one), "Stick
+with A" (fixed build steps of the Definitive templates, no switch), "a - yes, provided this has 0 impact on gameplay
+experience and isn't noticable by players", and on load times "any increase is bad". The plan was the unify review's
+three passes (`Work/runs/agents/2026-11-25_unify_review.md` 2.1-2.2, about 55 MiB). Done: the sprite-sheet pass, 12.6 MiB.
+Report: `Work/runs/agents/2026-11-26_space1.md`.
+
+**What runs.** `tools/disc/space_share.py`, called by `banks_build.py image_all` after the directories are written (the
+all-in-one only; the Standalones, Base and switch-off builds don't run it). It reads each bank's tables from the modules
+its directory and swaps give (`_BANK0-2`: dir, swaps, map) and keeps each sprite sheet once inside its file:
+
+| Table | Where | Files |
+|---|---|---|
+| party rows (60 x 28 B: {character, file, 3 tiers x {map set, HUD figure} as {u16 sector, u16 size / 16}}) | X007 0x0605C650 | CBPnn.CHP |
+| field rows | X022 0x06075EE0 | CBFnn.CHP |
+| leader rows (-1 ended) | X008 0x0605B0F4 | CBWnn.CHP |
+| HUD figures (192 x {sector, size / 16}, file 0xC3) | X007 0x0605CCE0 | ENEMY.CHP; S1's `_S1ENEMY.CHP`, S2's `_2F0080.CHP` by the swaps |
+| S1 X008 slot 10's field sprite parts (21 x {u32 file of S1's numbering, 3 tiers x 2 x {u32 offset, u32 size}}) | S1's X008 build 0x0605AC58 | S1's own CBF files `_SF0040`-`_SF0053`, `_SF0068` |
+
+Each file is rebuilt with every range a table reads once (whole sectors compared, the slack of the last one included;
+the first copy kept; ranges no table reads kept unless the same sectors are already in the file), the tables pointed at
+the new places, the freed sectors removed by sliding everything after them down (the files' order kept: no distance
+between two files grows). S3's ENEMY.CHP and S1's build of it (S3's file with S1's 24 sectors of own figures appended,
+`battle_builds`) become one file both records name, in S3's place. A file is taken only when every record naming it has
+an id the tables read it by. The step proves its result or stops: every table entry of every bank (3,474) reads the same
+whole sectors before and after, every other record (3,760 of 4,163) reads the same file, the modules the same but for
+their table entries, and a sample of moved sectors carries what a rebuild writes (header, EDC, ECC: a moved sector gets
+its new address through the codes' linearity, 38 us a sector against 1.3 ms for a rebuild).
+
+**Measured (the 25 Nov all-in-one, `Work/test_builds/2026-11-25b/Definitive_sync`):** 326,825 -> 320,358 sectors, 12.63 MiB:
+
+| Part | Sectors | MiB |
+|---|---|---|
+| S3's ENEMY.CHP + S1's build of it, one file (6,117 -> 3,063) | 3,054 | 5.96 |
+| 37 CBF files (tier sets repeated inside a file) | 1,535 | 3.00 |
+| 36 CBP files | 1,456 | 2.84 |
+| S1's 21 field-part files (the 28-byte tier-2 placeholders; 6 files' tiers 0 and 1) | 305 | 0.60 |
+| S2's own figure file `_2F0080` (inside itself only) | 71 | 0.14 |
+| CBW20 | 9 | 0.02 |
+
+**Load times.** The CD log of the all-in-one's Synchronology run (954 seeks, `Work/tmp/loadtime/sync_all.jsonl`: S2's
+opening and battle 201, S1's battles, the switches' scenes) replayed on the new layout (`Work/tmp/space1/scratch/seeksim.py`,
+Beetle's seek model fitted to the log: 80 ms + 2.38 us a sector + 13.2 ms backwards): no seek slower (largest change
++0.0 ms), seek time 162.8 s -> 159.3 s; S1's monster turns 427 ms faster each (their figures now beside S3's). Two
+choices came from the replay:
+- **S2's own figure file is not merged** into S3's (4.0 MiB more): in S3's place each S2 monster turn (figure, then its
+  model at 205k) seeks farther, +25 to +106 ms a turn.
+- **Files inside another** (FACE64A in FACE64D, FACE64M in FACE64J, 5 KAO files: 0.99 MiB, records only) are left out:
+  a KAO read became a backward seek (+13 ms). `space_share.py --near N` keeps the trial.
+
+**Not taken (the review's other 42 MiB), each the user's to decide:**
+- **The party packs' animation pool (19.3 MiB).** 1ST's loader keeps a file's read as a stream: `x014_preload` (0x06094854)
+  seeks to the sub-model and sets the read length to the pack's stride, and while sectors are left a later read of that
+  file takes the stream's next sectors whatever its offset (`s1st_load_cb` 0x06012238). X007 reads the acting unit's model
+  ahead at its turn (`x007_ovl_73_0` 0x06059A48), so the CD buffer already holds the sub-model with every on-demand
+  animation when the combat starts; `x014_anim_preload` (0x060953AC) reads the entries before the action's id only to move
+  the stream on (its offset without the pack base never seeks), and `x014_anim_load` takes the id's chunk next. Retail S3,
+  battle 301 (`Work/tmp/loadtime/p_s3ret_b301.jsonl`): X8PC07X.BIN's 91 sectors at the unit's turn, then the combat reads
+  only the stage, the target's model and X045. Pooled, the animation is no longer in that stream: one more seek (80 ms or
+  more) and its sectors on the black screen of each player combat whose animation is pooled. Keeping the first on-demand
+  chunk in place (0x30 in 312 of 384 sub-models, 0x40 in 50, 0x50 in 22) saves 16.5 MiB with attack combats unchanged,
+  magic, item, special and ranged combats one seek slower; the stride padding alone (6.4 MiB, no speed change) needs
+  per-sub-model offsets in `x014_preload` and `x014_anim_load` (an engine change). Either way `x014_anim_preload` must drop
+  the stream in C.
+- **The S1 voice clips (0.9 MiB).** S1's scene library plays one file for every clip (`bank_s1_voice_play(0x145, ..)` in
+  `s1_maro_h_06060638`, 5 scene files), a 9-entry sector table in each: no file id per clip. S1's VOICE.DAT (`_SF0145.DAT`,
+  4.6 MiB) is read only through those tables, so trimming it to the clips they name is a data change of 5 scene files;
+  pointing clips at S3's VOICE.DAT moves S1's reads into S3's region.
+- **S1's field sprite parts against S3's sets.** 64 of their 126 sheets (2.0 MiB) are S3's CBF / CBP sheets byte for byte,
+  20 differ (S1's look: the full field set, variant 1, tiers 0 and 1 of characters 1, 2, 4, 5, 6, 11, 12, 14, 15; both
+  sets of character 7's tier 0), 42 are 28-byte placeholders. The identical ones would need the table's file to name S3's
+  files (S1's numbering has no number for them) and would move S1's HQ-scene reads into S3's region; left as they are.
+- **S1's and S2's own CB* sets and S1's CBE sets** (about 13 MiB): no table reads them (the banks' rows name S3's sets);
+  the port carries every sprite sheet because a scene might pick one from a data table (port_scenes.py). Taking them out
+  needs a census of their readers (port-3 is giving Garosh S1's CBE15 look, so at least that one gets a reader).
+- **S2's map sets** (`_2F0081`/`_2F0082`, 1.9 MiB the same sheets as S3's ENEMY.CHP): S2's scenes load them by id and the
+  map-set table reads ENEMYS and ENEMYS2 by turns at one offset. Left as they are.
+
 ## 17. The all-in-one Definitive: S1, S2 and S3 on one disc (23 Nov 2026)
 
 The builder's template `definitive` (recipe `definitive`, `tools/builder/recipes.py` `definitive_run`): one image on S3's

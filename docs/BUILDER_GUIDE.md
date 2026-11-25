@@ -360,7 +360,9 @@ reasons. The **Details** fold under it gives each part:
 - **Saves:** the biggest save against the internal memory, and the backup cartridge if it doesn't fit. The RAM cartridge and
   the backup cartridge need the Saturn's one cartridge slot, so a build that needs both is emulator only.
 - **Disc:** the image size against a 74-minute (650 MiB) and an 80-minute (703 MiB) CD-R. Where the builder has no size of its
-  own it says "about" and uses the disc budget's estimate.
+  own it says "about" and uses the disc budget's estimate. The all-in-one Definitive always keeps identical files once and,
+  as its last step, each sprite sheet once (the party, field and leader sets and the monster figures: about 12.6 MiB less,
+  nothing on screen or in load times changes; no setting, the image's build log lists it). The estimate does not count it yet.
 - **Region:** the translation and the original Scenario 2, Scenario 3 and Premium Disc are Japanese discs.
 - **What is emulator only today:** every build that uses the 4 MB cartridge, because the cartridge's set-up for real hardware
   isn't done yet, and every build for the Emulator target.

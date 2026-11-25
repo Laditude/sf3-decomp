@@ -2632,6 +2632,15 @@ def image_all(a):
             else: lst.append(rec(rename[(s, at_id[i])], at_id[i]))
         subs[s] = lst
     place = build_disc.write_dirs(tmp, root, subs)
+    # (26 Nov 2026, DECISIONS.md rounds 35-36: the data-only space passes, a fixed step of the all-in-one) sprite sheets
+    # kept once through the tables that read them, files found inside another near them (tools/disc/space_share.py;
+    # it proves every table entry and every other file reads the same bytes, or stops)
+    import space_share
+    before = os.path.getsize(tmp + ' (Track 1).bin') // 2352
+    space_share.run(tmp, log=lambda t: (print(t), rep.append('space: ' + t) if not t.startswith('  ') else None))
+    after = os.path.getsize(tmp + ' (Track 1).bin') // 2352
+    place = {k: (l, (n + 2047) // 2048) for k, (l, n) in space_share.Image(tmp).dir_at.items()}
+    rep.append(f'space passes: Track 1 {before} -> {after} sectors ({(before - after) * 2048 / 2**20:,.1f} MiB less)')
     sz = os.path.getsize(tmp + ' (Track 1).bin') // 2352
     rep.append('directories: ' + ', '.join(f'{k or "root"} at {l} ({n} sectors)' for k, (l, n) in place.items())
                + f'; Track 1 {sz} sectors ({sz * 2048 / 2**20:,.1f} MiB of data; a 74-minute CD holds 333,000)')

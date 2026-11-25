@@ -5728,3 +5728,27 @@ within the original's own timing spread. The tool, its rule and the per-file res
   `test_builds/2026-11-25b/Definitive_sync`), S1's opening S1's stile 1 (bank 1, scene 38). S2's library loads its own
   file id 0x146, which the bank's file map sends to the bank's copy `_2F0146.SPR` (id 0x566); S3's file is 0x1B7. S2's
   chapter-1 card reads 第一章 第３王子の旅立ち, "Chapter 1: The Third Prince's Departure" (the 3 is Medion, the third prince).
+
+
+## 1ST's read stream and the combat model's read-ahead (code + the CD log, 26 Nov 2026; SCENARIO_BANKS.md 16.6)
+
+- **A load slot is a stream.** `s1st_load_cb` (0x06012238) seeks a file (`gfs_19CD0`, sector `offset / 0x800`) and sets its
+  reading length (`gfs_1A294`, slot +4 = the sectors) only when the read has no address or the slot has no sectors left;
+  otherwise the read takes the stream's next sectors whatever offset it names, and the load job takes the sectors read
+  off slot +4 when a read finishes. A read with no address (to 0) is a read-ahead: it seeks, sets the length and drops its
+  record (index 99).
+- **The combat model.** `x014_preload` (0x06094854, export 0) is such a read-ahead of a pack sub-model: offset
+  `x014_pack_entry(id) * stride`, length the pack's stride (the 12-byte rows at 0x0609AA00). X007 calls it for the acting
+  unit at its turn (`x007_ovl_73_0` 0x06059A48, after the unit's sprite sheet) and for the target in `x007_scene_preload`
+  (0x06059AA0), so the CD block holds the sub-model's directory, its four parts and every on-demand animation before the
+  combat. In the combat (`x014_scene` 0x06089A4C, `side_anim`) the model load's reads (state 1: 0x800 bytes at offset 0;
+  state 2: the four parts at their directory offsets) and then `x014_anim_preload` (0x060953AC: every animation entry
+  before the action's id read into the model's buffer, one after another, offsets without the pack base) and
+  `x014_anim_load` (0x06095424: the id's entry at `entry * stride + offset`) all take the stream in order, so the offsets
+  only matter after `s1st_load_drop` (which the scene calls once the side's animation is in). `x014_anim_preload` exists to
+  move the stream to the action's chunk; read with no stream it would read the wrong place (harmless only because the
+  next read overwrites the buffer). X044 has a copy (`x044_anim_preload` 0x06079554; debug viewer only).
+- **Seen on retail S3** (battle 301, the CD-log core, `Work/tmp/loadtime/p_s3ret_b301.jsonl`): at a unit's turn CBP07.CHP
+  (31 sectors) then X8PC07X.BIN (91 sectors, the stride); the combat that follows reads only X2ST001.BIN, the target's
+  X8PC868.BIN and X045.BIN. Data moved out of a sub-model's stride (an animation pool) costs a seek in the combat's black
+  screen.
