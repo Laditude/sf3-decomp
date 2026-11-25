@@ -8,7 +8,7 @@
 #define x006_rebuild_blocks     CALLF(0x06043DB4, void, (void))
 #define x007_unit_obj_free      CALLF(0x060545D8, void, (s32))         /* X007 export 18: a unit's object freed */
 #define x022_unit_sync_grid     CALLF(0x06070480, void, (s32))         /* X022 96: an actor's position into its record */
-#define s313_map_copy_tiles     CALLF(0x0606094C, void, (s32, s32, s32, s32, s32, s32))  /* the X1BORO pair */
+#define s313_map_copy_tiles     CALLF(FN(0x0606094C), void, (s32, s32, s32, s32, s32, s32))  /* the X1BORO pair */
 #define S313_MSG                MEM32(0x06023B04)                      /* the message X022 19 says next */
 #define S313_GS                 ((u8 *)MEM32(0x0602A054))              /* the game state */
 #define S313_HP(rec)            (*(s16 *)((u8 *)(rec) + 0x82))
