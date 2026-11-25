@@ -295,3 +295,31 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   x5lib.WORK for the text dump tools, check_templates, roster_import, inventory) are analysis or dev tools no build step imports
   (grep of imports). hybrid.py's `TC` (the SH-2 toolchain under `P:\Projects\...\Toolchain`) is a fixed install path, not a work file.
 - **Queue trap found:** jobq.py run from a worktree uses `Work/tmp/Work/jobq` (O79).
+
+## 25 Nov 2026, cache-2: stamps on derived data (O79, O80)
+
+- **What the builds and tests read instead of regenerating, and how each is kept honest.**
+  - Content-keyed (they cannot go stale, so no stamp was needed beyond a note): the builder's from-disc folders
+    (`workdisc.key`: the discs' SHA-1s + the contents of the tools, data/overrides, registry), `banks_cache/<kind>/<key>`
+    (`_banks_keys`: tools, C, port files), `emu/verify_cache.py` entries (code and states). Their entries now also say when and by
+    which commit they were made (`.done` of a banks_cache entry holds time and key; verify_cache entries `commit`, `made`).
+  - Not keyed, made once and read for ever (the cause of O80): the developer's `Work/port/<S>bank` (+ `Work/port/<S>`,
+    `xlate_*`, `Work/S1 S2 S3` extracts, `Work/decomp_build/<S>/originals`) made by `tools/port/port_for_banks.py`, and `Work/data`
+    made by `tools/data/extract.py`. `SF3_WORK_COPIES=1` builds and the nightly's banks_build steps read them.
+- **tools/cachestamp.py.** `port_for_banks.py` and `extract.py` write `.stamp.json` (kind, SHA-1 over the contents of the generating
+  files, commit, disc size/SHA-1 of the first 4 MB) into `Work/port/<S>bank` and the data folder. The generating files are worked out,
+  not listed: the scripts of the kind plus every project module they import (static `import` walk through tools/ and emu/; port: 30
+  files, data: 43 + data/overrides, registry, pd_standalone). A content hash instead of "last commit touching the tools is an ancestor
+  of the stamp's" so that a rebase or a worktree cannot make a fresh folder look stale (the stamp's commit is only named in the
+  message: `N newer commit(s) ...`). `banks_build.py` (main(), S1/S2) and `scenes.port_files` call `cachestamp.require(WORK, ...)`:
+  one `STALE CACHE: <folder> (stamp ...) differs from the tools ...` line and exit, in the first second, `SF3_ALLOW_STALE=1`
+  overrides. A from-disc folder (has `.done`) is skipped: its key already holds the tools. `python -I tools/cachestamp.py check`
+  lists the state of Work. The port's own last step (scenes.originals, which goes through `port_files`) runs with SF3_ALLOW_STALE=1:
+  the folder is being made and is stamped right after.
+- **Regeneration** of the developer's Work: `port_for_banks.py` and `extract.py` into a fresh folder through the queue (they reuse
+  existing extracts / xlate when the folder has them, so never into the old one), compare with the old, swap the folders.
+- **O79:** `tools/jobq.py resolve_work()`: SF3_WORK, else the main checkout's Work from git's common directory when the repository is
+  a worktree. From a worktree `add` needs `--tools <worktree>` (else a job would run the runner's checkout's tools: the other silent
+  trap) and `run` is refused. emu/paths.py WORK is unchanged on purpose (worktree tools reading the developer's Work by accident would
+  be worse than a missing folder: fromdisc_proof's deny trace relies on it).
+
