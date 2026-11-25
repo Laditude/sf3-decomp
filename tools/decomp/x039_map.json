@@ -40,6 +40,7 @@
  "helpers": [
   {"name": "su_place",      "at": "060C1524", "room": 12,  "option": "SAVE_UNIFIED"},
   {"name": "su_runs",       "at": "060C1530", "room": 120, "option": "SAVE_UNIFIED"},
+  {"name": "su_camp",       "at": "060C15A8", "room": 156, "option": "SAVE_UNIFIED and BANK_SYNC (the relinked all-in-one only)"},
   {"name": "su_fix",        "at": "060C1644", "room": 12,  "option": "SAVE_UNIFIED"},
   {"name": "su_fix_row",    "at": "060C16C8", "room": 12,  "option": "SAVE_UNIFIED"},
   {"name": "su_prepare",    "at": "060C16D4", "room": 12,  "option": "SAVE_UNIFIED"},

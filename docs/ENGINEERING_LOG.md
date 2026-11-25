@@ -439,3 +439,40 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   catalog's labels, and `warnings` puts a line at the top when plan and image disagree. Reason: CONTENTS said "Campaign select off"
   and could not see the Synchronology on an image that had both.
 
+
+## 25 Nov 2026, syncsave: the Synchronology's save (playtest P14, P15)
+
+- **Cause.** The cut's game state keeps the version word of its first new game (the portal into S2's 46.1 writes S2's 0xF321;
+  later first entries keep the game state, ENGINE_NOTES), and the Synchronology's file (round 31: SF3SYNC_nn with the
+  campaign block) was not built. So a save as Synbios in S1's Saraband church was SF3DEF2_01, "Scen. 2", without the
+  campaign; Continue took the bank by the word (S2, single scenario) and played S1's row 44 from S2's table: X1BTL237, the
+  Trials' end, S1's game state on it (Medion's sprite, "Synbios" from leader byte 0). Reproduced on the playtest image with
+  `emu/sync_save_play.py` (Work/tmp/syncsave/repro25b/s1b: SF3DEF2_01 word 0xF321, Continue -> bank 2 scene 44, mode 0).
+  "Lv" at x 72 met class names over 60 pixels (Swordsman 70; the widest 93).
+- **Where the fix lives, and why there.** The layer has 36 bytes left, so nothing in it: (1) X039's `su_save` writes the active
+  bank's word at +8 / +12 while the campaign's mode is the cut's and a new helper `su_camp` appends the campaign block (id 2);
+  (2) `su_prepare` (before the records unpack over the blocks: the only point where the block is still in the buffer) copies a
+  cut's block into `bank_campaign` and otherwise marks it unread (version 0); (3) X002's `x002_load` passes the layer its own
+  campaign instead of 0 (`BANK_SYNC && OPT_SAVE_UNIFIED`), so `bank_after_load` keeps a restored campaign (its self-copy is a
+  no-op) and clears an unread one to the word's bank as before. The alternatives were a stash for 2,636 bytes that survives
+  the unpack and X002's load (none: the buffer is the unpacked records, the monster RAM is cleared by X002's load, X039's
+  tail holds code, the stack would go ~2.6 KB deeper than any measured depth) or a layer change (no room). (4) X032: the cut's
+  saves are SF3SYNC_nn (scenario digit `SU_SYNC` 5 in `x032_save_menu`; the one Continue's third prefix; sizes as every
+  unified save), the slot only an SF3SYNC file. The name is written by X032 (`x032_prefix`, inlined at the prefix's call
+  sites), not X039's `su_prefix`: that pin (0x060C1650) has 80 bytes to the next pin (`su_sum_add` 0x060C16A0), and with
+  the SF3SYNC case it took 104, so the relink refused X039 ("pinned functions or islands overlap") in the first rebuild.
+- **Every save of the sync build carries the block** (the user's one-size rule): 21,516 bytes, 372 blocks; a single
+  scenario's block is ignored on load (mode single), so those games load exactly as before.
+- **The details row** (`x032_fm_detail`, under OPT_SAVE_UNIFIED): "Lv" 72 -> 109, the level 88 -> 125, "Scen." 0x8A -> 147,
+  from the measured widths (all text banks of the all-in-one, each with its own font: S3's root, S1's and S2's folders share
+  the 107 class names; widest 93). Same instruction count (immediates under 128 or pool words as before).
+- **Byte identity:** BANK_SYNC off compiles every addition out (`#ifdef SU_SYNC`, `#if BANK_SYNC && OPT_SAVE_UNIFIED`); the
+  layout is SAVE_UNIFIED-only. X039's mark for `su_camp` is 0x060C15A8 (sg_apply's old place, 156 bytes; relinked only),
+  `x039_map.json` lists it.
+- **Proof:** `SAVE_FORMAT.md` 11.1.4 (real play on the rebuilt all-in-one, Work/tmp/syncsave: Synbios's and Medion's
+  saves PASS, the cut going on through switches 4 and 5 after the load; sh2emu PASS). fitcheck S1 S2 ALL, on and off: FIT
+  (X045 8 / 172, X001 188, X035 288, X003 868 / 1,796 spare), ident: 35 switches-off packed modules equal the baseline. The
+  sync image: layer 15,564 of 15,600 (unchanged), X039 9,014 free (9,318 before), X032 2,990 (3,270), X002 884 (888).
+- **`emu/sync_run.py`:** a frame can end inside a switch, after `bank_enter` wrote the bank byte and before
+  `bank_transition` sets the done bit; the run from a loaded save stopped there ("the bank changed without a switch") although
+  the switch was right. The check now waits one frame before it counts.

@@ -827,10 +827,16 @@ def step_places(env, cases):
             ok = len(placed) == 1 and placed[0][1] == 0xC4 - font(b'Destonia Church') and placed[0][2] == 13 and not s3msg
         else:
             ok = not placed and (bool(s3msg) == (label == 'original S3'))
+        # (25 Nov 2026, playtest P14) the first row: the class (message 0x19F + class) at 12, "Lv" at 109, "Scen." (message
+        # 0x2D) at 147, so the widest translated class name (93 pixels, x032.c FM_LV_X) ends before "Lv"
+        lv = [x for t, x, y in seen['str'] if t == b'Lv']
+        cls = [x for m, x, y in seen['msg'] if m == 0x19F + 2]
+        scn = [x for m, x, y in seen['msg'] if m == 0x2D]
+        ok = ok and lv == [109] and cls == [12] and scn == [147] and 12 + 93 < 109
         ok = ok and res[0][0] == 'ret'
         bad += not ok
-        print(f'  places {label}: strings {[(t, x, y) for t, x, y in seen["str"]]}, S3 place message {"yes" if s3msg else "no"} '
-              f'({"OK" if ok else "DIFFERENT"})')
+        print(f'  places {label}: strings {[(t, x, y) for t, x, y in seen["str"]]}, S3 place message {"yes" if s3msg else "no"}, '
+              f'class at {cls}, "Lv" at {lv}, "Scen." at {scn} ({"OK" if ok else "DIFFERENT"})')
     return bad
 
 
