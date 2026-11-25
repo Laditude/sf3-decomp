@@ -906,6 +906,22 @@ def item_text_banks(files, base):
                                  limit=limit)
 
 
+def leaders_speak_banks(files):
+    """Leaders Speak (LEADERS_SPEAK, 25 Nov 2026; tools/text/leaders_speak.py): the scenario's own hero's silent lines in the
+    conversations the heroes share filled from the other scenarios' versions, in the port's banks among FILES (after the
+    item text step) -> ({name: path}, [report lines]); nothing without the switch. Each bank stays within the directory
+    table's place as the item text step keeps it (item_text.place_limit: work RAM-L's 0xB400 when every bank fits it,
+    else 0xB800); a fill that would pass it is left out and reported"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import leaders_speak
+    if leaders_speak.SWITCH not in on_switches(): return {}, []
+    if not any(r['scenario'] == SCEN and r['status'] == 'fill' for r in leaders_speak.table()):
+        return {}, [f'Leaders Speak: no line of {SCEN} to fill']
+    import item_text
+    limit = item_text.place_limit(files, DIR_RAML - TEXT_AT, DIR_HIGH - TEXT_AT)
+    return leaders_speak.banks(SCEN, on_switches(), files, os.path.join(BANKS, 'leaders_' + SCEN.lower()), limit=limit)
+
+
 TEXT_AT, DIR_RAML, DIR_CART = 0x00200000, 0x0020B400, 0x22400000   # banks.h BANK_DIR_RAML, BANK_DIR_CART
 DIR_HIGH = 0x0020B800                                                 # banks.h BANK_DIR_RAML with BANK_DIR_HIGH (17 Nov 2026)
 DIR_END = 0x00210000                                                  # the sprite sheet's load (X002); the table ends there
@@ -2270,6 +2286,8 @@ def image(a):
     add.update(lines); rep += lrep
     tb, trep = item_text_banks(add, a.base)
     add.update(tb); rep += trep
+    lb, lrep = leaders_speak_banks(add)                    # (after the item text: its room kept first)
+    add.update(lb); rep += lrep
     # GFS's directory table (banks.h): work RAM-L from DIR_RAML when every text bank ends before it; else, the port's
     # long banks laid out tight (17 Nov 2026), from DIR_HIGH when every bank then ends by it and the disc's files fit its
     # entries (Definitive S2 from the translation); else the cartridge, the banks as they are
@@ -2355,6 +2373,8 @@ def all_dirs(rep, base='original'):
         files.update(lines); rep += lrep
         tb, trep = item_text_banks(files, base)
         files.update(tb); rep += trep
+        lb, lrep = leaders_speak_banks(files)
+        files.update(lb); rep += lrep
         rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
                    f'relinked), not built: {missing or "none"}')
         out[scen] = dict(ids=ids, reuse=set(pl['reuse']), new_game=pl['new_game'], files=files)

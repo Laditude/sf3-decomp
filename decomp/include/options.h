@@ -984,6 +984,18 @@
 #define OPT_SPRITE_PORTRAITS 0
 #endif
 
+/* Leaders Speak (the user, 25 Nov 2026, round 35, playtest P9: "this should be a QoL patch: Leaders Speak, which uses
+ * the known text (seen when playing from other perspective) and fills in the ..... when you're controlling their leader.
+ * Prioritise Scn3>2>1 in case of conflicts."). A build step only, no C tests it (tools/builder/catalog.py
+ * BUILD_STEP_SWITCHES): tools/text/leaders_speak.py (from tools/decomp/banks_build.py `image` and the all-in-one's
+ * all_dirs, after the item text step) fills each silent ". . . . . . ." line of the scenario's own hero in a conversation
+ * two heroes share with that hero's line from another scenario's version of it (data/text/leaders_speak.csv, message
+ * ids only: S3's version first, then S2's, then S1's), read from the player's discs. Catalog leaders-speak (Quality of
+ * life) */
+#ifndef OPT_LEADERS_SPEAK
+#define OPT_LEADERS_SPEAK 0
+#endif
+
 /* X007 0x060568B0 (x007_map_return) and X022 0x060706A8 (x022_end): Battle camera memory. Before a combat scene x007_battle
  * keeps the battle map camera's yaw (X005's CAMERA_ANGLES + 2) in game state +0x116 less 0x800; after it x007_map_return set
  * the yaw to that + 0x400, so every combat scene turned the view 0x400 (5.6 degrees) off the player's; the zoom (camera mode
