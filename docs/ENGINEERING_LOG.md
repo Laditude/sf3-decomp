@@ -3,6 +3,22 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **26 Nov 2026 (space-1): the all-in-one's sprite sheets kept once, a fixed disc-writer step.** `tools/disc/space_share.py`
+  runs last in `banks_build.py image_all` (the all-in-one only), rebuilding every sprite-sheet file the engine reads through
+  its tables (X007/X022/X008 rows, X007's HUD-figure table, S1's X008 field parts) with each read range once, S3's
+  ENEMY.CHP and S1's build of it as one file, then sliding the later sectors down. 12.6 MiB on the 25 Nov image
+  (SCENARIO_BANKS.md 16.6). Choices: (1) a file is rebuilt only when every record naming it has an id a table reads it by;
+  ranges no table reads stay; ENEMYS/ENEMYS2 and S2's copies are never touched (read by turns at one offset; S2's scenes
+  load them by id). (2) Layout by sliding, not by build_disc's compact() (which fills holes from the track's end and would
+  move S1's files into S3's region): no distance between two files grows. (3) The load-time rule ("any increase is
+  bad") checked by replaying the all-in-one's CD log on the new layout (954 seeks: none slower); the replay is why S2's
+  own figure file stays apart (+25 to +106 ms per S2 monster turn in S3's place) and why the records-only pass B (files
+  inside another, 0.99 MiB) is off. (4) Moved sectors' header, EDC and ECC come from the codes' linearity (three 2,352-byte
+  XORs from 3 x 256 precomputed deltas, checked against `build_sector` on a sample every run): 38 us a sector, so the step
+  adds about a minute to the build, not five. (5) The step proves every table entry and every other file reads the same
+  bytes, or stops the build. Not done (the user's to decide, the report's questions): the party packs' animation pool (a
+  seek per pooled combat animation, ENGINE_NOTES "1ST's read stream"), S1's voice clips (no file id per clip), S1/S2's
+  unread own sprite sets (no reader census yet).
 - **25 Nov 2026 (leaders-speak): Leaders Speak, a build-time text step (P9, DECISIONS round 35).** `tools/text/leaders_speak.py`.
   Choices: (1) The table `data/text/leaders_speak.csv` holds message ids only (target scenario, disc bank, disc id; source
   scenario, bank, id; lower-priority versions; status fill / doubtful); the text is read at build time from the player's
