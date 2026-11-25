@@ -1,17 +1,34 @@
 """A job queue that keeps the machine busy without overloading it: long test and pipeline runs queued with the
 processes they use and what they wait for; the runner starts the next ready job whenever there is room, i.e. the
-running jobs' slots plus the new one's fit the budget and the whole machine's CPU is under the target (other work,
-such as fixer agents' emulators, counts too). Jobs run from the repository root with TMP/TEMP on P: (Work/tmp/main);
-each writes its output to Work/jobq/<name>.log.
+running jobs' slots plus the new one's fit the budget and the whole machine's CPU plus the new job's weight is under the
+target (other work, such as fixer agents' emulators, counts too). Jobs run from the repository root (or --tools DIR) with
+TMP/TEMP on P: (Work/tmp/main); each writes its output to Work/jobq/<name>.log, whose first line says which commit of the
+tools it ran (and how far main is ahead).
 
-    python -I tools/jobq.py add NAME [--slots N] [--after NAME[,NAME]] [--after-pid PID[,PID]] [--if-ok] -- COMMAND ARG...
+    python -I tools/jobq.py add NAME [--slots N] [--weight CORES] [--after NAME[,NAME]] [--after-pid PID[,PID]] [--if-ok]
+            [--idle-timeout MIN] [--max-time MIN] [--tools DIR] [--boot-check IMAGE.cue [--boot-frames N] [--boot-args "..."]]
+            -- COMMAND ARG...
     python -I tools/jobq.py run [--budget 13] [--target 80]     until nothing is queued or running
     python -I tools/jobq.py status
 
---after: start only once those jobs have ended (with --if-ok: ended with exit status 0, else the job is dropped).
-The queue lives in Work/jobq/queue.json (5 Nov 2026: jobs started by hand left the CPU at 30-40% between them).
+--after: start only once those jobs have ended (with --if-ok: ended with exit status 0, else the job is dropped, with the
+reason in its note; a dropped job drops its own --if-ok dependants in turn).
+--weight: the CPU the job is expected to use, in cores (default: its slots; 6 for a 7-slot image build, which runs
+SF3_BUILD_JOBS=6 workers). The gate starts a job only if measured machine CPU + 100 * weight / cores stays under --target.
+--idle-timeout MIN (default 20, 0 = off): a job whose whole process tree used no CPU and did no I/O for that long is killed
+and marked failed "hung". --max-time MIN: the same for a job that ran longer than that. Only trees this runner started.
+--tools DIR: run the job from DIR (a frozen copy of the tools) instead of the runner's repository; either way the commit of
+the copy is stamped in the log and the queue entry (tool_commit, tool_behind = commits main is ahead).
+--boot-check IMAGE.cue: first queue NAME.boot (tools/builder/boot_check.py on the image, a few thousand frames) and run NAME
+only if it passes (--if-ok): a failed boot drops the long run, with the boot check's last line as the reason.
+
+A runner reaps every loop: a running job whose process has died (the runner itself was restarted, or the job was started by
+an earlier runner) is marked failed ("process died"), its slots are freed, and its --if-ok dependants dropped.
+The queue lives in Work/jobq/queue.json; every read-modify-write is under the lock (a directory, os.mkdir is atomic) and the
+file is replaced atomically (jobq.edit() for other scripts; readers may just call load()).
 """
 import os, sys, json, time, argparse, subprocess, ctypes
+from ctypes import wintypes
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'emu'))
@@ -19,34 +36,78 @@ from paths import WORK
 Q = os.path.join(WORK, 'jobq')
 QF = os.path.join(Q, 'queue.json')
 TMPDIR = os.path.join(WORK, 'tmp', 'main')
+DEFAULT_IDLE = 20.0                      # minutes
+BOOT_FRAMES = 3600
 
 
-def load():
-    return json.load(open(QF)) if os.path.exists(QF) else []
+# ---------------------------------------------------------------- the file: lock, load, atomic save
+
+_held = 0
+
+
+def _pid_dead(pid):
+    return not alive(pid)
 
 
 class locked:
-    """the queue file's lock (a directory: os.mkdir is atomic): add and the runner's load-change-save take turns
-    (5 Nov 2026: jobs added while the runner was between its load and its save were lost)"""
+    """the queue file's lock (a directory: os.mkdir is atomic): every read-modify-write takes it (5 Nov 2026: jobs added
+    while the runner was between its load and its save were lost). The owner's pid is written inside, so a lock left by a
+    dead process (or an old runner's, empty and old) is broken instead of blocking everything."""
     def __enter__(self):
+        global _held
         os.makedirs(Q, exist_ok=True)
-        for _ in range(600):
+        lk = QF + '.lock'
+        for _ in range(900):
             try:
-                os.mkdir(QF + '.lock'); return self
+                os.mkdir(lk)
+                try: open(os.path.join(lk, 'owner'), 'w').write(str(os.getpid()))
+                except OSError: pass
+                _held += 1
+                return self
             except FileExistsError:
+                self._break_if_stale(lk)
                 time.sleep(0.1)
         raise SystemExit('the queue stays locked (remove Work/jobq/queue.json.lock if no runner or add is running)')
+
+    @staticmethod
+    def _break_if_stale(lk):
+        try:
+            age = time.time() - os.path.getmtime(lk)
+            try: owner = int(open(os.path.join(lk, 'owner')).read().strip())
+            except (OSError, ValueError): owner = None
+            if (owner is not None and age > 5 and _pid_dead(owner)) or (owner is None and age > 120):
+                try: os.remove(os.path.join(lk, 'owner'))
+                except OSError: pass
+                os.rmdir(lk)
+        except OSError:
+            pass
+
     def __exit__(self, *exc):
+        global _held
+        _held -= 1
+        try: os.remove(os.path.join(QF + '.lock', 'owner'))
+        except OSError: pass
         os.rmdir(QF + '.lock')
 
 
+def load():
+    """the queue; safe without the lock (the file is replaced atomically), but a change must go through edit()"""
+    for k in range(20):
+        try:
+            return json.load(open(QF, encoding='utf-8')) if os.path.exists(QF) else []
+        except (ValueError, PermissionError, FileNotFoundError):
+            if k == 19: raise
+            time.sleep(0.1)
+
+
 def save(jobs):
-    """the runner's or add's jobs written back, with any job another writer added meanwhile kept"""
+    """atomic: a temp file of this process, then os.replace. Only under the lock (24 Nov 2026, O72: a writer's older copy
+    replaced another's change; the old merge-on-save is gone because nothing writes unlocked now)"""
+    if not _held: raise RuntimeError('jobq.save outside the lock: use jobq.edit()')
     os.makedirs(Q, exist_ok=True)
-    have = {(j['name'], j.get('added')) for j in jobs}
-    jobs = jobs + [j for j in load() if (j['name'], j.get('added')) not in have]
-    tmp = QF + '.tmp'
-    json.dump(jobs, open(tmp, 'w'), indent=1)
+    tmp = f'{QF}.{os.getpid()}.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(jobs, f, indent=1); f.flush(); os.fsync(f.fileno())
     for k in range(100):                              # a reader holding the file open (Windows): retry (12 Nov 2026:
         try:                                          # the runner died twice on it and left the lock)
             os.replace(tmp, QF); return
@@ -55,13 +116,53 @@ def save(jobs):
             time.sleep(0.1)
 
 
+class edit:
+    """with jobq.edit() as jobs: change the list in place; it is loaded under the lock and saved atomically on exit"""
+    def __enter__(self):
+        self.lk = locked(); self.lk.__enter__()
+        try: self.jobs = load()
+        except BaseException:
+            self.lk.__exit__(); raise
+        return self.jobs
+
+    def __exit__(self, et, *rest):
+        try:
+            if et is None: save(self.jobs)
+        finally:
+            self.lk.__exit__()
+
+
+# ---------------------------------------------------------------- processes (Windows)
+
 class FILETIME(ctypes.Structure):
     _fields_ = [('lo', ctypes.c_uint32), ('hi', ctypes.c_uint32)]
 
 
+class PROCESSENTRY32W(ctypes.Structure):
+    _fields_ = [('dwSize', wintypes.DWORD), ('cntUsage', wintypes.DWORD), ('pid', wintypes.DWORD),
+                ('heap', ctypes.c_size_t), ('module', wintypes.DWORD), ('threads', wintypes.DWORD),
+                ('ppid', wintypes.DWORD), ('pri', ctypes.c_long), ('flags', wintypes.DWORD), ('exe', ctypes.c_wchar * 260)]
+
+
+class IO_COUNTERS(ctypes.Structure):
+    _fields_ = [(n, ctypes.c_uint64) for n in ('ro', 'wo', 'oo', 'rb', 'wb', 'ob')]
+
+
+_k = ctypes.windll.kernel32
+_k.OpenProcess.restype = wintypes.HANDLE
+_k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+_k.CloseHandle.argtypes = [wintypes.HANDLE]
+_k.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+_k.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(FILETIME)] * 4
+_k.GetProcessIoCounters.argtypes = [wintypes.HANDLE, ctypes.POINTER(IO_COUNTERS)]
+_k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+_k.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+_k.Process32FirstW.argtypes = _k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESSENTRY32W)]
+
+
 def cpu_times():
     i, k, u = FILETIME(), FILETIME(), FILETIME()
-    ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(i), ctypes.byref(k), ctypes.byref(u))
+    _k.GetSystemTimes(ctypes.byref(i), ctypes.byref(k), ctypes.byref(u))
     v = lambda t: t.hi << 32 | t.lo
     return v(i), v(k) + v(u)                       # idle, total (kernel includes idle)
 
@@ -71,93 +172,273 @@ def cpu_percent(interval=3.0):
     return 100.0 * (1 - (i1 - i0) / max(1, t1 - t0))
 
 
-def alive(pid):
-    """a process (started outside the queue) still running"""
-    k = ctypes.windll.kernel32
-    h = k.OpenProcess(0x1000, False, pid)            # PROCESS_QUERY_LIMITED_INFORMATION
+def alive(pid, ctime=None):
+    """a process still running (and, when ctime is given, still the one that was started then: pids are reused)"""
+    h = _k.OpenProcess(0x1000, False, pid)           # PROCESS_QUERY_LIMITED_INFORMATION
     if not h: return False
-    code = ctypes.c_ulong()
-    k.GetExitCodeProcess(h, ctypes.byref(code)); k.CloseHandle(h)
-    return code.value == 259                         # STILL_ACTIVE
+    try:
+        code = wintypes.DWORD()
+        _k.GetExitCodeProcess(h, ctypes.byref(code))
+        if code.value != 259: return False           # STILL_ACTIVE
+        return ctime is None or proc_ctime(pid) in (None, ctime)
+    finally:
+        _k.CloseHandle(h)
 
+
+def _times(h):
+    c, e, k, u = FILETIME(), FILETIME(), FILETIME(), FILETIME()
+    if not _k.GetProcessTimes(h, ctypes.byref(c), ctypes.byref(e), ctypes.byref(k), ctypes.byref(u)): return None
+    v = lambda t: t.hi << 32 | t.lo
+    return v(c), (v(k) + v(u)) / 1e7
+
+
+def proc_ctime(pid):
+    h = _k.OpenProcess(0x1000, False, pid)
+    if not h: return None
+    try:
+        t = _times(h)
+        return t[0] if t else None
+    finally:
+        _k.CloseHandle(h)
+
+
+def tree(root):
+    """pids of root and its descendants (parent pid chain; a child older than its parent is a reused pid)"""
+    snap = _k.CreateToolhelp32Snapshot(2, 0)         # TH32CS_SNAPPROCESS
+    kids = {}
+    e = PROCESSENTRY32W(); e.dwSize = ctypes.sizeof(e)
+    ok = _k.Process32FirstW(snap, ctypes.byref(e))
+    while ok:
+        kids.setdefault(e.ppid, []).append(e.pid)
+        ok = _k.Process32NextW(snap, ctypes.byref(e))
+    _k.CloseHandle(snap)
+    out, todo = [], [root]
+    while todo:
+        p = todo.pop()
+        if p in out: continue
+        out.append(p)
+        pc = proc_ctime(p)
+        todo += [c for c in kids.get(p, []) if (proc_ctime(c) or 0) >= (pc or 0)]
+    return out
+
+
+def tree_usage(root):
+    """(pids, cpu seconds, io bytes) of the tree: what a hung job stops using"""
+    pids, cpu, io = [], 0.0, 0
+    for p in tree(root):
+        h = _k.OpenProcess(0x1000, False, p)
+        if not h: continue
+        try:
+            t = _times(h)
+            if not t: continue
+            pids.append(p); cpu += t[1]
+            c = IO_COUNTERS()
+            if _k.GetProcessIoCounters(h, ctypes.byref(c)): io += c.rb + c.wb + c.ro + c.wo
+        finally:
+            _k.CloseHandle(h)
+    return pids, cpu, io
+
+
+def kill_tree(pid):
+    subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)], capture_output=True)
+
+
+# ---------------------------------------------------------------- tool copies
+
+def git(root, *args):
+    try:
+        r = subprocess.run(['git', '-C', root] + list(args), capture_output=True, text=True, timeout=30)
+        return r.stdout.strip() if r.returncode == 0 else ''
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+def tool_stamp(root):
+    """(commit of the tool copy, main's commit, commits main is ahead) of a folder: a git checkout or worktree, or a plain
+    frozen copy with a .tool_commit file (its first line: the commit it was copied at)"""
+    commit = git(root, 'rev-parse', '--short=8', 'HEAD')
+    if not commit:
+        try: commit = open(os.path.join(root, '.tool_commit')).read().split()[0][:8]
+        except (OSError, IndexError): return '?', '?', None
+        repo = ROOT
+    else:
+        repo = root
+        if git(root, 'status', '--porcelain', '-uno'): commit += '+modified'
+    main = git(repo, 'rev-parse', '--short=8', 'main')
+    behind = git(repo, 'rev-list', '--count', commit.split('+')[0] + '..main') if main else ''
+    return commit, main or '?', int(behind) if behind.isdigit() else None
+
+
+# ---------------------------------------------------------------- add
 
 def add(a, cmd):
-    with locked():
-        _add(a, cmd)
+    with edit() as jobs:
+        _add(jobs, a, cmd)
 
 
-def _add(a, cmd):
-    jobs = load()
-    if any(j['name'] == a.name and j['state'] in ('queued', 'running') for j in jobs):
-        sys.exit(f'{a.name} is already queued or running')
-    jobs.append(dict(name=a.name, cmd=cmd, slots=a.slots, after=[x for x in (a.after or '').split(',') if x],
-                     after_pid=[int(x) for x in (a.after_pid or '').split(',') if x],
-                     if_ok=a.if_ok, state='queued', added=time.strftime('%H:%M:%S')))
-    save(jobs)
-    print(f'queued {a.name} ({a.slots} slots)' + (f' after {a.after}' if a.after else ''))
+def _entry(a, name, cmd, slots, after, if_ok, weight=None):
+    j = dict(name=name, cmd=cmd, slots=slots, after=after, after_pid=[int(x) for x in (a.after_pid or '').split(',') if x],
+             if_ok=if_ok, state='queued', added=time.strftime('%H:%M:%S'))
+    w = weight if weight is not None else a.weight
+    if w is not None: j['weight'] = w
+    if a.idle_timeout is not None: j['idle_timeout'] = a.idle_timeout
+    if a.max_time is not None: j['max_time'] = a.max_time
+    if a.tools: j['tools'] = os.path.abspath(a.tools)
+    return j
+
+
+def _add(jobs, a, cmd):
+    names = [a.name] + ([a.name + '.boot'] if a.boot_check else [])
+    for n in names:
+        if any(j['name'] == n and j['state'] in ('queued', 'running') for j in jobs):
+            sys.exit(f'{n} is already queued or running')
+    after = [x for x in (a.after or '').split(',') if x]
+    if a.boot_check:
+        # the short run on the same image first (3,600 frames of Beetle, about a minute): the long run waits for it (--if-ok)
+        bc = [sys.executable, '-I', os.path.join('tools', 'builder', 'boot_check.py'), a.boot_check,
+              '--frames', str(a.boot_frames)] + (a.boot_args or '').split()
+        jobs.append(_entry(a, a.name + '.boot', bc, 1, after, a.if_ok, weight=1))
+        jobs[-1].pop('idle_timeout', None); jobs[-1].pop('max_time', None)
+        after, ok = [a.name + '.boot'], True
+        print(f'queued {a.name}.boot (boot check of {os.path.basename(a.boot_check)}, {a.boot_frames} frames)')
+    else:
+        ok = a.if_ok
+    jobs.append(_entry(a, a.name, cmd, a.slots, after, ok))
+    print(f'queued {a.name} ({a.slots} slots)' + (f' after {",".join(after)}' if after else ''))
+
+
+# ---------------------------------------------------------------- run
+
+def weight_of(j):
+    """cores the job is expected to use: its --weight, else its slots (an image build's 7 slots = 6 workers + 1: 6)"""
+    if j.get('weight') is not None: return float(j['weight'])
+    return float(j['slots'] - 1 if j['slots'] >= 7 else j['slots'])
+
+
+def last_log_line(name):
+    try:
+        for ln in reversed(open(os.path.join(Q, name + '.log'), encoding='utf-8', errors='replace').read().strip().splitlines()):
+            if ln.strip() and not ln.startswith('# jobq'): return ln.strip()[:160]
+    except OSError:
+        pass
+    return ''
+
+
+def say(msg):
+    print(f'{time.strftime("%H:%M:%S")} {msg}', flush=True)
+
+
+def finish(j, state, note, rc=None):
+    j['state'] = state; j['ended'] = time.strftime('%H:%M:%S'); j['note'] = note
+    if rc is not None: j['rc'] = rc
+    started = j.pop('_t0', None)
+    if state == 'failed': say(f'{j["name"]} failed: {note}')
 
 
 def run(a):
-    procs = {}
+    procs, logs, watch = {}, {}, {}
     env = dict(os.environ, TMP=TMPDIR, TEMP=TMPDIR)
-    adopted = {}                                       # running jobs a previous runner started: watched by PID
-    with locked():
-        for j in load():
-            if j['state'] == 'running' and j.get('pid'): adopted[j['name']] = j['pid']
+    ncpu = os.cpu_count() or 1
     while True:
-        lk = locked(); lk.__enter__()
-        jobs = load()
-        byname = {}
-        for j in jobs: byname[j['name']] = j          # the latest of a name
-        for name, pid in list(adopted.items()):
-            if alive(pid): continue
-            j = byname.get(name)
-            if j: j['state'] = 'done'; j['ended'] = time.strftime('%H:%M:%S'); j['note'] = 'adopted; exit status unknown'
-            print(f'{time.strftime("%H:%M:%S")} {name} ended (adopted)', flush=True)
-            del adopted[name]
-        for name, p in list(procs.items()):
-            rc = p.poll()
-            if rc is None: continue
-            j = byname[name]; j['state'] = 'done' if rc == 0 else 'failed'; j['rc'] = rc; j['ended'] = time.strftime('%H:%M:%S')
-            print(f'{j["ended"]} {name} {j["state"]} ({rc})', flush=True)
-            del procs[name]
-        for j in jobs:                                 # drop jobs whose --if-ok predecessor failed
-            if j['state'] == 'queued' and j['if_ok'] and any(byname.get(x, {}).get('state') == 'failed' for x in j['after']):
-                j['state'] = 'dropped'; print(f'{j["name"]} dropped: a predecessor failed', flush=True)
-        save(jobs)
-        ready = [j for j in jobs if j['state'] == 'queued'
-                 and all(byname.get(x, {}).get('state') in ('done', 'failed', 'dropped') or x not in byname for x in j['after'])
-                 and not any(alive(pid) for pid in j.get('after_pid', []))]
-        if not procs and not adopted and not ready and not any(j['state'] == 'queued' for j in jobs):
-            save(jobs); lk.__exit__(); print('queue empty', flush=True); return
-        used = sum(byname[n]['slots'] for n in procs) + sum(byname[n]['slots'] for n in adopted if n in byname)
-        save(jobs); lk.__exit__()
-        cpu = cpu_percent()
-        lk = locked(); lk.__enter__()
-        jobs = load(); byname = {j['name']: j for j in jobs}
-        ready = [byname[j['name']] for j in ready if byname.get(j['name'], {}).get('state') == 'queued']
-        # a job starts only if the load it adds stays under the target (8 Nov 2026: started whenever the load was
-        # under it, a 4-slot job at 66% took the machine to 90%): a slot's share is what the running slots measure
-        # (about 10% on this machine, more than 100 / cpu_count), at least 100 / cpu_count
-        per = max(100.0 / os.cpu_count(), cpu / used if used else 0.0)
-        for j in ready:
-            # a job that doesn't fit the slots left lets a smaller one behind it start (9 Nov 2026: a 7-slot test
-            # waiting for slots held back a 2-slot rebuild for half an hour); the load target still stops the queue
-            if used + j["slots"] > a.budget: continue
-            if (procs or adopted) and cpu + per * j['slots'] > a.target: break
-            log = open(os.path.join(Q, j['name'] + '.log'), 'w')
-            procs[j['name']] = subprocess.Popen(j['cmd'], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
-            j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S'); j['pid'] = procs[j['name']].pid
-            used += j['slots']; cpu += per * j['slots']
-            print(f'{j["started"]} start {j["name"]} ({j["slots"]} slots, {used}/{a.budget} used, cpu ~{cpu:.0f}%)', flush=True)
-        save(jobs); lk.__exit__()
+        cpu = cpu_percent()                            # measured outside the lock (3 s)
+        with edit() as jobs:
+            byname = {}
+            for j in jobs: byname[j['name']] = j       # the latest of a name
+            now = time.time()
+
+            # 1. reap: the runner's own children, then every other 'running' job whose process is gone
+            for name, p in list(procs.items()):
+                rc = p.poll()
+                if rc is None: continue
+                j = byname[name]
+                finish(j, 'done' if rc == 0 else 'failed', '' if rc == 0 else f'exit {rc}: ' + last_log_line(name), rc)
+                if rc == 0: say(f'{name} done (0)')
+                logs.pop(name).close(); watch.pop(name, None); del procs[name]
+            for j in jobs:
+                if j['state'] != 'running' or j['name'] in procs or byname.get(j['name']) is not j: continue
+                if j.get('pid') and alive(j['pid'], j.get('pid_ctime')): continue     # adopted: watched by pid only
+                finish(j, 'failed', 'process died (its runner stopped or the job was killed); exit status unknown')
+                say(f'{j["name"]} reaped: its process {j.get("pid")} is gone')
+
+            # 2. watchdog: a runner-started job whose tree is idle too long, or ran too long, is killed
+            for name, p in list(procs.items()):
+                j = byname[name]
+                pids, cpu_s, io = tree_usage(p.pid)
+                w = watch.setdefault(name, dict(t=now, cpu=cpu_s, io=io, pids=set(pids), idle=now, acc=0.0, t0=now))
+                dt = max(0.001, now - w['t'])
+                if cpu_s > w['cpu']: w['acc'] += cpu_s - w['cpu']
+                progress = (set(pids) != w['pids'] or cpu_s < w['cpu'] or (cpu_s - w['cpu']) > 0.02 * dt or abs(io - w['io']) > 65536)
+                w.update(t=now, cpu=cpu_s, io=io, pids=set(pids))
+                if progress: w['idle'] = now
+                j['cores'] = round(w['acc'] / max(1.0, now - w['t0']), 2)
+                limit = j.get('idle_timeout'); limit = DEFAULT_IDLE if limit is None else limit
+                why = None
+                if limit and now - w['idle'] > limit * 60:
+                    why = f'hung: no CPU or I/O in its process tree for {limit:g} min (--idle-timeout); killed'
+                elif j.get('max_time') and now - w['t0'] > j['max_time'] * 60:
+                    why = f'ran past --max-time {j["max_time"]:g} min; killed'
+                if why:
+                    kill_tree(p.pid)
+                    try: p.wait(timeout=20)
+                    except subprocess.TimeoutExpired: pass
+                    logs[name].write(f'\n# jobq {time.strftime("%H:%M:%S")}: {why}\n'.encode()); logs[name].flush()
+                    finish(j, 'failed', why, -9)
+                    logs.pop(name).close(); watch.pop(name, None); del procs[name]
+
+            # 3. drop --if-ok jobs whose predecessor failed or was dropped (a chain drops all the way down), with the reason
+            changed = True
+            while changed:
+                changed = False
+                for j in jobs:
+                    if j['state'] != 'queued' or not j['if_ok']: continue
+                    bad = next((x for x in j['after'] if byname.get(x, {}).get('state') in ('failed', 'dropped')), None)
+                    if bad:
+                        b = byname[bad]
+                        j['state'] = 'dropped'; j['ended'] = time.strftime('%H:%M:%S')
+                        why = b.get('note', '')
+                        j['note'] = (f'dropped: {bad} {b["state"]}' + (f' ({why})' if why else '')) if b['state'] == 'failed' else why
+                        say(f'{j["name"]} {j["note"]}'); changed = True
+
+            # 4. start what is ready and fits
+            running = [j for j in jobs if j['state'] == 'running' and byname.get(j['name']) is j]
+            queued = [j for j in jobs if j['state'] == 'queued']
+            if not running and not queued:
+                say('queue empty'); return
+            used = sum(j['slots'] for j in running)
+            ready = [j for j in queued
+                     if all(byname.get(x, {}).get('state') in ('done', 'failed', 'dropped') or x not in byname for x in j['after'])
+                     and not any(alive(pid) for pid in j.get('after_pid', []))]
+            for j in ready:
+                # a job that doesn't fit the slots left lets a smaller one behind it start (9 Nov 2026: a 7-slot test
+                # waiting for slots held back a 2-slot rebuild for half an hour); the load target still stops the queue
+                if used + j['slots'] > a.budget: continue
+                # the load target: the job's own expected share (its weight in cores of this machine's), not a share
+                # derived from the running slots (24 Nov 2026, O71: three 1-core emulators at 57% made a 6-core build
+                # look like 7 x 19%)
+                est = 100.0 * weight_of(j) / ncpu
+                if running and cpu + est > a.target: break
+                root = j.get('tools') or ROOT
+                commit, main, behind = tool_stamp(root)
+                lf = open(os.path.join(Q, j['name'] + '.log'), 'wb')
+                lf.write((f'# jobq {time.strftime("%H:%M:%S")}: tools {root} at {commit} (main {main}'
+                          + (f', main is {behind} commits ahead' if behind else '') + ')\n').encode()); lf.flush()
+                p = subprocess.Popen(j['cmd'], cwd=root, env=env, stdout=lf, stderr=subprocess.STDOUT)
+                procs[j['name']] = p; logs[j['name']] = lf
+                j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S'); j['pid'] = p.pid
+                j['pid_ctime'] = proc_ctime(p.pid)
+                j['tool_commit'], j['main_commit'], j['tool_behind'] = commit, main, behind
+                j.pop('note', None); j.pop('ended', None); j.pop('rc', None)
+                running.append(j); used += j['slots']; cpu += est
+                say(f'start {j["name"]} ({j["slots"]} slots, {used}/{a.budget} used, cpu ~{cpu:.0f}%, tools {commit}'
+                    + (f', {behind} behind main' if behind else '') + ')')
         time.sleep(10)
 
 
 def status():
     for j in load():
         print(f'{j["state"]:8s} {j["name"]:24s} {j["slots"]} slots  after {",".join(j["after"]) or "-":20s} '
-              f'{j.get("started", "")} {j.get("ended", "")}')
+              f'{j.get("started", "")} {j.get("ended", "")}' + (f'  [{j["note"]}]' if j.get('note') else '')
+              + (f'  tools {j["tool_commit"]}' + (f' (-{j["tool_behind"]})' if j.get('tool_behind') else '') if j.get('tool_commit') else ''))
 
 
 def main():
@@ -169,6 +450,13 @@ def main():
     p = sub.add_parser('add'); p.add_argument('name'); p.add_argument('--slots', type=int, default=1)
     p.add_argument('--after'); p.add_argument('--if-ok', action='store_true')
     p.add_argument('--after-pid', help='PID[,PID]: processes started outside the queue to wait for')
+    p.add_argument('--weight', type=float, help='cores the job uses (default: its slots; slots - 1 from 7)')
+    p.add_argument('--idle-timeout', type=float, help='minutes without CPU or I/O in the process tree before the job is killed as hung (default 20, 0 = off)')
+    p.add_argument('--max-time', type=float, help='minutes of run time after which the job is killed')
+    p.add_argument('--tools', help='run from this copy of the repository (a frozen copy of the tools), not the runner\'s')
+    p.add_argument('--boot-check', metavar='IMAGE.cue', help='queue a boot check of the image first; run only if it passes')
+    p.add_argument('--boot-frames', type=int, default=BOOT_FRAMES)
+    p.add_argument('--boot-args', help='more boot_check.py options, e.g. "--cart none --scene 2"')
     p = sub.add_parser('run'); p.add_argument('--budget', type=int, default=13); p.add_argument('--target', type=float, default=80)
     sub.add_parser('status')
     a = ap.parse_args(argv)

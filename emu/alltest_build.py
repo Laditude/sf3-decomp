@@ -68,6 +68,12 @@ def main():
     rc = job.run(cmd, cwd=app_paths.REPO)
     ok = rc == 0 and os.path.isfile(prefix + '.cue')
     print('RC', rc, ok)
+    if ok and '--own-start' in sys.argv:          # the boot check first (25 Nov 2026): 3,600 frames, about a minute, before the
+        sys.path.insert(0, os.path.join(app_paths.REPO, 'tools', 'builder'))     # 40,000-frame own start and the sweeps behind it
+        import boot_check
+        bc = boot_check.check(prefix + '.cue', frames=3600, cart='4mb')
+        print('boot check: ' + ('PASS ' if bc['passed'] else 'FAIL ') + bc['message'], flush=True)
+        if not bc['passed']: sys.exit('boot check FAILED: ' + bc['message'])
     if ok and '--own-start' in sys.argv:          # the image's own start state for alldrive --request (emu/own_start.py)
         st = os.path.join(out, 'start')
         r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'own_start.py'), prefix + '.cue', st],
