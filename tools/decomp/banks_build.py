@@ -163,7 +163,9 @@ ALL = os.environ.get('BANKS_ALL') == '1'
 # transitions, the story flags the scenarios share as each bank file's shared list, S3's bank file with S3's first entry
 # (its game-state bytes and new game) and the portal that starts the cut; -DBANK_SYNC=1 in every stage's flags (the
 # layer's switch code, X002's new game following the Campaign select's Synchronology entry, which the overlay opens).
-# Until the builder's catalog item (chronological-cut) is built, the environment turns it on
+# The builder passes it with `--sync` (the plan has the catalog item chronological-cut on) or `--no-sync` (25 Nov 2026:
+# main() sets SYNC and the environment of its child processes from it, so a stray BANKS_SYNC in the caller's environment
+# does nothing there); the tests (emu/sync_*.py) still set BANKS_SYNC=1 before they import this module
 SYNC = ALL and os.environ.get('BANKS_SYNC') == '1'
 SYNC_TABLE = os.path.join(ROOT, 'data', 'sync', 'phase1_switches.json')
 ALL_SCENARIOS = ('S1', 'S2')
@@ -2708,7 +2710,14 @@ def main():
                     '--options is the old name)')
     ap.add_argument('--scenario', default='S1', choices=sorted(SCENARIOS),
                     help='layer, banks, image: the scenario the Complete image carries (default S1)')
+    ap.add_argument('--sync', dest='sync', action='store_true', default=None,
+                    help='the all-in-one with the Synchronology (phase 1; -DBANK_SYNC=1; the builder: chronological-cut on)')
+    ap.add_argument('--no-sync', dest='sync', action='store_false', help='the all-in-one without it (overrides BANKS_SYNC)')
     a = ap.parse_args()
+    if a.sync is not None:                       # (explicit: the environment's BANKS_SYNC is replaced for this run's children too)
+        global SYNC
+        SYNC = ALL and a.sync
+        os.environ['BANKS_SYNC'] = '1' if a.sync else '0'
     if a.step != 'ref' and a.scenario in ('S1', 'S2'):
         sys.path.insert(0, os.path.join(ROOT, 'tools'))
         import cachestamp                   # a build on the dev's Work folder: its port and tables must be as new as the tools

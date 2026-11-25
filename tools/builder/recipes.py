@@ -1012,7 +1012,8 @@ def banks_run(job, plan, ctx):
     if info_.get('cart'): job.say(wording.t('msg.build.banks.needs_cart'))
     sd = os.path.join(banks, 'new_opt', scen)                       # (as the S3 recipe's record: {disc: [names]})
     plan['rebuilt_scenes'] = {scen: sorted(f[:-4] for f in os.listdir(sd) if f.startswith('X1') and f.endswith('.BIN'))}
-    write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')))
+    write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')),
+                 built={'campaign_select': True, 'synchronology': sync, 'scenarios': ['S3'] + list(ALL_SCENARIOS)})
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t), 'needs_cart': bool(info_.get('cart'))}
     job.say(wording.t('msg.build.banks.done', minutes=round((time.time() - t) / 60), name=os.path.basename(prefix)), 'ok')
 
@@ -1025,6 +1026,7 @@ def banks_run(job, plan, ctx):
 # The work folder made from the player's discs holds both scenarios' ports (workdisc 'ALL').
 
 ALL_SCENARIOS = ('S1', 'S2')
+SYNC_ITEM = 'chronological-cut'      # the catalog item (Core > Campaigns, "Synchronology"): the all-in-one gets banks_build's --sync
 
 
 def definitive_ready(plan):
@@ -1074,6 +1076,7 @@ def definitive_run(job, plan, ctx):
            'BANKS_TMP': tmp, 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp,
            'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis')}
     switches = list(plan.get('switches') or [])
+    sync = SYNC_ITEM in (plan.get('on') or [])      # (25 Nov 2026) the Synchronology's phase 1: banks_build --sync, in every flags file
     tool = [sys.executable, '-I', app_paths.repo_path(*BANKS_TOOL)]
     d = ctx['discs']
     job.say(wording.t('msg.build.all.building', output_name=plan['output_name'], s3=d['S3'].get('game'),
@@ -1090,7 +1093,8 @@ def definitive_run(job, plan, ctx):
             if on_line: on_line(ln)
         e = dict(env, **(extra or {}))
         if every: e['BANKS_ALL'] = '1'
-        rc = job.run(tool + args + ['--scenario', scen, '--switches', ','.join(switches)], cwd=app_paths.REPO, env=e, on_line=ol)
+        rc = job.run(tool + args + ['--scenario', scen, '--switches', ','.join(switches), '--sync' if sync else '--no-sync'],
+                     cwd=app_paths.REPO, env=e, on_line=ol)
         return rc, seen
 
     def fail(doing, scen='S1'):
@@ -1101,7 +1105,7 @@ def definitive_run(job, plan, ctx):
     # the S1 layer first (the map every layer's entry points are checked against), then the disc's own
     job.say(wording.t('msg.build.all.layer'))
     if step(['layer'], every=False)[0] or step(['layer'])[0]: fail('layer')
-    keys = {s: _banks_keys(copy, s, banks, switches, fw) for s in ALL_SCENARIOS}
+    keys = {s: _banks_keys(copy, s, banks, switches + (['@sync'] if sync else []), fw) for s in ALL_SCENARIOS}
     lmap = os.path.join(banks, 'layer', 'ALL', 'banks_map.h')       # (each scenario's scene files name the disc's layer)
     for s in ALL_SCENARIOS:
         keys[s][s] = _sha(keys[s][s], 'all-in-one', open(lmap, 'rb').read())
@@ -1208,7 +1212,7 @@ def info(name):
     return r['info']() if r and 'info' in r else []
 
 
-def write_record(prefix, plan, ctx, needs_cart=None):
+def write_record(prefix, plan, ctx, needs_cart=None, built=None):
     """the image's build record (<prefix>.sf3sync.json). NEEDS_CART (the Definitive Standalone S1 / S2 recipe, 16 Nov
     2026): whether the image needs the 4 MB RAM cartridge (GFS's directory table on it); boot_check.py's default"""
     cat = ctx['catalog']
@@ -1222,6 +1226,7 @@ def write_record(prefix, plan, ctx, needs_cart=None):
            'discs': {s: {k: d.get(k) for k in ('product', 'version', 'title', 'translated', 'translation_version')}
                      for s, d in ctx['discs'].items() if s in [x['slot'] for x in plan['discs']]}}
     if needs_cart is not None: rec['needs_cart'] = needs_cart
+    if built: rec['image_has'] = built       # (25 Nov 2026) what the build itself made: build_contents.py checks the catalog plan against it
     with open(prefix + RECORD_EXT, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(rec, f, indent=1)
 
