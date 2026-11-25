@@ -30,7 +30,10 @@ KINDS = {
     # and the scene-file analysis that reads the originals (scenes.py)
     'port': dict(roots=['tools/port/port_for_banks.py', 'tools/port/extract.py', 'tools/port/xlate.py', 'tools/port/s1layout.py',
                         'tools/port/retarget.py', 'tools/port/port_scenes.py', 'tools/data/map_check.py',
-                        'tools/data/sprite_check.py', 'tools/decomp/scenes.py'], extra=[]),
+                        'tools/data/sprite_check.py', 'tools/decomp/scenes.py'], extra=[],
+             # scenes.py imports hybrid.py for its compile step only (the port is made from the scene analysis, never compiled):
+             # an edit of the compiler driver (the build cache, 25 Nov 2026) must not make every port stale
+             skip=['tools/decomp/hybrid.py']),
     'data': dict(roots=['tools/data/extract.py'], extra=['data/overrides', 'data/registry', 'data/pd_standalone']),
 }
 SEARCH = ['tools', 'emu']
@@ -92,7 +95,7 @@ def closure(roots):
 
 def generating(kind):
     k = KINDS[kind]
-    return closure(k['roots']) + list(k['extra'])
+    return [f for f in closure(k['roots']) if f not in k.get('skip', ())] + list(k['extra'])
 
 
 def files_sha(kind):

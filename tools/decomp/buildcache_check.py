@@ -76,6 +76,7 @@ def main():
             env = dict(os.environ, SF3_WORK=work, SCENES_OUT=out, SCENES_PACK='1', SF3_BUILD_JOBS=a.jobs,
                        SF3_BUILD_CACHE='off' if mode == 'off' else cache, SF3_BUILD_CACHE_LOG=os.path.join(base, 'cache.log'))
             env.pop('SF3_BUILD_FRESH', None)
+            env['SF3_ALLOW_STALE'] = '1'                      # (the folders' stamps are not what is tested)
             rc, t1 = run(['tools/decomp/scenes.py', *(['--disc', disc] if disc != 'S3' else []), 'build', *files], env,
                          os.path.join(out, 'build.log'))
             # relink.py: the first files of the sample that link normally (fully C), as relink.fully_c finds them
@@ -84,7 +85,8 @@ def main():
             rc2, t2 = run(['-c', code, disc, str(a.relinks), *rl], env, os.path.join(out, 'relink.log'))
             res[mode] = (rc, rc2, t1, t2, digest(out, out))
             print(f'{disc} {mode:4s}: {len(files)} files built in {t1:.0f} s (exit {rc}), {a.relinks} relinks in {t2:.0f} s (exit {rc2})', flush=True)
-        same = res['off'][4] == res['cold'][4] == res['warm'][4] and res['off'][0] == res['cold'][0] == res['warm'][0]
+        same = (res['off'][4] == res['cold'][4] == res['warm'][4] and res['off'][0] == res['cold'][0] == res['warm'][0] == 0
+                and res['off'][1] == res['cold'][1] == res['warm'][1] == 0 and len(res['off'][4]) > 2 * len(files))
         n = len(res['off'][4])
         diff = [k for k in set(res['off'][4]) | set(res['cold'][4]) | set(res['warm'][4])
                 if not res['off'][4].get(k) == res['cold'][4].get(k) == res['warm'][4].get(k)]
