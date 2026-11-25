@@ -143,7 +143,7 @@ is **planned** for now: you can choose it, plan with it and see its limits, but 
 | Template | What it is | Status |
 |---|---|---|
 | **Definitive Standalone**: Definitive Standalone: Scenario One, Two, Three and Premium Disc (formerly the Complete editions) | that scenario alone, as a standalone disc on the rebuilt Scenario 3 engine: **the same experience as that scenario's campaign on the Definitive disc** (the user, 16 Nov 2026), with the same fixes and quality-of-life changes on by default (you can change them), the same Extensions (Scenario One and Two: the Extended specials list, with the Definitive's numbers for Flame Prison and Demon Call, and the extended item list) and only the items that suit that scenario. The builder derives this from the Definitive (see "What a standalone has" below), so the two can't drift apart. It boots to the scenario's own title (not yet in the builds: Scenario One and Two still start from Scenario 3's title, Gabriel's room and file menu, with the opening film you chose; their own title is built for testing (`BANKS_OWN_TITLE=1`): Scenario 1's file menu after it stopped on a module loaded at the wrong address, fixed 22 Nov (proved in the emulator, not yet on a rebuilt image), and Scenario 2's dialogue windows are still drawn wrong, so the default stays: `SCENARIO_BANKS.md` 13.3), plays start to finish, ends with the COMPLETE save and the closing lines, and goes back to its own title (Definitive Standalone: Scenario Two ends there: Scenario 3 isn't on the disc). It uses Scenario 3's save layout and the 60 characters of the unified table, so it runs on a Saturn **without** the 4 MB cartridge | planned (Scenario One and Two: the builder's recipe runs from the command line for now, see "How a Definitive Standalone S1 or S2 build works" below) |
-| **Definitive**: Definitive Edition | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. Play goes 1 > 2 > 3 > Premium Disc (start at 1, 2 or 3), or **Synchronology** (formerly the chronological cut), which is always included (locked on). Start game on the opening menu opens the **campaign select**: Scenario 1, 2, 3, Gaiden Scenarios, Challenge Battles (the Premium Disc's battles), Options and Extras (22 Nov 2026, first version built, `OPT_CAMPAIGN_SELECT`, `docs/SCENARIO_BANKS.md` 13.13: the title loads the list from a small file of its own; the entries whose content isn't built yet, and the scenarios not on the disc, are shown in grey and say so in the info window; Scenario 3 starts S3's Gabriel's room and new game; since 23 Nov 2026 Scenario 1 and 2 start theirs on the all-in-one image, below). After the COMPLETE save at the end of Scenario 1 or 2, Gabriel asks "You must be weary... but the journey is not over. Will you continue?": Yes goes straight into the next scenario, No to the next scenario's title. At the end of Scenario 3 he asks "Will you return to the Holy Land? There is still much to see." (back to Remotest for the bonus battles). Extras (character mods, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or an external backup cartridge, or go past it | **can be built** (23 Nov 2026) with Scenarios 1, 2 and 3: see **How the Definitive (all-in-one) build works**; the Premium Disc's content, the Synchronology, Challenge Battles and the Gaidens are not on it yet |
+| **Definitive**: Definitive Edition | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. Play goes 1 > 2 > 3 > Premium Disc (start at 1, 2 or 3), or **Synchronology** (formerly the chronological cut), which is always included (locked on). Start game on the opening menu opens the **campaign select**: Scenario 1, 2, 3, Gaiden Scenarios, Challenge Battles (the Premium Disc's battles), Options and Extras (22 Nov 2026, first version built, `OPT_CAMPAIGN_SELECT`, `docs/SCENARIO_BANKS.md` 13.13: the title loads the list from a small file of its own; the entries whose content isn't built yet, and the scenarios not on the disc, are shown in grey and say so in the info window; Scenario 3 starts S3's Gabriel's room and new game; since 23 Nov 2026 Scenario 1 and 2 start theirs on the all-in-one image, below). After the COMPLETE save at the end of Scenario 1 or 2, Gabriel asks "You must be weary... but the journey is not over. Will you continue?": Yes goes straight into the next scenario, No to the next scenario's title. At the end of Scenario 3 he asks "Will you return to the Holy Land? There is still much to see." (back to Remotest for the bonus battles). Extras (character mods, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or an external backup cartridge, or go past it | **can be built** (23 Nov 2026) with Scenarios 1, 2 and 3: see **How the Definitive (all-in-one) build works**; the Premium Disc's content, Challenge Battles and the Gaidens are not on it yet; the Synchronology is built in its first phase (25 Nov 2026, below) |
 | **Enhanced** | for emulators: Definitive with the limits pushed (it starts with widescreen on; character mods may take the cast up to the engine's 126). Synchronology is always included | planned |
 | **Gaidens** | four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. Need Scenarios 1-3; English only. In the tree: Gaidens. Chapters are chosen per Gaiden; individual battles can be left out | planned |
 | **Base** (Scenario 3), developer only | the original Scenario 3 rebuilt from the project's source code with every change off, which plays like the original disc. Mods can't be added to it; choose another template for those | **can be built** in the Build tab (for now from the English translation's Scenario 3 image; building from the raw original discs comes later) |
@@ -260,8 +260,13 @@ all the code your choices add, so the build stopped. Turn off ... and build agai
 ### How the Definitive (all-in-one) build works
 
 The Definitive template has the builder's recipe since 23 Nov 2026: Scenarios 1, 2 and 3 on one disc, on the rebuilt
-Scenario 3 engine, without the 4 MB cartridge. The Premium Disc's content, the Synchronology, Challenge Battles and the
-Gaidens are not on it yet: the Campaign select shows them greyed out ("isn't built yet"). From the command line:
+Scenario 3 engine, without the 4 MB cartridge. The Premium Disc's content, Challenge Battles and the Gaidens are not on
+it yet: the Campaign select shows them greyed out ("isn't built yet"). **The Synchronology** (25 Nov 2026) is built in its
+first phase when the plan has it on, which it is in the Definitive (Core, locked): the builder passes `banks_build.py
+--sync` and every stage is compiled with `-DBANK_SYNC=1`; the story then switches between the scenarios where a scene or a
+battle ends (each switch like a Continue of that save), and the Campaign select's top entry starts it. Line cuts inside
+scenes are phase 2 and not built. A build without it (`--disable chronological-cut` in a development build) gets
+`--no-sync` and no `BANK_SYNC`. From the command line:
 
     python -I tools/builder/build.py definitive [--disc S3=IMAGE.cue ...] [--out FOLDER] [--force]
 
@@ -270,7 +275,7 @@ scenarios' files added). The first build with your discs makes both scenarios' c
 work folder (the same steps as a Standalone's, for Scenario 1 and for Scenario 2).
 
 **What you get.** Power on: the films (one of the three openings, picked at random), Scenario 3's title. Start goes
-to Gabriel's room, where the **Campaign select** opens: Synchronology (grey), Scenario 1, 2 and 3, Gaiden Chapters,
+to Gabriel's room, where the **Campaign select** opens: Synchronology (open when the plan has it, which it is by default), Scenario 1, 2 and 3, Gaiden Chapters,
 Challenge Battles, Options and Extras (grey). Choose a scenario, and that scenario's own Gabriel scene follows (Scenario
 3: the room goes on; Scenario 1 and 2: their own room and file menu, as on their discs): Continue lists that scenario's
 saves; Begin and the name entry start a new game, then that scenario's own opening: Scenario 1's in Synbios's
@@ -529,3 +534,12 @@ and robot characters aren't offered yet.
   Normal play can't reach them, and they aren't tested; some crash, as they do on the original discs.
 - The memory and save figures for characters and the merged campaigns are estimates until those designs are
   built (the campaign part of the save is still a guess).
+
+### CONTENTS.txt reads the image (25 Nov 2026)
+
+`python -I tools/builder/build_contents.py IMAGE` writes the list of every catalog item, in or off, beside the image. The
+Campaign select, the Synchronology and the Scenario 1 and 2 campaigns are not read from the catalog's labels: the build
+record (`image_has`), the image step's report (`build_work/.../banks/images/*/image.txt`: the Campaign select's overlay file
+and the scenarios' directories) and the build's `flags.txt` files (`-DBANK_SYNC=1`) say what the image has, and a line
+`WARNING: ... the plan had it on, the image lacks it` (or the other way round) opens the file when the plan and the image
+disagree.
