@@ -345,3 +345,29 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   trap) and `run` is refused. emu/paths.py WORK is unchanged on purpose (worktree tools reading the developer's Work by accident would
   be worse than a missing folder: fromdisc_proof's deny trace relies on it).
 
+
+## 25 Nov 2026: the relayout merged (O17)
+
+- **Rebase onto O73 (relink_modules.py):** the two features meet in `relink()` and stay independent. X003's items'-text hole is
+  appended to `islands` before any layout, so `decide_jumps` (its `stop` for a pin's jump), `layout` / `layout_fit` /
+  `layout_backfill` and the jump pins' overlap check all treat it as fixed bytes; the region is nop-filled with the hole
+  included, the word pass skips it (`outside` leaves out islands named `hole`), and the all-nops check runs after the jumps are
+  written. O73's relaxed first-layout fallback calls the relayout's `arrange()`, so the jumps are decided again for the measured
+  sizes. The manifest entry carries both `hole` (islands without it) and `jumps`. `free` subtracts islands (the hole too) and the
+  jumps' bytes, as `codespace.measure_relinked` expects (`used = hi - lo - free - hole`). The relayout's own O73 row (open, "32
+  over") was dropped for main's fixed one; tools/nightly.py's docstring keeps both the `branches` and the relayout's `ident` rows.
+- **X1BTL313 (S3):** the C called its own library function (lib_scnpipe's `sc_boro_060616B4`, at 0x0606094C in this file) through
+  `CALLF(0x0606094C, ...)`. relink.py refuses a file whose C names code by number, so banks_build `new S3` kept the packed build
+  (0x0605E254 and 0x0605E7A4 kept original) and only the all-in-one carried it (the S3 path takes the project's 22 Nov build,
+  which puts them in its cartridge overflow; the Standalones don't carry the file). `FN(0x0606094C)` is the project's form for
+  this (sf3.h: a number in a packed build, a symbol under FN_LINKED): the packed build is byte-identical, the relinked one fits
+  (14,444 of 15,844 bytes). S2's X1STAMP2 has the same kind of number (0x0605EA98) but its packed build keeps nothing.
+- **Counting kept functions on a disc:** `Work/tmp/relayout/scripts/disc_kept.py TRACK1.bin FOLDER...` hashes every file on the
+  image against the packed builds (`*.BIN` with a `.BIN.txt` report) in the folders given and sums their "kept original (no
+  place)" lines; give it the image's build_work and Work/decomp_build/<D>/scenes.
+- **Testing a grown S2 file before load:** `decomp_image.py --disc S2 --test` replaces every file of the S2 originals' index on
+  unified131; since cache-2 regenerated the index (25 Nov) it names S2's X1OPMOV `_2S01FC.BIN`, which unified131 lacks, and the
+  image step stops ("not on the base disc": that, not X1BTL209, stopped the relayout's first try). `--original` with every other
+  name builds unified131 with only the file under test replaced (X1BTL209 is `_2S01A2.BIN` there, byte-identical to the original).
+- **ident after the merge:** the switch-off packed modules equal the baseline but 1ST.BIN (main's 308d448e, not accepted since);
+  the 35 `engine/` hashes are new. Both wait for `nightly.py accept` (the user's or the nightly's call).
