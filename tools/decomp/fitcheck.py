@@ -97,7 +97,9 @@ def ident(modules, results, target):
         results.append(('ident', (True, ['no baseline (Work/nightly/baseline/ident.json): nothing compared'])))
         return
     h, base = hashes(modules), json.load(open(bp))
-    diff = sorted(f for f in set(h) | set(base) if h.get(f) != base.get(f))
+    # the baseline also holds the relinked engine's hashes (engine/..., written by the nightly's ident step since the
+    # relayout, 25 Nov); fitcheck builds only the packed modules, so it compares those
+    diff = sorted(f for f in set(h) | {k for k in base if not k.startswith('engine/')} if h.get(f) != base.get(f))
     results.append(('ident', (not diff, [f'{len(h)} switches-off packed modules equal the nightly baseline' if not diff else
                                          f'{len(diff)} of {len(h)} differ from the baseline: ' + ', '.join(diff[:12])])))
 
