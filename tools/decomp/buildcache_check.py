@@ -60,7 +60,9 @@ def main():
     ap.add_argument('--keep', action='store_true')
     a = ap.parse_args()
     sys.path.insert(0, HERE)
-    work = os.environ.get('SF3_WORK') or os.path.normpath(os.path.join(ROOT, '..', '..', 'Work'))
+    import buildcache
+    work = buildcache._work()
+    if not work: sys.exit('no Work folder (SF3_WORK)')
     base = tempfile.mkdtemp(prefix='bccheck_', dir=os.path.join(work, 'tmp') if os.path.isdir(os.path.join(work, 'tmp')) else None)
     cache = os.path.join(base, 'cache')
     bad = 0
