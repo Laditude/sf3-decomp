@@ -512,7 +512,14 @@ ORIG(0x0602B374) s32 x002_load(u8 *buf)
     s1st_clear_words(0x060312A0, 0xA50);
     r = x002_save_data(buf, 0);
     GS[0xFD] = (*(u32 *)(MEM32(0x06004F10) + 16) & 0x200) ? 0 : 1;
+#if BANK_SYNC && OPT_SAVE_UNIFIED
+    /* (the Synchronology's save, 25 Nov 2026) the layer handed its own campaign: a Continue of the cut's file has put
+     * the file's campaign block there (save_unified.h su_camp, in su_load before this), which the layer then keeps;
+     * every other load marked it unread (version 0), so the bank is the version word's as below */
+    if (OPT_SCENARIO_BANKS && BANK_LAYER_READY) bank_after_load((const BankCampaign *)BANKSYM_bank_campaign, *(u32 *)GS);
+#else
     if (OPT_SCENARIO_BANKS && BANK_LAYER_READY) bank_after_load(0, *(u32 *)GS);   /* the bank by the version word */
+#endif
     return r;
 }
 

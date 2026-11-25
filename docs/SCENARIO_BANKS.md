@@ -160,7 +160,11 @@ S2, so under a second with the bank file.
   - the four stores and the force-to-store bindings.
 - The game-state bytes +0x100..+0x103 stay where the engine reads them; the layer swaps them on a switch.
 - **In the save:** the struct is the save's campaign block (`SAVE_FORMAT.md` §3.3; its estimate there was 1,600
-  bytes). X002's save and load call `bank_before_save()` and `bank_after_load()`. Loading then:
+  bytes). X002's save and load call `bank_before_save()` and `bank_after_load()`. *(25 Nov 2026, as built: with `BANK_SYNC` and
+  `OPT_SAVE_UNIFIED` the unified save writes the struct as its block id 2 on every save and puts a cut's block back into
+  `bank_campaign` before X002's load, which then hands the layer its own campaign (`SAVE_FORMAT.md` 11.1.4); the layer's
+  code is unchanged and `bank_before_save` stays uncalled: the live gold and depot are in the file, and the live store's
+  slot is written over before any read.)* Loading then:
   - reads the bank's resident part and directory;
   - sets X002's scene-table pointer;
   - marks the area unknown;

@@ -357,6 +357,18 @@ ORIG(0x060C2DF4) void su_cont(u8 *buf, s32 op)
 }
 #endif
 
+#ifdef SU_SYNC
+/* (the Synchronology's save, 25 Nov 2026, playtest P14 / P15) the campaign block: only in the relinked all-in-one built
+ * with the Synchronology (BANK_SYNC), so laid out by the relink; its mark in pcm_feed_a's dead tail where sg_apply was
+ * (0x060C15A8, 156 bytes: its C 176 outgrew them) */
+HELPER(0x060C15A8)
+__attribute__((noinline, noclone))
+ORIG(0x060C15A8) void su_camp(u8 *buf, s32 op)
+{
+    su_camp_body(buf, op);
+}
+#endif
+
 /* (stage h) in pcm_cd_send_pos's dead tail (0x060C600C: its C 244 of 500 bytes) */
 HELPER(0x060C6104)
 __attribute__((noinline, noclone))

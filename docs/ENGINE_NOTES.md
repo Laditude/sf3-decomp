@@ -3447,6 +3447,22 @@ and completed records" above.
   export 14, the boot's room check), so a Standalone S1 listed S3's files after a power cycle and began a new game (traced
   on the unified S1 image: digit 3, files 0; with +0 written 0xF310 at the bank's title the record loads). With
   `SAVE_UNIFIED` the layer's `bank_reset` writes the boot bank's own word (`BANK_BOOT_WORD`, `banks_build.py layer`).
+- **The game state's word in the Synchronology (25 Nov 2026, playtest P14 / P15).** The cut's first new game (S3's bank
+  file's portal 0x1F4 into S2's 46.1, `bank_new_game` with `other` 1) writes S2's word 0xF321; each later first entry
+  (`BANK_TR_NEW_GAME`, the keep path) puts the game state's first 0x120 bytes back after X033, so the word stays 0xF321 in
+  S1's and S3's banks too, and nothing in a switch writes it. X032 takes its scenario digit (file name, list, sizes) and X002's
+  load its bank (`bank_after_load` with no campaign block: 0xF31x S1, 0xF32x S2, else S3) from that word: a save as Synbios
+  in S1's Saraband church was SF3DEF2_01 "Scen. 2", and its load ran S1's game state on S2's table at S1's row 44 (S2's row
+  44 is X1BTL237, the Trials' end: Medion's sprite, "Synbios" from leader byte 0). Built: the cut's saves carry the active
+  scenario's word and the layer's campaign block, SF3SYNC_nn (`SAVE_FORMAT.md` 11.1.4). The live word is still the first
+  new game's between saves; only X032 and X002's load read it.
+- **The file menu's details row (X032 `x032_fm_detail` 0x0608B948; 25 Nov 2026).** The original draws the leader's class
+  (message 0x19F + class) at x 12, "Lv" (the ASCII string at 0x0608B920) at 72, the level (X003's number, two digits) at 88,
+  message 0x2D ("Scen." in the translation, 31 pixels) at 0x8A and the digit string ("1" / "2" / "3" at 0x0608B930-38) at
+  0xBA, all on row -2; COMPLETE (0x0608B924) at (0x80, 13). The window's text runs to about x 196 (S3's scene name is
+  right-aligned at 0xC4). The translated class names are up to 93 pixels wide in every bank's font (14 characters, Sacred
+  Dragon), so with "Lv" at 72 any name over 60 pixels (Swordsman, 70) runs under it. The three branches (S1's, S2's, S3's
+  word) draw the row alike.
 - **The item counts of S1 and S2 (23 Nov 2026).** The depot (+0x3AC of a save) and the deals (+0x4AC) of S1 and S2
   hold a byte per item id 0-255 (counts up to 99; their item rows have no rare flag 0x80); S3's hold a nibble per id
   (items 0-299 in bytes 0-149) and a byte from 150 for its 22 rare items (0x54-0x67, 0xF3, 0x11E: `x002_rare_init`). The

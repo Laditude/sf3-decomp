@@ -106,7 +106,24 @@
 #define SU_CONT_REC     0
 #define SU_CONT_BLOCK   0
 #endif
-#define SU_BLOCK_BYTES  ((SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0) + SU_CONT_BLOCK)
+/* the campaign block (the Synchronology, BANK_SYNC; SAVE_FORMAT.md 11.1, the user's naming of 24 Nov 2026, round 31: its
+ * games are SF3SYNC_nn): the scenario layer's campaign (banks.h BankCampaign: the active bank and the mode, the banks
+ * entered, each inactive bank's game-state bytes, resume point and story flags, the switches done, the stores) as a block
+ * {SU_BLK_CAMP, version 1, u16 its bytes} after the others, on every save of the build (every save of one build is one
+ * size), read back on a Continue only when it is the cut's (su_camp). Its bytes in the file are the layer's, so a build
+ * with another BankCampaign (OPT_BANK_BATTLES) reads no block of another size */
+#define SU_BLK_CAMP     2
+#if BANK_SYNC && OPT_SCENARIO_BANKS
+#define SU_CAMP_BYTES   sizeof(BankCampaign)
+#define SU_CAMP_BLOCK   (4 + SU_CAMP_BYTES)
+#define SU_CAMP         ((u8 *)BANKSYM_bank_campaign)   /* +0 version, +1 the active bank, +2 the mode */
+#define SU_SYNC         5                               /* the Synchronology's games as X032's scenario: SF3SYNC_nn */
+#define SU_CUT          (BANK_LAYER_READY && SU_CAMP[2] == BANK_MODE_CUT)   /* the game is the cut's */
+#else
+#define SU_CAMP_BYTES   0
+#define SU_CAMP_BLOCK   0
+#endif
+#define SU_BLOCK_BYTES  ((SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0) + SU_CONT_BLOCK + SU_CAMP_BLOCK)
 #define SU_BYTES        (SU_BLOCKS_AT + SU_BLOCK_BYTES) /* the file: 18,876 bytes */
 #define SU_BLOCKS       ((SU_BYTES + 30 + 57) / 58)     /* internal memory's blocks for it: a 30-byte entry, 2 bytes a
                                                            block in its list, 58 of each 64 (S3's 24,344: 421) */
@@ -172,6 +189,7 @@ void su_slot(u8 *sys, s32 n);
 void su_place(u8 *buf);
 void su_place_out(u32 w, const u8 *t);
 void su_cont(u8 *buf, s32 op);
+void su_camp(u8 *buf, s32 op);
 #else                                                   /* X032: by address */
 #define su_save         CALLF(SU_AT_SAVE, s32, (u8 *))
 #define su_load         CALLF(SU_AT_LOAD, s32, (u8 *))
@@ -259,6 +277,14 @@ static inline __attribute__((always_inline)) s32 su_save_body(u8 *buf)
     u8 names[4 * SU_NAME], *d = buf + SU_CHARS_AT;
     s32 res = SU_X002_SAVE(buf), c;
     if (res) return res;
+#ifdef SU_SYNC
+    /* (the Synchronology, P14 / P15 of 25 Nov 2026) the file's word the active scenario's, at +8 and in the game state
+     * (+12): the cut's game state keeps the word of its first new game (S2's 0xF321) through every switch, so a save as
+     * Synbios in S1's bank was listed "Scen. 2" and a load without the campaign block read it into S2's bank. The file
+     * menu's "Scen." and the place, and the bank a reader without the block takes, are the active scenario's */
+    if (SU_CUT)
+        MEM32(buf + 8) = MEM32(buf + 12) = BANK_ACTIVE == BANK_S1 ? 0xF310 : BANK_ACTIVE == BANK_S2 ? 0xF321 : 0xF331;
+#endif
     SU_MEMCPY(names, d + SU_REC * buf[12 + 0x100], SU_NAME);   /* the leader (one of the 60) */
     SU_MEMCPY(names + SU_NAME, d, SU_NAME);
     SU_MEMCPY(names + 2 * SU_NAME, d + SU_REC * 7, SU_NAME);
@@ -275,8 +301,43 @@ static inline __attribute__((always_inline)) s32 su_save_body(u8 *buf)
     su_place(buf);                                      /* the place's name (before any block: its scratch) */
     if (SU_KEEP) su_store(buf);                         /* the storage block (stage h) */
     if (SU_CONT_BLOCK) su_cont(buf, 1);                 /* the continuation record (stage g) */
+    if (SU_CAMP_BLOCK) su_camp(buf, 1);                 /* the campaign block (the Synchronology) */
     return 0;
 }
+
+/* su_camp (the Synchronology, BANK_SYNC): OP 1 the layer's campaign into the file's block, after the others (a save). OP
+ * 0 a Continue, before the records unpack over the blocks: the file's block (found among them by the file's size) into
+ * the layer's campaign when it is the cut's (mode BANK_MODE_CUT, the layer's version), the area unknown when it names
+ * another bank (as bank_after_load sets it for a bank change); X002's load then hands the layer its own campaign
+ * (x002_load with BANK_SYNC), which it keeps. Otherwise, and OP 2 (an import's load, an original file), the campaign is
+ * marked unread (version 0), so the layer takes the bank by the version word as before. The sizes read a byte at a time
+ * (a storage block of odd size leaves the next one unaligned) */
+#ifdef SU_SYNC
+static inline __attribute__((always_inline)) void su_camp_body(u8 *buf, s32 op)
+{
+    u8 *p = buf + SU_BLOCKS_AT, *end = buf + MEM32(buf) + 8;
+    u32 n;
+    if (op == 1) {
+        p += (SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0) + SU_CONT_BLOCK;
+        p[0] = SU_BLK_CAMP;
+        p[1] = 1;
+        p[2] = SU_CAMP_BYTES >> 8;
+        p[3] = SU_CAMP_BYTES & 0xFF;
+        SU_MEMCPY(p + 4, SU_CAMP, SU_CAMP_BYTES);
+        return;
+    }
+    for (; !op && p + 4 <= end; p += 4 + n) {
+        n = p[2] << 8 | p[3];
+        if (p[0] == SU_BLK_CAMP && n == SU_CAMP_BYTES && p[4] == BANK_CAMPAIGN_VERSION && p[6] == BANK_MODE_CUT) {
+            if (p[5] != SU_CAMP[1])
+                MEMS32(0x060303DC) = -1;                /* X002's area of the scene before: none */
+            SU_MEMCPY(SU_CAMP, p + 4, SU_CAMP_BYTES);
+            return;
+        }
+    }
+    SU_CAMP[0] = 0;
+}
+#endif
 
 /* su_cont (stage g): OP 1 the continuation record from its home into the file's block, after the storage block (a save);
  * 0 the file's block (found among its blocks, by the file's size) back into its home, or the home cleared when the file
@@ -468,6 +529,10 @@ static inline __attribute__((always_inline)) s32 su_prepare_body(u8 *buf, u8 *na
     names[4 * SU_NAME] = 0;
     if (SU_CONT_BLOCK)                                  /* (stage g) before the records unpack over the blocks */
         su_cont(buf, mode || !su_is_unified(buf) ? 2 : 0);
+#ifdef SU_SYNC
+    if (BANK_LAYER_READY && mode < 2)                   /* (the Synchronology) the same; the loads X002 export 31 ends */
+        su_camp(buf, mode || !su_is_unified(buf) ? 2 : 0);
+#endif
     if (!su_is_unified(buf)) {
         su_widen(buf, !mode);
         return 0;

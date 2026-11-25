@@ -465,6 +465,10 @@ def main():
             if bad: stop = f'a failed check at switch {k + 1}'; break
             continue
         if snap.bank != prev.bank:
+            # (25 Nov 2026) a frame can end inside the switch, after bank_enter wrote the bank byte and before
+            # bank_transition sets the done bit (the run from a loaded save, switch 4): one more frame before it counts
+            if not getattr(prev, 'mid_switch', False):
+                prev.mid_switch = True; continue
             stop = f'the bank changed without a switch ({prev.bank} -> {snap.bank})'; break
         prev = snap
         lv = h.r32(last_sym)                                 # the layer idle: its last scene is the running one

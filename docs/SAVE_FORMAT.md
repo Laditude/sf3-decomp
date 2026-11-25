@@ -424,7 +424,8 @@ The user agreed on 22 Nov 2026 (round 19: "Sounds good") to one design for every
    characters: each character's fixed record of kept and battle bytes, everything static from the discs rebuilt on load.
    Uncompressed by default (round 22).
 3. **The carry-over is unity:** the whole force, every character, with the unified ids (round 21).
-4. **File names by game:** SF3DEF1/2/3_nn, SF3DEFS_nn (the Synchronology), SF3_PREM_nn, SF3GLOBAL (was SF3CHAL; 23 Nov).
+4. **File names by game:** SF3DEF1/2/3_nn, SF3SYNC_nn (the Synchronology; SF3DEFS_nn until the user's round 31, 24 Nov:
+   "call it SF3SYNC if that's not already used"), SF3_PREM_nn, SF3GLOBAL (was SF3CHAL; 23 Nov).
 5. **S3's new game** takes S1's characters from the S2 COMPLETE save when that S2 game imported an S1 save, and reads
    an S1 COMPLETE save only when it didn't (round 22, 1: two 421-block files don't fit together in internal memory).
 6. **The COMPLETE file as a save slot:** the next scenario's save menu offers it; saving there replaces it, nothing is
@@ -462,7 +463,7 @@ Built (stage b, `OPT_SAVE_UNIFIED`, `decomp/include/save_unified.h`; the model a
 | +0x496C | 14 | the leader's name (the file menu's row, the directory comment; Ch7 saves have Synbios as leader) |
 | +0x497A | 3 x 14 | the heroes' names (characters 0, 7, 20: the only names a player gives, `x032_names_new_game`) |
 | +0x49A4 | 24 | the place's name (24 Nov 2026, format 2; round 19, 3): the save's scene in its own scenario's names, ASCII, 0-ended (`su_place`: the active bank's from its bank file, else the text's message `BANK_PLACE_MSG` + scene) |
-| +0x49BC | | the build's blocks, each {id, version, u16 size} + data: the storage block (stage h), the continuation record (§11.1.2, stage g), the campaign block (the Synchronology), a content mod's block |
+| +0x49BC | | the build's blocks, each {id, version, u16 size} + data: the storage block (stage h), the continuation record (§11.1.2, stage g; id 3), the campaign block (the Synchronology: id 2, built 25 Nov 2026, §11.1.4), a content mod's block |
 
 **18,876 bytes, 326 internal-memory blocks** (S3's original 24,344, 421; 18,852 before the place name). The first 0x35D8 bytes are S3's layout as it
 is, so X002 still writes and reads them verbatim and the list reads the game state where it always did.
@@ -541,12 +542,12 @@ X032 opens files by name prefix only (`x032_list` 0x06088544 asks the backup lib
 | an S1 game | SF3DEF1_nn | 0xF310 | the Standalone S1; the Definitive's Scenario 1 |
 | an S2 game | SF3DEF2_nn | 0xF321 | the Standalone S2; the Definitive's Scenario 2 |
 | an S3 game | SF3DEF3_nn | 0xF331 | the Standalone S3; the Definitive's Scenario 3 |
-| the Synchronology | SF3DEFS_nn | 0xF331, the campaign block | the Definitive |
+| the Synchronology | SF3SYNC_nn (SF3DEFS_nn until round 31) | the active scenario's word at the save (0xF310, 0xF321, 0xF331), the campaign block (§11.1.4) | the Definitive built with the Synchronology |
 | a Special Battle game | SF3_PREM_nn | 0xF332, the Definitive's sum | the PD Standalone; the Definitive's PD content |
 | Options defaults and Challenge Battles progress | SF3GLOBAL (one file; was SF3CHAL) | its own | every Definitive build |
 | a Gaiden game | SF3DEFG_nn (kept for it) | with the Gaiden design | |
 
-No original disc lists a SF3DEF, SF3DEFS or SF3CHAL file. The original PD lists SF3_PREM files; the Definitive's sum
+No original disc lists a SF3DEF, SF3SYNC or SF3CHAL file. The original PD lists SF3_PREM files; the Definitive's sum
 makes it show them broken (above).
 
 #### 11.1.2 The waiting battle's record *(changed 23 Nov: its home)*
@@ -652,6 +653,54 @@ up only while X032 is loaded, its export 11); its resident copy (64-128 bytes) i
 - It lives on the device it is found on, else in internal memory; the Challenge Battles menu says so when neither has
   room (`MOD_IDEAS_2026-11-17.md` §4, answer 1).
 
+#### 11.1.4 The Synchronology's save (25 Nov 2026; playtest P14 / P15)
+
+**Built** (`OPT_SAVE_UNIFIED` with the layer's `BANK_SYNC`, the all-in-one built with `BANKS_SYNC=1`; every other build
+unchanged). Until now a save made in the cut was a single scenario's: **the cut's game state keeps the version word of its
+first new game** (the portal into S2's 46.1 runs `bank_new_game` with `other` 1, which writes S2's 0xF321; every later
+first entry is the keep path, which puts the word back), so a save as Synbios in S1's Saraband was SF3DEF2_01, word 0xF321,
+listed "Scen. 2" (P14), and no campaign block went into the file, so its load took the bank by the word (`bank_after_load`
+with no block: S2, single scenario) and played S1's scene number 44 (Saraband Church) from S2's table: row 44 there is
+X1BTL237, the Trials' end with the Thunder Wand, with S1's game state (leader 0: Synbios's name in the text, Medion's sprite
+from the scene), its end moving on and back (P15). Reproduced on the playtest image (`emu/sync_save_play.py`, report
+`Work/tmp/syncsave/repro25b`).
+
+What a save in the cut (the layer's campaign mode `BANK_MODE_CUT`) now writes, and how it loads:
+- **The name SF3SYNC_nn** (the user, round 31). X032's scenario digit is `SU_SYNC` (5) while the game is the cut's
+  (`x032_save_menu`); X032's `x032_prefix` writes "SF3SYNC" for it (seven characters, as SF3DEF<n>, so `x032_free_name`'s '_' at 7
+  stays; not X039's `su_prefix`: its pinned slot, 80 bytes to the next pin, has no room in the relinked layout), `x032_files_count` / `x032_dev_problem` / `x032_fm_message` count and size it as every unified save (one size).
+  Its save slot is an SF3SYNC file only: a slot left from another game of the same power-on (a title return keeps X002's
+  system bytes) counts as none, so "save here?" never replaces another game's file. A copy of an SF3SYNC file is one.
+- **The word of the active scenario** at +8 and in the game state at +12 (`su_save`: S1's bank 0xF310, S2's 0xF321,
+  S3's 0xF331): the file menu shows "Scen." with the scenario being played and its place (`su_place` already took the
+  active bank's names), and a reader without the campaign block takes that bank.
+- **The campaign block** {id 2, version 1, u16 2,636} + the layer's `BankCampaign` (the active bank and the mode, the banks
+  entered, each inactive bank's game-state bytes, resume point and story flags 0x400-0xFFF, the switches done, the four
+  stores), after the storage block and the continuation record (`su_camp`, X039, relinked only). Every save of the build
+  carries it (one size: 21,516 bytes, 372 internal-memory blocks; §11.5's row), a single scenario's too (its mode single).
+- **Continue** (the one Continue lists SF3SYNC too: `x032_count_files` and `x032_list` with n 4 take a third prefix):
+  `su_prepare` (before the records unpack over the blocks) copies a block whose mode is the cut's into the layer's
+  campaign, the area unknown when the bank changes; X002's load (`x002_load`, with `BANK_SYNC`) hands the layer its own
+  campaign (`bank_after_load(&bank_campaign, word)`), which it keeps; any other load (no block, a single scenario's block,
+  an original file, an import) marks the campaign unread (version 0), so the layer clears it and takes the word's bank, as
+  before. The layer is unchanged (0 bytes: its 36 left stay).
+- Not in it: the PD's X032 (O26: none of the save stages); a mark that tells the list an SF3SYNC file from a single
+  scenario's (it shows "Scen. <n>" of the scenario played; the user's design names "Synchronology" as a label: a question).
+- **Proof** (25 Nov 2026, real play, `emu/sync_save_play.py` on the all-in-one rebuilt with the fix, the playtest image's
+  switches and `BANKS_SYNC=1`: Work/tmp/syncsave/img_sync; states from `emu/sync_run.py` on it; the church reached by a
+  SYNTHETIC scene request, as banks_s1test.py's save): (1) Synbios in S1's Saraband church after switch 3: SF3SYNC_01,
+  21,516 bytes, word 0xF310 at +8 / +12, mark scenario 1, place "Saraband Church", the campaign block equal to the layer's;
+  after a power cycle the Campaign select's Synchronology, Gabriel's Continue lists it as word 0xF310 ("Scen. 1", the
+  place; the row's class, "Lv" and "Scen." apart: screenshot proof/s1/05), it loads into bank 1's church (scene 44), the
+  campaign 0 bytes different from the save's (cut, bank 1, switches 0-2 done, resume points, story slots, stores), leader
+  Synbios, the player in control, 3,000 frames later still the church: **PASS 13 of 13**. (2) Medion at S2's Saraband
+  docks before switch 1, saved in S2's church (54): SF3SYNC_01, word 0xF321, the cut with no switch done, loads back into
+  bank 2's church with Medion: **PASS**. (3) The cut goes on after the load: `emu/sync_run.py --from` the loaded state
+  (Synbios in the church, 3 switches done) plays S1's battle B2 and passes switch 4 (S1 54 -> 8 into S2's 49.16) and
+  switch 5 (S2 51 -> 49 back into S1's battle 8), every check ok (Work/tmp/syncsave/after_load). The same checks on the playtest image fail as the user saw (SF3DEF2_01 "Scen. 2",
+  bank 2 single scenario at S2's row 44; for Medion the cut lost: mode single). sh2emu `save load list write places slot
+  names carry global` PASS on the switch-on and switch-off builds without BANK_SYNC.
+
 ### 11.2 Build by build *(changed 23 Nov)*
 
 | Build | Writes | Continue lists | A new game's carry-over lists | Its save slots also offer | Also |
@@ -660,7 +709,7 @@ up only while X032 is loaded, its export 11); its resident copy (64-128 bytes) i
 | Standalone S2 | SF3DEF2_nn | SF3DEF2; SFORCE32 (converted) | COMPLETE S1 games: SF3DEF1, SFORCE31 | the COMPLETE file the new game took (decision 6) | SF3CHAL |
 | Standalone S3 | SF3DEF3_nn | SF3DEF3; SFORCE33 | COMPLETE S2 games, else COMPLETE S1 games (decision 5); COMPLETE S3 games (New Game+) | the COMPLETE file the new game took | SF3CHAL |
 | PD Standalone | SF3_PREM_nn (its Special Battle games, the Definitive's sum). X1F3BKUP's "Scenario III backup data" stays an original S3 save, SFORCE33_01, for the original S3 disc | its own SF3_PREM files | the party: SF3DEF3 and SFORCE33 of any progress (`PD_STANDALONE.md` §9.3), each through the import check | | SF3CHAL |
-| Definitive (all-in-one) | SF3DEF1/2/3_nn (single campaigns), SF3DEFS_nn (the Synchronology), SF3_PREM_nn | SF3DEF1/2/3, SF3DEFS; SFORCE31/32/33 | as the Standalones; SF3DEFS for the PD content. Gabriel's "Will you continue?" after S1 and S2 carries the game in RAM, with no file | as the Standalones | SF3CHAL |
+| Definitive (all-in-one) | SF3DEF1/2/3_nn (single campaigns), SF3SYNC_nn (the Synchronology, §11.1.4), SF3_PREM_nn | SF3DEF1/2/3, SF3SYNC; SFORCE31/32/33 | as the Standalones; SF3SYNC for the PD content. Gabriel's "Will you continue?" after S1 and S2 carries the game in RAM, with no file | as the Standalones | SF3CHAL |
 | Enhanced (a preset of the Definitive) | as the Definitive; Extra characters a layout of their own (layout 2: 61-126 records, not built) | as the Definitive | as the Definitive | | SF3CHAL |
 | Reference; Base (Scenario 3) | unchanged: SFORCE33, the original | | | | |
 
@@ -692,6 +741,16 @@ power-on, never played, and taking them would replace S2's own start records (S2
 **What the file menu shows** for an entry: the class and level, "Scenario 1", "2", "3", "Synchronology" or "PREMIUM";
 COMPLETE where S1's and S2's originals draw it; the place name from the save's own scenario (round 19, 3); a refused file
 greyed, with its reason when picked.
+
+**The first row's layout, as built (25 Nov 2026, `OPT_SAVE_UNIFIED`; playtest P14: "'Lv' is clipping with the class name
+for Synbios"):** `x032_fm_detail` draws the class name (message 0x19F + class) at x 12, "Lv" at 109 (was 72), the level at
+125 (was 88), "Scen." (message 0x2D) at 147 (was 0x8A), the scenario's digit at 0xBA as before. The translated class names
+run to 93 pixels (Sacred Dragon; Pegasus Knight 92, Dragon Master 91; Synbios's Swordsman 70, which met "Lv" at 72),
+measured with each bank's own font over every text bank of the all-in-one: S3's root, S1's and S2's folders hold the same
+107 names (the X033 builds' 142 class rows use 83 of them; S1's own and S2's own class names are not in any bank). So the
+widest ends at 105, "Lv" 109-122, the level 125-140, "Scen." 147-177, the digit 186-193. (The translation's own X032 moved
+"Lv" and the level of an S1 save to 88 / 104: `TRANSLATION_CHANGES.md` §2; the C is the original's.) sh2emu `places`
+step: the positions for S1, S3, COMPLETE and original files.
 
 **The place names, as built (24 Nov 2026, `OPT_SAVE_UNIFIED`):** the save carries its scene's name (+0x49A4, format 2),
 so any build's file menu shows it whatever text is loaded (S1's and S2's names are in no loaded text: the Standalones'
@@ -1026,7 +1085,7 @@ the cartridge's RAM is free but not for every player.
 |---|---|---|
 | a | The file list's directory overrun (`FIX_SAVE_DIR_ROOM`, X032 `x032_list`, S3's and the PD's) | **built, on main** (77678d3): off byte-identical; `emu/fixbatch_test.py save_dir save_dir_pd` PASS; catalog `save-dir-room-fix`, in the Definitive preset |
 | b | The unified layout's writer and reader (`OPT_SAVE_UNIFIED`): X002's layout constant, the helpers in X039, X032's save, load, list, write and sizes (S3's and the PD's X032); original S3 files load as before, original S1/S2 files refused | **built** (in no preset; catalog `unified-save`, planned): census and sh2emu tests (§11.1); real play on an S3 image: §11.7.1. The relinked Standalone S1: its image test is queued (§11.7.1) |
-| c | Names by game (SF3DEF1/2/3_nn, SF3DEFS_nn) and the per-build listing (Continue: the game's own name plus the original's, converted; S1/S2 originals widened); each scenario's own word | **part built** (sh2emu `names` step PASS): new files SF3DEF<n>_nn (`x032_free_name`), the count and the list take SF3DEF<n> and SFORCE3<n> on each device (S3's and the PD's X032; the X039 helper `su_prefix` 0x060C1650), an original file loaded gives no save slot so it is never written over (`x032_load`), the Standalones S1 and S2 take their own words 0xF310 / 0xF321 with the switch (`banks_build.py new_game_values`), also at power-on (the layer's `bank_reset`, `BANK_BOOT_WORD`: X001's boot new game is S3's X033, 0xF331, so Continue after a power cycle listed S3's files: §11.7.1). +0x19-+0x23 left out (the 83-byte record; census and sh2emu PASS). **S1/S2 originals widened** (`su_widen`, `su_refused`; sh2emu `widen` step: the user's 108 S1 and 124 S2 saves and 2 SYNTHETIC equal the model after `su_load` with the S1 Standalone image's relinked X002; their list records equal the switch-off X032's). Not yet: SF3DEFS for the Synchronology (needs the campaign block), the place names |
+| c | Names by game (SF3DEF1/2/3_nn, SF3DEFS_nn) and the per-build listing (Continue: the game's own name plus the original's, converted; S1/S2 originals widened); each scenario's own word | **part built** (sh2emu `names` step PASS): new files SF3DEF<n>_nn (`x032_free_name`), the count and the list take SF3DEF<n> and SFORCE3<n> on each device (S3's and the PD's X032; the X039 helper `su_prefix` 0x060C1650), an original file loaded gives no save slot so it is never written over (`x032_load`), the Standalones S1 and S2 take their own words 0xF310 / 0xF321 with the switch (`banks_build.py new_game_values`), also at power-on (the layer's `bank_reset`, `BANK_BOOT_WORD`: X001's boot new game is S3's X033, 0xF331, so Continue after a power cycle listed S3's files: §11.7.1). +0x19-+0x23 left out (the 83-byte record; census and sh2emu PASS). **S1/S2 originals widened** (`su_widen`, `su_refused`; sh2emu `widen` step: the user's 108 S1 and 124 S2 saves and 2 SYNTHETIC equal the model after `su_load` with the S1 Standalone image's relinked X002; their list records equal the switch-off X032's). The Synchronology's SF3SYNC (was SF3DEFS) and the place names: built since (§11.1.4, §11.2) |
 | d | The carry-over of the whole force (unity) and S3's single-file import | **built but decision 5's second read** (§11.2 "As built"; sh2emu `carry` step, the user's real COMPLETE saves: S1's, S2's (its S1 import, flag 0x160), S3's through `su_carry` as original and as unified files equal X002's export 32 on the original in every region (but +0xAB of the carried characters, recomputed, and the non-heroes' names, the text's); S1's into an S2 new game through `su_import` equal the original's whole load; a unified chain S1 COMPLETE -> S2 new game -> S2 COMPLETE (SYNTHETIC: word, COMPLETE and flag 0x160 set by hand) -> S3 new game brings S1's characters 0-19 (7 aside: S2's Julian) as the S1 file has them; unity, SYNTHETIC: character 45 in force 1 in the S1 game comes over in both). The blocker of the earlier note is gone: export 32 no longer meets a unified file. Not yet: decision 5's second read |
 | e | The COMPLETE file as a save slot | **built** (24 Nov 2026): the new game's import keeps a unified COMPLETE file's slot (`x032_load` for S2's k 0; `x032_fm_do` k 9 no longer clears it); `x032_save_menu`'s "save here?" answered yes on a slot SF3DEF<m>_nn of another scenario deletes it and saves under the scenario's next free name (`su_slot`, X039 0x060C1930, through X032's exports 21 and 23); "No" replaces nothing; an original file never gives a slot. sh2emu `slot` step PASS; real play: §11.7.1 |
 | f | The PD's sum for SF3_PREM saves (`SU_SUM_ADD`, under `OPT_SAVE_UNIFIED`, S3's and the PD's X032) | **built** with stage b: sh2emu `sum` step PASS (written sum + "SF3D"; the switch-on read takes the unified and the original file; the original's rule refuses the unified one) |
@@ -1048,7 +1107,7 @@ The groups (record offset, bytes a character; the class row's source):
 | `class_rest` | 128 | +0x4E-+0x4F (slow %, boost %), +0x51-+0x59 (movement type, AI class, AI weight, 6 AI slots) | 11 | 60 | class row +0x67-+0x68, +0x6A-+0x72 |
 | - | The place names (round 19, 3) | **built** (24 Nov 2026; §11.2 "The place names, as built") |
 | - | One Continue for every scenario's saves in the all-in-one | **built** (24 Nov 2026; §11.2) |
-| - | The campaign block in the Synchronology's save (§11.1, block 1), the import check | after g |
+| - | The campaign block in the Synchronology's save (§11.1, block 2), SF3SYNC_nn | **built** (25 Nov 2026; §11.1.4). The import check: not built |
 
 #### 11.7.1 Real play (23 Nov 2026)
 

@@ -390,4 +390,7 @@ controlled force +0x102) with its own gold and storage. 292 bytes (the all-in-on
    the Synchronology), and the switch skips their after-ending room (X1DREAM's COMPLETE save, "Will you continue?").
    *Recommended:* the films cut with phase 2's cuts.
 9. **Saving**: the Synchronology's file (SF3DEFS_nn with the campaign block, `SAVE_FORMAT.md` 11) is not built, so a save
-   made in the cut reloads as one scenario (its version word, S2's). *Recommended:* the save stage next.
+   made in the cut reloads as one scenario (its version word, S2's). *Recommended:* the save stage next. The user, round 31 (24 Nov):
+   "Yes ... call it SF3SYNC if that's not already used". **Built 25 Nov 2026** (playtest P14 / P15: a save as Synbios in
+   Saraband listed "Scen. 2" and loaded into S2's Trials' end): SF3SYNC_nn with the active scenario's word and the layer's
+   campaign block, restored on Continue (`SAVE_FORMAT.md` 11.1.4, `emu/sync_save_play.py`).

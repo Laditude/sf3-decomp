@@ -299,7 +299,23 @@ ORIG(0x0608E2D4) u32 x032_sr_get(void);
 #define x002_carry(b)       su_carry(b)          /* (stage d: the file into S3's layout, unity, then export 32) */
 #define SZ(n)               SU_BYTES
 #define BLK(n)              SU_BLOCKS
-#if BANK_ALL
+#ifdef SU_SYNC
+#define SU_N(n)             ((n) == 4 ? 0 : (n)) /* (n SU_SYNC: the Synchronology's SF3SYNC) */
+/* (the Synchronology's save, 25 Nov 2026) the name prefix for SU_SYNC, "SF3SYNC", written here: su_prefix's pinned slot in
+ * X039 (0x060C1650, 80 bytes to su_sum_add's pin) has no room for it in the relinked layout. Seven characters, as
+ * SF3DEF<n>, so x032_free_name's '_' at 7 stays; the originals' pass (orig 1) asks su_prefix's "SFORCE35", which no file
+ * is named */
+static inline __attribute__((always_inline)) void x032_prefix(u8 *name, s32 n, s32 orig)
+{
+    if (n == SU_SYNC && !orig) {
+        name[0] = 'S'; name[1] = 'F'; name[2] = '3'; name[3] = 'S';
+        name[4] = 'Y'; name[5] = 'N'; name[6] = 'C'; name[7] = 0;
+    } else
+        su_prefix(name, n, orig);
+}
+#undef su_prefix
+#define su_prefix(nm, n, o) x032_prefix(nm, n, o)
+#elif BANK_ALL
 #define SU_N(n)             ((n) & 3)            /* (the all-in-one: n 4, every scenario's games, has no digit) */
 #else
 #define SU_N(n)             (n)
@@ -446,6 +462,15 @@ ORIG(0x0608849C) s32 x032_count_files(s32 dev, s32 n)
     c = x032_bup_dir(dev, name, 1, dir);
     if (c < 0)
         c = -c;
+#ifdef SU_SYNC
+    if (n == 4) {                               /* (the all-in-one's Continue) the Synchronology's SF3SYNC too */
+        r += c;
+        su_prefix(name, SU_SYNC, 0);
+        c = x032_bup_dir(dev, name, 1, dir);
+        if (c < 0)
+            c = -c;
+    }
+#endif
     return r + c;
 #else
     x032_strcpy(name, 0x06088150);
@@ -500,8 +525,17 @@ ORIG(0x06088544) u8 **x032_list(s32 n)
     for (;;) {
         BROKEN[dev] = 0;
 #if OPT_SAVE_UNIFIED
+#ifdef SU_SYNC
+      for (pass = 0; pass <= (n == 4 ? 2 : 1); pass++) {   /* (and in the all-in-one's Continue the Synchronology's
+                                                             * SF3SYNC, a third pass) */
+        if (pass == 2)
+            su_prefix(name, SU_SYNC, 0);
+        else
+            su_prefix(name, SU_N(n), pass);
+#else
       for (pass = 0; pass <= 1; pass++) {         /* the Definitive's SF3DEF<n>, then the originals' SFORCE3<n> */
         su_prefix(name, SU_N(n), pass);
+#endif
 #endif
 #if OPT_FIX_SAVE_DIR_ROOM
         cnt = x032_bup_dir(dev, name, DIR_ROOM, (u8 *)DIR);   /* the room DIR has (options.h) */
@@ -1603,6 +1637,17 @@ ORIG(0x0608A340) s32 x032_save_menu(void)
     u32 g = MEM32(GS) & 0xF0;
     MEM32(SCENARIO) = g >> 4;
     dev = SYS_BYTES[12];
+#ifdef SU_SYNC
+    /* (the Synchronology's save, 25 Nov 2026; the user, round 31: "call it SF3SYNC") a game of the cut saves as
+     * SF3SYNC_nn and lists those (SU_SYNC as the scenario: x032_free_name, x032_files_count, x032_list); its slot only
+     * an SF3SYNC file (one Continue loaded): a slot left from another game of this power-on (the title's return keeps
+     * it) is none, so "save here?" never replaces another game's file */
+    if (SU_CUT) {
+        MEM32(SCENARIO) = SU_SYNC;
+        if (SYS_BYTES[3] != 'S')
+            dev = 99;
+    }
+#endif
     if (dev != 99) {
         x032_label(2, 0);
         a = x032_answer0();
@@ -1704,6 +1749,10 @@ ORIG(0x0608A55C) s32 x032_files_count(s32 which, s32 scen)
         return (s8)x032_files_tally(0x1BC, 9);
     }
     s = MEM32(SCENARIO);
+#ifdef SU_SYNC
+    if (s == SU_SYNC)                           /* (the Synchronology's games: SF3SYNC, x032_save_menu) */
+        return which == 1 ? (s8)x032_files_tally(SU_BYTES, SU_SYNC) : 0;
+#endif
     if (s == 1) {
         if (which == 1) {
             size = SZ(0x3268);
@@ -2128,8 +2177,15 @@ ORIG(0x0608B124) s32 x032_fm_do(s32 mode, s32 k, u8 **list, s32 r)
         return 0;
     }
     if (k == 2) {
+#ifdef SU_SYNC
+        /* (the Synchronology) a copy of an SF3SYNC file is one too (its word is the scenario it was saved in) */
+        if ((s8)x032_fm_write(list, dev, list[FILES[4]][3] == 'S' ? SU_SYNC
+                                         : (MEM32((u8 *)MEM32(SAVE_BUF) + 8) & 0xF0) >> 4, 0))
+            return -1;
+#else
         if ((s8)x032_fm_write(list, dev, (MEM32((u8 *)MEM32(SAVE_BUF) + 8) & 0xF0) >> 4, 0))
             return -1;
+#endif
     } else if (k == 3) {
         x032_label(0, 0);
         while (PAD_HELD)
@@ -2219,6 +2275,10 @@ ORIG(0x0608B498) s32 x032_dev_problem(s32 dev, s32 kind)
     kind = (s8)kind;
     if (!kind) {
         s = MEM32(SCENARIO);
+#ifdef SU_SYNC
+        if (s == SU_SYNC)                       /* (the Synchronology's: every unified save is one size) */
+            s = 3;
+#endif
         if (s == 2)
             size = SZ(0x3F78);
         else if (s > 2) {
@@ -2239,6 +2299,10 @@ ORIG(0x0608B498) s32 x032_dev_problem(s32 dev, s32 kind)
     if (kind != 1)
         return 0;
     s = MEM32(SCENARIO);
+#ifdef SU_SYNC
+    if (s == SU_SYNC)
+        s = 3;
+#endif
     if (s == 2)
         size = SZ(0x3F78);
     else if (s > 2) {
@@ -2297,6 +2361,10 @@ ORIG(0x0608B5C0) s32 x032_fm_message(s32 n, u32 a, u32 b, s32 flag)
     case 9:
         m = 12;
         s = MEM32(SCENARIO);
+#ifdef SU_SYNC
+        if (s == SU_SYNC)
+            s = 3;
+#endif
         if (s == 1)
             x003_msg_arg_set(BLK(0xCB), 5);
         else if (s == 2)
@@ -2404,6 +2472,21 @@ ORIG(0x0608B85C) s32 x032_fm_rows(u8 **list, u32 w)
     return 0;
 }
 
+/* (OPT_SAVE_UNIFIED; playtest P14, 25 Nov 2026) the details' first row laid out for the translated text: the class name
+ * from x 12, "Lv" (14 pixels) and the level 16 pixels after it (two digits, 16 pixels), "Scen." (message 0x2D, 31 pixels),
+ * the scenario's digit at 0xBA. The original's "Lv" at 72 left 60 pixels for the class, and the translated names run to
+ * 93 (Sacred Dragon; Pegasus Knight 92, Dragon Master 91; Synbios's Swordsman 70: the user's "'Lv' is clipping with the
+ * class name"), measured with each bank's own font over every text bank of the all-in-one (S3's root, S1's and S2's
+ * folders: the same 107 names, message 0x19F + class, in all three; the X033 builds' 142 class rows use 83 of them).
+ * "Lv" from 109 (12 + 93 + 4), the level 125-141, "Scen." 147-178, the digit 186-194 as before */
+#if OPT_SAVE_UNIFIED
+#define FM_LV_X             109
+#define FM_SCN_X            147
+#else
+#define FM_LV_X             72
+#define FM_SCN_X            0x8A
+#endif
+
 /* the picked file's details: broken, message 11 and the file's name; else by its version (+74): S1's (0xF310) and
  * S2's (0xF321) the leader's class (message 0x19F + class, +70), "Lv" and level (+71),
  * COMPLETE (+34), message 0x2D and the scenario digit; S3's (0xF331) the class, level and the scene's name (message
@@ -2421,31 +2504,31 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
     } else {
         v = *(u16 *)(r + 74);
         if (v == 0xF310) {                        /* the translation: "Lv" at 88, the level at 104 */
-            x003_string(0x0608B920, w, 72, -2);
+            x003_string(0x0608B920, w, FM_LV_X, -2);
             x003_text_at(r[70] + 0x19F, w, 12, -2);
-            x003_number(r[71], 2, w, 88, -2);
+            x003_number(r[71], 2, w, FM_LV_X + 16, -2);
             if (r[34])
                 x003_string(0x0608B924, w, 0x80, 13);
-            x003_text_at(0x2D, w, 0x8A, -2);
+            x003_text_at(0x2D, w, FM_SCN_X, -2);
             x003_string(0x0608B930, w, 0xBA, -2);
         } else if (v == 0xF321) {
-            x003_string(0x0608B920, w, 72, -2);
+            x003_string(0x0608B920, w, FM_LV_X, -2);
             x003_text_at(r[70] + 0x19F, w, 12, -2);
-            x003_number(r[71], 2, w, 88, -2);
+            x003_number(r[71], 2, w, FM_LV_X + 16, -2);
             if (r[34])
                 x003_string(0x0608B924, w, 0x80, 13);
-            x003_text_at(0x2D, w, 0x8A, -2);
+            x003_text_at(0x2D, w, FM_SCN_X, -2);
             x003_string(0x0608B934, w, 0xBA, -2);
         } else if (v == 0xF331) {
-            x003_string(0x0608B920, w, 72, -2);
+            x003_string(0x0608B920, w, FM_LV_X, -2);
             x003_text_at(r[70] + 0x19F, w, 12, -2);
-            x003_number(r[71], 2, w, 88, -2);
+            x003_number(r[71], 2, w, FM_LV_X + 16, -2);
 #if OPT_SAVE_UNIFIED
             if (!r[26])                         /* (an original file: S3's text names its scene) */
 #endif
             x003_text_at(*(s16 *)(r + 72) + 0x20A, w,
                          0xC4 - (s16)x003_msg_width(*(s16 *)(r + 72) + 0x20A), 13);
-            x003_text_at(0x2D, w, 0x8A, -2);
+            x003_text_at(0x2D, w, FM_SCN_X, -2);
             x003_string(0x0608B938, w, 0xBA, -2);
         } else if (v == 0xF390)
             x003_string(0x0608B93C, w, 12, 13);
