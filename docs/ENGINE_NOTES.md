@@ -4429,6 +4429,13 @@ as it is.
   file 0xE5). Reads in flight when X007 changes over (the turn's own, e.g. files 0x33F and 0x3FB in battle 1) are
   left half done; the scene's flush is what drops them. Without it their sectors fill the CD buffer and the map's
   file never arrives (state 9 with the scene skipped, 4th action: black screen).
+- **Combat load time** (25 Nov 2026, Beetle with a CD-log core, Work/runs/agents/2026-11-25_loadtime.md): a combat's black
+  entry is three reads in series, each started a frame after the previous closes (`s1st_load_job`): the stage (X2ST/_2F,
+  ~23 sectors), the model (X8PC, 18-59) and X045.BIN (3 sectors), ~87 of ~90 frames on S3 battle 301. X007 then plays the
+  attacker's unit music (`x007_unit_sound` 0x06056698 -> 1ST 0x060128E8); a song outside the resident bank and the
+  loaded group (e.g. 0x01/0x03, STAFF.SEQ) adds its SEQ (+ its TON when the tone bank differs) to the entry and the
+  map's group back after the combat (all-in-one S2B1 with FIX_UNPROMOTED_MUSIC: +92 frames a combat). The exit reads
+  ITEM_CG.DAT (48 sectors) every time.
 - **The queue's stall inside a combat scene** (12 Nov 2026, Definitive S1 battles 107-109 on the decomp engine; the
   same on unified131): X014 queues its model and stage files with no address before reading their parts
   (`x014_preload`, export 0, and `x014_stage_queue`: 1ST seeks the file and sets its whole length reading, so its
