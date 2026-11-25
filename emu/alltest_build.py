@@ -61,6 +61,9 @@ def main():
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         eff = recipes.build_effects(job, sw, work)
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
+        spec = recipes.item_text_spec(sw)
+        if spec: extra += ['--item-text', spec]     # (25 Nov 2026) the text banks and the icon block (Resistance Icons, the Earth icon:
+        #  the S1 disc and the owner's Negate tile as the builder finds them), as recipes.s3_base_run adds them
         snd = sorted(o for o in sw if o.startswith('FIX_SND_') and '=' not in o)
         if snd: extra += ['--sound-switches', ','.join(snd)]
     else:                       # (24 Nov 2026) the engine laid out from scratch with no switch, as the builder's S3 path
