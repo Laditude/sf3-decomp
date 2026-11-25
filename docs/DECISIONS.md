@@ -397,6 +397,18 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **26 Nov 2026, round 36** (verbatim in `answers_36.md`):
+  - Join Lvl: "It's the level a force member joins at if they join at that point, so the gaps aren't noteworthy as the
+    important thing is the first appearance of n+1". Force Limit: not answered (left as the user's to fill).
+  - The Imperial district meeting's perspective: "c would be ideal, but A is fine." (c: at the end, as the replan; a: at
+    Grantack's shout.)
+  - "Both bosses are killed": "It should happen after the blackout following the death of the second boss."
+  - The row without a destination: "Correct, I'll fix that." (a switch to Scenario 2.)
+  - Space, order of work: "Go with B" (the data-only passes now, before the PD joins; engine-change ones at the end).
+  - Party models: "1 my mistake, the rest of S2 as well keep their S3 models. Penn's S3 model should be right everywhere if
+    we're using S3 as a base."
+  - Leaders Speak: "On by default. None where the silence is meant."
+  - In chat: "seems like a good time to work on PC fork so if you can do that groundwork it should expedite the PC build."
 - **25 Nov 2026, round 35** (verbatim in `answers_35.md`):
   - Weapon text: "No space everywhere." (no space before "+N").
   - Party models: "1a) for all S1 party members, except Penn (the model loses the beak in S3/PD, which I think is because he
