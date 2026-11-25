@@ -27,7 +27,7 @@ Unchanged sectors are copied byte for byte.
 
 --manifest: JSON {"replace": {"NAME": "path"}, "add": {"NAME": "path"}}; paths relative to the file.
 """
-import os, sys, struct, json, hashlib, argparse, time
+import os, sys, struct, json, hashlib, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'patches', 'sf3x'))
 from iso_patch import build_sector, SECTOR, DATA
@@ -62,14 +62,9 @@ class Track1:
     def nsect(self): return len(self.raw) // SECTOR
     def user(self, lba): return bytes(self.raw[lba * SECTOR + 16: lba * SECTOR + 16 + DATA])
 
-    written, seconds = 0, 0.0              # sectors built (EDC/ECC) and the time they took, for build()'s summary
-
     def write(self, lba, payload):
         while lba >= self.nsect(): self.raw += b'\0' * SECTOR
-        t = time.perf_counter()
         self.raw[lba * SECTOR:(lba + 1) * SECTOR] = build_sector(lba, payload.ljust(DATA, b'\0'))
-        self.seconds += time.perf_counter() - t
-        self.written += 1
 
     def read_file(self, lba, size):
         return b''.join(self.user(lba + i) for i in range((size + DATA - 1) // DATA))[:size]
@@ -217,7 +212,6 @@ def added_ids(base_cue, names):
 
 
 def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False):
-    t_start = time.perf_counter()
     tracks = parse_cue(base_cue)
     t1i, t2i = tracks[0], tracks[1] if len(tracks) > 1 else None
     if t2i and t2i['file'] == t1i['file']:
@@ -343,7 +337,6 @@ def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False):
     print(f'{len(files)} files ({len(add)} added, {shared} sharing existing sectors, {len(replace)} replaced); '
           f'root directory {n_secs} sectors at {new_root}; Track 1 {t1.nsect()} sectors '
           f'({t1.nsect() - orig_len:+d}); wrote {out1}')
-    print(f'{t1.written} sectors built with EDC/ECC in {t1.seconds:.0f} s, the whole disc image in {time.perf_counter() - t_start:.0f} s')
 
 
 def built_records(prefix):
