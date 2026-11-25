@@ -5595,3 +5595,18 @@ within the original's own timing spread. The tool, its rule and the per-file res
   (code 8 values; code 7 = 7) and, when an item name (code 20) brings the end, writes that colour in its place; with none
   before it the end stays 0xFFFE and is resolved at run time: `x003_print_codes` (0x06038F88) returns to the colour it
   started with (the list path), the typing task (0x060379D8) to 7 (a stream starts at 7).
+
+## A second read of the same offset on an open load slot, 1ST's loader (code + Beetle, 25 Nov 2026)
+
+- **1ST's load records** (0x06024400, 16 of 32 bytes: +0 file id, +4 to, +8 byte offset, +12 bytes, +16 callback, +20 argument, +24
+  state 2 queued / 1 reading) and **load slots** (0x060237E4, 8 of 12 bytes: +0 file id, +4 sectors still to read, +8 GFS handle).
+  `s1st_load_cb` (0x06012238) seeks and sets the length (`gfs_19CD0` the sector `offset / 0x800`, `gfs_1A294` the sector count) only
+  when the slot has no sectors left (`!MEM32(slot + 4)`); `s1st_load_job` (0x06011CA0) starts the GFS read (`gfs_1A188`) and counts
+  the frames a read takes (0x06021554); after 300 it calls `s1st_cd_error` (0x06011AF0: 0x06021550 set, "CD READ ERROR!").
+- **A read that never finished:** S1 Definitive, X032's save (S1 X1RAIL1): file 0x1DF (X033 through the bank's swap), offset 0x6000,
+  0x800 bytes done, then offset 0x6000 again with 0x1000 bytes (slot 6, count 2): no data for 300 frames and on, the error screen
+  from then on, the frame loop otherwise running (the master SH-2 in `sgl_frame_synch`'s wait). The directory entry was right (lba
+  248,647, 30,720 bytes). Reads that start on a sector not read before (the table's sector once, then others) finish. So: after
+  reading a file's sector on a slot, do not request that sector again from the same slot with a different length; read once, or
+  keep the bytes (the cause below GFS is not established).
+
