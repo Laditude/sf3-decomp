@@ -1197,6 +1197,8 @@ msg.build.rebuilding_the_engine_parts_stopped_with	Rebuilding the engine parts s
 msg.build.rebuilding_the_scene_files_stopped_with	Rebuilding the scene files stopped with an error. The lines above say where.
 msg.build.rebuilding_the_spell_effects_stopped_with	Rebuilding the spell effects stopped with an error. The lines above say where.
 msg.build.rebuilt_game_ready_scenes_scene_files	Rebuilt game ready: {scenes} scene files and {parts} engine parts. Writing the image...
+msg.build.space_low	Not enough free space on {drive}: {free} GB free, this build needs about {need} GB. Free some space or choose another output folder, then build again.
+msg.build.space_ok	Disk space: {free} GB free on the tightest drive, about {need} GB needed.
 msg.build.the_bestiary_could_not_be_made	The HQ Bestiary could not be made. Turn that change off, or tell the developer.
 msg.build.the_build_ended_but_no_image	The build ended but no image was written.
 msg.build.the_build_stopped_with_an_error	The build stopped with an error. The lines above say where.

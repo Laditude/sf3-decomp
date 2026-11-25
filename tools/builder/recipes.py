@@ -798,6 +798,47 @@ def room_failed(units, plan, cat):
     return ' '.join(figs + ([advice] if advice else [])) or None
 
 
+def relink_modules_step(job, step, plan, ctx, env, fail):
+    """banks_build.py's `relink` (the engine modules laid out afresh with the build's switches, each checked for room) -> the
+    count laid out. Run twice in a build (25 Nov 2026, O73): right after the engine is compiled (a part with no room stops
+    the build there, minutes in, not after S3's scene files, 10 more minutes), and again after them for the files the
+    scene build changes. A part with no room raises Failed with its figures"""
+    not_relinked, laid = [], []
+
+    def relink_line(ln):
+        m = re.match(r'(X\w+|1ST): NOT RELINKED: (.*)', ln)
+        if m: not_relinked.append((m.group(1), m.group(2)))
+        m = re.match(r'(\d+) relinked, (\d+) not', ln)
+        if m: laid.append(int(m.group(1)))
+    rc, _ = step(['relink'], say=wording.t('msg.build.banks.relink'), on_line=relink_line,
+                 extra={'SCENES_OUT': os.path.join(env['BANKS_DIR'], 'new', 'S3'), 'SCENES_CACHE': env['BANKS_CACHE']})
+    if not_relinked:
+        room = [(u, why) for u, why in not_relinked if room_figures(u, why) or NO_ROOM_RE.search(why)]
+        if room: raise Failed(room_failed(room, plan, ctx.get('catalog')))
+        raise Failed(wording.t('msg.build.banks.not_laid_out', parts=', '.join(f'{u} ({catalog_unit_name(u)})' for u, _ in not_relinked)))
+    if rc or not laid: fail('relink')
+    return laid
+
+
+def space_check(job, dirs, discs, extra_gb=1.5):
+    """the first thing a build does (25 Nov 2026): the drives the build writes to (DIRS: the output folder, the work folder,
+    the temporary folder) have room for it. The image is a copy of the discs' files with more added, and the work folders
+    hold the extracted discs and the engine's builds: about twice the discs' size and EXTRA_GB for the drives together
+    (P: filled once and a build stopped at its end). Raises Failed naming the drive, what is free and what is needed"""
+    size = sum(os.path.getsize(f) for d in (discs or {}).values() for f in [d.get('track1')] if f and os.path.isfile(f))
+    need = 2 * size + int(extra_gb * 2 ** 30)
+    by = {}
+    for d in dirs:
+        d = os.path.abspath(d)
+        while d and not os.path.isdir(d) and os.path.dirname(d) != d: d = os.path.dirname(d)
+        by.setdefault(os.path.splitdrive(d)[0].upper() or d, d)
+    for drive, d in by.items():
+        free = shutil.disk_usage(d).free
+        if free < need:
+            raise Failed(wording.t('msg.build.space_low', drive=drive or d, free=f'{free / 2 ** 30:.1f}', need=f'{need / 2 ** 30:.1f}'))
+    job.say(wording.t('msg.build.space_ok', free=f'{min(shutil.disk_usage(d).free for d in by.values()) / 2 ** 30:.1f}', need=f'{need / 2 ** 30:.1f}'))
+
+
 def banks_run(job, plan, ctx):
     scen = BANK_SCENARIOS[plan['recipe']]
     other = OTHER_SCENARIO[scen]
@@ -807,6 +848,7 @@ def banks_run(job, plan, ctx):
         if s not in given: raise Failed(wording.t('msg.build.banks.disc_missing', disc=wording.t('slot.' + s)))
     out_dir, prefix = ctx['output_dir'], ctx['prefix']
     os.makedirs(out_dir, exist_ok=True)
+    space_check(job, [out_dir, app_paths.DATA_DIR, os.environ.get('TMP') or out_dir], ctx['discs'])
     work = os.path.join(out_dir, 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(prefix)).strip('_'))
     if os.path.isdir(work): shutil.rmtree(work)          # a fresh copy and fresh builds (each stage's stamp is checked)
     banks, copy, tmp = (os.path.join(work, n) for n in ('banks', 'copy', 'tmp'))
@@ -864,26 +906,14 @@ def banks_run(job, plan, ctx):
         full = [(u, why) for u, why in failed if NO_ROOM_RE.search(why)]
         raise Failed((full and no_room(full, plan, ctx.get('catalog'))) or wording.t('msg.build.banks.step_failed',
                      step=wording.t('msg.build.banks.doing.modules')))
+    relink_modules_step(job, step, plan, ctx, env, fail)           # (the fit check: see its docstring)
     # S3's scene files (no switch: the image's S3 scenes are the boot's), first: the relink reads their build, which functions
     # of the scene files are in C (classify_check.scene_units: SCENES_OUT, and the analysis cache SCENES_CACHE)
     rc = _cached(job, 'S3', keys['S3'], os.path.join(banks, 'new', 'S3'),
                  lambda: step(['new', 'S3'], wording.t('msg.build.banks.s3_scenes', minutes=SCENE_MINUTES['S3']))[0],
                  wording.t('msg.build.banks.s3_scenes_cached'))
     if rc: fail('s3_scenes')
-    not_relinked, laid = [], []
-
-    def relink_line(ln):
-        m = re.match(r'(X\w+|1ST): NOT RELINKED: (.*)', ln)
-        if m: not_relinked.append((m.group(1), m.group(2)))
-        m = re.match(r'(\d+) relinked, (\d+) not', ln)
-        if m: laid.append(int(m.group(1)))
-    rc, _ = step(['relink'], wording.t('msg.build.banks.relink'), relink_line,
-                 {'SCENES_OUT': os.path.join(banks, 'new', 'S3'), 'SCENES_CACHE': env['BANKS_CACHE']})
-    if not_relinked:
-        room = [(u, why) for u, why in not_relinked if room_figures(u, why) or NO_ROOM_RE.search(why)]
-        if room: raise Failed(room_failed(room, plan, ctx.get('catalog')))
-        raise Failed(wording.t('msg.build.banks.not_laid_out', parts=', '.join(f'{u} ({catalog_unit_name(u)})' for u, _ in not_relinked)))
-    if rc or not laid: fail('relink')
+    laid = relink_modules_step(job, step, plan, ctx, env, fail)
     job.say(wording.t('msg.build.banks.relinked', count=laid[-1]))
     # (S3's scene files are built before the relink: above)
     ran = []                                                         # (built now, not reused: say how many)
@@ -988,6 +1018,7 @@ def definitive_run(job, plan, ctx):
         if s not in given: raise Failed(wording.t('msg.build.banks.disc_missing', disc=wording.t('slot.' + s)))
     out_dir, prefix = ctx['output_dir'], ctx['prefix']
     os.makedirs(out_dir, exist_ok=True)
+    space_check(job, [out_dir, app_paths.DATA_DIR, os.environ.get('TMP') or out_dir], ctx['discs'])
     work = os.path.join(out_dir, 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(prefix)).strip('_'))
     if os.path.isdir(work): shutil.rmtree(work)
     banks, copy, tmp = (os.path.join(work, n) for n in ('banks', 'copy', 'tmp'))
@@ -1044,24 +1075,12 @@ def definitive_run(job, plan, ctx):
         full = [(u, why) for u, why in failed if NO_ROOM_RE.search(why)]
         raise Failed((full and no_room(full, plan, ctx.get('catalog'))) or wording.t('msg.build.banks.step_failed',
                      step=wording.t('msg.build.banks.doing.modules')))
+    relink_modules_step(job, step, plan, ctx, env, fail)           # (the fit check: see its docstring)
     rc = _cached(job, 'S3', keys['S1']['S3'], os.path.join(banks, 'new', 'S3'),
                  lambda: step(['new', 'S3'], say=wording.t('msg.build.banks.s3_scenes', minutes=SCENE_MINUTES['S3']))[0],
                  wording.t('msg.build.banks.s3_scenes_cached'))
     if rc: fail('s3_scenes')
-    not_relinked, laid = [], []
-
-    def relink_line(ln):
-        m = re.match(r'(X\w+|1ST): NOT RELINKED: (.*)', ln)
-        if m: not_relinked.append((m.group(1), m.group(2)))
-        m = re.match(r'(\d+) relinked, (\d+) not', ln)
-        if m: laid.append(int(m.group(1)))
-    rc, _ = step(['relink'], say=wording.t('msg.build.banks.relink'), on_line=relink_line,
-                 extra={'SCENES_OUT': os.path.join(banks, 'new', 'S3'), 'SCENES_CACHE': env['BANKS_CACHE']})
-    if not_relinked:
-        room = [(u, why) for u, why in not_relinked if room_figures(u, why) or NO_ROOM_RE.search(why)]
-        if room: raise Failed(room_failed(room, plan, ctx.get('catalog')))
-        raise Failed(wording.t('msg.build.banks.not_laid_out', parts=', '.join(f'{u} ({catalog_unit_name(u)})' for u, _ in not_relinked)))
-    if rc or not laid: fail('relink')
+    laid = relink_modules_step(job, step, plan, ctx, env, fail)
     job.say(wording.t('msg.build.banks.relinked', count=laid[-1]))
     room = []
 

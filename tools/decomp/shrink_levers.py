@@ -56,7 +56,8 @@ def main():
     R['RELAX'] = a.relax
     R['STRIP'] = a.strip_debug
     rj = json.load(open(os.path.join(HERE, '..', 'builder', 'data', 'codespace_relinked.json')))['units']
-    R['ROOM'].update({u: r['reserved'] for u, r in rj.items() if r['reserved']})    # banks_build.relink's ROOM
+    R['ROOM'].update({u: r['reserved'] for u, r in rj.items() if r['reserved'] and u != 'X003'})    # banks_build.relink's ROOM
+    R['HOLE'].update({'X003': (0x0603A684, 0x620)})                                  # (X003's items' text: a hole, O73)
     R['PACKED'] = a.packed
     R['mods'](a.packed)
     names = [m.upper() for m in a.modules] or sorted(m for m in R['build_modules'].MODULES if m != '1ST')
