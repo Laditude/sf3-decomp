@@ -705,8 +705,9 @@ text banks hold S3's shared part, and an S1 COMPLETE save is listed in S2's and 
   u16 count, u16 offsets, the names; X033's whole load at a new game stays inside the 0x06078000 overlay's 32 KB). Not in the
   bank file: the layer has about 100 bytes left (15,500 of 15,600) and reading a root file needs its directory switch.
 - *At a save* (`su_save` -> `su_place`, X039): in S1's or S2's bank (`BANK_ACTIVE` 1-2) the block through X033's file id
-  0x1DF, which the bank's swap maps to its build (the table's sector, then the name's two sectors, into X032's buffer from
-  0x4A00); the S3 and PD banks and builds without the layer: X003's decoder on message `BANK_PLACE_MSG` + scene. sh2emu
+  0x1DF, which the bank's swap maps to its build (the table's sector, then the name's sector or sectors, one sector at a
+  time, each read from a sector start not read before (25 Nov 2026, O81: a second read of the table's sector with another length never ended), into X032's
+  buffer from 0x4A00); the S3 and PD banks and builds without the layer: X003's decoder on message `BANK_PLACE_MSG` + scene. sh2emu
   `bankplace` step PASS (S1 rows 44, 6; S2 rows 54, 46; the S3 bank's text).
 - *In the file menu:* `x032_list` copies each listed unified file's name into X032's 1,024 dead bytes behind its buffer
   (0x06096674, 24 bytes a record, 42 records; the record's +26 its entry + 1), and `x032_fm_detail` draws it right-aligned

@@ -383,3 +383,30 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   `recipes.item_text_spec`) as `recipes.s3_base_run` does: until now the nightly's S3 image had no text banks and no icon block, so Resistance Icons
   could not show in it. A check of an icon in a state is by the window's element -> VDP1 command (colour mode 1, a 4-bit texture and a colour
   table at CMDCOLR * 8 of 16 CRAM indices) -> the 256 indices, not by a screenshot.
+
+## 25 Nov 2026, O81 / O82: S1's chapter save, the PD's port stamp
+
+- **O81 was not the regenerated port.** The leads (file ids +-1 after b8c6c7c7) were checked first and ruled out: at the stall
+  (main's Definitive S1, state 061_102_1, frame 500 after the scene change; Work/tmp/o81/scripts/probe1-3.py) GFS's directory table in RAM
+  (0x0020B400, 1,621 entries, from BANK_DIR_NOW) matches the disc's directory entry by entry but the 13 bank swaps, and entry 479
+  (X033) is the swap's `_S1X033.BIN` (lba 248,647, 30,720 bytes). The failing request was 1ST's load record 4 (`0x06024400 +
+  4 * 32`: file 0x1DF, to 0x0609515C, offset 0x6000, 0x1000 bytes, state 1), queued behind record 3 (the same file and offset,
+  0x800 bytes, done): the two reads of `su_place` (save_unified.h), which only the 24 Nov build has (1c8cb752, after the 23 Nov
+  nightly image whose story run was the last good one). `s1st_load_job` counts 300 frames on a read that does not finish
+  (0x06021554) and calls `s1st_cd_error`; here it never finished.
+- **Fix:** `su_place` reads the place-name block a sector at a time, each read from a sector start not read since, copying the
+  name byte by byte across the sector boundary. Nothing else read X033's tail, so no other code changed. The reason a second read of the
+  same offset with another length does not complete on an open load slot (1ST's slot keeps GFS's handle and read-ahead of the
+  earlier request) is not established below 1ST's `s1st_load_cb` (the seek and the length are set only when the slot has no sectors left,
+  line "`!MEM32(slot + 4)`"); the replacement avoids it and is proven in play (below).
+- **Proof:** Definitive S1 rebuilt from the branch (868 s), boot PASS, story_s1 (Work/nightly/2026-11-25o81): 300,000 frames, 92
+  scenes, 11 of 29 battles, 0 faults, 1 stall; the 23 Nov run (the last with the old build's 92 / 11 / 1); the failing run was 74 /
+  18 / 14. fitcheck S1 S2 ALL on and off: all FIT with the same spare bytes as before (X045 8 / 172, X001 188, X035 288, X003 936 /
+  1,796); S2 rebuilt, story_s2 96 scenes / 10 / 0 faults / 3 stalls (the relayout run's figures); nightly `ident`: 70 files equal the
+  baseline (`fitcheck --ident` reported 35 differing engine/ hashes once the baseline held them: fixed on main, 2cc1dcf5).
+- **O82:** `tools/port/port_pd.py` makes the PD's port with the same steps as port_for_banks.py (which stays as it was: its content is
+  part of the stamp hash, so editing it would have made the S1 and S2 stamps stale; cachestamp.py likewise). No sprite_check for the
+  PD (it has a leader per scenario for S1 / S2 only; build_unified.py ran none). The fresh PDbank has the old one's 208 files and
+  ids 1824-2031; 8 text banks differ (the text tools' newer layout). The old folders: Work/port/_backup_2026-11-25_o81.
+  `cachestamp.py check` shows PD with `--scenario PD` only (the default list is S1, S2).
+
