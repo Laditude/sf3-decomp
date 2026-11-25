@@ -476,3 +476,5 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **`emu/sync_run.py`:** a frame can end inside a switch, after `bank_enter` wrote the bank byte and before
   `bank_transition` sets the done bit; the run from a loaded save stopped there ("the bank changed without a switch") although
   the switch was right. The check now waits one frame before it counts.
+
+- **26 Nov 2026, sh2emu: cache purge writes change no memory.** Writes to the SH-2 associative-purge area (0x40000000-0x5FFFFFFF) and the cache address array (0x60000000-0x7FFFFFFF) only invalidate cache lines on the hardware; sh2emu folded them onto RAM (norm), so the purge routine 0x0600F0B4 zeroed the lines it purged. Now a no-op (the write hook still sees them); `SH2.PURGE_WRITES_RAM = True` keeps the old behaviour for older captures. C-vs-original comparisons run both sides in sh2emu, so they were consistent; anything compared with Beetle or hardware at purged addresses could differ before. Found by the SF3PC session (its cd944ad). Tool tests 43/43.

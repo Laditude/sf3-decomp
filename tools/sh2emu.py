@@ -78,11 +78,21 @@ class SH2:
             self.read_hook(a, n, v)
         return v
 
+    # writes to the cache's associative-purge area (0x40000000-0x5FFFFFFF) and address array (0x60000000-0x7FFFFFFF)
+    # only invalidate cache lines on the SH-2 and change no memory (26 Nov 2026, found by the SF3PC session: the purge
+    # routine 0x0600F0B4 writes there; before, norm() folded them onto RAM and zeroed it). The write hook still sees them.
+    # PURGE_WRITES_RAM = True keeps the old behaviour for comparing against older captures.
+    PURGE_WRITES_RAM = False
+
     def wr(self, a, n, v):
+        a &= M32
+        purge = 0x40000000 <= a < 0x80000000 and not self.PURGE_WRITES_RAM
         a = self.norm(a)
         v &= (1 << (8 * n)) - 1
         if self.write_hook:
             self.write_hook(a, n, v)
+        if purge:
+            return
         r = self._find(a)
         if r is not None and a + n <= r.base + r.size:
             o = a - r.base
