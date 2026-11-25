@@ -327,15 +327,21 @@ static inline __attribute__((always_inline)) void su_place_body(u8 *buf)
     u32 off;
     if (BANK_LAYER_READY && (u32)(BANK_ACTIVE - 1) <= 1) {
         /* S1's or S2's bank: the place-name block its X033 build carries (file 0x1DF through the bank's swap;
-         * banks_build.py place_block): the table's sector, then the name's two */
+         * banks_build.py place_block): the table's sector, then the name's, a sector read at a time from the sector's
+         * own start (25 Nov 2026, O81: a name that ran into the next sector was read by a second read of the table's
+         * sector, 4 KB from the same offset, and that read never ended: "CD READ ERROR!" at S1's X1RAIL1 save; every
+         * read now begins on a sector not read since, the table's own sector kept in the scratch for a name in it) */
         SU_LOAD_AT(SU_X033, (u32)t, SU_X033_PLACES, 2048);
         if (MEM32(t) == SU_PLACE_MAGIC && (u32)row < MEM16(t + 4) && (off = MEM16(t + 6 + 2 * row))) {
-            if (off + SU_PLACE > 2048) {
-                SU_LOAD_AT(SU_X033, (u32)t, SU_X033_PLACES + (off & ~2047), 4096);
-                off &= 2047;
+            u32 sec = 0;                                     /* the block's sector now in the scratch */
+            for (k = 0; k < SU_PLACE - 1; k++, off++) {
+                if ((off & ~2047) != sec) {
+                    sec = off & ~2047;
+                    SU_LOAD_AT(SU_X033, (u32)t, SU_X033_PLACES + sec, 2048);
+                }
+                if (!t[off & 2047]) break;
+                p[k] = t[off & 2047];
             }
-            for (k = 0; k < SU_PLACE - 1 && t[off + k]; k++)
-                p[k] = t[off + k];
         }
         return;
     }
