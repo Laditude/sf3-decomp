@@ -1397,11 +1397,36 @@ ORIG(0x06012510) s32 s1st_load_at(s32 id, u32 to, s32 offset, s32 bytes)
  * registered, slots 2-7 at volume 127; the request queues emptied, no group or tone loaded, every slot's current id
  * -1, the next song started at once (mode 1), the SMPC setting's bit 0x100 copied to 0x06029D84's flag byte (0x80),
  * the overlay mode off, the queues unlocked; 0 */
+/* Unpromoted Audio (OPT_FIX_UNPROMOTED_MUSIC, X007 x007_unit_sound) plays 0x01 / 0x03, STAFF.SEQ's songs #0 / #1, which
+ * S3's sound layout has in a loaded group (28, with F_HONE.TON) where S2's had them resident: each such combat read
+ * STAFF.SEQ (and F_HONE.TON) at its start and the battle map's group back at its end (P12, +92 frames). With the switch
+ * the two songs are resident as SEQ bank 4: STAFF.SEQ's first 2,744 bytes (its header, the count made 2, and songs #0
+ * and #1, which use tone bank 0 only) copied at the start-up to sound RAM 0xA500-0xAFB7, in the driver's area-list
+ * room 0xA000-0xAFFF, of which the driver reads only the first 256 bytes (command 08's list 0, the one map it is sent)
+ * and the start-up writes 0x404 (the map copy); zero in 1,321 saved states of S3's engine (ENGINE_NOTES "Unpromoted
+ * themes resident") */
+#define UNPROM_GROUP        28                     /* STAFF.SEQ's group (0x01 #0, 0x03 #1, 0x46 #2, 0x47 #3) */
+#define UNPROM_AT           0xA500                 /* SEQ bank 4 in sound RAM */
+#define UNPROM_BYTES        2744                   /* STAFF.SEQ's header and songs #0-#1: where song #2 starts */
+#define UNPROM_BUF          0x060A0000             /* SOUND.ENV's buffer, free once the driver has it */
+#define UNPROM_READY        (MEM16(0x25A00000 + UNPROM_AT) == 2)   /* bank 4 made (its count word; 0 after the start-up) */
 ORIG(0x0601252C) s32 s1st_sound_init(void)
 {
     struct { u32 drv; u16 drv_size; u32 map; u16 map_size; } env;
     s32 i;
+#if OPT_FIX_UNPROMOTED_MUSIC
+    u32 *m;
+#endif
     s1st_load_file(0x1B4, 0x060A0000);
+#if OPT_FIX_UNPROMOTED_MUSIC
+    /* SEQ bank 4 (kind 1, id 4) added to the area map before its end entry (bit 7 of the first byte) */
+    for (m = (u32 *)0x060A7E00; !(*m & 0x80000000); m += 2)
+        ;
+    m[2] = m[0];
+    m[3] = m[1];
+    m[0] = 0x14000000 | UNPROM_AT;
+    m[1] = UNPROM_BYTES;
+#endif
     env.drv = 0x060A0000;
     env.drv_size = 0x7E00;
     env.map = 0x060A7E00;
@@ -1442,6 +1467,15 @@ ORIG(0x0601252C) s32 s1st_sound_init(void)
     MEM32(0x06021910) = 0;
     SND_LOCK = 0;
     MEM32(0x06021914) = 1;
+#if OPT_FIX_UNPROMOTED_MUSIC
+    /* bank 4 filled from STAFF.SEQ's first two sectors (when song #2 starts where expected: offset table entry 2, at +10)
+     * and marked loaded (sl_area_load sets its size word's bit 31) */
+    s1st_load_at(MEM32(0x06021558 + UNPROM_GROUP * 8), UNPROM_BUF, 0, UNPROM_BYTES);
+    if (!MEM16(UNPROM_BUF + 10) && MEM16(UNPROM_BUF + 12) == UNPROM_BYTES) {
+        MEM16(UNPROM_BUF) = 2;
+        snd_1755C(UNPROM_BUF, UNPROM_BYTES, 1, 4);
+    }
+#endif
     return 0;
 }
 
@@ -1826,6 +1860,13 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
         }
     found2:
         bank = group ? 3 : 2;
+#if OPT_FIX_UNPROMOTED_MUSIC
+        /* STAFF.SEQ's songs #0-#1 (0x01, 0x03) from the resident bank 4: started at once, the loaded group and TON kept */
+        if (group == UNPROM_GROUP && song <= 1 && UNPROM_READY) {
+            group = 0;
+            bank = 4;
+        }
+#endif
         if (SND_OVERLAY) {
             if (group && SND_GROUP != (u32)group) {
                 SND_OVERLAY = 0;

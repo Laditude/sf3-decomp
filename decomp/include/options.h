@@ -586,7 +586,10 @@
 
 /* X007 0x06056698 (x007_unit_sound): a character of the first tier (class 31 or below) plays S2's unpromoted track in
  * a force that has one (nibble 0 and 1: 0x01, 2: 0x03; Julian's force has none) instead of the promoted one the
- * party table gives it, unless a table edit already gave the tiers different tracks. Catalog tp-sc3-unpromoted-music-fix */
+ * party table gives it, unless a table edit already gave the tiers different tracks. Those two songs (STAFF.SEQ #0, #1) are
+ * not resident on S3's sound layout, so 1ST makes them resident with the switch (P12, 25 Nov 2026): s1st_sound_init loads
+ * them as SEQ bank 4 to sound RAM 0xA500 and s1st_sound_pump starts them from there, with no CD read and the battle
+ * map's group kept. Catalog tp-sc3-unpromoted-music-fix */
 #ifndef OPT_FIX_UNPROMOTED_MUSIC
 #define OPT_FIX_UNPROMOTED_MUSIC 0
 #endif
