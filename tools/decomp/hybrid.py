@@ -456,11 +456,80 @@ def options(preset=None, names=()):
     return [f'-DOPT_{k}={v}' for k, v in val.items()]   # NAME=N: a valued switch (NAME alone is NAME=1)
 
 
+def _bc():
+    """tools/decomp/buildcache.py (the content-keyed cache of results, 25 Nov 2026), loaded by path; None when this copy of the
+    tools has none or it is off (SF3_BUILD_CACHE=off, SF3_BUILD_FRESH=1)"""
+    if '_bc' not in _BC:
+        _BC['_bc'] = None
+        p = os.path.join(HERE, 'buildcache.py')
+        if os.path.exists(p):
+            try:
+                import importlib.util
+                spec = importlib.util.spec_from_file_location('sf3_buildcache', p)
+                m = importlib.util.module_from_spec(spec); sys.modules['sf3_buildcache'] = m; spec.loader.exec_module(m)
+                _BC['_bc'] = m.bind(sys.modules[__name__])
+            except Exception: _BC['_bc'] = None
+    m = _BC['_bc']
+    return m if m is not None and m.enabled() else None
+
+
+_BC = {}
+
+
+def _cache_key(bc, original, base, c_file, ovl_base, opts, syms, includes, pack, pack_keep, report):
+    """the key of build()'s result: what the compiler sees (preprocessed C), the raw text the marks are read from, the original,
+    the placement arguments and the tools; None when it can't be worked out"""
+    try:
+        src = open(c_file, encoding='utf-8').read()
+        text = bc.preprocess([*CFLAGS, *opts, '-I', os.path.join(ROOT, 'decomp', 'include'),
+                              '-I', os.path.dirname(os.path.abspath(c_file)), *[x for d in includes for x in ('-I', d)], c_file])
+        if text is None: return None
+        if 'names' not in _BC:                   # (kept_with_options reads these: the switches each header macro depends on)
+            _BC['names'] = bc.digest(sorted((k, sorted(v)) for k, v in _option_index().header_names().items()))
+        return bc.digest('hybrid', bc.tools_sha(), os.path.basename(c_file), bc.norm_text(src), local_includes(c_file, src), text,
+                         bc.digest(open(original, 'rb').read()), base, ovl_base, list(opts), CFLAGS,
+                         sorted((syms or {}).items()), bool(pack), bool(pack_keep), bool(report), _BC['names'],
+                         [os.environ.get(k, '') for k in ('HYBRID_KEEP', 'HYBRID_REFUSAL_REPORT')])
+    except OSError:
+        return None
+
+
 def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False,
           pack_keep=False):
     """syms: {name: address} for symbols the C declares extern (tools/decomp/scenes.py: a scene file's variables,
     which sit at other addresses in each file); includes: more header folders; pack: --pack (no overflow area);
-    pack_keep: a function --pack finds no place for stays the original's code instead of failing the build (KEPT)"""
+    pack_keep: a function --pack finds no place for stays the original's code instead of failing the build (KEPT).
+    The result (OUT, OUT.ovl, the report, what it prints) is kept by what it is made from (tools/decomp/buildcache.py): the
+    same inputs write the same files without compiling"""
+    bc = _bc()
+    key = _cache_key(bc, original, base, c_file, ovl_base, opts, syms, includes, pack, pack_keep, report) if bc else None
+    if key:
+        hit = bc.get('hybrid', key)
+        if hit:
+            ent = hit[0]
+            open(out, 'wb').write(ent['out'])
+            if 'ovl' in ent: open(out + '.ovl', 'wb').write(ent['ovl'])
+            elif os.path.exists(out + '.ovl'): os.remove(out + '.ovl')
+            if report: open(report, 'w', encoding='utf-8', newline=chr(10)).write(bc.unmark_out(ent['report'].decode('utf-8'), out))
+            sys.stdout.write(bc.unmark_out(ent['stdout'].decode('utf-8'), out))
+            return
+        import io, time, contextlib
+        t, buf = time.time(), io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                _build_uncached(original, base, c_file, out, report, ovl_base, opts, syms, includes, pack, pack_keep)
+        finally:
+            sys.stdout.write(buf.getvalue())
+        ent = {'out': open(out, 'rb').read(), 'stdout': bc.mark_out(buf.getvalue(), out)}
+        if os.path.exists(out + '.ovl'): ent['ovl'] = open(out + '.ovl', 'rb').read()
+        if report: ent['report'] = bc.mark_out(open(report, encoding='utf-8').read(), out)
+        bc.put('hybrid', key, ent, time.time() - t)
+        return
+    _build_uncached(original, base, c_file, out, report, ovl_base, opts, syms, includes, pack, pack_keep)
+
+
+def _build_uncached(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False,
+                    pack_keep=False):
     # the object, script and section files go to a temporary folder, removed afterwards (until 4 Nov 2026 every
     # build left its folder in %TEMP%: about 7,300 of them filled drive C:)
     work = tempfile.mkdtemp(prefix='hybrid_')

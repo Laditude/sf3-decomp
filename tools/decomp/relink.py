@@ -126,7 +126,62 @@ def analysis(disc):
     return _AN[disc][:2]
 
 
+def _cache_key(bc, file, disc):
+    """the key of relink()'s result (tools/decomp/buildcache.py): the packed build's source and report, the original, the
+    symbols and function map of the analysis the link reads, what the compiler sees of the source, the tools; None when
+    the file can't be relinked (relink() then says why)"""
+    build = scenes.OUT
+    src = os.path.join(build, 'src', file[:-4] + '.c')
+    text = open(src, encoding='utf-8').read()
+    rep = open(os.path.join(build, file + '.txt'), encoding='utf-8').read()
+    orig = open(os.path.join(scenes.ORIGINALS, file), 'rb').read()
+    sc, lib = analysis(disc)
+    present, syms, problems, kept = scenes.resolve(sc, lib, file)
+    if problems: return None
+    funcs = [(a, f['end'], sorted(f['code'])) for a, f in sorted(sc.funcs[file].items())]
+    with tempfile.TemporaryDirectory(prefix='relinkkey_') as d:
+        fn_h = os.path.join(d, 'fn.h')
+        open(fn_h, 'w').write(''.join(f'extern char _fn_0x{t}[];' + chr(10) for t in hybrid.fn_refs(text)))
+        pre = bc.preprocess([*hybrid.CFLAGS, '-DFN_LINKED', '-include', fn_h, '-I', os.path.join(ROOT, 'decomp', 'include'),
+                             '-I', os.path.dirname(src), '-I', scenes.SRC, src])
+    if pre is None: return None
+    return bc.digest('relink', bc.tools_sha('relink.py'), file, disc, bc.norm_text(text),
+                     bc.norm_text(rep, os.path.join(build, file)), bc.digest(orig), sorted(syms.items()),
+                     funcs, pre, hybrid.CFLAGS)
+
+
 def relink(file, disc='S3', out=None):
+    """the file relinked (_relink); the result is kept by what it is made from (tools/decomp/buildcache.py), so the same
+    source, report, original and analysis write the same file without compiling"""
+    if disc != 'S3': scenes.set_disc(disc)
+    bc = hybrid._bc()
+    key = None
+    if bc:
+        try: key = _cache_key(bc, file, disc)
+        except (OSError, KeyError, SystemExit): key = None
+    if not key: return _relink(file, disc, out)
+    out = out or os.path.join(scenes.OUT, 'relink', file)
+    hit = bc.get('relink', key)
+    if hit:
+        ent = hit[0]
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        if not (os.path.exists(out) and open(out, 'rb').read() == ent['out']):     # (written only when it changes, as below)
+            open(out, 'wb').write(ent['out'])
+        open(out + '.map', 'w', encoding='utf-8', newline=chr(10)).write(ent['map'].decode('utf-8'))
+        sys.stdout.write(bc.unmark_out(ent['stdout'].decode('utf-8'), out))
+        return out
+    import io, time, contextlib
+    t, buf = time.time(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf): _relink(file, disc, out)
+    finally:
+        sys.stdout.write(buf.getvalue())
+    bc.put('relink', key, {'out': open(out, 'rb').read(), 'map': open(out + '.map', encoding='utf-8').read(),
+                           'stdout': bc.mark_out(buf.getvalue(), out)}, time.time() - t)
+    return out
+
+
+def _relink(file, disc='S3', out=None):
     if disc != 'S3': scenes.set_disc(disc)
     build = scenes.OUT
     src = os.path.join(build, 'src', file[:-4] + '.c')
