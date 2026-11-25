@@ -97,6 +97,21 @@ that folder:
 - `python emu/church_check.py`: the church's promotion decision and the class shown, for every
   character, against `patches/sf3x/tools_roster.py --check`'s model.
 
+## Does the engine still fit? `build.py fitcheck` (25 Nov 2026, O73)
+
+An image build used to find an engine module without room 20 minutes in (O73: X003). Before merging any C or text change:
+
+    python -I tools/builder/build.py fitcheck [S1 S2 ALL] [--off] [--ident] [--parallel N]
+
+It runs the image build's engine steps without the images (banks_build.py `copy`, `layer`, `new modules`, `new modules --opt`,
+`relink`) for each target with its template's default switches (the Definitive preset; ALL is the all-in-one) and prints one
+line a module that is over (unit, bytes over, the limit address), then the tightest modules' spare bytes (X003's always).
+Exit code 1 when a module doesn't fit. About 7 minutes for S2 alone, targets two at a time, in `Work/tmp/fitcheck/<target>/`.
+`--off` also lays the engine out with no switch; `--ident` compares the switches-off packed modules with the nightly's
+`ident` baseline (a parity break shows now). The image build itself runs the relink right after the engine compile (before
+S3's scene files, 10 minutes later) and checks the free space of its drives before any work. X003's items' text is a hole
+in X003's layout (`relink_modules.HOLE`, 0x620 bytes at BANK_ITEM_TEXT_AT 0x0603A684): the code goes around it.
+
 ## The overnight regression run (17 Nov 2026)
 
 One entry point, `tools/nightly.py`, queues the long checks through `tools/jobq.py` and writes one summary:

@@ -819,16 +819,19 @@ def relink(a):
     relink_modules.RELAX = relax_on()
     print(f'linker relaxation: {"on" if relink_modules.RELAX else "off (BANKS_RELAX=0)"}')
     ms = relink_modules.mods(packed)
-    # X003: the items' text (`banks`, ITEM_TEXT_AT) follows its code, so the code ends before it (16 Nov 2026: with
-    # FIRST_PERSON the original's order ended it at 0x0603A6E0, past 0x0603A684, and `banks` stopped)
+    # X003: the items' text (`banks`, ITEM_TEXT_AT) is a hole in the layout (relink_modules.HOLE): 0x620 bytes at
+    # 0x0603A684 the code goes around, as it goes around the island at 0x0603ACA4 (16 Nov 2026: with FIRST_PERSON the
+    # original's order ended the code at 0x0603A6E0, past 0x0603A684, and `banks` stopped; 25 Nov 2026 (O73): the text
+    # once ended the code, so the 692 free bytes after the island at 0x0603ACA4 (to the region's end 0x0603AF7C) were
+    # lost, and the item-text work of 24 Nov had X003 about 420 bytes over)
     # X002: the items' rows (`banks`, ITEM_ROWS_N x 24 bytes) end its region, so its code ends before them (16 Nov 2026:
     # with EXTENDED_SPECIALS and the block's id x002_main grew and the original's order ended the code at 0x0602D1E8,
     # past the rows' 0x0602D1DC; a layout that fitted before is the same)
     x3 = ms['X003']
     relink_modules.ROOM = ({} if 'standalone' in SC else      # (no S1 code goes into the PD Standalone's X007/X013,
                            {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM,   # no items' text)
-                            'X003': max(x3.slot[a] for a in x3.starts) - ITEM_TEXT_AT,
                             'X002': 24 * ITEM_ROWS_N})
+    relink_modules.HOLE = {} if 'standalone' in SC else {'X003': (ITEM_TEXT_AT, ITEM_TEXT_ROOM)}
     out = os.path.join(BANKS, OPT_OUT, 'relinked')
     clear_stamp(out)
     # the PINs from a scan of this copy's C over this packed build (its own, beside the relinked modules: S3's
@@ -1653,7 +1656,7 @@ def banks(a):
     lo, hi, end, _ = maps['X003']
     if ITEM_TEXT_AT + ITEM_TEXT_ROOM > hi: sys.exit(f'X003\'s code region ends at {hi:08X}, before the items\' text')
     txt, shown = item_text_table()
-    put_in_region(x03, 0x06036800, lo, hi, end, txt, ITEM_TEXT_AT, 'the items\' text in X003')
+    put_in_region(x03, 0x06036800, lo, hi, end if 'standalone' in SC else 0, txt, ITEM_TEXT_AT, 'the items\' text in X003')   # (a hole in the layout: the code may go on after it)
     open(os.path.join(OUT_BANKS, 'X003.BIN'), 'wb').write(x03)
     rep.append(f'X003: the text of ids {ITEM_FIRST:#x}-{ITEM_FIRST + ITEM_ROWS_N - 1:#x} at {ITEM_TEXT_AT:08X} ({len(txt)} '
                f'bytes; its code ends at {end:08X}): ' + ', '.join(shown))

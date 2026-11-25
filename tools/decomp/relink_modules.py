@@ -629,6 +629,11 @@ def save_mac_asm(x, obj, work):
 
 
 ROOM = {}                                            # module -> bytes of its region's end the code must leave free (relink())
+# module -> (address, bytes) of a hole inside the region that another build step fills (banks_build.py: X003's items' text at
+# BANK_ITEM_TEXT_AT), kept out of the layout like an island but written as nops. Before 25 Nov 2026 that text's start ended
+# X003's code (ROOM: everything from there to the region's end, 2,296 bytes, 692 of them free after the island at
+# 0x0603ACA4); with a hole the code goes on after it (O73)
+HOLE = {}
 SOFT_PINS = set()                                  # relink(): pins only for a fall-through
 # Linker relaxation (23 Nov 2026; the user, round 22: "minor timing differences are acceptable and fall within parity";
 # Work/analysis/shrink_levers_2026-11-22.md lever 1): the C compiled with -mrelax and linked with --relax, so a call
@@ -842,6 +847,13 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
     hi = max(x.slot[a] for a in x.starts)
     _, _, isl = islands_of(x)
     islands = [(s, e, w) for s, e, w in isl]
+    hole = HOLE.get(name)
+    if hole:
+        if not (lo <= hole[0] and hole[0] + hole[1] <= hi): raise RelinkError(f'the hole {hole[0]:08X}+{hole[1]} is outside the region')
+        if any(s < hole[0] + hole[1] and hole[0] < e for s, e, _ in islands):
+            raise RelinkError(f'an island lies in the hole {hole[0]:08X}-{hole[0] + hole[1]:08X}')
+        islands.append((hole[0], hole[0] + hole[1], 'hole (filled by the banks step)'))
+        islands.sort()
     # the C functions the module's own original code (hand-written, kept under option C) branches to: a bsr or bra
     # can't be relocated, so they keep their addresses (1ST: SGL's 0x0600FEB2 bsr 0x0600FF3E)
     ob = orig_branches(x)
@@ -944,7 +956,21 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                         *([wrap] if wrap else []), obj])
             return new
 
-        place, how = arrange(secs)
+        try:
+            place, how = arrange(secs)
+        except RelinkError:
+            if not RELAX: raise
+            # (o73, 25 Nov 2026) the first layout uses the unrelaxed sizes, so a module whose unrelaxed code doesn't fit
+            # (X003: 16,096 bytes in its room, 15,860 relaxed) failed although its relaxed code does. Link the sections one
+            # after another once (no region, no islands) to measure the relaxed sizes and lay those out: the loop below
+            # then settles them as before, and fails with the layout's message if they don't fit either
+            at, scratch = lo, {}
+            for n, (sz, al) in sorted(secs.items()):
+                at = (at + al - 1) // al * al
+                scratch[n] = at; at += sz
+            link(scratch)
+            rs = section_sizes(elf)
+            place, how = arrange({n: (min(rs[n], sz), al) for n, (sz, al) in secs.items()})
         new = link(place)
         relaxed = None
         if RELAX:                                      # the sizes the relaxed link measures, until they hold
@@ -975,7 +1001,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         data = bytearray(x.data)
         isl_at = lambda a: any(s <= a < e for s, e, _ in islands)
         for a in range(lo, hi, 2):                     # the code region: nop, but the islands keep their bytes
-            if not isl_at(a): data[a - x.base:a - x.base + 2] = b'\x00\x09'
+            if not isl_at(a) or (hole and hole[0] <= a < hole[0] + hole[1]): data[a - x.base:a - x.base + 2] = b'\x00\x09'
         used = bytearray(hi - lo)
         for n, a in place.items():
             sz = secs[n][0]
@@ -1059,18 +1085,20 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
             for a, v in middle: print(f'  names the middle of a C function: word at {a:08X} = {v:08X}')
         return dict(module=name, base=x.base, size=len(x.data), ovl=None, relinked=True, lo=lo, hi=hi, end=end,
                     free=free, pinned=sorted({p_ for p_ in pins if new.get(p_) == p_}), map=[[o, a, secs[f'.orig.0x{o:08X}'][0]] for o, a in sorted(new.items())],
-                    islands=[[s, e] for s, e, _ in islands], odd=odd, middle=middle,
+                    islands=[[s, e] for s, e, w in islands if not w.startswith('hole')], odd=odd, middle=middle,
+                    **({'hole': list(hole)} if hole else {}),
                     **({'relaxed': True, 'unrelaxed': relaxed[0]} if relaxed else {}))
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _worker_init(packed, relax, room):
+def _worker_init(packed, relax, room, hole=None):
     """a pool worker (parjobs.py; also run in this process with one worker): the settings the caller set on this module,
     and the packed build's modules read once"""
     global PACKED, RELAX
     PACKED, RELAX = packed, relax
     ROOM.clear(); ROOM.update(room)
+    HOLE.clear(); HOLE.update(hole or {})
     mods(packed)
 
 
@@ -1093,7 +1121,7 @@ def relink_all(names, out_dir, pins_js, what='modules'):
     import importlib, parjobs
     me = importlib.import_module('relink_modules')     # (run as a script, this file is __main__: the workers import it by name)
     res = parjobs.map_ordered(me._worker_relink, [(n, out_dir, tuple(pins_js.get(n, ()))) for n in names], me._worker_init,
-                              (PACKED, RELAX, dict(ROOM)), what=what)
+                              (PACKED, RELAX, dict(ROOM), dict(HOLE)), what=what)
     man, bad = [], {}
     for n, (kind, v, text) in zip(names, res):
         print(text, end='', flush=True)

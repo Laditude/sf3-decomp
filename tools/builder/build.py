@@ -1,6 +1,7 @@
 """The builder from the command line (16 Nov 2026): one build, the same plan and recipe the page's Build button runs
 (server.make_plan, recipes.RECIPES[...]['run']), its log printed as it comes.
 
+    python -I tools/builder/build.py fitcheck [S1 S2 ALL PD] [--off] [--ident]   the engine's room check, no image (tools/decomp/fitcheck.py)
     python -I tools/builder/build.py TEMPLATE [--disc SLOT=IMAGE ...] [--out FOLDER] [--enable ID ...] [--disable ID ...]
                                      [--replace] [--force]
 
@@ -19,6 +20,10 @@ from jobs import Runner
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == 'fitcheck':       # (25 Nov 2026, O73: tools/decomp/fitcheck.py)
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'decomp'))
+        import fitcheck
+        return fitcheck.main(sys.argv[2:])
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('template')
     ap.add_argument('--disc', action='append', default=[], metavar='SLOT=IMAGE')

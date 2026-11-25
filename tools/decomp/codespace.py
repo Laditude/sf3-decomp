@@ -412,11 +412,12 @@ def measure_relinked(folder, switches, data):
     for m in json.load(open(os.path.join(folder, 'manifest.json'), encoding='utf-8')):
         u, rec = m['module'], data['units'].get(m['module'])
         if not rec or 'error' in rec: continue
-        res = m['hi'] - banks_build.ITEM_TEXT_AT if u == 'X003' else reserved.get(u, 0)
+        hole = (m.get('hole') or [0, 0])[1]       # (X003's items' text: a hole in the layout, counted in `free` as an island)
+        res = hole or reserved.get(u, 0)
         keys, unknown = est.keys_for(rec, keys_all)
         c, errors = est.c_bytes(rec, keys)
         if errors or unknown: sys.exit(f'{u}: no measurement of {errors or unknown} (measure the unit first)')
-        out[u] = {'room': m['hi'] - m['lo'] - res, 'reserved': res, 'used': m['hi'] - m['lo'] - m['free'], 'c': c,
+        out[u] = {'room': m['hi'] - m['lo'] - res, 'reserved': res, 'used': m['hi'] - m['lo'] - m['free'] - hole, 'c': c,
                   'keys': keys}
     return {'format': 1, 'made': datetime.datetime.now().isoformat(timespec='seconds'), 'codespace_made': data.get('made'),
             'switches': keys_all, 'units': out}
