@@ -161,6 +161,8 @@ def main():
                     'SOUND.ENV) and replaces the disc\'s')
     ap.add_argument('--file', action='append', default=[], help='NAME=PATH: a disc file replaced by PATH (same size, e.g. '
                     'EFFECT.BIN rebuilt with switches on)')
+    ap.add_argument('--layout', action='store_true', help='P13 (25 Nov 2026): the files placed where their reads happen '
+                    '(tools/disc/layout.py; the base order, a grown file in its place); without it a grown file goes to the end')
     ap.add_argument('--item-text', default='', help='the text step (24 Nov 2026, tools/text/item_text.py): "icons" (the '
                     'element icon block in every text bank: RESISTANCE_ICONS) or 1 / 2 (WEAPON_TEXT: the item descriptions '
                     'shortened, the block too); each bank within its sectors')
@@ -219,7 +221,7 @@ def main():
         print(f'{n}: added as file {i}')
     if a.stage_only: return
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
-    build_disc.build(cue, a.out, files, add, repack=False)
+    build_disc.build(cue, a.out, files, add, repack=False, layout=a.layout)
     print(f'image: {a.out}.cue')
 
 

@@ -454,7 +454,7 @@ def s3_base_run(job, plan, ctx):
     job.say(wording.t('msg.build.building_output_name_from_game', output_name=plan["output_name"], game=d.get("game")))
     job.say(wording.t('msg.build.this_copies_your_disc_and_puts'))
     t = time.time()
-    extra, spbk = [], None
+    extra, spbk = ['--layout'], None           # (P13) the files placed where their reads happen
     if plan.get('switches'):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
         spbk = specials_block_id(plan['switches'], cue)          # the Extension on: X002 loads the block by this id

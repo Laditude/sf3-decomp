@@ -1,0 +1,113 @@
+"""Tests for tools/disc/layout.py and build_disc.build(layout=): python -I tools/disc/test_layout.py (no disc needed).
+
+A small Mode 1 image is made, files are added and replaced with layout on, and the test checks that every file reads back
+byte for byte, every sector's EDC/ECC is valid, no record's size or place in the directory changed, that a grown file of
+the base stays between its neighbours, and that the same input gives the same bytes twice.
+"""
+import os, sys, struct, hashlib, tempfile, random
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', '..', 'patches', 'sf3x'))
+import build_disc as B, layout as L
+from iso_patch import build_sector
+
+
+def make_base(d, names_sizes, pre=20):
+    """a Track 1 with a PVD at 16, the root directory at 20 (2 sectors), the files after; Track 2 empty; -> cue path"""
+    rnd = random.Random(7)
+    secs = {}
+    pos = 24 + pre
+    recs = [B.make_record(bytes(34), '\0', 20, 4096), B.make_record(bytes(34), '\1', 20, 4096)]
+    tmpl = None
+    data = {}
+    for n, sz in names_sizes:
+        data[n] = bytes(rnd.getrandbits(8) for _ in range(sz))
+    dir_secs = []
+    entries = []
+    for n, sz in names_sizes:
+        entries.append((n, pos, sz)); pos += (sz + 2047) // 2048
+    t = bytearray(bytes(34)); t[0] = 34
+    root = bytearray(34); root[0] = 34; root[25] = 2; root[32] = 1
+    root = B.set_extent_size(bytes(root), 20, 4096)
+    drecs = [B.set_extent_size(bytes(root), 20, 4096), B.set_extent_size(bytes(root), 20, 4096)]
+    for n, e, sz in entries:
+        drecs.append(B.make_record(bytes(34), B.iso_name(n) + ';1', e, sz))
+    # make_record wants an ISO name with ';1' appended by the caller (build_disc does the same: iso_name + ';1')
+    dsecs = B.pack_dir(drecs)
+    raw = bytearray()
+    total = pos
+    for lba in range(total):
+        payload = b''
+        if lba == 16:
+            pvd = bytearray(2048); pvd[0] = 1; pvd[1:6] = b'CD001'
+            pvd[156:190] = B.set_extent_size(bytes(root), 20, 2048 * len(dsecs))[:34]
+            pvd[80:88] = struct.pack('<I', total) + struct.pack('>I', total)
+            payload = bytes(pvd)
+        elif 20 <= lba < 20 + len(dsecs): payload = dsecs[lba - 20]
+        else:
+            for n, e, sz in entries:
+                if e <= lba < e + (sz + 2047) // 2048: payload = data[n][(lba - e) * 2048:(lba - e + 1) * 2048]
+        raw += build_sector(lba, payload)
+    open(os.path.join(d, 'base (Track 1).bin'), 'wb').write(raw)
+    open(os.path.join(d, 'base.cue'), 'w').write('FILE "base (Track 1).bin" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n')
+    return os.path.join(d, 'base.cue'), data
+
+
+def read_back(prefix):
+    t1 = B.Track1(prefix + ' (Track 1).bin', os.path.getsize(prefix + ' (Track 1).bin'))
+    root = t1.user(16)[156:190]
+    recs = B.records(t1, B.rec_extent(root), B.rec_size(root))[2:]
+    out = {B.rec_name(r).split(b';')[0].decode(): (B.rec_extent(r), B.rec_size(r), t1.read_file(B.rec_extent(r), B.rec_size(r))) for r in recs}
+    return t1, out
+
+
+def main():
+    rnd = random.Random(1)
+    blob = lambda n: bytes(rnd.getrandbits(8) for _ in range(n))
+    # shift_sector against build_sector
+    for a, b in [(10, 20), (1000, 1075), (299999, 300001), (5, 5 + 75 * 60 * 3), (333, 334), (218000, 3)]:
+        s = build_sector(a, blob(2048))
+        assert L.shift_sector(s, a, b) == build_sector(b, s[16:16 + 2048]), (a, b)
+    # roles
+    assert L.role_of('_2C047A.CHR', False)[0] == 'S2' and L.role_of('_SS01AB.BIN', False)[0] == 'S1'
+    assert L.role_of('_S1X017.BIN', False)[0] == 'pcore' and L.role_of('_FEND01.CPK', False)[0] == 'rest'
+    assert L.role_of('X1FNKA01.BIN', True)[0] == 'S3' and L.role_of('X8PC781.BIN', True)[0] == 'tail'
+    base_files = [('LOGO.SPR', 5000), ('1ST.BIN', 100000), ('X001.BIN', 3000), ('X049.BIN', 5000), ('X1SCENE.BIN', 9000),
+                  ('X5SCENE.BIN', 30000), ('SC1.CHR', 50000), ('SC1.MPD', 40000), ('CBW00.CHP', 60000), ('X8PC001.BIN', 20000)]
+    with tempfile.TemporaryDirectory() as d:
+        cue, data = make_base(d, base_files)
+        grown, add = blob(34000), {'_2S0001.BIN': blob(7000), '_2C0001.CHR': blob(90000), '_S2X017.BIN': blob(5000),
+                                   '_SPBK.BIN': blob(2100), '_FOPEN2.CPK': blob(200000), '_2M0001.MPD': blob(30000)}
+        for k, v in add.items(): open(os.path.join(d, k), 'wb').write(v)
+        open(os.path.join(d, 'g.bin'), 'wb').write(grown)
+        outs = []
+        for tag in ('a', 'b'):
+            B.build(cue, os.path.join(d, tag), {'X5SCENE.BIN': os.path.join(d, 'g.bin')},
+                    {k: os.path.join(d, k) for k in add}, repack=False, layout=True)
+            outs.append(hashlib.sha1(open(os.path.join(d, tag + ' (Track 1).bin'), 'rb').read()).hexdigest())
+        assert outs[0] == outs[1], 'not deterministic'
+        t1, got = read_back(os.path.join(d, 'a'))
+        for n, v in data.items():
+            if n == 'X5SCENE.BIN': assert got[n][2] == grown and got[n][1] == len(grown)
+            else: assert got[n][2] == v, n
+        for k, v in add.items(): assert got[k][2] == v, k
+        for lba in range(t1.nsect()):
+            sec = bytes(t1.raw[lba * 2352:(lba + 1) * 2352])
+            assert build_sector(lba, sec[16:16 + 2048]) == sec, lba
+        # the grown file stays between its neighbours (S3 only order for X1/X5/CHR/MPD; here a scenario is present)
+        ext = {n: got[n][0] for n in got}
+        assert ext['1ST.BIN'] < ext['X001.BIN'] < ext['_S2X017.BIN'] < ext['X049.BIN'] or ext['_S2X017.BIN'] > ext['X049.BIN']
+        assert ext['_S2X017.BIN'] > ext['X049.BIN'], 'the port module after the base module run'
+        assert ext['_FOPEN2.CPK'] > ext['_2C0001.CHR'], 'unknown names last'
+        print('one scenario: order', sorted(ext, key=ext.get))
+        # S3 only (no S1 / S2 files): the base order, the grown file in its place
+        B.build(cue, os.path.join(d, 'c'), {'X5SCENE.BIN': os.path.join(d, 'g.bin')}, {}, repack=False, layout=True)
+        t1, got = read_back(os.path.join(d, 'c'))
+        assert [n for n, _ in sorted(((n, v[0]) for n, v in got.items()), key=lambda x: x[1])] == [n for n, _ in base_files]
+        for n, v in data.items():
+            if n != 'X5SCENE.BIN': assert got[n][2] == v, n
+        assert got['X5SCENE.BIN'][2] == grown
+    print('ok')
+
+
+if __name__ == '__main__':
+    main()

@@ -2336,7 +2336,7 @@ def image(a):
     out_dir = os.path.join(IMAGES, a.name or SCEN.lower())
     os.makedirs(out_dir, exist_ok=True)
     tmp = a.out or os.path.join(out_dir, f'SF3 Complete {SCEN}')      # (--out: the builder's image, 16 Nov 2026)
-    build_disc.build(base_cue(a.base), tmp, replace, add, repack=False)
+    build_disc.build(base_cue(a.base), tmp, replace, add, repack=False, layout=True)     # (P13) files where their reads happen
     rep.append(f'base: {base_cue(a.base)}')
     order_root(tmp + ' (Track 1).bin', ids, reuse, s3)
     rep.append(f'image: {tmp}.cue ({len(replace)} S3 files replaced, {len(add)} added)')
@@ -2627,7 +2627,7 @@ def image_all(a):
     out_dir = os.path.join(IMAGES, a.name or 'all')
     os.makedirs(out_dir, exist_ok=True)
     tmp = a.out or os.path.join(out_dir, 'SF3 Definitive')
-    build_disc.build(base_cue(a.base), tmp, replace, disc, repack=True, dedupe_files=True)
+    build_disc.build(base_cue(a.base), tmp, replace, disc, repack=True, dedupe_files=True, layout=True)
     rep.append(f'base: {base_cue(a.base)}; {len(replace)} S3 files replaced, {len(disc)} files added (every directory\'s), '
                f'identical files kept once (--dedupe)')
     recs = build_disc.built_records(tmp)
