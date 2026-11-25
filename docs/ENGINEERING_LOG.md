@@ -373,3 +373,13 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   the 35 `engine/` hashes are new. Both wait for `nightly.py accept` (the user's or the nightly's call).
 
 - **24 Nov (qol-6), user-supplied art inputs:** the Earth element icon needs the Negate tile, another game's art the project owner supplies. It is a build input like the translation's: never committed, nothing derived from it committed (tools/text/earth_icon.py holds only the recipe: recolour, scale 24 -> 9, rotate, composite, RotSprite). Found by `earth_icon.tile_path()`: the builder setting `earth_tile` (app_paths.DEFAULTS; recipes sets SF3_EARTH_TILE from it), else the `SF3_EARTH_TILE` variable, else `<Work>/reference/user_art/earth_icon_base_blue.png`. Missing -> `block_for` builds the 7-icon block (1,008 bytes), x017_ri_rows prints "Erth", and the step's report line says so. The icon's four added colours (CRAM 213-216) are not in X003's table, so the block lists them (+6 count, (u16 index, u16 word) pairs after the last icon) and x003_char writes them to colour RAM when it draws an icon; `make()` refuses indices whose table entry is not 0. Block with Earth 1,200 bytes (1,176 + 16 colour bytes, padded to 24); check --mode 2: 0 of 231 weapons over 300 px, banks grow at most 832 bytes, 21 pass their sectors (image_banks moves those to the image's end). Packed X003/X017 with the switches off identical to main; the Definitive preset's X003 is 72 bytes larger.
+
+- **25 Nov (qol-6 merge), the Earth icon proven in an image:** `qol-6` rebased on the relinked main (one docs conflict, both sides kept; no engine conflict:
+  `x003_char`'s two added lines sit in the same TI_ICONS block). Fit check (Definitive and switches off, S1, S2, all-in-one): X003 868 bytes spare
+  with the Definitive switches (936 before, 68 for the colour loop), 1,796 off. The `fitcheck --ident` line is not usable since the baseline gained
+  the `engine/` keys (it hashes only the packed modules and prints "35 of 35 differ"): the switches-off identity was run as the nightly's `ident`
+  step on the branch (70 of 70 files, packed and `engine/`, equal to Work/nightly/baseline/ident.json). The builder's own Definitive S3 build still
+  refuses (planned items), so the S3 test image is `emu/alltest_build.py definitive`, which now also adds the text step (`--item-text`, from
+  `recipes.item_text_spec`) as `recipes.s3_base_run` does: until now the nightly's S3 image had no text banks and no icon block, so Resistance Icons
+  could not show in it. A check of an icon in a state is by the window's element -> VDP1 command (colour mode 1, a 4-bit texture and a colour
+  table at CMDCOLR * 8 of 16 CRAM indices) -> the 256 indices, not by a screenshot.
