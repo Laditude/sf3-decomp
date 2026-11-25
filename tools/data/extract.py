@@ -108,6 +108,10 @@ def main():
     with open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write('\n'.join(report) + '\n')
     print('\n'.join(report))
+    if not bad and not a.no_merge and len(tags) == len(TAGS):
+        sys.path.insert(0, os.path.join(HERE, '..'))
+        import cachestamp, x5lib            # (tools/cachestamp.py: what made the tables; banks_build's check reads it)
+        cachestamp.write(a.out, 'data', {t: x5lib.DISCS[t] for t in tags if t in x5lib.DISCS})
     return 1 if bad else 0
 
 

@@ -24,7 +24,7 @@ Exit status 1 only when a result got worse (worse()) or a lockstep state drifted
 better, or a log changed with the same result line, reports CHANGED and exits 0 (before, any change exited 1, so a
 job's "failed" said nothing).
 """
-import os, re, sys, ast, json, glob, hashlib, argparse, subprocess
+import os, re, sys, ast, json, glob, time, hashlib, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
@@ -42,6 +42,15 @@ CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll'
 CORES = {'test': CORE, 'lockstep': 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_poke_libretro.dll'}   # 9 Nov 2026
 SCRIPT = {'test': 'scene_test.py', 'lockstep': 'scene_lockstep.py'}
 LOGDIR = {'test': 'test', 'lockstep': 'lockstep'}
+
+
+def _head():
+    """the commit of the tools that made a result (a stamp only: the key above decides what is tested again)"""
+    try:
+        r = subprocess.run(['git', '-C', ROOT, 'rev-parse', '--short=8', 'HEAD'], capture_output=True, text=True, timeout=30)
+        return r.stdout.strip() if r.returncode == 0 else '?'
+    except (OSError, subprocess.SubprocessError):
+        return '?'
 
 
 def scene_states_fast_py():
@@ -282,7 +291,7 @@ def main():
                 tag = 'CHANGED'
                 os.replace(lp, os.path.join(cdir, f + '.prev.txt'))
             open(lp, 'w', encoding='utf-8', newline='\n').write(log + '\n')
-            cache[f] = dict(key=keys[f], line=res)
+            cache[f] = dict(key=keys[f], line=res, commit=_head(), made=time.strftime('%Y-%m-%d %H:%M'))   # (the stamp: what tested it)
         ok = bool(re.match(r'\d+ (states|functions?), 0 (with|differ)', res)) or res.startswith('no ')
         bad += not ok
         changed += tag == 'CHANGED'

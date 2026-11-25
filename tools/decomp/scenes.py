@@ -141,6 +141,9 @@ def port_files(disc):
     file; rows not ported, which take the fallback row's files, name none) and report.txt (merged id -> file). A
     file the port copies for a row (S2 X1BTL230's rows 37-42, <prefix>V<n>.BIN: other monsters) is X1<name>_R<row>."""
     bank = os.path.join(WORK, 'port', disc + 'bank')
+    sys.path.insert(0, os.path.join(ROOT, 'tools'))
+    import cachestamp
+    cachestamp.require(WORK, 'port', disc)
     if not os.path.exists(os.path.join(bank, 'scenes.json')):
         sys.exit(f'{bank}: no port of {disc} (tools/build_unified.py makes it)')
     ids = {}

@@ -71,10 +71,14 @@ def main():
     # the scene files' originals as scenes.py reads them (S3's from the disc to WORK/S3/scenes; the scenario's from the
     # port, with the translation's changes undone, to WORK/decomp_build/<S>/originals): the bank step reads their index
     # even when a build's scene files come from the builder's cache
-    env = dict(os.environ, SF3_WORK=W)
+    env = dict(os.environ, SF3_WORK=W, SF3_ALLOW_STALE='1')     # (the folder is being made: stamped below, after this step)
     code = ('import sys; sys.path.insert(0, %r); import scenes; scenes.originals("S3"); scenes.set_disc(%r); '
             'scenes.originals(%r)' % (os.path.join(TOOLS, 'decomp'), tag, tag))
     subprocess.run([sys.executable, '-I', '-c', code], check=True, env=env)
+    # the stamp (tools/cachestamp.py): the commit of the tools and the discs this folder was made by; a build that reads
+    # the dev's Work folder (SF3_WORK_COPIES=1, the nightly) stops when the tools changed since
+    import cachestamp
+    cachestamp.write(out, 'port', x5lib.DISCS)
     print(f'{tag}: port written to {out}', flush=True)
 
 
