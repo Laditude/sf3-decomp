@@ -177,12 +177,12 @@ ORIG(0x06019790) void cd_irq_level_set(s32 level)
 /* the status register (no C expression for it: one instruction each, as 1st.c's frame wait) */
 ORIG(0x060197DC) void cd_sr_set(u32 sr)
 {
-    __asm__ volatile("ldc %0,sr" : : "r"(sr) : "memory");
+    SF3_SR_SET(sr);
 }
 
 ORIG(0x060197EC) u32 cd_sr_get(void)
 {
     u32 sr;
-    __asm__ volatile("stc sr,%0" : "=r"(sr));
+    SF3_SR_GET(sr);
     return sr;
 }

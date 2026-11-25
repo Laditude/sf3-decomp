@@ -77,8 +77,8 @@ ENTRY(0x06039A50)
 #define mv3c_wrap      CALLF(0x0603B318, void, (void))
 
 /* the status register: read, and set */
-#define mv3_sr_get()  ({ u32 _s; __asm__ volatile("stc sr,%0" : "=r"(_s)); _s; })
-#define mv3_sr_set(v) __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory")
+#define mv3_sr_get()  ({ u32 _s; SF3_SR_GET(_s); _s; })
+#define mv3_sr_set(v) SF3_SR_SET(v)
 
 /* the ring buffer position of byte offset v6 (B+0x9C base, B+0xA4 origin, B+0xA8 size): the wrap done with the
  * unsigned divide helper; the result in dst (d is a scratch) */

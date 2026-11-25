@@ -230,17 +230,25 @@ s32 x007_mon_sheet(s32 id);
  * r4 and T), called the same way so that the calls match */
 static inline __attribute__((always_inline)) s32 s1st_asr21(s32 v)
 {
+#ifdef PLATFORM_PC
+    return v >> 21;                         /* PLATFORM_PC: the shift itself */
+#else
     register s32 r4 __asm__("r4") = v;
     __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DDE) : "pr", "t");
     return r4;
+#endif
 }
 
 /* 1ST 0x06020DFC: v >> 8 (arithmetic), the same libgcc shift chain entered for 8 places */
 static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 {
+#ifdef PLATFORM_PC
+    return v >> 8;                          /* PLATFORM_PC: the shift itself */
+#else
     register s32 r4 __asm__("r4") = v;
     __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFC) : "pr", "t");
     return r4;
+#endif
 }
 
 /* a world coordinate (16.16) to its cell (32 units), rounding toward 0 */

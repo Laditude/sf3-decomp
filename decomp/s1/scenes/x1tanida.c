@@ -460,16 +460,22 @@ ORIG(0x0605EE34) void f_0605EE34(int param_1,int param_2)
   int a0;
   int iVar2;
   int *piVar3;
+#ifndef PLATFORM_PC
   register int r4v asm("r4");
+#endif
   
   piVar3 = (int *)0x60613c0;
   if (param_2 < 0) {
     param_2 = param_2 + 0x1ff;
   }
   a0 = 0;
+#ifdef PLATFORM_PC
+  param_2 = param_2 >> 9;   /* PLATFORM_PC: the shift (S1's 1ST helper at 0x0601F56E, taken as >> 9 from the 0x1FF rounding bias above) */
+#else
   r4v = param_2;
   asm volatile("jsr @%1\n\tnop" : "+r"(r4v) : "r"(0x0601F56E) : "r0", "r1", "r2", "r3", "r5", "r6", "r7", "pr", "mach", "macl", "memory");
   param_2 = r4v;
+#endif
   iVar2 = 0;
   do {
     a0 = (int)(short)((short)a0 + (short)param_2);

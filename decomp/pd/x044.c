@@ -1078,7 +1078,13 @@ ORIG(0x0607994C) void x044_options(void)
 #ifdef PD_DISC_LAYOUT
 /* the shift GCC's division by 733 calls (r4 >> 9, SHC's runtime in 1ST): at the PD's place (tools/decomp/hybrid.py's
  * LIBGCC names S3's, 44 bytes higher, where the PD's 1ST has its division) */
+#ifdef PLATFORM_PC
+/* PLATFORM_PC: the compiler divides by 733 itself, so nothing links to the 1ST helper; the shift as C for anything that
+ * names it */
+s32 sf3_ashiftrt_r4_9(s32 v) { return v >> 9; }
+#else
 __asm__(".global ___ashiftrt_r4_9\n\t.set ___ashiftrt_r4_9, 0x06020DCE");
+#endif
 #endif
 
 /* a voice clip (VOICE.DAT) when the switch is on: started, its start waited for (60 frames at most), then frames

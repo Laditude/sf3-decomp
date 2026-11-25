@@ -404,13 +404,13 @@ ORIG(0x0601FD80) void fs_irq_level_set(u32 level)
 /* the status register (one instruction each: no C form; as 1st.c's frame wait and 1st_cd.c) */
 ORIG(0x0601FDCC) void fs_sr_set(u32 sr)
 {
-    __asm__ volatile("ldc %0,sr" : : "r"(sr) : "memory");
+    SF3_SR_SET(sr);
 }
 
 ORIG(0x0601FDDC) u32 fs_sr_get(void)
 {
     u32 sr;
-    __asm__ volatile("stc sr,%0" : "=r"(sr));
+    SF3_SR_GET(sr);
     return sr;
 }
 

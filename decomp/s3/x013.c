@@ -1537,7 +1537,7 @@ ORIG(0x06082268) void x013_damage_points(void)
     t[0] = 650; t[1] = 550; t[2] = 500; t[3] = 440; t[4] = 390; t[5] = 330; t[6] = 280; t[7] = 160; t[8] = 0;
     lv = ra[0x13];
     if (U_CLASS(ra) > 31) lv = (s16)(lv + 10);
-    if (OPT_FIX_EXP_TIERS) {
+    if (OPT(FIX_EXP_TIERS)) {
         if (U_CLASS(ra) > 71) lv = (s16)(lv + 20);
     } else if (U_CLASS(ra) > 63)
         lv = (s16)(lv + 10);

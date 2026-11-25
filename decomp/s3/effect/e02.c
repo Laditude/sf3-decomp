@@ -60,7 +60,7 @@ ORIG(0x06048D24) void e02_gour_init(u32 verts, u32 count, u32 base, u32 shade)
     u32 i;
     u16 v;
     if (MEM8(0x0600402C) != 1)
-        __asm__ volatile("trapa #9");
+        SF3_TRAPA(9);
     g->verts = (u8 *)verts;
     g->base = base;
     g->end = count + base;

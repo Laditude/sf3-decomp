@@ -34,10 +34,10 @@ KEEP(0x06049158)
 #define MVP_PIX2     (*(u32 *)0x0604F3D0)           /* width * height * 2 */
 #define MVP_CMD      ((s16 *)0x0604F400)            /* the VDP1 command the picture is drawn with (distorted sprite) */
 #define MVP_CMDLIST  (*(u32 *)0x06023A18)           /* the system's VDP1 command list pointer */
-#define MVP_SR_RAISE() do { u32 s_; __asm__ volatile("stc sr,%0" : "=r"(s_)); s_ |= 0xF0; \
-                            __asm__ volatile("ldc %0,sr" : : "r"(s_) : "memory"); } while (0)
-#define MVP_SR_LOWER() do { u32 s_; __asm__ volatile("stc sr,%0" : "=r"(s_)); s_ &= 0xFFFFFF0F; \
-                            __asm__ volatile("ldc %0,sr" : : "r"(s_) : "memory"); } while (0)
+#define MVP_SR_RAISE() do { u32 s_; SF3_SR_GET(s_); s_ |= 0xF0; \
+                            SF3_SR_SET(s_); } while (0)
+#define MVP_SR_LOWER() do { u32 s_; SF3_SR_GET(s_); s_ &= 0xFFFFFF0F; \
+                            SF3_SR_SET(s_); } while (0)
 
 /* the system's and the library's functions, by address */
 #define mvp_print     CALLF(FN1ST(0x060142E8), s32, (u32, s32, s32))      /* text at a screen position */

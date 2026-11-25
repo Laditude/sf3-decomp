@@ -10,6 +10,18 @@
 #ifndef OPTIONS_H
 #define OPTIONS_H
 
+/* OPT(X): a switch as an expression, if (OPT(FIX_EXP_TIERS)) ... (25 Nov 2026; docs/BUILDING.md "PLATFORM_PC and OPT()").
+ * On the Saturn it is the constant OPT_X below (every switch has a 0 or a value: a valued one is OPT_X=N), so GCC drops an
+ * `if (0)` branch and the build stays byte-identical to the same code under #if. Under PLATFORM_PC every switch is a
+ * runtime flag: SF3PC defines `extern s32 sf3_opt_<NAME>;` for each switch (sf3pc's generated switches header, filled
+ * from the mod's settings) and OPT(X) reads it. Code written with OPT() needs no #if on either platform; the switch's
+ * -DOPT_X=1 still works on the Saturn. Use it for new code: OPT(NAME) without the OPT_ prefix. */
+#ifdef PLATFORM_PC
+#define OPT(X) (sf3_opt_##X)
+#else
+#define OPT(X) (OPT_##X)
+#endif
+
 /* X013 0x06082268 (damage EXP): the attacker's effective level by S3's tiers, +10 above class 31 and 20 more above
  * 71, as X002's effective level (0x0602A7F8) and the kill EXP everywhere else; the original adds the second 10 above
  * 63, S1/S2's boundary, so S3's first-promotion classes 64-71 count as second promotions and those get +20 in all.

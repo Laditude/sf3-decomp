@@ -31,8 +31,8 @@
 #define s01_church_close    CALLF(0x0028C024, s32, (s32))       /* X024 3 */
 #define s01_church_msgs     CALLF(0x0028C048, s32, (s32, s32))  /* X024 6 */
 #define S01_CHURCH_MSG(id)  x003_msg_window(id, 87, 20, 0x81)
-#define S01_SR_GET(v)       __asm__ volatile("stc sr,%0" : "=r"(v))
-#define S01_SR_SET(v)       __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory")
+#define S01_SR_GET(v)       SF3_SR_GET(v)
+#define S01_SR_SET(v)       SF3_SR_SET(v)
 
 /* the map's header kept, and the scenery table X006 reads picked (the copy at 0x060A0000 when the header has bit 1
  * and not bit 7, else the MPD's in place) with its count */

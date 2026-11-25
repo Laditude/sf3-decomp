@@ -40,8 +40,8 @@ KEEP(0x0603D3C4)
 #define mv4_f(rec, off) (*(s32 *)((u32)(rec) + (off)))
 #define mv4_len(p)      ((((s32)*(s16 *)(p) << 16) | (*(s16 *)((p) + 2) & 0xFFFF)) & 0xFFFFFF)
 
-#define MV4_SR_GET() ({ u32 _s; __asm__ volatile("stc sr,%0" : "=r"(_s)); _s; })
-#define MV4_SR_SET(v) __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory")
+#define MV4_SR_GET() ({ u32 _s; SF3_SR_GET(_s); _s; })
+#define MV4_SR_SET(v) SF3_SR_SET(v)
 
 /* calls into other parts */
 #define mv4_ring_prep   CALLF(0x0603B638, void, (u32))       /* ring entry: (the 16-byte entry) */

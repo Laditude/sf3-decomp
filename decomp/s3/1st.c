@@ -608,7 +608,7 @@ ORIG(0x06010844) void s1st_display_init(void)
 ORIG(0x06011188) void s1st_slave_sr(void)
 {
     u32 sr;
-    __asm__ volatile("stc sr,%0" : "=r"(sr));
+    SF3_SR_GET(sr);
     sr &= 0xF0;
     __asm__ volatile("ldc %0,sr" : : "r"(sr));
 }
@@ -2784,13 +2784,13 @@ ORIG(0x0601478C) void s1st_dsp_load(u32 *prog, u32 n, u32 a)
 static inline __attribute__((always_inline)) u32 sr_get(void)
 {
     u32 sr;
-    __asm__ volatile("stc sr,%0" : "=r"(sr));
+    SF3_SR_GET(sr);
     return sr;
 }
 
 static inline __attribute__((always_inline)) void sr_set(u32 sr)
 {
-    __asm__ volatile("ldc %0,sr" : : "r"(sr) : "memory");
+    SF3_SR_SET(sr);
 }
 
 /* a DSP program loaded and started: the loader at program address 0xFC (4 words from 0x06022148) told where it is

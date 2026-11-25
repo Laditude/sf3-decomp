@@ -117,6 +117,16 @@ def build():
         vals = ','.join('0x%04X' % (x0 << 8 | top) for _, (x0, top, _s) in items[i:i + 8])
         L.append('    "\\t.short %s\\n" \\' % vals)
     L[-1] = L[-1][:-2]
+    # the same table as C initialisers for the PC build (PLATFORM_PC: a const array instead of the code's own bytes)
+    L += ['', '/* the same keys and offset bytes (x0, top) as C initialisers: PLATFORM_PC\'s const array (x012_ts_table) */',
+          '#define TS_EXCEPTION_KEYS \\']
+    for i in range(0, len(items), 4):
+        L.append('    ' + ' '.join('0x%08Xu,' % k for k, _ in items[i:i + 4]) + ' \\')
+    L[-1] = L[-1][:-2]
+    L += ['#define TS_EXCEPTION_BYTES \\']
+    for i in range(0, len(items), 8):
+        L.append('    ' + ' '.join('0x%02X, 0x%02X,' % (x0, top) for _, (x0, top, _s) in items[i:i + 8]) + ' \\')
+    L[-1] = L[-1][:-2]
     L += ['', '/* the sprite ids left blank: no map picture in ENEMYS.CHP (0xC8 + the monster id; the user, 15 Nov 2026) */',
           'static inline __attribute__((always_inline)) int ts_blank(int sprite)', '{']
     L.append('    return ' + ' || '.join('sprite == 0x%03X' % s for s in sorted(BLANK)) + ';   /* '
