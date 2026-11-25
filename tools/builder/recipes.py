@@ -762,6 +762,12 @@ def _banks_keys(copy, scen, banks, switches, fw=None):
                        work('port', scen + 'bank', 'scenes.json'), work('port', scen + 'bank', 'report.txt'))}
 
 
+def build_cache_dir():
+    """where the compile and link results are kept (tools/decomp/buildcache.py): SF3_BUILD_CACHE as set (a folder, or `off`), else
+    <data folder>/build_cache -- beside banks_cache, kept between builds whatever work folder (from-disc folder) a build uses"""
+    return os.environ.get('SF3_BUILD_CACHE') or os.path.join(app_paths.DATA_DIR, 'build_cache')
+
+
 def _cached(job, kind, key, folder, build, say_cached):
     """FOLDER (a build) from <data folder>/banks_cache/<kind>/<key> when it is there, else BUILD() (its exit code) and
     kept there. Returns the exit code (0 when reused)"""
@@ -905,7 +911,8 @@ def banks_run(job, plan, ctx):
     env = {'SF3_WORK': fw or app_paths.WORK, 'SF3_DISCS': json.dumps(given), 'SF3_DISC': ctx['discs']['S3'].get('track1') or '',
            'BANKS_DIR': banks, 'BANKS_NEW': copy,
            'BANKS_REF': app_paths.REPO, 'BANKS_COPY_DIRS': 'tools,emu', 'BANKS_TMP': tmp, 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp,
-           'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis')}
+           'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis'),
+           'SF3_BUILD_CACHE': build_cache_dir()}
     switches = list(plan.get('switches') or [])
     common = ['--scenario', scen, '--switches', ','.join(switches)]
     tool = [sys.executable, '-I', app_paths.repo_path(*BANKS_TOOL)]
@@ -1073,7 +1080,8 @@ def definitive_run(job, plan, ctx):
     env = {'SF3_WORK': fw or app_paths.WORK, 'SF3_DISCS': json.dumps(given), 'SF3_DISC': ctx['discs']['S3'].get('track1') or '',
            'BANKS_DIR': banks, 'BANKS_NEW': copy, 'BANKS_REF': app_paths.REPO, 'BANKS_COPY_DIRS': 'tools,emu',
            'BANKS_TMP': tmp, 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp,
-           'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis')}
+           'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis'),
+           'SF3_BUILD_CACHE': build_cache_dir()}
     switches = list(plan.get('switches') or [])
     sync = SYNC_ITEM in (plan.get('on') or [])      # (25 Nov 2026) the Synchronology's phase 1: banks_build --sync, in every flags file
     tool = [sys.executable, '-I', app_paths.repo_path(*BANKS_TOOL)]
