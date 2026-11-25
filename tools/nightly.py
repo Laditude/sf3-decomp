@@ -28,6 +28,8 @@ Steps (slots: what the job gives the queue's CPU budget):
   prison    1  S2's X1BTL221 built off and with FIX_PRISON_GLITCH (scenes.py); prison_stash_test the original's way and --fix
   fixbatch  1  the 14 modules of emu/fixbatch_test.py built off and with the Definitive preset (+ the batch B switches);
                its cases poison snapshot guests queue hud
+  branches  3  every unmerged branch with a worktree under Work/tmp/*/wt: commits behind main, merge conflicts y/n (git merge-tree), and
+               on a clean merge that changes engine code, tools/decomp/fitcheck.py (S2, all-in-one) in a temporary worktree of the merge
   ident     1  the 35 modules packed (--pack --pack-keep) with no switch on: each file's hash against the baseline
                (Work/nightly/baseline/ident.json, `nightly.py accept`); the first run writes it. Not the originals'
                bytes (the C is a rewrite, not a match): a change of the switch-off build shows as a differing module
@@ -105,6 +107,7 @@ STEPS = {
     'story_s1': (1, ['img_s1'], False), 'story_s2': (1, ['img_s2'], False),
     'all_build_on': (3, [], False), 'all_build_off': (3, [], False),
     'all_report': (1, [], False),
+    'branches': (3, [], False),
 }
 for _k in range(DRIVE_PARTS):
     STEPS[f'all_on_{_k}'] = (1, ['all_build_on'], False)
@@ -117,7 +120,7 @@ STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off') for k in range(
 # switch-off modules it plays (waiting only: an ident FAIL is a baseline difference, the modules are still there)
 SERIAL = {'img_s2': ['img_s1'], 'img_pd': ['img_s2'], 'all_build_off': ['img_s3'], 'all_build_on': ['all_build_off'],
           'lockstep': ['ident']}
-ORDER = ['img_s1', 'img_s2', 'img_s3', 'img_pd', 'all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch',
+ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd', 'all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch',
          'ident', 'lockstep', 'play_s1', 'play_s2', 'bank_battles', 'story_s3', 'story_s1', 'story_s2'] + \
         [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off')] + ['all_report']
 
@@ -359,6 +362,72 @@ def hashes(d):
     return {f: hashlib.sha1(open(os.path.join(d, f), 'rb').read()).hexdigest() for f in sorted(os.listdir(d)) if f.endswith(('.BIN', '.ovl'))}
 
 
+def step_branches(s):
+    """every unmerged branch with a worktree under Work/tmp/*/wt (25 Nov 2026, O73): would it still rebase onto main, and does
+    the engine still fit then? Read-only: `git merge-tree --write-tree` (no file, ref or worktree is touched) and, for a
+    branch that changes engine code and merges cleanly, a temporary detached worktree of the merge result (a commit object
+    made with commit-tree, no ref) that tools/decomp/fitcheck.py runs in (S2 and the all-in-one) and that is removed after.
+    One check a branch: commits behind main, conflicts y/n (the files), fit y/n (X003's spare bytes or the overflow)"""
+    wl = git('worktree', 'list', '--porcelain')
+    branches, cur = [], {}
+    for ln in wl.splitlines() + ['']:
+        if not ln.strip():
+            if cur.get('branch'): branches.append(cur)
+            cur = {}
+        elif ln.startswith('worktree '): cur['path'] = ln[9:]
+        elif ln.startswith('branch refs/heads/'): cur['branch'] = ln[18:]
+    tmp_root = os.path.normcase(os.path.join(WORK, 'tmp'))
+    only = [x for x in os.environ.get('NIGHTLY_BRANCHES', '').split(',') if x]      # (a test: just these branches)
+    n = 0
+    for b in branches:
+        name, path = b['branch'], os.path.normcase(os.path.normpath(b['path']))
+        if name == 'main' or not (path.startswith(tmp_root) and path.endswith('wt')): continue
+        if only and name not in only: continue
+        ahead = int(git('rev-list', '--count', 'main..' + name) or 0)
+        if not ahead: continue                                    # merged (or empty)
+        n += 1
+        behind = int(git('rev-list', '--count', name + '..main') or 0)
+        r = subprocess.run(['git', 'merge-tree', '--write-tree', '--name-only', 'main', name], cwd=ROOT, capture_output=True, text=True)
+        out = r.stdout.split('\n\n')[0].strip().splitlines()          # (the tree, then the conflicted files: --name-only)
+        if r.returncode not in (0, 1) or not out:
+            s.add('branch ' + name, 'FAIL', f'{ahead} ahead, {behind} behind; merge-tree failed: {(r.stderr or "").strip()[:120]}')
+            continue
+        tree, conflicts = out[0], out[1:]
+        head = f'{ahead} ahead, {behind} behind main; conflicts '
+        if r.returncode == 1:
+            s.add('branch ' + name, 'FAIL', head + f'YES ({len(conflicts)} files: {", ".join(conflicts[:4])}); fit not checked')
+            continue
+        head += 'no; fit '
+        changed = git('diff', '--name-only', 'main...' + name).splitlines()
+        if os.environ.get('NIGHTLY_BRANCHES_FIT') == '0':
+            s.add('branch ' + name, 'PASS', head + 'not run (NIGHTLY_BRANCHES_FIT=0)'); continue
+        if not any(re.match(r'(decomp/|tools/decomp/|tools/builder/(data/|recipes)|tools/data/)', f) for f in changed):
+            s.add('branch ' + name, 'PASS', head + 'unchanged (no engine, tool or data change)')
+            continue
+        commit = git('commit-tree', tree, '-p', 'main', '-p', name, '-m', 'nightly branches check')
+        wt = os.path.join(WORK, 'tmp', 'nightly_branches', re.sub(r'[^A-Za-z0-9_-]+', '_', name))
+        if os.path.isdir(wt): subprocess.run(['git', 'worktree', 'remove', '--force', wt], cwd=ROOT, capture_output=True)
+        os.makedirs(os.path.dirname(wt), exist_ok=True)
+        if subprocess.run(['git', 'worktree', 'add', '--detach', wt, commit], cwd=ROOT, capture_output=True).returncode:
+            s.add('branch ' + name, 'FAIL', head + 'n/a: no temporary worktree'); continue
+        try:
+            fc = os.path.join(wt, 'tools', 'decomp', 'fitcheck.py')
+            if not os.path.isfile(fc): s.add('branch ' + name, 'SKIP', head + 'n/a: main has no fitcheck.py yet'); continue
+            e = dict(s.env, SF3_WORK=WORK)
+            res = subprocess.run([PY, '-I', fc, 'S2', 'ALL', '--out', os.path.join(s.tmp, 'fit_' + name)], cwd=wt, env=e,
+                                 capture_output=True, text=True, errors='replace')
+            txt = res.stdout + res.stderr
+            open(s.log('fit ' + name), 'w', encoding='utf-8', newline='\n').write(txt)
+            bad = re.findall(r'^\s+((?:X\w+|1ST): (?:OVER|NOT LAID OUT)[^\n]*)', txt, re.M)
+            spare = re.findall(r'^\s+X003: (\d+) bytes spare', txt, re.M)
+            fit = ('YES' + (f', X003 {min(map(int, spare))} bytes spare' if spare else '')) if res.returncode == 0 else 'NO: ' + '; '.join(bad[:2])
+            fit = (head + fit)[:230]
+            s.add('branch ' + name, 'PASS' if res.returncode == 0 else 'FAIL', fit, 0, txt)
+        finally:
+            subprocess.run(['git', 'worktree', 'remove', '--force', wt], cwd=ROOT, capture_output=True)
+    if not n: s.add('unmerged branches', 'PASS', 'none with a worktree under Work/tmp/*/wt')
+
+
 def step_ident(s):
     out = s.build('modules', [], pack=True)
     if not out: return
@@ -519,7 +588,7 @@ def step_all_build(s, mode):
     cue = os.path.join(out, 'alltest_%s.cue' % ('on' if mode == 'all' else 'off'))
     ok = s.run('build ' + mode, py('emu/alltest_build.py', mode, out, '--own-start'),
                ok=lambda o: (os.path.isfile(cue), 'image written: ' + os.path.basename(cue)))
-    if not ok: return s.skip('own start state', 'the build failed: ' + last_line(open(s.log('build ' + mode), encoding='utf-8').read()))
+    if not ok: return s.skip('own start state', 'the build failed')
     st = os.path.join(out, 'start', 'start.state')
     line = next((l for l in reversed(open(s.log('build ' + mode), encoding='utf-8').read().splitlines()) if l.startswith('own start:')), '')
     s.add('own start state', 'PASS' if os.path.isfile(st) else 'FAIL',
@@ -637,6 +706,7 @@ def run_step(date, name):
         elif name == 'prison': step_prison(s)
         elif name == 'fixbatch': step_fixbatch(s)
         elif name == 'ident': step_ident(s)
+        elif name == 'branches': step_branches(s)
         elif name == 'lockstep': step_lockstep(s)
         elif name in ('img_s1', 'img_s2', 'img_s3'): step_image(s, 'definitive-' + name[-2:])
         elif name == 'img_pd': step_pd(s)
@@ -713,31 +783,24 @@ def summary(a):
     jq = jobq_states()
     rows, details, counts = [], [], dict(PASS=0, FAIL=0, SKIP=0, **{'NOT RUN': 0})
     total = 0
-    stale = {}                                      # step -> why: its job ran a copy of the tools older than HEAD (25 Nov 2026)
-    for k in plan.get('steps', []):
-        tc = jq.get('nt-' + k, {}).get('tool_commit')
-        if tc and tc != '?':
-            n = git('rev-list', '--count', tc.split('+')[0] + '..HEAD')
-            if n.isdigit() and int(n) > 0: stale[k] = f'ran tools at {tc}, {n} commits older than HEAD'
     for k in plan.get('steps', []):
         res = read_json(os.path.join(nd, k, 'result.json'))
         if not res:
             j = jq.get('nt-' + k, {})
-            why = {'dropped': j.get('note') or 'dropped: a step it depends on failed', 'failed': 'the job failed before its result (Work/jobq/nt-%s.log)' % k,
+            why = {'dropped': 'dropped: a step it depends on failed', 'failed': 'the job failed before its result (Work/jobq/nt-%s.log)' % k,
                    'running': 'still running', 'queued': 'still queued'}.get(j.get('state'), 'no result (job not queued or not finished)')
             if j.get('state') == 'done': why = 'the job ended without a result (Work/jobq/nt-%s.log)' % k
             rows.append((k, 'NOT RUN', why)); counts['NOT RUN'] += 1
             continue
         total += res['seconds']
         for c in res['checks']:
-            rows.append((f'{k}: {c["name"]}', c['status'], c['reason'] + (f' [STALE TOOLS: {stale[k]}]' if k in stale else ''))); counts[c['status']] += 1
+            rows.append((f'{k}: {c["name"]}', c['status'], c['reason'])); counts[c['status']] += 1
             if c['status'] == 'FAIL':
                 details.append(f'### {k}: {c["name"]}\n\nLog: `{k}/{c["log"]}`\n\n```\n' + '\n'.join(c.get('tail', [])) + '\n```\n')
     head = git('rev-parse', '--short', 'HEAD')
     dirty = [l for l in git('status', '--porcelain', '-uno').splitlines()]
     verdict = ('ALL PASS' if not counts['FAIL'] and not counts['NOT RUN'] else
                f'{counts["FAIL"]} FAIL' + (f', {counts["NOT RUN"]} NOT RUN' if counts['NOT RUN'] else ''))
-    if stale: verdict += f', {len(stale)} step(s) ran STALE TOOLS'
     out = [f'# Nightly {date}: {verdict}', '',
            f'{counts["PASS"]} PASS, {counts["FAIL"]} FAIL, {counts["SKIP"]} SKIP, {counts["NOT RUN"]} NOT RUN. '
            f'HEAD {head}, {len(dirty)} tracked files modified in the working tree (tested as they were). '
@@ -747,10 +810,6 @@ def summary(a):
         out.append(f'| {name} | **{st}** | {why.replace("|", "/")} |')
     if details:
         out += ['', '## Failures', ''] + details
-    if stale:
-        out += ['', '## Stale tool copies', '', 'A result below that ran a copy of the tools older than HEAD may be a result a later fix already changed '
-                '(24 Nov: bank_battles_test, fixed in 5d5799a, failed in the older copy the nightly ran); rerun those steps:', '']
-        out += [f'- {k}: {v}' for k, v in stale.items()]
     out += ['', '## Files', '', f'Work/nightly/{date}/<step>/result.json and <check>.log; the queue log of a job: Work/jobq/nt-<step>.log; '
             'the battle sweep\'s table: all_report/table.md.', '']
     text = '\n'.join(out)

@@ -111,6 +111,8 @@ Exit code 1 when a module doesn't fit. About 7 minutes for S2 alone, targets two
 `ident` baseline (a parity break shows now). The image build itself runs the relink right after the engine compile (before
 S3's scene files, 10 minutes later) and checks the free space of its drives before any work. X003's items' text is a hole
 in X003's layout (`relink_modules.HOLE`, 0x620 bytes at BANK_ITEM_TEXT_AT 0x0603A684): the code goes around it.
+The nightly's `branches` step lists, for each unmerged branch with a worktree under `Work/tmp/*/wt`, the commits it is
+behind main, whether it merges cleanly (`git merge-tree`) and whether the merge result still fits (a temporary worktree).
 
 ## The overnight regression run (17 Nov 2026)
 
