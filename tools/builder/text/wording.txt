@@ -609,6 +609,9 @@ item.leader-always-active-fix.description	S3's own force resize never benches th
 item.leader-always-active-fix.name	Leader always in the force
 item.leader-always-active-fix.notes	The rebuilt engine already works this way (Scenario 3's): its force resize never benches the leader or character 31, and the Reserves screen refuses the heroes (0, 0x14, 7) and Gracia, so Scenarios 1 and 2 built on it can't bench the leader. Nothing to turn on (checked 15 Nov 2026).
 item.leader-always-active-fix.summary	The force's leader can't be put in reserve in Scenarios 1 and 2.
+item.leaders-speak.description	In a conversation two heroes share, the scenario you play shows its own hero's lines as ". . . . . . .", while the other scenario's version of the same scene gives him his words. With this on, each such silent line takes the hero's line from the other version (Scenario 3's first, then Scenario 2's, then Scenario 1's): Synbios and Medion both speak at the Imperial district meeting, the Railway Switching Point, Garzel's trap and the meeting at Aspia's moat.\n\nThe lines are read from your discs, so the other scenario's disc must be linked; without it those lines stay silent. Three of Synbios's lines in Scenario 1 stay silent: there Scenario 1 asks you a question and Scenario 2 shows a different line for each answer.
+item.leaders-speak.name	Leaders Speak
+item.leaders-speak.summary	Your hero speaks in the conversations the heroes share: his lines from the other scenario's version replace the silent ". . .".
 item.magic-randomizer.description	Randomizes the magic that characters learn.
 item.magic-randomizer.name	Magic Randomizer
 item.magic-randomizer.summary	Randomizes the magic that characters learn.

@@ -9,7 +9,8 @@ icons come from the player's discs when an image is built.
     python -I tools/text/item_text.py bank IN OUT --mode 1|2 [--s1 S1_X017] [--s3 DIR]
 
 **The descriptions** (round 32 rewording: PRE, RESIST below; messages 0x3A6 + item, items 0-299; the user, 24 Nov 2026): Critical -> Crit, Counter -> Cntr,
-Attack -> Atk (not the spell Attack: "Attack L1", "(Attack,"), Defense / Defence -> Def, Agility -> Agi; in a
+Attack -> Atk (not the spell Attack: "Attack L1", "(Attack,"), Defense / Defence -> Def, Agility -> Agi; no space before
+a value's sign in every description (round 35: "Atk +5" -> "Atk+5", NOSPACE); in a
 description that names a resistance ("res"), each element name (Fire, Ice, Spark / Spk, Wind, Light / Lght, Dark /
 Drk, not a spell's "Spark L2" nor "Wind's") becomes its icon code; "Cursed" goes, and the curse shows as (mode 1) the
 curse icon after the description's first "- " or (mode 2) the item's name in colour 18 (purple, X003's extra colours:
@@ -117,6 +118,9 @@ ELEMENT_ICON = dict(Fire='fire', Ice='ice', Spark='spark', Spk='spark', Wind='wi
 # Crit and Cntr together (after ABBREV; the user's answer, 24 Nov): the same value "Crit/Cntr+5", else "Crit+4, Cntr+5"
 CRIT_CNTR = re.compile(r'\bCrit\s*\+(\d+)\s*,\s*Cntr\s*\+(\d+)')
 CURSED = re.compile(r',\s*Cursed\b|\bCursed\s*,\s*|\s*\bCursed\b')
+# no space before a value's sign (the user, round 35, 25 Nov 2026: "No space everywhere."): "Atk +5" -> "Atk+5",
+# "{0104} +10" -> "{0104}+10"; not after a dash ("Ring - -30" would keep its separator)
+NOSPACE = re.compile(r'(?<=[^\s-])\s+(?=[+-]\d)')
 
 
 def describe(text, mode, icons=True):
@@ -135,6 +139,7 @@ def describe(text, mode, icons=True):
         if mode == 1 and icons:
             i = t.find('- ')
             t = t[:i + 2] + '{%04X}' % ICON['curse'] + t[i + 2:] if i >= 0 else '{%04X}' % ICON['curse'] + t
+    t = NOSPACE.sub('', t)
     return t, cursed
 
 
@@ -378,9 +383,12 @@ def main():
         if over is None:
             w = widths(x.font_base)
             y = x5lib.X5(out, n)
-            over = []
+            over, others = [], []
             for item in range(ITEMS):
-                if not (10 <= rows[item][2] <= 99): continue
+                if not (10 <= rows[item][2] <= 99):     # the other items: no ranks
+                    c0, c1 = x.strings[DESC + item], y.strings[DESC + item]
+                    others.append((item, text_width(c0, w), text_width(c1, w), x5lib.codes_to_text(c1)))
+                    continue
                 c0 = with_ranks(x.strings[DESC + item], rows[item])
                 c1 = with_ranks(y.strings[DESC + item], rows[item])
                 w0, w1 = text_width(c0, w), text_width(c1, w)
@@ -393,6 +401,11 @@ def main():
     o1 = [r for r in over if r[2] > 300]
     print(f'weapons: {len(over)}; wider than 300 px with the ranks: before {len(o0)}, after {len(o1)}')
     for r in sorted(o1, key=lambda r: -r[2]): print('   %3d %3d -> %3d  %s' % r)
+    p0 = [r for r in others if r[1] > 300]
+    p1 = [r for r in others if r[2] > 300]
+    print(f'other items: {len(others)}; wider than 300 px: before {len(p0)}, after {len(p1)}; '
+          f'widest after {max(r[2] for r in others)} px')
+    for r in sorted(p1, key=lambda r: -r[2]): print('   %3d %3d -> %3d  %s' % r)
 
 
 if __name__ == '__main__':
