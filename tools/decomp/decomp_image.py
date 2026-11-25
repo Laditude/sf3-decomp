@@ -187,7 +187,10 @@ def main():
         n = m['module'] + '.BIN'
         p = os.path.join(MODULES, n)
         if os.path.exists(p + '.ovl'): sys.exit(f'{n}: an overflow file (not a packed build)')
-        if os.path.getsize(p) != os.path.getsize(os.path.join(WORK, 'S3', n)): sys.exit(f'{n}: not the original\'s size')
+        # (x018room, 25 Nov 2026) a relinked module whose code needed its extension (relink_modules.EXT: X018) is longer;
+        # build_disc moves a file that outgrew its sectors to the track's end
+        if os.path.getsize(p) != os.path.getsize(os.path.join(WORK, 'S3', n)) and not (m.get('ext') and os.path.getsize(p) == m['size']):
+            sys.exit(f'{n}: not the original\'s size')
         files[n] = p
     print(f'{disc} scene files: {len(rel)} relinked, {len(pk)} packed, {len(orig)} original ({" ".join(sorted(orig))}); '
           f'modules: {len(man)} ({sum(1 for m in man if m.get("relinked"))} relinked, the others packed)')

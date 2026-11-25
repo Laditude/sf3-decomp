@@ -130,12 +130,18 @@ ORIG(0x06089364) Bar *x018_bar_new(u32 win, s32 x, s32 y, s32 v);
 ORIG(0x060894CC) void x018_bar_move(Bar *b, s32 target, s32 steps);
 ORIG(0x060894F8) void x018_labels(u32 win);
 
+/* (x018room, 25 Nov 2026) With OPT_STRIP_DEBUG the debug menu's tools Flg, Prm, Itm and Scn (exports 1, 3, 4, 5) are empty
+ * functions, their export stubs kept, as X003's debug menu (x003_debug_menu, the only caller) is: nothing reaches them then.
+ * The sound test (export 2) stays, the options' way to it with 0x060214D1 set. 3,128 bytes of the options' region freed in
+ * every build without the Tweak Retail debug mode (3,584 in the all-in-one, whose Scn has the scenario row) */
+
 /* export 1, the flags (debug "Flg"): 8 x 8 story flags from the first shown (full-width numbers at the left), the
  * cursor moved by the pad (past an edge the page scrolls by 8; left at the top-left corner scrolls on, +8, not back),
  * A clears the flag under the cursor, C sets it, R and L (0x80, 0x08) page by 64, X, Y and Z (0x40, 0x20, 0x10) jump
  * to flags 0x400, 0x800 and 0xC00; B or Start (0x0900) leaves */
 ORIG(0x06088054) void x018_flags(void)
 {
+#if !OPT_STRIP_DEBUG                                /* (x018room) the debug menu's tool: see above */
     u32 win, cursor, s;
     s32 base = 0, col = 0, row = 0, flags = 3, k, r, b, p;
 
@@ -253,6 +259,7 @@ ORIG(0x06088054) void x018_flags(void)
     }
     x003_window_close_se(win);
     s1st_frame_wait(1);
+#endif
 }
 
 /* a character's row of the promotion tool at y: id, name, force nibble, class (message 0x19F + class), level, and the
@@ -284,6 +291,7 @@ static inline __attribute__((always_inline)) void x018_member_row(u32 win, s32 i
  * then HP and MP full. B leaves */
 ORIG(0x060883DC) NO_TABLES void x018_promote(void)
 {
+#if !OPT_STRIP_DEBUG                                /* (x018room) the debug menu's tool: see above */
     u32 win, cursor;
     s32 top = 20, col = 0, row = 0, flags, k, id, kind, c, v, j;
     u8 *rec, *s;
@@ -412,6 +420,7 @@ ORIG(0x060883DC) NO_TABLES void x018_promote(void)
     }
     x003_window_close_se(win);
     s1st_frame_wait(1);
+#endif
 }
 
 /* export 2, the sound test (debug "Snd"; from the options below the last item when 0x060214D1 is set): music,
@@ -509,6 +518,7 @@ ORIG(0x06088A88) NO_TABLES void x018_sound_test(void)
  * every item 1-0x12B into the depot (sound 0x101); B leaves */
 ORIG(0x06088D90) void x018_items(void)
 {
+#if !OPT_STRIP_DEBUG                                /* (x018room) the debug menu's tool: see above */
     u32 win, cursor;
     s32 item = 1, row = 0, n = 0, flags = 1, k;
 
@@ -580,6 +590,7 @@ ORIG(0x06088D90) void x018_items(void)
     }
     x003_window_close_se(win);
     s1st_frame_wait(1);
+#endif
 }
 
 /* (23 Nov 2026, the all-in-one Definitive: banks_build.py BANKS_ALL builds the engine with -DBANK_ALL=1) the scene
@@ -616,6 +627,7 @@ static inline __attribute__((always_inline)) void dbg_label(u32 *t, s32 bank, s3
  * goes there (the field's exit word 999), B puts the scene back and leaves */
 ORIG(0x06088FE0) void x018_scenes(void)
 {
+#if !OPT_STRIP_DEBUG                                /* (x018room) the debug menu's tool: see above */
     u32 win, cursor;
     s32 old = *(s16 *)(GS + 16), scene = old, sub = 0, col = 0, flags = 1, k;
     s32 bank = 0, cur = 0, last = 0xA8, banks = DBG_BANKS && BANK_LAYER_READY;
@@ -726,6 +738,7 @@ ORIG(0x06088FE0) void x018_scenes(void)
     }
     x003_window_close_se(win);
     s1st_frame_wait(1);
+#endif
 }
 
 /* the sliders' frame task: each moving knob a frame further, x + start + (cur - start) x count / steps */

@@ -76,6 +76,23 @@ commit. Newest first. Agents add an entry for any choice another developer would
   control, so the game's own cutscene and exit lead to a switch instead of the guide's forced move; SYNTHETIC steps,
   logged as such).
 
+- **25 Nov 2026 (x018room, O83): X018's room for the options pages.** Two changes, chosen over moving the menu's data to a
+  resident place (1ST, X002 and X003 are the tightest modules; text there costs every scene) or the debug tools to an
+  overlay of their own (a new disc file in four directory layouts and a loader in X003, the tightest module, for room only
+  debug builds need). (1) `x018.c`: with STRIP_DEBUG the debug menu's Flg, Prm, Itm and Scn (exports 1, 3, 4, 5) are empty
+  functions, as `x003_debug_menu`, their only caller, already is: every Definitive build without the Tweak Retail debug
+  mode gets 3,128 bytes (S1 / S2 601 -> 3,701 free, S3 and the all-in-one 513 -> 3,613) and keeps X018's file size; the
+  sound test stays (the options open it with 0x060214D1). (2) `relink_modules.EXT`: an extension of a module's code region
+  past its file and BSS, used only when the region alone holds no layout (every build that laid out before is unchanged).
+  X018's is 0x0608AEC0-0x0608C000 (4,416 bytes, the file at most 16 KB): every loader of X018 loads it over X017, X014 or
+  X032, which reach 0x0608E998 at least and are loaded back after it (x008_field; x007_map_look, whose loop loads X017
+  there too; campsel.c), and Beetle's write-watch core showed nothing running, reading, DMA-reading or writing
+  0x0608AEC0-0x0608E998 while X018 is loaded in the user's field, battle-map and debug-menu states (`emu/x018_ext_watch.py`).
+  The all-in-one with the retail debug mode uses it (a 14,060-byte X018, 4,437 bytes free in all). Consumers of the relink
+  manifest count the extension (`ext`, `ext_code`, `orig_size`; fitcheck's spare, codespace's room and used, banks_build's
+  relaxation line, shrink_levers); decomp_image.py takes a grown module; `fitcheck --enable ITEM` checks with catalog items on.
+  The extension's bytes are not watched in other contexts: a new loader of X018 (another overlay it is loaded over) must
+  cover 0x0608C000 and be loaded back after, or the extension rechecked.
 - **25 Nov 2026 (jobq-2): the queue reaps, watches and stamps.** tools/jobq.py rewritten around five failures: (1) a runner
   checks every loop that each 'running' job's pid is alive (with its process creation time: a reused pid is not the job); a dead
   one is failed ('process died'), its slots free, its `--if-ok` dependants dropped with the cause, down the chain. (2) The

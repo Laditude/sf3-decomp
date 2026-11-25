@@ -139,14 +139,16 @@ that folder:
 
 An image build used to find an engine module without room 20 minutes in (O73: X003). Before merging any C or text change:
 
-    python -I tools/builder/build.py fitcheck [S1 S2 ALL] [--off] [--ident] [--parallel N]
+    python -I tools/builder/build.py fitcheck [S1 S2 ALL] [--off] [--ident] [--parallel N] [--enable ITEM[,ITEM]]
 
 It runs the image build's engine steps without the images (banks_build.py `copy`, `layer`, `new modules`, `new modules --opt`,
 `relink`) for each target with its template's default switches (the Definitive preset; ALL is the all-in-one) and prints one
 line a module that is over (unit, bytes over, the limit address), then the tightest modules' spare bytes (X003's always).
 Exit code 1 when a module doesn't fit. About 7 minutes for S2 alone, targets two at a time, in `Work/tmp/fitcheck/<target>/`.
 `--off` also lays the engine out with no switch; `--ident` compares the switches-off packed modules with the nightly's
-`ident` baseline (a parity break shows now). The image build itself runs the relink right after the engine compile (before
+`ident` baseline (a parity break shows now); `--enable retail-debug-mode` adds catalog items to the template's defaults (the
+Tweak that keeps the debug code, 25 Nov 2026: O83). X003 and X018 are always listed; a module with an extension (EXT
+below) counts it as spare whether this build used it or not. The image build itself runs the relink right after the engine compile (before
 S3's scene files, 10 minutes later) and checks the free space of its drives before any work. X003's items' text is a hole
 in X003's layout (`relink_modules.HOLE`, 0x620 bytes at BANK_ITEM_TEXT_AT 0x0603A684): the code goes around it.
 The nightly's `branches` step lists, for each unmerged branch with a worktree under `Work/tmp/*/wt`, the commits it is
@@ -286,6 +288,12 @@ are (islands).
 - **Holes:** X003's items' text (`relink_modules.HOLE`, O73) is fixed bytes to the from-scratch layout like an island, so
   jump pins, layouts and the word pass go around it; merged 25 Nov 2026 with every image at 0 functions kept original
   (Work/runs/agents/2026-11-25_relayout_merge.md).
+- **Extensions** (`relink_modules.EXT`, 25 Nov 2026, O83): a module whose code fits no layout of its region gets room past its
+  file and BSS, laid out with the rest; the data and BSS between are kept like an island and the file runs to the last code
+  placed there. Only X018 has one (0x0608AEC0-0x0608C000, 4,416 bytes: ENGINE_NOTES "X018's room"), used by the all-in-one
+  with the retail debug mode (a 14,060-byte X018). Every build whose region holds its code is laid out as before. The image
+  steps take the longer file (decomp_image.py checks the manifest's `ext`; build_disc moves a file past its sectors). A
+  saved state keeps GFS's directory: point it at the image (`state_patch.gfs_dir_writes`) before testing a grown file.
 
 ## Packing and install notes (moved from ENGINE_NOTES, 19 Nov 2026)
 

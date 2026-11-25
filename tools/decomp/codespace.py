@@ -403,7 +403,7 @@ def measure_relinked(folder, switches, data):
     keys; SCENARIO_BANKS added): per module its room for code (the region less banks_build's ROOM: what follows the code in
     the S1 / S2 images), the bytes the relink used (its functions and islands) and this file's C bytes for those switches
     (the estimate adds a choice's change from them). Written to tools/builder/data/codespace_relinked.json"""
-    import banks_build
+    import banks_build, relink_modules
     est = estimator()
     keys_all = sorted(set(switches) | {'SCENARIO_BANKS'})
     reserved = {'X007': banks_build.S1_X007_ROOM + banks_build.BATTLE_END - banks_build.BATTLE_ADDR,
@@ -417,7 +417,12 @@ def measure_relinked(folder, switches, data):
         keys, unknown = est.keys_for(rec, keys_all)
         c, errors = est.c_bytes(rec, keys)
         if errors or unknown: sys.exit(f'{u}: no measurement of {errors or unknown} (measure the unit first)')
-        out[u] = {'room': m['hi'] - m['lo'] - res, 'reserved': res, 'used': m['hi'] - m['lo'] - m['free'] - hole, 'c': c,
+        # (x018room, 25 Nov 2026) a module with an extension (relink_modules.EXT: X018) has its room too, which the relink
+        # takes when the region alone holds no layout; `free` then counts it (the manifest's "ext")
+        ext = relink_modules.EXT.get(u)
+        room_ext = ext[1] - ext[0] if ext else 0
+        used_ext = m['ext'][1] - m['ext'][0] if m.get('ext') else 0
+        out[u] = {'room': m['hi'] - m['lo'] - res + room_ext, 'reserved': res, 'used': m['hi'] - m['lo'] + used_ext - m['free'] - hole, 'c': c,
                   'keys': keys}
     return {'format': 1, 'made': datetime.datetime.now().isoformat(timespec='seconds'), 'codespace_made': data.get('made'),
             'switches': keys_all, 'units': out}
