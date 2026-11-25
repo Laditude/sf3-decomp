@@ -388,6 +388,16 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **25 Nov 2026, in chat (playtest of 2026-11-25b; notes and the opening replan in `Work/incoming/playtest_2026-11-25/`):**
+  - Garosh: "for Garosh, since his S1/S2 appearance differs, it's interpreted that his S1 appearance is unpromoted as his S2
+    is his promoted appearance." So: his S1 look is his unpromoted appearance, his S2 look his promoted one.
+  - A project goal restated: "one of the project goals was to unify all the data to recover space, but from the earlier
+    modelling conversation it seems like that's not been handled by the Sync/unification mods aspect of the builder
+    project." Review of SF3X's notes and a duplicate-content measurement asked for, with questions
+    (`Work/runs/agents/2026-11-25_unify_review.md`).
+  - The Synchronology's opening replanned by the user (`opening_replan.tsv`): "The only complex one that isn't between a
+    blackout is Synbios entering the conversation in the Imperial district, and Medion leaving it. At some point
+    perspective needs to shift to Medion, either at the start, end, or somewhere in the middle of that conversation."
 - **24 Nov 2026, round 34** (verbatim in `answers_34.md`):
   - Specials past 255, the basic step: "Basic step of 16 sounds good, use sensible steps up to a maximum anywhere around
     500". Weapon-table reserve: "Can do 63 and 75? Offer whatever increments are safe and might be useful, if there's no
