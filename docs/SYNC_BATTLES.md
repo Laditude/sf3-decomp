@@ -287,15 +287,38 @@ the workbook's evidence and the phase-2/3 marks: `Work/script/screenplay/sync_ph
   place's the exit that leaves or enters it (Medion leaves Saraband Docks: S2 47 -> 48). Every move is checked against the
   workbook (a scene change or exit of that scene to that target; the line's message in that scene's rows); one the
   workbook cannot show (S2 48 -> 49.16, a computed scene change) is marked. The resume points follow from the order.
-- **43 switches**: S1 18, S2 19, S3 6. The chrono's 39 hand-overs give 37 (the waterfall's three are one switch); the
-  switching point adds four from the 22 Nov plan (S1 battle B7 won -> S2's pre-battle scene 83 -> S1's scene 70 -> battle
-  B8 won -> S2 battle B5 -> won -> S1's scene 71); the two endings add two (S1's after its ending, 122 -> 4; S2's after its
-  epilogue, 194 -> 4). The cut starts with S2's intro (the chrono's first step); S1's first entry is switch 1 (its new
-  game, 38.1), S3's switch 27 (its new game, 43.4). After switch 43, S3 plays to its end.
+- **45 switches** (25 Nov 2026, with the opening replan below; 43 before): S1 19, S2 20, S3 6. The opening's 9 come from
+  the replan's 11 hand-overs (three in the generals' conversation are one switch); the chrono's other 32 hand-overs give
+  30 (the waterfall's three are one switch); the switching point adds four from the 22 Nov plan (S1 battle B7 won -> S2's
+  pre-battle scene 83 -> S1's scene 70 -> battle B8 won -> S2 battle B5 -> won -> S1's scene 71); the two endings add two
+  (S1's after its ending, 122 -> 4; S2's after its epilogue, 194 -> 4). The cut starts with S2's intro; S1's first entry
+  is switch 1 (its new game, 38.1), S3's switch 29 (its new game, 43.4). After switch 45, S3 plays to its end.
+  `--chrono-opening` writes the table of 23-25 Nov (43 switches, byte for byte).
+- **The opening replan** (the user, 25 Nov 2026, playtest of `test_builds/2026-11-25b`; verbatim in
+  `Work/incoming/playtest_2026-11-25/opening_replan.tsv`, read by the tool in place of the chrono sheet's steps and
+  hand-overs up to "Medion enters Dusty"). Its switches as phase 1 makes them (row by row with the evidence:
+  `Work/runs/agents/2026-11-25_syncopen.md`):
+  1. S2 47 -> 48.14 (Medion leaves the docks; S1's new game, 38.1, S1's own chapter-1 card);
+  2. S1 43 -> 6.1 (phase 2): S1's meeting in the Imperial district (cell 2, flag 0x432) plays whole, then Synbios's exit 1
+     into battle B1; the replan's switch is inside the meeting, after Medion's 0x85B ("I think we have much in common")
+     and Synbios's reply; S2 then plays its own version of the meeting whole (X1SAR_W's first visit, f_0605E180);
+  3. S2 49 -> 50.16: Campbell's 0x8FD "Please enter, Prince Medion" at the Imperial HQ's door (cell 12, flag 0x802), a
+     fade, then X1SAR_W's exit 16 (scene 49's warp section: 50.16; the workbook shows it as computed);
+  4. S1 51 -> 52.3: Synbios leaves the central district for the Republic district after battle B1;
+  5. S2 50 -> 56.1: Syntesis and Uryudo's scene (flag 0x803) ends with Uryudo's 0x91E and a fade into the Imperial HQ;
+  6. S1 54 -> 8.1: leaving the Docking Pier for battle B3 (the replan names no destination: the next step's, S2);
+  7. S2 56 -> 49.12 (phase 2): the generals' conversation in the Imperial HQ (flag 0x801) plays whole, then Medion leaves
+     the building; the replan cuts it at the fade after Arrawnt's 0x906 to S1's battle B3, back after B3 is won (S1 8 ->
+     73.1: "both bosses are killed", the battle's leaders) from Mageron's 0x907, then switches when Medion leaves (56 ->
+     49.12): phase 1 folds the three into one (the 23 Nov table had this switch at Medion's own HQ, 51 -> 49.13);
+  8. S1 58 -> 9.1 and 9. S2 9 -> 77.1 as before.
+  The Join Lvl column's numbers are in the listing as [Join Lvl n]; nothing uses them yet (a question to the user).
 - **Phase 1's simplifications, marked for the later phases**: the waterfall is one switch (S1 battle B15 whole, its
   victory's scene 97 with S1's chapter end, then S2's scene 102 and battle B10 whole with its own cut and return; phase 3:
   the six switches of the plan, phase 2: the cuts of 97 and 102, scene 103 dropped, one heal and one save); S2's scene
-  83 plays whole (phase 2: cut after Syntesis's line). Duplicated scenes play from both sides.
+  83 plays whole (phase 2: cut after Syntesis's line). Duplicated scenes play from both sides: the opening's meeting in
+  the Imperial district plays S1's version, then S2's (phase 2: the perspective moves to Medion inside it; the options
+  and the joint-dialogue merge for P9 are in `Work/runs/agents/2026-11-25_syncopen.md`).
 - **The shared story flags** (35, every bank file's list): the flags of 0x400-0xFFF one scenario writes and a later one
   reads, from the workbook's flag rows and `CAMPAIGN.md`'s list, less those two scenarios write (0x46F).
 - **Room for phases 2 and 3.** A switch is a `BankTransition` (16 bytes: from, to, the target, its order); the line cuts and

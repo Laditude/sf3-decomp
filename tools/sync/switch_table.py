@@ -49,15 +49,6 @@ ANY = 'any'
 ANCHORS = [
     dict(key='Medion leaves Saraband Docks', out='S2', move=(47, 48),
          why='the docks\' exit 2 to Saraband West District, 48.14 while flag 0x800 is clear (the first time); CAMPAIGN.md A'),
-    dict(key='Synbios enters Imperial district', out='S1', move=(41, 43),
-         why='Central Saraband\'s exit 2 to West Saraband, the Imperial district (43.1); CAMPAIGN.md B'),
-    dict(key='Medion approaches soldiers', out='S2', move=(48, 49), unchecked='its scene change is computed (exit 16)', entry=16,
-         why='X1SAR_W sets flag 0x800 and changes to 49.16 after Medion is turned away at the command centre; CAMPAIGN.md C',
-         phase2='the hand-over is after Grantack\'s "We should return to the Imperial headquarters" (the scene plays whole)'),
-    dict(key='Synbios leaves Saraband Bridge', out='S1', move=(54, 8),
-         why='the Docking Pier\'s exit 2 to Balsamo East Plains, battle B3 (row 8); CAMPAIGN.md D'),
-    dict(key='Medion leaves Saraband Imperial District', out='S2', move=(51, 49),
-         why='the West HQ\'s exit 1 to Saraband West District (49.13), after the generals\' conversation; CAMPAIGN.md E'),
     dict(key='Synbios leaves Balsamo through the well', out='S1', move=(58, 9),
          why='Balsamo\'s exit 6 (the well, examining spot 4) to Dwarf Valley, battle B4 (row 9) while flag 0x384 is clear; '
              'CAMPAIGN.md F'),
@@ -150,6 +141,91 @@ ANCHORS = [
     dict(key='Medion leaves Storich', out='S2', move=(179, 184),
          why='Storich Village\'s exit 2 to the Tank Pursuit (184.1) while flag 0x960 is clear'),
 ]
+# The opening (up to the hand-over "Medion enters Dusty"): the user's replan of 25 Nov 2026 (REPLAN_TSV, verbatim:
+# Destination Scenario, Join Lvl, Force Limit, Scn1, Scn2, Scn3; a row with text between < < or > > is a hand-over to the
+# destination scenario) replaces the chrono sheet's steps and hand-overs there; --chrono-opening keeps the sheet's
+# (the table of 23-25 Nov). Researched 25 Nov 2026 in the workbook and the scene files (Work/runs/agents/
+# 2026-11-25_syncopen.md has the mapping row by row).
+REPLAN_TSV = os.path.join(WORK, 'incoming', 'playtest_2026-11-25', 'opening_replan.tsv')
+REPLAN_UNTIL = 'Medion enters Dusty'
+REPLAN_ANCHORS = [
+    dict(key='Medion "I think we have much in common', out='S1', move=(43, 6), line=0x85B,
+         why='West Saraband (43): the guard encounter (cell 2, while flag 0x432 is clear) ends after Medion\'s 0x85B and '
+             'Synbios\'s 0x85C with Dantares\'s "Let\'s hurry back to the command center" (flag 0x432 set); the scene end '
+             'nearest is its exit 1 into battle B1 (row 6, while flag 0x431 is clear)',
+         phase2='the perspective moves to Medion inside the conversation (after 0x85B / 0x85C, the report\'s options); '
+                'phase 1 plays S1\'s conversation whole and S2 then plays its own version whole (48\'s first visit)'),
+    dict(key='Campbell: I am not comfortable with social formalities', out='S2', move=(49, 50), line=0x8FD, lines_scene=48,
+         entry=16, unchecked='scene 49 shares X1SAR_W\'s code and rows with 48; its warp section (the file\'s warp table: '
+                             'scene 49, exit 16 -> 50.16) is not in the workbook',
+         why='Saraband West District after the attack (49): at the Imperial HQ\'s door (cell 12, while flag 0x802 is clear) '
+             'Campbell\'s 0x8FD "Please enter, Prince Medion", a fade to black, flag 0x802, then exit 16: the Syntesis and '
+             'Uryudo scene (50.16)'),
+    dict(key='Synbios exits central district and enters Republic District', out='S1', move=(51, 52),
+         why='Central Saraband after battle B1 (51): exit 1 to East Saraband, the Republic district (52.3)'),
+    dict(key='Uryudo: Great', out='S2', move=(50, 56), line=0x91E,
+         why='Syntesis and Uryudo\'s scene (50, on entering while flag 0x803 is clear) ends with Uryudo\'s 0x91E "Great... '
+             'Sounds like you\'re going to get me in trouble again", a fade to black and exit 1 to the Imperial HQ (56.1)'),
+    dict(key='Synbios exits Saraband Bridge', out='S1', move=(54, 8),
+         why='the Docking Pier\'s exit 2 to Balsamo East Plains, battle B3 (row 8); CAMPAIGN.md D'),
+    dict(key='Garzel and Franz leave', out='S2', move=(56, 49), line=0x906,
+         also=('both bosses are killed', 'Medion leaves Imperial headquarters building'),
+         why='the Imperial HQ (56): the generals\' conversation (on entering, while flag 0x801 is clear) to Fiderit\'s '
+             '"Please go now, Prince Medion" (0x93B), then exit 1 to Saraband West District (49.12): the replan\'s three '
+             'hand-overs there as one switch (S2\'s 56 whole, then S1\'s battle B3, its post-battle scene and Balsamo)',
+         phase2='56 cut at the fade after Arrawnt\'s 0x906 "...victory awaits!" (s1st_fade_142A8, sound 0x279, 180 frames) '
+                'to S1\'s battle B3; when B3 is won (both leaders down: S1 8 -> 73.1) back to 56 from Mageron\'s 0x907 to '
+                'its end; then Medion leaving the building (56 -> 49.12) to S1\'s 73'),
+]
+CHRONO_OPENING = [
+    dict(key='Synbios enters Imperial district', out='S1', move=(41, 43),
+         why='Central Saraband\'s exit 2 to West Saraband, the Imperial district (43.1); CAMPAIGN.md B'),
+    dict(key='Medion approaches soldiers', out='S2', move=(48, 49), unchecked='its scene change is computed (exit 16)', entry=16,
+         why='X1SAR_W sets flag 0x800 and changes to 49.16 after Medion is turned away at the command centre; CAMPAIGN.md C',
+         phase2='the hand-over is after Grantack\'s "We should return to the Imperial headquarters" (the scene plays whole)'),
+    dict(key='Synbios leaves Saraband Bridge', out='S1', move=(54, 8),
+         why='the Docking Pier\'s exit 2 to Balsamo East Plains, battle B3 (row 8); CAMPAIGN.md D'),
+    dict(key='Medion leaves Saraband Imperial District', out='S2', move=(51, 49),
+         why='the West HQ\'s exit 1 to Saraband West District (49.13), after the generals\' conversation; CAMPAIGN.md E'),
+]
+# the replan's battle steps ("B3" in a scenario's column): that scenario's battle row (the chrono's numbering, checked
+# against the workbook's Battle rows)
+REPLAN_BATTLES = {'S1': {1: 6, 2: 7, 3: 8, 4: 9, 5: 10, 6: 11}, 'S2': {1: 7, 2: 8, 3: 9}}
+
+
+def read_replan(path):
+    """the replan's rows as the workbook's: Step (with its battle), Hand-over and Note rows; Join Lvl / Force Limit kept
+    on the steps. -> [dict]"""
+    import csv
+    rows = list(csv.reader(open(path, encoding='utf-8-sig', newline=''), delimiter='\t'))
+    out = []
+    for i, r in enumerate(rows[2:], start=3):
+        r = (r + [''] * 6)[:6]
+        cells = [(c, norm(t)) for c, t in enumerate(r[3:6]) if norm(t)]
+        if not cells: continue
+        col, text = cells[0]
+        dest, join, limit = norm(r[0]), norm(r[1]), norm(r[2])
+        m = re.match(r'^[<>](.*)[<>]$', text)                # (one row opens with < and closes with >)
+        if m:
+            out.append(dict(r=f'replan row {i}', type='Hand-over', dest=dest, text=m.group(1).strip()))
+        elif re.match(r'Scn\d .*banner', text, re.I):
+            out.append(dict(r=f'replan row {i}', type='Note', text=f'the replan: {text}', banner=text, dest=dest))
+        else:
+            disc = f'S{col + 1}'
+            b = re.fullmatch(r'B(\d+)', text)
+            out.append(dict(r=f'replan row {i}', type='Step', disc=disc, name=text, join=join, limit=limit,
+                            text=f'Scenario {col + 1} ({LEADER[disc]}): {text}',
+                            battle=REPLAN_BATTLES[disc][int(b.group(1))] if b else None))
+    for j, x in enumerate(out):                         # a hand-over's scenario: its Destination, else the next step's
+        if x['type'] == 'Hand-over':
+            nxt = next((y['disc'] for y in out[j + 1:] if y['type'] == 'Step'), None)
+            x['into'] = f'S{x["dest"]}' if x['dest'] else nxt
+            x['inferred'] = not x['dest']
+            if x['into'] != nxt: sys.exit(f'switch_table: replan {x["r"]}: to {x["into"]}, but the next step is {nxt}\'s')
+            x['text'] = f'HAND-OVER to Scenario {x["into"][1]}: {x["text"]}'
+    return out
+
+
 # the plan's switches that are no hand-over row of the chrono sheet: (after the anchor whose key ..., the switch)
 EXTRA = {
     'Medion exits mountain pass': [
@@ -277,9 +353,23 @@ def shared_flags(rows):
     return sorted(out), {f: (sorted(wr[f]), sorted(rd[f])) for f in out | set(CAMPAIGN_SHARED)}
 
 
-def build(rows):
+def build(rows, replan=None):
+    """replan: read_replan's rows, which replace the sheet's steps and hand-overs up to its hand-over REPLAN_UNTIL"""
     blocks = blocks_of(rows)
     order = [x for x in rows if x['type'] in ('Step', 'Hand-over', 'Note')]
+    anchors = ANCHORS + (REPLAN_ANCHORS if replan else CHRONO_OPENING)
+    if replan:
+        end = next(i for i, x in enumerate(order) if x['type'] == 'Hand-over' and REPLAN_UNTIL in x['text'])
+        rend = next(i for i, x in enumerate(replan) if x['type'] == 'Hand-over' and REPLAN_UNTIL in x['text'])
+        tail_sheet = [x['text'] for x in order[end + 1:end + 1 + len(replan) - rend - 1]]
+        tail_plan = [x['text'] for x in replan[rend + 1:]]
+        if tail_sheet != tail_plan:
+            sys.exit(f'switch_table: the replan\'s steps after "{REPLAN_UNTIL}" {tail_plan} are not the sheet\'s {tail_sheet}')
+        for x in replan:                                 # the replan's battles are the workbook's
+            if x.get('battle') and (x['disc'], x['battle']) not in blocks:
+                sys.exit(f'switch_table: replan {x["r"]}: no battle {x["disc"]} {x["battle"]} in the workbook')
+        tail = [dict(x, join=y.get('join'), limit=y.get('limit')) for x, y in zip(order[end + 1:], replan[rend + 1:])]
+        order = replan[:rend + 1] + tail + order[end + 1 + len(tail):]
     used, out, notes = set(), [], []
     cur, prev_step = None, None
     pending_notes = []
@@ -302,30 +392,40 @@ def build(rows):
                 and x['disc'] == 'S' + re.match(r'Scenario (\d)', last_step['text']).group(1):
             step_battle.setdefault(last_step['r'], x['scene']); last_step = None
     steps_since, battles_since = [], []
+    live = None                                          # the scenario playing (the replan's folded steps)
     for x in order:
         if x['type'] == 'Note':
             pending_notes.append(x['text']); continue
         if x['type'] == 'Step':
             m = re.match(r'Scenario (\d) \((\w+)\): (.*?)(\s+\[sync battle\])?$', x['text'])
             disc, name = f'S{m.group(1)}', m.group(3)
+            live = live or disc
+            label = f'{disc} {name}' + (' [sync battle]' if m.group(4) else '') + \
+                (f' [Join Lvl {x["join"]}]' if x.get('join') else '') + (f' [Force Limit {x["limit"]}]' if x.get('limit') else '')
+            if str(x['r']).startswith('replan') and disc != live:   # a replan step between two hand-overs phase 1 folds: its
+                prev = next(s for s in reversed(out) if s['out'] == disc)   # scenario's stretch before them plays it
+                prev['steps'].append(label + ' (folded: phase 1 plays it in this stretch)')
+                continue
             if cur and disc != cur and prev_step is not None:
                 pair = (cur, prev_step, disc, name)
                 if pair in STEP_PAIRS: add(STEP_PAIRS[pair], why_from=f'(steps: {cur} {prev_step} then {disc} {name})')
             cur, prev_step = disc, name
-            steps_since.append(f'{disc} {name}' + (' [sync battle]' if m.group(4) else ''))
+            steps_since.append(label)
             if x['r'] in step_battle: battles_since.append((disc, step_battle[x['r']]))
+            elif x.get('battle'): battles_since.append((disc, x['battle']))
             continue
         body = re.sub(r'^HAND-OVER to [^:]*: ', '', x['text']).strip('<> ')
-        a = next((a for a in ANCHORS if body.startswith(a['key'])), None)
+        a = next((a for a in anchors if body.startswith(a['key'])), None)
         if a is None:
-            hit = [b for b in ANCHORS if any(body.startswith(k) for k in b.get('also', ()))]
+            hit = [b for b in anchors if any(body.startswith(k) for k in b.get('also', ()))]
             if hit: notes.append((x['r'], body, hit[0]['key'])); continue
             sys.exit(f'switch_table: the hand-over at row {x["r"]} has no anchor: {body[:80]}')
         if a['key'] in used: sys.exit(f'switch_table: two hand-overs for {a["key"]}')
         used.add(a['key'])
-        add(a, why_from=body)
+        add(a, why_from=body + (' (the replan names no Destination: the next step\'s scenario)' if x.get('inferred') else ''))
+        live = 'S' + re.match(r'HAND-OVER to Scenario (\d)', x['text']).group(1)
         for e in EXTRA.get(a['key'], []): add(e, why_from='(the plan)')
-    missing = [a['key'] for a in ANCHORS if a['key'] not in used]
+    missing = [a['key'] for a in anchors if a['key'] not in used]
     if missing: sys.exit(f'switch_table: anchors no hand-over used: {missing}')
     tail = list(steps_since)
     # the targets: each bank's first entry its new game's start, else where the bank was left (the move's target)
@@ -387,6 +487,11 @@ def write_md(t, path):
          'resumes where it was left, or starts (its first entry: its new game\'s members, gold and first scene).', '',
          f'Start: the Campaign select\'s Synchronology entry runs {t["start"]}\'s new game ({LEADER[t["start"]]}, scene '
          f'{FIRST[t["start"]][0]} entry {FIRST[t["start"]][1]}).', '']
+    if t.get('replan'):
+        L += [f'The opening up to "{REPLAN_UNTIL}" is the user\'s replan of 25 Nov 2026 (`Work/{t["replan"]}`: its steps and '
+              'hand-overs in place of the chrono sheet\'s; [Join Lvl n] as its column has it). Its chapter cards: '
+              + '; '.join(t['banners']) + ': each scenario\'s opening scene shows its own (S2\'s scene 46, S1\'s scene 38, '
+              'lib_town3.c sc_title_card(1, 0) with the bank\'s own STTL1.SPR).', '']
     for s in t['switches']:
         to = 'any scene' if s['to'] == ANY else f'{s["to"]}' + (f'.{s["entry"]}' if s['entry'] is not None else '')
         at = s['at']
@@ -411,7 +516,9 @@ def write_md(t, path):
     L += [f'## After the last switch', '', f'- {", ".join(t["tail"])}: S3 plays to its own end.', '']
     if t['collapsed']:
         L += ['## Hand-overs phase 1 folds into another switch', '']
-        L += [f'- row {r}: "{b[:90]}": inside the switch "{k}" (the waterfall: phase 3)' for r, b, k in t['collapsed']]
+        L += [f'- {r if str(r).startswith("replan") else f"row {r}"}: "{b[:90]}": inside the switch "{k}" ' +
+              ('(the generals\' conversation: phase 2)' if str(r).startswith('replan') else '(the waterfall: phase 3)')
+              for r, b, k in t['collapsed']]
         L.append('')
     L += ['## Not played in phase 1', ''] + [f'- {n}' for n in NOT_PLAYED] + ['']
     L += ['## The story flags the scenarios share', '',
@@ -428,8 +535,14 @@ def write_md(t, path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--book', default=BOOK); ap.add_argument('--json', default=JSON); ap.add_argument('--md', default=LISTING)
+    ap.add_argument('--replan', default=REPLAN_TSV, help='the opening\'s replan (TSV)')
+    ap.add_argument('--chrono-opening', action='store_true', help='the chrono sheet\'s own opening (the table of 23-25 Nov)')
     a = ap.parse_args()
-    t = build(read_book(a.book))
+    rp = None if a.chrono_opening else read_replan(a.replan)
+    t = build(read_book(a.book), rp)
+    if rp:
+        t['replan'] = os.path.relpath(a.replan, WORK).replace(os.sep, '/')
+        t['banners'] = [x['banner'] for x in rp if x['type'] == 'Note' and x.get('banner')]
     write_json(t, a.json)
     write_md(t, a.md)
     print(f'{len(t["switches"])} switches, {len(t["shared"])} shared flags; first bank {t["start"]}; {a.json}; {a.md}')

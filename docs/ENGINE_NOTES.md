@@ -5617,3 +5617,32 @@ within the original's own timing spread. The tool, its rule and the per-file res
   reading a file's sector on a slot, do not request that sector again from the same slot with a different length; read once, or
   keep the bytes (the cause below GFS is not established).
 
+
+## The Synchronology's opening: the meeting in the Imperial district, X1SAR_W's scenes, the chapter cards (code + the chrono screenplay + Beetle, 25 Nov 2026; `SYNC_BATTLES.md` "The opening replan")
+
+- **S2's X1SAR_W serves scenes 48, 49 and 50** (one map, SARA21.MPD). Scene 48's first visit (flag 0x800 clear) is one
+  cutscene, `f_0605E180`: S2's whole version of the meeting with Synbios's party, its messages C 0x9B9-0x9E1 = the text
+  bank's 0x91F-0x947 (C = bank + 0x9A), the explosions after Grace's 0x93F (sound 0x223, camera shake), Synbios's party
+  leaving, then flag 0x800, mode 999 to scene 49 (0x31) entry 16. Scene 49 at the Imperial HQ's door (cell 12, flag 0x802
+  clear, `f_06060708`): Campbell and Grantack (actor 0x4A, which the workbook names "Little Boy"), Campbell's 0x8FD
+  "Please enter, Prince Medion", a 60-frame fade, flag 0x802, field +4 = 16. **Exit 16 is in scene 49's warp section
+  only** (the file's warp table: 49: ..., 16 -> 50.16; 48's section stops at 15), so the workbook shows it as computed.
+  Scene 50 (flag 0x803 clear, `f_0605F4DC`): Syntesis and Uryudo follow Crewart, ending with Uryudo's 0x91E, a fade and
+  exit 1 to the Imperial HQ (X1S2SRM1, 56.1), whose first visit (flag 0x801 clear) is the generals' conversation, with
+  a fade (`s1st_fade_142A8`, sound 0x279, 180 frames) between Arrawnt's 0x906 and Mageron's 0x907, and whose one exit
+  goes to 49.12. Medion's own HQ is scene 51 (X1S_WJI, S2HONJ.MPD; exit 1 to 48.13 / 49.13), not the generals'.
+- **S1's version** is X1SARA3's cell 2 (scene 43, flag 0x432 clear, `f_0605F14C`; C = bank + 0x135): 0x836-0x85D, the
+  explosions after Grace's 0x856, flag 0x432 at its end (the cutscene's only saved write); exit 1 then goes to battle 6
+  (B1) while flag 0x431 is clear.
+- **The two versions are parallel line for line** from Dantares's "Hey, I don't like your tone!" (S1 0x83D = S2 0x922) to
+  the farewell, each scenario's own hero silent where the other version gives the other hero a line, five places each way: S1's
+  Synbios ". . ." 0x84B, 0x84D, 0x852, 0x857, 0x85C against S2's Synbios lines 0x934, 0x936, 0x93B, 0x940, 0x945, and
+  S2's Medion ". . ." 0x92C, 0x935, 0x93C, 0x941, 0x944 against S1's Medion lines 0x843, 0x84C, 0x853, 0x858, 0x85B, each
+  pair at the same place. Only the approaches differ (S1: the soldiers and Synbios's party, 0x837-0x83C, 0x83F; S2:
+  Medion's party hearing it, 0x920, 0x921, 0x923, 0x925-0x928) and the endings (S1: Dantares's 0x85D; S2: Campbell's
+  0x946, Grantack's 0x947).
+- **Chapter cards are per bank and right in the all-in-one** (`emu/sync_run.py --cards`: the stile in VDP1 memory found
+  among each disc's STTL1.SPR stiles): the Synchronology's opening shows S2's stile 1 (bank 2, scene 46, frame 5,554 on
+  `test_builds/2026-11-25b/Definitive_sync`), S1's opening S1's stile 1 (bank 1, scene 38). S2's library loads its own
+  file id 0x146, which the bank's file map sends to the bank's copy `_2F0146.SPR` (id 0x566); S3's file is 0x1B7. S2's
+  chapter-1 card reads 第一章 第３王子の旅立ち, "Chapter 1: The Third Prince's Departure" (the 3 is Medion, the third prince).

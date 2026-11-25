@@ -3,6 +3,20 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **25 Nov 2026 (sync-opening): the Synchronology's opening from the user's replan.** `tools/sync/switch_table.py` reads
+  the replan (`Work/incoming/playtest_2026-11-25/opening_replan.tsv`, `--replan`) in place of the chrono sheet's steps and
+  hand-overs up to "Medion enters Dusty" (it checks that the replan's last steps are the sheet's, and its battle steps
+  against the workbook's Battle rows); `--chrono-opening` writes the old table byte for byte. The user's TSV is read
+  where it was delivered, not copied into the repo. Choices: a hand-over with no Destination number takes the next
+  step's scenario (">Synbios exits Saraband Bridge>", noted in the listing); a hand-over inside a scene becomes the
+  scene end after it, as phase 1 does elsewhere (the meeting: S1 43 -> 6; the generals' conversation: its three
+  hand-overs one switch at 56 -> 49.12, the replan's S2 step between them listed as folded into that stretch); the
+  replan's Join Lvl / Force Limit columns are carried into the listing only. `emu/sync_run.py` gained `--cards` (each
+  chapter title card identified from VDP1 memory against every disc's STTL1.SPR, with a screenshot) and `--event
+  BANK:SCENE:cell|exit:N` (the scene's own step-on event or exit written to the leader's region words when the player has
+  control, so the game's own cutscene and exit lead to a switch instead of the guide's forced move; SYNTHETIC steps,
+  logged as such).
+
 - **25 Nov 2026 (jobq-2): the queue reaps, watches and stamps.** tools/jobq.py rewritten around five failures: (1) a runner
   checks every loop that each 'running' job's pid is alive (with its process creation time: a reused pid is not the job); a dead
   one is failed ('process died'), its slots free, its `--if-ok` dependants dropped with the cause, down the chain. (2) The

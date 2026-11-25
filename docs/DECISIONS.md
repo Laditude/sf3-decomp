@@ -32,6 +32,15 @@ A decision marked *(follow-up on the sheet)* came with a question back; the shee
 Earlier answers: `SYNC_BATTLES.md` (11, 18 and 19 Nov 2026); the plan and script:
 `Work/script/screenplay/transitions_switching_point_waterfall.xlsx`, `transitions_flow_2026-11-21.md`.
 
+- **25 Nov 2026, the opening replanned** (playtest of `test_builds/2026-11-25b`): the user's table, verbatim in
+  `Work/incoming/playtest_2026-11-25/opening_replan.tsv` (the switch table's source for the opening since 25 Nov,
+  `SYNC_BATTLES.md` "The opening replan"), and in chat: "I've also replanned the opening to have some more transitions.
+  The only complex one that isn't between a blackout is Synbios entering the conversation in the Imperial district, and
+  Medion leaving it. At some point perspective needs to shift to Medion, either at the start, end, or somewhere in the
+  middle of that conversation." With it (playtest P8, P9): "Opening chapter banner is for Scenario 3, not Scenario 2.
+  We'll need new chapter banners at some point, for now I've updated the script accordingly." and "Joint conversations
+  need to have the dialogue of both heroes." *(Open: where the perspective shifts; the Join Lvl and Force Limit columns;
+  P8, the card shown is S2's own; questions on the sheet.)*
 - **24 Nov 2026, phase 1's open choices** (round 31): the nine recommendations as built: "Agreed on all 4 points" and
   "Yes to all - on point 9, can you call it SF3SYNC if that's not already used." So the Synchronology's save is named
   SF3SYNC (not SF3DEFS), if free.

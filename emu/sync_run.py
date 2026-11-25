@@ -23,7 +23,12 @@ flags (the entering bank's own slot, the shared flags carried), the leaving bank
 members (as it left them; a first entry: its new game's members joined). Writes OUT_DIR/sync_run.md (each switch: frame,
 how it was reached, the checks) and a log; --states: a state after every switch (OUT_DIR/states), --from STATE --done N
 goes on from one (N switches done). The run stops at a fault, at a failed check, or when no switch comes for --give-up
-frames; the report says how far it got and the first failure."""
+frames; the report says how far it got and the first failure.
+
+--cards (25 Nov 2026, playtest P8): every chapter title card the run passes (lib_town3.c sc_title_card: flag 0x113 set
+while it shows) is identified from VDP1 memory: its stile (a 288 x 96 picture, 0xD800 bytes) searched for among the
+stiles of each disc's STTL1.SPR (S1, S2, S3, PD; stile n at n * 0xD800). The report lists each card with its bank and
+scene and whose card it is."""
 import os, sys, re, json, struct, hashlib, argparse, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -88,6 +93,34 @@ class Snap:
         return sorted(k for k in range(60) if ((self.flags[k // 2] >> (4 if k & 1 else 0)) & 7) == force)
 
 
+CARD_FLAG, STILE = 0x113, 0xD800                             # sc_title_card's flag; a stile's size
+
+
+def stiles():
+    """{(disc, n): stile n of that disc's STTL1.SPR} (the player's discs, tools/text/x5lib.DISCS)"""
+    for p in ('disc', 'text'):
+        q = os.path.join(ROOT, 'tools', p)
+        if q not in sys.path: sys.path.insert(0, q)
+    import x5lib
+    from iso import Iso
+    out = {}
+    for tag in ('S1', 'S2', 'S3', 'PD'):
+        try:
+            iso = Iso(x5lib.DISCS[tag])
+            e = next(e for e in iso.walk() if e['name'] == 'STTL1.SPR')
+            d = iso.read(e['lba'], e['size'])
+        except Exception:
+            continue
+        for n in range(1, len(d) // STILE):
+            out[tag, n] = d[n * STILE:(n + 1) * STILE]
+    return out
+
+
+def card_of(vram, known):
+    """whose stile is in VDP1 memory: [(disc, n)] (a stile two discs share lists both)"""
+    return [k for k, v in known.items() if v.strip(b'\0') and vram.find(v) >= 0]
+
+
 def shared_mask(flags):
     m = bytearray(384)
     for f in flags:
@@ -120,6 +153,12 @@ def main():
                     'with no file but sectors left is freed (what the layer does since 0d88ee1, for images built before it)')
     ap.add_argument('--hotfix', action='append', default=[], metavar='ADDR=HEX', help='SYNTHETIC: bytes written over the '
                     'image code after the --from state is loaded (a layer fix tried before the image is rebuilt with it)')
+    ap.add_argument('--cards', action='store_true', help='identify every chapter title card shown (its stile in VDP1 '
+                    'memory against each disc\'s STTL1.SPR)')
+    ap.add_argument('--event', action='append', default=[], metavar='BANK:SCENE:cell|exit:N', help='with the player in '
+                    'control in that bank\'s scene, before the guide\'s moves: the scene\'s own step-on event of cell N '
+                    '(the leader\'s region word 0) or its exit N (word 1), once each, in the order given (the game\'s own '
+                    'cutscene and exit instead of a forced move)')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--bypass-select', action='store_true', help='SYNTHETIC: the Campaign select\'s list skipped (the title\'s '
                     'call of it made to return "chosen", the choice byte written): the 23 Nov all-in-one images\' list takes '
@@ -168,11 +207,38 @@ def main():
         o = offsets(st); ad, n = o[('SH2-M', 'PC')]
         return struct.unpack_from('<I', st, ad)[0]
 
+    events = [[int(b), int(s), k, int(n), False] for b, s, k, n in (e.split(':') for e in a.event)]
+    if any(e[2] not in ('cell', 'exit') for e in events): sys.exit('--event: BANK:SCENE:cell|exit:N')
+    known = stiles() if a.cards else {}
+    cards, card_up, card_shot = [], [False], [None]          # (frame, bank, scene, [(disc, n)]); flag 0x113 last frame
+    if a.cards: say(f'# --cards: {len(known)} stiles of {sorted({k[0] for k in known})} STTL1.SPR')
+
+    def card_check():
+        up = bool(h.read(FLAGS + (CARD_FLAG >> 3), 1)[0] >> (CARD_FLAG & 7) & 1)
+        if up and not card_up[0]:
+            import beetle
+            p = os.path.join(bram, 'card.state')
+            h.save_state(p)
+            vram = beetle.be16_words(beetle.sections(p)['VDP1']['VRAM'])
+            who = card_of(vram, known)
+            g = h.r32(GSP)
+            sc = (h.r16(g + 0x10), h.r16(g + 0x12)) if 0x06000000 <= g < 0x06100000 else None
+            bk = h.read(camp + C_BANK, 1)[0]
+            cards.append((f, bk, sc, who))
+            say(f'  frame {f}: title card in bank {bk} scene {sc}: ' +
+                (', '.join(f'{d} STTL1 stile {n}' for d, n in who) if who else 'no known stile in VDP1 memory'))
+            card_shot[0] = f + 45                        # (faded in by then: a picture for the report)
+        if f == card_shot[0]:
+            try: h.screenshot(os.path.join(a.out, f'card_{cards[-1][0]}.png'))
+            except Exception: pass
+        card_up[0] = up
+
     def step(buttons):
         nonlocal f
         m = h.r32(MSG)
         if buttons == {PAD['B']} and m in DREAM_Q: buttons = {PAD['A']}      # No (Saturn B) at Gabriel's debug questions
         h.buttons = buttons; h.run(1); f += 1
+        if a.cards: card_check()
 
     def bypass(choice):
         """--bypass-select (SYNTHETIC): the title scene's call of the Campaign select's overlay (X1OPMOV: the pool word
@@ -440,6 +506,15 @@ def main():
             h.save_state(os.path.join(states, f'stuck_{f}.state'))
         for _ in range(90): step({PAD['A']} if _ % 30 in range(10, 14) else set())   # cancel: the field menu closed
         for _ in range(60): step(set())
+        ev = next((e for e in events if not e[4] and (e[0], e[1]) == (snap.bank, scene()[0])), None) if control else None
+        if ev:                                               # --event: the scene's own step-on event or exit, as the
+            ev[4] = True                                     # leader walking onto its cell would set it
+            h.write(h.r32(FIELD) + (0 if ev[2] == 'cell' else 4), struct.pack('>I', ev[3]))
+            how = f'{ev[2]} {ev[3]} of scene {ev[1]} (SYNTHETIC step: the region word the leader\'s walk onto it sets)'
+            if (snap.bank, scene()[0]) == (due['bank_out'], due['from']): how_sw = how
+            say(f'  frame {f}: control in scene {scene()}: {how}')
+            since, still, menu_at = 0, 0, None
+            continue
         todo = [b for b in due.get('battles', []) if b not in played[snap.bank]]
         if todo and scene()[0] != todo[0]:
             how = f'forced move to battle row {todo[0]} (the stretch\'s)'; goto(todo[0], 0)
@@ -466,6 +541,11 @@ def main():
             md.write(f'| {sw["seq"] + 1 if sw else ""} | {name} | {fr} | {hw} | ' +
                      (f'{len(checks)} ok' if not bad else 'FAIL: ' + '; '.join(f'{n}: {fmt(g)} (want {fmt(w)})' for n, _, g, w in bad))
                      + ' |\n')
+        if a.cards:
+            md.write('\n## Chapter title cards (--cards)\n\n| Frame | Bank | Scene | Stile in VDP1 memory |\n|---|---|---|---|\n')
+            for fr, bk, sc, who in cards:
+                md.write(f'| {fr} | {bk} | {sc} | ' + (', '.join(f'{d} STTL1 stile {n}' for d, n in who) or 'none known')
+                         + ' |\n')
     h.save_state(os.path.join(a.out, 'end.state'))
     print('wrote', os.path.join(a.out, 'sync_run.md'))
     sys.exit(0 if first_fail[0] is None and stop is None else 1)
