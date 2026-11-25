@@ -152,6 +152,25 @@ in X003's layout (`relink_modules.HOLE`, 0x620 bytes at BANK_ITEM_TEXT_AT 0x0603
 The nightly's `branches` step lists, for each unmerged branch with a worktree under `Work/tmp/*/wt`, the commits it is
 behind main, whether it merges cleanly (`git merge-tree`) and whether the merge result still fits (a temporary worktree).
 
+## PLATFORM_PC and OPT() (25 Nov 2026, branch pc-compat)
+
+The same C is compiled for the PC native version (SF3PC, a separate repo) with `-DPLATFORM_PC`. With it unset (every
+Saturn build) the output is byte-identical to before; `build.py fitcheck S1 S2 ALL --off --ident` and the nightly `ident`
+step prove it.
+
+- **`OPT(X)`** (decomp/include/options.h): a build switch as an expression, `if (OPT(FIX_EXP_TIERS)) ...` (no `OPT_`
+  prefix). On the Saturn it is the constant `OPT_X` (every switch there has a 0 or a value, so `if` works as `#if` did
+  and GCC drops the dead branch: X013's kill EXP is written this way and its bytes did not change). Under `PLATFORM_PC`
+  it reads `sf3_opt_X`, an `s32` the PC platform defines for each switch (a runtime flag). New switch code uses
+  `if (OPT(X))` wherever the code allows; the existing `#if OPT_X` blocks stay until a later conversion.
+- **`PLATFORM_PC` alternatives** for the SH-only constructs (each Saturn text unchanged): `SF3_SR_GET(v)` /
+  `SF3_SR_SET(v)` (stc/ldc sr), `SF3_CALLER_R13(v)` (effects 31 and 34's caller r13), `SF3_TRAPA(n)` (effect 2's
+  trapa #9), all in sf3.h, the platform providing `sf3_pc_sr_get/set`, `sf3_pc_caller_r13`, `sf3_pc_trap`; X012's
+  `STACK_*` (no-ops) and `CALL5_PUSHED` / `CALL6_PUSHED` (ordinary calls) and its member-turn asm blocks; the 1ST shift
+  helpers (`s1st_asr8/14/21`, S1 X1TANIDA's, as plain `>>`); pd/x044's `___ashiftrt_r4_9`; X012's turn-strip exception
+  table (a const array from `TS_EXCEPTION_KEYS` / `TS_EXCEPTION_BYTES`, written by gen_turn_strip.py beside the asm
+  string). A new SH-only construct needs the same pairing (docs: Work/runs/agent_rules_2026-11-23.md).
+
 ## The overnight regression run (17 Nov 2026)
 
 One entry point, `tools/nightly.py`, queues the long checks through `tools/jobq.py` and writes one summary:
