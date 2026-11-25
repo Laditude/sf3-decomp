@@ -139,7 +139,10 @@ SOURCES = {
                # character 0x35 tier 1 with the halberd (slot 1: her weapon types 0x0C, 0x16, 0x20), Garosh (0x5A; S1
                # X8PC790) as character 0x24 tier 1 with the bow (slot 0: 0x46, 0x47, 0x48). Tier 1: the tier S3's
                # party has them at when they join
-               party_models={0x54: (0x35, 1, 1), 0x80: (0x35, 1, 1), 0x5A: (0x24, 1, 0)},
+               # (25 Nov 2026, playtest P11) Garosh (0x5A) is NOT here: S1's battle 2 Garosh is his unpromoted form, a model
+               # and a map sprite (CBE15.CHP) S3 has no tier for (its party joins promoted: tier 1 = the first promotion), so
+               # he keeps S1's own X8PC790 as the port made him before round 22
+               party_models={0x54: (0x35, 1, 1), 0x80: (0x35, 1, 1)},
                # battle header slots 37-40 (terrain rules) -> S1's X012 functions with their tables (PORT_S1.md §6)
                terrain=dict(module='X012', slots={37: 0x06070F4C, 38: 0x06070FF4, 39: 0x06071048, 40: 0x060710A8},
                             data=(0x0607B65C, 0x0607B91C)),
@@ -1121,12 +1124,17 @@ def main():
             sa = alias_pairs(m7, base7, gfx['alias']); want = {}
             for m in range(1, SRC['monsters']):
                 if src_n[m] in miss and sa.get(m, m) < 192: want.setdefault(0xC8 + sa.get(m, m), src_n[m])
+            # (25 Nov 2026, playtest P11) the monsters' own sets first (.CHP: S1's CBEnn.CHP, one entry each, the set its battle
+            # loads), then the battle and event sheets (.CHR): S1's Garosh is in CBE15.CHP as the unpromoted figure battle 2
+            # shows, and in XB101EV.CHR (an event sheet of battle 1, 48 x 40) as his first promotion, which the HUD took
             sheet_of = {}
-            for e in s2f:
-                if e['name'].endswith('.CHR') and len(sheet_of) < len(want):
-                    sh = read(e['dirindex'])
-                    for x in chpset.entries(sh):
-                        if x['id'] in want and x['id'] not in sheet_of: sheet_of[x['id']] = (e['name'], sh)
+            for ext in ('.CHP', '.CHR'):
+                for e in s2f:
+                    if e['name'].endswith(ext) and len(sheet_of) < len(want):
+                        sh = read(e['dirindex'])
+                        for x in chpset.entries(sh):
+                            if x['id'] in want and x['id'] not in sheet_of and (ext == '.CHR' or x['w'] == x['h'] == 40):
+                                sheet_of[x['id']] = (e['name'], sh)
             e3 = next(x for x in s3iso_.walk() if x['name'] == 'ENEMY.CHP'); enemy3 = s3iso_.read(e3['lba'], e3['size'])
             g_hud = bytearray(g_hud); hfile = b''; hrep = []
             for sid, (shn, sh) in sorted(sheet_of.items()):
