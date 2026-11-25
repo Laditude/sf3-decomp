@@ -12,7 +12,7 @@ S3's count + 638: the PD's files are 1824-2031 on the merged directory, after Sc
     xlate.py WORK --src PD     the engine address table                        WORK/port/xlate_PD_S3.json
     retarget.py WORK --src PD  every scene file of the PD's scene table        WORK/port/PD
     port_scenes.py WORK --src PD   the bank's files and rows                   WORK/port/PDbank
-    map_check.py, sprite_check.py
+    map_check.py
     scenes.originals('S3'), ('PD')   the scene files' originals                WORK/S3/scenes, WORK/decomp_build/PD/originals
 """
 import os, sys, subprocess
@@ -45,7 +45,7 @@ def main():
     run([os.path.join(port, 'port_scenes.py'), W, '--src', 'PD', '--rows', ','.join(map(str, rows)),
          '--fallback-row', FALLBACK, '--base-count', str(base), '--out', out])
     run([os.path.join(TOOLS, 'data', 'map_check.py'), os.path.join(out, 'mod')])
-    run([os.path.join(TOOLS, 'data', 'sprite_check.py'), out, '--src', 'PD', '--work', W])
+    # (sprite_check.py has a leader per scenario for S1 and S2 only: no PD check, as build_unified.py ran none)
     env = dict(os.environ, SF3_WORK=W, SF3_ALLOW_STALE='1')     # (the folder is being made: stamped below)
     code = ('import sys; sys.path.insert(0, %r); import scenes; scenes.originals("S3"); scenes.set_disc("PD"); '
             'scenes.originals("PD")' % os.path.join(TOOLS, 'decomp'))
