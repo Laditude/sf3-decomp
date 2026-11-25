@@ -52,15 +52,16 @@ def _hybrid():
 
 # ---- where, on or off -------------------------------------------------------------------------------------------------
 def _work():
+    """the Work folder: SF3_WORK; else the Work folder this checkout sits in (a worktree under Work/tmp/<name>/wt: the nearest
+    parent named Work that has decomp_build), else two levels above the repository (the main checkout)"""
     w = os.environ.get('SF3_WORK')
     if w and os.path.isdir(w): return w
-    p = os.path.normpath(os.path.join(ROOT, '..', '..', 'Work'))
-    if os.path.isdir(p): return p
-    d = ROOT                                   # a worktree under Work/tmp/<name>/wt: the Work folder above it
+    d = ROOT
     for _ in range(8):
         d = os.path.dirname(d)
         if os.path.basename(d).lower() == 'work' and os.path.isdir(os.path.join(d, 'decomp_build')): return d
-    return None
+    p = os.path.normpath(os.path.join(ROOT, '..', '..', 'Work'))
+    return p if os.path.isdir(p) else None
 
 
 def folder():
