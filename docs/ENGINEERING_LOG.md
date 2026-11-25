@@ -506,3 +506,23 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   three identical on 103 / 97 / 115 compared files; cold 33-43 s, warm 2-4 s (vs 61-70 s off) per disc sample. Module relinks
   (X018 X013 X017 X014 X003, `--relax`): identical off / cold / warm. A one-module edit (a function appended to x018.c) missed only
   X018 (X017, X013 hit). 8-process stress on shared keys: no bad read, no stray temp file.
+## 26 Nov 2026, port-3b: playtest P10 (Gracia in S1's "Prince Medion's army") and P11 (Garosh)
+
+- **P10 cause (8fc9e234, charmap.possessive):** S1's dialogue code 28 (0x1C) is the possessive and takes no parameter: S1's X003 expander
+  (0x060376B8, jump-table case 28 at 0x06037972) puts an apostrophe and an "s" unless the last character put (0x06039450, set by
+  0x06037A3C for every expanded name or number) is s or S. S3's code 28 takes two parameters (x003_expand: a name of a length), so in
+  the unified engine "Prince {Medion}{28} army" read the two text codes after it (" a") as a character and a length: 0x20 -> character
+  31 = Gracia, hence "Prince MedionGracia army". The port copied the code through. Five S1 lines; S2 has none. The port now writes it as text
+  ("'s", or "'" after s/S) before name_codes; a 28 not right after a name code stops the port. (Reading S1's text with
+  `x5lib.codes_to_text` shows the code as {001C}{..}{..} because CTRL_PARAMS holds S3's parameter count.)
+- **P11 (bad669a3 + this merge):** the user's rule: Garosh unpromoted = his S1 monster look, first promotion and Innovator = S3's art and models.
+  Only S1 battle 2 fields him (battle_units.csv: X1BTL102 table 1 slot 27, monster 0x5A; no S2/PD battle does). In S1 content he is unpromoted:
+  own combat model X8PC790 (model 0xd9; the combat test shows 0x20D9 in all 9 combat scenes with 0x5A, no fault), own map set CBE15.CHP
+  (sprite 0x122, 40 x 40) and a HUD figure made from CBE15 (port_scenes took only .CHR sheets, i.e. XB101EV.CHR, his first promotion; now .CHP
+  monster sets first). S2 keeps S3's party Garosh (character 0x24 tier 1: S2's look is his promoted one). Where the S3 party Garosh appears
+  (promotion tiers 1 and 2) it is S3's art and models. Spiriel and the other S1 party members: unchanged (S3 models, the user's answer).
+- **Old-image finding:** in the 25 Nov S1 image (b8c6c7c7) battle 2's Garosh instance reads 48 x 40 for his first moving frames (XB101EV's size,
+  both sheets with id 0x122 are resident) and then 40 x 40; the VDP1 texture of his sprite is one constant frame (hash 328f1c, CBE15 frame 7 by
+  near match) over 60 frames while he moves and stands: no animation. Whether the new image fixes that is in the port-3b report.
+- **Proof:** port folders regenerated through the queue (S1/S2 + data) equal a from-disc `fromdisc_proof.py quick --steps port` run
+  (S1bank 582 / S2bank 642 files, 0 differing); S1 and S2 Definitive Standalone built from disc (fromdisc_proof build, 30 and 32 min), boot checks pass.
