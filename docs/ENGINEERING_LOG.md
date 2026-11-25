@@ -273,3 +273,25 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **25 Nov (o73, O73):** X003's items' text (BANK_ITEM_TEXT_AT, 1,544 of 0x620 bytes) no longer ends X003's code: `relink_modules.HOLE` keeps it out of the layout like an island, written as nops, and the code goes on after it into the 692 bytes (0x0603ACC8-0x0603AF7C) the old ROOM threw away (`codespace.py` / `codespace_relinked.json`: X003 reserved 1,568, room 16,216). A relaxed module whose unrelaxed first layout doesn't fit is laid out with the sizes of one scratch link instead. `tools/decomp/fitcheck.py` (`build.py fitcheck`) compiles and lays out the engine for S1 / S2 / all-in-one with the template's switches, no image (7 minutes for S2), `--ident` against the nightly baseline; image builds run the relink right after the engine compile, and check free disk space first.
 - **25 Nov (o73):** nightly step `branches` (3 slots): each unmerged branch with a worktree under Work/tmp/*/wt, read-only (`git merge-tree --write-tree`, a commit-tree merge result in a temporary detached worktree for fitcheck S2 + all-in-one): commits behind, conflicts y/n, fit y/n with X003's spare bytes, one row each in SUMMARY.md. `NIGHTLY_BRANCHES=a,b` restricts it, `NIGHTLY_BRANCHES_FIT=0` skips the fit. First run: gour-fill (clean, 936 spare), qol-6 (conflict: ENGINEERING_LOG.md), relayout (conflicts: OPEN_ISSUES.md, relink_modules.py).
 - **25 Nov (o73):** `item_text.is_bank` also requires the header's blocks-table word (9) inside the file: the all-in-one's Campaign select file begins with the same word as an S2-layout bank and stopped the image step (`x5lib.X5`: struct.error). The relink's word pass skips X003's hole (it holds nops), and the relink checks the hole is all nops.
+
+## 25 Nov 2026: the from-disc proof as a tool (tools/builder/fromdisc_proof.py), O78
+
+- **Why:** the jobs fd_s1_disc / fd_s2_disc (22-23 Nov) died 45-70 min in at the effect-block step on a read of the
+  developer's `Work/S3/EFFECT.BIN`; the cause (effects.py ignoring SF3_WORK) had been fixed in a2f555b6, but nothing ran the
+  steps in isolation, so the allow-list proof cost an hour per hidden read.
+- **trace_site.py** (was `Work/tmp/fromdisc/tvenv/.../sitecustomize.py`): an audit hook that raises (deny) or lists (log)
+  every `open` under the project's folders (Work, SF3Sync beside the repository, Discs, Translator, Emulators) except the
+  run's allow-list (its own folder, the repository, the four discs). It must be a venv's sitecustomize, because every step
+  is a `python -I` child (isolated mode ignores PYTHONPATH). `fromdisc_proof.py` makes that venv (`--without-pip`, 2 s).
+- **`fromdisc_proof.py build MODE TEMPLATE NAME`** = the old `run_build.py`: `fromdisc` (hidden empty SF3_WORK, deny list) or
+  `copies` (SF3_WORK_COPIES=1); after a from-disc build it lists the trace and exits 2 if any read was refused.
+- **`fromdisc_proof.py quick [--steps effects,port,data] [--mode deny|log]`:** the input-reading steps each on their own, no
+  image: effects.py build+image of E34 (58 s), port_for_banks.py S1 and S2 (391 s together), tools/data/extract.py (152 s). With the
+  old effects.py (`WORK` ignoring SF3_WORK) it stops in 1 minute on the same path as the build did. Run it after touching a
+  tool a build calls; `--mode log` lists every read instead of stopping at the first.
+- **Audit (static):** of the repository's `REPO/../../Work` fall-backs only effects.py, coresident.py, scenes.py, bestiary.py,
+  data/common.py, mods_csv.py and app_paths.py are on the build path, and each takes SF3_WORK first. The ones that do not
+  (monster_id_sites, movie_twin, scene_bisect, slot_refs, special_id_sites, strict_warnings, export_items, registry/items.py,
+  x5lib.WORK for the text dump tools, check_templates, roster_import, inventory) are analysis or dev tools no build step imports
+  (grep of imports). hybrid.py's `TC` (the SH-2 toolchain under `P:\Projects\...\Toolchain`) is a fixed install path, not a work file.
+- **Queue trap found:** jobq.py run from a worktree uses `Work/tmp/Work/jobq` (O79).
