@@ -1,15 +1,18 @@
 {
 "codespace_made": "2026-11-23T21:46:08",
 "format": 1,
-"made": "2026-11-24T10:37:12",
+"made": "2026-11-25T07:52:29",
 "switches": [
-"BATTLE_TINTS",
+"BOOKCASE_ORDERED",
+"CAMERA_MEMORY",
 "COLOURED_FRIENDSHIPS",
 "COLOUR_BLIND_PALETTE=1",
+"CONFIG_PAGE",
+"ENEMY_MOVE_SPEED=1",
 "EXTENDED_SPECIALS",
 "FAST_AUTO_CURSOR",
 "FILM_END_S1",
-"FILM_LOGO_S1",
+"FILM_LOGO_S3",
 "FILM_OPEN_S1",
 "FIRE_THAW",
 "FIX_ACID_BREATH_ELEMENT",
@@ -58,15 +61,22 @@
 "FIX_TEXT_STREAMS_WAIT",
 "FIX_TURN_LIST_SIZE",
 "FIX_VOICE_TIMING",
+"FRIENDSHIP_COUNTER=1",
+"HQ_BESTIARY",
 "MAGIC_RANGE_DISPLAY",
 "PD_CONFUSE_LEVELS",
 "PD_FLYERS_STATUS40",
 "PD_MODEL_CASES",
 "PD_SPELL68_CHECK",
 "PD_WATER_SHADOW",
+"RESERVES_IN_TOWN",
+"RESISTANCE_ICONS",
+"S1_HQ_BOOKCASE",
 "SAVE_UNIFIED",
 "SCENARIO_BANKS",
-"STRIP_DEBUG"
+"STRIP_DEBUG",
+"WEAPON_RANK",
+"WEAPON_TEXT=2"
 ],
 "units": {
 "1ST": {
@@ -80,7 +90,7 @@
 ],
 "reserved": 0,
 "room": 119676,
-"used": 111180
+"used": 111156
 },
 "X001": {
 "c": 1440,
@@ -102,7 +112,7 @@
 ],
 "reserved": 432,
 "room": 11748,
-"used": 11196
+"used": 11212
 },
 "X003": {
 "c": 14548,
@@ -116,7 +126,7 @@
 ],
 "reserved": 1568,
 "room": 16216,
-"used": 14356
+"used": 15280
 },
 "X005": {
 "c": 16698,
@@ -144,10 +154,11 @@
 "used": 16326
 },
 "X007": {
-"c": 29142,
+"c": 29186,
 "keys": [
 "COLOURED_FRIENDSHIPS",
 "COLOUR_BLIND_PALETTE=1",
+"ENEMY_MOVE_SPEED=1",
 "FAST_AUTO_CURSOR",
 "FIX_BATTLE_START_QUEUE",
 "FIX_COUNTER_ITEMS",
@@ -159,7 +170,7 @@
 ],
 "reserved": 2696,
 "room": 30000,
-"used": 28930
+"used": 29538
 },
 "X008": {
 "c": 24736,
@@ -167,12 +178,13 @@
 "FIX_EQUIP_USE_ITEM",
 "FIX_EQUIP_USE_SPEED",
 "FIX_FOUR_ICON_CURSOR",
+"HQ_BESTIARY",
 "SCENARIO_BANKS",
 "STRIP_DEBUG"
 ],
 "reserved": 0,
 "room": 27284,
-"used": 24136
+"used": 24344
 },
 "X009": {
 "c": 20248,
@@ -227,9 +239,8 @@
 "used": 23534
 },
 "X014": {
-"c": 64960,
+"c": 64790,
 "keys": [
-"BATTLE_TINTS",
 "FIX_BANK_VOICES",
 "FIX_CD_STALL",
 "FIX_HORIZON_SCROLL",
@@ -241,7 +252,7 @@
 ],
 "reserved": 0,
 "room": 71632,
-"used": 63952
+"used": 63742
 },
 "X015": {
 "c": 7420,
@@ -265,7 +276,7 @@
 ],
 "reserved": 0,
 "room": 22404,
-"used": 19376
+"used": 20056
 },
 "X018": {
 "c": 6166,
@@ -276,7 +287,7 @@
 ],
 "reserved": 0,
 "room": 7852,
-"used": 6222
+"used": 7251
 },
 "X019": {
 "c": 2928,
@@ -306,7 +317,7 @@
 ],
 "reserved": 0,
 "room": 22296,
-"used": 19636
+"used": 19700
 },
 "X023": {
 "c": 16722,
@@ -332,7 +343,7 @@
 "keys": [],
 "reserved": 0,
 "room": 3096,
-"used": 2728
+"used": 2752
 },
 "X026": {
 "c": 19242,
@@ -373,7 +384,7 @@
 ],
 "reserved": 0,
 "room": 24980,
-"used": 21406
+"used": 21642
 },
 "X033": {
 "c": 3424,
@@ -384,7 +395,7 @@
 ],
 "reserved": 0,
 "room": 4044,
-"used": 3348
+"used": 3364
 },
 "X035": {
 "c": 2528,
@@ -404,7 +415,7 @@
 ],
 "reserved": 0,
 "room": 29264,
-"used": 17532
+"used": 18968
 },
 "X044": {
 "c": 20744,
