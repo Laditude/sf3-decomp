@@ -484,6 +484,26 @@ def status():
               + (f'  tools {j["tool_commit"]}' + (f' (-{j["tool_behind"]})' if j.get('tool_behind') else '') if j.get('tool_commit') else ''))
 
 
+def wait(a):
+    """0 when every named job ended done, 1 when one failed or was dropped, 2 when --max ran out (still waiting), 3 unknown name"""
+    t0 = time.time()
+    while True:
+        jobs = {}
+        for j in load(): jobs[j['name']] = j                # the latest of a name
+        missing = [n for n in a.names if n not in jobs]
+        if missing:
+            print('unknown job(s): ' + ', '.join(missing)); return 3
+        open_ = [n for n in a.names if jobs[n]['state'] in ('queued', 'running')]
+        if not open_:
+            for n in a.names:
+                j = jobs[n]
+                print(f'{n}: {j["state"]}' + (f' ({j["note"]})' if j.get('note') else ''))
+            return 0 if all(jobs[n]['state'] == 'done' for n in a.names) else 1
+        if time.time() - t0 >= a.max:
+            print('still waiting: ' + ', '.join(f'{n} {jobs[n]["state"]}' for n in open_)); return 2
+        time.sleep(a.every)
+
+
 def main():
     argv = sys.argv[1:]
     cmd = argv[argv.index('--') + 1:] if '--' in argv else []
@@ -502,7 +522,13 @@ def main():
     p.add_argument('--boot-args', help='more boot_check.py options, e.g. "--cart none --scene 2"')
     p = sub.add_parser('run'); p.add_argument('--budget', type=int, default=13); p.add_argument('--target', type=float, default=80)
     sub.add_parser('status')
+    p = sub.add_parser('wait', help='block until the named jobs end (done/failed/dropped), at most --max seconds; for agents: '
+                       'call it in the foreground (repeat while it says "still waiting") instead of ending the turn, so no '
+                       'wake-ups are spent while builds run')
+    p.add_argument('names', nargs='+'); p.add_argument('--max', type=float, default=570); p.add_argument('--every', type=float, default=20)
     a = ap.parse_args(argv)
+    if a.op == 'wait':
+        sys.exit(wait(a))
     if MAIN_CHECKOUT and a.op in ('add', 'run') and not (a.op == 'add' and a.tools):
         # from a worktree the queue is the real one (above), but a job's command runs from the RUNNER's checkout unless --tools
         # names another: refuse the two silent mistakes (a runner of a branch's tools; a job that runs main's tools by accident)
