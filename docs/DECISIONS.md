@@ -397,6 +397,16 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **26 Nov 2026, round 38** (verbatim in `answers_38.md`):
+  - Tint Strength: "Yes, then also the 0-10 for tint type as the separate settings. Ruins of the wise should follow." So:
+    Tint Strength 0-15 (0 none, 1-15 = 10 %-150 %, 10 the disc's), Sky Tint 0-10 (the tint type) a separate row; the Ruins
+    of the Wise green follows the strength.
+  - Unbroken Music: "Keep it even if redundant with that mod." (the Volume setting stays); defaults: "2:A" (Unbroken Music
+    on, its battle component off).
+  - Difficulty Config: "Enemies only / Percentages / Flat points / AI: Four presets, then 'Custom' as the fifth option that
+    uses Standard as a base with the pasted modifiers." So: the page affects enemies only; HP/MP/Atk/Def/Agi as per cent of
+    each enemy's value; HP/MP Regen in flat points per turn; the AI row: Standard, Hard, Hardest, Insane (the engine's own
+    levels as they are) and Custom = Standard's AI with the page's modifier rows (read: the modifier rows apply in Custom).
 - **26 Nov 2026, round 37** (planned QoL items and tweaks; verbatim with the chosen options' text in `answers_37.md`; the
   questions in `Work/runs/agents/2026-11-26_qol_questions.md`):
   - Unbroken Music: "a) but the map music plays at the same volume during the battle scene as it does outside of it." (the
