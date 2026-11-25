@@ -19,6 +19,9 @@ Rules that keep every existing file id (the game names files by root-directory p
   byte for byte, base files included, ends up as one extent that all their records name (dedupe()); with repack the
   freed sectors are filled. With no --replace / --add it dedupes an image as it is (a built Standalone, the all-in-one
   Definitive when it is built). Records' order and so every file id stay as they were.
+- --layout (25 Nov 2026, P13: tools/disc/layout.py): every file's extent re-placed so the files read together lie together
+  (no file's bytes, sizes or ids change); it replaces repack. A build of the base's own scenario keeps the base order, a
+  grown file staying in its place; with S1 / S2 files the order is layout.ORDER_ONE / ORDER_ALL.
 - a replaced file whose extent other records share (a base kept with duplicates once) is replaced for every record that
   points at it (the same rule as tools/disc/quick_patch.py).
 The root directory is rewritten (moved to the end of the track when it outgrows its sectors), the
@@ -30,9 +33,11 @@ Unchanged sectors are copied byte for byte.
 import os, sys, struct, json, hashlib, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', 'patches', 'sf3x'))
+sys.path.insert(0, HERE)
 from iso_patch import build_sector, SECTOR, DATA
 
 PREGAP = 150                     # Track 2 pregap sectors (2 seconds)
+CD_74_SECTORS, CD_80_SECTORS = 333000, 360000     # data sectors of a 74- and an 80-minute CD (docs/DISC_BUDGET.md)
 GFS_LIMIT = 1300                 # root-directory entries the game's file system reads (incl. . and ..)
 ISO_CHARS = set('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.')
 
@@ -185,6 +190,51 @@ def compact(t1, files, keep_below, root_lba, root_secs):
     return moved, before - last
 
 
+def lay_out(t1, files, base_ext, root_lba, root_secs, layout):
+    """(25 Nov 2026, P13) every file's sectors placed by tools/disc/layout.py: the extents the records name are put in the
+    planned order, one after the other from the first file's place, and each record names its new extent. No byte of any
+    file changes, no record's size (a file keeps its id). The root directory may be in front of the files (it stays) or
+    after all of them (build()'s root logic writes it again). LAYOUT True: the order for the scenarios present
+    (layout.ORDER_ONE / ORDER_ALL; the base order when the image has none), or a list of layout.py's role names.
+    -> the line to print, or None when the track was left as it was (the root directory among the files)"""
+    import layout as LY
+    groups = {}
+    for i, r in enumerate(files):
+        if is_file(r): groups.setdefault(rec_extent(r), []).append(i)
+    first = min(groups)
+    if root_lba > first and root_lba < max(e + max((rec_size(files[i]) + DATA - 1) // DATA for i in ix) for e, ix in groups.items()):
+        print('layout: the root directory lies among the files; the track is left as it is')
+        return None
+    ents, by = [], {}
+    for e, ix in sorted(groups.items()):
+        nm = sorted({rec_name(files[i]).split(b';')[0].decode('latin1') for i in ix})
+        bs = [base_ext[n] for n in nm if n in base_ext]
+        ent = LY.Entry(e, max((rec_size(files[i]) + DATA - 1) // DATA for i in ix), nm, min(bs) if bs else None)
+        ents.append(ent); by[e] = ix
+    scen = {g for g in ('S1', 'S2') if any(x.role == g for x in ents)}
+    order = layout if isinstance(layout, (list, tuple)) else (LY.ORDER_ALL if len(scen) > 1 else LY.ORDER_ONE)
+    plan = LY.plan(ents, scen, order)
+    assert len(plan) == len(ents) and {x.ext for x in plan} == {x.ext for x in ents}, 'layout: the plan lost an extent'
+    old = t1.raw
+    new = bytearray(old[:first * SECTOR])
+    pos, moved, chunks = first, 0, []
+    for x in plan:
+        if x.ext != pos: moved += 1
+        for k in range(x.nsec):
+            sec = old[(x.ext + k) * SECTOR:(x.ext + k + 1) * SECTOR]
+            chunks.append(LY.shift_sector(bytes(sec), x.ext + k, pos + k))
+        for i in by[x.ext]: files[i] = set_extent_size(files[i], pos, rec_size(files[i]))
+        pos += x.nsec
+    new += b''.join(chunks)
+    n_old = t1.nsect()
+    t1.raw = new
+    roles = {}
+    for x in plan: roles[x.role] = roles.get(x.role, 0) + x.nsec
+    return (f'layout: {len(plan)} extents in order {" ".join(order) if isinstance(order, (list, tuple)) else order}; '
+            f'{moved} moved; Track 1 {n_old} -> {pos} sectors; sectors by role: '
+            + ', '.join(f'{k} {v}' for k, v in sorted(roles.items())))
+
+
 def added_ids(base_cue, names):
     """{name: file id} the added NAMES get from build() on BASE_CUE (the game's id is the root-directory place: '.' 0,
     '..' 1, the base's files 2-, then the added ones in ISO order), so a build can name an added file's id before the
@@ -211,7 +261,7 @@ def added_ids(base_cue, names):
     return out
 
 
-def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False):
+def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False, layout=None):
     tracks = parse_cue(base_cue)
     t1i, t2i = tracks[0], tracks[1] if len(tracks) > 1 else None
     if t2i and t2i['file'] == t1i['file']:
@@ -228,6 +278,7 @@ def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False):
     if any(r[25] & 2 for r in files): raise SystemExit('subdirectories are not supported')
     names = [rec_name(r).decode('latin1') for r in files]
     plain = [n.split(';')[0] for n in names]
+    base_ext = {plain[i]: rec_extent(r) for i, r in enumerate(files) if is_file(r)}     # the base's places (layout)
     if names != sorted(names): print('warning: base directory is not in ISO order')
 
     content = {}                       # sha1 -> (extent, size) of data already on the disc
@@ -282,9 +333,13 @@ def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False):
     if dedupe_files:                                       # identical files kept once (compact() then fills the gaps)
         dd = dedupe(t1, files)
     moved = None
+    lay = None
+    if layout:                                             # P13: files where their reads happen (tools/disc/layout.py)
+        lay = lay_out(t1, files, base_ext, root_lba, (root_size + DATA - 1) // DATA, layout)
+        if lay: repack = False                             # (the layout leaves no gap and cuts the track itself)
     # (23 Nov 2026) a root directory after every file (a built image's, moved there when it outgrew its sectors) is
     # written after the files again: compact() may use its sectors, and the track is cut after the last file
-    root_last = repack and root_lba >= max(rec_extent(r) + (rec_size(r) + DATA - 1) // DATA for r in files if is_file(r))
+    root_last = (repack or lay) and root_lba >= max(rec_extent(r) + (rec_size(r) + DATA - 1) // DATA for r in files if is_file(r))
     if repack:
         first = min(rec_extent(r) for r in files if rec_size(r) and rec_name(r).split(b';')[0] != b'CDDA2')
         moved = compact(t1, files, first, *((0, 0) if root_last else (root_lba, (root_size + DATA - 1) // DATA)))
@@ -333,6 +388,11 @@ def build(base_cue, out_prefix, replace, add, repack=True, dedupe_files=False):
               f'{dd[1]} sectors ({dd[1] * DATA / 1048576:.1f} MB) no record uses'
               + (' (repack off: they stay in the track)' if not repack else ''))
         for k, ns in dd[2]: print(f'  {k}: ' + ' '.join(ns))
+    if lay: print(lay)
+    if t1.nsect() > CD_74_SECTORS:
+        print(f'warning: Track 1 is {t1.nsect()} sectors ({t1.nsect() * DATA / 1048576:.0f} MiB); a 74-minute CD holds '
+              f'{CD_74_SECTORS}' + (' (an 80-minute one ' + str(CD_80_SECTORS) + ')' if t1.nsect() <= CD_80_SECTORS else
+                                   ' and an 80-minute one ' + str(CD_80_SECTORS) + ': too big to burn'))
     if moved: print(f'repack: {moved[0]} files moved into freed space, Track 1 {moved[1]} sectors shorter')
     print(f'{len(files)} files ({len(add)} added, {shared} sharing existing sectors, {len(replace)} replaced); '
           f'root directory {n_secs} sectors at {new_root}; Track 1 {t1.nsect()} sectors '
@@ -435,13 +495,14 @@ def main():
     ap.add_argument('--replace', action='append', default=[]); ap.add_argument('--add', action='append', default=[])
     ap.add_argument('--manifest'); ap.add_argument('--no-repack', action='store_true')
     ap.add_argument('--dedupe', action='store_true', help='identical files kept once (records sharing one extent)')
+    ap.add_argument('--layout', action='store_true', help='files where their reads happen (tools/disc/layout.py)')
     o = ap.parse_args()
     rep = dict(x.split('=', 1) for x in o.replace); add = dict(x.split('=', 1) for x in o.add)
     if o.manifest:
         m = json.load(open(o.manifest)); d = os.path.dirname(os.path.abspath(o.manifest))
         rep.update({k: os.path.join(d, v) for k, v in m.get('replace', {}).items()})
         add.update({k: os.path.join(d, v) for k, v in m.get('add', {}).items()})
-    build(o.base, o.out, rep, add, not o.no_repack, o.dedupe)
+    build(o.base, o.out, rep, add, not o.no_repack, o.dedupe, o.layout)
 
 
 if __name__ == '__main__':
