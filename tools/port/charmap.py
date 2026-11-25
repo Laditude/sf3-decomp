@@ -220,6 +220,36 @@ def names(bank, base=NAME_BASE):
     return [tuple(c for c in bank.strings[base + i] if c) for i in range(60)]
 
 
+S1_POSSESSIVE = 0x1C        # S1's dialogue code 28: the possessive (see possessive())
+
+
+def possessive(codes, src_names, code=S1_POSSESSIVE):
+    """S1's possessive code written out as text (25 Nov 2026, playtest P10). S1's X003 expands code 28 (0x060376B8,
+    jump-table case 28 at 0x06037972) to "'" followed by "s" unless the last code its expansion put (0x06039450, set by
+    0x06037A3C for every expanded name or number) is 's' or 'S': "Prince {Medion}{28} army" = "Prince Medion's army",
+    "{Synbios}{28} lead" = "Synbios' lead". It takes no parameter. S3's code 28 is another code with two parameters
+    (x003_expand: a name of a length), so in S3's engine S1's line read the two text codes after it as a character and
+    a length ("Prince MedionGraciarmy": 0x20 ' ' -> character 31, Gracia). S1's five lines all put it right after a
+    name code (0x11 P), whose name is known here (the source's, which name_codes keeps or writes out); anything else
+    stops the port. -> (codes, possessives written out)"""
+    import x5lib
+    params = dict(x5lib.CTRL_PARAMS); params.pop(code, None)
+    out, k, n, last = [], 0, 0, None
+    while k < len(codes):
+        c = codes[k]
+        if c == 0:
+            out += codes[k:]; break
+        if c == code:
+            if last is None:
+                raise ValueError(f'S1 possessive code {code:#x} not right after a name code: {codes}')
+            out += [0x27] + ([] if last in (0x73, 0x53) else [0x73])
+            n += 1; k += 1; last = None; continue
+        p = params.get(c, 0) if c < 0x20 else 0
+        last = src_names[codes[k + 1] - 1][-1] if c == NAME_CODE and k + 1 < len(codes) and 0 < codes[k + 1] <= 60 else None
+        out += codes[k:k + 1 + p]; k += 1 + p
+    return out, n
+
+
 def name_codes(codes, src_names, dst_names, cmap):
     """A dialogue string's character-name codes (0x11, id + 1) for the unified roster, whose records
     are S3's: the same name at the same id is kept; a remapped character gets its new id; any other

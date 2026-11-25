@@ -147,6 +147,7 @@ SOURCES = {
                terrain=dict(module='X012', slots={37: 0x06070F4C, 38: 0x06070FF4, 39: 0x06071048, 40: 0x060710A8},
                             data=(0x0607B65C, 0x0607B91C)),
                names_bank=('X5ASPI_1.BIN', 0x137), charmap={}, map_tint=False, map_backlight=False,
+               possessive=True,                     # dialogue code 28 = S1's possessive (charmap.possessive, playtest P10)
                # new game: S1's reset starts X1OP101 (scene 0x26 entry 1) and joins Synbios (S1 X002
                # 0x06028E70(0), leader 0)
                new_game=dict(init=0x1D80, start=(0x26, 1), joins=(0,)),
@@ -792,9 +793,12 @@ def main():
                 key = tuple(src.strings[k])
                 if key in by_text: m[k] = by_text[key]
                 else: m[k] = len(strings); strings.append(list(src.strings[k])); extra += 1
-        nn = 0
+        nn = npos = 0
         for k in range(fam_start, len(strings) if nm_src else 0):
+            if SRC.get('possessive'):               # S1's code 28 (charmap.possessive) before name_codes reads codes S3's way
+                strings[k], c_ = charmap.possessive(strings[k], nm_src); npos += c_
             strings[k], c_ = charmap.name_codes(strings[k], nm_src, nm_dst, SRC['charmap']); nn += c_
+        if npos: rep.append(f'{x5n}: {npos} S1 possessive codes (28) written out')
         if SA:
             strings, kanji = x5port.merge_kanji(strings, origin)
             data = x5lib.encode(strings, src.font_base, kanji, check=False)
