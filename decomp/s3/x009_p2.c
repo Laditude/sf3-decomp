@@ -11,8 +11,8 @@
 
 /* a word of a block */
 #define mv2_w(p, off)     (*(u32 *)((u8 *)(p) + (off)))
-#define mv2_sr_get()      ({ u32 _sr; __asm__ volatile("stc sr,%0" : "=r"(_sr)); _sr; })
-#define mv2_sr_set(v)     __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory")
+#define mv2_sr_get()      ({ u32 _sr; SF3_SR_GET(_sr); _sr; })
+#define mv2_sr_set(v)     SF3_SR_SET(v)
 
 /* the library's globals */
 #define mv2_tick          (*(u32 *)0x060B9600)    /* frame counter, 0 while no movie is open */

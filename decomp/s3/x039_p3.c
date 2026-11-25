@@ -357,14 +357,14 @@ ORIG(0x060C451C) u32 pcm_irq_set(s32 level)
 /* the status register set */
 ORIG(0x060C4568) void pcm_sr_set(u32 sr)
 {
-    __asm__ volatile("ldc %0,sr" : : "r"(sr) : "memory");
+    SF3_SR_SET(sr);
 }
 
 /* the status register */
 ORIG(0x060C4578) u32 pcm_sr_get(void)
 {
     u32 sr;
-    __asm__ volatile("stc sr,%0" : "=r"(sr));
+    SF3_SR_GET(sr);
     return sr;
 }
 
@@ -518,14 +518,14 @@ ORIG(0x060C4A40) u32 pcm_irq_set2(u32 level)
 /* the status register set (second copy) */
 ORIG(0x060C4A8C) void pcm_sr_set2(u32 sr)
 {
-    __asm__ volatile("ldc %0,sr" : : "r"(sr) : "memory");
+    SF3_SR_SET(sr);
 }
 
 /* the status register (second copy) */
 ORIG(0x060C4A9C) u32 pcm_sr_get2(void)
 {
     u32 sr;
-    __asm__ volatile("stc sr,%0" : "=r"(sr));
+    SF3_SR_GET(sr);
     return sr;
 }
 

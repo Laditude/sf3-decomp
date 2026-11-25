@@ -20,8 +20,8 @@
 #define SGL_TAS(addr)  __atomic_test_and_set((void *)(addr), __ATOMIC_RELAXED)
 
 /* the status register, one instruction each (no C form; as 1st.c) */
-#define SGL_SR_GET(v)  __asm__ volatile("stc sr,%0" : "=r"(v))
-#define SGL_SR_SET(v)  __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory")
+#define SGL_SR_GET(v)  SF3_SR_GET(v)
+#define SGL_SR_SET(v)  SF3_SR_SET(v)
 
 /* every start (hybrid.py reads these marks from included files) */
 ENTRY(0x06004030)

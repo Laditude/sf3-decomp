@@ -603,7 +603,7 @@ ORIG(0x0604C834) void e31_main_task(void)
     E31Vars *e = E31V;
     s16 rgb[3];
     s32 i, s, lit;
-    __asm__ volatile ("mov r13,%0" : "=r"(s) : : "r13");    /* the caller's r13 (clobber: nothing else lives there) */
+    SF3_CALLER_R13(s);    /* the caller's r13 (clobber: nothing else lives there) */
     if (ef_variant == 4)
         e31_glow_draw();
     if (e->wait != 15 && --e->wait == 0)

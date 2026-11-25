@@ -369,7 +369,7 @@ ORIG(0x0604C1A0) void e34_main_task(void)
     s16 rgb[3];
     s32 pt[3];
     s32 i, s, lit, dist;
-    __asm__ volatile ("mov r13,%0" : "=r"(s) : : "r13");    /* the caller's r13 (clobber: nothing else lives there) */
+    SF3_CALLER_R13(s);    /* the caller's r13 (clobber: nothing else lives there) */
     ef_sound_every(0x21D, 56);
     if (e->wait != 25 && --e->wait == 0)
         e->on = 1;

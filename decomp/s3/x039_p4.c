@@ -526,14 +526,14 @@ ORIG(0x060C6520) void pcm_sr_level_set(u32 lvl)
 /* the status register set from v */
 ORIG(0x060C656C) void pcm_ring_sr_set(u32 v)
 {
-    __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory");
+    SF3_SR_SET(v);
 }
 
 /* the status register */
 ORIG(0x060C657C) u32 pcm_ring_sr_get(void)
 {
     u32 sr;
-    __asm__ volatile("stc sr,%0" : "=r"(sr));
+    SF3_SR_GET(sr);
     return sr;
 }
 

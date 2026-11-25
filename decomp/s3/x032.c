@@ -15,9 +15,13 @@
 /* 1ST 0x06020DFC: v >> 8 (arithmetic), the libgcc shift the original calls for it (r4 in, r4 out; as x007.c) */
 static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 {
+#ifdef PLATFORM_PC
+    return v >> 8;                          /* PLATFORM_PC: the shift itself */
+#else
     register s32 r4 __asm__("r4") = v;
     __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFC) : "pr", "t");
     return r4;
+#endif
 }
 
 #define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
@@ -3699,6 +3703,6 @@ ORIG(0x0608E2C4) void x032_sr_set(u32 v)
 ORIG(0x0608E2D4) u32 x032_sr_get(void)
 {
     u32 v;
-    __asm__ volatile("stc sr,%0" : "=r"(v));
+    SF3_SR_GET(v);
     return v;
 }

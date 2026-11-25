@@ -90,6 +90,18 @@
  * fold it into the frame); STACK_DOWN's lasts until the function returns, STACK_DOWN_IN's until its block ends.
  * STACK_AT(d): r15 at d below the r15 this function was called with (the original's frame and pushes there), by the
  * frame pointer the allocation makes GCC keep (the static frame's bottom; nothing when that is lower already). */
+/* PLATFORM_PC (25 Nov 2026): no stack depths to keep (the stale-stack policy is the platform's), and the pushed-argument
+ * calls are ordinary calls (the arguments are 32-bit values on the i686 PC build, as on the SH-2). The Saturn text below
+ * is unchanged. */
+#ifdef PLATFORM_PC
+#define STACK_DOWN(n)           do { } while (0)
+#define STACK_DOWN_IN(n, pad)   ((void)0)
+#define STACK_AT(d)             do { } while (0)
+#define CALL5_PUSHED(f, a, b, c, d, e) \
+    (((s32 (*)(s32, s32, s32, s32, s32))(f))((s32)(a), (s32)(b), (s32)(c), (s32)(d), (s32)(e)))
+#define CALL6_PUSHED(f, a, b, c, d, e, g) \
+    (((s32 (*)(s32, s32, s32, s32, s32, s32))(f))((s32)(a), (s32)(b), (s32)(c), (s32)(d), (s32)(e), (s32)(g)))
+#else
 #define STACK_DOWN(n) do { u32 n_ = (n); __asm__("" : "+r"(n_)); \
                            __asm__ volatile("" : : "r"(__builtin_alloca(n_)) : "memory"); } while (0)
 #define STACK_DOWN_IN(n, pad) u32 pad##_n = (n); __asm__("" : "+r"(pad##_n)); u8 pad[pad##_n]; \
@@ -116,6 +128,7 @@
                      : "=r"(r0_), "+r"(r4_), "+r"(r5_), "+r"(r6_), "+r"(r7_) : "r"(f), "r"((s32)(e)), "r"((s32)(g)) \
                      : "r1", "r2", "r3", "pr", "mach", "macl", "t", "memory"); \
     r0_; })
+#endif
 
 u8 *x012_slot(s16 unit);
 u32 x012_field_u32(s32 unit, s32 off);
@@ -3691,17 +3704,31 @@ ORIG(0x06077EB4) s32 x012_ai_action_slots(s16 unit, u16 *cost, u16 *attr, s16 *a
  * 0 and ctx pushed under it (0x1D8), the wait after it there too (0x1D8), random and the copy at 0x1CC, the move with
  * ctx pushed (0x1D0). Before, the C's frame was 0x1D8 and the records elsewhere, so their stale bytes differed */
 #define MEMBER_FRAME 0x1CC                           /* the original's frame below the caller's r15 */
+#ifdef PLATFORM_PC
+#define MEMBER_WAIT_DOWN(n) s1st_frame_wait(1)
+#else
 #define MEMBER_WAIT_DOWN(n) do { register s32 r4_ __asm__("r4") = 1; \
     __asm__ volatile("add #-" #n ",r15\n\tjsr @%1\n\tnop\n\tadd #" #n ",r15" : "+r"(r4_) : "r"(s1st_frame_wait) \
                      : "r0", "r1", "r2", "r3", "r5", "r6", "r7", "pr", "mach", "macl", "t", "memory"); } while (0)
+#endif
 ORIG(0x060788A4) s32 x012_ai_member_turn(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
 {
     u8 (*rec)[0x88], good[3];
     s16 res[3], i, n = 0, last = 0, ng = 0;
+#ifdef PLATFORM_PC
+    u8 recbuf[3][0x88] = {{0}};
+#endif
     STACK_AT(MEMBER_FRAME);
+#ifdef PLATFORM_PC
+    rec = recbuf;                                   /* the three records: the original's stale stack bytes are zero here */
+#else
     rec = (u8 (*)[0x88])((u8 *)__builtin_dwarf_cfa() - MEMBER_FRAME);
+#endif
     res[0] = CALL5_PUSHED(x012_ai_strategy_weapon2, unit, cost, attr, rec[0], ctx);
     MEMBER_WAIT_DOWN(4);
+#ifdef PLATFORM_PC
+    res[1] = CALL6_PUSHED(x012_ai_magic, unit, cost, attr, rec[1], ctx, 0);   /* ctx and 0 pushed */
+#else
     {
         register s32 r4_ __asm__("r4") = unit, r5_ __asm__("r5") = (s32)cost, r6_ __asm__("r6") = (s32)attr;
         register s32 r7_ __asm__("r7") = (s32)rec[1], r0_ __asm__("r0");
@@ -3710,6 +3737,7 @@ ORIG(0x060788A4) s32 x012_ai_member_turn(s16 unit, u16 *cost, u16 *attr, s16 *ac
                          : "r1", "r2", "r3", "pr", "mach", "macl", "t", "memory");
         res[1] = r0_;
     }
+#endif
     MEMBER_WAIT_DOWN(12);
     res[2] = 0;
     if (!res[0] && !res[1] && !res[2]) return 0;
@@ -4749,9 +4777,15 @@ ORIG(0x0607A284) s32 x012_ai_move_and_act(s16 unit, u16 *cost, u16 *attr, s16 *a
 HELPER(0x0607AA40)
 ORIG(0x0607AA40) const u32 *x012_ts_table(void)
 {
+#ifdef PLATFORM_PC
+    /* the keys then the offset bytes (x0, top), from the same CSV (turn_strip_offsets.h's C initialisers) */
+    static const struct { u32 k[TS_EXCEPTIONS]; u8 v[2 * TS_EXCEPTIONS]; } tab = { { TS_EXCEPTION_KEYS }, { TS_EXCEPTION_BYTES } };
+    return tab.k;
+#else
     const u32 *t;
     __asm__("mova 1f,%0\n\tbra 2f\n\tnop\n\t.align 2\n1:\n" TS_EXCEPTION_TABLE "\t.align 1\n2:" : "=z"(t));
     return t;
+#endif
 }
 
 /* a cell's head (24 x 18 RGB at dst, VDP1 memory): the unit's first frame decompressed to 0x060B0000 (X005's scratch;

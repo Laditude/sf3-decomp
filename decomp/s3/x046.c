@@ -124,9 +124,13 @@
 /* 1ST 0x06020DF0: v >> 14 (arithmetic), the libgcc shift chain the original calls for it (r4 in, r4 out; as x007.c) */
 static inline __attribute__((always_inline)) s32 s1st_asr14(s32 v)
 {
+#ifdef PLATFORM_PC
+    return v >> 14;                         /* PLATFORM_PC: the shift itself */
+#else
     register s32 r4 __asm__("r4") = v;
     __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DF0) : "pr", "t");
     return r4;
+#endif
 }
 
 #define WIN_A               MEM32(0x060433BC)       /* the test's windows */

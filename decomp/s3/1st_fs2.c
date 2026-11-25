@@ -412,13 +412,13 @@ ORIG(0x0601BE68) void sys_ilevel_set(u32 level)
 /* the status register (one instruction each: no C form; as 1st.c's frame wait and 1st_cd.c) */
 ORIG(0x0601BEB4) void fs2_sr_store(u32 sr)
 {
-    __asm__ volatile("ldc %0,sr" : : "r"(sr) : "memory");
+    SF3_SR_SET(sr);
 }
 
 ORIG(0x0601BEC4) u32 fs2_sr_load(void)
 {
     u32 sr;
-    __asm__ volatile("stc sr,%0" : "=r"(sr));
+    SF3_SR_GET(sr);
     return sr;
 }
 

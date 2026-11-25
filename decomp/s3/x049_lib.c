@@ -983,8 +983,8 @@ ORIG(0x0604A5B0) s32 mv_get_last_err(void)
 
 /* a word of a block */
 #define mv2_w(p, off)     (*(u32 *)((u8 *)(p) + (off)))
-#define mv2_sr_get()      ({ u32 _sr; __asm__ volatile("stc sr,%0" : "=r"(_sr)); _sr; })
-#define mv2_sr_set(v)     __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory")
+#define mv2_sr_get()      ({ u32 _sr; SF3_SR_GET(_sr); _sr; })
+#define mv2_sr_set(v)     SF3_SR_SET(v)
 
 /* the library's globals */
 #define mv2_tick          (*(u32 *)0x0604F430)    /* frame counter, 0 while no movie is open */
@@ -1919,8 +1919,8 @@ ENTRY(0x0604BA04)
 #define mv3c_wrap      CALLF(0x0604D2CC, void, (void))
 
 /* the status register: read, and set */
-#define mv3_sr_get()  ({ u32 _s; __asm__ volatile("stc sr,%0" : "=r"(_s)); _s; })
-#define mv3_sr_set(v) __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory")
+#define mv3_sr_get()  ({ u32 _s; SF3_SR_GET(_s); _s; })
+#define mv3_sr_set(v) SF3_SR_SET(v)
 
 /* the ring buffer position of byte offset v6 (B+0x9C base, B+0xA4 origin, B+0xA8 size): the wrap done with the
  * unsigned divide helper; the result in dst (d is a scratch) */
@@ -3232,8 +3232,8 @@ KEEP(0x0604F39C)
 #define mv4_f(rec, off) (*(s32 *)((u32)(rec) + (off)))
 #define mv4_len(p)      ((((s32)*(s16 *)(p) << 16) | (*(s16 *)((p) + 2) & 0xFFFF)) & 0xFFFFFF)
 
-#define MV4_SR_GET() ({ u32 _s; __asm__ volatile("stc sr,%0" : "=r"(_s)); _s; })
-#define MV4_SR_SET(v) __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory")
+#define MV4_SR_GET() ({ u32 _s; SF3_SR_GET(_s); _s; })
+#define MV4_SR_SET(v) SF3_SR_SET(v)
 
 /* calls into other parts */
 #define mv4_ring_prep   CALLF(0x0604D5EC, void, (u32))       /* ring entry: (the 16-byte entry) */
