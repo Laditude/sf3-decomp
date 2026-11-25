@@ -420,7 +420,11 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
     (Battle Message keeps its meaning; level-ups, items and defeats still show).
   - PC, a save whose mod is missing: "A)" (loads with a warning and an offer to turn the mods on; that mod's content hidden,
     not deleted, back when the mod returns).
-  - Difficulty Config: not answered yet.
+  - Difficulty Config (in chat, the page's contents, verbatim rows): "AI | Standard/Insane | Include any other variations";
+    "All Stats | A - and a + button on the left and right, pressing either results in all stats being affected by -10 or
+    +10. | Increments of 10, applies to HP/MP/Atk/Def/Agi"; "HP | Set from -50 to +100 | Increments of 10." (MP, Attack,
+    Defence, Agility the same); "Luck | Set from -5 to +5 | Increments of 1." (Move the same); "HP Regen | Set from 0 to +5
+    | Increments of 1." (MP Regen the same). Details (enemies only? per cent or points; regen units; the AI row) on the sheet.
 - **26 Nov 2026, round 36** (verbatim in `answers_36.md`):
   - Join Lvl: "It's the level a force member joins at if they join at that point, so the gaps aren't noteworthy as the
     important thing is the first appearance of n+1". Force Limit: not answered (left as the user's to fill).
