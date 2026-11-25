@@ -2453,6 +2453,46 @@ the map sets 0x81/0x82 and the S3-numbered chapter files. Every other loader cal
 Result on the 25 Nov all-in-one: 27 sets, 3.9 MiB (S1: CBE00-CBE23 but CBE15, CBP00, CBP07 and CBW07; S2: CBW20). The
 proof adds: each cut set's record is 2,048 bytes and equals the old file's first sector.
 
+### 16.8 Disc layout: files where their reads happen (P13, 25 Nov 2026)
+
+The playtest P13 ("some transitions seem to take a while"): `build_disc.build()` left every added file, and every
+replaced file that outgrew its sectors, at the end of Track 1, while the modules and common data every scene change reads
+stay at FAD 111k-165k. A scene start crossed the disc 4-8 times at 300-530 ms (S2 battle start 4.4 s of seeks against
+2.2 s on the original disc; Work/runs/agents/2026-11-25_loadtime.md). `tools/disc/layout.py` orders the track again; a
+build asks for it with `build(..., layout=True)` / `build_disc.py --layout` (the S1/S2 Standalones, the all-in-one and the
+Base build, `decomp_image.py --layout`, all pass it). No file's bytes, no record's size and no file id changes (the
+directory order stays; only extents move), so the same game results; a build that changes a file set (phase 2 adds files)
+needs no new table.
+
+- **Unit**: an extent (the sectors one or more records name; identical files kept once). Each gets a role from its names
+  and its place on the base disc: `pre` (base files before 1ST.BIN: movies, logos, VOICE.DAT: first, base order), `core`
+  (the base's modules X0xx, faces, KAO, sound data, BTLENKEI, FIELD.MPD ...) with the port's per-scenario modules
+  (`_S1X017`, `_BANK*`, `_SPBK`, `_CAMPSEL`) put right after the base's module run, `core2` (CBW/CBF/CBP .CHP, ENEMY*.CHP,
+  ITEM_CG.DAT: read with every scene and combat), `tail` (X8PC*, X2ST*, EFFECT.BIN, MGCIRCLE.BIN), `S3` (the base's own
+  scene data: X1*, X5*, *.CHR, *.MPD), `S1` / `S2` (the port's scene data: `_S<type>nnnn` / `_2<type>nnnn`, `_S1ENEMY`, `_S1F64M`;
+  by name inside a scenario, which is the retail disc's type blocks), `rest` (added movies, unknown names: last).
+- **Order**: a build with no S1/S2 files (S3 Standalone, Base) keeps the base order exactly: a grown file (the translation's
+  X5 files) stays in its place and the files behind it shift by the extra sectors, instead of going to the end. One
+  scenario beside S3's (a Standalone: S3's scene data is dead weight, its places reused by the port): `pre, tail, core,
+  scenes, core2, S3, rest` (`layout.ORDER_ONE`). The all-in-one (S3's data is live): `pre, S3, S2, S1, core2, core, tail,
+  rest` (`ORDER_ALL`). They were chosen on the loadtime read logs (the seek time of every logged read on each candidate
+  order, Beetle's model: 80 ms + 2.3 us/sector; all 720 orders of the six blocks for the all-in-one, the S1/S2/S3
+  Standalone and the all-in-one sync run): the S1 Standalone's log 156 s -> 71-76 s of seeks, S2 62 -> 43-55 s, the
+  all-in-one's sync run 62 -> 39-41 s, S3 unchanged; orders within a few percent of the best were treated as equal.
+- **Moving sectors without recomputing them**: a Mode 1 sector holds its address in the header, and its EDC (a CRC with no
+  preset and no final XOR) and P/Q parities are linear in the bytes they cover, so a sector valid at address A is valid at
+  B after XOR-ing a code that depends only on the header difference: `layout.shift_sector()` builds it from 24 basis
+  codes (one per header bit), 9 us a sector (a Python `build_sector` is 760 us); the whole disc takes about 2 s. Tested
+  against `build_sector` and on every sector of a built image sample (`tools/disc/test_layout.py`, `python -I
+  tools/disc/test_layout.py`).
+- **Limits**: the track is cut after the last file as before (the root directory stays in front of the files, or is
+  written after them as `build()` always did; `write_dirs` is unchanged); a warning prints above 333,000 sectors (74-minute
+  CD; 80 minutes 360,000); the GFS directory limits are the directory's, not the layout's. Deterministic: the order is a sort
+  on (base place, name).
+- **Not done**: per-scene clusters inside a scenario (a scene's script, text, sprite sheet and map are in four type blocks;
+  the scene-to-file mapping is in the bank plans, not in the build step), the re-reads of ITEM_CG.DAT and CBW00.CHP (OPEN_ISSUES
+  O85), the second `_SxX017` read at a bank's first scene.
+
 ## 17. The all-in-one Definitive: S1, S2 and S3 on one disc (23 Nov 2026)
 
 The builder's template `definitive` (recipe `definitive`, `tools/builder/recipes.py` `definitive_run`): one image on S3's
