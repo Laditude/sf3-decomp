@@ -220,7 +220,10 @@ def add_block(data, block, name=''):
 
 
 def is_bank(d):
-    return len(d) >= 48 and struct.unpack_from('>I', d, 0)[0] == x5lib.RAM + 0x30
+    """an X5 bank of the S2 layout: the header's first word RAM + 0x30 and its blocks table (word 9) inside the file (25 Nov 2026,
+    O73: the all-in-one's Campaign select file begins with the same word and has no table: x5lib.X5 stopped the image build)"""
+    if len(d) < 48 or struct.unpack_from('>I', d, 0)[0] != x5lib.RAM + 0x30: return False
+    return x5lib.RAM + 0x30 <= struct.unpack_from('>I', d, 36)[0] < x5lib.RAM + len(d)
 
 
 def place_limit(files, raml=0xB400, high=0xB800):
