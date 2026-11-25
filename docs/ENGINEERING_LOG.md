@@ -3,6 +3,31 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **25 Nov 2026 (leaders-speak): Leaders Speak, a build-time text step (P9, DECISIONS round 35).** `tools/text/leaders_speak.py`.
+  Choices: (1) The table `data/text/leaders_speak.csv` holds message ids only (target scenario, disc bank, disc id; source
+  scenario, bank, id; lower-priority versions; status fill / doubtful); the text is read at build time from the player's
+  discs (x5lib.DISCS, SF3_DISCS in the builder), so a different translation still works and none is in the repo. The
+  build checks the target is silent in the build's text and the source spoken and in the same script (a Japanese source
+  never fills an English bank). (2) The alignment is automatic from the screenplay workbooks (`analyse`, plain python for
+  openpyxl), certain only between matched lines, or beside one when both versions name the hero and the other version
+  leaves none of his lines out there; a source the other version's scene C picks by a flag (an indented assignment of the
+  message counter 0x06023B04) or a target right after a workbook Choice row is doubtful: three S1 lines (X5BTL115 0x86F,
+  X5TWN108 0x84F, 0x85C) where S2 shows one of two Synbios lines by the flag S1's Yes/No sets. Two pairs are confirmed by
+  hand (`MANUAL`: the meeting's last two, speakers from X1SAR_W's code as the syncopen agent read them). (3) The priority
+  S3 > S2 > S1 (> PD, unranked) picks S3's X5Z_AS for the ending's lines (S3 shows the Aspia moat meeting with both
+  heroes speaking). (4) The port's message id is measured, not assumed: the dialogue's shift (S1 +0x135, S2 +0x9A field /
+  +0x9F battle) is the one that makes most lines around the targets equal to the disc bank's, names masked. (5) The filled
+  message keeps the target's closing code (0x02 / 0x1E: the scene's say call expects it) and the source's name heading
+  ("{fmt}{Name}:{lay}": the source's speaker's first line in the scene, as in the target's version), the target's when it
+  has one; names go through charmap.name_codes as the port's (port_scenes.SOURCES' names bank and map). (6) The step runs
+  after the item text step, within `item_text.place_limit` (the directory table's place: 0xB400 when every bank fits it,
+  as S1's do, else 0xB800), dropping its last fills and reporting each when a bank would pass it; with the switch off it
+  reads nothing. Switch LEADERS_SPEAK: options.h (no C tests it) and catalog.py BUILD_STEP_SWITCHES. On by default as
+  the other Quality of life items; `"default_off": true` in its manifest turns it off when the sheet's question is answered.
+  Also `item_text.py` NOSPACE (round 35: "No space everywhere."): no space before a value's sign in every description
+  ("Atk +5" -> "Atk+5", "{0104} +10" -> "{0104}+10"), and its `check` lists the other items' widths: S3's 231 weapons and
+  69 other items all within 300 px in modes 1 and 2.
+
 - **25 Nov 2026 (sync-opening): the Synchronology's opening from the user's replan.** `tools/sync/switch_table.py` reads
   the replan (`Work/incoming/playtest_2026-11-25/opening_replan.tsv`, `--replan`) in place of the chrono sheet's steps and
   hand-overs up to "Medion enters Dusty" (it checks that the replan's last steps are the sheet's, and its battle steps
