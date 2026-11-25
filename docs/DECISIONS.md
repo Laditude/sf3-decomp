@@ -397,6 +397,27 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **25 Nov 2026, round 35** (verbatim in `answers_35.md`):
+  - Weapon text: "No space everywhere." (no space before "+N").
+  - Party models: "1a) for all S1 party members, except Penn (the model loses the beak in S3/PD, which I think is because he
+    can equip different looking beaks but I may be wrong. Either way, probably best to use his S3 models. For Garosh, use
+    his S1 monster as his unpromoted and his S3 promoted/innovator art/models etc." So: S1's party members keep S3's models
+    (Penn read as S3 too; confirming on the sheet with S2's members); Garosh: S1 monster look unpromoted, S3's promoted and
+    Innovator looks.
+  - Space: the order of work answered with questions (follow-up row with the numbers); how the steps appear: "Stick with
+    A" (fixed build steps, no switch); scope of S3 models/sprites/animations: "a - yes, provided this has 0 impact on
+    gameplay experience and isn't noticable by players."; cartridge: "a is fine."; ILLUST.ILD: "Later, if there's room
+    after Sync/PD"; sprite packs: "I guess this should then be a fallback, unless the load time increase is imperceptible
+    (maybe 0.3s or less?) but any increase is bad - could this be an Extension style switch (or one of a combination of
+    them if similar effects are found elsewhere with the unification) that warns with a popup asking the player if they
+    want to sacrifice loading times slightly to fit more on their memory, then activates or stays inactive depending on
+    their choice?"; monster/NPC art: "Use S3's only where it has no perceptible difference to the human eye, if they're
+    not identical than create overview sheet/s for review"; films: "b - compact versions used only if no disc space. A 'No
+    FMV' option can be ticked. These should be automated but overridable".
+  - In chat: P8 "Good point on the banner, I think it is 'the 3rd prince', my bad." (closed). P9: "this should be a QoL
+    patch: Leaders Speak, which uses the known text (seen when playing from other perspective) and fills in the ..... when
+    you're controlling their leader. Prioritise Scn3>2>1 in case of conflicts." (also answers the waterfall rows on
+    Medion's arrival, Garzel's trap and "Over the border").
 - **25 Nov 2026, the PC native version (in chat, verbatim):**
   - "Repo will be called SF3PC, I've created it at - https://github.com/Laditude/SF3PC" (public; Apache-2.0 LICENSE and a
     README; cloned to `P:\Projects\Modding - SF3 Project\SF3PC`; nothing pushed without the user's OK).
