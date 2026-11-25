@@ -78,6 +78,44 @@ nothing but the read-only analysis. The results are collected in item order: eve
 scene summary come out as the sequential run makes them, and the images are byte-identical for any worker count
 (ENGINEERING_LOG, 24 Nov 2026). The disc image write, the layer, the bank files and the scan stay single-threaded.
 
+## The build cache (25 Nov 2026)
+
+`tools/decomp/buildcache.py` keeps the results of the compile and link steps by a SHA-1 of exactly what they are made from, so a
+build that differs from an earlier one in a module, a scene file or a tool only redoes that part. It is on by default and shared
+by every build and worktree on the machine.
+
+**What is kept** (one file a result, under `<cache>/v1/<kind>/<ab>/<key>.sfc`):
+
+| kind | made by | the key |
+|---|---|---|
+| `hybrid` | `hybrid.build`: an engine module's packed build (`build_modules.py`), a scene file's packed build (`scenes.py build`), an EFFECT.BIN block, the PD's modules: the compile, the placement and packing, the output file, its `.ovl`, the report and what it prints | the C as the compiler sees it (`gcc -E -P` with the build's flags: the file and every header it really includes, the `-D` switches), the raw source and its `"..."` includes (the ENTRY/KEEP/MIDDLE marks are read from that text), the original's bytes, the base and overflow addresses, the symbols given to the link script, `--pack` / `--pack-keep`, the switches, `HYBRID_KEEP`, the tools |
+| `relink` | `relink.relink`: a scene file linked normally (`relink.py --all`, S3's files whose packed build kept functions) | the packed build's generated source and report (the build folder's name masked), the original, the analysis' symbols and function map, the preprocessed source, the tools |
+| `cc` | `relink_modules.relink`: the compile (and the `sh_noalign` pass) of a module linked normally | the preprocessed source, the flags (not the `-I` / `-include` paths), the tools |
+
+The tools are hashed by content (`hybrid.py`, `disasm.py`, `option_index.py`, `buildcache.py`, plus `relink.py` for `relink` and
+`sh_noalign.py` for `cc`: the files they import, found as `tools/cachestamp.py` finds them) and so are the toolchain's executables
+(size and time). Nothing else is read: the folder a build runs in, the worktree and the output path are not part of a key, so a
+second worktree, a build copy and the builder's own run all find each other's results. An unrelated edit that changes the
+preprocessed text (a new prototype in `sf3.h`, a comment in the file's own C) is a miss, never a wrong hit; a header's new
+`#define` or `OPT_` switch that no code of the file uses changes nothing.
+
+**Where:** `SF3_BUILD_CACHE=<folder>`, else `Work/cache/build` (`SF3_WORK`, or the project's Work folder found from the repository;
+the builder's own folder for a player's build). `python -I tools/decomp/buildcache.py where | stats | prune | clear`.
+**Off:** `SF3_BUILD_CACHE=off` (or `0`, `no`, `none`), and `SF3_BUILD_FRESH=1` (the timing and identity runs: no banks cache, no
+build cache). `SF3_BUILD_CACHE_LOG=<file>` appends a line a hit, miss and store (the seconds a hit saved).
+**Safe to share:** a result is written to a temporary name in the same folder and renamed, so two builds writing at once never
+leave a half file; a file carries the SHA-1 of its body and a damaged one is a miss; a result that exists is not rewritten. A
+build from tools that have no `buildcache.py` (an older frozen copy) ignores the folder and is unaffected.
+**Size:** at most `SF3_BUILD_CACHE_MAX_MB` (default 1536). Whichever process stores a result prunes at most once in six hours
+(`prune`: the least recently used files go first; a hit refreshes a file's time). To clear it: `buildcache.py clear` or delete the
+folder.
+
+**The disc image write** (`patches/sf3x/iso_patch.py build_sector`, used by `build_disc.py`): EDC four bytes a step and ECC for
+all 86 P and 52 Q columns at once (a column's k-th byte of every column is one slice or one `itemgetter`; `a = F[a ^ t]` is a
+`translate` of the XOR of two big integers), standard library only: 0.62 ms to 0.22 ms a sector, the same bytes
+(`build_sector_ref` is the byte-at-a-time original; 600 random sectors compared). `build_disc.py` prints how many sectors it
+built and how long they took.
+
 ## Checking a build
 
 The sf3x step writes `Work\build\sf3x` (the patched modules, their `.DFR` edits and the data file);
