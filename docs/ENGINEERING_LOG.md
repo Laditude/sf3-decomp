@@ -410,3 +410,18 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   ids 1824-2031; 8 text banks differ (the text tools' newer layout). The old folders: Work/port/_backup_2026-11-25_o81.
   `cachestamp.py check` shows PD with `--scenario PD` only (the default list is S1, S2).
 
+## 25 Nov 2026, builder-5: the Synchronology in the builder, CONTENTS reads the image
+
+- `tools/decomp/banks_build.py` takes `--sync` / `--no-sync`: SYNC (the Synchronology's phase 1, -DBANK_SYNC=1) and the
+  environment of its child processes follow the flag, so a stray `BANKS_SYNC` in the caller's environment does nothing in a
+  build. The tests (`emu/sync_*.py`) still set `BANKS_SYNC=1` before they import it.
+- `recipes.definitive_run`: `sync = 'chronological-cut' in plan['on']`, passed to every step; the S1 / S2 scene cache keys carry
+  `@sync` (the scenes are compiled with the flag, the modules and S3 caches are option-off builds and unaffected). The record
+  (`.sf3sync.json`) gets `image_has` = {campaign_select, synchronology, scenarios}. The item stays core and on by default in the
+  Definitive template (DECISIONS 20 Nov: "a campaign on the Definitive disc", "its own entry, at the top"), so no template change.
+- Catalog: `chronological-cut` and `new-opening-menu` available (the Synchronology's description gains the phase 1 note, in
+  wording.xlsx). `campaign-s1/s2` stay planned (O86).
+- `build_contents.py`: `image_facts` reads the record, the image step's `image.txt` and the `flags.txt` files; those beat the
+  catalog's labels, and `warnings` puts a line at the top when plan and image disagree. Reason: CONTENTS said "Campaign select off"
+  and could not see the Synchronology on an image that had both.
+
