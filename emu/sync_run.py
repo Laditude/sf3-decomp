@@ -39,6 +39,8 @@ import crash_handlers                                       # noqa: E402
 GSP, TABLE, FLAGS, MSG = 0x0602A054, 0x06030260, 0x06030FA0, 0x06023B04
 CHARS, MONS, FIELD_MENU, FIELD = 0x06033BE0, 0x0602BAA0, 0x060304BB, 0x0602A06C
 CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)]
+EVENTS, UNIT_OBJS, WALK_BLOCKED = 0x06023AB0, 0x0605C5B0, 0x0605B0D8   # X008: the scene's event table (12 bytes each), the
+# units' objects (+8 the facing), the frames the leader's walk has been blocked
 CAMPSEL_ACT_SYNC = 0x30                                      # campsel.h: the list's Synchronology (main's value)
 SYNC_DOWNS = 7                                               # the cursor starts on Scenario 1: seven DOWNs wrap to the top
 FORCE = {0: 3, 1: 1, 2: 2}                                   # each bank's force (its file's first entry)
@@ -509,6 +511,16 @@ def main():
         ev = next((e for e in events if not e[4] and (e[0], e[1]) == (snap.bank, scene()[0])), None) if control else None
         if ev:                                               # --event: the scene's own step-on event or exit, as the
             ev[4] = True                                     # leader walking onto its cell would set it
+            if ev[2] == 'cell':                              # a door's event (key bits 0x100-0x300: the walk blocked
+                t = h.r32(EVENTS)                            # for 7 frames, facing the key's angle; X008 region2):
+                for k in range(256):                         # the leader turned to it and pushing, as at the door
+                    e0, e1 = h.r16(t + 12 * k), h.r16(t + 12 * k + 2)
+                    if e0 == 0xFFFF: break
+                    if e0 & 15 == 2 and e1 & 0xFF == ev[3]:
+                        o = h.r32(UNIT_OBJS + 4 * h.read(gs() + 0x100, 1)[0])
+                        if e0 & 0x200 or e1 & 0x800: h.write(o + 8, struct.pack('>H', (e0 if e0 & 0x200 else e1) & 0xF000))
+                        if e0 & 0x100: h.write(WALK_BLOCKED, struct.pack('>I', 8))
+                        break
             h.write(h.r32(FIELD) + (0 if ev[2] == 'cell' else 4), struct.pack('>I', ev[3]))
             how = f'{ev[2]} {ev[3]} of scene {ev[1]} (SYNTHETIC step: the region word the leader\'s walk onto it sets)'
             if (snap.bank, scene()[0]) == (due['bank_out'], due['from']): how_sw = how
