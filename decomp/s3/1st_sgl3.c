@@ -533,9 +533,28 @@ ORIG(0x0600D108) void sgl_poke_d5a(u32 i, u32 v)
     *(volatile u8 *)(0x060FFD5A + i) = v;
 }
 
-/* 0x0600D114, 0x0600D11C, 0x0600D124 (the argument halved into the words at +352, +356, +348) stay the original's
- * code: 8-byte slots, the C is 10 bytes and the build's plain jump doesn't fit (--pack's 4-byte branch would reach them
- * but the whole file doesn't pack: the overflow area is full with 0x0600D2F0) */
+/* the argument halved into the word at GBR+352 (and returned); the next two the same for +356 and +348 (26 Nov
+ * 2026: in C; 8-byte slots, which a packed build's bra reaches where GCC's code is longer) */
+ORIG(0x0600D114) u32 sgl_half_g352(u32 v)
+{
+    v >>= 1;
+    SGL_G32(352) = v;
+    return v;
+}
+ENTRY(0x0600D11C)
+ORIG(0x0600D11C) u32 sgl_half_g356(u32 v)
+{
+    v >>= 1;
+    SGL_G32(356) = v;
+    return v;
+}
+ENTRY(0x0600D124)
+ORIG(0x0600D124) u32 sgl_half_g348(u32 v)
+{
+    v >>= 1;
+    SGL_G32(348) = v;
+    return v;
+}
 
 /* eight decimal digits in a word (two per byte, first byte high) to the number */
 ORIG(0x0600D12C) u32 sgl_bcd_to_bin(u32 v)

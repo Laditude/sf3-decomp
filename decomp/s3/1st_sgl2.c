@@ -385,9 +385,22 @@ ORIG(0x06009D18) u32 sgl_set_record(u32 n)
 }
 
 /* ---- small setters in the work area ---- */
-/* 0x0600A234 (GBR+304, +308 from r4, r5), 0x0600A23E and 0x0600A268 (GBR+320, +324): 10 bytes each, no room for
- * a jump to the C: left as they are */
+/* the words at GBR+304 and +308 (r4, r5); returns the second (26 Nov 2026: in C, as the next two; the PC's
+ * dispatch then has them by address. 10-byte slots: a packed build's bra reaches GCC's code where it doesn't fit) */
+ORIG(0x0600A234) u32 sgl_set_g304(u32 a, u32 b)
+{
+    SGL_G32(304) = a;
+    SGL_G32(308) = b;
+    return b;
+}
+/* the words at GBR+320 and +324; returns the second */
 ENTRY(0x0600A23E)
+ORIG(0x0600A23E) u32 sgl_set_g320(u32 a, u32 b)
+{
+    SGL_G32(320) = a;
+    SGL_G32(324) = b;
+    return b;
+}
 ENTRY(0x0600A248)
 ORIG(0x0600A248) u32 sgl_set_g748(u32 a, u32 b)
 {
@@ -408,7 +421,14 @@ ORIG(0x0600A258) u32 sgl_set_g756(u32 a, u32 b)
     SGL_G32(340) = r;
     return r;
 }
+/* a second copy of 0x0600A23E (GBR+320, +324; nothing in the game calls this one) */
 ENTRY(0x0600A268)
+ORIG(0x0600A268) u32 sgl_set_g320_b(u32 a, u32 b)
+{
+    SGL_G32(320) = a;
+    SGL_G32(324) = b;
+    return b;
+}
 
 /* the current matrix transposed into out: out[k], out[k+3], out[k+6], out[k+9] from row k */
 ORIG(0x0600A274) void sgl_matrix_get(s32 *out)

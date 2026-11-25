@@ -450,7 +450,28 @@ ORIG(0x0600F5BE) void sgl_smpc_in7(void)
  * at 0x060057DC holds */
 KEEP(0x0600F5F4)
 
-/* 0x0600FAB4: a 64-bit square root; left (callers 0x06009C3C and 0x06009C58 keep r6 and r7 across the call) */
+/* the square root of the 64-bit value hi:lo, bit by bit (two bits of the value a step: 16 steps over hi, then 15 over
+ * the top 30 bits of lo); the result as the original leaves it (the callers scale it). 26 Nov 2026: in C; the
+ * original's callers kept r6 and r7 across it, its callers are all C now (1st_sgl2.c, 1st_sgl3.c: CALLF, which
+ * assumes nothing kept) */
+ENTRY(0x0600FAB4)
+ORIG(0x0600FAB4) u32 sgl_root64(u32 hi, u32 lo)
+{
+    u32 root = 0, rem = 0, x = hi;
+    s32 n = 16, pass = 2;
+    for (;;) {
+        do {
+            rem = (rem << 2) | (x >> 30);
+            x <<= 2;
+            root = 2 * root + 1;
+            if (root > rem) root--;
+            else { rem -= root; root++; }
+        } while (--n);
+        if (--pass == 0) return root;
+        x = lo;
+        n = 15;
+    }
+}
 
 /* ---- the current matrix inverted (3 rows of 4 longs, 16.16, the last column the translation), by the divide unit:
  * three elimination stages, each picking the larger of the column's entries as the pivot (the swaps are undone at
@@ -659,7 +680,47 @@ ORIG(0x0600FAE8) void sgl_matrix_invert(void)
     m[10] = r8;
 }
 
-/* 0x0600FEAC: the matrix-stack section routine; left (its caller 0x0600CE92 reads r6 across it) */
+/* v kept at GBR+524 and given as the code-2 field of the halfword at GBR+206 (0x0600FF3E below); then a shift of 11,
+ * one more when bit 15 of the halfword at GBR+248 is clear, two more when bit 8 of GBR+234 is clear: bits 0-2 of
+ * v >> (shift + 6) into the low nibble of the byte at GBR+255, and k = (v >> shift) & 63 as k * 0x101 into the eight
+ * halfwords at GBR+272..286; returns that halfword. The shifts are the original's, by 16, 8, 4, 2, 1 as the count's
+ * bits say. 26 Nov 2026: in C; the original's caller 0x0600CE92 read r6 across it, its callers are C now (1st_sgl3.c,
+ * x006.c: CALLF) */
+s32 sgl_field_set(u32 sel, u32 code);
+ENTRY(0x0600FEAC)
+ORIG(0x0600FEAC) u32 sgl_pal_setup_b(u32 v)
+{
+    u32 n = 11, s, t, k;
+    SGL_G32(524) = v;
+    sgl_field_set(v, 2);
+    if (!(SGL_G16(248) & 0x8000)) n++;
+    if (!(SGL_G16(234) & 0x100)) n += 2;
+    s = n + 6;
+    t = v;
+    if (s & 16) t >>= 16;
+    if (s & 8) t >>= 8;
+    if (s & 4) t >>= 4;
+    if (s & 2) t >>= 2;
+    if (s & 1) t >>= 1;
+    SGL_G8(255) = (SGL_G8(255) & 0xF0) | (t & 7);
+    t = v;
+    if (n & 16) t >>= 16;
+    if (n & 8) t >>= 8;
+    if (n & 4) t >>= 4;
+    if (n & 2) t >>= 2;
+    if (n & 1) t >>= 1;
+    k = t & 63;
+    k |= k << 8;
+    SGL_G16(272) = k;
+    SGL_G16(274) = k;
+    SGL_G16(276) = k;
+    SGL_G16(278) = k;
+    SGL_G16(280) = k;
+    SGL_G16(282) = k;
+    SGL_G16(284) = k;
+    SGL_G16(286) = k;
+    return k;
+}
 
 /* ---- the 2-bit fields of the halfword at GBR+206 (four fields of 2 bits): every field holding the code in r5 (a
  * code shifted into each field's place) is cleared, then the field picked by bits 17-18 of r4 is set to r5; returns
