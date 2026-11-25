@@ -43,7 +43,18 @@ commit. Newest first. Agents add an entry for any choice another developer would
   Also `item_text.py` NOSPACE (round 35: "No space everywhere."): no space before a value's sign in every description
   ("Atk +5" -> "Atk+5", "{0104} +10" -> "{0104}+10"), and its `check` lists the other items' widths: S3's 231 weapons and
   69 other items all within 300 px in modes 1 and 2.
-
+- **25 Nov 2026 (pc-compat): OPT() and the PLATFORM_PC alternatives (the PC session's request, Work/sf3pc/).** `OPT(X)`
+  in options.h is `(OPT_##X)` on the Saturn and `(sf3_opt_##X)` under PLATFORM_PC (options.h already gave every switch a
+  0 or a value, so nothing needed defining; X013's `if (OPT_FIX_EXP_TIERS)` became `if (OPT(FIX_EXP_TIERS))` as the
+  demonstration). The stc/ldc sr sites became `SF3_SR_GET/SET` in sf3.h (18 files; 6 sites with other clobbers stay:
+  x032 and pd/x032's `ldc` with "t", 1st.c 613's `ldc` with no memory clobber, lib_scn04 / lib_scnpipe's `stc` with
+  "memory": a macro with the same constraints would be needed to keep their bytes). Choices: the S1 X1TANIDA helper at
+  0x0601F56E is taken as `>> 9` (its caller adds 0x1FF first; no counterpart to check); e31/e34's r13 and e02's trapa
+  go through `SF3_CALLER_R13` / `SF3_TRAPA` (the platform supplies the value / the stop); x012's PC member-turn path
+  uses a zeroed local record buffer where the Saturn path reads the original's stale stack. Proof: preprocessed text of
+  all 30 changed C files equal to main's (two token-only differences: `(0)` for `0`, `"trapa #" "9"`), the object code
+  of every module file that compiles alone equal, EFFECT blocks 2, 31 and 34 rebuilt equal, fitcheck ident (see the
+  report Work/runs/agents/2026-11-25_pccompat.md).
 - **25 Nov 2026 (sync-opening): the Synchronology's opening from the user's replan.** `tools/sync/switch_table.py` reads
   the replan (`Work/incoming/playtest_2026-11-25/opening_replan.tsv`, `--replan`) in place of the chrono sheet's steps and
   hand-overs up to "Medion enters Dusty" (it checks that the replan's last steps are the sheet's, and its battle steps
