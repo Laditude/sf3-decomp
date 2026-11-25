@@ -1,5 +1,5 @@
 """An image's contents for the user (23 Nov 2026, docs/ENGINEERING_LOG.md): every catalog item, on or off, and why, from the
-image's build record (<image>.sf3sync.json) and the catalog as it is now.
+image's build record (<image>.sf3sync.json) and the catalog as it is now.  Since 25 Nov 2026 the campaign items the catalog can't tell (Campaign select, Synchronology, Scenario 1 and 2 campaigns) are read from the image itself.
 
     python -I tools/builder/build_contents.py IMAGE [--out FILE]
 
@@ -14,7 +14,7 @@ IMAGE: the image's .cue, its .sf3sync.json, or the folder that holds one. Writes
 An item the plan had on that the image still lacks is OFF with its reason: planned (a forced build passes planned items
 over), or a switch-only recipe (the Scenario 3 recipe applies only the engine switches). Settings are listed with their
 values (the default named). The loading is tools/builder/mods_csv.py's (item_rows)."""
-import os, sys, json, argparse, datetime
+import os, re, sys, json, argparse, datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import catalog, mods_csv
@@ -36,6 +36,48 @@ def record_of(image):
     return p, json.load(open(p, encoding='utf-8'))
 
 
+def _flag_files(rec_path):
+    """the build's flags.txt files (what each stage was compiled with) beside the image: build_work/<name>/banks/**/flags.txt"""
+    base = os.path.join(os.path.dirname(rec_path), 'build_work')
+    out = []
+    if os.path.isdir(base):
+        for root, _, files in os.walk(base):
+            if 'flags.txt' in files and os.sep + 'banks' + os.sep in root + os.sep: out.append(os.path.join(root, 'flags.txt'))
+    return sorted(out)
+
+
+def _image_report(rec_path):
+    """the image step's own report (build_work/*/banks/images/*/image.txt: what it put on the disc), or ''"""
+    base = os.path.join(os.path.dirname(rec_path), 'build_work')
+    for root, _, files in os.walk(base):
+        if 'image.txt' in files and os.sep + 'images' + os.sep in root + os.sep:
+            return open(os.path.join(root, 'image.txt'), encoding='utf-8', errors='replace').read()
+    return ''
+
+
+def image_facts(rec_path, rec):
+    """(25 Nov 2026) what the image really has, for the items the catalog's labels can't tell: {item id: (True / False, where it
+    was seen)}. From the build record's own `image_has` (the recipe writes it), the image step's report (image.txt: the
+    Campaign select's overlay and file id, the scenarios' directories) and the build's flags.txt files (-DBANK_SYNC=1); an
+    item no source speaks of is left out"""
+    out, has, rep = {}, rec.get('image_has') or {}, _image_report(rec_path)
+    flags = _flag_files(rec_path)
+    if 'synchronology' in has: out['chronological-cut'] = (bool(has['synchronology']), 'the build record')
+    elif flags:
+        on = any('-DBANK_SYNC=1' in open(f, encoding='utf-8', errors='replace').read().split() for f in flags)
+        out['chronological-cut'] = (on, "the build's flags.txt files: -DBANK_SYNC=1 " + ('in them' if on else 'in none'))
+    if rep and 'all-in-one' in rep.splitlines()[0]:
+        m = re.search(r'^campsel: .*; file (\d+)', rep, re.M)
+        out['new-opening-menu'] = (bool(m), f"the image report: the Campaign select's overlay is file {m.group(1)}" if m else
+                                   'the image report names no Campaign select overlay')
+        for item, sc in (('campaign-s1', 'S1'), ('campaign-s2', 'S2')):
+            m = re.search(r'^directories: .*\b%s at (\d+)' % sc, rep, re.M)
+            out[item] = (bool(m), f"the image report: {sc}'s directory at sector {m.group(1)}" if m else f'the image report: no {sc} directory')
+    elif 'campaign_select' in has:
+        out['new-opening-menu'] = (bool(has['campaign_select']), 'the build record')
+    return out
+
+
 def folder_off(cat, item):
     """the display name of the default-off folder ITEM sits in, or None"""
     path = item.get('category') or []
@@ -54,8 +96,9 @@ def setting_text(item, values):
     return '; '.join(out)
 
 
-def reasons(cat, rec):
-    """{item id: (True / False in the image, reason)} for every item of the catalog but the templates"""
+def reasons(cat, rec, facts=None):
+    """{item id: (True / False in the image, reason)} for every item of the catalog but the templates. FACTS: image_facts'
+    (what the image has beats the catalog's label; a disagreement with the plan is a warning, see warnings())"""
     tid = rec.get('template')
     tmpl = cat.items.get(tid)
     if not tmpl: sys.exit(f'the record\'s template {tid} is not in the catalog')
@@ -105,12 +148,32 @@ def reasons(cat, rec):
         elif i in unmet: out[i] = (False, 'needs ' + ', '.join(cat.items[r]['name'] for r in unmet[i]) + ', which is off')
         elif fo: out[i] = (False, f'off by default (its folder, {fo}, is off by default)')
         else: out[i] = (False, 'not chosen (off by default)')
+    for i, (has, where) in (facts or {}).items():
+        if i not in out: continue
+        note = ''
+        if has and m_status(cat, i) != 'available': note = '; the catalog still marks it planned'
+        elif not has: note = f'; {out[i][1]}'
+        out[i] = (has, f'{"in" if has else "not in"} the image ({where})' + note)
+    return out
+
+
+def m_status(cat, i): return cat.items[i].get('status')
+
+
+def warnings(cat, rec, facts):
+    """lines where the image and the catalog's plan (the record's mods) disagree"""
+    out, on = [], set(rec.get('mods') or [])
+    for i, (has, where) in sorted((facts or {}).items()):
+        if i not in cat.items or (i in on) == has: continue
+        out.append(f'WARNING: {cat.items[i]["name"]} ({i}): the plan had it {"on" if i in on else "off"}, the image {"has" if has else "lacks"} it ({where}).')
     return out
 
 
 def write(rec_path, rec, out_path):
     cat, W, rows = mods_csv.item_rows()
-    why = reasons(cat, rec)
+    facts = image_facts(rec_path, rec)
+    why = reasons(cat, rec, facts)
+    warn = warnings(cat, rec, facts)
     tmpl = cat.items[rec['template']]
     settings = rec.get('settings') or {}
     n_in = sum(1 for v in why.values() if v[0])
@@ -124,7 +187,9 @@ def write(rec_path, rec, out_path):
          f'this list written {datetime.datetime.now():%Y-%m-%d %H:%M} from the catalog as it is now.',
          '',
          f'{len(why)} catalog items: {n_in} in the image, {len(why) - n_in} off. {len(rec.get("switches") or [])} engine switches.',
-         ''] + [f'  {n:4d}  {k}' for k, n in sorted(kinds.items(), key=lambda kv: (not kv[0].startswith('IN'), -kv[1]))] + ['']
+         'Items whose line says "the image" were read from the image or its build (record, image report, flags.txt), not from the catalog: '
+         + (', '.join(sorted(facts)) or 'none found') + '.',
+         ''] + warn + ([''] if warn else []) + [f'  {n:4d}  {k}' for k, n in sorted(kinds.items(), key=lambda kv: (not kv[0].startswith('IN'), -kv[1]))] + ['']
     cur = None
     for r in rows:
         if r['row'] != 'item': continue

@@ -1,11 +1,12 @@
 {
   "format": 2,
   "id": "chronological-cut",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "requires": [
     "campaign-s1",
     "campaign-s2"
   ],
-  "multi_campaign": true
+  "multi_campaign": true,
+  "x-built": "25 Nov 2026: phase 1 (docs/SYNC_BATTLES.md): the all-in-one recipe passes banks_build.py --sync when this item is on (-DBANK_SYNC=1 in every flags file, the switch table data/sync/phase1_switches.json, the Campaign select's Synchronology entry). The story switches between the scenarios at scene and battle ends; the line cuts are phase 2, not built."
 }

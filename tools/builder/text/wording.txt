@@ -233,7 +233,7 @@ item.character-randomizer.setting.seed.help	The same seed and choices give the s
 item.character-randomizer.setting.seed.label	Seed
 item.character-randomizer.summary	Randomizes characters based on a variety of presets and customisable settings.
 item.chronological-cut.changes	The order of the campaign
-item.chronological-cut.description	Instead of playing Scenario 1, then 2, then 3, the story moves between Synbios, Medion and Julian in the order the events happen, as one campaign.\n\nIt is always on in Definitive and Enhanced (it takes little disc space). The campaign select offers four starts: Scenario 1, Scenario 2, Scenario 3 or Synchronology.
+item.chronological-cut.description	Instead of playing Scenario 1, then 2, then 3, the story moves between Synbios, Medion and Julian in the order the events happen, as one campaign.\n\nIt is always on in Definitive and Enhanced (it takes little disc space). The campaign select offers four starts: Scenario 1, Scenario 2, Scenario 3 or Synchronology.\n\nBuilt so far (phase 1): the story switches between the scenarios where a scene or a battle ends, each switch like a Continue of that save. Line-by-line cuts inside scenes are phase 2 and not built yet.
 item.chronological-cut.name	Synchronology
 item.chronological-cut.summary	The heroes' stories in the order they happen, switching between them. Always included in Definitive and Enhanced.
 item.class-randomizer.description	Randomizes character classes.
