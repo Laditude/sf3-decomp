@@ -1013,7 +1013,7 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
         # words outside the new code naming a C function's start: the export stubs and every pointer in data or in
         # the original code that stays (4-aligned); one at 2 mod 4, or naming the middle of a C function, is listed
         fixed, odd, middle = [], [], []
-        outside = [(x.base, lo)] + [(s, e) for s, e, _ in islands] + [(hi, x.end)]
+        outside = [(x.base, lo)] + [(s, e) for s, e, w in islands if not w.startswith('hole')] + [(hi, x.end)]   # (a hole holds nops)
         stub_words = {a + 8 for a, _ in x.stubs}
         for s, e in outside:
             for a in range(s, e - 3, 2):
@@ -1040,6 +1040,8 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                 for o in range((a + 3) & ~3, a + secs[n][0] - 3, 4):
                     v = struct.unpack_from('>I', data, o - x.base)[0]
                     if v in moved1 and v not in news and v not in new: first_left.append((o, v))
+        if hole and bytes(data[hole[0] - x.base:hole[0] - x.base + hole[1]]) != b'\x00\x09' * (hole[1] // 2):
+            raise RelinkError(f'the hole {hole[0]:08X}+{hole[1]} is not all nops (the banks step writes there)')
         # the original code that stays: a branch of its into a C function (it can't be rewritten)
         br = [(pc, mn, t) for pc, mn, t, (wh, f) in orig_branches(x) if (new.get(f, f) != f and not (mn == 'falls into' and f in SOFT_PINS)) or wh == 'inside']
         if br: raise RelinkError(f'original code that stays branches into C that moves: ' +
