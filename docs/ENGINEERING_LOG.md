@@ -125,6 +125,22 @@ commit. Newest first. Agents add an entry for any choice another developer would
   reservation fix (f267ae11) did get p13_s2_copies to start, but the next 7-slot builds queued ahead of the re-added jobs took
   another 6 hours. The sync_run script needs an all-in-one with the Synchronology; the template 'definitive' has none, so its
   loadtime was a story run of the plain all-in-one (S1's chapter 1).
+- **26 Nov 2026 (options1): the options pages, phase 1.** The user's 24 Nov layout in X018 (CONFIG_PAGE; ENGINE_NOTES "The
+  options pages, phase 1"). Choices: (1) one row table and one generic page loop replace the original's menu and the second
+  page (with CONFIG_PAGE; without it the original's code byte for byte): 4 bytes a row (place, last, default, field kind),
+  the original's effects keyed by the row's place; (2) a row per item and switch (MENU_* in options.h; page 3's rows keep
+  their items' switches), so a row whose item isn't built is not compiled in; (3) the new rows' values in event flag bytes
+  0x38-0x3A (flags 0x1C0-0x1D7, O68's fall-back; the game state has no byte left), each the value + 1 with 0 the default as
+  the second page's; Message Speed's Instant and Sound Channel's Mute stay values of the original's bytes (+0xFC 4, +0xFD 2)
+  and are offered only with their own items (their readers come first); (4) SF3GLOBAL carries the three bytes in its spare
+  +17-+19 (format 2 kept): `sg_apply` (X039, 44 bytes of room) puts them in the flags, and the Campaign select's
+  `options_run` copies them into the resident copy before SG_WRITE because `sg_prep`'s pinned slot is full; (5) no variable
+  shifts in the C (the SH-2 has none; GCC's `__ashlsi3` isn't linked): loops and a multiply; (6) the catalog's Core > Menu
+  (round 33) holds an item per row: the original's rows available and on by default (Core, unlocked), the new rows planned
+  and off by default until their effects are built (phases 2-3), the page-3 items moved there with their defaults
+  (pd-battle-tints, a Tweak until now, stays off by default); (7) the in-game words moved from `game.config2.*` to
+  `game.options.*` (`config_text.ITEMS` lists every row); the help lines the user gave none for (Tint Strength, Battle Map
+  Sounds, Difficulty) and the three titles are placeholders. Commit: options1 (see Work/runs/agents/2026-11-26_options1.md).
 
 - **26 Nov 2026 (space-2): S1's voice file trimmed and the unread S1/S2 sprite sets cut, two more parts of the disc-writer step.** `tools/disc/space_share.py` (SCENARIO_BANKS.md 16.7). (1) S1's `_SF0145.DAT` keeps the 155 sectors of the nine clips its five scenes' tables name (the tables rewritten; 4.27 MiB), on the all-in-one and, as `only=('voice',)`, in the S1 Standalone's `image`. (2) 27 `.CHP` sets that no table, scene loader literal or scene sprite table can reach (S1's CBE00-CBE23 but CBE15, CBP00, CBP07, CBW07; S2's CBW20; 3.9 MiB) become a 2,048-byte file (records and ids stay). Choices: (a) a census inside the step that stops the build, not a one-off analysis: `voice_census` (literal layout, one -1 caller, voice function a literal in five files only, found in all of Track 1) and `unused_sets` (`loader_sites` decodes the layer's loader calls from banks_map.h, `scene_rows` finds the scene tables). (b) S2's own CBF/CBP (58 files) stay: the S2 town scenes' own tables read them (the review had no table for them). (c) S1's CBE15 stays for port-3 (`SPRITE_KEEP`); other new readers of S1/S2 sets must be added to the census (a loader call with a literal, a scene table or an X007/X022/X008 row is found by itself; any other kind of reader is not). (d) a cut set keeps one sector, not a placeholder file, so no record or id changes. (e) In the S1 Standalone the same sliding also drops the 3,549 sectors of holes the older image has between files (no read changes; 11.2 MiB less in all there).
 - **26 Nov 2026 (space-1): the all-in-one's sprite sheets kept once, a fixed disc-writer step.** `tools/disc/space_share.py`

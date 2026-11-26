@@ -4784,6 +4784,47 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   `sl_seq_volume`'s dead tail; the pump's slot had 48 bytes, the read in place cost 80 more); X014 `x014_tint` (the rows
   after S3's own skipped while the tints are off; it runs at each combat scene's start).
 
+### The options pages, phase 1 (code, 26 Nov 2026, options1; `OPT_CONFIG_PAGE` + `OPT_MENU_*`)
+
+- **The layout** (the user's 24 Nov pages, DECISIONS "the options pages"): with CONFIG_PAGE `x018_options` (still pinned at
+  0x060895C8) is three pages: page 1 Message Speed, Message Shadow, Window Colour, Brightness, Transparency, Battle Guide,
+  Battle Message, Battle Skip, Smart Target; page 2 Sky Tint, Tint Strength, Sound Channel, Battle Sounds, Menu Sounds,
+  Battle Map Sounds, Battle Voices, Auto Zoom, Auto Camera Angle, Auto Orientate Angle, Difficulty; page 3 the second page
+  of 24 Nov (Auto Cursor, Enemy Movement, Colour-blind, Walcuray Volume, Battle Tints, Friend Points). R (pad 0x0080) closes
+  the window and opens the next page, L (0x0008) the one before, wrapping; each page keeps its cursor; a page with no row
+  is passed over. A row is compiled in only with its item's switch (`config_page.h` CFG_HAS_*: MENU_* for pages 1-2, the
+  items' own for page 3). The difficulty (page 2's last row) shows only while 0x060214D1 is set, and Down past it then
+  opens the sound test, as the original's last row.
+- **One table** `x018_cfg` (HELPER 0x06089D50): rows per page, Walcuray's 11 levels, 4 bytes a row ([0] the place: below
+  0x80 game state +0xF0 + it, else event flag byte it & 0x7F; [1] last; [2] default; [3] shift, width - 1, OP_PLUS (the
+  value + 1 stored, 0 the default; a whole byte = Walcuray's level + 1), OP_NUM (drawn as a number)), then the text (three
+  titles, each row's label, help line and value names; `config_page_text.h` from wording.xlsx `game.options.*`).
+  `x018_cfg_open` (HELPER 0x06088934) reads each row's value and makes its slider, `x018_labels` (0x060894F8, the
+  original's slot) draws title and labels, `x018_cfg_store` (HELPER 0x06088340) writes a field and returns [0], from
+  which `x018_options` runs the original's effects: Message Shadow redraws the labels, Window Colour / Brightness reload
+  the palette, Transparency 1ST 0x0600E59C, Sound Channel command 0xF4 / 0xF5, Auto Camera Angle flag 0x125 (set when
+  off), Difficulty the flags' bits 4-5 of byte 0x23 (FIX_DIFFICULTY_ORDER's bit order with that switch).
+- **No variable shifts**: the SH-2 has no shift by a register (GCC calls libgcc's `__ashlsi3`, which no module links): the
+  field's mask and its lowest bit are made by loops (`op_field`), the field read by a loop of single shifts and written
+  with a multiply.
+- **The new rows' values** (no game-state byte was left, O68): event flag bytes 0x38-0x3A (flags 0x1C0-0x1D7; the range
+  every bank shares; zero in the 6,319-state and 596-save census, named by no module, 1ST or scene C and no project scene):
+  0x38 Sky Tint (bits 0-3), Auto Zoom (4-5), Auto Orientate (6-7); 0x39 Tint Strength (0-4), Battle Skip (5-6); 0x3A Smart
+  Target (0-1), Battle Sounds (2-3), Menu Sounds (4-5), Battle Map Sounds (6-7); each the value + 1, 0 the default
+  (`config_page.h` CFG_F_*, CFG_F_GET for the readers). x002_new_game clears them, every save layout keeps the flags whole,
+  S2 -> S3's carry-over copies them with flags 0x100-0xBFF. Message Speed's Instant (+0xFC = 4) and Sound Channel's Mute
+  (+0xFD = 2) are values of the original's bytes, offered only with MENU_INSTANT_TEXT / MENU_SOUND_MUTE: X003, X008 and X014
+  read +0xFC & 3 (4 would be Slow in a combat scene) and the sound readers send stereo for 2 until phase 2.
+- **SF3GLOBAL**: the three flag bytes in the options block's spare +17-+19 (SG_O_NEW; format 2 unchanged, 0 in files
+  written before = the defaults): `sg_apply` puts them into the flags (a new game, SG_READ, SG_SHOW); the Campaign
+  select's Options (campsel.c `options_run`) copies them from the flags into the resident copy before SG_WRITE, as
+  `sg_prep` (pinned in X039, 252 of 252 bytes) has no room.
+- **Room** (X018 relinked alone, relaxed, Work/tmp/options1/measure.py): the all-in-one with the Definitive preset code 4,354
+  bytes, 3,410 free in the region plus the unused extension's 4,416 (8,029 before: -203); with every row 2,915 + 4,416; with
+  every row and the retail debug mode 3,747 in all (4,437 before); S1 3,498 + 4,416. `x018_options` 1,248 bytes (the
+  original's and the second page's 1,836), `x018_cfg` 960 (Definitive) / 1,455 (every row), `x018_cfg_open` 440,
+  `x018_cfg_store` 168, `x018_labels` 88.
+
 ### X018's room: the debug tools out with STRIP_DEBUG, an extension past its BSS (code + Beetle, 25 Nov 2026; O83)
 
 - **The layout.** Code region 0x06088054-0x06089F00 (7,852 bytes; islands 88: the Prm labels 0x060883B4-0x060883DC, the

@@ -1,7 +1,7 @@
 # The SF3Sync builder: a guide for players
 
 **Status: in development, not yet released.** This guide describes the builder as it is planned and is kept up to
-date as it is built. Each section says what works today and what is still planned. Last updated 26 Nov 2026: Widescreen's Menus and windows setting (Tweaks, Graphics). Before that, 23 Nov 2026: the Retail debug mode tweak (Tweaks; Test-play's test copy needs it). Before that, 16 Nov 2026 (late): the standalones are their campaign as the Definitive has it (What a standalone has); Core's quality of life is never named when an engine part has no room. Before that, 15 Nov 2026: the First-person camera tweak (Tweaks, Graphics). Before that, 14 Nov 2026: the Weapon models editor (see Weapon models). Before that, 13 Nov 2026 (later): the catalog's sections (Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks; see The tree). Earlier that day: the terms (Template, Base, switches, Options; see Terms). Before that, 11 Nov 2026 (later): the
+date as it is built. Each section says what works today and what is still planned. Last updated 26 Nov 2026: Core > Menu, the options menu's rows (The tree); before that, 26 Nov 2026: Widescreen's Menus and windows setting (Tweaks, Graphics). Before that, 23 Nov 2026: the Retail debug mode tweak (Tweaks; Test-play's test copy needs it). Before that, 16 Nov 2026 (late): the standalones are their campaign as the Definitive has it (What a standalone has); Core's quality of life is never named when an engine part has no room. Before that, 15 Nov 2026: the First-person camera tweak (Tweaks, Graphics). Before that, 14 Nov 2026: the Weapon models editor (see Weapon models). Before that, 13 Nov 2026 (later): the catalog's sections (Core, Gaiden, Sync, Characters, Packages, Mods, Tweaks; see The tree). Earlier that day: the terms (Template, Base, switches, Options; see Terms). Before that, 11 Nov 2026 (later): the
 user's list of 66 items added to the catalog (a Difficulty mods folder, Randomizers, Tweaks groups), and the number of
 characters is no longer a setting: each character mod adds its own (up to 126).
 
@@ -399,6 +399,16 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   **switches on by itself when a chosen item names it in `requires`** (Revised Soundtrack needs StHA Music), with the reason in the
   plan, as the Extensions do (`catalog.auto_frameworks`; the planner and the default selection); and it can also be ticked by hand,
   when nothing needs it. A template that doesn't take it blocks the build with the reason, as for an Extension.
+- **Core > Menu** (26 Nov 2026, round 33: "these items should become Core/Menu mods"): the rows of the in-game options menu,
+  one item each, unlocked and on by default. The menu has three pages (R the next page, L the one before): page 1 Message
+  Speed, Message Shadow, Window Colour, Window Brightness, Window Transparency, Battle Guide, Battle Message, Battle Skip,
+  Smart Target; page 2 Sky Tint, Tint Strength, Sound Channel, Battle Sounds, Menu Sounds, Battle Map Sounds, Battle Voices,
+  Auto Zoom, Auto Camera Angle, Auto Orientate Angle, Difficulty (shown once a finished save is in memory, as in the
+  original); page 3 Faster automatic cursor, Enemy movement speed, Colour-blind colours, Quiet Walcuray, Premium Disc battle
+  tints (off by default, as before) and Friendship Counter, which moved here from Quality of life and Tweaks. A row whose
+  item is off is not on the menu. The new rows (Battle Skip, Smart Target, Sky Tint, Tint Strength, the three sound rows,
+  Auto Zoom, Auto Orientate Angle, and Message Speed's Instant and Sound Channel's Mute) are **planned**: the rows exist, what
+  they do in play comes later, so they are off by default. The menu's words are in `wording.xlsx` (`game.options.*`).
 - **Core > Quality of life** also holds HQ Bestiary and Revised Soundtrack (both **off by default**: an item's `default_off`),
   Unbroken Music (renamed from Looping Music; available since 26 Nov 2026, below) with its component **Continues through battle** and the settings
   **Continues in towns (HQ/Blacksmith/Pub/Church)** and **Volume adjustment** (0/25/50/75/100, default 50), and Scenario 1 HQ
