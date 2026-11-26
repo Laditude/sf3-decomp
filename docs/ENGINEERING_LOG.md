@@ -973,7 +973,7 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **Results** (the 22 Nov build of every block, main's C): 5,662 functions, 24,315 calls of the originals. Missing
   arguments: 1, this one. Constants that differ: 0. Calls paired by count that don't pair: 4, all block 27's soft
   float (its dead library is left out on purpose, 13 Nov). Registers a callee reads that neither side sets: 2, blocks
-  30 and 66's export 19 (`x014_anim_seek(m, id, frame)`): the original passes what `x014_anim_start` left in r6 (O109,
+  30 and 66's export 19 (`x014_anim_seek(m, id, frame)`): the original passes what `x014_anim_start` left in r6 (O114,
   ENGINE_NOTES). Quiet (`--all`): 1,115 registers the original sets past the callee's count (SHC's leftovers: e.g.
   r5 = 2/3/4 into ef_zoom_to(deg), which reads r4 only), 983 the C sets that the original doesn't, 176 callees called
   a different number of times with every register covered. effect.h's change reaches only e66.c's call; the full
@@ -983,8 +983,10 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   every call out of the function it runs, n from the callee: here the export slot's target, x014_hit_flash, 4, so r7
   was compared, but only on the calls the captured states and the grid reach. Block 66's captures stop after 40 calls
   of the main task (frames 148-226 of the X046 fire) and the grid runs on the first; the hit_flash call is made once,
-  in phase 0 on the frame the cast begins (+0xEA), most likely not among them (to confirm: effargs_fd66 runs
-  effect_test.py on the 22 Nov block and on the fixed one; effargs_cap gives the frame of the call). funcdiff can be made to compare the argument registers at every
+  in phase 0 on the frame the cast begins (+0xEA), which the captures miss (measured: effargs_cap fires Rockfall 50:0 on the original
+  disc and sees `x014_hit_flash` once, at frame 166 of the fire, pr 0x0604B292, r4-r7 = 0, 0x30, 0xC3FF, **0xB**; effargs_fd66 runs
+  effect_test.py 66 on the 22 Nov block and the fixed one: both end `72 functions, 0 differ`, the call isn't in the captured window,
+  so funcdiff could not have seen it either way). funcdiff can be made to compare the argument registers at every
   call statically, which is what this check now does for the blocks; doing it dynamically would need a state on the
   frame of every call, which the captures don't give. Where a declaration is short AND the callee has no C (1ST's
   library), funcdiff takes the declaration's count (effect_test's `--nargs`), so a short one there hides the register:

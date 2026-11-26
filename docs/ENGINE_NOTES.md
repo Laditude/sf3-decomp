@@ -2297,8 +2297,12 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   (SF3PC's junk 0x3235 gave ramp 53, then 49 with the flags kept, at an odd address). Blocks 30 (spell 0x36, Golem)
   and 66 call export 19, `x014_anim_seek(m, id, frame)` (0x06097490), right after export 17 (`x014_anim_start`) with
   r4 and r5 only (0x0604C2E4, 0x0604B392): the frame is what `x014_anim_start` left in r6 (its last call,
-  `x014_anim_events`, keeps its event pointer there: 0 when the animation has none). The original's own oddity;
-  effect.h keeps export 19's two parameters (O109).
+  `x014_anim_events` 0x060978A8, loads r6 = the animation's event list (`e+8`; 0 if it has none) and walks it with r6, so the value is
+  a RAM pointer into that list, or 0, never a fixed number: it depends on the model's animation 25 and where its data was loaded;
+  early exits of `x014_anim_start` leave other values, e.g. 6 or `x014_anim_find`'s). Measured 26 Nov: the original disc's X046 fires
+  (50:0, 54:0, 54:1) never reach these two calls in 1,500 frames (no `x014_anim_seek` capture with pr 0x0604B396 / 0x0604C2E8; the 770
+  seeks seen come from X014's own caller, pr 0x060969E2, r6 = 9 or 0x2D), so there is no value to quote. The original's own oddity;
+  effect.h keeps export 19's two parameters (O114).
   SHC's code keeps r4-r7 across 1ST's divides (0x06020E14, 0x06021024 change r0-r3 only: block 66's ef_view calls
   `s1st_div` twice through r7 with r5 set once) and its shift helpers (the fixed shifts change r4 only, the variable
   ones r0 and r5), and merges tails (ef_end_fade: one `jsr @r1` for `x014_fade(1)` or `sgl_word416_f2(3)`).
