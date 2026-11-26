@@ -452,11 +452,17 @@ def main():
             R.check(nib3[pick] == g3 and nib3[other] == g3 | 8, f'swap: {pick} active, {other} to the reserve')
             R.check(other in s3['all'] and pick not in s3['all'] and s3['all'][s3['all'].index(other)] == other,
                     f'RES_ALL holds {other} in {pick}\'s place: {s3["all"]}')
-            for k in range(a.scroll):
+            # up: the cursor to the window's top row first (the swap leaves it on its row), then a row a press
+            tops = [R.screen()['top']]
+            for k in range(a.scroll + 3):
                 R.tap('UP', 30)
+                tops.append(R.screen()['top'])
+                if tops[-1] == 0: break
             s4 = R.screen()
             R.shot('scrolled_back')
-            R.check(s4['top'] == 0 and not s4['up'], f'back up to the first row (RES_TOP {s4["top"]})')
+            R.check(s4['top'] == 0 and not s4['up'] and all(b - a_ in (0, 1) for a_, b in zip(tops[1:], tops)) and
+                    [x for x in s4['res'] if x >= 0] == s4['all'][:9],
+                    f'back up to the first row a row at a time (RES_TOP {tops}), the window RES_ALL\'s first nine')
     for k in range(4):
         R.tap('A', 30)
         if not R.hq_menu_up() and NV.is_idle(h): break
