@@ -3696,7 +3696,7 @@ ORIG(0x0608E278) void x032_imask_set(s32 m)
 /* SR set */
 ORIG(0x0608E2C4) void x032_sr_set(u32 v)
 {
-    __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory", "t");
+    SF3_SR_SET_T(v);
 }
 
 /* SR read */

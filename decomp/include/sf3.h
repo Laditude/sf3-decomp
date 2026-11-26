@@ -17,6 +17,8 @@ typedef signed int s32;
  * (25 Nov 2026; docs/BUILDING.md "PLATFORM_PC and OPT()"). On the Saturn each is exactly the asm the files had, so the
  * bytes are unchanged; under PLATFORM_PC they are calls the platform provides (SF3PC keeps a status word per CPU).
  *   SF3_SR_GET(v): v = SR.   SF3_SR_SET(v): SR = v, a memory barrier.
+ *   Variants with the clobbers of the six sites that had their own asm (26 Nov): SF3_SR_GET_MEM (stc, "memory"),
+ *   SF3_SR_SET_T (ldc, "memory" and "t"), SF3_SR_SET_PLAIN (ldc, no clobber). Same PC calls as the plain pair.
  *   SF3_CALLER_R13(v): v = the caller's r13 (an uninitialised local the original reads: effects 31 and 34 read 1ST's
  *   frame wait's counter, or what a test left there); on PC the platform's value for it.
  *   SF3_TRAPA(n): trapa #n (a literal n), the original's "this must not happen" stop; on PC the platform reports and stops. */
@@ -26,12 +28,18 @@ void sf3_pc_sr_set(u32 v);
 extern s32 sf3_pc_caller_r13;
 void sf3_pc_trap(u32 n);
 #define SF3_SR_GET(v)       ((v) = sf3_pc_sr_get())
+#define SF3_SR_GET_MEM(v)   ((v) = sf3_pc_sr_get())
 #define SF3_SR_SET(v)       sf3_pc_sr_set(v)
+#define SF3_SR_SET_T(v)     sf3_pc_sr_set(v)
+#define SF3_SR_SET_PLAIN(v) sf3_pc_sr_set(v)
 #define SF3_CALLER_R13(v)   ((v) = sf3_pc_caller_r13)
 #define SF3_TRAPA(n)        sf3_pc_trap(n)
 #else
 #define SF3_SR_GET(v)       __asm__ volatile("stc sr,%0" : "=r"(v))
 #define SF3_SR_SET(v)       __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory")
+#define SF3_SR_GET_MEM(v)   __asm__ volatile("stc sr,%0" : "=r"(v) : : "memory")
+#define SF3_SR_SET_T(v)     __asm__ volatile("ldc %0,sr" : : "r"(v) : "memory", "t")
+#define SF3_SR_SET_PLAIN(v) __asm__ volatile("ldc %0,sr" : : "r"(v))
 #define SF3_CALLER_R13(v)   __asm__ volatile ("mov r13,%0" : "=r"(v) : : "r13")
 #define SF3_TRAPA(n)        __asm__ volatile("trapa #" #n)
 #endif
