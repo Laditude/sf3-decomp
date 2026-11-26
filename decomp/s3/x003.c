@@ -8,6 +8,7 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "text_icons.h"    /* TI_COLOURS (colours 17, 18), TI_ICONS (the icon codes) */
+#include "widescreen.h"    /* OPT_WIDESCREEN_2D: the windows drawn 3/4 as wide about the centre (x003_task, x003_task2) */
 #if OPT_FIRST_PERSON
 #include "first_person.h"  /* the indoor and night battles (x003_fp_kind) */
 #define x006_fp_ceiling CALLF(0x06047330, s32, (u8 *))   /* X006 HELPER: the kind, an indoor ceiling */
@@ -1815,6 +1816,8 @@ ORIG(0x060379D8) void x003_task(void)
                     wins[j + 1] = o;
                 }
         s1st_15676();
+        if (WIDE_2D_ON)                                     /* widescreen C: x * 3/4 about the centre (widescreen.h) */
+            s1st_156F0(WIDE_X, 0x10000, 0x10000);
         s1st_055BC(-160, -120, 0);
         for (k = 0; k < n; k++) {
             if (keys[k] == 0x7FFFFFFF)
@@ -2143,6 +2146,10 @@ ORIG(0x06039F7C) void x003_task2(void)
         hw = s1st_div((MEMS16(w + 8) + 4) * r, d) / 2;
         hh = s1st_div((MEMS16(w + 10) + 4) * r, d) / 2;
         s1st_15676();
+        if (WIDE_2D_ON) {                                   /* widescreen C: x = 40 + x * 3/4, as x003_task's windows */
+            s1st_055BC(WIDE_2D_SHIFT, 0, 0);
+            s1st_156F0(WIDE_X, 0x10000, 0x10000);
+        }
         s1st_055BC(MEMS16(w + 12), MEMS16(w + 14), 0);
         s1st_156F0(MEM32(w + 40), MEM32(w + 40), MEM32(w + 40));
         s1st_09B54(MEMS16(w + 44));
