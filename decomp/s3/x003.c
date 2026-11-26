@@ -1592,6 +1592,18 @@ ORIG(0x06039C60) void x003_put_codes(s16 *p)
     }
 }
 
+/* OPT_WIDESCREEN_2D: an element's four corners x003_task has just made (types 1, 2, 16-23; type 3 is queued as it
+ * stands), x at 3/4 (widescreen.h). Called as (void)(WIDE_2D_ON && x003_wide_corners(...)), not in an if: an if (0)
+ * left there moved the switch-off x003_task's blocks (GCC's block order), the && is folded away as the code is read */
+static inline __attribute__((always_inline)) s32 x003_wide_corners(u8 *cmd, s32 t)
+{
+    s32 j;
+    if (t == 1 || t == 2 || (t >= 16 && t <= 23))
+        for (j = 12; j <= 24; j += 4)
+            MEM16(cmd + j) = WIDE_2D_X(MEMS16(cmd + j));
+    return 0;
+}
+
 /* the task (priority 0x100, every frame): the three text streams (0x0603C160, 8 words: window, x, y, the code index
  * into TEXT_BUF, a counter, colour, +24, size) typed by their codes (0 the end: the window closed; 1, 2 wait for a
  * button, 1 with the arrow; 3 a new line; 4 sixty frames; 5, 6 up to 15 or 60 frames or a button; 7 the style reset;
@@ -1816,8 +1828,6 @@ ORIG(0x060379D8) void x003_task(void)
                     wins[j + 1] = o;
                 }
         s1st_15676();
-        if (WIDE_2D_ON)                                     /* widescreen C: x * 3/4 about the centre (widescreen.h) */
-            s1st_156F0(WIDE_X, 0x10000, 0x10000);
         s1st_055BC(-160, -120, 0);
         for (k = 0; k < n; k++) {
             if (keys[k] == 0x7FFFFFFF)
@@ -1905,6 +1915,7 @@ ORIG(0x060379D8) void x003_task(void)
                             s1st_055BC(-4, MEMS16(w + 10) + 4, 0);
                         x003_sprite_corners(e, cmd);
                     }
+                    (void)(WIDE_2D_ON && x003_wide_corners(cmd, t));   /* widescreen C: the corners just made */
                     s1st_15650();
                 }
                 s1st_171C4(cmd, depth);
@@ -2146,16 +2157,16 @@ ORIG(0x06039F7C) void x003_task2(void)
         hw = s1st_div((MEMS16(w + 8) + 4) * r, d) / 2;
         hh = s1st_div((MEMS16(w + 10) + 4) * r, d) / 2;
         s1st_15676();
-        if (WIDE_2D_ON) {                                   /* widescreen C: x = 40 + x * 3/4, as x003_task's windows */
-            s1st_055BC(WIDE_2D_SHIFT, 0, 0);
-            s1st_156F0(WIDE_X, 0x10000, 0x10000);
-        }
         s1st_055BC(MEMS16(w + 12), MEMS16(w + 14), 0);
         s1st_156F0(MEM32(w + 40), MEM32(w + 40), MEM32(w + 40));
         s1st_09B54(MEMS16(w + 44));
         if (!(MEM16(w + 44) & 0x3FFF)) {
             s1st_09BCC(-hw, -hh, 0, pt);
             s1st_09BCC(hw - 1, hh, 0, pt + 3);
+            if (WIDE_2D_ON) {                               /* widescreen C: screen x at 3/4 about the centre, as */
+                pt[0] = WIDE_2D_SCREEN_X(pt[0]);            /* x003_task's frames */
+                pt[3] = WIDE_2D_SCREEN_X(pt[3]);
+            }
             x0 = pt[0];
             y0 = pt[1];
             y1 = pt[4];
@@ -2214,6 +2225,9 @@ ORIG(0x06039F7C) void x003_task2(void)
             s1st_09BCC(hw - 1, -hh, 0, pt + ((q + 1) & 3) * 3);
             s1st_09BCC(hw - 1, hh, 0, pt + ((q + 2) & 3) * 3);
             s1st_09BCC(-hw, hh, 0, pt + ((q + 3) & 3) * 3);
+            if (WIDE_2D_ON)                                 /* widescreen C: the four corners' screen x at 3/4 */
+                for (q = 0; q < 12; q += 3)
+                    pt[q] = WIDE_2D_SCREEN_X(pt[q]);
             y0 = pt[1];
             if (y0 < 0)
                 y0 = 0;
