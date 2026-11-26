@@ -33,7 +33,16 @@ in a region (no certain pair) is listed as doubtful, with why.
 **The table** (data/text/leaders_speak.csv; no text of the discs): scenario, bank (the disc's X5 file, as its scene
 table names it), id (the disc's message id), source, source_bank, source_id (the line to show; several joined by "+"
 show one after the other, a page between), others (lower-priority versions that give the same line), status (fill:
-applied; doubtful: listed only), scene (the scene rows the bank serves), why.
+applied; no: the line for a No answer, below; doubtful: listed only), scene (the scene rows the bank serves), why,
+port_id (a "no" row's id in the port's bank).
+
+**A line after the player's Yes/No** (CHOICE; the user, 26 Nov 2026, round 39 "a)": "Synbios says Scenario 2's line
+that matches your answer"): S1 asks a Yes/No just before three of Synbios's silences and S2 shows one of two Synbios
+lines by the flag that answer sets. The silent line itself takes the Yes line (a fill row); the No line (a "no" row) is
+appended to the port's bank at port_id, the bank's next id, which the scene C shows for a No with OPT(LEADERS_SPEAK)
+(decomp/s1/scenes/x1btl115.c, x1twn108.c, x1twn08b.c: LS_NO_MSG*). The step always appends it with the switch (the
+silent line as it is when no disc gives the words), so the C's id always holds a line; a bank whose next id is not
+port_id stops the build.
 
 **The step** (banks(), from tools/decomp/banks_build.py `image` and the all-in-one's all_dirs, after the item text
 step): for each fill row of the scenario, the port's bank (<prefix>T<disc id>.BIN, added_lines.port_name) is decoded,
@@ -57,7 +66,7 @@ import x5lib                                    # noqa: E402
 
 SWITCH = 'LEADERS_SPEAK'
 TABLE = os.path.join(ROOT, 'data', 'text', 'leaders_speak.csv')
-COLUMNS = ('scenario', 'bank', 'id', 'source', 'source_bank', 'source_id', 'others', 'status', 'scene', 'why')
+COLUMNS = ('scenario', 'bank', 'id', 'source', 'source_bank', 'source_id', 'others', 'status', 'scene', 'why', 'port_id')
 TAGS = ('S1', 'S2', 'S3', 'PD')
 LEADER = {'S1': 'Synbios', 'S2': 'Medion', 'S3': 'Julian'}       # the PD has no leader of its own (its "{Leader}")
 PRIORITY = ('S3', 'S2', 'S1', 'PD')             # the user: "Prioritise Scn3>2>1 in case of conflicts" (the PD unranked)
@@ -75,6 +84,19 @@ MANUAL = [
      "code (X1SARA3 f_0605F14C: Synbios; X1SAR_W f_0605E180: 0x944 Medion, 0x945 Synbios; Work/runs/agents/"
      "2026-11-25_syncopen.md section 4, rows 45-46); the next lines differ (S1 Dantares, S2 Campbell)"),
     ('S2', 'X5SAR_W', 0x944, 'S1', 'X5SARA3', '0x85B', 'the same pair the other way (rows 45-46)'),
+]
+# the silent lines after a Yes/No (round 39): (target, its bank, id, source, its bank, the Yes line, the No line, the No
+# line's id in the port's bank (the scene C's LS_NO_MSG*), where the answer is taken)
+CHOICE = [
+    ('S1', 'X5BTL115', 0x86F, 'S2', 'X5B210EV', 0x8F6, 0x8F8, 0x9EE,
+     "Garzel's \"hand over Benetram!\": X1BTL115 f_0605E7D4's x022_ask_yes_no, 0 Yes sets flag 0x42A, 1 No clears it; S2's "
+     "X1EV210 shows 0x8F6 with the flag, 0x8F8 without"),
+    ('S1', 'X5TWN108', 0x84F, 'S2', 'X5BTL205', 0x8FE, 0x8FF, 0x9C1,
+     "Varlant's \"Are you here to assist me?\": X1TWN108 f_0605E390 / X1TWN08B's x022_ask_yes_no, 1 No sets flag 0x420; "
+     "S2's X1FED45 shows 0x8FE without the flag, 0x8FF with it"),
+    ('S1', 'X5TWN108', 0x85C, 'S2', 'X5BTL205', 0x90D, 0x90E, 0x9C2,
+     "Medion's offer: X1TWN108 f_0605E390's X021 export 14 / X1TWN08B's x022_ask_yes_no, 1 No sets flag 0x421; S2's "
+     "X1FED45 shows 0x90D without the flag, 0x90E with it"),
 ]
 
 
@@ -162,6 +184,7 @@ def table(path=TABLE):
         rows = list(csv.DictReader(f))
     for r in rows:
         r['id'] = int(r['id'], 16)
+        r['port_id'] = int(r['port_id'], 16) if r.get('port_id') else None
         r['sources'] = [(r['source'], r['source_bank'], [int(x, 16) for x in r['source_id'].split('+')])] if r['source_id'] else []
         for o in filter(None, (r.get('others') or '').split(';')):
             t, b, i = o.split()
@@ -214,7 +237,7 @@ def banks(scen, switches, files, out, limit=None, rows=None, discs=None):
     bank may take (the directory table's place)"""
     if SWITCH not in switches: return {}, []
     import added_lines
-    rows = [r for r in (table() if rows is None else rows) if r['scenario'] == scen and r['status'] == 'fill']
+    rows = [r for r in (table() if rows is None else rows) if r['scenario'] == scen and r['status'] in ('fill', 'no')]
     if not rows: return {}, [f'Leaders Speak: no line of {scen} to fill']
     discs = discs or Discs()
     by = collections.defaultdict(list)
@@ -222,20 +245,31 @@ def banks(scen, switches, files, out, limit=None, rows=None, discs=None):
     res, rep, done, skipped = {}, [], 0, []
     for bank in sorted(by):
         n = added_lines.port_name(scen, bank + '.BIN')
-        if n not in files: rep.append(f'Leaders Speak: {n} ({bank}) is not among the image\'s files'); continue
+        alts = sorted((r for r in by[bank] if r['status'] == 'no'), key=lambda r: r['port_id'])
+        def keep(why):                  # (a No line's id is shown by the scene C: its bank can't be left as it is)
+            if alts: sys.exit(f'Leaders Speak: {n} ({bank}): {why}, but the scene C shows its No lines at '
+                              + ', '.join(f'0x{r["port_id"]:X}' for r in alts))
+            rep.append(f'Leaders Speak: {n} ({bank}): {why}; kept')
+        if n not in files: keep('not among the image\'s files'); continue
         data = open(files[n], 'rb').read()
         x = x5lib.X5(data, n)
         own = discs.bank(scen, bank + '.BIN')
-        if own is None: rep.append(f'Leaders Speak: no {scen} disc to read {bank} from: {discs.missing.get(scen)}'); continue
+        if own is None: keep(f'no {scen} disc to read it from: {discs.missing.get(scen)}'); continue
         shift = find_shift(x.strings, own, [r['id'] for r in by[bank]])
-        if shift is None: rep.append(f'Leaders Speak: {n} ({bank}): the port\'s ids do not follow the disc\'s here; kept'); continue
+        if shift is None: keep('the port\'s ids do not follow the disc\'s here'); continue
         strings = [list(s) for s in x.strings]
+        for r in alts:                  # the No lines' places: the bank's next ids, the silent line until a source fills it
+            if r['port_id'] != len(strings):
+                sys.exit(f'Leaders Speak: {n} ({bank}) 0x{r["id"]:X}: the No line\'s id 0x{r["port_id"]:X} (the scene C\'s), '
+                         f'but the bank\'s next id is 0x{len(strings):X}')
+            strings.append(list(strings[r['id'] + shift]))
         applied = []
-        for r in sorted(by[bank], key=lambda r: r['id']):
-            pid = r['id'] + shift
+        for r in sorted(by[bank], key=lambda r: (r['id'], r['status'] == 'no')):
+            pid = r['port_id'] if r['status'] == 'no' else r['id'] + shift
             tgt = strings[pid]
+            tag_ = f'{bank} 0x{r["id"]:X}' + (f' (No, 0x{pid:X})' if r['status'] == 'no' else '')
             if not is_silent(tgt):
-                skipped.append(f'{bank} 0x{r["id"]:X}: not silent in this text'); continue
+                skipped.append(f'{tag_}: not silent in this text'); continue
             got = None
             for tag, sbank, sids in r['sources']:
                 src = discs.bank(tag, sbank + '.BIN')
@@ -245,7 +279,7 @@ def banks(scen, switches, files, out, limit=None, rows=None, discs=None):
                 if is_latin(tgt) != all(is_latin(l) for l in lines): continue
                 got = (tag, sbank, sids, compose(tgt, lines)); break
             if not got:
-                skipped.append(f'{bank} 0x{r["id"]:X}: no source disc with the line ({", ".join(s[0] for s in r["sources"])})'); continue
+                skipped.append(f'{tag_}: no source disc with the line ({", ".join(s[0] for s in r["sources"])})'); continue
             applied.append((r, pid, list(tgt), got))
             strings[pid] = got[3]
 
@@ -261,9 +295,11 @@ def banks(scen, switches, files, out, limit=None, rows=None, discs=None):
         while applied and limit and len(new) > limit:      # the room: the last fills go, one at a time
             r, pid, old, got = applied.pop()
             strings[pid] = old
-            skipped.append(f'{bank} 0x{r["id"]:X}: no room ({n} would end past 0x{limit:X})')
+            skipped.append(f'{bank} 0x{r["id"]:X}' + (' (No)' if r['status'] == 'no' else '') + f': no room ({n} would end past 0x{limit:X})')
             new = encode(strings)
-        if not applied: continue
+        if alts and limit and len(new) > limit:
+            sys.exit(f'Leaders Speak: {n} ({bank}) with the places of its No lines ends past 0x{limit:X}')
+        if not applied and not alts: continue
         if len(new) > x5lib.X5_RAM_LIMIT: sys.exit(f'Leaders Speak: {n} is {len(new)} bytes, past the text bank\'s {x5lib.X5_RAM_LIMIT}')
         os.makedirs(out, exist_ok=True)
         p = os.path.join(out, n)
@@ -271,8 +307,10 @@ def banks(scen, switches, files, out, limit=None, rows=None, discs=None):
         res[n] = p
         done += len(applied)
         rep.append(f'Leaders Speak: {n} ({bank}): {len(applied)} lines (' + ', '.join(
-            f'0x{r["id"]:X} <- {g[0]} {g[1]} ' + '+'.join(f'0x{i:X}' for i in g[2]) for r, _, _, g in applied)
-            + f'), {len(data)} -> {len(new)} bytes' + (f' (limit {limit})' if limit else ''))
+            f'0x{r["id"]:X}' + (f' No at 0x{r["port_id"]:X}' if r['status'] == 'no' else '') + f' <- {g[0]} {g[1]} '
+            + '+'.join(f'0x{i:X}' for i in g[2]) for r, _, _, g in applied)
+            + f'), {len(data)} -> {len(new)} bytes' + (f' (limit {limit})' if limit else '')
+            + (f'; the places of its No lines 0x{alts[0]["port_id"]:X}-0x{alts[-1]["port_id"]:X} appended' if alts else ''))
     rep.append(f'Leaders Speak ({scen}): {done} of {len(rows)} silent lines filled'
                + (f'; not filled: {"; ".join(skipped)}' if skipped else ''))
     return res, rep
@@ -537,13 +575,27 @@ def analyse(wb_folder, csv_path, report_path):
                              source=s['disc'] if s else '', source_bank=s['bank'] if s else '',
                              source_id=f'0x{s["msg"]:X}' if s else '', others='', status='doubtful', scene=scene, why=b['why']))
             review.append((tr, b, [], [], b['why']))
+    choices = []                                    # the lines after a Yes/No (CHOICE): a fill (Yes) and a no row each
+    for t, tb, ti, s, sb, yes, no, pid, why in CHOICE:
+        key = (t, tb, f'0x{ti:X}')
+        k = next((i for i, r in enumerate(rows) if (r['scenario'], r['bank'], r['id']) == key), None)
+        scene = rows[k]['scene'] if k is not None else ''
+        base = dict(scenario=t, bank=tb, id=f'0x{ti:X}', source=s, source_bank=sb, others='', scene=scene)
+        new = [dict(base, source_id=f'0x{yes:X}', status='fill', why=f'the Yes answer (round 39): {why}'),
+               dict(base, source_id=f'0x{no:X}', status='no', port_id=f'0x{pid:X}',
+                    why=f'the No answer (round 39), shown at the port bank\'s 0x{pid:X} by the scene C: {why}')]
+        if k is None: rows += new
+        else: rows[k:k + 1] = new
+        review = [x for x in review if (x[0]['disc'], x[0]['bank'], x[0]['msg']) != (t, tb, ti)]
+        choices.append((banks[(t, tb)][ti], banks[(s, sb)][yes], banks[(s, sb)][no], pid, why))
     os.makedirs(os.path.dirname(csv_path), exist_ok=True)
     with open(csv_path, 'w', encoding='utf-8', newline='\n') as f:
         w = csv.DictWriter(f, COLUMNS, lineterminator='\n')
         w.writeheader()
         for r in rows: w.writerow(r)
-    write_review(review, banks, report_path)
-    print(f'{csv_path}: {sum(r["status"] == "fill" for r in rows)} fills, {sum(r["status"] == "doubtful" for r in rows)} doubtful')
+    write_review(review, banks, report_path, choices)
+    print(f'{csv_path}: {sum(r["status"] == "fill" for r in rows)} fills ({len(choices)} of them the Yes lines after a choice, '
+          f'{sum(r["status"] == "no" for r in rows)} No lines), {sum(r["status"] == "doubtful" for r in rows)} doubtful')
     print(f'{report_path}')
 
 
@@ -556,7 +608,7 @@ def place(tr):
     return (', '.join(sorted(tr['places'])) or '-') + f' ({tr["bank"]}; scene ' + (', '.join(sorted(tr['scenes'])) or '-') + ')'
 
 
-def write_review(review, banks, path):
+def write_review(review, banks, path, choices=()):
     when = datetime.date.today().isoformat()
     scen_name = {'S1': 'Scenario 1', 'S2': 'Scenario 2', 'S3': 'Scenario 3', 'PD': 'Premium Disc'}
     L = [f'# Leaders Speak: the review list ({when})', '',
@@ -566,7 +618,7 @@ def write_review(review, banks, path):
          'LEADERS_SPEAK step at build time (data/text/leaders_speak.csv); doubtful ones are not.', '']
     fills = [x for x in review if x[4] is None]
     doubt = [x for x in review if x[4] is not None]
-    L += [f'**{len(fills)} lines filled, {len(doubt)} doubtful.**', '', '## Filled', '',
+    L += [f'**{len(fills)} lines filled, {len(choices)} by the player\'s answer, {len(doubt)} doubtful.**', '', '## Filled', '',
           '| Scene | Scenario | Line | Silent line | Filled with | Source | Also in |', '|---|---|---|---|---|---|---|']
     for tr, p, others, conflict, _ in fills:
         s = p['source']
@@ -574,6 +626,15 @@ def write_review(review, banks, path):
                  f'{_clip(tr["text"], 40)} | {_clip(s["text"])} | {s["disc"]} {s["bank"]} 0x{s["msg"]:X}'
                  + (' (checked by hand)' if p.get('manual') else '') + ' | '
                  + ', '.join(f'{g["source"]["disc"]} 0x{g["source"]["msg"]:X}' + (' (differs)' if g in conflict else '') for g in others) + ' |')
+    if choices:
+        L += ['', '## Filled by the player\'s answer (round 39)', '',
+              'The silent line takes the Yes line; the No line is appended to the port\'s bank, and the scene C shows it '
+              'for a No (OPT(LEADERS_SPEAK); decomp/s1/scenes/x1btl115.c, x1twn108.c, x1twn08b.c).', '',
+              '| Scene | Scenario | Line | Silent line | Yes | No (port id) | Where the answer is taken |', '|---|---|---|---|---|---|---|']
+        for tr, y, no, pid, why in choices:
+            L.append(f'| {place(tr)} | {scen_name[tr["disc"]]} | 0x{tr["msg"]:X} | {_clip(tr["text"], 40)} | '
+                     f'{y["disc"]} {y["bank"]} 0x{y["msg"]:X}: {_clip(y["text"], 200)} | '
+                     f'{no["disc"]} {no["bank"]} 0x{no["msg"]:X}: {_clip(no["text"], 200)} (0x{pid:X}) | {_clip(why, 300)} |')
     L += ['', '## Doubtful (not filled)', '', "| Scene | Scenario | Line | Silent line | The other version's line(s) | Why |", '|---|---|---|---|---|---|']
     for tr, b, _, _, why in doubt:
         s = b['source']

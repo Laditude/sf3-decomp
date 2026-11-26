@@ -8,6 +8,14 @@
 #define x008_field_levelup ((s32 (*)())0x060545E4)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define f_06060074 ((s32 (*)())FN(0x06060074))
+/* Leaders Speak (OPT_LEADERS_SPEAK; the user, 26 Nov 2026, round 39 "a)": "Synbios says Scenario 2's line that matches
+ * your answer"), f_0605E390: Synbios's silent line after each of the scene's two Yes/Nos. Varlant's "Are you here to
+ * assist me?" (0x983; x022_ask_yes_no, 1 No sets flag 0x420) then 0x984 (the disc's 0x84F); Medion's offer (0x990;
+ * X021 export 14, 1 No sets flag 0x421) then 0x991 (0x85C). S2's X1FED45 shows X5BTL205 0x8FE / 0x8FF by flag 0x420 and
+ * 0x90D / 0x90E by 0x421. The build step (tools/text/leaders_speak.py, data/text/leaders_speak.csv) puts S2's Yes lines
+ * at 0x984 and 0x991 and appends its No lines to the bank (X5TWN108, X1TWN08B's too) at these ids, which a No shows */
+#define LS_NO_MSG_1 0x9c1
+#define LS_NO_MSG_2 0x9c2
 undefined4 f_0605E2E8(void);
 void f_0605E390(void);
 void f_0605F2AC(void);
@@ -390,8 +398,10 @@ ORIG(0x0605E390) void f_0605E390(void)
   iVar2 = x022_ask_yes_no(0,0);
   if (iVar2 == 1) {
     x002_flag_set(0x420);
+    if (OPT(LEADERS_SPEAK)) (*(volatile u32 *)0x06023B04) = LS_NO_MSG_1;   /* Leaders Speak: S2's No line */
   }
   x022_say(0,0x80);
+  if (OPT(LEADERS_SPEAK)) (*(volatile u32 *)0x06023B04) = 0x985;           /* (after the No line: the next as before) */
   x022_wait(10);
   x022_say(0x44,0x80);
   x022_wait(10);
@@ -515,7 +525,9 @@ ORIG(0x0605E390) void f_0605E390(void)
   x022_portrait_close(0x14);
   iVar2 = x002_flag_test(0x421);
   s1st_debug_print_dec(iVar2,0,10);
+  if (OPT(LEADERS_SPEAK) && iVar2 != 0) (*(volatile u32 *)0x06023B04) = LS_NO_MSG_2;   /* Leaders Speak: S2's No line */
   x022_say(0,0x80);
+  if (OPT(LEADERS_SPEAK)) (*(volatile u32 *)0x06023B04) = 0x992;
   x022_wait(10);
   x022_actor_turn_toward(0x14,0x3e);
   x022_actor_turn_toward(0x15,0x3e);
