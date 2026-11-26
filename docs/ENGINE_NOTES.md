@@ -6419,11 +6419,12 @@ From the battle preparation study (`Work/runs/agents/2026-11-26_battleprep_study
   in the block's CFG bytes), and the party screen's pad is all in use (confirm, cancel, the d-pad). The nibble was reserved for
   Unbroken Music's volume (`CFG_MUSIC_VOLUME`, unbuilt); that item needs another place.
 - **Turn strip animations** (`TURN_STRIP_ANIM`, needs `TURN_ORDER_STRIP`). Measured on VDP1's command list: the box of the
-  HQ party screen's cursor (X003 `x003_cursors`, 0x0603A9B0, once a frame) cycles its counter 10..0 (11 frames) through
+  HQ party screen's cursor (X003 `x003_cursors`, 0x0603A9B0) cycles its counter 10..0 (11 steps) through
   the table 0x0603B5D8 (9 9 9 9 10 10 11 11 10 9 8 7), the box being `x003_box(x - d, y - d, x + w + d - 1, ...)` with
-  d = entry - 9: -1 0 1 2 2 1 1 0 0 0 0 pixels. The arrows on the turn unit's tile (VDP1 texture 0x0C700, CMDSRCA 0x18E0, mode
+  d = entry - 9: -1 0 1 2 2 1 1 0 0 0 0 pixels. Measured on VDP1's command list (b10 state 7, 60 frames): the box is 35 37 39
+  41 41 39 39 37 37 37 37 wide in steps of 2 frames, so the cycle is **22 frames**, not 11. The arrows on the turn unit's tile (VDP1 texture 0x0C700, CMDSRCA 0x18E0, mode
   0x1428) are drawn 16 frames and left out 4, a 20-frame cycle (battle 117, 90 frames: ########....################....;
   FRAMES 0x060214CC counts one per frame). `x039_ts_marks` (0x060C6320, now also called by X007's `x007_map_look` every
-  frame of both its wait loops while the strip is open) keeps two phases in TS (`at`, `pa`, `pb`: the frames since the last
+  frame of both its wait loops while the strip is open) keeps two phases in TS (`at`, `pa` 0-21, `pb` 0-19: advanced by the frames since the last
   call, no division) and gives the selection box d each frame and hides the corner arrows for 4 of 20. Without the switch the
   TS layout and every function are unchanged.
