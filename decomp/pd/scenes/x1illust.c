@@ -1,6 +1,7 @@
 /* X1ILLUST.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "widescreen.h"    /* OPT_WIDESCREEN_352: the window at 352 (WIDE_X1, WIDE_CX) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -458,7 +459,7 @@ ORIG(0x0605E9E0) void f_0605E9E0(undefined4 param_1,int param_2,int param_3)
     (*(volatile s8 *)0x06023A1E) = '\0';
     (*(volatile u8 *)0x06023AC2) = 0;
   }
-  f_0605E152(0x18);
+  f_0605E152(WIDE_352 ? 0x1C : 0x18);   /* 640 x 448 interlaced; OPT_WIDESCREEN_352: 704 x 448 (SGL refuses a mode of the other clock) */
   FUN_0600e708();
   f_0605E08C(0);
   FUN_0600e708();
@@ -520,11 +521,11 @@ ORIG(0x0605E9E0) void f_0605E9E0(undefined4 param_1,int param_2,int param_3)
         }
         f_0605E08C(1);
         FUN_0600e708();
-        f_0605E152(1);
+        f_0605E152(WIDE_MODE);
         FUN_0600e708();
         f_0605E1B4(1);
-        s1st_E5EC(0,8,0x13f,0xe7,0x800,0xa0,0x78);
-        s1st_CCD4(0,8,0x13f,0xe7);
+        s1st_E5EC(0,8,WIDE_X1,0xe7,0x800,WIDE_CX,0x78);
+        s1st_CCD4(0,8,WIDE_X1,0xe7);
         s1st_CB28(5,0xc);
         s1st_CB28(1,0xc);
         f_0605E078(0x25e59e00);

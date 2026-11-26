@@ -2160,10 +2160,10 @@ ORIG(0x06039F7C) void x003_task2(void)
                 pt[0] = WIDE_2D_SCREEN_X(pt[0]);            /* x003_task's frames */
                 pt[3] = WIDE_2D_SCREEN_X(pt[3]);
             }
-            x0 = pt[0];
+            x0 = pt[0] + WIDE_DX;                          /* OPT_WIDESCREEN_352: + 16, the 2D re-centred */
             y0 = pt[1];
             y1 = pt[4];
-            x1 = pt[3];
+            x1 = pt[3] + WIDE_DX;
             if (y0 > y1) {
                 t = y0;
                 y0 = y1;
@@ -2186,12 +2186,12 @@ ORIG(0x06039F7C) void x003_task2(void)
                 y1 = 240;
             if (x0 < 0)
                 x0 = 0;
-            if (x0 > 640)
-                x0 = 640;
+            if (x0 > WIDE_SPAN_MAX)                         /* 640; OPT_WIDESCREEN_352 704 */
+                x0 = WIDE_SPAN_MAX;
             if (x1 < 0)
                 x1 = 0;
-            if (x1 > 640)
-                x1 = 640;
+            if (x1 > WIDE_SPAN_MAX)
+                x1 = WIDE_SPAN_MAX;
             p = (u16 *)(0x0603B6F4 + y0 * 4);
             for (line = y0 + 1; line < y1 - 1; line++, p += 2) {
                 if ((s16)p[0] > x0)
@@ -2237,20 +2237,20 @@ ORIG(0x06039F7C) void x003_task2(void)
                     xl = pt[0] - s1st_div((pt[0] - pt[9]) * (line - pt[1]), pt[10] - pt[1]);
                 else
                     xl = pt[9] + s1st_div((pt[6] - pt[9]) * (line - pt[10]), pt[7] - pt[10]);
-                xl *= 2;
+                xl = (xl + WIDE_DX) * 2;                    /* OPT_WIDESCREEN_352: + 16 */
                 if (line < pt[4])
                     xr = pt[0] + s1st_div((pt[3] - pt[0]) * (line - pt[1]), pt[4] - pt[1]);
                 else
                     xr = pt[3] - s1st_div((pt[3] - pt[6]) * (line - pt[4]), pt[7] - pt[4]);
-                xr *= 2;
+                xr = (xr + WIDE_DX) * 2;
                 if (xl < 0)
                     xl = 0;
-                if (xl > 640)
-                    xl = 640;
+                if (xl > WIDE_SPAN_MAX)
+                    xl = WIDE_SPAN_MAX;
                 if (xr < 0)
                     xr = 0;
-                if (xr > 640)
-                    xr = 640;
+                if (xr > WIDE_SPAN_MAX)
+                    xr = WIDE_SPAN_MAX;
                 if ((s16)p[0] > xl)
                     p[0] = xl;
                 if ((s16)p[1] < xr)
@@ -2267,11 +2267,12 @@ tail:
     MEM16(0x25F0002E) = MEM16(0x0603B484 + (k & 31) * 2);
 }
 
-#if OPT_WIDESCREEN_2D
+#if OPT_WIDESCREEN_2D && !OPT_WIDESCREEN_352
 /* OPT_WIDESCREEN_2D (widescreen.h): the four corners x003_task has just made for an element (types 1, 2, 16-23; type 3 is
  * queued as it stands), x at 3/4; returns 0. In the dead tail of x003_task2's slot (its C 1,220 of 1,336 bytes with the
  * switch): inlined in x003_task (+68 bytes) it pushed x003_char past the helpers pinned at 0x06038600 in the relinked
- * engine (the original's order then leaves 2,400 bytes unused and X003 no longer fits) */
+ * engine (the original's order then leaves 2,400 bytes unused and X003 no longer fits). Not with OPT_WIDESCREEN_352
+ * (WIDE_2D_ON is 0 there: the 2D is re-centred, not narrowed) */
 HELPER(0x0603A450)
 __attribute__((noinline, noclone))
 ORIG(0x0603A450) s32 x003_wide_corners(u8 *cmd, s32 t)

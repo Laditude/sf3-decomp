@@ -1,6 +1,7 @@
 /* X1HNEND.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "widescreen.h"    /* OPT_WIDESCREEN_352: the window at 352 (WIDE_X1, WIDE_CX) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -18,8 +19,8 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
 {
   int iVar1;
   
-  s1st_E5EC(0,8,0x13f,0xe7,0x2800,0xa0,0x78);
-  s1st_CCD4(0,8,0x13f,0xe7);
+  s1st_E5EC(0,8,WIDE_X1,0xe7,0x2800,WIDE_CX,0x78);
+  s1st_CCD4(0,8,WIDE_X1,0xe7);
   s1st_CB28(5,0xc);
   s1st_CB28(1,0xc);
   x002_flag_set(0x13f);
