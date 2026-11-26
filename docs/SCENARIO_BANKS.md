@@ -2411,11 +2411,14 @@ can find, and each stops the build unless its census holds.
 five scene files (S1's X1MARO_H, X1HNKO00, X1LEMIN1, X1OHRA_J and X1PARIN; `_SS01CD`, `_SS01DC`, `_SS01E7`, `_SS01FB`,
 `_SS01FD` on the disc): `bank_s1_voice_play(0x145, table[k])`, k = `s1st_rand_n(9)`, a table of nine sector numbers
 (1403, 1414, 1431, 1450, 1459, 1476, 1493, 1512, 1533) that is the same in all five. X039's export 0 opens the file at that
-sector. A clip is a header sector (u32 data length, one channel, 8 bits, 44.1 kHz), the data and one zero pad sector; the
+sector. A clip is a header sector (u32 data length, one channel, 8 bits, 22,050 Hz: the rate is an 80-bit float, 0x400DAC44...;
+26 Nov 2026, shared1: not 44.1 kHz), the data and one zero pad sector; the
 nine sit one after the other in sectors 1403-1557. The step keeps those 155 sectors and writes each table entry again
 (0, 11, 28, 47, 56, 73, 90, 109, 130): 2,340 -> 155 sectors, 4.27 MiB. A table entry is read as `Ref(form 'u32s')`, so
 the same proof as the sprite tables applies: before and after, every entry reads the same whole sectors (header, data and
-pad). The census (`voice_census`, run on the old and on the new image):
+pad). In the emulator (26 Nov 2026, `emu/s1_voice_play.py`, SYNTHETIC entry into X1S_RM02's egg room, row 49 entry 4): X039
+opens the trimmed file and plays a clip to its end on the all-in-one and on the S1 Standalone, the room's table reading the
+original clips byte for byte. The census (`voice_census`, run on the old and on the new image):
 - the sites are found by structure, so one finder reads both images: in each `_SS` file of S1's directory a `mov.w` literal
   0x0145, then the literals {`s1st_rand_n`, the table's address, the voice function, 0x060C0118} at +2, +6, +10, +14;
 - each site's function has one literal, loaded by one `mov.l` whose `jsr` has `mov #-1,r4` in its delay slot: the table is

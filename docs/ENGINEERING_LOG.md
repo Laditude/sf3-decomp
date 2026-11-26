@@ -33,7 +33,12 @@ commit. Newest first. Agents add an entry for any choice another developer would
     cursor (S1 0, S2 1, S3 2 DOWN from Scenario 1, on both the Definitive's and the Synchronology's list) and chosen; the
     choice byte 0x060FC440 must be 0x10 + bank. Then S3 runs as `--vanilla` and S1/S2 as `--standalone`; the Standalone
     "first scene" rule skips the portal (0x1C0+). `scene_rows` takes the root's record of an id, as `Texts` already did.
-  - **own_start.py --scenario s1|s2.** The field after that scenario's first battle, in its bank.
+  - **own_start.py --scenario s1|s2.** The field after that scenario's first battle, in its bank. S1's story run walks
+    Saraband's rooms past 45,000 frames without a battle, so there it takes the new game's last field.
+  - **emu/s1_voice_play.py** (space-2's open "emulator voice check"). From such an S1 field it requests X1S_RM02's egg
+    room (row 49, entry 4) and talks to the targets (npc_visit) until X039 opens a file. It checks that the GFS handle
+    names the image's S1 voice file, that the room's clip table reads the S1 disc's clips byte for byte, that the clip
+    plays for about its length (22,050 Hz, not 44.1 kHz as SCENARIO_BANKS said), and that the field idles again.
   - **nightly.py:** opt-in all-in-one steps:
     - `img_aio` / `img_aio_nosync`: `build.py definitive --force`. The template's plan has the Synchronology
       (`chronological-cut`) on, so the builder's default all-in-one carries it; `_nosync` turns it off.
