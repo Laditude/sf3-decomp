@@ -1,7 +1,8 @@
 """An original S1 or S2 save continued on a Standalone image built with SAVE_UNIFIED (docs/SAVE_FORMAT.md 11.3, 3: stage c,
 the widening), in real play (Beetle): the user's real file, as the original disc wrote it, the only file in the internal
-backup RAM; the image booted with the title input of emu/save_stages_play.py (confirm every 20 frames, Start every 120
-from frame 900): the title, the file menu's Continue, the file. Checked when the file's scene starts:
+backup RAM; the image booted from power-on: Start in its title (scene 2) every 120 frames from frame 900, then the
+Saturn's A 4 frames in 40 (SF3PC's boot_standalone; 26 Nov 2026: before, scene 43.4, the attract before the title, was
+taken for a new game): the file menu's Continue, the file. Checked when the file's scene starts:
 - X032's list record of the file (its leader's name and level from the original's +0x23F8, as the original lists it);
 - the logic in RAM against tools/save_unified.py's model of the widening (`widen`: the file's records moved from +0x23F8
   to +0x35D8, its items with the registry's ids, the depot and deals in the build's counts), region by region as
@@ -22,6 +23,7 @@ import save_stages_play as P
 from save_unified_play import REGIONS, SKIP
 
 GS_PTR, LIST = 0x0602A054, None
+SAT_A = 'B'                     # libretro's RetroPad B is the Saturn's A (confirm) on Beetle; RetroPad A is the Saturn's B
 
 
 def image_file(cue, name):
@@ -65,17 +67,26 @@ def main():
         k[0] += 1
     def run(n, b=()):
         for _ in range(n): h.buttons = {PAD[x] for x in b}; h.run(1)
-    last, at, scenes = None, None, []
+    # (26 Nov 2026, SF3PC's request 28) the Standalone's boot as SF3PC's p5_story boot_standalone: X002's 43 runs before
+    # the title as well (the attract, 43.4), so 43 is a new game only after the title (scene 2: the film, then the
+    # title) was left; Start only in the title, from frame 900 every 120 frames; then the Saturn's A (RetroPad B, as
+    # libretro names Beetle's pad: B = the Saturn's A, A = its B) 4 frames in 40 through the file menu (Continue is
+    # first when a file is there)
+    last, at, scenes, title, left = None, None, [], False, False
     for fr in range(a.frames):
-        b = ('B',) if fr % 20 in range(0, 3) else ()
-        if fr >= 900 and fr % 120 in range(60, 63): b = ('START',)
+        w = T.where(h)
+        sc = w[1] if w else None
+        if sc == 2: title = True
+        if title and sc not in (0, 2, None): left = True
+        if not left: b = ('START',) if sc == 2 and fr >= 900 and fr % 120 in range(60, 64) else ()
+        else: b = (SAT_A,) if fr % 40 in range(20, 24) else ()
         run(1, b)
         w = T.where(h)
         if w and w != last:
             last = w; scenes.append((fr, w[1], w[2])); say(f'frame {fr}: table {w[0]:08X} scene {w[1]} entry {w[2]}')
             shot(f'scene_{w[1]}_{w[2]}')
-            if w[1] == 43: say('a new game began (scene 43): the file was not continued'); break
-            if w[1] == scene: at = fr; break
+            if w[1] == 43 and left: say('a new game began (scene 43 after the title): the file was not continued'); break
+            if w[1] == scene and left: at = fr; break
     if at is None:
         say(f'NOT LOADED: the file\'s scene {scene} was not reached in {a.frames} frames')
         open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
