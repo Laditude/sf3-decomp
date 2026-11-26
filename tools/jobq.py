@@ -513,6 +513,10 @@ def run(a):
                 # there (films2's fitcheck died on a missing X033.BIN, 26 Nov 2026)
                 jenv = env if os.path.normcase(os.path.abspath(root)) == os.path.normcase(ROOT) or env.get('SF3_WORK') \
                     else dict(env, SF3_WORK=WORK)
+                # and SF3_DISC: emu/paths.py looks for the S3 disc at REPO/.. (Work/tmp/<x> there); it can't learn better
+                # itself, being one of the port and data tools the cache stamps hash (b2026a26 tried, reverted)
+                if jenv is not env and not env.get('SF3_DISC'):
+                    jenv['SF3_DISC'] = os.path.join(os.path.dirname(os.path.normpath(WORK)), 'SF3Sync', 'GS-9203_V1.001.bin')
                 p = subprocess.Popen([sys.executable, '-I', EXEC, rcf, '--'] + j['cmd'], cwd=root, env=jenv, stdout=lf,
                                      stderr=subprocess.STDOUT)
                 procs[j['name']] = p; logs[j['name']] = lf
