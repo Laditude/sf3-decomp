@@ -7,6 +7,7 @@
  * The other 14 are X044's own: the two exports, the viewer and its frame task, its model picker and render, and small
  * helpers. */
 #include "sf3.h"
+#include "widescreen.h"    /* OPT_WIDESCREEN_3D: the light of light table 2 (as X014's x014_model_render) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -1200,6 +1201,11 @@ ORIG(0x06079CF0) void x044_model_render(u8 *m, s32 *light)
     MEM32(0x0607ED58) = light[0];
     MEM32(0x0607ED58 + 4) = light[1];
     MEM32(0x0607ED58 + 8) = light[2];
+#if WIDE_3D_ON
+    /* OPT_WIDESCREEN_3D (widescreen.h): the parts lit by the light itself (light table 2) take it as given; its x made 3/4, as
+     * the lights made through the camera are, so 1ST's 16/9 in sgl_gour_draw leaves it at the 4/3 the 3/4 matrix needs */
+    MEM32(0x0607ED58) = (s32)(((long long)light[0] * WIDE_X) >> 16);
+#endif
     if (MEMS16(m + 68) == 38) {
         light[0] = 0;
         light[1] = 0;

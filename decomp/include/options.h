@@ -714,12 +714,14 @@
 #endif
 
 /* 1ST 0x06009BF8 (sgl_look_at), 0x06009CC8 (sgl_cmd_origin, SGL's light) and 0x06013374 (sgl_gour_draw, the real-time
- * gouraud's light): widescreen B (the user, 26 Nov 2026: "The Widescreen, B is acceptable but if C can be done this would
+ * gouraud's light); X014 0x06095C40 (x014_model_render), X044 (its copy) and EFFECT.BIN block 17 (the light of light
+ * table 2): widescreen B (the user, 26 Nov 2026: "The Widescreen, B is acceptable but if C can be done this would
  * be ideal."). Every camera the game builds goes through sgl_look_at (the battle map and towns X006/X005, combat X014,
  * cutscenes and the scene libraries, the spell effects, X008, X022, X044): with this on, the camera's x is scaled by 3/4
  * before its roll, so the 3D is drawn with 4/3 the horizontal field of view (16:9 from 4:3), stored squeezed
  * (anamorphic) for a TV or emulator set to 16:9. The lights given to SGL and to the real-time gouraud, which the game
- * makes through that camera, are scaled back (their x by 16/9), so models are lit as in the original. The 2D layer
+ * makes through that camera, are scaled back (their x by 16/9), so models are lit as in the original; the one light the
+ * game gives as it stands (combat models' light table 2) gets the camera's 3/4 first, so it comes out right too. The 2D layer
  * (windows, text, portraits, the map's unit sprites, the VDP2 backdrops) is unchanged, so it shows 4/3 as wide on a
  * 16:9 screen (C narrows it: OPT_WIDESCREEN_2D, to come). Nothing under PLATFORM_PC (SF3PC renders wide itself):
  * decomp/include/widescreen.h. Catalog widescreen (Tweaks, Graphics), off by default */

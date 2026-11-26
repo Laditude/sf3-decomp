@@ -9,6 +9,7 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the tint list's added rows on or off (CFG_TINTS) */
+#include "widescreen.h"    /* OPT_WIDESCREEN_3D: the light of light table 2 (x014_model_render) */
 
 /* 1ST */
 #define s1st_0D198          CALLF(FN1ST(0x0600D198), void, (u32))
@@ -7054,6 +7055,11 @@ ORIG(0x06095C40) void x014_model_render(u8 *m, s32 *light)
     MEM32(0x0609CFC0) = light[0];
     MEM32(0x0609CFC0 + 4) = light[1];
     MEM32(0x0609CFC0 + 8) = light[2];
+#endif
+#if WIDE_3D_ON
+    /* OPT_WIDESCREEN_3D (widescreen.h): the parts lit by the light itself (light table 2) take it as given; its x made 3/4, as
+     * the lights made through the camera are, so 1ST's 16/9 in sgl_gour_draw leaves it at the 4/3 the 3/4 matrix needs */
+    MEM32(0x0609CFC0) = (s32)(((long long)MEMS32(0x0609CFC0) * WIDE_X) >> 16);
 #endif
     if (MEMS16(m + 68) == 38) {
         light[0] = 0;
