@@ -58,11 +58,19 @@ def verdict(run_dir, tags=('on', 'off'), expect=None):
     on, off = load(run_dir, tags[0]), load(run_dir, tags[1])
     if not on: return False, 'no result of the on run', ''
     rows = sorted(set(expect or on) | set(on))
-    new = [r for r in rows if problems(on.get(r)) and not (r in off and problems(off[r]))]
+    def kind(d): return ((d or {}).get('start_turn') or [None, None, None])[2]
+    def dep(r):     # (O113) a stall alone, from runs whose start states led with a player unit in one and not the other
+        a, b = on.get(r), off.get(r)
+        return (bool(a) and bool(b) and kind(a) and kind(b) and kind(a) != kind(b)
+                and all(x.startswith('STALL') for x in problems(a) + problems(b)))
+    startdep = [r for r in rows if problems(on.get(r)) and dep(r)]
+    new = [r for r in rows if problems(on.get(r)) and not (r in off and problems(off[r])) and r not in startdep]
     own = [r for r in rows if problems(on.get(r)) and r in off and problems(off[r])]
     ok = not new
     reason = f'{len(rows)} battles on, {len(off)} off: ' + (f'{len(new)} new problem rows {new[:8]}' if new else 'no new problem')
     if own: reason += f'; {len(own)} also in the baseline {own[:6]}'
+    if startdep: reason += (f'; {len(startdep)} stall rows {startdep[:6]} not compared: the {tags[0]} and {tags[1]} runs started from different '
+                            f'leftover turns (player vs monster unit), which the old probe turned into a stall (O113)')
     eng = [r for r in rows if (on.get(r) or {}).get('cd_queue_stall')]
     if eng: reason += f'; {len(eng)} engine CD queue stalls {eng[:6]} (not counted)'
     return ok, reason, table(on, off)
