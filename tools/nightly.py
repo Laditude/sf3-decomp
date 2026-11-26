@@ -646,6 +646,21 @@ def step_pd(s):
     cue = os.path.join(banks, 'images', 'pd', 'SF3 Definitive Standalone PD.cue')      # (image_pd takes no --out)
     if not os.path.isfile(cue): return s.add('boot_check --scene 27', 'FAIL', 'no image was written')
     json.dump({'cue': cue}, open(os.path.join(s.dir, 'image.json'), 'w'))
+    # (26 Nov 2026, SF3PC's request 22) its build record, as the builder writes one (recipes.write_tool_record): the
+    # template, no switch, the commit and every built file's stage, flags and layout (banks_build image_files)
+    try:
+        import recipes
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+        import x5lib
+        sd = os.path.join(banks, 'new_opt_pd', 'PD')                    # (banks_build SCENARIOS['PD']: its own folders)
+        recipes.write_tool_record(os.path.splitext(cue)[0], 'definitive-pd', {'PD': x5lib.cue(x5lib.original('PD'))},
+                                  recipes.build_facts(banks, os.path.join(s.dir, 'copy'), 'pd', ROOT),
+                                  rebuilt_scenes={'PD': sorted(f[:-4] for f in os.listdir(sd) if f.startswith('X1') and f.endswith('.BIN'))}
+                                  if os.path.isdir(sd) else {},
+                                  made_by='tools/nightly.py img_pd: banks_build.py --scenario PD --switches "" (no builder recipe yet)')
+        s.add('build record', 'PASS', os.path.splitext(cue)[0] + '.sf3sync.json')
+    except Exception as e:
+        s.add('build record', 'FAIL', f'{type(e).__name__}: {e}')
     s.run('boot_check --scene 27 --cart none', py(BLD + 'boot_check.py', cue, '--scene', 27, '--cart', 'none'),
           ok=lambda o: ('PASS' in o.splitlines()[-1] if o.strip() else False, ''))
 

@@ -301,6 +301,30 @@ gets a build record beside its `.cue`, `<name>.sf3sync.json`: the template, targ
 identity of each disc it came from. The Discs tab recognises the builder's images by it, and Patch an image starts
 from it.
 
+**The record's `build` (26 Nov 2026, SF3PC's request 21; `recipes.build_facts`).** Where the image's code came from, so a
+reader (SF3PC's `m3/tools/image_units.py`) needn't work it out from the work folder's files and banks_build's rules:
+- `commit`: HEAD of the repository the builder ran from; `changed`: the tracked files under decomp/, tools/, emu/, data/
+  that differ from it (the build copies the working tree; at most 50); `decomp_sha1`: the copy's decomp/ (the C compiled);
+  every recipe writes these (the S3 recipes these only, for now);
+- the scenario layer's recipes (Definitive Standalone S1 / S2, the all-in-one) and the nightly's PD Standalone add the image
+  step's `image_files.json` (`banks_build.image_files`, beside its image.txt): `banks` (the work folder's banks/,
+  absolute; `banks_rel` from the record's folder), `scenario`, `base_cflags` (hybrid.py's own flags), `stages` {folder
+  under banks: {`flags` on top of base_cflags, `from` cflags.txt or flags.txt}} and `files` {name on the image (the
+  all-in-one: `S1/<name>` in a scenario's directory): `stage`, `layout` (`relinked`: the functions laid out afresh, `map`
+  gives each one's address; `packed`: the original's addresses; `linked`: an overlay's link map; `driver`: SOUND.ENV;
+  `disc`: the PD's own effect blocks, re-pointed), `build` (the build's file), `changed_after` (the bank or link step's copy
+  when it changed words after the build: the scenarios' module builds, X002's item rows, S1's cartridge words), `sha1`,
+  `map`, `map_sha1`, `digest` (flags, layout, map)}. The port's and the disc's data files are not listed.
+- The stages' exact flags: each stage whose flags are more than its switches writes `cflags.txt` beside its stamp: the
+  relink (with X002's start scenes, BANK_TITLE_SCENE / the PD's two), cart1st / high1st (BANK_DIR_ON_CART / BANK_DIR_HIGH),
+  the layer (its file ids, BANK_BOOT, BANK_BUFFER_BYTES, -mrelax), the HQ Bestiary overlay (bestiary_build.py: the switches,
+  OPT_HQ_BESTIARY, the two module places; its link map is `bankfiles/bestiary/bestiary.map`), EFFECT.BIN's rebuilt blocks
+  (`blocks.txt`), SOUND.ENV, the all-in-one's Campaign select and S3 switch scenes. The scene builds' flags are their
+  `flags.txt` (the cached builds keep it).
+- `data_words` in the relink manifest (banks_build.DATA_WORDS): words the relink lists as naming the middle of a C function
+  that are data the original reads as such (1ST 0x0600AC64 in sgl_atan2's table, X013 0x06086D14 in x013_weapon_table's):
+  left as they are, listed with their reader instead of under `middle`.
+
 **Switches in a build (13 Nov 2026).** `tools/decomp/option_index.py` lists, per switch, the engine modules and, per disc,
 the scene files whose C tests it (`python -I tools/decomp/option_index.py [OPTION]`; cached by the C files' hashes in
 `Work/builder/option_index.json`). `catalog.py --check` reports an item whose switch no C tests ("changes nothing").
