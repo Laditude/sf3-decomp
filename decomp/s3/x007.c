@@ -10,6 +10,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 #include "split.h"         /* OPT_SPLIT_BATTLE: the continuation record of a battle that stops partway */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the cursor's, the enemies' and the palette's settings in the game state */
+#define UM_ANY          (OPT(UNBROKEN_MUSIC) || OPT(UNBROKEN_MUSIC_BATTLE))   /* Unbroken Music (options.h UM_BEGIN ..) */
 
 /* X005 (objects, base 0x0603C900) through its stubs */
 #define x005_obj_create     CALLF(0x0603C918, u8 *, (s32, s32, s32, s32))   /* export 2: (code, x, y, z) */
@@ -4159,6 +4160,7 @@ again:
     else
         s1st_fade_black(115, 30);
     *(s16 *)(GS + 0x116) = *(s16 *)(X005_CAMERA + 2) - 0x800;
+    if (UM_ANY) s1st_sound(UM_BEGIN);           /* (Unbroken Music, options.h) 1ST keeps the map's song for after the scene */
     s1st_128C8();
     s1st_sound(0xF2);
     s1st_frame_wait(2);
@@ -4201,7 +4203,11 @@ again:
         s1st_11718();
         s1st_load_wait();
     }
-    if (res) goto done;
+    if (res) {
+        if (UM_ANY) s1st_sound(UM_OVER);        /* (Unbroken Music) the battle ends here: the map's song is dropped */
+        goto done;
+    }
+    if (UM_ANY) s1st_sound(UM_END);             /* (Unbroken Music) the map's song goes on where it was (0xF9 is then nothing) */
     s1st_sound(0xF9);
     x002_flag_set_stub(0x137);
     x007_map_return(u);

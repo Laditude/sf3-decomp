@@ -78,6 +78,8 @@ RESISTANCE_ICONS
 WEAPON_XP
 SPRITE_PORTRAITS
 WEAPON_TEXT=1
+# Unbroken Music (Quality of life, on by default; its component Continues through battle, UNBROKEN_MUSIC_BATTLE, off: round 38)
+UNBROKEN_MUSIC
 # Faster enemy movement on at 1x (catalog enemy-movement-speed, on by default; since 24 Nov 2026 the item on is 1 + its setting)
 ENEMY_MOVE_SPEED=1
 # the options menu's second page (catalog config-page, Core > Framework: on with the items above that use it; round 29)

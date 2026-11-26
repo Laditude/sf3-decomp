@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'music'))
 import soundlib as SL
 
 NAME_RE = re.compile(r'[a-z][a-z0-9_]{0,40}')
-FIRST_ID, LAST_ID = 0x80, 0xEF          # recipe songs' music ids (Holy Ark's take 0x48-0x77)
+FIRST_ID, LAST_ID = 0x80, 0xEC          # recipe songs' music ids (Holy Ark's take 0x48-0x77; 0xED-0xEF are Unbroken Music's requests)
 
 
 class Audio:

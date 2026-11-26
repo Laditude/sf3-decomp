@@ -1046,19 +1046,19 @@ item.tweak-walk-through-walls.changes	Z on the field: the leader ignores walls a
 item.tweak-walk-through-walls.description	The original game's debug function. While you hold Z on a town or dungeon map, the leader no longer stops at walls or objects.\n\nButton: Z, held, on the field (controller 1).
 item.tweak-walk-through-walls.name	Walk through walls (hold Z)
 item.tweak-walk-through-walls.summary	Hold Z on the field and the leader walks through walls and objects.
-item.unbroken-music-battle.description	The map music doesn't stop when a battle scene is initiated, and continues unbroken while the battle audio doesn't play.
+item.unbroken-music-battle.description	The map music doesn't stop when a battle scene is initiated, and continues unbroken while the battle audio doesn't play.\n\nThe combat scene plays no music of its own: the map music keeps its normal volume under the scene's sounds and voices. A level-up fanfare still pauses it while it plays.
 item.unbroken-music-battle.name	Continues through battle
 item.unbroken-music-battle.summary	The map music doesn't stop when a battle scene is initiated, and continues unbroken while the battle audio doesn't play.
-item.unbroken-music.description	The music continues from where it left off before a combat scene.
+item.unbroken-music.description	The music continues from where it left off before a combat scene.\n\nThe battle map's music pauses while the combat scene plays its own music, then carries on from the same point, fading back in.
 item.unbroken-music.name	Unbroken Music
-item.unbroken-music.setting.continue_towns.help	The map music doesn't stop when entering a town zone or interior with different standard music (e.g. Blacksmith, Church, HQ). Bunched here: one config setting for each.
+item.unbroken-music.setting.continue_towns.help	The map music doesn't stop when entering a town zone or interior with different standard music (e.g. Blacksmith, Church, HQ). Bunched here: one config setting for each.\n\nPlanned: not built yet, so it changes nothing for now.
 item.unbroken-music.setting.continue_towns.label	Continues in towns (HQ/Blacksmith/Pub/Church)
 item.unbroken-music.setting.volume.choice.0	0 %
 item.unbroken-music.setting.volume.choice.100	100 %
 item.unbroken-music.setting.volume.choice.25	25 %
 item.unbroken-music.setting.volume.choice.50	50 %
 item.unbroken-music.setting.volume.choice.75	75 %
-item.unbroken-music.setting.volume.help	Offers 0/25/50/75/100.
+item.unbroken-music.setting.volume.help	Changes nothing at present. With Continues through battle on, the map music plays at its own volume during combat scenes; with it off, the map music waits, paused, while the combat scene plays its own.
 item.unbroken-music.setting.volume.label	Volume adjustment
 item.unbroken-music.summary	The music continues from where it left off before a combat scene.
 item.unification-decisions.description	A placeholder that points to docs/UNIFICATION.md, where the unified tables and the points still to decide are written down. It changes nothing in the build. Decisions made there will become items in this group.

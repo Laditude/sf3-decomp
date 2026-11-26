@@ -1047,6 +1047,8 @@ ORIG(0x06011C28) void s1st_cd_close(void)
  * for it in the packed build); no_reorder keeps the two in this order, the pump first */
 #define CD_STALL_ORDER      __attribute__((no_reorder))
 static void s1st_load_unstall(void) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+#elif defined(PLATFORM_PC) || OPT_UNBROKEN_MUSIC || OPT_UNBROKEN_MUSIC_BATTLE
+#define CD_STALL_ORDER      __attribute__((no_reorder))   /* Unbroken Music's helpers follow the pump in its slot */
 #else
 #define CD_STALL_ORDER
 #endif
@@ -1529,6 +1531,29 @@ ORIG(0x06012724) void s1st_sound_lock(void)
 #if CFG_HAS_WALCURAY
 ORIG(0x06017EB8) s32 s1st_wq_level(s32 id);
 #endif
+/* Unbroken Music (options.h OPT_UNBROKEN_MUSIC, OPT_UNBROKEN_MUSIC_BATTLE): X007's UM_BEGIN, UM_END and UM_OVER around each
+ * combat scene; the state between them in sound RAM's area-list room (0xA404-0xA4FF: past the 0x404 bytes the start-up
+ * copies to 0xA000, below P12's bank 4 at 0xA500; zero in every saved state, read by nothing else: ENGINE_NOTES
+ * "Unbroken Music"), so the start-up's clear of 0xB000 bytes of sound RAM sets it to none */
+#define UM_ANY              (OPT(UNBROKEN_MUSIC) || OPT(UNBROKEN_MUSIC_BATTLE))
+#define UM_STATE            MEM16(0x25A0A4F0)      /* UM_NONE .. UM_THROUGH */
+#define UM_GROUP            MEM16(0x25A0A4F2)      /* SND_GROUP at UM_BEGIN (0xFFFF: none) */
+#define UM_NONE             0
+#define UM_ARMED            1                      /* a combat scene begun: its first song (or stop) holds the map's song */
+#define UM_HELD             2                      /* the map's song paused on player 0, the scene's music on player 1 */
+#define UM_LINGER           3                      /* UM_OVER: the combat song plays on (player 1) until the next music */
+#define UM_THROUGH          4                      /* the component: the scene plays no music; the map's song goes on */
+#if defined(PLATFORM_PC) || OPT_UNBROKEN_MUSIC || OPT_UNBROKEN_MUSIC_BATTLE
+static s32 um_request(s32 id) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+static s32 um_song(s32 id, s32 group, s32 song, s32 bank) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+static void um_loaded(s32 arg) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+#else
+s32 um_request(s32 id);                                /* (not built: the calls are dropped with the switches off) */
+s32 um_song(s32 id, s32 group, s32 song, s32 bank);
+void um_loaded(s32 arg);
+#endif
+#define UM_GO_ON            0xFF                   /* um_loaded's argument's top byte: the map's song goes on (else the id
+                                                    * started on player 1); 0 in every load the original queues */
 #define SMPC_IREG(i)        MEM8(0x20100001 + (i) * 2)
 #define SMPC_COMREG         MEM8(0x2010001F)
 #define SMPC_SF             MEM8(0x20100063)
@@ -1592,6 +1617,10 @@ ORIG(0x060127B0) s32 s1st_cd_track(s32 t, s32 rep)
  * 1 when it was asked for in mode 2; held again while a jingle plays */
 ORIG(0x06012814) void s1st_song_start(s32 arg)
 {
+    if (UM_ANY && (u32)arg >> 24) {             /* (Unbroken Music) um_song's and um_map_on's loads, marked in the top byte */
+        um_loaded(arg);
+        return;
+    }
     if (SND_SONG_MODE == 2) {
         snd_slot_volume(0, 1, 0);
         snd_start(0, (u8)(arg / 0x10000), (u8)arg, 3);
@@ -1677,7 +1706,8 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
             n++;
         }
         if (SND_JINGLE == 1) {
-            if (SND_CUR(0) != (u32)-1) {
+            /* (Unbroken Music) a jingle in a combat scene leaves the map's song held for UM_END */
+            if (SND_CUR(0) != (u32)-1 && !(UM_ANY && UM_STATE == UM_HELD)) {
                 snd_release(0);
                 n++;
             }
@@ -1692,6 +1722,8 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
     if (SND_EW != SND_ER) {
         id = SND_EQ(SND_ER);
         if (id <= 0x1FF) {
+            if (UM_ANY && UM_STATE == UM_LINGER)
+                UM_STATE = UM_NONE;                 /* (Unbroken Music) the jingle takes player 1 from the combat song */
             snd_hold(0);
             snd_slot_volume(1, 105, 0);
             snd_start(1, 1, (u8)SND_EQ(SND_ER), 2);
@@ -1736,6 +1768,8 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
     if (SND_MW == SND_MR)
         goto out;
     id = SND_MQ(SND_MR);
+    if (UM_ANY && um_request(id))
+        id = 0xF8;                                  /* (Unbroken Music) taken: the entry done as "nothing" */
     switch (id) {
     case 0x00:
         for (i = 0; i <= 1; i++) {
@@ -1870,6 +1904,8 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
             bank = 4;
         }
 #endif
+        if (UM_ANY && um_song(id, group, song, bank))
+            break;                                  /* (Unbroken Music) a combat scene's music on player 1 */
         if (SND_OVERLAY) {
             if (group && SND_GROUP != (u32)group) {
                 SND_OVERLAY = 0;
@@ -1929,6 +1965,182 @@ static void s1st_load_unstall(void)
     }
     LOAD_FRAMES = (u16)LOAD_FRAMES;
     LOAD_STOP = 0;
+}
+#endif
+
+#if defined(PLATFORM_PC) || OPT_UNBROKEN_MUSIC || OPT_UNBROKEN_MUSIC_BATTLE
+/* (Unbroken Music, in the pump's slot after it) 1 when the id map lists ID in group G */
+static s32 um_listed(s32 id, s32 g) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+static s32 um_listed(s32 id, s32 g)
+{
+    s16 *p = (s16 *)SND_IDMAP;
+    for (;;) {
+        s32 k = *p++;
+        if (k == -1)
+            return 0;
+        for (; *p != -1; p += 2)
+            if (k == g && *p == id)
+                return 1;
+        p++;
+    }
+}
+
+/* (s1st_song_start, the callback of um_song's and um_map_on's loads; also called by them when no load is needed) ARG's top
+ * byte UM_GO_ON: the map's song goes on, from level 1 faded up to its volume as 0xF1 fades a song in (s1st_song_start),
+ * held again while a jingle plays. Otherwise ARG = id << 24 | SEQ bank << 16 | song: that song started on player 1 as
+ * s1st_song_start starts one on player 0 (priority 3, then its volume), unless player 1 was stopped or given another song
+ * meanwhile */
+static void um_loaded(s32 arg)
+{
+    u32 id = (u32)arg >> 24;
+    if (id == UM_GO_ON) {
+        snd_slot_volume(0, 1, 0);
+        snd_release(0);
+        snd_slot_volume(0, (u8)SND_VOLUME, 1);
+        if (SND_JINGLE)
+            snd_hold(0);
+        return;
+    }
+    if (SND_CUR(1) != id)
+        return;
+    snd_start(1, (u8)(arg >> 16), (u8)arg, 3);
+    snd_slot_volume(1, (u8)MEMS8(SND_VOLS + id), 0);
+}
+
+/* UM_END: player 1 stopped; the map's song (SND_CUR(0)) goes on where it was paused. When the scene's song took SEQ bank 3
+ * or tone bank 2 from it (its group, the one loaded at UM_BEGIN, or its TON), they are read back to the same addresses
+ * first, as 0xF9 reads them in the original, and it goes on from the load's callback: the paused player's place (its
+ * record and channel records, untouched while paused) points into the same bytes again */
+static void um_map_on(void) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+static void um_map_on(void)
+{
+    s32 g = (s16)UM_GROUP, t;
+    snd_stop(1);
+    SND_CUR(1) = -1;
+    if (g <= 0 || !um_listed(SND_CUR(0), g))
+        g = 0;
+    t = MEM32(SND_GROUPS + g * 8 + 4);
+    if (SND_TONE != (u32)t && t != 99) {
+        s1st_load_cb_file(MEM32(SND_TONS + t * 4), 0x25A70800, FN(0x060128B4), 0);
+        SND_TONE = t;
+    }
+    if (g && SND_GROUP != (u32)g) {
+        s1st_load_cb_file(MEM32(SND_GROUPS + g * 8), 0x25A6A800, FN(0x06012814), (u32)UM_GO_ON << 24);
+        SND_GROUP = g;
+    } else
+        um_loaded((s32)((u32)UM_GO_ON << 24));
+}
+
+/* player 1's music (a music id there, not a jingle): 0xF2 to 3/4 of its volume, 0xF3 back (faded), 0xF0 faded out */
+static void um_volume1(s32 id) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+static void um_volume1(s32 id)
+{
+    u32 c = SND_CUR(1);
+    s32 v;
+    if (c > 0xFF)
+        return;
+    v = MEMS8(SND_VOLS + c);
+    if (id == 0xF0) {
+        snd_slot_volume(1, 0, 1);
+        SND_CUR(1) = -1;
+    } else
+        snd_slot_volume(1, id == 0xF2 ? v * 3 / 4 & 0xFF : (u8)v, 1);
+}
+
+/* a music-queue entry in Unbroken Music's states, before the pump's own handling: 1 when it is taken here.
+ * UM_BEGIN arms (the component: UM_THROUGH); UM_END lets the map's song go on; UM_OVER drops it (the combat ended the
+ * battle: the combat song plays on until the next music, as the original's does). Armed or held, a stop (0x00, a monster's
+ * silent turn or X014's level-up) holds the map's song and stops player 1 only; held, 0xF0 / 0xF2 / 0xF3 work on player 1
+ * and 0xF9 is UM_END. Lingering, the next music first stops player 1. Through, the music ids and 0xF2 / 0xF3 are dropped
+ * and a stop stops player 1 only. The rest go on to the pump (a music id to um_song after its lookup) */
+static s32 um_request(s32 id)
+{
+    s32 st = UM_STATE;
+    if (id == UM_BEGIN) {
+        UM_GROUP = (u16)SND_GROUP;
+        UM_STATE = OPT(UNBROKEN_MUSIC_BATTLE) ? UM_THROUGH : UM_ARMED;
+        return 1;
+    }
+    if (id == UM_END || (id == 0xF9 && st == UM_HELD)) {
+        if (st == UM_HELD)
+            um_map_on();
+        UM_STATE = UM_NONE;
+        return 1;
+    }
+    if (id == UM_OVER) {
+        UM_STATE = UM_NONE;
+        if (st == UM_HELD) {
+            snd_stop(0);
+            SND_CUR(0) = -1;
+            UM_STATE = UM_LINGER;
+        }
+        return 1;
+    }
+    if (st == UM_NONE)
+        return 0;
+    if (id == 0xFF) {
+        UM_STATE = UM_NONE;
+        return 0;
+    }
+    if (st == UM_THROUGH) {
+        if (id == 0x00) {
+            snd_stop(1);
+            SND_CUR(1) = -1;
+            return 1;
+        }
+        return id < 0xF0 || id == 0xF2 || id == 0xF3;
+    }
+    if ((st == UM_HELD || st == UM_LINGER) && (id == 0xF0 || id == 0xF2 || id == 0xF3)) {
+        um_volume1(id);
+        return 1;
+    }
+    if (st == UM_LINGER) {
+        if (id < 0xF0 || id == 0xF7 || id == 0xF9 || id == 0x00) {
+            snd_stop(1);
+            SND_CUR(1) = -1;
+            UM_STATE = UM_NONE;
+        }
+        return 0;
+    }
+    if (id == 0x00) {
+        if (SND_CUR(0) != (u32)-1)
+            snd_hold(0);
+        snd_stop(1);
+        SND_CUR(1) = -1;
+        UM_STATE = UM_HELD;
+        return 1;
+    }
+    return 0;
+}
+
+/* a combat scene's music (armed or held; not the map's own id, which the original leaves playing): the map's song held
+ * on player 0 (the driver's pause: its sequence position kept) and this one started on player 1 at its volume; from a
+ * group that isn't loaded, its TON and SEQ read first as the pump reads them for player 0 (player 1 stopped meanwhile),
+ * and started by the load's callback. 1 when taken */
+static s32 um_song(s32 id, s32 group, s32 song, s32 bank)
+{
+    s32 tone, st = UM_STATE;
+    if ((st != UM_ARMED && st != UM_HELD) || (u32)id == SND_CUR(0))
+        return 0;
+    if (SND_CUR(0) != (u32)-1)
+        snd_hold(0);
+    UM_STATE = UM_HELD;
+    if (SND_CUR(1) == (u32)id)
+        return 1;
+    SND_CUR(1) = id;
+    tone = MEM32(SND_GROUPS + group * 8 + 4);
+    if (SND_TONE != (u32)tone && tone != 99) {
+        snd_stop(1);
+        s1st_load_cb_file(MEM32(SND_TONS + tone * 4), 0x25A70800, FN(0x060128B4), 0);
+        SND_TONE = tone;
+    }
+    if (group && SND_GROUP != (u32)group) {
+        snd_stop(1);
+        s1st_load_cb_file(MEM32(SND_GROUPS + group * 8), 0x25A6A800, FN(0x06012814), (u32)id << 24 | bank << 16 | song);
+        SND_GROUP = group;
+    } else
+        um_loaded((s32)((u32)id << 24 | bank << 16 | song));
+    return 1;
 }
 #endif
 

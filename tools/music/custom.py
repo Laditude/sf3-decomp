@@ -64,7 +64,7 @@ def main():
                 last += 1
                 js['songs'].append(dict(id=last, seq=built[0]['seq'], ton=built[0]['ton'], volume=0, filler=True))
             js['songs'].append(b); last = b['id']
-        if last > 0xEF: raise SystemExit(f'music ids past 0xEF ({last:#x})')
+        if last > 0xEC: raise SystemExit(f'music ids past 0xEC ({last:#x}): 0xED-0xEF are Unbroken Music's requests (options.h UM_OVER .. UM_END), 0xF0 up commands')
     json.dump(js, open(mj, 'w', encoding='utf-8'), indent=1)
     report.insert(0, f'{len(built)} songs from music/*.json' + (f', ids {min(b["id"] for b in built):#04x}-{max(b["id"] for b in built):#04x}' if built else ''))
     open(os.path.join(a.out, 'report_custom.txt'), 'w', encoding='utf-8').write('\n'.join(report) + '\n')
