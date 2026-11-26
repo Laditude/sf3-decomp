@@ -436,6 +436,8 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   essential - are there any other methods we can consider? I saw another widescreen project that pushed to 352x256 and has
   legible text, is it just a matter of reconsidering proportions?" So: the narrowed-font options are rejected; a 352-wide
   mode is being studied (Work/runs/agents/2026-11-26_wide352.md); C phase 2 waits.
+- **26 Nov 2026, in chat: Menu Sounds (answers round 39's follow-up).** "Menu Sounds should stay On/Off, the description will
+  be fine as a placeholder." So: Menu Sounds On/Off, help line "Adjust menu volume" as a placeholder.
 - **26 Nov 2026, in chat: Sky Tint (answers round 39's follow-up).** "Ah, yeah I guess on the tints that's a separate
   thing - time tints, so normal/night/dusk/dawk, as there's a dusk tint on S2B7 outside Anafect and night scenes, but I
   don't know how this is actually done. I don't want to waste resources on it at the moment, battle tint is fine." So:
