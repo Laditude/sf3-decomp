@@ -494,7 +494,13 @@ ORIG(0x060C6200) void pcm_cd_send_full(u32 *ctx)
 }
 
 /* the short command: the stream's id byte (+0x1B) sent until the block takes it */
+#ifdef PLATFORM_PC
+/* the original returns what its last call left in r0: the status register it just set (pcm_stop and pcm_finish
+ * use the value; the Saturn side keeps the void definition, whose bytes are the original's) */
+ORIG(0x060C644C) s32 pcm_cd_wait_ready(u32 *ctx)
+#else
 ORIG(0x060C644C) void pcm_cd_wait_ready(u32 *ctx)
+#endif
 {
     u32 s, lvl;
     s = *ctx;
@@ -506,6 +512,9 @@ ORIG(0x060C644C) void pcm_cd_wait_ready(u32 *ctx)
         pcm4_sr_set_lvl(0xF);
     }
     pcm4_sr_set_lvl(lvl);
+#ifdef PLATFORM_PC
+    return (s32)pcm4_sr_get();
+#endif
 }
 
 /* the interrupt mask level (bits 4-7 of the status register) */
