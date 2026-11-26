@@ -713,6 +713,20 @@
 #define OPT_FIRST_PERSON 0
 #endif
 
+/* 1ST 0x06009BF8 (sgl_look_at), 0x06009CC8 (sgl_cmd_origin, SGL's light) and 0x06013374 (sgl_gour_draw, the real-time
+ * gouraud's light): widescreen B (the user, 26 Nov 2026: "The Widescreen, B is acceptable but if C can be done this would
+ * be ideal."). Every camera the game builds goes through sgl_look_at (the battle map and towns X006/X005, combat X014,
+ * cutscenes and the scene libraries, the spell effects, X008, X022, X044): with this on, the camera's x is scaled by 3/4
+ * before its roll, so the 3D is drawn with 4/3 the horizontal field of view (16:9 from 4:3), stored squeezed
+ * (anamorphic) for a TV or emulator set to 16:9. The lights given to SGL and to the real-time gouraud, which the game
+ * makes through that camera, are scaled back (their x by 16/9), so models are lit as in the original. The 2D layer
+ * (windows, text, portraits, the map's unit sprites, the VDP2 backdrops) is unchanged, so it shows 4/3 as wide on a
+ * 16:9 screen (C narrows it: OPT_WIDESCREEN_2D, to come). Nothing under PLATFORM_PC (SF3PC renders wide itself):
+ * decomp/include/widescreen.h. Catalog widescreen (Tweaks, Graphics), off by default */
+#ifndef OPT_WIDESCREEN_3D
+#define OPT_WIDESCREEN_3D 0
+#endif
+
 /* X007 0x06058EB8 (x007_map_look, the free-look cursor), which calls HELPERs in the dead tails of X012's AI functions (x012_ts_head,
  * x012_ts_table, x012_ts_open, x012_ts_show, x012_ts_step, x012_ts_select; decomp/include/turn_strip.h): the Turn order strip. While
  * the free cursor is up (B in a player's turn), a window at the bottom of the screen shows this round's turn order from start to

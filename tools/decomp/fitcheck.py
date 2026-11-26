@@ -15,6 +15,7 @@ workers), in DIR/<target>/ (default Work/tmp/fitcheck); the S3 scene files, the 
   --ident  also the switches-off packed modules' hashes against the nightly's ident baseline (Work/nightly/baseline/ident.json):
            a parity break shows now, not the next night
   --parallel N   targets at a time (default 2; each compiles in SF3_BUILD_JOBS workers)
+  --with A,B     switches added to the template's defaults (a switch off by default, e.g. a Tweak, checked for room)
 """
 import os, sys, re, json, time, hashlib, argparse, subprocess, threading
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,7 +60,7 @@ def over_line(unit, why):
 
 def check_one(target, a, out, results):
     template, scen = TEMPLATES[target]
-    names = [('on', plan_switches(template))] + ([('off', [])] if a.off else [])
+    names = [('on', sorted(set(plan_switches(template)) | set(a.with_)))] + ([('off', [])] if a.off else [])
     base = os.path.join(out, target)
     os.makedirs(base, exist_ok=True)
     for mode, sw in names:
@@ -131,8 +132,10 @@ def main(argv=None):
     ap.add_argument('--ident', action='store_true')
     ap.add_argument('--out', default=os.path.join(app_paths.WORK, 'tmp', 'fitcheck'))
     ap.add_argument('--parallel', type=int, default=2)
+    ap.add_argument('--with', dest='with_', default='', help='switches added to the defaults (comma-separated)')
     a = ap.parse_args(argv)
     a.targets = [t.upper() for t in a.targets] or ['S1', 'S2', 'ALL']
+    a.with_ = [w.strip().upper() for w in a.with_.split(',') if w.strip()]
     for t in a.targets:
         if t not in TEMPLATES: ap.error(f'{t}: one of {" ".join(TEMPLATES)}')
     t0 = time.time()
@@ -155,7 +158,7 @@ def main(argv=None):
         print(f'fitcheck {name}: {"FIT" if ok else "DOES NOT FIT"}')
         for ln in lines: print('   ' + ln)
         bad |= not ok
-    print(f'fitcheck {"FAILED" if bad else "passed"} in {(time.time() - t0) / 60:.1f} min ({" ".join(a.targets)}{" +off" if a.off else ""}{" +ident" if a.ident else ""})')
+    print(f'fitcheck {"FAILED" if bad else "passed"} in {(time.time() - t0) / 60:.1f} min ({" ".join(a.targets)}{" +off" if a.off else ""}{" +ident" if a.ident else ""}{" +" + ",".join(a.with_) if a.with_ else ""})')
     return 1 if bad else 0
 
 

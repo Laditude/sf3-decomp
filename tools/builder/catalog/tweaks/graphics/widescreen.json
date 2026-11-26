@@ -1,8 +1,26 @@
 {
   "format": 2,
   "id": "widescreen",
-  "status": "planned",
+  "kind": "mod",
+  "status": "available",
   "order": 10,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "WIDESCREEN_3D"
+  },
+  "x-type": "Graphics",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "WIDESCREEN_3D"
+  ],
   "settings": [
     {
       "id": "shape",
@@ -14,5 +32,6 @@
         }
       ]
     }
-  ]
+  ],
+  "x-decided": "26 Nov 2026 (the user, chat, after the mock-ups Work/reports/widescreen_mockups_2026-11-26/): \"The Widescreen, B is acceptable but if C can be done this would be ideal.\" and for C: \"Narrowed widows should be shrunk towards the centre\" (DECISIONS 26 Nov). The plan (study Work/runs/agents/2026-11-26_widescreen_c.md): B first (the 3D wider, the 2D as the original, stretched by the TV), then C in two phases (the 2D narrowed about the centre). A Tweak: off by default."
 }
