@@ -880,6 +880,31 @@
 #define OPT_TURN_ORDER_STRIP 0
 #endif
 
+/* X026 0x06078348 (x026_lists), Sort HQ by Level, a VALUED switch: 0 off, else the order the build gives by default, 1 the
+ * highest level first, 2 the lowest first. The HQ's party screen lists its party (12 cells) and its reserve (9 cells) in
+ * the order of the lists X002 export 20 gives, the character id order; with the switch both lists are put in level order
+ * (the effective level X002's force fit uses: the record's level, +10 above class 31, +30 above class 71; equal levels in
+ * id order). The order in effect is read at run time (config_page.h CFG_SORT: game state +0xF7's high nibble, the options
+ * page 3's row, stored + 1; 0 there is this default). The user, 26 Nov 2026 (round 41, R6): "add a new QoL, 'Sort HQ by
+ * Level' which applies the highest>lowest level order or the lowest to highest. If this choice can be added as an ingame
+ * switch when the mod is enabled, that's ideal". Catalog sort-hq-by-level (Quality of life) */
+#ifndef OPT_SORT_HQ_BY_LEVEL
+#define OPT_SORT_HQ_BY_LEVEL 0
+#endif
+
+/* X039 x039_ts_marks / x039_ts_anim, X007 x007_map_look: Turn strip animations. The turn order strip's selection box is
+ * pulsed as X003's box cursor (the transfer select icon of the HQ's party screen, x003_cursors: an 11-frame cycle through
+ * the table 0x0603B5D8) and the corner arrows on the turn unit's cell flash at the rate of the arrows round a unit's
+ * tile on the map. Needs TURN_ORDER_STRIP. The user, 26 Nov 2026 (round 41, R11). Catalog turn-strip-animations
+ * (Quality of life) */
+#ifndef OPT_TURN_STRIP_ANIM
+#define OPT_TURN_STRIP_ANIM 0
+#endif
+#if OPT_TURN_STRIP_ANIM && !OPT_TURN_ORDER_STRIP
+#undef OPT_TURN_STRIP_ANIM       /* nothing to animate without the strip */
+#define OPT_TURN_STRIP_ANIM 0
+#endif
+
 /* X007 0x06058EB8 (x007_map_look), X006 0x060463B8 (x006_request_refresh), 0x06046E84 (x006_stream_init), 0x06046920
  * (x006_map_colours), 0x0604796C (x006_view_attrs), and five HELPERs in dead tails of X012's slots (x012_spell_ring 0x06077790,
  * x012_ring_mark 0x06078660, x012_ring_colours 0x06078A70, x012_ring_shade 0x060793B0, x012_ring_counts 0x06079848;

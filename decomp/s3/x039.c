@@ -481,15 +481,34 @@ ORIG(0x060C2F2C) s32 sg_prep(s32 op, u8 *buf, u8 *name)
 HELPER(0x060C6320)
 ORIG(0x060C6320) void x039_ts_marks(TS *t, s32 f)
 {
-    s32 k, x, y;
+    s32 k, x, y, d = 0, on = 1;
+#if OPT_TURN_STRIP_ANIM
+    {
+        /* TURN_STRIP_ANIM: the two phases step by the frames since the last call (1ST's frame count, no division: the SH-2 has none).
+         * The box pulses as X003's cursor does (x003_cursors, the transfer select icon of the party screen: an 11-frame cycle, its
+         * size d = the table 0x0603B5D8's entry - 9 over the cycle: -1, 0, 1, 2, 2, 1, 1, 0, 0, 0, 0 pixels); the corner arrows are
+         * drawn 16 frames and left out 4 (the arrows round a unit's tile on the map: a 20-frame cycle, measured) */
+        u32 now = MEM32(0x060214CC), n = now - t->at;
+        t->at = now;
+        if (n > 40)
+            n = 0;
+        while (n--) {
+            t->pa = t->pa >= 10 ? 0 : t->pa + 1;
+            t->pb = t->pb >= 19 ? 0 : t->pb + 1;
+        }
+        k = t->pa;
+        d = k < 4 ? k - 1 : k < 7 ? (k == 4 ? 2 : 1) : 0;
+        on = t->pb < 16;
+    }
+#endif
     x = (307 - 23 * t->n) / 2 + 9 - 23 * f;        /* the screen column of place 0's cell */
-    y = (u32)(t->cur - f) < (u32)t->n ? TS_TOP : TS_HIDE;
+    y = on && (u32)(t->cur - f) < (u32)t->n ? TS_TOP : TS_HIDE;
     ts_quad(t->el[TS_ARROWS], x + 23 * t->cur - 4, y - 4, x + 23 * t->cur + 21, y + 20);
     y = t->sel != t->cur && (u32)(t->sel - f) < (u32)t->n ? TS_TOP : TS_HIDE;
     x += 23 * t->sel;
     for (k = 0; k < 3; k++)                        /* x003_box (x - 1, y - 1, x + 18, y + 17): the shade, then the lines */
-        ts_quad(t->el[k ? TS_LINES - 1 + k : TS_SHADE], x - 1 - (k == 1), y - 1 - (k == 2), x + 18 + (k == 1),
-                y + 17 + (k == 2));
+        ts_quad(t->el[k ? TS_LINES - 1 + k : TS_SHADE], x - 1 - d - (k == 1), y - 1 - d - (k == 2), x + 18 + d + (k == 1),
+                y + 17 + d + (k == 2));
 }
 
 /* the strip shown (opened when it isn't) and scrolled to keep the selected place, else the turn unit's, in the fourth

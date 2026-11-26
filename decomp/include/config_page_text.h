@@ -32,6 +32,7 @@
 #define CFGT_WALCURAY "Walcuray Volume\0" "Walcuray's Hum Volume\0" "0%\0" "25%\0" "50%\0" "75%\0" "100%\0"
 #define CFGT_TINTS "Battle Tints\0" "Premium Disc Battle Tints\0" "Off\0" "On\0"
 #define CFGT_FRIEND "Friend Points\0" "Friendship Points Place\0" "List\0" "Level\0" "Off\0"
+#define CFGT_SORT "HQ Level Sort\0" "HQ list order by level.\0" "Highest\0" "Lowest\0"
 #define CFGT_SPEED_INSTANT "Instant\0"
 #define CFGT_SOUND_MUTE "Mute\0"
 

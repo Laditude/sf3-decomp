@@ -176,6 +176,10 @@ game.options.smart.help	Targets weakest unit.
 game.options.smart.label	Smart Target
 game.options.smart.value.0	Off
 game.options.smart.value.1	On
+game.options.sort.help	HQ list order by level.
+game.options.sort.label	HQ Level Sort
+game.options.sort.value.0	Highest
+game.options.sort.value.1	Lowest
 game.options.sound.help	Selects or mutes sound channel.
 game.options.sound.label	Sound Channel
 game.options.sound.value.0	Mono
@@ -987,6 +991,13 @@ item.snow-freeze.changes	A non-flying unit on a snow-textured cell gets frozen f
 item.snow-freeze.description	A non-flying unit standing on a snow cell gets frozen feet (it cannot move on its next turn; the game's own state, the one Ice Prison gives, wearing off as that one does) when Freeze, or any other ice damage spell, or an ice special attack hits it. There is no chance roll: the hit freezes. The game's own message, "'s feet are frozen in place!", is shown.\n\nSnow cells are battle-map cells whose ground texture is snow or ice: in Scenario 3 Outside Bowlet Cabin (including its pale-blue ice patches), Bowlet Mountain Pass, Remotest Gate, Bulzome Temple Shrines and the Frozen Sea (its teal ice and ice blocks). Only the ground texture counts: Changing Weather's snow does not widen it, and no map of Scenario 1, Scenario 2 or the Premium Disc has snow. The list of textures is data/snow_textures.csv.\n\nIce damage spells are those of the ice element (Freeze at every level, Blizzard, Blizzard Breath, Wendigo, Proserpina and the two Bubble Breaths); Ice Prison already freezes every target and is unchanged. Ice specials are the fixed-damage specials of the ice element; those that already freeze (Cold, Ice Breaker, Flash Gazer, Midas Strike, Stone Circle) do so on any ground and are unchanged. A target that is already frozen, is knocked out by the hit, or is a flier (movement types 5 and 6) is left alone. No other status is touched.\n\nA tweak: off by default. Analysis: Work/analysis/weather_and_snow.md.
 item.snow-freeze.name	Snow Freeze
 item.snow-freeze.summary	A non-flying unit standing on snow gets frozen feet when an ice attack hits it.
+item.sort-hq-by-level.description	On the HQ's party screen, the party and the reserve are listed in level order instead of character order: highest level first or lowest level first (the Order option, and a row on the game's third options page to change it in play). A promoted character counts as the game's own refill counts it, so a second-class character ranks above a first-class one of the same level. Equal levels stay in character order.
+item.sort-hq-by-level.name	Sort HQ by Level
+item.sort-hq-by-level.setting.order.choice.highest	Highest level first
+item.sort-hq-by-level.setting.order.choice.lowest	Lowest level first
+item.sort-hq-by-level.setting.order.help	The order the HQ lists start in; the options menu changes it in play.
+item.sort-hq-by-level.setting.order.label	Order
+item.sort-hq-by-level.summary	Lists the HQ party screen's party and reserve by level.
 item.special-randomizer.description	Randomizes the allocation of special attacks. There are Limited and Unlimited versions; the Unlimited version has some visual bugs.
 item.special-randomizer.name	Special Randomizer
 item.special-randomizer.setting.version.choice.limited	Limited
@@ -1193,6 +1204,9 @@ item.translation.summary	English text and the engine changes it needs.
 item.turn-order-strip.description	In battle, pressing B (free-cursor mode) shows a strip along the bottom of the screen: the head and shoulders of every unit in this round's turn order, from start to finish. It scrolls along with whose turn it is.
 item.turn-order-strip.name	Turn order strip
 item.turn-order-strip.summary	Shows who acts next in battle.
+item.turn-strip-animations.description	In the turn order strip, the square round a selected unit pulses as the select icon on the HQ's party screen does, and the four corners on the unit whose turn it is flash at the same rate as the corners round its tile on the map. Needs the Turn order strip.
+item.turn-strip-animations.name	Turn strip animations
+item.turn-strip-animations.summary	Animates the turn order strip's selection box and the active unit's corners.
 item.turnbased-combat.description	The allied force, the opponent force and the neutral forces each take their turn in one block.
 item.turnbased-combat.name	Turnbased Combat
 item.turnbased-combat.summary	The allied force, the opponent force and the neutral forces each take their turn in one block.
