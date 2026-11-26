@@ -842,7 +842,7 @@ LIB(X1BTL312, 0x06061944) void sc_water_scroll(s32 unused, s32 t)
     w[33] = 0xC00;
     w[34] = 3;
     w[35] = 1;
-    __asm__ volatile("stc sr,%0" : "=r"(sr) : : "memory");
+    SF3_SR_GET_MEM(sr);
     SF3_SR_SET(sr & 0xFFFFFF0F);
 }
 

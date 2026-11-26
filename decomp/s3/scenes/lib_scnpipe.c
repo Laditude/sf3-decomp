@@ -3612,7 +3612,7 @@ LIB(X1BTL306, 0x060624F4) void sc_btl306_060624F4(s32 unused, s32 t)
   *(u32 *)((u32)((u32)&scs_btl306_06066AC8 + 0x84)) = 0x480;
   *(u32 *)((u32)((u32)&scs_btl306_06066AC8 + 0x88)) = 3;
   *(u32 *)((u32)((u32)&scs_btl306_06066AC8 + 0x8C)) = 1;
-  __asm__ volatile("stc sr,%0" : "=r"(sr) : : "memory");
+  SF3_SR_GET_MEM(sr);
   SF3_SR_SET(sr & 0xFFFFFF0F);
 }
 
@@ -3663,7 +3663,7 @@ LIB(X1BTL306, 0x06062608) void sc_btl306_06062608(s32 unused, s32 t)
   *(u32 *)((u32)((u32)&scs_btl306_06066B94)) = 0x240;
   *(u32 *)((u32)((u32)&scs_btl306_06066B98)) = 3;
   *(u32 *)((u32)((u32)&scs_btl306_06066B9C)) = 1;
-  __asm__ volatile("stc sr,%0" : "=r"(sr) : : "memory");
+  SF3_SR_GET_MEM(sr);
   SF3_SR_SET(sr & 0xFFFFFF0F);
 }
 

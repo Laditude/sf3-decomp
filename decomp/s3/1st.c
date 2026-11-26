@@ -610,7 +610,7 @@ ORIG(0x06011188) void s1st_slave_sr(void)
     u32 sr;
     SF3_SR_GET(sr);
     sr &= 0xF0;
-    __asm__ volatile("ldc %0,sr" : : "r"(sr));
+    SF3_SR_SET_PLAIN(sr);
 }
 
 /* SGL's work byte 0x060FFC13 */
