@@ -22,5 +22,5 @@
     "translation_patcher_item": "Sc3 Unpromoted Music Fix",
     "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   },
-  "x-built": "15 Nov 2026: engine switch FIX_UNPROMOTED_MUSIC (decomp/include/options.h), X007 0x06056698 (x007_unit_sound): the party table gives tiers 0 and 1 the same track; with the switch tier 0 plays S2's unpromoted track (0x01, 0x01, 0x03 for the force nibbles 0-2; Julian's force has none). A table edit that already separates the tiers is left alone. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base."
+  "x-built": "15 Nov 2026: engine switch FIX_UNPROMOTED_MUSIC (decomp/include/options.h), X007 0x06056698 (x007_unit_sound): the party table gives tiers 0 and 1 the same track; with the switch tier 0 plays S2's unpromoted track (0x01, 0x01, 0x03 for the force nibbles 0-2; Julian's force has none). A table edit that already separates the tiers is left alone. Scenarios 1, 2 and the Premium Disc run on Scenario 3's engine, so the one fix serves all four. In the Definitive preset; off in Base. 25 Nov 2026 (P12): the two songs are STAFF.SEQ #0 / #1, not resident on S3's sound layout, so with the switch 1ST keeps them resident (SEQ bank 4, sound RAM 0xA500; decomp/s3/1st.c UNPROM_*): no CD read per combat."
 }
