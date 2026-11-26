@@ -830,11 +830,12 @@ ORIG(0x0605FB80) void fall_ae_cut(void)
         s1st_wait_frames(1);                                                                                        \
         b8_camrig_release();                                                                                        \
     } while (0)
-/* eye and target glide to their places over n frames */
+/* eye and target glide to their places over n frames (n the fifth argument, pushed as the original does: 40 in the
+ * four cannon shots, 60, 30 and 30; 26 Nov 2026: the macro dropped it and X022 69 read a stale stack word as the frames) */
 #define RIG_MOVE(ex, ey, ez, tx, ty, tz, n)                                                                         \
     do {                                                                                                            \
-        x022_obj_move_frames(B8_CAM_EYE, ex, ey, ez);                                                            \
-        x022_obj_move_frames(B8_CAM_AT, tx, ty, tz);                                                             \
+        x022_obj_move_frames(B8_CAM_EYE, ex, ey, ez, n);                                                         \
+        x022_obj_move_frames(B8_CAM_AT, tx, ty, tz, n);                                                          \
         x022_obj_wait_move(B8_CAM_AT);                                                                              \
     } while (0)
 /* the cannon's shot: the rig on the gate or the wall, the blast, the lines (7 and 31; 0x80 says the face line) */
