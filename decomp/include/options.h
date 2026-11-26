@@ -1081,8 +1081,8 @@
  * limit returned, nothing moved), export 23 (x002_force_join 0x0602A6D0: a joiner goes to the reserve at the limit) and
  * export 24 (x002_reserve_leave 0x0602A730). Over the limit the lowest effective levels go to the reserve, never the
  * leader (game state +0x100) or Gracia (31); under it the reserve's highest levels come in (x002_force_fit, R3, R4, R5).
- * X012 x012_battle_deploy (0x06074BF8) fits the controlled force (+0x102) to its table's usable slots before deploying,
- * so the level rule holds when the HQ wasn't visited (on the PD it only trims: Battle Mode's picker may choose fewer). S3's X026 (the HQ's Reserves screen) scrolls the reserve a row of
+ * X012 x012_battle_deploy (0x06074BF8) brings a controlled force (+0x102) over its table's usable slots down to them by
+ * that rule before deploying, so the level rule holds when the HQ wasn't visited (never fills: the HQ does, as now). S3's X026 (the HQ's Reserves screen) scrolls the reserve a row of
  * three at a time (R11 B): x026_cursor_move past the bottom / top row, arrows on the reserve window, the whole reserve
  * listed in SORT_TMP (the depot's merge buffer). The PD's X026 (Battle Mode) opens with the force fitted the same way
  * (its chosen members kept, the rest filled by level, R10 B). Order stays the id order (R6). Catalog

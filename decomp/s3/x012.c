@@ -3225,11 +3225,11 @@ ORIG(0x06074BF8) s32 x012_battle_deploy(void)
         rec[0xAF] = 0xFF;
     }
     /* OPT_RESERVES_ALWAYS (the user, round 41, R3: "If the force is over the limit, characters are kept in party based on
-     * highest level"; R4: "Fill automatically as the HQ does now"): the controlled force (+0x102) is brought to its table's
-     * usable force slots (code -1, x not -1: those x012_deploy_members fills) by X002's level rule first (the lowest
-     * effective levels to the reserve, never the leader or Gracia; the reserve's highest levels into empty places), so the
-     * deployment's id order benches nobody and a joiner the last battle's limit sent to the reserve comes in. The PD's
-     * Battle Mode only loses its surplus: its picker's choice of fewer stands */
+     * highest level"): a controlled force (+0x102) over its table's usable force slots (code -1, x not -1: those
+     * x012_deploy_members fills) is brought down to them first by X002's level rule (the lowest effective levels to the
+     * reserve, never the leader or Gracia) instead of the deployment's id order. Never filled up here: the HQ fills, as
+     * it does now (R4), and scenes trim on purpose before some battles (S1's X1BTL125, battle 25: X002 export 26 with
+     * 11), which a fill would undo; the PD's Battle Mode may also go with fewer */
     if (OPT(RESERVES_ALWAYS)) {
         s32 grp = GS[0x102], e, n = 0;
         u8 *t = grp >= 1 && grp <= 4 ? x012_table(grp) : 0, *sl;
@@ -3238,8 +3238,7 @@ ORIG(0x06074BF8) s32 x012_battle_deploy(void)
                 sl = t + e * 52 + 10;
                 if (*(s16 *)sl == -1 && *(s16 *)(sl + 2) != -1) n++;
             }
-            if (n > 0 && (!(OPT_SCENARIO_BANKS && BANK_ACTIVE == BANK_PD) || x002_members_stub(1, 0) > n))
-                x002_force_fit_stub(0x100 + n);
+            if (n > 0 && x002_members_stub(1, 0) > n) x002_force_fit_stub(0x100 + n);
         }
     }
     for (g = 0, bit = 1; g <= 3; g++, bit <<= 1) {
