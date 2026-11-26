@@ -442,3 +442,7 @@ side up to Medion's "...I think we have much in common...", Medion's side from S
 The other 38 switches are the 25 Nov table's 8-45 unchanged (compared field by field). The ticking plays on S2's
 return, as the time that passed while Synbios fought; the user's row "before screen darkens and ticking sound effect
 plays" puts the cut at the darkening.
+
+Real-play proof of the replay's final code (`5fd5db8b`, job s2p_run3, 200,000 frames): switches 1-11 of 47, every check ok;
+the other halves show after **246 unseen frames** (S1_MEETING, resumes at 0x9DF; run2: 1,102) and **92** (S2_GENERALS,
+0x9A1; run2: 756). The bank switch's own load before each cut-in (about 430-500 frames black) is phase 1's.
