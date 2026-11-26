@@ -51,6 +51,8 @@
 #define x002_nibble         CALLF(0x0602A0FC, u32, (u32))          /* export 21: a 4-bit field (a character's force at
                                                                       4 x id: its group, bit 3 the reserve) */
 #define x002_nibble_set     CALLF(0x0602A108, s32, (u32, u32))     /* export 22: that field set */
+#define x002_force_fit      CALLF(0x0602A138, s32, (s32))          /* export 26: the active force brought to n (12: the
+                                                                      next battle's limit with OPT_RESERVES_ALWAYS) */
 #define x002_class_tier     CALLF(0x0602A1BC, s32, (s32))          /* export 37: 2 above class 71, 1 above 31 */
 #define GS                  ((u8 *)MEM32(0x0602A054))              /* the game state: +12 the gold, +0x104.. the button
                                                                       masks */
@@ -264,6 +266,14 @@ ORIG(0x06078224) void x026_setup(void)
     s1st_E59C(-5, 19);
     x026_roster();
     x026_grid_build();
+    if (OPT(RESERVES_ALWAYS)) {                 /* the chosen ones (x026_roster) after the hero, in id order */
+        j = 1;
+        for (i = 1; i <= 59; i++)
+            if (FACE_FLAG(FACE(i)) == 1 && j <= 11) {
+                GRID[(j >> 2) * 7 + (j & 3)] = i;
+                j++;
+            }
+    }
     s1st_load_file(PDV(0xCC, 0xA9), FACE_FILE);         /* FACE32D.DAT */
     src = (s32 *)FACE_FILE;
     for (i = 0; i <= 59; i++)
@@ -274,7 +284,10 @@ ORIG(0x06078224) void x026_setup(void)
 }
 
 /* the roster: the hero chosen; every other character with a force nibble put in the reserve (9) and on a page (9
- * a page: each page's first and last), the rest marked out of the force */
+ * a page: each page's first and last), the rest marked out of the force. OPT_RESERVES_ALWAYS (the user, round 41, R10 B:
+ * the picker takes the new reserve/limit logic): the force kept as it is (group 1, active or reserve), the hero active,
+ * then fitted to the next battle's limit by X002 (12 on the PD: the lowest levels to the reserve, the highest brought in,
+ * the leader kept), and its active members chosen */
 ORIG(0x060782FC) void x026_roster(void)
 {
     s32 id, k;
@@ -289,7 +302,8 @@ ORIG(0x060782FC) void x026_roster(void)
     for (id = 1; id <= 59; id++) {
         f = FACE(id);
         if (x002_nibble(id * 4)) {
-            x002_nibble_set(id * 4, 9);
+            if (OPT(RESERVES_ALWAYS)) x002_nibble_set(id * 4, (x002_nibble(id * 4) & 8) | 1);
+            else x002_nibble_set(id * 4, 9);
             FACE_FLAG(f) = 0;
             FACE_PAGE(f) = PAGE;
             if (PAGE0_N <= 8) PAGE0_N++;
@@ -306,6 +320,17 @@ ORIG(0x060782FC) void x026_roster(void)
     }
     if (k > 0) PAGES++;
     PAGE = 0;
+    if (OPT(RESERVES_ALWAYS)) {
+        x002_nibble_set(0, 1);
+        x002_force_fit(12);
+        for (id = 1; id <= 59; id++) {
+            f = FACE(id);
+            if (FACE_FLAG(f) == 0 && !(x002_nibble(id * 4) & 8)) {
+                FACE_FLAG(f) = 1;
+                CHOSEN_N++;
+            }
+        }
+    }
 }
 
 /* the grid: the chosen cells empty but the hero's (0, 0); the roster cells the force's first 9 */
@@ -429,7 +454,8 @@ ORIG(0x06078820) void x026_faces_load(s32 mode)
     }
     for (id = 1; id <= 59; id++) {
         f = FACE(id);
-        if (FACE_PAGE(f) == PAGE && FACE_FLAG(f) == 0 && FACE_HANDLE(f) == -1) {
+        if (((FACE_PAGE(f) == PAGE && FACE_FLAG(f) == 0) || (OPT(RESERVES_ALWAYS) && FACE_FLAG(f) == 1)) &&
+            FACE_HANDLE(f) == -1) {
             off = FACE_OFFS + id * 4 + (s8)x002_class_tier(id);
             if (*off > 0) {
                 FACE_HANDLE(f) = s1st_handle_alloc();

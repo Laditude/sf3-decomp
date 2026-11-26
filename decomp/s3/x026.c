@@ -184,6 +184,12 @@
 #define ACTIVE_N            MEMS32(0x0607F1FC)
 #define ITEMS7              ((s32 *)0x0607F350)     /* the items panel's item words (6 and 0) */
 #define SORT_TMP            ((s16 *)0x0607F370)     /* x026_sort's merge buffer */
+/* OPT_RESERVES_ALWAYS (R11 B: the reserve scrolls): the whole reserve (X002 export 20 mode 2, -1 ended) in the depot's merge
+ * buffer (312 bytes; the depot and the party screen are never open together), the window showing RESERVE = three of its
+ * rows from RES_TOP */
+#define RES_ALL             SORT_TMP                /* up to 143 ids and the -1 */
+#define RES_ALLN            MEMS32(0x0607F490)      /* how many */
+#define RES_TOP             MEMS32(0x0607F494)      /* the window's first row (3 a row) */
 #define DEPOT_MSG           MEMS32(0x0607F4A8)      /* the scene's first depot line */
 #define MEMBER_IDS          ((s16 *)0x0607F580)     /* the members listed */
 #define MEMBER_N            MEMS16(0x0607F61C)
@@ -258,9 +264,99 @@ ORIG(0x0607D49C) s32 x026_icon_make(u32 win, s32 *rec, u32 img, s32 mode, s32 sc
 ORIG(0x0607D584) s32 x026_icon_redo(s32 *rec, u32 img, s32 scale);
 
 
-/* an error left on the debug screen (nothing refers to it) */
-ORIG(0x06078038) void x026_cno_err(void)
+/* OPT_RESERVES_ALWAYS: the reserve's window: three rows of RES_ALL from RES_TOP into RESERVE */
+static inline __attribute__((always_inline)) void res_slice(void)
 {
+    s32 i, k = RES_TOP * 3, n = RES_ALLN - k;
+
+    if (n > 9) n = 9;
+    for (i = 0; i < n; i++) RESERVE[i] = RES_ALL[k + i];
+    RESERVE[i] = -1;
+    RESERVE_N = n;
+}
+
+/* OPT_RESERVES_ALWAYS: the reserve window's arrows (the PD's Battle Mode's places on the same window, its x026_arrows): up
+ * while rows are above the window, down while rows are below it */
+static inline __attribute__((always_inline)) void res_arrows(void)
+{
+    if (RES_TOP > 0) {
+        if (!ARROW_UP) {
+            ARROW_UP = x003_export32(WIN_RESERVE, 1, 0xC000, 0, 0);
+            x003_export33(ARROW_UP, 60, -42, 0);
+        }
+    } else if (ARROW_UP) {
+        x003_export34(ARROW_UP);
+        ARROW_UP = 0;
+    }
+    if ((RES_TOP + 3) * 3 < RES_ALLN) {
+        if (!ARROW_DN) {
+            ARROW_DN = x003_export32(WIN_RESERVE, 1, 0x4000, 0, 0);
+            x003_export33(ARROW_DN, 60, 42, 0);
+        }
+    } else if (ARROW_DN) {
+        x003_export34(ARROW_DN);
+        ARROW_DN = 0;
+    }
+}
+
+/* OPT_RESERVES_ALWAYS: the faces' and icons' handles of a list's members freed (x026_close's, the icons of a member
+ * without a face too: x026_icons_load makes them for every member) */
+static inline __attribute__((always_inline)) void res_free(const s16 *list, s32 n)
+{
+    s32 i, id;
+    s16 k;
+    u8 *f;
+
+    for (i = 0; i < n; i++) {
+        id = list[i];
+        for (k = 0; FACE_ID(FACES + k * 76) != id; k++);
+        f = FACES + k * 76;
+        if (FACE_OFFS[id * 4 + x002_class_tier(id)] > 0) s1st_text_free(FACE_HANDLE(f));
+        s1st_text_free(*(s32 *)(f + 20));
+        s1st_text_free(*(s32 *)(f + 24));
+        s1st_text_free(*(s32 *)(f + 44));
+        s1st_text_free(*(s32 *)(f + 48));
+        s1st_text_free(*(s32 *)(f + 52));
+        s1st_text_free(*(s32 *)(f + 56));
+    }
+}
+
+/* an error left on the debug screen (nothing refers to it). OPT_RESERVES_ALWAYS: this slot holds the reserve's scroll
+ * instead (x026_cursor_move): the window moved by dir rows, every face and icon freed and made again (the party from its
+ * cells, in their order; the reserve's three rows from RES_ALL), the cells drawn, the arrows. dir RES_CLOSE: the screen
+ * closed (x026_close's work, the arrows removed first and every member's icons freed) */
+#define RES_CLOSE           0x7FFF
+ORIG(0x06078038) void x026_cno_err(s32 dir)
+{
+    if (OPT(RESERVES_ALWAYS)) {
+        s32 i;
+
+        if (dir == RES_CLOSE) {
+            x003_export34(CURSOR);
+            if (ARROW_UP) x003_export34(ARROW_UP);
+            if (ARROW_DN) x003_export34(ARROW_DN);
+            ARROW_UP = 0;
+            ARROW_DN = 0;
+            x003_window_close_se(WIN_ACTIVE);
+            x003_window_close_se(WIN_RESERVE);
+            x003_window_close_se(WIN_INFO);
+        } else
+            RES_TOP += dir;
+        res_free(ACTIVE, ACTIVE_N);
+        res_free(RESERVE, RESERVE_N);
+        s1st_text_free(DOT_HANDLE0);
+        if (dir == RES_CLOSE) return;
+        for (i = 0; i < 12 && GRID[(i >> 2) * 7 + (i & 3)] != -1; i++) ACTIVE[i] = GRID[(i >> 2) * 7 + (i & 3)];
+        ACTIVE[i] = -1;
+        ACTIVE_N = i;
+        res_slice();
+        x026_grid_build();
+        x026_icons_load();
+        x026_faces_load();
+        x026_cells_draw();
+        res_arrows();
+        return;
+    }
     s1st_debug_value(DEBUG_VALUE, 10, 1);
     s1st_debug_print(S_CNO_ERR, 1, 1);
     ERR_FLAG = 0;
@@ -352,10 +448,19 @@ ORIG(0x0607824C) void x026_setup(void)
     x026_faces_load();
 }
 
-/* the party (X002 export 20 mode 1) and the reserve (mode 2) */
+/* the party (X002 export 20 mode 1) and the reserve (mode 2). OPT_RESERVES_ALWAYS: the whole reserve in RES_ALL, its
+ * first three rows in RESERVE, no arrows yet */
 ORIG(0x06078348) void x026_lists(void)
 {
     ACTIVE_N = x002_members(1, ACTIVE);
+    if (OPT(RESERVES_ALWAYS)) {
+        RES_ALLN = x002_members(2, RES_ALL);
+        RES_TOP = 0;
+        ARROW_UP = 0;
+        ARROW_DN = 0;
+        res_slice();
+        return;
+    }
     RESERVE_N = x002_members(2, RESERVE);
     if (OPT(SORT_HQ_BY_LEVEL)) {
         /* Sort HQ by Level: each list in level order (X002's effective level, as its force fit counts: +10 above class 31, +30
@@ -634,6 +739,7 @@ ORIG(0x06079160) void x026_cursor_init(void)
     xy = CELL_XY + CUR_ROW * 14 + CUR_COL * 2;
     x003_export33(CURSOR, xy[0], xy[1], CUR_Z);
     x026_info_draw(GRID[CUR_ROW * 7 + CUR_COL]);
+    if (OPT(RESERVES_ALWAYS)) res_arrows();
 }
 
 /* a cursor put on the current cell (with the move sound) and the member's window for it */
@@ -696,6 +802,11 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
             CUR_LIST = CUR_COL > 3 ? 2 : 1;
             break;
         case 2:
+            if (OPT(RESERVES_ALWAYS) && CUR_LIST == 2 && CUR_ROW == 0 && RES_TOP > 0) {
+                x026_cno_err(-1);             /* the reserve scrolls up a row */
+                cur_place(CURSOR);
+                break;
+            }
             if (--CUR_ROW < 0) {
                 CUR_ROW = 0;
                 break;
@@ -703,6 +814,12 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
             cur_place(CURSOR);
             break;
         case 3:
+            if (OPT(RESERVES_ALWAYS) && CUR_LIST == 2 && CUR_ROW == 2 && (RES_TOP + 3) * 3 < RES_ALLN) {
+                x026_cno_err(1);              /* down a row; off an empty cell of the new row to its last member */
+                while (GRID[2 * 7 + CUR_COL] == -1) CUR_COL--;
+                cur_place(CURSOR);
+                break;
+            }
             old = CUR_ROW;
             CUR_ROW = old + 1;
             if (CUR_ROW > 2) {
@@ -740,6 +857,11 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
         cur_place(CURSOR2);
         break;
     case 2:
+        if (OPT(RESERVES_ALWAYS) && CUR_LIST == 2 && CUR_ROW == 0 && RES_TOP > 0) {
+            x026_cno_err(-1);
+            cur_place(CURSOR2);
+            break;
+        }
         if (--CUR_ROW < 0) {
             CUR_ROW = 0;
             return;
@@ -747,6 +869,12 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
         cur_place(CURSOR2);
         break;
     case 3:
+        if (OPT(RESERVES_ALWAYS) && CUR_LIST == 2 && CUR_ROW == 2 && (RES_TOP + 3) * 3 < RES_ALLN) {
+            x026_cno_err(1);
+            while (GRID[2 * 7 + CUR_COL] == -1) CUR_COL--;
+            cur_place(CURSOR2);
+            break;
+        }
         old = CUR_ROW;
         CUR_ROW = old + 1;
         if (GRID[CUR_ROW * 7 + CUR_COL] == -1 || CUR_ROW > 2) {
@@ -936,6 +1064,7 @@ ORIG(0x06079F20) s32 x026_confirm(s32 key)
     t = GRID[*rr * 7 + *rc];
     GRID[*rr * 7 + *rc] = GRID[*pr * 7 + *pc];
     GRID[*pr * 7 + *pc] = t;
+    if (OPT(RESERVES_ALWAYS)) RES_ALL[RES_TOP * 3 + *rr * 3 + *rc - 4] = GRID[*rr * 7 + *rc];   /* the benched one in its place */
     *(s16 *)(CURSOR + 16) = CUR_SIZE(4);
     *(s16 *)(CURSOR + 18) = CUR_SIZE(4);
     *(s16 *)(CURSOR2 + 16) = CUR_SIZE(4);
@@ -974,6 +1103,10 @@ ORIG(0x0607A418) void x026_close(void)
     s16 k;
     u8 *f;
 
+    if (OPT(RESERVES_ALWAYS)) {             /* the arrows too, and every member's icons (x026_cno_err's close) */
+        x026_cno_err(RES_CLOSE);
+        return;
+    }
     x003_export34(CURSOR);
     x003_window_close_se(WIN_ACTIVE);
     x003_window_close_se(WIN_RESERVE);

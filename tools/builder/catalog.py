@@ -58,7 +58,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
           'keeps_fields', 'component_of', 'default_off', 'guest_characters',
-          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice'}
+          'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice', 'with_extension'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
 # (23 Nov 2026, the Storage Extension, save stage h; the user: "Certain mods which affect those 'removed' areas of character
@@ -341,6 +341,11 @@ def load():
                     problems.append(f'{m["_file"]}: {key} names {x}, a template')
                 elif key == 'needs_extensions' and not items[x]['extension']:
                     problems.append(f'{m["_file"]}: needs_extensions names {x}, which is not an Extension (it has no "auto")')
+        w = m.get('with_extension')
+        if w and (w not in items or not items[w]['extension'] or not (items[w].get('auto') or {}).get('adds')):
+            problems.append(f'{m["_file"]}: with_extension names {w}, which is not an Extension with an "adds" rule')
+        elif w and not m['framework']:
+            problems.append(f'{m["_file"]}: with_extension is for a Framework item (Core > Framework)')
     if opts is not None:                    # a switch no C tests changes nothing
         idx = option_tests()
         for m in items.values():
@@ -443,6 +448,8 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
     is_mod = m.get('kind', 'mod') == 'mod'
     if 'needs_extensions' in m and (not is_mod or not isinstance(m['needs_extensions'], list)):
         e.append('needs_extensions: the list of Extension ids it needs')
+    if 'with_extension' in m and (not is_mod or not isinstance(m['with_extension'], str)):
+        e.append('with_extension: the id of the Extension whose content turns this Framework item on')
     if 'steps' in m:
         st = m['steps']
         if (not is_mod or 'auto' not in m or not isinstance(st, list) or not st or
@@ -1071,13 +1078,26 @@ def frameworks_of(cat):
     return sorted((m for m in cat.items.values() if m.get('framework')), key=lambda m: m['_sort'])
 
 
+def extension_adders(cat, ext, on):
+    """the items of ON (ids) that add what the Extension EXT's auto rule watches (characters, items, ...): the content that
+    turns it on, as extension_reason counts it"""
+    x = cat.items.get(ext) or {}
+    what = (x.get('auto') or {}).get('adds')
+    if not what: return []
+    return [cat.items[i] for i in on if i != ext and (what in cat.items[i]['adds'] or (what == 'characters' and cat.items[i]['adds_characters'])
+                                                     or (what == 'fields' and cat.items[i]['keeps_fields']))]
+
+
 def auto_frameworks(cat, on, unavailable):
     """(23 Nov 2026, the user: "'Framework' types should follow Extensions behaviour and automatically enable if required by
     a mod, but also be available for people who are using the editors as part of the asset library") the Framework items
     (Core > Framework) the items ON need: a Framework item that an item on names in `requires` (or `needs_extensions`) is
-    turned on, and what it requires in turn, until nothing new is needed. Any Framework item can also be ticked by hand
-    (nothing needs it then). Returns ([(id, why)] turned on, [(id, why)] the template can't take); WHY as extension_reason
-    gives it: (a sentence, the reason)"""
+    turned on, and what it requires in turn, until nothing new is needed. (26 Nov 2026, the user, round 41: Reserves always
+    accessible "should be a Framework mod that's only switched on if any character mods have been added, linked to the
+    Character extension") A Framework item with `with_extension` is also on whenever an item on adds what that Extension's
+    auto rule watches (reserves-always-accessible: extended-characters, a mod that adds characters). Any Framework item can
+    also be ticked by hand (nothing needs it then). Returns ([(id, why)] turned on, [(id, why)] the template can't take);
+    WHY as extension_reason gives it: (a sentence, the reason)"""
     on, got, blocked = list(on), [], []
     fw = frameworks_of(cat)
     while True:
@@ -1085,8 +1105,16 @@ def auto_frameworks(cat, on, unavailable):
         for x in fw:
             if x['id'] in on or any(b == x['id'] for b, _ in blocked): continue
             wants = [cat.items[i] for i in on if x['id'] in cat.items[i]['requires'] or x['id'] in cat.items[i]['needs_extensions']]
-            if not wants: continue
-            reason = wording.t('msg.plan.names_needs_it_one' if len(wants) == 1 else 'msg.plan.names_need_it', names=_names(wants))
+            adders = extension_adders(cat, x['with_extension'], on) if x.get('with_extension') else []
+            if not wants and not adders: continue
+            parts = []
+            if adders:
+                what = cat.items[x['with_extension']]['auto']['adds']
+                parts.append(wording.t('msg.plan.names_adds_what_one' if len(adders) == 1 else 'msg.plan.names_add_what',
+                                       names=_names(adders), what=what))
+            if wants:
+                parts.append(wording.t('msg.plan.names_needs_it_one' if len(wants) == 1 else 'msg.plan.names_need_it', names=_names(wants)))
+            reason = _and().join(parts)
             why = (wording.t('msg.plan.name_is_needed_reason', name=x['name'], reason=reason), reason)
             new = True
             if x['id'] in unavailable: blocked.append((x['id'], why))

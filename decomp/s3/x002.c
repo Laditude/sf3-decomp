@@ -12,6 +12,7 @@
 #include "campsel.h"     /* OPT_CAMPAIGN_SELECT: the choice the new game follows (x002_new_game) */
 #include "save_global.h" /* OPT_SAVE_UNIFIED: SF3GLOBAL read at boot (x002_main) */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a speaker without a face (x002_portrait) */
+#include "reserve_limits.h"    /* OPT_RESERVES_ALWAYS: the deployment limits (x002_force_fit_export) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -51,6 +52,7 @@ DATA_AT(0x0602F43E) const u8 x002_acid_breath_element[1] = { 6 };     /* 0x0602F
 /* X002's own functions defined further down */
 s32 x002_members(u32 mode, s16 *out);
 s32 x002_force_fit(s32 want);
+s32 x002_force_fit_export(s32 want);
 u8 *x002_item_row(s32 kind);
 s32 x002_recompute(s32 id);
 void x002_rare_init(void);
@@ -192,24 +194,30 @@ ORIG(0x0602A678) s32 x002_nibble_set(u32 f, u32 v)
 }
 
 /* export 23: a character joins the force: its nibble cleared, then the current group (game state +0x102), in the
- * reserve when more than 11 are active (the nibble is also read first, for nothing) */
+ * reserve when more than 11 are active (the nibble is also read first, for nothing). OPT_RESERVES_ALWAYS: in the
+ * reserve when the active force is at the next battle's limit (export 26's 0x200) */
 ORIG(0x0602A6D0) s32 x002_force_join(u32 id)
 {
     u32 n = id * 4;
     x002_nibble(n);
     x002_nibble_set(n, 0);
-    if (x002_members(1, 0) > 11) return x002_nibble_set(n, (u8)(GS[0x102] | 8));
+    if (x002_members(1, 0) > (OPT(RESERVES_ALWAYS) ? x002_force_fit_export(0x200) - 1 : 11))
+        return x002_nibble_set(n, (u8)(GS[0x102] | 8));
     return x002_nibble_set(n, GS[0x102]);
 }
 
 /* export 24: a character out of the reserve: when it is in it (more than 11 active: 0x0602A840 first brings them to
- * 11) */
+ * 11). OPT_RESERVES_ALWAYS: at the next battle's limit, first brought to one fewer */
 ORIG(0x0602A730) s32 x002_reserve_leave(u32 id)
 {
     u32 n = id * 4;
     u32 v = x002_nibble(n);
     if (!(v & 8)) return v;
-    if (x002_members(1, 0) > 11) x002_force_fit(11);
+    if (OPT(RESERVES_ALWAYS)) {
+        s32 lim = x002_force_fit_export(0x200);
+        if (x002_members(1, 0) >= lim) x002_force_fit(lim - 1);
+    } else if (x002_members(1, 0) > 11)
+        x002_force_fit(11);
     return x002_nibble_set(n, v & 7);
 }
 
@@ -222,10 +230,40 @@ ORIG(0x0602A784) s32 x002_reserve_enter(u32 id)
     return x002_nibble_set(n, v | 8);
 }
 
-/* export 26: 0x0602A840 */
+/* OPT_RESERVES_ALWAYS: the deployment limit of the next battle the story's flags lead to (the user, round 41, R2 a): in the
+ * active bank's opening run of battles below 12 (reserve_limits.h, tools/decomp/gen_reserve_limits.py; the PD and other
+ * banks have none), the first whose won flag (0x380 + id) is clear; 12 when every one is won, or when the controlled force
+ * (game state +0x102) is not the scenario's own group */
+static inline __attribute__((always_inline)) s32 x002_next_limit(void)
+{
+    u32 bank = BANK_ACTIVE, first, grp, n, w, w1, i;
+    if (bank == 0) first = RL_FIRST_0, grp = RL_GROUP_0, n = RL_N_0, w = RL_W0_0, w1 = RL_W1_0;
+    else if (bank == 1) first = RL_FIRST_1, grp = RL_GROUP_1, n = RL_N_1, w = RL_W0_1, w1 = RL_W1_1;
+    else if (bank == 2) first = RL_FIRST_2, grp = RL_GROUP_2, n = RL_N_2, w = RL_W0_2, w1 = RL_W1_2;
+    else return 12;
+    if (GS[0x102] != grp) return 12;
+    for (i = 0; i < n; i++) {
+        if (i == 8) w = w1;
+        if (!x002_flag(0x380 + first + i)) return w & 15;
+        w >>= 4;
+    }
+    return 12;
+}
+
+/* export 26: 0x0602A840. OPT_RESERVES_ALWAYS (Reserves always accessible): 12 asked (the HQ's party screen, X026 export
+ * 0; the scenes' resize after a member leaves) is the next battle's limit; 0x100 + n exactly n (X012's battle start);
+ * 0x200 returns that limit and moves nobody (exports 23, 24) */
 __attribute__((optimize("no-optimize-sibling-calls")))   /* a call, as the original's (callsets.py) */
 ORIG(0x0602A7B4) s32 x002_force_fit_export(s32 want)
 {
+    if (OPT(RESERVES_ALWAYS)) {
+        if (want == 12 || want == 0x200) {
+            s32 lim = x002_next_limit();
+            if (want == 0x200) return lim;
+            want = lim;
+        }
+        want &= 0xFF;
+    }
     return x002_force_fit(want);
 }
 
