@@ -6402,3 +6402,28 @@ From the battle preparation study (`Work/runs/agents/2026-11-26_battleprep_study
 - Note for headless PD runs: the host's backup memory under the original PD's image name (`Toolchain/libretro/saves`)
   has too little room left from earlier runs, so the original stops in Mode Select at its message that saving needs 381
   free (no map loaded) until confirm; give such runs a fresh saves folder.
+
+## Sort HQ by Level and Turn strip animations (26 Nov 2026, round 41 R6 and R11; branch qol-sortstrip)
+
+- **Sort HQ by Level** (`SORT_HQ_BY_LEVEL`, valued: 1 highest first, 2 lowest first). X026 `x026_lists` (0x06078348, run by
+  `x026_setup` when the party screen opens, after `x002_party_resize(12)`) takes X002 export 20's lists (mode 1 into ACTIVE
+  0x0607E5E0, mode 2 into RESERVE 0x0607E580: character id order) and puts each in level order with an insertion sort (stable:
+  equal levels keep id order). The level is X002's effective level as `x002_force_fit` counts it (record +0x13, +10 above class
+  31, +20 more above 71), so the screen's order and the HQ's own refill agree; it is not the "Lv" the info window prints
+  (record +0x13 alone). `x026_grid_build` then lays the sorted lists into the grid unchanged. A swap on the screen puts the
+  member in the other one's cell; the lists sort again when the screen is next opened.
+- **The choice in play** is page 3's last row of the options menu (X018 `x018_cfg`, `CFG_HAS_SORT`, label "HQ Level Sort",
+  Highest / Lowest), stored + 1 in the high nibble of game state +0xF7 (config_page.h `CFG_SORT`; the low nibble is the
+  Friendship Counter's). 0 there is the build's setting (`OPT_SORT_HQ_BY_LEVEL`). The row was chosen over a button on the HQ
+  screen: the pages exist, a row costs 4 bytes of table and 2 words, it travels with the save and SF3GLOBAL (byte +0xF7 is
+  in the block's CFG bytes), and the party screen's pad is all in use (confirm, cancel, the d-pad). The nibble was reserved for
+  Unbroken Music's volume (`CFG_MUSIC_VOLUME`, unbuilt); that item needs another place.
+- **Turn strip animations** (`TURN_STRIP_ANIM`, needs `TURN_ORDER_STRIP`). Measured on VDP1's command list: the box of the
+  HQ party screen's cursor (X003 `x003_cursors`, 0x0603A9B0, once a frame) cycles its counter 10..0 (11 frames) through
+  the table 0x0603B5D8 (9 9 9 9 10 10 11 11 10 9 8 7), the box being `x003_box(x - d, y - d, x + w + d - 1, ...)` with
+  d = entry - 9: -1 0 1 2 2 1 1 0 0 0 0 pixels. The arrows on the turn unit's tile (VDP1 texture 0x0C700, CMDSRCA 0x18E0, mode
+  0x1428) are drawn 16 frames and left out 4, a 20-frame cycle (battle 117, 90 frames: ########....################....;
+  FRAMES 0x060214CC counts one per frame). `x039_ts_marks` (0x060C6320, now also called by X007's `x007_map_look` every
+  frame of both its wait loops while the strip is open) keeps two phases in TS (`at`, `pa`, `pb`: the frames since the last
+  call, no division) and gives the selection box d each frame and hides the corner arrows for 4 of 20. Without the switch the
+  TS layout and every function are unchanged.
