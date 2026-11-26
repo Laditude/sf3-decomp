@@ -491,7 +491,7 @@ def s3_base_run(job, plan, ctx):
         for name, path in build_bestiary(job, plan['switches'], work, cue, merged):
             extra += ['--file', f'{name}={path}']
         # the films (20 Nov 2026): one opening and one logo in S3's places, from the linked disc they belong to
-        if any(o.split('=')[0] in films_mod().SWITCHES for o in plan['switches']):
+        if any(o.split('=')[0] in films_mod().SWITCHES + (films_mod().NONE_SWITCH,) for o in plan['switches']):   # (No FMV: placeholders)
             f_rep, _, _ = films_mod().placement(plan['switches'], os.path.join(work, 'films'), linked_discs(ctx.get('discs')))
             for name, path in f_rep.items(): extra += ['--file', f'{name}={path}']
         spec = item_text_spec(plan['switches'])
