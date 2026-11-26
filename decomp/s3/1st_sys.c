@@ -66,3 +66,21 @@ ORIG(0x06021348) u32 sys_sr_get(void)
     SF3_SR_GET(sr);
     return sr;
 }
+
+/* the SCU's interrupt mask changed (1ST's own copy of the BIOS routine, among the hand-written interrupt code after the
+ * library; 26 Nov 2026: in C, the PC's dispatch needing it by address): with every interrupt masked (SR 0xF0), the
+ * mask kept at 0x06000348 and-ed with keep and or-ed with set, written there and to the SCU's mask register
+ * (0x25FE00A0); when bit 15 of keep | set is clear, 1 to the A-bus interrupt acknowledge (0x25FE00A8); the status
+ * register back. Returns the mask register's address (r0 as the original leaves it) */
+ORIG(0x0602137C) u32 sys_scu_mask(u32 keep, u32 set)
+{
+    u32 sr, m;
+    SF3_SR_GET(sr);
+    SF3_SR_SET(0xFFFFFFF0);
+    m = (MEM32(0x06000348) & keep) | set;
+    MEM32(0x06000348) = m;
+    MEM32(0x25FE00A0) = m;
+    if (!((keep | set) & 0x8000)) MEM32(0x25FE00A8) = 1;
+    SF3_SR_SET(sr);
+    return 0x25FE00A0;
+}
