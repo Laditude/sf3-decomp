@@ -798,7 +798,7 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   the code then ran into the scenarios' items' text hole and the fallback (`layout_fit`, biggest first) can't place
   x003_window_colours, since only 0x06036A04-0x06037000 is outside X009's overwrite (the boot movies' player) and the
   bigger functions took it: fitcheck S1 S2 ALL failed (job wc1_fit). As a helper call, x003_char ends at 0x060385E4.
-  OPEN_ISSUES O103.
+  OPEN_ISSUES O104.
 - **Switch code as an expression where an `if` moved the switch-off code**: `if (WIDE_2D_ON) ...` after x003_task's
   chain of element types changed GCC's block order in the switch-off build (same size, other bytes), as did an inline
   function in the `if`. `(void)(WIDE_2D_ON && x003_wide_corners(cmd, t));` (the helper returns 0) is
