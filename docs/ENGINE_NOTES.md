@@ -6587,3 +6587,28 @@ From the battle preparation study (`Work/runs/agents/2026-11-26_battleprep_study
   frame of both its wait loops while the strip is open) keeps two phases in TS (`at`, `pa` 0-21, `pb` 0-19: advanced by the frames since the last
   call, no division) and gives the selection box d each frame and hides the corner arrows for 4 of 20. Without the switch the
   TS layout and every function are unchanged.
+
+## The switching point's two scenes and the Great Wall's opening, for the Synchronology (code, 27 Nov 2026; `SYNC_BATTLES.md` "Phase 2")
+
+- **S2 scene 83 (Railway Switching Point, X1FED45; its text bank X5BTL205):** slot `f_0605E5C4` runs `f_0605E610` on entry
+  1 while flag 0x809 is clear (Medion's pre-battle scene) and `f_0605FDE8` on entry 2 (his post-battle scene, no flag
+  test: every entry 2 plays it). The C message counter is the bank's id + 0x9F: Syntesis's 0x8F8 "We can barely hear them
+  from here..." is C 0x997, the say at x1fed45.c's `x022_say(0x16,0x80)` after Syntesis's nod; 0x911-0x913 are C
+  0x9B0-0x9B2. Entry 1's end is the music fade (sound 0xF0) and a 90-frame fade out (FADE[1] = 0x5A) while the party walks
+  off, flag 0x809, `x002_cutscene_end`, region word 1 = 1 (exit 1: battle B5, 11.1). Between 0x997 and that end it writes
+  no saved state (it tests S1's flags 0x420, the answer to Varlant, and 0x421 for alternative lines).
+- **Entry 2** picks its first lines by S1's refugee flags 0x423-0x427 (the count of refugees lost, `a0`: 0, 5 or other ->
+  C 0x9BD / 0x9C1 / 0x9BF, and the reply 0x9BE / 0x9C2 / 0x9C0) and 0x422 (0x9C9 / 0x9CA, 0x9CB / 0x9CC), setting the
+  counter before each. Campbell's farewell to Dantares 0x93A is C 0x9D9; then the joint group nods, Medion's force walks off
+  (move scripts 0x06064330 / 0x060643BC / 0x0606436C, speed 4), music fade, fade to black, the shot re-set with Medion's
+  force alone (Synbios's party put off the map), the lever task 0x06060E6C (priority 0x100), music 0x17, fade in, and the
+  counter set to 0x9DA (0x93B, "Come to think of it...") explicitly. Its end: flags 0x113 and 0x10F, the chapter-end window
+  0x9E0 (0x941), `f_0605E318(1, 1)`, exit 2 (Anafect West Plains, 96.1).
+- **A cut-in's skip starts after the cutscene's actor set-up:** X022 export 8 (`x022_cutscene_start`, 0x06070814) ends
+  with X002 export 68, which runs X022's begin (`x022_begin`: FADE[2] = 0). A skip set before it (as at entry 2's
+  `x002_cutscene_begin`) is cleared there without the display being turned back on: the first sync3a run showed
+  0x9C1 on with the display still off. `bank_ff_start` goes after `x022_cutscene_start`.
+- **S1 battle 28 (the Great Wall, X1BTL123; B23):** its slot `f_0605E268` runs the pre-battle cutscene `f_0605E680` while
+  flag 0x547 is clear (set right after it): counter 0x985 (the bank's 0x850 + 0x135), Masqurin's "So this is the famous
+  Great Wall...", then 0x986-0x98B (0x851-0x856), then the battle's files. So any entry to 28.1 before that battle was
+  fought opens with Masqurin's line.

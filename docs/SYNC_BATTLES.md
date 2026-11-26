@@ -383,7 +383,12 @@ controlled force +0x102) with its own gold and storage. 292 bytes (the all-in-on
    0xF00-0xFFF; three ids written by two: 0x406, 0x46F, 0x82F), so one set would also nearly work and would show every
    outcome. *Recommended:* per scenario with the shared list (no collision; the outcomes the originals pass on shared).
 6. **Palsis's "more traps" (switch 29)**: his line is spoken after battle 28 (S1's B23), the chrono puts B23 after the
-   hand-over; phase 1 switches before B23. *Recommended:* after B23 (28 -> 83), following the line.
+   hand-over; phase 1 switches before B23. *Recommended:* after B23 (28 -> 83), following the line. **The user, round 42
+   (27 Nov 2026, BP10):** "S1 B22 transition should be updated to be when Synbios leaves Lookover Tower for Lookover Wall
+   (my mistake, I selected the wrong trigger for changing perspective there), and the S1 B23 transition would start from
+   Synbios entering the great wall with Masquirin's line describing the famous Great Wall." That is the switch as built
+   (now switch 33: S1 134's exit 3 -> 28.1; S1 back at 28.1, whose pre-battle cutscene opens with Masqurin's 0x850): kept,
+   "Phase 2" below.
 7. **"Medion leaves Seagate" (switch 25)**: phase 1 switches when the Seagate sails (134 -> 136), before battle B19 on
    the ship, as the chrono's step order has it. **"Synbios found the Statue Gem" (switch 36)**: the workbook does not show
    where the gem is found; phase 1 switches when it opens the Catacombs (121 -> 150). *Recommended:* as built.
@@ -446,3 +451,29 @@ plays" puts the cut at the darkening.
 Real-play proof of the replay's final code (`5fd5db8b`, job s2p_run3, 200,000 frames): switches 1-11 of 47, every check ok;
 the other halves show after **246 unseen frames** (S1_MEETING, resumes at 0x9DF; run2: 1,102) and **92** (S2_GENERALS,
 0x9A1; run2: 756). The bank switch's own load before each cut-in (about 430-500 frames black) is phase 1's.
+
+### The switching point's cuts (27 Nov 2026; switches 15 and 18 of 47)
+
+The plan (`transitions_flow_2026-11-22.md` "The switching point", the user's answers of 18-20 Nov); the phase-1 switches
+around it (13-18) keep their moves. Both cuts are halves alone, so they carry no mark: `banks.h` `bank_cut_next(k)` is
+`bank_cut_out` without it (the Synchronology's mode, switch k - 1 fired, k not).
+
+| # | Switch | What happens |
+|---|---|---|
+| 15 | S2 83 -> 11, into S1 70.1 | `SYNC_CUT_S2_SWITCHPOINT`: X1FED45's pre-battle scene (`f_0605E610`, entry 1) stops after Syntesis's 0x8F8 "We can barely hear them from here. Let's get a little closer." (C 0x997) and jumps to its own end: the music fade and 90-frame fade out, flag 0x809 (the tail's only saved write), exit 1 to battle B5. Dropped: the confrontation S1 shows and Uryudo's, Syntesis's and Grantack's 0x911-0x913 (the actual cut the user accepted). S1 then plays scene 70 from its start (phase 1) |
+| 18 | S1 71 -> 110, into S2 83.2 | `SYNC_CUT_S2_POSTBATTLE`: S1's post-battle scene plays whole; S2's (`f_0605FDE8`, entry 2), entered after this switch and before the next, runs unseen from its begin (`bank_ff_start(0x9DA)`: X022's skip, the display off): the lines identical to S1 scene 71's, Medion's "..." beats, the lines worded differently and the staging tied to them; `bank_ff_end` after Campbell's 0x93A (C 0x9D9) shows the rest: the joint group's nods and Medion's force walking off, the fade to black, the shot with Medion's force alone, Campbell's 0x93B "Come to think of it..." (C 0x9DA) to 0x940 "Let's go, Prince Medion.", S2's chapter end (0x941) and Anafect |
+
+The rows between 0x93A and 0x93B play because the plan skips only the staging leading *into* a skipped line (the user,
+19 Nov: "you won't be able to tell whose line the stage direction relates to so this may need to be approached case by
+case"); the nods answer Campbell's skipped farewell. Opening on the new shot instead (the skip's own stop at 0x9DA) is a
+one-line change, for the user.
+
+Cost (BANK_SYNC builds only; without it X1FED45's 39 sections compile to main's bytes): X1FED45 +8 bytes in
+`f_0605E610` (5,692 of its 6,084-byte slot) and +88 in `f_0605FDE8` (4,156 of 4,224); the layer and the bank files 0
+(the table's moves are the same).
+
+**Switch 33 (S1 134 -> 28, "S1 B22") at the user's trigger** (round 42, BP10: "when Synbios leaves Lookover Tower for
+Lookover Wall ... the S1 B23 transition would start from Synbios entering the great wall with Masquirin's line"): phase 1
+had already put it at Lookover Tower's exit 3 into the Great Wall, and S1 comes back (switch 35) at 28.1, battle B23's
+start, whose pre-battle cutscene (X1BTL123 `f_0605E680`, while flag 0x547 is clear) opens with Masqurin's 0x850 "So this
+is the famous Great Wall..." (C 0x985). The moves stay; the table's anchor records the decision.
