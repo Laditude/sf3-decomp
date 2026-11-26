@@ -1,0 +1,214 @@
+"""Battle Mode's member selection on the PD Standalone with Reserves always accessible (OPT_RESERVES_ALWAYS; the user,
+27 Nov 2026, round 42 RA2: "there should really be no rule for the PD, any team should be viable and the highest ID member
+would be the leader for those battles"), in Beetle from power-on: a team without the hero chosen, the leader it gets, the
+battle it starts, and (--defeat) the battle lost by that leader and the hub after it.
+
+    python -I emu/pd_picker_play.py IMAGE.cue OUT --save SAVE.bkr [--keep N] [--defeat] [--frames N]
+
+SAVE: the internal backup RAM (a .bkr; Work/pdstand/proof_2026-11-17/SYNTHETIC_s3_complete_save.bkr is the user's own
+S3 COMPLETE save standing in for a Definitive S3 save, labelled SYNTHETIC there: docs/PD_STANDALONE.md 9.4). The boot is
+that proof's (Mode Select, Special Battle, the hub's lines and its file pick: confirm tapped until the screen is up).
+On the screen (decomp/pd/x026.c's variables): the chosen ones after X002's fit (export 26, 12), the hero (0) on the
+roster's pages and in no locked cell (HERO_CELL -1, -1); then the first chosen cell taken out until one member is left,
+once more (refused: the last stays), then --keep N roster members not the hero chosen again (the first page's cells after
+the hero's); cancel: game state +0x100 is the highest id chosen. The hub's question answered yes: Special Battle 1's
+deployment (the characters' +0x99) is the team, the leader deployed, the hero not; screenshots through the battle's intro.
+--defeat: SYNTHETIC: the leader's HP set to 0 once the battle has started (standing in for his fall): X007 loses the
+battle by game state +0x100; confirm tapped through the defeat; the hub set up again with that leader (its first function,
+the scene's 0x0605E45C, frees the leader's map object) and its menu up.
+Writes OUT/report.txt and screenshots; exit 1 when a check fails."""
+import os, sys, glob, shutil, argparse, tempfile
+os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from libretro_host import Host, PAD, POKE_CORE          # noqa: E402
+
+GSP, FLAGS, CHARS = 0x0602A054, 0x06030FA0, 0x06033BE0
+# the PD's X026 (decomp/pd/x026.c)
+FACES, PAGES, PAGE = 0x0607B310, 0x0607B2A4, 0x0607B2F4
+WIN_ROSTER, WIN_CHOSEN, HERO_CELL, CUR, CURSOR, GRID, CHOSEN_N = (0x0607C4E0, 0x0607C530, 0x0607C52C, 0x0607C598,
+                                                                 0x0607C960, 0x0607C970, 0x0607C985)
+
+
+def s8(v): return v - 256 if v & 0x80 else v
+
+
+class Run:
+    def __init__(self, a):
+        self.a, self.lines, self.fails, self.k = a, [], 0, 0
+        os.makedirs(a.out, exist_ok=True)
+        saves = tempfile.mkdtemp(prefix='bram_', dir=os.environ.get('TMP'))
+        shutil.copy(a.save, os.path.join(saves, os.path.splitext(os.path.basename(a.image))[0] + '.bkr'))
+        self.h = Host(core=POKE_CORE, options={'beetle_saturn_cart': 'None'}, saves=saves)
+        self.h.load_game(a.image)
+        self.say(f'the internal backup RAM: {a.save} (the user\'s S3 COMPLETE save standing in for a Definitive S3 save: '
+                 f'SYNTHETIC as that proof labels it)')
+
+    def say(self, t):
+        self.lines.append(t); print(t, flush=True)
+
+    def check(self, ok, t):
+        self.say(('PASS ' if ok else 'FAIL ') + t)
+        if not ok: self.fails += 1
+
+    def shot(self, n):
+        try: self.h.screenshot(os.path.join(self.a.out, f'{self.k:02d}_{n}.png'))
+        except Exception: pass
+        self.k += 1
+
+    def run(self, n, b=()):
+        self.h.buttons = {PAD[x] for x in b}
+        self.h.run(n)
+        self.h.buttons = set()
+
+    def tap(self, b, rest=14):
+        self.run(4, (b,)); self.run(rest)
+
+    def gs(self): return self.h.r32(GSP)
+
+    def scene(self):
+        g = self.gs()
+        return (self.h.r16(g + 0x10), self.h.r16(g + 0x12)) if 0x06000000 <= g < 0x06100000 else None
+
+    def nib(self, i):
+        b = self.h.read(FLAGS + (i >> 1), 1)[0]
+        return (b >> (4 * (i & 1))) & 15
+
+    def name(self, i):
+        return f'{i} ' + ''.join(chr(c) if 32 <= c < 127 else '?' for c in self.h.read(CHARS + 0xB0 * i, 12).split(bytes(1))[0])
+
+    # ---- the screen ----------------------------------------------------------------------------------------------------
+    def up(self):
+        h = self.h
+        return h.r32(WIN_CHOSEN) and h.r32(WIN_ROSTER) and h.r32(CURSOR)
+
+    def screen(self):
+        h = self.h
+        g = [s8(x) for x in h.read(GRID, 21)]
+        cur = h.read(CUR, 4)
+        flags = {i: s8(h.read(FACES + 76 * i, 1)[0]) for i in range(60)}
+        return dict(chosen=[g[r * 7 + c] for r in range(3) for c in range(4)],
+                    roster=[g[r * 7 + 4 + c] for r in range(3) for c in range(3)], n=h.read(CHOSEN_N, 1)[0],
+                    flags=flags, list=cur[0], col=s8(cur[2]), row=s8(cur[3]), hero_cell=tuple(s8(x) for x in h.read(HERO_CELL, 2)),
+                    pages=s8(h.read(PAGES, 1)[0]), page=s8(h.read(PAGE, 1)[0]))
+
+    def move_to(self, col, row):
+        for _ in range(24):
+            s = self.screen()
+            if (s['col'], s['row']) == (col, row): return True
+            d = 'RIGHT' if s['col'] < col else 'LEFT' if s['col'] > col else 'DOWN' if s['row'] < row else 'UP'
+            self.tap(d)
+        return False
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('image'); ap.add_argument('out'); ap.add_argument('--save', required=True)
+    ap.add_argument('--keep', type=int, default=3); ap.add_argument('--defeat', action='store_true')
+    ap.add_argument('--frames', type=int, default=6000)
+    a = ap.parse_args()
+    R = Run(a)
+    h = R.h
+
+    def done():
+        open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(R.lines) + '\n')
+        h.close()
+        return 1 if R.fails else 0
+    # power-on to the hub (Work/pdstand/proof_2026-11-17/proof.sh), then confirm until the member selection is up
+    R.run(1000)
+    for _ in range(5): R.tap('START', 236)
+    R.run(120); R.shot('mode_select')
+    R.tap('RIGHT', 16); R.tap('RIGHT', 16); R.tap('B', 596)
+    R.say(f'the hub: scene {R.scene()}'); R.shot('hub')
+    for t in range(40):
+        if R.up(): break
+        R.tap('B', 46)
+    else:
+        R.shot('no_screen'); R.check(False, 'the member selection never came up'); return done()
+    R.run(60); R.shot('selection')
+    s = R.screen()
+    act = [i for i in range(60) if R.nib(i) == 1]
+    lead0 = h.read(R.gs() + 0x100, 1)[0]
+    R.say(f'the member selection: chosen {s["n"]} {s["chosen"]}; roster page {s["page"]} of {s["pages"]}: {s["roster"]}; '
+          f'leader (game state +0x100) {lead0}')
+    R.check(s['hero_cell'] == (-1, -1), f'no locked hero cell (HERO_CELL {s["hero_cell"]})')
+    R.check([x for x in s['chosen'] if x >= 0] == act and s['n'] == len(act) <= 12,
+            f'the chosen cells are the active force in id order ({len(act)}: {", ".join(R.name(i) for i in act)})')
+    R.check(s['roster'][0] == 0 and s['flags'][0] in (0, 1), f'the hero (0) is the roster\'s first cell (flag {s["flags"][0]})')
+    # out: the first chosen cell until one is left, then once more
+    R.move_to(0, 0)
+    for k in range(14):
+        n = R.screen()['n']
+        if n <= 1: break
+        R.move_to(0, 0)
+        R.tap('B', 20)
+        s2 = R.screen()
+        if s2['n'] != n - 1: R.check(False, f'confirm on the first chosen cell took nobody out ({n} -> {s2["n"]})'); break
+    s = R.screen()
+    last = next(x for x in s['chosen'] if x >= 0)
+    R.shot('one_left')
+    R.check(s['n'] == 1 and R.nib(0) == 9, f'taken out one by one down to {R.name(last)}; the hero\'s nibble {R.nib(0):#x} (reserve)')
+    R.move_to(0, 0); R.tap('B', 20)
+    s = R.screen()
+    R.check(s['n'] == 1 and s['chosen'][0] == last and R.nib(last) == 1, f'the last member stays (confirm refused): {s["chosen"][0]}')
+    # --keep roster members (not the hero) chosen again: the first page's cells after the hero's
+    picked = []
+    for k in range(1, 9):
+        if len(picked) >= a.keep: break
+        s = R.screen()
+        id_ = s['roster'][k]
+        if id_ < 0 or s['flags'][id_] != 0 or id_ == 0: continue
+        R.move_to(4 + k % 3, k // 3)
+        R.tap('B', 20)
+        s2 = R.screen()
+        if s2['flags'][id_] == 1: picked.append(id_)
+    team = sorted([last] + picked)
+    s = R.screen()
+    R.shot('team')
+    R.check(sorted(x for x in s['chosen'] if x >= 0) == team and all(R.nib(i) == 1 for i in team) and 0 not in team,
+            f'the team without the hero: {", ".join(R.name(i) for i in team)}')
+    # cancel: the screen closes, the leader set
+    R.tap('A', 60)
+    for f in range(300):
+        if not R.up(): break
+        R.run(1)
+    lead = h.read(R.gs() + 0x100, 1)[0]
+    R.check(lead == max(team), f'game state +0x100 (the leader) is the highest id chosen: {R.name(lead)}')
+    R.shot('closed')
+    # the hub's question: yes; the battle
+    on = []
+    for f in range(a.frames):
+        sc = R.scene()
+        on = [i for i in range(60) if h.read(CHARS + 0xB0 * i + 0x99, 1)[0]]
+        if sc and sc[0] != 0x17 and on: break
+        R.run(1, ('B',) if f % 40 in range(20, 24) else ())
+    else:
+        R.shot('no_battle'); R.check(False, f'no deployment seen (scene {R.scene()})'); return done()
+    R.say(f'frame {f}: scene {R.scene()}, deployed {", ".join(R.name(i) for i in on)}')
+    R.check(sorted(on) == team, 'the deployed characters are the team')
+    R.check(lead in on and 0 not in on, f'the leader {lead} deployed, the hero (0) not')
+    for k in range(6):
+        R.run(150); R.shot(f'intro_{k}')
+    g = R.gs()
+    R.say(f'after 900 frames: scene {R.scene()}, game state +0x100 {h.read(g + 0x100, 1)[0]}, battle {h.r16(g + 0x18):#x}')
+    if a.defeat:
+        h.write(CHARS + 0xB0 * lead + 0x82, bytes(2))
+        R.say(f'SYNTHETIC: the leader {R.name(lead)}\'s HP set to 0 (standing in for his fall)')
+        seen = set()
+        for f in range(a.frames * 2):
+            sc = R.scene()
+            if sc: seen.add(sc[0])
+            if sc and sc[0] == 0x17 and f > 300: break
+            R.run(1, ('B',) if f % 30 in range(15, 19) else ())
+        R.shot('after_defeat')
+        R.check(R.scene() and R.scene()[0] == 0x17, f'the battle lost, back at the hub (scene {R.scene()}; seen {sorted(seen)})')
+        R.check(h.read(R.gs() + 0x100, 1)[0] == lead, f'the leader is still {lead}')
+        for f in range(1200):
+            R.run(1, ('B',) if f % 40 in range(20, 24) else ())
+        R.shot('hub_again')
+        R.say(f'the hub after the defeat: scene {R.scene()} (screenshot hub_again)')
+    return done()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

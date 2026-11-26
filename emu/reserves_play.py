@@ -3,7 +3,8 @@ all-in-one Definitive built with the switch, in Beetle: one of the user's real s
 by talking to the HQ's person, and what the screen and the force hold read from RAM and checked against a model of the rule.
 
     python -I emu/reserves_play.py IMAGE.cue OUT --bram SAVES.bin --file NAME [--hq ROW[:ENTRY]] [--stand-ins]
-                                   [--scroll N] [--swap] [--lock] [--battle] [--frames N]
+                                   [--scroll N] [--swap] [--lock] [--battle [--fresh-battle] [--activate G:ID,..]]
+                                   [--sort high|low] [--grid 3|4] [--frames N]
 
 The file (an original SFORCE31/32/33 file of Work/saves or Work/incoming/saves_2026-11-02, SF3X's compressed S3 files
 decoded to the game's own) is the only one in the internal backup RAM; the image boots as emu/sync_save_play.py's
@@ -17,6 +18,11 @@ every scenario's games), the file, which loads in its own bank.
   forces' heroes (0, 7, 0x14) stay out: a mod's recruits are none of them, and the screen keeps one hero cell (LEAD_CELLS).
 --join ID,..: SYNTHETIC: recruits who join later put in the active force (a force over the next battle's limit).
 --level ID=LV,..: SYNTHETIC: levels set (e.g. the leader the lowest, so the rule's "never the leader" shows).
+--grid 3|4 (27 Nov 2026, round 42 RA4): the reserve window's width the image was built with: 4 (now: 3 rows of 4, its
+  variables moved, decomp/s3/x026.c RA4_AT) or 3 (images before reserves-3).
+--sort high|low: an image built with Sort HQ by Level too: the options page's order (game state +0xF7's high nibble,
+  config_page.h CFG_SORT) set to it as the screen opens (SYNTHETIC: a poke standing in for the page's row); the party's
+  cells and RES_ALL are then expected in effective-level order (highest or lowest first, equal levels in id order).
 Then each talk target of the room in turn (emu/npc_visit.py: placed beside it, the talk button) until the HQ's menu is up
 (X026 export 1's record 0x0607F200: messages 0x42-0x45), its fourth icon (bottom: the party screen) chosen; when the
 reserve is empty after the HQ's fit, the scene says its line instead (as the original) and the force is checked alone.
@@ -27,13 +33,21 @@ Checked on the screen (X026's variables, decomp/s3/x026.c):
   places);
 - the grid: the party's cells the active members in id order, the reserve's the first nine of RES_ALL, RES_ALL the whole
   reserve in id order, the arrows (ARROW_UP / ARROW_DN) as the rows above and below;
-- --lock: confirm on the leader's cell (and Gracia's) picks nothing (the second cursor not made);
+- --lock: confirm on every hero's (0, 0x14, 7), the leader's and Gracia's party cell picks nothing (the second cursor not
+  made; round 41 R5, O127: two heroes in the force, e.g. --join 0, both locked);
 - --scroll N: the cursor into the reserve and down past its bottom row N times: each a row further (RES_TOP), the window's
   cells RES_ALL's three rows from there, the arrows;
 - --swap: a reserve member of the scrolled window swapped with the party's second cell: their nibbles, RES_ALL in place;
 - cancel closes the screen and the HQ's menu; the force afterwards.
 --battle: no HQ: confirm tapped until the battle's deployment (x012_battle_deploy: the characters' +0x99 set): the
   deployed characters against the model's trim to the battle table's usable slots (the save made in a battle's field).
+--fresh-battle (with --battle; 27 Nov 2026, round 42 RA3): a save made during a battle (flag 0x109 set: the battle
+  resumes, no deployment) started over: flag 0x109 cleared the moment the loaded game state shows the save's scene, before
+  X007 sets the battle up (SYNTHETIC). Every force a table of the battle deploys (S3's 0x6C, X1BTL328: tables 1-3 of 12)
+  is checked: its active members after the deployment against the model's fit of that force to its table's 12 by level,
+  its own hero kept (0, 0x14, 7 in it; game state +0x100 for the controlled force).
+--activate G:ID,..[;G:ID,..]: SYNTHETIC (with --fresh-battle, poked with it): those members put in force G as active ones
+  (a force over its table's slots).
 Writes OUT/report.txt and screenshots. Exit 1 when a check fails."""
 import os, sys, struct, argparse, tempfile
 os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
@@ -54,12 +68,36 @@ GSP, FLAGS, CHARS = 0x0602A054, 0x06030FA0, 0x06033BE0
 # X026 (decomp/s3/x026.c): its variables after the module
 GRID, ACTIVE_N, RESERVE_N, CUR, LEAD = 0x0607F1D0, 0x0607F1FC, 0x0607EC80, 0x0607EDA0, 0x0607ECD0
 WIN_ACTIVE, WIN_RESERVE, RES_ALL, RES_ALLN, RES_TOP = 0x0607ECE0, 0x0607EC7C, 0x0607F370, 0x0607F490, 0x0607F494
+RW = 3                                                     # the reserve's columns (--grid; layout())
+# the 4-wide reserve (round 42, RA4; x026.c RA4_AT): GRID [3][8], the variables after FACES moved into DEPOT_KINDS
+GRID4, RESERVE_N4, LEAD4, WIN_ACTIVE4, WIN_RESERVE4 = 0x0607F750, 0x0607F874, 0x0607F880, 0x0607F87C, 0x0607F870
+HEROES = (0, 0x14, 7)
 ARROW_UP, ARROW_DN, CURSOR2, HQ_REC = 0x0607DC74, 0x0607DC78, 0x0607F1C4, 0x0607F200
 BANK_OF_WORD = {1: 1, 2: 2, 3: 0}                          # the save word's scenario digit -> the bank (0 S3)
 SCEN_OF_BANK = {0: 'S3', 1: 'S1', 2: 'S2'}
 
 
 def s16(v): return v - 0x10000 if v & 0x8000 else v
+
+
+def layout(rw):
+    """the X026 variables' places for a reserve rw wide (3: the original's; 4: RA4's)"""
+    global GRID, RESERVE_N, LEAD, WIN_ACTIVE, WIN_RESERVE, RW
+    RW = rw
+    if rw == 4: GRID, RESERVE_N, LEAD, WIN_ACTIVE, WIN_RESERVE = GRID4, RESERVE_N4, LEAD4, WIN_ACTIVE4, WIN_RESERVE4
+
+
+def level_order(ids, lv, sort):
+    """x026_lists' order: id order, or Sort HQ by Level's (effective level, highest or lowest first; ties in id order)"""
+    if sort == 'high': return sorted(ids, key=lambda i: -lv[i])
+    if sort == 'low': return sorted(ids, key=lambda i: lv[i])
+    return list(ids)
+
+
+def force_hero(nib, g, lead):
+    """the hero x012_battle_deploy keeps in force g's fit: the leader when it is in g, else 0, 0x14, 7 in g"""
+    if nib[lead] & 7 == g: return lead
+    return next((x for x in HEROES if nib[x] & 7 == g), lead)
 
 
 class Run:
@@ -153,7 +191,8 @@ class Run:
         return ([i for i in range(60) if nib[i] & 15 == grp], [i for i in range(60) if nib[i] & 15 == grp | 8])
 
     # ---- the boot: the file continued --------------------------------------------------------------------------------
-    def boot(self):
+    def boot(self, at_load=None):
+        """at_load(f): called once, the first frame the loaded game state shows the file's scene (before it sets up)"""
         h, PAD = self.h, self.PAD
         nav = CampselNav(2)          # Scenario 3: its Gabriel's room lists every scenario's files (S1's, S2's own rooms don't)
         menu, listed, cleared, tries = None, None, False, 0
@@ -166,6 +205,8 @@ class Run:
             if sc and sc[0] == 0 and not cleared:
                 h.write(MENU_REC + 0xF4, bytes(8)); cleared = True
             if listed is not None:
+                if at_load and sc and sc[0] == scene:
+                    at_load(f); at_load = None
                 if f > listed + 100 and sc and sc[0] == scene and f > listed + 400:
                     self.say(f'frame {f}: the file\'s scene {scene} (entry {sc[1]})'); return True
                 b = {PAD['B']} if f % 60 in range(30, 33) else set()
@@ -256,9 +297,10 @@ class Run:
     # ---- the party screen ------------------------------------------------------------------------------------------------
     def screen(self):
         h = self.h
-        g = [[s16(h.r16(GRID + 14 * r + 2 * c)) for c in range(7)] for r in range(3)]
+        gw = 4 + RW
+        g = [[s16(h.r16(GRID + 2 * gw * r + 2 * c)) for c in range(gw)] for r in range(3)]
         party = [g[r][c] for r in range(3) for c in range(4)]
-        res = [g[r][c] for r in range(3) for c in range(4, 7)]
+        res = [g[r][c] for r in range(3) for c in range(4, gw)]
         n_all = struct.unpack('>i', h.read(RES_ALLN, 4))[0]
         all_ = [s16(h.r16(RES_ALL + 2 * k)) for k in range(max(0, min(n_all, 143)))]
         cur = h.read(CUR, 6)
@@ -285,15 +327,42 @@ def main():
     ap.add_argument('--scroll', type=int, default=0); ap.add_argument('--swap', action='store_true')
     ap.add_argument('--lock', action='store_true'); ap.add_argument('--battle', action='store_true')
     ap.add_argument('--frames', type=int, default=40000); ap.add_argument('--cart', default='none', choices=('none', '4mb'))
+    ap.add_argument('--grid', type=int, default=4, choices=(3, 4))
+    ap.add_argument('--sort', choices=('high', 'low'))
+    ap.add_argument('--fresh-battle', action='store_true'); ap.add_argument('--activate', default='')
     a = ap.parse_args()
+    layout(a.grid)
     R = Run(a)
     h = R.h
     def done():
         open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(R.lines) + '\n')
         h.close()
         return 1 if R.fails else 0
-    if not R.boot(): R.fails += 1; return done()
-    R.settle()
+    pre = {}
+
+    def at_load(f):
+        """--fresh-battle: flag 0x109 cleared and --activate's members made active, the moment the game state is the save's"""
+        fl = bytearray(h.read(FLAGS, 0x40))
+        fl[0x109 >> 3] &= ~(1 << (0x109 & 7)) & 0xFF
+        moved = []
+        for part in filter(None, a.activate.split(';')):
+            g, _, ids = part.partition(':')
+            for i in (int(x, 0) for x in ids.split(',')):
+                fl[i >> 1] = (fl[i >> 1] & (0x0F if i & 1 else 0xF0)) | (int(g) << (4 * (i & 1)))
+                moved.append(f'{i} to force {g}')
+        h.write(FLAGS, bytes(fl))
+        R.say(f'frame {f}: SYNTHETIC: the save\'s battle started over (flag 0x109 cleared as the game state became the '
+              f'save\'s, before X007 sets the battle up)' + (f'; made active: {", ".join(moved)}' if moved else ''))
+        if a.level:
+            for kv in a.level.split(','):
+                i, v = (int(x, 0) for x in kv.split('='))
+                h.write(CHARS + 0xB0 * i + 0x13, bytes([v]))
+            R.say(f'SYNTHETIC: levels set: {a.level}')
+        for i in range(60): h.write(CHARS + 0xB0 * i + 0x99, bytes(1))     # (the deployment sets them again)
+        pre['force'] = R.force()
+    if not R.boot(at_load if a.fresh_battle else None): R.fails += 1; return done()
+    if a.fresh_battle and 'force' not in pre: R.check(False, 'the save\'s scene never showed'); return done()
+    if not a.fresh_battle: R.settle()                     # (a battle: no field to idle in)
     R.shot('loaded')
     open(os.path.join(a.out, 'loaded.state'), 'wb').write(h.state_bytes())
     if a.stand_ins:
@@ -318,12 +387,12 @@ def main():
         for i in ids: fl[i >> 1] = (fl[i >> 1] & (0x0F if i & 1 else 0xF0)) | (grp << (4 * (i & 1)))
         h.write(FLAGS, bytes(fl))
         R.say(f'SYNTHETIC: recruits who join later put in the active force {grp}: {R.names(ids)}')
-    if a.level:
+    if a.level and not a.fresh_battle:
         for kv in a.level.split(','):
             i, v = (int(x, 0) for x in kv.split('='))
             h.write(CHARS + 0xB0 * i + 0x13, bytes([v]))
         R.say(f'SYNTHETIC: levels set: {a.level}')
-    grp, lead, nib, lv, won = R.force()
+    grp, lead, nib, lv, won = pre['force'] if a.fresh_battle else R.force()
     act0 = [i for i in range(60) if nib[i] == grp]
     res0 = [i for i in range(60) if nib[i] == grp | 8]
     R.say(f'the force at the load: group {grp}, leader {lead}; active {len(act0)} ({R.names(act0)}); reserve {len(res0)}')
@@ -345,6 +414,23 @@ def main():
                 R.say(f'frame {f}: battle {bid:#04x} deployed: {R.names(on)}')
                 R.say(f'  the force after: active {R.names([i for i in range(60) if nib2[i] == g2])}; reserve '
                       f'{R.names([i for i in range(60) if nib2[i] == g2 | 8])}')
+                if a.fresh_battle:
+                    # every force with members (the three-force battle: a table of 12 each): its active members by the
+                    # model, by level with its own hero kept; the old rule (x012_deploy_members: the first 12 by id)
+                    for g in (1, 2, 3):
+                        act_g = [i for i in range(60) if nib[i] == g]
+                        if not act_g: continue
+                        hero = force_hero(nib, g, lead)
+                        want = R.fit(nib, lv, g, hero, 12)[0] if len(act_g) > 12 else act_g
+                        old = act_g[:12]
+                        got = [i for i in range(60) if nib2[i] == g]
+                        R.say(f'  force {g}: {len(act_g)} active before; levels ' + ', '.join(f'{i}:{lv[i]}' for i in act_g))
+                        R.say(f'  force {g}: deployed {R.names([i for i in on if nib2[i] & 7 == g])}')
+                        R.check(got == want, f'force {g}{" (controlled)" if g == grp else ""}: active after the deployment '
+                                f'{R.names(got)} = the model\'s fit to 12 by level, hero {hero} kept'
+                                + (f' (the old id-order rule keeps {R.names(old)})' if len(act_g) > 12 and old != want else ''))
+                        R.check(hero in got, f'force {g}: its hero {hero} active')
+                    return done()
                 exp = [i for i in R.fit(nib, lv, grp, lead, min(lim, len(act0)))[0]] if len(act0) > lim else act0
                 R.check(sorted(on) == sorted(exp), f'the deployed members are the model\'s trim to {lim} by level '
                         f'({R.names(exp)}), the leader {lead} among them')
@@ -375,6 +461,12 @@ def main():
         R.say(f'the model again: limit {lim} ({why}); the force at the HQ: active {len(want_act)} ({R.names(want_act)}); '
               f'reserve {len(want_res)}')
     h.write(WIN_ACTIVE, bytes(4)); h.write(WIN_RESERVE, bytes(4))
+    if a.sort:
+        gs = R.gs()
+        b = h.read(gs + 0xF7, 1)[0]
+        h.write(gs + 0xF7, bytes([(b & 0x0F) | ((1 if a.sort == 'high' else 2) << 4)]))
+        R.say(f'SYNTHETIC: Sort HQ by Level\'s order set to {a.sort}est first (game state +0xF7\'s high nibble '
+              f'{1 if a.sort == "high" else 2}, the options page\'s row)')
     # the party screen is the menu's fourth icon, the bottom one (the scene library's sc_hq_menu, lib_town2.c 0x0605E580:
     # 1 deposit (left), 2 withdraw (right), 3 the party screen). It trims or fills the force first (X002 export 26 with
     # 12: the next battle's limit) and, as the original, says its line (msg + 18) instead when the reserve is then empty
@@ -406,13 +498,21 @@ def main():
     R.check(act == want_act and res == want_res, f'the active force is the model\'s: {lim} by level, leader kept')
     R.check(lead2 in act, f'the leader {lead2} is active')
     s = R.screen()
-    R.check([x for x in s['party'] if x >= 0] == act and all(x == -1 for x in s['party'][len(act):]),
-            f'the party cells hold the active members in id order: {s["party"]}')
-    R.check(s['n_all'] == len(res) and s['all'] == res, f'RES_ALL is the whole reserve in id order ({s["n_all"]})')
-    R.check([x for x in s['res'] if x >= 0] == res[:9], f'the reserve window shows its first nine: {s["res"]}')
-    R.check(bool(s['dn']) == (len(res) > 9) and not s['up'], f'arrows: down {bool(s["dn"])}, up {bool(s["up"])}')
+    order = 'id order' if not a.sort else f'{a.sort}est level first'
+    act_o, res_o, win = level_order(act, lv2, a.sort), level_order(res, lv2, a.sort), 3 * RW
+    R.check([x for x in s['party'] if x >= 0] == act_o and all(x == -1 for x in s['party'][len(act):]),
+            f'the party cells hold the active members in {order}: {s["party"]}')
+    R.check(s['n_all'] == len(res) and s['all'] == res_o, f'RES_ALL is the whole reserve in {order} ({s["n_all"]}: {s["all"]})')
+    R.check([x for x in s['res'] if x >= 0] == res_o[:win], f'the reserve window ({RW} wide) shows its first {win}: {s["res"]}')
+    R.check(bool(s['dn']) == (len(res) > win) and not s['up'], f'arrows: down {bool(s["dn"])}, up {bool(s["up"])}')
+    if a.sort:
+        R.say('  levels (effective): party ' + ', '.join(f'{i}:{lv2[i]}' for i in s['party'] if i >= 0) +
+              '; reserve ' + ', '.join(f'{i}:{lv2[i]}' for i in s['all']))
     if a.lock:
-        for wid, who in ((lead2, 'the leader'), (0x1F, 'Gracia')):
+        locked = [(x, 'the hero' if x in HEROES else 'the leader' if x == lead2 else 'Gracia') for x in s['party']
+                  if x in HEROES or x == lead2 or x == 0x1F]
+        R.say('locked cells to try: ' + ', '.join(f'{x} ({w})' for x, w in locked))
+        for wid, who in locked:
             if wid not in s['party']: R.say(f'{who}: not in the party'); continue
             c, r = s['party'].index(wid) % 4, s['party'].index(wid) // 4
             R.move_to(c, r)
@@ -428,16 +528,16 @@ def main():
             before = R.screen()['top']
             R.tap('DOWN', 30)
             s = R.screen()
-            more = (before + 3) * 3 < s['n_all']
+            more = (before + 3) * RW < s['n_all']
             R.shot(f'scroll_{k + 1}')
-            want = s['all'][3 * s['top']:3 * s['top'] + 9]
+            want = s['all'][RW * s['top']:RW * s['top'] + 3 * RW]
             R.check(s['top'] == before + (1 if more else 0) and [x for x in s['res'] if x >= 0] == want,
                     f'down past the bottom row: RES_TOP {before} -> {s["top"]}, the window {s["res"]}')
-            R.check(bool(s['up']) == (s['top'] > 0) and bool(s['dn']) == ((s['top'] + 3) * 3 < s['n_all']),
+            R.check(bool(s['up']) == (s['top'] > 0) and bool(s['dn']) == ((s['top'] + 3) * RW < s['n_all']),
                     f'arrows: up {bool(s["up"])}, down {bool(s["dn"])}')
         if a.swap:
             s = R.screen()
-            pick = s['res'][3 * s['row'] + s['col'] - 4]
+            pick = s['res'][RW * s['row'] + s['col'] - 4]
             R.tap('B', 20)
             # the party member it takes the place of: the first that is no hero (0, 7, 0x14), Gracia or the leader (their
             # cells refuse, R5)
@@ -461,8 +561,8 @@ def main():
             s4 = R.screen()
             R.shot('scrolled_back')
             R.check(s4['top'] == 0 and not s4['up'] and all(b - a_ in (0, 1) for a_, b in zip(tops[1:], tops)) and
-                    [x for x in s4['res'] if x >= 0] == s4['all'][:9],
-                    f'back up to the first row a row at a time (RES_TOP {tops}), the window RES_ALL\'s first nine')
+                    [x for x in s4['res'] if x >= 0] == s4['all'][:3 * RW],
+                    f'back up to the first row a row at a time (RES_TOP {tops}), the window RES_ALL\'s first {3 * RW}')
     for k in range(4):
         R.tap('A', 30)
         if not R.hq_menu_up() and NV.is_idle(h): break

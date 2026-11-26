@@ -266,9 +266,9 @@ ORIG(0x06078224) void x026_setup(void)
     s1st_E59C(-5, 19);
     x026_roster();
     x026_grid_build();
-    if (OPT(RESERVES_ALWAYS)) {                 /* the chosen ones (x026_roster) after the hero, in id order */
-        j = 1;
-        for (i = 1; i <= 59; i++)
+    if (OPT(RESERVES_ALWAYS)) {                 /* the chosen ones (x026_roster) in id order, the hero too (RA2) */
+        j = 0;
+        for (i = 0; i <= 59; i++)
             if (FACE_FLAG(FACE(i)) == 1 && j <= 11) {
                 GRID[(j >> 2) * 7 + (j & 3)] = i;
                 j++;
@@ -285,21 +285,23 @@ ORIG(0x06078224) void x026_setup(void)
 
 /* the roster: the hero chosen; every other character with a force nibble put in the reserve (9) and on a page (9
  * a page: each page's first and last), the rest marked out of the force. OPT_RESERVES_ALWAYS (the user, round 41, R10 B:
- * the picker takes the new reserve/limit logic): the force kept as it is (group 1, active or reserve), the hero active,
- * then fitted to the next battle's limit by X002 (12 on the PD: the lowest levels to the reserve, the highest brought in,
- * the leader kept), and its active members chosen */
+ * the picker takes the new reserve/limit logic): the force kept as it is (group 1, active or reserve), then fitted to the
+ * next battle's limit by X002 (12 on the PD: the lowest levels to the reserve, the highest brought in, the leader kept),
+ * and its active members chosen. Round 42, RA2 ("there should really be no rule for the PD, any team should be viable and
+ * the highest ID member would be the leader for those battles"): the hero (0) is no longer chosen and fixed; he is on the
+ * pages with the others (id 0 first) and active only as the force has him */
 ORIG(0x060782FC) void x026_roster(void)
 {
     s32 id, k;
     u8 *f;
 
     FACE_FLAG(FACES) = 1;
-    CHOSEN_N = 1;
+    CHOSEN_N = OPT(RESERVES_ALWAYS) ? 0 : 1;
     PAGE0_N = 0;
     PAGE = 0;
     PAGES = 0;
     k = 0;
-    for (id = 1; id <= 59; id++) {
+    for (id = OPT(RESERVES_ALWAYS) ? 0 : 1; id <= 59; id++) {
         f = FACE(id);
         if (x002_nibble(id * 4)) {
             if (OPT(RESERVES_ALWAYS)) x002_nibble_set(id * 4, (x002_nibble(id * 4) & 8) | 1);
@@ -321,9 +323,8 @@ ORIG(0x060782FC) void x026_roster(void)
     if (k > 0) PAGES++;
     PAGE = 0;
     if (OPT(RESERVES_ALWAYS)) {
-        x002_nibble_set(0, 1);
         x002_force_fit(12);
-        for (id = 1; id <= 59; id++) {
+        for (id = 0; id <= 59; id++) {
             f = FACE(id);
             if (FACE_FLAG(f) == 0 && !(x002_nibble(id * 4) & 8)) {
                 FACE_FLAG(f) = 1;
@@ -333,7 +334,8 @@ ORIG(0x060782FC) void x026_roster(void)
     }
 }
 
-/* the grid: the chosen cells empty but the hero's (0, 0); the roster cells the force's first 9 */
+/* the grid: the chosen cells empty but the hero's (0, 0); the roster cells the force's first 9. OPT_RESERVES_ALWAYS
+ * (RA2): no hero cell (HERO_CELL -1, -1), the hero on the roster's pages; x026_setup fills the chosen cells */
 ORIG(0x06078400) void x026_grid_build(void)
 {
     s32 row, col, id;
@@ -342,12 +344,12 @@ ORIG(0x06078400) void x026_grid_build(void)
         for (col = 0; col <= 3; col++) GRID[row * 7 + col] = -1;
     for (row = 0; row <= 2; row++)
         for (col = 0; col <= 2; col++) GRID[row * 7 + 4 + col] = -1;
-    HERO_CELL[0] = 0;
-    HERO_CELL[1] = 0;
-    GRID[0] = 0;
+    HERO_CELL[0] = OPT(RESERVES_ALWAYS) ? -1 : 0;
+    HERO_CELL[1] = OPT(RESERVES_ALWAYS) ? -1 : 0;
+    if (!OPT(RESERVES_ALWAYS)) GRID[0] = 0;
     row = 0;
     col = 0;
-    for (id = 1; id <= 59; id++) {
+    for (id = OPT(RESERVES_ALWAYS) ? 0 : 1; id <= 59; id++) {
         if (FACE_FLAG(FACE(id)) == -1) continue;
         GRID[row * 7 + 4 + col] = id;
         if (id >= 59) return;
@@ -829,7 +831,8 @@ ORIG(0x06079A28) void x026_scroll(s32 dir, s32 move)
 
 /* key 1 (confirm): on a chosen member (not the hero) it goes back to the roster (force nibble 9; the chosen ones
  * after it move up a cell), on a roster character not chosen it is chosen (nibble 1, the first empty chosen cell;
- * at most 12; else the buzz). Returns 0; -1 for key 0 (cancel: the screen ends) */
+ * at most 12; else the buzz). Returns 0; -1 for key 0 (cancel: the screen ends). OPT_RESERVES_ALWAYS (RA2): any chosen
+ * member can be taken out but the last one (a battle needs one) */
 ORIG(0x06079C98) s32 x026_confirm(s32 key)
 {
     s32 c, r, pc, pr;
@@ -837,7 +840,7 @@ ORIG(0x06079C98) s32 x026_confirm(s32 key)
     key = (s8)key;
     if (key == 1) {
         if (CUR_LIST == 1) {
-            if (CUR_COL == HERO_CELL[0] && CUR_ROW == HERO_CELL[1]) {
+            if ((CUR_COL == HERO_CELL[0] && CUR_ROW == HERO_CELL[1]) || (OPT(RESERVES_ALWAYS) && CHOSEN_N <= 1)) {
                 s1st_sound(0x202);
                 return 0;
             }
@@ -915,7 +918,9 @@ ORIG(0x06079EFC) void x026_cells_redraw(void)
 }
 
 /* the screen closed: the cursor, the windows, every face and icon freed, the modules it overwrote (X013 at
- * 0x06080000, X017 at 0x06088000) loaded again, SGL's byte [-5] = 31 */
+ * 0x06080000, X017 at 0x06088000) loaded again, SGL's byte [-5] = 31. OPT_RESERVES_ALWAYS (RA2): the force's leader (game
+ * state +0x100, which X007 loses the battle by and the battle scenes' intros follow) is the chosen member of the highest
+ * id */
 ORIG(0x06079F9C) void x026_close(void)
 {
     s32 id, k;
@@ -935,6 +940,12 @@ ORIG(0x06079F9C) void x026_close(void)
             if (FACE_SPELL_H(f, k) != -1) s1st_text_free(FACE_SPELL_H(f, k));
     }
     s1st_text_free(DOT_HANDLE);
+    if (OPT(RESERVES_ALWAYS))
+        for (id = 59; id >= 0; id--)
+            if (FACE_FLAG(FACE(id)) == 1) {
+                GS[0x100] = id;
+                break;
+            }
     s1st_load_file(PDV(0x1CF, 0x192), 0x06080000);     /* X013.BIN */
     s1st_load_file(PDV(0x1D3, 0x196), 0x06088000);     /* X017.BIN */
     s1st_E59C(-5, 31);
