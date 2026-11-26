@@ -28,7 +28,10 @@ frames; the report says how far it got and the first failure.
 Phase 2 (26 Nov 2026, docs/SYNC_BATTLES.md "Phase 2"): at a switch whose table entry has a line cut (`cut`), the leaving
 scene's message counter (its next line, not shown) and the campaign's cut mark are checked; when a cutscene runs unseen to
 a message (X022's skip flag 0x06023AF8 above 0) and is shown again, the message it is shown from must be the last cut's
-`first` (a report table, a screenshot 90 frames on). A switch with target "scene" goes to that set place. --kill-first
+`first` (a report table, a screenshot 90 frames on). A cut with one half (27 Nov 2026, the switching point: `next` alone,
+the leaving scene's own end after its cut line; `first` alone, the entering scene's skip) has no mark: an out half alone
+checks the mark untouched. After every switch the first line shown (the message counter's first change with no skip
+running) is logged and tabled. A switch with target "scene" goes to that set place. --kill-first
 BANK:ROW:ID,ID (SYNTHETIC, as every forced win): that battle's first forced win drops those units alone once they all
 stand (a battle's bosses: the rest is the game's own), logging when every other enemy has fallen by the game's rules.
 
@@ -394,9 +397,12 @@ def main():
         want_at = tuple(sw['at']) if new or fixed else before.resume(into)
         c('its scene and entry (' + ('its new game\'s start' if new else 'the set place' if fixed else 'its resume point') + ')',
           after.scene, want_at)
-        if sw.get('cut'):                                    # (phase 2) the line cut: where the leaving scene stopped, its mark
+        if sw.get('cut', {}).get('next'):                    # (phase 2) the line cut: where the leaving scene stopped, its mark
             c(f'the line cut {sw["cut"]["name"]}: the leaving scene\'s next line (not shown)', hex(before.msg), hex(int(sw['cut']['next'], 16)))
-            c('the cut\'s other half due (the campaign\'s mark, set with the move: done + 1)', before.cut, sw['seq'] + 1)
+            if sw['cut'].get('first'):                       # (both halves: the mark carries the other's due)
+                c('the cut\'s other half due (the campaign\'s mark, set with the move: done + 1)', before.cut, sw['seq'] + 1)
+            else:                                            # (27 Nov 2026: an out half alone, bank_cut_next: no mark)
+                c('no other half due (the campaign\'s mark untouched: an out half alone)', before.cut, 0)
             fl = lambda f: bool(after.slot(frm)[(f - 0x400) >> 3] >> ((f - 0x400) & 7) & 1)
             for k_, v_ in (('set', True), ('clear', False)):
                 for f_ in sw['cut'].get(k_, []):
@@ -428,6 +434,7 @@ def main():
         return str(v)
     stop = None
     ff, ff_shot, cutins = [None, None], [None], []           # (phase 2) the skip's start frame and message; the cut-ins
+    first_line, firsts = [None, None, None], []              # the switch whose first line is awaited, the counter, its frame
     kill_first = {}                                          # --kill-first: battle row -> unit ids its first forced win drops
     for kf in a.kill_first:
         b_, r_, ids_ = kf.split(':')
@@ -460,7 +467,7 @@ def main():
             ff[0], ff[1] = f, sk
             say(f'  frame {f}: bank {snap.bank} scene {snap.scene}: a cutscene runs unseen to message {sk:#x} (X022\'s skip)')
         elif ff[0] is not None and not 0 < sk < 0x80000000:
-            last_cut = next((s for s in reversed(sws[:done]) if s.get('cut')), None)
+            last_cut = next((s for s in reversed(sws[:done]) if s.get('cut', {}).get('first')), None)
             want = int(last_cut['cut']['first'], 16) if last_cut else None
             ok = snap.msg == want == ff[1]
             cutins.append((f, snap.bank, snap.scene, last_cut['cut']['name'] if last_cut else None, f - ff[0], snap.msg, want, ok))
@@ -472,6 +479,13 @@ def main():
         if f == ff_shot[0]:
             try: h.screenshot(os.path.join(a.out, f'cutin_{f - 90}.png'))
             except Exception: pass
+        # (27 Nov 2026) the first line shown after a switch: the message counter's first change with no skip running (a
+        # scene sets it before its first say; a cut-in's unseen part is not counted): the entered scene's first line
+        if first_line[0] is not None and not 0 < sk < 0x80000000 and h.r32(MSG) != first_line[1]:
+            firsts.append((first_line[0], first_line[2], f, snap.bank, snap.scene, h.r32(MSG)))
+            say(f'  frame {f}: the first line after switch {first_line[0]}: message {h.r32(MSG):#x} (bank {snap.bank} '
+                f'scene {snap.scene}, {f - first_line[2]} frames after it)')
+            first_line[0] = None
         m = h.r32(MSG)
         moved = m not in msgs or scene() != last
         msgs.add(m)
@@ -507,6 +521,7 @@ def main():
             if bad and first_fail[0] is None: first_fail[0] = f'switch {k + 1}: ' + bad[0][0]
             done += 1
             last_switch_f = f
+            first_line[:] = [k + 1, h.r32(MSG), f]
             if a.states: h.save_state(os.path.join(states, f'switch_{k + 1:02d}.state'))
             try: h.screenshot(os.path.join(a.out, f'switch_{k + 1:02d}.png'))
             except Exception: pass
@@ -625,6 +640,11 @@ def main():
             for fr, bk, sc, nm, n, got, want, ok in cutins:
                 md.write(f'| {fr} | {bk} | {sc} | {nm} | {n} | {got:#x} | {hex(want) if want is not None else "-"} | '
                          f'{"ok" if ok else "FAIL"} |\n')
+        if firsts:
+            md.write('\n## The first line shown after each switch\n\n| Switch | Frame of the switch | Frame | Bank | Scene | Message |\n'
+                     '|---|---|---|---|---|---|\n')
+            for k_, fs, fr, bk, sc, m_ in firsts:
+                md.write(f'| {k_} | {fs} | {fr} | {bk} | {sc} | {m_:#x} |\n')
         if a.cards:
             md.write('\n## Chapter title cards (--cards)\n\n| Frame | Bank | Scene | Stile in VDP1 memory |\n|---|---|---|---|\n')
             for fr, bk, sc, who in cards:

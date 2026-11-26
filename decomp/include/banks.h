@@ -362,10 +362,15 @@ s32 bank_force_list();
                              && (BANK_CUT_MARK = (k) + 1))
 #define bank_cut_due(k)     ((k) < BANK_TRANSITIONS && BANK_CUT_MARK == (k) + 1)
 #define bank_cut_in(k)      (bank_cut_due(k) && !(BANK_CUT_MARK = 0))
+/* (27 Nov 2026) bank_cut_out without the mark: switch k next (k - 1 fired, k not), for a cut whose two halves need no
+ * mark: one with no other half (S2's switching point: the scene's own end, then the other bank from its resume point)
+ * or an other half that knows itself by the switches done (S2's post-battle scene after switch k - 1 brought it in) */
+#define bank_cut_next(k)    ((k) < BANK_TRANSITIONS && BANK_CAMP8(2) == BANK_MODE_CUT && BANK_CUT_NEXT(k))
 #else
 #define bank_cut_out(k)     0
 #define bank_cut_due(k)     0
 #define bank_cut_in(k)      0
+#define bank_cut_next(k)    0
 #endif
 #define BANK_SKIP_MSG       (*(volatile s32 *)0x06023AF8)           /* X022's skip flag (FADE[2]) */
 #define bank_cut_move(s, e) (*(volatile s16 *)(MEM32(0x0602A054) + 0x10) = (s), *(volatile s16 *)(MEM32(0x0602A054) + 0x12) = (e), \

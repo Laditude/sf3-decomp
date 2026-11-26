@@ -1,6 +1,6 @@
 {
  "format": 1,
- "about": "The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono screenplay; docs/SYNC_BATTLES.md \"Phase 1\"). Each switch: the move in bank_out (from -> to, \"any\": any move out of from) that goes to bank_into instead, at its resume point or its first entry (target \"new game\", at its new game's scene and entry), or (target \"scene\", phase 2) at that scene and entry; after: the switch (seq + 1) that must have fired first; phase2 / phase3: a cut the later phases make inside that scene or battle; cut (phase 2, built): the line cut the scene C makes (decomp/include/sync_cuts.h), next: the leaving scene's message counter at the switch (its first line not shown), first: the counter where the other half is shown from, set / clear: story flags the leaving bank holds then (its skipped tail's saved writes made, or its end's left for later); join_lvl: the replan's Join Lvl of the stretch's steps (the level a member who joins from then on joins at; data, nothing reads it yet)",
+ "about": "The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono screenplay; docs/SYNC_BATTLES.md \"Phase 1\"). Each switch: the move in bank_out (from -> to, \"any\": any move out of from) that goes to bank_into instead, at its resume point or its first entry (target \"new game\", at its new game's scene and entry), or (target \"scene\", phase 2) at that scene and entry; after: the switch (seq + 1) that must have fired first; phase2 / phase3: a cut the later phases make inside that scene or battle; cut (phase 2, built): the line cut the scene C makes (decomp/include/sync_cuts.h), next: the leaving scene's message counter at the switch (its first line not shown), first: the counter where the other half is shown from (a cut with one of the two has that half alone, and no mark), set / clear: story flags the leaving bank holds then (its skipped tail's saved writes made, or its end's left for later); join_lvl: the replan's Join Lvl of the stretch's steps (the level a member who joins from then on joins at; data, nothing reads it yet)",
  "start": {
   "bank": 2,
   "scenario": "S2",
@@ -394,7 +394,14 @@
    ],
    "after": 14,
    "battles": [],
-   "phase2": true
+   "phase2": true,
+   "cut": {
+    "name": "S2_SWITCHPOINT",
+    "next": "0x998",
+    "set": [
+     "0x809"
+    ]
+   }
   },
   {
    "seq": 15,
@@ -448,7 +455,12 @@
    "battles": [
     12,
     13
-   ]
+   ],
+   "phase2": true,
+   "cut": {
+    "name": "S2_POSTBATTLE",
+    "first": "0x9DA"
+   }
   },
   {
    "seq": 18,
@@ -748,8 +760,7 @@
    "after": 32,
    "battles": [
     27
-   ],
-   "phase2": true
+   ]
   },
   {
    "seq": 33,
