@@ -19,7 +19,8 @@ scene select. Exit status 0 when start.state was written.
 The all-in-one (26 Nov 2026): story_run.py chooses the scenario in its Campaign select (--campsel auto, the image's build
 record); before that its confirm tap took Scenario 1, so this never reached battle 301 there (space-1). --scenario s1|s2
 (26 Nov 2026): the same for S1 or S2 (story_run --standalone: a Standalone image, or the all-in-one's bank after the list),
-the field after that scenario's first battle in its bank (a request then names a row of the bank's table)."""
+the field after that scenario's first battle in its bank (a request then names a row of the bank's table); when the run
+reaches no battle within --frames (S1's new game walks Saraband's rooms for over 45,000 frames), its last field."""
 import os, re, sys, json, glob, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -43,6 +44,9 @@ def main():
     if r.returncode or not os.path.isfile(md): sys.exit('story run failed: ' + ((r.stdout + r.stderr).strip().splitlines() or [''])[-1][:200])
     steps = re.findall(r'^\| (\d+) \| (\d+) \| (\d+) \| (\d+) \| [^|]* \| ([^|]*) \|', open(md, encoding='utf-8').read(), re.M)
     first_b = next((int(n) for n, fr, sc, en, b in steps if b.strip()), None)
+    if first_b is None and a.scenario != 's3':      # (26 Nov 2026) S1's new game starts in Saraband's field, whose rooms
+        first_b = 0                                 # the run walks through for over 45,000 frames: its last field then
+        print('no battle within the frames: the new game\'s last field state')
     if first_b is None: sys.exit('no battle in the story run\'s first frames: ' + ', '.join(f'{sc}.{en}' for n, fr, sc, en, b in steps))
     fields = [(int(n), int(sc), int(en)) for n, fr, sc, en, b in steps if int(n) > first_b and not b.strip()]
     if not fields: sys.exit(f'no field after the first battle (step {first_b}) within {a.frames} frames')
