@@ -28,6 +28,9 @@ MODE, STATE, FILE = 0x0604F390, 0x0604F39C, 0x0604F3A4
 CF1 = 0x06030FA0 + (0xCF1 >> 3)
 GOOD, EXACT, DARK = 30.0, 10.0, 6.0     # a match: mean squared error per pixel-channel after the display fit (RGB555 alone: ~5);
 #                                          a shot with less spread than DARK (a black or faded picture) proves nothing
+PRIOR = np.array([[0.89, -2.5]] * 3)     # the display's colours as measured (films_end_compact5): the first pass's guess
+CUT = 4                                 # the picture's last lines left out: from the second clip call on, its last 2 lines are
+#                                          black on the screen (films_end_compact6; the rest frame-exact)
 
 
 def match_film(film, shots, clips, cf1, say):
@@ -35,11 +38,12 @@ def match_film(film, shots, clips, cf1, say):
     last call clip 6, or clip 7 with flag 0xCF1). Measured on films_end_compact5's shots (26 Nov 2026, the first run):
     the player draws the 240x112 picture 1:1 (Beetle's 330x224 frame, x 45..284, y 12..123; the credits below it) and
     its colours are about 0.89 x tools/video/cinepak.py's RGB - 2 per channel (RGB555 on the screen). So: the picture's
-    place from the lit rows and columns of a call-0 shot, refined +-2 pixels against clip 0 (and +-1 per call); per call,
-    pass 1 finds each shot's nearest frame of any clip (every second pixel), a gain and offset per channel are fitted on
-    the closer half of those pairs, and pass 2 matches again through them. A call passes when 80 % of its shots with a
-    picture show its own clip (error < GOOD), in step (at most 3 steps back of more than 2 frames), to within 10 % of the
-    clip's end"""
+    place from the lit rows and columns of a call-0 shot, refined +-2 pixels against clip 0 (and +-1 per call); one
+    display fit (a gain and offset per channel) from call 0's shots matched to clip 0 through PRIOR (the closer half);
+    then each shot's nearest frame of any clip through that fit (every second pixel, the picture's last CUT lines left
+    out). A call passes when 80 % of its shots with a picture show its own clip (error < GOOD), in step (at most 3 steps
+    back of more than 2 frames), to within 10 % of the clip's end. (A fit per call, from a first pass without one, went
+    wrong on bright clips: films_end_compact6's calls 2 and 6 matched darker frames, then fitted to them)"""
     import cinepak
     from PIL import Image
     cl = cinepak.split_clips(open(film, 'rb').read())
@@ -49,7 +53,7 @@ def match_film(film, shots, clips, cf1, say):
         d = cinepak.Decoder(fl.width, fl.height); lst = []
         for i, s in enumerate(fl.samples):
             if fl.is_video(s):
-                d.frame(fl.frame(i)); lst.append(d.rgb()[::2, ::2])
+                d.frame(fl.frame(i)); lst.append(d.rgb()[:Hh - CUT:2, ::2])
         frames.append(np.stack(lst))
     say('film clips: ' + ', '.join(f'{len(x)} frames' for x in frames) + f' ({W}x{Hh})')
     want = list(range(6)) + [7 if cf1 else 6]
@@ -79,8 +83,8 @@ def match_film(film, shots, clips, cf1, say):
             for dx in range(-r, r + 1):
                 oy, ox = oy0 + dy, ox0 + dx
                 if oy < 0 or ox < 0 or any(im[oy:oy + Hh, ox:ox + W].shape[:2] != (Hh, W) for im in sample): continue
-                C = np.stack([im[oy:oy + Hh, ox:ox + W][::2, ::2].ravel() for im in sample])
-                fit.append((float(np.median(nearest(frames[clip], C)[0])), oy, ox))
+                C = np.stack([im[oy:oy + Hh - CUT, ox:ox + W][::2, ::2].ravel() for im in sample])
+                fit.append((float(np.median(nearest(frames[clip], C, PRIOR)[0])), oy, ox))
         return min(fit) if fit else None
 
     # the picture's place: the mostly lit rows and columns of call 0's brightest shot, refined
@@ -94,34 +98,38 @@ def match_film(film, shots, clips, cf1, say):
         say('the picture runs off the screen'); return False
     say(f'screen {lit.shape[1]}x{lit.shape[0]}: the picture at x {p0[2]}..{p0[2] + W - 1}, y {p0[1]}..{p0[1] + Hh - 1} '
         f'(lit rows and columns from {int(cols.min())},{int(rows.min())})')
-    ok, trace = True, []
+    # every call's shots at its own place (+-1 pixel), the dark ones aside
+    calls = []
     for j, lst in enumerate(per):
-        n = len(frames[want[j]])
-        pj = place(lst, want[j], p0[1], p0[2], 1) if len(lst) >= 3 else None    # (each call's own: +-1 pixel)
+        pj = place(lst, want[j], p0[1], p0[2], 1) if len(lst) >= 3 else None
         oy, ox = (pj or p0)[1:]
         mine, dark = [], 0
         for fr, p in lst:
-            c = load(p)[oy:oy + Hh, ox:ox + W][::2, ::2]
+            c = load(p)[oy:oy + Hh - CUT, ox:ox + W][::2, ::2]
             if c.std() < DARK: dark += 1
             else: mine.append((fr, c.ravel()))
+        calls.append((oy, ox, mine, dark))
+    # the display fit, once: call 0's shots against clip 0 through PRIOR, a gain and offset per channel on the closer half
+    C = np.stack([c for _, c in calls[0][2]])
+    e0, k0 = nearest(frames[want[0]], C, PRIOR)
+    sel = np.where(e0 <= np.median(e0))[0][:200]
+    X = frames[want[0]][k0[sel]].astype(np.float32).reshape(-1, 3)
+    Y = C[sel].reshape(-1, 3)
+    ab = np.array([np.linalg.lstsq(np.vstack([X[:, ch], np.ones(len(X))]).T, Y[:, ch], rcond=None)[0] for ch in range(3)])
+    say('display fit on call 0 (screen = gain x decoded + offset), R G B: ' + ' '.join(f'{g:.3f}x{o:+.1f}' for g, o in ab)
+        + f'; call 0 through the prior: median error {np.median(e0):.1f}')
+    ok, trace = True, []
+    for j, (oy, ox, mine, dark) in enumerate(calls):
+        n = len(frames[want[j]])
         if len(mine) < 3:
             say(f'call {j}: film clip {want[j]} ({n} frames): {len(mine)} shots with a picture ({dark} dark, the call '
                 f'lasted {(clips[j]["end"] or 0) - clips[j]["start"]} emulator frames): WRONG'); ok = False; continue
         C = np.stack([c for _, c in mine])
-
-        def match(ab):
-            be, bc, bk = np.full(len(C), 1e9, np.float32), np.full(len(C), -1), np.full(len(C), -1)
-            for ci, fr8 in enumerate(frames):
-                e, k = nearest(fr8, C, ab)
-                m = e < be
-                be[m], bc[m], bk[m] = e[m], ci, k[m]
-            return be, bc, bk
-        e1, c1, k1 = match(None)
-        sel = np.where(e1 <= np.median(e1))[0][:200]          # the display fit on the call's closer half
-        X = np.stack([frames[c1[i]][k1[i]] for i in sel]).astype(np.float32).reshape(-1, 3)
-        Y = C[sel].reshape(-1, 3)
-        ab = np.array([np.linalg.lstsq(np.vstack([X[:, ch], np.ones(len(X))]).T, Y[:, ch], rcond=None)[0] for ch in range(3)])
-        e2, c2, k2 = match(ab)
+        e2, c2, k2 = np.full(len(C), 1e9, np.float32), np.full(len(C), -1), np.full(len(C), -1)
+        for ci, fr8 in enumerate(frames):                       # the nearest frame of any clip
+            e, k = nearest(fr8, C, ab)
+            m = e < e2
+            e2[m], c2[m], k2[m] = e[m], ci, k[m]
         good = [(fr, int(k2[i]), float(e2[i])) for i, (fr, _) in enumerate(mine) if c2[i] == want[j] and e2[i] < GOOD]
         other = sorted({int(c2[i]) for i in range(len(mine)) if c2[i] != want[j] and e2[i] < GOOD})
         back = sum(1 for x, y in zip(good, good[1:]) if y[1] < x[1] - 2)
@@ -131,10 +139,8 @@ def match_film(film, shots, clips, cf1, say):
         most = int(np.bincount(c2[c2 >= 0]).argmax())
         say(f'call {j}: film clip {want[j]} ({n} frames) in {len(good)} of {len(mine)} shots with a picture ({dark} dark'
             + (f'; other clips matched: {other}' if other else '') + (f'; nearest clip mostly {most}' if most != want[j] else '')
-            + f'), last film frame {last}, steps back {back}, '
-            f'exact (error < {EXACT:.0f}) {sum(1 for g in good if g[2] < EXACT)}; at x {ox} y {oy}, display '
-            + ' '.join(f'{g:.2f}x{o:+.1f}' for g, o in ab) + f', error median {np.median(e1):.0f} -> {np.median(e2):.1f}: '
-            + ('ok' if cok else 'WRONG'))
+            + f'), last film frame {last}, steps back {back}, exact (error < {EXACT:.0f}) {sum(1 for g in good if g[2] < EXACT)}, '
+            f'median error {np.median(e2):.1f}; at x {ox} y {oy}: ' + ('ok' if cok else 'WRONG'))
         trace += [(fr, int(c2[i]), int(k2[i]), float(e2[i])) for i, (fr, _) in enumerate(mine)]
     say('trace (emu frame:film clip:film frame:error): ' + ' '.join(f'{r[0]}:{r[1]}:{r[2]}:{r[3]:.0f}' for r in trace[::max(1, len(trace) // 60)]))
     return ok
