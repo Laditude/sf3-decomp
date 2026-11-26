@@ -7,7 +7,7 @@ SCENES_PACK=1). Every file keeps its size, so the disc's layout stays.
 
     python -I tools/decomp/decomp_image.py [--disc D] [--out PREFIX] [--no-relinked] [--original NAMES] [--test]
                                            [--stage-only] [--modules DIR] [--scenes DIR] [--file NAME=PATH]
-                                           [--add NAME=PATH]
+                                           [--film NAME=PATH] [--add NAME=PATH]
 
 Stages the scene files in <scene build>/image (--test: image_test): packed hybrids with their reports, relinked ones
 without. Then writes PREFIX.cue and its tracks with tools/disc/build_disc.py (default Work/build/decomp_<D>/SF3 <D>
@@ -23,6 +23,8 @@ original); a file there replaces the project's relinked or packed one, the other
 scene files'): the image emu/scene_lockstep.py --preload tests relinked files on.
 --add NAME=PATH (16 Nov 2026, the builder's specials block _SPBK.BIN): a file added after the disc's own (file 1186 on
 S3); its id is printed before the image is written (build_disc.added_ids). Without it the image is as before.
+--file NAME=PATH: a disc file replaced by one of the same size (refused otherwise, 15 Nov 2026 review). --film NAME=PATH
+(26 Nov 2026, compact-films): a film (.CPK) replaced by one of any size (check_film says why that is safe).
 """
 import os, re, sys, glob, json, shutil, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -147,6 +149,18 @@ def check_file_size(track1, name, path):
         sys.exit(f'--file {name}: {os.path.getsize(path)} bytes, the disc file {e["size"]} (the image is not repacked)')
 
 
+def check_film(track1, name):
+    """(26 Nov 2026, compact-films) exits unless NAME is a film (.CPK) of the base image. A film may have any size: the
+    players (X002's export 71 -> X009, X1ENDING -> X049) open it by file id and read the size the directory gives
+    (ENGINE_NOTES, the films), and build_disc keeps a smaller file in its place and moves a larger one to Track 1's end
+    (with --layout every file is placed again, without gaps). S3's ending is the one film read at fixed offsets: a
+    re-encoded F33ED.CPK needs X1ENDING built with its offsets (films.end_flags), which --file's check can't see either"""
+    n = name.strip().upper()
+    if not n.endswith('.CPK'): sys.exit(f'--film {name}: not a film (.CPK); other files go through --file (same size)')
+    iso, ents = x5lib.disc_files(track1)
+    if not any(e['name'].upper().split(';')[0] == n for e in ents): sys.exit(f'--film {name}: the base image has no such file')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--disc', default='S3', help='S3 (default), or S1, S2, PD in the unified image')
@@ -164,6 +178,9 @@ def main():
                     'SOUND.ENV) and replaces the disc\'s')
     ap.add_argument('--file', action='append', default=[], help='NAME=PATH: a disc file replaced by PATH (same size, e.g. '
                     'EFFECT.BIN rebuilt with switches on)')
+    ap.add_argument('--film', action='append', default=[], help='NAME=PATH (26 Nov 2026): a film (.CPK) replaced by PATH of '
+                    'any size (another disc\'s film in S3\'s place, a compact copy, No FMV\'s placeholder: tools/disc/films.py '
+                    'placement)')
     ap.add_argument('--layout', action='store_true', help='P13 (25 Nov 2026): the files placed where their reads happen '
                     '(tools/disc/layout.py; the base order, a grown file in its place); without it a grown file goes to the end')
     ap.add_argument('--item-text', default='', help='the text step (24 Nov 2026, tools/text/item_text.py): "icons" (the '
@@ -210,6 +227,12 @@ def main():
         check_file_size(build_disc.parse_cue(cue)[0]['file'], n, p)
         files[n.strip().upper()] = os.path.abspath(p)
         print(f'{n.strip().upper()}: replaced by {p}')
+    for x in a.film:
+        n, _, p = x.partition('=')
+        if not n or not os.path.isfile(p): sys.exit(f'--film {x}: NAME=PATH of an existing file')
+        check_film(build_disc.parse_cue(cue)[0]['file'], n)
+        files[n.strip().upper()] = os.path.abspath(p)
+        print(f'{n.strip().upper()}: replaced by the film {p} ({os.path.getsize(p):,} bytes)')
     if a.item_text:
         import item_text                            # the text banks: each may grow within its sectors (in place)
         banks, rep = item_text.image_banks(cue, a.item_text, a.out + '.text', a.s1_disc)

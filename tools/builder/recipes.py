@@ -493,7 +493,7 @@ def s3_base_run(job, plan, ctx):
         # the films (20 Nov 2026): one opening and one logo in S3's places, from the linked disc they belong to
         if any(o.split('=')[0] in films_mod().SWITCHES + (films_mod().NONE_SWITCH,) for o in plan['switches']):   # (No FMV: placeholders)
             f_rep, _, _ = films_mod().placement(plan['switches'], os.path.join(work, 'films'), linked_discs(ctx.get('discs')))
-            for name, path in f_rep.items(): extra += ['--file', f'{name}={path}']
+            for name, path in f_rep.items(): extra += ['--film', f'{name}={path}']     # (26 Nov 2026: any size; --file wants the disc's)
         spec = item_text_spec(plan['switches'])
         if spec:                                    # the text banks (tools/text/item_text.py, 24 Nov 2026)
             extra += ['--item-text', spec]

@@ -1130,4 +1130,15 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   the encoder's hash) or, under No FMV, tiny black placeholder clips (`tools/video/film.py`) in S3's three files. S3's ending plays its
   clips at sector offsets that are now `FILM_END_OFS1..7` in options.h (defaults the disc's: the same code); a compact or
   placeholder ending is built with its own (`films.end_flags`, from banks_build and the Scenario 3 recipes).
+- **A film of another size on the Scenario 3 route (films5):** `recipes.s3_base_run` (since 20 Nov) and `emu/alltest_build.py` handed
+  `films.placement`'s files to `tools/decomp/decomp_image.py` as `--file`, whose check (`check_file_size`, 15 Nov review) refuses any
+  size but the disc's ("the image is not repacked"). So every film choice on S3 other than its own films (another disc's opening in
+  S3's place, a compact copy, No FMV's placeholders) stopped the image step: films_img_nofmv4 / compact4 failed on F33OP.CPK, 18,628 and
+  13,584,384 bytes against 27,917,508 (never seen before because the builder's definitive-s3 template is still "planned"). The
+  check's premise doesn't hold for films: `build_disc.build` keeps a smaller file in its place and moves a larger one to Track 1's
+  end (with `--layout`, which the S3 recipe passes, every extent is placed again without gaps), and the players open a film by file id
+  and read its size from the directory. `--file` keeps its refusal (EFFECT.BIN, SOUND.ENV, the bestiary's files are read by size or
+  offset); films now go through `decomp_image.py --film NAME=PATH` (`check_film`: a .CPK the base image has, any size). The one film
+  read at fixed offsets, F33ED.CPK, gets its offsets through `films.end_flags` (X1ENDING's `FILM_END_OFS`) as before.
+  banks_build (S1/S2/all-in-one) hands `build_disc.build` its replacements directly and never had the check.
 - **Left:** the plan's disc size is still the budget estimate (docs/DISC_BUDGET.md), not the image; the encoder needs numpy.

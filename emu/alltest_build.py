@@ -64,7 +64,7 @@ def main():
         if any(o.split('=')[0] in fm.SWITCHES or o == fm.NONE_SWITCH for o in sw):
             f_rep, _, f_lines = fm.placement(sw, os.path.join(work, 'films'), fdiscs)
             for ln in f_lines: print(ln, flush=True)
-            for name, path in f_rep.items(): extra += ['--file', f'{name}={path}']
+            for name, path in f_rep.items(): extra += ['--film', f'{name}={path}']    # (any size: decomp_image --film)
         eff = recipes.build_effects(job, sw, work)
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
         spec = recipes.item_text_spec(sw)
