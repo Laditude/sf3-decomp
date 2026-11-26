@@ -448,20 +448,15 @@ ORIG(0x0607824C) void x026_setup(void)
     x026_faces_load();
 }
 
-/* the party (X002 export 20 mode 1) and the reserve (mode 2). OPT_RESERVES_ALWAYS: the whole reserve in RES_ALL, its
- * first three rows in RESERVE, no arrows yet */
+/* the party (X002 export 20 mode 1) and the reserve (mode 2). OPT_RESERVES_ALWAYS: the whole reserve in RES_ALL (sorted
+ * whole with OPT_SORT_HQ_BY_LEVEL), its first three rows in RESERVE, no arrows yet */
 ORIG(0x06078348) void x026_lists(void)
 {
     ACTIVE_N = x002_members(1, ACTIVE);
-    if (OPT(RESERVES_ALWAYS)) {
+    if (OPT(RESERVES_ALWAYS))
         RES_ALLN = x002_members(2, RES_ALL);
-        RES_TOP = 0;
-        ARROW_UP = 0;
-        ARROW_DN = 0;
-        res_slice();
-        return;
-    }
-    RESERVE_N = x002_members(2, RESERVE);
+    else
+        RESERVE_N = x002_members(2, RESERVE);
     if (OPT(SORT_HQ_BY_LEVEL)) {
         /* Sort HQ by Level: each list in level order (X002's effective level, as its force fit counts: +10 above class 31, +30
          * above 71), equal levels in id order (an insertion sort of the stable id order); the options page's order: 0 highest
@@ -469,8 +464,8 @@ ORIG(0x06078348) void x026_lists(void)
         s32 low = CFG_GET(CFG_SORT, CFG_DEF_SORT, CFG_LAST_SORT), l, i, j, n, lv, lj, id;
         s16 *a;
         for (l = 0; l < 2; l++) {
-            a = l ? RESERVE : ACTIVE;
-            n = l ? RESERVE_N : ACTIVE_N;
+            a = l ? (OPT(RESERVES_ALWAYS) ? RES_ALL : RESERVE) : ACTIVE;
+            n = l ? (OPT(RESERVES_ALWAYS) ? RES_ALLN : RESERVE_N) : ACTIVE_N;
             for (i = 1; i < n; i++) {
                 id = a[i];
                 u8 *r = x002_record(id);
@@ -484,6 +479,12 @@ ORIG(0x06078348) void x026_lists(void)
                 a[j + 1] = id;
             }
         }
+    }
+    if (OPT(RESERVES_ALWAYS)) {
+        RES_TOP = 0;
+        ARROW_UP = 0;
+        ARROW_DN = 0;
+        res_slice();
     }
 }
 
