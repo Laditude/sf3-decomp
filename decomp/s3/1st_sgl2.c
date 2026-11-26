@@ -706,6 +706,76 @@ ORIG(0x0600560C) u32 sgl_cmd_sprite(const s32 *rec, const u16 *tex, u32 angle)
     return next;
 }
 
+/* a distorted sprite: four screen points (16.16; pts[2k] x, pts[2k + 1] y), the depth z and five attribute halfwords
+ * at at: [0] the texture's entry (8 bytes at GBR+60: its second long into the command's +8), [1] and [2] into +4,
+ * [3] with the depth's high half (after the reserve) into +28, [4] the command word (+0). Every point must lie inside
+ * the screen range (x + GBR+152's high half, y + its low half, as 16.16, unsigned against GBR+140's halves), else
+ * nothing is queued (0; the reserve has counted it). The points go into +12..+27 as (x, y) halfword pairs: in order
+ * when bit 2 of [1] is set; else the first point inside the window (GBR+144 offsets, GBR+132 limits, halfwords) leads,
+ * or failing that the one nearest the origin (|x| + |y| in ones' complement, cut to 16 bits but for the first point's;
+ * ties to the earlier point), the command word's flip bits xored to match (the second point first 0x10, the third
+ * 0x30, the fourth 0x20). The command (36 bytes at GBR+48, which then moves 36 down) is queued as type 40 with the
+ * slave's kick (SGL_CMD_END). Returns 1; 0 when there is no room or a point is off the screen. 26 Nov 2026: in C, with
+ * the original's tail 0x0600F70C (in the clipper's block, which nothing else reaches) and the reserve 0x06016F6C */
+#define SGL_QUAD_IN(q)   ((u32)((s16)(q) + wy) < wly && wlx > (u32)((s16)((q) >> 16) + wx))
+#define SGL_QUAD_ABS(q)  ((((q) << 16 | (q) >> 16) ^ ((q) & 0x80000000 ? ~0u : 0)) + ((q) ^ ((q) & 0x8000 ? ~0u : 0)))
+ORIG(0x06005708) s32 sgl_cmd_quad(const s32 *pts, s32 z, const s16 *at)
+{
+    u8 *c;
+    u32 *p, *pt, q[4], ox, oy, lx, ly, a1, best, g, wlx, wly;
+    s32 wx, wy, k, lead;
+    SGL_RESERVE(z);
+    c = (u8 *)SGL_G32(48);
+    *(u32 *)(c + 8) = *(u32 *)(SGL_G32(60) + (s32)at[0] * 8 + 4);
+    *(u32 *)(c + 4) = ((u32)at[1] << 16) | (u16)at[2];
+    *(u32 *)(c + 28) = ((u32)at[3] << 16) | ((u32)z >> 16);
+    *(u16 *)c = at[4];
+    a1 = (u16)at[1];
+    g = SGL_G32(152);
+    ox = g & 0xFFFF0000;
+    oy = g << 16;
+    g = SGL_G32(140);
+    lx = g & 0xFFFF0000;
+    ly = g << 16;
+    for (k = 0; k < 4; k++) {
+        u32 x = pts[2 * k], y = pts[2 * k + 1];
+        if (x + ox > lx || y + oy > ly) return 0;
+        q[k] = (x & 0xFFFF0000) | (y >> 16);
+    }
+    lead = 0;
+    if (!(a1 & 4)) {
+        g = SGL_G32(144);
+        wy = (s16)g;
+        wx = (s16)(g >> 16);
+        g = SGL_G32(132);
+        wly = g & 0xFFFF;
+        wlx = g >> 16;
+        for (lead = 0; lead < 4 && !SGL_QUAD_IN(q[lead]); lead++)
+            ;
+        if (lead == 4) {
+            lead = 3;
+            best = SGL_QUAD_ABS(q[3]) & 0xFFFF;
+            for (k = 2; k > 0; k--) {
+                g = SGL_QUAD_ABS(q[k]) & 0xFFFF;
+                if (g <= best) { best = g; lead = k; }
+            }
+            if ((s32)best >= (s32)SGL_QUAD_ABS(q[0])) lead = 0;
+        }
+    }
+    /* the order: point k ^ lead in place k (1032, 2301, 3210); the flip bits 0x10, 0x30, 0x20 */
+    if (lead) *(u16 *)c ^= (lead & 1 ? 0x10 : 0) ^ (lead & 2 ? 0x30 : 0);
+    pt = (u32 *)(c + 12);
+    for (k = 0; k < 4; k++) pt[k] = q[k ^ lead];
+    p = (u32 *)SGL_G32(72);
+    p[0] = 40;
+    p[1] = (u32)c;
+    p[2] = 1;
+    p[3] = 0;
+    SGL_CMD_END(p + 4);
+    SGL_G32(48) = (u32)c - 36;
+    return 1;
+}
+
 /* the row table of 0x06009906 (4 rows of 4 bytes) and its mask stay */
 KEEP(0x06009A50)
 /* a textured polygon command: the point at v (x, y, z, scale) through the current matrix, the depth tested against

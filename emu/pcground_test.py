@@ -29,7 +29,7 @@ def rt_blob():
     fixed shifts GCC calls resolved to 1ST's chain as hybrid.py does: (bytes, {original address: C address})"""
     import hybrid
     root = os.path.normpath(os.path.join(HERE, '..'))
-    src = os.path.join(root, 'decomp', 's3', '1st_rt.c')
+    src = os.environ.get('PCG_RT_SRC') or os.path.join(root, 'decomp', 's3', '1st_rt.c')   # (a mutated copy: mutation tests)
     tmp = tempfile.mkdtemp(prefix='pcg_rt_', dir=os.environ.get('TMP'))
     obj, elf, out = (os.path.join(tmp, n) for n in ('rt.o', 'rt.elf', 'rt.bin'))
     hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-DPLATFORM_PC_TEST', '-I', os.path.join(root, 'decomp', 'include'),
@@ -53,6 +53,36 @@ def rt_blob():
         TRAMP[e] = RT_AT + len(blob)
         blob += struct.pack('>8HI', 0xD003, 0x4F22, 0x400B, 0x0009, 0x4F26, 0x000B, 0x6043, 0x0009, e)
     return bytes(blob), fmap
+
+def c_blob(addrs):
+    """--blob: 1ST's C (decomp/s3/1st.c, hybrid.py's flags) with the functions at addrs linked at RT_AT and every other
+    ORIG() section at its own address (so the C's calls reach the original's functions there), for pieces a packed build
+    keeps original for want of room: (bytes, {original address: C address})"""
+    import hybrid
+    root = os.path.normpath(os.path.join(HERE, '..'))
+    src = os.environ.get('PCG_C_SRC') or os.path.join(root, 'decomp', 's3', '1st.c')      # (a mutated copy: mutation tests)
+    tmp = tempfile.mkdtemp(prefix='pcg_blob_', dir=os.environ.get('TMP'))
+    obj, elf, out = (os.path.join(tmp, n) for n in ('c.o', 'c.elf', 'c.bin'))
+    inc = os.environ.get('PCG_INCLUDE') or os.path.join(root, 'decomp', 'include')     # (another include folder: a test)
+    hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-I', inc, '-I', os.path.dirname(src), '-c', src, '-o', obj])
+    secs = sorted(set(re.findall(r'\s(\.orig\.0x[0-9A-Fa-f]{8})\s', hybrid.run([hybrid.tool('objdump'), '-h', obj]))))
+    want = {f'.orig.0x{a:08X}' for a in addrs}
+    lines = [f'PROVIDE({k} = 0x{v:08X});' for k, v in hybrid.LIBGCC.items()] + ['SECTIONS {',
+             f'  .blob 0x{RT_AT:08X} : {{ ' + ' '.join(f'*({s})' for s in sorted(want)) + ' }']
+    lines += [f'  {s} {s[6:]} : {{ *({s}) }}' for s in secs if s not in want] + ['}']
+    lds = os.path.join(tmp, 'c.ld')
+    open(lds, 'w').write('\n'.join(lines) + '\n')
+    hybrid.run([hybrid.tool('ld'), '--no-check-sections', '-T', lds, '-o', elf, obj])
+    hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '-j', '.blob', elf, out])
+    fmap = {}
+    # each wanted section starts with its function (one function a section): its address in .blob
+    heads = hybrid.run([hybrid.tool('objdump'), '-t', obj])
+    names = {sec: name for sec, name in re.findall(r'\sF\s+(\.orig\.0x[0-9A-Fa-f]{8})\s+[0-9a-f]+\s+(\S+)$', heads, re.M)}
+    elfsyms = {name: int(v, 16) for v, name in re.findall(r'^([0-9a-f]{8})\s.*\s(\S+)$', hybrid.run([hybrid.tool('objdump'), '-t', elf]), re.M)}
+    for s in want:
+        if s in names and names[s] in elfsyms: fmap[int(s[6:], 16)] = elfsyms[names[s]]
+    return open(out, 'rb').read(), fmap
+
 
 BASE = 0x06004000
 M32 = 0xFFFFFFFF
@@ -101,12 +131,18 @@ def main():
     ap.add_argument('--hyb', help='a packed 1ST (build_modules.py --pack --pack-keep 1ST); not with --rt')
     ap.add_argument('--only'); ap.add_argument('--seed', type=int, default=1)
     ap.add_argument('--rt', action='store_true')
+    ap.add_argument('--blob', help='ADDR,...: these pieces as the C of 1st.c linked in free RAM (c_blob), not from --hyb')
+    ap.add_argument('--captures', help='DIR[,DIR...] (emu/capture.py) with --rt or --blob: the captured calls too')
     a = ap.parse_args()
     orig = open(os.path.join(WORK, 'S3', '1ST.BIN'), 'rb').read()
     fmap = None
     if a.rt:
         blob, fmap = rt_blob()
         hyb, extra = orig, [(RT_AT, blob)]
+    elif a.blob:
+        blob, fmap = c_blob([int(x, 16) for x in a.blob.split(',')])
+        hyb, extra = orig, [(RT_AT, blob)]
+        a.only = a.only or a.blob
     else:
         if not a.hyb: ap.error('--hyb is needed (or --rt)')
         hyb, extra = open(a.hyb, 'rb').read(), F.overflow(a.hyb)
@@ -131,36 +167,161 @@ def main():
         for k, b in enumerate(bytes_rand(rnd, 24 * 8)): p[(base + (i - 3) * 24 + k) & M32] = b
         return (i & M32, base, 0, 0), p
 
+    def quad():
+        """the distorted sprite: the reserve's fields, the command and list cursors in scratch RAM, the screen range and
+        the window, four points around them, the attribute halfwords and the texture entry they index"""
+        p = {}
+        def w32(ad, v):
+            for i, b in enumerate(struct.pack('>I', v & M32)): p[ad + i] = b
+        def w16(ad, v):
+            for i, b in enumerate(struct.pack('>H', v & 0xFFFF)): p[ad + i] = b
+        good = rnd.randrange(3) != 0                # two runs in three: room in the list, every point on the screen
+        cnt = rnd.randrange(40)
+        w16(gbr + 116, cnt)
+        w16(gbr + 136, cnt + 1 + rnd.randrange(50) if good else rnd.choice((cnt + 1 + rnd.randrange(50), cnt, rnd.randrange(60))))
+        w32(gbr + 104, rnd.randrange(0x10000) if good else rnd.choice((0, 0x10000, 0x40000, rnd.randrange(1 << 24))))
+        p[gbr + 172] = rnd.randrange(1, 9)
+        w16(gbr + 112, 0x7FFF if good else rnd.choice((0x7FFF, 0x100, rnd.randrange(0x8000))))
+        w16(gbr + 170, rnd.randrange(0x10000))
+        p[gbr + 115] = 0
+        w32(gbr + 48, BUF_C + 0x400 + 4 * rnd.randrange(16))
+        w32(gbr + 72, BUF_C + 0x800)
+        w32(gbr + 60, BUF_C + 0xC00)
+        for k, b in enumerate(bytes_rand(rnd, 0x100)): p[BUF_C + 0xC00 - 0x40 + k] = b
+        for k in range(0x60): p[BUF_C + 0x3E0 + k] = 0xEE
+        ox, oy = rnd.choice((160, 176, 0, rnd.randrange(400))), rnd.choice((112, 120, 0, rnd.randrange(300)))
+        lx, ly = rnd.choice((320, 352, rnd.randrange(800))), rnd.choice((224, 240, rnd.randrange(600)))
+        w32(gbr + 152, ox << 16 | oy)
+        w32(gbr + 140, lx << 16 | ly)
+        if rnd.randrange(2):                        # the window over the screen, or anywhere
+            w32(gbr + 144, ox << 16 | oy); w32(gbr + 132, lx << 16 | ly)
+        else:
+            w32(gbr + 144, (rnd.randrange(-300, 300) & 0xFFFF) << 16 | (rnd.randrange(-300, 300) & 0xFFFF))
+            w32(gbr + 132, rnd.randrange(1 << 16) << 16 | rnd.randrange(1 << 16))
+        mode = rnd.randrange(3) if good else 0      # 1: ties in the nearest-point rule, 2: a point on the window's edge
+        if mode:
+            ox, oy, lx, ly = 400, 400, 800, 800
+            w32(gbr + 152, ox << 16 | oy)
+            w32(gbr + 140, lx << 16 | ly)
+        pts = []
+        for k in range(4):
+            if mode:
+                x, y = rnd.randrange(-300, 300), rnd.randrange(-300, 300)
+            elif good:
+                x, y = rnd.randrange(-ox, max(lx - ox, -ox + 1)), rnd.randrange(-oy, max(ly - oy, -oy + 1))
+            else:
+                x = rnd.randrange(-ox - 20, lx - ox + 20) if rnd.randrange(8) else rnd.randrange(-0x8000, 0x8000)
+                y = rnd.randrange(-oy - 20, ly - oy + 20) if rnd.randrange(8) else rnd.randrange(-0x8000, 0x8000)
+            pts.append([x, y])
+        if mode == 1:                               # no point inside (a window of no size); the same |x| + |y| twice or more
+            w32(gbr + 144, 0); w32(gbr + 132, 0)
+            x3, y3 = pts[3]
+            pts[2] = rnd.choice(([y3, x3], [-x3 - 1, y3], [x3, -y3 - 1], pts[2]))
+            pts[1] = rnd.choice(([y3, x3], [-x3 - 1, -y3 - 1], pts[2][::-1], pts[1]))
+            if rnd.randrange(2): pts[0] = rnd.choice((pts[1][::-1], [-pts[2][0] - 1, pts[2][1]], [y3, -x3 - 1]))
+        elif mode == 2:                             # point k on the window's last row or column, or one inside it
+            k = rnd.choice((0, 0, rnd.randrange(4)))  # (the first point most: no earlier point can lead instead)
+            wx, wy = rnd.randrange(-200, 200), rnd.randrange(-200, 200)
+            xs, ys = pts[k][0] + wx, pts[k][1] + wy
+            if rnd.randrange(2):                    # on the last row (inside the columns), or on the last column
+                wly, wlx = ys + rnd.choice((0, 0, 1)), xs + 1 + rnd.randrange(50)
+            else:
+                wlx, wly = xs + rnd.choice((0, 0, 1)), ys + 1 + rnd.randrange(50)
+            w32(gbr + 144, (wx & 0xFFFF) << 16 | (wy & 0xFFFF))
+            w32(gbr + 132, (wlx & 0xFFFF) << 16 | (wly & 0xFFFF))
+        frac = [[rnd.randrange(0x10000), rnd.randrange(0x10000)] for _ in range(4)]
+        if good and rnd.randrange(3) == 0:          # a point on the screen range's last row or column (16.16, exactly)
+            k, c = rnd.randrange(4), rnd.randrange(2)
+            pts[k][c] = (lx - ox, ly - oy)[c] + rnd.choice((0, 0, -1))
+            frac[k][c] = rnd.choice((0, 0, 1))
+        for k, (x, y) in enumerate(pts):
+            w32(BUF_A + 8 * k, x << 16 | frac[k][0])
+            w32(BUF_A + 8 * k + 4, y << 16 | frac[k][1])
+        at = (rnd.randrange(-4, 20), rnd.choice((0, 0, 4, rnd.randrange(0x10000))) if not mode else 0, rnd.randrange(0x10000),
+              rnd.randrange(0x10000), rnd.choice((0, 0x30, rnd.randrange(0x10000))))
+        for k, v in enumerate(at): w16(BUF_B + 2 * k, v)
+        z = rnd.randrange(0x10000, 0x40000000) if good else rnd.choice((rnd.randrange(1 << 24), rnd.randrange(1 << 31), 0x100000, -5, 0, edge32(rnd)))
+        return (BUF_A, z & M32, BUF_B, 0), p
+
+    MAT = 0x060E5000                                # a current matrix (GBR+28) in scratch RAM
+    def mat_pokes(p):
+        for k, b in enumerate(bytes_rand(rnd, 48 * 3)): p[MAT - 48 + k] = b
+        for k, b in enumerate(struct.pack('>I', MAT)): p[gbr + 28 + k] = b
+        return p
+    def mpush():
+        p = mat_pokes({})
+        p[gbr + 32] = rnd.choice((0, 1, 5, 38, 39, 40, 41, 0x7F, 0x80, 0xFF, rnd.randrange(256)))
+        return (edge32(rnd), 0, 0, 0), p
+    def munit():
+        p = mat_pokes({})
+        for k, b in enumerate(bytes_rand(rnd, 48)): p[BUF_A + k] = b
+        return (rnd.choice((0, 0, BUF_A, BUF_A + 4)), 0, 0, 0), p
+    def mdiag():
+        return (edge32(rnd), edge32(rnd), edge32(rnd), 0), mat_pokes({})
+    def scu():
+        p = {0x06000348 + k: b for k, b in enumerate(struct.pack('>I', edge32(rnd)))}
+        return (rnd.choice((0xFFFFFFFF, 0, 0xFFFF7FFF, 0xFFFFFFFE, edge32(rnd))), rnd.choice((0, 1, 0x8000, 0x10000, edge32(rnd))), 0, 0), p
+
     funcs = [
         (0x0600A234, plain(304), False), (0x0600A23E, plain(320), False), (0x0600A268, plain(320), False),
         (0x0600D114, half(), False), (0x0600D11C, half(), False), (0x0600D124, half(), False),
         (0x0600FAB4, lambda: (sqrt_args(rnd) + (0, 0), {}), False),
         (0x0600FEAC, feac, False),
         (0x0601C8BC, attr24, False),
+        (0x06005708, quad, False),
+        (0x06015676, mpush, False), (0x0601568A, munit, False), (0x060156D8, mdiag, False),
+        (0x0602137C, scu, False),
     ]
     if a.rt: funcs = rt_funcs(rnd)
     bad = 0
     for fn, mk, r4res in funcs:
         if only and fn not in only: continue
-        diffs, ends, n = [], {}, 0
+        diffs, ends, n, rets = [], {}, 0, {}
         for k in range(a.runs):
             rnd.seed(a.seed * 1000003 + fn * 7919 + k)
             args, pokes = mk()
             R.pokes = sorted(pokes.items())
             if fmap is not None:
-                if fn not in fmap: sys.exit(f'{fn:08X}: no C for it in 1st_rt.c')
+                if fn not in fmap: sys.exit(f'{fn:08X}: no C for it')
                 ro, rh = rt_pair(R, orig, fn, fmap[fn], args, r4res)
             else:
                 ro, rh = F.pair(R, orig, hyb, fn, args, False)
             ends[ro[0][0]] = ends.get(ro[0][0], 0) + 1
+            if ro[0][0] == 'ret': rets[ro[0][1]] = rets.get(ro[0][1], 0) + 1
             n += 1
             if not F.same(ro, rh, False):
                 diffs.append(f'run {k} args {tuple(hex(x) for x in args)}: {F.detail(ro, rh, False)}')
         R.pokes = []
         bad += bool(diffs)
         print(f'{fn:08X}: ' + (f'same in all {n} runs (original: ' + ', '.join(f'{v} {k}' for k, v in sorted(ends.items())) + ')'
-                                if not diffs else f'DIFFERS in {len(diffs)} of {n}'), flush=True)
+                                if not diffs else f'DIFFERS in {len(diffs)} of {n}')
+              + (' results ' + ', '.join(f'{v:#x}: {c}' for v, c in sorted(rets.items())) if len(rets) <= 4 else ''), flush=True)
         for d in diffs[:5]: print('   ', d)
+    # --captures (with --rt / --blob; a hybrid's captured calls are funcdiff.py's own --captures): the game's calls of
+    # each piece replayed on the state of their frame, the original at its address against the C in free RAM
+    for d in (a.captures.split(',') if a.captures and fmap is not None else []):
+        import json
+        caps = json.load(open(os.path.join(d, 'captures.json'), encoding='utf-8'))
+        for fn in sorted(fmap):
+            if only and fn not in only: continue
+            mine = sorted((c for c in caps if int(c['pc'], 16) == fn), key=lambda c: c['frame'])
+            if not mine: continue
+            runners, diffs, n = {}, [], 0
+            for c in mine:
+                st = os.path.join(d, c['state'])
+                if st not in runners:
+                    runners.clear()
+                    runners[st] = F.Runner(st, BASE, len(orig), extra=extra)
+                    runners[st].steps = 400000
+                Rc = runners[st]
+                Rc.restore()
+                if Rc.c.read_bytes(fn, 16) != orig[fn - BASE:fn - BASE + 16]: continue
+                ro, rh = rt_pair(Rc, orig, fn, fmap[fn], tuple(c['args']), fn in R4_ENTRIES)
+                n += 1
+                if not F.same(ro, rh, False): diffs.append(f'frame {c["frame"]} args {[hex(x) for x in c["args"]]}: {F.detail(ro, rh, False)}')
+            bad += bool(diffs)
+            print(f'{fn:08X}: captured calls ({os.path.basename(d)}): ' + (f'same in all {n}' if not diffs else f'DIFFER in {len(diffs)} of {n}'), flush=True)
+            for x in diffs[:5]: print('   ', x)
     print(f'{bad} pieces differ')
     sys.exit(1 if bad else 0)
 
