@@ -436,6 +436,35 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   essential - are there any other methods we can consider? I saw another widescreen project that pushed to 352x256 and has
   legible text, is it just a matter of reconsidering proportions?" So: the narrowed-font options are rejected; a 352-wide
   mode is being studied (Work/runs/agents/2026-11-26_wide352.md); C phase 2 waits.
+- **27 Nov 2026, round 42** (34 answers verbatim, each with its row's assumption and options, in `answers_42.md`). Short form:
+  - Revised Soundtrack: M1 the "battle" row = the battle map's own background track (combat-scene music is per character,
+    not part of it); M2 "A)"; M3 the user sends a before/after allocation CSV for a moddable template (on the sheet as
+    waiting).
+  - Sort HQ by Level: "Sort by effective level, off by default in Definitive." Turn strip animations: "On by default as a
+    component of the turn strip itself." Enhanced's widescreen: "B for now as default". 352's timing: "a)" (accepted: a
+    battle at 352 can take another course; same rules and odds).
+  - Reserves always accessible: RA1 "a)" (trim only); RA2 "Keep the PD picker rule, unless that rule is to always have at
+    least one hero - there should really be no rule for the PD, any team should be viable and the highest ID member would be
+    the leader for those battles."; RA3 "a)" (each force fitted by level); RA4 "Try A for now, but can you keep this open and
+    show me the mockups for comparison." (4 wide at the 34-pixel spacing); RA5 "Would it not be optimal to do it the way the
+    PD does?" (follow-up on the sheet).
+  - Battle preparation screen (BP1-BP22): BP1 a; BP2 b, "the portraits should be faded, not greyed, they still need their
+    colour"; BP3 A (opens with the party you'd enter with); BP4/BP5 Start brings "Are you ready for battle?" Yes/No, with
+    "You still have room in your force." appended when under the limit, and an over-selection also brings the prompt (no
+    error sound); BP6 before every battle except the S1 and S2 final battles and S3's tri-force (Julian's penultimate and
+    final), holding Start skips; BP7 the ruins/trials dungeons only at their start, and a setting: skip the two-part battles /
+    skip none / default skip only the final ones; BP8 second fronts in main/secondary (or 1/2/3) order; BP9 forces in sequence;
+    BP10 the S1 B22 Synchronology transition moves to Synbios leaving Lookover Tower for Lookover Wall, and the S1 B23 one
+    starts at Synbios entering the Great Wall with Masqurin's line (switch-table changes); BP11 the new design for the PD too,
+    asked before each battle (Start skips); BP12 one view per scenario for now (S1 walled valley, S2 coastal mountains, S3
+    snowy peaks), the backdrop choice per battle to be customisable later (PD images may join); BP13 FMV clips later (on the
+    sheet as waiting); BP14 the third mockup (stretched edges), the HQ storage numbers about 66 % size; BP15 the middle box up a
+    few pixels to align with the accessory icon's bottom; BP16 L/R turn storage pages only when a character's inventory is
+    open (A), else L/R work as usual; a 4th row sits right of row 1 (Right scrolls to page 2); BP17 only the equipment stat
+    change shown, flickering about twice a second on the common beat, white original, light green improved, light yellow
+    lowered; BP18 A; BP19 B (pass items between members); BP20 A; BP21 A (HQ Reserves layout kept for now); BP22 the pick
+    order decides the starting cells: "Yes, this would be an interesting thing to implement."
+  - Art: the S1/S2 Standalones' art pass and PD's White Lord asked (on the sheet).
 - **26 Nov 2026, in chat: a new QoL idea, force selection before every battle** (the user's screenshots in
   Work/reference/battle_prep_2026-11-26/: two Lookover tower viewing-platform views and the HQ party screen). Verbatim:
   "I've had a QoL idea that might circumvent the transfer minutiae or at least provide an alternative if the current
