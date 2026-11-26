@@ -485,18 +485,18 @@ ORIG(0x060C6320) void x039_ts_marks(TS *t, s32 f)
 #if OPT_TURN_STRIP_ANIM
     {
         /* TURN_STRIP_ANIM: the two phases step by the frames since the last call (1ST's frame count, no division: the SH-2 has none).
-         * The box pulses as X003's cursor does (x003_cursors, the transfer select icon of the party screen: an 11-frame cycle, its
-         * size d = the table 0x0603B5D8's entry - 9 over the cycle: -1, 0, 1, 2, 2, 1, 1, 0, 0, 0, 0 pixels); the corner arrows are
+         * The box pulses as X003's cursor does (x003_cursors, the transfer select icon of the party screen: 11 steps of 2 frames, a 22-frame
+         * cycle as measured, its size d = the table 0x0603B5D8's entry - 9 over the steps: -1, 0, 1, 2, 2, 1, 1, 0, 0, 0, 0 pixels); the corner arrows are
          * drawn 16 frames and left out 4 (the arrows round a unit's tile on the map: a 20-frame cycle, measured) */
         u32 now = MEM32(0x060214CC), n = now - t->at;
         t->at = now;
         if (n > 40)
             n = 0;
         while (n--) {
-            t->pa = t->pa >= 10 ? 0 : t->pa + 1;
+            t->pa = t->pa >= 21 ? 0 : t->pa + 1;
             t->pb = t->pb >= 19 ? 0 : t->pb + 1;
         }
-        k = t->pa;
+        k = t->pa >> 1;
         d = k < 4 ? k - 1 : k < 7 ? (k == 4 ? 2 : 1) : 0;
         on = t->pb < 16;
     }

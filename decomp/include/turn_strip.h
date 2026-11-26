@@ -38,7 +38,7 @@ typedef struct {
     u8 id[100];                                    /* the round's units in turn order */
 #if OPT_TURN_STRIP_ANIM
     u32 at;                                        /* TURN_STRIP_ANIM: 1ST's frame count when the marks were last made */
-    u8 pa, pb;                                     /* the selection box's pulse (0-10, X003's cursor cycle) and the corner arrows'
+    u8 pa, pb;                                     /* the selection box's pulse (0-21: X003's cursor cycle of 11 steps of 2 frames) and the corner arrows'
                                                       flash (0-19) phases */
 #endif
 } TS;
