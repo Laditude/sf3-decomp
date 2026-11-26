@@ -1248,6 +1248,7 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   compiled as an ordinary `#if` constant like the strip itself.
 - **Measure before copying:** the HQ cursor's pulse is 22 frames (11 steps of 2), not the 11 the code suggests; the map
   arrows are 16 on / 4 off (VDP1 command list, `Work/tmp/qolsort/strip_test.py`, `arrows.py`).
+
 ## 26 Nov 2026, pcreq29: S1's possessive code on the original US disc
 
 - `charmap.possessive` (P10) knew only 0x11 P (a named character) before code 28. The US original also puts it after
@@ -1380,3 +1381,28 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   - The purges are no-ops.
   - Hooks: `sgl_pc_record(rec, command word, index)` at every place a record goes into a depth list; `sgl_pc_frame_end`.
   - `sgl_slv_nlists` (128) sets the depth lists, and the lists' layout follows it.
+## 27 Nov 2026, sync3a: the switching point's line cuts; switch 33 at the user's round-42 trigger
+
+- **Cuts with one half, no mark.** Phase 2's cuts have two halves and carry the in half's due in the campaign's `cut`
+  byte. The switching point's are halves alone: S2 scene 83 entry 1 stops after Syntesis's 0x8F8 and makes its own end's
+  move (S1 then plays its scene 70 from its resume point: no in half), and entry 2 trims itself after S1's whole scene 71
+  (no out half). `banks.h` `bank_cut_next(k)` is `bank_cut_out` without the mark: the Synchronology's mode, switch k - 1
+  fired, k not. The in half tests `bank_cut_next(SYNC_CUT_S2_POSTBATTLE + 1)` (switch 18, the one into S2, fired; 19 not),
+  so S1's X1TWN08B needs no code to arm it, and a save made between the switch and the scene keeps working (the done bits
+  are in SF3SYNC's campaign block). `switch_table.py` CUTS take `next` alone, `first` alone or both; sync_run checks the
+  mark only for a cut with both (untouched for an out half alone).
+- **The out half is a jump to the scene's own end** (`goto cut` before its music fade and 90-frame fade out, flag 0x809,
+  exit 1): the plan's "CUT, fade out" is the original's own fade, and the tail writes nothing else (S2's `f_0605E610`
+  only tests 0x420 / 0x421 between the cut and its end). Cost 8 bytes in the sync build (5,692 of the 6,084-byte slot).
+- **The in half is phase 2's replay with its own end point.** The skip starts at the cutscene's begin with the display
+  off and ends after Campbell's 0x93A (C 0x9D9, `bank_ff_end`), so the rows the plan keeps play: by the plan's rule only
+  the staging leading into a skipped line goes with it, and the rows after 0x93A (the nods, Medion's force walking off,
+  the fade, the new shot, Campbell's bounce) lead into 0x93B. Ending at the say of 0x9DA instead (the skip's own stop)
+  would leave those out: a one-line move if the user wants the scene to open on the new shot. Cost 88 bytes (4,156 of
+  4,224). The layer and the bank files are unchanged (the table's moves are the same).
+- **Switch 33 was already at the user's corrected trigger.** Round 42 (BP10) puts S1's B22 hand-over at Synbios leaving
+  Lookover Tower for the Great Wall and S1's return at Masqurin's Great Wall line. Phase 1 had resolved the hand-over's
+  line (Palsis's 0x86A, spoken after B23) to the scene end nearest before B23: S1 134's exit 3 -> 28.1, which is that
+  trigger, and S1 comes back at 28.1, whose pre-battle cutscene (X1BTL123 `f_0605E680`, under flag 0x547) opens with
+  0x850. So the table's moves stay; the anchor records the decision (its question and phase-2 note removed) and the
+  nightly's run steps on 134's exit 3, so the switch comes from the scene's own exit, not the guide's forced move.
