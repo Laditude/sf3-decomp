@@ -549,3 +549,6 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   text is read back from VDP1 by matching the stroke (nibble 1-2) to the 1-bit glyph; the earlier matcher (any non-zero
   nibble) read 3 as 9 and 8 as 6. Modules loaded from the disc in battle (X017, X022) were tested from an image copy with the
   relinked files quick-patched in (Work/tmp/qolui/img); X002 (resident) installed packed into the state.
+
+- **26 Nov 2026, jobq: jobs run through tools/jobq_exec.py**, which leaves each command's exit code in Work/jobq/<name>.rc. A restarted runner adopts the jobs still running by pid and, when one ends, reads its exit code instead of marking it "process died" (on 26 Nov three finished builds were marked failed after a runner restart and their dependents dropped). Tested: adopted jobs ending 0 and 3 are marked done / failed and the dependant runs. Jobs started by an older runner have no .rc file: restart the runner only when the queue has none running, or check their logs.
+- **26 Nov 2026, the build cache proven on whole images** (O90): S2 and all-in-one images byte-identical off / cold / warm.
