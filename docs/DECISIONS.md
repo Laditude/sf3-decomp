@@ -436,6 +436,28 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   essential - are there any other methods we can consider? I saw another widescreen project that pushed to 352x256 and has
   legible text, is it just a matter of reconsidering proportions?" So: the narrowed-font options are rejected; a 352-wide
   mode is being studied (Work/runs/agents/2026-11-26_wide352.md); C phase 2 waits.
+- **26 Nov 2026, in chat: a new QoL idea, force selection before every battle** (the user's screenshots in
+  Work/reference/battle_prep_2026-11-26/: two Lookover tower viewing-platform views and the HQ party screen). Verbatim:
+  "I've had a QoL idea that might circumvent the transfer minutiae or at least provide an alternative if the current
+  solution is viable. Could we add a force-selection within the blackout of a battle loading? The 4 images from lookover
+  tower viewing platform (example screenshot attached) would be good backgrounds for this (they could be warped similarly to
+  the Gabriel room background to extend to the sides more, if that's simple for you to do). The user would have a single
+  window, ideally 8 portraits across but 7 is acceptable as the window could be tightened slightly and the max MP/HP values
+  (the slash and numbers after it) could be dropped. Ideally, the user presses C on a portrait to select that character for
+  deployment, B or C again to cancel them, receiving a negative sound effect if they try to add members beyond the limit.
+  Portraits are greyed by default and coloured when selected for deployment. The extra space created by removed max HP/MP
+  values should give enough room for all the other stats/magic/items to slide to the left, allowing room for the 4
+  inventory icons to be displayed to the right of the equipment (header : ITEM). From there, the user can press A to open a
+  new cursor box over their items, a smaller version of the character select one, and be able to swap their equipment with
+  valid items in their inventory (eg Dantares swap a lance for a spear in his inventory, but not a healing herb). If we can
+  add this as well the windows move up a few pixels, making room for a bar underneath - which displays the headquarters
+  storage for the force and allows the user to swap items into their inventory (viable equipment can be put straight into
+  equipment slots). Same principle as transferring characters in HQ - select item 1 (with A or C), select item 2, the items
+  swap. Press down from the character inventory to go to HQ inventory. HQ inventory cannot be swapped, selecting something
+  in HQ inventory will auto-put the cursor on the first item slot of the items (right of the weapon slot), while selecting
+  an item/equipment in the inventory allows the user navigate to the HQ storage bar. The storage bar should be page scrolled
+  with L and R, or by the user pressing left or right at the far left or far right end of the bar. This should happen before
+  every battle." (Study and mockup first; Reserves always accessible continues as built.)
 - **26 Nov 2026, round 41** (verbatim with each row's assumption and options in `answers_41.md`):
   - Reserves always accessible (questions in Work/runs/agents/2026-11-26_reserves_study.md): R1 "A)"; R2 "We just need a way
     of keeping the active force size to the deployment limit of the next battle. If this can be determined, that would be
