@@ -305,7 +305,10 @@ from it.
 reader (SF3PC's `m3/tools/image_units.py`) needn't work it out from the work folder's files and banks_build's rules:
 - `commit`: HEAD of the repository the builder ran from; `changed`: the tracked files under decomp/, tools/, emu/, data/
   that differ from it (the build copies the working tree; at most 50); `decomp_sha1`: the copy's decomp/ (the C compiled);
-  every recipe writes these (the S3 recipes these only, for now);
+  every recipe writes these (the S3 recipes these only, for now). `commit_from` (26 Nov 2026): `git`, or for a builder run
+  from an export (`git archive`, no .git) `COMMIT` (tools/builder/COMMIT, which git archive fills in: .gitattributes
+  export-subst) or `.commit` (the export root's stamp, as SF3PC's nightly_pc.py writes it); git counts only when its top
+  level is the builder's repository (an export inside another checkout takes its stamp);
 - the scenario layer's recipes (Definitive Standalone S1 / S2, the all-in-one) and the nightly's PD Standalone add the image
   step's `image_files.json` (`banks_build.image_files`, beside its image.txt): `banks` (the work folder's banks/,
   absolute; `banks_rel` from the record's folder), `scenario`, `base_cflags` (hybrid.py's own flags), `stages` {folder
@@ -314,7 +317,11 @@ reader (SF3PC's `m3/tools/image_units.py`) needn't work it out from the work fol
   gives each one's address; `packed`: the original's addresses; `linked`: an overlay's link map; `driver`: SOUND.ENV;
   `disc`: the PD's own effect blocks, re-pointed), `build` (the build's file), `changed_after` (the bank or link step's copy
   when it changed words after the build: the scenarios' module builds, X002's item rows, S1's cartridge words), `sha1`,
-  `map`, `map_sha1`, `digest` (flags, layout, map)}. The port's and the disc's data files are not listed.
+  `map`, `map_sha1`, `digest` (flags, layout, map)}. The port's and the disc's data files are not listed. (26 Nov 2026)
+  `sha1` is of the file's bytes on the image: a file a step on the image changed after its files were written (S1's
+  space step: the voice table of the five HQ scene files `_SS01CD`, `_SS01DC`, `_SS01E7`, `_SS01FB`, `_SS01FD`, 18
+  bytes each; the all-in-one's space passes) has its image bytes kept as `images/<name>/after_image_step/<file>`, which
+  `changed_after` names, and `image_step` says which step.
 - The stages' exact flags: each stage whose flags are more than its switches writes `cflags.txt` beside its stamp: the
   relink (with X002's start scenes, BANK_TITLE_SCENE / the PD's two), cart1st / high1st (BANK_DIR_ON_CART / BANK_DIR_HIGH),
   the layer (its file ids, BANK_BOOT, BANK_BUFFER_BYTES, -mrelax), the HQ Bestiary overlay (bestiary_build.py: the switches,

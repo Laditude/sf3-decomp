@@ -577,7 +577,6 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   trap) and `run` is refused. emu/paths.py WORK is unchanged on purpose (worktree tools reading the developer's Work by accident would
   be worse than a missing folder: fromdisc_proof's deny trace relies on it).
 
-
 ## 25 Nov 2026: the relayout merged (O17)
 
 - **Rebase onto O73 (relink_modules.py):** the two features meet in `relink()` and stay independent. X003's items'-text hole is
@@ -656,7 +655,6 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - `build_contents.py`: `image_facts` reads the record, the image step's `image.txt` and the `flags.txt` files; those beat the
   catalog's labels, and `warnings` puts a line at the top when plan and image disagree. Reason: CONTENTS said "Campaign select off"
   and could not see the Synchronology on an image that had both.
-
 
 ## 25 Nov 2026, syncsave: the Synchronology's save (playtest P14, P15)
 
@@ -1049,7 +1047,6 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **Byte identity:** every addition is `if (bank_cut_*(...))` / `if (FF_ON)` with constants 0 without BANK_SYNC; the four
   files' objects compiled without BANK_SYNC are identical to main's (with and without OPT_SCENARIO_BANKS; Work/tmp/sync2/cc_check.py).
 
-
 ## 26 Nov 2026, pcreq21: the build record's commit and per-file stages (SF3PC requests 21-24)
 
 - **Where the facts come from.** The image step (`banks_build.image`, `image_pd`, `image_all`) is the only place that knows
@@ -1216,3 +1213,23 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - X1SARA3.BIN is byte-identical in run3's image and main c500a43e's (packed and relinked), so neither afc7e3c1's relink
   nor Leaders Speak touched the cut. Leaders Speak's No lines grow S1's text files at their end; no earlier id moves.
   Proof: sync_run on the nightly's own image with these steps (Work/tmp/syncreg/run1).
+
+## 26 Nov 2026, pcreq25: the record's image bytes, an export's commit, the Standalone's boot in save_original_play (SF3PC requests 25-28)
+
+- **image_files hashes the image (request 26).** S1's space step runs on the finished image (it rewrites the five HQ
+  scene files' voice table in place), so the record's SHA-1 of the build's file was stale for those five. Moving
+  image_files before or after the step could not fix it: the step changes the image, not the files the record hashed.
+  `image_files(image=...)` now reads each listed file from the image (iso.py), records that SHA-1, and keeps any file
+  whose bytes differ from its build as `after_image_step/<name>` beside image.txt (`changed_after` names it, `image_step`
+  the step), so a reader can still diff the build against what is on the disc. All three image steps pass the image
+  (S1/S2 Standalone, PD, all-in-one). Not a BUILD_TOOL, so no builder cache key moves.
+- **An export's commit (request 27).** `git archive` fills `tools/builder/COMMIT` (`$Format:%H$`, `.gitattributes`
+  export-subst); `source_facts` takes it when the repository is no checkout, else the export's `.commit` (SF3PC's
+  nightly_pc.py stamp). It now takes git's HEAD only when git's top level is the builder's repository: an export unpacked
+  inside another checkout (a worktree's folder) used to get that checkout's HEAD.
+- **save_original_play (request 28).** The script took X002's 43.4 (the attract, which runs before the title on a
+  Standalone) for a new game and stopped at frame 865. The pad names were right (libretro's RetroPad B is the Saturn's
+  A on Beetle). It now boots as SF3PC's `boot_standalone`: Start only in the title (scene 2), then the Saturn's A 4 frames
+  in 40; a 43 counts as a new game only after the title.
+- **Request 25 needed no change:** X006's walls word in the PD's OPPREM.MPD / MOVSEL.MPD is 0x00010000, and the original
+  reads the BIOS there too (ENGINE_NOTES, 26 Nov).
