@@ -75,7 +75,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'emu'))
 from paths import WORK
-# the all-in-one's art pass (26 Nov 2026: tools/decomp/art_pass.py), loaded by its path: never put HERE on sys.path at the
+# the art pass (26 Nov 2026: tools/decomp/art_pass.py; the all-in-one's and, from 27 Nov, the Definitive Standalones S1 /
+# S2's: DECISIONS round 43, "they should all be drawing from the same pool"), loaded by its path: never put HERE on sys.path at the
 # top. The relink's workers (parjobs, spawn) run this file's top again and then import relink_modules by name, which must
 # be the new copy's (`relink`: NEW/tools/decomp first; its banks_map.h): HERE first gave them this folder's, whose
 # decomp/include has no banks_map.h (every module "NOT RELINKED", art1-fit/art1-img 26 Nov)
@@ -1092,7 +1093,7 @@ def plan():
     s1 = [n for i, n in sorted(names.items()) if n != SC['bd']]
     s1 = sorted(s1, key=lambda n: (not n.startswith('_SS'), n))   # the scene files into S3's scene files' places
     s1 += end_files()                                             # S1's ending clips (FILM_END_S1) after the port's files
-    if ALL: s1 += sorted(art_pass.model_names(SCEN))              # (the all-in-one's art pass) the kept looks' model files
+    s1 += sorted(art_pass.model_names(SCEN))                      # (the art pass) the kept looks' model files
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
     nxt = FIRST_NEW + len(NEW_FILES)
     # the specials block and the monster bank at their one ids (SPBK_ID, MBANK_ID: the switch-on builds name them)
@@ -1465,7 +1466,7 @@ def battle_builds(bd, img, rep, ids=None, names=None):
         x07[st:st + 768] = bd[sto:sto + 768]
         files += [('ENEMYS.CHP', img(fes)), ('ENEMYS2.CHP', img(fes2))]
         hrep += f', the sprite-set table, its ENEMYS.CHP / ENEMYS2.CHP (files {img(fes)}, {img(fes2)})'
-    if ALL and art_pass.SPRITES.get(SCEN):           # (the all-in-one's art pass: S3's entries in the bank's own files)
+    if art_pass.SPRITES.get(SCEN):                   # (the art pass: S3's entries in the bank's own files)
         if not (fe and sto and fes and fes2): sys.exit(f'art pass: {SCEN} has no ENEMY.CHP / ENEMYS.CHP / ENEMYS2.CHP of its own')
         tabs = [('ENEMY.CHP', bytes(hud), names[fe], s3x07[h:h + 768], 'ENEMY.CHP')] + \
                [(n_, bd[sto:sto + 768], names[f_], s3x07[0x0605CFE0 - B07:0x0605CFE0 - B07 + 768], n_)
@@ -1485,7 +1486,7 @@ def battle_builds(bd, img, rep, ids=None, names=None):
     al, so_, mo_ = pairs(bd, ao), pairs(bd, mo), pairs(bd, models)
     first, cnt = struct.unpack_from('>HH', bd, mfiles)
     mids = [img(struct.unpack_from('>H', bd, mfiles + 4 + 2 * k)[0]) for k in range(cnt)]
-    if ALL and art_pass.OWN_MODELS.get(SCEN):       # (the all-in-one's art pass: the kept looks as the bank's own models)
+    if art_pass.OWN_MODELS.get(SCEN):               # (the art pass: the kept looks as the bank's own models)
         mo_, mids, mrep = art_pass.model_pairs(SCEN, mo_, first, mids, ids)
         cnt = len(mids)
         ART_REP.append('art pass, combat models: ' + '; '.join(mrep))
@@ -1598,7 +1599,7 @@ def battle_builds(bd, img, rep, ids=None, names=None):
     iso, dfiles = x5lib.disc_files(SCEN)
     f64 = next(f for f in dfiles if f['name'] == 'FACE64M.DAT')
     f64d = iso.read(f64['lba'], f64['size'])
-    if ALL and art_pass.F64M.get(SCEN):              # (the all-in-one's art pass: S3's status portraits in the bank's slots)
+    if art_pass.F64M.get(SCEN):                      # (the art pass: S3's status portraits in the bank's slots)
         f64d, prep = art_pass.f64m(SCEN, f64d)
         ART_REP.append('art pass, FACE64M.DAT: ' + '; '.join(prep))
     open(os.path.join(OUT_BANKS, pre + 'F64M.DAT'), 'wb').write(f64d)
@@ -1754,15 +1755,15 @@ def banks(a):
     if x22[at22:at22 + 3600] != s3x22[at22:at22 + 3600]: sys.exit('X022\'s build has no face table at 0x060765B0')
     ftab = [struct.unpack_from('>III', bd, offs['face'] + 12 * k) for k in range(300)]
     ART_FILES.clear()
-    if ALL:                                          # (the all-in-one's art pass: S3's dialogue faces of art_pass.FACES)
-        o, npc_ = offs['npc'], []
-        while struct.unpack_from('>h', bd, o)[0] != -1: npc_.append(struct.unpack_from('>hHH', bd, o)); o += 6
-        ftab, frep, freed = art_pass.faces(SCEN, ftab, npc_, WORK, {i: n for n, i in s3.items()}, set(reuse))
-        mfiles, mrep = art_pass.model_files(SCEN, os.path.join(OUT_BANKS, 'art'))
-        ART_FILES.update(mfiles)
-        ART_REP[:] = ([f'art pass, dialogue faces: {"; ".join(frep)}' + (f'; no face names the port\'s '
-                       + ', '.join(names.get(i, str(i)) for i in freed) + ' any more (kept on the disc: their numbers '
-                       'still map there)' if freed else '')] if frep else []) + [f'art pass, model files: {"; ".join(mrep)}']
+    # (the art pass: S3's dialogue faces of art_pass.FACES, the kept looks' model files; the all-in-one and the Standalones)
+    o, npc_ = offs['npc'], []
+    while struct.unpack_from('>h', bd, o)[0] != -1: npc_.append(struct.unpack_from('>hHH', bd, o)); o += 6
+    ftab, frep, freed = art_pass.faces(SCEN, ftab, npc_, WORK, {i: n for n, i in s3.items()}, set(reuse))
+    mfiles, mrep = art_pass.model_files(SCEN, os.path.join(OUT_BANKS, 'art'))
+    ART_FILES.update(mfiles)
+    ART_REP[:] = ([f'art pass, dialogue faces: {"; ".join(frep)}' + (f'; no face names the port\'s '
+                   + ', '.join(names.get(i, str(i)) for i in freed) + ' any more (kept on the disc: their numbers '
+                   'still map there)' if freed else '')] if frep else []) + [f'art pass, model files: {"; ".join(mrep)}']
     faces = b''
     for k in range(300):
         f, o, z = ftab[k]
@@ -1929,7 +1930,7 @@ def banks(a):
         rep.append(f"{SCEN}'s directory: the root's file {ALL_DIR[SCEN]} (the bank file's dir); the all-in-one's S3 bank "
                    f"file is written by `image`")
     rep += ART_REP
-    if ALL and sorted(n for n in art_pass.model_names(SCEN) if n not in ART_FILES):
+    if sorted(n for n in art_pass.model_names(SCEN) if n not in ART_FILES):
         sys.exit(f'art pass: model files planned but not written: {sorted(set(art_pass.model_names(SCEN)) - set(ART_FILES))}')
     json.dump(dict(ids=ids, reuse=reuse, entries=nxt, new_game=[sc, en], **({'port_files': port_files} if port_files else {}),
                    **({'art_files': dict(ART_FILES)} if ART_FILES else {})),
@@ -2508,6 +2509,10 @@ def image(a):
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
+    art = pl.get('art_files', {})                          # (the art pass, 27 Nov 2026: the kept looks' models, S3's sprite
+    lack = sorted(n for n in art if n not in ids)          # entries; as the all-in-one's all_dirs)
+    if lack: sys.exit(f'{SCEN}: the art pass\'s files {lack} have no id in the plan')
+    add.update(art)
     import added_lines                                     # the project's lines of the switches on (data/text, 17 Nov 2026)
     lines, lrep = added_lines.banks(SCEN, on_switches(), add, os.path.join(BANKS, 'text_' + SCEN.lower()))
     add.update(lines); rep += lrep
@@ -2515,6 +2520,8 @@ def image(a):
     add.update(tb); rep += trep
     lb, lrep = leaders_speak_banks(add)                    # (after the item text: its room kept first)
     add.update(lb); rep += lrep
+    nb, nrep = art_names(add, SCEN, os.path.join(BANKS, 'artnames_' + SCEN.lower()))   # (the art pass's names, within the
+    add.update(nb); rep += nrep                                                        # table's place as the steps above)
     # GFS's directory table (banks.h): work RAM-L from DIR_RAML when every text bank ends before it; else, the port's
     # long banks laid out tight (17 Nov 2026), from DIR_HIGH when every bank then ends by it and the disc's files fit its
     # entries (Definitive S2 from the translation); else the cartridge, the banks as they are
@@ -2626,7 +2633,7 @@ def all_dirs(rep, base='original'):
 
 
 def art_names(files, scen, out, room=True):
-    """(the all-in-one's art pass, tools/decomp/art_pass.py NAMES) every text bank among FILES {name: path} with SCEN's
+    """(the art pass, tools/decomp/art_pass.py NAMES; the all-in-one and the Standalones) every text bank among FILES {name: path} with SCEN's
     renamed monsters -> ({name: new path}, [report lines]). A bank is encoded again (x5lib.encode: a new Huffman tree)
     and laid out tight (x5lib.compact), so shorter names can still give a few bytes more (26 Nov: S1's _ST02B2.BIN
     37,592 -> 37,608). ROOM (the port's banks): each bank stays within the directory table's place as the item text step
