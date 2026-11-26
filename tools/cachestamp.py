@@ -117,6 +117,15 @@ def dirty_files(kind):
 
 
 def quick_sha(path):
+    if os.path.isdir(path):                  # an installed disc folder (SF3PC): its files' names and sizes, the system area
+        h = hashlib.sha1(); size = 0
+        for d, ds, ns in os.walk(path):
+            ds.sort()
+            for n in sorted(ns):
+                q = os.path.join(d, n); size += os.path.getsize(q)
+                h.update((os.path.relpath(q, path) + '|' + str(os.path.getsize(q)) + '|').encode())
+        with open(os.path.join(path, '_disc', 'system.bin'), 'rb') as f: h.update(f.read(4 << 20))
+        return dict(size=size, sha1=h.hexdigest())
     st = os.stat(path)
     h = hashlib.sha1(); h.update(str(st.st_size).encode())
     with open(path, 'rb') as f: h.update(f.read(4 << 20))

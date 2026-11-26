@@ -44,6 +44,8 @@ ISO_CHARS = set('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.')
 
 def parse_cue(path):
     """-> list of tracks: dict(file, mode, index0, index1) with byte offsets into their file."""
+    if os.path.isdir(path):
+        raise ValueError(f'{path}: an installed disc folder has no .cue; this step builds or patches a disc image and needs the image')
     base = os.path.dirname(os.path.abspath(path)); tracks = []; cur_file = None
     msf = lambda t: (int(t[0:2]) * 60 + int(t[3:5])) * 75 + int(t[6:8])
     for ln in open(path, encoding='utf-8', errors='replace'):

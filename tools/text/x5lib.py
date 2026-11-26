@@ -76,8 +76,14 @@ WORK = PROJECT + 'Work/text/'
 CUES = {}                       # {normcase(first track): its .cue} of the given images (cue())
 
 
+def is_folder(path):
+    """an installed disc folder (SF3PC docs/INSTALL.md: files, _disc/system.bin, layout.txt), not an image"""
+    return os.path.isdir(path)
+
+
 def track1(path):
-    """the first data track of a disc image: a .cue's first FILE, else PATH itself"""
+    """the first data track of a disc image: a .cue's first FILE, else PATH itself (an installed disc folder: the
+    folder, which tools/disc/iso.py's Iso reads in place of a track)"""
     if not path.lower().endswith('.cue'): return path
     import re
     base = os.path.dirname(os.path.abspath(path))
@@ -114,6 +120,9 @@ def cue(tag_or_path):
     """the .cue of a disc image (a tag or a track 1 .bin): the originals' are named without ' (Track 1)'; an image given
     in SF3_DISCS by its .cue, that .cue"""
     t = DISCS.get(tag_or_path, tag_or_path)
+    if is_folder(t):
+        raise FileNotFoundError(f'{t}: an installed disc folder has no .cue (audio tracks are not part of it); this step '
+                                f'needs a disc image, not a folder')
     if os.path.normcase(os.path.abspath(t)) in CUES: return CUES[os.path.normcase(os.path.abspath(t))]
     p = os.path.splitext(t)[0]
     for c in (p + '.cue', p.replace(' (Track 1)', '') + '.cue'):
