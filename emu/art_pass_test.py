@@ -1,4 +1,5 @@
-"""The all-in-one's art pass in play (26 Nov 2026, tools/decomp/art_pass.py): in battles of one bank requested from a field
+"""The art pass in play (26 Nov 2026, tools/decomp/art_pass.py; the all-in-one, or a Definitive Standalone S1 / S2 from
+27 Nov, its scenario's files in the root): in battles of one bank requested from a field
 of the image (a SYNTHETIC entry, as emu/combat_models_test.py: the force AI-led with 999 HP and attack 250), what the
 game draws for the pass's models, status portraits and dialogue faces, and the names in the battle's text.
 
@@ -47,13 +48,14 @@ class Img:
         self.iso = Iso(build_disc.parse_cue(cue)[0]['file'])
         self.ents = list(self.iso.walk())
         self.by_name = {e['name']: e for e in self.ents}
+        self.all = any(n.startswith('S1/') for n in self.by_name)    # (the all-in-one; else a Standalone: the root)
 
     def file(self, name):
         e = self.by_name[name]
         return self.iso.read(e['lba'], e['size'])
 
     def by_id(self, scen, i):
-        pre = DIRS[scen]
+        pre = DIRS[scen] if self.all else ''
         e = next((e for e in self.ents if e['dirindex'] == i and (e['name'].startswith(pre) if pre else '/' not in e['name'])), None)
         return e and (e['name'], self.iso.read(e['lba'], e['size']))
 
@@ -117,7 +119,7 @@ def main():
     def result(kind, what, verdict, detail):
         res.append((kind, what, verdict, detail)); say(f'{verdict}: {kind} {what}: {detail}')
     img, sc = Img(a.cue), a.scenario
-    pre = DIRS[sc]
+    pre = DIRS[sc] if img.all else ''
     # the bank's files (its directory's records named by the bank's swaps are the images' names: _S1F64M.DAT, ...)
     targets = {}                                     # label -> (needle, old needle or None)
     if art_pass.F64M.get(sc):
