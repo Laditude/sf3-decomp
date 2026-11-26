@@ -133,7 +133,7 @@ SYNC_EVENTS = ['2:47:exit:2', '1:43:cell:2', '2:49:cell:12', '1:51:exit:1', '1:5
                '1:134:exit:3']
 SYNC_KILL_FIRST = ['1:8:0x80,0x87']
 # (27 Nov 2026, sync3a) S2's battle B5 (row 11) restarts itself at any end with the scene left at 11 (OPEN_ISSUES): its
-# forced wins also set the victory's exit 83.2 (SYNTHETIC), so switch 17 and the post-battle cut-in (switch 18) come
+# forced wins also set the victory's exit 83.2 (SYNTHETIC), so the run gets on to switch 17 and the post-battle cut-in
 SYNC_BATTLE_EXIT = ['2:11:83.2']
 
 # step: (slots, after, in the quick run)
