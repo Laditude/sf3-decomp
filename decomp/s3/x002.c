@@ -265,6 +265,60 @@ ORIG(0x0602A7B4) s32 x002_force_fit_export(s32 want)
     return x002_force_fit(want);
 }
 
+/* export 27: a character's group set, its reserve bit kept */
+ORIG(0x0602A7C8) s32 x002_force_group(u32 id, u32 g)
+{
+    u32 n = id * 4;
+    return x002_nibble_set(n, (x002_nibble(n) & 8) | g);
+}
+
+/* export 78: a unit's effective level: its level (+0x13), for a character +10 in a class above 31 and 20 more above
+ * 71 */
+ORIG(0x0602A7F8) s32 x002_eff_level(s32 id)
+{
+    u8 *r = x002_record(id);
+    s32 lv = r[0x13], cls = r[0x78];
+    if (id <= 59) {
+        if (cls > 31) lv += 10;
+        if (cls > 71) lv += 20;
+    }
+    return lv;
+}
+
+/* the active force (members mode 1) brought to `want`, a character a pass for up to 21 passes (then a debug print):
+ * too many sends the active one of lowest effective level (the last of equals; never the leader, game state +0x100,
+ * or character 31) to the reserve; too few brings back the reserve one of highest level (the last of equals); it
+ * stops when the count is right or the reserve is empty */
+ORIG(0x0602A840) s32 x002_force_fit(s32 want)
+{
+    s16 ids[62];
+    s32 k, n, i, best, lv, bl, id, add;
+    u32 v;
+    for (k = 0; k <= 20; k++) {
+        n = x002_members(1, ids);
+        if (want == n) return want;
+        add = want >= n;
+        if (add) {
+            n = x002_members(2, ids);
+            if (!n) return 0;
+        }
+        best = -1;
+        bl = add ? 0 : 100;
+        for (i = 0; i < n; i++) {
+            id = ids[i];
+            if (!add && (id == GS[0x100] || id == 31)) continue;
+            lv = x002_eff_level(id);
+            if (add ? lv < bl : lv > bl) continue;
+            best = id;
+            bl = lv;
+        }
+        if ((u32)best > 59) continue;
+        v = x002_nibble(best * 4);
+        x002_nibble_set(best * 4, add ? v & 7 : v | 8);
+    }
+    return CALLF(FN1ST(0x060142E8), s32, (u32, s32, s32))(0x0602A834, 1, 2);
+}
+
 /* export 81: the monsters (0x80-0xBB) on side 0 (record +0x97) into out (s16, -1 ended; when not 0); returns how
  * many */
 __attribute__((optimize("no-ivopts")))
