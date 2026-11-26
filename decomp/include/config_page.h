@@ -31,8 +31,7 @@
 #define CFG_B_B             0x113           /* the enemies' speed (low), the palette (high) */
 #define CFG_B_C             0x11A           /* Walcuray's level + 1 */
 #define CFG_B_D             0x118           /* (reserved) Unbroken Music: continues in towns (a place a 2-bit value) */
-#define CFG_B_E             0xF7            /* the Friendship Counter's mode (low: qol_runtime.h's bits 0-1, qol-3), (reserved)
-                                             * Unbroken Music's volume (high) */
+#define CFG_B_E             0xF7            /* the Friendship Counter's mode (low: qol_runtime.h's bits 0-1, qol-3), (high) Sort HQ by Level's order */
 #define CFG_CURSOR          (CFG_B_A << 8 | 0)    /* Faster automatic cursor: 0 normal, 1 fast (FAST_AUTO_CURSOR's speeds) */
 #define CFG_TINTS           (CFG_B_A << 8 | 4)    /* the battle tint list's added rows (the PD's): 0 off, 1 on */
 #define CFG_ENEMY           (CFG_B_B << 8 | 0)    /* Faster enemy movement: 0 1x, 1 1.5x, 2 2x, 3 3x, 4 Instant */
@@ -41,7 +40,8 @@
 #define CFG_FRIEND          (CFG_B_E << 8 | 0)    /* the Friendship Counter's place: 0 beside every name, 1 the selected pair's beside
                                                      the level name, 2 none (stored + 1: qol_runtime.h's QR_FC_NAMES, _LEVEL,
                                                      _NONE; X017 reads bits 0-1, the page keeps bits 2-3 0) */
-#define CFG_MUSIC_VOLUME    (CFG_B_E << 8 | 4)    /* (reserved: was for Unbroken Music's volume adjustment, removed in round 39) */
+#define CFG_SORT            (CFG_B_E << 8 | 4)    /* Sort HQ by Level: 0 highest first, 1 lowest first (stored + 1; X026 x026_lists). Took
+                                                     the nibble that was reserved for Unbroken Music's volume adjustment (removed in round 39) */
 #define CFG_MUSIC_TOWNS     (CFG_B_D << 8 | 8)    /* (reserved) Unbroken Music: continues in towns */
 /* the five bytes from +0xF5 (SF3GLOBAL's copy: the bytes of a word and one more, no data block) */
 #define CFG_BYTES           5
@@ -126,7 +126,8 @@
 #define CFG_HAS_WALCURAY    (OPT_CONFIG_PAGE && OPT_QUIET_WALCURAY)
 #define CFG_HAS_TINTS       (OPT_CONFIG_PAGE && OPT_BATTLE_TINTS && OPT_PD_BATTLE_TINTS)
 #define CFG_HAS_FRIEND      (OPT_CONFIG_PAGE && OPT_FRIENDSHIP_COUNTER)
-#define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_ENEMY + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND)
+#define CFG_HAS_SORT        (OPT_CONFIG_PAGE && OPT_SORT_HQ_BY_LEVEL)
+#define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_ENEMY + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND +                              CFG_HAS_SORT)
 #define CFG_ROWS_3          CFG_ITEMS
 #define CFG_ROWS            (CFG_ROWS_1 + CFG_ROWS_2 + CFG_ROWS_3)
 
@@ -142,6 +143,8 @@
 #define CFG_DEF_WALCURAY    (OPT_QUIET_WALCURAY ? OPT_QUIET_WALCURAY - 1 : 4)
 #define CFG_LAST_TINTS      1
 #define CFG_DEF_TINTS       1               /* the item on: its rows apply */
+#define CFG_LAST_SORT       1               /* 0 highest first, 1 lowest first */
+#define CFG_DEF_SORT        (OPT_SORT_HQ_BY_LEVEL ? OPT_SORT_HQ_BY_LEVEL - 1 : 0)   /* the item's order: 1 highest first, 2 lowest first */
 #define CFG_LAST_FRIEND     2
 #define CFG_DEF_FRIEND      (OPT_FRIENDSHIP_COUNTER ? OPT_FRIENDSHIP_COUNTER - 1 : 0)   /* the item's place: 1 names, 2 level */
 

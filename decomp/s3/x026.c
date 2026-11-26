@@ -4,6 +4,7 @@
  * it. Functions not in this file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
+#include "config_page.h"   /* OPT_SORT_HQ_BY_LEVEL's order (CFG_SORT) */
 
 /* 1ST */
 #define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
@@ -356,6 +357,29 @@ ORIG(0x06078348) void x026_lists(void)
 {
     ACTIVE_N = x002_members(1, ACTIVE);
     RESERVE_N = x002_members(2, RESERVE);
+    if (OPT(SORT_HQ_BY_LEVEL)) {
+        /* Sort HQ by Level: each list in level order (X002's effective level, as its force fit counts: +10 above class 31, +30
+         * above 71), equal levels in id order (an insertion sort of the stable id order); the options page's order: 0 highest
+         * first, 1 lowest first */
+        s32 low = CFG_GET(CFG_SORT, CFG_DEF_SORT, CFG_LAST_SORT), l, i, j, n, lv, lj, id;
+        s16 *a;
+        for (l = 0; l < 2; l++) {
+            a = l ? RESERVE : ACTIVE;
+            n = l ? RESERVE_N : ACTIVE_N;
+            for (i = 1; i < n; i++) {
+                id = a[i];
+                u8 *r = x002_record(id);
+                lv = r[0x13] + (r[0x78] > 31 ? 10 : 0) + (r[0x78] > 71 ? 20 : 0);
+                for (j = i - 1; j >= 0; j--) {
+                    r = x002_record(a[j]);
+                    lj = r[0x13] + (r[0x78] > 31 ? 10 : 0) + (r[0x78] > 71 ? 20 : 0);
+                    if (low ? lj <= lv : lj >= lv) break;
+                    a[j + 1] = a[j];
+                }
+                a[j + 1] = id;
+            }
+        }
+    }
 }
 
 /* each member's face from FACE32x (Rogan, 0x35, gets a debug value), into its record; then DOT_IMG */

@@ -1086,11 +1086,18 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPR_FRIEND
 #define OPX_FRIEND
 #endif
+#if CFG_HAS_SORT
+#define OPR_SORT            OP_CFG(CFG_SORT, CFG_LAST_SORT, CFG_DEF_SORT)
+#define OPX_SORT            CFGT_SORT
+#else
+#define OPR_SORT
+#define OPX_SORT
+#endif
 #define OP_TEXT             CFGT_TITLES                                                                               \
                             OPX_SPEED OPX_SHADOW OPX_COLOUR OPX_BRIGHT OPX_TRANS OPX_GUIDE OPX_MESSAGE OPX_SKIP OPX_SMART \
                             OPX_SKY OPX_STRENGTH OPX_SOUND OPX_BSOUNDS OPX_MSOUNDS OPX_MAPSOUNDS OPX_VOICES OPX_ZOOM       \
                             OPX_CAMERA OPX_ORIENTATE OPX_DIFFICULTY                                                       \
-                            OPX_CURSOR OPX_ENEMY OPX_PALETTE OPX_WALCURAY OPX_TINTS OPX_FRIEND
+                            OPX_CURSOR OPX_ENEMY OPX_PALETTE OPX_WALCURAY OPX_TINTS OPX_FRIEND OPX_SORT
 
 typedef struct {
     u8 n[3];                                /* each page's rows */
@@ -1104,7 +1111,7 @@ ORIG(0x06089D50) const CfgPage x018_cfg = { { CFG_ROWS_1, CFG_ROWS_2, CFG_ROWS_3
     { OPR_SPEED OPR_SHADOW OPR_COLOUR OPR_BRIGHT OPR_TRANS OPR_GUIDE OPR_MESSAGE OPR_SKIP OPR_SMART
       OPR_SKY OPR_STRENGTH OPR_SOUND OPR_BSOUNDS OPR_MSOUNDS OPR_MAPSOUNDS OPR_VOICES OPR_ZOOM OPR_CAMERA OPR_ORIENTATE
       OPR_DIFFICULTY
-      OPR_CURSOR OPR_ENEMY OPR_PALETTE OPR_WALCURAY OPR_TINTS OPR_FRIEND }, OP_TEXT };
+      OPR_CURSOR OPR_ENEMY OPR_PALETTE OPR_WALCURAY OPR_TINTS OPR_FRIEND OPR_SORT }, OP_TEXT };
 
 #define OP_PAGE_MAX         12                  /* a page's rows at most (page 2: 11; BARS holds 16) */
 struct OpCtx {                                  /* the page on screen (x018_options' stack) */

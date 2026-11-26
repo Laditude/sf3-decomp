@@ -49,7 +49,7 @@
   {"name": "su_rebuild",    "at": "060C2E10", "room": 76,  "option": "SAVE_UNIFIED"},
   {"name": "su_widen",      "at": "060C5700", "room": 596, "option": "SAVE_UNIFIED"},
   {"name": "su_keep",       "at": "060C6104", "room": 252, "option": "SAVE_UNIFIED"},
-  {"name": "x039_ts_marks", "at": "060C6320", "room": 300, "option": "TURN_ORDER_STRIP"},
+  {"name": "x039_ts_marks", "at": "060C6320", "room": 300, "option": "TURN_ORDER_STRIP", "macro": "TS_AT_MARKS", "caller": "X007"},
   {"name": "su_bytes",      "at": "060C6DD8", "room": 324, "option": "SAVE_UNIFIED"}
  ],
  "reservations": [

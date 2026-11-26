@@ -36,6 +36,11 @@ typedef struct {
     u16 xmask;                                     /* while a unit is selected, the camera-mode button (GS +0x10A's mask,
                                                       0 there then); else 0 */
     u8 id[100];                                    /* the round's units in turn order */
+#if OPT_TURN_STRIP_ANIM
+    u32 at;                                        /* TURN_STRIP_ANIM: 1ST's frame count when the marks were last made */
+    u8 pa, pb;                                     /* the selection box's pulse (0-10, X003's cursor cycle) and the corner arrows'
+                                                      flash (0-19) phases */
+#endif
 } TS;
 
 /* the helpers' addresses (HELPER() marks: X012's in the tails of x012_ai_move_and_act and x012_ai_heal; X039's in the
@@ -45,6 +50,7 @@ typedef struct {
 #define TS_AT_SHOW          0x060C4C20
 #define TS_AT_SELECT        0x060C2230
 #define TS_AT_STEP          0x060C2A08
+#define TS_AT_MARKS         0x060C6320
 
 /* X012's helpers, for X039's (x012.c, which defines TURN_STRIP_X012, has them as functions) */
 #ifndef TURN_STRIP_X012
@@ -58,6 +64,7 @@ typedef struct {
 #define x039_ts_select      CALLF(TS_AT_SELECT, void, (TS *, s32, s32))  /* op 0 none, 1 a unit, 2 the stepped place,
                                                                       3 closed */
 #define x039_ts_step        CALLF(TS_AT_STEP, s32, (TS *, s32))    /* a step (Z 1, X -1), the marker glided; the unit */
+#define x039_ts_marks       CALLF(TS_AT_MARKS, void, (TS *, s32))  /* the marks again, from place f (TURN_STRIP_ANIM: each frame) */
 #endif
 
 #if defined(TURN_STRIP_X012) || defined(TURN_STRIP_X039)

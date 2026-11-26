@@ -1,0 +1,49 @@
+{
+  "format": 2,
+  "id": "sort-hq-by-level",
+  "kind": "mod",
+  "status": "available",
+  "order": 470,
+  "default_off": true,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "SORT_HQ_BY_LEVEL"
+  },
+  "x-type": "Interface",
+  "discs": [
+    "S3"
+  ],
+  "x-decided": "26 Nov 2026 (the user, round 41, R6): \"Keep the ID order for now, but add a new QoL, 'Sort HQ by Level' which applies the highest>lowest level order or the lowest to highest. If this choice can be added as an ingame switch when the mod is enabled, that's ideal\".",
+  "x-built": "26 Nov 2026 (qol-sortstrip): engine switch SORT_HQ_BY_LEVEL, valued (1 highest first, 2 lowest first: the default), decomp/include/options.h. X026 x026_lists (0x06078348, run by x026_setup when the party screen opens) puts the party list (12 cells) and the reserve list (9 cells) in level order after X002 export 20 gave them in id order: an insertion sort on the effective level (the record's +0x13, +10 above class 31, +30 above 71, as X002's force fit counts it), ties in id order. The order in effect is read each time the screen opens from game state +0xF7's high nibble (config_page.h CFG_SORT, stored + 1; 0 the build's default), the row on page 3 of the options menu (X018, CFG_HAS_SORT). A swap on the screen puts the member in the other one's cell; the lists sort again when the screen opens. Off: X026 and X018 byte-identical.",
+  "x-open": "Defaults (off, highest first) are placeholders. The level compared is the effective level (a promoted character counts +10/+30, as the HQ's own refill does), not the Lv the info window shows. The in-game choice shares its state byte with the Unbroken Music reservation (config_page.h).",
+  "settings": [
+    {
+      "id": "order",
+      "type": "choice",
+      "default": "highest",
+      "choices": [
+        {
+          "value": "highest"
+        },
+        {
+          "value": "lowest"
+        }
+      ]
+    }
+  ],
+  "setting_switches": {
+    "order": {
+      "switch": "SORT_HQ_BY_LEVEL",
+      "values": {
+        "highest": 1,
+        "lowest": 2
+      }
+    }
+  }
+}
