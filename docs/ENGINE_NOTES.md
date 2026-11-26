@@ -4121,6 +4121,51 @@ past the name buffer, in the original too.
 - The main loop counts its passes in +0x185C (+2) and +0x1844 (+1); the original makes about 90 passes a frame with
   music playing (scene state sc4_end).
 
+## 1ST's small hand-written pieces and the compiler's runtime (code + sh2emu, 26 Nov 2026; branch pc-ground-1)
+
+From putting 1ST's last ENTRY marks without C into C for the PC (`decomp/s3/1st_sgl2.c`, `1st_sgl3.c`, `1st_sgl5.c`,
+`1st_fs2.c`, `1st_sys.c`, `1st_rt.c`; emu/pcground_test.py), each checked against the original in sh2emu:
+- **0x06005708 is SGL's distorted sprite** (four screen points, 16.16, a depth and five attribute halfwords; X014 and
+  the effects call it). It reserves through 0x06016F6C, writes a 36-byte command at GBR+48, and every point must be on
+  the screen (point + GBR+152's halves, unsigned, against GBR+140's) or nothing is queued. Its tail is
+  **0x0600F70C**, inside the block the C called "the polygon clipper, never run": that tail runs whenever a quad is
+  drawn. Unless bit 2 of the second attribute is set, it rotates the points so that the first one inside the window
+  (GBR+144 offsets, GBR+132 limits) leads. Failing that, the one nearest the origin leads, measured as |x| + |y| in ones'
+  complement, cut to 16 bits for all but the first point, ties to the earlier point. The command word's flip bits
+  are xored to match: 0x10 when the second point leads, 0x30 the third, 0x20 the fourth. Then a type-40 list entry
+  and the slave's kick (a halfword write to 0x21000000).
+  The rest of that block, 0x0600F5F4-0x0600F70B and the jump-table code after 0x0600F84C, has no caller in any file
+  (0x0600F67C, its entry, is named nowhere).
+- **The compiler's variable shifts.** 0x06020C6C is x << n and 0x06020D3C is x >> n, arithmetic. Both give 0 for any
+  count past 31, compared unsigned, so a negative count gives 0 too. The right shift's out-of-range path computes 0,
+  not the sign.
+  **The divides:** 0x06020E14 is signed and truncates; it gives 0 for a zero divisor, and 0x80000000 / -1 =
+  0x80000000. 0x06021024 is unsigned, 32 DIV1 steps with no zero test, so x / 0 = 0xFFFFFFFF for every x.
+  0x06020DF6 / 0x06020DFC / 0x06020E00 are entries into SHC's chain of fixed shifts of r4 (r4 >> 11, 8, 6; the result
+  in r4, r0 untouched), the same chain GCC's ___ashiftrt_r4_N resolve to.
+- **memset 0x06020EB4 / memcpy 0x06020F08** store by bytes, then a halfword, then longs, by the destination's
+  alignment, for more than 7 bytes. memcpy reads a misaligned source by aligned longs and merges each with the bytes
+  held from the one before, then sets the source back by the bytes held. 0x060210B0 is memcmp (unsigned bytes),
+  0x060210CC a string compare (stops at a shared zero), 0x060210F0 strncpy (it compares addresses unsigned, so a
+  dst + n that wraps copies nothing).
+- **0x0602137C** (1ST's copy of the BIOS's SCU-mask change) masks every interrupt (SR = 0xF0) and keeps
+  (0x06000348 & keep) | set. It writes that there and to the SCU's mask register 0x25FE00A0. When bit 15 of
+  keep | set is clear it also writes 1 to 0x25FE00A8. It returns 0x25FE00A0 in r0.
+- 1st_sys.c's vector-stub table base 0x0602101C lies inside memcpy's code. The table itself is at 0x0602111C: the
+  base is that address less 64 vectors, since only vectors 64 and up are registered. The hybrid's CKEEP at 0x0602101C
+  is therefore needless, but harmless while memcpy stays the original's.
+- **0x06015676 pushes the matrix stack and loads the identity.** At a depth of 40 or more it executes trapa #32 (1ST's
+  matrix exception screen) and returns 0. 0x0601568A is the identity: into the current matrix (3 rows of 4) for 0,
+  else into a 4-by-3 matrix at the pointer. 0x060156D8 sets the rotation's diagonal to x, y, z and keeps the
+  translation.
+- Pieces left without C, all unreachable from C:
+  - 0x0600A5D6 / 0x0600A60E / 0x0600A642: pad-slot helpers with a register convention (r10 the cursor). Only
+    0x0600A2A0 calls them, and a packed 1ST keeps 0x0600A2A0 original for want of room.
+  - 0x0600F114: its callers 0x0600F144-0x0600F49A are C.
+  - 0x0601571A: its callers are in 0x060156F0's C.
+  - 0x06005828: sine and cosine returned in r4/r5; its callers are C.
+  - 0x06016F6C: the reserve that pops its caller's PR; its callers are C (SGL_RESERVE).
+
 ## X1DREAM's DMA test patches 1ST's code (code + Beetle, 10 Nov 2026)
 
 The dream scene's start (S3 X1DREAM 0x06060BD0; the same code in X1ENDING, X1SAMPLE and the S2/PD/S1 copies) calls
