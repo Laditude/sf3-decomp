@@ -453,7 +453,7 @@ def run(a):
             ready = [j for j in queued
                      if all(byname.get(x, {}).get('state') in ('done', 'failed', 'dropped') or x not in byname for x in j['after'])
                      and not any(alive(pid) for pid in j.get('after_pid', []))]
-            reserve, reserve_cpu = 0, 0.0
+            reserve = 0
             for j in ready:
                 # a job that doesn't fit the slots left lets a smaller one behind it start (9 Nov 2026: a 7-slot test
                 # waiting for slots held back a 2-slot rebuild for half an hour); the load target still stops the queue.
@@ -464,7 +464,7 @@ def run(a):
                     if not reserve:
                         t = blocked.setdefault(j['name'], now)
                         if now - t >= RESERVE_AFTER:
-                            reserve, reserve_cpu = j['slots'], 100.0 * weight_of(j) / ncpu      # its CPU share kept too
+                            reserve = j['slots']
                             if j['name'] not in reserved_said:
                                 reserved_said.add(j['name']); say(f'{j["name"]} has waited {int((now - t) / 60)} min: its {j["slots"]} slots are kept for it')
                     continue
@@ -474,7 +474,8 @@ def run(a):
                 # look like 7 x 19%)
                 est = 100.0 * weight_of(j) / ncpu
                 if running and cpu + est > a.target: break
-                if reserve and cpu + est + reserve_cpu > a.target: continue      # leave the waiting job its CPU share too
+                # (no CPU share is kept for the waiting job: load from outside the queue would then stop every job for
+                # good, as on 26 Nov with 64 % of other processes' CPU; only its slots are kept)
                 root = j.get('tools') or ROOT
                 commit, main, behind = tool_stamp(root)
                 lf = open(os.path.join(Q, j['name'] + '.log'), 'wb')
