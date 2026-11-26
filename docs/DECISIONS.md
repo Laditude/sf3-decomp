@@ -436,6 +436,27 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   essential - are there any other methods we can consider? I saw another widescreen project that pushed to 352x256 and has
   legible text, is it just a matter of reconsidering proportions?" So: the narrowed-font options are rejected; a 352-wide
   mode is being studied (Work/runs/agents/2026-11-26_wide352.md); C phase 2 waits.
+- **26 Nov 2026, round 41** (verbatim with each row's assumption and options in `answers_41.md`):
+  - Reserves always accessible (questions in Work/runs/agents/2026-11-26_reserves_study.md): R1 "A)"; R2 "We just need a way
+    of keeping the active force size to the deployment limit of the next battle. If this can be determined, that would be
+    ideal, going with option A." (the next battle the story's flags lead to, 12 when none is known); R3 "The leader shouldn't
+    be moved to reserves automatically. If the force is over the limit, characters are kept in party based on highest
+    level."; R4 "Fill automatically as the HQ does now, A"; R5 "A, leaders and Gracia"; R6 "Keep the ID order for now, but add
+    a new QoL, 'Sort HQ by Level' which applies the highest>lowest level order or the lowest to highest. If this choice can be
+    added as an ingame switch when the mod is enabled, that's ideal"; R7 "A)"; R8 "A)"; R9 "A)"; R10 "B)" (S1, S2 and S3 share
+    the new rule and screen, and the PD's picker also takes the new reserve/limit logic); R11 "B) would be ideal, is it viable
+    to extend the reserve width from 3 to 4 portraits by extending the main windows and recentering, and portraits to the left
+    and right taking a couple of pixels space more either side? Any potential there? This also reminded me, in the turn
+    counter strip, the 'selection' square around a sprite on the strip when you have them selected should be animated the
+    same as the transfer select icon. The four-corners on the active party member in the strip should be flashing at the same
+    rate as those surrounding their sprite tile on the map."; R12 "Maybe it should be a Framework mod that's only switched on
+    if any character mods have been added, linked to the Character extension? A player wouldn't otherwise have more
+    characters than they can deploy."; R13 "A)".
+    So: two new QoL items, "Sort HQ by Level" (an in-game choice, highest-first or lowest-first) and the turn strip's
+    selection animations; the 4-wide reserve grid to be studied; the item moves to Framework, on with any character mod.
+  - Revised Soundtrack M4 follow-up (StHA music packaging): "Actually, let's leave this for now. It's not worth doing until
+    the music from StHA can be accurately replicated in SF3."
+  - Art, the dialogue faces: "1 - S3's face / 2 - no, they look good" (the four applied pairs stay S3's).
 - **26 Nov 2026, in chat: a new core (unification) item, Reserves always accessible.** "I just remembered, a core mod we
   need (unification) is 'Reserves always accessible', with the active force limit being the same as the deployment limit
   of the upcoming battle, and the reserve force being all other recruits. This is needed to allow players with character
