@@ -1046,3 +1046,30 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   `x008_field`'s arrival fade off, so the screen stays black from S1's cut into the replay.
 - **Byte identity:** every addition is `if (bank_cut_*(...))` / `if (FF_ON)` with constants 0 without BANK_SYNC; the four
   files' objects compiled without BANK_SYNC are identical to main's (with and without OPT_SCENARIO_BANKS; Work/tmp/sync2/cc_check.py).
+
+
+## 26 Nov 2026, pcreq21: the build record's commit and per-file stages (SF3PC requests 21-24)
+
+- **Where the facts come from.** The image step (`banks_build.image`, `image_pd`, `image_all`) is the only place that knows
+  which build each file on the image is, so it writes `image_files.json` beside image.txt (`image_files`): per built file
+  the stage folder, layout and map; the builder's record (`recipes.write_record`) and the nightly's PD record
+  (`recipes.write_tool_record`) carry it under `build` with the commit (`source_facts`: git HEAD, the changed tracked
+  files, the copy's decomp/ SHA-1). The alternative, the recipe working it out from the work folder afterwards, is what
+  SF3PC's image_units does today (byte distance to choose relinked or packed, banks_build's rules for two flags).
+- **Exact flags without touching the cached stages.** Stages whose compile flags are more than their switches write
+  `cflags.txt` (`write_cflags`): the relink, cart1st / high1st, the layer, the Bestiary (bestiary_build.py), EFFECT.BIN,
+  SOUND.ENV, the all-in-one's Campaign select and S3 switch scenes. The scene builds the builder caches (`_cached`:
+  new/modules, new/S3, new_opt/<S>) keep using their `flags.txt`, which equals their HYBRID_EXTRA_CFLAGS, so cached builds
+  made before this change still give a complete record. None of BUILD_TOOLS changed, so no cache key moved; the image
+  bytes don't change (new files beside the stages only).
+- **The two "middle" manifest entries are data** (ENGINE_NOTES, 26 Nov): `banks_build.DATA_WORDS` moves them to
+  `data_words` in the relink manifests banks_build writes. relink_modules.py itself was left alone (a BUILD_TOOL: every
+  builder cache would miss once for a label).
+- **The HQ Bestiary's map was kept already** (`bankfiles/bestiary/bestiary.map`, beside X004.BIN, bestiary.txt); the record
+  now names it with the overlay's exact flags.
+- **PD:** a builder recipe needs more than a recipe (the PD's from-disc folder in workdisc: `pdstand/base` and the port
+  from the player's PD disc, a template without the S3 disc: PD_STANDALONE.md phase 6), so the template stays `planned`;
+  the nightly's `img_pd` writes the builder-format record instead.
+- **Original S1/S2 saves (request 24):** not a Saturn bug; options.h's comment had stage b's "refused until the conversions
+  are built". Fixed to stage c's state (comment only). `emu/save_original_play.py` continues a real original save on a
+  Standalone in Beetle and compares RAM with save_unified.py's widening model.
