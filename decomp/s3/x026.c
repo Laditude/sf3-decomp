@@ -157,27 +157,15 @@
 #define STATE_CMDS          ((u8 **)0x0607E5B0)     /* the info window's 6 state sprites */
 #define DOT_HANDLE          MEMS32(0x0607E5D4)      /* DOT_IMG laid out */
 #define ACTIVE              ((s16 *)0x0607E5E0)     /* the party's ids (X002 export 20 mode 1) */
-#define RESERVE_CMDS        ((u8 **)0x0607E610)     /* the reserve window's 9 face sprites (12: RA4) */
+#define RESERVE_CMDS        ((u8 **)0x0607E610)     /* the reserve window's 9 face sprites */
 #define FACES               ((u8 *)0x0607E640)      /* the faces: 76-byte records by member (FACE_*) */
-/* OPT_RESERVES_ALWAYS (round 42, RA4 a, "Try A for now"): the reserve 4 wide (3 rows of 4: 12 a window) and both windows
- * at a 34-pixel spacing (PITCH), side by side at 320 (frames of 155 pixels, 1 apart, 4-5 pixels from the picture's edges).
- * A grid row is GW cells (the party's 4, the reserve's RW); 24 face records (12 + 12) take FACES to 0x0607ED60 over the
- * variables after it, which move (RA4_AT) into the depot's kinds list DEPOT_KINDS (0x0607F750, 1,200 bytes the depot fills
- * afresh each time it opens: the depot and the party screen are never open together); the reserve's 12 sprite commands
- * at 0x0607E610 take the 12 bytes after the original's 9 (its alignment gap before FACES, which no code reads) */
-#define RW                  (OPT(RESERVES_ALWAYS) ? 4 : 3)    /* the reserve's columns */
-#define GW                  (4 + RW)                          /* a grid row's cells */
-#define PITCH               (OPT(RESERVES_ALWAYS) ? 34 : 36)  /* the faces' spacing */
-#define RA4_AT(a, o)        (OPT(RESERVES_ALWAYS) ? (a) : (o))
-#define WIN_RESERVE         MEM32(RA4_AT(0x0607F870, 0x0607EC7C))
-#define RESERVE_N           MEMS32(RA4_AT(0x0607F874, 0x0607EC80))
-#define ACTIVE_CMDS         ((u8 **)RA4_AT(0x0607F840, 0x0607EC90))   /* the party window's 12 face sprites */
-#define DOT_HANDLE0         MEMS32(RA4_AT(0x0607F878, 0x0607ECC0))
-#define LEAD_CELLS          ((s32 *)RA4_AT(0x0607F880, 0x0607ECD0))   /* col, row of the hero (0, 0x14 or 7) and of Gracia
-                                                                         (0x1F) */
-#define WIN_ACTIVE          MEM32(RA4_AT(0x0607F87C, 0x0607ECE0))
-#define CELL_XY             ((s32 *)RA4_AT(0x0607F780, 0x0607ECF0))   /* the cursor's place by cell: [3 rows][GW cells]
-                                                                         {x, y} */
+#define WIN_RESERVE         MEM32(0x0607EC7C)
+#define RESERVE_N           MEMS32(0x0607EC80)
+#define ACTIVE_CMDS         ((u8 **)0x0607EC90)     /* the party window's 12 face sprites */
+#define DOT_HANDLE0         MEMS32(0x0607ECC0)
+#define LEAD_CELLS          ((s32 *)0x0607ECD0)     /* col, row of the hero (0, 0x14 or 7) and of Gracia (0x1F) */
+#define WIN_ACTIVE          MEM32(0x0607ECE0)
+#define CELL_XY             ((s32 *)0x0607ECF0)     /* the cursor's place by cell: [3 rows][7 cells] {x, y} */
 #define CUR                 ((u8 *)0x0607EDA0)      /* the cursor (CUR_*), +10.. sizes */
 #define CUR_LIST            CUR[0]                  /* the cell's list: 1 the party, 2 the reserve */
 #define CUR_MODE            CUR[1]                  /* 1: the second cursor (CURSOR2) picks the member to swap with */
@@ -191,17 +179,17 @@
 #define FACE_OFFS           ((s32 *)0x0607EDC0)     /* FACE32x's picture offsets: [64 characters][4 tiers] */
 #define CURSOR              MEM32(0x0607F1C0)       /* the cursor (X003 export 32) */
 #define CURSOR2             MEM32(0x0607F1C4)       /* the second cursor */
-#define GRID                ((s16 *)RA4_AT(0x0607F750, 0x0607F1D0))   /* the cells' ids: [3 rows][GW] (cols 0-3 the
-                                                       party, 4 on the reserve; -1 empty) */
+#define GRID                ((s16 *)0x0607F1D0)     /* the cells' ids: [3 rows][7] (cols 0-3 the party, 4-6 the
+                                                       reserve; -1 empty) */
 #define ACTIVE_N            MEMS32(0x0607F1FC)
 #define ITEMS7              ((s32 *)0x0607F350)     /* the items panel's item words (6 and 0) */
 #define SORT_TMP            ((s16 *)0x0607F370)     /* x026_sort's merge buffer */
-/* OPT_RESERVES_ALWAYS (R11 B: the reserve scrolls): the whole reserve (X002 export 20 mode 2, -1 ended) in the depot's merge
- * buffer (312 bytes; the depot and the party screen are never open together), the window showing RESERVE = three of its
- * rows from RES_TOP */
+/* OPT_RESERVES_ALWAYS (R11 B: the reserve scrolls; round 43, RA5 a: in pages, as the PD's Battle Mode): the whole reserve
+ * (X002 export 20 mode 2, -1 ended) in the depot's merge buffer (312 bytes; the depot and the party screen are never open
+ * together), the window showing RESERVE = a page of it, three of its rows from RES_TOP (0, 3, 6, ...) */
 #define RES_ALL             SORT_TMP                /* up to 143 ids and the -1 */
 #define RES_ALLN            MEMS32(0x0607F490)      /* how many */
-#define RES_TOP             MEMS32(0x0607F494)      /* the window's first row (RW a row) */
+#define RES_TOP             MEMS32(0x0607F494)      /* the window's first row (3 a row; 3 rows a page) */
 #define DEPOT_MSG           MEMS32(0x0607F4A8)      /* the scene's first depot line */
 #define MEMBER_IDS          ((s16 *)0x0607F580)     /* the members listed */
 #define MEMBER_N            MEMS16(0x0607F61C)
@@ -276,35 +264,34 @@ ORIG(0x0607D49C) s32 x026_icon_make(u32 win, s32 *rec, u32 img, s32 mode, s32 sc
 ORIG(0x0607D584) s32 x026_icon_redo(s32 *rec, u32 img, s32 scale);
 
 
-/* OPT_RESERVES_ALWAYS: the reserve's window: three rows of RES_ALL (RW a row) from RES_TOP into RESERVE */
+/* OPT_RESERVES_ALWAYS: the reserve's window: three rows of RES_ALL from RES_TOP into RESERVE */
 static inline __attribute__((always_inline)) void res_slice(void)
 {
-    s32 i, k = RES_TOP * RW, n = RES_ALLN - k;
+    s32 i, k = RES_TOP * 3, n = RES_ALLN - k;
 
-    if (n > 3 * RW) n = 3 * RW;
+    if (n > 9) n = 9;
     for (i = 0; i < n; i++) RESERVE[i] = RES_ALL[k + i];
     RESERVE[i] = -1;
     RESERVE_N = n;
 }
 
-/* OPT_RESERVES_ALWAYS: the reserve window's arrows (the PD's Battle Mode's places on the same window, its x026_arrows, by
- * the window's right edge: 75 from its middle at 4 wide, as 60 at 3): up while rows are above the window, down while rows
- * are below it */
+/* OPT_RESERVES_ALWAYS: the reserve window's arrows (the PD's Battle Mode's places on the same window, its x026_arrows): up
+ * while rows are above the window, down while rows are below it */
 static inline __attribute__((always_inline)) void res_arrows(void)
 {
     if (RES_TOP > 0) {
         if (!ARROW_UP) {
             ARROW_UP = x003_export32(WIN_RESERVE, 1, 0xC000, 0, 0);
-            x003_export33(ARROW_UP, 75, -42, 0);
+            x003_export33(ARROW_UP, 60, -42, 0);
         }
     } else if (ARROW_UP) {
         x003_export34(ARROW_UP);
         ARROW_UP = 0;
     }
-    if ((RES_TOP + 3) * RW < RES_ALLN) {
+    if ((RES_TOP + 3) * 3 < RES_ALLN) {
         if (!ARROW_DN) {
             ARROW_DN = x003_export32(WIN_RESERVE, 1, 0x4000, 0, 0);
-            x003_export33(ARROW_DN, 75, 42, 0);
+            x003_export33(ARROW_DN, 60, 42, 0);
         }
     } else if (ARROW_DN) {
         x003_export34(ARROW_DN);
@@ -334,16 +321,21 @@ static inline __attribute__((always_inline)) void res_free(const s16 *list, s32 
     }
 }
 
-/* an error left on the debug screen (nothing refers to it). OPT_RESERVES_ALWAYS: this slot holds the reserve's scroll
- * instead (x026_cursor_move): the window moved by dir rows, every face and icon freed and made again (the party from its
- * cells, in their order; the reserve's three rows from RES_ALL), the cells drawn, the arrows. dir RES_CLOSE: the screen
+/* an error left on the debug screen (nothing refers to it). OPT_RESERVES_ALWAYS: this slot holds the reserve's page turn
+ * instead (round 43, RA5 a: "HQ reserves appears as original, just with scrolling with L/R"; the PD's Battle Mode's pages,
+ * its x026_scroll): dir -1 / 1 a page back / on (L / R, x026_screen), -2 / 2 the same from the cursor past the reserve's top
+ * / bottom row (x026_cursor_move: the cursor to the page's other end); nothing when there is no page that way. Every face
+ * and icon freed and made again (the party from its cells, in their order; the reserve's page from RES_ALL), the cells
+ * drawn, the arrows, the page sound (0x203, the PD's); a cursor in the reserve off an empty cell (up, then left), the
+ * moving cursor (the second one while it picks) put on its cell and the member's window drawn. dir RES_CLOSE: the screen
  * closed (x026_close's work, the arrows removed first and every member's icons freed) */
 #define RES_CLOSE           0x7FFF
 ORIG(0x06078038) void x026_cno_err(s32 dir)
 {
     if (OPT(RESERVES_ALWAYS)) {
-        s32 i;
+        s32 i, *xy;
 
+        if (dir != RES_CLOSE && (dir < 0 ? RES_TOP <= 0 : (RES_TOP + 3) * 3 >= RES_ALLN)) return;
         if (dir == RES_CLOSE) {
             x003_export34(CURSOR);
             if (ARROW_UP) x003_export34(ARROW_UP);
@@ -354,12 +346,12 @@ ORIG(0x06078038) void x026_cno_err(s32 dir)
             x003_window_close_se(WIN_RESERVE);
             x003_window_close_se(WIN_INFO);
         } else
-            RES_TOP += dir;
+            RES_TOP += dir < 0 ? -3 : 3;
         res_free(ACTIVE, ACTIVE_N);
         res_free(RESERVE, RESERVE_N);
         s1st_text_free(DOT_HANDLE0);
         if (dir == RES_CLOSE) return;
-        for (i = 0; i < 12 && GRID[(i >> 2) * GW + (i & 3)] != -1; i++) ACTIVE[i] = GRID[(i >> 2) * GW + (i & 3)];
+        for (i = 0; i < 12 && GRID[(i >> 2) * 7 + (i & 3)] != -1; i++) ACTIVE[i] = GRID[(i >> 2) * 7 + (i & 3)];
         ACTIVE[i] = -1;
         ACTIVE_N = i;
         res_slice();
@@ -368,6 +360,17 @@ ORIG(0x06078038) void x026_cno_err(s32 dir)
         x026_faces_load();
         x026_cells_draw();
         res_arrows();
+        s1st_sound(0x203);
+        if (CUR_LIST == 2) {
+            if (dir == 2) CUR_ROW = 0;
+            if (dir == -2) CUR_ROW = 2;
+            while (GRID[CUR_ROW * 7 + CUR_COL] == -1)
+                if (CUR_ROW > 0) CUR_ROW--;
+                else CUR_COL--;
+        }
+        xy = CELL_XY + CUR_ROW * 14 + CUR_COL * 2;
+        x003_export33(CUR_MODE ? CURSOR2 : CURSOR, xy[0], xy[1], CUR_Z);
+        x026_info_draw(GRID[CUR_ROW * 7 + CUR_COL]);
         return;
     }
     s1st_debug_value(DEBUG_VALUE, 10, 1);
@@ -414,7 +417,9 @@ ORIG(0x060780F0) u32 x026_rec_u32(s32 id, s32 off)
 
 ORIG(0x0607824C) void x026_setup(void);
 
-/* the screen: set up, then the pad until cancel leaves (export 1 calls it) */
+/* the screen: set up, then the pad until cancel leaves (export 1 calls it). OPT_RESERVES_ALWAYS (RA5 a): L and R turn the
+ * reserve's pages (the PD's masks 8 and 0x80), unless the second cursor is in the party (the member picked first is then a
+ * reserve cell of this page) */
 ORIG(0x06078104) void x026_screen(void)
 {
     x026_setup();
@@ -429,6 +434,10 @@ ORIG(0x06078104) void x026_screen(void)
         if (PAD_PRESS & 0x8000) x026_cursor_move(1);
         if (PAD_PRESS & 0x1000) x026_cursor_move(2);
         if (PAD_PRESS & 0x2000) x026_cursor_move(3);
+        if (OPT(RESERVES_ALWAYS) && (CUR_MODE == 0 || CUR_LIST == 2)) {
+            if (PAD_PRESS & 8) x026_cno_err(-1);
+            if (PAD_PRESS & 0x80) x026_cno_err(1);
+        }
         if (PAD_EDGE & *(u16 *)(GS + 0x104)) x026_confirm(1);
         if ((PAD_EDGE & *(u16 *)(GS + 0x106)) && x026_confirm(0) == -1) break;
         s1st_frame_wait(1);
@@ -537,7 +546,7 @@ ORIG(0x0607837C) void x026_faces_load(void)
     DOT_HANDLE = s1st_handle_layout(DOT_HANDLE0, 8, 8, 2, DOT_IMG, 64);
 }
 
-/* the grid: the party in 3 rows of 4, the reserve in 3 rows of 3 (RW) beside it (-1 empty); the hero's and Gracia's cells;
+/* the grid: the party in 3 rows of 4, the reserve in 3 rows of 3 beside it (-1 empty); the hero's and Gracia's cells;
  * a face record per cell, in order (the ids past the list's end too) */
 ORIG(0x06078554) void x026_grid_build(void)
 {
@@ -552,21 +561,21 @@ ORIG(0x06078554) void x026_grid_build(void)
     for (row = 0; row <= 2; row = (s8)(row + 1))
         for (col = 0; col <= 3; col = (s8)(col + 1)) {
             if (i < ACTIVE_N) {
-                GRID[row * GW + col] = ACTIVE[i];
+                GRID[row * 7 + col] = ACTIVE[i];
                 if (ACTIVE[i] == 0) LEAD_CELLS[0] = col, LEAD_CELLS[1] = row;
                 if (ACTIVE[i] == 0x14) LEAD_CELLS[0] = col, LEAD_CELLS[1] = row;
                 if (ACTIVE[i] == 7) LEAD_CELLS[0] = col, LEAD_CELLS[1] = row;
                 if (ACTIVE[i] == 0x1F) LEAD_CELLS[2] = col, LEAD_CELLS[3] = row;
             } else
-                GRID[row * GW + col] = -1;
+                GRID[row * 7 + col] = -1;
             FACE_ID(FACES + FACE_N * 76) = ACTIVE[i];
             FACE_N++;
             i = (s8)(i + 1);
         }
     i = 0;
     for (row = 0; row <= 2; row = (s8)(row + 1))
-        for (col = 0; col <= RW - 1; col = (s8)(col + 1)) {
-            GRID[row * GW + col + 4] = i < RESERVE_N ? RESERVE[i] : -1;
+        for (col = 0; col <= 2; col = (s8)(col + 1)) {
+            GRID[row * 7 + col + 4] = i < RESERVE_N ? RESERVE[i] : -1;
             FACE_ID(FACES + FACE_N * 76) = RESERVE[i];
             FACE_N++;
             i = (s8)(i + 1);
@@ -635,11 +644,11 @@ ORIG(0x06078C40) void x026_broken_mark(u32 dst, u32 item)
     }
 }
 
-/* the three windows: the party's, the reserve's, the member's (x, y their middle; w, h inside the 6-pixel frame) */
+/* the three windows: the party's, the reserve's, the member's */
 ORIG(0x06078CAC) void x026_windows_open(void)
 {
-    WIN_ACTIVE = x003_export2(RA4_AT(82, 0x5D), 0x48, RA4_AT(143, 0x95), 0x65, 0);    /* RA4: 4 wide at 34 apart */
-    WIN_RESERVE = x003_export2(RA4_AT(238, 0xED), 0x48, RA4_AT(143, 0x71), 0x65, 0);
+    WIN_ACTIVE = x003_export2(0x5D, 0x48, 0x95, 0x65, 0);
+    WIN_RESERVE = x003_export2(0xED, 0x48, 0x71, 0x65, 0);
     WIN_INFO = x003_export2(0x9C, 0xB0, 0x112, 0x51, 0);
 }
 
@@ -658,7 +667,7 @@ static inline __attribute__((always_inline)) void cmd_fill(u8 *c, s32 x, s32 y, 
     *(s16 *)(c + 46) = 0;
 }
 
-/* the sprite commands: 12 in the party's window, 9 (12: RA4) in the reserve's, 6 in the member's */
+/* the sprite commands: 12 in the party's window, 9 in the reserve's, 6 in the member's */
 ORIG(0x06078D78) void x026_sprites_make(void)
 {
     s32 i;
@@ -671,17 +680,17 @@ ORIG(0x06078D78) void x026_sprites_make(void)
             s1st_debug_print(S_SPRITE_FIRST, 0, 27);
             for (;;);
         }
-        cmd_fill(c, (s8)(i % 4) * PITCH + 20, (s8)(i / 4) * 34 + 18, 0x2100);
+        cmd_fill(c, (s8)(i % 4) * 36 + 20, (s8)(i / 4) * 34 + 18, 0x2100);
         x003_cmd_link(WIN_ACTIVE, ACTIVE_CMDS[i], 2);
     }
-    for (i = 0; i <= 3 * RW - 1; i = (s8)(i + 1)) {
+    for (i = 0; i <= 8; i = (s8)(i + 1)) {
         c = RESERVE_CMDS[i] = x003_cmd_new();
         if (!c) {
             s1st_debug_print(S_BLANK, 32, 27);
             s1st_debug_print(S_SPRITE_SECOND, 0, 27);
             for (;;);
         }
-        cmd_fill(c, (s8)(i % RW) * PITCH + 20, (s8)(i / RW) * 34 + 18, 0x2100);
+        cmd_fill(c, (s8)(i % 3) * 36 + 20, (s8)(i / 3) * 34 + 18, 0x2100);
         x003_cmd_link(WIN_RESERVE, RESERVE_CMDS[i], 2);
     }
     for (i = 0; i <= 5; i = (s8)(i + 1)) {
@@ -715,15 +724,14 @@ ORIG(0x060790A4) void x026_cells_draw(void)
             x026_cell_draw(1, k, k < ACTIVE_N ? ACTIVE[k] : -1);
         }
     for (row = 0; row <= 2; row = (s8)(row + 1))
-        for (col = 0; col <= RW - 1; col = (s8)(col + 1)) {
-            k = row * RW + col;
+        for (col = 0; col <= 2; col = (s8)(col + 1)) {
+            k = row * 3 + col;
             x026_cell_draw(2, k, k < RESERVE_N ? RESERVE[k] : -1);
         }
     x026_cell_draw(3, -1, ACTIVE[0]);
 }
 
-/* the cursor: the cells' places (the party's from (2, -1), the reserve's from (0xA4, -1), 36 x 34 apart; RA4 158 and 34),
- * on the
+/* the cursor: the cells' places (the party's from (2, -1), the reserve's from (0xA4, -1), 36 x 34 apart), on the
  * party's first cell, and the member's window for it */
 ORIG(0x06079160) void x026_cursor_init(void)
 {
@@ -732,13 +740,13 @@ ORIG(0x06079160) void x026_cursor_init(void)
 
     for (row = 0; row <= 2; row++)
         for (col = 0; col <= 3; col++) {
-            CELL_XY[row * (2 * GW) + col * 2] = 2 + col * PITCH;
-            CELL_XY[row * (2 * GW) + col * 2 + 1] = -1 + row * 34;
+            CELL_XY[row * 14 + col * 2] = 2 + col * 36;
+            CELL_XY[row * 14 + col * 2 + 1] = -1 + row * 34;
         }
     for (row = 0; row <= 2; row++)
-        for (col = 0; col <= RW - 1; col++) {
-            CELL_XY[row * (2 * GW) + 8 + col * 2] = RA4_AT(158, 0xA4) + col * PITCH;
-            CELL_XY[row * (2 * GW) + 8 + col * 2 + 1] = -1 + row * 34;
+        for (col = 0; col <= 2; col++) {
+            CELL_XY[row * 14 + 8 + col * 2] = 0xA4 + col * 36;
+            CELL_XY[row * 14 + 8 + col * 2 + 1] = -1 + row * 34;
         }
     CUR_LIST = 1;
     CUR_MODE = 0;
@@ -751,9 +759,9 @@ ORIG(0x06079160) void x026_cursor_init(void)
     *(s16 *)(CUR + 18) = 40;
     *(s16 *)(CUR + 20) = 23;
     CURSOR = x003_export32(WIN_ACTIVE, 0, 36, 36, 0);
-    xy = CELL_XY + CUR_ROW * (2 * GW) + CUR_COL * 2;
+    xy = CELL_XY + CUR_ROW * 14 + CUR_COL * 2;
     x003_export33(CURSOR, xy[0], xy[1], CUR_Z);
-    x026_info_draw(GRID[CUR_ROW * GW + CUR_COL]);
+    x026_info_draw(GRID[CUR_ROW * 7 + CUR_COL]);
     if (OPT(RESERVES_ALWAYS)) res_arrows();
 }
 
@@ -763,9 +771,9 @@ static inline __attribute__((always_inline)) void cur_place(u32 cursor)
     s32 *xy;
 
     s1st_sound(0x200);
-    xy = CELL_XY + CUR_ROW * (2 * GW) + CUR_COL * 2;
+    xy = CELL_XY + CUR_ROW * 14 + CUR_COL * 2;
     x003_export33(cursor, xy[0], xy[1], CUR_Z);
-    x026_info_draw(GRID[CUR_ROW * GW + CUR_COL]);
+    x026_info_draw(GRID[CUR_ROW * 7 + CUR_COL]);
 }
 
 /* the pad's direction (0 left, 1 right, 2 up, 3 down). The cursor goes over the party's cells and on into the
@@ -784,24 +792,24 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
                 CUR_COL = 0;
                 break;
             }
-            if (GRID[CUR_ROW * GW + CUR_COL] == -1 && CUR_LIST == 2)
+            if (GRID[CUR_ROW * 7 + CUR_COL] == -1 && CUR_LIST == 2)
                 do {
                     if (--CUR_COL < 0) {
                         CUR_COL = 3;
                         CUR_ROW--;
                     }
-                } while (GRID[CUR_ROW * GW + CUR_COL] == -1);
+                } while (GRID[CUR_ROW * 7 + CUR_COL] == -1);
             cur_place(CURSOR);
             CUR_LIST = CUR_COL > 3 ? 2 : 1;
             break;
         case 1:
             old = CUR_COL;
             CUR_COL = old + 1;
-            if (CUR_COL > 3 + RW) {
+            if (CUR_COL > 6) {
                 CUR_COL = old;
                 break;
             }
-            if (GRID[CUR_ROW * GW + CUR_COL] == -1) {
+            if (GRID[CUR_ROW * 7 + CUR_COL] == -1) {
                 if (CUR_LIST != 1) {
                     CUR_COL--;
                     break;
@@ -811,15 +819,14 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
                     break;
                 }
                 CUR_COL = 4;
-                while (GRID[CUR_ROW * GW + 4] == -1) CUR_ROW--;
+                while (GRID[CUR_ROW * 7 + 4] == -1) CUR_ROW--;
             }
             cur_place(CURSOR);
             CUR_LIST = CUR_COL > 3 ? 2 : 1;
             break;
         case 2:
             if (OPT(RESERVES_ALWAYS) && CUR_LIST == 2 && CUR_ROW == 0 && RES_TOP > 0) {
-                x026_cno_err(-1);             /* the reserve scrolls up a row */
-                cur_place(CURSOR);
+                x026_cno_err(-2);             /* the reserve's page before, the cursor on its bottom row */
                 break;
             }
             if (--CUR_ROW < 0) {
@@ -829,10 +836,8 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
             cur_place(CURSOR);
             break;
         case 3:
-            if (OPT(RESERVES_ALWAYS) && CUR_LIST == 2 && CUR_ROW == 2 && (RES_TOP + 3) * RW < RES_ALLN) {
-                x026_cno_err(1);              /* down a row; off an empty cell of the new row to its last member */
-                while (GRID[2 * GW + CUR_COL] == -1) CUR_COL--;
-                cur_place(CURSOR);
+            if (OPT(RESERVES_ALWAYS) && CUR_LIST == 2 && CUR_ROW == 2 && (RES_TOP + 3) * 3 < RES_ALLN) {
+                x026_cno_err(2);              /* the next page, the cursor on its top row */
                 break;
             }
             old = CUR_ROW;
@@ -841,7 +846,7 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
                 CUR_ROW = old;
                 break;
             }
-            if (GRID[CUR_ROW * GW + CUR_COL] == -1) CUR_ROW = old;
+            if (GRID[CUR_ROW * 7 + CUR_COL] == -1) CUR_ROW = old;
             cur_place(CURSOR);
             break;
         }
@@ -865,7 +870,7 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
     case 1:
         old = CUR_COL;
         CUR_COL = old + 1;
-        if (CUR_COL > (CUR_LIST == 1 ? 3 : 3 + RW) || GRID[CUR_ROW * GW + CUR_COL] == -1) {
+        if (CUR_COL > (CUR_LIST == 1 ? 3 : 6) || GRID[CUR_ROW * 7 + CUR_COL] == -1) {
             CUR_COL = old;
             return;
         }
@@ -873,8 +878,7 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
         break;
     case 2:
         if (OPT(RESERVES_ALWAYS) && CUR_LIST == 2 && CUR_ROW == 0 && RES_TOP > 0) {
-            x026_cno_err(-1);
-            cur_place(CURSOR2);
+            x026_cno_err(-2);
             break;
         }
         if (--CUR_ROW < 0) {
@@ -884,15 +888,13 @@ ORIG(0x06079290) void x026_cursor_move(s32 dir)
         cur_place(CURSOR2);
         break;
     case 3:
-        if (OPT(RESERVES_ALWAYS) && CUR_LIST == 2 && CUR_ROW == 2 && (RES_TOP + 3) * RW < RES_ALLN) {
-            x026_cno_err(1);
-            while (GRID[2 * GW + CUR_COL] == -1) CUR_COL--;
-            cur_place(CURSOR2);
+        if (OPT(RESERVES_ALWAYS) && CUR_LIST == 2 && CUR_ROW == 2 && (RES_TOP + 3) * 3 < RES_ALLN) {
+            x026_cno_err(2);
             break;
         }
         old = CUR_ROW;
         CUR_ROW = old + 1;
-        if (GRID[CUR_ROW * GW + CUR_COL] == -1 || CUR_ROW > 2) {
+        if (GRID[CUR_ROW * 7 + CUR_COL] == -1 || CUR_ROW > 2) {
             CUR_ROW = old;
             return;
         }
@@ -1035,15 +1037,15 @@ ORIG(0x06079F20) s32 x026_confirm(s32 key)
         CUR_ROW = CUR_SAVE_ROW;
         *(s16 *)(CURSOR + 16) = CUR_SIZE(0);
         *(s16 *)(CURSOR + 18) = CUR_SIZE(0);
-        xy = CELL_XY + CUR_ROW * (2 * GW) + CUR_COL * 2;
+        xy = CELL_XY + CUR_ROW * 14 + CUR_COL * 2;
         x003_export33(CURSOR, xy[0], xy[1], CUR_Z);
         CUR_MODE = 0;
         CUR_LIST = CUR_LIST == 1 ? 2 : 1;
-        x026_info_draw(GRID[CUR_ROW * GW + CUR_COL]);
+        x026_info_draw(GRID[CUR_ROW * 7 + CUR_COL]);
         return 0;
     }
     if (key != 1) return 0;
-    if (OPT(RESERVES_ALWAYS) ? CUR_COL <= 3 && x026_locked(GRID[CUR_ROW * GW + CUR_COL])
+    if (OPT(RESERVES_ALWAYS) ? CUR_COL <= 3 && x026_locked(GRID[CUR_ROW * 7 + CUR_COL])
                              : (CUR_COL == LEAD_CELLS[0] && CUR_ROW == LEAD_CELLS[1]) ||
                                    (CUR_COL == LEAD_CELLS[2] && CUR_ROW == LEAD_CELLS[3])) {
         s1st_sound(0x202);
@@ -1054,7 +1056,7 @@ ORIG(0x06079F20) s32 x026_confirm(s32 key)
         CUR_SAVE_ROW = CUR_ROW;
         *(s16 *)(CURSOR + 16) = CUR_SIZE(2);
         *(s16 *)(CURSOR + 18) = CUR_SIZE(2);
-        xy = CELL_XY + CUR_ROW * (2 * GW) + CUR_COL * 2;
+        xy = CELL_XY + CUR_ROW * 14 + CUR_COL * 2;
         x003_export33(CURSOR, xy[0] + 1, xy[1] + 1, CUR_SIZE(3));
         CURSOR2 = x003_export32(WIN_ACTIVE, 0, CUR_SIZE(0), CUR_SIZE(0), 0);
         if (CUR_LIST == 1) {
@@ -1063,14 +1065,14 @@ ORIG(0x06079F20) s32 x026_confirm(s32 key)
             CUR_COL = 4;
             CUR_ROW = 0;
             x003_export33(CURSOR2, CELL_XY[8], CELL_XY[9], CUR_Z);
-            x026_info_draw(GRID[CUR_ROW * GW + CUR_COL]);
+            x026_info_draw(GRID[CUR_ROW * 7 + CUR_COL]);
             CUR_LIST = 2;
         } else {
             s1st_sound(0x201);
             CUR_COL = 0;
             CUR_ROW = 0;
             x003_export33(CURSOR2, CELL_XY[0], CELL_XY[1], CUR_Z);
-            x026_info_draw(GRID[CUR_ROW * GW + CUR_COL]);
+            x026_info_draw(GRID[CUR_ROW * 7 + CUR_COL]);
             CUR_LIST = 1;
         }
         CUR_MODE = 1;
@@ -1083,33 +1085,33 @@ ORIG(0x06079F20) s32 x026_confirm(s32 key)
     } else {
         pr = &CUR_SAVE_ROW, pc = &CUR_SAVE_COL, rr = &CUR_ROW, rc = &CUR_COL;
     }
-    x002_bench(GRID[*pr * GW + *pc]);
-    x002_unbench(GRID[*rr * GW + *rc]);
-    x026_cell_draw(1, *pr * 4 + *pc, GRID[*rr * GW + *rc]);
-    x026_cell_draw(2, *rr * RW + *rc - 4, GRID[*pr * GW + *pc]);
-    t = GRID[*rr * GW + *rc];
-    GRID[*rr * GW + *rc] = GRID[*pr * GW + *pc];
-    GRID[*pr * GW + *pc] = t;
-    if (OPT(RESERVES_ALWAYS)) RES_ALL[(RES_TOP + *rr) * RW + *rc - 4] = GRID[*rr * GW + *rc];   /* the benched one in its place */
+    x002_bench(GRID[*pr * 7 + *pc]);
+    x002_unbench(GRID[*rr * 7 + *rc]);
+    x026_cell_draw(1, *pr * 4 + *pc, GRID[*rr * 7 + *rc]);
+    x026_cell_draw(2, *rr * 3 + *rc - 4, GRID[*pr * 7 + *pc]);
+    t = GRID[*rr * 7 + *rc];
+    GRID[*rr * 7 + *rc] = GRID[*pr * 7 + *pc];
+    GRID[*pr * 7 + *pc] = t;
+    if (OPT(RESERVES_ALWAYS)) RES_ALL[RES_TOP * 3 + *rr * 3 + *rc - 4] = GRID[*rr * 7 + *rc];   /* the benched one in its place */
     *(s16 *)(CURSOR + 16) = CUR_SIZE(4);
     *(s16 *)(CURSOR + 18) = CUR_SIZE(4);
     *(s16 *)(CURSOR2 + 16) = CUR_SIZE(4);
     *(s16 *)(CURSOR2 + 18) = CUR_SIZE(4);
-    xy = CELL_XY + CUR_SAVE_ROW * (2 * GW) + CUR_SAVE_COL * 2;
+    xy = CELL_XY + CUR_SAVE_ROW * 14 + CUR_SAVE_COL * 2;
     x003_export33(CURSOR, xy[0] - 2, xy[1] - 2, CUR_SIZE(5));
-    xy = CELL_XY + CUR_ROW * (2 * GW) + CUR_COL * 2;
+    xy = CELL_XY + CUR_ROW * 14 + CUR_COL * 2;
     x003_export33(CURSOR2, xy[0] - 2, xy[1] - 2, CUR_SIZE(5));
     s1st_frame_wait(10);
     x003_export34(CURSOR);
     x003_export34(CURSOR2);
     CURSOR = x003_export32(WIN_ACTIVE, 0, CUR_SIZE(0), CUR_SIZE(0), 0);
-    xy = CELL_XY + CUR_ROW * (2 * GW) + CUR_COL * 2;
+    xy = CELL_XY + CUR_ROW * 14 + CUR_COL * 2;
     x003_export33(CURSOR, xy[0], xy[1], CUR_Z);
     CUR_COL = CUR_SAVE_COL;
     CUR_ROW = CUR_SAVE_ROW;
-    xy = CELL_XY + CUR_ROW * (2 * GW) + CUR_COL * 2;
+    xy = CELL_XY + CUR_ROW * 14 + CUR_COL * 2;
     x003_export33(CURSOR, xy[0], xy[1], CUR_Z);
-    x026_info_draw(GRID[CUR_ROW * GW + CUR_COL]);
+    x026_info_draw(GRID[CUR_ROW * 7 + CUR_COL]);
     CUR_LIST = CUR_LIST == 1 ? 2 : 1;
     CUR_MODE = 0;
     return 0;

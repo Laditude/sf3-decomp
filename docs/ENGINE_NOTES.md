@@ -3168,6 +3168,29 @@ share) are in `decomp/s3/x026.c`: the 54 the disassembler finds and 11 it doesn'
   161-pixel windows: 321 px with the 1-pixel gap, more than the 320 picture; at a 34-pixel pitch (faces 2 px apart) 309 px,
   margins 5 and 6 (the original keeps 13 and 20); on a 352-wide picture at 36, margins 15 and 16.
   Work/runs/agents/2026-11-26_reserves1_mockup.png.
+- (code, 27 Nov 2026, reserves-3) **X026's windows and cells, by number** (x026_windows_open, x026_sprites_make,
+  x026_cursor_init): X003 export 2 takes a window's middle (x, y) and its inside (w, h), the frame 6 pixels round it (the
+  party's (0x5D, 0x48, 0x95, 0x65): inside x 18.5-167.5, frame 13-173). A face's sprite sits at (col x pitch + 20, row x 34
+  + 18) in its window; the cursor's places (CELL_XY) are relative to the party window's inside, the reserve's from 0xA4
+  (the two insides 162 apart, + 2). The arrows of the reserve (X003 export 33 on its window) are relative to its middle
+  (60: by its right edge). The variables from FACES (0x0607E640, 76 bytes a cell's record) to CELL_XY's end (0x0607ED98)
+  are packed: 21 records end exactly at WIN_RESERVE (0x0607EC7C); RESERVE_CMDS' 9 pointers leave 12 bytes before FACES
+  (0x0607E634-0x0607E63F, no code reads them). The depot's variables (MEMBER_IDS 0x0607F580, ICON7, DEPOT_KINDS
+  0x0607F750: up to 300 words, 318 with the banks' items) are written afresh each time the depot opens and unused while the
+  party screen is open (the HQ menu runs one export at a time).
+- (code, 27 Nov 2026, reserves-3) **The PD's Battle Mode and its leader** (decomp/pd/x026.c, decomp/pd/scenes/x1btlpre.c):
+  the picker's own rule is the hero (0) chosen in cell (0, 0) and refused there (HERO_CELL), at most 12, never fewer than
+  him; the roster's pages list ids 1-59 only. Game state +0x100 is set once, to 0 (Synbios), by the hub's new game
+  (X1BTLPRE 0x0605E8AC, with +0x101 = +0x102 = 1); X007 loses a battle when +0x100 is at 0 HP (0x0605A40A) and, after
+  every action, when 0, 20, 31 or 7 is (deployed or not; S3's rule, the PD's X007 the same). Every PD battle scene's
+  intro picks "the hero" by +0x102 (1 -> 0, 2 -> 0x14, 3 -> 7: X1BTLP01-P10 read +0x102 three times each; the C drafts
+  of P01, P02, P05, P10 show it: X022's actor calls, export 28 a missing actor's dummy object, export 49 the camera
+  following it), and a line by +0x102 and the random draw (message 0xA93 + 3 (force - 1) + n, P03 0x0605E7DA). The hub's
+  set-up (0x0605E45C) takes +0x100's map object away (X022 export 28, X005's free, X007 export 5's slot cleared).
+- (code, 27 Nov 2026, reserves-3) **Three-force battles' deployment** (x012_battle_deploy, x012_deploy_members): each
+  table g (1-3; x012_table: a battle above 109 has only game state +0x102's) takes the characters of force g that are not
+  in the reserve, in id order, members at 0 HP skipped (not using a slot), the leftovers to the reserve (X002 export 25).
+  X002's fit (export 26 -> 0x0602A840) works on +0x102's force only and keeps +0x100 and 31.
 
 ## Text and windows, X003 (code, from the decomp, 29 Oct 2026; `decomp/s3/x003.c`)
 
