@@ -1141,4 +1141,40 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   offset); films now go through `decomp_image.py --film NAME=PATH` (`check_film`: a .CPK the base image has, any size). The one film
   read at fixed offsets, F33ED.CPK, gets its offsets through `films.end_flags` (X1ENDING's `FILM_END_OFS`) as before.
   banks_build (S1/S2/all-in-one) hands `build_disc.build` its replacements directly and never had the check.
+- **The ending's offsets never reached X1ENDING (films6):** `films.end_flags` went into the engine modules' flags only. The scene files a
+  build rebuilds are the ones whose C tests a switch that is on (`tools/decomp/option_index.py`), and no C tests `FILM_END_S3` or
+  `FILM_NONE` (X1ENDING uses `FILM_END_OFS1..7`, defined in options.h, which the index doesn't read), so every compact or No FMV image
+  kept the option-off X1ENDING with the disc's offsets. films_end_compact5 showed it: clip calls 1-2 opened inside other clips' data
+  and ended at once, calls 3-6 opened past the compact file's end and played its first clip again (docs/ENGINE_NOTES.md, X049's
+  paragraph); films_end_nofmv5's pass had the same X1ENDING (every offset past the placeholder's 32 sectors; each call played 16 frames, as its
+  first clip does). Fix
+  (tools only, the C is unchanged): `films.end_rebuilt(switches)` / `films.END_SCENE`; `recipes.switch_scenes` adds X1ENDING when it
+  holds, `build_with_switches(..., scene_cflags=)` hands the scene build `end_flags` (s3_base_run, alltest_build) and the builder's
+  scene cache key carries them; `banks_build.all_s3_scenes` (the all-in-one) adds X1ENDING too (its OPT_FLAGS already had the
+  offsets). A C test of the switches in x1ending.c was tried and dropped: a scene that spells a switch becomes a code-space unit
+  (`tools/decomp/codespace.py` measures it with each switch, without the offsets). options.h's comment over FILM_END_OFS1 says OFS7 /
+  OFS8 for the flag 0xCF1 clear / set; the code uses OFS6 / OFS7 (left: a header edit rebuilds every cached compile).
+- **The ending test (`emu/s3_ending_films.py`) on its first run** cropped the picture at 2x (0 of 0 shots compared). The player draws the
+  240x112 picture 1:1 at x 45, y 12 of Beetle's 330x224 frame, about 0.89 x the decoder's colours - 2 (ENGINE_NOTES). `match_film` now
+  places it from the lit rows and columns (refined +-2 pixels against clip 0, +-1 per call), fits the colours once on call 0 (its shots
+  against clip 0 through the measured 0.89 x - 2.5, a gain and offset per channel on the closer half) and checks each of the 7 clip
+  calls through that fit, the picture's last 4 lines left out (from the second call on its last 2 lines are black on the screen): the
+  clip it must show (0-5, then 6, or 7 with flag 0xCF1), 80 % of its shots with a picture matched (error < 30; RGB555 alone is about
+  5), in step, to within 10 % of the clip's end. A fit per call from a first pass without one (the first version, 496d286f) matched
+  the bright clips 2 and 6 to darker frames. On films_end_compact5's shots: call 0 227 of 227, calls 1-6 WRONG.
+- **The ending proof (films6, Beetle; definitive test images from `emu/alltest_build.py`, commit 496d286f):** films_img_compact6
+  (FILM_OPEN_S3=2, FILM_LOGO_S3, FILM_END_S3=2) rebuilt 2 S3 scene files (X1DREAM, X1ENDING); its X1ENDING.BIN (20,160 bytes, in place)
+  holds the compact offsets 3329, 9094, 12951, 16290, 19188, 21723, 22924 and none of the disc's. **SYNTHETIC:** the jump into the ending
+  (scene 3 entry 0 requested from the image's own start state, own_start.py: the new game's field after battle 301; round 5's state,
+  the modules unchanged); from there everything is the game's own code. films_end_compact6: 7 clip calls, each the player's mode 1 for
+  4,775 / 6,657 / 4,541 / 6,337 / 4,345 / 7,029 / 4,511 emulator frames (about 2 per frame of clips 0-6: 2,403 / 3,354 / 2,284 / 3,190
+  / 2,188 / 3,543 / 2,271), then the scene after the ending (scene 1 entry 9) at frame 39,447; every shot with a picture (227, 330,
+  217, 313, 211, 347, 223) showed its own clip's frame, median error 4.8-6.3, in step to within 12 frames of the clip's end.
+  films_end_cf1_6 (flag 0xCF1 set): the same, the last call clip 7 (2,120 frames, 208 of 208 shots), the scene after at 39,145.
+  The jobs ran the first version of the test (FAIL as above); `match_film` of c4d8fd55 on the same shots says PASS
+  (Work/tmp/films/end_compact*/report_recheck.txt). films_img_nofmv6 (FILM_NONE) rebuilt X1ENDING without the disc's offsets;
+  films_end_nofmv6: 7 calls of 16 frames, the scene after at 38,751 (as round 5). films_fit6 on the branch rebased onto main
+  (2f174460): S1, S2, ALL with the Definitive preset and switches off FIT (least spare: X045 8 bytes with the preset, 172 off) and
+  --ident: 35 packed modules equal the nightly baseline. Not run: the original disc's ending (own_start.py can't take the disc's
+  single-bin cue; Work/runs/x018/dbg_0.state takes no field request), so the 2 black lines are left open (OPEN_ISSUES O119).
 - **Left:** the plan's disc size is still the budget estimate (docs/DISC_BUDGET.md), not the image; the encoder needs numpy.
