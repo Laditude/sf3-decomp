@@ -410,6 +410,13 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
 - **Films:** only Scenario 3's Sega logo film remains (the Scenario 1 and 2 logo films and their standalone defaults are removed).
 - **Extended character list** has steps (up to 80, 100, 120 characters, and the engine's 126) like the other stepped Extensions.
 - **Retail debug mode** now reads the B + X + Z code on controller 1 as well as 2 (`DEBUG_PAD1`).
+- **Weapon XP** and **Sprite Portraits** are available (26 Nov 2026, round 37; Quality of life, on by default). Weapon XP: the
+  status pages' ITEM page shows the equipped weapon type's skill as points/level under LV ("267/3"), as the 12 Nov mock-up.
+  Sprite Portraits: a unit with no portrait shows its map sprite (its still pose facing right, enlarged, on the window's
+  background) wherever the game draws a unit's portrait: the battle summary of a monster or boss, the member list and status
+  pages, and the message window when a monster, boss or guest speaks (townspeople keep none). Made in the game from the
+  sprites it already loads: nothing is read from your discs for it and nothing is added to the image. Open: OPEN_ISSUES O92
+  (a weapon with a two-number range meets the points) and O93 (the look, for review).
 
 Each mod has a small badge: **SF3Sync** (the project's own), **Premium Disc** (a fix Sega made there, brought to the
 whole game) or **Translation patcher** (an item of the SF3 Translation Project's patcher). Mods you add yourself

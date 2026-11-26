@@ -2460,6 +2460,9 @@ All 88 functions of S3's X002 (0x0602A000; the 82 the disassembler finds and 6 r
 
 ## Battle results, X013 (code, from the decomp, 27 Oct 2026; `decomp/s3/x013.c`)
 
+  (26 Nov 2026) With OPT_SPRITE_PORTRAITS an actor whose sprite key has no row gets 0x4000 + its sprite id when it is a battle
+  unit (ids 128-191: monsters, bosses, side-0 guests) or drawn with a battle unit's sprite (0xC8-0x187, 200 + X007's
+  sheet row); the townspeople's sprites (60-0xC7) and a sheet's own poses (0x189 up) keep -1. X022 makes the face.
 - **Functions the disassembler misses.** There are 20, reached through registers and without a prologue:
   - the combat-script writers 0x06081508/151C/1538/1560 (1-4 words) and 0x06081590/15C4 (command 30/31 with a value, or command 33 alone for -1);
   - 0x06082358, 0x0608243C, 0x060825CC (the healer classes 3, 6, 35, 38, 52, 54, 62, 75, 80, 88, 95, 103), 0x06082608 (is an id in a zero-ended byte list);
@@ -2981,6 +2984,25 @@ and X035 also use) are in `decomp/s3/x017.c`: 41 the disassembler finds and 7 it
   Export 7 mode 0 makes the sprite (the buffer 0x060BA000, cleared to 0x9000 by export 6, copied in at once) and
   queues the slot's 8 KB (1ST 0x06012238) with a callback that copies the buffer to the sprite when loaded; mode 1
   flushes the queue first and reuses the sprite.
+- (code + Beetle, 26 Nov 2026) **The class page's LV row and X003's numbers** (OPT_WEAPON_XP): X003 export 19 prints
+  `x003_number_str(v, d)`: d + 1 characters, leading zeros as spaces, or with d = 0 the number unpadded. After
+  `x003_style_reset` (advance 0, the font's own widths) a digit is 8 wide and a space 5, so a padded number is not on an
+  8-pixel grid: the original level ("  1" from x 58) puts its digit at pen x 68. A character element's x (+8) is its pen x
+  + 6 (the glyph's columns 1-7 of the 16 x 16 texture: 1 the stroke, 2-4 its shading); its code isn't kept, only the texture
+  (+24, VDP1 slot). The range (`x017_page_range`, fixed advance 8) puts a single number's digit at element 30, a pair's at
+  30, the "-" (0xBD) at 38 and the second at 46. With the switch the page prints the skill's points (+2) and level unpadded
+  at their own places, as the 12 Nov mock-up has them: the level at pen 71 (element 77, 3 px right of the original's 74),
+  the "/" (`S_SLASH2`) at 63, the points' last digit at 55. Measured on the user's state 22 (Julian 267/3, 124/1, 138/1 ...).
+  A two-number range's second digit (element 46) and points of 100 or more (first digit at 45) overlap (O92).
+- (code + Beetle, 26 Nov 2026) **Sprite portraits in X017** (OPT_SPRITE_PORTRAITS, `decomp/include/sprite_portrait.h`):
+  `x017_npc_face` gives a unit with no portrait (no FACE64M group, or a look row's -1) the face 0x4000 + its map sprite's id
+  (its object through X007 / X008 export 1, a sprite object, instance +88, id +34; only when X005's directory has the id),
+  and `x017_face_draw` makes that picture in the portrait buffer instead of reading a file: the load queue flushed, the
+  frame decoded into X005's upload buffer 0x060B0000 (1ST 0x060130F0), its drawn pixels enlarged and centred as 15-bit
+  colours, the rest 0 (the kind-2 window's own background shows through mode 0xA8's transparency), the 8 KB copied to the
+  record's texture at once. The user's state 20 (battle 305, the Brute, boss, no portrait): VIEW_FACE 0x412A, the VDP1
+  command (mode 0xA8, size 0x0840) on the record's texture, whose 4,096 pixels equal the picture worked out in Python from
+  the sprite in RAM (1,923 drawn).
 - **Icons** (`x017_icon`): 24 x 24 items (0x002D0000 + the field / battle menus' data word 5 table, with an 8 x 8
   mark top left for extra 1 and the broken mark bottom right for item bit 14) and spells (word 4, + 0x12A48), 16 x 16
   statuses (word 2 + X017's table 0x0608D868); an empty one shows the blank (0x0608EA18). Export 5 shows four 16 x 8
@@ -3305,6 +3327,17 @@ the cutscene task 0x06070504 and 17 internal functions.
   unloaded face unpacks whatever is there). Then a 64 x 64 window (X003 export 2; pflags 0x800 makes it kind 2),
   three sprite commands, and the parts set up (0x06072D74). Export 22 sets the eye and mouth modes of a face's open
   portraits as 101 does.
+- (code + Beetle, 26 Nov 2026) **Sprite faces** (OPT_SPRITE_PORTRAITS): a face 0x4000 + sprite id (X002 export 67's
+  answer for a speaker without a face) has no file: export 98 answers loaded or not as for a face (no table check), 99 and
+  100 read nothing (above 299 as before), and export 101 makes the face block where a KAO face is unpacked (0x060BC800):
+  64 x 64, the nine frame words, their sizes and places 0 (a still face: no eye or mouth images, the portrait task leaves it
+  alone), the sprite's colours as its 256 (index 0 transparent: the window shows through mode 0xA0), the 8-bit picture at
+  +0x222; then the colour bank, handles and window as for any face (4,096 bytes counted). A sprite has 15-bit colours, often
+  more than 255 (the Destonia Soldier's frame: 293): they are numbered as the frame's box is read and each one past 255
+  takes the nearest kept colour (sum of the channels' differences). Battle 307's intro (the scene state sc10_load, the
+  debug select's entry): the soldier's lines ("Using a fake ...") show face 0x415C, colour bank 0x100 at 0x25F00200,
+  the VDP1 command (mode 0xA0, colour 0x2100, size 0x0840) on the face's texture, whose indices and bank colours equal the
+  rule worked out in Python (0 of 1,549 drawn pixels differ; 100 have a nearest colour, at most 7 of 93 off).
 - **Dropping frames** (0x06074450, mode 1: one step over every portrait before the next step; 2: every step on the
   face's own portrait first, then as 1; 3: the same from a portrait found by comparing the last found one's face,
   sic; 0: -1): the steps drop eye frame 1, mouth 7, 6, eye frame 2, mouth 5, 4 (in +22.. order); a dropped frame

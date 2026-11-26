@@ -25,6 +25,8 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 DECOMP = os.path.join(ROOT, 'decomp')
 DISCS = ('S3', 'S1', 'S2', 'PD')
 OPT_RE = re.compile(r'(?<![A-Za-z0-9_])OPT_([A-Z0-9_]+)(?![A-Za-z0-9_])')
+# OPT(NAME) (options.h's run-time-ready spelling, 25 Nov 2026) is the switch OPT_NAME: read as that spelling
+OPT_CALL_RE = re.compile(r'(?<![A-Za-z0-9_])OPT\(\s*([A-Z0-9_]+)\s*\)')
 ID_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 COMMENT_RE = re.compile(r'/\*.*?\*/|//[^\n]*', re.S)
 LAYER = frozenset()                            # switches whose header names are not counted as uses (none)
@@ -59,7 +61,7 @@ def _files(root=DECOMP):
 
 def _logical_lines(text):
     """the header's lines with comments blanked and backslash continuations joined"""
-    text = COMMENT_RE.sub(' ', text)
+    text = OPT_CALL_RE.sub(r'OPT_\1', COMMENT_RE.sub(' ', text))
     return re.sub(r'\\\n', ' ', text).split('\n')
 
 
@@ -126,8 +128,8 @@ def header_names(root=DECOMP):
 
 
 def file_options(text, names):
-    """the switches a .c's text tests: OPT_<X> spelt in it, and the switches of the header names it uses"""
-    text = COMMENT_RE.sub(' ', text)
+    """the switches a .c's text tests: OPT_<X> (or OPT(X)) spelt in it, and the switches of the header names it uses"""
+    text = OPT_CALL_RE.sub(r'OPT_\1', COMMENT_RE.sub(' ', text))
     out = set(OPT_RE.findall(text))
     for t in set(ID_RE.findall(text)):
         d = names.get(t)
@@ -147,7 +149,8 @@ def index(cache=None, root=DECOMP):
         except (OSError, ValueError): old = {}
     new, out = {}, {}
     names = header_names(root)
-    sig = hashlib.sha1(json.dumps({n: sorted(d) for n, d in names.items()}, sort_keys=True).encode()).hexdigest()
+    # the reading's rules count too (26 Nov 2026: OPT(NAME) read; an entry kept under the older rules is read again)
+    sig = hashlib.sha1((json.dumps({n: sorted(d) for n, d in names.items()}, sort_keys=True) + ' rules 2').encode()).hexdigest()
     for path, rel in _files(root):
         h = file_hash(path)
         e = old.get(rel)

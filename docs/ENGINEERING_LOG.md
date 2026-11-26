@@ -526,3 +526,26 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   near match) over 60 frames while he moves and stands: no animation. Whether the new image fixes that is in the port-3b report.
 - **Proof:** port folders regenerated through the queue (S1/S2 + data) equal a from-disc `fromdisc_proof.py quick --steps port` run
   (S1bank 582 / S2bank 642 files, 0 differing); S1 and S2 Definitive Standalone built from disc (fromdisc_proof build, 30 and 32 min), boot checks pass.
+
+## 26 Nov 2026, qol-ui: Weapon XP and Sprite Portraits (round 37)
+
+- **Two switches, on in the Definitive preset** (Quality of life): WEAPON_XP (X017 `x017_page_class`) and SPRITE_PORTRAITS
+  (X002 `x002_portrait`, X017 `x017_npc_face` / `x017_face_draw`, X022 `x022_portrait_open_face` / `x022_face_status`;
+  the shared code in `decomp/include/sprite_portrait.h`, static inline: a module including it for the macros gets no code).
+- **Sprite portraits are made at run time, not by the builder.** The 11 Nov words said "Made by builder from player discs";
+  the engine already has every unit's map sprite in RAM where it is drawn (X005's directory, the sheet in work RAM-L), so the
+  picture is decoded from there (1ST 0x060130F0 into X005's upload buffer 0x060B0000, read at once) and composed in C: no
+  file, no face-table entry, no FACE64M slot, nothing for the builder to write, and every scenario (S1/S2 banks, the PD)
+  gets it from the sprites it already loads. The face number 0x4000 + sprite id is a marker no table holds.
+- **Switch-off identity needs `#if` in two X022 functions.** `if (OPT(SPRITE_PORTRAITS) && ...) {...} else {original}` in
+  `x022_portrait_open_face` changed three bytes of the switch-off build (GCC turned a loop test the other way round). The
+  structure is `#if OPT_SPRITE_PORTRAITS` + `if (OPT(...)) {...} else #endif {original}`: the switch-off source is the
+  original's block, and a PC build with the code compiled in still tests the run-time flag. Same in `x022_face_status`.
+- **Packing:** the switch-on packed X017 and X022 don't pack (`x017_face_draw` 1,052 bytes for a 340-byte slot, X017's
+  largest free part 172; X022's open 3,184 for 2,292): the image pipeline packs with `--pack-keep` and relinks, which lays
+  them out freely (relinked S3: X017 2,048 bytes free, X022 1,608, X002 1,472). The switch-off packed builds are identical.
+- **Tests** (Work/tmp/qolui: qoltest.py drives Beetle, analyze.py checks a saved state without the emulator, glyphmatch.py
+  reads X003's 16 x 16 character textures against the bank font): X003's character elements keep no code, so the drawn
+  text is read back from VDP1 by matching the stroke (nibble 1-2) to the 1-bit glyph; the earlier matcher (any non-zero
+  nibble) read 3 as 9 and 8 as 6. Modules loaded from the disc in battle (X017, X022) were tested from an image copy with the
+  relinked files quick-patched in (Work/tmp/qolui/img); X002 (resident) installed packed into the state.
