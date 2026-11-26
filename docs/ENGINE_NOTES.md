@@ -5789,3 +5789,15 @@ within the original's own timing spread. The tool, its rule and the per-file res
   (scrolled by the camera's yaw: X006 `x006_sky` angle << 10, X014 head << 9, no zoom: the original's width, stretched
   1.33x on the TV, and its original scroll rate). The RBG0 ground plane (header bit 3: the sea, mist) is set from the LAST
   camera (`sgl_matrix_flip_z` 0x06009D28, 0x060153F0), so it widens with the 3D.
+- **The drawn window against the wider view** (Work/tmp/wide/test: sweep.py, geo.py, window_rules.py): the 39 S3 story
+  battles (Work/runs/scenes sc4-sc42_end, the user's saves entered), each driven by the pad as a player would (cancel to
+  the cursor, the zoom through modes 0-2, the camera turned, the cursor held to each map edge), 681 battle-map frames per
+  run; every 8th screen pixel cast onto the height map and the block it meets told against X006's places (the window
+  rule reproduces X006's own VIEW_BX/BZ in all 1,362 frames). Ground on the map that the camera sees outside the 8 x 8
+  window ("undrawn", the backdrop shows through, units over it): the original 4:3, 704 ahead, 1,150 samples in 69 frames
+  (1,096 in the top 32 lines; worst frame 143 of 1,148, X1BTL315 in zoom mode 2); B with 704: 2,111 in 109; B with the
+  window 768 ahead (built: `x006_view_window` 0x0604775C, `VIEW_AHEAD`) 1,239 in 91, 958 in the top 32 lines, worst
+  frame 80 of 1,148 (X1BTL328, mode 2): about the original's own amount, 0.16 % of the samples. 736 and 800 do worse
+  (800 and the level-direction rules uncover the ground at the bottom); full cover needs a window larger than X006's 64
+  places. Polygons (SGL's count GBR+116, the queue's cap 1,500): highest with B 1,388 (X1BTL318; the original 1,113 in
+  the same run), a run's maximum up by a median of 92; with the 768 window 1,388 and 1,354 (X1BTL308, 1,323 with 704).
