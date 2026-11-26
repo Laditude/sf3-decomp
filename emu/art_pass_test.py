@@ -149,7 +149,7 @@ def main():
               and e['name'][len(pre):].startswith(('X5', '_ST', '_2T')) and e['size'] <= 0x10000]
     h = T.host(a.cue, a.cart)
     base = open(a.base, 'rb').read()
-    s3x14 = {}
+    s3x14, seen_m = {}, set()                        # (seen_m: the kept looks a combat scene showed, any battle)
     for bt in [int(x, 0) for x in a.battle.split(',')]:
         h.load_state(base)
         row = battle_row(h, bt)
@@ -236,7 +236,7 @@ def main():
                            f'battle {bt} frame {f} side {s}: model {model:#x} = {name} ({len(d)} bytes, sha1 '
                            f'{hashlib.sha1(d).hexdigest()[:12]}); VDP1: {n} RGB-textured commands, {own} with its textures, {s3} with '
                            f'S3\'s {s3name}\'s only, {both} with both ({os.path.basename(p)})')
-                    watch.discard(mid)
+                    watch.discard(mid); seen_m.add(mid)
                 cur['w'] = None
             in_c = c
             if f % 600 == 599:
@@ -247,6 +247,8 @@ def main():
         h.save_state(os.path.join(a.out, f'b{bt}_end.state')); h.screenshot(os.path.join(a.out, f'b{bt}_end.png'))
         say(f'battle {bt}: {f + 1} frames' + (f'; not reached: {", ".join(targets)}' if targets else ''))
     for lab in targets: result(lab.split(' ')[0], lab, 'NOT REACHED', 'no battle of the run loaded it')
+    for mid in sorted(set(art_pass.OWN_MODELS.get(sc, {})) - seen_m):    # (26 Nov, art2: these were left unreported)
+        result('model', f'{mid:#x}', 'NOT REACHED', 'no combat scene of the run showed it')
     bad = [r for r in res if r[2] in ('FAIL', 'OLD')]
     line = (f'{"FAIL" if bad else "PASS"} art pass {sc}, battles {a.battle} (SYNTHETIC entries): '
             + ', '.join(f'{k} {sum(1 for r in res if r[2] == k)}' for k in ('SEEN', 'RAM ONLY', 'NOT REACHED', 'OLD', 'FAIL')))
