@@ -133,8 +133,8 @@
       "base": {
         "rig": "Kahn:{t}:3"
       },
-      "status": "blocked",
-      "notes": "His body fitted onto Kahn's Cestus model of the same stage. Blocked: Kahn's striking arm is not body parts: his cestus or glove weapon list carries the fist and forearm and part lists 2-3 hold the monk's unarmed arm, so the survey finds one arm (and names its side wrongly) and the fitting has no shoulder to put an arm on. Kahn's arm roles have to be set by hand and lists 2-3's attachment read first."
+      "status": "draft",
+      "notes": "His body on Kahn's skeleton (his cestus model), Kahn's animations and specials. The owner's way (27 Nov 2026): Kahn's cestus is his forearm and fist, so it is cut at the wrist and the fist kept; David's own right forearm goes in above it and his right hand is left out (rig 'weapon_forearm', weaponmodel.weapon_forearm). Was blocked: the survey read Kahn's left arm as his right and lost his striking arm."
     },
     {
       "name": "Produn",
@@ -144,8 +144,8 @@
       "base": {
         "rig": "Kahn:{t}:2"
       },
-      "status": "blocked",
-      "notes": "His body fitted onto Kahn's Glove model of the same stage. Blocked: Kahn's striking arm is not body parts: his cestus or glove weapon list carries the fist and forearm and part lists 2-3 hold the monk's unarmed arm, so the survey finds one arm (and names its side wrongly) and the fitting has no shoulder to put an arm on. Kahn's arm roles have to be set by hand and lists 2-3's attachment read first."
+      "status": "draft",
+      "notes": "His body on Kahn's skeleton (his glove model), Kahn's animations and specials. The owner's way (27 Nov 2026): Kahn's glove is his forearm and fist, so it is cut at the wrist and the fist kept; Produn's own right forearm goes in above it and his right hand is left out (rig 'weapon_forearm', weaponmodel.weapon_forearm). Was blocked: the survey read Kahn's left arm as his right and lost his striking arm."
     },
     {
       "name": "Campbell",

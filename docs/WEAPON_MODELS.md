@@ -68,6 +68,16 @@ Bones without parts are common (a shoulder joint, the root holding pelvis and ch
   (Hayward: cap 2.1, upper arm 2.5, forearm 3.2; named by order alone his upper arm was taken for a forearm and
   his rigs had no upper arms, 14 Nov. Hagane: upper arm, forearm, a second forearm piece). A one-part arm (Irene's
   staff arm) stays one. Legs: thigh, shin, a second shin (a centaur's hind legs, Zero's talons), foot.
+- **An arm whose forearm is the weapon** (27 Nov): Kahn's, Irene's, Hera's, Frank's and Cyclops' fist-weapon slots
+  (weapon types 50-52: cestus, glove and one more) hang the weapon from the elbow on a bone of its own: their forearm and fist are the
+  weapon. Such an arm (two pieces or fewer, fewer than the other arm, the weapon's bone below it with no pieces of its
+  own) is an upper arm; its **elbow** is the weapon's mount and its **wrist** a seam of the weapon nearest its middle
+  (where a piece of its own starts: Kahn's glove fist at 3.8 of 7.4; or a ring of eight points or more: his cestus,
+  forearm meeting fist at 4.25 of 8.65), the rig's `weapon_forearm` {side, cut, axis}. When the heaviest chains find
+  fewer than two arms, each arm's side is taken by its top piece instead of its whole box, if the two mirror each
+  other; there an arm stops at a piece lying apart and across the body. Kahn's left hand carries two pieces lying by
+  his right shoulder at rest: by the box his left arm read as his right and his striking arm was lost (David and
+  Produn on Kahn were blocked). The Hill Giant gains its second arm the same way; no other rig changed.
 - **Extras**: every other part, by the main bone it hangs from: hair (head, neck), back (chest, waist: capes,
   quivers), hips (pelvis: skirts, belts), tail (horse), arm and leg extras; a part hanging from no main bone (Kate's
   skirt pieces under a bone of their own) by its height.
@@ -118,6 +128,7 @@ stays). The rig's other parts fold to one point and one flat polygon, the point 
 | arm and leg extras | with the limb piece they lie nearest | |
 | pelvis, legs | moved front to back so the hips stand under the chest as on the character's own model | Kate's legs stand 1.5 forward of her chest: Medion's top half looked behind his legs |
 | a piece whose joint the rig lacks (a second forearm, a one-part hind leg, no elbow) | with the piece above it, or the body at the top of the limb | |
+| the forearm on a rig's weapon-forearm side | put in the rig's weapon above its fist (each weapon part list cut at the wrist, the polygons beyond it kept), fitted from the rig's elbow to its wrist; the hand there and their extras left out | the owner's way for David and Produn on Kahn (27 Nov): Kahn's fist in place of their right hand |
 | centaur on centaur, one skeleton | as they lie | the knights' horse (Arthur, Campbell, Cybel, Dantares, Donhort, Justin, Waltz, the Bow Knight and most horse monsters: joints within 0.10 of the height of each other's) |
 | centaur on centaur, another skeleton | like a humanoid: the upper body on the shoulder line, the horse by its halves' middle, each leg piece on the rig's joint, turned | as they lay, legs came apart when the other skeleton's animation bent them (Campbell on Primula, 14 Nov, before she read as winged); Honesty's, the Chimera's, Cerberus', the Durahan's are 0.13 and more off |
 

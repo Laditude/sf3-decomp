@@ -1286,6 +1286,24 @@ class MakePack(unittest.TestCase):
         k = [a for a in M.anims if a['start'] & 0x1000].index(next(a for a in M.anims if a['code'] == 0x30))
         c = M.chunks[4 + k]
         self.assertEqual(x8view.anim_keys(harold[c['off']:c['off'] + c['size']]), (1000, 1039))
+        # Kahn's striking arm is his weapon (his cestus: forearm and fist from his elbow): both arms found (two
+        # pieces on his left hand lie by his right shoulder at rest), the wrist where the forearm meets the fist.
+        # David on Kahn (the owner's way, 27 Nov): Kahn's fist kept, David's right forearm put in above it, his right
+        # hand left out
+        import rigs, weaponmodel as wm
+        kahn = sub('Kahn', 1, 3)
+        rk = rigs.survey(kahn, gear=wm.gear_parts(kahn, [sub('Kahn', 1, 1), sub('Kahn', 1, 2)]))
+        self.assertTrue({('upper arm', 'left'), ('hand', 'left'), ('upper arm', 'right')}
+                        <= {(p['role'], p['side']) for p in rk['parts']})
+        self.assertEqual((rk['weapon_forearm']['side'], rk['weapon_forearm']['cut']), ('right', 4.25))
+        david = sub('David', 1, 1); rd = rigs.survey(david)
+        pl = wm.plan(david, rd, kahn, rk)
+        hand = next(p['part'] for p in rd['parts'] if (p['role'], p['side']) == ('hand', 'right'))
+        self.assertNotIn(hand, [i for v in pl['assign'].values() for i in v])
+        out, rep = wm.build(david, rd, kahn, rk, pl)
+        self.assertEqual(rep['problems'], [])
+        ys = [v[1] / 65536 for v in x8model.mesh_read(wa.chunk(out, 2))['lists'][1][0]['points']]
+        self.assertLess(min(ys), 1.0); self.assertGreater(max(ys), 7.0)      # his forearm from the elbow, the fist
 
     def test_rig_survey_and_weapon_model(self):
         """the rig survey (rigs.py: skeletons, roles, joints) and a character on another's rig (weaponmodel.py,

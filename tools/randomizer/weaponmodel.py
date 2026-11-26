@@ -20,7 +20,7 @@ Centaur on centaur: the same skeleton, every part as it lies (Dantares on the Bo
 import os, sys, struct, math, json
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import x8view, makepack, rigs
+import x8view, makepack, rigs, x8model
 
 MAIN = ('head', 'neck', 'chest', 'waist', 'pelvis', 'horse', 'shoulder', 'upper arm', 'forearm', 'hand', 'thigh', 'shin',
         'foot')
@@ -80,9 +80,16 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
     near = {'neck': ['head', 'chest'], 'waist': ['chest', 'pelvis'], 'pelvis': ['waist', 'chest'], 'chest': ['waist'],
             'forearm': ['upper arm', 'hand'], 'hand': ['forearm'], 'shoulder': ['upper arm'], 'upper arm': ['shoulder'],
             'thigh': ['shin', 'foot'], 'shin': ['thigh', 'foot'], 'foot': ['shin']}   # Primula's hind legs: one part
+    # a rig whose forearm and fist on one side are its weapon (Kahn): the character's forearm there goes in with the
+    # weapon's fist (build: weapon_forearm), its hand there and their extras left out
+    wf = (hrig.get('weapon_forearm') or {}).get('side')
+    on_wf = lambda role, side: wf and side == wf and base_role(role) in ('forearm', 'hand')
+    if wf: notes.append(f'its {wf} forearm goes in with the rig\'s fist (the rig\'s {wf} forearm is its weapon); '
+                        f'its {wf} hand left out')
     for k, dp in dmain.items():
         if k in hmain: continue
         role, side = k
+        if on_wf(role, side): continue
         tries = [(n, side) for n in ([base_role(role)] if base_role(role) != role else [])
                  + near.get(role, near.get(base_role(role), []))]
         if role == 'horse': tries += [('horse', x) for x in ('', 'front', 'back') if x != side]
@@ -108,6 +115,7 @@ def plan(donor, drig, host, hrig, host_others=(), keep_gear=True):
             c = [q for q in dparts if base_role(q['role']) in limbs and q['side'] == p['side']]
             ctr = [(a + b) / 2 for a, b in zip(*p['box'])]
             m = min(c, key=lambda q: math.dist(ctr, [(a + b) / 2 for a, b in zip(*q['box'])]), default=None)
+            if m and on_wf(m['role'], m['side']): continue
             k = _key(m) if m else None
             if k and k not in hmain: k = next(((n, k[1]) for n in [base_role(k[0])] + near.get(k[0], []) if (n, k[1]) in hmain), k)
         else:
@@ -324,10 +332,61 @@ def _shift_kept(out, host, hrig, keep, xf_of):
     return out
 
 
+def weapon_forearm(host, donor, drig, hrig, xf_of):
+    """the rig's weapon is its forearm and fist on one side (Kahn's cestus and glove: the survey's "weapon_forearm",
+    its cut the wrist along the weapon): each weapon part list cut at the wrist, the fist kept, the character's own
+    forearm on that side put in above it, fitted from the rig's elbow (the mount) to its wrist; the character's hand
+    there is left out (plan). The owner's way (27 Nov 2026): Kahn's fist in place of the character's hand"""
+    from weaponanim import textures, add_textures, chunk
+    wf = hrig['weapon_forearm']; sd, cut, ax = wf['side'], wf['cut'], wf['axis']
+    fa = [p['part'] for p in drig['parts'] if p['side'] == sd and base_role(p['role']) == 'forearm']
+    D = x8model.mesh_read(chunk(donor, 2))
+    fa = [i for i in fa if i < len(D['lists'][0])]
+    used = sorted({a[2] for i in fa for a in D['lists'][0][i]['attrs'] if a[6] & 0xF == 2})
+    out, remap = add_textures(host, textures(donor, used))
+    H = x8model.mesh_read(chunk(out, 2))
+    mk = next(tk[2] for tk in H['stream'] if tk[0] == 'marker' and tk[1] == 0x30)
+    if list(mk[3:]) != [0, 0, 0, 65536, 65536, 65536, 65536]:
+        raise ValueError('the weapon mount is turned or scaled: its forearm not fitted')
+    pts, nrm, polys, attrs = [], [], [], []
+    dx = xf_of.dx('arm', sd)
+    for i in fa:
+        p = D['lists'][0][i]
+        f, R = xf_of(i)
+        base = len(pts)
+        for q, n in zip(p['points'], p['normals']):
+            m = f(tuple(v / 65536 for v in q))
+            m = (m[0] - dx, m[1], m[2])      # the fitting moves the whole weapon across with the arm
+            pts.append(tuple(round(m[j] * 65536) - mk[j] for j in range(3)))
+            nrm.append(tuple(max(-32768, min(32767, round(x))) for x in _apply(R, n)) if R is not None else tuple(n))
+        for poly, a in zip(p['polys'], p['attrs']):
+            nn = _apply(R, poly[:3]) if R is not None else poly[:3]
+            polys.append((*(round(x) for x in nn), *(c + base for c in poly[3:7])))
+            attrs.append((a[0], a[1], remap[a[2]] if a[6] & 0xF == 2 else a[2], *a[3:]))
+    t_of = lambda v: sum(v[j] / 65536 * ax[j] for j in range(3))
+    for li in range(1, len(H['lists'])):
+        parts = []
+        for p in H['lists'][li]:
+            keep = [k for k, poly in enumerate(p['polys']) if sum(t_of(p['points'][c]) for c in poly[3:7]) / 4 >= cut - 0.75]
+            vs = sorted({c for k in keep for c in p['polys'][k][3:7]})
+            at = {c: n for n, c in enumerate(vs)}
+            fp = [p['points'][c] for c in vs] + pts
+            fn = [p['normals'][c] for c in vs] + nrm
+            fq = [(*p['polys'][k][:3], *(at[c] for c in p['polys'][k][3:7])) for k in keep] \
+                + [(*q[:3], *(c + len(vs) for c in q[3:7])) for q in polys]
+            fa_ = [p['attrs'][k] for k in keep] + attrs
+            parts.append(dict(p, points=fp, normals=fn, polys=fq, attrs=fa_))
+        H['lists'][li] = parts
+    m = x8model.mesh_write(dict(H, gaps={}, tail=None))
+    if len(m) > x8view.MESH_MAX: raise ValueError(f'mesh {len(m):#x} bytes with the forearm in, over {x8view.MESH_MAX:#x}')
+    return makepack.replace_chunk(out, 2, m)
+
+
 def build(donor, drig, host, hrig, pl):
     """-> (sub-model bytes, report {polygons, mesh, textures, problems, folded}). When the mesh would pass its 0x8000
     buffer, the kept gear farthest from the weapon is folded too, one part at a time (Kate's quiver for Medion)"""
     xf_of = _transform(drig, hrig)
+    if hrig.get('weapon_forearm'): host = weapon_forearm(host, donor, drig, hrig, xf_of)   # before the fitting
     fold, folded = list(pl['fold']), []
     hparts = {p['part']: p for p in hrig['parts']}
     wpn = next((p for p in hrig['parts'] if p['role'] == 'weapon'), None)

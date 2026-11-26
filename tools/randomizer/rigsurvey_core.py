@@ -156,20 +156,58 @@ def survey(d, head=None, gear=(), arm_cap=None):
                 q = pts_of(st)
                 if not q: continue
                 (x0, y0, z0), (x1, y1, z1) = box(q)
-                cands.append((polys_of(st), k, (x0 + x1) / 2, y1 - y0))
-        arms = {}
-        for w, k, xm, h in sorted(cands, reverse=True):
-            sd = 'left' if xm > 0 else 'right'
-            if sd not in arms and h > 0.12 * height: arms[sd] = k
+                # and the side of its top piece (below: when the whole arm's box finds fewer than two arms)
+                tb = k
+                while tb is not None and not parts_of.get(tb):
+                    nx = [c for c in kids.get(tb, []) if pts_of(subtree(c))]
+                    tb = max(nx, key=lambda c: polys_of(subtree(c))) if nx else None
+                xt = centre_of(pts_of([tb]))[0] if tb is not None else (x0 + x1) / 2
+                cands.append((polys_of(st), k, (x0 + x1) / 2, y1 - y0, xt))
+        def find_arms(by_top):
+            out = {}
+            for w, k, xm, h, xt in sorted(cands, reverse=True):
+                sd = 'left' if (xt if by_top else xm) > 0 else 'right'
+                if sd not in out and h > 0.12 * height: out[sd] = k
+            return out
+        arms, fallback = find_arms(False), False
+        if len(arms) < 2:
+            # each arm's side by its top piece: Kahn's left hand carries two pieces that lie by his right shoulder at
+            # rest, and by the whole arm's box his left arm read as his right, his right arm lost
+            two = find_arms(True)
+            if len(two) == 2:
+                # taken only when the two mirror each other (top pieces either side alike): Gracia's robe is no arm
+                tl, tr = (top_of(pts_of([next(x for x in subtree(two[sd]) if parts_of.get(x))])) for sd in ('left', 'right'))
+                if abs(tl[0] + tr[0]) < 0.1 * height and abs(tl[1] - tr[1]) < 0.1 * height: arms, fallback = two, True
         if len(arms) < 2: notes.append(f'arms found: {sorted(arms)}')
         arm_chains = {}
+
+        def detached(a, b_):
+            """bone b_'s piece lies apart from bone a's (its top over 0.15 of the height from a's box) and across the
+            body from it: Kahn's two pieces on his left hand lie by his right shoulder at rest, put in place by his
+            animations. (Apart alone cut real hands: Synbios', Grace's)"""
+            q = top_of(pts_of([b_])); lo, hi = box(pts_of([a]))
+            xa, xb = centre_of(pts_of([a]))[0], centre_of(pts_of([b_]))[0]
+            across = xa * xb < 0 and min(abs(xa), abs(xb)) > 0.05 * height
+            return across and math.dist(q, [min(max(v, l), h) for v, l, h in zip(q, lo, hi)]) > 0.15 * height
         for sd, k in arms.items():
             ch, b = [], k
             while b is not None and (arm_cap is None or len(ch) < arm_cap):
-                if parts_of.get(b): ch.append(b)
+                if parts_of.get(b):
+                    if ch and fallback and detached(ch[-1], b): break
+                    ch.append(b)
                 nxt = [c for c in kids.get(b, []) if pts_of(subtree(c))]
                 b = max(nxt, key=lambda c: polys_of(subtree(c))) if nxt else None
             arm_chains[sd] = ch
+        # an arm whose forearm is the weapon (Kahn's cestus and glove: his forearm and fist, hung from his elbow on a
+        # bone of its own): fewer pieces than the other arm, the weapon's bone below its last, no pieces of its own
+        weapon_forearm = None
+        if mount is not None and M.weapon_part < len(P) and P[M.weapon_part][0] and len(arm_chains) == 2:
+            for sd, ch in arm_chains.items():
+                other = arm_chains['left' if sd == 'right' else 'right']
+                if ch and len(ch) <= 2 and len(ch) < len(other) and mount not in ch and mount in subtree(ch[-1]) \
+                        and not any(parts_of.get(x) for x in subtree(mount)):
+                    weapon_forearm = sd
+        for sd, ch in arm_chains.items():
             # the whole chain, the last piece the hand. Of four or more, the elbow is the joint (a piece's top) nearest
             # the middle of shoulder to wrist: the pieces above it a shoulder cap and the upper arm (Hayward's cap 2.1,
             # upper arm 2.5, forearm 3.2: by the pieces' order alone his upper arm was named his forearm), the pieces
@@ -180,6 +218,8 @@ def survey(d, head=None, gear=(), arm_cap=None):
                 e = min(range(1, n - 1), key=lambda j: abs(math.dist(tops[0], tops[j]) - math.dist(tops[j], tops[-1])))
                 names = (['shoulder'] if e >= 2 else []) + [None] * max(0, e - 2) + ['upper arm'] \
                     + ['forearm'] + [f'forearm {j}' for j in range(2, n - e)] + ['hand']
+            elif sd == weapon_forearm:              # its forearm and hand are the weapon
+                names = ['shoulder', 'upper arm'] if n == 2 else ['upper arm']
             else:
                 names = ['upper arm', 'forearm', 'hand'] if n == 3 else ['upper arm', 'hand'] if n == 2 else ['hand']
             for x, nm in zip(ch, names):
@@ -250,6 +290,38 @@ def survey(d, head=None, gear=(), arm_cap=None):
             for key, name in (('shoulder', 'upper arm'), ('elbow', 'forearm'), ('elbow 2', 'forearm 2'), ('wrist', 'hand')):
                 i = part_with(name, sd)
                 if i is not None: put(f'{key} {sd}', top_of(P[i][0]))
+        if weapon_forearm:
+            # the elbow at the weapon's mount; the wrist at a seam of the weapon nearest its middle (within 0.15 of
+            # its length): where a piece of its own starts (Kahn's glove: the fist from 3.8 of 7.4) or a ring of eight
+            # points or more (his cestus: the forearm meets the fist at 4.25 of 8.65), else the middle. (The other
+            # arm's forearm is no guide: Kahn's grows at P2, his weapon doesn't)
+            el = list(M.markers[0x30][:3])
+            wp, wq = P[M.weapon_part]
+            far = max(wp, key=lambda p: math.dist(p, el)); L = math.dist(far, el)
+            ax = [(a - b) / L for a, b in zip(far, el)]
+            t_of = lambda p: sum((a - b) * c for a, b, c in zip(p, el, ax))
+            prior = 0.5 * L
+            ring = {}
+            for p in wp: ring[round(t_of(p) * 4) / 4] = ring.get(round(t_of(p) * 4) / 4, 0) + 1
+            par = list(range(len(wp)))
+
+            def root(x):
+                while par[x] != x: par[x] = par[par[x]]; x = par[x]
+                return x
+            for vs, *_ in wq:
+                for c in vs[1:]: par[root(c)] = root(vs[0])
+            same = {}
+            for i, p in enumerate(wp): same.setdefault(p, []).append(i)
+            for ids in same.values():
+                for i in ids[1:]: par[root(i)] = root(ids[0])
+            comp = {}
+            for vs, *_ in wq: comp.setdefault(root(vs[0]), set()).update(vs)
+            seams = [min(t_of(wp[c]) for c in cs) for cs in comp.values() if len(cs) >= 6] + [k_ for k_, n in ring.items() if n >= 8]
+            seams = [x for x in seams if abs(x - prior) <= 0.15 * L]
+            cut = min(seams, key=lambda x: abs(x - prior)) if seams else prior
+            put(f'elbow {weapon_forearm}', el); put(f'wrist {weapon_forearm}', [a + cut * b for a, b in zip(el, ax)])
+            rig['weapon_forearm'] = dict(side=weapon_forearm, cut=round(cut, 2), axis=[round(v, 4) for v in ax])
+            notes.append(f'its {weapon_forearm} forearm and hand are its weapon (cut {cut:.2f} along it)')
         # the legs' joints, each piece's top; a leg's top is its hip whatever the piece is called (Primula's hind legs
         # are one part each: hip only)
         for sd in (('left', 'right') if family == 'humanoid' else ('front left', 'front right', 'back left', 'back right')):
