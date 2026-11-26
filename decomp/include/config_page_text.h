@@ -29,7 +29,7 @@
 #define CFGT_CURSOR "Auto Cursor\0" "Automatic Cursor Speed\0" "Normal\0" "Fast\0"
 #define CFGT_ENEMY "Enemy Movement\0" "Enemy Walking Speed\0" "1x\0" "1.5x\0" "2x\0" "3x\0" "Instant\0"
 #define CFGT_PALETTE "Colour-blind\0" "Picked Unit Range Colours\0" "Blue/Orng\0" "White/Red\0" "White/Drk\0" "Off\0"
-#define CFGT_WALCURAY "Walcuray Volume\0" "Walcuray's Hum Volume\0" "Mute\0" "10%\0" "20%\0" "30%\0" "40%\0" "50%\0" "60%\0" "70%\0" "80%\0" "90%\0" "100%\0"
+#define CFGT_WALCURAY "Walcuray Volume\0" "Walcuray's Hum Volume\0" "0%\0" "25%\0" "50%\0" "75%\0" "100%\0"
 #define CFGT_TINTS "Battle Tints\0" "Premium Disc Battle Tints\0" "Off\0" "On\0"
 #define CFGT_FRIEND "Friend Points\0" "Friendship Points Place\0" "List\0" "Level\0" "Off\0"
 #define CFGT_SPEED_INSTANT "Instant\0"

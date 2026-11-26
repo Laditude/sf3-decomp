@@ -410,8 +410,8 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   Auto Zoom, Auto Orientate Angle, and Message Speed's Instant and Sound Channel's Mute) are **planned**: the rows exist, what
   they do in play comes later, so they are off by default. The menu's words are in `wording.xlsx` (`game.options.*`).
 - **Core > Quality of life** also holds HQ Bestiary and Revised Soundtrack (both **off by default**: an item's `default_off`),
-  Unbroken Music (renamed from Looping Music; available since 26 Nov 2026, below) with its component **Continues through battle** and the settings
-  **Continues in towns (HQ/Blacksmith/Pub/Church)** and **Volume adjustment** (0/25/50/75/100, default 50), and Scenario 1 HQ
+  Unbroken Music (renamed from Looping Music; available since 26 Nov 2026, below) with its component **Continues through battle** and the setting
+  **Continues in towns (HQ/Blacksmith/Pub/Church)** (its Volume adjustment row was Quiet Walcuray's: round 39, below), and Scenario 1 HQ
   bookcase added (planned). **Bestiary Trackers** is a component of the HQ Bestiary (`component_of`; the CSV lists it beneath).
 - **Tweaks** now hold **Ease of Use** (Blacksmith Selection, Turn order strip, the character controls, Haggle Adjustment, Retail
   debug mode, Show high HP, Items retain value; Haggled items become deals removed 26 Nov 2026: the game does it already), **Immersion** (Consistent Equipment, Enemy Levelling,
@@ -435,9 +435,12 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   combat scene the map music waits, paused, while the scene plays its own music as before. Its component **Continues through
   battle** (**off by default**; it needs Unbroken Music) goes further: the combat scene plays no music of its own, and the map
   music keeps playing through it at its normal volume, under the scene's sounds and voices (a level-up fanfare still pauses it
-  while the fanfare plays, as fanfares do everywhere in the game). The **Volume adjustment** setting (0-100 %, default 50) is
-  kept but changes nothing at present: with Continues through battle on the map music keeps its own volume, and without it the
-  map music is paused during the scene. **Continues in towns** is planned: its setting changes nothing yet. Combat songs the
+  while the fanfare plays, as fanfares do everywhere in the game). **Continues in towns** is planned: its setting changes
+  nothing yet. (26 Nov 2026, round 39: the Volume adjustment row of the mods sheet was Quiet Walcuray's, so Unbroken Music
+  no longer has a Volume setting.)
+- **Quiet Walcuray**'s volume (26 Nov 2026, round 39) is **0 %, 25 %, 50 %, 75 % or 100 %**, **50 % by default** (until
+  then mute or 10 % to 100 % in steps of 10, 30 % by default): the builder's Volume option and the Walcuray Volume row on
+  page 3 of the in-game options offer the same five values; 0 % silences his hum. Combat songs the
   game has to read from the disc (a monster's theme from a group that isn't loaded) still read it as the original does, and
   the map's music is read back after the scene before it carries on, so the load times are the original's.
 

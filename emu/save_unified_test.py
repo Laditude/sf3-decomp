@@ -1019,7 +1019,7 @@ def step_global(env, cases):
     gsv = [3, 0, 17, 11, 5, 0, 0, 0, 0, 0]        # speed 3, shadow 0, colour 17, brightness 11, transparence 5, mono, no voice,
     diff = 0x20                                  # auto camera off, no guide, no battle message; difficulty: flag 0x11D
     cfgv = [0x11, 0x24, 120, 0, 0]               # the second page (SYNTHETIC values as it writes them): cursor normal, tints off;
-                                                 # enemies 3x, palette white / red; Walcuray 70 % (level 119 + 1)
+                                                 # enemies 3x, palette white / red; Walcuray's byte 120 (a level + 1)
     def x032_runner():
         R, mod = env.runner('X032', 0x06088000, 'on')
         R.stub(0x0608DCA8, [0]); R.stub(0x0608E13C, [0]); bios_stubs(R)

@@ -66,8 +66,9 @@ COLOURED_FRIENDSHIPS
 FIX_PRISON_GLITCH
 # the retail debug code left out (the user, 23 Nov 2026, round 22: a Tweak, Retail debug mode, keeps it; catalog off_switches)
 STRIP_DEBUG
-# Quiet Walcuray at its default volume, 30 % (catalog tp-walcuray-be-quiet, Quality of life)
-QUIET_WALCURAY=4
+# Quiet Walcuray at its default volume, 50 % (catalog tp-walcuray-be-quiet, Quality of life; 1 + the volume in quarters,
+# round 39)
+QUIET_WALCURAY=3
 RESERVES_IN_TOWN
 CAMERA_MEMORY
 FRIENDSHIP_COUNTER

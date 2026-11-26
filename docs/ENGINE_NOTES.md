@@ -4792,7 +4792,7 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   old save or a new game without SF3GLOBAL reads the defaults.
 - **X018** (`x018_options`, pinned at 0x060895C8): L or R (pad 0x0088) on either page breaks the loop as the sound test's
   entry does (`test = 2`), the window closes with its sound and the other page opens in a new window, each page's cursor
-  kept. The second page's rows (byte, last value, default, place), Walcuray's 11 levels and its words are one block
+  kept. The second page's rows (byte, last value, default, place), Walcuray's levels (11 until round 39, 5 since) and its words are one block
   `x018_cfg` (HELPER 0x06089D50 in the options' slot); `x018_cfg_open` (0x06088934, `x018_promote`'s dead tail) draws the
   title (`x003_string`, ASCII in the engine's font), labels, values and sliders (X018's own track and knob), and
   `x018_cfg_store` (0x06088340, `x018_flags`' tail) writes a changed value into its nibble or byte. The help line at the
@@ -4817,7 +4817,7 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   is passed over. A row is compiled in only with its item's switch (`config_page.h` CFG_HAS_*: MENU_* for pages 1-2, the
   items' own for page 3). The difficulty (page 2's last row) shows only while 0x060214D1 is set, and Down past it then
   opens the sound test, as the original's last row.
-- **One table** `x018_cfg` (HELPER 0x06089D50): rows per page, Walcuray's 11 levels, 4 bytes a row ([0] the place: below
+- **One table** `x018_cfg` (HELPER 0x06089D50): rows per page, Walcuray's levels (11 until round 39, 5 since), 4 bytes a row ([0] the place: below
   0x80 game state +0xF0 + it, else event flag byte it & 0x7F; [1] last; [2] default; [3] shift, width - 1, OP_PLUS (the
   value + 1 stored, 0 the default; a whole byte = Walcuray's level + 1), OP_NUM (drawn as a number)), then the text (three
   titles, each row's label, help line and value names; `config_page_text.h` from wording.xlsx `game.options.*`).
