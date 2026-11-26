@@ -432,6 +432,29 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
       uses explicit per-item lists from these decisions, not the automatic pairing.
   - Widescreen: "The Widescreen, B is acceptable but if C can be done this would be ideal." So: C (3D wider, 2D drawn narrower)
     if feasible, B (2D stretched) as the fallback.
+- **26 Nov 2026, in chat: widescreen C's text.** "None of the texts are comfortably legible, legibility is of course
+  essential - are there any other methods we can consider? I saw another widescreen project that pushed to 352x256 and has
+  legible text, is it just a matter of reconsidering proportions?" So: the narrowed-font options are rejected; a 352-wide
+  mode is being studied (Work/runs/agents/2026-11-26_wide352.md); C phase 2 waits.
+- **26 Nov 2026, round 39** (verbatim in `answers_39.md`):
+  - Options pages: "Options 1/2/3/4 etc are fine. Keep the placeholders for help lines. Menu sounds, "Adjust menu volume""
+    (page titles Options 1, Options 2, ...; follow-up on the sheet: Menu Sounds On/Off or a volume). Tint Strength "shown as
+    0-15". Sky Tint: "'sky tint' was just my wording for the general tint that would be applied. I assumed it would be
+    consistent between town/battle/combat scene while set?" (follow-up on the sheet). Defaults: "Smart target ON, autozoom
+    normal, difficulty always enabled and doesn't need finished save, and keep new rows off by default until built".
+    Instant and Mute: "they should be options on the same slider/row" (no items of their own); the debug master row on the
+    "2nd page"; its settings "per save".
+  - Unbroken Music's Volume row: "a)" = it was Quiet Walcuray's: Walcuray's setting becomes 0/25/50/75/100, default 50, and
+    Unbroken Music loses the row.
+  - Leaders Speak's three choice-dependent Synbios lines: "a)" = add the scene code: Synbios says Scenario 2's line that
+    matches the answer (X1BTL115, X1TWN108, X1TWN08B).
+  - Compact films: "1) Keep at today's level for now, 2) they can be black".
+  - The party packs' animation pool: "The space savings seem minimal and the time cost stacks up too much, C can be the
+    option but keep at end of list" (option c, padding only, 6.4 MiB, no speed change: last in the space work).
+  - Weapons (the weapons session's rows): Garosh "Can they instead play Garosh's normal magic/item animation, but with his
+    bow replaced by a halberd and his normal skeleton?"; Leon "Use the draft"; models "Marky, Campbell, Robby, and Uryudo can
+    be confirmed and marked complete, the rest need work but this is low priority and modelling questions will be handled
+    wtihin the modeller chat."
 - **26 Nov 2026, round 38** (verbatim in `answers_38.md`):
   - Tint Strength: "Yes, then also the 0-10 for tint type as the separate settings. Ruins of the wise should follow." So:
     Tint Strength 0-15 (0 none, 1-15 = 10 %-150 %, 10 the disc's), Sky Tint 0-10 (the tint type) a separate row; the Ruins
