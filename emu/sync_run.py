@@ -178,6 +178,10 @@ def main():
     ap.add_argument('--kill-first', action='append', default=[], metavar='BANK:ROW:ID,ID', help='SYNTHETIC like every forced '
                     'win: in that bank\'s battle row the first forced win drops those units alone (a battle\'s bosses: what '
                     'the game does when they are down is then its own), the later ones every enemy')
+    ap.add_argument('--battle-exit', action='append', default=[], metavar='BANK:ROW:SCENE.ENTRY', help='SYNTHETIC like every '
+                    'forced win: in that bank\'s battle row each forced win also sets the game state\'s scene and entry to '
+                    'SCENE.ENTRY, the battle\'s victory exit (27 Nov 2026: S2\'s battle B5, row 11, restarts itself at any end '
+                    'with the scene left at 11; OPEN_ISSUES)')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--bypass-select', action='store_true', help='SYNTHETIC: the Campaign select\'s list skipped (the title\'s '
                     'call of it made to return "chosen", the choice byte written): the 23 Nov all-in-one images\' list takes '
@@ -440,6 +444,10 @@ def main():
         b_, r_, ids_ = kf.split(':')
         kill_first[int(b_), int(r_)] = [int(x, 0) for x in ids_.split(',')]
     kill_watch = [None]                                      # the frame a --kill-first left others standing
+    battle_exit = {}                                         # --battle-exit: battle row -> its victory exit (scene, entry)
+    for be in a.battle_exit:
+        b_, r_, t_ = be.split(':')
+        battle_exit[int(b_), int(r_)] = tuple(int(x) for x in t_.split('.'))
     if a.start and a.move_now and done < len(sws):           # SYNTHETIC: the due switch's move made at once
         sw = sws[done]
         h.write(last_sym, struct.pack('>I', sw['bank_out'] << 16 | sw['from']))
@@ -547,6 +555,10 @@ def main():
         # turn): a battle is left by its own end, the guide's moves don't work inside one
         if in_battle and f - b_start > a.ai and f % (300 if not forced_win else 3000) == 0:
             en_ = enemies()
+            ex_ = battle_exit.get((snap.bank, scene()[0]))
+            if en_ and ex_:                                  # --battle-exit (SYNTHETIC): the victory's scene and entry
+                h.write(gs() + 0x10, struct.pack('>HH', *ex_))
+                say(f'  frame {f}: the battle\'s exit set to {ex_[0]}.{ex_[1]} (--battle-exit, SYNTHETIC)')
             only = kill_first.get((snap.bank, scene()[0])) if not forced_win else None
             hit = [r for r in en_ if (r - MONS) // 0xB0 in (only or ())]
             if only and len(hit) < len(only) and f - b_start < 20000:
