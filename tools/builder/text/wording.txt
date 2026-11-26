@@ -1090,8 +1090,8 @@ item.weapon-xp.summary	Shows the Weapon XP of the equipped weapon type on the st
 item.wide-monster-ids.description	Widens the unit record's monster id (+0x78) and every table indexed by it. About 262 places in 85 C files; planned and mapped before any code (Work/incoming/open_questions_2026-11-14/unification_questions_answers_3_archive.xlsx, row 4).
 item.wide-monster-ids.name	Extended monster list (wide ids)
 item.wide-monster-ids.summary	Monster ids past 255 (up to 512 or 2048), as a separate Extension patch to test.
-item.widescreen.changes	The camera's field of view\nMenu and battle screen layout
-item.widescreen.description	The camera sees more to the sides, and the menus and battle screens are laid out for a wide screen. The picture is stored squeezed (anamorphic): set your emulator or TV to 16:9. Sharper graphics (upscaling) are your emulator's setting, not the builder's.
+item.widescreen.changes	The 3D views see a third more to the sides: battle maps, combat scenes, towns, cutscenes and spell effects (16:9, stored squeezed)\nMenus, windows, text, portraits and the battle map's unit sprites stay as the original draws them
+item.widescreen.description	The camera sees a third more to the sides in every 3D view: the battle maps, combat scenes, towns, cutscenes and spell effects. The picture is stored squeezed (anamorphic): set your emulator or TV to stretch it to 16:9.\n\nThe menus, windows, text, portraits and the units on the battle map are drawn as in the original, so on a 16:9 screen they look a third wider than they should; drawing them narrower is planned. Sharper graphics (upscaling) are your emulator's setting, not the builder's.\n\nA tweak: off by default.
 item.widescreen.name	Widescreen
 item.widescreen.setting.shape.choice.16:9	16:9 (most TVs and monitors)
 item.widescreen.setting.shape.label	Screen shape

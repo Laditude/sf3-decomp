@@ -20,6 +20,7 @@
  * animation speed 1.0, ef_far_back: Blood Sucker's colours undone, its own light table: -1), then ef_end_fade2. A
  * broken target's model stays hidden and its data are not put back. */
 #include "effect.h"
+#include "widescreen.h"    /* OPT_WIDESCREEN_3D: the light of light table 2 (as X014's x014_model_render) */
 
 typedef struct {
     s32 n;                          /* 0x0604C05C: the parts measured (records used); while drawing, the part's record */
@@ -202,6 +203,11 @@ ORIG(0x0604B65C) void e17_model_draw(u8 *m, s32 draw)
     d->light_s[1] = sgl_div16(F32(m, 48), lv[1]);
     d->light_s[2] = sgl_div16(F32(m, 52), lv[2]);
     d->light[0] = v[0];
+#if WIDE_3D_ON
+    /* OPT_WIDESCREEN_3D (widescreen.h): the parts lit by the light itself (light table 2) take it as given; its x made 3/4, as
+     * the lights made through the camera are, so 1ST's 16/9 in sgl_gour_draw leaves it at the 4/3 the 3/4 matrix needs */
+    d->light[0] = (s32)(((long long)v[0] * WIDE_X) >> 16);
+#endif
     d->light[1] = v[1];
     d->light[2] = v[2];
     if (draw) {
