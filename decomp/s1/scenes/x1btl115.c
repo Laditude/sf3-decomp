@@ -395,6 +395,13 @@ ORIG(0x0605E3B4) undefined4 f_0605E3B4(int param_1)
   return uVar2;
 }
 
+/* Leaders Speak (OPT_LEADERS_SPEAK; the user, 26 Nov 2026, round 39 "a)": "Synbios says Scenario 2's line that matches
+ * your answer"): Garzel's "Put down your weapons ... and hand over Benetram!" (0x9A3) asks the Yes/No (x022_ask_yes_no:
+ * 0 Yes, sets flag 0x42A; 1 No, clears it), then Synbios's silent line 0x9A4 (the disc's 0x86F). S2's X1EV210 shows
+ * X5B210EV 0x8F6 with flag 0x42A, 0x8F8 without. The build step (tools/text/leaders_speak.py, data/text/leaders_speak.csv)
+ * puts S2's Yes line at 0x9A4 and appends its No line to the bank at LS_NO_MSG (the bank's next id), which a No shows */
+#define LS_NO_MSG 0x9ee
+
 ORIG(0x0605E7D4) void f_0605E7D4(void)
 {
   code *pcVar1;
@@ -487,6 +494,7 @@ ORIG(0x0605E7D4) void f_0605E7D4(void)
     pcVar1 = (code *)0x602a09c;
   }
   else {
+    if (OPT(LEADERS_SPEAK)) (*(volatile u32 *)0x06023B04) = LS_NO_MSG;   /* Leaders Speak: S2's No line */
     x012_e19(0,0x80);
     (*(volatile u32 *)0x06023B04) = 0x9a6;
     x012_e19(0x80,0x80);

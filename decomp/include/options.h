@@ -1149,12 +1149,14 @@
 
 /* Leaders Speak (the user, 25 Nov 2026, round 35, playtest P9: "this should be a QoL patch: Leaders Speak, which uses
  * the known text (seen when playing from other perspective) and fills in the ..... when you're controlling their leader.
- * Prioritise Scn3>2>1 in case of conflicts."). A build step only, no C tests it (tools/builder/catalog.py
- * BUILD_STEP_SWITCHES): tools/text/leaders_speak.py (from tools/decomp/banks_build.py `image` and the all-in-one's
- * all_dirs, after the item text step) fills each silent ". . . . . . ." line of the scenario's own hero in a conversation
- * two heroes share with that hero's line from another scenario's version of it (data/text/leaders_speak.csv, message
- * ids only: S3's version first, then S2's, then S1's), read from the player's discs. Catalog leaders-speak (Quality of
- * life) */
+ * Prioritise Scn3>2>1 in case of conflicts."). A build step: tools/text/leaders_speak.py (from
+ * tools/decomp/banks_build.py `image` and the all-in-one's all_dirs, after the item text step) fills each silent
+ * ". . . . . . ." line of the scenario's own hero in a conversation two heroes share with that hero's line from another
+ * scenario's version of it (data/text/leaders_speak.csv, message ids only: S3's version first, then S2's, then S1's),
+ * read from the player's discs. Round 39 (26 Nov 2026, "a)": "Synbios says Scenario 2's line that matches your
+ * answer"): three of Synbios's silences follow a Yes/No; the line takes S2's Yes line and the step appends S2's No line
+ * to the bank, which S1's scene C shows for a No (x1btl115.c, x1twn108.c, x1twn08b.c: LS_NO_MSG*). Catalog
+ * leaders-speak (Quality of life) */
 #ifndef OPT_LEADERS_SPEAK
 #define OPT_LEADERS_SPEAK 0
 #endif
