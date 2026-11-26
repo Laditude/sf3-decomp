@@ -6324,3 +6324,35 @@ within the original's own timing spread. The tool, its rule and the per-file res
 - **X1TWN108** (scene 70, after battle 12) `f_0605E390` (on entering, flag 0x454 clear): Varlant's "Are you here to assist me?" (0x983) then `x022_ask_yes_no`: 1 (No) sets flag 0x420; Synbios 0x984 (0x84F). Medion's offer (0x990) then X021 export 14 (0x060680A8, mode 1): 1 sets 0x421; the scene prints flag 0x421 with `s1st_debug_print_dec`; Synbios 0x991 (0x85C). **X1TWN08B** (scene 71, after battle 13 in the chronological screenplay) has the same conversation with `x022_ask_yes_no` for both. S2's **X1FED45** shows X5BTL205 0x8FE / 0x8FF by 0x420 (clear / set) and 0x90D / 0x90E by 0x421.
 - `x022_say_keep` (export 18) shows message FADE[5] (0x06023B04) and then adds 1; `x022_say` (19) is it plus the portrait closed. So a scene can show any id of its bank by setting the counter before a say; the next say goes on from that id + 1.
 - **X003's code buffer is a ring** (Beetle, round39b): TEXT_BUF (0x0603C660) holds 256 codes; PUT keeps the index 0x0603C64C as a u8. A message's first page starts at index 0 (the text reset), and each later page is expanded right after the page before (after its 0x01), wrapping round at 256 (seen once more: 15 frames after the 0x9A4 line, about 170 codes, its tail stood at index 0, as if the line had been expanded a second time after the first; not traced). While `x022_ask_yes_no`'s question is up the message counter stands at the next line's id and X003 prints the labels YES / NO into TEXT_BUF there. So reading a shown line means following the index from page to page (emu/leaders_speak_play.py `Capture`), not reading from 0x0603C660 alone.
+
+## Pictures, the battle load and free VRAM for a battle preparation screen (code + Beetle, 26 Nov 2026)
+
+From the battle preparation study (`Work/runs/agents/2026-11-26_battleprep_study.md`):
+
+- **S1's telescope views** (TOMEGA.SPR, S1 file 0x13E, 401,408 bytes): four 224 x 224 RGB555 pictures, 0x18800 bytes
+  each. The view is a library function in X1TOUE00 (0x0605EFEC; S1 row 135, the Lookover tower's top) and X1SAMPLE
+  (0x06060184, `s1_sample_06060184(view, line)` in `lib_scnpipe_s1.c`): a VDP1 slot (`s1st_vdp1_slot_alloc(slot, 0x120,
+  0x60, 1, 0, 0x40)`), the view loaded into it as a part of the file (`bank_s1_file_load_part_wait(0x13E, slot,
+  view * 0x18800, 0x18800)`), drawn 224 x 224 by the file's sprite list, then up to 1,800 frames or a press.
+- **Gabriel's room's picture is not warped** (S3 X1DREAM 1.1; map BLACK3, planes 14 and 15: a 512 x 256 8-bit
+  picture). It is the rotation layer RBG0 as a bitmap (CHCTLB 0x1222, BGON 0x1F), with a per-line coefficient table
+  (KTCTL 0x6161, DKAst 0x894, values 0.998-1.000): the field's ground-plane mechanism. The screen's rows fit the plane
+  1:1 (Beetle, 400 frames from `Work/runs/scenes/sc1_load.state`: scale 1.0, x offset 4, mean colour difference 0-1.1
+  on rows 20, 60, 100 and 140). The picture itself is painted 320 wide, an oval with a dark fall-off, so it fills the
+  screen.
+- **JIJIJANE.DAT** (S3, PD; 123,394 bytes): a 256-colour palette (0x200 bytes) and a 512 x 240 8-bit bitmap (the
+  picture is 320 x 224, "The End"), raw, then 2 zero bytes. X1DREAM (`x1dream.c`, the ending path) loads it to
+  0x06090000, copies the palette to CRAM 0x25F00800 and the bitmap to VDP2 0x25E00000 (0x1E000 bytes): S3's own
+  full-screen 8-bit bitmap picture.
+- **Free VDP1 texture space** (1ST's map at 0x06028320: 0x70D blocks of 256 bytes from 0x25C0C300, -1 = free; the
+  user's S3 V25.1 states 4-23): field scenes 77-259 KB (scenes 125 and 126: 89 and 77 KB; the town, scene 44:
+  200-211 KB), battles 23-189 KB (state 8: 23 KB). In every state the free space is one run at the top.
+- **The battle load's order** (`x002_main` 0x0602C7E4): the fade to black; the scene's files (export 1 mode 3: the X1
+  file to 0x0605E000, the X5 bank to 0x00200000, the sheet to 0x00210000); the music; GS +0x18 = the battle id; the
+  battle module set (X007, X011, X012, X013, X014, X015) queued only when the set before was the field's (`set != 1`);
+  then SCENE_RUN(0), which is X007 export 0 (slot 18, the sprite sheets, X014's stage, slot 4, X019 to 0x060A0000,
+  X012 export 8 deploys). So when GS +0x18 is written, the battle file's placement tables are in memory and, after a
+  field scene, so is the field's module set (X008, X017, X021, X022, X013).
+- **Battles entered straight from a battle** (the warp tables, `Work/data/*/warps.csv`; the battle set stays loaded):
+  S1 105 from 104, 110 from 109, 114 from 113, 119 from 118, 129 from 128; S2 215 from 214, 220 from 219 and the
+  ruins' floors (230, 237); S3 the Ruins of the Wise's floors (331-339); the PD's P01-P10 chain.
