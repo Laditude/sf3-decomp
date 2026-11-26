@@ -1204,7 +1204,7 @@ item.translation.summary	English text and the engine changes it needs.
 item.turn-order-strip.description	In battle, pressing B (free-cursor mode) shows a strip along the bottom of the screen: the head and shoulders of every unit in this round's turn order, from start to finish. It scrolls along with whose turn it is.
 item.turn-order-strip.name	Turn order strip
 item.turn-order-strip.summary	Shows who acts next in battle.
-item.turn-strip-animations.description	In the turn order strip, the square round a selected unit pulses as the select icon on the HQ's party screen does, and the four corners on the unit whose turn it is flash at the same rate as the corners round its tile on the map. Needs the Turn order strip.
+item.turn-strip-animations.description	In the turn order strip, the square round a selected unit pulses as the select icon on the HQ's party screen does, and the four corners on the unit whose turn it is flash at the same rate as the corners round its tile on the map. A part of the Turn order strip: on whenever the strip is on.
 item.turn-strip-animations.name	Turn strip animations
 item.turn-strip-animations.summary	Animates the turn order strip's selection box and the active unit's corners.
 item.turnbased-combat.description	The allied force, the opponent force and the neutral forces each take their turn in one block.
