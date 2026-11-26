@@ -13,7 +13,8 @@ title flow, X1DREAM's lines, which this driver doesn't answer), S3's Gabriel's r
 every scenario's games), the file, which loads in its own bank.
 --hq ROW: the bank's scene row ROW asked for from the loaded field (SYNTHETIC: a scene request, as bestiary_test.py
   --scene), for a save made away from an HQ.
---stand-ins: SYNTHETIC: every character 0-59 not in the controlled force put in its reserve, standing in for a character
+--stand-ins [A-B]: SYNTHETIC: every character 0-59 (or A-B: 40-59 are the S3 recruits FACE32C has faces for, with 7, 31,
+  32) not in the controlled force put in its reserve, standing in for a character
   mod's recruits (ids 61-126 need the Character extension's engine part, not built yet): a reserve far over 21. The other
   forces' heroes (0, 7, 0x14) stay out: a mod's recruits are none of them, and the screen keeps one hero cell (LEAD_CELLS).
 --join ID,..: SYNTHETIC: recruits who join later put in the active force (a force over the next battle's limit).
@@ -324,7 +325,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('image'); ap.add_argument('out')
     ap.add_argument('--bram', required=True); ap.add_argument('--file', required=True)
-    ap.add_argument('--hq'); ap.add_argument('--stand-ins', action='store_true')
+    ap.add_argument('--hq'); ap.add_argument('--stand-ins', nargs='?', const='0-59', default=None,
+                                             help='SYNTHETIC stand-ins, from the ids A-B (default 0-59)')
     ap.add_argument('--join', default='', help='SYNTHETIC: ids joined to the controlled force as active members (recruits who join later)')
     ap.add_argument('--level', default='', help='SYNTHETIC: ID=LV,...: levels set (record +0x13)')
     ap.add_argument('--scroll', type=int, default=0); ap.add_argument('--swap', action='store_true')
@@ -370,13 +372,14 @@ def main():
     R.shot('loaded')
     open(os.path.join(a.out, 'loaded.state'), 'wb').write(h.state_bytes())
     if a.stand_ins:
+        lo, _, hi = a.stand_ins.partition('-'); lo, hi = int(lo, 0), int(hi or lo, 0)
         gs = R.gs()
         grp = h.read(gs + 0x102, 1)[0]
         fl = bytearray(h.read(FLAGS, 30))
         moved = []
         for i in range(60):
             v = (fl[i >> 1] >> (4 * (i & 1))) & 15
-            if v & 7 == grp or i in (0, 7, 0x14): continue
+            if v & 7 == grp or i in (0, 7, 0x14) or not lo <= i <= hi: continue
             nv = grp | 8
             fl[i >> 1] = (fl[i >> 1] & (0x0F if i & 1 else 0xF0)) | (nv << (4 * (i & 1)))
             moved.append(i)
