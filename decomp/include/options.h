@@ -427,8 +427,9 @@
  * character's kept and battle bytes and sex but +0x19-+0x23 (83 of 176), a mark and the heroes' names; 18,852 bytes; names by game (SF3DEF<n>_nn) and the scenarios' own words in the Standalones (stage c). X002 0x0602B1D4
  * (x002_save_data) takes S3's layout for 0xF31x and 0xF32x too; X032 (S3's and the PD's) packs after X002's save
  * (su_save, a HELPER), unpacks and rebuilds the left-out bytes on load (su_load), lists the file's leader and members
- * from it, writes it at its size, and refuses original S1 and S2 files until the conversions are built. In no preset yet
- * (stage b of SAVE_FORMAT 11.7) */
+ * from it, writes it at its size. An original S1 or S2 file of its word's size is widened into S3's layout before X002
+ * reads it (stage c, 23 Nov 2026: su_load -> su_prepare -> su_widen, X039; X032 lists it from its own +0x23F8); one of
+ * another size is refused (su_refused: SF3X's compressed saves). Catalog unified-save (SAVE_FORMAT 11.7 stages b-i) */
 #ifndef OPT_SAVE_UNIFIED
 #define OPT_SAVE_UNIFIED 0
 #endif
