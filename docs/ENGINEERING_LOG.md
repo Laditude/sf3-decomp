@@ -1091,6 +1091,6 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **Test:** `tools/builder/test_widescreen_settings.py` (plan() on the Definitive template: off, B, C, (a), (b), (a)/(b)
   with "narrowed", an unknown value falling back to 320, the manifest check refusing a mapping with a choice left out).
 - **Not measured:** data/codespace.json has none of the widescreen switches (WIDESCREEN_3D, _2D, _352), so the code space
-  bars leave them out until the next re-measure, as the other unmeasured switches (OPEN_ISSUES row added at the merge).
+  bars leave them out until the next re-measure, as the other unmeasured switches (OPEN_ISSUES O117).
   The merge gate's fit checks for the builds this setting gives are phase 1b's (w3pb_fit1 352 = 1, w3pb_fit2 352 = 2 + 3D
   + 2D: all FIT, scenes included); this branch changes no C, game text or icon.
