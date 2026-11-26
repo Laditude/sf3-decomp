@@ -1,9 +1,9 @@
 """S3's ending films on an image (26 Nov 2026; the compact films and No FMV, docs/BUILDER_GUIDE.md "Compact films and No FMV").
 
-    python emu/s3_ending_films.py IMAGE.cue --out DIR [--film COMPACT_F33ED.CPK | --nofilm] [--cf1] [--cart 4mb|none]
+    python emu/s3_ending_films.py IMAGE.cue --start own_start/start.state --out DIR [--film COMPACT_F33ED.CPK | --nofilm] [--cf1] [--cart 4mb|none]
 
-Boots the image headless (the title input of emu/banks_s1test.py boot: confirm tapped, Start from game frame 900) into a new game
-until the field takes a scene request (emu/banks_s1test.py base's method), then requests S3's X1ENDING (scene 3, entry --entry):
+Loads the image's own start state (emu/own_start.py: its new game after battle 301, a field that takes a scene request)
+and requests S3's X1ENDING (scene 3, entry --entry):
 SYNTHETIC, the jump into the ending scene (the story's own way there is the last battle); everything after it is the game's own
 code. --cf1 sets event flag 0xCF1 (byte 0x06030FA0 + 0x19E bit 1) first, which makes the ending play its last clip from
 FILM_END_OFS8's place instead of OFS7's (x1ending.c).
@@ -31,11 +31,11 @@ CF1 = 0x06030FA0 + (0xCF1 >> 3)
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('image'); ap.add_argument('--out', required=True)
+    ap.add_argument('--start', required=True, help='own_start.py start.state of this image')
     ap.add_argument('--film'); ap.add_argument('--nofilm', action='store_true')
     ap.add_argument('--cf1', action='store_true')
     ap.add_argument('--cart', default='4mb', choices=('none', '4mb'))
     ap.add_argument('--scene', type=int, default=3); ap.add_argument('--entry', type=int, default=0)
-    ap.add_argument('--boot-frames', type=int, default=40000)
     ap.add_argument('--frames', type=int, default=70000)
     ap.add_argument('--shot-every', type=int, default=20)
     a = ap.parse_args()
@@ -48,27 +48,21 @@ def main():
     h = Host(core=POKE_CORE, options={'beetle_saturn_cart': t.CARTS[a.cart]}, saves=tempfile.mkdtemp(prefix='bram_'), audio=True)
     h.load_game(a.image)
     h.audio = []
-    # boot into a new game, then a frame where the field takes the request
-    g, last, taken_at, probe = 0, None, None, False
-    for f in range(a.boot_frames):
-        w = t.where(h)
-        if w and w != last:
-            say(f'boot frame {f}: table {w[0]:08X} scene {w[1]} entry {w[2]}'); last = w
-        if w and w[1] >= 0x28 and w[1] != a.scene: probe = True
-        if probe and f % 40 == 0:
-            cand = h.state_bytes()
-            t.request(h, a.scene, a.entry)
-            h.buttons = set(); h.run(3)
-            if t.taken(h):
-                taken_at = f; break
-            h.load_state(cand)
-        h.buttons = {PAD['B']} if g % 20 in range(10, 13) else set()
-        if not probe and g > 900 and g % 120 in range(60, 64): h.buttons = h.buttons | {PAD['START']}
-        h.run(1); g += 1
-        h.audio = []
-    if taken_at is None:
-        say('FAIL: no frame where the field takes a request'); open(os.path.join(a.out, 'report.txt'), 'w').write('\n'.join(lines) + '\n'); sys.exit(1)
-    say(f'SYNTHETIC: scene {a.scene} entry {a.entry} requested at boot frame {taken_at}: {t.where(h)}')
+    # the image's own start state (emu/own_start.py: a field of its new game after battle 301 that takes a scene request)
+    h.load_state(open(a.start, 'rb').read()); h.run(2)
+    taken_at = 0
+    for f in range(0, 2000, 20):
+        cand = h.state_bytes()
+        t.request(h, a.scene, a.entry)
+        h.buttons = set(); h.run(3)
+        if t.taken(h):
+            taken_at = f; break
+        h.load_state(cand)
+        h.buttons = {PAD['B']}; h.run(3); h.buttons = set(); h.run(17)
+    else:
+        say('FAIL: no frame where the field takes a request')
+        open(os.path.join(a.out, 'report.txt'), 'w').write('\n'.join(lines) + '\n'); sys.exit(1)
+    say(f'SYNTHETIC: scene {a.scene} entry {a.entry} requested {taken_at} frames after the start state: {t.where(h)}')
     if a.cf1:
         h.write(CF1, bytes([h.read(CF1, 1)[0] | 2])); say('flag 0xCF1 set (the last clip from the second place)')
     h.audio = []
