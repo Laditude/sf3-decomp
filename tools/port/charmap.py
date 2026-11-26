@@ -221,17 +221,28 @@ def names(bank, base=NAME_BASE):
 
 
 S1_POSSESSIVE = 0x1C        # S1's dialogue code 28: the possessive (see possessive())
+LEADER_CODE = 0x10          # dialogue: the force leader's name (game state +0x100: S1's story is Synbios's, character 0)
+UNIT_ARG_CODE = 0x12        # dialogue: the name of a unit the script passes as an argument (a runtime name)
+RUNTIME = -1                # possessive(): a name only known when the line is shown
 
 
 def possessive(codes, src_names, code=S1_POSSESSIVE):
-    """S1's possessive code written out as text (25 Nov 2026, playtest P10). S1's X003 expands code 28 (0x060376B8,
-    jump-table case 28 at 0x06037972) to "'" followed by "s" unless the last code its expansion put (0x06039450, set by
-    0x06037A3C for every expanded name or number) is 's' or 'S': "Prince {Medion}{28} army" = "Prince Medion's army",
-    "{Synbios}{28} lead" = "Synbios' lead". It takes no parameter. S3's code 28 is another code with two parameters
-    (x003_expand: a name of a length), so in S3's engine S1's line read the two text codes after it as a character and
-    a length ("Prince MedionGraciarmy": 0x20 ' ' -> character 31, Gracia). S1's five lines all put it right after a
-    name code (0x11 P), whose name is known here (the source's, which name_codes keeps or writes out); anything else
-    stops the port. -> (codes, possessives written out)"""
+    """S1's possessive code written out as text (25 Nov 2026, playtest P10; US original's forms 26 Nov, request 29).
+    S1's X003 expands code 28 (0x060376B8, jump-table case 28 at 0x06037972) to "'" followed by "s" unless the last code
+    its expansion put (0x06039450, set by 0x06037A3C for every expanded name or number) is 's' or 'S': "Prince
+    {Medion}{28} army" = "Prince Medion's army", "{Synbios}{28} lead" = "Synbios' lead". It takes no parameter. S3's
+    code 28 is another code with two parameters (x003_expand: a name of a length), so in S3's engine S1's line read
+    the two text codes after it as a character and a length ("Prince MedionGraciarmy": 0x20 ' ' -> character 31,
+    Gracia). The code follows a name code, three forms:
+      0x11 P   a named character: the name is known here (the source's, which name_codes keeps or writes out), so
+               the original's own choice is made ("Medion's", "Synbios'"); a P outside 1-60 is a runtime name
+      0x10     the force leader (x003_expand code 16 reads game state +0x100, which S1's story keeps at 0 = Synbios,
+               the first name): the original's "Synbios'"
+      0x12     a unit the script passes (a character or a monster, only known when the line is shown): "'s", as
+               S3's own text writes it ("{0012}'s hands are full"; the original's "Synbios'" for a unit named
+               ...s can't be told here and S3's engine has no such rule)
+    The US original uses all three (the translation's lines, which read 0x11 P only, never reached the others);
+    anything else stops the port. -> (codes, possessives written out)"""
     import x5lib
     params = dict(x5lib.CTRL_PARAMS); params.pop(code, None)
     out, k, n, last = [], 0, 0, None
@@ -245,7 +256,14 @@ def possessive(codes, src_names, code=S1_POSSESSIVE):
             out += [0x27] + ([] if last in (0x73, 0x53) else [0x73])
             n += 1; k += 1; last = None; continue
         p = params.get(c, 0) if c < 0x20 else 0
-        last = src_names[codes[k + 1] - 1][-1] if c == NAME_CODE and k + 1 < len(codes) and 0 < codes[k + 1] <= 60 else None
+        if c == NAME_CODE and k + 1 < len(codes):
+            last = src_names[codes[k + 1] - 1][-1] if 0 < codes[k + 1] <= 60 else RUNTIME
+        elif c == LEADER_CODE:
+            last = src_names[0][-1]
+        elif c == UNIT_ARG_CODE:
+            last = RUNTIME
+        else:
+            last = None
         out += codes[k:k + 1 + p]; k += 1 + p
     return out, n
 
