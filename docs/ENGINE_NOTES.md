@@ -6223,3 +6223,25 @@ within the original's own timing spread. The tool, its rule and the per-file res
   its list at 0x06061474, which `f_0605F30C` brings in); X007's turn loop then finds no counting monster: won, slot 9,
   flag 0x380 + 3, the battle's end and exit 1 to 73.1 (the post-battle scene). So "the blackout following the death of the
   second boss" is the battle's end: the move 8 -> 73.
+
+## Address-like data words the relink lists as "middle"; an original S1 save on a unified-save build (code + Beetle, 26 Nov 2026; SF3PC requests 23, 24)
+
+- **1ST 0x0600AC64 = 0x06020604 is not a pointer.** It is entries 608 and 609 of sgl_atan2's halfword table at 0x0600A7A4
+  (4,097 steps up to 0x2000; 0x0602, 0x0604), read only by `*(s16 *)(0x0600A7A4 + q)` (1st_sgl2.c, the table KEEP'd at
+  0x0600A784 with the octant jump table). The pair happens to spell an address inside `fs_cmd_filter_sub_set`
+  (0x06020590-0x06020647), so relink_modules lists it as a word naming the middle of a C function. Every relinked image
+  (S1, S2, PD, all-in-one) has it.
+- **X013 0x06086D14 = 0x06080C10 is not a pointer either:** bytes 6, 8, 12, 16 of `x013_weapon_table`'s table at 0x06086D04
+  (export 9, 0x06081A54: 4 rows of 5 bytes, by weapon-skill level then the weapon's spell rank, read a byte at a time),
+  row 3 columns 1-4. 0x06080C10 is inside `x013_action` (0x06080B5C).
+- Both stay as they are (the relink leaves them, which is right); since 26 Nov banks_build's manifests list them under
+  `data_words` with the reader (DATA_WORDS) instead of `middle`. The PD build's relinked X026 / X044 have `middle` words
+  too, but the PD image takes the PD's own builds of those (pd_own), so they are not on its disc.
+- **An original S1 or S2 save on a SAVE_UNIFIED build is widened before X002 reads it** (stage c, 23 Nov): X032's
+  `x002_load` is `su_load` (x032.c, the switch's #define), which runs `su_prepare` -> `su_widen` (X039 0x060C5700: the 21
+  or 40 records moved from +0x23F8 to +0x35D8, the last byte first; monsters 34-59 cleared; the characters past the
+  file's from the game; the item ids to the registry's; the depot and deals into X002's counts on a Continue) and only
+  then X002 export 31, whose `x002_save_data` (0x0602B1D4) takes S3's layout for 0xF31x / 0xF32x under the switch.
+  `su_refused` lets an original file through when its size is its word's (S1 0x3268, S2 0x3F78, S3 24,344) and refuses
+  another size (SF3X's compressed saves). X032's list reads an original S1 / S2 file's leader from +0x23F8 (x032.c,
+  `SU_ORIG_CHARS`). Nothing else calls X002 export 31 or 32 (0x0602A174 / 0x0602A180: only S3's and the PD's X032).
