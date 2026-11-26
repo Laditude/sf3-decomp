@@ -37,6 +37,8 @@ import leaders_speak as LS                                  # noqa: E402
 import x5lib                                                # noqa: E402
 
 TEXT_BUF, MSG, GSP, FIELD, FIELD_MENU = 0x0603C660, 0x06023B04, 0x0602A054, 0x0602A06C, 0x060304BB
+TEXT_IDX = 0x0603C64C                                       # X003's next place in TEXT_BUF (u8: a ring of 256 codes)
+MENU_WORDS = {'yes', 'no'}                                  # the Yes/No's own labels (X003 prints them at the line's counter)
 EVENTS, UNIT_OBJS, WALK_BLOCKED = 0x06023AB0, 0x0605C5B0, 0x0605B0D8
 TAG = {1: 'S1', 2: 'S2', 0: 'S3'}
 
@@ -94,26 +96,53 @@ class Targets:
         return all(any((b, sc, k) in self.seen for k in d) and (b, sc, max(d)) in self.seen for (b, sc), d in self.want.items())
 
 
+def ring_page(ring, start):
+    """the codes of TEXT_BUF's ring (256 codes) from START to the page's closing code (the buffer is not cleared after it;
+    0x01 a page's end, 0x02 / 0x1E the message's, unless it is the previous code's parameter)"""
+    codes = []
+    for n in range(256):
+        c = struct.unpack_from('>H', ring, 2 * ((start + n) & 0xFF))[0]
+        if c == 0: break
+        codes.append(c)
+        if c in (0x01, 0x02, 0x1E) and (n == 0 or codes[-2] not in x5lib.CTRL_PARAMS): break
+    return codes
+
+
 class Capture:
-    """TEXT_BUF read each frame it changes (its first 256 bytes compared)"""
+    """TEXT_BUF read each frame it or X003's index into it changes. (26 Nov 2026, round 39) TEXT_BUF is a ring of 256
+    codes (x003.c PUT: the index TEXT_IDX 0x0603C64C kept as a u8) and X003 expands a message a page at a time, each page
+    after the one before: a page that follows a page's end (0x01) where the index stood is read from there, everything
+    else from the ring's start (where a new message begins: the text reset). Before, only the ring's start was read, so a
+    second page that did not wrap round to it was never seen (r39l: S2 0x8EE and 0x90E, both two pages, read as 50 % /
+    42 % of their words)"""
     def __init__(self, out, targets, bank_of, armed=lambda: True):
         self.tsv = open(os.path.join(out, 'messages.tsv'), 'w', encoding='utf-8', newline='\n')
         self.tsv.write('frame\tbank\tscene\tcounter\ttext\n')
         self.last, self.t, self.bank_of, self.f, self.armed, self.prev = None, targets, bank_of, 0, armed, None
+        self.w, self.ring = None, None
+
+    def follows(self, ring, w0, w1):
+        """the codes from w0 (the index before) to w1 are a page just written after a page's end"""
+        old = self.ring
+        if old is None or w0 is None or w0 == w1: return False
+        end = struct.unpack_from('>H', old, 2 * ((w0 - 1) & 0xFF))[0]
+        par = struct.unpack_from('>H', old, 2 * ((w0 - 2) & 0xFF))[0]
+        if end != 0x01 or par in x5lib.CTRL_PARAMS: return False
+        n = (w1 - w0) & 0xFF
+        if len(ring_page(ring, w0)) != n: return False   # (exactly one page, its closing code just before the index)
+        new = sum(old[2 * ((w0 + i) & 0xFF):2 * ((w0 + i) & 0xFF) + 2] != ring[2 * ((w0 + i) & 0xFF):2 * ((w0 + i) & 0xFF) + 2]
+                  for i in range(n))
+        return 2 * new >= n                              # (written this frame, not old codes)
 
     def frame(self, h):
         self.f += 1
         head = h.read(TEXT_BUF, 256)
-        if head == self.last: return
-        self.last = head
-        raw = h.read(TEXT_BUF, 0x800)
-        codes = []
-        for k in range(0, len(raw), 2):                # (to its closing code: the buffer is not cleared after it)
-            c = struct.unpack_from('>H', raw, k)[0]
-            if c == 0: break
-            codes.append(c)
-            if c in (0x01, 0x02, 0x1E) and (k < 2 or struct.unpack_from('>H', raw, k - 2)[0] not in x5lib.CTRL_PARAMS): break
-            # (0x01: a page's end; X003 expands a message a page at a time, so a later page comes as another capture)
+        w = h.r32(TEXT_IDX) & 0xFF
+        if head == self.last and w == self.w: return
+        ring = h.read(TEXT_BUF, 0x200)
+        start = self.w if w != self.w and self.follows(ring, self.w, w) else 0
+        self.last, self.w, self.ring = head, w, ring
+        codes = ring_page(ring, start)
         if not codes or codes == self.prev: return     # (the same line: the counter may have moved on since)
         self.prev = codes
         g = h.r32(GSP)
@@ -146,8 +175,12 @@ def report(out, targets, how, required=None):
             ok += res == 'PASS'; bad += res != 'PASS'
             L.append(f'| {b} | {sc} | 0x{did:X} / 0x{pid:X} | {src} | {f} | ' + text.replace('\n', ' ').replace('|', '/')[:300] + f' | {res} |')
         for pid, did in sorted(targets.avoid.get((b, sc), {}).items()):     # (a No: the Yes line's own id must not show)
-            seen = targets.seen.get((b, sc, pid))
-            text = ' // '.join(dict.fromkeys(t for _, t in seen)) if seen else '(not shown)'
+            # (the counter stands at the Yes line's id while the Yes/No is up, and X003 prints the question's YES / NO
+            # labels there: those captures are the question, not the line; r39l's first No runs counted "YES" as shown)
+            menu = [t for _, t in targets.seen.get((b, sc, pid), []) if set(words(t)) <= MENU_WORDS]
+            seen = [x for x in targets.seen.get((b, sc, pid), []) if not set(words(x[1])) <= MENU_WORDS]
+            text = (' // '.join(dict.fromkeys(t for _, t in seen)) if seen else '(not shown'
+                    + (f'; the Yes/No\'s labels {" / ".join(dict.fromkeys(menu))} at this counter' if menu else '') + ')')
             res = 'FAIL (shown after a No)' if seen else 'PASS'
             ok += res == 'PASS'; bad += res != 'PASS'
             L.append(f'| {b} | {sc} | 0x{did:X} / 0x{pid:X} | the Yes line\'s own id, after a No | {seen[0][0] if seen else "-"} | '
