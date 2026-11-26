@@ -316,12 +316,20 @@ ORIG(0x06073450) u32 x012_item_reach(s32 kind, s16 *far, s16 *near)
 /* a unit's placement slot's byte 35 + 3 k (25 + 3 k of its table entry) */
 ORIG(0x06073954) u32 x012_slot_b35(s16 unit, s16 k)
 {
+#ifdef PLATFORM_PC
+    /* a unit the AI drives with no slot (x012_slot 0) reads 0x50 on a Saturn: the BIOS ROM (0x20 at 0x00000050 in all
+     * six dumps; PC memory there is 0). Only that mode-15 address is known, other modes read the plain null offset */
+    if (!x012_slot(unit) && k == 15) return 0x20;
+#endif
     return x012_slot(unit)[35 + k * 3];
 }
 
 /* a unit's placement slot's byte 36 + 3 k */
 ORIG(0x0607397C) u32 x012_slot_b36(s16 unit, s16 k)
 {
+#ifdef PLATFORM_PC
+    if (!x012_slot(unit) && k == 15) return 0x00;           /* the BIOS byte at 0x00000051 (see x012_slot_b35) */
+#endif
     return x012_slot(unit)[36 + k * 3];
 }
 
