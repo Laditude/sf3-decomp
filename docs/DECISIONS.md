@@ -436,6 +436,11 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   essential - are there any other methods we can consider? I saw another widescreen project that pushed to 352x256 and has
   legible text, is it just a matter of reconsidering proportions?" So: the narrowed-font options are rejected; a 352-wide
   mode is being studied (Work/runs/agents/2026-11-26_wide352.md); C phase 2 waits.
+- **26 Nov 2026, in chat: Sky Tint (answers round 39's follow-up).** "Ah, yeah I guess on the tints that's a separate
+  thing - time tints, so normal/night/dusk/dawk, as there's a dusk tint on S2B7 outside Anafect and night scenes, but I
+  don't know how this is actually done. I don't want to waste resources on it at the moment, battle tint is fine." So:
+  Sky Tint stays the combat scene's battle tint (0 = each battle's own, 1-10 = one of the PD's ten), Tint Strength scales
+  it; page 3's Battle Tints row is unchanged; time-of-day tints are an idea for later (BUILDER_GUIDE Ideas), not now.
 - **26 Nov 2026, round 39** (verbatim in `answers_39.md`):
   - Options pages: "Options 1/2/3/4 etc are fine. Keep the placeholders for help lines. Menu sounds, "Adjust menu volume""
     (page titles Options 1, Options 2, ...; follow-up on the sheet: Menu Sounds On/Off or a volume). Tint Strength "shown as
