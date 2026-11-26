@@ -360,6 +360,18 @@ def main():
     if not t:
         R.check(False, 'no talk target of the room opened the HQ\'s menu'); R.shot('no_hq'); return done()
     R.run(30); R.shot('hq_menu')
+    # the model from the force as the menu opens: the room's own events while its people were talked to may have changed
+    # it (SFORCE31_30's HQ: S1's id 7 left the force (its nibble cleared) before the menu, the scene's resize after)
+    g1, l1, n1, lv1, won1 = R.force()
+    if (g1, l1, n1, won1) != (grp, lead, nib, won):
+        R.say('the force changed in the room before the menu (its own events): ' +
+              ', '.join(f'{i} {R.names([i]).split(" ", 1)[1]} nibble {nib[i]:#x} -> {n1[i]:#x}' for i in range(60) if n1[i] != nib[i]) +
+              (f'; won flags {sorted(set(won1) ^ set(won))} changed' if won1 != won else ''))
+        grp, lead, nib, lv, won = g1, l1, n1, lv1, won1
+        lim, why = R.limit(grp, won)
+        want_act, want_res = R.fit(nib, lv, grp, lead, lim)
+        R.say(f'the model again: limit {lim} ({why}); the force at the HQ: active {len(want_act)} ({R.names(want_act)}); '
+              f'reserve {len(want_res)}')
     h.write(WIN_ACTIVE, bytes(4)); h.write(WIN_RESERVE, bytes(4))
     # the party screen is the menu's fourth icon, the bottom one (the scene library's sc_hq_menu, lib_town2.c 0x0605E580:
     # 1 deposit (left), 2 withdraw (right), 3 the party screen). It trims or fills the force first (X002 export 26 with
