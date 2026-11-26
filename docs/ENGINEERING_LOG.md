@@ -635,3 +635,27 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   driver's state): player combat entry+exit 196 f (n=4, was 290), no STAFF / F_HONE / S2COMN1 reads, song player 0 on
   bank 4's song #1 at each 0x03, the map's group kept (ENGINE_NOTES "Unpromoted themes resident"). The S3 Standalone has
   the same code under the same switch and was not rebuilt.
+
+- **26 Nov 2026, widescreen B (`OPT_WIDESCREEN_3D`, catalog widescreen; branch widescreen-b).** The 3D is widened at the one
+  place every camera is made, 1ST's `sgl_look_at` (ENGINE_NOTES "Widescreen B"): the slave's projection is hand-written
+  assembly (not in our C) and the VDP1 command writers carry 2D and projected 3D alike, so neither can tell them apart.
+  The camera's x scale makes SGL's lighting (the matrix transposed) take the 3/4 too; the two consumers of a light in
+  1ST scale its x by 16/9 (the lights the game makes through the camera carry the 3/4 once), and the one light the game
+  hands over as it stands (light table 2: X014, X044, block 17) takes the 3/4 at its producer, so the rule in 1ST stays
+  one rule. Switch code as `#if WIDE_3D_ON` (decomp/include/widescreen.h): OPT() was not on main yet, and WIDE_3D_ON is 0
+  under PLATFORM_PC whatever the switch (SF3PC renders wide itself). C (the narrowed 2D) adds OPT_WIDESCREEN_2D beside it,
+  with the same WIDE_X. `tools/decomp/fitcheck.py --with NAMES` adds switches to the template's defaults (a Tweak off by
+  default checked for room).
+- **Testing a 1ST change in real-play states without installing 1ST** (Work/tmp/wide/test/wtest.py; copies in
+  Work/reports/widescreen_b_2026-11-26/): the branch's 1st.c compiled with the switch 0 and 1 (the hybrid's flags), the
+  changed functions and every C function they call linked at a free address in cartridge RAM (written into the state
+  blob: Host.write reaches work RAM only), and the originals' entries jumped there; a module function the same way with
+  its calls left to the originals (X014's `x014_model_render`). The switch-0 copy reproduces the original's frames
+  (matrices and VDP1 lists identical in state 22), so 0 against 1 isolates the change. VDP1 commands are matched by
+  (control, mode, texture, size) and vertices at x * 3/4 (3D) or unchanged (2D); the lighting by each matched command's
+  gouraud entry. The undrawn-ground check casts every 8th screen pixel through the camera onto the height map and tells
+  the block it meets against X006's 64 places (`geo.py`; X006's own rule for a block keeping its place, a textured cell
+  not hidden, agrees with its places on 96-100 % of the window's blocks).
+- **Emulator tests outside the queue (26 Nov, widescreen-b):** with two 7-slot builds running the runner's CPU target
+  held every 1-slot job back for hours; the 1-core Beetle tests ran directly at Windows' idle priority (they take only
+  spare cycles), the jobs dropped from the queue with that note. The fit check, the image and the story run stayed queued.

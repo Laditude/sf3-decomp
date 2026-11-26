@@ -5,6 +5,7 @@
  * it doesn't (tools/decomp/hybrid.py, overflow 0x0270C000). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
+#include "widescreen.h"    /* OPT_WIDESCREEN_3D: the view window further ahead (x006_view_window) */
 #if OPT_FIRST_PERSON
 #define x003_fp_kind CALLF(0x0603882C, s32, (s32))   /* the battle's kind: 0 day, 1 indoor, 2 night (X003 HELPER) */
 #define x003_fp_sky  CALLF(0x06038740, void, (void))  /* first person's sky and ceiling (X003 HELPER) */
@@ -2136,16 +2137,19 @@ ORIG(0x060476DC) void x006_cell_textures(u32 a)
 
 /* the view window (8 x 8 blocks, export 12's) put about the point 704 units from (x, z) along 0x06048740's
  * direction */
+/* OPT_WIDESCREEN_3D: 768 units ahead, not 704: the wider view's far corners pass the window's edges more often
+ * (ENGINE_NOTES "Widescreen B": on the S3 story's battle maps half as much undrawn ground, the near edge still covered) */
+#define VIEW_AHEAD          (WIDE_3D_ON ? 0x300 : 0x2C0)
 ORIG(0x0604775C) void x006_view_window(s32 x, s32 z)
 {
 #if OPT_FIRST_PERSON
     /* OPT_FIRST_PERSON: in first person (camera mode 3) the window 448 units ahead, so the ground at the eye's feet is in it */
-    s32 k = ((u8 *)MEM32(0x0602A054))[0x11E] == 3 ? 0x1C0 : 0x2C0;
+    s32 k = ((u8 *)MEM32(0x0602A054))[0x11E] == 3 ? 0x1C0 : VIEW_AHEAD;
     MEM16(VIEW_BX) = ((s16)x + WHOLE(MEM32(0x06048740) * k)) / 128 - 4;
     MEM16(VIEW_BZ) = ((s16)z + WHOLE(MEM32(0x06048748) * k)) / 128 - 4;
 #else
-    MEM16(VIEW_BX) = ((s16)x + WHOLE(MEM32(0x06048740) * 0x2C0)) / 128 - 4;
-    MEM16(VIEW_BZ) = ((s16)z + WHOLE(MEM32(0x06048748) * 0x2C0)) / 128 - 4;
+    MEM16(VIEW_BX) = ((s16)x + WHOLE(MEM32(0x06048740) * VIEW_AHEAD)) / 128 - 4;
+    MEM16(VIEW_BZ) = ((s16)z + WHOLE(MEM32(0x06048748) * VIEW_AHEAD)) / 128 - 4;
 #endif
 }
 
