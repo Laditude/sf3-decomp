@@ -66,6 +66,14 @@ Steps (slots: what the job gives the queue's CPU budget):
                original disc's debug-menu state Work/runs/x018/dbg_0.state as before (the result line says which)
   all_report 1  emu/alltest_summary.py: new problem rows (crash, stall >= 900 frames, driver error) in the all-on run
                that the no-switch run doesn't have
+  pc        2  (26 Nov 2026; NOT in the default run: `queue --only pc`, or `step --date D pc`; 3-9 minutes) the SF3PC project's
+               tools/nightly_pc.py on one commit: the PC program built from that commit's C (PLATFORM_PC), booted headless, its
+               lockstep log against the Beetle reference, the funcdiff quick set. PASS on exit 0; the head and tail of its
+               summary.txt are the check's reason (Work/pc_tests/nightly/<date>/summary.txt, copied to the step's folder).
+               The commit: --ref (`queue --pc-ref`, `step --ref`), else this checkout's HEAD when it has the PLATFORM_PC
+               alternatives (decomp/include/sf3.h), else the branch pc-compat-2 (until that is on main). SKIP when the
+               SF3PC folder or its tools/nightly_pc.py is missing. SF3PC is only run, never pulled, fetched or pushed
+               (another session works there); the script serialises itself; the step gives it --jobs 4.
 
 A step's checks run one after another; a step whose image build fails drops its dependants (jobq --if-ok), which the summary
 lists as NOT RUN. Rerunning `queue` for the same date adds the steps again (a finished step's results are overwritten).
@@ -108,7 +116,7 @@ STEPS = {
     'story_s1': (1, ['img_s1'], False), 'story_s2': (1, ['img_s2'], False),
     'all_build_on': (3, [], False), 'all_build_off': (3, [], False),
     'all_report': (1, [], False),
-    'branches': (3, [], False),
+    'branches': (3, [], False), 'pc': (2, [], False),
 }
 for _k in range(DRIVE_PARTS):
     STEPS[f'all_on_{_k}'] = (1, ['all_build_on'], False)
@@ -123,7 +131,8 @@ SERIAL = {'img_s2': ['img_s1'], 'img_pd': ['img_s2'], 'all_build_off': ['img_s3'
           'lockstep': ['ident']}
 ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd', 'all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch',
          'ident', 'lockstep', 'play_s1', 'play_s2', 'bank_battles', 'story_s3', 'story_s1', 'story_s2'] + \
-        [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off')] + ['all_report']
+        [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off')] + ['all_report', 'pc']
+OPT_IN = {'pc'}     # steps a default `queue` leaves out (`queue --only pc` runs them): the PC check needs the SF3PC project
 
 
 # ---------------------------------------------------------------- running a step
@@ -706,7 +715,24 @@ def step_all_report(s):
     s.add('all-switches battle sweep', 'PASS' if ok else 'FAIL', why + ' (table.md)')
 
 
-def run_step(date, name):
+def step_pc(s, ref=None):
+    """the SF3PC project's nightly check of one commit (tools/nightly_pc.py there, run as it is: no pull, fetch or push)"""
+    pcdir = os.path.normpath(os.path.join(WORK, '..', 'SF3PC'))
+    script = os.path.join(pcdir, 'tools', 'nightly_pc.py')
+    if not os.path.isfile(script): return s.skip('pc nightly', 'SF3PC/tools/nightly_pc.py not found (' + pcdir + ')')
+    if not ref:
+        has = subprocess.run(['git', 'grep', '-q', 'PLATFORM_PC', 'HEAD', '--', 'decomp/include/sf3.h'], cwd=ROOT).returncode == 0
+        ref = git('rev-parse', 'HEAD') if has else 'pc-compat-2'
+    out = os.path.join(WORK, 'pc_tests', 'nightly', s.date)
+    def verdict(o):
+        try: lines = [l.strip() for l in open(os.path.join(out, 'summary.txt'), encoding='utf-8', errors='replace').read().splitlines() if l.strip()]
+        except OSError: return False, 'no summary.txt in ' + out
+        open(os.path.join(s.dir, 'summary.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
+        return True, ('ref ' + ref + ': ' + ' | '.join(lines[:1] + lines[-2:]))[:230]
+    s.run('pc nightly', py(script, out, '--ref', ref, '--jobs', 4), ok=verdict, timeout=2 * 3600)
+
+
+def run_step(date, name, ref=None):
     s = Step(date, name)
     t = time.time()
     try:
@@ -725,6 +751,7 @@ def run_step(date, name):
         elif name in ('story_s1', 'story_s2', 'story_s3'): step_story(s, name[-2:])
         elif name.startswith('all_build_'): step_all_build(s, 'all' if name.endswith('on') else 'base')
         elif name == 'all_report': step_all_report(s)
+        elif name == 'pc': step_pc(s, ref)
         elif name.startswith('all_on_') or name.startswith('all_off_'):
             _, tag, k = name.split('_'); step_all_drive(s, tag, int(k))
         else: raise SystemExit('no step ' + name)
@@ -740,7 +767,7 @@ def run_step(date, name):
 
 def queue(a):
     date = a.date or time.strftime('%Y-%m-%d')
-    pick = [k for k in ORDER if STEPS[k][2]] if a.quick else list(ORDER)
+    pick = [k for k in ORDER if STEPS[k][2]] if a.quick else [k for k in ORDER if k not in OPT_IN]
     if a.only:
         want = [x.strip() for x in a.only.split(',') if x.strip()]
         pick = [k for k in ORDER if any(k == w or k.startswith(w + '_') for w in want)]
@@ -768,7 +795,7 @@ def queue(a):
         if after: cmd += ['--after', ','.join('nt-' + x for x in after)] + ([] if k == 'all_report' else ['--if-ok'])
         elif [x for x in SERIAL.get(k, []) if x in pick]:
             cmd += ['--after', ','.join('nt-' + x for x in SERIAL[k] if x in pick)]
-        cmd += ['--', 'python', '-I', 'tools/nightly.py', 'step', '--date', date, k]
+        cmd += ['--', 'python', '-I', 'tools/nightly.py', 'step', '--date', date, k] + (['--ref', a.pc_ref] if k == 'pc' and a.pc_ref else [])
         subprocess.run(cmd, cwd=ROOT)
     print(f'\n{len(pick)} jobs queued for {date}. Next: python -I tools/jobq.py run   then   python -I tools/nightly.py summary --date {date}')
 
@@ -852,12 +879,13 @@ def main():
     sub = ap.add_subparsers(dest='op', required=True)
     p = sub.add_parser('queue'); p.add_argument('--date'); p.add_argument('--quick', action='store_true', help='fast, planted, wide, prison, fixbatch')
     p.add_argument('--only'); p.add_argument('--skip'); p.add_argument('--fresh', action='store_true', help='forget the date\'s earlier plan')
-    p = sub.add_parser('step'); p.add_argument('--date', required=True); p.add_argument('name')
+    p.add_argument('--pc-ref', help='the pc step\'s commit (default: HEAD when it has PLATFORM_PC, else pc-compat-2)')
+    p = sub.add_parser('step'); p.add_argument('--date', required=True); p.add_argument('--ref', help='the pc step\'s commit'); p.add_argument('name')
     p = sub.add_parser('summary'); p.add_argument('--date')
     p = sub.add_parser('accept'); p.add_argument('--date')
     a = ap.parse_args()
     if a.op == 'queue': queue(a)
-    elif a.op == 'step': sys.exit(run_step(a.date, a.name))
+    elif a.op == 'step': sys.exit(run_step(a.date, a.name, a.ref))
     elif a.op == 'summary': sys.exit(summary(a))
     else: accept(a)
 
