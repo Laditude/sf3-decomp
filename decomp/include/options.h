@@ -756,6 +756,18 @@
 #define OPT_WIDESCREEN_3D 0
 #endif
 
+/* X003 0x060379D8 (x003_task, the windows' drawing) and 0x06039F7C (x003_task2, the shading behind them): widescreen C,
+ * phase 1 (the user, 26 Nov 2026: "Narrowed windows should be shrunk towards the centre."). Every window, its frame,
+ * text, images (portraits, icons) and the combat HUD's windows are drawn through X003's matrix: with this on it is
+ * scaled by 3/4 in x about the screen's centre (x = 160 + (x - 160) * 3/4, y unchanged), and the windows' VDP2
+ * shading spans follow. With WIDESCREEN_3D (the builder sets this one only with it: the widescreen item's setting) the
+ * picture stored squeezed shows windows at the original's shape on a 16:9 screen. Not yet narrowed (phase 2): the
+ * cursors (x003_cursors' box and hand), the map's unit sprites, combat numbers and particles, the scenes' own 2D, the
+ * VDP2 backdrop. Nothing under PLATFORM_PC: decomp/include/widescreen.h. Off by default */
+#ifndef OPT_WIDESCREEN_2D
+#define OPT_WIDESCREEN_2D 0
+#endif
+
 /* X007 0x06058EB8 (x007_map_look, the free-look cursor), which calls HELPERs in the dead tails of X012's AI functions (x012_ts_head,
  * x012_ts_table, x012_ts_open, x012_ts_show, x012_ts_step, x012_ts_select; decomp/include/turn_strip.h): the Turn order strip. While
  * the free cursor is up (B in a player's turn), a window at the bottom of the screen shows this round's turn order from start to
