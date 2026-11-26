@@ -92,7 +92,8 @@ class Capture:
             c = struct.unpack_from('>H', raw, k)[0]
             if c == 0: break
             codes.append(c)
-            if c in (0x02, 0x1E) and (k < 2 or struct.unpack_from('>H', raw, k - 2)[0] not in x5lib.CTRL_PARAMS): break
+            if c in (0x01, 0x02, 0x1E) and (k < 2 or struct.unpack_from('>H', raw, k - 2)[0] not in x5lib.CTRL_PARAMS): break
+            # (0x01: a page's end; X003 expands a message a page at a time, so a later page comes as another capture)
         if not codes or codes == self.prev: return     # (the same line: the counter may have moved on since)
         self.prev = codes
         g = h.r32(GSP)
@@ -113,7 +114,8 @@ def report(out, targets, how):
             seen = targets.seen.get((b, sc, pid))
             if not seen:
                 L.append(f'| {b} | {sc} | 0x{did:X} / 0x{pid:X} | {src} | - | (not shown) | NOT REACHED |'); bad += 1; continue
-            f, text = seen[0]
+            f = seen[0][0]
+            text = ' // '.join(dict.fromkeys(t for _, t in seen))     # every page shown at that counter
             got = set(words(text))
             hit = len(want & got) / max(1, len(want))
             res = 'PASS' if hit >= 0.8 else 'FAIL (silent)' if not got else f'FAIL ({hit:.0%} of its words)'
@@ -246,15 +248,31 @@ def run_standalone(a):
                                   f'{f} frames; image {a.image}.')
 
 
+def from_tsv(a):
+    """the report again from a run's OUT/messages.tsv (its captures from frame --after on)"""
+    targets = Targets(a.target or ['1:43:X5SARA3', '2:48:X5SAR_W'])
+    for ln in open(os.path.join(a.out, 'messages.tsv'), encoding='utf-8').read().split('\n')[1:]:
+        if not ln: continue
+        f, b, sc, m, text = ln.split('\t', 4)
+        if int(f) < a.after or sc == 'None': continue
+        key = (int(b), int(sc), int(m, 16))
+        if key[:2] in targets.want and key[2] in targets.want[key[:2]]:
+            page = re.match(r'.*?(?:\{0001\}|\{0002\}|\{001E\}|$)', text).group(0)   # (a capture of the old cut: to its page's end)
+            targets.seen.setdefault(key, []).append((int(f), page.replace(' / ', '\n')))
+    return report(a.out, targets, f'Rebuilt from {os.path.join(a.out, "messages.tsv")} (captures from frame {a.after}; '
+                                  f'image {a.image}).')
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('mode', choices=('sync', 'standalone')); ap.add_argument('image'); ap.add_argument('out')
+    ap.add_argument('mode', choices=('sync', 'standalone', 'report')); ap.add_argument('image'); ap.add_argument('out')
+    ap.add_argument('--after', type=int, default=0, help='report: captures from this frame on')
     ap.add_argument('--layer-map'); ap.add_argument('--scenario', choices=('S1', 'S2'), default='S1')
     ap.add_argument('--target', action='append'); ap.add_argument('--event', action='append')
     ap.add_argument('--frames', type=int, default=120000)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    ok = run_sync(a) if a.mode == 'sync' else run_standalone(a)
+    ok = run_sync(a) if a.mode == 'sync' else run_standalone(a) if a.mode == 'standalone' else from_tsv(a)
     sys.exit(0 if ok else 1)
 
 
