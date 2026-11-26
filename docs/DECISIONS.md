@@ -408,6 +408,28 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
     and some bone counts differ (Mercenary 20 vs 19), so a model swap takes S3's animations with it.
   - Later the same day: "The rest of the models look identical to me, use S3. Hermit Crab s3." (models sheet 01's Assassin,
     Hydra, Wyvern, Harpy, Succubus, Sniper: S3's; the Hermit Crab's S2 sprite sets: S3's.)
+  - The remaining sheets (in chat, verbatim): "Sheet 1 - use S3 for all except Braff, his S1 appearance represents a P1 form
+    and his S3 appearance a P2 form, they are distinct. Sheet 2 - sniper, megaloader, blue dragon (again?) Zephyrus, and
+    tentacle legs/arms should use S3 models. The left Scissor Crab model is S3B5 boss, Brute, while the right is an actual
+    Scissor Crab. The Rainblood have cloaked appearance in S2 but lose their cloaks and reveal their bodies in S3
+    appearances, they're distinct." "For the portrait sheet, use S3 for all except the purple/black masked monks seem to be
+    mixed up, either purple is fine for purple as is either black fine for black." "Group 3 sprites - it appears many of
+    these are slightly different animations and should be retained individually ... The Sailor/Key was odd though, as the
+    sailor appears as a key in S2. Then from about 140 onwards they appear to be often distinct sprites that aren't the
+    same. Better be safe than sorry ... let's not take risks there." "Narrowed widows should be shrunk towards the centre"
+    So (the user's "Sheet 1" = models_group3_02, "Sheet 2" = models_group3_03):
+    - S3's models: Imperial Mage, Master Mage, Thief, Aspinia Mage, Dark Mage, Queen Worm, Fiale, Blue Dragon (S1 and S2),
+      Hydra (S2), Taros, Succubus (S2), Sniper (S2), Mega Loader (S2), Zephyrus, Kraken Arm and Leg (the PD's).
+    - Kept distinct: Braff (his S1 look = his first-promotion form, S3's = his second; S2's kept too until said otherwise);
+      the Rainblood (S2 cloaked, S3 uncloaked: Bishop, Queen, King, Pawn, Knight, Rook); Scissor Crab split into two
+      monsters: S3's X8PC904 = "Brute" (S3 battle 5's boss), S2's X8PC851 = "Scissor Crab". Rogan (models sheet 04) not
+      mentioned: kept.
+    - Portraits (group 3): S3's for all except the masked monks, whose purple/black pairing is mixed up: each keeps its own.
+    - Sprites (group 3): all kept as each scenario has them (different animations, distinct sprites; the Sailor shown as a
+      Key in S2 noted).
+    - Widescreen C: the narrowed 2D shrunk towards the centre.
+    - The pairing used for the sheets was wrong in places (monks, Sailor/Key, Scissor Crab/Brute, White Knight): the build
+      uses explicit per-item lists from these decisions, not the automatic pairing.
   - Widescreen: "The Widescreen, B is acceptable but if C can be done this would be ideal." So: C (3D wider, 2D drawn narrower)
     if feasible, B (2D stretched) as the fallback.
 - **26 Nov 2026, round 38** (verbatim in `answers_38.md`):
