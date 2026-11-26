@@ -6206,9 +6206,11 @@ within the original's own timing spread. The tool, its rule and the per-file res
   by L and by every cutscene's begin, `x022_begin`): while it is not 0, `x022_wait` returns at once and the say functions
   (exports 18, 24, 25, 26, 27) only count the message (FADE[5], 0x06023B04) and set the speaker; portraits are not
   preloaded. Walks, animation waits, script waits, camera waits and 1ST's fades still take their frames. The phase-2 cuts
-  use it with a positive value (the message to stop at); x022.c (BANK_SYNC only) then also puts a walking actor at its
-  end at once (position = target, velocity 0, then X005's move-to, which drops a target within 1.0) and returns from the
-  animation waits (exports 37, 38).
+  use it with a positive value (the message to stop at); in BANK_SYNC builds X005's move-to (export 4) then puts the
+  object at the point at once (velocity 0, targets dropped, as its within-1.0 case), its turn-toward and face-each-other
+  (exports 18, 17) set the facing at once, and X022's turn-to (export 44) and animation waits (exports 37, 38) return
+  at once. Script waits (X005 export 28) and camera rotations still take their frames. 1ST's `s1st_fade_142A8` (the
+  generals' blackout) fades to 0x0602196A's colour, a dark tint, not black: the room shows dimly through the ticking.
 - **A scene's first event at once:** a type-2 region word set by the scene's slot 5 (its set-up, which `x008_field`
   calls after clearing the regions) makes the field skip the arrival (its `s1st_fade_in(115, 30)` and the place names:
   they run only with every region word 0) and run that cell's event in its first loop (`x008_region2`: kind 2, key bits
