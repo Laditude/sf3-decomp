@@ -46,27 +46,55 @@ def _sig_file():
     return os.path.join(app_paths.DATA_DIR, FOLDER, 'disc_sha1.json')
 
 
+def _stat(t):
+    """(size, modified time) an image's hash is kept by; an installed disc folder: the sum of its files' sizes and a
+    number made of every file's name, size and time (the folder has no one file to stat)"""
+    if not os.path.isdir(t):
+        st = os.stat(t)
+        return st.st_size, int(st.st_mtime)
+    size, h = 0, hashlib.sha1()
+    for root, dirs, files in os.walk(t):
+        dirs.sort()
+        for n in sorted(files):
+            st = os.stat(os.path.join(root, n))
+            size += st.st_size
+            h.update(f'{os.path.relpath(os.path.join(root, n), t)}|{st.st_size}|{st.st_mtime_ns}|'.encode())
+    return size, int(h.hexdigest()[:12], 16)
+
+
+def _folder_sha1(t):
+    """an installed disc folder's identity: the content SHA-1 (SF3PC's installer's, tools/disc/iso.py content_sha1: the
+    system area and every file of the root directory), the same for any image of the disc"""
+    sys.path.insert(0, os.path.join(app_paths.REPO, 'tools', 'disc'))
+    import iso
+    return iso.content_sha1(iso.Iso(t))
+
+
 def disc_sha1(path):
-    """SHA-1 of an image's first track (the .bin of a .cue's first FILE), kept by size and modified time"""
+    """SHA-1 of an image's first track (the .bin of a .cue's first FILE), kept by size and modified time. An installed
+    disc folder (SF3PC): its content SHA-1 (_folder_sha1), kept by its files' sizes and times"""
     sys.path.insert(0, os.path.join(app_paths.REPO, 'tools', 'text'))
     import x5lib
     t = os.path.abspath(x5lib.track1(path))
-    st = os.stat(t)
+    size, mtime = _stat(t)
     try: store = json.load(open(_sig_file(), encoding='utf-8'))
     except (OSError, ValueError): store = {}
     k = os.path.normcase(t)
     e = store.get(k)
-    if e and e['size'] == st.st_size and e['mtime'] == int(st.st_mtime): return e['sha1']
-    h = hashlib.sha1()
-    with open(t, 'rb') as f:
-        for blk in iter(lambda: f.read(1 << 24), b''): h.update(blk)
-    store[k] = dict(size=st.st_size, mtime=int(st.st_mtime), sha1=h.hexdigest())
+    if e and e['size'] == size and e['mtime'] == mtime: return e['sha1']
+    if os.path.isdir(t): sha = _folder_sha1(t)
+    else:
+        h = hashlib.sha1()
+        with open(t, 'rb') as f:
+            for blk in iter(lambda: f.read(1 << 24), b''): h.update(blk)
+        sha = h.hexdigest()
+    store[k] = dict(size=size, mtime=mtime, sha1=sha)
     try:
         os.makedirs(os.path.dirname(_sig_file()), exist_ok=True)
         json.dump(store, open(_sig_file(), 'w', encoding='utf-8'), indent=0)
     except OSError:
         pass
-    return h.hexdigest()
+    return sha
 
 
 def _cached_sha1(path):
@@ -74,11 +102,11 @@ def _cached_sha1(path):
     sys.path.insert(0, os.path.join(app_paths.REPO, 'tools', 'text'))
     import x5lib
     try:
-        t = os.path.abspath(x5lib.track1(path)); st = os.stat(t)
+        t = os.path.abspath(x5lib.track1(path)); size, mtime = _stat(t)
         e = json.load(open(_sig_file(), encoding='utf-8')).get(os.path.normcase(t))
     except (OSError, ValueError):
         return None
-    return e['sha1'] if e and e['size'] == st.st_size and e['mtime'] == int(st.st_mtime) else None
+    return e['sha1'] if e and e['size'] == size and e['mtime'] == mtime else None
 
 
 _TOOLS = {}

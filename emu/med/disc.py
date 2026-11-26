@@ -3,6 +3,8 @@ import struct
 IMG = '/home/claude/sf3/userdisc/GS-9203_V1.001.bin'
 class Disc:
     def __init__(self, path=IMG):
+        import os
+        if os.path.isdir(path): raise ValueError(f'{path}: an installed disc folder; this reads a disc image')
         self.f = open(path, 'rb')
         pvd = self.sector(16)
         root = pvd[156:156 + 34]

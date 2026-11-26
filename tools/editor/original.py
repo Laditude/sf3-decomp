@@ -309,6 +309,8 @@ def put_map(pj, key, edits):
 
 def image_sectors(disc):
     """the player's image's sectors (Track 1 and the audio, 2352 bytes each)"""
+    if os.path.isdir(x5lib.DISCS[disc]):
+        raise ValueError(f'{x5lib.DISCS[disc]}: an installed disc folder has no image size; this needs the disc image')
     return os.path.getsize(x5lib.DISCS[disc]) // 2352
 
 
