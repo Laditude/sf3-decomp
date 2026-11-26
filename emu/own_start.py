@@ -14,7 +14,12 @@ state broke its debug scene select (alldrive.patch_start); booting the image its
    40, confirm tapped, the field menu cancelled) where a probe request is taken within 3 frames.
 -> OUT_DIR/start.state (and start.json: the state it came from, the frame). The force is the new game's after battle 301
 (not dbg_0's), and the entry is a request from the field (SYNTHETIC, as standalone_battle.py's S1 entry), not the debug
-scene select. Exit status 0 when start.state was written."""
+scene select. Exit status 0 when start.state was written.
+
+The all-in-one (26 Nov 2026): story_run.py chooses the scenario in its Campaign select (--campsel auto, the image's build
+record); before that its confirm tap took Scenario 1, so this never reached battle 301 there (space-1). --scenario s1|s2
+(26 Nov 2026): the same for S1 or S2 (story_run --standalone: a Standalone image, or the all-in-one's bank after the list),
+the field after that scenario's first battle in its bank (a request then names a row of the bank's table)."""
 import os, re, sys, json, glob, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -23,16 +28,18 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('cue'); ap.add_argument('out')
     ap.add_argument('--frames', type=int, default=34000); ap.add_argument('--cart', default='4mb', choices=('4mb', 'none'))
+    ap.add_argument('--scenario', default='s3', choices=('s1', 's2', 's3'))
     a = ap.parse_args()
     out = os.path.abspath(a.out); os.makedirs(out, exist_ok=True)
     run = os.path.join(out, 'run')
-    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'story_run.py'), os.path.splitext(os.path.abspath(a.cue))[0], 's3', run,
-                        '--frames', str(a.frames), '--vanilla', '--states', '--cart', a.cart, '--msg-shots', '0'],
+    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'story_run.py'), os.path.splitext(os.path.abspath(a.cue))[0], a.scenario, run,
+                        '--frames', str(a.frames), '--vanilla' if a.scenario == 's3' else '--standalone', '--states', '--cart', a.cart,
+                        '--msg-shots', '0'],
                        capture_output=True, text=True, errors='replace')
     open(os.path.join(out, 'story.out'), 'w', encoding='utf-8').write(r.stdout + r.stderr)
     # the states after the first battle's scene, not in a battle: <step>_<scene>_<entry>.state, the steps' battle ids
-    # in story_s3.md
-    md = os.path.join(run, 'story_s3.md')
+    # in story_<scenario>.md
+    md = os.path.join(run, f'story_{a.scenario}.md')
     if r.returncode or not os.path.isfile(md): sys.exit('story run failed: ' + ((r.stdout + r.stderr).strip().splitlines() or [''])[-1][:200])
     steps = re.findall(r'^\| (\d+) \| (\d+) \| (\d+) \| (\d+) \| [^|]* \| ([^|]*) \|', open(md, encoding='utf-8').read(), re.M)
     first_b = next((int(n) for n, fr, sc, en, b in steps if b.strip()), None)
