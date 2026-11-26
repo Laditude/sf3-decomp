@@ -36,6 +36,10 @@ def main():
         r = refused(decomp_image.check_file_size, track1, 'sound.env', p)
         assert (r is None) == ok, (delta, r)
     assert 'no such file' in refused(decomp_image.check_file_size, track1, 'NOPE.BIN', p)
+    # decomp_image.check_film (26 Nov 2026): a film of the disc passes (any size), another file or a missing film is refused
+    assert refused(decomp_image.check_film, track1, 'f33op.cpk') is None
+    assert 'not a film' in refused(decomp_image.check_film, track1, 'SOUND.ENV')
+    assert 'no such file' in refused(decomp_image.check_film, track1, 'NOPE.CPK')
     # hybrid.options: a name given twice with different values is refused (review 2, 17); the same value twice is one flag
     assert 'twice' in refused(hybrid.options, None, ['FIX_STAT_CAP', 'FIX_STAT_CAP=0'])
     assert 'twice' in refused(hybrid.options, None, ['COLOUR_BLIND_PALETTE=1', 'COLOUR_BLIND_PALETTE=2'])
