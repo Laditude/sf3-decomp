@@ -450,7 +450,10 @@ ORIG(0x0605F0B8) s32 btl309_slot16(void)
     return 0;
 }
 
-/* the unit's move toward cell k of the table: ctx -1, -1 when it stands there, else its range and the path to it */
+/* the unit's move toward cell k of the table: ctx -1, -1 when it stands there, else its range and the path to it
+ * (export 28 with all six of x012_path_to's arguments, the maps the fifth and sixth on the stack as the original
+ * pushes them at 0x06060834 and the three other calls; 26 Nov 2026: the C passed four and x012_cost_at read the
+ * caller's stack words as the cost map, SF3PC's P5 story run, request 17) */
 #define GO_TO_CELL(cells, k)                                                                                        \
     do {                                                                                                            \
         u8 *r_ = REC(unit);                                                                                         \
@@ -460,7 +463,7 @@ ORIG(0x0605F0B8) s32 btl309_slot16(void)
             return 1;                                                                                               \
         }                                                                                                           \
         x012_unit_move_range(unit, cost, attr);                                                                     \
-        x012_unit_path_to(unit, cells[(k) * 2], cells[(k) * 2 + 1], ctx);                              \
+        x012_unit_path_to(unit, cells[(k) * 2], cells[(k) * 2 + 1], ctx, cost, attr);                              \
         return 1;                                                                                                   \
     } while (0)
 

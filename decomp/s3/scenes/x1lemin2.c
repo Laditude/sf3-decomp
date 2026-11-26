@@ -34,7 +34,7 @@ ORIG(0x0605E1E4) void f_0605E1E4(void)
   x022_face_load(0x123);
   x022_portrait_open_face(0x123,0x2a,0x34,1,0x880);
   s1st_load_wait();
-  x033_new_game();
+  x027_blacksmith(0xA0B);
   x002_cutscene_end();
   return;
 }

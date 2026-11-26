@@ -1068,33 +1068,27 @@ ORIG(0x06060958) void f_06060958(int param_1)
   return;
 }
 
+/* the ice particles' task (added by f_0605E9B0 with Yasha, removed when the cutscene moves on): 80 frames in 100 an
+ * ice particle at x = r3 % 128 + 0x43C, y = -(r2 % 70), z = r1 % 128 + 0x27C (r1, r2, r3 the three s1st_rand16()
+ * results in that order; C's truncating %). The original divides through SHC's shift helpers 0x06020DFE (7 shar's)
+ * and 0x06020E00 (6), which shift r4 in place and leave r0 holding the random number; Ghidra's draft took the
+ * helper's r4 for the remainder and computed (q + r * -0x80) etc.: particles 30,000 units off that never despawned,
+ * X005's 80 objects filled and f_06060B98's loop (until it has made 31) never ended (26 Nov 2026, SF3PC's P5 story
+ * run, the hang in scene 147.5) */
 ORIG(0x060609F4) void f_060609F4(void)
 {
   int iVar1;
   int iVar2;
   int iVar3;
-  uint uVar4;
-  int iVar5;
-  int iVar6;
-  
+
   iVar1 = s1st_rand_n(100);
   if (iVar1 < 0x50) {
     iVar1 = s1st_rand16();
-    if (iVar1 < 0) {
-      iVar1 = iVar1 + 0x7f;
-    }
-    iVar2 = ((s32)(iVar1) >> 7);
+    iVar2 = s1st_rand16();
     iVar3 = s1st_rand16();
-    iVar6 = (int)((ulonglong)((longlong)iVar3 * 0xea0ea0eb) >> 0x20);
-    uVar4 = ((s32)(iVar6) >> 6);
-    iVar3 = s1st_rand16();
-    if (iVar3 < 0) {
-      iVar3 = iVar3 + 0x7f;
-    }
-    iVar5 = ((s32)(iVar3) >> 7);
-    iVar1 = x005_obj_create(0x1191,(iVar5 + iVar3 * -0x80 + 0x43c) * 0x10000,
-                            ((iVar6 + (uint)((uVar4 & 0x80000000) != 0)) * 0x46 - uVar4) * 0x10000,
-                            (iVar2 + iVar1 * -0x80 + 0x27c) * 0x10000);
+    iVar1 = x005_obj_create(0x1191,(iVar3 % 0x80 + 0x43c) * 0x10000,
+                            -(iVar2 % 0x46) * 0x10000,
+                            (iVar1 % 0x80 + 0x27c) * 0x10000);
     if (iVar1 != 0) {
       *(undefined4 *)(iVar1 + 0x1c) = 0x1000;
       *(undefined4 *)(iVar1 + 0x20) = 0x1000;
