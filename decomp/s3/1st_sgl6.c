@@ -167,6 +167,13 @@ ORIG(0x06013374) void sgl_gour_draw(u32 *obj, const s32 *light)
 {
     sgl_cmd_queue_obj(obj);
     if (obj[5]) {
+#if WIDE_3D_ON
+        s32 l[3];                           /* OPT_WIDESCREEN_3D: the light made through the 3/4 camera, scaled back */
+        l[0] = (s32)(((long long)light[0] * WIDE_LIGHT_X) >> 16);
+        l[1] = light[1];
+        l[2] = light[2];
+        light = l;
+#endif
         SGL_PUSH_MATRIX();
         sgl_matrix_transpose();
         sgl_gour_dir(light, SGLG->light);

@@ -6,6 +6,8 @@
 #ifndef ST1_SGL_H
 #define ST1_SGL_H
 
+#include "widescreen.h"     /* OPT_WIDESCREEN_3D: the camera's x (sgl_look_at) and the lights (sgl_cmd_origin, sgl_gour_draw) */
+
 /* GBR points at SGL's work area: 0x060FFC00 for the master CPU in most states, but not always (0x060FFE1C, a
  * second area, in battle 301 from frame 339), so the C reads the register itself: GCC's __builtin_thread_pointer()
  * is GBR on the SH (plain C, no asm), and GCC folds the macros below into @(d,gbr) moves where the offset fits */
