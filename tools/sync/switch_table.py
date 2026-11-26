@@ -153,8 +153,13 @@ REPLAN_ANCHORS = [
          why='West Saraband (43): the guard encounter (cell 2, while flag 0x432 is clear) ends after Medion\'s 0x85B and '
              'Synbios\'s 0x85C with Dantares\'s "Let\'s hurry back to the command center" (flag 0x432 set); the scene end '
              'nearest is its exit 1 into battle B1 (row 6, while flag 0x431 is clear)',
-         phase2='the perspective moves to Medion inside the conversation (after 0x85B / 0x85C, the report\'s options); '
-                'phase 1 plays S1\'s conversation whole and S2 then plays its own version whole (48\'s first visit)'),
+         cut=dict(name='S1_MEETING', next=0x991, first=0x9DF, set=[0x432],
+                  out='S1 43 (X1SARA3 cell 2) after Medion\'s 0x85B (C message 0x990): flag 0x432, then the move 43 -> 6.1',
+                  into='S2 48 (X1SAR_W): the meeting (cell 10\'s event, at once) run unseen to Synbios\'s reply 0x945 (C '
+                       '0x9DF), shown from there'),
+         phase2='built (26 Nov 2026, the user\'s choice (c), DECISIONS round 36): Synbios\'s side to Medion\'s 0x85B "...I '
+                'think we have much in common...", Medion\'s side (S2\'s version) from Synbios\'s reply 0x945 "Yes, we should '
+                'return to our headquarters as well..." to Medion leaving'),
     dict(key='Campbell: I am not comfortable with social formalities', out='S2', move=(49, 50), line=0x8FD, lines_scene=48,
          entry=16, unchecked='scene 49 shares X1SAR_W\'s code and rows with 48; its warp section (the file\'s warp table: '
                              'scene 49, exit 16 -> 50.16) is not in the workbook',
@@ -169,14 +174,29 @@ REPLAN_ANCHORS = [
     dict(key='Synbios exits Saraband Bridge', out='S1', move=(54, 8),
          why='the Docking Pier\'s exit 2 to Balsamo East Plains, battle B3 (row 8); CAMPAIGN.md D'),
     dict(key='Garzel and Franz leave', out='S2', move=(56, 49), line=0x906,
-         also=('both bosses are killed', 'Medion leaves Imperial headquarters building'),
-         why='the Imperial HQ (56): the generals\' conversation (on entering, while flag 0x801 is clear) to Fiderit\'s '
-             '"Please go now, Prince Medion" (0x93B), then exit 1 to Saraband West District (49.12): the replan\'s three '
-             'hand-overs there as one switch (S2\'s 56 whole, then S1\'s battle B3, its post-battle scene and Balsamo)',
-         phase2='56 cut at the fade after Arrawnt\'s 0x906 "...victory awaits!" (s1st_fade_142A8, sound 0x279, 180 frames) '
-                'to S1\'s battle B3; when B3 is won (both leaders down: S1 8 -> 73.1) back to 56 from Mageron\'s 0x907 to '
-                'its end; then Medion leaving the building (56 -> 49.12) to S1\'s 73'),
+         why='the Imperial HQ (56): the generals\' conversation (on entering, while flag 0x801 is clear) cut at the blackout '
+             'after Arrawnt\'s 0x906 "Now that the Imperial force is on the move, victory awaits!" (s1st_fade_142A8): the '
+             'move its end makes (exit 1 to Saraband West District, 49.12), made there',
+         cut=dict(name='S2_GENERALS', next=0x9A1, first=0x9A1, clear=[0x801, 0x875],
+                  out='S2 56 (X1S2SRM1) at the blackout after Arrawnt\'s 0x906 (C 0x9A0): the move 56 -> 49.12, flags 0x801 / '
+                      '0x875 left for the conversation\'s end',
+                  into='S2 56 again (switch "both bosses are killed"): the conversation run unseen to that blackout, shown '
+                       'from there (the ticking 0x279, 180 frames, the generals re-posed, Mageron\'s 0x907, C 0x9A1)'),
+         phase2='built (26 Nov 2026): the replan\'s cut; S2 resumes at the blackout, so the ticking (time passing) plays on '
+                'its return'),
+    dict(key='both bosses are killed', out='S1', move=(8, 73), into_at=(56, 1),
+         why='battle B3 (row 8, Balsamo East Plains) won: when the boss and unit 0x87 are both down X1BTL103\'s after-action '
+             'hook (0x0605F1D8) drops every monster, the battle ends (X007: no counting monster stands), its blackout, then '
+             'exit 1 to the post-battle scene (73.1) (the user, round 36: "after the blackout following the death of the '
+             'second boss"); S2 goes back into the Imperial HQ (56.1) for the conversation\'s rest'),
+    dict(key='Medion leaves Imperial headquarters building', out='S2', move=(56, 49),
+         why='the Imperial HQ (56) after the conversation (Fiderit\'s 0x93B "Please go now, Prince Medion", flag 0x801): exit 1 '
+             'to Saraband West District (49.12)'),
 ]
+# phase 2's line cuts the scene C knows (decomp/include/sync_cuts.h: SYNC_CUT_<name> = the switch's done index; a cut no
+# switch of the table makes gets 255, which banks.h's bank_cut_out never arms)
+CUTS = ('S1_MEETING', 'S2_GENERALS')
+CUTS_H = os.path.join(ROOT, 'decomp', 'include', 'sync_cuts.h')
 CHRONO_OPENING = [
     dict(key='Synbios enters Imperial district', out='S1', move=(41, 43),
          why='Central Saraband\'s exit 2 to West Saraband, the Imperial district (43.1); CAMPAIGN.md B'),
@@ -378,10 +398,11 @@ def build(rows, replan=None):
         entry, ev = check(a, blocks)
         sw = dict(seq=len(out), out=a['out'], frm=a['move'][0], to=a['move'][1], entry=entry, key=a['key'], why=a['why'],
                   evidence=ev, phase2=a.get('phase2'), phase3=a.get('phase3'), q=a.get('q'), handover=why_from,
-                  steps=list(steps_since), notes=list(pending_notes),
+                  cut=a.get('cut'), into_at=a.get('into_at'), steps=list(steps_since), notes=list(pending_notes),
+                  join=[int(j) for j in joins_since if str(j).isdigit()],
                   battles=[b for d, b in battles_since if d == a['out'] and (d, b) not in OFF_WAY])
         out.append(sw)
-        steps_since.clear(); pending_notes.clear(); battles_since.clear()
+        steps_since.clear(); pending_notes.clear(); battles_since.clear(); joins_since.clear()
 
     # a battle step's battle: the first Battle row of its scenario after the step (the sheet puts it right after)
     step_battle, last_step = {}, None
@@ -391,7 +412,7 @@ def build(rows, replan=None):
         elif x['type'] == 'Battle' and last_step is not None and re.search(r': B\d+', last_step['text']) \
                 and x['disc'] == 'S' + re.match(r'Scenario (\d)', last_step['text']).group(1):
             step_battle.setdefault(last_step['r'], x['scene']); last_step = None
-    steps_since, battles_since = [], []
+    steps_since, battles_since, joins_since = [], [], []
     live = None                                          # the scenario playing (the replan's folded steps)
     for x in order:
         if x['type'] == 'Note':
@@ -411,6 +432,7 @@ def build(rows, replan=None):
                 if pair in STEP_PAIRS: add(STEP_PAIRS[pair], why_from=f'(steps: {cur} {prev_step} then {disc} {name})')
             cur, prev_step = disc, name
             steps_since.append(label)
+            if x.get('join'): joins_since.append(x['join'])
             if x['r'] in step_battle: battles_since.append((disc, step_battle[x['r']]))
             elif x.get('battle'): battles_since.append((disc, x['battle']))
             continue
@@ -440,7 +462,10 @@ def build(rows, replan=None):
         if nxt is None:                                    # the last switch: the bank its stretch's steps name
             nxt = next(t.split()[0] for t in tail if not t.startswith(sw['out']))
         sw['into'] = nxt
-        if nxt in entered:
+        if sw.get('into_at') and nxt in entered:          # (phase 2) a set place: a cut scene's other half
+            sw['target'] = 'scene'
+            sw['at'] = tuple(sw['into_at'])
+        elif nxt in entered:
             sw['target'] = 'resume'
             sw['at'] = resume.get(nxt)
         else:
@@ -460,14 +485,24 @@ def write_json(t, path):
                         target=s['target'], at=list(s['at']) if s['at'] and s['at'][1] is not None else
                         ([s['at'][0], None] if s['at'] else None),
                         after=s['seq'] if s['seq'] else 0, battles=s['battles'],
-                        **{k: True for k in ('phase2', 'phase3') if s.get(k)}))
+                        **{k: True for k in ('phase2', 'phase3') if s.get(k)},
+                        **({'cut': dict(name=s['cut']['name'], next=f'0x{s["cut"]["next"]:03X}', first=f'0x{s["cut"]["first"]:03X}',
+                                        **{k: [f'0x{f:03X}' for f in s['cut'][k]] for k in ('set', 'clear') if s['cut'].get(k)})}
+                           if s.get('cut') else {}),
+                        **({'join_lvl': s['join']} if s.get('join') else {})))
     j = dict(format=1, about='The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 '
                              'and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono '
                              'screenplay; docs/SYNC_BATTLES.md "Phase 1"). Each switch: the move in bank_out (from -> to, '
                              '"any": any move out of from) that goes to bank_into instead, at its resume point or its first '
-                             'entry (target "new game", at its new game\'s scene and entry); after: the switch (seq + 1) '
-                             'that must have fired first; phase2 / phase3: a cut the later phases make inside that scene or '
-                             'battle',
+                             'entry (target "new game", at its new game\'s scene and entry), or (target "scene", phase 2) '
+                             'at that scene and entry; after: the switch (seq + 1) that must have fired first; phase2 / '
+                             'phase3: a cut the later phases make inside that scene or battle; cut (phase 2, built): the '
+                             'line cut the scene C makes (decomp/include/sync_cuts.h), next: the leaving scene\'s message '
+                             'counter at the switch (its first line not shown), first: the counter where the other half is '
+                             'shown from, set / clear: story flags the leaving bank holds then (its skipped tail\'s saved '
+                             'writes made, or its end\'s left for later); join_lvl: the replan\'s Join Lvl of the stretch\'s '
+                             'steps (the level a member who '
+                             'joins from then on joins at; data, nothing reads it yet)',
              start=dict(bank=BANK[t['start']], scenario=t['start'], scene=FIRST[t['start']][0], entry=FIRST[t['start']][1]),
              first=dict((s, dict(bank=BANK[s], scene=v[0], entry=v[1])) for s, v in FIRST.items()),
              shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws)
@@ -497,6 +532,8 @@ def write_md(t, path):
         at = s['at']
         if s['target'] == 'new game':
             tgt = f'its first entry: {s["into"]}\'s new game, scene {at[0]} entry {at[1]}'
+        elif s['target'] == 'scene':
+            tgt = f'{s["into"]} goes to scene {at[0]} entry {at[1]} (a line cut\'s other half, phase 2)'
         elif at[0] == ANY:
             left = [x for x in t['switches'] if x['seq'] < s['seq'] and x['out'] == s['into']][-1]
             tgt = f'{s["into"]} resumes where its move out of scene {left["frm"]} went'
@@ -510,6 +547,10 @@ def write_md(t, path):
         L.append(f'- Why here: {s["why"]}.')
         L.append(f'- Workbook: {"; ".join(s["evidence"])}.')
         if s.get('phase2'): L.append(f'- Phase 2: {s["phase2"]}.')
+        if s.get('cut'):
+            c = s['cut']
+            L.append(f'- **Line cut** `SYNC_CUT_{c["name"]}`: out: {c["out"]}; in: {c["into"]}.')
+        if s.get('join'): L.append(f'- Join Lvl of the stretch\'s steps: {", ".join(map(str, s["join"]))}.')
         if s.get('phase3'): L.append(f'- Phase 3: {s["phase3"]}.')
         if s.get('q'): L.append(f'- Question: {s["q"]}.')
         L.append('')
@@ -532,9 +573,27 @@ def write_md(t, path):
     open(path, 'w', encoding='utf-8', newline='\n').write('\n'.join(L))
 
 
+def write_cuts(t, path):
+    """decomp/include/sync_cuts.h: each phase-2 line cut's switch (its done index) for the scene C (banks.h bank_cut_out)"""
+    by = {s['cut']['name']: s for s in t['switches'] if s.get('cut')}
+    bad = sorted(set(by) - set(CUTS))
+    if bad: sys.exit(f'switch_table: cuts {bad} are not in CUTS (the scene C knows none such)')
+    L = ['/* Generated by tools/sync/switch_table.py from data/sync/phase1_switches.json: do not edit. The Synchronology\'s',
+         ' * phase-2 line cuts (docs/SYNC_BATTLES.md "Phase 2"): each cut\'s switch, its done index (the table\'s seq), for',
+         ' * the scene C\'s banks.h bank_cut_out / bank_cut_in; 255: no switch of the table makes it (never armed) */',
+         '#ifndef SYNC_CUTS_H', '#define SYNC_CUTS_H']
+    for n in CUTS:
+        s = by.get(n)
+        L.append(f'#define SYNC_CUT_{n:<16} {s["seq"] if s else 255:3d}' +
+                 (f'   /* switch {s["seq"] + 1}: {s["out"]} {s["frm"]} -> {s["to"]}, into {s["into"]} */' if s else '   /* not in the table */'))
+    L += ['#endif', '']
+    open(path, 'w', encoding='utf-8', newline='\n').write('\n'.join(L))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--book', default=BOOK); ap.add_argument('--json', default=JSON); ap.add_argument('--md', default=LISTING)
+    ap.add_argument('--cuts', default=CUTS_H, help='the line cuts\' header for the scene C (not with --chrono-opening)')
     ap.add_argument('--replan', default=REPLAN_TSV, help='the opening\'s replan (TSV)')
     ap.add_argument('--chrono-opening', action='store_true', help='the chrono sheet\'s own opening (the table of 23-25 Nov)')
     a = ap.parse_args()
@@ -545,6 +604,7 @@ def main():
         t['banners'] = [x['banner'] for x in rp if x['type'] == 'Note' and x.get('banner')]
     write_json(t, a.json)
     write_md(t, a.md)
+    if not a.chrono_opening: write_cuts(t, a.cuts)
     print(f'{len(t["switches"])} switches, {len(t["shared"])} shared flags; first bank {t["start"]}; {a.json}; {a.md}')
 
 

@@ -336,6 +336,44 @@ s32 bank_force_list();
 #else
 #define BANK_ACTIVE         0
 #endif
+/* (26 Nov 2026) the Synchronology's phase 2, line cuts (docs/SYNC_BATTLES.md "Phase 2"): a switch after a given line of
+ * one scene, the other scenario's scene entered in the middle. The scene C holds both halves (no layer code: the layer's
+ * switch is the move's, as in phase 1):
+ * - the leaving scene, after its last line: bank_cut_out(k) is 1 when switch k (its done index, sync_cuts.h, from the
+ *   table) is the next one of the cut (the Synchronology's mode, switch k - 1 fired, k not yet), and marks the cut's
+ *   other half due (the campaign block's `cut` = k + 1: saved with the game, so a save made between the halves keeps
+ *   it); the scene then writes what its skipped tail would have saved and makes the switch's move (bank_cut_move: the
+ *   scene and entry, mode 999 in the leader's region word 1, as the scenes' own scripted changes do);
+ * - the entering scene: bank_cut_in(k) (1 once, the mark cleared) at its cutscene's start, which then runs from its
+ *   start with X022's skip flag holding the message it resumes at and the display off (bank_ff_start: x022.c ends it at
+ *   that message, or the scene at its own point with bank_ff_end); bank_cut_due(k) tests the mark without clearing it.
+ * 0 (no code) in every build without BANK_SYNC */
+#if BANK_SYNC && OPT_SCENARIO_BANKS && !defined(BANKS_SELF)
+#include "sync_cuts.h"
+#define BANK_CAMP8(o)       (*(volatile u8 *)(BANKSYM_bank_campaign + (o)))
+#define BANK_CUT_MARK       BANK_CAMP8(__builtin_offsetof(BankCampaign, cut))
+#define BANK_DONE_BYTE(k)   BANK_CAMP8(__builtin_offsetof(BankCampaign, done) + ((k) >> 3))
+#define BANK_DONE_BIT(k)    (BANK_DONE_BYTE(k) & (1 << ((k) & 7)))
+/* switch k next: k - 1 fired, k not (one read when both bits share a byte: the scene files' room is tight) */
+#define BANK_CUT_NEXT(k)    ((k) < 1 ? !BANK_DONE_BIT(k) : ((k) - 1) >> 3 == (k) >> 3 \
+                             ? (BANK_DONE_BYTE(k) & (3 << (((k) - 1) & 7))) == 1 << (((k) - 1) & 7) \
+                             : BANK_DONE_BIT((k) - 1) && !BANK_DONE_BIT(k))
+#define bank_cut_out(k)     ((k) < BANK_TRANSITIONS && BANK_CAMP8(2) == BANK_MODE_CUT && BANK_CUT_NEXT(k) \
+                             && (BANK_CUT_MARK = (k) + 1))
+#define bank_cut_due(k)     ((k) < BANK_TRANSITIONS && BANK_CUT_MARK == (k) + 1)
+#define bank_cut_in(k)      (bank_cut_due(k) && !(BANK_CUT_MARK = 0))
+#else
+#define bank_cut_out(k)     0
+#define bank_cut_due(k)     0
+#define bank_cut_in(k)      0
+#endif
+#define BANK_SKIP_MSG       (*(volatile s32 *)0x06023AF8)           /* X022's skip flag (FADE[2]) */
+#define bank_cut_move(s, e) (*(volatile s16 *)(MEM32(0x0602A054) + 0x10) = (s), *(volatile s16 *)(MEM32(0x0602A054) + 0x12) = (e), \
+                             ((volatile u32 *)MEM32(0x0602A06C))[1] = 999)
+/* the scene's exit n from its set-up (slot 5): x008_field returns region word 1 at once, as the exit */
+#define bank_cut_exit(n)    (((volatile u32 *)MEM32(0x0602A06C))[1] = (n))
+#define bank_ff_start(m)    (BANK_SKIP_MSG = (m), ((void (*)(void))FN1ST(0x0600E6F2))())   /* SGL: the display off */
+#define bank_ff_end()       (BANK_SKIP_MSG = 0, ((void (*)(void))FN1ST(0x0600E6E8))())     /* the display on */
 #if OPT_SCENARIO_BANKS && !defined(BANKS_SELF)
 #define bank_s1_x008_stat_pair          BANK_FN(bank_s1_x008_stat_pair)
 #define bank_s1_x008_tex_free           BANK_FN(bank_s1_x008_tex_free)
@@ -425,8 +463,11 @@ typedef struct {
 #if OPT_BANK_BATTLES
     u8 owner[BANK_SLOTS];                   /* slot s holds bank owner[s] - 1's tables (0: free) */
     u8 slot[BANK_SLOTS][BANK_SLOT_BYTES];   /* an inactive bank's game-state bytes, flags 0x380-0xFFF and rounds */
+    u8 cut;                                 /* (BANK_SYNC) a line cut's other half due: its switch's done + 1, 0 none
+                                             * (a padding byte before: the layout and size unchanged) */
 #else
-    u8 pad[2];
+    u8 cut;                                 /* (BANK_SYNC) as above (was the first pad byte) */
+    u8 pad[1];
     u8 story[BANK_COUNT][BANK_STORY_BYTES]; /* each bank's flags 0x400-0xFFF while inactive */
 #endif
     BankStore store[BANK_STORES];

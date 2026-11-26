@@ -72,6 +72,27 @@
 #define FACE_CACHE          (FADE + 6)             /* the two faces kept loaded (-1 none), newest first */
 #define x003_msg_size       CALLF(0x06036968, void, (s32, s32 *, s32 *))   /* export 30: a message's width, height */
 
+/* (26 Nov 2026) the Synchronology's phase 2 (banks.h bank_ff_start; docs/SYNC_BATTLES.md "Phase 2"): a cutscene entered
+ * in the middle runs from its start with the skip flag holding the message it resumes at (above 0: the debug skip's -1
+ * is left as it was) and the display off. While it runs so, a walk puts the actor at its end at once and animations
+ * are not waited for, so the skipped part's places come about in a few frames; at that message the skip ends: the
+ * display on, the colours back from a fade-out (s1st_fade_in does nothing when they are not faded out). Only with
+ * BANK_SYNC (the all-in-one with the Synchronology): every other build compiles as before */
+#ifndef BANK_SYNC
+#define BANK_SYNC           0
+#endif
+#define FF_ON               (BANK_SYNC && FADE[2] > 0)
+#define sgl_display_on      CALLF(FN1ST(0x0600E6E8), void, (void))         /* SGL: the TV mode image's display bit */
+#define s1st_fade_back      CALLF(FN1ST(0x06014260), void, (u32, s32))    /* a fade back to normal (mode, frames) */
+static inline __attribute__((always_inline)) void x022_ff_check(void)
+{
+    if (FF_ON && FADE[2] == FADE[5]) {
+        FADE[2] = 0;
+        sgl_display_on();
+        s1st_fade_back(FADE[0], FADE[1]);
+    }
+}
+
 
 /* a speaker's place on the screen: the object's point less its radius, through the camera, from the middle (160, 120)
  * on; (160, 144) without one */
@@ -452,6 +473,10 @@ ORIG(0x060706A8) void x022_end(void)
     for (i = 0; i <= 0xFFF; i++)
         MEM8(0x060B9000 + i) = 0xFF;
     x003_style_reset();
+    if (FF_ON) {                                /* (a cut's skip that never met its message: the display back on) */
+        FADE[2] = 0;
+        sgl_display_on();
+    }
 }
 
 /* export 3: a file loaded where its own entry says */
@@ -747,6 +772,7 @@ ORIG(0x06070E54) void x022_say_keep(s32 who, s32 pflags)
     s32 a = who & 0xFFF, side = who & 0xF000, sx, sy, x, y, px, py;
     u8 *o = x008_actor(a);
     MEM32(SPEAKER) = a;
+    x022_ff_check();
     if (!FADE[2]) {
         x022_say_point(o, &sx, &sy);
         x022_say_place(sx, sy, o != 0, side, &x, &y, &px, &py);
@@ -776,6 +802,7 @@ ORIG(0x06071060) void x022_say_face_keep(s32 who, s32 pflags, s32 face)
     s32 a = who & 0xFFF, side = who & 0xF000, sx, sy, x, y, px, py;
     u8 *o = x008_actor(a);
     MEM32(SPEAKER) = a;
+    x022_ff_check();
     if (!FADE[2]) {
         x022_say_point(o, &sx, &sy);
         x022_say_place(sx, sy, o != 0, side, &x, &y, &px, &py);
@@ -805,6 +832,7 @@ ORIG(0x06071270) void x022_say_at(s32 face, s32 pflags, s32 dx, s32 dy)
 ORIG(0x06071290) void x022_say_at_keep(s32 face, s32 pflags, s32 dx, s32 dy)
 {
     s32 x, y, px, py;
+    x022_ff_check();
     if (!FADE[2]) {
         dx += 160;
         dy += 120;
@@ -915,6 +943,12 @@ ORIG(0x060715B8) void x022_actor_walk_to(s32 a, s32 x, s32 z)
     u8 *o = x008_actor(a);
     if (o) {
         o[99] = 0;
+        if (FF_ON) {                                    /* (a cutscene run to its middle: the actor there at once) */
+            MEM32(o + 12) = x;
+            MEM32(o + 20) = z;
+            MEM32(o + 40) = 0;
+            MEM32(o + 48) = 0;
+        }
         x005_obj_move_to(o, x, MEM32(o + 16), z);
     }
 }
@@ -962,7 +996,7 @@ ORIG(0x06071680) void x022_actor_wait_anim(s32 a)
 {
     u8 *o = x008_actor(a), *s;
     s32 b, i;
-    if (!o || o[92] != 1)
+    if (!o || o[92] != 1 || FF_ON)
         return;
     s = (u8 *)MEM32(o + 88);
     if (!MEM32(s + 36))
@@ -980,7 +1014,7 @@ ORIG(0x060716E0) void x022_actor_wait_anim_id(s32 a, s32 anim)
 {
     u8 *o = x008_actor(a), *s;
     s32 b, i;
-    if (!o || o[92] != 1)
+    if (!o || o[92] != 1 || FF_ON)
         return;
     s = (u8 *)MEM32(o + 88);
     if (!MEM32(s + 36))

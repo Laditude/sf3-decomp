@@ -6199,3 +6199,25 @@ within the original's own timing spread. The tool, its rule and the per-file res
   `bcf`) in all 10 runs. Predicted values seen: TVMD 0x8111, GBR+128 352 x 240, W0 / W1 ends 702, user clip 0..351,
   local origin 176, clear sprite -176 .. 351 x 239, RBG0 Px / Cx 176, every shaded line + 32 half pixels; (b)'s camera x
   row 0.825 of the original's (state 22: -5,300 against -6,424).
+
+## The Synchronology's line cuts: X022's skip, the field's first event, a battle's two bosses (code + Beetle, 26 Nov 2026; `SYNC_BATTLES.md` "Phase 2")
+
+- **X022's skip flag** (FADE[2], 0x06023AF8; set to -1 by the debug task 0x06070504 while R is held in debug mode, 0
+  by L and by every cutscene's begin, `x022_begin`): while it is not 0, `x022_wait` returns at once and the say functions
+  (exports 18, 24, 25, 26, 27) only count the message (FADE[5], 0x06023B04) and set the speaker; portraits are not
+  preloaded. Walks, animation waits, script waits, camera waits and 1ST's fades still take their frames. The phase-2 cuts
+  use it with a positive value (the message to stop at); x022.c (BANK_SYNC only) then also puts a walking actor at its
+  end at once (position = target, velocity 0, then X005's move-to, which drops a target within 1.0) and returns from the
+  animation waits (exports 37, 38).
+- **A scene's first event at once:** a type-2 region word set by the scene's slot 5 (its set-up, which `x008_field`
+  calls after clearing the regions) makes the field skip the arrival (its `s1st_fade_in(115, 30)` and the place names:
+  they run only with every region word 0) and run that cell's event in its first loop (`x008_region2`: kind 2, key bits
+  0x000 run always). Region word 1 set by slot 5 ends the field at once with that value (999: the game state's scene and
+  entry). X1SAR_W's cell 10 event is {0x0002, 0x000A, cond -1, 0x06060B24}; X1S2SRM1's slot 5 is `f_0605EA00`.
+- **S1's meeting** is X1SARA3 `f_0605E17C` (cell 2's event entry {0x0002, 0x0002, -1, 0x0605E17C} at 0x06060BB0; the
+  25 Nov note's 0x0605F14C was a slip).
+- **S1's battle B3 (battle 3, row 8, X1BTL103) has two leaders**: `f_0605F1D8`, run after every action, drops every
+  monster 0x80-0xBB to HP 0 once `x012_find_boss`'s unit and unit 0x87 are both down (0x87 heads the group 0x87-0x8D,
+  its list at 0x06061474, which `f_0605F30C` brings in); X007's turn loop then finds no counting monster: won, slot 9,
+  flag 0x380 + 3, the battle's end and exit 1 to 73.1 (the post-battle scene). So "the blackout following the death of the
+  second boss" is the battle's end: the move 8 -> 73.

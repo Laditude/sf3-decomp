@@ -96,6 +96,9 @@ ORIG(0x0605E180) void f_0605E180(void)
   iVar2 = x002_flag_test(0x800);
   if (iVar2 == 0) {
     x002_cutscene_begin();
+    /* (BANK_SYNC, the Synchronology's phase 2: docs/SYNC_BATTLES.md "Phase 2") after S1's cut (X1SARA3, after Medion's
+     * 0x85B) the meeting runs unseen to Synbios's reply 0x945 (C message 0x9DF), then plays from there */
+    if (bank_cut_in(SYNC_CUT_S1_MEETING)) bank_ff_start(0x9df);
     (*(volatile u32 *)0x06023B04) = 0x9b9;
     x022_say(0x4c,0x80);
     iVar2 = x022_camera_obj();
@@ -1491,6 +1494,9 @@ ORIG(0x06060B48) undefined4 f_06060B48(void)
     *(undefined1 *)(iVar1 + 0x5c) = 0;
     iVar1 = x022_actor_get(3);
     *(undefined1 *)(iVar1 + 0x5c) = 0;
+    /* (BANK_SYNC, phase 2) entered by S1's cut: the meeting (cell 10's event, f_06060B24) at once; with a region word
+     * set x008_field skips the arrival's fade-in, so the screen stays black into it */
+    if (bank_cut_due(SYNC_CUT_S1_MEETING)) ((volatile u32 *)(*(volatile u32 *)0x0602A06C))[0] = 10;
   }
   else {
     x022_cutscene_start(0x6063cd4);
