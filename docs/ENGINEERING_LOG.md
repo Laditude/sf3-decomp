@@ -930,3 +930,21 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **Fixes toward the original change the packed S3 scene files, not the modules**: the fit check's ident (modules
   switches off) is unaffected; the S3 scene files X1SINKO, X1BTL309, X1BTL328, the 7 smiths' and the 14 HQ files'
   builds differ from main's, which is the point.
+
+## 26 Nov 2026, widescreen 352 phase 1 (branch widescreen-352-p1)
+
+- **One valued switch, `OPT_WIDESCREEN_352`** (0 / 1 (a) / 2 (b)), not a second switch beside B's: the user chose both
+  352 variants as options beside B and C (DECISIONS 26 Nov). (b) is B's camera path with other constants, so
+  widescreen.h makes `WIDE_X` / `WIDE_LIGHT_X` depend on the value, and with 352 on the switch decides `WIDE_3D_ON` (only
+  2) and `WIDE_2D_ON` (never). That keeps the widescreen item's own `switches: [WIDESCREEN_3D]` and its "windows"
+  setting valid in any mix: the build is one of B, C, (a), (b), never a 352 frame with C's narrowed 2D or B's 3/4 in
+  (a). The constants are expressions of `OPT()` (`WIDE_W`, `WIDE_X1`, `WIDE_CX`, `WIDE_DX`, `WIDE_SPAN_MAX`,
+  `WIDE_FB_ROW`, `WIDE_FB_PAGE`, `WIDE_MODE`) that fold to the original's literals when off, so the call sites need no
+  `if`; under PLATFORM_PC `WIDE_352` is 0 (SF3PC renders wide itself). Switches off, B and C: the objects of 1st.c,
+  x003.c, x006.c, x014.c, x044.c, block 17 and the four scenes are byte-identical to main's (sh2eb-elf-gcc, the
+  hybrid's flags; Work/tmp/wide352p1/test/ident.py).
+- **Testing**: the study's harness (Work/reports/widescreen_352_2026-11-26/tools/w352.py: the state patched to 352 the
+  way SGL and `s1st_display_init` set it at boot) with the branch's compiled functions in cartridge RAM
+  (Work/tmp/wide352p1/test/w352p.py) against the study's mock-up variants: the whole of VDP1's VRAM and frame buffers,
+  VDP2's VRAM and colour RAM and SGL's register image compared, not pictures. The boot path itself (mode 5, the window
+  calls, W0) only runs in an image (the images' runs, below).
