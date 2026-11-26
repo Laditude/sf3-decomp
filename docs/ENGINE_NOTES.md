@@ -5894,3 +5894,41 @@ within the original's own timing spread. The tool, its rule and the per-file res
   (800 and the level-direction rules uncover the ground at the bottom); full cover needs a window larger than X006's 64
   places. Polygons (SGL's count GBR+116, the queue's cap 1,500): highest with B 1,388 (X1BTL318; the original 1,113 in
   the same run), a run's maximum up by a median of 92; with the 768 window 1,388 and 1,354 (X1BTL308, 1,323 with 704).
+
+## Widescreen C phase 1: X003's windows narrowed (code + Beetle, 26 Nov 2026; `OPT_WIDESCREEN_2D`)
+
+- **Every window part, character and image is placed by `x003_task` (0x060379D8)**: per window a matrix (0x06015676, a
+  push of the identity; translate (-160, -120); the window's translate +12/+14, scale +16, turn +20; translate by minus
+  half its size), per element a push, its own translate +8/+10 and scale +12, and the four corners through
+  `sgl_transform_point` (0x06009BCC) into the element's VDP1 command (+16, corners at +28..+42 of the element = the
+  command's +12..+26). Types: 1 a character (corners -5..10 by -6..7 at its scale), 2 an image (portraits, item and spell
+  icons, the field menu's icons; half sizes from the command's size word), 16-19 the edges, 20-23 the corners
+  (`x003_sprite_corners` 0x060377EC); 3 is queued as it stands. The corners are VDP1's coordinates (the local origin is
+  the screen's centre) and the slave writes them to VDP1 as they are: in 15 real-play states every element's command was
+  found in VDP1's table with the same vertices. An element of a window that didn't move keeps flag 0x8000 and is only
+  queued again, so a change to the placement shows only on elements made after it (a switch set at build time is
+  fine; installed into a running state, the elements must be marked to be made again: +46 &= 0x7FFF).
+- **SGL's translate rounds down at each step**: `m[3] += (m[0] * x) >> 16` (1ST 0x060055BC), the translation in whole
+  units. X003 works in whole pixels, so with the identity every step is exact; with a 3/4 column (`sgl_matrix_scale`
+  before the -160, the study's one call) each translate drops its fraction: in state 11 none of the 80 elements landed
+  on round(x * 3/4), up to 3 pixels left, and differently for each part (a character's corners, the window's edges and
+  corners went through different steps). So C rounds the finished corners instead: x = (3x + 2) >> 2.
+- **The shading behind the windows** (`x003_task2` 0x06039F7C, the VDP2 line window 0x0603B6F0 -> 0x25E57C00, 240 lines x
+  {start, end} in half pixels, clamped 0..640): each kind-0 window's corners projected in screen pixels (the identity,
+  no -160), turned windows by their four corners. C maps those x as 40 + round(x * 3/4) (= 160 + round((x - 160) * 3/4),
+  the same pixel as the frames), then the original's doubling and clamps.
+- **The cursors are not elements**: `x003_cursors` (0x0603A9B0, called at the end of `x003_task`) draws the box
+  (`x003_box` 0x0603A5AC: raw commands, x = window left + the cursor's offset - 160) and the 3D hand (`x003_hand`
+  0x0603A4B4: its own identity, translate ((x - 160) << 16, ...)) from the window's +8..+14 in original pixels. With
+  WIDESCREEN_2D alone they stay where the original puts them, beside the narrowed window (state 12, the shop: the box
+  around a name sticks out left of its list).
+- **Text at 3/4**: a glyph is a 16 x 16 4-bit texture (`x003_glyph` 0x06038CA8 from the 1-bit rows, strokes 1 pixel) drawn
+  as a distorted sprite; VDP1 samples with no filtering, so at 3/4 one texel column in four is not drawn. Thin vertical
+  strokes vanish at some positions: in state 12 "2080" reads as "2060", "300" as "399", "Potion" as "Pction"; the HUD's
+  name and level likewise (Work/reports/widescreen_c_2026-11-26/widescreen_c_text_closeup.png). Icons and portraits
+  lose a column in four the same way (coarser, still readable).
+- **What goes through X003** (the user's S3 states and a boot of the original disc, every element of every open window,
+  987 in 15 frames): the dialogue windows and X017's portraits, the shop's windows (list, price, gold, equipment), YES/NO,
+  the field menu (its four icons are type 2 images), the battle map's unit and land-effect windows and item menu, the
+  combat HUD windows and the spell-name banner, the start's load-record menu (the wizard's scene). Only types 1, 2 and
+  16-23 occurred.

@@ -781,3 +781,27 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **Emulator tests outside the queue (26 Nov, widescreen-b):** with two 7-slot builds running the runner's CPU target
   held every 1-slot job back for hours; the 1-core Beetle tests ran directly at Windows' idle priority (they take only
   spare cycles), the jobs dropped from the queue with that note. The fit check, the image and the story run stayed queued.
+
+## 26 Nov 2026, widescreen C phase 1 (branch widescreen-c1)
+
+- **26 Nov 2026, widescreen C phase 1 (`OPT_WIDESCREEN_2D`; catalog widescreen, setting "windows").** X003's windows,
+  their text, images and the HUD windows are narrowed by rounding each corner `x003_task` has just made (x = (3x + 2) >> 2,
+  types 1, 2, 16-23) and the windows' projected corners in `x003_task2` (40 + round(x * 3/4)), not by the study's one
+  `sgl_matrix_scale(3/4)` on X003's matrix: SGL's translate rounds down at every step, which put parts up to 3 pixels off
+  and apart (ENGINE_NOTES "Widescreen C phase 1"). Cost with the switch: x003_task +68 bytes, x003_task2 +48.
+- **Switch code as an expression where an `if` moved the switch-off code**: `if (WIDE_2D_ON) ...` after x003_task's
+  chain of element types changed GCC's block order in the switch-off build (same size, other bytes), as did an inline
+  function in the `if`. `(void)(WIDE_2D_ON && x003_wide_corners(cmd, t));` (an always_inline function returning 0) is
+  folded away as the code is read, and the switch-off object is byte-identical to main's. Still `OPT()`, so SF3PC's
+  runtime flag works the same; x003_task2's two sites are plain `if`s (identical).
+- **The builder ties the two switches**: WIDESCREEN_2D is the widescreen item's setting "windows" (`setting_switches`:
+  original 0, narrowed 1), and the item always carries WIDESCREEN_3D, so the 2D switch is never built without the 3D.
+  The C doesn't refuse 2D alone (a test build may want it). The setting's default is "original" (B as it was) until the
+  user decides whether B stays selectable beside C and which is the default (reported, not chosen).
+- **Testing X003's tasks in real-play states** (Work/tmp/widec1/test/wc1test.py, wc1cmp.py; copies in
+  Work/reports/widescreen_c_2026-11-26/tools): the two tasks compiled with the switch 0 and 1, linked in cartridge RAM
+  with their calls left to the module's originals (widescreen-b's wtest.blob, follow=False), the task starts jumped
+  there, B's 1ST/X014/X006 C added for the full C picture. Since the switch is installed into a running game, every run
+  (the original's included) marks the open windows' elements to be made again (+46 &= 0x7FFF) and the spans rebuilt
+  (*0x0603C860 = 1). Checks: each element's command against its address in the switch-off run (x exact, y equal), the
+  same command in VDP1's table, the span table, and VDP1's other commands unchanged.
