@@ -13,7 +13,7 @@ a recipe (data/weapon_models/recipes.json; docs/WEAPON_MODELS.md "Recipes"). A r
              commands: hits, freezes, sounds); a definition the model lacks is added; loaded-on-demand ones share
              the chunk (x8view.fix_loadable pairs the records again)
   distance   {"Attack close": 20}: a definition's distance set
-  status     ready / draft / blocked, with notes (what the recipe can't do yet)
+  status     complete (the owner confirmed it) / ready / draft / blocked, with notes (what the recipe can't do yet)
 
     python weaponanim.py OUT [--names Marky,Rock] [--film] [--tiers 1]     # packs per character and stage
 The weapon part's geometry lies in the mount's frame (the grip at the origin, the blade along -z), so a weapon from

@@ -140,7 +140,8 @@ A character's model for a weapon is kept as a **recipe** (`data/weapon_models/re
 a pack or a build needs it, never as model bytes: `python tools/randomizer/weaponanim.py OUT [--names] [--tiers]`
 writes a pack per character and stage (`OUT/<name>_<stage>/<name>`, the model in weapon slot 1) and `report.json`.
 The first eleven are the owner's list of 26 Nov 2026 (each recipe holds the owner's note as `spec`, then `status`
-ready / draft / blocked and `notes`). A recipe:
+complete (the owner confirmed it) / ready / draft / blocked and `notes`). On 26 Nov the owner confirmed Marky,
+Campbell, Robby and Uryudo complete; the others need more work (low priority, modelling questions in chat). A recipe:
 
 - **base**: `{"own": slot}`, the character's own sub-model of that slot (skeleton, animations, specials), or `{"rig":
   key, "gear": [parts]}`, its body fitted onto another model (the fitting above). A monster has no weapon part list:
