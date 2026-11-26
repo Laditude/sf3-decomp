@@ -2564,7 +2564,10 @@ the per-item lists (ids, slots, names; the bytes come from the player's discs), 
 - **Names** (`NAMES`, message 0x648 + id where the bank has the old name): S3's text banks (the root's X5 files, as
   replacements) 0x0B White Knight -> Royal Guard, 0xCC Scissor Crab -> Brute; S1's banks 0x0B White Knight -> Royal Guard, 0x69
   White Knight -> White Lord (S3's and S2's translations already call 0x69 White Lord, S2's 0x0B and 0x83 Royal Guard). Each
-  bank is encoded again and laid out tight (x5lib.compact), never longer. A Japanese bank keeps its names (reported).
+  bank is encoded again (a new Huffman tree) and laid out tight (x5lib.compact). Shorter names can still give a few bytes
+  more: S1's banks may then grow within the directory table's place, as Leaders Speak's (`item_text.place_limit`; on the
+  26 Nov image S1's `_ST02B2.BIN` 37,592 -> 37,608 bytes after the item text step, the largest bank 0xB38C of 0xB400); S3's
+  never longer (`text_room` counts the base disc's sizes before they are replaced). A Japanese bank keeps its names (reported).
 - **Not needed:** the Kraken Arm and Leg: S2's X8PC865 / X8PC866 are the PD's X8PC773 / X8PC774 byte for byte; the PD swapped
   the two names (S2's Arm is the PD's Leg, the same monster: FIX_KRAKEN_SLOW's S2 0xA5 and PD 0x49), so the review's
   name pairing compared Arm with Leg. S2's Scissor Crab (0x97) is drawn with S3's X8PC851, the same file as S2's.
