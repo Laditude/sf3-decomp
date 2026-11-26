@@ -3692,14 +3692,16 @@ ORIG(0x06017308) s32 s1st_17308(s32 n)
 #include "1st_sound.c"
 
 /* the CD access library (0x060192CC), the file system (0x06019808, five parts) and the system library (0x06021190),
- * in their own files (10 Nov 2026); the compiler's helpers (0x06020D3C-0x0602118F) and the interrupt stubs
- * (0x06021364-0x0602147F) are hand-written with conventions C can't keep: left as they are */
+ * in their own files (10 Nov 2026); the compiler's helpers (0x06020C6C, 0x06020D3C-0x0602111B) stay the original's
+ * code on the Saturn, conventions SHC's code relies on (1st_rt.c: their C for PLATFORM_PC, 26 Nov 2026), and so do the
+ * interrupt stubs (0x06021364-0x0602147F) */
 #include "1st_cd.c"
 #include "1st_fs1.c"
 #include "1st_fs2.c"
 #include "1st_fs3.c"
 #include "1st_fs4.c"
 #include "1st_fs5.c"
+#include "1st_rt.c"
 #include "1st_sys.c"
 
 /* the graphics library (SGL, 0x06004000-0x0601000F, mostly hand-written) and 1ST's other hand-written pieces, in
