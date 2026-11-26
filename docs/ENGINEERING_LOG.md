@@ -681,3 +681,22 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **Emulator tests outside the queue (26 Nov, widescreen-b):** with two 7-slot builds running the runner's CPU target
   held every 1-slot job back for hours; the 1-core Beetle tests ran directly at Windows' idle priority (they take only
   spare cycles), the jobs dropped from the queue with that note. The fit check, the image and the story run stayed queued.
+
+## 26 Nov 2026: P13, the disc layout step (branch p13-layout)
+
+- `tools/disc/layout.py` + `build_disc.py --layout` (banks_build, decomp_image, the builder's S3 recipe pass it): every extent gets
+  a role and the track is re-ordered (S1/S2 Standalone: pre, tail, core, scenes, core2, S3; all-in-one: pre, S3, S2, S1,
+  core2, core, tail; no S1/S2 files: the base order). Sectors move by XOR with a code from 24 header-bit basis codes
+  (EDC/ECC are linear), 9 us a sector. SCENARIO_BANKS 16.7 has the measured numbers.
+- Proof: from-disc and `copies` S2 Standalone built through the queue (p13_s2_copies / p13_s2_disc2): Track 2 identical, same
+  1,509 names; 1,425 files byte-identical, the 83 `_2T02BB..` scene files and 1ST.BIN (its file table) differ because the
+  `copies` run read a Work/port/S2 that other work had changed meanwhile (the 25 Nov c2 `copies` image has those 83 files
+  equal to this from-disc image; its only other differences are 10 files with code changes since: 1ST, X003, X039 ...).
+  The all-in-one `copies` build was refused by the O80 stale-cache gate (Work/port/S1bank newer than the branch's tools): not
+  repeated, the from-disc all-in-one built, booted and ran. Boot checks (scene 43 after 1,050-1,080 frames, no cartridge) pass on
+  S2 copies, S2 from-disc and the all-in-one.
+- Queue: the first four proof jobs died at once (exit 0xC0000142, right after the desktop crash) and were re-added; the
+  reservation fix (f267ae11) did get p13_s2_copies to start, but the next 7-slot builds queued ahead of the re-added jobs took
+  another 6 hours. The sync_run script needs an all-in-one with the Synchronology; the template 'definitive' has none, so its
+  loadtime was a story run of the plain all-in-one (S1's chapter 1).
+
