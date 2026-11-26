@@ -445,6 +445,16 @@ def enter(h, blob, row, fdata):
     return None
 
 
+def turn_of_state(h):
+    """the loaded state's leftover turn: [unit id, index, 'player' | 'monster' | 'none'] (O113: a stall in a room without a battle
+    clock follows this, so the sweep report compares rows only when the on and off runs started alike)"""
+    gs = h.r32(GS_PTR)
+    if not 0x06000000 <= gs < 0x06100000: return [None, None, 'none']
+    ids = struct.unpack('>128H', h.read(gs + 0x2C, 256)); idx = h.r16(gs + 0x2A)
+    u = ids[idx] if idx < 128 else None
+    return [u, idx, 'none' if u is None or u == 0xFFFF else 'player' if u <= 0x3C else 'monster']
+
+
 def run_row(h, blob, outdir, tag, row, name, fdata, frames, seed, crash, head14, x013_head, spells, L, buf, maxrec, pads, log):
     t0 = time.time()
     loaded = enter(h, blob, row, fdata)
@@ -453,6 +463,7 @@ def run_row(h, blob, outdir, tag, row, name, fdata, frames, seed, crash, head14,
         return dict(row=row, name=name, tag=tag, error='scene file never loaded', frames_run=0)
     crash = crash_handlers.handler_ranges(h.read)          # this image's own handlers, from its vector table (not a fixed range)
     R = Run(h, outdir, tag, row, name, frames, seed, crash, head14, None, x013_head)
+    start_turn = turn_of_state(h)
     R.spells = spells; R.shift = seed; R.mscaled = set(); R.scale_frame = -999; R.crashed = False; R.turn = None
     log('crash handlers (vector table): ' + ' '.join(f'{x:08X}-{y:08X}' for x, y in crash))
     L.retro_sf3trace_set(64); L.retro_sf3trace_writelog_window(SLACK_LO, SLACK_HI)
@@ -480,7 +491,12 @@ def run_row(h, blob, outdir, tag, row, name, fdata, frames, seed, crash, head14,
                     q = h.read(CHARS + REC * tid, REC)
                     cond = (q[0x96] == 0 and q[0x97] in (0, 7) and struct.unpack('>H', q[0x82:0x84])[0] > 0 and q[0x99]
                             and not (q[0x9E] or q[0x9F] or q[0xA2] or q[0xA4] or q[0xA8]))
-                R.tapping = (not cond) or R.in_c
+                # (26 Nov 2026, O113) a turn index left over from the previous battle can point at a player unit while the room
+                # never runs a battle clock (the developer rooms, e.g. S3 row 130): the game frame stays put, so no tapping meant
+                # no input for the whole probe. No clock for 300 frames: keep tapping; the probe goes on and, if the clock
+                # never starts, ends at its 1,800-frame limit with the result 'no battle clock' (the rows that tick keep
+                # their old path: static is 0 there, as the 150-frame check below already needs)
+                R.tapping = (not cond) or R.in_c or R.static >= 300
                 if cond and not R.in_c and R.static == 0:
                     ps['seen'] = ps.get('seen', 0) + 1
                 else: ps['seen'] = 0
@@ -489,7 +505,8 @@ def run_row(h, blob, outdir, tag, row, name, fdata, frames, seed, crash, head14,
                     R.shot(f'probe{probes_done + 1}_ready'); R.save(f'probe{probes_done + 1}_ready')
                 elif R.f - ps['t0'] > 1800:
                     R.ai = True; R.tapping = True; R.probing = False; probe_state = None; probes_done += 1; next_probe = R.f + 900
-                    R.probes.append(dict(frame=R.f, result='no player turn waiting for input in 1800 frames'))
+                    R.probes.append(dict(frame=R.f, result='no battle clock (the game frame never moved: no turn system in this room)' if R.static >= 300
+                                         else 'no player turn waiting for input in 1800 frames'))
             elif ps['phase'] == 'settle' and R.f - ps['t1'] >= 20:
                 for i in range(60):                                  # every player unit on the field: no statuses, MP, damage spells
                     a = CHARS + REC * i
@@ -572,7 +589,7 @@ def run_row(h, blob, outdir, tag, row, name, fdata, frames, seed, crash, head14,
                no_progress_events=[e for e in R.ev if e['kind'] == 'no_progress'][:6], max_no_progress=R.max_nop, max_static_game_frame=R.max_static,
                max_logic_unchanged=R.max_same, left=R.left, end=end, cd_queue_stall=cdq, odd={k: v for k, v in R.odd.items()},
                slack_violations=R.agg['viol'], slack_violation_count=R.agg['nviol'], mrd_owner_writes=R.agg['mrd'],
-               mrd_bitmap_samples=R.mrd_active, probe_successes=successes, probe_attempts=attempts, writelog_overflow=R.agg['overflow'], probes=R.probes, pc_false_positive_samples=R.pc_hits[:5],
+               start_turn=start_turn, mrd_bitmap_samples=R.mrd_active, probe_successes=successes, probe_attempts=attempts, writelog_overflow=R.agg['overflow'], probes=R.probes, pc_false_positive_samples=R.pc_hits[:5],
                thaws_seen=R.thaws, freezes_seen=R.freezes, units_ai=len(R.given), seconds=round(time.time() - t0))
     return res
 
