@@ -6377,3 +6377,28 @@ From the battle preparation study (`Work/runs/agents/2026-11-26_battleprep_study
 - **Battles entered straight from a battle** (the warp tables, `Work/data/*/warps.csv`; the battle set stays loaded):
   S1 105 from 104, 110 from 109, 114 from 113, 119 from 118, 129 from 128; S2 215 from 214, 220 from 219 and the
   ruins' floors (230, 237); S3 the Ruins of the Wise's floors (331-339); the PD's P01-P10 chain.
+
+## X006's walls word on the PD's Mode Select map: the original reads the BIOS (code + Beetle, 26 Nov 2026; SF3PC request 25)
+
+- **The walls set-up** at the end of `x006_map_init` (0x06044040; the original's instructions 0x06044354-0x06044376, the
+  same in S3's and the PD's X006): t = the word 12 bytes before the scenery (`BLOCKS - 12`; BLOCKS = 0x0029210C, the map
+  file's +0x210C, when header byte 0 lacks bit 1 or has bit 7, else 0x060A000C, chunk 0xA0's copy). t = 0xDEADADD0: no
+  walls (0x06048710 = 0). Any other t is taken as a pointer, with no check: 0x06048710 = *t (the points),
+  0x06048714 = *(t + 4) (the walls), 0x06048718 = *(BLOCKS - 8) (the cells' lists). Their only reader is export 7
+  (`x006_walls`, 0x06043EB0: 0x06048710 when that word is not 0, else 0), used by X008's `x008_wall_hit` (export 14)
+  and `x008_walk` (the leader's step).
+- **OPPREM.MPD and MOVSEL.MPD** (the PD's Mode Select X1OPPREM, row 27, and its Movie Select X1MOVSEL) have header byte 0
+  = 0x09 and t = **0x00010000** at file +0x2100, followed by zeros (no walls, but not the 0xDEADADD0 mark). So the
+  original reads the BIOS ROM's longs at 0x00010000 and 0x00010004 into 0x06048710 / 0x06048714, and 0x06048718 = 0.
+  Measured on the original PD disc in Beetle (fresh internal memory; `Work/tmp/pcreq25/pd_walls.py`): map init at frame
+  1,196 of power-on, 0x00292100 = 0x00010000, 0x06048710 = 0x3629200B, 0x06048714 = 0x287828D4, 0x06048718 = 0, the
+  JP BIOS v1.01's bytes (sega_101.bin +0x10000; a US BIOS, mpr-17933, has 0x2037337E, 0x2047202D there). Our PD
+  Standalone (pcreq21's image) gives the same, the same decompress calls in the same order (sources 0x002A12F0 ...
+  0x0029F000, the height map to 0x060B2000 last). Nothing walks in those scenes, so the words are never read; on a machine
+  that answers 0 there, `x006_walls` returns 0 instead of 0x06048710, which changes nothing while no leader steps.
+- Every other map whose walls word lies in the file (S3 52, S2 73, S1 59, the PD 9 more; `Work/tmp/pcreq25/mpd_walls_scan.py`
+  on the four original discs) has 0xDEADADD0 or a pointer into the map; the maps that keep it in chunk 0xA0 (S3 46,
+  S2 46, S1 50, the PD 4) were not scanned.
+- Note for headless PD runs: the host's backup memory under the original PD's image name (`Toolchain/libretro/saves`)
+  has too little room left from earlier runs, so the original stops in Mode Select at its message that saving needs 381
+  free (no map loaded) until confirm; give such runs a fresh saves folder.
