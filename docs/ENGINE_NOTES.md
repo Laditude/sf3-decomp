@@ -6143,3 +6143,37 @@ within the original's own timing spread. The tool, its rule and the per-file res
   are the original's instructions in C. On a Saturn ramp 0x00020021 would make 1ST's `mov.w @(r0,r10),r0` (0x060132E4)
   misaligned, a CPU address error (Beetle's `MemRead` raises PEX_CPUADDR) and 1ST's ADDRESS ERROR stop, so either the
   item never gets both bits there or the original stops as well.
+
+## Widescreen 352, phase 1: the mode in the C (code + Beetle, 26 Nov 2026; `OPT_WIDESCREEN_352`)
+
+- **One valued switch**: 0 off, 1 (a) the 352 x 240 mode with the 3D at the original scale (its centre at 176), 2 (b) the
+  same with the camera's x at 0.825 (B's `sgl_look_at` path with WIDE_X 0xD333, lights 0x1781F = 1 / 0.825^2). Everything
+  that still said 320 is made from `WIDE_W` (decomp/include/widescreen.h): `s1st_hw_init` 0x06010758 passes SGL mode
+  `WIDE_MODE` (5) to `fs_system_reinit`; the six window sites call `sgl_window_set(0, 8, 0x15F, 0xE7, .., 0xB0, 120)` and
+  `sgl_window_b(0, 8, 0x15F, 0xE7)`; `s1st_display_init` writes W0's end 702 into SGL's register image (0x060FFD84: the
+  copy SGL makes of its table 0x0600D650 holds 638 whatever the mode, and nothing in the C calls `sgl_window_a`
+  0x0600CCB8); `x003_task2` 0x06039F7C adds 16 to the windows' projected screen x (axis-aligned: pt[0], pt[3]; turned:
+  each line's xl and xr) and clamps at 704 half pixels (+8 bytes: 0x494 -> 0x49C); `s1st_fb_copy` 0x06011740 /
+  `s1st_fb_copy_start` 0x06011878 keep the store at x 352-511 (0x25C802C0 + row * 0x400 + column, rows of 0x140 bytes,
+  pages of 0x14000; X007's 0xC000 + 0x18000 then lies in rows 153-255 of page 0xFB00 and 0-204 of 0xFB01, clear of the
+  page word at row 241, x 4). The 352 copy is a separate loop in front of the original's (0xA0 bytes against 0x158;
+  `off / 0x140` is GCC's multiply and `___ashiftrt_r4_7`, the same libgcc path the original's `off / 6` takes).
+- **With 352 on, it decides the other two switches**: `WIDE_3D_ON` = (352 ? 352 == 2 : WIDESCREEN_3D), `WIDE_2D_ON` = 0
+  (the 2D is re-centred, not narrowed), and `x003_wide_corners` is not compiled (`#if OPT_WIDESCREEN_2D &&
+  !OPT_WIDESCREEN_352`). So the objects with 352 = 1 equal those with 352 = 1 + WIDESCREEN_3D (1st.c, x003.c, x006.c,
+  x014.c, x044.c, block 17, the four scenes), and 352 = 2 equals 352 = 2 + 3D + 2D: any mix the widescreen item can
+  give is one of B, C, (a), (b).
+- **PD's picture viewer** (x1illust `f_0605E9E0`) switches SGL's mode itself (`f_0605E152`: TVMD's low byte and RBG0's
+  centre from SGL's tables; it returns 0 and changes nothing when the new mode's bit 2, the clock, differs from the
+  current one). In the 352 game 0x18 (640 x 448 interlaced) would be refused, so it asks for 0x1C (704 x 448) and goes
+  back to 5. Its own 640 layout (window 0x27F / centre 0x140, NBG0's window 0x40-0x23F and the pan limits) is unchanged:
+  the picture sits 32 pixels left of the 704 frame's middle (not run; phase 2's scene sweep).
+- **Checked in the user's states** (22, 5, 15, 11, 12; Work/tmp/wide352p1/test/w352p.py: the state switched to 352 as
+  the study's harness does, the branch's compiled `s1st_fb_copy`, `s1st_fb_copy_start`, `x003_task`, `x003_task2` (and for
+  (b) `sgl_look_at`, `sgl_cmd_origin`, `sgl_gour_draw`, `x014_model_render`, `x006_view_window`) in cartridge RAM, the
+  parked battle modules moved to the new layout): after 10 frames VDP1's whole VRAM (commands, gouraud tables, textures),
+  both frame buffers, VDP2's VRAM and colour RAM, SGL's register image (but +4, TVSTAT, read-only), window block, screen
+  words, X003's span table and the clear sprite are identical to the study's mock-ups (a) and (b) re-centred (`acf`,
+  `bcf`) in all 10 runs. Predicted values seen: TVMD 0x8111, GBR+128 352 x 240, W0 / W1 ends 702, user clip 0..351,
+  local origin 176, clear sprite -176 .. 351 x 239, RBG0 Px / Cx 176, every shaded line + 32 half pixels; (b)'s camera x
+  row 0.825 of the original's (state 22: -5,300 against -6,424).
