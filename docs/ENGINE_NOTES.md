@@ -4485,6 +4485,15 @@ as it is.
   loaded group (e.g. 0x01/0x03, STAFF.SEQ) adds its SEQ (+ its TON when the tone bank differs) to the entry and the
   map's group back after the combat (all-in-one S2B1 with FIX_UNPROMOTED_MUSIC: +92 frames a combat). The exit reads
   ITEM_CG.DAT (48 sectors) every time.
+- **Re-reads at scene starts and combat exits (O85, 26 Nov 2026 p13d, CD-log read logs)**: ITEM_CG.DAT (to 0x002D0000) is
+  read again at every combat exit on retail S3 too (battle 301: 14 reads, one a combat exit, `l_s3ret`): the original's
+  own. The leader's sheet after the map at each scene start is the original's pattern too (retail S3: CBW07.CHP after
+  HNSNOP.MPD; S1 on the all-in-one: CBW00.CHP from sector 8, 43 sectors, after its map), and a scene's .CHR is read at
+  every entry of the scene. X017 is read once a scene start on retail; on the all-in-one a bank (re)load
+  (`bank_load_block`: `bank_swaps(0)` and `bank_directory` close every idle load slot, `slots_forget`) comes between the
+  old scene's last X017 read and the new scene's module set (X008 X013 X017 X021 X022), so X017 is read twice: needed
+  when the banks differ (X017 / _S1X017 / _S2X017 are other files), the same file twice when the bank is re-entered
+  (the all-in-one's story run, _S1X017 at frames 5,640 and 6,030, with the root and S1 directories and _BANK1 between).
 - **Unpromoted themes resident** (P12, code + states + Beetle, 25 Nov 2026; `decomp/s3/1st.c` UNPROM_*). Why only the
   all-in-one paid: the S1 / S2 Standalones don't have Unpromoted Audio (catalog `tp-sc3-unpromoted-music-fix` applies to S3:
   "not available for this template"), so their unpromoted characters play the table's promoted track (0x02 / 0x04), resident

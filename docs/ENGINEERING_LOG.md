@@ -3,6 +3,25 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **26 Nov 2026 (p13d): the all-in-one's disc order keeps S3's files in the base order (P13, O85, O98).**
+  - **Why**: the first all-in-one order put S1's and S2's data between S3's scene files and its modules, so S3's scenes on
+    the all-in-one got slower (Gabriel's room +1.5 s). The requirement (the coordinator, for the user: any slowdown is bad):
+    no transition slower than before the layout step. A Standalone (`ORDER_ONE`) is unchanged (its plan is the same).
+  - **How it was chosen**: a seek simulator on the CD-log read logs (`Work/tmp/p13d`: h.py, ev.py; Beetle's formula from
+    cdb.cpp, exact to 0.1 ms on every logged seek; build_disc.lay_out's extents reproduced for all 2,357 extents), each
+    candidate order against the 25 Nov images' per-transition seek times: the all-in-one's story run, its sync run and the S3
+    Standalone's run mapped onto it. Only orders that keep the base block contiguous (nothing between S3's files) pass; the
+    port's pieces and type blocks were then searched (layout.py's comment). The cost: S1/S2 scene starts on the all-in-one
+    keep about half of the first order's gain.
+  - **Measured without a rebuild**: `Work/tmp/p13d/relayout.py` re-lays a built image with the worktree's plan (the build's
+    own extents, every file read back, the directory sectors rebuilt) so the same content is compared; boot check and the
+    report's story run on it ran at idle priority (the queue starved 1-core jobs). The analyze2 window starts at the
+    luminance plateau before the fade, which moved by 19 frames with the faster boot (the scripted press waits longer on the
+    title): the fade-to-picture time is the number to compare (`Work/tmp/p13d/cmp_runs2.py`).
+  - **O98's cause**: the copies build sees the owner's Earth icon tile in Work/reference/user_art, the from-disc build did
+    not: fromdisc_proof passes it as SF3_EARTH_TILE (as the builder's setting does). The BANK_DIR_HIGH 1ST's relink scan reads
+    WORK/decomp_build/S3/scenes, another developer-Work input (left open in O98: a relink change).
+
 - **26 Nov 2026 (shared1): story runs, own start states and the battle sweep on the all-in-one.**
   - **Why the sweep couldn't start there.** The all-in-one opens its Campaign select in S3's Gabriel's room with the cursor
     on Scenario 1. `story_run.py`'s confirm taps took Scenario 1 whatever the scenario, so `own_start.py`'s S3 run went
