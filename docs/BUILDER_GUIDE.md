@@ -481,6 +481,11 @@ makers" section of its page.
 
 Features asked for, kept here until they're planned or built:
 
+- **Time-of-day tints** (26 Nov 2026, in chat, not now): "time tints, so normal/night/dusk/dawk, as there's a dusk tint on
+  S2B7 outside Anafect and night scenes, but I don't know how this is actually done. I don't want to waste resources on
+  it at the moment, battle tint is fine." A setting for the scenes' own time-of-day tints, separate from the options
+  page's Sky Tint (which stays the combat scene's battle tint). How the scenes tint is not yet studied.
+
 - **The first milestone, Definitive Edition** (11 Nov 2026): one disc with the Scenario 1, 2 and 3 campaigns, the
   Premium Disc's content, Synchronology (the heroes' stories in the order they happen), and whichever other
   patches and mods the builder offers. The item list is extended so every item of the four discs fits. *Pass 2: the
