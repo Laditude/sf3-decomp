@@ -22,8 +22,8 @@ commit. Newest first. Agents add an entry for any choice another developer would
   has one; names go through charmap.name_codes as the port's (port_scenes.SOURCES' names bank and map). (6) The step runs
   after the item text step, within `item_text.place_limit` (the directory table's place: 0xB400 when every bank fits it,
   as S1's do, else 0xB800), dropping its last fills and reporting each when a bank would pass it; with the switch off it
-  reads nothing. Switch LEADERS_SPEAK: options.h (no C tests it) and catalog.py BUILD_STEP_SWITCHES. On by default as
-  the other Quality of life items; `"default_off": true` in its manifest turns it off when the sheet's question is answered.
+  reads nothing. Switch LEADERS_SPEAK: options.h (no C tests it) and catalog.py BUILD_STEP_SWITCHES. On by default (round 36:
+  "On by default. None where the silence is meant.": only silences another version fills at the same place change).
   Also `item_text.py` NOSPACE (round 35: "No space everywhere."): no space before a value's sign in every description
   ("Atk +5" -> "Atk+5", "{0104} +10" -> "{0104}+10"), and its `check` lists the other items' widths: S3's 231 weapons and
   69 other items all within 300 px in modes 1 and 2.
