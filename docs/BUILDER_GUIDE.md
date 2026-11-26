@@ -566,6 +566,29 @@ Limits shown on the page: four weapons a character; a model at most 512 polygons
 character is attacked) and about 112 KB of textures. Humans go on humans and centaurs on centaurs; flying, round
 and robot characters aren't offered yet.
 
+## Compact films and No FMV (26 Nov 2026)
+
+The films are about 240 MiB of the all-in-one image (Scenario 3's ending 163 MiB, each opening 23-27 MiB). The user's
+decision (docs/DECISIONS.md round 35): "compact versions used only if no disc space. A 'No FMV' option can be ticked. These
+should be automated but overridable".
+
+- **Film disc space** (Films section, on by default in the templates with films): the disc the image has to fit, 80 minutes
+  (703 MiB, the default) or 74 minutes (650 MiB).
+- **Form** (a setting of each film that can be compacted: the three openings and the two endings; the Sega logos are under 1.5
+  MiB and stay as they are): **Automatic** (the default: the disc's own film, unless the image is over the disc chosen, when the
+  builder makes the largest Automatic films compact copies, largest first, until it fits, and says so in the plan), **Original**
+  (never changed) or **Compact** (always). To leave one film out, untick it.
+- **No FMV** (an item of its own in Films, off by default): no film is placed and none plays. The plan says so; the logo and
+  opening points go straight on, and Scenario 3's ending shows its credits over black.
+- A compact film is made from your own disc's film when the build runs (nothing ships): the same file layout, frame times,
+  sound and picture size, re-encoded with larger blocks and more unchanged blocks, so it is smaller and a little softer
+  (about 30 dB against the original; the sound is copied untouched). The copy is kept in the work folder (`films_compact`) and
+  reused while the film and the encoder are the same. It needs the Python package numpy (a build without it stops with a
+  message naming it). Sizes: the plan's disc line is an estimate (docs/DISC_BUDGET.md); the build's report lists each film
+  and what it came to.
+- Developers: `python tools/video/cinepak.py compact IN.CPK OUT.CPK` (numpy, not under -I); `python tools/video/cinepak.py
+  png FILM.CPK N out.png` decodes frame N. `emu/film_play_test.py` is the Beetle check (the screen against the film's frames).
+
 ## Known limits
 
 - Unused areas the original discs left in (developer test rooms, unfinished maps) stay on the disc as they are.

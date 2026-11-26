@@ -28,6 +28,7 @@
   "target": "none",
   "includes": [],
   "defaults": [
+    "film-space",
     "film-opening-s2",
     "film-logo-s3"
   ],

@@ -19,5 +19,23 @@
     "type": "project"
   },
   "x-decided": "20 Nov 2026 (the user, round 17): \"1a - we will need to have the FMVs as their own section underneath Bugfixes in the builder, all optional (or invalid if a single disc is linked and the FMV doesn't belong to that disc), with the opening randomly choosing from any opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played during Synchronology campaign.\"",
-  "x-built": "20 Nov 2026: S3's ending scene plays F33ED.CPK (file 0xC7) as the original; the Scenario 3 recipes keep it (turning it off is refused there for now: it needs S3's ending checked with no film). Not on the Definitive Standalones S1 / S2 (S3's ending is not on them: applies_to S3). In the Synchronology it is the one ending film that plays (the user, 20 Nov 2026)."
+  "x-built": "20 Nov 2026: S3's ending scene plays F33ED.CPK (file 0xC7) as the original; the Scenario 3 recipes keep it (turning it off is refused there for now: it needs S3's ending checked with no film). Not on the Definitive Standalones S1 / S2 (S3's ending is not on them: applies_to S3). In the Synchronology it is the one ending film that plays (the user, 20 Nov 2026).",
+  "settings": [
+    {
+      "id": "form",
+      "type": "choice",
+      "default": "auto",
+      "choices": [
+        {
+          "value": "auto"
+        },
+        {
+          "value": "original"
+        },
+        {
+          "value": "compact"
+        }
+      ]
+    }
+  ]
 }

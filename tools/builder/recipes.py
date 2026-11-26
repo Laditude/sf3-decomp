@@ -481,7 +481,7 @@ def s3_base_run(job, plan, ctx):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
         spbk = specials_block_id(plan['switches'], cue)          # the Extension on: X002 loads the block by this id
         merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',), plan, ctx.get('catalog'),
-                                                                cflags=f'-DSPEC_BLOCK_FILE={spbk}' if spbk else '')
+                                                                cflags=' '.join(([f'-DSPEC_BLOCK_FILE={spbk}'] if spbk else []) + films_mod().end_flags(plan['switches'], os.path.join(work, 'films'), linked_discs(ctx.get('discs')))))
         if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work, ctx.get("discs"), plan["switches"])}']
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
@@ -552,6 +552,7 @@ def s3_films_check(plan):
     sw = plan.get('switches') or []
     if not any(s.split('=')[0] in films_mod().SWITCHES for s in sw): return []    # (a build with no Films section)
     f, out = films_mod(), []
+    if f.no_fmv(sw): return []                      # No FMV: nothing is placed (placeholders in S3's files)
     if len(f.chosen(sw, 'opening')) != 1: out.append(wording.t('msg.build.films.one_of_kind_opening'))
     if len(f.chosen(sw, 'logo')) != 1: out.append(wording.t('msg.build.films.one_of_kind_logo'))
     if 'FILM_END_S3' not in sw: out.append(wording.t('msg.build.films.s3_ending_kept'))

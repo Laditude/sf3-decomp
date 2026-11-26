@@ -741,6 +741,67 @@ EMULATOR_ONLY = [
 ]
 
 
+DISC_VIDEO_MIB = {'S1': 87, 'S2': 25, 'S3': 199, 'PD': 0}   # the films each disc carries (tools/disc/films.py SIZES); the Premium Disc's dropped
+FILM_FORMS = ('original', 'compact', 'none')                  # a film's form the player can ask for ("auto" = no override)
+
+
+def _films_mod():
+    """tools/disc/films.py (which switch is which film, their sizes, the forms)"""
+    d = app_paths.repo_path('tools', 'disc') or os.path.join(os.path.dirname(HERE), 'disc')
+    if d not in sys.path: sys.path.insert(0, d)
+    import films
+    return films
+
+
+def game_mib(slots):
+    """the estimate (MiB) of the included discs' files without their films (docs/DISC_BUDGET.md): the discs' files, but never
+    more than all four discs' game data without repeats (540), which leaves the videos out"""
+    n = sum(DISC_FULL_MIB[s] - DISC_VIDEO_MIB[s] for s in set(slots) if s in DISC_FULL_MIB)
+    return min(n, DISC_ALL_MIB) if n else None
+
+
+def films_plan(on_switches, content, sel):
+    """(26 Nov 2026, docs/DECISIONS.md round 35: "compact versions used only if no disc space. A 'No FMV' option can be ticked.
+    These should be automated but overridable"). The films the plan keeps and in which form: SEL's 'film_forms' {film switch:
+    'original' | 'compact' | 'none'} are the player's overrides; the films with none are 'auto': the disc's own, unless the image
+    is over the disc the player chose (SEL's 'disc_minutes', 74 or 80, default 80), when the largest auto films are compacted
+    until it fits. -> {switches: ON_SWITCHES with each film's form, rows: [{switch, size_mib, compact_mib, form, auto}],
+    mib: the estimate or None, cap: the disc's MiB, minutes, over: True when even compact doesn't fit, auto_compact: [switch]}"""
+    f = _films_mod()
+    minutes = sel.get('disc_minutes') if sel.get('disc_minutes') in CD_MIB else 80
+    cap = CD_MIB[minutes]
+    forms = {k: v for k, v in (sel.get('film_forms') or {}).items() if k in f.SWITCHES and v in FILM_FORMS}
+    nofmv = f.NONE_SWITCH in {o.split('=')[0] for o in on_switches}
+    names = [o.split('=')[0] for o in on_switches]
+    films = [] if nofmv else [n for n in names if n in f.SWITCHES and forms.get(n) != 'none']
+    form = {n: (1 if forms.get(n) in (None, 'original') else f.FORM_COMPACT) for n in films}
+    auto = {n for n in films if n not in forms}
+    base = game_mib(content)
+    mib = lambda: None if base is None else base + sum(f.size_of(n, form[n] == f.FORM_COMPACT) / 2**20 for n in films)
+    auto_compact = []
+    if base is not None and not nofmv:
+        for n in sorted(auto, key=lambda n: -f.size_of(n)):
+            if mib() <= cap: break
+            if n.startswith('FILM_LOGO'): continue
+            form[n] = f.FORM_COMPACT; auto_compact.append(n)
+    sw = []
+    for o in on_switches:
+        n = o.split('=')[0]
+        if n in f.SWITCHES:
+            if n in films: sw.append(f'{n}=2' if form[n] == f.FORM_COMPACT else n)
+        else:
+            sw.append(o)
+    rows = [{'switch': n, 'size_mib': f.SIZES[n] / 2**20, 'compact_mib': f.size_of(n, True) / 2**20,
+             'form': 'compact' if form[n] == f.FORM_COMPACT else 'original', 'auto': n in auto} for n in films]
+    for n in names:
+        if n in f.SWITCHES and n not in films:
+            rows.append({'switch': n, 'size_mib': f.SIZES[n] / 2**20, 'compact_mib': f.size_of(n, True) / 2**20,
+                         'form': 'none', 'auto': False})
+    m = mib()
+    return {'switches': sw, 'rows': rows, 'mib': m, 'cap': cap, 'minutes': minutes, 'nofmv': nofmv,
+            'over': m is not None and m > cap, 'auto_compact': auto_compact}
+
+
 def estimate_disc_mib(slots):
     """a rough image size (MiB) from docs/DISC_BUDGET.md: the included discs' files, but never more than all four
     discs' game data without repeats and videos (540). An estimate, used only when the plan has no size of its own"""
@@ -1423,6 +1484,21 @@ def plan(cat, sel, env):
     for g, who in guest_clashes(cat, on):                  # (26 Nov 2026) two mods adding the same guest as a character
         issues.append({'level': 'bad', 'item': GUEST_CHARACTERS[g][0], 'tech': f'guest_characters {g}: {who}',
                        'text': wording.t('msg.plan.guest_character_clash', name=cat.items[GUEST_CHARACTERS[g][0]]['name'], mods=_and().join(who))})
+    fsel = dict(sel, disc_minutes=int((settings.get('film-space') or {}).get('disc') or 80) if 'film-space' in on else 80,
+                film_forms={m['switches'][0]: (settings.get(i) or {}).get('form') for i, m in cat.items.items()
+                            if i in on and m['switches'] and m['switches'][0] in _films_mod().SWITCHES
+                            and (settings.get(i) or {}).get('form') in ('original', 'compact')})
+    fp = films_plan(opts_on, content, fsel)                       # the films' forms (compact when the disc is full) and No FMV
+    opts_on = fp['switches']
+    if fp['auto_compact']:
+        names = ', '.join(next((m['name'] for m in cat.items.values() if n in m['switches']), n) for n in fp['auto_compact'])
+        issues.append({'level': 'info', 'item': None, 'text': wording.t('msg.plan.films_compacted', films=names,
+                       mib=format(fp['mib'], ',.0f'), cap=fp['cap'], minutes=fp['minutes'])})
+    if fp['over'] and not fp['nofmv']:
+        issues.append({'level': 'warn', 'item': None, 'text': wording.t('msg.plan.films_still_over', mib=format(fp['mib'], ',.0f'),
+                       cap=fp['cap'], minutes=fp['minutes'])})
+    if fp['nofmv']:
+        issues.append({'level': 'info', 'item': None, 'text': wording.t('msg.plan.films_none')})
     # the disc's files (Definitive Standalone S1 / S2: GFS's directory table, recipes.disc_room)
     room = env['disc_room'](template.get('recipe'), opts_on, env.get('discs')) if env.get('disc_room') else None
     room_names, files_cart = [], False
@@ -1524,7 +1600,7 @@ def plan(cat, sel, env):
     mib_lim = next((x for x in lout if x['id'] == 'disc'), None) or {}
     mib, mib_est = mib_lim.get('value'), bool(mib_lim.get('estimate'))
     if not isinstance(mib, (int, float)):
-        mib, mib_est = estimate_disc_mib(content), True
+        mib, mib_est = fp['mib'] if fp['mib'] is not None else estimate_disc_mib(content), True
     base = 'S3' if any(x['slot'] == 'S3' for x in dl) else dl[0]['slot'] if dl else None
     regions = {d['region'] for d in dl if d['slot'] == base and d.get('region')}
     hw = hardware_verdict({
@@ -1564,7 +1640,7 @@ def plan(cat, sel, env):
               'fits_internal': fits_internal, 'needs_backup': fits_internal is False,
               'setting_ranges': template['setting_ranges'], 'characters': characters,
               'issues': issues, 'discs': dl, 'patch': patch, 'limits': lout, 'files': files,
-              'switches': opts_on, 'code_space': space,
+              'switches': opts_on, 'films': fp['rows'], 'disc_minutes': fp['minutes'], 'code_space': space,
               'settings': player_settings, 'extension_steps': ext_steps, 'hardware': hw, 'known_issues': known,
               'recipe': recipe, 'output_dir': env.get('output_dir'), 'output_name': template.get('output_name') or template['name']}
     if not reasons and recipe in recipes:

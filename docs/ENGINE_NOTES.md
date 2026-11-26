@@ -1577,6 +1577,18 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   nothing else there, S1's has its credits font (0x060B0000-0x060B5F00), so the first 44 glyphs (0x20-0x4B) were overwritten.
   The player's file handle (0x0604F3A4 -> a GFS handle) holds the opened file's id in its fourth word, its start (sector + 150) and its size in the fifth and sixth.
   END01-END33 are 160 x 112 films (S1 file ids 0x78-0x98, END23 not in the table); SCENARIO_BANKS 13.3.
+- (Beetle, 26 Nov 2026; `tools/video/cinepak.py`, `emu/film_play_test.py`) **What the film player takes (compact films).** The discs' own encoder
+  used only V4 blocks (a 0x30 / 0x31 chunk whose mask bits are all 1, 4 index bytes a block), an empty V1 book (a 4-byte 0x22 chunk), 256-entry
+  V4 books (0x20, 6 bytes an entry: 4 luma, signed u, v), key frames with 2 strips of 112 lines (the second strip's books empty chunks:
+  it inherits the first's) and a key frame about every 5th. X009 / X049's block decoders (`mv_blocks32` 0x0603CF44, decomp/s3/x009_p4.c)
+  take V1 blocks, skipped blocks (0x31), partial books and a second strip with its own full books as well: a 150-frame stretch of F33OP
+  re-encoded that way played in Beetle frame for frame (every sampled screen equal to the decoded frame, error 0). **One rule it
+  needs:** every chunk starts on a 4-byte boundary. The player steps `p += chunk length` and reads the next header as a halfword, so
+  a block chunk with an odd number of V1 index bytes (V1 blocks are 1 byte) sent the SH-2 into an address error: the picture stopped at
+  frame 0 and the audio ring replayed one buffer. The encoder pads each vector chunk to 4 bytes. F33OP's film: 320x224, 15 frames/s
+  (STAB base 600, 40 ticks), audio 8-bit stereo 22,050 Hz raw (FDSC bytes 21-25: 2 channels, 8 bits, rate 0x5622), audio chunks of
+  22,048 then 11,024 bytes interleaved; F33ED's 8 clips: 240x112, 29.97 frames/s (base 2,997, durations 99), no audio (the music is
+  CD-DA); about 7.7 KB a frame, nearly every frame a full one.
 - (verified) **New game:** each disc's X002 game reset (slot 10) clears the state and starts at a
   fixed scene: S3 0x2B entry 4 and S2 0x2E (X1OP201) entry 1, both after calling the character set-up
   overlay at 0x06078000; S1 0x26 (X1OP101) entry 1, then S1 X002 0x06028E70(0) and leader byte 0.

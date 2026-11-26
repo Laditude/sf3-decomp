@@ -43,11 +43,52 @@ FIRST_ID = 1202                                    # their ids on a Definitive S
                                                    # block's (1200) and the monster bank's (1201), banks_build.FILM_ID
 SWITCHES = tuple(FILMS)
 
+# Compact films and No FMV (26 Nov 2026; docs/DECISIONS.md round 35: "b - compact versions used only if no disc space. A
+# 'No FMV' option can be ticked. These should be automated but overridable"). A film switch's value is its form: FILM_OPEN_S3
+# (or =1) the disc's own film, FILM_OPEN_S3=2 a compact copy tools/video/cinepak.py re-encodes from it at build time (same
+# container, frame times, audio chunks and strip layout, so the player decodes it unchanged: smaller blocks, more skips).
+# FILM_NONE (the item "No FMV") drops every film: nothing is placed, X002's pick plays none (OPT_FILM_PICK, none chosen), and
+# S3's three files are tiny placeholder clips (tools/video/film.py) for the builds that don't take the pick (the Scenario 3
+# recipes), the ending's clips close together (the X1ENDING offsets, options.h FILM_END_OFS1..7).
+NONE_SWITCH = 'FILM_NONE'
+FORM_COMPACT = 2
+# original sizes (bytes; ENGINE_NOTES, read from the discs 20 Nov 2026) and what the compact encode measured (26 Nov 2026,
+# lam 90, key frames every 15: docs/ENGINEERING_LOG.md); S1's ending is 32 clips
+SIZES = {'FILM_OPEN_S1': 27426580, 'FILM_OPEN_S2': 24029784, 'FILM_OPEN_S3': 27917508, 'FILM_LOGO_S1': 1424496,
+         'FILM_LOGO_S2': 623320, 'FILM_LOGO_S3': 623320, 'FILM_END_S1': 61167372, 'FILM_END_S3': 170921984}
+COMPACT_SIZES = {'FILM_OPEN_S1': 15548416, 'FILM_OPEN_S2': 15144960, 'FILM_OPEN_S3': 13584384, 'FILM_END_S3': 49006592, 'FILM_END_S1': 20127744}     # measured
+COMPACT_RATIO = {'FILM_OPEN_S1': 0.50, 'FILM_OPEN_S2': 0.50, 'FILM_END_S1': 0.40}   # until measured
+LAM, KEY = 90.0, 15                                # the encoder's settings (tools/video/cinepak.py Params)
+
+
+def size_of(name, compact=False):
+    """bytes of film switch NAME's file(s) on the disc, or what its compact copy comes to (a measured figure, else a ratio);
+    logos are not compacted (under 1.5 MB)"""
+    if not compact or name.startswith('FILM_LOGO'): return SIZES[name]
+    return COMPACT_SIZES.get(name) or int(SIZES[name] * COMPACT_RATIO[name])
+
+
+def _on(switches):
+    return {s.split('=')[0] for s in switches if not s.endswith('=0')} if not isinstance(switches, dict) else \
+        {k for k, v in switches.items() if str(v) not in ('0', '')}
+
+
+def form_of(switches, name):
+    """1 original or 2 compact for film switch NAME among SWITCHES (names, or {name: value})"""
+    if isinstance(switches, dict): v = str(switches.get(name, '1'))
+    else: v = next((x.split('=')[1] for x in switches if x.split('=')[0] == name and '=' in x), '1')
+    return FORM_COMPACT if v == str(FORM_COMPACT) else 1
+
+
+def no_fmv(switches):
+    """the No FMV item is on"""
+    return NONE_SWITCH in _on(switches)
+
 
 def chosen(switches, kind):
     """the film switches of KIND that are on, in ORDER (switches: names, or {name: value})"""
-    on = {s.split('=')[0] for s in switches if not s.endswith('=0')} if not isinstance(switches, dict) else \
-        {k for k, v in switches.items() if str(v) not in ('0', '')}
+    if no_fmv(switches): return []
+    on = _on(switches)
     return [s for d in ORDER for s, (tag, k, _) in FILMS.items() if k == kind and tag == d and s in on]
 
 
@@ -126,24 +167,117 @@ def write(tag, name, out_dir, as_name=None, discs=None):
     return p
 
 
+def tools_stamp():
+    """what the compact copies depend on: the encoder's source and settings (a cached copy is reused while it is the same)"""
+    import hashlib
+    h = hashlib.sha1(open(os.path.join(ROOT, 'tools', 'video', 'cinepak.py'), 'rb').read())
+    h.update(f'{LAM}/{KEY}'.encode())
+    return h.hexdigest()[:12]
+
+
+def clip_offsets(raw):
+    """the sector offsets of the FILM clips in a file (the ending's clips are joined on sector boundaries)"""
+    import struct
+    out, o = [], 0
+    while o < len(raw):
+        if raw[o:o + 4] != b'FILM':
+            o += 2048; continue
+        out.append(o // 2048)
+        hl = struct.unpack_from('>I', raw, o + 4)[0]
+        n = struct.unpack_from('>I', raw, o + 16 + 32 + 12)[0]
+        ent = [struct.unpack_from('>II', raw, o + 16 + 32 + 16 + 16 * i) for i in range(n)]
+        o += (max(a + b for a, b in ent) + hl + 2047) // 2048 * 2048
+    return out
+
+
+def compact_file(tag, name, out_dir, as_name=None, discs=None, log=print):
+    """the compact copy of NAME from disc TAG written to OUT_DIR/compact/ (reused while the source and the encoder are the
+    same); returns the path. Runs tools/video/cinepak.py in its own Python (numpy is a user-site package: not under -I)"""
+    import subprocess
+    d = os.path.join(os.path.dirname(os.path.abspath(out_dir)), 'films_compact'); os.makedirs(d, exist_ok=True)   # one cache for every build
+    src = write(tag, name, d, f'{tag}_{name}.src', discs)
+    dst = os.path.join(d, as_name or f'{tag}_{name}')
+    if as_name and as_name == name: dst = os.path.join(d, f'{tag}_{name}')
+    stamp = f'{os.path.getsize(src)} {tools_stamp()}'
+    if os.path.isfile(dst) and os.path.isfile(dst + '.stamp') and open(dst + '.stamp').read() == stamp: return dst
+    log(f'films: compacting {tag} {name} ({os.path.getsize(src) / 2**20:,.1f} MiB; tools/video/cinepak.py)')
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'video', 'cinepak.py'), 'compact', src, dst + '.part',
+                        '--lam', str(LAM), '--key', str(KEY), '--workers', str(min(4, os.cpu_count() or 1))],
+                       capture_output=True, text=True)
+    if r.returncode: raise SystemExit(f'compact films: the encoder failed on {name} (needs numpy: pip install numpy): {r.stderr[-400:]}')
+    os.replace(dst + '.part', dst); open(dst + '.stamp', 'w').write(stamp)
+    return dst
+
+
+def placeholder(kind):
+    """a tiny black clip file of KIND ('opening', 'logo', 'ending' (S3's, 8 clips), 'clip' (S1's ending clips)) ->
+    (bytes, sector offsets of its clips); tools/video/film.py (generated: nothing from a disc)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'video'))
+    import film
+    if kind == 'ending': return film.concat([film.film(240, 112, 2997, 0.1, 0) for _ in range(8)])
+    if kind == 'clip': return film.film(160, 112, 2997, 0.1, 0), [0]
+    return film.film(320, 224, 600, 0.1, 0), [0]
+
+
+def end_offsets(switches, out_dir, discs=None):
+    """the sector offsets (8 clips) S3's ending plays at when its file isn't the disc's: the compact copy's, or the
+    placeholder's under No FMV; None when the ending is the disc's own (or isn't S3's)"""
+    if no_fmv(switches): return placeholder('ending')[1]
+    if 'FILM_END_S3' in _on(switches) and form_of(switches, 'FILM_END_S3') == FORM_COMPACT:
+        return clip_offsets(open(compact_file('S3', 'F33ED.CPK', out_dir, discs=discs), 'rb').read())
+    return None
+
+
+def end_flags(switches, out_dir, discs=None):
+    """the compiler flags X1ENDING needs for those offsets (-DFILM_END_OFS1..7; none for the disc's own ending)"""
+    offs = end_offsets(switches, out_dir, discs)
+    return [] if offs is None else [f'-DFILM_END_OFS{k}={offs[k]}' for k in range(1, 8)]
+
+
 def placement(switches, out_dir, discs=None):
     """the title's films as files: ({S3 name: path} replaced in S3's places, {image name: path} added at their own ids,
-    [report lines]). With no opening (or no logo) chosen nothing replaces S3's file: X002's pick plays none"""
+    [report lines]). With no opening (or no logo) chosen nothing replaces S3's file: X002's pick plays none. A film
+    switched to the compact form (FILM_x=2) is the re-encoded copy; No FMV puts S3's three files as tiny placeholders
+    (the ending's offsets: end_flags)"""
     replace, add, rep = {}, {}, []
+    if no_fmv(switches):
+        d = os.path.join(out_dir, 'placeholders'); os.makedirs(d, exist_ok=True)
+        for name, kind in (('F33OP.CPK', 'opening'), ('SEGALOGO.CPK', 'logo'), ('F33ED.CPK', 'ending')):
+            p = os.path.join(d, name); open(p, 'wb').write(placeholder(kind)[0]); replace[name] = p
+        rep.append("films: No FMV: no film is placed; S3's opening, Sega logo and ending files are tiny black placeholder clips "
+                   "(X002 plays none where it picks; where it doesn't, they end in a tenth of a second)")
+        return replace, add, rep
+    cp = lambda sw: form_of(switches, sw) == FORM_COMPACT and not sw.startswith('FILM_LOGO')
+    def put(tag, name, as_name, sw):
+        return compact_file(tag, name, out_dir, as_name, discs) if cp(sw) else write(tag, name, out_dir, as_name, discs)
     for kind in ('opening', 'logo'):
         ch = chosen(switches, kind)
         if not ch:
             rep.append(f'films: no {kind} chosen: none plays (OPT_FILM_PICK)'); continue
         tag, _, names = FILMS[ch[0]]
-        if not (tag == 'S3' and PLACE[kind][0] == names[0]):
-            replace[PLACE[kind][0]] = write(tag, names[0], out_dir, discs=discs)
-        rep.append(f'films: {kind} {ch[0]} ({tag} {names[0]}) in S3\'s place {PLACE[kind][0]} (file {PLACE[kind][1]:#x})')
+        if not (tag == 'S3' and PLACE[kind][0] == names[0] and not cp(ch[0])):
+            replace[PLACE[kind][0]] = put(tag, names[0], PLACE[kind][0] if cp(ch[0]) else None, ch[0])
+        rep.append(f'films: {kind} {ch[0]} ({tag} {names[0]}{", compact" if cp(ch[0]) else ""}) '
+                   f"in S3's place {PLACE[kind][0]} (file {PLACE[kind][1]:#x})")
     for name, s, kind in extras(switches):
         tag, _, names = FILMS[s]
-        add[name] = write(tag, names[0], out_dir, f'{tag}_{names[0]}', discs)
-        rep.append(f'films: {kind} {s} ({tag} {names[0]}) as {name}')
+        add[name] = put(tag, names[0], name if cp(s) else f'{tag}_{names[0]}', s)
+        rep.append(f'films: {kind} {s} ({tag} {names[0]}{", compact" if cp(s) else ""}) as {name}')
     if pick_needed(switches): rep.append('films: X002 picks at random: ' + ' '.join(pick_flags(switches)[1:]))
+    if 'FILM_END_S3' in _on(switches) and cp('FILM_END_S3'):
+        replace['F33ED.CPK'] = compact_file('S3', 'F33ED.CPK', out_dir, discs=discs)
+        rep.append(f"films: S3's ending F33ED.CPK compact ({os.path.getsize(replace['F33ED.CPK']) / 2**20:,.1f} MiB, clips at "
+                   f'sectors {end_offsets(switches, out_dir, discs)}: X1ENDING built with them)')
     return replace, add, rep
+
+
+def end_clip(switches, tag, name, out_dir, as_name, discs=None):
+    """S1's ending clip NAME (one of END01-END33.CPK) as the build places it: the disc's, the compact copy, or No FMV's
+    placeholder"""
+    if no_fmv(switches):
+        p = os.path.join(out_dir, as_name); os.makedirs(out_dir, exist_ok=True); open(p, 'wb').write(placeholder('clip')[0]); return p
+    if form_of(switches, 'FILM_END_S1') == FORM_COMPACT: return compact_file(tag, name, out_dir, as_name, discs)
+    return write(tag, name, out_dir, as_name, discs)
 
 
 def main():

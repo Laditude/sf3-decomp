@@ -416,6 +416,7 @@ def set_opt_flags(options, scenario):
     OPT_FLAGS = ' '.join([OPT_FLAGS] + [f for f in SCENARIOS[scenario].get('defines', []) if f not in OPT_FLAGS.split()])
     if 'standalone' not in SCENARIOS[scenario] and '-DOPT_FILM_PICK=' not in OPT_FLAGS:
         OPT_FLAGS = ' '.join([OPT_FLAGS] + films.pick_flags(on_switches(), FILM_ID))
+        OPT_FLAGS = ' '.join([OPT_FLAGS] + films.end_flags(on_switches(), os.path.join(BANKS, 'films_' + scenario.lower())))   # compact / No FMV ending: X1ENDING's offsets
     # the own title (the default since 22 Nov 2026, BANKS_OWN_TITLE=0 turns it off: SCENARIO_BANKS.md 13.3): in the
     # flags, so every stage's stamp says which boot it was built for
     if own_title_wanted(scenario) and '-DBANK_OWN_TITLE=1' not in OPT_FLAGS:
@@ -2424,7 +2425,7 @@ def image(a):
     replace.update(f_rep); add.update(f_add); rep += f_lines
     for src, n in films.end_names() if end_files() else ():      # S1's ending clips (FILM_END_S1): each at its own id
         if n not in ids: sys.exit(f'films: {n} is not in the plan (run `banks` again)')
-        add[n] = films.write('S1', src, fdir, n)
+        add[n] = films.end_clip(on_switches(), 'S1', src, fdir, n)
     if end_files():
         rep.append(f"films: S1's ending: {len(end_files())} clips ({sum(os.path.getsize(add[n]) for n in end_files()) / 2**20:,.1f} MiB) "
                    f"as {end_files()[0]}-{end_files()[-1]}, files {ids[end_files()[0]]}-{ids[end_files()[-1]]}")

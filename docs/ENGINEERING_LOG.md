@@ -1109,3 +1109,25 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   (lockstep.delay_hook) and `poison` (lockstep.poison_stack). Lanes go through the queue (1 slot each); a finished run's
   JSON is kept and skipped on a rerun. The (b) step of the rule (the 352 run perturbed) was dropped from the lanes after
   battles 4-6 (8 runs a battle; it never moved the 352 course).
+## 26 Nov 2026, compact-films: compact films and No FMV (docs/DECISIONS.md round 35)
+
+- **The user's decision:** "b - compact versions used only if no disc space. A 'No FMV' option can be ticked. These should be
+  automated but overridable". The films are 239 MiB of the all-in-one; the player's own films are the source (nothing ships).
+- **Format:** Sega FILM 1.09, Cinepak ('cvid'), F33OP 320x224 15 fps with raw 8-bit stereo 22,050 Hz audio; F33ED 8 clips of 240x112
+  at 29.97 fps, no audio, joined on sector boundaries. No outside encoder (no ffmpeg here), so `tools/video/cinepak.py` is our own
+  numpy decoder (checked against the disc: frames decode to a clean picture and to the player's screen, error 0) and re-encoder:
+  same container, sample table (times, durations), audio chunks and strip layout; the video frames are re-quantised (V1 and V4
+  codebooks by k-means per key frame, skip / V1 / V4 chosen per block by error + lambda x bits, key frames every 15, a key frame on a
+  scene change). lambda 90 (about 30-34 dB against the original, a softer picture): F33OP 27.9 -> 13.6 MB (the 4.5 MB of audio is
+  copied as it is), F33ED 171 -> 49.0 MB (29 %; 8 clips, about 7 minutes on 4 cores), S1's opening 27.4 -> 15.5, S2's 24.0 -> 15.1.
+- **The player's rule found in Beetle:** every chunk must start on a 4-byte boundary (the SH-2 reads the header as a halfword); an odd
+  V1 chunk stopped the picture at frame 0 (docs/ENGINE_NOTES.md, the films paragraph). V1 blocks, skips and per-strip books then play
+  frame for frame.
+- **Builder:** a film's Form (Automatic / Original / Compact; the logos never), the item Film disc space (80 or 74 minutes) and the item
+  No FMV (all in Core > Films); `catalog.films_plan` estimates the image (game files without films + the films by form) and, over the
+  disc, compacts the Automatic films largest first, saying so in the plan; a film switch's value is its form (`FILM_END_S3=2`),
+  `FILM_NONE` drops everything. `films.placement` writes the compact copies (cached in `films_compact`, keyed by the source size and
+  the encoder's hash) or, under No FMV, tiny black placeholder clips (`tools/video/film.py`) in S3's three files. S3's ending plays its
+  clips at sector offsets that are now `FILM_END_OFS1..7` in options.h (defaults the disc's: the same code); a compact or
+  placeholder ending is built with its own (`films.end_flags`, from banks_build and the Scenario 3 recipes).
+- **Left:** the plan's disc size is still the budget estimate (docs/DISC_BUDGET.md), not the image; the encoder needs numpy.

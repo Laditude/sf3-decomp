@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "film-none",
+  "kind": "mod",
+  "status": "available",
+  "order": 40,
+  "discs": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "switches": [
+    "FILM_NONE"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-decided": "26 Nov 2026 (the user, docs/DECISIONS.md round 35): \"b - compact versions used only if no disc space. A 'No FMV' option can be ticked. These should be automated but overridable\"",
+  "x-built": "26 Nov 2026: drops every film (tools/disc/films.py placement: none placed, X002 plays none, S3's three files tiny placeholders, the ending's clips close together: options.h FILM_END_OFS1..7)."
+}
