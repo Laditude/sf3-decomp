@@ -1291,3 +1291,9 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **The whole reserve lives in the depot's merge buffer** (SORT_TMP 0x0607F370, 312 bytes): the party screen and the depot
   are never open together, and nothing else of X026's variables was free. A scroll frees every face and icon and makes them
   again (x026_grid_build, x026_icons_load, x026_faces_load: the open's own path) with the party's cells kept in their order.
+- **X011, X021, X026 leave their spells' icon table's 300 bytes in the relink** (banks_build.relink, relink_modules.ROOM,
+  as X002's item rows): `banks` puts that table at each region's end (icon_tables; X026's C reads it at
+  BANK_X026_SPELL_ICONS 0x0607D4B8). With RESERVES_ALWAYS and the Definitive set, X026's layout_fit filled its region to
+  0x0607D5E4 and the all-in-one stopped at `banks`; the fit check had passed, because it runs the relink but not `banks`.
+  With the room X026 ends at 0x0607D4B0 (8 bytes before the table); X011 and X021 keep their layouts (original order,
+  764 and 1,276 bytes free at the end).
