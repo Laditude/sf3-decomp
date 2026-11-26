@@ -93,7 +93,7 @@
         "Magic": "Attack close"
       },
       "status": "draft",
-      "notes": "The soldier (monster 0x42) has Idle, Hurt, Block and Attack close only; its halberd is body part 10. Item and Magic also play the attack (the soldier has neither): a question."
+      "notes": "The soldier (monster 0x42) has Idle, Hurt, Block and Attack close only; its halberd is body part 10. Item and Magic also play the attack (the soldier has neither). The owner asked (26 Nov 2026) that Item and Magic instead play Garosh's own magic/item motion with the halberd in place of his bow, on his own skeleton. One weapon model has one skeleton for all its motions, so this needs a choice (asked in chat)."
     },
     {
       "name": "Marky",
@@ -109,8 +109,8 @@
         "Special 1": "Special 2",
         "Special 3": "Special 2"
       },
-      "status": "ready",
-      "notes": "Her Rod model with Medion's blade. Stun Palm (Special 2) is the window of her rod attack (frames 70-175) with a special freeze; Special 3 already played it, Special 1 (Double Palm) did not. She has no weapon special."
+      "status": "complete",
+      "notes": "Her Rod model with Medion's blade. Stun Palm (Special 2) is the window of her rod attack (frames 70-175) with a special freeze; Special 3 already played it, Special 1 (Double Palm) did not. She has no weapon special. Confirmed complete by the owner (26 Nov 2026)."
     },
     {
       "name": "Rock",
@@ -156,8 +156,8 @@
         "own": 1
       },
       "weapon_from": "Synbios:{t}:2",
-      "status": "ready",
-      "notes": "His Lance model with Synbios' rapier: its attack and specials are the lance's. He has no weapon special."
+      "status": "complete",
+      "notes": "His Lance model with Synbios' rapier: its attack and specials are the lance's. He has no weapon special. Confirmed complete by the owner (26 Nov 2026)."
     },
     {
       "name": "Robby",
@@ -168,8 +168,8 @@
         "own": 1
       },
       "weapon_from": "Rock:{t}:1",
-      "status": "ready",
-      "notes": "His Anchor model with Rock's axe; Attack close is the anchor's melee. The anchor's ranged attack and specials stay as they are."
+      "status": "complete",
+      "notes": "His Anchor model with Rock's axe; Attack close is the anchor's melee. The anchor's ranged attack and specials stay as they are. Confirmed complete by the owner (26 Nov 2026)."
     },
     {
       "name": "Uryudo",
@@ -180,8 +180,8 @@
         "own": 1
       },
       "weapon_from": "Rock:{t}:3",
-      "status": "ready",
-      "notes": "His Rod model with Rock's mace: its attack and specials are the rod's."
+      "status": "complete",
+      "notes": "His Rod model with Rock's mace: its attack and specials are the rod's. Confirmed complete by the owner (26 Nov 2026)."
     },
     {
       "name": "Leon",
@@ -200,7 +200,7 @@
         "Special 3": "Attack close"
       },
       "status": "draft",
-      "notes": "The Rin Ninja (monster 0x78; Zai 0x79 the same model, Jin 0x81 adds a Special 1) of the Kudan battle (X1BTL313); its katana is body part 17. The ninja has no specials: they play its attack (a question)."
+      "notes": "The Rin Ninja (monster 0x78; Zai 0x79 the same model, Jin 0x81 adds a Special 1) of the Kudan battle (X1BTL313); its katana is body part 17. The ninja has no specials: they play its attack. The owner chose the draft for the specials (26 Nov 2026). Status stays draft: the owner says the rest need work (low priority)."
     }
   ]
 }
