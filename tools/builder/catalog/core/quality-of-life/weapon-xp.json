@@ -2,7 +2,7 @@
   "format": 2,
   "id": "weapon-xp",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "applies_to": [
     "S1",
     "S2",
@@ -10,7 +10,17 @@
     "PD"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "WEAPON_XP"
   },
-  "x-type": "Interface"
+  "x-type": "Interface",
+  "x-decided": "11 Nov 2026 (the user, item sheet, item 43): \"Show me a mockup of this where you think it would fit on the status page. Don't show cap, just [current value/current level]. Numbers only. Nothing on HQ screen or members list, just status.\" 12 Nov 2026: the mock-up (Work/mockups/weapon_xp_mockup.png, _sheet.png, _widest.png; Work/mockups/make_mockups.py): the ITEM page, the equipped weapon type's skill as \"126/1\" (points / level) under LV, right-aligned, its last character 3 px right of where the level stood (the user, 12 Nov). 26 Nov 2026 (round 37, Q2): \"A)\" (build it as mocked up).",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "WEAPON_XP"
+  ],
+  "x-built": "26 Nov 2026 (qol-ui): engine switch WEAPON_XP (decomp/include/options.h; Definitive preset). X017 x017_page_class (0x0608BDA0, part 0, the ITEM page): the weapon skill's points (X002 export 53's entry, u16 at +2) and level printed unpadded (X003 export 19 with 0 digits) as \"points/level\": the level at pen x 71 (element 77, 3 px right of the original level's 74, as the mock-up), the \"/\" (S_SLASH2) at 63, the points' last digit at 55, 8 px a character (1-4 digits). Nothing on the HQ screens or the member list. Off: X017 byte-identical (packed, no switch and the Definitive preset). Beetle (Work/tmp/qolui/qoltest.py wxp / wxpb, glyphmatch.py): the user's town state 22 with the packed X017 installed, Status, Right twice: Julian 267/3, 124/1, 138/1, 133/1, 145/1, 134/1, 142/1, 130/1 for eight members, each its record's skill entry (elements at x 45, 53, 61, 69, 77, read from the VDP1 textures against the bank font); state 20 (battle 305) with the relinked X017 from an image copy, the free cursor on Edmund, his status pages: 144/1.",
+  "x-open": "OPEN_ISSUES O92: a two-number range (spears 1-2, bows 2-3) draws its second digit at element 46, where 3-digit points start (45): the mock-up's place overlaps that case (shown on a SYNTHETIC weapon swap); the user to say whether to keep it or place that case otherwise."
 }
