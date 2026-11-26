@@ -1,0 +1,206 @@
+{
+  "about": "Weapon animation recipes (tools/randomizer/weaponanim.py, docs/WEAPON_MODELS.md 'Recipes'): a character's model for a weapon it has none of, built from the discs. 'spec' is the owner's note (26 Nov 2026) as given.",
+  "recipes": [
+    {
+      "name": "Unoma",
+      "weapon": "Anchor",
+      "skeleton": "Same",
+      "spec": "Can his item-use animation possibly be used to provide momentum to an Anchor that flies upwards in an arc to the enemy, before returning the normal horizontal way? His melee attack would be the same as with his claw.",
+      "base": {
+        "own": 1
+      },
+      "weapon_from": "Robby:{t}:1",
+      "anims": {
+        "Attack at range": "Item"
+      },
+      "status": "blocked",
+      "notes": "Drafted: his claw model with Robby's anchor in hand; melee his claw attack; Attack at range plays his Item motion with the anchor kept in hand. Blocked: the anchor's flight. His weapon mount is on his hand bone (12, which carries the hand), and he has no free bone for a thrown weapon (Harold's and Robby's projectiles fly on a bone of their own, 0). A flight needs a bone added under the hand and a track for it in all of his animations."
+    },
+    {
+      "name": "Harold",
+      "weapon": "Anchor",
+      "skeleton": "Same",
+      "spec": "Just replace his projectile with an Anchor projectile. For Close Range attacks, is it possible to have his tank charge, and then drive back slowly?",
+      "base": {
+        "own": 3
+      },
+      "weapon_from": "Ratchet:{t}:1",
+      "status": "draft",
+      "notes": "His Shell slot's projectile (the weapon part, 9 polygons, flying on bone 0 in Attack at range and the specials) replaced by Ratchet's anchor (19 polygons; Robby's 32 made 528). Attack close made new: his hull (bone 1, the parent of every part but the projectile's bone) charges 60 forward in 10 frames, the hit at 10, holds to 16 and drives back over 58 frames, every other bone held in his Idle pose; distance 60 a guess. Over the limits: 515 polygons at P1 (521 at P2) and textures 0x160 bytes over at P1.",
+      "new_anims": {
+        "Attack close": {
+          "pose": "Idle",
+          "bone": 1,
+          "frames": 75,
+          "start": 1000,
+          "path": [
+            [
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              10,
+              0,
+              0,
+              -60
+            ],
+            [
+              16,
+              0,
+              0,
+              -60
+            ],
+            [
+              74,
+              0,
+              0,
+              0
+            ]
+          ],
+          "hits": [
+            10
+          ],
+          "dust": [
+            2,
+            10,
+            16,
+            30,
+            45
+          ],
+          "distance": 60
+        }
+      }
+    },
+    {
+      "name": "Garosh",
+      "weapon": "Halberd",
+      "skeleton": "Destonia Soldier",
+      "spec": "Use Destonia Soldier attack motion for all specials + weapon specials.",
+      "base": {
+        "rig": "monster:66",
+        "gear": [
+          10
+        ]
+      },
+      "anims": {
+        "Special 1": "Attack close",
+        "Special 2": "Attack close",
+        "Special 3": "Attack close",
+        "Weapon special": "Attack close",
+        "Item": "Attack close",
+        "Magic": "Attack close"
+      },
+      "status": "draft",
+      "notes": "The soldier (monster 0x42) has Idle, Hurt, Block and Attack close only; its halberd is body part 10. Item and Magic also play the attack (the soldier has neither): a question."
+    },
+    {
+      "name": "Marky",
+      "weapon": "Blade",
+      "skeleton": "Same",
+      "spec": "Use her lvl2 rod special, Stun Palm, animation for default attack and all specials + weapon specific specials.",
+      "base": {
+        "own": 1
+      },
+      "weapon_from": "Medion:{t}:3",
+      "anims": {
+        "Attack close": "Special 2",
+        "Special 1": "Special 2",
+        "Special 3": "Special 2"
+      },
+      "status": "ready",
+      "notes": "Her Rod model with Medion's blade. Stun Palm (Special 2) is the window of her rod attack (frames 70-175) with a special freeze; Special 3 already played it, Special 1 (Double Palm) did not. She has no weapon special."
+    },
+    {
+      "name": "Rock",
+      "weapon": "Cestus",
+      "skeleton": "Same",
+      "spec": "Use his normal Mace animation with him doing a hammer-fist onto opponents.",
+      "base": {
+        "own": 3
+      },
+      "weapon_from": "Kahn:{t}:3",
+      "status": "draft",
+      "notes": "His Mace model with Kahn's cestus for the mace. Kahn's weapon part is his forearm and fist, mounted at his elbow: put in by its tip (the fist) at Rock's grip. His specials stay the mace's. The hit lands where the mace head did: whether his fist reaches the target, the film shows.",
+      "weapon_align": "tip"
+    },
+    {
+      "name": "David",
+      "weapon": "Cestus",
+      "skeleton": "Kahn",
+      "spec": "Use Kahn's Cestus animation set and special set.",
+      "base": {
+        "rig": "Kahn:{t}:3"
+      },
+      "status": "blocked",
+      "notes": "His body fitted onto Kahn's Cestus model of the same stage. Blocked: Kahn's striking arm is not body parts: his cestus or glove weapon list carries the fist and forearm and part lists 2-3 hold the monk's unarmed arm, so the survey finds one arm (and names its side wrongly) and the fitting has no shoulder to put an arm on. Kahn's arm roles have to be set by hand and lists 2-3's attachment read first."
+    },
+    {
+      "name": "Produn",
+      "weapon": "Glove",
+      "skeleton": "Kahn",
+      "spec": "Use Kahn's Glove animation set and special set.",
+      "base": {
+        "rig": "Kahn:{t}:2"
+      },
+      "status": "blocked",
+      "notes": "His body fitted onto Kahn's Glove model of the same stage. Blocked: Kahn's striking arm is not body parts: his cestus or glove weapon list carries the fist and forearm and part lists 2-3 hold the monk's unarmed arm, so the survey finds one arm (and names its side wrongly) and the fitting has no shoulder to put an arm on. Kahn's arm roles have to be set by hand and lists 2-3's attachment read first."
+    },
+    {
+      "name": "Campbell",
+      "weapon": "Rapier",
+      "skeleton": "Same",
+      "spec": "Use Lance special animations for all specials/weapon specials",
+      "base": {
+        "own": 1
+      },
+      "weapon_from": "Synbios:{t}:2",
+      "status": "ready",
+      "notes": "His Lance model with Synbios' rapier: its attack and specials are the lance's. He has no weapon special."
+    },
+    {
+      "name": "Robby",
+      "weapon": "Axe",
+      "skeleton": "Same",
+      "spec": "Use melee Anchor animation with axe equipped.",
+      "base": {
+        "own": 1
+      },
+      "weapon_from": "Rock:{t}:1",
+      "status": "ready",
+      "notes": "His Anchor model with Rock's axe; Attack close is the anchor's melee. The anchor's ranged attack and specials stay as they are."
+    },
+    {
+      "name": "Uryudo",
+      "weapon": "Mace",
+      "skeleton": "Same",
+      "spec": "Use Rod special animations for all specials/weapon specials",
+      "base": {
+        "own": 1
+      },
+      "weapon_from": "Rock:{t}:3",
+      "status": "ready",
+      "notes": "His Rod model with Rock's mace: its attack and specials are the rod's."
+    },
+    {
+      "name": "Leon",
+      "weapon": "Katana",
+      "skeleton": "Generic Ninja Katana",
+      "spec": "Uses generic ninja model from S3 Kudan battle.",
+      "base": {
+        "rig": "monster:120",
+        "gear": [
+          17
+        ]
+      },
+      "anims": {
+        "Special 1": "Attack close",
+        "Special 2": "Attack close",
+        "Special 3": "Attack close"
+      },
+      "status": "draft",
+      "notes": "The Rin Ninja (monster 0x78; Zai 0x79 the same model, Jin 0x81 adds a Special 1) of the Kudan battle (X1BTL313); its katana is body part 17. The ninja has no specials: they play its attack (a question)."
+    }
+  ]
+}

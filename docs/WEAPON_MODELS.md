@@ -134,6 +134,42 @@ specials for the slot) belongs with its stats, not the model; the pack's charact
 Still open: whether the character should keep its own specials for a new weapon (only possible between rigs of one
 skeleton) or take the rig's by kind.
 
+## Recipes (weaponanim.py)
+
+A character's model for a weapon is kept as a **recipe** (`data/weapon_models/recipes.json`), built from the discs when
+a pack or a build needs it, never as model bytes: `python tools/randomizer/weaponanim.py OUT [--names] [--tiers]`
+writes a pack per character and stage (`OUT/<name>_<stage>/<name>`, the model in weapon slot 1) and `report.json`.
+The first eleven are the owner's list of 26 Nov 2026 (each recipe holds the owner's note as `spec`, then `status`
+ready / draft / blocked and `notes`). A recipe:
+
+- **base**: `{"own": slot}`, the character's own sub-model of that slot (skeleton, animations, specials), or `{"rig":
+  key, "gear": [parts]}`, its body fitted onto another model (the fitting above). A monster has no weapon part list:
+  its weapon is body parts, named in `gear` (the Destonia Soldier's halberd is part 10, the Rin Ninja's katana part
+  17), and the rig is surveyed without them, so its arm reads right.
+- **weapon_from**: the sub-model whose weapon part list replaces the base's (`"Medion:{t}:3"`, `{t}` the stage, the
+  nearest the donor has). The weapon's geometry lies in the mount's frame (the grip at the origin, the blade along
+  -z), so it fits the host's hand (its mount, 0x30) as it fitted the donor's; the tip (0x11) and grip (0x10) markers
+  move with it; the donor's textures are appended and the old weapon's dropped. `weapon_align: "tip"` puts the
+  donor's tip at the host's mount: Kahn's cestus and glove are his forearm and fist, mounted at his elbow with the tip
+  at the fist (Rock's hammer-fist).
+- **anims**: `{"Special 1": "Special 2"}`, that animation plays the other's definition (frames, distance, commands:
+  hits, freezes, sounds); one the model lacks is added (a monster rig's specials, Item, Magic). Definitions loaded on
+  demand share their chunk: `x8view.fix_loadable` pairs the records and the directory's entries again.
+- **distance**: a definition's distance.
+- **new_anims**: a motion made new, written as an on-demand chunk of its own (`add_motion`): every bone held in a pose
+  (Idle by default) but one, whose position (an offset from its rest place) follows a path of keys; hits and dust at
+  frames. Harold's charge: his hull (bone 1, the parent of all his parts but the projectile's bone 0) forward 60 and
+  back. Packed with x8model.pack, it decodes (X014's scheme) to the keys written.
+
+What the first round found:
+- Marky's Stun Palm (Special 2) is her rod attack's window (frames 70-175) with a freeze; Special 3 already played it.
+- Harold's projectile is his weapon part, flying on bone 0, a bone of its own (Robby's anchor shot too): a weapon swap
+  changes the projectile. Unoma's weapon is mounted on his hand bone, which carries the hand: a thrown anchor needs a
+  bone of its own added under the hand and a track for it in all of his animations (blocked).
+- Kahn's striking arm is not body parts (his weapon list is his forearm and fist; lists 2-3 his unarmed arm): the
+  survey finds one arm, so nothing can be fitted onto him yet (David, Produn blocked).
+- Robby's mesh has three part lists; the swap works on the lists (x8model), not on makepack's two-list rebuild.
+
 ## Not yet
 
 - Packs of characters from outside S3 (their models are in packs, not on the disc): the survey reads disc models only.

@@ -1260,6 +1260,33 @@ class MakePack(unittest.TestCase):
         subs = makepack.sub_models(d, t, ids['Waltz'], 1)
         self.assertEqual(sorted(subs), [0, 1, 2])                                   # bow, crossbow, shell
 
+    def test_weapon_recipes(self):
+        """weaponanim.py (data/weapon_models/recipes.json): a weapon swapped into a character's own model, an animation
+        playing another's definition, a fist weapon put in by its tip, a new motion written as an on-demand chunk"""
+        import makepack, cast, scenario, weaponanim as wa, x8view, x8model, struct
+        d = disc(); t = cast.Tables(d); game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        sub = lambda n, tier, slot: makepack.sub_models(d, t, ids[n], tier)[slot - 1]
+        marky, blade = sub('Marky', 1, 1), sub('Medion', 1, 3)
+        out, note = wa.swap_weapon(marky, blade)
+        self.assertEqual(x8model.mesh_read(wa.chunk(out, 2))['lists'][1][0]['polys'],
+                         x8model.mesh_read(wa.chunk(blade, 2))['lists'][1][0]['polys'])
+        out, notes = wa.remap(out, {'Special 1': 'Special 2'})
+        defs = {df[2]: df for df in x8model.anim_read(wa.chunk(out, 3))['defs']}
+        self.assertEqual(defs[0x80][:2], defs[0x90][:2])                       # Double Palm plays Stun Palm's window
+        self.assertIsNone(x8view.loadable_pick(x8view.Model(out)))            # the on-demand entries paired
+        self.assertLessEqual(x8view.Model(out).polygons, 512)
+        rock, _ = wa.swap_weapon(sub('Rock', 1, 3), sub('Kahn', 1, 3), 'tip')    # Kahn's fist at Rock's grip
+        mk = wa.markers(rock)
+        self.assertEqual(mk[0x11], mk[0x30])
+        harold, _ = wa.add_motion(sub('Harold', 1, 3), 0x30, dict(bone=1, frames=40, start=1000,
+                                                                   path=[[0, 0, 0, 0], [10, 0, 0, -50], [39, 0, 0, 0]], hits=[10]))
+        M = x8view.Model(harold)
+        self.assertIsNone(x8view.loadable_pick(M))
+        k = [a for a in M.anims if a['start'] & 0x1000].index(next(a for a in M.anims if a['code'] == 0x30))
+        c = M.chunks[4 + k]
+        self.assertEqual(x8view.anim_keys(harold[c['off']:c['off'] + c['size']]), (1000, 1039))
+
     def test_rig_survey_and_weapon_model(self):
         """the rig survey (rigs.py: skeletons, roles, joints) and a character on another's rig (weaponmodel.py,
         docs/WEAPON_MODELS.md): Medion's parts on Kate's bow rig within the limits, his head centred, her bow kept"""
