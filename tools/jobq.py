@@ -360,6 +360,17 @@ def say(msg):
     print(f'{time.strftime("%H:%M:%S")} {msg}', flush=True)
 
 
+EXEC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'jobq_exec.py')   # every job runs through it (26 Nov)
+
+
+def read_rc(name):
+    """the exit code jobq_exec.py left for a job, or None"""
+    try:
+        return int(open(os.path.join(Q, name + '.rc')).read().strip())
+    except (OSError, ValueError):
+        return None
+
+
 def finish(j, state, note, rc=None):
     j['state'] = state; j['ended'] = time.strftime('%H:%M:%S'); j['note'] = note
     if rc is not None: j['rc'] = rc
@@ -402,6 +413,11 @@ def run(a):
             for j in jobs:
                 if j['state'] != 'running' or j['name'] in procs or byname.get(j['name']) is not j: continue
                 if j.get('pid') and alive(j['pid'], j.get('pid_ctime')): continue     # adopted: watched by pid only
+                rc = read_rc(j['name'])                     # left by jobq_exec.py when the command ended
+                if rc is not None:
+                    finish(j, 'done' if rc == 0 else 'failed', '' if rc == 0 else f'exit {rc}: ' + last_log_line(j['name']), rc)
+                    say(f'{j["name"]} ended while adopted: exit {rc}')
+                    continue
                 finish(j, 'failed', 'process died (its runner stopped or the job was killed); exit status unknown')
                 say(f'{j["name"]} reaped: its process {j.get("pid")} is gone')
 
@@ -481,7 +497,9 @@ def run(a):
                 lf = open(os.path.join(Q, j['name'] + '.log'), 'wb')
                 lf.write((f'# jobq {time.strftime("%H:%M:%S")}: tools {root} at {commit} (main {main}'
                           + (f', main is {behind} commits ahead' if behind else '') + ')\n').encode()); lf.flush()
-                p = subprocess.Popen(j['cmd'], cwd=root, env=env, stdout=lf, stderr=subprocess.STDOUT)
+                rcf = os.path.join(Q, j['name'] + '.rc')
+                p = subprocess.Popen([sys.executable, '-I', EXEC, rcf, '--'] + j['cmd'], cwd=root, env=env, stdout=lf,
+                                     stderr=subprocess.STDOUT)
                 procs[j['name']] = p; logs[j['name']] = lf
                 j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S'); j['pid'] = p.pid
                 j['pid_ctime'] = proc_ctime(p.pid)
