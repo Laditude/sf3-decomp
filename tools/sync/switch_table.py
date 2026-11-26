@@ -61,7 +61,17 @@ ANCHORS = [
          phase2='the switching point (transitions_flow_2026-11-22): the plan starts with S2 scene 83 up to Syntesis\'s '
                 '"We can barely hear them..."; phase 1 plays 83 whole after S1\'s battle B7 (below)'),
     dict(key='Benetram: All right. Let us all board this train', out='S1', move=(71, 110), line=0x88B,
-         why='scene 71 (S1\'s post-battle scene) ends after Benetram\'s line: the train\'s 3rd car (110.1)'),
+         why='scene 71 (S1\'s post-battle scene) ends after Benetram\'s line: the train\'s 3rd car (110.1)',
+         cut=dict(name='S2_POSTBATTLE', first=0x9DA,
+                  out='none: S1\'s scene 71 plays whole (the user, 18 Nov: "the entire post-battle scene until boarding the '
+                      'train in S1 plays out")',
+                  into='S2 83.2 (X1FED45 f_0605FDE8): the joint conversation (the lines S1\'s scene 71 has, Medion\'s "..." '
+                       'beats, the lines worded differently) and the staging tied to them run unseen (X022\'s skip, the display '
+                       'off) to after Campbell\'s 0x93A (C 0x9D9); shown from there: Medion\'s force taking its leave, the fade, '
+                       'Campbell\'s 0x93B "Come to think of it..." (C 0x9DA) to 0x940 and the chapter end (0x941)'),
+         phase2='built (27 Nov 2026, transitions_flow_2026-11-22 10): S2\'s post-battle scene 83.2 after this switch skips '
+                'the lines before 0x93B and the staging tied to them (the user, 19 Nov: "1 - skip these", "2 - go without '
+                'it")'),
     dict(key='Medion leaves Anafect', out='S2', move=(97, 13),
          why='Anafect Village\'s exit 1 to North of Anafect, battle B7 (row 13), while flag 0x3AF is clear'),
     dict(key='Synbios chapter 2 ends', out='S1', move=(72, 89), line=0x84A,
@@ -106,10 +116,13 @@ ANCHORS = [
     dict(key='Donhort: ...I\'m aware of that, Bresby', out='S3', move=(47, 55), line=0x970,
          why='the Flagship Event (47) ends after Donhort\'s line: Destonia Plains (55.4)'),
     dict(key='Palsis: They must be setting more traps', out='S1', move=(134, 28),
-         why='Lookover Tower (134)\'s exit 3 into the Great Wall, battle B23 (row 28), while flag 0x397 is clear',
-         q='Palsis\'s line (0x86A) is spoken after battle 28 (B23), but the chrono puts S1\'s B23 after the hand-over: phase 1 '
-           'switches before B23 (on the way into it); after it (28 -> 83) would follow the line instead',
-         phase2='if the line is the cut: battle 28 then its victory scene to 0x86A'),
+         why='Synbios leaves Lookover Tower (134) for the Great Wall: its exit 3 into battle B23 (row 28), while flag 0x397 is '
+             'clear; S1 comes back at 28.1, the battle\'s start, whose pre-battle cutscene (X1BTL123 f_0605E680, C 0x985 = '
+             'the bank\'s 0x850) opens with Masqurin\'s "So this is the famous Great Wall..." (the user, round 42, BP10, '
+             '27 Nov 2026: "S1 B22 transition should be updated to be when Synbios leaves Lookover Tower for Lookover Wall '
+             '(my mistake, I selected the wrong trigger for changing perspective there), and the S1 B23 transition would '
+             'start from Synbios entering the great wall with Masquirin\'s line describing the famous Great Wall": the '
+             'hand-over\'s line, Palsis\'s 0x86A after B23, is not the trigger)'),
     dict(key='Bresby: You', out='S3', move=(126, 53), line=0x9F9,
          why='Destonia Castle (126): Bresby\'s line and S3\'s chapter summary (0xA09), then Destonia HQ (53.1)'),
     dict(key='Medion leaves Saraband Pier', out='S2', move=(156, 160),
@@ -194,8 +207,12 @@ REPLAN_ANCHORS = [
              'to Saraband West District (49.12)'),
 ]
 # phase 2's line cuts the scene C knows (decomp/include/sync_cuts.h: SYNC_CUT_<name> = the switch's done index; a cut no
-# switch of the table makes gets 255, which banks.h's bank_cut_out never arms)
-CUTS = ('S1_MEETING', 'S2_GENERALS')
+# switch of the table makes gets 255, which banks.h's bank_cut_out never arms). A cut has an out half (`next`: the
+# leaving scene stops there and makes the switch's move), an in half (`first`: the entering scene runs unseen to that
+# message), or both (then the campaign's mark carries the in half's due, bank_cut_out / bank_cut_in); one half alone needs
+# no mark (bank_cut_next: S2_SWITCHPOINT's out half, then S1 from its resume point; S2_POSTBATTLE's in half, the switch's
+# entry into S2 after S1's whole scene)
+CUTS = ('S1_MEETING', 'S2_GENERALS', 'S2_SWITCHPOINT', 'S2_POSTBATTLE')
 CUTS_H = os.path.join(ROOT, 'decomp', 'include', 'sync_cuts.h')
 CHRONO_OPENING = [
     dict(key='Synbios enters Imperial district', out='S1', move=(41, 43),
@@ -252,10 +269,16 @@ EXTRA = {
         dict(key='(the switching point: S1 before its pre-battle scene)', out='S1', move=(12, 70),
              why='battle B7 (row 12, Railhead North Plain) won: Railway Switching Point (70.1), S1\'s pre-battle scene; the '
                  'plan plays Medion\'s pre-battle scene before it (transitions_flow_2026-11-22, switching point 1-3)'),
-        dict(key='(the switching point: S2 into battle B5)', out='S2', move=(83, 11),
-             why='scene 83, Medion\'s pre-battle scene, played whole, goes to battle B5 (row 11)',
-             phase2='cut after Syntesis\'s "We can barely hear them from over here. Let\'s get a little closer"; the '
-                    'confrontation duplicated from S1 and 0x911-0x913 dropped'),
+        dict(key='(the switching point: S2 into battle B5)', out='S2', move=(83, 11), line=0x8F8,
+             why='scene 83, Medion\'s pre-battle scene, cut after Syntesis\'s 0x8F8, then its own end\'s move to battle B5 '
+                 '(row 11)',
+             cut=dict(name='S2_SWITCHPOINT', next=0x998, set=[0x809],
+                      out='S2 83 (X1FED45 f_0605E610, entry 1) after Syntesis\'s 0x8F8 (C 0x997): the scene\'s own end (the '
+                          'music and a 90-frame fade out, flag 0x809, exit 1: the move 83 -> 11.1)',
+                      into='none: S1 resumes at its scene 70 from its start (phase 1)'),
+             phase2='built (27 Nov 2026, transitions_flow_2026-11-22 1): Medion\'s pre-battle scene ends after Syntesis\'s '
+                    '"We can barely hear them from here. Let\'s get a little closer"; the confrontation duplicated from S1 '
+                    'and the three S2-only lines 0x911-0x913 dropped (an actual cut, the user 18 Nov)'),
         dict(key='(the switching point: S1 battle B8 won)', out='S1', move=(13, 71),
              why='battle B8 (row 13) won: S1\'s post-battle scene 71 (switching point 4-5)'),
         dict(key='(the switching point: S2 battle B5 won)', out='S2', move=(11, 83),
@@ -486,7 +509,8 @@ def write_json(t, path):
                         ([s['at'][0], None] if s['at'] else None),
                         after=s['seq'] if s['seq'] else 0, battles=s['battles'],
                         **{k: True for k in ('phase2', 'phase3') if s.get(k)},
-                        **({'cut': dict(name=s['cut']['name'], next=f'0x{s["cut"]["next"]:03X}', first=f'0x{s["cut"]["first"]:03X}',
+                        **({'cut': dict(name=s['cut']['name'],
+                                        **{k: f'0x{s["cut"][k]:03X}' for k in ('next', 'first') if s['cut'].get(k) is not None},
                                         **{k: [f'0x{f:03X}' for f in s['cut'][k]] for k in ('set', 'clear') if s['cut'].get(k)})}
                            if s.get('cut') else {}),
                         **({'join_lvl': s['join']} if s.get('join') else {})))
@@ -499,7 +523,8 @@ def write_json(t, path):
                              'phase3: a cut the later phases make inside that scene or battle; cut (phase 2, built): the '
                              'line cut the scene C makes (decomp/include/sync_cuts.h), next: the leaving scene\'s message '
                              'counter at the switch (its first line not shown), first: the counter where the other half is '
-                             'shown from, set / clear: story flags the leaving bank holds then (its skipped tail\'s saved '
+                             'shown from (a cut with one of the two has that half alone, and no mark), set / clear: story '
+                             'flags the leaving bank holds then (its skipped tail\'s saved '
                              'writes made, or its end\'s left for later); join_lvl: the replan\'s Join Lvl of the stretch\'s '
                              'steps (the level a member who '
                              'joins from then on joins at; data, nothing reads it yet)',

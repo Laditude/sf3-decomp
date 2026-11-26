@@ -5,4 +5,6 @@
 #define SYNC_CUTS_H
 #define SYNC_CUT_S1_MEETING         1   /* switch 2: S1 43 -> 6, into S2 */
 #define SYNC_CUT_S2_GENERALS        6   /* switch 7: S2 56 -> 49, into S1 */
+#define SYNC_CUT_S2_SWITCHPOINT    14   /* switch 15: S2 83 -> 11, into S1 */
+#define SYNC_CUT_S2_POSTBATTLE     17   /* switch 18: S1 71 -> 110, into S2 */
 #endif

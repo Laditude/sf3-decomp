@@ -362,6 +362,11 @@ ORIG(0x0605E610) void f_0605E610(void)
   x022_actor_set_anim(0x16,3);
   x022_actor_wait_anim(0x16);
   x022_say(0x16,0x80);
+  /* (BANK_SYNC, the Synchronology's switching point: transitions_flow_2026-11-22 1, docs/SYNC_BATTLES.md "Phase 2")
+   * Medion's side ends after Syntesis's 0x8F8 "We can barely hear them from here. Let's get a little closer." (C
+   * 0x997): the confrontation S1 shows and 0x911-0x913 (an actual cut, the user 18 Nov) dropped; the scene's own end
+   * (the music and a 90-frame fade out, flag 0x809, exit 1: the move 83 -> 11 of the switch to S1's scene 70) */
+  if (bank_cut_next(SYNC_CUT_S2_SWITCHPOINT)) goto cut;
   x022_wait(10);
   x022_actor_turn_toward(0x3d,0x14);
   x022_actor_turn_toward(0x15,0x14);
@@ -685,6 +690,7 @@ ORIG(0x0605E610) void f_0605E610(void)
   x022_actor_walk_to(0x16,0,0x3300000);
   x022_actor_set_anim(0x17,2);
   x022_actor_walk_to(0x17,0,0x3500000);
+cut:
   (*(volatile u32 *)0x06023AF4) = 0x5a;
   s1st_sound_cmd(0xf0);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
@@ -701,8 +707,14 @@ ORIG(0x0605FDE8) void f_0605FDE8(void)
   undefined2 *puVar2;
   int iVar3;
   uint a0;
-  
+
   x002_cutscene_begin();
+  /* (BANK_SYNC, the Synchronology's switching point: transitions_flow_2026-11-22 10, docs/SYNC_BATTLES.md "Phase 2")
+   * Medion's post-battle scene after S1's (switch SYNC_CUT_S2_POSTBATTLE, S1 71 -> 110, brought S2 here, the next not
+   * yet): the joint conversation S1's scene 71 showed, Medion's "..." beats and the lines worded differently run
+   * unseen (X022's skip, the display off), with the staging tied to them; shown from after Campbell's 0x93A (C 0x9D9,
+   * below): Medion's force taking its leave, the fade, then Campbell's 0x93B "Come to think of it..." (C 0x9DA) on */
+  if (bank_cut_next(SYNC_CUT_S2_POSTBATTLE + 1)) bank_ff_start(0x9da);
   bank_s2_file_load_wait(0x47f,0x210000);
   x005_sprite_register_sheet(0x210000);
   x022_load_char_sprites(0x6064320,0x2585ec);
@@ -990,6 +1002,9 @@ ORIG(0x0605FDE8) void f_0605FDE8(void)
   iVar3 = x022_actor_get(0x15);
   *(byte *)(iVar3 + 0x62) = *(byte *)(iVar3 + 0x62) | 1;
   x022_say(0x15,0x80);
+  /* (BANK_SYNC) the skip above ends here, after Campbell's 0x93A: the rows from here to 0x93B play (the plan's rule:
+   * only the staging leading into a skipped line goes with it) */
+  if (BANK_SYNC && BANK_SKIP_MSG > 0) bank_ff_end();
   x022_actor_set_anim(1,3);
   x022_actor_wait_anim(1);
   x022_actor_set_anim(0x15,3);

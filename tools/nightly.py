@@ -126,7 +126,11 @@ SYNC_FRAMES = 300000                     # sync_aio: as long as a Standalone sto
 # switch is made by the leaving scene's own C at its cut line (S1's meeting: X1SARA3 f_0605E17C, from cell 2's event), so the
 # guide's forced move 43 -> 6 skips the cut and its checks fail: the meeting's cell (and the exits the guide would force)
 # are stepped on as the leader's walk sets them; B3's two leaders fall first, the rest by the game's own rules (switch 8)
-SYNC_EVENTS = ['2:47:exit:2', '1:43:cell:2', '2:49:cell:12', '1:51:exit:1', '1:54:exit:2', '2:56:exit:1', '1:58:exit:6']
+# (27 Nov 2026, sync3a) the switching point's two cuts run from their scenes' own entries (S2 83.1, 83.2): no step. Switch
+# 33's trigger (the user, round 42: Synbios leaving Lookover Tower for the Great Wall) is Lookover Tower's exit 3 (S1 134):
+# stepped on, so the switch fires by the scene's own exit instead of the guide's forced move
+SYNC_EVENTS = ['2:47:exit:2', '1:43:cell:2', '2:49:cell:12', '1:51:exit:1', '1:54:exit:2', '2:56:exit:1', '1:58:exit:6',
+               '1:134:exit:3']
 SYNC_KILL_FIRST = ['1:8:0x80,0x87']
 
 # step: (slots, after, in the quick run)
