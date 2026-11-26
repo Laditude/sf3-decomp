@@ -694,6 +694,9 @@ ORIG(0x0604A0F4) u32 *mv_gfs_new_impl(u32 file, u32 a, u32 b, u32 c, u32 d, u32 
     blk[9] = f;
     blk[10] = 0;
     blk[11] = 7;
+#ifdef PLATFORM_PC
+    blk[12] = 0;   /* the callee reads it; the original's frame holds whatever was there, zero is the neutral value */
+#endif
     return mv_new(a, b, blk);
 }
 
