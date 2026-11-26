@@ -17,7 +17,8 @@ every scenario's games), the file, which loads in its own bank.
 --join ID,..: SYNTHETIC: recruits who join later put in the active force (a force over the next battle's limit).
 --level ID=LV,..: SYNTHETIC: levels set (e.g. the leader the lowest, so the rule's "never the leader" shows).
 Then each talk target of the room in turn (emu/npc_visit.py: placed beside it, the talk button) until the HQ's menu is up
-(X026 export 1's record 0x0607F200: messages 0x42-0x45), its third icon (right: the party screen) chosen.
+(X026 export 1's record 0x0607F200: messages 0x42-0x45), its fourth icon (bottom: the party screen) chosen; when the
+reserve is empty after the HQ's fit, the scene says its line instead (as the original) and the force is checked alone.
 Checked on the screen (X026's variables, decomp/s3/x026.c):
 - the active force (X002 nibbles) against the model: the limit of the next battle (reserve_limits.h's run of the save's
   bank, the first battle whose won flag is clear; 12 when none) and x002_force_fit's rule from the force before the
@@ -190,7 +191,10 @@ class Run:
         return False
 
     def settle(self, frames=3000):
-        """confirm taps (the talk button) until the field loop idles 30 frames"""
+        """cancel taps until the field loop idles 30 frames: any button turns a page, and cancel also leaves a menu (a church
+        save continues in the priest's menu: the talk button chose its first icon again and again, SFORCE33_12) and answers
+        a question no"""
+        back = NV.buttons(self.h)[1]
         idle = 0
         for f in range(frames):
             if NV.is_idle(self.h):
@@ -199,7 +203,7 @@ class Run:
                 self.run(1)
             else:
                 idle = 0
-                self.run(1, ('R',) if f % 20 in range(10, 13) else ())
+                self.run(1, (back,) if f % 20 in range(10, 13) else ())
         return False
 
     def request(self, row, entry):
@@ -215,7 +219,7 @@ class Run:
                 h.run(600)
                 return h.r16(self.gs() + 0x10), h.r16(self.gs() + 0x12)
             h.load_state(cand)
-            self.run(3, ('R',)); self.run(37)
+            self.run(3, (NV.buttons(h)[1],)); self.run(37)          # (cancel: talk would start a talk beside someone)
         return None
 
     # ---- the HQ's person -----------------------------------------------------------------------------------------------
@@ -357,12 +361,29 @@ def main():
         R.check(False, 'no talk target of the room opened the HQ\'s menu'); R.shot('no_hq'); return done()
     R.run(30); R.shot('hq_menu')
     h.write(WIN_ACTIVE, bytes(4)); h.write(WIN_RESERVE, bytes(4))
-    R.tap('RIGHT', 20); R.tap('B', 10)
+    # the party screen is the menu's fourth icon, the bottom one (the scene library's sc_hq_menu, lib_town2.c 0x0605E580:
+    # 1 deposit (left), 2 withdraw (right), 3 the party screen). It trims or fills the force first (X002 export 26 with
+    # 12: the next battle's limit) and, as the original, says its line (msg + 18) instead when the reserve is then empty
+    # (the user, round 41, R1 A: "At the HQ only, as now, but with the new rules")
+    R.tap('DOWN', 20); R.tap('B', 10)
     for f in range(600):
         if h.r32(WIN_ACTIVE) and h.r32(WIN_RESERVE): break
         R.run(1)
     else:
-        R.check(False, 'the party screen did not open (reserve empty: the scene\'s line instead?)'); R.shot('no_screen'); return done()
+        grp2, lead2, nib2, _, _ = R.force()
+        act = [i for i in range(60) if nib2[i] == grp2]
+        res = [i for i in range(60) if nib2[i] == grp2 | 8]
+        R.shot('no_screen')
+        R.say(f'the party icon chosen, no screen: active {len(act)} ({R.names(act)}); reserve {len(res)}')
+        R.check(act == want_act and res == want_res, f'the active force is the model\'s: {lim} by level, leader kept')
+        R.check(not want_res, 'no screen because the reserve is empty after the HQ\'s fit (the scene\'s line, as the original)')
+        if a.lock or a.scroll or a.swap: R.say('(--lock, --scroll, --swap: no screen to check them on)')
+        for k in range(6):
+            R.tap('A', 30)
+            if not R.hq_menu_up() and NV.is_idle(h): break
+        R.settle(1200); R.shot('closed')
+        R.check(NV.is_idle(h), 'back in the field, the player in control')
+        return done()
     R.run(40); R.shot('opened')
     grp2, lead2, nib2, lv2, _ = R.force()
     act = [i for i in range(60) if nib2[i] == grp2]
