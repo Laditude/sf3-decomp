@@ -6040,3 +6040,65 @@ within the original's own timing spread. The tool, its rule and the per-file res
   drawing commands in combat (15), 367 of 443 on the battle map (22), 189 of 289 (7), 67 of 161 in a town (11); RGB
   texture sprites 576 / 426 / 130 / 72; half-transparency only in menus (the shop list's bar). The 8-bit frame buffer
   of the 640/704 modes holds palette codes and does none of it.
+
+## Scene-C slips from SF3PC's story run; the original's own reads of low addresses (code + Beetle, 26 Nov 2026; SF3PC requests 14-18)
+
+- **X1SINKO's ice particles** (`f_060609F4`, the task Yasha's cutscene `f_0605E9B0` adds before the Art of Trinity,
+  scene 147 entry 5 after battle 24): 80 frames in 100 an object 0x1191 (script 0x0606409C) at x = r3 % 128 + 0x43C,
+  y = -(r2 % 70), z = r1 % 128 + 0x27C, r1-r3 the three `s1st_rand16()` in call order (0x06060A0E, 0x06060A32,
+  0x06060A56). The original divides through SHC's shift helpers 0x06020DFE (7 `shar r4`) and 0x06020E00 (6): they
+  shift r4 in place and leave r0 alone, so `r0 - (r4 << 7)` is the remainder (the /70 by `dmuls.l 0xEA0EA0EB`, the
+  sign fix `shll; subc`). Ghidra's draft took the helper's r4 as the result and computed `q + r * -0x80`: particles some
+  30,000 units off that never reached their end, X005's 80 objects filled, and `f_06060B98` (the original's loop: 31
+  objects made, retrying while `x005_obj_create` returns 0) never ended: the hang SF3PC met in 147.5 (a Saturn image
+  of the same C runs the same code). GCC -Os compiles the C `%` to the same shift helpers and a `dmuls.l`, no libcall.
+- **Calls through the 0x06078000 overlay named after X033.** `tools/ghidra/scenes_import.py` maps X033 at 0x06078000
+  for every scene (its FIELD and BATTLE lists), so the drafts named a call into X023, X025, X026, X027 or X044 after
+  X033's export there and gave it X033's parameter count. Two of them lost an argument: X027's export 0
+  `x027_blacksmith(msg)` drafted `x033_new_game()` in 7 scenes (the original's r4: X1DLROOM 0x9F8, X1FUTTIN 0xA22,
+  X1GLRM01 0x984, X1HOWIN 0xA35, X1LEMIN2 0xA0B, X1OH_RM 0xA31, X1SHOP_T 0xA23: the smith's text decoded from whatever
+  r4 held) and X026's export 3 `x026_deposit(msg, label)` drafted `x033_apply_pending_exp(msg)` in 15 S3 HQs (r5, the
+  label base X026 keeps at 0x0607F708 for the depot windows' 9 labels, the withdraw's value beside it: 0x959-0x9E4).
+  S1's and S2's HQs already passed it. `tools/decomp/call_args.py` (8 Nov) didn't see them: it counted an engine
+  function's registers by its own address and at the 0x06070000 slots only, so a call through any other export slot
+  was never checked. Its `module_slots()` now counts every module's export slots (the base from the .setup), a shared
+  non-overlay base (0x06054500 X007/X008, 0x06068000 X011/X021) by the file's own module, an overlay's by the largest.
+  Over S3, S1, S2 and the PD that finds the 22 calls and nothing else that changes behaviour: X1DLMANT, X1LEMONC,
+  X1FNKA01 and X1FNKA6 set r4 for X008's export 21 (`x008_place_names`, which writes r4 before reading it) and S1's and
+  S2's battle files r5 = 0 for X007's export 16 (`x007_unit_vanish`, r5 written first): the original's leftovers.
+- **Stack arguments dropped where call_args couldn't pair the calls** (a call inside a function-like macro, or a function
+  whose C makes a different number of calls to the target than the original: `--stack` skipped those): X1BTL309's
+  `GO_TO_CELL` gave export 28 (`x012_path_to`, six parameters) four, so `x012_cost_at` read the caller's stack words as
+  the cost map (SF3PC saw 0x12C4); the original pushes attr then cost at all four calls (0x06060834-0x06060BA8).
+  X1BTL309's unit 0x90 gave export 39 (`x012_ai_approach`, six) four; the original pushes mode 2 and ctx (0x0606067E).
+  X1BTL328's `RIG_MOVE` gave X022's export 69 (`x022_obj_move_timed(o, x, y, z, frames)`) four; the original pushes the
+  frames (40 in the four cannon shots, 60, 30, 30). A scan with the macros expanded and unpaired functions checked by
+  their fewest pushes found no other.
+- **X1BTL308's gate: the original's own call.** `b308_after_turn` (scene hook 8, 0x0605E230), when unit 0x94 is at 0 HP
+  and still on the field, clears its +0x99 and calls 0x060701A4 with r4 = 0x94, r5 = r6 = 0x10000000 (0x0605E27A-
+  0x0605E286): X022's export 35 (an actor sent far away, as `x022_actor_set_pos(63, 0x10000000, 0x10000000)` does in
+  the scene's cutscene), but in battle X012 sits there and its export 35 is `x012_ai_item(unit, cost, attr, act, ctx)`.
+  It runs `x012_unit_move_range(0x94, 0x10000000, 0x10000000)` (hook 35, the hostiles' cells blocked and unblocked in
+  the attribute map, the cost map filled, 0x0607BAE0 = 2) and returns 0 at the item count: the gate carries no item
+  (record 0x06032060 +0x2C/+0x30 all 0 in battle 8's states), so act (r7, not set by the hook) and ctx are never used.
+  On a Saturn 0x10000000 is the cached alias of 0x00000000: the SH-2 drives 27 address lines (Beetle's
+  `ExtBusRead_INLINE`: `A &= (1 << 27) - 1`), so the maps lie on the BIOS ROM: writes go nowhere (write-through, no
+  allocate on a miss; a line already in the cache takes the written value until it is evicted), reads return BIOS
+  bytes. Nothing of it outlasts the call but 0x0607BAE0 = 2, the same on any machine. Our C matches.
+- **Reads of low addresses SF3PC logged** (its `--low-log`): `x022_set_color_base` 0x0C, 0x14 (chapter 6, battle 26's
+  end) is X1BTL326's `last_words` (0x0605F0CC): for each talker (0x80-0x82) in the battle, on the field and at 0 HP it
+  begins a cutscene and moves the camera to its object's x (+12) and z (+20), the object from X007 1 taken without a
+  check; the original does the same (`mov.l @(12,r10)`, `@(20,r10)` at 0x0605F11C), so a talker with no object makes
+  the original read the BIOS words at 0x0C and 0x14 too (SF3PC reached it after its driver's forced win, every
+  enemy's HP set to 0 with no combat). `x014_ramp_of` 0x4C (the final chapter) is EFFECT block 58's `e58_grid_step`
+  (Proserpina, 0x0604BF84): it reads the near side's model record +76 (its VDP1 colour bank) twice with no check for no
+  near side, as the original does at 0x0604C1FC-0x0604C21C (`EF_SIDE0` = *X014_VAR(95)); with no near side the original
+  reads the BIOS halfword at 0x4C and copies its palette to VDP1 colour table 0x25C00000 + 8 x that. Both are the
+  original's; the PC matches it by returning the BIOS bytes. `sgl_gour_shade` reading 0x00020021-0x0002005F and
+  0x00060000-0x0006003E (battle 9) is not traced (`OPEN_ISSUES.md` O106): those are colour ramps 53 and 49, past X014's
+  49-entry table at 0x0609A91C (49: 0x00060000, 53: 0x00020021), chosen by a model item's light byte (+1) 0x35 / 0x31,
+  bits 4 and 5 both set. `x014_part_draw` (both calls, 0x06095A36 and 0x06095BB6), `x014_ramp_of`, `x014_light_cb` (keeps
+  bits 4-7), EFFECT's `ef_attr_flat` / `ef_attr_smooth` (each clears the other's bit) and `e19_item_flag` (ORs bit 4 in)
+  are the original's instructions in C. On a Saturn ramp 0x00020021 would make 1ST's `mov.w @(r0,r10),r0` (0x060132E4)
+  misaligned, a CPU address error (Beetle's `MemRead` raises PEX_CPUADDR) and 1ST's ADDRESS ERROR stop, so either the
+  item never gets both bits there or the original stops as well.

@@ -895,3 +895,22 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **O91 (Garosh test): the test.** `garosh_sprite_test.py map` now near-matches the texture and saves states at the first 12 moving
   frames; on the new S1 image PASS: 10 moving frames, 8 of 10 states show CBE15 frames 13, 14 and 15 at 1.00, XB101EV's set never.
 
+## 26 Nov 2026, pcstory: scene-C slips from SF3PC's story run (branch pcstory; SF3PC requests 14-18)
+
+- **call_args counts every export slot** (`tools/decomp/call_args.py` `module_slots()`, `file_counts()`): the register
+  check (`call_args.py` without options, 8 Nov) knew an engine function's argument count by its own address and at the
+  0x06070000 slots only. A scene calls most engine code through export thunks, and every call through another module's
+  thunk was skipped, which is how X027's blacksmith (export 0 at 0x06078000) and X026's deposit (export 3) kept a
+  dropped argument in 22 S3 calls. Now each module's export table is read (the base from Work/S3/<module>.BIN.setup,
+  the counts from its C); where several modules load at a base the file's own one counts (its Ghidra .setup:
+  0x06054500 is X007 in battles, X008 in the field), at an overlay base (scene_pipe's OVERLAY_BASES: 0x06078000,
+  0x06088000, 0x060A0000, 0x0028C000) the largest, and the original's registers decide as before (the run set from r4
+  up). The fix text of a call through a cast (`((s32 (*)())0x060545FC)()`) no longer starts at the cast's parenthesis.
+- **Not changed, and left for a later pass:** `--stack` still pairs a function's calls by count in the raw text, so a call
+  inside a function-like macro or in a function whose C makes a different number of calls to the target than the
+  original is skipped (X1BTL309's GO_TO_CELL, X1BTL328's RIG_MOVE). This session's one-off check expanded the macros and
+  compared unpaired functions by their fewest pushed words (scratch, described in Work/runs/agents/2026-11-26_pcstory.md);
+  folding that into call_args is OPEN_ISSUES O107.
+- **Fixes toward the original change the packed S3 scene files, not the modules**: the fit check's ident (modules
+  switches off) is unaffected; the S3 scene files X1SINKO, X1BTL309, X1BTL328, the 7 smiths' and the 14 HQ files'
+  builds differ from main's, which is the point.
