@@ -904,10 +904,13 @@ def relink(a):
     # X002: the items' rows (`banks`, ITEM_ROWS_N x 24 bytes) end its region, so its code ends before them (16 Nov 2026:
     # with EXTENDED_SPECIALS and the block's id x002_main grew and the original's order ended the code at 0x0602D1E8,
     # past the rows' 0x0602D1DC; a layout that fitted before is the same)
+    # X011, X021, X026: the spells' icon table (`banks`, icon_tables: 300 bytes) ends each region (banks.h
+    # BANK_X026_SPELL_ICONS), so their code ends before it (26 Nov 2026: with RESERVES_ALWAYS and the Definitive set
+    # X026's layout_fit filled its region to 0x0607D5E4 and `banks` stopped; the fit check, which runs no `banks`, passed)
     x3 = ms['X003']
     relink_modules.ROOM = ({} if 'standalone' in SC else      # (no S1 code goes into the PD Standalone's X007/X013,
                            {'X007': S1_X007_ROOM + BATTLE_END - BATTLE_ADDR, 'X013': S1_X013_ROOM,   # no items' text)
-                            'X002': 24 * ITEM_ROWS_N})
+                            'X002': 24 * ITEM_ROWS_N, **{m: 300 for m in ICON_TABLES}})
     relink_modules.HOLE = {} if 'standalone' in SC else {'X003': (ITEM_TEXT_AT, ITEM_TEXT_ROOM)}
     out = os.path.join(BANKS, OPT_OUT, 'relinked')
     clear_stamp(out)
