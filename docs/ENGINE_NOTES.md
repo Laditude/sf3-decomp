@@ -5736,6 +5736,17 @@ within the original's own timing spread. The tool, its rule and the per-file res
   (command 0x01) does not reset it. **s1st_sound_init sets players 2-7 to 127** at start-up (`snd_slot_volume(i, 127, 0)`);
   nothing changes them afterwards: only players 0 and 1 (the music, the jingles at 105) take volume commands. In battle 4 the
   hum's four slots sound at total level 12.
+- **The hum on a Continue** (Beetle, round39b): X1BTL304's init starts 0x284 only with flag 0x301 clear. 0x0605E774
+  (a unit at Walcuray's device, `f_06061CBC`) stops it (0x212, then 0xFB) and sets 0x301; the 0x315 event starts it
+  again and clears 0x301. So a battle-4 save made while Walcuray is quiet continues without the hum (Ch1 SFORCE33_13 has
+  0x301 set, SFORCE33_11 clear). With QUIET_WALCURAY the Definitive's default (50 %) gave player 2 level 111 on a
+  Continue of SFORCE33_11, and after the options' row one step right (+0x11A = 121), a save and a power cycle, 120.
+- **X032's record list already holds the picked record** (Beetle, round39b): while Gabriel's "Select record to load" is
+  up, the game state shows the file's scene and flags (0x103 for a battle save), before the load is confirmed: a test
+  that waits for the save's scene must keep confirming until the scene runs. On the all-in-one with SAVE_UNIFIED an
+  original file gives no save slot (x032_load), so the battle map's Save opens the file menu on New; with the user's
+  381-block S3 file in the internal memory there is no room for a new unified file, and Save over the file (icon 1,
+  LEFT) is the way (x032_fm_do save k 1: the file deleted, the game written again).
 - **The field menu's member list** (X021 export 10's icon 3, X017 export 0) lists X002 export 20's mode 1 (the active party)
   out of battle and mode 0 (the party and its reserve) under flag 0x22E (the HQ); export 1 (the status pages: their paging
   and the friendship tab's list) and export 2 choose the same way. With the COMPLETE save's force (1 active, 19 in reserve,
