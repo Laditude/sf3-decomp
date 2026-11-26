@@ -5953,3 +5953,45 @@ within the original's own timing spread. The tool, its rule and the per-file res
   the field menu (its four icons are type 2 images), the battle map's unit and land-effect windows and item menu, the
   combat HUD windows and the spell-name banner, the start's load-record menu (the wizard's scene). Only types 1, 2 and
   16-23 occurred.
+
+## The screen mode and what SGL sizes from it; VDP1's frame-buffer store (code + Beetle, 26 Nov 2026; the 352 study)
+
+- **The TV mode is set once**: `s1st_hw_init` (1ST 0x06010758) calls `fs_system_reinit` (0x06020B18, SGL's slInitSystem)
+  with mode 1 (320 x 240) and frame period -2 (30 a second, +176 bit 7: the frame buffers change only when VDP1 has
+  ended). It is the only caller in S3's modules. SGL's modes: 0-3 at 320 (224/240/256 lines), 4-7 at 352, 8-11 at 640,
+  12-15 at 704, +16 interlaced; half sizes at 0x0600D550, TVMD's low byte at 0x0600D5D0. Mode bit 2 changes the system
+  clock through the BIOS (`*0x06000320`, last state `*0x06000324`): 28.6364 MHz for 352/704, 26.8466 for 320/640.
+  Mode bit 3 sets VDP1's TVMR bit 0, the 8-bit 1024 x 256 frame buffer, for 640/704 (`sgl_screen_init` 0x0601001C).
+- **Sized from the mode**: `sgl_vdp2_init` 0x0600D2F0: the TVMD image GBR+192 (0x060FFCC0; the whole register image,
+  0x90 words, is DMA'd to VDP2 at each due V-blank, `sgl_isr_vblank_in` 0x0600407E) and the screen size GBR+128 (X014's
+  combat window and X044's read it). `sgl_screen_init`: VDP1's system clip (VRAM +0x14), FBCR, PTMR 2, EWRR 0x58FF
+  (352 x 256 whatever the mode). The slave's screen set-up (1ST 0x06015970): the default window block 0x060FFEFC (a user
+  clip command image, and a local coordinate command at 0x060FFF28; `sgl_frame_synch` 0x0600E722 makes GBR+104..+152
+  from it each frame) and **the frame's clear sprite**: the template 0x06015BAC (ctl 0x0501, a scaled sprite with the
+  zoom point upper left; PMOD 0x0868 and SRCA 0x179E put there by `s1st_10724` 0x06010724), corner -half size, size
+  2 x half - 1. The master puts it first in the list's indirect DMA table (0x0600E99C, when 0x260FFCB0 bit 7), so it is
+  the list's first drawing command. The slave's window command (`sgl_window_set` 0x0600E5EC -> 0x06015AEC) rewrites its
+  corner to -centre but not its size. SGL never asks VDP1 to erase (`sgl_isr_vblank_out` 0x060041D4 writes FBCR 3,
+  change only): this sprite is the frame's erase. `sgl_work_reset` 0x0600DF7C puts half the screen size into RBG0's
+  Px/Py and Cx/Cy (rotation records 0x060FFE1C / 0x060FFE84, words 13 and 15).
+- **Hard-coded 320**: `sgl_window_set(0, 8, 0x13F, 0xE7, .., 0xA0, 120)` with `sgl_window_b(0, 8, 0x13F, 0xE7)` in 1ST
+  `s1st_display_init` 0x06010844 and X006 `x006_map_init` 0x06044040, S3's x1daidai and x1hnend2, S2's x1hnend, PD's
+  x1illust (which also uses a 640 x 448 window). VDP2's W0 and W1 start as (0, 0)-(638, 446) half pixels (SGL's register
+  image 0x0600D650 + 0xC0); `sgl_window_b` 0x0600CCD4 sets W1. WCTLA 0x030C, WCTLC 0x000C: NBG0 and RBG0 are shown only
+  inside W1; NBG1 through W0's line table (X003's shading, 0x0603B6F0). BGON 0x111E in towns, 0x011F in combat, 0x111F
+  on the battle map.
+- **The frame change** (+176 bit 7): at the due V-blank `sgl_isr_vblank_out` tests VDP1's EDSR CEF (0x06004244; not ended:
+  another V-blank, 0x060042EE) and the game's frame flag 0x260FFCA8 (0x0600424C), then FBCR 3 (0x06004250). Watching
+  0x06004240 / 0x06004248 / 0x06004250 in Beetle tells a VDP1-late frame from a CPU-late one.
+- **VDP1's frame-buffer store**: 1ST `s1st_fb_copy` 0x06011740 and `s1st_fb_copy_start` 0x06011878 (job 0x060119B8; the
+  page word 0x25CBC408, row 241 x 4, 0xFB00 / 0xFB01) keep data in the frame buffers' off-screen columns x 320-511: the
+  start address is offset + 0x25C80280, rows of 0x180 bytes 0x400 apart, up to 0x18000 a page. X007 (x007.c:4167, 4195)
+  parks 0x06070000-0x06087FFF there around each combat scene (96 KB: offset 0xC000, page 0xFB00 0xC000-0x17FFF, page
+  0xFB01 0-0xBFFF) and reads it back after. In the user's S3 states the columns hold 41,000-45,000 non-zero words a
+  page. Anything VDP1 draws at x 320 or more corrupts it: with a 352-wide clip and clear sprite (the 352 debug patch)
+  sc5's combat faulted about 300 frames in (master PC 0x06010632); with the store moved to x 352-511 (rows of 0x140
+  bytes, 80 KB a page) and the parked data moved, the battle went on (1,600 frames). Work/reports/widescreen_352_2026-11-26.
+- **Colour calculation VDP1 is asked for** (one frame each, the user's states): gouraud (PMOD mode 4) on 655 of 773
+  drawing commands in combat (15), 367 of 443 on the battle map (22), 189 of 289 (7), 67 of 161 in a town (11); RGB
+  texture sprites 576 / 426 / 130 / 72; half-transparency only in menus (the shop list's bar). The 8-bit frame buffer
+  of the 640/704 modes holds palette codes and does none of it.
