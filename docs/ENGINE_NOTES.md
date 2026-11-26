@@ -5752,3 +5752,40 @@ within the original's own timing spread. The tool, its rule and the per-file res
   (31 sectors) then X8PC07X.BIN (91 sectors, the stride); the combat that follows reads only X2ST001.BIN, the target's
   X8PC868.BIN and X045.BIN. Data moved out of a sub-model's stride (an animation pool) costs a seek in the combat's black
   screen.
+
+## Widescreen B: the one camera, the lights, the drawn window (code + Beetle, 26 Nov 2026; `OPT_WIDESCREEN_3D`)
+
+- **Every 3D view's camera is made by `sgl_look_at` (1ST 0x06009BF8)** on an identity (1ST 0x0601568A(0), or the unit
+  push 0x06015676): X005 `x005_draw_task` 0x0603DEFC, X006 `x006_frame` 0x06044E44 (twice: the view, then the LAST
+  camera for `x006_sky`), X008 (2), X014 `x014_scene_task` 0x0608AC48 (each frame: look-at, `sgl_matrix_get` into 0x06023A60, its inverse 0x0600FAE8
+  into 0x06023A30), X022 (a speaker's screen point), X044 (S3 and PD), EFFECT.BIN (lib_effect, lib_fx, 50 blocks), and
+  the scene libraries and about 30 scene files of all four discs. So one change there, `diag(3/4, 1, 1)` taken first
+  (`sgl_matrix_col_scale(m, 0xC000)` 0x0601571C before its `sgl_rot_z`), scales the x row of every camera: a projected
+  x is focal x / z, so the 3D is drawn with 4/3 the horizontal field of view. Files that reset the matrix without a
+  look-at draw screen-space things (X003's windows and hand cursor, X007's menu models, lib_scn07's scrolling sky plane,
+  x1btl311's bolts; checked: lib_scn03, lib_scn07, x1btl311): they stay as drawn.
+- **`sgl_matrix_get` (0x0600A274) stores the matrix transposed**: out[k], out[k+3], out[k+6] are row k's rotation,
+  out[k+9] its translation; the camera's x row is out[0], out[3], out[6], out[9] (X006's copy 0x06048918, X014's 0x06023A60).
+- **Projection**: the focal length GBR+104 is 512.0 on the field and battle map (horizontal view 34.7 degrees; 45.2 with
+  B) and 386 in combat (0x01824977: 45 degrees; 57.4); the screen limits GBR+120..126 are -160..159 by -112..111 (combat
+  -76..75). SGL's clip test 0x0600C91C and the point projections 0x0600C9F4 use the same matrix, so the culled set
+  follows the wider view.
+- **Nothing in the game logic reads a projected position**: X022 puts a speaker's message at the speaker's screen point
+  (it follows the 3D), X008 draws a wall line, X014's and X006's horizon scrolls use only the y, X005's unit sprites and
+  shadows put their corners +-w/2 in screen space around the projected centre (B leaves them 1.33x wide on the TV).
+  X014's `x014_point_world` (0x0609878C) goes back through the true inverse (elimination, not a transpose), so the model
+  points it keeps stay right; their rounding moves the combat camera's translation by 1-3 in 16.16 against the switch off.
+- **The lights**: SGL lights an object through its matrix's transpose (`sgl_gour_draw` 0x06013374 for the real-time
+  gouraud; the slave for the light `sgl_cmd_origin` 0x06009CC8 sends, command 36), and the game makes its lights
+  through the camera (X006: the light angles turned on the camera, 0x06044E44; X014 `x014_model_render` 0x06095C40:
+  `sgl_matrix_apply` 0x0600E914 with the camera loaded, also `x014_stages_draw` 0x0608FBE4; X044; block 58; lib_battle2's props).
+  Both carry the 3/4, so a light's view x would be taken (3/4)^2: on the user's states 7 and 15 (combat) 68 of 87 and
+  510 of 528 gouraud entries changed, side-lit faces darker. The two consumers scale the x they are given by 16/9; the
+  parts of light table 2 (the light as given, not through the camera: X014's 0x0609CFC0, X044's 0x0607ED58, block 17's
+  light) take the 3/4 at their producer first. Then 523 of 528 entries are the switch-off values in state 15 (the 5
+  others one step off: the 3/4 and 16/9 round trip) and all in states 7, 11, 14, 17, 19, 21. X046's target marker sends a
+  constant (0.577, 0.577, 0.577) (debug; comes out x 4/3).
+- **The 2D and VDP2 layers are not touched**: windows, text, portraits (X003), the map's unit sprites, the NBG0 backdrop
+  (scrolled by the camera's yaw: X006 `x006_sky` angle << 10, X014 head << 9, no zoom: the original's width, stretched
+  1.33x on the TV, and its original scroll rate). The RBG0 ground plane (header bit 3: the sea, mist) is set from the LAST
+  camera (`sgl_matrix_flip_z` 0x06009D28, 0x060153F0), so it widens with the 3D.
