@@ -1,8 +1,10 @@
-/* EFFECT.BIN block 66 (no spell or special effect type uses it; tools/decomp/effects.py, the library in lib_effect.c,
+/* EFFECT.BIN block 66 (spell 0x32, Rockfall: X014's spell table 0x0609B0D0; an enemy's in battle 9, O106;
+ * tools/decomp/effects.py, the library in lib_effect.c,
  * lib_fx.c "written from block 35's copies": fx_orbit_fn / fx_orbit_new): a camera-only effect round one hit. The
  * start waits for the near side's hit, counts its hits (x014_hit_count; never read again) and plays sound 0x253; the
  * end (stub 2) is the library's ef_end_fade2. The main task keeps a phase (E66_PHASE) and a camera mode (E66_CAM):
- *   phase 0: when the near side's cast has begun (+0xEA): X014's exports 49 (0, 48, 0xC3FF) and 50 (30, 1); phase 1;
+ *   phase 0: when the near side's cast has begun (+0xEA): X014's exports 49 (x014_hit_flash: 0, 48, 0xC3FF, 11) and
+ *     50 (30, 1); phase 1;
  *   phase 1: 30 frames later camera mode 1; at 60 the camera shake on and sound 0x21F (ef_sound_once); phase 2;
  *   phase 2: at the near side's first hit (+0xF7): x014_effect_done, the far side's model (or the near side's) carried
  *     on a circle of radius 8.0 (fx_orbit_new) and stretched to 2.0 wide, 0.5 high; camera mode 2; phase 3;
@@ -50,7 +52,7 @@ ORIG(0x0604B1F8) void e66_main_task(void)
     s1st_debug_number(E66_CAM, 10, 11);
     if (E66_PHASE == 0) {
         if (F8(EF_SIDE0, 0xEA)) {
-            x014_exp49(0, 48, 0xC3FF);
+            x014_exp49(0, 48, 0xC3FF, 11);         /* (0x0604B282 mov #11,r7 in the bf/s's slot) */
             x014_exp50(30, 1);
             E66_PHASE++;
         }

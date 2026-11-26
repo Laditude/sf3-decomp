@@ -28,6 +28,12 @@ is listed with its copies' values: one edit there changes every copy.
 --own (13 Nov 2026) lists the same fault for calls to the scene file's own functions (its C, a library copy, or code
 kept as the original's through FN()): the callee's count is its C's parameters capped by the argument registers its
 original code reads before writing them; nothing is changed (the missing values are mostly the caller's variables).
+
+--effects (26 Nov 2026, O106) compares EFFECT.BIN's built blocks (effects.py build: EFFECT_OUT/E<nn>.BIN) with the
+originals call by call, in every function the build replaced with C, and lists the declarations (decomp/s3/effect's
+CALLF macros) shorter than the callee's C (effect_scan below); nothing is changed.
+
+    EFFECT_OUT=<build> python -I tools/decomp/call_args.py --effects [BLOCK ...] [--all] [--json FILE]
 """
 import os, re, sys, glob, json, struct, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -167,7 +173,13 @@ def sx(v, bits):
     return v - (1 << bits) if v >> (bits - 1) & 1 else v
 
 
-def trace(code, start, end, pcs=False, pushes=None):
+RT_SHIFTS = {0x06020C6C: (0, 5), 0x06020D3C: (0, 5)}     # 1ST's variable shifts (r4 << / >> r5 in r0; r0, r5 changed)
+RT_R4 = (0x06020DC0, 0x06020E0E)                         # its fixed shifts of r4 (GCC's ___ashiftrt_r4_N: r4 alone)
+RT_DIV = (0x06020E14, 0x06021024)                        # its divides (r4 / r5 in r0; only r0-r3 changed)
+PARAM = 1 << 40                                          # trace(incoming=True): PARAM + n, the incoming rn's value
+
+
+def trace(code, start, end, pcs=False, pushes=None, tails=None, rt=False, incoming=False, multi=None):
     """[(target or None, {reg: value or None} of r4-r7 set for the call)] for each jsr/bsr reachable from start in
     [start, end), in address order. A data flow over the function's branches (9 Nov 2026; before, one straight pass
     that forgot everything at a branch, and decoded literal pools as code: S1 X1BTL112's actor_turn_to got r5 =
@@ -175,19 +187,55 @@ def trace(code, start, end, pcs=False, pushes=None):
     the paths reaching it, a register's value kept where every path agrees, a register "set for the call" where every
     path set it since its last call; only code reachable from the start is read. pushes ({}): each call's count of
     words pushed (mov.l Rm,@-r15) since the previous call on every path to it (its stack arguments; the prologue's
-    saves not counted), where the paths agree."""
+    saves not counted), where the paths agree. tails (a set, 26 Nov 2026, for GCC's code): a jmp @Rn to a known
+    address (not a switch) or a bra out of [start, end) is a call too (a sibling call), its address added to tails,
+    and GCC's switches (braf) go on in their cases. rt: a call to 1ST's shift helpers is no call, only the registers
+    they change (RT_SHIFTS, RT_R4: both compilers keep r4-r7 across them), and a call to its divides (RT_DIV) leaves
+    r4-r7 as they were (SHC calls it twice through r7 with r5 set once: ef_view). incoming: an argument register still
+    holding the function's own incoming value at a call counts as passed (value PARAM + n): one compiler moves a
+    parameter on to a call where the other leaves it in place (GCC's sibling calls). multi ({}): a jsr whose register
+    is known on every path into it but not the same (SHC's tail merging: ef_end_fade's x014_fade(1) or
+    sgl_word416_f2(3) through one jsr @r1) -> multi[pc] = the targets"""
     rd16 = lambda a: int.from_bytes(code[a - BASE:a - BASE + 2], 'big')
     body0 = start                                                    # after the prologue's saves of r8-r14 and pr
     while rd16(body0) & 0xFF0F == 0x2F06 and 8 <= rd16(body0) >> 4 & 15 <= 14 or rd16(body0) == 0x4F22: body0 += 2
-    states, work, calls = {start: ({'push': 0, 'entry': 1}, frozenset())}, [start], {}
+    regs0 = {'push': 0, 'entry': 1}
+    if incoming: regs0.update((r, PARAM + r) for r in range(4, 8))
+    states, work, calls = {start: (regs0, frozenset())}, [start], {}
+    passed = lambda regs, fresh, via: {r: regs.get(r) for r in range(4, 8)
+                                       if r != via and (r in fresh or incoming and regs.get(r) == PARAM + r)}
     mod = Module(code, BASE)
 
     def step(pc, w, regs, fresh):
         if w & 0xFF0F == 0x2F06 and pc >= body0 and 'push' in regs: regs['push'] += 1
         exec_one(pc, w, regs, fresh, rd16, code)
+        if tails is not None and pc >= body0:                       # GCC's frame words (r15 fixed after its
+            if w & 0xFF00 == 0x1F00 or w & 0xFF0F == 0x2F02:         # prologue): a helper's address spilled there
+                regs[('s', (w & 15) * 4 if w >> 12 == 1 else 0)] = regs.get(w >> 4 & 15)   # and called from it
+            elif w & 0xF0F0 == 0x50F0 or w & 0xF0FF == 0x60F2:
+                v = regs.get(('s', (w & 15) * 4 if w >> 12 == 5 else 0))
+                if v is not None: regs[w >> 8 & 15] = v
+            elif w >> 8 == 0x7F or w & 0xFF0F in (0x2F04, 0x2F05, 0x2F06) or w & 0xF0FF == 0x60F6:
+                for key in [x for x in regs if isinstance(x, tuple)]: del regs[key]
+
+    joins = {}
+
+    def targets(pc, rn):
+        """multi[pc]: rn's values on the paths joining at the jump or just before it (no write to rn between)"""
+        if multi is None: return
+        from disasm import decode
+        q, c = pc, set()                                             # (the topmost join: below it the joined None
+        while True:                                                  # flows on with the values)
+            if len(joins.get((q, rn), ())) > 1: c = joins[(q, rn)]
+            q -= 2
+            if q < max(start, pc - 16) or rn in reads_writes(decode(rd16(q), q))[1]: break
+        multi.pop(pc, None)
+        if 1 < len(c) <= 4 and None not in c and all(v < PARAM for v in c): multi[pc] = c
 
     def merge(pc, regs, fresh):
         if not (start <= pc < end - 1): return                       # a jump out of the function: not followed
+        if multi is not None:
+            for r in range(15): joins.setdefault((pc, r), set()).add(regs.get(r))
         old = states.get(pc)
         fresh = frozenset(fresh)
         if old is None:
@@ -202,11 +250,20 @@ def trace(code, start, end, pcs=False, pushes=None):
         pc = work.pop()
         regs, fresh = dict(states[pc][0]), set(states[pc][1])
         w = rd16(pc)
-        if w & 0xF0FF == 0x400B or w & 0xF000 == 0xB000:             # jsr @Rn / bsr: a call
+        rtk = None
+        if rt and (w & 0xF0FF == 0x400B or w & 0xF000 == 0xB000):
+            t = regs.get(w >> 8 & 15) if w & 0xF000 == 0x4000 else pc + 4 + sx(w & 0xFFF, 12) * 2
+            rtk = RT_SHIFTS.get(t) or ((4,) if t is not None and RT_R4[0] <= t <= RT_R4[1] else None)
+        if rtk:                                                      # a shift helper: its registers written
+            step(pc + 2, rd16(pc + 2), regs, fresh)
+            for r in rtk: regs[r] = None; fresh.add(r)
+            merge(pc + 4, regs, fresh)
+        elif w & 0xF0FF == 0x400B or w & 0xF000 == 0xB000:           # jsr @Rn / bsr: a call
             tgt = regs.get(w >> 8 & 15) if w & 0xF000 == 0x4000 else pc + 4 + sx(w & 0xFFF, 12) * 2
+            if tgt is None and w & 0xF000 == 0x4000: targets(pc, w >> 8 & 15)
             step(pc + 2, rd16(pc + 2), regs, fresh)                  # the delay slot
             via = w >> 8 & 15 if w & 0xF000 == 0x4000 else None      # the register jumped through: not an argument
-            args = {r: regs.get(r) for r in range(4, 8) if r in fresh and r != via}
+            args = passed(regs, fresh, via)
             # the pushed words are this call's stack arguments only when it gets all four register arguments too;
             # otherwise they wait for a later call (an outer call's arguments pushed before an inner call is made:
             # S1 X1BTL115's 0x02718480(..., x002_get_unit_record(a0), ...))
@@ -220,20 +277,49 @@ def trace(code, start, end, pcs=False, pushes=None):
                 tgt = tgt if t0 == tgt else None
                 if pushes is not None and pushes.get(pc) != k: k = None
             calls[pc] = (tgt, args)
+            if rt and tgt in RT_DIV:                                 # 1ST's divides: r0-r3 alone changed
+                for r in range(4): regs.pop(r, None)
+                merge(pc + 4, regs, fresh - {0, 1, 2, 3})
+                continue
             if pushes is not None: pushes[pc] = k
             for r in range(8): regs.pop(r, None)
             regs.pop('entry', None)
             regs['push'] = 0 if full else pend
             merge(pc + 4, regs, ())
+        elif tails is not None and (w & 0xF0FF == 0x402B and not (w == 0x402B and mod.switch_table(pc))
+                                    or w & 0xF000 == 0xA000 and not start <= pc + 4 + sx(w & 0xFFF, 12) * 2 < end):
+            tgt = regs.get(w >> 8 & 15) if w & 0xF000 == 0x4000 else pc + 4 + sx(w & 0xFFF, 12) * 2
+            if tgt is None and w & 0xF000 == 0x4000: targets(pc, w >> 8 & 15)
+            step(pc + 2, rd16(pc + 2), regs, fresh)                  # a sibling call: the path ends in the callee
+            via = w >> 8 & 15 if w & 0xF000 == 0x4000 else None
+            args = passed(regs, fresh, via)
+            if pc in calls:
+                t0, a0 = calls[pc]
+                args = {r: (v if a0[r] == v else None) for r, v in args.items() if r in a0}
+                tgt = tgt if t0 == tgt else None
+            calls[pc] = (tgt, args)
+            tails.add(pc)
+        elif tails is not None and w & 0xF0FF == 0x0023:            # braf: GCC's switch goes on in its cases
+            step(pc + 2, rd16(pc + 2), regs, fresh)
+            ks = (w >> 8 & 15,)                                      # (the distance; r0 may be reloaded after the
+            for t in gcc_switch(rd16, pc, regs):                     # table's read: E59's x014_cam_point)
+                merge(t, {r: v for r, v in regs.items() if r not in ks}, fresh - set(ks))
         elif w == 0x402B:                                            # jmp @r0: a switch goes on in its cases
-            for t, _ in mod.switch_table(pc):                        # (9 Nov 2026: S1 X1BTL128 0x0605FD4C's calls
+            cases = mod.switch_table(pc) or (shc_switch(mod, pc, regs) if rt else [])
+            for t, _ in cases:                                       # (9 Nov 2026: S1 X1BTL128 0x0605FD4C's calls
                 merge(t, {r: v for r, v in regs.items() if r not in (0, 1, 2, 3)},     # all sit in a switch's cases)
                       fresh - {0, 1, 2, 3})
         elif w == 0x000B or w & 0xF0FF in (0x402B, 0x0023):          # rts / jmp / braf: the path ends
             continue
         elif w & 0xF000 == 0xA000:                                   # bra (delayed)
             step(pc + 2, rd16(pc + 2), regs, fresh)
-            merge(pc + 4 + sx(w & 0xFFF, 12) * 2, regs, fresh)
+            t = pc + 4 + sx(w & 0xFFF, 12) * 2
+            cs = rt and BASE <= t < BASE + len(code) - 1 and rd16(t) == 0x402B and not mod.switch_table(t) \
+                and mod.switch_table(pc)                             # (rt: SHC's switch split by a pool, its
+            if cs:                                                   # jmp @r0 reached by this bra: E21 0x0604D218)
+                for c, _ in cs: merge(c, {r: v for r, v in regs.items() if r not in (0, 1, 2, 3)}, fresh - {0, 1, 2, 3})
+            else:
+                merge(t, regs, fresh)
         elif w & 0xFF00 in (0x8900, 0x8B00):                         # bt / bf
             merge(pc + 2, regs, fresh); merge(pc + 4 + sx(w & 0xFF, 8) * 2, regs, fresh)
         elif w & 0xFF00 in (0x8D00, 0x8F00):                         # bt/s / bf/s: the delay slot on both paths
@@ -243,6 +329,73 @@ def trace(code, start, end, pcs=False, pushes=None):
             step(pc, w, regs, fresh)
             merge(pc + 2, regs, fresh)
     return [((pc,) + calls[pc] if pcs else calls[pc]) for pc in sorted(calls)]
+
+
+def shc_switch(mod, pc, regs):
+    """disasm's switch_table (mova; mov.w @(r0,rN),rN; add rN,r0; jmp @r0) where the bound's register holds a value
+    kept from before (cmp/hi r10,r1 with r10 = 3 set before a loop: E51 0x0604BA26), from the state at the jmp ->
+    [(case address, table entry)]"""
+    from disasm import decode
+    if not all(mod.inside(pc - k) for k in (2, 4, 6)): return []
+    mova, ld, add = (decode(mod.w(pc - k), pc - k) for k in (6, 4, 2))
+    if mova.mn != 'mova' or ld.mn != 'mov.w' or not ld.ops.startswith('@(r0,') or add.mn != 'add': return []
+    for k in range(8, 40, 2):
+        x = decode(mod.w(pc - k), pc - k) if mod.inside(pc - k) else None
+        if x is None or x.kind in ('ret', 'jumpr'): return []
+        if x.mn == 'cmp/hi':
+            ra = int(x.ops.split(',')[0][1:])
+            if any(ra in reads_writes(decode(mod.w(c), c))[1] for c in range(pc - k + 2, pc, 2)): return []
+            n = regs.get(ra)
+            if not isinstance(n, int) or not 0 <= n < 255: return []
+            out = []
+            for i in range(n + 1):
+                off = sx(mod.w(mova.target + 2 * i), 16)
+                if not mod.inside(mova.target + off): return []
+                out.append((mova.target + off, mova.target + 2 * i))
+            return out
+    return []
+
+
+def gcc_switch(rd16, pc, regs=None):
+    """the cases of GCC's switch at a braf (pc; 26 Nov 2026): mova @(T),r0; mov.b/mov.w @(r0,rI),rK; [extu.b/.w rK,rK;]
+    [add rK,rK / shll rK;] braf rK, the index bounded before the mova by cmp/hi rA,rI with rA = n (n + 1 entries, each
+    the distance from pc + 4): n is rA's value in REGS (the state at the braf) or the mov #n,rA before the cmp/hi in
+    the same straight code -> [case address], [] for anything else"""
+    q = pc - 2
+    while q > pc - 30 and rd16(q) >> 8 != 0xC7: q -= 2
+    if rd16(q) >> 8 != 0xC7: return []
+    tab = ((q + 4) & ~3) + (rd16(q) & 0xFF) * 4
+    k = rd16(pc) >> 8 & 15                                           # (other instructions scheduled between are passed)
+    p, size, signed, scale = q + 2, 0, True, 1
+    while p < pc:
+        w = rd16(p)
+        if w & 0xF00F in (0x000C, 0x000D) and w >> 8 & 15 == k: size = 1 + (w & 1)
+        elif size and w & 0xF00F in (0x600C, 0x600D) and w >> 8 & 15 == k: signed = False
+        elif size and (w & 0xF00F == 0x300C and w >> 8 & 15 == w >> 4 & 15 == k or w & 0xF0FF == 0x4000 | k << 8):
+            scale *= 2                                               # (an add before the load scales the index)
+        p += 2
+    if not size: return []
+    n = None
+    from disasm import decode
+    for b in range(q - 2, q - 34, -2):                               # the bound: cmp/hi rA,rI after mov #n,rA
+        w = rd16(b)
+        if w & 0xF00F == 0x3006:
+            ra = w >> 4 & 15
+            if regs and isinstance(regs.get(ra), int) and regs[ra] < 256 and \
+                    not any(ra in reads_writes(decode(rd16(c), c))[1] for c in range(b + 2, pc, 2)):
+                n = regs[ra] + 1; break
+            for c in range(b - 2, b - 80, -2):                       # (the last write to rA, in straight code:
+                if any(decode(rd16(x), x).mn in ('bra', 'braf', 'jmp', 'rts') for x in (c, c - 2)): break   # not
+                if rd16(c) >> 12 == 0xE and rd16(c) >> 8 & 15 == ra: n = (rd16(c) & 0xFF) + 1; break   # past a
+                if ra in reads_writes(decode(rd16(c), c))[1]: break                                   # jump)
+            break
+    if not n: return []
+    out = []
+    for i in range(n):
+        v = rd16(tab + 2 * i) if size == 2 else rd16((tab + i) & ~1) >> (0 if (tab + i) & 1 else 8) & 0xFF
+        if signed: v = sx(v, 8 * size)
+        out.append(pc + 4 + v * scale)
+    return out
 
 
 CAST_CALL = re.compile(r'\(\s*\*\s*\(\s*\w+\s*\*\s*\)\s*0x([0-9A-Fa-f]{7,8})\s*\)\s*\(')   # (*(gh_code *)0x2431200)(
@@ -340,7 +493,8 @@ def reads_writes(i):
     m = re.fullmatch(r'r(\d+)', last)
     if m:
         wr.add(int(m.group(1)))
-        if i.mn not in PURE_WRITES or len(parts) == 1: rd.add(int(m.group(1)))      # add, shifts ... read it too
+        if i.mn not in PURE_WRITES or len(parts) == 1 and i.mn != 'movt':           # add, shifts ... read it too
+            rd.add(int(m.group(1)))                                  # (movt Rn only writes: ef_handle_new, 26 Nov)
     else:
         rd.update(int(x) for x in REG_RE.findall(last))                            # a store's address register
         if '@-' in last: wr.update(int(x) for x in REG_RE.findall(last))
@@ -453,7 +607,8 @@ def exec_one(pc, w, regs, fresh, rd16, code):
         elif w & 0xF00F == 0x6003:                                   # mov Rm,Rn
             regs[n] = regs.get(m); fresh.add(n)
         elif top == 0x7:                                             # add #imm,Rn
-            regs[n] = None if regs.get(n) is None else (regs[n] + sx(w & 0xFF, 8)) & 0xFFFFFFFF; fresh.add(n)
+            regs[n] = None if regs.get(n) is None or regs[n] >> 32 else (regs[n] + sx(w & 0xFF, 8)) & 0xFFFFFFFF
+            fresh.add(n)                                             # (>> 32: trace's PARAM marks)
         elif top == 0x6 or top == 0x5 or (top == 0x3 and w & 15 not in (0, 2, 3, 6, 7)) \
                 or (top == 0x2 and w & 15 in (0x9, 0xA, 0xB, 0xD, 0xE, 0xF)) \
                 or (top == 0x0 and w & 15 in (0x2, 0x7, 0xA, 0xC, 0xD, 0xE)) \
@@ -699,6 +854,208 @@ def where(text, pos):
     return best.group(2), int(best.group(1)) + text[best.end():pos].count('\n') - 1
 
 
+# ---- EFFECT.BIN's blocks (26 Nov 2026, O106) ------------------------------------------------------------------------
+# The blocks' C (decomp/s3/effect) calls 1ST, X014 and X002 through prototyped CALLF declarations (effect.h, a block's
+# own #defines), not scene.h's unprototyped pointers: a call can't pass fewer arguments than its declaration, but the
+# declaration can be shorter than what the callee reads, and the scene scan above never read these files. Block 66's
+# x014_exp49(0, 48, 0xC3FF) to X014 export 49 (x014_hit_flash(side, a, b, c)) left r7, the original's 11, to whatever
+# the register held. --effects compares each built block (effects.py build: EFFECT_OUT/E<nn>.BIN) with the original
+# call by call, in every function the build replaced with C: both traced (trace(); GCC's sibling calls counted as
+# calls), the calls paired by callee in address order after those with the same registers and values are set aside.
+# Listed: a register the original sets and the C's code doesn't (below the callee's count: a missing argument; at or
+# above it: the original's leftover, not read), a constant that differs, a callee called a different number of
+# times; and every declaration with fewer parameters than the callee's C, or than the original's stack words.
+EF_DECL = re.compile(r'^#define\s+(\w+)\s+CALLF\((?:FN1ST\()?0x([0-9A-Fa-f]{8})\)?\s*,\s*([^,]+?)\s*,\s*\(([^()]*)\)\)',
+                     re.M)
+
+
+def effect_decls():
+    """{address: {(name, parameters, file)}} of the effect C's CALLF declarations"""
+    out = collections.defaultdict(set)
+    for p in sorted(glob.glob(os.path.join(ROOT, 'decomp', 's3', 'effect', '*.[ch]'))):
+        for m in EF_DECL.finditer(open(p, encoding='utf-8').read()):
+            out[int(m.group(2), 16)].add((m.group(1), nparams(m.group(4)), os.path.basename(p)))
+    return out
+
+
+def export_table(data, base, limit=0x800):
+    """{slot address: target} of a module's export thunks (d001 402b 0009 0009 <target>) in its first LIMIT bytes
+    (disasm.exports reads 0x400: X014's 133-entry table runs to 0x63C, its exports 86-91 past 0x400)"""
+    return {base + o: struct.unpack_from('>I', data, o + 8)[0] for o in range(0, min(len(data) - 12, limit), 4)
+            if data[o:o + 8] == b'\xd0\x01\x40\x2b\x00\x09\x00\x09'}
+
+
+def effect_counts():
+    """{address: parameters (not capped)} of the engine functions with C the blocks can call: 1ST's by address; each
+    module's functions and export slots (each slot by its target's C) where the module's base is its own, and X014's
+    at 0x06088000 (the overlay base it shares with X016-X018, X032, X035: during a combat scene it is X014)"""
+    mods = collections.defaultdict(dict)
+    for p in glob.glob(os.path.join(ROOT, 'decomp', 's3', '*.c')):
+        f = os.path.basename(p)
+        if not re.match(r'(1st|x\d\d\d)', f): continue
+        mods['1ST' if f.startswith('1st') else f[:4].upper()].update(
+            (int(m.group(1), 16), nparams(m.group(4))) for m in SIG_RE.finditer(open(p, encoding='utf-8').read()))
+    out = dict(mods.pop('1ST'))
+    base, at = {}, collections.defaultdict(list)
+    for mod in mods:
+        setup = os.path.join(WORK, 'S3', mod + '.BIN.setup')
+        b = next((int(ln.split()[1], 16) for ln in open(setup) if ln.startswith('BASE')), None) \
+            if os.path.exists(setup) else None
+        if b is not None: base[mod] = b; at[b].append(mod)
+    for mod, b in base.items():
+        if len(at[b]) > 1 and mod != 'X014': continue
+        own = mods[mod]
+        out.update(own)
+        for slot, tgt in export_table(open(os.path.join(WORK, 'S3', mod + '.BIN'), 'rb').read(), b).items():
+            if tgt in own: out[slot] = own[tgt]
+    return out
+
+
+def pv(v):
+    """a traced value for the listing: ?, the function's incoming rn (trace's PARAM), or the constant"""
+    return '?' if v is None else f'incoming r{v - PARAM}' if v >> 32 else cval(v)
+
+
+def ef_helper(t):
+    """1ST's compiler runtime shifts (decomp/s3/1st_rt.c, conventions of their own): SHC's code calls them where GCC's
+    has its own instructions, so they aren't paired"""
+    return t is not None and 0x06020C6C <= t < 0x06020E14
+
+
+def effect_scan(blocks=None):
+    """[dict(block, func, name, src, line, kind, pc, tgt, note)] for the built blocks (EFFECT_OUT), as above. kind:
+    'missing' (a register below the callee's count the original sets, the C's code not), 'value' (a constant that
+    differs), 'unpaired' (a different number of calls to the callee), 'unread' (the original sets a register at or
+    past the callee's count: its leftover), 'extra' (the C's code sets one the original doesn't), 'leftover' (a
+    register the callee reads that neither sets: the original's own oddity, junk on the PC), 'decl' (a declaration
+    shorter than the callee's C or the original's stack words)"""
+    global BASE
+    import effects
+    bl = effects.Blocks()
+    names = effects.engine_names()
+    counts = effect_counts()
+    decls = effect_decls()
+    out, ndone, ncalls, stk = [], 0, 0, collections.defaultdict(set)
+    first, lib = open(os.path.join(WORK, 'S3', '1ST.BIN'), 'rb').read(), {}
+    keep, BASE = BASE, effects.BASE
+    try:
+        for n in [effects.bname(b) for b in blocks] if blocks else sorted(bl.data):
+            p = os.path.join(effects.OUT, n + '.BIN')
+            if not (os.path.exists(p) and os.path.exists(os.path.join(effects.OUT, n + '.txt'))): continue
+            hyb, org, fs = open(p, 'rb').read(), bl.data[n], bl.funcs[n]
+            built = effects.built_copies(n)
+            back = {at: a for a, (c, at) in built.items() if at != a}
+            sp = os.path.join(effects.OUT, 'src', n + '.c')
+            text = open(sp, encoding='utf-8').read() if os.path.exists(sp) else ''
+            defs = {int(m.group(1), 16): (m.start(), m.group(2)) for m in
+                    re.finditer(r'^ORIG\(0x([0-9A-Fa-f]{8})\)(?:\s*__attribute__\(\(.*?\)\))*[^(;{]*?(\w+)\s*\(', text,
+                                re.M)}
+            own = {}
+
+            def want(t):
+                """the callee's register count: (the block's own) what its original code reads, or passes on to a
+                call of its own untouched; else its C's; else (1ST's library, no C) what its code reads"""
+                if t is not None and t not in counts and 0x06004000 <= t < 0x06004000 + len(first) and t not in lib:
+                    global BASE
+                    BASE = 0x06004000
+                    lib[t] = args_read(first, t, t + 0x800)
+                    BASE = effects.BASE
+                if t in lib: return lib[t]
+                if t is not None and effects.BASE <= t < effects.AREA_END:
+                    if t not in fs: return None
+                    if t not in own:                                 # (passed on: to a callee that reads it)
+                        on = [r for _, t2, g in trace(org, t, fs[t]['end'], pcs=True, rt=True, incoming=True)
+                              for r, v in g.items() if v == PARAM + r and r - 4 < (
+                                  args_read(org, t2, fs[t2]['end']) if t2 in fs else counts.get(t2, 0))]
+                        own[t] = max([args_read(org, t, fs[t]['end'])] + [r - 3 for r in on])
+                    return own[t]
+                return counts.get(t)
+
+            def nm(t):
+                if t is None: return '(through a register)'
+                return names.get((n, t)) or names.get(t) or f'{t:08X}'
+
+            for a, (c, at) in sorted(built.items()):
+                if a not in fs: continue
+                ndone += 1
+                pos, fname = defs.get(a, (None, f'f_{a:08X}'))
+                src, line = where(text, pos) if pos is not None else (None, None)
+                rec = dict(block=n, func=a, name=fname, src=src and os.path.basename(src), line=line)
+                pushes, tails, multi = {}, set(), {}
+                oc = trace(org, a, fs[a]['end'], pcs=True, pushes=pushes, rt=True, incoming=True, multi=multi)
+                oc = [(pc, t2, g) for pc, t, g in oc for t2 in (sorted(multi[pc]) if t is None and pc in multi else [t])]
+                hm = {}
+                hc = [(pc, back.get(t2, t2), {r: back.get(v, v) for r, v in g.items()})
+                      for pc, t, g in trace(hyb, at, at + len(c), pcs=True, tails=tails, rt=True, incoming=True, multi=hm)
+                      for t2 in (sorted(hm[pc]) if t is None and pc in hm else [t])]
+                ncalls += len(oc)
+                for pc, t, g in oc:
+                    if pushes.get(pc): stk[t].add(pushes[pc])
+                by_o, by_h = collections.defaultdict(list), collections.defaultdict(list)
+                for x in oc:
+                    if not ef_helper(x[1]): by_o[x[1]].append(x)
+                for x in hc:
+                    if not ef_helper(x[1]): by_h[x[1]].append(x)
+                for t in sorted(set(by_o) | set(by_h), key=lambda v: -1 if v is None else v):
+                    L, H = list(by_o[t]), list(by_h[t])
+                    k = want(t)
+                    sib = ' (a sibling call)' if any(x[0] in tails for x in H) else ''
+                    if len(L) != len(H):
+                        # (GCC merges or splits calls: an argument is still missing where a register the original
+                        # sets for one of its calls, below the callee's count, isn't set for every call of the C's)
+                        need = {r for x in L for r in x[2] if k is None or r - 4 < k}
+                        have = set.intersection(*[set(y[2]) for y in H]) if H else set()
+                        lost = sorted(need - have)
+                        out.append(dict(rec, kind='unpaired' if lost or not H or not L else 'unpaired-ok',
+                                        pc=L[0][0] if L else None, tgt=t,
+                                        note=f'{nm(t)}: {len(L)} calls in the original, {len(H)} in the C{sib}'
+                                             + (f'; the original sets {" ".join(f"r{r}" for r in lost)}, not every C call'
+                                                if lost and H else '')))
+                        continue
+                    exact = []
+                    for x in list(L):
+                        y = next((y for y in H if y[2] == x[2]), None)
+                        if y: L.remove(x); H.remove(y); exact.append((x, y))
+                    pairs = []                                       # then by the most constants agreeing (GCC
+                    for x in L:                                      # orders two calls the other way round)
+                        sc = lambda y: sum((1 if x[2][r] == y[2][r] else -2) for r in x[2] if r in y[2]
+                                           and x[2][r] is not None and y[2][r] is not None)
+                        y = max(H, key=sc)
+                        H.remove(y); pairs.append((x, y))
+                    for x, y in exact + pairs:                      # a register the callee reads that neither sets:
+                        for r in range(4, 4 + min(k or 0, 4)):     # the original's own leftover (on the PC: junk)
+                            if r not in x[2] and r not in y[2]:
+                                out.append(dict(rec, kind='leftover', pc=x[0], tgt=t, note=f'{nm(t)} (reads {k}): '
+                                                f'r{r} set by neither (the original passes what the register holds)'))
+                    for x, y in pairs:
+                        go, gh = x[2], y[2]
+                        sib = ' (a sibling call)' if y[0] in tails else ''
+                        for r in sorted(set(go) - set(gh)):
+                            kind = 'unread' if k is not None and r - 4 >= k else 'missing'
+                            out.append(dict(rec, kind=kind, pc=x[0], tgt=t, note=f'{nm(t)} (reads {k if k is not None else "?"}):'
+                                            f' the original sets r{r} = {pv(go[r])}, the C doesn\'t{sib}'))
+                        for r in sorted(set(go) & set(gh)):
+                            if go[r] is not None and gh[r] is not None and go[r] != gh[r] and (k is None or r - 4 < k):
+                                out.append(dict(rec, kind='value', pc=x[0], tgt=t, note=f'{nm(t)}: r{r} = '
+                                                f'{pv(go[r])} in the original, {pv(gh[r])} in the C{sib}'))
+                        for r in sorted(set(gh) - set(go)):
+                            out.append(dict(rec, kind='extra', pc=x[0], tgt=t, note=f'{nm(t)} (reads '
+                                            f'{k if k is not None else "?"}): the C sets r{r} = {pv(gh[r])}, the '
+                                            f'original doesn\'t{sib}'))
+        for t, ds in sorted(decls.items()):
+            for name, k, f in sorted(ds):
+                need = [f'its C has {counts[t]}'] if t in counts and counts[t] > k else []
+                ws = sorted(w for w in stk.get(t, ()) if w is not None and 4 + w > k)
+                if ws: need.append(f'the original pushes {"/".join(map(str, ws))} stack words')
+                if need:
+                    out.append(dict(block='', func=t, name=name, src=f, line=None, kind='decl', pc=None, tgt=t,
+                                    note=f'{name} declared with {k} parameters; ' + ', '.join(need)))
+    finally:
+        BASE = keep
+    print(f'effects: {ndone} functions in C compared, {ncalls} calls in the originals')
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('files', nargs='*')
@@ -712,7 +1069,28 @@ def main():
                     'on the stack for them (fifth on)')
     ap.add_argument('--own', action='store_true', help='list calls to the file\'s own functions passing fewer register '
                     'arguments than the callee reads while the original sets them (own_short)')
+    ap.add_argument('--effects', action='store_true', help='EFFECT.BIN\'s built blocks (EFFECT_OUT) against the '
+                    'originals, call by call (FILE: blocks, e.g. 66 or E66); --all also lists the original\'s leftovers '
+                    'and the C\'s extra registers')
+    ap.add_argument('--all', action='store_true')
     a = ap.parse_args()
+    if a.effects:
+        rs = effect_scan(a.files)
+        quiet = ('unread', 'extra', 'unpaired-ok')
+        for kind in ('decl', 'missing', 'value', 'unpaired', 'leftover') + (quiet if a.all else ()):
+            ks = [r for r in rs if r['kind'] == kind]
+            groups = collections.defaultdict(list)                   # a library function's copies: one line
+            for r in ks: groups[(r['src'] or '', r['line'] or 0, r['name'], r['note'])].append(r)
+            print(f'{kind}: {len(ks)} ({len(groups)} lines)')
+            for (src, line, name, note), g in sorted(groups.items(), key=lambda x: x[0][:2]):
+                r = g[0]
+                bs = sorted({x['block'] for x in g if x['block']})
+                print(f'    {name} ({src}{":" + str(line) if line else ""})'
+                      + (f' at {r["pc"]:08X}' if r['pc'] else '') + f': {note}'
+                      + (f'  [{bs[0]}]' if len(bs) == 1 else f'  [{len(bs)} blocks: {bs[0]}..{bs[-1]}]' if bs else ''))
+        print('not listed (--all): ' + ', '.join(f'{k} {sum(r["kind"] == k for r in rs)}' for k in quiet))
+        if a.json: json.dump(rs, open(a.json, 'w'), indent=1)
+        return
     files = {f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files}
     if a.own:
         allr = []
