@@ -365,8 +365,9 @@ reasons. The **Details** fold under it gives each part:
   nothing reads (3.9 MiB); nothing on screen, in sound or in load times changes; no setting, the image's build log lists it. The
   Scenario 1 Standalone cuts the voice file too. The estimate does not count it yet. It also applies the monster and NPC art
   review (no setting): Scenario 1 and 2 monsters use Scenario 3's models, portraits and faces where you chose them, Braff, the
-  Rainblood and Rogan keep their own models (about 0.5 MiB), and White Knight becomes Royal Guard and White Lord, Scenario 3's
-  Scissor Crab boss Brute.
+  Rainblood and Rogan keep their own models (about 0.5 MiB), and White Knight becomes Royal Guard (Emperor Domaric's guards)
+  and White Lord (Spiriel's troops), Scenario 3's Scissor Crab boss Brute. The Scenario 1 and Scenario 2 Standalones apply
+  the same review to their scenario.
 - **Region:** the translation and the original Scenario 2, Scenario 3 and Premium Disc are Japanese discs.
 - **What is emulator only today:** every build that uses the 4 MB cartridge, because the cartridge's set-up for real hardware
   isn't done yet, and every build for the Emulator target.

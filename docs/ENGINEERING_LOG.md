@@ -1321,3 +1321,18 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   re-request an area song by its literal id are listed per area (`code_sites`), to follow the area's revised song.
 - The template was generated from the user's CSV and the scene rows / front tables by a one-off script (the study's
   scratch, not in the repo); from now on the CSV itself is the source.
+
+## 27 Nov 2026, art3: the art pass on the Standalones; the Royal Guard / White Lord names checked (SCENARIO_BANKS.md 16.9)
+
+- The art pass's steps in `banks_build.py` (plan's model files, battle_builds' sprite entries, own models and FACE64M,
+  banks' faces and model files) no longer test `BANKS_ALL`: they run for every S1 / S2 bank build. `image` (the
+  Standalone's) adds `plan.json`'s `art_files` after the port's files, as the all-in-one's `all_dirs` does (the Hermit
+  Crab's CHP files replace the port's of the same name), and runs `art_names` after the item text and Leaders Speak steps,
+  before `text_room` picks the table's place. S3's root renames (`art_names_root`) stay the all-in-one's: a Standalone shows
+  no S3 monster.
+- The model files go in the scenario's root after the port's own, so a switch-on file placed "last" (the Bestiary's
+  `_S1X004.BIN` / `_S2X004.BIN`) moves up by one (S1) or eight (S2). Its bank swap (455 -> id) is written from the plan,
+  so nothing else names it. The builder's `disc_room` runs the same plan(), so its entry count includes them.
+- Names: checked from the discs (models, map sprites, battle placements, stats) against the user's terms. The renames
+  stand. The pictures and the evidence are in `Work/reports/art_names_2026-11-27/`. `S1 0x0B` is a placeholder that no
+  battle places, and its X8PC711 on the S1 disc is 6 bytes.
