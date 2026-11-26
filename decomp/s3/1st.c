@@ -9,6 +9,7 @@
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the directory table's place (s1st_cd_init) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: Walcuray's level in the game state (CFG_WALCURAY) */
+#include "widescreen.h"    /* OPT_WIDESCREEN_352: the TV mode, the window, VDP2 W0, the frame-buffer store */
 
 #define s1st_print_str      CALLF(FN(0x0600D298), void, (u32, u32))    /* SGL: a string at a text cell */
 #define s1st_print_hex      CALLF(FN(0x0600D2B4), void, (u32, u32))    /* SGL: a number in hex there */
@@ -458,7 +459,7 @@ ORIG(0x06010724) void s1st_10724(u32 v)
 ORIG(0x06010758) void s1st_hw_init(void)
 {
     MEM32(0x0600D788) = 0x80008000;
-    s1st_20B18(1, MEM32(0x06021924), -2);
+    s1st_20B18(WIDE_MODE, MEM32(0x06021924), -2);       /* OPT_WIDESCREEN_352: mode 5, 352 x 240 (widescreen.h) */
     s1st_dsp_reset();
     s1st_16FAC();
     s1st_10724(0);
@@ -578,8 +579,10 @@ ORIG(0x06010844) void s1st_display_init(void)
     MEM32(0x060FFDBC) = 0x10000;
     s1st_A2A0(23);
     s1st_13814(-1);
-    s1st_E5EC(0, 8, 0x13F, 0xE7, 0x1000, 0xA0, 120);
-    s1st_CCD4(0, 8, 0x13F, 0xE7);
+    s1st_E5EC(0, 8, WIDE_X1, 0xE7, 0x1000, WIDE_CX, 120);     /* 0x13F, 0xA0; OPT_WIDESCREEN_352 0x15F, 0xB0 */
+    s1st_CCD4(0, 8, WIDE_X1, 0xE7);
+    if (WIDE_352)
+        MEM16(0x060FFD84) = WIDE_SPAN_MAX - 2;              /* VDP2 W0's end (SGL's register image +0xC4): 638 -> 702 */
     s1st_CB28(5, 12);
     s1st_CB28(1, 12);
     s1st_E6BC(2);
@@ -839,12 +842,27 @@ ORIG(0x060142E8) void s1st_debug_print(u32, s32, s32);   /* (text, x, y); only i
 #define FBC_DIR             MEM32(0x06022588)       /* 0: into the frame buffer, else out of it */
 
 /* size bytes between a buffer and VDP1's frame buffer (from 0x25C80280 + offset: rows of 0x180 bytes, 0x400
- * apart), in words: into the frame buffer, or out of it when to_ram; 0 */
+ * apart), in words: into the frame buffer, or out of it when to_ram; 0. OPT_WIDESCREEN_352: the screen is drawn to x 351,
+ * so the store is x 352-511 (from 0x25C802C0: rows of WIDE_FB_ROW = 0x140 bytes; the 352 study's layout, tools/cc_fb.py) */
 ORIG(0x06011740) s32 s1st_fb_copy(s32 off, u32 *buf, s32 size, s32 to_ram)
 {
     u32 *fb = (u32 *)(off + 0x25C80280);
     s32 col = off - ((off / 6) >> 6) * 0x180;
     u32 i, n;
+    if (WIDE_352) {
+        for (col = off % WIDE_FB_ROW, off /= WIDE_FB_ROW; size > 0; size -= n, off++, col = 0) {
+            fb = (u32 *)(0x25C80000 + WIDE_W * 2 + off * 0x400 + col);
+            n = WIDE_FB_ROW - col;
+            if ((s32)n > size)
+                n = size;
+            for (i = 0; i < n / 4; i++)
+                if (to_ram)
+                    *buf++ = *fb++;
+                else
+                    *fb++ = *buf++;
+        }
+        return 0;
+    }
     if (!to_ram) {
         if (col) {
             n = (u32)(0x180 - col) >> 2;
@@ -883,15 +901,15 @@ ORIG(0x06011740) s32 s1st_fb_copy(s32 off, u32 *buf, s32 size, s32 to_ram)
 ORIG(0x06011878) s32 s1st_fb_copy_start(s32 off, u32 buf, s32 size, u32 dir)
 {
     s32 frames = 0, r = 0, first;
-    if (off + size > 0x30000)
+    if (off + size > WIDE_FB_PAGE * 2)                   /* 0x30000; OPT_WIDESCREEN_352: pages of 0x14000 (x 352-511) */
         return -1;
-    if (off > 0x17FFF) {
+    if (off > WIDE_FB_PAGE - 1) {
         FBC_SIZE0 = 0;
-        FBC_OFF1 = off - 0x18000;
+        FBC_OFF1 = off - WIDE_FB_PAGE;
         FBC_BUF1 = buf;
         FBC_SIZE1 = size;
         MEM32(0x06022584) = 1;
-    } else if (off + size <= 0x18000) {
+    } else if (off + size <= WIDE_FB_PAGE) {
         FBC_SIZE1 = 0;
         FBC_OFF0 = off;
         FBC_BUF0 = buf;
@@ -900,7 +918,7 @@ ORIG(0x06011878) s32 s1st_fb_copy_start(s32 off, u32 buf, s32 size, u32 dir)
     } else {
         FBC_OFF0 = off;
         FBC_BUF0 = buf;
-        first = 0x18000 - off;
+        first = WIDE_FB_PAGE - off;
         FBC_SIZE0 = first;
         FBC_OFF1 = 0;
         FBC_BUF1 = buf + first;

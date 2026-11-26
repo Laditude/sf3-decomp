@@ -847,6 +847,22 @@
 #define OPT_WIDESCREEN_2D 0
 #endif
 
+/* 1ST 0x06010758 (s1st_hw_init: SGL's mode), 0x06010844 (s1st_display_init: the window, VDP2 W0), 0x06011740 / 0x06011878
+ * (s1st_fb_copy, s1st_fb_copy_start: VDP1's frame-buffer store), X006 0x06044040 (x006_map_init: the window), X003
+ * 0x06039F7C (x003_task2: the shading spans), the scenes S3 x1daidai / x1hnend2, S2 x1hnend, PD x1illust (their windows,
+ * PD's picture viewer's modes): widescreen at 352 pixels, phase 1 (the user, 26 Nov 2026, after the 352 study: "1: Can we
+ * do both A and B as options? 2. Recentered looks good 3. Sit beside, not replace"). A valued switch: 0 off (320; B and C
+ * as their switches say), 1 (a) the 352 x 240 mode with the 3D at the original scale, its centre at 176 (16 pixels more
+ * of the scene each side), 2 (b) the same mode with the camera's x at 0.825 (WIDESCREEN_3D's path with WIDE_X 0xD333: in
+ * proportion on a 16:9 screen, B's view). SGL sizes the rest from the mode (the 28.6 MHz clock, TVMD, the clips, the
+ * clear sprite, RBG0's centre, GBR+128 for X014's and X044's windows); the 2D is re-centred (VDP1's parts follow the
+ * local origin, the VDP2 shading + 16); VDP1's frame-buffer store moves to x 352-511. With it on, WIDESCREEN_3D and
+ * WIDESCREEN_2D are decided by this switch (2D: never at 352). Nothing under PLATFORM_PC: decomp/include/widescreen.h.
+ * Off by default; phase 2: timing parity under the faster clock, the scene sweep */
+#ifndef OPT_WIDESCREEN_352
+#define OPT_WIDESCREEN_352 0
+#endif
+
 /* X007 0x06058EB8 (x007_map_look, the free-look cursor), which calls HELPERs in the dead tails of X012's AI functions (x012_ts_head,
  * x012_ts_table, x012_ts_open, x012_ts_show, x012_ts_step, x012_ts_select; decomp/include/turn_strip.h): the Turn order strip. While
  * the free cursor is up (B in a player's turn), a window at the bottom of the screen shows this round's turn order from start to

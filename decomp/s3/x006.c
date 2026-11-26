@@ -382,8 +382,8 @@ ORIG(0x06044040) void x006_map_init(void)
     u32 t;
     u8 *p;
     s16 *o;
-    s1st_E5EC(0, 8, 0x13F, 0xE7, 0x800, 0xA0, 120);
-    s1st_CCD4(0, 8, 0x13F, 0xE7);
+    s1st_E5EC(0, 8, WIDE_X1, 0xE7, 0x800, WIDE_CX, 120);      /* 0x13F, 0xA0; OPT_WIDESCREEN_352 0x15F, 0xB0 */
+    s1st_CCD4(0, 8, WIDE_X1, 0xE7);
     s1st_CB28(5, 12);
     s1st_CB28(1, 12);
     s1st_E6BC(2);
