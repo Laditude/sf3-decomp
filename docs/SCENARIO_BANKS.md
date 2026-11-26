@@ -2474,8 +2474,16 @@ needs no new table.
 - **Order**: a build with no S1/S2 files (S3 Standalone, Base) keeps the base order exactly: a grown file (the translation's
   X5 files) stays in its place and the files behind it shift by the extra sectors, instead of going to the end. One
   scenario beside S3's (a Standalone: S3's scene data is dead weight, its places reused by the port): `pre, tail, core,
-  scenes, core2, S3, rest` (`layout.ORDER_ONE`). The all-in-one (S3's data is live): `pre, S3, S2, S1, core2, core, tail,
-  rest` (`ORDER_ALL`). They were chosen on the loadtime read logs (the seek time of every logged read on each candidate
+  scenes, core2, S3, rest` (`layout.ORDER_ONE`). The all-in-one (S3's data is live; 26 Nov 2026 p13d, which replaced the
+  first all-in-one order below): `rest, pre, base, pcore:S2, pcore:banks, S1:F, S2:FKMSTC, pcore:S1, S1:KMSTC`
+  (`ORDER_ALL`): the films first; then every base file in the base disc's order with nothing between them (`base`: the
+  modules, S3's scene data, the sound, the maps, the CB*.CHP and the combat models), so no read of S3's game seeks farther
+  than on the base disc; then, on the combat models' side (S2 and S1 read them in every combat), S2's own modules
+  (`_S2Xnnn`), the banks (`_BANK*`, `_CAMPSEL`, `_SPBK`), S1's F files (read with S3's portraits in S1's dialogue), S2's
+  files by type (F K M S T C, each by name), S1's own modules and S1's other files (K M S T C, then the rest by name).
+  The first all-in-one order (`pre, S3, S2, S1, core2, core, tail, rest`, 26 Nov morning) put the ports' data between S3's
+  scene files and its modules: S3's scenes on the all-in-one got slower (Gabriel's room 3.43 -> 4.92 s; the S3
+  Standalone's read log mapped onto it: 40.1 -> 48.7 s of seeks). The orders were chosen on the loadtime read logs (the seek time of every logged read on each candidate
   order, Beetle's model: 80 ms + 2.3 us/sector; all 720 orders of the six blocks for the all-in-one, the S1/S2/S3
   Standalone and the all-in-one sync run): the S1 Standalone's log 156 s -> 71-76 s of seeks, S2 62 -> 43-55 s, the
   all-in-one's sync run 62 -> 39-41 s, S3 unchanged; orders within a few percent of the best were treated as equal.
@@ -2499,9 +2507,28 @@ needs no new table.
   the chapter's first scene start 9.10 -> 6.93 s, the next 11.40 -> 8.85 s, a field scene 4.72 -> 3.62 s; Gabriel's room
   (S3's scene 1, behind the title) is the one that gets slower, 3.43 -> 4.92 s (its modules now sit after S1's files).
   Track 1: S2 Standalone 260,123 sectors, all-in-one 326,788 (was 326,825; limit 333,000).
+- **The all-in-one's order again (26 Nov 2026 p13d; Work/runs/agents/2026-11-26_p13d.md).** Requirement: no transition
+  slower than before the layout step. Chosen with a seek simulator on the read logs (`Work/tmp/p13d/ev.py`: Beetle's
+  formula from cdb.cpp, 80 ms + |d| x 26 (forward) or 28 (back) / 11,289.6 ms + 6.67 ms back or >= 150 forward, exact to
+  0.1 ms on every logged seek; build_disc.lay_out's extents reproduced for all 2,357 extents of the built image): the
+  all-in-one's story run (title, Gabriel's room, S1), its sync run (S1 and S2, 121k frames) and the S3 Standalone's run
+  mapped onto it: 0 of the logged transitions slower than the 25 Nov images, where the first order had 31. Measured on the
+  built all-in-one's content re-laid with this order (`Work/tmp/p13d/relayout.py`: the build's own plan, every file read
+  back), the same story run as the report (fade to first drawn frame): title 15.77 -> 13.92 s, Gabriel's room 3.30 ->
+  3.30 s (the same reads and 0.84 s of seeks; the first order 4.38 s), S1's first scene 9.03 -> 7.85 s, the next
+  11.27 -> 10.08 s, 38 -> 39 0.90 s, 40 -> 40 4.35 -> 4.12 s; the run's seeks 30.1 -> 26.2 s (the first order 23.8 s:
+  S1's and S2's scene starts keep part of its gain, about 1 s of the 2 s each, as the price of S3's). The analyze2 window
+  (from the luminance plateau before the fade) reads Gabriel's room as 3.70 s against 3.43 s: the title stayed lit 19
+  frames longer before the scripted press (the boot is 1.9 s faster); fade to picture is 198 frames in both. The 26
+  1-sector placeholder models (X8PC59X, X8PC791 ... one shared extent) are at their first name's base place, as on the
+  base disc; the 25 Nov image had them in a hole beside ITEM_CG.DAT (compact()).
 - **Not done**: per-scene clusters inside a scenario (a scene's script, text, sprite sheet and map are in four type blocks;
   the scene-to-file mapping is in the bank plans, not in the build step), the re-reads of ITEM_CG.DAT and CBW00.CHP (OPEN_ISSUES
-  O85), the second `_SxX017` read at a bank's first scene.
+  O85), the second `_SxX017` read at a bank's first scene. (p13d) The directories after every file: the boot reads the
+  root twice and a bank (re)load reads the root and the bank's directory (`bank_directory`), 0.3-0.8 s a seek each at the
+  track's end; placed after the banks (`write_dirs` writing into a gap the layout leaves, `space_share.write` keeping
+  segments with the directories in place order) the simulator gives the sync run 133.3 s instead of 139.0 s and the
+  title 0.3 s less; not done (build_disc, write_dirs and the space pass change, every all-in-one image).
 
 ## 17. The all-in-one Definitive: S1, S2 and S3 on one disc (23 Nov 2026)
 

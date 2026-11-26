@@ -122,7 +122,8 @@ ORDER_ONE = ['pre', 'tail', 'core', 'scenes', 'core2', 'S3', 'rest']
 # _CAMPSEL, _SPBK), S1's F files (field data, read with S3's portraits in S1's dialogue), S2 (types F K M S T C), S1's
 # modules, the rest of S1; the films and unknown names ('rest') go first, so the base's block, its places relative to the
 # system area aside, moves as one. Chosen on the read logs of the all-in-one's story and sync runs and the S3
-# Standalone's (Work/tmp/p13d: every transition's seek time no longer than before the layout step, 0 of 120 windows).
+# Standalone's (Work/tmp/p13d: every transition's seek time no longer than before the layout step: 0 of 97 windows
+# slower, the first order 31).
 ORDER_ALL = ['rest', 'pre', 'base', 'pcore:S2', 'pcore:banks', 'S1:F', 'S2:FKMSTC', 'pcore:S1', 'S1:KMSTC']
 DEFAULT_ORDER = ORDER_ONE
 TYPE_RE = re.compile(r'^_(?:S|2)([A-Z])[0-9A-F]{4}\.')
