@@ -8,13 +8,18 @@ ROOT = os.path.normpath(os.path.join(HERE, '..'))
 TOOLS = os.path.join(ROOT, 'tools')
 SF3X = os.path.join(ROOT, 'patches', 'sf3x')
 WORK = os.environ.get('SF3_WORK', os.path.normpath(os.path.join(ROOT, '..', '..', 'Work')))
+# the folder holding the discs (SF3Sync) and the project folder above it: ROOT/.. for the main checkout; a worktree or
+# frozen copy under Work/tmp has no discs beside it, so with SF3_WORK set (the queue sets it for --tools jobs) they are
+# found from the Work folder (26 Nov 2026: films' alltest_build looked for Work/tmp/films/GS-9203_V1.001.cue)
+_SYNC = os.path.normpath(os.path.join(ROOT, '..'))
+if not os.path.exists(os.path.join(_SYNC, 'GS-9203_V1.001.bin')) and os.environ.get('SF3_WORK'):
+    _SYNC = os.path.normpath(os.path.join(WORK, '..', 'SF3Sync'))
+_PROJECT = os.path.dirname(_SYNC)
 OUT = os.environ.get('SF3X_OUT', os.path.join(WORK, 'build', 'sf3x'))
-DISC = os.environ.get('SF3_DISC', os.path.normpath(os.path.join(ROOT, '..', 'GS-9203_V1.001.bin')))
+DISC = os.environ.get('SF3_DISC', os.path.join(_SYNC, 'GS-9203_V1.001.bin'))
 STATES = os.path.join(WORK, 'states')
-WIZARD = os.environ.get('SF3_WIZARD', os.path.normpath(os.path.join(ROOT, '..', '..', 'Translator', 'SF3Translation',
-                                                                     'SF3PatchWizardV25.1')))
-CROSS = os.environ.get('SH_CROSS', os.path.normpath(os.path.join(ROOT, '..', '..', 'Toolchain', 'sh-gcc-14.2.0', 'sh2eb-elf',
-                                                                  'bin', 'sh2eb-elf-')))
+WIZARD = os.environ.get('SF3_WIZARD', os.path.join(_PROJECT, 'Translator', 'SF3Translation', 'SF3PatchWizardV25.1'))
+CROSS = os.environ.get('SH_CROSS', os.path.join(_PROJECT, 'Toolchain', 'sh-gcc-14.2.0', 'sh2eb-elf', 'bin', 'sh2eb-elf-'))
 import tempfile, sys as _sys
 TMP = tempfile.gettempdir()
 # the interpreter funcdiff runs under (pure-Python SH-2 emulation): PyPy where installed, about 6x faster with the
