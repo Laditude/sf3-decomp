@@ -1592,17 +1592,9 @@ ORIG(0x06039C60) void x003_put_codes(s16 *p)
     }
 }
 
-/* OPT_WIDESCREEN_2D: an element's four corners x003_task has just made (types 1, 2, 16-23; type 3 is queued as it
- * stands), x at 3/4 (widescreen.h). Called as (void)(WIDE_2D_ON && x003_wide_corners(...)), not in an if: an if (0)
- * left there moved the switch-off x003_task's blocks (GCC's block order), the && is folded away as the code is read */
-static inline __attribute__((always_inline)) s32 x003_wide_corners(u8 *cmd, s32 t)
-{
-    s32 j;
-    if (t == 1 || t == 2 || (t >= 16 && t <= 23))
-        for (j = 12; j <= 24; j += 4)
-            MEM16(cmd + j) = WIDE_2D_X(MEMS16(cmd + j));
-    return 0;
-}
+/* OPT_WIDESCREEN_2D: an element's corners at 3/4 (x003_wide_corners, after x003_task2); a plain declaration keeps the
+ * sections' order */
+s32 x003_wide_corners(u8 *cmd, s32 t);
 
 /* the task (priority 0x100, every frame): the three text streams (0x0603C160, 8 words: window, x, y, the code index
  * into TEXT_BUF, a counter, colour, +24, size) typed by their codes (0 the end: the window closed; 1, 2 wait for a
@@ -1915,7 +1907,8 @@ ORIG(0x060379D8) void x003_task(void)
                             s1st_055BC(-4, MEMS16(w + 10) + 4, 0);
                         x003_sprite_corners(e, cmd);
                     }
-                    (void)(WIDE_2D_ON && x003_wide_corners(cmd, t));   /* widescreen C: the corners just made */
+                    (void)(WIDE_2D_ON && x003_wide_corners(cmd, t));   /* widescreen C: the corners just made (an && */
+                                                                       /* folded away: an if moved the switch-off code) */
                     s1st_15650();
                 }
                 s1st_171C4(cmd, depth);
@@ -2273,6 +2266,23 @@ tail:
     MEM32(0x0603BAB0) = k + 1;
     MEM16(0x25F0002E) = MEM16(0x0603B484 + (k & 31) * 2);
 }
+
+#if OPT_WIDESCREEN_2D
+/* OPT_WIDESCREEN_2D (widescreen.h): the four corners x003_task has just made for an element (types 1, 2, 16-23; type 3 is
+ * queued as it stands), x at 3/4; returns 0. In the dead tail of x003_task2's slot (its C 1,220 of 1,336 bytes with the
+ * switch): inlined in x003_task (+68 bytes) it pushed x003_char past the helpers pinned at 0x06038600 in the relinked
+ * engine (the original's order then leaves 2,400 bytes unused and X003 no longer fits) */
+HELPER(0x0603A450)
+__attribute__((noinline, noclone))
+ORIG(0x0603A450) s32 x003_wide_corners(u8 *cmd, s32 t)
+{
+    s32 j;
+    if (t == 1 || t == 2 || (t >= 16 && t <= 23))
+        for (j = 12; j <= 24; j += 4)
+            MEM16(cmd + j) = WIDE_2D_X(MEMS16(cmd + j));
+    return 0;
+}
+#endif
 
 /* the 3D hand (the polygon list 0x0603B5C4) at the screen point (x, y), turned by a, tilted by the frame clock
  * *0x060214CC, scale s */
