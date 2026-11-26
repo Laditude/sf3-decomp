@@ -2489,6 +2489,16 @@ needs no new table.
   written after them as `build()` always did; `write_dirs` is unchanged); a warning prints above 333,000 sectors (74-minute
   CD; 80 minutes 360,000); the GFS directory limits are the directory's, not the layout's. Deterministic: the order is a sort
   on (base place, name).
+- **Measured on built images (26 Nov 2026, Beetle's seek model: 80 ms + 2.3 us/sector, so real drives, which seek far jumps
+  slower, gain more).** From-disc builds with the step, the same scripted runs as the loadtime report, before = the
+  25 Nov images without it. S2 Standalone (story run, 36,000 frames): seek time of the whole run 62.7 s -> 46.2 s; the S2
+  battle start (map fade to first combat frame, scene 47 -> 7) 8.55 s -> 6.72 s (seeks 3.83 -> 2.02 s); two Saraband
+  district changes 6.75 -> 6.23 s (48) and 5.93 -> 4.98 s (52), seeks 1.83 -> 1.03 and 1.14 -> 0.89 s; a combat's entry
+  1.54 -> 1.56 s (frames, CD-bound by the three reads' sectors; seeks 716 -> 562 ms), its exit 1.78 -> 1.56 s (seeks 376 ->
+  153 ms). The all-in-one (plain Definitive, a story run into its first chapter, 30,000 frames): seek time 30.1 s -> 23.8 s;
+  the chapter's first scene start 9.10 -> 6.93 s, the next 11.40 -> 8.85 s, a field scene 4.72 -> 3.62 s; Gabriel's room
+  (S3's scene 1, behind the title) is the one that gets slower, 3.43 -> 4.92 s (its modules now sit after S1's files).
+  Track 1: S2 Standalone 260,123 sectors, all-in-one 326,788 (was 326,825; limit 333,000).
 - **Not done**: per-scene clusters inside a scenario (a scene's script, text, sprite sheet and map are in four type blocks;
   the scene-to-file mapping is in the bank plans, not in the build step), the re-reads of ITEM_CG.DAT and CBW00.CHP (OPEN_ISSUES
   O85), the second `_SxX017` read at a bank's first scene.
