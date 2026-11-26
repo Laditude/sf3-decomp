@@ -1,5 +1,7 @@
-"""The all-in-one's art pass (26 Nov 2026): the user's monster/NPC art review applied to Scenario 1's and 2's parts of the
-all-in-one Definitive, a fixed step of `banks_build.py` with BANKS_ALL (the Standalones are unchanged).
+"""The art pass (26 Nov 2026): the user's monster/NPC art review applied to Scenario 1's and 2's parts of the all-in-one
+Definitive, a fixed step of `banks_build.py` with BANKS_ALL, and (27 Nov 2026, DECISIONS round 43: "they should all be
+drawing from the same pool of definitive models") of the Definitive Standalones S1 / S2 the same way (their `banks` and
+`image`; S3's own names stay the all-in-one's: a Standalone shows no S3 monster).
 
 The decisions: docs/DECISIONS.md "the monster/NPC art review and widescreen" (26 Nov 2026) and the entries after it
 (c14c6c53); the sheets Work/reports/monster_npc_art_2026-11-26/. The lists below are those decisions item by item, checked
@@ -25,7 +27,14 @@ Nothing from the discs is here: ids, slot numbers and names only; the bytes come
 - NAMES: monster names (message 0x648 + id of every text bank): White Knight is two monsters, Royal Guard (S3's X8PC711,
   monster 0x0B) and White Lord (the X8PC805 monster, 0x69: S3's translation already calls it so); S3's X8PC904 monster
   (0xCC) is Brute (S3 battle 5's boss), S2's X8PC851 stays Scissor Crab. A name is changed only where the bank has the
-  old one (another translation, or the Japanese text, keeps its own: said in the report).
+  old one (another translation, or the Japanese text, keeps its own: said in the report). Checked against the user's terms
+  (DECISIONS round 43: "Royal Guard = Emperor Domaric's guard unit in S2 that never appears as an enemy, and White Lords
+  are Spiriel's force unit that appears as an enemy in S1"; Work/reports/art_names_2026-11-27): X8PC711 is S2's 0x0B /
+  0x83 Royal Guard (Domaric's guards, side 6 allies in S2 battles 22-26), the same file on S3 and the PD, and S3's 0x0B has
+  S2's 0x0B's stats and S2's Royal Guard map sprite (X1BTL63's set); X8PC805 (white armour, red sword) is S1's 0x69,
+  Spiriel's troops (S1 battles 13 and 14), the same file on S2, S3 and the PD (the review's "White Lord (right)"); S1's
+  0x0B is an unused placeholder (level 0, no battle, a 6-byte model file) whose map sprite (0xD3) is the Royal Guard's
+  plumed knight; S3's X8PC904 is S3's X8PC798 byte for byte (0x62 Brute's).
 """
 import os, sys, struct, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__))
