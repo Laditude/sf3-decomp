@@ -1,0 +1,30 @@
+{
+  "format": 2,
+  "id": "menu-battle-map-sounds",
+  "kind": "mod",
+  "status": "planned",
+  "order": 260,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "MENU_MAP_SOUNDS"
+  ],
+  "requires": [
+    "config-page"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "MENU_MAP_SOUNDS"
+  },
+  "x-type": "Interface",
+  "x-decided": "24 Nov 2026 (the user, chat, the options pages, verbatim in docs/DECISIONS.md): \"Are we able to organise the options like so?\" Page 2: Battle Map sounds (round 33: \"should be a separate, new setting\"). Round 33: \"these items should become Core/Menu mods instead of whatever they are currently.\" \"2 yes\" (the user's labels and help lines on the original's rows too).",
+  "default_off": true,
+  "x-built": "26 Nov 2026 (options1, phase 1): engine switch MENU_MAP_SOUNDS: the row on page 2 and its stored value (event flag byte 0x3A bits 6-7, config_page.h CFG_F_MAP_SOUNDS); nothing in play reads it yet. Planned (off by default) until its effect is built (phase 2: Work/runs/agents/2026-11-26_options1.md). "
+}

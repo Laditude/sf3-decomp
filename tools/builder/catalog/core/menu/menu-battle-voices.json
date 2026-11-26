@@ -1,0 +1,29 @@
+{
+  "format": 2,
+  "id": "menu-battle-voices",
+  "kind": "mod",
+  "status": "available",
+  "order": 270,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "MENU_BATTLE_VOICES"
+  ],
+  "requires": [
+    "config-page"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "MENU_BATTLE_VOICES"
+  },
+  "x-type": "Interface",
+  "x-decided": "24 Nov 2026 (the user, chat, the options pages, verbatim in docs/DECISIONS.md): \"Are we able to organise the options like so?\" Page 2: Battle Voices (On/Off, \"Mutes voices.\"). Round 33: \"these items should become Core/Menu mods instead of whatever they are currently.\" \"2 yes\" (the user's labels and help lines on the original's rows too).",
+  "x-built": "26 Nov 2026 (options1): engine switch MENU_BATTLE_VOICES (decomp/include/options.h): the row on page 2 of X018's options pages (CONFIG_PAGE, x018_options 0x060895C8; decomp/include/config_page.h CFG_HAS_*). The original's Voice byte, game state +0xFA."
+}

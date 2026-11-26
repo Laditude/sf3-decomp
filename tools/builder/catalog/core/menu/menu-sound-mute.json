@@ -1,0 +1,31 @@
+{
+  "format": 2,
+  "id": "menu-sound-mute",
+  "kind": "mod",
+  "status": "planned",
+  "order": 231,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "MENU_SOUND_MUTE"
+  ],
+  "requires": [
+    "config-page",
+    "menu-sound-channel"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "MENU_SOUND_MUTE"
+  },
+  "x-type": "Interface",
+  "x-decided": "24 Nov 2026 (the user, chat, the options pages, verbatim in docs/DECISIONS.md): \"Are we able to organise the options like so?\" Page 2: Sound Channel (Mono/Stereo/Mute, \"Selects or mutes sound channel.\"). Round 33: \"these items should become Core/Menu mods instead of whatever they are currently.\" \"2 yes\" (the user's labels and help lines on the original's rows too).",
+  "default_off": true,
+  "x-built": "26 Nov 2026 (options1, phase 1): engine switch MENU_SOUND_MUTE: the row on page 2 and its stored value (Sound Channel's third value, +0xFD = 2 (the readers send the stereo command for it until phase 2)); nothing in play reads it yet. Planned (off by default) until its effect is built (phase 2: Work/runs/agents/2026-11-26_options1.md). "
+}

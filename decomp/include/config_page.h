@@ -1,9 +1,12 @@
-/* The options menu's second page (OPT_CONFIG_PAGE; the user, 24 Nov 2026, round 29: "If so, they would go on a
- * secondary config window accessible by pressing L or R on the standard config window. This would also be the case for
- * any other QoL items that can be adjusted in game and whose settings don't need to be determined at a build level, such
- * as the cursor speed and enemy movement speed"). X018's options menu (x018_options, 0x060895C8): L or R opens the page,
- * L or R goes back. It lists the settings of the items built into this disc that can safely change during play
- * (Work/analysis/runtime_settings_2026-11-24.md); an item not built is not on it.
+/* The options pages (OPT_CONFIG_PAGE). 24 Nov 2026, round 29: a second page on L or R for the QoL settings that can
+ * safely change during play ("If so, they would go on a secondary config window accessible by pressing L or R on the
+ * standard config window ..."). 26 Nov 2026 (options1, phase 1 of the user's 24 Nov layout, DECISIONS "the options
+ * pages"): with the switch X018's options menu (x018_options, 0x060895C8) is three pages instead of the original one:
+ * page 1 and page 2 the user's rows (Message Speed .. Smart Target, Sky Tint .. Difficulty), page 3 the other in-game
+ * settings (today's second page: Auto Cursor .. Friend Points). R the next page, L the one before (round 32: "L/R ok"),
+ * each page's cursor kept. A row is on its page only when its catalog item (Core > Menu) is built: its switch below
+ * (CFG_HAS_*); the original's rows keep their game-state bytes and effects, the user's labels and help lines (round 33,
+ * "2 yes"). Without CONFIG_PAGE the original's menu, byte for byte.
  *
  * The values live in five spare bytes of the game state (the census: zero in all 6,319 saved states of S3's engine and
  * 596 real saves, Work/tmp/config2/gs_census.py; no code reads or writes them but X002's carry-over, which copies +0xF7,
@@ -45,7 +48,78 @@
 #define CFG_OFFS_F5         (u32)((CFG_B_A - 0xF5) << 24 | (CFG_B_B - 0xF5) << 16 | (CFG_B_C - 0xF5) << 8 | (CFG_B_D - 0xF5))
 #define CFG_OFF5_F5         (CFG_B_E - 0xF5)
 
-/* on the page: the page built and the item built */
+/* (options1, 26 Nov 2026) the new rows' values: the game state has no spare byte left (OPEN_ISSUES O68), so they live in
+ * event flag bytes 0x38-0x3A (flags 0x1C0-0x1D7, of the range every bank shares, cart/banks.c): zero in all 6,319 saved
+ * states and 596 real saves (Work/tmp/config2/fl_census.py), named by no C of the modules, 1ST or any disc's scenes and by
+ * no project scene (tools/scenes/flagindex.py). Every save layout keeps the flags whole, a new game clears them
+ * (x002_new_game), S2 -> S3's carry-over copies flags 0x100-0xBFF with them (the settings go on, as +0xF4-0xFC do), and
+ * SF3GLOBAL's options block carries them in its spare bytes +17-+19 (save_global.h SG_O_NEW). A field holds the value + 1,
+ * 0 the default (CFG_DEF_*: the original's behaviour), as the bytes above. CFG_F_<row> = flag byte << 8 | width << 4 | shift.
+ * The fields are stored and shown by the pages; what each does in play is phases 2-3 (Work/runs/agents/2026-11-26_options1.md) */
+#define CFG_FLAGS           ((u8 *)0x06030FA0)          /* the event flags (X002's flag array) */
+#define CFG_FB_A            0x38                        /* flags 0x1C0-0x1C7 */
+#define CFG_FB_B            0x39                        /* flags 0x1C8-0x1CF */
+#define CFG_FB_C            0x3A                        /* flags 0x1D0-0x1D7 */
+#define CFG_F_SKY_TINT      (CFG_FB_A << 8 | 4 << 4 | 0)  /* Sky Tint: 0 each battle's own, 1-10 one of the PD's ten on every battle */
+#define CFG_F_AUTO_ZOOM     (CFG_FB_A << 8 | 2 << 4 | 4)  /* Auto Zoom: 0 Close, 1 Normal, 2 Far */
+#define CFG_F_ORIENTATE     (CFG_FB_A << 8 | 2 << 4 | 6)  /* Auto Orientate Angle: 0 Off (camera memory), 1 On */
+#define CFG_F_STRENGTH      (CFG_FB_B << 8 | 5 << 4 | 0)  /* Tint Strength: 0 none, 1-15 = 10 %-150 %, 10 the disc's */
+#define CFG_F_BATTLE_SKIP   (CFG_FB_B << 8 | 2 << 4 | 5)  /* Battle Skip: 0 Off, 1 On (bit 7 of the byte spare) */
+#define CFG_F_SMART_TARGET  (CFG_FB_C << 8 | 2 << 4 | 0)  /* Smart Target: 0 Off, 1 On */
+#define CFG_F_BATTLE_SOUNDS (CFG_FB_C << 8 | 2 << 4 | 2)  /* Battle Sounds: 0 Off, 1 On */
+#define CFG_F_MENU_SOUNDS   (CFG_FB_C << 8 | 2 << 4 | 4)  /* Menu Sounds: 0 Off, 1 On */
+#define CFG_F_MAP_SOUNDS    (CFG_FB_C << 8 | 2 << 4 | 6)  /* Battle Map Sounds: 0 Off, 1 On */
+#define CFG_F_FIELD(k)      (CFG_FLAGS[(k) >> 8] >> ((k) & 15) & ((1 << ((k) >> 4 & 15)) - 1))
+/* the value of field K: its field less 1 when that is at most LAST, else DEF */
+#define CFG_F_GET(k, def, last) ({ u32 _b = (u32)CFG_F_FIELD(k) - 1; _b <= (u32)(last) ? _b : (u32)(def); })
+#define CFG_LAST_SKY_TINT   10
+#define CFG_DEF_SKY_TINT    0               /* each battle's own tint (the original) */
+#define CFG_LAST_STRENGTH   15
+#define CFG_DEF_STRENGTH    10              /* the disc's tint (round 38: "10 the disc's") */
+#define CFG_LAST_AUTO_ZOOM  2
+#define CFG_DEF_AUTO_ZOOM   1               /* Normal (placeholder: the original's starting zoom is to be measured, phase 2) */
+#define CFG_LAST_ORIENTATE  1
+#define CFG_DEF_ORIENTATE   0               /* Off (round 37, Q13 a: "default Off") */
+#define CFG_LAST_ONOFF      1               /* Battle Skip, Smart Target, the three sound rows: 0 Off, 1 On */
+#define CFG_DEF_BATTLE_SKIP 0               /* Off: the combat scenes play (the original) */
+#define CFG_DEF_SMART_TARGET 0              /* Off (placeholder: the user's default not given) */
+#define CFG_DEF_SOUNDS      1               /* On: the sounds play (the original) */
+
+/* the rows on pages 1 and 2 (options1): the page built and the row's item built (Core > Menu; options.h OPT_MENU_*). The
+ * original's rows keep their bytes: Message Speed +0xFC (Slow .. Fastest; Instant with MENU_INSTANT_TEXT), Message Shadow
+ * +0xF8, Window Colour +0xF5, Brightness +0xF6, Transparency +0xF9, Battle Guide +0x11D, Battle Message +0xFB, Sound
+ * Channel +0xFD (Mono, Stereo; Mute with MENU_SOUND_MUTE), Battle Voices +0xFA, Auto Camera Angle +0x11B (off sets flag
+ * 0x125), Difficulty flags 0x11C / 0x11D (shown while 0x060214D1 is set, as the original's) */
+#define CFG_PAGES           OPT_CONFIG_PAGE
+#define CFG_HAS_SPEED       (OPT_CONFIG_PAGE && OPT_MENU_MESSAGE_SPEED)
+#define CFG_HAS_INSTANT     (CFG_HAS_SPEED && OPT_MENU_INSTANT_TEXT)
+#define CFG_HAS_SHADOW      (OPT_CONFIG_PAGE && OPT_MENU_MESSAGE_SHADOW)
+#define CFG_HAS_COLOUR      (OPT_CONFIG_PAGE && OPT_MENU_WINDOW_COLOUR)
+#define CFG_HAS_BRIGHT      (OPT_CONFIG_PAGE && OPT_MENU_WINDOW_BRIGHTNESS)
+#define CFG_HAS_TRANS       (OPT_CONFIG_PAGE && OPT_MENU_WINDOW_TRANSPARENCY)
+#define CFG_HAS_GUIDE       (OPT_CONFIG_PAGE && OPT_MENU_BATTLE_GUIDE)
+#define CFG_HAS_MESSAGE     (OPT_CONFIG_PAGE && OPT_MENU_BATTLE_MESSAGE)
+#define CFG_HAS_SKIP        (OPT_CONFIG_PAGE && OPT_MENU_BATTLE_SKIP)
+#define CFG_HAS_SMART       (OPT_CONFIG_PAGE && OPT_MENU_SMART_TARGET)
+#define CFG_HAS_SKY         (OPT_CONFIG_PAGE && OPT_MENU_SKY_TINT)
+#define CFG_HAS_STRENGTH    (OPT_CONFIG_PAGE && OPT_MENU_TINT_STRENGTH)
+#define CFG_HAS_SOUND       (OPT_CONFIG_PAGE && OPT_MENU_SOUND_CHANNEL)
+#define CFG_HAS_MUTE        (CFG_HAS_SOUND && OPT_MENU_SOUND_MUTE)
+#define CFG_HAS_BSOUNDS     (OPT_CONFIG_PAGE && OPT_MENU_BATTLE_SOUNDS)
+#define CFG_HAS_MSOUNDS     (OPT_CONFIG_PAGE && OPT_MENU_MENU_SOUNDS)
+#define CFG_HAS_MAPSOUNDS   (OPT_CONFIG_PAGE && OPT_MENU_MAP_SOUNDS)
+#define CFG_HAS_VOICES      (OPT_CONFIG_PAGE && OPT_MENU_BATTLE_VOICES)
+#define CFG_HAS_ZOOM        (OPT_CONFIG_PAGE && OPT_MENU_AUTO_ZOOM)
+#define CFG_HAS_CAMERA      (OPT_CONFIG_PAGE && OPT_MENU_AUTO_CAMERA)
+#define CFG_HAS_ORIENTATE   (OPT_CONFIG_PAGE && OPT_MENU_AUTO_ORIENTATE)
+#define CFG_HAS_DIFFICULTY  (OPT_CONFIG_PAGE && OPT_MENU_DIFFICULTY)
+#define CFG_ROWS_1          (CFG_HAS_SPEED + CFG_HAS_SHADOW + CFG_HAS_COLOUR + CFG_HAS_BRIGHT + CFG_HAS_TRANS + CFG_HAS_GUIDE +    \
+                             CFG_HAS_MESSAGE + CFG_HAS_SKIP + CFG_HAS_SMART)
+#define CFG_ROWS_2          (CFG_HAS_SKY + CFG_HAS_STRENGTH + CFG_HAS_SOUND + CFG_HAS_BSOUNDS + CFG_HAS_MSOUNDS +              \
+                             CFG_HAS_MAPSOUNDS + CFG_HAS_VOICES + CFG_HAS_ZOOM + CFG_HAS_CAMERA + CFG_HAS_ORIENTATE +         \
+                             CFG_HAS_DIFFICULTY)
+
+/* page 3 (today's second page): the page built and the item built */
 #define CFG_HAS_CURSOR      (OPT_CONFIG_PAGE && OPT_FAST_AUTO_CURSOR)
 #define CFG_HAS_ENEMY       (OPT_CONFIG_PAGE && OPT_ENEMY_MOVE_SPEED)
 #define CFG_HAS_PALETTE     (OPT_CONFIG_PAGE && OPT_COLOUR_BLIND_PALETTE)
@@ -53,6 +127,8 @@
 #define CFG_HAS_TINTS       (OPT_CONFIG_PAGE && OPT_BATTLE_TINTS && OPT_PD_BATTLE_TINTS)
 #define CFG_HAS_FRIEND      (OPT_CONFIG_PAGE && OPT_FRIENDSHIP_COUNTER)
 #define CFG_ITEMS           (CFG_HAS_CURSOR + CFG_HAS_ENEMY + CFG_HAS_PALETTE + CFG_HAS_WALCURAY + CFG_HAS_TINTS + CFG_HAS_FRIEND)
+#define CFG_ROWS_3          CFG_ITEMS
+#define CFG_ROWS            (CFG_ROWS_1 + CFG_ROWS_2 + CFG_ROWS_3)
 
 /* each item's last value and its default, the builder's setting (the valued switch: 1 + the setting's index) */
 #define CFG_LAST_CURSOR     1

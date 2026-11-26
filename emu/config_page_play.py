@@ -1,22 +1,32 @@
-"""The options menu's second page (CONFIG_PAGE, decomp/include/config_page.h) in real play on an image built with it.
+"""The options pages (CONFIG_PAGE, decomp/include/config_page.h; the user's three pages since options1, 26 Nov 2026) in real
+play on an image built with them.
 
-    python -I emu/config_page_play.py IMAGE.cue OUT [--phase menu|battle|all] [--save NAME] [--frames N]
+    python -I emu/config_page_play.py IMAGE.cue OUT [--phase menu|battle|all] [--layout full|definitive] [--save NAME]
+                                      [--frames N] [--no-difficulty]
 
-menu (an image with SAVE_UNIFIED and the Campaign select, tools/builder/build.py definitive --enable unified-save): an empty
-   internal memory, power-on, the list in Gabriel's room, Options: X018's options; R (Saturn R) opens the second page, each
-   row changed (cursor Normal, enemies 3x, palette white / red, Walcuray 70 %, tints Off), L back to the first page, R
-   again, B leaves: SF3GLOBAL (48 bytes, format 2) holds the five game-state bytes; a power cycle (the memory out of the
-   core, a new core) and a new game in Scenario 3: the new game's game state holds them (SF3GLOBAL's defaults).
-battle: the internal memory holding the user's real Scenario 3 save --save (default Ch1 SFORCE33_13: battle 84, Walcuray's
-   battle, round 15); power-on, the title, Continue (the title input of emu/bootstep.py); the battle loads with the save's
-   own game state (its page bytes 0: the build's defaults): Walcuray's hum at the default level (player 2's driver level,
-   sound RAM 0x9A08); a force member's move phase, Saturn B (the free cursor), Start (the options), R (the second page):
-   the rows changed as above, B; Saturn C on the turn unit (x007_map_look's C display): CB_RGB holds the white / red
-   palette; then from the state before the options (defaults) and from the one after (the changes), each AI-led for N
-   frames (every force member given the AI flag, confirm tapped, as lockstep --auto): the turn-start flights (MAP_OBJ +52 /
-   +56 and their frames), the AI's target cursor (its marker's +52, the frames it rests at each candidate) and the
-   enemies' walks (their object's +52 and frames a cell). Then the game saved from the battle map's menu (Save), a power
-   cycle and Continue: the game state's page bytes as set, and Walcuray's hum at the new level.
+--layout: the rows the image has. full (default): every row of the three pages (an image built with the Definitive preset
+   plus the planned rows' items and pd-battle-tints: menu-instant-text, menu-battle-skip, menu-smart-target, menu-sky-tint,
+   menu-tint-strength, menu-sound-mute, menu-battle-sounds, menu-menu-sounds, menu-battle-map-sounds, menu-auto-zoom,
+   menu-auto-orientate, pd-battle-tints; build.py definitive --enable ... --force). definitive: the Definitive preset's
+   (the original's rows, page 3 without the tints row).
+menu (an image with SAVE_UNIFIED and the Campaign select): an empty internal memory, power-on, the list in Gabriel's room;
+   SYNTHETIC: 0x060214D1 set as X032 sets it for a finished save (the difficulty row shown; --no-difficulty leaves it
+   clear); Options: X018's page 1. Every row of page 1, R, page 2, R, page 3 changed by one step (right, or left at its
+   last value), and after each change every options byte compared with the row model below (only the row's field
+   changes, as x018_cfg_store writes it; Auto Camera Angle's flag 0x125 with it); R wraps to page 1 and L to page 3 with
+   nothing written; B leaves: SF3GLOBAL (48 bytes, format 2) holds them all (+1-+10 the original's, +11-+15 the game-state
+   page bytes, +16 the difficulty, +17-+19 flag bytes 0x38-0x3A); a power cycle (the memory out of the core, a new core) and
+   a new game in Scenario 3: its game state and flags hold every value (sg_apply).
+battle: the internal memory holding the user's real Scenario 3 save --save (default Ch1 SFORCE33_07); power-on, the
+   title, Continue (the title input of emu/bootstep.py); the battle loads with the save's own game state (its page bytes 0:
+   the build's defaults); a force member's move phase, Saturn B (the free cursor), Start (the options), L (page 3): the
+   rows changed (cursor Normal, enemies 3x, palette white / red, Walcuray 70 %, tints Off, Friend Points Level), R (page 1),
+   B; Saturn C on the turn unit (x007_map_look's C display): CB_RGB holds the white / red palette; then from the state
+   before the options (defaults) and from the one after (the changes), each AI-led for N frames (every force member given
+   the AI flag, confirm tapped, as lockstep --auto): the turn-start flights (MAP_OBJ +52 / +56 and their frames), the AI's
+   target cursor (its marker's +52, the frames it rests at each candidate) and the enemies' walks (their object's +52 and
+   frames a cell). Then the game saved from the battle map's menu (Save), a power cycle and Continue: the game state's page
+   bytes as set.
 Writes OUT/report.txt and screenshots; exit 0 when every check passes. SYNTHETIC parts are labelled in the report."""
 import os, sys, struct, argparse, tempfile, json, shutil
 os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
@@ -28,18 +38,79 @@ import save_unified as U
 import save_stages_play as P
 
 GSP, TABLE, S3_TABLE, SG_RAM = 0x0602A054, 0x06030260, 0x0602F7D0, 0x060FC444
-OPT = [0xFC, 0xF8, 0xF5, 0xF6, 0xF9, 0xFD, 0xFA, 0x11B, 0x11D, 0xFB]
-CFG = [0x112, 0x113, 0x11A, 0x118, 0xF7]                     # config_page.h CFG_B_A .. CFG_B_E
+FLAGS, OPTIONS_PLUS = 0x06030FA0, 0x060214D1
+OPT = [0xFC, 0xF8, 0xF5, 0xF6, 0xF9, 0xFD, 0xFA, 0x11B, 0x11D, 0xFB]   # save_global.h SG_O_SPEED .. SG_O_MESSAGE
+CFG = [0x112, 0x113, 0x11A, 0x118, 0xF7]                     # config_page.h CFG_B_A .. CFG_B_E (SG_O_CFG)
+NEWB = [0x38, 0x39, 0x3A]                                     # config_page.h CFG_FB_A .. CFG_FB_C (flag bytes; SG_O_NEW)
 X018_AT = 0x060895C8
 MAP_OBJ, UNIT_OBJ, SND_CUR2 = 0x0605DC8C, 0x0605DCD0, 0x06023858
 CB_STATE, CB_RGB, CB_SHOW = 0x060FC4B8, 0x060FC4BC, 0x43425331
 OPTIONS_DOWNS = 5
-# the page's changes: row -> (presses, button); expected nibbles / bytes after them
+WQ_LEVELS = [0, 74, 90, 99, 106, 111, 115, 119, 122, 125, 127]
+# the battle phase's page-3 changes: row -> (presses, button)
 CHANGES = [('cursor', 1, 'LEFT'), ('enemy', 3, 'RIGHT'), ('palette', 1, 'RIGHT'), ('walcuray', 4, 'RIGHT'), ('tints', 1, 'LEFT'),
            ('friend', 1, 'RIGHT')]
-WQ_LEVELS = [0, 74, 90, 99, 106, 111, 115, 119, 122, 125, 127]
 checks, lines = [], []
-NO_TINTS = False        # --no-tints: the image has no tints row (pd-battle-tints off, as in the Definitive preset): five rows
+
+
+def R_(k, p, at, last, sh=0, w=8, plus=False, d=0, lv=False, diff=False, new=False):
+    return dict(k=k, p=p, at=at, last=last, sh=sh, w=w, plus=plus, d=d, lv=lv, diff=diff, new=new)
+
+
+# the rows of the full layout as x018.c's x018_cfg has them: where the value lives (('gs', game-state offset) or ('fl',
+# flag byte)), its last value, the field (shift, width), stored + 1 (plus, 0 the default d; lv: Walcuray's level), the
+# difficulty's bit order (FIX_DIFFICULTY_ORDER, on in the Definitive), new: a planned row's item (not in the Definitive)
+ROWS = [R_('speed', 1, ('gs', 0xFC), 4), R_('shadow', 1, ('gs', 0xF8), 1), R_('colour', 1, ('gs', 0xF5), 23),
+        R_('brightness', 1, ('gs', 0xF6), 15), R_('transparency', 1, ('gs', 0xF9), 15), R_('guide', 1, ('gs', 0x11D), 1),
+        R_('message', 1, ('gs', 0xFB), 1),
+        R_('skip', 1, ('fl', 0x39), 1, 5, 2, True, 0, new=True), R_('smart', 1, ('fl', 0x3A), 1, 0, 2, True, 0, new=True),
+        R_('sky', 2, ('fl', 0x38), 10, 0, 4, True, 0, new=True), R_('strength', 2, ('fl', 0x39), 15, 0, 5, True, 10, new=True),
+        R_('sound', 2, ('gs', 0xFD), 2),
+        R_('battle_sounds', 2, ('fl', 0x3A), 1, 2, 2, True, 1, new=True),
+        R_('menu_sounds', 2, ('fl', 0x3A), 1, 4, 2, True, 1, new=True),
+        R_('map_sounds', 2, ('fl', 0x3A), 1, 6, 2, True, 1, new=True),
+        R_('voices', 2, ('gs', 0xFA), 1), R_('zoom', 2, ('fl', 0x38), 2, 4, 2, True, 1, new=True),
+        R_('camera', 2, ('gs', 0x11B), 1), R_('orientate', 2, ('fl', 0x38), 1, 6, 2, True, 0, new=True),
+        R_('difficulty', 2, ('fl', 0x23), 3, 4, 2, diff=True),
+        R_('cursor', 3, ('gs', 0x112), 1, 0, 4, True, 1), R_('enemy', 3, ('gs', 0x113), 4, 0, 4, True, 0),
+        R_('palette', 3, ('gs', 0x113), 3, 4, 4, True, 0), R_('walcuray', 3, ('gs', 0x11A), 10, 0, 8, True, 3, lv=True),
+        R_('tints', 3, ('gs', 0x112), 1, 4, 4, True, 1), R_('friend', 3, ('gs', 0xF7), 2, 0, 4, True, 0)]
+WATCH = [('gs', o) for o in range(0xF5, 0x11E)] + [('fl', b) for b in (0x23, 0x24, 0x38, 0x39, 0x3A)]
+
+
+def layout(name, difficulty=True):
+    rows = []
+    for r in ROWS:
+        r = dict(r)
+        if name == 'definitive':
+            if r['new'] or r['k'] == 'tints': continue
+            if r['k'] == 'speed': r['last'] = 3
+            if r['k'] == 'sound': r['last'] = 1
+        if r['k'] == 'difficulty' and not difficulty: continue
+        rows.append(r)
+    return rows
+
+
+def field(r, snap):
+    """row R's value in SNAP ({(where, offset): byte}) as x018_cfg_open reads it"""
+    m = (1 << r['w']) - 1
+    b = snap[r['at']] >> r['sh'] & m
+    if r['plus']:
+        b -= 1
+        if r['lv']: b = WQ_LEVELS.index(b) if b in WQ_LEVELS else r['last'] + 1
+        return b if 0 <= b <= r['last'] else r['d']
+    if r['diff']: b = (b >> 1 | b << 1) & 3
+    return min(b, r['last'])
+
+
+def store(r, snap, v):
+    """SNAP with row R's value V written as x018_cfg_store writes it, and Auto Camera's flag 0x125 (byte 0x24 bit 5)"""
+    s = dict(snap)
+    m = (1 << r['w']) - 1
+    x = (WQ_LEVELS[v] if r['lv'] else v) + 1 if r['plus'] else ((v >> 1 | v << 1) & 3 if r['diff'] else v)
+    s[r['at']] = (s[r['at']] & ~(m << r['sh']) & 0xFF) | (x << r['sh'])
+    if r['k'] == 'camera': s[('fl', 0x24)] = (s[('fl', 0x24)] & 0xDF) | (0 if v else 0x20)
+    return s
 
 
 def say(t):
@@ -67,6 +138,8 @@ def cb_palette(n):
             c = c << 5 | max(0, min(31, v)); p >>= 8
         out.append(c)
     return out
+
+
 
 
 class Run:
@@ -119,6 +192,14 @@ class Run:
         g = self.gsb()
         return [self.h.read(g + o, 1)[0] for o in OPT]
 
+    def newb(self):
+        return list(self.h.read(FLAGS + NEWB[0], len(NEWB)))
+
+    def snap(self):
+        """the options bytes (WATCH): {(where, offset): byte}"""
+        g, f = self.h.read(self.gsb() + 0xF5, 0x11E - 0xF5), self.h.read(FLAGS, 0x40)
+        return {(w, o): (g[o - 0xF5] if w == 'gs' else f[o]) for w, o in WATCH}
+
     def bram_raw(self):
         import ctypes as C
         L = self.h.lib
@@ -132,6 +213,8 @@ class Run:
         raw = self.bram_raw()
         self.h.close()
         return raw
+
+
 
 
 def module_bytes(cue, name):
@@ -154,78 +237,116 @@ def wait_x018(r, x018, limit=1500):
     return None
 
 
-def page2(r, rows, label):
-    """R: the second page; each row of ROWS changed (CHANGES order, the rows the image has); L: the first page; R again;
-    the page bytes checked after each change. Returns the bytes after"""
+
+
+def page3_battle(r, rows, label):
+    """(the battle phase) L from page 1: page 3; each of its rows changed (CHANGES, the rows the image has); R wraps to page
+    1, the bytes kept. Returns the page bytes after"""
     o1 = r.opts()
-    r.tap('R2', 60); r.shot(f'{label}_page2')
     c0 = r.cfg()
-    check(c0 == r.cfg(), f'{label}: R opens the second page; nothing written on opening (page bytes {[hex(x) for x in c0]})')
-    for i, (name, n, b) in enumerate([c for c in CHANGES[:rows] if not (NO_TINTS and c[0] == 'tints')]):
+    r.tap('L2', 60); r.shot(f'{label}_page3')
+    check(c0 == r.cfg(), f'{label}: L opens page 3; nothing written on opening (page bytes {[hex(x) for x in c0]})')
+    have = [x['k'] for x in rows if x['p'] == 3]
+    for i, (name, n, b) in enumerate([c for c in CHANGES if c[0] in have]):
         if i: r.tap('DOWN', 14)
         for _ in range(n): r.tap(b, 14)
         r.run(20)
-    r.shot(f'{label}_page2_changed')
+    r.shot(f'{label}_page3_changed')
     c1 = r.cfg()
+    tints = 'tints' in have
     exp_a = (c0[0] & 0xF0) | 1                                  # cursor normal: 0 + 1
-    if rows >= 5 and not NO_TINTS: exp_a = (exp_a & 0x0F) | (1 << 4)   # tints off: 0 + 1
+    if tints: exp_a = (exp_a & 0x0F) | (1 << 4)                 # tints off: 0 + 1
     exp_b = (4) | (2 << 4)                                      # enemy 3x: 3 + 1; palette white / red: 1 + 1
     exp_c = WQ_LEVELS[7] + 1                                    # 70 %: level 119 + 1
-    check(c1[0] == exp_a, f'{label}: cursor Normal{" and tints Off" if rows >= 5 and not NO_TINTS else ""}: +0x112 = {c1[0]:#04x} (expected {exp_a:#04x})')
+    check(c1[0] == exp_a, f'{label}: cursor Normal{" and tints Off" if tints else ""}: +0x112 = {c1[0]:#04x} (expected {exp_a:#04x})')
     check(c1[1] == exp_b, f'{label}: enemies 3x and palette white / red: +0x113 = {c1[1]:#04x} (expected {exp_b:#04x})')
     check(c1[2] == exp_c, f'{label}: Walcuray 70 %: +0x11A = {c1[2]} (level 119 + 1)')
-    if rows >= 6:
-        check(c1[4] == (c0[4] & 0xF0) | 2, f'{label}: the Friendship Counter at Level: +0xF7 = {c1[4]:#04x} (bits 0-1: 2, qol_runtime.h)')
-    check(c1[3] == c0[3] and (rows >= 6 or c1[4] == c0[4]), f'{label}: the reserved bytes unchanged (+0x118 {c1[3]}, +0xF7 {c1[4]:#04x})')
-    check(r.opts() == o1, f'{label}: the first page\'s options unchanged by the second page')
-    r.tap('L2', 60); r.shot(f'{label}_page1_again')
-    check(r.cfg() == c1, f'{label}: L back to the first page, the page bytes kept')
-    r.tap('R2', 60); r.shot(f'{label}_page2_again')
+    check(c1[4] == (c0[4] & 0xF0) | 2, f'{label}: the Friendship Counter at Level: +0xF7 = {c1[4]:#04x} (bits 0-1: 2, qol_runtime.h)')
+    check(c1[3] == c0[3], f'{label}: the reserved byte +0x118 unchanged ({c1[3]})')
+    check(r.opts() == o1, f'{label}: the original\'s options unchanged by page 3')
+    r.tap('R2', 60); r.shot(f'{label}_page1_again')
+    check(r.cfg() == c1, f'{label}: R wraps to page 1, the page bytes kept')
     return c1
 
 
-def phase_menu(a, x018, rows):
-    say('--- menu: the Campaign select\'s Options, the second page, SF3GLOBAL, a new game')
+def walk_pages(r, rows, label):
+    """every row of pages 1-3 changed by one step, each change checked against the row model; returns the snapshot after"""
+    s = r.snap()
+    say(f'{label}: the options bytes before: ' + ' '.join(f'{w}{o:X}={v:02X}' for (w, o), v in sorted(s.items()) if v))
+    for page in (1, 2, 3):
+        pr = [x for x in rows if x['p'] == page]
+        if page > 1:
+            r.tap('R2', 60)
+            check(r.snap() == s, f'{label}: R opens page {page}; nothing written on opening')
+        r.shot(f'{label}_page{page}')
+        for i, x in enumerate(pr):
+            if i: r.tap('DOWN', 14)
+            v = field(x, s)
+            nv, b = (v + 1, 'RIGHT') if v < x['last'] else (v - 1, 'LEFT')
+            r.tap(b, 14); r.run(10)
+            want, got = store(x, s, nv), r.snap()
+            diff = {k: (want[k], got[k]) for k in want if want[k] != got[k]}
+            where = f'{x["at"][0]}+{x["at"][1]:#x}'
+            check(not diff, f'{label}: page {page} {x["k"]}: {v} -> {nv} ({b}): {where} = {got[x["at"]]:#04x}'
+                  + ('' if not diff else f'; differs from the model at {[(f"{w}{o:X}", f"{a:#04x}", f"{c:#04x}") for (w, o), (a, c) in diff.items()]}'))
+            s = got
+        r.run(30); r.shot(f'{label}_page{page}_changed')
+    r.tap('R2', 60); r.shot(f'{label}_page1_again')
+    check(r.snap() == s, f'{label}: R on page 3 wraps to page 1; nothing written')
+    r.tap('L2', 60); r.shot(f'{label}_page3_again')
+    check(r.snap() == s, f'{label}: L on page 1 opens page 3; nothing written')
+    return s
+
+
+def boot_to_list(r, tag):
     from campsel_nav import list_open
-    r = Run(a.cue, a.out, 'm1')
     for f in range(15000):
         w = r.where()
         r.run(1, ('START',) if f > 900 and f % 120 in range(60, 64) and not (w and w[1:3] == (1, 1)) else ())
-        if list_open(r.h): break
-    else:
-        check(False, 'the list is up'); return None
+        if list_open(r.h): return f
+    check(False, f'{tag}: the list is up')
+    return None
+
+
+def phase_menu(a, x018, rows):
+    say('--- menu: the Campaign select\'s Options, the three pages, SF3GLOBAL, a new game')
+    from campsel_nav import list_open
+    r = Run(a.cue, a.out, 'm1')
+    if boot_to_list(r, 'm1') is None: return None
     r.run(40); r.shot('list')
-    check(r.cfg() == [0] * 5, f'at the list the page bytes are 0 (no SF3GLOBAL: the build\'s defaults): {r.cfg()}')
+    check(r.cfg() == [0] * 5 and r.newb() == [0] * 3,
+          f'at the list the page bytes are 0 (no SF3GLOBAL: the build\'s defaults): {r.cfg()}, flag bytes 0x38-0x3A {r.newb()}')
     for _ in range(OPTIONS_DOWNS): r.tap('DOWN')
+    if not a.no_difficulty:
+        r.h.write(OPTIONS_PLUS, b'\x01')
+        say('SYNTHETIC: 0x060214D1 set to 1 (as X032 sets it for a finished save): the difficulty row shown')
     r.tap('B', 4)
     up = wait_x018(r, x018)
     check(up is not None, f'Options: X018 at 0x06088000 ({up} frames)')
     if up is None: return None
-    r.run(120); r.shot('page1')
-    c1 = page2(r, rows, 'menu')
+    r.run(120)
+    s1 = walk_pages(r, rows, 'menu')
     r.tap('A', 4)
-    from campsel_nav import list_open as lo
     for i in range(3000):
         r.run(1)
-        if lo(r.h): break
+        if list_open(r.h): break
     r.run(30); r.shot('list_again')
     sg = r.bram().get('SF3GLOBAL')
     check(sg is not None, 'SF3GLOBAL written')
     if sg is None: return None
     d = sg['data']
     say('SF3GLOBAL: ' + d.hex())
+    o = d[28:48]
     check(len(d) == 48 and d[24] == 2, f'48 bytes, format {d[24]}')
-    check(list(d[28 + 11:28 + 16]) == c1, f'its options block\'s +11..+15 = the page bytes {list(d[28 + 11:28 + 16])}')
-    check(r.h.read(SG_RAM, 4) == b'SG01' and r.h.read(SG_RAM + 4, 20) == d[28:48], 'the resident copy (28 bytes) the same')
+    check(list(o[1:11]) == [s1[('gs', x)] for x in OPT], f'its options block +1..+10 = the original\'s bytes {list(o[1:11])}')
+    check(list(o[11:16]) == [s1[('gs', x)] for x in CFG], f'+11..+15 = the game-state page bytes {list(o[11:16])}')
+    check(o[16] == s1[('fl', 0x23)] & 0x30, f'+16 = the difficulty flags {o[16]:#04x}')
+    check(list(o[17:20]) == [s1[('fl', b)] for b in NEWB], f'+17..+19 = flag bytes 0x38-0x3A {[hex(x) for x in o[17:20]]}')
+    check(r.h.read(SG_RAM, 4) == b'SG01' and r.h.read(SG_RAM + 4, 20) == o, 'the resident copy (28 bytes) the same')
     raw = r.close()
     say('--- power cycle; Scenario 3\'s new game')
     r = Run(a.cue, a.out, 'm2', raw=raw)
-    for f in range(15000):
-        w = r.where()
-        r.run(1, ('START',) if f > 900 and f % 120 in range(60, 64) and not (w and w[1:3] == (1, 1)) else ())
-        if list_open(r.h): break
-    else:
-        check(False, 'after the power cycle the list is up'); r.close(); return raw
+    if boot_to_list(r, 'm2') is None: r.close(); return raw
     check(r.h.read(SG_RAM, 4) == b'SG01', 'SF3GLOBAL read at boot')
     # (26 Nov 2026) the list takes no input in its first frames: DOWN taps at once were lost and Scenario 1 started
     # (x018_cfg_menu3). Wait as campsel_nav does (40 frames of the list), then the cursor from Scenario 1
@@ -251,7 +372,13 @@ def phase_menu(a, x018, rows):
         r.shot('new_game_failed')
     else:
         r.shot('new_game')
-        check(r.cfg() == c1, f'the new game\'s game state holds SF3GLOBAL\'s page bytes: {r.cfg()} (file {c1})')
+        s2 = r.snap()
+        keep = [('gs', x) for x in OPT + CFG] + [('fl', b) for b in NEWB]
+        bad = [(f'{w}{x:X}', s1[(w, x)], s2[(w, x)]) for w, x in keep if s1[(w, x)] != s2[(w, x)]]
+        check(not bad, f'the new game\'s game state and flags hold every value set (SF3GLOBAL\'s defaults): '
+              + ('all equal' if not bad else f'differ {bad}'))
+        check(s2[('fl', 0x23)] & 0x30 == s1[('fl', 0x23)] & 0x30 and s2[('fl', 0x24)] & 0x20 == s1[('fl', 0x24)] & 0x20,
+              f'the difficulty flags ({s2[("fl", 0x23)] & 0x30:#04x}) and Auto Camera\'s flag 0x125 ({s2[("fl", 0x24)] & 0x20:#04x}) as set')
     r.close()
     return raw
 
@@ -401,7 +528,7 @@ def phase_battle(a, x018, x032, rows, raw_bram=None):
     check(up is not None, f'Start on the free cursor opens X018\'s options ({up} frames)')
     if up is None: return
     r.run(120); r.shot('battle_page1')
-    c1 = page2(r, rows, 'battle')
+    c1 = page3_battle(r, rows, 'battle')
     r.tap('A', 4); r.run(120); r.shot('battle_back')
     check(r.cfg() == c1, 'B leaves the options; the page bytes kept')
     r.tap('R', 30); r.run(60); r.shot('c_display')
@@ -509,16 +636,17 @@ def main():
     ap.add_argument('--phase', default='all')
     ap.add_argument('--save', default='ExternalBackupRAM-Sc3-Ch1.bin:SFORCE33_07')
     ap.add_argument('--frames', type=int, default=6000)
-    ap.add_argument('--no-tints', action='store_true', help='the image has no tints row (the Definitive preset): five rows')
-    ap.add_argument('--rows', type=int, default=6, help='the page\'s rows on this image (6 with pd-battle-tints and the '
-                                                         'Friendship Counter)')
+    ap.add_argument('--layout', default='full', choices=('full', 'definitive'), help='the rows the image has (see above)')
+    ap.add_argument('--no-difficulty', action='store_true', help='leave 0x060214D1 as it is (no difficulty row)')
     a = ap.parse_args()
-    global NO_TINTS; NO_TINTS = a.no_tints
     a.cue = os.path.abspath(a.cue); a.out = os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
     x018 = x018_bytes(a.cue)
-    if a.phase in ('menu', 'all'): phase_menu(a, x018, a.rows)
-    if a.phase in ('battle', 'all'): phase_battle(a, x018, module_bytes(a.cue, 'X032.BIN'), a.rows)
+    rows = layout(a.layout, not a.no_difficulty)
+    say(f'layout {a.layout}: {len(rows)} rows (page 1 {sum(x["p"] == 1 for x in rows)}, page 2 {sum(x["p"] == 2 for x in rows)}, '
+        f'page 3 {sum(x["p"] == 3 for x in rows)})')
+    if a.phase in ('menu', 'all'): phase_menu(a, x018, rows)
+    if a.phase in ('battle', 'all'): phase_battle(a, x018, module_bytes(a.cue, 'X032.BIN'), rows)
     say('PASS' if checks and all(checks) else 'FAIL')
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
     sys.exit(0 if checks and all(checks) else 1)

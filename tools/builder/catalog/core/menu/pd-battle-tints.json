@@ -1,0 +1,29 @@
+{
+  "format": 2,
+  "id": "pd-battle-tints",
+  "kind": "mod",
+  "status": "available",
+  "order": 450,
+  "applies_to": [
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "BATTLE_TINTS",
+    "PD_BATTLE_TINTS"
+  ],
+  "requires": [
+    "config-page"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "PD_BATTLE_TINTS",
+    "badge": "Premium Disc"
+  },
+  "x-decided": "22 Nov 2026 (the user, round 19, difference 31): \"Have tints as an option for PD.\" Off by default (a Tweak).",
+  "x-built": "22 Nov 2026: ten rows of X014's tint list for the Premium Disc's battles (their maps 0x1131-0x113A), the factors of the PD's own table (0x0609A258, keys 401-410), which its game never applied (its lookup got the stage ids 4401-4410). 24 Nov 2026 (round 29, the second config page): it requires config-page; the page's Battle Tints (the game state's +0x112 high nibble, On the default) turns the list's rows after S3's own off or on, read by x014_tint at each combat scene's start.",
+  "default_off": true,
+  "x-moved": "26 Nov 2026 (options1): moved to Core > Menu (round 33: \"these items should become Core/Menu mods instead of whatever they are currently\"; its row is on page 3 of the options menu); it was a Tweak (Graphics), so it stays off by default."
+}
