@@ -1297,3 +1297,15 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   0x0607D5E4 and the all-in-one stopped at `banks`; the fit check had passed, because it runs the relink but not `banks`.
   With the room X026 ends at 0x0607D4B0 (8 bytes before the table); X011 and X021 keep their layouts (original order,
   1,276 and 764 bytes free at the end).
+- **With Sort HQ by Level** (main's qol-sortstrip, merged first): x026_lists sorts ACTIVE and, with RESERVES_ALWAYS, the whole
+  reserve in RES_ALL before the window's slice (res_slice), so a scroll and a swap keep the level order (the swap writes the
+  benched member in place, as the sort's own swap does). Switch-off X026 equals the baseline; Sort alone differs from main's
+  Sort-alone build only in x026_lists' register numbers (300 bytes both).
+- **emu/reserves_play.py, what the first runs taught** (26 Nov, res1-hq3..big12): on the all-in-one only Scenario 3's Gabriel's
+  room lists every scenario's files (S1's and S2's Campaign select entries open their own title flow); the HQ menu's party
+  screen is its bottom icon (sc_hq_menu 0x0605E580 in the scene library: 1 deposit left, 2 withdraw right, 3 party); with
+  the reserve empty after the HQ's fit the scene says its line (msg + 18) instead of opening the screen, as the original
+  (R1 A "as now"); S1's SFORCE31_30 HQ plays an event after the Continue in which id 7 leaves the force (nibble 1 -> 0) and
+  the scene's resize then benches by level, so the model is taken from the force as the menu opens; S3's SFORCE33_14
+  (Destonia HQ, start of chapter 2) plays a long cutscene after the Continue (talk taps) and a church save opens the priest's
+  menu (cancel taps). S3 scene row 108 is a field, not an HQ (the HQ rooms use S3HONJ.MPD: 53, 106, 107, ...).
