@@ -5,6 +5,7 @@
  * 0270F000). SHC's block-copy routine after the last function (0x06075C1C-0x06075CC6), which only 0x060741DC's
  * 164-byte copy called (a loop here), stays as it is. */
 #include "sf3.h"
+#include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a face made from a speaker's sprite */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by a switch or if chain stay code, not a table
                                                        in .rodata (0x06074450); set here so other modules build as
@@ -2094,6 +2095,21 @@ ORIG(0x0607313C) void x022_portrait_task(void)
  * -1), counted, a handle and image for the face (flag 1), the eyes' (2) and the mouth's (4), the file buffer's first
  * 0x1000 bytes set to 0xFF; then the colour banks shown on the debug screen; an open window (flag 8): -1; else a window (64 x 64; none:
  * -1) at scale 1.0 and its sprite commands (none: -1) and the portrait shown (0x06072D74): 0 */
+/* OPT_SPRITE_PORTRAITS: a sprite portrait's face block made where a KAO face is unpacked (sprite_portrait.h): 64 x 64,
+ * no eye or mouth frames (a still face: the nine frame words, their sizes and places 0), the sprite's colours as its
+ * 256 (index 0 transparent: the window shows through), the 8-bit picture at +0x222. 0 when the sprite has no frame to
+ * show (no portrait, as a face without a file) */
+static inline __attribute__((always_inline)) s32 x022_sp_make(s32 id, u8 *h)
+{
+    s32 w, hh, fl, k;
+    if (!sp_frame(id, &w, &hh, &fl)) return 0;
+    MEM16(h) = 64;
+    MEM16(h + 2) = 64;
+    for (k = 4; k < 34; k += 2) MEM16(h + k) = 0;
+    sp_compose(w, hh, fl, h + 0x222, 1, (u16 *)(h + 34));
+    return 1;
+}
+
 ORIG(0x0607387C) s32 x022_portrait_open_face(s32 face, s32 x, s32 y, s32 a3, s32 pflags)
 {
     s8 i, j, old;
@@ -2102,7 +2118,7 @@ ORIG(0x0607387C) s32 x022_portrait_open_face(s32 face, s32 x, s32 y, s32 a3, s32
     if (pflags & 0x800)
         kind = 2;
     pflags &= ~0x800;
-    if ((u32)face > 299)
+    if ((u32)face > 299 && !(OPT(SPRITE_PORTRAITS) && SP_IS(face)))
         return -1;
     old = MEM8(PCUR);
     MEM8(PCUR) = -1;
@@ -2179,9 +2195,17 @@ ORIG(0x0607387C) s32 x022_portrait_open_face(s32 face, s32 x, s32 y, s32 a3, s32
         }
     }
     if (!(MEM16(CUR + 4) & 0x40)) {
-        if (MEM32(FACES + face * 12) == 0xFFFFFFFF)
-            return -1;
-        s1st_decompress(FACE_BUF, (u32)h);
+#if OPT_SPRITE_PORTRAITS
+        if (OPT(SPRITE_PORTRAITS) && SP_IS(face)) {     /* a sprite portrait: its face block made, not unpacked */
+            if (!x022_sp_make(SP_ID(face), h))
+                return -1;
+        } else
+#endif
+        {
+            if (MEM32(FACES + face * 12) == 0xFFFFFFFF)
+                return -1;
+            s1st_decompress(FACE_BUF, (u32)h);
+        }
         p = CUR;
         MEM16(p + 6) = MEM16(h);
         MEM16(p + 8) = MEM16(h + 2);
@@ -2530,10 +2554,15 @@ ORIG(0x06074BB4) void x022_face_load(s32 face)
 ORIG(0x06074C44) s32 x022_face_status(s32 face)
 {
     s8 i;
-    if ((u32)face > 299)
-        return -3;
-    if (MEM32(FACES + face * 12) == 0xFFFFFFFF)
-        return -1;
+#if OPT_SPRITE_PORTRAITS
+    if (!(OPT(SPRITE_PORTRAITS) && SP_IS(face)))       /* a sprite portrait has no file: loaded or not, as a face */
+#endif
+    {
+        if ((u32)face > 299)
+            return -3;
+        if (MEM32(FACES + face * 12) == 0xFFFFFFFF)
+            return -1;
+    }
     for (i = 0; i < (s8)MEM8(PCOUNT); i++)
         if (MEM32(PORTRAIT(i)) == face && (MEM16(PORTRAIT(i) + 4) & 0x40))
             return 1;
