@@ -3,6 +3,22 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **26 Nov 2026 (P13, branch p13-layout): the disc layout step.** `tools/disc/layout.py` + `build_disc.py --layout` (banks_build, decomp_image, the builder's S3 recipe pass it): every extent gets
+  a role and the track is re-ordered (S1/S2 Standalone: pre, tail, core, scenes, core2, S3; all-in-one: pre, S3, S2, S1,
+  core2, core, tail; no S1/S2 files: the base order). Sectors move by XOR with a code from 24 header-bit basis codes
+  (EDC/ECC are linear), 9 us a sector. SCENARIO_BANKS 16.8 has the measured numbers.
+- Proof: from-disc and `copies` S2 Standalone built through the queue (p13_s2_copies / p13_s2_disc2): Track 2 identical, same
+  1,509 names; 1,425 files byte-identical, the 83 `_2T02BB..` scene files and 1ST.BIN (its file table) differ because the
+  `copies` run read a Work/port/S2 that other work had changed meanwhile (the 25 Nov c2 `copies` image has those 83 files
+  equal to this from-disc image; its only other differences are 10 files with code changes since: 1ST, X003, X039 ...).
+  The all-in-one `copies` build was refused by the O80 stale-cache gate (Work/port/S1bank newer than the branch's tools): not
+  repeated, the from-disc all-in-one built, booted and ran. Boot checks (scene 43 after 1,050-1,080 frames, no cartridge) pass on
+  S2 copies, S2 from-disc and the all-in-one.
+- Queue: the first four proof jobs died at once (exit 0xC0000142, right after the desktop crash) and were re-added; the
+  reservation fix (f267ae11) did get p13_s2_copies to start, but the next 7-slot builds queued ahead of the re-added jobs took
+  another 6 hours. The sync_run script needs an all-in-one with the Synchronology; the template 'definitive' has none, so its
+  loadtime was a story run of the plain all-in-one (S1's chapter 1).
+
 - **26 Nov 2026 (space-2): S1's voice file trimmed and the unread S1/S2 sprite sets cut, two more parts of the disc-writer step.** `tools/disc/space_share.py` (SCENARIO_BANKS.md 16.7). (1) S1's `_SF0145.DAT` keeps the 155 sectors of the nine clips its five scenes' tables name (the tables rewritten; 4.27 MiB), on the all-in-one and, as `only=('voice',)`, in the S1 Standalone's `image`. (2) 27 `.CHP` sets that no table, scene loader literal or scene sprite table can reach (S1's CBE00-CBE23 but CBE15, CBP00, CBP07, CBW07; S2's CBW20; 3.9 MiB) become a 2,048-byte file (records and ids stay). Choices: (a) a census inside the step that stops the build, not a one-off analysis: `voice_census` (literal layout, one -1 caller, voice function a literal in five files only, found in all of Track 1) and `unused_sets` (`loader_sites` decodes the layer's loader calls from banks_map.h, `scene_rows` finds the scene tables). (b) S2's own CBF/CBP (58 files) stay: the S2 town scenes' own tables read them (the review had no table for them). (c) S1's CBE15 stays for port-3 (`SPRITE_KEEP`); other new readers of S1/S2 sets must be added to the census (a loader call with a literal, a scene table or an X007/X022/X008 row is found by itself; any other kind of reader is not). (d) a cut set keeps one sector, not a placeholder file, so no record or id changes. (e) In the S1 Standalone the same sliding also drops the 3,549 sectors of holes the older image has between files (no read changes; 11.2 MiB less in all there).
 - **26 Nov 2026 (space-1): the all-in-one's sprite sheets kept once, a fixed disc-writer step.** `tools/disc/space_share.py`
   runs last in `banks_build.py image_all` (the all-in-one only), rebuilding every sprite-sheet file the engine reads through
@@ -681,22 +697,3 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **Emulator tests outside the queue (26 Nov, widescreen-b):** with two 7-slot builds running the runner's CPU target
   held every 1-slot job back for hours; the 1-core Beetle tests ran directly at Windows' idle priority (they take only
   spare cycles), the jobs dropped from the queue with that note. The fit check, the image and the story run stayed queued.
-
-## 26 Nov 2026: P13, the disc layout step (branch p13-layout)
-
-- `tools/disc/layout.py` + `build_disc.py --layout` (banks_build, decomp_image, the builder's S3 recipe pass it): every extent gets
-  a role and the track is re-ordered (S1/S2 Standalone: pre, tail, core, scenes, core2, S3; all-in-one: pre, S3, S2, S1,
-  core2, core, tail; no S1/S2 files: the base order). Sectors move by XOR with a code from 24 header-bit basis codes
-  (EDC/ECC are linear), 9 us a sector. SCENARIO_BANKS 16.7 has the measured numbers.
-- Proof: from-disc and `copies` S2 Standalone built through the queue (p13_s2_copies / p13_s2_disc2): Track 2 identical, same
-  1,509 names; 1,425 files byte-identical, the 83 `_2T02BB..` scene files and 1ST.BIN (its file table) differ because the
-  `copies` run read a Work/port/S2 that other work had changed meanwhile (the 25 Nov c2 `copies` image has those 83 files
-  equal to this from-disc image; its only other differences are 10 files with code changes since: 1ST, X003, X039 ...).
-  The all-in-one `copies` build was refused by the O80 stale-cache gate (Work/port/S1bank newer than the branch's tools): not
-  repeated, the from-disc all-in-one built, booted and ran. Boot checks (scene 43 after 1,050-1,080 frames, no cartridge) pass on
-  S2 copies, S2 from-disc and the all-in-one.
-- Queue: the first four proof jobs died at once (exit 0xC0000142, right after the desktop crash) and were re-added; the
-  reservation fix (f267ae11) did get p13_s2_copies to start, but the next 7-slot builds queued ahead of the re-added jobs took
-  another 6 hours. The sync_run script needs an all-in-one with the Synchronology; the template 'definitive' has none, so its
-  loadtime was a story run of the plain all-in-one (S1's chapter 1).
-
