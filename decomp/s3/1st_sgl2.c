@@ -348,9 +348,8 @@ ORIG(0x06009CC8) u32 sgl_cmd_origin(const s32 *p)
 {
     u32 *c = (u32 *)SGL_G32(72);
     s32 x = p[0], y = p[1], z = p[2];
-#if WIDE_3D_ON
-    x = SGL_FX((s64)x * WIDE_LIGHT_X);      /* OPT_WIDESCREEN_3D: the light made through the 3/4 camera, scaled back */
-#endif
+    if (WIDE_3D_ON)
+        x = SGL_FX((s64)x * WIDE_LIGHT_X);  /* OPT_WIDESCREEN_3D: the light made through the 3/4 camera, scaled back */
     c[1] = -x; SGL_G32(76) = -x;
     c[2] = -y; SGL_G32(80) = -y;
     c[3] = -z; SGL_G32(84) = -z;
@@ -758,17 +757,14 @@ ORIG(0x06009906) s32 sgl_cmd_polygon(const s32 *v, const u16 *tex, u32 angle)
 /* the camera: the current matrix turned to look from eye toward target, rolled by angle (z), then pitched and
  * turned by the direction's sines and cosines from the divide unit, then moved by the eye's position negated */
 #define sgl_sqrt64  CALLF(0x0600FAB4, u32, (u32, u32))        /* the square root of a 64-bit value (hi, lo) */
-#if WIDE_3D_ON
-ORIG(0x0601571C) void sgl_matrix_col_scale(s32 *col, s32 f);   /* 1st_sgl5.c */
-#endif
+void sgl_matrix_col_scale(s32 *col, s32 f);         /* 1st_sgl5.c (ORIG 0x0601571C; a plain declaration keeps the sections' order) */
 ORIG(0x06009BF8) void sgl_look_at(const s32 *eye, const s32 *target, u32 angle)
 {
     s32 dx, dy, dz;
     u64 xz, all;
     u32 len, lenxz, s, c, ex, ez;
-#if WIDE_3D_ON
-    sgl_matrix_col_scale(SGL_M, WIDE_X);   /* OPT_WIDESCREEN_3D: the view's x by 3/4 (widescreen.h) */
-#endif
+    if (WIDE_3D_ON)
+        sgl_matrix_col_scale(SGL_M, WIDE_X);   /* OPT_WIDESCREEN_3D: the view's x by 3/4 (widescreen.h) */
     sgl_rot_z(angle);
     dx = eye[0] - target[0];
     dz = target[2] - eye[2];

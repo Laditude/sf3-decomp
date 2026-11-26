@@ -203,11 +203,10 @@ ORIG(0x0604B65C) void e17_model_draw(u8 *m, s32 draw)
     d->light_s[1] = sgl_div16(F32(m, 48), lv[1]);
     d->light_s[2] = sgl_div16(F32(m, 52), lv[2]);
     d->light[0] = v[0];
-#if WIDE_3D_ON
     /* OPT_WIDESCREEN_3D (widescreen.h): the parts lit by the light itself (light table 2) take it as given; its x made 3/4, as
      * the lights made through the camera are, so 1ST's 16/9 in sgl_gour_draw leaves it at the 4/3 the 3/4 matrix needs */
-    d->light[0] = (s32)(((long long)v[0] * WIDE_X) >> 16);
-#endif
+    if (WIDE_3D_ON)
+        d->light[0] = (s32)(((long long)v[0] * WIDE_X) >> 16);
     d->light[1] = v[1];
     d->light[2] = v[2];
     if (draw) {
