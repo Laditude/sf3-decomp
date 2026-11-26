@@ -644,7 +644,7 @@ def phase_hum(a, x018, x032, rows, raw_bram=None):
     r.tap('A', 4); r.run(120)
     r.tap('A', 30); r.run(60)
     before = {n: f_['data'] for n, f_ in r.bram().items()}
-    saved = save_from_map_menu(r, before, x032)
+    saved = save_from_map_menu(r, before, x032, over=True)   # (the all-in-one: no room for a new file)
     check(saved, 'h1: the battle map menu\'s Save wrote the save file')
     raw_saved = r.bram_raw() if saved else None
     r.close()
@@ -661,10 +661,14 @@ def phase_hum(a, x018, x032, rows, raw_bram=None):
     r.close()
 
 
-def save_from_map_menu(r, before, x032, limit=6000):
+def save_from_map_menu(r, before, x032, limit=6000, over=False):
     """the free cursor (Saturn B), walked with the D-pad until its marker (MAP_OBJ +108, the cell x007_map_look picks)
     stands on a cell no unit stands on; confirm: the battle map's menu (x007_map_menu); Down and confirm: Save (file
-    0x1DE, X032, export 9); then confirm tapped until a save file of the memory changes"""
+    0x1DE, X032, export 9); then confirm tapped until a save file of the memory changes. OVER (r39v_hum4, the all-in-one
+    with SAVE_UNIFIED): a Continue of an original file gives no save slot (x032_load), so no "save here?": the file
+    menu's icons come up on New (icon 0), and the internal memory, holding the user's 381-block S3 file, has no room
+    for a new file. LEFT picks icon 1, Save over a file (x032_input: left 1), whose pick deletes the file and writes the
+    game again (x032_fm_do save k 1), as a player with a full memory would"""
     from libretro_host import PAD
     r.tap('A', 40)
     used = set()
@@ -698,6 +702,7 @@ def save_from_map_menu(r, before, x032, limit=6000):
         if r.h.read(0x06088100, 64) == want: up = f; break
     check(up is not None, f'Save on the battle map\'s menu: X032 at 0x06088000 ({up} frames)')
     r.run(120); r.shot('save_screen')
+    if over: r.tap('LEFT', 30); r.shot('save_over')
     for f in range(limit):
         r.run(1, ('B',) if f % 60 in range(30, 34) else ())
         if f % 60 == 0:
