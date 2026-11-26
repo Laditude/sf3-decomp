@@ -19,9 +19,11 @@ from it in turn; a battle ends when its frames run out or every target it can sh
   (tools/recolour/x8.py) of the bank's file of that model and of S3's file of the monster's S3 model.
 - portraits (art_pass.F64M): the 8 KB of S3's FACE64M slot (the image root's FACE64M.DAT) or the old slot (the scenario
   disc's, when x5lib finds the disc) in work RAM (the portrait buffer before the copy to VDP1, x008_portrait /
-  x017_unit_view); 8 frames later a state: where VDP1 VRAM holds the slot and the command that draws it.
-- faces (art_pass.FACES): the decoded face pixels of S3's KAO file the bank's face table now names (S3's face of the key),
-  and of the port's file it named before (still on the image), in work RAM, then in VDP1 VRAM with a command, the same.
+  x017_unit_view); 8 frames later a state: where VDP1 VRAM holds the slot and the command that draws it. Every 300 frames
+  a state's VDP1 VRAM is searched too (an asset decoded straight into VRAM).
+- faces (art_pass.FACES): the decoded face pixels (its first 24 rows) of S3's KAO file the bank's face table now names
+  (S3's face of the key; the table checked to name it), found the same way (the old face is not looked for: the static
+  check, the face table, covers it).
 OUT_DIR/result.txt: one line per check: SEEN (S3's or the kept look drawn), OLD (the replaced asset drawn: a failure) or
 NOT REACHED; exit status 1 when a check failed (an OLD, a wrong name, a wrong model or texture), else 0."""
 import os, sys, struct, argparse, hashlib
@@ -188,15 +190,21 @@ def main():
                     if lab in pend: continue
                     if new in ram: pend[lab] = (f + 8, 'new')
                     elif old and old in ram: pend[lab] = (f + 8, 'old')
+            if f % 300 == 150 and any(lab not in pend for lab in targets):   # (an asset decoded straight into VRAM: a state)
+                p = os.path.join(a.out, '_scan.state'); h.save_state(p); v = vram(p)
+                for lab, (new, old) in targets.items():
+                    if lab in pend: continue
+                    if new in v: pend[lab] = (f + 1, 'new')
+                    elif old and old in v: pend[lab] = (f + 1, 'old')
             for lab, (at, which) in list(pend.items()):
                 if at != f: continue
                 p = os.path.join(a.out, f'b{bt}_{lab.split(" (")[0].replace(" ", "_")}.state')
                 h.save_state(p)
                 new, old = targets.pop(lab)
                 o, cmds = drawn(p, new if which == 'new' else old)
-                if which == 'old': result(lab.split(' ')[0], lab, 'OLD', f'battle {bt} frame {f}: the replaced asset in work RAM ({os.path.basename(p)})')
+                if which == 'old': result(lab.split(' ')[0], lab, 'OLD', f'battle {bt} frame {f}: the replaced asset loaded ({os.path.basename(p)})')
                 else: result(lab.split(' ')[0], lab, 'SEEN' if o >= 0 and cmds else 'RAM ONLY',
-                             f'battle {bt} frame {f}: S3\'s in work RAM, VDP1 VRAM {o:#x}, drawn by commands {cmds[:4]} ({os.path.basename(p)})')
+                             f'battle {bt} frame {f}: S3\'s loaded, VDP1 VRAM {o:#x}, drawn by commands {cmds[:4]} ({os.path.basename(p)})')
             x014 = h.read(X014_BASE, 16) == head
             st = h.r32(X014_STATE) if x014 else None
             c = st is not None and st != 0 and st < 0x01000000 and not st & 0xFFFF
