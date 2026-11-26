@@ -436,6 +436,11 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   essential - are there any other methods we can consider? I saw another widescreen project that pushed to 352x256 and has
   legible text, is it just a matter of reconsidering proportions?" So: the narrowed-font options are rejected; a 352-wide
   mode is being studied (Work/runs/agents/2026-11-26_wide352.md); C phase 2 waits.
+- **26 Nov 2026, in chat: a new core (unification) item, Reserves always accessible.** "I just remembered, a core mod we
+  need (unification) is 'Reserves always accessible', with the active force limit being the same as the deployment limit
+  of the upcoming battle, and the reserve force being all other recruits. This is needed to allow players with character
+  mods to be able to pick their force freely from recruits, plus it's also a QoL thing." (Beside the existing Reserves
+  Available in Town / in Shops items; a study and questions follow.)
 - **26 Nov 2026, round 40: the QoL items and options rows not yet built** (verbatim, with each row's assumption and the
   chosen options, in `answers_40.md`; the questions in Work/runs/agents/2026-11-26_qol_questions_round40.md):
   - Bestiary Trackers: BT1 "b - other way around." (Damage Dealt = by your units); BT2 "as assumed, yes, but overkill also
