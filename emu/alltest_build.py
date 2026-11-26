@@ -56,9 +56,15 @@ def main():
     job = Job()
     extra = []
     if sw:
-        merged, (scene_dirs, names) = recipes.build_with_switches(job, sw, work, ('S3',))
+        fm = recipes.films_mod()           # (26 Nov 2026) the Films section's switches (ALLTEST_EXTRA=FILM_NONE, FILM_END_S3=2 ...)
+        fdiscs = {'S3': CUE}
+        merged, (scene_dirs, names) = recipes.build_with_switches(job, sw, work, ('S3',), cflags=' '.join(fm.end_flags(sw, os.path.join(work, 'films'), fdiscs)))
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
+        if any(o.split('=')[0] in fm.SWITCHES or o == fm.NONE_SWITCH for o in sw):
+            f_rep, _, f_lines = fm.placement(sw, os.path.join(work, 'films'), fdiscs)
+            for ln in f_lines: print(ln, flush=True)
+            for name, path in f_rep.items(): extra += ['--file', f'{name}={path}']
         eff = recipes.build_effects(job, sw, work)
         if eff: extra += ['--file', 'EFFECT.BIN=' + eff]
         spec = recipes.item_text_spec(sw)
