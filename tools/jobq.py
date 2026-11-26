@@ -498,7 +498,11 @@ def run(a):
                 lf.write((f'# jobq {time.strftime("%H:%M:%S")}: tools {root} at {commit} (main {main}'
                           + (f', main is {behind} commits ahead' if behind else '') + ')\n').encode()); lf.flush()
                 rcf = os.path.join(Q, j['name'] + '.rc')
-                p = subprocess.Popen([sys.executable, '-I', EXEC, rcf, '--'] + j['cmd'], cwd=root, env=env, stdout=lf,
+                # a job from a worktree or frozen copy (--tools) gets SF3_WORK: the tools' REPO/../../Work is Work/tmp/Work
+                # there (films2's fitcheck died on a missing X033.BIN, 26 Nov 2026)
+                jenv = env if os.path.normcase(os.path.abspath(root)) == os.path.normcase(ROOT) or env.get('SF3_WORK') \
+                    else dict(env, SF3_WORK=WORK)
+                p = subprocess.Popen([sys.executable, '-I', EXEC, rcf, '--'] + j['cmd'], cwd=root, env=jenv, stdout=lf,
                                      stderr=subprocess.STDOUT)
                 procs[j['name']] = p; logs[j['name']] = lf
                 j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S'); j['pid'] = p.pid
