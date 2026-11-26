@@ -307,7 +307,7 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   22 and reinforcements; not the unit's turn, corrected 16 Oct 2026), then the loss checks, then the
   victory scan of monsters 0x80–0xBB.
 - (Beetle, 26 Nov 2026, row130; OPEN_ISSUES O113) S3's developer test battles (scene rows 71 X1BTL19, 83 X1BTL24, 130
-  X1BTL87 with X5SAMPLE, 132-148) never tick the battle's game frame (0x06029A18 static for 6,000 frames) or the turn
+  X1BTL87 with X5SAMPLE, and the sweep's other non-story rows 132, 135, 136, 139-141, 146, 148) never tick the battle's game frame (0x06029A18 static for 6,000 frames) or the turn
   index. The turn list at game state +0x2C (index +0x2A) stays whatever the previous battle left. Row 130 puts units 7,
   31, 32, 40 and 42 on the field and idles in 1ST `sgl_frame_synch` (0x0600E722) waiting for a button.
 - Battle scene files start with 12-byte slots (`mov.l @(1),r0; jmp @r0; nop; .long target` or
