@@ -2340,6 +2340,13 @@ def image(a):
     rep.append(f'base: {base_cue(a.base)}')
     order_root(tmp + ' (Track 1).bin', ids, reuse, s3)
     rep.append(f'image: {tmp}.cue ({len(replace)} S3 files replaced, {len(add)} added)')
+    if SCEN == 'S1':                       # (26 Nov 2026, space-2) S1's voice file trimmed to its nine clips: a fixed step
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+        import space_share
+        before = os.path.getsize(tmp + ' (Track 1).bin') // 2352
+        space_share.run(tmp, only=('voice',), log=lambda t: (print(t), rep.append('space: ' + t) if not t.startswith('  ') else None))
+        after = os.path.getsize(tmp + ' (Track 1).bin') // 2352
+        rep.append(f'space step (the voice file): Track 1 {before} -> {after} sectors ({(before - after) * 2048 / 2**20:,.1f} MiB less)')
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
@@ -2642,7 +2649,10 @@ def image_all(a):
     # it proves every table entry and every other file reads the same bytes, or stops)
     import space_share
     before = os.path.getsize(tmp + ' (Track 1).bin') // 2352
-    space_share.run(tmp, log=lambda t: (print(t), rep.append('space: ' + t) if not t.startswith('  ') else None))
+    # (space-2) plus S1's voice file trimmed to its nine clips and S1/S2's own sprite sets nothing can read cut to their first
+    # sector: each proved by its census inside the step (the loader addresses are this layer's banks_map.h)
+    space_share.run(tmp, log=lambda t: (print(t), rep.append('space: ' + t) if not t.startswith('  ') else None),
+                    loaders=space_share.loaders_from_map(os.path.join(LAYER, 'banks_map.h')))
     after = os.path.getsize(tmp + ' (Track 1).bin') // 2352
     place = {k: (l, (n + 2047) // 2048) for k, (l, n) in space_share.Image(tmp).dir_at.items()}
     rep.append(f'space passes: Track 1 {before} -> {after} sectors ({(before - after) * 2048 / 2**20:,.1f} MiB less)')

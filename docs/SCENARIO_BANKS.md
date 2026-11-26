@@ -2392,19 +2392,66 @@ choices came from the replay:
   magic, item, special and ranged combats one seek slower; the stride padding alone (6.4 MiB, no speed change) needs
   per-sub-model offsets in `x014_preload` and `x014_anim_load` (an engine change). Either way `x014_anim_preload` must drop
   the stream in C.
-- **The S1 voice clips (0.9 MiB).** S1's scene library plays one file for every clip (`bank_s1_voice_play(0x145, ..)` in
-  `s1_maro_h_06060638`, 5 scene files), a 9-entry sector table in each: no file id per clip. S1's VOICE.DAT (`_SF0145.DAT`,
-  4.6 MiB) is read only through those tables, so trimming it to the clips they name is a data change of 5 scene files;
-  pointing clips at S3's VOICE.DAT moves S1's reads into S3's region.
+- **The S1 voice clips:** done in 16.7 (S1's VOICE.DAT trimmed to its nine clips, 4.27 MiB).
 - **S1's field sprite parts against S3's sets.** 64 of their 126 sheets (2.0 MiB) are S3's CBF / CBP sheets byte for byte,
   20 differ (S1's look: the full field set, variant 1, tiers 0 and 1 of characters 1, 2, 4, 5, 6, 11, 12, 14, 15; both
   sets of character 7's tier 0), 42 are 28-byte placeholders. The identical ones would need the table's file to name S3's
   files (S1's numbering has no number for them) and would move S1's HQ-scene reads into S3's region; left as they are.
-- **S1's and S2's own CB* sets and S1's CBE sets** (about 13 MiB): no table reads them (the banks' rows name S3's sets);
-  the port carries every sprite sheet because a scene might pick one from a data table (port_scenes.py). Taking them out
-  needs a census of their readers (port-3 is giving Garosh S1's CBE15 look, so at least that one gets a reader).
+- **S1's and S2's own CB* sets and S1's CBE sets:** census done in 16.7. S2's town scenes read S2's own CBF/CBP sets through tables in their own data, so those 58 stay; 27 sets (3.9 MiB) have no reader and are cut.
 - **S2's map sets** (`_2F0081`/`_2F0082`, 1.9 MiB the same sheets as S3's ENEMY.CHP): S2's scenes load them by id and the
   map-set table reads ENEMYS and ENEMYS2 by turns at one offset. Left as they are.
+
+### 16.7 The second space step: S1's voice file and the sprite sets nothing reads (26 Nov 2026, space-2)
+
+Two more fixed parts of `tools/disc/space_share.py`, run in the same step (the user's rules, DECISIONS.md rounds 35-36:
+only where nothing changes for the player and no load gets longer). Both rewrite what is read through a table the build
+can find, and each stops the build unless its census holds.
+
+**S1's voice file** (`_SF0145.DAT`, S1's file 0x145, 2,340 sectors). The only reader is `s1_maro_h_06060638`'s copy in
+five scene files (S1's X1MARO_H, X1HNKO00, X1LEMIN1, X1OHRA_J and X1PARIN; `_SS01CD`, `_SS01DC`, `_SS01E7`, `_SS01FB`,
+`_SS01FD` on the disc): `bank_s1_voice_play(0x145, table[k])`, k = `s1st_rand_n(9)`, a table of nine sector numbers
+(1403, 1414, 1431, 1450, 1459, 1476, 1493, 1512, 1533) that is the same in all five. X039's export 0 opens the file at that
+sector. A clip is a header sector (u32 data length, one channel, 8 bits, 44.1 kHz), the data and one zero pad sector; the
+nine sit one after the other in sectors 1403-1557. The step keeps those 155 sectors and writes each table entry again
+(0, 11, 28, 47, 56, 73, 90, 109, 130): 2,340 -> 155 sectors, 4.27 MiB. A table entry is read as `Ref(form 'u32s')`, so
+the same proof as the sprite tables applies: before and after, every entry reads the same whole sectors (header, data and
+pad). The census (`voice_census`, run on the old and on the new image):
+- the sites are found by structure, so one finder reads both images: in each `_SS` file of S1's directory a `mov.w` literal
+  0x0145, then the literals {`s1st_rand_n`, the table's address, the voice function, 0x060C0118} at +2, +6, +10, +14;
+- each site's function has one literal, loaded by one `mov.l` whose `jsr` has `mov #-1,r4` in its delay slot: the table is
+  only ever indexed by the random pick, k = 0..8;
+- the voice function's address (and SF3X's thunk of it) is a literal in those five files only, once each, in all of Track 1
+  (every directory, module and scene of S2, S3 and the PD); no `_SS` scene of S1 has a `mov.w` / `mov.l` literal 0x145
+  but those five, and none calls X039's export 0 itself;
+- the voice file's record is named once; no table but the 45 entries names it.
+The S1 Standalone's image takes only this part (`banks_build.py image`, `only=('voice',)`): its directory is S3's with
+S1's files in it, the finder works the same (id 1311 there).
+
+**The sprite sets** (`unused_sets`). S1's and S2's own `.CHP` files (`_SF`/`_2F` names) are cut to their first sector (a
+2,048-byte file; the records and ids stay, the freed sectors slide out) when all of this holds, per directory record and
+for every file number a scene can pass that reaches it (a number the bank's map doesn't take loads the record of that
+number):
+1. no table entry of any bank reads it (`collect`: the X007/X022/X008 rows, the HUD figures, S1's X008 parts) and no other
+   record names its extent (S1's CBP sets 85-103 are S2's byte for byte: one extent, read by S2);
+2. no loader call in the bank's scene files has its number as a literal: `loader_sites` finds every `jsr` of the bank's
+   `bank_s1_file_*` / `bank_s2_file_*` addresses (the layer's `banks_map.h`) and follows r4 back through `mov #imm`,
+   `mov.w` / `mov.l` literals and register copies. S1: 206 calls, 14 whose number the code computes; S2: 213, 48. The
+   numbers it resolves in the sprite ranges are 154 (ENDLOGO.SPR, X1DREAM), 156 and 118 (S1), 127 and 116 (S2): none a
+   `.CHP`;
+3. no sprite-set table in a scene's own data names it (`scene_rows`: five or more rows in a row of X022's 28-byte form
+   {s16 character, u16 file, 3 x {map set, HUD figure}} or of X008 slot 10's 52-byte form). **S2's town scenes have
+   such a table**: 27 scenes (`s2s_2balji_0605FA84` and its copies in X12BALJI and its kin) hold 20 or 38 rows naming
+   S2's CBF20-39 and CBP01-39, and `lib_scnpipe_s2.c`'s loader calls `bank_s2_file_load_cb((int)psVar9[1], ...)` read
+   them for any character whose sprite `x005_sprite_get_entry` doesn't hold. The review's "no table reads S2's sets" was
+   wrong; those 58 files stay (pass 1 never touched them either: no X007/X022/X008 row reads them). S1's scenes have no such table (its field parts come from X008's 21 rows, which pass A reads);
+4. it is not S1's CBE15.CHP (source file 0x37): port-3 builds Garosh's map set and HUD figure from it (`SPRITE_KEEP`).
+
+The calls whose number the code computes were each read in the scene C (`decomp/s1/scenes`, `decomp/s2/scenes`): S1's are
+X008's parts rows (`bank_s1_file_load_cb(*puVar5, ...)`, table-read by pass A) and S3-numbered chapter files
+(`bank_s1_s3_file_load_*`); S2's are the scene tables of point 3 (`lib_scnpipe_s2.c` lines 101 and 143, `x1atbtl2.c`),
+the map sets 0x81/0x82 and the S3-numbered chapter files. Every other loader call in the C has a constant number.
+Result on the 25 Nov all-in-one: 27 sets, 3.9 MiB (S1: CBE00-CBE23 but CBE15, CBP00, CBP07 and CBW07; S2: CBW20). The
+proof adds: each cut set's record is 2,048 bytes and equals the old file's first sector.
 
 ## 17. The all-in-one Definitive: S1, S2 and S3 on one disc (23 Nov 2026)
 
