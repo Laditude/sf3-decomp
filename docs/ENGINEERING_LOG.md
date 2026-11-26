@@ -3,6 +3,29 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **26 Nov 2026 (qol-shop): Items retain value, the four guest controls, the haggle item removed (round 37).** (1) The sell
+  share is the valued switch `SELL_RETURN`, the % a sale pays (80-100), not the % lost: 0 is the original's 3/4, and the
+  builder's default 25 maps to 0 (`setting_switches`), so the item on at its default builds the original bytes. `SELL_PAID`
+  rounds down as the original (75 % of a u16 price equals the original's `* 3 >> 2`). Only X023's three sites change; X027's
+  copy of the item window keeps its unreachable mode-1 branch (blacksmith callers pass 0 and 4). (2) The guests are found by
+  side and legacy monster id (`MON_LEGACY`, record +0x78) plus the bank test (`BANK_BATTLE_S2` for the S2 side-6 trio,
+  `!BANK_BATTLE_S1S2` for Melinda, whose 0x76 is the Masked Monk in S1/S2), not by battle id or unit number: the unit
+  numbers differ per battle (Domaric 0x93, 0x95, 0x9B, 0x99 in 223-226) and battle ids move with per-bank numbering. The
+  test sits in `x007_battle`'s control test as an `if` on a constant (`GUEST_CONTROL_ANY`, an always-inline helper), so
+  switches off compile to the original; a status that takes control away still does. Nothing else is needed for "control
+  only": X013 gives monsters no EXP, x007_player_turn already refuses Give/Equip above id 59 and Give lists receivers up to
+  127. (3) The mod exception is a manifest field, `guest_characters: {guest: engine id}` (catalog.py `GUEST_CHARACTERS`;
+  the Royal Guards have none), turned by the builder into `GUEST_CHAR_<GUEST>=id+1` only while that guest's control item is
+  on; the engine then gives that character to the player even with the AI flag a side-0 guest slot sets (S2's battle 223
+  clears it for Zero by script; a player mod has no code). Its record gives EXP, levels and items, all kept. The engine
+  id is a plain number until the stable mod ids (PC request 8) exist; placing the character in the guest's slot and the
+  scene's guest-unit checks stay the mod's data (a 0x5B slot takes no monster number, so later units would renumber).
+  (4) The example player mod `Work/builder/mods/cheaper-shops` (the player's folder, not the repo) is back to "Cheaper
+  shops (example)" (price table scaled, default 100, range 50-150, category Mods): it no longer stands for Items retain
+  value. (5) Proofs: `emu/sell_return_test.py` (sh2emu on the user's b10 state3: the three X023 sites, off / 100 / 80) and
+  `emu/guest_control_play.py` (Beetle: the user's real S2 battle saves continued as they are, or a row requested from a field
+  for S3); `tools/builder/test_guest_characters.py` (SYNTHETIC manifests).
+
 - **26 Nov 2026 (p13d): the all-in-one's disc order keeps S3's files in the base order (P13, O85, O98).**
   - **Why**: the first all-in-one order put S1's and S2's data between S3's scene files and its modules, so S3's scenes on
     the all-in-one got slower (Gabriel's room +1.5 s). The requirement (the coordinator, for the user: any slowdown is bad):

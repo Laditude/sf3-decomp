@@ -1075,6 +1075,64 @@
 #define OPT_CAMERA_MEMORY 0
 #endif
 
+/* Items retain value (a Tweak; the user, 26 Nov 2026, round 37: "the setting is the part of the price you lose when
+ * selling: 25 % as the original (3/4 back), down to 0 % (the full price back), in 5 % steps; buying prices unchanged"):
+ * the share of an item's price (item row +0) a sale pays, in %. 0 is the original's 3/4 (rounded down), the builder's
+ * default 25; 80, 85, 90, 95 and 100 the settings 20 to 0 % lost (rounded down, as the original). Every place a selling
+ * price is worked out: X023's selling (x023_sell 0x060795A4: the offer +15 / +18 and the gold), the old piece offered back
+ * when a bought one goes on (x023_sell_old 0x06079ED4: +41 and the gold) and the item window's price in the sell mode
+ * (x023_item_info 0x0607BC80, mode 1). X027's copy of the item window is never called in that mode (the blacksmith passes
+ * 0 and 4), the depot (X026) neither buys nor sells, and S1's and S2's shops run S3's X023 (their bank builds), so nothing
+ * else pays for an item. Catalog tweaks/ease-of-use/items-retain-value (setting loss) */
+#ifndef OPT_SELL_RETURN
+#define OPT_SELL_RETURN 0
+#endif
+#if OPT_SELL_RETURN != 0 && (OPT_SELL_RETURN < 75 || OPT_SELL_RETURN > 100)
+#error "OPT_SELL_RETURN is 0 (the original's 3/4) or the % of the price a sale pays, 75 to 100"
+#endif
+
+/* Control Domaric, his Guards, Rogan and Melinda (four Tweaks; the user, 26 Nov 2026, round 37: "A), unless the character
+ * (Domaric/Melinda/Rogan) has been added by a mod, in which case they're treated as a full party member for their
+ * temporary stint"; A: "Control only: you choose their moves, attacks and spells; they earn no EXP, don't level up and
+ * can't trade items with the force; nothing carries past the battle"). The guests are monster units the game moves itself:
+ * S2's AI allies of side 6 (record +0x97) in its battles 22-26 (X1BTL222-226 on S3's engine: banks.h BANK_BATTLE_S2) -
+ * Domaric (S2 monster 0x59, 0x73), Rogan (0xB2, 0xB9) and the Royal Guards (0x0B, 0x83) - and Melinda (S3 monster 0x76),
+ * a side-0 ally with the AI flag (+0x96) in S3's battles 9-13 (not in an S1 or S2 battle, where 0x76 is the Masked Monk).
+ * With the switch, x007_battle's control test (0x0605A792: side 0 or 7, no AI flag, no confusion +0x9F, +0xA4, +0xA8)
+ * also gives that unit to the player: x007_player_turn instead of x007_ai_turn, as the debug "control monsters" flag 0x12E
+ * does for every unit. A status that takes the control away (+0x9F, +0xA4, +0xA8) still does. A monster unit never earns
+ * EXP or weapon EXP (X013 x013_is_character: ids 0-59), can't give or equip items (x007_player_turn refuses ids above 59)
+ * and is no receiver of a gift (X012 x012_list_adjacent lists ids up to 127), and its record is set up afresh at each
+ * deployment: nothing more is needed for A. Catalog tweaks/ease-of-use/control-domaric, control-domarics-guards,
+ * control-rogan, control-melinda */
+#ifndef OPT_CONTROL_DOMARIC
+#define OPT_CONTROL_DOMARIC 0
+#endif
+#ifndef OPT_CONTROL_GUARDS
+#define OPT_CONTROL_GUARDS 0
+#endif
+#ifndef OPT_CONTROL_ROGAN
+#define OPT_CONTROL_ROGAN 0
+#endif
+#ifndef OPT_CONTROL_MELINDA
+#define OPT_CONTROL_MELINDA 0
+#endif
+/* ... and the mod exception: 1 + the engine id of the character a mod adds for that guest (its manifest's
+ * "guest_characters", docs/BUILDER_MODS.md; the builder sets it when the guest's control item is on), 0 none. That
+ * character is a full member of the force when the game deploys it as a computer-controlled guest (a side-0 guest slot,
+ * code 0x5B, gives it the AI flag +0x96, X012 x012_deploy_monsters): the control test gives it to the player, and its own
+ * record earns EXP, levels up and trades items as any member's (X013, x007_player_turn), all kept. Putting the
+ * character in the guest's place (the battle's placement and its scene's checks of the guest's unit) is the mod's data */
+#ifndef OPT_GUEST_CHAR_DOMARIC
+#define OPT_GUEST_CHAR_DOMARIC 0
+#endif
+#ifndef OPT_GUEST_CHAR_ROGAN
+#define OPT_GUEST_CHAR_ROGAN 0
+#endif
+#ifndef OPT_GUEST_CHAR_MELINDA
+#define OPT_GUEST_CHAR_MELINDA 0
+#endif
+
 /* The films (the builder's Films section, below Bug fixes; the user, 20 Nov 2026: "we will need to have the FMVs as
  * their own section underneath Bugfixes in the builder, all optional ..., with the opening randomly choosing from any
  * opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played during

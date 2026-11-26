@@ -2,13 +2,19 @@
   "format": 2,
   "id": "control-rogan",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 50,
   "applies_to": [
     "S2"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "CONTROL_ROGAN"
   },
-  "x-type": "Battle"
+  "switches": [
+    "CONTROL_ROGAN"
+  ],
+  "x-type": "Battle",
+  "x-decided": "26 Nov 2026 (the user, round 37, docs/DECISIONS.md): \"A), unless the character (Domaric/Melinda/Rogan) has been added by a mod, in which case they're treated as a full party member for their temporary stint.\" A: \"Control only: you choose their moves, attacks and spells; they earn no EXP, don't level up and can't trade items with the force; nothing carries past the battle.\" 11 Nov 2026 (item sheet): \"This only affects battles they deploy alongside your force. Melinda and Domaric are the only ones who retain the 'loss on death' trait.\"",
+  "x-built": "26 Nov 2026 (qol-shop): engine switch CONTROL_ROGAN (decomp/include/options.h), X007 x007_battle's control test (0x0605A792; x007_guest_control): Rogan (S2 monsters 0xB2, 0xB9; side 6, S2's battles 23-26) is given to the player (x007_player_turn instead of x007_ai_turn) unless a status takes control away (+0x9F, +0xA4, +0xA8). A monster unit earns no EXP (X013 x013_is_character, ids 0-59), can't give or equip items (x007_player_turn) and receives none (X012 x012_list_adjacent), and its record is set up afresh at each deployment, so control is all A needs. The mod exception: a mod whose manifest names this guest in \"guest_characters\" (docs/BUILDER_MODS.md) gets GUEST_CHAR_ROGAN = its character's id + 1 from the builder while this item is on: that character, deployed as a computer-controlled guest, is the player's as a full member (its own record: EXP, levels, items)."
 }
