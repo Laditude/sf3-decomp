@@ -68,7 +68,7 @@ ORIG(0x0605E164) void f_0605E164(void)
   x022_portrait_open_face(0x118,0x2a,0x34,1,0x880);
   s1st_file_load_wait(0x1dc,0x6078000);
   s1st_load_wait();
-  x033_new_game();
+  x027_blacksmith(0xA23);
   x002_cutscene_end();
   return;
 }
@@ -228,7 +228,7 @@ ORIG(0x06060670) int f_06060670(int param_1,int param_2)
     x003_windows_close_all();
     switch(iVar1) {
     case 1:
-      x033_apply_pending_exp(param_2 + 1);
+      x033_apply_pending_exp(param_2 + 1,0x9cb);
       break;
     case 2:
       x033_level_to(param_2 + 7,0x9cb);

@@ -325,6 +325,11 @@ typedef struct {
 #define x023_weapon_shop                 ((s32 (*)())0x0607800C)   /* export 1 */
 #define x023_item_shop                   ((s32 (*)())0x06078018)   /* export 2 */
 
+/* X027 (0x06078000, file 0x1DC): the blacksmith. The Ghidra import maps X033 at 0x06078000 for every scene, so the
+ * drafts named a call to X027's export 0 x033_new_game() and dropped its message (26 Nov 2026: 7 scenes; X026's
+ * deposit, export 3, lost its label the same way: the HQs' x033_apply_pending_exp(msg) calls) */
+#define x027_blacksmith                  ((s32 (*)())0x06078000)   /* export 0 (msg) */
+
 /* X024 (0x0028C000), export k at base + 12 k */
 #define x024_church_menu                 ((s32 (*)())0x0028C000)   /* export 0 */
 #define x024_church_list_init            ((s32 (*)())0x0028C00C)   /* export 1 */

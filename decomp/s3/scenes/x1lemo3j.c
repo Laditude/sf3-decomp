@@ -242,7 +242,7 @@ ORIG(0x0605E958) int f_0605E958(int param_1,int param_2)
     x003_windows_close_all();
     switch(iVar1) {
     case 1:
-      x033_apply_pending_exp(param_2 + 1);
+      x033_apply_pending_exp(param_2 + 1,0x9ac);
       break;
     case 2:
       x033_level_to(param_2 + 7,0x9ac);

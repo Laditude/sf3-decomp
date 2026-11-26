@@ -8,7 +8,9 @@ original 0x2000).
 
 How many registers each engine function reads: its C's parameters (decomp/s3/<module>.c, 1st.c; capped at the four
 argument registers), at the export slots 0x06070000-0x0607047C the larger of X012's and X022's counts (both load
-there; tools: emu/scene_test.py export_slots()). The original's argument registers at each call: traced through the
+there; tools: emu/scene_test.py export_slots()), at every other module's export slots (26 Nov 2026) its target's
+count, where several modules load at the base the file's own (its .setup's) or, at an overlay's (0x06078000,
+0x06088000, ...), the largest. The original's argument registers at each call: traced through the
 function (mov #imm, mov.w/mov.l from the pool, mov Rm,Rn, add #imm; after a call r0-r7 unknown, r8-r14 kept), and a
 register counts as set for the call only when written since the previous call (the delay slot included) with no
 branch between: the original's compiler takes r4-r7 as lost across calls, so an argument it passes is set there.
@@ -49,8 +51,42 @@ def nparams(ps):
 X22_COUNTS = {}                              # slot -> X022's own count (a call named x022_ is counted by it)
 
 
+SHARED = {}                                  # export slot -> {module: count} where several modules load at its base
+SLOT_BASE = {}                               # export slot -> its module's base
+OVERLAYS = (0x06078000, 0x06088000, 0x060A0000, 0x0028C000)   # scene_pipe.OVERLAY_BASES: the module differs per scene
+
+
+def module_slots():
+    """{slot: {module: registers read}} of every engine module's export table (12-byte thunks at the module's base,
+    the base from Work/S3/<module>.BIN.setup, each target's count from the module's C, capped at 4); 0x06070000's
+    (X012/X022) are export_slots()'s. 26 Nov 2026: before this only the engine functions' own addresses and the
+    0x06070000 slots were counted, so a call through any other export slot was never checked: X027's blacksmith
+    (export 0 at 0x06078000, the message in r4) and X026's deposit (export 3, the label in r5) had lost an argument in
+    22 S3 scenes, drafted as X033's x033_new_game() / x033_apply_pending_exp(msg) (the Ghidra import maps X033 at
+    0x06078000 for every scene)"""
+    from disasm import exports
+    out = {}
+    for p in sorted(glob.glob(os.path.join(ROOT, 'decomp', 's3', 'x0[0-9][0-9]*.c'))):
+        mod = os.path.basename(p)[:4].upper()
+        setup = os.path.join(WORK, 'S3', mod + '.BIN.setup')
+        if mod in {m for ms in out.values() for m in ms} or not os.path.exists(setup): continue
+        base = next((int(ln.split()[1], 16) for ln in open(setup) if ln.startswith('BASE')), None)
+        if base is None or base == 0x06070000: continue
+        own = {}
+        for q in glob.glob(os.path.join(ROOT, 'decomp', 's3', mod.lower() + '*.c')):
+            for m in SIG_RE.finditer(open(q, encoding='utf-8').read()):
+                own[int(m.group(1), 16)] = min(nparams(m.group(4)), 4)
+        for off, tgt in exports(open(os.path.join(WORK, 'S3', mod + '.BIN'), 'rb').read()):
+            if tgt in own:
+                out.setdefault(base + off, {})[mod] = own[tgt]
+                SLOT_BASE[base + off] = base
+    return out
+
+
 def engine_counts():
-    """{address: registers read} for the engine functions with C (capped at 4), the export slots by X012/X022"""
+    """{address: registers read} for the engine functions with C (capped at 4), the export slots by X012/X022, every
+    other module's export slots (module_slots()) by the larger count of the modules loading there (a file's own module
+    at a base that isn't an overlay's: file_counts())"""
     out = {}
     for p in glob.glob(os.path.join(ROOT, 'decomp', 's3', '*.c')):
         for m in SIG_RE.finditer(open(p, encoding='utf-8').read()):
@@ -60,7 +96,28 @@ def engine_counts():
     for slot in set(x22) | set(x12):
         out[slot] = min(max(x22.get(slot, ('', 0))[1], x12.get(slot, ('', 0))[1]), 4)
         if slot in x22: X22_COUNTS[slot] = min(x22[slot][1], 4)
+    for slot, per in module_slots().items():
+        if slot in out: continue
+        out[slot] = max(per.values())
+        if len(per) > 1: SHARED[slot] = per
     return out
+
+
+def file_counts(disc, file, counts):
+    """counts with the shared export slots of a base that isn't an overlay's (0x06054500: X007 in battles, X008 in the
+    field; 0x06068000: X011, X021) taken from the module the file's Ghidra .setup maps there (S1/S2 battle files'
+    0x060545C0 is X007's one-argument unit_vanish, not X008's two-argument export 16)"""
+    p = os.path.join(WORK, disc + 'SC2', file + '.setup')
+    mods = {}
+    for ln in open(p) if os.path.exists(p) else []:
+        q = ln.split()
+        if len(q) >= 4 and q[0] == 'BLOCK': mods[q[1]] = int(q[3], 16)
+    ch = {}
+    for slot, per in SHARED.items():
+        if SLOT_BASE[slot] in OVERLAYS: continue
+        m = [k for k in per if mods.get(k) == SLOT_BASE[slot]]
+        if len(m) == 1: ch[slot] = per[m[0]]
+    return dict(counts, **ch) if ch else counts
 
 
 def engine_params():
@@ -471,7 +528,8 @@ def scan(disc, files, counts):
         if not os.path.exists(op): continue
         code = open(op, 'rb').read()
         text = open(p, encoding='utf-8').read()
-        names = {n: a for n, a in names_of(text).items() if a in counts}
+        fc = file_counts(disc, file, counts)
+        names = {n: a for n, a in names_of(text).items() if a in fc}
         starts = starts_of(cache, file, code)
         marks = [(m.start(), int(m.group(1), 16)) for m in ORIG_RE.finditer(text)]
         lines = [0] + [m.start() for m in re.finditer(r'\n', text)]
@@ -479,7 +537,7 @@ def scan(disc, files, counts):
             stop = marks[i + 1][0] if i + 1 < len(marks) else len(text)
             body = text[pos:stop]
             cs = calls_in(body, names)
-            short = [c for c in cs if nargs(c[3]) < call_count(body, c[0], c[2], counts)]
+            short = [c for c in cs if nargs(c[3]) < call_count(body, c[0], c[2], fc)]
             if not short: continue
             fend = min([s for s in starts if s > a] + [BASE + len(code)])
             oc = trace(code, a, fend)
@@ -492,7 +550,7 @@ def scan(disc, files, counts):
                 call = body[s:e]
                 cl = ln + body[:s].count('\n')
                 rec = dict(file=file, func=a, k=idx, src=src, line=cl, call=call, tgt=tgt, n=nargs(args),
-                           want=call_count(body, s, tgt, counts), regs=None, verdict='', new=None)
+                           want=call_count(body, s, tgt, fc), regs=None, verdict='', new=None)
                 if len(mine) != len(theirs):
                     rec['verdict'] = f'unpaired: {len(mine)} C calls to {tgt:08X}, {len(theirs)} in the original'
                     out.append(rec); continue
@@ -514,8 +572,8 @@ def scan(disc, files, counts):
                                                                   if regs.get(r) is None)
                     out.append(rec); continue
                 extra = ', '.join(cval(regs[r]) for r in miss)
-                inner = call[call.index('(') + 1:-1]
-                rec['new'] = call[:call.index('(') + 1] + (inner + ', ' if inner.strip() else '') + extra + ')'
+                head = call[:len(call) - len(args) - 1]                     # up to the call's own '(' (a cast's
+                rec['new'] = head + (args + ', ' if args.strip() else '') + extra + ')'   # parentheses come first)
                 rec['verdict'] = 'fix'
                 out.append(rec)
     return out
