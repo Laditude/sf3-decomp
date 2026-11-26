@@ -1,0 +1,39 @@
+# Battle map music (Revised Soundtrack)
+
+`battle_music.csv` is the Revised Soundtrack item's data: the background song of every battle map, one row per **area**
+(a battle with a second front has a row for each front; one phase that changes the song mid-battle has its own row).
+Decisions: `docs/DECISIONS.md` rounds 40 and 42 (M1: a battle's row is the battle map's own track; the combat scenes'
+music is per character and not here). The study behind it: `Work/runs/agents/2026-11-27_soundtrack.md`. It holds song
+ids, map file names and code addresses only, nothing from the discs.
+
+## Columns
+
+| Column | Meaning |
+|---|---|
+| scenario, battle, place, scene_row, scene_file | the battle (battle = its number in scene order; scene_row = the scenario's own scene table row) |
+| area | the part of the battle this song belongs to |
+| front | the front (game state +0x101) the area is shown on; empty for a one-area battle |
+| map | the map file of that front |
+| trigger | when the area's song plays |
+| source | where the game sets it: `row` (scene row +8), `front` (the front table's music[front]), `code` (the battle file's own request) |
+| original | the song the original plays there |
+| revised | the song the item plays there (**edit this column**; ids in `docs/MUSIC_IDS.csv`) |
+| status | `user` your value as given; `user-note` placed from your per-area note; `start-area` your one value placed on the area the battle starts in; `kept-ask` left as the original until you answer the question in notes; `kept` an area your sheet didn't cover, unchanged |
+| code_sites | battle code that requests this area's song by its id (they must follow the area's revised song) |
+| notes | questions, and the other songs the battle's own code plays (cutscenes, endings: not part of this table) |
+
+## How the item applies it (to build)
+
+Only rows whose `revised` differs from `original` change anything, so the item with every row at its original builds
+the original bytes.
+
+1. `source = row`: the battle row's music halfword (+8). S1, S2 and the PD: the bank rows `tools/decomp/banks_build.py`
+   packs (`bank['rows'][row]['music']`); S3: X002's scene table (0x06030260).
+2. `source = front`: the front table entry's `music[front - 1]` (S1/S2: `bank['fronts']`, read by `bank_fronts`; S3:
+   X002's table at 0x06030264). The engine plays it at the battle's start (`x002_front_row` overwrites row +8) and at
+   every front change (`x007_front_change` -> X002 export 3), so no code changes are needed for these.
+3. `code_sites`: the calls that ask for an area's song by its literal id (S1 X1BTL128, S2 X1BTL226 and X1BTL228, S3
+   X1BTL328 and X1BTL329) change with the switch on to ask for the current area's revised song; `source = code` rows
+   (S2 X1BTL228's Mad Garvin phase) change only there.
+
+Ids must be ones the build has (0x01-0x47 on S3's tables, or a song a later item adds); the builder should refuse others.
