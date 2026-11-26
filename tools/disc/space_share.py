@@ -40,7 +40,7 @@ file sits where S3's ENEMY.CHP was unless --enemy-before names the root file to 
 (root, S1, S2) and the path tables are rewritten, CDDA2 re-pointed, the PVD's volume size set. The proof (prove())
 reads every table entry of every bank and every other record's file from the old and the new image: the same bytes
 (whole sectors), the modules' bytes the same but for the table entries."""
-import os, sys, json, struct, hashlib, collections, argparse
+import os, sys, re, json, struct, hashlib, collections, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', '..', 'patches', 'sf3x'))
 import build_disc as bd
@@ -159,6 +159,64 @@ def banks(img):
     return out
 
 
+VOICE_SRC_ID = 0x145                                    # S1's VOICE.DAT in S1's own numbering (the scenes' bank_s1_voice_play)
+VOICE_HEAD = bytes.fromhex('00000001000000') + bytes.fromhex('08400dac44')   # a clip's header sector, bytes 4-15
+VOICE_X039 = 0x060C0118                                 # the literal after the voice function's in the scene functions
+SCENE_BASE = 0x0605E000
+THUNK_S1_VOICE = 0x02431278                             # SF3X's thunk of the same call (no build uses it any more)
+
+
+def voice_sites(img, b):
+    """S1's voice scene functions (s1_maro_h_06060638, five scene files): in each `_SS` file of the bank's directory the
+    literal layout the function leaves, found by structure so the same finder reads the old and the new image:
+    mov.w literal 0x0145 at p, then {u32 s1st_rand_n, u32 clip table, u32 voice function, u32 0x060C0118} from p + 2 (a
+    4-aligned run). Returns [(file lba, name, literal offset of the table address, table offset, voice function literal
+    offset, voice function, entry address of the function)]"""
+    d = img.dirs[b.key]; out = []
+    for i in range(2, len(d)):
+        r = d[i]
+        if not is_data(r) or not img.name(b.key, i).startswith('_SS') or bd.rec_size(r) > 0x20000: continue
+        x = img.read(bd.rec_extent(r), bd.rec_size(r))
+        p = x.find(b'E')
+        while p >= 0:
+            if p % 4 == 2 and p + 18 <= len(x) and struct.unpack_from('>I', x, p + 14)[0] == VOICE_X039:
+                tab = struct.unpack_from('>I', x, p + 6)[0] - SCENE_BASE
+                if 0 < tab <= len(x) - 36 and tab % 4 == 0:
+                    out.append(dict(lba=bd.rec_extent(r), name=img.name(b.key, i), x=x, p=p, tab=tab,
+                                    fn=struct.unpack_from('>I', x, p + 10)[0]))
+            p = x.find(b'E', p + 1)
+    return out
+
+
+def voice_check_site(site):
+    """the function's single caller passes -1 (a random clip of the table's nine: s1st_rand_n(9)), so no other index
+    reaches the table: the function entry (the `mov r4,r0; cmp/eq #-1,r0` that ends the previous function) has one
+    literal, loaded by one mov.l whose jsr has `mov #-1,r4` in its delay slot"""
+    x, p = site['x'], site['p']
+    ent = [o for o in range(0, p, 2) if x[o:o + 4] == bytes.fromhex('604388ff')]
+    if not ent: raise SystemExit(f'voice scene {site["name"]}: the function entry is not where it was')
+    e = SCENE_BASE + ent[-1]
+    lits = [o for o in range(0, len(x) - 3, 4) if struct.unpack_from('>I', x, o)[0] == e]
+    users = [q for q in range(0, len(x) - 1, 2) if (x[q] & 0xF0) == 0xD0 and ((q + 4) & ~3) + 4 * x[q + 1] in lits]
+    if len(lits) != 1 or len(users) != 1:
+        raise SystemExit(f'voice scene {site["name"]}: the voice function has {len(lits)} literals and {len(users)} callers (one expected)')
+    q = users[0]
+    if not any(x[o:o + 2] == bytes.fromhex('e4ff') and (x[o - 2] & 0xF0) == 0x40 and x[o - 1] == 0x0B for o in range(q + 2, q + 12, 2)):
+        raise SystemExit(f'voice scene {site["name"]}: the caller does not pass -1 in the jsr delay slot')
+
+
+def voice_clip(img, ext, nsec, sec):
+    """clip at sector SEC of the voice file: the sectors it reads, the header's own count (the header sector, its data
+    bytes (the u32 at 0), one pad sector)"""
+    if sec < 0 or sec >= nsec: raise SystemExit(f'voice clip table: sector {sec} is not in the file')
+    h = img.user(ext + sec)
+    if h[4:16] != VOICE_HEAD: raise SystemExit(f'voice clip table: sector {sec} is not a clip header')
+    n = 2 + (struct.unpack_from('>I', h, 0)[0] + DATA - 1) // DATA
+    if sec + n > nsec: raise SystemExit(f'voice clip at {sec} runs past the file')
+    return n
+
+
+
 class Ref:
     """one table entry: the module (its extent's lba) and byte offset it is at, its form ('u16': {u16 sector, ..},
     'u32': {u32 byte offset, ..}), the file id it names, the file's extent, the byte offset and size it reads"""
@@ -213,7 +271,212 @@ def collect(img, bks):
                     off, sz = w[1 + 2 * t], w[2 + 2 * t]
                     if off % DATA: raise SystemExit(f'S1 parts {k}: offset {off:#x} not on a sector')
                     if sz: add(mod, o + 52 * k + 4 + 8 * t, 'u32', b.mapped(w[0]), off, sz, 's1parts')
+        if b.source == 1:                                # S1's voice clips: nine sectors of the table in five scene files
+            vid = b.mapped(VOICE_SRC_ID); vr = rec(vid)
+            if vr is not None and is_data(vr):
+                ext, nsec = bd.rec_extent(vr), secs(bd.rec_size(vr))
+                for site in voice_sites(img, b):
+                    for k in range(9):
+                        sec = struct.unpack_from('>I', site['x'], site['tab'] + 4 * k)[0]
+                        add(site['lba'], site['tab'] + 4 * k, 'u32s', vid, sec * DATA, voice_clip(img, ext, nsec, sec) * DATA, 'voice')
     return refs
+
+
+def raw_hits(img, value, step=2):
+    """[(lba, offset in the sector's user data)] of the 4 bytes VALUE (big-endian) anywhere in Track 1's user data, any
+    2-aligned place (a literal the code loads with mov.l is 4-aligned; a 2-aligned or odd hit is listed too)"""
+    pat = struct.pack('>I', value); out = []
+    i = img.raw.find(pat)
+    while i >= 0:
+        lba, o = divmod(i, SECTOR)
+        if 16 <= o <= 16 + DATA - 4: out.append((lba, o - 16))
+        i = img.raw.find(pat, i + 1)
+    return out
+
+
+def voice_census(img, bks, refs, named, size, log=print):
+    """the proof that nothing but the five scene functions reads S1's voice file (the build stops otherwise):
+      - every `_SS` file of S1's directory with the voice function's literal layout is a site; each site's function has
+        one caller and it passes -1, so s1st_rand_n(9) picks one of the table's nine clips and no other index exists;
+      - the voice function's address (and SF3X's thunk of it) is a literal in those files only, once each, in Track 1 as
+        a whole (every directory, every module, every scene of S2/S3/PD);
+      - no scene of the bank loads S1's file number 0x145 by a literal (mov.w / mov.l pc-relative of that value) but
+        those functions' own, and no `_SS` scene of the bank calls X039's export 0 itself;
+      - the voice file's record is named once, by no table but the nine entries of each site."""
+    done = 0
+    for b in bks:
+        if b.source != 1: continue
+        sites = voice_sites(img, b)
+        if not sites: continue
+        for st in sites: voice_check_site(st)
+        fns = {st['fn'] for st in sites}
+        if len(fns) != 1: raise SystemExit(f'voice census: the sites call {len(fns)} functions')
+        fn = fns.pop()
+        starts = sorted(size)
+        import bisect
+        def file_of(lba):
+            j = bisect.bisect_right(starts, lba) - 1
+            return starts[j] if j >= 0 and lba < starts[j] + size[starts[j]] else None
+        for value, what in ((fn, 'the voice function'), (THUNK_S1_VOICE, 'the SF3X voice thunk')):
+            hits = raw_hits(img, value)
+            found = collections.Counter()
+            for lba, o in hits:
+                f = file_of(lba)
+                if f is None: raise SystemExit(f'voice census: {what} {value:#x} in sector {lba}, which is in no file')
+                found[(f, (lba - f) * DATA + o)] += 1
+            exp = {(st['lba'], st['p'] + 10) for st in sites} if value == fn else set()
+            extra = set(found) - exp
+            if extra or exp - set(found):
+                f, o = sorted(extra or exp)[0]
+                raise SystemExit(f'voice census: {what} {value:#x} is read in places the five scene functions do not account '
+                                 f'for: {len(extra)} extra, {len(exp - set(found))} missing; first at {img.name(*named[f][0])} +{o:#x}')
+        # literals 0x145 / X039 export 0 in the bank's own scenes
+        own = {(st['lba'], st['p']) for st in sites}
+        d = img.dirs[b.key]
+        for i in range(2, len(d)):
+            r = d[i]
+            if not is_data(r) or not img.name(b.key, i).startswith('_SS') or bd.rec_size(r) > 0x40000: continue
+            x = img.read(bd.rec_extent(r), bd.rec_size(r)); e = bd.rec_extent(r)
+            for q in range(0, len(x) - 1, 2):
+                op = x[q] & 0xF0
+                if op not in (0x90, 0xD0): continue
+                t = (q + 4 + 2 * x[q + 1]) if op == 0x90 else (((q + 4) & ~3) + 4 * x[q + 1])
+                if t + (2 if op == 0x90 else 4) > len(x): continue
+                v = struct.unpack_from('>H' if op == 0x90 else '>I', x, t)[0]
+                if v == VOICE_SRC_ID and (e, t) not in own:
+                    raise SystemExit(f'voice census: {img.name(b.key, i)} loads {VOICE_SRC_ID:#x} by a literal at +{q:#x}')
+                if v == 0x060C0100 and op == 0xD0:
+                    raise SystemExit(f'voice census: {img.name(b.key, i)} calls X039 export 0 itself (+{q:#x})')
+        vid = b.mapped(VOICE_SRC_ID)
+        tabs = {(r.mod, r.at) for r in refs if r.kind == 'voice'}
+        if len(tabs) != 9 * len(sites): raise SystemExit('voice census: the table entries are not nine a site')
+        done = len(sites)
+        log(f'voice census: {len(sites)} scene functions ({", ".join(st["name"] for st in sites)}) are the only readers of '
+            f'the voice file (id {vid}): function {fn:#010x} is a literal there only, one caller each passing -1')
+    return done
+
+
+# ---- pass S: S1's and S2's own sprite sets that nothing can read (26 Nov 2026, the second space pass) ------------------
+SPRITE_KEEP = {(1, 0x37)}       # S1's CBE15.CHP (source file 0x37): port-3 builds Garosh's map set and HUD figure from it
+LOADER_RE = re.compile(r'#define\s+BANKSYM_(bank_s[12]_file_\w+)\s+(0x[0-9A-Fa-f]+)')
+
+
+def loaders_from_map(path):
+    """{address: name} of the scene loaders (bank_s1_file_*, bank_s2_file_*) in a layer's banks_map.h"""
+    return {int(m.group(2), 16): m.group(1) for m in map(LOADER_RE.match, open(path, errors='ignore')) if m}
+
+
+def _r4(x, k, reg, limit):
+    """what register REG holds at byte K of a scene file, from the instructions before it: ('const', value) from a mov
+    #imm / mov.w / mov.l literal (a register copy followed), else the kind of what computed it"""
+    steps = 0
+    while k >= limit and steps < 40:
+        u = struct.unpack_from('>H', x, k)[0]; h = u >> 12; n = (u >> 8) & 15
+        if h == 0xA or u == 0x000B: return ('stop',)
+        if n == reg and h == 0xE: return ('const', struct.unpack_from('>b', x, k + 1)[0])
+        if n == reg and h == 0x9: return ('const', struct.unpack_from('>H', x, k + 4 + 2 * (u & 0xFF))[0])
+        if n == reg and h == 0xD: return ('const', struct.unpack_from('>I', x, ((k + 4) & ~3) + 4 * (u & 0xFF))[0])
+        if n == reg and h == 0x6 and (u & 15) == 3: reg = (u >> 4) & 15
+        elif n == reg and h in (0x6, 0x7, 0x3, 0x4, 0x0): return ('calc',)
+        k -= 2; steps += 1
+    return ('far',)
+
+
+def loader_sites(img, b, loaders):
+    """every call of the bank's scene loaders in its scene files (`_SS`/`_2S`): the file number in r4 where the code
+    before the call sets it with a literal -> ({number: {scene names}}, [(scene, offset, why)] the calls whose number
+    the code computes (a table's row, a parameter), the number of calls)"""
+    d = img.dirs[b.key]; pref = '_SS' if b.source == 1 else '_2S'
+    ids, unres, n = collections.defaultdict(set), [], 0
+    for i in range(2, len(d)):
+        r = d[i]; nm = img.name(b.key, i)
+        if not is_data(r) or not nm.startswith(pref) or bd.rec_size(r) > 0x40000: continue
+        x = img.read(bd.rec_extent(r), bd.rec_size(r))
+        lit = {t for t in range(0, len(x) - 3, 4) if struct.unpack_from('>I', x, t)[0] in loaders}
+        if not lit: continue
+        for q in range(0, len(x) - 1, 2):
+            w = struct.unpack_from('>H', x, q)[0]
+            if (w >> 12) != 0xD or ((q + 4) & ~3) + 4 * (w & 0xFF) not in lit: continue
+            rn = (w >> 8) & 15; n += 1
+            j = next((k for k in range(q + 2, min(q + 18, len(x) - 1), 2)
+                      if struct.unpack_from('>H', x, k)[0] == (0x400B | rn << 8)), None)
+            res = _r4(x, j + 2, 4, max(q - 80, 0)) if j is not None else ('nojsr',)
+            if res[0] == 'const': ids[res[1] & 0xFFFFFFFF].add(nm)
+            else: unres.append((nm, q, res[0]))
+    return ids, unres, n
+
+
+def scene_rows(img, b, sid_rec):
+    """sprite-set tables in the bank's own data: rows of 28 bytes (X022's {s16 character, u16 file, 3 x {map set, HUD
+    figure}}: each S2 town scene's `s2s_*` table) or of 52 bytes (S1's X008 slot 10 parts: {u32 file, 3 x 2 x {offset,
+    size}}), two or more in a row, in every scene file, swapped module and the bank file of the bank ->
+    {source file number: [(file name, offset)]}"""
+    d = img.dirs[b.key]; pref = '_SS' if b.source == 1 else '_2S'
+    names = [i for i in range(2, len(d)) if is_data(d[i]) and img.name(b.key, i).startswith(pref)]   # the modules' own rows are collect's
+    out = collections.defaultdict(list)
+
+    def r28(x, o):
+        if o < 0 or o + 28 > len(x): return None
+        c, f = struct.unpack_from('>hH', x, o)
+        if f not in sid_rec or not 0 <= c < 0x100: return None
+        fs = bd.rec_size(d[sid_rec[f]]); v = struct.unpack_from('>6H', x, o + 4)
+        return f if v[1] and all(v[2 * t] * DATA + v[2 * t + 1] * 16 <= fs + DATA for t in range(3)) else None
+
+    def r52(x, o):
+        if o + 52 > len(x): return None
+        w = struct.unpack_from('>13I', x, o)
+        if w[0] not in sid_rec: return None
+        return w[0] if w[2] and all(w[1 + 2 * t] % DATA == 0 and w[2 + 2 * t] < 0x100000 for t in range(6)) else None
+    for i in names:
+        r = d[i]
+        if bd.rec_size(r) > 0x100000: continue
+        x = img.read(bd.rec_extent(r), bd.rec_size(r)); nm = img.name(b.key, i)
+        for step, fn, form in ((2, r28, 28), (4, r52, 52)):
+            o = 0
+            while o < len(x) - form:
+                if all(fn(x, o + form * j) is not None for j in range(5)):      # five rows in a row at least
+                    k = 0
+                    while fn(x, o + form * k) is not None:
+                        out[fn(x, o + form * k)].append((nm, o + form * k)); k += 1
+                    o += form * k
+                else: o += step
+    return out
+
+
+def unused_sets(img, bks, refs, named, size, loaders, log=print):
+    """the sprite-set files (.CHP) of S1's and S2's own numbering that nothing can read -> {extent: label}. A set is kept
+    unless all of these hold (the census, docs/SCENARIO_BANKS.md 16.7):
+      - no table entry of any bank reads it (collect) and no other record names its extent;
+      - no loader call in the bank's scene files has its file number as a literal (loader_sites; the calls whose number
+        the code computes are table-driven: the scene tables below, S1's X008 parts, S3-numbered chapter files);
+      - no sprite-set table row (scene_rows) names it;
+      - it is not on SPRITE_KEEP."""
+    read = {r.lba for r in refs}; out = {}
+    for b in bks:
+        if b.source not in (1, 2): continue
+        d = img.dirs[b.key]
+        sid_rec = {sid: b.mapped(sid) for sid in range(0, 4096)          # every number a scene can pass; a number the map does
+                   if b.mapped(sid) < len(d) and is_data(d[b.mapped(sid)])      # not take loads the record of that number
+                   and img.name(b.key, b.mapped(sid)).endswith('.CHP')}
+        ids, unres, nsites = loader_sites(img, b, loaders)
+        rows = scene_rows(img, b, sid_rec)
+        by_rec = collections.defaultdict(list)
+        for sid, m in sid_rec.items(): by_rec[m].append(sid)
+        gone = []
+        for m, sids in sorted(by_rec.items()):                      # a record is unused when every number that reaches it is
+            e = bd.rec_extent(d[m]); why = None
+            if not img.name(b.key, m).startswith('_SF' if b.source == 1 else '_2F'): why = 'not one of an own file of the source disc'
+            elif any((b.source, sid) in SPRITE_KEEP for sid in sids): why = 'kept for port-3'
+            elif e in read: why = 'a table reads it'
+            elif len(named[e]) > 1: why = 'another record names it'
+            elif any(sid in ids for sid in sids): why = 'a scene loads it by number'
+            elif any(sid in rows for sid in sids):
+                sid = next(sid for sid in sids if sid in rows); why = f'{rows[sid][0][0]} +{rows[sid][0][1]:#x} names it'
+            if why is None: out[e] = f'{b.name} {img.name(b.key, m)} (numbers {", ".join(f"{x:#x}" for x in sids)})'; gone.append(m)
+        log(f'sprite census {b.name}: {len(sid_rec)} sets, {nsites} scene loader calls ({len(unres)} computed), '
+            f'{len({n for v in ids.values() for n in v})} scenes load files by a literal number, {len(rows)} sets named by '
+            f'scene tables; {len(gone)} unused: {", ".join(img.name(b.key, x) for x in gone)}')
+    return out
 
 
 def records_by_extent(img):
@@ -228,16 +491,20 @@ def records_by_extent(img):
     return named, size
 
 
-def plan(img, bks):
+def plan(img, bks, log=print, only=None, loaders=None):
     """pass A -> refs, records by extent, sizes, {group lba: new content}, {(old lba, sector): (group, new sector)},
     the merged files, [(group, old sectors, new sectors)], {lba: why not taken}"""
     refs = collect(img, bks)
     named, size = records_by_extent(img)
+    voice_census(img, bks, refs, named, size, log)
+    if only: refs = [r for r in refs if r.kind in only]       # the S1 Standalone: the voice trim only
     tab_ids = collections.defaultdict(set)               # lba -> the ids the tables read it by (after the swaps)
     for b in bks:
         for r in refs:
             if r.bank == b.name: tab_ids[r.lba].add(b.swaps.get(r.fid, r.fid))
     ok, skipped = set(), {}
+    stubs = unused_sets(img, bks, refs, named, size, loaders, log) if loaders and not only else {}
+    img.stubs = set(stubs)
     for lba in sorted(tab_ids):
         if any(r.kind == 'sets' for r in refs if r.lba == lba):
             skipped[lba] = 'the map sets (read from two files by turns; S2\'s scenes load theirs by id)'; continue
@@ -254,7 +521,10 @@ def plan(img, bks):
         head = img.sectors(s3hud, size[s3hud])
         hud = [s3hud] + sorted(l for l in {r.lba for r in refs if r.kind == 'hud'} & ok
                                if l != s3hud and size[l] >= size[s3hud] and img.sectors(l, size[s3hud]) == head)
+    drop = {r.lba for r in refs if r.kind == 'voice'} & ok    # files read only through their tables: what no table names goes
+    ok |= set(stubs); drop |= set(stubs)                     # pass S: an unused set keeps its first sector
     ranges = collections.defaultdict(set)
+    for lba in stubs: ranges[lba].add((0, 1))
     for r in refs:
         if r.lba in ok: ranges[r.lba].add((r.off // DATA, (r.off + r.size + DATA - 1) // DATA))
     groups = ([hud] if hud else []) + [[l] for l in sorted(ok) if l not in hud]
@@ -273,9 +543,9 @@ def plan(img, bks):
             if blocks and blocks[-1][1] > n: raise SystemExit(f'file at {lba}: a table reads past its end')
             full, p = [], 0                               # with the ranges nothing references
             for s, e in blocks:
-                if s > p: full.append((p, s, False))
+                if s > p and lba not in drop: full.append((p, s, False))
                 full.append((s, e, True)); p = e
-            if p < n: full.append((p, n, False))
+            if p < n and lba not in drop: full.append((p, n, False))
             for s, e, refd in full:
                 c = e - s; data = img.sectors(lba + s, c)
                 hs = [hashlib.sha1(data[k * DATA:(k + 1) * DATA]).digest() for k in range(c)]
@@ -294,7 +564,7 @@ def plan(img, bks):
         new_files[g[0]] = bytes(content)
         last = max(bd.rec_size(img.dirs[k][i]) for k, i in named[g[0]])
         new_size[g[0]] = (len(content) - (secs(last) * DATA - last)
-                          if len(g) == 1 and bmap[(g[0], size[g[0]] - 1)] == (g[0], nsec - 1) else len(content))
+                          if len(g) == 1 and bmap.get((g[0], size[g[0]] - 1)) == (g[0], nsec - 1) else len(content))
         block_map.update(bmap)
         merged |= set(g[1:])
         report.append((g, total, nsec))
@@ -332,25 +602,26 @@ def substrings(img, size, touched, near):
     return {l: v for l, v in out.items() if v[0] not in out}
 
 
-def run(prefix, dry=False, map_out=None, enemy_before=None, log=print, near=0):
+def run(prefix, dry=False, map_out=None, enemy_before=None, log=print, near=0, only=None, loaders=None):
     img = Image(prefix)
     bks = banks(img)
     log(f'space passes on {img.path}: {img.n} sectors; banks ' +
         ', '.join(f'{b.name} ({b.key or "root"}, {len(b.swaps)} swaps)' for b in bks))
-    refs, named, size, new_files, new_size, block_map, merged, report, skipped = plan(img, bks)
+    refs, named, size, new_files, new_size, block_map, merged, report, skipped = plan(img, bks, log, only, loaders)
     for lba, why in sorted(skipped.items()):
         log(f'  not taken: {img.name(*named[lba][0])}: {why}')
     saved_a = 0
     for g, old, new in report:
         saved_a += old - new
-        log(f'  pass A: {" + ".join(img.name(*named[l][0]) for l in g)}: {old} -> {new} sectors')
+        what = 'unused set' if g[0] in img.stubs else 'voice clips' if any(r.kind == 'voice' and r.lba == g[0] for r in refs) else 'pass A'
+        log(f'  {what}: {" + ".join(img.name(*named[l][0]) for l in g)}: {old} -> {new} sectors')
     touched = set(new_files) | merged | {r.mod for r in refs}
     subs = substrings(img, size, touched, near) if near else {}
     saved_b = sum(size[l] for l in subs)
     for l, (host, at) in sorted(subs.items()):
         log(f'  pass B: {img.name(*named[l][0])} ({size[l]} sectors at {l}) inside {img.name(*named[host][0])} '
             f'(at {host}) from its sector {at}')
-    log(f'pass A {saved_a} sectors ({saved_a * DATA / 1048576:.2f} MiB) in {len(refs)} table entries, pass B {saved_b} '
+    log(f'passes A, S and the voice trim {saved_a} sectors ({saved_a * DATA / 1048576:.2f} MiB) in {len(refs)} table entries, pass B {saved_b} '
         f'sectors ({saved_b * DATA / 1048576:.2f} MiB)')
     if dry: return dict(a=saved_a, b=saved_b)
     return write(img, bks, refs, named, size, new_files, new_size, block_map, merged, subs, enemy_before, map_out, log)
@@ -384,6 +655,7 @@ def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, s
         ns = block_map[(r.lba, r.off // DATA)][1]
         m = mods.setdefault(r.mod, bytearray(img.sectors(r.mod, size[r.mod])))
         if r.form == 'u32': struct.pack_into('>I', m, r.at, ns * DATA + r.off % DATA); changed[r.mod] |= set(range(r.at, r.at + 4))
+        elif r.form == 'u32s': struct.pack_into('>I', m, r.at, ns); changed[r.mod] |= set(range(r.at, r.at + 4))
         else:
             if ns > 0xFFFF: raise SystemExit('a sheet past sector 65535 of its file')
             struct.pack_into('>H', m, r.at, ns); changed[r.mod] |= {r.at, r.at + 1}
@@ -406,7 +678,7 @@ def write(img, bks, refs, named, size, new_files, new_size, block_map, merged, s
             if not is_data(r): continue
             l = bd.rec_extent(r)
             if l in merged or l in new_files:
-                g = block_map[(l, 0)][0]; recs[i] = bd.set_extent_size(r, new_at[g], new_size[g])
+                g = l if l in new_files else block_map[(l, 0)][0]; recs[i] = bd.set_extent_size(r, new_at[g], new_size[g])
             else:
                 recs[i] = bd.set_extent_size(r, where(l), bd.rec_size(r))
     for k, recs in newdirs.items():
@@ -476,13 +748,15 @@ def prove(old, new, bks, changed, new_mods, log=print):
     name and place"""
     ro, rn = collect(old, bks), collect(new, banks(new))
     if len(ro) != len(rn): raise SystemExit(f'proof: {len(ro)} table entries before, {len(rn)} after')
+    nb = banks(new); named_n, size_n = records_by_extent(new)
+    voice_census(new, nb, rn, named_n, size_n, log)
     for a, b in zip(ro, rn):
         if (a.bank, a.kind, a.size, a.fid) != (b.bank, b.kind, b.size, b.fid): raise SystemExit('proof: the tables differ in form')
         sa = old.sectors(a.lba + a.off // DATA, secs(a.off % DATA + a.size))
         sb = new.sectors(b.lba + b.off // DATA, secs(b.off % DATA + b.size))
         if a.off % DATA != b.off % DATA or sa != sb: raise SystemExit(f'proof: {a.bank} {a.kind} at +{a.at:#x} reads other bytes')
     tabl = {r.lba for r in ro}
-    files = same = 0
+    files = same = stub = 0
     for k, recs in old.dirs.items():
         nr = new.dirs[k]
         if len(nr) != len(recs): raise SystemExit(f'proof: directory {k} has {len(nr)} records, had {len(recs)}')
@@ -492,6 +766,10 @@ def prove(old, new, bks, changed, new_mods, log=print):
             if not is_data(a): continue
             files += 1
             if bd.rec_extent(a) in tabl: continue
+            if bd.rec_extent(a) in getattr(old, 'stubs', ()):      # an unused set: its first sector, nothing else
+                if bd.rec_size(b) != DATA or old.user(bd.rec_extent(a)) != new.user(bd.rec_extent(b)):
+                    raise SystemExit(f'proof: {k} {bd.rec_name(a)} is not its first sector')
+                stub += 1; continue
             if bd.rec_size(a) != bd.rec_size(b): raise SystemExit(f'proof: {k} {bd.rec_name(a)} resized')
             sa = bytearray(old.sectors(bd.rec_extent(a), secs(bd.rec_size(a))))
             sb = bytearray(new.sectors(bd.rec_extent(b), secs(bd.rec_size(b))))
@@ -500,7 +778,8 @@ def prove(old, new, bks, changed, new_mods, log=print):
             if sa != sb: raise SystemExit(f'proof: {k} {bd.rec_name(a)} reads other bytes')
             same += 1
     log(f'proof: {len(ro)} table entries of {len(bks)} banks read the same whole sectors; {same} of {files} records '
-        f'outside the tables\' files read the same whole sectors (the modules but for their table entries)')
+        f'outside the tables\' files read the same whole sectors (the modules but for their table entries); {stub} unused '
+        f'sets are their first sector')
 
 
 def main():
@@ -510,8 +789,11 @@ def main():
     ap.add_argument('--enemy-before', help='the HUD-figure file in front of this root file (default: S3\'s ENEMY.CHP\'s place)')
     ap.add_argument('--near', type=int, default=0, help='pass B on, files moving at most this many sectors (off in the '
                     'build: the load-time replay found reads it makes slower)')
+    ap.add_argument('--only', nargs='+', help='the table kinds taken (voice: the S1 voice file only, as the S1 Standalone)')
+    ap.add_argument('--loaders', help='the layer banks_map.h: with it, pass S (the unused S1/S2 sprite sets) runs')
     a = ap.parse_args()
-    run(a.prefix, a.dry, a.map, a.enemy_before, near=a.near)
+    run(a.prefix, a.dry, a.map, a.enemy_before, near=a.near, only=tuple(a.only) if a.only else None,
+        loaders=loaders_from_map(a.loaders) if a.loaders else None)
 
 
 if __name__ == '__main__':
