@@ -419,9 +419,12 @@ def walcuray_level(r, path):
     return struct.unpack_from('>H', ram, 0x9900 + 2 * 96 + 0x48)[0]
 
 
-def wait_hum(r, limit=4000):
+def wait_hum(r, limit=6000):
+    """confirm tapped (as the title input) until the hum is on slot 2. (r39v_hum3) boot_continue's test (the save's scene
+    and the battle-save flag in the game state) already holds at Gabriel's "Select record to load", where X032 shows the
+    record's game state: the confirm loads it, and X1BTL304's init starts the hum before the player has control"""
     for f in range(limit):
-        r.run(1)
+        r.run(1, ('B',) if f % 20 in range(10, 13) else ())
         if r.h.r32(SND_CUR2) == 0x284: return f
     return None
 
@@ -492,7 +495,8 @@ def boot_continue(r, scene, limit=20000):
     scene runs. (26 Nov 2026, round 39) On an all-in-one the Campaign select comes up after the title: Scenario 3 chosen
     there (emu/campsel_nav.py, 2 DOWNs from Scenario 1, as definitive_test.py's S3 Continue); without it the confirm taps
     take the cursor's entry, Scenario 1 (r39v_hum's first run, on the all-in-one, never reached the battle). A Standalone
-    has no list: the navigator passes the buttons on. Each scene change is reported"""
+    has no list: the navigator passes the buttons on. Each scene change is reported. The test holds already at Gabriel's
+    record list (X032 shows the record's game state): the caller keeps confirming (to_move_phase, wait_hum)"""
     from libretro_host import PAD
     from campsel_nav import CampselNav
     nav, last = CampselNav(2), None
@@ -618,7 +622,7 @@ def phase_hum(a, x018, x032, rows, raw_bram=None):
     r = continue_battle(a, files, 'h1', scene, raw_bram)
     if r is None: return
     f = wait_hum(r)
-    check(f is not None, f'h1: the hum (0x284 on player 2) started ({f} frames after the battle ran)')
+    check(f is not None, f'h1: the hum (0x284 on player 2) started ({f} frames after the record scene showed, confirm tapped)')
     if f is None: r.close(); return
     r.run(60)
     lv = walcuray_level(r, os.path.join(a.out, 'h1_hum.state'))
@@ -649,7 +653,7 @@ def phase_hum(a, x018, x032, rows, raw_bram=None):
     r = continue_battle(a, [], 'h2', scene, raw_saved)
     if r is None: return
     f = wait_hum(r)
-    check(f is not None, f'h2: the hum started ({f} frames after the battle ran)')
+    check(f is not None, f'h2: the hum started ({f} frames after the record scene showed, confirm tapped)')
     if f is not None:
         r.run(60)
         lv = walcuray_level(r, os.path.join(a.out, 'h2_hum.state'))
