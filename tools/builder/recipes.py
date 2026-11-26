@@ -16,8 +16,10 @@ others are the project's packed builds, copied beside them into .../merged with 
 switch (13 Nov 2026) are rebuilt per disc (tools/decomp/scenes.py build, SCENES_PACK=1, HYBRID_EXTRA_CFLAGS from the
 choices) into .../scenes_<disc>, kept in Work/builder/scene_cache by (the file's C, the switches it tests that are on,
 the headers and libraries, the original) so the next build with the same choices reuses them, and decomp_image.py lays
-them over its scene set (--scenes). A rebuilt scene file must keep every function in C, or the build stops naming the
-switch and the file. With no switch chosen the plain Base build runs, as before.
+them over its scene set (--scenes). A rebuilt scene file must keep every function in C: where the packed build keeps
+functions original (no place in its slots), the file is relinked (tools/decomp/relink.py, as the switch-off images do
+since O17; 26 Nov 2026, S3 X1HNEND2 with WIDESCREEN_352), and only a file that doesn't relink stops the build naming
+the switch and the file. With no switch chosen the plain Base build runs, as before.
 With the Extended specials list (switch EXTENDED_SPECIALS, 16 Nov 2026) the image also carries the specials block,
 _SPBK.BIN (tools/data/specials_block.py, the names from the player's discs), added after the disc's own files
 (decomp_image.py --add; file 1186 on Scenario 3), and the engine modules are built with its id (-DSPEC_BLOCK_FILE), which
@@ -263,10 +265,24 @@ def _scene_key(disc, name, opts, ctx_hash):
     return _sha(open(c, 'rb').read(), ','.join(sorted(opts)), ctx_hash, open(orig, 'rb').read() if os.path.isfile(orig) else b'')
 
 
+def relink_scene(job, disc, name, build, flags):
+    """NAME (no extension) of DISC relinked from the packed build in BUILD (tools/decomp/relink.py: its generated source
+    and report, the same switches FLAGS) into BUILD/relink/NAME.BIN (+ .map); True when it was"""
+    out = os.path.join(build, 'relink', name + '.BIN')
+    for p in (out, out + '.map'):
+        if os.path.exists(p): os.remove(p)
+    rc = job.run([sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'relink.py'), name + '.BIN', '--disc', disc,
+                  '--out', out], cwd=app_paths.REPO, env={'SCENES_OUT': build, 'SCENES_PACK': '1', 'HYBRID_EXTRA_CFLAGS': flags})
+    return not rc and os.path.isfile(out) and os.path.isfile(out + '.map')
+
+
 def build_scene_switches(job, switches, work, discs):
     """rebuilds the scene files of DISCS whose C tests a switch that is on (tools/decomp/scenes.py build, packed, the
     switches as -DOPT_<NAME>=1), reusing the ones built before with the same choices; returns {disc: folder of the
-    rebuilt X1*.BIN (+ .txt)}, {disc: [names]}. A file with a function that stays original stops the build."""
+    rebuilt X1*.BIN (+ .txt; a relinked one + .map)}, {disc: [names]}. A file whose packed build keeps functions
+    original is relinked (relink.py from the same build, every function C, laid out from the file's start: 26 Nov 2026,
+    S3 X1HNEND2, whose 0x0605E32C (1,556 bytes of C for a 1,548-byte slot) the packing keeps original with every switch
+    off too); one that can't be relinked stops the build."""
     found = switch_scenes(switches, discs)
     folders, names = {}, {}
     cache_root = _work('builder', 'scene_cache')
@@ -293,21 +309,27 @@ def build_scene_switches(job, switches, work, discs):
                          + [n + '.BIN' for n in miss], cwd=app_paths.REPO,
                          env={'SCENES_OUT': out, 'SCENES_PACK': '1', 'HYBRID_EXTRA_CFLAGS': flags}, on_line=seen.append)
             if rc: raise Failed(wording.t('msg.build.rebuilding_the_scene_files_stopped_with'))
-            held = [ln.split()[0][:-4] for ln in seen if re.match(r'\s+X1\S+\.BIN \S+ C \d+ slot \d+', ln)]
+            lines = [ln for ln in seen if re.match(r'\s+X1\S+\.BIN \S+ C \d+ slot \d+', ln)]
+            held = sorted({ln.split()[0][:-4] for ln in lines})
             done = [m for m in (re.match(r'(\d+) files built, (\d+) functions in C, \d+ moved within their file, (\d+) kept original', ln)
                                 for ln in seen) if m]
-            if held or not done or int(done[-1].group(3)):
-                bad = sorted(set(held)) or miss
+            # (26 Nov 2026) a file the packing keeps functions of original: relinked from the same build (its source,
+            # report and switches), as the switch-off images take such files (decomp_image.py, O17)
+            relinked = {n for n in held if relink_scene(job, disc, n, out, flags)}
+            if not done or set(held) - relinked or int(done[-1].group(3)) > len(lines):
+                bad = sorted(set(held) - relinked) or miss
                 opts = sorted({o for n in bad for o in files.get(n, [])})
                 raise Failed(wording.t('msg.build.the_scene_files_files_can_t' if len(bad) != 1 else 'msg.build.the_scene_file_files_can_t_one', files=", ".join(bad), switches=", ".join(opts)))
             for n in miss:
                 if not os.path.isfile(os.path.join(out, n + '.BIN')): raise Failed(wording.t('msg.build.the_scene_file_n_wasn_t', n=n))
                 kd = os.path.join(cache_root, disc, keys[n])
+                if os.path.isdir(kd): shutil.rmtree(kd)
                 os.makedirs(kd, exist_ok=True)
-                for ext in ('.BIN', '.BIN.txt'):
-                    if os.path.isfile(os.path.join(out, n + ext)): shutil.copy2(os.path.join(out, n + ext), os.path.join(kd, n + ext))
+                src = os.path.join(out, 'relink') if n in relinked else out
+                for ext in ('.BIN', '.BIN.map') if n in relinked else ('.BIN', '.BIN.txt'):
+                    if os.path.isfile(os.path.join(src, n + ext)): shutil.copy2(os.path.join(src, n + ext), os.path.join(kd, n + ext))
         for n in files:
-            for ext in ('.BIN', '.BIN.txt'):
+            for ext in ('.BIN', '.BIN.txt', '.BIN.map'):
                 src = os.path.join(cache_root, disc, keys[n], n + ext)
                 if os.path.isfile(src): shutil.copy2(src, os.path.join(dst, n + ext))
         folders[disc], names[disc] = dst, sorted(files)

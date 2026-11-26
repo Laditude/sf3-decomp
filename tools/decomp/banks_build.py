@@ -4,7 +4,8 @@ private copy and outputs it leaves alone.
 
     python -I tools/decomp/banks_build.py ref WHAT      the reference build from HEAD (a frozen copy)
     python -I tools/decomp/banks_build.py copy          the new copy refreshed from the repository's decomp/
-    python -I tools/decomp/banks_build.py new WHAT [--opt]   the same build from the new copy
+    python -I tools/decomp/banks_build.py new WHAT [--opt] [--files A,B]   the same build from the new copy (--files,
+                                                        26 Nov 2026: only those scene files, into <WHAT>_files)
     python -I tools/decomp/banks_build.py compare WHAT  ref against new (option off), byte for byte
       WHAT: modules (the packed build of the 35 modules, build_modules.py --pack --pack-keep) or S3, S1, S2, PD (the
       packed scene build, scenes.py build, SCENES_PACK=1)
@@ -598,7 +599,10 @@ def fresh_new():
         shutil.copy2(main_map, os.path.join(dst, 'include', 'banks_map.h'))
 
 
-def build(copy, what, out, opt=False):
+def build(copy, what, out, opt=False, files=None):
+    """WHAT's build into OUT (modules, or a disc's scene files). FILES (26 Nov 2026, `new <disc> --files`, fitcheck's
+    scene check): only those scene files (NAME.BIN), each relinked as the whole disc's would be; the folder is not
+    stamped (it is no complete build)"""
     clear_stamp(out)
     if opt and os.path.exists(os.path.join(copy, 'decomp', 'include', 'banks_map.h')): sync_map(copy)
     extra = {'SCENES_CACHE': CACHE}
@@ -627,20 +631,29 @@ def build(copy, what, out, opt=False):
         return rc
     extra.update(SCENES_OUT=out, SCENES_PACK='1')
     cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'scenes.py'), 'build'] + \
-          ([] if what == 'S3' else ['--disc', what])
+          ([] if what == 'S3' else ['--disc', what]) + list(files or [])
     rc = run(cmd, os.path.join(out, 'build.log'), extra)
-    if opt and what != 'S3':                         # and the relinked files (relink.py --all), as the images take
+    if opt and what != 'S3' and files:               # the given files relinked one by one (a failure as --all's: listed
+        for f in files:                              # in its log, the packed build stays)
+            run([sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), f, '--disc', what],
+                os.path.join(out, 'relink_' + f + '.log'), extra)
+    elif opt and what != 'S3':                       # and the relinked files (relink.py --all), as the images take
         cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), '--all', '--disc', what]
         rc = run(cmd, os.path.join(out, 'relink.log'), extra) or rc
     if what == 'S3' and not rc:                      # (24 Nov 2026, O17) S3's files whose packed build keeps functions
-        kept = [os.path.basename(t)[:-4] for t in glob.glob(os.path.join(out, 'X1*.BIN.txt'))   # original: relinked
-                if 'kept original (no place)' in open(t, encoding='utf-8', errors='replace').read()]   # (s3_scene())
-        for n in sorted(kept):
+        for n in kept_files(out):                    # original: relinked (s3_scene())
             cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), n, '--out',
                    os.path.join(out, 'relink', n)]
             if run(cmd, os.path.join(out, 'relink_' + n + '.log'), extra): print(f'{n}: kept functions original, not relinked')
-    if opt and not rc: stamp(out)
+    if opt and not rc and not files: stamp(out)
     return rc
+
+
+def kept_files(out):
+    """the X1 files (NAME.BIN) of the packed scene build in OUT whose report says a function stays the original's code
+    ("kept original (no place)")"""
+    return sorted(os.path.basename(t)[:-4] for t in glob.glob(os.path.join(out, 'X1*.BIN.txt'))
+                  if 'kept original (no place)' in open(t, encoding='utf-8', errors='replace').read())
 
 
 def s3_scene(n):
@@ -2519,8 +2532,17 @@ def all_s3_scenes(rep):
         sys.exit(f'S3\'s scene files with the switches did not build: {log}')
     text = open(log, encoding='utf-8', errors='replace').read()
     done = re.findall(r'^(\d+) files built, \d+ functions in C, \d+ moved within their file, (\d+) kept original', text, re.M)
-    if not done or int(done[-1][1]): sys.exit(f'S3\'s scene files with the switches keep original code (no room): {log}')
+    if not done: sys.exit(f'S3\'s scene files with the switches did not build: {log}')
+    # (26 Nov 2026) a file the packing keeps functions of original (S3 X1HNEND2's 0x0605E32C, with every switch off too):
+    # relinked from the same build, as `new S3` and the switch-off images take such files (O17); one that can't be stops
     got = {n + '.BIN': os.path.join(out, n + '.BIN') for n in names}
+    for f in kept_files(out):
+        r = os.path.join(out, 'relink', f)
+        if run([sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'relink.py'), f, '--out', r],
+               os.path.join(out, 'relink_' + f + '.log'), {'SCENES_OUT': out, 'SCENES_PACK': '1', 'SCENES_CACHE': CACHE,
+                                                           'HYBRID_EXTRA_CFLAGS': flags}) or not os.path.isfile(r):
+            sys.exit(f'S3\'s scene file {f} with the switches keeps original code (no room) and was not relinked: {out}')
+        got[f] = r
     lack = [n for n, p in got.items() if not os.path.isfile(p)]
     if lack: sys.exit(f'S3\'s scene files not built: {lack} ({log})')
     rep.append(f'S3 scene files with the switches: {", ".join(names)} ({", ".join(sorted({o for o in sw for n in names if n in (idx.get(o) or {}).get("scenes", {}).get("S3", [])}))}; '
@@ -2737,6 +2759,8 @@ def main():
     ap.add_argument('step', choices=['ref', 'copy', 'new', 'compare', 'layer', 'relink', 'banks', 'image'] + sorted(DIR_1ST))
     ap.add_argument('what', nargs='?')
     ap.add_argument('--opt', action='store_true', help='new: with OPT_SCENARIO_BANKS (and the layer\'s map)')
+    ap.add_argument('--files', help='new S3|S1|S2|PD: only these scene files (NAME[,NAME]), each relinked as the whole '
+                    'disc\'s would be, into <WHAT>_files beside the disc\'s folder (fitcheck: the files a switch changes)')
     ap.add_argument('--name', help='image: the folder under Work/banks/images (default s1)')
     ap.add_argument('--out', help='image (S1, S2): the image\'s files PREFIX.cue, PREFIX (Track N).bin in place of '
                     '<images>/<name>/SF3 Complete <S> (the builder\'s output); image.txt stays in <images>/<name>')
@@ -2781,6 +2805,12 @@ def main():
         fresh_new(); return
     if a.step == 'new':
         if not os.path.exists(os.path.join(NEW, 'decomp')): sys.exit('no new copy: run the copy step first')
+        if a.files:                                 # (26 Nov 2026) only these scene files, into <WHAT>_files (emptied first)
+            if a.what == 'modules': sys.exit('--files: scene files only (WHAT S3, S1, S2, PD)')
+            files = [f.strip().upper() + ('' if f.strip().upper().endswith('.BIN') else '.BIN') for f in a.files.split(',') if f.strip()]
+            out = os.path.join(BANKS, OPT_OUT if a.opt else NEWOUT, a.what + '_files')
+            if os.path.isdir(out): shutil.rmtree(out)
+            sys.exit(build(NEW, a.what, out, a.opt, files))
         sys.exit(build(NEW, a.what, os.path.join(BANKS, OPT_OUT if a.opt else NEWOUT, a.what), a.opt))
     if a.step == 'compare':
         sys.exit(compare(a.what))

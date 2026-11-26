@@ -17,7 +17,8 @@ emu/scene_lockstep.py --preload run on a --test image with SCENES_OUT=<build>/re
 "N states, 0 with different logic" (9 Nov 2026: not the lockstep that installs the file into a state saved with it
 loaded: its verdict let runs that stopped pass as slower, and S2's states were saved inside the files).
 --scenes DIR (13 Nov 2026, the builder's options builds): scene files rebuilt with options on (X1*.BIN, packed
-hybrids with their reports); a file there replaces the project's relinked or packed one, the others stay as above.
+hybrids with their reports, or (26 Nov 2026) relinked ones with their .map where the packed build kept functions
+original); a file there replaces the project's relinked or packed one, the others stay as above.
 --test: every relinked file, tested or not, the others packed, and no engine module replaced (a difference is the
 scene files'): the image emu/scene_lockstep.py --preload tests relinked files on.
 --add NAME=PATH (16 Nov 2026, the builder's specials block _SPBK.BIN): a file added after the disc's own (file 1186 on
@@ -102,7 +103,9 @@ def stage(relinked=True, original=(), every=False, img=None):
         if n in original: continue
         r = relink_passed(n) if relinked and not every else None
         if every and os.path.exists(os.path.join(SCENES, 'relink', n)): r = os.path.join(SCENES, 'relink', n)
-        if OVERLAY and os.path.exists(os.path.join(OVERLAY, n)): r, src = None, os.path.join(OVERLAY, n)
+        if OVERLAY and os.path.exists(os.path.join(OVERLAY, n)):     # (26 Nov 2026: a relinked one carries its .map,
+            src = os.path.join(OVERLAY, n)                            # recipes.relink_scene)
+            r = src if os.path.exists(src + '.map') else None
         else: src = r or os.path.join(SCENES, n)
         if not os.path.exists(src): sys.exit(f'{n}: no build')
         if not r and relinked and not every and src == os.path.join(SCENES, n) and kept_original(src):    # (24 Nov 2026, O17) a packed build keeping functions original:

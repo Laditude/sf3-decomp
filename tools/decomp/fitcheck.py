@@ -10,7 +10,12 @@ For each target (S1 S2 and ALL, the all-in-one; the PD Standalone's engine has n
 with room for what follows its code: BANK_ITEM_TEXT_AT's hole in X003, X007's and X013's room, X002's rows ...). One line a
 module that is over: unit, bytes over, the limit address; then the tightest modules' spare bytes (always X003's). Exit
 code 1 when a module doesn't fit. The builds are the image build's own (the builder's analysis cache, SF3_BUILD_JOBS
-workers), in DIR/<target>/ (default Work/tmp/fitcheck); the S3 scene files, the banks step and the image are not part of it.
+workers), in DIR/<target>/ (default Work/tmp/fitcheck); the banks step and the image are not part of it.
+Scene files (26 Nov 2026, wide352p1b): with --with / --enable, the scene files whose C tests one of the switches the run
+adds (option_index; S1 / S2: the target's disc's, ALL: S1's, S2's and S3's) are built as the image builds them
+(banks_build.py `new <disc> --opt --files`: packed, then relinked) and get a line each: FIT when the packed build keeps
+every function in C or the file was relinked (the image takes the relink), else DOES NOT FIT. The plain run builds no
+scene file (the defaults' scene files are the images' own concern); a --with run costs about a minute more a target.
   --off    also the target's relink with no switch on (the scenario layer's own changes only)
   --ident  also the switches-off packed modules' hashes against the nightly's ident baseline (Work/nightly/baseline/ident.json):
            a parity break shows now, not the next night
@@ -69,7 +74,11 @@ def over_line(unit, why):
 
 def check_one(target, a, out, results):
     template, scen = TEMPLATES[target]
-    names = [('on', sorted(set(plan_switches(template, a.enable)) | set(a.with_)))] + ([('off', [])] if a.off else [])
+    on = set(plan_switches(template, a.enable))
+    names = [('on', sorted(on | set(a.with_)))] + ([('off', [])] if a.off else [])
+    # the switches this run adds to the template's defaults (--with, and what --enable's items turn on): the scene files
+    # whose C tests one are built too (scene_check)
+    given = sorted(set(a.with_) | ((on - set(plan_switches(template))) if a.enable else set()))
     base = os.path.join(out, target)
     os.makedirs(base, exist_ok=True)
     for mode, sw in names:
@@ -97,8 +106,74 @@ def check_one(target, a, out, results):
                 ident(os.path.join(banks, 'new', 'modules'), results, target)
         secs = time.time() - t0
         rep = report(target, mode, banks, log, bad, secs)
+        if mode == 'on' and given and (bad is None or not bad.startswith(('copy', 'layer'))):
+            t1 = time.time()
+            ok, lines = scene_check(target, sw, given, banks, env, eall, os.path.join(d, 'scenes_log.txt'))
+            if lines:
+                rep = (rep[0] and ok, rep[1][:-1] + lines + [f'{secs / 60:.1f} min, the scene files {(time.time() - t1) / 60:.1f} min'])
         with lock:
             results.append((target + ('' if mode == 'on' else ' (switches off)'), rep))
+
+
+# the discs whose scene files a target's image rebuilds with the switches: S1 / S2 their own (banks_build.py `new S1|S2
+# --opt`, then relinked), the all-in-one also S3's that test a switch (banks_build.all_s3_scenes). The PD Standalone is
+# no target (its X1 files: `new PD --opt`, not covered)
+SCENE_DISCS = {'S1': ('S1',), 'S2': ('S2',), 'ALL': ('S1', 'S2', 'S3')}
+
+
+def scene_files(target, given):
+    """{disc: [NAME.BIN]} of the target's scene files whose C tests one of GIVEN (the switches --with / --enable add)"""
+    import option_index
+    idx, out = option_index.index(), {}
+    for o in given:
+        for disc, names in ((idx.get(o.split('=')[0]) or {}).get('scenes') or {}).items():
+            if disc in SCENE_DISCS[target]:
+                out.setdefault(disc, set()).update(n + '.BIN' for n in names)
+    return {k: sorted(v) for k, v in sorted(out.items())}
+
+
+def scene_check(target, sw, given, banks, env, eall, log):
+    """(26 Nov 2026, wide352p1b) the scene files whose C tests a switch --with / --enable adds, built as the target's
+    image builds them (banks_build.py `new <disc> --opt --files`: packed with the run's flags, then relinked: S1 / S2
+    each file, S3 the files the packing keeps functions of original, as all_s3_scenes): (ok, lines), one line a file.
+    A file fits when its packed build keeps every function in C, or its relink was made (the image then takes that).
+    Scene files no given switch changes are not built (the plain fitcheck builds none)"""
+    files = scene_files(target, given)
+    if not files: return True, [f'scene files: none of {TEMPLATES[target][1] if target != "ALL" else "S1, S2, S3"} tests {", ".join(given)}']
+    open(log, 'wb').close()
+    tool = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'banks_build.py')]
+    ok, lines = True, []
+    for disc, names in files.items():
+        scen = TEMPLATES[target][1] if disc == 'S3' else disc
+        run(tool + ['new', disc, '--opt', '--files', ','.join(names), '--scenario', scen, '--switches', ','.join(sw)],
+            eall if target == 'ALL' else env, log)
+        out = os.path.join(banks, 'new_opt', disc + '_files')
+        for n in names:
+            ln, fit = scene_line(disc, n, out)
+            ok &= fit
+            lines.append(ln)
+    return ok, lines
+
+
+def scene_line(disc, name, out):
+    """(the report line of scene file NAME of DISC built into OUT, fits)"""
+    p, r = os.path.join(out, name), os.path.join(out, 'relink', name)
+    if not os.path.isfile(p):
+        return f'scene {disc} {name[:-4]}: NOT BUILT (see {os.path.join(out, "build.log")})', False
+    rep = open(p + '.txt', encoding='utf-8', errors='replace').read() if os.path.isfile(p + '.txt') else ''
+    head = rep.split('\n', 1)[0]
+    free = re.search(r'(\d+) bytes of the slots free \(the largest part (\d+)\)', head)
+    kept = re.findall(r'^([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+\S+\s+-> kept original', rep, re.M)
+    packed = (f'packed: {len(kept)} kept original (' + ', '.join(f'{a} {c} bytes of C for {s}' for a, s, c in kept) + ')'
+              if kept else f'packed: all C, {free.group(1)} bytes of the slots free (largest part {free.group(2)})' if free else 'packed')
+    if os.path.isfile(r):
+        m = open(r + '.map', encoding='utf-8', errors='replace').read() if os.path.isfile(r + '.map') else ''
+        g = re.search(r'^grown: (\d+) bytes', m, re.M)
+        rel = f'relinked, grown {g.group(1)} bytes past its end' if g else 'relinked within its region'
+        return f'scene {disc} {name[:-4]}: FIT ({packed}; {rel})', True
+    if not kept:
+        return f'scene {disc} {name[:-4]}: FIT ({packed})', True
+    return f'scene {disc} {name[:-4]}: DOES NOT FIT ({packed}; not relinked: see {out})', False
 
 
 def ident(modules, results, target):
