@@ -991,3 +991,26 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   frame of every call, which the captures don't give. Where a declaration is short AND the callee has no C (1ST's
   library), funcdiff takes the declaration's count (effect_test's `--nargs`), so a short one there hides the register:
   the static check counts what the callee's code reads instead.
+
+## 26 Nov 2026, widescreen 352 phase 1b: scene files a switch changes, relinked; fitcheck builds them (branch widescreen-352-p1b)
+
+- **The image builds' "X1HNEND2 can't be rebuilt with WIDESCREEN_352=1" was not the 352 change.** S3 X1HNEND2's packed
+  build keeps `f_0605E32C` original with every switch off too (1,556 bytes of C for a 1,548-byte slot, the largest free
+  part 320 of 1,976 free bytes); the switch-off images relink such files (decomp_image.py, O17), but the two paths that
+  rebuild S3 scene files with switches (the builder's `recipes.build_scene_switches`, the all-in-one's
+  `banks_build.all_s3_scenes`) stopped on any kept function. X1HNEND2 is the first file with kept code that a switch
+  touches. The 352 change itself fits: `f_0605E174` 420 -> 424 bytes of its 440-byte slot; X1DAIDAI `f_0605E06C`,
+  S2 X1HNEND `f_0605E06C`, PD X1ILLUST `f_0605E9E0` the same size at 0, 1, 2 and 2 + 3D + 2D (the new literal shares
+  the pool's alignment padding). So no C change.
+- **Fix: relink what the packing keeps** (`recipes.relink_scene`, `all_s3_scenes`): `relink.py NAME --out` from the same
+  packed build (its source, report and HYBRID_EXTRA_CFLAGS); the relinked file and its .map go in the scene cache and
+  the overlay folder (decomp_image.py counts an overlay file with a .map as relinked and accepts it grown); only a file
+  that doesn't relink stops the build. X1HNEND2 relinked at 352: all 73 functions C, inside its region, no growth; the
+  switch-off relink equals Work/decomp_build/S3/scenes/relink/X1HNEND2.BIN (pre-load lockstep passed, row 47).
+- **fitcheck's scene step** (`scene_check`): with `--with` / `--enable`, the scene files whose C tests a switch the run
+  adds (option_index; S1 / S2 their disc's, ALL also S2's and S3's) are built by `banks_build.py new <disc> --opt
+  --files A,B` (new: only those files, into `new_opt/<disc>_files`, emptied first, not stamped; S1 / S2 each file
+  relinked, S3 the kept ones, as the images do), one line a file: FIT when the packed build keeps every function in C or
+  the relink was made. The plain run builds none (no cost); the scene step costs about 0.7 minutes for ALL (three
+  files) on the builder's warm analysis cache. The PD Standalone is no fitcheck target, so PD's X1ILLUST is checked by
+  hand (Work/tmp/wide352p1/test/scene_fit.sh).
