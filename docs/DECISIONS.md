@@ -406,6 +406,8 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
     (S3's X8PC733.) "The Wolf Baron and Mega Loader appear to be the same except for the area of the sceen certain parts have
     been rendered." (treated as the same: S3's.) Note for the build: S1's monsters keep their attack animations in X8AN files
     and some bone counts differ (Mercenary 20 vs 19), so a model swap takes S3's animations with it.
+  - Later the same day: "The rest of the models look identical to me, use S3. Hermit Crab s3." (models sheet 01's Assassin,
+    Hydra, Wyvern, Harpy, Succubus, Sniper: S3's; the Hermit Crab's S2 sprite sets: S3's.)
   - Widescreen: "The Widescreen, B is acceptable but if C can be done this would be ideal." So: C (3D wider, 2D drawn narrower)
     if feasible, B (2D stretched) as the fallback.
 - **26 Nov 2026, round 38** (verbatim in `answers_38.md`):
