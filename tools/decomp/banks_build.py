@@ -2095,8 +2095,7 @@ def image_pd(a):
         recs.append((i, n, f'our build (placeholder; S3-only name)' if i in holes else src.get(n) or 'the PD disc'))
     kinds = collections.Counter(s.split(' (')[0] for i, n, s in recs)
     rep.append('provenance (every record; no S3 file read, no S3 byte): ' + ', '.join(f'{k} {v}' for k, v in sorted(kinds.items())))
-    fr = image_files(out_dir, {**replace, **add}, built)
-    rep.append(f'{IMAGE_FILES}: {len(fr["files"])} built files, {len(fr["stages"])} stages')
+    rep.append(image_files_line(out_dir, {**replace, **add}, built))
     rep += [f'  {i} {n}: {s}' for i, n, s in recs]
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(r for r in rep if not r.startswith('  ')))
@@ -2355,6 +2354,15 @@ def image_files(out_dir, files, built=None, scenario=None):
     return rec
 
 
+def image_files_line(*args):
+    """image_files, its line for image.txt; a failure there is said, not fatal (the image is written already)"""
+    try:
+        fr = image_files(*args)
+        return f'{IMAGE_FILES}: {len(fr["files"])} built files, {len(fr["stages"])} stages'
+    except Exception as e:
+        return f'{IMAGE_FILES}: NOT WRITTEN ({type(e).__name__}: {e})'
+
+
 def image(a):
     if 'standalone' in SC: return image_pd(a)
     if ALL: return image_all(a)
@@ -2488,8 +2496,7 @@ def image(a):
         space_share.run(tmp, only=('voice',), log=lambda t: (print(t), rep.append('space: ' + t) if not t.startswith('  ') else None))
         after = os.path.getsize(tmp + ' (Track 1).bin') // 2352
         rep.append(f'space step (the voice file): Track 1 {before} -> {after} sectors ({(before - after) * 2048 / 2**20:,.1f} MiB less)')
-    fr = image_files(out_dir, {**replace, **add}, built)
-    rep.append(f'{IMAGE_FILES}: {len(fr["files"])} built files, {len(fr["stages"])} stages')
+    rep.append(image_files_line(out_dir, {**replace, **add}, built))
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
@@ -2819,8 +2826,7 @@ def image_all(a):
     rep.append(f'image: {tmp}.cue')
     # (the build record) the root's files by name, each scenario directory's as <S>/<name>
     files = {**replace, **root_files, **{f'{s}/{n}': p for s in ALL_SCENARIOS for n, p in dirs[s]['files'].items()}}
-    fr = image_files(out_dir, files, {f'{s}/{n}': p for s in ALL_SCENARIOS for n, p in dirs[s]['built'].items()}, 'ALL')
-    rep.append(f'{IMAGE_FILES}: {len(fr["files"])} built files, {len(fr["stages"])} stages')
+    rep.append(image_files_line(out_dir, files, {f'{s}/{n}': p for s in ALL_SCENARIOS for n, p in dirs[s]['built'].items()}, 'ALL'))
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
