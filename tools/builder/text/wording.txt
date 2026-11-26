@@ -253,16 +253,16 @@ item.coloured-friendships.summary	The friendship icon backgrounds change colour 
 item.config-page.description	Pressing L or R in the options menu opens a second page with the settings of the items in this build that can safely change during play: the automatic cursor's speed, enemy movement speed, the colour-blind palette, Walcuray's volume, the Premium Disc's battle tints and where the Friendship Counter shows its points. Each item's setting in the builder is the starting value; the main menu's Options keeps the defaults for new games, and each save keeps its own. An item not in the build is not on the page. It turns on by itself when an item that uses it is on.
 item.config-page.name	Options, second page
 item.config-page.summary	A second page in the options menu (L or R) for the settings that can change during play.
-item.control-domaric.description	Control Domaric when he deploys alongside your force.\n\nOnly the battles where he fights beside you as an ally change (Scenario 2's battles 22-26). If he falls, the battle is still lost, as in the original game.
+item.control-domaric.description	Control Domaric when he deploys alongside your force (Scenario 2's battles 23-26).\n\nYou choose his moves, attacks and spells on his turns. He earns no EXP, doesn't level up and can't trade items with your force, and nothing carries over after the battle. If a mod in your build adds him to your force as a character, he is a full member instead while he fights beside you: EXP, levels and items as anyone in your force.\n\nIf he falls, the battle is still lost, as in the original game.
 item.control-domaric.name	Control Domaric
 item.control-domaric.summary	Control Domaric when he deploys alongside your force.
-item.control-domarics-guards.description	Control Domaric's Guards when they deploy alongside your force.\n\nOnly the battles where they fight beside you as allies change (Scenario 2's battles 22-26, the White Knights). If one falls, the battle goes on.
+item.control-domarics-guards.description	Control Domaric's Guards when they deploy alongside your force (Scenario 2's battles 22-26, the Royal Guards).\n\nYou choose their moves, attacks and spells on their turns. They earn no EXP, don't level up and can't trade items with your force, and nothing carries over after the battle.\n\nIf one falls, the battle goes on.
 item.control-domarics-guards.name	Control Domaric's Guards
 item.control-domarics-guards.summary	Control Domaric's Guards when they deploy alongside your force.
-item.control-melinda.description	Control Melinda when she deploys alongside your force.\n\nOnly the battles where she fights beside you as an ally change (Scenario 3's battle 9). If she falls, your force still has to withdraw, as in the original game.
+item.control-melinda.description	Control Melinda when she deploys alongside your force (Scenario 3's battles 9-13).\n\nYou choose her moves, attacks and spells on her turns. She earns no EXP, doesn't level up and can't trade items with your force, and nothing carries over after the battle. If a mod in your build adds her to your force as a character, she is a full member instead while she fights beside you: EXP, levels and items as anyone in your force.\n\nIf she falls, your force still has to withdraw, as in the original game.
 item.control-melinda.name	Control Melinda
 item.control-melinda.summary	Control Melinda when she deploys alongside your force.
-item.control-rogan.description	Control Rogan when he deploys alongside your force.\n\nOnly the battles where he fights beside you as an ally change (Scenario 2's battles 22-26, beside Domaric's guards). If he falls, the battle goes on.
+item.control-rogan.description	Control Rogan when he deploys alongside your force (Scenario 2's battles 23-26, beside Domaric and his guards).\n\nYou choose his moves, attacks and spells on his turns. He earns no EXP, doesn't level up and can't trade items with your force, and nothing carries over after the battle. If a mod in your build adds him to your force as a character, he is a full member instead while he fights beside you: EXP, levels and items as anyone in your force.\n\nIf he falls, the battle goes on.
 item.control-rogan.name	Control Rogan
 item.control-rogan.summary	Control Rogan when he deploys alongside your force.
 item.debug-menu.changes	Opens the debug menu with the options button\nScn, Flg, Prm, Itm, Sav, Lod, Snd, 12P, Cfg
@@ -593,6 +593,17 @@ item.hq-weapon-shop.summary	Adds a weapon kiosk to the HQ.
 item.item-randomizer.description	Randomizes items within various pools and tiers.
 item.item-randomizer.name	Item Randomizer
 item.item-randomizer.summary	Randomizes items within various pools and tiers.
+item.items-retain-value.description	Choose how much of an item's price you lose when you sell it to a shop: 25 % as in the original game (you get 3/4 of the price back), down to 0 % (you get the full price back), in 5 % steps.\n\nEvery sale follows the setting: selling from the shop's menu, the old piece a shop offers to buy when a new one goes on, and the price shown in the sell list. Buying prices, the deals and the rare items offered on leaving are unchanged. Scenario 1's and 2's shops work the same way.
+item.items-retain-value.name	Items retain value
+item.items-retain-value.setting.loss.choice.0	0 % (full price back)
+item.items-retain-value.setting.loss.choice.10	10 %
+item.items-retain-value.setting.loss.choice.15	15 %
+item.items-retain-value.setting.loss.choice.20	20 %
+item.items-retain-value.setting.loss.choice.25	25 % (original)
+item.items-retain-value.setting.loss.choice.5	5 %
+item.items-retain-value.setting.loss.help	The part of the price a shop keeps when it buys an item from you. 25 % is the original game.
+item.items-retain-value.setting.loss.label	Value lost when selling
+item.items-retain-value.summary	Items sell for more of their purchase price.
 item.jane-pd-data.changes	Jane's support type (3)\nJane's element row (75)\nJane's Premium Disc sprites and models
 item.jane-pd-data.description	Jane's Premium Disc data comes with her into the build: her support type 3, her element row (75), and her Premium Disc sprites and models. These are packaged with the builder.\n\nOn by default wherever Jane is in the build.
 item.jane-pd-data.name	Jane: Premium Disc data
@@ -924,8 +935,6 @@ item.tp-haggle-75-chance.setting.chance.choice.75	75 %
 item.tp-haggle-75-chance.setting.chance.help	The chance, each time you leave a shop, that it offers the town's next rare item. The original is 2 in 16 (12.5 %).
 item.tp-haggle-75-chance.setting.chance.label	Offer chance
 item.tp-haggle-75-chance.summary	Change how often a shop offers its next rare item when you leave.
-item.tp-haggle-items-become-deals.name	Haggled items become deals
-item.tp-haggle-items-become-deals.summary	Items you win by haggling show up among the shop's deals.
 item.tp-kahn-control-in-graveyard.description	You control Kahn during battle 11, the one battle where he fights as a guest.\n\nHe keeps the EXP, levels, weapon skill and friendship he earns there, and can use, give and receive items like any member of your force. If he falls, the battle goes on.\n\nIn the translation patcher this is "Kahn Control in Graveyard": You control Kahn yourself in Scenario 1's graveyard battle.
 item.tp-kahn-control-in-graveyard.name	Control Kahn
 item.tp-kahn-control-in-graveyard.summary	You control Kahn in battle 11.
@@ -1354,6 +1363,7 @@ msg.plan.emulator_only	Emulator only
 msg.plan.emulator_only_because_because	Emulator only, because: {because}.
 msg.plan.emulator_only_item	{name}: {text}.
 msg.plan.fits_blocks_of_510_blocks	fits, {blocks} of 510 blocks
+msg.plan.guest_character_clash	{name}: {mods} each add this guest as a character of their own. Choose one of them.
 msg.plan.internal_memory_saves	internal memory saves
 msg.plan.it_changes_discs_which_name_doesn	It changes {discs}, which {name} doesn't include.
 msg.plan.it_joins_more_than_one_campaign	It joins more than one campaign, and {name} has one.

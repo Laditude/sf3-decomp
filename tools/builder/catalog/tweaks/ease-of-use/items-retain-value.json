@@ -1,0 +1,60 @@
+{
+  "format": 2,
+  "id": "items-retain-value",
+  "kind": "mod",
+  "status": "available",
+  "order": 50,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "SELL_RETURN"
+  },
+  "settings": [
+    {
+      "id": "loss",
+      "type": "choice",
+      "default": "25",
+      "choices": [
+        {
+          "value": "0"
+        },
+        {
+          "value": "5"
+        },
+        {
+          "value": "10"
+        },
+        {
+          "value": "15"
+        },
+        {
+          "value": "20"
+        },
+        {
+          "value": "25"
+        }
+      ]
+    }
+  ],
+  "setting_switches": {
+    "loss": {
+      "switch": "SELL_RETURN",
+      "values": {
+        "0": 100,
+        "5": 95,
+        "10": 90,
+        "15": 85,
+        "20": 80,
+        "25": 0
+      }
+    }
+  },
+  "x-type": "Shops",
+  "x-decided": "23 Nov 2026 (the user, mods sheet): \"Items sell closer to their purchase price, per the setting selected - default is 25, as with the standard game.\" 26 Nov 2026 (round 37, \"A)\"): \"the setting is the part of the price you lose when selling: 25 % as the original (3/4 back), down to 0 % (the full price back), in 5 % steps; buying prices unchanged.\"",
+  "x-built": "26 Nov 2026 (qol-shop): valued engine switch SELL_RETURN (decomp/include/options.h): the % of the price (item row +0) a sale pays, the setting 0-20 % lost giving 100-80; 25 (the original, the default) is no switch, the build unchanged. X023: x023_sell (0x060795A4, the offer +15 / +18 and the gold), x023_sell_old (0x06079ED4, the old piece offered back, +41) and x023_item_info (0x0607BC80, the price in the sell mode), rounded down as the original. Nothing else pays for an item: X027's copy of the item window is never called in the sell mode, the depot (X026) doesn't buy, S1's and S2's shops run S3's X023. Buying, the deals and the rare offer stay full price. It replaces the example player mod (Work/builder/mods/cheaper-shops, which scaled the buying prices) as this item."
+}

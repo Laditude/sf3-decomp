@@ -256,6 +256,22 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
 ### Sides and control (code)
 - Player-controlled: side 0 or 7, not AI-flagged, no status effect (X007 0x0605A792). Side-0
   monsters are AI allies. Side 3 is never a target (staged actors).
+- (code, 26 Nov 2026, qol-shop) **The guests the original moves itself**, by the battle data (Work/data/*/battle_units.csv):
+  S2's battles 22-26 (X1BTL222-226) field side-6 AI allies - Domaric (S2 monster 0x59 in 223/224, 0x73 in 225/226),
+  Rogan (0xB2, 0xB9) and five Royal Guards (0x0B, 0x83; 222 only on its second front, table 4, slot flag 0x02: never leave
+  their cells) - with the AI flag +0x96 clear (only side-0 slots set it, X012 x012_deploy_monsters); S3's battles 9-13
+  (X1BTL309-313) field Melinda (S3 monster 0x76) as a side-0 ally with the AI flag. Each of those battles' scenes ends
+  battle on a guest's fall: 223 returns 2 when unit 0x93 (its Domaric) falls, 309 returns 62 (withdraw) when Melinda
+  falls, and 310-313 have withdraw (62) endings of their own (not traced). The monster unit numbers differ per battle (Domaric 0x93 in 223, 0x95 in 224, 0x9B in 225, 0x99 in 226), so
+  a rule keyed by unit number would not carry; side + monster id does. A monster unit never earns EXP or weapon EXP
+  (X013 x013_is_character: ids 0-59), x007_player_turn refuses Give and Equip to ids above 59 (sound 0x202) unless the
+  debug flag 0x12E is set, and X012 x012_list_adjacent (Give's receivers) lists ids up to 127 only, so a monster under
+  the player's control (the debug flag, or the control Tweaks OPT_CONTROL_*) can't trade with the force. A character
+  deployed from a side-0 guest slot (code 0x5B) gets the AI flag too: S2's battle 223 clears it for its guest Zero
+  (character 0x1B) in the battle-start hook and puts him in force 2 for the battle (nibble 0x6C), the engine's own
+  temporary full member; OPT_GUEST_CHAR_* does that for a character a mod adds for a guest. The user's real S2 saves
+  hold battles saved mid-way in 223-226 (Work/saves ExternalBackupRAM-Sc2-Ch5/Ch6.bin, flag 0x109; save +0x1C scene,
+  +0x24 battle id, +0xC98 the 34 monster records).
 - Who attacks whom comes from the per-side masks (X012 0x06074920): two AI armies fighting each
   other needs data only. Examples: S2 battle 218 (Basanda's side 1 vs the Rainblood pieces, side 4);
   S2 222–226 (Domaric's White Knights, side 6, allied with the player).
@@ -3566,6 +3582,11 @@ panel (X026's copy of it is X023's, with other places on screen).
 - **Prices** (item row +0, u16): buying the price; selling 3/4 of it (rounded down, unsigned); repair a quarter; the
   old piece taken off for a new one 3/4 (signed); the deals and the rare offer the full price. Gold stays within
   0-999,999 (0x06078DE8, the coin sound 0x276).
+  (code, 26 Nov 2026, qol-shop) The selling price is worked out in three places only, all X023: x023_sell (0x060795A4,
+  the offer +15 / +18 and the gold), x023_sell_old (0x06079ED4, +41) and x023_item_info (0x0607BC80, the item window's
+  price in the sell mode, mode 1). X027 (the blacksmith) has a copy of the item window with the same mode-1 branch, but
+  its callers pass modes 0 and 4 only; the depot (X026) neither buys nor sells; S1's and S2's shops run S3's X023 (their
+  bank builds); no scene computes a price. The Tweak Items retain value (OPT_SELL_RETURN) replaces the 3/4 at the three.
 - **Buying** (0x0607928C, the deals 0x06079B64): rows of 7 icons with price tags (the digits 0x0607CE7C drawn on the
   tag 0x0607CEC0, leading zeros left out); right past the row's end goes to the next row and from the last to the
   first (X026's depot picker stops), left from the first back to the last; then a member (gold checked first). A full

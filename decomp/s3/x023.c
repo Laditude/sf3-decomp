@@ -182,6 +182,8 @@ KEEP(0x0607AF70)
 #define WIN_CLEAR8(w)       x003_export8((w), 0, 0, *(s16 *)((w) + 8), *(s16 *)((w) + 10) + 8)
 #define M_W(m, off)         (*(s32 *)((u8 *)(m) + (off)))
 #define PRICE(item)         (*(u16 *)x002_item(item))
+#define SELL_PAID(p)        ((s32)((u32)(p) * OPT(SELL_RETURN) / 100))   /* OPT_SELL_RETURN: what a sale of price p pays
+                                                                           (rounded down; options.h) */
 
 ORIG(0x060787E4) s32 x023_icon_make(u32 list, u32 *rec, u32 src, s32 bank, s32 z);
 ORIG(0x060788CC) s32 x023_icon_redo(u32 *rec, u32 src, s32 z);
@@ -665,7 +667,8 @@ done:
 }
 
 /* selling: a member, one of the six slots (x023_slot_pick); worn and cursed (+14) or worth nothing (+44) refused;
- * else 3/4 of the price asked (+15, a rare item +18; yes +1, no +2), the item into the deals; +21 the next slot */
+ * else 3/4 of the price asked (OPT_SELL_RETURN: its share; +15, a rare item +18; yes +1, no +2), the item into the deals;
+ * +21 the next slot */
 ORIG(0x060795A4) s32 x023_sell(void)
 {
     s32 m = 0, id, slot, item, price, line;
@@ -702,7 +705,10 @@ ORIG(0x060795A4) s32 x023_sell(void)
                 SAY(44);
             } else {
                 x003_msg_arg_set(item, 2);
-                price = (u32)(PRICE(item) * 3) >> 2;
+                if (OPT(SELL_RETURN))                    /* Items retain value: the setting's share (options.h) */
+                    price = SELL_PAID(PRICE(item));
+                else
+                    price = (u32)(PRICE(item) * 3) >> 2;
                 if (price > 999999) price = 999999;
                 if (price < 0) price = 9;
                 x003_msg_arg_set(price, 5);
@@ -942,8 +948,8 @@ done:
     return 0;
 }
 
-/* the piece taken off for a new one offered back at 3/4 of its price (+41; sold: +16, kept: +42); not items 0x100 and
- * 0x12A, nor one worth nothing */
+/* the piece taken off for a new one offered back at 3/4 of its price (OPT_SELL_RETURN: its share; +41; sold: +16, kept:
+ * +42); not items 0x100 and 0x12A, nor one worth nothing */
 ORIG(0x06079ED4) void x023_sell_old(s32 id, s32 m, s32 slot, s32 item)
 {
     s32 price;
@@ -954,7 +960,10 @@ ORIG(0x06079ED4) void x023_sell_old(s32 id, s32 m, s32 slot, s32 item)
     if (price < 0) price = 9;
     if (!price) return;
     x003_msg_arg_set(item, 2);
-    price = price * 3 / 4;
+    if (OPT(SELL_RETURN))                                /* Items retain value (options.h) */
+        price = SELL_PAID(price);
+    else
+        price = price * 3 / 4;
     x003_msg_arg_set(price, 5);
     if (!x023_question(MSG + 41, 112)) {
         x002_item_remove(id, slot);
@@ -1797,15 +1806,18 @@ ORIG(0x0607BC5C) void x023_item_window(s32 item)
 
 /* the item's window (at x 88 for the shop's modes 0, 3 and 6, else 0xA5): its name (0x51C + item); then by
  * x023_usable: 2 or 3 the labels +10, +11; for 0 in mode 1 +7, 2 +8, 4, 5 and 7 +9; otherwise the price for n (mode 1
- * 3/4 of it, 2 a quarter, 5 and 7 E2A0_VALUE) between the labels +0 and +4, and for equipment (kind 10-99) the range
- * low (0xBC) and, when it differs, high (0xBD) */
+ * 3/4 of it or OPT_SELL_RETURN's share, 2 a quarter, 5 and 7 E2A0_VALUE) between the labels +0 and +4, and for equipment
+ * (kind 10-99) the range low (0xBC) and, when it differs, high (0xBD) */
 ORIG(0x0607BC80) NO_TABLES void x023_item_info(s32 item, s32 n, s32 mode, s32 slot)
 {
     s32 v, x, r, low;
     u8 *row;
 
     if (mode == 1) {
-        v = PRICE(item & 0x1FF) * n * 3 / 4;
+        if (OPT(SELL_RETURN))                            /* Items retain value (options.h) */
+            v = SELL_PAID(PRICE(item & 0x1FF) * n);
+        else
+            v = PRICE(item & 0x1FF) * n * 3 / 4;
         x = 0xA5;
     } else if (mode == 2) {
         v = (s32)(PRICE(item & 0x1FF) * n) / 4;

@@ -57,7 +57,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
           'setting_ranges', 'adds_characters', 'fixed_cast', 'known_issues', 'needs_extensions', 'auto', 'adds', 'needs_linked', 'steps', 'adds_battles', 'adds_specials', 'adds_items',
-          'keeps_fields', 'component_of', 'default_off',
+          'keeps_fields', 'component_of', 'default_off', 'guest_characters',
           'shown_unlinked', 'multi_campaign', 'default', 'standalone_of', 'text_choice'}
 LINKS = SLOTS + ('patch',)      # what a mod's needs_linked can name: a disc, or the translation patch folder
 ADDS = ('items', 'characters', 'specials', 'battles', 'gaidens', 'rounds', 'fields')  # what a mod can say it adds (an Extension's auto rule names one)
@@ -70,6 +70,14 @@ KEEP_FIELDS = {'names': ('SAVE_KEEP_NAMES', 57 * 15), 'specials': ('SAVE_KEEP_SP
                'turns_regen': ('SAVE_KEEP_TURNS_REGEN', 60 * 3), 'resistances': ('SAVE_KEEP_RESISTANCES', 60 * 8),
                'element': ('SAVE_KEEP_ELEMENT', 60 * 1), 'weapon_types': ('SAVE_KEEP_WEAPON_TYPES', 60 * 4),
                'accessory_types': ('SAVE_KEEP_ACCESSORY_TYPES', 60 * 4), 'class_rest': ('SAVE_KEEP_CLASS_REST', 60 * 11)}
+# (26 Nov 2026, the user, round 37: "A), unless the character (Domaric/Melinda/Rogan) has been added by a mod, in which case
+# they're treated as a full party member for their temporary stint") the guests a mod can add as a character of its own, in
+# its manifest's "guest_characters": {guest: the character's engine id}. With the guest's control item on, the build's
+# switch GUEST_CHAR_<GUEST> = id + 1 makes that character a full member while the game deploys it as a computer-controlled
+# guest (decomp/include/options.h). The Royal Guards are no character, so not here
+GUEST_CHARACTERS = {'domaric': ('control-domaric', 'GUEST_CHAR_DOMARIC'), 'rogan': ('control-rogan', 'GUEST_CHAR_ROGAN'),
+                    'melinda': ('control-melinda', 'GUEST_CHAR_MELINDA')}
+GUEST_CHAR_IDS = range(0, 127)  # engine character ids (registry_chars.h: 0-126; 60 the leader alias, 127 the scratch record)
 STORAGE_HEAD = 4                # the storage block's head in the save
 SAVE_UNIFIED_BYTES = 18876      # the unified save without blocks (save_unified.h SU_BLOCKS_AT; 24 Nov 2026: + the place's name)
 CAMPAIGN_BLOCK = 2640           # the campaign block, the all-in-one templates (the Synchronology; battle numbering off)
@@ -451,6 +459,10 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
     if 'keeps_fields' in m and (not is_mod or not isinstance(m['keeps_fields'], list) or not m['keeps_fields']
                                 or any(x not in KEEP_FIELDS for x in m['keeps_fields'])):
         e.append(f'keeps_fields: the list of the left-out save fields the mod changes ({", ".join(KEEP_FIELDS)})')
+    if 'guest_characters' in m and (not is_mod or not isinstance(m['guest_characters'], dict) or not m['guest_characters'] or any(
+            g not in GUEST_CHARACTERS or not isinstance(c, int) or isinstance(c, bool) or c not in GUEST_CHAR_IDS or c == 60
+            for g, c in m['guest_characters'].items())):
+        e.append(f'guest_characters: {{guest: the engine id of the character the mod adds for that guest (0-126, not 60)}}; guests: {", ".join(GUEST_CHARACTERS)}')
     if 'needs_linked' in m and (not is_mod or m['needs_linked'] not in LINKS):
         e.append(f'needs_linked: one of {", ".join(LINKS)} (the mod shows only when that disc or the patch folder is linked)')
     # (20 Nov 2026, the Films section: "invalid if ... the FMV doesn't belong to that disc") shown_unlinked: the mod is
@@ -605,9 +617,29 @@ def off_switches(cat, template, on):
                    and i not in un for o in m['off_switches']})
 
 
+def guest_switches(cat, on):
+    """(26 Nov 2026) GUEST_CHAR_<GUEST>=id+1 for each guest whose control item is ON and that an item ON names in its
+    "guest_characters" (the first such item, in the order given; guest_clashes() reports a second)"""
+    onset, out = set(on), []
+    for g, (ctl, sw) in GUEST_CHARACTERS.items():
+        ids = [cat.items[i]['guest_characters'][g] for i in on if g in (cat.items[i].get('guest_characters') or {})]
+        if ctl in onset and ids: out.append(f'{sw}={ids[0] + 1}')
+    return out
+
+
+def guest_clashes(cat, on):
+    """[(guest, [item names])] for a guest more than one item ON adds as its own character"""
+    out = []
+    for g in GUEST_CHARACTERS:
+        who = [cat.items[i]['name'] for i in on if g in (cat.items[i].get('guest_characters') or {})]
+        if len(who) > 1: out.append((g, who))
+    return out
+
+
 def build_switches(cat, template, on, settings=None):
-    """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs and off_switches()"""
-    return sorted({o for i in on for o in item_switches(cat.items[i], (settings or {}).get(i))} | set(off_switches(cat, template, on)))
+    """the build switches of the items ON (with their SETTINGS) in TEMPLATE: theirs, guest_switches() and off_switches()"""
+    return sorted({o for i in on for o in item_switches(cat.items[i], (settings or {}).get(i))} | set(guest_switches(cat, on))
+                  | set(off_switches(cat, template, on)))
 
 
 def setting_values(m, given, ranges=None):
@@ -1387,6 +1419,9 @@ def plan(cat, sel, env):
                            'tech': f'unified save {sv["value"]} bytes > X032 buffer + 1,024 ({X032_BUFFER})',
                            'text': wording.t('msg.plan.storage_buffer', bytes=format(sv['value'], ','), room=format(X032_BUFFER, ','))})
     opts_on = build_switches(cat, template, on, settings)
+    for g, who in guest_clashes(cat, on):                  # (26 Nov 2026) two mods adding the same guest as a character
+        issues.append({'level': 'bad', 'item': GUEST_CHARACTERS[g][0], 'tech': f'guest_characters {g}: {who}',
+                       'text': wording.t('msg.plan.guest_character_clash', name=cat.items[GUEST_CHARACTERS[g][0]]['name'], mods=_and().join(who))})
     # the disc's files (Definitive Standalone S1 / S2: GFS's directory table, recipes.disc_room)
     room = env['disc_room'](template.get('recipe'), opts_on, env.get('discs')) if env.get('disc_room') else None
     room_names, files_cart = [], False
