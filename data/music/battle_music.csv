@@ -8,7 +8,7 @@ S1,5,Dwarf Hill,10,X1BTL105,hidden thieves' area,4,SHIEF1,"the rounds on front 4
 S1,6,Railhead Cargo Hold,11,X1BTL106,outside (start),1,HRRAIL,battle start; then the rounds on front 1,front,0x18,0x31,user-note,,your note: outside 0x31
 S1,6,Railhead Cargo Hold,11,X1BTL106,"inside the crates (Scaven, Dark Mage)",4,HRNAKA,"the rounds on front 4 (the fronts alternate each round); opens at the start (slot 4, 0x0605E328); units cross through the openings (after an action, 0x0605E460)",front,0x18,0x18,user-note,,your note: 0x18 inside the crates
 S1,7,Railhead North Plain,12,X1BTL107,main area (start),1,BTL06,battle start; then the rounds on front 1,front,0x20,0x1F,start-area,,"your single value, placed on the area the battle starts in"
-S1,7,Railhead North Plain,12,X1BTL107,hidden thieves' area,4,SHIEF2,"the rounds on front 4 (the fronts alternate each round); opens when a unit searches the hidden spot (search event 3/1, 0x0605E670)",front,0x18,0x18,kept-ask,,second area keeps its song: question M6
+S1,7,Railhead North Plain,12,X1BTL107,hidden thieves' area,4,SHIEF2,"the rounds on front 4 (the fronts alternate each round); opens when a unit searches the hidden spot (search event 3/1, 0x0605E670)",front,0x18,0x18,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S1,8,Railway Switching Point,13,X1BTL108,whole battle,,POINT,battle start,row,0x18,0x17,user,,
 S1,9,Aboard Train,14,X1BTL109,whole battle,,GDI5,battle start,row,0x18,0x18,user,,"event 0x05 (before a turn), then this song again"
 S1,10,Train Roof,15,X1BTL110,whole battle,,GDI,battle start,row,0x18,0x44,user,,
@@ -16,17 +16,17 @@ S1,11,Quonus Graveyard,16,X1BTL111,whole battle,,BOCHI,battle start,row,0x23,0x2
 S1,12,Quonus Mansion,17,X1BTL112,whole battle,,YAKATA,battle start,row,0x11,0x23,user,,ending 0x11
 S1,13,Border Plain,18,X1BTL113,whole battle,,BTL12,battle start,row,0x20,0x26,user,,
 S1,14,Barrand North Highlands,19,X1BTL114,main area (start),1,BTL13,battle start; then the rounds on front 1,front,0x20,0x3B,start-area,,"your single value, placed on the area the battle starts in; event 0x11 (unit 0x96 arrives; this song again before the next turn); ending 0x29, 0x11, 0x0F"
-S1,14,Barrand North Highlands,19,X1BTL114,hidden thieves' area,4,SHIEF3,"the rounds on front 4 (the fronts alternate each round); opens when a unit searches the hidden spot (search event 3/1, 0x0605E560)",front,0x18,0x18,kept-ask,,second area keeps its song: question M6
+S1,14,Barrand North Highlands,19,X1BTL114,hidden thieves' area,4,SHIEF3,"the rounds on front 4 (the fronts alternate each round); opens when a unit searches the hidden spot (search event 3/1, 0x0605E560)",front,0x18,0x18,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S1,15,Suspension Bridge,20,X1BTL115,whole battle,,TURI01,battle start,row,0x19,0x19,user,,"events 0x13, 0x17 (arrivals) and 0x16 (after an action), this song again after each"
 S1,16,Aspia West Plain,21,X1BTL116,whole battle,,BTL19,battle start,row,0x1F,0x1F,user,,
-S1,17,Storich South Desert,22,X1BTL117,main area (start),1,BTL17,battle start; then the rounds on front 1,front,0x20,0x20,user,,"your CSV had 0x1F, the start area plays 0x20: question M8; ending 0x1E"
+S1,17,Storich South Desert,22,X1BTL117,main area (start),1,BTL17,battle start; then the rounds on front 1,front,0x20,0x20,open,,"your CSV had 0x1F, the start area plays 0x20 (no change); in contention, you are reconsidering (round 43 M8); ending 0x1E"
 S1,17,Storich South Desert,22,X1BTL117,hidden thieves' area,4,SHIEF4,"the rounds on front 4 (the fronts alternate each round); opens when a unit searches the hidden spot (search event 3/1, 0x0605E568)",front,0x18,0x18,kept,,not in your CSV; unchanged
 S1,18,Mountain Passage,23,X1BTL118,whole battle,,MGMA01,battle start,row,0x11,0x11,user,,
 S1,19,Aspia East Plain,24,X1BTL119,whole battle,,BTL019,battle start,row,0x1F,0x3B,user,,"ending 0x15, 0x11, 0x0F"
 S1,20,Flagard Castle,25,X1BTL120,whole battle,,FURAIN,battle start,row,0x24,0x15,user,,
 S1,21,Flagard North Ridge,26,X1BTL121,whole battle,,BTL21,battle start,row,0x1F,0x42,user,,
 S1,22,Lookover Tower,27,X1BTL122,main area (start),1,TOMT00,battle start; then the rounds on front 1,front,0x11,0x2E,start-area,,"your single value, placed on the area the battle starts in; ending 0x25, 0x11"
-S1,22,Lookover Tower,27,X1BTL122,"hidden area (Blood Borns, Hydra)",4,SHIEF5,"the rounds on front 4 (the fronts alternate each round); opens at the start (slot 16, 0x0605EB48)",front,0x18,0x18,kept-ask,,second area keeps its song: question M6
+S1,22,Lookover Tower,27,X1BTL122,"hidden area (Blood Borns, Hydra)",4,SHIEF5,"the rounds on front 4 (the fronts alternate each round); opens at the start (slot 16, 0x0605EB48)",front,0x18,0x18,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S1,23,Great Wall,28,X1BTL123,whole battle,,CHOU00,battle start,row,0x19,0x19,user,,"event 0x02 (arrival), then this song again; ending 0x25"
 S1,24,Malorie North Marsh,29,X1BTL124,whole battle,,BTL24,battle start,row,0x1F,0x20,user,,
 S1,25,Malorie Courtyard,30,X1BTL125,whole battle,,MY_BTL,battle start,row,0x24,0x24,user,,"event 0x02 (arrival), then this song again; ending 0x0F"
@@ -43,27 +43,27 @@ S1,36,Ancient Shrine 4,155,X1BTL133,whole battle,,ZLV4,battle start,row,0x19,0x1
 S2,1,Saraband Docks,7,X1BTL201,whole battle,,SNIOKI,battle start,row,0x32,0x31,user,,
 S2,2,Balsamo East Plains,8,X1BTL202,whole battle,,BTL42,battle start,row,0x17,0x32,user,,
 S2,3,Dusty West Plains,9,X1BTL203,main area (start),2,BTL43,battle start; then the rounds on front 2,front,0x20,0x17,start-area,,"your single value, placed on the area the battle starts in; ending 0x0C"
-S2,3,Dusty West Plains,9,X1BTL203,hidden thieves' area,4,ZOKU01,"the rounds on front 4 (the fronts alternate each round); opens when a unit takes the passage (after an action, 0x0605EA04)",front,0x18,0x18,kept-ask,,second area keeps its song: question M6
+S2,3,Dusty West Plains,9,X1BTL203,hidden thieves' area,4,ZOKU01,"the rounds on front 4 (the fronts alternate each round); opens when a unit takes the passage (after an action, 0x0605EA04)",front,0x18,0x18,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S2,4,Dusty Mountain Trail,10,X1BTL204,whole battle,,B4_DAS,battle start,row,0x19,0x3E,user,,
 S2,5,Railway Switching Point,11,X1BTL205,whole battle,,BTL45,battle start,row,0x18,0x15,user,,
 S2,6,Anafect Docks,12,X1BTL206,whole battle,,HASBTL,battle start,row,0x31,0x31,user,,
 S2,7,North of Anafect,13,X1BTL207,whole battle,,BTL47,battle start,row,0x17,0x32,user,,"intro cutscene 0x18, then this song again"
 S2,8,Waterfall Cave,14,X1BTL208,whole battle,,TAID00,battle start,row,0x19,0x3C,user,,
 S2,9,Rhineside North Plain,15,X1BTL209,main area (start),2,BTL49,battle start; then the rounds on front 2,front,0x20,0x17,start-area,,"your single value, placed on the area the battle starts in"
-S2,9,Rhineside North Plain,15,X1BTL209,hidden thieves' area,4,TMAP01,the rounds on front 4 (the fronts alternate each round); opens by an event before a turn (0x0605F9F4),front,0x18,0x18,kept-ask,,second area keeps its song: question M6
+S2,9,Rhineside North Plain,15,X1BTL209,hidden thieves' area,4,TMAP01,the rounds on front 4 (the fronts alternate each round); opens by an event before a turn (0x0605F9F4),front,0x18,0x18,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S2,10,Suspension Bridge,16,X1BTL210,whole battle,,TURIHA,battle start,row,0x19,0x43,user,,
-S2,11,Stump Skywalk,17,X1BTL211,main area (start),2,BTL51A,battle start; then the rounds on front 2,front,0x19,0x25,start-area,,"your single value, placed on the area the battle starts in; your CSV had 0x17, the start area plays 0x19: question M8"
-S2,11,Stump Skywalk,17,X1BTL211,second half of the skywalk,4,BTL51B,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x0605E2C0)",front,0x19,0x19,kept-ask,,second area keeps its song: question M6
+S2,11,Stump Skywalk,17,X1BTL211,main area (start),2,BTL51A,battle start; then the rounds on front 2,front,0x19,0x25,open,,"your single value, placed on the area the battle starts in; your CSV had 0x17, the start area plays 0x19; value provisional, you are reconsidering (round 43 M8)"
+S2,11,Stump Skywalk,17,X1BTL211,second half of the skywalk,4,BTL51B,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x0605E2C0)",front,0x19,0x19,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S2,12,Stump Treetop,18,X1BTL212,whole battle,,BTL52,battle start,row,0x19,0x19,user,,"event 0x0F (after an action), then this song again (resume)"
 S2,13,Barrand West Plains,19,X1BTL213,whole battle,,BTL53,battle start,row,0x17,0x20,user,,
 S2,14,Barrand Beach,20,X1BTL214,main area (start),2,BTL54,battle start; then the rounds on front 2,front,0x20,0x32,start-area,,"your single value, placed on the area the battle starts in"
-S2,14,Barrand Beach,20,X1BTL214,hidden thieves' area,4,AMIDA,the rounds on front 4 (the fronts alternate each round); opens by an event before a turn (0x0605EDFC),front,0x18,0x18,kept-ask,,second area keeps its song: question M6
+S2,14,Barrand Beach,20,X1BTL214,hidden thieves' area,4,AMIDA,the rounds on front 4 (the fronts alternate each round); opens by an event before a turn (0x0605EDFC),front,0x18,0x18,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S2,15,Elbesem Road,21,X1BTL215,whole battle,,MITI00,battle start,row,0x19,0x19,user,,"event 0x05 (arrival), then this song again"
 S2,16,Elbesem Plains,22,X1BTL216,whole battle,,BTL56,battle start,row,0x17,0x26,user,,
 S2,17,Elbesem Temple Court,23,X1BTL217,main area (start),2,ELBTL,battle start; then the rounds on front 2,front,0x11,0x23,start-area,,"your single value, placed on the area the battle starts in"
-S2,17,Elbesem Temple Court,23,X1BTL217,hidden thieves' area,4,ZOKU04,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x0605E600)",front,0x18,0x18,kept-ask,,second area keeps its song: question M6
-S2,18,Elbesem Temple,24,X1BTL218,"first floor, Rainblood pieces (start)",2,ELINA,battle start; then the rounds on front 2,front,0x30,0x30,user-note,,your note: 0x30 upstairs with Rainblood (the game already plays 0x30 here); question M5
-S2,18,Elbesem Temple,24,X1BTL218,"second floor (Masked Monk, Masked Mages)",4,ELINB,"the rounds on front 4 (the fronts alternate each round); opens when a unit takes the stairs (after an action, 0x0605E9B4)",front,0x2F,0x11,user-note,,your note: 0x11 downstairs with the boss; the original 0x2F plays here: question M5
+S2,17,Elbesem Temple Court,23,X1BTL217,hidden thieves' area,4,ZOKU04,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x0605E600)",front,0x18,0x18,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
+S2,18,Elbesem Temple,24,X1BTL218,"first floor, Rainblood pieces (start)",2,ELINA,battle start; then the rounds on front 2,front,0x30,0x30,user,,your note: 0x30 upstairs with Rainblood (the game already plays 0x30 here); floors confirmed (round 43 M5)
+S2,18,Elbesem Temple,24,X1BTL218,"second floor (Masked Monk, Masked Mages)",4,ELINB,"the rounds on front 4 (the fronts alternate each round); opens when a unit takes the stairs (after an action, 0x0605E9B4)",front,0x2F,0x11,user,,0x11 replaces the original 0x2F on the Masked Monk floor (round 43 M5)
 S2,19,Seagate,25,X1BTL219,whole battle,,HNSN00,battle start,row,0x31,0x31,user,,
 S2,20,Seagate and Executor,26,X1BTL220,whole battle,,HNSN02,battle start,row,0x31,0x44,user,,
 S2,21,Saraband Prison,27,X1BTL221,whole battle,,S_ROYA,battle start,row,0x33,0x33,user,,
@@ -71,15 +71,15 @@ S2,22,Governor's Mansion,28,X1BTL222,main area (start),2,S_SOTO,battle start; th
 S2,22,Governor's Mansion,28,X1BTL222,"Dessheren's front (Masked Monks, Royal Guards)",4,GURABI,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x06060350)",front,0x24,0x24,kept,,not in your CSV; unchanged
 S2,23,Headland,29,X1BTL223,whole battle,,BTL63,battle start,row,0x17,0x43,user,,
 S2,24,Swampland Cave,30,X1BTL224,main area (start),2,SWND,battle start; then the rounds on front 2,front,0x33,0x11,start-area,,"your single value, placed on the area the battle starts in"
-S2,24,Swampland Cave,30,X1BTL224,hidden thieves' area,4,T_KABE,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x0605E598)",front,0x33,0x33,kept-ask,,second area keeps its song: question M6
+S2,24,Swampland Cave,30,X1BTL224,hidden thieves' area,4,T_KABE,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x0605E598)",front,0x33,0x33,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S2,25,Swampland Marsh,31,X1BTL225,whole battle,,BTL65,battle start,row,0x19,0x19,user,,
 S2,26,Aspinia Volcano,32,X1BTL226,main area (start),2,MGMA02,battle start; then the rounds on front 2,front,0x11,0x3E,start-area,X1BTL226 0x0605F79C (arrival event: 0x11 after its cutscene song),"your single value, placed on the area the battle starts in; event 0x06 (arrival), then 0x11 again by id"
-S2,26,Aspinia Volcano,32,X1BTL226,second area,4,MGHA02,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x0605E67C)",front,0x11,0x11,kept-ask,,second area keeps its song: question M6
+S2,26,Aspinia Volcano,32,X1BTL226,second area,4,MGHA02,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x0605E67C)",front,0x11,0x11,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S2,27,Storich Underground Ruins,33,X1BTL227,main area (start),2,CHIKA,battle start; then the rounds on front 2,front,0x31,0x31,user,,
 S2,27,Storich Underground Ruins,33,X1BTL227,hidden thieves' area,4,T_MIZU,"the rounds on front 4 (the fronts alternate each round); opens by an event before a turn or after an action (0x0605E1F4, 0x0605E2FC)",front,0x18,0x18,kept,,not in your CSV; unchanged
 S2,28,Aspia Castle Wall,34,X1BTL228,outside the tank (start),2,AT_BTL,battle start; then the rounds on front 2,front,0x22,0x22,user-note,X1BTL228 0x0605E684 (slot 16: 0x22 on front 2 once flag 0x290 is set),your note: outside 0x22
 S2,28,Aspia Castle Wall,34,X1BTL228,inside the tank,4,SENNAI,"the rounds on front 4 (the fronts alternate each round); opens at the start (slot 5, 0x0605E1F0)",front,0x22,0x44,user-note,,your note: inside the tank 0x44 (until Mad Garvin arrives)
-S2,28,Aspia Castle Wall,34,X1BTL228,inside the tank after Mad Garvin arrives,4,SENNAI,"Mad Garvin arrives (arrival hook, slot 17 0x0605E7B4 -> 0x0605EB5C; flag 0x290); then every time the map is shown on front 4",code,0x09,0x09,kept-ask,X1BTL228 0x0605EB5C (Mad Garvin arrives: 0x09); 0x0605E684 (slot 16: 0x09 on front 4 once flag 0x290),question M9; ending: music stopped (0x00) when the wall falls
+S2,28,Aspia Castle Wall,34,X1BTL228,inside the tank after Mad Garvin arrives,4,SENNAI,"Mad Garvin arrives (arrival hook, slot 17 0x0605E7B4 -> 0x0605EB5C; flag 0x290); then every time the map is shown on front 4",code,0x09,0x09,user,X1BTL228 0x0605EB5C (Mad Garvin arrives: 0x09); 0x0605E684 (slot 16: 0x09 on front 4 once flag 0x290),after Mad Garvin arrives the inside plays 0x09 (round 43 M9); the only mid-battle song change in the 119 battles (study 27 Nov); ending: music stopped (0x00) when the wall falls
 S2,29,Aspia Castle Gate,35,X1BTL229,whole battle,,ATBTL2,battle start,row,0x21,0x21,user,,
 S2,30,Ruins 1st Floor,36,X1BTL230,whole battle,,LVD_A,battle start,row,0x25,0x25,user,,
 S2,31,Ruins 2nd Floor,37,X1BTL230,whole battle,,LVD_A,battle start,row,0x25,0x25,user,,
@@ -101,7 +101,7 @@ S3,7,Barrier Fortress Valley,10,X1BTL307,whole battle,,BTL87,battle start,row,0x
 S3,8,Barrier Fortress,11,X1BTL308,whole battle,,BARRIE,battle start,row,0x31,0x31,user,,
 S3,9,Guarder Archipelago,12,X1BTL309,whole battle,,BTL89,battle start,row,0x34,0x34,user,,
 S3,10,Northern Great Lighthouse,13,X1BTL310,outside (start),3,DAIDAI,battle start; then the rounds on front 3,front,0x31,0x33,start-area,,"your single value, placed on the area the battle starts in"
-S3,10,Northern Great Lighthouse,13,X1BTL310,"the lighthouse (Wing Knights, Giant Armour)",4,TODI00,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x0605E300)",front,0x18,0x18,kept-ask,,second area keeps its song: question M6
+S3,10,Northern Great Lighthouse,13,X1BTL310,"the lighthouse (Wing Knights, Giant Armour)",4,TODI00,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x0605E300)",front,0x18,0x18,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S3,11,Baersol Coast,14,X1BTL311,whole battle,,BTL91,battle start,row,0x34,0x26,user,,
 S3,12,North Baersol Plains,15,X1BTL312,main area (start),3,BTL92,battle start; then the rounds on front 3,front,0x20,0x20,user,,
 S3,12,North Baersol Plains,15,X1BTL312,hidden thieves' area,4,TM_OC,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x0605E3CC)",front,0x18,0x18,kept,,not in your CSV; unchanged
@@ -120,13 +120,13 @@ S3,21,Outside Bowlet Cabin,24,X1BTL321,whole battle,,PARIN,battle start,row,0x3B
 S3,22,Bowlet Mountain Pass,25,X1BTL322,whole battle,,SNRK00,battle start,row,0x40,0x40,user,,
 S3,23,Dormant Confluence,26,X1BTL323,main area (start),3,BTLA3,battle start; then the rounds on front 3,front,0x30,0x30,user,,
 S3,23,Dormant Confluence,26,X1BTL323,hidden thieves' area,4,DEKA,"the rounds on front 4 (the fronts alternate each round); opens when a unit searches the hidden spot (search event 3/10, 0x0605F588)",front,0x18,0x18,kept,,not in your CSV; unchanged
-S3,24,Dormant Cave,27,X1BTL324,whole battle,,SINKO,battle start,row,0x3F,0x3F,kept-ask,,"your note: ""0x33/0x30"" (0x33 inside cave, 0x30 outside); the game has one area and one song here: question M7"
+S3,24,Dormant Cave,27,X1BTL324,whole battle,,SINKO,battle start,row,0x3F,0x3F,user,,"your note (""0x33/0x30"") was for another map (round 43 M7); 0x3F stays"
 S3,25,Dormant Volcano,28,X1BTL325,whole battle,,BTLA5,battle start,row,0x34,0x34,user,,
 S3,26,Frozen Sea,29,X1BTL326,whole battle,,REMOTE,battle start,row,0x30,0x30,user,,
 S3,27,Remotest Gate,30,X1BTL327,whole battle,,LEMON,battle start,row,0x41,0x41,user,,ending 0x23 (when Medion falls)
-S3,28,Bulzome Temple Shrines,31,X1BTL328,Synbios's force,1,BTLA8,"the rounds of this force (the battle rotates forces 1-3 each round from the start, slot 4 0x0605E21C)",front,0x42,0x42,kept-ask,X1BTL328 0x0605EB14 (slot 16: 0x42 on front 1),"your CSV had 0x00 (the row value, never played here): question M8"
-S3,28,Bulzome Temple Shrines,31,X1BTL328,Medion's force,2,BTLA8,"the rounds of this force (the battle rotates forces 1-3 each round from the start, slot 4 0x0605E21C)",front,0x43,0x43,kept-ask,X1BTL328 0x0605EB14 (slot 16: 0x43 on front 2),"your CSV had 0x00 (the row value, never played here): question M8"
-S3,28,Bulzome Temple Shrines,31,X1BTL328,Julian's force,3,KUNIEI,"the rounds of this force (the battle rotates forces 1-3 each round from the start, slot 4 0x0605E21C)",front,0x44,0x44,kept-ask,"X1BTL328 0x0605EB14 (slot 16: 0x44 on front 3); events 0x0605F9C8, 0x0605FCC4, 0x0605FE34, 0x0605FFA4, 0x06060158 (0x44)","your CSV had 0x00 (the row value, never played here): question M8"
+S3,28,Bulzome Temple Shrines,31,X1BTL328,Synbios's force,1,BTLA8,"the rounds of this force (the battle rotates forces 1-3 each round from the start, slot 4 0x0605E21C)",front,0x42,0x42,user,X1BTL328 0x0605EB14 (slot 16: 0x42 on front 1),your CSV had 0x00 (never played here); each force keeps its own song (round 43 M8)
+S3,28,Bulzome Temple Shrines,31,X1BTL328,Medion's force,2,BTLA8,"the rounds of this force (the battle rotates forces 1-3 each round from the start, slot 4 0x0605E21C)",front,0x43,0x43,user,X1BTL328 0x0605EB14 (slot 16: 0x43 on front 2),your CSV had 0x00 (never played here); each force keeps its own song (round 43 M8)
+S3,28,Bulzome Temple Shrines,31,X1BTL328,Julian's force,3,KUNIEI,"the rounds of this force (the battle rotates forces 1-3 each round from the start, slot 4 0x0605E21C)",front,0x44,0x44,user,"X1BTL328 0x0605EB14 (slot 16: 0x44 on front 3); events 0x0605F9C8, 0x0605FCC4, 0x0605FE34, 0x0605FFA4, 0x06060158 (0x44)",your CSV had 0x00 (never played here); each force keeps its own song (round 43 M8)
 S3,29,Bulzome Temple,32,X1BTL329,whole battle,,JASN00,battle start,row,0x45,0x45,user,X1BTL329 0x0605EC5C (arrival event: 0x45 twice after its cutscene),"event (arrival), then 0x45 again by id"
 S3,30,Ruins of the Wise L1,33,X1BTL330,whole battle,,SD_30,battle start,row,0x25,0x25,user,,
 S3,31,Ruins of the Wise L2,34,X1BTL331,whole battle,,SD_30,battle start,row,0x25,0x25,user,,

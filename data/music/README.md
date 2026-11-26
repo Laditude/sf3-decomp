@@ -1,8 +1,8 @@
 # Battle map music (Revised Soundtrack)
 
 `battle_music.csv` is the Revised Soundtrack item's data: the background song of every battle map, one row per **area**
-(a battle with a second front has a row for each front; one phase that changes the song mid-battle has its own row).
-Decisions: `docs/DECISIONS.md` rounds 40 and 42 (M1: a battle's row is the battle map's own track; the combat scenes'
+(a battle with a second front has a row for each front; one phase that changes the song mid-battle has its own row; S2 B28's Mad Garvin phase is the only one in the 119 battles).
+Decisions: `docs/DECISIONS.md` rounds 40, 42 and 43 (round 43: S2 B18's second floor 0x11, S3 B24 keeps 0x3F, S3 B28 keeps its three force songs, S2 B28 plays 0x09 inside the tank after Mad Garvin; M1: a battle's row is the battle map's own track; the combat scenes'
 music is per character and not here). The study behind it: `Work/runs/agents/2026-11-27_soundtrack.md`. It holds song
 ids, map file names and code addresses only, nothing from the discs.
 
@@ -18,7 +18,7 @@ ids, map file names and code addresses only, nothing from the discs.
 | source | where the game sets it: `row` (scene row +8), `front` (the front table's music[front]), `code` (the battle file's own request) |
 | original | the song the original plays there |
 | revised | the song the item plays there (**edit this column**; ids in `docs/MUSIC_IDS.csv`) |
-| status | `user` your value as given; `user-note` placed from your per-area note; `start-area` your one value placed on the area the battle starts in; `kept-ask` left as the original until you answer the question in notes; `kept` an area your sheet didn't cover, unchanged |
+| status | `user` your value as given, or confirmed in round 43; `user-note` placed from your per-area note; `start-area` your one value placed on the area the battle starts in; `open` a value you are reconsidering (provisional, marked `!` on your review sheet); `kept-ask` left as the original until you decide (`!` on the review sheet); `kept` an area your sheet didn't cover, unchanged |
 | code_sites | battle code that requests this area's song by its id (they must follow the area's revised song) |
 | notes | questions, and the other songs the battle's own code plays (cutscenes, endings: not part of this table) |
 
