@@ -11,13 +11,17 @@
  * as given, not through the camera (X014 0x0609CFC0 in x014_model_render, X044's copy 0x0607ED58, block 17's light):
  * those take WIDE_X first, so the 16/9 leaves the 4/3 the matrix needs.
  *
- * C, the 2D (OPT_WIDESCREEN_2D; phase 1, 26 Nov 2026): the same WIDE_X about the screen's centre for X003's windows.
- * x003_task (0x060379D8) draws every window, frame part, character and image through a matrix that starts as the
- * identity (0x06015676) translated by (-160, -120): scaled first by (WIDE_X, 1, 1), every point it projects lands at
- * x * 3/4 in VDP1's coordinates (the local origin is the screen's centre). x003_task2 (0x06039F7C) projects the same
- * corners in screen pixels (no -160) for the VDP2 shading spans: translated by WIDE_2D_SHIFT = 160 - 160 * 3/4 = 40,
- * then scaled, so x = 40 + x * 3/4. The rest of the 2D (cursors, unit sprites, combat numbers, scenes, the VDP2
- * backdrop) is phase 2.
+ * C, the 2D (OPT_WIDESCREEN_2D; phase 1, 26 Nov 2026): X003's windows at 3/4 of their width about the screen's centre.
+ * x003_task (0x060379D8) makes each window part's, character's and image's four corners through a matrix (the identity
+ * 0x06015676, translated by (-160, -120), then the window's and the element's own translate / scale / turn) into the
+ * element's VDP1 command, in VDP1's coordinates (the local origin is the screen's centre); with the switch each corner
+ * just made gets x = WIDE_2D_X(x) = round(x * 3/4). x003_task2 (0x06039F7C) projects the windows' corners in screen
+ * pixels (no -160) for the VDP2 shading spans: WIDE_2D_SCREEN_X(x) = 160 + round((x - 160) * 3/4) = 40 + round(x * 3/4),
+ * the same pixel. Done at the corners, not as a scale of the matrix (sgl_matrix_scale before the -160): SGL's translate
+ * drops the fraction at every step (m[3] += (m[0] * x) >> 16), so a 3/4 matrix put corners up to 3 pixels left of
+ * x * 3/4 (state 11, a dialogue's characters), differently for each part: frames, corners and text no longer met as in
+ * the original. Rounded once at the end, a corner two parts share stays shared. The rest of the 2D (cursors, unit
+ * sprites, combat numbers, scenes, the VDP2 backdrop) is phase 2.
  *
  * PC (SF3PC compiles this C): its renderer is natively wide, so the WIDE_*_ON tests are 0 there whatever the switch. */
 #ifndef WIDESCREEN_H
@@ -25,7 +29,8 @@
 
 #define WIDE_X          0xC000          /* 16.16: 3/4, the 3D view's x (4:3 -> 16:9) */
 #define WIDE_LIGHT_X    0x1C71C         /* 16.16: 16/9, a light's x scaled back (the camera's 3/4 taken twice) */
-#define WIDE_2D_SHIFT   40              /* screen pixels: 160 - 160 * 3/4, so a screen x scaled by WIDE_X keeps the centre */
+#define WIDE_2D_X(x)        (((x) * 3 + 2) >> 2)               /* a VDP1 x (from the screen's centre) at 3/4, rounded */
+#define WIDE_2D_SCREEN_X(x) (40 + WIDE_2D_X(x))                /* a screen x (0-319) at 3/4 about the centre (160) */
 
 #ifdef PLATFORM_PC
 #define WIDE_3D_ON      0                       /* SF3PC renders wide itself: never, whatever the switch */
