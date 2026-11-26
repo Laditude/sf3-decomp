@@ -436,6 +436,34 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   essential - are there any other methods we can consider? I saw another widescreen project that pushed to 352x256 and has
   legible text, is it just a matter of reconsidering proportions?" So: the narrowed-font options are rejected; a 352-wide
   mode is being studied (Work/runs/agents/2026-11-26_wide352.md); C phase 2 waits.
+- **26 Nov 2026, round 40: the QoL items and options rows not yet built** (verbatim, with each row's assumption and the
+  chosen options, in `answers_40.md`; the questions in Work/runs/agents/2026-11-26_qol_questions_round40.md):
+  - Bestiary Trackers: BT1 "b - other way around." (Damage Dealt = by your units); BT2 "as assumed, yes, but overkill also
+    counts. Only attacks by force members who are part of the roster count."; BT3 "A)"; BT4 "a)"; BT5 "A) separate per
+    scenario".
+  - Difficulty Always Available: D1 "B)". Enemy Status: ES1 "When a target's status window has been opened, eg in free
+    cursor mode an enemy is selected and the player presses C to show their movement range, or A to bring up their status
+    display, then A again to open up the advanced status display which has their item/special and magic sections as per the
+    character unit advanced status screens."; ES2 "only bestiary shows the drop, the in-battle tab doesn't need to, so A)".
+  - Reserves in shops: "All scenarios should have 'reserves in shops' behaviour with the switch on".
+  - Revised Soundtrack M4: "A reserve track from SF3 is used. Though I think we can make a concession here and package the
+    music instead of requiring the disc, since it's only icons and sounds taken from the StHA disc." (packaging conflicts
+    with the no-disc-content rule: follow-up on the sheet). M1-M3 open.
+  - Instant text I1: "Can we add the 'Text Pause' as a config setting that is Off/Story/On, with 'On' being default and
+    'Story' being cutscenes only." (a new options row). Mute Mu1: "Doesn't include film sound or sound test." Sounds: S1
+    "A)", S2 "B)".
+  - Smart Target T1: "I suggested S1 default but we don't have the engine decomped so don't know what the default is, but I
+    know it has to do with the 'cardinal direction' that pressing Y aligns to, and some maps you press left and selection
+    goes left, others you press left and it goes right. I never figured it out. If that can be approximated or rendered
+    considered as the default, (ie, when Y has been pressed, Left means Left) that would be ideal"; T2 "a)".
+  - Tints: K1 "As assumed except B, 0 is no sky tint at all, a battle tint would still be used (if I'm understanding this
+    correctly)"; K2 "Just values, a)". Auto Zoom Z1 "a)".
+  - Battle Skip: B1 "b)"; B2 "b), but A) is acceptable in interim"; B3 "No sounds from the combat scene play, not level up
+    jingle either".
+  - Difficulty Config: C1 "a), only custom"; C2 "A)"; C3 "A) is correct".
+  - Debug hotkeys: H1 "a) correct, there needs to be a forgiving window"; H2 "a). And to clarify there's no master code
+    activation required, debug is either modded in or its not, and if modded in its override to turn on/off is found in the
+    config."
 - **26 Nov 2026, in chat: widescreen C.** "Option C looks wrong without the font, we'll keep to what we have now." So: no
   further work on C (phase 2 and a narrow font not pursued); C stays as built (phase 1, the widescreen item's "windows"
   setting, off by default).
