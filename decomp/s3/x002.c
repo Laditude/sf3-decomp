@@ -230,95 +230,39 @@ ORIG(0x0602A784) s32 x002_reserve_enter(u32 id)
     return x002_nibble_set(n, v | 8);
 }
 
-/* OPT_RESERVES_ALWAYS: the deployment limit of the next battle the story's flags lead to (the user, round 41, R2 a): in the
- * active bank's opening run of battles below 12 (reserve_limits.h, tools/decomp/gen_reserve_limits.py; the PD and other
- * banks have none), the first whose won flag (0x380 + id) is clear; 12 when every one is won, or when the controlled force
- * (game state +0x102) is not the scenario's own group */
-static inline __attribute__((always_inline)) s32 x002_next_limit(void)
-{
-    u32 bank = BANK_ACTIVE, first, grp, n, w, w1, i;
-    if (bank == 0) first = RL_FIRST_0, grp = RL_GROUP_0, n = RL_N_0, w = RL_W0_0, w1 = RL_W1_0;
-    else if (bank == 1) first = RL_FIRST_1, grp = RL_GROUP_1, n = RL_N_1, w = RL_W0_1, w1 = RL_W1_1;
-    else if (bank == 2) first = RL_FIRST_2, grp = RL_GROUP_2, n = RL_N_2, w = RL_W0_2, w1 = RL_W1_2;
-    else return 12;
-    if (GS[0x102] != grp) return 12;
-    for (i = 0; i < n; i++) {
-        if (i == 8) w = w1;
-        if (!x002_flag(0x380 + first + i)) return w & 15;
-        w >>= 4;
-    }
-    return 12;
-}
-
 /* export 26: 0x0602A840. OPT_RESERVES_ALWAYS (Reserves always accessible): 12 asked (the HQ's party screen, X026 export
- * 0; the scenes' resize after a member leaves) is the next battle's limit; 0x100 + n exactly n (X012's battle start);
- * 0x200 returns that limit and moves nobody (exports 23, 24) */
-__attribute__((optimize("no-optimize-sibling-calls")))   /* a call, as the original's (callsets.py) */
+ * 0; the scenes' resize after a member leaves) is the deployment limit of the next battle the story's flags lead to (the
+ * user, round 41, R2 a): in the active bank's opening run of battles below 12 (reserve_limits.h,
+ * tools/decomp/gen_reserve_limits.py; the PD and other banks have none), the first whose won flag (0x380 + id) is clear;
+ * 12 when every one is won, or when the controlled force (game state +0x102) is not the scenario's own group. 0x100 + n
+ * is exactly n (X012's battle start); 0x200 returns that limit and moves nobody (exports 23, 24). (The run is picked by
+ * compares in this function itself, with switch conversion off: a table in .rodata the hybrid linker refuses) */
+__attribute__((optimize("no-optimize-sibling-calls", "no-tree-switch-conversion", "no-jump-tables")))   /* a call, as the original's (callsets.py) */
 ORIG(0x0602A7B4) s32 x002_force_fit_export(s32 want)
 {
     if (OPT(RESERVES_ALWAYS)) {
         if (want == 12 || want == 0x200) {
-            s32 lim = x002_next_limit();
+            u32 bank = BANK_ACTIVE, first, grp, n, w, w1, i;
+            s32 lim = 12;
+            if (bank == 0) first = RL_FIRST_0, grp = RL_GROUP_0, n = RL_N_0, w = RL_W0_0, w1 = RL_W1_0;
+            else if (bank == 1) first = RL_FIRST_1, grp = RL_GROUP_1, n = RL_N_1, w = RL_W0_1, w1 = RL_W1_1;
+            else if (bank == 2) first = RL_FIRST_2, grp = RL_GROUP_2, n = RL_N_2, w = RL_W0_2, w1 = RL_W1_2;
+            else n = 0, first = grp = w = w1 = 0;
+            if (GS[0x102] != grp) n = 0;
+            for (i = 0; i < n; i++) {
+                if (i == 8) w = w1;
+                if (!x002_flag(0x380 + first + i)) {
+                    lim = w & 15;
+                    break;
+                }
+                w >>= 4;
+            }
             if (want == 0x200) return lim;
             want = lim;
         }
         want &= 0xFF;
     }
     return x002_force_fit(want);
-}
-
-/* export 27: a character's group set, its reserve bit kept */
-ORIG(0x0602A7C8) s32 x002_force_group(u32 id, u32 g)
-{
-    u32 n = id * 4;
-    return x002_nibble_set(n, (x002_nibble(n) & 8) | g);
-}
-
-/* export 78: a unit's effective level: its level (+0x13), for a character +10 in a class above 31 and 20 more above
- * 71 */
-ORIG(0x0602A7F8) s32 x002_eff_level(s32 id)
-{
-    u8 *r = x002_record(id);
-    s32 lv = r[0x13], cls = r[0x78];
-    if (id <= 59) {
-        if (cls > 31) lv += 10;
-        if (cls > 71) lv += 20;
-    }
-    return lv;
-}
-
-/* the active force (members mode 1) brought to `want`, a character a pass for up to 21 passes (then a debug print):
- * too many sends the active one of lowest effective level (the last of equals; never the leader, game state +0x100,
- * or character 31) to the reserve; too few brings back the reserve one of highest level (the last of equals); it
- * stops when the count is right or the reserve is empty */
-ORIG(0x0602A840) s32 x002_force_fit(s32 want)
-{
-    s16 ids[62];
-    s32 k, n, i, best, lv, bl, id, add;
-    u32 v;
-    for (k = 0; k <= 20; k++) {
-        n = x002_members(1, ids);
-        if (want == n) return want;
-        add = want >= n;
-        if (add) {
-            n = x002_members(2, ids);
-            if (!n) return 0;
-        }
-        best = -1;
-        bl = add ? 0 : 100;
-        for (i = 0; i < n; i++) {
-            id = ids[i];
-            if (!add && (id == GS[0x100] || id == 31)) continue;
-            lv = x002_eff_level(id);
-            if (add ? lv < bl : lv > bl) continue;
-            best = id;
-            bl = lv;
-        }
-        if ((u32)best > 59) continue;
-        v = x002_nibble(best * 4);
-        x002_nibble_set(best * 4, add ? v & 7 : v | 8);
-    }
-    return CALLF(FN1ST(0x060142E8), s32, (u32, s32, s32))(0x0602A834, 1, 2);
 }
 
 /* export 81: the monsters (0x80-0xBB) on side 0 (record +0x97) into out (s16, -1 ended; when not 0); returns how

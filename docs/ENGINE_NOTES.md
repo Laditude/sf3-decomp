@@ -3137,6 +3137,21 @@ share) are in `decomp/s3/x026.c`: the 54 the disassembler finds and 11 it doesn'
   of 0x06078038 (the hybrid's bytes there differ, so the panel is tested with that call stubbed). The class panel
   (0x0607B7F4) is the dispatcher's mode 6, which no caller passes.
 - The vanilla reserve screen stops at its "ID is over" loop for character ids above 63.
+- (26 Nov 2026, reserves-1) **Deployment limits per battle** (Work/data/<S>/battle_units.csv: a table's "force member" slots,
+  id -1, whose x is not -1; tools/decomp/gen_reserve_limits.py): only each scenario's opening run takes fewer than 12 on the
+  force's own table: S1 battles 0x01-0x0B 4, 4, 5, 6, 6, 6, 8, 8, 9, 10, 10; S2 0x29-0x35 4, 4, 6, 7, 7, 7, 7, 8, 9, 9, 10, 9,
+  10; S3 0x51-0x58 5, 5, 6, 6, 7, 8, 11, 10; the PD's all 12. Second fronts (table 4): S1 0x1C 7 (from the controlled force's
+  benched members), S2 0x33 7, 0x44 8. The user's real saves' won flags are a prefix of each run (story order = id order
+  there). S1's battle 25 scene (X1BTL125 0x0605E540, 0x0605F0A8) trims the force to 11 (X002 export 26) before that battle;
+  S2's X1BTL221 asks for 13. Some of the user's S1 saves made during a battle hold more active members than its slots
+  (SFORCE31_06: 5 in battle 2, 4 slots; SFORCE31_19: 7 in battle 6, 6 slots); S3's engine benches a surplus by id at
+  deployment and keeps it benched until the HQ refills.
+- (26 Nov 2026, reserves-1) **The screen's width** (the user's b10 state 7 screenshot: 330 x 224, the 320 picture from x 5): the
+  party window's frame spans screen x 13-173 (161 px: 10 + 32 + 3 x 36 + 10, the 149 X003 gets plus its 6-pixel frames), the
+  reserve's 175-299 (125 px), the member's 13-298; y 8-120 and 122-214. A reserve 4 wide at the 36-pixel pitch makes two
+  161-pixel windows: 321 px with the 1-pixel gap, more than the 320 picture; at a 34-pixel pitch (faces 2 px apart) 309 px,
+  margins 5 and 6 (the original keeps 13 and 20); on a 352-wide picture at 36, margins 15 and 16.
+  Work/runs/agents/2026-11-26_reserves1_mockup.png.
 
 ## Text and windows, X003 (code, from the decomp, 29 Oct 2026; `decomp/s3/x003.c`)
 

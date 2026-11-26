@@ -1260,3 +1260,34 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   banks at index >= 0x990); forms written: "{0010}'" 40, "{0010}'s" 136, "{0012}'s" 1,495, "{0011}'" 5. The translation's
   S1 port is byte-identical to Work/port/S1bank (583 files; only `.stamp.json` differs).
 - All-original discs: S3 = the Japanese original overflows the ported banks (O123).
+
+
+## 26 Nov 2026, reserves-1: Reserves always accessible (OPT_RESERVES_ALWAYS, round 41)
+
+- **The next battle's limit is a table, not a walk of the warps.** The engine knows no "next battle" in town (game state +0x18
+  is the last one loaded). Following X002's warp table from the HQ's exits depends on flags and the exit taken; but only each
+  scenario's opening run of battles takes fewer than 12 on the force's own table (S1 0x01-0x0B, S2 0x29-0x35, S3 0x51-0x58),
+  and every real-play save of the user's (S1 76, S2 138, S3 83 files) has won flags that are a prefix of each run, so the first
+  battle of the run whose won flag (0x380 + id) is clear is the next battle; after the run every story battle takes 12.
+  `tools/decomp/gen_reserve_limits.py` writes the run per bank into `decomp/include/reserve_limits.h` (4 bits a battle, as
+  literals: the hybrid linker has no data sections); a battle mod that changes a table's force slots in the run reruns it.
+  The bank is BANK_ACTIVE (0 without the layer), so per-bank battle numbering (OPT_BANK_BATTLES) and the Synchronology's
+  hand-overs read the live bank's own run.
+- **One X002 export carries the limit.** Every caller that means "the party at the HQ's size" passes 12 to export 26 (X026
+  export 0, the HQ menus of S1/S2/S3's scene libraries, the departure scenes' refills, X003's debug menu); export 26 maps 12 to
+  the limit, so no scene file changes and the fitcheck builds none. 0x100 + n asks for exactly n (X012), 0x200 returns the
+  limit (exports 23 and 24, which X002's 77 fixed export stubs leave no room to add). The scenes' other sizes (S1 X1BTL125's
+  11, S2 X1BTL221's 13) pass through.
+- **The battle start only trims.** x012_battle_deploy brings a controlled force over its table's usable slots down by the
+  level rule (R3) instead of the deployment's id order. It does not fill: S1's battle 25 scene trims the force to 11 on purpose
+  before the battle (X1BTL125 0x0605E540, 0x0605F0A8), which a fill would undo; the HQ fills as now (R4). A question for the
+  user (the report).
+- **X026's scroll in a dead slot.** The scroll and the switch-on close are one function in x026_cno_err's slot (0x06078038,
+  nothing calls it; the packed build keeps 0x0607803C, X033's export 5 named in the C, so its slot is 4 bytes and the C is
+  laid out by the relink): `if (OPT(RESERVES_ALWAYS))` keeps PC builds' run-time switch working. A dead `if (0)` block with an
+  inline helper between x026_close's statements changed two compares' register order (cmp/ge vs cmp/gt) with the switch off;
+  calling the switch-on close from the top of x026_close keeps the switch-off bytes (fitcheck --ident). The same happened in
+  the PD's x026_grid_build: its chosen cells are filled in x026_setup instead.
+- **The whole reserve lives in the depot's merge buffer** (SORT_TMP 0x0607F370, 312 bytes): the party screen and the depot
+  are never open together, and nothing else of X026's variables was free. A scroll frees every face and icon and makes them
+  again (x026_grid_build, x026_icons_load, x026_faces_load: the open's own path) with the party's cells kept in their order.

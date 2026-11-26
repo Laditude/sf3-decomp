@@ -402,6 +402,13 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   **switches on by itself when a chosen item names it in `requires`** (Revised Soundtrack needs StHA Music), with the reason in the
   plan, as the Extensions do (`catalog.auto_frameworks`; the planner and the default selection); and it can also be ticked by hand,
   when nothing needs it. A template that doesn't take it blocks the build with the reason, as for an Extension.
+  **Reserves always accessible** (26 Nov 2026, round 41, R12: "a Framework mod that's only switched on if any character mods have
+  been added, linked to the Character extension") switches on by itself when a chosen mod adds characters (its manifest's
+  `with_extension: extended-characters`: the Character extension's own rule, so both come on together; the plan says "<the mod>
+  adds characters"). With it, your active force is kept to the deployment limit of the next battle the story leads to (12 when
+  none is known: the early battles of each scenario take 4 to 11), the highest levels staying when it is smaller and the reserve's
+  highest levels filling it when it is larger (the leader and Gracia never leave), and the HQ's Reserves screen scrolls its
+  reserve a row at a time, so any number of recruits fits; the Premium Disc's Battle Mode opens with the force chosen that way.
 - **Core > Menu** (26 Nov 2026, round 33: "these items should become Core/Menu mods"): the rows of the in-game options menu,
   one item each, unlocked and on by default. The menu has three pages (R the next page, L the one before): page 1 Message
   Speed, Message Shadow, Window Colour, Window Brightness, Window Transparency, Battle Guide, Battle Message, Battle Skip,
