@@ -2432,9 +2432,11 @@ def sync_blocks(bank):
     for s in j['switches']:
         if s['bank_out'] != bank: continue
         new = s['target'] == 'new game'
-        sc, en = (s['at'] if new else (0, 0))
+        # (26 Nov 2026, phase 2) target "scene": that scene and entry, not the bank's resume point (a line cut's other half)
+        sc, en = (s['at'] if s['target'] in ('new game', 'scene') else (0, 0))
+        how = TR_NEW_GAME if new else 0 if s['target'] == 'scene' else TR_RESUME
         tr += struct.pack('>HHHHHBBBBBB', s['from'], TR_ANY if s['to'] == 'any' else s['to'], sc, en, 0,
-                          s['bank_into'] | (TR_NEW_GAME if new else TR_RESUME), s['seq'], 0, 0, 0, s['after'])
+                          s['bank_into'] | how, s['seq'], 0, 0, 0, s['after'])
     sh = b''.join(struct.pack('>H', int(f, 16)) for f in j['shared_flags'])
     return tr, len(tr) // 16, sh + bytes(-len(sh) % 4), len(j['shared_flags'])
 

@@ -1,6 +1,6 @@
 {
  "format": 1,
- "about": "The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono screenplay; docs/SYNC_BATTLES.md \"Phase 1\"). Each switch: the move in bank_out (from -> to, \"any\": any move out of from) that goes to bank_into instead, at its resume point or its first entry (target \"new game\", at its new game's scene and entry); after: the switch (seq + 1) that must have fired first; phase2 / phase3: a cut the later phases make inside that scene or battle",
+ "about": "The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono screenplay; docs/SYNC_BATTLES.md \"Phase 1\"). Each switch: the move in bank_out (from -> to, \"any\": any move out of from) that goes to bank_into instead, at its resume point or its first entry (target \"new game\", at its new game's scene and entry), or (target \"scene\", phase 2) at that scene and entry; after: the switch (seq + 1) that must have fired first; phase2 / phase3: a cut the later phases make inside that scene or battle; cut (phase 2, built): the line cut the scene C makes (decomp/include/sync_cuts.h), next: the leaving scene's message counter at the switch (its first line not shown), first: the counter where the other half is shown from, set / clear: story flags the leaving bank holds then (its skipped tail's saved writes made, or its end's left for later); join_lvl: the replan's Join Lvl of the stretch's steps (the level a member who joins from then on joins at; data, nothing reads it yet)",
  "start": {
   "bank": 2,
   "scenario": "S2",
@@ -79,6 +79,10 @@
    "after": 0,
    "battles": [
     7
+   ],
+   "join_lvl": [
+    1,
+    1
    ]
   },
   {
@@ -97,7 +101,19 @@
    ],
    "after": 1,
    "battles": [],
-   "phase2": true
+   "phase2": true,
+   "cut": {
+    "name": "S1_MEETING",
+    "next": "0x991",
+    "first": "0x9DF",
+    "set": [
+     "0x432"
+    ]
+   },
+   "join_lvl": [
+    1,
+    1
+   ]
   },
   {
    "seq": 2,
@@ -114,7 +130,10 @@
     1
    ],
    "after": 2,
-   "battles": []
+   "battles": [],
+   "join_lvl": [
+    1
+   ]
   },
   {
    "seq": 3,
@@ -133,6 +152,9 @@
    "after": 3,
    "battles": [
     6
+   ],
+   "join_lvl": [
+    1
    ]
   },
   {
@@ -150,7 +172,10 @@
     3
    ],
    "after": 4,
-   "battles": []
+   "battles": [],
+   "join_lvl": [
+    1
+   ]
   },
   {
    "seq": 5,
@@ -169,6 +194,10 @@
    "after": 5,
    "battles": [
     7
+   ],
+   "join_lvl": [
+    1,
+    1
    ]
   },
   {
@@ -187,10 +216,61 @@
    ],
    "after": 6,
    "battles": [],
-   "phase2": true
+   "phase2": true,
+   "cut": {
+    "name": "S2_GENERALS",
+    "next": "0x9A1",
+    "first": "0x9A1",
+    "clear": [
+     "0x801",
+     "0x875"
+    ]
+   },
+   "join_lvl": [
+    1
+   ]
   },
   {
    "seq": 7,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 8,
+   "to": 73,
+   "entry": 1,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "scene",
+   "at": [
+    56,
+    1
+   ],
+   "after": 7,
+   "battles": [
+    8
+   ],
+   "join_lvl": [
+    2
+   ]
+  },
+  {
+   "seq": 8,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 56,
+   "to": 49,
+   "entry": 12,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    73,
+    1
+   ],
+   "after": 8,
+   "battles": []
+  },
+  {
+   "seq": 9,
    "out": "S1",
    "bank_out": 1,
    "from": 58,
@@ -203,13 +283,15 @@
     49,
     12
    ],
-   "after": 7,
-   "battles": [
-    8
+   "after": 9,
+   "battles": [],
+   "join_lvl": [
+    2,
+    2
    ]
   },
   {
-   "seq": 8,
+   "seq": 10,
    "out": "S2",
    "bank_out": 2,
    "from": 9,
@@ -222,14 +304,18 @@
     9,
     1
    ],
-   "after": 8,
+   "after": 10,
    "battles": [
     8,
     9
+   ],
+   "join_lvl": [
+    1,
+    2
    ]
   },
   {
-   "seq": 9,
+   "seq": 11,
    "out": "S1",
    "bank_out": 1,
    "from": 102,
@@ -242,15 +328,21 @@
     77,
     1
    ],
-   "after": 9,
+   "after": 11,
    "battles": [
     9,
     10,
     11
+   ],
+   "join_lvl": [
+    3,
+    3,
+    4,
+    4
    ]
   },
   {
-   "seq": 10,
+   "seq": 12,
    "out": "S2",
    "bank_out": 2,
    "from": 10,
@@ -263,14 +355,14 @@
     12,
     1
    ],
-   "after": 10,
+   "after": 12,
    "battles": [
     10
    ],
    "phase2": true
   },
   {
-   "seq": 11,
+   "seq": 13,
    "out": "S1",
    "bank_out": 1,
    "from": 12,
@@ -283,11 +375,11 @@
     83,
     1
    ],
-   "after": 11,
+   "after": 13,
    "battles": []
   },
   {
-   "seq": 12,
+   "seq": 14,
    "out": "S2",
    "bank_out": 2,
    "from": 83,
@@ -300,12 +392,12 @@
     70,
     1
    ],
-   "after": 12,
+   "after": 14,
    "battles": [],
    "phase2": true
   },
   {
-   "seq": 13,
+   "seq": 15,
    "out": "S1",
    "bank_out": 1,
    "from": 13,
@@ -318,11 +410,11 @@
     11,
     1
    ],
-   "after": 13,
+   "after": 15,
    "battles": []
   },
   {
-   "seq": 14,
+   "seq": 16,
    "out": "S2",
    "bank_out": 2,
    "from": 11,
@@ -335,11 +427,11 @@
     71,
     1
    ],
-   "after": 14,
+   "after": 16,
    "battles": []
   },
   {
-   "seq": 15,
+   "seq": 17,
    "out": "S1",
    "bank_out": 1,
    "from": 71,
@@ -352,14 +444,14 @@
     83,
     2
    ],
-   "after": 15,
+   "after": 17,
    "battles": [
     12,
     13
    ]
   },
   {
-   "seq": 16,
+   "seq": 18,
    "out": "S2",
    "bank_out": 2,
    "from": 97,
@@ -372,13 +464,13 @@
     110,
     1
    ],
-   "after": 16,
+   "after": 18,
    "battles": [
     12
    ]
   },
   {
-   "seq": 17,
+   "seq": 19,
    "out": "S1",
    "bank_out": 1,
    "from": 72,
@@ -391,13 +483,13 @@
     13,
     1
    ],
-   "after": 17,
+   "after": 19,
    "battles": [
     15
    ]
   },
   {
-   "seq": 18,
+   "seq": 20,
    "out": "S2",
    "bank_out": 2,
    "from": 90,
@@ -410,14 +502,14 @@
     89,
     1
    ],
-   "after": 18,
+   "after": 20,
    "battles": [
     13,
     14
    ]
   },
   {
-   "seq": 19,
+   "seq": 21,
    "out": "S1",
    "bank_out": 1,
    "from": 17,
@@ -430,14 +522,14 @@
     92,
     0
    ],
-   "after": 19,
+   "after": 21,
    "battles": [
     16,
     17
    ]
   },
   {
-   "seq": 20,
+   "seq": 22,
    "out": "S2",
    "bank_out": 2,
    "from": 15,
@@ -450,13 +542,13 @@
     92,
     4
    ],
-   "after": 20,
+   "after": 22,
    "battles": [
     15
    ]
   },
   {
-   "seq": 21,
+   "seq": 23,
    "out": "S1",
    "bank_out": 1,
    "from": 97,
@@ -469,7 +561,7 @@
     102,
     1
    ],
-   "after": 21,
+   "after": 23,
    "battles": [
     18,
     19,
@@ -479,7 +571,7 @@
    "phase3": true
   },
   {
-   "seq": 22,
+   "seq": 24,
    "out": "S2",
    "bank_out": 2,
    "from": 113,
@@ -492,7 +584,7 @@
     128,
     1
    ],
-   "after": 22,
+   "after": 24,
    "battles": [
     16,
     17,
@@ -500,7 +592,7 @@
    ]
   },
   {
-   "seq": 23,
+   "seq": 25,
    "out": "S1",
    "bank_out": 1,
    "from": 21,
@@ -513,13 +605,13 @@
     114,
     0
    ],
-   "after": 23,
+   "after": 25,
    "battles": [
     21
    ]
   },
   {
-   "seq": 24,
+   "seq": 26,
    "out": "S2",
    "bank_out": 2,
    "from": 21,
@@ -532,7 +624,7 @@
     130,
     1
    ],
-   "after": 24,
+   "after": 26,
    "battles": [
     19,
     20,
@@ -540,7 +632,7 @@
    ]
   },
   {
-   "seq": 25,
+   "seq": 27,
    "out": "S1",
    "bank_out": 1,
    "from": 24,
@@ -553,7 +645,7 @@
     129,
     1
    ],
-   "after": 25,
+   "after": 27,
    "battles": [
     22,
     23,
@@ -561,7 +653,7 @@
    ]
   },
   {
-   "seq": 26,
+   "seq": 28,
    "out": "S2",
    "bank_out": 2,
    "from": 134,
@@ -574,7 +666,7 @@
     113,
     1
    ],
-   "after": 26,
+   "after": 28,
    "battles": [
     22,
     23,
@@ -582,7 +674,7 @@
    ]
   },
   {
-   "seq": 27,
+   "seq": 29,
    "out": "S1",
    "bank_out": 1,
    "from": 26,
@@ -595,14 +687,14 @@
     136,
     1
    ],
-   "after": 27,
+   "after": 29,
    "battles": [
     25,
     26
    ]
   },
   {
-   "seq": 28,
+   "seq": 30,
    "out": "S2",
    "bank_out": 2,
    "from": 162,
@@ -615,13 +707,13 @@
     43,
     4
    ],
-   "after": 28,
+   "after": 30,
    "battles": [
     26
    ]
   },
   {
-   "seq": 29,
+   "seq": 31,
    "out": "S3",
    "bank_out": 0,
    "from": 47,
@@ -634,13 +726,13 @@
     136,
     1
    ],
-   "after": 29,
+   "after": 31,
    "battles": [
     4
    ]
   },
   {
-   "seq": 30,
+   "seq": 32,
    "out": "S1",
    "bank_out": 1,
    "from": 134,
@@ -653,14 +745,14 @@
     55,
     4
    ],
-   "after": 30,
+   "after": 32,
    "battles": [
     27
    ],
    "phase2": true
   },
   {
-   "seq": 31,
+   "seq": 33,
    "out": "S3",
    "bank_out": 0,
    "from": 126,
@@ -673,7 +765,7 @@
     161,
     4
    ],
-   "after": 31,
+   "after": 33,
    "battles": [
     5,
     6,
@@ -681,7 +773,7 @@
    ]
   },
   {
-   "seq": 32,
+   "seq": 34,
    "out": "S2",
    "bank_out": 2,
    "from": 156,
@@ -694,13 +786,13 @@
     28,
     1
    ],
-   "after": 32,
+   "after": 34,
    "battles": [
     28
    ]
   },
   {
-   "seq": 33,
+   "seq": 35,
    "out": "S1",
    "bank_out": 1,
    "from": 29,
@@ -713,14 +805,14 @@
     53,
     1
    ],
-   "after": 33,
+   "after": 35,
    "battles": [
     28,
     29
    ]
   },
   {
-   "seq": 34,
+   "seq": 36,
    "out": "S3",
    "bank_out": 0,
    "from": 129,
@@ -733,14 +825,14 @@
     160,
     5
    ],
-   "after": 34,
+   "after": 36,
    "battles": [
     8,
     9
    ]
   },
   {
-   "seq": 35,
+   "seq": 37,
    "out": "S2",
    "bank_out": 2,
    "from": 167,
@@ -753,14 +845,14 @@
     56,
     4
    ],
-   "after": 35,
+   "after": 37,
    "battles": [
     29,
     30
    ]
   },
   {
-   "seq": 36,
+   "seq": 38,
    "out": "S3",
    "bank_out": 0,
    "from": 131,
@@ -773,14 +865,14 @@
     148,
     1
    ],
-   "after": 36,
+   "after": 38,
    "battles": [
     10,
     11
    ]
   },
   {
-   "seq": 37,
+   "seq": 39,
    "out": "S1",
    "bank_out": 1,
    "from": 121,
@@ -793,14 +885,14 @@
     70,
     1
    ],
-   "after": 37,
+   "after": 39,
    "battles": [
     30,
     31
    ]
   },
   {
-   "seq": 38,
+   "seq": 40,
    "out": "S3",
    "bank_out": 0,
    "from": 135,
@@ -813,14 +905,14 @@
     172,
     3
    ],
-   "after": 38,
+   "after": 40,
    "battles": [
     13,
     14
    ]
   },
   {
-   "seq": 39,
+   "seq": 41,
    "out": "S2",
    "bank_out": 2,
    "from": 175,
@@ -833,14 +925,14 @@
     65,
     1
    ],
-   "after": 39,
+   "after": 41,
    "battles": [
     31,
     32
    ]
   },
   {
-   "seq": 40,
+   "seq": 42,
    "out": "S3",
    "bank_out": 0,
    "from": 137,
@@ -853,14 +945,14 @@
     150,
     3
    ],
-   "after": 40,
+   "after": 42,
    "battles": [
     15,
     16
    ]
   },
   {
-   "seq": 41,
+   "seq": 43,
    "out": "S1",
    "bank_out": 1,
    "from": 150,
@@ -873,13 +965,13 @@
     "any",
     null
    ],
-   "after": 41,
+   "after": 43,
    "battles": [
     32
    ]
   },
   {
-   "seq": 42,
+   "seq": 44,
    "out": "S2",
    "bank_out": 2,
    "from": 179,
@@ -892,11 +984,11 @@
     122,
     1
    ],
-   "after": 42,
+   "after": 44,
    "battles": []
   },
   {
-   "seq": 43,
+   "seq": 45,
    "out": "S1",
    "bank_out": 1,
    "from": 122,
@@ -909,14 +1001,14 @@
     184,
     1
    ],
-   "after": 43,
+   "after": 45,
    "battles": [
     33,
     34
    ]
   },
   {
-   "seq": 44,
+   "seq": 46,
    "out": "S2",
    "bank_out": 2,
    "from": 194,
@@ -929,7 +1021,7 @@
     71,
     4
    ],
-   "after": 44,
+   "after": 46,
    "battles": [
     34,
     35

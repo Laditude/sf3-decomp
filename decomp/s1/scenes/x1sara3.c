@@ -710,6 +710,16 @@ ORIG(0x0605E17C) void f_0605E17C(void)
     x022_actor_turn_toward(0x14,0);
     x022_actor_turn_toward(0x45,0);
     x022_say(0x14,0x80);
+    /* (BANK_SYNC, the Synchronology's phase 2: the user's choice (c), docs/SYNC_BATTLES.md "Phase 2") Synbios's side of
+     * the meeting ends after Medion's 0x85B "...I think we have much in common..."; S2's version goes on from Synbios's
+     * reply (X1SAR_W). What the skipped tail saves, flag 0x432, then the switch's move 43 -> 6.1 (exit 1's battle B1) */
+    if (bank_cut_out(SYNC_CUT_S1_MEETING)) {
+      s1st_task_remove(FN(0x0605E0EC));
+      x002_cutscene_end();
+      x002_flag_set(0x432);
+      bank_cut_move(6,1);
+      return;
+    }
     x022_actor_turn_toward(0,0x14);
     x022_wait(0x10);
     x022_actor_set_anim(0,3);

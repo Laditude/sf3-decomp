@@ -287,7 +287,8 @@ the workbook's evidence and the phase-2/3 marks: `Work/script/screenplay/sync_ph
   place's the exit that leaves or enters it (Medion leaves Saraband Docks: S2 47 -> 48). Every move is checked against the
   workbook (a scene change or exit of that scene to that target; the line's message in that scene's rows); one the
   workbook cannot show (S2 48 -> 49.16, a computed scene change) is marked. The resume points follow from the order.
-- **45 switches** (25 Nov 2026, with the opening replan below; 43 before): S1 19, S2 20, S3 6. The opening's 9 come from
+- **47 switches** since phase 2 (26 Nov 2026: the generals' conversation is three switches, "Phase 2" below; S1 20, S2
+  21, S3 6). Before it: **45 switches** (25 Nov 2026, with the opening replan below; 43 before): S1 19, S2 20, S3 6. The opening's 9 come from
   the replan's 11 hand-overs (three in the generals' conversation are one switch); the chrono's other 32 hand-overs give
   30 (the waterfall's three are one switch); the switching point adds four from the 22 Nov plan (S1 battle B7 won -> S2's
   pre-battle scene 83 -> S1's scene 70 -> battle B8 won -> S2 battle B5 -> won -> S1's scene 71); the two endings add two
@@ -307,7 +308,7 @@ the workbook's evidence and the phase-2/3 marks: `Work/script/screenplay/sync_ph
   4. S1 51 -> 52.3: Synbios leaves the central district for the Republic district after battle B1;
   5. S2 50 -> 56.1: Syntesis and Uryudo's scene (flag 0x803) ends with Uryudo's 0x91E and a fade into the Imperial HQ;
   6. S1 54 -> 8.1: leaving the Docking Pier for battle B3 (the replan names no destination: the next step's, S2);
-  7. S2 56 -> 49.12 (phase 2): the generals' conversation in the Imperial HQ (flag 0x801) plays whole, then Medion leaves
+  7. (phase 1; phase 2 below makes it three switches, 7-9) S2 56 -> 49.12: the generals' conversation in the Imperial HQ (flag 0x801) plays whole, then Medion leaves
      the building; the replan cuts it at the fade after Arrawnt's 0x906 to S1's battle B3, back after B3 is won (S1 8 ->
      73.1: "both bosses are killed", the battle's leaders) from Mageron's 0x907, then switches when Medion leaves (56 ->
      49.12): phase 1 folds the three into one (the 23 Nov table had this switch at Medion's own HQ, 51 -> 49.13);
@@ -394,3 +395,46 @@ controlled force +0x102) with its own gold and storage. 292 bytes (the all-in-on
    "Yes ... call it SF3SYNC if that's not already used". **Built 25 Nov 2026** (playtest P14 / P15: a save as Synbios in
    Saraband listed "Scen. 2" and loaded into S2's Trials' end): SF3SYNC_nn with the active scenario's word and the layer's
    campaign block, restored on Continue (`SAVE_FORMAT.md` 11.1.4, `emu/sync_save_play.py`).
+
+## Phase 2: line cuts (26 Nov 2026; built for the opening)
+
+A **line cut** is a switch after a given line of one scene, with the other scenario's scene entered in the middle. The
+user's decisions (round 36): the Imperial district meeting's perspective "c would be ideal, but A is fine" (c: Synbios's
+side up to Medion's "...I think we have much in common...", Medion's side from Synbios's reply, then Medion leaving);
+"both bosses are killed": "It should happen after the blackout following the death of the second boss."
+
+### The mechanism (no layer code)
+
+- **The switch is phase 1's.** The leaving scene's C, after its last line, makes the switch's own move (the scene and
+  entry in the game state, mode 999 in the leader's region word 1, as the scenes' scripted changes do), and the layer's
+  transition for that move fires as in phase 1. What the skipped tail of the scene would have saved, the cut writes
+  itself (the user's rule of 20 Nov: flags and saved variables stay; staging, music and sound go).
+- **Arming** (`banks.h` `bank_cut_out(k)`): only in the Synchronology's mode, with switch k - 1 fired and k not yet (k the
+  cut's switch, its done index, from `decomp/include/sync_cuts.h`, which `tools/sync/switch_table.py` writes from the
+  table; a cut no switch makes gets 255 and is never armed). It marks the other half due: the campaign block's `cut`
+  byte (offset 58, a padding byte before: the block's layout and size are unchanged) = k + 1. The block is saved with
+  the game (SF3SYNC), so a save made between the halves keeps the mark.
+- **The other half** (`bank_cut_in(k)`: the mark is k + 1, cleared): the entering scene's cutscene runs from its own
+  start with X022's skip flag (FADE[2], 0x06023AF8: the original's debug skip, which skips says and waits) holding the
+  message it resumes at, and the display off (SGL's TV mode image, 1ST 0x0600E6F2). While it runs so (x022.c, BANK_SYNC
+  only), a walk puts the actor at its end at once and animation waits return, so the skipped part's places, facings,
+  objects, flags and music come about as the scene's own code makes them, in a few frames. At that message X022 ends the
+  skip (the display on, the colours faded back if faded out); a scene can end it at its own point instead
+  (`bank_ff_end`); X022's cutscene end turns the display back on if a skip never met its message.
+- **A set place** (target "scene"): a switch can enter the other bank at a given scene and entry instead of its resume
+  point (BankTransition without BANK_TR_RESUME, which the layer already supported): the cut scene's other half.
+- Cost (BANK_SYNC builds only; every other build compiles to the same bytes): X022 +248 bytes (2,596 spare), X1SARA3
+  +132, X1SAR_W +60, X1S2SRM1 +188; the layer 0. Two transitions more (S1's and S2's bank files +16 bytes each).
+
+### The opening's cuts (switches 2 and 7-9 of 47)
+
+| # | Switch | What happens |
+|---|---|---|
+| 2 | S1 43 -> 6.1, into S2 48.14 | `SYNC_CUT_S1_MEETING`: X1SARA3's meeting (`f_0605E17C`, cell 2) ends after Medion's 0x85B (C 0x990): the explosions' task removed, the cutscene ended, flag 0x432 (the tail's only saved write), the move 43 -> 6.1 (exit 1's battle B1). S2 at 48.14: X1SAR_W's slot 5 (`f_06060B48`) sets region word 0 = 10, so `x008_field` skips the arrival fade and runs cell 10's event at once (`f_06060B24` -> `f_0605E180`, the meeting), which runs unseen to Synbios's reply 0x945 (C 0x9DF) and plays from there (Campbell's 0x946, Grantack's 0x947, Medion leaving, mode 999 to 49.16 as before) |
+| 7 | S2 56 -> 49.12, into S1 8.1 | `SYNC_CUT_S2_GENERALS`: X1S2SRM1's generals' conversation (`f_0605EAF0`, run from slot 5 `f_0605EA00`) at the blackout after Arrawnt's 0x906 (C 0x9A0; `s1st_fade_142A8` done): the move 56 -> 49.12 (the conversation's end's own); flags 0x801 / 0x875 left for its end (`f_0605EA00` tests the mark). S1 resumes at battle B3 |
+| 8 | S1 8 -> 73.1, into S2 56.1 (set place) | battle B3 (Balsamo East Plains) won: X1BTL103's after-action hook (`f_0605F1D8`) drops every monster once the boss and unit 0x87 are both down; X007's turn loop then finds no counting monster (won), the battle's blackout, exit 1 to 73.1. S2 enters the HQ again: the conversation runs unseen to the blackout and plays from there: the ticking (0x279) and its 180 frames, the generals re-posed, Mageron's 0x907 (C 0x9A1) |
+| 9 | S2 56 -> 49.12, into S1 73.1 | Medion leaves the HQ after Fiderit's 0x93B (flag 0x801): phase 1's switch |
+
+The other 38 switches are the 25 Nov table's 8-45 unchanged (compared field by field). The ticking plays on S2's
+return, as the time that passed while Synbios fought; the user's row "before screen darkens and ticking sound effect
+plays" puts the cut at the darkening.

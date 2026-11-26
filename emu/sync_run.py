@@ -25,6 +25,13 @@ how it was reached, the checks) and a log; --states: a state after every switch 
 goes on from one (N switches done). The run stops at a fault, at a failed check, or when no switch comes for --give-up
 frames; the report says how far it got and the first failure.
 
+Phase 2 (26 Nov 2026, docs/SYNC_BATTLES.md "Phase 2"): at a switch whose table entry has a line cut (`cut`), the leaving
+scene's message counter (its next line, not shown) and the campaign's cut mark are checked; when a cutscene runs unseen to
+a message (X022's skip flag 0x06023AF8 above 0) and is shown again, the message it is shown from must be the last cut's
+`first` (a report table, a screenshot 90 frames on). A switch with target "scene" goes to that set place. --kill-first
+BANK:ROW:ID,ID (SYNTHETIC, as every forced win): that battle's first forced win drops those units alone once they all
+stand (a battle's bosses: the rest is the game's own), logging when every other enemy has fallen by the game's rules.
+
 --cards (25 Nov 2026, playtest P8): every chapter title card the run passes (lib_town3.c sc_title_card: flag 0x113 set
 while it shows) is identified from VDP1 memory: its stile (a 288 x 96 picture, 0xD800 bytes) searched for among the
 stiles of each disc's STTL1.SPR (S1, S2, S3, PD; stile n at n * 0xD800). The report lists each card with its bank and
@@ -50,6 +57,8 @@ NG_GOLD = 500
 DREAM_Q = (0x96F, 0x99F)                                     # Gabriel's debug-mode questions: answer No (story_run)
 # the campaign block (banks.h BankCampaign without OPT_BANK_BATTLES, 2,636 bytes)
 C_BANK, C_MODE, C_GAME, C_RESUME, C_DONE, C_BIND, C_STORY, C_STORE = 1, 2, 4, 20, 36, 52, 60, 1596
+C_CUT = 58                                                   # (26 Nov 2026) the line cut's mark (banks.h `cut`)
+SKIP = 0x06023AF8                                            # X022's skip flag: a cut's other half runs to its message
 
 
 def campaign_addr(path):
@@ -73,6 +82,8 @@ class Snap:
         self.bank = self.cb[C_BANK]
         self.done = bits(self.cb[C_DONE:C_DONE + 16])
         self.scene = struct.unpack_from('>HH', self.gs, 0x10)
+        self.msg = h.r32(MSG)                                # the message counter (a cut's last line: the next one)
+        self.cut = self.cb[C_CUT]
         self.gold = struct.unpack_from('>I', self.gs, 0x0C)[0]
 
     def story(self):                                         # flags 0x400-0xFFF: bytes 0x80-0x1FF
@@ -161,6 +172,9 @@ def main():
                     'control in that bank\'s scene, before the guide\'s moves: the scene\'s own step-on event of cell N '
                     '(the leader\'s region word 0) or its exit N (word 1), once each, in the order given (the game\'s own '
                     'cutscene and exit instead of a forced move)')
+    ap.add_argument('--kill-first', action='append', default=[], metavar='BANK:ROW:ID,ID', help='SYNTHETIC like every forced '
+                    'win: in that bank\'s battle row the first forced win drops those units alone (a battle\'s bosses: what '
+                    'the game does when they are down is then its own), the later ones every enemy')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--bypass-select', action='store_true', help='SYNTHETIC: the Campaign select\'s list skipped (the title\'s '
                     'call of it made to return "chosen", the choice byte written): the 23 Nov all-in-one images\' list takes '
@@ -376,8 +390,18 @@ def main():
         new = sw['target'] == 'new game'
         c('the switch that fired (the order)', [d for d in after.done if d not in before.done], [sw['seq']])
         c('the bank entered', after.bank, into)
-        want_at = tuple(sw['at']) if new else before.resume(into)
-        c('its scene and entry (' + ('its new game\'s start' if new else 'its resume point') + ')', after.scene, want_at)
+        fixed = sw['target'] == 'scene'                     # (phase 2) a set place: a line cut's other half
+        want_at = tuple(sw['at']) if new or fixed else before.resume(into)
+        c('its scene and entry (' + ('its new game\'s start' if new else 'the set place' if fixed else 'its resume point') + ')',
+          after.scene, want_at)
+        if sw.get('cut'):                                    # (phase 2) the line cut: where the leaving scene stopped, its mark
+            c(f'the line cut {sw["cut"]["name"]}: the leaving scene\'s next line (not shown)', hex(before.msg), hex(int(sw['cut']['next'], 16)))
+            c('the cut\'s other half due (the campaign\'s mark, set with the move: done + 1)', before.cut, sw['seq'] + 1)
+            fl = lambda f: bool(after.slot(frm)[(f - 0x400) >> 3] >> ((f - 0x400) & 7) & 1)
+            for k_, v_ in (('set', True), ('clear', False)):
+                for f_ in sw['cut'].get(k_, []):
+                    c(f'the leaving bank\'s flag {f_} {k_} (its slot: the skipped tail\'s writes made or left for later)',
+                      fl(int(f_, 16)), v_)
         r = after.resume(frm)
         c('the leaving bank\'s resume point (the move\'s target)', r[0] if r else None,
           r[0] if sw['to'] == 'any' and r else sw['to'])
@@ -403,6 +427,12 @@ def main():
             return f'{len(bits(v))} flags set (' + ' '.join(f'{0x400 + x:#x}' for x in bits(v)[:16]) + ')'
         return str(v)
     stop = None
+    ff, ff_shot, cutins = [None, None], [None], []           # (phase 2) the skip's start frame and message; the cut-ins
+    kill_first = {}                                          # --kill-first: battle row -> unit ids its first forced win drops
+    for kf in a.kill_first:
+        b_, r_, ids_ = kf.split(':')
+        kill_first[int(b_), int(r_)] = [int(x, 0) for x in ids_.split(',')]
+    kill_watch = [None]                                      # the frame a --kill-first left others standing
     if a.start and a.move_now and done < len(sws):           # SYNTHETIC: the due switch's move made at once
         sw = sws[done]
         h.write(last_sym, struct.pack('>I', sw['bank_out'] << 16 | sw['from']))
@@ -423,6 +453,25 @@ def main():
             if bid: played[prev.bank].add(sc)
         step({PAD['B']} if f % 40 in range(20, 24) else set())
         snap = Snap(h, camp)
+        # (phase 2) a line cut's other half: X022's skip flag holding a message (above 0) while the cutscene runs unseen;
+        # where it ends must be the table's `first` of the last cut made, and nothing shown before
+        sk = h.r32(SKIP)
+        if 0 < sk < 0x80000000 and ff[0] is None:
+            ff[0], ff[1] = f, sk
+            say(f'  frame {f}: bank {snap.bank} scene {snap.scene}: a cutscene runs unseen to message {sk:#x} (X022\'s skip)')
+        elif ff[0] is not None and not 0 < sk < 0x80000000:
+            last_cut = next((s for s in reversed(sws[:done]) if s.get('cut')), None)
+            want = int(last_cut['cut']['first'], 16) if last_cut else None
+            ok = snap.msg == want == ff[1]
+            cutins.append((f, snap.bank, snap.scene, last_cut['cut']['name'] if last_cut else None, f - ff[0], snap.msg, want, ok))
+            say(f'  frame {f}: the cut\'s other half shown from message {snap.msg:#x} after {f - ff[0]} frames unseen '
+                f'(want {want:#x}: {"ok" if ok else "FAIL"})' if want is not None else '  (no cut in the table before it: FAIL)')
+            if not ok and first_fail[0] is None: first_fail[0] = f'the cut-in at frame {f}'
+            ff_shot[0] = f + 90
+            ff[0] = None
+        if f == ff_shot[0]:
+            try: h.screenshot(os.path.join(a.out, f'cutin_{f - 90}.png'))
+            except Exception: pass
         m = h.r32(MSG)
         moved = m not in msgs or scene() != last
         msgs.add(m)
@@ -483,10 +532,23 @@ def main():
         # turn): a battle is left by its own end, the guide's moves don't work inside one
         if in_battle and f - b_start > a.ai and f % (300 if not forced_win else 3000) == 0:
             en_ = enemies()
-            if en_:
+            only = kill_first.get((snap.bank, scene()[0])) if not forced_win else None
+            hit = [r for r in en_ if (r - MONS) // 0xB0 in (only or ())]
+            if only and len(hit) < len(only) and f - b_start < 20000:
+                pass                                         # (until all of them stand: a later group arrives by its round)
+            elif en_ and only and hit:                       # --kill-first: those units alone; the game's own rules end it
+                for r in hit: h.write(r + 0x82, b'\x00\x00')
+                forced_win = True; since = 0
+                say(f'  frame {f}: forced win, units {", ".join(hex((r - MONS) // 0xB0) for r in hit)} alone to 0 HP '
+                    f'(--kill-first; {len(en_) - len(hit)} others standing)')
+                kill_watch[0] = f
+            elif en_:
                 for r in en_: h.write(r + 0x82, b'\x00\x00')
                 forced_win = True; since = 0
                 say(f'  frame {f}: forced win ({len(en_)} enemies to 0 HP)')
+        if kill_watch[0] is not None and f % 10 == 0 and in_battle and not enemies():
+            say(f'  frame {f}: every other enemy fell by the game\'s own rules ({f - kill_watch[0]} frames after --kill-first)')
+            kill_watch[0] = None
         if f % 600 == 0:
             bad = lambda p: any(lo <= p <= hi for lo, hi in CRASH + crash_handlers.handler_ranges(h.read)) or not (
                 0x06000000 <= p < 0x06100000 or 0x02000000 <= p < 0x02800000 or 0x00200000 <= p < 0x00300000)
@@ -557,6 +619,12 @@ def main():
             md.write(f'| {sw["seq"] + 1 if sw else ""} | {name} | {fr} | {hw} | ' +
                      (f'{len(checks)} ok' if not bad else 'FAIL: ' + '; '.join(f'{n}: {fmt(g)} (want {fmt(w)})' for n, _, g, w in bad))
                      + ' |\n')
+        if cutins:
+            md.write('\n## Line cuts\' other halves (phase 2)\n\n| Frame | Bank | Scene | Cut | Frames unseen | Shown from | Want | |\n'
+                     '|---|---|---|---|---|---|---|---|\n')
+            for fr, bk, sc, nm, n, got, want, ok in cutins:
+                md.write(f'| {fr} | {bk} | {sc} | {nm} | {n} | {got:#x} | {hex(want) if want is not None else "-"} | '
+                         f'{"ok" if ok else "FAIL"} |\n')
         if a.cards:
             md.write('\n## Chapter title cards (--cards)\n\n| Frame | Bank | Scene | Stile in VDP1 memory |\n|---|---|---|---|\n')
             for fr, bk, sc, who in cards:

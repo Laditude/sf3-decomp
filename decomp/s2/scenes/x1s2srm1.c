@@ -41,14 +41,28 @@ ORIG(0x0605EA00) undefined4 f_0605EA00(void)
   x022_actor_run_script(0x4a,0x606334c);
   iVar1 = x002_flag_test(0x801);
   if (iVar1 == 0) {
+    /* (BANK_SYNC, the Synchronology's phase 2: docs/SYNC_BATTLES.md "Phase 2") back from S1's battle B3 (the cut in
+     * f_0605EAF0): the conversation runs unseen (X022's skip, its fade-in left out) to the blackout after Arrawnt's 0x906
+     * (C message 0x9A0), then plays from there: the ticking, the generals re-posed, Mageron's 0x907 (C 0x9A1) */
+    if (bank_cut_in(SYNC_CUT_S2_GENERALS)) BANK_SKIP_MSG = 0x9a1;
     f_0605EAF0();
+    /* (BANK_SYNC, phase 2) cut at the blackout (f_0605EAF0): the conversation's end, with its flags, comes on its return */
+    if (!bank_cut_due(SYNC_CUT_S2_GENERALS)) {
     x002_flag_set(0x801);
     iVar1 = x002_flag_test(0x412);
     if (iVar1 == 0) {
       x002_flag_set(0x875);
     }
+    }
   }
   else {
+#if BANK_SYNC
+    /* (the Synchronology's build: the same eleven actors put away by a loop, the order aside the same, so the test of
+     * the cut above fits the function's place in the packed build) */
+    for (iVar1 = 0x3d; iVar1 <= 0x49; iVar1++)
+      if (iVar1 != 0x42 && iVar1 != 0x45 && iVar1 != 0x46) x022_actor_set_pos(iVar1,0x10000000,0x10000000);
+    x022_actor_set_pos(0x15,0x10000000,0x10000000);
+#else
     x022_actor_set_pos(0x41,0x10000000,0x10000000);
     x022_actor_set_pos(0x3e,0x10000000,0x10000000);
     x022_actor_set_pos(0x47,0x10000000,0x10000000);
@@ -60,6 +74,7 @@ ORIG(0x0605EA00) undefined4 f_0605EA00(void)
     x022_actor_set_pos(0x49,0x10000000,0x10000000);
     x022_actor_set_pos(0x15,0x10000000,0x10000000);
     x022_actor_set_pos(0x3d,0x10000000,0x10000000);
+#endif
   }
   x002_cutscene_end();
   return 0;
@@ -70,7 +85,7 @@ ORIG(0x0605EAF0) void f_0605EAF0(void)
   /* funcdiff: --stub 06070474=0,060701E0=0,06070150=0x060E0000,06070168=0,060701B0=0,060701A4=0,0607015C=0,06070210=0,060701F8=0,060701BC=0,06070198=0,0607018C=0,0607024C=0,0607027C=0,06070294=0x060E0000,060700E4=0,06070000=0,0602A330=0,0602A33C=0 --nargs 06070474=2,060701E0=2,06070150=1,06070168=2,060701B0=2,060701A4=3,0607015C=3,06070210=2,060701F8=2,060701BC=1,06070198=1,0607018C=3,0607024C=2,0607027C=4,06070294=0,060700E4=2,06070000=1 --stub-captured */
   /* the cutscene's exports answer 0 so the grid runs it to its end; only the calls and their arguments are compared */
   int iVar1;
-  
+
   iVar1 = x022_actor_get(0x47);
   *(undefined1 *)(iVar1 + 0x5c) = 0;
   iVar1 = x022_actor_get(0x49);
@@ -83,6 +98,7 @@ ORIG(0x0605EAF0) void f_0605EAF0(void)
   *(undefined1 *)(iVar1 + 0x5d) = 0;
   x022_camera_move(0x2080000,0xffc00000,0x7130000,0);
   *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x1000;
+  if (!(BANK_SYNC && BANK_SKIP_MSG > 0))         /* (run unseen: the screen stays black from the switch to the blackout) */
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   (*(volatile u32 *)0x06023B04) = 0x966;
@@ -662,6 +678,13 @@ ORIG(0x0605EAF0) void f_0605EAF0(void)
   s1st_sound_cmd(0xf0);
   s1st_fade_142A8((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
+  /* (BANK_SYNC, phase 2: the user's replan) the switch to S1's battle B3 at this blackout (the move 56 -> 49.12 the
+   * conversation's end makes, the transition's own); back here after B3 (bank_cut_in above) */
+  if (BANK_SYNC && BANK_SKIP_MSG > 0) BANK_SKIP_MSG = 0;
+  else if (bank_cut_out(SYNC_CUT_S2_GENERALS)) {
+    bank_cut_exit(1);
+    goto cut;
+  }
   s1st_sound_cmd(0x279);
   x022_wait(0xb4);
   x022_actor_turn_to(0x41,0x5000);
@@ -1317,6 +1340,7 @@ ORIG(0x0605EAF0) void f_0605EAF0(void)
   *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 1;
   x022_actor_set_pos(0x3d,0x10000000,0x10000000);
   x022_actor_set_pos(0x49,0x10000000,0x10000000);
+cut:
   return;
 }
 

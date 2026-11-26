@@ -1014,3 +1014,26 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   the relink was made. The plain run builds none (no cost); the scene step costs about 0.7 minutes for ALL (three
   files) on the builder's warm analysis cache. The PD Standalone is no fitcheck target, so PD's X1ILLUST is checked by
   hand (Work/tmp/wide352p1/test/scene_fit.sh).
+
+## 26 Nov 2026, sync-phase2: the Synchronology's line cuts (the opening's meeting and the generals' conversation)
+
+- **No layer code.** The layer had 36 bytes left; a cut needs none of it. The switch stays phase 1's (the move's
+  transition): the leaving scene's own C makes the move at its cut line (`bank_cut_move`: the game state's scene and
+  entry, mode 999 in region word 1) after writing what its skipped tail would have saved. The other half's mark is a byte
+  of the campaign block that was padding (`BankCampaign.cut`, offset 58 without OPT_BANK_BATTLES, after `slot[]` with it:
+  layout and size unchanged, so the layer's binary, the save format's size and SF3SYNC's block are the same). A switch to a
+  set place (target "scene", no BANK_TR_RESUME) was already in `bank_transition`.
+- **Arming by the table.** The scene C names each cut by the switch's done index from `decomp/include/sync_cuts.h`, which
+  `tools/sync/switch_table.py` writes with the JSON (CUTS: the cut names the scene C knows; one no switch makes gets 255,
+  never armed). `bank_cut_out(k)` checks the mode, k - 1 fired and k not, so a cut fires only where the table's switch will.
+- **Entering in the middle by replay, not by reconstruction.** Placing the actors, camera, objects, tint, task and music as
+  161 calls leave them (the 25 Nov plan's E2) would be per-scene state copied by hand; instead the scene's own cutscene
+  runs from its start with X022's skip flag (the original's debug skip) holding the message to stop at, the display off,
+  walks put at their end and animation waits skipped (x022.c, BANK_SYNC only), so its own code makes that state in a few
+  frames, flags and all. The skip's message is the C counter (the scene's say order), the stop check is in the three say
+  functions, the scene may stop it at its own point (`bank_ff_end`: the generals' blackout, so the ticking plays), and
+  X022's cutscene end turns the display back on if a skip never met its message.
+- **The meeting's S2 half starts at once:** X1SAR_W's slot 5 sets region word 0 = 10 (cell 10's event), which also keeps
+  `x008_field`'s arrival fade off, so the screen stays black from S1's cut into the replay.
+- **Byte identity:** every addition is `if (bank_cut_*(...))` / `if (FF_ON)` with constants 0 without BANK_SYNC; the four
+  files' objects compiled without BANK_SYNC are identical to main's (with and without OPT_SCENARIO_BANKS; Work/tmp/sync2/cc_check.py).

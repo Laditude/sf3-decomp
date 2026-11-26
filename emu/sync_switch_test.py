@@ -211,6 +211,8 @@ def main():
             exp_at = tuple(sw['at'])
             played.add(into)
             want[into] = dict(gold=NEW_GAME[into][2], depot=0, flags=set())
+        elif sw['target'] == 'scene':                   # (phase 2) a set place: a line cut's other half
+            exp_at = tuple(sw['at'])
         else:
             exp_at = left[into]
         what = f'#{k + 1} {sw["out"]} {sw["from"]} -> {sw["to"]}: into {sw["into"]}'
