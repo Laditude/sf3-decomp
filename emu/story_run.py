@@ -87,12 +87,17 @@ def scene_rows(image, work, bank):
 class Texts:
     """message id -> text in a scene's own bank (the X5 file its row names), read from the image"""
     def __init__(self, image):
-        self.iso = Iso(image + ' (Track 1).bin'); self.by = {e['dirindex']: e for e in self.iso.walk()}; self.cache = {}
+        self.iso = Iso(image + ' (Track 1).bin'); self.by = {}; self.cache = {}
+        for e in self.iso.walk():                    # (26 Nov 2026) the all-in-one's subdirectories repeat the ids: the
+            self.by.setdefault(e['dirindex'], e)     # root's file (walked first) is S3's, not S2's file of that id
 
     def get(self, x5, mid):
         if x5 not in self.cache:
             e = self.by.get(x5)
-            self.cache[x5] = (e['name'], x5lib.X5(self.iso.read(e['lba'], e['size']), e['name']).strings) if e else (None, None)
+            try:
+                self.cache[x5] = (e['name'], x5lib.X5(self.iso.read(e['lba'], e['size']), e['name']).strings) if e else (None, None)
+            except ValueError:                       # not a text bank (another bank's file of that id): no text logged
+                self.cache[x5] = (e['name'], None)
         name, strings = self.cache[x5]
         if strings is None: return name, None, 'NO BANK'
         if mid >= 0xB00: return name, None, 'virtual'
