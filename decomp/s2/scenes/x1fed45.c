@@ -709,17 +709,18 @@ ORIG(0x0605FDE8) void f_0605FDE8(void)
   uint a0;
 
   x002_cutscene_begin();
-  /* (BANK_SYNC, the Synchronology's switching point: transitions_flow_2026-11-22 10, docs/SYNC_BATTLES.md "Phase 2")
-   * Medion's post-battle scene after S1's (switch SYNC_CUT_S2_POSTBATTLE, S1 71 -> 110, brought S2 here, the next not
-   * yet): the joint conversation S1's scene 71 showed, Medion's "..." beats and the lines worded differently run
-   * unseen (X022's skip, the display off), with the staging tied to them; shown from after Campbell's 0x93A (C 0x9D9,
-   * below): Medion's force taking its leave, the fade, then Campbell's 0x93B "Come to think of it..." (C 0x9DA) on */
-  if (bank_cut_next(SYNC_CUT_S2_POSTBATTLE + 1)) bank_ff_start(0x9da);
   bank_s2_file_load_wait(0x47f,0x210000);
   x005_sprite_register_sheet(0x210000);
   x022_load_char_sprites(0x6064320,0x2585ec);
   s1st_load_wait();
   x022_cutscene_start(0x60641e8);
+  /* (BANK_SYNC, the Synchronology's switching point: transitions_flow_2026-11-22 10, docs/SYNC_BATTLES.md "Phase 2")
+   * Medion's post-battle scene after S1's (switch SYNC_CUT_S2_POSTBATTLE, S1 71 -> 110, brought S2 here, the next not
+   * yet): the joint conversation S1's scene 71 showed, Medion's "..." beats and the lines worded differently run
+   * unseen (X022's skip, the display off), with the staging tied to them; shown from after Campbell's 0x93A (C 0x9D9,
+   * below): Medion's force taking its leave, the fade, then Campbell's 0x93B "Come to think of it..." (C 0x9DA) on.
+   * After x022_cutscene_start: its X002 export 68 (x022_begin) clears the skip flag */
+  if (bank_cut_next(SYNC_CUT_S2_POSTBATTLE + 1)) bank_ff_start(0x9da);
   iVar3 = x022_camera_obj();
   *(undefined1 *)(iVar3 + 0x5d) = 0;
   puVar2 = (*(s16 *volatile *)0x0603CA80);
