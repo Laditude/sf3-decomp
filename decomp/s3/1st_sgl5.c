@@ -2,10 +2,10 @@
  * hand-written pieces: the SCU DMA channel set-up (3 parameter blocks of 5 longs at 0x0600EFF0), the cache purge, the
  * peripheral (pad, mouse) report decoders and their press/release edges, the three SMPC input setters, the matrix
  * inverse, the status-register level, the slave CPU's start and idle loop, the screen set-up, the DMA copy (10 Nov 2026)
- * and fill (11 Nov 2026).
+ * and fill (11 Nov 2026); since 26 Nov 2026 (the PC groundwork) also the 64-bit square root 0x0600FAB4, palette
+ * set-up B 0x0600FEAC, and the matrix push / identity / diagonal 0x06015676 / 0x0601568A / 0x060156D8.
  *
- * Left as the original binary (reasons in the notes at each KEEP): the 64-bit square root (0x0600FAB4: callers keep
- * r6/r7 across it), the matrix-stack-section routine that reads r6 (0x0600FEAC), the polygon clipper after the SMPC
+ * Left as the original binary (reasons in the notes at each KEEP): the polygon clipper after the SMPC
  * setters (0x0600F5F4-0x0600FAB3: never run, jump tables into its middle), the command dispatcher with its handlers
  * (0x060157E4-0x06016DFB: the argument in r0, the stream pointer returned in r4), the cache-on routine 0x06015B80
  * (callers keep r4), and 0x06016F6C (a failure exit that pops the caller's PR).
@@ -946,9 +946,8 @@ ORIG(0x06016DFC) u32 sgl_scu_fill(u32 dst, u32 src, u32 n)
 /* ---- the matrix stack and the command list (cursor at GBR+72, as in part 2) ---- */
 
 /* resets the matrix stack: the stack depth byte (GBR+32) to 0, the current matrix pointer to the base the pointer at
- * 0x060214A8 gives, and that matrix to the identity; returns 1. The routines after it (0x06015676: a push, 0x0601568A
- * and 0x06015692 inside it, 0x060156D8: scale diagonal) stay as they are: the modules X003 and X005 call 0x06015676
- * and 0x0601568A */
+ * 0x060214A8 gives, and that matrix to the identity; returns 1 (the original branches into 0x0601568A's identity at
+ * 0x06015692; the push, the identity and the diagonal follow it, in C since 26 Nov 2026) */
 ORIG(0x0601566A) u32 sgl_matrix_reset(void)
 {
     volatile s32 *m;
@@ -969,7 +968,61 @@ ORIG(0x0601566A) u32 sgl_matrix_reset(void)
     m[11] = 0;
     return 1;
 }
-KEEP(0x06015676)
+
+/* the identity: into m (4 rows of 3, 16.16: 1.0 at [0], [4], [8]), returning m; or with m 0 into the current matrix
+ * (3 rows of 4: 1.0 at [0], [5], [10], the translation 0), returning 1. Called by the modules, the scenes and the
+ * effects by address (26 Nov 2026: in C) */
+ENTRY(0x0601568A)
+ORIG(0x0601568A) u32 sgl_matrix_unit(s32 *m)
+{
+    if (!m) {
+        m = (s32 *)SGL_G32(28);
+        m[0] = 0x10000; m[4] = 0; m[8] = 0;
+        m[1] = 0; m[5] = 0x10000; m[9] = 0;
+        m[2] = 0; m[6] = 0; m[10] = 0x10000;
+        m[3] = 0; m[7] = 0; m[11] = 0;
+        return 1;
+    }
+    m[0] = 0x10000; m[1] = 0; m[2] = 0; m[3] = 0;
+    m[4] = 0x10000; m[5] = 0; m[6] = 0; m[7] = 0;
+    m[8] = 0x10000; m[9] = 0; m[10] = 0; m[11] = 0;
+    return (u32)m;
+}
+
+/* pushes the matrix stack and makes the new current matrix the identity, returning 1: the depth byte (GBR+32) up by
+ * one and the current matrix pointer (GBR+28) on by 48 bytes. At a depth of 40 or more SGL stops (trapa #32, the
+ * exception screen 1ST sets for it) and 0 is returned. The original falls into 0x0601568A with 0 (26 Nov 2026: in C;
+ * the modules, scenes and effects call it by address) */
+ENTRY(0x06015676)
+ORIG(0x06015676) u32 sgl_matrix_push_unit(void)
+{
+    s32 d = (s8)SGL_G8(32);
+    if (d >= 40) {
+        SF3_TRAPA(32);
+        return 0;
+    }
+    SGL_G8(32) = d + 1;
+    SGL_G32(28) = SGL_G32(28) + 48;
+    return sgl_matrix_unit(0);
+}
+
+/* the current matrix's rotation part made the diagonal x, y, z ([0], [5], [10]; the other six 0, the translation
+ * kept); returns the matrix (26 Nov 2026: in C; the effects call it by address) */
+ENTRY(0x060156D8)
+ORIG(0x060156D8) u32 sgl_matrix_diag(s32 x, s32 y, s32 z)
+{
+    s32 *m = (s32 *)SGL_G32(28);
+    m[0] = x;
+    m[5] = y;
+    m[10] = z;
+    m[1] = 0;
+    m[2] = 0;
+    m[4] = 0;
+    m[6] = 0;
+    m[8] = 0;
+    m[9] = 0;
+    return (u32)m;
+}
 
 /* each of the current matrix's three rows has column col multiplied by f (16.16) */
 ENTRY(0x0601571C)
