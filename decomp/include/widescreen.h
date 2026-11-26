@@ -21,9 +21,9 @@
 #define WIDE_LIGHT_X    0x1C71C         /* 16.16: 16/9, a light's x scaled back (the camera's 3/4 taken twice) */
 
 #ifdef PLATFORM_PC
-#define WIDE_3D_ON      0
+#define WIDE_3D_ON      0                       /* SF3PC renders wide itself: never, whatever the switch */
 #else
-#define WIDE_3D_ON      OPT_WIDESCREEN_3D
+#define WIDE_3D_ON      OPT(WIDESCREEN_3D)      /* if (WIDE_3D_ON) ...: GCC drops the branch when the switch is off */
 #endif
 
 #endif
