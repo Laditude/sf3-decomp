@@ -2288,6 +2288,20 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   0x160) at +0x77C/+0x79C. The PD's slot 69 (its Thanatos) uses only addresses its slot 22 uses, so
   that map relinks it for S3. X014's spell table (S3 0x0609B0D0, 74 x s16): spell 0x29 ->
   slot 22; no other spell or effect type (0x0609B164) uses slot 22.
+- (code, 26 Nov 2026, O106) **EFFECT.BIN's register arguments into X014.** Block 66 (spell 0x32, Rockfall)
+  calls export 49, `x014_hit_flash(side, a, b, c)` (0x0608A540), with (0, 48, 0xC3FF, 11) once the near side's cast
+  has begun: r7 = 11 is set in the delay slot of the bf/s at 0x0604B280 (`mov #11,r7` at 0x0604B282, so on both paths)
+  and nothing writes r7 before the jsr at 0x0604B28E; block 59 passes (0, 48, 0xF28C, 10). c is the light table:
+  `x014_streaks_start` -> `x014_model_light(m, c)` -> `x014_light_cb` writes item byte +1 = c | the kept flag bits,
+  and `x014_part_draw` picks X014's colour ramp by it (49 entries at 0x0609A91C): a c past 48 reads past the table
+  (SF3PC's junk 0x3235 gave ramp 53, then 49 with the flags kept, at an odd address). Blocks 30 (spell 0x36, Golem)
+  and 66 call export 19, `x014_anim_seek(m, id, frame)` (0x06097490), right after export 17 (`x014_anim_start`) with
+  r4 and r5 only (0x0604C2E4, 0x0604B392): the frame is what `x014_anim_start` left in r6 (its last call,
+  `x014_anim_events`, keeps its event pointer there: 0 when the animation has none). The original's own oddity;
+  effect.h keeps export 19's two parameters (O109).
+  SHC's code keeps r4-r7 across 1ST's divides (0x06020E14, 0x06021024 change r0-r3 only: block 66's ef_view calls
+  `s1st_div` twice through r7 with r5 set once) and its shift helpers (the fixed shifts change r4 only, the variable
+  ones r0 and r5), and merges tails (ef_end_fade: one `jsr @r1` for `x014_fade(1)` or `sgl_word416_f2(3)`).
 - (code, 13 Oct 2026) **X013 status 0x40** (0x06085D00, r4 != 0 skips a terrain test through X022
   0x06070084): skipped for movement type (record +0x51) 6 on S3, 5 and 6 on the PD; sets the status
   (0x06081538(64, unit, 1)), 0x0608151C(36, unit), message 0x8F3. Spell 68's handler (0x06084508)

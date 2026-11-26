@@ -240,7 +240,10 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 #define x014_anim_a         CALLF(0x060880CC, void, (u8 *, s32))   /* export 17: (model, animation) */
 #define x014_anim_b         CALLF(0x060880D8, void, (u8 *, s32))   /* export 18: (model, animation) */
 #define x014_exp19          CALLF(0x060880E4, void, (u8 *, s32))   /* export 19: (model, animation) */
-#define x014_exp49          CALLF(0x0608824C, void, (s32, s32, s32))   /* export 49 (block 66: 0, 48, 0xC3FF) */
+#define x014_exp49          CALLF(0x0608824C, void, (s32, s32, s32, s32))   /* export 49, x014_hit_flash(side, a, b, c)
+                                                                    * (block 66: 0, 48, 0xC3FF, 11; 26 Nov 2026, O106: it
+                                                                    * was declared with three, so c, the original's r7 = 11,
+                                                                    * was whatever the register held) */
 #define x014_exp50          CALLF(0x06088258, void, (s32, s32))    /* export 50 (block 66: 30, 1) */
 #define s1st_debug_number   CALLF(FN1ST(0x06014354), void, (s32, s32, s32))   /* (value, x, y) in the debug text layer */
 

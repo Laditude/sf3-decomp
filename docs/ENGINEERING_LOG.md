@@ -948,3 +948,44 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   (Work/tmp/wide352p1/test/w352p.py) against the study's mock-up variants: the whole of VDP1's VRAM and frame buffers,
   VDP2's VRAM and colour RAM and SGL's register image compared, not pictures. The boot path itself (mode 5, the window
   calls, W0) only runs in an image (the images' runs, below).
+
+## 26 Nov 2026, effargs: EFFECT.BIN's call arguments (O106, SF3PC request 20)
+
+- **The slip.** `decomp/s3/effect/e66.c` (block 66, spell 0x32 Rockfall) called X014 export 49 through effect.h's
+  `x014_exp49`, declared with three parameters, so `x014_hit_flash(side, a, b, c)` got whatever r7 held as c (the light
+  table). The original passes 11 (`mov #11,r7` at 0x0604B282, the delay slot of the bf/s at 0x0604B280). effect.h's
+  `x014_exp49` now has four parameters and e66.c passes 11. Only `e66_main_task` (0x0604B1F8) changes: 880 -> 884 bytes
+  of C in its 912-byte slot, the rest of the rebuilt E66.BIN equal.
+- **`call_args.py --effects`** (the scene scan never read decomp/s3/effect; the blocks' calls are prototyped CALLF
+  macros, so a short declaration compiles cleanly): every built block (EFFECT_OUT) against the original, call by call,
+  in every function the build replaced with C. Both codes are traced with `trace()` (data flow; the original's
+  argument registers as set since the previous call). New in the trace for this: GCC's sibling calls (jmp/bra out),
+  GCC's braf switches (byte and word tables, the bound from the state or a mov before the cmp/hi), SHC's switches split
+  by a literal pool (bra to the jmp @r0) or bounded by a register kept from before a loop, tail-merged calls (one
+  jsr for two callees: the joined register's values on the incoming paths), a helper's address GCC spills to its frame,
+  1ST's shift helpers (no call: r4, or r0 and r5) and divides (r0-r3 only), and the function's incoming arguments
+  passed on untouched. Calls pair by callee, identical ones first, then by the most agreeing constants. The callee's
+  count: its C (1ST by address; X014's export slots by the slot's target in x014.c, all 133 entries, not
+  disasm.exports' first 0x400 bytes; X002 and the other modules at a base of their own), a block's own function by
+  what its original code reads or passes on to a callee that reads it, 1ST's library code by what it reads. Also
+  every CALLF declaration shorter than the callee's C or the original's stack words. Two fixes in shared helpers:
+  `reads_writes` counted `movt Rn` as a read (ef_handle_new seemed to take r4), `exec_one`'s add on a PARAM mark.
+- **Results** (the 22 Nov build of every block, main's C): 5,662 functions, 24,315 calls of the originals. Missing
+  arguments: 1, this one. Constants that differ: 0. Calls paired by count that don't pair: 4, all block 27's soft
+  float (its dead library is left out on purpose, 13 Nov). Registers a callee reads that neither side sets: 2, blocks
+  30 and 66's export 19 (`x014_anim_seek(m, id, frame)`): the original passes what `x014_anim_start` left in r6 (O109,
+  ENGINE_NOTES). Quiet (`--all`): 1,115 registers the original sets past the callee's count (SHC's leftovers: e.g.
+  r5 = 2/3/4 into ef_zoom_to(deg), which reads r4 only), 983 the C sets that the original doesn't, 176 callees called
+  a different number of times with every register covered. effect.h's change reaches only e66.c's call; the full
+  rebuild (queued: effargs_build, with `effects.py audit` and the scan on it) checks the other 68 blocks are unchanged.
+- **Why the 13 Nov audit and funcdiff didn't see it.** `effects.py audit` compares the sets of block addresses each
+  function's literals name (wrong binds), nothing about registers. funcdiff compares r4..r(n-1) and the stack words at
+  every call out of the function it runs, n from the callee: here the export slot's target, x014_hit_flash, 4, so r7
+  was compared, but only on the calls the captured states and the grid reach. Block 66's captures stop after 40 calls
+  of the main task (frames 148-226 of the X046 fire) and the grid runs on the first; the hit_flash call is made once,
+  in phase 0 on the frame the cast begins (+0xEA), most likely not among them (to confirm: effargs_fd66 runs
+  effect_test.py on the 22 Nov block and on the fixed one; effargs_cap gives the frame of the call). funcdiff can be made to compare the argument registers at every
+  call statically, which is what this check now does for the blocks; doing it dynamically would need a state on the
+  frame of every call, which the captures don't give. Where a declaration is short AND the callee has no C (1ST's
+  library), funcdiff takes the declaration's count (effect_test's `--nargs`), so a short one there hides the register:
+  the static check counts what the callee's code reads instead.
