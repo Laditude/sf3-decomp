@@ -77,7 +77,8 @@ ROWS = [R_('speed', 1, ('gs', 0xFC), 4), R_('shadow', 1, ('gs', 0xF8), 1), R_('c
         R_('difficulty', 2, ('fl', 0x23), 3, 4, 2, diff=True),
         R_('cursor', 3, ('gs', 0x112), 1, 0, 4, True, 1), R_('enemy', 3, ('gs', 0x113), 4, 0, 4, True, 0),
         R_('palette', 3, ('gs', 0x113), 3, 4, 4, True, 0), R_('walcuray', 3, ('gs', 0x11A), 4, 0, 8, True, 2, lv=True),
-        R_('tints', 3, ('gs', 0x112), 1, 4, 4, True, 1), R_('friend', 3, ('gs', 0xF7), 2, 0, 4, True, 0)]
+        R_('tints', 3, ('gs', 0x112), 1, 4, 4, True, 1), R_('friend', 3, ('gs', 0xF7), 2, 0, 4, True, 0),
+        R_('sort', 3, ('gs', 0xF7), 1, 4, 4, True, 0, new=True)]
 WATCH = [('gs', o) for o in range(0xF5, 0x11E)] + [('fl', b) for b in (0x23, 0x24, 0x38, 0x39, 0x3A)]
 
 
