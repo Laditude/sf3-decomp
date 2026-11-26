@@ -261,7 +261,7 @@ Decoded with round trip on all four discs: §6.
 - **picture_bin** (S1): raw 15-bit like the SPR files (§6i, done): LOGOBG 320 x 240; LOGOBLK, LOGONEW, NSLOGO, NSLOGOS
   304 x 112 (the Shining Force logo); THREE, THREES 104 x 104 (the "III").
 - **ILLUST.ILD** (PD, 14 MB, the illustration gallery): an offset table at the top; unknown inside.
-  **JIJIJANE.DAT** (S3, PD; played after the ending): not word-LZSS; unknown. **DEBUG.FNT:** the debug font, 128 8 x 8 cells of 8-bit colour numbers in ASCII order (§6i, done).
+  **JIJIJANE.DAT** (S3, PD; shown after the ending): a 256-colour palette (0x200 bytes) and a 512 x 240 8-bit bitmap, raw, then 2 zero bytes (X1DREAM copies them to CRAM 0x25F00800 and VDP2 0x25E00000; ENGINE_NOTES, 26 Nov 2026). **DEBUG.FNT:** the debug font, 128 8 x 8 cells of 8-bit colour numbers in ASCII order (§6i, done).
 - **Editable form:** a PNG per picture, sizes and depth in the manifest. Low priority.
 
 ### 4.13 icons (ITEM_CG.DAT, the PD's BOTAN_CG.DAT)
