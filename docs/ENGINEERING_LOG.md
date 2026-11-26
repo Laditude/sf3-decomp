@@ -1233,3 +1233,18 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   in 40; a 43 counts as a new game only after the title.
 - **Request 25 needed no change:** X006's walls word in the PD's OPPREM.MPD / MOVSEL.MPD is 0x00010000, and the original
   reads the BIOS there too (ENGINE_NOTES, 26 Nov).
+
+
+## 26 Nov 2026: Sort HQ by Level and Turn strip animations (branch qol-sortstrip)
+
+- **Sort in `x026_lists`, not a new function:** the module is laid out from scratch in every image, so the longer
+  `x026_lists` simply moves; no HELPER slot is needed (a `--pack` build of X026 with the switch finds no place for
+  `x026_cursor_init` (336 of 304 bytes): packed X026 is a switch-off identity build only, the tests use the unpacked
+  build with its overflow area).
+- **The choice lives in game state +0xF7's high nibble** (the nibble that held Unbroken Music's volume, removed in round
+  39), so SF3GLOBAL carries it with the other page-3 bytes; no new save space.
+- **Strip animation**: TS grows by 8 bytes only with `TURN_STRIP_ANIM` (`#if`, not `OPT()`: the struct fields can't
+  exist in a build without the switch). On PC the same would need the fields always present; for SF3PC the switch is
+  compiled as an ordinary `#if` constant like the strip itself.
+- **Measure before copying:** the HQ cursor's pulse is 22 frames (11 steps of 2), not the 11 the code suggests; the map
+  arrows are 16 on / 4 off (VDP1 command list, `Work/tmp/qolsort/strip_test.py`, `arrows.py`).
