@@ -1539,12 +1539,11 @@ ORIG(0x06012724) void s1st_sound_lock(void)
 #define SND_EFSLOT          0x06021674             /* s8 per effect id (0x200 up): its slot; 8 and up rotate 5-7 */
 /* Quiet Walcuray (OPT_QUIET_WALCURAY, options.h): his hum, the driver's song player 2 level (sound RAM 0x9900 + 2 x 96
  * + 0x48; 127, WQ_NORMAL, as the start-up s1st_sound_init sets players 2-7), and that level for the switch's volume
- * (1 + tenths; 1 mute: 0) */
+ * (1 + quarters, round 39; 1 mute: 0): 25 % 32 steps, 50 % 16, 75 % 7 (20 log10(100 / volume) / 0.375, rounded) */
 #define WQ_SE               0x284
 #define WQ_NORMAL           127
 #define WQ_LEVEL_NOW        MEM16(0x25A09A08)
-#define WQ_STEPS(v)         ((v) == 2 ? 53 : (v) == 3 ? 37 : (v) == 4 ? 28 : (v) == 5 ? 21 : (v) == 6 ? 16 :           \
-                             (v) == 7 ? 12 : (v) == 8 ? 8 : (v) == 9 ? 5 : (v) == 10 ? 2 : 0)
+#define WQ_STEPS(v)         ((v) == 2 ? 32 : (v) == 3 ? 16 : (v) == 4 ? 7 : 0)
 #define WQ_LEVEL            (OPT_QUIET_WALCURAY == 1 ? 0 : WQ_NORMAL - WQ_STEPS(OPT_QUIET_WALCURAY))
 #if CFG_HAS_WALCURAY
 ORIG(0x06017EB8) s32 s1st_wq_level(s32 id);

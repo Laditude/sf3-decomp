@@ -1,7 +1,7 @@
 """The options pages (CONFIG_PAGE, decomp/include/config_page.h; the user's three pages since options1, 26 Nov 2026) in real
 play on an image built with them.
 
-    python -I emu/config_page_play.py IMAGE.cue OUT [--phase menu|battle|all] [--layout full|definitive] [--save NAME]
+    python -I emu/config_page_play.py IMAGE.cue OUT [--phase menu|battle|all|hum] [--layout full|definitive] [--save NAME]
                                       [--frames N] [--no-difficulty]
 
 --layout: the rows the image has. full (default): every row of the three pages (an image built with the Definitive preset
@@ -20,13 +20,16 @@ menu (an image with SAVE_UNIFIED and the Campaign select): an empty internal mem
 battle: the internal memory holding the user's real Scenario 3 save --save (default Ch1 SFORCE33_07); power-on, the
    title, Continue (the title input of emu/bootstep.py); the battle loads with the save's own game state (its page bytes 0:
    the build's defaults); a force member's move phase, Saturn B (the free cursor), Start (the options), L (page 3): the
-   rows changed (cursor Normal, enemies 3x, palette white / red, Walcuray 70 %, tints Off, Friend Points Level), R (page 1),
+   rows changed (cursor Normal, enemies 3x, palette white / red, Walcuray 75 %, tints Off, Friend Points Level), R (page 1),
    B; Saturn C on the turn unit (x007_map_look's C display): CB_RGB holds the white / red palette; then from the state
    before the options (defaults) and from the one after (the changes), each AI-led for N frames (every force member given
    the AI flag, confirm tapped, as lockstep --auto): the turn-start flights (MAP_OBJ +52 / +56 and their frames), the AI's
    target cursor (its marker's +52, the frames it rests at each candidate) and the enemies' walks (their object's +52 and
    frames a cell). Then the game saved from the battle map's menu (Save), a power cycle and Continue: the game state's page
    bytes as set.
+hum (round 39; not in all): --save ExternalBackupRAM-Sc3-Ch1.bin:SFORCE33_13 (Walcuray's battle): his hum at the default's
+   level on Continue, then page 3's Walcuray row one step right, Save on the battle map, a power cycle and Continue: the hum
+   at that level (phase_hum).
 Writes OUT/report.txt and screenshots; exit 0 when every check passes. SYNTHETIC parts are labelled in the report."""
 import os, sys, struct, argparse, tempfile, json, shutil
 os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
@@ -46,9 +49,9 @@ X018_AT = 0x060895C8
 MAP_OBJ, UNIT_OBJ, SND_CUR2 = 0x0605DC8C, 0x0605DCD0, 0x06023858
 CB_STATE, CB_RGB, CB_SHOW = 0x060FC4B8, 0x060FC4BC, 0x43425331
 OPTIONS_DOWNS = 5
-WQ_LEVELS = [0, 74, 90, 99, 106, 111, 115, 119, 122, 125, 127]
+WQ_LEVELS = [0, 95, 111, 120, 127]                           # config_page.h CFG_LEVELS: 0 %, 25 %, 50 %, 75 %, 100 % (round 39)
 # the battle phase's page-3 changes: row -> (presses, button)
-CHANGES = [('cursor', 1, 'LEFT'), ('enemy', 3, 'RIGHT'), ('palette', 1, 'RIGHT'), ('walcuray', 4, 'RIGHT'), ('tints', 1, 'LEFT'),
+CHANGES = [('cursor', 1, 'LEFT'), ('enemy', 3, 'RIGHT'), ('palette', 1, 'RIGHT'), ('walcuray', 1, 'RIGHT'), ('tints', 1, 'LEFT'),
            ('friend', 1, 'RIGHT')]
 checks, lines = [], []
 
@@ -73,7 +76,7 @@ ROWS = [R_('speed', 1, ('gs', 0xFC), 4), R_('shadow', 1, ('gs', 0xF8), 1), R_('c
         R_('camera', 2, ('gs', 0x11B), 1), R_('orientate', 2, ('fl', 0x38), 1, 6, 2, True, 0, new=True),
         R_('difficulty', 2, ('fl', 0x23), 3, 4, 2, diff=True),
         R_('cursor', 3, ('gs', 0x112), 1, 0, 4, True, 1), R_('enemy', 3, ('gs', 0x113), 4, 0, 4, True, 0),
-        R_('palette', 3, ('gs', 0x113), 3, 4, 4, True, 0), R_('walcuray', 3, ('gs', 0x11A), 10, 0, 8, True, 3, lv=True),
+        R_('palette', 3, ('gs', 0x113), 3, 4, 4, True, 0), R_('walcuray', 3, ('gs', 0x11A), 4, 0, 8, True, 2, lv=True),
         R_('tints', 3, ('gs', 0x112), 1, 4, 4, True, 1), R_('friend', 3, ('gs', 0xF7), 2, 0, 4, True, 0)]
 WATCH = [('gs', o) for o in range(0xF5, 0x11E)] + [('fl', b) for b in (0x23, 0x24, 0x38, 0x39, 0x3A)]
 
@@ -257,10 +260,10 @@ def page3_battle(r, rows, label):
     exp_a = (c0[0] & 0xF0) | 1                                  # cursor normal: 0 + 1
     if tints: exp_a = (exp_a & 0x0F) | (1 << 4)                 # tints off: 0 + 1
     exp_b = (4) | (2 << 4)                                      # enemy 3x: 3 + 1; palette white / red: 1 + 1
-    exp_c = WQ_LEVELS[7] + 1                                    # 70 %: level 119 + 1
+    exp_c = WQ_LEVELS[3] + 1                                    # 75 %: level 120 + 1
     check(c1[0] == exp_a, f'{label}: cursor Normal{" and tints Off" if tints else ""}: +0x112 = {c1[0]:#04x} (expected {exp_a:#04x})')
     check(c1[1] == exp_b, f'{label}: enemies 3x and palette white / red: +0x113 = {c1[1]:#04x} (expected {exp_b:#04x})')
-    check(c1[2] == exp_c, f'{label}: Walcuray 70 %: +0x11A = {c1[2]} (level 119 + 1)')
+    check(c1[2] == exp_c, f'{label}: Walcuray 75 %: +0x11A = {c1[2]} (level 120 + 1)')
     check(c1[4] == (c0[4] & 0xF0) | 2, f'{label}: the Friendship Counter at Level: +0xF7 = {c1[4]:#04x} (bits 0-1: 2, qol_runtime.h)')
     check(c1[3] == c0[3], f'{label}: the reserved byte +0x118 unchanged ({c1[3]})')
     check(r.opts() == o1, f'{label}: the original\'s options unchanged by page 3')
@@ -583,6 +586,63 @@ def phase_battle(a, x018, x032, rows, raw_bram=None):
           f'changed: the other monsters at 1x as the item\'s rule has it: {[(hex(v), sd) for v, *_, sd in wc if not en(sd)]}')
 
 
+def phase_hum(a, x018, x032, rows, raw_bram=None):
+    """(round 39, 26 Nov 2026) Walcuray's hum at the page's levels in real play: the user's save of his battle (--save,
+    Ch1 SFORCE33_13: S3 battle 4, scene 7) continued: the hum (effect 0x284 on song player 2, SND_CUR2) at the default's
+    level (the save's page bytes 0: the build's QUIET_WALCURAY, 50 % in the Definitive: CFG_LEVELS 111), read from a state
+    (the driver's player 2 level, sound RAM 0x9A08); then on page 3 the Walcuray row one step right (75 %: +0x11A = 120 + 1),
+    the game saved from the battle map's menu, a power cycle and Continue: the hum at 120"""
+    import game_lockstep as G
+    w = next(x for x in rows if x['k'] == 'walcuray')
+    fname, rec = a.save.split(':')
+    stored, data = G.raw_records(os.path.join(WORK, 'incoming', 'saves_2026-11-02', fname))[rec]
+    save = [f for f in U.bram_files(G.bkr(stored)) if f['name'].startswith('SFORCE33')][0]
+    scene = struct.unpack_from('>H', save['data'], 0xC + 0x10)[0]
+    say(f'--- the hum: the user\'s {fname} {rec} (scene {scene}, battle {struct.unpack_from(">H", save["data"], 0xC + 0x18)[0]}), '
+        f'its page bytes {[save["data"][0xC + o] for o in CFG]}')
+    files = [(save['name'].encode(), save['comment'], save['date'], save['data'])]
+    r = continue_battle(a, files, 'h1', scene, raw_bram)
+    if r is None: return
+    f = wait_hum(r)
+    check(f is not None, f'h1: the hum (0x284 on player 2) started ({f} frames after the battle ran)')
+    if f is None: r.close(); return
+    r.run(60)
+    lv = walcuray_level(r, os.path.join(a.out, 'h1_hum.state'))
+    check(lv == WQ_LEVELS[w['d']], f'h1: the hum at the default\'s level: player 2 {lv} (CFG_LEVELS[{w["d"]}] = {WQ_LEVELS[w["d"]]})')
+    m = to_move_phase(r)
+    check(m is not None, f'h1: a force member\'s move phase (unit {turn_unit(r)}, frame +{m})')
+    if m is None: r.close(); return
+    r.tap('A', 30); r.tap('START', 4)
+    up = wait_x018(r, x018)
+    check(up is not None, f'h1: Start on the free cursor opens X018\'s options ({up} frames)')
+    if up is None: r.close(); return
+    r.run(120)
+    r.tap('L2', 60)
+    p3 = [x['k'] for x in rows if x['p'] == 3]
+    for _ in range(p3.index('walcuray')): r.tap('DOWN', 14)
+    r.tap('RIGHT', 14); r.run(20); r.shot('h1_walcuray_75')
+    want = min(w['d'] + 1, w['last'])
+    check(r.cfg()[2] == WQ_LEVELS[want] + 1, f'h1: Walcuray one step right ({want}): +0x11A = {r.cfg()[2]} (level {WQ_LEVELS[want]} + 1)')
+    r.tap('A', 4); r.run(120)
+    r.tap('A', 30); r.run(60)
+    before = {n: f_['data'] for n, f_ in r.bram().items()}
+    saved = save_from_map_menu(r, before, x032)
+    check(saved, 'h1: the battle map menu\'s Save wrote the save file')
+    raw_saved = r.bram_raw() if saved else None
+    r.close()
+    if not raw_saved: return
+    say('--- a power cycle (the memory out of the core, a new core) and Continue')
+    r = continue_battle(a, [], 'h2', scene, raw_saved)
+    if r is None: return
+    f = wait_hum(r)
+    check(f is not None, f'h2: the hum started ({f} frames after the battle ran)')
+    if f is not None:
+        r.run(60)
+        lv = walcuray_level(r, os.path.join(a.out, 'h2_hum.state'))
+        check(lv == WQ_LEVELS[want], f'h2: the hum at the page\'s level: player 2 {lv} (CFG_LEVELS[{want}] = {WQ_LEVELS[want]})')
+    r.close()
+
+
 def save_from_map_menu(r, before, x032, limit=6000):
     """the free cursor (Saturn B), walked with the D-pad until its marker (MAP_OBJ +108, the cell x007_map_look picks)
     stands on a cell no unit stands on; confirm: the battle map's menu (x007_map_menu); Down and confirm: Save (file
@@ -648,6 +708,7 @@ def main():
         f'page 3 {sum(x["p"] == 3 for x in rows)})')
     if a.phase in ('menu', 'all'): phase_menu(a, x018, rows)
     if a.phase in ('battle', 'all'): phase_battle(a, x018, module_bytes(a.cue, 'X032.BIN'), rows)
+    if a.phase == 'hum': phase_hum(a, x018, module_bytes(a.cue, 'X032.BIN'), rows)
     say('PASS' if checks and all(checks) else 'FAIL')
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
     sys.exit(0 if checks and all(checks) else 1)

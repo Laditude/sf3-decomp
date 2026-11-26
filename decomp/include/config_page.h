@@ -41,7 +41,7 @@
 #define CFG_FRIEND          (CFG_B_E << 8 | 0)    /* the Friendship Counter's place: 0 beside every name, 1 the selected pair's beside
                                                      the level name, 2 none (stored + 1: qol_runtime.h's QR_FC_NAMES, _LEVEL,
                                                      _NONE; X017 reads bits 0-1, the page keeps bits 2-3 0) */
-#define CFG_MUSIC_VOLUME    (CFG_B_E << 8 | 4)    /* (reserved) Unbroken Music: the volume adjustment */
+#define CFG_MUSIC_VOLUME    (CFG_B_E << 8 | 4)    /* (reserved: was for Unbroken Music's volume adjustment, removed in round 39) */
 #define CFG_MUSIC_TOWNS     (CFG_B_D << 8 | 8)    /* (reserved) Unbroken Music: continues in towns */
 /* the five bytes from +0xF5 (SF3GLOBAL's copy: the bytes of a word and one more, no data block) */
 #define CFG_BYTES           5
@@ -137,20 +137,18 @@
 #define CFG_DEF_ENEMY       (OPT_ENEMY_MOVE_SPEED ? OPT_ENEMY_MOVE_SPEED - 1 : 0)
 #define CFG_LAST_PALETTE    3               /* 3 Off (round 32, 24 Nov 2026: "need to be able to turn on/off"): the original colours */
 #define CFG_DEF_PALETTE     (OPT_COLOUR_BLIND_PALETTE ? OPT_COLOUR_BLIND_PALETTE - 1 : 0)
-#define CFG_LAST_WALCURAY   10              /* the page's values: mute, 10 % .. 100 % (the level of each: CFG_LEVELS) */
-#define CFG_DEF_WALCURAY    (OPT_QUIET_WALCURAY ? OPT_QUIET_WALCURAY - 1 : 10)
+#define CFG_LAST_WALCURAY   4               /* the page's values: 0 %, 25 %, 50 %, 75 %, 100 % (round 39; the level of each:
+                                               CFG_LEVELS) */
+#define CFG_DEF_WALCURAY    (OPT_QUIET_WALCURAY ? OPT_QUIET_WALCURAY - 1 : 4)
 #define CFG_LAST_TINTS      1
 #define CFG_DEF_TINTS       1               /* the item on: its rows apply */
 #define CFG_LAST_FRIEND     2
 #define CFG_DEF_FRIEND      (OPT_FRIENDSHIP_COUNTER ? OPT_FRIENDSHIP_COUNTER - 1 : 0)   /* the item's place: 1 names, 2 level */
 
 /* Walcuray's volumes as the driver levels his hum plays at (options.h QUIET_WALCURAY: 127 less 20 log10(100 / volume)
- * / 0.375 steps; mute 0), mute and 10 % .. 100 % */
-#define CFG_WQ_LEVEL(v)     ((v) == 0 ? 0 : 127 - ((v) == 1 ? 53 : (v) == 2 ? 37 : (v) == 3 ? 28 : (v) == 4 ? 21 :         \
-                             (v) == 5 ? 16 : (v) == 6 ? 12 : (v) == 7 ? 8 : (v) == 8 ? 5 : (v) == 9 ? 2 : 0))
-#define CFG_LEVELS          { CFG_WQ_LEVEL(0), CFG_WQ_LEVEL(1), CFG_WQ_LEVEL(2), CFG_WQ_LEVEL(3), CFG_WQ_LEVEL(4),            \
-                              CFG_WQ_LEVEL(5), CFG_WQ_LEVEL(6), CFG_WQ_LEVEL(7), CFG_WQ_LEVEL(8), CFG_WQ_LEVEL(9),            \
-                              CFG_WQ_LEVEL(10) }
+ * / 0.375 steps; 0 % mute: 0): 0 %, 25 %, 50 %, 75 % and 100 % (round 39; 1ST's WQ_STEPS the same), 0, 95, 111, 120, 127 */
+#define CFG_WQ_LEVEL(v)     ((v) == 0 ? 0 : 127 - ((v) == 1 ? 32 : (v) == 2 ? 16 : (v) == 3 ? 7 : 0))
+#define CFG_LEVELS          { CFG_WQ_LEVEL(0), CFG_WQ_LEVEL(1), CFG_WQ_LEVEL(2), CFG_WQ_LEVEL(3), CFG_WQ_LEVEL(4) }
 
 #define CFG_STATE           ((u8 *)MEM32(0x0602A054))   /* the game state (X002's data word 7) */
 /* the stored field of K (CFG_<item>): its nibble or byte */

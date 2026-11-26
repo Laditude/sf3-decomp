@@ -643,7 +643,7 @@
 /* X007 0x06059820 (x007_unit_walk_path) and 0x06058528 (x007_ai_turn): how fast an enemy (record +0x97 none of 0, 3, 6, 7, 8, 9: not a
  * guest or the player's own) walks on the battle map. A VALUED switch (0 off; the builder bakes it from the item's setting, the
  * tools take NAME=N), 1 + the setting since 24 Nov 2026 (it was the setting itself, 1x being no switch; the item on at 1x is now
- * 1, as QUIET_WALCURAY's 11 is the item on at 100 %, so the second config page can offer the speeds): 1 is 1x (the original's,
+ * 1, as QUIET_WALCURAY's 5 is the item on at 100 %, so the second config page can offer the speeds): 1 is 1x (the original's,
  * no change without CONFIG_PAGE), 2 is 1.5x (the unit object's speed +52 0xC0000, acceleration +56 0x60000; the game's 0x80000 /
  * 0x40000), 3 is 2x (0x100000 / 0x80000, the game's own walk-back values), 4 is 3x (0x180000 / 0xC0000), 5 is Instant (the per-cell
  * record updates kept, the object put on the last cell, still, facing the last step). With CONFIG_PAGE the speed is the game
@@ -667,7 +667,7 @@
  * a secondary config window accessible by pressing L or R on the standard config window"). L or R on the options opens it,
  * L or R goes back, B leaves as on the first page. It lists the settings of the items built in that can change safely during
  * play (decomp/include/config_page.h; Work/analysis/runtime_settings_2026-11-24.md): FAST_AUTO_CURSOR (normal / fast),
- * ENEMY_MOVE_SPEED (1x .. Instant), COLOUR_BLIND_PALETTE (the three palettes), QUIET_WALCURAY (mute, 10 % .. 100 %) and,
+ * ENEMY_MOVE_SPEED (1x .. Instant), COLOUR_BLIND_PALETTE (the three palettes), QUIET_WALCURAY (0 %, 25 %, 50 %, 75 %, 100 %) and,
  * with PD_BATTLE_TINTS, the tint list's added rows (off / on); with this switch each of those reads its value from the game
  * state where it acts (X007, 1ST, X014), its own switch's value the default. The values are game-state bytes, so each save
  * keeps its own; with SAVE_UNIFIED, SF3GLOBAL's options block carries them as the main menu's defaults for new games.
@@ -1006,16 +1006,21 @@
 /* 1ST 0x0601293C (s1st_sound_pump, the effect branch): Quiet Walcuray. Walcuray's hum is sound effect 0x284 (song 0x84 of
  * the effect bank on song player 2: SND_EFSLOT), which S3's X1BTL304 (battle 4), X1BTL328 (battle 28) and the cutscenes
  * X1DESUTO and X1DESU02 start and nothing else plays. A valued switch, 0 off (the original's 100 %); otherwise 1 + the
- * volume in tenths: 1 mute, 2 10 %, ..., 4 30 % (the default), ..., 11 100 %. Before an effect starts on player 2 its level
+ * volume in quarters: 1 0 % (mute), 2 25 %, 3 50 % (the default), 4 75 %, 5 100 % (the user, 26 Nov 2026, round 39 "a)":
+ * "Walcuray's setting becomes 0/25/50/75/100, default 50"; until then 1 + tenths, 4 30 %). Before an effect starts on
+ * player 2 its level
  * (the 68000 driver's player word +0x48, sound RAM 0x9A08: 127 as s1st_sound_init sets players 2-7 at start-up, each step
  * one total-level step of the chip, 0.375 dB) is set by command 0x05 (sl_seq_volume, no fade) when it differs: 127 less the
- * volume's attenuation (20 log10(100 / volume) / 0.375 steps: 30 % is 28 steps, -10.5 dB) for 0x284 in S3's own scenes (the
+ * volume's attenuation (20 log10(100 / volume) / 0.375 steps: 50 % is 16 steps, -6 dB) for 0x284 in S3's own scenes (the
  * active bank S3), back to 127 for any other effect; mute stops player 2 instead of starting 0x284. Nothing else in the
  * game changes the effect players' level after the start-up (only players 0 and 1, the music and jingles, take volume
  * commands), so every other sound plays as before. The user, 11-13 Nov 2026 (the item sheet): "a volume setting with mute, 30 % by default". Catalog
  * tp-walcuray-be-quiet (Quality of life: on by default) */
 #ifndef OPT_QUIET_WALCURAY
 #define OPT_QUIET_WALCURAY 0
+#endif
+#if OPT_QUIET_WALCURAY < 0 || OPT_QUIET_WALCURAY > 5
+#error "OPT_QUIET_WALCURAY is 0 (off) or 1 + the volume in quarters: 1 0 %, 2 25 %, 3 50 %, 4 75 %, 5 100 %"
 #endif
 
 /* The Scenario 1 HQ bookcase (the user, 23 Nov 2026, the mods sheet: "Adds a bookcase to Synbios' HQ in the same place as later
