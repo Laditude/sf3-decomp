@@ -489,12 +489,21 @@ def measure(r, frames, tag):
 
 def boot_continue(r, scene, limit=20000):
     """the title input (emu/bootstep.py --title --auto: confirm every 20 frames, Start every 120 from 900) until the save's
-    scene runs"""
+    scene runs. (26 Nov 2026, round 39) On an all-in-one the Campaign select comes up after the title: Scenario 3 chosen
+    there (emu/campsel_nav.py, 2 DOWNs from Scenario 1, as definitive_test.py's S3 Continue); without it the confirm taps
+    take the cursor's entry, Scenario 1 (r39v_hum's first run, on the all-in-one, never reached the battle). A Standalone
+    has no list: the navigator passes the buttons on. Each scene change is reported"""
+    from libretro_host import PAD
+    from campsel_nav import CampselNav
+    nav, last = CampselNav(2), None
     for f in range(limit):
         b = ('B',) if f % 20 in range(10, 13) else ()
         if f > 900 and f % 120 in range(60, 64): b = ('START',)
-        r.run(1, b)
+        r.h.buttons = nav.buttons(r.h, {PAD[x] for x in b}); r.h.run(1); r.frame += 1
         w = r.where()
+        if w and w[1:3] != (last or (0, None, None))[1:3]:
+            last = w; say(f'   frame {f}: scene {w[1]} entry {w[2]}' + (f' (the Campaign select chose {nav.choice:#x})'
+                                                                       if nav.choice is not None else ''))
         if f > 1200 and w and w[1] == scene and r.h.read(0x06030FA0 + (0x103 >> 3), 1)[0] & (1 << (0x103 & 7)):
             return f
     return None
