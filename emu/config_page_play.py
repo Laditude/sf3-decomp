@@ -39,6 +39,7 @@ CHANGES = [('cursor', 1, 'LEFT'), ('enemy', 3, 'RIGHT'), ('palette', 1, 'RIGHT')
            ('friend', 1, 'RIGHT')]
 WQ_LEVELS = [0, 74, 90, 99, 106, 111, 115, 119, 122, 125, 127]
 checks, lines = [], []
+NO_TINTS = False        # --no-tints: the image has no tints row (pd-battle-tints off, as in the Definitive preset): five rows
 
 
 def say(t):
@@ -160,17 +161,17 @@ def page2(r, rows, label):
     r.tap('R2', 60); r.shot(f'{label}_page2')
     c0 = r.cfg()
     check(c0 == r.cfg(), f'{label}: R opens the second page; nothing written on opening (page bytes {[hex(x) for x in c0]})')
-    for i, (name, n, b) in enumerate(CHANGES[:rows]):
+    for i, (name, n, b) in enumerate([c for c in CHANGES[:rows] if not (NO_TINTS and c[0] == 'tints')]):
         if i: r.tap('DOWN', 14)
         for _ in range(n): r.tap(b, 14)
         r.run(20)
     r.shot(f'{label}_page2_changed')
     c1 = r.cfg()
     exp_a = (c0[0] & 0xF0) | 1                                  # cursor normal: 0 + 1
-    if rows >= 5: exp_a = (exp_a & 0x0F) | (1 << 4)             # tints off: 0 + 1
+    if rows >= 5 and not NO_TINTS: exp_a = (exp_a & 0x0F) | (1 << 4)   # tints off: 0 + 1
     exp_b = (4) | (2 << 4)                                      # enemy 3x: 3 + 1; palette white / red: 1 + 1
     exp_c = WQ_LEVELS[7] + 1                                    # 70 %: level 119 + 1
-    check(c1[0] == exp_a, f'{label}: cursor Normal{" and tints Off" if rows >= 5 else ""}: +0x112 = {c1[0]:#04x} (expected {exp_a:#04x})')
+    check(c1[0] == exp_a, f'{label}: cursor Normal{" and tints Off" if rows >= 5 and not NO_TINTS else ""}: +0x112 = {c1[0]:#04x} (expected {exp_a:#04x})')
     check(c1[1] == exp_b, f'{label}: enemies 3x and palette white / red: +0x113 = {c1[1]:#04x} (expected {exp_b:#04x})')
     check(c1[2] == exp_c, f'{label}: Walcuray 70 %: +0x11A = {c1[2]} (level 119 + 1)')
     if rows >= 6:
@@ -496,9 +497,11 @@ def main():
     ap.add_argument('--phase', default='all')
     ap.add_argument('--save', default='ExternalBackupRAM-Sc3-Ch1.bin:SFORCE33_07')
     ap.add_argument('--frames', type=int, default=6000)
+    ap.add_argument('--no-tints', action='store_true', help='the image has no tints row (the Definitive preset): five rows')
     ap.add_argument('--rows', type=int, default=6, help='the page\'s rows on this image (6 with pd-battle-tints and the '
                                                          'Friendship Counter)')
     a = ap.parse_args()
+    global NO_TINTS; NO_TINTS = a.no_tints
     a.cue = os.path.abspath(a.cue); a.out = os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
     x018 = x018_bytes(a.cue)
