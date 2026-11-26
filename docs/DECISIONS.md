@@ -436,6 +436,26 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   essential - are there any other methods we can consider? I saw another widescreen project that pushed to 352x256 and has
   legible text, is it just a matter of reconsidering proportions?" So: the narrowed-font options are rejected; a 352-wide
   mode is being studied (Work/runs/agents/2026-11-26_wide352.md); C phase 2 waits.
+- **27 Nov 2026, round 43** (verbatim with each row's assumption and options in `answers_43.md`):
+  - Art, the Standalones and the names: "Yes, they should all be drawing from the same pool of definitive models. Add PD's white
+    lord to the all in one - except I thought White Lords (Spiriel troops with red sword and white armour) already were. The
+    terminology is a bit messy. Can we stick with Royal Guard = Emperor Domaric's guard unit in S2 that never appears as an
+    enemy, and White Lords are Spiriel's force unit that appears as an enemy in S1?" (the art pass's renames to be checked
+    against this).
+  - Reserves RA5: "a) for the HQ reserves is fine, the HQ reserves might have more than 9 in reserves so scrolling like PD is
+    okay. Only the pre-battle transfer screen has the styling and fucntions discussed recently. HQ reserves appears as
+    original, just with scrolling with L/R".
+  - Battle music: M5 "Yeah, 0x11 replaces 0x2F" (S2 B18's second floor); M6 "Can you send an updated version of the csv I sent
+    you with the music on, showing the choices confirmed so far, with the thief ruins also + any additional I've missed from
+    the 28 battles with no area? Just show all the battles that were previously submitted + those 28."; M7 "I mistook the map
+    for something else. 0x3F should stay for this map, but this means I might have miscounted the other maps. I should be
+    able to resolve this with the csv requested."; M8 "S3 battle 28 keeps same songs (but still add the distinct battles to
+    the csv as rows), others I need to consider, just mark them with an additional column containing ! For any that are in
+    contention"; M9 "Play 0x09 after he arrives, and also add this (and any other examples where this happens in battle) to
+    the sheet".
+  - Weapons (the modelling session's row), David's cestus: "is it not optimal to locate the part of Kahn's fist that
+    comrpises the Cestus model, and then remove the right hand of the target and replace with the cestus aligned at the
+    wrist?" (passed to the modelling session).
 - **27 Nov 2026, round 42** (34 answers verbatim, each with its row's assumption and options, in `answers_42.md`). Short form:
   - Revised Soundtrack: M1 the "battle" row = the battle map's own background track (combat-scene music is per character,
     not part of it); M2 "A)"; M3 the user sends a before/after allocation CSV for a moddable template (on the sheet as
