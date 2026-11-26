@@ -27,7 +27,7 @@ battle: the internal memory holding the user's real Scenario 3 save --save (defa
    target cursor (its marker's +52, the frames it rests at each candidate) and the enemies' walks (their object's +52 and
    frames a cell). Then the game saved from the battle map's menu (Save), a power cycle and Continue: the game state's page
    bytes as set.
-hum (round 39; not in all): --save ExternalBackupRAM-Sc3-Ch1.bin:SFORCE33_13 (Walcuray's battle): his hum at the default's
+hum (round 39; not in all): --save ExternalBackupRAM-Sc3-Ch1.bin:SFORCE33_11 (Walcuray's battle, his flag 0x301 clear): his hum at the default's
    level on Continue, then page 3's Walcuray row one step right, Save on the battle map, a power cycle and Continue: the hum
    at that level (phase_hum).
 Writes OUT/report.txt and screenshots; exit 0 when every check passes. SYNTHETIC parts are labelled in the report."""
@@ -597,7 +597,7 @@ def phase_battle(a, x018, x032, rows, raw_bram=None):
 
 def phase_hum(a, x018, x032, rows, raw_bram=None):
     """(round 39, 26 Nov 2026) Walcuray's hum at the page's levels in real play: the user's save of his battle (--save,
-    Ch1 SFORCE33_13: S3 battle 4, scene 7) continued: the hum (effect 0x284 on song player 2, SND_CUR2) at the default's
+    Ch1 SFORCE33_11: S3 battle 4, scene 7) continued: the hum (effect 0x284 on song player 2, SND_CUR2) at the default's
     level (the save's page bytes 0: the build's QUIET_WALCURAY, 50 % in the Definitive: CFG_LEVELS 111), read from a state
     (the driver's player 2 level, sound RAM 0x9A08); then on page 3 the Walcuray row one step right (75 %: +0x11A = 120 + 1),
     the game saved from the battle map's menu, a power cycle and Continue: the hum at 120"""
@@ -609,6 +609,11 @@ def phase_hum(a, x018, x032, rows, raw_bram=None):
     scene = struct.unpack_from('>H', save['data'], 0xC + 0x10)[0]
     say(f'--- the hum: the user\'s {fname} {rec} (scene {scene}, battle {struct.unpack_from(">H", save["data"], 0xC + 0x18)[0]}), '
         f'its page bytes {[save["data"][0xC + o] for o in CFG]}')
+    # X1BTL304's init (0x0605EB8C) starts the hum only with flag 0x301 clear (set while Walcuray is quiet: 0x0605E774 stops
+    # it, 0xFB, and sets the flag); a save made then continues without it (r39v_hum2: Ch1 SFORCE33_13 has it set, _11 not)
+    f301 = save['data'][0x1AC + (0x301 >> 3)] >> (0x301 & 7) & 1
+    check(not f301, f'the save\'s flag 0x301 clear (X1BTL304 starts the hum on Continue): {f301}')
+    if f301: return
     files = [(save['name'].encode(), save['comment'], save['date'], save['data'])]
     r = continue_battle(a, files, 'h1', scene, raw_bram)
     if r is None: return
