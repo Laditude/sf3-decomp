@@ -75,8 +75,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'emu'))
 from paths import WORK
-sys.path.insert(0, HERE)
-import art_pass                                    # (the all-in-one's art pass, 26 Nov 2026: tools/decomp/art_pass.py)
+# the all-in-one's art pass (26 Nov 2026: tools/decomp/art_pass.py), loaded by its path: never put HERE on sys.path at the
+# top. The relink's workers (parjobs, spawn) run this file's top again and then import relink_modules by name, which must
+# be the new copy's (`relink`: NEW/tools/decomp first; its banks_map.h): HERE first gave them this folder's, whose
+# decomp/include has no banks_map.h (every module "NOT RELINKED", art1-fit/art1-img 26 Nov)
+import importlib.util
+_spec = importlib.util.spec_from_file_location('art_pass', os.path.join(HERE, 'art_pass.py'))
+art_pass = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(art_pass)
 ART_FILES, ART_REP = {}, []                        # the art pass's files of the scenario's directory {name: path}, report
 
 BANKS = os.environ.get('BANKS_DIR') or os.path.join(WORK, 'banks')      # (BANKS_DIR: the builder's run, above)
