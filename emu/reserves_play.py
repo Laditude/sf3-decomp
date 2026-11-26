@@ -190,11 +190,11 @@ class Run:
         self.say(f'NOT LOADED: the file\'s scene {scene} was not reached in {self.a.frames} frames'); self.shot('not_loaded')
         return False
 
-    def settle(self, frames=3000):
-        """cancel taps until the field loop idles 30 frames: any button turns a page, and cancel also leaves a menu (a church
-        save continues in the priest's menu: the talk button chose its first icon again and again, SFORCE33_12) and answers
-        a question no"""
-        back = NV.buttons(self.h)[1]
+    def settle(self, frames=6000):
+        """until the field loop idles 30 frames: talk taps for 600 frames (they turn a cutscene's pages: SFORCE33_14's HQ
+        plays a long one after the load), then cancel taps for 300 (they leave a menu: a church save continues in the
+        priest's menu, where the talk button chose its first icon again and again, SFORCE33_12), in turn"""
+        talk, back = NV.buttons(self.h)
         idle = 0
         for f in range(frames):
             if NV.is_idle(self.h):
@@ -203,7 +203,8 @@ class Run:
                 self.run(1)
             else:
                 idle = 0
-                self.run(1, (back,) if f % 20 in range(10, 13) else ())
+                b = talk if f % 900 < 600 else back
+                self.run(1, (b,) if f % 20 in range(10, 13) else ())
         return False
 
     def request(self, row, entry):
