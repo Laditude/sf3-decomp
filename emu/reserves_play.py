@@ -7,8 +7,9 @@ by talking to the HQ's person, and what the screen and the force hold read from 
 
 The file (an original SFORCE31/32/33 file of Work/saves or Work/incoming/saves_2026-11-02, SF3X's compressed S3 files
 decoded to the game's own) is the only one in the internal backup RAM; the image boots as emu/sync_save_play.py's
-second part does: the title, the Campaign select's entry of the save's scenario (emu/campsel_nav.py), its Gabriel's room, the file menu's Continue,
-the list (FM_SCEN 4: every scenario's games), the file, which loads in its own bank.
+second part does: the title, the Campaign select's Scenario 3 (emu/campsel_nav.py; Scenario 1's and 2's entries open their own
+title flow, X1DREAM's lines, which this driver doesn't answer), S3's Gabriel's room, the file menu's Continue, the list (FM_SCEN 4:
+every scenario's games), the file, which loads in its own bank.
 --hq ROW: the bank's scene row ROW asked for from the loaded field (SYNTHETIC: a scene request, as bestiary_test.py
   --scene), for a save made away from an HQ.
 --stand-ins: SYNTHETIC: every character 0-59 not in the controlled force put in its reserve, standing in for a character
@@ -116,7 +117,8 @@ class Run:
         return grp, lead, nib, lv, won
 
     def names(self, ids):
-        return ', '.join(f'{i} {self.h.read(CHARS + 0xB0 * i, 12).split(bytes(1))[0].decode("ascii", "replace")}' for i in ids)
+        return ', '.join(f'{i} ' + ''.join(chr(c) if 32 <= c < 127 else '?' for c in self.h.read(CHARS + 0xB0 * i, 12).split(bytes(1))[0])
+                         for i in ids)              # (printable ASCII: a record not yet set up holds other bytes)
 
     # ---- the model ---------------------------------------------------------------------------------------------------
     def limit(self, grp, won):
@@ -151,7 +153,7 @@ class Run:
     # ---- the boot: the file continued --------------------------------------------------------------------------------
     def boot(self):
         h, PAD = self.h, self.PAD
-        nav = CampselNav({1: 0, 2: 1}.get(self.bank, 2))    # the Campaign select's entry of the save's own scenario
+        nav = CampselNav(2)          # Scenario 3: its Gabriel's room lists every scenario's files (S1's, S2's own rooms don't)
         menu, listed, cleared, tries = None, None, False, 0
         dirs = ['LEFT', 'RIGHT', 'UP']
         scene = struct.unpack_from('>h', self.save, 12 + 0x10)[0]
