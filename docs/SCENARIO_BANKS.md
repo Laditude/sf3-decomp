@@ -2536,9 +2536,10 @@ needs no new table.
 ### 16.9 The art pass: the monster/NPC art review applied (26 Nov 2026, art1)
 
 The user's review (DECISIONS.md "the monster/NPC art review and widescreen" and the entries after it, c14c6c53) as a fixed
-step of the all-in-one (`banks` and `image` with `BANKS_ALL`; the Standalones unchanged): `tools/decomp/art_pass.py` holds
-the per-item lists (ids, slots, names; the bytes come from the player's discs), `banks_build.py` applies them. Report:
-`Work/runs/agents/2026-11-26_art1.md`.
+step of the all-in-one (`banks` and `image` with `BANKS_ALL`) and, from 27 Nov 2026 (DECISIONS round 43: "they should all
+be drawing from the same pool of definitive models"), of the Definitive Standalones S1 / S2 (`banks` and `image` without
+it): `tools/decomp/art_pass.py` holds the per-item lists (ids, slots, names; the bytes come from the player's discs),
+`banks_build.py` applies them. Reports: `Work/runs/agents/2026-11-26_art1.md`, `2026-11-27_art3.md`.
 
 - **What the all-in-one showed before.** The port (`port_scenes.py`, "S3's version": the same model number and name in S3)
   already draws S3's model for every S1/S2 monster whose model the review's S3 list names (Mercenary, Cerberus, Giga
@@ -2568,6 +2569,21 @@ the per-item lists (ids, slots, names; the bytes come from the player's discs), 
   more: S1's banks may then grow within the directory table's place, as Leaders Speak's (`item_text.place_limit`; on the
   26 Nov image S1's `_ST02B2.BIN` 37,592 -> 37,608 bytes after the item text step, the largest bank 0xB38C of 0xB400); S3's
   never longer (`text_room` counts the base disc's sizes before they are replaced). A Japanese bank keeps its names (reported).
+- **The names against the user's terms** (round 43: "Royal Guard = Emperor Domaric's guard unit in S2 that never appears as
+  an enemy, and White Lords are Spiriel's force unit that appears as an enemy in S1"; pictures in
+  `Work/reports/art_names_2026-11-27/`): X8PC711 (plumed helmet, gold) is S2's 0x0B / 0x83 Royal Guard, side 6 allies in S2
+  battles 22-26, the same file on S3 and the PD; S3's 0x0B has S2's 0x0B's stats and S2's Royal Guard map sprite (sprite
+  0xD3, X1BTL63's set). X8PC805 (white armour, red sword) is S1's 0x69, Spiriel's troops (S1 battles 13 and 14), the same
+  file on S2, S3 and the PD; the all-in-one already drew S1's 0x69 with S3's copy (the PD's White Lord was on it). S1's 0x0B
+  is an unused placeholder (level 0, in no battle, a 6-byte X8PC711) with the plumed knight as its map sprite. S3's
+  X8PC904 (0xCC) is S3's X8PC798 (0x62 Brute's) byte for byte. So the four renames stand; the PD keeps its 0x69 "White
+  Knight" (in no PD battle).
+- **The Standalones** (27 Nov 2026): the same lists on Definitive S1 and S2. The kept looks' files take the next ids of the
+  scenario's root after the port's (the Bestiary's file still last): S1 1,589 entries of 1,621 (`_SA0816.BIN`), S2 1,519 of
+  1,536 (from 0x0020B800; `_2A0816.BIN`, `_2A0872-878.BIN`). S1's names in its 80 banks after the item text and Leaders
+  Speak steps (`image`), within the table's place (`item_text.place_limit`: 0xB400 there; only `_ST02B2.BIN` grows,
+  +16 bytes; the largest stays `_ST02E1.BIN`, 0xB38C). S3's own banks keep their names on a Standalone (no S3 monster is
+  shown there).
 - **Not needed:** the Kraken Arm and Leg: S2's X8PC865 / X8PC866 are the PD's X8PC773 / X8PC774 byte for byte; the PD swapped
   the two names (S2's Arm is the PD's Leg, the same monster: FIX_KRAKEN_SLOW's S2 0xA5 and PD 0x49), so the review's
   name pairing compared Arm with Leg. S2's Scissor Crab (0x97) is drawn with S3's X8PC851, the same file as S2's.
