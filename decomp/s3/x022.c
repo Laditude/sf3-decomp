@@ -74,8 +74,9 @@
 
 /* (26 Nov 2026) the Synchronology's phase 2 (banks.h bank_ff_start; docs/SYNC_BATTLES.md "Phase 2"): a cutscene entered
  * in the middle runs from its start with the skip flag holding the message it resumes at (above 0: the debug skip's -1
- * is left as it was) and the display off. While it runs so, a walk puts the actor at its end at once and animations
- * are not waited for, so the skipped part's places come about in a few frames; at that message the skip ends: the
+ * is left as it was) and the display off. While it runs so, moves end and turns are made at once (X005's move-to and
+ * turn-toward, export 44 here) and animations are not waited for, so the skipped part's places come about in a few
+ * frames; at that message the skip ends: the
  * display on, the colours back from a fade-out (s1st_fade_in does nothing when they are not faded out). Only with
  * BANK_SYNC (the all-in-one with the Synchronology): every other build compiles as before */
 #ifndef BANK_SYNC
@@ -943,12 +944,6 @@ ORIG(0x060715B8) void x022_actor_walk_to(s32 a, s32 x, s32 z)
     u8 *o = x008_actor(a);
     if (o) {
         o[99] = 0;
-        if (FF_ON) {                                    /* (a cutscene run to its middle: the actor there at once) */
-            MEM32(o + 12) = x;
-            MEM32(o + 20) = z;
-            MEM32(o + 40) = 0;
-            MEM32(o + 48) = 0;
-        }
         x005_obj_move_to(o, x, MEM32(o + 16), z);
     }
 }
@@ -1073,6 +1068,10 @@ ORIG(0x06071828) void x022_actor_turn_to(s32 a, s32 angle)
     u8 *o = x008_actor(a);
     if (!o)
         return;
+    if (FF_ON) {                                /* (a cutscene run unseen to its middle: turned at once) */
+        MEM16(o + 8) = ang;
+        return;
+    }
     for (;;) {
         cur = MEMS16(o + 8);
         d = (s16)(ang - cur);
