@@ -4518,6 +4518,52 @@ as it is.
     S2COMN1.SEQ) and TON stayed, and the driver's song player 0 (0x9900, header long +0x10) ran 0xAA10 = bank 4 + 0x510,
     song #1; the active map's entry 10 read {0x1400A500, 0x80000AB8}. The boot reads STAFF.SEQ's 2 sectors after
     SOUND.DAT: +16 frames once at power-on.
+- **Unbroken Music** (code + host model + Beetle, 26 Nov 2026; options.h UNBROKEN_MUSIC / UNBROKEN_MUSIC_BATTLE, `decomp/s3/1st.c`
+  um_*, X007 x007_battle). **What a combat does to the music in the original:** x007_battle saves the map's id
+  (s1st_128C8: 0x0602190C = SND_CUR(0)), sends 0xF2 (player 0 faded to 3/4) before the fade to black, and after x013_combat
+  queues the attacker's song (`x007_unit_sound`), which the pump starts on song player 0 in the map's place (a group that
+  isn't loaded is read into SEQ bank 3 first). X014's level-up sends 0x00 (players 0 and 1 stopped) and jingle 0x106. After
+  the scene: 0xF2, 0xFB-0xFD (players 2-7 stopped), the post-combat hook (SCENE_HOOK(7)), then 0xF9 starts the saved id
+  from its first event (its group read back when the combat song took bank 3); when the hook ends the battle (res != 0)
+  no 0xF9: the combat song plays on into the next scene. The pump runs on odd frames and takes the effect queue first.
+  - **The driver keeps a paused song's place.** Command 03 (`cmd_song_pause`, player_command 0x10: a running player only)
+    sets the player's held bit (+0 bit 6), releases its notes and leaves its record (0x9900 + 96 n) and its 16 channel
+    records (WORK + 0x200 n) alone; the player tick skips a held player. Command 04 clears the bit and the sequence goes on
+    from the same read pointer (its stream record: the original driver's 0x5260 + 0x20 n, the C driver's
+    drv_seq_streams, +0 the read pointer). A start (01) on a paused player is a normal restart (case 3: notes freed, then
+    started). So a song can wait on player 0 while player 1 plays another.
+  - **The switch:** X007 queues UM_BEGIN (0xEE) before s1st_128C8, UM_END (0xEF) before 0xF9, UM_OVER (0xED) when the hook
+    ends the battle (ids no table lists; the custom-song range now ends at 0xEC). 1ST's pump keeps a state in sound RAM
+    0xA4F0 (and SND_GROUP at UM_BEGIN in 0xA4F2): sound RAM's area-list room past the 0x404 bytes the start-up copies,
+    below P12's bank 4 (zero in all 1,321 states of P12's scan, read by nothing; the start-up's clear of 0xB000 bytes
+    resets it). Armed, the scene's first music id (or 0x00) holds player 0 and starts the song on player 1 (priority 3,
+    its table volume); held, 0x00 stops player 1 only, 0xF0 / 0xF2 / 0xF3 act on player 1, a jingle's end leaves player 0
+    held, 0xF9 counts as UM_END. UM_END: player 1 stopped, then player 0 let go at level 1 and faded to its volume
+    (command 05 rate 1, as 0xF1's fade-in). A combat song from a group that isn't loaded is read into bank 3 (and its
+    TON) as the original does, the callback (s1st_song_start, its argument's top byte the id) starting it on player 1;
+    at UM_END the group loaded at UM_BEGIN, when it lists the map's id, and that group's TON are read back to the same
+    addresses and the callback (top byte 0xFF) lets player 0 go: its pointers point at the same bytes again. UM_OVER:
+    player 0 stopped, the combat song lingers on player 1 until the next music request or jingle. The component
+    (UM_THROUGH): music ids and 0xF2 / 0xF3 dropped, 0x00 stops player 1 only, jingles hold and let go player 0 as anywhere.
+  - **Measured** (the all-in-one with the Synchronology and P12's options, built twice: Unbroken Music, and with the component
+    too; the sync run to S2B1's end on Beetle, 23,000 frames, with `Work/tmp/unbroken/um_wrap.py` (the music queue every frame,
+    sound RAM every 4 frames around each scene) and `um_check.py`): S2B1's 5 combat scenes, its map song 0x32 (S2COMN1, SEQ
+    bank 3, group 20). **Unbroken Music:** each scene's song played on player 1, 0x03 four times from bank 4 (header 0xAA10:
+    P12's resident theme, so Unpromoted Audio's songs still play) and 0x05 once from bank 2; player 0 held (flags 0xC0, status
+    3) for 300-750 frames with its stream read pointer fixed (0x6AE97, 0x6B268, 0x6B482, 0x6B6D3, 0x6B6C4); after UM_END
+    it ran on from the same pointer in all 5, its level 75 (0xF2's 3/4) set to 1 and faded up (5, 10, 17 ... 71 over 47
+    frames, to 100). The original's 0xF9 starts the song again from its first event. **The CD path** (SYNTHETIC: bank 4's
+    count word set to 0 at frame 2000, as a build without Unpromoted Audio's bank 4, the S1 / S2 Standalones): 0x03 read
+    STAFF.SEQ into bank 3 (the loaded group 20 -> 28 -> 20) and played on player 1; at UM_END S2COMN1 was read back and
+    player 0 let go 92 frames later from its held pointer (0x6AE97; 0x6B263 -> 0x6B268, one event on; 0x6B40D: the note
+    there, then the 0x81 reference after it), faded 7 -> 78 over 48 frames. **Continues through battle:** no song on
+    player 1 in any scene (0x03 / 0x05 queued and dropped), player 0 never held, its pointer moving through each scene
+    (22-63 values a scene) and its level 100 throughout. No level-up came in the run; the host model
+    (`Work/tmp/unbroken/harness`: the pump, `s1st_song_start`, `s1st_sound` and the um_ helpers cut from 1st.c and compiled
+    for the PC against a model of the 8 players and 1ST's load queue, with S3's tables) covers it: X014's 0x00 then 0x106
+    leave player 0 held to UM_END (the component: held for the jingle only, as on the field), UM_OVER lets the combat song
+    play on until the next request, and a combat song equal to the map's id leaves the map's song playing until a stop
+    holds it.
 - **The queue's stall inside a combat scene** (12 Nov 2026, Definitive S1 battles 107-109 on the decomp engine; the
   same on unified131): X014 queues its model and stage files with no address before reading their parts
   (`x014_preload`, export 0, and `x014_stage_queue`: 1ST seeks the file and sets its whole length reading, so its

@@ -3,6 +3,41 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **26 Nov 2026 (unbroken): Unbroken Music and Continues through battle (UNBROKEN_MUSIC, UNBROKEN_MUSIC_BATTLE).** The
+  user's behaviour (rounds 37-38, DECISIONS.md); the means are ours:
+  - **Pause, not "restart at the bar".** The map's song stays on song player 0, paused by the driver's command 03 (its
+    record and channel records, sequence position included, untouched while paused); the combat song plays on player 1
+    (the jingle / overlay player), priority 3 and its table volume as on player 0. At the end command 04 lets player 0 go
+    from level 1 faded up with command 05 rate 1, as 0xF1 fades a song in. So the song resumes exactly where it stopped,
+    better than the accepted fallback.
+  - **The fallback became a reload.** A combat song outside group 0, bank 4 and the loaded group (S1/S2 monsters' 0x01 /
+    0x03 without Unpromoted Audio's bank 4; Unoma's 0x38) still reads its SEQ into bank 3 (and TON) as the original does;
+    at UM_END the map's group (and TON) are read back to the same addresses and player 0 goes on from that load's
+    callback: its pointers point at the same bytes again. The CD reads are the original's (its 0xF9 reads the map's group
+    back the same way). Only when the map's id is listed in the group loaded at UM_BEGIN is the group read back.
+  - **Signalling through the music queue.** X007 queues UM_BEGIN / UM_END / UM_OVER (0xEE / 0xEF / 0xED, ids no table
+    lists), so they reach the pump in order with the scene's other requests; the custom-song ids (tools/music/custom.py,
+    stha.py, editor/audio_api.py) now end at 0xEC. The pump's state (2 words) is in sound RAM 0xA4F0-0xA4F3, the
+    driver's area-list room below P12's bank 4 (zero in every state, read by nothing: P12's scan), so the start-up's
+    clear resets it and no work-RAM register row is taken.
+  - **Callbacks by number.** The two load callbacks go through `s1st_song_start` (FN(0x06012814)) with a marker in the
+    argument's top byte (0 in every original load), not a C function pointer cast to u32 (SF3PC is 64-bit).
+  - **UM_OVER** (the post-combat hook ended the battle): the map's song is stopped and the combat song plays on until
+    the next music request, as the original's combat song does; the next request (or a jingle) ends it.
+  - **During the scene:** 0x00 (a monster's silent turn, X014's level-up) holds player 0 and stops player 1; 0xF0 /
+    0xF2 / 0xF3 work on player 1 (the original's on the combat song); a jingle's end doesn't let player 0 go; 0xF9 is
+    UM_END. The component drops every music id and 0xF2 / 0xF3 and stops player 1 only on 0x00; a jingle still holds the
+    map's song while it plays (the engine's rule for jingles everywhere).
+  - **The Volume setting** has no effect (the user kept it "even if redundant"); its help text says so, the question
+    of what it should adjust is O101, and CFG_MUSIC_VOLUME (+0xF7 high nibble) stays reserved. Continues in towns stays
+    planned.
+  - **Proof:** fitcheck S1 S2 ALL --off --ident: all FIT, spare bytes as before (X045 8 / 172, X001 188, X035 288, X003 868 /
+    1,796), 35 switches-off modules equal the nightly baseline; ALL's 1ST 6,948 bytes free (8,188 before), X007 3,082. Beetle,
+    the all-in-one with the Synchronology (Work/tmp/unbroken img_base / img_comp, the sync run to S2B1's end): 5 of 5 combat
+    scenes resumed the map's song from its held stream pointer, faded in; Unpromoted Audio's bank-4 theme played on player 1;
+    the CD path (SYNTHETIC, bank 4 emptied) read the map's group back and resumed 92 frames later; the component kept the map's
+    song running at level 100 with no combat song (ENGINE_NOTES "Unbroken Music"). Level-up, UM_OVER: a host model of the C.
+
 - **26 Nov 2026 (P13, branch p13-layout): the disc layout step.** `tools/disc/layout.py` + `build_disc.py --layout` (banks_build, decomp_image, the builder's S3 recipe pass it): every extent gets
   a role and the track is re-ordered (S1/S2 Standalone: pre, tail, core, scenes, core2, S3; all-in-one: pre, S3, S2, S1,
   core2, core, tail; no S1/S2 files: the base order). Sectors move by XOR with a code from 24 header-bit basis codes

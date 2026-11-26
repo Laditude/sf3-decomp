@@ -400,7 +400,7 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   plan, as the Extensions do (`catalog.auto_frameworks`; the planner and the default selection); and it can also be ticked by hand,
   when nothing needs it. A template that doesn't take it blocks the build with the reason, as for an Extension.
 - **Core > Quality of life** also holds HQ Bestiary and Revised Soundtrack (both **off by default**: an item's `default_off`),
-  Unbroken Music (renamed from Looping Music; planned) with its component **Continues through battle** and the settings
+  Unbroken Music (renamed from Looping Music; available since 26 Nov 2026, below) with its component **Continues through battle** and the settings
   **Continues in towns (HQ/Blacksmith/Pub/Church)** and **Volume adjustment** (0/25/50/75/100, default 50), and Scenario 1 HQ
   bookcase added (planned). **Bestiary Trackers** is a component of the HQ Bestiary (`component_of`; the CSV lists it beneath).
 - **Tweaks** now hold **Ease of Use** (Blacksmith Selection, Turn order strip, the character controls, Haggle Adjustment, Haggled
@@ -420,6 +420,16 @@ Items are grouped into sections. Top to bottom they are also the **load order** 
   pages, and the message window when a monster, boss or guest speaks (townspeople keep none). Made in the game from the
   sprites it already loads: nothing is read from your discs for it and nothing is added to the image. Open: OPEN_ISSUES O92
   (a weapon with a two-number range meets the points) and O93 (the look, for review).
+- **Unbroken Music** is available (26 Nov 2026, rounds 37-38; Quality of life, **on by default**): after a combat scene the
+  battle map's music carries on from where it stopped, fading back in, instead of starting again from the top. During the
+  combat scene the map music waits, paused, while the scene plays its own music as before. Its component **Continues through
+  battle** (**off by default**; it needs Unbroken Music) goes further: the combat scene plays no music of its own, and the map
+  music keeps playing through it at its normal volume, under the scene's sounds and voices (a level-up fanfare still pauses it
+  while the fanfare plays, as fanfares do everywhere in the game). The **Volume adjustment** setting (0-100 %, default 50) is
+  kept but changes nothing at present: with Continues through battle on the map music keeps its own volume, and without it the
+  map music is paused during the scene. **Continues in towns** is planned: its setting changes nothing yet. Combat songs the
+  game has to read from the disc (a monster's theme from a group that isn't loaded) still read it as the original does, and
+  the map's music is read back after the scene before it carries on, so the load times are the original's.
 
 Each mod has a small badge: **SF3Sync** (the project's own), **Premium Disc** (a fix Sega made there, brought to the
 whole game) or **Translation patcher** (an item of the SF3 Translation Project's patcher). Mods you add yourself

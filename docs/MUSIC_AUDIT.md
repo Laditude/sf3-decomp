@@ -28,7 +28,7 @@ not in the repo. Points marked *(guess)* are not verified.
 - **Sound effects do differ.** 25 of S2's 132 effects changed in S3, 16 of them replaced by stubs.
   S2 scene scripts call 13 of them (21 calls in 16 files). The X007 battle-music tables also differ
   per scenario.
-- **Room for new music:** ids 0x48–0xEF (168) are free. The four tables are packed together and
+- **Room for new music:** ids 0x48–0xEC (165) are free (0xED–0xEF: Unbroken Music's requests since 26 Nov 2026). The four tables are packed together and
   have to be moved to grow. Each group SEQ file can be at most 24,576 bytes and each TON at most
   47,104 bytes. A song can use only SOUND.TON (16 shared voices) plus one swappable TON.
 
@@ -48,7 +48,8 @@ not in the repo. Points marked *(guess)* are not verified.
 |---|---|
 | 0x00 | Stop music: stop sequence slots 0 and 1 (0x06017CA8), current id = -1 |
 | 0x01–0x47 | Music: id map → group → slot 0 (§1.2). 0x0A and 0x34–0x47 are new in S3/PD |
-| 0x48–0xEF | Unused. The lookup finds nothing and falls back to resident song 0 (code path, not tested) |
+| 0x48–0xEC | Unused. The lookup finds nothing and falls back to resident song 0 (code path, not tested) |
+| 0xED–0xEF | (26 Nov 2026, options.h UNBROKEN_MUSIC) X007's UM_OVER, UM_BEGIN, UM_END around a combat scene: 1ST's pump takes them before the table; with neither switch nobody sends them |
 | 0xF0 | Fade music out (0x06017E4C(0,0,1)), current id = -1 |
 | 0xF1 | The next song fades in (start mode [0x060238C0] = 2) |
 | 0xF2 / 0xF3 | Music volume to 3/4 / back to the song's volume |
@@ -365,7 +366,7 @@ the song S3 plays as 0x07/0x08. S1's 0x10 is MURBFLD.SEQ, which has the same con
     (the group's TON). Bank 1 holds the effects.
   - A TON may hold several voices; SF3's each hold one.
 - **Effects processing:** one global DSP effect (SF3's DELAY.EXB) applies to all music.
-- **Ids:** music ids are bytes; 0xF0–0xFF are commands. That leaves 0x48–0xEF free: 168 ids.
+- **Ids:** music ids are bytes; 0xF0–0xFF are commands and 0xED–0xEF Unbroken Music's requests (26 Nov 2026). That leaves 0x48–0xEC free: 165 ids.
 
 ### 4.2 Registering an id
 
