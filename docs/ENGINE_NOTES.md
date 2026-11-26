@@ -6211,6 +6211,67 @@ within the original's own timing spread. The tool, its rule and the per-file res
   local origin 176, clear sprite -176 .. 351 x 239, RBG0 Px / Cx 176, every shaded line + 32 half pixels; (b)'s camera x
   row 0.825 of the original's (state 22: -5,300 against -6,424).
 
+## Widescreen 352, phase 2: AI and random outcomes under the 28.64 MHz clock (Beetle, 26 Nov 2026; O111)
+
+- **The test** (Work/tmp/wide352p2/test: `p2.py` a run, `lane.py` a queue lane, `cmp2.py` the turn-level comparison and
+  verdict, `mech.py` where the random streams part, `diag.py` the draws game frame by game frame, `summary.py` the table).
+  Each S3 story battle from its load state (Work/runs/scenes sc<N>_load), AI against AI (record +0x96 set on the frame a
+  force member is on the field without it; B held while an X003 text window is open, else tapped for 2 game frames in 20
+  by the game-frame counter 0x06029A18), on the original disc as orig (320), Pa and Pb (the state switched to 352 by the
+  study's patch, the branch's 352 C installed: wide352p1's w352p.py). The patch sets SMPC CurrentClockDivisor 61; Beetle
+  takes VDP2 Clock28M and the SMPC, sound and CD block ratios from it at the next frame start (smpc.cpp SMPC_StartFrame),
+  so the CD block and the 68K keep real time and a patched state matches a real 352 boot (story_a's states: divisor 61,
+  Clock28M 1, SMPC_ClockRatio 0x23C23C23). Logged by turn: GS +0x11F the round, +0x2A the index, the actor, every unit on
+  the field (cell, HP, MP, statuses +0x9B-0xA9), the seed GBR+0x33C, the game frames (sgl_frame_synch 0x0600E722 entries)
+  and SGL random draws (0x0600E820 entries) so far; each X013 action (export 0, 0x06080B5C: the action at 0x0605DC00, the
+  actor's cell; at the captured return the critical 0x06087EA0, counter 0x06087EA1, miss 0x06087EA2, damage 0x06087E78
+  (s32), EXP, the hit list 0x06087EB8); 1ST's 16 read records (0x06024400 + 32 i, +24 the state) with their first and last
+  V-blank and game frame. Two runs depart at the first turn whose units, order or action differ. The original's spread:
+  the original again with lockstep's first 8 perturbations (`delay_hook`: 500-8,000 cycles a game frame, a V-blank or
+  before the slave's frame-end job, start phases of half and a whole V-blank) to 900 V-blanks past the departure, and
+  `spread_verdict`'s rule at the turn level.
+- **The original holds its course; 352 leaves it.** Battles 4, 5, 6: under all 8 perturbations the original kept the same
+  seed at every turn (sc4 with +2,000 a frame: another seed from turn 7, the same outcomes). 320 with the branch's
+  switch-off C for the same four functions installed (P0: `s1st_fb_copy`, `s1st_fb_copy_start`, `x003_task`,
+  `x003_task2`) kept the original's seeds at every turn of battles 4 and 6 (10,000 V-blanks). Pa and Pb depart within the
+  first rounds (battle 4: (a) the seed from turn 10, the outcomes from turn 15; (b) from turn 7; battle 5: (a) the same
+  over 20 turns, (b) from turn 8 / 10; battle 6: both seeds from turn 3, outcomes from turns 10 / 11; battle 7: from turn
+  28), and Pa / Pb with the perturbations depart the same way: two stable courses, the clock's difference far outside the
+  original's spread. Per battle: Work/runs/agents/2026-11-26_wide352p2.md.
+- **Mechanism 1: game frames in real-time stages.** Every game frame draws SGL random numbers: one in `sgl_frame_synch`
+  (0x0600E74A), and the frame's tasks more: X014 `x014_cam_update`'s camera shake (3 a frame while 0x0609D1BC is 1 or 3;
+  returns 0x0608E5FE / E616 / E62C), the spell effects' particles (the effect block in RAM: returns 0x0604B13C, 0x0604BFFC,
+  0x0604C00A, 0x0604C05C, 2-32 a frame), the battle scene file's animations (0x0605FF14-0x0605FFEC, 0x0605EB8E-0x0605EBBC).
+  At 352 the SH-2s, SCU and VDP1 run 6.7% faster while the CD block, the 68K and the V-blank keep real time, so fewer
+  frames run late (3 V-blanks or more) and a stage bounded by real time holds more game frames. Battle 6, turn 2: the read
+  of file 229 took 34 V-blanks in both, 16 game frames at 320 and 17 at 352; the turn 472 / 474 game frames and 3,134 /
+  3,143 draws; X014's shake ran game frames 275-311 (V-blanks 952-1025) at 320 and 275-312 (939-1014) at 352. Battle 4: an
+  effect's particle burst began 29 game frames (59 V-blanks) into its stage at 320 and 30 (61) at 352. One frame more or
+  less moves the seed, and the next roll (hit, critical, damage spread, the turn order's bonus) differs.
+- **Mechanism 2: X012's unwritten stack.** Battle 7, turn 27 (unit 0x2A's AI move): 49 game frames at 320, 40 at 352
+  from the same seed, another destination. With the master stack below r15 filled after every frame in both runs
+  (SYNTHETIC, lockstep `poison_stack`), 320 and 352 agree for 35 turns (3,200 V-blanks): the move picker's scores for
+  unreachable candidates are read without being written ("Lockstep and the original's timing spread"), and hold what the
+  V-blank interrupt's CD pass left below the r15 it interrupted; at 352 the interrupt falls elsewhere in the computation.
+- **Holding 352 to the original's pacing would not restore it.** Pa65 / Pb65 (SYNTHETIC: Pa / Pb with the 320 clock and
+  display timing kept, VDP1 drawing 352 wide, VDP2 showing 320 of it: the ideal of a pacing fix that makes each 352 frame
+  late exactly when the same work would be late at 26.85 MHz) depart too: battle 6, (a) from turn 24 (seed 18), (b) from
+  turn 11 (seed 10). The 352 picture is more work per frame than the original's (VDP1 fills 10% more width; (b)'s wider
+  view has more polygons; the sweep's CPU-late frames: orig 4,539, Pa 4,134, Pb 4,343), so its frames run late at other
+  frames than the original's even at the original's clock, and mechanism 2 depends on where in a frame the interrupt
+  lands, which no frame-level pacing keeps. A pacing in SGL (the frame's ready time, set by the slave at 0x0600EA38 in
+  job 4, against the free-running timer from the swap in `sgl_isr_vblank_out` 0x060041D4, scaled 61 / 65) is therefore
+  not proposed.
+- **What would make the outcomes independent of the clock** (a design, not built: it changes the original's random
+  sequence at 320 too, so it is a gameplay choice, the user's): (1) two generators: the logic's draws (X012's AI, X013's
+  rolls, X007's turn order 0x06056B18, the scenes' rules) keep SGL's seed GBR+0x33C, the presentation's draws (the per-frame
+  draw in `sgl_frame_synch`, `x014_cam_update`, the effect library and blocks, the scene files' animations, 1ST's
+  draws returning to 0x060137D0) take a second seed, so the logic's stream advances only with logic draws whatever the frame count;
+  (2) X012's unreachable-candidate scores read as a fixed value instead of the stack's leftovers (x012_ai_wander,
+  x012_ai_magic's unset scores). With both, 320 and 352 (and any C speed) play a battle alike for the same input, with the
+  original's rules and odds but not its exact sequence. Every caller of `sgl_rand16` (0x0600E820) and its wrappers has to
+  be classified as logic or presentation first.
+
 ## The Synchronology's line cuts: X022's skip, the field's first event, a battle's two bosses (code + Beetle, 26 Nov 2026; `SYNC_BATTLES.md` "Phase 2")
 
 - **X022's skip flag** (FADE[2], 0x06023AF8; set to -1 by the debug task 0x06070504 while R is held in debug mode, 0
