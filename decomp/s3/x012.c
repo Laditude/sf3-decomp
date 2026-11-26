@@ -4340,7 +4340,11 @@ ORIG(0x060782DC) s32 x012_ai_wander(s16 unit, u16 *cost, u16 *attr, s16 *ctx, s1
      * it, and the calls below run under it. F is that frame, at the original's address whatever GCC's layout (the
      * build's object code checked: room at r15 + 0x38, F at r15 + 0x58 of a 0x250-byte frame) */
     u8 room[WANDER_FRAME];
+#ifdef PLATFORM_PC
+    WanderFrame *F = (WanderFrame *)room;   /* PLATFORM_PC: the frame is room itself */
+#else
     WanderFrame *F = (WanderFrame *)((u8 *)__builtin_dwarf_cfa() - WANDER_FRAME);
+#endif
     s16 n, i, y, v, *p;
     s32 kind;
     s16 *w = F->w, *cands = F->cands, *ok = F->ok, *c = F->c;
@@ -4441,7 +4445,11 @@ ORIG(0x06078F10) s32 x012_ai_magic(s16 unit, u16 *cost, u16 *attr, s16 *act, s16
 {
     /* as wander's: room right under the registers GCC saves, the original's frame F in it at its own address */
     u8 room[MAGIC_FRAME];
+#ifdef PLATFORM_PC
+    MagicFrame *F = (MagicFrame *)room;   /* PLATFORM_PC: the frame is room itself */
+#else
     MagicFrame *F = (MagicFrame *)((u8 *)__builtin_dwarf_cfa() - MAGIC_FRAME);
+#endif
     s16 (*cands)[74] = F->cands, (*scores)[74] = F->scores, *cnt = F->cnt, *key = F->key, *idx = F->idx, *r = F->r;
     s16 i, j, k, n, any, best, tgt, ix;
     u8 (*sp)[2] = F->sp, (*sel)[2] = F->sel, *ch = F->ch, *row;

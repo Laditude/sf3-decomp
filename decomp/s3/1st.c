@@ -665,6 +665,9 @@ ORIG(0x060111C0) void s1st_frame_wait(s32 n)
         MEM8(0x06021970) = 0;
         if (!DEBUG_ON && PAD_HOLD == 0x88)
             s1st_09D0C(3, 0);
+#ifdef PLATFORM_PC
+        sf3_pc_caller_r13 = i;   /* PLATFORM_PC: what effects 31 / 34 read as their caller's r13 (this wait's counter) */
+#endif
         s1st_jobs_run(0x100);
         if (LOAD_SHOW) {
             s1st_show_scsp(s1st_text_cell(0, 1));
@@ -3326,6 +3329,13 @@ ORIG(0x060152E8) s32 s1st_dsp_job_kill(s32 id)
 
 /* the DSP's interrupt (int 69 through a dispatcher that saves nothing, so every register is kept): r0-r7, MACH,
  * MACL and SR saved around s1st_dsp_irq_body, which follows it in the same slot */
+#ifdef PLATFORM_PC
+static void s1st_dsp_irq_body(void);
+ORIG(0x060103EC) void s1st_dsp_irq(void)
+{
+    s1st_dsp_irq_body();   /* PLATFORM_PC: no register save (the host does it), the body is the interrupt */
+}
+#else
 KEEPR0(0x060103EC)
 ORIG(0x060103EC) void s1st_dsp_irq(void)
 {
@@ -3338,6 +3348,7 @@ ORIG(0x060103EC) void s1st_dsp_irq(void)
                      "mov.l @r15+,r2\n\tmov.l @r15+,r1\n\tbra 2f\n\tmov.l @r15+,r0\n\t"
                      ".align 2\n1:\t.long _s1st_dsp_irq_body\n2:" ::: "memory", "pr");
 }
+#endif
 
 /* its body (interrupts masked): VDP2's TVSTAT and the VCNT low byte (| 0x06024332) kept; with the DSP marked
  * running (0x06021516): the first interrupt (2) marks it 1, the next ends it: PPAF read (kept at 0x06022570) and,
