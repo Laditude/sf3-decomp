@@ -74,6 +74,20 @@ Steps (slots: what the job gives the queue's CPU budget):
                alternatives (decomp/include/sf3.h), else the branch pc-compat-2 (until that is on main). SKIP when the
                SF3PC folder or its tools/nightly_pc.py is missing. SF3PC is only run, never pulled, fetched or pushed
                (another session works there); the script serialises itself; the step gives it --jobs 4.
+  The all-in-one (26 Nov 2026; NOT in the default run: `queue --only img_aio,story_aio,sync_aio,all_build_aio,all_aio,all_report`
+  or the steps queued one by one):
+  img_aio, img_aio_nosync   7  tools/builder/build.py definitive --force: the all-in-one Definitive with the builder's
+               defaults (the template's plan has the Synchronology on), img_aio_nosync the same with chronological-cut off;
+               then boot_check (the cartridge as the build record says)
+  story_aio_s1..s3, story_aio_nosync_s1..s3   1  emu/story_run.py on that image: the Campaign select in Gabriel's room
+               takes the scenario (story_run --campsel, auto from the build record), then S3 as story_s3 (60,000 frames),
+               S1 / S2 as story_s1 / story_s2 (300,000 frames)                                   (after img_aio / _nosync)
+  sync_aio  1  emu/sync_run.py on img_aio: the Synchronology's scripted run from power-on (SYNC_FRAMES); PASS when no check
+               failed and no fault (the switches done, and why it stopped, are the reason)                  (after img_aio)
+  all_build_aio  1  emu/own_start.py on img_aio (no build): its own start state for the sweep, check "own start state"
+  all_aio_k (k 0-2)  1  emu/alldrive.py over a third of the S3 battle rows on img_aio from that start, as all_on_k
+  all_report also compares the aio rows (when there are any) with the off rows; with no off rows of the date's own it
+               takes the latest earlier date's (the switch-off build is ident's, byte for byte) and says which
 
 A step's checks run one after another; a step whose image build fails drops its dependants (jobq --if-ok), which the summary
 lists as NOT RUN. Rerunning `queue` for the same date adds the steps again (a finished step's results are overwritten).
@@ -105,6 +119,8 @@ EXT_BATTLE_STATES = [STATES + n for n in ('4', '6', '9')]           # docs/EXTEN
 WIDE_STATE = os.path.join(WORK, 'runs', 'scenes', 'sc4_load.state')  # S3 battle 301 (battle number 81) from its load
 WIDE_BANK_FILE, WIDE_BATTLE = 448, '81=X1BTL301.BIN'               # the bank in VOICEEG.DAT (file 448, unused in that battle)
 WIDE_BANK_MODULES = 'X005 X007 X008 X012 X013 X014 X017'.split()
+AIO = {'img_aio': [], 'img_aio_nosync': ['--disable', 'chronological-cut']}   # (26 Nov 2026) build.py definitive's extra options
+SYNC_FRAMES = 300000                     # sync_aio: as long as a Standalone story run (about 50 minutes)
 
 # step: (slots, after, in the quick run)
 STEPS = {
@@ -121,18 +137,27 @@ STEPS = {
 for _k in range(DRIVE_PARTS):
     STEPS[f'all_on_{_k}'] = (1, ['all_build_on'], False)
     STEPS[f'all_off_{_k}'] = (1, ['all_build_off'], False)
-STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off') for k in range(DRIVE_PARTS)], False)
+    STEPS[f'all_aio_{_k}'] = (1, ['all_build_aio'], False)
+for _i in AIO:                           # (26 Nov 2026) the all-in-one
+    STEPS[_i] = (7, [], False)
+    for _s in ('s1', 's2', 's3'): STEPS[f'story_{_i[4:]}_{_s}'] = (1, [_i], False)
+STEPS['sync_aio'] = (1, ['img_aio'], False)
+STEPS['all_build_aio'] = (1, ['img_aio'], False)
+STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off', 'aio') for k in range(DRIVE_PARTS)], False)
 # builds that share a work folder run one after another (the first night, 17 Nov 2026: img_s1 and img_s2 raced on the
 # builder's banks_cache entry for S3, and all_build_on and img_s3 on decomp_build/S3/scenes/image); waiting only, so
 # one failing doesn't drop the next (no --if-ok)
 # img_pd waits for img_s2 (the scenario layer's builds share the builder's analysis cache); lockstep for ident, whose
 # switch-off modules it plays (waiting only: an ident FAIL is a baseline difference, the modules are still there)
 SERIAL = {'img_s2': ['img_s1'], 'img_pd': ['img_s2'], 'all_build_off': ['img_s3'], 'all_build_on': ['all_build_off'],
-          'lockstep': ['ident']}
-ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd', 'all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch',
-         'ident', 'lockstep', 'play_s1', 'play_s2', 'bank_battles', 'story_s3', 'story_s1', 'story_s2'] + \
-        [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off')] + ['all_report', 'pc']
-OPT_IN = {'pc'}     # steps a default `queue` leaves out (`queue --only pc` runs them): the PC check needs the SF3PC project
+          'lockstep': ['ident'], 'img_aio': ['img_pd'], 'img_aio_nosync': ['img_aio']}
+AIO_STEPS = list(AIO) + [f'story_{i[4:]}_{s}' for i in AIO for s in ('s3', 's1', 's2')] + ['sync_aio', 'all_build_aio']
+ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd'] + AIO_STEPS[:2] + ['all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch',
+         'ident', 'lockstep', 'play_s1', 'play_s2', 'bank_battles', 'story_s3', 'story_s1', 'story_s2'] + AIO_STEPS[2:] + \
+        [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off', 'aio')] + ['all_report', 'pc']
+# steps a default `queue` leaves out (`queue --only pc` runs them): the PC check needs the SF3PC project; the all-in-one's
+# (26 Nov 2026) are two more 7-slot builds and six long story runs
+OPT_IN = {'pc'} | set(AIO_STEPS) | {f'all_aio_{k}' for k in range(DRIVE_PARTS)}
 
 
 # ---------------------------------------------------------------- running a step
@@ -472,13 +497,13 @@ def find_cue(d):
             if f.endswith('.cue'): return os.path.join(r, f)
 
 
-def step_image(s, template):
+def step_image(s, template, extra=()):
     out = s.dir
     if template == 'definitive-s3':
         ok = s.run('build ' + template, py('emu/alltest_build.py', 'definitive', out))
         cue = os.path.join(out, 'alltest_definitive.cue')
     else:
-        ok = s.run('build ' + template, py(BLD + 'build.py', template, '--out', out, '--replace', '--force'),
+        ok = s.run(' '.join(['build', template, *extra]), py(BLD + 'build.py', template, *extra, '--out', out, '--replace', '--force'),
                    ok=lambda o: (find_cue(out) is not None and 'done after' in o, ''))
         cue = find_cue(out)
     if not ok or not cue or not os.path.isfile(cue):
@@ -518,19 +543,25 @@ def step_play(s, scen, img):
           ok=lambda o: (last_line(o).startswith('PASS'), ''))
 
 
-def step_story(s, scen):
-    """emu/story_run.py on the scenario's image: S3 the all-in-one Definitive's (--vanilla: no scenario question), S1 / S2
+def step_story(s, scen, img=None):
+    """emu/story_run.py on the scenario's image: S3 the Definitive S3 image's (--vanilla: no scenario question), S1 / S2
     the Definitive Standalones (--standalone: the new game straight into the scenario's first scene; the cartridge as
-    the build record says). PASS when no step faulted; stalls (a battle that didn't end, no exit moving the game on:
-    a forced move followed) are counted, not failed"""
-    cue = image_of(s.date, 'img_' + scen)
-    if not cue: return s.skip('story_run ' + scen, 'no image from img_' + scen)
+    the build record says). IMG (26 Nov 2026, img_aio / img_aio_nosync): the all-in-one, whose Campaign select in Gabriel's
+    room takes the scenario (story_run --campsel auto, from its build record; S3 then as --vanilla, S1 / S2 as
+    --standalone), the cartridge as its record says. PASS when no step faulted; stalls (a battle that didn't end, no exit
+    moving the game on: a forced move followed) are counted, not failed"""
+    img = img or 'img_' + scen
+    cue = image_of(s.date, img)
+    if not cue: return s.skip('story_run ' + scen, 'no image from ' + img)
     out = os.path.join(s.dir, 'run')
     frames = STORY_FRAMES if scen == 's3' else STANDALONE_STORY_FRAMES
-    if scen == 's3': extra = ['--vanilla']
-    else:
-        rec = read_json(os.path.splitext(cue)[0] + '.sf3sync.json', {})
-        extra = ['--standalone', '--cart', 'none' if rec.get('needs_cart') is False else '4mb']
+    rec = read_json(os.path.splitext(cue)[0] + '.sf3sync.json', {})
+    cart = ['--cart', 'none' if rec.get('needs_cart') is False else '4mb']
+    if img in AIO:
+        if not (rec.get('image_has') or {}).get('campaign_select'): return s.skip('story_run ' + scen, 'the image\'s record lists no Campaign select')
+        extra = ['--campsel', 'on'] + cart
+    elif scen == 's3': extra = ['--vanilla']
+    else: extra = ['--standalone'] + cart
 
     def verdict(o):
         md = os.path.join(out, f'story_{scen}.md')
@@ -544,6 +575,33 @@ def step_story(s, scen):
                              f'{faults} faults, {stalls} stalls')
     s.run('story_run ' + scen, py('emu/story_run.py', os.path.splitext(cue)[0], scen, out, '--frames', frames, '--work', WORK, *extra),
           ok=verdict)
+
+
+def step_sync(s):
+    """(26 Nov 2026) emu/sync_run.py on img_aio (the Synchronology on, the builder's default): power-on, the Campaign
+    select's Synchronology, its scripted run (SYNC_FRAMES); PASS when no check failed and no fault, a run that stops
+    waiting for a switch (--give-up) or at the frame budget included: the switches done and why it stopped are the reason"""
+    import glob
+    cue = image_of(s.date, 'img_aio')
+    if not cue: return s.skip('sync_run', 'no image from img_aio')
+    rec = read_json(os.path.splitext(cue)[0] + '.sf3sync.json', {})
+    if not (rec.get('image_has') or {}).get('synchronology'): return s.skip('sync_run', 'the image\'s record says it has no Synchronology')
+    lm = glob.glob(os.path.join(os.path.dirname(cue), 'build_work', '*', 'banks', 'layer', 'ALL', 'banks_map.h'))
+    if not lm: return s.skip('sync_run', 'no layer map (build_work/*/banks/layer/ALL/banks_map.h) beside the image')
+    out = os.path.join(s.dir, 'run')
+
+    def verdict(o):
+        md = os.path.join(out, 'sync_run.md')
+        if not os.path.isfile(md): return False, 'no sync_run.md written: ' + last_line(o)[:160]
+        head = next((l for l in open(md, encoding='utf-8').read().splitlines() if ' switches in ' in l), '')
+        # a stop for want of a switch (--give-up) is the guide's stall, counted as story_run counts its stalls; a fault, a
+        # failed check, a bank change without a switch, a done bit past the table or a switch due in another bank fail
+        good = 'first failure: none' in head and ('the frame budget ran out' in head or 'stopped: no switch for' in head)
+        return good, head.strip()[:230]
+    s.run('sync_run', py('emu/sync_run.py', os.path.splitext(cue)[0], out, '--layer-map', lm[0], '--frames', SYNC_FRAMES,
+                         '--cart', 'none' if rec.get('needs_cart') is False else '4mb'), ok=verdict)
+    v = verdict(open(s.log('sync_run'), encoding='utf-8', errors='replace').read())   # (its exit status is 1 for any stop: the md decides)
+    s.checks[-1]['status'], s.checks[-1]['reason'] = ('PASS' if v[0] else 'FAIL'), v[1]
 
 
 def step_lockstep(s):
@@ -604,6 +662,14 @@ def step_all_build(s, mode):
     image's new game after battle 301 taking a scene request), so the battles run on the image's resident code (1ST,
     X001-X006); when it can't be made the sweep starts from the original disc's debug-menu state (START_STATE) as before"""
     out = s.dir
+    if mode == 'aio':                 # (26 Nov 2026) no build: img_aio's all-in-one, its own start made here (own_start.py
+        cue = image_of(s.date, 'img_aio')     # chooses Scenario 3 in its Campaign select through story_run --campsel)
+        if not cue: return s.skip('own start state', 'no image from img_aio')
+        json.dump({'cue': cue}, open(os.path.join(s.dir, 'image.json'), 'w'))
+        st = os.path.join(out, 'start', 'start.state')
+        if os.path.isfile(st): os.remove(st)
+        return s.run('own start state', py('emu/own_start.py', cue, os.path.join(out, 'start')),
+                     ok=lambda o: (os.path.isfile(st), last_line(o)))
     cue = os.path.join(out, 'alltest_%s.cue' % ('on' if mode == 'all' else 'off'))
     ok = s.run('build ' + mode, py('emu/alltest_build.py', mode, out, '--own-start'),
                ok=lambda o: (os.path.isfile(cue), 'image written: ' + os.path.basename(cue)))
@@ -621,7 +687,7 @@ def start_of(date, tag):
 
 
 def step_all_drive(s, tag, k):
-    cue = os.path.join(NIGHTLY, s.date, 'all_build_' + tag, f'alltest_{tag}.cue')
+    cue = image_of(s.date, 'all_build_' + tag) or os.path.join(NIGHTLY, s.date, 'all_build_' + tag, f'alltest_{tag}.cue')
     plan = read_json(os.path.join(NIGHTLY, s.date, 'plan.json'), {})
     rows = plan.get('drive_rows', [])[k::DRIVE_PARTS]
     if not os.path.isfile(cue): return s.skip('alldrive', 'no image from all_build_' + tag)
@@ -630,6 +696,8 @@ def step_all_drive(s, tag, k):
     os.makedirs(res, exist_ok=True)
     start, opts = start_of(s.date, tag)
     if not os.path.isfile(start): return s.skip('alldrive', 'start state ' + start + ' is missing')
+    if tag == 'aio' and not opts:     # (the original disc's state reads its own directory: not the all-in-one's places)
+        return s.skip('alldrive', 'no own start state of the all-in-one (all_build_aio)')
     how = 'the image\'s own start, rows requested from its field' if opts else 'the original disc\'s debug-menu start'
     # a rerun of the step plays its rows again: alldrive skips a row whose JSON is there, so a queued rerun would only
     # re-read the old rows (17 Nov 2026); this part's old results and pictures go first
@@ -710,9 +778,27 @@ def step_all_report(s):
     import alltest_summary
     res = os.path.join(NIGHTLY, s.date, 'all_runs')
     plan = read_json(os.path.join(NIGHTLY, s.date, 'plan.json'), {})
-    ok, why, table = alltest_summary.verdict(res, expect=plan.get('drive_rows'))
-    open(os.path.join(s.dir, 'table.md'), 'w', encoding='utf-8', newline='\n').write(table + '\n')
-    s.add('all-switches battle sweep', 'PASS' if ok else 'FAIL', why + ' (table.md)')
+    have = lambda d, t: os.path.isdir(d) and any(f.startswith(t + '_r') and f.endswith('.json') for f in os.listdir(d))
+    off, note = res, ''
+    if not have(res, 'off'):       # (26 Nov 2026) no switch-off rows tonight: the latest earlier date's (ident keeps that
+        days = sorted((d for d in os.listdir(NIGHTLY) if d < s.date and have(os.path.join(NIGHTLY, d, 'all_runs'), 'off')),  # build
+                      key=lambda d: os.path.getmtime(os.path.join(NIGHTLY, d, 'all_runs')))                                 # byte-equal)
+        if days:
+            off = os.path.join(s.tmp, 'off_rows')
+            os.makedirs(off, exist_ok=True)
+            src = os.path.join(NIGHTLY, days[-1], 'all_runs')
+            for f in os.listdir(src):
+                if f.startswith('off_r') and f.endswith('.json'): open(os.path.join(off, f), 'wb').write(open(os.path.join(src, f), 'rb').read())
+            note = f'; the off rows are {days[-1]}\'s'
+    for tag, name, table_md in (('on', 'all-switches battle sweep', 'table.md'), ('aio', 'all-in-one battle sweep', 'table_aio.md')):
+        if tag == 'aio' and not have(res, 'aio'): continue
+        if tag == 'on' and not have(res, 'on') and have(res, 'aio'): continue
+        if off != res:              # alltest_summary reads both tags from one folder
+            for f in os.listdir(res):
+                if f.startswith(tag + '_r') and f.endswith('.json'): open(os.path.join(off, f), 'wb').write(open(os.path.join(res, f), 'rb').read())
+        ok, why, table = alltest_summary.verdict(off if off != res else res, tags=(tag, 'off'), expect=plan.get('drive_rows'))
+        open(os.path.join(s.dir, table_md), 'w', encoding='utf-8', newline='\n').write(table + '\n')
+        s.add(name, 'PASS' if ok else 'FAIL', why + note + f' ({table_md})')
 
 
 def step_pc(s, ref=None):
@@ -749,10 +835,13 @@ def run_step(date, name, ref=None):
         elif name in ('play_s1', 'play_s2'): step_play(s, name[-2:].upper(), 'img_' + name[-2:])
         elif name == 'bank_battles': step_bank_battles(s)
         elif name in ('story_s1', 'story_s2', 'story_s3'): step_story(s, name[-2:])
-        elif name.startswith('all_build_'): step_all_build(s, 'all' if name.endswith('on') else 'base')
+        elif name in AIO: step_image(s, 'definitive', AIO[name])
+        elif name.startswith('story_aio'): step_story(s, name[-2:], 'img_' + name[len('story_'):-3])
+        elif name == 'sync_aio': step_sync(s)
+        elif name.startswith('all_build_'): step_all_build(s, {'on': 'all', 'off': 'base', 'aio': 'aio'}[name[len('all_build_'):]])
         elif name == 'all_report': step_all_report(s)
         elif name == 'pc': step_pc(s, ref)
-        elif name.startswith('all_on_') or name.startswith('all_off_'):
+        elif name.startswith('all_on_') or name.startswith('all_off_') or name.startswith('all_aio_'):
             _, tag, k = name.split('_'); step_all_drive(s, tag, int(k))
         else: raise SystemExit('no step ' + name)
     except Exception:

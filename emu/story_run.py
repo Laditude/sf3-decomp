@@ -11,6 +11,13 @@ rows' battle numbers and text banks are then read from that table in RAM (the im
 file names stay the port's (Work/port/<S>bank/scenes.json). --cart: the emulated cartridge (the nightly: the image's
 build record, none when it doesn't need it).
 
+--campsel auto|on|off (26 Nov 2026): the all-in-one Definitive (template `definitive`, with or without the Synchronology)
+opens its Campaign select in Gabriel's room with the cursor on Scenario 1. auto (the default): when the image's build
+record (IMAGE.sf3sync.json, image_has.campaign_select) lists it, the run holds its own buttons in Gabriel's room until
+emu/campsel_nav.py has moved the cursor to the scenario and chosen it (the choice byte 0x060FC440 checked: 0x10 + the bank);
+S3 then goes on as --vanilla, S1 and S2 as --standalone (their own X1DREAM, title input and name entry in their bank).
+Before this, a confirm tap took Scenario 1 for any scenario: own_start.py's S3 run went into S1's opening (space-1).
+
 IMAGE: an image prefix (IMAGE.cue), build 54 or later. SCENARIO: s1, s2 or s3. The image is
 cold-booted, Begin taken in Gabriel's file menu (an empty backup RAM lists it first), the heroes'
 names kept, and the scenario chosen when Gabriel asks (cart/banks.c dream_fade). Then the run follows
@@ -62,12 +69,23 @@ BANK = {'s1': 1, 's2': 2, 's3': 0}
 CHARS, MONS = 0x06033BE0, 0x0602BAA0
 FIELD_MENU = 0x060304BB        # field state +0x0B: 1 while the field menu is open (only when the player has control)
 CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)]
+CAMPSEL_DOWNS = {'s1': 0, 's2': 1, 's3': 2}   # the Campaign select's cursor starts on Scenario 1 (emu/campsel_nav.py, both
+#                                              the Definitive's list and the Synchronology's, whose entry is above it)
+
+
+def campsel_on(a):
+    """--campsel on|off, or auto: the image's build record (IMAGE.sf3sync.json, the builder's) says it has the list"""
+    if a.campsel != 'auto': return a.campsel == 'on'
+    try: return bool(json.load(open(a.image + '.sf3sync.json', encoding='utf-8')).get('image_has', {}).get('campaign_select'))
+    except (OSError, ValueError, AttributeError): return False
 
 
 def scene_rows(image, work, bank):
     """{scene: (file name, battle id, X5 file id)} of the bank's scene table"""
     if bank == 0:
-        iso = Iso(image + ' (Track 1).bin'); ents = list(iso.walk()); by = {e['dirindex']: e['name'] for e in ents}
+        iso = Iso(image + ' (Track 1).bin'); ents = list(iso.walk()); by = {}
+        for e in ents: by.setdefault(e['dirindex'], e['name'])   # (26 Nov 2026) the root's (S3's) file of an id: the all-in-one's
+        # subdirectories repeat the ids (S3's rows were named S2/..., so an S3 run on it had no story battles)
         x2 = next(e for e in ents if e['name'] == 'X002.BIN'); d = iso.read(x2['lba'], x2['size'])
         out = {}
         for k in range(169):
@@ -131,6 +149,9 @@ def main():
     ap.add_argument('--standalone', action='store_true', help='a Definitive Standalone image (S1, S2): the new game goes '
                     'straight into the scenario\'s own first scene, the bank\'s scene table in once it does')
     ap.add_argument('--cart', choices=sorted(CARTS), help='the emulated cartridge (default the host\'s, the 4 MB one)')
+    ap.add_argument('--campsel', choices=('auto', 'on', 'off'), default='auto', help='the all-in-one\'s Campaign select in '
+                    'Gabriel\'s room: the scenario chosen there (auto: when the image\'s build record lists it); S3 then runs as '
+                    '--vanilla, S1 / S2 as --standalone')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     bank = BANK[a.scenario]
@@ -187,6 +208,17 @@ def main():
     # Start + confirm through the name entry; then Gabriel asks whose story (build 54): No to the others,
     # Yes to ours
     f, chosen, dream = 0, None, False
+    # (26 Nov 2026) the all-in-one Definitive: its Campaign select opens in Gabriel's room with the cursor on Scenario 1,
+    # so a confirm tap there started S1 whatever the scenario (an S3 run, own_start.py's too, went into S1's opening).
+    # Until the list is chosen only campsel_nav's buttons go in; then S3 goes on as --vanilla (its room, then the opening)
+    # and S1 / S2 as --standalone (their X1DREAM in their bank, the bank's table in RAM from their first scene)
+    nav = None
+    if campsel_on(a):
+        from campsel_nav import CampselNav
+        nav = CampselNav(CAMPSEL_DOWNS[a.scenario]); nav.said = False
+        if a.scenario == 's3': a.vanilla = True
+        else: a.standalone = True
+        say(f'the image has the Campaign select: Scenario {a.scenario[1]} chosen there ({CAMPSEL_DOWNS[a.scenario]} DOWN from Scenario 1)')
     iso_ = Iso(a.image + ' (Track 1).bin')
     dr = next(e for e in iso_.walk() if e['name'] == 'X1DREAM.BIN')
     dream_hdr = struct.unpack_from('>I', iso_.read(dr['lba'], 0x800), 8)[0]
@@ -211,12 +243,21 @@ def main():
             h.buttons = {0} if f % 40 in range(20, 24) else {3} if f % 120 in range(80, 84) else set()
         else:
             h.buttons = {3} if f > 900 and f % 120 in range(60, 64) else set()
+        if nav is not None:
+            if nav.chosen is None and (sc, en) == (1, 1): h.buttons = set()   # the list: only the cursor's buttons
+            h.buttons = nav.buttons(h, h.buttons)
+            if nav.choice is not None and not nav.said:
+                nav.said = True
+                want = 0x10 + BANK[a.scenario]
+                say(f'Campaign select: chosen at frame {nav.chosen}, choice byte {nav.choice:#x} (want {want:#x})')
+                if nav.choice != want: say('scenario select not reached (the Campaign select took another entry)'); return
         h.buttons = gabriel_no(h.buttons)
         h.run(1); f += 1
         if a.vanilla and not a.standalone and dream and not chosen and sc not in (None, 1): chosen = f   # left Gabriel's room
-        if a.standalone and not chosen and h.r32(TABLE) not in NOT_BANK and 0x06000000 <= h.r32(TABLE) < 0x06100000                 and sc is not None and sc > 4:
+        if a.standalone and not chosen and h.r32(TABLE) not in NOT_BANK and 0x06000000 <= h.r32(TABLE) < 0x06100000                 and sc is not None and 4 < sc < 0x1C0:
             chosen = f                                                # the scenario's own first scene: its bank's table,
-            # past its own title's scenes (20 Nov 2026: the layer boots into the bank, so the table is in from power-on)
+            # past its own title's scenes (20 Nov 2026: the layer boots into the bank, so the table is in from power-on;
+            # 26 Nov 2026: on the all-in-one past the portal, 0x1C0+, that leads from S3's Gabriel's room into the bank)
         if chosen and f - chosen > (10 if a.standalone else 600): break   # Gabriel's room has faded out
     if not chosen: say('new game not reached (the bank\'s scene table never came in)' if a.standalone else 'scenario select not reached'); return
     if a.standalone:

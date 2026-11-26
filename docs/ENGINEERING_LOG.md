@@ -3,6 +3,31 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **26 Nov 2026 (shared1): story runs, own start states and the battle sweep on the all-in-one.**
+  - **Why the sweep couldn't start there.** The all-in-one opens its Campaign select in S3's Gabriel's room with the cursor
+    on Scenario 1. `story_run.py`'s confirm taps took Scenario 1 whatever the scenario, so `own_start.py`'s S3 run went
+    into S1's opening (scene 497, then 38-40) and never reached battle 301 (space-1). Also `scene_rows` named S3's rows from
+    the last directory record of each id: the all-in-one's S1/S2 subdirectories repeat the ids, so the rows were named
+    `S2/...`, no story battle was found, and forced moves had nothing to go to.
+  - **The fix (tools only).** `story_run --campsel auto|on|off`. auto reads the image's build record
+    (`image_has.campaign_select`). In Gabriel's room the run holds its own buttons until `campsel_nav` has moved the
+    cursor (S1 0, S2 1, S3 2 DOWN from Scenario 1, on both the Definitive's and the Synchronology's list) and chosen; the
+    choice byte 0x060FC440 must be 0x10 + bank. Then S3 runs as `--vanilla` and S1/S2 as `--standalone`; the Standalone
+    "first scene" rule skips the portal (0x1C0+). `scene_rows` takes the root's record of an id, as `Texts` already did.
+  - **own_start.py --scenario s1|s2.** The field after that scenario's first battle, in its bank.
+  - **nightly.py:** opt-in all-in-one steps:
+    - `img_aio` / `img_aio_nosync`: `build.py definitive --force`. The template's plan has the Synchronology
+      (`chronological-cut`) on, so the builder's default all-in-one carries it; `_nosync` turns it off.
+    - `story_aio[_nosync]_s1..s3`, `sync_aio` (`sync_run.py`, 300,000 frames), `all_build_aio` (own start, no build),
+      `all_aio_0..2`.
+    - `all_report` compares the aio rows with the off rows. With no off rows of its own date it copies the latest earlier
+      date's: the switch-off build is ident's, byte for byte.
+    - They are not in the default queue: two more 7-slot builds and six long runs.
+  - Proof on space-2's all-in-one (`Work/tmp/space2/proof/img_aio`): list choices 0x10 / 0x11 / 0x12; S3's new game at
+    43.4 with 29 story battles; battle 0x51 reached; own start state 7,600 frames after 43.5; alldrive rows 4 and 30 from
+    it (`--request`, 3,000 frames each, no crash); the nightly's `all_report`, `story_aio_s3` and `sync_aio` steps on a
+    throwaway date.
+
 - **26 Nov 2026 (unbroken): Unbroken Music and Continues through battle (UNBROKEN_MUSIC, UNBROKEN_MUSIC_BATTLE).** The
   user's behaviour (rounds 37-38, DECISIONS.md); the means are ours:
   - **Pause, not "restart at the bar".** The map's song stays on song player 0, paused by the driver's command 03 (its
