@@ -99,6 +99,28 @@ def main():
         assert ext['_S2X017.BIN'] > ext['X049.BIN'], 'the port module after the base module run'
         assert ext['_FOPEN2.CPK'] > ext['_2C0001.CHR'], 'unknown names last'
         print('one scenario: order', sorted(ext, key=ext.get))
+        # both scenarios (the all-in-one, ORDER_ALL, 26 Nov 2026): the films first, then the base's files in the base order
+        # with nothing between them, then S2's modules, the banks, S1's F files, S2 by type (F K M S T C), S1's modules, S1
+        add2 = dict(add, **{'_SS0001.BIN': blob(3000), '_SF0001.DAT': blob(4000), '_SC0001.CHR': blob(9000),
+                            '_S1X017.BIN': blob(5000), '_2F0001.DAT': blob(3000), '_BANK1.BIN': blob(1000)})
+        for k, v in add2.items(): open(os.path.join(d, k), 'wb').write(v)
+        B.build(cue, os.path.join(d, 'e'), {'X5SCENE.BIN': os.path.join(d, 'g.bin')},
+                {k: os.path.join(d, k) for k in add2}, repack=False, layout=True)
+        t1, got = read_back(os.path.join(d, 'e'))
+        for k, v in add2.items(): assert got[k][2] == v, k
+        for lba in range(t1.nsect()):
+            sec = bytes(t1.raw[lba * 2352:(lba + 1) * 2352])
+            assert build_sector(lba, sec[16:16 + 2048]) == sec, lba
+        seq = [n for n in sorted(got, key=lambda n: got[n][0])]
+        print('two scenarios: order', seq)
+        base_after = [n for n, _ in base_files if n != 'LOGO.SPR']
+        i = seq.index('1ST.BIN')
+        assert seq[i:i + len(base_after)] == base_after, 'the base block keeps its order with nothing inside'
+        assert seq[0] == '_FOPEN2.CPK' and seq[1] == 'LOGO.SPR', 'the films, then the files before 1ST.BIN'
+        tail = seq[i + len(base_after):]
+        assert tail[:3] == ['_S2X017.BIN', '_BANK1.BIN', '_SPBK.BIN'] and tail[3] == '_SF0001.DAT', tail
+        assert tail[4:8] == ['_2F0001.DAT', '_2M0001.MPD', '_2S0001.BIN', '_2C0001.CHR'], tail
+        assert tail[8:] == ['_S1X017.BIN', '_SS0001.BIN', '_SC0001.CHR'], tail
         # S3 only (no S1 / S2 files): the base order, the grown file in its place
         B.build(cue, os.path.join(d, 'c'), {'X5SCENE.BIN': os.path.join(d, 'g.bin')}, {}, repack=False, layout=True)
         t1, got = read_back(os.path.join(d, 'c'))

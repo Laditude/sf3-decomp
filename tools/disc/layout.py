@@ -19,7 +19,8 @@ dedupe()). Each extent gets a role from its names and its place on the base disc
          and combat data, K, V, H)  by name inside the scenario (type blocks like the retail disc)
   rest   everything else (added movies, unknown names)
 
-and ORDER (a list of those names, per build) says how the blocks follow each other. Only the order of extents changes
+and ORDER (a list of those names, per build) says how the blocks follow each other (ORDER_ONE for a Standalone, ORDER_ALL
+for the all-in-one: there S3's files keep the base's order with nothing between them, 26 Nov 2026). Only the order of extents changes
 (never a sector's content), so everything is deterministic: a block keeps its entries' base order (base files) or name
 order (added files). A track made of one scenario only (the base's own, S3) keeps the base order exactly, a grown file
 staying in its place with its neighbours shifted by the extra sectors.
@@ -110,18 +111,44 @@ class Entry:
 
 
 # One scenario beside the base's own (a Standalone S1 / S2: S3's scene data is unused): the combat models, the modules, the
-# scenario's data, then the CB*.CHP it reads with every scene, S3's data last. Both ports (the all-in-one, S3 live):
-# S3's data, S2, S1, CB*.CHP, the modules, the combat models. Chosen on the loadtime read logs (Work/tmp/p13/sim*.py:
-# the seek time of the logged reads on each candidate order, S1 / S2 / S3 Standalone and the all-in-one's sync run).
+# scenario's data, then the CB*.CHP it reads with every scene, S3's data last. Chosen on the loadtime read logs
+# (Work/tmp/p13/sim*.py: the seek time of the logged reads on each candidate order, S1 / S2 / S3 Standalone).
 ORDER_ONE = ['pre', 'tail', 'core', 'scenes', 'core2', 'S3', 'rest']
-ORDER_ALL = ['pre', 'S3', 'S2', 'S1', 'core2', 'core', 'tail', 'rest']
+# Both ports (the all-in-one: S3's game is live, 26 Nov 2026 p13d): S3's files keep the base disc's order with nothing
+# between them ('base': its modules, scene data, sound, maps, CB*.CHP, combat models; 'pre' before it), so no S3 read
+# seeks farther than on the base disc. The first all-in-one order (pre S3 S2 S1 core2 core tail) put S1's and S2's data
+# between S3's scene files and its modules: S3 scenes got slower (Gabriel's room 3.43 -> 4.92 s). The ports follow on
+# the side of the combat models (S2 and S1 read them in every combat): S2's per-scenario modules, the banks (_BANK*,
+# _CAMPSEL, _SPBK), S1's F files (field data, read with S3's portraits in S1's dialogue), S2 (types F K M S T C), S1's
+# modules, the rest of S1; the films and unknown names ('rest') go first, so the base's block, its places relative to the
+# system area aside, moves as one. Chosen on the read logs of the all-in-one's story and sync runs and the S3
+# Standalone's (Work/tmp/p13d: every transition's seek time no longer than before the layout step, 0 of 120 windows).
+ORDER_ALL = ['rest', 'pre', 'base', 'pcore:S2', 'pcore:banks', 'S1:F', 'S2:FKMSTC', 'pcore:S1', 'S1:KMSTC']
 DEFAULT_ORDER = ORDER_ONE
+TYPE_RE = re.compile(r'^_(?:S|2)([A-Z])[0-9A-F]{4}\.')
+
+
+def scene_type(e):
+    """the type letter of a port scene file (_S<type>nnnn / _2<type>nnnn: C chr, F field, K, M mpd, S script, T text,
+    V, H), '~' for the others (_S1ENEMY, _S2F64M ...)"""
+    m = TYPE_RE.match(min(e.names).upper())
+    return m.group(1) if m else '~'
+
+
+def pcore_group(e):
+    """'S1' / 'S2' for a scenario's own modules (_S1Xnnn / _S2Xnnn), 'banks' for the rest of the port's core"""
+    n = min(e.names).upper()
+    return 'S1' if n.startswith('_S1X') else 'S2' if n.startswith('_S2X') else 'banks'
 
 
 def plan(entries, scenarios, order=None):
     """the entries in disc order. SCENARIOS: the scenario groups with entries (S1, S2). None of them (a build of the
-    base's own scenario): the base order, the port's files after the module run. Else ORDER (default DEFAULT_ORDER:
-    pre, core, the port's core after the module run, core2, the scenarios' blocks, tail, S3's data, the rest)."""
+    base's own scenario): the base order, the port's files after the module run. Else ORDER (default DEFAULT_ORDER), a
+    list of roles and: 'core' (the port's core after the base's module run), 'scenes' (S1, S2), 'combat' (core2, tail),
+    'base' (every base file after 'pre' in base order: core, core2, S3, tail), 'pcore:S1' / 'pcore:S2' / 'pcore:banks'
+    (pcore_group), 'S1:TYPES' / 'S2:TYPES' (the scenario's files of those types (scene_type), types in that order, each
+    by name; the files of other types are left for a later token of the scenario, and the scenario's last token takes
+    them, by name after its types)."""
     first = min((e.base for e in entries if e.base is not None and '1ST.BIN' in [n.upper() for n in e.names]), default=0)
     for e in entries:
         if e.base is not None and e.base < first: e.role = 'pre'
@@ -130,11 +157,23 @@ def plan(entries, scenarios, order=None):
     srt = lambda l: sorted(l, key=lambda e: e.key)
     if not [g for g in ('S1', 'S2') if g in scenarios]:
         return _after_modules(srt([e for e in entries if e.base is not None]), srt([e for e in entries if e.base is None]))
-    out = []
-    for tok in order or DEFAULT_ORDER:
+    order = order or DEFAULT_ORDER
+    last = {}
+    for i, tok in enumerate(order):
+        if ':' in tok and tok.split(':')[0] in ('S1', 'S2'): last[tok.split(':')[0]] = i
+    out, done = [], set()
+    for i, tok in enumerate(order):
         if tok == 'core': out += _after_modules(srt(by['core']), srt(by['pcore']))
         elif tok == 'scenes': out += [e for g in ('S1', 'S2') for e in srt(by[g])]
         elif tok == 'combat': out += srt(by['core2']) + srt(by['tail'])
+        elif tok == 'base': out += srt(by['core'] + by['core2'] + by['S3'] + by['tail'])
+        elif tok.startswith('pcore:'): out += srt([e for e in by['pcore'] if pcore_group(e) == tok[6:]])
+        elif ':' in tok:
+            g, types = tok.split(':')
+            rank = lambda e: types.index(scene_type(e)) if scene_type(e) in types else len(types)
+            take = [e for e in by[g] if id(e) not in done and (scene_type(e) in types or last[g] == i)]
+            take.sort(key=lambda e: (rank(e), e.key))
+            done |= {id(e) for e in take}; out += take
         else: out += srt(by[tok])
     return out
 
