@@ -18,8 +18,10 @@ every scenario's games), the file, which loads in its own bank.
   forces' heroes (0, 7, 0x14) stay out: a mod's recruits are none of them, and the screen keeps one hero cell (LEAD_CELLS).
 --join ID,..: SYNTHETIC: recruits who join later put in the active force (a force over the next battle's limit).
 --level ID=LV,..: SYNTHETIC: levels set (e.g. the leader the lowest, so the rule's "never the leader" shows).
---grid 3|4 (27 Nov 2026, round 42 RA4): the reserve window's width the image was built with: 4 (now: 3 rows of 4, its
-  variables moved, decomp/s3/x026.c RA4_AT) or 3 (images before reserves-3).
+--grid 3|4 (27 Nov 2026, round 42 RA4): the reserve window's width the image was built with: 3 (main), 4 (the RA4 variant
+  for the user's comparison, branch reserves-3-grid4: 3 rows of 4, its variables moved, its x026.c RA4_AT; it scrolls a row
+  at a time: use --scroll there with PAGE 1).
+--pages N (round 43, RA5 a): with the cursor on the party, R N times then L back: a page (9) at a time, the cursor kept.
 --sort high|low: an image built with Sort HQ by Level too: the options page's order (game state +0xF7's high nibble,
   config_page.h CFG_SORT) set to it as the screen opens (SYNTHETIC: a poke standing in for the page's row); the party's
   cells and RES_ALL are then expected in effective-level order (highest or lowest first, equal levels in id order).
@@ -35,8 +37,8 @@ Checked on the screen (X026's variables, decomp/s3/x026.c):
   reserve in id order, the arrows (ARROW_UP / ARROW_DN) as the rows above and below;
 - --lock: confirm on every hero's (0, 0x14, 7), the leader's and Gracia's party cell picks nothing (the second cursor not
   made; round 41 R5, O127: two heroes in the force, e.g. --join 0, both locked);
-- --scroll N: the cursor into the reserve and down past its bottom row N times: each a row further (RES_TOP), the window's
-  cells RES_ALL's three rows from there, the arrows;
+- --scroll N: the cursor into the reserve and down past its bottom row N times: each the next page (RES_TOP 3 rows on; round 43
+  RA5 a: pages as the PD's Battle Mode), the cursor on the page's top row, the window's cells RES_ALL's page, the arrows;
 - --swap: a reserve member of the scrolled window swapped with the party's second cell: their nibbles, RES_ALL in place;
 - cancel closes the screen and the HQ's menu; the force afterwards.
 --battle: no HQ: confirm tapped until the battle's deployment (x012_battle_deploy: the characters' +0x99 set): the
@@ -69,6 +71,7 @@ GSP, FLAGS, CHARS = 0x0602A054, 0x06030FA0, 0x06033BE0
 GRID, ACTIVE_N, RESERVE_N, CUR, LEAD = 0x0607F1D0, 0x0607F1FC, 0x0607EC80, 0x0607EDA0, 0x0607ECD0
 WIN_ACTIVE, WIN_RESERVE, RES_ALL, RES_ALLN, RES_TOP = 0x0607ECE0, 0x0607EC7C, 0x0607F370, 0x0607F490, 0x0607F494
 RW = 3                                                     # the reserve's columns (--grid; layout())
+PAGE = 3                                                   # RES_TOP's step a page (round 43, RA5 a: 3 rows a page)
 # the 4-wide reserve (round 42, RA4; x026.c RA4_AT): GRID [3][8], the variables after FACES moved into DEPOT_KINDS
 GRID4, RESERVE_N4, LEAD4, WIN_ACTIVE4, WIN_RESERVE4 = 0x0607F750, 0x0607F874, 0x0607F880, 0x0607F87C, 0x0607F870
 HEROES = (0, 0x14, 7)
@@ -327,7 +330,8 @@ def main():
     ap.add_argument('--scroll', type=int, default=0); ap.add_argument('--swap', action='store_true')
     ap.add_argument('--lock', action='store_true'); ap.add_argument('--battle', action='store_true')
     ap.add_argument('--frames', type=int, default=40000); ap.add_argument('--cart', default='none', choices=('none', '4mb'))
-    ap.add_argument('--grid', type=int, default=4, choices=(3, 4))
+    ap.add_argument('--grid', type=int, default=3, choices=(3, 4))
+    ap.add_argument('--pages', type=int, default=0)
     ap.add_argument('--sort', choices=('high', 'low'))
     ap.add_argument('--fresh-battle', action='store_true'); ap.add_argument('--activate', default='')
     a = ap.parse_args()
@@ -521,6 +525,23 @@ def main():
             s2 = R.screen()
             R.check(s2['mode'] == 0 and h.r32(CURSOR2) == 0, f'{who}\'s cell ({c}, {r}) can\'t be picked (CUR_MODE {s2["mode"]})')
         R.move_to(0, 0)
+    if a.pages:
+        # L / R (round 43, RA5 a): with the cursor in the party, R turns the reserve's page on and L back; the cursor stays
+        R.move_to(1, 0)
+        tops = [R.screen()['top']]
+        for k in range(a.pages):
+            R.tap('R', 30); tops.append(R.screen()['top'])
+        R.shot('pages_r')
+        s = R.screen()
+        R.check(all(b - a_ == (PAGE if (a_ + 3) * RW < s['n_all'] else 0) for a_, b in zip(tops, tops[1:])) and
+                [x for x in s['res'] if x >= 0] == s['all'][RW * s['top']:RW * s['top'] + 3 * RW] and (s['col'], s['row']) == (1, 0),
+                f'R turns the reserve a page on ({RW * 3} a page; RES_TOP {tops}), the window {s["res"]}, the cursor kept on the party (1, 0)')
+        back = [s['top']]
+        while back[-1] > 0 and len(back) < a.pages + 3:
+            R.tap('L', 30); back.append(R.screen()['top'])
+        R.check(back[-1] == 0 and all(a_ - b == PAGE for a_, b in zip(back, back[1:])), f'L back a page at a time: RES_TOP {back}')
+        R.tap('L', 30)
+        R.check(R.screen()['top'] == 0, 'L on the first page: nothing')
     if a.scroll:
         R.move_to(3, 0); R.tap('RIGHT')
         R.tap('DOWN'); R.tap('DOWN')
@@ -529,10 +550,12 @@ def main():
             R.tap('DOWN', 30)
             s = R.screen()
             more = (before + 3) * RW < s['n_all']
-            R.shot(f'scroll_{k + 1}')
+            R.shot(f'page_{k + 1}')
             want = s['all'][RW * s['top']:RW * s['top'] + 3 * RW]
-            R.check(s['top'] == before + (1 if more else 0) and [x for x in s['res'] if x >= 0] == want,
-                    f'down past the bottom row: RES_TOP {before} -> {s["top"]}, the window {s["res"]}')
+            R.check(s['top'] == before + (PAGE if more else 0) and [x for x in s['res'] if x >= 0] == want and
+                    (not more or (s['row'] == 0 and s['res'][RW * s['row'] + s['col'] - 4] >= 0)),
+                    f'down past the bottom row: the next page (RES_TOP {before} -> {s["top"]}), the window {s["res"]}, the '
+                    f'cursor on its top row ({s["col"]}, {s["row"]})')
             R.check(bool(s['up']) == (s['top'] > 0) and bool(s['dn']) == ((s['top'] + 3) * RW < s['n_all']),
                     f'arrows: up {bool(s["up"])}, down {bool(s["dn"])}')
         if a.swap:
@@ -554,15 +577,15 @@ def main():
                     f'RES_ALL holds {other} in {pick}\'s place: {s3["all"]}')
             # up: the cursor to the window's top row first (the swap leaves it on its row), then a row a press
             tops = [R.screen()['top']]
-            for k in range(a.scroll + 3):
+            for k in range(3 * a.scroll + 6):
                 R.tap('UP', 30)
                 tops.append(R.screen()['top'])
-                if tops[-1] == 0: break
+                if tops[-1] == 0 and R.screen()['row'] == 0: break
             s4 = R.screen()
-            R.shot('scrolled_back')
-            R.check(s4['top'] == 0 and not s4['up'] and all(b - a_ in (0, 1) for a_, b in zip(tops[1:], tops)) and
+            R.shot('paged_back')
+            R.check(s4['top'] == 0 and not s4['up'] and all(b - a_ in (0, PAGE) for a_, b in zip(tops[1:], tops)) and
                     [x for x in s4['res'] if x >= 0] == s4['all'][:3 * RW],
-                    f'back up to the first row a row at a time (RES_TOP {tops}), the window RES_ALL\'s first {3 * RW}')
+                    f'back up: up past the top row a page back each time (RES_TOP {tops}), the window RES_ALL\'s first {3 * RW}')
     for k in range(4):
         R.tap('A', 30)
         if not R.hq_menu_up() and NV.is_idle(h): break

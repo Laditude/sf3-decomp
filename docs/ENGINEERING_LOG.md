@@ -1412,3 +1412,29 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   trigger, and S1 comes back at 28.1, whose pre-battle cutscene (X1BTL123 `f_0605E680`, under flag 0x547) opens with
   0x850. So the table's moves stay; the anchor records the decision (its question and phase-2 note removed) and the
   nightly's run steps on 134's exit 3, so the switch comes from the scene's own exit, not the guide's forced move.
+
+## 27 Nov 2026, reserves-3: round 42 on Reserves always accessible (RA2-RA4, O127, O130)
+
+- **RA4, the reserve 4 wide at 34 px: X026's variables.** Three rows of 4 make 24 cells: 24 face records (76 bytes each)
+  run FACES from 0x0607E640 to 0x0607ED60, over WIN_RESERVE, RESERVE_N, ACTIVE_CMDS, DOT_HANDLE0, LEAD_CELLS, WIN_ACTIVE and
+  CELL_XY (the original packs 21 records to WIN_RESERVE). Those move, with GRID (now [3][8]: 48 bytes, 42 before ACTIVE_N),
+  into the depot's kinds list DEPOT_KINDS (0x0607F750-0x0607F890 of its 1,200 bytes): the depot writes it afresh each time
+  it opens and the HQ menu runs one export at a time, as RES_ALL already uses the depot's merge buffer. The reserve's 12
+  sprite commands take the 12-byte alignment gap after the original's 9 at 0x0607E610 (no code reads it). Every address is
+  `RA4_AT(new, old)` and every count `RW` / `GW` / `PITCH` (`OPT(RESERVES_ALWAYS) ? ... : ...`), so the switch-off build is
+  the original's constants (X026 off = the baseline) and the PC build switches at run time. The windows: both 143 inside
+  (frames 155), middles 82 and 238 (frames 4.5-159.5 and 160.5-315.5, the original's 1-pixel gap); the member window is
+  unchanged (13-298). The arrows at 75 from the reserve's middle (by its right edge, as 60 was).
+- **x026_confirm with `optimize("no-bit-tests")`**: the lock test `id == 0 || id == 0x14 || id == 7 || id == 0x1F || ...`
+  became a bit mask shifted by the id, which needs libgcc's `__lshrsi3_r0` (not linked; X003 and X005 do the same). The
+  switch-off X026 is unchanged with it.
+- **RA2 in the PD's battles: X007 export 1** (x007_unit_obj, the actor look-up X022 uses in a battle): the PD's battle scenes
+  pick their intro's actor by game state +0x102 (1: unit 0), in machine code in six of the ten scene files, so the
+  substitution is made once where every actor call ends, only with RESERVES_ALWAYS and BANK_PD_COMBAT (the PD Standalone;
+  the Definitive's PD content will test the active bank), only for a missing unit 0. With either off X007 is unchanged.
+  The hero's lines in those intros (messages by +0x102) stay his.
+- **RA3, every force at deployment**: x012_battle_deploy sets +0x102 and +0x100 to each force and its hero for X002's fit (which
+  works on +0x102 and keeps +0x100) and puts them back after; x002_members mode 8 | g counts force g's active members.
+- **O130**: x039_map.json listed x039_ts_marks (0x060C6320) with the helpers, though X007 calls it by address (TS_AT_MARKS):
+  a pin, like x039_ts_show. relink_modules already kept its address (helper_pins); the table's free parts (coresident.py)
+  counted its 300 bytes free.
