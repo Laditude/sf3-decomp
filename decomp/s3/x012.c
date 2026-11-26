@@ -43,6 +43,8 @@
 #define x002_class_tier_stub CALLF(0x0602A1BC, s32, (s32))       /* export 37: 2 above class 71, 1 above 31 */
 #define x002_nibble_stub    CALLF(0x0602A0FC, u32, (u32))        /* export 21: a 4-bit field (a character's force) */
 #define x002_reserve_enter_stub CALLF(0x0602A12C, s32, (u32))    /* export 25: a character into the reserve */
+#define x002_force_fit_stub CALLF(0x0602A138, s32, (s32))        /* export 26: the active force brought to n (OPT_RESERVES_ALWAYS:
+                                                                    0x100 + n exactly n) */
 #define x002_flag_byte_stub CALLF(0x0602A0C0, u32, (u32))        /* export 16: the flag byte holding flag f */
 #define x019_deploy_a       CALLF(0x060A000C, s32, (s32, s16 *)) /* the monster data module's exports 1 and 2 */
 #define x019_deploy_b       CALLF(0x060A0018, s32, (s32, s16 *))
@@ -3221,6 +3223,24 @@ ORIG(0x06074BF8) s32 x012_battle_deploy(void)
         rec[0x98] = 0;
         rec[0x99] = 0;
         rec[0xAF] = 0xFF;
+    }
+    /* OPT_RESERVES_ALWAYS (the user, round 41, R3: "If the force is over the limit, characters are kept in party based on
+     * highest level"; R4: "Fill automatically as the HQ does now"): the controlled force (+0x102) is brought to its table's
+     * usable force slots (code -1, x not -1: those x012_deploy_members fills) by X002's level rule first (the lowest
+     * effective levels to the reserve, never the leader or Gracia; the reserve's highest levels into empty places), so the
+     * deployment's id order benches nobody and a joiner the last battle's limit sent to the reserve comes in. The PD's
+     * Battle Mode only loses its surplus: its picker's choice of fewer stands */
+    if (OPT(RESERVES_ALWAYS)) {
+        s32 grp = GS[0x102], e, n = 0;
+        u8 *t = grp >= 1 && grp <= 4 ? x012_table(grp) : 0, *sl;
+        if (t) {
+            for (e = 0; e < *(s16 *)t; e++) {
+                sl = t + e * 52 + 10;
+                if (*(s16 *)sl == -1 && *(s16 *)(sl + 2) != -1) n++;
+            }
+            if (n > 0 && (!(OPT_SCENARIO_BANKS && BANK_ACTIVE == BANK_PD) || x002_members_stub(1, 0) > n))
+                x002_force_fit_stub(0x100 + n);
+        }
     }
     for (g = 0, bit = 1; g <= 3; g++, bit <<= 1) {
         if (!(mask & bit)) continue;

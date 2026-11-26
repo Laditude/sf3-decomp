@@ -11,7 +11,8 @@ import catalog
 cat = catalog.load()
 assert not cat.problems, cat.problems
 fw = {i for i, m in cat.items.items() if m.get('framework')}
-assert fw == {'rename-characters', 'restored-friendships', 'stha-music', 'new-attack-targetting', 'battle-tint-list'}, fw
+assert fw == {'rename-characters', 'restored-friendships', 'stha-music', 'new-attack-targetting', 'battle-tint-list', 'config-page',
+              'reserves-always-accessible'}, fw
 for i in fw:
     m = cat.items[i]
     assert m['category'][:2] == ['Core', 'Framework'] and not m['core'] and not m['optional_core'] and not m['extension'], i
@@ -20,10 +21,10 @@ rs = cat.items['revised-soundtrack']
 assert rs['requires'] == ['stha-music'] and rs['default_off'] and not rs['optional_core'], 'off by default, needs StHA Music'
 
 on = catalog.default_on(cat, cat.items['definitive'])
-assert not fw & set(on) and 'revised-soundtrack' not in on and 'hq-bestiary' in on, 'Framework and the default-off items start off; the HQ Bestiary is on (round 28)'
+assert not (fw - {'config-page'}) & set(on) and 'revised-soundtrack' not in on and 'hq-bestiary' in on, 'Framework and the default-off items start off; the HQ Bestiary is on (round 28)'
 
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
-assert not fw & set(p['on']), 'nothing needs a Framework item: all off'
+assert not (fw - {'config-page'}) & set(p['on']), 'nothing needs a Framework item: all off (the options page: the default QoL items need it)'
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['revised-soundtrack']}, env)
 assert 'stha-music' in p['on'] and 'stha-music' in p['auto'] and 'revised-soundtrack' in p['on'], 'a chosen item brings the Framework item it requires'
 assert not [i for i in p['issues'] if i['level'] == 'bad' and i.get('item') in ('revised-soundtrack', 'stha-music')], p['issues']
@@ -38,4 +39,17 @@ ex = cat.items['example-extra-character']
 assert catalog.extension_step(ec, [])[0] is None and catalog.extension_step(ec, [ex])[0]['id'] == '80'
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['example-extra-character']}, env)
 assert 'extended-characters' in p['on'] and p['extension_steps']['extended-characters']['effective'] == '80', p.get('extension_steps')
+
+# (26 Nov 2026, round 41, R12) Reserves always accessible: on with any mod that adds characters (the Character extension's
+# rule, with_extension), off otherwise, and can be ticked by hand
+ra = cat.items['reserves-always-accessible']
+assert ra['with_extension'] == 'extended-characters' and ra['switches'] == ['RESERVES_ALWAYS'], ra
+assert 'reserves-always-accessible' in p['on'] and 'reserves-always-accessible' in p['auto'], p['auto']
+assert 'adds characters' in p['auto']['reserves-always-accessible'], p['auto']['reserves-always-accessible']
+assert 'RESERVES_ALWAYS' in p['switches'], 'the switch goes to the build'
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
+assert 'reserves-always-accessible' not in p['on'] and 'RESERVES_ALWAYS' not in p['switches'], 'no character mod: off'
+p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['reserves-always-accessible']}, env)
+assert 'reserves-always-accessible' in p['on'] and 'reserves-always-accessible' not in p['auto'], 'ticked by hand'
+assert 'reserves-always-accessible' not in catalog.default_on(cat, cat.items['definitive']), 'off in the Definitive by default'
 print('OK')

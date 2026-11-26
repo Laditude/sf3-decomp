@@ -928,9 +928,10 @@ item.rename-characters.changes	Names of characters other than the heroes
 item.rename-characters.description	A table in the builder lists the characters other than the heroes; type the name you want for each. The builder writes the new names into the game's text when it builds, so this works in every template. The table is planned.
 item.rename-characters.name	Rename characters
 item.rename-characters.summary	Change the names of characters other than the heroes, in the builder.
-item.reserves-always-accessible.description	The Reserves can always be opened. The active force is as large as the deployment limit of the upcoming battle [PLACEHOLDER: how the game knows the battle, and where the screen opens], and the reserve is every other recruit [PLACEHOLDER: per force or all], so you can choose your force freely from the recruits, including the characters that character mods add.\n\nPlanned. [PLACEHOLDER: what happens when the next battle takes fewer members than the force, which members are locked, the order, how Scenario 1, Scenario 2 and the Premium Disc behave.]
+item.reserves-always-accessible.changes	The active force follows the next battle's deployment limit; the HQ's reserve scrolls
+item.reserves-always-accessible.description	The active force is kept to the deployment limit of the next battle the story leads to (12 when no battle is known). When the force is larger, the highest levels stay and the rest wait in the reserve; the leader is never moved. When it is smaller, the highest levels in the reserve fill the empty places, as the HQ does. The leaders and Gracia stay in the force. A new member joins the force if there is room, otherwise the reserve.\n\nThe Reserves screen opens at the HQ as before. Its reserve scrolls a row at a time, so any number of recruits fits. Each force (Synbios's, Medion's, Julian's) has its own reserve. The Premium Disc's Battle Mode opens with the force chosen the same way.\n\nIt turns itself on when a mod adds characters, since only then can you have more recruits than a battle takes. You can also tick it by hand.
 item.reserves-always-accessible.name	Reserves always accessible
-item.reserves-always-accessible.summary	Pick your force freely from every recruit, at any time.
+item.reserves-always-accessible.summary	Your active force is kept to the size of the next battle, and every other recruit waits in the reserve.
 item.resistance-icons.description	On the status screen's Magic page, the resistances show as a row of element icons with their values below, for all seven elements (Earth as "Erth" until it has an icon), with room for an eighth. The icons are Scenario 1's, read from your Scenario 1 disc; without it the page is as before.
 item.resistance-icons.name	Resistance Icons
 item.resistance-icons.summary	Shows the resistances on the status screen as element icons, with all seven elements.
@@ -1573,6 +1574,8 @@ msg.plan.name_is_planned_not_ready_yet	{name} is planned, not ready yet.
 msg.plan.name_keeps_the_original_game_so	{name} keeps the original game, so {ignored_note}
 msg.plan.name_keeps_the_original_original_chars	{name} keeps the original {original_chars} characters.
 msg.plan.name_needs_name_2	{name} needs {needed}.
+msg.plan.names_add_what	{names} add {what}
+msg.plan.names_adds_what_one	{names} adds {what}
 msg.plan.names_and_count_more	{names} and {count} more
 msg.plan.names_need_it	{names} need it
 msg.plan.names_needs_it_one	{names} needs it

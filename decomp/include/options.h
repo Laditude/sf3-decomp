@@ -1073,6 +1073,24 @@
 #define OPT_RESERVES_IN_TOWN 0
 #endif
 
+/* Reserves always accessible (the user, 26 Nov 2026, in chat and round 41: docs/DECISIONS.md; a Framework item, on with any
+ * character mod). The active force is kept to the deployment limit of the next battle the story's flags lead to, 12 when
+ * none is known (R2 a): reserve_limits.h's table per bank (the force's own table's usable "force member" slots of the
+ * scenario's battles whose limit is below 12, in story order; the first whose won flag 0x380 + id is clear is the next),
+ * read by X002 export 26 (x002_force_fit_export 0x0602A7B4: 12 asked = that limit; 0x100 + n = exactly n; 0x200 = the
+ * limit returned, nothing moved), export 23 (x002_force_join 0x0602A6D0: a joiner goes to the reserve at the limit) and
+ * export 24 (x002_reserve_leave 0x0602A730). Over the limit the lowest effective levels go to the reserve, never the
+ * leader (game state +0x100) or Gracia (31); under it the reserve's highest levels come in (x002_force_fit, R3, R4, R5).
+ * X012 x012_battle_deploy (0x06074BF8) fits the controlled force (+0x102) to its table's usable slots before deploying,
+ * so the level rule holds when the HQ wasn't visited (on the PD it only trims: Battle Mode's picker may choose fewer). S3's X026 (the HQ's Reserves screen) scrolls the reserve a row of
+ * three at a time (R11 B): x026_cursor_move past the bottom / top row, arrows on the reserve window, the whole reserve
+ * listed in SORT_TMP (the depot's merge buffer). The PD's X026 (Battle Mode) opens with the force fitted the same way
+ * (its chosen members kept, the rest filled by level, R10 B). Order stays the id order (R6). Catalog
+ * reserves-always-accessible (Core > Framework) */
+#ifndef OPT_RESERVES_ALWAYS
+#define OPT_RESERVES_ALWAYS 0
+#endif
+
 /* X017 0x0608BED8 (x017_page_friends, parts 0, 1 and 3): Friendship Counter, a VALUED switch: 0 off, else the mode the
  * build gives by default, 1 the points beside every name, 2 the selected pair's beside the level name. The mode in effect
  * is read at run time (qol_runtime.h: game state +0xF7 bits 0-1, the in-game config page's; 0 there is this default).
