@@ -35,6 +35,7 @@
   {"name": "sg_prep",        "at": "060C2F2C", "room": 252, "option": "SAVE_UNIFIED",     "macro": "SG_AT_PREP",    "caller": "X032"},
   {"name": "su_carry",       "at": "060C37C8", "room": 452, "option": "SAVE_UNIFIED",     "macro": "SU_AT_CARRY",   "caller": "X032"},
   {"name": "x039_ts_show",   "at": "060C4C20", "room": 284, "option": "TURN_ORDER_STRIP", "macro": "TS_AT_SHOW",    "caller": "X007"},
+  {"name": "x039_ts_marks",  "at": "060C6320", "room": 300, "option": "TURN_ORDER_STRIP", "macro": "TS_AT_MARKS",   "caller": "X007"},
   {"name": "x039_bc_sort",   "at": "060C6958", "room": 312, "option": "BOOKCASE_ORDERED", "macro": "BC_AT_SORT",    "caller": "X025"}
  ],
  "helpers": [
@@ -49,7 +50,6 @@
   {"name": "su_rebuild",    "at": "060C2E10", "room": 76,  "option": "SAVE_UNIFIED"},
   {"name": "su_widen",      "at": "060C5700", "room": 596, "option": "SAVE_UNIFIED"},
   {"name": "su_keep",       "at": "060C6104", "room": 252, "option": "SAVE_UNIFIED"},
-  {"name": "x039_ts_marks", "at": "060C6320", "room": 300, "option": "TURN_ORDER_STRIP", "macro": "TS_AT_MARKS", "caller": "X007"},
   {"name": "su_bytes",      "at": "060C6DD8", "room": 324, "option": "SAVE_UNIFIED"}
  ],
  "reservations": [
