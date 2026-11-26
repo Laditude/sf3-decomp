@@ -1094,3 +1094,18 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   bars leave them out until the next re-measure, as the other unmeasured switches (OPEN_ISSUES O117).
   The merge gate's fit checks for the builds this setting gives are phase 1b's (w3pb_fit1 352 = 1, w3pb_fit2 352 = 2 + 3D
   + 2D: all FIT, scenes included); this branch changes no C, game text or icon.
+
+## 26 Nov 2026, widescreen 352 phase 2: the timing-parity harness (Work/tmp/wide352p2/test)
+
+- **Turn-level, not frame-level.** lockstep compares logic memory per frame, which a 6.7% faster clock moves anyway; the
+  question was whether AI and random outcomes change, so `p2.py` logs each turn start (order, actor, every unit's cell /
+  HP / MP / statuses, the seed, game frames and random draws so far), each X013 action with its result, and 1ST's CD read
+  records, and `cmp2.py` compares courses turn by turn with lockstep's spread rule (`spread_verdict`'s (a) / (b) / (c)) on
+  turn departures. Input follows the game-frame counter (0x06029A18), not V-blanks, and the AI flag is set the frame a
+  unit needs it, so neither depends on the speed under test.
+- **The harness stays in Work** (it builds on the 352 study's state patch, Work/reports/widescreen_352_2026-11-26/tools/w352.py,
+  and phase 1's w352p.py with its compiled objects); variants: orig, Pa / Pb (352), P0 (320 with the branch's switch-off C:
+  the C's own timing), Pa65 / Pb65 (SYNTHETIC: the 352 drawing at the 320 clock: the ideal of a pacing fix), `--delay`
+  (lockstep.delay_hook) and `poison` (lockstep.poison_stack). Lanes go through the queue (1 slot each); a finished run's
+  JSON is kept and skipped on a rerun. The (b) step of the rule (the 352 run perturbed) was dropped from the lanes after
+  battles 4-6 (8 runs a battle; it never moved the 352 course).
