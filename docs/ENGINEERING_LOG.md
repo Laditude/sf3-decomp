@@ -1309,3 +1309,15 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   the scene's resize then benches by level, so the model is taken from the force as the menu opens; S3's SFORCE33_14
   (Destonia HQ, start of chapter 2) plays a long cutscene after the Continue (talk taps) and a church save opens the priest's
   menu (cancel taps). S3 scene row 108 is a field, not an HQ (the HQ rooms use S3HONJ.MPD: 53, 106, 107, ...).
+
+## 27 Nov 2026, soundtrack: the Revised Soundtrack's battle music template (data/music)
+
+- `data/music/battle_music.csv` has one row per battle **area**, not per battle: 28 battles have a front-table entry
+  (a second front, mostly the hidden thieves' areas) and each front has its own song in the original, so a per-battle
+  value could not say which area it changes. Columns and the apply rules are in `data/music/README.md`.
+- The user's one value for a battle with several areas went on the area the battle starts in (the row's own map, M1);
+  the other areas keep their original song and carry a question (status `kept-ask`) until the user answers.
+- Songs the battle's own code plays in cutscenes and endings are not rows (M1: the map's track only); the five calls that
+  re-request an area song by its literal id are listed per area (`code_sites`), to follow the area's revised song.
+- The template was generated from the user's CSV and the scene rows / front tables by a one-off script (the study's
+  scratch, not in the repo); from now on the CSV itself is the source.

@@ -2430,6 +2430,22 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   BTL51B, AMIDA, ...) have the same layout; the PD has none. S3's table alone, on S3's engine, would give S1's and S2's row 31 battles
   BTLA8 with S3's sheet and music, S1 114/117 and S2 203/209/214's ruins fronts S3's ruins maps, and leave the
   other ruins fronts on their main map.
+- (code + data, 27 Nov 2026, soundtrack study; `Work/runs/agents/2026-11-27_soundtrack.md`, `data/music/battle_music.csv`)
+  **A battle's map music comes from three places.** (1) The scene row's music (+8), started by X002's main loop unless
+  flag 0x11A. (2) For a row with a front-table entry, `x002_front_row` (export 5) first overwrites row +8 in RAM with
+  music[scenario's force], so the row's own value never plays in those battles (S1 row 22 0x1F -> 0x20, S2 row 17 0x17 ->
+  0x19, S2 row 24 0x2F -> 0x30, S3 row 31 0x00 -> 0x44); and `x007_front_change` (0x06056D68, at each round's end once
+  the scene set flag 0x22D, the fronts alternating while both have fighters) runs export 5 again and plays the new
+  front's song through export 3. S1's X007 (export 3/5 literals at 0x060567D4 / 0x06056708) and S2's (0x06056BF0 /
+  0x06056B0C) do the same, so the originals play the front songs too. Every battle with an entry opens front 4 (S3 row
+  31 rotates fronts 1-3): most front-4 maps are the hidden thieves' areas (S1 SHIEF1-5; S2 ZOKU01, TMAP01, AMIDA, ZOKU04,
+  T_MIZU; S3 ZEEE, ZOKU, TM_OC, YAMIDA, TROCCO, DEKA: all 0x18, S2 T_KABE 0x33), others real second areas (S1 B6 HRNAKA inside the crates, S2 B18 ELINB the second floor 0x2F, S2 B28 SENNAI inside the
+  tank, S3 B10 TODI00, S3 B17 AHIRU2 0x2A). (3) The battle file's own requests (`s1st_sound_cmd`): mostly cutscene songs
+  followed by F0 + export 3 or F9 (the area song back), endings in slot 9, and five re-requests of an area song by its
+  literal id: S1 X1BTL128 0x0605E8B0 (0x22), S2 X1BTL226 0x0605F79C (0x11), S2 X1BTL228 slot 16 0x0605E684 (0x22 / 0x09)
+  and 0x0605EB5C (0x09, Mad Garvin's arrival: the tank's interior keeps 0x09 from then on), S3 X1BTL328 slot 16
+  0x0605EB14 (0x42 / 0x43 / 0x44) and its events (0x44), S3 X1BTL329 0x0605EC5C (0x45). Slot 16 (the map shown
+  again) runs after every combat and front change, so a song it requests survives combats.
 
 - (Beetle, 26 Oct 2026) **The file-load wait.** 1ST 0x060120D8
   (SCENE_API "wait" after 0x060124BC loads) counts the 16 32-byte load-queue slots at 0x06024400 ({file id, dest,
