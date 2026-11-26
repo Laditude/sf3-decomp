@@ -306,6 +306,10 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
 - X007 0x0605A3C4: per unit, X012 0x06076968 (round_begin: region triggers, scene stub 31, per-unit stub
   22 and reinforcements; not the unit's turn, corrected 16 Oct 2026), then the loss checks, then the
   victory scan of monsters 0x80–0xBB.
+- (Beetle, 26 Nov 2026, row130; OPEN_ISSUES O113) S3's developer test battles (scene rows 71 X1BTL19, 83 X1BTL24, 130
+  X1BTL87 with X5SAMPLE, 132-148) never tick the battle's game frame (0x06029A18 static for 6,000 frames) or the turn
+  index. The turn list at game state +0x2C (index +0x2A) stays whatever the previous battle left. Row 130 puts units 7,
+  31, 32, 40 and 42 on the field and idles in 1ST `sgl_frame_synch` (0x0600E722) waiting for a button.
 - Battle scene files start with 12-byte slots (`mov.l @(1),r0; jmp @r0; nop; .long target` or
   data). S2 battle files have 41 (slots 0-40), S3's 45 (0-44) and S1's 31 ("Battle header sizes" below; corrected
   19 Nov 2026: an early count said 36 and 40): S3's engine calls the extra four, slots 41-44, at 0x0605E1EC,
