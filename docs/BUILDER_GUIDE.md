@@ -588,6 +588,11 @@ should be automated but overridable".
   and what it came to.
 - Developers: `python tools/video/cinepak.py compact IN.CPK OUT.CPK` (numpy, not under -I); `python tools/video/cinepak.py
   png FILM.CPK N out.png` decodes frame N. `emu/film_play_test.py` is the Beetle check (the screen against the film's frames).
+- Test images (developers): the Definitive Standalones are still planned, so `build.py definitive-s3` refuses (use
+  `emu/alltest_build.py definitive OUT` with `ALLTEST_EXTRA=FILM_NONE` or `FILM_OPEN_S3=2,FILM_LOGO_S3,FILM_END_S3=2`: the
+  films' placement and the ending's offsets as the Scenario 3 recipe does them). `emu/s3_ending_films.py` plays Scenario 3's
+  ending in Beetle on such an image from `emu/own_start.py`'s start state (a SYNTHETIC jump to the ending scene); the compact
+  ending's clips are checked against the compact file's frames.
 
 ## Known limits
 
