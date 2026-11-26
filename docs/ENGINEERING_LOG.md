@@ -478,3 +478,31 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   the switch was right. The check now waits one frame before it counts.
 
 - **26 Nov 2026, sh2emu: cache purge writes change no memory.** Writes to the SH-2 associative-purge area (0x40000000-0x5FFFFFFF) and the cache address array (0x60000000-0x7FFFFFFF) only invalidate cache lines on the hardware; sh2emu folded them onto RAM (norm), so the purge routine 0x0600F0B4 zeroed the lines it purged. Now a no-op (the write hook still sees them); `SH2.PURGE_WRITES_RAM = True` keeps the old behaviour for older captures. C-vs-original comparisons run both sides in sh2emu, so they were consistent; anything compared with Beetle or hardware at purged addresses could differ before. Found by the SF3PC session (its cd944ad). Tool tests 43/43.
+
+## 26 Nov 2026, the build cache (tools/decomp/buildcache.py)
+
+- **Why:** the queue ran one image build at a time and each took 19 minutes (all-in-one), 11 of them recompiling the three scenarios'
+  scene files and 4.5 writing the image, although agents' builds differ from main in one module or one tool. The banks_cache keys whole
+  folders by coarse inputs, so any tool or C change redid everything.
+- **What:** results are kept by a SHA-1 of exactly their inputs (docs/BUILDING.md, "The build cache"): `hybrid.build` (module and
+  scene-file packed builds, EFFECT blocks, PD modules: key = `gcc -E -P` text with the build's flags, the raw source and its
+  includes for the ENTRY/KEEP marks, the original's bytes, base/ovl, symbols, pack flags, `option_index` header names, HYBRID_* env,
+  hash of hybrid.py + disasm.py + option_index.py + buildcache.py, toolchain exe size/time), `relink.relink` (generated source and
+  report with the build folder masked, original, symbols and function map, preprocessed text), and the module relink's compile
+  (`relink_modules`, `cc`: preprocessed text + flags + tools). The scene files' symbols are the file's own variables (scenes.resolve),
+  the engine addresses reach the C through headers (preprocessed text) and `FN()` numbers, so a relayout of the engine changes a
+  scene file's key only if its text changes. A worktree, build copy or output folder is never in a key (`#line` paths reduced to file
+  names), so all of them share. Atomic writes (temp + rename), body SHA-1 checked on read, 1.5 GB LRU prune, off with
+  `SF3_BUILD_CACHE=off` / `SF3_BUILD_FRESH=1`. The builder points it at `<data folder>/build_cache` (recipes.build_cache_dir).
+- **Side effects handled:** `hybrid.py` is in the `port` stamp's closure (scenes.py imports it for the compile only), so editing it
+  would have made every Work/port stamp stale: `cachestamp.KINDS['port']` now `skip`s it and the stamps were re-adopted once
+  (`cachestamp.py adopt`). Worktrees that predate this change compute the old hash and see STALE until rebased
+  (`SF3_ALLOW_STALE=1` meanwhile). `tools/disc`, `tools/port`, `tools/data`, `tools/text`, `tools/sh2` are in the from-disc folder's
+  key (workdisc.DATA_TOOLS): not touched, or every build would remake its work folder.
+- **Image write:** `iso_patch.build_sector` (EDC/ECC) 0.62 -> 0.22 ms a sector (ECC for all 86 P / 52 Q columns at once with
+  `translate` on big-integer XORs, EDC slicing-by-4), identical bytes: 600 random sectors against the reference
+  (`build_sector_ref`) and 4,300 sectors of the finished 2026-11-25b Definitive image rebuilt from their payloads.
+- **Proof:** `tools/decomp/buildcache_check.py` (off / cold / warm over a sample of S3, S1, S2 scene files, plus relinks): all
+  three identical on 103 / 97 / 115 compared files; cold 33-43 s, warm 2-4 s (vs 61-70 s off) per disc sample. Module relinks
+  (X018 X013 X017 X014 X003, `--relax`): identical off / cold / warm. A one-module edit (a function appended to x018.c) missed only
+  X018 (X017, X013 hit). 8-process stress on shared keys: no bad read, no stray temp file.
