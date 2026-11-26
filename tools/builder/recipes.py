@@ -1257,7 +1257,11 @@ def source_facts(repo=None, copy=None):
     """(26 Nov 2026, SF3PC's request 21) where the build's code came from: the SF3Sync commit (HEAD of the repository the
     builder ran from; the build copies its working tree, so `changed` lists the tracked files under decomp/, tools/, emu/
     and data/ that differ from that commit, at most 50), and the SHA-1 of the copy's decomp/ (COPY: the C the image was
-    compiled from). commit None where there is no git checkout (a packaged builder)"""
+    compiled from). commit None where there is no git checkout (a packaged builder).
+    (26 Nov 2026, SF3PC's request 27) A builder run from an export (`git archive`, no .git) takes the commit from the
+    export's stamp: tools/builder/COMMIT, which git archive fills in (.gitattributes export-subst; in a checkout it reads
+    `$Format:%H$`), else the export root's `.commit` (SF3PC's nightly_pc.py writes one); `commit_from` says which
+    (git, COMMIT, .commit). A checkout counts only when its top level is REPO (not an export inside another repository)"""
     import subprocess
     repo = repo or app_paths.REPO
     out = {'commit': None, 'changed': []}
@@ -1268,10 +1272,19 @@ def source_facts(repo=None, copy=None):
         except (OSError, subprocess.SubprocessError):
             return None
     if repo and os.path.isdir(repo):
-        head = git('rev-parse', 'HEAD')
-        if head: out['commit'] = head.strip()
-        st = git('status', '--porcelain', '-uno', '--', 'decomp', 'tools', 'emu', 'data')
-        if st: out['changed'] = [ln[3:] for ln in st.splitlines() if ln.strip()][:50]
+        top = git('rev-parse', '--show-toplevel')
+        if top and os.path.normcase(os.path.abspath(top.strip())) == os.path.normcase(os.path.abspath(repo)):
+            head = git('rev-parse', 'HEAD')
+            if head: out['commit'], out['commit_from'] = head.strip(), 'git'
+            st = git('status', '--porcelain', '-uno', '--', 'decomp', 'tools', 'emu', 'data')
+            if st: out['changed'] = [ln[3:] for ln in st.splitlines() if ln.strip()][:50]
+        else:
+            for stamp, name in ((os.path.join(repo, 'tools', 'builder', 'COMMIT'), 'COMMIT'), (os.path.join(repo, '.commit'), '.commit')):
+                try: c = open(stamp, encoding='ascii', errors='replace').read().strip()
+                except OSError: continue
+                if re.fullmatch(r'[0-9a-f]{40}', c):
+                    out['commit'], out['commit_from'] = c, name
+                    break
     if copy and os.path.isdir(os.path.join(copy, 'decomp')):
         out['decomp_sha1'] = _tree_sig(copy, ('decomp',))
     return out
