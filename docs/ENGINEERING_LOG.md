@@ -1248,3 +1248,15 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   compiled as an ordinary `#if` constant like the strip itself.
 - **Measure before copying:** the HQ cursor's pulse is 22 frames (11 steps of 2), not the 11 the code suggests; the map
   arrows are 16 on / 4 off (VDP1 command list, `Work/tmp/qolsort/strip_test.py`, `arrows.py`).
+## 26 Nov 2026, pcreq29: S1's possessive code on the original US disc
+
+- `charmap.possessive` (P10) knew only 0x11 P (a named character) before code 28. The US original also puts it after
+  0x10 (the force leader: x003_expand code 16 reads game state +0x100, which is 0 = Synbios in S1's story, so the
+  original's "Synbios'" is written, as for 0x11 {Synbios}) and after 0x12 (a unit passed as an argument, runtime: "'s",
+  S3's own convention "{0012}'s hands are full"; the original's "'" for a name ending in s can't be known at port time).
+  A 0x11 with P outside 1-60 is also a runtime name. The US scene text has 35 lines after 0x10 and 192 after 0x12 in all
+  banks (the translation's, 0 and 124): all 1,829 possessives of the US banks and 1,556 of the translation's convert, none fail.
+- Proof: US S1 + translation S2/S3/PD: `port_for_banks.py S1` to the end; no code 28 left in the written banks (0 of 80
+  banks at index >= 0x990); forms written: "{0010}'" 40, "{0010}'s" 136, "{0012}'s" 1,495, "{0011}'" 5. The translation's
+  S1 port is byte-identical to Work/port/S1bank (583 files; only `.stamp.json` differs).
+- All-original discs: S3 = the Japanese original overflows the ported banks (O123).
