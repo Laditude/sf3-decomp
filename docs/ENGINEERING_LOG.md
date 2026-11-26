@@ -552,3 +552,27 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 
 - **26 Nov 2026, jobq: jobs run through tools/jobq_exec.py**, which leaves each command's exit code in Work/jobq/<name>.rc. A restarted runner adopts the jobs still running by pid and, when one ends, reads its exit code instead of marking it "process died" (on 26 Nov three finished builds were marked failed after a runner restart and their dependents dropped). Tested: adopted jobs ending 0 and 3 are marked done / failed and the dependant runs. Jobs started by an older runner have no .rc file: restart the runner only when the queue has none running, or check their logs.
 - **26 Nov 2026, the build cache proven on whole images** (O90): S2 and all-in-one images byte-identical off / cold / warm.
+
+## 25-26 Nov 2026, P12: Unpromoted Audio's themes resident (branch p12-theme, O84)
+
+- **Cause:** Unpromoted Audio (FIX_UNPROMOTED_MUSIC, X007 `x007_unit_sound` 0x06056698) plays 0x01 / 0x03, which S3's sound layout
+  keeps in a loaded group (28: STAFF.SEQ #0 / #1 with F_HONE.TON) where S2's SOUND.DAT had them resident. The S1 / S2 Standalones
+  don't have the item (it applies to S3), so they play the resident promoted track; in the all-in-one each unpromoted
+  character's combat read STAFF.SEQ (+F_HONE.TON) at its start and the map's group back at its end (+92 frames a combat).
+- **Choices:** (1) resident, not cached: no work RAM is free for a copy (RAM_SLACK), and sound RAM has one free run, the
+  driver's area-list room 0xA000-0xAFFF past its one map (read only to 0xA0FF; zero in 1,321 states; code of both drivers checked),
+  enough for STAFF.SEQ's first 2,744 bytes (songs #0-#1 use tone bank 0 only, so F_HONE.TON is not needed). 0x7E000-0x7FFFF
+  looked spare in the area map but holds movie sample data. (2) A new SEQ bank 4 in the area map rather than growing bank 2:
+  no copy or offset rewrite of SOUND.DAT, nothing changes for other songs. (3) Under the existing switch: the songs come with the
+  fix, so switch-off builds stay identical and the S1 / S2 Standalones (no fix) are unchanged. (4) Filled at the start-up by a
+  2-sector partial read (+16 frames once at boot), checked (song #2's offset must be 2,744) and guarded at play time by
+  bank 4's count word, so an old state or an unexpected file falls back to the CD path.
+- **Code:** decomp/s3/1st.c `s1st_sound_init` (map entry before the end entry in SOUND.ENV's buffer; STAFF.SEQ's prefix to
+  0x060A0000, count 2, `sl_area_load` kind 1 id 4) and `s1st_sound_pump` (group 28 songs 0-1 -> group 0's path, SEQ bank 4).
+  ALL relink: init 560 bytes (was 456), the pump 1,768 (moved, jump at its address); 1ST 8,188 bytes free.
+- **Proof:** fitcheck S1 S2 ALL --off --ident: all FIT, spare bytes unchanged (X045 8 / 172, X001 188, X035 288, X003 868 /
+  1,796), 35 switches-off modules equal the nightly baseline. Rebuilt all-in-one with the Synchronology (Work/tmp/p12/img),
+  boot PASS (~1,080 frames), the sync run to S2B1's end with Work/tmp/p12/p12wrap.py (loadtime's wrap.py plus the sound
+  driver's state): player combat entry+exit 196 f (n=4, was 290), no STAFF / F_HONE / S2COMN1 reads, song player 0 on
+  bank 4's song #1 at each 0x03, the map's group kept (ENGINE_NOTES "Unpromoted themes resident"). The S3 Standalone has
+  the same code under the same switch and was not rebuilt.

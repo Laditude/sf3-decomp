@@ -317,7 +317,8 @@ the song S3 plays as 0x07/0x08. S1's 0x10 is MURBFLD.SEQ, which has the same con
    - **The one behavioural difference:** 0x01 and 0x03 are not resident on S3. The first request
      loads STAFF.SEQ (21,526 bytes) and F_HONE.TON (44,384) from the CD, which delays that start
      and evicts the loaded group. Once STAFF.SEQ is loaded, later requests are instant until
-     another group is loaded.
+     another group is loaded. (25 Nov 2026, P12: with Unpromoted Audio, FIX_UNPROMOTED_MUSIC, 1ST keeps the two
+     songs resident as SEQ bank 4 at sound RAM 0xA500; ENGINE_NOTES "Unpromoted themes resident".)
    - **S1:** remap 0x09 → 0x07 at port time. S1's enemy table does not use 0x09; S1's scene files
      were not scanned.
 2. **Battle music is chosen by the engine (X007), not by the scene.**

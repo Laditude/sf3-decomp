@@ -4485,6 +4485,39 @@ as it is.
   loaded group (e.g. 0x01/0x03, STAFF.SEQ) adds its SEQ (+ its TON when the tone bank differs) to the entry and the
   map's group back after the combat (all-in-one S2B1 with FIX_UNPROMOTED_MUSIC: +92 frames a combat). The exit reads
   ITEM_CG.DAT (48 sectors) every time.
+- **Unpromoted themes resident** (P12, code + states + Beetle, 25 Nov 2026; `decomp/s3/1st.c` UNPROM_*). Why only the
+  all-in-one paid: the S1 / S2 Standalones don't have Unpromoted Audio (catalog `tp-sc3-unpromoted-music-fix` applies to S3:
+  "not available for this template"), so their unpromoted characters play the table's promoted track (0x02 / 0x04), resident
+  in SEQ bank 2; the original S2 had 0x01 / 0x03 resident too (S2's SOUND.DAT bank 2 = 8 songs, #0 / #1 these two). S3's
+  SOUND.DAT replaced them with its own 0x0A (the tier-2 track) and moved them to STAFF.SEQ #0 / #1, group 28 (file 0x1B6,
+  TON index 3 = F_HONE.TON 0xDD), so on S3's layout (every build's) they load from the CD into SEQ bank 3, evicting the map's
+  group. Songs #0 / #1 use tone bank 0 only (SOUND.TON programs 2, 6, 9-14), so F_HONE.TON is not needed for them.
+  - **Sound RAM room** (64-byte blocks over 1,321 saved states of S3's engine: Work/runs/scenes, Work/states/s3jp,
+    Work/banks/test, Work/tmp/s2rules, the user's GS-9203 states; `Work/tmp/p12/sscan.py`): zero in all only 0x00580-0x006FF,
+    0x06A80-0x06FFF, 0x08E00-0x097FF, 0x09D80-0x09E7F and **0x0A080-0x0AFFF** (3,968 bytes; the 12 Nov line above, "no 1 KB of
+    sound RAM zero in all", came from another state set). Every SEQ / tone area's tail is under 1 KB (SEQ banks 0-2: 2, 27,
+    32 bytes; tone bank 0: 380; bank 3 after C32.SEQ: 366; tone bank 2 after CELLO2.TON: 912). 0x7E000-0x7FFFF, past X039's
+    voice ring (0x7C000-0x7DFFF), is not free: PCM-like sample data in 1,221-1,233 states (the movie players open their stream
+    with 0x25A70000).
+  - **0xA000-0xAFFF is the driver's area-list room** (its header's area table: (0xA000, 0x1000)). The start-up copies the
+    map there (0x404 bytes: 10 entries and the end entry, then zeros); command 08 (sent only by `s1st_sound_init`, with list 0) copies list 0's
+    256 bytes, 0xA000-0xA0FF, to the active map 0x500 (`area_activate`, decomp/drv68k/lv1_a.c, the same in the original);
+    nothing else in the driver (original or C build: code and BSS in 0x1000-0x6FFF, work area 0x7000-0x9FFF, the stack below
+    0xA000) or in the SH-2 code addresses 0xA100-0xAFFF. Command 06's quirk would clear to 0xABFF, but no code sends 06.
+  - **The fix** (with OPT_FIX_UNPROMOTED_MUSIC): `s1st_sound_init` adds an area-map entry {kind 1, id 4, 0xA500, 2,744} before
+    the end entry (in SOUND.ENV's buffer, 0x060A7E00, before the start-up copies it), and after SOUND.DAT reads STAFF.SEQ's
+    first 2,744 bytes (its header and songs #0-#1; song #2 starts there, which it checks) to 0x060A0000, sets the count to 2
+    and copies them with `sl_area_load` (kind 1, id 4: sound RAM 0xA500-0xAFB7, the entry's ready bit set). The pump
+    (`s1st_sound_pump`) takes a request found in group 28 with song 0 or 1 as resident when bank 4's count word reads 2:
+    group 0's path, SEQ bank 4, started at once; the loaded group and TON stay. A state from an older image (bank 4 not
+    made) falls back to the CD path. Switch off: unchanged.
+  - **Measured** (the all-in-one with the Synchronology rebuilt, the sync run's S2B1 on the CD-log core, as the loadtime
+    report): a player's combat 90 f entry + 106 f exit = 196 f (n=4; before 127 + 164 = 290 f), the enemy's 207 f (n=1),
+    S2 Standalone 199 f, original S2 193 f; the reads at a player's entry are the stage, the model and X045 only, at the
+    exit ITEM_CG.DAT only. At each request of 0x03 the pump made it current the next frame, the loaded group (20,
+    S2COMN1.SEQ) and TON stayed, and the driver's song player 0 (0x9900, header long +0x10) ran 0xAA10 = bank 4 + 0x510,
+    song #1; the active map's entry 10 read {0x1400A500, 0x80000AB8}. The boot reads STAFF.SEQ's 2 sectors after
+    SOUND.DAT: +16 frames once at power-on.
 - **The queue's stall inside a combat scene** (12 Nov 2026, Definitive S1 battles 107-109 on the decomp engine; the
   same on unified131): X014 queues its model and stage files with no address before reading their parts
   (`x014_preload`, export 0, and `x014_stage_queue`: 1ST seeks the file and sets its whole length reading, so its
