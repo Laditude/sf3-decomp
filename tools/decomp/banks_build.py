@@ -2633,7 +2633,7 @@ def image_all(a):
         subs[s] = lst
     place = build_disc.write_dirs(tmp, root, subs)
     # (26 Nov 2026, DECISIONS.md rounds 35-36: the data-only space passes, a fixed step of the all-in-one) sprite sheets
-    # kept once through the tables that read them, files found inside another near them (tools/disc/space_share.py;
+    # kept once through the tables that read them (tools/disc/space_share.py; SCENARIO_BANKS.md 16.6;
     # it proves every table entry and every other file reads the same bytes, or stops)
     import space_share
     before = os.path.getsize(tmp + ' (Track 1).bin') // 2352
