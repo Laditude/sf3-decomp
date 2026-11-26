@@ -2,3 +2,5 @@
 *.bat text eol=crlf
 *.bin binary
 *.BIN binary
+# (26 Nov 2026, SF3PC request 27) git archive writes the commit into the builder's stamp (tools/builder/recipes.py source_facts)
+tools/builder/COMMIT export-subst
