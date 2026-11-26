@@ -1192,3 +1192,12 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   drawn again from `Work/data` (`Work/tmp/art1/scratch/kao_pairs.png`) three of them are other characters and are left out. The
   Kraken Arm/Leg "difference" is the PD's swapped names (the files are byte-identical), so nothing changes there.
 - **S1's Braff** uses S2's X8PC816: the same model as S1's (chunks 0-3 equal), with the on-demand clips S1 keeps in its X8AN files.
+- **(art2) Never put tools/decomp first on sys.path at banks_build.py's top.** The relink's `parjobs` workers are spawned
+  processes: each runs banks_build.py's top again (as `__mp_main__`) and then imports `relink_modules` by name, which must
+  be the new copy's (`relink()` puts `NEW/tools/decomp` first; its `decomp/include` has the layer's `banks_map.h`). The
+  art pass's `sys.path.insert(0, HERE)` at the top gave the workers the `--tools` folder's relink_modules, so every module
+  failed on `banks_map.h` (art1-fit, art1-img). art_pass is now loaded by its path (importlib); a new tools/decomp import
+  at the top of banks_build needs the same.
+- **(art2) The renamed text banks may grow.** `x5lib.encode` builds a new Huffman tree, so shorter names can still give a
+  few bytes more (S1's `_ST02B2.BIN` 37,592 -> 37,608 after the item text step). S1/S2's banks now take Leaders Speak's
+  rule (`item_text.place_limit`); S3's root banks stay never longer (`text_room` counted the base disc's sizes).
