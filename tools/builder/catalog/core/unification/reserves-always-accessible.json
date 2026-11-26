@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "reserves-always-accessible",
+  "kind": "mod",
+  "status": "planned",
+  "order": 60,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "sf3sync"
+  },
+  "x-decided": "26 Nov 2026 (the user, in chat, verbatim): \"I just remembered, a core mod we need (unification) is 'Reserves always accessible', with the active force limit being the same as the deployment limit of the upcoming battle, and the reserve force being all other recruits. This is needed to allow players with character mods to be able to pick their force freely from recruits, plus it's also a QoL thing.\" docs/DECISIONS.md, 26 Nov.",
+  "x-open": "Nothing is built. The study (facts, addresses, per-scenario limits) and the questions the user must answer first (where the reserve opens, what happens when the next battle's limit is smaller than the force, locked members, order, S1/S2/PD behaviour, default): Work/runs/agents/2026-11-26_reserves_study.md. No switch yet: the engine switch is named when the questions are answered. Beside Reserves in town (available) and Reserves in shops (planned)."
+}
