@@ -13,7 +13,8 @@ every scenario's games), the file, which loads in its own bank.
 --hq ROW: the bank's scene row ROW asked for from the loaded field (SYNTHETIC: a scene request, as bestiary_test.py
   --scene), for a save made away from an HQ.
 --stand-ins: SYNTHETIC: every character 0-59 not in the controlled force put in its reserve, standing in for a character
-  mod's recruits (ids 61-126 need the Character extension's engine part, not built yet): a reserve far over 21.
+  mod's recruits (ids 61-126 need the Character extension's engine part, not built yet): a reserve far over 21. The other
+  forces' heroes (0, 7, 0x14) stay out: a mod's recruits are none of them, and the screen keeps one hero cell (LEAD_CELLS).
 --join ID,..: SYNTHETIC: recruits who join later put in the active force (a force over the next battle's limit).
 --level ID=LV,..: SYNTHETIC: levels set (e.g. the leader the lowest, so the rule's "never the leader" shows).
 Then each talk target of the room in turn (emu/npc_visit.py: placed beside it, the talk button) until the HQ's menu is up
@@ -302,7 +303,7 @@ def main():
         moved = []
         for i in range(60):
             v = (fl[i >> 1] >> (4 * (i & 1))) & 15
-            if v & 7 == grp: continue
+            if v & 7 == grp or i in (0, 7, 0x14): continue
             nv = grp | 8
             fl[i >> 1] = (fl[i >> 1] & (0x0F if i & 1 else 0xF0)) | (nv << (4 * (i & 1)))
             moved.append(i)
@@ -411,9 +412,9 @@ def main():
     R.check([x for x in s['res'] if x >= 0] == res[:9], f'the reserve window shows its first nine: {s["res"]}')
     R.check(bool(s['dn']) == (len(res) > 9) and not s['up'], f'arrows: down {bool(s["dn"])}, up {bool(s["up"])}')
     if a.lock:
-        for k, who in ((0, 'the leader'), (2, 'Gracia')):
-            c, r = s['lead'][k], s['lead'][k + 1]
-            if c < 0: R.say(f'{who}: not in the party'); continue
+        for wid, who in ((lead2, 'the leader'), (0x1F, 'Gracia')):
+            if wid not in s['party']: R.say(f'{who}: not in the party'); continue
+            c, r = s['party'].index(wid) % 4, s['party'].index(wid) // 4
             R.move_to(c, r)
             h.write(CURSOR2, bytes(4))
             R.tap('B', 20)
@@ -438,7 +439,10 @@ def main():
             s = R.screen()
             pick = s['res'][3 * s['row'] + s['col'] - 4]
             R.tap('B', 20)
-            R.tap('RIGHT', 20)
+            # the party member it takes the place of: the first that is no hero (0, 7, 0x14), Gracia or the leader (their
+            # cells refuse, R5)
+            k = next(k for k, x in enumerate(s['party']) if x >= 0 and x not in (0, 7, 0x14, 0x1F, lead2))
+            R.move_to(k % 4, k // 4)
             s1 = R.screen()
             other = s['party'][4 * s1['row'] + s1['col']]
             R.tap('B', 40)
