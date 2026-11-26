@@ -393,6 +393,7 @@ def _entry_of(jobs, byname, name, p):
 def run(a):
     procs, logs, watch = {}, {}, {}
     blocked, reserved_said = {}, set()             # name -> when it first didn't fit (the reservation below)
+    cpu_blocked = {}                               # name -> when it first didn't fit the load target
     env = dict(os.environ, TMP=TMPDIR, TEMP=TMPDIR)
     ncpu = os.cpu_count() or 1
     while True:
@@ -489,7 +490,17 @@ def run(a):
                 # derived from the running slots (24 Nov 2026, O71: three 1-core emulators at 57% made a 6-core build
                 # look like 7 x 19%)
                 est = 100.0 * weight_of(j) / ncpu
-                if running and cpu + est > a.target: break
+                if running and cpu + est > a.target:
+                    # (26 Nov 2026: a 7-slot build over the load target stopped every 1-3 slot job behind it, 8 of 18 slots
+                    # used for an hour) smaller jobs behind it may start; once it has waited RESERVE_AFTER for the load,
+                    # nothing else starts until it fits (the queue's own jobs end, so it does: no CPU share is kept)
+                    t = cpu_blocked.setdefault(j['name'], now)
+                    if now - t >= RESERVE_AFTER:
+                        if j['name'] not in reserved_said:
+                            reserved_said.add(j['name']); say(f'{j["name"]} has waited {int((now - t) / 60)} min for the load target: nothing else starts until it fits')
+                        break
+                    continue
+                cpu_blocked.pop(j['name'], None)
                 # (no CPU share is kept for the waiting job: load from outside the queue would then stop every job for
                 # good, as on 26 Nov with 64 % of other processes' CPU; only its slots are kept)
                 root = j.get('tools') or ROOT
