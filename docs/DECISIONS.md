@@ -397,6 +397,17 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Mods (specials and shops)
 
+- **26 Nov 2026, in chat: the monster/NPC art review and widescreen** (sheets in `Work/reports/monster_npc_art_2026-11-26/`):
+  - "For the graphics - those portrait differences are imperceptible" (the two S1 portraits of group 2: share S3's).
+  - Models (models_group3_01: S3/PD reference on the left, the other disc on the right): "White Knight is two different units,
+    which should be termed Royal Guard (left) and White Lord (right) in the unified build." (left = S3's X8PC711, right = the
+    PD's X8PC805: two monsters with their own names.) "The S3 mercenary and Cerberus appear to have slightly more detailed
+    shading and are preferred. The Giga Breaker on the left is much more detailed than the right and should be default."
+    (S3's X8PC733.) "The Wolf Baron and Mega Loader appear to be the same except for the area of the sceen certain parts have
+    been rendered." (treated as the same: S3's.) Note for the build: S1's monsters keep their attack animations in X8AN files
+    and some bone counts differ (Mercenary 20 vs 19), so a model swap takes S3's animations with it.
+  - Widescreen: "The Widescreen, B is acceptable but if C can be done this would be ideal." So: C (3D wider, 2D drawn narrower)
+    if feasible, B (2D stretched) as the fallback.
 - **26 Nov 2026, round 38** (verbatim in `answers_38.md`):
   - Tint Strength: "Yes, then also the 0-10 for tint type as the separate settings. Ruins of the wise should follow." So:
     Tint Strength 0-15 (0 none, 1-15 = 10 %-150 %, 10 the disc's), Sky Tint 0-10 (the tint type) a separate row; the Ruins
