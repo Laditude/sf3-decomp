@@ -1075,3 +1075,22 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **Original S1/S2 saves (request 24):** not a Saturn bug; options.h's comment had stage b's "refused until the conversions
   are built". Fixed to stage c's state (comment only). `emu/save_original_play.py` continues a real original save on a
   Standalone in Beetle and compares RAM with save_unified.py's widening model.
+
+## 26 Nov 2026, widescreen 352 phase 2: the builder's setting (branch widescreen-352-p2)
+
+- **One setting beside "windows"** (the user: "Sit beside, not replace"). The catalog maps one choice setting to one
+  switch (`setting_switches`) and has no conditional settings, so 352 is a new choice setting `width` on the widescreen
+  item, between "shape" and "windows": `320` (default) / `352-a` / `352-b` -> WIDESCREEN_352 0 / 1 / 2 (0 stays out of the
+  build: `item_switches`). WIDESCREEN_3D stays in the item's `switches` and "windows" keeps WIDESCREEN_2D; with 352 on the
+  C decides both (widescreen.h `WIDE_3D_ON` = (b), `WIDE_2D_ON` = never), so the plan may pass WIDESCREEN_2D=1 beside
+  WIDESCREEN_352 and the build is the 352 one (phase 1: 352 = 1 equals 352 = 1 + 3D, 352 = 2 equals 352 = 2 + 3D + 2D in
+  every object). No conditional UI: the help texts say "windows" applies at 320 only.
+- **Wording** through `wording.set_many` (Work/tmp/wide352p2/test/wording_352.py): `item.widescreen.setting.width.label /
+  .help / .choice.320 / .choice.352-a / .choice.352-b`, a sentence added to `setting.windows.help` and a paragraph to
+  `description`; every one marked in the Notes column as a placeholder for the user's wording.
+- **Test:** `tools/builder/test_widescreen_settings.py` (plan() on the Definitive template: off, B, C, (a), (b), (a)/(b)
+  with "narrowed", an unknown value falling back to 320, the manifest check refusing a mapping with a choice left out).
+- **Not measured:** data/codespace.json has none of the widescreen switches (WIDESCREEN_3D, _2D, _352), so the code space
+  bars leave them out until the next re-measure, as the other unmeasured switches (OPEN_ISSUES row added at the merge).
+  The merge gate's fit checks for the builds this setting gives are phase 1b's (w3pb_fit1 352 = 1, w3pb_fit2 352 = 2 + 3D
+  + 2D: all FIT, scenes included); this branch changes no C, game text or icon.
