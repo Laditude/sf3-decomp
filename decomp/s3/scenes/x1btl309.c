@@ -547,7 +547,9 @@ ORIG(0x06060604) s32 btl309_ai(s32 unit, u16 *cost, u16 *attr, s16 *act, s16 *ct
         return 0;
     case 0x90:
         sc_ai_follow_leader(unit);
-        if ((s16)x012_ai_approach_attack(unit, cost, attr, act) == 1)
+        /* export 39 (x012_ai_approach) with its six arguments, ctx and mode 2 on the stack as the original pushes
+         * them (0x0606067E-0x06060690; 26 Nov 2026: the C passed four) */
+        if ((s16)x012_ai_approach_attack(unit, cost, attr, act, ctx, 2) == 1)
             return 1;
         act[0] = 99;
         act[3] = 0;
