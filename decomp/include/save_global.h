@@ -11,8 +11,9 @@
  *   +25  1  the blocks present: 1 the options, 2 the challenge block
  *   +26  2  the challenge block's offset (0: none; Challenge Battles, not built: SAVE_FORMAT.md 11.1.3 keeps its design)
  *   +28 20  the options block (SG_O_*): X018's options menu's values (ENGINE_NOTES "The options menu (X018) and the config
- *           bytes"), then its second page's (config_page.h: 5 game-state bytes as they are, 0 the build's default; 3 spare),
- *           as the main menu's Options left them in the game state
+ *           bytes"), then its second page's (config_page.h: 5 game-state bytes as they are, 0 the build's default), the
+ *           difficulty, and (options1, 26 Nov 2026) the options pages' new rows (3 event flag bytes, SG_O_NEW), as the main
+ *           menu's Options left them in the game state
  *   +48     the challenge block will follow here (its offset at +26)
  *
  * 48 bytes, 2 internal-memory blocks. Written only by X032's export 2 op SG_WRITE (the main menu's Options: the Campaign
@@ -51,7 +52,14 @@
                                          * +0x11A, +0x118, +0xF7), in every build with the file, so a build without the page
                                          * keeps them as the main menu left them */
 #define SG_O_DIFF       16              /* Battle Difficulty: flags 0x11C and 0x11D as they are (their byte 0x23, bits 4-5);
-                                         * 11 in format 1. +17 .. +19 spare (0) */
+                                         * 11 in format 1 */
+#define SG_O_NEW        17              /* (options1, 26 Nov 2026) 17-19 the options pages' new rows: event flag bytes
+                                         * 0x38-0x3A as they are (config_page.h CFG_FB_A .. CFG_FB_C; 0 the defaults, as a
+                                         * file written before has them). Into the flags by sg_apply; from them by the
+                                         * Campaign select's Options before SG_WRITE (campsel.c options_run: sg_prep's
+                                         * slot is full), which writes the block whole */
+#define SG_NEW_AT       0x38
+#define SG_NEW_BYTES    3
 
 /* the resident copy (docs/RAM_SLACK.md: the free run above X005's object pool, after the Campaign select's choice byte):
  * u32 SG_MAGIC once the file was read or written, the options block, the device it was found on (0, 1; else none) */
@@ -126,6 +134,9 @@ static inline __attribute__((always_inline)) void sg_apply_body(void)
     f[0x23] = (f[0x23] & 0xCF) | (o[SG_O_DIFF] & 0x30);
     f[0x24] = (f[0x24] & 0xDF) | (o[SG_O_CAMERA] ? 0 : 0x20);
     SG_CFG_IN(g, o + SG_O_CFG);
+    f[SG_NEW_AT] = o[SG_O_NEW];                 /* (options1) the pages' new rows */
+    f[SG_NEW_AT + 1] = o[SG_O_NEW + 1];
+    f[SG_NEW_AT + 2] = o[SG_O_NEW + 2];
 }
 
 /* sg_prep: "SF3GLOBAL" into NAME (12 bytes); for SG_WRITE the game state's options into the resident copy (the Sound

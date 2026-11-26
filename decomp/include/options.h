@@ -670,10 +670,89 @@
  * with PD_BATTLE_TINTS, the tint list's added rows (off / on); with this switch each of those reads its value from the game
  * state where it acts (X007, 1ST, X014), its own switch's value the default. The values are game-state bytes, so each save
  * keeps its own; with SAVE_UNIFIED, SF3GLOBAL's options block carries them as the main menu's defaults for new games.
- * The page's words: tools/builder/text/wording.xlsx, game.config2.* (decomp/include/config_page_text.h, generated).
- * Catalog config-page (Core > Framework: on when an item on the page is) */
+ * The page's words: tools/builder/text/wording.xlsx, game.options.* (decomp/include/config_page_text.h, generated).
+ * (options1, 26 Nov 2026) The switch now makes the options menu the user's three pages (DECISIONS 24 Nov 2026, "the options
+ * pages"): page 1 and 2 the user's rows, page 3 the rows above; R the next page, L the one before. Each row is there only
+ * with its item's switch (the MENU_* below, Core > Menu; page 3's the items' own); the rows' values and where they live:
+ * config_page.h. Catalog config-page (Core > Framework: on when an item on the pages is) */
 #ifndef OPT_CONFIG_PAGE
 #define OPT_CONFIG_PAGE 0
+#endif
+
+/* (options1, 26 Nov 2026) the options pages' rows (CONFIG_PAGE, X018 x018_options; decomp/include/config_page.h CFG_HAS_*):
+ * each switch puts its row on its page, nothing else (the row's item in Core > Menu: the user, round 33, 24 Nov 2026,
+ * "these items should become Core/Menu mods"; a row whose item isn't built is not on the pages). The original's rows,
+ * each with its own game-state byte and effect as the original menu: */
+#ifndef OPT_MENU_MESSAGE_SPEED          /* page 1: Message Speed (+0xFC: Slow, Normal, Fast, Fastest). menu-message-speed */
+#define OPT_MENU_MESSAGE_SPEED 0
+#endif
+#ifndef OPT_MENU_MESSAGE_SHADOW         /* page 1: Message Shadow (+0xF8; the labels redrawn). menu-message-shadow */
+#define OPT_MENU_MESSAGE_SHADOW 0
+#endif
+#ifndef OPT_MENU_WINDOW_COLOUR          /* page 1: Window Colour (+0xF5, 0-23; the windows' palette). menu-window-colour */
+#define OPT_MENU_WINDOW_COLOUR 0
+#endif
+#ifndef OPT_MENU_WINDOW_BRIGHTNESS      /* page 1: Window Brightness (+0xF6, 0-15). menu-window-brightness */
+#define OPT_MENU_WINDOW_BRIGHTNESS 0
+#endif
+#ifndef OPT_MENU_WINDOW_TRANSPARENCY    /* page 1: Window Transparency (+0xF9, 0-15; 1ST 0x0600E59C). menu-window-transparency */
+#define OPT_MENU_WINDOW_TRANSPARENCY 0
+#endif
+#ifndef OPT_MENU_BATTLE_GUIDE           /* page 1: Battle Guide (+0x11D). menu-battle-guide */
+#define OPT_MENU_BATTLE_GUIDE 0
+#endif
+#ifndef OPT_MENU_BATTLE_MESSAGE         /* page 1: Battle Message (+0xFB; X014 leaves the routine lines out at 0). menu-battle-message */
+#define OPT_MENU_BATTLE_MESSAGE 0
+#endif
+#ifndef OPT_MENU_SOUND_CHANNEL          /* page 2: Sound Channel (+0xFD: Mono, Stereo; command 0xF5 / 0xF4). menu-sound-channel */
+#define OPT_MENU_SOUND_CHANNEL 0
+#endif
+#ifndef OPT_MENU_BATTLE_VOICES          /* page 2: Battle Voices (the original's Voice, +0xFA). menu-battle-voices */
+#define OPT_MENU_BATTLE_VOICES 0
+#endif
+#ifndef OPT_MENU_AUTO_CAMERA            /* page 2: Auto Camera Angle (+0x11B; off sets flag 0x125). menu-auto-camera */
+#define OPT_MENU_AUTO_CAMERA 0
+#endif
+#ifndef OPT_MENU_DIFFICULTY             /* page 2: Difficulty (flags 0x11C / 0x11D, FIX_DIFFICULTY_ORDER's order; shown while
+                                         * 0x060214D1 is set, and Down past it the sound test, as the original's). menu-difficulty */
+#define OPT_MENU_DIFFICULTY 0
+#endif
+/* the user's new rows (24 Nov 2026 layout; rounds 33, 37, 38): phase 1 builds the row and its stored value only
+ * (config_page.h CFG_F_*); what each does in play is phases 2-3, so their items are planned and off by default: */
+#ifndef OPT_MENU_INSTANT_TEXT           /* page 1: Message Speed's fifth value, Instant (+0xFC 4: X003, X008 and X014 read
+                                         * +0xFC & 3, so it needs their code first). menu-instant-text */
+#define OPT_MENU_INSTANT_TEXT 0
+#endif
+#ifndef OPT_MENU_BATTLE_SKIP            /* page 1: Battle Skip (CFG_F_BATTLE_SKIP). menu-battle-skip */
+#define OPT_MENU_BATTLE_SKIP 0
+#endif
+#ifndef OPT_MENU_SMART_TARGET           /* page 1: Smart Target (CFG_F_SMART_TARGET). menu-smart-target */
+#define OPT_MENU_SMART_TARGET 0
+#endif
+#ifndef OPT_MENU_SKY_TINT               /* page 2: Sky Tint 0-10 (CFG_F_SKY_TINT). menu-sky-tint */
+#define OPT_MENU_SKY_TINT 0
+#endif
+#ifndef OPT_MENU_TINT_STRENGTH          /* page 2: Tint Strength 0-15 (CFG_F_STRENGTH). menu-tint-strength */
+#define OPT_MENU_TINT_STRENGTH 0
+#endif
+#ifndef OPT_MENU_SOUND_MUTE             /* page 2: Sound Channel's third value, Mute (+0xFD 2; the readers send stereo for it
+                                         * until phase 2). menu-sound-mute */
+#define OPT_MENU_SOUND_MUTE 0
+#endif
+#ifndef OPT_MENU_BATTLE_SOUNDS          /* page 2: Battle Sounds (CFG_F_BATTLE_SOUNDS). menu-battle-sounds */
+#define OPT_MENU_BATTLE_SOUNDS 0
+#endif
+#ifndef OPT_MENU_MENU_SOUNDS            /* page 2: Menu Sounds (CFG_F_MENU_SOUNDS). menu-menu-sounds */
+#define OPT_MENU_MENU_SOUNDS 0
+#endif
+#ifndef OPT_MENU_MAP_SOUNDS             /* page 2: Battle Map Sounds (CFG_F_MAP_SOUNDS). menu-battle-map-sounds */
+#define OPT_MENU_MAP_SOUNDS 0
+#endif
+#ifndef OPT_MENU_AUTO_ZOOM              /* page 2: Auto Zoom (CFG_F_AUTO_ZOOM). menu-auto-zoom */
+#define OPT_MENU_AUTO_ZOOM 0
+#endif
+#ifndef OPT_MENU_AUTO_ORIENTATE         /* page 2: Auto Orientate Angle (CFG_F_ORIENTATE). menu-auto-orientate */
+#define OPT_MENU_AUTO_ORIENTATE 0
 #endif
 
 /* X002 0x0602F43E (the spell table 0x0602F16C + 20 x 36 + 2, x002.c DATA_AT): Acid Breath's element byte 6 (Dark), not 1 (fire).

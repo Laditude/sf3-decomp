@@ -33,6 +33,8 @@ folder.core.films.description	The games' films: each disc's opening film, its Se
 folder.core.films.name	Films
 folder.core.framework.description	What other mods are built on. A Framework item switches itself on when a chosen item needs it (as the Extensions do), and you can also tick it yourself, for the editors and the asset library. Off unless needed or ticked.
 folder.core.framework.name	Framework
+folder.core.menu.description	The rows of the in-game options menu, one item each (three pages: R and L turn them). A row whose item is off is not on the menu. Part of Core, but not locked: each available row is on by default.
+folder.core.menu.name	Menu
 folder.core.name	Core
 folder.core.quality-of-life.description	Small changes that make the games nicer to play. Part of Core, but not locked: each is on by default and you can switch any of them off.
 folder.core.quality-of-life.name	Quality of life
@@ -100,46 +102,125 @@ game.campaign.scenario3.name	Scenario 3
 game.campaign.synchronology.info	Play through all scenarios in chronological order, switching perspectives as events unfold.
 game.campaign.synchronology.info_off	Synchronology isn't built yet.
 game.campaign.synchronology.name	Synchronology
-game.config2.cursor.help	Automatic Cursor Speed
-game.config2.cursor.label	Auto Cursor
-game.config2.cursor.value.0	Normal
-game.config2.cursor.value.1	Fast
-game.config2.enemy_speed.help	Enemy Walking Speed
-game.config2.enemy_speed.label	Enemy Movement
-game.config2.enemy_speed.value.0	1x
-game.config2.enemy_speed.value.1	1.5x
-game.config2.enemy_speed.value.2	2x
-game.config2.enemy_speed.value.3	3x
-game.config2.enemy_speed.value.4	Instant
-game.config2.friend.help	Friendship Points Place
-game.config2.friend.label	Friend Points
-game.config2.friend.value.0	List
-game.config2.friend.value.1	Level
-game.config2.friend.value.2	Off
-game.config2.palette.help	Picked Unit Range Colours
-game.config2.palette.label	Colour-blind
-game.config2.palette.value.0	Blue/Orng
-game.config2.palette.value.1	White/Red
-game.config2.palette.value.2	White/Drk
-game.config2.palette.value.3	Off
-game.config2.tints.help	Premium Disc Battle Tints
-game.config2.tints.label	Battle Tints
-game.config2.tints.value.0	Off
-game.config2.tints.value.1	On
-game.config2.title	More Options:
-game.config2.walcuray.help	Walcuray's Hum Volume
-game.config2.walcuray.label	Walcuray Volume
-game.config2.walcuray.value.0	Mute
-game.config2.walcuray.value.1	10%
-game.config2.walcuray.value.10	100%
-game.config2.walcuray.value.2	20%
-game.config2.walcuray.value.3	30%
-game.config2.walcuray.value.4	40%
-game.config2.walcuray.value.5	50%
-game.config2.walcuray.value.6	60%
-game.config2.walcuray.value.7	70%
-game.config2.walcuray.value.8	80%
-game.config2.walcuray.value.9	90%
+game.options.battle_sounds.help	Mutes combat sounds.
+game.options.battle_sounds.label	Battle Sounds
+game.options.battle_sounds.value.0	Off
+game.options.battle_sounds.value.1	On
+game.options.brightness.help	Adjust window brightness.
+game.options.brightness.label	Window Brightness
+game.options.camera.help	Auto-camera adjustment.
+game.options.camera.label	Auto Camera Angle
+game.options.camera.value.0	Off
+game.options.camera.value.1	On
+game.options.colour.help	Adjust window colour.
+game.options.colour.label	Window Colour
+game.options.cursor.help	Automatic Cursor Speed
+game.options.cursor.label	Auto Cursor
+game.options.cursor.value.0	Normal
+game.options.cursor.value.1	Fast
+game.options.difficulty.help	Adjust battle difficulty.
+game.options.difficulty.label	Difficulty
+game.options.difficulty.value.0	Standard
+game.options.difficulty.value.1	Hard
+game.options.difficulty.value.2	Hardest
+game.options.difficulty.value.3	Insane
+game.options.enemy_speed.help	Enemy Walking Speed
+game.options.enemy_speed.label	Enemy Movement
+game.options.enemy_speed.value.0	1x
+game.options.enemy_speed.value.1	1.5x
+game.options.enemy_speed.value.2	2x
+game.options.enemy_speed.value.3	3x
+game.options.enemy_speed.value.4	Instant
+game.options.friend.help	Friendship Points Place
+game.options.friend.label	Friend Points
+game.options.friend.value.0	List
+game.options.friend.value.1	Level
+game.options.friend.value.2	Off
+game.options.guide.help	Battle auto select.
+game.options.guide.label	Battle Guide
+game.options.guide.value.0	Off
+game.options.guide.value.1	On
+game.options.map_sounds.help	Mutes battle map sounds.
+game.options.map_sounds.label	Battle Map Sounds
+game.options.map_sounds.value.0	Off
+game.options.map_sounds.value.1	On
+game.options.menu_sounds.help	Mutes menu/notification/selection sounds.
+game.options.menu_sounds.label	Menu Sounds
+game.options.menu_sounds.value.0	Off
+game.options.menu_sounds.value.1	On
+game.options.message.help	Skips battle notifications.
+game.options.message.label	Battle Message
+game.options.message.value.0	Off
+game.options.message.value.1	On
+game.options.orientate.help	Auto-orientates camera.
+game.options.orientate.label	Auto Orientate Angle
+game.options.orientate.value.0	Off
+game.options.orientate.value.1	On
+game.options.palette.help	Picked Unit Range Colours
+game.options.palette.label	Colour-blind
+game.options.palette.value.0	Blue/Orng
+game.options.palette.value.1	White/Red
+game.options.palette.value.2	White/Drk
+game.options.palette.value.3	Off
+game.options.shadow.help	Text shadow on/off.
+game.options.shadow.label	Message Shadow
+game.options.shadow.value.0	Off
+game.options.shadow.value.1	On
+game.options.skip.help	Skips battle scenes.
+game.options.skip.label	Battle Skip
+game.options.skip.value.0	Off
+game.options.skip.value.1	On
+game.options.sky_tint.help	Adjust screen tint.
+game.options.sky_tint.label	Sky Tint
+game.options.smart.help	Targets weakest unit.
+game.options.smart.label	Smart Target
+game.options.smart.value.0	Off
+game.options.smart.value.1	On
+game.options.sound.help	Selects or mutes sound channel.
+game.options.sound.label	Sound Channel
+game.options.sound.value.0	Mono
+game.options.sound.value.1	Stereo
+game.options.sound.value.2	Mute
+game.options.speed.help	Adjust message speed.
+game.options.speed.label	Message Speed
+game.options.speed.value.0	Slow
+game.options.speed.value.1	Normal
+game.options.speed.value.2	Fast
+game.options.speed.value.3	Fastest
+game.options.speed.value.4	Instant
+game.options.strength.help	Adjust tint strength.
+game.options.strength.label	Tint Strength
+game.options.tints.help	Premium Disc Battle Tints
+game.options.tints.label	Battle Tints
+game.options.tints.value.0	Off
+game.options.tints.value.1	On
+game.options.title.1	Options:
+game.options.title.2	More Options:
+game.options.title.3	Other Options:
+game.options.transparency.help	Adjust window transparency.
+game.options.transparency.label	Window Transparency
+game.options.voices.help	Mutes voices.
+game.options.voices.label	Battle Voices
+game.options.voices.value.0	Off
+game.options.voices.value.1	On
+game.options.walcuray.help	Walcuray's Hum Volume
+game.options.walcuray.label	Walcuray Volume
+game.options.walcuray.value.0	Mute
+game.options.walcuray.value.1	10%
+game.options.walcuray.value.10	100%
+game.options.walcuray.value.2	20%
+game.options.walcuray.value.3	30%
+game.options.walcuray.value.4	40%
+game.options.walcuray.value.5	50%
+game.options.walcuray.value.6	60%
+game.options.walcuray.value.7	70%
+game.options.walcuray.value.8	80%
+game.options.walcuray.value.9	90%
+game.options.zoom.help	Auto-zoom level.
+game.options.zoom.label	Auto Zoom
+game.options.zoom.value.0	Close
+game.options.zoom.value.1	Normal
+game.options.zoom.value.2	Far
 item.acid-breath-element-fix.description	The game's data gives Acid Breath the fire element. With this fix it is Dark, so fire resistance no longer applies to it and it doesn't thaw frozen feet.
 item.acid-breath-element-fix.name	Acid Breath's element
 item.acid-breath-element-fix.summary	Acid Breath counts as Dark, not Fire.
@@ -629,6 +710,72 @@ item.magic-randomizer.summary	Randomizes the magic that characters learn.
 item.magic-range-display.description	On the battle map, the range of a caster's spells is shown in its own colour (a dark, muted red), next to the move and attack ranges.
 item.magic-range-display.name	Magic Range Display
 item.magic-range-display.summary	Shows how far a caster's spells reach, in a colour of its own.
+item.menu-auto-camera.description	The battle camera's automatic angle, on or off, as the original's option. Without this item the row is left off the options menu.
+item.menu-auto-camera.name	Auto Camera Angle
+item.menu-auto-camera.summary	The Auto Camera Angle row of the options menu.
+item.menu-auto-orientate.description	On: after every blackout (combat scenes, towns, cutscene ends) the view turns to its start angle, as Y does; Off: it keeps your angle, Battle camera memory's behaviour extended to cutscene ends (round 37). Not ready yet: the row is built, what it does comes later.
+item.menu-auto-orientate.name	Auto Orientate Angle
+item.menu-auto-orientate.summary	The view turns back to its start angle after every blackout.
+item.menu-auto-zoom.description	Close, Normal or Far: the battle map's zoom at a battle's start (X still changes it). Not ready yet: the row is built, what it does comes later.
+item.menu-auto-zoom.name	Auto Zoom
+item.menu-auto-zoom.summary	The zoom a battle starts with.
+item.menu-battle-guide.description	The battle cursor's automatic choice, on or off, as the original's option. Without this item the row is left off the options menu.
+item.menu-battle-guide.name	Battle Guide
+item.menu-battle-guide.summary	The Battle Guide row of the options menu.
+item.menu-battle-map-sounds.description	Off mutes the battle map's sound effects (round 33: a separate, new setting). Not ready yet: the row is built, what it does comes later.
+item.menu-battle-map-sounds.name	Battle Map Sounds
+item.menu-battle-map-sounds.summary	Mutes the battle map's sounds.
+item.menu-battle-message.description	The combat scenes' routine lines (hits, misses, damage), shown or skipped, as the original's option. Without this item the row is left off the options menu.
+item.menu-battle-message.name	Battle Message
+item.menu-battle-message.summary	The Battle Message row of the options menu.
+item.menu-battle-skip.description	With it on, a confirmed attack, spell or item shows its result in a message window instead of loading the combat scene (round 33); Battle Message keeps its meaning (round 37). Not ready yet: the row is built, what it does comes later.
+item.menu-battle-skip.name	Battle Skip
+item.menu-battle-skip.summary	Skips the combat scenes; a message window shows what happened.
+item.menu-battle-sounds.description	Off mutes every sound effect of a combat scene (round 33). Not ready yet: the row is built, what it does comes later.
+item.menu-battle-sounds.name	Battle Sounds
+item.menu-battle-sounds.summary	Mutes the combat scenes' sound effects.
+item.menu-battle-voices.description	The voices, on or off, as the original's Voice option. Without this item the row is left off the options menu.
+item.menu-battle-voices.name	Battle Voices
+item.menu-battle-voices.summary	The Battle Voices row of the options menu.
+item.menu-difficulty.description	Standard, Hard, Hardest or Insane, as the original's Battle Difficulty option (shown once a finished save is in memory, as in the original). Without this item the row is left off the options menu.
+item.menu-difficulty.name	Difficulty
+item.menu-difficulty.summary	The Difficulty row of the options menu.
+item.menu-instant-text.description	Message Speed's fifth value: each message window drawn whole at once (it still waits for your button). Not ready yet: the value is on the row, the text code that reads it comes later.
+item.menu-instant-text.name	Instant text
+item.menu-instant-text.summary	Adds Instant to Message Speed.
+item.menu-menu-sounds.description	Off mutes the sounds of menu navigation and selection (round 33). Not ready yet: the row is built, what it does comes later.
+item.menu-menu-sounds.name	Menu Sounds
+item.menu-menu-sounds.summary	Mutes the menus' sounds.
+item.menu-message-shadow.description	The shadow under the text, on or off, as the original's option. Without this item the row is left off the options menu.
+item.menu-message-shadow.name	Message Shadow
+item.menu-message-shadow.summary	The Message Shadow row of the options menu.
+item.menu-message-speed.description	How fast the text appears: Slow, Normal, Fast or Fastest, as the original's option. Without this item the row is left off the options menu and the speed keeps the value a new game or the save gives it.
+item.menu-message-speed.name	Message Speed
+item.menu-message-speed.summary	The Message Speed row of the options menu.
+item.menu-sky-tint.description	0: each battle's own tint; 1-10: one of the Premium Disc's ten tints on every battle (round 33). Not ready yet: the row is built, what it does comes later.
+item.menu-sky-tint.name	Sky Tint
+item.menu-sky-tint.summary	One of the Premium Disc's ten battle tints on every battle.
+item.menu-smart-target.description	On: the target cursor starts on the weakest unit; Off: on the lowest id first (round 37). Not ready yet: the row is built, what it does comes later.
+item.menu-smart-target.name	Smart Target
+item.menu-smart-target.summary	The target cursor starts on the weakest unit.
+item.menu-sound-channel.description	Mono or stereo sound, as the original's Sound option. Without this item the row is left off the options menu.
+item.menu-sound-channel.name	Sound Channel
+item.menu-sound-channel.summary	The Sound Channel row of the options menu.
+item.menu-sound-mute.description	Sound Channel's third value: all sound and music off. Not ready yet: the value is on the row, the sound code that reads it comes later.
+item.menu-sound-mute.name	Sound Mute
+item.menu-sound-mute.summary	Adds Mute to Sound Channel.
+item.menu-tint-strength.description	0 none, 1-15 = 10 % to 150 %, 10 the disc's own; the Ruins of the Wise's green follows it (round 38). Not ready yet: the row is built, what it does comes later.
+item.menu-tint-strength.name	Tint Strength
+item.menu-tint-strength.summary	How strong the battle tint is.
+item.menu-window-brightness.description	The windows' brightness, 0-15, as the original's option. Without this item the row is left off the options menu.
+item.menu-window-brightness.name	Window Brightness
+item.menu-window-brightness.summary	The Window Brightness row of the options menu.
+item.menu-window-colour.description	The windows' colour, 0-23, as the original's option. Without this item the row is left off the options menu.
+item.menu-window-colour.name	Window Colour
+item.menu-window-colour.summary	The Window Colour row of the options menu.
+item.menu-window-transparency.description	How much the windows show through, 0-15, as the original's option. Without this item the row is left off the options menu.
+item.menu-window-transparency.name	Window Transparency
+item.menu-window-transparency.summary	The Window Transparency row of the options menu.
 item.missing-weapons.description	Adds items that were removed from SF3 back in appropriate places. Includes the weapons that were only reachable with cheat codes in Scenario 1 (such as the Moogie Arrow), which the former Cheat-only weapons item covered.
 item.missing-weapons.name	Unused Weapons
 item.missing-weapons.summary	Adds items that were removed from SF3 back in appropriate places. Includes the weapons that were only reachable with cheat codes in Scenario 1 (such as the Moogie Arrow), which the former Cheat-only weapons item covered.

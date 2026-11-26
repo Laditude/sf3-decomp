@@ -46,5 +46,7 @@
   },
   "requires": [
     "config-page"
-  ]
+  ],
+  "order": 460,
+  "x-moved": "26 Nov 2026 (options1): moved to Core > Menu (round 33: \"these items should become Core/Menu mods instead of whatever they are currently\"; its row is on page 3 of the options menu)."
 }

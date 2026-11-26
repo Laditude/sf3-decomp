@@ -247,11 +247,16 @@ static void draw(Win *top, Win *list, Win *info, u32 cursor, s32 sel, u32 art, s
 #define CS_F_X032   0x1DE
 static void options_run(void)
 {
+    s32 k;
     SG_CALL(SG_SHOW);
     s1st_load_file(CS_F_X018, 0x06088000);
     CALLF(0x060895C8, void, (void))();
     s1st_load_file(CS_F_X032, 0x06088000);
     CALLF(0x06088084, void, (void))();
+    /* (options1, 26 Nov 2026) the options pages' new rows (event flag bytes 0x38-0x3A) into the resident copy's spare bytes:
+     * SG_WRITE writes the block whole, its own copy (sg_prep) takes the game state's bytes only and has no room left */
+    for (k = 0; k < SG_NEW_BYTES; k++)
+        ((u8 *)SG_RAM_OPT)[SG_O_NEW + k] = SG_FLAGS[SG_NEW_AT + k];
     SG_CALL(SG_WRITE);
 }
 #endif
