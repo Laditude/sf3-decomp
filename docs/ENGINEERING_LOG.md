@@ -43,6 +43,13 @@ commit. Newest first. Agents add an entry for any choice another developer would
   Also `item_text.py` NOSPACE (round 35: "No space everywhere."): no space before a value's sign in every description
   ("Atk +5" -> "Atk+5", "{0104} +10" -> "{0104}+10"), and its `check` lists the other items' widths: S3's 231 weapons and
   69 other items all within 300 px in modes 1 and 2.
+- **26 Nov 2026 (pc-compat-2): the six remaining stc/ldc sr sites.** sf3.h gained `SF3_SR_GET_MEM` (stc, "memory": lib_scn04 845,
+  lib_scnpipe 3615 and 3666), `SF3_SR_SET_T` (ldc, "memory" and "t": x032 and pd/x032's x032_sr_set) and `SF3_SR_SET_PLAIN`
+  (ldc, no clobber: 1st.c's s1st_slave_sr). Saturn: the exact old asm (objects of x032, pd/x032, 1st and lib_scn04 byte-equal,
+  lib_scnpipe's preprocessed text equal, fitcheck ident); PLATFORM_PC: the same `sf3_pc_sr_get/set` calls. The only SH asm
+  with sr left is 1st.c's s1st_dsp_irq (a whole interrupt-entry asm block, KEEPR0). Also checked: S1 X1TANIDA's helper
+  0x0601F56E is not a shift in S1's own 1ST (it is mid-function; the scene was built against a different 1ST, S1's
+  ___ashiftrt_r4_9 is at 0x0601F876); `>> 9` stays, from the +0x1FF bias (signed /512) and the 512-step loop.
 - **25 Nov 2026 (pc-compat): OPT() and the PLATFORM_PC alternatives (the PC session's request, Work/sf3pc/).** `OPT(X)`
   in options.h is `(OPT_##X)` on the Saturn and `(sf3_opt_##X)` under PLATFORM_PC (options.h already gave every switch a
   0 or a value, so nothing needed defining; X013's `if (OPT_FIX_EXP_TIERS)` became `if (OPT(FIX_EXP_TIERS))` as the
