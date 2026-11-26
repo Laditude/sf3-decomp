@@ -224,9 +224,17 @@ def phase_menu(a, x018, rows):
         w = r.where()
         r.run(1, ('START',) if f > 900 and f % 120 in range(60, 64) and not (w and w[1:3] == (1, 1)) else ())
         if list_open(r.h): break
+    else:
+        check(False, 'after the power cycle the list is up'); r.close(); return raw
     check(r.h.read(SG_RAM, 4) == b'SG01', 'SF3GLOBAL read at boot')
+    # (26 Nov 2026) the list takes no input in its first frames: DOWN taps at once were lost and Scenario 1 started
+    # (x018_cfg_menu3). Wait as campsel_nav does (40 frames of the list), then the cursor from Scenario 1
+    r.run(40); r.shot('list')
     for _ in range(2): r.tap('DOWN')                              # Scenario 3 (the list: Synchronology, 1, 2, 3)
     r.tap('B', 4)
+    r.run(6)
+    choice = r.h.read(0x060FC440, 1)[0]                           # campsel.h CAMPSEL_CHOICE: 0x10 + the bank (0 = S3)
+    check(choice == 0x10, f'Scenario 3 chosen on the list: the choice byte {choice:#x} (expected 0x10)')
     got = None
     for i in range(30000):
         w = r.where()
@@ -237,7 +245,11 @@ def phase_menu(a, x018, rows):
         if w and w[1] == 0x2B and w[0] == S3_TABLE and i > 300:
             r.run(60); got = i; break
     check(got is not None, f'Scenario 3\'s new game reached scene 0x2B ({got})')
-    if got is not None:
+    if got is None:
+        w = r.where()
+        say(f'  the last state: table {w[0]:08X}, scene {w[1]:#x}, entry {w[2]}' if w else '  the last state: no game state')
+        r.shot('new_game_failed')
+    else:
         r.shot('new_game')
         check(r.cfg() == c1, f'the new game\'s game state holds SF3GLOBAL\'s page bytes: {r.cfg()} (file {c1})')
     r.close()
