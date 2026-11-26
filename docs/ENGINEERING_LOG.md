@@ -838,3 +838,29 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   (the original's included) marks the open windows' elements to be made again (+46 &= 0x7FFF) and the spans rebuilt
   (*0x0603C860 = 1). Checks: each element's command against its address in the switch-off run (x exact, y equal), the
   same command in VDP1's table, the span table, and VDP1's other commands unchanged.
+
+## 26 Nov 2026, pc-ground-1: 1ST's last hand-written pieces in C for SF3PC (requests item 5)
+- **Which pieces get Saturn C and which a PLATFORM_PC path only.** A piece named by address from the decomp's C
+  (CALLF, FN1ST: the modules', scenes', effects' and 1ST's own calls) with an ordinary calling convention is C on the
+  Saturn too, tested with funcdiff, so both builds run the same C: the setters 0x0600A234 / A23E / A268, the halvers
+  0x0600D114 / D11C / D124, the 64-bit root 0x0600FAB4, palette set-up B 0x0600FEAC, GFS's 0x0601C8BC, the distorted
+  sprite 0x06005708 (with its tail 0x0600F70C and the reserve 0x06016F6C inline), the matrix push / identity /
+  diagonal 0x06015676 / 0x0601568A / 0x060156D8, and the SCU-mask change 0x0602137C.
+  The compiler's runtime (0x06020C6C, 0x06020D3C-0x0602111B: the shifts, SHC's fixed shifts of r4, the divides, memset,
+  memcpy, memcmp, the string compare, strncpy) stays the original's code on the Saturn. SHC's code depends on its
+  register conventions (the divides use only r0-r3; the fixed shifts return in r4 and leave r0), and the project had
+  left the runtime binary by design. Its C (`decomp/s3/1st_rt.c`) is compiled only under PLATFORM_PC (and
+  PLATFORM_PC_TEST for the test), so the Saturn bytes are unchanged.
+- **Testing C that a packed 1ST can't place.** A packed 1ST keeps 0x06005708 original for want of room: its C is 504
+  bytes against a 216-byte slot, and the largest free part is 60. It is still C in the relinked engine (relink links
+  kept-original functions as C), so the images run it. A non-packed 1ST no longer builds (`.orig.0x06004440`: no room
+  for the 12-byte jump). `emu/pcground_test.py --blob ADDR` therefore compiles 1st.c and links those functions at
+  0x060E8000 (free RAM in the states), with every other ORIG section at its own address. Each call is made from the
+  same memory, once to the original at its address and once to the C there. `--rt` does the same for 1st_rt.c alone.
+  `--captures` replays the game's captured calls that way.
+- **Dead pieces left as they are**: 0x0600A5D6 / A60E / A642, 0x0600F114, 0x0601571A, 0x06005828, 0x06016F6C. Each
+  has a register convention, and every caller is C that does the work itself, so the PC never reaches them. A packed
+  1ST still calls 0x0600A5D6-0x0600A642, because it keeps 0x0600A2A0 original; those bytes must stay.
+- **Item 6 not started**, as briefed: the slave dispatcher with its handlers (0x060158A0 / 158CC / 158DE / 15AF2 /
+  15D58 among them), the polygon-command handlers 0x0600E984 / EAC4 / EB22 / EB88, and the cache-on 0x06015B80. The
+  slave's start 0x0600FFC0 is the platform's.
