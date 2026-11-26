@@ -1178,3 +1178,17 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   --ident: 35 packed modules equal the nightly baseline. Not run: the original disc's ending (own_start.py can't take the disc's
   single-bin cue; Work/runs/x018/dbg_0.state takes no field request), so the 2 black lines are left open (OPEN_ISSUES O119).
 - **Left:** the plan's disc size is still the budget estimate (docs/DISC_BUDGET.md), not the image; the encoder needs numpy.
+## 26 Nov 2026, art1: the monster/NPC art review applied to the all-in-one (SCENARIO_BANKS.md 16.9)
+
+- **Where.** A fixed step of the all-in-one only (`BANKS_ALL`): the decisions as per-item lists in `tools/decomp/art_pass.py`,
+  applied by `banks_build.py` (`plan`: the kept looks' model files after the port's; `banks`: the X022 face table; `battle_builds`:
+  the battle block's model pairs and own files, the FACE64M build, the S2 ENEMY*.CHP copies; `all_dirs` / `image_all`: the
+  renamed monsters in S1's and S3's text banks). Not in the port (`port_scenes.py` is a stamped cache tool: a change there makes
+  every Work/port and from-disc folder stale) and not in `space_share.py` (it proves reads stay the same; this changes them).
+- **Found first:** the port's "S3's version" rule already gave the S1/S2 monsters S3's models for the whole S3 list, and also for
+  the looks the user kept (Braff, the Rainblood, Rogan), so the pass adds those files back rather than taking files away: about
+  0.5 MiB more on the disc, nothing dropped (the four KAO files no face names any more stay: their numbers still map there).
+- **The review's pairing errors that mattered here:** the dialogue-face cards of the sheet all showed one picture (the renderer);
+  drawn again from `Work/data` (`Work/tmp/art1/scratch/kao_pairs.png`) three of them are other characters and are left out. The
+  Kraken Arm/Leg "difference" is the PD's swapped names (the files are byte-identical), so nothing changes there.
+- **S1's Braff** uses S2's X8PC816: the same model as S1's (chunks 0-3 equal), with the on-demand clips S1 keeps in its X8AN files.

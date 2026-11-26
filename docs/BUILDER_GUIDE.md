@@ -363,7 +363,10 @@ reasons. The **Details** fold under it gives each part:
   own it says "about" and uses the disc budget's estimate. The all-in-one Definitive always keeps identical files once and,
   as its last step, each sprite sheet once (the party, field and leader sets and the monster figures: about 12.6 MiB less), Scenario 1's voice file cut to the nine clips it plays (4.3 MiB) and the 27 Scenario 1 and 2 sprite sets
   nothing reads (3.9 MiB); nothing on screen, in sound or in load times changes; no setting, the image's build log lists it. The
-  Scenario 1 Standalone cuts the voice file too. The estimate does not count it yet.
+  Scenario 1 Standalone cuts the voice file too. The estimate does not count it yet. It also applies the monster and NPC art
+  review (no setting): Scenario 1 and 2 monsters use Scenario 3's models, portraits and faces where you chose them, Braff, the
+  Rainblood and Rogan keep their own models (about 0.5 MiB), and White Knight becomes Royal Guard and White Lord, Scenario 3's
+  Scissor Crab boss Brute.
 - **Region:** the translation and the original Scenario 2, Scenario 3 and Premium Disc are Japanese discs.
 - **What is emulator only today:** every build that uses the 4 MB cartridge, because the cartridge's set-up for real hardware
   isn't done yet, and every build for the Emulator target.

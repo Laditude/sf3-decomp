@@ -2533,6 +2533,45 @@ needs no new table.
   segments with the directories in place order) the simulator gives the sync run 133.3 s instead of 139.0 s and the
   title 0.3 s less; not done (build_disc, write_dirs and the space pass change, every all-in-one image).
 
+### 16.9 The art pass: the monster/NPC art review applied (26 Nov 2026, art1)
+
+The user's review (DECISIONS.md "the monster/NPC art review and widescreen" and the entries after it, c14c6c53) as a fixed
+step of the all-in-one (`banks` and `image` with `BANKS_ALL`; the Standalones unchanged): `tools/decomp/art_pass.py` holds
+the per-item lists (ids, slots, names; the bytes come from the player's discs), `banks_build.py` applies them. Report:
+`Work/runs/agents/2026-11-26_art1.md`.
+
+- **What the all-in-one showed before.** The port (`port_scenes.py`, "S3's version": the same model number and name in S3)
+  already draws S3's model for every S1/S2 monster whose model the review's S3 list names (Mercenary, Cerberus, Giga
+  Breaker, Wolf Baron, Mega Loader, the mages, Thief, Queen Worm, Fiale, Blue Dragon, Hydra, Taros, Succubus, Sniper,
+  Assassin, Wyvern, Harpy, Zephyrus as S3's X8PC895). It also drew S3's for the looks the user kept distinct.
+- **Kept looks** (`OWN_MODELS`): S1's and S2's Braff (0x74), S2's Rainblood (0xAC-0xB1, cloaked) and Rogan (0xB2, 0xB9) are
+  the bank's own models again: the battle block (banks.h BankBattle) pairs them with models after the port's own (S1 0xDB;
+  S2 0xD9-0xE0), files `_SA0816.BIN`, `_2A0816.BIN`, `_2A0872-878.BIN` (the source disc's X8PC files) added after the port's
+  files in the scenario's directory (S1 1,458 entries, S2 1,521 of 1,536). S1's Braff is S2's X8PC816.BIN: S1's own file is
+  the same model (chunks 0-3 equal byte for byte) without the three on-demand animation chunks (S1 keeps those clips in
+  X8AN files, not decoded); the two directories' copies are one extent (identical bytes, `--dedupe`).
+- **Status portraits** (`F64M`): the bank's FACE64M.DAT build (`_S1F64M.DAT`, `_S2F64M.DAT`) takes S3's slots: S1 3, 6, 7,
+  10, 18, 19 (Domaric, Arrawnt, Braff, Basanda, Masked Priest, Fiale), S2 24, 33 (Stella, the Rainblood King) and S3's slot
+  54 into S2's 25 (Produn). The masked monks' 15-17 keep their own.
+- **Dialogue faces** (`FACES`): the bank's face table (its X022 build) gives the face of key 0x0C3 (S1), 0x163 (Stella),
+  0x176 (the Rainblood King) and 0x212 (S2) S3's entry of the same key (KAO143, KAO083, KAO092, KAO131: S3 root files, ids
+  outside the reused places). The port's files those faces named (`_SF00F9.DAT`, `_2F00E0.DAT`, `_2F00E9.DAT`,
+  `_2F0104.DAT`, 20 KB) are named by no face any more but stay: their source numbers still map there (no load census).
+  Left out: key 0x13E (S1/S2: a masked monk, S3: Melinda) and S2's 0x0C5 (another man): the sheet drew one picture for every
+  dialogue face (Work/runs/agents/2026-11-26_art1.md), and these are other characters.
+- **Sprite entries** (`SPRITES`): S2's Hermit Crab (sprite index 0xAB) in S2's ENEMY.CHP, ENEMYS.CHP and ENEMYS2.CHP
+  (`_2F0080-82.CHP`) takes S3's entry: the same size, one byte differs (+9, the shadow).
+- **Names** (`NAMES`, message 0x648 + id where the bank has the old name): S3's text banks (the root's X5 files, as
+  replacements) 0x0B White Knight -> Royal Guard, 0xCC Scissor Crab -> Brute; S1's banks 0x0B White Knight -> Royal Guard, 0x69
+  White Knight -> White Lord (S3's and S2's translations already call 0x69 White Lord, S2's 0x0B and 0x83 Royal Guard). Each
+  bank is encoded again and laid out tight (x5lib.compact), never longer. A Japanese bank keeps its names (reported).
+- **Not needed:** the Kraken Arm and Leg: S2's X8PC865 / X8PC866 are the PD's X8PC773 / X8PC774 byte for byte; the PD swapped
+  the two names (S2's Arm is the PD's Leg, the same monster: FIX_KRAKEN_SLOW's S2 0xA5 and PD 0x49), so the review's
+  name pairing compared Arm with Leg. S2's Scissor Crab (0x97) is drawn with S3's X8PC851, the same file as S2's.
+- **Test:** `emu/art_pass_test.py` (battles requested from `own_start.py` fields, SYNTHETIC): the battle's text bank in
+  work RAM-L and its names, each watched monster's combat model and the VDP1 commands' textures against the kept file's
+  and S3's, S3's portraits and faces in work RAM, then in VDP1 VRAM with the command that draws them.
+
 ## 17. The all-in-one Definitive: S1, S2 and S3 on one disc (23 Nov 2026)
 
 The builder's template `definitive` (recipe `definitive`, `tools/builder/recipes.py` `definitive_run`): one image on S3's
