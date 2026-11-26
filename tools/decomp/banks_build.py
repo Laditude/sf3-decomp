@@ -2143,7 +2143,7 @@ def image_pd(a):
         recs.append((i, n, f'our build (placeholder; S3-only name)' if i in holes else src.get(n) or 'the PD disc'))
     kinds = collections.Counter(s.split(' (')[0] for i, n, s in recs)
     rep.append('provenance (every record; no S3 file read, no S3 byte): ' + ', '.join(f'{k} {v}' for k, v in sorted(kinds.items())))
-    rep.append(image_files_line(out_dir, {**replace, **add}, built))
+    rep.append(image_files_line(out_dir, {**replace, **add}, built, image=tmp))
     rep += [f'  {i} {n}: {s}' for i, n, s in recs]
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(r for r in rep if not r.startswith('  ')))
@@ -2357,16 +2357,27 @@ def code_build(name, path):
     return None
 
 
-def image_files(out_dir, files, built=None, scenario=None):
+def image_files(out_dir, files, built=None, scenario=None, image=None, image_step=None):
     """(26 Nov 2026, the build record: SF3PC's request 21) OUT_DIR/image_files.json, which the builder's record
     (<image>.sf3sync.json, recipes.write_record) carries: for every file of FILES {name on the image: its path} that a
     build made, the stage (its folder under BANKS, its flags on top of hybrid.py's own: _stage_flags), how it is laid out
     (code_build) with its map's path and SHA-1, the file's SHA-1, and one digest of the flags and the map. A file the bank
     or link step changed after its build (the scenarios' own module builds and X002's item rows: `banks`; S1's
     cartridge words, the treasure rows: link_scenes) names that build (BUILT {name: the build's path}, else a module of
-    the bank files folder is the relinked module's). The port's data files and the disc's own are not listed"""
+    the bank files folder is the relinked module's). The port's data files and the disc's own are not listed.
+    (26 Nov 2026, SF3PC's request 26) IMAGE (the image's path without " (Track 1).bin"): the SHA-1 is of the file's bytes
+    on the image. A step on the image after its files were written (IMAGE_STEP names it: the space step, which rewrites
+    the voice table of S1's five HQ scene files) leaves other bytes than PATH's; such a file's image bytes are kept as
+    OUT_DIR/after_image_step/<name>, `changed_after` names that copy and `image_step` the step"""
     import hashlib
     sha = lambda p: hashlib.sha1(open(p, 'rb').read()).hexdigest()
+    on_image = None
+    if image:
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+        import iso
+        disc = iso.Iso(image + ' (Track 1).bin')
+        ents = {e['name']: e for e in disc.walk()}
+        on_image = lambda n: (disc.read(ents[n]['lba'], ents[n]['size']) if n in ents else None)
     extra = os.environ.get('HYBRID_EXTRA_CFLAGS', '').split()
     try:
         sys.path.insert(0, HERE)
@@ -2390,6 +2401,14 @@ def image_files(out_dir, files, built=None, scenario=None):
         e = {'stage': folder, 'layout': kind, 'build': _under(src), 'sha1': sha(p)}
         if os.path.normcase(os.path.abspath(src)) != os.path.normcase(os.path.abspath(p)):
             e['changed_after'] = _under(p) or os.path.basename(p)
+        x = on_image(n) if image else None
+        if x is not None and hashlib.sha1(x).hexdigest() != e['sha1']:
+            keep = os.path.join(out_dir, 'after_image_step', *n.split('/'))
+            os.makedirs(os.path.dirname(keep), exist_ok=True)
+            open(keep, 'wb').write(x)
+            e['sha1'] = hashlib.sha1(x).hexdigest()
+            e['changed_after'] = _under(keep) or keep.replace(os.sep, '/')
+            e['image_step'] = image_step or 'a step on the image'
         if mp and os.path.exists(os.path.join(BANKS, mp)):
             e['map'], e['map_sha1'] = mp, sha(os.path.join(BANKS, mp))
         e['digest'] = hashlib.sha1((' '.join(stages[folder]['flags']) + '|' + kind + '|' + e.get('map_sha1', '')).encode()).hexdigest()
@@ -2402,11 +2421,14 @@ def image_files(out_dir, files, built=None, scenario=None):
     return rec
 
 
-def image_files_line(*args):
+def image_files_line(*args, **kw):
     """image_files, its line for image.txt; a failure there is said, not fatal (the image is written already)"""
     try:
-        fr = image_files(*args)
-        return f'{IMAGE_FILES}: {len(fr["files"])} built files, {len(fr["stages"])} stages'
+        fr = image_files(*args, **kw)
+        later = sorted(n for n, e in fr['files'].items() if e.get('image_step'))
+        return (f'{IMAGE_FILES}: {len(fr["files"])} built files, {len(fr["stages"])} stages' +
+                (f'; {len(later)} changed on the image after it was written ({", ".join(later)}): their image bytes kept '
+                 f'in after_image_step/' if later else ''))
     except Exception as e:
         return f'{IMAGE_FILES}: NOT WRITTEN ({type(e).__name__}: {e})'
 
@@ -2544,7 +2566,8 @@ def image(a):
         space_share.run(tmp, only=('voice',), log=lambda t: (print(t), rep.append('space: ' + t) if not t.startswith('  ') else None))
         after = os.path.getsize(tmp + ' (Track 1).bin') // 2352
         rep.append(f'space step (the voice file): Track 1 {before} -> {after} sectors ({(before - after) * 2048 / 2**20:,.1f} MiB less)')
-    rep.append(image_files_line(out_dir, {**replace, **add}, built))
+    rep.append(image_files_line(out_dir, {**replace, **add}, built, image=tmp,
+                                image_step='the space step (tools/disc/space_share.py: the voice table of S1\'s HQ scenes)'))
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
@@ -2936,7 +2959,8 @@ def image_all(a):
     rep.append(f'image: {tmp}.cue')
     # (the build record) the root's files by name, each scenario directory's as <S>/<name>
     files = {**replace, **root_files, **{f'{s}/{n}': p for s in ALL_SCENARIOS for n, p in dirs[s]['files'].items()}}
-    rep.append(image_files_line(out_dir, files, {f'{s}/{n}': p for s in ALL_SCENARIOS for n, p in dirs[s]['built'].items()}, 'ALL'))
+    rep.append(image_files_line(out_dir, files, {f'{s}/{n}': p for s in ALL_SCENARIOS for n, p in dirs[s]['built'].items()}, 'ALL',
+                                image=tmp, image_step='the space passes (tools/disc/space_share.py)'))
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
