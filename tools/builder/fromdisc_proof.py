@@ -10,7 +10,9 @@ runs from and the four discs the run names. A tool that reads a developer's work
 disc then stops (deny) where it reads it, or ends with a list of every such read (log).
 
 build:  the builder (build.py TEMPLATE) with its own data folder and an empty SF3_WORK.
-          MODE fromdisc: the allow-list above; MODE copies: the project's Work folder as the baseline (SF3_WORK_COPIES=1).
+          MODE fromdisc: the allow-list above, plus the owner's own inputs the builder's settings name (the Earth icon's
+          Negate tile, SF3_EARTH_TILE, else Work/reference/user_art's: O98); MODE copies: the project's Work folder as the
+          baseline (SF3_WORK_COPIES=1).
           The image goes to ROOT/img_<NAME>/, the trace to ROOT/trace_<NAME>.log. About 15 min.
 quick:  only the build's input-reading steps, each on its own, in a few minutes: the port of Scenario 1 and 2
           (port_for_banks.py), the data tables (tools/data/extract.py) and the effect block step (effects.py build + image of
@@ -75,7 +77,14 @@ def do_build(a):
     else:
         hidden = os.path.join(root, 'hidden_work')
         os.makedirs(hidden, exist_ok=True)
-        env.update(SF3_WORK=hidden, **trace_env(P, root, given, os.path.join(root, 'trace_%s.log' % a.name), a.trace_mode, [hidden]))
+        extra = [hidden]
+        # (26 Nov 2026, O98) the owner's inputs besides the discs, given as the builder's settings give them: the Negate
+        # tile of the Earth icon (tools/text/earth_icon.py; the copies build finds it in Work/reference/user_art, and
+        # without it every text bank lacks the icon, 192 bytes, and 1ST.BIN's text-bank words differ)
+        tile = os.environ.get('SF3_EARTH_TILE') or os.path.join(P, 'Work', 'reference', 'user_art', 'earth_icon_base_blue.png')
+        if os.path.isfile(tile):
+            env['SF3_EARTH_TILE'] = tile; extra.append(tile.replace('\\', '/'))
+        env.update(SF3_WORK=hidden, **trace_env(P, root, given, os.path.join(root, 'trace_%s.log' % a.name), a.trace_mode, extra))
         env.pop('SF3_DISCS', None)
         py = venv(root)
     shutil.rmtree(data, ignore_errors=True)
