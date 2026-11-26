@@ -1589,6 +1589,15 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   (STAB base 600, 40 ticks), audio 8-bit stereo 22,050 Hz raw (FDSC bytes 21-25: 2 channels, 8 bits, rate 0x5622), audio chunks of
   22,048 then 11,024 bytes interleaved; F33ED's 8 clips: 240x112, 29.97 frames/s (base 2,997, durations 99), no audio (the music is
   CD-DA); about 7.7 KB a frame, nearly every frame a full one.
+- (Beetle, 26 Nov 2026; `emu/s3_ending_films.py`, films_end_compact5) **S3's X049 with a wrong sector offset, and its picture.** On an
+  image whose F33ED.CPK was the compact copy (49,006,592 bytes, 23,929 sectors; the handle's sixth word said so) but whose X1ENDING
+  still had the disc's offsets: the calls at 0x2343 and 0x5AA6 (inside the copy's clips 1 and 7, 0-based, not a FILM header) returned after one
+  frame with the handle's first two words 0 and 2 (1 and 1 on a clip that plays); the calls at 0x7E00, 0xAFD8, 0xD16E and 0x10962,
+  past the file's end, each played the file's first clip from its start (4,775 frames between the player's mode 1 and its end, as the
+  call at offset 0). Nothing hangs: a wrong offset shows the wrong clip or none, so a test must look at the picture. The picture:
+  240x112 drawn 1:1 at x 45..284, y 12..123 of Beetle's 330x224 frame (the credits below it); its colours are about 0.89 x the
+  Cinepak decoder's RGB (Y + 2V, Y - U/2 - V, Y + 2U) - 2 per channel, white at 224 (RGB555 on the screen; tools/video/cinepak.py's
+  frames matched every shot of the first clip to mean squared error about 5 after that fit).
 - (verified) **New game:** each disc's X002 game reset (slot 10) clears the state and starts at a
   fixed scene: S3 0x2B entry 4 and S2 0x2E (X1OP201) entry 1, both after calling the character set-up
   overlay at 0x06078000; S1 0x26 (X1OP101) entry 1, then S1 X002 0x06028E70(0) and leader byte 0.
