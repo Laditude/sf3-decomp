@@ -1296,4 +1296,4 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   BANK_X026_SPELL_ICONS 0x0607D4B8). With RESERVES_ALWAYS and the Definitive set, X026's layout_fit filled its region to
   0x0607D5E4 and the all-in-one stopped at `banks`; the fit check had passed, because it runs the relink but not `banks`.
   With the room X026 ends at 0x0607D4B0 (8 bytes before the table); X011 and X021 keep their layouts (original order,
-  764 and 1,276 bytes free at the end).
+  1,276 and 764 bytes free at the end).
