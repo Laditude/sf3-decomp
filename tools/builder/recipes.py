@@ -136,6 +136,10 @@ def switch_scenes(switches, discs):
         for d, names in idx.get(sw_name(o), {}).get('scenes', {}).items():
             if d in discs:
                 for n in names: out.setdefault(d, {}).setdefault(n, []).append(o)
+    fm = films_mod()
+    if 'S3' in discs and fm.end_rebuilt(switches):   # (26 Nov 2026) X1ENDING with the compact / No FMV ending's offsets
+        out.setdefault('S3', {}).setdefault(fm.END_SCENE, []).extend(  # (scene_cflags: films.end_flags; no C tests these)
+            o for o in switches if sw_name(o) in ('FILM_END_S3', fm.NONE_SWITCH))
     return out
 
 
@@ -257,12 +261,14 @@ def _scene_context(disc):
     return _sha(*[open(f, 'rb').read() for f in files])
 
 
-def _scene_key(disc, name, opts, ctx_hash):
+def _scene_key(disc, name, opts, ctx_hash, cflags=''):
     """the cache key of a rebuilt scene file: its C, the switches it tests that are on, and (so a stale file is never
-    reused) what it reads besides: the headers, the libraries, the original it is built from"""
+    reused) what it reads besides: the headers, the libraries, the original it is built from, the build's other flags
+    (CFLAGS: the films' X1ENDING offsets; none keeps the older keys)"""
     c = app_paths.repo_path('decomp', disc.lower(), 'scenes', name.lower() + '.c')
     orig = _work('S3', 'scenes', name + '.BIN') if disc == 'S3' else _work('decomp_build', disc, 'originals', name + '.BIN')
-    return _sha(open(c, 'rb').read(), ','.join(sorted(opts)), ctx_hash, open(orig, 'rb').read() if os.path.isfile(orig) else b'')
+    return _sha(open(c, 'rb').read(), ','.join(sorted(opts)), ctx_hash, open(orig, 'rb').read() if os.path.isfile(orig) else b'',
+                *([cflags] if cflags else []))
 
 
 def relink_scene(job, disc, name, build, flags):
@@ -276,9 +282,9 @@ def relink_scene(job, disc, name, build, flags):
     return not rc and os.path.isfile(out) and os.path.isfile(out + '.map')
 
 
-def build_scene_switches(job, switches, work, discs):
+def build_scene_switches(job, switches, work, discs, cflags=''):
     """rebuilds the scene files of DISCS whose C tests a switch that is on (tools/decomp/scenes.py build, packed, the
-    switches as -DOPT_<NAME>=1), reusing the ones built before with the same choices; returns {disc: folder of the
+    switches as -DOPT_<NAME>=1, CFLAGS after them), reusing the ones built before with the same choices; returns {disc: folder of the
     rebuilt X1*.BIN (+ .txt; a relinked one + .map)}, {disc: [names]}. A file whose packed build keeps functions
     original is relinked (relink.py from the same build, every function C, laid out from the file's start: 26 Nov 2026,
     S3 X1HNEND2, whose 0x0605E32C (1,556 bytes of C for a 1,548-byte slot) the packing keeps original with every switch
@@ -286,13 +292,13 @@ def build_scene_switches(job, switches, work, discs):
     found = switch_scenes(switches, discs)
     folders, names = {}, {}
     cache_root = _work('builder', 'scene_cache')
-    flags = sw_flags(switches)
+    flags = ' '.join(x for x in (sw_flags(switches), cflags) if x)
     for disc, files in sorted(found.items()):
         dst = os.path.join(work, 'scenes_' + disc)
         if os.path.isdir(dst): shutil.rmtree(dst)
         os.makedirs(dst)
         ctx = _scene_context(disc)
-        keys = {n: _scene_key(disc, n, o, ctx) for n, o in files.items()}
+        keys = {n: _scene_key(disc, n, o, ctx, cflags) for n, o in files.items()}
         have = {n for n, k in keys.items() if os.path.isfile(os.path.join(cache_root, disc, k, n + '.BIN'))}
         miss = sorted(set(files) - have)
         nopt = len({o for v in files.values() for o in v})
@@ -402,15 +408,16 @@ def build_modules_list():
     return sorted(build_modules.MODULES)
 
 
-def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None, cflags='', relink=True):
+def build_with_switches(job, switches, work, discs=('S3',), plan=None, cat=None, cflags='', relink=True, scene_cflags=''):
     """rebuilds what the OPTIONS touch: the engine modules (relink: every one laid out from scratch with the switches,
     relink_engine(); else (packed) merged over the project's packed ones, or None when no module is touched; the folder
     is decomp_image.py's --modules) and the scene files of DISCS ({disc: folder}, decomp_image.py --scenes, and {disc:
     names}). PLAN and CAT (the build's plan and the catalog): a packed module with no room for the chosen code stops the
     build naming the optional items to turn off (no_room). CFLAGS: more compiler flags for the modules (the specials
-    block's file id, -DSPEC_BLOCK_FILE=N)"""
+    block's file id, -DSPEC_BLOCK_FILE=N); SCENE_CFLAGS: for the scene files (26 Nov 2026: the films' X1ENDING offsets,
+    films.end_flags; before, the scene files got none of them)"""
     mods = switch_modules(switches, discs)
-    scenes = build_scene_switches(job, switches, work, discs)
+    scenes = build_scene_switches(job, switches, work, discs, scene_cflags)
     if relink: return relink_engine(job, switches, work, cflags), scenes
     if not mods: return None, scenes
     packed = _work('decomp_build', 'S3', 'modules_packed')
@@ -480,8 +487,10 @@ def s3_base_run(job, plan, ctx):
     if plan.get('switches'):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
         spbk = specials_block_id(plan['switches'], cue)          # the Extension on: X002 loads the block by this id
+        end_fl = films_mod().end_flags(plan['switches'], os.path.join(work, 'films'), linked_discs(ctx.get('discs')))   # X1ENDING's offsets
         merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',), plan, ctx.get('catalog'),
-                                                                cflags=' '.join(([f'-DSPEC_BLOCK_FILE={spbk}'] if spbk else []) + films_mod().end_flags(plan['switches'], os.path.join(work, 'films'), linked_discs(ctx.get('discs')))))
+                                                                cflags=' '.join(([f'-DSPEC_BLOCK_FILE={spbk}'] if spbk else []) + end_fl),
+                                                                scene_cflags=' '.join(end_fl))
         if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work, ctx.get("discs"), plan["switches"])}']
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]

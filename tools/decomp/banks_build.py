@@ -2662,7 +2662,8 @@ def all_s3_scenes(rep):
     import option_index
     idx = option_index.index()
     sw = list(on_switches()) + ['CAMPAIGN_SELECT']
-    names = sorted({n for o in sw for n in (idx.get(o) or {}).get('scenes', {}).get('S3', [])})
+    names = sorted({n for o in sw for n in (idx.get(o) or {}).get('scenes', {}).get('S3', [])}
+                   | ({films.END_SCENE} if films.end_rebuilt(on_switches()) else set()))   # (26 Nov 2026: OPT_FLAGS has its offsets)
     out = os.path.join(BANKS, OPT_OUT, 'S3sw')
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)
