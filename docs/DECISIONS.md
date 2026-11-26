@@ -436,6 +436,9 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   essential - are there any other methods we can consider? I saw another widescreen project that pushed to 352x256 and has
   legible text, is it just a matter of reconsidering proportions?" So: the narrowed-font options are rejected; a 352-wide
   mode is being studied (Work/runs/agents/2026-11-26_wide352.md); C phase 2 waits.
+- **26 Nov 2026, in chat: widescreen C.** "Option C looks wrong without the font, we'll keep to what we have now." So: no
+  further work on C (phase 2 and a narrow font not pursued); C stays as built (phase 1, the widescreen item's "windows"
+  setting, off by default).
 - **26 Nov 2026, in chat: widescreen 352 (after the 352 study, Work/reports/widescreen_352_2026-11-26/).** "1: Can we do both
   A and B as options? 2. Recentered looks good 3. Sit beside, not replace" So: a 352-pixel mode with both variants as
   options, (a) the 3D at the original scale (more scene, 1.21x wide on 16:9) and (b) the 3D at x 0.825 (in proportion on
