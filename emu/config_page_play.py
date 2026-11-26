@@ -284,6 +284,7 @@ def walk_pages(r, rows, label):
             v = field(x, s)
             nv, b = (v + 1, 'RIGHT') if v < x['last'] else (v - 1, 'LEFT')
             r.tap(b, 14); r.run(10)
+            r.shot(f'{label}_p{page}_{x["k"]}')            # (the row's help line at the top)
             want, got = store(x, s, nv), r.snap()
             diff = {k: (want[k], got[k]) for k in want if want[k] != got[k]}
             where = f'{x["at"][0]}+{x["at"][1]:#x}'
