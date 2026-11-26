@@ -2,8 +2,11 @@
 of the image (a SYNTHETIC entry, as emu/combat_models_test.py: the force AI-led with 999 HP and attack 250), what the
 game draws for the pass's models, status portraits and dialogue faces, and the names in the battle's text.
 
-    python -I emu/art_pass_test.py IMAGE.cue BASE.state OUT_DIR --scenario S1|S2|S3 --battle 218[,223,...]
+    python -I emu/art_pass_test.py IMAGE.cue BASE.state OUT_DIR --scenario S1|S2|S3 --battle 0x3A[,0x3F,...]
                                    [--frames 30000] [--cart none|4mb]
+
+--battle: the bank's battle ids (the scene table's +4): S1's battle 1nn is nn (126 = 0x1A), S2's 2nn is 0x28 + nn (218 =
+0x3A), S3's battle n is 0x50 + n (battle 5 = 0x55); --frames: the most each battle runs.
 
 BASE.state: a field of the image in that scenario's bank (emu/own_start.py --scenario s1|s2|s3). Each battle is requested
 from it in turn; a battle ends when its frames run out or every target it can show was seen. What the run looks for
@@ -148,9 +151,9 @@ def main():
     for bt in [int(x, 0) for x in a.battle.split(',')]:
         h.load_state(base)
         row = battle_row(h, bt)
-        if row is None: say(f'battle {bt}: no row in the scene table'); continue
+        if row is None: result('battle', f'{bt:#x}', 'FAIL', 'no row in the scene table'); continue
         T.request(h, row); h.buttons = set(); h.run(3)
-        if not T.taken(h): say(f'battle {bt}: the request for row {row} was not taken'); continue
+        if not T.taken(h): result('battle', f'{bt:#x}', 'FAIL', f'the request for row {row} was not taken'); continue
         say(f'battle {bt} (row {row}) requested from {os.path.basename(a.base)}: SYNTHETIC entry')
         handlers = list(T.CRASH) + crash_handlers.handler_ranges(h.read)
         head = img.file('X014.BIN')[:16]
