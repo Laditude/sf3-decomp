@@ -788,10 +788,20 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   their text, images and the HUD windows are narrowed by rounding each corner `x003_task` has just made (x = (3x + 2) >> 2,
   types 1, 2, 16-23) and the windows' projected corners in `x003_task2` (40 + round(x * 3/4)), not by the study's one
   `sgl_matrix_scale(3/4)` on X003's matrix: SGL's translate rounds down at every step, which put parts up to 3 pixels off
-  and apart (ENGINE_NOTES "Widescreen C phase 1"). Cost with the switch: x003_task +68 bytes, x003_task2 +48.
+  and apart (ENGINE_NOTES "Widescreen C phase 1"). Cost with the switch: x003_task +20 bytes (a call), the helper
+  `x003_wide_corners` 48 (HELPER 0x0603A450, x003_task2's dead tail; under `#if OPT_WIDESCREEN_2D`, a whole function),
+  x003_task2 +48.
+- **X003's relinked engine has 28 bytes before the pinned helpers** (Definitive + both widescreen switches): the relink
+  lays X003 out in the original's order and FIRST_PERSON's / EXTENDED_SPECIALS' helpers stay at 0x06038600-0x06038788
+  (other modules call them by address). With the corner rounding inlined in x003_task (+68 bytes) x003_char (952 bytes)
+  no longer fitted before 0x06038600, went past the pins and x003_glyph (pinned 0x06038CA8), leaving 2,400 bytes unused;
+  the code then ran into the scenarios' items' text hole and the fallback (`layout_fit`, biggest first) can't place
+  x003_window_colours, since only 0x06036A04-0x06037000 is outside X009's overwrite (the boot movies' player) and the
+  bigger functions took it: fitcheck S1 S2 ALL failed (job wc1_fit). As a helper call, x003_char ends at 0x060385E4.
+  OPEN_ISSUES O103.
 - **Switch code as an expression where an `if` moved the switch-off code**: `if (WIDE_2D_ON) ...` after x003_task's
   chain of element types changed GCC's block order in the switch-off build (same size, other bytes), as did an inline
-  function in the `if`. `(void)(WIDE_2D_ON && x003_wide_corners(cmd, t));` (an always_inline function returning 0) is
+  function in the `if`. `(void)(WIDE_2D_ON && x003_wide_corners(cmd, t));` (the helper returns 0) is
   folded away as the code is read, and the switch-off object is byte-identical to main's. Still `OPT()`, so SF3PC's
   runtime flag works the same; x003_task2's two sites are plain `if`s (identical).
 - **The builder ties the two switches**: WIDESCREEN_2D is the widescreen item's setting "windows" (`setting_switches`:

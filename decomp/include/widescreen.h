@@ -15,7 +15,7 @@
  * x003_task (0x060379D8) makes each window part's, character's and image's four corners through a matrix (the identity
  * 0x06015676, translated by (-160, -120), then the window's and the element's own translate / scale / turn) into the
  * element's VDP1 command, in VDP1's coordinates (the local origin is the screen's centre); with the switch each corner
- * just made gets x = WIDE_2D_X(x) = round(x * 3/4). x003_task2 (0x06039F7C) projects the windows' corners in screen
+ * just made gets x = WIDE_2D_X(x) = round(x * 3/4) (x003_wide_corners, HELPER 0x0603A450). x003_task2 (0x06039F7C) projects the windows' corners in screen
  * pixels (no -160) for the VDP2 shading spans: WIDE_2D_SCREEN_X(x) = 160 + round((x - 160) * 3/4) = 40 + round(x * 3/4),
  * the same pixel. Done at the corners, not as a scale of the matrix (sgl_matrix_scale before the -160): SGL's translate
  * drops the fraction at every step (m[3] += (m[0] * x) >> 16), so a 3/4 matrix put corners up to 3 pixels left of
