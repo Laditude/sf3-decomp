@@ -2599,22 +2599,29 @@ def all_dirs(rep, base='original'):
     return out
 
 
-def art_names(files, scen, out):
+def art_names(files, scen, out, room=True):
     """(the all-in-one's art pass, tools/decomp/art_pass.py NAMES) every text bank among FILES {name: path} with SCEN's
-    renamed monsters -> ({name: new path}, [report lines]). A bank is laid out tight again (x5lib.compact) and may not
-    grow: the directory table's place was chosen for the banks as they were"""
+    renamed monsters -> ({name: new path}, [report lines]). A bank is encoded again (x5lib.encode: a new Huffman tree)
+    and laid out tight (x5lib.compact), so shorter names can still give a few bytes more (26 Nov: S1's _ST02B2.BIN
+    37,592 -> 37,608). ROOM (the port's banks): each bank stays within the directory table's place as the item text step
+    keeps it (item_text.place_limit, as Leaders Speak; image_all's text_room then sees the banks as written). ROOM
+    False (S3's own X5 files, replaced after text_room counted the base disc's sizes): never longer"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import item_text
     ren = art_pass.NAMES.get(scen)
     if not ren: return {}, []
-    res, done, left, saved = {}, {}, {}, 0
+    limit = item_text.place_limit(files, DIR_RAML - TEXT_AT, DIR_HIGH - TEXT_AT) if room else None
+    res, done, left, saved, grew = {}, {}, {}, 0, []
     for name, path in sorted(files.items()):
         d = open(path, 'rb').read()
         if not item_text.is_bank(d): continue
         new, dn, lf = art_pass.rename_bank(d, ren, name)
         for m, have in lf: left.setdefault((m, have), []).append(name)
         if new is None: continue
-        if len(new) > len(d): sys.exit(f'art pass: {name} grows from {len(d)} to {len(new)} bytes with the renamed monsters')
+        if len(new) > len(d) and (limit is None or len(new) > limit):
+            sys.exit(f'art pass: {name} grows from {len(d)} to {len(new)} bytes with the renamed monsters'
+                     + (f' (past the directory table\'s place: 0x{limit:X})' if limit else ''))
+        if len(new) > len(d): grew.append(f'{name} {len(d)} -> {len(new)}')
         for m, o, n in dn: done[(m, o, n)] = done.get((m, o, n), 0) + 1
         os.makedirs(out, exist_ok=True)
         p = os.path.join(out, name)
@@ -2623,6 +2630,7 @@ def art_names(files, scen, out):
     line = (f'art pass, monster names ({scen}): ' + ('; '.join(f'{m:#x} "{o}" -> "{n}" in {k} banks' for (m, o, n), k in sorted(done.items()))
                                                   or 'none renamed')
             + (f'; {saved} bytes less in all' if res else '')
+            + (f'; longer (within 0x{limit:X}): {", ".join(grew)}' if grew else '')
             + ''.join(f'; {m:#x} kept "{h}" ({len(v)} banks: not the old name)' for (m, h), v in sorted(left.items())))
     return res, [line]
 
@@ -2641,7 +2649,7 @@ def art_names_root(a, replace, rep):
         p = os.path.join(src, e['name'])
         open(p, 'wb').write(img_.read(e['lba'], e['size']))
         files[e['name']] = p
-    nb, nrep = art_names(files, 'S3', os.path.join(BANKS, 'artnames_s3'))
+    nb, nrep = art_names(files, 'S3', os.path.join(BANKS, 'artnames_s3'), room=False)
     replace.update(nb); rep += nrep
 
 
