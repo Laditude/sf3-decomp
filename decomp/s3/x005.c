@@ -109,6 +109,10 @@
 #define ANALOG_X            0x06023AC1             /* byte: its x (128 centre) */
 #define ANALOG_Z            0x06023A90             /* byte: its y (128 centre) */
 #define DIRS                ((u32 *)0x06041744)    /* the D-pad's 16 directions (angle, -1 none) */
+/* (26 Nov 2026, BANK_SYNC only) a cutscene run unseen to its middle (the Synchronology's line cuts, banks.h
+ * bank_ff_start: X022's skip flag 0x06023AF8 holding a message, above 0): moves end at once and turns are made at once,
+ * so the skipped part's places come about in a few frames (docs/SYNC_BATTLES.md "Phase 2") */
+#define FF_ON               (BANK_SYNC && MEMS32(0x06023AF8) > 0)
 #define ACCESSORS           ((u32 *)0x06041780)    /* the 39 field accessors of ops 21-23 */
 #define TURN_STEP(f, t, moved)                                                                                      \
     do {                                                                                                            \
@@ -1434,6 +1438,18 @@ ORIG(0x0603EBAC) void x005_obj_set_pos(u8 *o, s32 x, s32 y, s32 z)
 ORIG(0x0603EBD0) void x005_obj_move_to(u8 *o, s32 x, s32 y, s32 z)
 {
     s32 dx, dy, dz, d, b, k, ax, ay, az;
+    if (FF_ON) {                                /* (there at once, still, as within 1.0 below) */
+        MEM32(o + 12) = x;
+        MEM32(o + 16) = y;
+        MEM32(o + 20) = z;
+        MEM32(o + 40) = 0;
+        MEM32(o + 44) = 0;
+        MEM32(o + 48) = 0;
+        MEM32(o + 60) = 0x80000000;
+        MEM32(o + 64) = 0x80000000;
+        MEM32(o + 68) = 0x80000000;
+        return;
+    }
     dx = (s16)((x - MEMS32(o + 12)) / 0x10000);
     dy = (s16)((y - MEMS32(o + 16)) / 0x10000);
     dz = (s16)((z - MEMS32(o + 20)) / 0x10000);
@@ -2652,6 +2668,11 @@ ORIG(0x060409B4) void x005_obj_face_each_other(u8 *a, u8 *b)
         return;
     t = (s16)s1st_atan(MEMS32(b + 20) - MEMS32(a + 20), MEMS32(b + 12) - MEMS32(a + 12));
     u = (s16)(t + 0x8000);
+    if (FF_ON) {
+        MEM16(a + 8) = t;
+        MEM16(b + 8) = u;
+        return;
+    }
     for (;;) {
         TURN_STEP((s16 *)(a + 8), t, m);
         n = m ? 2 : 1;
@@ -2673,6 +2694,10 @@ ORIG(0x06040A68) void x005_obj_turn_toward(u8 *a, u8 *b)
     if (!a || !b)
         return;
     t = (s16)s1st_atan(MEMS32(b + 20) - MEMS32(a + 20), MEMS32(b + 12) - MEMS32(a + 12));
+    if (FF_ON) {
+        MEM16(a + 8) = t;
+        return;
+    }
     for (;;) {
         TURN_STEP((s16 *)(a + 8), t, m);
         if (!m)
