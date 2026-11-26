@@ -132,6 +132,9 @@ SYNC_FRAMES = 300000                     # sync_aio: as long as a Standalone sto
 SYNC_EVENTS = ['2:47:exit:2', '1:43:cell:2', '2:49:cell:12', '1:51:exit:1', '1:54:exit:2', '2:56:exit:1', '1:58:exit:6',
                '1:134:exit:3']
 SYNC_KILL_FIRST = ['1:8:0x80,0x87']
+# (27 Nov 2026, sync3a) S2's battle B5 (row 11) restarts itself at any end with the scene left at 11 (OPEN_ISSUES): its
+# forced wins also set the victory's exit 83.2 (SYNTHETIC), so switch 17 and the post-battle cut-in (switch 18) come
+SYNC_BATTLE_EXIT = ['2:11:83.2']
 
 # step: (slots, after, in the quick run)
 STEPS = {
@@ -612,7 +615,8 @@ def step_sync(s):
     s.run('sync_run', py('emu/sync_run.py', os.path.splitext(cue)[0], out, '--layer-map', lm[0], '--frames', SYNC_FRAMES,
                          '--cart', 'none' if rec.get('needs_cart') is False else '4mb',
                          *[x for e in SYNC_EVENTS for x in ('--event', e)],
-                         *[x for k in SYNC_KILL_FIRST for x in ('--kill-first', k)]), ok=verdict)
+                         *[x for k in SYNC_KILL_FIRST for x in ('--kill-first', k)],
+                         *[x for k in SYNC_BATTLE_EXIT for x in ('--battle-exit', k)]), ok=verdict)
     v = verdict(open(s.log('sync_run'), encoding='utf-8', errors='replace').read())   # (its exit status is 1 for any stop: the md decides)
     s.checks[-1]['status'], s.checks[-1]['reason'] = ('PASS' if v[0] else 'FAIL'), v[1]
 
