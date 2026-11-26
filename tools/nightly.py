@@ -83,7 +83,8 @@ Steps (slots: what the job gives the queue's CPU budget):
                takes the scenario (story_run --campsel, auto from the build record), then S3 as story_s3 (60,000 frames),
                S1 / S2 as story_s1 / story_s2 (300,000 frames)                                   (after img_aio / _nosync)
   sync_aio  1  emu/sync_run.py on img_aio: the Synchronology's scripted run from power-on (SYNC_FRAMES); PASS when no check
-               failed and no fault (the switches done, and why it stopped, are the reason)                  (after img_aio)
+               failed and no fault (the switches done, and why it stopped, are the reason). With phase 2's SYNTHETIC
+               steps (SYNC_EVENTS, SYNC_KILL_FIRST): a line cut runs only from its scene's own event   (after img_aio)
   all_build_aio  1  emu/own_start.py on img_aio (no build): its own start state for the sweep, check "own start state"
   all_aio_k (k 0-2)  1  emu/alldrive.py over a third of the S3 battle rows on img_aio from that start, as all_on_k
   all_report also compares the aio rows (when there are any) with the off rows; with no off rows of the date's own it
@@ -121,6 +122,12 @@ WIDE_BANK_FILE, WIDE_BATTLE = 448, '81=X1BTL301.BIN'               # the bank in
 WIDE_BANK_MODULES = 'X005 X007 X008 X012 X013 X014 X017'.split()
 AIO = {'img_aio': [], 'img_aio_nosync': ['--disable', 'chronological-cut']}   # (26 Nov 2026) build.py definitive's extra options
 SYNC_FRAMES = 300000                     # sync_aio: as long as a Standalone story run (about 50 minutes)
+# sync_aio's SYNTHETIC steps (26 Nov 2026, syncreg): phase 2's proof run's (s2p_run3, SYNC_BATTLES "Phase 2"). A line cut
+# switch is made by the leaving scene's own C at its cut line (S1's meeting: X1SARA3 f_0605E17C, from cell 2's event), so the
+# guide's forced move 43 -> 6 skips the cut and its checks fail: the meeting's cell (and the exits the guide would force)
+# are stepped on as the leader's walk sets them; B3's two leaders fall first, the rest by the game's own rules (switch 8)
+SYNC_EVENTS = ['2:47:exit:2', '1:43:cell:2', '2:49:cell:12', '1:51:exit:1', '1:54:exit:2', '2:56:exit:1', '1:58:exit:6']
+SYNC_KILL_FIRST = ['1:8:0x80,0x87']
 
 # step: (slots, after, in the quick run)
 STEPS = {
@@ -599,7 +606,9 @@ def step_sync(s):
         good = 'first failure: none' in head and ('the frame budget ran out' in head or 'stopped: no switch for' in head)
         return good, head.strip()[:230]
     s.run('sync_run', py('emu/sync_run.py', os.path.splitext(cue)[0], out, '--layer-map', lm[0], '--frames', SYNC_FRAMES,
-                         '--cart', 'none' if rec.get('needs_cart') is False else '4mb'), ok=verdict)
+                         '--cart', 'none' if rec.get('needs_cart') is False else '4mb',
+                         *[x for e in SYNC_EVENTS for x in ('--event', e)],
+                         *[x for k in SYNC_KILL_FIRST for x in ('--kill-first', k)]), ok=verdict)
     v = verdict(open(s.log('sync_run'), encoding='utf-8', errors='replace').read())   # (its exit status is 1 for any stop: the md decides)
     s.checks[-1]['status'], s.checks[-1]['reason'] = ('PASS' if v[0] else 'FAIL'), v[1]
 
