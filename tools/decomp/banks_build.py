@@ -492,8 +492,17 @@ def stamp(folder):
 def clear_stamp(folder):
     """removes FOLDER's flags stamp before its stage is rebuilt: a rebuild that fails half way must not leave the old
     stamp over a mix of old and new files (15 Nov 2026 review)"""
-    p = os.path.join(folder, 'flags.txt')
-    if os.path.exists(p): os.remove(p)
+    for n in ('flags.txt', 'cflags.txt'):
+        p = os.path.join(folder, n)
+        if os.path.exists(p): os.remove(p)
+
+
+def write_cflags(folder, flags):
+    """(26 Nov 2026, the build record: SF3PC's request 21) the flags a stage compiled with on top of hybrid.py's own
+    (hybrid.CFLAGS without HYBRID_EXTRA_CFLAGS), beside its output, where they are more than its flags.txt (the switches):
+    the relink's start scenes, a 1ST's directory place, the layer's ids, the Bestiary's places. image_files lists them"""
+    os.makedirs(folder, exist_ok=True)
+    open(os.path.join(folder, 'cflags.txt'), 'w', encoding='utf-8', newline='\n').write(' '.join(flags) + '\n')
 
 
 def check_stamp(folder, what, rep):
@@ -794,6 +803,7 @@ def layer(a):
            + ', '.join(f'{k} {v}' for k, v in sizes.items()) + f'; code and constants {code}, state {sizes.get(".bss", 0)}'
            + f' (the buffer {BUFFER_BYTES}, the campaign block {campaign})')
     open(os.path.join(LAYER, 'layer.txt'), 'w', encoding='utf-8', newline='\n').write(rep + '\n')
+    write_cflags(LAYER, (['-mrelax'] if relax else []) + ['-DOPT_SCENARIO_BANKS=1', *ids, f'-DBANK_BUFFER_BYTES={BUFFER_BYTES}'])
     print(rep)
 
 
@@ -822,6 +832,29 @@ def relax_line():
     return (f'the relinked modules: {len(rel)} of {len(man)} linked relaxed (-mrelax, --relax), '
             f'{sum(m["unrelaxed"] for m in rel) - sum(m["hi"] - m["lo"] + ext_room(m) - m["free"] - sum(e - s for s, e in m["islands"]) for m in rel):,} '
             'bytes of code fewer than unrelaxed')
+
+
+# (26 Nov 2026, SF3PC's request 23) words outside the relinked code that relink_modules lists in a manifest entry's
+# `middle` (a word naming the middle of a C function: a stale call it can't fix) but that are data the original reads as
+# such, not addresses: they stay as they are (as the relink leaves them), and the manifest names them `data_words`
+# with their reader instead. Each checked against the original's code: no call, jump or pointer reaches them
+DATA_WORDS = {
+    ('1ST', 0x0600AC64): "sgl_atan2's halfword table at 0x0600A7A4 (entries 608, 609: 0x0602, 0x0604, the arctangent's "
+                         "steps), read by `*(s16 *)(0x0600A7A4 + q)` (1st_sgl2.c); not 1ST's 0x06020604",
+    ('X013', 0x06086D14): "x013_weapon_table's bytes at 0x06086D04 (5 a row; row 3: 0, 6, 8, 12, 16), read a byte at a "
+                          "time (x013.c export 9, 0x06081A54); not X013's 0x06080C10",
+}
+
+
+def data_words(man):
+    """MAN (relink_modules' manifest entries) with DATA_WORDS moved from `middle` to `data_words` [address, word, reader]"""
+    for m in man:
+        mid = m.get('middle') or []
+        dw = [[a, v, DATA_WORDS[(m['module'], a)]] for a, v in mid if (m['module'], a) in DATA_WORDS]
+        if dw:
+            m['middle'] = [[a, v] for a, v in mid if (m['module'], a) not in DATA_WORDS]
+            m['data_words'] = dw
+    return man
 
 
 def relink(a):
@@ -874,14 +907,16 @@ def relink(a):
     for f in glob.glob(os.path.join(out, '*.BIN*')): os.remove(f)      # (a module that fails below keeps no older build)
     # (1ST too since 24 Nov 2026: its pins keep their addresses, a jump where its C doesn't fit there; OPEN_ISSUES O17)
     man, bad = relink_modules.relink_all(sorted(build_modules.MODULES), out, pins)
-    json.dump(man, open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
+    json.dump(data_words(man), open(os.path.join(out, 'manifest.json'), 'w'), indent=0)
     stamp(out)
+    write_cflags(out, os.environ['HYBRID_EXTRA_CFLAGS'].split())     # (with the start scenes: the build record)
     print(f'{len(man)} relinked, {len(bad)} not: {sorted(bad)}')
     if 'standalone' in SC:                           # the PD's own engine modules (17 Nov 2026: decomp/pd X026, X044,
         sys.path.insert(0, HERE)                     # X032 over the PD's own files, pd_base.py own), which the image
         import pd_base                               # takes in place of S3's relinked ones: their screens and saves
         pd_base.own(list(pd_base.OWN), os.path.join(BANKS, OPT_OUT, 'pd_own'),   # are the PD's
                     includes=[os.path.join(NEW, 'decomp', 'include')], c_dir=os.path.join(NEW, 'decomp', 'pd'))
+        write_cflags(os.path.join(BANKS, OPT_OUT, 'pd_own'), os.environ['HYBRID_EXTRA_CFLAGS'].split())
 
 
 # ---- the disc's plan -----------------------------------------------------------------------------------------------
@@ -2021,6 +2056,7 @@ def image_pd(a):
            os.path.join(OUT_BANKS, SC['standalone']['placeholder'])}
     for n in NEW_FILES[1:]: add[n] = os.path.join(OUT_BANKS, n)
     scenes, missing = scene_files()
+    built = dict(scenes)                                   # (each scene file's build, before the link step: image_files)
     scenes.update(link_scenes(scenes, rep))
     stage = stage_files(a.base)
     iso_pd = x5lib.disc_files(pd_disc(a.base))[0]
@@ -2059,6 +2095,8 @@ def image_pd(a):
         recs.append((i, n, f'our build (placeholder; S3-only name)' if i in holes else src.get(n) or 'the PD disc'))
     kinds = collections.Counter(s.split(' (')[0] for i, n, s in recs)
     rep.append('provenance (every record; no S3 file read, no S3 byte): ' + ', '.join(f'{k} {v}' for k, v in sorted(kinds.items())))
+    fr = image_files(out_dir, {**replace, **add}, built)
+    rep.append(f'{IMAGE_FILES}: {len(fr["files"])} built files, {len(fr["stages"])} stages')
     rep += [f'  {i} {n}: {s}' for i, n, s in recs]
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(r for r in rep if not r.startswith('  ')))
@@ -2228,6 +2266,95 @@ def link_scenes(scenes, rep):
     return out
 
 
+IMAGE_FILES = 'image_files.json'
+CODE_NAME = re.compile(r'(?:_S[12]|_PD)?(1ST|X\d{3})\.BIN$')     # an engine module, or a scenario's own build of one
+
+
+def _under(p):
+    """P relative to BANKS ('/'-separated), None when it is elsewhere (the port, the disc's own files)"""
+    try: r = os.path.relpath(os.path.abspath(p), os.path.abspath(BANKS))
+    except ValueError: return None
+    return None if r.startswith('..') else r.replace(os.sep, '/')
+
+
+def _stage_flags(folder):
+    """a stage's flags on top of hybrid.py's: its cflags.txt (write_cflags), else its stamp (the switch-on scene builds:
+    their HYBRID_EXTRA_CFLAGS are the stamp's flags), else none (the option-off builds)"""
+    for n in ('cflags.txt', 'flags.txt'):
+        p = os.path.join(BANKS, folder, n)
+        if os.path.exists(p): return open(p, encoding='utf-8').read().split(), n
+    return [], None
+
+
+def code_build(name, path):
+    """(the stage's folder, how the file is laid out, its map) of a file the image takes from a build, else None: 'relinked'
+    (the functions laid out afresh: the map gives each one's address), 'packed' (every function at the original's address),
+    'linked' (an overlay linked normally: its link map), 'driver' (SOUND.ENV from decomp/drv68k)"""
+    r = _under(path)
+    if r is None: return None
+    parts, base = r.split('/'), os.path.basename(r)
+    if r == 'layer/_BANKL.BIN' or (len(parts) == 3 and parts[0] == 'layer' and base == '_BANKL.BIN'):
+        return os.path.dirname(r), 'linked', os.path.dirname(r) + '/layer.map'
+    if parts[0] == 'campsel' and base == '_CAMPSEL.BIN': return 'campsel', 'linked', 'campsel/campsel.map'
+    if parts[0] == 'effect_pd' and base == 'EFFECT.BIN': return parts[0], 'disc', None   # (the PD's own blocks re-pointed:
+    if parts[0].startswith('effect_') and base == 'EFFECT.BIN': return parts[0], 'packed', None   # pd_effects.py, no C)
+    if parts[0].startswith('sound_') and base == 'SOUND.ENV': return parts[0], 'driver', None
+    if len(parts) >= 3 and parts[0] in (OPT_OUT, NEWOUT):
+        if parts[1] in ('relinked', 'modules_cart', 'modules_high'): return '/'.join(parts[:2]), 'relinked', r + '.map'
+        if parts[1] == 'pd_own': return '/'.join(parts[:2]), 'packed', None
+        if parts[2] == 'relink': return '/'.join(parts[:2]), 'relinked', r + '.map'
+        if base.startswith('X1'): return '/'.join(parts[:2]), 'packed', None
+    if len(parts) >= 2 and parts[0] in {s['out'] for s in SCENARIOS.values()}:
+        if parts[1] == 'bestiary' or base in BESTIARY_FILE.values():
+            return parts[0] + '/bestiary', 'linked', parts[0] + '/bestiary/bestiary.map'
+    return None
+
+
+def image_files(out_dir, files, built=None, scenario=None):
+    """(26 Nov 2026, the build record: SF3PC's request 21) OUT_DIR/image_files.json, which the builder's record
+    (<image>.sf3sync.json, recipes.write_record) carries: for every file of FILES {name on the image: its path} that a
+    build made, the stage (its folder under BANKS, its flags on top of hybrid.py's own: _stage_flags), how it is laid out
+    (code_build) with its map's path and SHA-1, the file's SHA-1, and one digest of the flags and the map. A file the bank
+    or link step changed after its build (the scenarios' own module builds and X002's item rows: `banks`; S1's
+    cartridge words, the treasure rows: link_scenes) names that build (BUILT {name: the build's path}, else a module of
+    the bank files folder is the relinked module's). The port's data files and the disc's own are not listed"""
+    import hashlib
+    sha = lambda p: hashlib.sha1(open(p, 'rb').read()).hexdigest()
+    extra = os.environ.get('HYBRID_EXTRA_CFLAGS', '').split()
+    try:
+        sys.path.insert(0, HERE)
+        import hybrid
+        base_cflags = [f for f in hybrid.CFLAGS if f not in extra]
+    except Exception:
+        base_cflags = None
+    stages, out = {}, {}
+    for n, p in sorted(files.items()):
+        src = (built or {}).get(n) or p
+        r = _under(src)
+        m = CODE_NAME.match(os.path.basename(src))
+        if r and m and r.split('/')[0] in {s['out'] for s in SCENARIOS.values()} and os.path.basename(src) not in BESTIARY_FILE.values():
+            src = os.path.join(BANKS, OPT_OUT, 'relinked', m.group(1) + '.BIN')     # (the bank step's copy of a module)
+        cb = code_build(n, src)
+        if not cb: continue
+        folder, kind, mp = cb
+        if folder not in stages:
+            fl, how = _stage_flags(folder)
+            stages[folder] = {'flags': fl, 'from': how}
+        e = {'stage': folder, 'layout': kind, 'build': _under(src), 'sha1': sha(p)}
+        if os.path.normcase(os.path.abspath(src)) != os.path.normcase(os.path.abspath(p)):
+            e['changed_after'] = _under(p) or os.path.basename(p)
+        if mp and os.path.exists(os.path.join(BANKS, mp)):
+            e['map'], e['map_sha1'] = mp, sha(os.path.join(BANKS, mp))
+        e['digest'] = hashlib.sha1((' '.join(stages[folder]['flags']) + '|' + kind + '|' + e.get('map_sha1', '')).encode()).hexdigest()
+        out[n] = e
+    rec = {'format': 1, 'banks': os.path.abspath(BANKS), 'scenario': scenario or SCEN,
+           'base_cflags': base_cflags, 'stages': stages, 'files': out}
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, IMAGE_FILES), 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(rec, f, indent=1)
+    return rec
+
+
 def image(a):
     if 'standalone' in SC: return image_pd(a)
     if ALL: return image_all(a)
@@ -2294,6 +2421,7 @@ def image(a):
         rep.append(f"films: S1's ending: {len(end_files())} clips ({sum(os.path.getsize(add[n]) for n in end_files()) / 2**20:,.1f} MiB) "
                    f"as {end_files()[0]}-{end_files()[-1]}, files {ids[end_files()[0]]}-{ids[end_files()[-1]]}")
     scenes, missing = scene_files()
+    built = dict(scenes)                                   # (each scene file's build, before the link step: image_files)
     scenes.update(link_scenes(scenes, rep))
     if SCEN == 'S1': end_table_link(scenes, ids, rep)
     for n in ids:
@@ -2360,6 +2488,8 @@ def image(a):
         space_share.run(tmp, only=('voice',), log=lambda t: (print(t), rep.append('space: ' + t) if not t.startswith('  ') else None))
         after = os.path.getsize(tmp + ' (Track 1).bin') // 2352
         rep.append(f'space step (the voice file): Track 1 {before} -> {after} sectors ({(before - after) * 2048 / 2**20:,.1f} MiB less)')
+    fr = image_files(out_dir, {**replace, **add}, built)
+    rep.append(f'{IMAGE_FILES}: {len(fr["files"])} built files, {len(fr["stages"])} stages')
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
@@ -2390,6 +2520,7 @@ def all_dirs(rep, base='original'):
         for src, n in films.end_names() if end_files() else ():
             files[n] = films.write('S1', src, fdir, n)
         scenes, missing = scene_files()
+        built = dict(scenes)                               # (each scene file's build, before the link step: image_files)
         scenes.update(link_scenes(scenes, rep))
         if SCEN == 'S1': end_table_link(scenes, ids, rep)
         for n in ids:
@@ -2402,7 +2533,7 @@ def all_dirs(rep, base='original'):
         files.update(lb); rep += lrep
         rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
                    f'relinked), not built: {missing or "none"}')
-        out[scen] = dict(ids=ids, reuse=set(pl['reuse']), new_game=pl['new_game'], files=files)
+        out[scen] = dict(ids=ids, reuse=set(pl['reuse']), new_game=pl['new_game'], files=files, built=built)
     use_scenario(ALL_SCENARIOS[0])
     return out
 
@@ -2510,6 +2641,7 @@ def all_campsel(rep):
            os.path.join(BANKS, 'campsel.log'), {'HYBRID_EXTRA_CFLAGS': flags}, cwd=ROOT) \
             or not os.path.isfile(os.path.join(out, '_CAMPSEL.BIN')):
         sys.exit(f'the Campaign select was not built: {os.path.join(BANKS, "campsel.log")}')
+    write_cflags(out, flags.split())                 # (campsel_build.py adds its own defines for --open: campsel.txt)
     # (campsel.txt's first line: the banners' sources follow it)
     rep.append(open(os.path.join(out, 'campsel.txt'), encoding='utf-8').readline().strip() + f'; file {CAMPSEL_ID}')
     return os.path.join(out, '_CAMPSEL.BIN')
@@ -2547,6 +2679,7 @@ def all_s3_scenes(rep):
         got[f] = r
     lack = [n for n, p in got.items() if not os.path.isfile(p)]
     if lack: sys.exit(f'S3\'s scene files not built: {lack} ({log})')
+    write_cflags(out, flags.split())
     rep.append(f'S3 scene files with the switches: {", ".join(names)} ({", ".join(sorted({o for o in sw for n in names if n in (idx.get(o) or {}).get("scenes", {}).get("S3", [])}))}; '
                f'X1OPMOV opens the Campaign select, file {CAMPSEL_ID})')
     return got
@@ -2684,6 +2817,10 @@ def image_all(a):
     rep.append('directories: ' + ', '.join(f'{k or "root"} at {l} ({n} sectors)' for k, (l, n) in place.items())
                + f'; Track 1 {sz} sectors ({sz * 2048 / 2**20:,.1f} MiB of data; a 74-minute CD holds 333,000)')
     rep.append(f'image: {tmp}.cue')
+    # (the build record) the root's files by name, each scenario directory's as <S>/<name>
+    files = {**replace, **root_files, **{f'{s}/{n}': p for s in ALL_SCENARIOS for n, p in dirs[s]['files'].items()}}
+    fr = image_files(out_dir, files, {f'{s}/{n}': p for s in ALL_SCENARIOS for n, p in dirs[s]['built'].items()}, 'ALL')
+    rep.append(f'{IMAGE_FILES}: {len(fr["files"])} built files, {len(fr["stages"])} stages')
     open(os.path.join(out_dir, 'image.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
@@ -2710,6 +2847,8 @@ def extra_files(a, replace, rep):
                os.path.join(out, 'image.log'), ex, cwd=ROOT) or not os.path.isfile(os.path.join(out, 'EFFECT.BIN')):
             sys.exit('EFFECT.BIN was not written: ' + os.path.join(out, 'image.log'))
         replace['EFFECT.BIN'] = os.path.join(out, 'EFFECT.BIN')
+        write_cflags(out, flags.split())
+        open(os.path.join(out, 'blocks.txt'), 'w', encoding='utf-8', newline='\n').write(' '.join(blocks) + '\n')
         rep.append('EFFECT.BIN: blocks ' + ', '.join(blocks) + ' rebuilt with '
                    + ', '.join(sorted(n for n in sw if (idx.get(n) or {}).get('effects'))))
     snd = sorted(n for n in sw if n.startswith('FIX_SND_'))
@@ -2718,6 +2857,7 @@ def extra_files(a, replace, rep):
         import build_disc, decomp_image
         replace['SOUND.ENV'] = decomp_image.sound_driver(build_disc.parse_cue(base_cue(a.base))[0]['file'], snd,
                                                          os.path.join(BANKS, 'sound_' + SCEN.lower()))
+        write_cflags(os.path.join(BANKS, 'sound_' + SCEN.lower()), [f'-DOPT_{n}=1' for n in snd])   # (build_driver.py's)
         rep.append('SOUND.ENV: the driver built from its C with ' + ', '.join(snd))
 
 
@@ -2831,7 +2971,10 @@ def main():
                  {'SCENES_CACHE': CACHE, 'HYBRID_EXTRA_CFLAGS': OPT_FLAGS + ' ' + flag,
                   **({'BUILD_ORIGINALS': SC['standalone']['base']} if 'standalone' in SC else {})})
         if not rc and not os.path.isfile(os.path.join(out, '1ST.BIN')): rc = 1      # (relink_modules: NOT RELINKED)
-        if not rc: stamp(out)
+        if not rc:
+            stamp(out); write_cflags(out, (OPT_FLAGS + ' ' + flag).split())
+            mp = os.path.join(out, 'manifest.json')
+            if os.path.isfile(mp): json.dump(data_words(json.load(open(mp))), open(mp, 'w'), indent=0)
         sys.exit(rc)
     dict(layer=layer, relink=relink, banks=banks, image=image)[a.step](a)
 

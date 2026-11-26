@@ -1041,7 +1041,7 @@ def banks_run(job, plan, ctx):
     if info_.get('cart'): job.say(wording.t('msg.build.banks.needs_cart'))
     sd = os.path.join(banks, 'new_opt', scen)                       # (as the S3 recipe's record: {disc: [names]})
     plan['rebuilt_scenes'] = {scen: sorted(f[:-4] for f in os.listdir(sd) if f.startswith('X1') and f.endswith('.BIN'))}
-    write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')))
+    write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')), build=build_facts(banks, copy, scen))
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t), 'needs_cart': bool(info_.get('cart'))}
     job.say(wording.t('msg.build.banks.done', minutes=round((time.time() - t) / 60), name=os.path.basename(prefix)), 'ok')
 
@@ -1194,7 +1194,8 @@ def definitive_run(job, plan, ctx):
     plan['rebuilt_scenes'] = {s: sorted(f[:-4] for f in os.listdir(os.path.join(banks, 'new_opt', s))
                                         if f.startswith('X1') and f.endswith('.BIN')) for s in ALL_SCENARIOS}
     write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')),
-                 built={'campaign_select': True, 'synchronology': sync, 'scenarios': ['S3'] + list(ALL_SCENARIOS)})
+                 built={'campaign_select': True, 'synchronology': sync, 'scenarios': ['S3'] + list(ALL_SCENARIOS)},
+                 build=build_facts(banks, copy, 'all'))
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t), 'needs_cart': bool(info_.get('cart'))}
     job.say(wording.t('msg.build.banks.done', minutes=round((time.time() - t) / 60), name=os.path.basename(prefix)), 'ok')
 
@@ -1242,9 +1243,47 @@ def info(name):
     return r['info']() if r and 'info' in r else []
 
 
-def write_record(prefix, plan, ctx, needs_cart=None, built=None):
+def source_facts(repo=None, copy=None):
+    """(26 Nov 2026, SF3PC's request 21) where the build's code came from: the SF3Sync commit (HEAD of the repository the
+    builder ran from; the build copies its working tree, so `changed` lists the tracked files under decomp/, tools/, emu/
+    and data/ that differ from that commit, at most 50), and the SHA-1 of the copy's decomp/ (COPY: the C the image was
+    compiled from). commit None where there is no git checkout (a packaged builder)"""
+    import subprocess
+    repo = repo or app_paths.REPO
+    out = {'commit': None, 'changed': []}
+    def git(*a):
+        try:
+            r = subprocess.run(['git', '-C', repo, *a], capture_output=True, text=True, timeout=60)
+            return r.stdout if r.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError):
+            return None
+    if repo and os.path.isdir(repo):
+        head = git('rev-parse', 'HEAD')
+        if head: out['commit'] = head.strip()
+        st = git('status', '--porcelain', '-uno', '--', 'decomp', 'tools', 'emu', 'data')
+        if st: out['changed'] = [ln[3:] for ln in st.splitlines() if ln.strip()][:50]
+    if copy and os.path.isdir(os.path.join(copy, 'decomp')):
+        out['decomp_sha1'] = _tree_sig(copy, ('decomp',))
+    return out
+
+
+def build_facts(banks, copy=None, scen=None, repo=None):
+    """the record's `build` (26 Nov 2026, SF3PC's request 21): source_facts, and the image step's image_files.json
+    (tools/decomp/banks_build.py image_files: every built file's stage, its flags on top of hybrid.py's own, its layout,
+    its map and digests), the work folder's paths relative to BANKS"""
+    out = source_facts(repo, copy)
+    p = os.path.join(banks, 'images', (scen or '').lower(), 'image_files.json') if banks else None
+    if p and os.path.isfile(p):
+        try: out.update({k: v for k, v in json.load(open(p, encoding='utf-8')).items() if k != 'format'})
+        except (OSError, ValueError): pass
+    return out
+
+
+def write_record(prefix, plan, ctx, needs_cart=None, built=None, build=None):
     """the image's build record (<prefix>.sf3sync.json). NEEDS_CART (the Definitive Standalone S1 / S2 recipe, 16 Nov
-    2026): whether the image needs the 4 MB RAM cartridge (GFS's directory table on it); boot_check.py's default"""
+    2026): whether the image needs the 4 MB RAM cartridge (GFS's directory table on it); boot_check.py's default.
+    BUILD (26 Nov 2026, SF3PC's request 21; build_facts): the commit, and per built file its stage's flags and layout;
+    without it the commit alone (source_facts)"""
     cat = ctx['catalog']
     rec = {'format': 1, 'builder': app_paths.VERSION, 'built': datetime.datetime.now().isoformat(timespec='seconds'),
            'image': os.path.basename(prefix) + '.cue', 'template': plan['template'],
@@ -1257,8 +1296,39 @@ def write_record(prefix, plan, ctx, needs_cart=None, built=None):
                      for s, d in ctx['discs'].items() if s in [x['slot'] for x in plan['discs']]}}
     if needs_cart is not None: rec['needs_cart'] = needs_cart
     if built: rec['image_has'] = built       # (25 Nov 2026) what the build itself made: build_contents.py checks the catalog plan against it
+    rec['build'] = build or source_facts()
+    _write(prefix, rec)
+
+
+def _write(prefix, rec):
+    b = rec.get('build') or {}
+    if b.get('banks'):                       # (the work folder beside the image: build_work/<name>/banks)
+        try: rel = os.path.relpath(b['banks'], os.path.dirname(os.path.abspath(prefix)))
+        except ValueError: rel = None
+        if rel and not rel.startswith('..'): b['banks_rel'] = rel.replace(os.sep, '/')
     with open(prefix + RECORD_EXT, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(rec, f, indent=1)
+
+
+def write_tool_record(prefix, template, discs, build, switches=(), needs_cart=False, rebuilt_scenes=None, made_by=None):
+    """(26 Nov 2026, SF3PC's request 22) a build record for an image a project tool made without the builder's plan (the
+    nightly's Definitive Standalone: Premium Disc, through banks_build.py: the builder has no recipe for it yet), in the
+    builder's format, so the tools that read records (boot_check, build_contents, SF3PC's image_units) read it as theirs.
+    DISCS {slot: track 1 or .cue}: identified as the builder does (discs.identify)"""
+    import catalog, discs as discs_mod
+    cat = catalog.load()
+    ds = {}
+    for s, p in discs.items():
+        try: d = discs_mod.identify(p) or {}
+        except Exception: d = {}
+        ds[s] = {k: d.get(k) for k in ('product', 'version', 'title', 'translated', 'translation_version')}
+    rec = {'format': 1, 'builder': app_paths.VERSION, 'built': datetime.datetime.now().isoformat(timespec='seconds'),
+           'image': os.path.basename(prefix) + '.cue', 'template': template,
+           'template_name': (cat.items.get(template) or {}).get('name'), 'target': None, 'mods': [],
+           'switches': list(switches), 'scene_files_rebuilt': rebuilt_scenes or {}, 'settings': {}, 'hardware': None,
+           'known_issues': None, 'discs': ds, 'needs_cart': needs_cart, 'made_by': made_by, 'build': build}
+    _write(prefix, rec)
+    return rec
 
 
 def builds(folder):

@@ -127,6 +127,11 @@ def build(block, out, mods=None):
            f'{sizes.get(".bss", 0)} bytes to {syms["_bst_bss_end"]:08X} (buffers from {buffers():08X})'
            + ''.join(f'; {k} {v:08X}' for k, v in sorted(places.items())))
     open(os.path.join(out, 'bestiary.txt'), 'w', encoding='utf-8', newline='\n').write(rep + '\n')
+    # (26 Nov 2026, the build record: SF3PC's request 21) the flags on top of hybrid.py's own, as the scenario layer's
+    # stages keep them (banks_build.write_cflags): the build's switches, the overlay's own, the two places
+    extra = os.environ.get('HYBRID_EXTRA_CFLAGS', '').split()
+    own = ([] if '-DOPT_HQ_BESTIARY=1' in extra else ['-DOPT_HQ_BESTIARY=1']) + [f'-D{k}=0x{v:08X}' for k, v in sorted(places.items())]
+    open(os.path.join(out, 'cflags.txt'), 'w', encoding='utf-8', newline='\n').write(' '.join(extra + own) + '\n')
     print(rep)
 
 
