@@ -864,3 +864,34 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **Item 6 not started**, as briefed: the slave dispatcher with its handlers (0x060158A0 / 158CC / 158DE / 15AF2 /
   15D58 among them), the polygon-command handlers 0x0600E984 / EAC4 / EB22 / EB88, and the cache-on 0x06015B80. The
   slave's start 0x0600FFC0 is the platform's.
+
+## 26 Nov 2026, port-4: stale port folders regenerated, P10/P11 proved on current data
+
+- **Stamps.** `Work/port/S1bank`, `S2bank` and `PDbank` (stamped by tools of 858f1b31 or none) were regenerated through the queue
+  (`port_for_banks.py` S1, S2; `port_pd.py`; 2 slots each, 8 / 4 / 2 min) into `Work/tmp/port4/regen*`, then swapped in (banks
+  replaced, `port/S1`, `S2`, `PD`, the xlate files and `decomp_build/S1|S2/originals` merged over). The old banks, xlate files and
+  originals are in `Work/port/_old_port4` (deletable once these proofs are accepted). `cachestamp.py check` lists only S1bank and
+  S2bank by default; PDbank was stale too (`cachestamp.check(folder, 'port')` shows it: None = fine now).
+- **Fit check** without SF3_ALLOW_STALE (`build.py fitcheck S1 S2 ALL --off --ident`): FIT; tightest X045 8 bytes spare (172 with
+  the switches off), X001 188, X035 288, X003 868 (1796 off); 35 switches-off modules equal the baseline.
+- **From-disc vs copies** (`fromdisc_proof.py`, Definitive Standalone S1 and S2, built from the worktree of main 71303e9f; the first
+  run from the main checkout failed: `project_root()` walks up from `SF3Sync/sf3sync` and finds the wrong folder, so the disc paths
+  came out as `SF3Sync/SF3Sync/...`: run proofs from a worktree). Boot checks PASS (S1 title scene 43, S2 scene 2). The images are
+  NOT bit-equal, and the whole difference is one input that only the copies have: the user's Negate tile
+  `Work/reference/user_art/earth_icon_base_blue.png` (tools/text/earth_icon.py `tile_path`), which gives the item-text step
+  (tools/text/item_text.py, RESISTANCE_ICONS) an Earth icon in the text banks' glyph table (8 glyphs, 192 bytes a bank). Checked file
+  by file (`Work/tmp/port4/tools/cmp_earth.py`): S1 1,509 files identical, 76 text banks equal in every string and the font and
+  differing only by those 8 glyphs, 1 bank (`_ST02E1`) too long with the icons in the copies image so it keeps the word "Erth"
+  there; S2 1,425 identical, 83 text banks as above, and 1ST.BIN, whose relink (the high-1ST step) lays out differently because the
+  text banks' sizes differ (8496 vs 8520 bytes free, 605 vs 603 functions at a new address). A strict equality proof needs the tile
+  given to both sides: `SF3_EARTH_TILE=<copy of the tile inside the proof root>` for the from-disc build (the deny trace allows the
+  root); not run (two more builds, 30 and 50 min). Everything else the copies read from `Work` equals what the tools make from the discs.
+- **P10 on the new S1 image.** The text bank `_ST02F1.BIN` string 2407 (S1's "I wish I could transfer to Prince ... army", X5SARA5
+  2098 on the disc) decodes as `Prince {0011}{0015}'s army.` (S3's name code with parameter 0x15, then literal text; before the fix the
+  string held S1's code 28 and S3 read two following text codes as a name). The message window could NOT be read from a state: the
+  soldier's line is shown only at an earlier story stage than the first state after the opening (the scene 51/52 talk targets there
+  show the attack stage's lines), and a test that rewrites the talk rows to message 0x832 (Work/tmp/port4/tools/msg_probe.py, the
+  stream buffer 0x0603C660) did not make the game type it. Open: a state from the pre-attack stage (a save from Work/saves).
+- **O91 (Garosh test): the test.** `garosh_sprite_test.py map` now near-matches the texture and saves states at the first 12 moving
+  frames; on the new S1 image PASS: 10 moving frames, 8 of 10 states show CBE15 frames 13, 14 and 15 at 1.00, XB101EV's set never.
+
