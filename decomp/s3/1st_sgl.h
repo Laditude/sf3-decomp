@@ -17,7 +17,13 @@
 
 /* tas.b (the two CPUs' locks): __atomic_test_and_set compiles to tas.b @rn with hybrid.py's -mtas; nonzero when the
  * byte's top bit was already set (the original's T bit clear) */
+#ifdef PLATFORM_PC
+/* x86 stores 1 with __atomic_test_and_set where tas.b sets bit 7 (the lock and the SMPC flag share their byte with
+ * other bits): the same read-or-0x80, and tas.b's T is "byte was 0", so the result is "byte was not 0" */
+#define SGL_TAS(addr)  ({ u8 o_ = MEM8(addr); MEM8(addr) = o_ | 0x80; o_ != 0; })
+#else
 #define SGL_TAS(addr)  __atomic_test_and_set((void *)(addr), __ATOMIC_RELAXED)
+#endif
 
 /* the status register, one instruction each (no C form; as 1st.c) */
 #define SGL_SR_GET(v)  SF3_SR_GET(v)
