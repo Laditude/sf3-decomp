@@ -181,17 +181,17 @@ ORIG(0x0605F280) undefined4 f_0605F280(void)
   s1st_wait_frames(0x96);
   iVar5 = s1st_vdp1_slot_find_free();
   (*(code *)0x6048d00)(199,0,iVar5,0,0,0);
-  (*(code *)0x6048d00)(199,0x2343,iVar5,0,0,0);
-  (*(code *)0x6048d00)(199,0x5aa6,iVar5,0,0,0);
-  (*(code *)0x6048d00)(199,0x7e00,iVar5,0,0,0);
-  (*(code *)0x6048d00)(199,0xafd8,iVar5,0,0,0);
-  (*(code *)0x6048d00)(199,0xd16e,iVar5,0,0,0);
+  (*(code *)0x6048d00)(199,FILM_END_OFS1,iVar5,0,0,0);
+  (*(code *)0x6048d00)(199,FILM_END_OFS2,iVar5,0,0,0);
+  (*(code *)0x6048d00)(199,FILM_END_OFS3,iVar5,0,0,0);
+  (*(code *)0x6048d00)(199,FILM_END_OFS4,iVar5,0,0,0);
+  (*(code *)0x6048d00)(199,FILM_END_OFS5,iVar5,0,0,0);
   iVar1 = x002_flag_test(0xcf1);
   if (iVar1 == 0) {
-    dVar4 = 0x10962;
+    dVar4 = FILM_END_OFS6;
   }
   else {
-    dVar4 = 0x12912;
+    dVar4 = FILM_END_OFS7;
   }
   (*(code *)0x6048d00)(199,dVar4,iVar5,0,0,0);
   while ((*(volatile u32 *)0x0606307C) == 0) {

@@ -1268,6 +1268,9 @@
 #ifndef OPT_FILM_END_S3
 #define OPT_FILM_END_S3 0
 #endif
+#ifndef OPT_FILM_NONE
+#define OPT_FILM_NONE 0
+#endif
 #ifndef OPT_FILM_PICK
 #define OPT_FILM_PICK 0
 #endif
@@ -1294,6 +1297,32 @@
 #endif
 #ifndef FILM_LOGO_ID2
 #define FILM_LOGO_ID2 0x1AD
+#endif
+
+/* S3's ending film F33ED.CPK holds 8 clips joined on sector boundaries; X1ENDING plays them at these sector offsets (clip 1
+ * at 0). The compact or No-FMV ending (tools/disc/films.py, 26 Nov 2026) is a smaller file with the clips closer together:
+ * the build passes -DFILM_END_OFS1.. with its offsets (FILM_END_OFS7 the flag 0xCF1 clear, FILM_END_OFS8 set). The defaults
+ * are the disc's, so the code is the same without them */
+#ifndef FILM_END_OFS1
+#define FILM_END_OFS1 0x2343
+#endif
+#ifndef FILM_END_OFS2
+#define FILM_END_OFS2 0x5AA6
+#endif
+#ifndef FILM_END_OFS3
+#define FILM_END_OFS3 0x7E00
+#endif
+#ifndef FILM_END_OFS4
+#define FILM_END_OFS4 0xAFD8
+#endif
+#ifndef FILM_END_OFS5
+#define FILM_END_OFS5 0xD16E
+#endif
+#ifndef FILM_END_OFS6
+#define FILM_END_OFS6 0x10962
+#endif
+#ifndef FILM_END_OFS7
+#define FILM_END_OFS7 0x12912
 #endif
 
 #endif

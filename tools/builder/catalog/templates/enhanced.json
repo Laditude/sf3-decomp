@@ -17,6 +17,7 @@
   ],
   "includes": [],
   "defaults": [
+    "film-space",
     "film-opening-s1",
     "film-opening-s2",
     "film-opening-s3",

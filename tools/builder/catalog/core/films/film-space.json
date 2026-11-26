@@ -1,0 +1,33 @@
+{
+  "format": 2,
+  "id": "film-space",
+  "kind": "mod",
+  "status": "available",
+  "order": 41,
+  "discs": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "switches": [],
+  "source": {
+    "type": "project"
+  },
+  "settings": [
+    {
+      "id": "disc",
+      "type": "choice",
+      "default": "80",
+      "choices": [
+        {
+          "value": "80"
+        },
+        {
+          "value": "74"
+        }
+      ]
+    }
+  ],
+  "x-decided": "26 Nov 2026 (the user, docs/DECISIONS.md round 35): films \"b - compact versions used only if no disc space\"",
+  "x-built": "26 Nov 2026: the disc the image has to fit (80 or 74 minutes); the builder compacts the largest films whose form is Automatic until the plan fits (catalog.films_plan)."
+}

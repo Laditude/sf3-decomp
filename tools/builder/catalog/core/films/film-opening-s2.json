@@ -16,5 +16,23 @@
     "type": "project"
   },
   "x-decided": "20 Nov 2026 (the user, round 17): \"1a - we will need to have the FMVs as their own section underneath Bugfixes in the builder, all optional (or invalid if a single disc is linked and the FMV doesn't belong to that disc), with the opening randomly choosing from any opening FMV that have been selected. Ending FMVs would also be optional. Only S3 ending FMV would be played during Synchronology campaign.\"",
-  "x-built": "20 Nov 2026: the Definitive Standalones S1 and S2 place it (tools/disc/films.py, tools/decomp/banks_build.py image): the first opening chosen in S3's place F33OP.CPK (file 0xC8), others at their own ids, X002 picking one at random (OPT_FILM_PICK) when more than one is chosen; the Scenario 3 recipes put one opening in S3's place (more than one, or none, is refused there for now)."
+  "x-built": "20 Nov 2026: the Definitive Standalones S1 and S2 place it (tools/disc/films.py, tools/decomp/banks_build.py image): the first opening chosen in S3's place F33OP.CPK (file 0xC8), others at their own ids, X002 picking one at random (OPT_FILM_PICK) when more than one is chosen; the Scenario 3 recipes put one opening in S3's place (more than one, or none, is refused there for now).",
+  "settings": [
+    {
+      "id": "form",
+      "type": "choice",
+      "default": "auto",
+      "choices": [
+        {
+          "value": "auto"
+        },
+        {
+          "value": "original"
+        },
+        {
+          "value": "compact"
+        }
+      ]
+    }
+  ]
 }

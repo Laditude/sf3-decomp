@@ -542,17 +542,50 @@ item.faster-auto-cursor.description	When a turn ends, the cursor flies to the ne
 item.faster-auto-cursor.name	Faster automatic cursor
 item.faster-auto-cursor.summary	The cursor moves faster when the game moves it for you.
 item.film-ending-s1.name	Scenario 1 ending films
+item.film-ending-s1.setting.form.choice.auto	Automatic: the disc's own, compact only if the disc is full
+item.film-ending-s1.setting.form.choice.compact	Compact: re-encoded smaller (lower quality, same length and sound)
+item.film-ending-s1.setting.form.choice.original	Original: the film as it is on your disc
+item.film-ending-s1.setting.form.help	Automatic uses the disc's own film unless the image is too big for the disc chosen under Film disc space, then a compact copy. Original or Compact forces one. To leave a film out, untick it.
+item.film-ending-s1.setting.form.label	Form
 item.film-ending-s1.summary	Scenario 1's ending clips from your Scenario 1 disc, shown in its ending. Not in the Synchronology, where only Scenario 3's ending film plays.
 item.film-ending-s3.name	Scenario 3 ending film
+item.film-ending-s3.setting.form.choice.auto	Automatic: the disc's own, compact only if the disc is full
+item.film-ending-s3.setting.form.choice.compact	Compact: re-encoded smaller (lower quality, same length and sound)
+item.film-ending-s3.setting.form.choice.original	Original: the film as it is on your disc
+item.film-ending-s3.setting.form.help	Automatic uses the disc's own film unless the image is too big for the disc chosen under Film disc space, then a compact copy. Original or Compact forces one. To leave a film out, untick it.
+item.film-ending-s3.setting.form.label	Form
 item.film-ending-s3.summary	Scenario 3's ending film from your Scenario 3 disc. The one ending film the Synchronology plays.
 item.film-logo-s3.name	Scenario 3 Sega logo film
 item.film-logo-s3.summary	The Sega logo film from your Scenario 3 disc, played before the opening (not on the first start after power-on). With more than one ticked, one is picked at random each time.
+item.film-none.name	No FMV
+item.film-none.summary	Drops every film: no Sega logo, no openings, no endings. The game goes straight through the points where a film would play. Frees the disc space the films take (about 240 MiB of the all-in-one).
 item.film-opening-s1.name	Scenario 1 opening film
+item.film-opening-s1.setting.form.choice.auto	Automatic: the disc's own, compact only if the disc is full
+item.film-opening-s1.setting.form.choice.compact	Compact: re-encoded smaller (lower quality, same length and sound)
+item.film-opening-s1.setting.form.choice.original	Original: the film as it is on your disc
+item.film-opening-s1.setting.form.help	Automatic uses the disc's own film unless the image is too big for the disc chosen under Film disc space, then a compact copy. Original or Compact forces one. To leave a film out, untick it.
+item.film-opening-s1.setting.form.label	Form
 item.film-opening-s1.summary	The opening film from your Scenario 1 disc, played before the title. With more than one opening ticked, one is picked at random each time.
 item.film-opening-s2.name	Scenario 2 opening film
+item.film-opening-s2.setting.form.choice.auto	Automatic: the disc's own, compact only if the disc is full
+item.film-opening-s2.setting.form.choice.compact	Compact: re-encoded smaller (lower quality, same length and sound)
+item.film-opening-s2.setting.form.choice.original	Original: the film as it is on your disc
+item.film-opening-s2.setting.form.help	Automatic uses the disc's own film unless the image is too big for the disc chosen under Film disc space, then a compact copy. Original or Compact forces one. To leave a film out, untick it.
+item.film-opening-s2.setting.form.label	Form
 item.film-opening-s2.summary	The opening film from your Scenario 2 disc, played before the title. With more than one opening ticked, one is picked at random each time.
 item.film-opening-s3.name	Scenario 3 opening film
+item.film-opening-s3.setting.form.choice.auto	Automatic: the disc's own, compact only if the disc is full
+item.film-opening-s3.setting.form.choice.compact	Compact: re-encoded smaller (lower quality, same length and sound)
+item.film-opening-s3.setting.form.choice.original	Original: the film as it is on your disc
+item.film-opening-s3.setting.form.help	Automatic uses the disc's own film unless the image is too big for the disc chosen under Film disc space, then a compact copy. Original or Compact forces one. To leave a film out, untick it.
+item.film-opening-s3.setting.form.label	Form
 item.film-opening-s3.summary	The opening film from your Scenario 3 disc, played before the title. With more than one opening ticked, one is picked at random each time.
+item.film-space.name	Film disc space
+item.film-space.setting.disc.choice.74	74-minute CD-R (650 MiB)
+item.film-space.setting.disc.choice.80	80-minute CD-R (703 MiB)
+item.film-space.setting.disc.help	80 minutes holds 703 MiB, 74 minutes 650 MiB.
+item.film-space.setting.disc.label	Disc
+item.film-space.summary	The disc the image has to fit. When the plan is over it, the builder re-encodes the largest films as compact copies (smaller, lower picture quality, same frame rate and sound) until it fits, and says so in the plan. A film you set to Original or Compact yourself is left as you set it.
 item.fire-thaw.changes	Every fire spell and fire special that hits a unit clears its frozen feet and shows the thaw message
 item.fire-thaw.description	A unit with frozen feet is thawed when Blaze, Inferno, Phoenix or any fire special hits it, always, whether or not Snow Freeze is on. The frozen feet are cleared and "'s frozen feet thaw!" is shown. No chance roll.\n\nFire is the element the game's own tables give: the spells of the fire element are Blaze, Inferno, Fire Breath, Acid Breath, Phoenix, Hell Dragon and Penn (the last four are mostly enemy spells; Acid Breath is fire in the data). The fire specials (fixed-damage specials of the fire element) are Heat Wave, After Burner, Dragon Breath, Lord Rush, Giga Wheel, Vortex, Sky Dance, Heavenly Fire and Dragon Snipe. A special thaws when it did damage.\n\nIt does not depend on the bug fix Blaze thaws frozen feet (the Blaze-only rule of Scenarios 1 and 2): Blaze is fire, so with both on a Blaze thaws once and shows the message once, and with Fire Thaw alone Blaze and every other fire hit thaw.
 item.fire-thaw.name	Fire thaws frozen feet
@@ -1498,6 +1531,9 @@ msg.plan.doesn_t_fit_needs_the_external	doesn't fit: needs the external backup c
 msg.plan.emulator_only	Emulator only
 msg.plan.emulator_only_because_because	Emulator only, because: {because}.
 msg.plan.emulator_only_item	{name}: {text}.
+msg.plan.films_compacted	To fit the {minutes}-minute disc ({cap} MiB) the builder made these films compact copies: {films}. The image is now about {mib} MiB. Set a film's Form to Original to keep it, or tick No FMV.
+msg.plan.films_none	No FMV: no film plays and none is put on the disc.
+msg.plan.films_still_over	Even with every film compact the image is about {mib} MiB, over the {minutes}-minute disc ({cap} MiB). Tick No FMV, or choose the larger disc.
 msg.plan.fits_blocks_of_510_blocks	fits, {blocks} of 510 blocks
 msg.plan.guest_character_clash	{name}: {mods} each add this guest as a character of their own. Choose one of them.
 msg.plan.internal_memory_saves	internal memory saves
