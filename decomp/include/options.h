@@ -606,6 +606,33 @@
 #define OPT_FIX_UNPROMOTED_MUSIC 0
 #endif
 
+/* X007's combat sequence (x007_battle, around X013's x013_combat and X014's scene) and 1ST s1st_sound_pump (0x0601293C):
+ * Unbroken Music (the user, 12 Nov 2026: "Just the battle map across combat scenes ... Restarting at the bar is acceptable,
+ * come back in as fade"; 26 Nov 2026, rounds 37-38). The original saves the map's music id, lowers it to 3/4 (0xF2) and
+ * starts the combat song on song player 0 in its place, then brings the map's id back from its start (0xF9). With the
+ * switch X007 brackets the scene with UM_BEGIN and UM_END (or UM_OVER when the combat ended the battle), and the pump
+ * pauses the map's song on player 0 (command 03, its sequence position kept) and plays the combat song on player 1;
+ * at UM_END player 1 stops and player 0 goes on from where it stopped, faded in from level 1 to its volume as 0xF1 fades
+ * a song in. A combat song from a group that isn't loaded is read into SEQ bank 3 (and its TON) as the original reads it;
+ * the paused player keeps its place, and at UM_END the map's group (and TON) are read back to the same addresses before
+ * it goes on. Catalog unbroken-music (Quality of life, on by default) */
+#ifndef OPT_UNBROKEN_MUSIC
+#define OPT_UNBROKEN_MUSIC 0
+#endif
+
+/* Unbroken Music's component "Continues through battle" (the user, 26 Nov 2026, round 37: "a) but the map music plays at
+ * the same volume during the battle scene as it does outside of it"; round 38: off by default): between UM_BEGIN and
+ * UM_END the pump drops every music id (the combat song) and the volume commands 0xF2 / 0xF3, and a stop (0x00) stops
+ * player 1 only, so the map's song plays on through the scene at its own volume under the effects and voices (a
+ * jingle still holds it while it plays, as everywhere). Catalog unbroken-music-battle */
+#ifndef OPT_UNBROKEN_MUSIC_BATTLE
+#define OPT_UNBROKEN_MUSIC_BATTLE 0
+#endif
+/* the requests X007 sends with either switch (music ids the id map has no entry for: 0x48-0xEF are free) */
+#define UM_BEGIN            0xEE            /* a combat scene starts (before the map's id is saved) */
+#define UM_END              0xEF            /* it is over: the map's music goes on (sent before 0xF9) */
+#define UM_OVER             0xED            /* it is over and ended the battle: the combat song plays on until the next music */
+
 /* X013 0x060825CC (x013_is_healer_class): Irene's final class 0x4E and Jane's class 0x6B (Premium Disc, learns Aura) are
  * on the healer list, so they earn healer EXP for healing. Catalog healer-xp (Ratchet's part is S3's own list) */
 #ifndef OPT_FIX_HEALER_CLASSES

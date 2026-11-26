@@ -2,7 +2,7 @@
   "format": 2,
   "id": "unbroken-music",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "applies_to": [
     "S1",
     "S2",
@@ -10,8 +10,15 @@
     "PD"
   ],
   "source": {
-    "type": "project"
+    "type": "decomp-option",
+    "item": "UNBROKEN_MUSIC"
   },
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "UNBROKEN_MUSIC"
+  ],
   "x-type": "Sound",
   "settings": [
     {
@@ -42,5 +49,7 @@
       ]
     }
   ],
-  "x-decided": "23 Nov 2026 (the user, the mods sheet): renamed from Looping Music; a component 'Continues through battle' (unbroken-music-battle) and the settings 'Continues in towns (HQ/Blacksmith/Pub/Church)' (one config setting for each place, bunched in one entry here) and 'Volume adjustment' (0/25/50/75/100, default 50)."
+  "x-decided": "23 Nov 2026 (the user, the mods sheet): renamed from Looping Music; a component 'Continues through battle' (unbroken-music-battle) and the settings 'Continues in towns (HQ/Blacksmith/Pub/Church)' (one config setting for each place, bunched in one entry here) and 'Volume adjustment' (0/25/50/75/100, default 50). 12 Nov 2026 (then Looping Music): \"Just the battle map across combat scenes. Menus doesn’t stop the field music so that’s fine, and each cutscene should have its own music. Restarting at the bar is acceptable, come back in as fade.\" 24 Nov 2026 (round 28): Continues in towns \"Default off for all 4\". 26 Nov 2026 (round 38): the Volume setting: \"Keep it even if redundant with that mod.\"; defaults \"2:A\" (Unbroken Music on, its battle component off).",
+  "x-built": "26 Nov 2026 (unbroken): engine switch UNBROKEN_MUSIC (decomp/include/options.h; Definitive preset). X007 x007_battle brackets each combat scene: UM_BEGIN (music request 0xEE) before s1st_128C8 saves the map's id, UM_END (0xEF) before 0xF9, UM_OVER (0xED) when the post-combat hook ends the battle. 1ST s1st_sound_pump (0x0601293C) with um_request / um_song and helpers in its section: the first music request of the scene (the combat song) or a stop holds (driver command 03, pause) the map's song on song player 0 and starts the combat song on player 1 (priority 3, its volume); 0xF0 / 0xF2 / 0xF3 work on player 1 meanwhile; a jingle (X014's level-up) leaves player 0 held; at UM_END player 1 stops and player 0 is let go (command 04) from level 1 faded to its volume (command 05 rate 1, as 0xF1). A combat song outside group 0, bank 4 and the loaded group (S1/S2 monsters' 0x01 / 0x03 without Unpromoted Audio's bank 4, Unoma's 0x38) is read into SEQ bank 3 (and its TON into tone bank 2) as the original reads it; at UM_END the map's group (the one loaded at UM_BEGIN, when it lists the map's id) and TON are read back to the same addresses and player 0 goes on from the load's callback (s1st_song_start, top byte 0xFF): the paused player's record and channel records still point at the same bytes, so it resumes where it stopped. State: sound RAM 0xA4F0 (state) and 0xA4F2 (the group at UM_BEGIN), in the driver's area-list room (ENGINE_NOTES \"Unbroken Music\"). Off: 1ST and X007 byte-identical (fitcheck --ident). Beetle (Work/tmp/unbroken: the all-in-one with the Synchronology, the sync run to S2B1's end, um_wrap.py / um_check.py): 5 of 5 combat scenes held the map's song 0x32 on player 0 with its stream read pointer fixed and let it go from the same pointer after the scene, faded in (level 1 to 100 over about 70 frames); the combat songs played on player 1 (0x03 from bank 4, Unpromoted Audio's resident theme; 0x05 from bank 2). SYNTHETIC (bank 4 emptied, as a build without it): 0x03 read STAFF.SEQ into bank 3, S2COMN1 read back at the end and the map's song let go from its held pointer 92 frames later. Level-up, UM_OVER and a combat song equal to the map's id: a host model of the real C (Work/tmp/unbroken/harness).",
+  "x-open": "The Volume setting has no effect: with Continues through battle on the map music keeps its own volume in a combat scene (round 37), and without it the map music is paused there. The user kept it in round 38 (\"Keep it even if redundant\"); what it should adjust is asked again (OPEN_ISSUES O101: in the user's 23 Nov mods CSV the \"setting: Volume adjustment\" row stands under Quiet Walcuray, \"Walcuray's sound is halved\"). The second options page's storage for it (config_page.h CFG_MUSIC_VOLUME, +0xF7's high nibble) stays reserved (O68). Continues in towns: planned, not built (its setting changes nothing yet)."
 }

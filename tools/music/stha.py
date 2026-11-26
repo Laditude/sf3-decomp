@@ -171,7 +171,7 @@ def main():
         report.append(f'  {mid:#04x} {name} {",".join(s["where"]):34s} {secs:6.1f}s '
                       f'{"loop " + "-".join(f"{x:.1f}" for x in loop) if loop else "once":16s} programs '
                       f'{sorted(pmap)}: TON {len(tb)}, SEQ {len(sb)}' + ''.join(f'; {n}' for n in notes))
-    if a.first_id + len(out) - 1 > 0xEF: raise SystemExit('music ids past 0xEF')
+    if a.first_id + len(out) - 1 > 0xEC: raise SystemExit('music ids past 0xEC (0xED-0xEF: Unbroken Music's requests, options.h UM_OVER .. UM_END)')
     report.append(f'{len(out)} songs, ids {a.first_id:#04x}-{a.first_id + len(out) - 1:#04x}, {2 * len(out)} files, '
                   f'{total} bytes (MUSIC06.MDT left out: MUSIC01.TON voices, 127 KB at 8-bit)')
     json.dump(dict(first_id=a.first_id, prefix=PREFIX, songs=out), open(os.path.join(a.out, 'music.json'), 'w', encoding='utf-8'), indent=1)
