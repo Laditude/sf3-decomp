@@ -955,6 +955,32 @@
 #define OPT_RESISTANCE_ICONS 0
 #endif
 
+/* X017 0x0608BDA0 (x017_page_class, part 0): Weapon XP. The status pages' ITEM page shows the weapon skill's points
+ * (the skill entry's u16 at +2, X002 export 53) with its level under LV as "points/level", numbers only, no cap: the
+ * user's 12 Nov 2026 mock-up (Work/mockups/weapon_xp_mockup*.png: "126/1", right-aligned, its last digit 3 px right of
+ * where the level stood), chosen 26 Nov 2026 (round 37: "A)", build as mocked up). The user, 11 Nov 2026: "Don't show
+ * cap, just [current value/current level]. Numbers only. Nothing on HQ screen or members list, just status." Every
+ * bank's X017 build. Catalog weapon-xp (Quality of life) */
+#ifndef OPT_WEAPON_XP
+#define OPT_WEAPON_XP 0
+#endif
+
+/* X017 0x0608D640 (x017_npc_face), 0x0608D690 (x017_face_draw); X022 0x0607387C (x022_portrait_open_face), 0x06074C44
+ * (x022_face_status); X002 0x0602B918 (x002_portrait, export 67): Sprite Portraits. A unit with no portrait gets its
+ * sprite portrait wherever the game draws a unit's portrait: X017's battle summary (the free-look cursor on a monster
+ * or boss), member list and status pages, and the message window when a monster, boss or guest speaks (an actor that
+ * is a battle unit, ids 128-191, or one drawn with a battle unit's sprite; townspeople's sprites keep none). Made at
+ * run time from the unit's map sprite (sprite_portrait.h): the still pose facing east-south-east, its drawn pixels
+ * enlarged 1.5 times and centred in the 64 x 64 portrait on the window's background, the colours as a 15-bit picture
+ * (X017) or a still 8-bit face (X022); nothing read from the disc, no file added. The user, 11 Nov 2026 (item 25):
+ * "Sprite portraits are sprites slightly enlarged on a background, facing East/South East East. Only units with no
+ * portrait. All screens where a portrait would be used."; 26 Nov 2026 (round 37, "A)"): "Everywhere the game draws a
+ * portrait for a unit, dialogue included: a monster, boss or guest who speaks gets its sprite portrait in the message
+ * window (townspeople excepted)." Every bank's X002, X017 and X022 build. Catalog sprite-portraits (Quality of life) */
+#ifndef OPT_SPRITE_PORTRAITS
+#define OPT_SPRITE_PORTRAITS 0
+#endif
+
 /* X007 0x060568B0 (x007_map_return) and X022 0x060706A8 (x022_end): Battle camera memory. Before a combat scene x007_battle
  * keeps the battle map camera's yaw (X005's CAMERA_ANGLES + 2) in game state +0x116 less 0x800; after it x007_map_return set
  * the yaw to that + 0x400, so every combat scene turned the view 0x400 (5.6 degrees) off the player's; the zoom (camera mode

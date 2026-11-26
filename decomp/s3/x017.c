@@ -7,6 +7,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "text_icons.h"    /* the level colours, the icon codes (OPT_FRIENDSHIP_COUNTER, OPT_RESISTANCE_ICONS) */
 #include "qol_runtime.h"   /* the Friendship Counter's mode at run time */
+#include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a unit without a portrait shown with its sprite */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -1699,7 +1700,19 @@ ORIG(0x0608BDA0) s32 x017_page_class(u32 win, s32 unit, u32 part)
             for (i = 0; i < n; i++) x003_text_at(SPEC_NAME_MSG(sp[i]), win, 4, 113 + 13 * i);   /* 0x71B + id */
             q = x002_weapon_skill(unit);
             x003_text_at(q[0] + 0x81B, win, 4, 52);
-            x003_number(q[1], 2, win, 58, 83);
+            if (OPT(WEAPON_XP)) {
+                /* OPT_WEAPON_XP (options.h): the skill's points (+2, u16) and level as "points/level" under LV, the
+                 * 12 Nov mock-up: right-aligned, the level 3 px right of where it stood, each character 8 px left of
+                 * the next. The page's style draws a digit 8 wide (a space 5: the original's "  1" from x 58 puts the
+                 * level at 68), so the numbers go unpadded (X003 export 19 with 0 digits) at their own places: the
+                 * level at 71, the "/" at 63, the points' last digit at 55 (1-4 digits: the skill's EXP passes 999
+                 * only by its last gain, nothing is added from 999 on) */
+                n = *(u16 *)(q + 2);
+                x003_number(n, 0, win, 55 - 8 * (n > 999 ? 3 : n > 99 ? 2 : n > 9 ? 1 : 0), 83);
+                x003_string(S_SLASH2, win, 63, 83);
+                x003_number(q[1], 0, win, 71, 83);
+            } else
+                x003_number(q[1], 2, win, 58, 83);
         }
         break;
     }
@@ -2312,7 +2325,38 @@ ORIG(0x0608D60C) s32 x017_face_file(u32 face)
     return f > 3 ? 3 : f;
 }
 
-/* a unit's portrait: a character (0-59) its own, another 0x80 | its class's group in NPC_FACES, -1 none */
+/* OPT_SPRITE_PORTRAITS (sprite_portrait.h): the sprite portrait of a unit without a portrait: SP_FACE of its map
+ * object's sprite (X007 / X008 export 1; a sprite object, +92 low nibble 1, its instance +88, the id at +34), when that
+ * id is in X005's directory; else -1 (no portrait window, as before). Inlined where the switch uses it, else no code */
+static inline __attribute__((always_inline)) s32 x017_sp_face(u32 id)
+{
+    u8 *o = CALLF(0x0605450C, u8 *, (s32))(id);
+    s32 k;
+    if (!o || (o[92] & 15) != 1 || !MEM32(o + 88)) return -1;
+    k = MEMS16(MEM32(o + 88) + 34);
+    return (u32)k < 0x400 && sp_dir_entry(k) ? SP_FACE(k) : -1;
+}
+
+/* a sprite portrait (face SP_FACE(id)) made in the portrait buffer (sprite_portrait.h; 15-bit pixels, the rest 0, so
+ * the window's background shows) and copied to the record's image: mode 0 the image made first, 1 reused; any load
+ * still queued into the buffer is waited for first. Nothing is read from the disc. A frame that can't be made leaves
+ * the picture empty */
+static inline __attribute__((always_inline)) void x017_sp_draw(u32 win, s32 *rec, s32 face, s32 mode)
+{
+    s32 w, h, fl;
+    s1st_load_flush();
+    if (mode) s1st_frame_wait(1);
+    if (sp_frame(SP_ID(face), &w, &h, &fl))
+        sp_compose(w, h, fl, (u8 *)FACE_BUF, 2, 0);
+    else
+        for (w = 0; w < 0x2000; w += 4) MEM32(FACE_BUF + w) = 0;
+    if (!mode) x017_image_out1(win, rec, FACE_BUF, 0x300, 0x10000);
+    s1st_dma_copy(rec[2], FACE_BUF, 0x2000);
+}
+#define SP_NONE(id)         (OPT(SPRITE_PORTRAITS) ? x017_sp_face(id) : -1)
+
+/* a unit's portrait: a character (0-59) its own, another 0x80 | its class's group in NPC_FACES, -1 none (with
+ * OPT_SPRITE_PORTRAITS its sprite portrait, SP_NONE) */
 ORIG(0x0608D640) s32 x017_npc_face(u32 id)
 {
     const s16 *p = NPC_FACES;
@@ -2321,11 +2365,14 @@ ORIG(0x0608D640) s32 x017_npc_face(u32 id)
     c = MON_ID(x002_record(id));
 #if OPT_WIDE_MONSTER_IDS
     /* the look row's portrait (phase 5; no 999 groups, no -1 end); a type without a row reads the list */
-    if (mon_look_portrait((u16)c) != -2) return mon_look_portrait((u16)c);
+    if (mon_look_portrait((u16)c) != -2) {
+        if (OPT(SPRITE_PORTRAITS) && mon_look_portrait((u16)c) == -1) return x017_sp_face(id);
+        return mon_look_portrait((u16)c);
+    }
 #endif
     for (;;) {
         v = *p++;
-        if (v == -1) return -1;
+        if (v == -1) return SP_NONE(id);
         if (v == c) return k | 0x80;
         if (v == 999) k++;
     }
@@ -2350,6 +2397,10 @@ ORIG(0x0608D690) s32 x017_face_draw(u32 win, s32 *rec, u32 face, s32 x, s32 y, s
     rec[4] = y;
     rec[5] = 64;
     rec[6] = 64;
+    if (OPT(SPRITE_PORTRAITS) && SP_IS(face)) {     /* a sprite portrait (sprite_portrait.h) */
+        x017_sp_draw(win, rec, face, mode);
+        return 0;
+    }
     if (face & 0x80)
         off = (face & 0x7F) << 13;
     else {

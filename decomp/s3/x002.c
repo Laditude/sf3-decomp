@@ -11,6 +11,7 @@
 #include "banks.h"
 #include "campsel.h"     /* OPT_CAMPAIGN_SELECT: the choice the new game follows (x002_new_game) */
 #include "save_global.h" /* OPT_SAVE_UNIFIED: SF3GLOBAL read at boot (x002_main) */
+#include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a speaker without a face (x002_portrait) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -606,6 +607,10 @@ ORIG(0x0602B918) s32 x002_portrait(s32 id)
     k = *(s16 *)(*(u32 *)(o + 88) + 34);
     for (; *t != -1; t += 3)
         if (*t == k) return (u16)t[1];
+    /* OPT_SPRITE_PORTRAITS (sprite_portrait.h): a monster, boss or guest who speaks gets its sprite portrait: a battle
+     * unit (ids 128-191: monsters, bosses, the side-0 guests) or an actor drawn with a battle unit's sprite (200 + X007's
+     * sheet row); the townspeople's sprites (60-199) and a sheet's own poses (0x189 up) keep none */
+    if (OPT(SPRITE_PORTRAITS) && (u32)k < 0x400 && (id >= 128 || SP_MON(k))) return SP_FACE(k);
     return -1;
 }
 
