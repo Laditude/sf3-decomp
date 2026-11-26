@@ -219,13 +219,24 @@ def placeholder(kind):
     return film.film(320, 224, 600, 0.1, 0), [0]
 
 
+END_SCENE = 'X1ENDING'          # S3's scene file that plays the ending's clips at FILM_END_OFS1..7
+
+
+def end_rebuilt(switches):
+    """True when S3's ending file isn't the disc's (the compact copy, or No FMV's placeholder): its scene file END_SCENE
+    must then be rebuilt with end_flags. (26 Nov 2026) No C tests these switches, so option_index doesn't list X1ENDING
+    under them: the builders add it themselves (recipes.switch_scenes, banks_build.all_s3_scenes); before, every image
+    kept the option-off X1ENDING with the disc's offsets (films_end_compact5: clips 2-3 opened inside other clips' data,
+    4-7 past the file's end, where the player plays the file's first clip again)"""
+    return no_fmv(switches) or ('FILM_END_S3' in _on(switches) and form_of(switches, 'FILM_END_S3') == FORM_COMPACT)
+
+
 def end_offsets(switches, out_dir, discs=None):
     """the sector offsets (8 clips) S3's ending plays at when its file isn't the disc's: the compact copy's, or the
     placeholder's under No FMV; None when the ending is the disc's own (or isn't S3's)"""
+    if not end_rebuilt(switches): return None
     if no_fmv(switches): return placeholder('ending')[1]
-    if 'FILM_END_S3' in _on(switches) and form_of(switches, 'FILM_END_S3') == FORM_COMPACT:
-        return clip_offsets(open(compact_file('S3', 'F33ED.CPK', out_dir, discs=discs), 'rb').read())
-    return None
+    return clip_offsets(open(compact_file('S3', 'F33ED.CPK', out_dir, discs=discs), 'rb').read())
 
 
 def end_flags(switches, out_dir, discs=None):

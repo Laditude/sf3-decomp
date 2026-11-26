@@ -5,15 +5,15 @@
 Loads the image's own start state (emu/own_start.py: its new game after battle 301, a field that takes a scene request)
 and requests S3's X1ENDING (scene 3, entry --entry):
 SYNTHETIC, the jump into the ending scene (the story's own way there is the last battle); everything after it is the game's own
-code. --cf1 sets event flag 0xCF1 (byte 0x06030FA0 + 0x19E bit 1) first, which makes the ending play its last clip from
-FILM_END_OFS8's place instead of OFS7's (x1ending.c).
+code. --cf1 sets event flag 0xCF1 (byte 0x06030FA0 + 0x19E bit 1) first, which makes the ending's last call play from
+FILM_END_OFS7 (film clip 7, 0-based) instead of FILM_END_OFS6 (clip 6) (x1ending.c).
 
 Watched every frame: the scene (table, scene, entry), the movie player's work area (X049: mode 0x0604F390, state 0x0604F39C,
 the opened file's handle 0x0604F3A4 whose words hold the file's start sector + 150 and its size), the audio level (mean
 absolute sample per second), the picture (a screenshot every 20 frames to DIR/shots). Per clip: the frame the player started
 and ended, its length in emulator frames against the film's (2 emulator frames per film frame at 29.97 fps), the handle's
-start. With --film the pictures are matched afterwards with the frames of the film decoded by tools/video/cinepak.py (the
-ending's clips, in the order the scene plays them): film frame played per sample, error, steps backwards.
+start. With --film the pictures are matched afterwards with the frames of the film decoded by tools/video/cinepak.py
+(match_film: per clip call, the film clip it must show, how many shots show it, the last film frame reached, steps back).
 --nofilm: no picture is expected; the run must pass every clip call and go on to the scene after the ending.
 Writes DIR/report.txt; exit status 0 when the ending ran from its first clip call to the scene after it (and with --film every
 clip played to its end in step and the pictures matched). Run without -I (numpy, PIL are user-site packages)."""
@@ -26,6 +26,118 @@ from libretro_host import PAD
 
 MODE, STATE, FILE = 0x0604F390, 0x0604F39C, 0x0604F3A4
 CF1 = 0x06030FA0 + (0xCF1 >> 3)
+GOOD, EXACT, DARK = 30.0, 10.0, 6.0     # a match: mean squared error per pixel-channel after the display fit (RGB555 alone: ~5);
+#                                          a shot with less spread than DARK (a black or faded picture) proves nothing
+
+
+def match_film(film, shots, clips, cf1, say):
+    """--film: each clip call's shots against the film's decoded frames (0-based: call k of the 7 shows film clip k, the
+    last call clip 6, or clip 7 with flag 0xCF1). Measured on films_end_compact5's shots (26 Nov 2026, the first run):
+    the player draws the 240x112 picture 1:1 (Beetle's 330x224 frame, x 45..284, y 12..123; the credits below it) and
+    its colours are about 0.89 x tools/video/cinepak.py's RGB - 2 per channel (RGB555 on the screen). So: the picture's
+    place from the lit rows and columns of a call-0 shot, refined +-2 pixels against clip 0 (and +-1 per call); per call,
+    pass 1 finds each shot's nearest frame of any clip (every second pixel), a gain and offset per channel are fitted on
+    the closer half of those pairs, and pass 2 matches again through them. A call passes when 80 % of its shots with a
+    picture show its own clip (error < GOOD), in step (at most 3 steps back of more than 2 frames), to within 10 % of the
+    clip's end"""
+    import cinepak
+    from PIL import Image
+    cl = cinepak.split_clips(open(film, 'rb').read())
+    W, Hh = cl[0][1].width, cl[0][1].height
+    frames = []                                   # per film clip: (n, Hh/2, W/2, 3) uint8
+    for _, fl in cl:
+        d = cinepak.Decoder(fl.width, fl.height); lst = []
+        for i, s in enumerate(fl.samples):
+            if fl.is_video(s):
+                d.frame(fl.frame(i)); lst.append(d.rgb()[::2, ::2])
+        frames.append(np.stack(lst))
+    say('film clips: ' + ', '.join(f'{len(x)} frames' for x in frames) + f' ({W}x{Hh})')
+    want = list(range(6)) + [7 if cf1 else 6]
+    if len(clips) != len(want) or len(frames) != 8:
+        say(f'clip calls {len(clips)}, film clips {len(frames)}: expected {len(want)} and 8')
+        return False
+    load = lambda p: np.asarray(Image.open(p).convert('RGB'), np.float32)
+    per = [[(fr, p) for fr, p in shots if c['start'] + 10 <= fr <= (c['end'] or 0) - 10] for c in clips]
+    if len(per[0]) < 10:
+        say(f'call 0 has {len(per[0])} shots: no picture to place'); return False
+
+    def nearest(E8, C, ab=None):
+        """per row of C (shots, flattened): (error, frame) of the nearest frame of E8 (uint8 frames) through AB"""
+        E = E8.reshape(len(E8), -1, 3).astype(np.float32)
+        if ab is not None:
+            E *= ab[:, 0].astype(np.float32); E += ab[:, 1].astype(np.float32); np.clip(E, 0, 255, out=E)
+        E = E.reshape(len(E8), -1)
+        e = ((E * E).sum(1)[:, None] - 2 * (E @ C.T) + (C * C).sum(1)[None, :]) / C.shape[1]
+        k = e.argmin(0)
+        return e[k, np.arange(C.shape[0])], k
+
+    def place(lst, clip, oy0, ox0, r):
+        """(median error, oy, ox): the offset within R pixels of (OY0, OX0) where a dozen of LST's shots best show CLIP"""
+        sample = [load(p) for _, p in lst[::max(1, len(lst) // 12)]]
+        fit = []
+        for dy in range(-r, r + 1):
+            for dx in range(-r, r + 1):
+                oy, ox = oy0 + dy, ox0 + dx
+                if oy < 0 or ox < 0 or any(im[oy:oy + Hh, ox:ox + W].shape[:2] != (Hh, W) for im in sample): continue
+                C = np.stack([im[oy:oy + Hh, ox:ox + W][::2, ::2].ravel() for im in sample])
+                fit.append((float(np.median(nearest(frames[clip], C)[0])), oy, ox))
+        return min(fit) if fit else None
+
+    # the picture's place: the mostly lit rows and columns of call 0's brightest shot, refined
+    big = max(per[0][::5], key=lambda x: int((load(x[1]).mean(2) > 24).sum()))[1]
+    lit = load(big).mean(2) > 24
+    rows, cols = np.where(lit.sum(1) >= W // 2)[0], np.where(lit.sum(0) >= Hh // 2)[0]
+    if not len(rows) or not len(cols):
+        say(f'no picture found in {os.path.basename(big)}'); return False
+    p0 = place(per[0], want[0], int(rows.min()), int(cols.min()), 2)
+    if not p0:
+        say('the picture runs off the screen'); return False
+    say(f'screen {lit.shape[1]}x{lit.shape[0]}: the picture at x {p0[2]}..{p0[2] + W - 1}, y {p0[1]}..{p0[1] + Hh - 1} '
+        f'(lit rows and columns from {int(cols.min())},{int(rows.min())})')
+    ok, trace = True, []
+    for j, lst in enumerate(per):
+        n = len(frames[want[j]])
+        pj = place(lst, want[j], p0[1], p0[2], 1) if len(lst) >= 3 else None    # (each call's own: +-1 pixel)
+        oy, ox = (pj or p0)[1:]
+        mine, dark = [], 0
+        for fr, p in lst:
+            c = load(p)[oy:oy + Hh, ox:ox + W][::2, ::2]
+            if c.std() < DARK: dark += 1
+            else: mine.append((fr, c.ravel()))
+        if len(mine) < 3:
+            say(f'call {j}: film clip {want[j]} ({n} frames): {len(mine)} shots with a picture ({dark} dark, the call '
+                f'lasted {(clips[j]["end"] or 0) - clips[j]["start"]} emulator frames): WRONG'); ok = False; continue
+        C = np.stack([c for _, c in mine])
+
+        def match(ab):
+            be, bc, bk = np.full(len(C), 1e9, np.float32), np.full(len(C), -1), np.full(len(C), -1)
+            for ci, fr8 in enumerate(frames):
+                e, k = nearest(fr8, C, ab)
+                m = e < be
+                be[m], bc[m], bk[m] = e[m], ci, k[m]
+            return be, bc, bk
+        e1, c1, k1 = match(None)
+        sel = np.where(e1 <= np.median(e1))[0][:200]          # the display fit on the call's closer half
+        X = np.stack([frames[c1[i]][k1[i]] for i in sel]).astype(np.float32).reshape(-1, 3)
+        Y = C[sel].reshape(-1, 3)
+        ab = np.array([np.linalg.lstsq(np.vstack([X[:, ch], np.ones(len(X))]).T, Y[:, ch], rcond=None)[0] for ch in range(3)])
+        e2, c2, k2 = match(ab)
+        good = [(fr, int(k2[i]), float(e2[i])) for i, (fr, _) in enumerate(mine) if c2[i] == want[j] and e2[i] < GOOD]
+        other = sorted({int(c2[i]) for i in range(len(mine)) if c2[i] != want[j] and e2[i] < GOOD})
+        back = sum(1 for x, y in zip(good, good[1:]) if y[1] < x[1] - 2)
+        last = max((k for _, k, _ in good), default=-1)
+        cok = len(good) >= 0.8 * len(mine) and back <= 3 and last >= 0.9 * n
+        ok = ok and cok
+        most = int(np.bincount(c2[c2 >= 0]).argmax())
+        say(f'call {j}: film clip {want[j]} ({n} frames) in {len(good)} of {len(mine)} shots with a picture ({dark} dark'
+            + (f'; other clips matched: {other}' if other else '') + (f'; nearest clip mostly {most}' if most != want[j] else '')
+            + f'), last film frame {last}, steps back {back}, '
+            f'exact (error < {EXACT:.0f}) {sum(1 for g in good if g[2] < EXACT)}; at x {ox} y {oy}, display '
+            + ' '.join(f'{g:.2f}x{o:+.1f}' for g, o in ab) + f', error median {np.median(e1):.0f} -> {np.median(e2):.1f}: '
+            + ('ok' if cok else 'WRONG'))
+        trace += [(fr, int(c2[i]), int(k2[i]), float(e2[i])) for i, (fr, _) in enumerate(mine)]
+    say('trace (emu frame:film clip:film frame:error): ' + ' '.join(f'{r[0]}:{r[1]}:{r[2]}:{r[3]:.0f}' for r in trace[::max(1, len(trace) // 60)]))
+    return ok
 
 
 def main():
@@ -117,49 +229,7 @@ def main():
         say(f'clip {k}: player started {c["start"]}, ended {c["end"]}, {n} emulator frames; handle {c["handle"]}')
     say('audio mean abs per second (emulator frame:level): ' + ' '.join(f'{fr}:{v:.0f}' for fr, v in audio_lvl[::max(1, len(audio_lvl) // 40)]))
     if a.film and not a.nofilm:
-        import cinepak
-        from PIL import Image
-        raw = open(a.film, 'rb').read()
-        cl = cinepak.split_clips(raw)
-        frames_per, gray = [], []
-        for _, fl in cl:
-            d = cinepak.Decoder(fl.width, fl.height); lst = []
-            for i, s in enumerate(fl.samples):
-                if not fl.is_video(s): continue
-                d.frame(fl.frame(i)); lst.append(d.rgb())
-            frames_per.append(lst)
-        say('film clips: ' + ', '.join(f'{len(x)} frames' for x in frames_per))
-        W, Hh = cl[0][1].width, cl[0][1].height
-        # the picture's place: the bounding box of the lit pixels in a shot in the middle of the first clip
-        mid = shots[len(shots) // 2][1]
-        im = np.asarray(Image.open(mid).convert('L'), np.float32)
-        ys, xs = np.where(im > 24)
-        say(f'screen {im.shape}, lit box x {xs.min()}..{xs.max()} y {ys.min()}..{ys.max()} (film {W}x{Hh})')
-        oy, ox = int(ys.min()), int(xs.min())
-        res = []
-        for fr, p in shots:
-            if not (clips and clips[0]['start'] - 40 <= fr <= (clips[-1]['end'] or fr) + 40): continue
-            im = np.asarray(Image.open(p).convert('RGB'), np.float32)
-            crop = im[oy:oy + Hh * 2:2, ox:ox + W * 2:2]
-            if crop.shape[:2] != (Hh, W): continue
-            best = (1e9, -1, -1)
-            for ci, lst in enumerate(frames_per):
-                E = np.stack([x[::2, ::2] for x in lst]).astype(np.float32)
-                err = ((E - crop[None, ::2, ::2]) ** 2).mean((1, 2, 3))
-                k = int(err.argmin())
-                if err[k] < best[0]: best = (float(err[k]), ci, k)
-            res.append((fr, best[1], best[2], best[0]))
-        good = [r for r in res if r[3] < 200]
-        say(f'pictures matched: {len(good)} of {len(res)} (error < 200 per pixel-channel squared)')
-        say('trace (emu frame:clip:film frame:err): ' + ' '.join(f'{r[0]}:{r[1]}:{r[2]}:{r[3]:.0f}' for r in res[::max(1, len(res) // 50)]))
-        seq = [(r[1], r[2]) for r in good]
-        back = sum(1 for x, y in zip(seq, seq[1:]) if y < x)
-        reached = {}
-        for ci, k in seq: reached[ci] = max(reached.get(ci, 0), k)
-        say(f'backwards steps {back}; last film frame reached per clip (of {len(frames_per[0])}...): {reached}')
-        exact = sum(1 for r in good if r[3] < 2)
-        say(f'exact pictures (error < 2): {exact}')
-        ok = ok and len(good) > 0.5 * len(res) and back < 5 and len(reached) >= 6
+        ok = match_film(a.film, shots, clips, a.cf1, say) and ok
     say('PASS' if ok else 'FAIL')
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
     h.close()

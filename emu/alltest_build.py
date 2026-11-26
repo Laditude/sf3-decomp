@@ -58,7 +58,8 @@ def main():
     if sw:
         fm = recipes.films_mod()           # (26 Nov 2026) the Films section's switches (ALLTEST_EXTRA=FILM_NONE, FILM_END_S3=2 ...)
         fdiscs = {'S3': CUE}
-        merged, (scene_dirs, names) = recipes.build_with_switches(job, sw, work, ('S3',), cflags=' '.join(fm.end_flags(sw, os.path.join(work, 'films'), fdiscs)))
+        end_fl = ' '.join(fm.end_flags(sw, os.path.join(work, 'films'), fdiscs))     # X1ENDING's offsets (the scene file)
+        merged, (scene_dirs, names) = recipes.build_with_switches(job, sw, work, ('S3',), cflags=end_fl, scene_cflags=end_fl)
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         if any(o.split('=')[0] in fm.SWITCHES or o == fm.NONE_SWITCH for o in sw):
