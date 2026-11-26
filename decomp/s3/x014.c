@@ -4265,7 +4265,7 @@ ORIG(0x06090630) void x014_horizon(void)
     s1st_09ADC(head);
     s1st_09BCC(0, 0, 0x1000000, v);
     s1st_CC60(0x06023A60);
-#if OPT_FIX_HORIZON_SCROLL
+#if OPT_FIX_HORIZON_SCROLL || defined(PLATFORM_PC)   /* PC: the original's leftovers are not reproducible; zero is the option's value */
     scr[0] = scr[1] = 0;
 #endif
     s1st_C9F4(v, scr);

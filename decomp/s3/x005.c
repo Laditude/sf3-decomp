@@ -349,6 +349,14 @@ ORIG(0x0603CCCC) void x005_instance_draw(u8 *s, s32 angle)
     s32 v[3], out[2];
     u32 w;
     s32 h;
+#ifdef PLATFORM_PC
+    /* the original reads some of these before it writes them (what its frame held, mostly the previous call's
+     * leftovers); a defined neutral zero here, the Saturn's frame is unchanged */
+    v[0] = v[1] = v[2] = out[0] = out[1] = 0;
+    w = 0;
+    h = 0;
+    d = 0;
+#endif
     if (!MEM32(s + 36))
         goto draw;
     for (;;) {
@@ -692,6 +700,10 @@ ORIG(0x0603D664) void x005_ground_quad(s32 x, s32 z, u8 *c)
 {
     s32 v[3], out[2], d, x0, z0, t;
     u8 *p;
+#ifdef PLATFORM_PC
+    out[0] = out[1] = 0;   /* a point behind the near plane leaves out unwritten; the original reads its frame's leftovers */
+    d = t = 0;
+#endif
     if (!c)
         return;
     p = (u8 *)(0x060B2000 + (((z / 0x200000) << 6) + x / 0x200000) * 4);
