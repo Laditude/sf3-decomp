@@ -1201,3 +1201,18 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **(art2) The renamed text banks may grow.** `x5lib.encode` builds a new Huffman tree, so shorter names can still give a
   few bytes more (S1's `_ST02B2.BIN` 37,592 -> 37,608 after the item text step). S1/S2's banks now take Leaders Speak's
   rule (`item_text.place_limit`); S3's root banks stay never longer (`text_room` counted the base disc's sizes).
+
+## 26 Nov 2026, syncreg: the nightly's Synchronology run steps on the line cuts' own events
+
+- **Nightly 2026-11-26pm, sync_aio failed at switch 2.** The C is fine; the nightly ran sync_run without phase 2's
+  SYNTHETIC steps. With no `--event`, the guide made the forced move 43 -> 6 at control in scene 43. X1SARA3's meeting
+  (`f_0605E17C`, started by cell 2's event) never ran, so the S1_MEETING cut never did and its checks failed by
+  construction: 0x06023B04 = 0x9b0, mark 0, flag 0x432 clear. A line cut switch is made by the leaving scene's own C
+  at its cut line, and a forced move skips that scene.
+- **Choice:** `tools/nightly.py` passes s2p_run3's steps (`SYNC_EVENTS`: the meeting's cell 2 and the exits the guide
+  would otherwise force; `SYNC_KILL_FIRST`: B3's units 0x80 / 0x87 first, so switch 8 comes from the game's own
+  after-action hook). sync_run is unchanged, so a run without them still fails at a cut switch. That is the right answer
+  for a run that never played the cut.
+- X1SARA3.BIN is byte-identical in run3's image and main c500a43e's (packed and relinked), so neither afc7e3c1's relink
+  nor Leaders Speak touched the cut. Leaders Speak's No lines grow S1's text files at their end; no earlier id moves.
+  Proof: sync_run on the nightly's own image with these steps (Work/tmp/syncreg/run1).
