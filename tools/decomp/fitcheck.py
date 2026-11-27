@@ -21,6 +21,7 @@ scene file (the defaults' scene files are the images' own concern); a --with run
            a parity break shows now, not the next night
   --parallel N   targets at a time (default 2; each compiles in SF3_BUILD_JOBS workers)
   --with A,B     switches added to the template's defaults (a switch off by default, e.g. a Tweak, checked for room)
+  --sync   ALL with the Synchronology (BANKS_SYNC=1, its 'on' run; 27 Nov 2026): the all-in-one images the builder makes
   --enable ITEM[,ITEM]   catalog items on beside the template's defaults (x018room, 25 Nov 2026: `--enable retail-debug-mode`,
            the Tweak that keeps the debug code: DEBUG_PAD1 on, STRIP_DEBUG off; O83). Unlike --with, an item's plan can
            also turn a default switch off
@@ -93,6 +94,8 @@ def check_one(target, a, out, results):
         tool = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'banks_build.py')]
         every = ['--scenario', scen, '--switches', ','.join(sw)]
         eall = dict(env, BANKS_ALL='1') if target == 'ALL' else env
+        if target == 'ALL':                          # (27 Nov 2026) --sync: the all-in-one with the Synchronology (its
+            eall['BANKS_SYNC'] = '1' if a.sync and mode == 'on' else '0'   # switches, the split battles), as the builder's default
         steps = [(['copy'] + every, env)]
         steps += [(['layer', '--scenario', s, '--switches', ','.join(sw)], env) for s in (['S1'] if scen == 'S1' else ['S1', scen])]
         if target == 'ALL': steps += [(['layer'] + every, eall)]
@@ -228,6 +231,9 @@ def main(argv=None):
     ap.add_argument('--parallel', type=int, default=2)
     ap.add_argument('--with', dest='with_', default='', help='switches added to the defaults (comma-separated)')
     ap.add_argument('--enable', default='', help='ITEM[,ITEM]: catalog items on beside the defaults (retail-debug-mode)')
+    ap.add_argument('--sync', action='store_true', help='ALL with the Synchronology (banks_build.py BANKS_SYNC=1: the catalog's '
+                    'chronological-cut, on by default in the builder): its switch tables, cuts and split battles (X007's '
+                    'continuation record) laid out too')
     a = ap.parse_args(argv)
     a.enable = [i.strip() for i in a.enable.split(',') if i.strip()]
     a.targets = [t.upper() for t in a.targets] or ['S1', 'S2', 'ALL']

@@ -680,7 +680,7 @@ static s32 bank_transition(u32 from, u32 to)
         if (c->done[t->done >> 3] & BIT8(t->done & 7)) continue;
         if ((f = t->flag1) && !(FLAGS[((f - 1) & 0xFFF) >> 3] & BIT8((f - 1) & 7))) continue;
 #if BANK_SYNC
-        b = t->bank & ~(BANK_TR_RESUME | BANK_TR_NEW_GAME);
+        b = t->bank & ~(BANK_TR_RESUME | BANK_TR_NEW_GAME | BANK_TR_HOLD);
 #else
         b = t->bank & ~BANK_TR_RESUME;
 #endif
@@ -700,6 +700,12 @@ static s32 bank_transition(u32 from, u32 to)
             en = t->entry;
         }
         tr = *t;                                             /* the switch replaces the buffer t points into */
+#if BANK_SYNC
+        if (tr.bank & BANK_TR_HOLD) {                        /* (phase 3) the leaving bank comes back where the switch says */
+            to = tr.scene;                                   /* (bank_enter sets the game state's scene and entry after) */
+            GS_ENTRY = tr.entry;
+        }
+#endif
         c->resume[cur].scene1 = to + 1;
         c->resume[cur].entry = GS_ENTRY;
         if (bank_enter(b, sc, en) < 0) continue;             /* (the old block is back: t still valid) */

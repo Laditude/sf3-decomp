@@ -1,6 +1,7 @@
 /* X1BTL210.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "split.h"         /* (BANK_SYNC) the Synchronology's split battles: split_arm */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -37,6 +38,10 @@ ORIG(0x0605E1F4) undefined4 f_0605E1F4(void)
     *(undefined1 *)(iVar1 + 0x9a) = 0;
     x002_flag_set(0x10b);
     *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 999;
+    /* (BANK_SYNC, the waterfall, phase 3: transitions_flow_2026-11-22 6) Medion's force at the end of the map (region 7,
+     * flag 0x217): the battle waits (its record, X007 at the end: the second place while Synbios's waits in the home);
+     * part C plays its two soldiers' lines, then the switch (X1EV210) */
+    if (bank_cut_next(SYNC_CUT_S2_PARTC)) split_arm();
   }
   else {
     x002_flag_set(0x854);
@@ -66,6 +71,7 @@ ORIG(0x0605E2F4) undefined4 f_0605E2F4(void)
     *(undefined1 *)(iVar1 + 0x9a) = 0;
     x002_flag_set(0x10b);
     *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 999;
+    if (bank_cut_next(SYNC_CUT_S2_PARTC)) split_arm();    /* (BANK_SYNC) as above: Edmund at 1 HP leads to part C too */
     iVar1 = (*(volatile u32 *)0x0602A054);
     uVar3 = 0x3d;
     *(undefined2 *)((*(volatile u32 *)0x0602A054) + 0x10) = 0x66;

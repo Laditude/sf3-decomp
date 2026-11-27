@@ -1,6 +1,7 @@
 /* X1BTL115.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#include "split.h"         /* (BANK_SYNC) the Synchronology's split battles: split_arm */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -505,6 +506,19 @@ ORIG(0x0605E7D4) void f_0605E7D4(void)
   a1 = 0x80;
   x012_e19(0x99,0x80);
   x012_e19(1,0x80);
+  /* (BANK_SYNC, the Synchronology's waterfall, phase 3: transitions_flow_2026-11-22 1, docs/SYNC_BATTLES.md "Phase 3")
+   * Synbios's side stops after Dantares's 0x873 "The gods! We've been flanked!" (C 0x9A8): a fade out; the rest of the
+   * ambush (Medion's arrival from Synbios's side, 0x874-0x881: dropped, the user 18 Nov) runs unseen (X022's skip to a
+   * message never reached, the display off), so its positions written back (X022 export 96) and the flag 0x280 its caller
+   * sets come about; the record armed: X007 ends the battle after this hook (61) and keeps it; the move only names the
+   * switch (S1 comes back to this battle, BANK_TR_HOLD) */
+  if (bank_cut_next(SYNC_CUT_S1_FLANKED)) {
+    s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+    s1st_fade_wait();
+    split_arm();
+    bank_cut_move(255, 1);
+    bank_ff_start(0x7FFF);
+  }
   x012_unit_has_held_triggers(0, 0x2);
   x012_unit_slot_param(0, -0x8000);
   dVar3 = 0xb00000;
@@ -762,6 +776,7 @@ ORIG(0x0605E2D0) undefined4 f_0605E2D0(int param_1)
 {
   /* funcdiff: --stub 0605ED78=0,0605F6AC=0 */  /* the two child cutscenes stubbed; their calls are compared, only they do not run */
   int iVar1;
+  int cut = 0;
   
   iVar1 = f_0605E3F8(param_1);
   if (iVar1 != 0) {
@@ -772,8 +787,19 @@ ORIG(0x0605E2D0) undefined4 f_0605E2D0(int param_1)
      (iVar1 = x002_flag_test(0x282), iVar1 != 0)) {
     f_0605ED78();
     x002_flag_set(0x281);
+    cut = bank_cut_next(SYNC_CUT_S1_BRIDGE);
   }
   f_0605F6AC();
+  /* (BANK_SYNC, the waterfall, phase 3: transitions_flow_2026-11-22 9) the bridge scene (to Garzel's 0x88A "One problem
+   * down...") has gone back into the battle (the user, 19 Nov): a fade out, the record armed, the battle ended (61)
+   * and kept; S1 comes back to it (BANK_TR_HOLD) */
+  if (cut) {
+    s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+    s1st_fade_wait();
+    split_arm();
+    bank_cut_move(255, 1);
+    return 0x3d;
+  }
   return 0;
 }
 

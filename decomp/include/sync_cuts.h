@@ -7,4 +7,7 @@
 #define SYNC_CUT_S2_GENERALS        6   /* switch 7: S2 56 -> 49, into S1 */
 #define SYNC_CUT_S2_SWITCHPOINT    14   /* switch 15: S2 83 -> 11, into S1 */
 #define SYNC_CUT_S2_POSTBATTLE     17   /* switch 18: S1 71 -> 110, into S2 */
+#define SYNC_CUT_S1_FLANKED        23   /* switch 24: S1 20 -> 255, into S2 */
+#define SYNC_CUT_S2_PARTC          24   /* switch 25: S2 102 -> 255, into S1 */
+#define SYNC_CUT_S1_BRIDGE         25   /* switch 26: S1 20 -> 255, into S2 */
 #endif

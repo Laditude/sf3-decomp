@@ -12,7 +12,8 @@
  * cells, x007_map_return), the sprite and sound state.
  *
  * Layout (big-endian; bytes):
- *   +0  version (SPLIT_VERSION)     +1  variable count     +2  size (u16)
+ *   +0  version (SPLIT_VERSION)     +1  variable count     +2  size (u16)     +4  the battle id (game state +0x18's low
+ *   byte: the battle the record is of; 27 Nov 2026, version 2)
  *   game state: round (+0x11F), leader and fronts (+0x100..+0x103), camera (+0x114..+0x117), turn index (+0x2B),
  *     the turn list's length and its entries (ids, one byte each: units 0-0xBB, 60 = the round's end mark)
  *   flags: a bitmap of which of the bytes 0x40-0x5F (flags 0x200-0x2FF) are set (4 bytes), those bytes; one byte of the
@@ -21,32 +22,40 @@
  *   the variables: their bytes, in the caller's table's order
  *   characters present, monsters present: a 60-bit map each (8 bytes), then each present unit: a 6-byte bitmap (bit i
  *     for SPLIT_D[i], bit 41 for the 16 current-stat bytes +0x85..+0x94) and the bytes the bits name
- * A character is present when +0x98 or +0x99 is set, a monster when its maximum HP (+0x10) is. */
+ * A character is present when +0x98 or +0x99 is set, a monster when its maximum HP (+0x10) is.
+ *
+ * Built two ways (27 Nov 2026): alone (emu/split_battle_test.py compiles this file with SPLIT_SELF, the functions of their
+ * own), or included by decomp/s3/x007.c (whatever OPT_SPLIT_BATTLE: static and inlined into x007_battle, so with the
+ * switch off nothing calls them and no byte is made). */
+#ifndef SPLIT_IN_X007
 #define SPLIT_SELF
+#endif
 #include "split.h"
 
-#if OPT_SPLIT_BATTLE
-
-#define GS          ((u8 *)MEM32(0x0602A054))
-#define FLAGS       ((u8 *)0x06030FA0)
-#define CHARS       ((u8 *)0x06033BE0)
-#define MONS        ((u8 *)0x060312A0)
-#define JOIN        ((s16 *)0x060C8000)
+#define SPLIT_GS    ((u8 *)MEM32(0x0602A054))
+#define SPLIT_FLAGS ((u8 *)0x06030FA0)
+#define SPLIT_CHARS ((u8 *)0x06033BE0)
+#define SPLIT_MONS  ((u8 *)0x060312A0)
+#define SPLIT_JOIN  ((s16 *)0x060C8000)
 #define REC         176
 #define NUNIT       60
 #define ND          41          /* SPLIT_D entries; bit ND is the stats block */
 #define STAT_FIRST  0x85
 #define STAT_N      16
+#ifdef SPLIT_SELF
 #define SPLIT_FN    __attribute__((noinline, used))
+#else
+#define SPLIT_FN    static inline __attribute__((always_inline))
+#endif
 /* bit tests by table: a variable shift is a call into libgcc, which a module doesn't link (hybrid.py refuses it) */
-static const u8 BIT[8] = { 1, 2, 4, 8, 16, 32, 64, 128 };
-#define BSET(m, i)  ((m)[(i) >> 3] |= BIT[(i) & 7])
-#define BGET(m, i)  (((m)[(i) >> 3] & BIT[(i) & 7]) != 0)
+static const __attribute__((unused)) u8 SPLIT_BIT[8] = { 1, 2, 4, 8, 16, 32, 64, 128 };
+#define BSET(m, i)  ((m)[(i) >> 3] |= SPLIT_BIT[(i) & 7])
+#define BGET(m, i)  (((m)[(i) >> 3] & SPLIT_BIT[(i) & 7]) != 0)
 
 /* the record bytes a battle changes: +0x01 (the monster's state), +0x45, +0x47 (flags, reinforcement bits), the AI word
  * +0x74-+0x77, the cell +0x7C-+0x7E, facing +0x80-+0x81, HP and MP +0x82-+0x84, AI-controlled, side, group, on the
  * field, barrier +0x96-+0x9A, the statuses and counters +0x9B-+0xAF */
-static const u8 SPLIT_D[ND] = {
+static const __attribute__((unused)) u8 SPLIT_D[ND] = {
     0x01, 0x45, 0x47, 0x74, 0x75, 0x76, 0x77, 0x7C, 0x7D, 0x7E, 0x80, 0x81, 0x82, 0x83, 0x84,
     0x96, 0x97, 0x98, 0x99, 0x9A,
     0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAC, 0xAD,
@@ -54,16 +63,16 @@ static const u8 SPLIT_D[ND] = {
 };
 /* the statuses that change the current stats (+0x85..+0x94): with none set the stats are the set-up's (the class's, the
  * level's and the equipment's) */
-static const u8 SPLIT_S[14] = { 0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xA1, 0xA2, 0xA4, 0xA5, 0xA7, 0xA8, 0xA9, 0xAC };
+static const __attribute__((unused)) u8 SPLIT_S[14] = { 0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xA1, 0xA2, 0xA4, 0xA5, 0xA7, 0xA8, 0xA9, 0xAC };
 
-static u8 *units(s32 mon) { return mon ? MONS : CHARS; }
+static inline u8 *split_units(s32 mon) { return mon ? SPLIT_MONS : SPLIT_CHARS; }
 
-static s32 present(s32 mon, const u8 *r)
+static inline s32 split_present(s32 mon, const u8 *r)
 {
     return mon ? (r[0x10] | r[0x11]) != 0 : (r[0x98] | r[0x99]) != 0;
 }
 
-static s32 stats_on(const u8 *r)
+static inline s32 split_stats_on(const u8 *r)
 {
     s32 i;
     for (i = 0; i < 14; i++)
@@ -73,10 +82,11 @@ static s32 stats_on(const u8 *r)
 
 SPLIT_FN s32 split_capture(u8 *rec, const SplitVar *vars, s32 nvars)
 {
-    u8 *p = rec + 4, *g = GS, *q, *map;
+    u8 *p = rec + 5, *g = SPLIT_GS, *q, *map;
     s32 i, k, n, mon, v;
     rec[0] = SPLIT_VERSION;
     rec[1] = (u8)nvars;
+    rec[4] = g[0x19];                                   /* the battle id (s16 +0x18: its low byte) */
     *p++ = g[0x11F];
     for (i = 0; i < 4; i++) *p++ = g[0x100 + i];
     for (i = 0; i < 4; i++) *p++ = g[0x114 + i];
@@ -88,16 +98,16 @@ SPLIT_FN s32 split_capture(u8 *rec, const SplitVar *vars, s32 nvars)
     p += 4;
     q[0] = q[1] = q[2] = q[3] = 0;
     for (i = 0; i < 32; i++)
-        if (FLAGS[0x40 + i]) {
+        if (SPLIT_FLAGS[0x40 + i]) {
             BSET(q, i);
-            *p++ = FLAGS[0x40 + i];
+            *p++ = SPLIT_FLAGS[0x40 + i];
         }
-    *p++ = ((FLAGS[0x21] >> 3) & 1) | (((FLAGS[0x22] >> 4) & 1) << 1);
-    for (n = 0; n < 60 && JOIN[n] != -1; n++) ;
+    *p++ = ((SPLIT_FLAGS[0x21] >> 3) & 1) | (((SPLIT_FLAGS[0x22] >> 4) & 1) << 1);
+    for (n = 0; n < 60 && SPLIT_JOIN[n] != -1; n++) ;
     *p++ = (u8)n;
     for (i = 0; i < n; i++) {
-        *p++ = (u8)((u16)JOIN[i] >> 8);
-        *p++ = (u8)JOIN[i];
+        *p++ = (u8)((u16)SPLIT_JOIN[i] >> 8);
+        *p++ = (u8)SPLIT_JOIN[i];
     }
     for (v = 0; v < nvars; v++)
         for (i = 0; i < (s32)vars[v].len; i++) *p++ = *(volatile u8 *)(vars[v].addr + i);
@@ -105,8 +115,8 @@ SPLIT_FN s32 split_capture(u8 *rec, const SplitVar *vars, s32 nvars)
         map = p;
         for (i = 0; i < 8; i++) *p++ = 0;
         for (i = 0; i < NUNIT; i++) {
-            u8 *r = units(mon) + REC * i;
-            if (!present(mon, r)) continue;
+            u8 *r = split_units(mon) + REC * i;
+            if (!split_present(mon, r)) continue;
             if (p - rec > SPLIT_REC_MAX - 63) {         /* a unit takes 63 bytes at most: no room, no record */
                 rec[0] = 0;
                 return -1;
@@ -120,7 +130,7 @@ SPLIT_FN s32 split_capture(u8 *rec, const SplitVar *vars, s32 nvars)
                     BSET(q, k);
                     *p++ = r[SPLIT_D[k]];
                 }
-            if (stats_on(r)) {
+            if (split_stats_on(r)) {
                 BSET(q, ND);
                 for (k = 0; k < STAT_N; k++) *p++ = r[STAT_FIRST + k];
             }
@@ -135,8 +145,8 @@ SPLIT_FN s32 split_capture(u8 *rec, const SplitVar *vars, s32 nvars)
 
 SPLIT_FN s32 split_apply(u8 *rec, const SplitVar *vars, s32 nvars)
 {
-    const u8 *p = rec + 4, *map, *bm;
-    u8 *g = GS;
+    const u8 *p = rec + 5, *map, *bm;
+    u8 *g = SPLIT_GS;
     s32 i, k, n, mon, v, total;
     if (rec[0] != SPLIT_VERSION || rec[1] != nvars) return -1;
     total = ((s32)rec[2] << 8) | rec[3];
@@ -155,20 +165,20 @@ SPLIT_FN s32 split_apply(u8 *rec, const SplitVar *vars, s32 nvars)
     map = p;
     p += 4;
     for (i = 0; i < 32; i++)
-        FLAGS[0x40 + i] = BGET(map, i) ? *p++ : 0;
+        SPLIT_FLAGS[0x40 + i] = BGET(map, i) ? *p++ : 0;
     v = *p++;
-    FLAGS[0x21] = (FLAGS[0x21] & ~8) | ((v & 1) << 3);
-    FLAGS[0x22] = (FLAGS[0x22] & ~0x10) | (((v >> 1) & 1) << 4);
+    SPLIT_FLAGS[0x21] = (SPLIT_FLAGS[0x21] & ~8) | ((v & 1) << 3);
+    SPLIT_FLAGS[0x22] = (SPLIT_FLAGS[0x22] & ~0x10) | (((v >> 1) & 1) << 4);
     n = *p++;
-    for (i = 0; i < n; i++, p += 2) JOIN[i] = (s16)((p[0] << 8) | p[1]);
-    JOIN[n] = -1;
+    for (i = 0; i < n; i++, p += 2) SPLIT_JOIN[i] = (s16)((p[0] << 8) | p[1]);
+    SPLIT_JOIN[n] = -1;
     for (v = 0; v < nvars; v++)
         for (i = 0; i < (s32)vars[v].len; i++) *(volatile u8 *)(vars[v].addr + i) = *p++;
     for (mon = 0; mon < 2; mon++) {
         map = p;
         p += 8;
         for (i = 0; i < NUNIT; i++) {
-            u8 *r = units(mon) + REC * i;
+            u8 *r = split_units(mon) + REC * i;
             if (!BGET(map, i)) continue;
             bm = p;
             p += 6;
@@ -182,4 +192,10 @@ SPLIT_FN s32 split_apply(u8 *rec, const SplitVar *vars, s32 nvars)
     return total;
 }
 
-#endif
+#undef REC
+#undef NUNIT
+#undef ND
+#undef STAT_FIRST
+#undef STAT_N
+#undef BSET
+#undef BGET
