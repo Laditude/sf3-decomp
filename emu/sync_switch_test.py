@@ -205,7 +205,7 @@ def main():
         en = 3
         request(to, en)
         into = sw['bank_into']
-        left[b] = (to, en)
+        left[b] = tuple(sw['hold']) if sw.get('hold') else (to, en)   # (phase 3) a held switch: the leaving bank comes back there
         new = into not in played
         if new:
             exp_at = tuple(sw['at'])
