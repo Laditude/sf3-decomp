@@ -371,7 +371,8 @@ ORIG(0x0604B918) void e17_main_task(void)
 ORIG(0x0604BDEC) s32 e17_end(void)
 {
     u8 *m;
-    while (E17V->moving)
+    PC_WAIT_DECL(pcw)
+    while (PC_WAIT_WHILE(pcw, "e17_end", E17V->moving))
         s1st_frame_wait(1);
     m = EF_SIDE1;
     if (m && F8(m, 0x105) && !F8(EF_SCENE, 47) && F16(m, 0x19E) > 0) {

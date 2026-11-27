@@ -44,6 +44,34 @@ void sf3_pc_trap(u32 n);
 #define SF3_TRAPA(n)        __asm__ volatile("trapa #" #n)
 #endif
 
+/* PC-only frame caps on graphical-only waits (SF3PC request 39, 28 Nov 2026). A wait that only ends when a kept model is shown
+ * again, or a task flag is set, can spin forever on the PC if the thing it waits for never comes (the Saturn's timing made it
+ * come). Under PLATFORM_PC each such loop gives up after PC_WAIT_CAP_FRAMES passes, calls sf3_pc_wait_capped(site) once and
+ * carries on as if the wait had ended. Nothing in these loops writes flags or game state. On the Saturn every macro below is
+ * empty or just its condition, so the objects are byte-identical.
+ *   sf3_pc_wait_capped(site): SF3PC implements it (log "wait capped at <site>", once per capped wait); site is a short name
+ *   such as "e19_end". PC_WAIT_DECL(c): the counter, before the loop.   PC_WAIT_WHILE(c, site, cond): the loop condition.
+ *   PC_WAIT_BREAK(c, site): the last statement of a for (;;) body. */
+#define PC_WAIT_CAP_FRAMES 600
+#ifdef PLATFORM_PC
+void sf3_pc_wait_capped(const char *site);
+static inline int sf3_pc_wait_tick(s32 *c, const char *site)
+{
+    if (++*c < PC_WAIT_CAP_FRAMES)
+        return 1;
+    if (*c == PC_WAIT_CAP_FRAMES)
+        sf3_pc_wait_capped(site);
+    return 0;
+}
+#define PC_WAIT_DECL(c)            s32 c = 0;
+#define PC_WAIT_WHILE(c, site, cond) ((cond) && sf3_pc_wait_tick(&(c), (site)))
+#define PC_WAIT_BREAK(c, site)     if (!sf3_pc_wait_tick(&(c), (site))) break;
+#else
+#define PC_WAIT_DECL(c)
+#define PC_WAIT_WHILE(c, site, cond) (cond)
+#define PC_WAIT_BREAK(c, site)
+#endif
+
 #define ORIG(addr) __attribute__((section(".orig." #addr), noinline, used))
 /* written for ORIG() by tools/decomp/hybrid.py (--pack-keep) where a function stays the original's code: noipa, so
  * that the C calling it assumes nothing about it from its C (which registers it leaves alone: IPA-RA) */

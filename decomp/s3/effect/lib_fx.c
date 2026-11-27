@@ -2972,7 +2972,8 @@ LIB(E30, 0x0604CAC0) s32 fx_summon_end(void)
     x014_model_scale(EF_SIDE0, 0x10000, 0x10000, 0x10000);
     s1st_task_remove((u32)fx_summon_task);
     ef_keep_restore();
-    while (!(m = EF_SIDE0) || !F8(m, 0x105))
+    PC_WAIT_DECL(pcw)
+    while (PC_WAIT_WHILE(pcw, "lib_fx_summon_end", !(m = EF_SIDE0) || !F8(m, 0x105)))
         s1st_frame_wait(1);
     ef_end_fade();
     return 0;

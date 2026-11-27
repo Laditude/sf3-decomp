@@ -727,7 +727,8 @@ ORIG(0x0604CF38) s32 e19_end(void)
         s1st_gou_free(E19_GOU[i]);
     E19_END = 1;
     ef_keep_restore();
-    while (!(m = EF_SIDE0) || !F8(m, 0x105))
+    PC_WAIT_DECL(pcw2)
+    while (PC_WAIT_WHILE(pcw2, "e19_end", !(m = EF_SIDE0) || !F8(m, 0x105)))
         s1st_frame_wait(1);
     col[0] = 0xFF;
     col[1] = 0x80;

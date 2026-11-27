@@ -1059,7 +1059,8 @@ ORIG(0x0604D20C) s32 e57_end(void)
     E57_MODE = 0;
     m = EF_SIDE0;
     if (m && F8(m, 0x105)) {
-        while (F32(EF_SIDE0, 92))
+        PC_WAIT_DECL(pcw)
+        while (PC_WAIT_WHILE(pcw, "e57_end_anim", F32(EF_SIDE0, 92)))
             s1st_frame_wait(1);
     }
     x014_model_scale(EF_SIDE0, 0, 0, 0);
@@ -1081,11 +1082,13 @@ ORIG(0x0604D20C) s32 e57_end(void)
     E57_RAD2 = 0;
     s1st_task_remove((u32)e57_main_task);
     ef_keep_restore();
+    PC_WAIT_DECL(pcw2)
     for (;;) {
         s1st_frame_wait(1);
         m = EF_SIDE0;
         if (m && F8(m, 0x105))
             break;
+        PC_WAIT_BREAK(pcw2, "e57_end_model")
     }
     ef_end_fade();
     return 0;

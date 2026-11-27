@@ -1026,7 +1026,8 @@ ORIG(0x0604DF64) s32 e23_end(void)
     x014_model_scale(EF_SIDE0, 0x10000, 0x10000, 0x10000);
     s1st_task_remove((u32)e23_main_task);
     ef_keep_restore();
-    while (!(m = EF_SIDE0) || !F8(m, 0x105))
+    PC_WAIT_DECL(pcw2)
+    while (PC_WAIT_WHILE(pcw2, "e23_end", !(m = EF_SIDE0) || !F8(m, 0x105)))
         s1st_frame_wait(1);
     ef_end_fade();
     return 0;

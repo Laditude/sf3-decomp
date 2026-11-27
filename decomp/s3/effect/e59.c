@@ -379,7 +379,8 @@ ORIG(0x0604C21C) void e59_end(void)
     u8 *m;
     E59_RING_ON = 0;
     F8(EF_SIDE0, 0x100) = 0;
-    while (F32(EF_SIDE0, 92))
+    PC_WAIT_DECL(pcw)
+    while (PC_WAIT_WHILE(pcw, "e59_end_anim", F32(EF_SIDE0, 92)))
         s1st_frame_wait(1);
     x014_anim_speed(EF_SIDE0, 0);
     for (i = 0; i <= 15; i++) {
@@ -388,7 +389,8 @@ ORIG(0x0604C21C) void e59_end(void)
         s1st_frame_wait(1);
     }
     ef_keep_restore();
-    while (!(m = EF_SIDE0) || !F8(m, 0x105))
+    PC_WAIT_DECL(pcw2)
+    while (PC_WAIT_WHILE(pcw2, "e59_end_model", !(m = EF_SIDE0) || !F8(m, 0x105)))
         s1st_frame_wait(1);
     ef_end_fade();
 }

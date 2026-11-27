@@ -1282,7 +1282,8 @@ ORIG(0x0604D9F8) s32 e21_end(void)
     x014_model_scale(EF_SIDE0, 0x10000, 0x10000, 0x10000);
     s1st_task_remove((u32)e21_main_task);
     ef_keep_restore();
-    while (!(m = EF_SIDE0) || !F8(m, 0x105)) {
+    PC_WAIT_DECL(pcw)
+    while (PC_WAIT_WHILE(pcw, "e21_end", !(m = EF_SIDE0) || !F8(m, 0x105))) {
         if (ef_variant > 4)
             e21_flash();
         s1st_frame_wait(1);

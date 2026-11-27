@@ -894,7 +894,8 @@ ORIG(0x06071460) void x022_flash(s32 speed)
 /* export 74: frames waited until the colour sequence ends */
 ORIG(0x06071494) void x022_flash_wait(void)
 {
-    while (MEM32(SEQUENCE))
+    PC_WAIT_DECL(pcw)
+    while (PC_WAIT_WHILE(pcw, "x022_flash_wait", MEM32(SEQUENCE)))
         s1st_frame_wait(1);
 }
 
