@@ -134,7 +134,8 @@ def deploy(R, a, team, lead0, done):
             open(os.path.join(a.out, 'bprep_screen.state'), 'wb').write(st)
             R.shot('bprep_screen')
             R.say(f'frame {f}: the battle preparation screen is up (the SGL copy: NBG0 alone on, the fade in over)')
-            words, cram, vram = BP.vdp2(st)
+            import beetle
+            words, cram, vram = BP.vdp2(beetle.sections(a.out + '/bprep_screen.state'))
             BP.check_screen(R, words, cram, vram, fb, 3)
             R.fails += 0
             R.run(3, ('START',))
