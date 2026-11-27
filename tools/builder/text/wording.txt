@@ -1419,7 +1419,9 @@ msg.build.the_switch_o_changes_nothing_no	The switch {o} changes nothing: no par
 msg.build.the_switch_o_is_tested_by	The switch {o} is tested by the scene library ({library}), which this builder doesn't rebuild for switches.
 msg.build.this_copies_your_disc_and_puts	This copies your disc and puts the rebuilt game's code into the copy. It can take a minute.
 msg.build.this_copy_of_the_builder_can	This copy of the builder can't build images yet: it needs the SF3Sync project folder.
-msg.build.translation_values	Taking {count} engine values (text positions and widths the translation changes) from your translated disc: {discs}.
+msg.build.translation_values	Taking {count} engine values (text positions and widths the translation changes) from {discs}.
+msg.build.translation_values_from_disc	your translated disc {disc}
+msg.build.translation_values_from_patch	the translation's patch folder (this builder's own English layout values)
 msg.build.translation_values_mismatch	Your translated disc isn't the translation version this builder knows ({why}). Use the disc as the translation project's patcher makes it, or build from the original disc.
 msg.build.writing_the_rebuilt_spell_effects_stopped	Writing the rebuilt spell effects stopped with an error.
 msg.build.your_scenario_3_image_has_no	Your Scenario 3 image has no .cue file beside it; the build needs one.

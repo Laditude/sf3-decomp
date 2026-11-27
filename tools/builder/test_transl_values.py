@@ -10,6 +10,10 @@ sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text')
 import transl_values as T
 
 fails = []
+ENGLISH = {'X003_NAME_CAT_U20': 2, 'X003_NAME_CAT_U0': 3, 'X011_LEVEL_DIGITS': 3, 'X017_LIST_H1_X': 84, 'X017_LIST_H2_X': 121,
+           'X017_LIST_H3_X': 0x9E, 'X017_LIST_H4_X': 0xE8, 'X017_LIST_H5_X': 0x10D, 'X017_LIST_N2_X': 119,
+           'X017_LIST_N3_X': 0x9C, 'X017_LIST_N4_X': 0xC1, 'X017_LIST_N5_X': 0xE6, 'X017_TAB_ADV': 13, 'X017_TAB_Y': -3,
+           'X017_TAB_XOFS': -11, 'X017_FRIEND_LEVEL_Y': -1, 'X017_FRIEND_TEXT_Y': -1, 'X017_DESC_Y': -1, 'X032_FM_LV_X': 88}
 
 
 def check(ok, what):
@@ -27,6 +31,10 @@ for p in glob.glob(os.path.join(ROOT, 'decomp', '**', '*.c'), recursive=True):
 check(used == set(ids), 'every site is used by the C and every TRV() names a site'
       + ('' if used == set(ids) else f' (unused {set(ids) - used}, unknown {used - set(ids)})'))
 check(all(s['at']['S3']['orig'] == s['default'] for s in doc['sites']), "each default is S3JP's value")
+# the patch-folder case (27 Nov 2026, O158): no disc image needed
+v, src = T.extract({}, {}, doc, patch=True)
+check(v == ENGLISH and set(src.values()) == {T.PATCH_FOLDER}, 'the translation linked as its patch folder gives our English values at every site')
+check(T.extract({}, {}, doc)[0] == T.defaults(doc), 'no translated disc and no patch folder: the defaults')
 try:
     import x5lib
     have = all(os.path.isfile(x5lib.DISCS[t]) for t in ('S1', 'S2', 'S3', 'PD', 'S1US', 'S2JP', 'S3JP', 'PDJP'))
@@ -47,6 +55,8 @@ if have:
         v, _ = T.extract({tag: x5lib.DISCS[tag]}, {tag: True}, doc)
         check(v == want, f'the translated {tag} disc gives the values docs/TRANSLATION_CHANGES.md lists')
     check(T.extract({'S3': x5lib.DISCS['S3']}, {'S3': False}, doc)[0] == dflt, 'an untranslated disc gives the defaults')
+    v, src = T.extract({'S3': x5lib.DISCS['S3'], 'S1': x5lib.DISCS['S1']}, {'S3': True, 'S1': True}, doc, patch=True)
+    check(v == want and T.PATCH_FOLDER not in src.values(), 'a translated image wins over the patch folder (same values, source the disc)')
 else:
     print("(the project's discs are not here: the disc checks are skipped)")
 sys.exit(1 if fails else 0)
