@@ -504,7 +504,7 @@ Proof (27 Nov 2026, sync_run on the branch's all-in-one, the nightly's SYNC_EVEN
   time (run2 stopped at switch 25: the guide's moves from S2 110.2 to 113 were not taken); run_b3 made it on the move
   134 -> 28 (a forced move) with every check ok.
 
-## Phase 3: the waterfall's split battles (27 Nov 2026; built, proof queued)
+## Phase 3: the waterfall's split battles (27 Nov 2026; built and proven; the follow-up of the same day, sync5, below)
 
 The user's plan ("Battle 2, the waterfall" above; `transitions_flow_2026-11-22.md` "The waterfall" steps 1-17) needs both
 battles held, one at a time and once both at once, across bank switches. Phase 1 had made the waterfall one switch (S1 97
@@ -643,16 +643,11 @@ the home (frame 480,573), 0x32 669 at 0x06001000 (499,338), 0xf 755 at 0x0600100
 (505,738), 0xf (509,150), each with every kept byte, the round and the turn order as at its cut; part C unseen 42 frames,
 shown from 0x9B2. B15's last continuation was lost (the AI-led leader, OPEN_ISSUES O155), so the guide moved to scene 97.
 
-### Not built (phase 2's parts of the waterfall, and edges)
+### Built on 27 Nov 2026 (sync5) and left
 
-- S2 102 part B: the trap's dialogue 0x8E6-0x8FB skipped (its placing staging kept), then 0x8FC-0x90C (the user, 22 Nov):
-  part B still plays whole.
-- S2 103 dropped: it writes force nibble 0x6C and the party size (Zero leaves Medion's force), saved state the user's
-  rule of 20 Nov keeps; a question. Scene 103 plays (switch 27's target).
-- S1 97 cut before S1's chapter end, S1's chapter end after S2's part D, one heal for both forces and one save as Medion:
-  S1's summary (0x8AC-0x8AE) would have to be shown from S2's bank (its text added to S2's); both chapter ends play in
-  their own scenes (phase 1).
-- (Built) the unseen tail of the ambush leaves out its music requests (0x17, 0xF0, the area music back: X1BTL115
-  `SYNC_TAIL_QUIET`; the user, 20 Nov: music after a cut line is cut). Its sound effects play (none in the tail).
-- A battle won before its cut (the user's "7 - a": the switch at the victory): no alternative transition; a B15 won before
-  the ambush leaves switch 24 unarmed (the ambush comes in region 3, before Garzel's cells, so a win first is unlikely).
+The phase-2 parts of the waterfall, scene 103, the fallback and the retry are built (the switch table above,
+`Work/runs/agents/2026-11-27_sync5.md`). The unseen tail of the ambush leaves out its music requests (0x17, 0xF0, the area
+music back: X1BTL115 `SYNC_TAIL_QUIET`; the user, 20 Nov: music after a cut line is cut); its sound effects play (none in the
+tail). Left (questions in the report): the two bank loads of S1's chapter end in its own bank (moving S1's summary and card
+into S2's bank needs port and builder work); a B15 won during its second part (after switch 25, before the bridge) takes
+switch 30 like the fallback.
