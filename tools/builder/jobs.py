@@ -25,6 +25,7 @@ class Job:
         self.result = {}
         self.proc = None
         self.cancel_req = False
+        self.env = {}                    # added to the environment of every tool this job runs (the recipes' per-build settings)
         self.lock = threading.Lock()
 
     def _add(self, kind, text):
@@ -39,6 +40,7 @@ class Job:
         plain words); returns its exit code"""
         if self.cancel_req: raise Cancelled()
         e = dict(os.environ, PYTHONUNBUFFERED='1', PYTHONIOENCODING='utf-8')
+        e.update(self.env)
         if env: e.update(env)
         flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
         self.proc = subprocess.Popen(cmd, cwd=cwd, env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
