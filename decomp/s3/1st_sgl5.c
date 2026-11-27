@@ -6,9 +6,9 @@
  * set-up B 0x0600FEAC, and the matrix push / identity / diagonal 0x06015676 / 0x0601568A / 0x060156D8.
  *
  * Left as the original binary (reasons in the notes at each KEEP): the polygon clipper after the SMPC
- * setters (0x0600F5F4-0x0600FAB3: never run, jump tables into its middle) and 0x06016F6C (a failure exit that pops the
- * caller's PR). The slave's command dispatcher with its handlers (0x060157E4-0x06016DFB) is C in 1st_sgl7.c
- * (27 Nov 2026).
+ * setters (0x0600F5F4-0x0600FAB3: never run, jump tables into its middle), the command dispatcher with its handlers
+ * (0x060157E4-0x06016DFB: the argument in r0, the stream pointer returned in r4; C for the PC only in 1st_sgl7.c), the
+ * cache-on routine 0x06015B80 (callers keep r4), and 0x06016F6C (a failure exit that pops the caller's PR).
  *
  * The SGL work area (GBR = 0x060FFC00, 1st_sgl.h) fields used here: +28 the current matrix pointer, +185..189 the DMA
  * end flags (bit 2 set by the end interrupts, 16 set here when a transfer starts). */
@@ -1080,4 +1080,4 @@ ORIG(0x06015740) u32 sgl_cmd_queue_obj(u32 *obj)
     MEM16(0x21000000) = (u16)(u32)(c + 18);
     return 1;
 }
-/* 0x060157E4-0x06016DFB (the slave's dispatcher and handlers): 1st_sgl7.c */
+KEEP(0x060157E4)

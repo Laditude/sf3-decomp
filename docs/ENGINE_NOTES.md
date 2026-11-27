@@ -4242,8 +4242,11 @@ From putting 1ST's last ENTRY marks without C into C for the PC (`decomp/s3/1st_
 
 ## SGL's slave CPU: the command dispatcher and its handlers (code + sh2emu, 27 Nov 2026; branch pc-item6)
 
-From putting 0x060157E4-0x06016DFB and 0x0600E984-0x0600EF3B into C (`decomp/s3/1st_sgl7.c`; SF3PC requests 30, 32;
-emu/slave_test.py, emu/slave_grid.py). All of it runs on the slave SH-2.
+From putting 0x060157E4-0x06016DFB and 0x0600E984-0x0600EF3B into C (`decomp/s3/1st_sgl7.c`; SF3PC requests 30, 32
+and 35; emu/slave_test.py, emu/slave_grid.py). The C is PLATFORM_PC-only. The Saturn builds keep the original's bytes,
+for three reasons: the handlers' register convention, the slave's timing (it decides when each frame's drawing ends),
+and SF3PC's 3D path, which watches this dispatcher in the images. The C is proven equal to the original in sh2emu,
+compiled for the SH-2 with PLATFORM_PC_TEST. All of it runs on the slave SH-2.
 - **The protocol.** The master queues commands at GBR+72 through the cache-through mirror (the queue starts at
   0x0602149C's address, 0x060EE228). A command is a word whose bits 2-6 pick one of 18 handlers in the table at
   0x06015854, an argument word, then the command's own words. The slave's start puts its stack at 0x06001E00 (SR 0xF0:

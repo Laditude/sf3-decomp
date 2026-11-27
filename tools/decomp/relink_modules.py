@@ -50,7 +50,7 @@ MARK_RE = re.compile(r'^\s*(ENTRY|MIDDLE|KEEP|KEEPR0|SAVEMAC|HELPER)\(\s*(0x[0-9
 REPORT_RE = re.compile(r'^([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+(\S+)(.*)$', re.M)
 POOL_RE = re.compile(r'^(pool|ckeep) ([0-9A-F]{8}) .*?ends the slot of ([0-9A-F]{8})', re.M)
 COMMENT_RE = re.compile(r'/\*.*?\*/|//[^\n]*', re.S)
-MARKER_CALL_RE = re.compile(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|HELPER|PACK_KEEP|LIB|LIBSYM|LIBTAIL|TAIL)\s*\([^)]*\)')
+MARKER_CALL_RE = re.compile(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|HELPER|LIB|LIBSYM|LIBTAIL|TAIL)\s*\([^)]*\)')
 NUM_RE = re.compile(r'(?<![\w.])0[xX]([0-9A-Fa-f]{6,8})(?![\w.])')
 # the scan's reading of the C (scan_c); a scan.json made under other rules is redone (scan_pins). 2 (16 Nov 2026): the
 # overlays' own addresses (OVERLAY_C), numbers read as data (DATA_RE, OFFSET_RE) and the inputs digest

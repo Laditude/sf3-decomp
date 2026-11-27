@@ -1337,35 +1337,35 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   stand. The pictures and the evidence are in `Work/reports/art_names_2026-11-27/`. `S1 0x0B` is a placeholder that no
   battle places, and its X8PC711 on the S1 disc is 6 bytes.
 
-## 27 Nov 2026, pc-item6: SGL's slave dispatcher and its handlers in C (SF3PC requests 30 and 32)
-- **One calling convention for the handlers, the original's table kept.** The C dispatcher (0x060157E4) calls entry
-  type / 4 of the original's table at 0x06015854 as `u32 *f(u32 arg, u32 *p)`. Every entry is a C function at its
-  original address. The object command does the same with the 128-mode table at 0x06016270: three C pieces each, with
-  the polygon's state in SglSlvPoly (the original's registers). Both tables stay where they are as KEEP data, which:
-  - keeps emu/lockstep.py --spread's 'slave' perturbation working (it patches entry 0x06015858);
-  - lets SF3PC's dispatch-by-address reach the pieces;
-  - makes the relink's scan pin the pieces, which then stay at their addresses or get a jump.
-- **The packed 1ST keeps all 49 functions original together** (the 46 slave functions and the three ramp-base
-  functions in the same block). The mark is `PACK_KEEP(addr)` in the C, which hybrid.py adds to its kept set as it
-  does HYBRID_KEEP. It is not build_modules.py's KEEP_ORIGINAL, because build_modules.py is in Work/port's stamp
-  closure (tools/cachestamp.py): a branch that edits it finds every port stale. hybrid.py is outside that closure. The original dispatcher passes the argument in r0 and the stream pointer in and out in r4; the
-  C passes them in r4 and r5 with the result in r0. A packed build that placed some of the small setters as C (their
-  slots hold a moved function's jump) would mix the two conventions. The relinked engine, which the images carry,
-  links them all as C. So the packed 1ST.BIN is unchanged, and only engine/1ST.BIN changes.
-- **Room.** The C is 5,470 bytes. The relink takes back 4,444 bytes of the original's slots. ORIG starts sit at the
-  pieces the original reaches through its jump tables (0x0600EC1C, 0x0600EE24, 0x0601624A), so slots cover the code.
-  What stays as islands: the tables (2,128 bytes); the clear sprite with the dead first copy of the fit code
-  (0x06015BAC-0x06015C8B, which the frame end's DMA reads); the end word's pool (0x0600EA90-0x0600EAC3); the hooked
-  template pointer 0x06015A70; the ramp words 0x06016D08 with the dead old table after them; and small dead bits.
+## 27 Nov 2026, pc-item6: SGL's slave dispatcher and its handlers in C (SF3PC requests 30, 32 and 35)
+- **PLATFORM_PC-only C; the Saturn keeps the original's bytes** (the brief's exception, as with 1st_rt.c). Three
+  reasons:
+  - **The register convention.** The handlers take the argument in r0 and the stream pointer in and out in r4, and
+    0x0600EAC4 returns through its caller's frame.
+  - **Timing.** The slave decides when each frame's drawing ends: emu/lockstep.py --spread perturbs exactly there.
+  - **SF3PC's 3D path** (request 35) watches the original dispatcher's loop in the images (0x060157FC / 0x0601580C,
+    with the original's registers), plus GBR+52, the type-4 handler, the backdrop record and the work area. A C
+    dispatcher would move the loop and change which registers hold the stream.
+  `decomp/s3/1st_sgl7.c` is under `#if defined(PLATFORM_PC) || defined(PLATFORM_PC_TEST)`. 1st_sgl4.c and 1st_sgl5.c,
+  their KEEP and ENTRY marks, and every tool are main's; the packed and relinked 1ST are byte for byte main's (the packed
+  1ST built locally: SHA-1 063d695e..., the baseline's). Nothing moves, so image_files.json needs no entries.
+- **The way first tried, and what it needed** (in case Saturn C is wanted later). The C was first linked into the
+  relinked engine (the ident step: only engine/1ST.BIN differed, so the relink placed it):
+  - The C calls the original's handler table 0x06015854 and mode table 0x06016270 (both kept) as `u32 *f(u32, u32 *)`.
+  - All 49 functions must stay original together in the packed build, because the original's and the C's registers
+    differ. build_modules.py's KEEP_ORIGINAL can't hold that list: build_modules.py is in Work/port's stamp closure
+    (tools/cachestamp.py), so a branch that edits it finds every port stale. A mark that hybrid.py reads would work.
+  - Room: the C is 5,470 bytes, and slots at every piece (0x0600EC1C, 0x0600EE24, 0x0601624A among them) take back
+    4,444 bytes.
 - **The block isn't all slave code.** Three master functions sit in it: 0x06016CE6 / 0x06016D00, which X006, X014,
   X044, X046, the effects and the scenes call, and 0x06016CF4, which they queue. Words of it are variables other code
   writes: 0x06016D08 (the ramp's base), 0x06015A70 (the screen command's template, which 1ST's s1st_hook_set swaps),
   0x0601621C and 0x0601583C. A scan of every disc file's words and of all the decomp C for numbers in the two ranges
   found these. A real queue (sgl_sc4 f1291, the ramp at 0xFE40) caught the ramp's base.
 - **Testing slave code with funcdiff** (emu/slave_test.py, emu/slave_grid.py):
-  - The C is linked at 0x02700000, in cartridge RAM that no build uses. 0x060E8000, which pcground_test --blob uses,
-    is the far end of the record buffer, and a heavy frame's master-built records reach it (x003k_s3_12_1 f220). The
-    C run's 1ST has its two tables pointed at the C.
+  - The C is compiled with -DPLATFORM_PC_TEST (the Saturn's paths) and linked at 0x02700000, in cartridge RAM that
+    no build uses. 0x060E8000, which pcground_test --blob uses, is the far end of the record buffer, and a heavy
+    frame's master-built records reach it (x003k_s3_12_1 f220). The C run's 1ST has its two tables pointed at the C.
   - Handlers are called through trampolines: the original's registers for the original, C's for the C, with GBR set.
   - **The runs use the slave's stack** (0x06001E00, through funcdiff's MASTER_STACK). The order piece 0x06016A84 tests
     bit 18 of a stack address; on the master's stack (0x060FFxxx) that bit is set and the original takes the other
