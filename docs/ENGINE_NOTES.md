@@ -6796,6 +6796,11 @@ while it doesn't equal one.
   Syntesis, Uryudo and Garosh 36 or Jade 37 by flag 0x412), 68 (X1BTL228: David 29 to the reserve, the second front). No S3
   battle changes the force at its start. The study's search by stub name missed S1 102, 106, 128 and S2 214, 218, 220
   (their C calls a shared library function by address).
+- **The second read of a file right after the first stalls** (the trap of "1ST's load job counts a read done" above): X002
+  reads `_BPREP.BIN`'s first 12 KB and the overlay then read its picture from the same file at once; in S2 and S3 battles the
+  picture's record stayed at state 1 (slot: 38 sectors left) and 1ST showed "CD READ ERROR!" after 300 frames, S1 passed by
+  timing (step 1, with the same two reads, passed everywhere by timing). Waiting until the slot's GFS handle is idle (+4 0)
+  first, as `mon_file_idle`, fixes it (bprep.c `file_idle`; the S2 and S3 runs then pass).
 - **1ST's relinked map keeps 90 pins through a jump at their address** ("jump at ADDR" lines, among them `s1st_sound`
   0x060128E8 and `s1st_task_remove` 0x06010D14), besides the 144 in place: another file calling 1ST by address can rely on
   both.
