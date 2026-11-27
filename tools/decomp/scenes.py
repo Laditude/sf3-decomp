@@ -1218,6 +1218,13 @@ def main():
         PACK = True
     names = [x if x.endswith('.BIN') else x + '.BIN' for x in a.args]
     if a.cmd == 'scan': scan()
+    elif a.cmd == 'build' and os.environ.get('SF3_DATA_ONLY') == '1':      # (dataonly.py: the originals stand for the builds)
+        os.makedirs(OUT, exist_ok=True)
+        orig = originals(DISC)
+        for n in (names or sorted(orig)):
+            if n not in orig: sys.exit(f'{n}: no such scene file on {DISC}')
+            open(os.path.join(OUT, n), 'wb').write(orig[n])
+        print(f'{len(names or orig)} files built, 0 functions in C, 0 moved within their file, 0 kept original (data-only stand-ins: the originals)')
     elif a.cmd == 'build': build(names, parallel=True)
     elif a.cmd == 'links': sys.exit(1 if links(names) else 0)
     elif a.cmd == 'cover': cover(names)

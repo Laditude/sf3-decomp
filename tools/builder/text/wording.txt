@@ -1358,6 +1358,7 @@ msg.build.building_the_sound_driver_with_count_one	Building the sound driver wit
 msg.build.change_count	{count} changes
 msg.build.change_count_one	{count} change
 msg.build.compiled_when	compiled {when}
+msg.build.data_only.on	Data-only build: the code is not compiled (stand-ins stand for it); the image is not for a Saturn or an emulator.
 msg.build.disc_scene_files	{count} {disc} scene files
 msg.build.disc_scene_files_one	{count} {disc} scene file
 msg.build.done_in_seconds_seconds_name_cue	Done in {seconds} seconds: {name}.cue

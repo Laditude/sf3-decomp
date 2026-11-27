@@ -3,7 +3,7 @@
 
     python -I tools/builder/build.py fitcheck [S1 S2 ALL PD] [--off] [--ident] [--enable ITEM]   the engine's room check, no image (tools/decomp/fitcheck.py)
     python -I tools/builder/build.py TEMPLATE [--disc SLOT=IMAGE ...] [--out FOLDER] [--enable ID ...] [--disable ID ...]
-                                     [--replace] [--force]
+                                     [--replace] [--force] [--data-only --layout FILE.json[.gz]] [--record-layout FILE.json[.gz]]
 
 TEMPLATE: a template id (definitive-s1, definitive-s2, base ...). The discs are the player's linked ones (the Discs tab's
 settings, else the defaults) unless --disc gives a slot's image (S1, S2, S3, PD; a .cue). --out: the folder for the image
@@ -11,6 +11,12 @@ settings, else the defaults) unless --disc gives a slot's image (S1, S2, S3, PD;
 --force (for development): build although the plan lists problems (a planned template, planned items, an item's missing
 requirement): they are printed and passed over; what the recipe itself needs before it can start (its 'ready' check:
 the project's files, the discs it reads) still stops it. Exit code 0 when the image was written.
+
+--data-only (27 Nov 2026, SF3PC request 37; recipe definitive, the all-in-one): no code is compiled and no SH-2 toolchain is needed;
+the image's code files are stand-ins (not for a Saturn or an emulator) and everything else is what a normal build writes. It needs
+a layout record (--layout, tools/decomp/dataonly.py): the link maps of a normal build with the same switches, made by
+--record-layout on that build. It writes NAME.dataonly.json beside the image: which files are code stand-ins, the ids, every data
+file's size and SHA-1 (tools/builder/dataonly_manifest.py).
 """
 import os, sys, time, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,6 +39,9 @@ def main():
     ap.add_argument('--setting', action='append', default=[], metavar='ITEM.SETTING=VALUE', help='a setting of an item (22 Nov 2026; e.g. battle-numbering.step=1)')
     ap.add_argument('--replace', action='store_true', help='write over an image of the same name')
     ap.add_argument('--force', action='store_true', help='build although the plan lists problems (development)')
+    ap.add_argument('--data-only', action='store_true', help='no compile, stand-ins for the code (needs --layout; recipe definitive)')
+    ap.add_argument('--layout', help='the layout record a data-only build lays the stand-ins out by (dataonly.py)')
+    ap.add_argument('--record-layout', help='after a normal build: write its layout record here (for later --data-only builds)')
     a = ap.parse_args()
     s = app_paths.load_settings()
     s['discs'] = dict(s.get('discs') or {})
@@ -66,6 +75,10 @@ def main():
     if plan.get('output_exists') and not a.replace: sys.exit(f'{plan["output_prefix"]}.cue exists (--replace)')
     ctx = {'discs': server.disc_report(s), 'output_dir': plan['output_dir'], 'prefix': plan['output_prefix'],
            'catalog': server.get_catalog()}
+    if a.data_only:
+        if plan.get('recipe') != 'definitive': sys.exit('--data-only: only the all-in-one Definitive (recipe definitive) so far')
+        if not a.layout or not os.path.isfile(a.layout): sys.exit('--data-only needs --layout FILE (a layout record: --record-layout of a normal build)')
+        ctx['data_only'] = {'layout': os.path.abspath(a.layout)}
     runner = Runner()
     job = runner.start(wording.t('msg.server.building_output_name', output_name=plan['output_name']), lambda job: r['run'](job, plan, ctx))
     n = 0
@@ -77,6 +90,14 @@ def main():
         if snap['status'] != 'running' and not snap['lines']: break
         time.sleep(0.5)
     print(f'{snap["status"]} after {snap["elapsed"]} s: {job.result or ""}')
+    if a.record_layout and snap['status'] == 'done' and not a.data_only:
+        import json
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'decomp'))
+        import dataonly
+        rec = json.load(open(plan['output_prefix'] + '.sf3sync.json', encoding='utf-8'))
+        banks = os.path.join(os.path.dirname(plan['output_prefix']), rec['build']['banks_rel'])
+        dataonly.capture(banks, os.path.abspath(a.record_layout), rec['switches'], rec['build'].get('decomp_sha1'))
+        print(f'layout record: {a.record_layout}')
     return 0 if snap['status'] == 'done' else 1
 
 

@@ -168,6 +168,7 @@ def pinned_1st(mods):
 
 
 def overlay(out, mods=None):
+    if os.environ.get('SF3_DATA_ONLY') == '1': sys.exit('data-only: the battle preparation screen (OPT_BATTLE_PREP) has no stand-in yet')
     """the overlay's bytes (its code area, to BPREP_TABLE_OFS) and its report line"""
     calls = sorted({int(a, 16) for a in re.findall(r'FN1ST\((0x[0-9A-Fa-f]+)\)', open(SRC, encoding='utf-8').read())})
     pins = pinned_1st(mods) if mods else None

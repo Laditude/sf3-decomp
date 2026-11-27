@@ -24,7 +24,8 @@ ROOT = os.path.join(HERE, '..', '..')
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'sh2'))
 from disasm import Module, decode
 
-TC = r'P:\Projects\Modding - SF3 Project\Toolchain\sh-gcc-14.2.0\sh2eb-elf\bin'
+TC = os.environ.get('SF3_SH2_TOOLCHAIN') or r'P:\Projects\Modding - SF3 Project\Toolchain\sh-gcc-14.2.0\sh2eb-elf\bin'
+# (SF3_SH2_TOOLCHAIN, 27 Nov 2026: another folder of the sh2eb-elf-* programs; a data-only build, dataonly.py, is tested with one that does not exist)
 CFLAGS = ['-Os', '-m2', '-mb', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fomit-frame-pointer', '-fno-pic',
           '-fno-tree-loop-distribute-patterns', '-fno-ipa-icf', '-Wall', '-Wno-unused-function', '-fno-strict-aliasing', '-fwrapv',
           '-mtas']   # -mtas (10 Nov 2026): __atomic_test_and_set as tas.b (SGL's CPU locks); no other code changes
@@ -501,6 +502,13 @@ def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms
     pack_keep: a function --pack finds no place for stays the original's code instead of failing the build (KEPT).
     The result (OUT, OUT.ovl, the report, what it prints) is kept by what it is made from (tools/decomp/buildcache.py): the
     same inputs write the same files without compiling"""
+    if os.environ.get('SF3_DATA_ONLY') == '1':             # (the data-only build, dataonly.py: no compiler; the original's bytes)
+        shutil.copyfile(original, out)                     # (dataonly.py stand_in_hybrid: this file stays self-contained)
+        if os.path.exists(out + '.ovl'): os.remove(out + '.ovl')
+        line = 'data-only stand-in: the original, 0 bytes of the slots free (the largest part 0)'
+        if report: open(report, 'w', encoding='utf-8', newline=chr(10)).write(line + chr(10))
+        print(line)
+        return
     bc = _bc()
     key = _cache_key(bc, original, base, c_file, ovl_base, opts, syms, includes, pack, pack_keep, report) if bc else None
     if key:

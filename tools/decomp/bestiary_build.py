@@ -69,9 +69,27 @@ def internal_addresses(mods):
     return out
 
 
+def record_text(out, name):
+    """(data-only) the layout record's text of OUT/NAME (dataonly.py: SF3_LAYOUT; OUT relative to BANKS_DIR)"""
+    import json, gzip
+    p = os.environ.get('SF3_LAYOUT')
+    rel = os.path.relpath(os.path.abspath(out), os.path.abspath(os.environ['BANKS_DIR'])).replace(os.sep, '/') + '/' + name
+    with (gzip.open if p.endswith('.gz') else open)(p, 'rt', encoding='utf-8') as f: rec = json.load(f)
+    if rel not in rec['files']: sys.exit(f'data-only: the layout record has no {rel}')
+    return rec['files'][rel]
+
+
 def build(block, out, mods=None):
     os.makedirs(out, exist_ok=True)
     places = internal_addresses(mods) if mods else {}
+    if os.environ.get('SF3_DATA_ONLY') == '1':             # (dataonly.py) no compile: zeros for the code, the block at the recorded place
+        nm = record_text(out, 'bestiary.map')
+        syms = {p[2]: int(p[0], 16) for p in (ln.split() for ln in nm.splitlines()) if len(p) == 3}
+        data = bytearray(syms['_bst_file_end'] - BASE)
+        blk = open(block, 'rb').read()
+        data[syms['_bst_block'] - BASE:syms['_bst_block'] - BASE + len(blk)] = blk
+        open(os.path.join(out, 'bestiary.map'), 'w', encoding='utf-8', newline=chr(10)).write(nm)
+        return _finish(out, bytes(data), syms, {}, places)
     tmp = os.path.join(WORK, 'tmp')
     os.makedirs(tmp, exist_ok=True)
     work = tempfile.mkdtemp(prefix='bestiary_', dir=tmp)
@@ -114,6 +132,10 @@ def build(block, out, mods=None):
         data = open(binf, 'rb').read()
     finally:
         shutil.rmtree(work, ignore_errors=True)
+    return _finish(out, data, syms, sizes, places)
+
+
+def _finish(out, data, syms, sizes, places):
     if syms.get('_bst_entry') != BASE: sys.exit('the entry is not at the overlay\'s start')
     if len(data) != syms['_bst_file_end'] - BASE: sys.exit('the file is not the sections laid out')
     if len(data) > FILE_BYTES:
