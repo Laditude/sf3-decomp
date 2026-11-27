@@ -477,3 +477,22 @@ Lookover Wall ... the S1 B23 transition would start from Synbios entering the gr
 had already put it at Lookover Tower's exit 3 into the Great Wall, and S1 comes back (switch 35) at 28.1, battle B23's
 start, whose pre-battle cutscene (X1BTL123 `f_0605E680`, while flag 0x547 is clear) opens with Masqurin's 0x850 "So this
 is the famous Great Wall..." (C 0x985). The moves stay; the table's anchor records the decision.
+
+Proof (27 Nov 2026, sync_run on the branch's all-in-one, the nightly's SYNC_EVENTS with S1 134's exit 3):
+- **Switch 15 by the game, all 14 checks ok** (run1, image of 3569832c, rebased as f1fc0a52; frame 289,601): the leaving scene's next line
+  0x998 (Syntesis's 0x997 the last said), the campaign's mark untouched (0: an out half alone), S2's slot with flag 0x809
+  set. S2 83.1's first line 0x990 (Syntesis's 0x8F1) 1,739 frames after switch 14; the cut 3,341 frames after it; S1's
+  scene 70 from its first line 0x966 (Masqurin's 0x831) 407 frames after switch 15.
+- **S2's battle B5 never ends on the all-in-one**: any end (every enemy or the leader at 0 HP) restarts it (round 0, the
+  set-up again, the game state's scene still 11), so the run stopped at switch 16 (no switch for 150,000 frames). Phase 1
+  got through it only when the guide's move coincided with a forced win. `sync_run --battle-exit 2:11:83.2` (SYNTHETIC
+  like a forced win; the nightly's SYNC_BATTLE_EXIT) sets the victory's scene with each forced win: run2 (from run1's
+  switch-16 state) then made switches 17-24 with every check ok (17 and 18 by the game).
+- **The first entry-2 version failed its cut-in** (run2, switch 18): the skip set at `x002_cutscene_begin` was cleared by
+  `x022_cutscene_start`'s X002 export 68 (`x022_begin`), so 0x9C1 showed after 156 frames. Fixed (the skip after
+  `x022_cutscene_start`); the proof run of the fix is run3 (see the report `Work/runs/agents/2026-11-27_sync3a.md`).
+- **Switch 35's return to S1 at 28.1 opens with Masqurin's line**: on phase 1's image (img_b, run_b3's state after its
+  switch 31, the same move; X1BTL123 unchanged since) the first message set is 0x985, 753 frames on, and the window reads
+  "So this is the famous Great Wall..." (`Work/tmp/sync3a/scratch/b23_first.png`). Switch 33 was not reached in play this
+  time (run2 stopped at switch 25: the guide's moves from S2 110.2 to 113 were not taken); run_b3 made it on the move
+  134 -> 28 (a forced move) with every check ok.
