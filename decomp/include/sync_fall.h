@@ -1,4 +1,4 @@
-/* The Synchronology's waterfall retry (28 Nov 2026, sync5; docs/SYNC_BATTLES.md "Phase 3", "The waterfall's retry"). The user,
+/* The Synchronology's waterfall retry (27 Nov 2026, sync5; docs/SYNC_BATTLES.md "Phase 3", "The waterfall's retry"). The user,
  * round 45, "A resumed waterfall battle that is lost": "b)", "The whole waterfall again from the first cut (both battles
  * and their switches)". The losing battle's defeat hook (X007 runs slot 10 at a result 2: S1 X1BTL115's for battle B15, S2
  * X1BTL210's for B10) calls sync_fall_retry when its battle had come back from its record (a switch of the group done that

@@ -1829,7 +1829,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
              * take the field set's places, which the battle set is read over next), unless Start is held (BP6); the
              * builder names the file (BPREP_FILE). Its first part is the overlay, called with the active bank. BP22's
              * pick list is cleared at every battle's load first: only this battle's screen may leave one for X012.
-             * (OPT_SPLIT_BATTLE, 28 Nov 2026, O156) not before a held battle's continuation either: its flag 0x109 is
+             * (OPT_SPLIT_BATTLE, 27 Nov 2026, O156) not before a held battle's continuation either: its flag 0x109 is
              * clear here (the cut leaves it clear), but X039's record of this battle (x039_split_begin: the battle id is
              * in the game state already; it clears 0x109, clear already) makes it no fresh battle */
             if (OPT(BATTLE_PREP) && BPREP_FILE) *(u16 *)BPREP_PICKS = 0;

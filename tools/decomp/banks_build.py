@@ -2814,7 +2814,7 @@ def sync_blocks(bank):
     after (the switch before it + 1)) and the shared story flags (u16 ids): (transitions, count, shared, count)"""
     j = sync_table()
     tr = b''
-    # (28 Nov 2026) the retry switches after the chain's (out of it: done bit seq, armed by the bit after - 1 a scene sets)
+    # (27 Nov 2026) the retry switches after the chain's (out of it: done bit seq, armed by the bit after - 1 a scene sets)
     for s in j['switches'] + j.get('retry', []):
         if s['bank_out'] != bank: continue
         new = s['target'] == 'new game'

@@ -12,7 +12,7 @@
 #define SYNC_CUT_S1_BRIDGE         25   /* switch 26: S1 20 -> 255, into S2 */
 #define SYNC_CUT_S1_CHAPTER        27   /* switch 28: S1 97 -> 255, into S2 */
 #define SYNC_CUT_S2_PARTD          28   /* switch 29: S2 102 -> 255, into S1 */
-/* (28 Nov 2026) the waterfall's retry (sync_fall.h): a resumed battle lost plays its switches FIRST..LAST again */
+/* (27 Nov 2026) the waterfall's retry (sync_fall.h): a resumed battle lost plays its switches FIRST..LAST again */
 #define SYNC_FALL_FIRST        23   /* switch 24: the waterfall's first cut */
 #define SYNC_FALL_LAST         29   /* switch 30: its last switch */
 #define SYNC_FALL_RETRY        53   /* the retry switch: S2 16 -> 93, into S1 */

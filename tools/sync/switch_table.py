@@ -99,11 +99,11 @@ ANCHORS = [
                                          'cutscene unseen (Medion\'s arrival 0x874-0x881 from S1\'s side, dropped: the user '
                                          '18 Nov "Option A"), the record armed: X007 ends the battle (61) and keeps it',
                   into='none: S2 resumes at 102.1 (part A) as phase 1'),
-         phase2='built (28 Nov 2026): S2\'s scene 102 part B from the soldier\'s 0x8E3 to Grantack\'s 0x8E5, the trap\'s '
+         phase2='built (27 Nov 2026): S2\'s scene 102 part B from the soldier\'s 0x8E3 to Grantack\'s 0x8E5, the trap\'s '
                 'dialogue 0x8E6-0x8FB unseen (its placings made, its music left out), shown again from the camera\'s lead-in '
                 'before 0x8FC to 0x90C; the chapter ends in the user\'s order with one heal for both forces and one save as '
                 'Medion (switches 28-30)',
-         phase3='built (27 Nov 2026): switches 24-27 are the waterfall\'s split battles; (28 Nov 2026) a resumed one lost '
+         phase3='built (27 Nov 2026): switches 24-27 are the waterfall\'s split battles; (27 Nov 2026) a resumed one lost '
                 'plays the whole waterfall again from this switch (the retry below)'),
     dict(key='Campbell: We can\'t allow that sect', out='S2', move=(113, 114), line=0x980,
          why='scene 113 (Elven Forest Skywalk, after battle B12) ends after Campbell\'s line: Barrand Marshland (114.0)'),
@@ -226,7 +226,7 @@ REPLAN_ANCHORS = [
 CUTS = ('S1_MEETING', 'S2_GENERALS', 'S2_SWITCHPOINT', 'S2_POSTBATTLE', 'S1_FLANKED', 'S2_PARTC', 'S1_BRIDGE', 'S1_CHAPTER',
         'S2_PARTD')
 CUTS_H = os.path.join(ROOT, 'decomp', 'include', 'sync_cuts.h')
-# (28 Nov 2026, sync5) the waterfall's retry (the user, round 45 "b)": a resumed waterfall battle lost plays "The whole
+# (27 Nov 2026, sync5) the waterfall's retry (the user, round 45 "b)": a resumed waterfall battle lost plays "The whole
 # waterfall again from the first cut (both battles and their switches)"): the switches from FALL_FIRST's (S1's cut at
 # "flanked") to FALL_LAST's (S1 after its chapter end) are its group. The losing battle's defeat hook (X1BTL115 slot 10, X1BTL210
 # slot 10: decomp/include/sync_fall.h) clears their done bits, the records and the arming byte, sets S2's resume point back
@@ -318,10 +318,10 @@ EXTRA = {
                  'then the battle), won: its exit 1 to scene 103 (step 12); S2 resumes at 103, the meeting at the bridge, '
                  'which the Synchronology drops (X1TURI21: its two force changes made unseen, Zero leaves Medion\'s force and '
                  'the party size 12, then its exit 1 to 102.1, part D; the user, round 45 "a)")',
-             phase2='built (28 Nov 2026): S2 scene 103 dropped, its force changes kept (the user, round 45: "a) ... The '
+             phase2='built (27 Nov 2026): S2 scene 103 dropped, its force changes kept (the user, round 45: "a) ... The '
                     'Zero/Eldar patch is just going to be a way of swapping them so that Eldar takes Zero\'s role in the story '
                     'while Zero stays with Synbios.")'),
-        # (28 Nov 2026, sync5) the chapter ends in the user's order (20 Nov: "Once Synbios' scene blacks out, then Medion's
+        # (27 Nov 2026, sync5) the chapter ends in the user's order (20 Nov: "Once Synbios' scene blacks out, then Medion's
         # post-battle scene plays, then Synbios chapter end plays, then Medion's, the heal affects both, the save appears
         # from Medion's perspective only, then we continue with Medion to Stump"): each scenario's chapter end plays in its
         # own bank (its text, card and jingle), so S1's comes back once for it (switches 28-30, one switch before)
@@ -336,7 +336,7 @@ EXTRA = {
                       into='S1 97.1 again after switch 29: the chapter end alone (both cutscenes passed over), S1\'s force '
                            'healed as flag 0x119 would heal it, no save offer (the user: "the save appears from Medion\'s '
                            'perspective only"), then its exit 1 to Aspia HQ (switch 30)'),
-             phase2='built (28 Nov 2026): scene 97 cut before S1\'s chapter end, which plays after S2\'s part D'),
+             phase2='built (27 Nov 2026): scene 97 cut before S1\'s chapter end, which plays after S2\'s part D'),
         dict(key='(the waterfall: S2 after part D)', out='S2', move=(102, HOLD_KEY), line=0x93D, hold=(102, 1),
              unchecked='a held scene\'s cut: the move only names the switch',
              why='S2 at 103.1: scene 103 passed over (its force changes made), then scene 102 part D (X1EV210 f_0605F7C8: '
@@ -588,9 +588,9 @@ def build(rows, replan=None):
             entered.add(nxt)
         live = nxt
     by_key = {s['key']: s for s in out}
-    for s in out:                                        # (28 Nov 2026) an earlier arming: the named switch's own `after`
+    for s in out:                                        # (27 Nov 2026) an earlier arming: the named switch's own `after`
         if s.get('after_as') and s['after_as'] not in by_key: sys.exit(f'switch_table: {s["key"]}: no switch {s["after_as"]}')
-    # (28 Nov 2026) the waterfall's retry switch: after the table's switches, out of the chain (the JSON's `retry`)
+    # (27 Nov 2026) the waterfall's retry switch: after the table's switches, out of the chain (the JSON's `retry`)
     entry, ev = check(RETRY, blocks)
     first, last = by_key[FALL_FIRST]['seq'], by_key[FALL_LAST]['seq']
     n = len(out)
@@ -639,8 +639,8 @@ def write_json(t, path):
                              'joins from then on joins at; data, nothing reads it yet); hold (phase 3, 27 Nov 2026): the leaving bank '
                              'resumes there, not at the move\'s target (banks.h BANK_TR_HOLD: a split battle comes back '
                              'from its record, a cut scene to its other half; the move\'s target 255 only names the switch); '
-                             'armed_with (28 Nov 2026): the switch whose `after` this one takes, armed that early (a battle '
-                             'won before its cut falls back on it); retry (28 Nov 2026): switches out of the chain, done bit '
+                             'armed_with (27 Nov 2026): the switch whose `after` this one takes, armed that early (a battle '
+                             'won before its cut falls back on it); retry (27 Nov 2026): switches out of the chain, done bit '
                              'seq, armed only by the bit after - 1 that a scene sets (the waterfall\'s: S2\'s battle B10 lost '
                              'after it was resumed; group: the first and last switch its defeat hook plays again, '
                              'decomp/include/sync_fall.h)',
@@ -701,7 +701,7 @@ def write_md(t, path):
         if s.get('q'): L.append(f'- Question: {s["q"]}.')
         L.append('')
     r = t['retry']
-    L += ['## The waterfall\'s retry (28 Nov 2026)', '',
+    L += ['## The waterfall\'s retry (27 Nov 2026)', '',
           f'- A battle of the waterfall lost after its record was applied: switches {r["first"] + 1}-{r["last"] + 1} are played '
           'again from the first (their done bits, the records and the arming byte cleared, S2 back at '
           f'{r["hold"][0]}.{r["hold"][1]} with scene 102\'s part A-C flags cleared, the waiting force healed; '
@@ -742,10 +742,10 @@ def write_cuts(t, path):
         s = by.get(n)
         L.append(f'#define SYNC_CUT_{n:<16} {s["seq"] if s else 255:3d}' +
                  (f'   /* switch {s["seq"] + 1}: {s["out"]} {s["frm"]} -> {s["to"]}, into {s["into"]} */' if s else '   /* not in the table */'))
-    # (28 Nov 2026) the waterfall's retry (decomp/include/sync_fall.h): its group of switches, the retry switch's done bit and
+    # (27 Nov 2026) the waterfall's retry (decomp/include/sync_fall.h): its group of switches, the retry switch's done bit and
     # the bit that arms it (its after - 1, set by no switch), S2's resume point at the group's first entry into S2
     r = t['retry']
-    L += ['/* (28 Nov 2026) the waterfall\'s retry (sync_fall.h): a resumed battle lost plays its switches FIRST..LAST again */',
+    L += ['/* (27 Nov 2026) the waterfall\'s retry (sync_fall.h): a resumed battle lost plays its switches FIRST..LAST again */',
           f'#define SYNC_FALL_FIRST       {r["first"]:3d}   /* switch {r["first"] + 1}: the waterfall\'s first cut */',
           f'#define SYNC_FALL_LAST        {r["last"]:3d}   /* switch {r["last"] + 1}: its last switch */',
           f'#define SYNC_FALL_RETRY       {r["seq"]:3d}   /* the retry switch: {r["out"]} {r["frm"]} -> {r["to"]}, into {r["into"]} */',
