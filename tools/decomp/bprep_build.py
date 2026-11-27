@@ -23,7 +23,7 @@ it).
 The Premium Disc Standalone (the user, round 45, BPS3 "B"): "the picture of Unoma in gabriel's room that's used as the
 standard reserves screen background": the PD disc's HAJUNOMA.SPR (file 0xB4: 320 x 232 15-bit pixels, the picture the PD's
 hub shows behind its member selection), its 224 shown rows (the file's last 8 are noise) with 8 black rows above and below (320 x 240), the same 256 colours; the table names it
-for bank 3 only. From the player's PD disc (--disc PD=IMAGE, SF3_DISCS, else the project's original); none without one.
+for bank 3 and 0 (the PD Standalone's active-bank byte reads 0). From the player's PD disc (--disc PD=IMAGE, SF3_DISCS, else the project's original); none without one.
 
 --disc S1=IMAGE: the player's S1 disc (.cue or its track); default the builder's linked discs (SF3_DISCS, as
 banks_build passes them), else the project's S1 original (x5lib). --modules MODS: the image's relinked engine (its
@@ -317,7 +317,9 @@ def table(pics, scenario, yn=(0, 0)):
         offs.append((at, len(p)))
         at += (len(p) + SECTOR - 1) // SECTOR * SECTOR
     none = H['BPREP_NONE']
-    bank = [none] * 3 + [0 if n else none] if scenario == 'PD' else [0 if n else none] * 3 + [none]
+    # (the PD Standalone's active bank byte, banks.h BANK_ACTIVE, reads 0 as it boots into bank 3: the table names the picture
+    # for both; there is no other bank on that disc)
+    bank = [0 if n else none, none, none, 0 if n else none] if scenario == 'PD' else [0 if n else none] * 3 + [none]
     t = struct.pack('>IHBB4BI', H['BPREP_MAGIC'], H['BPREP_VERSION'], n, 0, *bank, 0)
     for k in range(H['BPREP_PICS_MAX']):
         t += struct.pack('>II', *(offs[k] if k < n else (0, 0)))
