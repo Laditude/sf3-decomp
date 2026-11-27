@@ -3952,6 +3952,13 @@ out:
 /* OPT_RESERVES_ALWAYS in the PD's battles (BANK_PD_COMBAT; round 45, RA6 "1A": only the leader's fall loses): the leader is
  * game state +0x100 (x012_battle_deploy: the highest id deployed); the key characters 0, 20, 31 and 7 no longer lose it */
 #define PD_LEADER       (OPT(RESERVES_ALWAYS) && BANK_PD_COMBAT)
+/* (28 Nov 2026) the code is also under #if: with PD_LEADER a constant 0 GCC dropped the branches but compiled
+ * x007_battle 16 bytes shorter (the if / else restructured), so the switch-off build was not byte-identical */
+#if OPT_RESERVES_ALWAYS || defined(PLATFORM_PC)
+#define X007_PD_LEADER_CODE 1
+#else
+#define X007_PD_LEADER_CODE 0
+#endif
 
 /* (26 Nov 2026, the user, round 37) OPT_CONTROL_DOMARIC, _GUARDS, _ROGAN, _MELINDA and OPT_GUEST_CHAR_* (options.h): 1 when
  * unit u (record q) is a guest the build gives to the player. Monster units by side (+0x97) and legacy monster id (+0x78,
@@ -4052,7 +4059,11 @@ loop:
     }
     res = 2;
     if (*(s16 *)(x002_record_stub(GS[0x100]) + 0x82) <= 0) goto done;
+#if X007_PD_LEADER_CODE
     if (!PD_LEADER && *(s16 *)(KEY_RECORD(31) + 0x82) <= 0) goto done;
+#else
+    if (*(s16 *)(KEY_RECORD(31) + 0x82) <= 0) goto done;
+#endif
     for (n = 0, id = 0x80; id <= 0xBB; id++) {
         q = x002_record_stub(id);
         if (*(s16 *)(q + 0x82) <= 0) continue;
@@ -4267,6 +4278,7 @@ after:
     res = CALLF(SCENE_HOOK(8), s32, (s32))(u);
     if (res) goto done;
     k = 0;
+#if X007_PD_LEADER_CODE
     if (PD_LEADER) {
         /* the leader's fall (its own voice line when it is 0, 20, 31 or 7; k 1: the sad jingle) */
         id = GS[0x100];
@@ -4278,6 +4290,7 @@ after:
             if (id == 7) k = 0x48A;
         }
     } else {
+#endif
     if (*(s16 *)(KEY_RECORD(0) + 0x82) <= 0) k = 107;
     if (*(s16 *)(KEY_RECORD(20) + 0x82) <= 0) k = 0xC39;
     if (*(s16 *)(KEY_RECORD(31) + 0x82) <= 0) k = 0x1BC1;
@@ -4287,13 +4300,18 @@ after:
             k = 0x1C98;
         if (x002_flag_stub(0xFC0) && !x002_flag_stub(0xCF1)) k = 0x2FD6;
     }
+#if X007_PD_LEADER_CODE
     }
+#endif
     if (k) {
+#if X007_PD_LEADER_CODE
         if (PD_LEADER && k == 1)
             s1st_sound(0x103);          /* (round 47, RA6 follow-up 2 "B)": a leader that is none of the four key characters has fallen: the sad
                                            jingle of a rejected monster recruit, sound 0x103 (the recruit routine's "{name} is released", ENGINE_NOTES
                                            "Monster recruits"; x022_join_force's flag 0x80 jingle too)) */
-        else if (GS[0xFA]) {
+        else
+#endif
+        if (GS[0xFA]) {
             s1st_sound(0xF0);
             x039_voice(0x1BF, k);
             x039_export2();
@@ -4333,10 +4351,12 @@ done:
         if (*(s16 *)(q + 0x82) <= 0) *(s16 *)(q + 0x82) = 1;
         q = x002_record_stub(31);
         if (*(s16 *)(q + 0x82) <= 0) *(s16 *)(q + 0x82) = 1;
+#if X007_PD_LEADER_CODE
         if (PD_LEADER) {                                /* (RA6) the leader, key character or not, stands at 1 HP */
-            q = x002_record_stub(id);
+            q = x002_record_stub(GS[0x100]);            /* (not id: done: is reached from paths where id is the loop's) */
             if (*(s16 *)(q + 0x82) <= 0) *(s16 *)(q + 0x82) = 1;
         }
+#endif
         x002_flag_clear_stub(0x10B);
         *(s32 *)(GS + 12) /= 2;
     }
