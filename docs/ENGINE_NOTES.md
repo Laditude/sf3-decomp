@@ -6764,6 +6764,45 @@ while it doesn't equal one.
 - **The overlay's 1ST calls** (frame wait 0x060111C0, part read 0x06012510, fade wait 0x06014090, fades 0x0601423C and
   0x06014260) are pinned in the relinked 1ST (the all-in-one's map): another file names each by address.
 
+## X003's text at a battle's load, the button masks, faded faces, the force nibbles (code + saves, 27 Nov 2026; battle preparation step 2)
+
+- **X003's tasks are off at a battle's load.** `x002_main` calls `s1st_callbacks_reset` (1ST 0x06010BA8: all 20 jobs at
+  0x06024340 cleared) at every scene's start, so at the battle preparation hook X003's typing task (0x060379D8, level 0x100,
+  which draws the windows) and shade task (0x06039F7C, level 0, the line window spans) are not running. X003 export 0
+  (`x003_init` 0x06036A70) sets the text system up again: its windows, element pool and text area (texture slots 0x275, 32
+  KB, and 0x274, after freeing every kind-64 texture) and the two tasks (`s1st_task_add`). X007's `x007_map_reset` clears the
+  jobs and calls export 0 again for the battle, so a screen there only has to take its two tasks out as it leaves (the
+  overlay finds them as the jobs export 0 added, so the relinked X003's addresses don't matter). The font is the loaded
+  scene bank's (*0x00200000): the battle's X5 bank is in by then (x002_scene_files(3)).
+- **The pad masks in the game state** (the user's S1 and S2 saves, both scenarios alike): +0x104 confirm 0x0600 (Saturn A or
+  C), +0x106 cancel 0x0100 (B), +0x108 the menu button 0x0400 (A), +0x10A 0x0040, +0x10C 0x0020, +0x10E 0x0010 (the
+  description key), +0x110 0x0800 (Start, the options). So "C" in a design is the confirm buttons that are not the menu
+  button (+0x104 & ~+0x108), "A" the menu button.
+- **Faded faces.** X026's faces are 8-bit sprites (CMDPMOD 0xE0) with the colour word 0x2100: priority bit 13 and palette 1
+  (CRAM 0x25F00200, the FACE32 file's colours, +0x400 in the file). VDP1's colour calculation (half-luminance, gouraud)
+  does nothing for palette sprites, so a faded face is the same texture with the colour word 0x2200 and palette 2 (CRAM
+  0x25F00400) holding the file's colours at half brightness (each channel halved, bit 15 kept), as X003 export 37 dims its
+  window palette. The sprite type's colour field holds 10 bits (type 4), so palette 2 is reachable.
+- **The force nibbles' halves**: `x002_nibble` (0x0602A630) takes the high half of flag byte 0x06030FA0 + id / 2 for an odd
+  id and the low half for an even one. `Work/tmp/battleprep/force.py` (the study's) read them the other way round, so its
+  dumps show every character as its neighbour (id 0 as 1 and so on): the study's "Synbios, Masqurin, Grace, Hayward and
+  Hagane in the reserve before S1's battle 23" is Dantares, Masqurin, Grace, Obright and Frank (SFORCE31_30 / _31), and no
+  scene changed it (the two saves are equal): the player's own HQ choice, not the story's
+  (`Work/tmp/bprep2/out/bp2_list.md`).
+- **Battle start hooks that change the force after a preparation screen** (code reading, `bp2_list.md`): S1 battle 28 (X1BTL128,
+  Fynnding 19 to the second front), S1 battle 25 (X1BTL125: Dantares, Masqurin and Grace made active, the party fitted to
+  11), S2 battles 47 / 51 (Zero 27 / David 29 made active), 54-58 (Donhort 32, an AI ally, after the deployment), 61
+  (X1BTL221: the ten members the scene before moved to force 3 brought back and five forced), 63 (Medion, Campbell,
+  Syntesis, Uryudo and Garosh 36 or Jade 37 by flag 0x412), 68 (X1BTL228: David 29 to the reserve, the second front). No S3
+  battle changes the force at its start. The study's search by stub name missed S1 102, 106, 128 and S2 214, 218, 220
+  (their C calls a shared library function by address).
+- **1ST's relinked map keeps 90 pins through a jump at their address** ("jump at ADDR" lines, among them `s1st_sound`
+  0x060128E8 and `s1st_task_remove` 0x06010D14), besides the 144 in place: another file calling 1ST by address can rely on
+  both.
+- **A dead `if (OPT(X))` block can change GCC's code around it.** In `x012_deploy_members` an `if (OPT(BATTLE_PREP) &&
+  BPREP_FILE) {...}` block, dropped with the switch off, still turned two compares and their branches the other way in the
+  switches-off build (a different X012.BIN, fitcheck --ident); under `#if OPT_BATTLE_PREP` the build is byte-identical.
+
 ## The waterfall's battle files and the split battles (code, 27 Nov 2026, sync4; docs/SYNC_BATTLES.md "Phase 3")
 
 - **S1 X1BTL115** (battle 15, row 20, battle id 0x0F; the port's stubs at 0x0605E000 + 12k): slot 4 `f_0605E2A0` plays the

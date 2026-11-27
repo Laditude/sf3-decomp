@@ -1629,3 +1629,30 @@ Work/runs/agents/2026-11-27_bprep1.md.
 - x017_page_part's re-ordered tab code is three values (`x += ADV + w; text_at(x + XOFS, Y)`: 12/-2/0, translated 13/-3/-11).
 - Under OPT_SAVE_UNIFIED S3's X032 keeps its own `FM_LV_X` 109, so X032_FM_LV_X only reaches S3 with the switch off and PD's X032.
 
+
+## 27 Nov 2026, bprep2: the battle preparation screen, step 2 (the portrait grid, choosing, the limit, locks, the prompt, BP22)
+
+Step 1's report's "Step 2, exactly" and the user's answers BP1-BP5, BP16, BP22 (round 42), BPS1-BPS2 (rounds 45-46); report
+Work/runs/agents/2026-11-27_bprep2.md.
+- **Room.** `BPREP_CODE_BYTES` 0x1000 -> 0x3000 (X002 reads 12 KB; the table at +0x2F00, the pictures from +0x3000, the state
+  from 0x0607B000): the overlay is about 4.4 KB, the state 2.3 KB. The face file is read to 0x06080000 after the picture is
+  in VRAM, a face decompressed at 0x0609F000: all in the field set's places the battle set is read over next.
+- **Text through X003, set up by the screen itself.** At the hook the jobs are cleared (x002_main's s1st_callbacks_reset), so
+  the overlay calls X003 export 0 and takes the two jobs it added out again as it leaves (found by comparing the job table,
+  not by address). NBG1 stays on beside the picture (BGON 0x0101 | the field's NBG1 bits): X003's window bodies are NBG1
+  inside line window 0. The grid is one window (the mockup's top one, 293 x 101 at (160, 60)) with 24 elements, the cursor
+  X003's box (36 x 36, X026's spacing 36 x 34), the page arrows its hand (only with a force over 24).
+- **Faded = palette 2.** Palette sprites take no VDP1 colour calculation, so the faces not chosen use the colour word 0x2200
+  with the FACE32 file's colours halved in CRAM palette 2; palettes 1, 2 and 5 are saved and put back.
+- **The rules are the game's own, read at the hook.** The limit counts the force member slots with a cell of the force's own
+  table (x012_table: battle ids above 109 use only the force's table, table 5 for the active one with flag 0x244); the opening
+  choice is what x012_battle_deploy / x012_deploy_members would deploy (the active members with HP, id order, up to the
+  limit; with RESERVES_ALWAYS after X002's level fit, simulated on the list); locks only on members of that choice.
+- **Writing only what changed.** Left as it opened the screen writes nothing (no nibble, no pick list), so the deployment is the
+  game's own; changed, every member of the force gets its nibble (X002 export 22, not exports 24 / 25: export 24 runs X002's
+  fit when the party is "full", which with RESERVES_ALWAYS's predicted limit could bench someone the player chose).
+- **BP22 through a resident pick list.** X012 is not loaded during the screen, so the order goes to RAM_SLACK's 0x060FC460
+  (32 B: magic, battle, force, n, ids); X002 clears it at every battle load before the screen, x012_deploy_members moves the
+  picks to the front of its list. The block is under `#if OPT_BATTLE_PREP`: as `if (OPT())` it changed the switches-off code.
+- **The seed is no longer put back** (round 45, BPS2 b). The PD (bank 3) keeps step 1's picture alone until step 5 (BP11):
+  the pd-standalone branch gives the PD Standalone the file.
