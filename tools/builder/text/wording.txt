@@ -194,6 +194,11 @@ game.options.speed.value.3	Fastest
 game.options.speed.value.4	Instant
 game.options.strength.help	Adjust tint strength.
 game.options.strength.label	Tint Strength
+game.options.text_pause.help	Adjust text pauses.
+game.options.text_pause.label	Text Pause
+game.options.text_pause.value.0	Off
+game.options.text_pause.value.1	Story
+game.options.text_pause.value.2	On
 game.options.tints.help	Premium Disc Battle Tints
 game.options.tints.label	Battle Tints
 game.options.tints.value.0	Off
@@ -274,9 +279,6 @@ item.blacksmith.changes	The blacksmith's menu: Craft, Reforge, Request and Tempe
 item.blacksmith.description	The blacksmith's talk opens a menu of four choices, each with its own icon.\n\nCraft (the Give icon) is the blacksmith as he is: you hand over a crafting material and he makes a weapon for the character you pick.\n\nReforge (the Take icon) is the same, but you hand over a crafted weapon instead of a material, and that weapon stands for the material it was made from. The price is the standard crafting price for the type of weapon the character has equipped, plus a quarter of the purchase price of that material.\n\nRequest (the Special Deal icon): you pick a character, and the blacksmith offers for sale every craftable item, of every weapon type, that character can equip. The price is the item's purchase price plus half the purchase price of its material, and no material is used.\n\nTemper (the Repair icon) replaces the weapon you pick with an upgraded version for half its purchase price. The two look almost the same, apart from a sparkle on the icon, and the upgraded one has better stats, a resistance, a new special, a spell on use or on equip, or another trait.\n\nGamble: speak to the blacksmith from behind his counter. After his dialogue he offers a random mithril item from the pool of craftable items for that type of mithril, for 9,500 gold, saying: "Hey, I found this rough piece of ore out there...I don't know what I can make of it, but if you hand something over now, you'll get a good deal!" Spoken to from the front, the same offer comes up at the same rate as a Haggle in the shops; from behind the counter it always does.
 item.blacksmith.name	Blacksmith
 item.blacksmith.summary	A four-choice blacksmith (Craft, Reforge, Request, Temper) and a gamble behind his counter.
-item.camera-memory.description	The battle map's camera remembers the angle (and zoom) you last set instead of resetting.
-item.camera-memory.name	Battle camera memory
-item.camera-memory.summary	The battle map's camera keeps the angle you last used.
 item.campaign-s1.changes	Adds Scenario 1's story
 item.campaign-s1.description	Every town, battle and scene of Scenario 1, read from your Scenario 1 disc and played on the rebuilt Scenario 3 engine.
 item.campaign-s1.name	Scenario 1 campaign
@@ -745,16 +747,16 @@ item.magic-range-display.summary	Shows how far a caster's spells reach, in a col
 item.menu-auto-camera.description	The battle camera's automatic angle, on or off, as the original's option. Without this item the row is left off the options menu.
 item.menu-auto-camera.name	Auto Camera Angle
 item.menu-auto-camera.summary	The Auto Camera Angle row of the options menu.
-item.menu-auto-orientate.description	On: after every blackout (combat scenes, towns, cutscene ends) the view turns to its start angle, as Y does; Off: it keeps your angle, Battle camera memory's behaviour extended to cutscene ends (round 37). Not ready yet: the row is built, what it does comes later.
+item.menu-auto-orientate.description	On: after a combat scene, a town's loading and a cutscene's end the view turns to its start angle (as the Y button). Off: the view keeps the angle you set (and the zoom after a battle's cutscene), the battle camera memory. Default Off.
 item.menu-auto-orientate.name	Auto Orientate Angle
 item.menu-auto-orientate.summary	The view turns back to its start angle after every blackout.
-item.menu-auto-zoom.description	Close, Normal or Far: the battle map's zoom at a battle's start (X still changes it). Not ready yet: the row is built, what it does comes later.
+item.menu-auto-zoom.description	Close, Normal or Far: the battle map's zoom as a battle opens (X still changes it). Default Normal.
 item.menu-auto-zoom.name	Auto Zoom
 item.menu-auto-zoom.summary	The zoom a battle starts with.
 item.menu-battle-guide.description	The battle cursor's automatic choice, on or off, as the original's option. Without this item the row is left off the options menu.
 item.menu-battle-guide.name	Battle Guide
 item.menu-battle-guide.summary	The Battle Guide row of the options menu.
-item.menu-battle-map-sounds.description	Off mutes the battle map's sound effects (round 33: a separate, new setting). Not ready yet: the row is built, what it does comes later.
+item.menu-battle-map-sounds.description	Off: no sound effects on the battle map outside the menus and the combat scenes (steps, spells and items there, numbers, defeats) and no jingles (level-up, victory). Default On.
 item.menu-battle-map-sounds.name	Battle Map Sounds
 item.menu-battle-map-sounds.summary	Mutes the battle map's sounds.
 item.menu-battle-message.description	The combat scenes' routine lines (hits, misses, damage), shown or skipped, as the original's option. Without this item the row is left off the options menu.
@@ -763,7 +765,7 @@ item.menu-battle-message.summary	The Battle Message row of the options menu.
 item.menu-battle-skip.description	With it on, a confirmed attack, spell or item shows its result in a message window instead of loading the combat scene (round 33); Battle Message keeps its meaning (round 37). Not ready yet: the row is built, what it does comes later.
 item.menu-battle-skip.name	Battle Skip
 item.menu-battle-skip.summary	Skips the combat scenes; a message window shows what happened.
-item.menu-battle-sounds.description	Off mutes every sound effect of a combat scene (round 33). Not ready yet: the row is built, what it does comes later.
+item.menu-battle-sounds.description	Off: no sound effects in the combat scenes. Default On.
 item.menu-battle-sounds.name	Battle Sounds
 item.menu-battle-sounds.summary	Mutes the combat scenes' sound effects.
 item.menu-battle-voices.description	The voices, on or off, as the original's Voice option. Without this item the row is left off the options menu.
@@ -772,31 +774,28 @@ item.menu-battle-voices.summary	The Battle Voices row of the options menu.
 item.menu-difficulty.description	Standard, Hard, Hardest or Insane, as the original's Battle Difficulty option (shown once a finished save is in memory, as in the original). Without this item the row is left off the options menu.
 item.menu-difficulty.name	Difficulty
 item.menu-difficulty.summary	The Difficulty row of the options menu.
-item.menu-instant-text.description	Message Speed's fifth value: each message window drawn whole at once (it still waits for your button). Not ready yet: the value is on the row, the text code that reads it comes later.
-item.menu-instant-text.name	Instant text
-item.menu-instant-text.summary	Adds Instant to Message Speed.
-item.menu-menu-sounds.description	Off mutes the sounds of menu navigation and selection (round 33). Not ready yet: the row is built, what it does comes later.
+item.menu-menu-sounds.description	Off: no cursor, choose, refuse or window sounds in the menus and messages. Default On.
 item.menu-menu-sounds.name	Menu Sounds
 item.menu-menu-sounds.summary	Mutes the menus' sounds.
 item.menu-message-shadow.description	The shadow under the text, on or off, as the original's option. Without this item the row is left off the options menu.
 item.menu-message-shadow.name	Message Shadow
 item.menu-message-shadow.summary	The Message Shadow row of the options menu.
-item.menu-message-speed.description	How fast the text appears: Slow, Normal, Fast or Fastest, as the original's option. Without this item the row is left off the options menu and the speed keeps the value a new game or the save gives it.
+item.menu-message-speed.description	How fast the text appears: Slow, Normal, Fast or Fastest as the original's option, and Instant (each window's text drawn whole at once; it still waits for your button). Without this item the row is left off the options menu and the speed keeps the value a new game or the save gives it.
 item.menu-message-speed.name	Message Speed
 item.menu-message-speed.summary	The Message Speed row of the options menu.
-item.menu-sky-tint.description	0: each battle's own tint; 1-10: one of the Premium Disc's ten tints on every battle (round 33). Not ready yet: the row is built, what it does comes later.
+item.menu-sky-tint.description	0: each battle's own tint; 1-10: one of the Premium Disc's ten tints on every battle's combat scenes. Default 0.
 item.menu-sky-tint.name	Sky Tint
 item.menu-sky-tint.summary	One of the Premium Disc's ten battle tints on every battle.
 item.menu-smart-target.description	On: the target cursor starts on the weakest unit; Off: on the lowest id first (round 37). Not ready yet: the row is built, what it does comes later.
 item.menu-smart-target.name	Smart Target
 item.menu-smart-target.summary	The target cursor starts on the weakest unit.
-item.menu-sound-channel.description	Mono or stereo sound, as the original's Sound option. Without this item the row is left off the options menu.
+item.menu-sound-channel.description	Mono or stereo sound as the original's Sound option, and Mute (all game sound off; films and the sound test are still heard). Without this item the row is left off the options menu.
 item.menu-sound-channel.name	Sound Channel
 item.menu-sound-channel.summary	The Sound Channel row of the options menu.
-item.menu-sound-mute.description	Sound Channel's third value: all sound and music off. Not ready yet: the value is on the row, the sound code that reads it comes later.
-item.menu-sound-mute.name	Sound Mute
-item.menu-sound-mute.summary	Adds Mute to Sound Channel.
-item.menu-tint-strength.description	0 none, 1-15 = 10 % to 150 %, 10 the disc's own; the Ruins of the Wise's green follows it (round 38). Not ready yet: the row is built, what it does comes later.
+item.menu-text-pause.description	The pauses the writers put in a line: On (as the original), Story (only in cutscenes) or Off. Default On.
+item.menu-text-pause.name	Text Pause
+item.menu-text-pause.summary	Pauses inside messages: Off, Story or On.
+item.menu-tint-strength.description	How strong the combat scene's tint is: 0 none, 10 as on the disc, 15 half as strong again (the Ruins of the Wise's green too). Default 10.
 item.menu-tint-strength.name	Tint Strength
 item.menu-tint-strength.summary	How strong the battle tint is.
 item.menu-window-brightness.description	The windows' brightness, 0-15, as the original's option. Without this item the row is left off the options menu.

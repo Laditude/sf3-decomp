@@ -1190,6 +1190,7 @@ ORIG(0x06011F7C) void s1st_load_flush(void)
 #define snd_18824           CALLF(FN(0x06018824), void, (s32, s32))
 #define snd_188F8           CALLF(FN(0x060188F8), void, (s32, s32))
 #define snd_176C8           CALLF(FN(0x060176C8), void, (s32))
+#define snd_master          CALLF(FN(0x060176C8), s32, (s32))  /* sound: the driver's master volume (command 0x82; 1: refused) */
 #define snd_slot_volume     CALLF(FN(0x06017E4C), void, (s32, s32, s32))   /* sound: a slot's volume (slot, volume, fade) */
 #define SND_LOCK            MEM32(0x060238C4)      /* the request queues locked: the pump skips them */
 
@@ -1668,11 +1669,29 @@ ORIG(0x060128DC) void s1st_sound_set_saved(s32 id)
     SND_SAVED = id;
 }
 
+#if defined(PLATFORM_PC) || CFG_HAS_BSOUNDS || CFG_HAS_MSOUNDS || CFG_HAS_MAPSOUNDS
+/* (options2a, 27 Nov 2026; options.h OPT_MENU_BATTLE_SOUNDS, OPT_MENU_MENU_SOUNDS, OPT_MENU_MAP_SOUNDS) whether a jingle or an
+ * effect (ID 0x100 up) is left out by its options row turned Off (config_page.h CFG_F_*_SOUNDS, flag byte 0x3A): a jingle
+ * by Battle Map Sounds (round 40 S2 "B)"); while a combat scene runs (0x0601621C: X014's scene set-up sets it, its end
+ * clears it) any effect by Battle Sounds; the four interface effects (0x200 cursor, 0x201 choose / advance, 0x202 refused,
+ * 0x203 a window) by Menu Sounds; in a battle (flag 0x103) any other effect by Battle Map Sounds (S1 "A)"); else none. In
+ * s1st_sound's section, after it (no_reorder: the section's start stays s1st_sound) */
+ORIG(0x060128E8) __attribute__((no_reorder)) void s1st_sound(s32 id);      /* (declared first: GCC orders by declaration) */
+static s32 s1st_sound_off(s32 id) __attribute__((section(".orig.0x060128E8"), noinline, used, no_reorder));
+#define SOUND_ORDER         __attribute__((no_reorder))
+#else
+s32 s1st_sound_off(s32 id);                            /* (not built: the call is dropped with the switches off) */
+#define SOUND_ORDER
+#endif
+
 /* a sound command queued: up to 0xFF on the music queue (dropped when it is the current music), the rest (jingles
- * 0x100-0x1FF, effects 0x200 up) on the effect queue; the queues locked meanwhile */
-ORIG(0x060128E8) void s1st_sound(s32 id)
+ * 0x100-0x1FF, effects 0x200 up) on the effect queue; the queues locked meanwhile. (options2a) With a sound row's item, a
+ * jingle or effect its row turns off is not queued (s1st_sound_off) */
+ORIG(0x060128E8) SOUND_ORDER void s1st_sound(s32 id)
 {
     u32 w, q, i;
+    if ((CFG_ON(BATTLE_SOUNDS) || CFG_ON(MENU_SOUNDS) || CFG_ON(MAP_SOUNDS)) && id > 0xFF && s1st_sound_off(id))
+        return;
     SND_LOCK = 1;
     if (id > 0xFF) {
         w = 0x0602387C;
@@ -1689,6 +1708,21 @@ ORIG(0x060128E8) void s1st_sound(s32 id)
 out:
     SND_LOCK = 0;
 }
+
+#if defined(PLATFORM_PC) || CFG_HAS_BSOUNDS || CFG_HAS_MSOUNDS || CFG_HAS_MAPSOUNDS
+static s32 s1st_sound_off(s32 id)
+{
+    if (id <= 0x1FF)
+        return CFG_ON(MAP_SOUNDS) && !CFG_F_GET(CFG_F_MAP_SOUNDS, CFG_DEF_SOUNDS, CFG_LAST_ONOFF);
+    if (MEM32(0x0601621C))
+        return CFG_ON(BATTLE_SOUNDS) && !CFG_F_GET(CFG_F_BATTLE_SOUNDS, CFG_DEF_SOUNDS, CFG_LAST_ONOFF);
+    if (id <= 0x203)
+        return CFG_ON(MENU_SOUNDS) && !CFG_F_GET(CFG_F_MENU_SOUNDS, CFG_DEF_SOUNDS, CFG_LAST_ONOFF);
+    if (CFG_FLAGS[0x103 >> 3] & 1 << (0x103 & 7))
+        return CFG_ON(MAP_SOUNDS) && !CFG_F_GET(CFG_F_MAP_SOUNDS, CFG_DEF_SOUNDS, CFG_LAST_ONOFF);
+    return 0;
+}
+#endif
 
 /* the sound pump (unless the queues are locked): the jingle timer first (an early end of the jingle drops it to 3;
  * at 5 slot 1 stopped, at 1 the music let go, slot 1 and the overlay mode cleared), then one effect-queue entry
@@ -1810,10 +1844,16 @@ ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
     case 0xF4:
         MEM8(MEM32(0x06029D84) + 3) = 0;
         SMPC_SETSMEM(& ~0x200);
+        /* (options2a, OPT_MENU_SOUND_MUTE) Sound Channel's Mute (+0xFD 2, sent as 0xF4): the driver's master volume 0,
+         * else 15 (the start-up's); a refused command (the driver's queue full) is tried again at the next pump */
+        if (CFG_ON(SOUND_MUTE) && snd_master(CFG_STATE[0xFD] == 2 ? 0 : 15))
+            goto out;
         break;
     case 0xF5:
         MEM8(MEM32(0x06029D84) + 3) = 0x80;
         SMPC_SETSMEM(| 0x200);
+        if (CFG_ON(SOUND_MUTE) && snd_master(15))
+            goto out;
         break;
     case 0xF6:
         if (BANK_PD_MUSIC_PAUSE) {              /* (banks.h) the PD's: the music paused (PD 0x06012DB6) */

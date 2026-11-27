@@ -9,6 +9,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "text_icons.h"    /* TI_COLOURS (colours 17, 18), TI_ICONS (the icon codes) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_2D: the windows drawn 3/4 as wide about the centre (x003_task, x003_task2) */
+#include "config_page.h"   /* (options2a) Instant (Message Speed 4) and Text Pause in x003_task */
 #if OPT_FIRST_PERSON
 #include "first_person.h"  /* the indoor and night battles (x003_fp_kind) */
 #define x006_fp_ceiling CALLF(0x06047330, s32, (u8 *))   /* X006 HELPER: the kind, an indoor ceiling */
@@ -1609,6 +1610,18 @@ s32 x003_wide_corners(u8 *cmd, s32 t);
  * 0x8000) only queued again. Story flag 0x10A hides them all. */
 #define CORNER(x, y, off)   do { s1st_09BCC(x, y, 0, v); MEM16(cmd + (off)) = v[0]; MEM16(cmd + (off) + 2) = v[1]; } \
                             while (0)
+/* (options2a, 27 Nov 2026; options.h OPT_MENU_TEXT_PAUSE) whether a pause code (4, 5, 6) waits: always with Text Pause On
+ * (the original), only in a story cutscene (flag 0x116) with Story, never with Off; always without the row's item */
+static inline __attribute__((always_inline)) s32 x003_pause_on(void)
+{
+    u32 v;
+    if (!CFG_ON(TEXT_PAUSE))
+        return 1;
+    v = CFG_GET(CFG_TEXT_PAUSE, CFG_DEF_TEXT_PAUSE, CFG_LAST_TEXT_PAUSE);
+    return v == 2 || (v == 1 && x002_flag(0x116));
+}
+/* (options2a; OPT_MENU_INSTANT_TEXT) Message Speed's Instant (GS +0xFC 4): no stop after a character, a line or a space */
+#define TEXT_INSTANT        (CFG_ON(INSTANT_TEXT) && GS[0xFC] == 4)
 ORIG(0x060379D8) void x003_task(void)
 {
     u8 *wins[12];
@@ -1669,9 +1682,10 @@ ORIG(0x060379D8) void x003_task(void)
             } else if (code == 3) {
                 rec[1] = 0;
                 rec[2] = rec[2] + 16;
-                go = 0;
+                if (!TEXT_INSTANT)                      /* (Instant: the next line in the same frame) */
+                    go = 0;
             } else if (code == 4) {
-                if ((s32)rec[4] > 59)
+                if ((s32)rec[4] > 59 || !x003_pause_on())
                     rec[4] = 0;
                 else {
                     rec[4] = rec[4] + 1;
@@ -1679,7 +1693,7 @@ ORIG(0x060379D8) void x003_task(void)
                 }
             } else if (code == 5 || code == 6) {
                 MOUTH = 0;
-                if ((s32)rec[4] > (code == 5 ? 14 : 59) || MEM16(0x060214AC))
+                if ((s32)rec[4] > (code == 5 ? 14 : 59) || MEM16(0x060214AC) || !x003_pause_on())
                     rec[4] = 0;
                 else {
                     rec[4] = rec[4] + 1;
@@ -1748,10 +1762,12 @@ ORIG(0x060379D8) void x003_task(void)
                 rec[1] = rec[1] + k;
                 nx = MEM16(TEXT_BUF + (u8)(rec[3] + 1) * 2);
                 if ((u32)(nx - 0xDE) > 1) {
-                    if (code == 32)
+                    if (code == 32 && !TEXT_INSTANT)
                         go = 0;
                     fc = GS[0xFC];
-                    if (fc != 3 && x003_pad()) {
+                    if (CFG_ON(INSTANT_TEXT) && fc == 4)
+                        ;                               /* Instant: the window's text whole in one frame */
+                    else if (fc != 3 && x003_pad()) {
                         if (!(MEM32(0x0603B480) & 3))
                             go = 0;
                     } else if (fc == 2) {
