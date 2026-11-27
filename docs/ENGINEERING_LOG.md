@@ -1452,3 +1452,17 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **O130**: x039_map.json listed x039_ts_marks (0x060C6320) with the helpers, though X007 calls it by address (TS_AT_MARKS):
   a pin, like x039_ts_show. relink_modules already kept its address (helper_pins); the table's free parts (coresident.py)
   counted its 300 bytes free.
+
+## 27 Nov 2026, syncb5: S2 battle B5 restarting at its end (X1BTL205's warp table)
+
+- Cause: decomp/s2/scenes/x1btl205.c had `f_060608CA`, a scene_pipe draft of two words of the file's warp table
+  (ENGINE_NOTES "A battle that restarts at its end"). Fixed in the data, not in the tools: the draft is dropped, so the
+  generated source's ENTRY(0x060608CA) keeps those bytes the original's in the packed build. X1BTL205 is then no longer
+  "fully C" (relink.fully_c: S2 196 files), so the image takes its packed build instead of a relinked one; its 77 C
+  functions are the same.
+- Not done here: a warp-table rule in the finder (scenes.tables(), beside the talk-table rule), which would make the start
+  vanish and the file fully C again. scenes.py is a root of Work/port's cache stamp (tools/cachestamp.py 'port'), so the
+  change makes every branch stop on STALE CACHE until Work/port is regenerated: left for a coordinated change (OPEN_ISSUES).
+- Audit scripts (Work/tmp/syncb5/scratch): `warp_audit.py BUILT INPUT ...` compares every built scene file's warp table
+  with its input (one bad file, X1BTL205); `fake_fn_audit.py` / `fake_fn_check.py` list words outside a replaced slot that
+  point inside it (`fake_fn_suspects.txt`: 11 left to check, OPEN_ISSUES).
