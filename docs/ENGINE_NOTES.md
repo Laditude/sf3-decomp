@@ -5062,14 +5062,21 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   (code 3), Fast (2) every second character, Normal / Slow (1 / 0) every character (Slow also skips every other frame), and
   with a button held every fourth (all but Fastest). Measured on the user's state3 (a 60-character, 3-line stream, 2 spaces a
   line, SYNTHETIC codes): Normal 62 frames, Fastest 9, Instant 1. **Instant** (+0xFC 4, MENU_INSTANT_TEXT; without it 4 types
-  as Fastest with the held-button slow-down): no stop after a character, a space or a new line, so the window's text is drawn
-  in the frame it starts, up to a wait for a button (codes 1, 2) or the end; X008 `x008_lv_message` and X014 `x014_message`
+  as Fastest with the held-button slow-down): where a stream would stop after a character, a space or a new line it goes on
+  (`x003_instant_on`, called once where the inner loop breaks), so the window's text is drawn in the frame it starts, up to a
+  wait for a button (codes 1, 2), the end (0, 30) or a window animation (15); X008 `x008_lv_message` and X014 `x014_message`
   read their after-message wait from 4-entry tables by +0xFC & 3 (0x0605B2B4..B7 reversed: 10, 20, 30, 45; 0x06099E74: 45, 30,
   20, 10), where 4 & 3 is Slow's 45: Instant takes Fastest's 10.
 - **The pause codes** hold a stream (measured frames at the code): 4 sixty frames whatever is pressed (rec[4] 0..59), 5 fifteen
   and 6 sixty or until any button is held (0x060214AC). **Text Pause** (game state +0x118's low nibble, value + 1; 0 the
-  build's default On) passes them at once with Off, and with Story unless story flag 0x116 is set (`x022_begin` sets it, `x022_end`
-  clears it: a cutscene of X022's; a town's talk to someone is not one).
+  build's default On): `x003_expand` (0x060398B4, which puts a message's codes into TEXT_BUF; codes 3-7, 13, 14, 27, 29 and the
+  characters pass through its generic path, code 14's two numbers as codes of their own) leaves 4, 5 and 6 out with Off, and with Story
+  unless story flag 0x116 is set (`x022_begin` sets it, `x022_end` clears it: a cutscene of X022's; a town's talk to someone
+  is not one); code 14's two numbers are passed whatever they are. **X003's cliff** (OPEN_ISSUES O104): the relink lays X003
+  out in the original's order around the pins at 0x06038600-0x06038788; in the all-in-one Definitive `x003_char` ends 48
+  bytes before them, and 60 bytes more in `x003_task` failed the image build (`x003_graphics_load` found no part); the 2a code
+  is in `x003_expand` and in `x003_instant_on` (x003_cursors' section), both laid after the pins: x003_task's size is unchanged
+  (2,836 bytes), X003 740 bytes free (868 before).
 - **Sound effects by context** (1ST `s1st_sound` 0x060128E8: up to 0xFF the music queue, 0x100-0x1FF jingles and 0x200 up
   effects the effect queue, write index 0x0602387C). **0x0601621C** is nonzero while a combat scene runs: X014's `x014_scene`
   (0x06089A4C, the depth sort's factor) sets it, 1ST's display set-up (`s1st_display_init` 0x06010844) and `x007_battle` after

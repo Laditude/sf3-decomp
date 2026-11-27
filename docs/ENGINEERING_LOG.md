@@ -1509,6 +1509,11 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
     declared, and the packer treats the section's start as the function (a moved slot's jump goes there; a reference to the
     section's first symbol is the slot's address). Declare the host first with `no_reorder` (1ST `s1st_sound`, as the pump's
     helpers do), and keep data after the HELPER data it shares a section with (X014 `x014_tint_rows` then `x014_sky_rows`).
+- X003's cliff (O104) met: 60 bytes of Instant / Text Pause code in x003_task (before the pins at 0x06038600) stopped the
+  all-in-one image's relink (x003_char ends 48 bytes before the pins there). The fix moved the code after the pins: the
+  pauses are left out by x003_expand, Instant is one call (x003_instant_on, in x003_cursors' section) where the stream's loop
+  breaks; x003_task's size is unchanged. Before adding to a function laid before X003's pins, relink X003 alone with the
+  build's flags (Work/tmp/options2a/m/relink_x003.py does it from a build's build_work).
 - emu/options2a_test.py runs the rows' functions in sh2emu on the user's states with a small sequential harness (`Seq`: the state
   and the modules written once, each case from a copy; functions called one after another, a frame of x003_task a call).
   emu/options2a_play.py drives the camera rows in Beetle on the image (config_page_play's helpers).

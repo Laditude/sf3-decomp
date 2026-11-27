@@ -722,8 +722,8 @@
  * CFG_F_*); phase 2a (options2a, 27 Nov 2026) the effects of the rows below marked "(2a)", each read where it acts with the
  * switch (the others: stored only, their items planned): */
 #ifndef OPT_MENU_INSTANT_TEXT           /* (2a) page 1: Message Speed's fifth value, Instant (+0xFC 4): X003 x003_task draws a
-                                         * window's text whole at once (no stop a character, a line or a pad slow-down; it waits
-                                         * at codes 1 / 2 for your button as before), X008 x008_lv_message and X014 x014_message
+                                         * window's text whole at once (no stop a character, a space or a line: x003_instant_on;
+                                         * it waits at codes 1 / 2 for your button as before), X008 x008_lv_message and X014 x014_message
                                          * wait Fastest's frames (10; +0xFC & 3 would read 4 as Slow's 45). Part of
                                          * menu-message-speed's item (round 39: "they should be options on the same slider/row") */
 #define OPT_MENU_INSTANT_TEXT 0
@@ -732,7 +732,8 @@
                                          * 'Story' being cutscenes only"; config_page.h CFG_TEXT_PAUSE, game state +0x118 low
                                          * nibble): the writers' pauses in a message (codes 4: 60 frames, 5 / 6: up to 15 / 60
                                          * or a button) wait always (On, the original), only in a story cutscene (Story: flag
-                                         * 0x116, x022_begin to x022_end) or never (Off); X003 x003_task. menu-text-pause */
+                                         * 0x116, x022_begin to x022_end) or never (Off): X003 x003_expand leaves
+                                         * the codes out of the message's buffer. menu-text-pause */
 #define OPT_MENU_TEXT_PAUSE 0
 #endif
 #ifndef OPT_MENU_BATTLE_SKIP            /* page 1: Battle Skip (CFG_F_BATTLE_SKIP). menu-battle-skip */
