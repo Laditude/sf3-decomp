@@ -716,9 +716,10 @@ ORIG(0x0605FDE8) void f_0605FDE8(void)
   x022_cutscene_start(0x60641e8);
   /* (BANK_SYNC, the Synchronology's switching point: transitions_flow_2026-11-22 10, docs/SYNC_BATTLES.md "Phase 2")
    * Medion's post-battle scene after S1's (switch SYNC_CUT_S2_POSTBATTLE, S1 71 -> 110, brought S2 here, the next not
-   * yet): the joint conversation S1's scene 71 showed, Medion's "..." beats and the lines worded differently run
-   * unseen (X022's skip, the display off), with the staging tied to them; shown from after Campbell's 0x93A (C 0x9D9,
-   * below): Medion's force taking its leave, the fade, then Campbell's 0x93B "Come to think of it..." (C 0x9DA) on.
+   * yet): the joint conversation S1's scene 71 showed, Medion's "..." beats, the lines worded differently, the nods and
+   * Medion's force leaving run unseen (X022's skip, the display off); shown from the shot after the blackout (the
+   * user, round 44: "The cut should come in after that blackout where the scene holding Campbell's line starts"):
+   * its fade-in, Campbell's 0x93B "Come to think of it..." (C 0x9DA) on.
    * After x022_cutscene_start: its X002 export 68 (x022_begin) clears the skip flag */
   if (bank_cut_next(SYNC_CUT_S2_POSTBATTLE + 1)) bank_ff_start(0x9da);
   iVar3 = x022_camera_obj();
@@ -1003,9 +1004,6 @@ ORIG(0x0605FDE8) void f_0605FDE8(void)
   iVar3 = x022_actor_get(0x15);
   *(byte *)(iVar3 + 0x62) = *(byte *)(iVar3 + 0x62) | 1;
   x022_say(0x15,0x80);
-  /* (BANK_SYNC) the skip above ends here, after Campbell's 0x93A: the rows from here to 0x93B play (the plan's rule:
-   * only the staging leading into a skipped line goes with it) */
-  if (BANK_SYNC && BANK_SKIP_MSG > 0) bank_ff_end();
   x022_actor_set_anim(1,3);
   x022_actor_wait_anim(1);
   x022_actor_set_anim(0x15,3);
@@ -1102,6 +1100,9 @@ ORIG(0x0605FDE8) void f_0605FDE8(void)
   (*(volatile u8 *)0x06064BA0) = 0;
   s1st_task_add(FN(0x06060E6C),0x100);
   s1st_sound_cmd(0x17);
+  /* (BANK_SYNC) the skip above ends here, after the blackout (still black: the display back on, then the shot's own
+   * fade-in) */
+  if (BANK_SYNC && BANK_SKIP_MSG > 0) bank_ff_end();
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   x022_wait(0x1e);
