@@ -3131,8 +3131,10 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
     /* OPT_BATTLE_PREP (BP22, the user, round 42: the order members are picked in decides their starting cells): the battle
      * preparation screen's pick list for this table (battle_prep.h BPREP_PICKS: X002 clears it at every battle's load, the
      * screen writes it only when the player changed the force the game would deploy) puts those members first, in the
-     * order picked; the rest keep the id order */
-    if (OPT(BATTLE_PREP) && BPREP_FILE) {
+     * order picked; the rest keep the id order. (#if, not if (OPT()): the dead block alone changed GCC's branch choices in this
+     * function's switches-off code; SF3PC splits the function per switch) */
+#if OPT_BATTLE_PREP
+    if (BPREP_FILE) {
         u8 *pk = (u8 *)BPREP_PICKS;
         s32 at = 0, j, w, p;
         if (*(u16 *)pk == BPREP_PICKS_MAGIC && pk[4] == g)
@@ -3144,6 +3146,7 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
                         break;
                     }
     }
+#endif
     for (e = 0; e < *(s16 *)t; e++) {
         sl = t + e * 52 + 10;
         if (*(s16 *)sl != -1) continue;
