@@ -55,6 +55,8 @@
 #define s1st_fade_black     CALLF(FN1ST(0x0601423C), void, (s32, s32))    /* (layers, frames) */
 #define s1st_fade_in        CALLF(FN1ST(0x06014260), void, (s32, s32))
 #define JOB_FN(i)           MEM32(0x06024340 + (i) * 8)                   /* 1ST's 20 jobs (0: none) */
+#define LOAD_SLOTS          ((const u32 *)0x060237E4)                     /* 1ST's 8 load slots: {file id, sectors left,
+                                                                      GFS handle (+4 its access state, 0 idle)} */
 #define JOBS_N              20
 /* X002 (resident; its exports at 0x0602A000 + 12 k) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
@@ -208,6 +210,22 @@ static void show(s32 grid)
     VREG(R_CCCTL) &= ~0x0001;
     VREG(R_PRINA) = (VREG(R_PRINA) & 0xFF00) | 2;
     VREG(R_BGON) = 0x0101 | (grid ? saved_regs[R_BGON / 2] & BGON_NBG1 : 0);
+}
+
+/* until GFS is done with the file's last read (registry_monsters.h mon_file_idle): 1ST counts a read done once the bytes
+ * are in, before GFS's handle is idle, and a read of the same file queued then stays at its first state for good (the CD
+ * error screen after 300 frames: ENGINE_NOTES "1ST's load job counts a read done"); X002 has just read this file's first
+ * part */
+static void file_idle(s32 id)
+{
+    const u32 *s = LOAD_SLOTS;
+    s32 i;
+    for (i = 0; i < 8; i++, s += 3)
+        if (s[0] == (u32)id) {
+            while (s[2] && MEMS32(s[2] + 4))
+                if (MEM8(0x06021971) != 0xFF) s1st_frame_wait(1);
+            break;
+        }
 }
 
 /* ---- the force ------------------------------------------------------------------------------------------------- */
@@ -366,6 +384,7 @@ static void faces_load(void)
     u16 c;
     S.faces_ok = 0;
     if (g < 1 || g > 3) return;
+    file_idle(FACE_ID0 + g - 1);
     s1st_load_file(FACE_ID0 + g - 1, FACE_FILE);
     for (i = 0; i < 256; i++) {
         saved_cram[0][i] = MEM16(CRAM_PAL(PAL_FACES) + 2 * i);
@@ -653,6 +672,7 @@ void bprep_main(u32 bank, s32 file)
     pic = k < t->n && k < BPREP_PICS_MAX;
     if (pic) {
         for (i = 0; i < BPREP_PIC_COLOURS; i++) saved_cram[2][i] = MEM16(BPREP_CRAM + 2 * i);
+        file_idle(file);                /* (X002 has just read the overlay from it) */
         s1st_load_at(file, BPREP_BUF, t->pic[k].offset, t->pic[k].bytes);
         show(grid);
     } else {                            /* no picture (BP13): the back screen (and the windows) */
