@@ -788,7 +788,7 @@ ORIG(0x06020B18) void fs_system_reinit(u32 p1, u32 p2, s32 p3)
     CALLF(FN(0x0600FFA0), void, (void))();
     CALLF(FN(0x0601566A), void, (void))();
     CALLF(FN(0x0600D2F0), void, (u32))(mode);
-    *(u32 *)0x06010010 = 0x060157E4;
+    *(u32 *)0x06010010 = FN(0x060157E4);
     CALLF(FN(0x0600438C), void, (u32, s32))(mode, p3);
     CALLF(FN(0x0601001C), void, (u32, u32))(mode, p2);
     MEM16(0x21000000) = 0xFFFF;
