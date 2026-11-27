@@ -5,6 +5,10 @@ battle it starts, and (--defeat) the battle lost by that leader and the hub afte
 
     python -I emu/pd_picker_play.py IMAGE.cue|FOLDER OUT --save SAVE.bkr [--keep N] [--defeat] [--frames N]
 
+--install NEW OLD: SYNTHETIC: the switch-on PD X026 (pd_base.py own with RESERVES_ALWAYS) written over the image's own
+(OLD, its switch-off build) once the hub has loaded it, on a PD Standalone image built without the switch (the builder has no
+PD Standalone recipe yet): the picker's C is then the switch's; X002, X007 and X012 stay the image's (for the PD: the same
+fit to 12, and no RA2 leader substitution in the intros).
 SAVE: the internal backup RAM (a .bkr; Work/pdstand/proof_2026-11-17/SYNTHETIC_s3_complete_save.bkr is the user's own
 S3 COMPLETE save standing in for a Definitive S3 save, labelled SYNTHETIC there: docs/PD_STANDALONE.md 9.4). The boot is
 that proof's (Mode Select, Special Battle, the hub's lines and its file pick: confirm tapped until the screen is up).
@@ -106,6 +110,9 @@ def main():
     ap.add_argument('image'); ap.add_argument('out'); ap.add_argument('--save', required=True)
     ap.add_argument('--keep', type=int, default=3); ap.add_argument('--defeat', action='store_true')
     ap.add_argument('--frames', type=int, default=6000)
+    ap.add_argument('--install', nargs=2, metavar=('NEW', 'OLD'), help='SYNTHETIC: once the image has loaded the X026 file '
+                    'OLD at 0x06078000 (the hub, before its member selection), NEW written over it in RAM (a switch-on build '
+                    'of the PD X026 tried on an image built without the switch)')
     a = ap.parse_args()
     if os.path.isdir(a.image):                       # a build's output folder: its image
         a.image = sorted(glob.glob(os.path.join(a.image, '*.cue')))[0]
@@ -122,11 +129,20 @@ def main():
     R.run(120); R.shot('mode_select')
     R.tap('RIGHT', 16); R.tap('RIGHT', 16); R.tap('B', 596)
     R.say(f'the hub: scene {R.scene()}'); R.shot('hub')
-    for t in range(40):
+    new = old = None
+    if a.install:
+        new, old = (open(p_, 'rb').read() for p_ in a.install)
+    for f in range(2400):
         if R.up(): break
-        R.tap('B', 46)
+        if new is not None and h.read(0x06078000, 256) == old[:256] and h.read(0x06078000 + len(old) - 256, 256) == old[-256:]:
+            h.write(0x06078000, new)
+            R.say(f'frame {f} after the hub: SYNTHETIC: the image\'s X026 ({os.path.basename(a.install[1])}, loaded) replaced in '
+                  f'RAM by {a.install[0]} ({len(new)} bytes): the switch-on picker on an image built without the switch')
+            new = None
+        R.run(1, ('B',) if f % 50 in range(0, 4) else ())
     else:
         R.shot('no_screen'); R.check(False, 'the member selection never came up'); return done()
+    if new is not None: R.check(False, 'the image\'s X026 was not seen loaded before the member selection: nothing installed')
     R.run(60); R.shot('selection')
     s = R.screen()
     act = [i for i in range(60) if R.nib(i) == 1]
