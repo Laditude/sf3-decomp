@@ -141,7 +141,11 @@ def deploy(R, a, team, lead0, done):
             continue
         R.run(1, ('B',) if f % 40 in range(20, 24) and not (bgon == 0x0101 and not shown) else ())
     else:
-        R.shot('no_battle'); R.check(False, f'no deployment seen (scene {R.scene()})'); return done()
+        R.shot('no_battle'); R.check(False, f'no deployment seen (scene {R.scene()})')
+        open(os.path.join(a.out, 'fail.state'), 'wb').write(h.state_bytes())
+        R.say(f'the overlay table at {BP.TABLE:08X}: {h.read(BP.TABLE, 4)!r} (BPRP: the first part of the file was read); SGL registers BGON '
+              f'{struct.unpack_from(">H", h.read(BP.VREGS, 0x120), 0x20)[0]:04X}')
+        return done()
     R.say(f'frame {f}: scene {R.scene()}, deployed {", ".join(R.name(i) for i in on)}')
     R.check(sorted(on) == sorted(team), 'the deployed characters are the team')
     if a.bprep: R.check(shown, 'the battle preparation screen was shown before the battle')
