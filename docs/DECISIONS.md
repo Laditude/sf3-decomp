@@ -458,6 +458,12 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   use/equip or another trait); behind the counter, Gamble (at a Haggle's rate from the front, 100 % from behind: a random
   mithril item of that mithril's pool for 9,500, with the blacksmith's line quoted in the spec). A mod, so built after the
   foundations (23-24 Nov rule); questions on the sheet now.
+- **28 Nov 2026, round 49** (verbatim in `answers_49.md`). Battle preparation BPS16 follow-up: "A), and if there's only
+  1 of an item in HQ then don't show a number." (step 4's storage bar under the member window, as in the 2 x 8 mockup;
+  a count of 1 shows no number). Battle map music: MU1 "A)" (Dormant Cave keeps 0x3F, as round 43); MU2 "B) - I thought
+  this was what I was filling out the revisions for, the music for areas that weren't covered initially?" (the 11 second
+  areas play their battle's revised song: data/music/battle_music.csv; 10 more second areas in battles whose song the
+  user kept are asked as a follow-up).
 - **27 Nov 2026, round 48** (verbatim in `answers_48.md`). Battle preparation screen, step 3: BPS9 "If a selected-item
   icon border can't be drawn (is there any room for it if the two page arrows disappear during this function?) then a
   blinking item icon (same 22 frame beat) for the selected item would be acceptable. It would drop into the selected
