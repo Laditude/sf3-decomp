@@ -3993,7 +3993,9 @@ static inline __attribute__((always_inline)) u8 *x007_split_find(void)
 {
     u8 id = GS[0x19];
     if (SPLIT_REC[0] == SPLIT_VERSION && SPLIT_REC[4] == id) return SPLIT_REC;
-    if (SPLIT_TMP[0] == SPLIT_VERSION && SPLIT_TMP[4] == id) return SPLIT_TMP;
+    /* (the second place holds a record only while the home holds another: a stale one, a soft reset in that window
+     * and a save loaded after, is not taken) */
+    if (SPLIT_TMP[0] == SPLIT_VERSION && SPLIT_TMP[4] == id && SPLIT_REC[0] == SPLIT_VERSION) return SPLIT_TMP;
     return 0;
 }
 /* a battle file's variables a continuation keeps (split.h SplitVar), by battle id: S2 battle 10 (id 0x32, X1BTL210) its
