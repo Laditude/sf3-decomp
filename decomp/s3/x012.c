@@ -3267,6 +3267,17 @@ ORIG(0x06074BF8) s32 x012_battle_deploy(void)
         x019_deploy_a(g + 1, (s16 *)0x0607FF30);
         x019_deploy_b(g + 1, (s16 *)0x0607FF30);
     }
+    /* OPT_RESERVES_ALWAYS in the PD's battles (BANK_PD_COMBAT, the PD Standalone; round 42, RA2: "any team should be viable
+     * and the highest ID member would be the leader for those battles"): game state +0x100, the leader X007 loses the battle
+     * by (and its intros' actor 0 stands for: x007_unit_obj), is the deployed character of the highest id; X007 puts the
+     * hub's 0 back when the battle ends (the hub's field places +0x100's map object, which the PD's disc has only for the
+     * hero) */
+    if (OPT(RESERVES_ALWAYS) && BANK_PD_COMBAT)
+        for (u = 59; u >= 0; u--)
+            if (x002_record_stub(u)[0x99]) {
+                GS[0x100] = u;
+                break;
+            }
     return scene_hook27();
 }
 

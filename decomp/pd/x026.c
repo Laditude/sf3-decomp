@@ -289,7 +289,7 @@ ORIG(0x06078224) void x026_setup(void)
  * next battle's limit by X002 (12 on the PD: the lowest levels to the reserve, the highest brought in, the leader kept),
  * and its active members chosen. Round 42, RA2 ("there should really be no rule for the PD, any team should be viable and
  * the highest ID member would be the leader for those battles"): the hero (0) is no longer chosen and fixed; he is on the
- * pages with the others (id 0 first) and active only as the force has him */
+ * pages with the others (id 0 first) and active only as the force has him. The leader: x012_battle_deploy */
 ORIG(0x060782FC) void x026_roster(void)
 {
     s32 id, k;
@@ -918,9 +918,9 @@ ORIG(0x06079EFC) void x026_cells_redraw(void)
 }
 
 /* the screen closed: the cursor, the windows, every face and icon freed, the modules it overwrote (X013 at
- * 0x06080000, X017 at 0x06088000) loaded again, SGL's byte [-5] = 31. OPT_RESERVES_ALWAYS (RA2): the force's leader (game
- * state +0x100, which X007 loses the battle by and the battle scenes' intros follow) is the chosen member of the highest
- * id */
+ * 0x06080000, X017 at 0x06088000) loaded again, SGL's byte [-5] = 31. (OPT_RESERVES_ALWAYS, RA2: the battle's leader, the
+ * highest id chosen, is set when the battle deploys, x012_battle_deploy, not here: the hub's field places game state
+ * +0x100's map object when it is entered, and only the hero's is on the PD's disc: "CD READ ERROR" for another) */
 ORIG(0x06079F9C) void x026_close(void)
 {
     s32 id, k;
@@ -940,12 +940,6 @@ ORIG(0x06079F9C) void x026_close(void)
             if (FACE_SPELL_H(f, k) != -1) s1st_text_free(FACE_SPELL_H(f, k));
     }
     s1st_text_free(DOT_HANDLE);
-    if (OPT(RESERVES_ALWAYS))
-        for (id = 59; id >= 0; id--)
-            if (FACE_FLAG(FACE(id)) == 1) {
-                GS[0x100] = id;
-                break;
-            }
     s1st_load_file(PDV(0x1CF, 0x192), 0x06080000);     /* X013.BIN */
     s1st_load_file(PDV(0x1D3, 0x196), 0x06088000);     /* X017.BIN */
     s1st_E59C(-5, 31);

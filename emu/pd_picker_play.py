@@ -114,6 +114,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('image'); ap.add_argument('out'); ap.add_argument('--save', required=True)
     ap.add_argument('--keep', type=int, default=3); ap.add_argument('--defeat', action='store_true')
+    ap.add_argument('--picker-only', action='store_true', help='the screen only; the leader expected unchanged (the switch '
+                    'sets it at the deployment)')
     ap.add_argument('--restore-leader', action='store_true', help='SYNTHETIC: game state +0x100 back to 0 when the battle '
                     'asks for the hub (what X007 does at a PD battle\'s end with the switch)')
     ap.add_argument('--frames', type=int, default=6000)
@@ -201,6 +203,12 @@ def main():
         if not R.up(): break
         R.run(1)
     lead = h.read(R.gs() + 0x100, 1)[0]
+    if a.picker_only:
+        # the switch's picker sets no leader (x012_battle_deploy does, at the battle's deployment: the hub's field would load
+        # +0x100's map sprite, which the PD's disc has only for the hero)
+        R.check(lead == lead0, f'game state +0x100 unchanged by the screen ({lead}); the battle sets the highest id deployed')
+        R.shot('closed')
+        return done()
     R.check(lead == max(team), f'game state +0x100 (the leader) is the highest id chosen: {R.name(lead)}')
     R.shot('closed')
     # the hub's question: yes; the battle. The characters' +0x99 (on the field) still hold the imported save's values: cleared,

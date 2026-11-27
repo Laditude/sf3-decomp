@@ -322,9 +322,10 @@ __attribute__((noipa)) ORIG(0x0605B0D4) s32 x007_export13(void)
 /* ---- unit objects (0x0605DCD0) ---------------------------------------------------------------------------------- */
 
 /* export 1: a unit's object (ids up to 191), else 0. OPT_RESERVES_ALWAYS in the PD's battles (BANK_PD_COMBAT, the PD
- * Standalone; round 42, RA2: any team, the highest id chosen the leader): the battle scenes' intros (X1BTLP01-P10, by game
- * state +0x102: 1 Synbios) put the camera on and walk unit 0 through X022's actor calls, which come here; with the hero
- * not in the team his missing object stands for the leader's (game state +0x100) instead of X022's dummy */
+ * Standalone; round 42, RA2: any team, the highest id deployed the leader, x012_battle_deploy): the battle scenes' intros
+ * (X1BTLP01-P10, by game state +0x102: 1 Synbios) put the camera on and walk unit 0 through X022's actor calls, which come
+ * here; with the hero not in the team his missing object stands for the leader's (game state +0x100) instead of X022's
+ * dummy */
 ORIG(0x0605B9F4) u8 *x007_unit_obj(u32 id)
 {
     if (OPT(RESERVES_ALWAYS) && BANK_PD_COMBAT && id == 0 && !UNIT_OBJ[0]) id = GS[0x100];
@@ -4328,6 +4329,9 @@ done:
     if (res == 61) x002_flag_set_stub(0x109);
     if (!x002_flag_stub(0x10B)) x002_export65(-1);
     x002_flag_clear_stub(0x10B);
+    /* OPT_RESERVES_ALWAYS in the PD's battles (RA2): the hub's leader (0) back, the battle's (x012_battle_deploy) kept only
+     * for a battle cut to be resumed (61) */
+    if (OPT(RESERVES_ALWAYS) && BANK_PD_COMBAT && res != 61) GS[0x100] = 0;
     GS[0x101] = GS[0x102];
     x002_battle_row();
     return res;
