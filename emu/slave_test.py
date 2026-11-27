@@ -163,6 +163,12 @@ class Rig:
         rh = self.run(self.hyb, self.fmap[0x060157E4], (0, 0, 0))
         return one_arg(ro), one_arg(rh)
 
+    def pair_plain(self, fn, arg):
+        """a function with C's own registers in the original too: both through TC (GBR set)"""
+        ro = self.run(self.orig, self.tsym['TC'], (arg, 0, fn))
+        rh = self.run(self.hyb, self.tsym['TC'], (arg, 0, self.fmap[fn]))
+        return one_arg(ro), one_arg(rh)
+
     def pair_helper(self, fn, args, tramp='TO'):
         """a helper: the original through tramp (TO: the argument in r0, or TR2), the C called directly with GBR set"""
         ro = self.run(self.orig, self.tsym[tramp], (args[0], args[1] if len(args) > 1 else 0, fn))

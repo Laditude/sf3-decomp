@@ -166,6 +166,7 @@ def objects(rnd, k):
     m.h(GBR + 136, rnd.randrange(0x10000))
     m.b(GBR + 169, rnd.randrange(256))
     m.w(0x0601621C, rnd.choice((0, 0, 1, e32(rnd))))
+    m.h(0x06016D08, rnd.choice((0xFFE0, 0xFFE0, 0xFE40, 0xFE20, rnd.randrange(0x10000))))
     # the matrix: a rotation (16.16) and a translation in front, or random words
     if rnd.randrange(5):
         a, b, c = (rnd.random() * 6.2832 for _ in range(3))
@@ -196,6 +197,21 @@ def objects(rnd, k):
                0, 0, 0x10000, tz & M32]
         for i in range(n):
             m.w(VERTS + 12 * i + 8, 0)
+        if rnd.randrange(2):
+            # points on the screen test's edges: z' = the numerator makes the quotient 1.0, so a point's offsets are its
+            # x', y' whole parts: x on centre + offset + margin = width + 2 x margin, y on centre + offset = height + margin
+            mat[11] = g108 & M32
+            cx, cy = struct.unpack('>hh', bytes(m[GBR + 148 + i] for i in range(4)))
+            wh = struct.unpack('>HH', bytes(m[GBR + 816 + i] for i in range(4)))
+            mg = struct.unpack('>I', bytes(m[GBR + 908 + i] for i in range(4)))[0]
+            mat[3] = mat[7] = 0
+            for i in range(n):
+                ex = (wh[0] + 2 * mg - mg - cx + rnd.choice((-1, 0, 0, 1))) & 0xFFFF
+                ey = (wh[1] + mg - cy + rnd.choice((-1, 0, 0, 1))) & 0xFFFF
+                ex = ex - 0x10000 if ex & 0x8000 else ex
+                ey = ey - 0x10000 if ey & 0x8000 else ey
+                m.w(VERTS + 12 * i, ((ex if rnd.randrange(2) else rnd.randrange(-100, 100)) << 16 | rnd.choice((0, 0x8000))) & M32)
+                m.w(VERTS + 12 * i + 4, ((ey if rnd.randrange(2) else rnd.randrange(-100, 100)) << 16 | rnd.choice((0, 0x8000))) & M32)
     for p in range(npoly):
         nx = [rnd.randrange(-0x10000, 0x10001) for _ in range(3)] if rnd.randrange(4) else [e32(rnd) for _ in range(3)]
         for j in range(3): m.w(POLYS + 20 * p + 4 * j, nx[j])
@@ -212,6 +228,20 @@ def objects(rnd, k):
     return n, m
 
 
+def screen_cmd(rnd):
+    m = Mem()
+    if rnd.randrange(3) == 0:                               # s1st_hook_set's command in place of the clear sprite
+        m.w(0x06015A70, SCR + 0x40 + 4 * rnd.randrange(16))
+    return (e32(rnd) if rnd.randrange(3) == 0 else 4 * rnd.randrange(32)), m
+
+
+def ramp(rnd):
+    m = Mem()
+    m.w(GBR + 72, (0x260EE300 + 4 * rnd.randrange(64)) if rnd.randrange(4) else e32(rnd))
+    m.h(0x06016D0A, rnd.choice((0xFFE0, rnd.randrange(0x10000))))
+    return rnd.choice((0xFE40, 0xFFE0, 0, e32(rnd))), m
+
+
 def run(rig, runs, seed, only):
     """every handler runs times; returns the number that differ"""
     rnd = random.Random(seed)
@@ -221,7 +251,10 @@ def run(rig, runs, seed, only):
     cases += [(0x060158CC, 'TR2', lambda: (SCR + 4 * rnd.randrange(64), Mem())),
               (0x060158DE, 'void', lambda: (SHADE, Mem())),
               (0x06015B80, 'void', lambda: (0, Mem())),
-              (0x06015972, 'h', lambda: (e32(rnd) if rnd.randrange(3) == 0 else 4 * rnd.randrange(32), Mem())),
+              (0x06015972, 'h', lambda: screen_cmd(rnd)),
+              (0x06016CE6, 'c', lambda: ramp(rnd)),
+              (0x06016CF4, 'cv', lambda: ramp(rnd)),         # (r0: the original leaves an address, type 48 ignores it)
+              (0x06016D00, 'c', lambda: ramp(rnd)),
               (0x06015A7E, 'h', lambda: window(rnd)),
               (0x06015AF2, 'h', lambda: window_sel(rnd)),
               (0x06015B10, 'h', lambda: window_sel(rnd)),
@@ -240,11 +273,14 @@ def run(rig, runs, seed, only):
             rig.R.pokes = sorted(pokes.items())
             if kind == 'h':
                 ro, rh = rig.pair_handler(fn, arg, P)
+            elif kind in ('c', 'cv'):                           # ordinary C calling convention in both
+                ro, rh = rig.pair_plain(fn, arg)
             else:
                 ro, rh = rig.pair_helper(fn, (arg,), 'TR2' if kind == 'TR2' else 'TO')
             ends[ro[0][0]] = ends.get(ro[0][0], 0) + 1
-            if not F.same(ro, rh, kind == 'void'):
-                diffs.append(f'run {k} arg {arg:#x}: {F.detail(ro, rh, kind == "void")}')
+            void = kind in ('void', 'cv')
+            if not F.same(ro, rh, void):
+                diffs.append(f'run {k} arg {arg:#x}: {F.detail(ro, rh, void)}')
         rig.R.pokes = []
         bad += bool(diffs)
         print(f'{fn:08X}: ' + (f'same in all {runs} runs (original: ' + ', '.join(f'{v} {k}' for k, v in sorted(ends.items())) + ')'
