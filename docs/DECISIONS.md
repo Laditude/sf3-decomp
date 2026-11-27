@@ -458,6 +458,20 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   use/equip or another trait); behind the counter, Gamble (at a Haggle's rate from the front, 100 % from behind: a random
   mithril item of that mithril's pool for 9,500, with the blacksmith's line quoted in the spec). A mod, so built after the
   foundations (23-24 Nov rule); questions on the sheet now.
+- **27 Nov 2026, round 47** (verbatim in `answers_47.md`). Battle preparation screen, step 2: BPS4 "The behaviour I
+  listed is the desired behaviour, I've defined what the buttons should do in this scope and I don't understand the
+  question." (read as: always the buttons the user listed, Saturn C, B and A (and Start for the prompt), not the game's
+  button settings; explained in chat). BPS5 "B) - though the windows look too high up, the force selection window
+  border is clipping through the top. Lowering everything by 16-20 pixels or so might be best." (the game's Yes / No
+  icons, copied from the player's disc when the image is built; the whole screen 16-20 pixels lower). BPS6 "It should
+  show when you could select more members but shouldn't, as an extra line on the 'Are you ready for battle?' text."
+  (shown when more could be chosen, as an extra line of the prompt's text). BPS7 "Members with 0HP should be greyed.
+  Members who are viable selections but not selected are faded." (two looks: greyed for no HP, faded for choosable but
+  not chosen). BPS8 "A) - those battles listed are good catches, they need to be accounted for." (all the story's
+  locks as listed: the kept-out ones faded and refused, the forced ones chosen and locked, S2 battle 61 skipped).
+  Reserves always accessible (PD): RA6 follow-up 1 "B)" (Advice shows the hero's advice even when the hero is not in
+  the team, as the original does). RA6 follow-up 2 "B) play the sad jingle that plays when a monster recruit is
+  rejected from the force." (a leader who is not one of the four key characters falls: that jingle).
 - **27 Nov 2026, round 46** (verbatim in `answers_46.md`): BPS1 "I mean 16 frames, the option A as it was then" (the
   battle preparation screen's fades stay 16 frames each way). Blacksmith BS8: "1. if it's a crafting table per block,
   I'll define what's given. 2 - yes" (Gamble: one table, a row per scenario, blacksmith and chapter block; the user fills
