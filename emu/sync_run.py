@@ -55,7 +55,7 @@ before SYNC_CUT_S1_BRIDGE flag 0x282 (a force member on the middle of the bridge
 later); each --aid-after frames into the battle (default 1,500), again every 3,000; no forced win in these battles
 before their cut.
 
-(28 Nov 2026, sync5) The waterfall's fallback and retry (docs/SYNC_BATTLES.md "Phase 3"): a switch armed early (the table's
+(27 Nov 2026, sync5) The waterfall's fallback and retry (docs/SYNC_BATTLES.md "Phase 3"): a switch armed early (the table's
 `armed_with`: S1 97 -> 128 after battle B15 won before its ambush) is taken as the switch that fired when it comes before
 the due one, and the chain goes on after it; done bits cleared (a resumed waterfall battle lost: its defeat hook,
 decomp/include/sync_fall.h) make the group's first switch the next again (a "retry" row; the split watch's held records
@@ -234,7 +234,7 @@ def main():
     from libretro_host import Host, PAD, POKE_CORE
     table = json.load(open(a.table, encoding='utf-8'))
     sws = table['switches']
-    retry = (table.get('retry') or [None])[0]                # (28 Nov 2026) the waterfall's retry switch (out of the chain)
+    retry = (table.get('retry') or [None])[0]                # (27 Nov 2026) the waterfall's retry switch (out of the chain)
     force_win = {tuple(int(x) for x in v.split(':')) for v in a.force_win}
     force_loss = {tuple(int(x) for x in v.split(':')): 1 for v in a.force_loss}
     shared = shared_mask(table['shared_flags'])
@@ -487,8 +487,8 @@ def main():
     codeskips = []                                           # (phase 3) the unseen runs to a code point: (from, to, bank, scene, msg)
     splits, held = [], {}                                    # (phase 3) the split watch's rows; battle id -> the cut's tables
     sw_seen = {SPLIT_HOME: bytes(5), SPLIT_TMP2: bytes(5)}
-    applied = [None]                                         # (28 Nov 2026) the last record applied: (battle id, frame)
-    retries = []                                             # (28 Nov 2026) the waterfall's retries: (frame, bits cleared, bank)
+    applied = [None]                                         # (27 Nov 2026) the last record applied: (battle id, frame)
+    retries = []                                             # (27 Nov 2026) the waterfall's retries: (frame, bits cleared, bank)
 
     def tables():
         return h.read(MONS + 0xB0 * 0x80, 60 * 0xB0), h.read(CHARS, 60 * 0xB0), h.read(gs(), 0x120)
@@ -625,7 +625,7 @@ def main():
         since = 0 if moved else since + 1                   # walkers), so not for good
         if moved: menu_at = None
         elif not in_battle and menu_at is None and h.read(FIELD_MENU, 1)[0]: menu_at = f
-        # (28 Nov 2026) the waterfall's retry (a resumed battle lost: its defeat hook, sync_fall.h): the group's done bits
+        # (27 Nov 2026) the waterfall's retry (a resumed battle lost: its defeat hook, sync_fall.h): the group's done bits
         # cleared (and the retry switch's arming bit set, which no switch sets): its first switch is the next again
         gone = [d for d in prev.done if d not in snap.done]
         armbit = retry['after'] - 1 if retry else None
@@ -674,7 +674,7 @@ def main():
                 f'{sw["from"]} -> {sw["to"]}, into {sw["into"]}) at frame {f}, '
                 f'{how_sw}: ' + ('all checks ok' if not bad else 'FAIL: ' + '; '.join(f'{n}: {fmt(g)} (want {fmt(w)})' for n, _, g, w in bad)))
             if bad and first_fail[0] is None: first_fail[0] = f'switch {k + 1}: ' + bad[0][0]
-            # (28 Nov 2026) the fallback: the chain goes on after it; the retry switch: the group's first is still the next
+            # (27 Nov 2026) the fallback: the chain goes on after it; the retry switch: the group's first is still the next
             if sw.get('key') != 'retry': done = k + 1
             last_switch_f = f
             first_line[:] = [k + 1, h.r32(MSG), f]

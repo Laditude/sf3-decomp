@@ -43,7 +43,7 @@ ORIG(0x0605E2A0) undefined4 f_0605E2A0(void)
   return 0;
 }
 
-/* slot 10, the battle lost (X007 at a result 2; the original's does nothing). (BANK_SYNC, 28 Nov 2026: the waterfall's
+/* slot 10, the battle lost (X007 at a result 2; the original's does nothing). (BANK_SYNC, 27 Nov 2026: the waterfall's
  * retry, sync_fall.h) battle B15 lost after it came back from its record (switch 25 done, the first continuation; the
  * battle is won before switch 28): the whole waterfall again from the first cut (the user, round 45 "b)"), Medion's force
  * (2), waiting at its cut, healed; S1 then goes its own way back to the battle (its defeat exit, Vagabond 98.6) */

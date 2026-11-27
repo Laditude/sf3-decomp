@@ -179,7 +179,7 @@ def main():
     left = {}
     played = {2}
     sws = table['switches']
-    snaps = {}                                              # (28 Nov 2026) work RAM-H before a switch, by seq
+    snaps = {}                                              # (27 Nov 2026) work RAM-H before a switch, by seq
     retry = (table.get('retry') or [None])[0]
     for k, sw in enumerate(sws):
         b = sw['bank_out']
@@ -240,7 +240,7 @@ def main():
             kept = {j: c.rb(CHARS + 0xB0 * j + 0x13) for j in range(60) if j not in rows}
             check(what + f': every other record kept ({len(kept)}: the forces\' and the rowless)', kept,
                   {j: marks[j] for j in kept})
-    # (28 Nov 2026) the waterfall's fallback and retry (docs/SYNC_BATTLES.md "Phase 3"), from the RAM before their switches
+    # (27 Nov 2026) the waterfall's fallback and retry (docs/SYNC_BATTLES.md "Phase 3"), from the RAM before their switches
     C_RESUME, C_DONE, C_CUT = 20, 36, 58                     # (sync_run.py's offsets of the campaign block)
     camp = S['bank_campaign']
     done_bits = lambda: [8 * i + j for i, v in enumerate(c.read_bytes(camp + C_DONE, 16)) for j in range(8) if v >> j & 1]

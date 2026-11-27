@@ -510,15 +510,74 @@ The user's plan ("Battle 2, the waterfall" above; `transitions_flow_2026-11-22.m
 battles held, one at a time and once both at once, across bank switches. Phase 1 had made the waterfall one switch (S1 97
 -> 128: battle B15 whole with scene 97, then S2's 102 and battle B10 whole); phase 2 had built none of the waterfall's cuts.
 
-### The switches (the table's switches 24-28 of 51; 47 before)
+### The switches (the table's switches 24-30 of 53; 51 on 27 Nov, 47 before)
 
 | # | Switch | Cut | The leaving bank comes back at |
 |---|---|---|---|
 | 24 | S1 20 -> 255, into S2 102.1 (part A) | `SYNC_CUT_S1_FLANKED`: X1BTL115's ambush (`f_0605E7D4`, slot 17) after Dantares's 0x873 "The gods! We've been flanked!" (C 0x9A8): a fade out, the rest of the ambush unseen (X022's skip to 0x7FFF, never reached, the display off: its X022 export-96 position write-backs of units 0x80, 0x94-0x99 and the caller's flag 0x280 still happen), `split_arm()`; X007 ends the battle after slot 17 (61) and keeps its record | 20.1 (held) |
-| 25 | S2 102 -> 255, into S1 20.1 | `SYNC_CUT_S2_PARTC`: X1BTL210's slot 6 (`f_0605E1F4`, region 7, flag 0x217) or slot 8 (`f_0605E2F4`, Edmund at 1 HP) arms the record as the battle leaves for part C; X1EV210's part C (`f_0605F300`) after the soldier's 0x90E "We're facing annihilation..." (C 0x9A8): a fade out, the move, the mark for its other half (`bank_cut_out`); the dispatcher (`f_0605E084`) leaves flag 0x856 and the exit for the return | 102.1 (held) |
+| 25 | S2 102 -> 255, into S1 20.1 | `SYNC_CUT_S2_PARTC`: (27 Nov) part B in this stretch skips the trap's dialogue (below); X1BTL210's slot 6 (`f_0605E1F4`, region 7, flag 0x217) or slot 8 (`f_0605E2F4`, Edmund at 1 HP) arms the record as the battle leaves for part C; X1EV210's part C (`f_0605F300`) after the soldier's 0x90E "We're facing annihilation..." (C 0x9A8): a fade out, the move, the mark for its other half (`bank_cut_out`); the dispatcher (`f_0605E084`) leaves flag 0x856 and the exit for the return | 102.1 (held) |
 | 26 | S1 20 -> 255, into S2 102.1 | `SYNC_CUT_S1_BRIDGE`: B15 back from its record; X1BTL115's slot 8 (`f_0605E2D0`) after the bridge scene (`f_0605ED78`, to Garzel's 0x88A "One problem down...") and `f_0605F6AC`: a fade out, `split_arm()`, 61 | 20.1 (held) |
-| 27 | S2 16 -> 103, into S1 20.1 | none: S2's part C again (`bank_cut_in`: unseen from its start to the camera move before "Damned Empire..." 0x918, C 0x9B2, shown from there), then B10 back from its record, won | 103.1 (the move's target: scene 103 still plays, a question) |
-| 28 | S1 97 -> 128, into S2 103.1 | none: B15 back from its record a second time, won; scene 97 whole with S1's chapter end (phase 1) | 128.1 |
+| 27 | S2 16 -> 103, into S1 20.1 | none: S2's part C again (`bank_cut_in`: unseen from its start to the camera move before "Damned Empire..." 0x918, C 0x9B2, shown from there), then B10 back from its record, won | 103.1 (the move's target; (27 Nov) the Synchronology passes scene 103 over, below) |
+| 28 | S1 97 -> 255, into S2 103.1 | (27 Nov) `SYNC_CUT_S1_CHAPTER`: B15 back from its record a second time, won; scene 97 (X1END3 `f_0605E0B0`, `f_0605E5B8`) to its blackout after Kahn's 0x8AB (C 0x9E0), before S1's chapter end: the move (`bank_cut_next`, no mark: its other half knows itself by switch 29 done) | 97.1 (held) |
+| 29 | S2 102 -> 255, into S1 97.1 | (27 Nov) `SYNC_CUT_S2_PARTD`: scene 103 passed over (its force changes made), then scene 102's part D (`f_0605F7C8`: Uryudo's 0x933 to Campbell's 0x93D, the walk-off) to its blackout (C 0x9D7), before S2's chapter end: the move and the mark; the dispatcher leaves flag 0x858 and exit 2 for the return | 102.1 (held) |
+| 30 | S1 97 -> 128, into S2 102.1 | none: S1 back at scene 97 (switch 29 done, 30 not: `bank_cut_next(SYNC_CUT_S2_PARTD + 1)`): both cutscenes passed over, S1's chapter end alone (flags 0x113 / 0x10F, the summary 0x8AC-0x8AE, the chapter-3 card and jingle; S1's force healed as flag 0x119 asks, no save offer), exit 1. **Armed from switch 24 on** (`armed_with` 24: its `after` is switch 24's): the fallback below | 128.1 |
+
+Then S2 at 102.1, part D's other half (`bank_cut_in(SYNC_CUT_S2_PARTD)`): S2's chapter end alone (flags 0x113 / 0x10F, the
+summary 0x93E, the chapter-2 card and jingle, flag 0x119: X002's next scene load heals Medion's force and offers the save,
+flag 0x859), exit 2 to Stump Village Entrance (105.1). Switch 31 (S2 113 -> 114, phase 1's 29 of 51) follows as before.
+
+**The chapter ends in the user's order** (20 Nov: "Once Synbios' scene blacks out, then Medion's post-battle scene plays,
+then Synbios chapter end plays, then Medion's, the heal affects both, the save appears from Medion's perspective only, then
+we continue with Medion to Stump"; 19 Nov: "just play S1 chapter end and then S2 chapter end text afterwards, then offer a
+save option for Medion who then continues to Stump. All Chapter Ends flags should retain their original function."). Each
+chapter end is its own scenario's code in its own bank: its summary text (each bank's text file), its card (each disc's
+STTL1.SPR, file 0x132 on S1's: the chapter-end routine, S1 X1END3 0x0605FA08 / S2 X1EV210 0x060610CC, loads stile n at n x
+0xD800, the cards differ between the discs) and its jingle (0x102). So S1 comes back once for its chapter end (switches
+29-30): two bank loads more than one shared chapter end would cost (about 430-500 frames black each), no text or art moved
+between banks. The flags keep their function: 0x113 / 0x10F (the chapter-end screen: no map, no objects) set and cleared
+in each, 0x119 (the card routine's "heal and save at the next scene load") set by both; S1's is answered in its scene
+(every member at 1 HP and without poison, then X002 export 65, as `x002_main` does) and cleared, so the one save offer is
+S2's, as Medion.
+
+**S2's scene 103 dropped** (X1TURI21, the meeting at the bridge from Medion's side; S1's scene 97 shows it; the user,
+round 45 "a)": "Its two changes still happen, unseen (Zero leaves Medion's force there)", and "The Zero/Eldar patch is just
+going to be a way of swapping them so that Eldar takes Zero's role in the story while Zero stays with Synbios."): in the
+Synchronology's mode (`bank_sync_on()`) its `f_0605E080` (slot 5's call) writes force nibble 0x6C = 0 and the party size 12
+(`x002_force_nibble_set(0x6C, 0)`, `x002_force_party_resize(0xC)`), clears flag 0x10D, and leaves by exit 1 (102.1) at
+once: the scene's files load with the screen black, no cutscene.
+
+**Part B's trap** (transitions_flow_2026-11-22 5; the user 22 Nov, round 19 "1 - agreed", round 22 "Keep it"): in switch 25's
+stretch (`bank_cut_next(SYNC_CUT_S2_PARTC)`) X1EV210's part B (`f_0605EB38`, C counter = the disc's id + 0x9A) plays the
+soldier's 0x8E3 to Grantack's 0x8E5, then runs unseen (X022's skip to 0x7FFF, the display off) through the trap's dialogue
+0x8E6-0x8FB (Garzel's trap, Edmund, the surrender talk, "flanked": S1's ambush showed them): its moves end at once, its
+turns are made, its music requests (0xF0, 0x13) left out; `bank_ff_end` after Synbios's hop and the three turns, so the
+camera's lead-in to Garzel's 0x8FC (its glide, angle, wait and pause) shows, then the arrival to 0x90C as before. Phase 1's
+order (the fallback) plays part B whole: S1 never showed the trap there.
+
+**The fallback: battle B15 won before its ambush** (the user, round 45 "a)": "Fall back to the earlier order (S2's scene 102
+and battle 10 whole, after S1's scene 97)."): switch 30 is armed from switch 24's arming on (`armed_with`; the layer takes
+the first transition whose `after` has fired and whose own bit is clear), so a B15 won before its cut (switch 24 never
+fires) plays scene 97 whole with S1's own chapter end (its heal and save, as Synbios) and its move 97 -> 128 is switch 30:
+S2 enters at 102.1 (its resume point from switch 23), plays part A, battle B10 whole (no cut armed: switch 24 not done),
+part B whole, scene 103 passed over, part D whole with its chapter end, and switch 31 follows. In the waterfall the same
+move comes only after switch 29 (S1's scene 97 is entered once B15 is won, and its cut 28 comes first). A B15 won during its
+second part (after switch 25, before the bridge) would take switch 30 too: S2 resumes at 102.1 with part C's other half due
+and plays on to its chapter end, S1's chapter end having played in scene 97 (not handled further: a question).
+
+**The retry: a resumed battle lost** (the user, round 45 "b)": "The whole waterfall again from the first cut (both battles
+and their switches)."): `decomp/include/sync_fall.h`, from each battle's defeat hook (X007 runs slot 10 at a result 2):
+S1 X1BTL115 slot 10 (`f_0605E344`, the original's an empty function) when switch 25 is done (B15 came back from its record),
+S2 X1BTL210 slot 10 (`f_0605E3A8`, after its own clears of 0x855 / 0x856) when switch 26 is done. `sync_fall_retry`:
+switches 24-30's done bits cleared (switch 24 the next again), both record places and the arming byte cleared, S2's resume
+point 102.1, the cut mark 24 (`SYNC_CUT_S1_FLANKED + 1`: X1EV210's dispatcher, at S2's next entry, clears flags 0x854-0x856
+and B10's won flag 0x3B2, so parts A-C and the battle play as the first time), and the waiting force (the other scenario's,
+cut without healing) healed with X002 export 65 (`GS[0x102]` set to it for the call). S1's loss goes on by its own defeat
+exit (Vagabond 98.6) and its own way back to the bridge: B15 fresh (its intro, its ambush), the cut at "flanked" again.
+S2's loss needs a switch to S1: **the retry switch** (the table's `retry`, out of the chain: S2 16 -> 93, B10's defeat exit
+to Rhineside Church, into S1 at its resume point 20.1, S2 held at 102.1; done bit 53, `after` 55, so armed only by bit 54,
+which no switch sets and X1BTL210's hook sets with bit 53 cleared): B15 fresh at once. A B10 lost before its cut (not
+resumed) after that finds the retry switch done and retries as S2 does. EXP gained and items used stay, as after any lost
+battle; a B10 already won (B15 lost in its third part) is fought again.
 
 The move 20 -> 255 / 102 -> 255 names the switch only (no original scene change goes to 255; S1 has 173 rows, S2 206).
 **`BANK_TR_HOLD`** (banks.h 0x20, a RESUME transition's flag; banks.c `bank_transition`, +20 bytes in the sync layer's

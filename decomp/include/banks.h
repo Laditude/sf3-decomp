@@ -367,7 +367,7 @@ s32 bank_force_list();
  * mark: one with no other half (S2's switching point: the scene's own end, then the other bank from its resume point)
  * or an other half that knows itself by the switches done (S2's post-battle scene after switch k - 1 brought it in) */
 #define bank_cut_next(k)    ((k) < BANK_TRANSITIONS && BANK_CAMP8(2) == BANK_MODE_CUT && BANK_CUT_NEXT(k))
-/* (28 Nov 2026) the Synchronology's mode at all (a scene it drops: S2's scene 103) */
+/* (27 Nov 2026) the Synchronology's mode at all (a scene it drops: S2's scene 103) */
 #define bank_sync_on()      (BANK_CAMP8(2) == BANK_MODE_CUT)
 #else
 #define bank_cut_out(k)     0

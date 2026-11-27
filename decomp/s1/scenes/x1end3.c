@@ -8,7 +8,7 @@
 undefined4 f_0605E088(void);
 void f_0605E0B0(void);
 
-/* (BANK_SYNC, 28 Nov 2026: the waterfall, transitions_flow_2026-11-22 14-17) S1 back here after S2's part D (switch
+/* (BANK_SYNC, 27 Nov 2026: the waterfall, transitions_flow_2026-11-22 14-17) S1 back here after S2's part D (switch
  * SYNC_CUT_S2_PARTD done, the next not): the chapter end alone (f_0605E5B8) */
 #define SYNC_S1_TAIL    bank_cut_next(SYNC_CUT_S2_PARTD + 1)
 
@@ -202,7 +202,7 @@ ORIG(0x0605E5B8) void f_0605E5B8(void)
   int tail;
   x002_cutscene_begin();
   x022_cutscene_start(0x6060b60);
-  /* (BANK_SYNC, 28 Nov 2026) S1 back after S2's part D: the chapter end alone, from the music's fade (the screen black from
+  /* (BANK_SYNC, 27 Nov 2026) S1 back after S2's part D: the chapter end alone, from the music's fade (the screen black from
    * X002's scene load) */
   tail = SYNC_S1_TAIL;
   if (tail) goto chapter_end;
@@ -306,7 +306,7 @@ chapter_end:
   s1st_sound_cmd(0xf0);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
-  /* (BANK_SYNC, 28 Nov 2026: the waterfall, transitions_flow_2026-11-22 14-17; the user 20 Nov: "Once Synbios' scene blacks
+  /* (BANK_SYNC, 27 Nov 2026: the waterfall, transitions_flow_2026-11-22 14-17; the user 20 Nov: "Once Synbios' scene blacks
    * out, then Medion's post-battle scene plays, then Synbios chapter end plays, then Medion's") Synbios's side stops at this
    * blackout after Kahn's 0x8AB (C 0x9E0), before S1's chapter end: the switch's move (S1 comes back to this scene,
    * BANK_TR_HOLD, for the chapter end after S2's part D); the scene's saved writes are all before it */

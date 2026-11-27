@@ -15,7 +15,7 @@ ORIG(0x0605E080) void f_0605E080(void)
 {
   undefined2 *puVar1;
 
-  /* (BANK_SYNC, 28 Nov 2026: the waterfall) the meeting at the bridge plays from S1's side (scene 97), so the
+  /* (BANK_SYNC, 27 Nov 2026: the waterfall) the meeting at the bridge plays from S1's side (scene 97), so the
    * Synchronology drops this scene (transitions_flow_2026-11-22 12); its saved writes still happen, unseen (the user, round
    * 45: "a)", "Its two changes still happen, unseen (Zero leaves Medion's force there)"; "The Zero/Eldar patch is just going
    * to be a way of swapping them so that Eldar takes Zero's role in the story while Zero stays with Synbios."): Zero out of
