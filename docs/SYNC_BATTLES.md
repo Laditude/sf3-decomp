@@ -461,15 +461,15 @@ around it (13-18) keep their moves. Both cuts are halves alone, so they carry no
 | # | Switch | What happens |
 |---|---|---|
 | 15 | S2 83 -> 11, into S1 70.1 | `SYNC_CUT_S2_SWITCHPOINT`: X1FED45's pre-battle scene (`f_0605E610`, entry 1) stops after Syntesis's 0x8F8 "We can barely hear them from here. Let's get a little closer." (C 0x997) and jumps to its own end: the music fade and 90-frame fade out, flag 0x809 (the tail's only saved write), exit 1 to battle B5. Dropped: the confrontation S1 shows and Uryudo's, Syntesis's and Grantack's 0x911-0x913 (the actual cut the user accepted). S1 then plays scene 70 from its start (phase 1) |
-| 18 | S1 71 -> 110, into S2 83.2 | `SYNC_CUT_S2_POSTBATTLE`: S1's post-battle scene plays whole; S2's (`f_0605FDE8`, entry 2), entered after this switch and before the next, runs unseen from its begin (`bank_ff_start(0x9DA)`: X022's skip, the display off): the lines identical to S1 scene 71's, Medion's "..." beats, the lines worded differently and the staging tied to them; `bank_ff_end` after Campbell's 0x93A (C 0x9D9) shows the rest: the joint group's nods and Medion's force walking off, the fade to black, the shot with Medion's force alone, Campbell's 0x93B "Come to think of it..." (C 0x9DA) to 0x940 "Let's go, Prince Medion.", S2's chapter end (0x941) and Anafect |
+| 18 | S1 71 -> 110, into S2 83.2 | `SYNC_CUT_S2_POSTBATTLE`: S1's post-battle scene plays whole; S2's (`f_0605FDE8`, entry 2), entered after this switch and before the next, runs unseen from its begin (`bank_ff_start(0x9DA)`: X022's skip, the display off): the lines identical to S1 scene 71's, Medion's "..." beats, the lines worded differently, the joint group's nods and Medion's force walking off, to the blackout; `bank_ff_end` there shows the rest from the next shot's own fade-in (Medion's force alone, music 0x17, Campbell's bounce), then Campbell's 0x93B "Come to think of it..." (C 0x9DA) to 0x940 "Let's go, Prince Medion.", S2's chapter end (0x941) and Anafect |
 
-The rows between 0x93A and 0x93B play because the plan skips only the staging leading *into* a skipped line (the user,
-19 Nov: "you won't be able to tell whose line the stage direction relates to so this may need to be approached case by
-case"); the nods answer Campbell's skipped farewell. Opening on the new shot instead (the skip's own stop at 0x9DA) is a
-one-line change, for the user.
+Where it starts showing is the user's (round 44, 27 Nov 2026): "In S2 There's a blackout between the nod and force
+leaving, and Cambpells' line "Come to think of it". The cut should come in after that blackout where the scene holding
+Campbell's line starts." The first version showed the nods and the force leaving (the plan's rule took only the staging
+leading *into* a skipped line); now they run unseen too.
 
 Cost (BANK_SYNC builds only; without it X1FED45's 39 sections compile to main's bytes): X1FED45 +8 bytes in
-`f_0605E610` (5,692 of its 6,084-byte slot) and +88 in `f_0605FDE8` (4,156 of 4,224); the layer and the bank files 0
+`f_0605E610` (5,692 of its 6,084-byte slot) and +24 in `f_0605FDE8` (4,092 of 4,224); the layer and the bank files 0
 (the table's moves are the same).
 
 **Switch 33 (S1 134 -> 28, "S1 B22") at the user's trigger** (round 42, BP10: "when Synbios leaves Lookover Tower for
@@ -483,14 +483,17 @@ Proof (27 Nov 2026, sync_run on the branch's all-in-one, the nightly's SYNC_EVEN
   0x998 (Syntesis's 0x997 the last said), the campaign's mark untouched (0: an out half alone), S2's slot with flag 0x809
   set. S2 83.1's first line 0x990 (Syntesis's 0x8F1) 1,739 frames after switch 14; the cut 3,341 frames after it; S1's
   scene 70 from its first line 0x966 (Masqurin's 0x831) 407 frames after switch 15.
-- **S2's battle B5 never ends on the all-in-one**: any end (every enemy or the leader at 0 HP) restarts it (round 0, the
+- **S2's battle B5 never ended on the all-in-one** (fixed by branch fix-s2-b5-warp / fix-fake-fns: X1BTL205's warp table had
+  been compiled as a fake function; `--battle-exit` and SYNC_BATTLE_EXIT are not needed once that is on main): any end (every enemy or the leader at 0 HP) restarts it (round 0, the
   set-up again, the game state's scene still 11), so the run stopped at switch 16 (no switch for 150,000 frames). Phase 1
   got through it only when the guide's move coincided with a forced win. `sync_run --battle-exit 2:11:83.2` (SYNTHETIC
   like a forced win; the nightly's SYNC_BATTLE_EXIT) sets the victory's scene with each forced win: run2 (from run1's
   switch-16 state) then made switches 17-24 with every check ok (17 and 18 by the game).
 - **The first entry-2 version failed its cut-in** (run2, switch 18): the skip set at `x002_cutscene_begin` was cleared by
   `x022_cutscene_start`'s X002 export 68 (`x022_begin`), so 0x9C1 showed after 156 frames. Fixed (the skip after
-  `x022_cutscene_start`); the proof run of the fix is run3 (see the report `Work/runs/agents/2026-11-27_sync3a.md`).
+  `x022_cutscene_start`). run3 (image img2, from power-on with `--battle-exit`): switches 1-18 with every check ok, the
+  cut-in shown from 0x9DA after **30 frames unseen** (then still from after 0x93A).
+- **Round 44's start point** (the skip ending at the blackout): RUN4_TEXT
 - **Switch 35's return to S1 at 28.1 opens with Masqurin's line**: on phase 1's image (img_b, run_b3's state after its
   switch 31, the same move; X1BTL123 unchanged since) the first message set is 0x985, 753 frames on, and the window reads
   "So this is the famous Great Wall..." (`Work/tmp/sync3a/scratch/b23_first.png`). Switch 33 was not reached in play this

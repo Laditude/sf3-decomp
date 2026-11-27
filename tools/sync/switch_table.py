@@ -66,9 +66,9 @@ ANCHORS = [
                   out='none: S1\'s scene 71 plays whole (the user, 18 Nov: "the entire post-battle scene until boarding the '
                       'train in S1 plays out")',
                   into='S2 83.2 (X1FED45 f_0605FDE8): the joint conversation (the lines S1\'s scene 71 has, Medion\'s "..." '
-                       'beats, the lines worded differently) and the staging tied to them run unseen (X022\'s skip, the display '
-                       'off) to after Campbell\'s 0x93A (C 0x9D9); shown from there: Medion\'s force taking its leave, the fade, '
-                       'Campbell\'s 0x93B "Come to think of it..." (C 0x9DA) to 0x940 and the chapter end (0x941)'),
+                       'beats, the lines worded differently), the nods and Medion\'s force leaving run unseen (X022\'s skip, the '
+                       'display off) to the blackout before Campbell\'s 0x93B; shown from the next shot\'s fade-in (the user, '
+                       'round 44): Campbell\'s 0x93B "Come to think of it..." (C 0x9DA) to 0x940 and the chapter end (0x941)'),
          phase2='built (27 Nov 2026, transitions_flow_2026-11-22 10): S2\'s post-battle scene 83.2 after this switch skips '
                 'the lines before 0x93B and the staging tied to them (the user, 19 Nov: "1 - skip these", "2 - go without '
                 'it")'),

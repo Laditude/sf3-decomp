@@ -1394,12 +1394,17 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **The out half is a jump to the scene's own end** (`goto cut` before its music fade and 90-frame fade out, flag 0x809,
   exit 1): the plan's "CUT, fade out" is the original's own fade, and the tail writes nothing else (S2's `f_0605E610`
   only tests 0x420 / 0x421 between the cut and its end). Cost 8 bytes in the sync build (5,692 of the 6,084-byte slot).
-- **The in half is phase 2's replay with its own end point.** The skip starts at the cutscene's begin with the display
-  off and ends after Campbell's 0x93A (C 0x9D9, `bank_ff_end`), so the rows the plan keeps play: by the plan's rule only
-  the staging leading into a skipped line goes with it, and the rows after 0x93A (the nods, Medion's force walking off,
-  the fade, the new shot, Campbell's bounce) lead into 0x93B. Ending at the say of 0x9DA instead (the skip's own stop)
-  would leave those out: a one-line move if the user wants the scene to open on the new shot. Cost 88 bytes (4,156 of
-  4,224). The layer and the bank files are unchanged (the table's moves are the same).
+- **The in half is phase 2's replay with its own end point.** The skip starts after `x022_cutscene_start` (its X002
+  export 68 runs `x022_begin`, which clears the skip flag: the first version, set at `x002_cutscene_begin`, showed 0x9C1)
+  with the display off, and ends at the blackout before Campbell's 0x93B (`bank_ff_end` before the next shot's own
+  fade-in, so the display comes on while the colours are still black): the user's round 44, "The cut should come in after
+  that blackout where the scene holding Campbell's line starts". (The first version ended after 0x93A, showing the nods
+  and Medion's force leaving, by the plan's rule that only staging leading into a skipped line goes.) Ending at the
+  skip's own stop (the say of 0x9DA) would have left out the shot's fade-in and Campbell's bounce. Cost 24 bytes (4,092
+  of 4,224). The layer and the bank files are unchanged (the table's moves are the same).
+- **S2's battle B5 never ended** on these images (any end restarted it, the scene left at 11): our scene C, X1BTL205's
+  warp table compiled as a fake function (fixed on fix-s2-b5-warp / fix-fake-fns). `sync_run --battle-exit` (SYNTHETIC)
+  and the nightly's SYNC_BATTLE_EXIT carried the runs past it until that fix is on main.
 - **Switch 33 was already at the user's corrected trigger.** Round 42 (BP10) puts S1's B22 hand-over at Synbios leaving
   Lookover Tower for the Great Wall and S1's return at Masqurin's Great Wall line. Phase 1 had resolved the hand-over's
   line (Palsis's 0x86A, spoken after B23) to the scene end nearest before B23: S1 134's exit 3 -> 28.1, which is that
