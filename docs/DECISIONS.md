@@ -354,6 +354,12 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Builder
 
+- **27 Nov 2026, in chat: the translation's engine values** (sheet row "Translation link"; options (a) the builder reads
+  them from the player's translated discs at build time and gives them to the C as a generated list, nothing kept in the
+  project, the PC installer the same; (b) our own English layout values behind a switch): "A) for the translated disc".
+  So (a). With SF3PC's constraint (`TRANSLATION_CHANGES.md` "SF3PC's constraint"): one (site id, value) format, a
+  generated header on the Saturn, a runtime table filled from the install under PLATFORM_PC, the original's values the
+  default.
 - **20 Nov 2026, scene-file code-space bars** (question: show bars for the 7 scene files the Definitive's own fixes
   fill too, or only those your extra choices touch?): "Add it to part of an expanded display, along with other items
   that are lower probability of being useful to a person selecting mods, but they should still flag if filled." So: an
