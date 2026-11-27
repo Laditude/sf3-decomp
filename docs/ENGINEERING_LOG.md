@@ -1656,3 +1656,26 @@ Work/runs/agents/2026-11-27_bprep2.md.
   picks to the front of its list. The block is under `#if OPT_BATTLE_PREP`: as `if (OPT())` it changed the switches-off code.
 - **The seed is no longer put back** (round 45, BPS2 b). The PD (bank 3) keeps step 1's picture alone until step 5 (BP11):
   the pd-standalone branch gives the PD Standalone the file.
+
+## 27 Nov 2026, bdata1: a data-only build for the PC, one conversion key, the translation's values without images (SF3PC request 37, O158)
+
+- **Data-only mode** (`build.py definitive --data-only --layout FILE`, SF3_DATA_ONLY=1): the compile-free path is a set of stand-ins
+  at the places that call the toolchain, not a second pipeline, so every data step stays the normal one (tools/decomp/dataonly.py).
+  hybrid.build copies the original (build_modules, scenes.py through hybrid.build, effects.py), scenes.py `build` copies the
+  originals, banks_build `layer` writes the head and zeros, `relink` and `high1st` copy the packed stand-ins as the relinked ones,
+  campsel_build / bestiary_build (`_finish`, the old tail) write zeros with the data block where the recorded map puts it,
+  `run()` skips relink.py, decomp_image.sound_driver copies SOUND.ENV. The bank step's three checks that read the compiled code
+  (region free = nops in `put_in_region`, X008's parts, X019's records) are skipped under the flag: the stand-in module holds the
+  original's bytes there; the writes themselves are the normal ones, so the data written is the same.
+- **Why a layout record:** the bank step's addresses come from the relinked layout (end of code, free regions, S1's transplanted
+  battle functions after the code, `relink_back`'s old/new addresses, the campaign block's place). That layout is a product of the
+  compile, so a toolchain-free run reads it from a record of a normal build's link maps (50 text files, 100 KB gz, our code's
+  addresses only). It holds for one switch list and one decomp/ (checked at the start). The alternative, shipping compiled
+  code's deltas, was not taken (it would be a distribution decision).
+- **Not covered:** scene files are not relinked (the PC takes the originals), OPT_BATTLE_PREP's overlay has no stand-in (it stops
+  and says so), the film re-encoding and the other data work stay in. A PC bundle without decomp/ (it holds only include/options.h
+  today) is not tried: the copy step copies decomp/.
+- **Cache key:** the keys differed only by the PD (`workdisc.key` includes the PD; the installer's ports step ran before it was linked;
+  the ports step is not redone when the PD arrives, so the builder's key was new). The PD adds only to `WORK/data`, so
+  `workdisc.prepare` copies a finished PD-less folder and reads the tables again.
+- **Translation:** the site list's `english` values and `patch=True` (TRANSLATION_CHANGES.md).

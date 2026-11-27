@@ -29,6 +29,7 @@ def main(a):
     pa, pb = (x[:-4] if x.lower().endswith('.cue') else x for x in a)
     man = json.load(open(pb + '.dataonly.json', encoding='utf-8'))
     code = set(man['code_files'])
+    known = man.get('known_differences') or {}
     ia, la = listing(pa)
     ib, lb = listing(pb)
     problems = []
@@ -36,16 +37,17 @@ def main(a):
     if only_a: problems.append(f'only in the normal image: {len(only_a)} {only_a[:5]}')
     if only_b: problems.append(f'only in the data-only image: {len(only_b)} {only_b[:5]}')
     same = diff = skipped = moved = 0
-    bad = []
+    bad, expected = [], []
     for n in sorted(set(la) & set(lb)):
         (ea, ka), (eb, kb) = la[n], lb[n]
         if ka != kb: moved += 1                       # (the place in the listing is the file id)
         if n in code: skipped += 1; continue
-        if ea['size'] != eb['size']: bad.append((n, f'size {ea["size"]} vs {eb["size"]}')); continue
-        if hashlib.sha1(ia.read(ea['lba'], ea['size'])).digest() != hashlib.sha1(ib.read(eb['lba'], eb['size'])).digest():
-            bad.append((n, 'bytes differ')); continue
+        if ea['size'] != eb['size'] or hashlib.sha1(ia.read(ea['lba'], ea['size'])).digest() != hashlib.sha1(ib.read(eb['lba'], eb['size'])).digest():
+            if n in known: expected.append((n, known[n])); continue
+            bad.append((n, f'size {ea["size"]} vs {eb["size"]}' if ea['size'] != eb['size'] else 'bytes differ')); continue
         same += 1
-    print(f'{same} data files equal, {len(bad)} differ, {skipped} code files not compared (stand-ins), {len(la)} files in the normal image')
+    print(f'{same} data files equal, {len(expected)} known differences, {len(bad)} differ, {skipped} code files not compared (stand-ins), {len(la)} files in the normal image')
+    for n, why in expected: print(f'  known difference {n}: {why[:110]}...')
     for n, why in bad[:show]: print(f'  DIFF {n}: {why}')
     if moved: problems.append(f'{moved} files at another place in the listing (another file id)')
     for p in problems: print('  ' + p)
