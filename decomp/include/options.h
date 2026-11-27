@@ -1135,8 +1135,12 @@
  * members the battle's own limit allows are chosen (the game's deployment to start with, the leader and Gracia locked),
  * "Are you ready for battle?" leaves it, the force is written (X002 export 22) and X012 x012_deploy_members (0x06074CD0)
  * deploys the picks in the order chosen (BP22, battle_prep.h BPREP_PICKS); the VDP2 registers and colours it changed
- * are put back (not the random seed: round 45, BPS2 b). Steps 3-5 (the member window and swaps, the storage bar, the
- * cases) follow. Catalog battle-preparation (Quality of life) */
+ * are put back (not the random seed: round 45, BPS2 b). Step 3 (27 Nov 2026): the member window under the grid (X026's
+ * x026_info_draw in the mockup's places: max HP / MP dropped, ITEM and the bag's icons from ITEM_CG.DAT, which the screen
+ * reads to X014's backdrop scratch 0x002E0000), the item cursor on the menu button (A), a bag item put on by the game's
+ * equip rules (x008_equip_ask: X002 exports 42, 45, 66, the worn piece's item row +3 bits 0 and 3), and BP17's stat
+ * flicker (X003 colours 19 and 20 added, put back). Steps 4-5 (the storage bar, passing items, the cases) follow.
+ * Catalog battle-preparation (Quality of life) */
 #ifndef OPT_BATTLE_PREP
 #define OPT_BATTLE_PREP 0
 #endif
