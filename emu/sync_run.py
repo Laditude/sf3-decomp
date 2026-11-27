@@ -484,11 +484,13 @@ def main():
                 bid, size = b[4], b[2] << 8 | b[3]
                 if bid not in held:                      # (a record moved to the home is the one already held)
                     mons, chars, g = tables()
-                    held[bid] = (mons, chars, g, f)
+                    r_ = h.read(at, 16 + 128)            # its head: round, leader and fronts, camera, turn index, turn list
+                    rg = dict(round=r_[5], lead=tuple(r_[6:10]), turn=r_[14], order=list(r_[16:16 + r_[15]]))
+                    held[bid] = (mons, chars, rg, f)
                     n_m = sum(1 for i in range(60) if mons[0xB0 * i + 0x10] | mons[0xB0 * i + 0x11])
                     n_c = sum(1 for i in range(60) if chars[0xB0 * i + 0x98] | chars[0xB0 * i + 0x99])
                     splits.append((f, 'kept', bid, f'{size} bytes at {at:08X}', f'round {g[0x11F]}, {n_m} monsters, '
-                                   f'{n_c} characters, turn {g[0x2B]} of {next(k for k in range(80) if g[0x2C + 2 * k] == 0xFF)}', None))
+                                   f'{n_c} characters, turn {g[0x2B]} of {next((k for k in range(80) if g[0x2C + 2 * k] == 0xFF), 80)}', None))
                     say(f'  frame {f}: SPLIT a record of battle {bid:#x} written at {at:08X} ({size} bytes): round '
                         f'{g[0x11F]}, {n_m} monsters, {n_c} characters (bank {snap.bank} scene {snap.scene})')
                 else:
@@ -500,16 +502,25 @@ def main():
             mons0, chars0, g0, f0 = held.pop(bid)       # applied: compare with the cut's
             mons, chars, g = tables()
             bad = []
+            stats, units = [], 0
             for nm, t0, t1, pres in (('monster', mons0, mons, lambda r, i: r[0xB0 * i + 0x10] | r[0xB0 * i + 0x11]),
                                      ('character', chars0, chars, lambda r, i: r[0xB0 * i + 0x98] | r[0xB0 * i + 0x99])):
                 for i in range(60):
                     if not pres(t0, i): continue
-                    for o in SPLIT_D + list(range(0x85, 0x95)):
+                    units += 1
+                    for o in SPLIT_D:                    # the record's 41 bytes: must be the cut's
                         if t0[0xB0 * i + o] != t1[0xB0 * i + o]: bad.append(f'{nm} {i} +{o:#x}')
-            for o in [0x11F, 0x100, 0x101, 0x102, 0x103, 0x2B] + list(range(0x2C, 0x2C + 2 * 60)):
-                if g0[o] != g[o]: bad.append(f'game state +{o:#x}'); break
+                    for o in range(0x85, 0x95):          # the current stats: the set-up's unless a status (info)
+                        if t0[0xB0 * i + o] != t1[0xB0 * i + o]: stats.append(f'{nm} {i} +{o:#x}')
+            n_ = next((k for k in range(80) if g[0x2C + 2 * k] == 0xFF), 80)
+            now = dict(round=g[0x11F], lead=tuple(g[0x100:0x104]), turn=g[0x2B], order=[g[0x2D + 2 * k] for k in range(n_)])
+            for k_ in ('round', 'lead', 'turn', 'order'):
+                if now[k_] != g0[k_]: bad.append(f'{k_} {now[k_]} (record {g0[k_]})')
             ok = not bad
-            splits.append((f, 'applied', bid, f'{f - f0} frames after the cut', f'round {g[0x11F]}', 'ok' if ok else 'FAIL: ' + ', '.join(bad[:8])))
+            say(f'  frame {f}: SPLIT {units} units compared; the current stats differ in {len(stats)} bytes' +
+                (f' ({", ".join(stats[:8])})' if stats else ''))
+            splits.append((f, 'applied', bid, f'{f - f0} frames after the cut', f'round {g[0x11F]}, {units} units, turn {g[0x2B]} '
+                           f'of {n_}', ('ok' if ok else 'FAIL: ' + ', '.join(bad[:8])) + (f'; stats differ: {len(stats)}' if stats else '')))
             say(f'  frame {f}: SPLIT battle {bid:#x} back from its record ({f - f0} frames after the cut): every kept byte of '
                 f'its units, the round and turn order as at the cut: ' + ('ok' if ok else 'FAIL ' + ', '.join(bad[:12])))
             if not ok and first_fail[0] is None: first_fail[0] = f'the continuation of battle {bid:#x} at frame {f}'
