@@ -116,15 +116,35 @@ def deploy(R, a, team, lead0, done):
     h = R.h
     for i in range(60): h.write(CHARS + 0xB0 * i + 0x99, bytes(1))
     on, msgs, lead = [], [], None
+    import struct, battle_prep_play as BP
+    fb = BP.bprep_file(a.bprep) if a.bprep else None
+    shown = False
     for f in range(a.frames):
         sc = R.scene()
         on = [i for i in range(60) if h.read(CHARS + 0xB0 * i + 0x99, 1)[0]]
         if sc and sc[0] != 0x17 and on: break
-        R.run(1, ('B',) if f % 40 in range(20, 24) else ())
+        # the battle preparation screen (BATTLE_PREP; the PD's picture, BPS3): SGL's register copy has NBG0 alone on and the
+        # fade in over: the screen is up (VDP2 checked in a state, a screenshot), then Start (3 frames) leaves it
+        regs = h.read(BP.VREGS, 0x120)
+        bgon, coar = struct.unpack_from('>H', regs, 0x20)[0], struct.unpack_from('>H', regs, 0x114)[0]
+        if bgon == 0x0101 and coar == 0 and not shown and h.read(BP.TABLE, 4) == BP.MAGIC:
+            shown = True
+            h.buttons = set(); h.run(2)
+            st = h.state_bytes()
+            open(os.path.join(a.out, 'bprep_screen.state'), 'wb').write(st)
+            R.shot('bprep_screen')
+            R.say(f'frame {f}: the battle preparation screen is up (the SGL copy: NBG0 alone on, the fade in over)')
+            words, cram, vram = BP.vdp2(st)
+            BP.check_screen(R, words, cram, vram, fb, 3)
+            R.fails += 0
+            R.run(3, ('START',))
+            continue
+        R.run(1, ('B',) if f % 40 in range(20, 24) and not (bgon == 0x0101 and not shown) else ())
     else:
         R.shot('no_battle'); R.check(False, f'no deployment seen (scene {R.scene()})'); return done()
     R.say(f'frame {f}: scene {R.scene()}, deployed {", ".join(R.name(i) for i in on)}')
     R.check(sorted(on) == sorted(team), 'the deployed characters are the team')
+    if a.bprep: R.check(shown, 'the battle preparation screen was shown before the battle')
     # the intro: the message variable (FADE + 20, 0x06023B04) each frame; a line said moves it on by one
     for k in range(900):
         R.run(1)
@@ -192,6 +212,8 @@ def main():
                     '0x06023B04 (said: it moves on by one; left out: it stays), and a battle lost by the leader only')
     ap.add_argument('--with-hero', action='store_true', help='--final: the save own team kept (the hero among it); the hero '
                     'HP set to 0 after the intro (SYNTHETIC; he is not the leader): the battle goes on; then then the leader: lost')
+    ap.add_argument('--bprep', help='--final: the build battle preparation folder (_BPREP.BIN, bprep.map): the screen VDP2 '
+                    'registers, CRAM and bitmap checked against its picture (BATTLE_PREP on)')
     ap.add_argument('--frames', type=int, default=6000)
     ap.add_argument('--install', nargs=2, metavar=('NEW', 'OLD'), help='SYNTHETIC: once the image has loaded the X026 file '
                     'OLD at 0x06078000 (the hub, before its member selection), NEW written over it in RAM (a switch-on build '
