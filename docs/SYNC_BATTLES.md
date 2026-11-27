@@ -526,12 +526,24 @@ object): the leaving bank's resume point is the transition's own scene and entry
 the move's target. `tools/sync/switch_table.py` writes it from a switch's `hold` (the anchor 'Dantares: The gods' and its
 EXTRA list), `banks_build.py sync_blocks` sets the bit.
 
-### The continuation record in X007 (OPT_SPLIT_BATTLE on with BANK_SYNC)
+### The continuation record: X039's code, X007's hooks (OPT_SPLIT_BATTLE on with BANK_SYNC)
 
-- **Where the code is**: `decomp/s3/splitbtl.c` compiled into `x007.c` (`SPLIT_IN_X007`: static, inlined into
-  `x007_battle`, its only caller; `emu/split_battle_test.py` still compiles the file alone). With the switch off no byte
-  changes (x007.c's object byte-identical to main's, with and without SCENARIO_BANKS / BANK_SYNC). With it on
-  `x007_battle` grows 3,320 -> 5,064 bytes (no tables: a module's C may have no .rodata, so the bitmaps are walked with a running mask and the kept bytes come from `split_next`); the relinked all-in-one's X007 had 2,696 bytes free at its end.
+- **Where the code is** (27 Nov 2026, sync4b): `decomp/s3/splitbtl.c` compiled into `x039.c` (`SPLIT_IN_X039`: static,
+  inlined into three HELPERs, pins in X039's relinked free tail: `x039_split_begin` 0x060C59FC, 108 bytes;
+  `x039_split_resume` 0x060C5DF0, 776; `x039_split_cut` 0x060C64A8, 856; `split.h` SP_AT_*, `tools/decomp/x039_map.json`).
+  X007's `x007_battle` keeps four hooks (52 bytes): the begin call, the resume call, the arming byte's test after the
+  reinforcements' block and the cut's flag (`x002_flag_set_stub(x039_split_cut())` for a result 61). X039 is resident
+  from x002_main's first load to the ending, so through every battle. `emu/split_battle_test.py` still compiles the file
+  alone. The packed layout holds none of the three (its largest free part is 300 bytes), so with the switch X039's packed
+  build stops (tolerated: "not packable with the switches (relink builds them)") and the image takes the relinked X039,
+  as it does without the switch. With the switch off no byte changes (x007.c's, x039.c's and x002.c's objects
+  byte-identical to main's, with and without SCENARIO_BANKS / BANK_SYNC / SAVE_UNIFIED).
+  Why not X007 (sync4's first build): inlined into `x007_battle` the code took 1,744 bytes (3,320 -> 5,064) and the
+  all-in-one with the Definitive preset left X007 1,366 bytes over its room (the 2,696 bytes "free at its end" were the
+  room S1's battle functions and the battle block take; the preset alone leaves the code 290 bytes). To keep X007 at
+  least 300 bytes clear, CONFIG_PAGE's `x007_fac_pick` (72 bytes, the target cursor's speed) moved to X039 as well
+  (`x039_fac_pick`, pin 0x060C6B18): the relinked all-in-one's X007 has 326 bytes spare with the Synchronology, S1's
+  and S2's 414.
   `banks_build.py` adds `-DOPT_SPLIT_BATTLE=1` with BANKS_SYNC, so X039 also gets SAVE_UNIFIED's `su_cont` (the record
   saved with the game, 1,604 bytes more per SF3SYNC save) and X032 its sizes.
 - **Version 2** (`SPLIT_VERSION` 2): +4 the battle id (game state +0x19, the id's low byte), so a record is applied only to
@@ -540,14 +552,14 @@ EXTRA list), `banks_build.py sync_blocks` sets the bit.
   depth, 0x06001000-0x06001CFF zero in all of 1,458 states, SCENARIO_BANKS.md 13.11), for a battle cut while another waits
   in the home (switch 25: Medion's while Synbios's waits; switch 26: Synbios's while Medion's waits). It waits there
   through a cutscene and the bank switch only, where no save can be made, and takes the home as soon as the home's record
-  is applied (`x007_split_settle`). Not saved. The second place counts only while the home holds a record, and a new game
+  is applied (`x039_split_resume`). Not saved. The second place counts only while the home holds a record, and a new game
   clears both and the arming byte (`x002_new_game`), so a record of an earlier game or of a soft reset is never applied.
 - **Arming**: a byte of its own (`SPLIT_ARM`, 0x060C738C, the home's first byte past the record's 1,600: not saved), so
   arming does not touch a waiting record. A scene arms with `split_arm()` (split.h); X007 ends the battle with 61 right
   after the reinforcements' block (a cut in slot 17), or the hook returns 61 itself (slots 6, 8).
 - **At the cut** (`done:`, result 61 and armed): the record into the home (or the second place), flag 0x10B set (no
   healing: the force waits as it stands), no flag 0x109 (the next scene and the other battle start as their own).
-- **Coming back**: at `x007_battle`'s start, a record of this battle (`x007_split_find`: home, then the second place)
+- **Coming back**: at `x007_battle`'s start, a record of this battle (`x039_split_begin`: home, then the second place)
   clears flag 0x109 (a scene's own return sets it: X1EV210's part C), skips slots 18 and 4 (X1BTL115's slot 4 replays the
   intro while flag 0x582 is clear, and no S1 scene sets it), does the rest of the fresh set-up (the joining list, round,
   turn order, X019, `x012_export8`'s deployment, flags 0x114 / 0x22A), applies the record, sets 0x109 (no slots 5 and 6

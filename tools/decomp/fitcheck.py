@@ -207,7 +207,10 @@ def report(target, mode, banks, log, bad, secs):
         man = json.load(open(mf))
         # (x018room) an extension the module didn't need is spare room too: the relink takes it when the region is full
         exts = relink_modules.EXT
-        spare = lambda m: m['free'] + (0 if m.get('ext') or m['module'] not in exts else exts[m['module']][1] - exts[m['module']][0])
+        # (sync4b, 27 Nov 2026) the room a module's code must leave at its region's end (relink_modules.ROOM: X007's for S1's
+        # battle functions and the battle block, X013's, X002's rows, the icon tables; X039's reservations) is no spare
+        # room: `free` counts it (X007 showed 3,038 bytes spare where its code had 342)
+        spare = lambda m: m['free'] - m.get('room', 0) + (0 if m.get('ext') or m['module'] not in exts else exts[m['module']][1] - exts[m['module']][0])
         for m in sorted(man, key=spare):
             if m['module'] in ('X003', 'X018') or spare(m) < NEAR:
                 hole = f', items\' text hole {m["hole"][0]:08X}+{m["hole"][1]}' if m.get('hole') else ''
@@ -217,6 +220,7 @@ def report(target, mode, banks, log, bad, secs):
                              f'the file {m["size"]} bytes)')
                 elif ext:
                     hole += f'; {spare(m) - m["free"]} of them its extension {ext[0]:08X}-{ext[1]:08X} (EXT), unused'
+                if m.get('room'): hole += f'; its last {m["room"]} bytes another file\'s or reserved'
                 lines.append(f'{m["module"]}: {spare(m)} bytes spare (region {m["lo"]:08X}-{m["hi"]:08X}, code ends {m["end"]:08X}{hole})')
     lines.append(f'{secs / 60:.1f} min')
     return ok, lines
