@@ -6738,3 +6738,27 @@ None of these is changed by the builds (the words keep their values; nothing rea
 no fix. A 4-aligned value equal to a moved function's start would be, by relink.py's rule for words outside the code
 ("any other word outside the code that names a function's start"): a coordinate or a compressed byte run is safe only
 while it doesn't equal one.
+
+## What a battle's load leaves free and rewrites, for the battle preparation screen (code + Beetle, 27 Nov 2026; step 1)
+
+- **Every battle rewrites VDP2 bank B1 and palette 5.** `x007_battle` (0x0605A1D0) calls the combat overlay's exports 62-64
+  for every battle, fresh or resumed: X014 `x014_backdrop_queue` reads BTLENKEI.DAT's 64 KB entry, `x014_backdrop_load`
+  (0x06090550) reads it to 0x060B0000 (0x060A0000 with the debug flag 0x120), queues its 256 colours to CRAM colour 0x500
+  (`s1st_cram_queue`: 0x25F00A00-0x25F00BFF), decompresses the picture to work RAM-L 0x2E0000 (0x270000) and DMAs 0x20000
+  bytes to 0x25E60000: the whole of B1. `x014_backdrop_layer` (0x06090788) makes NBG0 that bitmap (CHCTLA's NBG0 bits 0x12
+  through `sgl_flags_a` GBR+232, the bitmap at 0x60000 into MPOFN through GBR+253, palette 5 through `sgl_byte_ffcec_set`).
+  So anything left in B1 or palette 5 before the battle is overwritten before the map shows. (For the overlapped load the
+  study proposed at 0x060A0000: the backdrop's read uses 0x060B0000-0x060BFFFF at every battle's start.)
+- **VDP2 at the blackout** (SGL's register copy 0x060FFCC0, two of the user's S3 saves loaded): the HQ (SFORCE33_14) RAMCTL
+  0x1383 (A and B in two banks each, CRAM mode 1, RDBSA0 3 and RDBSB1 2: B1 holds RBG0's pattern names), CYCB1L 0x44FF
+  (NBG0's character reads in T0 and T1), BGON 0x111E (NBG1-3 and RBG0; NBG0 off), CHCTLA 0x1010, MPOFN 4, PRINA 0x0400
+  (NBG0 priority 0), CLOFEN 0x73; a battle's game state before its set-up (SFORCE33_15) RAMCTL 0x130B, BGON 0x001F, PRINA
+  0x0402, the colour offset at -255 (the fade). B1 is dead at a field's blackout.
+- **1ST's fades start from the last target**: `s1st_fade_start` (0x060140D0) sets the fade's start to the previous fade's
+  target, not to the colour now, so a fade begun before the previous one ends jumps to that target first (a fade out begun
+  during a fade in flashes full brightness). Wait for `s1st_fade_wait` before starting the next.
+- **An S1 save made during a battle resumes it in S3's engine** (the user's SFORCE31_05, battle 2, in the all-in-one): flag
+  0x109 is set when the game state shows the save's scene, and no deployment ran in 40,000 frames (the battle preparation
+  screen, which needs a fresh battle, doesn't open either).
+- **The overlay's 1ST calls** (frame wait 0x060111C0, part read 0x06012510, fade wait 0x06014090, fades 0x0601423C and
+  0x06014260) are pinned in the relinked 1ST (the all-in-one's map): another file names each by address.
