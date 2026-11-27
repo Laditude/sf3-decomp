@@ -6656,3 +6656,29 @@ From the battle preparation study (`Work/runs/agents/2026-11-26_battleprep_study
   `rts; mov.l r15,@(60,r7)` after the padding word 0x0000) for a function, scene_pipe's draft f_060608CA passed its
   tests, and as C its slot was freed. Fixed by dropping that C (syncb5); every other scene file's warp table on the four
   discs equals its input (S1 159, S2 190, S3 169, PD 28 files compared).
+
+## Scene data that reads as an address inside the file (code, 27 Nov 2026; fakefn)
+
+A word in a scene file's data with a value in 0x0605E000..end is not always a pointer. The eleven such words syncb5's
+audit found pointing into the middle of a replaced function (X1BTL205's shape) are all values, read as numbers:
+
+- **S1's object lists** (5-word records {template, state, x, y, z}, ended by a 0 template) go to the library's list
+  loader (the copies of X1ASCASL 0x0605FE84; each record to the copy of 0x0605F528, which for a template whose first
+  halfword is 0xFFFE allocates an object (X005) and puts x, y, z, 16.16, at obj+0x0C/0x10/0x14 and obj+0x3C/0x40/0x44,
+  scale 1.0 at obj+0x1C..0x24). X1BTL02's list 0x06060C6C, X1BTL103's 0x06062974 and X1OP101's 0x0605FAFC each place an
+  object at x = 0x0605F02C / 0x0605F0E4 / 0x0605F020 (1541.94), y = 0xFF450000 (-187.0), z = 0x026E0000 (622.0).
+- **Entry points** (header slot 4, 16-byte records {s16 id, flag, x, y, z, angle}): S1 X1MAROIN id 5 (0x06061580) and
+  X1MARY id 15 (0x06060C80) have x = 0x0605 (1541), y = 0xF048 / 0xF08C, z = 0x0588 (1416), angle 0x8000; x and y
+  together read 0x0605F048 / 0x0605F08C.
+- **S3 X1DLMANT** 0x0605E9C0: `actor_walk_to(7, 924.0, 1542.0)`, the z literal 0x06060000 (the C writes it `0x606 << 16`).
+- **PD X1ILLUST**: two compressed images, 0x06061124 (to 0x06065CE8) and 0x06065EE8 (to the file's end), which
+  0x0605E3DC hands to `s1st_decompress`; their bytes hold 0x06060020 (at 0x06061D04 and 0x060661BC) and 0x060605E2 (at
+  0x06065F3C).
+- **X1DREAM** (S3 and PD) 0x06060460 = 0x0605EEF0 is a real code address: SHC's long jump (push r13, load, jmp @r13, pop
+  r13) from the far blocks TAIL(0x060603D4) back to 0x0605E714's menu label. The C of 0x0605E714 does the blocks' work, so
+  the jump never runs in our builds.
+
+None of these is changed by the builds (the words keep their values; nothing reads the bytes they seem to point at), so
+no fix. A 4-aligned value equal to a moved function's start would be, by relink.py's rule for words outside the code
+("any other word outside the code that names a function's start"): a coordinate or a compressed byte run is safe only
+while it doesn't equal one.
