@@ -489,18 +489,30 @@ def main():
     sw_seen = {SPLIT_HOME: bytes(5), SPLIT_TMP2: bytes(5)}
     applied = [None]                                         # (27 Nov 2026) the last record applied: (battle id, frame)
     retries = []                                             # (27 Nov 2026) the waterfall's retries: (frame, bits cleared, bank)
+    pre_held = set()                                         # (27 Nov 2026) --from: records waiting in the state (not compared)
+    if a.start:
+        for at in (SPLIT_HOME, SPLIT_TMP2):
+            b = h.read(at, 5)
+            sw_seen[at] = b
+            if b[0] == 2:
+                pre_held.add(b[4]); say(f'# a record of battle {b[4]:#x} waits at {at:08X} in the state (its application not compared)')
 
     def tables():
         return h.read(MONS + 0xB0 * 0x80, 60 * 0xB0), h.read(CHARS, 60 * 0xB0), h.read(gs(), 0x120)
 
     def split_watch(snap):
         """the continuation records written and applied (the docstring's Phase 3)"""
+        bid0 = h.read(gs() + 0x19, 1)[0] if 0x06000000 <= gs() < 0x06100000 else None
+        if bid0 in pre_held and all(h.read(at, 5)[0] != 2 or h.read(at, 5)[4] != bid0 for at in (SPLIT_HOME, SPLIT_TMP2)) \
+                and h.read(FLAGS + (0x109 >> 3), 1)[0] >> (0x109 & 7) & 1:
+            pre_held.discard(bid0); applied[0] = (bid0, f)
+            say(f'  frame {f}: SPLIT battle {bid0:#x} back from its record (waiting in the --from state: not compared)')
         for at in (SPLIT_HOME, SPLIT_TMP2):
             b = h.read(at, 5)
             was = sw_seen[at]
             if b[0] == 2 and (was[0] != 2 or was[4] != b[4]):   # a record written (or moved here from the second place)
                 bid, size = b[4], b[2] << 8 | b[3]
-                if bid not in held:                      # (a record moved to the home is the one already held)
+                if bid not in held and bid not in pre_held:   # (a record moved to the home is the one already held)
                     mons, chars, g = tables()
                     r_ = h.read(at, 16 + 128)            # its head: round, leader and fronts, camera, turn index, turn list
                     rg = dict(round=r_[5], lead=tuple(r_[6:10]), turn=r_[14], order=list(r_[16:16 + r_[15]]))
@@ -635,7 +647,7 @@ def main():
                 f'{min(gone) + 1} is the next again; records {h.read(SPLIT_HOME, 1)[0]}/{h.read(SPLIT_TMP2, 1)[0]}, mark '
                 f'{snap.cut}' + ('; the retry switch armed' if armbit in snap.done and armbit not in prev.done else ''))
             done = min(gone)
-            held.clear(); applied[0] = None
+            held.clear(); pre_held.clear(); applied[0] = None
             prev = snap
             continue
         if armbit is not None and armbit in snap.done and armbit not in prev.done:
