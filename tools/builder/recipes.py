@@ -812,7 +812,7 @@ def _tree_sig(root, rels, contents=True, skip=()):
 
 def _trv_text(job):
     """the generated transl_values_gen.h of this job (with_translation_values), '' when the build has none"""
-    d = job.env.get('CPATH') if job else None
+    d = getattr(job, 'env', {}).get('CPATH') if job else None
     p = os.path.join(d, transl_values.GEN_NAME) if d else None
     return open(p, encoding='utf-8').read() if p and os.path.isfile(p) else ''
 
@@ -1289,6 +1289,7 @@ def with_translation_values(run):
                 d = os.path.join(ctx['output_dir'], 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(ctx['prefix'])).strip('_') + '_trv')
                 os.makedirs(d, exist_ok=True)
                 transl_values.write_header(values, os.path.join(d, transl_values.GEN_NAME))
+                if not hasattr(job, 'env'): job.env = {}
                 job.env['CPATH'] = d
                 job.say(wording.t('msg.build.translation_values', count=len(changed), discs=', '.join(sorted(set(src[k] for k in changed)))))
         return run(job, plan, ctx)
