@@ -569,7 +569,7 @@ EXTRA list), `banks_build.py sync_blocks` sets the bit.
   first) and lets the second place's record take the home.
 - **Variables**: battle 0x32 (S2 B10, X1BTL210) keeps 0x060610EC (the round of part B; part C waits for a later round).
 
-### Proof (queued, 27 Nov 2026)
+### Proof (27 Nov 2026, sync4b)
 
 `emu/sync_run.py` (phase 3): a `hold` switch checks that resume point; the guide never forces a hold switch's move; the
 split watch logs each record written (battle, place, size, round, units) and, when its battle comes back, compares every
@@ -578,7 +578,11 @@ cut's (a report table); a skip to 0x7FFF is an unseen run to a code point. `--sp
 wins; the nightly passes it): unit 0 on cell (18, 19) in B15 before the ambush (region 3, hook 22's arrival test), flag
 0x282 before the bridge scene, flags 0x213 / 0x217 in B10 before parts B / C; no forced win in those battles before their
 cut. `--until N` stops after switch N. `tools/decomp/fitcheck.py --sync` lays the all-in-one out with the Synchronology
-(the builder's default) instead of without it. Results: `Work/runs/agents/2026-11-27_sync4.md`.
+(the builder's default) instead of without it. Results: `Work/runs/agents/2026-11-27_sync4b.md`: the all-in-one with the
+Synchronology from power-on (`Work/tmp/sync4/run1/sync_run.md`), switches 1-28 all checks ok; records kept 0xf 772 bytes at
+the home (frame 480,573), 0x32 669 at 0x06001000 (499,338), 0xf 755 at 0x06001000 (503,735); applied 0xf (500,716), 0x32
+(505,738), 0xf (509,150), each with every kept byte, the round and the turn order as at its cut; part C unseen 42 frames,
+shown from 0x9B2. B15's last continuation was lost (the AI-led leader, OPEN_ISSUES O155), so the guide moved to scene 97.
 
 ### Not built (phase 2's parts of the waterfall, and edges)
 
