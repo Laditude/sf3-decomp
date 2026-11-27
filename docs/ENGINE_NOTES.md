@@ -6640,3 +6640,19 @@ From the battle preparation study (`Work/runs/agents/2026-11-26_battleprep_study
   flag 0x547 is clear (set right after it): counter 0x985 (the bank's 0x850 + 0x135), Masqurin's "So this is the famous
   Great Wall...", then 0x986-0x98B (0x851-0x856), then the battle's files. So any entry to 28.1 before that battle was
   fought opens with Masqurin's line.
+
+## A battle that restarts at its end: X002's warp finds no section (code + Beetle, 27 Nov 2026; S2 battle B5, syncb5)
+
+- **The move after a battle** is X002's scene loop (`x002_main`, 0x0602C7E4): X007's result (1 won, 2 lost, 62 Egress, 61
+  suspended) is passed to the warp (`x002_warp`, export 2, 0x0602C6F8) as an exit id, looked up in the battle file's own
+  warp table (header +0x18, the pointer at 0x0605E018). S2 X1BTL205 (row 11, battle 0x2D, Varlant at the Railway
+  Switching Point): 0x060608C8 = section 11, {id 1 -> 83.2}, {id 2 -> 80.2}, {id 62 -> 80.2}, then 0x1FF. Each warp word's
+  guard field (bits 15-26) is 0xFFF there, not 0x7FF, so flag 0xFFF is tested (clear: taken). The won flag (0x380 + 0x2D)
+  and the scene table play no part in the move.
+- **A table without the scene's section** makes the warp return 999 without writing the game state: the scene and entry
+  stay as they were (11.1), and the loop loads the same battle again (X007's set-up: round 0, every unit placed anew).
+  A battle that "never ends" with the game state's scene unchanged is that. X1BTL205's section word and its first warp
+  had been overwritten with nops (0x00000009 0x00090009) by our build: the scene finder took 0x060608CA (0x000B 0x17FF:
+  `rts; mov.l r15,@(60,r7)` after the padding word 0x0000) for a function, scene_pipe's draft f_060608CA passed its
+  tests, and as C its slot was freed. Fixed by dropping that C (syncb5); every other scene file's warp table on the four
+  discs equals its input (S1 159, S2 190, S3 169, PD 28 files compared).
