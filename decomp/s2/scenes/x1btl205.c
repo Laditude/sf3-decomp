@@ -134,12 +134,12 @@ switchD_0605f6c8_default:
   return 0;
 }
 
-/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
-#include "ghidra.h"
-void f_060608CA(int param_1,int param_2,int param_3,int param_4);
-
-ORIG(0x060608CA) void f_060608CA(int param_1,int param_2,int param_3,int param_4)
-{
-  *(void **)(param_4 + 0x3c) = __builtin_stack_address();
-}
+/* (27 Nov 2026, syncb5) 0x060608CA is no function: it is inside the scene's warp table (header +0x18 = 0x060608C8: the
+ * section word 0x0000000B for scene 11, then {id 1 -> 83.2}, {id 2 -> 80.2}, {id 62 -> 80.2}, the end 0x1FF). Its words
+ * 0x000B 0x17FF read as `rts; mov.l r15,@(60,r7)`, so the finder (tools/decomp/scenes.py, after the 0x0000 padding word)
+ * took it for one and scene_pipe's draft of 2026-11-10 (f_060608CA, a store of the stack pointer) passed its tests. As C
+ * its slot was freed: the relink (and the packed build) wrote nops over the section word and the victory warp, X002's
+ * warp (export 2) found no section for scene 11 and returned 999, so every end of battle B5 (won, lost, Egress) reloaded
+ * 11.1 and the battle started again (OPEN_ISSUES, the all-in-one's Synchronology stopped at switch 16). Not to be written
+ * again: the bytes stay the original's (the build's ENTRY keeps them). */
 
