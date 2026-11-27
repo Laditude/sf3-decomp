@@ -1131,9 +1131,12 @@
  * docs/DECISIONS.md; decomp/include/battle_prep.h). In a battle's load, after a field scene and for a fresh battle (flag
  * 0x109 clear), unless Start is held, X002 loads the first part of the builder's file _BPREP.BIN (its id BPREP_FILE) into
  * the field's overlay slot and calls it: the overlay (decomp/s3/bprep.c) shows the scenario's widened Lookover tower
- * view, made at build time from the player's S1 disc, until a button, and puts back every VDP2 register, colour and the
- * random seed it changed. Step 1 of 5 (27 Nov 2026): the screen's skeleton; the portraits, the member window, the
- * swaps and the storage bar follow. Catalog battle-preparation (Quality of life) */
+ * view, made at build time from the player's S1 disc, with the force's portraits over it (step 2, 27 Nov 2026): the
+ * members the battle's own limit allows are chosen (the game's deployment to start with, the leader and Gracia locked),
+ * "Are you ready for battle?" leaves it, the force is written (X002 export 22) and X012 x012_deploy_members (0x06074CD0)
+ * deploys the picks in the order chosen (BP22, battle_prep.h BPREP_PICKS); the VDP2 registers and colours it changed
+ * are put back (not the random seed: round 45, BPS2 b). Steps 3-5 (the member window and swaps, the storage bar, the
+ * cases) follow. Catalog battle-preparation (Quality of life) */
 #ifndef OPT_BATTLE_PREP
 #define OPT_BATTLE_PREP 0
 #endif
