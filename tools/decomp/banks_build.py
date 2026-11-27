@@ -444,10 +444,10 @@ def set_opt_flags(options, scenario):
             sys.exit('WIDE_MONSTER_IDS: the PD Standalone carries no monster bank file yet (S1 and S2 do: MBANK_ID); its '
                      'file 1186, the default MON_BANK_FILE, is the layer')
         OPT_FLAGS += f' -DMON_BANK_FILE={MBANK_ID}'
-    # the battle preparation screen's file id (BPREP_ID): in the flags as well; the PD Standalone carries no file yet (X002's
-    # hook needs BPREP_FILE, so the switch does nothing there)
+    # the battle preparation screen's file id (bprep_id: BPREP_ID, the PD Standalone's the next free after its bank file): in
+    # the flags as well
     if bprep_on(scenario) and '-DBPREP_FILE=' not in OPT_FLAGS:
-        OPT_FLAGS += f' -DBPREP_FILE={BPREP_ID}'
+        OPT_FLAGS += f' -DBPREP_FILE={bprep_id(scenario)}'
     # the films (20 Nov 2026): X002's random pick when the openings or logos chosen aren't exactly one each (films.py),
     # its ids in the flags so every stage's stamp carries them. The PD Standalone places no films yet
     OPT_FLAGS = ' '.join([OPT_FLAGS] + [f for f in SCENARIOS[scenario].get('defines', []) if f not in OPT_FLAGS.split()])
@@ -495,8 +495,15 @@ def wide_on():
 
 
 def bprep_on(scenario=None):
-    """the battle preparation screen's file goes on the disc: its switch is on (S1, S2; not the PD Standalone yet)"""
-    return 'BATTLE_PREP' in on_switches() and 'standalone' not in SCENARIOS[scenario or SCEN]
+    """the battle preparation screen's file goes on the disc: its switch is on"""
+    return 'BATTLE_PREP' in on_switches()
+
+
+def bprep_id(scenario=None):
+    """its file's id: BPREP_ID, or in the PD Standalone (whose directory ends after the layer and its bank file) the next
+    one (27 Nov 2026, BPS3)"""
+    sc = SCENARIOS[scenario or SCEN]
+    return FIRST_NEW + len(sc['new_files']) if 'standalone' in sc else BPREP_ID
 
 
 def added_files():
@@ -1352,9 +1359,10 @@ def bprep_build(scen, out, rep):
     os.makedirs(out)
     ex = {'HYBRID_EXTRA_CFLAGS': ' '.join([f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f] + ['-DBPREP_BANK_ITEMS=1'])}
     if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'bprep_build.py'), '--scenario', scen, '--out', out,
-            '--modules', os.path.join(BANKS, OPT_OUT, 'relinked')], os.path.join(out, 'bprep.log'), ex, cwd=ROOT):
+            '--modules', os.path.dirname(module_of('1ST.BIN')) if 'standalone' in SC else os.path.join(BANKS, OPT_OUT, 'relinked')],
+           os.path.join(out, 'bprep.log'), ex, cwd=ROOT):
         sys.exit(f'the battle preparation screen: {os.path.join(out, "bprep.log")}')
-    rep.append(f'BATTLE_PREP ({scen}): {BPREP} at file {BPREP_ID} (-DBPREP_FILE): '
+    rep.append(f'BATTLE_PREP ({scen}): {BPREP} at file {bprep_id(scen)} (-DBPREP_FILE): '
                + '; '.join(open(os.path.join(out, 'bprep.txt'), encoding='utf-8').read().split('\n')).strip('; '))
     return os.path.join(out, BPREP)
 
@@ -1367,9 +1375,9 @@ def bprep_file(ids, rep):
     if not bprep_on():
         if os.path.exists(out): os.remove(out)
         return
-    if ids.get(BPREP) != BPREP_ID or f'-DBPREP_FILE={BPREP_ID}' not in OPT_FLAGS.split():
+    if ids.get(BPREP) != bprep_id() or f'-DBPREP_FILE={bprep_id()}' not in OPT_FLAGS.split():
         sys.exit(f'the battle preparation screen: file {ids.get(BPREP)}, the flags '
-                 f'{[f for f in OPT_FLAGS.split() if "BPREP" in f]}: not {BPREP_ID}')
+                 f'{[f for f in OPT_FLAGS.split() if "BPREP" in f]}: not {bprep_id()}')
     shutil.copyfile(bprep_build(SCEN, os.path.join(OUT_BANKS, 'bprep'), rep), out)
 
 
@@ -2168,7 +2176,11 @@ def standalone_plan(which):
     ids.update({n: stage[n][0] for n in stage})
     reuse = places[:len(files)]
     holes = {i: s3[i] for i in only if i not in reuse}
-    return ids, reuse, holes, s3, pd, FIRST_NEW + len(NEW_FILES)
+    nxt = FIRST_NEW + len(NEW_FILES)
+    if bprep_on():                                   # the battle preparation screen's file after the bank file (BPS3)
+        ids[BPREP] = nxt
+        nxt += 1
+    return ids, reuse, holes, s3, pd, nxt
 
 
 def banks_pd(a):
@@ -2215,6 +2227,7 @@ def banks_pd(a):
     f += bytes(pad_to(len(f)) - len(f))
     open(os.path.join(OUT_BANKS, f'_BANK{SC["bank"]}.BIN'), 'wb').write(f)
     open(os.path.join(OUT_BANKS, SC['standalone']['placeholder']), 'wb').write(bytes(2048))
+    bprep_file(ids, rep)                             # the battle preparation screen (BATTLE_PREP), its picture the PD's (BPS3)
     rep.append(f'{SCEN} bank file: {len(f)} bytes, resident {resident} (head {HEAD}, '
                + ', '.join(f'{n} {len(b)}' for n, b in blocks) + f'); the layer boots into it (BANK_BOOT {SC["bank"]}); '
                f'new game (unused): scene {sc} entry {en}, joins {joins}, gold {gold}, version {ver:#x}, X033 file {x33}; '
@@ -2285,11 +2298,13 @@ def image_pd(a):
         p = os.path.join(BANKS, 'pd_stage', n)
         open(p, 'wb').write(iso_pd.read(f['lba'], f['size']))
         add[n] = p; src[n] = 'the PD disc (' + f['name'] + ')'
+    if BPREP in ids: add[BPREP] = os.path.join(OUT_BANKS, BPREP)
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
     for n, p in add.items():
         if n in stage: continue
+        if n == BPREP: src[n] = 'our build (the battle preparation screen, HAJUNOMA.SPR of the PD disc as its picture)'; continue
         src[n] = ('our build (' + os.path.relpath(p, WORK) + ')' if n in scenes or n in NEW_FILES else
                   'generated (the port\'s)' if p.startswith(PORT) else 'our build (placeholder)')
     big = max((os.path.getsize(p), n) for n, p in list(replace.items()) + list(add.items())
@@ -2303,7 +2318,8 @@ def image_pd(a):
                f'relinked), not built (the port\'s, their loads linked to the layer): {missing or "none"}')
     out_dir = os.path.join(IMAGES, a.name or 'pd')
     os.makedirs(out_dir, exist_ok=True)
-    tmp = os.path.join(out_dir, 'SF3 Definitive Standalone PD')
+    tmp = a.out or os.path.join(out_dir, 'SF3 Definitive Standalone PD')      # (--out: the builder's PREFIX, as the S1 / S2 images)
+    os.makedirs(os.path.dirname(os.path.abspath(tmp)), exist_ok=True)
     build_disc.build(cue, tmp, replace, add, repack=False)
     rep.append(f'base: {cue}')
     order_root_pd(tmp + ' (Track 1).bin', tmp + ' (Track 2).bin', ids, holes, s3, SC['standalone']['placeholder'])
@@ -3277,7 +3293,7 @@ def main():
     ap.add_argument('--files', help='new S3|S1|S2|PD: only these scene files (NAME[,NAME]), each relinked as the whole '
                     'disc\'s would be, into <WHAT>_files beside the disc\'s folder (fitcheck: the files a switch changes)')
     ap.add_argument('--name', help='image: the folder under Work/banks/images (default s1)')
-    ap.add_argument('--out', help='image (S1, S2): the image\'s files PREFIX.cue, PREFIX (Track N).bin in place of '
+    ap.add_argument('--out', help='image (S1, S2, PD): the image\'s files PREFIX.cue, PREFIX (Track N).bin in place of '
                     '<images>/<name>/SF3 Complete <S> (the builder\'s output); image.txt stays in <images>/<name>')
     ap.add_argument('--copy', dest='copy_dir', help='the new copy\'s folder name beside the repository (default '
                     'sf3sync_banks_new): another one while builds run from the first')

@@ -3,7 +3,7 @@
 its entry first), its table and the scenario's picture, made from the player's Scenario 1 disc at build time (nothing of
 the disc's is in the repository).
 
-    python -I tools/decomp/bprep_build.py --scenario S1|S2|S3 [--disc S1=IMAGE] [--disc S3=IMAGE] [--out DIR] [--modules MODS]
+    python -I tools/decomp/bprep_build.py --scenario S1|S2|S3|PD [--disc S1=IMAGE] [--disc PD=IMAGE] [--disc S3=IMAGE] [--out DIR] [--modules MODS]
                                           [--preview]
 
 Round 47 (27 Nov 2026): the table (version 2) also holds the place of X021's Yes / No question icons, copied from the
@@ -18,7 +18,12 @@ the sides; the third panel of Work/reports/battle_prep_2026-11-26/background_wid
 below (320 x 240), 256 colours (median cut on the 15-bit colours by count, then nearest colour; no dithering).
 Without the S1 disc (BP13: the user's film clips are to come) the file has the overlay and no picture: the screen shows
 black. The table names the picture for banks 0-2 (S3, S1, S2: one file per scenario directory, so whichever bank reads
-it) and none for the PD (bank 3; no view chosen).
+it).
+
+The Premium Disc Standalone (the user, round 45, BPS3 "B"): "the picture of Unoma in gabriel's room that's used as the
+standard reserves screen background": the PD disc's HAJUNOMA.SPR (file 0xB4: 320 x 232 15-bit pixels, the picture the PD's
+hub shows behind its member selection), its 224 shown rows (the file's last 8 are noise) with 8 black rows above and below (320 x 240), the same 256 colours; the table names it
+for bank 3 only. From the player's PD disc (--disc PD=IMAGE, SF3_DISCS, else the project's original); none without one.
 
 --disc S1=IMAGE: the player's S1 disc (.cue or its track); default the builder's linked discs (SF3_DISCS, as
 banks_build passes them), else the project's S1 original (x5lib). --modules MODS: the image's relinked engine (its
@@ -40,7 +45,11 @@ INC = os.path.join(ROOT, 'decomp', 'include')
 SECTOR = 2048
 VIEWS = {'S1': 1, 'S2': 3, 'S3': 0}                       # TOMEGA.SPR's view for each scenario (BP12)
 VIEW_BYTES = 0x18800
+PD_PICTURE = 'HAJUNOMA.SPR'                               # the PD's picture (BPS3), 320 x 232
+PD_ROWS = 232                                             # (the file's rows; the game shows the first 224, the rest is noise)
+PD_SHOWN = 224
 BANKS = {'S3': 0, 'S1': 1, 'S2': 2, 'PD': 3}
+SCENARIOS = ('S1', 'S2', 'S3', 'PD')
 
 
 def header():
@@ -68,24 +77,24 @@ def bprep_locked():
 
 # ---- the picture -------------------------------------------------------------------------------------------------
 
-def s1_disc(given=None):
-    """the S1 disc's track: GIVEN (.cue or track), else the builder's SF3_DISCS, else the project's S1 original; None if
-    none is there"""
-    p = given or (json.loads(os.environ.get('SF3_DISCS') or '{}').get('S1'))
+def s1_disc(given=None, slot='S1'):
+    """the SLOT's disc track (S1 for the tower views, PD for the PD's picture): GIVEN (.cue or track), else the builder's
+    SF3_DISCS, else the project's original; None if none is there"""
+    p = given or (json.loads(os.environ.get('SF3_DISCS') or '{}').get(slot))
     if not p:
         import x5lib
-        p = x5lib.DISCS[x5lib.original('S1')]
+        p = x5lib.DISCS[x5lib.original(slot)]
     if p and p.lower().endswith('.cue'):
         import build_disc
         p = build_disc.parse_cue(p)[0]['file']
     return p if p and os.path.exists(p) else None
 
 
-def tomega(track):
-    """TOMEGA.SPR's bytes from the S1 disc (None: the disc has no such file)"""
+def tomega(track, name='TOMEGA.SPR'):
+    """a file's bytes from the disc (TOMEGA.SPR from S1's; None: the disc has no such file)"""
     from iso import Iso
     iso = Iso(track)
-    e = next((f for f in iso.walk() if f['name'] == 'TOMEGA.SPR'), None)
+    e = next((f for f in iso.walk() if f['name'] == name), None)
     return iso.read(e['lba'], e['size']) if e else None
 
 
@@ -134,6 +143,17 @@ def median_cut(hist, n):
     return pal
 
 
+def pd_rows(spr):
+    """the PD's picture (320 x 232 15-bit words, bit 15 the opaque flag; its first 224 rows, as the hub shows it) inside
+    320 x 240 black"""
+    w, h = H['BPREP_PIC_W'], H['BPREP_PIC_H']
+    src = struct.unpack_from('>%dH' % (w * PD_ROWS), spr, 0)
+    top = (h - PD_SHOWN) // 2
+    rows = [[0] * w for _ in range(h)]
+    for y in range(PD_SHOWN): rows[top + y] = [c & 0x7FFF for c in src[y * w:(y + 1) * w]]
+    return rows
+
+
 def quantise(rows):
     """(palette of 256 15-bit colours, rows of indices): black is colour 0"""
     hist = {}
@@ -153,8 +173,8 @@ def quantise(rows):
 
 
 def picture(tom, view):
-    """the picture's bytes in the file: 256 big-endian 15-bit colours, then the rows"""
-    pal, idx = quantise(widened(tom, view))
+    """the picture's bytes in the file: 256 big-endian 15-bit colours, then the rows (VIEW None: TOM is the PD's picture)"""
+    pal, idx = quantise(pd_rows(tom) if view is None else widened(tom, view))
     return struct.pack('>256H', *pal) + bytes(i for r in idx for i in r), pal, idx
 
 
@@ -296,7 +316,8 @@ def table(pics, scenario, yn=(0, 0)):
     for p in pics:
         offs.append((at, len(p)))
         at += (len(p) + SECTOR - 1) // SECTOR * SECTOR
-    bank = [0 if n else H['BPREP_NONE']] * 3 + [H['BPREP_NONE']]
+    none = H['BPREP_NONE']
+    bank = [none] * 3 + [0 if n else none] if scenario == 'PD' else [0 if n else none] * 3 + [none]
     t = struct.pack('>IHBB4BI', H['BPREP_MAGIC'], H['BPREP_VERSION'], n, 0, *bank, 0)
     for k in range(H['BPREP_PICS_MAX']):
         t += struct.pack('>II', *(offs[k] if k < n else (0, 0)))
@@ -315,10 +336,18 @@ def table(pics, scenario, yn=(0, 0)):
 def build(scenario, out, disc=None, mods=None, want_preview=False, s3disc=None):
     os.makedirs(out, exist_ok=True)
     code, rep = overlay(out, mods)
-    track = None if disc is False else s1_disc(disc)
-    tom = tomega(track) if track else None
+    pd = scenario == 'PD'
+    track = None if disc is False else s1_disc(disc, 'PD' if pd else 'S1')
+    tom = tomega(track, PD_PICTURE if pd else 'TOMEGA.SPR') if track else None
     pics, lines = [], [rep]
-    if tom and len(tom) >= 4 * VIEW_BYTES:
+    if pd and tom and len(tom) >= 2 * H['BPREP_PIC_W'] * PD_ROWS:
+        blob, pal, idx = picture(tom, None)
+        pics.append(blob)
+        used = len(set(i for r in idx for i in r))
+        lines.append(f'picture: {PD_PICTURE} (PD) from {os.path.basename(track)}, in {H["BPREP_PIC_W"]} x {H["BPREP_PIC_H"]}, '
+                     f'{used} colours, {len(blob)} bytes')
+        if want_preview: preview(os.path.join(out, 'preview.ppm'), pal, idx)
+    elif not pd and tom and len(tom) >= 4 * VIEW_BYTES:
         blob, pal, idx = picture(tom, VIEWS[scenario])
         pics.append(blob)
         used = len(set(i for r in idx for i in r))
@@ -326,7 +355,8 @@ def build(scenario, out, disc=None, mods=None, want_preview=False, s3disc=None):
                      f'{H["BPREP_PIC_W"]} x {H["BPREP_PIC_H"]}, {used} colours, {len(blob)} bytes')
         if want_preview: preview(os.path.join(out, 'preview.ppm'), pal, idx)
     else:
-        lines.append('picture: none (no Scenario 1 disc with TOMEGA.SPR: the screen shows black; BP13)')
+        lines.append('picture: none (no PD disc with ' + PD_PICTURE + ': the screen shows black)' if pd else
+                     'picture: none (no Scenario 1 disc with TOMEGA.SPR: the screen shows black; BP13)')
     yn = yes_no_icons(disc_track('S3', s3disc))
     yn_at = (len(code) + 3) & ~3
     if yn and yn_at + len(yn) > H['BPREP_TABLE_OFS']:
@@ -354,14 +384,14 @@ def build(scenario, out, disc=None, mods=None, want_preview=False, s3disc=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--scenario', required=True, choices=sorted(VIEWS))
-    ap.add_argument('--disc', action='append', default=[], metavar='S1=IMAGE', help='S1=IMAGE (the views), S3=IMAGE (the Yes / No icons)')
+    ap.add_argument('--scenario', required=True, choices=SCENARIOS)
+    ap.add_argument('--disc', action='append', default=[], metavar='S1|PD|S3=IMAGE', help='S1=IMAGE (the views), PD=IMAGE (the PD picture), S3=IMAGE (the Yes / No icons)')
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--modules', help='the image\'s relinked engine (1ST.BIN.map: the pins)')
     ap.add_argument('--no-disc', action='store_true', help='no Scenario 1 disc (the builder\'s: none linked): no picture')
     ap.add_argument('--preview', action='store_true')
     a = ap.parse_args()
-    disc = next((d.partition('=')[2] for d in a.disc if d.partition('=')[0] == 'S1'), None)
+    disc = next((d.partition('=')[2] for d in a.disc if d.partition('=')[0] == ('PD' if a.scenario == 'PD' else 'S1')), None)
     s3 = next((d.partition('=')[2] for d in a.disc if d.partition('=')[0] == 'S3'), None)
     build(a.scenario, a.out, False if a.no_disc else disc, a.modules, a.preview, s3)
 

@@ -43,9 +43,9 @@ Steps (slots: what the job gives the queue's CPU budget):
   img_s2    3  the same for definitive-s2
   img_s3    3  emu/alltest_build.py definitive (the Definitive preset's switches the builder's S3 recipe would apply; the
                recipe itself refuses while the template lists items it can't build yet), then boot_check
-  img_pd    3  the Definitive Standalone: Premium Disc through tools/decomp/banks_build.py (copy, layer, new modules,
-               new modules --opt, relink, new PD --opt, banks, image; --scenario PD --switches "": the builder has no
-               definitive-pd recipe yet), every folder the step's own; then boot_check --scene 27 --cart none
+  img_pd    3  tools/builder/build.py definitive-pd --force (27 Nov 2026: the Definitive Standalone: Premium Disc, the recipe
+               running banks_build.py's copy, layer, new modules, new modules --opt, relink, new PD --opt, banks, image with the
+               template's switches), then boot_check --scene 27 --cart none
   play_s1   1  emu/standalone_battle.py: S1's image from power-on to its field, battle 1's row requested there (synthetic:
                S1's new game starts in a field), AI-led to the end                                    (after img_s1)
   play_s2   1  the same for S2 (battle 201)                                                                (after img_s2)
@@ -554,6 +554,7 @@ def step_image(s, template, extra=()):
         rec = read_json(os.path.splitext(cue)[0] + '.sf3sync.json', {})
         if rec.get('needs_cart') is False: cart = ['--cart', 'none']; label = 'boot_check --cart none'
         else: cart = ['--cart', '4mb']; label = 'boot_check --cart 4mb (the image needs the cartridge)'
+    if template == 'definitive-pd': cart += ['--scene', 27]; label += ' --scene 27'     # the PD boots by itself to its Mode Select
     if template in ('definitive-s1', 'definitive-s2') and os.environ.get('BANKS_OWN_TITLE', '1') != '0':
         cart += ['--scene', 2]; label += ' --scene 2'    # the own title (2.1), the default since 22 Nov 2026; BANKS_OWN_TITLE=0: S3's title, scene 0
     s.run(label, py(BLD + 'boot_check.py', cue, *cart), ok=lambda o: ('PASS' in o.splitlines()[-1] if o.strip() else False, ''))
@@ -738,41 +739,10 @@ def step_lockstep(s):
 
 
 def step_pd(s):
-    """the Definitive Standalone: Premium Disc (docs/PD_STANDALONE.md 9.4's steps, no switch: the builder has no recipe
-    for definitive-pd yet), tools/decomp/banks_build.py with every folder the step's own (as the builder's runs: BANKS_DIR,
-    the code copy BANKS_NEW, BANKS_TMP; only the builder's content-keyed analysis cache shared), then boot_check
-    --scene 27 --cart none (the PD boots by itself to its Mode Select)"""
-    sys.path.insert(0, os.path.join(ROOT, 'tools', 'builder'))
-    import app_paths
-    banks = os.path.join(s.dir, 'banks')
-    env = {'SF3_WORK': WORK, 'BANKS_DIR': banks, 'BANKS_NEW': os.path.join(s.dir, 'copy'), 'BANKS_REF': ROOT, 'BANKS_COPY_DIRS': 'tools,emu',
-           'BANKS_TMP': s.tmp, 'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis')}
-    tool = DEC + 'banks_build.py'
-    for args in (['copy'], ['layer', '--scenario', 'S1'], ['layer'], ['new', 'modules'], ['new', 'modules', '--opt'], ['relink'],
-                 ['new', 'PD', '--opt'], ['banks'], ['image']):
-        sc = [] if '--scenario' in args else ['--scenario', 'PD']
-        if not s.run('banks_build ' + ' '.join(args), py(tool, *args, *sc, '--switches', ''), env=env):
-            return s.skip('boot_check --scene 27', 'a build step failed')
-    cue = os.path.join(banks, 'images', 'pd', 'SF3 Definitive Standalone PD.cue')      # (image_pd takes no --out)
-    if not os.path.isfile(cue): return s.add('boot_check --scene 27', 'FAIL', 'no image was written')
-    json.dump({'cue': cue}, open(os.path.join(s.dir, 'image.json'), 'w'))
-    # (26 Nov 2026, SF3PC's request 22) its build record, as the builder writes one (recipes.write_tool_record): the
-    # template, no switch, the commit and every built file's stage, flags and layout (banks_build image_files)
-    try:
-        import recipes
-        sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
-        import x5lib
-        sd = os.path.join(banks, 'new_opt_pd', 'PD')                    # (banks_build SCENARIOS['PD']: its own folders)
-        recipes.write_tool_record(os.path.splitext(cue)[0], 'definitive-pd', {'PD': x5lib.cue(x5lib.original('PD'))},
-                                  recipes.build_facts(banks, os.path.join(s.dir, 'copy'), 'pd', ROOT),
-                                  rebuilt_scenes={'PD': sorted(f[:-4] for f in os.listdir(sd) if f.startswith('X1') and f.endswith('.BIN'))}
-                                  if os.path.isdir(sd) else {},
-                                  made_by='tools/nightly.py img_pd: banks_build.py --scenario PD --switches "" (no builder recipe yet)')
-        s.add('build record', 'PASS', os.path.splitext(cue)[0] + '.sf3sync.json')
-    except Exception as e:
-        s.add('build record', 'FAIL', f'{type(e).__name__}: {e}')
-    s.run('boot_check --scene 27 --cart none', py(BLD + 'boot_check.py', cue, '--scene', 27, '--cart', 'none'),
-          ok=lambda o: ('PASS' in o.splitlines()[-1] if o.strip() else False, ''))
+    """the Definitive Standalone: Premium Disc through the builder's recipe (27 Nov 2026, definitive-pd: banks_build.py's
+    steps with the template's switches; docs/PD_STANDALONE.md 9.4), then boot_check --scene 27 --cart none (the PD boots by
+    itself to its Mode Select)"""
+    step_image(s, 'definitive-pd')
 
 
 def battle_rows():

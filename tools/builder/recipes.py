@@ -650,10 +650,10 @@ def definitive_s3_check(plan):
 # tools/port/port_scenes.py's output), the original engine files (Work/S3, Work/<S>), the analysis of the original scene
 # files (Work/decomp_build/<S>/originals).
 
-BANK_SCENARIOS = {'definitive-s1': 'S1', 'definitive-s2': 'S2'}
-OTHER_SCENARIO = {'S1': 'S2', 'S2': 'S1'}
+BANK_SCENARIOS = {'definitive-s1': 'S1', 'definitive-s2': 'S2', 'definitive-pd': 'PD'}
+OTHER_SCENARIO = {'S1': 'S2', 'S2': 'S1'}            # (the PD has none: its own disc carries everything it reads)
 BANKS_TOOL = ('tools', 'decomp', 'banks_build.py')
-SCENE_MINUTES = {'S1': 15, 'S2': 25, 'S3': 15}       # the scene builds' time on the developer's machine (16 Nov 2026)
+SCENE_MINUTES = {'S1': 15, 'S2': 25, 'S3': 15, 'PD': 10}       # the scene builds' time on the developer's machine (16 Nov 2026)
 CACHE_KEEP = 3                                       # builds kept per kind in banks_cache
 # what the cached builds are made from, in the copy (besides each kind's C): the build tools and what they import
 BUILD_TOOLS = tuple(f'tools/decomp/{n}.py' for n in ('scenes', 'hybrid', 'relink', 'build_modules', 'relink_modules',
@@ -666,6 +666,13 @@ def banks_parts(scen):
     make the scenario's content from the player's discs (22 Nov 2026), or, with SF3_WORK_COPIES=1, the developer's Work
     folder's copies"""
     if not app_paths.REPO: return []
+    if scen == 'PD':                                 # (27 Nov 2026) the PD Standalone: the project's Work folder, as the nightly's
+        if not app_paths.WORK: return []
+        out = [(wording.t('msg.build.banks.part_port', scenario=wording.t('slot.PD')), _work('pdstand', 'port', 'scenes.json')),
+               (wording.t('msg.build.banks.part_engine'), _work('pdstand', 'base', 'X002.BIN')),
+               (wording.t('msg.build.banks.part_scenes', scenario=wording.t('slot.PD')), _work('decomp_build', 'PD', 'originals', 'index.json')),
+               (wording.t('msg.build.the_image_tool'), app_paths.repo_path(*BANKS_TOOL))]
+        return [(label, p, os.path.isfile(p)) for label, p in out]
     if not workdisc.use_work_copies():
         return [(wording.t('msg.build.fromdisc.part_port_tool'), app_paths.repo_path('tools', 'port', 'port_for_banks.py'), True),
                 (wording.t('msg.build.the_image_tool'), app_paths.repo_path(*BANKS_TOOL), True)]
@@ -685,6 +692,9 @@ def banks_ready(plan):
     if not app_paths.REPO or (workdisc.use_work_copies() and not app_paths.WORK):
         return [wording.t('msg.build.this_copy_of_the_builder_can')]
     scen = BANK_SCENARIOS[plan['recipe']]
+    if scen == 'PD':                                 # the PD's files are made from the developer's Work folder for now
+        if not workdisc.use_work_copies() or not app_paths.WORK: return [wording.t('msg.build.pd.needs_work')]
+        return [wording.t('msg.build.banks.part_missing', label=label) for label, p, ok in banks_parts(scen) if not ok]
     out = [wording.t('msg.build.banks.part_missing', label=label) for label, p, ok in banks_parts(scen)
            if not (ok if workdisc.use_work_copies() else os.path.isfile(p))]
     other = OTHER_SCENARIO[scen]                     # (the plan lists it among the discs: recipe_discs)
@@ -707,8 +717,9 @@ def banks_info(scen):
         for label, path, ok in banks_parts(scen)[:1]:
             out.append({'label': label, 'text': wording.t('msg.build.banks.made_when', when=_when(path)) if ok else
                         wording.t('msg.build.banks.not_made'), 'ok': ok})
+    s3 = 0 if scen == 'PD' else SCENE_MINUTES['S3']      # (the PD's image has no S3 scene files)
     out.append({'label': wording.t('msg.build.banks.info_time'), 'ok': True,
-                'text': wording.t('msg.build.banks.info_time_text', minutes=SCENE_MINUTES[scen] + SCENE_MINUTES['S3'] + 10,
+                'text': wording.t('msg.build.banks.info_time_text', minutes=SCENE_MINUTES[scen] + s3 + 10,
                                   later=SCENE_MINUTES[scen] + 8)})
     out.append({'label': wording.t('ui.codespace.code_space'), 'ok': True, 'text': wording.t('msg.build.banks.info_room')})
     return out
@@ -733,7 +744,7 @@ def disc_room(recipe, switches, discs):
     without the project's port. banks_build's plan() runs in this process with SWITCHES (its globals saved and put back);
     the image's own check stays the final word"""
     scen = BANK_SCENARIOS.get(recipe)
-    if not scen: return None
+    if not scen or scen == 'PD': return None        # (the PD's directory is S3's order with the layer, its bank file and the screen's)
     unknown = {'scenario': scen, 'files': None, 'why': 'port'}
     if not app_paths.REPO: return unknown
     s3 = linked_discs(discs).get('S3')
@@ -947,7 +958,7 @@ def room_failed(units, plan, cat):
     return ' '.join(figs + ([advice] if advice else [])) or None
 
 
-def relink_modules_step(job, step, plan, ctx, env, fail):
+def relink_modules_step(job, step, plan, ctx, env, fail, scenes=True):
     """banks_build.py's `relink` (the engine modules laid out afresh with the build's switches, each checked for room) -> the
     count laid out. Run twice in a build (25 Nov 2026, O73): right after the engine is compiled (a part with no room stops
     the build there, minutes in, not after S3's scene files, 10 more minutes), and again after them for the files the
@@ -960,7 +971,7 @@ def relink_modules_step(job, step, plan, ctx, env, fail):
         m = re.match(r'(\d+) relinked, (\d+) not', ln)
         if m: laid.append(int(m.group(1)))
     rc, _ = step(['relink'], say=wording.t('msg.build.banks.relink'), on_line=relink_line,
-                 extra={'SCENES_OUT': os.path.join(env['BANKS_DIR'], 'new', 'S3'), 'SCENES_CACHE': env['BANKS_CACHE']})
+                 extra={'SCENES_OUT': os.path.join(env['BANKS_DIR'], 'new', 'S3'), 'SCENES_CACHE': env['BANKS_CACHE']} if scenes else None)
     if not_relinked:
         room = [(u, why) for u, why in not_relinked if room_figures(u, why) or NO_ROOM_RE.search(why)]
         if room: raise Failed(room_failed(room, plan, ctx.get('catalog')))
@@ -990,10 +1001,10 @@ def space_check(job, dirs, discs, extra_gb=1.5):
 
 def banks_run(job, plan, ctx):
     scen = BANK_SCENARIOS[plan['recipe']]
-    other = OTHER_SCENARIO[scen]
+    pd = scen == 'PD'                                # (27 Nov 2026) the PD Standalone: this recipe's steps without S3's scene files
     sname = wording.t('slot.' + scen)
     given = linked_discs(ctx['discs'])
-    for s in ('S3', scen, other):
+    for s in ('S3', scen) + (() if pd else (OTHER_SCENARIO[scen],)):
         if s not in given: raise Failed(wording.t('msg.build.banks.disc_missing', disc=wording.t('slot.' + s)))
     out_dir, prefix = ctx['output_dir'], ctx['prefix']
     os.makedirs(out_dir, exist_ok=True)
@@ -1004,6 +1015,7 @@ def banks_run(job, plan, ctx):
     os.makedirs(tmp)
     # the scenario's content: the files, port and tables the tools made from the player's discs (22 Nov 2026: workdisc.py,
     # a folder of the builder's own, kept by the discs it is made from), else (SF3_WORK_COPIES=1) the project's Work folder
+    if pd and not workdisc.use_work_copies(): raise Failed(wording.t('msg.build.pd.needs_work'))
     if workdisc.use_work_copies(): fw = fwkey = None
     else: fw, fwkey = workdisc.prepare(job, scen, given, tmp)
     # (SF3_DISC: emu/paths.py's Scenario 3 image, which no step reads today; the player's, so none ever reads the dev's)
@@ -1039,11 +1051,14 @@ def banks_run(job, plan, ctx):
     for s in (['S1'] if scen == 'S1' else ['S1', scen]):
         if job.run(tool + ['layer', '--scenario', s, '--switches', ','.join(switches)], cwd=app_paths.REPO, env=env):
             fail('layer')
-    keys = _banks_keys(copy, scen, banks, switches, fw, job)
+    # (the PD's builds are not kept by their inputs: the compile cache makes a second build quick all the same)
+    keys = None if pd else _banks_keys(copy, scen, banks, switches, fw, job)
     # the engine with no switch (the relink follows its packed report)
-    rc = _cached(job, 'modules', keys['modules'], os.path.join(banks, 'new', 'modules'),
-                 lambda: step(['new', 'modules'], wording.t('msg.build.banks.base_modules'))[0],
-                 wording.t('msg.build.banks.base_modules_cached'))
+    if pd: rc = step(['new', 'modules'], wording.t('msg.build.banks.base_modules'))[0]
+    else:
+        rc = _cached(job, 'modules', keys['modules'], os.path.join(banks, 'new', 'modules'),
+                     lambda: step(['new', 'modules'], wording.t('msg.build.banks.base_modules'))[0],
+                     wording.t('msg.build.banks.base_modules_cached'))
     if rc: fail('base')
     # the engine parts with the switches (1ST is the image's; the others are relinked next), then the relink
     nopt = len(switches)
@@ -1056,22 +1071,24 @@ def banks_run(job, plan, ctx):
         full = [(u, why) for u, why in failed if NO_ROOM_RE.search(why)]
         raise Failed((full and no_room(full, plan, ctx.get('catalog'))) or wording.t('msg.build.banks.step_failed',
                      step=wording.t('msg.build.banks.doing.modules')))
-    relink_modules_step(job, step, plan, ctx, env, fail)           # (the fit check: see its docstring)
-    # S3's scene files (no switch: the image's S3 scenes are the boot's), first: the relink reads their build, which functions
-    # of the scene files are in C (classify_check.scene_units: SCENES_OUT, and the analysis cache SCENES_CACHE)
-    rc = _cached(job, 'S3', keys['S3'], os.path.join(banks, 'new', 'S3'),
-                 lambda: step(['new', 'S3'], wording.t('msg.build.banks.s3_scenes', minutes=SCENE_MINUTES['S3']))[0],
-                 wording.t('msg.build.banks.s3_scenes_cached'))
-    if rc: fail('s3_scenes')
-    laid = relink_modules_step(job, step, plan, ctx, env, fail)
+    if not pd:
+        relink_modules_step(job, step, plan, ctx, env, fail)       # (the fit check: see its docstring)
+        # S3's scene files (no switch: the image's S3 scenes are the boot's), first: the relink reads their build, which functions
+        # of the scene files are in C (classify_check.scene_units: SCENES_OUT, and the analysis cache SCENES_CACHE)
+        rc = _cached(job, 'S3', keys['S3'], os.path.join(banks, 'new', 'S3'),
+                     lambda: step(['new', 'S3'], wording.t('msg.build.banks.s3_scenes', minutes=SCENE_MINUTES['S3']))[0],
+                     wording.t('msg.build.banks.s3_scenes_cached'))
+        if rc: fail('s3_scenes')
+    laid = relink_modules_step(job, step, plan, ctx, env, fail, scenes=not pd)
     job.say(wording.t('msg.build.banks.relinked', count=laid[-1]))
     # (S3's scene files are built before the relink: above)
     ran = []                                                         # (built now, not reused: say how many)
-    rc = _cached(job, scen, keys[scen], os.path.join(banks, 'new_opt', scen),
-                 lambda: ran.append(1) or step(['new', scen, '--opt'], wording.t('msg.build.banks.scenes', scenario=sname,
-                                                                                minutes=SCENE_MINUTES[scen], changes=changes))[0],
-                 wording.t('msg.build.banks.scenes_cached', scenario=sname))
-    log = os.path.join(banks, 'new_opt', scen, 'build.log')        # (banks_build shows only a step's last lines)
+    scenes_dir = os.path.join(banks, 'new_opt_pd' if pd else 'new_opt', scen)     # (banks_build SCENARIOS['PD']: its own folders)
+    build_scenes = lambda: ran.append(1) or step(['new', scen, '--opt'], wording.t('msg.build.banks.scenes', scenario=sname,
+                                                                                  minutes=SCENE_MINUTES[scen], changes=changes))[0]
+    rc = build_scenes() if pd else _cached(job, scen, keys[scen], scenes_dir, build_scenes,
+                                           wording.t('msg.build.banks.scenes_cached', scenario=sname))
+    log = os.path.join(scenes_dir, 'build.log')        # (banks_build shows only a step's last lines)
     text = open(log, encoding='utf-8', errors='replace').read() if os.path.isfile(log) else ''
     built = [int(m.group(1)) for m in re.finditer(r'^(\d+) files built, \d+ functions in C', text, re.M)]
     if rc:
@@ -1116,7 +1133,7 @@ def banks_run(job, plan, ctx):
     if info_.get('counts'):
         job.say(wording.t('msg.build.banks.image_written', replaced=info_['counts'][0], added=info_['counts'][1], scenario=sname))
     if info_.get('cart'): job.say(wording.t('msg.build.banks.needs_cart'))
-    sd = os.path.join(banks, 'new_opt', scen)                       # (as the S3 recipe's record: {disc: [names]})
+    sd = scenes_dir                                                 # (as the S3 recipe's record: {disc: [names]})
     plan['rebuilt_scenes'] = {scen: sorted(f[:-4] for f in os.listdir(sd) if f.startswith('X1') and f.endswith('.BIN'))}
     write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')), build=build_facts(banks, copy, scen))
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t), 'needs_cart': bool(info_.get('cart'))}
@@ -1302,6 +1319,10 @@ RECIPES = {
                       'layout': 'relinked', 'discs': ['S2']},
     'definitive-s2': {'check': banks_check, 'ready': banks_ready, 'run': banks_run, 'info': lambda: banks_info('S2'),
                       'layout': 'relinked', 'discs': ['S1']},
+    # Definitive Standalone: Premium Disc (27 Nov 2026; docs/PD_STANDALONE.md 9.4's steps, as tools/nightly.py's img_pd ran
+    # them by hand): the same pipeline without S3's scene files, the PD's own port and bases from the project's Work folder
+    'definitive-pd': {'check': banks_check, 'ready': banks_ready, 'run': banks_run, 'info': lambda: banks_info('PD'),
+                      'layout': 'relinked'},
 }
 def server_patch_state():
     """the translation's patch folder is linked (the settings' folder, else the default one: discs.patch_folder 'ok')"""
