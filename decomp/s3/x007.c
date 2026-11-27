@@ -3949,6 +3949,9 @@ out:
 /* OPT_SCENARIO_BANKS: the key characters' records (0, 20, 31, 7) through the layer, which in S1's battles gives one
  * still standing for a character not deployed (banks.h bank_key_record) */
 #define KEY_RECORD(id)  (OPT_SCENARIO_BANKS ? bank_key_record(id) : x002_record_stub(id))
+/* OPT_RESERVES_ALWAYS in the PD's battles (BANK_PD_COMBAT; round 45, RA6 "1A": only the leader's fall loses): the leader is
+ * game state +0x100 (x012_battle_deploy: the highest id deployed); the key characters 0, 20, 31 and 7 no longer lose it */
+#define PD_LEADER       (OPT(RESERVES_ALWAYS) && BANK_PD_COMBAT)
 
 /* (26 Nov 2026, the user, round 37) OPT_CONTROL_DOMARIC, _GUARDS, _ROGAN, _MELINDA and OPT_GUEST_CHAR_* (options.h): 1 when
  * unit u (record q) is a guest the build gives to the player. Monster units by side (+0x97) and legacy monster id (+0x78,
@@ -4049,7 +4052,7 @@ loop:
     }
     res = 2;
     if (*(s16 *)(x002_record_stub(GS[0x100]) + 0x82) <= 0) goto done;
-    if (*(s16 *)(KEY_RECORD(31) + 0x82) <= 0) goto done;
+    if (!PD_LEADER && *(s16 *)(KEY_RECORD(31) + 0x82) <= 0) goto done;
     for (n = 0, id = 0x80; id <= 0xBB; id++) {
         q = x002_record_stub(id);
         if (*(s16 *)(q + 0x82) <= 0) continue;
@@ -4264,6 +4267,11 @@ after:
     res = CALLF(SCENE_HOOK(8), s32, (s32))(u);
     if (res) goto done;
     k = 0;
+    if (PD_LEADER) {
+        /* the leader's fall (its own voice line when it is 0, 20, 31 or 7; k 1: none) */
+        id = GS[0x100];
+        if (*(s16 *)(x002_record_stub(id) + 0x82) <= 0) k = id == 0 ? 107 : id == 20 ? 0xC39 : id == 31 ? 0x1BC1 : id == 7 ? 0x48A : 1;
+    } else {
     if (*(s16 *)(KEY_RECORD(0) + 0x82) <= 0) k = 107;
     if (*(s16 *)(KEY_RECORD(20) + 0x82) <= 0) k = 0xC39;
     if (*(s16 *)(KEY_RECORD(31) + 0x82) <= 0) k = 0x1BC1;
@@ -4273,8 +4281,9 @@ after:
             k = 0x1C98;
         if (x002_flag_stub(0xFC0) && !x002_flag_stub(0xCF1)) k = 0x2FD6;
     }
+    }
     if (k) {
-        if (GS[0xFA]) {
+        if (GS[0xFA] && (!PD_LEADER || k != 1)) {
             s1st_sound(0xF0);
             x039_voice(0x1BF, k);
             x039_export2();
@@ -4314,6 +4323,10 @@ done:
         if (*(s16 *)(q + 0x82) <= 0) *(s16 *)(q + 0x82) = 1;
         q = x002_record_stub(31);
         if (*(s16 *)(q + 0x82) <= 0) *(s16 *)(q + 0x82) = 1;
+        if (PD_LEADER) {                                /* (RA6) the leader, key character or not, stands at 1 HP */
+            q = x002_record_stub(id);
+            if (*(s16 *)(q + 0x82) <= 0) *(s16 *)(q + 0x82) = 1;
+        }
         x002_flag_clear_stub(0x10B);
         *(s32 *)(GS + 12) /= 2;
     }

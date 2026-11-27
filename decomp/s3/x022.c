@@ -6,6 +6,7 @@
  * 164-byte copy called (a loop here), stays as it is. */
 #include "sf3.h"
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a face made from a speaker's sprite */
+#include "banks.h"             /* BANK_PD_COMBAT: the PD Standalone's battle intros (x022_say) */
 #include "config_page.h"       /* (options2a) Auto Orientate at a cutscene's start and end (CFG_F_ORIENTATE) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by a switch or if chain stay code, not a table
@@ -792,9 +793,16 @@ ORIG(0x06070E54) void x022_say_keep(s32 who, s32 pflags)
     FADE[5] = FADE[5] + 1;
 }
 
-/* export 19: export 18, then the speaker's portrait closed */
+/* export 19: export 18, then the speaker's portrait closed. OPT_RESERVES_ALWAYS in the PD's battles (BANK_PD_COMBAT; round
+ * 45, RA6 "2B": the opening line left out when the hero is not in the team): each PD battle scene's intro says message
+ * 0xA93 + 3 (force - 1) + n (n 0-2; X1BTLP01-P10, game state +0x102 = force: 1 Synbios 0, 2 Medion 0x14, 3 Julian 7); these
+ * nine messages are said by no other scene. Said only when that force's hero has a unit object (X007's UNIT_OBJ, 0x0605DCD0;
+ * not x007_unit_obj, whose stand-in answers for a missing 0) */
 ORIG(0x0607101C) void x022_say(s32 who, s32 pflags)
 {
+    if (OPT(RESERVES_ALWAYS) && BANK_PD_COMBAT && (u32)(FADE[5] - 0xA93) < 9
+        && !((u8 **)0x0605DCD0)[(FADE[5] - 0xA93) / 3 == 0 ? 0 : (FADE[5] - 0xA93) / 3 == 1 ? 0x14 : 7])
+        return;
     x022_say_keep(who, pflags);
     x022_portrait_close(who & 0xFFF);
 }
