@@ -142,10 +142,10 @@ def main():
     bank = lambda: c.rb(S['bank_campaign'] + 1)
     scene = lambda: (c.rw(gs + 0x10), c.rw(gs + 0x12))
     game = lambda: tuple(c.read_bytes(gs + 0x100, 3))
-    fails, lines = [], []
+    fails, lines, n_checks = [], [], [0]
 
     def check(what, got, want):
-        ok = got == want
+        ok = got == want; n_checks[0] += 1
         if not ok or len(lines) < 400: lines.append(f'{"ok  " if ok else "FAIL"} {what}: {got}' + ('' if ok else f' (expected {want})'))
         if not ok: fails.append(what)
 
@@ -292,7 +292,7 @@ def main():
           (2, s0['to']))
     print(f'SYNTHETIC (test bank files and X033): layer {a.layer}, table {len(sws)} switches, state {os.path.basename(a.state)}')
     for ln in lines: print('  ' + ln)
-    print(('FAIL: ' + '; '.join(fails[:20])) if fails else f'PASS: {len(lines)} checks')
+    print(('FAIL: ' + '; '.join(fails[:20])) if fails else f'PASS: {n_checks[0]} checks ({len(lines)} listed)')
     sys.exit(1 if fails else 0)
 
 
