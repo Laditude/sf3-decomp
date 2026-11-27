@@ -7,9 +7,14 @@ tools it ran (and how far main is ahead).
 
     python -I tools/jobq.py add NAME [--slots N] [--weight CORES] [--after NAME[,NAME]] [--after-pid PID[,PID]] [--if-ok]
             [--idle-timeout MIN] [--max-time MIN] [--tools DIR] [--boot-check IMAGE.cue [--boot-frames N] [--boot-args "..."]]
-            -- COMMAND ARG...
+            [--priority N] -- COMMAND ARG...
     python -I tools/jobq.py run [--budget 13] [--target 80]     until nothing is queued or running
     python -I tools/jobq.py status
+    python -I tools/jobq.py prio N NAME...                      set queued jobs' priority
+
+--priority N (default 0; 27 Nov 2026): of the jobs that are ready, higher priorities are tried first (in the order queued
+within a priority), so merge gates and proofs (0) start before a regression run's jobs (nightly.py queues them at -1); the
+slots and the load target are as before, and a job already running is never stopped for a higher one.
 
 --after: start only once those jobs have ended (with --if-ok: ended with exit status 0, else the job is dropped, with the
 reason in its note; a dropped job drops its own --if-ok dependants in turn).
@@ -316,6 +321,7 @@ def _entry(a, name, cmd, slots, after, if_ok, weight=None):
     if a.idle_timeout is not None: j['idle_timeout'] = a.idle_timeout
     if a.max_time is not None: j['max_time'] = a.max_time
     if a.tools: j['tools'] = os.path.abspath(a.tools)
+    if getattr(a, 'priority', 0): j['priority'] = a.priority
     return j
 
 
@@ -470,6 +476,7 @@ def run(a):
             ready = [j for j in queued
                      if all(byname.get(x, {}).get('state') in ('done', 'failed', 'dropped') or x not in byname for x in j['after'])
                      and not any(alive(pid) for pid in j.get('after_pid', []))]
+            ready.sort(key=lambda j: -j.get('priority', 0))     # stable: the order queued within a priority
             reserve = 0
             for j in ready:
                 # a job that doesn't fit the slots left lets a smaller one behind it start (9 Nov 2026: a 7-slot test
@@ -534,7 +541,22 @@ def status():
     for j in load():
         print(f'{j["state"]:8s} {j["name"]:24s} {j["slots"]} slots  after {",".join(j["after"]) or "-":20s} '
               f'{j.get("started", "")} {j.get("ended", "")}' + (f'  [{j["note"]}]' if j.get('note') else '')
-              + (f'  tools {j["tool_commit"]}' + (f' (-{j["tool_behind"]})' if j.get('tool_behind') else '') if j.get('tool_commit') else ''))
+              + (f'  tools {j["tool_commit"]}' + (f' (-{j["tool_behind"]})' if j.get('tool_behind') else '') if j.get('tool_commit') else '')
+              + (f'  prio {j["priority"]}' if j.get('priority') else ''))
+
+
+def prio(a):
+    """set the priority of the named jobs that are still queued (the latest of each name)"""
+    with edit() as jobs:
+        byname = {}
+        for j in jobs: byname[j['name']] = j
+        for n in a.names:
+            j = byname.get(n)
+            if not j or j['state'] != 'queued':
+                print(f'{n}: ' + ('unknown' if not j else j['state'] + ', not queued')); continue
+            if a.n: j['priority'] = a.n
+            else: j.pop('priority', None)
+            print(f'{n}: priority {a.n}')
 
 
 def wait(a):
@@ -573,6 +595,8 @@ def main():
     p.add_argument('--boot-check', metavar='IMAGE.cue', help='queue a boot check of the image first; run only if it passes')
     p.add_argument('--boot-frames', type=int, default=BOOT_FRAMES)
     p.add_argument('--boot-args', help='more boot_check.py options, e.g. "--cart none --scene 2"')
+    p.add_argument('--priority', type=int, default=0, help='higher starts first among ready jobs (default 0; the nightly run -1)')
+    p = sub.add_parser('prio'); p.add_argument('n', type=int); p.add_argument('names', nargs='+')
     p = sub.add_parser('run'); p.add_argument('--budget', type=int, default=13); p.add_argument('--target', type=float, default=80)
     sub.add_parser('status')
     p = sub.add_parser('wait', help='block until the named jobs end (done/failed/dropped), at most --max seconds; for agents: '
@@ -594,6 +618,7 @@ def main():
         if not cmd: sys.exit('add: the command after --')
         add(a, [sys.executable if cmd[0] == 'python' else cmd[0]] + cmd[1:])
     elif a.op == 'run': run(a)
+    elif a.op == 'prio': prio(a)
     else: status()
 
 
