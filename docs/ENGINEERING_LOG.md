@@ -1413,9 +1413,18 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   0x850. So the table's moves stay; the anchor records the decision (its question and phase-2 note removed) and the
   nightly's run steps on 134's exit 3, so the switch comes from the scene's own exit, not the guide's forced move.
 
-## 27 Nov 2026, reserves-3: round 42 on Reserves always accessible (RA2-RA4, O127, O130)
+## 27 Nov 2026, reserves-3: rounds 42-43 on Reserves always accessible (RA2-RA5, O127, O130)
 
-- **RA4, the reserve 4 wide at 34 px: X026's variables.** Three rows of 4 make 24 cells: 24 face records (76 bytes each)
+- **RA5 a (round 43): the HQ reserve in pages, 3 wide.** The row scroll became the PD's pages: x026_cno_err's slot (the scroll
+  since reserves-1) turns a page of 9 (RES_TOP 3 rows on or back), from L / R in x026_screen (the PD's masks 8 and 0x80; not
+  while the second cursor is in the party, whose first pick is then a reserve cell of the page) and from the cursor past the
+  reserve's bottom / top row (x026_cursor_move: the cursor to the page's other end), with the PD's page sound 0x203. One
+  function for all six callers keeps X026's switch-on code the size of reserves-1's (packed: 2,308 bytes free against 2,312).
+- **RA4 (round 42, kept open for the user's pick): the 4-wide variant lives on branch reserves-3-grid4** (33c175ef + its
+  driver), built only for the comparison mockups (Work/reports/reserves_grid_2026-11-27). It fits: fitcheck S1 S2 ALL --off
+  --ident and ALL with Sort HQ by Level, FIT, 35 switches-off modules = the baseline (res3-fit, res3-fits). It still
+  scrolls a row at a time; with RA5's pages it would turn 12. What it changes in X026, for whoever merges it:
+  **X026's variables.** Three rows of 4 make 24 cells: 24 face records (76 bytes each)
   run FACES from 0x0607E640 to 0x0607ED60, over WIN_RESERVE, RESERVE_N, ACTIVE_CMDS, DOT_HANDLE0, LEAD_CELLS, WIN_ACTIVE and
   CELL_XY (the original packs 21 records to WIN_RESERVE). Those move, with GRID (now [3][8]: 48 bytes, 42 before ACTIVE_N),
   into the depot's kinds list DEPOT_KINDS (0x0607F750-0x0607F890 of its 1,200 bytes): the depot writes it afresh each time
