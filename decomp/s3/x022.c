@@ -6,6 +6,7 @@
  * 164-byte copy called (a loop here), stays as it is. */
 #include "sf3.h"
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a face made from a speaker's sprite */
+#include "config_page.h"       /* (options2a) Auto Orientate at a cutscene's start and end (CFG_F_ORIENTATE) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by a switch or if chain stay code, not a table
                                                        in .rodata (0x06074450); set here so other modules build as
@@ -413,10 +414,13 @@ ORIG(0x0607053C) void x022_wait(s32 n)
  * empty, the portraits reset (0x06072CA8); the camera object (X005 export 29) and its script, speeds and followed
  * object kept; the debug camera on (X005 export 30); the task (priority 0x100); flag 0x132 cleared; the speaker the
  * leader (GS +0x100); the colour base black; with 0x06021971 0xFF the camera's angles and distance from X005's camera
- * block */
+ * block. (options2a, OPT_MENU_AUTO_ORIENTATE) With Auto Orientate Off the view's yaw kept first, less 0x800, in GS +0x116
+ * (the angle x008_map_enter and x007_map_return come back to) for x022_end */
 ORIG(0x0607055C) void x022_begin(void)
 {
     u8 *c;
+    if (CFG_ON(AUTO_ORIENTATE) && !CFG_F_GET(CFG_F_ORIENTATE, CFG_DEF_ORIENTATE, CFG_LAST_ORIENTATE))
+        *(s16 *)(GS + 0x116) = X005_CAMERA_ANGLES[1] - 0x800;
     if (!x002_flag(0x138)) {
         s1st_load_wait();
         s1st_load_flush();
@@ -452,7 +456,9 @@ ORIG(0x0607055C) void x022_begin(void)
 
 /* export 2 (X002 export 69 runs it): the cutscene ended: the task stopped, flag 0x10D cleared, the portraits closed
  * (0x06074358), the camera's script and followed object back, its speeds back (export 52), the debug camera off
- * (X005 export 31), flag 0x116 cleared, 0x060B9000's 4,096 bytes 0xFF, X003 export 24 */
+ * (X005 export 31), flag 0x116 cleared, 0x060B9000's 4,096 bytes 0xFF, X003 export 24. (options2a,
+ * OPT_MENU_AUTO_ORIENTATE; round 37 Q13 "A)") the camera block's yaw, which the view then eases to as after the Y button:
+ * Auto Orientate On the Y button's angle (GS +0x114), Off the yaw from before the cutscene (x022_begin's GS +0x116 + 0x800) */
 ORIG(0x060706A8) void x022_end(void)
 {
     s32 i;
@@ -470,6 +476,9 @@ ORIG(0x060706A8) void x022_end(void)
     if (zoom < 3 && x002_flag(0x103))
         GS[0x11E] = zoom;
 #endif
+    if (CFG_ON(AUTO_ORIENTATE))
+        *(s16 *)(X005_CAMERA_BLOCK + 2) = CFG_F_GET(CFG_F_ORIENTATE, CFG_DEF_ORIENTATE, CFG_LAST_ORIENTATE)
+                                          ? *(s16 *)(GS + 0x114) : *(s16 *)(GS + 0x116) + 0x800;
     x002_flag_clear(0x116);
     for (i = 0; i <= 0xFFF; i++)
         MEM8(0x060B9000 + i) = 0xFF;

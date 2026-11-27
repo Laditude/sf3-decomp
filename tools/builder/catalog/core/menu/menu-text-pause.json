@@ -1,0 +1,29 @@
+{
+  "format": 2,
+  "id": "menu-text-pause",
+  "kind": "mod",
+  "status": "available",
+  "order": 112,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "MENU_TEXT_PAUSE"
+  ],
+  "requires": [
+    "config-page"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "MENU_TEXT_PAUSE"
+  },
+  "x-type": "Interface",
+  "x-decided": "26 Nov 2026 (the user, round 40 I1, verbatim in docs/DECISIONS.md): \"Can we add the 'Text Pause' as a config setting that is Off/Story/On, with 'On' being default and 'Story' being cutscenes only.\" 24 Nov 2026: the options pages' order \"whatever order is convenient for now\".",
+  "x-built": "27 Nov 2026 (options2a, phase 2a): engine switch MENU_TEXT_PAUSE (decomp/include/options.h): a row on page 1 after Message Speed (X018 x018_cfg; game state +0x118's low nibble, config_page.h CFG_TEXT_PAUSE, stored + 1, carried by SF3GLOBAL's options block with the other game-state bytes). X003 x003_task: the writers' pauses in a message (code 4: 60 frames; 5 / 6: up to 15 / 60 frames or a button) wait always with On (the original), only in a story cutscene (flag 0x116, X022 x022_begin to x022_end) with Story, never with Off. Default On. emu/options2a_test.py."
+}

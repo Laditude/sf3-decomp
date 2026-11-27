@@ -5,10 +5,10 @@ play on an image built with them.
                                       [--frames N] [--no-difficulty]
 
 --layout: the rows the image has. full (default): every row of the three pages (an image built with the Definitive preset
-   plus the planned rows' items and pd-battle-tints: menu-instant-text, menu-battle-skip, menu-smart-target, menu-sky-tint,
-   menu-tint-strength, menu-sound-mute, menu-battle-sounds, menu-menu-sounds, menu-battle-map-sounds, menu-auto-zoom,
-   menu-auto-orientate, pd-battle-tints; build.py definitive --enable ... --force). definitive: the Definitive preset's
-   (the original's rows, page 3 without the tints row).
+   plus the planned rows' items and pd-battle-tints: menu-battle-skip, menu-smart-target, pd-battle-tints; build.py
+   definitive --enable ... --force; since options2a, 27 Nov 2026, the other new rows are on in the preset, Instant and Mute
+   part of their rows' items). definitive: the Definitive preset's (the original's rows, Instant, Mute and phase 2a's rows,
+   page 3 without the tints row).
 menu (an image with SAVE_UNIFIED and the Campaign select): an empty internal memory, power-on, the list in Gabriel's room;
    SYNTHETIC: 0x060214D1 set as X032 sets it for a finished save (the difficulty row shown; --no-difficulty leaves it
    clear); Options: X018's page 1. Every row of page 1, R, page 2, R, page 3 changed by one step (right, or left at its
@@ -63,7 +63,8 @@ def R_(k, p, at, last, sh=0, w=8, plus=False, d=0, lv=False, diff=False, new=Fal
 # the rows of the full layout as x018.c's x018_cfg has them: where the value lives (('gs', game-state offset) or ('fl',
 # flag byte)), its last value, the field (shift, width), stored + 1 (plus, 0 the default d; lv: Walcuray's level), the
 # difficulty's bit order (FIX_DIFFICULTY_ORDER, on in the Definitive), new: a planned row's item (not in the Definitive)
-ROWS = [R_('speed', 1, ('gs', 0xFC), 4), R_('shadow', 1, ('gs', 0xF8), 1), R_('colour', 1, ('gs', 0xF5), 23),
+ROWS = [R_('speed', 1, ('gs', 0xFC), 4), R_('text_pause', 1, ('gs', 0x118), 2, 0, 4, True, 2, new=True),
+        R_('shadow', 1, ('gs', 0xF8), 1), R_('colour', 1, ('gs', 0xF5), 23),
         R_('brightness', 1, ('gs', 0xF6), 15), R_('transparency', 1, ('gs', 0xF9), 15), R_('guide', 1, ('gs', 0x11D), 1),
         R_('message', 1, ('gs', 0xFB), 1),
         R_('skip', 1, ('fl', 0x39), 1, 5, 2, True, 0, new=True), R_('smart', 1, ('fl', 0x3A), 1, 0, 2, True, 0, new=True),
@@ -82,14 +83,17 @@ ROWS = [R_('speed', 1, ('gs', 0xFC), 4), R_('shadow', 1, ('gs', 0xF8), 1), R_('c
 WATCH = [('gs', o) for o in range(0xF5, 0x11E)] + [('fl', b) for b in (0x23, 0x24, 0x38, 0x39, 0x3A)]
 
 
+# (options2a, 27 Nov 2026) the new rows whose effects are built: their items on in the Definitive preset; Instant and Mute part
+# of Message Speed's and Sound Channel's items (round 39)
+BUILT_2A = {'text_pause', 'sky', 'strength', 'battle_sounds', 'menu_sounds', 'map_sounds', 'zoom', 'orientate'}
+
+
 def layout(name, difficulty=True):
     rows = []
     for r in ROWS:
         r = dict(r)
         if name == 'definitive':
-            if r['new'] or r['k'] == 'tints': continue
-            if r['k'] == 'speed': r['last'] = 3
-            if r['k'] == 'sound': r['last'] = 1
+            if (r['new'] and r['k'] not in BUILT_2A) or r['k'] == 'tints': continue
         if r['k'] == 'difficulty' and not difficulty: continue
         rows.append(r)
     return rows
@@ -266,7 +270,7 @@ def page3_battle(r, rows, label):
     check(c1[1] == exp_b, f'{label}: enemies 3x and palette white / red: +0x113 = {c1[1]:#04x} (expected {exp_b:#04x})')
     check(c1[2] == exp_c, f'{label}: Walcuray 75 %: +0x11A = {c1[2]} (level 120 + 1)')
     check(c1[4] == (c0[4] & 0xF0) | 2, f'{label}: the Friendship Counter at Level: +0xF7 = {c1[4]:#04x} (bits 0-1: 2, qol_runtime.h)')
-    check(c1[3] == c0[3], f'{label}: the reserved byte +0x118 unchanged ({c1[3]})')
+    check(c1[3] == c0[3], f'{label}: the Text Pause byte +0x118 unchanged ({c1[3]})')
     check(r.opts() == o1, f'{label}: the original\'s options unchanged by page 3')
     r.tap('R2', 60); r.shot(f'{label}_page1_again')
     check(r.cfg() == c1, f'{label}: R wraps to page 1, the page bytes kept')

@@ -21,7 +21,7 @@
  * draw: qol_runtime.h QR_FC_MODE), X007 x007_battle (the turn-start flight) and x007_target_pick
  * (the AI's target cursor), x007_ai_turn and x007_unit_walk_path (an enemy's walk), x007_map_look (the colour-blind
  * palette, made at each pick), 1ST s1st_sound_pump (Walcuray's level, set before each start of his hum), X014 x014_tint
- * (at each combat scene's start) */
+ * (at each combat scene's start), X003 x003_task (Text Pause, +0x118's low nibble, at each pause code) */
 #ifndef CONFIG_PAGE_H
 #define CONFIG_PAGE_H
 
@@ -30,7 +30,8 @@
 #define CFG_B_A             0x112           /* the cursor (low), the tint rows (high) */
 #define CFG_B_B             0x113           /* the enemies' speed (low), the palette (high) */
 #define CFG_B_C             0x11A           /* Walcuray's level + 1 */
-#define CFG_B_D             0x118           /* (reserved) Unbroken Music: continues in towns (a place a 2-bit value) */
+#define CFG_B_D             0x118           /* Text Pause (low; options2a, 27 Nov 2026), (reserved, high) Unbroken Music: continues
+                                               in towns (a 2-bit value) */
 #define CFG_B_E             0xF7            /* the Friendship Counter's mode (low: qol_runtime.h's bits 0-1, qol-3), (high) Sort HQ by Level's order */
 #define CFG_CURSOR          (CFG_B_A << 8 | 0)    /* Faster automatic cursor: 0 normal, 1 fast (FAST_AUTO_CURSOR's speeds) */
 #define CFG_TINTS           (CFG_B_A << 8 | 4)    /* the battle tint list's added rows (the PD's): 0 off, 1 on */
@@ -42,7 +43,10 @@
                                                      _NONE; X017 reads bits 0-1, the page keeps bits 2-3 0) */
 #define CFG_SORT            (CFG_B_E << 8 | 4)    /* Sort HQ by Level: 0 highest first, 1 lowest first (stored + 1; X026 x026_lists). Took
                                                      the nibble that was reserved for Unbroken Music's volume adjustment (removed in round 39) */
-#define CFG_MUSIC_TOWNS     (CFG_B_D << 8 | 8)    /* (reserved) Unbroken Music: continues in towns */
+#define CFG_TEXT_PAUSE      (CFG_B_D << 8 | 0)    /* Text Pause (page 1; round 40 I1): 0 Off, 1 Story (cutscenes only: story flag
+                                                     0x116), 2 On (the writers' pauses, codes 4-6, as the original); stored + 1 */
+#define CFG_MUSIC_TOWNS     (CFG_B_D << 8 | 4)    /* (reserved) Unbroken Music: continues in towns (the high nibble since
+                                                     options2a; it had the whole byte) */
 /* the five bytes from +0xF5 (SF3GLOBAL's copy: the bytes of a word and one more, no data block) */
 #define CFG_BYTES           5
 #define CFG_OFFS_F5         (u32)((CFG_B_A - 0xF5) << 24 | (CFG_B_B - 0xF5) << 16 | (CFG_B_C - 0xF5) << 8 | (CFG_B_D - 0xF5))
@@ -55,7 +59,10 @@
  * (x002_new_game), S2 -> S3's carry-over copies flags 0x100-0xBFF with them (the settings go on, as +0xF4-0xFC do), and
  * SF3GLOBAL's options block carries them in its spare bytes +17-+19 (save_global.h SG_O_NEW). A field holds the value + 1,
  * 0 the default (CFG_DEF_*: the original's behaviour), as the bytes above. CFG_F_<row> = flag byte << 8 | width << 4 | shift.
- * The fields are stored and shown by the pages; what each does in play is phases 2-3 (Work/runs/agents/2026-11-26_options1.md) */
+ * The fields are stored and shown by the pages; what each does in play is phases 2-3 (Work/runs/agents/2026-11-26_options1.md;
+ * phase 2a, options2a 27 Nov 2026: Sky Tint, Tint Strength, Auto Zoom, Auto Orientate and the three sound rows, each read where
+ * it acts: X014 x014_tint, X007 x007_battle / x007_map_return, X008 x008_map_enter, X022 x022_begin / x022_end, 1ST
+ * s1st_sound) */
 #define CFG_FLAGS           ((u8 *)0x06030FA0)          /* the event flags (X002's flag array) */
 #define CFG_FB_A            0x38                        /* flags 0x1C0-0x1C7 */
 #define CFG_FB_B            0x39                        /* flags 0x1C8-0x1CF */
@@ -77,13 +84,22 @@
 #define CFG_LAST_STRENGTH   15
 #define CFG_DEF_STRENGTH    10              /* the disc's tint (round 38: "10 the disc's") */
 #define CFG_LAST_AUTO_ZOOM  2
-#define CFG_DEF_AUTO_ZOOM   1               /* Normal (placeholder: the original's starting zoom is to be measured, phase 2) */
+#define CFG_DEF_AUTO_ZOOM   1               /* Normal (round 39: "autozoom normal"; the original's start, camera mode 0) */
 #define CFG_LAST_ORIENTATE  1
 #define CFG_DEF_ORIENTATE   0               /* Off (round 37, Q13 a: "default Off") */
 #define CFG_LAST_ONOFF      1               /* Battle Skip, Smart Target, the three sound rows: 0 Off, 1 On */
 #define CFG_DEF_BATTLE_SKIP 0               /* Off: the combat scenes play (the original) */
 #define CFG_DEF_SMART_TARGET 0              /* Off (placeholder: the user's default not given) */
 #define CFG_DEF_SOUNDS      1               /* On: the sounds play (the original) */
+#define CFG_LAST_TEXT_PAUSE 2               /* Text Pause: 0 Off, 1 Story, 2 On */
+#define CFG_DEF_TEXT_PAUSE  2               /* On (round 40 I1: "'On' being default"): the original */
+
+/* (options2a, 27 Nov 2026) a row's effect built in: the pages and the row's item (Core > Menu), as a run-time test for the
+ * readers (if (CFG_ON(X)): the Saturn's constant, SF3PC's flags; options.h OPT()) */
+#define CFG_ON(X)           (OPT(CONFIG_PAGE) && OPT(MENU_##X))
+/* the camera mode (GS +0x11E, X005 x005_camera_mode) of an Auto Zoom value: Close 1 (-384.0), Normal 0 (-512.0, the
+ * original's start), Far 2 (-768.0) */
+#define CFG_ZOOM_MODE(v)    ((v) == 1 ? 0 : (v) == 0 ? 1 : 2)
 
 /* the rows on pages 1 and 2 (options1): the page built and the row's item built (Core > Menu; options.h OPT_MENU_*). The
  * original's rows keep their bytes: Message Speed +0xFC (Slow .. Fastest; Instant with MENU_INSTANT_TEXT), Message Shadow
@@ -93,6 +109,7 @@
 #define CFG_PAGES           OPT_CONFIG_PAGE
 #define CFG_HAS_SPEED       (OPT_CONFIG_PAGE && OPT_MENU_MESSAGE_SPEED)
 #define CFG_HAS_INSTANT     (CFG_HAS_SPEED && OPT_MENU_INSTANT_TEXT)
+#define CFG_HAS_TEXT_PAUSE  (OPT_CONFIG_PAGE && OPT_MENU_TEXT_PAUSE)
 #define CFG_HAS_SHADOW      (OPT_CONFIG_PAGE && OPT_MENU_MESSAGE_SHADOW)
 #define CFG_HAS_COLOUR      (OPT_CONFIG_PAGE && OPT_MENU_WINDOW_COLOUR)
 #define CFG_HAS_BRIGHT      (OPT_CONFIG_PAGE && OPT_MENU_WINDOW_BRIGHTNESS)
@@ -101,8 +118,8 @@
 #define CFG_HAS_MESSAGE     (OPT_CONFIG_PAGE && OPT_MENU_BATTLE_MESSAGE)
 #define CFG_HAS_SKIP        (OPT_CONFIG_PAGE && OPT_MENU_BATTLE_SKIP)
 #define CFG_HAS_SMART       (OPT_CONFIG_PAGE && OPT_MENU_SMART_TARGET)
-#define CFG_HAS_SKY         (OPT_CONFIG_PAGE && OPT_MENU_SKY_TINT)
-#define CFG_HAS_STRENGTH    (OPT_CONFIG_PAGE && OPT_MENU_TINT_STRENGTH)
+#define CFG_HAS_SKY         (OPT_CONFIG_PAGE && OPT_MENU_SKY_TINT && OPT_BATTLE_TINTS)     /* (X014's tint list: x014_tint) */
+#define CFG_HAS_STRENGTH    (OPT_CONFIG_PAGE && OPT_MENU_TINT_STRENGTH && OPT_BATTLE_TINTS)
 #define CFG_HAS_SOUND       (OPT_CONFIG_PAGE && OPT_MENU_SOUND_CHANNEL)
 #define CFG_HAS_MUTE        (CFG_HAS_SOUND && OPT_MENU_SOUND_MUTE)
 #define CFG_HAS_BSOUNDS     (OPT_CONFIG_PAGE && OPT_MENU_BATTLE_SOUNDS)
@@ -113,7 +130,7 @@
 #define CFG_HAS_CAMERA      (OPT_CONFIG_PAGE && OPT_MENU_AUTO_CAMERA)
 #define CFG_HAS_ORIENTATE   (OPT_CONFIG_PAGE && OPT_MENU_AUTO_ORIENTATE)
 #define CFG_HAS_DIFFICULTY  (OPT_CONFIG_PAGE && OPT_MENU_DIFFICULTY)
-#define CFG_ROWS_1          (CFG_HAS_SPEED + CFG_HAS_SHADOW + CFG_HAS_COLOUR + CFG_HAS_BRIGHT + CFG_HAS_TRANS + CFG_HAS_GUIDE +    \
+#define CFG_ROWS_1          (CFG_HAS_SPEED + CFG_HAS_TEXT_PAUSE + CFG_HAS_SHADOW + CFG_HAS_COLOUR + CFG_HAS_BRIGHT + CFG_HAS_TRANS + CFG_HAS_GUIDE +    \
                              CFG_HAS_MESSAGE + CFG_HAS_SKIP + CFG_HAS_SMART)
 #define CFG_ROWS_2          (CFG_HAS_SKY + CFG_HAS_STRENGTH + CFG_HAS_SOUND + CFG_HAS_BSOUNDS + CFG_HAS_MSOUNDS +              \
                              CFG_HAS_MAPSOUNDS + CFG_HAS_VOICES + CFG_HAS_ZOOM + CFG_HAS_CAMERA + CFG_HAS_ORIENTATE +         \

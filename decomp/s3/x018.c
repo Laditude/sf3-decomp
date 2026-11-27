@@ -905,6 +905,14 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPR_SPEED
 #define OPX_SPEED
 #endif
+#if CFG_HAS_TEXT_PAUSE                              /* (options2a, round 40 I1: a new row; after Message Speed, 24 Nov "whatever
+                                                       order is convenient") */
+#define OPR_TEXTPAUSE       OP_CFG(CFG_TEXT_PAUSE, CFG_LAST_TEXT_PAUSE, CFG_DEF_TEXT_PAUSE)
+#define OPX_TEXTPAUSE       CFGT_TEXTPAUSE
+#else
+#define OPR_TEXTPAUSE
+#define OPX_TEXTPAUSE
+#endif
 #if CFG_HAS_SHADOW
 #define OPR_SHADOW          OP_BYTE(0xF8, 1, 0)
 #define OPX_SHADOW          CFGT_SHADOW
@@ -1094,7 +1102,7 @@ ORIG(0x060894F8) void x018_labels(u32 win)
 #define OPX_SORT
 #endif
 #define OP_TEXT             CFGT_TITLES                                                                               \
-                            OPX_SPEED OPX_SHADOW OPX_COLOUR OPX_BRIGHT OPX_TRANS OPX_GUIDE OPX_MESSAGE OPX_SKIP OPX_SMART \
+                            OPX_SPEED OPX_TEXTPAUSE OPX_SHADOW OPX_COLOUR OPX_BRIGHT OPX_TRANS OPX_GUIDE OPX_MESSAGE OPX_SKIP OPX_SMART \
                             OPX_SKY OPX_STRENGTH OPX_SOUND OPX_BSOUNDS OPX_MSOUNDS OPX_MAPSOUNDS OPX_VOICES OPX_ZOOM       \
                             OPX_CAMERA OPX_ORIENTATE OPX_DIFFICULTY                                                       \
                             OPX_CURSOR OPX_ENEMY OPX_PALETTE OPX_WALCURAY OPX_TINTS OPX_FRIEND OPX_SORT
@@ -1108,7 +1116,7 @@ typedef struct {
 
 HELPER(0x06089D50)
 ORIG(0x06089D50) const CfgPage x018_cfg = { { CFG_ROWS_1, CFG_ROWS_2, CFG_ROWS_3 }, CFG_LEVELS,
-    { OPR_SPEED OPR_SHADOW OPR_COLOUR OPR_BRIGHT OPR_TRANS OPR_GUIDE OPR_MESSAGE OPR_SKIP OPR_SMART
+    { OPR_SPEED OPR_TEXTPAUSE OPR_SHADOW OPR_COLOUR OPR_BRIGHT OPR_TRANS OPR_GUIDE OPR_MESSAGE OPR_SKIP OPR_SMART
       OPR_SKY OPR_STRENGTH OPR_SOUND OPR_BSOUNDS OPR_MSOUNDS OPR_MAPSOUNDS OPR_VOICES OPR_ZOOM OPR_CAMERA OPR_ORIENTATE
       OPR_DIFFICULTY
       OPR_CURSOR OPR_ENEMY OPR_PALETTE OPR_WALCURAY OPR_TINTS OPR_FRIEND OPR_SORT }, OP_TEXT };
@@ -1373,7 +1381,23 @@ ORIG(0x060895C8) s32 x018_options(void)
             if (page < 0) page = 2;
             continue;
         }
+        /* (options2a; round 40 Mu1: Mute "Doesn't include ... sound test") the sound test heard: with Mute, Sound Channel
+         * Stereo meanwhile (1ST's pump sets the master volume from it), and the sound rows' byte 0 (their defaults, On) */
+        k = CFG_ON(SOUND_MUTE) && GS[0xFD] == 2;
+        if (k) {
+            GS[0xFD] = 1;
+            s1st_sound(0xF4);
+        }
+        test = CFG_FLAGS[CFG_FB_C];
+        if (CFG_ON(BATTLE_SOUNDS) || CFG_ON(MENU_SOUNDS) || CFG_ON(MAP_SOUNDS))
+            CFG_FLAGS[CFG_FB_C] = test & 3;             /* (bits 0-1 Smart Target's) */
         x018_sound_test();
+        if (CFG_ON(BATTLE_SOUNDS) || CFG_ON(MENU_SOUNDS) || CFG_ON(MAP_SOUNDS))
+            CFG_FLAGS[CFG_FB_C] = test;
+        if (k) {
+            GS[0xFD] = 2;
+            s1st_sound(0xF4);
+        }
     }
 }
 #else

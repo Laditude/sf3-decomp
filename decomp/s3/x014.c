@@ -2058,7 +2058,8 @@ ORIG(0x0608BFF4) void x014_message(s32 msg, s32 routine)
         MEM8(0x06099E70) = 1;
     }
     x003_export22();
-    x014_wait_skip(MEMS8(0x06099E74 + (GS[0xFC] & 3)));     /* Message Speed */
+    /* Message Speed (options2a: Instant, 4, Fastest's wait, not Slow's as 4 & 3) */
+    x014_wait_skip(MEMS8(0x06099E74 + ((CFG_ON(INSTANT_TEXT) && GS[0xFC] == 4 ? 3 : GS[0xFC]) & 3)));
 }
 
 /* ---- the message window, the HUD (X015) and the short commands ------------------------------------------------ */
@@ -4036,8 +4037,14 @@ ORIG(0x060900F8) void x014_ramp(u16 *dst, s32 a, s32 b, s32 c, s32 n)
  * 4401-4410, the battles' maps 0x1131-0x1139 and 0x113A) come after it, for the PD's own battles. Rows are added here
  * (a mod's or a Gaiden's: bank, kind, id, factors); 8 bytes each in X014's code region */
 #define TINT_ROW(bank, kind, id, r, g, b)  (((bank) << 14) | ((kind) << 13) | (id)), (r), (g), (b)
+#if CFG_HAS_SKY
+#define TINT_ROWS_ORDER     __attribute__((no_reorder))   /* (options2a: x014_sky_rows after it in its section; a moved section's
+                                                             start is named by its slot's address, where the jump is) */
+#else
+#define TINT_ROWS_ORDER
+#endif
 HELPER(0x06096DCC)
-ORIG(0x06096DCC) const u16 x014_tint_rows[] = {
+ORIG(0x06096DCC) TINT_ROWS_ORDER const u16 x014_tint_rows[] = {
     TINT_ROW(0, 1, 0x1AC, 0x4000, 0x8000, 0x4000),            /* S3's SD_30: red and blue halved */
 #if OPT_PD_BATTLE_TINTS
     TINT_ROW(3, 1, 0x1131, 0x7333, 0x7333, 0x8000),           /* the PD's battles 401-410 (0x191-0x19A), by their maps */
@@ -4054,12 +4061,45 @@ ORIG(0x06096DCC) const u16 x014_tint_rows[] = {
     0xFFFF
 };
 
-/* a ramp's 32 colours (RGB555: red bits 0-4, green 5-9, blue 10-14) times the row of the list that fits this battle, if any */
+#if defined(PLATFORM_PC) || CFG_HAS_SKY
+/* (options2a, 27 Nov 2026; options.h OPT_MENU_SKY_TINT) Sky Tint 1-10's factors (red, green, blue, 1.15): the PD's ten rows
+ * above in their order (its battles 401-410), here also without OPT_PD_BATTLE_TINTS: after x014_tint_rows, in its section
+ * (its address written in two parts: an address inside a slot that the C names as one number ends that slot in the packed
+ * build without the switches, hybrid.py's CKEEP, and 0x06096DCC is one there) */
+static const u16 x014_sky_rows[10][3] __attribute__((section(".orig.0x" "06096DCC"), used, no_reorder)) = {
+    { 0x7333, 0x7333, 0x8000 }, { 0x7333, 0x6666, 0x6666 }, { 0x7333, 0x7333, 0x7333 }, { 0x8000, 0x8000, 0x8000 },
+    { 0x8000, 0x8000, 0x8000 }, { 0x7333, 0x8000, 0x7333 }, { 0x8000, 0x4000, 0x4000 }, { 0x8000, 0x7333, 0x8000 },
+    { 0x8000, 0x7333, 0x8000 }, { 0x7333, 0x7333, 0x7333 } };
+#else
+extern const u16 x014_sky_rows[10][3];                         /* (not built: its uses are dropped with the switch off) */
+#endif
+
+#if defined(PLATFORM_PC) || CFG_HAS_SKY || CFG_HAS_STRENGTH
+/* (options2a; OPT_MENU_TINT_STRENGTH) a factor at Tint Strength t: f' = 0x8000 + (f - 0x8000) x t / 10 (t 10: f itself), at
+ * least 0 (in x014_scenery_init's section, the one that calls x014_tint) */
+static s32 x014_tint_scale(s32 f, s32 t) __attribute__((section(".orig.0x060901BC"), noinline, used, no_reorder));
+#define TINT_ORDER          __attribute__((no_reorder))       /* (x014_scenery_init first in its section, the helper after) */
+#else
+s32 x014_tint_scale(s32 f, s32 t);                             /* (not built: its uses are dropped with the switches off) */
+#define TINT_ORDER
+#endif
+
+/* (options2a) a channel (0-31) times a factor, held to 31 */
+static inline __attribute__((always_inline)) u32 x014_tint_ch(u32 v, s32 f)
+{
+    v = v * f >> 15;
+    return v > 31 ? 31 : v;
+}
+
+/* a ramp's 32 colours (RGB555: red bits 0-4, green 5-9, blue 10-14) times the row of the list that fits this battle, if any.
+ * (options2a, 27 Nov 2026) With Sky Tint (OPT_MENU_SKY_TINT) 1-10, one of the PD's ten rows (x014_sky_rows) on every battle
+ * instead (the Ruins of the Wise's too; round 40 K1: Sky Tint wins; 0 the battle's own row, none: no tint); with Tint Strength
+ * (OPT_MENU_TINT_STRENGTH) the factors scaled by x014_tint_scale and each channel held to 31 (round 38) */
 HELPER(0x06096004)
 ORIG(0x06096004) void x014_tint(u16 *ramp)
 {
-    const u16 *e;
-    s32 i, key;
+    const u16 *e, *f = 0;
+    s32 i, key, t, fr, fg, fb;
 #if CFG_HAS_TINTS
     /* OPT_CONFIG_PAGE: the rows after S3's own (the PD's) only while the game state's CFG_TINTS is on (the default) */
     u32 on = CFG_GET(CFG_TINTS, CFG_DEF_TINTS, CFG_LAST_TINTS);
@@ -4070,12 +4110,34 @@ ORIG(0x06096004) void x014_tint(u16 *ramp)
         if (!on && e != x014_tint_rows) continue;
 #endif
         if ((key & 0x1FFF) != ((key & 0x2000) ? MEMS16(GS + 0x1A) : MEMS16(GS + 0x18))) continue;
+        if (CFG_ON(SKY_TINT) || CFG_ON(TINT_STRENGTH)) {
+            f = e + 1;                                          /* (the options' rows: below) */
+            break;
+        }
         for (i = 0; i < 32; i++) {
             u32 c = ramp[i];
             ramp[i] = (c & 0x8000) | ((((c >> 10) & 31) * e[3] >> 15) << 10) | ((((c >> 5) & 31) * e[2] >> 15) << 5) |
                       (((c & 31) * e[1]) >> 15);
         }
         return;
+    }
+    if (!CFG_ON(SKY_TINT) && !CFG_ON(TINT_STRENGTH))
+        return;
+    if (CFG_ON(SKY_TINT) && OPT(BATTLE_TINTS)) {
+        t = CFG_F_GET(CFG_F_SKY_TINT, CFG_DEF_SKY_TINT, CFG_LAST_SKY_TINT);
+        if (t)
+            f = x014_sky_rows[t - 1];
+    }
+    if (!f)
+        return;
+    t = CFG_ON(TINT_STRENGTH) ? (s32)CFG_F_GET(CFG_F_STRENGTH, CFG_DEF_STRENGTH, CFG_LAST_STRENGTH) : 10;
+    fr = x014_tint_scale(f[0], t);
+    fg = x014_tint_scale(f[1], t);
+    fb = x014_tint_scale(f[2], t);
+    for (i = 0; i < 32; i++) {
+        u32 c = ramp[i];
+        ramp[i] = (c & 0x8000) | x014_tint_ch((c >> 10) & 31, fb) << 10 | x014_tint_ch((c >> 5) & 31, fg) << 5 |
+                  x014_tint_ch(c & 31, fr);
     }
 }
 #endif
@@ -4084,7 +4146,10 @@ ORIG(0x06096004) void x014_tint(u16 *ramp)
  * entry, +10 flags (1 night, 2 light from the side), +12 the sky's gradient kind}) ------------------------------ */
 
 /* the scenery's colours, light and sky set up for a battle map; particles on maps 0x1A3, 0x20, 0x18B and 0x7CF */
-ORIG(0x060901BC) void x014_scenery_init(s32 map)
+#ifndef TINT_ORDER
+#define TINT_ORDER                                              /* (without the tint list: options2a's helper not built) */
+#endif
+ORIG(0x060901BC) TINT_ORDER void x014_scenery_init(s32 map)
 {
     u8 *sc = x014_stage_of(map);
     s32 i, kind;
@@ -4163,6 +4228,17 @@ ORIG(0x060901BC) void x014_scenery_init(s32 map)
         MEM8(0x0609D11A) = 1;
     x014_particles_init();
 }
+
+#if defined(PLATFORM_PC) || CFG_HAS_SKY || CFG_HAS_STRENGTH
+/* (options2a; OPT_MENU_TINT_STRENGTH; declared above x014_tint) a factor at Tint Strength t: f' = 0x8000 + (f - 0x8000) x t /
+ * 10 (t 10: f itself), at least 0 */
+static s32 x014_tint_scale(s32 f, s32 t)
+{
+    if (t != 10)
+        f = 0x8000 + s1st_div((f - 0x8000) * t, 10);
+    return f < 0 ? 0 : f;
+}
+#endif
 
 ORIG(0x06090464) s32 x014_const_2D(void)
 {

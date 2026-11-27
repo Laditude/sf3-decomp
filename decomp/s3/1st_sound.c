@@ -416,10 +416,14 @@ ORIG(0x06018158) s32 sl_cmd0E(u8 a, u8 b, u8 c3)
     return 0;
 }
 
-/* command 0x85 with b's byte 10 cleared first (the movie players) */
+/* command 0x85 with b's byte 10 cleared first (the movie players). (options2a, OPT_MENU_SOUND_MUTE; round 40 Mu1: Mute
+ * "Doesn't include film sound") with Sound Channel on Mute (+0xFD 2) the master volume 15 first (refused: 1, which the
+ * players' loop sends again) */
 ORIG(0x06018230) u8 sl_cmd85_new(const u8 *a, u8 *b)
 {
     b[10] = 0;
+    if (CFG_ON(SOUND_MUTE) && CFG_STATE[0xFD] == 2 && sl_cmd82(15))
+        return 1;
     return sl_cmd85(a, b);
 }
 
@@ -452,7 +456,8 @@ ORIG(0x06018270) s32 sl_cmd85(const u8 *a, const u8 *b)
     return 0;
 }
 
-/* command 0x86 (a) (X039, the movie players) */
+/* command 0x86 (a) (X039, the movie players): a PCM stream stopped. (options2a, OPT_MENU_SOUND_MUTE) with Sound Channel on
+ * Mute the master volume 0 again after it (a film's end; X039's voices are silent then anyway) */
 ORIG(0x06018424) s32 sl_cmd86(u8 a)
 {
     volatile u8 *c;
@@ -467,6 +472,8 @@ ORIG(0x06018424) s32 sl_cmd86(u8 a)
     c[2] = a;
     MEM16(c) = 0x8600;
     SL_BUSY = 0;
+    if (CFG_ON(SOUND_MUTE) && CFG_STATE[0xFD] == 2)
+        sl_cmd82(0);
     return 0;
 }
 

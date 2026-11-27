@@ -2,12 +2,13 @@
 decomp/include/config_page_text.h): the three pages' titles and, for each row, its label, its help line and the name of
 each value (none for a row shown as a number), from tools/builder/text/wording.xlsx (keys game.options.title.<page>,
 game.options.<row>.label / .help / .value.<n>). Kept here so that `wording.py check` sees the keys used.
-(options1, 26 Nov 2026: the user's three pages of 24 Nov 2026; the second page's keys game.config2.* became these.)"""
+(options1, 26 Nov 2026: the user's three pages of 24 Nov 2026; the second page's keys game.config2.* became these. options2a,
+27 Nov 2026: Text Pause, page 1 after Message Speed.)"""
 import wording
 
 # every row in page order: (key, the C's name in config_page_text.h CFGT_<name>, the values' names: 0 for a number);
 # the order is x018.c's (x018_cfg: page 1, page 2, page 3)
-ITEMS = (('speed', 'SPEED', 4), ('shadow', 'SHADOW', 2), ('colour', 'COLOUR', 0), ('brightness', 'BRIGHT', 0),
+ITEMS = (('speed', 'SPEED', 4), ('text_pause', 'TEXTPAUSE', 3), ('shadow', 'SHADOW', 2), ('colour', 'COLOUR', 0), ('brightness', 'BRIGHT', 0),
          ('transparency', 'TRANS', 0), ('guide', 'GUIDE', 2), ('message', 'MESSAGE', 2), ('skip', 'SKIP', 2),
          ('smart', 'SMART', 2),
          ('sky_tint', 'SKY', 0), ('strength', 'STRENGTH', 0), ('sound', 'SOUND', 2), ('battle_sounds', 'BSOUNDS', 2),

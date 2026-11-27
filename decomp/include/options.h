@@ -718,11 +718,22 @@
                                          * 0x060214D1 is set, and Down past it the sound test, as the original's). menu-difficulty */
 #define OPT_MENU_DIFFICULTY 0
 #endif
-/* the user's new rows (24 Nov 2026 layout; rounds 33, 37, 38): phase 1 builds the row and its stored value only
- * (config_page.h CFG_F_*); what each does in play is phases 2-3, so their items are planned and off by default: */
-#ifndef OPT_MENU_INSTANT_TEXT           /* page 1: Message Speed's fifth value, Instant (+0xFC 4: X003, X008 and X014 read
-                                         * +0xFC & 3, so it needs their code first). menu-instant-text */
+/* the user's new rows (24 Nov 2026 layout; rounds 33, 37, 38): phase 1 built the row and its stored value (config_page.h
+ * CFG_F_*); phase 2a (options2a, 27 Nov 2026) the effects of the rows below marked "(2a)", each read where it acts with the
+ * switch (the others: stored only, their items planned): */
+#ifndef OPT_MENU_INSTANT_TEXT           /* (2a) page 1: Message Speed's fifth value, Instant (+0xFC 4): X003 x003_task draws a
+                                         * window's text whole at once (no stop a character, a line or a pad slow-down; it waits
+                                         * at codes 1 / 2 for your button as before), X008 x008_lv_message and X014 x014_message
+                                         * wait Fastest's frames (10; +0xFC & 3 would read 4 as Slow's 45). Part of
+                                         * menu-message-speed's item (round 39: "they should be options on the same slider/row") */
 #define OPT_MENU_INSTANT_TEXT 0
+#endif
+#ifndef OPT_MENU_TEXT_PAUSE             /* (2a) page 1: Text Pause (round 40 I1: "Off/Story/On, with 'On' being default and
+                                         * 'Story' being cutscenes only"; config_page.h CFG_TEXT_PAUSE, game state +0x118 low
+                                         * nibble): the writers' pauses in a message (codes 4: 60 frames, 5 / 6: up to 15 / 60
+                                         * or a button) wait always (On, the original), only in a story cutscene (Story: flag
+                                         * 0x116, x022_begin to x022_end) or never (Off); X003 x003_task. menu-text-pause */
+#define OPT_MENU_TEXT_PAUSE 0
 #endif
 #ifndef OPT_MENU_BATTLE_SKIP            /* page 1: Battle Skip (CFG_F_BATTLE_SKIP). menu-battle-skip */
 #define OPT_MENU_BATTLE_SKIP 0
@@ -730,29 +741,53 @@
 #ifndef OPT_MENU_SMART_TARGET           /* page 1: Smart Target (CFG_F_SMART_TARGET). menu-smart-target */
 #define OPT_MENU_SMART_TARGET 0
 #endif
-#ifndef OPT_MENU_SKY_TINT               /* page 2: Sky Tint 0-10 (CFG_F_SKY_TINT). menu-sky-tint */
+#ifndef OPT_MENU_SKY_TINT               /* (2a) page 2: Sky Tint 0-10 (CFG_F_SKY_TINT; with BATTLE_TINTS, the tint list): X014
+                                         * x014_tint at each combat scene's start: 0 the battle's own row of the list (none: no
+                                         * tint), 1-10 one of the PD's ten factor rows on every battle (the Ruins of the Wise's
+                                         * too: Sky Tint wins, round 40 K1). menu-sky-tint */
 #define OPT_MENU_SKY_TINT 0
 #endif
-#ifndef OPT_MENU_TINT_STRENGTH          /* page 2: Tint Strength 0-15 (CFG_F_STRENGTH). menu-tint-strength */
+#ifndef OPT_MENU_TINT_STRENGTH          /* (2a) page 2: Tint Strength 0-15 (CFG_F_STRENGTH; with BATTLE_TINTS): the factor
+                                         * applied, f' = 0x8000 + (f - 0x8000) x s / 10 (0 none, 10 the disc's, 15 150 %), each
+                                         * channel held to 0-31, the Ruins of the Wise's green too (round 38). menu-tint-strength */
 #define OPT_MENU_TINT_STRENGTH 0
 #endif
-#ifndef OPT_MENU_SOUND_MUTE             /* page 2: Sound Channel's third value, Mute (+0xFD 2; the readers send stereo for it
-                                         * until phase 2). menu-sound-mute */
+#ifndef OPT_MENU_SOUND_MUTE             /* (2a) page 2: Sound Channel's third value, Mute (+0xFD 2; the six readers send 0xF4,
+                                         * stereo): 1ST s1st_sound_pump's 0xF4 / 0xF5 set the driver's master volume (command
+                                         * 0x82, the sound chip's MVOL) to 0 for Mute, 15 otherwise; the films stay heard (round
+                                         * 40 Mu1: the sound library's 0x06018230, the movie players' stream start, sends 15 and
+                                         * the stream stop 0x06018424 0 again) and the sound test (X018 x018_options runs it
+                                         * with +0xFD 1 and the sound rows' byte 0). Part of menu-sound-channel's item (round 39) */
 #define OPT_MENU_SOUND_MUTE 0
 #endif
-#ifndef OPT_MENU_BATTLE_SOUNDS          /* page 2: Battle Sounds (CFG_F_BATTLE_SOUNDS). menu-battle-sounds */
+#ifndef OPT_MENU_BATTLE_SOUNDS          /* (2a) page 2: Battle Sounds (CFG_F_BATTLE_SOUNDS): Off drops every effect (0x200 up)
+                                         * asked for while a combat scene runs (1ST 0x0601621C set: X014's scene set-up to its
+                                         * end); 1ST s1st_sound. menu-battle-sounds */
 #define OPT_MENU_BATTLE_SOUNDS 0
 #endif
-#ifndef OPT_MENU_MENU_SOUNDS            /* page 2: Menu Sounds (CFG_F_MENU_SOUNDS). menu-menu-sounds */
+#ifndef OPT_MENU_MENU_SOUNDS            /* (2a) page 2: Menu Sounds (CFG_F_MENU_SOUNDS): Off drops the four interface effects
+                                         * (0x200 cursor, 0x201 choose / advance, 0x202 refused, 0x203 window) outside a combat
+                                         * scene; 1ST s1st_sound. menu-menu-sounds */
 #define OPT_MENU_MENU_SOUNDS 0
 #endif
-#ifndef OPT_MENU_MAP_SOUNDS             /* page 2: Battle Map Sounds (CFG_F_MAP_SOUNDS). menu-battle-map-sounds */
+#ifndef OPT_MENU_MAP_SOUNDS             /* (2a) page 2: Battle Map Sounds (CFG_F_MAP_SOUNDS): Off drops the jingles (0x100-0x1FF;
+                                         * round 40 S2 "B)") and, in a battle (flag 0x103) outside a combat scene, every other
+                                         * effect (0x204 up: footsteps, the map's spell and item effects, numbers, defeats; S1
+                                         * "A)"); 1ST s1st_sound. menu-battle-map-sounds */
 #define OPT_MENU_MAP_SOUNDS 0
 #endif
-#ifndef OPT_MENU_AUTO_ZOOM              /* page 2: Auto Zoom (CFG_F_AUTO_ZOOM). menu-auto-zoom */
+#ifndef OPT_MENU_AUTO_ZOOM              /* (2a) page 2: Auto Zoom (CFG_F_AUTO_ZOOM): the battle map's camera mode (GS +0x11E: Close
+                                         * 1, Normal 0, the original's, Far 2) set once as the map opens (X007 x007_battle, after
+                                         * the opening scene; round 40 Z1 "a)"); X keeps stepping it. menu-auto-zoom */
 #define OPT_MENU_AUTO_ZOOM 0
 #endif
-#ifndef OPT_MENU_AUTO_ORIENTATE         /* page 2: Auto Orientate Angle (CFG_F_ORIENTATE). menu-auto-orientate */
+#ifndef OPT_MENU_AUTO_ORIENTATE         /* (2a) page 2: Auto Orientate Angle (CFG_F_ORIENTATE; round 37 Q13 "A)"): On, after a
+                                         * combat scene and at a battle's start (X007 x007_map_return), a town's map load (X008
+                                         * x008_map_enter) and a cutscene's end (X022 x022_end) the view turns to the Y
+                                         * button's angle (GS +0x114); Off keeps your angle: camera memory's yaw after a combat
+                                         * scene (with or without CAMERA_MEMORY) and the yaw from before a cutscene put back at
+                                         * its end (kept in GS +0x116 by x022_begin); a town's load as the original. 
+                                         * menu-auto-orientate */
 #define OPT_MENU_AUTO_ORIENTATE 0
 #endif
 

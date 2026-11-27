@@ -2,7 +2,7 @@
   "format": 2,
   "id": "menu-tint-strength",
   "kind": "mod",
-  "status": "planned",
+  "status": "available",
   "order": 220,
   "applies_to": [
     "S1",
@@ -17,7 +17,8 @@
     "MENU_TINT_STRENGTH"
   ],
   "requires": [
-    "config-page"
+    "config-page",
+    "battle-tint-list"
   ],
   "source": {
     "type": "decomp-option",
@@ -25,6 +26,5 @@
   },
   "x-type": "Interface",
   "x-decided": "24 Nov 2026 (the user, chat, the options pages, verbatim in docs/DECISIONS.md): \"Are we able to organise the options like so?\" Page 2: Tint Strength (round 33 \"add another line\"; round 38: 0-15). Round 33: \"these items should become Core/Menu mods instead of whatever they are currently.\" \"2 yes\" (the user's labels and help lines on the original's rows too).",
-  "default_off": true,
-  "x-built": "26 Nov 2026 (options1, phase 1): engine switch MENU_TINT_STRENGTH: the row on page 2 and its stored value (event flag byte 0x39 bits 0-4, config_page.h CFG_F_STRENGTH); nothing in play reads it yet. Planned (off by default) until its effect is built (phase 2: Work/runs/agents/2026-11-26_options1.md). "
+  "x-built": "26 Nov 2026 (options1, phase 1): engine switch MENU_TINT_STRENGTH: the row on page 2 and its stored value (event flag byte 0x39 bits 0-4, config_page.h CFG_F_STRENGTH); nothing in play reads it yet. 27 Nov 2026 (options2a, phase 2a): X014 x014_tint: the factor of the row that applies (the battle's own or Sky Tint's) scaled, f' = 0x8000 + (f - 0x8000) x s / 10 (0 none, 10 the disc's, 15 = 150 %), each channel held to 0-31; the Ruins of the Wise's green too (round 38). Needs the tint list (battle-tint-list). Default 10. emu/options2a_test.py."
 }
