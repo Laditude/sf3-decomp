@@ -4270,7 +4270,13 @@ after:
     if (PD_LEADER) {
         /* the leader's fall (its own voice line when it is 0, 20, 31 or 7; k 1: none) */
         id = GS[0x100];
-        if (*(s16 *)(x002_record_stub(id) + 0x82) <= 0) k = id == 0 ? 107 : id == 20 ? 0xC39 : id == 31 ? 0x1BC1 : id == 7 ? 0x48A : 1;
+        if (*(s16 *)(x002_record_stub(id) + 0x82) <= 0) {
+            k = 1;
+            if (id == 0) k = 107;
+            if (id == 20) k = 0xC39;
+            if (id == 31) k = 0x1BC1;
+            if (id == 7) k = 0x48A;
+        }
     } else {
     if (*(s16 *)(KEY_RECORD(0) + 0x82) <= 0) k = 107;
     if (*(s16 *)(KEY_RECORD(20) + 0x82) <= 0) k = 0xC39;
