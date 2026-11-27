@@ -1,0 +1,278 @@
+"""The battle preparation screen's file, _BPREP.BIN (switch OPT_BATTLE_PREP; decomp/include/battle_prep.h): the overlay
+(decomp/s3/bprep.c compiled as the modules are, hybrid.py's flags and the build's HYBRID_EXTRA_CFLAGS, linked at 0x06078000,
+its entry first), its table and the scenario's picture, made from the player's Scenario 1 disc at build time (nothing of
+the disc's is in the repository).
+
+    python -I tools/decomp/bprep_build.py --scenario S1|S2|S3 [--disc S1=IMAGE] [--out DIR] [--modules MODS] [--preview]
+
+The picture (the user, 27 Nov 2026, BP12 and BP14): the Lookover tower's telescope view of S1's TOMEGA.SPR (four 224 x 224
+RGB555 pictures, 0x18800 bytes each: 0 the snowy peaks, 1 the walled valley, 2 the sea, 3 the coastal mountains) for the
+scenario (S1 the walled valley, S2 the coastal mountains, S3 the snowy peaks), widened to 320 x 224 with the edges
+stretched (each row's x through sin(1.2 t) / sin(1.2), t -1..1 across the screen: about 1.1x in the middle, more towards
+the sides; the third panel of Work/reports/battle_prep_2026-11-26/background_widening_2x.png), 8 black rows above and
+below (320 x 240), 256 colours (median cut on the 15-bit colours by count, then nearest colour; no dithering).
+Without the S1 disc (BP13: the user's film clips are to come) the file has the overlay and no picture: the screen shows
+black. The table names the picture for banks 0-2 (S3, S1, S2: one file per scenario directory, so whichever bank reads
+it) and none for the PD (bank 3; no view chosen).
+
+--disc S1=IMAGE: the player's S1 disc (.cue or its track); default the builder's linked discs (SF3_DISCS, as
+banks_build passes them), else the project's S1 original (x5lib). --modules MODS: the image's relinked engine (its
+1ST.BIN.map): every 1ST function the overlay calls must be pinned there (at its address or a jump there).
+DIR (default Work/decomp_build/S3/bprep): _BPREP.BIN, bprep.map, bprep.txt (sizes), cflags.txt; --preview: preview.ppm (the
+picture as shown, 320 x 240)."""
+import os, re, sys, json, math, struct, shutil, argparse, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
+sys.path[:0] = [HERE, os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools', 'disc'), os.path.join(ROOT, 'tools', 'text')]
+import hybrid                                              # noqa: E402
+from paths import WORK                                     # noqa: E402
+
+NAME = '_BPREP.BIN'
+OUT = os.path.join(WORK, 'decomp_build', 'S3', 'bprep')
+SRC = os.path.join(ROOT, 'decomp', 's3', 'bprep.c')
+INC = os.path.join(ROOT, 'decomp', 'include')
+SECTOR = 2048
+VIEWS = {'S1': 1, 'S2': 3, 'S3': 0}                       # TOMEGA.SPR's view for each scenario (BP12)
+VIEW_BYTES = 0x18800
+BANKS = {'S3': 0, 'S1': 1, 'S2': 2, 'PD': 3}
+
+
+def header():
+    """the constants of battle_prep.h this tool shares with the C"""
+    t = open(os.path.join(INC, 'battle_prep.h'), encoding='utf-8').read()
+    out = {}
+    for k in ('BPREP_BASE', 'BPREP_CODE_BYTES', 'BPREP_MAGIC', 'BPREP_VERSION', 'BPREP_PICS_MAX', 'BPREP_NONE',
+              'BPREP_BUF', 'BPREP_PIC_W', 'BPREP_PIC_H', 'BPREP_PIC_COLOURS'):
+        out[k] = int(re.search(r'#define\s+' + k + r'\s+(0x[0-9A-Fa-f]+|\d+)', t).group(1).rstrip('u'), 0)
+    out['BPREP_TABLE_OFS'] = out['BPREP_CODE_BYTES'] - 0x100
+    return out
+
+
+H = header()
+
+
+# ---- the picture -------------------------------------------------------------------------------------------------
+
+def s1_disc(given=None):
+    """the S1 disc's track: GIVEN (.cue or track), else the builder's SF3_DISCS, else the project's S1 original; None if
+    none is there"""
+    p = given or (json.loads(os.environ.get('SF3_DISCS') or '{}').get('S1'))
+    if not p:
+        import x5lib
+        p = x5lib.DISCS[x5lib.original('S1')]
+    if p and p.lower().endswith('.cue'):
+        import build_disc
+        p = build_disc.parse_cue(p)[0]['file']
+    return p if p and os.path.exists(p) else None
+
+
+def tomega(track):
+    """TOMEGA.SPR's bytes from the S1 disc (None: the disc has no such file)"""
+    from iso import Iso
+    iso = Iso(track)
+    e = next((f for f in iso.walk() if f['name'] == 'TOMEGA.SPR'), None)
+    return iso.read(e['lba'], e['size']) if e else None
+
+
+def widened(tom, view):
+    """the view widened to 320 x 224 (BP14, the stretched edges) inside 320 x 240 black: rows of 15-bit colours"""
+    src = struct.unpack_from('>50176H', tom, view * VIEW_BYTES)
+    w, h = H['BPREP_PIC_W'], H['BPREP_PIC_H']
+    top = (h - 224) // 2
+    cols = [min(223, max(0, int(112 + 112 * math.sin(1.2 * ((x + 0.5 - 160) / 160)) / math.sin(1.2)))) for x in range(w)]
+    rows = [[0] * w for _ in range(h)]
+    for y in range(224):
+        line = src[y * 224:(y + 1) * 224]
+        rows[top + y] = [line[u] & 0x7FFF for u in cols]
+    return rows
+
+
+def rgb(c):
+    return (c & 31, c >> 5 & 31, c >> 10 & 31)
+
+
+def median_cut(hist, n):
+    """up to N colours (15-bit) for the histogram {colour: count}: boxes split at the weighted median of their widest
+    channel, the most populous box first; each box's colour its weighted mean"""
+    boxes = [list(hist.items())]
+    while len(boxes) < n:
+        boxes.sort(key=lambda b: sum(c for _, c in b))
+        for i in range(len(boxes) - 1, -1, -1):
+            if len(boxes[i]) > 1: break
+        else:
+            break
+        b = boxes.pop(i)
+        ch = max(range(3), key=lambda k: max(rgb(c)[k] for c, _ in b) - min(rgb(c)[k] for c, _ in b))
+        b.sort(key=lambda e: rgb(e[0])[ch])
+        half, acc, cut = sum(c for _, c in b) / 2, 0, 1
+        for j, (_, cnt) in enumerate(b):
+            acc += cnt
+            if acc >= half:
+                cut = max(1, min(len(b) - 1, j + 1))
+                break
+        boxes += [b[:cut], b[cut:]]
+    pal = []
+    for b in boxes:
+        t = sum(c for _, c in b)
+        m = [round(sum(rgb(col)[k] * c for col, c in b) / t) for k in range(3)]
+        pal.append(m[0] | m[1] << 5 | m[2] << 10)
+    return pal
+
+
+def quantise(rows):
+    """(palette of 256 15-bit colours, rows of indices): black is colour 0"""
+    hist = {}
+    for r in rows:
+        for c in r: hist[c] = hist.get(c, 0) + 1
+    n = H['BPREP_PIC_COLOURS']
+    pal = sorted(set(median_cut(hist, n)))
+    if 0 in pal: pal.remove(0)
+    pal = ([0] + pal)[:n]
+    pal += [0] * (n - len(pal))
+    prgb = [rgb(p) for p in pal]
+    near = {}
+    for c in hist:
+        r, g, b = rgb(c)
+        near[c] = min(range(n), key=lambda k: (prgb[k][0] - r) ** 2 + (prgb[k][1] - g) ** 2 + (prgb[k][2] - b) ** 2)
+    return pal, [[near[c] for c in r] for r in rows]
+
+
+def picture(tom, view):
+    """the picture's bytes in the file: 256 big-endian 15-bit colours, then the rows"""
+    pal, idx = quantise(widened(tom, view))
+    return struct.pack('>256H', *pal) + bytes(i for r in idx for i in r), pal, idx
+
+
+def preview(path, pal, idx):
+    w, h = H['BPREP_PIC_W'], H['BPREP_PIC_H']
+    with open(path, 'wb') as f:
+        f.write(b'P6 %d %d 255\n' % (w, h))
+        f.write(bytes(v for r in idx for i in r for v in (x << 3 | x >> 2 for x in rgb(pal[i]))))
+
+
+# ---- the overlay -------------------------------------------------------------------------------------------------
+
+def pinned_1st(mods):
+    """the 1ST addresses the relinked 1ST in MODS keeps callable at their own address (its .map's pinned list and the
+    functions left where they were), or None when MODS has no 1ST map"""
+    p = os.path.join(mods, '1ST.BIN.map')
+    if not os.path.isfile(p): return None
+    t = open(p, encoding='utf-8').read()
+    m = re.search(r'\d+ pinned \(([0-9A-F ]+)\)', t)
+    out = {int(a, 16) for a in m.group(1).split()} if m else set()
+    out |= {int(a, 16) for a, b in re.findall(r'^([0-9A-F]{8}) -> ([0-9A-F]{8})', t, re.M) if a == b}
+    return out
+
+
+def overlay(out, mods=None):
+    """the overlay's bytes (its code area, to BPREP_TABLE_OFS) and its report line"""
+    calls = sorted({int(a, 16) for a in re.findall(r'FN1ST\((0x[0-9A-Fa-f]+)\)', open(SRC, encoding='utf-8').read())})
+    pins = pinned_1st(mods) if mods else None
+    if pins is not None:
+        lost = [a for a in calls if a not in pins]
+        if lost: sys.exit('the overlay calls 1ST functions the image\'s 1ST doesn\'t keep at their address: '
+                          + ' '.join(f'{a:08X}' for a in lost))
+    base = H['BPREP_BASE']
+    tmp = os.path.join(WORK, 'tmp')
+    os.makedirs(tmp, exist_ok=True)
+    work = tempfile.mkdtemp(prefix='bprep_', dir=tmp)
+    try:
+        obj, so, s, ld, elf, binf = (os.path.join(work, n) for n in ('bprep.o', 'head.o', 'head.s', 'bprep.ld', 'bprep.elf', 'bprep.bin'))
+        flags = list(hybrid.CFLAGS)
+        if '-DOPT_BATTLE_PREP=1' not in flags: flags.append('-DOPT_BATTLE_PREP=1')
+        hybrid.run([hybrid.tool('gcc'), *flags, '-I', INC, '-c', SRC, '-o', obj])
+        open(s, 'w', encoding='utf-8', newline='\n').write('\n'.join([
+            '\t.section .head,"ax"', '\t.align 2', '\t.global _bprep_entry', '_bprep_entry:',
+            '\tmov.l\t1f,r0', '\tjmp\t@r0', '\tnop', '\t.align 2', '1:\t.long\t_bprep_main', '']))
+        hybrid.run([hybrid.tool('as'), '-big', '-o', so, s])
+        lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in hybrid.LIBGCC.items()]
+        lds += ['SECTIONS {', f'  . = 0x{base:08X};', '  .head : { KEEP(*(.head)) }', '  .text : { *(.text*) }',
+                '  .rodata : { *(.rodata*) }', '  .data : { *(.data*) }', '  _bprep_file_end = .;',
+                f'  . = 0x{base + H["BPREP_CODE_BYTES"]:08X};',
+                '  .bss (NOLOAD) : { _bprep_bss = .; *(.bss*) *(COMMON) . = ALIGN(4); _bprep_bss_end = .; }',
+                '  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
+        open(ld, 'w', encoding='utf-8', newline='\n').write('\n'.join(lds) + '\n')
+        hybrid.run([hybrid.tool('ld'), '-EB', '-T', ld, '-o', elf, so, obj])
+        nm = hybrid.run([hybrid.tool('nm'), '-n', elf])
+        und = re.findall(r'^\s+U\s+(\S+)$', nm, re.M)
+        if und: sys.exit(f'the overlay names undefined symbols: {und}')
+        hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '-R', '.bss', elf, binf])
+        syms = {p[2]: int(p[0], 16) for p in (ln.split() for ln in nm.splitlines()) if len(p) == 3}
+        open(os.path.join(out, 'bprep.map'), 'w', encoding='utf-8', newline='\n').write(nm)
+        data = open(binf, 'rb').read()
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    if syms.get('_bprep_entry') != base: sys.exit('the entry is not at the overlay\'s start')
+    if len(data) != syms['_bprep_file_end'] - base: sys.exit('the overlay is not its sections laid out')
+    if len(data) > H['BPREP_TABLE_OFS']:
+        sys.exit(f'the overlay is {len(data)} bytes: past its table at +0x{H["BPREP_TABLE_OFS"]:X} (raise BPREP_CODE_BYTES)')
+    if syms['_bprep_bss_end'] > H['BPREP_BUF']:
+        sys.exit(f'the overlay\'s state ends at {syms["_bprep_bss_end"]:08X}, past its picture buffer {H["BPREP_BUF"]:08X}')
+    return data, (f'overlay {len(data)} of {H["BPREP_TABLE_OFS"]} bytes at {base:08X} ({H["BPREP_TABLE_OFS"] - len(data)} free), '
+                  f'state {syms["_bprep_bss_end"] - syms["_bprep_bss"]} bytes from {syms["_bprep_bss"]:08X}; 1ST calls '
+                  + ' '.join(f'{a:08X}' for a in calls) + ('' if pins is None else ' (pinned in the image\'s 1ST)'))
+
+
+def table(pics, scenario):
+    """the table (BprepTable): the scenario's picture for banks 0-2, none for the PD's"""
+    n = len(pics)
+    first = H['BPREP_CODE_BYTES']
+    offs, at = [], first
+    for p in pics:
+        offs.append((at, len(p)))
+        at += (len(p) + SECTOR - 1) // SECTOR * SECTOR
+    bank = [0 if n else H['BPREP_NONE']] * 3 + [H['BPREP_NONE']]
+    t = struct.pack('>IHBB4BI', H['BPREP_MAGIC'], H['BPREP_VERSION'], n, 0, *bank, 0)
+    for k in range(H['BPREP_PICS_MAX']):
+        t += struct.pack('>II', *(offs[k] if k < n else (0, 0)))
+    return t, offs
+
+
+def build(scenario, out, disc=None, mods=None, want_preview=False):
+    os.makedirs(out, exist_ok=True)
+    code, rep = overlay(out, mods)
+    track = None if disc is False else s1_disc(disc)
+    tom = tomega(track) if track else None
+    pics, lines = [], [rep]
+    if tom and len(tom) >= 4 * VIEW_BYTES:
+        blob, pal, idx = picture(tom, VIEWS[scenario])
+        pics.append(blob)
+        used = len(set(i for r in idx for i in r))
+        lines.append(f'picture: TOMEGA.SPR view {VIEWS[scenario]} ({scenario}) from {os.path.basename(track)}, widened to '
+                     f'{H["BPREP_PIC_W"]} x {H["BPREP_PIC_H"]}, {used} colours, {len(blob)} bytes')
+        if want_preview: preview(os.path.join(out, 'preview.ppm'), pal, idx)
+    else:
+        lines.append('picture: none (no Scenario 1 disc with TOMEGA.SPR: the screen shows black; BP13)')
+    t, offs = table(pics, scenario)
+    head = code + bytes(H['BPREP_TABLE_OFS'] - len(code)) + t
+    head += bytes(H['BPREP_CODE_BYTES'] - len(head))
+    data = bytearray(head)
+    for (at, _), p in zip(offs, pics):
+        data += bytes(at - len(data)) + p
+    data += bytes(-len(data) % SECTOR)
+    open(os.path.join(out, NAME), 'wb').write(data)
+    lines.append(f'{NAME}: {len(data)} bytes ({len(data) // SECTOR} sectors), {len(pics)} picture(s)')
+    extra = os.environ.get('HYBRID_EXTRA_CFLAGS', '').split()
+    open(os.path.join(out, 'cflags.txt'), 'w', encoding='utf-8', newline='\n').write(
+        ' '.join(extra + ([] if '-DOPT_BATTLE_PREP=1' in extra else ['-DOPT_BATTLE_PREP=1'])) + '\n')
+    open(os.path.join(out, 'bprep.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
+    print('\n'.join(lines))
+    return os.path.join(out, NAME)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--scenario', required=True, choices=sorted(VIEWS))
+    ap.add_argument('--disc', action='append', default=[], metavar='S1=IMAGE')
+    ap.add_argument('--out', default=OUT)
+    ap.add_argument('--modules', help='the image\'s relinked engine (1ST.BIN.map: the pins)')
+    ap.add_argument('--no-disc', action='store_true', help='no Scenario 1 disc (the builder\'s: none linked): no picture')
+    ap.add_argument('--preview', action='store_true')
+    a = ap.parse_args()
+    disc = next((d.partition('=')[2] for d in a.disc if d.partition('=')[0] == 'S1'), None)
+    build(a.scenario, a.out, False if a.no_disc else disc, a.modules, a.preview)
+
+
+if __name__ == '__main__':
+    main()

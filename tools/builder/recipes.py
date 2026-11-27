@@ -210,9 +210,37 @@ def specials_block_id(switches, cue):
     on Scenario 3), which X002 is built with (-DSPEC_BLOCK_FILE, x002_main loads it at each start); None when the
     Extension's switch EXTENDED_SPECIALS is off (then nothing is added and X002 is built as before)"""
     if 'EXTENDED_SPECIALS' not in {sw_name(o) for o in switches}: return None
+    return added_file_ids(switches, cue)[SPBK]
+
+
+BPREP = '_BPREP.BIN'            # the battle preparation screen's file (BATTLE_PREP: decomp/include/battle_prep.h)
+
+
+def added_file_ids(switches, cue):
+    """{name: file id} of every file the switches add after the disc's own (the specials block, the battle preparation
+    screen's file): build_disc.added_ids over all of them, as the image gives them (in ISO order)"""
+    names = {sw_name(o) for o in switches}
+    add = ([SPBK] if 'EXTENDED_SPECIALS' in names else []) + ([BPREP] if 'BATTLE_PREP' in names else [])
+    if not add: return {}
     sys.path.insert(0, app_paths.repo_path('tools', 'disc'))
     import build_disc
-    return build_disc.added_ids(cue, [SPBK])[SPBK]
+    return build_disc.added_ids(cue, add)
+
+
+def build_bprep(job, switches, work, modules, discs=None, scen='S3'):
+    """the battle preparation screen's file (switch BATTLE_PREP; tools/decomp/bprep_build.py): its overlay with the build's
+    switches, the 1ST pins checked against MODULES (the image's engine), and the scenario's picture from the player's
+    linked Scenario 1 disc (none without it: the screen shows black, BP13). Its path, for decomp_image.py --add"""
+    out = os.path.join(work, 'bprep')
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    job.say(wording.t('msg.build.making_the_battle_preparation_screen'))
+    s1 = linked_discs(discs).get('S1')
+    cmd = [sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'bprep_build.py'), '--scenario', scen, '--out', out,
+           '--modules', modules] + ([f'--disc=S1={s1}'] if s1 else ['--no-disc'])
+    if job.run(cmd, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}) or not os.path.isfile(os.path.join(out, BPREP)):
+        raise Failed(wording.t('msg.build.the_battle_preparation_screen_could_not'))
+    return os.path.join(out, BPREP)
 
 
 def linked_discs(discs):
@@ -483,15 +511,18 @@ def s3_base_run(job, plan, ctx):
     job.say(wording.t('msg.build.building_output_name_from_game', output_name=plan["output_name"], game=d.get("game")))
     job.say(wording.t('msg.build.this_copies_your_disc_and_puts'))
     t = time.time()
-    extra, spbk = ['--layout'], None           # (P13) the files placed where their reads happen
+    extra, spbk, bprep = ['--layout'], None, None     # (P13) the files placed where their reads happen
     if plan.get('switches'):
         work = os.path.join(out_dir, 'build_work', os.path.basename(prefix))
         spbk = specials_block_id(plan['switches'], cue)          # the Extension on: X002 loads the block by this id
+        bprep = added_file_ids(plan['switches'], cue).get(BPREP)  # (BATTLE_PREP) X002 loads the screen's file by this id
         end_fl = films_mod().end_flags(plan['switches'], os.path.join(work, 'films'), linked_discs(ctx.get('discs')))   # X1ENDING's offsets
         merged, (scene_dirs, scene_names) = build_with_switches(job, plan['switches'], work, ('S3',), plan, ctx.get('catalog'),
-                                                                cflags=' '.join(([f'-DSPEC_BLOCK_FILE={spbk}'] if spbk else []) + end_fl),
+                                                                cflags=' '.join(([f'-DSPEC_BLOCK_FILE={spbk}'] if spbk else [])
+                                                                                + ([f'-DBPREP_FILE={bprep}'] if bprep else []) + end_fl),
                                                                 scene_cflags=' '.join(end_fl))
         if spbk: extra += ['--add', f'{SPBK}={build_specials_block(job, work, ctx.get("discs"), plan["switches"])}']
+        if bprep: extra += ['--add', f'{BPREP}={build_bprep(job, plan["switches"], work, merged, ctx.get("discs"))}']
         if merged: extra += ['--modules', merged]
         if scene_dirs.get('S3'): extra += ['--scenes', scene_dirs['S3']]
         plan['rebuilt_scenes'] = scene_names
@@ -532,6 +563,8 @@ def s3_base_run(job, plan, ctx):
     if rc: raise Failed(wording.t('msg.build.the_build_stopped_with_an_error'))
     if spbk and added.get(SPBK) != spbk:    # the id the image gave the block is the one X002 was built with
         raise Failed(wording.t('msg.build.the_specials_block_s_file_id', got=added.get(SPBK), want=spbk))
+    if bprep and added.get(BPREP) != bprep:  # (the same for the battle preparation screen's file)
+        raise Failed(wording.t('msg.build.the_battle_preparation_screen_s_file_id', got=added.get(BPREP), want=bprep))
     if not os.path.isfile(prefix + '.cue'): raise Failed(wording.t('msg.build.the_build_ended_but_no_image'))
     write_record(prefix, plan, ctx)
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t)}

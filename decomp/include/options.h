@@ -1127,6 +1127,17 @@
 #define OPT_RESERVES_ALWAYS 0
 #endif
 
+/* X002 x002_main (0x0602C7E4): the battle preparation screen (the user, 26 Nov 2026, and round 42's answers BP1-BP22,
+ * docs/DECISIONS.md; decomp/include/battle_prep.h). In a battle's load, after a field scene and for a fresh battle (flag
+ * 0x109 clear), unless Start is held, X002 loads the first part of the builder's file _BPREP.BIN (its id BPREP_FILE) into
+ * the field's overlay slot and calls it: the overlay (decomp/s3/bprep.c) shows the scenario's widened Lookover tower
+ * view, made at build time from the player's S1 disc, until a button, and puts back every VDP2 register, colour and the
+ * random seed it changed. Step 1 of 5 (27 Nov 2026): the screen's skeleton; the portraits, the member window, the
+ * swaps and the storage bar follow. Catalog battle-preparation (Quality of life) */
+#ifndef OPT_BATTLE_PREP
+#define OPT_BATTLE_PREP 0
+#endif
+
 /* X017 0x0608BED8 (x017_page_friends, parts 0, 1 and 3): Friendship Counter, a VALUED switch: 0 off, else the mode the
  * build gives by default, 1 the points beside every name, 2 the selected pair's beside the level name. The mode in effect
  * is read at run time (qol_runtime.h: game state +0xF7 bits 0-1, the in-game config page's; 0 there is this default).
