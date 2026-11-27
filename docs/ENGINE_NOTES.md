@@ -6886,3 +6886,31 @@ while it doesn't equal one.
   scene and entry. `bank_scene_request` sees a move only when the scene number changes (a move to the same scene is no
   move), so a held battle's or scene's cut moves to scene 255 (no row) to name its switch; X002 export 5
   (`x002_front_row`) then reads row 255's +4 (inside the layer's 6,144-byte row buffer) and finds no front entry for it.
+
+## The waterfall's chapter ends, S2's scene 103 and a lost battle's hook (code, 27 Nov 2026, sync5; docs/SYNC_BATTLES.md "Phase 3")
+
+- **A chapter end** (S1 X1END3 `f_0605E5B8`'s tail, S2 X1EV210 part D `f_0605F7C8`'s tail): music fade (0xF0), fade to black,
+  flags 0x113 (X006 `x006_frame`: the map not drawn) and 0x10F (X005 `x005_draw_task`: no objects drawn) set, sound 0xFB, fade
+  in, the summary in system windows (`x003_msg_window(id, 0xA0, 100, 0x101)`: S1 C 0x9E1-0x9E3 = its bank's 0x8AC-0x8AE, S2 C
+  0x9D8 = 0x93E), then the file's chapter-card routine (S1 X1END3 0x0605FA08 `(3, 1)`, S2 X1EV210 0x060610CC `(2, 1)`; the
+  library's copy is S1 X1ASPI_H 0x0605F044 in lib_scnpipe_s1.c): two VDP1 slots, the card's stile (288 x 96, 0xD800 bytes)
+  read from STTL1.SPR at chapter x 0xD800 (1-7) and, with the second argument 1, the "End" mark (its first 0x1200 bytes),
+  flags 0x113 / 0x10F set again, fade in, jingle 0x102 (`s1st_jingle_wait`) and **flag 0x119**, fade out, both cleared. The
+  cards differ between the discs (STTL1.SPR: S1 file 0x132, S2 0x146, S3 0x1B7; no stile of S1's equals S2's but stile 7).
+  Flag 0x119 is "heal and save at the next scene load": `x002_main` (0x0602C7E4), before `bank_scene_request`, puts every
+  member of the controlled force (export 20 mode 0: force nibble = game state +0x102) at 1 HP without poison (+0xA3), runs
+  export 65 (all restored, the fallen too), plays sound 12, file 0x19D's window and, unless it returns 1, the save menu (X032
+  slot 9), then clears 0x10F / 0x113. X007's own loss path doesn't set it (it heals with export 65 and halves the
+  gold). S2's part D ends with `*(u16 *)0x060FFDA0 = 0x2024` and flag 0x859 when force nibble 0x2C is set.
+- **The message counter's offset** is per scene file: S2 X1EV210 C = the bank's id + 0x9A (part B 0x97D = 0x8E3, part C
+  0x9A7 = 0x90D, part D 0x9CD = 0x933), S2 X1FED45 + 0x9F, S1 X1END3 and X1BTL123 + 0x135.
+- **S2 scene 103** (X1TURI21, the meeting at the bridge from Medion's side; the workbook shows only its exit, its lines
+  0x91E-0x932 are "not reached"): slot 5 (0x0605E06C) calls `f_0605E080`, the meeting, whose saved writes are at its end:
+  `x002_force_nibble_set(0x6C, 0)` (Zero out of Medion's force), `x002_force_party_resize(0xC)`, flag 0x10D cleared; region
+  word 1 = 1 (exit 1: 102.1, part D). S1's scene 97 (X1END3 `f_0605E0B0`) is the same meeting from Synbios's side
+  (0x88B-0x8A0), then `f_0605E5B8` (0x8A0-0x8AB, the summary).
+- **A battle file's slot 10 is its defeat hook**: X007's `done:` with result 2 calls `SCENE_HOOK(10)` first (then the
+  defeat message, the key characters at 1 HP, flag 0x10B cleared, the gold halved, export 65). S1 X1BTL115's slot 10
+  (0x0605E344, stub 0x0605E078) is the original's `rts; mov #0,r0`, like its slots 9 and 11-13 (0x0605E340-0x0605E350); S2
+  X1BTL210's (`f_0605E3A8`, stub 0x0605E078) clears 0x855 and 0x856 (part B and C replay after a defeat), as slot 11 (Egress)
+  does; slot 9 (won) sets them. B15's defeat exit is 98.6 (Vagabond), B10's 93.1 (Rhineside Church).
