@@ -136,7 +136,19 @@ def deploy(R, a, team, lead0, done):
             R.say(f'frame {f}: the battle preparation screen is up (the SGL copy: NBG0 alone on, the fade in over)')
             import beetle
             words, cram, vram = BP.vdp2(beetle.sections(a.out + '/bprep_screen.state'))
-            BP.check_screen(R, words, cram, vram, fb, 3)
+            reg = lambda o: words[o // 2]
+            R.say('  VDP2: ' + ' '.join(f'{n} {reg(o):04X}' for n, o in (('TVMD', 0), ('RAMCTL', 0x0E), ('CYCB1L', 0x1C), ('BGON', 0x20),
+                  ('CHCTLA', 0x28), ('BMPNA', 0x2C), ('MPOFN', 0x3C), ('SCRCTL', 0x9A), ('PRINA', 0xF8), ('COAR', 0x114))))
+            # the PD shows the picture alone (bprep.c grid = bank != 3): NBG0 only, no NBG1 (the grid's window bodies)
+            R.check(reg(0x20) == 0x0101 and reg(0x28) & 0x7F == 0x12 and reg(0x3C) & 7 == 3 and reg(0x2C) & 7 == 5 and reg(0xF8) & 7 == 2
+                    and not reg(0x0E) & 0xC0 and reg(0x1C) == 0x44FF and not reg(0x9A) & 0x3F and reg(0x114) == 0,
+                    'VDP2 registers: NBG0 alone on (BGON 0101), a 512 x 256 bitmap of 256 colours at 0x60000 (bank B1), palette 5, priority 2, '
+                    'no line scroll, B1 read by NBG0 and not RBG0, the colour offset 0')
+            pic = BP.picture(fb[0], 3) if fb else None
+            if pic:
+                R.check(cram[BP.CRAM_PAL:BP.CRAM_PAL + 0x200] == pic[0], 'CRAM 0x25F00A00-0x25F00BFF = the 256 colours')
+                got_rows = b''.join(vram[BP.VRAM_B1 + y * 512:BP.VRAM_B1 + y * 512 + 320] for y in range(240))
+                R.check(got_rows == pic[1], 'VDP2 bank B1: 240 rows of 320 = the rows (HAJUNOMA.SPR, 512 bytes apart)')
             R.fails += 0
             R.run(3, ('START',))
             continue
@@ -162,17 +174,13 @@ def deploy(R, a, team, lead0, done):
     R.say(f'the message variable through the intro: {[hex(m) for m in msgs]}; leader (game state +0x100) {lead}')
     R.check(lead == max(on), f'the leader is the highest id deployed: {R.name(lead)}')
     hero_in = 0 in on
-    line = [m for m in msgs if 0xA93 <= m <= 0xA9C]
-    if hero_in:
-        R.check(len(line) >= 2 and line[-1] == line[0] + 1, f'the hero is deployed: the opening line is said (variable {[hex(m) for m in line]})')
-    else:
-        R.check(len(line) >= 1 and line[-1] == line[0], f'the hero is not deployed: the opening line is left out (variable stays {[hex(m) for m in line]})')
     R.check(R.scene() and R.scene()[0] != 0x17, f'in the battle (scene {R.scene()})')
     # the map menu's Advice (X007 x007_map_menu command 1, the scene's hook 14: the hero's line, message 0xA93 + 3 (force - 1) + n,
-    # X1BTLP01-P10): the cursor moved to an empty cell, A opens the map menu, DOWN, A. Said: the variable moves on by one;
-    # hero not deployed (RESERVES_ALWAYS, RA6): the line is left out (x022_say), the variable stays where the scene set it
+    # X1BTLP01-P10): the cursor moved to an empty cell, A opens the map menu, DOWN, A. Said: the variable moves on by one. Round 47
+    # (RA6 follow-up 1 "B)"): said with the hero not in the team too, as the original does
     got = None
-    for k, seq in enumerate((('LEFT', 'LEFT', 'LEFT', 'LEFT'), ('UP', 'UP', 'UP', 'UP'), ('RIGHT',) * 4, ('DOWN',) * 5, ('LEFT',) * 6, ('UP',) * 6)):
+    for k, seq in enumerate((('RIGHT',) * 9, ('UP',) * 9, ('DOWN',) * 9, ('LEFT',) * 9, ('RIGHT',) * 5 + ('UP',) * 5, ('LEFT',) * 5 + ('DOWN',) * 5,
+                             ('RIGHT',) * 5 + ('DOWN',) * 5, ('LEFT',) * 5 + ('UP',) * 5)):
         for d in seq: R.tap(d, 8)
         R.tap('A', 50); R.shot(f'menu_{k}')
         R.tap('DOWN', 10)
@@ -184,19 +192,25 @@ def deploy(R, a, team, lead0, done):
             if v != vs[-1]: vs.append(v)
             if f == 60: R.shot(f'advice_{k}')
         if any(0xA93 <= v <= 0xA9C for v in vs): got = vs; break
-        for _ in range(3): R.tap('B', 20)
+        for _ in range(8): R.tap('B', 20)
     R.say(f'the Advice command: message variable {[hex(v) for v in (got or [])]}')
     if got:
         line = [v for v in got if 0xA93 <= v <= 0xA9B]
         said = len(line) >= 1 and got[-1] == line[0] + 1
-        R.check(said if hero_in else not said, 'the hero is deployed: Advice says his line (the variable moves on by one)' if hero_in else
-                'the hero is not deployed: Advice says nothing (the variable stays at the line the scene set)')
-        for _ in range(4): R.tap('B', 20)
+        R.check(said, ('the hero is deployed' if hero_in else 'the hero is not deployed') + f': Advice says his line (variable {[hex(v) for v in line]} moves on by one)')
+        for _ in range(8): R.tap('B', 20)
     else: R.check(False, 'the Advice command was not reached')
+
+    def auto():
+        # the party units led by the AI (battle_prep_play.py's way: record +0x96), so the turns pass without input
+        for cid in range(60):
+            r = CHARS + 0xB0 * cid
+            if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82): h.write(r + 0x96, b'')
 
     def lost_hub(limit):
         seen = set()
         for f in range(limit):
+            if f % 30 == 0: auto()
             sc = R.scene()
             if sc: seen.add(sc[0])
             if sc and sc[0] == 0x17 and f > 300: return True, seen
@@ -210,6 +224,7 @@ def deploy(R, a, team, lead0, done):
         R.say(f'SYNTHETIC: the hero HP set to 0 (he is not the leader); the unit counter {t0}')
         end = False
         for f in range(3000):
+            if f % 30 == 0: auto()
             sc = R.scene()
             if sc and sc[0] == 0x17 and f > 100: end = True; break
             R.run(1, ('B',) if f % 30 in range(15, 19) else ())

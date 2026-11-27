@@ -4268,7 +4268,7 @@ after:
     if (res) goto done;
     k = 0;
     if (PD_LEADER) {
-        /* the leader's fall (its own voice line when it is 0, 20, 31 or 7; k 1: none) */
+        /* the leader's fall (its own voice line when it is 0, 20, 31 or 7; k 1: the sad jingle) */
         id = GS[0x100];
         if (*(s16 *)(x002_record_stub(id) + 0x82) <= 0) {
             k = 1;
@@ -4289,7 +4289,11 @@ after:
     }
     }
     if (k) {
-        if (GS[0xFA] && (!PD_LEADER || k != 1)) {
+        if (PD_LEADER && k == 1)
+            s1st_sound(0x103);          /* (round 47, RA6 follow-up 2 "B)": a leader that is none of the four key characters has fallen: the sad
+                                           jingle of a rejected monster recruit, sound 0x103 (the recruit routine's "{name} is released", ENGINE_NOTES
+                                           "Monster recruits"; x022_join_force's flag 0x80 jingle too)) */
+        else if (GS[0xFA]) {
             s1st_sound(0xF0);
             x039_voice(0x1BF, k);
             x039_export2();
