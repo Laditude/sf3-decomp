@@ -6848,6 +6848,26 @@ while it doesn't equal one.
   32 c: 0, 0x2000 | c, 0x2400 | c, 0x2008, 0x2408) and in VDP1 (`(*0x0603C640 + 4 c) * 8`), and CRAM c; the battle
   preparation screen puts all three back as it leaves (X007's `x003_init` for the battle lays the RAM table out again).
 
+## X021's yes / no question, palette 3 at a battle's load, the story's locks (code + Beetle, 27 Nov 2026; battle preparation, round 47)
+
+- **X021's question** (`x021_question` 0x060699A8, exports 12-14; `x021_question_input` 0x06069D54): its pictures are a
+  word-LZSS stream in X021's data at 0x0606CFA0 (S3 V1.001's X021.BIN +0x4FA0, 934 bytes), decoding to 0xC00 bytes: four 32 x
+  24 8-bit pictures (yes, yes lit, no, no lit; +0x300 each), laid out through four texture handles. Three X003 windows (export
+  2, with the window sound): yes at (107, y) and no at (0xD6, y), 32 x 24 and kind 1 (no frame), the label's at (0xA0, y) 48 x
+  16 framed, y = 212 - 168 pos in mode 0; their +22 set to 3, 4, 5. The icons are elements at (16, 12) with scale 0x10000,
+  mode 0xA0, colour 0x2000, +46 bit 14. The chosen icon swaps its two pictures every 7 frames and its scale goes up and down
+  by 0x1000 a frame between 1.0 and about 1.31, the other kept at 1.0; left / right on the repeating pad (0x060214B4) move the
+  choice and redraw the label (message 0x77 at x 8, 0x78 at x 6: "YES" / "NO" in S1's, S2's and S3's banks); every key plays
+  0x201; confirm (GS +0x104) takes the choice, cancel (+0x106) is No. The stream is the same bytes in the resident X021 at a
+  battle preparation hook (checked against the file's copy).
+- **Palette 3 (CRAM 0x600-0x7FF) at a battle's load**: 0x300-0x316 hold 23 colours that are the same at the battle
+  preparation screen and at the deployment with or without it (S3 battle 0x6D); 0x317-0x37F black; X003's window palette is
+  0x380 on. A sprite's 10-bit colour reaches palettes 0-3 only, so a fourth look of the faces (the greyed ones) borrows
+  0x320-0x33F (32 greys, saved and put back).
+- **The story's locks and the screen** (bp2_list.md's rows, approved in round 47): the start hooks still run after the screen;
+  with the screen's choice written they find what they want (S1 X1BTL128's slot 26 finds Fynnding benched and swaps no one;
+  X1BTL125's slot 18 finds Dantares, Masqurin and Grace active and the party at 11).
+
 ## The waterfall's battle files and the split battles (code, 27 Nov 2026, sync4; docs/SYNC_BATTLES.md "Phase 3")
 
 - **S1 X1BTL115** (battle 15, row 20, battle id 0x0F; the port's stubs at 0x0605E000 + 12k): slot 4 `f_0605E2A0` plays the
