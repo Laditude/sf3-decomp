@@ -493,7 +493,11 @@ Proof (27 Nov 2026, sync_run on the branch's all-in-one, the nightly's SYNC_EVEN
   `x022_cutscene_start`'s X002 export 68 (`x022_begin`), so 0x9C1 showed after 156 frames. Fixed (the skip after
   `x022_cutscene_start`). run3 (image img2, from power-on with `--battle-exit`): switches 1-18 with every check ok, the
   cut-in shown from 0x9DA after **30 frames unseen** (then still from after 0x93A).
-- **Round 44's start point** (the skip ending at the blackout): RUN4_TEXT
+- **Round 44's start point** (the skip ending at the blackout): run4 (image img3 = 390b58da, from run3's switch-17
+  state; img2 and img3 differ only in S2/_2S01E0.BIN's contents, same files and sizes): switch 18 by the game at frame
+  11,819, the cutscene ran unseen to 0x9DA and was shown from there after **60 frames unseen** (the walk-off and the
+  blackout now run unseen too), 0x9DA the first line after switch 18; the cut-in picture 90 frames on
+  (Work/tmp/sync3a/run4/cutin_12312.png) shows the new shot, Medion's force alone, not the joint group.
 - **Switch 35's return to S1 at 28.1 opens with Masqurin's line**: on phase 1's image (img_b, run_b3's state after its
   switch 31, the same move; X1BTL123 unchanged since) the first message set is 0x985, 753 frames on, and the window reads
   "So this is the famous Great Wall..." (`Work/tmp/sync3a/scratch/b23_first.png`). Switch 33 was not reached in play this
