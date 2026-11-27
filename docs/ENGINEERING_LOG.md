@@ -1703,3 +1703,36 @@ Step 2's report's "Step 3, exactly", the user's design of 26 Nov, BP15, BP17 (ro
   the ports step is not redone when the PD arrives, so the builder's key was new). The PD adds only to `WORK/data`, so
   `workdisc.prepare` copies a finished PD-less folder and reads the tables again.
 - **Translation:** the site list's `english` values and `patch=True` (TRANSLATION_CHANGES.md).
+## 27 Nov 2026, sync5: the waterfall's follow-up (scene 103, the chapter ends, part B's trap, the fallback, the retry, O156)
+
+- **Each chapter end in its own bank, with one more switch pair** (switches 28-30): the plan's note was "S1's summary text
+  in S2's bank". The chapter end is more than its text: the card (each disc's STTL1.SPR; S1's and S2's stiles differ, and
+  the card routine is binary library code in each scene file, clamped to chapters 1-7) and the jingle. Showing S1's from S2's
+  bank needs the port to merge S1's three messages into S2's X5B210EV (x5port, kanji tables) and the builder to put S1's
+  card in S2's directory, plus a C copy of the card routine taking a file id; a port change also means a Work/port
+  regeneration (the coordinator's). So S1 comes back to scene 97 for its own chapter end (its cut out: switch 28, held at
+  97.1; its tail: after switch 29, `bank_cut_next(SYNC_CUT_S2_PARTD + 1)`), at the cost of two bank loads (about 430-500
+  frames black each). If the user wants them gone, the port route above is the way (a question in the report).
+- **Flag 0x119 answered in S1's scene**: the card routine sets it; `x002_main` acts on it before `bank_scene_request`, so
+  S1's would heal Synbios's force and offer the save as Synbios before the switch. X1END3's tail does the heal itself
+  (x002_main's loop: every member at 1 HP without poison, export 65) and clears it; S2's stays (heal and save as Medion).
+- **Scene 103 skipped in its own code** (`bank_sync_on()` in X1TURI21's `f_0605E080`), not by a layer detour: the user's
+  "(Zero leaves Medion's force there)", phase 1's order (the fallback) needs it too, and switch 27's target stays 103.1. Its
+  files load with the screen black (a second or two).
+- **The fallback is switch 30 armed early** (`armed_with` in the table, the `after` of switch 24), not a second transition:
+  the layer takes the first transition whose `after` fired and whose own bit is clear, both would have the same move and
+  target (S2's resume point is 102.1 in the fallback, 102.1 again after switch 29), and switch 31 chains on switch 30's bit
+  either way. The scene cuts test the switches around them (`bank_cut_next`), so none fires in the fallback.
+- **The retry in the battles' defeat hooks** (slot 10, X007's first call at a result 2), not in X007/X039: X007 has 326 bytes
+  spare and X039's free tail needs a new pin; the data are the waterfall's (the group of switches, S2's place, the flags of
+  parts A-C), generated into sync_cuts.h from the table. X1BTL115's slot 10 was an empty original function: its C is the
+  same 4 bytes with the switch off (checked), and the relink places the longer one with the switch.
+- **S2's flags by the cut mark**: while S1 plays, S2's 0x400-0xFFF flags live in its campaign slot; rather than writing the
+  slot's layout from S1's scene, the hook sets the mark to switch 24's (`SYNC_CUT_S1_FLANKED + 1`, a value no other half
+  uses) and X1EV210's dispatcher clears 0x854-0x856 and B10's won flag (0x3B2, the shared won range) at S2's next entry.
+- **The retry switch for B10's loss**: the move is B10's defeat exit (16 -> 93), which never matches otherwise, but a B10
+  lost in its first part (not resumed) must stay S2's own retry. Its `after` is a bit no switch sets (54), set by the hook with
+  its own bit (53) cleared, so it fires once per resumed loss.
+- **O156**: x002_main's BATTLE_PREP test calls `x039_split_begin` (X039 is resident; the battle id is in the game state
+  there; the call clears 0x109, which the test has just found clear). Only with BATTLE_PREP and SPLIT_BATTLE: +12 bytes in
+  x002_main; every other build identical.

@@ -201,11 +201,11 @@ ORIG(0x0605E5B8) void f_0605E5B8(void)
 {
   int tail;
   x002_cutscene_begin();
-  x022_cutscene_start(0x6060b60);
   /* (BANK_SYNC, 27 Nov 2026) S1 back after S2's part D: the chapter end alone, from the music's fade (the screen black from
-   * X002's scene load) */
+   * X002's scene load), no actors (f_0605E0B0, passed over, loads their sprites) */
   tail = SYNC_S1_TAIL;
   if (tail) goto chapter_end;
+  x022_cutscene_start(0x6060b60);
   x022_actor_set_pos(0,0x4700000,0x2300000);
   x022_actor_turn_to(0,0x4000);
   x022_camera_move(0x4900000,-1,0x2300000,0);
