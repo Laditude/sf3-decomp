@@ -298,7 +298,8 @@ def item_rows():
 
 # their text and icons (12 Nov 2026; banks.h BANK_ITEM_TEXT_AT, BANK_X026_*): each from its source disc (the registry's
 # sources: the names and descriptions of its X5SAMPLE.BIN, its ITEM_CG.DAT through its X011's offset table)
-ITEM_TEXT_AT, ITEM_TEXT_ROOM = 0x0603ACA4 - 0x620, 0x620        # banks.h BANK_ITEM_TEXT_AT: before X003's island
+ITEM_TEXT_AT, ITEM_TEXT_ROOM = 0x0603ACA4 - 0x6A0, 0x6A0        # banks.h BANK_ITEM_TEXT_AT: before X003's island (27 Nov 2026:
+# 0x620 -> 0x6A0, 1,696 bytes: with the original US S1 disc linked the texts take 1,600; the translated S1, 1,544)
 CG_ROOM = 0x002E8000 - 0x002D0000                  # ITEM_CG.DAT at 0x002D0000; the leader's field sprites at 0x002E8000
 # ITEM_CG.DAT's offset tables: (module base, the spells' table, the items' table, the code region's end; how the code
 # finds them: the data words 4 and 5 (+0x30, +0x3C), or its C (banks.h BANK_X026_*))
@@ -966,8 +967,8 @@ def relink(a):
     relink_modules.RELAX = relax_on()
     print(f'linker relaxation: {"on" if relink_modules.RELAX else "off (BANKS_RELAX=0)"}')
     ms = relink_modules.mods(packed)
-    # X003: the items' text (`banks`, ITEM_TEXT_AT) is a hole in the layout (relink_modules.HOLE): 0x620 bytes at
-    # 0x0603A684 the code goes around, as it goes around the island at 0x0603ACA4 (16 Nov 2026: with FIRST_PERSON the
+    # X003: the items' text (`banks`, ITEM_TEXT_AT) is a hole in the layout (relink_modules.HOLE): 0x6A0 bytes at
+    # 0x0603A604 (0x620 at 0x0603A684 until 27 Nov 2026) the code goes around, as it goes around the island at 0x0603ACA4 (16 Nov 2026: with FIRST_PERSON the
     # original's order ended the code at 0x0603A6E0, past 0x0603A684, and `banks` stopped; 25 Nov 2026 (O73): the text
     # once ended the code, so the 692 free bytes after the island at 0x0603ACA4 (to the region's end 0x0603AF7C) were
     # lost, and the item-text work of 24 Nov had X003 about 420 bytes over)
