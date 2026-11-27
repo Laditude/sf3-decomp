@@ -21,10 +21,14 @@ rs = cat.items['revised-soundtrack']
 assert rs['requires'] == ['stha-music'] and rs['default_off'] and not rs['optional_core'], 'off by default, needs StHA Music'
 
 on = catalog.default_on(cat, cat.items['definitive'])
-assert not (fw - {'config-page'}) & set(on) and 'revised-soundtrack' not in on and 'hq-bestiary' in on, 'Framework and the default-off items start off; the HQ Bestiary is on (round 28)'
+# needed by default-on items, so on (Framework follows the Extensions): the options page (the default QoL rows) and the
+# tint list (the options page's Sky Tint and Tint Strength rows, options2a)
+NEEDED = {'config-page', 'battle-tint-list'}
+assert not (fw - NEEDED) & set(on) and 'revised-soundtrack' not in on and 'hq-bestiary' in on, 'Framework and the default-off items start off; the HQ Bestiary is on (round 28)'
 
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': []}, env)
-assert not (fw - {'config-page'}) & set(p['on']), 'nothing needs a Framework item: all off (the options page: the default QoL items need it)'
+assert not (fw - NEEDED) & set(p['on']), 'nothing else needs a Framework item: all off'
+assert NEEDED <= set(p['on']) and 'Sky Tint' in p['auto']['battle-tint-list'], p['auto']
 p = catalog.plan(cat, {'template': 'definitive', 'enabled': ['revised-soundtrack']}, env)
 assert 'stha-music' in p['on'] and 'stha-music' in p['auto'] and 'revised-soundtrack' in p['on'], 'a chosen item brings the Framework item it requires'
 assert not [i for i in p['issues'] if i['level'] == 'bad' and i.get('item') in ('revised-soundtrack', 'stha-music')], p['issues']
