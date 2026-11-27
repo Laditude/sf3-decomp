@@ -458,6 +458,30 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   use/equip or another trait); behind the counter, Gamble (at a Haggle's rate from the front, 100 % from behind: a random
   mithril item of that mithril's pool for 9,500, with the blacksmith's line quoted in the spec). A mod, so built after the
   foundations (23-24 Nov rule); questions on the sheet now.
+- **27 Nov 2026, round 48** (verbatim in `answers_48.md`). Battle preparation screen, step 3: BPS9 "If a selected-item
+  icon border can't be drawn (is there any room for it if the two page arrows disappear during this function?) then a
+  blinking item icon (same 22 frame beat) for the selected item would be acceptable. It would drop into the selected
+  characters inventory, the 'giver' character would remain selected until the user presses B." (two presses: pick an
+  item, marked by a border if a cursor is free, else blinking on the 22-frame beat; it drops into the chosen
+  character's bag; the giver stays selected until B). BPS10 "I'm not sure I understand the question - when an equipped
+  item is selected, it can be swapped with any item in an item/HQ slot provided that item can be equipped by the
+  selected character. Are you suggesting that a worn item wouldn't be able to get put in a personal bag with empty slots
+  for some reason? Why is this being treated abnormally?" (read as: a worn item can go to any bag or HQ slot, an empty
+  one included; a swap needs the incoming item to be wearable; explained in chat). BPS11 "A) yes" (light green, light
+  yellow). BPS12 "A)" (one 22-frame pulse). BPS13 "a)" (the curse sound only). BPS14 "B)" (ITEM from the bank's text).
+  BPS15 "This wont look right while keeping room for the HQ inventory bar at the bottom. The top of the window can't
+  clip. There's no space that can be gained apart from cutting the 3rd row of characters. And have vertical scrolling of
+  characters on this screen, not horizontal." (the grid becomes 2 rows of 8 portraits with vertical scrolling). BPS16
+  "Show me a mockup with the 2x8 character portraits revision mentioned in another point and I'll decide" (mockup
+  Work/tmp/bprep_mockup/mockup_2x8.png; the follow-up row is on the sheet).
+  Synchronology waterfall: WF1 "A for now, the chapter cards will get overhauled as a whole for Synchronology, and the
+  chapter advance is uncommon so some delay is fine there." WF2 "B) for now" (the fallback also plays S1's chapter end
+  after Medion's scene: one save, as Medion). WF3 "A)". WF4 "B)" (a retry keeps a won battle 10; only battle 15's parts
+  again). WF5 "A)". WF6 "B) for now, will see how it looks" (part B's trap: a fade out and in, not a cut to black).
+  Battle map music: the user's list `Work/incoming/music_2026-11-27/battle map music revised.csv` ("updated 'revised
+  music' track list for the missing/dungeons"): 95 of 119 battles as data/music/battle_music.csv has them; S1 B17 0x20
+  and S2 B11 0x25 confirmed; S3 B24 "0x33 inside cave, 0x30 outside" against round 43's M7 (question MU1); the 11 second
+  areas it doesn't cover keep the original's songs (question MU2).
 - **27 Nov 2026, round 47** (verbatim in `answers_47.md`). Battle preparation screen, step 2: BPS4 "The behaviour I
   listed is the desired behaviour, I've defined what the buttons should do in this scope and I don't understand the
   question." (read as: always the buttons the user listed, Saturn C, B and A (and Start for the prompt), not the game's

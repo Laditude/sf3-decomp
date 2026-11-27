@@ -19,7 +19,7 @@ S1,14,Barrand North Highlands,19,X1BTL114,main area (start),1,BTL13,battle start
 S1,14,Barrand North Highlands,19,X1BTL114,hidden thieves' area,4,SHIEF3,"the rounds on front 4 (the fronts alternate each round); opens when a unit searches the hidden spot (search event 3/1, 0x0605E560)",front,0x18,0x18,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S1,15,Suspension Bridge,20,X1BTL115,whole battle,,TURI01,battle start,row,0x19,0x19,user,,"events 0x13, 0x17 (arrivals) and 0x16 (after an action), this song again after each"
 S1,16,Aspia West Plain,21,X1BTL116,whole battle,,BTL19,battle start,row,0x1F,0x1F,user,,
-S1,17,Storich South Desert,22,X1BTL117,main area (start),1,BTL17,battle start; then the rounds on front 1,front,0x20,0x20,open,,"your CSV had 0x1F, the start area plays 0x20 (no change); in contention, you are reconsidering (round 43 M8); ending 0x1E"
+S1,17,Storich South Desert,22,X1BTL117,main area (start),1,BTL17,battle start; then the rounds on front 1,front,0x20,0x20,user,,"your CSV had 0x1F, the start area plays 0x20 (no change); in contention, you are reconsidering (round 43 M8); ending 0x1E; confirmed 0x20 in your 27 Nov list (battle map music revised.csv)"
 S1,17,Storich South Desert,22,X1BTL117,hidden thieves' area,4,SHIEF4,"the rounds on front 4 (the fronts alternate each round); opens when a unit searches the hidden spot (search event 3/1, 0x0605E568)",front,0x18,0x18,kept,,not in your CSV; unchanged
 S1,18,Mountain Passage,23,X1BTL118,whole battle,,MGMA01,battle start,row,0x11,0x11,user,,
 S1,19,Aspia East Plain,24,X1BTL119,whole battle,,BTL019,battle start,row,0x1F,0x3B,user,,"ending 0x15, 0x11, 0x0F"
@@ -52,7 +52,7 @@ S2,8,Waterfall Cave,14,X1BTL208,whole battle,,TAID00,battle start,row,0x19,0x3C,
 S2,9,Rhineside North Plain,15,X1BTL209,main area (start),2,BTL49,battle start; then the rounds on front 2,front,0x20,0x17,start-area,,"your single value, placed on the area the battle starts in"
 S2,9,Rhineside North Plain,15,X1BTL209,hidden thieves' area,4,TMAP01,the rounds on front 4 (the fronts alternate each round); opens by an event before a turn (0x0605F9F4),front,0x18,0x18,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S2,10,Suspension Bridge,16,X1BTL210,whole battle,,TURIHA,battle start,row,0x19,0x43,user,,
-S2,11,Stump Skywalk,17,X1BTL211,main area (start),2,BTL51A,battle start; then the rounds on front 2,front,0x19,0x25,open,,"your single value, placed on the area the battle starts in; your CSV had 0x17, the start area plays 0x19; value provisional, you are reconsidering (round 43 M8)"
+S2,11,Stump Skywalk,17,X1BTL211,main area (start),2,BTL51A,battle start; then the rounds on front 2,front,0x19,0x25,user,,"your single value, placed on the area the battle starts in; your CSV had 0x17, the start area plays 0x19; value provisional, you are reconsidering (round 43 M8); confirmed 0x25 in your 27 Nov list (battle map music revised.csv)"
 S2,11,Stump Skywalk,17,X1BTL211,second half of the skywalk,4,BTL51B,"the rounds on front 4 (the fronts alternate each round); opens when a unit crosses (after an action, 0x0605E2C0)",front,0x19,0x19,kept-ask,,second area keeps its song; in contention (round 43 M6: shown on your review sheet)
 S2,12,Stump Treetop,18,X1BTL212,whole battle,,BTL52,battle start,row,0x19,0x19,user,,"event 0x0F (after an action), then this song again (resume)"
 S2,13,Barrand West Plains,19,X1BTL213,whole battle,,BTL53,battle start,row,0x17,0x20,user,,
