@@ -38,7 +38,22 @@ stand (a battle's bosses: the rest is the game's own), logging when every other 
 --cards (25 Nov 2026, playtest P8): every chapter title card the run passes (lib_town3.c sc_title_card: flag 0x113 set
 while it shows) is identified from VDP1 memory: its stile (a 288 x 96 picture, 0xD800 bytes) searched for among the
 stiles of each disc's STTL1.SPR (S1, S2, S3, PD; stile n at n * 0xD800). The report lists each card with its bank and
-scene and whose card it is."""
+scene and whose card it is.
+
+Phase 3 (27 Nov 2026, docs/SYNC_BATTLES.md "Phase 3", the waterfall's split battles): a switch with `hold` (the leaving
+bank comes back there, banks.h BANK_TR_HOLD) checks that resume point; the guide never forces its move (its cut is the
+game's: a battle's or a scene's own code). The split watch: every continuation record written (split.h: the home
+0x060C6D4C, the second place 0x06001000; byte 0 version 2, +4 the battle id) is logged with the battle's unit tables, round
+and turn order of that frame; when the battle comes back and its record is applied (the record gone, flag 0x109 set in that
+battle's row), every present unit's 41 kept record bytes, the round and the turn order are compared with those of the cut
+(a table in the report). A skip to message 0x7FFF is an unseen run to a code point (a cut's out half, or a cut-in that its
+scene ends itself): logged, not checked against `first`. --split-aids (SYNTHETIC, like the forced wins) moves the
+waterfall's battles to their cut points when the AI-led force has not got there: S1 battle B15 (bank 1 row 20) before
+SYNC_CUT_S1_FLANKED, unit 0 (Synbios) set on cell (18, 19) in region 3 (its ambush's arrival test, X1BTL115 hook 22);
+before SYNC_CUT_S1_BRIDGE flag 0x282 (a force member on the middle of the bridge, which slot 8 sets); S2 battle B10 (bank
+2 row 16) before SYNC_CUT_S2_PARTC flags 0x213 (region 3: part B) and, after part B, 0x217 (region 7: part C, a round
+later); each --aid-after frames into the battle (default 1,500), again every 3,000; no forced win in these battles
+before their cut."""
 import os, sys, re, json, struct, hashlib, argparse, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -62,6 +77,13 @@ DREAM_Q = (0x96F, 0x99F)                                     # Gabriel's debug-m
 C_BANK, C_MODE, C_GAME, C_RESUME, C_DONE, C_BIND, C_STORY, C_STORE = 1, 2, 4, 20, 36, 52, 60, 1596
 C_CUT = 58                                                   # (26 Nov 2026) the line cut's mark (banks.h `cut`)
 SKIP = 0x06023AF8                                            # X022's skip flag: a cut's other half runs to its message
+SKIP_CODE = 0x7FFF                                           # (phase 3) a skip to a message never reached: an unseen run to
+                                                             # a code point (bank_ff_end) or to the cutscene's end
+SPLIT_HOME, SPLIT_TMP2, SPLIT_ARM = 0x060C6D4C, 0x06001000, 0x060C738C   # split.h: the record's two places, the arming byte
+SPLIT_D = [0x01, 0x45, 0x47, 0x74, 0x75, 0x76, 0x77, 0x7C, 0x7D, 0x7E, 0x80, 0x81, 0x82, 0x83, 0x84, 0x96, 0x97, 0x98, 0x99,
+           0x9A] + list(range(0x9B, 0xB0))                   # splitbtl.c SPLIT_D: the 41 record bytes a record keeps
+# --split-aids (SYNTHETIC): (bank, battle row, the cut its switch makes) -> what moves the battle to the cut
+SPLIT_AIDS = {(1, 20, 'S1_FLANKED'): 'cell', (1, 20, 'S1_BRIDGE'): 0x282, (2, 16, 'S2_PARTC'): 'parts'}
 
 
 def campaign_addr(path):
@@ -182,6 +204,9 @@ def main():
                     'forced win: in that bank\'s battle row each forced win also sets the game state\'s scene and entry to '
                     'SCENE.ENTRY, the battle\'s victory exit (27 Nov 2026: S2\'s battle B5, row 11, restarts itself at any end '
                     'with the scene left at 11; OPEN_ISSUES)')
+    ap.add_argument('--split-aids', action='store_true', help='SYNTHETIC: the waterfall\'s battles moved to their cut points '
+                    '(the docstring\'s Phase 3); no forced win in them before their cut')
+    ap.add_argument('--aid-after', type=int, default=1500, help='--split-aids: frames into the battle before the first aid')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--bypass-select', action='store_true', help='SYNTHETIC: the Campaign select\'s list skipped (the title\'s '
                     'call of it made to return "chosen", the choice byte written): the 23 Nov all-in-one images\' list takes '
@@ -413,8 +438,11 @@ def main():
                     c(f'the leaving bank\'s flag {f_} {k_} (its slot: the skipped tail\'s writes made or left for later)',
                       fl(int(f_, 16)), v_)
         r = after.resume(frm)
-        c('the leaving bank\'s resume point (the move\'s target)', r[0] if r else None,
-          r[0] if sw['to'] == 'any' and r else sw['to'])
+        if sw.get('hold'):                                  # (phase 3) the leaving bank comes back where the switch says
+            c('the leaving bank\'s resume point (held: the switch\'s own)', tuple(r) if r else None, tuple(sw['hold']))
+        else:
+            c('the leaving bank\'s resume point (the move\'s target)', r[0] if r else None,
+              r[0] if sw['to'] == 'any' and r else sw['to'])
         c('force, leader, scenario', (after.gs[0x102], after.gs[0x100], after.gs[0x101]),
           (FIRST[into][2], FIRST[into][0], FIRST[into][1]) if new else
           (before.game(into)[2], before.game(into)[0], before.game(into)[1]))
@@ -438,6 +466,58 @@ def main():
         return str(v)
     stop = None
     ff, ff_shot, cutins = [None, None], [None], []           # (phase 2) the skip's start frame and message; the cut-ins
+    codeskips = []                                           # (phase 3) the unseen runs to a code point: (from, to, bank, scene, msg)
+    splits, held = [], {}                                    # (phase 3) the split watch's rows; battle id -> the cut's tables
+    sw_seen = {SPLIT_HOME: bytes(5), SPLIT_TMP2: bytes(5)}
+
+    def tables():
+        return h.read(MONS + 0xB0 * 0x80, 60 * 0xB0), h.read(CHARS, 60 * 0xB0), h.read(gs(), 0x120)
+
+    def split_watch(snap):
+        """the continuation records written and applied (the docstring's Phase 3)"""
+        for at in (SPLIT_HOME, SPLIT_TMP2):
+            b = h.read(at, 5)
+            was = sw_seen[at]
+            if b[0] == 2 and (was[0] != 2 or was[4] != b[4]):   # a record written (or moved here from the second place)
+                bid, size = b[4], b[2] << 8 | b[3]
+                if bid not in held:                      # (a record moved to the home is the one already held)
+                    mons, chars, g = tables()
+                    held[bid] = (mons, chars, g, f)
+                    n_m = sum(1 for i in range(60) if mons[0xB0 * i + 0x10] | mons[0xB0 * i + 0x11])
+                    n_c = sum(1 for i in range(60) if chars[0xB0 * i + 0x98] | chars[0xB0 * i + 0x99])
+                    splits.append((f, 'kept', bid, f'{size} bytes at {at:08X}', f'round {g[0x11F]}, {n_m} monsters, '
+                                   f'{n_c} characters, turn {g[0x2B]} of {next(k for k in range(80) if g[0x2C + 2 * k] == 0xFF)}', None))
+                    say(f'  frame {f}: SPLIT a record of battle {bid:#x} written at {at:08X} ({size} bytes): round '
+                        f'{g[0x11F]}, {n_m} monsters, {n_c} characters (bank {snap.bank} scene {snap.scene})')
+                else:
+                    say(f'  frame {f}: SPLIT battle {bid:#x}\'s record now at {at:08X} ({size} bytes)')
+            sw_seen[at] = b
+        bid = h.read(gs() + 0x19, 1)[0] if 0x06000000 <= gs() < 0x06100000 else None
+        if bid in held and all(h.read(at, 5)[0] != 2 or h.read(at, 5)[4] != bid for at in (SPLIT_HOME, SPLIT_TMP2)) \
+                and h.read(FLAGS + (0x109 >> 3), 1)[0] >> (0x109 & 7) & 1:
+            mons0, chars0, g0, f0 = held.pop(bid)       # applied: compare with the cut's
+            mons, chars, g = tables()
+            bad = []
+            for nm, t0, t1, pres in (('monster', mons0, mons, lambda r, i: r[0xB0 * i + 0x10] | r[0xB0 * i + 0x11]),
+                                     ('character', chars0, chars, lambda r, i: r[0xB0 * i + 0x98] | r[0xB0 * i + 0x99])):
+                for i in range(60):
+                    if not pres(t0, i): continue
+                    for o in SPLIT_D + list(range(0x85, 0x95)):
+                        if t0[0xB0 * i + o] != t1[0xB0 * i + o]: bad.append(f'{nm} {i} +{o:#x}')
+            for o in [0x11F, 0x100, 0x101, 0x102, 0x103, 0x2B] + list(range(0x2C, 0x2C + 2 * 60)):
+                if g0[o] != g[o]: bad.append(f'game state +{o:#x}'); break
+            ok = not bad
+            splits.append((f, 'applied', bid, f'{f - f0} frames after the cut', f'round {g[0x11F]}', 'ok' if ok else 'FAIL: ' + ', '.join(bad[:8])))
+            say(f'  frame {f}: SPLIT battle {bid:#x} back from its record ({f - f0} frames after the cut): every kept byte of '
+                f'its units, the round and turn order as at the cut: ' + ('ok' if ok else 'FAIL ' + ', '.join(bad[:12])))
+            if not ok and first_fail[0] is None: first_fail[0] = f'the continuation of battle {bid:#x} at frame {f}'
+
+    def aid_due():
+        """--split-aids: the aid for this battle row and the due switch's cut, or None"""
+        if not a.split_aids or done >= len(sws): return None
+        cut = (sws[done].get('cut') or {}).get('name')
+        return SPLIT_AIDS.get((prev.bank, scene()[0], cut)), cut
+    aid_at = [None]
     first_line, firsts = [None, None, None], []              # the switch whose first line is awaited, the counter, its frame
     kill_first = {}                                          # --kill-first: battle row -> unit ids its first forced win drops
     for kf in a.kill_first:
@@ -471,7 +551,16 @@ def main():
         # (phase 2) a line cut's other half: X022's skip flag holding a message (above 0) while the cutscene runs unseen;
         # where it ends must be the table's `first` of the last cut made, and nothing shown before
         sk = h.r32(SKIP)
-        if 0 < sk < 0x80000000 and ff[0] is None:
+        split_watch(snap)
+        if sk == SKIP_CODE and ff[0] is None:                # (phase 3) an unseen run to a code point
+            ff[0], ff[1] = f, sk
+            say(f'  frame {f}: bank {snap.bank} scene {snap.scene}: a cutscene runs unseen (X022\'s skip to {sk:#x}: a code point)')
+        elif ff[0] is not None and ff[1] == SKIP_CODE and sk != SKIP_CODE:
+            say(f'  frame {f}: the unseen run ended after {f - ff[0]} frames: message {snap.msg:#x} (bank {snap.bank} scene {snap.scene})')
+            codeskips.append((ff[0], f, snap.bank, snap.scene, snap.msg))
+            ff_shot[0] = f + 90
+            ff[0] = None
+        elif 0 < sk < 0x80000000 and ff[0] is None:
             ff[0], ff[1] = f, sk
             say(f'  frame {f}: bank {snap.bank} scene {snap.scene}: a cutscene runs unseen to message {sk:#x} (X022\'s skip)')
         elif ff[0] is not None and not 0 < sk < 0x80000000:
@@ -553,7 +642,22 @@ def main():
                 if h.read(r, 1)[0] and h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0: h.write(r + 0x96, b'\x01')
         # the forced win, again every 3,000 frames while enemies stand (reinforcements, a battle whose end waits for a
         # turn): a battle is left by its own end, the guide's moves don't work inside one
-        if in_battle and f - b_start > a.ai and f % (300 if not forced_win else 3000) == 0:
+        ad = aid_due() if in_battle else None
+        if ad and ad[0] is not None and f - b_start >= a.aid_after and (f - b_start - a.aid_after) % 3000 == 0:
+            fl_ = lambda x: h.read(FLAGS + (x >> 3), 1)[0] >> (x & 7) & 1
+            setf = lambda x: h.write(FLAGS + (x >> 3), bytes([h.read(FLAGS + (x >> 3), 1)[0] | 1 << (x & 7)]))
+            if ad[0] == 'cell' and not fl_(0x280):
+                h.write(CHARS + 0x7C, b'\x12'); h.write(CHARS + 0x7E, b'\x13')
+                say(f'  frame {f}: unit 0 set on cell (18, 19), region 3 (--split-aids, SYNTHETIC: before {ad[1]})')
+            elif ad[0] == 'parts' and fl_(0x854) and not fl_(0x855) and not fl_(0x213):
+                setf(0x213); say(f'  frame {f}: flag 0x213 set, region 3: part B (--split-aids, SYNTHETIC)')
+            elif ad[0] == 'parts' and fl_(0x855) and not fl_(0x856) and not fl_(0x217):
+                setf(0x217); say(f'  frame {f}: flag 0x217 set, region 7: part C a round on (--split-aids, SYNTHETIC)')
+            elif isinstance(ad[0], int) and not fl_(ad[0]):
+                setf(ad[0]); say(f'  frame {f}: flag {ad[0]:#x} set (--split-aids, SYNTHETIC: before {ad[1]})')
+        if ad and ad[0] is not None:
+            pass                                         # (before its cut: no forced win)
+        elif in_battle and f - b_start > a.ai and f % (300 if not forced_win else 3000) == 0:
             en_ = enemies()
             ex_ = battle_exit.get((snap.bank, scene()[0]))
             if en_ and ex_:                                  # --battle-exit (SYNTHETIC): the victory's scene and entry
@@ -621,6 +725,9 @@ def main():
             since, still, menu_at = 0, 0, None
             continue
         todo = [b for b in due.get('battles', []) if b not in played[snap.bank]]
+        if due.get('hold') and scene()[0] == due['from']:   # (phase 3) its cut is the game's own: wait for it
+            since, still, menu_at = 0, 0, None
+            continue
         if todo and scene()[0] != todo[0]:
             how = f'forced move to battle row {todo[0]} (the stretch\'s)'; goto(todo[0], 0)
         elif scene()[0] == due['from'] and due['to'] != 'any':
@@ -652,6 +759,16 @@ def main():
             for fr, bk, sc, nm, n, got, want, ok in cutins:
                 md.write(f'| {fr} | {bk} | {sc} | {nm} | {n} | {got:#x} | {hex(want) if want is not None else "-"} | '
                          f'{"ok" if ok else "FAIL"} |\n')
+        if splits:
+            md.write('\n## Split battles (phase 3): records kept and applied\n\n| Frame | What | Battle | Where / when | State | Check |\n'
+                     '|---|---|---|---|---|---|\n')
+            for fr, what, bid, where, st, chk in splits:
+                md.write(f'| {fr} | {what} | {bid:#x} | {where} | {st} | {chk or ""} |\n')
+        if codeskips:
+            md.write('\n## Unseen runs to a code point (phase 3)\n\n| From | To | Bank | Scene | Message shown from |\n'
+                     '|---|---|---|---|---|\n')
+            for f0, f1, bk, sc, m_ in codeskips:
+                md.write(f'| {f0} | {f1} | {bk} | {sc} | {m_:#x} |\n')
         if firsts:
             md.write('\n## The first line shown after each switch\n\n| Switch | Frame of the switch | Frame | Bank | Scene | Message |\n'
                      '|---|---|---|---|---|---|\n')

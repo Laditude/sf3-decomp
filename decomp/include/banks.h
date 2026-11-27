@@ -551,6 +551,11 @@ typedef struct {
 #define BANK_TR_RESUME      0x80
 #define BANK_TR_NEW_GAME    0x40    /* (BANK_SYNC) the target bank's first entry: its new game's start, the campaign kept */
 #define BANK_TR_ANY         0xFFFF  /* (BANK_SYNC) `to`: any move out of `from` */
+/* (BANK_SYNC, 27 Nov 2026: the Synchronology's phase 3, split battles) with BANK_TR_RESUME: the leaving bank resumes at the
+ * transition's own scene and entry (unused by a RESUME target) instead of the move's target: a battle cut to wait comes
+ * back as itself (its continuation record, split.h), a scene cut in the middle comes back to its other half, a scene the
+ * plan drops is passed over. The move only names the switch (the cut's scene sets one the original never makes) */
+#define BANK_TR_HOLD        0x20
 #define BANK_STORE_MERGE    1       /* force b's store joins force a's */
 #define BANK_STORE_SPLIT    2       /* force a gets a store of its own again */
 

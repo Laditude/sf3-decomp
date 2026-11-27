@@ -448,6 +448,10 @@ def set_opt_flags(options, scenario):
         OPT_FLAGS += f' -DOPT_CAMPAIGN_SELECT=1 -DCAMPSEL_FILE={CAMPSEL_ID} -DBANK_ALL=1'
     if SYNC and '-DBANK_SYNC=1' not in OPT_FLAGS.split():       # (the Synchronology's phase 1: SYNC above)
         OPT_FLAGS += ' -DBANK_SYNC=1'
+    # (27 Nov 2026, phase 3) the split battles: X007's continuation record (split.h; its home X039's reservation, saved
+    # by SAVE_UNIFIED's su_cont) with the Synchronology's switches
+    if SYNC and '-DOPT_SPLIT_BATTLE=1' not in OPT_FLAGS.split():
+        OPT_FLAGS += ' -DOPT_SPLIT_BATTLE=1'
 
 
 def own_title_wanted(scenario):
@@ -2749,6 +2753,7 @@ def sync_table():
 
 
 TR_RESUME, TR_NEW_GAME, TR_ANY = 0x80, 0x40, 0xFFFF     # banks.h BANK_TR_RESUME, BANK_TR_NEW_GAME, BANK_TR_ANY
+TR_HOLD = 0x20                                          # banks.h BANK_TR_HOLD (phase 3): the leaving bank resumes at scene.entry
 
 
 def sync_blocks(bank):
@@ -2763,6 +2768,10 @@ def sync_blocks(bank):
         # (26 Nov 2026, phase 2) target "scene": that scene and entry, not the bank's resume point (a line cut's other half)
         sc, en = (s['at'] if s['target'] in ('new game', 'scene') else (0, 0))
         how = TR_NEW_GAME if new else 0 if s['target'] == 'scene' else TR_RESUME
+        if s.get('hold'):                    # (27 Nov 2026, phase 3) a RESUME switch whose leaving bank comes back at `hold`
+            if how != TR_RESUME: sys.exit(f'switch {s["seq"] + 1}: "hold" needs the target "resume"')
+            sc, en = s['hold']
+            how |= TR_HOLD
         tr += struct.pack('>HHHHHBBBBBB', s['from'], TR_ANY if s['to'] == 'any' else s['to'], sc, en, 0,
                           s['bank_into'] | how, s['seq'], 0, 0, 0, s['after'])
     sh = b''.join(struct.pack('>H', int(f, 16)) for f in j['shared_flags'])

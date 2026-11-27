@@ -34,6 +34,9 @@ ORIG(0x0605E084) undefined4 f_0605E084(void)
       iVar1 = x002_flag_test(0x856);
       if (iVar1 == 0) {
         f_0605F300();
+        /* (BANK_SYNC, the waterfall, phase 3) part C left after 0x90E for Synbios's side: its move made, flag 0x856 and
+         * the exit left for its other half (S2 back here after switch SYNC_CUT_S2_PARTC + 2) */
+        if (bank_cut_due(SYNC_CUT_S2_PARTC)) return 0;
         x002_flag_set(0x856);
         uVar2 = 1;
       }
@@ -613,8 +616,15 @@ ORIG(0x0605F300) void f_0605F300(void)
 {
   int iVar1;
   
+  int ff;
   x002_cutscene_begin();
   x022_cutscene_start(0x6062fc8);
+  /* (BANK_SYNC, the waterfall, phase 3: transitions_flow_2026-11-22 11) part C's other half: S2 back after Synbios's
+   * bridge scene (the cut below marked it): unseen from its start (X022's skip, the display off: after
+   * x022_cutscene_start, whose x022_begin clears the skip flag) to the camera move before "Damned Empire... Set us up..."
+   * (0x918, C 0x9B2; the user 19 Nov: "cut to S2 and the unit saying 'Damned Empire'"), shown from there */
+  ff = bank_cut_in(SYNC_CUT_S2_PARTC);
+  if (ff) bank_ff_start(0x7FFF);
   x022_camera_follow(0x3e,0);
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
@@ -627,6 +637,17 @@ ORIG(0x0605F300) void f_0605F300(void)
   x022_actor_turn_to(0x3e,0x2000);
   x022_wait(0x10);
   x022_say(0x3e,0x80);
+  /* (BANK_SYNC, the waterfall, phase 3: transitions_flow_2026-11-22 7) Medion's side stops after the soldier's 0x90E
+   * "We're facing annihilation. General, please, we need reinforcements...!" (C 0x9A8; the user 18 Nov): a fade out,
+   * the switch's move (S2 comes back to this scene, BANK_TR_HOLD: the rest from "Damned Empire" above); dropped here:
+   * Edmund's lines, his fall and Garzel's "One problem down" (S1's side shows them) */
+  if (bank_cut_out(SYNC_CUT_S2_PARTC)) {
+    s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+    s1st_fade_wait();
+    bank_cut_move(255, 1);
+    x002_cutscene_end();
+    return;
+  }
   x022_wait(0x18);
   x022_camera_follow(0x41,1);
   *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x2000;
@@ -726,6 +747,7 @@ ORIG(0x0605F300) void f_0605F300(void)
   x022_actor_turn_to(0x41,-0x4000);
   x022_actor_boing(0x41,2);
   x022_say(0x41,0x80);
+  if (ff) bank_ff_end();                                 /* (BANK_SYNC) the other half shown from here */
   x022_camera_follow(0x3e,1);
   *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xe000;
   x022_wait(0x28);

@@ -80,7 +80,7 @@ def regions(c, gs):
 
 def decode(rec, nvars_len):
     """an independent reader of the record: {part: bytes used}, the units' fields"""
-    p, parts = 4, {'header': 4}
+    p, parts = 5, {'header': 5}                       # (27 Nov 2026, version 2) +4 the battle id
     def take(name, n):
         nonlocal p
         parts[name] = parts.get(name, 0) + n
