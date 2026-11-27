@@ -52,7 +52,10 @@ KEEP(0x06015854)        /* the 18 handlers, by command word & 0x7C (emu/lockstep
 KEEP(0x06015BAC)        /* the frame's first VDP1 command (the screen's clear sprite, 20 bytes): the frame end DMAs 30
                          * bytes from here, so the 10 after it (the start of the original's first copy of the fit code,
                          * which nothing runs now) stay too; the screen and window commands and 1ST rewrite words of it */
+KEEP(0x06015A70)        /* the screen command's pointer to the frame's first command (1ST's s1st_hook_set puts the
+                         * effects' own full-screen commands there) */
 KEEP(0x0601621C)        /* the depth flag: depths x8 when set (X007, X014, X044 and 1ST write it) */
+KEEP(0x06016D08)        /* the Gouraud ramp's base (CMDGRDA of level 0; sgl_slv_ramp writes it) and its default 0xFFE0 */
 KEEP(0x06016270)        /* the 128 polygon modes: depth, order and command piece, and a 0 */
 KEEP(0x0600EA90)        /* the end command 0x8000 at 0x0600EA92: the frame's last DMA reads 30 bytes from there */
 
@@ -75,6 +78,7 @@ KEEP(0x0600EA90)        /* the end command 0x8000 at 0x0600EA92: the frame's las
 #define SLV_WIN        0x060FFEFC                           /* the two windows' clip and origin commands, by 4 */
 #define SLV_X8         MEM32(0x0601621C)
 #define SLV_MODES      0x06016270
+#define SLV_RAMP       ((u32)(s32)*(volatile s16 *)0x06016D08)  /* the lit pieces' CMDGRDA for level 0 */
 #define SLV_DVSR       MEM32(0xFFFFFF00)
 #define SLV_DVDNTH     MEM32(0xFFFFFF10)
 #define SLV_DVDNTL     MEM32(0xFFFFFF14)                    /* writing it starts the 64 / 32 division */
@@ -299,14 +303,14 @@ ORIG(0x06015972) u32 *sgl_slv_screen(u32 a, u32 *p)
 {
     const s16 *m = (const s16 *)(0x0600D550 + (a & 124));
     s32 w = m[0], h = m[1];
-    u32 v, d, *q, *e;
+    u32 v, d, *q, *e, tpl = MEM32(0x06015A70);
     u8 *t;
     v = ((u32)w << 16) | (u16)h;
     MEM32(0x060FFF34) = v;
     MEM32(0x060FFF38) = v;
     SGL_G32(148) = v;
     SGL_G32(816) = v + v;
-    MEM32(SLV_TPL + 12) = ((u32)-w << 16) | (u16)-h;
+    MEM32(tpl + 12) = ((u32)-w << 16) | (u16)-h;
     SGL_G32(108) = SLV_SWPW(w);
     MEM16(0x060FFF2C) = 10;
     MEM32(0x060FFF28) = 0x100A000C;
@@ -314,7 +318,7 @@ ORIG(0x06015972) u32 *sgl_slv_screen(u32 a, u32 *p)
     d = ((u32)(2 * w - 1) << 16) | (u16)(2 * h - 1);
     MEM32(SLV_WIN + 20) = d;
     MEM32(SLV_WIN + 24) = d;
-    MEM32(SLV_TPL + 16) = d;
+    MEM32(tpl + 16) = d;
     SGL_G8(173) = 1;
     MEM8(SLV_WIN + 31) = 1;
     MEM8(SLV_WIN + 35) = 1;
@@ -415,9 +419,11 @@ ORIG(0x06015B10) u32 *sgl_slv_window_sel(u32 a, u32 *p)
     SGL_G8(173) = MEM16(r2 + 30);
     SGL_G32(108) = MEM32(r2 + 36);
     SGL_G16(160) = MEM16(r2 + 28);
+    v = MEM32(r2 + 20);
     r3 = MEM32(r2 + 12);
-    SGL_G32(816) = MEM32(r2 + 20) + 0x10001 - r3;
-    v = MEM32(r2 + 56) - r3;
+    m = MEM32(r2 + 56);                 /* read before GBR+816 is written (the same word for a past 13) */
+    SGL_G32(816) = v + 0x10001 - r3;
+    v = m - r3;
     SGL_G32(148) = v;
     m = MEM32(0x260FFF04);
     SGL_G32(156) = SLV_XTR(SLV_SWPW(v) + m, m + (v << 16));
@@ -869,7 +875,8 @@ ORIG(0x06015FE4) void sgl_slv_link(SglSlvPoly *c)
 
 /* a lit polygon. CMDPMOD's bit 2 set: its colour (CMDCOLR, RGB) shaded through the shading tables (GBR+100: the row
  * by the light's dot product, the column by each component), with CMDGRDA from the attributes; clear: Gouraud on with
- * the grey table of the dot product's level (CMDGRDA 0xFFE0 + level: VDP1 0x7FF00) */
+ * the ramp table of the dot product's level (CMDGRDA = the ramp's base at 0x06016D08 + level; by default 0xFFE0:
+ * the grey tables at VDP1 0x7FF00) */
 ORIG(0x06016B88) void sgl_slv_w_light(SglSlvPoly *c)
 {
     const u16 *a = c->attr;
@@ -877,7 +884,7 @@ ORIG(0x06016B88) void sgl_slv_w_light(SglSlvPoly *c)
     u32 hi = (u32)(acc >> 32), lo = (u32)acc, base, a3, r0, r1, r2, r3, w;
     if (!((s16)a[2] & 4)) {
         w = *(const u32 *)(a + 2);
-        *(u16 *)(c->cmd + 7) = slv_level(acc, 0xFFFFFFE0);
+        *(u16 *)(c->cmd + 7) = slv_level(acc, SLV_RAMP);
         c->cmd[1] = SLV_SWPW((SLV_SWPW(w) & ~7u) | 4);
         sgl_slv_link(c);
         return;
@@ -921,7 +928,7 @@ ORIG(0x06016C4C) void sgl_slv_w_shade(SglSlvPoly *c)
 }
 
 /* a textured lit polygon: the texture's second word into +8; in colour modes 1 and 5 (CMDPMOD bits 3-5) Gouraud on
- * with the grey table of the light's level, else CMDPMOD:CMDCOLR and CMDGRDA as they are */
+ * with the ramp table of the light's level, else CMDPMOD:CMDCOLR and CMDGRDA as they are */
 ORIG(0x06016C84) void sgl_slv_w_tex_light(SglSlvPoly *c)
 {
     u32 w, m;
@@ -929,13 +936,34 @@ ORIG(0x06016C84) void sgl_slv_w_tex_light(SglSlvPoly *c)
     w = *(const u32 *)(c->attr + 2);
     m = (w >> 16) & 0x38;
     if (m == 40 || m == 8) {
-        *(u16 *)(c->cmd + 7) = slv_level(SLV_LIGHT(c), 0xFFFFFFE0);
+        *(u16 *)(c->cmd + 7) = slv_level(SLV_LIGHT(c), SLV_RAMP);
         c->cmd[1] = SLV_SWPW(SLV_SWPW(w) | 4);
     } else {
         c->cmd[1] = w;
         *(u16 *)(c->cmd + 7) = c->attr[4];
     }
     sgl_slv_link(c);
+}
+
+/* ---- the Gouraud ramp's base: master functions in the slave's block (X006, X014, X044, X046, the effects and the
+ * scenes call them) ---- */
+
+/* the lit pieces' ramp moved to base (CMDGRDA of level 0: VDP1 address base x 8), through the slave (type 48) */
+ORIG(0x06016CE6) u32 sgl_ramp_set(u32 base)
+{
+    return sgl_slave_call(FN(0x06016CF4), base);
+}
+
+/* on the slave: the ramp's base */
+ORIG(0x06016CF4) void sgl_slv_ramp(u32 base)
+{
+    MEM16(0x06016D08) = base;
+}
+
+/* the ramp back to its default (0xFFE0: the grey tables at 0x7FF00) */
+ORIG(0x06016D00) u32 sgl_ramp_reset(void)
+{
+    return sgl_ramp_set((u32)(s32)*(volatile s16 *)0x06016D0A);
 }
 
 /* type 40: n = p[0] records built by the master (36 bytes each, from a down) into the depth lists (by +30's high

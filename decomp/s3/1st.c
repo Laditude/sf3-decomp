@@ -3929,6 +3929,7 @@ ORIG(0x06017308) s32 s1st_17308(s32 n)
 #undef SLV_NLISTS
 #undef SLV_PURGE
 #undef SLV_QABS
+#undef SLV_RAMP
 #undef SLV_START
 #undef SLV_SWPB
 #undef SLV_SWPW
