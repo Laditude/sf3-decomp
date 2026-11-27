@@ -28,6 +28,23 @@
  * the refusal is X026's sound 0x202. The pick order (BP22) goes to X012 through BPREP_PICKS. Left as it opened, the
  * screen writes nothing: the battle deploys exactly as without it.
  *
+ * Step 3 (27 Nov 2026): the member window and the item cursor (the user's design of 26 Nov: max HP and MP dropped, the
+ * stats moved left, the four bag items' icons under ITEM right of the equipment; BP15: the window's bottom frame raised
+ * to the accessory icon's bottom edge; BP17). The window shows the member under the grid's cursor as X026's
+ * x026_info_draw does (the name, class, level, HP, MP, MOV, EXP, ATK, DEF, AGL, LCK; the four spells', the worn items'
+ * and the bag's icons from ITEM_CG through the menus module's data words, the broken mark on bit 14), in the mockup's
+ * places. The menu button (game state +0x108, A by default) opens the item cursor over the worn items and the bag;
+ * confirm (+0x104) on a bag item puts it on in place of the one worn in its hand (X002 export 45), by the game's own
+ * rules (x008_equip_ask, X035): X002 export 42's can-equip, and the piece worn there neither cursed (item row +3 bit
+ * 0) nor stuck (bit 3); a broken item may be put on, as in the field; a cursed one with the field's curse sound 0x104.
+ * Anything else refuses (0x202). Cancel puts the item cursor away (X026's 0x202), Start opens the prompt. While the
+ * cursor is on a bag item that could be put on, the five stats equipment changes (ATK, DEF, AGL, MOV, LCK) that would
+ * change alternate between the value now (white) and the value with it on (light green higher, light yellow lower:
+ * two colours added in X003's free rows 19 and 20) on the item cursor's own pulse (X003's box cursor, 22 frames a
+ * cycle). The values with it on: the record with the item worn recomputed (X002 export 36, as X035's panel does it)
+ * and then copied back whole, so nothing of the preview stays (X035's own preview leaves a weapon skill entry for a
+ * type it shows). A swap writes the records at once: "left as it opened" stays about the force only.
+ *
  * The text is X003's (resident): the text system set up here (X003 export 0: its windows, elements and its two tasks;
  * X007 sets it up again for the battle) and its two tasks taken out again as the screen leaves; the windows are NBG1
  * inside line window 0, so NBG1 stays on beside the picture. Memory: the overlay and its state 0x06078000-0x0607FFFF,
@@ -64,7 +81,12 @@
 #define x002_members        CALLF(0x0602A0F0, s32, (s32, s16 *))   /* export 20: the force listed (mode, out): count */
 #define x002_nibble         CALLF(0x0602A0FC, u32, (u32))          /* export 21: a character's force nibble (4 x id) */
 #define x002_nibble_set     CALLF(0x0602A108, s32, (u32, u32))     /* export 22: that nibble set */
+#define x002_recompute      CALLF(0x0602A1B0, s32, (s32))          /* export 36: the current stats recomputed */
 #define x002_class_tier     CALLF(0x0602A1BC, s32, (s32))          /* export 37: 2 above class 71, 1 above 31 */
+#define x002_item           CALLF(0x0602A1EC, u8 *, (s32))         /* export 41: an item's row (24 bytes) */
+#define x002_can_equip      CALLF(0x0602A1F8, s32, (s32, s32))     /* export 42: 0 when the unit may wear the kind */
+#define x002_equip          CALLF(0x0602A21C, s32, (s32, s32))     /* export 45: a bag slot put on, the worn one to it */
+#define x002_equip_slot     CALLF(0x0602A318, s32, (s32))          /* export 66: 0 weapon, 1 accessory, -1 not worn */
 #define x002_eff_level      CALLF(0x0602A3A8, s32, (s32))          /* export 78: the effective level (the fit's) */
 /* X003 (text and windows, resident; its exports at 0x06036800 + 12 k) */
 #define x003_init           CALLF(0x06036800, void, (s32))         /* export 0: the text system set up, its two tasks */
@@ -72,9 +94,14 @@
 #define x003_window_open_se CALLF(0x06036818, u8 *, (s32, s32, s32, s32, s32))   /* export 2: the same with its sound */
 #define x003_window_close_se CALLF(0x06036830, void, (u8 *))       /* export 4: closed, with its sound */
 #define x003_window_close   CALLF(0x0603683C, void, (u8 *))        /* export 5: closed (its elements and cursors freed) */
+#define x003_window_clear   CALLF(0x06036848, void, (u8 *))        /* export 6: its text removed (types 0, 1) */
+#define x003_remove_rect    CALLF(0x06036860, void, (u8 *, s32, s32, s32, s32))   /* export 8: the elements inside
+                                                                      (x0 + 2, y0 + 2)-(x1 - 2, y1 - 2) removed */
 #define x003_elem_new       CALLF(0x06036878, u8 *, (void))        /* export 10: an element (0: none free) */
 #define x003_elem_attach    CALLF(0x06036884, void, (u8 *, u8 *, s32))   /* export 11: added to a window as type */
 #define x003_string         CALLF(0x060368C0, void, (const char *, u8 *, s32, s32))   /* export 16: ASCII at (x, y) */
+#define x003_text_at        CALLF(0x060368D8, void, (s32, u8 *, s32, s32))   /* export 18: a message at (x, y) */
+#define x003_msg_arg_set    CALLF(0x06036914, void, (s32, s32))    /* export 23: a message argument (value, kind) */
 #define x003_style_reset    CALLF(0x06036920, void, (void))        /* export 24 */
 #define x003_colour         CALLF(0x0603692C, void, (s32))         /* export 25: the text colour */
 #define x003_cursor_new     CALLF(0x06036980, u8 *, (u8 *, s32, s32, s32, s32))   /* export 32: (window, 0 a box w x h,
@@ -82,6 +109,21 @@
 #define x003_cursor_move    CALLF(0x0603698C, void, (u8 *, s32, s32, s32))   /* export 33: (cursor, x, y, colour) */
 #define x003_cursor_free    CALLF(0x06036998, void, (u8 *))        /* export 34 */
 #define FONT                (MEM32(0x00200000))     /* the bank's font: 26 bytes a code from 32, its width first */
+#define LUT_ROW(c)          (0x0603C300 + (c) * 32) /* X003's text colours: LUT rows (RAM), laid out at *0x0603C640 * 8 */
+#define LUT_VRAM(c)         (0x25C00000 + (MEM16(0x0603C640) + (c) * 4) * 8)
+/* the menus module at 0x06068000 (X021 after a field scene, X011 in battle: the same data words) */
+#define MENU_LO             0x06068000
+#define MENU_SPELL_ICONS    MEM32(0x06068030)       /* data word 4: the spells' icons, offsets from SPELL_CG */
+#define MENU_ITEM_ICONS     MEM32(0x0606803C)       /* data word 5: the items' icons, offsets from ITEM_CG */
+#define MENU_DOTS           MEM32(0x06068024)       /* data word 3: the 8 x 8 marks (word-LZSS), the broken one second */
+/* ITEM_CG.DAT (file 0xE5, 96,380 bytes: the items' icons, the spells' from +0x12A48) is not in its place 0x002D0000 at a
+ * battle's load: the battle's sprite sheet (0x00210000) runs over it (to 0x002DE053 / 0x002DFD65 in the user's S1 / S3
+ * saves) until X007 reads it again (X002 export 1, 99) as the map opens. The screen reads it to X014's backdrop scratch
+ * 0x002E0000, which x014_backdrop_load writes whole (0x20000 bytes, decompressed) at every battle's start before reading
+ * it (0x00270000 with the debug flag 0x120: then no icons) */
+#define ICG_FILE            0xE5
+#define ITEM_CG             0x002E0000
+#define SPELL_CG            (ITEM_CG + 0x12A48)
 
 #define GS                  ((u8 *)MEM32(0x0602A054))   /* the game state: +0x18 the battle, +0x100 the leader, +0x102
                                                          * the force; +0x104 confirm, +0x106 cancel, +0x108 menu */
@@ -148,9 +190,54 @@
 #define Q_X                 160                     /* the prompt's window (centre); its width from the text */
 #define Q_Y                 168
 #define TEXT_WHITE          7
+/* the member window (the mockup's middle one: its inside at the grid's x, from line 123 under the grid's frame; BP15:
+ * 69 lines, the bottom frame's dark blue from the accessory icon's bottom edge; places in its inside) */
+#define M_X                 160
+#define M_Y                 157
+#define M_W                 293
+#define M_H                 69
+#define ROW(k)              (15 + 14 * (k))         /* the stats' rows */
+#define L_LABEL             8                       /* HP, MP, MOV, EXP: labels at 8, values ending at 62 */
+#define L_VALUE             62
+#define R_LABEL             70                      /* ATK, DEF, AGL, LCK: at 70, ending at 130 */
+#define R_VALUE             130
+#define HEAD_Y              12                      /* MAGIC, EQUIP, ITEM */
+#define ICON_Y(r)           (37 + 24 * (r))         /* icon centres: two rows */
+#define SPELL_X(c)          (150 + 24 * (c))
+#define WORN_X              208
+#define BAG_X(c)            (248 + 26 * (c))
+#define ICONS               10                      /* 4 spells, 2 worn, 4 bag */
+#define ICON_WORN           4
+#define ICON_BAG            6
+#define COL_NAME            6                       /* X026's colours: yellow, green, light grey */
+#define COL_CLASS           4
+#define COL_GREY            14
+#define COL_UP              19                      /* BP17's light green and light yellow (X003's LUT rows 19, 20 and */
+#define COL_DOWN            20                      /* CRAM 19, 20: unused and black in the game) */
+#define RGB_UP              0x43F0                  /* (128, 248, 128) */
+#define RGB_DOWN            0x47FF                  /* (248, 248, 136) */
+#define SE_CURSE            0x104                   /* x008_equip_ask's sound for a cursed piece put on */
+/* the record (X002 export 11) */
+#define R_LEVEL             0x13
+#define R_SPELLS            0x24                    /* 4 x {spell, level} */
+#define R_WORN              0x2C                    /* the weapon, the accessory (item words: kind | 0x4000 broken) */
+#define R_BAG               0x30                    /* 4 item words */
+#define R_CLASS             0x78
+#define R_HP                0x82
+#define R_MP                0x84
+#define R_STATS             0x85                    /* ATK, DEF, AGL, MOV, LCK (+0x85-+0x89: X002 export 36's first 5) */
+#define R_EXP               0x95
+#define REC_BYTES           0xB0
+#define STATS               5
 
 static u16 saved_regs[VREGS_BYTES / 2];
 static u16 saved_cram[3][256];                      /* palettes 1, 2 and 5 */
+static u16 saved_lut[2][16];                        /* X003's LUT rows 19, 20 (RAM) and CRAM 19, 20 */
+static u16 saved_c19[2];
+static u8 rec_copy[REC_BYTES];                      /* a record kept over the preview's recompute */
+/* the stats' places: ATK, DEF, AGL, MOV, LCK (their values' right ends and rows) */
+static const s16 stat_x[STATS] = {R_VALUE, R_VALUE, R_VALUE, L_VALUE, R_VALUE};
+static const s16 stat_y[STATS] = {ROW(0), ROW(1), ROW(2), ROW(2), ROW(3)};
 
 static struct {
     s16 n;                                          /* the force's members (ids in id order) */
@@ -169,7 +256,20 @@ static struct {
     u32 vblank;
     u32 tasks[2];                                   /* X003's two tasks as its set-up added them */
     s32 faces_ok;
+    /* step 3: the member window and the item cursor (below the prompt) */
+    u8 *mwin, *mcur;
+    u8 *icon[ICONS];                                /* the icons' elements */
+    s16 hicon[ICONS];                               /* their textures (-1 none) */
+    u32 vicon[ICONS];
+    s32 icons_ok;                                   /* the menus module's icon tables are there */
+    s16 who;                                        /* the member shown (index) */
+    s16 items, icol, irow;                          /* the item cursor out; its column (0 worn, 1-2 bag) and row */
+    s16 pv, phase, pulse;                           /* BP17: a preview; the new values shown; the cursor's pulse */
+    u8 pv_val[STATS];                               /* the stats with the item on */
+    s32 colours;                                    /* BP17's two colours set */
 } S;
+
+static void member_draw(s32 m);
 
 /* ---- the picture (step 1) -------------------------------------------------------------------------------------- */
 /* the picture shown: its colours to palette 5, its rows to bank B1 (512 bytes apart), NBG0 that bitmap (as the battle's
@@ -548,6 +648,7 @@ static void cursor_move(s32 dir)
         arrows();
     }
     cursor_place();
+    if (S.mwin) member_draw(page * CELLS + row * COLS + col);
 }
 
 /* ---- the prompt ------------------------------------------------------------------------------------------------ */
@@ -612,16 +713,349 @@ static s32 ready(void)
     return sel == 0;
 }
 
+/* ---- the member window (step 3) -------------------------------------------------------------------------------- */
+/* a number right-aligned to x (the font's own widths), in a colour */
+static void value(s32 v, s32 x, s32 y, s32 colour)
+{
+    char b[8], *p = b + 7;
+    *p = 0;
+    do {
+        *--p = '0' + v % 10;
+        v /= 10;
+    } while (v && p > b);
+    x003_colour(colour);
+    x003_string(p, S.mwin, x - width(p), y);
+}
+
+/* BP17's colours in X003's unused rows 19 and 20 (as x003_cells_init lays its rows out: pixel 1 the fill, 2 the
+ * outline at ratio 1, 3 and 4 the shadow), the LUT in RAM and VDP1 and CRAM 19, 20; all kept to be put back */
+static void colours_set(void)
+{
+    s32 k, i, c;
+    u16 *r;
+    for (k = 0; k < 2; k++) {
+        c = COL_UP + k;
+        r = (u16 *)LUT_ROW(c);
+        for (i = 0; i < 16; i++) saved_lut[k][i] = r[i];
+        saved_c19[k] = MEM16(0x25F00000 + 2 * c);
+        r[0] = 0;
+        r[1] = 0x2000 | c;
+        r[2] = 0x2400 | c;
+        r[3] = 0x2008;
+        r[4] = 0x2408;
+        for (i = 0; i < 16; i++) MEM16(LUT_VRAM(c) + 2 * i) = r[i];
+        MEM16(0x25F00000 + 2 * c) = k ? RGB_DOWN : RGB_UP;
+    }
+    S.colours = 1;
+}
+
+static void colours_put_back(void)
+{
+    s32 k, i;
+    if (!S.colours) return;
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < 16; i++) MEM16(LUT_ROW(COL_UP + k) + 2 * i) = saved_lut[k][i];
+        MEM16(0x25F00000 + 2 * (COL_UP + k)) = saved_c19[k];
+    }
+}
+
+/* the icons' tables of the menus module (X021 / X011's data words 3-5) are in it */
+static s32 menu_word(u32 w)
+{
+    return w - MENU_LO < 0x8000;
+}
+
+/* ITEM_CG.DAT read (above), when the menus module's tables are there */
+static void icons_load(void)
+{
+    if (!menu_word(MENU_SPELL_ICONS) || !menu_word(MENU_ITEM_ICONS) || !menu_word(MENU_DOTS) || x002_flag(0x120)) return;
+    file_idle(ICG_FILE);
+    s1st_load_file(ICG_FILE, ITEM_CG);
+    S.icons_ok = 1;
+}
+
+/* the member window: X003's window, its 10 icon elements (as X026's STATE_CMDS: 24 x 24, mode 0xA0, colour 0x2000) */
+static s32 members_open(void)
+{
+    s32 k;
+    u8 *e;
+    S.mwin = x003_window_open(M_X, M_Y, M_W, M_H, 0);
+    if (!S.mwin) return 0;
+    for (k = 0; k < ICONS; k++) {
+        S.hicon[k] = -1;
+        e = S.icon[k] = x003_elem_new();
+        if (!e) {
+            x003_window_close(S.mwin);
+            S.mwin = 0;
+            return 0;
+        }
+        MEM16(e + 8) = k < ICON_WORN ? SPELL_X(k & 1) : k < ICON_BAG ? WORN_X : BAG_X((k - ICON_BAG) & 1);
+        MEM16(e + 10) = ICON_Y(k < ICON_WORN ? k >> 1 : k < ICON_BAG ? k - ICON_WORN : (k - ICON_BAG) >> 1);
+        MEM32(e + 12) = 0xFFFF;
+        MEM16(e + 16) = 2;
+        MEM16(e + 44) = 0;
+        cell_pic(e, S.vblank, 0x108, 0xA0, 0x2000);
+        x003_elem_attach(S.mwin, e, 2);
+    }
+    return 1;
+}
+
+/* the member's icons: its four spells (record +0x24, the spells' icons), the worn items and the bag (the items' icons,
+ * the broken mark (data word 3's second 8 x 8) at row 16, column 16 on bit 14, as x026_broken_mark); none: nothing */
+static void icons_draw(u8 *r)
+{
+    s32 k, j, v, src;
+    u8 *d;
+    for (k = 0; k < ICONS; k++) {
+        if (S.hicon[k] >= 0) s1st_tex_free(S.hicon[k]);
+        S.hicon[k] = -1;
+        src = 0;
+        if (k < ICON_WORN) {
+            v = r[R_SPELLS + 2 * k];
+            if (v && S.icons_ok) src = SPELL_CG + ((const u32 *)MENU_SPELL_ICONS)[v];
+        } else {
+            v = MEMS16(r + (k < ICON_BAG ? R_WORN + 2 * (k - ICON_WORN) : R_BAG + 2 * (k - ICON_BAG)));
+            if ((v & 0x1FF) && S.icons_ok) src = ITEM_CG + ((const u32 *)MENU_ITEM_ICONS)[v & 0x1FF];
+        }
+        if (src) {
+            s1st_decompress(src, BUF);
+            if (k >= ICON_WORN && (v & 0x4000)) {
+                s1st_decompress(MENU_DOTS, BUF + 0x800);
+                for (d = (u8 *)(BUF + 0x190), j = 0; j < 64; j++)
+                    d[(j >> 3) * 24 + (j & 7)] = MEM8(BUF + 0x800 + 64 + j);
+            }
+            S.hicon[k] = s1st_handle_alloc();
+            S.vicon[k] = s1st_tex_set(S.hicon[k], 24, 24, 2, BUF, 64);
+            if (!S.vicon[k]) {
+                s1st_tex_free(S.hicon[k]);
+                S.hicon[k] = -1;
+            }
+        }
+        if (S.hicon[k] >= 0)
+            cell_pic(S.icon[k], S.vicon[k], 0x318, 0xA0, 0x2000);
+        else
+            cell_pic(S.icon[k], S.vblank, 0x108, 0xA0, 0x2000);
+    }
+}
+
+/* member m in the window (x026_info_draw's texts and colours in the mockup's places; max HP and MP dropped) */
+static void member_draw(s32 m)
+{
+    s32 id = S.id[m];
+    u8 *r = x002_record(id);
+    S.who = m;
+    S.pv = 0;
+    x003_window_clear(S.mwin);
+    x003_style_reset();
+    x003_colour(COL_NAME);
+    x003_msg_arg_set(id, 1);
+    x003_text_at(0x137, S.mwin, 4, 0);
+    x003_colour(COL_CLASS);
+    x003_text_at(0x19F + r[R_CLASS], S.mwin, 92, 0);
+    x003_colour(COL_NAME);
+    x003_string("Lv", S.mwin, 196, 0);
+    value(r[R_LEVEL], 232, 0, COL_NAME);
+    x003_colour(COL_GREY);
+    x003_string("HP", S.mwin, L_LABEL, ROW(0));
+    x003_string("MP", S.mwin, L_LABEL, ROW(1));
+    x003_text_at(0xA0, S.mwin, L_LABEL, ROW(2));
+    x003_text_at(0xA1, S.mwin, L_LABEL, ROW(3));
+    x003_text_at(0x81, S.mwin, R_LABEL, ROW(0));
+    x003_text_at(0x82, S.mwin, R_LABEL, ROW(1));
+    x003_text_at(0x9F, S.mwin, R_LABEL, ROW(2));
+    x003_text_at(0xA2, S.mwin, R_LABEL, ROW(3));
+    value(MEMS16(r + R_HP), L_VALUE, ROW(0), TEXT_WHITE);
+    value(r[R_MP], L_VALUE, ROW(1), TEXT_WHITE);
+    value(r[R_EXP], L_VALUE, ROW(3), TEXT_WHITE);
+    for (m = 0; m < STATS; m++) value(r[R_STATS + m], stat_x[m], stat_y[m], TEXT_WHITE);
+    x003_colour(TEXT_WHITE);
+    x003_text_at(0x4F, S.mwin, 136, HEAD_Y);
+    x003_text_at(0x58, S.mwin, 186, HEAD_Y);
+    x003_string("ITEM", S.mwin, 238, HEAD_Y);
+    icons_draw(r);
+}
+
+/* the prompt (above) in the member window's place: the window closed under it (X003's bodies are see-through), opened
+ * again for the member after No. 1 yes */
+static s32 prompt(void)
+{
+    s32 had = S.mwin != 0;
+    if (had) {
+        x003_window_close(S.mwin);
+        S.mwin = 0;
+    }
+    if (ready()) return 1;
+    if (had && members_open()) member_draw(S.who);
+    return 0;
+}
+
+/* ---- the item cursor (step 3) ---------------------------------------------------------------------------------- */
+/* the slot under the item cursor: 0 the weapon, 1 the accessory, 2-5 the bag */
+static s32 islot(void)
+{
+    return S.icol ? 2 + 2 * S.irow + S.icol - 1 : S.irow;
+}
+
+static s32 icon_of(s32 s)
+{
+    return s < 2 ? ICON_WORN + s : ICON_BAG + s - 2;
+}
+
+/* may bag slot s's item be put on (the game's rules: x008_equip_ask, X035's picker): equipment (X002 export 66), the
+ * member may wear it (export 42: type, the character list, sex, promotion), and the piece worn in its hand is neither
+ * cursed (row +3 bit 0) nor stuck (bit 3). Its hand, or -1 */
+static s32 wearable(s32 id, s32 s)
+{
+    u8 *r = x002_record(id);
+    s32 v = MEMS16(r + R_BAG + 2 * s) & 0x1FF, hand, w;
+    if (!v) return -1;
+    hand = x002_equip_slot(v);
+    if (hand < 0 || x002_can_equip(id, v)) return -1;
+    w = MEMS16(r + R_WORN + 2 * hand);
+    if (w && (x002_item(w)[3] & 9)) return -1;
+    return hand;
+}
+
+/* one stat's value printed anew (the old one's elements removed) */
+static void stat_print(s32 k, s32 v, s32 colour)
+{
+    x003_remove_rect(S.mwin, stat_x[k] - 30, stat_y[k], stat_x[k] + 4, stat_y[k] + 14);
+    value(v, stat_x[k], stat_y[k], colour);
+}
+
+/* BP17: the stats that differ shown as they would be (phase 1: light green higher, light yellow lower) or as they are
+ * (white) */
+static void stats_show(void)
+{
+    u8 *r = x002_record(S.id[S.who]);
+    s32 k, o;
+    for (k = 0; k < STATS; k++) {
+        o = r[R_STATS + k];
+        if (S.pv_val[k] == o) continue;
+        if (S.phase) stat_print(k, S.pv_val[k], S.pv_val[k] > o ? COL_UP : COL_DOWN);
+        else stat_print(k, o, TEXT_WHITE);
+    }
+}
+
+/* the preview ended: the stats as they are */
+static void preview_end(void)
+{
+    if (S.pv && S.phase) {
+        S.phase = 0;
+        stats_show();
+    }
+    S.pv = 0;
+}
+
+/* the preview for the slot under the cursor: a bag item that may be put on, the record recomputed with it worn (X002
+ * export 36, as X035's panel) and then copied back whole */
+static void preview(void)
+{
+    s32 id = S.id[S.who], s = islot() - 2, hand, k;
+    u8 *r = x002_record(id);
+    preview_end();
+    if (s < 0 || (hand = wearable(id, s)) < 0) return;
+    for (k = 0; k < REC_BYTES; k++) rec_copy[k] = r[k];
+    MEM16(r + R_WORN + 2 * hand) = MEM16(r + R_BAG + 2 * s);
+    x002_recompute(id);
+    for (k = 0; k < STATS; k++) S.pv_val[k] = r[R_STATS + k];
+    for (k = 0; k < REC_BYTES; k++) r[k] = rec_copy[k];
+    S.pv = 1;
+    S.phase = 1;
+    stats_show();
+}
+
+static void icur_place(void)
+{
+    s32 k = icon_of(islot());
+    x003_cursor_move(S.mcur, MEMS16(S.icon[k] + 8) - 14, MEMS16(S.icon[k] + 10) - 15, CURSOR_COLOUR);
+    S.pulse = MEMS16(S.mcur + 22);
+    preview();
+}
+
+/* the item cursor out (the menu button on the grid), on the bag's first slot */
+static void items_open(void)
+{
+    S.mcur = x003_cursor_new(S.mwin, 0, 28, 28, 0);
+    if (!S.mcur) {
+        s1st_sound(SE_REFUSE);
+        return;
+    }
+    s1st_sound(SE_PICK);
+    S.items = 1;
+    S.icol = 1;
+    S.irow = 0;
+    icur_place();
+}
+
+static void items_close(void)
+{
+    preview_end();
+    x003_cursor_free(S.mcur);
+    S.mcur = 0;
+    S.items = 0;
+}
+
+/* a frame of the item cursor: the directions over the worn items (column 0) and the bag (columns 1, 2), BP17's beat
+ * (the cursor's pulse counter, X003's +22, restarting at 10 after 0: a 22-frame cycle), confirm a swap, cancel back to
+ * the grid, Start the prompt. 1: the prompt's Yes */
+static s32 items_frame(void)
+{
+    u16 pad = PAD_PRESS;
+    s32 col = S.icol, row = S.irow, id = S.id[S.who], s, p;
+    if (pad & PAD_LEFT) col--;
+    else if (pad & PAD_RIGHT) col++;
+    else if (pad & PAD_UP) row--;
+    else if (pad & PAD_DOWN) row++;
+    if ((col != S.icol || row != S.irow) && (u32)col <= 2 && (u32)row <= 1) {
+        s1st_sound(SE_MOVE);
+        S.icol = col;
+        S.irow = row;
+        icur_place();
+    }
+    p = MEMS16(S.mcur + 22);
+    if (S.pv && p > S.pulse) {
+        S.phase ^= 1;
+        stats_show();
+    }
+    S.pulse = p;
+    pad = PAD_EDGE;
+    if (pad & PAD_START) {
+        items_close();
+        return prompt();
+    }
+    if (pad & MEM16(GS + 0x104)) {
+        s = islot() - 2;
+        if (s < 0 || wearable(id, s) < 0) {
+            s1st_sound(SE_REFUSE);
+            return 0;
+        }
+        p = MEMS16(x002_record(id) + R_BAG + 2 * s);
+        x002_equip(id, s);
+        s1st_sound(x002_item(p)[3] & 1 ? SE_CURSE : SE_PICK);
+        member_draw(S.who);
+        icur_place();
+    } else if (pad & MEM16(GS + 0x106)) {
+        s1st_sound(SE_REFUSE);
+        items_close();
+    }
+    return 0;
+}
+
 /* ---- the screen ------------------------------------------------------------------------------------------------ */
 /* the pad until the prompt's Yes: the cursor, a member chosen or taken out (the toggle: the confirm buttons that are
  * not the menu button, C by default; cancel takes out), a refusal for a locked member or one without HP, the prompt
- * for Start or a choice past the limit */
+ * for Start or a choice past the limit; the menu button (A by default) the item cursor (step 3) */
 static void screen(void)
 {
     u16 pad, toggle, cancel;
     s32 m;
     for (;;) {
         s1st_frame_wait(1);
+        if (S.items) {
+            if (items_frame()) return;
+            continue;
+        }
         pad = PAD_PRESS;
         if (pad & PAD_LEFT) cursor_move(0);
         else if (pad & PAD_RIGHT) cursor_move(1);
@@ -632,10 +1066,12 @@ static void screen(void)
         cancel = MEM16(GS + 0x106);
         m = S.page * CELLS + S.row * COLS + S.col;
         if (pad & PAD_START) {
-            if (ready()) return;
-        } else if ((pad & toggle) && !S.chosen[m]) {
+            if (prompt()) return;
+        } else if ((pad & MEM16(GS + 0x108)) && S.mwin)
+            items_open();
+        else if ((pad & toggle) && !S.chosen[m]) {
             if (S.picks >= S.limit) {
-                if (ready()) return;        /* past the limit: the prompt, no error sound (BP4) */
+                if (prompt()) return;       /* past the limit: the prompt, no error sound (BP4) */
             } else if (hp(S.id[m]) <= 0)
                 s1st_sound(SE_REFUSE);      /* not deployed by X012 */
             else {
@@ -663,6 +1099,7 @@ void bprep_main(u32 bank, s32 file)
     u8 *p = (u8 *)&S;
     for (i = 0; i < (s32)sizeof S; i++) p[i] = 0;              /* (the state is not loaded: it is whatever was there) */
     for (i = 0; i < CELLS; i++) S.hface[i] = -1;
+    for (i = 0; i < ICONS; i++) S.hicon[i] = -1;
     s1st_load_wait();
     /* the PD (bank 3; BP11 is step 5's): the picture alone until a button, as step 1. Else no table for the force or
      * nobody in it: no screen */
@@ -680,6 +1117,7 @@ void bprep_main(u32 bank, s32 file)
     }
     if (grid) {
         faces_load();
+        icons_load();
         for (i = 0; i < JOBS_N; i++) before[i] = JOB_FN(i);
         x003_init(0);
         for (n = 0, i = 0; i < JOBS_N && n < 2; i++) {          /* its tasks: the jobs it added */
@@ -687,6 +1125,10 @@ void bprep_main(u32 bank, s32 file)
             if (j == JOBS_N && JOB_FN(i)) S.tasks[n++] = JOB_FN(i);
         }
         up = grid_open();               /* (0: X003 out of windows or elements; never at a battle's load) */
+        if (up && members_open()) {     /* (step 3; without its window: the grid alone) */
+            colours_set();
+            member_draw(0);
+        }
     }
     s1st_fade_in(BPREP_FADE_MODE, BPREP_FADE_FRAMES);
     s1st_fade_wait();                   /* (a fade started before the last one ends starts from its target) */
@@ -697,11 +1139,15 @@ void bprep_main(u32 bank, s32 file)
         do s1st_frame_wait(1); while (!(PAD_EDGE & 0x0F00));   /* Start, A, C or B */
     s1st_fade_black(BPREP_FADE_MODE, BPREP_FADE_FRAMES);
     if (S.win) x003_window_close(S.win);                        /* its elements and cursors freed as the screen fades */
+    if (S.mwin) x003_window_close(S.mwin);
     s1st_fade_wait();
     s1st_frame_wait(1);
     for (i = 0; i < CELLS; i++)
         if (S.hface[i] >= 0) s1st_tex_free(S.hface[i]);
+    for (i = 0; i < ICONS; i++)
+        if (S.hicon[i] >= 0) s1st_tex_free(S.hicon[i]);
     if (S.vblank) s1st_tex_free(S.hblank);
+    colours_put_back();
     for (i = 0; i < n; i++) s1st_task_remove(S.tasks[i]);
     if (S.faces_ok)
         for (i = 0; i < 256; i++) {
