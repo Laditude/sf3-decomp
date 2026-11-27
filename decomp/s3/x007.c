@@ -3399,9 +3399,11 @@ top:
 wait:
     s1st_frame_wait(1);
     s1st_11560();
+#if OPT_TURN_ORDER_STRIP
 #if OPT_TURN_STRIP_ANIM
     if (ts.win)
         x039_ts_marks(&ts, ts.first);               /* the box pulsed and the arrows flashed (TURN_STRIP_ANIM) */
+#endif
 #endif
     if (*(s16 *)0x060214AC & *(s16 *)(GS + 0x10E)) {
 #if OPT_TURN_ORDER_STRIP
