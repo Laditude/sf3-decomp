@@ -1889,7 +1889,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             if (OPT(BATTLE_PREP) && BPREP_FILE && set != 1 && !x002_flag_stub(0x109) && !(*(u16 *)0x060214AC & 0x800)
                 && !(OPT(SPLIT_BATTLE) && x039_split_begin()) && x002_bprep_wanted(BANK_ACTIVE)) {
                 s1st_load_now(BPREP_FILE, BPREP_BASE, 0, BPREP_CODE_BYTES);
-                BPREP_ENTRY(BANK_ACTIVE, BPREP_FILE);
+                BPREP_ENTRY(BANK_PD_COMBAT ? 3 : BANK_ACTIVE, BPREP_FILE);      /* (the PD Standalone's active-bank byte reads 0: it is bank 3) */
             }
             if (set != 1) {
                 set = 1;
