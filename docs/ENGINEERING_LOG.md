@@ -1616,3 +1616,16 @@ Work/runs/agents/2026-11-27_bprep1.md.
   colours used; no dithering, no banding seen). Without the S1 disc the file has no picture and the screen is black (BP13).
 - **1ST's calls checked**: the overlay calls 1ST by its original addresses, which the relinked 1ST keeps only for functions
   another file names; bprep_build.py checks the five it calls against the image's 1ST map (all pinned).
+
+## 27 Nov 2026, transl1: the translation's engine values (DECISIONS "Builder", (a))
+
+- 19 sites in X003, X011, X017, X032 (S3's C and PD's X032) are `TRV(SITE_ID)` (`decomp/include/transl_values.h`, generated from
+  `data/translation/sites.json` by `tools/builder/transl_values.py header`). Saturn: `TRV(ID)` is `TRV_<ID>`, defaulting to the
+  original's value, so `fitcheck --ident` stays identical (35 modules equal the baseline). PLATFORM_PC: `sf3_trv[]` plus `TRV_DEFAULTS`.
+- The builder (`recipes.with_translation_values`, wrapped round every recipe's run) reads the sites from the player's translated
+  module files, writes `transl_values_gen.h` into `build_work/<name>_trv` and gives the job `CPATH` (new `Job.env`): every compile of
+  every tool sees it (`__has_include` in the default header) with no change to the many compile paths, the S3 recipe that builds
+  from the repo included. The build cache keys follow because they hash the preprocessed text; the banks keys add the header text.
+- x017_page_part's re-ordered tab code is three values (`x += ADV + w; text_at(x + XOFS, Y)`: 12/-2/0, translated 13/-3/-11).
+- Under OPT_SAVE_UNIFIED S3's X032 keeps its own `FM_LV_X` 109, so X032_FM_LV_X only reaches S3 with the switch off and PD's X032.
+
