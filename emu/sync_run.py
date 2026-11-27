@@ -217,6 +217,9 @@ def main():
     ap.add_argument('--split-aids', action='store_true', help='SYNTHETIC: the waterfall\'s battles moved to their cut points '
                     '(the docstring\'s Phase 3); no forced win in them before their cut')
     ap.add_argument('--aid-after', type=int, default=1500, help='--split-aids: frames into the battle before the first aid')
+    ap.add_argument('--quick-win', action='append', default=[], metavar='BANK:ROW:N', help='SYNTHETIC: in that bank\'s battle '
+                    'row, once N switches are done, the forced wins from 600 frames into the battle (the AI-led force loses '
+                    'S1 B15\'s third part, resumed at the HP of its bridge cut: 1:20:27)')
     ap.add_argument('--msg-log', action='store_true', help='log every change of the message counter (0x06023B04) with '
                     'X022\'s skip flag: which lines were shown and which run unseen')
     ap.add_argument('--msg-shot', action='append', default=[], metavar='HEX', help='--msg-log: a screenshot when the counter '
@@ -241,6 +244,7 @@ def main():
     retry = (table.get('retry') or [None])[0]                # (27 Nov 2026) the waterfall's retry switch (out of the chain)
     force_win = {tuple(int(x) for x in v.split(':')) for v in a.force_win}
     force_loss = {tuple(int(x) for x in v.split(':')): 1 for v in a.force_loss}
+    quick_win = {tuple(int(x) for x in v.split(':')[:2]): int(v.split(':')[2]) for v in a.quick_win}
     shared = shared_mask(table['shared_flags'])
     camp = campaign_addr(a.layer_map)
     lmap = open(os.path.join(os.path.dirname(a.layer_map), 'layer.map'), encoding='utf-8').read()
@@ -752,7 +756,8 @@ def main():
                 setf(ad[0]); say(f'  frame {f}: flag {ad[0]:#x} set (--split-aids, SYNTHETIC: before {ad[1]})')
         if ad and ad[0] is not None:
             pass                                         # (before its cut: no forced win)
-        elif in_battle and f - b_start > a.ai and f % (300 if not forced_win else 3000) == 0:
+        elif in_battle and f - b_start > (600 if quick_win.get((snap.bank, scene()[0])) == done else a.ai) \
+                and f % (300 if not forced_win else 3000) == 0:
             en_ = enemies()
             ex_ = battle_exit.get((snap.bank, scene()[0]))
             if en_ and ex_:                                  # --battle-exit (SYNTHETIC): the victory's scene and entry
