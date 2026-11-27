@@ -14,3 +14,4 @@ __pycache__/
 *.pyc
 *.o
 *.elf
+decomp/include/transl_values_gen.h

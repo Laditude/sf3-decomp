@@ -35,6 +35,7 @@
  * caught; lockstep (monkey) from the hub: X032's variables, the list and the force identical or apart from speed.
  * Without the flag the same C builds for the PD Standalone. */
 #include "sf3.h"
+#include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "pd.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "save_unified.h" /* OPT_SAVE_UNIFIED: the unified Definitive save */
@@ -2475,17 +2476,17 @@ ORIG(0x0608B9D0) void x032_fm_detail(u8 **list, u32 w)
     } else {
         v = *(u16 *)(r + 74);
         if (v == 0xF310 || v == 0xF321 || v == 0xF331) {
-            x003_string(S_LV, w, 72, -2);
+            x003_string(S_LV, w, TRV(X032_FM_LV_X), -2);
             x003_text_at(r[70] + 0x19F, w, 12, -2);
-            x003_number(r[71], 2, w, 88, -2);
+            x003_number(r[71], 2, w, TRV(X032_FM_LV_X) + 16, -2);
             if (r[34])
                 x003_string(S_COMPLETE, w, 0x80, 13);
             x003_text_at(0x2D, w, 0x8A, -2);
             x003_string(v == 0xF310 ? S_DIGIT1 : v == 0xF321 ? S_DIGIT2 : S_DIGIT3, w, 0xBA, -2);
         } else if (v == 0xF332) {
-            x003_string(S_LV, w, 72, -2);
+            x003_string(S_LV, w, TRV(X032_FM_LV_X), -2);
             x003_text_at(r[70] + 0x19F, w, 12, -2);
-            x003_number(r[71], 2, w, 88, -2);
+            x003_number(r[71], 2, w, TRV(X032_FM_LV_X) + 16, -2);
             x003_text_at(*(s16 *)(r + 72) + SCENE_NAME_MSG, w,
                          0xC4 - (s16)x003_msg_width(*(s16 *)(r + 72) + SCENE_NAME_MSG), 13);
             x003_string(S_PREMIUM, w, 0x8A, -2);

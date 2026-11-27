@@ -5,6 +5,7 @@
  * slots (0x06088000 + 12 k; slot 7 a data word, 0x0608E4FC), the file-name template "SFORCE3X" after them. 110
  * functions; SHC's block copy (0x0608DC3C) stays as it is. BSS from 0x0609075C (the save buffer, *0x06097C54). */
 #include "sf3.h"
+#include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "save_unified.h" /* OPT_SAVE_UNIFIED: the unified Definitive save */
 #include "save_global.h"  /* OPT_SAVE_UNIFIED: SF3GLOBAL (stage i) */
@@ -2487,7 +2488,7 @@ ORIG(0x0608B85C) s32 x032_fm_rows(u8 **list, u32 w)
 #define FM_LV_X             109
 #define FM_SCN_X            147
 #else
-#define FM_LV_X             72
+#define FM_LV_X             TRV(X032_FM_LV_X)
 #define FM_SCN_X            0x8A
 #endif
 
@@ -2507,7 +2508,7 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
         x003_string((u32)r, w, 12, 110);
     } else {
         v = *(u16 *)(r + 74);
-        if (v == 0xF310) {                        /* the translation: "Lv" at 88, the level at 104 */
+        if (v == 0xF310) {                        /* the translation: "Lv" at 88, the level at 104 (TRV) */
             x003_string(0x0608B920, w, FM_LV_X, -2);
             x003_text_at(r[70] + 0x19F, w, 12, -2);
             x003_number(r[71], 2, w, FM_LV_X + 16, -2);

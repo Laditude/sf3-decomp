@@ -14,6 +14,7 @@
  * the level picked, +0xE4 each icon's blink phase, +0xF4 the command icons' messages, +0x104 the unit, +0x108 the
  * description window's y. */
 #include "sf3.h"
+#include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 
 /* X002 (0x0602A000) */
@@ -1106,7 +1107,7 @@ ORIG(0x0606A29C) void x011_readout(s32 side)
     x = (s16)(cw + w + 12);
     if (S[0x103] == 0) {
         x003_string(0x0606A290, *(u32 *)S, x + 6, 0);
-        x003_number((s8)S[0x100], 2, *(u32 *)S, (s8)S[0x100] > 9 ? x + 10 : x, 0);   /* 3 digits in the translation */
+        x003_number((s8)S[0x100], TRV(X011_LEVEL_DIGITS), *(u32 *)S, (s8)S[0x100] > 9 ? x + 10 : x, 0);   /* 3 digits in the translation */
     }
     S = SIDE(sd);
     x003_string2(0x0606A294, *(u32 *)S, *(s16 *)(S + 0xE4) - 37, 16);
