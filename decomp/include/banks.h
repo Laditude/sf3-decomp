@@ -85,7 +85,8 @@
 #define BANK_ITEM_DESC_MSG  (OPT_SCENARIO_BANKS || OPT_WEAPON_RANK ? 0x6200 : 0x3A6)   /* (with OPT_WEAPON_RANK the mark
                                                        without the banks too: x003_open adds a weapon's ranks) */
 #define BANK_ITEM_MARK      0x6000                  /* msg >= this: an item's text mark */
-#define BANK_ITEM_TEXT_AT   (0x0603ACA4 - 0x620)    /* before X003's data island 0x0603ACA4 (its relinked region) */
+#define BANK_ITEM_TEXT_AT   (0x0603ACA4 - 0x6A0)    /* before X003's data island 0x0603ACA4 (its relinked region); 27 Nov 2026
+                                                     * 0x620 -> 0x6A0: the US S1 disc's texts of ids 300-317 take 1,600 bytes */
 #define BANK_ITEM_TEXT_N    (2 * BANK_ITEM_ROWS_N + 1)
 /* a mark's text: S3's message (msg changed, 0 returned) or the address of the id's codes */
 #define BANK_ITEM_OPEN(msg)                                                                                        \

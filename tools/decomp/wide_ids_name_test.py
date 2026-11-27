@@ -31,7 +31,7 @@ from common import disc
 BASE = 0x06036800
 BANKAT, REC, STACK, BUF = 0x06110000, 0x06201000, 0x060FFFF0, 0x06202000
 A_MSG_TO, A_EXPAND, A_OPEN, A_CODE = 0x06039C94, 0x060398B4, 0x060392F0, 0x060392CC
-TEXT_BUF, ITEM_AT = 0x0603C660, 0x0603ACA4 - 0x620
+TEXT_BUF, ITEM_AT = 0x0603C660, 0x0603ACA4 - 0x6A0
 BLOCK = int(__import__('re').search(r'define MON_NAME_ADDR\s+(0x[0-9A-Fa-f]+)',
             open(os.path.join(ROOT, 'decomp', 'include', 'registry_monsters.h')).read()).group(1), 16)
 PROBE = r'''
