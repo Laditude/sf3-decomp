@@ -436,6 +436,16 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   essential - are there any other methods we can consider? I saw another widescreen project that pushed to 352x256 and has
   legible text, is it just a matter of reconsidering proportions?" So: the narrowed-font options are rejected; a 352-wide
   mode is being studied (Work/runs/agents/2026-11-26_wide352.md); C phase 2 waits.
+- **27 Nov 2026, in chat: the Blacksmith mod (finalised spec).** "I think I've finalised the basic blacksmith mod, which
+  would simply be a mod in and of iteself rather than part of a package at this point." The spec, verbatim, is in
+  Work/incoming/blacksmith_2026-11-27/blacksmith_mod.tsv: menu choices Craft (Give icon, standard), Reforge (Take icon, a
+  crafted weapon as the material; cost = the standard crafting price for the character's equipped weapon type + 1/4 of the
+  material's purchase price), Request (Special Deal icon, every craftable item the character can equip for sale at the
+  weapon's purchase price + 1/2 the material's purchase price, no material used), Temper (Repair icon, an upgraded version
+  for 1/2 the weapon's purchase price, a sparkle on the icon, with increased stats, resistance, a new special, a spell on
+  use/equip or another trait); behind the counter, Gamble (at a Haggle's rate from the front, 100 % from behind: a random
+  mithril item of that mithril's pool for 9,500, with the blacksmith's line quoted in the spec). A mod, so built after the
+  foundations (23-24 Nov rule); questions on the sheet now.
 - **27 Nov 2026, round 44** (verbatim in `answers_44.md`):
   - Royal Guard / White Lord pictures and the PD's name: "1 - yes / 2 - yes" (the pictures show the units meant; the PD
     Standalone also calls 0x69 "White Lord").
