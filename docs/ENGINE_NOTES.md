@@ -3187,6 +3187,11 @@ share) are in `decomp/s3/x026.c`: the 54 the disassembler finds and 11 it doesn'
   of P01, P02, P05, P10 show it: X022's actor calls, export 28 a missing actor's dummy object, export 49 the camera
   following it), and a line by +0x102 and the random draw (message 0xA93 + 3 (force - 1) + n, P03 0x0605E7DA). The hub's
   set-up (0x0605E45C) takes +0x100's map object away (X022 export 28, X005's free, X007 export 5's slot cleared).
+  (verified, 27 Nov 2026, reserves-3, Beetle on the 22 Nov PD Standalone, SYNTHETIC: +0x100 = 19 Fynnding through a lost
+  battle) the hub entered again with +0x100 not the hero stops on 1ST's "CD READ ERROR! PLEASE CHECK CD AND PICKUP LENS."
+  (the field places the leader's map object before the scene's own set-up; its sprite is not on the PD's disc); with
+  +0x100 put back to 0 as the battle asks for the hub, the hub comes up. So the PD's leader can be another character only
+  during a battle.
 - (code, 27 Nov 2026, reserves-3) **Three-force battles' deployment** (x012_battle_deploy, x012_deploy_members): each
   table g (1-3; x012_table: a battle above 109 has only game state +0x102's) takes the characters of force g that are not
   in the reserve, in id order, members at 0 HP skipped (not using a slot), the leftovers to the reserve (X002 export 25).
