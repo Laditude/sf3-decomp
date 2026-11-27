@@ -918,7 +918,8 @@ def queue(a):
     for k in pick:
         slots, after, _ = STEPS[k]
         after = [x for x in after if x in pick]
-        cmd = [PY, '-I', jobq, 'add', 'nt-' + k, '--slots', str(slots)]
+        # priority -1 (27 Nov 2026): proofs and merge gates queued at the default 0 start before the regression run's jobs
+        cmd = [PY, '-I', jobq, 'add', 'nt-' + k, '--slots', str(slots), '--priority', '-1']
         if after: cmd += ['--after', ','.join('nt-' + x for x in after)] + ([] if k == 'all_report' else ['--if-ok'])
         elif [x for x in SERIAL.get(k, []) if x in pick]:
             cmd += ['--after', ','.join('nt-' + x for x in SERIAL[k] if x in pick)]
