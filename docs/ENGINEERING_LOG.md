@@ -1518,3 +1518,43 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   and the modules written once, each case from a copy; functions called one after another, a frame of x003_task a call).
   emu/options2a_play.py drives the camera rows in Beetle on the image (config_page_play's helpers).
 
+## 27 Nov 2026, bprep1: the battle preparation screen, step 1 (the hook, the overlay's skeleton, the views)
+
+The study (Work/runs/agents/2026-11-26_battleprep_study.md) and the user's answers BP1-BP22 (round 42); report
+Work/runs/agents/2026-11-27_bprep1.md.
+- **Where and when it runs.** X002 `x002_main` calls it in the battle branch, after the battle id is written and before the
+  battle set is queued, only when the set before was not the battle set (`set != 1`), for a fresh battle (flag 0x109 clear),
+  unless Start is held (BP6) and only when the build names the file (`BPREP_FILE`, 0 by default, so the switch alone
+  compiles to nothing: the PD Standalone's X002 with the switch is the same code as without). After a field scene the
+  overlay slot 0x06078000 and X013's 0x06080000-0x06087FFF (and X017's place after it) are dead and the battle set is read
+  over them next: the overlay and its picture buffer take them, no memory of the battle's is touched and nothing needs a
+  watch. Battle-to-battle chains (BP7) need the set read again afterwards (+0.8 s): step 5. The hook is 60 bytes of
+  x002_main (0x580 -> 0x5BC with a file id).
+- **The picture's layer is the battle's own backdrop's.** NBG0 as a 512 x 256 bitmap of 256 colours in VDP2 bank B1 with
+  palette 5 (CRAM 0x25F00A00) is exactly what X014 `x014_backdrop_layer` sets up and `x014_backdrop_load` fills (the whole of
+  B1, 0x20000 bytes, and palette 0x500-0x5FF) at every battle's start (X007 `x007_battle` through the overlay's exports 62-64,
+  fresh or resumed). So B1 needs no saving: the battle writes all of it before it is shown. In the field B1 holds RBG0's
+  pattern names (the HQ: RAMCTL 0x1383, RDBSB1 2), dead at the blackout. The picture is 320 x 240 (the view's 224 rows with 8
+  black above and below) copied row by row 512 bytes apart.
+- **Everything else is put back.** SGL keeps every VDP2 register in its copy at 0x060FFCC0 (0x120 bytes), which the V-blank-in
+  interrupt DMAs to VDP2: the overlay saves the copy, changes it (RAMCTL's RDBSB1, CYCB1, BGON, CHCTLA, BMPNA, MPOFN, NBG0's
+  scroll and zoom, SCRCTL, WCTLA, LNCLEN, SFPRMD, CCCTL, CRAOFA, PRINA) and writes it back as it leaves, with the palette's
+  512 bytes of CRAM and SGL's random seed (0x060FFF3C). The seed: every game frame draws a random number (sgl_frame_synch), so
+  without it the battle's rolls would follow how long the player stayed on the screen; kept, the battle rolls as it would
+  have without the screen (a choice for the user's review: the report's questions).
+- **The fades.** 16 frames in and out (the main loop's are 30), on the layers X002's own fades use (115). The pad is read
+  only after the fade in ends: `s1st_fade_start` starts a fade from the last target, so a fade out begun during the fade in
+  would jump to full brightness first.
+- **One file per scenario directory**, `_BPREP.BIN`: the overlay (linked at 0x06078000, its entry first, its state from
+  0x06079000, after the part X002 reads), its table at +0xF00 (a picture per bank, BP12's per-battle choice to come in the
+  same table) and the pictures from +0x1000, each on a sector. X002 reads the first 4 KB (BPREP_CODE_BYTES; later steps raise
+  it), the overlay one picture (77,312 bytes). The S1 and S2 Standalones and the all-in-one put it at file 1206 in every
+  directory (banks_build.py BPREP_ID: after the films' at most four, FILM_ID + 4), each directory with its own scenario's
+  picture (the all-in-one's root S3's, built in `image`); the S3 Standalone adds it after the disc's files
+  (recipes.added_file_ids: `_BPREP.BIN` sorts before `_SPBK.BIN`, so the specials block's id is now counted with it).
+- **The views are made at build time from the player's S1 disc** (tools/decomp/bprep_build.py: TOMEGA.SPR's view 1 for S1, 3
+  for S2, 0 for S3), widened as the mockup's third panel (each row's x through sin(1.2 t) / sin(1.2), nearest pixel, the
+  mockup's own method) and reduced to 256 colours by a median cut in plain Python (the packaged builder has no Pillow; 249-255
+  colours used; no dithering, no banding seen). Without the S1 disc the file has no picture and the screen is black (BP13).
+- **1ST's calls checked**: the overlay calls 1ST by its original addresses, which the relinked 1ST keeps only for functions
+  another file names; bprep_build.py checks the five it calls against the image's 1ST map (all pinned).
