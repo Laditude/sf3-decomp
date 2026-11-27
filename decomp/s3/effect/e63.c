@@ -293,7 +293,8 @@ ORIG(0x0604B834) void e63_main_task(void)
 ORIG(0x0604BAB0) s32 e63_end(void)
 {
     u8 *m;
-    while (E63_SHATTER)
+    PC_WAIT_DECL(pcw)
+    while (PC_WAIT_WHILE(pcw, "e63_end", E63_SHATTER))
         s1st_frame_wait(1);
     m = EF_SIDE1;
     if (E63_FAR_SHOWN(m) && F16(EF_FAR, 0x19E) > 0) {

@@ -677,7 +677,8 @@ ORIG(0x0604CFCC) s32 e58_end(void)
     x014_model_scale((*ps0), 0x10000, 0xE666, 0x10000);
     s1st_task_remove((u32)e58_main_task);
     ef_keep_restore();
-    while (!(m = (*ps0)) || !F8(m, 0x105))
+    PC_WAIT_DECL(pcw)
+    while (PC_WAIT_WHILE(pcw, "e58_end", !(m = (*ps0)) || !F8(m, 0x105)))
         s1st_frame_wait(1);
     ef_end_fade();
     return 0;

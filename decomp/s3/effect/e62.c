@@ -553,10 +553,12 @@ ORIG(0x0604C07C) void e62_main_task(void)
 ORIG(0x0604C848) s32 e62_end(void)
 {
     s32 cell = s1st_text_cell(10, 12);
+    PC_WAIT_DECL(pcw)
     for (;;) {
         sgl_hex_to_cells(E62_DONE, cell);
         if (E62_DONE == 1)
             break;
+        PC_WAIT_BREAK(pcw, "e62_end")
         cell = e62_frame_wait(1);
     }
     ef_end_fade2();

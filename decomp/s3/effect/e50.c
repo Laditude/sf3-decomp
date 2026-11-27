@@ -502,7 +502,8 @@ ORIG(0x0604B41C) void e50_main_task(void)
 /* the end (stub 2): once the task says done, ef_end_fade2 and the task removed; 0 */
 ORIG(0x0604C4EC) s32 e50_end(void)
 {
-    while (!E50V->done)
+    PC_WAIT_DECL(pcw)
+    while (PC_WAIT_WHILE(pcw, "e50_end", !E50V->done))
         s1st_frame_wait(1);
     ef_end_fade2();
     s1st_task_remove((u32)ef_main_task);
