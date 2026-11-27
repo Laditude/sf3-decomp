@@ -452,6 +452,10 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   use/equip or another trait); behind the counter, Gamble (at a Haggle's rate from the front, 100 % from behind: a random
   mithril item of that mithril's pool for 9,500, with the blacksmith's line quoted in the spec). A mod, so built after the
   foundations (23-24 Nov rule); questions on the sheet now.
+- **27 Nov 2026, round 46** (verbatim in `answers_46.md`): BPS1 "I mean 16 frames, the option A as it was then" (the
+  battle preparation screen's fades stay 16 frames each way). Blacksmith BS8: "1. if it's a crafting table per block,
+  I'll define what's given. 2 - yes" (Gamble: one table, a row per scenario, blacksmith and chapter block; the user fills
+  what each block gives).
 - **27 Nov 2026, round 45** (24 answers verbatim, each with its row's assumption and options, in `answers_45.md`). Short form:
   - Blacksmith mod BS1-BS10 (a mod: built after the foundations): BS1 Gamble "round the back" is fine; "Premium disc has
     no exploration or town. It shouldn't get anything like that". BS2 reforge: "Equipped yes, cursed yes, broken no (must
