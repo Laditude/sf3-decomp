@@ -14,6 +14,7 @@
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a speaker without a face (x002_portrait) */
 #include "reserve_limits.h"    /* OPT_RESERVES_ALWAYS: the deployment limits (x002_force_fit_export) */
 #include "battle_prep.h"       /* OPT_BATTLE_PREP: the battle preparation screen's overlay (x002_main) */
+#include "split.h"              /* OPT_SPLIT_BATTLE: no waiting battle in a new game (x002_new_game) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -732,6 +733,11 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
     s1st_clear_words(0x06033BE0, 0xA50);
     s1st_clear_words(0x060304E0, 0x6EA);
     x002_rare_init();
+    if (OPT(SPLIT_BATTLE)) {                        /* (the Synchronology's split battles) no battle waits in a new game */
+        SPLIT_REC[0] = 0;
+        SPLIT_TMP[0] = 0;
+        SPLIT_ARM = 0;
+    }
     r = CALLF(0x06078000, s32, (void))();
     *(s16 *)(GS + 16) = BANK_NEW_GAME_SCENE;        /* (banks.h: 0x2B, the PD Standalone's 14) */
     /* (23 Nov 2026, the all-in-one Definitive: OPT_CAMPAIGN_SELECT with the layer) Scenario 1 or 2 chosen on the
