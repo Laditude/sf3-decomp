@@ -17,8 +17,9 @@ which loads in its own bank). The battle's load is watched each frame:
     _BPREP.BIN (its table's picture for the bank), and Start pressed (3 frames): "left at once";
   - left: SGL's register copy equal to the copy the overlay saved as it began (its saved_regs, by DIR's bprep.map), the
     palette's CRAM equal to saved_cram, the seed equal to saved_seed: everything put back;
-  - set_in: X015's first bytes (0x0609D800) changed: the battle set, queued after the screen, is in; B is tapped from here
-    every 20 frames (the battle's opening lines) in every run alike;
+  - set_in: X015's first bytes (0x0609D800) changed: the battle set, queued after the screen, is in.
+  Input: B every 60 frames from the load until the overlay is read or the battle set is in (the file menu's last box), none
+  while the screen is up, B every 20 frames from the set or the screen's end (the battle's opening lines), in every run alike;
   - deploy: the characters' +0x99 set (x012_battle_deploy): the deployed list and the logic memory.
 --hold-start: Start held from the load to the deployment (BP6: the screen skipped; the overlay's table never read).
 --fresh-battle: SYNTHETIC, a save made during a battle (flag 0x109 set: it would resume, no deployment, no screen) started
@@ -44,20 +45,31 @@ VREGS, SEED = 0x060FFCC0, 0x060FFF3C
 CRAM_PAL, VRAM_B1 = 0xA00, 0x60000                         # palette 5 in CRAM, bank B1 in VDP2 VRAM (byte offsets)
 LOGIC = [(0x06033BE0, 60 * 0xB0), (0x060312A0, 60 * 0xB0), (0x06030C50, 0x350), (0x06030FA0, 0x200)]
 MASK = [(0x06030C50 + 4, 4)]                               # the play time (V-blanks)
+# compare only: game state +0x1A, the battle map's file id on the image (x002_main writes it from the scene row at every
+# scene's start): an image with the screen's file at id 1206 numbers the S1 / S2 port's files after it one higher (as the
+# specials block, the monster bank and the films do), so the same map has another id
+# and flag 0x246 (bit 0x40 of 0x06030FE8), which x012_block_hostiles (X012 export 74) sets while it works and clears as
+# it returns: whether a frame's end falls inside it is the code's timing (the images' X002 lies differently)
+MASK_IMAGE = [(0x06030C50 + 0x1A, 2), (0x06030FA0 + (0x246 >> 3), 1, 1 << (0x246 & 7))]
 SEED_HELD = 0x12345678
 BANK_OF_WORD = {1: 1, 2: 2, 3: 0}
 
 
-def logic(h):
-    mem = bytearray(b''.join(h.read(a, n) for a, n in LOGIC))
-    for a, n in MASK:
+def masked(mem, mask):
+    mem = bytearray(mem)
+    for a, n, *bits in mask:
         p = 0
         for la, ln in LOGIC:
             if la <= a < la + ln:
-                mem[p + a - la:p + a - la + n] = bytes(n)
+                if bits: mem[p + a - la] &= ~bits[0] & 0xFF
+                else: mem[p + a - la:p + a - la + n] = bytes(n)
                 break
             p += ln
     return bytes(mem)
+
+
+def logic(h):
+    return masked(b''.join(h.read(a, n) for a, n in LOGIC), MASK)
 
 
 def vdp2(state):
@@ -135,7 +147,10 @@ def run(a):
     x15 = h.read(X015, 32)
     for k in range(a.frames):
         f += 1
-        tap = 'set_in' in marks and f % 20 in range(10, 13)
+        # B every 60 frames until the overlay is read or the battle set is in (the file menu's last box after the load,
+        # as the boot taps it), none while the screen is up, then every 20 (the battle's opening lines)
+        tap = (f % 60 in range(30, 33) and 'code' not in marks and 'set_in' not in marks) \
+            or (f % 20 in range(10, 13) and ('set_in' in marks or 'left' in marks))
         b = (('START',) if a.hold_start or (pressed is not None and f < pressed + 3) else ()) + (('B',) if tap else ())
         h.buttons = {PAD[x] for x in b}; h.run(1)
         if 'set_in' not in marks and h.read(X015, 32) != x15:
@@ -148,7 +163,9 @@ def run(a):
             marks['shown'] = f; R.say(f'frame {f}: NBG0 alone on (BGON {bgon:#06x}): the picture set up')
         if 'shown' in marks and 'up' not in marks and struct.unpack_from('>H', regs, 0x114)[0] == 0:
             marks['up'] = f
-            R.say(f'frame {f}: the fade in over: the screen up')
+            R.say(f'frame {f}: the fade in over in SGL\'s copy: the screen up (the state 2 frames later: VDP2 takes the copy at a '
+                  f'due V-blank, every other one in a 30-frame stage)')
+            h.buttons = set(); h.run(2); f += 2
             st = h.state_bytes()
             open(os.path.join(a.out, 'screen.state'), 'wb').write(st)
             R.shot('screen')
@@ -177,7 +194,9 @@ def run(a):
             deployed = f
             break
     if deployed is None:
-        R.check(False, 'no deployment seen'); return done(R, a, marks)
+        R.check(False, 'no deployment seen'); R.shot('no_deployment')
+        open(os.path.join(a.out, 'end.state'), 'wb').write(h.state_bytes())
+        return done(R, a, marks)
     marks['deploy'] = deployed
     bid = h.r16(R.gs() + 0x18)
     R.say(f'frame {deployed} (+{deployed - t0}): battle {bid:#04x} deployed: {R.names(on)}')
@@ -247,6 +266,8 @@ def done(R, a, marks):
 
 
 def compare(a):
+    """the two runs' deployments and distinct logic states, each state as kept (logic_NNN.bin, the first 400) with
+    MASK_IMAGE's bytes left out (the map's file id: the images number the port's files differently)"""
     ja, jb = (json.load(open(os.path.join(d, 'logic.json'))) for d in (a.a, a.b))
     ma, mb = (json.load(open(os.path.join(d, 'marks.json'))) for d in (a.a, a.b))
     out, bad = [], 0
@@ -254,27 +275,60 @@ def compare(a):
     out.append(f'B {a.b}: battle {jb["battle"]:#x}, deployed {jb["deployed"]}, {len(jb["states"])} states; marks {mb}')
     if ja['deployed'] != jb['deployed'] or ja['battle'] != jb['battle']: out.append('FAIL the deployments differ'); bad += 1
     else: out.append('PASS the same battle and the same members deployed')
-    if ja['deploy_logic'] != jb['deploy_logic']:
-        la, lb = (open(os.path.join(d, 'deploy_logic.bin'), 'rb').read() for d in (a.a, a.b))
-        diff = [i for i in range(len(la)) if la[i] != lb[i]]
-        out.append(f'FAIL the logic memory at the deployment differs: {len(diff)} bytes, first at {where(diff[0])}: '
-                   + ', '.join(where(i) for i in diff[:12])); bad += 1
-    else: out.append('PASS the logic memory at the deployment is the same (records, game state but the play time, flags)')
-    sa, sb = [s[1] for s in ja['states']], [s[1] for s in jb['states']]
-    n = min(len(sa), len(sb))
-    k = next((i for i in range(n) if sa[i] != sb[i]), None)
-    if k is None:
-        out.append(f'PASS the distinct logic states from the deployment agree: {n} in both' +
-                   (f' (then {abs(len(sa) - len(sb))} more in {"A" if len(sa) > len(sb) else "B"}, cut off later)' if len(sa) != len(sb) else '')
-                   + f'; the last at frame {ja["states"][n - 1][0]} / {jb["states"][n - 1][0]} after the deployment')
-        lag = [ja['states'][i][0] - jb['states'][i][0] for i in range(n)]
-        out.append(f'  frame offsets B - A over the states: min {-max(lag)}, max {-min(lag)}')
+    la, lb = (open(os.path.join(d, 'deploy_logic.bin'), 'rb').read() for d in (a.a, a.b))
+    raw = [where(i) for i in range(len(la)) if la[i] != lb[i]]
+    la, lb = masked(la, MASK_IMAGE), masked(lb, MASK_IMAGE)
+    diff = [i for i in range(len(la)) if la[i] != lb[i]]
+    if diff:
+        out.append(f'FAIL the logic memory at the deployment differs: {len(diff)} bytes: ' + ', '.join(where(i) for i in diff[:12])); bad += 1
     else:
-        out.append(f'FAIL the logic states part at state {k} (frames {ja["states"][k][0]} / {jb["states"][k][0]} after the deployment)')
-        if k < 400:
-            la, lb = (open(os.path.join(d, 'logic_%03d.bin' % k), 'rb').read() for d in (a.a, a.b))
-            diff = [i for i in range(len(la)) if la[i] != lb[i]]
-            out.append('  differing bytes: ' + ', '.join(where(i) for i in diff[:16]))
+        out.append('PASS the logic memory at the deployment is the same (records, game state but the play time, flags)'
+                   + (f'; the map\'s file id (game state +0x1A) apart: {", ".join(raw)} (the image\'s numbering)' if raw else ''))
+
+    def seq(d, j):
+        """[(frame, hash, bytes)] with MASK_IMAGE applied, consecutive equal states merged"""
+        s = []
+        for k, (f, h) in enumerate(j['states']):
+            p = os.path.join(d, 'logic_%03d.bin' % k)
+            m = masked(open(p, 'rb').read(), MASK_IMAGE) if os.path.isfile(p) else None
+            hh = hashlib.sha1(m).hexdigest() if m is not None else h
+            if not s or s[-1][1] != hh: s.append((f, hh, m))
+        return s
+    sa, sb = seq(a.a, ja), seq(a.b, jb)
+    # lockstep.py's rule for timing: the runs pass the same states in the same order; a state only one run shows at a
+    # frame's end, for at most LAG frames between two states both show (a write the other run made within one frame), is
+    # timing. Anything else (a state the other never passes that lasts, the order changed) is a difference
+    LAG = 2
+    ha, hb = {x[1] for x in sa}, {x[1] for x in sb}
+    i = j = 0
+    extra, part, lag = [], None, []
+    while i < len(sa) and j < len(sb):
+        if sa[i][1] == sb[j][1]: lag.append(sb[j][0] - sa[i][0]); i += 1; j += 1; continue
+        if sa[i][1] not in hb:
+            dur = (sa[i + 1][0] if i + 1 < len(sa) else sa[i][0]) - sa[i][0]
+            if dur > LAG: part = ('A', i); break
+            extra.append(('A', sa[i][0], dur, sa[i][2])); i += 1; continue
+        if sb[j][1] not in ha:
+            dur = (sb[j + 1][0] if j + 1 < len(sb) else sb[j][0]) - sb[j][0]
+            if dur > LAG: part = ('B', j); break
+            extra.append(('B', sb[j][0], dur, sb[j][2])); j += 1; continue
+        part = ('order', i); break
+    n = min(i, j)
+    if part is None:
+        out.append(f'PASS the logic states from the deployment agree: {len(sa)} / {len(sb)} distinct states, the same ones in the '
+                   f'same order to frame {sa[min(i, len(sa)) - 1][0]} / {sb[min(j, len(sb)) - 1][0]} after the deployment'
+                   + (f' ({len(sa) - i} / {len(sb) - j} more after, cut off)' if i < len(sa) or j < len(sb) else '')
+                   + (f'; {len(extra)} state(s) one run showed at a frame\'s end for at most {LAG} frames (timing: '
+                      + '; '.join(f'{r} frame {f}' for r, f, _, _ in extra[:6]) + ')' if extra else ''))
+        if lag: out.append(f'  frame offsets B - A of the common states: min {min(lag)}, max {max(lag)}')
+    else:
+        r, k = part
+        s = sa if r != 'B' else sb
+        out.append(f'FAIL the logic states part: {r} state {k} at frame {s[k][0]} after the deployment'
+                   + (' (the order differs)' if r == 'order' else ' (a state the other run never passes, lasting)'))
+        if sa[min(i, len(sa) - 1)][2] and sb[min(j, len(sb) - 1)][2]:
+            la, lb = sa[min(i, len(sa) - 1)][2], sb[min(j, len(sb) - 1)][2]
+            out.append('  differing bytes: ' + ', '.join(where(x) for x in range(len(la)) if la[x] != lb[x])[:400])
         bad += 1
     print('\n'.join(out))
     open(os.path.join(a.out or a.b, 'compare.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
