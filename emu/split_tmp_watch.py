@@ -1,6 +1,6 @@
 """The split battles' second place (decomp/include/split.h SPLIT_TMP_ADDR 0x06001000, 1,600 bytes: the slave SH-2's stack's
 depth below its idle point 0x06001DE8, the stack starting at 0x06002000) under a write watch (sync4b, 27 Nov 2026;
-OPEN_ISSUES: the second place rested only on the zero-block evidence, SCENARIO_BANKS.md 13.11).
+OPEN_ISSUES O154: the second place rested only on the zero-block evidence, SCENARIO_BANKS.md 13.11).
 
     python -I emu/split_tmp_watch.py OUT [--battles 4,5,6,9,15] [--fields 2,12,22] [--frames 12000] [--field-frames 6000]
                                          [--lo 0x06001000] [--hi 0x06001DC0]
