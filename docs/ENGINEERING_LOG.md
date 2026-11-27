@@ -1490,3 +1490,26 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   discs there are 20 unreferenced two-instruction `rts` starts: 19 `rts; mov #k,r0` stubs and X1BTL205's
   `rts; mov.l r15,@(60,r7)`. Not proposed: keeping every unreferenced start out of C (191 own-C functions today, and
   thousands of library copies).
+
+## 27 Nov 2026, options2a: the options pages' phase 2a (Instant, Text Pause, Mute, the sound rows, the tints, Auto Zoom, Auto Orientate)
+
+- Readers test a row with `CFG_ON(X)` (config_page.h: `OPT(CONFIG_PAGE) && OPT(MENU_X)`), an `if`, so SF3PC gets run-time
+  flags and the Saturn's switch-off build drops the code. Every switch-off packed module is the nightly baseline's.
+- Text Pause's value is game state +0x118's low nibble (value + 1), not a flag byte: SF3GLOBAL's options block carries the five
+  game-state bytes and has no spare byte for a fourth flag byte (O68). Unbroken Music's reserved "continues in towns" keeps
+  +0x118's high nibble (CFG_MUSIC_TOWNS).
+- Mute is the 68000 driver's master volume (command 0x82), set where the pump takes the six readers' 0xF4 / 0xF5, so no
+  reader changed; the films stay heard through the one entry only the movie players use (1ST 0x06018230) and the stream stop.
+- Two build pitfalls met here (both made the packed builds wrong, not the compile):
+  - **CKEEP**: hybrid.py reads every 7-8 digit hex number in a module's C text (strings and `#if`'d-out code included;
+    comments and the ORIG/HELPER markers excepted) and ends the slot that holds it there. A helper's section named
+    `".orig.0x06096004"` (a HELPER address, inside a dead tail when the switch is off) changed the switch-off X014. Name an
+    existing function start's section, or write the number in two string parts (`".orig.0x" "06096DCC"`).
+  - **A helper in its host's section** must come after the host: GCC emits `no_reorder` symbols in the order they were first
+    declared, and the packer treats the section's start as the function (a moved slot's jump goes there; a reference to the
+    section's first symbol is the slot's address). Declare the host first with `no_reorder` (1ST `s1st_sound`, as the pump's
+    helpers do), and keep data after the HELPER data it shares a section with (X014 `x014_tint_rows` then `x014_sky_rows`).
+- emu/options2a_test.py runs the rows' functions in sh2emu on the user's states with a small sequential harness (`Seq`: the state
+  and the modules written once, each case from a copy; functions called one after another, a frame of x003_task a call).
+  emu/options2a_play.py drives the camera rows in Beetle on the image (config_page_play's helpers).
+

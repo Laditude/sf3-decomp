@@ -5055,6 +5055,55 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   original's and the second page's 1,836), `x018_cfg` 960 (Definitive) / 1,455 (every row), `x018_cfg_open` 440,
   `x018_cfg_store` 168, `x018_labels` 88.
 
+### The options pages, phase 2a: what the new rows do (code + sh2emu + Beetle, 27 Nov 2026, options2a; `OPT_MENU_*`)
+
+- **Text** (X003 `x003_task` 0x060379D8, the three streams at 0x0603C160 typing TEXT_BUF 0x0603C660's codes). After each
+  character the stream stops for the frame by Message Speed (+0xFC): Fastest (3) stops only at a space (code 32) and a new line
+  (code 3), Fast (2) every second character, Normal / Slow (1 / 0) every character (Slow also skips every other frame), and
+  with a button held every fourth (all but Fastest). Measured on the user's state3 (a 60-character, 3-line stream, 2 spaces a
+  line, SYNTHETIC codes): Normal 62 frames, Fastest 9, Instant 1. **Instant** (+0xFC 4, MENU_INSTANT_TEXT; without it 4 types
+  as Fastest with the held-button slow-down): no stop after a character, a space or a new line, so the window's text is drawn
+  in the frame it starts, up to a wait for a button (codes 1, 2) or the end; X008 `x008_lv_message` and X014 `x014_message`
+  read their after-message wait from 4-entry tables by +0xFC & 3 (0x0605B2B4..B7 reversed: 10, 20, 30, 45; 0x06099E74: 45, 30,
+  20, 10), where 4 & 3 is Slow's 45: Instant takes Fastest's 10.
+- **The pause codes** hold a stream (measured frames at the code): 4 sixty frames whatever is pressed (rec[4] 0..59), 5 fifteen
+  and 6 sixty or until any button is held (0x060214AC). **Text Pause** (game state +0x118's low nibble, value + 1; 0 the
+  build's default On) passes them at once with Off, and with Story unless story flag 0x116 is set (`x022_begin` sets it, `x022_end`
+  clears it: a cutscene of X022's; a town's talk to someone is not one).
+- **Sound effects by context** (1ST `s1st_sound` 0x060128E8: up to 0xFF the music queue, 0x100-0x1FF jingles and 0x200 up
+  effects the effect queue, write index 0x0602387C). **0x0601621C** is nonzero while a combat scene runs: X014's `x014_scene`
+  (0x06089A4C, the depth sort's factor) sets it, 1ST's display set-up (`s1st_display_init` 0x06010844) and `x007_battle` after
+  the scene (after its scene hook 7, so a hook-7 cutscene still counts as the combat scene) clear it; X044's model viewer sets
+  and clears it too. Story flag 0x103 is set through a battle. The interface
+  effects are 0x200 (cursor), 0x201 (choose, a message advanced), 0x202 (refused), 0x203 (a window opened or closed, X003
+  exports 2 and 4; in a combat scene X014 also plays it for a miss). Rows (flag byte 0x3A): Battle Sounds Off drops any effect
+  while 0x0601621C is set; Menu Sounds Off the four outside a combat scene; Battle Map Sounds Off every jingle and, with flag
+  0x103 and no combat scene, every other effect. A dropped jingle never holds the music (the pump's jingle timer stays 0, and
+  `s1st_sound_wait` returns at once).
+- **The master volume** is the 68000 driver's command 0x82 (1ST `sl_cmd82` 0x060176C8; the driver's 0x20C2 writes the sound
+  chip's 0x401, MVOL, and its copy 0x7F6, which `area_activate` ramps back up to after a bank change, so a 0 stays 0). S3 sends
+  it once, 15, at the start-up. The six places that apply Sound Channel send the music-queue id 0xF4 (stereo) for any nonzero
+  +0xFD, 0xF5 for 0; the pump takes them. **Mute** (+0xFD 2): the pump's 0xF4 also sends 0x82 with 0, else 15 (0xF5: 15); a
+  refused command (the driver's queue of 7 full, or the library busy) leaves the entry for the next pump. The films' sound is a
+  PCM stream (command 0x85) that only the movie players start through 0x06018230 (`sl_cmd85_new`; X039's voices call 0x85
+  directly) and stop with 0x86 (0x06018424, X039 too): with Mute the start sends 15 first and the stop 0 after, so a film is
+  heard (round 40 Mu1). X018 runs the sound test with +0xFD 1 (0xF4 sent before and after) and flag byte 0x3A's sound fields 0.
+- **Combat lighting tints** (X014 `x014_tint`, the list's row for the battle or map, factors in 1.15 on the ramps 1 and 15 of
+  `x014_scenery_init`): Sky Tint 1-10 takes the PD's ten rows (`x014_sky_rows`, the same factors as the PD's list rows, kept
+  after `x014_tint_rows` in its section) for any battle, the Ruins of the Wise's (0x1AC) too; Tint Strength t scales the factor
+  that applies, f' = 0x8000 + (f - 0x8000) x t / 10 (1ST's signed division, truncated), each channel v x f' >> 15 held to 31.
+  Measured on state5 (sh2emu): every case equal to that formula on the untinted ramps (the Ruins' greys read from its green
+  channel, which its row leaves whole).
+- **The battle camera** (X005): camera mode GS +0x11E 0 is the distance -512.0 (the original's start, "Normal"), 1 -384.0 and
+  the angle offset -0xC00 ("Close"), 2 -768.0 and -0x800 ("Far"); X steps 0 -> 1 -> 2 -> 0. x007_battle: `x007_map_return` (export
+  31 without flag 0x137: mode 0), the opening scene (slot 5, its end export 31 again), then the battle's loop: **Auto Zoom**
+  sets the mode there, once (a resumed battle too). **Auto Orientate**: the Y button sets the camera block's yaw to GS +0x114
+  (0 in a battle, the scene entry's +14 in a town, `x008_scene_enter`); a town's map load (`x008_map_enter`) puts the yaw at the
+  entry's +0x116 + 0x800, `x007_map_return` at +0x116 + 0x400 (x007_battle kept the yaw less 0x800 there before the combat
+  scene; CAMERA_MEMORY + 0x800). On: those two at +0x114, and `x022_end` turns the block's yaw (the view eases to it) to +0x114;
+  Off: `x007_map_return` + 0x800 (camera memory), `x022_begin` keeps the yaw less 0x800 in +0x116 and `x022_end` turns the
+  block back to it; a town's load as the original.
+
 ### X018's room: the debug tools out with STRIP_DEBUG, an extension past its BSS (code + Beetle, 25 Nov 2026; O83)
 
 - **The layout.** Code region 0x06088054-0x06089F00 (7,852 bytes; islands 88: the Prm labels 0x060883B4-0x060883DC, the
