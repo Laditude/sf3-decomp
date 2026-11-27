@@ -421,7 +421,21 @@ s32 bank_force_list();
 #define BANK_TRANSITIONS    128     /* the chronological cut's transitions, each fired once */
 #define BANK_FORCES         4       /* force values 1-4 (S3's 1-3 and a fourth group) */
 #define BANK_STORES         4
-#if OPT_BANK_BATTLES
+/* (27 Nov 2026, SF3PC request 36) BANK_BB_SLOTS: the slot fields (owner, slot) are in the block; BANK_BB_OLD: the
+ * game-state, story and pad fields of the build without the switch are. On the Saturn exactly one of them, as the
+ * switch is; under PLATFORM_PC both always (the PC build holds the one layout, and OPT(BANK_BATTLES) at run time
+ * chooses which fields the code uses: 0 the old ones, 1 and 2 the slots; the block's bytes are the sum of both) */
+#if OPT_BANK_BATTLES || defined(PLATFORM_PC)
+#define BANK_BB_SLOTS       1
+#else
+#define BANK_BB_SLOTS       0
+#endif
+#if !OPT_BANK_BATTLES || defined(PLATFORM_PC)
+#define BANK_BB_OLD         1
+#else
+#define BANK_BB_OLD         0
+#endif
+#if BANK_BB_SLOTS
 /* per-bank battle numbering (options.h OPT_BANK_BATTLES; docs/SCENARIO_BANKS.md section 15): the flags kept per bank
  * start at the battle-won flags 0x380 (the bytes 0x70-0x1FF of the flags, one run with the story flags), and at 2 the
  * rounds table (game state +0x120, by battle id & 0x7F) follows them in the slot; the game-state bytes +0x100..+0x103
@@ -430,9 +444,14 @@ s32 bank_force_list();
 #define BANK_WON_FIRST      0x380
 #define BANK_SLOT_FLAGS     ((0x1000 - BANK_WON_FIRST) / 8)          /* 400 */
 #define BANK_GS_ROUNDS      0x120
-#define BANK_SLOT_ROUNDS    (OPT_BANK_BATTLES >= 2 ? 128 : 0)
+#define BANK_SLOT_ROUNDS    (OPT(BANK_BATTLES) >= 2 ? 128 : 0)
 #define BANK_SLOT_GAME      4                                         /* the game-state bytes +0x100..+0x103 first */
-#define BANK_SLOT_BYTES     (BANK_SLOT_GAME + BANK_SLOT_FLAGS + BANK_SLOT_ROUNDS)
+#define BANK_SLOT_BYTES    (BANK_SLOT_GAME + BANK_SLOT_FLAGS + BANK_SLOT_ROUNDS)
+#ifdef PLATFORM_PC
+#define BANK_SLOT_BYTES_MAX (BANK_SLOT_GAME + BANK_SLOT_FLAGS + 128)  /* the PC block's slot size (level 2's) */
+#else
+#define BANK_SLOT_BYTES_MAX BANK_SLOT_BYTES
+#endif
 #define BANK_SLOTS          (BANK_COUNT - 1)
 #endif
 
@@ -458,16 +477,18 @@ typedef struct {
     u8 bank;                                /* the active bank */
     u8 mode;                                /* BANK_MODE_* */
     u8 entered;                             /* bit b: bank b entered at least once (its slots below hold its own) */
-#if !OPT_BANK_BATTLES
+#if BANK_BB_OLD
     BankGame game[BANK_COUNT];              /* each bank's game-state bytes while inactive (in the slots with the switch) */
 #endif
     BankPlace resume[BANK_COUNT];           /* each bank's resume point */
     u8 done[BANK_TRANSITIONS / 8];          /* transition k fired: bit k */
     u8 bind[BANK_FORCES + 1];               /* force f's store (0-3); [0] unused */
     u8 live;                                /* the store the live gold and storage belong to */
-#if OPT_BANK_BATTLES
+#if BANK_BB_SLOTS
     u8 owner[BANK_SLOTS];                   /* slot s holds bank owner[s] - 1's tables (0: free) */
-    u8 slot[BANK_SLOTS][BANK_SLOT_BYTES];   /* an inactive bank's game-state bytes, flags 0x380-0xFFF and rounds */
+    u8 slot[BANK_SLOTS][BANK_SLOT_BYTES_MAX]; /* an inactive bank's game-state bytes, flags 0x380-0xFFF and rounds */
+#endif
+#if BANK_BB_SLOTS && !BANK_BB_OLD
     u8 cut;                                 /* (BANK_SYNC) a line cut's other half due: its switch's done + 1, 0 none
                                              * (a padding byte before: the layout and size unchanged) */
 #else
@@ -478,7 +499,9 @@ typedef struct {
     BankStore store[BANK_STORES];
 } BankCampaign;
 
-#if OPT_BANK_BATTLES
+#ifdef PLATFORM_PC
+#define BANK_CAMPAIGN_VERSION   (1 + OPT(BANK_BATTLES))   /* PC: one layout, so the version names the mode: 1 off, 2 and 3 the levels */
+#elif OPT_BANK_BATTLES
 #define BANK_CAMPAIGN_VERSION   2       /* the slots' layout: a block of another layout is not read (bank_after_load) */
 #else
 #define BANK_CAMPAIGN_VERSION   1
@@ -645,7 +668,10 @@ typedef struct {
  * X023): those rules (BANK_S3_RULES) then apply in S3's bank only. BANK_S3_PD_RULES: the rule on a monster id the Premium
  * Disc's own engine has too (X019's "Ally Dragon" pass, 0xB7), kept in the PD's bank as BANK_BATTLE_S1S2 keeps it (17 Nov).
  * Both are 1 without the option, so every build without it compiles to what it did */
-#if OPT_BANK_BATTLES
+#ifdef PLATFORM_PC
+#define BANK_S3_RULES       (!OPT(BANK_BATTLES) || BANK_ACTIVE == BANK_S3)
+#define BANK_S3_PD_RULES    (!OPT(BANK_BATTLES) || BANK_ACTIVE == BANK_S3 || BANK_ACTIVE == BANK_PD)
+#elif OPT_BANK_BATTLES
 #define BANK_S3_RULES       (BANK_ACTIVE == BANK_S3)
 #define BANK_S3_PD_RULES    (BANK_ACTIVE == BANK_S3 || BANK_ACTIVE == BANK_PD)
 #else

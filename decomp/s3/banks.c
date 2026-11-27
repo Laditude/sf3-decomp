@@ -562,7 +562,7 @@ void bank_store_split(u32 a, u32 gold)
 
 /* ---- the switch --------------------------------------------------------------------------------------------- */
 
-#if OPT_BANK_BATTLES
+#if BANK_BB_SLOTS
 /* per-bank battle numbering (banks.h BANK_SLOT_*): the live game-state bytes +0x100..+0x103, flags 0x380-0xFFF (the
  * battle-won flags and the story flags) and, at 2, the rounds table are exchanged with the slot that holds bank `to`'s,
  * which keeps bank `from`'s from then on; on `to`'s first entry a free slot, all zero (a slot is only ever written while
@@ -592,11 +592,18 @@ static void slot_switch(u32 from, u32 to, const u16 *shared, u32 nshared)
         live[f] = (live[f] & ~bit) | (old[f] & bit);
     }
 }
+#ifndef PLATFORM_PC
 #define story_switch slot_switch
-#else
+#endif
+#endif
+#if BANK_BB_OLD
 /* the live story flags (0x400-0xFFF) into bank `from`'s slot and bank `to`'s out of its own (zero on its first
  * entry); the shared ones keep their live value */
+#ifdef PLATFORM_PC
+static void story_switch_old(u32 from, u32 to, const u16 *shared, u32 nshared)
+#else
 static void story_switch(u32 from, u32 to, const u16 *shared, u32 nshared)
+#endif
 {
     u8 *live = FLAGS + (BANK_STORY_FIRST >> 3), *old = bank_campaign.story[from], *now = bank_campaign.story[to];
     u32 k, f, bit;
@@ -628,7 +635,26 @@ s32 bank_enter(u32 b, u32 scene, u32 entry)
         /* the shared flags: every bank file carries the campaign's list */
         if (bank_block) { shared = (const u16 *)at(bank_block->shared_at); n = shared ? bank_block->shared : 0; }
         store_out(c->live);                                  /* the controlled force's gold and storage */
-#if OPT_BANK_BATTLES
+#ifdef PLATFORM_PC
+        /* (SF3PC request 36) both layouts are in the block: OPT(BANK_BATTLES) chooses at run time, 0 as the Saturn build
+         * without the switch, 1 and 2 as with it */
+        if (OPT(BANK_BATTLES)) {
+            slot_switch(cur, b, shared, n);                  /* the game-state bytes with the flags (slot_switch) */
+        } else {
+            c->game[cur].leader = gs[BANK_GS_LEADER];
+            c->game[cur].scenario = gs[BANK_GS_SCENARIO];
+            c->game[cur].force = gs[BANK_GS_FORCE];
+            c->game[cur].front = gs[BANK_GS_FRONT];
+            story_switch_old(cur, b, shared, n);
+        }
+        c->entered |= BIT8(cur);
+        if (!OPT(BANK_BATTLES) && (c->entered & BIT8(b))) {
+            gs[BANK_GS_LEADER] = c->game[b].leader;
+            gs[BANK_GS_SCENARIO] = c->game[b].scenario;
+            gs[BANK_GS_FORCE] = c->game[b].force;
+            gs[BANK_GS_FRONT] = c->game[b].front;
+        } else if (!(c->entered & BIT8(b)) && bank_block) {
+#elif OPT_BANK_BATTLES
         story_switch(cur, b, shared, n);                     /* the game-state bytes with the flags (slot_switch) */
         c->entered |= BIT8(cur);
         if (!(c->entered & BIT8(b)) && bank_block) {
