@@ -885,11 +885,29 @@ def _build_one(sc, lib, file, report):
     c = os.path.join(OUT, 'src', file[:-4] + '.c')
     open(c, 'w', encoding='utf-8', newline='\n').write(aligned_syms(source(sc, lib, file, present), syms))
     log = io.StringIO()
-    with contextlib.redirect_stdout(log):
-        hybrid.build(os.path.join(ORIGINALS, file), BASE, c, os.path.join(OUT, file),
-                     os.path.join(OUT, file + '.txt') if report else None, OVL, includes=[SRC],
-                     syms={'_' + k: v for k, v in syms.items()},      # sh-elf C names carry a leading _
-                     pack=PACK, pack_keep=PACK)
+    args = (os.path.join(ORIGINALS, file), BASE, c, os.path.join(OUT, file), os.path.join(OUT, file + '.txt') if report else None,
+            OVL)
+    kw = dict(includes=[SRC], syms={'_' + k: v for k, v in syms.items()},      # sh-elf C names carry a leading _
+              pack=PACK, pack_keep=PACK)
+    try:
+        with contextlib.redirect_stdout(log):
+            hybrid.build(*args, **kw)
+    except SystemExit as e:
+        # (sync4b, 27 Nov 2026) --pack-keep's refusal (a function carrying switch code finds no place in its file: S1
+        # X1BTL115's f_0605E7D4 with the Synchronology's cut) fails this file alone (a worker's exit stopped the whole
+        # build, leaving later files unbuilt), and the refused build is made again with its report (HYBRID_REFUSAL_REPORT:
+        # the slots and C sizes, no placement), from which relink.py links the file; no packed file is written
+        msgs += log.getvalue().splitlines() + [str(e)]
+        if PACK and report and 'carries build option code' in str(e) and not os.environ.get('HYBRID_REFUSAL_REPORT'):
+            os.environ['HYBRID_REFUSAL_REPORT'] = '1'
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    hybrid.build(*args, **kw)
+            except SystemExit:
+                pass
+            finally:
+                del os.environ['HYBRID_REFUSAL_REPORT']
+        return file, msgs, [], True, False
     return file, msgs, log.getvalue().splitlines(), False, True
 
 
