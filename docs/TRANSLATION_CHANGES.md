@@ -108,3 +108,11 @@ depends on these; their data tables are re-extracted from the originals (`docs/D
 | option `SCENARIO_BANKS` (`include/options.h`) | X003 `x003_open`, X011, X017 `x017_page_desc` (BANK_ITEM_DESC_MSG), X032 | X017's description page (the same call: y 0 / -1) |
 | `text-and-art/english-translation-sc1`, `-sc2-pd` | the X5 banks and the engine values above | this file |
 | `text-and-art/english-artwork-sc1-sc3`, `-pd` | the CHR sheets | `Work/analysis/translation_sprites.md` |
+
+### SF3PC's constraint (27 Nov 2026, request 38)
+
+SF3PC builds its program once and the player's translation arrives at install time, so under PLATFORM_PC the C must read
+these values at run time from a small table (variables or an array the PC fills from the install before the game starts;
+the original's value the default when no translation is linked). One format for both: a list of (site id, value) that is
+a generated header for the Saturn builder and a data file for the PC installer. The §5 overlaps (enemy-status,
+show-high-hp, the X017 description page) are runtime switches on PC. Send SF3PC the format before building.
