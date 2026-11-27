@@ -573,7 +573,7 @@ cut. `--until N` stops after switch N. `tools/decomp/fitcheck.py --sync` lays th
 - S1 97 cut before S1's chapter end, S1's chapter end after S2's part D, one heal for both forces and one save as Medion:
   S1's summary (0x8AC-0x8AE) would have to be shown from S2's bank (its text added to S2's); both chapter ends play in
   their own scenes (phase 1).
-- The unseen tail of the ambush plays its music request (0x17) in the blackout before the switch (the user, 20 Nov: music
-  after a cut line is cut): to mute.
+- (Built) the unseen tail of the ambush leaves out its music requests (0x17, 0xF0, the area music back: X1BTL115
+  `SYNC_TAIL_QUIET`; the user, 20 Nov: music after a cut line is cut). Its sound effects play (none in the tail).
 - A battle won before its cut (the user's "7 - a": the switch at the victory): no alternative transition; a B15 won before
   the ambush leaves switch 24 unarmed (the ambush comes in region 3, before Garzel's cells, so a win first is unlikely).
