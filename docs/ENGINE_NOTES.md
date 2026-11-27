@@ -6762,3 +6762,40 @@ while it doesn't equal one.
   screen, which needs a fresh battle, doesn't open either).
 - **The overlay's 1ST calls** (frame wait 0x060111C0, part read 0x06012510, fade wait 0x06014090, fades 0x0601423C and
   0x06014260) are pinned in the relinked 1ST (the all-in-one's map): another file names each by address.
+
+## The waterfall's battle files and the split battles (code, 27 Nov 2026, sync4; docs/SYNC_BATTLES.md "Phase 3")
+
+- **S1 X1BTL115** (battle 15, row 20, battle id 0x0F; the port's stubs at 0x0605E000 + 12k): slot 4 `f_0605E2A0` plays the
+  intro (`f_0605E454`, Dantares's 0x850 ...) while flag 0x582 is clear, and no S1 scene sets 0x582, so every fresh entry
+  replays it; slot 8 `f_0605E2D0` (after each action): a character of side 0 on a bridge cell (`f_0605E3F8` ->
+  0x060612C8) sets flag 0x282; with 0x280 and 0x282 and not 0x281 the bridge scene (`f_0605ED78`: Edmund's 0x882 ... Garzel's
+  0x88A "One problem down") and 0x281; then `f_0605F6AC`; slot 17 `f_0605E3B4` (the reinforcements' arrival, n = 1): the
+  ambush (`f_0605E7D4`, Garzel's 0x85F ... Dantares's 0x873 "flanked", Medion's arrival 0x874-0x881) once, flag 0x280, then
+  they walk to their cells; slot 22 `f_0605F2BC` (arrival kinds 4/5): units 0x94-0x99 still off the field (+0x98 >= 0x80)
+  arrive when X012 export 1 lists a unit of class 5 in region 1 (cells x 22-39) or any other in region 3 (x 17-41, y
+  11-22); the placement: Aspia Soldiers slots 32-36 and Edmund 37 (side 3), arrival kind 4, group 1. In the port's C the
+  battle cutscenes' calls of 0x0607xxxx carry X012's names (`x012_e19`, `x012_unit_slot_param` ...) but run X022's slots
+  (X022 is loaded over X012 between X002 exports 68 and 69): `x012_e19` is X022's say (slot 19), `FUN_06070480` X022
+  export 96 (an actor's position written back to its unit record: the ambush writes units 0x80, 0x99, 0x94-0x98 back).
+- **S2 X1BTL210** (battle 10, row 16, id 0x32): slot 6 `f_0605E1F4` (before every unit's turn: X007 runs slot 6 whenever
+  flag 0x109 is clear or 0x147 set, and clears 0x109 after the first unit, so in play it runs every turn): part B when flag
+  0x213 (table 2's region 3) and not 0x855 (0x854, Edmund's +0x9A = 0xB, 0x10B, scene 102.1, 61); part C when 0x217
+  (region 7) and not 0x856 and the round differs from the latch 0x060610EC (set to the round once 0x855 is set: part C
+  waits a round), Edmund's +0x9A = 0, the same exit; slot 8 `f_0605E2F4`: Edmund (0x80) at exactly 1 HP and not 0x856:
+  part C's exit too; slot 9 (won) sets 0x855 and 0x856, slots 10 and 11 clear them.
+- **S2 X1EV210** (scene 102): slot 5 `f_0605E084` dispatches by flags: part A (`f_0605E134`) without 0x854, part B
+  (`f_0605EB38`) without 0x855, part C (`f_0605F300`) without 0x856 (each sets its flag after), part D (`f_0605F7C8`, the
+  chapter end: flags 0x113 and 0x10F set then cleared, 0x859) without 0x858; region word 1 = 1 (exit 1: battle 16), 2
+  after part D (exit 2: Stump 105.1). Parts B and C end by setting 0x109, mode 999 and scene 16 entry 0, but the
+  dispatcher's region word 1 = 1 after them takes exit 1. The scene is a cutscene of its own actors
+  (`x022_cutscene_start` tables), not the battle's units: the battle's memory is untouched while it runs.
+- **X007 with OPT_SPLIT_BATTLE** (the Synchronology): `decomp/s3/splitbtl.c` is compiled into x007.c. A record names its
+  battle (+4 = game state +0x19). At `x007_battle`'s start a record of this battle (home 0x060C6D4C, then 0x06001000)
+  clears flag 0x109 and the battle is set up fresh without slots 18 and 4, the record laid over it and 0x109 set; a scene
+  arms the cut with the byte 0x060C738C (`split_arm`), X007 ends the battle after the reinforcements' block (61) or the
+  hook returns 61; at `done:` the record is written (the home, or 0x06001000 while the home holds another battle's),
+  flag 0x10B set (no X002 export 65: the force keeps its HP and statuses), no flag 0x109.
+- **The layer's BANK_TR_HOLD** (0x20 in a RESUME transition's bank byte): the leaving bank resumes at the transition's own
+  scene and entry. `bank_scene_request` sees a move only when the scene number changes (a move to the same scene is no
+  move), so a held battle's or scene's cut moves to scene 255 (no row) to name its switch; X002 export 5
+  (`x002_front_row`) then reads row 255's +4 (inside the layer's 6,144-byte row buffer) and finds no front entry for it.
