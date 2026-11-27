@@ -35,9 +35,10 @@
 #define BPREP_TABLE_OFS     (BPREP_CODE_BYTES - 0x100)
 #define BPREP_TABLE         (BPREP_BASE + BPREP_TABLE_OFS)
 #define BPREP_MAGIC         0x42505250u     /* 'BPRP' */
-#define BPREP_VERSION       1
+#define BPREP_VERSION       2               /* 2 (round 47): the Yes / No icons and the story's locks */
 #define BPREP_PICS_MAX      8
 #define BPREP_NONE          0xFF
+#define BPREP_LOCKS_MAX     28              /* the table's room for lock entries (6 bytes each) */
 
 #define BPREP_BUF           0x06080000      /* the picture as read (X013's place) */
 #define BPREP_PIC_W         320
@@ -59,7 +60,23 @@ typedef struct {
     u8 bank_pic[4];                         /* the picture of bank 0-3, BPREP_NONE none */
     u32 reserved;
     struct { u32 offset, bytes; } pic[BPREP_PICS_MAX];      /* in the file; offset a sector's */
+    /* version 2 (round 47, BPS5 B): X021's Yes / No question icons as the builder copied them from the player's S3 disc
+     * (X021.BIN's word-LZSS stream at 0x0606CFA0: four 32 x 24 8-bit pictures, yes, yes lit, no, no lit), in the
+     * overlay's part of the file (offset from its start, 0: none) */
+    u16 yn_offset, yn_bytes;
+    /* BPS8 A: the story's locks of this file's scenario (Work/tmp/bprep2/out/bp2_list.md, the user's "A)") */
+    u8 nlocks, pad2;
+    struct { u8 battle, kind, id, limit; u16 flag; } lock[BPREP_LOCKS_MAX];   /* kind BPREP_LOCK_*; id the character;
+                                                       limit: the battle's limit instead of its table's (0 keep); flag:
+                                                       the entry holds only while this story flag is clear (bit 15: set),
+                                                       0xFFFF always */
 } BprepTable;
+
+#define BPREP_LOCK_SKIP     1               /* no screen for this battle */
+#define BPREP_LOCK_OUT      2               /* the member is kept out: faded, refused */
+#define BPREP_LOCK_IN       3               /* the member fights: chosen and locked (added when not in the force) */
+#define BPREP_FLAG_ANY      0xFFFF
+#define BPREP_FLAG_SET      0x8000
 
 /* the entry (the overlay's first word): (the active bank, the file's id) */
 #define BPREP_ENTRY         CALLF(BPREP_BASE, void, (u32, s32))

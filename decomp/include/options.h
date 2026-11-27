@@ -1139,7 +1139,11 @@
  * x026_info_draw in the mockup's places: max HP / MP dropped, ITEM and the bag's icons from ITEM_CG.DAT, which the screen
  * reads to X014's backdrop scratch 0x002E0000), the item cursor on the menu button (A), a bag item put on by the game's
  * equip rules (x008_equip_ask: X002 exports 42, 45, 66, the worn piece's item row +3 bits 0 and 3), and BP17's stat
- * flicker (X003 colours 19 and 20 added, put back). Steps 4-5 (the storage bar, passing items, the cases) follow.
+ * flicker (X003 colours 19 and 20 added, put back). Round 47 (27 Nov 2026): always the user's buttons (BPS4: C, B, A,
+ * Start; not the game's button settings), X021's own Yes / No question under "Are you ready for battle?" (BPS5 B: its
+ * icons copied from the player's S3 disc into the file), every window 16 lines lower (BPS5), members without HP greyed
+ * (BPS7: palette 3's greys, refused), the story's locks per battle from the file's table (BPS8 A: S1 25 and 28, S2 47,
+ * 51, 54-58, 61 no screen, 63, 68). Steps 4-5 (the storage bar, passing items, the cases) follow.
  * Catalog battle-preparation (Quality of life) */
 #ifndef OPT_BATTLE_PREP
 #define OPT_BATTLE_PREP 0

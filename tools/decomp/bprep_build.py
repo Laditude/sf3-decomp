@@ -3,7 +3,12 @@
 its entry first), its table and the scenario's picture, made from the player's Scenario 1 disc at build time (nothing of
 the disc's is in the repository).
 
-    python -I tools/decomp/bprep_build.py --scenario S1|S2|S3 [--disc S1=IMAGE] [--out DIR] [--modules MODS] [--preview]
+    python -I tools/decomp/bprep_build.py --scenario S1|S2|S3 [--disc S1=IMAGE] [--disc S3=IMAGE] [--out DIR] [--modules MODS]
+                                          [--preview]
+
+Round 47 (27 Nov 2026): the table (version 2) also holds the place of X021's Yes / No question icons, copied from the
+player's S3 disc's X021.BIN (its word-LZSS stream at 0x0606CFA0, checked to decode to the four 32 x 24 pictures) into
+the overlay's part of the file after the code (BPS5 B), and the scenario's story locks (BPS8 A, `_locks`).
 
 The picture (the user, 27 Nov 2026, BP12 and BP14): the Lookover tower's telescope view of S1's TOMEGA.SPR (four 224 x 224
 RGB555 pictures, 0x18800 bytes each: 0 the snowy peaks, 1 the walled valley, 2 the sea, 3 the coastal mountains) for the
@@ -43,7 +48,8 @@ def header():
     t = open(os.path.join(INC, 'battle_prep.h'), encoding='utf-8').read()
     out = {}
     for k in ('BPREP_BASE', 'BPREP_CODE_BYTES', 'BPREP_MAGIC', 'BPREP_VERSION', 'BPREP_PICS_MAX', 'BPREP_NONE',
-              'BPREP_BUF', 'BPREP_PIC_W', 'BPREP_PIC_H', 'BPREP_PIC_COLOURS'):
+              'BPREP_BUF', 'BPREP_PIC_W', 'BPREP_PIC_H', 'BPREP_PIC_COLOURS', 'BPREP_LOCKS_MAX', 'BPREP_LOCK_SKIP',
+              'BPREP_LOCK_OUT', 'BPREP_LOCK_IN', 'BPREP_FLAG_ANY', 'BPREP_FLAG_SET'):
         out[k] = int(re.search(r'#define\s+' + k + r'\s+(0x[0-9A-Fa-f]+|\d+)', t).group(1).rstrip('u'), 0)
     out['BPREP_TABLE_OFS'] = out['BPREP_CODE_BYTES'] - 0x100
     return out
@@ -151,6 +157,61 @@ def preview(path, pal, idx):
         f.write(bytes(v for r in idx for i in r for v in (x << 3 | x >> 2 for x in rgb(pal[i]))))
 
 
+# ---- the Yes / No icons (round 47, BPS5 B) ---------------------------------------------------------------------------
+
+YN_OFFSET = 0x0606CFA0 - 0x06068000                        # X021.BIN: the question's word-LZSS stream (x021_question)
+YN_DECODED = 0xC00                                         # four 32 x 24 8-bit pictures: yes, yes lit, no, no lit
+
+
+def disc_track(tag, given=None):
+    """a disc's track: GIVEN (.cue or track), else the builder's SF3_DISCS[tag], else the project's original; None if none"""
+    p = given or (json.loads(os.environ.get('SF3_DISCS') or '{}').get(tag))
+    if not p:
+        import x5lib
+        p = x5lib.DISCS[x5lib.original(tag)]
+    if p and p.lower().endswith('.cue'):
+        import build_disc
+        p = build_disc.parse_cue(p)[0]['file']
+    return p if p and os.path.exists(p) else None
+
+
+def yes_no_icons(track):
+    """X021's Yes / No question icons from the player's S3 disc: the stream as the disc holds it (checked: it decodes to the
+    four pictures), or None"""
+    if not track: return None
+    from iso import Iso
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'data'))
+    import lzss
+    iso = Iso(track)
+    e = next((f for f in iso.walk() if f['name'] == 'X021.BIN'), None)
+    if not e: return None
+    d = iso.read(e['lba'], e['size'])
+    try:
+        w, end = lzss.decode(d, YN_OFFSET)
+    except ValueError:
+        return None
+    return d[YN_OFFSET:end] if len(w) * 2 == YN_DECODED else None
+
+
+# ---- the story's locks (round 47, BPS8 A, "those battles listed are good catches, they need to be accounted for": the
+# list Work/tmp/bprep2/out/bp2_list.md): (battle id in the scenario's own numbering, kind, character, limit or 0, flag).
+# S1 25 (X1BTL125's slot 18 forces Dantares, Masqurin, Grace and fits the party to 11, Murasame the 12th); S1 28
+# (X1BTL128's slot 26 sends Fynnding to the second front); S2 47 Zero (slot 4), 51 David (slot 4), 54-58 Donhort (slot 27),
+# 61 no screen (Saraband Prison: X1SAR_E5 moved ten members to force 3), 63 Medion, Campbell, Syntesis, Uryudo and Garosh
+# (flag 0x412 clear) or Jade (set) (slot 18), 68 David to the second front (slot 18)
+
+def _locks():
+    S, O, I, A, F = (H['BPREP_LOCK_SKIP'], H['BPREP_LOCK_OUT'], H['BPREP_LOCK_IN'], H['BPREP_FLAG_ANY'],
+                     H['BPREP_FLAG_SET'])
+    return {
+        'S1': [(25, I, 1, 11, A), (25, I, 2, 11, A), (25, I, 3, 11, A), (28, O, 19, 0, A)],
+        'S2': [(47, I, 27, 0, A), (51, I, 29, 0, A)] + [(b, I, 32, 0, A) for b in range(54, 59)]
+              + [(61, S, 0, 0, A)] + [(63, I, c, 0, A) for c in (20, 21, 22, 23)]
+              + [(63, I, 36, 0, 0x412), (63, I, 37, 0, 0x412 | F), (68, O, 29, 0, A)],
+        'S3': [],
+    }
+
+
 # ---- the overlay -------------------------------------------------------------------------------------------------
 
 def pinned_1st(mods):
@@ -217,8 +278,9 @@ def overlay(out, mods=None):
                   + ' '.join(f'{a:08X}' for a in calls) + ('' if pins is None else ' (pinned in the image\'s 1ST)'))
 
 
-def table(pics, scenario):
-    """the table (BprepTable): the scenario's picture for banks 0-2, none for the PD's"""
+def table(pics, scenario, yn=(0, 0)):
+    """the table (BprepTable): the scenario's picture for banks 0-2, none for the PD's; the Yes / No icons' place in the
+    overlay's part; the scenario's locks"""
     n = len(pics)
     first = H['BPREP_CODE_BYTES']
     offs, at = [], first
@@ -229,10 +291,16 @@ def table(pics, scenario):
     t = struct.pack('>IHBB4BI', H['BPREP_MAGIC'], H['BPREP_VERSION'], n, 0, *bank, 0)
     for k in range(H['BPREP_PICS_MAX']):
         t += struct.pack('>II', *(offs[k] if k < n else (0, 0)))
+    locks = _locks().get(scenario, [])
+    if len(locks) > H['BPREP_LOCKS_MAX']: sys.exit(f'{len(locks)} locks: more than the table holds')
+    t += struct.pack('>HHBB', yn[0], yn[1], len(locks), 0)
+    for b, kind, cid, lim, flag in locks:
+        t += struct.pack('>BBBBH', b, kind, cid, lim, flag)
+    if len(t) > 0x100: sys.exit('the table is past its 0x100 bytes')
     return t, offs
 
 
-def build(scenario, out, disc=None, mods=None, want_preview=False):
+def build(scenario, out, disc=None, mods=None, want_preview=False, s3disc=None):
     os.makedirs(out, exist_ok=True)
     code, rep = overlay(out, mods)
     track = None if disc is False else s1_disc(disc)
@@ -247,7 +315,15 @@ def build(scenario, out, disc=None, mods=None, want_preview=False):
         if want_preview: preview(os.path.join(out, 'preview.ppm'), pal, idx)
     else:
         lines.append('picture: none (no Scenario 1 disc with TOMEGA.SPR: the screen shows black; BP13)')
-    t, offs = table(pics, scenario)
+    yn = yes_no_icons(disc_track('S3', s3disc))
+    yn_at = (len(code) + 3) & ~3
+    if yn and yn_at + len(yn) > H['BPREP_TABLE_OFS']:
+        sys.exit(f'the overlay ({len(code)} bytes) and the Yes / No icons ({len(yn)}) pass the table at +0x{H["BPREP_TABLE_OFS"]:X}')
+    lines.append(f'Yes / No icons: {len(yn)} bytes from the S3 disc\'s X021.BIN at +0x{yn_at:X}' if yn else
+                 'Yes / No icons: none (no S3 disc with X021.BIN\'s question icons): the prompt shows no icons')
+    lines.append(f'locks: {len(_locks().get(scenario, []))} ({scenario})')
+    t, offs = table(pics, scenario, (yn_at, len(yn)) if yn else (0, 0))
+    code = code + bytes(yn_at - len(code)) + yn if yn else code
     head = code + bytes(H['BPREP_TABLE_OFS'] - len(code)) + t
     head += bytes(H['BPREP_CODE_BYTES'] - len(head))
     data = bytearray(head)
@@ -267,14 +343,15 @@ def build(scenario, out, disc=None, mods=None, want_preview=False):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--scenario', required=True, choices=sorted(VIEWS))
-    ap.add_argument('--disc', action='append', default=[], metavar='S1=IMAGE')
+    ap.add_argument('--disc', action='append', default=[], metavar='S1=IMAGE', help='S1=IMAGE (the views), S3=IMAGE (the Yes / No icons)')
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--modules', help='the image\'s relinked engine (1ST.BIN.map: the pins)')
     ap.add_argument('--no-disc', action='store_true', help='no Scenario 1 disc (the builder\'s: none linked): no picture')
     ap.add_argument('--preview', action='store_true')
     a = ap.parse_args()
     disc = next((d.partition('=')[2] for d in a.disc if d.partition('=')[0] == 'S1'), None)
-    build(a.scenario, a.out, False if a.no_disc else disc, a.modules, a.preview)
+    s3 = next((d.partition('=')[2] for d in a.disc if d.partition('=')[0] == 'S3'), None)
+    build(a.scenario, a.out, False if a.no_disc else disc, a.modules, a.preview, s3)
 
 
 if __name__ == '__main__':

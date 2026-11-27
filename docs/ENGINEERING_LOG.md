@@ -1681,6 +1681,24 @@ Step 2's report's "Step 3, exactly", the user's design of 26 Nov, BP15, BP17 (ro
   character against the record; the item rules are modelled separately (`Items`), the stats after a swap are held to what
   BP17 showed, and every other record byte to the screen's opening (REC).
 
+## 27 Nov 2026, bprep3b: the battle preparation screen, round 47 (BPS4-BPS8)
+
+The user's answers (answers_47.md, DECISIONS round 47); report Work/runs/agents/2026-11-27_bprep3.md, section "Round 47".
+- **Buttons as constants** (BPS4): PAD_A / PAD_B / PAD_C / Start, no longer GS +0x104-+0x108.
+- **The prompt over X021's question** (BPS5 B): the question is rebuilt in the overlay from `x021_question`'s C (its three
+  windows, the blink and pulse, the label from the bank), not called: the screen must not depend on X021 being resident
+  (battle-to-battle chains, step 5). Its pictures come from the player's S3 disc (bprep_build.py `yes_no_icons`: X021.BIN's
+  stream at +0x4FA0, checked to decode) into the overlay's part of `_BPREP.BIN` after the code; the table (version 2) names
+  the place. The question needs no X003 cursor (all four were in use).
+- **16 lines lower** (BPS5: "16-20 pixels or so"): the low end of the user's range, which leaves the most room under the
+  member window (its bottom frame now ends at line 213). The storage bar (step 4) no longer fits under it: asked.
+- **Greyed = palette 3's greys** (BPS7): sprites reach palettes 0-3 only; 1 and 2 are the faces, 3's upper half X003's
+  window palette, 0x300-0x316 the battle's; the greyed faces' pixels are mapped to 32 greys at 0x320-0x33F (the luminance at
+  0.62, as the study's mockup greyed them).
+- **The story's locks as data** (BPS8 A): per scenario in the file's table, written by the builder from bp2_list.md's rows;
+  the overlay applies them at the opening choice and writes the choice whenever they change the game's own opening (so the
+  start hooks find what they want), else nothing as before.
+
 ## 27 Nov 2026, bdata1: a data-only build for the PC, one conversion key, the translation's values without images (SF3PC request 37, O158)
 
 - **Data-only mode** (`build.py definitive --data-only --layout FILE`, SF3_DATA_ONLY=1): the compile-free path is a set of stand-ins

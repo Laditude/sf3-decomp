@@ -181,7 +181,7 @@ def image_switches(cue):
 # ---- the model: the screen's rules as the user gave them (BP1-BP5, BP16, BP22), independent of the overlay's C --------
 
 class Model:
-    def __init__(self, h, ra):
+    def __init__(self, h, ra, bank=0):
         gs = h.r32(GSP)
         self.h, self.ra = h, ra
         self.g, self.lead, self.battle = h.read(gs + 0x102, 1)[0], h.read(gs + 0x100, 1)[0], h.r16(gs + 0x18)
@@ -193,7 +193,17 @@ class Model:
         self.slots = self.table_slots()
         self.limit = len(self.slots)
         self.hp = {i: struct.unpack_from('>h', self.rec[i], 0x82)[0] for i in range(60)}
-        on = [i for i in self.ids if not self.nib[i] & 8]
+        # round 47, BPS8 A: the story's locks of this battle (the driver's own copy of bp2_list.md's rows)
+        self.bank = bank
+        lk = [(kind, cid, lim) for b, kind, cid, lim, fl in STORY_LOCKS.get(bank, [])
+              if b == self.battle and (fl is None or (self.flag(fl & 0x7FFF) == bool(fl & 0x8000)))]
+        self.skip = any(k == 'skip' for k, _, _ in lk)
+        self.out = {c for k, c, _ in lk if k == 'out'}
+        self.forced = {c for k, c, _ in lk if k == 'in'}
+        self.ids = sorted(set(self.ids) | self.forced)
+        plain_limit = self.limit
+        self.limit = next((lim for _, _, lim in lk if lim), self.limit)
+        on = [i for i in self.ids if not self.nib[i] & 8 and self.nib[i] & 7 == self.g]
         if ra and len(on) > self.limit:
             ld = self.lead
             if self.nib[ld] & 7 != self.g: ld = next((x for x in HEROES if self.nib[x] & 7 == self.g), ld)
@@ -207,10 +217,13 @@ class Model:
                     best, bl = i, lv
                 if best is None: break
                 on.remove(best)
-        self.order = [i for i in on if self.hp[i] > 0][:self.limit]     # the pick order (opening: id order)
+        plain = [i for i in on if self.hp[i] > 0][:plain_limit]          # the game's own choice
+        fill = [i for i in on if self.hp[i] > 0 and i not in self.out and i not in self.forced][:max(0, self.limit - len(self.forced))]
+        self.order = sorted(set(fill) | self.forced)                     # the pick order (opening: id order)
         self.order0 = list(self.order)
+        self.adjusted = self.order != plain
         lock = {self.lead, 0x1F} | (set(HEROES) if ra else set())
-        self.locked = {i for i in self.order if i in lock}
+        self.locked = {i for i in self.order if i in lock} | self.forced
         self.page = self.row = self.col = 0
         self.prompt = None                                  # None: the grid; else the prompt's choice (0 yes, 1 no)
         self.left = False
@@ -263,15 +276,31 @@ class Model:
                     + (' (cursed: the curse sound)' if item_row(self.h, v)[3] & 1 else ''))
         return f'{t}: nothing'
 
+    def flag(self, k):
+        return bool(self.flags[k >> 3] >> (k & 7) & 1)
+
+    def refused(self, cid):
+        return cid in self.out or (self.hp[cid] <= 0 and cid not in self.forced)
+
+    def greyed(self, cid):
+        return cid not in self.order and self.hp[cid] <= 0 and cid not in self.forced
+
     def eff(self, i):
         r = self.rec[i]; lv, cls = r[0x13], r[0x78]
         return lv + (10 if cls > 31 else 0) + (20 if cls > 71 else 0)
 
-    def table_slots(self):
-        """the force's table as X012 uses it (x012_table, x012_table_index): its force slots with a cell, (x, y) in order"""
+    def table_slots(self, k=None):
+        """the force's table as X012 uses it (x012_table, x012_table_index): its force slots with a cell, (x, y) in order;
+        k: table k's instead (4: a second front)"""
         h, gs = self.h, self.h.r32(GSP)
         p = h.r32(h.r32(0x0605E024))
         ptr = [h.r32(p + 4 * k) for k in range(5)]
+        if k is not None:
+            t = ptr[k - 1]
+            if not t: return []
+            n = struct.unpack('>h', h.read(t, 2))[0]
+            return [(x, y) for code, x, y in (struct.unpack('>hhh', h.read(t + 10 + 52 * e, 6)) for e in range(n))
+                    if code == -1 and x != -1]
         k = self.g
         act = self.g if self.battle > 109 and self.battle < 0x8000 else next((i + 1 for i in range(4) if ptr[i]), 0)
         if k == act and self.flags[0x244 >> 3] >> (0x244 & 7) & 1: k = 5
@@ -292,7 +321,7 @@ class Model:
         return self.page * CELLS + self.row * COLS + self.col
 
     def room(self):
-        return len(self.order) < self.limit and any(i not in self.order and self.hp[i] > 0 for i in self.ids)
+        return len(self.order) < self.limit and any(i not in self.order and not self.refused(i) for i in self.ids)
 
     def move(self, d):
         col, row, page, n = self.col, self.row, self.page, len(self.ids)
@@ -343,7 +372,7 @@ class Model:
         if t == 'C' and cid not in self.order:
             if len(self.order) >= self.limit:
                 self.prompt = 0; return f'C on {cid} past the limit {self.limit}: the prompt (no error sound)'
-            if self.hp[cid] <= 0: return f'C on {cid} (no HP): refused'
+            if self.refused(cid): return f'C on {cid} ({"kept out by the story" if cid in self.out else "no HP"}): refused'
             self.order.append(cid); return f'{cid} chosen ({len(self.order)} / {self.limit})'
         if t in 'BC' and cid in self.order:
             if cid in self.locked: return f'{t} on {cid}: locked, refused'
@@ -351,7 +380,7 @@ class Model:
         return f'{t} on {cid}: nothing'
 
     def changed(self):
-        return self.order != self.order0
+        return self.order != self.order0 or self.adjusted
 
     def path(self, m):
         """tokens moving the cursor to member index m (one page: rows and columns)"""
@@ -376,13 +405,13 @@ class Model:
         if self.lead in idx: go(idx[self.lead], 'C', 'CHK')
         out = next((c for c in sim.order if c not in sim.locked), None)
         if out is not None: go(idx[out], 'C', 'CHK')
-        inn = next((c for c in sim.ids if c not in sim.order and sim.hp[c] > 0 and c != out), None)
+        inn = next((c for c in sim.ids if c not in sim.order and not sim.refused(c) and c != out), None)
         if inn is not None: go(idx[inn], 'C', 'CHK')
         while len(sim.order) < sim.limit:
-            x = next((c for c in sim.ids if c not in sim.order and sim.hp[c] > 0), None)
+            x = next((c for c in sim.ids if c not in sim.order and not sim.refused(c)), None)
             if x is None: break
             go(idx[x], 'C')
-        over = next((c for c in sim.ids if c not in sim.order and sim.hp[c] > 0), None)
+        over = next((c for c in sim.ids if c not in sim.order and not sim.refused(c)), None)
         if over is not None and len(sim.order) >= sim.limit: go(idx[over], 'C', 'W2', 'B', 'W1')
         again = next((c for c in sim.order[:-1] if c not in sim.locked), None)
         if again is not None: go(idx[again], 'C', 'C', 'CHK')
@@ -395,7 +424,7 @@ def grid_check(R, h, model, secs, label):
     (0x2100 chosen, 0x2200 not) and its texture (the member's FACE32 picture); the palettes 1 and 2"""
     import lzss
     sprites, vram = vdp1_sprites(secs)
-    faces = [s for s in sprites if s[4] == 32 and s[5] == 32 and s[2] in (0x2100, 0x2200)]
+    faces = [s for s in sprites if s[4] == 32 and s[5] == 32 and s[2] in (0x2100, 0x2200, 0x2300)]
     words, cram, _ = vdp2(secs)
     ffile = h.read(FACE_FILE, 0x400 + 0x200)
     pal = ffile[0x400:0x600]
@@ -410,8 +439,12 @@ def grid_check(R, h, model, secs, label):
         c, r = round((s[6] - x0) / CELL_W), round((s[7] - y0) / CELL_H)
         cells[(r, c)] = s
     # the first member on the page with a face fixes the grid's origin (x0, y0 are its cell's when it is in row 0 / col 0)
-    expect, bad, tex_ok, n_faces = {}, [], 0, 0
+    expect, bad, tex_ok, n_faces, n_grey = {}, [], 0, 0, 0
     big = h.read(FACE_FILE, 0x20000)
+    greys = [((77 * (c & 31) + 150 * (c >> 5 & 31) + 29 * (c >> 10 & 31)) >> 8) * 159 >> 8 for c in struct.unpack('>256H', pal)]
+    gp = cram[0x600 + 2 * GREY0:0x600 + 2 * GREY0 + 64]
+    if gp != b''.join(struct.pack('>H', i | i << 5 | i << 10) for i in range(32)):
+        bad.append('CRAM palette 3 0x20-0x3F is not the 32 greys')
     offs = struct.unpack_from('>256i', big, 0)
     first = model.page * CELLS
     on_page = model.ids[first:first + CELLS]
@@ -423,18 +456,22 @@ def grid_check(R, h, model, secs, label):
     for pos, cid in expect.items():
         s = cells.get(pos)
         if not s: bad.append(f'{cid} at {pos}: no sprite'); continue
-        want = 0x2100 if cid in model.order else 0x2200
+        want = 0x2100 if cid in model.order else 0x2300 if model.greyed(cid) else 0x2200
         if s[2] != want: bad.append(f'{cid} at {pos}: colour {s[2]:#06x}, not {want:#06x}')
         off = offs[cid * 4 + tier(model.rec[cid])]
         w = lzss.decode(big, off)[0]
         px = struct.pack('>%dH' % len(w), *w)
+        if want == 0x2300: px = bytes(GREY0 + greys[b] for b in px[:1024])
+        n_grey += want == 0x2300
         if vram[s[3]:s[3] + 1024] == px[:1024]: tex_ok += 1
         else: bad.append(f'{cid}: texture at {s[3]:08X} is not its FACE32 picture')
         n_faces += 1
     extra = [p for p in cells if p not in expect]
     R.check(not bad and not extra and n_faces == len(have),
             f'{label}: page {model.page + 1} of {model.pages}: {n_faces} faces at their cells ({tex_ok} textures = the member\'s '
-            f'FACE32 picture), chosen {sum(1 for _, c in have if c in model.order)} at 0x2100, the rest at 0x2200'
+            f'FACE32 picture), chosen {sum(1 for _, c in have if c in model.order)} at 0x2100, {n_grey} greyed (no HP) at 0x2300 '
+            f'(the picture through the greys, palette 3 0x20-0x3F), the rest faded at 0x2200'
+            + (f'; kept out {sorted(model.out & set(on_page))}, made to fight {sorted(model.forced & set(on_page))}' if model.out or model.forced else '')
             + (f'; {bad[:6]}' if bad else '') + (f'; sprites at cells no member has: {extra[:6]}' if extra else ''))
 
 
@@ -448,8 +485,18 @@ def windows_open(h):
 
 
 # ---- step 3: the member window and the item cursor (the user's design of 26 Nov, BP15, BP17; the mockup's places) -------
-MW_GEOM = (160, 157, 293, 69)                      # the member window: centre, inside (BP15: 69 lines)
-Q_CENTRE = (160, 168)                              # the prompt's window
+MW_GEOM = (160, 157 + 16, 293, 69)                 # the member window: centre, inside (BP15: 69 lines; round 47: 16 lower)
+Q_CENTRE = (160, 156 + 16)                         # the prompt's text window
+QI = {'yes': (107, 0xD4), 'no': (0xD6, 0xD4), 'label': (0xA0, 0xD4)}   # X021's question (x021_question mode 0)
+GREY0 = 0x20                                       # BPS7's greys: palette 3 0x20-0x3F
+# round 47, BPS8 A: the story's locks (Work/tmp/bprep2/out/bp2_list.md), by bank: (battle, kind, character, limit, flag or None;
+# flag | 0x8000: holds while it is set, else while clear)
+STORY_LOCKS = {
+    1: [(25, 'in', 1, 11, None), (25, 'in', 2, 11, None), (25, 'in', 3, 11, None), (28, 'out', 19, 0, None)],
+    2: [(47, 'in', 27, 0, None), (51, 'in', 29, 0, None)] + [(b, 'in', 32, 0, None) for b in range(54, 59)]
+       + [(61, 'skip', 0, 0, None)] + [(63, 'in', c, 0, None) for c in (20, 21, 22, 23)]
+       + [(63, 'in', 36, 0, 0x412), (63, 'in', 37, 0, 0x412 | 0x8000), (68, 'out', 29, 0, None)],
+}
 ROW_Y = (15, 29, 43, 57)
 L_VALUE, R_VALUE = 62, 130
 STAT_AT = ((0x85, R_VALUE, 15), (0x86, R_VALUE, 29), (0x87, R_VALUE, 43), (0x88, L_VALUE, 43), (0x89, R_VALUE, 57))
@@ -844,6 +891,49 @@ def stats_shown(h, txt, secs):
     return out
 
 
+def question_check(R, h, txt, secs, fb, model, n, q, mw):
+    """the prompt (BPS5 B, BPS6): its text window ("Are you ready for battle?", and the room line when the model says more
+    could be chosen) over X021's question: the yes and no icon windows (their sprites the four pictures of the file's copy,
+    the chosen one lit or not, the other its own) and the label's window (the bank's 0x77 YES or 0x78 NO as the model's
+    choice); the member window closed; the grid, the text window and the question's three windows open"""
+    import lzss
+    bad = []
+    data = fb[0] if fb else None
+    yo, yb = struct.unpack_from('>HH', data, TABLE_OFS + 0x50) if data else (0, 0)
+    pics = None
+    if yo:
+        w = lzss.decode(data, yo)[0]
+        raw = struct.pack('>%dH' % len(w), *w)
+        pics = [raw[k * 0x300:(k + 1) * 0x300] for k in range(4)]
+        if h.read(0x0606CFA0, yb) != data[yo:yo + yb]:
+            bad.append('the file\'s Yes / No stream is not the resident X021\'s (0x0606CFA0)')
+    vram = beetle_vram1(secs)
+    wy, wn, wl = (find_window(h, *QI[k]) for k in ('yes', 'no', 'label'))
+    if not q or mw or not wl: bad.append(f'windows: text {bool(q)}, member {bool(mw)}, label {bool(wl)}')
+    if pics:
+        for k, win in ((0, wy), (1, wn)):
+            sp = [e for e in elems(h, win)] if win else []
+            if len(sp) != 1 or sp[0]['size'] != 0x418 or vram[sp[0]['tex'] * 8:sp[0]['tex'] * 8 + 0x300] not in pics[2 * k:2 * k + 2]:
+                bad.append(f'{("yes", "no")[k]} icon: {[(e["type"], hex(e["size"])) for e in sp]}')
+    sel = model.prompt or 0
+    if wl:
+        got = sorted((e['x'] - 6, txt.by_tex.get(tex_rows(vram, e['tex'] * 8))) for e in elems(h, wl) if e['type'] == 1)
+        word = ''.join(chr(c) if c else '?' for _, c in got)
+        want = ''.join(chr(c) for c, _ in txt.codes(0x78 if sel else 0x77, 7))
+        if word != want: bad.append(f'label {word!r}, not {want!r}')
+    if q:
+        got = sorted((e['y'] - 8, e['x'] - 6, txt.by_tex.get(tex_rows(vram, e['tex'] * 8))) for e in elems(h, q) if e['type'] == 1)
+        lines = {}
+        for y, x, c in got: lines.setdefault(y, []).append(chr(c) if c else '?')
+        text = [''.join(v).replace('?', '') for _, v in sorted(lines.items())]
+        want = ['Areyoureadyforbattle?'] + (['Youstillhaveroominyourforce.'] if model.room() else [])
+        if text != want: bad.append(f'text {text}, the model {want}')
+    R.check(not bad and n == 5, f'the prompt: {n} X003 windows (the grid, the text, X021\'s yes, no and label; the member window '
+            f'closed); the text {"with" if model.room() else "without"} the room line; '
+            + ('the icons X021\'s pictures as the file holds them (= the resident X021\'s stream)' if pics else 'no icons')
+            + f'; the label {"NO" if sel else "YES"}' + (f'; {bad}' if bad else ''))
+
+
 def run(a):
     import reserves_play as RP
     from libretro_host import PAD
@@ -869,6 +959,11 @@ def run(a):
         for i in range(60): h.write(CHARS + 0xB0 * i + 0x99, bytes(1))
         R.say(f'boot frame {f}: the save\'s scene; SYNTHETIC (both runs alike): the characters\' deployed bytes (+0x99: '
               f'{pre["on"]} from the save) cleared so that the deployment shows (it sets them again)')
+        if a.swap_buttons:
+            g_ = h.r32(GSP)
+            h.write(g_ + 0x104, struct.pack('>3H', 0x0100, 0x0600, 0x0200))
+            R.say(f'boot frame {f}: SYNTHETIC: the game\'s button settings changed (game state +0x104 confirm B, +0x106 cancel '
+                  f'A / C, +0x108 menu C): the screen keeps the user\'s buttons (BPS4)')
         if a.all_in_force:
             g = h.read(h.r32(GSP) + 0x102, 1)[0]
             fl = bytearray(h.read(FLAGS, 0x20))
@@ -905,10 +1000,15 @@ def run(a):
         if 'code' not in marks and h.read(TABLE, 4) == MAGIC:
             marks['code'] = f; R.say(f'frame {f}: the overlay read (its table at {TABLE:08X})')
             pre['lut'] = h.read(LUT_TABLE + COL_UP * 32, 64)
-            pre['cram19'] = vdp2(state_sections(h.state_bytes()))[1][2 * COL_UP:2 * COL_UP + 4]
+            cr = vdp2(state_sections(h.state_bytes()))[1]
+            pre['cram19'] = cr[2 * COL_UP:2 * COL_UP + 4]
+            pre['grey'] = cr[0x600 + 2 * GREY0:0x600 + 2 * GREY0 + 64]
+            bid = h.r16(gs + 0x18)
+            pre['skip'] = any(b == bid and k == 'skip' for b, k, _, _, _ in STORY_LOCKS.get(R.bank, []))
+            if pre['skip']: R.say(f'  battle {bid} (bank {R.bank}): the story skips the screen here (BPS8 A)')
         regs = h.read(VREGS, 0x120)
         bgon = struct.unpack_from('>H', regs, 0x20)[0]
-        if 'code' in marks and 'shown' not in marks and bgon & ~0x0202 in (0x0101, 0):
+        if 'code' in marks and 'shown' not in marks and not pre.get('skip') and bgon & ~0x0202 in (0x0101, 0):
             marks['shown'] = f; R.say(f'frame {f}: NBG0 on beside NBG1 (BGON {bgon:#06x}): the picture set up')
         if 'shown' in marks and 'up' not in marks and struct.unpack_from('>H', regs, 0x114)[0] == 0:
             marks['up'] = f
@@ -919,7 +1019,7 @@ def run(a):
             R.shot('screen')
             secs = state_sections(st)
             check_screen(R, *vdp2(secs), fb, R.bank)
-            model = Model(h, ra)
+            model = Model(h, ra, R.bank)
             nib_up = list(model.nib)
             R.say(f'  the force {model.g} (leader {model.lead}, battle {model.battle:#x}): {len(model.ids)} members {model.ids}; the '
                   f'limit {model.limit} (the table\'s usable force slots); the opening choice {model.order}; locked '
@@ -976,8 +1076,7 @@ def run(a):
                     n = windows_open(h)
                     q, mw = find_window(h, *Q_CENTRE), find_window(h, *MW_GEOM)
                     if tk == 'W2':
-                        R.check(n == 2 and q and not mw, f'X003\'s open windows {n}: the grid and the prompt, the member '
-                                f'window closed under it')
+                        question_check(R, h, txt, state_sections(h.state_bytes()), fb, model, n, q, mw)
                         R.shot('prompt')
                     else:
                         R.check(n == 2 and mw and not q, f'X003\'s open windows {n}: the grid and the member window')
@@ -1013,6 +1112,8 @@ def run(a):
                     R.check(pk[:2] == b'\0\0', 'left as it opened: no pick list (BPREP_PICKS magic 0)')
                 R.check(h.read(LUT_TABLE + COL_UP * 32, 64) == pre.get('lut') and cram_now[2 * COL_UP:2 * COL_UP + 4] == pre.get('cram19'),
                         f'X003\'s LUT rows 19, 20 (RAM) and CRAM 19, 20 put back ({pre.get("cram19", b"").hex()})')
+                R.check(cram_now[0x600 + 2 * GREY0:0x600 + 2 * GREY0 + 64] == pre.get('grey'),
+                        'CRAM palette 3 0x20-0x3F (BPS7\'s greys) put back')
                 rec_check(R, h, model, 'as the screen left')
         on = [i for i in range(60) if h.read(CHARS + 0xB0 * i + 0x99, 1)[0]]
         if on and h.r16(gs + 0x18):
@@ -1026,12 +1127,20 @@ def run(a):
     bid = h.r16(R.gs() + 0x18)
     R.say(f'frame {deployed} (+{deployed - t0}): battle {bid:#04x} deployed: {R.names(on)}')
     if a.hold_start: R.check('code' not in marks, 'Start held: the screen skipped (the overlay never read)')
+    elif pre.get('skip'): R.check('code' in marks and 'up' not in marks, 'the story\'s skip (S2 61, BPS8 A): the overlay read, '
+                                   'no screen shown, the battle deployed')
     elif a.bprep: R.check('up' in marks and 'left' in marks, 'the screen shown and left')
     if model:
         order = (model.order if model.changed() else model.order0)
         cells = {i: (h.read(CHARS + 0xB0 * i + 0x7C, 1)[0], h.read(CHARS + 0xB0 * i + 0x7E, 1)[0]) for i in on}
         want = {cid: (x & 0xFF, y & 0xFF) for cid, (x, y) in zip(order, model.slots)}
-        mine = [i for i in on if model.nib[i] & 7 == model.g]
+        mine = [i for i in on if model.nib[i] & 7 == model.g or i in model.forced]
+        f2 = set(model.table_slots(4)) if model.out else set()       # a second front (table 4: the benched members)
+        front2 = [i for i in mine if (cells[i][0], cells[i][1]) in {(x & 0xFF, y & 0xFF) for x, y in f2}]
+        mine = [i for i in mine if i not in front2]
+        if f2:
+            R.check(all(c in front2 for c in model.out if c in on), f'the second front (table 4, {len(f2)} usable slots): '
+                    f'{front2}; kept out of the main team by the story {sorted(model.out)} there')
         R.check(sorted(mine) == sorted(want) and all(cells[i] == want[i] for i in want),
                 f'the deployment: force {model.g}\'s {len(want)} on the table\'s first {len(want)} usable force slots in the order '
                 f'{order} (BP22: the pick order{"" if model.changed() else ", here the opening id order"})'
@@ -1199,6 +1308,7 @@ def main():
     r.add_argument('--script', help='the tokens played at the screen (the module docstring)')
     r.add_argument('--auto', action='store_true', help='a script made from the force (one page)')
     r.add_argument('--all-in-force', action='store_true', help='SYNTHETIC: every character in the force (its reserve)')
+    r.add_argument('--swap-buttons', action='store_true', help='SYNTHETIC: the game\'s button settings changed (BPS4)')
     r.add_argument("--after", type=int, default=3000); r.add_argument("--frames", type=int, default=20000)
     r.add_argument('--cart', default='none', choices=('none', '4mb'))
     c = sub.add_parser('compare')

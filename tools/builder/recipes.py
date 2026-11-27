@@ -237,9 +237,9 @@ def build_bprep(job, switches, work, modules, discs=None, scen='S3'):
     if os.path.isdir(out): shutil.rmtree(out)
     os.makedirs(out)
     job.say(wording.t('msg.build.making_the_battle_preparation_screen'))
-    s1 = linked_discs(discs).get('S1')
+    s1, s3 = linked_discs(discs).get('S1'), linked_discs(discs).get('S3')
     cmd = [sys.executable, '-I', app_paths.repo_path('tools', 'decomp', 'bprep_build.py'), '--scenario', scen, '--out', out,
-           '--modules', modules] + ([f'--disc=S1={s1}'] if s1 else ['--no-disc'])
+           '--modules', modules] + ([f'--disc=S1={s1}'] if s1 else ['--no-disc']) + ([f'--disc=S3={s3}'] if s3 else [])
     if job.run(cmd, cwd=app_paths.REPO, env={'HYBRID_EXTRA_CFLAGS': sw_flags(switches)}) or not os.path.isfile(os.path.join(out, BPREP)):
         raise Failed(wording.t('msg.build.the_battle_preparation_screen_could_not'))
     return os.path.join(out, BPREP)

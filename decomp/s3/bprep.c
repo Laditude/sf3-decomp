@@ -19,9 +19,8 @@
  * 2, the colours at half brightness, as X003's own dimming of its window palette). The limit is the battle's own: the
  * force member slots of the force's table that X012's deployment fills (x012_table / x012_deploy_members). The screen
  * opens with the members the game would deploy (BP3 A: the force's active members with HP, in id order, up to the limit;
- * with RESERVES_ALWAYS after its level fit, as x012_battle_deploy does it). The buttons are the player's own masks: the
- * confirm buttons that are not the menu button (C by default) choose a member or take one out, cancel (B) takes one
- * out; Start, or a choice past the limit (no error sound: BP4), opens "Are you ready for battle?" with "You still have
+ * with RESERVES_ALWAYS after its level fit, as x012_battle_deploy does it). The buttons (round 47: the user's, not the
+ * game's button settings): C chooses a member or takes one out, B takes one out; Start, or a choice past the limit (no error sound: BP4), opens "Are you ready for battle?" with "You still have
  * room in your force." under the limit; Yes writes the force (X002 export 22: the chosen members active, the rest of the
  * force in the reserve) and leaves, No (or cancel) returns. The leader (game state +0x100) and Gracia (0x1F) are locked
  * in when the game would deploy them (BP1 a), with RESERVES_ALWAYS every hero (0, 0x14, 7) too, as X026's x026_locked;
@@ -44,6 +43,12 @@
  * cycle). The values with it on: the record with the item worn recomputed (X002 export 36, as X035's panel does it)
  * and then copied back whole, so nothing of the preview stays (X035's own preview leaves a weapon skill entry for a
  * type it shows). A swap writes the records at once: "left as it opened" stays about the force only.
+ *
+ * Round 47 (27 Nov 2026, BPS4-BPS8): the user's buttons (above; the item cursor A, A or C swaps, B away); the prompt
+ * over X021's own Yes / No question (its icons from the file, copied from the player's S3 disc by the builder) at the
+ * question's place; every window 16 lines lower; members without HP greyed (palette 3's greys) and refused, the
+ * choosable ones not chosen faded; the story's locks of the battle (the file's table: no screen, kept out, made to
+ * fight, the battle's limit), the opening choice written when they change the game's own.
  *
  * The text is X003's (resident): the text system set up here (X003 export 0: its windows, elements and its two tasks;
  * X007 sets it up again for the battle) and its two tasks taken out again as the screen leaves; the windows are NBG1
@@ -129,6 +134,12 @@
                                                          * the force; +0x104 confirm, +0x106 cancel, +0x108 menu */
 #define PAD_PRESS           MEM16(0x060214AE)       /* pressed this frame (and repeating) */
 #define PAD_EDGE            MEM16(0x060214B0)       /* newly pressed */
+#define PAD_REPEAT          MEM16(0x060214B4)       /* pressed, repeating when held (X021's question) */
+/* round 47, BPS4: the buttons the user named, not the game's button settings (GS +0x104-+0x108): Saturn C chooses or
+ * takes out, B takes out, A the item cursor, Start the prompt; in the prompt A, C or Start take the choice, B is No */
+#define PAD_A               0x0400
+#define PAD_B               0x0100
+#define PAD_C               0x0200
 #define PAD_START           0x0800
 #define PAD_LEFT            0x4000
 #define PAD_RIGHT           0x8000
@@ -181,19 +192,29 @@
 #define CELLS               (COLS * ROWS)
 #define CELL_W              36                      /* X026's spacing */
 #define CELL_H              34
+/* round 47, BPS5: "the windows look too high up, the force selection window border is clipping through the top. Lowering
+ * everything by 16-20 pixels or so might be best": every window 16 lines lower than step 3 placed them */
+#define LOWER               16
 #define GRID_X              160                     /* the window: the mockup's top one (its content 294 x 100 at 13, 10) */
-#define GRID_Y              60
+#define GRID_Y              (60 + LOWER)
 #define GRID_W              293                     /* X026's party window 149 wide for 4 columns, 4 columns more */
 #define GRID_H              101
 #define CURSOR_COLOUR       23                      /* X026's */
 #define MEMBERS_MAX         60
-#define Q_X                 160                     /* the prompt's window (centre); its width from the text */
-#define Q_Y                 168
+#define Q_X                 160                     /* the prompt's text window (centre); its width from the text */
+#define Q_Y                 (156 + LOWER)           /* above X021's question: its icons and label at their own place */
+#define QI_Y                0xD4                    /* (x021_question mode 0: y 212; yes at x 107, no at 0xD6, label 0xA0) */
+#define QI_YES_X            107
+#define QI_NO_X             0xD6
+#define QI_LABEL_X          0xA0
+#define SE_Q                0x201                   /* x021_question_input's sound for every key */
+#define PAL_GREY            3                       /* BPS7's greyed faces: 32 greys at palette 3's 0x20-0x3F (CRAM */
+#define GREY0               0x20                    /* 0x25F00640, black and unused in the game's states; kept, put back) */
 #define TEXT_WHITE          7
 /* the member window (the mockup's middle one: its inside at the grid's x, from line 123 under the grid's frame; BP15:
  * 69 lines, the bottom frame's dark blue from the accessory icon's bottom edge; places in its inside) */
 #define M_X                 160
-#define M_Y                 157
+#define M_Y                 (157 + LOWER)
 #define M_W                 293
 #define M_H                 69
 #define ROW(k)              (15 + 14 * (k))         /* the stats' rows */
@@ -234,6 +255,7 @@ static u16 saved_regs[VREGS_BYTES / 2];
 static u16 saved_cram[3][256];                      /* palettes 1, 2 and 5 */
 static u16 saved_lut[2][16];                        /* X003's LUT rows 19, 20 (RAM) and CRAM 19, 20 */
 static u16 saved_c19[2];
+static u16 saved_grey[32];                          /* CRAM palette 3's 0x20-0x3F (the greys) */
 static u8 rec_copy[REC_BYTES];                      /* a record kept over the preview's recompute */
 /* the stats' places: ATK, DEF, AGL, MOV, LCK (their values' right ends and rows) */
 static const s16 stat_x[STATS] = {R_VALUE, R_VALUE, R_VALUE, L_VALUE, R_VALUE};
@@ -244,6 +266,10 @@ static struct {
     s8 id[MEMBERS_MAX];
     u8 chosen[MEMBERS_MAX];                         /* by member: 0 or its place in the pick order + 1 */
     u8 locked[MEMBERS_MAX];
+    u8 out[MEMBERS_MAX];                            /* BPS8: kept out by the story (faded, refused) */
+    u8 forced[MEMBERS_MAX];                         /* BPS8: made to fight by the story (chosen, locked) */
+    s16 adjusted;                                   /* the locks changed the game's own opening choice: write it */
+    u8 grey[256];                                   /* the faces' colours as grey levels 0-31 (BPS7) */
     s16 limit, picks;                               /* the battle's force slots; how many are chosen */
     s8 order0[MEMBERS_MAX];                         /* the opening choice's pick order (members), to tell a change */
     s16 picks0;
@@ -380,30 +406,69 @@ static void unpick(s32 m)
     S.picks--;
 }
 
+/* BPS8 (round 47, "A)"): an entry of the file's lock table holds for this battle (its battle id, and its story flag
+ * clear, or set with BPREP_FLAG_SET; BPREP_FLAG_ANY always) */
+static s32 lock_holds(const BprepTable *t, s32 k, s32 battle)
+{
+    u32 f = t->lock[k].flag;
+    if (t->lock[k].battle != battle) return 0;
+    if (f == BPREP_FLAG_ANY) return 1;
+    return !x002_flag(f & 0x7FFF) == !(f & BPREP_FLAG_SET);
+}
+
 /* the force, the limit and the opening choice (BP3 A: what the game would deploy now). With RESERVES_ALWAYS a force over
  * the limit is first brought down to it as x012_battle_deploy does (X002's fit 0x0602A840: the active member of lowest
  * effective level, the last of equals, to the reserve, never the force's hero or 31; at most 21 passes), here on the
  * list only; then the active members with HP, in id order, up to the limit (x012_deploy_members skips those without).
- * The locks (BP1 a): the leader and Gracia, with RESERVES_ALWAYS every hero, when chosen here. 0: no screen (no table
- * for the force, or nobody in it) */
+ * The locks (BP1 a): the leader and Gracia, with RESERVES_ALWAYS every hero, when chosen here. The story's locks (BPS8
+ * A, the file's table): a battle without a screen (S2 61); a member kept out (faded, refused: S1 28 Fynnding, S2 68
+ * David); a member who fights (S1 25, S2 47, 51, 54-58, 63): chosen and locked whatever their HP or place, added to the
+ * list when the force doesn't hold them, the rest of the choice filling the limit as before; a limit of the battle's own
+ * (S1 25: 11, the 12th its guest). When the locks make the opening choice differ from the game's own (the rule above),
+ * the screen writes it even if left as it opened. 0: no screen (no table for the force, nobody in it, or a lock) */
 __attribute__((optimize("no-bit-tests")))   /* the locks' == chain as compares: a bit mask needs libgcc's variable shift */
 static s32 force_read(void)
 {
+    const BprepTable *t = (const BprepTable *)BPREP_TABLE;
     u8 *gs = GS;
     s16 ids[MEMBERS_MAX + 2];
-    u8 on[MEMBERS_MAX];
-    s32 g = gs[0x102], n, i, k, best, bl, lv, ld, act;
+    u8 on[MEMBERS_MAX], plain[MEMBERS_MAX];
+    s32 g = gs[0x102], b = MEMS16(gs + 0x18), nl, n, i, j, m, tl, best, bl, lv, ld, act, nf, fill;
     if (g < 1 || g > 4) return 0;
-    S.limit = battle_limit(g);
+    nl = t->magic == BPREP_MAGIC && t->version >= 2 ? t->nlocks : 0;
+    S.limit = tl = battle_limit(g);                 /* (tl: the table's, for the game's own choice below) */
     n = x002_members(0, ids);
     if (S.limit <= 0 || n <= 0) return 0;
     if (n > MEMBERS_MAX) n = MEMBERS_MAX;
-    S.n = n;
     for (act = 0, i = 0; i < n; i++) {
         S.id[i] = ids[i];
         on[i] = active(ids[i]);
         act += on[i];
+        S.out[i] = S.forced[i] = 0;
     }
+    for (j = 0; j < nl; j++) {
+        if (!lock_holds(t, j, b)) continue;
+        if (t->lock[j].kind == BPREP_LOCK_SKIP) return 0;
+        if (t->lock[j].limit) S.limit = t->lock[j].limit;
+        for (i = 0; i < n && S.id[i] != t->lock[j].id; i++);
+        if (i == n && t->lock[j].kind == BPREP_LOCK_IN && n < MEMBERS_MAX) {   /* the story adds them: in id order */
+            for (i = 0; i < n && S.id[i] < t->lock[j].id; i++);
+            for (m = n; m > i; m--) {
+                S.id[m] = S.id[m - 1];
+                on[m] = on[m - 1];
+                S.out[m] = S.out[m - 1];
+                S.forced[m] = S.forced[m - 1];
+            }
+            S.id[i] = t->lock[j].id;
+            on[i] = S.out[i] = S.forced[i] = 0;
+            n++;
+        }
+        if (i < n) {
+            if (t->lock[j].kind == BPREP_LOCK_OUT) S.out[i] = 1;
+            if (t->lock[j].kind == BPREP_LOCK_IN) S.forced[i] = 1;
+        }
+    }
+    S.n = n;
     if (OPT(RESERVES_ALWAYS) && act > S.limit) {
         ld = gs[0x100];
         if ((s32)(x002_nibble(ld * 4) & 7) != g) {
@@ -411,7 +476,7 @@ static s32 force_read(void)
             else if ((s32)(x002_nibble(0x14 * 4) & 7) == g) ld = 0x14;
             else if ((s32)(x002_nibble(7 * 4) & 7) == g) ld = 7;
         }
-        for (k = 0; k <= 20 && act > S.limit; k++) {
+        for (j = 0; j <= 20 && act > S.limit; j++) {
             best = -1;
             bl = 100;
             for (i = 0; i < n; i++) {
@@ -426,19 +491,37 @@ static s32 force_read(void)
             act--;
         }
     }
-    for (i = 0; i < n; i++) {
+    for (nf = 0, i = 0; i < n; i++) nf += S.forced[i];
+    for (act = fill = 0, i = 0; i < n; i++) {
+        plain[i] = on[i] && hp(S.id[i]) > 0 && act < tl;         /* the game's own choice (no locks) */
+        act += plain[i];
         S.chosen[i] = 0;
         S.locked[i] = 0;
-        if (on[i] && hp(S.id[i]) > 0 && S.picks < S.limit) {
+        if (S.forced[i] || (on[i] && hp(S.id[i]) > 0 && !S.out[i] && fill + nf < S.limit)) {
+            fill += !S.forced[i];
             pick(i);
-            k = S.id[i];
-            S.locked[i] = k == gs[0x100] || k == 0x1F || (OPT(RESERVES_ALWAYS) && (k == 0 || k == 0x14 || k == 7));
+            j = S.id[i];
+            S.locked[i] = S.forced[i] || j == gs[0x100] || j == 0x1F
+                || (OPT(RESERVES_ALWAYS) && (j == 0 || j == 0x14 || j == 7));
         }
+        if (!plain[i] != !S.chosen[i]) S.adjusted = 1;
     }
     for (i = 0; i < n; i++)
         if (S.chosen[i]) S.order0[S.chosen[i] - 1] = i;
     S.picks0 = S.picks;
     return 1;
+}
+
+/* a member that can't be chosen: kept out by the story, or without HP (BPS7: greyed) and not made to fight */
+static s32 refused(s32 m)
+{
+    return S.out[m] || (hp(S.id[m]) <= 0 && !S.forced[m]);
+}
+
+/* BPS7's look: greyed (no HP: refused, palette 3's greys), chosen (palette 1), else faded (palette 2) */
+static s32 greyed(s32 m)
+{
+    return !S.chosen[m] && hp(S.id[m]) <= 0 && !S.forced[m];
 }
 
 /* the choice changed from the opening one (the members or their order) */
@@ -452,17 +535,15 @@ static s32 changed(void)
 }
 
 /* the force written (X002 export 22: the chosen members active, the rest of the force in the reserve) and the pick
- * order for X012 (BPREP_PICKS); nothing when the choice is the opening one */
+ * order for X012 (BPREP_PICKS); nothing when the choice is the opening one and the story's locks didn't change the game's
+ * own (then the battle's start hooks act as without the screen) */
 static void force_write(void)
 {
     u8 *gs = GS, *pk = (u8 *)BPREP_PICKS;
     s32 i, g = gs[0x102], n = 0;
-    u32 v;
-    if (!changed()) return;
-    for (i = 0; i < S.n; i++) {
-        v = x002_nibble(S.id[i] * 4);
-        x002_nibble_set(S.id[i] * 4, S.chosen[i] ? v & 7 : (v & 7) | 8);
-    }
+    if (!changed() && !S.adjusted) return;
+    for (i = 0; i < S.n; i++)                       /* (a member the story adds joins force g) */
+        x002_nibble_set(S.id[i] * 4, S.chosen[i] ? g : g | 8);
     for (i = 0; i < S.n; i++)
         if (S.chosen[i] && S.chosen[i] <= BPREP_PICKS_MAX) {
             pk[5 + S.chosen[i]] = S.id[i];
@@ -476,10 +557,11 @@ static void force_write(void)
 
 /* ---- the faces and the grid ------------------------------------------------------------------------------------ */
 /* the force's FACE32 file (A, B, C by the force, as X026) at FACE_FILE, its palette into palette 1 and at half
- * brightness into palette 2 (both saved first) */
+ * brightness into palette 2 (both saved first); BPS7's greys: each colour's grey level (its luminance, 0.62 of it as the
+ * study's mockup greyed the portraits) and 32 greys in palette 3 from GREY0 (saved first) */
 static void faces_load(void)
 {
-    s32 g = GS[0x102], i;
+    s32 g = GS[0x102], i, l;
     const u16 *pal = (const u16 *)(FACE_FILE + 0x400);
     u16 c;
     S.faces_ok = 0;
@@ -492,6 +574,12 @@ static void faces_load(void)
         c = pal[i];
         MEM16(CRAM_PAL(PAL_FACES) + 2 * i) = c;
         MEM16(CRAM_PAL(PAL_FADED) + 2 * i) = (c & 0x8000) | ((c & 0x7BDE) >> 1);
+        l = (77 * (c & 31) + 150 * (c >> 5 & 31) + 29 * (c >> 10 & 31)) >> 8;
+        S.grey[i] = (l * 159) >> 8;
+    }
+    for (i = 0; i < 32; i++) {
+        saved_grey[i] = MEM16(CRAM_PAL(PAL_GREY) + 2 * (GREY0 + i));
+        MEM16(CRAM_PAL(PAL_GREY) + 2 * (GREY0 + i)) = i | i << 5 | i << 10;
     }
     S.faces_ok = 1;
 }
@@ -515,11 +603,11 @@ static void cell_pic(u8 *e, u32 vram, s32 size, s32 mode, s32 colr)
     MEM16(e + 46) = 0;                              /* drawn anew */
 }
 
-/* the page's cells: each member's face, coloured or faded, an empty cell nothing (the textures of the page before freed
- * and made for this one) */
+/* the page's cells: each member's face, coloured, faded or greyed (its pixels made the grey levels, palette 3), an empty
+ * cell nothing (the textures of the page before freed and made for this one) */
 static void cells_draw(void)
 {
-    s32 c, m, off;
+    s32 c, m, off, i;
     for (c = 0; c < CELLS; c++) {
         if (S.hface[c] >= 0) s1st_tex_free(S.hface[c]);
         S.hface[c] = -1;
@@ -529,6 +617,8 @@ static void cells_draw(void)
         off = m < S.n ? face_of(S.id[m]) : 0;
         if (off) {
             s1st_decompress(FACE_FILE + off, BUF);
+            if (greyed(m))
+                for (i = 0; i < 32 * 32; i++) MEM8(BUF + i) = GREY0 + S.grey[MEM8(BUF + i)];
             S.hface[c] = s1st_handle_alloc();
             S.vface[c] = s1st_tex_set(S.hface[c], 32, 32, 2, BUF, 64);
             if (!S.vface[c]) {
@@ -537,7 +627,8 @@ static void cells_draw(void)
             }
         }
         if (S.hface[c] >= 0)
-            cell_pic(S.cell[c], S.vface[c], 0x420, 0xE0, COLR_FACE(S.chosen[m] ? PAL_FACES : PAL_FADED));
+            cell_pic(S.cell[c], S.vface[c], 0x420, 0xE0,
+                     COLR_FACE(greyed(m) ? PAL_GREY : S.chosen[m] ? PAL_FACES : PAL_FADED));
         else
             cell_pic(S.cell[c], S.vblank, 0x108, 0xA0, 0x2000);
     }
@@ -659,57 +750,117 @@ static s32 width(const char *s)
     return w;
 }
 
-/* "Are you ready for battle?" Yes / No (with "You still have room in your force." under the limit: BP4); left / right
- * choose, confirm or Start takes the choice, cancel is No. 1 yes */
+/* a sprite element of the question (as x021_cmd_set: scale, 2, mode 0xA0, colour 0x2000, the size, the layout, +46 bit
+ * 14) in window w at (16, 12) */
+static u8 *q_icon(u8 *w, u32 layout)
+{
+    u8 *c = x003_elem_new();
+    if (!c) return 0;
+    MEM16(c + 8) = 16;
+    MEM16(c + 10) = 12;
+    MEM32(c + 12) = 0x10000;
+    MEM16(c + 16) = 2;
+    MEM16(c + 20) = 0xA0;
+    MEM16(c + 22) = 0x2000;
+    MEM16(c + 26) = 32 / 8 << 8 | 24;
+    MEM16(c + 24) = layout >> 3;
+    MEM16(c + 44) = 0;
+    MEM16(c + 46) |= 0x4000;
+    x003_elem_attach(w, c, 2);
+    return c;
+}
+
+/* the question's label (X021's: message 0x77 at 8 or 0x78 at 6, the bank's YES / NO) */
+static void q_label(u8 *w, s32 sel)
+{
+    x003_window_clear(w);
+    x003_style_reset();
+    x003_text_at(sel ? 0x78 : 0x77, w, sel ? 6 : 8, 0);
+}
+
+/* "Are you ready for battle?" (with "You still have room in your force." as a second line when more could be chosen:
+ * BP4, BPS6) in a window over X021's own yes / no question (BPS5 B): the yes and no icons (the builder's copy of X021's
+ * four pictures from the player's disc) in two frameless windows at x 107 and 0xD6 and the label's window between
+ * (0xA0; 48 x 16), at the question's own place (y 0xD4); as x021_question / x021_question_input: the chosen icon blinks
+ * (every 7 frames) and pulses (its scale 1.0-1.3 by 0x1000 a frame), left / right choose (the repeating pad), every key
+ * sound 0x201; A, C or Start take the choice, B is No (BPS4). Without the icons (no S3 disc at the build) the label
+ * alone. 1 yes */
 static s32 ready(void)
 {
-    static const char q1[] = "Are you ready for battle?", q2[] = "You still have room in your force.", yes[] = "Yes",
-                      no[] = "No";
-    s32 room = 0, lines, w, h, y, bw, sel = 0, x[2], k;
+    static const char q1[] = "Are you ready for battle?", q2[] = "You still have room in your force.";
+    const BprepTable *t = (const BprepTable *)BPREP_TABLE;
+    s32 room = 0, lines, w, sel = 0, k, j, tick = 0, grow = 1, icons;
+    u8 blink[2] = {0, 0};
+    s16 hd[4];
+    u32 lay[4];
+    u8 *win, *qw[3] = {0, 0, 0}, *qc[2] = {0, 0};
     u16 pad;
-    u8 *win, *cur;
     if (S.picks < S.limit)                          /* under the limit, with someone left who could be added */
         for (k = 0; k < S.n; k++)
-            if (!S.chosen[k] && hp(S.id[k]) > 0) room = 1;
+            if (!S.chosen[k] && !refused(k)) room = 1;
     lines = room ? 2 : 1;
     w = width(q1);
     if (room && width(q2) > w) w = width(q2);
     w += 24;
-    h = 16 * (lines + 1) + 12;
-    win = x003_window_open_se(Q_X, Q_Y, w, h, 0);
+    win = x003_window_open_se(Q_X, Q_Y, w, 16 * lines + 4, 0);
     if (!win) return 1;
     x003_style_reset();
     x003_colour(TEXT_WHITE);
-    x003_string(q1, win, (w - width(q1)) / 2, 2);
-    if (room) x003_string(q2, win, (w - width(q2)) / 2, 18);
-    y = 16 * lines + 10;
-    bw = (width(yes) > width(no) ? width(yes) : width(no)) + 12;
-    x[0] = w / 2 - 34;
-    x[1] = w / 2 + 34;
-    x003_string(yes, win, x[0] - width(yes) / 2, y);
-    x003_string(no, win, x[1] - width(no) / 2, y);
-    cur = x003_cursor_new(win, 0, bw, 18, 0);
-    x003_cursor_move(cur, x[0] - bw / 2, y - 2, CURSOR_COLOUR);
+    x003_string(q1, win, (w - width(q1)) / 2, 0);
+    if (room) x003_string(q2, win, (w - width(q2)) / 2, 16);
+    icons = t->magic == BPREP_MAGIC && t->version >= 2 && t->yn_offset;
+    if (icons) {
+        s1st_decompress(BPREP_BASE + t->yn_offset, BUF);
+        for (k = 0; k < 4; k++) {
+            hd[k] = s1st_handle_alloc();
+            lay[k] = s1st_tex_set(hd[k], 32, 24, 2, BUF + (k >> 1) * 0x600 + (k & 1) * 0x300, 64);
+        }
+        qw[0] = x003_window_open_se(QI_YES_X, QI_Y, 32, 24, 1);
+        qw[1] = x003_window_open_se(QI_NO_X, QI_Y, 32, 24, 1);
+    }
+    qw[2] = x003_window_open_se(QI_LABEL_X, QI_Y, 48, 16, 0);
+    for (k = 0; k < 3; k++)
+        if (qw[k]) MEM16(qw[k] + 22) = 3 + k;
+    if (icons && qw[0] && qw[1]) {
+        qc[0] = q_icon(qw[0], lay[0]);
+        qc[1] = q_icon(qw[1], lay[2]);
+    }
+    if (qw[2]) q_label(qw[2], 0);
     for (;;) {
+        if (++tick > 6) {                           /* the chosen icon's blink */
+            tick = 0;
+            blink[sel] = !blink[sel];
+            if (qc[sel]) MEM16(qc[sel] + 24) = lay[2 * sel + blink[sel]] >> 3;
+        }
+        if (qc[sel]) {                              /* its pulse; the other at 1.0 */
+            MEM32(qc[sel] + 12) += grow ? 0x1000 : -0x1000;
+            if (MEMS32(qc[sel] + 12) > 0x14FFF) grow = 0;
+            if (MEMS32(qc[sel] + 12) <= 0xFFFE) grow = 1;
+            if (qc[!sel]) MEM32(qc[!sel] + 12) = 0x10000;
+        }
         s1st_frame_wait(1);
-        pad = PAD_PRESS;
-        k = -1;
-        if (pad & PAD_LEFT) k = 0;
-        if (pad & PAD_RIGHT) k = 1;
-        if (k >= 0 && k != sel) {
-            sel = k;
-            s1st_sound(SE_MOVE);
-            x003_cursor_move(cur, x[sel] - bw / 2, y - 2, CURSOR_COLOUR);
+        pad = PAD_REPEAT;
+        j = pad & PAD_LEFT ? 0 : pad & PAD_RIGHT ? 1 : -1;
+        if (j >= 0) {
+            s1st_sound(SE_Q);
+            if (j != sel && qw[2]) q_label(qw[2], j);
+            sel = j;
+            continue;
         }
         pad = PAD_EDGE;
-        if (pad & (MEM16(GS + 0x104) | PAD_START)) break;
-        if (pad & MEM16(GS + 0x106)) {
+        if (pad & (PAD_A | PAD_C | PAD_START)) break;
+        if (pad & PAD_B) {
             sel = 1;
             break;
         }
     }
-    s1st_sound(SE_PICK);
+    s1st_sound(SE_Q);
+    for (k = 0; k < 3; k++)
+        if (qw[k]) x003_window_close_se(qw[k]);
     x003_window_close_se(win);
+    s1st_frame_wait(1);
+    if (icons)
+        for (k = 0; k < 4; k++) s1st_tex_free(hd[k]);
     return sel == 0;
 }
 
@@ -1024,7 +1175,7 @@ static s32 items_frame(void)
         items_close();
         return prompt();
     }
-    if (pad & MEM16(GS + 0x104)) {
+    if (pad & (PAD_A | PAD_C)) {
         s = islot() - 2;
         if (s < 0 || wearable(id, s) < 0) {
             s1st_sound(SE_REFUSE);
@@ -1035,7 +1186,7 @@ static s32 items_frame(void)
         s1st_sound(x002_item(p)[3] & 1 ? SE_CURSE : SE_PICK);
         member_draw(S.who);
         icur_place();
-    } else if (pad & MEM16(GS + 0x106)) {
+    } else if (pad & PAD_B) {
         s1st_sound(SE_REFUSE);
         items_close();
     }
@@ -1062,18 +1213,18 @@ static void screen(void)
         else if (pad & PAD_UP) cursor_move(2);
         else if (pad & PAD_DOWN) cursor_move(3);
         pad = PAD_EDGE;
-        toggle = MEM16(GS + 0x104) & ~MEM16(GS + 0x108);
-        cancel = MEM16(GS + 0x106);
+        toggle = PAD_C;
+        cancel = PAD_B;
         m = S.page * CELLS + S.row * COLS + S.col;
         if (pad & PAD_START) {
             if (prompt()) return;
-        } else if ((pad & MEM16(GS + 0x108)) && S.mwin)
+        } else if ((pad & PAD_A) && S.mwin)
             items_open();
         else if ((pad & toggle) && !S.chosen[m]) {
             if (S.picks >= S.limit) {
                 if (prompt()) return;       /* past the limit: the prompt, no error sound (BP4) */
-            } else if (hp(S.id[m]) <= 0)
-                s1st_sound(SE_REFUSE);      /* not deployed by X012 */
+            } else if (refused(m))
+                s1st_sound(SE_REFUSE);      /* kept out by the story, or no HP (X012 would not deploy them) */
             else {
                 s1st_sound(SE_PICK);
                 pick(m);
@@ -1149,11 +1300,13 @@ void bprep_main(u32 bank, s32 file)
     if (S.vblank) s1st_tex_free(S.hblank);
     colours_put_back();
     for (i = 0; i < n; i++) s1st_task_remove(S.tasks[i]);
-    if (S.faces_ok)
+    if (S.faces_ok) {
         for (i = 0; i < 256; i++) {
             MEM16(CRAM_PAL(PAL_FACES) + 2 * i) = saved_cram[0][i];
             MEM16(CRAM_PAL(PAL_FADED) + 2 * i) = saved_cram[1][i];
         }
+        for (i = 0; i < 32; i++) MEM16(CRAM_PAL(PAL_GREY) + 2 * (GREY0 + i)) = saved_grey[i];
+    }
     if (pic)
         for (i = 0; i < BPREP_PIC_COLOURS; i++) MEM16(BPREP_CRAM + 2 * i) = saved_cram[2][i];
     for (i = 0; i < VREGS_BYTES / 2; i++) VREG(2 * i) = saved_regs[i];
