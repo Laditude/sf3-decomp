@@ -436,6 +436,12 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   essential - are there any other methods we can consider? I saw another widescreen project that pushed to 352x256 and has
   legible text, is it just a matter of reconsidering proportions?" So: the narrowed-font options are rejected; a 352-wide
   mode is being studied (Work/runs/agents/2026-11-26_wide352.md); C phase 2 waits.
+- **27 Nov 2026, round 44** (verbatim in `answers_44.md`):
+  - Royal Guard / White Lord pictures and the PD's name: "1 - yes / 2 - yes" (the pictures show the units meant; the PD
+    Standalone also calls 0x69 "White Lord").
+  - The switching point, where Medion's post-battle scene starts showing: "In S2 There's a blackout between the nod and force
+    leaving, and Cambpells' line "Come to think of it". The cut should come in after that blackout where the scene holding
+    Campbell's line starts."
 - **27 Nov 2026, round 43** (verbatim with each row's assumption and options in `answers_43.md`):
   - Art, the Standalones and the names: "Yes, they should all be drawing from the same pool of definitive models. Add PD's white
     lord to the all in one - except I thought White Lords (Spiriel troops with red sword and white armour) already were. The
