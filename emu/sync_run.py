@@ -53,7 +53,15 @@ SYNC_CUT_S1_FLANKED, unit 0 (Synbios) set on cell (18, 19) in region 3 (its ambu
 before SYNC_CUT_S1_BRIDGE flag 0x282 (a force member on the middle of the bridge, which slot 8 sets); S2 battle B10 (bank
 2 row 16) before SYNC_CUT_S2_PARTC flags 0x213 (region 3: part B) and, after part B, 0x217 (region 7: part C, a round
 later); each --aid-after frames into the battle (default 1,500), again every 3,000; no forced win in these battles
-before their cut."""
+before their cut.
+
+(28 Nov 2026, sync5) The waterfall's fallback and retry (docs/SYNC_BATTLES.md "Phase 3"): a switch armed early (the table's
+`armed_with`: S1 97 -> 128 after battle B15 won before its ambush) is taken as the switch that fired when it comes before
+the due one, and the chain goes on after it; done bits cleared (a resumed waterfall battle lost: its defeat hook,
+decomp/include/sync_fall.h) make the group's first switch the next again (a "retry" row; the split watch's held records
+forgotten); the table's `retry` switch (S2's B10 lost: its defeat exit into S1) is checked as a switch and leaves the next
+one as it was. --force-win BANK:ROW (SYNTHETIC) lets that battle's forced wins end it before its cut; --force-loss
+BANK:ROW (SYNTHETIC) sets its leader to 0 HP 600 frames after its record was applied (once)."""
 import os, sys, re, json, struct, hashlib, argparse, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -209,6 +217,11 @@ def main():
     ap.add_argument('--split-aids', action='store_true', help='SYNTHETIC: the waterfall\'s battles moved to their cut points '
                     '(the docstring\'s Phase 3); no forced win in them before their cut')
     ap.add_argument('--aid-after', type=int, default=1500, help='--split-aids: frames into the battle before the first aid')
+    ap.add_argument('--force-win', action='append', default=[], metavar='BANK:ROW', help='SYNTHETIC: in that bank\'s battle '
+                    'row the forced wins as in any battle, the split aids off (a battle won before its cut: the fallback)')
+    ap.add_argument('--force-loss', action='append', default=[], metavar='BANK:ROW', help='SYNTHETIC: in that bank\'s battle '
+                    'row, 600 frames after its record was applied (a split battle resumed), its leader to 0 HP once (the '
+                    'battle lost: the waterfall\'s retry)')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--bypass-select', action='store_true', help='SYNTHETIC: the Campaign select\'s list skipped (the title\'s '
                     'call of it made to return "chosen", the choice byte written): the 23 Nov all-in-one images\' list takes '
@@ -221,6 +234,9 @@ def main():
     from libretro_host import Host, PAD, POKE_CORE
     table = json.load(open(a.table, encoding='utf-8'))
     sws = table['switches']
+    retry = (table.get('retry') or [None])[0]                # (28 Nov 2026) the waterfall's retry switch (out of the chain)
+    force_win = {tuple(int(x) for x in v.split(':')) for v in a.force_win}
+    force_loss = {tuple(int(x) for x in v.split(':')): 1 for v in a.force_loss}
     shared = shared_mask(table['shared_flags'])
     camp = campaign_addr(a.layer_map)
     lmap = open(os.path.join(os.path.dirname(a.layer_map), 'layer.map'), encoding='utf-8').read()
@@ -471,6 +487,8 @@ def main():
     codeskips = []                                           # (phase 3) the unseen runs to a code point: (from, to, bank, scene, msg)
     splits, held = [], {}                                    # (phase 3) the split watch's rows; battle id -> the cut's tables
     sw_seen = {SPLIT_HOME: bytes(5), SPLIT_TMP2: bytes(5)}
+    applied = [None]                                         # (28 Nov 2026) the last record applied: (battle id, frame)
+    retries = []                                             # (28 Nov 2026) the waterfall's retries: (frame, bits cleared, bank)
 
     def tables():
         return h.read(MONS + 0xB0 * 0x80, 60 * 0xB0), h.read(CHARS, 60 * 0xB0), h.read(gs(), 0x120)
@@ -524,6 +542,7 @@ def main():
             say(f'  frame {f}: SPLIT battle {bid:#x} back from its record ({f - f0} frames after the cut): every kept byte of '
                 f'its units, the round and turn order as at the cut: ' + ('ok' if ok else 'FAIL ' + ', '.join(bad[:12])))
             if not ok and first_fail[0] is None: first_fail[0] = f'the continuation of battle {bid:#x} at frame {f}'
+            applied[0] = (bid, f)
 
     def aid_due():
         """--split-aids: the aid for this battle row and the due switch's cut, or None"""
@@ -606,10 +625,35 @@ def main():
         since = 0 if moved else since + 1                   # walkers), so not for good
         if moved: menu_at = None
         elif not in_battle and menu_at is None and h.read(FIELD_MENU, 1)[0]: menu_at = f
+        # (28 Nov 2026) the waterfall's retry (a resumed battle lost: its defeat hook, sync_fall.h): the group's done bits
+        # cleared (and the retry switch's arming bit set, which no switch sets): its first switch is the next again
+        gone = [d for d in prev.done if d not in snap.done]
+        armbit = retry['after'] - 1 if retry else None
+        if gone:
+            retries.append((f, gone, snap.bank, snap.scene))
+            say(f'  frame {f}: RETRY the waterfall\'s done bits {gone} cleared (bank {snap.bank} scene {snap.scene}): switch '
+                f'{min(gone) + 1} is the next again; records {h.read(SPLIT_HOME, 1)[0]}/{h.read(SPLIT_TMP2, 1)[0]}, mark '
+                f'{snap.cut}' + ('; the retry switch armed' if armbit in snap.done and armbit not in prev.done else ''))
+            done = min(gone)
+            held.clear(); applied[0] = None
+            prev = snap
+            continue
+        if armbit is not None and armbit in snap.done and armbit not in prev.done:
+            say(f'  frame {f}: the retry switch\'s arming bit {armbit} set'); prev = snap; continue
         # a switch: a new done bit
         if len(snap.done) != len(prev.done):
             k = done
             sw = sws[k] if k < len(sws) else None
+            new = [d for d in snap.done if d not in prev.done]
+            if sw is not None and new and new[0] != sw['seq']:
+                alt = sws[new[0]] if new[0] < len(sws) else retry if retry and new[0] == retry['seq'] else None
+                if alt is not None and alt.get('armed_with') and done + 1 >= alt['armed_with']:
+                    say(f'  frame {f}: switch {alt["seq"] + 1} fired before switch {k + 1}: armed with switch '
+                        f'{alt["armed_with"]} (the fallback: a battle won before its cut)')
+                    sw, k = alt, alt['seq']
+                elif alt is not None and alt is retry:
+                    say(f'  frame {f}: the retry switch fired ({retry["out"]} {retry["from"]} -> {retry["to"]})')
+                    sw = dict(retry, key='retry')
             if sw is None:
                 stop = f'a done bit past the table ({snap.done})'; break
             # the scene request goes on after the done bit is set (a first entry loads the bank's X033: 1ST's load-now
@@ -626,14 +670,17 @@ def main():
             checks = check_switch(sw, before, after)
             report.append((sw, f, how_sw, checks))
             bad = [x for x in checks if not x[1]]
-            say(f'== switch {k + 1}/{len(sws)} ({sw["out"]} {sw["from"]} -> {sw["to"]}, into {sw["into"]}) at frame {f}, '
+            say(f'== {"switch " + str(k + 1) if sw.get("key") != "retry" else "the retry switch"}/{len(sws)} ({sw["out"]} '
+                f'{sw["from"]} -> {sw["to"]}, into {sw["into"]}) at frame {f}, '
                 f'{how_sw}: ' + ('all checks ok' if not bad else 'FAIL: ' + '; '.join(f'{n}: {fmt(g)} (want {fmt(w)})' for n, _, g, w in bad)))
             if bad and first_fail[0] is None: first_fail[0] = f'switch {k + 1}: ' + bad[0][0]
-            done += 1
+            # (28 Nov 2026) the fallback: the chain goes on after it; the retry switch: the group's first is still the next
+            if sw.get('key') != 'retry': done = k + 1
             last_switch_f = f
             first_line[:] = [k + 1, h.r32(MSG), f]
-            if a.states: h.save_state(os.path.join(states, f'switch_{k + 1:02d}.state'))
-            try: h.screenshot(os.path.join(a.out, f'switch_{k + 1:02d}.png'))
+            tag = f'{k + 1:02d}' if sw.get('key') != 'retry' else f'retry_{f}'
+            if a.states: h.save_state(os.path.join(states, f'switch_{tag}.state'))
+            try: h.screenshot(os.path.join(a.out, f'switch_{tag}.png'))
             except Exception: pass
             prev, pre, req, how_sw = after, after, None, 'by the game'
             if bad: stop = f'a failed check at switch {k + 1}'; break
@@ -658,7 +705,15 @@ def main():
                 if h.read(r, 1)[0] and h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0: h.write(r + 0x96, b'\x01')
         # the forced win, again every 3,000 frames while enemies stand (reinforcements, a battle whose end waits for a
         # turn): a battle is left by its own end, the guide's moves don't work inside one
-        ad = aid_due() if in_battle else None
+        ad = aid_due() if in_battle and (snap.bank, scene()[0]) not in force_win else None
+        fl_key = (snap.bank, scene()[0])
+        if in_battle and force_loss.get(fl_key) and applied[0] and applied[0][0] == battle_id() & 0xFF \
+                and f - applied[0][1] >= 600:                # --force-loss (SYNTHETIC): the resumed battle's leader down
+            ld = h.read(gs() + 0x100, 1)[0]
+            h.write(CHARS + 0xB0 * ld + 0x82, b'\x00\x00')
+            force_loss[fl_key] -= 1
+            say(f'  frame {f}: unit {ld} (the leader) to 0 HP, {f - applied[0][1]} frames after battle {applied[0][0]:#x} '
+                f'came back from its record (--force-loss, SYNTHETIC)')
         if ad and ad[0] is not None and f - b_start >= a.aid_after and (f - b_start - a.aid_after) % 3000 == 0:
             fl_ = lambda x: h.read(FLAGS + (x >> 3), 1)[0] >> (x & 7) & 1
             setf = lambda x: h.write(FLAGS + (x >> 3), bytes([h.read(FLAGS + (x >> 3), 1)[0] | 1 << (x & 7)]))
@@ -780,6 +835,11 @@ def main():
                      '|---|---|---|---|---|---|\n')
             for fr, what, bid, where, st, chk in splits:
                 md.write(f'| {fr} | {what} | {bid:#x} | {where} | {st} | {chk or ""} |\n')
+        if retries:
+            md.write('\n## The waterfall\'s retries (a resumed battle lost)\n\n| Frame | Done bits cleared | Bank | Scene |\n'
+                     '|---|---|---|---|\n')
+            for fr, gone_, bk, sc in retries:
+                md.write(f'| {fr} | {", ".join(str(x) for x in gone_)} | {bk} | {sc} |\n')
         if codeskips:
             md.write('\n## Unseen runs to a code point (phase 3)\n\n| From | To | Bank | Scene | Message shown from |\n'
                      '|---|---|---|---|---|\n')

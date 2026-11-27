@@ -8,10 +8,16 @@
 undefined4 f_0605E088(void);
 void f_0605E0B0(void);
 
+/* (BANK_SYNC, 28 Nov 2026: the waterfall, transitions_flow_2026-11-22 14-17) S1 back here after S2's part D (switch
+ * SYNC_CUT_S2_PARTD done, the next not): the chapter end alone (f_0605E5B8) */
+#define SYNC_S1_TAIL    bank_cut_next(SYNC_CUT_S2_PARTD + 1)
+
 ORIG(0x0605E088) undefined4 f_0605E088(void)
 {
-  f_0605E0B0();
+  if (!SYNC_S1_TAIL) f_0605E0B0();
   f_0605E5B8();
+  /* (BANK_SYNC) the cut before the chapter end made its own move (to 255, held at 97.1) */
+  if (bank_cut_next(SYNC_CUT_S1_CHAPTER)) return 0;
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 1;
   return 0;
 }
@@ -193,8 +199,13 @@ void f_0605E5B8(void);
 
 ORIG(0x0605E5B8) void f_0605E5B8(void)
 {
+  int tail;
   x002_cutscene_begin();
   x022_cutscene_start(0x6060b60);
+  /* (BANK_SYNC, 28 Nov 2026) S1 back after S2's part D: the chapter end alone, from the music's fade (the screen black from
+   * X002's scene load) */
+  tail = SYNC_S1_TAIL;
+  if (tail) goto chapter_end;
   x022_actor_set_pos(0,0x4700000,0x2300000);
   x022_actor_turn_to(0,0x4000);
   x022_camera_move(0x4900000,-1,0x2300000,0);
@@ -291,9 +302,19 @@ ORIG(0x0605E5B8) void f_0605E5B8(void)
   x022_actor_set_anim(10,2);
   x022_actor_walk_to(10,0x5500000,0x2b00000);
   x022_wait(0x2d);
+chapter_end:
   s1st_sound_cmd(0xf0);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
+  /* (BANK_SYNC, 28 Nov 2026: the waterfall, transitions_flow_2026-11-22 14-17; the user 20 Nov: "Once Synbios' scene blacks
+   * out, then Medion's post-battle scene plays, then Synbios chapter end plays, then Medion's") Synbios's side stops at this
+   * blackout after Kahn's 0x8AB (C 0x9E0), before S1's chapter end: the switch's move (S1 comes back to this scene,
+   * BANK_TR_HOLD, for the chapter end after S2's part D); the scene's saved writes are all before it */
+  if (bank_cut_next(SYNC_CUT_S1_CHAPTER)) {
+    bank_cut_move(255, 1);
+    x002_cutscene_end();
+    return;
+  }
   x002_flag_set(0x113);
   x002_flag_set(0x10f);
   s1st_sound_cmd(0xfb);
@@ -304,6 +325,22 @@ ORIG(0x0605E5B8) void f_0605E5B8(void)
   x003_msg_window(0x9e2,0xa0,100,0x101);
   x003_msg_window(0x9e3,0xa0,100,0x101);
   f_0605FA08(3,1);
+  /* (BANK_SYNC) S1's chapter end in the waterfall: the heal its flag 0x119 asks of X002's next scene load (every member at
+   * 1 HP and without poison, then X002 export 65: all restored, the fallen too) made here, and no save offer (the user 20
+   * Nov: "the heal affects both, the save appears from Medion's perspective only": S2's chapter end offers it) */
+  if (tail) {
+    s16 ids[64];
+    s32 n, i;
+    u8 *r;
+    x002_flag_clear(0x119);
+    n = x002_force_list(0, ids);
+    for (i = 0; i < n; i++) {
+      r = (u8 *)x002_get_unit_record(ids[i]);
+      *(s16 *)(r + 0x82) = 1;
+      r[0xa3] = 0;
+    }
+    x002_force_heal(-1);
+  }
   x002_flag_clear(0x113);
   x002_flag_clear(0x10f);
   x002_cutscene_end();

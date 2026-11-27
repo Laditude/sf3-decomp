@@ -179,8 +179,12 @@ def main():
     left = {}
     played = {2}
     sws = table['switches']
+    snaps = {}                                              # (28 Nov 2026) work RAM-H before a switch, by seq
+    retry = (table.get('retry') or [None])[0]
     for k, sw in enumerate(sws):
         b = sw['bank_out']
+        if retry and k in (retry['group'][0], retry['group'][0] + 3):   # (the waterfall's first switch; before switch 27,
+            snaps[k] = c.read_bytes(0x06000000, 0x100000)               # battle B10 resumed)
         check(f'#{k + 1} before: the bank playing', bank(), b)
         # the stretch: its gold, depot byte and a story flag of its own; S1 sets the shared flag
         c.wl(gs + 0x0C, 1000 * (k + 1) + b); c.wb(DEPOT, k + 1)
@@ -236,6 +240,46 @@ def main():
             kept = {j: c.rb(CHARS + 0xB0 * j + 0x13) for j in range(60) if j not in rows}
             check(what + f': every other record kept ({len(kept)}: the forces\' and the rowless)', kept,
                   {j: marks[j] for j in kept})
+    # (28 Nov 2026) the waterfall's fallback and retry (docs/SYNC_BATTLES.md "Phase 3"), from the RAM before their switches
+    C_RESUME, C_DONE, C_CUT = 20, 36, 58                     # (sync_run.py's offsets of the campaign block)
+    camp = S['bank_campaign']
+    done_bits = lambda: [8 * i + j for i, v in enumerate(c.read_bytes(camp + C_DONE, 16)) for j in range(8) if v >> j & 1]
+    resume = lambda bk: (c.rw(camp + C_RESUME + 4 * bk) - 1, c.rw(camp + C_RESUME + 4 * bk + 2))
+    def setbit(k_, on):
+        v = c.rb(camp + C_DONE + (k_ >> 3))
+        c.wb(camp + C_DONE + (k_ >> 3), v | 1 << (k_ & 7) if on else v & ~(1 << (k_ & 7)))
+    if retry:
+        first, last = retry['group']
+        fb = sws[last]                                       # the fallback: armed from the first switch on
+        c.write_bytes(0x06000000, snaps[first])
+        s2_at = resume(2)
+        check(f'fallback: before switch #{first + 1}, S1 playing', bank(), 1)
+        request(DUMMY, 1); request(fb['from'], 1); request(fb['to'], 1)
+        check(f'fallback: S1 {fb["from"]} -> {fb["to"]} (battle B15 won before its cut, phase 1\'s order): switch #{last + 1} '
+              'into S2 at its resume point', (bank(), scene()), (2, s2_at))
+        check('fallback: the done bits (switch #{0} set, #{1}-#{2} not)'.format(last + 1, first + 1, last),
+              [d for d in done_bits() if d >= first], [last])
+        nx = sws[last + 1]
+        request(DUMMY, 1); request(nx['from'], 1); request(nx['to'], 1)
+        check(f'fallback: then switch #{last + 2} ({nx["out"]} {nx["from"]} -> {nx["to"]}) into S1 at {fb["to"]}', (bank(), scene()[0]),
+              (1, fb['to']))
+        c.write_bytes(0x06000000, snaps[first + 3])          # B10 resumed (switch 26 done, 27 not): lost
+        s1_at = resume(1)
+        check(f'retry: before switch #{first + 4}, S2 playing', bank(), 2)
+        for k_ in range(first, last + 1): setbit(k_, 0)      # X1BTL210's defeat hook (sync_fall.h), as the scene C does it
+        c.wb(camp + C_CUT, first + 1)
+        c.ww(camp + C_RESUME + 8, retry['hold'][0] + 1); c.ww(camp + C_RESUME + 10, retry['hold'][1])
+        setbit(retry['seq'], 0); setbit(retry['after'] - 1, 1)
+        request(DUMMY, 1); request(retry['from'], 1); request(retry['to'], 1)
+        check(f'retry: S2 {retry["from"]} -> {retry["to"]} (B10 lost) into S1 at its resume point', (bank(), scene()), (1, s1_at))
+        check('retry: S2 held at its first entry', resume(2), tuple(retry['hold']))
+        check('retry: its done bit set, the group\'s clear', [d for d in done_bits() if d >= first and d != retry['after'] - 1],
+              [retry['seq']])
+        f0 = sws[first]
+        request(DUMMY, 1); request(f0['from'], 1); request(f0['to'], 1)
+        check(f'retry: switch #{first + 1} again into S2 at {retry["hold"]}', (bank(), scene()), (2, tuple(retry['hold'])))
+        request(DUMMY, 1); request(retry['from'], 1); request(retry['to'], 1)
+        check('retry: B10 lost again before its cut (not resumed): no switch', (bank(), scene()[0]), (2, retry['to']))
     # a Scenario 2 game from the Campaign select (its own portal, after the cut's game): one scenario, no switch
     call('bank_new_game_arm')
     request(0x1F2, 4)

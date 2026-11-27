@@ -2800,6 +2800,7 @@ def sync_table():
     j = json.load(open(SYNC_TABLE, encoding='utf-8'))
     if j.get('format') != 1: sys.exit(f'{SYNC_TABLE}: not format 1')
     if len(j['switches']) > 128: sys.exit(f'{SYNC_TABLE}: {len(j["switches"])} switches, more than the layer\'s 128 done bits')
+    if any(r['after'] > 128 for r in j.get('retry', [])): sys.exit(f'{SYNC_TABLE}: a retry switch past the layer\'s 128 done bits')
     return j
 
 
@@ -2813,7 +2814,8 @@ def sync_blocks(bank):
     after (the switch before it + 1)) and the shared story flags (u16 ids): (transitions, count, shared, count)"""
     j = sync_table()
     tr = b''
-    for s in j['switches']:
+    # (28 Nov 2026) the retry switches after the chain's (out of it: done bit seq, armed by the bit after - 1 a scene sets)
+    for s in j['switches'] + j.get('retry', []):
         if s['bank_out'] != bank: continue
         new = s['target'] == 'new game'
         # (26 Nov 2026, phase 2) target "scene": that scene and entry, not the bank's resume point (a line cut's other half)
