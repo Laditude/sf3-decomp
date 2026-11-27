@@ -13,6 +13,7 @@
 #define MON_NAME_LOAD_FN    x012_name_load
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
+#include "battle_prep.h"   /* OPT_BATTLE_PREP: the screen's pick list (BP22, x012_deploy_members) */
 
 /* the battle's id (game state +24) for S3's rules keyed by it (battles 90, 99, 100, 101, above 109): -1 outside S3's bank with
  * per-bank battle numbering (banks.h BANK_S3_RULES, 1 without it: the plain read) */
@@ -3127,6 +3128,22 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
         if (!(v & 8) && (s32)(v & 7) == g) mem[m++] = ids[i];
     }
     if (!m) return;
+    /* OPT_BATTLE_PREP (BP22, the user, round 42: the order members are picked in decides their starting cells): the battle
+     * preparation screen's pick list for this table (battle_prep.h BPREP_PICKS: X002 clears it at every battle's load, the
+     * screen writes it only when the player changed the force the game would deploy) puts those members first, in the
+     * order picked; the rest keep the id order */
+    if (OPT(BATTLE_PREP) && BPREP_FILE) {
+        u8 *pk = (u8 *)BPREP_PICKS;
+        s32 at = 0, j, w, p;
+        if (*(u16 *)pk == BPREP_PICKS_MAGIC && pk[4] == g)
+            for (p = 0; p < pk[5]; p++)
+                for (j = at; j < m; j++)
+                    if (mem[j] == pk[6 + p]) {
+                        for (w = mem[j]; j > at; j--) mem[j] = mem[j - 1];
+                        mem[at++] = w;
+                        break;
+                    }
+    }
     for (e = 0; e < *(s16 *)t; e++) {
         sl = t + e * 52 + 10;
         if (*(s16 *)sl != -1) continue;

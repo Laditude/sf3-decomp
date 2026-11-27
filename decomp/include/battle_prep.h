@@ -1,7 +1,10 @@
 /* The battle preparation screen (OPT_BATTLE_PREP; the user's design of 26 Nov 2026 and answers BP1-BP22, docs/DECISIONS.md;
  * the study Work/runs/agents/2026-11-26_battleprep_study.md). Step 1 (27 Nov 2026): X002's hook in the battle load and the
  * overlay's skeleton: the overlay loaded, a widened Lookover tower view shown as a VDP2 bitmap between two fades, every
- * register, colour and the random seed it changes put back as it leaves.
+ * register and colour it changes put back as it leaves. Step 2 (27 Nov 2026): the portrait grid over it (X003's windows,
+ * FACE32 faces), the choice with the battle's own limit and the locks, the "Are you ready for battle?" prompt, the force
+ * written, and the pick order (BP22) handed to X012's deployment through BPREP_PICKS. The random seed is no longer put
+ * back (round 45, BPS2 b: time on the screen moves the battle's rolls, as time in the game's own menus does).
  *
  * The file (_BPREP.BIN, made by the builder: tools/decomp/bprep_build.py) holds the overlay and the pictures:
  *   +0                     the overlay, linked at BPREP_BASE, its entry first; zeros to BPREP_TABLE_OFS
@@ -28,7 +31,7 @@
 #define BPREP_FILE          0               /* the file's id on the image: the builder names it (-DBPREP_FILE=N); 0 none */
 #endif
 #define BPREP_BASE          0x06078000      /* the overlay (the field's overlay slot) */
-#define BPREP_CODE_BYTES    0x1000          /* what X002 loads: the overlay and its table */
+#define BPREP_CODE_BYTES    0x3000          /* what X002 loads: the overlay and its table (step 2: 0x1000 -> 0x3000) */
 #define BPREP_TABLE_OFS     (BPREP_CODE_BYTES - 0x100)
 #define BPREP_TABLE         (BPREP_BASE + BPREP_TABLE_OFS)
 #define BPREP_MAGIC         0x42505250u     /* 'BPRP' */
@@ -60,5 +63,15 @@ typedef struct {
 
 /* the entry (the overlay's first word): (the active bank, the file's id) */
 #define BPREP_ENTRY         CALLF(BPREP_BASE, void, (u32, s32))
+
+/* BP22 (the user, round 42: the order members are picked in decides their starting cells): the screen's pick list, resident
+ * from the screen to X012's deployment of the same battle (docs/RAM_SLACK.md; 32 bytes of the free run above X005's object
+ * pool). +0 u16 BPREP_PICKS_MAGIC, +2 s16 the battle id (game state +0x18), +4 u8 the force (its table), +5 u8 n, +6 n ids
+ * (at most BPREP_PICKS_MAX). X002 clears the magic at every battle's load (before the screen), the overlay writes it only
+ * when the choice or its order differs from the force the game would deploy, and x012_deploy_members (0x06074CD0) puts
+ * those members first, in that order, in the list it fills the table's slots from */
+#define BPREP_PICKS         0x060FC460
+#define BPREP_PICKS_MAGIC   0x4250          /* 'BP' */
+#define BPREP_PICKS_MAX     26
 
 #endif

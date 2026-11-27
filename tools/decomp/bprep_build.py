@@ -154,14 +154,16 @@ def preview(path, pal, idx):
 # ---- the overlay -------------------------------------------------------------------------------------------------
 
 def pinned_1st(mods):
-    """the 1ST addresses the relinked 1ST in MODS keeps callable at their own address (its .map's pinned list and the
-    functions left where they were), or None when MODS has no 1ST map"""
+    """the 1ST addresses the relinked 1ST in MODS keeps callable at their own address (its .map's pinned list, the
+    functions left where they were and the pins reached through a jump at their address, "jump at ADDR"), or None when
+    MODS has no 1ST map"""
     p = os.path.join(mods, '1ST.BIN.map')
     if not os.path.isfile(p): return None
     t = open(p, encoding='utf-8').read()
     m = re.search(r'\d+ pinned \(([0-9A-F ]+)\)', t)
     out = {int(a, 16) for a in m.group(1).split()} if m else set()
     out |= {int(a, 16) for a, b in re.findall(r'^([0-9A-F]{8}) -> ([0-9A-F]{8})', t, re.M) if a == b}
+    out |= {int(a, 16) for a in re.findall(r'^jump at ([0-9A-F]{8})', t, re.M)}
     return out
 
 
