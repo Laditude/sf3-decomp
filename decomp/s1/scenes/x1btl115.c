@@ -402,6 +402,9 @@ ORIG(0x0605E3B4) undefined4 f_0605E3B4(int param_1)
  * X5B210EV 0x8F6 with flag 0x42A, 0x8F8 without. The build step (tools/text/leaders_speak.py, data/text/leaders_speak.csv)
  * puts S2's Yes line at 0x9A4 and appends its No line to the bank at LS_NO_MSG (the bank's next id), which a No shows */
 #define LS_NO_MSG 0x9ee
+/* (BANK_SYNC, the Synchronology's phase 3) the ambush's tail running unseen after the cut at "flanked" (X022's skip to
+ * 0x7FFF, set by the cut below) */
+#define SYNC_TAIL_QUIET (BANK_SYNC && BANK_SKIP_MSG == 0x7FFF)
 
 ORIG(0x0605E7D4) void f_0605E7D4(void)
 {
@@ -567,8 +570,12 @@ ORIG(0x0605E7D4) void f_0605E7D4(void)
   x012_cost_fill(0x3c);
   x012_monster(0x80,0x99);
   x012_e19(0x99,0x80);
-  s1st_sound_cmd(0x17);
-  s1st_sound_pump();
+  /* (BANK_SYNC, phase 3) after the cut (the user, 20 Nov: "Music and sound change should also be cut if they're after
+   * the specified line"): the unseen tail's music requests left out (SYNC_TAIL_QUIET) */
+  if (!SYNC_TAIL_QUIET) {
+    s1st_sound_cmd(0x17);
+    s1st_sound_pump();
+  }
   s1st_load_wait();
   x012_e19(0x814,0x80);
   x012_unit_has_held_triggers(0x80, 0x2);
@@ -612,9 +619,9 @@ ORIG(0x0605E7D4) void f_0605E7D4(void)
   FUN_06070480(0x96);
   FUN_06070480(0x97);
   FUN_06070480(0x98);
-  s1st_sound_cmd(0xf0);
+  if (!SYNC_TAIL_QUIET) s1st_sound_cmd(0xf0);
   x012_cost_fill(0x1e);
-  x002_play_scene_music();
+  if (!SYNC_TAIL_QUIET) x002_play_scene_music();
   x002_cutscene_end();
   return;
 }

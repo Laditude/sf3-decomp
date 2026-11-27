@@ -503,3 +503,77 @@ Proof (27 Nov 2026, sync_run on the branch's all-in-one, the nightly's SYNC_EVEN
   "So this is the famous Great Wall..." (`Work/tmp/sync3a/scratch/b23_first.png`). Switch 33 was not reached in play this
   time (run2 stopped at switch 25: the guide's moves from S2 110.2 to 113 were not taken); run_b3 made it on the move
   134 -> 28 (a forced move) with every check ok.
+
+## Phase 3: the waterfall's split battles (27 Nov 2026; built, proof queued)
+
+The user's plan ("Battle 2, the waterfall" above; `transitions_flow_2026-11-22.md` "The waterfall" steps 1-17) needs both
+battles held, one at a time and once both at once, across bank switches. Phase 1 had made the waterfall one switch (S1 97
+-> 128: battle B15 whole with scene 97, then S2's 102 and battle B10 whole); phase 2 had built none of the waterfall's cuts.
+
+### The switches (the table's switches 24-28 of 51; 47 before)
+
+| # | Switch | Cut | The leaving bank comes back at |
+|---|---|---|---|
+| 24 | S1 20 -> 255, into S2 102.1 (part A) | `SYNC_CUT_S1_FLANKED`: X1BTL115's ambush (`f_0605E7D4`, slot 17) after Dantares's 0x873 "The gods! We've been flanked!" (C 0x9A8): a fade out, the rest of the ambush unseen (X022's skip to 0x7FFF, never reached, the display off: its X022 export-96 position write-backs of units 0x80, 0x94-0x99 and the caller's flag 0x280 still happen), `split_arm()`; X007 ends the battle after slot 17 (61) and keeps its record | 20.1 (held) |
+| 25 | S2 102 -> 255, into S1 20.1 | `SYNC_CUT_S2_PARTC`: X1BTL210's slot 6 (`f_0605E1F4`, region 7, flag 0x217) or slot 8 (`f_0605E2F4`, Edmund at 1 HP) arms the record as the battle leaves for part C; X1EV210's part C (`f_0605F300`) after the soldier's 0x90E "We're facing annihilation..." (C 0x9A8): a fade out, the move, the mark for its other half (`bank_cut_out`); the dispatcher (`f_0605E084`) leaves flag 0x856 and the exit for the return | 102.1 (held) |
+| 26 | S1 20 -> 255, into S2 102.1 | `SYNC_CUT_S1_BRIDGE`: B15 back from its record; X1BTL115's slot 8 (`f_0605E2D0`) after the bridge scene (`f_0605ED78`, to Garzel's 0x88A "One problem down...") and `f_0605F6AC`: a fade out, `split_arm()`, 61 | 20.1 (held) |
+| 27 | S2 16 -> 103, into S1 20.1 | none: S2's part C again (`bank_cut_in`: unseen from its start to the camera move before "Damned Empire..." 0x918, C 0x9B2, shown from there), then B10 back from its record, won | 103.1 (the move's target: scene 103 still plays, a question) |
+| 28 | S1 97 -> 128, into S2 103.1 | none: B15 back from its record a second time, won; scene 97 whole with S1's chapter end (phase 1) | 128.1 |
+
+The move 20 -> 255 / 102 -> 255 names the switch only (no original scene change goes to 255; S1 has 173 rows, S2 206).
+**`BANK_TR_HOLD`** (banks.h 0x20, a RESUME transition's flag; banks.c `bank_transition`, +20 bytes in the sync layer's
+object): the leaving bank's resume point is the transition's own scene and entry (unused by a RESUME target) instead of
+the move's target. `tools/sync/switch_table.py` writes it from a switch's `hold` (the anchor 'Dantares: The gods' and its
+EXTRA list), `banks_build.py sync_blocks` sets the bit.
+
+### The continuation record in X007 (OPT_SPLIT_BATTLE on with BANK_SYNC)
+
+- **Where the code is**: `decomp/s3/splitbtl.c` compiled into `x007.c` (`SPLIT_IN_X007`: static, inlined into
+  `x007_battle`, its only caller; `emu/split_battle_test.py` still compiles the file alone). With the switch off no byte
+  changes (x007.c's object byte-identical to main's, with and without SCENARIO_BANKS / BANK_SYNC). With it on
+  `x007_battle` grows 3,320 -> 4,892 bytes; the relinked all-in-one's X007 had 2,696 bytes free at its end.
+  `banks_build.py` adds `-DOPT_SPLIT_BATTLE=1` with BANKS_SYNC, so X039 also gets SAVE_UNIFIED's `su_cont` (the record
+  saved with the game, 1,604 bytes more per SF3SYNC save) and X032 its sizes.
+- **Version 2** (`SPLIT_VERSION` 2): +4 the battle id (game state +0x19, the id's low byte), so a record is applied only to
+  its own battle (S1's waits while S2's battle B10 starts fresh).
+- **Two places**: the home, X039's reservation 0x060C6D4C (saved); the second, 0x06001000 (the slave CPU's stack's unused
+  depth, 0x06001000-0x06001CFF zero in all of 1,458 states, SCENARIO_BANKS.md 13.11), for a battle cut while another waits
+  in the home (switch 25: Medion's while Synbios's waits; switch 26: Synbios's while Medion's waits). It waits there
+  through a cutscene and the bank switch only, where no save can be made, and takes the home as soon as the home's record
+  is applied (`x007_split_settle`). Not saved.
+- **Arming**: a byte of its own (`SPLIT_ARM`, 0x060C738C, the home's first byte past the record's 1,600: not saved), so
+  arming does not touch a waiting record. A scene arms with `split_arm()` (split.h); X007 ends the battle with 61 right
+  after the reinforcements' block (a cut in slot 17), or the hook returns 61 itself (slots 6, 8).
+- **At the cut** (`done:`, result 61 and armed): the record into the home (or the second place), flag 0x10B set (no
+  healing: the force waits as it stands), no flag 0x109 (the next scene and the other battle start as their own).
+- **Coming back**: at `x007_battle`'s start, a record of this battle (`x007_split_find`: home, then the second place)
+  clears flag 0x109 (a scene's own return sets it: X1EV210's part C), skips slots 18 and 4 (X1BTL115's slot 4 replays the
+  intro while flag 0x582 is clear, and no S1 scene sets it), does the rest of the fresh set-up (the joining list, round,
+  turn order, X019, `x012_export8`'s deployment, flags 0x114 / 0x22A), applies the record, sets 0x109 (no slots 5 and 6
+  first) and lets the second place's record take the home.
+- **Variables**: battle 0x32 (S2 B10, X1BTL210) keeps 0x060610EC (the round of part B; part C waits for a later round).
+
+### Proof (queued, 27 Nov 2026)
+
+`emu/sync_run.py` (phase 3): a `hold` switch checks that resume point; the guide never forces a hold switch's move; the
+split watch logs each record written (battle, place, size, round, units) and, when its battle comes back, compares every
+present unit's 41 kept record bytes and the 16 stat bytes, the round, the leader and fronts and the turn order with the
+cut's (a report table); a skip to 0x7FFF is an unseen run to a code point. `--split-aids` (SYNTHETIC, like the forced
+wins; the nightly passes it): unit 0 on cell (18, 19) in B15 before the ambush (region 3, hook 22's arrival test), flag
+0x282 before the bridge scene, flags 0x213 / 0x217 in B10 before parts B / C; no forced win in those battles before their
+cut. `--until N` stops after switch N. `tools/decomp/fitcheck.py --sync` lays the all-in-one out with the Synchronology
+(the builder's default) instead of without it. Results: `Work/runs/agents/2026-11-27_sync4.md`.
+
+### Not built (phase 2's parts of the waterfall, and edges)
+
+- S2 102 part B: the trap's dialogue 0x8E6-0x8FB skipped (its placing staging kept), then 0x8FC-0x90C (the user, 22 Nov):
+  part B still plays whole.
+- S2 103 dropped: it writes force nibble 0x6C and the party size (Zero leaves Medion's force), saved state the user's
+  rule of 20 Nov keeps; a question. Scene 103 plays (switch 27's target).
+- S1 97 cut before S1's chapter end, S1's chapter end after S2's part D, one heal for both forces and one save as Medion:
+  S1's summary (0x8AC-0x8AE) would have to be shown from S2's bank (its text added to S2's); both chapter ends play in
+  their own scenes (phase 1).
+- The unseen tail of the ambush plays its music request (0x17) in the blackout before the switch (the user, 20 Nov: music
+  after a cut line is cut): to mute.
+- A battle won before its cut (the user's "7 - a": the switch at the victory): no alternative transition; a B15 won before
+  the ambush leaves switch 24 unarmed (the ambush comes in region 3, before Garzel's cells, so a win first is unlikely).
