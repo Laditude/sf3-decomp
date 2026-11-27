@@ -1019,7 +1019,10 @@ class MakePack(unittest.TestCase):
         appended and renumbered, the rest of the host unchanged"""
         import makepack, cast, x8view
         d = disc(); t = cast.Tables(d)
-        for c in (0, 7, 21, 40):
+        import scenario
+        game = scenario.Game(d)
+        kahn = next(c for c in t.cast() if game.text(t.c['name_base'] + c) == 'Kahn')   # part lists past the weapon's
+        for c in (0, 7, 21, 40, kahn):
             for k in range(3):
                 for w, sub in makepack.sub_models(d, t, c, k).items():
                     cs = x8view.chunks(sub); m = sub[cs[2]['off']:cs[2]['off'] + cs[2]['size']]

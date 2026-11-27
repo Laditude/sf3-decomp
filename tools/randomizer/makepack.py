@@ -319,11 +319,26 @@ def rebuild_mesh(m, replace, empty=()):
     had; one is enough, as some disc parts have, and every polygon counts against a combat's budget)"""
     h0, hier, table, weapon = struct.unpack_from('>4I', m, 0)
     recs, wr = part_records(m)
-    allrec = [r for _, r in recs] + ([struct.unpack_from('>6I', m, wr)] if wr is not None else [])
+    # the part lists past the weapon's (Kahn's glove, a monk's unarmed arm: list table entries after the weapon's,
+    # their records after the weapon record): laid out and repointed with the rest. Left out, their data was dropped
+    # and their records pointed into the new layout's middle (Produn on Kahn's glove, 27 Nov)
+    extra = []                                   # (list table entry offset, [(record offset, record)])
+    o = 16
+    while wr is not None and h0 == 8 and o + 4 <= len(m) and struct.unpack_from('>I', m, o)[0] != 0xFFFFFFFF:
+        lo, rs = struct.unpack_from('>I', m, o)[0], []
+        while lo + 24 <= len(m) and struct.unpack_from('>I', m, lo)[0] != 0xFFFFFFFF:
+            rs.append((lo, struct.unpack_from('>6I', m, lo))); lo += 24
+        extra.append((o, rs)); o += 4
+    xrecs = [x for _, rs in extra for x in rs]
+    allrec = [r for _, r in recs] + ([struct.unpack_from('>6I', m, wr)] if wr is not None else []) + [r for _, r in xrecs]
     first = min(p for r in allrec for p in (r[0], r[2], r[4], r[5]) if p)
     out = bytearray(m[:first])
     new = []
+    starts = {len(recs) + 1 + sum(len(r) for _, r in extra[:j]) for j in range(len(extra))}   # each extra list's first
     for i, (pt, npt, pl, npl, at, vn) in enumerate(allrec):
+        if i in starts and pt >= 4 and m[pt - 4:pt] == bytes([0xFF] * 4):     # the disc ends the list before with -1
+            while len(out) % 4: out.append(0)
+            out += bytes([0xFF] * 4)
         if i in replace:
             npt, npl, (bp, bn, bl, ba) = replace[i]
         else:
@@ -347,9 +362,14 @@ def rebuild_mesh(m, replace, empty=()):
     shift = len(out) - tail_from
     tail = bytearray(m[tail_from:])
     for (o, _), r in zip(recs, new): struct.pack_into('>6I', tail, o - tail_from, *r)
-    if wr is not None: struct.pack_into('>6I', tail, wr - tail_from, *new[-1])
+    if wr is not None: struct.pack_into('>6I', tail, wr - tail_from, *new[len(recs)])
+    for (o, _), r in zip(xrecs, new[len(recs) + 1:]):
+        if o < tail_from: raise ValueError('a part list record lies among the part data')
+        struct.pack_into('>6I', tail, o - tail_from, *r)
     out += tail
     struct.pack_into('>4I', out, 0, h0, hier + shift, table + shift, weapon + shift if wr is not None else weapon)
+    for e, rs in extra:
+        struct.pack_into('>I', out, e, struct.unpack_from('>I', m, e)[0] + shift)
     return out
 
 
