@@ -194,7 +194,7 @@ game.options.speed.value.3	Fastest
 game.options.speed.value.4	Instant
 game.options.strength.help	Adjust tint strength.
 game.options.strength.label	Tint Strength
-game.options.text_pause.help	Adjust text pauses.
+game.options.text_pause.help	Text box remains longer.
 game.options.text_pause.label	Text Pause
 game.options.text_pause.value.0	Off
 game.options.text_pause.value.1	Story
