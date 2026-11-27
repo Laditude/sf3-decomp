@@ -1286,6 +1286,8 @@ class MakePack(unittest.TestCase):
                                                                    path=[[0, 0, 0, 0], [10, 0, 0, -50], [39, 0, 0, 0]], hits=[10]))
         M = x8view.Model(harold)
         self.assertIsNone(x8view.loadable_pick(M))
+        offs = [c['off'] for c in x8view.chunks(harold)]
+        self.assertEqual(offs, sorted(offs))           # in header order, as every disc model (out of it: no tank, a hang)
         k = [a for a in M.anims if a['start'] & 0x1000].index(next(a for a in M.anims if a['code'] == 0x30))
         c = M.chunks[4 + k]
         self.assertEqual(x8view.anim_keys(harold[c['off']:c['off'] + c['size']]), (1000, 1039))
