@@ -531,7 +531,7 @@ EXTRA list), `banks_build.py sync_blocks` sets the bit.
 - **Where the code is**: `decomp/s3/splitbtl.c` compiled into `x007.c` (`SPLIT_IN_X007`: static, inlined into
   `x007_battle`, its only caller; `emu/split_battle_test.py` still compiles the file alone). With the switch off no byte
   changes (x007.c's object byte-identical to main's, with and without SCENARIO_BANKS / BANK_SYNC). With it on
-  `x007_battle` grows 3,320 -> 4,892 bytes; the relinked all-in-one's X007 had 2,696 bytes free at its end.
+  `x007_battle` grows 3,320 -> 5,064 bytes (no tables: a module's C may have no .rodata, so the bitmaps are walked with a running mask and the kept bytes come from `split_next`); the relinked all-in-one's X007 had 2,696 bytes free at its end.
   `banks_build.py` adds `-DOPT_SPLIT_BATTLE=1` with BANKS_SYNC, so X039 also gets SAVE_UNIFIED's `su_cont` (the record
   saved with the game, 1,604 bytes more per SF3SYNC save) and X032 its sizes.
 - **Version 2** (`SPLIT_VERSION` 2): +4 the battle id (game state +0x19, the id's low byte), so a record is applied only to
