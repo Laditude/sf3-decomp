@@ -217,6 +217,10 @@ def main():
     ap.add_argument('--split-aids', action='store_true', help='SYNTHETIC: the waterfall\'s battles moved to their cut points '
                     '(the docstring\'s Phase 3); no forced win in them before their cut')
     ap.add_argument('--aid-after', type=int, default=1500, help='--split-aids: frames into the battle before the first aid')
+    ap.add_argument('--msg-log', action='store_true', help='log every change of the message counter (0x06023B04) with '
+                    'X022\'s skip flag: which lines were shown and which run unseen')
+    ap.add_argument('--msg-shot', action='append', default=[], metavar='HEX', help='--msg-log: a screenshot when the counter '
+                    'becomes this message (C id)')
     ap.add_argument('--force-win', action='append', default=[], metavar='BANK:ROW', help='SYNTHETIC: in that bank\'s battle '
                     'row the forced wins as in any battle, the split aids off (a battle won before its cut: the fallback)')
     ap.add_argument('--force-loss', action='append', default=[], metavar='BANK:ROW', help='SYNTHETIC: in that bank\'s battle '
@@ -488,6 +492,8 @@ def main():
     splits, held = [], {}                                    # (phase 3) the split watch's rows; battle id -> the cut's tables
     sw_seen = {SPLIT_HOME: bytes(5), SPLIT_TMP2: bytes(5)}
     applied = [None]                                         # (27 Nov 2026) the last record applied: (battle id, frame)
+    msg_last = [None]                                        # (27 Nov 2026) --msg-log: the last counter logged
+    shot_msgs = {int(x, 16) for x in a.msg_shot}
     retries = []                                             # (27 Nov 2026) the waterfall's retries: (frame, bits cleared, bank)
     pre_held = set()                                         # (27 Nov 2026) --from: records waiting in the state (not compared)
     if a.start:
@@ -628,6 +634,12 @@ def main():
                 f'scene {snap.scene}, {f - first_line[2]} frames after it)')
             first_line[0] = None
         m = h.r32(MSG)
+        if a.msg_log and m != msg_last[0]:                 # (27 Nov 2026) every message counter change, with X022's skip
+            say(f'  frame {f}: message {m:#x}{" (skip " + hex(sk) + ")" if sk else ""} (bank {snap.bank} scene {snap.scene})')
+            if m in shot_msgs:
+                try: h.screenshot(os.path.join(a.out, f'msg_{m:x}_{f}.png'))
+                except Exception: pass
+            msg_last[0] = m
         moved = m not in msgs or scene() != last
         msgs.add(m)
         if f % 30 == 0 and getattr(h, 'frame', None):         # a picture that changes (a film, the ending) holds the
