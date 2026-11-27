@@ -6,6 +6,7 @@
  * (TEXT_BUF) and typed by a task into text streams. All 83 functions are here (the 67 the disassembler finds and 16
  * it doesn't); 14 don't fit their slots and are linked in the overflow area (0x02706800), a jump left in the slot. */
 #include "sf3.h"
+#include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "text_icons.h"    /* TI_COLOURS (colours 17, 18), TI_ICONS (the icon codes) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_2D: the windows drawn 3/4 as wide about the centre (x003_task, x003_task2) */
@@ -1574,10 +1575,10 @@ ORIG(0x060398B4) s32 x003_expand(void)
             goto put;
         } else if (code == 26) {
             name[0] = 0;                 /* the original's 2 + 1 + 2 characters (the translation's 2 + 2 + 3:
-                                          * docs/TRANSLATION_CHANGES.md) */
+                                          * docs/TRANSLATION_CHANGES.md, read from the player's disc) */
             x003_name_cat(name, 7, 2);
-            x003_name_cat(name, 20, 1);
-            x003_name_cat(name, 0, 2);
+            x003_name_cat(name, 20, TRV(X003_NAME_CAT_U20));
+            x003_name_cat(name, 0, TRV(X003_NAME_CAT_U0));
         } else {
             a = x003_code();
             b = x003_code();

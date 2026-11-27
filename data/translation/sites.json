@@ -1,0 +1,480 @@
+{
+ "format": 1,
+ "about": "Where the fan translation changes engine values on the player's own discs (docs/TRANSLATION_CHANGES.md). Our description of the sites only: the original value at each, never the translation's. tools/builder/transl_values.py reads each site from the player's translated module at build time. kinds: imm8 = the signed immediate byte of a mov/add #imm (op: the instruction's high nibble, E mov, 7 add, checked one byte before); word16 = a big-endian pool word; add_or_zero = the 16-bit instruction at off, an add #imm (high nibble 7) gives the signed immediate, anything else 0. default = S3JP's value (the C's own). at.<disc>: off = file offset in that disc's module, orig = the original disc's value there (S1: US disc).",
+ "source_order": [
+  "S3",
+  "PD",
+  "S2",
+  "S1"
+ ],
+ "module_sizes": {
+  "S3": {
+   "X003": 20012,
+   "X011": 27736,
+   "X017": 27032,
+   "X032": 34652
+  },
+  "S2": {
+   "X003": 19940,
+   "X011": 27508,
+   "X017": 26988,
+   "X032": 34168
+  },
+  "PD": {
+   "X003": 20012,
+   "X011": 27744,
+   "X017": 27040,
+   "X032": 34828
+  },
+  "S1": {
+   "X017": 27296,
+   "X003": 19192,
+   "X011": 26772,
+   "X032": 36832
+  }
+ },
+ "sites": [
+  {
+   "id": "X003_NAME_CAT_U20",
+   "module": "X003",
+   "kind": "imm8",
+   "default": 1,
+   "what": "control code 26 (x003_expand): characters taken from unit 20's name",
+   "at": {
+    "S3": {
+     "off": 13223,
+     "orig": 1
+    },
+    "S2": {
+     "off": 13151,
+     "orig": 1
+    },
+    "PD": {
+     "off": 13223,
+     "orig": 1
+    }
+   },
+   "op": "E"
+  },
+  {
+   "id": "X003_NAME_CAT_U0",
+   "module": "X003",
+   "kind": "imm8",
+   "default": 2,
+   "what": "control code 26 (x003_expand): characters taken from unit 0's name",
+   "at": {
+    "S3": {
+     "off": 13231,
+     "orig": 2
+    },
+    "S2": {
+     "off": 13159,
+     "orig": 2
+    },
+    "PD": {
+     "off": 13231,
+     "orig": 2
+    }
+   },
+   "op": "E"
+  },
+  {
+   "id": "X011_LEVEL_DIGITS",
+   "module": "X011",
+   "kind": "imm8",
+   "default": 2,
+   "what": "x011_readout: digits of the level after L",
+   "at": {
+    "S3": {
+     "off": 9133,
+     "orig": 2
+    },
+    "S2": {
+     "off": 9137,
+     "orig": 2
+    },
+    "PD": {
+     "off": 9133,
+     "orig": 2
+    }
+   },
+   "op": "E"
+  },
+  {
+   "id": "X017_LIST_H1_X",
+   "module": "X017",
+   "kind": "imm8",
+   "default": 80,
+   "what": "x017_list_draw page 3: x of heading message 0x81",
+   "at": {
+    "S3": {
+     "off": 4773,
+     "orig": 80
+    },
+    "S2": {
+     "off": 4769,
+     "orig": 80
+    },
+    "PD": {
+     "off": 4781,
+     "orig": 80
+    }
+   },
+   "op": "E"
+  },
+  {
+   "id": "X017_LIST_H2_X",
+   "module": "X017",
+   "kind": "imm8",
+   "default": 114,
+   "what": "x017_list_draw page 3: x of heading message 0x82",
+   "at": {
+    "S3": {
+     "off": 4785,
+     "orig": 114
+    },
+    "S2": {
+     "off": 4781,
+     "orig": 114
+    },
+    "PD": {
+     "off": 4793,
+     "orig": 114
+    }
+   },
+   "op": "E"
+  },
+  {
+   "id": "X017_LIST_H3_X",
+   "module": "X017",
+   "kind": "word16",
+   "default": 149,
+   "what": "x017_list_draw page 3: x of heading message 0x9F (pool word)",
+   "at": {
+    "S3": {
+     "off": 4952,
+     "orig": 149
+    },
+    "S2": {
+     "off": 4948,
+     "orig": 149
+    },
+    "PD": {
+     "off": 4960,
+     "orig": 149
+    }
+   }
+  },
+  {
+   "id": "X017_LIST_H4_X",
+   "module": "X017",
+   "kind": "word16",
+   "default": 215,
+   "what": "x017_list_draw page 3: x of heading message 0xA0 (pool word)",
+   "at": {
+    "S3": {
+     "off": 4954,
+     "orig": 215
+    },
+    "S2": {
+     "off": 4950,
+     "orig": 215
+    },
+    "PD": {
+     "off": 4962,
+     "orig": 215
+    }
+   }
+  },
+  {
+   "id": "X017_LIST_H5_X",
+   "module": "X017",
+   "kind": "word16",
+   "default": 251,
+   "what": "x017_list_draw page 3: x of heading message 0xA1 (pool word)",
+   "at": {
+    "S3": {
+     "off": 4956,
+     "orig": 251
+    },
+    "S2": {
+     "off": 4952,
+     "orig": 251
+    },
+    "PD": {
+     "off": 4964,
+     "orig": 251
+    }
+   }
+  },
+  {
+   "id": "X017_LIST_N2_X",
+   "module": "X017",
+   "kind": "imm8",
+   "default": 116,
+   "what": "x017_list_draw page 3: x of the number from record +0x86",
+   "at": {
+    "S3": {
+     "off": 5131,
+     "orig": 116
+    },
+    "S2": {
+     "off": 5127,
+     "orig": 116
+    },
+    "PD": {
+     "off": 5139,
+     "orig": 116
+    }
+   },
+   "op": "E"
+  },
+  {
+   "id": "X017_LIST_N3_X",
+   "module": "X017",
+   "kind": "word16",
+   "default": 163,
+   "what": "x017_list_draw page 3: x of the number from record +0x87 (pool word)",
+   "at": {
+    "S3": {
+     "off": 5280,
+     "orig": 163
+    },
+    "S2": {
+     "off": 5276,
+     "orig": 163
+    },
+    "PD": {
+     "off": 5288,
+     "orig": 163
+    }
+   }
+  },
+  {
+   "id": "X017_LIST_N4_X",
+   "module": "X017",
+   "kind": "word16",
+   "default": 183,
+   "what": "x017_list_draw page 3: x of the number from record +0x89 (pool word)",
+   "at": {
+    "S3": {
+     "off": 5284,
+     "orig": 183
+    },
+    "S2": {
+     "off": 5280,
+     "orig": 183
+    },
+    "PD": {
+     "off": 5292,
+     "orig": 183
+    }
+   }
+  },
+  {
+   "id": "X017_LIST_N5_X",
+   "module": "X017",
+   "kind": "word16",
+   "default": 217,
+   "what": "x017_list_draw page 3: x of the number from record +0x88 (pool word)",
+   "at": {
+    "S3": {
+     "off": 5288,
+     "orig": 217
+    },
+    "S2": {
+     "off": 5284,
+     "orig": 217
+    },
+    "PD": {
+     "off": 5296,
+     "orig": 217
+    }
+   }
+  },
+  {
+   "id": "X017_TAB_ADV",
+   "module": "X017",
+   "kind": "imm8",
+   "default": 12,
+   "what": "x017_page_part part 4 (status tabs): the gap added to the previous tab's width",
+   "at": {
+    "S3": {
+     "off": 14659,
+     "orig": 12
+    },
+    "S2": {
+     "off": 14655,
+     "orig": 12
+    },
+    "PD": {
+     "off": 14667,
+     "orig": 12
+    },
+    "S1": {
+     "off": 14835,
+     "orig": 11
+    }
+   },
+   "op": "7"
+  },
+  {
+   "id": "X017_TAB_Y",
+   "module": "X017",
+   "kind": "imm8",
+   "default": -2,
+   "what": "x017_page_part part 4: y of the tabs",
+   "at": {
+    "S3": {
+     "off": 14685,
+     "orig": -2
+    },
+    "S2": {
+     "off": 14681,
+     "orig": -2
+    },
+    "PD": {
+     "off": 14693,
+     "orig": -2
+    }
+   },
+   "op": "E"
+  },
+  {
+   "id": "X017_TAB_XOFS",
+   "module": "X017",
+   "kind": "add_or_zero",
+   "default": 0,
+   "what": "x017_page_part part 4: x offset added to the tab's x when drawn (0 = none; the original has no instruction for it)",
+   "at": {
+    "S3": {
+     "off": 14686,
+     "orig": 0
+    },
+    "S2": {
+     "off": 14682,
+     "orig": 0
+    },
+    "PD": {
+     "off": 14694,
+     "orig": 0
+    }
+   }
+  },
+  {
+   "id": "X017_FRIEND_LEVEL_Y",
+   "module": "X017",
+   "kind": "imm8",
+   "default": 0,
+   "what": "x017_page_friends: y of the friendship level text (message 0x185 + level)",
+   "at": {
+    "S3": {
+     "off": 17201,
+     "orig": 0
+    },
+    "S2": {
+     "off": 17177,
+     "orig": 0
+    },
+    "PD": {
+     "off": 17209,
+     "orig": 0
+    }
+   },
+   "op": "E"
+  },
+  {
+   "id": "X017_FRIEND_TEXT_Y",
+   "module": "X017",
+   "kind": "imm8",
+   "default": 0,
+   "what": "x017_page_friends: y of the friendship text (message 0x18A + ...)",
+   "at": {
+    "S3": {
+     "off": 17271,
+     "orig": 0
+    },
+    "S2": {
+     "off": 17247,
+     "orig": 0
+    },
+    "PD": {
+     "off": 17279,
+     "orig": 0
+    }
+   },
+   "op": "E"
+  },
+  {
+   "id": "X017_DESC_Y",
+   "module": "X017",
+   "kind": "imm8",
+   "default": 0,
+   "what": "x017_page_desc: y of the description line (status, spell, item)",
+   "at": {
+    "S3": {
+     "off": 18777,
+     "orig": 0
+    },
+    "S2": {
+     "off": 18753,
+     "orig": 0
+    },
+    "PD": {
+     "off": 18785,
+     "orig": 0
+    }
+   },
+   "op": "E"
+  },
+  {
+   "id": "X032_FM_LV_X",
+   "module": "X032",
+   "kind": "imm8",
+   "default": 72,
+   "what": "x032_fm_detail: x of 'Lv' (the level 16 pixels after it)",
+   "at": {
+    "S3": {
+     "off": 14779,
+     "orig": 72
+    },
+    "S2": {
+     "off": 14335,
+     "orig": 48
+    },
+    "PD": {
+     "off": 14927,
+     "orig": 72
+    }
+   },
+   "op": "E"
+  }
+ ],
+ "not_engine_values": [
+  {
+   "disc": "PD",
+   "module": "X1SEWIN",
+   "why": "the sound test scene: two labels moved and their literal pool re-laid (strings, not constants): OPEN_ISSUES"
+  },
+  {
+   "disc": "PD",
+   "module": "X044",
+   "why": "the PD id table re-sorted, group pointers and counts, window sizes: the PD own model viewer list (strings/tables), OPEN_ISSUES"
+  },
+  {
+   "disc": "S1",
+   "module": "X003",
+   "why": "S1's own font layout (glyph record 30->26 bytes, 14->12 rows, bank header pointers): S1 text goes through the S3 engine's banks, no constant in our C"
+  },
+  {
+   "disc": "S1",
+   "module": "X032",
+   "why": "S1's own file menu positions (x 90->96, 56->60, 49->54): our C is S3's, one position set"
+  },
+  {
+   "disc": "S1",
+   "module": "X017",
+   "why": "only the tab gap (11->13, X017_TAB_ADV) applies; S1's tab y and x offset are its own code form"
+  }
+ ]
+}

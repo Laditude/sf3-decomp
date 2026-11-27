@@ -4,6 +4,7 @@
  * Slots 0-7 are exports (0x06088000 + 12 k). The code is 0x06088060-0x0608D7E4, data after it. Functions not in this
  * file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
+#include "transl_values.h"  /* TRV(): the translation's engine values (docs/TRANSLATION_CHANGES.md) */
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "text_icons.h"    /* the level colours, the icon codes (OPT_FRIENDSHIP_COUNTER, OPT_RESISTANCE_ICONS) */
 #include "qol_runtime.h"   /* the Friendship Counter's mode at run time */
@@ -743,12 +744,12 @@ page2:
     if (mode <= 1) {
         x003_style_reset();
         row = 0;
-        x003_text_at(0x81, win, 80, 0);         /* the translation moves these columns: docs/TRANSLATION_CHANGES.md */
-        x003_text_at(0x82, win, 114, 0);
-        x003_text_at(0x9F, win, 0x95, 0);
+        x003_text_at(0x81, win, TRV(X017_LIST_H1_X), 0);     /* the translation moves these columns: docs/TRANSLATION_CHANGES.md */
+        x003_text_at(0x82, win, TRV(X017_LIST_H2_X), 0);
+        x003_text_at(0x9F, win, TRV(X017_LIST_H3_X), 0);
         x003_text_at(0xA2, win, 0xC3, 0);
-        x003_text_at(0xA0, win, 0xD7, 0);
-        x003_text_at(0xA1, win, 0xFB, 0);
+        x003_text_at(0xA0, win, TRV(X017_LIST_H4_X), 0);
+        x003_text_at(0xA1, win, TRV(X017_LIST_H5_X), 0);
     }
     if (mode == 2) {
         scroll = last;
@@ -775,10 +776,10 @@ page2:
         x003_number_style(8);
         y = row * 14 + 14;
         x003_number(REC[0x85], 2, win, 82, y);
-        x003_number(REC[0x86], 2, win, 116, y);
-        x003_number(REC[0x87], 2, win, 0xA3, y);
-        x003_number(REC[0x89], 2, win, 0xB7, y);
-        x003_number(REC[0x88], 2, win, 0xD9, y);
+        x003_number(REC[0x86], 2, win, TRV(X017_LIST_N2_X), y);
+        x003_number(REC[0x87], 2, win, TRV(X017_LIST_N3_X), y);
+        x003_number(REC[0x89], 2, win, TRV(X017_LIST_N4_X), y);
+        x003_number(REC[0x88], 2, win, TRV(X017_LIST_N5_X), y);
         x003_number(REC[0x95], 6, win, 0xEC, y);
     }
     return 0;
@@ -1536,9 +1537,9 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
         x003_style_reset();
         for (k = 0; k <= 3; k++) {
             x003_colour(5);
-            x += 12 + w;                        /* the translation's: x += 13 + w, at (x - 11, -3) */
+            x += TRV(X017_TAB_ADV) + w;         /* the translation's: x += 13 + w, at (x - 11, -3) */
             if (PAGE_MODE == k) x003_style_reset();
-            x003_text_at(0x99 + k, win, x, -2);
+            x003_text_at(0x99 + k, win, x + TRV(X017_TAB_XOFS), TRV(X017_TAB_Y));
             w = x003_msg_width(0x99 + k);
         }
         break;
@@ -1830,7 +1831,7 @@ ORIG(0x0608BED8) s32 x017_page_friends(u32 win, s32 unit, u32 part)
 #if OPT_FRIENDSHIP_COUNTER
         if (COUNT > 0) FC_LEVEL(win, unit, v);
 #else
-        if (COUNT > 0) x003_text_at(v + 0x185, win, 4, 0);       /* y -1 in the translation, as below */
+        if (COUNT > 0) x003_text_at(v + 0x185, win, 4, TRV(X017_FRIEND_LEVEL_Y));       /* y -1 in the translation, as below */
 #endif
         break;
     case 4:
@@ -1839,7 +1840,7 @@ ORIG(0x0608BED8) s32 x017_page_friends(u32 win, s32 unit, u32 part)
         x003_export6(win);
         x003_style_reset();
         if (x013_pair_support(unit, LIST[FRIEND], sp) <= 0)
-            x003_text_at(0x18A, win, 0, 0);
+            x003_text_at(0x18A, win, 0, TRV(X017_FRIEND_TEXT_Y));
         else {
             m = sp[0];
             if (m == 11 && sp[2] == 12)
@@ -1852,7 +1853,7 @@ ORIG(0x0608BED8) s32 x017_page_friends(u32 win, s32 unit, u32 part)
                 m = 17;
             else if (m == 3 && sp[2] == 10)
                 m = 18;
-            x003_text_at(m + 0x18A, win, 0, 0);
+            x003_text_at(m + 0x18A, win, 0, TRV(X017_FRIEND_TEXT_Y));
         }
         break;
     }
@@ -1943,7 +1944,7 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
         if (PAGE_N[0] <= 0) break;
         x017_status_list(unit, st, 0);
         v = st[PART_SEL[0]];
-        if (v > 0) x003_text_at(v + 0xD8, win, 0, 0);            /* y -1 in the translation, as below */
+        if (v > 0) x003_text_at(v + 0xD8, win, 0, TRV(X017_DESC_Y));            /* y -1 in the translation, as below */
         break;
     case 1:
         for (k = n = 0; k <= 3; k++) {
@@ -1951,7 +1952,7 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
             if (v) ids[n++] = v;
         }
         v = ids[PART_SEL[1]];
-        if (v > 0) x003_text_at(v + 0x35C, win, 0, 0);
+        if (v > 0) x003_text_at(v + 0x35C, win, 0, TRV(X017_DESC_Y));
         break;
     case 2:
         if (PART_SEL[2] >= PAGE_N[2])
@@ -1966,7 +1967,7 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
                 }
             v = worn[PART_SEL[2]];
         }
-        if (v > 0) x003_text_at(v + BANK_ITEM_DESC_MSG, win, 0, 0);
+        if (v > 0) x003_text_at(v + BANK_ITEM_DESC_MSG, win, 0, TRV(X017_DESC_Y));
         break;
     }
     return 0;
