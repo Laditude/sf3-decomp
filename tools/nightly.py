@@ -137,6 +137,10 @@ SYNC_KILL_FIRST = ['1:8:0x80,0x87']
 # (27 Nov 2026) S2's battle B5 (row 11) restarted itself at any end until fix-fake-fns (O140: X1BTL205's warp table had
 # been compiled as a fake function); the run's forced wins then set the victory's exit 83.2. Not needed since: empty.
 SYNC_BATTLE_EXIT = []
+# (27 Nov 2026, sync4: the Synchronology's phase 3) the waterfall's split battles cut where the battles reach their trigger
+# points (S1 B15's ambush, its bridge, S2 B10's end of the map): --split-aids (SYNTHETIC, like the forced wins) takes the
+# AI-led forces there, and no forced win ends those battles before their cut
+SYNC_SPLIT_AIDS = ['--split-aids']
 
 # step: (slots, after, in the quick run)
 STEPS = {
@@ -618,7 +622,7 @@ def step_sync(s):
                          '--cart', 'none' if rec.get('needs_cart') is False else '4mb',
                          *[x for e in SYNC_EVENTS for x in ('--event', e)],
                          *[x for k in SYNC_KILL_FIRST for x in ('--kill-first', k)],
-                         *[x for k in SYNC_BATTLE_EXIT for x in ('--battle-exit', k)]), ok=verdict)
+                         *[x for k in SYNC_BATTLE_EXIT for x in ('--battle-exit', k)], *SYNC_SPLIT_AIDS), ok=verdict)
     v = verdict(open(s.log('sync_run'), encoding='utf-8', errors='replace').read())   # (its exit status is 1 for any stop: the md decides)
     s.checks[-1]['status'], s.checks[-1]['reason'] = ('PASS' if v[0] else 'FAIL'), v[1]
 

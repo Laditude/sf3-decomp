@@ -179,6 +179,8 @@ def main():
     ap.add_argument('--film', type=int, default=45000, help='frames a changing picture alone (a film, an ending) holds the '
                     'guide back')
     ap.add_argument('--give-up', type=int, default=150000, help='frames without a switch before the run stops')
+    ap.add_argument('--until', type=int, default=0, help='stop once this many switches are done (0: the whole table)')
+    ap.add_argument('--until-tail', type=int, default=6000, help='--until: frames played on after the last switch')
     ap.add_argument('--states', action='store_true')
     ap.add_argument('--from', dest='start', help='a state to go on from (--done: the switches done in it)')
     ap.add_argument('--done', type=int, default=0)
@@ -624,6 +626,9 @@ def main():
             except Exception: pass
             prev, pre, req, how_sw = after, after, None, 'by the game'
             if bad: stop = f'a failed check at switch {k + 1}'; break
+            if a.until and done >= a.until:
+                for _ in range(a.until_tail): step({PAD['B']} if _ % 40 in range(20, 24) else set()); split_watch(Snap(h, camp))
+                stop = f'--until {a.until}: done'; break
             continue
         if snap.bank != prev.bank:
             # (25 Nov 2026) a frame can end inside the switch, after bank_enter wrote the bank byte and before
@@ -781,7 +786,7 @@ def main():
                          + ' |\n')
     h.save_state(os.path.join(a.out, 'end.state'))
     print('wrote', os.path.join(a.out, 'sync_run.md'))
-    sys.exit(0 if first_fail[0] is None and stop is None else 1)
+    sys.exit(0 if first_fail[0] is None and (stop is None or stop.startswith('--until')) else 1)
 
 
 if __name__ == '__main__':
