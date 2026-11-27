@@ -114,6 +114,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('image'); ap.add_argument('out'); ap.add_argument('--save', required=True)
     ap.add_argument('--keep', type=int, default=3); ap.add_argument('--defeat', action='store_true')
+    ap.add_argument('--restore-leader', action='store_true', help='SYNTHETIC: game state +0x100 back to 0 when the battle '
+                    'asks for the hub (what X007 does at a PD battle\'s end with the switch)')
     ap.add_argument('--frames', type=int, default=6000)
     ap.add_argument('--install', nargs=2, metavar=('NEW', 'OLD'), help='SYNTHETIC: once the image has loaded the X026 file '
                     'OLD at 0x06078000 (the hub, before its member selection), NEW written over it in RAM (a switch-on build '
@@ -201,7 +203,9 @@ def main():
     lead = h.read(R.gs() + 0x100, 1)[0]
     R.check(lead == max(team), f'game state +0x100 (the leader) is the highest id chosen: {R.name(lead)}')
     R.shot('closed')
-    # the hub's question: yes; the battle
+    # the hub's question: yes; the battle. The characters' +0x99 (on the field) still hold the imported save's values: cleared,
+    # as x012_battle_deploy clears them before it deploys
+    for i in range(60): h.write(CHARS + 0xB0 * i + 0x99, bytes(1))
     on = []
     for f in range(a.frames):
         sc = R.scene()
@@ -220,15 +224,19 @@ def main():
     if a.defeat:
         h.write(CHARS + 0xB0 * lead + 0x82, bytes(2))
         R.say(f'SYNTHETIC: the leader {R.name(lead)}\'s HP set to 0 (standing in for his fall)')
-        seen = set()
+        seen, restored = set(), False
         for f in range(a.frames * 2):
             sc = R.scene()
             if sc: seen.add(sc[0])
+            if a.restore_leader and sc and sc[0] == 0x17 and not restored:
+                R.say(f'frame {f}: the hub asked for (game state +0x100 {h.read(R.gs() + 0x100, 1)[0]}): SYNTHETIC: +0x100 set to 0 '
+                      f'(standing in for X007\'s restore at the battle\'s end)')
+                h.write(R.gs() + 0x100, bytes(1)); restored = True
             if sc and sc[0] == 0x17 and f > 300: break
             R.run(1, ('B',) if f % 30 in range(15, 19) else ())
         R.shot('after_defeat')
         R.check(R.scene() and R.scene()[0] == 0x17, f'the battle lost, back at the hub (scene {R.scene()}; seen {sorted(seen)})')
-        R.check(h.read(R.gs() + 0x100, 1)[0] == lead, f'the leader is still {lead}')
+        if not a.restore_leader: R.check(h.read(R.gs() + 0x100, 1)[0] == lead, f'the leader is still {lead}')
         for f in range(1200):
             R.run(1, ('B',) if f % 40 in range(20, 24) else ())
         R.shot('hub_again')
