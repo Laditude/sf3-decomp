@@ -117,10 +117,10 @@
 #define MENU_ITEM_ICONS     MEM32(0x0606803C)       /* data word 5: the items' icons, offsets from ITEM_CG */
 #define MENU_DOTS           MEM32(0x06068024)       /* data word 3: the 8 x 8 marks (word-LZSS), the broken one second */
 /* ITEM_CG.DAT (file 0xE5, 96,380 bytes: the items' icons, the spells' from +0x12A48) is not in its place 0x002D0000 at a
- * battle's load: the battle's sprite sheet (0x00210000) runs over it (to 0x002DE053 / 0x002DFD65 in the user's S1 / S3
- * saves) until X007 reads it again (X002 export 1, 99) as the map opens. The screen reads it to X014's backdrop scratch
- * 0x002E0000, which x014_backdrop_load writes whole (0x20000 bytes, decompressed) at every battle's start before reading
- * it (0x00270000 with the debug flag 0x120: then no icons) */
+ * battle's load: work RAM-L from 0x00210000 holds other data up to 0x002DE053 / 0x002DFD65 (the user's S1 / S3 saves;
+ * ENGINE_NOTES) until X007 reads it again (X002 export 1, 99) as the map opens. The screen reads it to X014's backdrop
+ * scratch 0x002E0000, which x014_backdrop_load writes whole (0x20000 bytes, decompressed) at every battle's start before
+ * reading it (0x00270000 with the debug flag 0x120: then no icons) */
 #define ICG_FILE            0xE5
 #define ITEM_CG             0x002E0000
 #define SPELL_CG            (ITEM_CG + 0x12A48)

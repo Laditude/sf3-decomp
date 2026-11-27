@@ -6808,6 +6808,46 @@ while it doesn't equal one.
   BPREP_FILE) {...}` block, dropped with the switch off, still turned two compares and their branches the other way in the
   switches-off build (a different X012.BIN, fitcheck --ident); under `#if OPT_BATTLE_PREP` the build is byte-identical.
 
+## ITEM_CG at a battle's load, the game's equip rules, X003's cursors and text read back (code + Beetle, 27 Nov 2026; battle preparation step 3)
+
+- **ITEM_CG.DAT is not in its place at a battle's load.** At the battle preparation hook (after `x002_scene_files(3)`)
+  work RAM-L from 0x00210000 holds other data without a gap up to 0x002DE053 (the user's S1 save, battle 0x1E), 0x002DE1BD
+  (S2, 0x43), 0x002DFD65 (S3, 0x63): ITEM_CG's 0x002D0000-0x002DFFFF, the items' icons, is overwritten (by nothing the
+  disc holds as such: no file's bytes match, so decompressed or built data; not traced further), while its spells' part
+  (from 0x002E2A48, the field's copy) is still there. X007 reads the file again (X002 export 1 with 99, file 0xE5) as the
+  battle map opens. **0x002E0000-0x002FFFFF is X014's backdrop scratch**: `x014_backdrop_load` (0x06090550) decompresses
+  BTLENKEI's picture there, 0x20000 bytes, at every battle's start before copying it to VDP2 (0x00270000 with the debug
+  flag 0x120), so nothing the battle keeps lies there and a screen at the battle's load may use it: the battle preparation screen
+  reads ITEM_CG.DAT (97,114 bytes in the all-in-one) there; at the deployment the region is equal with and without the
+  screen (S1 0x1E, S3 0x6D: `compare`'s RAM-L line). Reading it costs about 33 V-blanks (48 sectors).
+- **The game's equip rules** (code reading, X002 / X008 / X035): `x002_equip` (export 45) checks only can-equip (export 42)
+  and swaps the bag word with the worn one of its hand (export 66; nothing worn: the item moves and the bag closes up,
+  export 46), then recomputes. Its callers add the rest: `x008_equip_ask` (0x06059DE4: after a give, the HQ's withdraw)
+  and `x008_item_equip` (0x060586B0, the field's equip menu) refuse when the piece worn in that hand has item row +3 bit 0
+  (cursed) or bit 3 (can't come off; X035's picker buzzes 0x202 for those). **Nothing tests the broken bit** (item word bit
+  14) for putting on: a broken item can be worn (only the HQ's deposit refuses broken items). A cursed piece put on: sound
+  0x104 and message 0x8BD (S3's bank; S1's 0x8BD is another line).
+- **X035's stat preview leaves a weapon skill entry** (code reading): `x035_panel` (0x06088558) writes the carried item into
+  the worn slot, recomputes (X002 export 36), reads the stats, puts the old word back and recomputes again.
+  `x002_recompute` (0x0602AB00) makes a skill entry (record +0x62, 4 x {type, level, u16 points}) for the worn weapon's
+  type when there is none and a slot is free (`x002_skill_entry` and the function's end), so showing a weapon of a type
+  the member has no entry for in the field's equip menu leaves an entry for it with 0 points (O-row). The battle
+  preparation screen copies the whole record back after its preview instead.
+- **X003 has four cursors** (4 x 32 bytes at 0x0603C870; export 32 gives 0 when none is free): the battle preparation
+  screen's grid box, its two page arrows and the item cursor use all four, so its prompt (a box of its own) opens only
+  after the item cursor is freed. **The box's pulse** (+22): `x003_cursor_move` sets 15, `x003_cursors` counts it down and
+  restarts at 10 after 0; measured on the item cursor (states every 3 frames): the counter's wraps 21-24 frames apart, a
+  22-frame cycle, the first one after a move longer (16 counts).
+- **X003's text can be read back from a state**: each character element (type 1; +8 x + 6, +10 y + 8, +22 the LUT row's word,
+  +24 its texture / 8) has its own 16 x 16 4-bit glyph DMA'd at print (`x003_char`), so rendering the bank's font as
+  `x003_glyph` does (the outline, the shadow option GS +0xF8, four pixels a word) names every character
+  (emu/battle_prep_play.py `Text`; 223 codes, the user's kana names and their dakuten too). A row's words after its end code
+  0xFFFF are left from the glyph before (`x003_glyph` writes the end code over the first empty word and skips the last).
+  `x003_remove_rect` (export 8) goes by +8 / +10, and a window's frame elements sit at (0, 0).
+- **X003's free colour rows 19 and 20** take a colour the same way as TI_COLOURS' 17 and 18: the LUT row in RAM (0x0603C300 +
+  32 c: 0, 0x2000 | c, 0x2400 | c, 0x2008, 0x2408) and in VDP1 (`(*0x0603C640 + 4 c) * 8`), and CRAM c; the battle
+  preparation screen puts all three back as it leaves (X007's `x003_init` for the battle lays the RAM table out again).
+
 ## The waterfall's battle files and the split battles (code, 27 Nov 2026, sync4; docs/SYNC_BATTLES.md "Phase 3")
 
 - **S1 X1BTL115** (battle 15, row 20, battle id 0x0F; the port's stubs at 0x0605E000 + 12k): slot 4 `f_0605E2A0` plays the

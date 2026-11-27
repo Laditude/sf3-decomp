@@ -801,8 +801,8 @@ def beat_check(R, h, txt, model, cid, label):
         seen.append(st)
         ph = tuple(k for k in range(5) if st[k] != (now[k], 7))
         phases.append(ph)
-        if bool(ph) not in shots and model.preview_expected():
-            shots.add(bool(ph)); R.shot(f'bp17_{cid}_{"new" if ph else "now"}')
+        if bool(ph) not in shots and model.preview_expected() and len(phases) > 1 and bool(phases[-2]) == bool(ph):
+            shots.add(bool(ph)); R.shot(f'bp17_{cid}_{"new" if ph else "now"}')   # (a phase 3 frames old: the screen shows it)
     changed = sorted({k for ph in phases for k in ph})
     new = {}
     bad = []

@@ -1657,6 +1657,30 @@ Work/runs/agents/2026-11-27_bprep2.md.
 - **The seed is no longer put back** (round 45, BPS2 b). The PD (bank 3) keeps step 1's picture alone until step 5 (BP11):
   the pd-standalone branch gives the PD Standalone the file.
 
+## 27 Nov 2026, bprep3: the battle preparation screen, step 3 (the member window, the item cursor, equipment swaps, BP17)
+
+Step 2's report's "Step 3, exactly", the user's design of 26 Nov, BP15, BP17 (round 42); report Work/runs/agents/2026-11-27_bprep3.md.
+- **Only the overlay changes** (decomp/s3/bprep.c, 7,662 of 12,032 bytes, state 2,736 bytes): X002, X003 and X012 are not
+  touched, so the proof image is step 2's with the overlay spliced in (Work/tmp/bprep3/scripts/splice.py).
+- **The member window is X026's, moved.** `x026_info_draw`'s calls (message 0x137 with the unit, 0x19F + class, the code
+  strings "Lv", "HP", "MP", the label messages 0x81, 0x82, 0x9F, 0xA0, 0xA1, 0xA2, 0x4F, 0x58, its colours) in the mockup's
+  places; values right-aligned by the font's widths (not x003_number's spaces), white. The 10 icons are type-2 elements as
+  X026's STATE_CMDS (24 x 24, mode 0xA0, colour 0x2000), textures made per member from ITEM_CG through the menus module's
+  data words 3-5 (X021 after a field scene, X011 in battle: the same words), the broken mark as x026_broken_mark.
+- **ITEM_CG.DAT read to 0x002E0000** (X014's backdrop scratch): its own place holds other data at the hook (ENGINE_NOTES). 33 V-blanks; a later step may read it while the grid is up instead (O148).
+- **One press swaps** (the plan's reading): confirm (+0x104, A or C) on a bag item puts it on in place of the worn one of its
+  hand, with x008_equip_ask's refusals. A two-press "pick, then target" model (the HQ's principle the user names for the
+  storage bar) needs a marker for the picked item, and X003's four cursors are all in use with both page arrows; asked.
+- **The preview copies the record back whole** after X002 export 36 (X035's own way leaves a weapon skill entry).
+- **BP17 on the item cursor's own pulse**: the overlay toggles when the cursor's counter (+22) wraps, so the flicker beats with
+  the box around the item. Light green / light yellow are new colours in X003's unused rows 19 / 20 (none of X003's 17 is
+  light), put back as the screen leaves; asked with screenshots.
+- **The prompt closes the member window** while it is up (X003's bodies are see-through and the two overlapped) and opens it
+  again after No.
+- **The driver reads X003's text back** from the glyph textures (`Text`), so the member window is checked character by
+  character against the record; the item rules are modelled separately (`Items`), the stats after a swap are held to what
+  BP17 showed, and every other record byte to the screen's opening (REC).
+
 ## 27 Nov 2026, bdata1: a data-only build for the PC, one conversion key, the translation's values without images (SF3PC request 37, O158)
 
 - **Data-only mode** (`build.py definitive --data-only --layout FILE`, SF3_DATA_ONLY=1): the compile-free path is a set of stand-ins
