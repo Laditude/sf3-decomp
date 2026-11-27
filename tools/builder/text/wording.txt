@@ -44,12 +44,12 @@ folder.core.unification.description	What brings the discs together on one engine
 folder.core.unification.name	Unification
 folder.gaiden.description	Four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. They are close to campaigns of their own, so they load straight after Core. Chapters are chosen per Gaiden; individual battles can be left out.
 folder.gaiden.name	Gaiden
-folder.mods.description	Mods of your own, and mods that fit no package. Empty for now.
+folder.mods.description	Mods of your own, and mods that fit no package, such as the Blacksmith.
 folder.mods.name	Mods
 folder.packages.description	Groups of mods that belong together.
 folder.packages.enemy-upgrades.description	Ways to make the enemies stronger: critical hits, special attacks and variants. All off unless you tick them.
 folder.packages.enemy-upgrades.name	Enemy Upgrades
-folder.packages.expanded-blacksmith.description	Everything about the blacksmith: what he does, the Silver Beak in Scenario 1, and the blacksmith at headquarters.
+folder.packages.expanded-blacksmith.description	Blacksmith items that stand apart from the Blacksmith mod: the Silver Beak in Scenario 1 and the blacksmith at headquarters.
 folder.packages.expanded-blacksmith.name	Expanded Blacksmith
 folder.packages.headquarters.description	Services added to the headquarters (HQ).
 folder.packages.headquarters.name	Headquarters
@@ -259,9 +259,6 @@ item.battle-tint-list.summary	Colour tints per battle from a list, with the Ruin
 item.bestiary-trackers.description	Adds to the Bestiary's status record: the damage the monster type has dealt and taken, how many you have defeated, and the names of your units it has killed. Needs the HQ Bestiary.
 item.bestiary-trackers.name	Bestiary Trackers
 item.bestiary-trackers.summary	The Bestiary keeps a record of each monster type's battles with your force.
-item.blacksmith-expansion.description	Adds the blacksmith's additional menu options and new crafting materials. The design comes later.
-item.blacksmith-expansion.name	Blacksmith Expansion
-item.blacksmith-expansion.summary	More blacksmith options and new crafting materials. Placeholder.
 item.blacksmith-selection.description	Pick a material from a character's inventory as usual, then choose from a shop menu of every weapon that material can make for that character. The cost is set below: 1x is the standard crafting cost.
 item.blacksmith-selection.name	Blacksmith Selection
 item.blacksmith-selection.setting.cost.choice.x0_5	0.5x
@@ -273,6 +270,10 @@ item.blacksmith-selection.setting.cost.choice.x3	3x
 item.blacksmith-selection.setting.cost.help	1x is the standard crafting cost, with no premium.
 item.blacksmith-selection.setting.cost.label	Select Result cost
 item.blacksmith-selection.summary	Choose what the blacksmith makes instead of a random result.
+item.blacksmith.changes	The blacksmith's menu: Craft, Reforge, Request and Temper\nThe blacksmith's gamble, from the front and from behind the counter\nNew upgraded versions of weapons (they turn on the Extended item list)
+item.blacksmith.description	The blacksmith's talk opens a menu of four choices, each with its own icon.\n\nCraft (the Give icon) is the blacksmith as he is: you hand over a crafting material and he makes a weapon for the character you pick.\n\nReforge (the Take icon) is the same, but you hand over a crafted weapon instead of a material, and that weapon stands for the material it was made from. The price is the standard crafting price for the type of weapon the character has equipped, plus a quarter of the purchase price of that material.\n\nRequest (the Special Deal icon): you pick a character, and the blacksmith offers for sale every craftable item, of every weapon type, that character can equip. The price is the item's purchase price plus half the purchase price of its material, and no material is used.\n\nTemper (the Repair icon) replaces the weapon you pick with an upgraded version for half its purchase price. The two look almost the same, apart from a sparkle on the icon, and the upgraded one has better stats, a resistance, a new special, a spell on use or on equip, or another trait.\n\nGamble: speak to the blacksmith from behind his counter. After his dialogue he offers a random mithril item from the pool of craftable items for that type of mithril, for 9,500 gold, saying: "Hey, I found this rough piece of ore out there...I don't know what I can make of it, but if you hand something over now, you'll get a good deal!" Spoken to from the front, the same offer comes up at the same rate as a Haggle in the shops; from behind the counter it always does.
+item.blacksmith.name	Blacksmith
+item.blacksmith.summary	A four-choice blacksmith (Craft, Reforge, Request, Temper) and a gamble behind his counter.
 item.camera-memory.description	The battle map's camera remembers the angle (and zoom) you last set instead of resetting.
 item.camera-memory.name	Battle camera memory
 item.camera-memory.summary	The battle map's camera keeps the angle you last used.
@@ -1069,9 +1070,6 @@ item.teleport-move-target-fix.changes	A cutscene teleport clears the move target
 item.teleport-move-target-fix.description	A cutscene teleport clears the actor's move target x twice and leaves its z (X022, four functions), so a wait on the actor's arrival after a teleport during a walk can run out its time. The fix clears z.
 item.teleport-move-target-fix.name	Cutscene teleport and waits
 item.teleport-move-target-fix.summary	A cutscene teleport clears the move target's z as well, so a wait on that actor does not run out its time.
-item.temper-weapons.description	The blacksmith offers to upgrade the weapon rank or spell rank of an item (in the disc version this affects all items of the same type).
-item.temper-weapons.name	Temper Weapons
-item.temper-weapons.summary	The blacksmith upgrades an item's weapon rank or spell rank.
 item.text-code-14-fix.changes	Text code 14 (a position) sets x and then y, as intended
 item.text-code-14-fix.description	Text code 14 (a window position) reads its two values into x both times and leaves y (X003 0x060379D8). No message on the discs uses it as a code (every {000E} is a parameter of another code); a mod that does would get the position it wrote.
 item.text-code-14-fix.name	Text code 14 (position)
