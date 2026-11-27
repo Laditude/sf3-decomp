@@ -12,7 +12,11 @@
  *   of the map while Synbios's waits) waits here until the home's is resumed, and then takes the home. Not saved: in the
  *   waterfall it waits through a cutscene and the scenario switch only, where no save can be made. The slave CPU's
  *   stack's unused depth, 0x06001000-0x06001CFF (SCENARIO_BANKS.md 13.11: zero in all of 1,458 states; the slave's stack
- *   starts at 0x06002000 and idles at 0x06001DE8), its lowest 1,600 bytes;
+ *   starts at 0x06002000 and idles at 0x06001DE8), its lowest 1,600 bytes. Write watch (27 Nov 2026, sync4b,
+ *   emu/split_tmp_watch.py: the tracing core's write log and read marks on the S3 disc, 5 of the user's battle states
+ *   12,000 frames each with the force AI-led, combat scenes and a battle's end into its town included, and 3 field states
+ *   6,000 each): nothing wrote 0x06001000-0x06001DBF (the stack reaches 0x06001DDC every frame), nothing read or ran
+ *   0x06001000-0x0600163F;
  * - the arming byte, SPLIT_ARM_ADDR (the home's first byte past the record's 1,600: not saved): SPLIT_ARMED while a scene
  *   has asked for the cut (X007 ends the battle at its next check with result 61 and writes the record).
  * Byte 0 of a record is its state: 0 none, SPLIT_VERSION a record is there. */

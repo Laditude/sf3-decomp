@@ -549,7 +549,10 @@ EXTRA list), `banks_build.py sync_blocks` sets the bit.
 - **Version 2** (`SPLIT_VERSION` 2): +4 the battle id (game state +0x19, the id's low byte), so a record is applied only to
   its own battle (S1's waits while S2's battle B10 starts fresh).
 - **Two places**: the home, X039's reservation 0x060C6D4C (saved); the second, 0x06001000 (the slave CPU's stack's unused
-  depth, 0x06001000-0x06001CFF zero in all of 1,458 states, SCENARIO_BANKS.md 13.11), for a battle cut while another waits
+  depth, 0x06001000-0x06001CFF zero in all of 1,458 states, SCENARIO_BANKS.md 13.11; 27 Nov 2026, sync4b's write watch,
+  `emu/split_tmp_watch.py`, on the S3 disc over 5 of the user's battle states, 12,000 frames each with the force AI-led
+  (SYNTHETIC driving: combat scenes, a battle's end and its town), and 3 field states, 6,000 each: no write below
+  0x06001DC0, where the stack reaches 0x06001DDC every frame, and no read of the record's 1,600 bytes), for a battle cut while another waits
   in the home (switch 25: Medion's while Synbios's waits; switch 26: Synbios's while Medion's waits). It waits there
   through a cutscene and the bank switch only, where no save can be made, and takes the home as soon as the home's record
   is applied (`x039_split_resume`). Not saved. The second place counts only while the home holds a record, and a new game
