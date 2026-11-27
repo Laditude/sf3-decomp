@@ -82,9 +82,14 @@ class Run:
         return f'{i} ' + ''.join(chr(c) if 32 <= c < 127 else '?' for c in self.h.read(CHARS + 0xB0 * i, 12).split(bytes(1))[0])
 
     # ---- the screen ----------------------------------------------------------------------------------------------------
+    sig = None                                       # the picker's module head (--install: the installed one)
+
     def up(self):
+        """the member selection open: its module at 0x06078000 (self.sig), its cursor made (CUR_W 36, CUR_Z 23:
+        x026_cursor_init) and its windows (the variables after the module hold other modules' leftovers before)"""
         h = self.h
-        return h.r32(WIN_CHOSEN) and h.r32(WIN_ROSTER) and h.r32(CURSOR)
+        if self.sig and h.read(0x06078000, len(self.sig)) != self.sig: return False
+        return h.r16(CUR + 4) == 36 and h.r16(CUR + 6) == 23 and h.r32(WIN_CHOSEN) and h.r32(WIN_ROSTER) and h.r32(CURSOR)
 
     def screen(self):
         h = self.h
@@ -132,10 +137,13 @@ def main():
     new = old = None
     if a.install:
         new, old = (open(p_, 'rb').read() for p_ in a.install)
+        R.sig = new[:64]                             # (not up until the installed module runs)
     for f in range(2400):
         if R.up(): break
         if new is not None and h.read(0x06078000, 256) == old[:256] and h.read(0x06078000 + len(old) - 256, 256) == old[-256:]:
             h.write(0x06078000, new)
+            h.write(CUR, bytes(8))                   # (leftovers there: up() waits for x026_cursor_init's values)
+            R.sig = new[:64]
             R.say(f'frame {f} after the hub: SYNTHETIC: the image\'s X026 ({os.path.basename(a.install[1])}, loaded) replaced in '
                   f'RAM by {a.install[0]} ({len(new)} bytes): the switch-on picker on an image built without the switch')
             new = None

@@ -22,7 +22,7 @@ every scenario's games), the file, which loads in its own bank.
 --grid 3|4 (27 Nov 2026, round 42 RA4): the reserve window's width the image was built with: 3 (main), 4 (the RA4 variant
   for the user's comparison, branch reserves-3-grid4: 3 rows of 4, its variables moved, its x026.c RA4_AT; it scrolls a row
   at a time: use --scroll there with PAGE 1).
---pages N (round 43, RA5 a): with the cursor on the party, R N times then L back: a page (9) at a time, the cursor kept.
+--pages N (round 43, RA5 a): with the cursor on the party, Saturn R (Beetle's RetroPad R2) N times then L (L2) back: a page (9) at a time, the cursor kept.
 --sort high|low: an image built with Sort HQ by Level too: the options page's order (game state +0xF7's high nibble,
   config_page.h CFG_SORT) set to it as the screen opens (SYNTHETIC: a poke standing in for the page's row); the party's
   cells and RES_ALL are then expected in effective-level order (highest or lowest first, equal levels in id order).
@@ -533,7 +533,7 @@ def main():
         R.move_to(1, 0)
         tops = [R.screen()['top']]
         for k in range(a.pages):
-            R.tap('R', 30); tops.append(R.screen()['top'])
+            R.tap('R2', 30); tops.append(R.screen()['top'])
         R.shot('pages_r')
         s = R.screen()
         R.check(all(b - a_ == (PAGE if (a_ + 3) * RW < s['n_all'] else 0) for a_, b in zip(tops, tops[1:])) and
@@ -541,9 +541,9 @@ def main():
                 f'R turns the reserve a page on ({RW * 3} a page; RES_TOP {tops}), the window {s["res"]}, the cursor kept on the party (1, 0)')
         back = [s['top']]
         while back[-1] > 0 and len(back) < a.pages + 3:
-            R.tap('L', 30); back.append(R.screen()['top'])
+            R.tap('L2', 30); back.append(R.screen()['top'])
         R.check(back[-1] == 0 and all(a_ - b == PAGE for a_, b in zip(back, back[1:])), f'L back a page at a time: RES_TOP {back}')
-        R.tap('L', 30)
+        R.tap('L2', 30)
         R.check(R.screen()['top'] == 0, 'L on the first page: nothing')
     if a.scroll:
         R.move_to(3, 0); R.tap('RIGHT')
