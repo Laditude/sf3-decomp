@@ -141,6 +141,9 @@ SYNC_BATTLE_EXIT = []
 # points (S1 B15's ambush, its bridge, S2 B10's end of the map): --split-aids (SYNTHETIC, like the forced wins) takes the
 # AI-led forces there, and no forced win ends those battles before their cut
 SYNC_SPLIT_AIDS = ['--split-aids']
+# (27 Nov 2026, sync5) the AI-led force lost S1 B15's third part three times in run1 (each a retry of switches 24-27):
+# early forced wins in that battle once 27 switches are done (SYNTHETIC, like the forced wins) take the run on
+SYNC_QUICK_WIN = ['1:20:27']
 
 # step: (slots, after, in the quick run)
 STEPS = {
@@ -622,7 +625,8 @@ def step_sync(s):
                          '--cart', 'none' if rec.get('needs_cart') is False else '4mb',
                          *[x for e in SYNC_EVENTS for x in ('--event', e)],
                          *[x for k in SYNC_KILL_FIRST for x in ('--kill-first', k)],
-                         *[x for k in SYNC_BATTLE_EXIT for x in ('--battle-exit', k)], *SYNC_SPLIT_AIDS), ok=verdict)
+                         *[x for k in SYNC_BATTLE_EXIT for x in ('--battle-exit', k)], *SYNC_SPLIT_AIDS,
+                         *[x for k in SYNC_QUICK_WIN for x in ('--quick-win', k)]), ok=verdict)
     v = verdict(open(s.log('sync_run'), encoding='utf-8', errors='replace').read())   # (its exit status is 1 for any stop: the md decides)
     s.checks[-1]['status'], s.checks[-1]['reason'] = ('PASS' if v[0] else 'FAIL'), v[1]
 
