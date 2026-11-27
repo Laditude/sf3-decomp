@@ -110,6 +110,74 @@ class Run:
         return False
 
 
+def deploy(R, a, team, lead0, done):
+    """--final: the hub's question answered yes, the battle's deployment (the leader = the highest id deployed, set by
+    x012_battle_deploy), the intro watched, the falls (O139)"""
+    h = R.h
+    for i in range(60): h.write(CHARS + 0xB0 * i + 0x99, bytes(1))
+    on, msgs, lead = [], [], None
+    for f in range(a.frames):
+        sc = R.scene()
+        on = [i for i in range(60) if h.read(CHARS + 0xB0 * i + 0x99, 1)[0]]
+        if sc and sc[0] != 0x17 and on: break
+        R.run(1, ('B',) if f % 40 in range(20, 24) else ())
+    else:
+        R.shot('no_battle'); R.check(False, f'no deployment seen (scene {R.scene()})'); return done()
+    R.say(f'frame {f}: scene {R.scene()}, deployed {", ".join(R.name(i) for i in on)}')
+    R.check(sorted(on) == sorted(team), 'the deployed characters are the team')
+    # the intro: the message variable (FADE + 20, 0x06023B04) each frame; a line said moves it on by one
+    for k in range(900):
+        R.run(1)
+        v = h.r32(0x06023B04)
+        if not msgs or msgs[-1] != v: msgs.append(v)
+        if k % 150 == 149: R.shot(f'intro_{k // 150}')
+    lead = h.read(R.gs() + 0x100, 1)[0]
+    R.say(f'the message variable through the intro: {[hex(m) for m in msgs]}; leader (game state +0x100) {lead}')
+    R.check(lead == max(on), f'the leader is the highest id deployed: {R.name(lead)}')
+    hero_in = 0 in on
+    line = [m for m in msgs if 0xA93 <= m <= 0xA9C]
+    if hero_in:
+        R.check(len(line) >= 2 and line[-1] == line[0] + 1, f'the hero is deployed: the opening line is said (variable {[hex(m) for m in line]})')
+    else:
+        R.check(len(line) >= 1 and line[-1] == line[0], f'the hero is not deployed: the opening line is left out (variable stays {[hex(m) for m in line]})')
+    R.check(R.scene() and R.scene()[0] != 0x17, f'in the battle (scene {R.scene()})')
+
+    def lost_hub(limit):
+        seen = set()
+        for f in range(limit):
+            sc = R.scene()
+            if sc: seen.add(sc[0])
+            if sc and sc[0] == 0x17 and f > 300: return True, seen
+            R.run(1, ('B',) if f % 30 in range(15, 19) else ())
+        return False, seen
+    if a.with_hero:
+        # a character who is not the leader falls (the hero among them): the old rule lost the battle by him
+        g = R.gs()
+        t0 = h.r16(g + 42)
+        h.write(CHARS + 0xB0 * 0 + 0x82, bytes(2))
+        R.say(f'SYNTHETIC: the hero HP set to 0 (he is not the leader); the unit counter {t0}')
+        end = False
+        for f in range(3000):
+            sc = R.scene()
+            if sc and sc[0] == 0x17 and f > 100: end = True; break
+            R.run(1, ('B',) if f % 30 in range(15, 19) else ())
+        t1 = h.r16(R.gs() + 42)
+        R.shot('after_hero_fall')
+        R.check(not end and t1 - t0 >= 3, f'the hero fell, the battle goes on (3,000 frames; unit counter {t0} -> {t1}; scene {R.scene()})')
+    h.write(CHARS + 0xB0 * lead + 0x82, bytes(2))
+    R.say(f'SYNTHETIC: the leader {R.name(lead)} HP set to 0 (standing in for his fall)')
+    end, seen = lost_hub(a.frames * 2)
+    R.shot('after_defeat')
+    R.check(end, f'the leader fell: the battle lost, back at the hub (scene {R.scene()}; seen {sorted(seen)})')
+    R.check(h.read(R.gs() + 0x100, 1)[0] == 0, f'the hub leader (game state +0x100) is 0 again: {h.read(R.gs() + 0x100, 1)[0]}')
+    for f in range(1200):
+        R.run(1, ('B',) if f % 40 in range(20, 24) else ())
+    R.shot('hub_again')
+    R.say(f'the hub after the defeat: scene {R.scene()} (screenshot hub_again)')
+    R.check(R.scene() and R.scene()[0] == 0x17, 'the hub is up after the defeat')
+    return done()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('image'); ap.add_argument('out'); ap.add_argument('--save', required=True)
@@ -118,6 +186,12 @@ def main():
                     'sets it at the deployment)')
     ap.add_argument('--restore-leader', action='store_true', help='SYNTHETIC: game state +0x100 back to 0 when the battle '
                     'asks for the hub (what X007 does at a PD battle\'s end with the switch)')
+    ap.add_argument('--final', action='store_true', help='the built PD Standalone with RESERVES_ALWAYS (27 Nov 2026, O139, round 45 '
+                    'RA2 / RA6): the leader is set at the deployment (x012_battle_deploy: the highest id deployed) and put back to 0 at '
+                    'the battle end (x007_battle), the intro line (message 0xA93 + ...) watched through the message variable '
+                    '0x06023B04 (said: it moves on by one; left out: it stays), and a battle lost by the leader only')
+    ap.add_argument('--with-hero', action='store_true', help='--final: the save own team kept (the hero among it); the hero '
+                    'HP set to 0 after the intro (SYNTHETIC; he is not the leader): the battle goes on; then then the leader: lost')
     ap.add_argument('--frames', type=int, default=6000)
     ap.add_argument('--install', nargs=2, metavar=('NEW', 'OLD'), help='SYNTHETIC: once the image has loaded the X026 file '
                     'OLD at 0x06078000 (the hub, before its member selection), NEW written over it in RAM (a switch-on build '
@@ -165,6 +239,15 @@ def main():
     R.check([x for x in s['chosen'] if x >= 0] == act and s['n'] == len(act) <= 12,
             f'the chosen cells are the active force in id order ({len(act)}: {", ".join(R.name(i) for i in act)})')
     R.check(s['roster'][0] == 0 and s['flags'][0] in (0, 1), f'the hero (0) is the roster\'s first cell (flag {s["flags"][0]})')
+    if a.with_hero:
+        R.check(0 in act, f'the hero (0) is in the team: {", ".join(R.name(i) for i in act)}')
+        team = list(act)
+        R.tap('A', 60)
+        for f in range(300):
+            if not R.up(): break
+            R.run(1)
+        R.shot('closed')
+        return deploy(R, a, team, h.read(R.gs() + 0x100, 1)[0], done)
     # out: the first chosen cell until one is left, then once more
     R.move_to(0, 0)
     for k in range(14):
@@ -209,8 +292,9 @@ def main():
         R.check(lead == lead0, f'game state +0x100 unchanged by the screen ({lead}); the battle sets the highest id deployed')
         R.shot('closed')
         return done()
-    R.check(lead == max(team), f'game state +0x100 (the leader) is the highest id chosen: {R.name(lead)}')
+    if not a.final: R.check(lead == max(team), f'game state +0x100 (the leader) is the highest id chosen: {R.name(lead)}')
     R.shot('closed')
+    if a.final: return deploy(R, a, team, lead, done)
     # the hub's question: yes; the battle. The characters' +0x99 (on the field) still hold the imported save's values: cleared,
     # as x012_battle_deploy clears them before it deploys
     for i in range(60): h.write(CHARS + 0xB0 * i + 0x99, bytes(1))
