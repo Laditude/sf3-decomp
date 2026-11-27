@@ -2092,6 +2092,10 @@ used, §2), and the Gaidens (about 60 battles, the user's answer 7 in `MOD_IDEAS
   `BANK_CAMPAIGN_VERSION` 2: a block of the other layout is not read back); `banks.c` (`slot_switch`, `bank_enter`);
   `tools/decomp/banks_build.py layer` passes `-DOPT_BANK_BATTLES=N` from `--switches BANK_BATTLES=N` (only the layer
   reads it) and reports the campaign block's real size.
+- **PC (27 Nov 2026, SF3PC request 36):** under `PLATFORM_PC` the block holds both layouts (`game[]`, `owner[]`, `slot[][]` at
+  the level-2 size, `cut`, `pad`, `story[]`: `BANK_BB_SLOTS` / `BANK_BB_OLD`), and `OPT(BANK_BATTLES)` at run time picks the
+  fields `bank_enter` uses (0 `story_switch_old`, 1 and 2 `slot_switch`) and whether `BANK_S3_RULES` holds in every bank;
+  the version is `1 + OPT(BANK_BATTLES)`. The Saturn layouts and bytes are unchanged.
 
 ### 15.2 Every reader and writer of the won flags and the rounds table (all read the live tables)
 
