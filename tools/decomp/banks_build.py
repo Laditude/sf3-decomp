@@ -691,7 +691,8 @@ def build(copy, what, out, opt=False, files=None):
         # image takes the relinked file (s1_scene_files); the packed one, which would lose the switch's code, is not written
         if rc and not rr:
             log = open(os.path.join(out, 'build.log'), encoding='utf-8', errors='replace').read()
-            ref = sorted({m.upper() + '.BIN' for m in re.findall(r'[\\/]src[\\/](\w+)\.c: --pack-keep: \w+ would stay the '
+            # (sync5, 27 Nov 2026) hybrid.py lists every refused function: "0605EB38, 0605F7C8 would stay ..." (S2 X1EV210)
+            ref = sorted({m.upper() + '.BIN' for m in re.findall(r'[\\/]src[\\/](\w+)\.c: --pack-keep: [\w, ]+ would stay the '
                                                                  r"original's code but carries build option code", log)})
             nb = re.search(r'^(\d+) files not built', log, re.M)
             rl = re.search(rf'^{what}: \d+ fully-C files, \d+ relinked: (.*)$',
