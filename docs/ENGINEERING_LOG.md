@@ -1466,3 +1466,27 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - Audit scripts (Work/tmp/syncb5/scratch): `warp_audit.py BUILT INPUT ...` compares every built scene file's warp table
   with its input (one bad file, X1BTL205); `fake_fn_audit.py` / `fake_fn_check.py` list words outside a replaced slot that
   point inside it (`fake_fn_suspects.txt`: 11 left to check, OPEN_ISSUES).
+
+## 27 Nov 2026, fakefn: syncb5's eleven suspects traced; a warp-table rule for the scene finder (not applied)
+
+- The eleven words (O_SYNCB5_3) are values, not pointers into data taken for code: S1 object-list x positions
+  (X1BTL02, X1BTL103, X1OP101) and entry-point x/y (X1MAROIN, X1MARY), an actor_walk_to z (S3 X1DLMANT), compressed image
+  bytes (PD X1ILLUST, three words) and SHC's long-jump literal in X1DREAM's TAIL blocks (S3, PD). Every "function" they
+  point into is real code; no C changed (ENGINE_NOTES "Scene data that reads as an address inside the file").
+- The finder rule for O_SYNCB5_2, for the coordinated change (scenes.py is a root of Work/port's cache stamp):
+  in `scenes.tables()`, beside `_talk_table`, a `_warp_table(m)`: the word at 0x0605E018 (header slot 2), when it points
+  past the header inside the file, starts a table of words ended by the first word with (w & 0x1FF) == 0x1FF and
+  !(w & 0x7E00) (at most 4 KB; no end found, no rule). Every finder start in [table, end) is a table (returned with
+  `bad`: whatever calls it). Measured on today's analysis caches of the four discs: of 2,080 header tables that parse
+  with an end (talk +0x0C, warps +0x18, placement +0x24, entry points +0x30), the only finder start inside one is S2
+  X1BTL205 0x060608CA. Placement and entry-point parses hold only for field files (S1 battle headers' +0x24 is another
+  table: 16 of its "+4" words are real function starts), so the rule takes the warp table only. Effect: X1BTL205 loses
+  ENTRY(0x060608CA); the table's bytes are then outside every slot (hybrid.slots ends the slot before at its code and pool,
+  4-aligned, 0x060608C8), so the packed build keeps them and a relink keeps them as an island; X1BTL205 becomes fully C
+  again (the image takes its relinked file: check with syncb5's warp_audit.py). Cost: VERSION 6 -> 7 (every disc's
+  analysis cache redone) and Work/port regenerated.
+- A second, narrower rule, if wanted: an unreferenced start (no word in the file equal to it, no branch or call; found
+  only after an rts and padding) whose walk is just `rts` and its delay slot, the slot not a move into r0. On the four
+  discs there are 20 unreferenced two-instruction `rts` starts: 19 `rts; mov #k,r0` stubs and X1BTL205's
+  `rts; mov.l r15,@(60,r7)`. Not proposed: keeping every unreferenced start out of C (191 own-C functions today, and
+  thousands of library copies).
