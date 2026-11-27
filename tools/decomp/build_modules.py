@@ -49,21 +49,8 @@ MODULES = {
 # images so far; the other eleven not yet tried without it
 # 10 Nov 2026: emptied. The user made the base version equivalent rather than frame-lockstep (docs/STRUCTURE.md):
 # the stats drawn a few frames apart by s1st_decompress2's speed are equivalent, so the twelve go back to C
-# 27 Nov 2026 (pc-item6): SGL's slave dispatcher and its handlers (decomp/s3/1st_sgl7.c, with the three ramp-base
-# functions in their block) stay original in the packed 1ST, all together: the original dispatcher calls its handlers
-# with its own registers (the argument in r0, the stream pointer in and out in r4), the C ones with C's, so a packed
-# 1ST that placed some of them as C (the small setters fit a moved slot's jump) would mix the two. The relinked engine
-# links them all as C
 KEEP_ORIGINAL = {
-    '1ST': [
-            0x0600E984, 0x0600EAC4, 0x0600EB22, 0x0600EB88, 0x0600EC1C, 0x0600EE24, 0x060157E4, 0x0601589C,
-            0x060158A0, 0x060158CC, 0x060158DE, 0x06015934, 0x06015948, 0x0601595A, 0x06015966, 0x0601596A,
-            0x0601596E, 0x06015972, 0x06015A7E, 0x06015AF2, 0x06015B10, 0x06015B80, 0x06015C8C, 0x06015D58,
-            0x06015FCC, 0x06015FD0, 0x06015FDC, 0x06015FE4, 0x06016018, 0x0601605E, 0x060160AC, 0x060160FA,
-            0x06016120, 0x0601616E, 0x060161C4, 0x06016220, 0x0601624A, 0x06016A70, 0x06016A7C, 0x06016A84,
-            0x06016A92, 0x06016B88, 0x06016C4C, 0x06016C84, 0x06016CE6, 0x06016CF4, 0x06016D00, 0x06016D84,
-            0x06016DD0,
-    ],
+    '1ST': [],
 }
 
 

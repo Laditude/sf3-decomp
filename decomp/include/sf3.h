@@ -90,6 +90,11 @@ void sf3_pc_trap(u32 n);
  * function's slot that the C there leaves free. hybrid.py ends that slot at it and gives the helper the rest. Written
  * only where the helper is defined (under its option; with the option off the mark is ignored). Expands to nothing. */
 #define HELPER(addr)
+/* PACK_KEEP(addr) (27 Nov 2026; tools/decomp/hybrid.py): the packed build keeps the original's code for the function at
+ * addr whatever room it finds (as HYBRID_KEEP does); the relinked builds link its C (relink_modules.py links kept
+ * functions as C). For a group whose original callers pass other registers than the C (1ST's slave dispatcher and its
+ * handlers, decomp/s3/1st_sgl7.c): placing some of them as C in a packed build would mix the two. Expands to nothing. */
+#define PACK_KEEP(addr)
 
 /* an address the disassembler takes for a function start (a run of register pushes inside a function, X014
  * 0x06090B0C) that isn't one: hybrid.py and funcdiff.py read MIDDLE(0x...) and drop it from the starts, so the

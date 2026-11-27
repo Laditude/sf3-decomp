@@ -128,6 +128,8 @@ def sprite(rnd, four):
     zp = rnd.randrange(16)
     ctrl = (rnd.randrange(16) << 12) | (zp << 8) | rnd.randrange(256)
     depth = rnd.choice((rnd.randrange(0x800), rnd.randrange(0x4000), rnd.randrange(0x10000)))
+    if rnd.randrange(4) == 0:                                # on the depth range's edge
+        depth = (struct.unpack('>H', bytes((m[GBR + 160], m[GBR + 161])))[0] + rnd.choice((-1, 0, 0, 1))) & 0xFFFF
     xs = lambda: (rnd.randrange(-500, 700) << 16 | rnd.randrange(0x10000)) & M32 if rnd.randrange(6) else e32(rnd)
     m.w(STREAM, rnd.randrange(32) << 16 | rnd.randrange(0x10000))
     m.w(STREAM + 4, e32(rnd))
@@ -173,7 +175,8 @@ def objects(rnd, k):
         R = [[math.cos(a) * math.cos(b), -math.sin(a), math.sin(b)], [math.sin(a), math.cos(a) * math.cos(c), -math.sin(c)],
              [-math.sin(b), math.sin(c), math.cos(b) * math.cos(c)]]
         sc = rnd.choice((1.0, 1.0, 0.5, 2.0, 4.0))
-        tz = rnd.choice((rnd.randrange(0x200000, 0x8000000), rnd.randrange(0x10000, 0x400000), rnd.randrange(-0x400000, 0x400000)))
+        tz = rnd.choice((rnd.randrange(0x200000, 0x8000000), rnd.randrange(0x10000, 0x400000), rnd.randrange(-0x400000, 0x400000),
+                         rnd.randrange(0x10000000, 0x40000000)))      # (the last: depths whose high byte passes 0x7F)
         T = [rnd.randrange(-0x2000000, 0x2000000), rnd.randrange(-0x1800000, 0x1800000), tz]
         mat = []
         for r in range(3): mat += [int(R[r][j] * sc * 65536) & M32 for j in range(3)] + [T[r] & M32]

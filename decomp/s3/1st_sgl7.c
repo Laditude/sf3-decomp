@@ -12,8 +12,8 @@
  * - Each handler gets the argument and the stream pointer past it, and returns the pointer to the next command (the
  *   original's r0 in, r4 in and out). The C keeps the original's table and calls each entry as u32 *f(u32, u32 *):
  *   every entry is a function of this file at its original address (sgl_slv_*), and the packed build keeps all of
- *   them original together (tools/decomp/build_modules.py KEEP_ORIGINAL), so the dispatcher and its handlers are C
- *   together (the relinked engine) or original together (the packed 1ST).
+ *   them original together (PACK_KEEP below), so the dispatcher and its handlers are C together (the relinked
+ *   engine) or original together (the packed 1ST).
  * - What the master writes is read through the cache-through mirror, as the original reads it: the write pointer
  *   (0x260FFC48), the stream (GBR+68 holds a 0x2xxxxxxx pointer), GBR+176 and GBR+772. The object command purges the
  *   cache line of its own words (a write to the purge area, address + 0x20000000) and reads them cached after that.
@@ -58,6 +58,59 @@ KEEP(0x0601621C)        /* the depth flag: depths x8 when set (X007, X014, X044 
 KEEP(0x06016D08)        /* the Gouraud ramp's base (CMDGRDA of level 0; sgl_slv_ramp writes it) and its default 0xFFE0 */
 KEEP(0x06016270)        /* the 128 polygon modes: depth, order and command piece, and a 0 */
 KEEP(0x0600EA90)        /* the end command 0x8000 at 0x0600EA92: the frame's last DMA reads 30 bytes from there */
+
+/* ---- the packed 1ST keeps all of them original, together (PACK_KEEP, sf3.h): the original dispatcher passes the
+ * argument in r0 and the stream pointer in and out in r4, the C passes them in r4 and r5 and returns in r0, and a
+ * packed build would place the small setters as C (a moved slot's jump fits); the relinked engine links them as C ---- */
+PACK_KEEP(0x0600E984)
+PACK_KEEP(0x0600EAC4)
+PACK_KEEP(0x0600EB22)
+PACK_KEEP(0x0600EB88)
+PACK_KEEP(0x0600EC1C)
+PACK_KEEP(0x0600EE24)
+PACK_KEEP(0x060157E4)
+PACK_KEEP(0x0601589C)
+PACK_KEEP(0x060158A0)
+PACK_KEEP(0x060158CC)
+PACK_KEEP(0x060158DE)
+PACK_KEEP(0x06015934)
+PACK_KEEP(0x06015948)
+PACK_KEEP(0x0601595A)
+PACK_KEEP(0x06015966)
+PACK_KEEP(0x0601596A)
+PACK_KEEP(0x0601596E)
+PACK_KEEP(0x06015972)
+PACK_KEEP(0x06015A7E)
+PACK_KEEP(0x06015AF2)
+PACK_KEEP(0x06015B10)
+PACK_KEEP(0x06015B80)
+PACK_KEEP(0x06015C8C)
+PACK_KEEP(0x06015D58)
+PACK_KEEP(0x06015FCC)
+PACK_KEEP(0x06015FD0)
+PACK_KEEP(0x06015FDC)
+PACK_KEEP(0x06015FE4)
+PACK_KEEP(0x06016018)
+PACK_KEEP(0x0601605E)
+PACK_KEEP(0x060160AC)
+PACK_KEEP(0x060160FA)
+PACK_KEEP(0x06016120)
+PACK_KEEP(0x0601616E)
+PACK_KEEP(0x060161C4)
+PACK_KEEP(0x06016220)
+PACK_KEEP(0x0601624A)
+PACK_KEEP(0x06016A70)
+PACK_KEEP(0x06016A7C)
+PACK_KEEP(0x06016A84)
+PACK_KEEP(0x06016A92)
+PACK_KEEP(0x06016B88)
+PACK_KEEP(0x06016C4C)
+PACK_KEEP(0x06016C84)
+PACK_KEEP(0x06016CE6)
+PACK_KEEP(0x06016CF4)
+PACK_KEEP(0x06016D00)
+PACK_KEEP(0x06016D84)
+PACK_KEEP(0x06016DD0)
 
 #define SLV_SWPW(x)    ((((u32)(x)) << 16) | (((u32)(x)) >> 16))                                    /* swap.w */
 #define SLV_SWPB(x)    ((((u32)(x)) & 0xFFFF0000) | ((((u32)(x)) & 0xFF) << 8) | ((((u32)(x)) >> 8) & 0xFF))   /* swap.b */
