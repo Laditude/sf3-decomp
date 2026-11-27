@@ -140,6 +140,8 @@ def deploy(R, a, team, lead0, done):
             R.run(3, ('START',))
             continue
         R.run(1, ('B',) if f % 40 in range(20, 24) and not (bgon == 0x0101 and not shown) else ())
+        v = h.r32(0x06023B04)                    # (the message variable from the hub's question on: the intro's line is said before the deployment is seen)
+        if not msgs or msgs[-1] != v: msgs.append(v)
     else:
         R.shot('no_battle'); R.check(False, f'no deployment seen (scene {R.scene()})')
         open(os.path.join(a.out, 'fail.state'), 'wb').write(h.state_bytes())
