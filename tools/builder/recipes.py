@@ -32,6 +32,7 @@ sys.path.insert(0, HERE)
 import app_paths
 import wording
 import workdisc
+import transl_values
 from jobs import Failed
 
 RECORD_EXT = '.sf3sync.json'
@@ -809,7 +810,14 @@ def _tree_sig(root, rels, contents=True, skip=()):
     return h.hexdigest()
 
 
-def _banks_keys(copy, scen, banks, switches, fw=None):
+def _trv_text(job):
+    """the generated transl_values_gen.h of this job (with_translation_values), '' when the build has none"""
+    d = job.env.get('CPATH') if job else None
+    p = os.path.join(d, transl_values.GEN_NAME) if d else None
+    return open(p, encoding='utf-8').read() if p and os.path.isfile(p) else ''
+
+
+def _banks_keys(copy, scen, banks, switches, fw=None, trv=None):
     """the cache keys of the three cached builds: what each is built from. FW: the work folder made from the player's
     discs (workdisc): the files read there are hashed by content (the project's own Work folder: by size and time)"""
     tools = _tree_sig(copy, BUILD_TOOLS)
@@ -821,7 +829,8 @@ def _banks_keys(copy, scen, banks, switches, fw=None):
     own = _tree_sig(copy, (f'decomp/{scen.lower()}/scenes',))
     lmap = open(os.path.join(banks, 'layer', 'banks_map.h'), 'rb').read()
     flags = ','.join(sorted(switches))
-    return {'modules': _sha('modules', tools, inc, mods, _tree_sig(root, ['S3'], bool(fw), skip=('S3/scenes', 'S3/X1', 'S3/X5') if fw else ('S3/scenes',))),
+    trv = _trv_text(trv)                             # (the translation's engine values: the C reads them in four modules)
+    return {'modules': _sha('modules', tools, inc, mods, trv, _tree_sig(root, ['S3'], bool(fw), skip=('S3/scenes', 'S3/X1', 'S3/X5') if fw else ('S3/scenes',))),
             'S3': _sha('S3', tools, inc, s3c, work('S3', 'scenes')),
             scen: _sha(scen, tools, inc, s3c, own, lmap, flags, work('port', scen + 'bank', 'mod'),
                        work('port', scen + 'bank', 'scenes.json'), work('port', scen + 'bank', 'report.txt'))}
@@ -1005,7 +1014,7 @@ def banks_run(job, plan, ctx):
     for s in (['S1'] if scen == 'S1' else ['S1', scen]):
         if job.run(tool + ['layer', '--scenario', s, '--switches', ','.join(switches)], cwd=app_paths.REPO, env=env):
             fail('layer')
-    keys = _banks_keys(copy, scen, banks, switches, fw)
+    keys = _banks_keys(copy, scen, banks, switches, fw, job)
     # the engine with no switch (the relink follows its packed report)
     rc = _cached(job, 'modules', keys['modules'], os.path.join(banks, 'new', 'modules'),
                  lambda: step(['new', 'modules'], wording.t('msg.build.banks.base_modules'))[0],
@@ -1177,7 +1186,7 @@ def definitive_run(job, plan, ctx):
     # the S1 layer first (the map every layer's entry points are checked against), then the disc's own
     job.say(wording.t('msg.build.all.layer'))
     if step(['layer'], every=False)[0] or step(['layer'])[0]: fail('layer')
-    keys = {s: _banks_keys(copy, s, banks, switches + (['@sync'] if sync else []), fw) for s in ALL_SCENARIOS}
+    keys = {s: _banks_keys(copy, s, banks, switches + (['@sync'] if sync else []), fw, job) for s in ALL_SCENARIOS}
     lmap = os.path.join(banks, 'layer', 'ALL', 'banks_map.h')       # (each scenario's scene files name the disc's layer)
     for s in ALL_SCENARIOS:
         keys[s][s] = _sha(keys[s][s], 'all-in-one', open(lmap, 'rb').read())
@@ -1260,6 +1269,34 @@ RECIPES = {
     'definitive-s2': {'check': banks_check, 'ready': banks_ready, 'run': banks_run, 'info': lambda: banks_info('S2'),
                       'layout': 'relinked', 'discs': ['S1']},
 }
+def with_translation_values(run):
+    """a recipe's run with the translation's engine values (27 Nov 2026, docs/TRANSLATION_CHANGES.md; transl_values.py): the
+    player's translated discs' modules are read at the sites data/translation/sites.json lists and written as
+    transl_values_gen.h into a folder of this build; every tool of the job then finds it through the compiler's CPATH, so
+    the C's TRV(SITE) takes the player's values (decomp/include/transl_values.h). No translated disc, or its values the
+    originals': no folder, the C's own values, the images as before"""
+    def go(job, plan, ctx):
+        discs = ctx.get('discs') or {}
+        tr = {s: bool(d.get('translated')) for s, d in discs.items() if d and d.get('track1')}
+        if any(tr.values()):
+            try:
+                values, src = transl_values.extract({s: discs[s]['track1'] for s in tr}, tr)
+            except transl_values.Mismatch as e:
+                raise Failed(wording.t('msg.build.translation_values_mismatch', why=str(e)))
+            dflt = transl_values.defaults()
+            changed = sorted(k for k in src if values[k] != dflt[k])
+            if changed:
+                d = os.path.join(ctx['output_dir'], 'build_work', re.sub(r'[^A-Za-z0-9._-]+', '_', os.path.basename(ctx['prefix'])).strip('_') + '_trv')
+                os.makedirs(d, exist_ok=True)
+                transl_values.write_header(values, os.path.join(d, transl_values.GEN_NAME))
+                job.env['CPATH'] = d
+                job.say(wording.t('msg.build.translation_values', count=len(changed), discs=', '.join(sorted(set(src[k] for k in changed)))))
+        return run(job, plan, ctx)
+    go.__doc__ = run.__doc__
+    return go
+
+
+for _r in RECIPES.values(): _r['run'] = with_translation_values(_r['run'])
 RECIPES['s3-reference'] = RECIPES['s3-base']        # the old recipe name (a player's template may still name it)
 RECIPES['complete-s3'] = RECIPES['definitive-s3']   # the old name (15 Nov 2026: the Complete editions became Definitive)
 s3_reference_check, s3_reference_run, s3_reference_info = s3_base_check, s3_base_run, s3_base_info    # old names
