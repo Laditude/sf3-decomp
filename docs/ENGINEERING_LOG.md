@@ -1381,6 +1381,7 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   - The purges are no-ops.
   - Hooks: `sgl_pc_record(rec, command word, index)` at every place a record goes into a depth list; `sgl_pc_frame_end`.
   - `sgl_slv_nlists` (128) sets the depth lists, and the lists' layout follows it.
+
 ## 27 Nov 2026, sync3a: the switching point's line cuts; switch 33 at the user's round-42 trigger
 
 - **Cuts with one half, no mark.** Phase 2's cuts have two halves and carry the in half's due in the campaign's `cut`
