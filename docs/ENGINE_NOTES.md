@@ -4240,6 +4240,131 @@ From putting 1ST's last ENTRY marks without C into C for the PC (`decomp/s3/1st_
   - 0x06005828: sine and cosine returned in r4/r5; its callers are C.
   - 0x06016F6C: the reserve that pops its caller's PR; its callers are C (SGL_RESERVE).
 
+## SGL's slave CPU: the command dispatcher and its handlers (code + sh2emu, 27 Nov 2026; branch pc-item6)
+
+From putting 0x060157E4-0x06016DFB and 0x0600E984-0x0600EF3B into C (`decomp/s3/1st_sgl7.c`; SF3PC requests 30, 32;
+emu/slave_test.py, emu/slave_grid.py). All of it runs on the slave SH-2.
+- **The protocol.** The master queues commands at GBR+72 through the cache-through mirror (the queue starts at
+  0x0602149C's address, 0x060EE228). A command is a word whose bits 2-6 pick one of 18 handlers in the table at
+  0x06015854, an argument word, then the command's own words. The slave's start puts its stack at 0x06001E00 (SR 0xF0:
+  the S bit is clear, so `mac.l` doesn't saturate) and runs the mailbox 0x06010010 once, clearing it. SGL's set-up puts
+  the dispatcher 0x060157E4 there. The dispatcher sets GBR to 0x060FFC00 and never returns. It runs commands from
+  GBR+68 (a 0x2xxxxxxx pointer) until it reaches the write pointer, read each time through 0x260FFC48. A write pointer
+  below the read pointer means the master started over (sgl_frame_synch); the read pointer then goes back to the queue's
+  start. When the queue is empty, the dispatcher polls the FRT's input-capture flag (0xFFFFFE11 bit 7; the master's
+  write to 0x21000000 sets it), counting the polls into 0x0601583C, which 1ST's load screen shows.
+  Each handler gets the argument in r0 and the stream pointer past it in r4, and returns the next command's address in
+  r4.
+- **The commands.** By the command word's value:
+  - 0: none. Its argument word is taken back.
+  - 4: the frame's end.
+  - 8: the screen set-up.
+  - 12: the projection numerator GBR+108.
+  - 16: a window.
+  - 20: an object.
+  - 24: a four-point sprite.
+  - 28: a scaled sprite.
+  - 32: "unsupported" (1ST's screen 0x060172B4).
+  - 36: the light vector GBR+88/92/96.
+  - 40: records the master built, into the depth lists.
+  - 44: the frame's start (no argument).
+  - 48: a function called on the slave with the next word (sgl_frame_synch's cache purge).
+  - 52: the depth shift GBR+173.
+  - 56: window select.
+  - 60: GBR+892 (bit 0: fit off-screen points).
+  - 64: GBR+900 (the facing threshold).
+  - 68: GBR+908 (the screen test's margin).
+  Real frames use 4, 16, 20, 36, 40, 48, 52 and 68.
+- **The records.** Objects and sprites become 36-byte records in the buffer at 0x06021490's address, from GBR+52.
+  Each record is a VDP1 command (32 bytes) whose +30 holds the depth, then a link word. The records go into 256 depth
+  lists by the depth's high byte (GBR+56). Window 0's lists are the second 512 bytes of the 2 KB at 0x0602148C's
+  address; window 1's are the first 512.
+  The frame end walks window 0's 128 lists from the top. It sorts each list by the depth's low byte into the 256 sort
+  lists (+0x400) and empties those, highest first, into the SCU's indirect DMA table at 0x06021488's address. That
+  table has 12-byte entries; their count (30) and VDP1 slot (0x25C00060 + 32 k) come from the screen command, and the
+  frame end writes the record's address as each entry's source.
+  It then adds:
+  - the frame's first command, when GBR+176 bit 7 is set: 0x06015BAC, the screen's clear sprite;
+  - window 1's clip and origin commands (0x060FFF00, 0x060FFF2C) and window 1's lists, when window 1 was drawn into;
+  - the end: 0x0600EA92 with bit 31;
+  - GBR+164 (the slots used less 3), GBR+166, and GBR+168 = 1, after which the master's V-blank-out starts the DMA;
+  - window 0's clip and origin commands, written straight into VDP1's slots 1 and 2.
+  **The DMA reads code bytes:** 30 bytes from 0x06015BAC (20 bytes of the command, then 10 bytes of the dead first
+  copy of the fit code) and 30 from 0x0600EA92 (the end word and 0x0600E984's pool). These are the reads the code/data
+  check saw. VDP1 ignores both tails (the zoom-point sprite's unused corners, and anything after an end command), but
+  the C keeps those bytes in place.
+- **An object (command 20).** The points pass through the matrix in the command (3 rows of 4, 16.16). The 64-bit
+  `mac.l` sum is taken as bits 16-47. z is clamped to GBR+108 >> (GBR+173 + 2). Each point's screen offsets are
+  x' * q >> 32 and y' * q >> 32, with q = (GBR+108 << 16) / z from the division unit.
+  The division for each point runs while the point before it is projected. The first step therefore projects the record
+  **past the last point** (its stale x', y') with the quotient of that record's own stale z, and writes the result back
+  there: a harmless overwrite of the next 16 bytes.
+  A record's x' carries the off-screen flag in bit 0: (centre x + offset + GBR+908) and (centre y + offset), each
+  compared unsigned against the window size (+2 x margin for x, +margin for y). With GBR+892 bit 0 set, flagged points
+  are fitted into +-0x200: halved until inside, then four halving steps back out along the longer axis. **The loop for
+  x below -0x200 branches back over its limit's negation** (0x06015BE6, 0x06015CB2), so the limit changes sign on
+  every pass and a negative x is halved twice between tests.
+  An object with no points made the original pop its caller's stack (no object has none). A polygon count of 0, or
+  GBR+173 of 0, makes it loop 2^32 times.
+- **An object's polygons.** Each polygon is 20 bytes (the normal, then four point indices) with 12 bytes of attributes:
+  mode and flags, texture, CMDPMOD, CMDCOLR, CMDGRDA, CMDCTRL.
+  - The normal is rotated (no translation). The facing test is the high word of (the first point's x' with its flag
+    bit, y', z) . n', against GBR+900. A polygon facing away is dropped and counted in GBR+136's halfword, unless
+    attribute bit 8 is set (double-sided): then all three components of n' are negated (the lighting uses that).
+  - The mode is the attribute's low 7 bits. It picks a row of 0x06016270: a depth piece, an order piece, a command
+    piece. Most rows share pieces, and the table isn't regular (modes 19 and 51 have a depth piece of their own; 127
+    is never drawn).
+  - **Depth pieces:** before (the last polygon's depth, -1 at the object's start), nearest, farthest, average (x8 when
+    the word 0x0601621C is set; X007, X014 and X044 write it). The range test is (depth - bias) unsigned against
+    GBR+160, with bias = GBR+108 (x8) >> 16 >> GBR+173. A near-clipped family uses whole 16.16 depths, drops polygons
+    nearer than half the bias, and drops polygons with all four points flagged.
+  - **Order pieces:** the first point not flagged off the screen leads; with all four flagged, the one nearest the
+    centre leads. The command word's flip bits are xored to match.
+    The order piece 0x06016A84 tests bit 18 of r5, and r5 is whatever the depth piece left there: the bias, half the
+    bias as 16.16, the attribute word (then bit 18 is CMDPMOD's bit 2, Gouraud), or for the "before" modes the
+    slave's stack address, whose bit 18 is clear at 0x06001E00 (a test on the master's stack, 0x060FFxxx, takes the
+    other path).
+  - **Command pieces**, then the record goes into its list:
+    - plain;
+    - texture;
+    - RGB shaded through the shading tables (GBR+100: three planes of 32 x 32, row = light level, column = component);
+    - Gouraud by light: CMDGRDA = the ramp's base + level, CMDPMOD's colour calculation set to 4. The base is the
+      halfword 0x06016D08, 0xFFE0 by default (the grey tables at VDP1 0x7FF00, which the screen command writes). Three
+      SGL functions in the slave's block move it: 0x06016CE6 (master: queues type 48 with 0x06016CF4 and the new
+      base), 0x06016CF4 (slave: writes the base) and 0x06016D00 (master: back to the default at 0x06016D0A). X006,
+      X014, X044, X046, the effects and the scenes call them; a battle frame of sgl_sc4 moves the base to 0xFE40,
+      0xFE00 and 0xFE20 between objects;
+    - textured, Gouraud by light only in colour modes 1 and 5;
+    - palette index + level 0..15.
+- **The light level** (SF3PC's open ramp question). The dot product is n' . L (L at GBR+88/92/96, 16.16), taken as 64
+  bits, hi:lo. The level is:
+  - 16 + (lo >> 28) when hi is 0;
+  - lo >> 28 when hi is -1, which equals 16 + (dot >> 28) over -2^32..2^32;
+  - 31 above that range, 0 below it.
+  The palette pieces use the top 3 bits, + 8.
+  Polygons outside the simple rule are, from the code:
+  - polygons drawn while a module has moved the ramp's base (above: the GRDA is then base + level, e.g. 0xFE40 +);
+  - double-sided polygons seen from behind (their normal is negated first);
+  - matrices with scale (n' is the scaled rotation of the normal);
+  - textured polygons not in colour mode 1 or 5 (no ramp);
+  - dots past +-2^32 (clamped).
+- **Sprites (commands 24, 28).** Their common start (0x0600EAC4) drops a sprite past GBR+160. Otherwise it links the
+  record at once and takes it out again when the sprite turns out to be off the screen.
+  - Command 28 sets a centre zoom point when the zoom point's horizontal half is 0.
+  - Command 24 builds the four corners from the zoom point: the texture size x scale, x cos and sin. Zoom points on the
+    far edges flip the command; zoom points with no edge become the centre (10). It then orders the points as the
+    polygons do. **Its nearest-point rule has a slip:** when the second point is the nearest, it takes the third
+    point's order (mova 0x0600EF1C at 0x0600EEE4 instead of 0x0600EF0C). The C keeps it.
+- **Words in the code area** that other code reads or writes:
+  - 0x0601583C, the idle count;
+  - 0x0601621C, the x8 flag;
+  - 0x06016D08 / 0x06016D0A, the ramp's base and its default;
+  - 0x06015BAC-0x06015BBF, the clear sprite. 1ST's 0x06010724 rewrites +4/+8, and the window command rewrites +12.
+    The screen command writes +12/+16 of the command that the pool word **0x06015A70** points at. 1ST's
+    s1st_hook_set / s1st_hook_reset (0x060106EC / 0x06010708) swap that word for an effect's own full-screen command
+    (effects 0, 1, 6, 13, 21, 23, 24) and back.
+  emu/lockstep.py --spread patches the table entry 0x06015858 (command 4).
+
 ## X1DREAM's DMA test patches 1ST's code (code + Beetle, 10 Nov 2026)
 
 The dream scene's start (S3 X1DREAM 0x06060BD0; the same code in X1ENDING, X1SAMPLE and the S2/PD/S1 copies) calls
