@@ -2,6 +2,7 @@
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
 #include "split.h"         /* (BANK_SYNC) the Synchronology's split battles: split_arm */
+#include "sync_fall.h"     /* (BANK_SYNC) the waterfall's retry: sync_fall_retry */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -91,6 +92,14 @@ ORIG(0x0605E3A8) undefined4 f_0605E3A8(void)
 {
   x002_flag_clear(0x855);
   x002_flag_clear(0x856);
+  /* (BANK_SYNC, 28 Nov 2026: the waterfall's retry, sync_fall.h) battle B10 lost after it came back from its record (switch
+   * 26 done; it is won at switch 27): the whole waterfall again from the first cut (the user, round 45 "b)"), Synbios's force
+   * (1), waiting at its cut on the bridge, healed, and the retry switch armed: this defeat's exit (16 -> 93) goes to S1's
+   * battle B15, fresh */
+  if (bank_done(SYNC_CUT_S1_BRIDGE)) {
+    sync_fall_retry(1);
+    sync_fall_arm();
+  }
   return 0;
 }
 

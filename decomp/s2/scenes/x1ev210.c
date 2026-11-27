@@ -16,7 +16,15 @@ ORIG(0x0605E084) undefined4 f_0605E084(void)
 {
   int iVar1;
   undefined4 uVar2;
-  
+
+  /* (BANK_SYNC, 28 Nov 2026: the waterfall's retry, sync_fall.h) back after a battle of the waterfall was lost once it had
+   * been resumed: parts A-C and battle B10 again, as the first time (B10's won flag 0x3B2 too, when it had been won) */
+  if (bank_cut_in(SYNC_CUT_S1_FLANKED)) {
+    x002_flag_clear(0x854);
+    x002_flag_clear(0x855);
+    x002_flag_clear(0x856);
+    x002_flag_clear(0x3b2);
+  }
   iVar1 = x002_flag_test(0x854);
   if (iVar1 == 0) {
     f_0605E134();
@@ -46,6 +54,9 @@ ORIG(0x0605E084) undefined4 f_0605E084(void)
           return 0;
         }
         f_0605F7C8();
+        /* (BANK_SYNC, 28 Nov 2026) part D left before its chapter end for S1's: its move made, flag 0x858 and the exit
+         * left for its other half (S2 back here after switch SYNC_CUT_S2_PARTD + 2) */
+        if (bank_cut_due(SYNC_CUT_S2_PARTD)) return 0;
         x002_flag_set(0x858);
         uVar2 = 2;
       }
@@ -382,7 +393,8 @@ ORIG(0x0605E134) void f_0605E134(void)
 ORIG(0x0605EB38) void f_0605EB38(void)
 {
   int iVar1;
-  
+  int ff;
+
   x002_cutscene_begin();
   x022_load_char_sprites(0x6062b88,0x267500);
   s1st_load_wait();
@@ -412,6 +424,15 @@ ORIG(0x0605EB38) void f_0605EB38(void)
   x022_say(0x3e,0x80);
   x022_wait(0x18);
   x022_say(0x48,0x80);
+  /* (BANK_SYNC, 28 Nov 2026: the waterfall, transitions_flow_2026-11-22 5; the user 22 Nov, round 19 "1 - agreed") in the
+   * waterfall's first stretch, after Grantack's 0x8E5 "The Edmund army appears to be folding under our offensive!" (C
+   * 0x97F): the trap's dialogue 0x8E6-0x8FB (Garzel's trap, Edmund revealing himself, "flanked": S1 showed it) unseen,
+   * X022's skip to no message with the display off: its placings of Garzel, Edmund and the others made (moves end at
+   * once), its music left out (the user 20 Nov: "Music and sound change should also be cut if they're after the specified
+   * line"); shown again from the camera's lead-in before Garzel's 0x8FC (round 22: "Keep it") to 0x90C. Phase 1's order
+   * (battle B15 won before its ambush: S1 never showed the trap) plays it whole */
+  ff = bank_cut_next(SYNC_CUT_S2_PARTC);
+  if (ff) bank_ff_start(0x7FFF);
   x022_wait(0x18);
   x022_say(0x41,0x80);
   x022_actor_boing(0x3e,1);
@@ -424,9 +445,9 @@ ORIG(0x0605EB38) void f_0605EB38(void)
   x022_wait(0x3c);
   x022_say(0x3d,0x80);
   x022_say(0x42,0x80);
-  s1st_sound_cmd(0xf0);
+  if (!ff) s1st_sound_cmd(0xf0);
   x022_say_face(1,0x80,1);
-  s1st_sound_cmd(0x13);
+  if (!ff) s1st_sound_cmd(0x13);
   x022_actor_set_speed(0x42,0x40000,0x20000);
   x022_actor_set_pos(0x42,0x6100000,0x5300000);
   x022_wait(1);
@@ -490,6 +511,9 @@ ORIG(0x0605EB38) void f_0605EB38(void)
   x022_actor_turn_to(0,-0x6000);
   x022_actor_turn_to(1,-0x4000);
   x022_actor_turn_to(0x3d,-0x8000);
+  /* (BANK_SYNC) shown again from the camera's lead-in to Garzel's 0x8FC (its glide, turn, wait and pause): Synbios's hop
+   * (a reaction) unseen, the three turns made (faces placed) */
+  if (ff) bank_ff_end();
   x022_camera_move(0x2900000,-1,0x4500000,1);
   *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xc000;
   x022_camera_wait();
@@ -783,6 +807,9 @@ ORIG(0x0605F7C8) void f_0605F7C8(void)
   x022_load_char_sprites(0x6062b9a,0x250000);
   s1st_load_wait();
   x022_cutscene_start(0x60630a0);
+  /* (BANK_SYNC, 28 Nov 2026: the waterfall, transitions_flow_2026-11-22 17) part D's other half, S2 back after S1's chapter
+   * end (the cut below marked it): S2's chapter end alone, from the music's fade (the screen black from X002's scene load) */
+  if (bank_cut_in(SYNC_CUT_S2_PARTD)) goto chapter_end;
   x022_camera_follow(0x14,0);
   *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x2000;
   s1st_sound_cmd(0xf);
@@ -861,9 +888,20 @@ ORIG(0x0605F7C8) void f_0605F7C8(void)
   x022_actor_set_anim(0x3d,2);
   x022_actor_walk_to(0x3d,0x3d00000,0x3100000);
   x022_wait(0x14);
+chapter_end:
   s1st_sound_cmd(0xf0);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
+  /* (BANK_SYNC, 28 Nov 2026: the waterfall, transitions_flow_2026-11-22 16-17; the user 20 Nov: "Once Synbios' scene blacks
+   * out, then Medion's post-battle scene plays, then Synbios chapter end plays, then Medion's, the heal affects both, the save
+   * appears from Medion's perspective only") Medion's side stops at the blackout after Campbell's 0x93D (C 0x9D7), before
+   * S2's chapter end: the switch's move (S2 comes back to this scene, BANK_TR_HOLD, for the chapter end above); S1's chapter
+   * end plays in between (X1END3). Nothing before the chapter end writes saved state */
+  if (bank_cut_out(SYNC_CUT_S2_PARTD)) {
+    bank_cut_move(255, 1);
+    x002_cutscene_end();
+    return;
+  }
   x002_flag_set(0x113);
   x002_flag_set(0x10f);
   s1st_sound_cmd(0xfb);

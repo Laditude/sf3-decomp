@@ -99,9 +99,12 @@ ANCHORS = [
                                          'cutscene unseen (Medion\'s arrival 0x874-0x881 from S1\'s side, dropped: the user '
                                          '18 Nov "Option A"), the record armed: X007 ends the battle (61) and keeps it',
                   into='none: S2 resumes at 102.1 (part A) as phase 1'),
-         phase2='S2\'s scene 102 part B from the soldier\'s line to 0x8E5, then 0x8FC-0x90C (not built: 27 Nov 2026 report); '
-                'the chapter ends in the user\'s order with one heal and one save as Medion (not built)',
-         phase3='built (27 Nov 2026): switches 24-28 are the waterfall\'s split battles'),
+         phase2='built (28 Nov 2026): S2\'s scene 102 part B from the soldier\'s 0x8E3 to Grantack\'s 0x8E5, the trap\'s '
+                'dialogue 0x8E6-0x8FB unseen (its placings made, its music left out), shown again from the camera\'s lead-in '
+                'before 0x8FC to 0x90C; the chapter ends in the user\'s order with one heal for both forces and one save as '
+                'Medion (switches 28-30)',
+         phase3='built (27 Nov 2026): switches 24-27 are the waterfall\'s split battles; (28 Nov 2026) a resumed one lost '
+                'plays the whole waterfall again from this switch (the retry below)'),
     dict(key='Campbell: We can\'t allow that sect', out='S2', move=(113, 114), line=0x980,
          why='scene 113 (Elven Forest Skywalk, after battle B12) ends after Campbell\'s line: Barrand Marshland (114.0)'),
     dict(key='Dantares: If', out='S1', move=(21, 130), line=0x85E,
@@ -220,8 +223,22 @@ REPLAN_ANCHORS = [
 # message), or both (then the campaign's mark carries the in half's due, bank_cut_out / bank_cut_in); one half alone needs
 # no mark (bank_cut_next: S2_SWITCHPOINT's out half, then S1 from its resume point; S2_POSTBATTLE's in half, the switch's
 # entry into S2 after S1's whole scene)
-CUTS = ('S1_MEETING', 'S2_GENERALS', 'S2_SWITCHPOINT', 'S2_POSTBATTLE', 'S1_FLANKED', 'S2_PARTC', 'S1_BRIDGE')
+CUTS = ('S1_MEETING', 'S2_GENERALS', 'S2_SWITCHPOINT', 'S2_POSTBATTLE', 'S1_FLANKED', 'S2_PARTC', 'S1_BRIDGE', 'S1_CHAPTER',
+        'S2_PARTD')
 CUTS_H = os.path.join(ROOT, 'decomp', 'include', 'sync_cuts.h')
+# (28 Nov 2026, sync5) the waterfall's retry (the user, round 45 "b)": a resumed waterfall battle lost plays "The whole
+# waterfall again from the first cut (both battles and their switches)"): the switches from FALL_FIRST's (S1's cut at
+# "flanked") to FALL_LAST's (S1 after its chapter end) are its group. The losing battle's defeat hook (X1BTL115 slot 10, X1BTL210
+# slot 10: decomp/include/sync_fall.h) clears their done bits, the records and the arming byte, sets S2's resume point back
+# to the group's first entry into S2 (102.1) and the cut mark that makes X1EV210 clear part A-C's flags there, and heals
+# the waiting force. S1's loss (B15 resumed) retries by S1's own way back to the battle; S2's (B10 resumed) needs a switch to
+# S1, the retry switch RETRY below: its move is B10's defeat exit, it is armed by the defeat hook alone (its `after` a bit
+# no switch sets, FALL_ARM; its own done bit cleared by the hook), and it is kept out of the chain (the JSON's `retry`)
+FALL_FIRST, FALL_LAST = 'Dantares: The gods', '(the waterfall: S1 after its chapter end)'
+RETRY = dict(key='(the waterfall: S2 battle B10 lost after it was resumed)', out='S2', move=(16, 93), into='S1', hold=(102, 1),
+             why='S2 battle B10 lost after its record was applied (switch 26 done): its defeat exit 2 to Rhineside Church (93.1) '
+                 'goes to S1 instead, at its resume point (20.1: battle B15 fresh, its record gone), and S2 comes back at '
+                 '102.1 (part A again) after switch 24; armed by X1BTL210\'s defeat hook only')
 CHRONO_OPENING = [
     dict(key='Synbios enters Imperial district', out='S1', move=(41, 43),
          why='Central Saraband\'s exit 2 to West Saraband, the Imperial district (43.1); CAMPAIGN.md B'),
@@ -298,14 +315,44 @@ EXTRA = {
                       into='none: S2 resumes at 102.1 (part C\'s other half, S2_PARTC)')),
         dict(key='(the waterfall: S2 battle B10 won)', out='S2', move=(16, 103),
              why='S2 battle B10 back from its record after part C (the user 19 Nov: from "Damned Empire" to the end of part C, '
-                 'then the battle), won: its exit 1 to scene 103 (step 12); S2 resumes at 103 (the meeting at the bridge: '
-                 'the plan drops it; kept here, a question of 27 Nov 2026: it writes the force (Zero leaves))',
-             phase2='S2 scene 103 dropped (not built: it writes force nibble 0x6C and the party size, saved state the user\'s '
-                    'rule keeps; a question)'),
-        dict(key='(the waterfall: S1 after Over the border)', out='S1', move=(97, 128),
-             why='S1 battle B15 back from its record a second time, won: scene 97 "Over the border" (X1END3) with S1\'s chapter '
-                 'end, then Aspia HQ (128.1), S1\'s resume point (steps 14-15)',
-             phase2='scene 97 cut before S1\'s chapter end, the chapter ends merged after S2\'s part D (not built)'),
+                 'then the battle), won: its exit 1 to scene 103 (step 12); S2 resumes at 103, the meeting at the bridge, '
+                 'which the Synchronology drops (X1TURI21: its two force changes made unseen, Zero leaves Medion\'s force and '
+                 'the party size 12, then its exit 1 to 102.1, part D; the user, round 45 "a)")',
+             phase2='built (28 Nov 2026): S2 scene 103 dropped, its force changes kept (the user, round 45: "a) ... The '
+                    'Zero/Eldar patch is just going to be a way of swapping them so that Eldar takes Zero\'s role in the story '
+                    'while Zero stays with Synbios.")'),
+        # (28 Nov 2026, sync5) the chapter ends in the user's order (20 Nov: "Once Synbios' scene blacks out, then Medion's
+        # post-battle scene plays, then Synbios chapter end plays, then Medion's, the heal affects both, the save appears
+        # from Medion's perspective only, then we continue with Medion to Stump"): each scenario's chapter end plays in its
+        # own bank (its text, card and jingle), so S1's comes back once for it (switches 28-30, one switch before)
+        dict(key='(the waterfall: S1 after Over the border)', out='S1', move=(97, HOLD_KEY), line=0x8AB, hold=(97, 1),
+             unchecked='a held scene\'s cut: the move only names the switch',
+             why='S1 battle B15 back from its record a second time, won: scene 97 "Over the border" (X1END3) to its blackout '
+                 'after Kahn\'s 0x8AB, before S1\'s chapter end (steps 14-15, 17); S1 comes back to 97 for its chapter end '
+                 '(hold 97.1)',
+             cut=dict(name='S1_CHAPTER', next=0x9E1,
+                      out='S1 97 (X1END3 f_0605E5B8) at the blackout after Kahn\'s 0x8AB (C 0x9E0), before S1\'s chapter end '
+                          '(flags 0x113 / 0x10F, the summary 0x8AC-0x8AE, the chapter-3 card): the move',
+                      into='S1 97.1 again after switch 29: the chapter end alone (both cutscenes passed over), S1\'s force '
+                           'healed as flag 0x119 would heal it, no save offer (the user: "the save appears from Medion\'s '
+                           'perspective only"), then its exit 1 to Aspia HQ (switch 30)'),
+             phase2='built (28 Nov 2026): scene 97 cut before S1\'s chapter end, which plays after S2\'s part D'),
+        dict(key='(the waterfall: S2 after part D)', out='S2', move=(102, HOLD_KEY), line=0x93D, hold=(102, 1),
+             unchecked='a held scene\'s cut: the move only names the switch',
+             why='S2 at 103.1: scene 103 passed over (its force changes made), then scene 102 part D (X1EV210 f_0605F7C8: '
+                 'from Uryudo\'s 0x933 "Once the Synbios army crosses that suspension bridge..." to Campbell\'s 0x93D, the '
+                 'walk-off and its blackout), cut before S2\'s chapter end (step 16); S2 comes back to part D for it (hold 102.1)',
+             cut=dict(name='S2_PARTD', next=0x9D8, first=0x9D8,
+                      out='S2 102 part D (X1EV210 f_0605F7C8) at the blackout after Campbell\'s 0x93D (C 0x9D7), before S2\'s '
+                          'chapter end: the move and the mark (flag 0x858 and the exit left for the return)',
+                      into='S2 102.1 again after switch 30: part D\'s chapter end alone (flags 0x113 / 0x10F, the summary '
+                           '0x93E (C 0x9D8), the chapter-2 card, flag 0x119: the heal and the save offer as Medion, flag '
+                           '0x859), then its exit 2 to Stump Village Entrance (105.1)')),
+        dict(key='(the waterfall: S1 after its chapter end)', out='S1', move=(97, 128), after_as='Dantares: The gods',
+             why='S1 97.1 after switch 29: S1\'s chapter end (step 17), then its exit 1 to Aspia HQ (128.1), S1\'s resume point; '
+                 'S2 resumes at part D\'s chapter end. Armed from the waterfall\'s first switch on (after_as): a battle B15 won '
+                 'before its ambush plays scene 97 whole with its chapter end and leaves by this move, then S2 plays scene 102 '
+                 'and battle B10 whole (phase 1\'s order; the user, round 45 "a)")'),
     ],
     'Medion exits mountain pass': [
         dict(key='(the switching point: S1 before its pre-battle scene)', out='S1', move=(12, 70),
@@ -463,7 +510,8 @@ def build(rows, replan=None):
         entry, ev = check(a, blocks)
         sw = dict(seq=len(out), out=a['out'], frm=a['move'][0], to=a['move'][1], entry=entry, key=a['key'], why=a['why'],
                   evidence=ev, phase2=a.get('phase2'), phase3=a.get('phase3'), q=a.get('q'), handover=why_from,
-                  cut=a.get('cut'), into_at=a.get('into_at'), hold=a.get('hold'), steps=list(steps_since),
+                  cut=a.get('cut'), into_at=a.get('into_at'), hold=a.get('hold'), after_as=a.get('after_as'),
+                  steps=list(steps_since),
                   notes=list(pending_notes),
                   join=[int(j) for j in joins_since if str(j).isdigit()],
                   battles=[b for d, b in battles_since if d == a['out'] and (d, b) not in OFF_WAY])
@@ -539,25 +587,42 @@ def build(rows, replan=None):
             sw['at'] = FIRST[nxt]
             entered.add(nxt)
         live = nxt
+    by_key = {s['key']: s for s in out}
+    for s in out:                                        # (28 Nov 2026) an earlier arming: the named switch's own `after`
+        if s.get('after_as') and s['after_as'] not in by_key: sys.exit(f'switch_table: {s["key"]}: no switch {s["after_as"]}')
+    # (28 Nov 2026) the waterfall's retry switch: after the table's switches, out of the chain (the JSON's `retry`)
+    entry, ev = check(RETRY, blocks)
+    first, last = by_key[FALL_FIRST]['seq'], by_key[FALL_LAST]['seq']
+    n = len(out)
+    retry = dict(seq=n, arm=n + 1, out=RETRY['out'], frm=RETRY['move'][0], to=RETRY['move'][1], entry=entry, into=RETRY['into'],
+                 hold=RETRY['hold'], key=RETRY['key'], why=RETRY['why'], evidence=ev, first=first, last=last)
+    if retry['into'] != out[first]['out']: sys.exit('switch_table: the retry must go to the bank of the waterfall\'s first cut')
     shared, why = shared_flags(rows)
-    return dict(switches=out, collapsed=notes, tail=tail, start=first_bank, shared=shared, shared_why=why)
+    return dict(switches=out, collapsed=notes, tail=tail, start=first_bank, shared=shared, shared_why=why, retry=retry)
 
 
 def write_json(t, path):
     sws = []
+    by_key = {s['key']: s for s in t['switches']}
     for s in t['switches']:
         sws.append(dict(seq=s['seq'], out=s['out'], bank_out=BANK[s['out']], **{'from': s['frm']},
                         to=s['to'] if s['to'] != ANY else 'any', entry=s['entry'], into=s['into'], bank_into=BANK[s['into']],
                         target=s['target'], at=list(s['at']) if s['at'] and s['at'][1] is not None else
                         ([s['at'][0], None] if s['at'] else None),
-                        after=s['seq'] if s['seq'] else 0, battles=s['battles'],
+                        after=by_key[s['after_as']]['seq'] if s.get('after_as') else s['seq'] if s['seq'] else 0,
+                        battles=s['battles'],
                         **{k: True for k in ('phase2', 'phase3') if s.get(k)},
                         **({'cut': dict(name=s['cut']['name'],
                                         **{k: f'0x{s["cut"][k]:03X}' for k in ('next', 'first') if s['cut'].get(k) is not None},
                                         **{k: [f'0x{f:03X}' for f in s['cut'][k]] for k in ('set', 'clear') if s['cut'].get(k)})}
                            if s.get('cut') else {}),
                         **({'join_lvl': s['join']} if s.get('join') else {}),
-                        **({'hold': list(s['hold'])} if s.get('hold') else {})))
+                        **({'hold': list(s['hold'])} if s.get('hold') else {}),
+                        **({'armed_with': by_key[s['after_as']]['seq'] + 1} if s.get('after_as') else {})))
+    r = t['retry']
+    retry = [dict(seq=r['seq'], out=r['out'], bank_out=BANK[r['out']], **{'from': r['frm']}, to=r['to'], entry=r['entry'],
+                  into=r['into'], bank_into=BANK[r['into']], target='resume', at=None, after=r['arm'] + 1, battles=[],
+                  hold=list(r['hold']), group=[r['first'], r['last']])]
     j = dict(format=1, about='The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 '
                              'and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono '
                              'screenplay; docs/SYNC_BATTLES.md "Phase 1"). Each switch: the move in bank_out (from -> to, '
@@ -573,10 +638,15 @@ def write_json(t, path):
                              'steps (the level a member who '
                              'joins from then on joins at; data, nothing reads it yet); hold (phase 3, 27 Nov 2026): the leaving bank '
                              'resumes there, not at the move\'s target (banks.h BANK_TR_HOLD: a split battle comes back '
-                             'from its record, a cut scene to its other half; the move\'s target 255 only names the switch)',
+                             'from its record, a cut scene to its other half; the move\'s target 255 only names the switch); '
+                             'armed_with (28 Nov 2026): the switch whose `after` this one takes, armed that early (a battle '
+                             'won before its cut falls back on it); retry (28 Nov 2026): switches out of the chain, done bit '
+                             'seq, armed only by the bit after - 1 that a scene sets (the waterfall\'s: S2\'s battle B10 lost '
+                             'after it was resumed; group: the first and last switch its defeat hook plays again, '
+                             'decomp/include/sync_fall.h)',
              start=dict(bank=BANK[t['start']], scenario=t['start'], scene=FIRST[t['start']][0], entry=FIRST[t['start']][1]),
              first=dict((s, dict(bank=BANK[s], scene=v[0], entry=v[1])) for s, v in FIRST.items()),
-             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws)
+             shared_flags=[f'0x{f:03X}' for f in t['shared']], switches=sws, retry=retry)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(j, f, indent=1)
@@ -624,8 +694,22 @@ def write_md(t, path):
             L.append(f'- **Line cut** `SYNC_CUT_{c["name"]}`: out: {c["out"]}; in: {c["into"]}.')
         if s.get('join'): L.append(f'- Join Lvl of the stretch\'s steps: {", ".join(map(str, s["join"]))}.')
         if s.get('phase3'): L.append(f'- Phase 3: {s["phase3"]}.')
+        if s.get('after_as'):
+            k_ = next(x['seq'] for x in t['switches'] if x['key'] == s['after_as'])
+            L.append(f'- **Armed early:** from switch {k_ + 1}\'s arming on (its `after`), not only after switch {s["seq"]}: '
+                     'the fallback of a battle won before its cut.')
         if s.get('q'): L.append(f'- Question: {s["q"]}.')
         L.append('')
+    r = t['retry']
+    L += ['## The waterfall\'s retry (28 Nov 2026)', '',
+          f'- A battle of the waterfall lost after its record was applied: switches {r["first"] + 1}-{r["last"] + 1} are played '
+          'again from the first (their done bits, the records and the arming byte cleared, S2 back at '
+          f'{r["hold"][0]}.{r["hold"][1]} with scene 102\'s part A-C flags cleared, the waiting force healed; '
+          'decomp/include/sync_fall.h). S1\'s B15 lost: S1 goes its own way back to the battle.',
+          f'- **Retry switch** (out of the chain, its done bit {r["seq"]}, armed by bit {r["arm"]}, which no switch sets): '
+          f'{r["out"]} {r["frm"]} -> {r["to"]}.{r["entry"]}; then {r["into"]} resumes where it was left. {r["out"]} comes back at '
+          f'scene {r["hold"][0]} entry {r["hold"][1]} (held).',
+          f'- Why: {r["why"]}.', f'- Workbook: {"; ".join(r["evidence"])}.', '']
     L += [f'## After the last switch', '', f'- {", ".join(t["tail"])}: S3 plays to its own end.', '']
     if t['collapsed']:
         L += ['## Hand-overs phase 1 folds into another switch', '']
@@ -658,6 +742,18 @@ def write_cuts(t, path):
         s = by.get(n)
         L.append(f'#define SYNC_CUT_{n:<16} {s["seq"] if s else 255:3d}' +
                  (f'   /* switch {s["seq"] + 1}: {s["out"]} {s["frm"]} -> {s["to"]}, into {s["into"]} */' if s else '   /* not in the table */'))
+    # (28 Nov 2026) the waterfall's retry (decomp/include/sync_fall.h): its group of switches, the retry switch's done bit and
+    # the bit that arms it (its after - 1, set by no switch), S2's resume point at the group's first entry into S2
+    r = t['retry']
+    L += ['/* (28 Nov 2026) the waterfall\'s retry (sync_fall.h): a resumed battle lost plays its switches FIRST..LAST again */',
+          f'#define SYNC_FALL_FIRST       {r["first"]:3d}   /* switch {r["first"] + 1}: the waterfall\'s first cut */',
+          f'#define SYNC_FALL_LAST        {r["last"]:3d}   /* switch {r["last"] + 1}: its last switch */',
+          f'#define SYNC_FALL_RETRY       {r["seq"]:3d}   /* the retry switch: {r["out"]} {r["frm"]} -> {r["to"]}, into {r["into"]} */',
+          f'#define SYNC_FALL_ARM         {r["arm"]:3d}   /* its arming bit (the defeat hook\'s) */',
+          f'#define SYNC_FALL_S2_SCENE    {r["hold"][0]:3d}   /* {r["out"]}\'s place in the group\'s first stretch: its resume point */',
+          f'#define SYNC_FALL_S2_ENTRY    {r["hold"][1]:3d}']
+    if (r['hold'][0], r['hold'][1]) != tuple(t['switches'][r['first']]['at']):
+        sys.exit(f'switch_table: the retry\'s hold {r["hold"]} is not the first cut\'s entry into {r["out"]} {t["switches"][r["first"]]["at"]}')
     L += ['#endif', '']
     open(path, 'w', encoding='utf-8', newline='\n').write('\n'.join(L))
 

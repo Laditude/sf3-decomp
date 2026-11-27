@@ -1,6 +1,6 @@
 {
  "format": 1,
- "about": "The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono screenplay; docs/SYNC_BATTLES.md \"Phase 1\"). Each switch: the move in bank_out (from -> to, \"any\": any move out of from) that goes to bank_into instead, at its resume point or its first entry (target \"new game\", at its new game's scene and entry), or (target \"scene\", phase 2) at that scene and entry; after: the switch (seq + 1) that must have fired first; phase2 / phase3: a cut the later phases make inside that scene or battle; cut (phase 2, built): the line cut the scene C makes (decomp/include/sync_cuts.h), next: the leaving scene's message counter at the switch (its first line not shown), first: the counter where the other half is shown from (a cut with one of the two has that half alone, and no mark), set / clear: story flags the leaving bank holds then (its skipped tail's saved writes made, or its end's left for later); join_lvl: the replan's Join Lvl of the stretch's steps (the level a member who joins from then on joins at; data, nothing reads it yet); hold (phase 3, 27 Nov 2026): the leaving bank resumes there, not at the move's target (banks.h BANK_TR_HOLD: a split battle comes back from its record, a cut scene to its other half; the move's target 255 only names the switch)",
+ "about": "The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono screenplay; docs/SYNC_BATTLES.md \"Phase 1\"). Each switch: the move in bank_out (from -> to, \"any\": any move out of from) that goes to bank_into instead, at its resume point or its first entry (target \"new game\", at its new game's scene and entry), or (target \"scene\", phase 2) at that scene and entry; after: the switch (seq + 1) that must have fired first; phase2 / phase3: a cut the later phases make inside that scene or battle; cut (phase 2, built): the line cut the scene C makes (decomp/include/sync_cuts.h), next: the leaving scene's message counter at the switch (its first line not shown), first: the counter where the other half is shown from (a cut with one of the two has that half alone, and no mark), set / clear: story flags the leaving bank holds then (its skipped tail's saved writes made, or its end's left for later); join_lvl: the replan's Join Lvl of the stretch's steps (the level a member who joins from then on joins at; data, nothing reads it yet); hold (phase 3, 27 Nov 2026): the leaving bank resumes there, not at the move's target (banks.h BANK_TR_HOLD: a split battle comes back from its record, a cut scene to its other half; the move's target 255 only names the switch); armed_with (28 Nov 2026): the switch whose `after` this one takes, armed that early (a battle won before its cut falls back on it); retry (28 Nov 2026): switches out of the chain, done bit seq, armed only by the bit after - 1 that a scene sets (the waterfall's: S2's battle B10 lost after it was resumed; group: the first and last switch its defeat hook plays again, decomp/include/sync_fall.h)",
  "start": {
   "bank": 2,
   "scenario": "S2",
@@ -660,8 +660,8 @@
    "out": "S1",
    "bank_out": 1,
    "from": 97,
-   "to": 128,
-   "entry": 1,
+   "to": 255,
+   "entry": null,
    "into": "S2",
    "bank_into": 2,
    "target": "resume",
@@ -671,10 +671,62 @@
    ],
    "after": 27,
    "battles": [],
-   "phase2": true
+   "phase2": true,
+   "cut": {
+    "name": "S1_CHAPTER",
+    "next": "0x9E1"
+   },
+   "hold": [
+    97,
+    1
+   ]
   },
   {
    "seq": 28,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 102,
+   "to": 255,
+   "entry": null,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": [
+    97,
+    1
+   ],
+   "after": 28,
+   "battles": [],
+   "cut": {
+    "name": "S2_PARTD",
+    "next": "0x9D8",
+    "first": "0x9D8"
+   },
+   "hold": [
+    102,
+    1
+   ]
+  },
+  {
+   "seq": 29,
+   "out": "S1",
+   "bank_out": 1,
+   "from": 97,
+   "to": 128,
+   "entry": 1,
+   "into": "S2",
+   "bank_into": 2,
+   "target": "resume",
+   "at": [
+    102,
+    1
+   ],
+   "after": 23,
+   "battles": [],
+   "armed_with": 24
+  },
+  {
+   "seq": 30,
    "out": "S2",
    "bank_out": 2,
    "from": 113,
@@ -687,7 +739,7 @@
     128,
     1
    ],
-   "after": 28,
+   "after": 30,
    "battles": [
     16,
     17,
@@ -695,7 +747,7 @@
    ]
   },
   {
-   "seq": 29,
+   "seq": 31,
    "out": "S1",
    "bank_out": 1,
    "from": 21,
@@ -708,13 +760,13 @@
     114,
     0
    ],
-   "after": 29,
+   "after": 31,
    "battles": [
     21
    ]
   },
   {
-   "seq": 30,
+   "seq": 32,
    "out": "S2",
    "bank_out": 2,
    "from": 21,
@@ -727,7 +779,7 @@
     130,
     1
    ],
-   "after": 30,
+   "after": 32,
    "battles": [
     19,
     20,
@@ -735,7 +787,7 @@
    ]
   },
   {
-   "seq": 31,
+   "seq": 33,
    "out": "S1",
    "bank_out": 1,
    "from": 24,
@@ -748,7 +800,7 @@
     129,
     1
    ],
-   "after": 31,
+   "after": 33,
    "battles": [
     22,
     23,
@@ -756,7 +808,7 @@
    ]
   },
   {
-   "seq": 32,
+   "seq": 34,
    "out": "S2",
    "bank_out": 2,
    "from": 134,
@@ -769,7 +821,7 @@
     113,
     1
    ],
-   "after": 32,
+   "after": 34,
    "battles": [
     22,
     23,
@@ -777,7 +829,7 @@
    ]
   },
   {
-   "seq": 33,
+   "seq": 35,
    "out": "S1",
    "bank_out": 1,
    "from": 26,
@@ -790,14 +842,14 @@
     136,
     1
    ],
-   "after": 33,
+   "after": 35,
    "battles": [
     25,
     26
    ]
   },
   {
-   "seq": 34,
+   "seq": 36,
    "out": "S2",
    "bank_out": 2,
    "from": 162,
@@ -810,13 +862,13 @@
     43,
     4
    ],
-   "after": 34,
+   "after": 36,
    "battles": [
     26
    ]
   },
   {
-   "seq": 35,
+   "seq": 37,
    "out": "S3",
    "bank_out": 0,
    "from": 47,
@@ -829,13 +881,13 @@
     136,
     1
    ],
-   "after": 35,
+   "after": 37,
    "battles": [
     4
    ]
   },
   {
-   "seq": 36,
+   "seq": 38,
    "out": "S1",
    "bank_out": 1,
    "from": 134,
@@ -848,13 +900,13 @@
     55,
     4
    ],
-   "after": 36,
+   "after": 38,
    "battles": [
     27
    ]
   },
   {
-   "seq": 37,
+   "seq": 39,
    "out": "S3",
    "bank_out": 0,
    "from": 126,
@@ -867,7 +919,7 @@
     161,
     4
    ],
-   "after": 37,
+   "after": 39,
    "battles": [
     5,
     6,
@@ -875,7 +927,7 @@
    ]
   },
   {
-   "seq": 38,
+   "seq": 40,
    "out": "S2",
    "bank_out": 2,
    "from": 156,
@@ -888,13 +940,13 @@
     28,
     1
    ],
-   "after": 38,
+   "after": 40,
    "battles": [
     28
    ]
   },
   {
-   "seq": 39,
+   "seq": 41,
    "out": "S1",
    "bank_out": 1,
    "from": 29,
@@ -907,14 +959,14 @@
     53,
     1
    ],
-   "after": 39,
+   "after": 41,
    "battles": [
     28,
     29
    ]
   },
   {
-   "seq": 40,
+   "seq": 42,
    "out": "S3",
    "bank_out": 0,
    "from": 129,
@@ -927,14 +979,14 @@
     160,
     5
    ],
-   "after": 40,
+   "after": 42,
    "battles": [
     8,
     9
    ]
   },
   {
-   "seq": 41,
+   "seq": 43,
    "out": "S2",
    "bank_out": 2,
    "from": 167,
@@ -947,14 +999,14 @@
     56,
     4
    ],
-   "after": 41,
+   "after": 43,
    "battles": [
     29,
     30
    ]
   },
   {
-   "seq": 42,
+   "seq": 44,
    "out": "S3",
    "bank_out": 0,
    "from": 131,
@@ -967,14 +1019,14 @@
     148,
     1
    ],
-   "after": 42,
+   "after": 44,
    "battles": [
     10,
     11
    ]
   },
   {
-   "seq": 43,
+   "seq": 45,
    "out": "S1",
    "bank_out": 1,
    "from": 121,
@@ -987,14 +1039,14 @@
     70,
     1
    ],
-   "after": 43,
+   "after": 45,
    "battles": [
     30,
     31
    ]
   },
   {
-   "seq": 44,
+   "seq": 46,
    "out": "S3",
    "bank_out": 0,
    "from": 135,
@@ -1007,14 +1059,14 @@
     172,
     3
    ],
-   "after": 44,
+   "after": 46,
    "battles": [
     13,
     14
    ]
   },
   {
-   "seq": 45,
+   "seq": 47,
    "out": "S2",
    "bank_out": 2,
    "from": 175,
@@ -1027,14 +1079,14 @@
     65,
     1
    ],
-   "after": 45,
+   "after": 47,
    "battles": [
     31,
     32
    ]
   },
   {
-   "seq": 46,
+   "seq": 48,
    "out": "S3",
    "bank_out": 0,
    "from": 137,
@@ -1047,14 +1099,14 @@
     150,
     3
    ],
-   "after": 46,
+   "after": 48,
    "battles": [
     15,
     16
    ]
   },
   {
-   "seq": 47,
+   "seq": 49,
    "out": "S1",
    "bank_out": 1,
    "from": 150,
@@ -1067,13 +1119,13 @@
     "any",
     null
    ],
-   "after": 47,
+   "after": 49,
    "battles": [
     32
    ]
   },
   {
-   "seq": 48,
+   "seq": 50,
    "out": "S2",
    "bank_out": 2,
    "from": 179,
@@ -1086,11 +1138,11 @@
     122,
     1
    ],
-   "after": 48,
+   "after": 50,
    "battles": []
   },
   {
-   "seq": 49,
+   "seq": 51,
    "out": "S1",
    "bank_out": 1,
    "from": 122,
@@ -1103,14 +1155,14 @@
     184,
     1
    ],
-   "after": 49,
+   "after": 51,
    "battles": [
     33,
     34
    ]
   },
   {
-   "seq": 50,
+   "seq": 52,
    "out": "S2",
    "bank_out": 2,
    "from": 194,
@@ -1123,10 +1175,34 @@
     71,
     4
    ],
-   "after": 50,
+   "after": 52,
    "battles": [
     34,
     35
+   ]
+  }
+ ],
+ "retry": [
+  {
+   "seq": 53,
+   "out": "S2",
+   "bank_out": 2,
+   "from": 16,
+   "to": 93,
+   "entry": 1,
+   "into": "S1",
+   "bank_into": 1,
+   "target": "resume",
+   "at": null,
+   "after": 55,
+   "battles": [],
+   "hold": [
+    102,
+    1
+   ],
+   "group": [
+    23,
+    29
    ]
   }
  ]

@@ -14,7 +14,19 @@ void f_06060A2C(undefined4 param_1,uint param_2);
 ORIG(0x0605E080) void f_0605E080(void)
 {
   undefined2 *puVar1;
-  
+
+  /* (BANK_SYNC, 28 Nov 2026: the waterfall) the meeting at the bridge plays from S1's side (scene 97), so the
+   * Synchronology drops this scene (transitions_flow_2026-11-22 12); its saved writes still happen, unseen (the user, round
+   * 45: "a)", "Its two changes still happen, unseen (Zero leaves Medion's force there)"; "The Zero/Eldar patch is just going
+   * to be a way of swapping them so that Eldar takes Zero's role in the story while Zero stays with Synbios."): Zero out of
+   * Medion's force, the party size 12, flag 0x10D cleared, then its exit 1 (102.1, part D) at once, the screen black */
+  if (bank_sync_on()) {
+    x002_force_nibble_set(0x6c,0);
+    x002_force_party_resize(0xc);
+    x002_flag_clear(0x10d);
+    *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 1;
+    return;
+  }
   x002_cutscene_begin();
   s1st_load_wait();
   x022_load_char_sprites(0x60611b0,0x25b800);
