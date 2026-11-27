@@ -248,6 +248,7 @@ def main():
     def setbit(k_, on):
         v = c.rb(camp + C_DONE + (k_ >> 3))
         c.wb(camp + C_DONE + (k_ >> 3), v | 1 << (k_ & 7) if on else v & ~(1 << (k_ & 7)))
+    end_ram = c.read_bytes(0x06000000, 0x100000)             # (the walk's end: S3 active, for the portal test below)
     if retry:
         first, last = retry['group']
         fb = sws[last]                                       # the fallback: armed from the first switch on
@@ -280,6 +281,7 @@ def main():
         check(f'retry: switch #{first + 1} again into S2 at {retry["hold"]}', (bank(), scene()), (2, tuple(retry['hold'])))
         request(DUMMY, 1); request(retry['from'], 1); request(retry['to'], 1)
         check('retry: B10 lost again before its cut (not resumed): no switch', (bank(), scene()[0]), (2, retry['to']))
+        c.write_bytes(0x06000000, end_ram)
     # a Scenario 2 game from the Campaign select (its own portal, after the cut's game): one scenario, no switch
     call('bank_new_game_arm')
     request(0x1F2, 4)
