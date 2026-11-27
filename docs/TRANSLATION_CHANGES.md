@@ -108,6 +108,12 @@ depends on these; their data tables are re-extracted from the originals (`docs/D
   OPEN_ISSUES), S1's own font and file-menu positions (S1's code form; no constant in our C). `tools/builder/test_transl_values.py`
   checks the sites against the original and translated discs.
   Under OPT_SAVE_UNIFIED S3's X032 uses its own measured `FM_LV_X` 109 for the file menu's "Lv" (not the translation's 88).
+  **The translation linked as its patch folder only (27 Nov 2026, the user's decision in DECISIONS: our own values; OPEN_ISSUES O158):**
+  each site in sites.json also has `english`, our own English layout value (what the translated S3, S2 and PD modules hold, the
+  same in all three; S1 only X017_TAB_ADV 13). `transl_values.extract(..., patch=True)` takes it for every site no translated disc
+  image gave, and `recipes.with_translation_values` passes `patch=True` when the patch folder (the settings', else the default
+  `Patches` folder) is linked (`discs.patch_folder` state ok); a translated image's own value always wins. The build log says
+  "from the translation's patch folder (this builder's own English layout values)".
 - **Our options and catalog items at the same places** (a build with the translation and one of these must merge
   both changes):
 

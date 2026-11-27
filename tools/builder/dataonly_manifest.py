@@ -17,7 +17,8 @@ the image and its build record (<image>.sf3sync.json, recipes.write_record).
                    "layer"     the scenario layer (_BANKL.BIN): its magic and zeros
      "data_files": {PATH: {"size", "sha1"}}                    every other file of the image: made by the data tools, equal in a
                                                                   normal build of the same inputs (the proof's comparison)
-     "audio_tracks": N}
+     "known_differences": {PATH: why}}                         data files that are NOT the normal build's, and why (S1's VOICE.DAT is
+                                                                  not trimmed)
 
 Everything in "code_files" is code the PC replaces with its own units; nothing in it is to be run. A file not in "code_files"
 is data (the bank files, the Campaign select's block, text, models, maps, the ported scenes' data ...), the same bytes a normal
@@ -31,6 +32,11 @@ EXT = '.dataonly.json'
 ID_FLAGS = ('BANK_FILE_S3', 'BANK_FILE_S1', 'BANK_FILE_S2', 'BANK_FILE_PD', 'CAMPSEL_FILE', 'SPEC_BLOCK_FILE',
             'MON_BANK_FILE', 'FILM_OPEN_N', 'FILM_OPEN_ID0', 'FILM_OPEN_ID1', 'FILM_OPEN_ID2', 'FILM_LOGO_N',
             'FILM_LOGO_ID0', 'FILM_LOGO_ID1', 'FILM_LOGO_ID2')
+
+
+KNOWN = {'voice': "S1's VOICE.DAT whole (4.6 MiB): a normal build trims it to the nine clips the five Saraband scene files' tables name "
+                  "(space_share.voice_census reads those compiled scene functions, which a data-only build doesn't have); the whole file "
+                  "is what S1's original scene files, which the PC uses, address"}
 
 
 def stand_in_kind(stage, layout):
@@ -64,12 +70,14 @@ def write(prefix, layout_path, say=print):
         if e['name'] in code: continue
         d = img.read(e['lba'], e['size'])
         data[e['name']] = dict(size=e['size'], sha1=hashlib.sha1(d).hexdigest())
+    known = {n: KNOWN['voice'] for n in data if n.endswith('_SF0145.DAT')}
     lay = open(layout_path, 'rb').read()
     out = {'format': 1, 'kind': 'sf3sync-data-only', 'image': os.path.basename(prefix) + '.cue',
            'record': os.path.basename(prefix) + '.sf3sync.json', 'template': rec.get('template'),
            'switches': rec.get('switches'),
            'layout_record': {'sha1': hashlib.sha1(lay).hexdigest(), 'file': os.path.basename(layout_path)},
-           'ids': dict(sorted(ids.items())), 'code_files': code, 'data_files': data}
+           'ids': dict(sorted(ids.items())), 'code_files': code, 'data_files': data,
+           'known_differences': known}
     with open(prefix + EXT, 'w', encoding='utf-8', newline='\n') as f: json.dump(out, f, indent=0)
     say(f'data-only manifest: {len(code)} code files (stand-ins), {len(data)} data files -> {os.path.basename(prefix)}{EXT}')
 
