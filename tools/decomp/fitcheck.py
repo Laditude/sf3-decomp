@@ -231,9 +231,9 @@ def main(argv=None):
     ap.add_argument('--parallel', type=int, default=2)
     ap.add_argument('--with', dest='with_', default='', help='switches added to the defaults (comma-separated)')
     ap.add_argument('--enable', default='', help='ITEM[,ITEM]: catalog items on beside the defaults (retail-debug-mode)')
-    ap.add_argument('--sync', action='store_true', help='ALL with the Synchronology (banks_build.py BANKS_SYNC=1: the catalog's '
-                    'chronological-cut, on by default in the builder): its switch tables, cuts and split battles (X007's '
-                    'continuation record) laid out too')
+    ap.add_argument('--sync', action='store_true', help='ALL with the Synchronology (banks_build.py BANKS_SYNC=1: the catalog item '
+                    'chronological-cut, on by default in the builder): its switch tables, cuts and split battles (the '
+                    'continuation record in X007) laid out too')
     a = ap.parse_args(argv)
     a.enable = [i.strip() for i in a.enable.split(',') if i.strip()]
     a.targets = [t.upper() for t in a.targets] or ['S1', 'S2', 'ALL']
