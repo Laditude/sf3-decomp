@@ -167,6 +167,31 @@ def deploy(R, a, team, lead0, done):
     else:
         R.check(len(line) >= 1 and line[-1] == line[0], f'the hero is not deployed: the opening line is left out (variable stays {[hex(m) for m in line]})')
     R.check(R.scene() and R.scene()[0] != 0x17, f'in the battle (scene {R.scene()})')
+    # the map menu's Advice (X007 x007_map_menu command 1, the scene's hook 14: the hero's line, message 0xA93 + 3 (force - 1) + n,
+    # X1BTLP01-P10): the cursor moved to an empty cell, A opens the map menu, DOWN, A. Said: the variable moves on by one;
+    # hero not deployed (RESERVES_ALWAYS, RA6): the line is left out (x022_say), the variable stays where the scene set it
+    got = None
+    for k, seq in enumerate((('LEFT', 'LEFT', 'LEFT', 'LEFT'), ('UP', 'UP', 'UP', 'UP'), ('RIGHT',) * 4, ('DOWN',) * 5, ('LEFT',) * 6, ('UP',) * 6)):
+        for d in seq: R.tap(d, 8)
+        R.tap('A', 50); R.shot(f'menu_{k}')
+        R.tap('DOWN', 10)
+        vs = [h.r32(0x06023B04)]
+        R.run(4, ('A',))
+        for f in range(240):                     # (a said line closes with a button: B tapped from frame 90 on)
+            R.run(1, ('B',) if f >= 90 and f % 20 in range(0, 3) else ())
+            v = h.r32(0x06023B04)
+            if v != vs[-1]: vs.append(v)
+            if f == 60: R.shot(f'advice_{k}')
+        if any(0xA93 <= v <= 0xA9C for v in vs): got = vs; break
+        for _ in range(3): R.tap('B', 20)
+    R.say(f'the Advice command: message variable {[hex(v) for v in (got or [])]}')
+    if got:
+        line = [v for v in got if 0xA93 <= v <= 0xA9B]
+        said = len(line) >= 1 and got[-1] == line[0] + 1
+        R.check(said if hero_in else not said, 'the hero is deployed: Advice says his line (the variable moves on by one)' if hero_in else
+                'the hero is not deployed: Advice says nothing (the variable stays at the line the scene set)')
+        for _ in range(4): R.tap('B', 20)
+    else: R.check(False, 'the Advice command was not reached')
 
     def lost_hub(limit):
         seen = set()
