@@ -3999,9 +3999,10 @@ static inline __attribute__((always_inline)) u8 *x007_split_find(void)
     return 0;
 }
 /* a battle file's variables a continuation keeps (split.h SplitVar), by battle id: S2 battle 10 (id 0x32, X1BTL210) its
- * round of part B (0x060610EC: part C waits for a later round) */
-static const __attribute__((unused)) SplitVar X007_SPLIT_VARS[1] = { { 0x060610EC, 1 } };
-#define X007_SPLIT_NVARS    (GS[0x19] == 0x32 ? 1 : 0)
+ * round of part B (0x060610EC: part C waits for a later round). A local table (x007_battle's `sv`: a module's C has no
+ * .rodata) */
+#define X007_SPLIT_VARS_SET(v)  ((v).addr = 0x060610EC, (v).len = 1)
+#define X007_SPLIT_NVARS        (GS[0x19] == 0x32 ? 1 : 0)
 /* the home's record applied: a second waiting one (cut while the home's waited) takes the home, where a save keeps it */
 static inline __attribute__((always_inline)) void x007_split_settle(const u8 *rec)
 {
@@ -4022,6 +4023,7 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
     u8 *q, *o, *g, *prev, *m;
     s32 u, n, id, k, res, sub, t0, sa, sb, pk, h, h2, sp, dx, dz, ctl;
     u8 *sr = 0;
+    SplitVar sv;
     /* (OPT_SPLIT_BATTLE) a battle coming back with a waiting record: its memory was another battle's (the other
      * scenario's), so it is set up fresh (deployment, monsters) without its start hooks (slots 18 and 4: the intro), and
      * the record laid over it, whatever flag 0x109 says (a scene's own return to it sets the flag) */
@@ -4053,7 +4055,8 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
     }
     /* (OPT_SPLIT_BATTLE) the fresh set-up above is done: the record laid over it, and the battle resumed as the engine's own
      * resume does (flag 0x109: no slots 5 and 6 first) */
-    if (OPT(SPLIT_BATTLE) && sr && split_apply(sr, X007_SPLIT_VARS, X007_SPLIT_NVARS) >= 0) {
+    if (OPT(SPLIT_BATTLE)) X007_SPLIT_VARS_SET(sv);
+    if (OPT(SPLIT_BATTLE) && sr && split_apply(sr, &sv, X007_SPLIT_NVARS) >= 0) {
         x002_flag_set_stub(0x109);
         x007_split_settle(sr);
     }
@@ -4374,7 +4377,8 @@ done:
      * waits as it stands) */
     if (OPT(SPLIT_BATTLE) && res == 61 && SPLIT_ARM == SPLIT_ARMED) {
         SPLIT_ARM = 0;
-        split_capture(SPLIT_REC[0] == SPLIT_VERSION ? SPLIT_TMP : SPLIT_REC, X007_SPLIT_VARS, X007_SPLIT_NVARS);
+        X007_SPLIT_VARS_SET(sv);
+        split_capture(SPLIT_REC[0] == SPLIT_VERSION ? SPLIT_TMP : SPLIT_REC, &sv, X007_SPLIT_NVARS);
         x002_flag_set_stub(0x10B);
     } else if (res == 61)
         x002_flag_set_stub(0x109);
