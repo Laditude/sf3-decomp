@@ -1,14 +1,17 @@
 /* 1ST (S3 V1.001): the graphics library, part 4 (0x0600E158-0x0600EFA7): the shadow copies of the video registers
  * (colour and window set-ups kept in the work area and merged into register images), the projection window, the
  * frame's synch with the slave CPU, the random number, the digit conversions and the matrix helpers (10 Nov 2026).
- * Mostly assembly in the original. The slave's command handlers in this range, 0x0600E984 (the frame end), 0x0600EAC4,
- * 0x0600EB22 and 0x0600EB88 (sprites) and their pieces up to 0x0600EF3B, are C in 1st_sgl7.c (27 Nov 2026). */
+ * Mostly assembly in the original. Not in C (left, see the report): the polygon-command handlers 0x0600E984,
+ * 0x0600EB22, 0x0600EB88 and their shared start 0x0600EAC4: the command loop at 0x06015808 reads r4 after the call
+ * (the handlers return the new read pointer in r4 and 0x0600EAC4 returns through its caller's frame). C for the PC only:
+ * 1st_sgl7.c. */
 #include "sf3.h"
 #include "1st_sgl.h"
 
-/* starts inside the batch's slots that the lists miss: the BCD angle (called by 1ST's C), two small helpers after the
- * slave's handlers (1st_sgl7.c) */
+/* starts inside the batch's slots that the lists miss: the BCD angle (called by 1ST's C), the first command handler
+ * (left), two small helpers after the last handler */
 ENTRY(0x0600E950)
+ENTRY(0x0600E984)
 ENTRY(0x0600EF3C)
 ENTRY(0x0600EF68)
 

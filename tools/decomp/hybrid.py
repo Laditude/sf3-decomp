@@ -199,7 +199,7 @@ def c_keep(text, data, base, sl, c_starts, must=None, room=12):
     Marker lines (ORIG, ENTRY, KEEP and the like) and comments aside. Shrinks sl in place; returns [(addr, start)]."""
     body = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
     body = re.sub(r'//[^\n]*', '', body)
-    body = re.sub(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|HELPER|PACK_KEEP|LIB|LIBSYM|LIBTAIL|TAIL|FN)\s*\([^)]*\)', '', body)
+    body = re.sub(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|HELPER|LIB|LIBSYM|LIBTAIL|TAIL|FN)\s*\([^)]*\)', '', body)
     hits = []
     for v in sorted({int(x, 16) for x in re.findall(r'\b0x0*([0-9A-Fa-f]{7,8})\b', body)}):
         if not base < v < base + len(data): continue
@@ -646,9 +646,6 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
     # HYBRID_KEEP=ADDR,... (9 Nov 2026, for bisecting a scene's lockstep by function): those functions left the
     # original's code as KEPT ones are (their C compiled noipa, never written), in any build; nothing when unset
     kept |= {int(x, 16) for x in os.environ.get('HYBRID_KEEP', '').replace(' ', '').split(',') if x}
-    # PACK_KEEP(addr) (27 Nov 2026; sf3.h): the same from a mark in the C (or its "..." includes): 1ST's slave dispatcher
-    # and its handlers, whose original callers pass other registers than their C; the relinked builds link them as C
-    kept |= {int(x, 16) for x in re.findall(r'^\s*PACK_KEEP\((0x[0-9A-Fa-f]+)\)', src + local_includes(c_file, src), re.M)}
 
     # SAVEMAC(addr) (10 Nov 2026): a function whose caller expects MACH and MACL kept (SGL's vertical-blank handlers,
     # called through a dispatcher that saves r0-r7, PR and GBR only): its section starts with a wrapper this tool

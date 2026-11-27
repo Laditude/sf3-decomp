@@ -3,7 +3,8 @@
 
     python -I emu/slave_test.py [--queues DIR,...] [--grid N] [--only ADDR,...] [--seed S] [--mut FILE]
 
-The C is 1st.c compiled as hybrid.py compiles it, the slave's functions linked at 0x02700000 (cartridge RAM no build
+The C is 1st.c compiled as hybrid.py compiles it, with -DPLATFORM_PC_TEST (the slave's C is PLATFORM_PC-only; the
+test define compiles it with the Saturn's paths), the slave's functions linked at 0x02700000 (cartridge RAM no build
 uses; emu/pcground_test.py's --blob at another address) and the original's two tables (the handlers 0x06015854, the polygon modes 0x06016270)
 pointed at them in the C run's 1ST; every other byte is the original's in both runs. The slave's stack (0x06001E00, as
 the slave's start sets it) is the runs' stack: the order piece 0x06016A84 tests bit 18 of a register that holds a
@@ -19,6 +20,9 @@ the argument in r0, the stream pointer in and out in r4; the C's: r4, r5 and the
 Exit 1 when anything differs.
 """
 import os, sys, random, struct, argparse, re, glob, shutil, tempfile
+# the slave's C is PLATFORM_PC-only (the Saturn builds keep the original's bytes): compiled here for the SH-2 with
+# PLATFORM_PC_TEST, which takes the Saturn's paths (as emu/pcground_test.py --rt does for 1st_rt.c)
+os.environ['HYBRID_EXTRA_CFLAGS'] = (os.environ.get('HYBRID_EXTRA_CFLAGS', '') + ' -DPLATFORM_PC_TEST').strip()
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'decomp'))
 import funcdiff as F

@@ -1,6 +1,14 @@
 /* 1ST (S3 V1.001): the graphics library, part 7: SGL's SLAVE CPU, its command dispatcher and the command handlers
- * (0x060157E4-0x06016DFB and 0x0600E984-0x0600EF3B; 27 Nov 2026, SF3PC request 30 / item 6). Hand-written assembly in
- * the original; the C follows it step for step.
+ * (0x060157E4-0x06016DFB and 0x0600E984-0x0600EF3B; 27 Nov 2026, SF3PC requests 30, 32 and 35). Hand-written assembly
+ * in the original; the C follows it step for step.
+ *
+ * PLATFORM_PC ONLY: the Saturn builds keep the original's bytes for the whole block (KEEP(0x060157E4) in 1st_sgl5.c,
+ * the ENTRY marks in 1st_sgl.h), as they keep the compiler's runtime (1st_rt.c). The handlers have a register
+ * convention of their own (the argument in r0, the stream pointer in and out in r4, 0x0600EAC4 returning through its
+ * caller's frame); the slave's speed decides when each frame's drawing ends; and SF3PC's 3D path watches the original
+ * dispatcher's loop in the images (0x060157FC, 0x0601580C; request 35). The C is compiled for the SH-2 with
+ * PLATFORM_PC_TEST and proven equal to the original there (emu/slave_test.py: real command queues and a grid per
+ * handler).
  *
  * Everything here runs on the slave SH-2, with its own cache, division unit and GBR:
  * - The master queues commands at GBR+72 through the cache-through mirror (0x2xxxxxxx): a word whose bits 2-6 are the
@@ -11,9 +19,7 @@
  *   FRT's input-capture flag, which the master's write to 0x21000000 sets. It never returns on the Saturn.
  * - Each handler gets the argument and the stream pointer past it, and returns the pointer to the next command (the
  *   original's r0 in, r4 in and out). The C keeps the original's table and calls each entry as u32 *f(u32, u32 *):
- *   every entry is a function of this file at its original address (sgl_slv_*), and the packed build keeps all of
- *   them original together (PACK_KEEP below), so the dispatcher and its handlers are C together (the relinked
- *   engine) or original together (the packed 1ST).
+ *   every entry is a function of this file at its original address (sgl_slv_*; the PC dispatches by address).
  * - What the master writes is read through the cache-through mirror, as the original reads it: the write pointer
  *   (0x260FFC48), the stream (GBR+68 holds a 0x2xxxxxxx pointer), GBR+176 and GBR+772. The object command purges the
  *   cache line of its own words (a write to the purge area, address + 0x20000000) and reads them cached after that.
@@ -34,13 +40,13 @@
  *
  * PLATFORM_PC (SF3PC requests 30 and 32): the dispatcher returns where the Saturn's would wait (SF3PC runs the slave's
  * work at once when the master signals), GBR is put back for the master, and sgl_slave_resume goes on from GBR+68 at the
- * next signal (the idle count then doesn't move); the cache purges are no-ops; each record is passed to sgl_pc_record
+ * next signal (the idle count then doesn't move); the cache purges are no-ops (PLATFORM_PC_TEST keeps the Saturn's
+ * behaviour: the purge writes, the idle wait); each record is passed to sgl_pc_record
  * as it goes into its depth list, with the command word it came from, and the frame end's DMA table to
  * sgl_pc_frame_end; the depth lists a window has (128) is the variable sgl_slv_nlists, the lists' layout following it
  * (window 1's at the lists' address, window 0's 4 x n bytes on, the 256 sort lists 8 x n bytes on). Every buffer is
  * already read from 1ST's words (0x06021488 the DMA table and 0x06010154 its size, 0x0602148C the lists, 0x06021490
- * the records, 0x06021494 the vertex records, 0x06021498 the shading tables, 0x0602149C the queue). The Saturn's bytes
- * don't depend on any of it. */
+ * the records, 0x06021494 the vertex records, 0x06021498 the shading tables, 0x0602149C the queue). */
 #include "sf3.h"
 #include "1st_sgl.h"
 typedef long long s64;
@@ -59,58 +65,7 @@ KEEP(0x06016D08)        /* the Gouraud ramp's base (CMDGRDA of level 0; sgl_slv_
 KEEP(0x06016270)        /* the 128 polygon modes: depth, order and command piece, and a 0 */
 KEEP(0x0600EA90)        /* the end command 0x8000 at 0x0600EA92: the frame's last DMA reads 30 bytes from there */
 
-/* ---- the packed 1ST keeps all of them original, together (PACK_KEEP, sf3.h): the original dispatcher passes the
- * argument in r0 and the stream pointer in and out in r4, the C passes them in r4 and r5 and returns in r0, and a
- * packed build would place the small setters as C (a moved slot's jump fits); the relinked engine links them as C ---- */
-PACK_KEEP(0x0600E984)
-PACK_KEEP(0x0600EAC4)
-PACK_KEEP(0x0600EB22)
-PACK_KEEP(0x0600EB88)
-PACK_KEEP(0x0600EC1C)
-PACK_KEEP(0x0600EE24)
-PACK_KEEP(0x060157E4)
-PACK_KEEP(0x0601589C)
-PACK_KEEP(0x060158A0)
-PACK_KEEP(0x060158CC)
-PACK_KEEP(0x060158DE)
-PACK_KEEP(0x06015934)
-PACK_KEEP(0x06015948)
-PACK_KEEP(0x0601595A)
-PACK_KEEP(0x06015966)
-PACK_KEEP(0x0601596A)
-PACK_KEEP(0x0601596E)
-PACK_KEEP(0x06015972)
-PACK_KEEP(0x06015A7E)
-PACK_KEEP(0x06015AF2)
-PACK_KEEP(0x06015B10)
-PACK_KEEP(0x06015B80)
-PACK_KEEP(0x06015C8C)
-PACK_KEEP(0x06015D58)
-PACK_KEEP(0x06015FCC)
-PACK_KEEP(0x06015FD0)
-PACK_KEEP(0x06015FDC)
-PACK_KEEP(0x06015FE4)
-PACK_KEEP(0x06016018)
-PACK_KEEP(0x0601605E)
-PACK_KEEP(0x060160AC)
-PACK_KEEP(0x060160FA)
-PACK_KEEP(0x06016120)
-PACK_KEEP(0x0601616E)
-PACK_KEEP(0x060161C4)
-PACK_KEEP(0x06016220)
-PACK_KEEP(0x0601624A)
-PACK_KEEP(0x06016A70)
-PACK_KEEP(0x06016A7C)
-PACK_KEEP(0x06016A84)
-PACK_KEEP(0x06016A92)
-PACK_KEEP(0x06016B88)
-PACK_KEEP(0x06016C4C)
-PACK_KEEP(0x06016C84)
-PACK_KEEP(0x06016CE6)
-PACK_KEEP(0x06016CF4)
-PACK_KEEP(0x06016D00)
-PACK_KEEP(0x06016D84)
-PACK_KEEP(0x06016DD0)
+#if defined(PLATFORM_PC) || defined(PLATFORM_PC_TEST)
 
 #define SLV_SWPW(x)    ((((u32)(x)) << 16) | (((u32)(x)) >> 16))                                    /* swap.w */
 #define SLV_SWPB(x)    ((((u32)(x)) & 0xFFFF0000) | ((((u32)(x)) & 0xFF) << 8) | ((((u32)(x)) >> 8) & 0xFF))   /* swap.b */
@@ -1283,3 +1238,5 @@ ORIG(0x0600EE24) void sgl_slv_sprite4_points(u32 *c, u32 *pt)
     }
     slv_points(c, pt, lead);
 }
+
+#endif /* PLATFORM_PC || PLATFORM_PC_TEST */
