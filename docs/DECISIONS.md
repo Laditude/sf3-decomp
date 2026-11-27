@@ -354,6 +354,12 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
 
 ## Builder
 
+- **27 Nov 2026, in chat: the translation linked as a patch folder only** (OPEN_ISSUES O158; the sheet's row): "Case 2
+  could cause issues, it's not essential but could we solve it instead by silently running the patcher as the first
+  thing a build/install does, or replicate the 19 changes ourselves considering we know what the output needs to look
+  like, without using the patcher?" Taken: replicate them (our own English layout values in the site list, used when
+  the translation is linked through the patch folder alone; translated images, when linked, still give their own).
+  Running the patcher was not taken (an external program run at every build/install, its own output format).
 - **27 Nov 2026, in chat: the translation's engine values** (sheet row "Translation link"; options (a) the builder reads
   them from the player's translated discs at build time and gives them to the C as a generated list, nothing kept in the
   project, the PC installer the same; (b) our own English layout values behind a switch): "A) for the translated disc".
