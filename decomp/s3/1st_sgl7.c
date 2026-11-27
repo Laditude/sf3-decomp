@@ -124,6 +124,7 @@ typedef struct {
 #endif
 } SglSlvPoly;
 
+ORIG(0x0600E86C) u32 sgl_slave_call(u32 f, u32 p);    /* 1st_sgl4.c: queues type 48 */
 ORIG(0x060158CC) u32 *sgl_slv_clear(u32 *q);
 ORIG(0x060158DE) void sgl_slv_shade_tables(u8 *t);
 ORIG(0x06015B10) u32 *sgl_slv_window_sel(u32 a, u32 *p);
