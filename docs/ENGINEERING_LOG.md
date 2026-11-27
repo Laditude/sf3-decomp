@@ -1565,6 +1565,16 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
     emu/config_page_play.py).
   - *fitcheck's spare without the room*: the relink's manifest now records `room` (the region's end the code had to
     leave: ROOM, X039's reservations) and fitcheck subtracts it, so X007 shows its 326 bytes, not 3,022.
+  - *A scene file whose packed build refuses is relinked* (the first image with the Synchronology stopped in S1's scene
+    files): S1 X1BTL115's `f_0605E7D4` with the cut after "flanked" is 1,596 bytes of C for a 1,444-byte slot and no free
+    part of its file holds it, so `--pack-keep` refuses the file (the function would stay the original's code and lose the
+    cut), and the refusal, a worker's exit, ended the whole S1 scene build. The images take S1's and S2's scene files from
+    `relink.py --all` anyway (`scene_files()`: the relinked file where one was made), which needs only the packed build's
+    report (the slots). Now `scenes.py` fails such a file alone and builds it again with HYBRID_REFUSAL_REPORT (the
+    report, no placement, no packed file), and `banks_build.py`'s scene step passes when every file not built is such a
+    refusal and `relink.py --all` relinked it ("not packable with the switches (relink builds them)", as for modules).
+    X1BTL115 relinks in 11,616 of its 12,740 bytes. A relink failure still stops the build (no packed file to fall back
+    on, so no switch code is silently lost).
 
 ## 27 Nov 2026, bprep1: the battle preparation screen, step 1 (the hook, the overlay's skeleton, the views)
 

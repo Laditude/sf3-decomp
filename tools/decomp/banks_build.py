@@ -678,7 +678,21 @@ def build(copy, what, out, opt=False, files=None):
                 os.path.join(out, 'relink_' + f + '.log'), extra)
     elif opt and what != 'S3':                       # and the relinked files (relink.py --all), as the images take
         cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), '--all', '--disc', what]
-        rc = run(cmd, os.path.join(out, 'relink.log'), extra) or rc
+        rr = run(cmd, os.path.join(out, 'relink.log'), extra)
+        # (sync4b, 27 Nov 2026) files whose packed build refused because a function carrying switch code found no place
+        # (scenes.py leaves their report: S1 X1BTL115 with the Synchronology's cut) are fine when the relink made them: the
+        # image takes the relinked file (s1_scene_files); the packed one, which would lose the switch's code, is not written
+        if rc and not rr:
+            log = open(os.path.join(out, 'build.log'), encoding='utf-8', errors='replace').read()
+            ref = sorted({m.upper() + '.BIN' for m in re.findall(r'[\\/]src[\\/](\w+)\.c: --pack-keep: \w+ would stay the '
+                                                                 r"original's code but carries build option code", log)})
+            nb = re.search(r'^(\d+) files not built', log, re.M)
+            rl = re.search(rf'^{what}: \d+ fully-C files, \d+ relinked: (.*)$',
+                           open(os.path.join(out, 'relink.log'), encoding='utf-8', errors='replace').read(), re.M)
+            if ref and nb and int(nb.group(1)) == len(ref) and rl and set(ref) <= set(rl.group(1).split()):
+                print(f'{", ".join(ref)}: not packable with the switches (relink builds them); the others built', flush=True)
+                rc = 0
+        rc = rr or rc
     if what == 'S3' and not rc:                      # (24 Nov 2026, O17) S3's files whose packed build keeps functions
         for n in kept_files(out):                    # original: relinked (s3_scene())
             cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'relink.py'), n, '--out',
