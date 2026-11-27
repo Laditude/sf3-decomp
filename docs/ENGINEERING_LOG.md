@@ -2129,12 +2129,13 @@ Two aio steps in tools/nightly.py (opt-in, with the other all-in-one steps: `que
   ORIGINAL PD and S3 (pd_base's recipes check the PD files' SHA-1: the user's linked translated PD stops at X044). nightly img_pd now calls
   step_image('definitive-pd') (boot_check --scene 27).
 - **RA6 1A** (x007_battle, `PD_LEADER` = RESERVES_ALWAYS && BANK_PD_COMBAT): only game state +0x100's fall loses (the key characters 0, 20, 31,
-  7 no longer do: the start check of 31, the after-action chain); its voice line is the key character's own when it is one of them, none
-  otherwise (k 1: a choice of mine, to be confirmed); the loss ending lifts the leader to 1 HP like the key characters. Ifs, not a ?: chain
-  (the chain made a .rodata table the relink refuses).
-- **RA6 2B**: the line the hero says by game state +0x102 (0xA93 + 3 (force - 1) + n) is the battle map menu's Advice command (X007
-  x007_map_menu command 1 = scene hook 14 in X1BTLP01-P10), not an opening line (the opening hooks, slot 4 and 18, say nothing by the hero).
-  x022_say leaves a message 0xA93-0xA9B out when that force's hero (0, 0x14, 7) has no unit object (UNIT_OBJ).
+  7 no longer do: the start check of 31, the after-action chain); its voice line is the key character's own when it is one of them; any other
+  leader (round 47, RA6 follow-up 2 "B)"): sound 0x103, the sad jingle of a rejected monster recruit (the recruit routine's "{name} is
+  released", ENGINE_NOTES "Monster recruits"; x022_join_force's flag 0x80 jingle); the loss ending lifts the leader to 1 HP like the key
+  characters. Ifs, not a ?: chain (the chain made a .rodata table the relink refuses).
+- **RA6 2B / follow-up 1 "B)"**: the hero's line by game state +0x102 (0xA93 + 3 (force - 1) + n) is the battle map menu's Advice command (X007
+  x007_map_menu command 1 = scene hook 14 in X1BTLP01-P10), not an opening line. The user: it stays said with the hero out of the team, as the
+  original does, so nothing changes there (the x022_say filter was dropped).
 - **BPS3**: HAJUNOMA.SPR (file 0xB4 of the PD disc, the picture the hub shows) -> _BPREP.BIN through bprep_build.py --scenario PD (first
   224 of its 232 rows: the last 8 are noise), file 1188 (the directory's next id after the layer and the bank file), banks_build `bprep_id`.
   The PD Standalone's BANK_ACTIVE byte reads 0, so X002 passes 3 under BANK_PD_COMBAT (bprep.c shows the picture alone for bank 3, the grid else).
