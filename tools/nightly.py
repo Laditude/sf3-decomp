@@ -132,10 +132,9 @@ SYNC_FRAMES = 300000                     # sync_aio: as long as a Standalone sto
 SYNC_EVENTS = ['2:47:exit:2', '1:43:cell:2', '2:49:cell:12', '1:51:exit:1', '1:54:exit:2', '2:56:exit:1', '1:58:exit:6',
                '1:134:exit:3']
 SYNC_KILL_FIRST = ['1:8:0x80,0x87']
-# (27 Nov 2026, sync3a) S2's battle B5 (row 11) restarts itself at any end with the scene left at 11 (OPEN_ISSUES; fixed on
-# fix-s2-b5-warp / fix-fake-fns: X1BTL205's warp table compiled as a fake function; drop this once that is on main): its
-# forced wins also set the victory's exit 83.2 (SYNTHETIC), so the run gets on to switch 17 and the post-battle cut-in
-SYNC_BATTLE_EXIT = ['2:11:83.2']
+# (27 Nov 2026) S2's battle B5 (row 11) restarted itself at any end until fix-fake-fns (O140: X1BTL205's warp table had
+# been compiled as a fake function); the run's forced wins then set the victory's exit 83.2. Not needed since: empty.
+SYNC_BATTLE_EXIT = []
 
 # step: (slots, after, in the quick run)
 STEPS = {
