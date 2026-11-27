@@ -220,8 +220,10 @@ def main():
     from paths import WORK
     work = a.arg or WORK
     rc = 0
+    # (27 Nov 2026) the check without --scenario covers PDbank too (scenes.py's PD units read it; builds still check only
+    # the folders they read, through require())
     for kind in ([a.kind] if a.kind else sorted(KINDS)):
-        bad = stale_lines(work, kind, a.scenario)
+        bad = [m for sc in ([a.scenario] if a.scenario else ['S1', 'S2', 'PD']) for m in stale_lines(work, kind, sc)]             if kind == 'port' else stale_lines(work, kind, a.scenario)
         for m in bad: print('STALE', kind, m); rc = 3
         if not bad: print('ok', kind)
     sys.exit(rc)
