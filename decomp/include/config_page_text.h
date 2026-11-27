@@ -7,7 +7,7 @@
 
 #define CFGT_TITLES "Options:\0" "More Options:\0" "Other Options:\0"
 #define CFGT_SPEED "Message Speed\0" "Adjust message speed.\0" "Slow\0" "Normal\0" "Fast\0" "Fastest\0"
-#define CFGT_TEXTPAUSE "Text Pause\0" "Adjust text pauses.\0" "Off\0" "Story\0" "On\0"
+#define CFGT_TEXTPAUSE "Text Pause\0" "Text box remains longer.\0" "Off\0" "Story\0" "On\0"
 #define CFGT_SHADOW "Message Shadow\0" "Text shadow on/off.\0" "Off\0" "On\0"
 #define CFGT_COLOUR "Window Colour\0" "Adjust window colour.\0"
 #define CFGT_BRIGHT "Window Brightness\0" "Adjust window brightness.\0"
