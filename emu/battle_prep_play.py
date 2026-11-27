@@ -54,7 +54,8 @@ import os, re, sys, json, struct, argparse, hashlib, tempfile
 os.environ.setdefault('SF3_WORK', 'P:/Projects/Modding - SF3 Project/Work')
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-for d_ in (HERE, os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'decomp'), os.path.join(ROOT, 'tools', 'data')):
+for d_ in (HERE, os.path.join(ROOT, 'tools'), os.path.join(ROOT, 'tools', 'decomp'), os.path.join(ROOT, 'tools', 'data'),
+           os.path.join(ROOT, 'tools', 'text')):
     if d_ not in sys.path: sys.path.insert(0, d_)
 
 
@@ -214,6 +215,53 @@ class Model:
         self.prompt = None                                  # None: the grid; else the prompt's choice (0 yes, 1 no)
         self.left = False
         self.events = []
+        # step 3: the item cursor (the menu button on the grid; A or C confirm, B away, Start the prompt)
+        self.items, self.icol, self.irow = False, 1, 0
+        self.rules = Items(h)
+        self.recnow = dict(self.rec)                        # the records as the swaps leave them
+        self.swapped, self.pv_seen, self.after_swap = set(), {}, {}
+
+    def islot(self):
+        return 2 + 2 * self.irow + self.icol - 1 if self.icol else self.irow
+
+    def cur(self):
+        return self.ids[self.member()]
+
+    def where(self):
+        s = self.islot()
+        return f'{self.cur()}\'s {("weapon", "accessory")[s] if s < 2 else f"bag slot {s - 2}"}'
+
+    def preview_expected(self):
+        s = self.islot() - 2
+        return self.items and s >= 0 and self.rules.wearable(self.recnow[self.cur()], self.cur(), s)[0] >= 0
+
+    def item_token(self, t):
+        if t in 'LRUD':
+            col = self.icol + (t == 'R') - (t == 'L')
+            row = self.irow + (t == 'D') - (t == 'U')
+            if 0 <= col <= 2 and 0 <= row <= 1: self.icol, self.irow = col, row
+            return f'item cursor on {self.where()}'
+        if t == 'S':
+            self.items, self.prompt = False, 0
+            return 'Start: the item cursor away, the prompt' + (' with the room line' if self.room() else '')
+        if t == 'B':
+            self.items = False
+            return 'cancel: the item cursor away'
+        if t in 'AC':
+            cid, s = self.cur(), self.islot() - 2
+            if s < 0: return f'{t} on {self.where()}: refused (a worn slot)'
+            hd, why = self.rules.wearable(self.recnow[cid], cid, s)
+            if hd < 0: return f'{t} on {self.where()}: refused ({why})'
+            old = self.recnow[cid]
+            self.recnow[cid] = Items.swap(old, s, hd)
+            self.swapped.add(cid)
+            pv = self.pv_seen.get(cid)
+            self.after_swap[cid] = (pv[0], pv[1]) if pv and pv[2] == self.islot() else None
+            v = struct.unpack_from('>h', old, 0x30 + 2 * s)[0]
+            w = struct.unpack_from('>h', old, 0x2C + 2 * hd)[0]
+            return (f'{t} on {self.where()}: {v & 0x1FF:#x} put on in place of {w & 0x1FF:#x}'
+                    + (' (cursed: the curse sound)' if item_row(self.h, v)[3] & 1 else ''))
+        return f'{t}: nothing'
 
     def eff(self, i):
         r = self.rec[i]; lv, cls = r[0x13], r[0x78]
@@ -281,6 +329,10 @@ class Model:
                 self.prompt = None; return 'prompt: No, back to the grid'
             if t == 'B': self.prompt = None; return 'prompt: cancel (No), back to the grid'
             return 'prompt: nothing'
+        if self.items: return self.item_token(t)
+        if t == 'A':
+            self.items, self.icol, self.irow = True, 1, 0
+            return f'A: the item cursor out on {self.where()}'
         if t in 'LRUD':
             before = (self.page, self.row, self.col); self.move(t)
             return f'cursor {before} -> {(self.page, self.row, self.col)}'
@@ -395,6 +447,403 @@ def windows_open(h):
     return sum(1 for k in range(12) if h.r32(WINDOWS + 56 * k + 4))
 
 
+# ---- step 3: the member window and the item cursor (the user's design of 26 Nov, BP15, BP17; the mockup's places) -------
+MW_GEOM = (160, 157, 293, 69)                      # the member window: centre, inside (BP15: 69 lines)
+Q_CENTRE = (160, 168)                              # the prompt's window
+ROW_Y = (15, 29, 43, 57)
+L_VALUE, R_VALUE = 62, 130
+STAT_AT = ((0x85, R_VALUE, 15), (0x86, R_VALUE, 29), (0x87, R_VALUE, 43), (0x88, L_VALUE, 43), (0x89, R_VALUE, 57))
+STAT_NAMES = ('ATK', 'DEF', 'AGL', 'MOV', 'LCK')
+ICON_AT = ((150, 37), (174, 37), (150, 61), (174, 61), (208, 37), (208, 61), (248, 37), (274, 37), (248, 61), (274, 61))
+COL_UP, COL_DOWN, RGB_UP, RGB_DOWN = 19, 20, 0x43F0, 0x47FF   # BP17's light green / light yellow (X003 rows 19, 20)
+ITEM_CG_AT = 0x002E0000                            # where the screen reads ITEM_CG.DAT (X014's backdrop scratch)
+LUT_TABLE, LUT_BASE = 0x0603C300, 0x0603C640
+REC_SIZE = 0xB0
+# the bytes X002's recompute (export 36) writes: a swap changes them besides the item words (x002_recompute)
+RECOMPUTED = set(range(0x85, 0x95)) | {0x2A, 0x2B, 0xA6, 0xAA, 0xAB, 0xAE, 0x7F} | set(range(0x62, 0x72))
+
+
+def x5_bank(h):
+    """the loaded text bank (work RAM-L 0x00200000) parsed"""
+    import x5lib
+    raml = h.read(0x00200000, 0x10000)
+    w = struct.unpack_from('>12I', raml, 0)
+    bo, n, prev = w[9] - 0x200000, 0, 0
+    while True:
+        v = struct.unpack_from('>I', raml, bo + 4 * n)[0]
+        if not (0x200000 <= v < 0x200000 + bo) or v < prev: break
+        prev = v; n += 1
+    return x5lib.X5(raml[:bo + 4 * n])
+
+
+def _pack(v):
+    a, b = v & 0x00FF00FF, (v >> 4) & 0x00FF00FF
+    return ((a | a >> 8) | (b | b >> 8)) & 0xFFFF
+
+
+def glyph(font, code, shadow):
+    """x003_glyph's 16 x 16 texture of 4-bit pixels for code (32-255; style 0, the shadow option GS +0xF8), its rows cut
+    after their end code (the words after it are left from the glyph before)"""
+    rows = [0] + list(struct.unpack_from('>12H', font, (code - 32) * 26 + 2))
+    B = 32
+    buf = bytearray(B + 272 + 32)
+    fill, out = (3, 4) if shadow else (1, 2)
+    off = 17 if shadow else 0
+    for r in range(13):
+        v, p = (rows[r] << 16) & 0xFFFFFFFF, B + off + r * 16
+        while v:
+            if v & 0x80000000: buf[p] = fill
+            v, p = (v << 1) & 0xFFFFFFFF, p + 1
+    p = B
+    for n in range(0xE0, 0, -1):
+        if n & 15 and buf[p] == fill:
+            if buf[p - 17] == fill:
+                if not buf[p - 16] and buf[p - 1] != fill: buf[p - 16] = out
+                if not buf[p - 1] and buf[p - 16] != fill: buf[p - 1] = out
+            if buf[p + 15] == fill:
+                if not buf[p - 1] and buf[p + 16] != fill: buf[p - 1] = out
+                if not buf[p + 16] and buf[p - 1] != fill: buf[p + 16] = out
+        p += 1
+    if shadow:
+        for i in range(0xF0):
+            v = buf[B + i + 17]
+            if v: buf[B + i] = (v - 2) & 0xFF
+    res = []
+    for r in range(16):
+        vs = [int.from_bytes(buf[B + r * 16 + 4 * k:B + r * 16 + 4 * k + 4], 'big') for k in range(4)]
+        w, last = [None] * 4, 0
+        for k in range(3):
+            w[k] = _pack(vs[k]) if vs[k] else 0
+            if vs[k]: last = k + 1
+        if vs[3]: w[3] = _pack(vs[3])
+        else: w[last] = 0xFFFF
+        res.append(_cut(w))
+    return tuple(res)
+
+
+def _cut(w):
+    w = list(w)
+    return tuple(w[:w.index(0xFFFF) + 1]) if 0xFFFF in w else tuple(w)
+
+
+def tex_rows(vram, addr):
+    """a character element's texture in VDP1 memory as glyph() gives it"""
+    ws = struct.unpack_from('>64H', vram, addr)
+    return tuple(_cut(ws[4 * r:4 * r + 4]) for r in range(16))
+
+
+class Text:
+    """X003's characters as the game draws them: the bank's font, the codes by texture"""
+    def __init__(self, h):
+        self.bank = x5_bank(h)
+        self.font = self.bank.font_base
+        self.shadow = h.read(h.r32(GSP) + 0xF8, 1)[0] != 0
+        self.by_tex = {}
+        for c in range(33, 256):
+            self.by_tex.setdefault(glyph(self.font, c, self.shadow), c)
+
+    def width(self, c):
+        return struct.unpack_from('>H', self.font, (c - 32) * 26)[0]
+
+    def codes(self, msg, colour, name=b''):
+        """a message's characters with their colours (code 8: the colour stored less one; 7: the style reset; 0x12 the
+        unit's name)"""
+        import x5lib
+        out, it = [], iter(self.bank.strings[msg])
+        for c in it:
+            if c == 0: break
+            if c == 8: colour = next(it) - 1
+            elif c == 7: colour = 7
+            elif c == 0x12: out += [(b, colour) for b in name]
+            elif c >= 0x20: out.append((c, colour))
+            else:
+                for _ in range(x5lib.CTRL_PARAMS.get(c, 0)): next(it)
+        return out
+
+    def place(self, chars, x, y):
+        """[(x, y, code, colour)] of the elements x003_char makes for chars from (x, y) (spaces none; 0xDE / 0xDF over the
+        character before, 2 higher)"""
+        out = []
+        for c, col in chars:
+            w = self.width(c)
+            if c == 32: x += w; continue
+            if c in (0xDE, 0xDF): out.append((x + 1 - w, y - 2, c, col)); x += 1
+            else: out.append((x, y, c, col)); x += w
+        return out
+
+    def right(self, s, x, y, colour):
+        cs = [(ord(ch), colour) for ch in s]
+        return self.place(cs, x - sum(self.width(c) for c, _ in cs), y)
+
+
+def find_window(h, cx, cy, w=None, hh=None):
+    for k in range(12):
+        p = WINDOWS + 56 * k
+        if h.r32(p + 4) and h.r16(p + 12) == cx and h.r16(p + 14) == cy and (w is None or (h.r16(p + 8) == w and h.r16(p + 10) == hh)):
+            return p
+    return None
+
+
+def elems(h, win):
+    out, e, n = [], h.r32(win), 0
+    while e and n < 300:
+        b = h.read(e, 48)
+        out.append(dict(addr=e, type=struct.unpack_from('>h', b, 4)[0], x=struct.unpack_from('>h', b, 8)[0],
+                        y=struct.unpack_from('>h', b, 10)[0], colr=struct.unpack_from('>H', b, 22)[0],
+                        tex=struct.unpack_from('>H', b, 24)[0], size=struct.unpack_from('>H', b, 26)[0]))
+        e = struct.unpack_from('>I', b, 0)[0]; n += 1
+    return out
+
+
+def mw_chars(h, txt, secs):
+    """the member window's characters: {(x, y): (code or None, colour)} at the places x003_char was given"""
+    win = find_window(h, *MW_GEOM)
+    if not win: return None
+    vram = beetle_vram1(secs)
+    lut = h.r16(LUT_BASE)
+    out = {}
+    for e in elems(h, win):
+        if e['type'] != 1: continue
+        out[(e['x'] - 6, e['y'] - 8)] = (txt.by_tex.get(tex_rows(vram, e['tex'] * 8)), (e['colr'] - lut) // 4)
+    return out
+
+
+def beetle_vram1(secs):
+    import beetle
+    return beetle.be16_words(secs['VDP1']['VRAM'])
+
+
+def mw_expect(txt, rec, stats=None):
+    """the member window's characters for a record (x026_info_draw's texts in the mockup's places): {(x, y): (code,
+    colour)}; stats: {k: (value, colour)} in place of the record's (BP17)"""
+    lv, out = rec[0x13], []
+    name = rec[:16].split(b'\0')[0]
+    out += txt.place(txt.codes(0x137, 6, name), 4, 0)
+    out += txt.place(txt.codes(0x19F + rec[0x78], 4), 92, 0)
+    out += txt.place([(ord(c), 6) for c in 'Lv'], 196, 0) + txt.right(str(lv), 232, 0, 6)
+    out += txt.place([(ord(c), 14) for c in 'HP'], 8, 15) + txt.place([(ord(c), 14) for c in 'MP'], 8, 29)
+    for msg, x, y in ((0xA0, 8, 43), (0xA1, 8, 57), (0x81, 70, 15), (0x82, 70, 29), (0x9F, 70, 43), (0xA2, 70, 57)):
+        out += txt.place(txt.codes(msg, 14), x, y)
+    out += txt.right(str(struct.unpack_from('>h', rec, 0x82)[0]), L_VALUE, 15, 7)
+    out += txt.right(str(rec[0x84]), L_VALUE, 29, 7) + txt.right(str(rec[0x95]), L_VALUE, 57, 7)
+    for k, (o, x, y) in enumerate(STAT_AT):
+        v, c = (stats or {}).get(k, (rec[o], 7))
+        out += txt.right(str(v), x, y, c)
+    out += txt.place(txt.codes(0x4F, 7), 136, 12) + txt.place(txt.codes(0x58, 7), 186, 12)
+    out += txt.place([(ord(c), 7) for c in 'ITEM'], 238, 12)
+    return {(x, y): (c, col) for x, y, c, col in out}
+
+
+def icon_expect(h, icg, rec):
+    """the 10 icons' expected 24 x 24 textures (None: an empty slot): the spells (record +0x24), the worn items, the bag;
+    item icons through data word 5's table, spells through word 4's (+0x12A48), the broken mark (word 3's second 8 x 8)
+    at row 16, column 16 on bit 14 (x026_broken_mark)"""
+    import lzss
+    t5, t4, t3 = h.r32(0x0606803C), h.r32(0x06068030), h.r32(0x06068024)
+    dots = struct.pack('>%dH' % 64, *lzss.decode(h.read(t3, 0x400))[0][:64])
+    out = []
+    for k in range(10):
+        if k < 4:
+            v = rec[0x24 + 2 * k]
+            src = 0x12A48 + h.r32(t4 + 4 * v) if v else None
+        else:
+            v = struct.unpack_from('>h', rec, 0x2C + 2 * (k - 4) if k < 6 else 0x30 + 2 * (k - 6))[0]
+            src = h.r32(t5 + 4 * (v & 0x1FF)) if v & 0x1FF else None
+        if src is None: out.append(None); continue
+        w = lzss.decode(icg, src)[0]
+        px = bytearray(struct.pack('>%dH' % len(w), *w)[:576])
+        if k >= 4 and v & 0x4000:
+            for j in range(64): px[0x190 + (j >> 3) * 24 + (j & 7)] = dots[64 + j]
+        out.append(bytes(px))
+    return out
+
+
+def mw_check(R, h, txt, secs, rec, label, stats=None, icg=None, skip_stats=False):
+    """the member window against a record: every character (code, place, colour) and nothing else; the 10 icons.
+    skip_stats: the five equipment stats left to BEAT (the item cursor out)"""
+    got = mw_chars(h, txt, secs)
+    if got is None:
+        R.check(False, f'{label}: the member window is not open'); return
+    want = mw_expect(txt, rec, stats)
+    if skip_stats:
+        near = lambda p: any(p[1] == y and x - 30 <= p[0] < x for _, x, y in STAT_AT)
+        want = {p: v for p, v in want.items() if not near(p)}
+        got = {p: v for p, v in got.items() if not near(p)}
+    miss = [(p, w) for p, w in want.items() if got.get(p) != w]
+    extra = [p for p in got if p not in want]
+    name = rec[:16].split(b'\0')[0]
+    R.check(not miss and not extra, f'{label}: the member window\'s text for {name!r} (class {rec[0x78]}, Lv {rec[0x13]}): '
+            f'{len(want)} characters, each its code, place and colour (X003\'s elements, their glyph textures in VDP1 memory)'
+            + (f'; wrong or missing {[(p, w, got.get(p)) for p, w in miss[:6]]}' if miss else '')
+            + (f'; extra {[(p, got[p]) for p in extra[:6]]}' if extra else ''))
+    if icg is None: return
+    win = find_window(h, *MW_GEOM)
+    vram = beetle_vram1(secs)
+    icons = [e for e in elems(h, win) if e['type'] == 2]
+    exp = icon_expect(h, icg, rec)
+    bad, n = [], 0
+    for k, (x, y) in enumerate(ICON_AT):
+        e = next((e for e in icons if (e['x'], e['y']) == (x, y)), None)
+        if not e: bad.append(f'{k}: no element at {(x, y)}'); continue
+        if exp[k] is None:
+            if e['size'] != 0x108: bad.append(f'{k}: an empty slot drawn {e["size"]:#x}')
+            continue
+        n += 1
+        if e['size'] != 0x318 or vram[e['tex'] * 8:e['tex'] * 8 + 576] != exp[k]:
+            bad.append(f'{k}: texture at {e["tex"] * 8:05X} (size {e["size"]:#x}) is not its ITEM_CG picture')
+    R.check(not bad, f'{label}: the 10 icon places (4 spells, 2 worn, 4 bag): {n} icons, each its ITEM_CG.DAT picture '
+            f'(data words 4 / 5, the broken mark on bit 14), the rest empty' + (f'; {bad[:5]}' if bad else ''))
+
+
+def item_row(h, k):
+    k &= 0x1FF
+    a = 0x0602D38C - 18 * 24 + (k - 300) * 24 if 300 <= k < 318 else 0x0602D54C + 24 * k
+    return h.read(a, 24)
+
+
+class Items:
+    """the item cursor's rules as the game's equip code has them (x002_can_equip, x002_equip_slot, x002_equip,
+    x008_equip_ask): a bag item may be put on when it is worn in a hand, the member may wear it, and the piece worn there
+    is neither cursed (row +3 bit 0) nor stuck (bit 3); the swap: the worn one into its bag slot (none: the bag closed up)"""
+    def __init__(self, h):
+        self.h = h
+        self.listed, p = [], 0x0602D544
+        while h.read(p, 1)[0] != 0xFF: self.listed.append(h.read(p, 1)[0]); p += 1
+
+    def can(self, rec, cid, k):
+        e = item_row(self.h, k)
+        t, f = e[2], e[4]
+        if t <= 9: return -1
+        if t != 0x81 and t not in rec[0x5A:0x62]: return -2
+        if f & 4 and cid not in self.listed: return -3
+        if f & 8 and rec[0x0F] != 1: return -4
+        if f & 16 and rec[0x0F] != 2: return -4
+        if f & 1 and rec[0x78] <= 31: return -5
+        if f & 2 and rec[0x78] <= 71: return -6
+        return 0
+
+    def hand(self, k):
+        q = item_row(self.h, k)[2] // 10
+        return -1 if not q else int(q > 9)
+
+    def wearable(self, rec, cid, s):
+        """bag slot s: (its hand, '') or (-1, why not)"""
+        v = struct.unpack_from('>h', rec, 0x30 + 2 * s)[0]
+        if not v & 0x1FF: return -1, 'an empty slot'
+        hd = self.hand(v)
+        if hd < 0: return -1, f'item {v & 0x1FF:#x} is not equipment'
+        c = self.can(rec, cid, v)
+        if c: return -1, f'item {v & 0x1FF:#x}: can-equip {c}'
+        w = struct.unpack_from('>h', rec, 0x2C + 2 * hd)[0]
+        if w and item_row(self.h, w)[3] & 9:
+            return -1, f'the worn {w & 0x1FF:#x} is {"cursed" if item_row(self.h, w)[3] & 1 else "stuck"}'
+        return hd, ''
+
+    @staticmethod
+    def swap(rec, s, hd):
+        r = bytearray(rec)
+        v = r[0x30 + 2 * s:0x32 + 2 * s]
+        w = r[0x2C + 2 * hd:0x2E + 2 * hd]
+        r[0x2C + 2 * hd:0x2E + 2 * hd] = v
+        if any(w):
+            r[0x30 + 2 * s:0x32 + 2 * s] = w
+        else:
+            bag = [r[0x30 + 2 * i:0x32 + 2 * i] for i in range(4) if i != s and any(r[0x30 + 2 * i:0x32 + 2 * i])]
+            bag += [b'\0\0'] * (4 - len(bag))
+            r[0x30:0x38] = b''.join(bag)
+        return bytes(r)
+
+
+def rec_check(R, h, model, label):
+    """every force member's record against the model: unchanged byte for byte (the previews leave nothing), but a swapped
+    member's item words as the swaps put them and its recomputed bytes free; after a swap the five stats as BP17 showed
+    them with the item on (the changed ones its new values, the rest as before)"""
+    bad, notes = [], []
+    for cid in model.ids:
+        mem, want = h.read(CHARS + REC_SIZE * cid, REC_SIZE), model.recnow[cid]
+        if cid in model.swapped:
+            d = [i for i in range(REC_SIZE) if mem[i] != want[i] and i not in RECOMPUTED]
+            pv = model.after_swap.get(cid)
+            if pv:
+                new, before = pv
+                st = [mem[o] for o, _, _ in STAT_AT]
+                exp = [new.get(k, before[k]) for k in range(5)]
+                if st != exp: bad.append(f'{cid}: stats {dict(zip(STAT_NAMES, st))}, BP17 showed {dict(zip(STAT_NAMES, exp))}')
+                else: notes.append(f'{cid}: stats {dict(zip(STAT_NAMES, st))} = BP17\'s')
+        else:
+            d = [i for i in range(REC_SIZE) if mem[i] != want[i]]
+        if d: bad.append(f'{cid}: bytes {[hex(i) for i in d[:8]]} differ')
+    R.check(not bad, f'{label}: the force\'s {len(model.ids)} records as the model has them (swapped: {sorted(model.swapped)}; '
+            f'the rest byte for byte as the screen opened)' + (f'; {"; ".join(notes)}' if notes else '')
+            + (f'; {bad[:5]}' if bad else ''))
+
+
+def disc_file(cue, name):
+    """a file of the image (the root's)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+    from iso import Iso
+    from build_disc import parse_cue
+    iso = Iso(parse_cue(cue)[0]['file'])
+    f = next((f for f in iso.walk() if f['name'] == name), None)
+    return iso.read(f['lba'], f['size']) if f else None
+
+
+def beat_check(R, h, txt, model, cid, label):
+    """BP17 over two beats (66 frames, a state every 3): with a bag item that may be put on under the cursor, the stats it
+    changes alternate together between the value now (white, colour 7) and the value with it on (colour 19 higher, 20
+    lower), the others stay white; without one nothing alternates. The values with it on are kept for the swap's check"""
+    rec = h.read(CHARS + REC_SIZE * cid, REC_SIZE)
+    now = [rec[o] for o, _, _ in STAT_AT]
+    seen, phases, frames, shots = [], [], 0, set()
+    for i in range(23):
+        h.run(3); frames += 3
+        st = stats_shown(h, txt, state_sections(h.state_bytes()))
+        seen.append(st)
+        ph = tuple(k for k in range(5) if st[k] != (now[k], 7))
+        phases.append(ph)
+        if bool(ph) not in shots and model.preview_expected():
+            shots.add(bool(ph)); R.shot(f'bp17_{cid}_{"new" if ph else "now"}')
+    changed = sorted({k for ph in phases for k in ph})
+    new = {}
+    bad = []
+    for st in seen:
+        for k in range(5):
+            v, c = st[k]
+            if (v, c) == (now[k], 7): continue
+            if c not in (COL_UP, COL_DOWN) or (c == COL_UP) != (v is not None and v > now[k]):
+                bad.append(f'{STAT_NAMES[k]} {v} in colour {c} (now {now[k]})')
+            if new.setdefault(k, v) != v: bad.append(f'{STAT_NAMES[k]} shows {v} and {new[k]}')
+    flips = [i for i in range(1, len(phases)) if bool(phases[i]) != bool(phases[i - 1])]
+    together = all(ph in ((), tuple(changed)) for ph in phases)
+    model.pv_seen[cid] = (new, now, model.islot())
+    if model.preview_expected() and not changed and not bad:
+        R.check(True, f'{label}: BP17 on {model.where()}: an item that may be put on, changing none of the five stats shown '
+                f'(nothing alternates; the swap\'s record check holds the stats to it)')
+    elif model.preview_expected():
+        ok = changed and not bad and together and len(flips) >= 2 and any(phases) and not all(phases)
+        gaps = [3 * (b - a) for a, b in zip(flips, flips[1:])]
+        R.check(ok, f'{label}: BP17 on {model.where()}: {", ".join(f"{STAT_NAMES[k]} {now[k]} / {new.get(k)}" for k in changed) or "nothing"} '
+                f'alternating together (new values in {sorted({c for st in seen for v, c in st if c != 7})}), '
+                f'{len(flips)} changes in {frames} frames, {gaps} frames apart' + (f'; {bad[:4]}' if bad else '')
+                + ('' if together else '; not together'))
+    else:
+        R.check(not changed and not bad, f'{label}: BP17 on {model.where()}: nothing alternates (no item there to put on)'
+                + (f'; changed {changed} {bad[:3]}' if changed or bad else ''))
+    return frames
+
+
+def stats_shown(h, txt, secs):
+    """the five equipment stats as the member window shows them: [(value or None, colour)]"""
+    got = mw_chars(h, txt, secs) or {}
+    out = []
+    for o, x, y in STAT_AT:
+        cs = sorted((p, v) for p, v in got.items() if p[1] == y and x - 30 <= p[0] < x)
+        s = ''.join(chr(c) if c and 48 <= c <= 57 else '?' for (_, (c, _)) in cs)
+        cols = {col for (_, (_, col)) in cs}
+        out.append((int(s) if s.isdigit() else None, cols.pop() if len(cols) == 1 else None))
+    return out
+
+
 def run(a):
     import reserves_play as RP
     from libretro_host import PAD
@@ -455,6 +904,8 @@ def run(a):
             marks['set_in'] = f; R.say(f'frame {f}: X015 read (0x{X015:08X}): the battle set in, the battle starts')
         if 'code' not in marks and h.read(TABLE, 4) == MAGIC:
             marks['code'] = f; R.say(f'frame {f}: the overlay read (its table at {TABLE:08X})')
+            pre['lut'] = h.read(LUT_TABLE + COL_UP * 32, 64)
+            pre['cram19'] = vdp2(state_sections(h.state_bytes()))[1][2 * COL_UP:2 * COL_UP + 4]
         regs = h.read(VREGS, 0x120)
         bgon = struct.unpack_from('>H', regs, 0x20)[0]
         if 'code' in marks and 'shown' not in marks and bgon & ~0x0202 in (0x0101, 0):
@@ -474,6 +925,22 @@ def run(a):
                   f'limit {model.limit} (the table\'s usable force slots); the opening choice {model.order}; locked '
                   f'{sorted(model.locked)}; without HP {[i for i in model.ids if model.hp[i] <= 0]}')
             grid_check(R, h, model, secs, 'the opening grid')
+            # step 3: ITEM_CG.DAT as read, BP17's colours, the member window for the first member
+            txt = Text(h)
+            dicg = disc_file(a.image, 'ITEM_CG.DAT')
+            icg = h.read(ITEM_CG_AT, len(dicg)) if dicg else None
+            R.check(dicg is not None and icg == dicg, f'ITEM_CG.DAT read to {ITEM_CG_AT:08X} (work RAM-L, X014\'s backdrop '
+                    f'scratch): {len(dicg or b"")} bytes, the image\'s file')
+            _, cram, _ = vdp2(secs)
+            v1 = beetle_vram1(secs)
+            lutv = h.r16(LUT_BASE)
+            rows_ok = all(h.read(LUT_TABLE + c * 32, 10) == struct.pack('>5H', 0, 0x2000 | c, 0x2400 | c, 0x2008, 0x2408)
+                          and v1[(lutv + c * 4) * 8:(lutv + c * 4) * 8 + 10] == h.read(LUT_TABLE + c * 32, 10)
+                          for c in (COL_UP, COL_DOWN))
+            R.check(rows_ok and cram[2 * COL_UP:2 * COL_UP + 4] == struct.pack('>2H', RGB_UP, RGB_DOWN),
+                    f'BP17\'s colours: X003\'s LUT rows 19 and 20 (RAM and VDP1) as its own rows, CRAM 19 {RGB_UP:#06x} '
+                    f'(light green), 20 {RGB_DOWN:#06x} (light yellow)')
+            mw_check(R, h, txt, secs, model.recnow[model.ids[0]], 'the opening member window', icg=icg)
             tokens = (a.script.split() if a.script else model.auto() if a.auto else ['S', 'W2', 'C'])
             R.say(f'  the script: {" ".join(tokens)}')
             ev = 'the opening'
@@ -482,11 +949,38 @@ def run(a):
                     h.run(4); f += 4
                     grid_check(R, h, model, state_sections(h.state_bytes()), f'after "{ev}"')
                     continue
+                if tk == 'MW':
+                    h.run(4); f += 4
+                    cid = model.cur()
+                    mw_check(R, h, txt, state_sections(h.state_bytes()), h.read(CHARS + REC_SIZE * cid, REC_SIZE),
+                             f'after "{ev}"', stats=None, icg=icg, skip_stats=model.items)
+                    continue
+                if tk == 'BEAT':
+                    f += beat_check(R, h, txt, model, model.cur(), f'after "{ev}"')
+                    continue
+                if tk == 'REC':
+                    h.run(4); f += 4
+                    rec_check(R, h, model, f'after "{ev}"')
+                    continue
+                if tk == 'SHOT':
+                    h.run(4); f += 4
+                    shots = getattr(R, '_bp_shots', 0) + 1; R._bp_shots = shots
+                    R.shot(f'shot{shots}')
+                    open(os.path.join(a.out, f'shot{shots}.state'), 'wb').write(h.state_bytes())
+                    continue
+                if re.fullmatch(r'F\d+', tk):
+                    h.run(int(tk[1:])); f += int(tk[1:])
+                    continue
                 if tk in ('W1', 'W2'):
                     h.run(16); f += 16
                     n = windows_open(h)
-                    R.check(n == int(tk[1]), f'X003\'s open windows {n} ({"the prompt over the grid" if tk == "W2" else "the grid alone"})')
-                    if tk == 'W2': R.shot('prompt')
+                    q, mw = find_window(h, *Q_CENTRE), find_window(h, *MW_GEOM)
+                    if tk == 'W2':
+                        R.check(n == 2 and q and not mw, f'X003\'s open windows {n}: the grid and the prompt, the member '
+                                f'window closed under it')
+                        R.shot('prompt')
+                    else:
+                        R.check(n == 2 and mw and not q, f'X003\'s open windows {n}: the grid and the member window')
                     continue
                 ev = model.token(tk)
                 R.say(f'  {tk}: {ev}')
@@ -517,6 +1011,9 @@ def run(a):
                 else:
                     R.check(nib == nib_up, 'left as it opened: the force nibbles unchanged')
                     R.check(pk[:2] == b'\0\0', 'left as it opened: no pick list (BPREP_PICKS magic 0)')
+                R.check(h.read(LUT_TABLE + COL_UP * 32, 64) == pre.get('lut') and cram_now[2 * COL_UP:2 * COL_UP + 4] == pre.get('cram19'),
+                        f'X003\'s LUT rows 19, 20 (RAM) and CRAM 19, 20 put back ({pre.get("cram19", b"").hex()})')
+                rec_check(R, h, model, 'as the screen left')
         on = [i for i in range(60) if h.read(CHARS + 0xB0 * i + 0x99, 1)[0]]
         if on and h.r16(gs + 0x18):
             deployed = f
@@ -543,6 +1040,8 @@ def run(a):
                    f'; cells {[(i, cells.get(i), want[i]) for i in want if cells.get(i) != want[i]]}'))
     R.shot('deployed')
     open(os.path.join(a.out, 'deploy.state'), 'wb').write(h.state_bytes())
+    # (step 3) the screen read ITEM_CG.DAT to 0x002E0000: X014's backdrop scratch, rewritten whole at the battle's start
+    open(os.path.join(a.out, 'deploy_raml.bin'), 'wb').write(h.read(ITEM_CG_AT, 0x20000))
     import lockstep
     h.write(SEED, SEED_HELD.to_bytes(4, 'big'))
     states, prev = [], None
@@ -615,6 +1114,12 @@ def compare(a):
     out.append(f'B {a.b}: battle {jb["battle"]:#x}, deployed {jb["deployed"]}, {len(jb["states"])} states; marks {mb}')
     if ja['deployed'] != jb['deployed'] or ja['battle'] != jb['battle']: out.append('FAIL the deployments differ'); bad += 1
     else: out.append('PASS the same battle and the same members deployed')
+    ra_, rb_ = (os.path.join(d, 'deploy_raml.bin') for d in (a.a, a.b))
+    if os.path.isfile(ra_) and os.path.isfile(rb_):
+        x, y = open(ra_, 'rb').read(), open(rb_, 'rb').read()
+        if x == y: out.append(f'PASS work RAM-L {ITEM_CG_AT:08X}-{ITEM_CG_AT + 0x1FFFF:08X} (X014\'s backdrop scratch, where the screen '
+                              f'reads ITEM_CG.DAT) is the same at the deployment: the backdrop rewrote it whole')
+        else: out.append(f'FAIL work RAM-L {ITEM_CG_AT:08X}+ differs at the deployment: {sum(p != q for p, q in zip(x, y))} bytes'); bad += 1
     la, lb = (open(os.path.join(d, 'deploy_logic.bin'), 'rb').read() for d in (a.a, a.b))
     raw = [where(i) for i in range(len(la)) if la[i] != lb[i]]
     la, lb = masked(la, MASK_IMAGE), masked(lb, MASK_IMAGE)
