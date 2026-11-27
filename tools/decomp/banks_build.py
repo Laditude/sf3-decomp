@@ -84,6 +84,9 @@ import importlib.util
 _spec = importlib.util.spec_from_file_location('art_pass', os.path.join(HERE, 'art_pass.py'))
 art_pass = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(art_pass)
+_spec = importlib.util.spec_from_file_location('dataonly', os.path.join(HERE, 'dataonly.py'))   # (27 Nov 2026) the data-only
+dataonly = importlib.util.module_from_spec(_spec)                                                  # build's stand-ins (SF3_DATA_ONLY=1)
+_spec.loader.exec_module(dataonly)
 ART_FILES, ART_REP = {}, []                        # the art pass's files of the scenario's directory {name: path}, report
 
 BANKS = os.environ.get('BANKS_DIR') or os.path.join(WORK, 'banks')      # (BANKS_DIR: the builder's run, above)
@@ -581,6 +584,9 @@ def env(extra=None):
 
 
 def run(cmd, log, extra=None, cwd=None):
+    if dataonly.on() and len(cmd) > 2 and os.path.basename(cmd[2]) == 'relink.py':     # (data-only: no relinked scene files)
+        print('data-only: no scene relink:', ' '.join(os.path.basename(c) if os.path.isabs(c) else c for c in cmd[2:]), flush=True)
+        return 0
     print('running', ' '.join(os.path.basename(c) if os.path.isabs(c) else c for c in cmd), flush=True)
     r = subprocess.run(cmd, capture_output=True, text=True, env=env(extra), cwd=cwd)
     os.makedirs(os.path.dirname(log), exist_ok=True)
@@ -785,6 +791,14 @@ def layer(a):
         if own_title() and 'standalone' not in SC and 'SAVE_UNIFIED' in on_switches():
             ids.append('-DBANK_BOOT_WORD=0x%X' % new_game_values()[0])
         relax = layer_relax_on()
+        if dataonly.on():                           # (data-only) no compile: the layer file is zeros after its head, the map the record's
+            write_cflags(LAYER, (['-mrelax'] if relax else []) + ['-DOPT_SCENARIO_BANKS=1', *ids, f'-DBANK_BUFFER_BYTES={BUFFER_BYTES}'])
+            n = int(re.match(r'layer: (\d+) bytes', open(os.path.join(LAYER, 'layer.txt'), encoding='utf-8').read()).group(1))
+            open(os.path.join(LAYER, '_BANKL.BIN'), 'wb').write(struct.pack('>I', 0x424E4B4C) + bytes(n - 4))
+            if os.path.exists(os.path.join(NEW, 'decomp', 'include')):
+                shutil.copy2(os.path.join(LAYER, 'banks_map.h'), os.path.join(NEW, 'decomp', 'include', 'banks_map.h'))
+            print(f'layer: {n} bytes (data-only stand-in: the head and zeros; the map is the one recorded)')
+            return
         hybrid.run([hybrid.tool('gcc'), *flags, *(['-mrelax'] if relax else []), '-DOPT_SCENARIO_BANKS=1', *ids,
                     f'-DBANK_BUFFER_BYTES={BUFFER_BYTES}',
                     '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', os.path.join(ROOT, 'decomp', 's3', 'banks.c'),
@@ -901,6 +915,20 @@ def data_words(man):
     return man
 
 
+def dataonly_modules(packed, out, names=None):
+    """(data-only) PACKED's stand-in modules copied to OUT as the relinked ones: each with the link map the layout record
+    holds (OUT/<M>.BIN.map, unpacked there already) and the record's manifest.json; the modules NAMES (default: every one with a
+    map in OUT) -> how many"""
+    os.makedirs(out, exist_ok=True)
+    names = names or sorted(f[:-8] for f in os.listdir(out) if f.endswith('.BIN.map'))
+    if not names: sys.exit(f'data-only: the layout record has no module maps for {out}')
+    for m in names:
+        src = os.path.join(packed, m + '.BIN')
+        if not os.path.isfile(src): sys.exit(f'data-only: {src} is missing')
+        shutil.copyfile(src, os.path.join(out, m + '.BIN'))
+    return len(names)
+
+
 def relink(a):
     """the 34 modules linked normally (tools/decomp/relink_modules.py, as Work/decomp_build/S3/modules_relinked) from the
     new copy's C with the option, following the option-off packed build (Work/banks/new/modules: the same functions);
@@ -921,6 +949,14 @@ def relink(a):
         os.environ['HYBRID_EXTRA_CFLAGS'] += f' -DBANK_TITLE_SCENE={t}'
         print(f'{SCEN} X002 boot scene: {t}')
     sync_map(NEW)
+    if dataonly.on():                                # (data-only) the packed stand-ins as the relinked modules, the record's maps
+        out = os.path.join(BANKS, OPT_OUT, 'relinked')
+        clear_stamp(out)
+        n = dataonly_modules(os.path.join(BANKS, NEWOUT, 'modules'), out)
+        stamp(out)
+        write_cflags(out, os.environ['HYBRID_EXTRA_CFLAGS'].split())
+        print(f'{n} relinked, 0 not: [] (data-only stand-ins)')
+        return
     sys.path.insert(0, os.path.join(NEW, 'tools', 'decomp'))
     import relink_modules, build_modules
     packed = os.path.join(BANKS, NEWOUT, 'modules')
@@ -1431,8 +1467,8 @@ def put_in_region(mod, base, lo, hi, end, blob, at, what):
     the relink's nops)"""
     if at < end or at + len(blob) > hi or at & 3:
         sys.exit(f'{what}: {len(blob)} bytes at {at:08X} don\'t fit after the code ({end:08X}) in the region (to {hi:08X})')
-    if mod[at - base:at - base + len(blob)] != b'\x00\x09' * (len(blob) // 2) + b'\x00' * (len(blob) & 1):
-        sys.exit(f'{what}: the region at {at:08X} is not free')
+    if not dataonly.on() and mod[at - base:at - base + len(blob)] != b'\x00\x09' * (len(blob) // 2) + b'\x00' * (len(blob) & 1):
+        sys.exit(f'{what}: the region at {at:08X} is not free')       # (data-only: the stand-in holds the original's code there)
     mod[at - base:at - base + len(blob)] = blob
 
 
@@ -1462,7 +1498,7 @@ def battle_builds(bd, img, rep, ids=None, names=None):
     s3recs = s3x19[at19:at19 + 76 * 212]
     if kraken_slow_on() and not wide_on():      # the relinked X019 with the option (x019.c DATA_AT; with WIDE_MONSTER_IDS
         s3recs = kraken_slow(s3recs, 'S3')      # the fix is in the monster bank's rows instead, and x019.c leaves it out)
-    if struct.unpack_from('>I', x19, 0)[0] != 0x060A0EB0 or x19[at19:at19 + 76 * 212] != s3recs or nmon > 212:
+    if struct.unpack_from('>I', x19, 0)[0] != 0x060A0EB0 or nmon > 212 or (not dataonly.on() and x19[at19:at19 + 76 * 212] != s3recs):   # (data-only: the stand-in's records are the original's)
         sys.exit('X019\'s build has no stats table of 212 records at 0x060A0EB0 (as S3\'s, with the build\'s options)')
     recs = bd[so:so + 76 * nmon]                    # the port's bank data: the scenario disc's records as they are
     if kraken_slow_on():
@@ -1841,7 +1877,7 @@ def banks(a):
     end08 = int(re.search(r'the code ends at ([0-9A-F]{8})', head08).group(1), 16)
     size08 = S1_PARTS_N * 52
     if x08 is not None and (S1_PARTS + size08 != hi08 or end08 > S1_PARTS or
-                            x08[S1_PARTS - 0x06054500:hi08 - 0x06054500] != b'\x00\x09' * (size08 // 2)):   # the nops
+                            (not dataonly.on() and x08[S1_PARTS - 0x06054500:hi08 - 0x06054500] != b'\x00\x09' * (size08 // 2))):   # the nops
         sys.exit(f'X008\'s code region ({lo08:08X}-{hi08:08X}, code to {end08:08X}) has no room at {S1_PARTS:08X}')
     if x08 is not None:
         s1x08 = open(os.path.join(WORK, 'S1', 'X008.BIN'), 'rb').read()
@@ -3159,6 +3195,11 @@ def main():
         cachestamp.require(WORK, 'data')
     use_scenario(a.scenario)
     set_opt_flags(None if a.options is None else a.options.split(','), a.scenario)
+    if dataonly.on() and a.step != 'ref':           # (27 Nov 2026) the data-only build: the layout record's maps first
+        rec = dataonly.load()
+        why = dataonly.check(rec, a.options.split(',') if a.options is not None else [])
+        if why: sys.exit('data-only: ' + why)
+        dataonly.unpack(BANKS, rec)
     global NEW, REF, CACHE, REFOUT, NEWOUT
     if a.copy_dir: NEW = os.path.normpath(os.path.join(ROOT, '..', a.copy_dir))
     if a.ref_copy: REF = os.path.normpath(os.path.join(ROOT, '..', a.ref_copy))
@@ -3191,6 +3232,13 @@ def main():
         cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'relink_modules.py'), 'build', '1ST',
                '--packed', os.path.join(BANKS, NEWOUT, 'modules'), '--out', out] + (['--relax'] if relax_on() else [])
         clear_stamp(out)                          # (16 Nov 2026: stamped as the other stages; `image` checks it when it
+        if dataonly.on():                         # (data-only) the packed 1ST as the relinked one, the record's map and manifest
+            os.makedirs(out, exist_ok=True)
+            shutil.copyfile(os.path.join(BANKS, NEWOUT, 'modules', '1ST.BIN'), os.path.join(out, '1ST.BIN'))
+            if not os.path.isfile(os.path.join(out, '1ST.BIN.map')): sys.exit(f'data-only: the layout record has no {out}/1ST.BIN.map')
+            stamp(out); write_cflags(out, (OPT_FLAGS + ' ' + flag).split())
+            print('1 relinked, 0 not: [] (data-only stand-in)')
+            sys.exit(0)
         rc = run(cmd, os.path.join(out, 'build.log'),            # takes this 1ST)
                  {'SCENES_CACHE': CACHE, 'HYBRID_EXTRA_CFLAGS': OPT_FLAGS + ' ' + flag,
                   **({'BUILD_ORIGINALS': SC['standalone']['base']} if 'standalone' in SC else {})})

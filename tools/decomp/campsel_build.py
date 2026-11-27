@@ -83,9 +83,27 @@ def art(sync_art, out):
     return {n: k for k, n in enumerate(order)}, data + bytes(-len(data) % 2048), rep
 
 
+def hybrid_free_record(out, name):
+    """(data-only) the layout record's text of OUT/NAME (dataonly.py: SF3_LAYOUT; OUT relative to BANKS_DIR)"""
+    import json, gzip
+    p = os.environ.get('SF3_LAYOUT')
+    rel = os.path.relpath(os.path.abspath(out), os.path.abspath(os.environ['BANKS_DIR'])).replace(os.sep, '/') + '/' + name
+    with (gzip.open if p.endswith('.gz') else open)(p, 'rt', encoding='utf-8') as f: rec = json.load(f)
+    if rel not in rec['files']: sys.exit(f'data-only: the layout record has no {rel}')
+    return rec['files'][rel]
+
+
 def build(open_, out, sync_art=campsel_art.SYNC_ART, with_art=True):
     os.makedirs(out, exist_ok=True)
     banner_of, art_data, art_rep = art(sync_art, out) if with_art else ({}, b'', ['no banners (--no-art)'])
+    if os.environ.get('SF3_DATA_ONLY') == '1':             # (dataonly.py) no compile: zeros for the code, the block at the recorded place
+        nm = hybrid_free_record(out, 'campsel.map')
+        syms = {p[2]: int(p[0], 16) for p in (ln.split() for ln in nm.splitlines()) if len(p) == 3}
+        data = bytearray(syms['_cs_file_end'] - BASE)
+        blk = block(open_, banner_of, len(art_data))
+        data[syms['_cs_block'] - BASE:syms['_cs_block'] - BASE + len(blk)] = blk
+        open(os.path.join(out, 'campsel.map'), 'w', encoding='utf-8', newline=chr(10)).write(nm)
+        return _finish(open_, out, bytes(data), syms, banner_of, art_data, art_rep)
     tmp = os.path.join(WORK, 'tmp')
     os.makedirs(tmp, exist_ok=True)
     work = tempfile.mkdtemp(prefix='campsel_', dir=tmp)
@@ -123,6 +141,10 @@ def build(open_, out, sync_art=campsel_art.SYNC_ART, with_art=True):
         data = open(binf, 'rb').read()
     finally:
         shutil.rmtree(work, ignore_errors=True)
+    return _finish(open_, out, data, syms, banner_of, art_data, art_rep)
+
+
+def _finish(open_, out, data, syms, banner_of, art_data, art_rep):
     if syms.get('_cs_entry') != BASE: sys.exit('the entry is not at the overlay\'s start')
     if len(data) != syms['_cs_file_end'] - BASE: sys.exit('the file is not the sections laid out')
     if syms['_cs_bss_end'] > END or syms['_cs_file_end'] > END: sys.exit('the Campaign select does not fit below X013')

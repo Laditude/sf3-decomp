@@ -132,6 +132,10 @@ def sound_driver(track1, switches, work):
     if e is None: sys.exit('the base image has no SOUND.ENV')
     src, out = os.path.join(work, 'SOUND.ENV.orig'), os.path.join(work, 'SOUND.ENV')
     open(src, 'wb').write(iso.read(e['lba'], e['size']))
+    if os.environ.get('SF3_DATA_ONLY') == '1':              # (dataonly.py) the 68K driver is code: the original's file stands for it
+        import shutil
+        shutil.copyfile(src, out)
+        return out
     tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'drv68k', 'build_driver.py')
     r = subprocess.run([sys.executable, '-I', tool, src, out, '--work', os.path.join(work, 'build'), '--opt', ','.join(switches)])
     if r.returncode or not os.path.isfile(out): sys.exit('building the sound driver failed')

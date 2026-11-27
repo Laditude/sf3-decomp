@@ -848,8 +848,8 @@ def _cached(job, kind, key, folder, build, say_cached):
     kept there. Returns the exit code (0 when reused)"""
     root = os.path.join(app_paths.DATA_DIR, 'banks_cache', kind)
     d = os.path.join(root, key)
-    if os.environ.get('SF3_BUILD_FRESH') == '1':        # (24 Nov 2026, timing and identity runs: build, neither read nor keep)
-        return build()
+    if os.environ.get('SF3_BUILD_FRESH') == '1' or os.environ.get('SF3_DATA_ONLY') == '1':   # (24 Nov 2026, timing and identity
+        return build()                                  # runs: build, neither read nor keep; a data-only build's stand-ins never are kept)
     if os.path.isfile(os.path.join(d, '.done')):
         if os.path.isdir(folder): shutil.rmtree(folder)
         shutil.copytree(d, folder, ignore=shutil.ignore_patterns('.done'))
@@ -1157,6 +1157,12 @@ def definitive_run(job, plan, ctx):
            'BANKS_TMP': tmp, 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp,
            'BANKS_CACHE': os.path.join(app_paths.DATA_DIR, 'banks_cache', 'analysis'),
            'SF3_BUILD_CACHE': build_cache_dir()}
+    data_only = ctx.get('data_only')
+    if data_only:        # (27 Nov 2026, SF3PC request 37) no compiler: the stand-ins of tools/decomp/dataonly.py, caches of this run's own
+        env.update(SF3_DATA_ONLY='1', SF3_LAYOUT=data_only['layout'], SF3_BUILD_CACHE='off',
+                   BANKS_CACHE=os.path.join(work, 'analysis_cache'))
+        os.environ['SF3_DATA_ONLY'] = '1'
+        job.say(wording.t('msg.build.data_only.on'))
     switches = list(plan.get('switches') or [])
     sync = SYNC_ITEM in (plan.get('on') or [])      # (25 Nov 2026) the Synchronology's phase 1: banks_build --sync, in every flags file
     tool = [sys.executable, '-I', app_paths.repo_path(*BANKS_TOOL)]
@@ -1249,6 +1255,9 @@ def definitive_run(job, plan, ctx):
     write_record(prefix, plan, ctx, needs_cart=bool(info_.get('cart')),
                  built={'campaign_select': True, 'synchronology': sync, 'scenarios': ['S3'] + list(ALL_SCENARIOS)},
                  build=build_facts(banks, copy, 'all'))
+    if data_only:
+        import dataonly_manifest
+        dataonly_manifest.write(prefix, data_only['layout'], job.say)
     job.result = {'image': prefix + '.cue', 'folder': out_dir, 'seconds': round(time.time() - t), 'needs_cart': bool(info_.get('cart'))}
     job.say(wording.t('msg.build.banks.done', minutes=round((time.time() - t) / 60), name=os.path.basename(prefix)), 'ok')
 
