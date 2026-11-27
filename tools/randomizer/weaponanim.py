@@ -139,7 +139,17 @@ def remap(b, mapping=None, distance=None):
     out = makepack.replace_chunk(b, 3, x8model.anim_write(A))
     out, note = x8view.fix_loadable(out)
     if note: notes.append(note)
-    return out, notes
+    return in_order(out), notes
+
+
+def in_order(b):
+    """the chunks laid out in their header order when a pairing left one out of it (makepack.replace_chunk lays them
+    in order; entries sharing a chunk get a copy each, as on the disc). Harold's charge, its chunk added at the end of
+    the file but paired to entry 4 ahead of the others, drew no tank and hung the combat (27 Nov); every disc model
+    has its chunks in order"""
+    offs = [c['off'] for c in x8view.chunks(b)]
+    if all(x <= y for x, y in zip(offs, offs[1:])): return b
+    return makepack.replace_chunk(b, 0, chunk(b, 0))
 
 
 # ---- a new motion --------------------------------------------------------------------------------------------------
@@ -198,7 +208,7 @@ def add_motion(b, aid, spec):
     defs.sort(key=lambda d: d[2])
     out = makepack.replace_chunk(out, 3, x8model.anim_write(dict(A, defs=defs, gaps={}, tail=None)))
     out, note = x8view.fix_loadable(out)
-    return out, f'{x8model.ANIM_NAMES.get(aid, hex(aid))} made: bone {spec["bone"]} along {spec["path"]}' + (f'; {note}' if note else '')
+    return in_order(out), f'{x8model.ANIM_NAMES.get(aid, hex(aid))} made: bone {spec["bone"]} along {spec["path"]}' + (f'; {note}' if note else '')
 
 
 # ---- a recipe ------------------------------------------------------------------------------------------------------
