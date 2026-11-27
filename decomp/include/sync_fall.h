@@ -26,12 +26,21 @@
 /* switch k done, in the Synchronology's mode */
 #define bank_done(k)        ((k) < BANK_TRANSITIONS && BANK_CAMP8(2) == BANK_MODE_CUT && BANK_DONE_BIT(k))
 #define BANK_RESUME16(b, i) (*(volatile u16 *)(BANKSYM_bank_campaign + __builtin_offsetof(BankCampaign, resume) + 4 * (b) + 2 * (i)))
+/* the group's bits in done byte i (constants: the SH-2 has no shift by a register, a variable shift is a libgcc call) */
+#define SYNC_FALL_LO(i)     (SYNC_FALL_FIRST > 8 * (i) ? SYNC_FALL_FIRST - 8 * (i) : 0)
+#define SYNC_FALL_HI(i)     (SYNC_FALL_LAST < 8 * (i) + 7 ? SYNC_FALL_LAST - 8 * (i) : 7)
+#define SYNC_FALL_MASK(i)   ((0xFF << SYNC_FALL_LO(i)) & (0xFF >> (7 - SYNC_FALL_HI(i))) & 0xFF)
+#define SYNC_FALL_CLR(n)    do { if ((SYNC_FALL_FIRST >> 3) + (n) <= (SYNC_FALL_LAST >> 3)) \
+                                 BANK_CAMP8(__builtin_offsetof(BankCampaign, done) + (SYNC_FALL_FIRST >> 3) + (n)) &= \
+                                     ~SYNC_FALL_MASK((SYNC_FALL_FIRST >> 3) + (n)); } while (0)
+_Static_assert((SYNC_FALL_LAST >> 3) - (SYNC_FALL_FIRST >> 3) <= 2, "the waterfall's group spans more than 3 done bytes");
 
 static inline __attribute__((always_inline)) void sync_fall_retry(u32 other)
 {
     u8 *g = (u8 *)MEM32(0x0602A054), f;
-    s32 k;
-    for (k = SYNC_FALL_FIRST; k <= SYNC_FALL_LAST; k++) BANK_DONE_CLR(k);
+    SYNC_FALL_CLR(0);
+    SYNC_FALL_CLR(1);
+    SYNC_FALL_CLR(2);
     BANK_CUT_MARK = SYNC_FALL_FIRST + 1;
     SPLIT_REC[0] = 0;
     SPLIT_TMP[0] = 0;
