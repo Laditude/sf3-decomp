@@ -194,7 +194,7 @@ def deploy(R, a, team, lead0, done):
         R.run(1, ('B',) if f % 40 in range(20, 24) else ())
     R.shot('hub_again')
     R.say(f'the hub after the defeat: scene {R.scene()} (screenshot hub_again)')
-    R.check(R.scene() and R.scene()[0] == 0x17, 'the hub is up after the defeat')
+    R.check(R.up(), f'the hub is up after the defeat: its member selection is open again (scene {R.scene()})')
     return done()
 
 
