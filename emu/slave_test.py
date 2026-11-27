@@ -3,8 +3,8 @@
 
     python -I emu/slave_test.py [--queues DIR,...] [--grid N] [--only ADDR,...] [--seed S] [--mut FILE]
 
-The C is 1st.c compiled as hybrid.py compiles it, the slave's functions linked at 0x060E8000 (free RAM in the states;
-emu/pcground_test.py's --blob) and the original's two tables (the handlers 0x06015854, the polygon modes 0x06016270)
+The C is 1st.c compiled as hybrid.py compiles it, the slave's functions linked at 0x02700000 (cartridge RAM no build
+uses; emu/pcground_test.py's --blob at another address) and the original's two tables (the handlers 0x06015854, the polygon modes 0x06016270)
 pointed at them in the C run's 1ST; every other byte is the original's in both runs. The slave's stack (0x06001E00, as
 the slave's start sets it) is the runs' stack: the order piece 0x06016A84 tests bit 18 of a register that holds a
 stack address in the original.
@@ -28,9 +28,11 @@ from sh2emu import StopEmu
 
 BASE = 0x06004000
 M32 = 0xFFFFFFFF
-RT_AT = P.RT_AT
+RT_AT = 0x02700000                 # the C: cartridge RAM no build uses (ENGINE_NOTES' cartridge map: 0x026F4800-0x0270FFFF;
+                                   # 0x060E8000, pcground_test's, is the far end of the record buffer, which a heavy frame fills)
+P.RT_AT = RT_AT
 SLAVE_SP = 0x06001E00
-TRAMP_AT = 0x060E7F00              # the trampolines (before the C; 0x060EB638 on is the vertex records')
+TRAMP_AT = 0x0270F000              # the trampolines
 HANDLERS = 0x06015854
 MODES = 0x06016270
 
@@ -39,7 +41,8 @@ def slave_c(src_dir=None):
     """(blob, fmap): the slave's ORIG functions of 1st_sgl7.c linked at RT_AT"""
     root = os.path.normpath(os.path.join(HERE, '..'))
     s3 = src_dir or os.path.join(root, 'decomp', 's3')
-    addrs = sorted(int(a, 16) for a in re.findall(r'^ORIG\((0x[0-9A-Fa-f]+)\)', open(os.path.join(s3, '1st_sgl7.c'), encoding='utf-8').read(), re.M))
+    # the file's own functions: definitions (the body's brace on the next line), not the prototypes of others
+    addrs = sorted(int(a, 16) for a in re.findall(r'^ORIG\((0x[0-9A-Fa-f]+)\)[^;\n]*\n\{', open(os.path.join(s3, '1st_sgl7.c'), encoding='utf-8').read(), re.M))
     os.environ['PCG_C_SRC'] = os.path.join(s3, '1st.c')
     blob, fmap = P.c_blob(addrs)
     missing = [a for a in addrs if a not in fmap]
@@ -119,7 +122,7 @@ class Rig:
     def __init__(self, state, src_dir=None):
         self.orig = open(os.path.join(WORK, 'S3', '1ST.BIN'), 'rb').read()
         self.blob, self.fmap = slave_c(src_dir)
-        assert RT_AT + len(self.blob) <= 0x060EB000, 'the C runs into the vertex records'
+        assert RT_AT + len(self.blob) <= TRAMP_AT, 'the C runs into the trampolines'
         self.hyb = patched(self.orig, self.fmap)
         tr, self.tsym = assemble(TRAMPS, TRAMP_AT)
         self.extra = [(RT_AT, self.blob), (TRAMP_AT, tr)]
