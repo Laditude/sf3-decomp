@@ -1469,11 +1469,11 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 
 ## 27 Nov 2026, fakefn: syncb5's eleven suspects traced; a warp-table rule for the scene finder (not applied)
 
-- The eleven words (O_SYNCB5_3) are values, not pointers into data taken for code: S1 object-list x positions
+- The eleven words (O142) are values, not pointers into data taken for code: S1 object-list x positions
   (X1BTL02, X1BTL103, X1OP101) and entry-point x/y (X1MAROIN, X1MARY), an actor_walk_to z (S3 X1DLMANT), compressed image
   bytes (PD X1ILLUST, three words) and SHC's long-jump literal in X1DREAM's TAIL blocks (S3, PD). Every "function" they
   point into is real code; no C changed (ENGINE_NOTES "Scene data that reads as an address inside the file").
-- The finder rule for O_SYNCB5_2, for the coordinated change (scenes.py is a root of Work/port's cache stamp):
+- The finder rule for O141, for the coordinated change (scenes.py is a root of Work/port's cache stamp):
   in `scenes.tables()`, beside `_talk_table`, a `_warp_table(m)`: the word at 0x0605E018 (header slot 2), when it points
   past the header inside the file, starts a table of words ended by the first word with (w & 0x1FF) == 0x1FF and
   !(w & 0x7E00) (at most 4 KB; no end found, no rule). Every finder start in [table, end) is a table (returned with
