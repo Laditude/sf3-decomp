@@ -1437,6 +1437,11 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
 - **x026_confirm with `optimize("no-bit-tests")`**: the lock test `id == 0 || id == 0x14 || id == 7 || id == 0x1F || ...`
   became a bit mask shifted by the id, which needs libgcc's `__lshrsi3_r0` (not linked; X003 and X005 do the same). The
   switch-off X026 is unchanged with it.
+- **RA2's leader lives only in the battle**: x012_battle_deploy (RESERVES_ALWAYS with BANK_PD_COMBAT) sets game state +0x100
+  to the highest id deployed, and x007_battle puts 0 back when the battle ends (not for a cut, 61, which resumes with its
+  leader). The picker first set it at its close, which the play run showed wrong: the hub, entered again after the battle
+  with +0x100 = 19, stopped on "CD READ ERROR" (its field places the leader's map object; the PD's disc has the hero's
+  sprite only), and a save at the hub between the picker and the battle would have kept such a leader.
 - **RA2 in the PD's battles: X007 export 1** (x007_unit_obj, the actor look-up X022 uses in a battle): the PD's battle scenes
   pick their intro's actor by game state +0x102 (1: unit 0), in machine code in six of the ten scene files, so the
   substitution is made once where every actor call ends, only with RESERVES_ALWAYS and BANK_PD_COMBAT (the PD Standalone;
