@@ -9,7 +9,7 @@
 #include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 #include "text_icons.h"    /* TI_COLOURS (colours 17, 18), TI_ICONS (the icon codes) */
 #include "widescreen.h"    /* OPT_WIDESCREEN_2D: the windows drawn 3/4 as wide about the centre (x003_task, x003_task2) */
-#include "config_page.h"   /* (options2a) Instant (Message Speed 4) and Text Pause in x003_task */
+#include "config_page.h"   /* (options2a) Text Pause (x003_expand) and Instant, Message Speed 4 (x003_task) */
 #if OPT_FIRST_PERSON
 #include "first_person.h"  /* the indoor and night battles (x003_fp_kind) */
 #define x006_fp_ceiling CALLF(0x06047330, s32, (u8 *))   /* X006 HELPER: the kind, an indoor ceiling */
@@ -1450,7 +1450,9 @@ ORIG(0x06039854) void x003_name_cat(u8 *dst, s32 unit, s32 max)
  * and 28 are replaced (16 the leader's name, 17 a unit's by the next code, 18-25 the arguments by type: a unit's name
  * (a monster's by message 0x648 + its kind), class 0x19F + n, item 0x51C + n, spell 0x4D2 + n, a number, place
  * 0x20A + n, 0x71B + n, 0x185 + n; 26 three names, 28 a name of a length); 0, 1, 2, 30 end it (kept; 0 clears
- * 0x0603B6D8). Its first index */
+ * 0x0603B6D8). Its first index. (options2a, 27 Nov 2026; options.h OPT_MENU_TEXT_PAUSE, round 40 I1) the writers' pauses,
+ * codes 4 (sixty frames), 5 and 6 (up to 15 or 60 frames or a button), left out of the buffer with Text Pause Off, and with
+ * Story outside a story cutscene (flag 0x116: x022_begin to x022_end); code 14's two numbers pass as they are */
 ORIG(0x060398B4) s32 x003_expand(void)
 {
     /* the original's frame keeps w (24 codes) right before name (16 bytes), and a name decoded into w can be longer
@@ -1462,7 +1464,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
     struct { u16 w[24]; u8 name[16]; } fr;
 #define w (fr.w)
 #define name (fr.name)
-    s32 start = MEM32(0x0603C64C), code, k, i, a, b;
+    s32 start = MEM32(0x0603C64C), code, k, i, a, b, n14 = 0;
     u8 *rec, *s;
 #if OPT_WEAPON_TEXT
     s32 cur = -1;       /* the colour the message has set so far (-1: none: the window's own) */
@@ -1504,6 +1506,17 @@ ORIG(0x060398B4) s32 x003_expand(void)
             cur = 7;
 #endif
         if (!((code >= 16 && code <= 26) || code == 28)) {
+            if (CFG_ON(TEXT_PAUSE)) {                       /* (options2a) Text Pause */
+                if (n14)
+                    n14--;
+                else if (code == 14)
+                    n14 = 2;
+                else if ((u32)(code - 4) <= 2) {
+                    a = CFG_GET(CFG_TEXT_PAUSE, CFG_DEF_TEXT_PAUSE, CFG_LAST_TEXT_PAUSE);
+                    if (a == 0 || (a == 1 && !x002_flag(0x116)))
+                        continue;
+                }
+            }
             PUT(code);
             continue;
         }
@@ -1610,18 +1623,16 @@ s32 x003_wide_corners(u8 *cmd, s32 t);
  * 0x8000) only queued again. Story flag 0x10A hides them all. */
 #define CORNER(x, y, off)   do { s1st_09BCC(x, y, 0, v); MEM16(cmd + (off)) = v[0]; MEM16(cmd + (off) + 2) = v[1]; } \
                             while (0)
-/* (options2a, 27 Nov 2026; options.h OPT_MENU_TEXT_PAUSE) whether a pause code (4, 5, 6) waits: always with Text Pause On
- * (the original), only in a story cutscene (flag 0x116) with Story, never with Off; always without the row's item */
-static inline __attribute__((always_inline)) s32 x003_pause_on(void)
-{
-    u32 v;
-    if (!CFG_ON(TEXT_PAUSE))
-        return 1;
-    v = CFG_GET(CFG_TEXT_PAUSE, CFG_DEF_TEXT_PAUSE, CFG_LAST_TEXT_PAUSE);
-    return v == 2 || (v == 1 && x002_flag(0x116));
-}
-/* (options2a; OPT_MENU_INSTANT_TEXT) Message Speed's Instant (GS +0xFC 4): no stop after a character, a line or a space */
-#define TEXT_INSTANT        (CFG_ON(INSTANT_TEXT) && GS[0xFC] == 4)
+/* (options2a, 27 Nov 2026; options.h OPT_MENU_INSTANT_TEXT) x003_instant_on in x003_cursors' section, which the relink lays
+ * out after the functions pinned at 0x06038600-0x06038788: x003_task and the others laid before those pins had 48 bytes
+ * left in the all-in-one (OPEN_ISSUES O104), so x003_task only calls it */
+#if defined(PLATFORM_PC) || CFG_HAS_INSTANT
+static s32 x003_instant_on(s32 code) __attribute__((section(".orig.0x0603A9B0"), noinline, used, no_reorder));
+#define CURSORS_ORDER       __attribute__((no_reorder))   /* (x003_cursors first in its section) */
+#else
+s32 x003_instant_on(s32 code);                           /* (not built: the call is dropped with the switch off) */
+#define CURSORS_ORDER
+#endif
 ORIG(0x060379D8) void x003_task(void)
 {
     u8 *wins[12];
@@ -1682,10 +1693,9 @@ ORIG(0x060379D8) void x003_task(void)
             } else if (code == 3) {
                 rec[1] = 0;
                 rec[2] = rec[2] + 16;
-                if (!TEXT_INSTANT)                      /* (Instant: the next line in the same frame) */
-                    go = 0;
+                go = 0;
             } else if (code == 4) {
-                if ((s32)rec[4] > 59 || !x003_pause_on())
+                if ((s32)rec[4] > 59)
                     rec[4] = 0;
                 else {
                     rec[4] = rec[4] + 1;
@@ -1693,7 +1703,7 @@ ORIG(0x060379D8) void x003_task(void)
                 }
             } else if (code == 5 || code == 6) {
                 MOUTH = 0;
-                if ((s32)rec[4] > (code == 5 ? 14 : 59) || MEM16(0x060214AC) || !x003_pause_on())
+                if ((s32)rec[4] > (code == 5 ? 14 : 59) || MEM16(0x060214AC))
                     rec[4] = 0;
                 else {
                     rec[4] = rec[4] + 1;
@@ -1762,12 +1772,10 @@ ORIG(0x060379D8) void x003_task(void)
                 rec[1] = rec[1] + k;
                 nx = MEM16(TEXT_BUF + (u8)(rec[3] + 1) * 2);
                 if ((u32)(nx - 0xDE) > 1) {
-                    if (code == 32 && !TEXT_INSTANT)
+                    if (code == 32)
                         go = 0;
                     fc = GS[0xFC];
-                    if (CFG_ON(INSTANT_TEXT) && fc == 4)
-                        ;                               /* Instant: the window's text whole in one frame */
-                    else if (fc != 3 && x003_pad()) {
+                    if (fc != 3 && x003_pad()) {
                         if (!(MEM32(0x0603B480) & 3))
                             go = 0;
                     } else if (fc == 2) {
@@ -1785,7 +1793,7 @@ ORIG(0x060379D8) void x003_task(void)
                 }
             }
             rec[3] = (u8)(rec[3] + 1);
-            if (!go)
+            if (!go && !(CFG_ON(INSTANT_TEXT) && x003_instant_on(code)))   /* (Instant: on to the window's end) */
                 break;
         }
         if (act) {
@@ -2483,7 +2491,7 @@ ORIG(0x0603A970) void x003_cursors_free(u8 *win)
 
 /* the cursors stepped and drawn: a closed window's removed; a move eased (0x0603B5F8, eighths); the pulse (+22,
  * 10..0, 0x0603B5D8) sizing the box or the hand */
-ORIG(0x0603A9B0) void x003_cursors(void)
+ORIG(0x0603A9B0) CURSORS_ORDER void x003_cursors(void)
 {
     u8 *p = (u8 *)0x0603C870, *w;
     s16 k;
@@ -2524,6 +2532,16 @@ ORIG(0x0603A9B0) void x003_cursors(void)
             x003_hand((s16)(MEMS16(p + 4) + cx), (s16)(MEMS16(p + 6) + cy), MEMS16(p + 28), MEMS16(p + 24), f);
     }
 }
+
+#if defined(PLATFORM_PC) || CFG_HAS_INSTANT
+/* (options2a; OPT_MENU_INSTANT_TEXT) whether a stream typing with Message Speed's Instant (GS +0xFC 4) goes on in this frame
+ * where it would stop: after a character, a space (32) or a new line (3); not at a window's end (codes 0, 30) or its
+ * animation (15) */
+static s32 x003_instant_on(s32 code)
+{
+    return CFG_ON(INSTANT_TEXT) && GS[0xFC] == 4 && code != 0 && code != 30 && code != 15;
+}
+#endif
 
 /* a glyph's 13 rows of bits as fill-colour pixels, a byte each, 16 a row */
 ORIG(0x0603ABC4) void x003_expand1(u8 *buf, u16 *g)

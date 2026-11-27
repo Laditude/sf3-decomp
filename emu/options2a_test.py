@@ -9,11 +9,12 @@ with its overflow code in cartridge RAM, as it doesn't pack with CONFIG_PAGE):
 
     python -I emu/options2a_test.py [text sounds mute tints camera] [--out DIR] [--no-build]
 
-text (X003 x003_task 0x060379D8, run a frame at a time on state3): a window opened (X003 0x06037000) and a stream (0x06037650)
-   typing 60 characters on three lines (SYNTHETIC codes, ASCII as the translated discs' text); the frames until the last
-   character at Normal, Fastest and Instant (Message Speed +0xFC 1, 3, 4). Then a line with the pause codes 4 (60 frames), 5
-   (15 or a button) and 6 (60 or a button): the frames each holds the stream with Text Pause On / Story / Off (+0x118's low
-   nibble), Story in and out of a cutscene (story flag 0x116), and the ref build (no row: the original's pauses).
+text (X003 on state3): a message (SYNTHETIC codes, ASCII as the translated discs' text, handed to x003_expand 0x060398B4 by
+   its x003_code 0x060392CC, stubbed) expanded into the buffer and typed by x003_task 0x060379D8 a frame at a time in a window
+   (0x06037000, stream 0x06037650): 60 characters on three lines; the frames until the last character at Normal, Fastest and
+   Instant (Message Speed +0xFC 1, 3, 4). Then with the pause codes 4 (60 frames), 5 (15 or a button) and 6 (60 or a button)
+   and a code 14 with its two numbers: the buffer x003_expand writes and the frames each code holds the stream with Text
+   Pause On / Story / Off (+0x118's low nibble), Story in and out of a cutscene (story flag 0x116), and the ref build.
 sounds (1ST s1st_sound 0x060128E8 on state5): a jingle (0x105), the four interface effects' first and last (0x200, 0x203)
    and a map effect (0x219) asked for in a town (flag 0x103 clear), on the battle map (set) and in a combat scene
    (0x0601621C 1), with each sound row On and Off (flag byte 0x3A): queued or not (the effect queue's write index 0x0602387C).
@@ -109,39 +110,51 @@ class Seq:
 
 # ---- text -------------------------------------------------------------------------------------------------------------
 def text_codes(pauses=False):
+    """a message as x003_code hands it to x003_expand: 3 lines of 20 ASCII characters (2 spaces each), new lines (3), the
+    last waiting for a button (1); with PAUSES code 4, 5 and 6 at the lines' ends and code 14 (x, with its two numbers 5
+    and 4, which must pass as they are) before the last line"""
     words = ['Message', 'Speed', 'in', 'a', 'window', 'of', 'three', 'lines', 'typed', 'here']
     out = []
     for ln in range(3):
+        if pauses and ln == 2: out += [14, 5, 4]
         s = ' '.join(words[(ln * 3 + k) % len(words)] for k in range(3))[:20].ljust(20, '.')
         out += [ord(ch) for ch in s]
         if pauses: out += [(4, 5, 6)[ln]]
-        out.append(3 if ln < 2 else 1)                     # a new line; the last waits for a button (code 1, the arrow)
+        out.append(3 if ln < 2 else 1)
     return out
 
 
 def type_text(d, speed, pause=None, cutscene=False, pauses=False, limit=400):
-    """{frames to the last character, frames held at each pause code} of a stream typed frame by frame"""
+    """(frames to the last character, {pause code: frames the stream was held at it}, the codes x003_expand put in the
+    buffer) of a message expanded (X003 0x060398B4, its x003_code 0x060392CC answering text_codes) and typed frame by frame"""
     s = Seq(FIELD, d, ['X003'])
     c = s.c
     c.write_bytes(STREAMS, bytes(96))
     win = s.call(0x06037000, 0x60, 0x80, 0xB0, 0x40, 0)
     for o in (34, 48, 50, 52): c.ww(win + o, 0)        # (the opening's counts: drawn at once)
-    codes = text_codes(pauses)
-    for i, v in enumerate(codes): c.ww(TEXT_BUF + 2 * (0x10 + i), v)
-    rec = s.call(0x06037650, win, 0x10, 0, 0)
     c.wb(s.gs + 0xFC, speed)
     if pause is not None: c.wb(s.gs + 0x118, (c.rb(s.gs + 0x118) & 0xF0) | (pause + 1))
     s.flag(0x116, cutscene)
     c.ww(0x060214AC, 0)                                 # no button held
-    last = 0x10 + len(codes) - 1
+    codes, n = text_codes(pauses), [0]
+    def code(cpu):
+        cpu.r[0] = codes[min(n[0], len(codes) - 1)]; n[0] += 1
+    mod = open(os.path.join(d, 'X003.BIN'), 'rb').read()
+    for a in {0x060392CC, F.jump_target(mod, BASES['X003'], 0x060392CC)} - {None}: c.stubs[a] = code
+    c.wl(0x0603C64C, 0x10)
+    start = s.call(0x060398B4)
+    end = c.rl(0x0603C64C)
+    put = [c.rw(TEXT_BUF + 2 * i) for i in range(start, end)]
+    rec = s.call(0x06037650, win, start, 0, 0)
+    last = end - 1
     held = {}
     for f in range(1, limit):
         s.call(0x060379D8)
         i = c.rl(rec + 12)
-        code = c.rw(TEXT_BUF + 2 * i)
-        if code in (4, 5, 6): held[code] = held.get(code, 0) + 1
-        if i == last: return f, held
-    return None, held
+        k = c.rw(TEXT_BUF + 2 * i)
+        if k in (4, 5, 6): held[k] = held.get(k, 0) + 1
+        if i == last: return f, held, put
+    return None, held, put
 
 
 def t_text(dr, do):
@@ -158,14 +171,19 @@ def t_text(dr, do):
     check(rf3 == res[3], f'Fastest the same with and without the row: ref {rf3}, on {res[3]}')
     for sp in (4, 3):
         for mode, cut, want in ((None, False, 'on'), (2, False, 'on'), (1, True, 'on'), (1, False, 'off'), (0, True, 'off'), (0, False, 'off')):
-            f, held = type_text(do, sp, mode, cut, pauses=True)
+            f, held, put = type_text(do, sp, mode, cut, pauses=True)
             exp = {4: 60, 5: 15, 6: 60} if want == 'on' else {}
+            full = text_codes(True)
+            want_put = full if want == 'on' else [k for i, k in enumerate(full) if k not in (4, 5, 6) or full[i - 1] == 14 or full[i - 2] == 14]
             lab = {None: 'unset (On)', 2: 'On', 1: 'Story', 0: 'Off'}[mode]
-            check(held == exp and f is not None, f'speed {sp}, Text Pause {lab}, {"in" if cut else "outside"} a cutscene: frames held at codes '
-                  f'4 / 5 / 6 {held.get(4, 0)} / {held.get(5, 0)} / {held.get(6, 0)} (expected {exp.get(4, 0)} / {exp.get(5, 0)} / {exp.get(6, 0)}); '
-                  f'the last character after {f} frames')
-    f, held = type_text(dr, 4, 0, False, pauses=True)
-    check(held == {4: 60, 5: 15, 6: 60}, f'ref build (no row), Text Pause Off planted: the original\'s pauses {held}')
+            check(held == exp and f is not None and put == want_put,
+                  f'speed {sp}, Text Pause {lab}, {"in" if cut else "outside"} a cutscene: the pause codes '
+                  f'{"kept" if want == "on" else "left out"} by x003_expand (the buffer as expected, code 14\'s 5, 4 kept: {put == want_put}); '
+                  f'frames held at codes 4 / 5 / 6 {held.get(4, 0)} / {held.get(5, 0)} / {held.get(6, 0)} (expected {exp.get(4, 0)} / '
+                  f'{exp.get(5, 0)} / {exp.get(6, 0)}); the last character after {f} frames')
+    f, held, put = type_text(dr, 4, 0, False, pauses=True)
+    check(held == {4: 60, 5: 15, 6: 60} and put == text_codes(True),
+          f'ref build (no row), Text Pause Off planted: the original\'s buffer and pauses {held}')
 
 
 # ---- sounds -----------------------------------------------------------------------------------------------------------

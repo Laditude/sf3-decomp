@@ -21,7 +21,7 @@
  * draw: qol_runtime.h QR_FC_MODE), X007 x007_battle (the turn-start flight) and x007_target_pick
  * (the AI's target cursor), x007_ai_turn and x007_unit_walk_path (an enemy's walk), x007_map_look (the colour-blind
  * palette, made at each pick), 1ST s1st_sound_pump (Walcuray's level, set before each start of his hum), X014 x014_tint
- * (at each combat scene's start), X003 x003_task (Text Pause, +0x118's low nibble, at each pause code) */
+ * (at each combat scene's start), X003 x003_expand (Text Pause, +0x118's low nibble, as a message is expanded) */
 #ifndef CONFIG_PAGE_H
 #define CONFIG_PAGE_H
 
