@@ -33,6 +33,7 @@ import app_paths
 import wording
 import workdisc
 import transl_values
+import discs as discs_mod
 from jobs import Failed
 
 RECORD_EXT = '.sf3sync.json'
@@ -1269,6 +1270,12 @@ RECIPES = {
     'definitive-s2': {'check': banks_check, 'ready': banks_ready, 'run': banks_run, 'info': lambda: banks_info('S2'),
                       'layout': 'relinked', 'discs': ['S1']},
 }
+def server_patch_state():
+    """the translation's patch folder is linked (the settings' folder, else the default one: discs.patch_folder 'ok')"""
+    s = app_paths.load_settings()
+    return discs_mod.patch_folder(s.get('patch_folder') or app_paths.default_patch_folder()).get('state') == 'ok'
+
+
 def with_translation_values(run):
     """a recipe's run with the translation's engine values (27 Nov 2026, docs/TRANSLATION_CHANGES.md; transl_values.py): the
     player's translated discs' modules are read at the sites data/translation/sites.json lists and written as
@@ -1278,9 +1285,13 @@ def with_translation_values(run):
     def go(job, plan, ctx):
         discs = ctx.get('discs') or {}
         tr = {s: bool(d.get('translated')) for s, d in discs.items() if d and d.get('track1')}
-        if any(tr.values()):
+        # (27 Nov 2026, O158) the translation linked through its patch folder: our own English layout values for the sites
+        # no translated image gives (a translated image's own values win)
+        patch = ctx.get('patch')
+        if patch is None: patch = server_patch_state()
+        if any(tr.values()) or patch:
             try:
-                values, src = transl_values.extract({s: discs[s]['track1'] for s in tr}, tr)
+                values, src = transl_values.extract({s: discs[s]['track1'] for s in tr}, tr, patch=patch)
             except transl_values.Mismatch as e:
                 raise Failed(wording.t('msg.build.translation_values_mismatch', why=str(e)))
             dflt = transl_values.defaults()
@@ -1291,7 +1302,7 @@ def with_translation_values(run):
                 transl_values.write_header(values, os.path.join(d, transl_values.GEN_NAME))
                 if not hasattr(job, 'env'): job.env = {}
                 job.env['CPATH'] = d
-                job.say(wording.t('msg.build.translation_values', count=len(changed), discs=', '.join(sorted(set(src[k] for k in changed)))))
+                job.say(wording.t('msg.build.translation_values', count=len(changed), discs=', '.join(sorted(set(wording.t('msg.build.translation_values_from_patch') if src[k] == transl_values.PATCH_FOLDER else wording.t('msg.build.translation_values_from_disc', disc=src[k]) for k in changed)))))
         return run(job, plan, ctx)
     go.__doc__ = run.__doc__
     return go

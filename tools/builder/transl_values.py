@@ -99,9 +99,20 @@ def read_disc(tag, mods, doc=None):
     return out
 
 
-def extract(discs, translated, doc=None):
+PATCH_FOLDER = 'patch folder'      # the source name of a value taken from sites.json's own English list
+
+
+def english(doc=None):
+    """{site id: our own English layout value} (sites.json `english`): what a build takes where the translation is linked
+    through its patch folder only (27 Nov 2026, O158)"""
+    return {s['id']: s['english'] for s in (doc or sites())['sites']}
+
+
+def extract(discs, translated, doc=None, patch=False):
     """DISCS {tag: image path}, TRANSLATED {tag: bool}: ({site id: value}, {site id: tag it came from}); every site is
-    in the first dict (the default where no translated disc has it)"""
+    in the first dict (the default where no translated disc has it). PATCH: the translation is linked as its patch folder
+    (it may be linked beside translated images too): each site no translated disc gave takes its `english` value
+    (source PATCH_FOLDER); a translated image's own value always wins"""
     doc = doc or sites()
     values, src = defaults(doc), {}
     for tag in doc['source_order']:
@@ -111,6 +122,11 @@ def extract(discs, translated, doc=None):
             if k not in src:
                 values[k] = v
                 src[k] = tag
+    if patch:
+        for k, v in english(doc).items():
+            if k not in src:
+                values[k] = v
+                src[k] = PATCH_FOLDER
     return values, src
 
 

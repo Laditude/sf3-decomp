@@ -162,14 +162,25 @@ def prepare(job, scen, given, tmp):
     root = os.path.dirname(d)
     work = '%s.tmp%d' % (d, os.getpid())
     if os.path.isdir(work): shutil.rmtree(work)
-    os.makedirs(work)
     env = {'SF3_WORK': work, 'SF3_DISCS': json.dumps(given), 'TMP': tmp, 'TEMP': tmp, 'TMPDIR': tmp}
     py = [sys.executable, '-I']
-    # (23 Nov 2026) 'ALL', the all-in-one Definitive: both scenarios' ports in one folder (each its own port/<S>bank)
-    for s in (('S1', 'S2') if scen == 'ALL' else (scen,)):
-        job.say(wording.t('msg.build.fromdisc.port', scenario=wording.t('slot.' + s)))
-        if job.run(py + [app_paths.repo_path('tools', 'port', 'port_for_banks.py'), work, s], cwd=app_paths.REPO, env=env):
-            raise Failed(wording.t('msg.build.fromdisc.port_failed', scenario=wording.t('slot.' + s)))
+    # (27 Nov 2026, SF3PC request 37) the Premium Disc is in the key but only adds to WORK/data (the merged tables): a folder
+    # made from the same S3, S1 and S2 discs without it (the installer's ports step runs before the PD is linked) holds
+    # the same conversions, so it is taken as it is and only the tables are read again, with the PD (about 3 of 10 minutes)
+    nopd = key(scen, {s: g for s, g in given.items() if s != 'PD'}) if given.get('PD') else None
+    base = folder_of(nopd) if nopd else None
+    if base and os.path.isfile(os.path.join(base, '.done')) and os.path.isdir(os.path.join(base, 'port')):
+        job.say(wording.t('msg.build.fromdisc.cached'))
+        shutil.copytree(base, work)
+        os.remove(os.path.join(work, '.done'))
+        shutil.rmtree(os.path.join(work, 'data'), ignore_errors=True)
+    else:
+        os.makedirs(work)
+        # (23 Nov 2026) 'ALL', the all-in-one Definitive: both scenarios' ports in one folder (each its own port/<S>bank)
+        for s in (('S1', 'S2') if scen == 'ALL' else (scen,)):
+            job.say(wording.t('msg.build.fromdisc.port', scenario=wording.t('slot.' + s)))
+            if job.run(py + [app_paths.repo_path('tools', 'port', 'port_for_banks.py'), work, s], cwd=app_paths.REPO, env=env):
+                raise Failed(wording.t('msg.build.fromdisc.port_failed', scenario=wording.t('slot.' + s)))
     job.say(wording.t('msg.build.fromdisc.tables'))
     discs = ','.join(s for s in SLOTS if given.get(s))
     if job.run(py + [app_paths.repo_path('tools', 'data', 'extract.py'), '--discs', discs, '--out', os.path.join(work, 'data')],

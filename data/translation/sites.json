@@ -1,6 +1,6 @@
 {
  "format": 1,
- "about": "Where the fan translation changes engine values on the player's own discs (docs/TRANSLATION_CHANGES.md). Our description of the sites only: the original value at each, never the translation's. tools/builder/transl_values.py reads each site from the player's translated module at build time. kinds: imm8 = the signed immediate byte of a mov/add #imm (op: the instruction's high nibble, E mov, 7 add, checked one byte before); word16 = a big-endian pool word; add_or_zero = the 16-bit instruction at off, an add #imm (high nibble 7) gives the signed immediate, anything else 0. default = S3JP's value (the C's own). at.<disc>: off = file offset in that disc's module, orig = the original disc's value there (S1: US disc).",
+ "about": "Where the fan translation changes engine values on the player's own discs (docs/TRANSLATION_CHANGES.md). Our description of the sites only: the original value at each, never the translation's. tools/builder/transl_values.py reads each site from the player's translated module at build time. kinds: imm8 = the signed immediate byte of a mov/add #imm (op: the instruction's high nibble, E mov, 7 add, checked one byte before); word16 = a big-endian pool word; add_or_zero = the 16-bit instruction at off, an add #imm (high nibble 7) gives the signed immediate, anything else 0. default = S3JP's value (the C's own). at.<disc>: off = file offset in that disc's module, orig = the original disc's value there (S1: US disc). english = our own English layout value of the site (27 Nov 2026): what the build uses when the translation is linked through its patch folder and no translated disc image gives the site; the value the translated S3, S2 and PD modules hold (the same in all three; S1 only X017_TAB_ADV).",
  "source_order": [
   "S3",
   "PD",
@@ -39,6 +39,7 @@
    "module": "X003",
    "kind": "imm8",
    "default": 1,
+   "english": 2,
    "what": "control code 26 (x003_expand): characters taken from unit 20's name",
    "at": {
     "S3": {
@@ -61,6 +62,7 @@
    "module": "X003",
    "kind": "imm8",
    "default": 2,
+   "english": 3,
    "what": "control code 26 (x003_expand): characters taken from unit 0's name",
    "at": {
     "S3": {
@@ -83,6 +85,7 @@
    "module": "X011",
    "kind": "imm8",
    "default": 2,
+   "english": 3,
    "what": "x011_readout: digits of the level after L",
    "at": {
     "S3": {
@@ -105,6 +108,7 @@
    "module": "X017",
    "kind": "imm8",
    "default": 80,
+   "english": 84,
    "what": "x017_list_draw page 3: x of heading message 0x81",
    "at": {
     "S3": {
@@ -127,6 +131,7 @@
    "module": "X017",
    "kind": "imm8",
    "default": 114,
+   "english": 121,
    "what": "x017_list_draw page 3: x of heading message 0x82",
    "at": {
     "S3": {
@@ -149,6 +154,7 @@
    "module": "X017",
    "kind": "word16",
    "default": 149,
+   "english": 158,
    "what": "x017_list_draw page 3: x of heading message 0x9F (pool word)",
    "at": {
     "S3": {
@@ -170,6 +176,7 @@
    "module": "X017",
    "kind": "word16",
    "default": 215,
+   "english": 232,
    "what": "x017_list_draw page 3: x of heading message 0xA0 (pool word)",
    "at": {
     "S3": {
@@ -191,6 +198,7 @@
    "module": "X017",
    "kind": "word16",
    "default": 251,
+   "english": 269,
    "what": "x017_list_draw page 3: x of heading message 0xA1 (pool word)",
    "at": {
     "S3": {
@@ -212,6 +220,7 @@
    "module": "X017",
    "kind": "imm8",
    "default": 116,
+   "english": 119,
    "what": "x017_list_draw page 3: x of the number from record +0x86",
    "at": {
     "S3": {
@@ -234,6 +243,7 @@
    "module": "X017",
    "kind": "word16",
    "default": 163,
+   "english": 156,
    "what": "x017_list_draw page 3: x of the number from record +0x87 (pool word)",
    "at": {
     "S3": {
@@ -255,6 +265,7 @@
    "module": "X017",
    "kind": "word16",
    "default": 183,
+   "english": 193,
    "what": "x017_list_draw page 3: x of the number from record +0x89 (pool word)",
    "at": {
     "S3": {
@@ -276,6 +287,7 @@
    "module": "X017",
    "kind": "word16",
    "default": 217,
+   "english": 230,
    "what": "x017_list_draw page 3: x of the number from record +0x88 (pool word)",
    "at": {
     "S3": {
@@ -297,6 +309,7 @@
    "module": "X017",
    "kind": "imm8",
    "default": 12,
+   "english": 13,
    "what": "x017_page_part part 4 (status tabs): the gap added to the previous tab's width",
    "at": {
     "S3": {
@@ -323,6 +336,7 @@
    "module": "X017",
    "kind": "imm8",
    "default": -2,
+   "english": -3,
    "what": "x017_page_part part 4: y of the tabs",
    "at": {
     "S3": {
@@ -345,6 +359,7 @@
    "module": "X017",
    "kind": "add_or_zero",
    "default": 0,
+   "english": -11,
    "what": "x017_page_part part 4: x offset added to the tab's x when drawn (0 = none; the original has no instruction for it)",
    "at": {
     "S3": {
@@ -366,6 +381,7 @@
    "module": "X017",
    "kind": "imm8",
    "default": 0,
+   "english": -1,
    "what": "x017_page_friends: y of the friendship level text (message 0x185 + level)",
    "at": {
     "S3": {
@@ -388,6 +404,7 @@
    "module": "X017",
    "kind": "imm8",
    "default": 0,
+   "english": -1,
    "what": "x017_page_friends: y of the friendship text (message 0x18A + ...)",
    "at": {
     "S3": {
@@ -410,6 +427,7 @@
    "module": "X017",
    "kind": "imm8",
    "default": 0,
+   "english": -1,
    "what": "x017_page_desc: y of the description line (status, spell, item)",
    "at": {
     "S3": {
@@ -432,6 +450,7 @@
    "module": "X032",
    "kind": "imm8",
    "default": 72,
+   "english": 88,
    "what": "x032_fm_detail: x of 'Lv' (the level 16 pixels after it)",
    "at": {
     "S3": {
