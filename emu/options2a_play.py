@@ -126,7 +126,7 @@ def main():
     r.tap('A', 4); r.run(120)
     r.tap('R', 30); r.run(60); r.tap('A', 30); r.run(60)
     before = {n: f_['data'] for n, f_ in r.bram().items()}
-    saved = C.save_from_map_menu(r, before, x032)
+    saved = C.save_from_map_menu(r, before, x032, over=True)   # (the all-in-one with the user's 381-block file: the file menu opens on New, no room: LEFT picks Save over)
     C.check(saved, 'b: the battle map menu\'s Save wrote the save file')
     raw = r.bram_raw() if saved else None
     r.close()

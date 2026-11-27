@@ -6,7 +6,8 @@ play on an image built with them.
 
 --layout: the rows the image has. full (default): every row of the three pages (an image built with the Definitive preset
    plus the planned rows' items and pd-battle-tints: menu-battle-skip, menu-smart-target, pd-battle-tints; build.py
-   definitive --enable ... --force; since options2a, 27 Nov 2026, the other new rows are on in the preset, Instant and Mute
+   definitive --enable ... --force; nosort: that without sort-hq-by-level (the options2a image had no Sort row: its
+   build line did not enable it); since options2a, 27 Nov 2026, the other new rows are on in the preset, Instant and Mute
    part of their rows' items). definitive: the Definitive preset's (the original's rows, Instant, Mute and phase 2a's rows,
    page 3 without the tints row).
 menu (an image with SAVE_UNIFIED and the Campaign select): an empty internal memory, power-on, the list in Gabriel's room;
@@ -95,6 +96,7 @@ def layout(name, difficulty=True):
         if name == 'definitive':
             if (r['new'] and r['k'] not in BUILT_2A) or r['k'] == 'tints': continue
         if r['k'] == 'difficulty' and not difficulty: continue
+        if name == 'nosort' and r['k'] == 'sort': continue
         rows.append(r)
     return rows
 
@@ -725,7 +727,7 @@ def main():
     ap.add_argument('--phase', default='all')
     ap.add_argument('--save', default='ExternalBackupRAM-Sc3-Ch1.bin:SFORCE33_07')
     ap.add_argument('--frames', type=int, default=6000)
-    ap.add_argument('--layout', default='full', choices=('full', 'definitive'), help='the rows the image has (see above)')
+    ap.add_argument('--layout', default='full', choices=('full', 'definitive', 'nosort'), help='the rows the image has (see above)')
     ap.add_argument('--no-difficulty', action='store_true', help='leave 0x060214D1 as it is (no difficulty row)')
     a = ap.parse_args()
     a.cue = os.path.abspath(a.cue); a.out = os.path.abspath(a.out)
