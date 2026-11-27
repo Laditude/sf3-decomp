@@ -206,6 +206,12 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
 import films
 FILM_ID = MBANK_ID + 1                                                               # 1202 (films.FIRST_ID)
 assert FILM_ID == films.FIRST_ID
+# The battle preparation screen (OPT_BATTLE_PREP, 27 Nov 2026; decomp/include/battle_prep.h): tools/decomp/bprep_build.py's
+# _BPREP.BIN (the overlay and the scenario's picture, made from the player's S1 disc) at one id in every directory, after
+# the films' (at most two more openings and two more logos: FILM_ID-FILM_ID + 3), which X002 is built with (-DBPREP_FILE).
+# Each directory carries its own scenario's picture (the all-in-one's root S3's). The PD Standalone carries none yet
+BPREP = '_BPREP.BIN'
+BPREP_ID = FILM_ID + len(films.EXTRA) * (len(films.ORDER) - 1)                       # 1206
 # S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
 # path) loads by number (x046.c), and the text banks the boot loads (`never` in plan)
 REUSE_MORE_NEVER = ('X5KANSHO.BIN',)
@@ -421,6 +427,10 @@ def set_opt_flags(options, scenario):
             sys.exit('WIDE_MONSTER_IDS: the PD Standalone carries no monster bank file yet (S1 and S2 do: MBANK_ID); its '
                      'file 1186, the default MON_BANK_FILE, is the layer')
         OPT_FLAGS += f' -DMON_BANK_FILE={MBANK_ID}'
+    # the battle preparation screen's file id (BPREP_ID): in the flags as well; the PD Standalone carries no file yet (X002's
+    # hook needs BPREP_FILE, so the switch does nothing there)
+    if bprep_on(scenario) and '-DBPREP_FILE=' not in OPT_FLAGS:
+        OPT_FLAGS += f' -DBPREP_FILE={BPREP_ID}'
     # the films (20 Nov 2026): X002's random pick when the openings or logos chosen aren't exactly one each (films.py),
     # its ids in the flags so every stage's stamp carries them. The PD Standalone places no films yet
     OPT_FLAGS = ' '.join([OPT_FLAGS] + [f for f in SCENARIOS[scenario].get('defines', []) if f not in OPT_FLAGS.split()])
@@ -463,11 +473,16 @@ def wide_on():
     return 'WIDE_MONSTER_IDS' in on_switches()
 
 
+def bprep_on(scenario=None):
+    """the battle preparation screen's file goes on the disc: its switch is on (S1, S2; not the PD Standalone yet)"""
+    return 'BATTLE_PREP' in on_switches() and 'standalone' not in SCENARIOS[scenario or SCEN]
+
+
 def added_files():
     """the files the switches add after the scenario's own (the HQ Bestiary's, the specials block, the monster bank, the
-    films past the first opening and logo)"""
+    films past the first opening and logo, the battle preparation screen's)"""
     return ([BESTIARY_FILE[SCEN]] if bestiary_on() else []) + ([SPBK] if spbk_on() else []) + ([MBANK] if wide_on() else []) \
-        + [n for n, _, _ in film_extras()] + end_files()
+        + [n for n, _, _ in film_extras()] + end_files() + ([BPREP] if bprep_on() else [])
 
 
 def end_files():
@@ -1097,8 +1112,9 @@ def plan():
     ids = {n: FIRST_NEW + k for k, n in enumerate(NEW_FILES)}
     nxt = FIRST_NEW + len(NEW_FILES)
     # the specials block and the monster bank at their one ids (SPBK_ID, MBANK_ID: the switch-on builds name them)
-    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on())) if on}
+    fixed = {n: i for n, i, on in ((SPBK, SPBK_ID, spbk_on()), (MBANK, MBANK_ID, wide_on()), (BPREP, BPREP_ID, bprep_on())) if on}
     fixed.update({n: FILM_ID + k for k, (n, _, _) in enumerate(film_extras())})     # the films past the first (films.py)
+    if len(set(fixed.values())) != len(fixed): sys.exit(f'{SCEN}: two added files at one id: {fixed}')
     for n, i in fixed.items():
         if nxt > i: sys.exit(f'{SCEN}: {len(NEW_FILES)} files after S3\'s run past {n}\'s id {i}')
         ids[n] = i
@@ -1207,6 +1223,34 @@ def spbk_file(ids, rep):
     rep.append(f'EXTENDED_SPECIALS: {SPBK} at file {SPBK_ID} (-DSPEC_BLOCK_FILE), {os.path.getsize(out)} bytes: ' + '; '.join(shown))
     if step != '0':
         rep.append(f'EXTENDED_SPECIALS step {step}: the specials block is loaded to the RAM CARTRIDGE (0x22410000): the image needs it')
+
+
+def bprep_build(scen, out, rep):
+    """tools/decomp/bprep_build.py for scenario SCEN's picture into OUT (the build's switches, the relinked engine's 1ST
+    for its pins, the player's S1 disc from SF3_DISCS) -> the file's path"""
+    if os.path.isdir(out): shutil.rmtree(out)
+    os.makedirs(out)
+    ex = {'HYBRID_EXTRA_CFLAGS': ' '.join(f for f in OPT_FLAGS.split() if 'SCENARIO_BANKS' not in f)}
+    if run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'decomp', 'bprep_build.py'), '--scenario', scen, '--out', out,
+            '--modules', os.path.join(BANKS, OPT_OUT, 'relinked')], os.path.join(out, 'bprep.log'), ex, cwd=ROOT):
+        sys.exit(f'the battle preparation screen: {os.path.join(out, "bprep.log")}')
+    rep.append(f'BATTLE_PREP ({scen}): {BPREP} at file {BPREP_ID} (-DBPREP_FILE): '
+               + '; '.join(open(os.path.join(out, 'bprep.txt'), encoding='utf-8').read().split('\n')).strip('; '))
+    return os.path.join(out, BPREP)
+
+
+def bprep_file(ids, rep):
+    """the battle preparation screen (BATTLE_PREP: decomp/include/battle_prep.h) -> OUT_BANKS/_BPREP.BIN, the overlay and
+    the scenario's picture; the image puts it at BPREP_ID, which the switch-on builds load (-DBPREP_FILE). Without the
+    switch an older one is removed"""
+    out = os.path.join(OUT_BANKS, BPREP)
+    if not bprep_on():
+        if os.path.exists(out): os.remove(out)
+        return
+    if ids.get(BPREP) != BPREP_ID or f'-DBPREP_FILE={BPREP_ID}' not in OPT_FLAGS.split():
+        sys.exit(f'the battle preparation screen: file {ids.get(BPREP)}, the flags '
+                 f'{[f for f in OPT_FLAGS.split() if "BPREP" in f]}: not {BPREP_ID}')
+    shutil.copyfile(bprep_build(SCEN, os.path.join(OUT_BANKS, 'bprep'), rep), out)
 
 
 def mbank_file(ids, j, rep):
@@ -1837,6 +1881,7 @@ def banks(a):
         sw += [(s3[n], ids[v] if isinstance(v, str) else v) for n, v in sorted(whole, key=lambda x: x[0] != 'FACE64M.DAT')]
     spbk_file(ids, rep)                              # the specials block (EXTENDED_SPECIALS)
     mbank_file(ids, j, rep)                          # the monster bank (WIDE_MONSTER_IDS)
+    bprep_file(ids, rep)                             # the battle preparation screen (BATTLE_PREP)
     port_files = {}                                  # port files the image takes from elsewhere (the HQ map: the Bestiary's or the bookcase's)
     if bestiary_on():
         port_files = bestiary_files(j, names, rep)
@@ -2483,6 +2528,9 @@ def image(a):
         add[MBANK] = os.path.join(OUT_BANKS, MBANK)
         rep.append(f'{MBANK}: the monster bank at file {ids[MBANK]} (x012_battle_deploy reads a battle\'s slot of it: '
                    f'-DMON_BANK_FILE={MBANK_ID})')
+    if BPREP in ids:                                            # the battle preparation screen (`banks` with BATTLE_PREP)
+        add[BPREP] = os.path.join(OUT_BANKS, BPREP)
+        rep.append(f'{BPREP}: the battle preparation screen at file {ids[BPREP]} (x002_main loads it: -DBPREP_FILE={BPREP_ID})')
     add.update(pl.get('port_files', {}))
     # the own title (BANKS_OWN_TITLE, 20 Nov 2026): the scenario's own LOGO.SPR in S3's place (its title code draws it); the films
     # chosen (films.py: the first opening and logo in S3's places, the others at their ids, plan's `fixed`), all from
@@ -2601,6 +2649,7 @@ def all_dirs(rep, base='original'):
         if SCEN in BESTIARY_FILE and BESTIARY_FILE[SCEN] in ids:
             files[BESTIARY_FILE[SCEN]] = os.path.join(OUT_BANKS, BESTIARY_FILE[SCEN])
         if SPBK in ids: files[SPBK] = os.path.join(OUT_BANKS, SPBK)
+        if BPREP in ids: files[BPREP] = os.path.join(OUT_BANKS, BPREP)     # (each directory its own scenario's picture)
         if MBANK in ids: sys.exit('WIDE_MONSTER_IDS: the all-in-one carries no monster bank files yet (one per directory)')
         files.update(pl.get('port_files', {}))
         fdir = os.path.join(BANKS, 'films_all')
@@ -2876,6 +2925,8 @@ def image_all(a):
     fixed = {}                                       # the ids the switch-on builds name: the same in every directory
     if spbk_on(): fixed[SPBK_ID] = SPBK; root_files[SPBK] = dirs['S1']['files'][SPBK]
     for k, (n, _, _) in enumerate(film_extras()): fixed[FILM_ID + k] = n; root_files[n] = f_add[n]
+    if bprep_on():                                   # the root's own: S3's picture (the directories keep theirs)
+        fixed[BPREP_ID] = BPREP; root_files[BPREP] = bprep_build('S3', os.path.join(BANKS, 'bprep_s3'), rep)
     for s in ALL_SCENARIOS:                          # the subdirectories' copies of the root's files are the root's
         for n in ('_BANKL.BIN', '_BANK0.BIN', SPBK) + tuple(f_add):
             if n in dirs[s]['files']: dirs[s]['files'][n] = root_files.get(n, dirs[s]['files'][n])

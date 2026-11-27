@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "battle-preparation",
+  "kind": "mod",
+  "status": "available",
+  "order": 490,
+  "default_off": true,
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "BATTLE_PREP"
+  },
+  "x-type": "Interface",
+  "discs": [
+    "S3"
+  ],
+  "switches": [
+    "BATTLE_PREP"
+  ],
+  "x-decided": "26 Nov 2026 (the user, chat): \"Could we add a force-selection within the blackout of a battle loading? The 4 images from lookover tower viewing platform (example screenshot attached) would be good backgrounds for this\" (docs/DECISIONS.md, the whole description). 27 Nov 2026 (round 42, BP1-BP22, answers_42.md): BP6 \"Before every battle except the final battle of S1 and S2, and before the tri-force battle of S3 (So Julian's force wouldn't get the prompt entering their penultimate battle, or their final battle). Holding start skips.\"; BP11 \"Use the new design for PD, and ask before each battle unless holding start to skip.\"; BP12 \"Just do 1 per scenario for now, walled valley for s1, coastal mountains for s2, and snowy peaks for s3.\"; BP13 \"We can clip scenes from the intro FMVs for each. I'll compile some later\"; BP14 \"I like the third mockup, is that stretched at the edges? That's my preference.\"; BP20 A (the battle's music); BP21 A (both this and Reserves always accessible; off by default as the row assumed).",
+  "x-built": "27 Nov 2026 (step 1 of 5, branch battle-prep-1): engine switch BATTLE_PREP (decomp/include/options.h, battle_prep.h). X002 x002_main (0x0602C7E4), in a battle's load after a field scene, for a fresh battle (flag 0x109 clear) and unless Start is held: the first 4 KB of _BPREP.BIN loaded at 0x06078000 (the field's overlay slot) and called. The overlay (decomp/s3/bprep.c) reads the bank's picture into X013's place (0x06080000), shows it as VDP2 NBG0, a 512 x 256 bitmap of 256 colours in bank B1 with palette 5 (the battle's own backdrop's layer, place and palette), fades in, waits for Start, A, B or C, fades out, and puts back SGL's copy of the VDP2 registers, the palette's CRAM and the random seed. The builder makes _BPREP.BIN (tools/decomp/bprep_build.py): the overlay with the build's switches and the scenario's Lookover tower view (S1 the walled valley, S2 the coastal mountains, S3 the snowy peaks) from the player's S1 disc's TOMEGA.SPR, widened to 320 x 224 with the edges stretched (sin(1.2 t) / sin(1.2)), 256 colours; one file per scenario directory (S3 Standalone: added after the disc's files; S1 / S2 Standalones and the all-in-one: file 1206 in each directory). Off: X002 byte-identical.",
+  "x-open": "Steps 2-5: the portrait grid and choosing (BP1-BP5, BP16, BP22), the member window and equipment swaps (BP17, BP19), the storage bar (BP18), the cases (BP6-BP11: which battles skip it, battle-to-battle chains, second fronts, several forces, the Synchronology, the PD). Without the S1 disc the screen has no picture (black) until the user's film clips (BP13). The PD Standalone carries no file yet. The fade length (16 frames each way) and RNG seed kept are this step's own choices (report 2026-11-27_bprep1)."
+}

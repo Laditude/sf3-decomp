@@ -257,6 +257,10 @@ item.battle-numbering.step.1.label	Step 1: won flags per scenario
 item.battle-numbering.step.2.cost	Layer memory 15,580 bytes (60 more than the original numbering); the save's campaign block 2,684 bytes; each further scenario 532 + 4 bytes. Does not fit the Premium Disc Standalone's layer.
 item.battle-numbering.step.2.label	Step 2: won flags and rounds per scenario
 item.battle-numbering.summary	Room for more battles than the four spare numbers: won battles kept per scenario.
+item.battle-preparation.changes	A screen with a Lookover tower view before each battle (hold Start to skip)
+item.battle-preparation.description	Before a battle, while it loads, a screen opens over a view from the Lookover tower: the walled valley in Scenario 1, the coastal mountains in Scenario 2 and the snowy peaks in Scenario 3, widened to the screen. The views are taken from your Scenario 1 disc when the image is built; without it the screen is plain black.\n\nThis is the first part of the screen: it shows the view until you press a button and then the battle starts as before. Hold Start as the screen goes dark to skip it. Choosing the force, swapping equipment and the storage bar come in later parts.
+item.battle-preparation.name	Battle preparation
+item.battle-preparation.summary	A screen before each battle, over a view from the Lookover tower, where you will choose who fights.
 item.battle-tint-list.changes	Battle colour tints from a list (Scenario 3's green is its first entry)
 item.battle-tint-list.description	The combat lighting can be tinted per battle from a list kept by scenario and battle. Scenario 3's own tint, the green of the Ruins of the Wise (red and blue halved), is the first entry, so every battle looks as before. Mods and Gaidens add entries; the Premium Disc's ten are the separate Tweak "Premium Disc battle tints".
 item.battle-tint-list.name	Battle tint list
@@ -1372,6 +1376,7 @@ msg.build.fromdisc.tables	Reading the game's data tables from your discs.
 msg.build.fromdisc.tables_failed	The game's data tables could not be read from your discs. The lines above say where the tool stopped.
 msg.build.image_written_replaced_of_its_files	Image written: {replaced} of its {files} files replaced by the rebuilt ones.
 msg.build.label_hasn_t_been_compiled_on	{label} hasn't been compiled on this computer yet.
+msg.build.making_the_battle_preparation_screen	Making the battle preparation screen (its views from your Scenario 1 disc).
 msg.build.making_the_bestiary	Making the HQ Bestiary from your disc (its chapters, the screen, the bookcase).
 msg.build.making_the_specials_block	Making the specials block (the special attacks past 255 and their names, from your discs).
 msg.build.name_can_t_be_built_into	{name} can't be built into this template yet: this builder only applies the engine switches.
@@ -1396,6 +1401,8 @@ msg.build.rebuilding_the_spell_effects_stopped_with	Rebuilding the spell effects
 msg.build.rebuilt_game_ready_scenes_scene_files	Rebuilt game ready: {scenes} scene files and {parts} engine parts. Writing the image...
 msg.build.space_low	Not enough free space on {drive}: {free} GB free, this build needs about {need} GB. Free some space or choose another output folder, then build again.
 msg.build.space_ok	Disk space: {free} GB free on the tightest drive, about {need} GB needed.
+msg.build.the_battle_preparation_screen_could_not	The battle preparation screen could not be made. Turn that change off, or tell the developer.
+msg.build.the_battle_preparation_screen_s_file_id	The battle preparation screen's file went to file {got} on the image, but the engine was built to load file {want}, so the build stopped. Tell the developer.
 msg.build.the_bestiary_could_not_be_made	The HQ Bestiary could not be made. Turn that change off, or tell the developer.
 msg.build.the_build_ended_but_no_image	The build ended but no image was written.
 msg.build.the_build_stopped_with_an_error	The build stopped with an error. The lines above say where.

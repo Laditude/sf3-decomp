@@ -13,6 +13,7 @@
 #include "save_global.h" /* OPT_SAVE_UNIFIED: SF3GLOBAL read at boot (x002_main) */
 #include "sprite_portrait.h"   /* OPT_SPRITE_PORTRAITS: a speaker without a face (x002_portrait) */
 #include "reserve_limits.h"    /* OPT_RESERVES_ALWAYS: the deployment limits (x002_force_fit_export) */
+#include "battle_prep.h"       /* OPT_BATTLE_PREP: the battle preparation screen's overlay (x002_main) */
 /* the scene a new game of bank b goes to when the Campaign select chose it: BANK_CHOICE_SCENE + b (0x1F1 S1, 0x1F2 S2),
  * numbers no scene table has (9 bits: a warp can name them), each a new-game portal of S3's bank file
  * (tools/decomp/banks_build.py all_s3_bank) */
@@ -1660,6 +1661,8 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
 #define SCENE_RUN        CALLF(0x06054500, s32, (s32))   /* X008 (rooms, the entry) / X007 (battles, 0): the scene
                                                             run to its end; the exit taken, 9999 ends the loop */
 #define s1st_fade_wait   CALLF(FN1ST(0x06014090), void, (void))
+#define s1st_load_now    CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file read now (id, to, offset,
+                                                                                   bytes) */
 
 /* export 0: the game's main loop (X001 calls it at boot; new != 0 starts at scene 0 entry 1).
  *  - set-up: the scene file caches forgotten, the play-time task off (0x060214C8), 99 at the system bytes +12
@@ -1815,6 +1818,14 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             x002_flag_clear_stub(0x103);
             exit = SCENE_RUN(entry);
         } else {
+            /* (OPT_BATTLE_PREP, battle_prep.h) the battle preparation screen, the screen black and the battle's music on:
+             * a fresh battle (flag 0x109 clear) after a field scene (the battle set not in: the overlay and its picture
+             * take the field set's places, which the battle set is read over next), unless Start is held (BP6); the
+             * builder names the file (BPREP_FILE). Its first part is the overlay, called with the active bank */
+            if (OPT(BATTLE_PREP) && BPREP_FILE && set != 1 && !x002_flag_stub(0x109) && !(*(u16 *)0x060214AC & 0x800)) {
+                s1st_load_now(BPREP_FILE, BPREP_BASE, 0, BPREP_CODE_BYTES);
+                BPREP_ENTRY(BANK_ACTIVE, BPREP_FILE);
+            }
             if (set != 1) {
                 set = 1;
                 s1st_queue_load(0x1CA, 0x06054500);
