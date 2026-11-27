@@ -3,7 +3,7 @@
 would be the leader for those battles"), in Beetle from power-on: a team without the hero chosen, the leader it gets, the
 battle it starts, and (--defeat) the battle lost by that leader and the hub after it.
 
-    python -I emu/pd_picker_play.py IMAGE.cue OUT --save SAVE.bkr [--keep N] [--defeat] [--frames N]
+    python -I emu/pd_picker_play.py IMAGE.cue|FOLDER OUT --save SAVE.bkr [--keep N] [--defeat] [--frames N]
 
 SAVE: the internal backup RAM (a .bkr; Work/pdstand/proof_2026-11-17/SYNTHETIC_s3_complete_save.bkr is the user's own
 S3 COMPLETE save standing in for a Definitive S3 save, labelled SYNTHETIC there: docs/PD_STANDALONE.md 9.4). The boot is
@@ -107,6 +107,8 @@ def main():
     ap.add_argument('--keep', type=int, default=3); ap.add_argument('--defeat', action='store_true')
     ap.add_argument('--frames', type=int, default=6000)
     a = ap.parse_args()
+    if os.path.isdir(a.image):                       # a build's output folder: its image
+        a.image = sorted(glob.glob(os.path.join(a.image, '*.cue')))[0]
     R = Run(a)
     h = R.h
 
