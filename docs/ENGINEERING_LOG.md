@@ -1518,6 +1518,33 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
   and the modules written once, each case from a copy; functions called one after another, a frame of x003_task a call).
   emu/options2a_play.py drives the camera rows in Beetle on the image (config_page_play's helpers).
 
+- **27 Nov 2026, the Synchronology's split battles (sync4, phase 3; docs/SYNC_BATTLES.md "Phase 3")**: choices another
+  developer needs.
+  - *The record's code in X007, not X039 or the layer*: the layer has about 16 bytes left after `BANK_TR_HOLD`; X039's
+    free parts lie between pins at build-dependent places; X007 had 2,696 bytes free at its relinked end and is the only
+    caller. `splitbtl.c` is included by `x007.c` (static, always inlined); the emulator test still compiles the file
+    alone (`SPLIT_SELF` unless `SPLIT_IN_X007`). With the switch off nothing references the functions or their tables
+    (`__attribute__((unused))` keeps -Wall quiet) and the object is byte-identical.
+  - *No new scene rows*: a held battle comes back as its own row (X007 knows it by the record's battle id and skips its
+    start hooks, slots 18 and 4), a held scene as its own row with phase 2's cut-in. What the layer needed instead:
+    `BANK_TR_HOLD` (a RESUME switch whose leaving bank resumes at the switch's own scene and entry), because
+    `bank_scene_request` sees no move when the scene number stays the same. The cut's move goes to scene 255 (no row of
+    any bank) so that only the cut fires its switch; the battle's real exits (a win, a loss) never match it.
+  - *Two places for the record*: the plan holds both battles at once twice (a cutscene and the switch long each). The home
+    (X039's reservation, saved) cannot take two typical records (about 600-800 bytes each with a full force) beside the
+    1,600-byte worst case of one, so the second waits at 0x06001000 (the slave stack's never-used depth) and moves to the
+    home when the first is applied. A save can't be made while two wait, so the second place needs no save block. The
+    second place counts only while the home holds a record, and a new game clears both (`x002_new_game`), so a record
+    left from an earlier game or a soft reset is never applied.
+  - *Arming apart from the record*: the arming byte (0x060C738C) is outside the 1,600 bytes the save copies; writing
+    `SPLIT_ARMED` into a record's first byte, as the 22 Nov design did, would have erased the other battle's waiting record.
+  - *No healing at a cut* (flag 0x10B): the record restores the units' HP, MP and statuses anyway; leaving them as they
+    stand keeps a save made while the battle waits consistent with the record.
+  - *SYNTHETIC aids in the run* (`sync_run --split-aids`, also in the nightly): the AI-led forces and the forced wins
+    would end the waterfall's battles before their cut points; the aids put the force where the game's own trigger fires
+    (a unit on a region-3 cell, the bridge flag, the region flags of parts B and C) and hold back the forced wins until the
+    cut has happened.
+
 ## 27 Nov 2026, bprep1: the battle preparation screen, step 1 (the hook, the overlay's skeleton, the views)
 
 The study (Work/runs/agents/2026-11-26_battleprep_study.md) and the user's answers BP1-BP22 (round 42); report

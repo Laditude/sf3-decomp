@@ -540,7 +540,8 @@ EXTRA list), `banks_build.py sync_blocks` sets the bit.
   depth, 0x06001000-0x06001CFF zero in all of 1,458 states, SCENARIO_BANKS.md 13.11), for a battle cut while another waits
   in the home (switch 25: Medion's while Synbios's waits; switch 26: Synbios's while Medion's waits). It waits there
   through a cutscene and the bank switch only, where no save can be made, and takes the home as soon as the home's record
-  is applied (`x007_split_settle`). Not saved.
+  is applied (`x007_split_settle`). Not saved. The second place counts only while the home holds a record, and a new game
+  clears both and the arming byte (`x002_new_game`), so a record of an earlier game or of a soft reset is never applied.
 - **Arming**: a byte of its own (`SPLIT_ARM`, 0x060C738C, the home's first byte past the record's 1,600: not saved), so
   arming does not touch a waiting record. A scene arms with `split_arm()` (split.h); X007 ends the battle with 61 right
   after the reinforcements' block (a cut in slot 17), or the hook returns 61 itself (slots 6, 8).
