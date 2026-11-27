@@ -76,12 +76,12 @@ Steps (slots: what the job gives the queue's CPU budget):
                (another session works there); the script serialises itself; the step gives it --jobs 4.
   The all-in-one (26 Nov 2026; NOT in the default run: `queue --only img_aio,story_aio,sync_aio,all_build_aio,all_aio,all_report`
   or the steps queued one by one):
-  img_aio, img_aio_nosync   7  tools/builder/build.py definitive --force: the all-in-one Definitive with the builder's
-               defaults (the template's plan has the Synchronology on), img_aio_nosync the same with chronological-cut off;
+  img_aio   7  tools/builder/build.py definitive --force: the all-in-one Definitive with the builder's defaults (the
+               Synchronology is Core: always on; img_aio_nosync, dropped 27 Nov 2026, built the same image);
                then boot_check (the cartridge as the build record says)
-  story_aio_s1..s3, story_aio_nosync_s1..s3   1  emu/story_run.py on that image: the Campaign select in Gabriel's room
+  story_aio_s1..s3   1  emu/story_run.py on that image: the Campaign select in Gabriel's room
                takes the scenario (story_run --campsel, auto from the build record), then S3 as story_s3 (60,000 frames),
-               S1 / S2 as story_s1 / story_s2 (300,000 frames)                                   (after img_aio / _nosync)
+               S1 / S2 as story_s1 / story_s2 (300,000 frames)                                   (after img_aio)
   sync_aio  1  emu/sync_run.py on img_aio: the Synchronology's scripted run from power-on (SYNC_FRAMES); PASS when no check
                failed and no fault (the switches done, and why it stopped, are the reason). With phase 2's SYNTHETIC
                steps (SYNC_EVENTS, SYNC_KILL_FIRST): a line cut runs only from its scene's own event   (after img_aio)
@@ -120,7 +120,9 @@ EXT_BATTLE_STATES = [STATES + n for n in ('4', '6', '9')]           # docs/EXTEN
 WIDE_STATE = os.path.join(WORK, 'runs', 'scenes', 'sc4_load.state')  # S3 battle 301 (battle number 81) from its load
 WIDE_BANK_FILE, WIDE_BATTLE = 448, '81=X1BTL301.BIN'               # the bank in VOICEEG.DAT (file 448, unused in that battle)
 WIDE_BANK_MODULES = 'X005 X007 X008 X012 X013 X014 X017'.split()
-AIO = {'img_aio': [], 'img_aio_nosync': ['--disable', 'chronological-cut']}   # (26 Nov 2026) build.py definitive's extra options
+# (26 Nov 2026) build.py definitive's extra options. (27 Nov 2026) img_aio_nosync dropped: the Synchronology
+# (chronological-cut) is a locked Core item, so `--disable chronological-cut` changed nothing and the image equalled img_aio
+AIO = {'img_aio': []}
 SYNC_FRAMES = 300000                     # sync_aio: as long as a Standalone story run (about 50 minutes)
 # sync_aio's SYNTHETIC steps (26 Nov 2026, syncreg): phase 2's proof run's (s2p_run3, SYNC_BATTLES "Phase 2"). A line cut
 # switch is made by the leaving scene's own C at its cut line (S1's meeting: X1SARA3 f_0605E17C, from cell 2's event), so the
@@ -164,10 +166,10 @@ STEPS['all_report'] = (1, [f'all_{t}_{k}' for t in ('on', 'off', 'aio') for k in
 # img_pd waits for img_s2 (the scenario layer's builds share the builder's analysis cache); lockstep for ident, whose
 # switch-off modules it plays (waiting only: an ident FAIL is a baseline difference, the modules are still there)
 SERIAL = {'img_s2': ['img_s1'], 'img_pd': ['img_s2'], 'all_build_off': ['img_s3'], 'all_build_on': ['all_build_off'],
-          'lockstep': ['ident'], 'img_aio': ['img_pd'], 'img_aio_nosync': ['img_aio']}
+          'lockstep': ['ident'], 'img_aio': ['img_pd']}
 AIO_STEPS = list(AIO) + [f'story_{i[4:]}_{s}' for i in AIO for s in ('s3', 's1', 's2')] + ['sync_aio', 'all_build_aio']
-ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd'] + AIO_STEPS[:2] + ['all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch',
-         'ident', 'lockstep', 'play_s1', 'play_s2', 'bank_battles', 'story_s3', 'story_s1', 'story_s2'] + AIO_STEPS[2:] + \
+ORDER = ['branches', 'img_s1', 'img_s2', 'img_s3', 'img_pd'] + AIO_STEPS[:len(AIO)] + ['all_build_on', 'all_build_off', 'fast', 'ext', 'wide', 'prison', 'fixbatch',
+         'ident', 'lockstep', 'play_s1', 'play_s2', 'bank_battles', 'story_s3', 'story_s1', 'story_s2'] + AIO_STEPS[len(AIO):] + \
         [f'all_{t}_{k}' for k in range(DRIVE_PARTS) for t in ('on', 'off', 'aio')] + ['all_report', 'pc']
 # steps a default `queue` leaves out (`queue --only pc` runs them): the PC check needs the SF3PC project; the all-in-one's
 # (26 Nov 2026) are two more 7-slot builds and six long story runs
