@@ -172,9 +172,9 @@ static struct {
 /* ---- the picture (step 1) -------------------------------------------------------------------------------------- */
 /* the picture shown: its colours to palette 5, its rows to bank B1 (512 bytes apart), NBG0 that bitmap (as the battle's
  * backdrop: CHCTLA's NBG0 bits 0x12, the bitmap at 0x60000, palette 5; no scroll, zoom 1, no line scroll, window, line
- * colour, special priority or colour calculation; B1 read by NBG0 in timings 0 and 1 and not by RBG0), NBG0 and NBG1 the
- * layers on (NBG1: X003's window bodies, as the field left it) */
-static void show(void)
+ * colour, special priority or colour calculation; B1 read by NBG0 in timings 0 and 1 and not by RBG0), NBG0 the layer
+ * on, with the grid NBG1 too (X003's window bodies, as the field left it) */
+static void show(s32 grid)
 {
     const u16 *pal = (const u16 *)BPREP_BUF;
     const u32 *src = (const u32 *)(BPREP_BUF + 2 * BPREP_PIC_COLOURS);
@@ -207,7 +207,7 @@ static void show(void)
     VREG(R_SFPRMD) &= ~0x0003;
     VREG(R_CCCTL) &= ~0x0001;
     VREG(R_PRINA) = (VREG(R_PRINA) & 0xFF00) | 2;
-    VREG(R_BGON) = 0x0101 | (saved_regs[R_BGON / 2] & BGON_NBG1);
+    VREG(R_BGON) = 0x0101 | (grid ? saved_regs[R_BGON / 2] & BGON_NBG1 : 0);
 }
 
 /* ---- the force ------------------------------------------------------------------------------------------------- */
@@ -640,38 +640,41 @@ void bprep_main(u32 bank, s32 file)
 {
     const BprepTable *t = (const BprepTable *)BPREP_TABLE;
     u32 k = BPREP_NONE, before[JOBS_N];
-    s32 i, j, n = 0, pic;
+    s32 i, j, n = 0, pic, grid = (bank & 3) != 3, up = 0;
     u8 *p = (u8 *)&S;
     for (i = 0; i < (s32)sizeof S; i++) p[i] = 0;              /* (the state is not loaded: it is whatever was there) */
     for (i = 0; i < CELLS; i++) S.hface[i] = -1;
     s1st_load_wait();
-    if (!force_read()) return;          /* no table for the force or nobody in it: no screen */
+    /* the PD (bank 3; BP11 is step 5's): the picture alone until a button, as step 1. Else no table for the force or
+     * nobody in it: no screen */
+    if (grid && !force_read()) return;
     for (i = 0; i < VREGS_BYTES / 2; i++) saved_regs[i] = VREG(2 * i);
     if (t->magic == BPREP_MAGIC && file) k = t->bank_pic[bank & 3];
     pic = k < t->n && k < BPREP_PICS_MAX;
     if (pic) {
         for (i = 0; i < BPREP_PIC_COLOURS; i++) saved_cram[2][i] = MEM16(BPREP_CRAM + 2 * i);
         s1st_load_at(file, BPREP_BUF, t->pic[k].offset, t->pic[k].bytes);
-        show();
-    } else {
-        VREG(R_BGON) = saved_regs[R_BGON / 2] & BGON_NBG1;     /* no picture (BP13): the back screen and the windows */
+        show(grid);
+    } else {                            /* no picture (BP13): the back screen (and the windows) */
+        VREG(R_BGON) = grid ? saved_regs[R_BGON / 2] & BGON_NBG1 : 0;
     }
-    faces_load();
-    for (i = 0; i < JOBS_N; i++) before[i] = JOB_FN(i);
-    x003_init(0);
-    for (n = 0, i = 0; i < JOBS_N && n < 2; i++) {              /* its tasks: the jobs it added */
-        for (j = 0; j < JOBS_N && before[j] != JOB_FN(i); j++);
-        if (j == JOBS_N && JOB_FN(i)) S.tasks[n++] = JOB_FN(i);
+    if (grid) {
+        faces_load();
+        for (i = 0; i < JOBS_N; i++) before[i] = JOB_FN(i);
+        x003_init(0);
+        for (n = 0, i = 0; i < JOBS_N && n < 2; i++) {          /* its tasks: the jobs it added */
+            for (j = 0; j < JOBS_N && before[j] != JOB_FN(i); j++);
+            if (j == JOBS_N && JOB_FN(i)) S.tasks[n++] = JOB_FN(i);
+        }
+        up = grid_open();               /* (0: X003 out of windows or elements; never at a battle's load) */
     }
-    if (grid_open()) {
-        s1st_fade_in(BPREP_FADE_MODE, BPREP_FADE_FRAMES);
-        s1st_fade_wait();               /* (a fade started before the last one ends starts from its target) */
+    s1st_fade_in(BPREP_FADE_MODE, BPREP_FADE_FRAMES);
+    s1st_fade_wait();                   /* (a fade started before the last one ends starts from its target) */
+    if (up) {
         screen();
         force_write();
-    } else {                            /* (X003 out of windows or elements: never at a battle's load) */
-        s1st_fade_in(BPREP_FADE_MODE, BPREP_FADE_FRAMES);
-        s1st_fade_wait();
-    }
+    } else
+        do s1st_frame_wait(1); while (!(PAD_EDGE & 0x0F00));   /* Start, A, C or B */
     s1st_fade_black(BPREP_FADE_MODE, BPREP_FADE_FRAMES);
     if (S.win) x003_window_close(S.win);                        /* its elements and cursors freed as the screen fades */
     s1st_fade_wait();
