@@ -452,6 +452,29 @@ Each fix's history: its catalog item (`x-decided`, `x-built`) and `BUGS_AND_FIXE
   use/equip or another trait); behind the counter, Gamble (at a Haggle's rate from the front, 100 % from behind: a random
   mithril item of that mithril's pool for 9,500, with the blacksmith's line quoted in the spec). A mod, so built after the
   foundations (23-24 Nov rule); questions on the sheet now.
+- **27 Nov 2026, round 45** (24 answers verbatim, each with its row's assumption and options, in `answers_45.md`). Short form:
+  - Blacksmith mod BS1-BS10 (a mod: built after the foundations): BS1 Gamble "round the back" is fine; "Premium disc has
+    no exploration or town. It shouldn't get anything like that". BS2 reforge: "Equipped yes, cursed yes, broken no (must
+    be repaired), and equipped+cursed no (must be priest cured)." BS3 Request by the character's equippable weapon types
+    across all crafting lists; "Orchalcum only in Scn3 chapter 5 onwards." BS4 only basic shop weapons are tempered, each
+    swapped for a new version (about 70-80), "generally all of them will receive +1/+1 to their rank, some gain weak
+    specials or improved stats". BS5 the user provides the list ("tempered" note column); tempered weapons in green text
+    on the status screen plus a sparkle from the Confuse icon at the icon's top left. BS6 no trait replacement (separate
+    weapons). BS7 "75% of the purchase price of the weapon." BS8 Gamble's materials by scenario and chapter (follow-up on
+    the sheet: S1/S2 chapter 6), once per visit (decline: re-enter the room), the front uses the Haggle Adjustment
+    setting. BS9 "A)" (delivered first as today, then the menu). BS10 the Ease of Use item applies to the original and the
+    new menu (Craft opens Request's menu once a material and character are chosen, at the mod's prices).
+  - Reserves: RA4 "As built" (3 wide; reserves-3-grid4 not wanted). RA6 "1A, 2B": in the PD only the leader's fall loses;
+    the opening line left out when the hero is not in the team. RA7 "b)": the fit keeps only the leader and Gracia.
+  - Options: OP1 "A)" (Fastest's 10 frames), OP2 "A)" (every speed), OP3 town jingles with Battle Map Sounds, OP4 "Yes,
+    the Y button angle" and "As built", OP5 built rows on by default; Text Pause's help line "Text box remains longer".
+  - Synchronology waterfall: scene 103 dropped with its two force changes kept, unseen ("a)"; "The Zero/Eldar patch is
+    just going to be a way of swapping them so that Eldar takes Zero's role in the story while Zero stays with Synbios.");
+    B15 won before the ambush: "a)" (fall back to phase 1's order); a resumed battle lost: "b)" (the whole waterfall again
+    from the first cut).
+  - Battle preparation: BPS1 "1" (follow-up on the sheet), BPS2 "b)" (time on the screen moves the rolls: no seed
+    restore), BPS3 "B) the picture of Unoma in gabriel's room that's used as the standard reserves screen background"
+    (the PD's background).
 - **27 Nov 2026, round 44** (verbatim in `answers_44.md`):
   - Royal Guard / White Lord pictures and the PD's name: "1 - yes / 2 - yes" (the pictures show the units meant; the PD
     Standalone also calls 0x69 "White Lord").
