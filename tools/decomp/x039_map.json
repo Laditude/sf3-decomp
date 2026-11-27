@@ -36,7 +36,11 @@
   {"name": "su_carry",       "at": "060C37C8", "room": 452, "option": "SAVE_UNIFIED",     "macro": "SU_AT_CARRY",   "caller": "X032"},
   {"name": "x039_ts_show",   "at": "060C4C20", "room": 284, "option": "TURN_ORDER_STRIP", "macro": "TS_AT_SHOW",    "caller": "X007"},
   {"name": "x039_ts_marks",  "at": "060C6320", "room": 300, "option": "TURN_ORDER_STRIP", "macro": "TS_AT_MARKS",   "caller": "X007"},
-  {"name": "x039_bc_sort",   "at": "060C6958", "room": 312, "option": "BOOKCASE_ORDERED", "macro": "BC_AT_SORT",    "caller": "X025"}
+  {"name": "x039_bc_sort",   "at": "060C6958", "room": 312, "option": "BOOKCASE_ORDERED", "macro": "BC_AT_SORT",    "caller": "X025"},
+  {"name": "x039_split_begin",  "at": "060C59FC", "room": 108, "option": "SPLIT_BATTLE (the relinked all-in-one only)", "macro": "SP_AT_BEGIN",  "caller": "X007", "layouts": ["relinked"], "why": "27 Nov 2026, sync4b: the split battles' code out of X007 (its room); room = its whole code, which only the relinked layout holds"},
+  {"name": "x039_split_resume", "at": "060C5DF0", "room": 776, "option": "SPLIT_BATTLE (the relinked all-in-one only)", "macro": "SP_AT_RESUME", "caller": "X007", "layouts": ["relinked"]},
+  {"name": "x039_split_cut",    "at": "060C64A8", "room": 856, "option": "SPLIT_BATTLE (the relinked all-in-one only)", "macro": "SP_AT_CUT",    "caller": "X007", "layouts": ["relinked"]},
+  {"name": "x039_fac_pick",     "at": "060C6B18", "room": 72,  "option": "CONFIG_PAGE and FAST_AUTO_CURSOR", "macro": "CFG_AT_FAC_PICK", "caller": "X007", "why": "27 Nov 2026, sync4b: x007_fac_pick out of X007 (its room); room = its code; the packed layout moves it (a jump at the mark, 32 bytes there)"}
  ],
  "helpers": [
   {"name": "su_place",      "at": "060C1524", "room": 12,  "option": "SAVE_UNIFIED"},

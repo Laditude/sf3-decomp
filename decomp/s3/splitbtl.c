@@ -25,9 +25,9 @@
  * A character is present when +0x98 or +0x99 is set, a monster when its maximum HP (+0x10) is.
  *
  * Built two ways (27 Nov 2026): alone (emu/split_battle_test.py compiles this file with SPLIT_SELF, the functions of their
- * own), or included by decomp/s3/x007.c (whatever OPT_SPLIT_BATTLE: static and inlined into x007_battle, so with the
- * switch off nothing calls them and no byte is made). */
-#ifndef SPLIT_IN_X007
+ * own), or included by decomp/s3/x039.c with OPT_SPLIT_BATTLE (static and inlined into its HELPERs x039_split_cut and
+ * x039_split_resume, which X007 calls by address: split.h; sync4b, 27 Nov 2026: in X007 they left no room). */
+#ifndef SPLIT_IN_X039
 #define SPLIT_SELF
 #endif
 #include "split.h"

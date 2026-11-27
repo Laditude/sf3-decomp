@@ -8,8 +8,7 @@
  * note). */
 #include "sf3.h"
 #include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
-#define SPLIT_IN_X007
-#include "splitbtl.c"            /* OPT_SPLIT_BATTLE (split.h): the continuation record of a battle that stops partway */
+#include "split.h"              /* OPT_SPLIT_BATTLE: the continuation record of a battle that stops partway (X039's code) */
 #include "config_page.h"   /* OPT_CONFIG_PAGE: the cursor's, the enemies' and the palette's settings in the game state */
 #define UM_ANY          (OPT(UNBROKEN_MUSIC) || OPT(UNBROKEN_MUSIC_BATTLE))   /* Unbroken Music (options.h UM_BEGIN ..) */
 
@@ -1740,7 +1739,9 @@ ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
 #define FAC_FAST            1
 #endif
 #if CFG_HAS_CURSOR
-ORIG(0x06058400) s32 x007_fac_pick(u8 *g, s32 mode);
+/* (27 Nov 2026, sync4b) in X039 (x039_fac_pick, config_page.h CFG_AT_FAC_PICK): X007's room in the all-in-one with the
+ * Synchronology */
+#define x007_fac_pick       CALLF(CFG_AT_FAC_PICK, s32, (u8 *, s32))
 #endif
 #if CFG_HAS_PALETTE
 ORIG(0x06058440) void x007_cb_make(void);
@@ -3326,23 +3327,8 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
     } while (0)
 #endif
 
-#if CFG_HAS_CURSOR
-/* (OPT_CONFIG_PAGE, 24 Nov 2026) x007_target_pick's marker G (none: 0) at the normal speed (0x100000, acceleration half), or
- * twice it for the AI's own target cursor (MODE bit 0) while the game state's cursor is fast (config_page.h CFG_CURSOR);
- * returns the pause at each of the AI's candidates: 5 frames fast, 10 normal. In x007_player_turn's dead tail: the pick
- * has no room for the choice */
-HELPER(0x06058400)
-ORIG(0x06058400) s32 x007_fac_pick(u8 *g, s32 mode)
-{
-    s32 fast = CFG_FAST_CURSOR(), sp = 0x100000;
-    if (g) {
-        if (fast && (mode & 1)) sp = 0x200000;
-        *(s32 *)(g + 52) = sp;
-        *(s32 *)(g + 56) = sp >> 1;
-    }
-    return fast ? 5 : 10;
-}
-#endif
+/* (OPT_CONFIG_PAGE) x007_target_pick's marker speed and pause: X039's x039_fac_pick (decomp/s3/x039.c; until 27 Nov 2026
+ * x007_fac_pick in x007_player_turn's dead tail, 0x06058400) */
 
 #if CFG_HAS_PALETTE
 /* (OPT_CONFIG_PAGE, 24 Nov 2026) x007_map_look's palette colours for a picked unit's range, the palette the game state's
@@ -3987,32 +3973,6 @@ static inline __attribute__((always_inline)) s32 x007_guest_control(s32 u, const
     return OPT(CONTROL_MELINDA) && !q[0x97] && m == 0x76 && !BANK_BATTLE_S1S2;
 }
 
-/* (OPT_SPLIT_BATTLE, 27 Nov 2026: the Synchronology's phase 3, docs/SYNC_BATTLES.md "Phase 3") the waiting record of the
- * battle starting (split.h: the home, then the second), 0 none: a record names its battle (+4, the game state's id) */
-static inline __attribute__((always_inline)) u8 *x007_split_find(void)
-{
-    u8 id = GS[0x19];
-    if (SPLIT_REC[0] == SPLIT_VERSION && SPLIT_REC[4] == id) return SPLIT_REC;
-    /* (the second place holds a record only while the home holds another: a stale one, a soft reset in that window
-     * and a save loaded after, is not taken) */
-    if (SPLIT_TMP[0] == SPLIT_VERSION && SPLIT_TMP[4] == id && SPLIT_REC[0] == SPLIT_VERSION) return SPLIT_TMP;
-    return 0;
-}
-/* a battle file's variables a continuation keeps (split.h SplitVar), by battle id: S2 battle 10 (id 0x32, X1BTL210) its
- * round of part B (0x060610EC: part C waits for a later round). A local table (x007_battle's `sv`: a module's C has no
- * .rodata) */
-#define X007_SPLIT_VARS_SET(v)  ((v).addr = 0x060610EC, (v).len = 1)
-#define X007_SPLIT_NVARS        (GS[0x19] == 0x32 ? 1 : 0)
-/* the home's record applied: a second waiting one (cut while the home's waited) takes the home, where a save keeps it */
-static inline __attribute__((always_inline)) void x007_split_settle(const u8 *rec)
-{
-    s32 i, n;
-    if (rec != SPLIT_REC || SPLIT_TMP[0] != SPLIT_VERSION) return;
-    n = (SPLIT_TMP[2] << 8) | SPLIT_TMP[3];
-    for (i = n - 1; i >= 0; i--) SPLIT_REC[i] = SPLIT_TMP[i];
-    SPLIT_TMP[0] = 0;
-}
-
 ORIG(0x0605A1D0) s32 x007_battle(void)
 {
 #if OPT_FIX_TURN_LIST_SIZE
@@ -4023,11 +3983,10 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
     u8 *q, *o, *g, *prev, *m;
     s32 u, n, id, k, res, sub, t0, sa, sb, pk, h, h2, sp, dx, dz, ctl;
     u8 *sr = 0;
-    SplitVar sv;
-    /* (OPT_SPLIT_BATTLE) a battle coming back with a waiting record: its memory was another battle's (the other
-     * scenario's), so it is set up fresh (deployment, monsters) without its start hooks (slots 18 and 4: the intro), and
-     * the record laid over it, whatever flag 0x109 says (a scene's own return to it sets the flag) */
-    if (OPT(SPLIT_BATTLE) && (sr = x007_split_find()) != 0) x002_flag_clear_stub(0x109);
+    /* (OPT_SPLIT_BATTLE, the Synchronology's phase 3: split.h, X039's code) a battle coming back with a waiting record: its
+     * memory was another battle's (the other scenario's), so it is set up fresh (deployment, monsters) without its start
+     * hooks (slots 18 and 4: the intro), and the record laid over it, whatever flag 0x109 says (x039_split_begin clears it) */
+    if (OPT(SPLIT_BATTLE)) sr = x039_split_begin();
     if (!x002_flag_stub(0x109) && !sr) CALLF(SCENE_HOOK(18), void, (s32))(0);
     x007_sheets_load();
     x007_nothing();
@@ -4055,11 +4014,7 @@ ORIG(0x0605A1D0) s32 x007_battle(void)
     }
     /* (OPT_SPLIT_BATTLE) the fresh set-up above is done: the record laid over it, and the battle resumed as the engine's own
      * resume does (flag 0x109: no slots 5 and 6 first) */
-    if (OPT(SPLIT_BATTLE)) X007_SPLIT_VARS_SET(sv);
-    if (OPT(SPLIT_BATTLE) && sr && split_apply(sr, &sv, X007_SPLIT_NVARS) >= 0) {
-        x002_flag_set_stub(0x109);
-        x007_split_settle(sr);
-    }
+    if (OPT(SPLIT_BATTLE) && sr) x039_split_resume(sr);
     u = TURN_CUR;
     if (u == -1) u = GS[0x100];
     x007_map_return(u);
@@ -4372,16 +4327,11 @@ done:
         x002_flag_set_stub((*(s16 *)(GS + 24) & 127) + 0x380);
     }
     if (res == 62) CALLF(SCENE_HOOK(11), void, (s32))(0);
-    /* (OPT_SPLIT_BATTLE) a cut a scene armed: the record (in the home, or the second place while another battle waits
-     * there); no flag 0x109 (the next scene and the other battle start as their own) and no healing (flag 0x10B: the force
-     * waits as it stands) */
-    if (OPT(SPLIT_BATTLE) && res == 61 && SPLIT_ARM == SPLIT_ARMED) {
-        SPLIT_ARM = 0;
-        X007_SPLIT_VARS_SET(sv);
-        split_capture(SPLIT_REC[0] == SPLIT_VERSION ? SPLIT_TMP : SPLIT_REC, &sv, X007_SPLIT_NVARS);
-        x002_flag_set_stub(0x10B);
-    } else if (res == 61)
-        x002_flag_set_stub(0x109);
+    /* (OPT_SPLIT_BATTLE) a cut a scene armed: x039_split_cut writes the record (in the home, or the second place while
+     * another battle waits there) and gives flag 0x10B: no healing (the force waits as it stands) and no 0x109 (the next
+     * scene and the other battle start as their own); else 0x109, the original's */
+    if (res == 61)
+        x002_flag_set_stub(OPT(SPLIT_BATTLE) ? x039_split_cut() : 0x109);
     if (!x002_flag_stub(0x10B)) x002_export65(-1);
     x002_flag_clear_stub(0x10B);
     /* OPT_RESERVES_ALWAYS in the PD's battles (RA2): the hub's leader (0) back, the battle's (x012_battle_deploy) kept only

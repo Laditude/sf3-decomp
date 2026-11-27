@@ -1545,6 +1545,27 @@ the S3 scene files and each scenario's 159-169 scene files one after another.
     (a unit on a region-3 cell, the bridge flag, the region flags of parts B and C) and hold back the forced wins until the
     cut has happened.
 
+- **27 Nov 2026, the split battles' code moved to X039 (sync4b; docs/SYNC_BATTLES.md "The continuation record")**: the
+  first fit check of the all-in-one with the Synchronology and the Definitive preset found X007 1,366 bytes over. The
+  2,696 bytes the relink reported "free at the end" were relink_modules.ROOM (S1's battle functions, 2,168 bytes, and
+  the battle block's 520): the preset alone leaves X007's code 290 bytes, so no shrinking of the inlined code could fit.
+  - *X039, not the layer or an overlay*: the layer has 16 bytes left; an overlay needs a region free through a battle's
+    set-up and end (with evidence) and a load at both points. X039 is resident from x002_main's first load to the ending
+    (x039_map.json), already hosts X007's TURN_ORDER_STRIP helpers by address, and its relinked layout has about 6,400
+    bytes free below the record's home with the Definitive preset (8,016 with the reservation). The code is three pins
+    (begin, resume, cut; the two record functions inlined into the last two), placed in the relinked free tail clear of
+    every other pin, island and the reservation, each with its whole code in x039_map.json (`"layouts": ["relinked"]`).
+    The packed layout can't hold them, so X039's packed build stops with the switch (tolerated as "not packable"; the
+    image takes the relinked X039 anyway). X007 keeps 52 bytes of hooks.
+  - *x007_fac_pick to X039 as well* (CONFIG_PAGE, 72 bytes, pin 0x060C6B18): with the hooks X007 had 254 bytes spare;
+    the coordinator's aim was 300. It is self-contained (the game state's cursor nibble and the marker's two words), runs
+    at every target pick (the sync run's battles exercise it) and compiles to the same instructions. X007 then has 326
+    bytes spare in the all-in-one with the Synchronology, 414 in S1's and S2's builds. The next candidate if X007 needs
+    room again: `x007_cb_make` (248 bytes, the palette's colours, self-contained; tests: emu/colour_blind_scope_test.py,
+    emu/config_page_play.py).
+  - *fitcheck's spare without the room*: the relink's manifest now records `room` (the region's end the code had to
+    leave: ROOM, X039's reservations) and fitcheck subtracts it, so X007 shows its 326 bytes, not 3,022.
+
 ## 27 Nov 2026, bprep1: the battle preparation screen, step 1 (the hook, the overlay's skeleton, the views)
 
 The study (Work/runs/agents/2026-11-26_battleprep_study.md) and the user's answers BP1-BP22 (round 42); report

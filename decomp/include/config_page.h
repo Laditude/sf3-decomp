@@ -177,5 +177,9 @@
 #define CFG_GET(k, def, last)   ({ u32 _b = (u32)CFG_RAW(k) - 1; _b <= (u32)(last) ? _b : (u32)(def); })
 /* the cursor fast: anything but "normal" (1) in its nibble, as its default is fast (CFG_DEF_CURSOR) */
 #define CFG_FAST_CURSOR()   ((CFG_STATE[CFG_B_A] & 15) != 1)
+/* (27 Nov 2026, sync4b) X039's x039_fac_pick (decomp/s3/x039.c; tools/decomp/x039_map.json pin), which X007's
+ * x007_target_pick calls by address: the marker's speed and the pause by the game state's cursor (x007_fac_pick in
+ * X007 until then, moved for X007's room with the Synchronology's split battles) */
+#define CFG_AT_FAC_PICK     0x060C6B18
 
 #endif

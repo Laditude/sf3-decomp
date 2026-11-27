@@ -5007,8 +5007,9 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   top and the value names (x 0xF0) as the first page draws its messages; nothing is written until a value changes. With
   the page the sound test (0x06088A88, 764 bytes of C for its 760) stays the original's code in packed builds.
 - **Readers**: X007 `x007_battle`'s turn-start flight (fast: the marker's +52 doubled, +56 = +52 / 4; normal: +56 =
-  +52 / 8, MAP_OBJ's likewise) and `x007_target_pick` through `x007_fac_pick` (HELPER 0x06058400 in `x007_player_turn`'s
-  dead tail: the AI marker's +52 0x200000 or 0x100000, the rest at each candidate 5 or 10 frames); `x007_ai_turn` and
+  +52 / 8, MAP_OBJ's likewise) and `x007_target_pick` through `x039_fac_pick` (X039 pin 0x060C6B18 since 27 Nov 2026, sync4b, for X007's room;
+  before, `x007_fac_pick`, HELPER 0x06058400 in `x007_player_turn`'s dead tail: the AI marker's +52 0x200000 or 0x100000,
+  the rest at each candidate 5 or 10 frames); `x007_ai_turn` and
   `x007_unit_walk_path` (enemy speed and Instant); `x007_map_look` through `x007_cb_make` (HELPER 0x06058440: the
   palette's 33 colours into CB_RGB at each pick); 1ST `s1st_sound_pump` through `s1st_wq_level` (HELPER 0x06017EB8 in
   `sl_seq_volume`'s dead tail; the pump's slot had 48 bytes, the read in place cost 80 more); X014 `x014_tint` (the rows
@@ -6789,7 +6790,9 @@ while it doesn't equal one.
   after part D (exit 2: Stump 105.1). Parts B and C end by setting 0x109, mode 999 and scene 16 entry 0, but the
   dispatcher's region word 1 = 1 after them takes exit 1. The scene is a cutscene of its own actors
   (`x022_cutscene_start` tables), not the battle's units: the battle's memory is untouched while it runs.
-- **X007 with OPT_SPLIT_BATTLE** (the Synchronology): `decomp/s3/splitbtl.c` is compiled into x007.c. A record names its
+- **X007 with OPT_SPLIT_BATTLE** (the Synchronology): `decomp/s3/splitbtl.c` is compiled into x039.c (27 Nov 2026, sync4b:
+  three pins X007 calls, `x039_split_begin` 0x060C59FC, `x039_split_resume` 0x060C5DF0, `x039_split_cut` 0x060C64A8; in
+  X007 the code left the all-in-one's X007 1,366 bytes over its room). A record names its
   battle (+4 = game state +0x19). At `x007_battle`'s start a record of this battle (home 0x060C6D4C, then 0x06001000)
   clears flag 0x109 and the battle is set up fresh without slots 18 and 4, the record laid over it and 0x109 set; a scene
   arms the cut with the byte 0x060C738C (`split_arm`), X007 ends the battle after the reinforcements' block (61) or the

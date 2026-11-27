@@ -355,6 +355,74 @@ ORIG(0x060C2DF4) void su_cont(u8 *buf, s32 op)
 {
     su_cont_body(buf, op);
 }
+
+/* The split battles' code (27 Nov 2026, sync4b; decomp/include/split.h, decomp/s3/splitbtl.c, docs/SYNC_BATTLES.md "Phase
+ * 3"): X007's x007_battle calls these three by address (split.h SP_AT_*). In x007.c they took 1,744 bytes of x007_battle
+ * and left the all-in-one's X007 1,366 bytes over its room; here X007 keeps the calls. Pins in the relinked layout's free
+ * tail (x039_map.json); the packed layout can't hold them (its largest free part is 300 bytes), so with the switch X039
+ * is relinked only, as su_cont's record is */
+#define SPLIT_X039
+#define SPLIT_IN_X039
+#include "splitbtl.c"
+#define sp_flag_set         CALLF(0x0602A09C, s32, (u32))   /* X002 export 13 */
+#define sp_flag_clear       CALLF(0x0602A0A8, s32, (u32))   /* X002 export 14 */
+/* a battle file's variables a continuation keeps (split.h SplitVar), by battle id: S2 battle 10 (id 0x32, X1BTL210) its
+ * round of part B (0x060610EC: part C waits for a later round). A local table (a module's C has no .rodata) */
+#define SP_VARS_SET(v)      ((v).addr = 0x060610EC, (v).len = 1)
+#define SP_NVARS            (SPLIT_GS[0x19] == 0x32 ? 1 : 0)
+
+/* the waiting record of the battle starting (the home's, then the second place's: a record names its battle, +4 the game
+ * state's id), 0 none; with one, flag 0x109 cleared: its memory was another battle's (the other scenario's), so it is set
+ * up fresh (deployment, monsters) without its start hooks (slots 18 and 4: the intro), whatever the flag says (a scene's
+ * own return to it sets it) */
+HELPER(0x060C59FC)
+__attribute__((noinline, noclone))
+ORIG(0x060C59FC) u8 *x039_split_begin(void)
+{
+    u8 id = SPLIT_GS[0x19], *r = 0;
+    if (SPLIT_REC[0] == SPLIT_VERSION && SPLIT_REC[4] == id) r = SPLIT_REC;
+    /* (the second place holds a record only while the home holds another: a stale one, a soft reset in that window
+     * and a save loaded after, is not taken) */
+    else if (SPLIT_TMP[0] == SPLIT_VERSION && SPLIT_TMP[4] == id && SPLIT_REC[0] == SPLIT_VERSION) r = SPLIT_TMP;
+    if (r) sp_flag_clear(0x109);
+    return r;
+}
+
+/* the fresh set-up is done: the record laid over it and the battle resumed as the engine's own resume does (flag 0x109:
+ * no slots 5 and 6 first); the home's record applied, a second waiting one (cut while the home's waited) takes the home,
+ * where a save keeps it */
+HELPER(0x060C5DF0)
+__attribute__((noinline, noclone))
+ORIG(0x060C5DF0) void x039_split_resume(u8 *rec)
+{
+    SplitVar sv;
+    s32 i, n;
+    SP_VARS_SET(sv);
+    if (split_apply(rec, &sv, SP_NVARS) < 0) return;
+    sp_flag_set(0x109);
+    if (rec != SPLIT_REC || SPLIT_TMP[0] != SPLIT_VERSION) return;
+    n = (SPLIT_TMP[2] << 8) | SPLIT_TMP[3];
+    for (i = n - 1; i >= 0; i--) SPLIT_REC[i] = SPLIT_TMP[i];
+    SPLIT_TMP[0] = 0;
+}
+
+/* a battle ended with result 61: the flag X007 sets. A cut a scene armed (slot 17's cutscene at the reinforcements' arrival,
+ * or a hook that returned 61 itself): the record (in the home, or the second place while another battle waits there) and
+ * 0x10B: no healing (the force waits as it stands), no 0x109 (the next scene and the other battle start as their own).
+ * Else 0x109, the original's */
+HELPER(0x060C64A8)
+__attribute__((noinline, noclone))
+ORIG(0x060C64A8) s32 x039_split_cut(void)
+{
+    SplitVar sv;
+    if (SPLIT_ARM != SPLIT_ARMED) return 0x109;
+    SPLIT_ARM = 0;
+    SP_VARS_SET(sv);
+    split_capture(SPLIT_REC[0] == SPLIT_VERSION ? SPLIT_TMP : SPLIT_REC, &sv, SP_NVARS);
+    return 0x10B;
+}
+#undef sp_flag_set
+#undef sp_flag_clear
 #endif
 
 #ifdef SU_SYNC
@@ -670,5 +738,27 @@ ORIG(0x060C6958) void x039_bc_sort(s16 *ent, s32 count, u8 *keys)
             }
         }
     }
+}
+#endif
+
+#include "config_page.h"
+#if CFG_HAS_CURSOR
+/* (OPT_CONFIG_PAGE, 24 Nov 2026; moved from X007 27 Nov 2026, sync4b: X007's room in the all-in-one with the
+ * Synchronology) x007_target_pick's marker G (none: 0) at the normal speed (0x100000, acceleration half), or twice it for
+ * the AI's own target cursor (MODE bit 0) while the game state's cursor is fast (config_page.h CFG_CURSOR); returns the
+ * pause at each of the AI's candidates: 5 frames fast, 10 normal. X007 calls it by address (config_page.h CFG_AT_FAC_PICK,
+ * a pin in tools/decomp/x039_map.json); its mark in 0x060C6A90's dead tail (its C 134 of 168 bytes: the packed layout
+ * moves it, a jump at the mark) */
+HELPER(0x060C6B18)
+__attribute__((noinline, noclone))
+ORIG(0x060C6B18) s32 x039_fac_pick(u8 *g, s32 mode)
+{
+    s32 fast = CFG_FAST_CURSOR(), sp = 0x100000;
+    if (g) {
+        if (fast && (mode & 1)) sp = 0x200000;
+        *(s32 *)(g + 52) = sp;
+        *(s32 *)(g + 56) = sp >> 1;
+    }
+    return fast ? 5 : 10;
 }
 #endif

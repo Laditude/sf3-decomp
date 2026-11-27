@@ -3,8 +3,9 @@
  * changed in a compact record; entered again, it is set up as a fresh battle (deployment, monster set-up) and the
  * record is laid over it.
  *
- * (27 Nov 2026, the Synchronology's phase 3: docs/SYNC_BATTLES.md "Phase 3") X007 holds the code (splitbtl.c compiled into
- * x007.c), the record names its battle (+4, the game state's battle id +0x18), and two battles can wait at once:
+ * (27 Nov 2026, the Synchronology's phase 3: docs/SYNC_BATTLES.md "Phase 3") X039 holds the code (sync4b: splitbtl.c
+ * compiled into x039.c, three HELPERs X007's x007_battle calls by address, below; in X007 it left the all-in-one's X007
+ * 1,366 bytes over), the record names its battle (+4, the game state's battle id +0x18), and two battles can wait at once:
  * - the home, SPLIT_REC_ADDR: X039's reserved tail (tools/decomp/x039_map.json; saved with the game, save_unified.h
  *   su_cont); the waiting battle a save keeps;
  * - the second, SPLIT_TMP_ADDR: a battle cut while another waits in the home (the waterfall: Medion's battle at the end
@@ -47,12 +48,32 @@ typedef struct {
 /* split_capture: the record written at the cut (rec, SPLIT_REC_MAX bytes at most): its size, or -1 (no room: no record).
  * split_apply: the record laid over a freshly set-up battle: its size, or -1 for no record (byte 0 not SPLIT_VERSION) or
  * a record of another variable count. The record is cleared after.
- * Standalone (SPLIT_SELF: emu/split_battle_test.py compiles splitbtl.c alone) they are functions of their own; in X007
- * (x007.c includes splitbtl.c, whatever the switch: with it off nothing calls them and no byte is made) they are static
- * and inlined into x007_battle, their only caller */
+ * Standalone (SPLIT_SELF: emu/split_battle_test.py compiles splitbtl.c alone) they are functions of their own; in X039
+ * (x039.c includes splitbtl.c with OPT_SPLIT_BATTLE) they are static and inlined into the HELPERs below */
 #ifdef SPLIT_SELF
 s32 split_capture(u8 *rec, const SplitVar *vars, s32 nvars);
 s32 split_apply(u8 *rec, const SplitVar *vars, s32 nvars);
+#endif
+
+/* X039's HELPERs for X007 (27 Nov 2026, sync4b; decomp/s3/x039.c, tools/decomp/x039_map.json pins: only the relinked
+ * all-in-one with the Synchronology has them, its X039 resident from x002_main's first load to the ending, so through every
+ * battle's set-up and end). X007's x007_battle calls them by address:
+ * - x039_split_begin: at the battle's start, the waiting record of this battle (the home's, else the second place's while
+ *   the home holds another), 0 none; with one, flag 0x109 cleared (the battle is set up fresh without its start hooks);
+ * - x039_split_resume(rec): after the fresh set-up, the record laid over it (the battle's variables: S2 battle 10's round
+ *   0x060610EC), then flag 0x109 (the engine's own resume: no slots 5 and 6 first) and a second waiting record into the home;
+ * - x039_split_cut: at the end of a battle with result 61, the flag X007 sets: 0x10B (no healing) after writing the record
+ *   when a scene armed the cut (the home, or the second place while another waits there), else 0x109 (the original's)
+ * Pins in the relinked layout's free tail, clear of the other pins, islands and the record's home (x039_map.json, each
+ * with its whole code: 108, 776 and 856 bytes); the packed layout holds none of them (its largest free part is 300 bytes),
+ * so with the switch X039 is built by the relink only */
+#define SP_AT_BEGIN     0x060C59FC      /* in 0x060C59DC's slot, to 0x060C5A68 (the island at 0x060C5CEC above) */
+#define SP_AT_RESUME    0x060C5DF0      /* in 0x060C5DEC's, to 0x060C60F8 (su_keep's packed mark 0x060C6104 above) */
+#define SP_AT_CUT       0x060C64A8      /* in 0x060C644C's, to 0x060C6800 (after TURN_ORDER_STRIP's x039_ts_marks) */
+#ifndef SPLIT_X039
+#define x039_split_begin    CALLF(SP_AT_BEGIN, u8 *, (void))
+#define x039_split_resume   CALLF(SP_AT_RESUME, void, (u8 *))
+#define x039_split_cut      CALLF(SP_AT_CUT, s32, (void))
 #endif
 
 #endif

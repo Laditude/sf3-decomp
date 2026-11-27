@@ -1205,6 +1205,9 @@ def relink(name, out_dir, pins=(), verbose=False, game=None):
                     free=free, pinned=sorted({p_ for p_ in pins if new.get(p_) == p_}), map=[[o, a, secs[f'.orig.0x{o:08X}'][0]] for o, a in sorted(new.items())],
                     islands=[[s, e] for s, e, w in islands if not w.startswith(('hole', 'ext-gap'))], odd=odd, middle=middle,
                     **({'hole': list(hole)} if hole else {}),
+                    # (sync4b, 27 Nov 2026) the region's end the code had to leave (ROOM: another file's; X039's reservations):
+                    # inside `free`, which counts the whole region, but not the code's (fitcheck.py's spare leaves it out)
+                    **({'room': hi - hi_lay} if not ext and hi_lay < hi else {}),
                     **({'ext': list(ext), 'ext_code': ext_code, 'orig_size': len(x.data)} if ext else {}),
                     **({'jumps': [list(j) for j in jumps]} if jumps else {}),
                     **({'relaxed': True, 'unrelaxed': relaxed[0]} if relaxed else {}))
