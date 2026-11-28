@@ -621,7 +621,8 @@ def s3_films_check(plan):
     if f.no_fmv(sw): return []                      # No FMV: nothing is placed (placeholders in S3's files)
     if len(f.chosen(sw, 'opening')) != 1: out.append(wording.t('msg.build.films.one_of_kind_opening'))
     if len(f.chosen(sw, 'logo')) != 1: out.append(wording.t('msg.build.films.one_of_kind_logo'))
-    if 'FILM_END_S3' not in sw: out.append(wording.t('msg.build.films.s3_ending_kept'))
+    # (28 Nov 2026, O174) by name: the ending's switch is valued (FILM_END_S3=2, its Form), so `in sw` never matched
+    if 'FILM_END_S3' not in [s.split('=')[0] for s in sw]: out.append(wording.t('msg.build.films.s3_ending_kept'))
     return out
 
 
