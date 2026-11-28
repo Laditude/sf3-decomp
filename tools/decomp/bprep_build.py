@@ -58,6 +58,14 @@ def header():
 H = header()
 
 
+def bprep_locked():
+    """battle_prep.h's BPREP_LOCKED(bank, b) as a Python function (X002's test for a battle with locks)"""
+    h = open(os.path.join(INC, 'battle_prep.h'), encoding='utf-8').read()
+    m = re.search(r'#define\s+BPREP_LOCKED\(bank, b\)((?:[^\n]*\\\n)*[^\n]*)', h)
+    body = m.group(1).replace('\\\n', ' ').replace('&&', ' and ').replace('||', ' or ')
+    return eval('lambda bank, b: ' + body)
+
+
 # ---- the picture -------------------------------------------------------------------------------------------------
 
 def s1_disc(given=None):
@@ -293,6 +301,9 @@ def table(pics, scenario, yn=(0, 0)):
     for k in range(H['BPREP_PICS_MAX']):
         t += struct.pack('>II', *(offs[k] if k < n else (0, 0)))
     locks = _locks().get(scenario, [])
+    listed = bprep_locked()
+    missing = sorted({b for b, *_ in locks if not listed(BANKS[scenario], b)})
+    if missing: sys.exit(f'locks for battles {missing} ({scenario}) are not in battle_prep.h BPREP_LOCKED: X002 would not read the overlay there')
     if len(locks) > H['BPREP_LOCKS_MAX']: sys.exit(f'{len(locks)} locks: more than the table holds')
     t += struct.pack('>HHBB', yn[0], yn[1], len(locks), 0)
     for b, kind, cid, lim, flag in locks:
