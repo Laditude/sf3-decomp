@@ -5083,6 +5083,21 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   wait for a button (codes 1, 2), the end (0, 30) or a window animation (15); X008 `x008_lv_message` and X014 `x014_message`
   read their after-message wait from 4-entry tables by +0xFC & 3 (0x0605B2B4..B7 reversed: 10, 20, 30, 45; 0x06099E74: 45, 30,
   20, 10), where 4 & 3 is Slow's 45: Instant takes Fastest's 10.
+- **Instant went on past a page's end** (textbug, 28 Nov 2026, the user's Synchronology state: Gabriel's room, S3 X5DREAM message 0x968,
+  Fey and the wizard, Message Speed Instant, A pressed at the page's end). In `x003_task` a code 1 or 2 whose wait is answered sets `act` 1 (the window
+  closes after the loop) and `go` 0; the loop's end then asked `x003_instant_on(code)`, which was true for 1 and 2 (it excluded only 0, 30, 15), so the stream kept
+  typing the codes after the page's end. TEXT_BUF (0x0603C660, 256 codes) holds a message's expanded pages and, past them, whatever stood there (the first run
+  after boot: SH-2 code words, 0x1F33 ...; later: old messages), and the loop only stops at a 0, 30 or 15, so it typed words above 255 as 14-wide
+  kanji until the 255-element pool (`x003_elem_alloc`) was spent, wrapped round the ring (the index is a u8) and typed the message again, the
+  user's lines below the window: the stream index read 66 (the first copy's 0x02), the window 255 elements. Beetle, the same Definitive image, state
+  from a run to Gabriel's room with GS +0xFC set to 4 before the line: the stream index 133 (page 2's 0x02) -> 17 -> 66 -> 133 across the confirm
+  taps, the picture the user's. Message Speed Normal (2) closes the window at the 02 (stream cleared at 0x85). Fix: `x003_instant_on` is false for
+  codes 0, 1 and 2 (`(u32)code > 2`); only the Instant builds' x003_instant_on changes, no switch-off build. Not from Leaders Speak (the line is
+  S3's own: the translated S3 disc's X5DREAM 0x968 is the same text), nor the item text room, FIX_TEXT_CODE_14, PD_TEXT_LAYER_ROWS or FIX_TEXT_STREAMS_WAIT.
+  The Campaign select (X033 at 0x06078000, up in Gabriel's room scene 1.1 until the choice at ~frame 2074 of a run) hands over inside the same scene: the
+  room's dialogue (0x968 "You again, Fey...", 0x969 ...) then runs with S3's X5DREAM text and the chosen bank set; no text bank / scene mismatch.
+  Also seen: x003_say's `x003_msg_window` does not reset the ring's index, so a message sized first (`x003_msg_size`, index reset) is typed from its
+  second copy (page at 67 for 0x968), the first copy only measured.
 - **The pause codes** hold a stream (measured frames at the code): 4 sixty frames whatever is pressed (rec[4] 0..59), 5 fifteen
   and 6 sixty or until any button is held (0x060214AC). **Text Pause** (game state +0x118's low nibble, value + 1; 0 the
   build's default On): `x003_expand` (0x060398B4, which puts a message's codes into TEXT_BUF; codes 3-7, 13, 14, 27, 29 and the

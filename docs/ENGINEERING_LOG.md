@@ -1900,3 +1900,12 @@ The user (MU2 follow-up, round 50): "just go with A for now and build, will adju
 - **Beetle** (emu/revised_soundtrack_play.py, all-in-one with the item on, the user's real saves continued inside battles; 1ST's
   music queue read from RAM each frame): see the report's table. S2 B18's second floor plays 0x11 (the first time the real game
   shows that floor with the item), S1 B6 alternates 0x31 / 0x18 across front changes, S2 B28 0x22 / 0x44.
+
+## 28 Nov 2026, textbug: garbage and repeated lines at the end of a message with Message Speed Instant
+
+The user's state of the Synchronology's Gabriel's room (Fey, "You again, Fey...", S3 X5DREAM 0x968): garbage glyphs after the last line and two more
+lines, repeated, below the window. Report Work/runs/agents/2026-11-28_textbug.md.
+- **Cause**: decomp/s3/x003.c `x003_instant_on` (OPT_MENU_INSTANT_TEXT, options2a) was true after a code 1 or 2 whose button wait had been answered; the stream
+  typed on past the page's end through stale ring words (14-wide kanji) until the pool of 255 elements ran out (ENGINE_NOTES, "Instant went on past a page's end").
+- **Fix**: `(u32)code > 2` in place of `code != 0` (0, 1, 2 stop). Only Instant builds' bytes change; the switch-off fitcheck stays identical.
+- **Not**: Leaders Speak, X003's item text room, FIX_TEXT_CODE_14, PD_TEXT_LAYER_ROWS, FIX_TEXT_STREAMS_WAIT (the line is S3's own, unchanged).
