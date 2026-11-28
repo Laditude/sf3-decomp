@@ -219,6 +219,7 @@ SOUND.ENV. Note-off's release flag and pitch-bend entry 14 stay as the original 
 | Note-on writes a 33rd layer before the overflow check | 0x3086 | the extra layer lands at 0x8A00, the start of the MIDI queue | **Fixed: option `FIX_SND_33RD_LAYER`** (14 Nov 2026; Definitive): the 33rd layer is refused before the store. Not reachable on the discs (5 layers at most on a key) |
 | Mixer load leaves A0 for its caller | 0x1802 / 0x1F40 | the caller reads its next command byte through 0x1802's left-over A0 | **Fixed with command 10: option `FIX_SND_COMMAND_10`** (14 Nov 2026; Definitive) |
 | Pending-event add leaves interrupts masked | 0x5014 | it saves SR after raising it to 0x2700, so it returns with interrupts masked | **Fixed: option `FIX_SND_EVENT_IRQ`** (14 Nov 2026; Definitive): the status register is saved and restored on both returns |
+| Free-slot choice cuts release tails | 0x3086 | note-on reuses the lowest-numbered slot whose note was released (+0x3A 0) while its release still sounds; the chip restarts it at once, so the tail stops between two samples: the clicks in 0x26, 0x31 and most busy songs (click1, 28 Nov 2026) | candidate fix: the free slot released longest ago (scratch prototype `Work/tmp/click1/proto`); questions CK1-CK3 |
 
 ## 9. Option designs and checks (moved from ENGINE_NOTES, 19 Nov 2026)
 

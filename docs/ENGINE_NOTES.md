@@ -4238,6 +4238,15 @@ past the name buffer, in the original too.
 - The main loop counts its passes in +0x185C (+2) and +0x1844 (+1); the original makes about 90 passes a frame with
   music playing (scene state sc4_end).
 
+- **Slot choice cuts release tails (click1, 28 Nov 2026; `Work/runs/agents/2026-11-28_click1.md`).** Note-off (0x37A8) clears a
+  slot's +0x3A as it writes key-off, so the slot is free while the SCSP plays its release; note-on (0x3086) takes the
+  lowest-numbered free slot, and the chip restarts a re-keyed slot at once (CurrentAddr 0, the envelope at full level with AR
+  31). Busy songs therefore cut audible tails (SOUND.TON prog 5 and prog 10, PIANOL's piano; release rates 14-17, 1.4 s and
+  0.5 s to silence): the audible "clicking" of 0x26 (about 1,000 cuts a minute louder than -24 dB, 20 big ones) and of 0x31
+  (64 big ones). The new note's registers are written into the still-releasing slot before the key-on (1-3 ms bursts). The
+  disc's driver and the C driver do it alike; the song and instrument files are the same on every source. A scratch
+  prototype (the free slot released longest ago, `Work/tmp/click1/proto`) takes 0x26 to 0 big clicks and 0x31 to 6.
+
 ## 1ST's small hand-written pieces and the compiler's runtime (code + sh2emu, 26 Nov 2026; branch pc-ground-1)
 
 From putting 1ST's last ENTRY marks without C into C for the PC (`decomp/s3/1st_sgl2.c`, `1st_sgl3.c`, `1st_sgl5.c`,
