@@ -619,15 +619,20 @@ class Model:
         return len(self.order) < self.limit and any(i not in self.order and not self.refused(i) for i in self.ids)
 
     def move(self, d):
-        """round 48, BPS15 (vertical scrolling): Left / Right within the row (its ends stop), Up / Down a row, the two rows
-        shown following the cursor a row at a time; onto a short last row: its last member"""
+        """round 48, BPS15 (vertical scrolling): Up / Down a row, the two rows shown following the cursor a row at a time;
+        onto a short last row: its last member. Left / Right along the row and past its ends to the previous row's last
+        member / the next row's first (round 50, BPS19 B); the list's ends stop"""
         col, row, top, n = self.col, self.row, self.top, len(self.ids)
-        if d == 'L':
+        if d == 'L':                                       # round 50, BPS19 B: past a row's ends to the next / previous row
             col -= 1
-            if col < 0: return
+            if col < 0:
+                if row == 0: return
+                row, col = row - 1, COLS - 1
         elif d == 'R':
             col += 1
-            if col >= COLS or row * COLS + col >= n: return
+            if col >= COLS or row * COLS + col >= n:
+                if row + 1 >= self.rows: return
+                row, col = row + 1, 0
         elif d == 'U':
             row -= 1
             if row < 0: return
@@ -672,6 +677,24 @@ class Model:
 
     def changed(self):
         return self.order != self.order0 or self.adjusted
+
+    def filled(self):
+        """the members the battle's own start hook adds after the screen (BPS17, round 50: FILLS): x002_force_fit's way, a
+        pass at a time the force's reserve member of highest effective level (the last of equals in id order), those the
+        story sends elsewhere (BPS8's kept-out) left out, until the party holds the number or the reserve is empty"""
+        n = FILLS.get((self.bank, self.battle))
+        if not n: return []
+        active = set(self.order if self.changed() else self.order0)
+        add = []
+        while len(active) + len(add) < n:
+            best, bl = None, -1
+            for i in self.ids:
+                if i in active or i in add or i in self.out: continue
+                lv = self.eff(i)
+                if lv >= bl: best, bl = i, lv
+            if best is None: break
+            add.append(best)
+        return add
 
     def written(self):
         """the pick order as the screen writes it (BPREP_PICKS): the picks in order, the story's guests after them"""
@@ -799,6 +822,7 @@ STORY_LOCKS = {
 # user's saves, Work/tmp/bprep3b/out/bp3h_s2_*): S2 47 Zero (31, 22) (an 8th beside the table's 7), 55 Zero (11, 34) and
 # Donhort (9, 53) (off their slots), 57 Donhort (34, 19) (without HP: no slot, placed all the same). S2 63: X1BTL223's
 # hook 27 (0x06060678, decomp/s2/scenes/x1btl223.c) gives every deployed member a cell of its own list (HOOK63)
+FILLS = {(1, 25): 11, (2, 0x44): 12}                 # (bank, battle): the number the battle's own start hook fits the party to
 BATTLE_CELLS = {(2, 0x2F): {27: (31, 22)}, (2, 0x37): {27: (11, 34), 32: (9, 53)}, (2, 0x39): {32: (34, 19)}}
 HOOK63_LIST, HOOK63_FIXED = 0x06062194, {20: 0, 22: 1, 23: 2, 21: 3, 36: 4, 37: 4}
 
@@ -826,11 +850,15 @@ def deploy_expect(h, model, order):
     return want, moved
 
 
-ROW_Y = (15, 29, 43, 57)
+MW_DY = -3                                         # round 50: the member window's text and icons 3 lines higher
+TOP_Y, HEAD_Y = MW_DY, 12 + MW_DY                  # the name row; MAGIC, EQUIP, ITEM
+ROW_Y = tuple(15 + MW_DY + 14 * k for k in range(4))
 L_VALUE, R_VALUE = 62, 130
-STAT_AT = ((0x85, R_VALUE, 15), (0x86, R_VALUE, 29), (0x87, R_VALUE, 43), (0x88, L_VALUE, 43), (0x89, R_VALUE, 57))
+STAT_AT = ((0x85, R_VALUE, ROW_Y[0]), (0x86, R_VALUE, ROW_Y[1]), (0x87, R_VALUE, ROW_Y[2]), (0x88, L_VALUE, ROW_Y[2]),
+           (0x89, R_VALUE, ROW_Y[3]))
 STAT_NAMES = ('ATK', 'DEF', 'AGL', 'MOV', 'LCK')
-ICON_AT = ((150, 37), (174, 37), (150, 61), (174, 61), (208, 37), (208, 61), (248, 37), (274, 37), (248, 61), (274, 61))
+ICON_AT = tuple((x, y + MW_DY) for x, y in ((150, 37), (174, 37), (150, 61), (174, 61), (208, 37), (208, 61), (248, 37),
+                                              (274, 37), (248, 61), (274, 61)))
 COL_UP, COL_DOWN, RGB_UP, RGB_DOWN = 19, 20, 0x43F0, 0x47FF   # BP17's light green / light yellow (X003 rows 19, 20)
 ITEM_CG_AT = 0x002E0000                            # where the screen reads ITEM_CG.DAT (X014's backdrop scratch)
 LUT_TABLE, LUT_BASE = 0x0603C300, 0x0603C640
@@ -992,21 +1020,25 @@ def beetle_vram1(secs):
 def mw_expect(txt, rec, stats=None):
     """the member window's characters for a record (x026_info_draw's texts in the mockup's places): {(x, y): (code,
     colour)}; stats: {k: (value, colour)} in place of the record's (BP17)"""
-    lv, out = rec[0x13], []
+    lv, out, r = rec[0x13], [], ROW_Y
     name = rec[:16].split(b'\0')[0]
-    out += txt.place(txt.codes(0x137, 6, name), 4, 0)
-    out += txt.place(txt.codes(0x19F + rec[0x78], 4), 92, 0)
-    out += txt.place([(ord(c), 6) for c in 'Lv'], 196, 0) + txt.right(str(lv), 232, 0, 6)
-    out += txt.place([(ord(c), 14) for c in 'HP'], 8, 15) + txt.place([(ord(c), 14) for c in 'MP'], 8, 29)
-    for msg, x, y in ((0xA0, 8, 43), (0xA1, 8, 57), (0x81, 70, 15), (0x82, 70, 29), (0x9F, 70, 43), (0xA2, 70, 57)):
+    out += txt.place(txt.codes(0x137, 6, name), 4, TOP_Y)
+    out += txt.place(txt.codes(0x19F + rec[0x78], 4), 92, TOP_Y)
+    out += txt.place([(ord(c), 6) for c in 'Lv'], 196, TOP_Y) + txt.right(str(lv), 232, TOP_Y, 6)
+    out += txt.place([(ord(c), 14) for c in 'HP'], 8, r[0]) + txt.place([(ord(c), 14) for c in 'MP'], 8, r[1])
+    for msg, x, y in ((0xA0, 8, r[2]), (0xA1, 8, r[3]), (0x81, 70, r[0]), (0x82, 70, r[1]), (0x9F, 70, r[2]), (0xA2, 70, r[3])):
         out += txt.place(txt.codes(msg, 14), x, y)
-    out += txt.right(str(struct.unpack_from('>h', rec, 0x82)[0]), L_VALUE, 15, 7)
-    out += txt.right(str(rec[0x84]), L_VALUE, 29, 7) + txt.right(str(rec[0x95]), L_VALUE, 57, 7)
+    out += txt.right(str(struct.unpack_from('>h', rec, 0x82)[0]), L_VALUE, r[0], 7)
+    out += txt.right(str(rec[0x84]), L_VALUE, r[1], 7) + txt.right(str(rec[0x95]), L_VALUE, r[3], 7)
     for k, (o, x, y) in enumerate(STAT_AT):
         v, c = (stats or {}).get(k, (rec[o], 7))
         out += txt.right(str(v), x, y, c)
-    out += txt.place(txt.codes(0x4F, 7), 136, 12) + txt.place(txt.codes(0x58, 7), 186, 12)
-    out += txt.place(txt.codes(0x9B, 7), 238, 12)         # round 48, BPS14 B: the bank's ITEM (message 0x9B)
+    # MAGIC, EQUIP and the bank's ITEM (round 48, BPS14 B: message 0x9B), each centred over its icons (round 50): x the
+    # column's centre less half the message's width as x003_measure counts it (the font's widths, a dakuten 1)
+    for msg, cx in ((0x4F, (150 + 174) // 2), (0x58, 208), (0x9B, (248 + 274) // 2)):
+        cs = txt.codes(msg, 7)
+        w = sum(1 if c in (0xDE, 0xDF) else txt.width(c) for c, _ in cs)
+        out += txt.place(cs, cx - w // 2, HEAD_Y)
     return {(x, y): (c, col) for x, y, c, col in out}
 
 
@@ -1605,6 +1637,11 @@ def run(a):
     elif a.bprep: R.check('up' in marks and 'left' in marks, 'the screen shown and left')
     if model:
         order = (model.written() if model.changed() else model.order0)
+        fill = model.filled()
+        if fill:                                           # (x012_deploy_members: the picks first, the rest in id order)
+            order = (order + sorted(fill)) if model.changed() else sorted(order + fill)
+            R.say(f'  BPS17: the battle\'s own start hook fits the party to {FILLS[(model.bank, model.battle)]}: {fill} '
+                  f'added from the reserve after the screen (the model: highest effective level first)')
         cells = {i: (h.read(CHARS + 0xB0 * i + 0x7C, 1)[0], h.read(CHARS + 0xB0 * i + 0x7E, 1)[0]) for i in on}
         want, moved = deploy_expect(h, model, order)
         mine = [i for i in on if model.nib[i] & 7 == model.g or i in model.forced]
