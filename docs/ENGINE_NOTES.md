@@ -6916,6 +6916,12 @@ while it doesn't equal one.
   them), so banks.h's `BANK_ITEM_LAST` there is S3's 299 while the modules' lists go to 317 (S1's 0x12C-0x137, S2's
   0x138-0x13D). The screen's depot list takes the builds' range from `-DBPREP_BANK_ITEMS=1` (the first S1 / S2 runs showed
   the bar without S1's 0x132-0x137 and S2's 0x13B-0x13C, and cells off by those).
+- **S1 25 and S2 68 fill the party after the battle preparation screen** (measured 28 Nov, round 50's BPS17: the user's
+  saves with the screen's choice one short of the battle's number): their start hooks (X1BTL125 / X1BTL228 slot 18) call
+  X002 export 26 (`x002_force_fit`, 11 / 12), which brings back the force's reserve member of highest effective level a
+  pass at a time (the last of equals in id order): S2 68 added 22 (Syntesis, 29: David already sent to the second
+  front, not a candidate), S1 25 added 15 (the last of the members at effective level 22). X012 then deploys the screen's
+  picks first and the added member after them.
 
 ## The waterfall's battle files and the split battles (code, 27 Nov 2026, sync4; docs/SYNC_BATTLES.md "Phase 3")
 
