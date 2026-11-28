@@ -6868,6 +6868,22 @@ while it doesn't equal one.
   with the screen's choice written they find what they want (S1 X1BTL128's slot 26 finds Fynnding benched and swaps no one;
   X1BTL125's slot 18 finds Dantares, Masqurin and Grace active and the party at 11).
 
+## The lines a TV shows, the bank's ITEM, S2 battles that place members themselves (code + Beetle, 28 Nov 2026; battle preparation, rounds 48-49)
+
+- **The lines shown**: TVMD 0x8110 is 320 x 240; Beetle's picture (and a TV's usual overscan) shows lines 8-231, so an X003
+  y of 8 is the picture's top row. An X003 window's frame lies 6 lines outside its inside (centre y +- h / 2): the grid at
+  (160, 53) 293 x 67 has its frame on lines 14-92, the member window at (160, 133) 293 x 69 on 93-173.
+- **"ITEM"**: every scenario's text bank (S1's, S2's and S3's ports) has "ITEM" at message 0x9B, beside "MAGIC" 0x4F and "EQUIP"
+  0x58 (X026's headings) and "ITEMS" at 0x40 / 0x50.
+- **Members the battle's own code places** (x012_battle_deploy's hook 27, after x012_deploy_members), measured with the
+  screen skipped (Start held) on the user's saves: S2 47 (X1BTL207) puts Zero at (31, 22) beside the table's 7 (an 8th: the
+  game's id order gives the table's slots to 20-26 and Zero, the 8th, goes to the reserve first); 55 (X1BTL215) moves Zero to
+  (11, 34) and Donhort to (9, 53) off the slots they were given; 57 (X1BTL217) puts Donhort at (34, 19) even without HP
+  (no slot); 63 (X1BTL223, `f_06060678` in C) gives every deployed member a cell of its own list at 0x06062194 (Medion,
+  Syntesis, Uryudo, Campbell, Garosh or Jade at entries 0-4, the rest in id order from 5), so a pick order can't decide
+  the cells there. From S2 63's save with the screen skipped (Garosh not deployed, entry 4 unused), Robby, the eighth
+  of the rest, gets entry 12, (255, 2) (read past the list's end, inferred from the table's 12 slots; not checked further).
+
 ## The waterfall's battle files and the split battles (code, 27 Nov 2026, sync4; docs/SYNC_BATTLES.md "Phase 3")
 
 - **S1 X1BTL115** (battle 15, row 20, battle id 0x0F; the port's stubs at 0x0605E000 + 12k): slot 4 `f_0605E2A0` plays the

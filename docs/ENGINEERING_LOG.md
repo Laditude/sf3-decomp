@@ -1754,3 +1754,23 @@ The user's answers (answers_47.md, DECISIONS round 47); report Work/runs/agents/
 - **O156**: x002_main's BATTLE_PREP test calls `x039_split_begin` (X039 is resident; the battle id is in the game state
   there; the call clears 0x109, which the test has just found clear). Only with BATTLE_PREP and SPLIT_BATTLE: +12 bytes in
   x002_main; every other build identical.
+
+## 28 Nov 2026, bprep3b: the battle preparation screen, rounds 48-49 (BPS14-BPS16)
+
+The user's answers (answers_48.md, answers_49.md, DECISIONS rounds 48-49); report Work/runs/agents/2026-11-27_bprep3.md,
+section "Rounds 48-49".
+- **Two rows that scroll** (BPS15): the grid keeps the cursor's row in the whole list (S.row) and the first row shown
+  (S.top); Up / Down past the rows shown scroll by one and redraw the 16 cells (as a page turn did); Left / Right stop at a
+  row's ends (the page turn is gone). The two X003 cursors that were page arrows are now the up / down arrows: no cursor is
+  freed for step 4.
+- **The 2 x 8 layout** (BPS16 A): the lines a TV shows (8-231 of 240, the screenshots') decided the places: the grid's frame
+  from line 14 as the mockup, the member window right under it, 58 lines under that for the storage bar. The prompt stays at
+  X021's own place (its yes / no at 212), so the bar and the prompt share lines: step 4's to settle.
+- **ITEM** (BPS14 B): the banks already hold "ITEM" (message 0x9B) in all three scenarios, so no message is added.
+- **The battles' own placements**: the driver's deployment check failed in S2 47, 55, 57, 63. Runs with the screen skipped
+  showed the game's own code (hook 27) putting those members there, so the driver now models it (BATTLE_CELLS, S2 63's
+  list). They also showed S2 47 fielding 8 without the screen (the table's 7 and Zero) and 7 with it (Zero's lock counted
+  against the 7): Zero is now a guest lock (BPREP_LOCK_GUEST), one over the limit and written last, as the game's id order
+  has him.
+- **The prompt's "?"**: the driver's text reader dropped unknown glyphs by replacing them with "?" and then removing every
+  "?", the text's own too; unknown glyphs are now U+FFFD and fail the check.

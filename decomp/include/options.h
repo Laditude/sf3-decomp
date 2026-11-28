@@ -1143,7 +1143,11 @@
  * Start; not the game's button settings), X021's own Yes / No question under "Are you ready for battle?" (BPS5 B: its
  * icons copied from the player's S3 disc into the file), every window 16 lines lower (BPS5), members without HP greyed
  * (BPS7: palette 3's greys, refused), the story's locks per battle from the file's table (BPS8 A: S1 25 and 28, S2 47,
- * 51, 54-58, 61 no screen, 63, 68). Steps 4-5 (the storage bar, passing items, the cases) follow.
+ * 51, 54-58, 61 no screen, 63, 68). Rounds 48-49 (28 Nov 2026): the grid 2 rows of 8 scrolled a row at a time (BPS15),
+ * the screen laid out as the 2 x 8 mockup inside the shown lines 8-231 (grid frame 14-92, member window 93-173, room
+ * for the storage bar), ITEM the bank's message 0x9B (BPS14 B), S2 47's Zero a guest (BPREP_LOCK_GUEST: the battle's
+ * own code places him off the table, so one over the table's limit and written last). Steps 4-5 (the storage bar,
+ * passing items, the cases) follow.
  * Catalog battle-preparation (Quality of life) */
 #ifndef OPT_BATTLE_PREP
 #define OPT_BATTLE_PREP 0
