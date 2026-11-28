@@ -427,12 +427,18 @@ ORIG(0x0605EB38) void f_0605EB38(void)
   /* (BANK_SYNC, 27 Nov 2026: the waterfall, transitions_flow_2026-11-22 5; the user 22 Nov, round 19 "1 - agreed") in the
    * waterfall's first stretch, after Grantack's 0x8E5 "The Edmund army appears to be folding under our offensive!" (C
    * 0x97F): the trap's dialogue 0x8E6-0x8FB (Garzel's trap, Edmund revealing himself, "flanked": S1 showed it) unseen,
-   * X022's skip to no message with the display off: its placings of Garzel, Edmund and the others made (moves end at
+   * X022's skip to no message with the screen faded out: its placings of Garzel, Edmund and the others made (moves end at
    * once), its music left out (the user 20 Nov: "Music and sound change should also be cut if they're after the specified
    * line"); shown again from the camera's lead-in before Garzel's 0x8FC (round 22: "Keep it") to 0x90C. Phase 1's order
-   * (battle B15 won before its ambush: S1 never showed the trap) plays it whole */
+   * (battle B15 won before its ambush: S1 never showed the trap) plays it whole. (28 Nov 2026; the user, round 48 WF6 "B)
+   * for now, will see how it looks") a fade out and in instead of the cut to black: the scene's own fade to black first,
+   * the skip with the display on (the screen stays faded), the fade back in at the lead-in */
   ff = bank_cut_next(SYNC_CUT_S2_PARTC);
-  if (ff) bank_ff_start(0x7FFF);
+  if (ff) {
+    s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+    s1st_fade_wait();
+    BANK_SKIP_MSG = 0x7FFF;
+  }
   x022_wait(0x18);
   x022_say(0x41,0x80);
   x022_actor_boing(0x3e,1);
@@ -512,8 +518,12 @@ ORIG(0x0605EB38) void f_0605EB38(void)
   x022_actor_turn_to(1,-0x4000);
   x022_actor_turn_to(0x3d,-0x8000);
   /* (BANK_SYNC) shown again from the camera's lead-in to Garzel's 0x8FC (its glide, turn, wait and pause): Synbios's hop
-   * (a reaction) unseen, the three turns made (faces placed) */
-  if (ff) bank_ff_end();
+   * (a reaction) unseen, the three turns made (faces placed); (28 Nov 2026) the fade back in */
+  if (ff) {
+    BANK_SKIP_MSG = 0;
+    s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+    s1st_fade_wait();
+  }
   x022_camera_move(0x2900000,-1,0x4500000,1);
   *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xc000;
   x022_camera_wait();

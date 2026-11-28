@@ -235,6 +235,10 @@ CUTS_H = os.path.join(ROOT, 'decomp', 'include', 'sync_cuts.h')
 # S1, the retry switch RETRY below: its move is B10's defeat exit, it is armed by the defeat hook alone (its `after` a bit
 # no switch sets, FALL_ARM; its own done bit cleared by the hook), and it is kept out of the chain (the JSON's `retry`)
 FALL_FIRST, FALL_LAST = 'Dantares: The gods', '(the waterfall: S1 after its chapter end)'
+# (28 Nov 2026, sync6; the user, round 48 WF4 "B)": "No: keep battle 10 won and retry only battle 15's parts") the switch of
+# battle B10's win: a B15 lost after it (in its third part) keeps it: sync_fall.h clears no done bit then (no cut armed: B15
+# is fought whole, scene 97's cut and S2's part D follow as in the waterfall), only the records, and keeps S2's resume point
+FALL_WON = '(the waterfall: S2 battle B10 won)'
 RETRY = dict(key='(the waterfall: S2 battle B10 lost after it was resumed)', out='S2', move=(16, 93), into='S1', hold=(102, 1),
              why='S2 battle B10 lost after its record was applied (switch 26 done): its defeat exit 2 to Rhineside Church (93.1) '
                  'goes to S1 instead, at its resume point (20.1: battle B15 fresh, its record gone), and S2 comes back at '
@@ -326,10 +330,14 @@ EXTRA = {
         # from Medion's perspective only, then we continue with Medion to Stump"): each scenario's chapter end plays in its
         # own bank (its text, card and jingle), so S1's comes back once for it (switches 28-30, one switch before)
         dict(key='(the waterfall: S1 after Over the border)', out='S1', move=(97, HOLD_KEY), line=0x8AB, hold=(97, 1),
+             after_as='Dantares: The gods',
              unchecked='a held scene\'s cut: the move only names the switch',
              why='S1 battle B15 back from its record a second time, won: scene 97 "Over the border" (X1END3) to its blackout '
                  'after Kahn\'s 0x8AB, before S1\'s chapter end (steps 14-15, 17); S1 comes back to 97 for its chapter end '
-                 '(hold 97.1)',
+                 '(hold 97.1). (28 Nov 2026) Armed from the waterfall\'s first switch on (after_as; the user, round 48 WF2 '
+                 '"B) for now": the fallback also plays S1\'s chapter end after Medion\'s scene, one save, as Medion): a '
+                 'battle B15 won before its ambush (or during its second part) cuts scene 97 here too, and S2 enters at its '
+                 'resume point (102.1: part A, battle B10 whole, part B, part D, the waterfall\'s switches 29-30 after)',
              cut=dict(name='S1_CHAPTER', next=0x9E1,
                       out='S1 97 (X1END3 f_0605E5B8) at the blackout after Kahn\'s 0x8AB (C 0x9E0), before S1\'s chapter end '
                           '(flags 0x113 / 0x10F, the summary 0x8AC-0x8AE, the chapter-3 card): the move',
@@ -348,11 +356,11 @@ EXTRA = {
                       into='S2 102.1 again after switch 30: part D\'s chapter end alone (flags 0x113 / 0x10F, the summary '
                            '0x93E (C 0x9D8), the chapter-2 card, flag 0x119: the heal and the save offer as Medion, flag '
                            '0x859), then its exit 2 to Stump Village Entrance (105.1)')),
-        dict(key='(the waterfall: S1 after its chapter end)', out='S1', move=(97, 128), after_as='Dantares: The gods',
+        dict(key='(the waterfall: S1 after its chapter end)', out='S1', move=(97, 128),
              why='S1 97.1 after switch 29: S1\'s chapter end (step 17), then its exit 1 to Aspia HQ (128.1), S1\'s resume point; '
-                 'S2 resumes at part D\'s chapter end. Armed from the waterfall\'s first switch on (after_as): a battle B15 won '
-                 'before its ambush plays scene 97 whole with its chapter end and leaves by this move, then S2 plays scene 102 '
-                 'and battle B10 whole (phase 1\'s order; the user, round 45 "a)")'),
+                 'S2 resumes at part D\'s chapter end. (28 Nov 2026) In the chain again: the fallback (a battle B15 won before '
+                 'its ambush; the user, round 45 "a)", round 48 WF2 "B)") takes switch 28 early instead, so this move always '
+                 'follows switch 29'),
     ],
     'Medion exits mountain pass': [
         dict(key='(the switching point: S1 before its pre-battle scene)', out='S1', move=(12, 70),
@@ -595,7 +603,9 @@ def build(rows, replan=None):
     first, last = by_key[FALL_FIRST]['seq'], by_key[FALL_LAST]['seq']
     n = len(out)
     retry = dict(seq=n, arm=n + 1, out=RETRY['out'], frm=RETRY['move'][0], to=RETRY['move'][1], entry=entry, into=RETRY['into'],
-                 hold=RETRY['hold'], key=RETRY['key'], why=RETRY['why'], evidence=ev, first=first, last=last)
+                 hold=RETRY['hold'], key=RETRY['key'], why=RETRY['why'], evidence=ev, first=first, last=last,
+                 won=by_key[FALL_WON]['seq'])
+    if not first < retry['won'] < last: sys.exit('switch_table: battle B10\'s win is not inside the waterfall\'s group')
     if retry['into'] != out[first]['out']: sys.exit('switch_table: the retry must go to the bank of the waterfall\'s first cut')
     shared, why = shared_flags(rows)
     return dict(switches=out, collapsed=notes, tail=tail, start=first_bank, shared=shared, shared_why=why, retry=retry)
@@ -622,7 +632,7 @@ def write_json(t, path):
     r = t['retry']
     retry = [dict(seq=r['seq'], out=r['out'], bank_out=BANK[r['out']], **{'from': r['frm']}, to=r['to'], entry=r['entry'],
                   into=r['into'], bank_into=BANK[r['into']], target='resume', at=None, after=r['arm'] + 1, battles=[],
-                  hold=list(r['hold']), group=[r['first'], r['last']])]
+                  hold=list(r['hold']), group=[r['first'], r['last']], won=r['won'])]
     j = dict(format=1, about='The Synchronology phase 1: the chronological order of whole scenes and battles across S1, S2 '
                              'and S3, switching at scene and battle ends (tools/sync/switch_table.py from the chrono '
                              'screenplay; docs/SYNC_BATTLES.md "Phase 1"). Each switch: the move in bank_out (from -> to, '
@@ -706,6 +716,8 @@ def write_md(t, path):
           'again from the first (their done bits, the records and the arming byte cleared, S2 back at '
           f'{r["hold"][0]}.{r["hold"][1]} with scene 102\'s part A-C flags cleared, the waiting force healed; '
           'decomp/include/sync_fall.h). S1\'s B15 lost: S1 goes its own way back to the battle.',
+          f'- (28 Nov 2026) After switch {r["won"] + 1} (battle B10 won) a lost B15 keeps it: no done bit cleared (B15 fought '
+          'whole, no cut armed), only the records; S2 keeps its resume point (the user, round 48 WF4 "B)").',
           f'- **Retry switch** (out of the chain, its done bit {r["seq"]}, armed by bit {r["arm"]}, which no switch sets): '
           f'{r["out"]} {r["frm"]} -> {r["to"]}.{r["entry"]}; then {r["into"]} resumes where it was left. {r["out"]} comes back at '
           f'scene {r["hold"][0]} entry {r["hold"][1]} (held).',
@@ -742,6 +754,13 @@ def write_cuts(t, path):
         s = by.get(n)
         L.append(f'#define SYNC_CUT_{n:<16} {s["seq"] if s else 255:3d}' +
                  (f'   /* switch {s["seq"] + 1}: {s["out"]} {s["frm"]} -> {s["to"]}, into {s["into"]} */' if s else '   /* not in the table */'))
+    # (28 Nov 2026) a cut armed early (its switch's after_as): the done bit that arms it, for banks.h's bank_cut_armed
+    by_key = {s['key']: s for s in t['switches']}
+    for n in CUTS:
+        s = by.get(n)
+        if s and s.get('after_as'):
+            a_ = by_key[s['after_as']]['seq']
+            L.append(f'#define SYNC_ARM_{n:<16} {a_ - 1:3d}   /* its arming bit: switch {a_}\'s, as switch {a_ + 1} (armed with it) */')
     # (27 Nov 2026) the waterfall's retry (decomp/include/sync_fall.h): its group of switches, the retry switch's done bit and
     # the bit that arms it (its after - 1, set by no switch), S2's resume point at the group's first entry into S2
     r = t['retry']
@@ -750,6 +769,7 @@ def write_cuts(t, path):
           f'#define SYNC_FALL_LAST        {r["last"]:3d}   /* switch {r["last"] + 1}: its last switch */',
           f'#define SYNC_FALL_RETRY       {r["seq"]:3d}   /* the retry switch: {r["out"]} {r["frm"]} -> {r["to"]}, into {r["into"]} */',
           f'#define SYNC_FALL_ARM         {r["arm"]:3d}   /* its arming bit (the defeat hook\'s) */',
+          f'#define SYNC_FALL_WON         {r["won"]:3d}   /* switch {r["won"] + 1}: battle B10 won (a retry after it keeps it) */',
           f'#define SYNC_FALL_S2_SCENE    {r["hold"][0]:3d}   /* {r["out"]}\'s place in the group\'s first stretch: its resume point */',
           f'#define SYNC_FALL_S2_ENTRY    {r["hold"][1]:3d}']
     if (r['hold'][0], r['hold'][1]) != tuple(t['switches'][r['first']]['at']):
