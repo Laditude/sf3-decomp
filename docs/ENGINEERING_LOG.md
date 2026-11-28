@@ -1856,3 +1856,15 @@ Work/runs/agents/2026-11-28_bprep4.md.
   name's top 3 lines under the inside's first line and the last stat row and second icon row 3 into the bottom frame),
   the headings centred with X003 export 29's width; BPS17 A needed no change in the overlay (David and Fynnding were
   already refused): the driver now models the battles' own fill (FILLS, `Model.filled`) and the runs show it.
+
+## 28 Nov 2026, bprep5: the battle preparation screen, round 51's layout answers (BPS24, BPS25)
+
+Report Work/runs/agents/2026-11-28_bprep5.md.
+- **BPS24**: `bar_draw` puts each count (X003 export 20, the small digits) so that its last digit ends on the icon's right
+  edge and its ink on the icon's bottom edge: x = BAR_X(c) + 9 - 8 * digits, `COUNT_Y` 14 (was centred, y 16). A count
+  of 1 still shows nothing.
+- **BPS25**: `member_draw` no longer writes MAGIC / EQUIP / ITEM (and `x003_msg_width`, `HEAD_X`, `HEAD_Y`, `MSG_*` are
+  gone). The icon rows' centres are `ICON_Y(r)` = 28 + 26 r (were 34 and 58, the second row 3 lines into the frame), the
+  columns as before (spells 150 / 174, worn 208, bag 248 / 274). The text got its room back: name row at -1, stat rows
+  `ROW(k)` = 14 + 13 k (were -3 and 12 + 14 k, everything squeezed 3 lines up in round 50), so the ink (y + 3 .. y + 14)
+  ends inside the 69-line window. The driver (emu/battle_prep_play.py) models both.
