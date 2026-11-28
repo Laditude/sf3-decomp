@@ -9,6 +9,7 @@
 #define BANKS_SELF
 #include "sf3.h"
 #include "banks.h"
+#include "campsel.h"        /* CAMPSEL_IMPORT (bank_new_game) */
 
 #if OPT_SCENARIO_BANKS
 
@@ -863,6 +864,12 @@ void bank_new_game(u32 b, u32 mode, u32 other)
     const BankNewGame *ng;
     u8 *gs = GS, names[60 * NAME_BYTES], *r;
     u32 k, j, ofs;
+#if OPT_CAMPAIGN_SELECT
+    /* (28 Nov 2026, round 52) Scenario 2 begun in S3's room with a complete Scenario 1 record carried in (X1DREAM's
+     * dream_carry_s2): the records 0-19 and the force nibbles 0-9 that record wrote are kept through this new game, as
+     * S2's own room has them (its X033 ran first, the carry after) */
+    u32 carry = other && MEM8(CAMPSEL_IMPORT);
+#endif
 #if BANK_SYNC
     u8 kept[KEPT_GS + FORCE_NIBBLE_BYTES], *e, *o;
     u32 time = FRAMES, keep = other > 1;
@@ -890,6 +897,9 @@ void bank_new_game(u32 b, u32 mode, u32 other)
                 if (j < NAME_BYTES) names[k * NAME_BYTES + j] = r[j];
 #if BANK_SYNC
                 else if (keep) break;                        /* (keep: the rows' own records, below) */
+#endif
+#if OPT_CAMPAIGN_SELECT
+                if (carry && k < 20) continue;               /* the carried heroes */
 #endif
                 r[j] = 0;
             }
@@ -928,7 +938,11 @@ void bank_new_game(u32 b, u32 mode, u32 other)
         gs[BANK_GS_FORCE] = bank_block->first.force;
         bank_campaign.live = store_of(gs[BANK_GS_FORCE]);   /* the gold and storage below are that force's */
         LAST_AREA = -1;
+#if OPT_CAMPAIGN_SELECT
+        for (k = carry ? 10 : 0; k < FORCE_NIBBLE_BYTES; k++) FLAGS[k] = 0;   /* every character out of the forces (the carried ones' kept) */
+#else
         for (k = 0; k < FORCE_NIBBLE_BYTES; k++) FLAGS[k] = 0;   /* every character out of the forces */
+#endif
     }
     for (k = 0; k < ng->joins; k++) x002_force_join(ng->ids[k]);
     MEM32((u32)gs + BANK_GS_GOLD) = ng->gold;

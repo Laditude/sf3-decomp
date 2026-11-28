@@ -261,19 +261,11 @@ static void options_run(void)
 }
 #endif
 
-/* where the list leaves to (campsel.h CAMPSEL_OPEN): the game state's scene and entry */
-static s32 leave(s32 scene, s32 entry)
-{
-    MEM16(GS + 0x10) = scene;
-    MEM16(GS + 0x12) = entry;
-    return CAMPSEL_LEAVE;
-}
-
 s32 cs_main(s32 file, s32 flags)
 {
     Win top, list, info;
     u32 cursor, art = 0;
-    s32 sel = 0, res, k, redraw = 2, wait, hart = 0x280, act = -1;
+    s32 sel = 0, k, redraw = 2, wait, hart = 0x280, act = -1, lock = CAMPSEL_LOCK;
     u16 pad;
 #if OPT_SAVE_UNIFIED
     s32 opt_sel = -1;
@@ -315,9 +307,16 @@ again:                                              /* (after the options menu: 
         }
         s1st_frame_wait(1);
         pad = PAD_PRESSED;
+        if (lock) {
+            /* (28 Nov 2026, round 52 IN1) the confirm buttons are ignored while the list has just opened: a player holding
+             * A or C from the menu's Begin did not get the first entry. CAMPSEL_LOCK frames (the length of X003's pause code
+             * 4, the text skip pause), not the Text Pause option's setting; the cursor moves meanwhile */
+            lock--;
+            pad &= ~(MEM16(GS + 0x104) | 0x800);
+        }
         if (pad & MEM16(GS + 0x106)) {
             s1st_sound(0x201);
-            break;                                  /* (act -1: back to the title) */
+            break;                                  /* (act -1: cancelled, back to the room's menu) */
         }
         if (pad & (MEM16(GS + 0x104) | 0x800)) {
             const Entry *e = &cs_block.e[sel];
@@ -365,12 +364,7 @@ again:                                              /* (after the options menu: 
     }
 #endif
     if (art) s1st_tex_free(hart);                   /* (the windows gone: no command reads the banners) */
-    /* where it goes (the user, 23 Nov 2026): Scenario 3 goes on in S3's room (its file menu); Scenario 1 or 2 into its
-     * own Gabriel scene (the S3 bank file's portal CAMPSEL_ROOM_SCENE + bank); the Synchronology into its room, S3's as
-     * the placeholder (entered again, the choice byte set, so the list stays shut); backed out, the title */
-    if (act < 0) res = leave(0, 1);
-    else if (act == CAMPSEL_ACT_SYNC) res = leave(1, 1);
-    else if ((u32)(act - CAMPSEL_ACT_BANK - 1) < 2) res = leave(CAMPSEL_ROOM_SCENE + act - CAMPSEL_ACT_BANK, 1);
-    else res = CAMPSEL_STAY;
-    return res;
+    /* (28 Nov 2026, round 52) nothing leaves from here: the choice byte says which campaign's opening the room plays (the
+     * room stays, S3's), cancelled the room returns to its menu */
+    return act < 0 ? CAMPSEL_BACK : CAMPSEL_STAY;
 }

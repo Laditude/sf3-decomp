@@ -25,22 +25,27 @@
 /* the list opened from a scene: the code part loaded to CAMPSEL_BASE (1ST's load of part of a file, waited for), then
  * called with the file's id (it reads its banners from the same file) and flags (CAMPSEL_RESET_X003: X003's state
  * reset first, where it is not usable, as at S3's title). It needs the overlay slot 0x06078000-0x0607FFFF and the top of
- * 1ST's texture map free (campsel.c), X003 resident. Returns CAMPSEL_STAY (Scenario 3 chosen: the scene's own flow goes
- * on) or CAMPSEL_LEAVE: the game state's scene and entry (+0x10, +0x12) are written, the scene ends into them (cancel:
- * the title, 0.1; Scenario 1 or 2: CAMPSEL_ROOM_SCENE + its bank, entry 1; the Synchronology: S3's room, 1.1). The
- * choice byte (CAMPSEL_CHOICE) holds the action; the title clears it, and S3's room opens the list only then */
+ * 1ST's texture map free (campsel.c), X003 resident. (28 Nov 2026, DECISIONS round 52: the one Gabriel's room.) S3's X1DREAM
+ * opens it from the room's Begin: it returns CAMPSEL_STAY with the choice byte (CAMPSEL_CHOICE) set to the entry's action and
+ * the game state's scene untouched (the room goes on with that campaign's own opening, no scene change), or CAMPSEL_BACK
+ * when cancelled (the room returns to its Begin / Load / Erase / Copy menu). The confirm buttons are ignored for CAMPSEL_LOCK
+ * frames after the list opens, so a button held through the menu does not choose the first entry */
 #define CAMPSEL_OPEN(flags) (CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))(CAMPSEL_FILE, CAMPSEL_BASE, 0, CAMPSEL_CODE), \
                              CALLF(CAMPSEL_BASE, s32, (s32, s32))(CAMPSEL_FILE, flags))
 #define CAMPSEL_RESET_X003  1
 #define CAMPSEL_STAY        0
-#define CAMPSEL_LEAVE       1
-/* the portals into each scenario's own Gabriel scene (the all-in-one's S3 bank file, banks_build.py all_s3_bank): scene
- * number CAMPSEL_ROOM_SCENE + bank -> that bank's X1DREAM, scene 4 entry 1 (numbers past every scene table) */
+#define CAMPSEL_LEAVE       1           /* (before round 52: the list wrote the next scene; no route does now) */
+#define CAMPSEL_BACK        2
+#define CAMPSEL_LOCK        60          /* frames: the pause code 4 of X003's messages is 60 frames (x003_expand), the "text skip
+                                         * pause"; fixed, not the Text Pause option's setting (round 52 IN1) */
 #define CAMPSEL_ROOM_SCENE  0x1E0
 
 /* the choice made, handed on to the new game: one byte in the free run of work RAM-H at 0x060FC440 (docs/RAM_SLACK.md):
  * 0 none, else CAMPSEL_ACT_BANK + the bank (0 S3, 1 S1, 2 S2, 3 the PD) of the scenario whose new game follows */
 #define CAMPSEL_CHOICE      0x060FC440
+/* (round 52) 1 once the room carried a finished Scenario 1 record into Scenario 2's new game (X1DREAM): bank_new_game then
+ * keeps the carried records and force nibbles (0x060FC441-0x060FC443 were free, docs/RAM_SLACK.md) */
+#define CAMPSEL_IMPORT      0x060FC441
 #define CAMPSEL_ACT_BANK    0x10        /* an entry's action: start that bank's new game (bank in the low bits) */
 #define CAMPSEL_ACT_OPTIONS 0x20        /* the engine's configuration menu, then back to the list */
 #define CAMPSEL_ACT_SYNC    0x30        /* the Synchronology: its Gabriel's room (S3's as the placeholder), then S3's flow */

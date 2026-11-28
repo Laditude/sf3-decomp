@@ -283,12 +283,16 @@ scenarios' files added). The first build with your discs makes both scenarios' c
 work folder (the same steps as a Standalone's, for Scenario 1 and for Scenario 2).
 
 **What you get.** Power on: the films (one of the three openings, picked at random), Scenario 3's title. Start goes
-to Gabriel's room, where the **Campaign select** opens: Synchronology (open when the plan has it, which it is by default), Scenario 1, 2 and 3, Gaiden Chapters,
-Challenge Battles, Options and Extras (grey). Choose a scenario, and that scenario's own Gabriel scene follows (Scenario
-3: the room goes on; Scenario 1 and 2: their own room and file menu, as on their discs): Continue lists that scenario's
-saves; Begin and the name entry start a new game, then that scenario's own opening: Scenario 1's in Synbios's
-homeland, Scenario 2's on Medion's ship, Scenario 3's on Julian's flagship. Cancel on the list goes back to the title,
-and so does quitting a scenario (after that scenario's own leaving lines). Saves are each scenario's own (the unified save's SF3DEF1, 2 and 3 files). The
+to Gabriel's room (one room for every campaign, Scenario 3's picture): Scenario 1's five wake-up lines, then the menu: Begin, Load,
+Erase, Copy. **Begin** opens the **Campaign select**: Synchronology (open when the plan has it, which it is by default), Scenario 1, 2 and 3, Gaiden Chapters,
+Challenge Battles, Options and Extras (grey); a button you are still holding from Begin does not choose (the list ignores the confirm
+buttons for the first second). Choose a campaign, and that campaign's own opening plays in the same room, as it would had you
+chosen Begin in that scenario (its lines, the three name entries, its farewell; Scenario 2 and 3 first ask whether to continue
+a finished earlier game, as on their discs; the Synchronology uses Scenario 2's lines with your hero's name), then it fades into
+that campaign: Scenario 1's in Synbios's
+homeland, Scenario 2's on Medion's ship, Scenario 3's on Julian's flagship. Cancel on the list goes back to the menu. Load lists every
+scenario's saves and ends with Scenario 1's two lines for every save. Quitting a scenario goes back to the title
+(after that scenario's own leaving lines). Saves are each scenario's own (the unified save's SF3DEF1, 2 and 3 files). The
 top window shows the chosen entry's banner, as in the mockups of 15 Nov 2026: each scenario's title screen, the Premium
 Disc's title for Challenge Battles and its Mode Select picture for Extras (made from your discs when the build runs; the
 Premium Disc's two only when it is linked), and the Synchronology's picture (made from the user's own art, which the
