@@ -50,6 +50,11 @@
  * choosable ones not chosen faded; the story's locks of the battle (the file's table: no screen, kept out, made to
  * fight, the battle's limit), the opening choice written when they change the game's own.
  *
+ * Rounds 48-49 (28 Nov 2026, BPS14-BPS16): the grid 2 rows of 8 scrolled a row at a time (Up / Down past the rows
+ * shown; Left / Right stop at a row's ends; arrows on the frame while rows are above or below), no pages; the screen
+ * laid out as the 2 x 8 mockup (the grid at the top inside the shown lines, the member window under it, room under that
+ * for step 4's storage bar); the ITEM heading the bank's message 0x9B, as MAGIC and EQUIP.
+ *
  * The text is X003's (resident): the text system set up here (X003 export 0: its windows, elements and its two tasks;
  * X007 sets it up again for the battle) and its two tasks taken out again as the screen leaves; the windows are NBG1
  * inside line window 0, so NBG1 stays on beside the picture. Memory: the overlay and its state 0x06078000-0x0607FFFF,
@@ -145,10 +150,9 @@
 #define PAD_RIGHT           0x8000
 #define PAD_UP              0x1000
 #define PAD_DOWN            0x2000
-#define SE_MOVE             0x200                   /* X026's sounds: the cursor, a choice, a refusal; a page (the PD's) */
+#define SE_MOVE             0x200                   /* X026's sounds: the cursor (a scroll too), a choice, a refusal */
 #define SE_PICK             0x201
 #define SE_REFUSE           0x202
-#define SE_PAGE             0x203
 
 /* SGL's copy of the VDP2 registers (the V-blank copies it to 0x25F80000), by register offset */
 #define VREGS               0x060FFCC0
@@ -187,22 +191,23 @@
 #define PAL_FADED           2                       /* the same at half brightness */
 #define CRAM_PAL(k)         (0x25F00000 + 0x200 * (k))
 #define COLR_FACE(k)        (0x2000 | 0x100 * (k))  /* the sprite colour word: priority 1, palette k (X026's 0x2100) */
-#define COLS                8                       /* the grid: 8 across, 3 rows a page (BP16) */
-#define ROWS                3
+#define COLS                8                       /* the grid: 8 across, 2 rows shown (round 48, BPS15: scrolled up and */
+#define ROWS                2                       /* down a row at a time, not paged) */
 #define CELLS               (COLS * ROWS)
 #define CELL_W              36                      /* X026's spacing */
 #define CELL_H              34
-/* round 47, BPS5: "the windows look too high up, the force selection window border is clipping through the top. Lowering
- * everything by 16-20 pixels or so might be best": every window 16 lines lower than step 3 placed them */
-#define LOWER               16
-#define GRID_X              160                     /* the window: the mockup's top one (its content 294 x 100 at 13, 10) */
-#define GRID_Y              (60 + LOWER)
+/* the screen's lines (round 48, BPS15, the 2 x 8 mockup the user chose in round 49): X003's y counts the 240 lines and a
+ * TV (and the emulator's picture) shows 8-231, so the grid's frame from line 14 (6 lines under the shown top, as the
+ * mockup), the member window's frame right under it (93-173), lines 174-231 left for step 4's storage bar (about 36).
+ * A window's frame is 6 lines outside its inside (h / 2 each way from its centre) */
+#define GRID_X              160                     /* the window: the mockup's top one */
+#define GRID_Y              53                      /* (frame 14-92) */
 #define GRID_W              293                     /* X026's party window 149 wide for 4 columns, 4 columns more */
-#define GRID_H              101
+#define GRID_H              (ROWS * CELL_H - 1)     /* 67 (step 2's 101 for 3 rows) */
 #define CURSOR_COLOUR       23                      /* X026's */
 #define MEMBERS_MAX         60
 #define Q_X                 160                     /* the prompt's text window (centre); its width from the text */
-#define Q_Y                 (156 + LOWER)           /* above X021's question: its icons and label at their own place */
+#define Q_Y                 172                     /* above X021's question: its icons and label at their own place */
 #define QI_Y                0xD4                    /* (x021_question mode 0: y 212; yes at x 107, no at 0xD6, label 0xA0) */
 #define QI_YES_X            107
 #define QI_NO_X             0xD6
@@ -211,10 +216,10 @@
 #define PAL_GREY            3                       /* BPS7's greyed faces: 32 greys at palette 3's 0x20-0x3F (CRAM */
 #define GREY0               0x20                    /* 0x25F00640, black and unused in the game's states; kept, put back) */
 #define TEXT_WHITE          7
-/* the member window (the mockup's middle one: its inside at the grid's x, from line 123 under the grid's frame; BP15:
+/* the member window (the mockup's middle one: its inside at the grid's x, its frame right under the grid's; BP15:
  * 69 lines, the bottom frame's dark blue from the accessory icon's bottom edge; places in its inside) */
 #define M_X                 160
-#define M_Y                 (157 + LOWER)
+#define M_Y                 133                     /* (frame 93-173) */
 #define M_W                 293
 #define M_H                 69
 #define ROW(k)              (15 + 14 * (k))         /* the stats' rows */
@@ -223,6 +228,9 @@
 #define R_LABEL             70                      /* ATK, DEF, AGL, LCK: at 70, ending at 130 */
 #define R_VALUE             130
 #define HEAD_Y              12                      /* MAGIC, EQUIP, ITEM */
+#define MSG_MAGIC           0x4F                    /* the headings: the bank's messages (X026 x026_info_draw's MAGIC and */
+#define MSG_EQUIP           0x58                    /* EQUIP; round 48, BPS14 B: ITEM from the bank's text too, its */
+#define MSG_ITEM            0x9B                    /* "ITEM" (every scenario's bank has it at 0x9B, as 0x4F and 0x58) */
 #define ICON_Y(r)           (37 + 24 * (r))         /* icon centres: two rows */
 #define SPELL_X(c)          (150 + 24 * (c))
 #define WORN_X              208
@@ -267,14 +275,15 @@ static struct {
     u8 chosen[MEMBERS_MAX];                         /* by member: 0 or its place in the pick order + 1 */
     u8 locked[MEMBERS_MAX];
     u8 out[MEMBERS_MAX];                            /* BPS8: kept out by the story (faded, refused) */
-    u8 forced[MEMBERS_MAX];                         /* BPS8: made to fight by the story (chosen, locked) */
+    u8 forced[MEMBERS_MAX];                         /* BPS8: made to fight by the story (chosen, locked): BPREP_LOCK_IN,
+                                                       or BPREP_LOCK_GUEST (placed by the battle's own code) */
     s16 adjusted;                                   /* the locks changed the game's own opening choice: write it */
     u8 grey[256];                                   /* the faces' colours as grey levels 0-31 (BPS7) */
     s16 limit, picks;                               /* the battle's force slots; how many are chosen */
     s8 order0[MEMBERS_MAX];                         /* the opening choice's pick order (members), to tell a change */
     s16 picks0;
-    s16 page, pages, col, row;                      /* the cursor */
-    u8 *win, *cursor, *arrow_l, *arrow_r;
+    s16 top, rows, col, row;                        /* the first row shown, the rows; the cursor (its row in the list) */
+    u8 *win, *cursor, *arrow_u, *arrow_d;
     u8 *cell[CELLS];                                /* the cells' elements */
     s16 hface[CELLS];                               /* their face textures (-1 none) */
     u32 vface[CELLS];
@@ -424,7 +433,8 @@ static s32 lock_holds(const BprepTable *t, s32 k, s32 battle)
  * A, the file's table): a battle without a screen (S2 61); a member kept out (faded, refused: S1 28 Fynnding, S2 68
  * David); a member who fights (S1 25, S2 47, 51, 54-58, 63): chosen and locked whatever their HP or place, added to the
  * list when the force doesn't hold them, the rest of the choice filling the limit as before; a limit of the battle's own
- * (S1 25: 11, the 12th its guest). When the locks make the opening choice differ from the game's own (the rule above),
+ * (S1 25: 11, the 12th its guest); a guest the battle's own code places off the table (S2 47's Zero) one more than the
+ * table's limit, written last. When the locks make the opening choice differ from the game's own (the rule above),
  * the screen writes it even if left as it opened. 0: no screen (no table for the force, nobody in it, or a lock) */
 __attribute__((optimize("no-bit-tests")))   /* the locks' == chain as compares: a bit mask needs libgcc's variable shift */
 static s32 force_read(void)
@@ -433,7 +443,7 @@ static s32 force_read(void)
     u8 *gs = GS;
     s16 ids[MEMBERS_MAX + 2];
     u8 on[MEMBERS_MAX], plain[MEMBERS_MAX];
-    s32 g = gs[0x102], b = MEMS16(gs + 0x18), nl, n, i, j, m, tl, best, bl, lv, ld, act, nf, fill;
+    s32 g = gs[0x102], b = MEMS16(gs + 0x18), nl, n, i, j, k, m, tl, best, bl, lv, ld, act, nf, fill;
     if (g < 1 || g > 4) return 0;
     nl = t->magic == BPREP_MAGIC && t->version >= 2 ? t->nlocks : 0;
     S.limit = tl = battle_limit(g);                 /* (tl: the table's, for the game's own choice below) */
@@ -448,10 +458,12 @@ static s32 force_read(void)
     }
     for (j = 0; j < nl; j++) {
         if (!lock_holds(t, j, b)) continue;
-        if (t->lock[j].kind == BPREP_LOCK_SKIP) return 0;
+        k = t->lock[j].kind;
+        if (k == BPREP_LOCK_SKIP) return 0;
         if (t->lock[j].limit) S.limit = t->lock[j].limit;
+        if (k == BPREP_LOCK_GUEST) S.limit++;       /* (off the table's slots: the battle's own code places them) */
         for (i = 0; i < n && S.id[i] != t->lock[j].id; i++);
-        if (i == n && t->lock[j].kind == BPREP_LOCK_IN && n < MEMBERS_MAX) {   /* the story adds them: in id order */
+        if (i == n && k >= BPREP_LOCK_IN && n < MEMBERS_MAX) {   /* the story adds them: in id order */
             for (i = 0; i < n && S.id[i] < t->lock[j].id; i++);
             for (m = n; m > i; m--) {
                 S.id[m] = S.id[m - 1];
@@ -464,8 +476,8 @@ static s32 force_read(void)
             n++;
         }
         if (i < n) {
-            if (t->lock[j].kind == BPREP_LOCK_OUT) S.out[i] = 1;
-            if (t->lock[j].kind == BPREP_LOCK_IN) S.forced[i] = 1;
+            if (k == BPREP_LOCK_OUT) S.out[i] = 1;
+            if (k >= BPREP_LOCK_IN) S.forced[i] = k;
         }
     }
     S.n = n;
@@ -491,7 +503,7 @@ static s32 force_read(void)
             act--;
         }
     }
-    for (nf = 0, i = 0; i < n; i++) nf += S.forced[i];
+    for (nf = 0, i = 0; i < n; i++) nf += S.forced[i] != 0;
     for (act = fill = 0, i = 0; i < n; i++) {
         plain[i] = on[i] && hp(S.id[i]) > 0 && act < tl;         /* the game's own choice (no locks) */
         act += plain[i];
@@ -540,15 +552,15 @@ static s32 changed(void)
 static void force_write(void)
 {
     u8 *gs = GS, *pk = (u8 *)BPREP_PICKS;
-    s32 i, g = gs[0x102], n = 0;
+    s32 i, k, g = gs[0x102], n = 0;
     if (!changed() && !S.adjusted) return;
     for (i = 0; i < S.n; i++)                       /* (a member the story adds joins force g) */
         x002_nibble_set(S.id[i] * 4, S.chosen[i] ? g : g | 8);
+    for (k = 1; k <= S.picks; k++)                  /* the picks in their order, the story's guests after them */
+        for (i = 0; i < S.n; i++)
+            if (S.chosen[i] == k && S.forced[i] != BPREP_LOCK_GUEST && n < BPREP_PICKS_MAX) pk[6 + n++] = S.id[i];
     for (i = 0; i < S.n; i++)
-        if (S.chosen[i] && S.chosen[i] <= BPREP_PICKS_MAX) {
-            pk[5 + S.chosen[i]] = S.id[i];
-            n++;
-        }
+        if (S.chosen[i] && S.forced[i] == BPREP_LOCK_GUEST && n < BPREP_PICKS_MAX) pk[6 + n++] = S.id[i];
     MEM16(pk + 2) = MEM16(gs + 0x18);
     pk[4] = g;
     pk[5] = n;
@@ -603,8 +615,8 @@ static void cell_pic(u8 *e, u32 vram, s32 size, s32 mode, s32 colr)
     MEM16(e + 46) = 0;                              /* drawn anew */
 }
 
-/* the page's cells: each member's face, coloured, faded or greyed (its pixels made the grey levels, palette 3), an empty
- * cell nothing (the textures of the page before freed and made for this one) */
+/* the rows shown: each member's face, coloured, faded or greyed (its pixels made the grey levels, palette 3), an empty
+ * cell nothing (the textures of the rows shown before freed and made for these) */
 static void cells_draw(void)
 {
     s32 c, m, off, i;
@@ -613,7 +625,7 @@ static void cells_draw(void)
         S.hface[c] = -1;
     }
     for (c = 0; c < CELLS; c++) {
-        m = S.page * CELLS + c;
+        m = S.top * COLS + c;
         off = m < S.n ? face_of(S.id[m]) : 0;
         if (off) {
             s1st_decompress(FACE_FILE + off, BUF);
@@ -637,39 +649,34 @@ static void cells_draw(void)
 /* one cell's colouring after a choice */
 static void cell_colour(s32 m)
 {
-    s32 c = m - S.page * CELLS;
+    s32 c = m - S.top * COLS;
     if (c < 0 || c >= CELLS || S.hface[c] < 0) return;
     MEM16(S.cell[c] + 22) = COLR_FACE(S.chosen[m] ? PAL_FACES : PAL_FADED);
     MEM16(S.cell[c] + 46) = 0;
 }
 
-/* the page arrows (the hand, as X026's reserve arrows: turned by 0x8000 - a, 0xC000 up and 0x4000 down there): left
- * while a page is before, right while one is after, on the window's side frames */
+/* the scroll arrows (the hand, as X026's reserve arrows: 0xC000 up, 0x4000 down): up while a row is above the ones
+ * shown, down while one is below, on the window's top and bottom frames at its right end (the 2 x 8 mockup's marks) */
+static void arrow(u8 **a, s32 on, s32 angle, s32 y)
+{
+    if (on && !*a) {
+        *a = x003_cursor_new(S.win, 1, angle, 0, 0);
+        x003_cursor_move(*a, GRID_W / 2 - 12, y, 0);
+    } else if (!on && *a) {
+        x003_cursor_free(*a);
+        *a = 0;
+    }
+}
+
 static void arrows(void)
 {
-    if (S.page > 0) {
-        if (!S.arrow_l) {
-            S.arrow_l = x003_cursor_new(S.win, 1, 0, 0, 0);
-            x003_cursor_move(S.arrow_l, -GRID_W / 2 - 1, 0, 0);
-        }
-    } else if (S.arrow_l) {
-        x003_cursor_free(S.arrow_l);
-        S.arrow_l = 0;
-    }
-    if (S.page + 1 < S.pages) {
-        if (!S.arrow_r) {
-            S.arrow_r = x003_cursor_new(S.win, 1, 0x8000, 0, 0);
-            x003_cursor_move(S.arrow_r, GRID_W / 2 + 1, 0, 0);
-        }
-    } else if (S.arrow_r) {
-        x003_cursor_free(S.arrow_r);
-        S.arrow_r = 0;
-    }
+    arrow(&S.arrow_u, S.top > 0, 0xC000, -GRID_H / 2 - 1);
+    arrow(&S.arrow_d, S.top + ROWS < S.rows, 0x4000, GRID_H / 2 + 1);
 }
 
 static void cursor_place(void)
 {
-    x003_cursor_move(S.cursor, 2 + S.col * CELL_W, -1 + S.row * CELL_H, CURSOR_COLOUR);
+    x003_cursor_move(S.cursor, 2 + S.col * CELL_W, -1 + (S.row - S.top) * CELL_H, CURSOR_COLOUR);
 }
 
 /* the grid's window, its cells' elements, the cursor on the first member */
@@ -693,8 +700,8 @@ static s32 grid_open(void)
         cell_pic(e, S.vblank, 0x108, 0xA0, 0x2000);
         x003_elem_attach(S.win, e, 2);
     }
-    for (S.pages = 0, c = 0; c < S.n; c += CELLS) S.pages++;   /* (no division: libgcc's isn't linked) */
-    S.page = S.col = S.row = 0;
+    for (S.rows = 0, c = 0; c < S.n; c += COLS) S.rows++;     /* (no division: libgcc's isn't linked) */
+    S.top = S.col = S.row = 0;
     cells_draw();
     S.cursor = x003_cursor_new(S.win, 0, CELL_W, CELL_W, 0);
     cursor_place();
@@ -702,44 +709,33 @@ static s32 grid_open(void)
     return 1;
 }
 
-/* the cursor moved (0 left, 1 right, 2 up, 3 down) over the members' cells; Right past a page's last column to the next
- * page's first, Left past its first to the page before's last (BP16); onto a short last row or page: its last member */
+/* the cursor moved (0 left, 1 right, 2 up, 3 down) over the members' cells: Left and Right within the row (its ends
+ * stop), Up and Down a row, the rows shown scrolled by one when it leaves them (round 48, BPS15: vertical scrolling, no
+ * pages); onto a short last row: its last member */
 static void cursor_move(s32 dir)
 {
-    s32 col = S.col, row = S.row, page = S.page, m, k;
+    s32 col = S.col, row = S.row, top = S.top;
     if (dir == 0) {
-        if (--col < 0) {
-            if (page == 0) return;
-            page--;
-            col = COLS - 1;
-        }
+        if (--col < 0) return;
     } else if (dir == 1) {
-        if (++col >= COLS) {
-            if (page + 1 >= S.pages) return;
-            page++;
-            col = 0;
-        } else if (page * CELLS + row * COLS + col >= S.n)
-            return;
+        if (++col >= COLS || row * COLS + col >= S.n) return;
     } else if (dir == 2) {
         if (--row < 0) return;
-    } else if (++row >= ROWS || page * CELLS + row * COLS >= S.n)
+    } else if (++row >= S.rows)
         return;
-    m = page * CELLS + row * COLS + col;
-    if (m >= S.n) {
-        k = S.n - 1 - page * CELLS;
-        row = k >> 3;
-        col = k & (COLS - 1);
-    }
-    s1st_sound(page != S.page ? SE_PAGE : SE_MOVE);
+    if (row < top) top = row;
+    else if (row >= top + ROWS) top = row - ROWS + 1;
+    if (row * COLS + col >= S.n) col = S.n - 1 - row * COLS;
+    s1st_sound(SE_MOVE);
     S.col = col;
     S.row = row;
-    if (page != S.page) {
-        S.page = page;
+    if (top != S.top) {
+        S.top = top;
         cells_draw();
         arrows();
     }
     cursor_place();
-    if (S.mwin) member_draw(page * CELLS + row * COLS + col);
+    if (S.mwin) member_draw(row * COLS + col);
 }
 
 /* ---- the prompt ------------------------------------------------------------------------------------------------ */
@@ -1020,9 +1016,9 @@ static void member_draw(s32 m)
     value(r[R_EXP], L_VALUE, ROW(3), TEXT_WHITE);
     for (m = 0; m < STATS; m++) value(r[R_STATS + m], stat_x[m], stat_y[m], TEXT_WHITE);
     x003_colour(TEXT_WHITE);
-    x003_text_at(0x4F, S.mwin, 136, HEAD_Y);
-    x003_text_at(0x58, S.mwin, 186, HEAD_Y);
-    x003_string("ITEM", S.mwin, 238, HEAD_Y);
+    x003_text_at(MSG_MAGIC, S.mwin, 136, HEAD_Y);
+    x003_text_at(MSG_EQUIP, S.mwin, 186, HEAD_Y);
+    x003_text_at(MSG_ITEM, S.mwin, 238, HEAD_Y);
     icons_draw(r);
 }
 
@@ -1215,7 +1211,7 @@ static void screen(void)
         pad = PAD_EDGE;
         toggle = PAD_C;
         cancel = PAD_B;
-        m = S.page * CELLS + S.row * COLS + S.col;
+        m = S.row * COLS + S.col;
         if (pad & PAD_START) {
             if (prompt()) return;
         } else if ((pad & PAD_A) && S.mwin)
