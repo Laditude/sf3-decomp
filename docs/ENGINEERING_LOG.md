@@ -1896,6 +1896,30 @@ Report Work/runs/agents/2026-11-28_bprep5.md.
   `ROW(k)` = 14 + 13 k (were -3 and 12 + 14 k, everything squeezed 3 lines up in round 50), so the ink (y + 3 .. y + 14)
   ends inside the 69-line window. The driver (emu/battle_prep_play.py) models both.
 
+## 28 Nov 2026, bprep6: blank empty places, and the battle preparation screen opens only with more members than slots (round 54)
+
+Report Work/runs/agents/2026-11-28_bprep6.md. Branch battle-prep-6.
+- **Empty places drew an icon (bug)**: every empty portrait, spell, equipment, item and storage place shows the one 8 x 8
+  "blank" texture (colour 0, transparent). `grid_open` made it with `s1st_tex_set(h, 8, 8, 2, -1, 64)`, whose source -1 means
+  "zeroes": `s1st_tex_set` does `zero = 0; s1st_dma_fill(vram, &zero, bytes)`, the address of a word on its own stack. The fill
+  is the SCU's DMA with the source held (`sgl_scu_fill`, 1st_sgl5.c); `sgl_scu_dma` starts the channel and returns, so the
+  DMA reads that stack word after `s1st_tex_set` has returned and the stack is written again, and the frame interrupt's
+  own copies can set the add value back and turn the fill into a copy (the race 1st_sgl5.c keeps). In the harness' runs the
+  stack word was 0 (blank cells in every screenshot); in real play the texture took whatever was there. Fix: the texture is
+  copied from `S.zero` (64 bytes in the overlay's state, which stays put): `s1st_tex_set(.., (u32)S.zero, 64)`. No other use
+  of source -1 in the overlay (the faces and icons copy from BUF). The driver checks it (`blank_check`: every 8 x 8 sprite's
+  64 texture bytes are 0, and 16 + 10 + 10 elements are in the command list).
+- **When the screen opens (round 54, adds to BP6)**: only when the members who could be deployed outnumber the battle's slots.
+  `bprep_slots(g)` (the old `battle_limit`, now in battle_prep.h) and `bprep_viable()` (the force's members, active or in the
+  reserve, with HP above 0) are shared. X002 (`x002_bprep_wanted`, called in x002_main's screen condition after the
+  existing ones): the PD (bank 3) as before; a force of 0 or over 4: none; viable above slots: the overlay is read as
+  before; otherwise only the file's last 2 KB sector (its table) is read, to see whether the story's locks have an entry for
+  this battle (a lock can add a member who fights or lower the limit); none: nothing more is read and the battle starts as with
+  the switch off; an entry: the overlay is read (after `file_idle`'s wait for the same file's GFS handle) and its `force_read`
+  counts the locks: members with HP or made to fight, less those kept out, against the limit with the locks' own
+  (S1 25's 11, a guest's one more); not above: no screen.
+- **Not changed**: BP6's exclusions, holding Start, the PD's picture, RESERVES_ALWAYS' fit.
+
 ## 28 Nov 2026, rsound: Revised Soundtrack built (REVISED_SOUNDTRACK)
 
 The user (MU2 follow-up, round 50): "just go with A for now and build, will adjust later". Study and data: `Work/runs/agents/
