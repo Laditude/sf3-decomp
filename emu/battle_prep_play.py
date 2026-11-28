@@ -6,7 +6,7 @@ put back, the force and the pick list it wrote and the deployment checked agains
 the battle from its deployment onwards recorded for a lockstep against another run (`compare`).
 
     python -I emu/battle_prep_play.py run IMAGE.cue OUT --bram SAVES.bin --file NAME [--bprep DIR] [--hold-start]
-                                      [--fresh-battle] [--script TOKENS | --auto] [--all-in-force]
+                                      [--fresh-battle] [--script TOKENS | --auto | --auto4] [--all-in-force]
                                       [--after N] [--frames N] [--cart none|4mb]
     python -I emu/battle_prep_play.py compare OUT_A OUT_B
 
@@ -43,6 +43,16 @@ which loads in its own bank). The battle's load is watched each frame:
   over: the flag cleared the moment the game state shows the save's scene (as reserves_play.py --fresh-battle).
 --all-in-force: SYNTHETIC, every character 0-59 not in the force put into its reserve at the load (a force of 60: eight
   rows, for BPS15's scrolling).
+Step 4 (28 Nov 2026: the storage bar, two-press swaps BPS9 / BPS10, passing BP19, round 49's counts): the model keeps the
+depot (its counts read as x002_count lays them out), its kinds as X026 lists them, the bar's page and cell, the pick and
+passing, and plays the user's rules (a worn slot takes only what the member may wear there; the depot refuses key items,
+broken items and a full kind; cursed or stuck pieces stay on; 0x100 is not passed to another member; a full bag gives one of
+its items in exchange) on its own copy of the records. Tokens LS / RS (Saturn L / R: the bar's pages); BAR (the bar's page
+in the state: each cell's icon against ITEM_CG and, for a count above 1, its small digits under it, none for 1); MARK (the
+pick's marks: the giver's portrait box, the picked item's box or, with no X003 cursor free, its blink); REC also compares
+the depot's counts. --auto4: a script made from the force and the depot (Model.auto4: a pass, a worn weapon to an empty
+bag slot and back on, a refusal, a depot swap, a store into the empty cell, a take, the pages, an exchange with a full bag;
+with four rows or more first the blink).
 From the deployment, AFTER frames (default 3,000) are played with lockstep.py's auto input (B tapped every 20 frames, the
 characters on the battlefield given the AI flag every 30) and SGL's seed written to 0x12345678 then and after every frame
 (as game_lockstep.py does), and the logic memory (the character and monster records, the game state with its play time (+4)
@@ -88,7 +98,8 @@ SEED, SEED_HELD = 0x060FFF3C, 0x12345678
 COLS, ROWS, CELLS, CELL_W, CELL_H = 8, 2, 16, 36, 34          # round 48, BPS15: 2 rows of 8 shown, scrolled a row at a time
 HEROES = (0, 0x14, 7)
 # RetroPad ids for the Saturn's buttons in Beetle (ENGINE_NOTES "Buttons in the field"): Saturn A = B, B = A, C = R
-SATURN = {'A': 'B', 'B': 'A', 'C': 'R', 'S': 'START', 'L': 'LEFT', 'R': 'RIGHT', 'U': 'UP', 'D': 'DOWN'}
+SATURN = {'A': 'B', 'B': 'A', 'C': 'R', 'S': 'START', 'L': 'LEFT', 'R': 'RIGHT', 'U': 'UP', 'D': 'DOWN',
+          'LS': 'L2', 'RS': 'R2'}                          # (step 4: Saturn L / R turn the storage bar's pages)
 
 
 def masked(mem, mask):
@@ -169,6 +180,15 @@ def picture(data, bank):
     return pic[:512], pic[512:]
 
 
+def image_banks(cue):
+    """the image holds several scenarios (OPT_SCENARIO_BANKS: the items 300-317 in the depot's lists)"""
+    p = os.path.splitext(cue)[0] + '.sf3sync.json'
+    try:
+        return len(json.load(open(p, encoding='utf-8')).get('image_has', {}).get('scenarios', [])) > 1
+    except (OSError, ValueError):
+        return False
+
+
 def image_switches(cue):
     """the image's build switches (its .sf3sync.json), names without values"""
     p = os.path.splitext(cue)[0] + '.sf3sync.json'
@@ -181,7 +201,7 @@ def image_switches(cue):
 # ---- the model: the screen's rules as the user gave them (BP1-BP5, BP16, BP22), independent of the overlay's C --------
 
 class Model:
-    def __init__(self, h, ra, bank=0):
+    def __init__(self, h, ra, bank=0, last=299):
         gs = h.r32(GSP)
         self.h, self.ra = h, ra
         self.g, self.lead, self.battle = h.read(gs + 0x102, 1)[0], h.read(gs + 0x100, 1)[0], h.r16(gs + 0x18)
@@ -235,6 +255,12 @@ class Model:
         self.rules = Items(h)
         self.recnow = dict(self.rec)                        # the records as the swaps leave them
         self.swapped, self.pv_seen, self.after_swap = set(), {}, {}
+        # step 4 (BPS9, BPS10, BP16, BP18 A, BP19, round 49): the depot and its bar, the pick, passing
+        self.last = last
+        self.depot = depot_counts(h, last)
+        self.list_kinds()
+        self.bar, self.bcol, self.page = False, 0, 0
+        self.pick, self.giver, self.passing = None, None, False
 
     def islot(self):
         return 2 + 2 * self.irow + self.icol - 1 if self.icol else self.irow
@@ -243,40 +269,307 @@ class Model:
         return self.ids[self.member()]
 
     def where(self):
-        s = self.islot()
-        return f'{self.cur()}\'s {("weapon", "accessory")[s] if s < 2 else f"bag slot {s - 2}"}'
+        return self.place(*self.here())
 
     def preview_expected(self):
         s = self.islot() - 2
         return self.items and s >= 0 and self.rules.wearable(self.recnow[self.cur()], self.cur(), s)[0] >= 0
 
+    def here(self):
+        """the place under the item cursor: (member index, slot 0-5) or (-1, the bar's index)"""
+        return (-1, self.page * PAGE + self.bcol) if self.bar else (self.member(), self.islot())
+
+    def place(self, m, s):
+        if m < 0: return f'the depot\'s {"empty cell" if s >= len(self.kinds) else hex(self.kinds[s])}'
+        return f'{self.ids[m]}\'s {("weapon", "accessory")[s] if s < 2 else f"bag slot {s - 2}"}'
+
     def item_token(self, t):
-        if t in 'LRUD':
-            col = self.icol + (t == 'R') - (t == 'L')
-            row = self.irow + (t == 'D') - (t == 'U')
-            if 0 <= col <= 2 and 0 <= row <= 1: self.icol, self.irow = col, row
-            return f'item cursor on {self.where()}'
+        if t in ('LS', 'RS', 'L', 'R', 'U', 'D'):
+            col, row, bar, bc, pg, nk = self.icol, self.irow, self.bar, self.bcol, self.page, len(self.kinds)
+            if t == 'LS': pg -= 1
+            elif t == 'RS': pg += 1
+            elif t == 'L':
+                if bar: bc -= 1
+                else: col -= 1
+            elif t == 'R':
+                if bar: bc += 1
+                else: col += 1
+            elif t == 'U':
+                if bar: bar = False
+                else: row -= 1
+            elif row: bar = True
+            else: row += 1
+            if row < 0:
+                if self.pick and self.member() == self.giver:
+                    self.items, self.passing = False, True
+                    return 'Up from the top row with an item picked: the portraits (passing, BP19)'
+                return 'Up at the top row: nothing'
+            if not 0 <= col <= 2: col = self.icol
+            if bc < 0: bc, pg = PAGE - 1, pg - 1
+            elif bc >= PAGE: bc, pg = 0, pg + 1
+            if pg < 0 or pg * PAGE > nk: pg, bc = self.page, self.bcol
+            if pg * PAGE + bc > nk: bc = self.bcol if (pg == self.page and bar == self.bar) else nk - pg * PAGE
+            self.icol, self.irow, self.bar, self.bcol, self.page = col, row, bar, bc, pg
+            return f'item cursor on {self.where()} (the bar\'s page {self.page + 1} of {nk // PAGE + 1})'
         if t == 'S':
-            self.items, self.prompt = False, 0
+            self.all_off(); self.prompt = 0
             return 'Start: the item cursor away, the prompt' + (' with the room line' if self.room() else '')
         if t == 'B':
+            if self.pick and self.member() != self.giver:
+                self.items, self.passing = False, True
+                return 'B: back to the portraits (choosing whom to pass to)'
+            if self.pick:
+                self.pick = None
+                return 'B: the pick dropped'
             self.items = False
-            return 'cancel: the item cursor away'
+            return 'B: the item cursor away'
         if t in 'AC':
-            cid, s = self.cur(), self.islot() - 2
-            if s < 0: return f'{t} on {self.where()}: refused (a worn slot)'
-            hd, why = self.rules.wearable(self.recnow[cid], cid, s)
-            if hd < 0: return f'{t} on {self.where()}: refused ({why})'
-            old = self.recnow[cid]
-            self.recnow[cid] = Items.swap(old, s, hd)
-            self.swapped.add(cid)
-            pv = self.pv_seen.get(cid)
-            self.after_swap[cid] = (pv[0], pv[1]) if pv and pv[2] == self.islot() else None
-            v = struct.unpack_from('>h', old, 0x30 + 2 * s)[0]
-            w = struct.unpack_from('>h', old, 0x2C + 2 * hd)[0]
-            return (f'{t} on {self.where()}: {v & 0x1FF:#x} put on in place of {w & 0x1FF:#x}'
-                    + (' (cursed: the curse sound)' if item_row(self.h, v)[3] & 1 else ''))
+            m, s = self.here()
+            if self.pick and self.pick != (m, s):
+                came = 2 if self.pick[0] < 0 else self.pick[1]
+                key, w = self.pv_key(), self.ids[self.member()]
+                ok, txt = self.swap(self.pick, (m, s))
+                if ok:
+                    pv = self.pv_seen.get(w)
+                    self.after_swap[w] = (pv[0], pv[1]) if pv and pv[2] == key else None
+                    self.done(came)
+                return f'{t}: {txt}'
+            if self.pick or not self.word(m, s):
+                had, self.pick = self.pick, None
+                return f'{t} on {self.where()}: ' + ('the picked one again: the pick dropped' if had else 'nothing to pick (refused)')
+            self.pick, self.giver = (m, s), self.member()
+            if self.bar: self.bar, self.icol, self.irow = False, 1, 0
+            return f'{t}: {self.place(m, s)} picked' + (' (the cursor to the bag\'s first slot)' if m < 0 else '')
         return f'{t}: nothing'
+
+    def pass_token(self, t):
+        if t in 'LRUD':
+            before = (self.row, self.col, self.top); self.move(t)
+            return f'passing: the cursor (row, col, top row) {before} -> {(self.row, self.col, self.top)}, {self.cur()} shown'
+        if t == 'S':
+            self.all_off(); self.prompt = 0
+            return 'Start: the prompt' + (' with the room line' if self.room() else '')
+        if t == 'B':
+            self.giver_back(2 if self.pick[0] < 0 else self.pick[1])
+            return 'B: back in the giver\'s items (the pick kept)'
+        if t in 'AC':
+            m = self.member()
+            free = next((s for s in range(2, 6) if not self.word(m, s)), None)
+            if free is None:
+                self.passing, self.items, self.bar, self.icol, self.irow = False, True, False, 1, 0
+                return f'{t} on {self.cur()}: a full bag: their item cursor, to pick one in exchange (the field\'s give)'
+            came = 2 if self.pick[0] < 0 else self.pick[1]
+            ok, txt = self.swap(self.pick, (m, free))
+            if ok: self.done(came)
+            return f'{t} on {self.cur()}: into the bag\'s first free slot: {txt}'
+        return f'{t}: nothing'
+
+    def all_off(self):
+        self.items = self.passing = False
+        self.pick = None
+
+    def done(self, came):
+        """after a swap: the pick dropped, the depot listed again (the page and cell kept where they still are); after a
+        pass back in the giver's items"""
+        self.pick = None
+        self.list_kinds()
+        nk = len(self.kinds)
+        while self.page and self.page * PAGE > nk: self.page -= 1
+        if self.page * PAGE + self.bcol > nk: self.bcol = nk - self.page * PAGE
+        if self.passing or self.member() != self.giver: self.giver_back(came)
+
+    def giver_back(self, s):
+        self.passing = False
+        g = self.giver
+        row, col = g // COLS, g % COLS
+        top = self.top
+        if row < top: top = row
+        elif row >= top + ROWS: top = row - ROWS + 1
+        self.top, self.row, self.col = top, row, col
+        self.items, self.bar = True, False
+        self.icol, self.irow = (0, s) if s < 2 else (1 + ((s - 2) & 1), (s - 2) >> 1)
+
+    # the rules (the user's answers: BPS9, BPS10, BP18 A; the game's: x026_deposit / x026_depot_full, x008_equip_ask,
+    # x008_item_give), written from them and the game's code, not from the overlay's C
+    def list_kinds(self):
+        eq = sorted((k for k in self.depot if self.rules.hand(k) >= 0), key=lambda k: (item_row(self.h, k)[2], k))
+        self.kinds = eq + sorted(k for k in self.depot if self.rules.hand(k) < 0)
+
+    def word(self, m, s):
+        if m < 0: return self.kinds[s] if s < len(self.kinds) else 0
+        return struct.unpack_from('>H', self.recnow[self.ids[m]], 0x2C + 2 * s)[0]
+
+    def set_word(self, m, s, v):
+        cid = self.ids[m]
+        r = bytearray(self.recnow[cid]); struct.pack_into('>H', r, 0x2C + 2 * s, v)
+        self.recnow[cid] = bytes(r); self.swapped.add(cid)
+
+    def tidy(self, m):
+        cid = self.ids[m]
+        r = bytearray(self.recnow[cid])
+        bag = [v for v in struct.unpack_from('>4H', r, 0x30) if v] + [0, 0, 0, 0]
+        struct.pack_into('>4H', r, 0x30, *bag[:4])
+        self.recnow[cid] = bytes(r); self.swapped.add(cid)
+
+    def most(self, k):
+        return 99 if item_row(self.h, k)[3] & 0x80 else 9
+
+    def leaves(self, m, s, v):
+        return m < 0 or s > 1 or not v or not item_row(self.h, v)[3] & 9
+
+    def fits(self, m, s, v, out, f):
+        """why item word v may not come into (m, s) from member f (-1 the depot), out going: None when it may"""
+        k = v & 0x1FF
+        if not v: return None
+        if m < 0:
+            if k in (0x100, 0x12A): return f'{k:#x}: a key item, the depot refuses it'
+            if v & 0x4000: return f'{k:#x}: broken, the depot refuses it'
+            if k != out & 0x1FF and self.depot.get(k, 0) >= self.most(k): return f'{k:#x}: the depot holds its most ({self.most(k)})'
+            return None
+        if f >= 0 and f != m and k == 0x100: return '0x100 (a key item) to another member'
+        if s > 1: return None
+        if self.rules.hand(k) != s: return f'{k:#x} is not worn as {("a weapon", "an accessory")[s]}'
+        c = self.rules.can(self.recnow[self.ids[m]], self.ids[m], k)
+        return f'{k:#x}: can-equip {c} for {self.ids[m]}' if c else None
+
+    def swap(self, a, b):
+        """BPS9's second press: (done, what happened)"""
+        (am, as_), (bm, bs) = a, b
+        x, y = self.word(am, as_), self.word(bm, bs)
+        pa, pb = self.place(am, as_), self.place(bm, bs)
+        if not x and not y: why = 'nothing to move'
+        elif am < 0 and bm < 0: why = 'two depot places'
+        elif not self.leaves(am, as_, x): why = f'{x & 0x1FF:#x} is cursed or stuck where it is worn'
+        elif not self.leaves(bm, bs, y): why = f'{y & 0x1FF:#x} is cursed or stuck where it is worn'
+        else: why = self.fits(bm, bs, x, y, am) or self.fits(am, as_, y, x, bm)
+        if why: return False, f'{pa} with {pb}: refused ({why})'
+        for m, s, out, v in ((am, as_, x, y), (bm, bs, y, x)):
+            if m >= 0: self.set_word(m, s, v); continue
+            if out:
+                self.depot[out & 0x1FF] -= 1
+                if not self.depot[out & 0x1FF]: del self.depot[out & 0x1FF]
+            if v: self.depot[v & 0x1FF] = self.depot.get(v & 0x1FF, 0) + 1
+        for m in {am, bm}:
+            if m >= 0: self.tidy(m)
+        curse = any(m >= 0 and s < 2 and v and item_row(self.h, v)[3] & 1 for m, s, v in ((am, as_, y), (bm, bs, x)))
+        return True, (f'{pa} ({x & 0x1FF:#x}) and {pb} ({y & 0x1FF:#x}) exchanged'
+                      + (' (a cursed piece put on: the curse sound)' if curse else ''))
+
+    def incoming(self):
+        """(kind, hand) A or C here would put on the member shown (BP17's preview), or None"""
+        if not self.items: return None
+        (m, s), w, p = self.here(), self.member(), self.pick
+        if not p:
+            if m < 0 or s < 2: return None
+            v = self.word(m, s); hd = self.rules.hand(v) if v else -1
+        elif m >= 0 and s < 2 and p != (m, s): v, hd = self.word(*p), s
+        elif p[0] == w and p[1] < 2: v, hd = self.word(m, s), p[1]
+        else: return None
+        if hd < 0 or not v or self.fits(w, hd, v, 0, w) or not self.leaves(w, hd, self.word(w, hd)): return None
+        return v, hd
+
+    def preview_expected(self):
+        return self.incoming() is not None
+
+    def pv_key(self):
+        return (self.here(), self.pick)
+
+    def auto4(self):
+        """step 4's script made from the force and the depot (each step played on a copy of the model, so each target is
+        the rules' own): a pass between two members; a worn weapon to an empty bag slot and back on (BP17 with the pick);
+        a depot kind the member can't wear refused on the weapon slot; a depot weapon put on in exchange; a carried item
+        stored in the empty cell; a depot kind taken into an empty bag slot; the pages (L / R, Left / Right past the
+        ends); an exchange with a full bag; the prompt. With four rows or more first the pick's blink (both arrows out)"""
+        sim = Model.__new__(Model)
+        sim.__dict__.update(self.__dict__)
+        sim.order, sim.recnow, sim.depot, sim.kinds = list(self.order), dict(self.recnow), dict(self.depot), list(self.kinds)
+        sim.swapped, sim.pv_seen, sim.after_swap, sim.events = set(), {}, {}, []
+        toks = []
+
+        def go(*ts):
+            for x in ts:
+                if x in SATURN: sim.token(x)
+                toks.append(x)
+
+        def to_slot(s):
+            if sim.bar: go('U')
+            tc, tr = (0, s) if s < 2 else (1 + ((s - 2) & 1), (s - 2) >> 1)
+            go(*(['U'] * max(0, sim.irow - tr) + ['D'] * max(0, tr - sim.irow)))
+            go(*(['L'] * max(0, sim.icol - tc) + ['R'] * max(0, tc - sim.icol)))
+
+        def to_bar(i):
+            if not sim.bar:
+                if not sim.irow: go('D')
+                go('D')
+            while sim.page < i // PAGE: go('RS')
+            while sim.page > i // PAGE: go('LS')
+            c = i % PAGE
+            go(*(['L'] * max(0, sim.bcol - c) + ['R'] * max(0, c - sim.bcol)))
+
+        def to_member(m):
+            go(*sim.path(m))
+
+        def bag(m):
+            return [sim.word(m, s) for s in range(2, 6)]
+
+        def free(m):
+            return next((s for s in range(2, 6) if not sim.word(m, s)), None)
+
+        n = len(sim.ids)
+        passable = lambda m: next((s for s in range(2, 6) if sim.word(m, s) and sim.word(m, s) & 0x1FF != 0x100), None)
+        # the pick's blink: X003's four cursors all out (the grid's, both arrows, the item cursor)
+        if sim.rows >= 4:
+            b = next((m for m in range(2 * COLS, min(n, 3 * COLS)) if passable(m) is not None), None)
+            if b is not None:
+                to_member(b); go('A'); to_slot(passable(b)); go('C', 'MARK', 'SHOT', 'B', 'B')
+                to_member(0)
+        g = next((m for m in range(n) if passable(m) is not None and any(free(r) for r in range(n) if r != m)), None)
+        if g is None: return toks + ['S', 'W2', 'C']
+        rv = next(r for r in range(n) if r != g and free(r))
+        to_member(g); go('A', 'MW', 'BAR')
+        # a pass (BP19, BPS9): pick, Up to the portraits, the receiver, C: into their bag; back in the giver's items
+        to_slot(passable(g)); go('C', 'MARK', 'SHOT')
+        while sim.irow: go('U')
+        go('U', 'MARK')
+        to_member(rv); go('MW', 'MARK', 'SHOT', 'C', 'REC', 'MW', 'MARK')
+        # BPS10: the worn weapon to an empty bag slot, then back on (BP17 with the pick on the weapon slot)
+        w0 = sim.word(g, 0)
+        if w0 and sim.leaves(g, 0, w0) and free(g):
+            to_slot(0); go('C'); to_slot(free(g)); go('C', 'REC', 'MW')
+            back = next(s for s in range(2, 6) if sim.word(g, s) == w0)
+            to_slot(back); go('C'); to_slot(0); go('BEAT', 'C', 'REC', 'MW')
+        # a depot kind g can't wear, refused on the weapon slot (the weapon picked, C on it in the bar)
+        w0 = sim.word(g, 0)
+        bad = next((i for i, k in enumerate(sim.kinds) if sim.fits(g, 0, k, w0, -1)), None)
+        if bad is not None:
+            to_slot(0)
+            if w0: go('C'); to_bar(bad); go('C', 'REC', 'B')
+            else: to_bar(bad); go('C', 'MARK'); to_slot(0); go('C', 'REC', 'B')
+        # a depot weapon g may wear, picked in the bar (the cursor to the bag's first slot) and put on in exchange
+        ok = next((i for i, k in enumerate(sim.kinds) if not sim.fits(g, 0, k, w0, -1)
+                   and (not w0 or (sim.leaves(g, 0, w0) and not sim.fits(-1, i, w0, k, g)))), None)
+        if ok is not None:
+            to_bar(ok); go('C', 'MARK', 'SHOT'); to_slot(0); go('BEAT', 'C', 'REC', 'BAR', 'MW')
+        # a carried item stored in the empty cell after the depot's kinds (BPS10)
+        st = next((s for s in range(2, 6) if sim.word(g, s) and not sim.fits(-1, len(sim.kinds), sim.word(g, s), 0, g)), None)
+        if st is not None:
+            to_slot(st); go('C'); to_bar(len(sim.kinds)); go('SHOT', 'C', 'REC', 'BAR')
+        # a depot kind taken into an empty bag slot
+        if sim.kinds and free(g):
+            to_bar(0); go('C'); to_slot(free(g)); go('C', 'REC', 'BAR', 'MW')
+        # the pages: L / R, Left past the first cell, Right past the last place (it stays)
+        if len(sim.kinds) >= PAGE:
+            to_bar(0); go('RS', 'BAR', 'SHOT', 'L', 'BAR', 'LS', 'R')
+            while sim.page * PAGE + sim.bcol < len(sim.kinds): go('R')
+            go('R', 'BAR')
+        # an exchange: a full bag (the field's give: one of theirs in exchange)
+        full = next((m for m in range(n) if m != g and free(m) is None), None)
+        if full is not None and passable(g) is not None:
+            to_slot(passable(g)); go('C')
+            while sim.irow or sim.bar: go('U')
+            go('U'); to_member(full); go('C', 'MW', 'MARK', 'C', 'REC', 'MW')
+        go('B', 'S', 'W2', 'B', 'W1', 'S', 'W2', 'C')
+        return toks
 
     def flag(self, k):
         return bool(self.flags[k >> 3] >> (k & 7) & 1)
@@ -356,8 +649,9 @@ class Model:
             if t == 'B': self.prompt = None; return 'prompt: cancel (No), back to the grid'
             return 'prompt: nothing'
         if self.items: return self.item_token(t)
+        if self.passing: return self.pass_token(t)
         if t == 'A':
-            self.items, self.icol, self.irow = True, 1, 0
+            self.items, self.icol, self.irow, self.bar, self.pick = True, 1, 0, False, None
             return f'A: the item cursor out on {self.where()}'
         if t in 'LRUD':
             before = (self.row, self.col, self.top); self.move(t)
@@ -836,6 +1130,110 @@ class Items:
         return bytes(r)
 
 
+# ---- step 4: the storage bar, the pick's marks (round 49 A: under the member window, as the 2 x 8 mockup) -----------
+BAR_GEOM = (160, 192, 293, 24)                    # the bar's window: centre, inside (frame lines 174-209)
+PAGE, BAR_Y, COUNT_Y = 10, 12, 16
+BAR_X = lambda c: 20 + 28 * c
+DEPOT, RARE_INDEX = 0x060311A0, 0x06036520        # X002's depot counts (S3's nibbles, byte counters by x002_rare_init)
+DIGITS = 0x0600D7A8                               # x003_digit's 8 x 7 digit textures (64 bytes each, 1ST's data)
+CURSORS = 0x0603C870                              # X003's 4 cursors (32 bytes: +0 window, +8 / +10 place, +16 / +18 a box's
+                                                  # size, +26 kind: 0 a box, 1 the hand)
+
+
+def depot_counts(h, last):
+    """{kind: count} of the depot (x002_count's layout: a nibble per item, the rare items' bytes, ids 300 on a byte from the
+    table's end down)"""
+    t, rare, out = h.read(DEPOT, 256), h.read(RARE_INDEX, 300), {}
+    for k in range(1, last + 1):
+        n = t[255 + 300 - k] if k > 299 else t[rare[k]] if rare[k] else (t[k >> 1] & 15 if k & 1 else t[k >> 1] >> 4)
+        if n: out[k] = n
+    return out
+
+
+def bar_check(R, h, model, secs, icg, label):
+    """the bar's page against the model: each cell's icon (its kind's ITEM_CG picture, the cells after the last kind empty)
+    and, for a count above 1, its digits (the small 8 x 7 digits, X003 export 20) centred under the icon; nothing else"""
+    import lzss
+    win = find_window(h, *BAR_GEOM)
+    if not win:
+        R.check(False, f'{label}: the bar\'s window is not open'); return
+    vram = beetle_vram1(secs)
+    t5 = h.r32(0x0606803C)
+    els = elems(h, win)
+    icons = [e for e in els if e['type'] == 2]
+    dtex = {h.read(DIGITS + 64 * d, 64): d for d in range(10)}
+    bad, want, kinds, ones, many = [], set(), [], 0, 0
+    for c in range(PAGE):
+        i = model.page * PAGE + c
+        k = model.kinds[i] if i < len(model.kinds) else 0
+        e = next((e for e in icons if (e['x'], e['y']) == (BAR_X(c), BAR_Y)), None)
+        if not e: bad.append(f'cell {c}: no element'); continue
+        if not k:
+            if e['size'] != 0x108: bad.append(f'cell {c}: a picture ({e["size"]:#x}) where the list has none')
+            continue
+        w = lzss.decode(icg, h.r32(t5 + 4 * k))[0]
+        px = struct.pack('>%dH' % len(w), *w)[:576]
+        if e['size'] != 0x318 or vram[e['tex'] * 8:e['tex'] * 8 + 576] != px:
+            bad.append(f'cell {c}: not {k:#x}\'s picture')
+        n = model.depot[k]
+        kinds.append(f'{k:#x} x{n}')
+        if n == 1: ones += 1; continue
+        many += 1
+        x = BAR_X(c) - (11 if n > 9 else 7)
+        for j, ch in enumerate(str(n)): want.add((x + 8 * j + 6, COUNT_Y + 6, int(ch)))
+    got = {(e['x'], e['y'], dtex.get(vram[e['tex'] * 8:e['tex'] * 8 + 64])) for e in els if e['type'] == 1}
+    R.check(not bad and got == want and len(icons) == PAGE,
+            f'{label}: the bar (page {model.page + 1} of {len(model.kinds) // PAGE + 1}, {len(model.kinds)} kinds as X026 lists '
+            f'them): {kinds or "nothing"}; {many} counts in the small digits under their icons, {ones} of 1 without a '
+            f'number (round 49)' + (f'; {bad[:4]}' if bad else '')
+            + ('' if got == want else f'; digits shown {sorted(got - want)[:6]}, missing {sorted(want - got)[:6]}'))
+
+
+def cursors(h):
+    out = []
+    for k in range(4):
+        p = CURSORS + 32 * k
+        if h.r32(p):
+            out.append(dict(win=h.r32(p), kind=h.r16(p + 26), w=h.r16(p + 16), hh=h.r16(p + 18),
+                            x=struct.unpack('>h', h.read(p + 8, 2))[0], y=struct.unpack('>h', h.read(p + 10, 2))[0]))
+    return out
+
+
+def mark_check(R, h, model, label):
+    """BPS9's marks against the model: the giver's portrait boxed (34 x 34, as X026's transfer marks its first pick) while
+    another member is shown; the picked item's icon where it is shown boxed (26 x 26) when X003 has a cursor free (the
+    grid's, its arrows, the item cursor before it), else blinking (its element's picture on and off over 72 frames)"""
+    cs = cursors(h)
+    gwin, mwin, bwin = (find_window(h, *g) for g in (GRID_GEOM, MW_GEOM, BAR_GEOM))
+    used = 1 + (model.top > 0) + (model.top + ROWS < model.rows) + bool(model.items)
+    want, k, bad = [], None, []
+    if model.pick:
+        g = model.giver
+        if model.member() != g and 0 <= g // COLS - model.top < ROWS and used < 4:
+            want.append(dict(win=gwin, kind=0, w=34, hh=34, x=3 + (g % COLS) * CELL_W, y=(g // COLS - model.top) * CELL_H))
+            used += 1
+        m, s = model.pick
+        if m < 0 and 0 <= s - model.page * PAGE < PAGE: k = (bwin, BAR_X(s - model.page * PAGE), BAR_Y)
+        elif m >= 0 and m == model.member(): k = (mwin, *ICON_AT[4 + s])
+    blink = k is not None and used >= 4
+    if k is not None and not blink: want.append(dict(win=k[0], kind=0, w=26, hh=26, x=k[1] - 13, y=k[2] - 14))
+    marks = [c for c in cs if c['kind'] == 0 and (c['w'], c['hh']) in ((34, 34), (26, 26))]
+    if sorted(map(str, marks)) != sorted(map(str, want)): bad.append(f'boxes {marks}, the model {want}')
+    seen = set()
+    if blink:
+        e = next((e for e in elems(h, k[0]) if e['type'] == 2 and (e['x'], e['y']) == k[1:]), None)
+        for _ in range(24):
+            h.run(3)
+            seen.add(h.r16(e['addr'] + 26) if e else None)
+        if seen != {0x318, 0x108}: bad.append(f'the blinking icon\'s sizes {sorted(map(str, seen))}')
+    R.check(not bad, f'{label}: the marks: ' + (f'the pick {model.place(*model.pick)}' if model.pick else 'no pick')
+            + (f', the giver {model.ids[model.giver]}\'s portrait boxed' if any(w['w'] == 34 for w in want) else '')
+            + (', its icon boxed' if k is not None and not blink else ', its icon blinking (no X003 cursor free: '
+               f'{len(cs)} out)' if blink else ', its icon not shown') + f' ({len(cs)} X003 cursors out)'
+            + (f'; {bad}' if bad else ''))
+    return 72 if blink else 0
+
+
 def rec_check(R, h, model, label):
     """every force member's record against the model: unchanged byte for byte (the previews leave nothing), but a swapped
     member's item words as the swaps put them and its recomputed bytes free; after a swap the five stats as BP17 showed
@@ -855,8 +1253,12 @@ def rec_check(R, h, model, label):
         else:
             d = [i for i in range(REC_SIZE) if mem[i] != want[i]]
         if d: bad.append(f'{cid}: bytes {[hex(i) for i in d[:8]]} differ')
-    R.check(not bad, f'{label}: the force\'s {len(model.ids)} records as the model has them (swapped: {sorted(model.swapped)}; '
-            f'the rest byte for byte as the screen opened)' + (f'; {"; ".join(notes)}' if notes else '')
+    mem = depot_counts(h, model.last)
+    dd = sorted(k for k in set(mem) | set(model.depot) if mem.get(k, 0) != model.depot.get(k, 0))
+    if dd: bad.append(f'the depot: {[(hex(k), mem.get(k, 0), model.depot.get(k, 0)) for k in dd[:6]]} (memory, model)')
+    R.check(not bad, f'{label}: the force\'s {len(model.ids)} records as the model has them (changed: {sorted(model.swapped)}, '
+            f'their item words exactly; the rest byte for byte as the screen opened) and the depot\'s {len(mem)} kinds\' '
+            f'counts (X002 data 0x060311A0) as the model has them' + (f'; {"; ".join(notes)}' if notes else '')
             + (f'; {bad[:5]}' if bad else ''))
 
 
@@ -897,7 +1299,7 @@ def beat_check(R, h, txt, model, cid, label):
             if new.setdefault(k, v) != v: bad.append(f'{STAT_NAMES[k]} shows {v} and {new[k]}')
     flips = [i for i in range(1, len(phases)) if bool(phases[i]) != bool(phases[i - 1])]
     together = all(ph in ((), tuple(changed)) for ph in phases)
-    model.pv_seen[cid] = (new, now, model.islot())
+    model.pv_seen[cid] = (new, now, model.pv_key())
     if model.preview_expected() and not changed and not bad:
         R.check(True, f'{label}: BP17 on {model.where()}: an item that may be put on, changing none of the five stats shown '
                 f'(nothing alternates; the swap\'s record check holds the stats to it)')
@@ -1055,7 +1457,7 @@ def run(a):
             R.shot('screen')
             secs = state_sections(st)
             check_screen(R, *vdp2(secs), fb, R.bank)
-            model = Model(h, ra, R.bank)
+            model = Model(h, ra, R.bank, 317 if image_banks(a.image) else 299)
             nib_up = list(model.nib)
             R.say(f'  the force {model.g} (leader {model.lead}, battle {model.battle:#x}): {len(model.ids)} members {model.ids}; the '
                   f'limit {model.limit} (the table\'s usable force slots); the opening choice {model.order}; locked '
@@ -1066,12 +1468,14 @@ def run(a):
             # window's frame right under it, at least 36 lines left under that for step 4's storage bar
             fr = lambda g: (g[1] - g[3] // 2 - 6, g[1] + g[3] // 2 + 6)
             (gt, gb), (mt, mb) = fr(GRID_GEOM), fr(MW_GEOM)
-            gw_, mw_ = find_window(h, *GRID_GEOM), find_window(h, *MW_GEOM)
-            R.check(bool(gw_ and mw_) and gt >= SHOWN[0] and gb < mt and SHOWN[1] - mb >= 36,
+            gw_, mw_, bw_ = find_window(h, *GRID_GEOM), find_window(h, *MW_GEOM), find_window(h, *BAR_GEOM)
+            bt, bb = fr(BAR_GEOM)
+            R.check(bool(gw_ and mw_ and bw_) and gt >= SHOWN[0] and gb < mt and mb < bt and bb <= SHOWN[1],
                     f"the layout: the grid's window"
                     f' {GRID_GEOM} (frame lines {gt}-{gb}, the lines shown {SHOWN[0]}-{SHOWN[1]}), '
-                    f'the member window {MW_GEOM} (frame {mt}-{mb}), lines {mb + 1}-{SHOWN[1]} ({SHOWN[1] - mb}) left for the '
-                    f'storage bar' + ('' if gw_ and mw_ else f'; open: grid {bool(gw_)}, member window {bool(mw_)}'))
+                    f'the member window {MW_GEOM} (frame {mt}-{mb}), the storage bar {BAR_GEOM} (frame {bt}-{bb}, round 49: '
+                    f'under the member window)'
+                    + ('' if gw_ and mw_ and bw_ else f'; open: grid {bool(gw_)}, member window {bool(mw_)}, bar {bool(bw_)}'))
             # step 3: ITEM_CG.DAT as read, BP17's colours, the member window for the first member
             txt = Text(h)
             dicg = disc_file(a.image, 'ITEM_CG.DAT')
@@ -1088,7 +1492,9 @@ def run(a):
                     f'BP17\'s colours: X003\'s LUT rows 19 and 20 (RAM and VDP1) as its own rows, CRAM 19 {RGB_UP:#06x} '
                     f'(light green), 20 {RGB_DOWN:#06x} (light yellow)')
             mw_check(R, h, txt, secs, model.recnow[model.ids[0]], 'the opening member window', icg=icg)
-            tokens = (a.script.split() if a.script else model.auto() if a.auto else ['S', 'W2', 'C'])
+            bar_check(R, h, model, secs, icg, 'the opening bar')
+            R.say(f'  the depot: {len(model.kinds)} kinds {[(hex(k), model.depot[k]) for k in model.kinds]}')
+            tokens = (a.script.split() if a.script else model.auto() if a.auto else model.auto4() if a.auto4 else ['S', 'W2', 'C'])
             R.say(f'  the script: {" ".join(tokens)}')
             ev = 'the opening'
             for tk in tokens:
@@ -1109,6 +1515,14 @@ def run(a):
                     h.run(4); f += 4
                     rec_check(R, h, model, f'after "{ev}"')
                     continue
+                if tk == 'BAR':
+                    h.run(4); f += 4
+                    bar_check(R, h, model, state_sections(h.state_bytes()), icg, f'after "{ev}"')
+                    continue
+                if tk == 'MARK':
+                    h.run(4); f += 4
+                    f += mark_check(R, h, model, f'after "{ev}"')
+                    continue
                 if tk == 'SHOT':
                     h.run(4); f += 4
                     shots = getattr(R, '_bp_shots', 0) + 1; R._bp_shots = shots
@@ -1126,10 +1540,13 @@ def run(a):
                         question_check(R, h, txt, state_sections(h.state_bytes()), fb, model, n, q, mw)
                         R.shot('prompt')
                     else:
-                        R.check(n == 2 and mw and not q, f'X003\'s open windows {n}: the grid and the member window')
+                        bw = find_window(h, *BAR_GEOM)
+                        R.check(n == 3 and mw and bw and not q, f'X003\'s open windows {n}: the grid, the member window '
+                                f'and the bar')
                     continue
                 ev = model.token(tk)
                 R.say(f'  {tk}: {ev}')
+                if tk not in SATURN: R.check(False, f'token {tk!r}: no such button'); continue
                 h.buttons = {PAD[SATURN[tk]]}; h.run(2); h.buttons = set(); h.run(6); f += 8
                 if model.left: break
             if not model.left: R.check(False, 'the script did not leave the screen')
@@ -1178,7 +1595,7 @@ def run(a):
         R.check('code' not in marks, 'Start held: the screen skipped (the overlay never read)')
         # the game's own deployment (no screen): each deployed member's cell against the force table's usable slots, so
         # that cells the battle's own code gives (its hook 27, after x012_deploy_members) show as off their slot
-        m0 = Model(h, ra, R.bank)
+        m0 = Model(h, ra, R.bank, 317 if image_banks(a.image) else 299)
         sl = [(x & 0xFF, y & 0xFF) for x, y in m0.table_slots()]
         cl = {i: (h.read(CHARS + 0xB0 * i + 0x7C, 1)[0], h.read(CHARS + 0xB0 * i + 0x7E, 1)[0]) for i in on}
         R.say(f'  the original\'s deployment: force {m0.g}, table slots {sl}; '
@@ -1273,6 +1690,7 @@ def done(R, a, marks):
 def compare(a):
     """the two runs' deployments and distinct logic states, each state as kept (logic_NNN.bin, the first 400) with
     MASK_IMAGE's bytes left out (the map's file id: the images number the port's files differently)"""
+    if a.out: os.makedirs(a.out, exist_ok=True)
     ja, jb = (json.load(open(os.path.join(d, 'logic.json'))) for d in (a.a, a.b))
     ma, mb = (json.load(open(os.path.join(d, 'marks.json'))) for d in (a.a, a.b))
     out, bad = [], 0
@@ -1364,6 +1782,7 @@ def main():
     r.add_argument('--fresh-battle', action='store_true')
     r.add_argument('--script', help='the tokens played at the screen (the module docstring)')
     r.add_argument('--auto', action='store_true', help='a script made from the force (one page)')
+    r.add_argument('--auto4', action='store_true', help='step 4\'s script made from the force and the depot')
     r.add_argument('--all-in-force', action='store_true', help='SYNTHETIC: every character in the force (its reserve)')
     r.add_argument('--swap-buttons', action='store_true', help='SYNTHETIC: the game\'s button settings changed (BPS4)')
     r.add_argument("--after", type=int, default=3000); r.add_argument("--frames", type=int, default=20000)

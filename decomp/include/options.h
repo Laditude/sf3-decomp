@@ -1146,8 +1146,13 @@
  * 51, 54-58, 61 no screen, 63, 68). Rounds 48-49 (28 Nov 2026): the grid 2 rows of 8 scrolled a row at a time (BPS15),
  * the screen laid out as the 2 x 8 mockup inside the shown lines 8-231 (grid frame 14-92, member window 93-173, room
  * for the storage bar), ITEM the bank's message 0x9B (BPS14 B), S2 47's Zero a guest (BPREP_LOCK_GUEST: the battle's
- * own code places him off the table, so one over the table's limit and written last). Steps 4-5 (the storage bar,
- * passing items, the cases) follow.
+ * own code places him off the table, so one over the table's limit and written last). Step 4 (28 Nov 2026): the storage
+ * bar under the member window (round 49 A: lines 174-209; the depot's kinds as X026's withdraw lists them, 10 a page, a
+ * count above 1 in X003's small digits, none for 1), two-press swaps (BPS9: pick, then the second place; marked by a box
+ * or, with no X003 cursor free, a blink) by the game's rules (x008_equip_ask, x026_deposit / x026_depot_full; BPS10: a worn
+ * piece to an empty bag slot or the bar's empty cell), L / R and the bar's ends turn its pages (BP16), passing to another
+ * member (BP19: Up from the items to the portraits, A or C drops it in their bag or, full, opens theirs for an exchange
+ * as x008_item_give); the file's first 0x4000 bytes (was 0x3000). Step 5 (the cases) follows.
  * Catalog battle-preparation (Quality of life) */
 #ifndef OPT_BATTLE_PREP
 #define OPT_BATTLE_PREP 0

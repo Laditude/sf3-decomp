@@ -6884,6 +6884,39 @@ while it doesn't equal one.
   the cells there. From S2 63's save with the screen skipped (Garosh not deployed, entry 4 unused), Robby, the eighth
   of the rest, gets entry 12, (255, 2) (read past the list's end, inferred from the table's 12 slots; not checked further).
 
+## X003's small digits, its cursors for a second pick, the depot from a battle's load (code + Beetle, 28 Nov 2026; battle preparation step 4)
+
+- **X003's small digits** (export 20 `x003_number_digits` 0x060391D0, export 17 `x003_digits` 0x06038F48, each character
+  `x003_digit` 0x06038B60): 8 x 7 pictures of 0-9, '/' and '?' at 1ST 0x0600D7A8 (64 bytes each, 8-bit, mode 0xA0, colour
+  0x2000: their own white with a dark edge, not the text colour), copied to the element's slot; the element is type 1 at
+  (x + size / 2 - 2, y + size / 2 - 2) with the scale (size << 11) - 1, so at the normal size 16 a character's 16 x 14 quad
+  is drawn at 0.5: each digit covers (x + 3, y + 3) to (x + 11, y + 10), and they go 8 apart. X011's unit panel in battle
+  uses them for HP / MP. They are about 58 % of the text's height (7 of 12 lines): the battle preparation screen's storage
+  counts (BP14's "around 66 %"). `x003_number_str` (0x0603910C) with digits n returns **n + 1** characters (a space
+  first: "the last digits + 1"), with 0 the number alone.
+- **X003's text size** (export 27, `x003_size`; 16 the normal) scales a character's quad (+12 = size x 0x1000) but not its
+  advance (the font's width, or export 28's fixed advance), so smaller text needs a fixed advance too.
+- **A second pick with X003's four cursors**: X026's party transfer marks its first pick by keeping that cursor, 2 pixels
+  smaller and 1 in (CUR_SIZE(2) = 34 at +1, +1), and taking a second cursor for the move. A cursor belongs to a window
+  (record +0), so one moving to another window is freed and made again there; `x003_cursor_free(0)` and
+  `x003_cursor_move(0, ...)` return at once. A window closed frees its cursors (`x003_cursors_free` zeroes their records),
+  so a pointer kept to one must be dropped with it (freeing it later would zero whatever cursor took the record).
+- **The depot at a battle's load** (the user's S3 save, battle 0x6D): X002's counts (0x060311A0) and exports 73-75 work as
+  in the field; the save held 45 kinds (counts up to 53 for 0x11E, a rare item's byte counter). Listed as X026's withdraw
+  does (`x026_depot_count` 0x0607CDC4: the equipment held, merge-sorted by the row's kind byte, equal ones in id order,
+  then the other items in id order) by the screen's own C.
+- **A window opened again loses its old textures unless freed**: the battle preparation screen's step 3 closed the member
+  window under the prompt and opened it again with new icon textures, dropping the 10 old handles (and their VDP1 memory)
+  each time; step 4 frees them first.
+- **The field's give** (`x008_item_give`, code reading): the key item 0x100 can't be given (0x93F, sound 0x202); to a
+  member with room it goes into their first free slot; to one with four, one of theirs is picked in exchange (0x93C; 0x100
+  refused there too). A worn piece is not offered (the field gives from the bag only).
+- **Overlays built beside the modules lack OPT_SCENARIO_BANKS** (tools/decomp/banks_build.py strips it for the bestiary,
+  the Campaign select, the effect blocks and the battle preparation screen: banks.h's layer symbols are not linked into
+  them), so banks.h's `BANK_ITEM_LAST` there is S3's 299 while the modules' lists go to 317 (S1's 0x12C-0x137, S2's
+  0x138-0x13D). The screen's depot list takes the builds' range from `-DBPREP_BANK_ITEMS=1` (the first S1 / S2 runs showed
+  the bar without S1's 0x132-0x137 and S2's 0x13B-0x13C, and cells off by those).
+
 ## The waterfall's battle files and the split battles (code, 27 Nov 2026, sync4; docs/SYNC_BATTLES.md "Phase 3")
 
 - **S1 X1BTL115** (battle 15, row 20, battle id 0x0F; the port's stubs at 0x0605E000 + 12k): slot 4 `f_0605E2A0` plays the

@@ -1829,3 +1829,25 @@ section "Rounds 48-49".
   bytes against 63,772) and S1's English dialogue (12,457 code units) replaces S3's Japanese family strings (8,918). Keeping
   only the kanji the strings use fits X5ASPI_2 but four more banks stay over (X5BAKAIN 65,644, X5MAROIN 65,816, X5MARO_1
   66,108, X5SEGAL 65,820): a design question, left open (Work/runs/agents/2026-11-28_pcreq4041.md).
+
+## 28 Nov 2026, bprep4: the battle preparation screen, step 4 (the storage bar, two-press swaps, passing items)
+
+The user's answers BPS9, BPS10 (round 48), round 49's follow-up, BP16, BP18 A, BP19 B; report
+Work/runs/agents/2026-11-28_bprep4.md.
+- **One swap for every case**: a place is a member's slot (0-5) or the depot's (a kind on the bar, or the empty cell after
+  them); `swap(a, b)` exchanges the two items by the game's rules (`leaves`: no cursed or stuck piece off; `fits`: a worn
+  slot only what X002 export 66 puts there and export 42 allows, the depot as x026_deposit / x026_depot_full, no 0x100 to
+  another member as x008_item_give), then closes the bags up and recomputes (as X002 exports 45 / 46). Equipping, taking
+  off, storing, taking, passing and the full-bag exchange are all that one call; the driver models the same rules on its
+  own copy of the records and the depot and checks both after every press.
+- **Room**: the overlay grew from 9,142 to 12,418 bytes (+ the 934 icon bytes): over the 12,032 X002 read, so
+  BPREP_CODE_BYTES went to 0x4000 (X002's constant; the table at +0x3F00, the state from 0x0607C000, 3,872 bytes).
+- **The overlay without OPT_SCENARIO_BANKS**: banks_build.py builds every overlay beside the modules without it (banks.h's
+  layer symbols), so the first S1 / S2 runs listed the depot without the scenarios' own items (300-317) and the driver's
+  cells came out off by them (a store landed on 0x67 in S2). banks_build.py now passes -DBPREP_BANK_ITEMS=1.
+- **Step 3's icons leaked**: the member window closed under the prompt and opened again made 10 new textures without
+  freeing the old (VDP1 memory lost at every prompt); `icons_new` frees them first.
+- **X003's small digits**: export 20 with a digit count n gives n + 1 characters (a space first): 0 gives the number alone.
+- **Cursors**: X003's four are the grid's, its two arrows and the item cursor; the pick's box and the giver's box take
+  what is left after them (`marks` runs last), else the picked icon blinks (proven with every character in the force,
+  SYNTHETIC, the grid scrolled so both arrows are out).
