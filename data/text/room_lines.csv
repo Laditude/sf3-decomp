@@ -35,7 +35,7 @@ id,source,disc_id,edit,note
 0x9EF,S2,0x45A,,S2 second name: description
 0x9F0,S2,0x45B,,S2 second name: asked
 0x9F1,S2,0x45C,,S2 third name: description
-0x9F2,S2,0x45D,,S2 third name: asked
+0x9F2,S2,0x45D,11 20>11 08,S2 third name: asked
 0x9F3,S2,0x45E,,S2 farewell
 0x9F4,S2,0x45F,,S2 farewell: preparations
 0x9F5,S2,0x460,,S2 after carried S1: 1
