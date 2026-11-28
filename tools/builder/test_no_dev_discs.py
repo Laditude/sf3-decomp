@@ -19,6 +19,7 @@ if app_paths.REPO:
         os.environ['SF3_NO_DEV_DISCS'] = v
         assert app_paths.default_discs() == {}
         assert app_paths.disc_paths(settings) == chosen, app_paths.disc_paths(settings)
+        assert app_paths.default_patch_folder() == ''        # nor the translation's Patches folder (SF3PC, 28 Nov)
     for v in ('', '0'):
         os.environ['SF3_NO_DEV_DISCS'] = v
         assert app_paths.default_discs()

@@ -55,7 +55,9 @@ discs for what you build. For example, a Scenario 3 build needs only Scenario 3.
 When the builder runs from the project's own folder (or an export of it), an empty slot is filled with the project's
 disc list for that slot (the translated images the developer's tools use). To switch that off, set the environment
 variable `SF3_NO_DEV_DISCS=1` before starting the builder: only the discs you choose (or a caller passes) are then
-used, and an empty slot stays empty. A player's installed builder has no such list, so it is unaffected.
+used, and an empty slot stays empty. The same switch drops the developer's default translation Patches folder: only
+the Patches folder you give is used, and none when you give none. A player's installed builder has no such list, so it
+is unaffected.
 
 The builder checks each disc by what it is, not by its file name: the game and scenario, the product code and
 version written on the disc, and whether it's the English translation's image. Today the Discs tab only identifies
