@@ -1774,3 +1774,25 @@ section "Rounds 48-49".
   has him.
 - **The prompt's "?"**: the driver's text reader dropped unknown glyphs by replacing them with "?" and then removing every
   "?", the text's own too; unknown glyphs are now U+FFFD and fail the check.
+
+## 28 Nov 2026, sync6: round 48 WF2, WF4, WF6 (the fallback's chapter ends, a retry after B10 won, part B's fade)
+
+- **The fallback now arms switch 28 early, not switch 30** (WF2 "B) for now": S1's chapter end after Medion's scene in the
+  fallback too). Moving `armed_with` from switch 30 to switch 28 makes a B15 won before its ambush cut scene 97 at the same
+  blackout as the waterfall; switches 29 and 30 then follow by the chain (switch 29's cut needs switch 28 done only, S1's
+  tail needs switch 29 done), so the fallback reuses the waterfall's whole ending: no new switch, no bank file room. The
+  scene C can't use `bank_cut_next` (switch k - 1 done) for a switch armed early, so the table writes the arming bit
+  (`SYNC_ARM_S1_CHAPTER` = 22) and banks.h has `bank_cut_armed(k, a)`: bit a set, k not (X1END3 +8 bytes). S2 enters at its
+  resume point, 103.1 in the waterfall and 102.1 in the fallback, so the switch's resume target serves both. A B15 won in its
+  second part (WF3 "A)": it takes the fallback) follows the same way.
+- **A retry after B10 won clears nothing** (WF4 "B)"): with switches 24-27 left done no cut is armed (each cut tests its own
+  switch next), so B15 is fought whole, and scene 97's cut (switch 28, the next) takes S2 back to its kept resume point
+  103.1 for part D. Only S1's hook can see B10 won (switch 27 done); `other == 2` is a constant in the always-inline
+  `sync_fall_retry`, so X1BTL210's copy folds the test away (X1BTL115 +4 bytes, X1BTL210 4 bytes shorter by the reordered
+  stores).
+- **Part B's fade** (WF6 "B) for now"): the skip only needs X022's skip flag (`BANK_SKIP_MSG`); the display bit was the
+  blackout, so the scene's own `s1st_fade_to_black` / `s1st_fade_in` (each with its wait) replace `bank_ff_start` /
+  `bank_ff_end` there (X1EV210 +36 bytes). X022's skip end at a message (never 0x7FFF) is unchanged.
+- **sync5_lossA3's forced loss came too late**: X007 checks the leader's HP at each turn's start; the unit under way 600
+  frames after the record reached the bridge, whose scene and cut (slot 8, after the action) end the battle with 61 before
+  the next check. `--force-loss BANK:ROW:FRAMES` (1 frame) puts it before the first turn.
