@@ -101,6 +101,8 @@ class Merge:
         self.notes = []
         self.name_slots = []            # (disc, slot, name) of character slots that are no character
         self.same = {}                  # table -> eq(column, a, b): values equal although their text differs (art assets)
+        import s1_identity
+        self.s1 = s1_identity.load()    # {table: {S1 id: project id}}: S1's records by id, not by name (SF3PC request 42)
 
     def rows(self, tag, name):
         if (tag, name) not in self.raw:
@@ -121,6 +123,9 @@ class Merge:
             rows = self.rows(tag, name) or []
             for i, p in CANON.get(name, {}).get(tag, {}).items():
                 self.idmap[name][tag][i] = p; owner.setdefault(p, {})[tag] = i
+            if tag == 'S1':             # by id, whatever the disc's names (the original US disc's differ from the translation's)
+                for i, p in self.s1.get(name, {}).items():
+                    if i not in self.idmap[name][tag]: self.idmap[name][tag][i] = p; owner.setdefault(p, {})[tag] = i
             for r in rows:
                 i = number(r[idcol])
                 if i in self.idmap[name][tag] or i in SKIP.get(name, {}).get(tag, ()): continue
@@ -198,6 +203,7 @@ class Merge:
             for r in self.rows(tag, 'items'):
                 i = number(r['id'])
                 if tag == 'S3': self.idmap['items'][tag][i] = i; continue
+                if tag == 'S1' and i in self.s1.get('items', {}): self.idmap['items'][tag][i] = self.s1['items'][i]; continue
                 if (tag, i) in own: self.idmap['items'][tag][i] = own[tag, i]; continue
                 if empty(r) and i: continue
                 if i in s3 and not empty(s3[i]) and s3[i]['name'] == r['name'] or i == 0:
@@ -329,6 +335,8 @@ class Merge:
                 sig = (r['name'].strip().lower(),) + tuple(x[c] for c in stats)
                 i = number(r['id'])
                 if tag == 'S3': p = i
+                elif tag == 'S1' and i in self.s1.get('monsters', {}):
+                    p = self.s1['monsters'][i]; merges[tag] += sig_of.get(sig) == p
                 elif sig in sig_of: p = sig_of[sig]; merges[tag] += 1
                 else: p = max(list(types) + [len(self.rows('S3', 'monsters') or [])]) + 1 if types else 0
                 if tag == 'S3' or sig not in sig_of:
