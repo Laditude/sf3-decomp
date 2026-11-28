@@ -267,7 +267,8 @@ s32 f_0605E714(void);
  * under 16, else 0x0602A0CC), what is not carried is sold at 4/3 of its price into the gold, which goes to the flag bytes
  * 0x6C0-0x6D8 for S2's start; then 500 gold and S1's flags 0x600-0x67E cleared. The table is S3's kind 1 table (0x06061D94 + 0x26:
  * its 60 rows equal S2's at 0x06060F34 on both discs, checked 28 Nov 2026). Debug printing left out */
-static void dream_carry_s2(void)
+HELPER(0x06060FA4)
+ORIG(0x06060FA4) void dream_carry_s2(int lines)
 {
     u8 *pa = (u8 *)MEM32(0x0602A390);
     u8 *pb = (u8 *)MEM32(0x0602A39C);
@@ -276,6 +277,27 @@ static void dream_carry_s2(void)
     int id, n, found, total, use;
     u16 *item;
     s32 (*fn)();
+    if (lines) {                                    /* S2's nine lines after the carried record (the room's, moved here for its size) */
+    DM_TALK = 1;
+    DM_MSG = RL_S2 + 16;
+    DM_SAY();
+    DM_TALK = 0;
+    DM_WIN(RL_S2 + 17);
+    DM_TALK = 1;
+    DM_MSG = RL_S2 + 18;
+    DM_SAY();
+    DM_SAY();
+    DM_SAY();
+    DM_TALK = 0;
+    DM_WIN(RL_S2 + 21);
+    DM_TALK = 1;
+    DM_MSG = RL_S2 + 22;
+    DM_SAY();
+    DM_SAY();
+    DM_TALK = 0;
+    DM_WIN(RL_S2 + 24);
+    return;
+    }
 #if OPT_FIX_CARRY_ITEM_SHIFT
     *pa = 0;                                        /* item k's count is byte k (the original reads byte k - 1) */
     *pb = 0;
@@ -826,7 +848,7 @@ menu:                                           /* 0x0605EEF0 */
       DM_WIN(RL_S2 + 7);
       if (DM_YESNO() != 0) break;
       if (DM_FILE_MENU(0, 9) != -1) {
-        dream_carry_s2();
+        dream_carry_s2(0);
         MEM8(CAMPSEL_IMPORT) = 1;                 /* bank_new_game keeps the carried records */
         started = 1;
         break;
@@ -850,24 +872,7 @@ menu:                                           /* 0x0605EEF0 */
     x003_window_palette(0x0606325C);
 #if OPT_CAMPAIGN_SELECT
     if (camp == CAMP_S2) {                        /* S2's lines after a carried Scenario 1 record */
-      DM_TALK = 1;
-      DM_MSG = RL_S2 + 16;
-      DM_SAY();
-      DM_TALK = 0;
-      DM_WIN(RL_S2 + 17);
-      DM_TALK = 1;
-      DM_MSG = RL_S2 + 18;
-      DM_SAY();
-      DM_SAY();
-      DM_SAY();
-      DM_TALK = 0;
-      DM_WIN(RL_S2 + 21);
-      DM_TALK = 1;
-      DM_MSG = RL_S2 + 22;
-      DM_SAY();
-      DM_SAY();
-      DM_TALK = 0;
-      DM_WIN(RL_S2 + 24);
+      dream_carry_s2(1);
       goto leave;
     }
 #endif
