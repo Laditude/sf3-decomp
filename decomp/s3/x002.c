@@ -1667,8 +1667,41 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
 #define SCENE_RUN        CALLF(0x06054500, s32, (s32))   /* X008 (rooms, the entry) / X007 (battles, 0): the scene
                                                             run to its end; the exit taken, 9999 ends the loop */
 #define s1st_fade_wait   CALLF(FN1ST(0x06014090), void, (void))
+#define s1st_frame_wait  CALLF(FN1ST(0x060111C0), s32, (s32))   /* n frames */
 #define s1st_load_now    CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file read now (id, to, offset,
                                                                                    bytes) */
+
+/* OPT_BATTLE_PREP, round 54 (the user: the screen "should only load when there are more members in the force than there
+ * are deployment slots"): whether this battle's screen is read at all. The bank's own PD picture, as before. Otherwise
+ * the members who could be deployed (bprep_viable: the force's, with HP) must outnumber the battle's slots (bprep_slots,
+ * as X012 counts them); when they don't, the overlay's file is read only as far as its table's last sector (the story's
+ * locks, which can add a member or take a limit: a battle with an entry there still reads the overlay, which counts them)
+ * and nothing more, the battle starting as with the switch off. No table or force: the overlay would return as well */
+static s32 x002_bprep_wanted(u32 bank)
+{
+    const BprepTable *t = (const BprepTable *)BPREP_TABLE;
+    s32 g = GS[0x102], b = *(s16 *)(GS + 0x18), i;
+    if ((bank & 3) == 3) return 1;
+    if (g < 1 || g > 4) return 0;
+    if (bprep_viable() > bprep_slots(g)) return 1;
+    s1st_load_now(BPREP_FILE, BPREP_TABLE & ~0x7FF, BPREP_TABLE_OFS & ~0x7FF, 0x800);
+    if (t->magic != BPREP_MAGIC || t->version < 2) return 0;
+    for (i = 0; i < t->nlocks; i++)
+        if (t->lock[i].battle == b) {
+            /* the whole overlay is read next, from the same file: 1ST counts a read done once the bytes are in, before GFS's
+             * handle is idle, and a read of the same file queued then stays at its first state for good (the bprep.c
+             * file_idle: until the file's load slot has nothing left) */
+            const u32 *sl = (const u32 *)0x060237E4;
+            for (g = 0; g < 8; g++, sl += 3)
+                if (sl[0] == (u32)BPREP_FILE) {
+                    while (sl[2] && MEMS32(sl[2] + 4))
+                        if (MEM8(0x06021971) != 0xFF) s1st_frame_wait(1);
+                    break;
+                }
+            return 1;
+        }
+    return 0;
+}
 
 /* export 0: the game's main loop (X001 calls it at boot; new != 0 starts at scene 0 entry 1).
  *  - set-up: the scene file caches forgotten, the play-time task off (0x060214C8), 99 at the system bytes +12
@@ -1834,7 +1867,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
              * in the game state already; it clears 0x109, clear already) makes it no fresh battle */
             if (OPT(BATTLE_PREP) && BPREP_FILE) *(u16 *)BPREP_PICKS = 0;
             if (OPT(BATTLE_PREP) && BPREP_FILE && set != 1 && !x002_flag_stub(0x109) && !(*(u16 *)0x060214AC & 0x800)
-                && !(OPT(SPLIT_BATTLE) && x039_split_begin())) {
+                && !(OPT(SPLIT_BATTLE) && x039_split_begin()) && x002_bprep_wanted(BANK_ACTIVE)) {
                 s1st_load_now(BPREP_FILE, BPREP_BASE, 0, BPREP_CODE_BYTES);
                 BPREP_ENTRY(BANK_ACTIVE, BPREP_FILE);
             }
