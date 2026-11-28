@@ -16,7 +16,7 @@ the samples are dropped, as before.
 The core and BIOS are private copies (Toolchain/libretro), so the user's RetroArch is untouched.
 States in RetroArch's format (RASTATE + MEM chunk) and raw core states both load.
 """
-import ctypes as C, os, sys, struct, zlib, argparse
+import ctypes as C, os, sys, struct, zlib, argparse, array
 
 TOOLS = 'P:/Projects/Modding - SF3 Project/Toolchain/libretro'
 # the tracing core with retro_sf3trace_poke (tools/tracecore): Host.write through the CPUs' caches. The lockstep tools
@@ -76,7 +76,7 @@ class Host:
         self.options = dict(DEFAULT_OPTIONS, **(options or {}))
         self._opt_bufs = {}
         self._system = C.c_char_p(system.encode()); self._saves = C.c_char_p(saves.encode())
-        self.pixfmt = 0; self.frame = None; self.size = (0, 0); self.buttons = set(); self.buttons2 = set(); self.verbose = verbose
+        self.pixfmt = 0; self._frame = None; self._pend = None; self._mem = None; self.size = (0, 0); self.buttons = set(); self.buttons2 = set(); self.verbose = verbose
         if audio: a1, ab = AUDIO(self._sample), AUDIO_BATCH(self._batch)
         else: a1, ab = AUDIO(lambda l, r: None), AUDIO_BATCH(lambda p, n: n)
         self._cbs = [ENV(self._env), VIDEO(self._video), a1, ab, POLL(lambda: None), INPUT(self._input), LOG(self._log)]
@@ -120,6 +120,8 @@ class Host:
             C.cast(data, C.POINTER(C.c_bool))[0] = False; return True
         if cmd == 27:                      # GET_LOG_INTERFACE
             C.memmove(data, self._logcb, C.sizeof(C.c_void_p)); return True
+        if cmd == 51:                      # GET_INPUT_BITMASKS: one input callback a pad and poll (the mask) instead of one a button
+            return True                    # (52 Python callbacks a frame before; the core reads the same bits from the mask)
         if cmd == 52:                      # GET_CORE_OPTIONS_VERSION: legacy variables
             C.cast(data, C.POINTER(C.c_uint))[0] = 0; return True
         if cmd == 47:                      # GET_AUDIO_VIDEO_ENABLE: video (1), and audio (2) when it is kept
@@ -129,9 +131,28 @@ class Host:
         return False
 
     def _video(self, data, w, h, pitch):
+        # (28 Nov 2026, emu-speed) the picture is copied out of the core's surface only when somebody reads Host.frame (or
+        # before a state load could change the surface): a copy of 0.3-1.3 MB a frame that nobody looks at cost 1% of a run.
+        # The surface is the core's own, rewritten only by the next retro_run (or a load), so what a later read copies is
+        # what a copy made here would have held
         if not data: return
-        n = pitch * h
-        self.frame = (C.string_at(data, n), w, h, pitch)
+        self._pend = (data, w, h, pitch)
+
+    def _flush_frame(self):
+        p = self._pend
+        if p is not None:
+            self._pend = None
+            self._frame = (C.string_at(p[0], p[3] * p[2]), p[1], p[2], p[3])
+
+    @property
+    def frame(self):
+        """the last picture the core gave: (bytes, width, height, pitch), or None before the first"""
+        if self._pend is not None: self._flush_frame()
+        return self._frame
+
+    @frame.setter
+    def frame(self, v):
+        self._pend = None; self._frame = v
 
     def _sample(self, left, right):
         self.audio.append(struct.pack('<hh', left, right))
@@ -142,20 +163,30 @@ class Host:
 
     def _input(self, port, device, index, id_):
         if port == 0 and device == 1:     # RETRO_DEVICE_JOYPAD
+            if id_ == 256: return self._mask(self.buttons)      # RETRO_DEVICE_ID_JOYPAD_MASK (the core asked for bitmasks)
             return 1 if id_ in self.buttons else 0
         if port == 1 and device == 1:     # the second controller (buttons2; 23 Nov 2026, the pad 2 code of Gabriel's room)
+            if id_ == 256: return self._mask(self.buttons2)
             return 1 if id_ in self.buttons2 else 0
         return 0
 
+    @staticmethod
+    def _mask(buttons):
+        m = 0
+        for b in buttons: m |= 1 << b
+        return m
+
     # ---- control --------------------------------------------------------------------------
     def load_game(self, path):
+        self._flush_frame(); self._mem = None
         self._game = GameInfo(path.encode(), None, 0, None)
         if not self.lib.retro_load_game(C.byref(self._game)): raise RuntimeError('core refused the game')
         av = AVInfo(); self.lib.retro_get_system_av_info(C.byref(av)); self.fps = av.timing.fps
         self.sample_rate = av.timing.sample_rate
 
     def run(self, frames=1):
-        for _ in range(frames): self.lib.retro_run()
+        run = self.lib.retro_run
+        for _ in range(frames): run()
 
     def hold(self, button, frames=4, release=4):
         self.buttons = {PAD[b] for b in button.split('+')}
@@ -174,6 +205,7 @@ class Host:
                 tag, ln = d[p:p + 4], struct.unpack('<I', d[p + 4:p + 8])[0]
                 if tag == b'MEM ': d = d[p + 8:p + 8 + ln]; break
                 p += 8 + ((ln + 7) & ~7)
+        self._flush_frame()                    # the picture of the last frame, before the load can touch the core's surface
         buf = C.create_string_buffer(d, len(d))
         if not self.lib.retro_unserialize(buf, len(d)): raise RuntimeError('unserialize failed')
 
@@ -218,6 +250,17 @@ class Host:
         L.retro_get_memory_data.restype = C.c_void_p; L.retro_get_memory_size.restype = C.c_size_t
         return L.retro_get_memory_data(2)
 
+    def _map(self):
+        """(28 Nov 2026, emu-speed) the work RAM block mapped once (its pointer is the core's static array: the same after a
+        state load; dropped by load_game): bytes and 16-bit words (little-endian, as the block is stored). Reads then index it
+        instead of a string_at, two slice assignments and a slice a call"""
+        base = self._ram()
+        n = self.lib.retro_get_memory_size(2) or 0x200000
+        arr = (C.c_uint8 * n).from_address(base)
+        mv = memoryview(arr).cast('B')
+        self._mem = (mv, mv.cast('H') if sys.byteorder == 'little' else None, n)
+        return self._mem
+
     @staticmethod
     def _off(addr):
         a = addr & 0x0FFFFFFF
@@ -226,10 +269,16 @@ class Host:
         raise ValueError(f'{addr:08X} is not work RAM')
 
     def read(self, addr, n):
-        base, o = self._ram(), self._off(addr)
+        mem = self._mem or self._map()
+        mv, o = mem[0], self._off(addr)
         s, e = o & ~1, (o + n + 1) & ~1
-        raw = bytearray(C.string_at(base + s, e - s)); raw[0::2], raw[1::2] = raw[1::2], raw[0::2]
-        return bytes(raw[o - s:o - s + n])
+        if e > mem[2]:                                # past the block: the old path (string_at beyond it)
+            base = self._ram()
+            raw = bytearray(C.string_at(base + s, e - s)); raw[0::2], raw[1::2] = raw[1::2], raw[0::2]
+            return bytes(raw[o - s:o - s + n])
+        if n == 1: return bytes((mv[o ^ 1],))         # the block holds 16-bit little-endian words: byte o is at o ^ 1
+        a = array.array('H'); a.frombytes(mv[s:e]); a.byteswap()
+        return a.tobytes()[o - s:o - s + n]
 
     def write(self, addr, data):
         base, o = self._ram(), self._off(addr)
@@ -240,10 +289,24 @@ class Host:
         cur[0::2], cur[1::2] = cur[1::2], cur[0::2]
         C.memmove(base + s, bytes(cur), e - s)
 
-    def r16(self, a): return int.from_bytes(self.read(a, 2), 'big')
-    def r32(self, a): return int.from_bytes(self.read(a, 4), 'big')
+    def r16(self, a):
+        mem = self._mem or self._map()
+        if not a & 1 and mem[1] is not None:         # a halfword at an even address is the stored word as it is
+            o = self._off(a)
+            if o + 2 <= mem[2]: return mem[1][o >> 1]
+        return int.from_bytes(self.read(a, 2), 'big')
+
+    def r32(self, a):
+        mem = self._mem or self._map()
+        if not a & 1 and mem[1] is not None:         # two stored words, the first the high half
+            o = self._off(a)
+            if o + 4 <= mem[2]:
+                w = mem[1]; i = o >> 1
+                return (w[i] << 16) | w[i + 1]
+        return int.from_bytes(self.read(a, 4), 'big')
 
     def close(self):
+        self._flush_frame(); self._mem = None
         self.lib.retro_unload_game(); self.lib.retro_deinit()
 
 

@@ -414,15 +414,18 @@ def strip_seen(h):
     data, w, hh, pitch = h.frame
     if w < 324 or hh < 214: return False
     if h.pixfmt != 1: return False
-    def px(x, y):
-        o = y * pitch + x * 4
-        return (data[o + 2], data[o + 1], data[o])
-    def near(p, c): return all(abs(a - b) <= 8 for a, b in zip(p, c))
-    TAN, BLACK = (176, 152, 120), (0, 0, 0)
+    # (28 Nov 2026, emu-speed) the same test with one pass over the rows 150-213: per row the pixels near the tan and the black
+    # (each channel within 8) as lists, then the columns counted; the old per-pixel near() calls were 1.5% of a sweep row
+    near_tan, near_black = {}, {}
+    for y in range(150, 214):
+        row = data[y * pitch:y * pitch + w * 4]
+        B, G, R = row[0::4], row[1::4], row[2::4]
+        near_tan[y] = [abs(r - 176) <= 8 and abs(g - 152) <= 8 and abs(b - 120) <= 8 for r, g, b in zip(R, G, B)]
+        near_black[y] = [r <= 8 and g <= 8 and b <= 8 for r, g, b in zip(R, G, B)]
     sides = []
     for x in range(1, w - 1):
-        if sum(1 for y in range(176, 214) if near(px(x, y), TAN)) >= 25 and sum(1 for y in range(150, 172) if near(px(x, y), TAN)) <= 2:
-            if sum(1 for y in range(176, 214) if near(px(x - 1, y), BLACK) or near(px(x + 1, y), BLACK)) >= 25: sides.append(x)
+        if sum(1 for y in range(176, 214) if near_tan[y][x]) >= 25 and sum(1 for y in range(150, 172) if near_tan[y][x]) <= 2:
+            if sum(1 for y in range(176, 214) if near_black[y][x - 1] or near_black[y][x + 1]) >= 25: sides.append(x)
     return any(x < w // 2 for x in sides) and any(x >= w // 2 for x in sides)
 
 

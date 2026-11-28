@@ -3,6 +3,26 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **28 Nov 2026 (emu-speed-1): the emulator harness, measured, and its safe speedups (about 3 %).** cProfile of a story run
+  (20,000 frames) and a sweep row (12,000) put 95-97 % of the wall clock inside Beetle's `retro_run` (the emulation thread; the
+  VDP2 render thread adds about half a core of CPU on top, so a run costs 1.4-1.5 cores for 1 slot) and 3-5 % in Python. The
+  change is therefore small, and it is all in `emu/libretro_host.py` plus one probe in `emu/alldrive.py`: (1) the work RAM block
+  is mapped once (`Host._map`; its pointer is the core's static array, the same after a state load, dropped by `load_game`) and
+  `read` / `r16` / `r32` index it (an even halfword is the stored little-endian word as it is, a word is two of them; blocks
+  go through `array.byteswap`) instead of a `string_at`, two slice assignments and a slice a call; (2) `Host.frame` is a
+  property: the picture is copied out of the core's surface only when somebody reads it, and before a state load (the one
+  call that can change the surface without a `retro_run`), where the old `_video` copied 0.3-1.3 MB every frame; (3) the core
+  is told it may hand over input as a bitmask (`GET_INPUT_BITMASKS`, env 51) so it asks for one value a pad and poll, not
+  one a button (52 Python callbacks a frame before); it reads the same bits (`input_update_with_bitmasks`, input.cpp),
+  and the final states of a 4,000-frame run were byte-identical; (4) `alldrive.strip_seen` counts the tan / black pixels once
+  per row instead of 22 x 4 calls of `near()` per column (half the time; the same answers on 400 synthetic frames with
+  tint, noise and missing pixels). Rejected: polling the scene / message words less often (a check that could miss a
+  one-frame event), a cheaper `master_pc` (the serialised state is the only PC source the core gives), frame skipping, a
+  native no-op for the poll callback (0.05 %). Proof: story run (30,000 frames of Standalone S1), 3 sweep rows (7, 10, 16) and
+  `sync_run.py --until 1` before / after: every file (md, logs, screenshots, states) byte-identical except the real-time
+  clock the core copies from the host at power-on (4 bytes of an end state, the `.smpc`; two baseline cold boots differ the
+  same way). Report: `Work/runs/agents/2026-11-28_emuspeed.md`. Not done, needs the user: a faster core build (PGO,
+  `-march`), the one lever that is not 3 %.
 - **26 Nov 2026 (round39-volume): Quiet Walcuray's five volumes (round 39, "a)").** QUIET_WALCURAY stays 1 + the setting's index, now quarters (1 0 %, 2 25 %, 3 50 %, 4 75 %, 5 100 %), so the item on at 100 % is 5 and the page's default is the switch less 1 as before; options.h refuses a value past 5, so a stale "QUIET_WALCURAY=4"-style plan from the tenths era (4 was 30 %, now 75 %) can only build within range: the Definitive preset and the catalog default moved together (3, "50"). The levels are rounded as the tenths were (20 log10(100 / v) / 0.375): 95, 111, 120 (1ST WQ_STEPS, config_page.h CFG_LEVELS). A save or SF3GLOBAL written by an older build holds a level byte that may not be one of the five: the page shows the default for it (x018_cfg_open's level search finds none) and 1ST plays that level until the row is changed (no release had the old values). The builder's and the page's 0 is "0 %" (the user's 0/25/50/75/100), not "Mute". Built on branch options1 (its page 3 holds the row), so it merges after options1.
 - **26 Nov 2026 (round39-leaders): Leaders Speak after a Yes/No (round 39, "a)").** Three of Synbios's silences (S1 X5BTL115 0x86F, X5TWN108 0x84F / 0x85C) follow a Yes/No whose answer S2 reads back as a flag (0x42A, 0x420, 0x421) to pick one of two Synbios lines. The silent line itself takes the Yes line (an ordinary fill row), and the No line is a new message appended to the port's bank at its next id (a "no" row with port_id), which the scene C shows for a No by setting the message counter 0x06023B04 before Synbios's say and the next original id after it (`if (OPT(LEADERS_SPEAK))`; X1BTL115 sets 0x9A6 itself on that path). Why appended and fixed in the C rather than two new messages or a table: the counter indexes the bank densely, so a new line can only go past the end, and the C must name it. The step therefore always appends the No lines when the switch is on (the silent line's copy when no disc gives the words, so the C's id always holds a line) and stops the build when the bank's next id is not port_id (another step appending to the same bank first, or a port with another count). The answer is taken as the S1 code takes it (X1BTL115: x022_ask_yes_no 0; X1TWN108: the answer 1 / flag 0x421 set), so the line said agrees with the flag S2 reads later. PC (SF3PC): LEADERS_SPEAK is a run-time flag there, so a PC build that can turn it on must carry the appended No lines in those banks whatever the build's default (they are never shown with it off). LEADERS_SPEAK left catalog.py BUILD_STEP_SWITCHES (the C tests it now).
 - **26 Nov 2026 (qol-shop): Items retain value, the four guest controls, the haggle item removed (round 37).** (1) The sell
