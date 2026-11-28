@@ -96,4 +96,45 @@ typedef struct {
 #define BPREP_PICKS_MAGIC   0x4250          /* 'BP' */
 #define BPREP_PICKS_MAX     26
 
+/* The rule for when the screen opens (round 54, the user: "the battle screen should only load when there are more members in
+ * the force than there are deployment slots"): the members who could be deployed (the force's, active or in the reserve, with
+ * HP; the story's locks aside, below) must outnumber the battle's slots. Shared by X002, which does not read the overlay
+ * when the rule is not met, and the overlay, which counts the locks too. The slots as X012 counts them: the force's table
+ * (x012_table 0x06075F88's own index: battle ids above 109 use only this force's table; table 5 in place of the active one
+ * while flag 0x244 is set, x012_table_index): the force member slots (code -1) with a cell (x not -1), those
+ * x012_deploy_members fills. 0 when there is none */
+static inline s32 bprep_slots(s32 g)
+{
+    u8 *gs = (u8 *)MEM32(0x0602A054);
+    u32 *p = *(u32 **)MEM32(0x0605E024);
+    s32 k = g, act = 0, i, n = 0;
+    u8 *t, *sl;
+    if (MEMS16(gs + 0x18) > 109) act = gs[0x102];
+    else
+        for (i = 0; i <= 3; i++)
+            if (p[i]) {
+                act = i + 1;
+                break;
+            }
+    if (k == act && CALLF(0x0602A090, s32, (u32))(0x244)) k = 5;
+    t = (u8 *)p[k - 1];
+    if (!t) return 0;
+    for (i = 0; i < MEMS16(t); i++) {
+        sl = t + i * 52 + 10;
+        if (MEMS16(sl) == -1 && MEMS16(sl + 2) != -1) n++;
+    }
+    return n;
+}
+
+/* the force's members (X002 export 20: active and reserve) with HP above 0, the ones x012_deploy_members does not skip */
+static inline s32 bprep_viable(void)
+{
+    s16 ids[64];
+    s32 n = CALLF(0x0602A0F0, s32, (s32, s16 *))(0, ids), i, v = 0;
+    if (n > 64) n = 64;
+    for (i = 0; i < n; i++)
+        if (MEMS16(CALLF(0x0602A084, u8 *, (s32))(ids[i]) + 0x82) > 0) v++;
+    return v;
+}
+
 #endif

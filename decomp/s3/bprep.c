@@ -332,6 +332,7 @@ static struct {
     u32 vface[CELLS];
     s16 hblank;                                     /* an 8 x 8 texture of colour 0 (nothing drawn): an empty cell */
     u32 vblank;
+    u32 zero[16];                                   /* the blank texture's 64 bytes of colour 0 (its source: see grid_open) */
     u32 tasks[2];                                   /* X003's two tasks as its set-up added them */
     s32 faces_ok;
     /* step 3: the member window and the item cursor (below the prompt) */
@@ -418,30 +419,11 @@ static void file_idle(s32 id)
 }
 
 /* ---- the force ------------------------------------------------------------------------------------------------- */
-/* the force's table as X012 deploys it (x012_table 0x06075F88 for the force's own index: battle ids above 109 use only
- * this force's table; table 5 in place of the active one while flag 0x244 is set, x012_table_index) and its limit: the
- * force member slots (code -1) with a cell (x not -1), those x012_deploy_members fills. 0 when there is none */
+/* the battle's limit: the force's table's usable force slots as X012 deploys them (bprep_slots, battle_prep.h, which X002
+ * counts with too), 0 when there is none */
 static s32 battle_limit(s32 g)
 {
-    u8 *gs = GS;
-    u32 *p = *(u32 **)MEM32(0x0605E024);
-    s32 k = g, act = 0, i, n = 0;
-    u8 *t, *sl;
-    if (MEMS16(gs + 0x18) > 109) act = gs[0x102];
-    else
-        for (i = 0; i <= 3; i++)
-            if (p[i]) {
-                act = i + 1;
-                break;
-            }
-    if (k == act && x002_flag(0x244)) k = 5;
-    t = (u8 *)p[k - 1];
-    if (!t) return 0;
-    for (i = 0; i < MEMS16(t); i++) {
-        sl = t + i * 52 + 10;
-        if (MEMS16(sl) == -1 && MEMS16(sl + 2) != -1) n++;
-    }
-    return n;
+    return bprep_slots(g);
 }
 
 static s32 hp(s32 id)
@@ -489,7 +471,8 @@ static s32 lock_holds(const BprepTable *t, s32 k, s32 battle)
  * list when the force doesn't hold them, the rest of the choice filling the limit as before; a limit of the battle's own
  * (S1 25: 11, the 12th its guest); a guest the battle's own code places off the table (S2 47's Zero) one more than the
  * table's limit, written last. When the locks make the opening choice differ from the game's own (the rule above),
- * the screen writes it even if left as it opened. 0: no screen (no table for the force, nobody in it, or a lock) */
+ * the screen writes it even if left as it opened. 0: no screen (no table for the force, nobody in it, a lock, or no more
+ * members who could be deployed than the battle has slots: round 54, below) */
 __attribute__((optimize("no-bit-tests")))   /* the locks' == chain as compares: a bit mask needs libgcc's variable shift */
 static s32 force_read(void)
 {
@@ -535,6 +518,11 @@ static s32 force_read(void)
         }
     }
     S.n = n;
+    /* round 54 (the user): the screen opens only when more members could be deployed than the battle has slots (BP6's
+     * exclusions above stay): those with HP, or made to fight by the story, less those it keeps out (BPS17); the limit is
+     * the locks' (S1 25's 11, a guest's extra place) */
+    for (nf = 0, i = 0; i < n; i++) nf += S.forced[i] || (hp(S.id[i]) > 0 && !S.out[i]);
+    if (nf <= S.limit) return 0;
     if (OPT(RESERVES_ALWAYS) && act > S.limit) {
         ld = gs[0x100];
         if ((s32)(x002_nibble(ld * 4) & 7) != g) {
@@ -741,7 +729,12 @@ static s32 grid_open(void)
     S.win = x003_window_open(GRID_X, GRID_Y, GRID_W, GRID_H, 0);
     if (!S.win) return 0;
     S.hblank = s1st_handle_alloc();
-    S.vblank = s1st_tex_set(S.hblank, 8, 8, 2, (u32)-1, 64);
+    /* the blank texture's colour 0 copied from S.zero, which stays where it is. Not s1st_tex_set's source -1 (zeroes): that
+     * fill is an SCU DMA that holds its source, a word on tex_set's own stack, and the DMA is not over when tex_set returns
+     * (sgl_scu_dma starts it and goes on; the frame interrupt's own copies can also turn the fill into a copy, the race
+     * 1st_sgl5.c keeps): the stack under it is written again, and the 8 x 8 texture every empty place draws came out as
+     * whatever was there (round 54: a small icon in each empty portrait, spell, equipment, item and storage place) */
+    S.vblank = s1st_tex_set(S.hblank, 8, 8, 2, (u32)S.zero, 64);
     for (c = 0; c < CELLS; c++) {
         S.hface[c] = -1;
         e = S.cell[c] = x003_elem_new();
