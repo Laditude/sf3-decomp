@@ -128,6 +128,7 @@
 #define x003_elem_attach    CALLF(0x06036884, void, (u8 *, u8 *, s32))   /* export 11: added to a window as type */
 #define x003_string         CALLF(0x060368C0, void, (const char *, u8 *, s32, s32))   /* export 16: ASCII at (x, y) */
 #define x003_text_at        CALLF(0x060368D8, void, (s32, u8 *, s32, s32))   /* export 18: a message at (x, y) */
+#define x003_msg_width      CALLF(0x0603695C, s32, (s32))          /* export 29: a message's width as laid out */
 #define x003_number_digits  CALLF(0x060368F0, void, (s32, s32, u8 *, s32, s32))   /* export 20: a number in the small
                                                                       digits (value, digits, window, x, y: 8 apart, 8 x 7) */
 #define x003_msg_arg_set    CALLF(0x06036914, void, (s32, s32))    /* export 23: a message argument (value, kind) */
@@ -243,19 +244,27 @@
 #define M_Y                 133                     /* (frame 93-173) */
 #define M_W                 293
 #define M_H                 69
-#define ROW(k)              (15 + 14 * (k))         /* the stats' rows */
+/* round 50 (BPS17's note, "the text/items in the stat window are still shifted down some pixels, they need to be moved
+ * back up a few pixels"): everything in the window 3 lines higher than step 3 had it (the name's top row then on the
+ * inside's first line, the last stat row and the second icon row ending on its last: measured 3 lines below the name
+ * and 3 into the bottom frame before) */
+#define MW_DY               (-3)
+#define TOP_Y               MW_DY                   /* the name, class, level */
+#define ROW(k)              (15 + MW_DY + 14 * (k)) /* the stats' rows */
 #define L_LABEL             8                       /* HP, MP, MOV, EXP: labels at 8, values ending at 62 */
 #define L_VALUE             62
 #define R_LABEL             70                      /* ATK, DEF, AGL, LCK: at 70, ending at 130 */
 #define R_VALUE             130
-#define HEAD_Y              12                      /* MAGIC, EQUIP, ITEM */
+#define HEAD_Y              (12 + MW_DY)            /* MAGIC, EQUIP, ITEM: each centred over its icons (round 50: "should be
+                                                       centered"; the message's width, X003 export 29) */
 #define MSG_MAGIC           0x4F                    /* the headings: the bank's messages (X026 x026_info_draw's MAGIC and */
 #define MSG_EQUIP           0x58                    /* EQUIP; round 48, BPS14 B: ITEM from the bank's text too, its */
 #define MSG_ITEM            0x9B                    /* "ITEM" (every scenario's bank has it at 0x9B, as 0x4F and 0x58) */
-#define ICON_Y(r)           (37 + 24 * (r))         /* icon centres: two rows */
+#define ICON_Y(r)           (37 + MW_DY + 24 * (r)) /* icon centres: two rows */
 #define SPELL_X(c)          (150 + 24 * (c))
 #define WORN_X              208
 #define BAG_X(c)            (248 + 26 * (c))
+#define HEAD_X(cx, msg)     ((cx) - x003_msg_width(msg) / 2)   /* a heading centred on x cx */
 #define ICON_WORN           4                       /* the icon elements: 4 spells, 2 worn, 4 bag, the bar's 10 */
 #define ICON_BAG            6
 #define ICON_BAR            10
@@ -778,16 +787,24 @@ static void grid_at(s32 row, s32 col)
     cursor_place();
 }
 
-/* the cursor moved (0 left, 1 right, 2 up, 3 down) over the members' cells: Left and Right within the row (its ends
- * stop), Up and Down a row, the rows shown scrolled by one when it leaves them (round 48, BPS15: vertical scrolling, no
- * pages); onto a short last row: its last member. The member window follows it (while passing too: step 4) */
+/* the cursor moved (0 left, 1 right, 2 up, 3 down) over the members' cells: Up and Down a row, the rows shown scrolled by
+ * one when it leaves them (round 48, BPS15: vertical scrolling, no pages); onto a short last row: its last member. Left
+ * and Right along the row, and past its ends (round 50, BPS19 B) to the previous row's last member or the next row's
+ * first (only the last row can be short), scrolling as needed; the list's two ends stop. The member window follows it
+ * (while passing too: step 4) */
 static void cursor_move(s32 dir)
 {
     s32 col = S.col, row = S.row;
     if (dir == 0) {
-        if (--col < 0) return;
+        if (--col < 0) {
+            if (!row--) return;
+            col = COLS - 1;
+        }
     } else if (dir == 1) {
-        if (++col >= COLS || row * COLS + col >= S.n) return;
+        if (++col >= COLS || row * COLS + col >= S.n) {
+            if (++row >= S.rows) return;
+            col = 0;
+        }
     } else if (dir == 2) {
         if (--row < 0) return;
     } else if (++row >= S.rows)
@@ -1090,12 +1107,12 @@ static void member_draw(s32 m)
     x003_style_reset();
     x003_colour(COL_NAME);
     x003_msg_arg_set(id, 1);
-    x003_text_at(0x137, S.mwin, 4, 0);
+    x003_text_at(0x137, S.mwin, 4, TOP_Y);
     x003_colour(COL_CLASS);
-    x003_text_at(0x19F + r[R_CLASS], S.mwin, 92, 0);
+    x003_text_at(0x19F + r[R_CLASS], S.mwin, 92, TOP_Y);
     x003_colour(COL_NAME);
-    x003_string("Lv", S.mwin, 196, 0);
-    value(r[R_LEVEL], 232, 0, COL_NAME);
+    x003_string("Lv", S.mwin, 196, TOP_Y);
+    value(r[R_LEVEL], 232, TOP_Y, COL_NAME);
     x003_colour(COL_GREY);
     x003_string("HP", S.mwin, L_LABEL, ROW(0));
     x003_string("MP", S.mwin, L_LABEL, ROW(1));
@@ -1110,9 +1127,9 @@ static void member_draw(s32 m)
     value(r[R_EXP], L_VALUE, ROW(3), TEXT_WHITE);
     for (m = 0; m < STATS; m++) value(r[R_STATS + m], stat_x[m], stat_y[m], TEXT_WHITE);
     x003_colour(TEXT_WHITE);
-    x003_text_at(MSG_MAGIC, S.mwin, 136, HEAD_Y);
-    x003_text_at(MSG_EQUIP, S.mwin, 186, HEAD_Y);
-    x003_text_at(MSG_ITEM, S.mwin, 238, HEAD_Y);
+    x003_text_at(MSG_MAGIC, S.mwin, HEAD_X((SPELL_X(0) + SPELL_X(1)) / 2, MSG_MAGIC), HEAD_Y);
+    x003_text_at(MSG_EQUIP, S.mwin, HEAD_X(WORN_X, MSG_EQUIP), HEAD_Y);
+    x003_text_at(MSG_ITEM, S.mwin, HEAD_X((BAG_X(0) + BAG_X(1)) / 2, MSG_ITEM), HEAD_Y);
     icons_draw(r);
 }
 
