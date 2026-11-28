@@ -5,7 +5,7 @@ commit. Newest first. Agents add an entry for any choice another developer would
 
 - **28 Nov 2026 (one-room-intro): the one Gabriel's room.** DECISIONS round 52 IN1-IN8: one room (S3's X1DREAM) for every campaign
   of the all-in-one, Begin opens the Campaign select after the menu, the campaign's own opening plays in the same room. Choices made
-  without the user, each from his answers: (1) the confirm lock is 60 frames (X003's pause code 4, `x003_expand`), fixed; (2) S2's
+  without the user, each from the user's answers: (1) the confirm lock is 60 frames (X003's pause code 4, `x003_expand`), fixed; (2) S2's
   import is a copy of its `f_0605F84C` in S3's file using S3's own kind 1 table (equal rows on both discs), not S3's `f_06060584`
   (which also clears flag bytes 0x180-0x1B8); (3) `bank_new_game` keeps the carried records 0-19 and force nibbles 0-9 when the room
   imported (byte 0x060FC441), since the portal's new game would clear them and run the bank's X033 over them; (4) the Synchronology
