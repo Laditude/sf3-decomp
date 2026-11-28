@@ -183,7 +183,11 @@ def parse_report(text):
 
 
 def flags(keys):
-    return ' '.join(f'-DOPT_{k}' if '=' in k else f'-DOPT_{k}=1' for k in sorted(keys))
+    f = ' '.join(f'-DOPT_{k}' if '=' in k else f'-DOPT_{k}=1' for k in sorted(keys))
+    # CAMPAIGN_SELECT's room opens the list only with CAMPSEL_FILE set (the builder gives the disc file's id, a number of this size:
+    # 28 Nov 2026 O176, a measurement with it 0 left that code out, 100 bytes short)
+    if 'CAMPAIGN_SELECT' in keys: f += ' -DCAMPSEL_FILE=1190'
+    return f
 
 
 def scene_original(unit):

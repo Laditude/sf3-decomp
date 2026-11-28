@@ -268,36 +268,37 @@ s32 f_0605E714(void);
  * 0x6C0-0x6D8 for S2's start; then 500 gold and S1's flags 0x600-0x67E cleared. The table is S3's kind 1 table (0x06061D94 + 0x26:
  * its 60 rows equal S2's at 0x06060F34 on both discs, checked 28 Nov 2026). Debug printing left out */
 HELPER(0x06060FA4)
-ORIG(0x06060FA4) void dream_carry_s2(int lines)
+ORIG(0x06060FA4) s32 dream_s2_import(int lines)
 {
-    u8 *pa = (u8 *)MEM32(0x0602A390);
-    u8 *pb = (u8 *)MEM32(0x0602A39C);
+    u8 *pa, *pb;
     s16 *p;
-    int gold = *(int *)(MEM32(0x0602A054) + 0xc);
+    int gold;
     int id, n, found, total, use;
     u16 *item;
     s32 (*fn)();
-    if (lines) {                                    /* S2's nine lines after the carried record (the room's, moved here for its size) */
-    DM_TALK = 1;
-    DM_MSG = RL_S2 + 16;
-    DM_SAY();
-    DM_TALK = 0;
-    DM_WIN(RL_S2 + 17);
-    DM_TALK = 1;
-    DM_MSG = RL_S2 + 18;
-    DM_SAY();
-    DM_SAY();
-    DM_SAY();
-    DM_TALK = 0;
-    DM_WIN(RL_S2 + 21);
-    DM_TALK = 1;
-    DM_MSG = RL_S2 + 22;
-    DM_SAY();
-    DM_SAY();
-    DM_TALK = 0;
-    DM_WIN(RL_S2 + 24);
-    return;
+    if (lines) {                                    /* S2's nine lines after the carried record: three runs of says (+16 one, +18 three, +22
+                                                     * two), each followed by a window (+17, +21, +24) */
+        id = 16;
+        for (n = 0; n < 3; n++) {
+            use = n == 1 ? 3 : n ? 2 : 1;
+            DM_TALK = 1;
+            DM_MSG = RL_S2 + id;
+            for (found = 0; found < use; found++) DM_SAY();
+            DM_TALK = 0;
+            DM_WIN(RL_S2 + id + use);
+            id = id + use + 1;
+        }
+        return 0;
     }
+    if (DM_FILES_COUNT(2, 0) == 0) return 0;        /* S2's own prompt: a complete Scenario 1 record? 0 no import, 1 imported,
+                                                     * -1 asked again (the room's, moved here for its size) */
+    DM_TALK = 0;
+    DM_WIN(RL_S2 + 7);
+    if (DM_YESNO() != 0) return 0;
+    if (DM_FILE_MENU(0, 9) == -1) return -1;
+    pa = (u8 *)MEM32(0x0602A390);                   /* read after the file menu has carried the record in */
+    pb = (u8 *)MEM32(0x0602A39C);
+    gold = *(int *)(MEM32(0x0602A054) + 0xc);
 #if OPT_FIX_CARRY_ITEM_SHIFT
     *pa = 0;                                        /* item k's count is byte k (the original reads byte k - 1) */
     *pb = 0;
@@ -337,6 +338,8 @@ ORIG(0x06060FA4) void dream_carry_s2(int lines)
     x002_flagbyte_set(0x6d8, (gold >> 24) & 0xff);
     *(int *)(MEM32(0x0602A054) + 0xc) = 500;
     for (id = 0x600; id < 0x67f; id++) x002_flag_clear(id);
+    MEM8(CAMPSEL_IMPORT) = 1;                       /* bank_new_game keeps the carried records */
+    return 1;
 }
 #endif
 
@@ -842,18 +845,11 @@ menu:                                           /* 0x0605EEF0 */
       DM_SCENARIO();
     }
     if (camp == CAMP_S1 || camp == CAMP_SYNC) break;    /* no earlier game to continue */
-    if (camp == CAMP_S2) {                        /* S2's own: a complete Scenario 1 record? */
-      if (DM_FILES_COUNT(2, 0) == 0) break;
-      DM_TALK = 0;
-      DM_WIN(RL_S2 + 7);
-      if (DM_YESNO() != 0) break;
-      if (DM_FILE_MENU(0, 9) != -1) {
-        dream_carry_s2(0);
-        MEM8(CAMPSEL_IMPORT) = 1;                 /* bank_new_game keeps the carried records */
-        started = 1;
-        break;
-      }
-      continue;
+    if (camp == CAMP_S2) {                        /* S2's own: a complete Scenario 1 record? (dream_carry_s2) */
+      r = dream_s2_import(0);
+      if (r < 0) continue;
+      started = r;
+      break;
     }
 #endif
     if (DM_COMPLETE_ANY() == 0) break;
@@ -872,7 +868,7 @@ menu:                                           /* 0x0605EEF0 */
     x003_window_palette(0x0606325C);
 #if OPT_CAMPAIGN_SELECT
     if (camp == CAMP_S2) {                        /* S2's lines after a carried Scenario 1 record */
-      dream_carry_s2(1);
+      dream_s2_import(1);
       goto leave;
     }
 #endif

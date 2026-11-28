@@ -1919,3 +1919,15 @@ lines, repeated, below the window. Report Work/runs/agents/2026-11-28_textbug.md
   typed on past the page's end through stale ring words (14-wide kanji) until the pool of 255 elements ran out (ENGINE_NOTES, "Instant went on past a page's end").
 - **Fix**: `(u32)code > 2` in place of `code != 0` (0, 1, 2 stop). Only Instant builds' bytes change; the switch-off fitcheck stays identical.
 - **Not**: Leaders Speak, X003's item text room, FIX_TEXT_CODE_14, PD_TEXT_LAYER_ROWS, FIX_TEXT_STREAMS_WAIT (the line is S3's own, unchanged).
+
+## 28 Nov 2026, one-room-fit: the one Gabriel's room fits with the debug switches off (O176)
+
+decomp/s3/scenes/x1dream.c, `OPT_CAMPAIGN_SELECT` only; no change in behaviour (the same C, called instead of inlined).
+- **Problem**: the room's main function 0x0605E714 (slot 7,360 bytes) was 7,736 bytes with CAMPAIGN_SELECT on and STRIP_DEBUG off (Retail debug
+  mode), so `--pack-keep` refused it ("would stay the original's code but carries build option code").
+- **Fix**: S2's import moved out of the main function into a HELPER (`HELPER(0x06060FA4)`, `dream_carry_s2(int lines)`, in the dead tail of the library
+  function 0x06060C28, whose C is 892 of its 1,424 bytes: 532 bytes free from 0x06060FA4): `lines` 0 runs the carry walk (was `static`, inlined
+  once), `lines` 1 the nine lines after a carried record (the `told`-style say / window sequence of RL_S2 + 16 .. + 24). One function for both, as a
+  second HELPER would need the first's tail cut again; the call costs a few bytes in the room.
+- **Sizes**: main 7,736 -> 7,324 (slot 7,360); the helper 504 of 532; free in the scene with the switch 432 (the 60-byte 0x06061A50 is kept original,
+  it has no option code and did not find a hole). Codespace S3/X1DREAM: every switch and pair ok.
