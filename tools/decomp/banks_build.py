@@ -2809,6 +2809,29 @@ def art_names_root(a, replace, rep):
     replace.update(nb); rep += nrep
 
 
+def room_lines_root(a, replace, rep, limit):
+    """(28 Nov 2026, round 52: the one Gabriel's room) S3's room text bank (X5DREAM: the root's, as the art pass left it, else
+    the base image's) with the lines of S1's and S2's rooms the room plays for their campaigns, read from the player's S1 and
+    S2 discs (tools/text/room_lines.py, data/text/room_lines.csv: ids and sources, no disc text), as a replacement. LIMIT:
+    where the text banks must end (the directory table's place; None: the cartridge, the X5 area's 64 KB)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+    import room_lines
+    if room_lines.TARGET in replace:
+        data = open(replace[room_lines.TARGET], 'rb').read()
+    else:
+        import iso as iso_
+        img_ = iso_.Iso(base_bin(a.base))
+        e = [f for f in img_.walk() if f['name'] == room_lines.TARGET and '/' not in f['name']]
+        if len(e) != 1: sys.exit(f'{room_lines.TARGET} is not on the base disc')
+        data = img_.read(e[0]['lba'], e[0]['size'])
+    new, lines = room_lines.build(data, limit)
+    out = os.path.join(BANKS, 'roomlines_s3')
+    os.makedirs(out, exist_ok=True)
+    open(os.path.join(out, room_lines.TARGET), 'wb').write(new)
+    replace[room_lines.TARGET] = os.path.join(out, room_lines.TARGET)
+    rep += lines
+
+
 ALL_CHOICE_SCENE = 0x1F0                             # x002.c BANK_CHOICE_SCENE: a chosen bank b's new game goes to 0x1F0 + b
 ALL_ROOM_SCENE = 0x1E0                               # campsel.h CAMPSEL_ROOM_SCENE: the list's way into bank b's own room
 ALL_ROOM = (4, 1)                                    # S1's and S2's X1DREAM, their file menu (their title's Start goes there)
@@ -3049,6 +3072,7 @@ def image_all(a):
     root_files['_CAMPSEL.BIN'] = all_campsel(rep)
     extra_files(a, replace, rep)
     art_names_root(a, replace, rep)                  # (the art pass: S3's renamed monsters in its own text banks)
+    room_lines_root(a, replace, rep, None if at == DIR_CART else at)    # (round 52: S1's and S2's room lines in S3's room text)
     # every file once on the disc: the root's added files and each directory's own under one name each (a name two
     # directories hold with other bytes gets a disc name of its own, its records the directory's name)
     disc, by_hash, rename = dict(root_files), {}, {}

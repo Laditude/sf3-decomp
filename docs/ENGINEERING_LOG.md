@@ -3,6 +3,16 @@
 Development choices made without the user (the user's decisions are in `DECISIONS.md`): what was chosen, why, and the
 commit. Newest first. Agents add an entry for any choice another developer would need to know about.
 
+- **28 Nov 2026 (one-room-intro): the one Gabriel's room.** DECISIONS round 52 IN1-IN8: one room (S3's X1DREAM) for every campaign
+  of the all-in-one, Begin opens the Campaign select after the menu, the campaign's own opening plays in the same room. Choices made
+  without the user, each from his answers: (1) the confirm lock is 60 frames (X003's pause code 4, `x003_expand`), fixed; (2) S2's
+  import is a copy of its `f_0605F84C` in S3's file using S3's own kind 1 table (equal rows on both discs), not S3's `f_06060584`
+  (which also clears flag bytes 0x180-0x1B8); (3) `bank_new_game` keeps the carried records 0-19 and force nibbles 0-9 when the room
+  imported (byte 0x060FC441), since the portal's new game would clear them and run the bank's X033 over them; (4) the Synchronology
+  offers no earlier-game import (it starts from nothing) and uses S2's told / name / farewell lines with `{0010}` for Medion's name;
+  (5) S1's and S2's room lines are appended to S3's X5DREAM by a build step reading the player's discs (`tools/text/room_lines.py`;
+  ids 0x9CE-0x9FF; the csv holds ids only); (6) every name-entry sequence keeps S3's units 0, 0x14, 7. Report
+  `Work/runs/agents/2026-11-28_intro1.md`; ENGINE_NOTES "The one Gabriel's room".
 - **28 Nov 2026 (emu-speed-1): the emulator harness, measured, and its safe speedups (about 3 %).** cProfile of a story run
   (20,000 frames) and a sweep row (12,000) put 95-97 % of the wall clock inside Beetle's `retro_run` (the emulation thread; the
   VDP2 render thread adds about half a core of CPU on top, so a run costs 1.4-1.5 cores for 1 slot) and 3-5 % in Python. The

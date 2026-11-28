@@ -225,6 +225,99 @@ s32 f_0605E714(void);
 #define DM_FILE_LIST     ((s32 (*)())0x060880CC)  /* X032 export 17: the files SFORCE3<n> listed */
 #define DM_SCENARIO      ((s32 (*)())0x06088120)  /* X032 export 24: the scenario digit kept */
 #define DM_COMPLETE_ANY  ((s32 (*)())0x06088138)  /* X032 export 26: complete saves of scenarios 1-3 */
+#if OPT_CAMPAIGN_SELECT
+/* (28 Nov 2026, DECISIONS round 52: the one Gabriel's room of the all-in-one Definitive.) The room is this one, S3's, for every
+ * campaign: S1's wake-up lines before the menu, then Begin opens the Campaign select (campsel.c) and the chosen campaign's own
+ * opening plays here, in the same room. The lines of S1 and S2 are in this bank's text (X5DREAM) from RL_S1 on: the build
+ * appends them from the player's own discs (tools/text/room_lines.py, data/text/room_lines.csv names which). Offsets from the
+ * block's first id: S1 disc 0x833-0x848 = wake-up 0-4, told 5-11, names 12-17 (a prompt and a "named" line each), farewell
+ * 18-19, Load's closing pair 20-21; S2 disc 0x450-0x468 = told 0-6, the earlier-game prompt 7, names 8-13, farewell 14-15,
+ * the lines after an imported game 16-24 */
+#define RL_S1            0x9CE
+#define RL_S1_SAME       0x9E4          /* S1's "same name as hero n" (disc 0x858) */
+#define RL_S2            0x9E5
+#define RL_S2_SAME       0x9FE          /* S2's (disc 0x47B) */
+#define RL_SYNC_FAREWELL 0x9FF          /* S2's farewell with the leader's name code (the Synchronology, round 52 IN3) */
+#define CAMP_S3          (CAMPSEL_ACT_BANK + 0)
+#define CAMP_S1          (CAMPSEL_ACT_BANK + 1)
+#define CAMP_S2          (CAMPSEL_ACT_BANK + 2)
+#define CAMP_SYNC        CAMPSEL_ACT_SYNC
+#define WAKE_SAY1        (RL_S1 + 0)    /* the wake-up before the menu: S1's five lines (IN1) */
+#define WAKE_WIN1        (RL_S1 + 1)
+#define WAKE_WIN2        (RL_S1 + 2)
+#define WAKE_SAY2        (RL_S1 + 3)
+#define LOAD_LINE        (RL_S1 + 20)   /* Load's closing pair: S1's for every save (IN4) */
+#define TOLD(n)          (told_id + (n))
+#define NM(n)            (nm_id + (n))
+#define SAME_NAME        same_id
+#else
+#define WAKE_SAY1        0x968
+#define WAKE_WIN1        0x969
+#define WAKE_WIN2        0x96a
+#define WAKE_SAY2        0x96b
+#define LOAD_LINE        0x9b3
+#define TOLD(n)          (0x991 + (n))
+#define NM(n)            (0x998 + (n))
+#define SAME_NAME        0x9cb
+#endif
+#if OPT_CAMPAIGN_SELECT
+/* S2's own import of a complete Scenario 1 record (S2's X1DREAM f_0605F84C, run after X032's file menu mode 9 has carried the
+ * record in), in this room for Scenario 2 chosen on the Campaign select. The same walk as f_06060584's kind 1 below: item k's
+ * count (depot + deals bytes from the record) goes by the carry table {item, flag, limit} into flags (0x0602A108 for a limit
+ * under 16, else 0x0602A0CC), what is not carried is sold at 4/3 of its price into the gold, which goes to the flag bytes
+ * 0x6C0-0x6D8 for S2's start; then 500 gold and S1's flags 0x600-0x67E cleared. The table is S3's kind 1 table (0x06061D94 + 0x26:
+ * its 60 rows equal S2's at 0x06060F34 on both discs, checked 28 Nov 2026). Debug printing left out */
+static void dream_carry_s2(void)
+{
+    u8 *pa = (u8 *)MEM32(0x0602A390);
+    u8 *pb = (u8 *)MEM32(0x0602A39C);
+    s16 *p;
+    int gold = *(int *)(MEM32(0x0602A054) + 0xc);
+    int id, n, found, total, use;
+    u16 *item;
+    s32 (*fn)();
+#if OPT_FIX_CARRY_ITEM_SHIFT
+    *pa = 0;                                        /* item k's count is byte k (the original reads byte k - 1) */
+    *pb = 0;
+    pa = pa + 1;
+    pb = pb + 1;
+#endif
+    id = 1;
+    do {
+        found = 0;
+        n = 0;
+        p = (s16 *)(0x06061D94 + 0x26);
+        do {
+            if (*p == -1) break;
+            n = n + 1;
+            if (*p == id) { found = 1; break; }
+            p = p + 3;
+        } while (n < 0x100);
+        total = *pa + *pb;
+        item = (u16 *)x002_item_data(id);
+        if (found) {
+            use = total;
+            if (total > p[2]) use = p[2];
+            fn = p[2] < 0x10 ? (s32 (*)())0x0602A108 : (s32 (*)())0x0602A0CC;
+            fn(p[1], use);
+            total = total - use;
+        }
+        if (!found || total > 0) gold = gold + (int)((u32)(*item * total * 4)) / 3;
+        *pa = 0;
+        pa = pa + 1;
+        *pb = 0;
+        pb = pb + 1;
+        id = id + 1;
+    } while (id <= 0xfe);
+    x002_flagbyte_set(0x6c0, gold & 0xff);
+    x002_flagbyte_set(0x6c8, (gold >> 8) & 0xff);
+    x002_flagbyte_set(0x6d0, (gold >> 16) & 0xff);
+    x002_flagbyte_set(0x6d8, (gold >> 24) & 0xff);
+    *(int *)(MEM32(0x0602A054) + 0xc) = 500;
+    for (id = 0x600; id < 0x67f; id++) x002_flag_clear(id);
+}
+#endif
+
 ORIG(0x0605E714) s32 f_0605E714(void)
 {
   /* funcdiff: --stub 060111C0=0,060120D8=0,060124F4=0,06014090=0,0602A330=0,0602A33C=0,06070000=0,060700E4=0,060700F0=0,060700FC=0,06070108=0,06070150=0x60e0000,0607015C=0,06070198=0,060701B0=0,060701EC=0,0607027C=0,0607048C=0,060704A4=0,060704E0=0,06078000=0,06088000=0,06088024=0,06088048=0,0608806C=0,06088078=0,06088084=0,060880CC=0,06088120=0,06088138=0 --nargs 060111C0=1,060120D8=0,060124F4=0,06014090=0,0602A330=0,0602A33C=0,06070000=1,060700E4=2,060700F0=4,060700FC=1,06070108=2,06070150=1,0607015C=3,06070198=1,060701B0=2,060701EC=2,0607027C=4,0607048C=0,060704A4=1,060704E0=0,06078000=0,06088000=1,06088024=1,06088048=2,0608806C=0,06088078=2,06088084=0,060880CC=1,06088120=0,06088138=0 --stub-captured */
@@ -240,6 +333,9 @@ ORIG(0x0605E714) s32 f_0605E714(void)
   s16 kind;
   s32 (*fn)();
   s32 m;
+#if OPT_CAMPAIGN_SELECT
+  s32 camp = 0, told_for = 0, told_id = 0x991, nm_id = 0x998, same_id = 0x9cb;
+#endif
 
   (*(volatile u32 *)0x060214C8) = FN1ST(0x06011684);
   DM_FILE_LOAD(DM_F_X032, 0x06088000);
@@ -553,24 +649,6 @@ ORIG(0x0605E714) s32 f_0605E714(void)
   s1st_fade_in(DM_FADE_A, DM_FADE_B);
   s1st_fade_wait();
   s1st_load_wait();
-#if OPT_CAMPAIGN_SELECT
-  /* the Definitive's start (the user, 23 Nov 2026, playtest P2): after the title (which clears the choice byte) the
-   * Campaign select opens over this room, the generic Gabriel's room (campsel.h). Scenario 3 chosen: the room goes on,
-   * its introduction and file menu, with X033 loaded again into the overlay slot the list took; else the scene ends
-   * into the place the list wrote (the title; Scenario 1's or 2's own Gabriel scene through the S3 bank file's portal;
-   * the Synchronology's room, this one again with the choice byte set) */
-  if (CAMPSEL_FILE && !MEM8(CAMPSEL_CHOICE)) {
-    if (CAMPSEL_OPEN(0) == CAMPSEL_LEAVE) {
-      *(volatile s32 *)(DM_GS2 + 4) = 999;
-      s1st_sound_cmd(0xf0);
-      s1st_fade_to_black(DM_FADE_A, DM_FADE_B);
-      s1st_fade_wait();
-      x002_cutscene_end();
-      return 0;
-    }
-    DM_FILE_LOAD(DM_F_X033, 0x06078000);
-  }
-#endif
   if (DM_PAD & 0xf00) goto skip;
   x022_wait(0xf);
   if (DM_PAD & 0xf00) goto skip;
@@ -661,19 +739,19 @@ skip:                                           /* 0x0605EE56 */
   DM_1D00 = 0;
   DM_AT_BED();
   DM_TALK = 1;
-  DM_MSG = 0x968;
+  DM_MSG = WAKE_SAY1;
   DM_SAY();
   if (DM_PAD & 0x800) goto menu;
   DM_TALK = 0;
-  DM_WIN(0x969);
+  DM_WIN(WAKE_WIN1);
   if (DM_PAD & 0x800) goto menu;
   x022_actor_set_anim(0x3f, 3);
   x022_actor_set_anim(0x40, 3);
-  DM_WIN(0x96a);
+  DM_WIN(WAKE_WIN2);
   if (DM_PAD & 0x800) goto menu;
   DM_1CFC = 0;
   DM_TALK = 1;
-  DM_MSG = 0x96b;
+  DM_MSG = WAKE_SAY2;
   DM_SAY();
   if (DM_PAD & 0x800) goto menu;
   DM_SAY();
@@ -701,7 +779,7 @@ menu:                                           /* 0x0605EEF0 */
     }
     DM_1CFC = 1;
     DM_TALK = 1;
-    m = 0x9b3;
+    m = LOAD_LINE;
     DM_MSG = m;
     DM_SAY();
     DM_TALK = 0;
@@ -715,8 +793,47 @@ menu:                                           /* 0x0605EEF0 */
   if (sel != 0) goto leave;                     /* the jump table's default */
 
   /* 0x0605EFB8: a new game */
+#if OPT_CAMPAIGN_SELECT
+  /* (28 Nov 2026, round 52) Begin opens the Campaign select over this room (X032's windows are closed), X033 loaded
+   * again into the overlay's place; cancel (CAMPSEL_BACK) returns to the menu (IN7). Its choice byte then says which
+   * campaign's opening plays here: X002's new game (below) reads it for the scene the room leaves to */
+  if (CAMPSEL_FILE) {
+    r = CAMPSEL_OPEN(0);
+    DM_FILE_LOAD(DM_F_X033, 0x06078000);
+    s1st_load_wait();
+    MEM32(0x0603C64C) = 0;                        /* X003's message ring: its index back at 0 (x003_msg_window leaves it where the
+                                                   * last text ended, textbug hand-over 28 Nov 2026), the list's windows gone */
+    if (r == CAMPSEL_BACK) goto menu;
+  }
+  camp = MEM8(CAMPSEL_CHOICE);
+  told_id = camp == CAMP_S1 ? RL_S1 + 5 : camp == CAMP_S2 || camp == CAMP_SYNC ? RL_S2 : 0x991;
+  nm_id = camp == CAMP_S1 ? RL_S1 + 12 : camp == CAMP_S2 || camp == CAMP_SYNC ? RL_S2 + 8 : 0x998;
+  same_id = camp == CAMP_S1 ? RL_S1_SAME : camp == CAMP_S2 || camp == CAMP_SYNC ? RL_S2_SAME : 0x9cb;
+  if (camp != told_for) told = 0;                 /* each campaign's own told lines, once a campaign */
+  MEM8(CAMPSEL_IMPORT) = 0;
+#endif
   for (;;) {
     x002_new_game();
+#if OPT_CAMPAIGN_SELECT
+    if (camp == CAMP_S1 || camp == CAMP_S2) {     /* the scenario's own version word (the new game's X033 wrote S3's): its */
+      MEM32(DM_GS) = camp == CAMP_S1 ? 0xF310 : 0xF321;     /* file menu and carry read the digit (campsel.c cs_word) */
+      DM_SCENARIO();
+    }
+    if (camp == CAMP_S1 || camp == CAMP_SYNC) break;    /* no earlier game to continue */
+    if (camp == CAMP_S2) {                        /* S2's own: a complete Scenario 1 record? */
+      if (DM_FILES_COUNT(2, 0) == 0) break;
+      DM_TALK = 0;
+      DM_WIN(RL_S2 + 7);
+      if (DM_YESNO() != 0) break;
+      if (DM_FILE_MENU(0, 9) != -1) {
+        dream_carry_s2();
+        MEM8(CAMPSEL_IMPORT) = 1;                 /* bank_new_game keeps the carried records */
+        started = 1;
+        break;
+      }
+      continue;
+    }
+#endif
     if (DM_COMPLETE_ANY() == 0) break;
     DM_TALK = 0;
     DM_WIN(0x96d);
@@ -731,6 +848,29 @@ menu:                                           /* 0x0605EEF0 */
   if (started) {
     DM_LOAD_AT(x002_chapter_file_id(), 0x0606325C, 0, 0x800);
     x003_window_palette(0x0606325C);
+#if OPT_CAMPAIGN_SELECT
+    if (camp == CAMP_S2) {                        /* S2's lines after a carried Scenario 1 record */
+      DM_TALK = 1;
+      DM_MSG = RL_S2 + 16;
+      DM_SAY();
+      DM_TALK = 0;
+      DM_WIN(RL_S2 + 17);
+      DM_TALK = 1;
+      DM_MSG = RL_S2 + 18;
+      DM_SAY();
+      DM_SAY();
+      DM_SAY();
+      DM_TALK = 0;
+      DM_WIN(RL_S2 + 21);
+      DM_TALK = 1;
+      DM_MSG = RL_S2 + 22;
+      DM_SAY();
+      DM_SAY();
+      DM_TALK = 0;
+      DM_WIN(RL_S2 + 24);
+      goto leave;
+    }
+#endif
     x033_earlier_force();
     DM_TALK = 1;
     DM_MSG = 0x9aa;
@@ -756,30 +896,33 @@ menu:                                           /* 0x0605EEF0 */
   if (told == 0) {                              /* 0x0605F112 */
     DM_1CFC = 1;
     DM_TALK = 1;
-    DM_MSG = 0x991;
+    DM_MSG = TOLD(0);
     DM_SAY();
     DM_TALK = 0;
-    DM_WIN(0x992);
+    DM_WIN(TOLD(1));
     DM_TALK = 1;
-    DM_MSG = 0x993;
+    DM_MSG = TOLD(2);
     DM_SAY();
     DM_1CFC = 0;
     DM_SAY();
     DM_1CFC = 1;
     DM_SAY();
     DM_TALK = 0;
-    DM_WIN(0x996);
+    DM_WIN(TOLD(5));
     DM_TALK = 1;
-    DM_MSG = 0x997;
+    DM_MSG = TOLD(6);
     DM_SAY();
     told = 1;
   }
+#if OPT_CAMPAIGN_SELECT
+  told_for = camp;
+#endif
   DM_1CFC = 0;                                  /* 0x0605F184: the three names */
   DM_FACE_PREFETCH(x002_portrait_id(0));
   DM_FACE_PREFETCH(x002_portrait_id(0x14));
   DM_FACE_PREFETCH(x002_portrait_id(7));
   s1st_wait_frames(10);
-  DM_MSG = 0x998;
+  DM_MSG = NM(0);
   DM_SAY();
   x022_portrait_open(0, 0xa0, 100, 0x80);
   x022_portrait_set(0, 0x1000);
@@ -794,7 +937,7 @@ name0:                                          /* 0x0605F1E8 */
     goto menu;
   }
 ask20:                                          /* 0x0605F204 */
-  DM_MSG = 0x99a;
+  DM_MSG = NM(2);
   DM_SAY();
   x022_portrait_open(0x14, 0xa0, 100, 0x80);
   x022_portrait_set(0x14, 0x1000);
@@ -807,11 +950,11 @@ name20:                                         /* 0x0605F240 */
   r = x002_get_unit_record(0x14);
   if (DM_NAMECMP((u8 *)x002_get_unit_record(0), (u8 *)r) != 0) goto ask7;
   x003_msg_arg_set(1, 5);
-  DM_MSG = 0x9cb;
+  DM_MSG = SAME_NAME;
   DM_SAY();
   goto name20;
 ask7:                                           /* 0x0605F2E4 */
-  DM_MSG = 0x99c;
+  DM_MSG = NM(4);
   DM_SAY();
   x022_portrait_open(7, 0xa0, 100, 0x80);
   x022_portrait_set(7, 0x1000);
@@ -830,13 +973,20 @@ name7:                                          /* 0x0605F320 */
     m = 2;
   }
   x003_msg_arg_set(m, 5);
-  DM_MSG = 0x9cb;
+  DM_MSG = SAME_NAME;
   DM_SAY();
   goto name7;
 named:                                          /* 0x0605F37C */
   r = -1;
+#if OPT_CAMPAIGN_SELECT
+  if (camp != CAMP_S1)                          /* S1's own room has none (S2's calls it here, as this does) */
+#endif
   x033_earlier_force();
-  if (DEBUG_ONLY((*(volatile s8 *)0x06023A1E)) != 0) {
+  if (DEBUG_ONLY((*(volatile s8 *)0x06023A1E)) != 0
+#if OPT_CAMPAIGN_SELECT
+      && (camp == CAMP_S3 || camp == CAMP_SYNC)  /* the questions are S3's (S2's room has none) */
+#endif
+      ) {
     DM_TALK = 0;
     DM_WIN(0x96e);
     r = DM_YESNO();
@@ -990,11 +1140,19 @@ named:                                          /* 0x0605F37C */
     DM_GS[0x102] = 3;
     DM_E5D0();
   }
+#if OPT_CAMPAIGN_SELECT
+  m = camp == CAMP_S1 ? RL_S1 + 18 : camp == CAMP_S2 ? RL_S2 + 14 : camp == CAMP_SYNC ? RL_SYNC_FAREWELL : 0x9a8;
+  DM_MSG = m;
+  DM_SAY();
+  DM_TALK = 0;
+  DM_WIN(camp == CAMP_SYNC ? RL_S2 + 15 : m + 1);
+#else
   m = 0x9a8;                                    /* 0x0605F9CA */
   DM_MSG = m;
   DM_SAY();
   DM_TALK = 0;
   DM_WIN(m + 1);
+#endif
 
 leave:                                          /* 0x0605FA78 */
   s1st_sound_cmd(DM_GS[0xfd] != 0 ? 0xf4 : 0xf5);

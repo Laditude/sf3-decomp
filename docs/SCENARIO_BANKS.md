@@ -1489,6 +1489,11 @@ from SF3Sync/sf3sync_banks_new18; `Work/banks/test/<tag>`; SYNTHETIC where a bas
 
 ### 13.13 The Definitive's title and Campaign select (22 Nov 2026: first version)
 
+**Superseded in part (28 Nov 2026, DECISIONS round 52, ENGINE_NOTES "The one Gabriel's room")**: the list no longer opens at the
+fade-in of Gabriel's room and no longer leaves for S1's or S2's own room (portals 0x1E1 / 0x1E2 are unused; 0x1F1 / 0x1F2 / 0x1F4
+stay): Begin in S3's room, after S1's wake-up lines and the menu, opens it; the campaign's opening plays in that room, then the
+portal. Cancel returns to the menu. The text below describes the 23 Nov flow.
+
 The user's decisions: "new definitive title, using the s3 title as a placeholder for the art" (20 Nov, round 18); the
 Synchronology "its own entry, at the top" and the top window with the info window "yes, as it is currently" (20 Nov); Start
 game opens a StHA-style list, then Gabriel's room (14-15 Nov, `DECISIONS.md` "Campaigns, titles and films"; the layout is the
