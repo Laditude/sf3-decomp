@@ -31,7 +31,8 @@
 #define BPREP_FILE          0               /* the file's id on the image: the builder names it (-DBPREP_FILE=N); 0 none */
 #endif
 #define BPREP_BASE          0x06078000      /* the overlay (the field's overlay slot) */
-#define BPREP_CODE_BYTES    0x3000          /* what X002 loads: the overlay and its table (step 2: 0x1000 -> 0x3000) */
+#define BPREP_CODE_BYTES    0x4000          /* what X002 loads: the overlay and its table (step 2: 0x1000 -> 0x3000; step
+                                               4: -> 0x4000, the state then from 0x0607C000) */
 #define BPREP_TABLE_OFS     (BPREP_CODE_BYTES - 0x100)
 #define BPREP_TABLE         (BPREP_BASE + BPREP_TABLE_OFS)
 #define BPREP_MAGIC         0x42505250u     /* 'BPRP' */
