@@ -6,6 +6,7 @@
 #ifndef SCENE_H
 #define SCENE_H
 #include "sf3.h"
+#include "revised_soundtrack.h"   /* RS_SONG: a scene's map song by the current row (Revised Soundtrack) */
 #include "banks.h"     /* the scenario layer: the S1/S2/PD scene C's file loads (tools/decomp/unthunk.py) */
 
 /* ---- types the library shares (lib*.c are compiled one after another into each file's source) ---------------- */

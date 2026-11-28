@@ -1137,7 +1137,7 @@ ORIG(0x0605F79C) void f_0605F79C(void)
   *(dword *)(t + 0x40) = 0x80000000;
   x012_cost_fill(0x1e);
   ((s32 (*)())0x06070480)(a0);
-  s1st_sound_cmd(0x11);
+  RS_PLAY(0x11);
   s1st_task_remove(FN(0x0605F62C));
   ((s32 (*)())f_0605FDE8)();
   x002_cutscene_end();

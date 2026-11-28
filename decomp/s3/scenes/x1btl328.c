@@ -412,13 +412,13 @@ ORIG(0x0605EB14) s32 battle_show(void)
     if (B8_FRONT == 1) {
         s1st_sound_cmd(0xFB);
         s1st_wait_frames(2);
-        s1st_sound_cmd(66);
+        RS_PLAY(66);
     } else if (B8_FRONT == 2) {
         s1st_sound_cmd(0xFB);
         s1st_wait_frames(2);
-        s1st_sound_cmd(67);
+        RS_PLAY(67);
     } else {
-        s1st_sound_cmd(68);
+        RS_PLAY(68);
         gate_lower();
         b8_fort_setup();
         b8_scenery_attr(1, 8, 2, 8);
@@ -798,7 +798,7 @@ ORIG(0x0605F9C8) void actor_place(s32 u)
         x022_wait(30);                                                                                              \
         x022_say(b, 0x80);                                                                                          \
         x022_wait(20);                                                                                              \
-        s1st_sound_cmd(68);                                                                                         \
+        RS_PLAY(68);                                                                                                \
     } while (0)
 
 /* 0xAF falls first (messages from 0xA06), 0xAE answers */
@@ -862,7 +862,7 @@ ORIG(0x0605FCC4) void cannon1_cut(void)
     CANNON_SHOT(0x9FC, 0x4430000, 0xFF450000, 0x31E0000, 0x2380000, 0xFF560000, 0x4650000, 0x9C, -95, 0x4A7);
     if (b8_flag_test(0xC2F))
         x022_say_face(-1, 0x80, 0xB4);
-    s1st_sound_cmd(68);
+    RS_PLAY(68);
     x022_camrig_stop();
     b8_cut_end();
 }
@@ -873,7 +873,7 @@ ORIG(0x0605FE34) void cannon2_cut(void)
     CANNON_SHOT(0xA01, 0x3840000, 0xFF410000, 0x2780000, 0x51D0000, 0xFF5A0000, 0x37F0000, 0x708, -64, 0x458);
     if (b8_flag_test(0xC2F))
         x022_say_face(-1, 0x80, 0xB4);
-    s1st_sound_cmd(68);
+    RS_PLAY(68);
     x022_camrig_stop();
     b8_cut_end();
 }
@@ -893,7 +893,7 @@ ORIG(0x0605FFA4) void cannon3_cut(void)
     x022_say_face(-1, 0x80, 0xB4);
     x022_wait(30);
     x022_camrig_stop();
-    s1st_sound_cmd(68);
+    RS_PLAY(68);
     if (!b8_flag_test(0xC35)) {
         s1st_wait_frames(2);
         s1st_sound_cmd(0x284);
@@ -915,7 +915,7 @@ ORIG(0x06060158) void cannon4_cut(void)
     x022_say_face(-1, 0x80, 0xB4);
     x022_wait(30);
     x022_camrig_stop();
-    s1st_sound_cmd(68);
+    RS_PLAY(68);
     b8_cut_end();
 }
 

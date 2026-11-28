@@ -2446,6 +2446,21 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   and 0x0605EB5C (0x09, Mad Garvin's arrival: the tank's interior keeps 0x09 from then on), S3 X1BTL328 slot 16
   0x0605EB14 (0x42 / 0x43 / 0x44) and its events (0x44), S3 X1BTL329 0x0605EC5C (0x45). Slot 16 (the map shown
   again) runs after every combat and front change, so a song it requests survives combats.
+- (code + Beetle, 28 Nov 2026, Revised Soundtrack, `Work/runs/agents/2026-11-28_rsound.md`) **The scene row's +8 is always the current
+  front's song** in a battle with a front entry: `x002_front_row` (export 5) writes music[front - 1] (else music[0], else the
+  row's own) into the row in RAM at the battle's start and at every front change (`x007_front_change` runs it before export 3),
+  so scene code that wants "this area's song" can ask export 3 (`x002_play_scene_music`: `s1st_sound(row +8)` then 1ST's pump) in
+  place of a literal id. The Revised Soundtrack item does so at the scene files' own requests (`RS_PLAY`, decomp/include/
+  revised_soundtrack.h: S1 X1BTL128 0x0605E8B0, S2 X1BTL226 0x0605F79C, X1BTL228 0x0605E684, S3 X1BTL328 0x0605EB14 and its cannon cuts,
+  X1BTL329 0x0605EC5C) and puts the CSV's songs in the tables the engine reads: the bank's rows (+8) and fronts (S1/S2/PD,
+  `bank['rows']`, `bank['fronts']`), S3's X002.BIN at 0x0602F7D0 (16-byte rows, music halfword at +8) and 0x06030264 (40-byte entries,
+  music bytes at +4). A front byte of 0 takes front 1's (S2's fronts 1 and 3 hold 0 where only 2 and 4 are used), so the item writes every
+  front of a battle together. The literal-id form is why a literal could not simply be replaced by a constant: the song of a
+  front is data (the user's CSV), so the sites ask the engine for it. Size: a request through inline row arithmetic
+  (`s1st_sound_cmd(*(s16 *)(row + 8))`) outgrew the packed slots of S3 X1BTL328's 0x0605EB14 and 0x06060158 (the packed build
+  refuses a function with switch code that finds no place: "carries build option code"); `RS_PLAY` (export 3 in place of
+  `s1st_sound_cmd(id)`) is about the same size and packs everywhere but S2 X1BTL226 0x0605F79C (C 1620 bytes against a slot of 1612
+  with the item on), which the image takes relinked, as it takes S1 X1BTL115 with the Synchronology's cut.
 
 - (Beetle, 26 Oct 2026) **The file-load wait.** 1ST 0x060120D8
   (SCENE_API "wait" after 0x060124BC loads) counts the 16 32-byte load-queue slots at 0x06024400 ({file id, dest,

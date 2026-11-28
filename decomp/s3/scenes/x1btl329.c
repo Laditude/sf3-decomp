@@ -441,7 +441,7 @@ ORIG(0x0605EC5C) void turn_80_cut(void)
     s1st_sound_cmd(0x277);
     x022_wait(60);
     s1st_sound_cmd(0xF1);
-    s1st_sound_cmd(69);
+    RS_PLAY(69);
     b9_unit_obj_free(0x80);
     b9_unit_record(0x80)[0x99] = 0;
     b9_unit_record(0x80)[0x98] = 0;
@@ -504,7 +504,7 @@ ORIG(0x0605EC5C) void turn_80_cut(void)
         b9_fade_wait();                                                                                             \
         B9_FADE_B = 30;                                                                                             \
         s1st_sound_cmd(0xF1);                                                                                       \
-        s1st_sound_cmd(69);                                                                                         \
+        RS_PLAY(69);                                                                                                \
         x022_say(60, 0x80);                                                                                         \
         x022_say(who, 0x80);                                                                                        \
         x022_say(7, 0x80);                                                                                          \
