@@ -183,8 +183,8 @@ def main():
     retry = (table.get('retry') or [None])[0]
     for k, sw in enumerate(sws):
         b = sw['bank_out']
-        if retry and k in (retry['group'][0], retry['group'][0] + 3):   # (the waterfall's first switch; before switch 27,
-            snaps[k] = c.read_bytes(0x06000000, 0x100000)               # battle B10 resumed)
+        if retry and k in (retry['group'][0], retry['group'][0] + 3, retry.get('won', -2) + 1):   # (the waterfall's first
+            snaps[k] = c.read_bytes(0x06000000, 0x100000)    # switch; before switch 27, B10 resumed; (28 Nov) after B10 won)
         check(f'#{k + 1} before: the bank playing', bank(), b)
         # the stretch: its gold, depot byte and a story flag of its own; S1 sets the shared flag
         c.wl(gs + 0x0C, 1000 * (k + 1) + b); c.wb(DEPOT, k + 1)
@@ -193,7 +193,8 @@ def main():
         want[b].update(gold=1000 * (k + 1) + b, depot=k + 1)
         want[b]['flags'].add(0x700 + k)
         # the chain: a later switch of this bank tried first must stay a move
-        later = next((s for s in sws[k + 1:] if s['bank_out'] == b and s['from'] != sw['from']), None)
+        later = next((s for s in sws[k + 1:] if s['bank_out'] == b and s['from'] != sw['from']
+                      and not (s.get('armed_with') and s['armed_with'] <= k + 1)), None)   # (one armed early: the fallback's)
         if later and later['to'] != 'any':
             request(DUMMY, 1)                               # (from a scene no switch leaves)
             request(later['from'], 1)
@@ -251,19 +252,44 @@ def main():
     end_ram = c.read_bytes(0x06000000, 0x100000)             # (the walk's end: S3 active, for the portal test below)
     if retry:
         first, last = retry['group']
-        fb = sws[last]                                       # the fallback: armed from the first switch on
+        # the fallback: the switch armed from the first switch on (28 Nov 2026, round 48 WF2 "B)": S1's chapter cut, so
+        # S1's chapter end also plays after Medion's part D), then the waterfall's own switches to its end and the next
+        fb = next(s for s in sws[first:last + 1] if s.get('armed_with') == first + 1)
         c.write_bytes(0x06000000, snaps[first])
         s2_at = resume(2)
         check(f'fallback: before switch #{first + 1}, S1 playing', bank(), 1)
         request(DUMMY, 1); request(fb['from'], 1); request(fb['to'], 1)
-        check(f'fallback: S1 {fb["from"]} -> {fb["to"]} (battle B15 won before its cut, phase 1\'s order): switch #{last + 1} '
+        check(f'fallback: S1 {fb["from"]} -> {fb["to"]} (battle B15 won before its cut): switch #{fb["seq"] + 1} '
               'into S2 at its resume point', (bank(), scene()), (2, s2_at))
-        check('fallback: the done bits (switch #{0} set, #{1}-#{2} not)'.format(last + 1, first + 1, last),
-              [d for d in done_bits() if d >= first], [last])
-        nx = sws[last + 1]
-        request(DUMMY, 1); request(nx['from'], 1); request(nx['to'], 1)
-        check(f'fallback: then switch #{last + 2} ({nx["out"]} {nx["from"]} -> {nx["to"]}) into S1 at {fb["to"]}', (bank(), scene()[0]),
-              (1, fb['to']))
+        check('fallback: the done bits (switch #{0} set, #{1}-#{2} not)'.format(fb['seq'] + 1, first + 1, fb['seq']),
+              [d for d in done_bits() if d >= first], [fb['seq']])
+        at_ = {1: tuple(fb['hold']) if fb.get('hold') else (fb['to'], 1), 2: None}
+        for nx in sws[fb['seq'] + 1:last + 2]:
+            request(DUMMY, 1); request(nx['from'], 1); request(nx['to'] if nx['to'] != 'any' else nx['from'] + 1, 1)
+            got = (bank(), scene()) if at_[nx['bank_into']] else (bank(), None)
+            check(f'fallback: then switch #{nx["seq"] + 1} ({nx["out"]} {nx["from"]} -> {nx["to"]}) into {nx["into"]} at '
+                  f'{at_[nx["bank_into"]] or "its resume point"}', got, (nx['bank_into'], at_[nx['bank_into']]))
+            at_[nx['bank_out']] = tuple(nx['hold']) if nx.get('hold') else (nx['to'], 1)
+        check('fallback: the done bits after the waterfall\'s end', [d for d in done_bits() if d >= first],
+              list(range(fb['seq'], last + 2)))
+        # (28 Nov 2026, round 48 WF4 "B)") B15 lost in its third part, after battle B10 was won (switch won + 1 done):
+        # X1BTL115's hook clears no done bit (sync_fall.h: only the records); S1's defeat exit and its way back, B15 whole
+        # (no cut armed), then scene 97's cut: switch 28 into S2 at its resume point kept (scene 103)
+        won = retry.get('won')
+        if won is not None:
+            c.write_bytes(0x06000000, snaps[won + 1])
+            s2_kept, bits0 = resume(2), done_bits()
+            check(f'retry after B10 won: before switch #{won + 2}, S1 playing', bank(), 1)
+            for a_, b_, why in ((20, 98, 'B15 lost: its defeat exit to Vagabond'), (98, 20, 'back to B15'),
+                                (20, 255, 'the ambush\'s or the bridge\'s cut move (not made: no cut armed; none fires)'),
+                                (20, 97, 'B15 won (whole)')):
+                request(DUMMY, 1); request(a_, 1); request(b_, 1)
+                check(f'retry after B10 won: S1 {a_} -> {b_} ({why}): no switch', (bank(), scene()[0], done_bits()),
+                      (1, b_, bits0))
+            ch = sws[won + 1]
+            request(DUMMY, 1); request(ch['from'], 1); request(ch['to'], 1)
+            check(f'retry after B10 won: S1 {ch["from"]} -> {ch["to"]}: switch #{ch["seq"] + 1} into S2 at its kept resume '
+                  f'point (scene {sws[won]["to"]})', (bank(), scene(), scene()[0]), (2, s2_kept, sws[won]['to']))
         c.write_bytes(0x06000000, snaps[first + 3])          # B10 resumed (switch 26 done, 27 not): lost
         s1_at = resume(1)
         check(f'retry: before switch #{first + 4}, S2 playing', bank(), 2)

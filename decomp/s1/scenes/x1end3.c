@@ -11,13 +11,17 @@ void f_0605E0B0(void);
 /* (BANK_SYNC, 27 Nov 2026: the waterfall, transitions_flow_2026-11-22 14-17) S1 back here after S2's part D (switch
  * SYNC_CUT_S2_PARTD done, the next not): the chapter end alone (f_0605E5B8) */
 #define SYNC_S1_TAIL    bank_cut_next(SYNC_CUT_S2_PARTD + 1)
+/* (BANK_SYNC) the cut before the chapter end armed: switch SYNC_CUT_S1_CHAPTER not done, armed from the waterfall's first
+ * switch on (28 Nov 2026; the user, round 48 WF2 "B) for now": a battle B15 won before its ambush, the fallback, also
+ * plays S1's chapter end after Medion's scene, one save, as Medion) */
+#define SYNC_S1_CUT     bank_cut_armed(SYNC_CUT_S1_CHAPTER, SYNC_ARM_S1_CHAPTER)
 
 ORIG(0x0605E088) undefined4 f_0605E088(void)
 {
   if (!SYNC_S1_TAIL) f_0605E0B0();
   f_0605E5B8();
   /* (BANK_SYNC) the cut before the chapter end made its own move (to 255, held at 97.1) */
-  if (bank_cut_next(SYNC_CUT_S1_CHAPTER)) return 0;
+  if (SYNC_S1_CUT) return 0;
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 1;
   return 0;
 }
@@ -309,8 +313,9 @@ chapter_end:
   /* (BANK_SYNC, 27 Nov 2026: the waterfall, transitions_flow_2026-11-22 14-17; the user 20 Nov: "Once Synbios' scene blacks
    * out, then Medion's post-battle scene plays, then Synbios chapter end plays, then Medion's") Synbios's side stops at this
    * blackout after Kahn's 0x8AB (C 0x9E0), before S1's chapter end: the switch's move (S1 comes back to this scene,
-   * BANK_TR_HOLD, for the chapter end after S2's part D); the scene's saved writes are all before it */
-  if (bank_cut_next(SYNC_CUT_S1_CHAPTER)) {
+   * BANK_TR_HOLD, for the chapter end after S2's part D); the scene's saved writes are all before it. (28 Nov 2026) In the
+   * fallback too (SYNC_S1_CUT): S2 then plays scene 102 and battle B10 whole from its resume point, part D to its cut */
+  if (SYNC_S1_CUT) {
     bank_cut_move(255, 1);
     x002_cutscene_end();
     return;

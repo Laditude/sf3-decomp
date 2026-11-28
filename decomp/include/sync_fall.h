@@ -11,6 +11,11 @@
  *   flags (0x854-0x856) and B10's won flag when S2 comes back there (S2's flags are in its slot while S1 plays);
  * - the waiting force (the other scenario's, cut without healing: split.h's flag 0x10B) healed as a battle's end heals it
  *   (X002 export 65: the living to their maxima); the losing force has X007's own loss handling.
+ * (28 Nov 2026, sync6; the user, round 48 WF4 "B)": "No: keep battle 10 won and retry only battle 15's parts") B15 lost in
+ * its third part, after battle B10 was won (switch SYNC_FALL_WON done; only S1's hook, other 2, can see it): the switches
+ * stay done, so no cut is armed and B15 is fought again whole (its intro, ambush and bridge scenes shown); S2's resume
+ * point (103.1) and the mark stay, so S2 comes back at scene 103 after scene 97's cut (switch 28) and plays part D; only
+ * the records and the arming byte are cleared and the waiting force healed (round 48 WF5 "A)").
  * B15 lost: S1 takes its own way back to the battle (its defeat exit, Vagabond). B10 lost: the retry switch (the table's
  * `retry`, done bit SYNC_FALL_RETRY: B10's defeat exit 16 -> 93 into S1, S2 held at 102.1) is armed here (its bit cleared,
  * its arming bit SYNC_FALL_ARM set: no switch sets it), so S1 comes back to battle B15 at once.
@@ -38,15 +43,17 @@ _Static_assert((SYNC_FALL_LAST >> 3) - (SYNC_FALL_FIRST >> 3) <= 2, "the waterfa
 static inline __attribute__((always_inline)) void sync_fall_retry(u32 other)
 {
     u8 *g = (u8 *)MEM32(0x0602A054), f;
-    SYNC_FALL_CLR(0);
-    SYNC_FALL_CLR(1);
-    SYNC_FALL_CLR(2);
-    BANK_CUT_MARK = SYNC_FALL_FIRST + 1;
+    if (!(other == 2 && BANK_DONE_BIT(SYNC_FALL_WON))) {
+        SYNC_FALL_CLR(0);
+        SYNC_FALL_CLR(1);
+        SYNC_FALL_CLR(2);
+        BANK_CUT_MARK = SYNC_FALL_FIRST + 1;
+        BANK_RESUME16(BANK_S2, 0) = SYNC_FALL_S2_SCENE + 1;
+        BANK_RESUME16(BANK_S2, 1) = SYNC_FALL_S2_ENTRY;
+    }
     SPLIT_REC[0] = 0;
     SPLIT_TMP[0] = 0;
     SPLIT_ARM = 0;
-    BANK_RESUME16(BANK_S2, 0) = SYNC_FALL_S2_SCENE + 1;
-    BANK_RESUME16(BANK_S2, 1) = SYNC_FALL_S2_ENTRY;
     f = g[0x102];                                   /* the waiting force's members (X002 export 20 mode 0: the controlled */
     g[0x102] = other;                               /* force's) healed by export 65, then the controlled force back */
     ((s32 (*)(s32))0x0602A30C)(-1);

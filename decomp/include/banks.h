@@ -367,6 +367,9 @@ s32 bank_force_list();
  * mark: one with no other half (S2's switching point: the scene's own end, then the other bank from its resume point)
  * or an other half that knows itself by the switches done (S2's post-battle scene after switch k - 1 brought it in) */
 #define bank_cut_next(k)    ((k) < BANK_TRANSITIONS && BANK_CAMP8(2) == BANK_MODE_CUT && BANK_CUT_NEXT(k))
+/* (28 Nov 2026) bank_cut_next for a switch armed early (the table's armed_with: its `after` another switch's, a = that
+ * done bit, sync_cuts.h SYNC_ARM_<cut>): bit a set, k not (S1's chapter cut, also in the waterfall's fallback) */
+#define bank_cut_armed(k, a) ((k) < BANK_TRANSITIONS && BANK_CAMP8(2) == BANK_MODE_CUT && BANK_DONE_BIT(a) && !BANK_DONE_BIT(k))
 /* (27 Nov 2026) the Synchronology's mode at all (a scene it drops: S2's scene 103) */
 #define bank_sync_on()      (BANK_CAMP8(2) == BANK_MODE_CUT)
 #else
@@ -374,6 +377,7 @@ s32 bank_force_list();
 #define bank_cut_due(k)     0
 #define bank_cut_in(k)      0
 #define bank_cut_next(k)    0
+#define bank_cut_armed(k, a) 0
 #define bank_sync_on()      0
 #endif
 #define BANK_SKIP_MSG       (*(volatile s32 *)0x06023AF8)           /* X022's skip flag (FADE[2]) */

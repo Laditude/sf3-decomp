@@ -226,9 +226,12 @@ def main():
                     'becomes this message (C id)')
     ap.add_argument('--force-win', action='append', default=[], metavar='BANK:ROW', help='SYNTHETIC: in that bank\'s battle '
                     'row the forced wins as in any battle, the split aids off (a battle won before its cut: the fallback)')
-    ap.add_argument('--force-loss', action='append', default=[], metavar='BANK:ROW', help='SYNTHETIC: in that bank\'s battle '
-                    'row, 600 frames after its record was applied (a split battle resumed), its leader to 0 HP once (the '
-                    'battle lost: the waterfall\'s retry)')
+    ap.add_argument('--force-loss', action='append', default=[], metavar='BANK:ROW[:FRAMES]', help='SYNTHETIC: in that bank\'s '
+                    'battle row, FRAMES (default 600) after its record was applied (a split battle resumed), its leader to 0 HP '
+                    'once (the battle lost: the waterfall\'s retry). (28 Nov 2026) A small FRAMES puts it before the first turn '
+                    'X007 checks: a turn already under way can reach the battle\'s next cut first (sync5_lossA3)')
+    ap.add_argument('--luma', metavar='HEX:N', help='(28 Nov 2026) from the message counter becoming HEX (C id), for N '
+                    'frames: the picture\'s mean level every 4 frames (a fade shows as steps, a cut to black as one jump)')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--bypass-select', action='store_true', help='SYNTHETIC: the Campaign select\'s list skipped (the title\'s '
                     'call of it made to return "chosen", the choice byte written): the 23 Nov all-in-one images\' list takes '
@@ -243,7 +246,12 @@ def main():
     sws = table['switches']
     retry = (table.get('retry') or [None])[0]                # (27 Nov 2026) the waterfall's retry switch (out of the chain)
     force_win = {tuple(int(x) for x in v.split(':')) for v in a.force_win}
-    force_loss = {tuple(int(x) for x in v.split(':')): 1 for v in a.force_loss}
+    force_loss = {tuple(int(x) for x in v.split(':')[:2]): 1 for v in a.force_loss}
+    loss_after = {tuple(int(x) for x in v.split(':')[:2]): int(v.split(':')[2]) if v.count(':') > 1 else 600
+                  for v in a.force_loss}
+    lost_at, again = [None], [None]                          # (28 Nov 2026) a forced loss: (bank, row, frame); a row to fight again
+    luma_msg, luma_n = (int(a.luma.split(':')[0], 16), int(a.luma.split(':')[1])) if a.luma else (None, 0)
+    luma_from = [None]
     quick_win = {tuple(int(x) for x in v.split(':')[:2]): int(v.split(':')[2]) for v in a.quick_win}
     shared = shared_mask(table['shared_flags'])
     camp = campaign_addr(a.layer_map)
@@ -389,6 +397,9 @@ def main():
     played = {0: set(), 1: set(), 2: set()}                  # battle rows played, by bank
     if a.start and a.battles_fought and a.done < len(sws):
         played[sws[a.done]['bank_out']].update(sws[a.done].get('battles', []))
+    if a.start:                                              # (28 Nov 2026) the switches done before the state: their
+        for s_ in sws[:a.done]:                              # battles were played (a retry's guide goes to the lost
+            played[s_['bank_out']].update(s_.get('battles', []))   # battle, not to its stretch's first)
     left = {}                                                # bank -> its force's members when it was left
     last, since, menu_at, msgs, in_battle, b_start, forced_win = None, 0, None, set(), False, 0, False
     prev = Snap(h, camp)
@@ -600,6 +611,19 @@ def main():
             last, since, menu_at, msgs = cur, 0, None, {h.r32(MSG)}
             in_battle, b_start, forced_win = bool(bid), f, False
             if bid: played[prev.bank].add(sc)
+            if again[0] and again[0] == (prev.bank, sc): again[0] = None
+            if lost_at[0] and prev.bank == lost_at[0][0] and sc != lost_at[0][1]:
+                if not any(r_[0] >= lost_at[0][2] for r_ in retries):   # (28 Nov 2026) no done bit cleared: a retry
+                    sn_ = Snap(h, camp)                      # after battle B10 was won (round 48 WF4), or none at all
+                    won_ = retry.get('won') if retry else None
+                    say(f'  frame {f}: the battle lost (row {lost_at[0][1]}) and left with no done bit cleared'
+                        + (f' (switch {won_ + 1}, battle B10 won, done: {won_ in sn_.done})' if won_ is not None else '')
+                        + f': records {h.read(SPLIT_HOME, 1)[0]}/{h.read(SPLIT_TMP2, 1)[0]}, arming byte '
+                        f'{h.read(SPLIT_ARM, 1)[0]}, mark {sn_.cut}, S2\'s resume {sn_.resume(2)}; row {lost_at[0][1]} '
+                        'to be fought again')
+                    retries.append((f, [], prev.bank, (sc, en)))
+                    again[0] = (lost_at[0][0], lost_at[0][1])
+                lost_at[0] = None
         step({PAD['B']} if f % 40 in range(20, 24) else set())
         snap = Snap(h, camp)
         # (phase 2) a line cut's other half: X022's skip flag holding a message (above 0) while the cutscene runs unseen;
@@ -638,6 +662,11 @@ def main():
                 f'scene {snap.scene}, {f - first_line[2]} frames after it)')
             first_line[0] = None
         m = h.r32(MSG)
+        if luma_msg is not None and luma_from[0] is None and m == luma_msg: luma_from[0] = f
+        if luma_from[0] is not None and f - luma_from[0] <= luma_n and (f - luma_from[0]) % 4 == 0 and getattr(h, 'frame', None):
+            px_ = h.frame[0]
+            lv_ = sum(px_[0::61]) / max(1, len(px_[0::61]))
+            say(f'  frame {f}: picture level {lv_:.1f} (message {m:#x}{", skip " + hex(sk) if sk else ""}; --luma)')
         if a.msg_log and m != msg_last[0]:                 # (27 Nov 2026) every message counter change, with X022's skip
             say(f'  frame {f}: message {m:#x}{" (skip " + hex(sk) + ")" if sk else ""} (bank {snap.bank} scene {snap.scene})')
             if m in shot_msgs:
@@ -736,10 +765,11 @@ def main():
         ad = aid_due() if in_battle and (snap.bank, scene()[0]) not in force_win else None
         fl_key = (snap.bank, scene()[0])
         if in_battle and force_loss.get(fl_key) and applied[0] and applied[0][0] == battle_id() & 0xFF \
-                and f - applied[0][1] >= 600:                # --force-loss (SYNTHETIC): the resumed battle's leader down
+                and f - applied[0][1] >= loss_after[fl_key]:   # --force-loss (SYNTHETIC): the resumed battle's leader down
             ld = h.read(gs() + 0x100, 1)[0]
             h.write(CHARS + 0xB0 * ld + 0x82, b'\x00\x00')
             force_loss[fl_key] -= 1
+            lost_at[0] = (snap.bank, scene()[0], f)
             say(f'  frame {f}: unit {ld} (the leader) to 0 HP, {f - applied[0][1]} frames after battle {applied[0][0]:#x} '
                 f'came back from its record (--force-loss, SYNTHETIC)')
         if ad and ad[0] is not None and f - b_start >= a.aid_after and (f - b_start - a.aid_after) % 3000 == 0:
@@ -825,6 +855,11 @@ def main():
             since, still, menu_at = 0, 0, None
             continue
         todo = [b for b in due.get('battles', []) if b not in played[snap.bank]]
+        if again[0] and again[0][0] == snap.bank and scene()[0] != again[0][1]:   # (28 Nov 2026) the lost battle again
+            how = f'forced move to battle row {again[0][1]} (lost: fought again)'; goto(again[0][1], 0)
+            say(f'  frame {f}: {"control" if control else "stuck"} in scene {scene()}: {how}')
+            since, still, menu_at = 0, 0, None
+            continue
         if due.get('hold') and scene()[0] == due['from']:   # (phase 3) its cut is the game's own: wait for it
             since, still, menu_at = 0, 0, None
             continue
@@ -868,7 +903,7 @@ def main():
             md.write('\n## The waterfall\'s retries (a resumed battle lost)\n\n| Frame | Done bits cleared | Bank | Scene |\n'
                      '|---|---|---|---|\n')
             for fr, gone_, bk, sc in retries:
-                md.write(f'| {fr} | {", ".join(str(x) for x in gone_)} | {bk} | {sc} |\n')
+                md.write(f'| {fr} | {", ".join(str(x) for x in gone_) or "none (B10 won: kept)"} | {bk} | {sc} |\n')
         if codeskips:
             md.write('\n## Unseen runs to a code point (phase 3)\n\n| From | To | Bank | Scene | Message shown from |\n'
                      '|---|---|---|---|---|\n')

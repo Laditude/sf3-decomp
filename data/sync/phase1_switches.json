@@ -669,7 +669,7 @@
     103,
     1
    ],
-   "after": 27,
+   "after": 23,
    "battles": [],
    "phase2": true,
    "cut": {
@@ -679,7 +679,8 @@
    "hold": [
     97,
     1
-   ]
+   ],
+   "armed_with": 24
   },
   {
    "seq": 28,
@@ -721,9 +722,8 @@
     102,
     1
    ],
-   "after": 23,
-   "battles": [],
-   "armed_with": 24
+   "after": 29,
+   "battles": []
   },
   {
    "seq": 30,
@@ -1203,7 +1203,8 @@
    "group": [
     23,
     29
-   ]
+   ],
+   "won": 26
   }
  ]
 }
